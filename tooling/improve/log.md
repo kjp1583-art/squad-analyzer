@@ -1,5 +1,10 @@
 # 🔁 개선 루프 회차 기록 (맨 위가 최신)
 
+## 2026-11-29 07:50 KST · epoch 1795906111 — 57회차(일요일)
+- 신호: 봇 가동 219분 · 새 오류 2건 — 둘 다 **재시작 때 나오는 asyncio 정리 메시지**(`Task was destroyed but it is pending`(`_clip_fetch_latest`) · `aclose(): asynchronous generator is already running`)로, 배포 재시작 직후 1회씩이고 반복 아님 → 관찰만(같은 신호가 이틀 이상 반복되면 A로 올림) · 분석기 최신 83.89(83.83 7대 · 83.89 4대 · 83.86 4대 외 — 같은 주에 83.82→83.89 로 빠르게 올라 사장님 작업 활발) · **CLASSIC 7일 160판(최근 10주 최고)** · KIWI 1판 · 중복·고착·결과 모순 0 · 워크플로 11개 이상 없음
+- ✅ A-46(CallPanelView 응답 만료) 스해분 세션이 11/28 수정 확인(위 줄: 응답보다 먼저 `_ca_snapshot` 채널 520건 조회를 기다리던 게 원인 → defer 먼저) — 오늘 신호에 `_p_list` 재발 없음
+- 💡 새 기획안 없음 — 칼바람 방향 질문·대기 12건에 사장님 답 대기. 일요일 정식 기획 회의는 사장님이 답을 주시거나 새 대규모 변경(주간스쿼드 개편 첫 호 월요일 09:00 발행 결과)이 확인된 뒤로
+
 - 🔧 2026-11-28 (A-46 · 스해분 프로젝트 세션) 봇 `CallPanelView._p_list` Unknown interaction 3건 — 원인 = `_ca_snapshot`(채널 520건 조회)을 **응답보다 먼저** 기다림(캐시 미스 시 3초 초과). `_p_list`·`CallAssistView._btn_list`·`_btn_call`·`_ca_panel_call` 을 defer 먼저로 바꾸고, 같은 패턴 훑어 사채 수락·거절(알림·메시지 수정보다 응답 먼저)·진행판 종료 확인(삭제보다 응답 먼저)도 고침. 정적 시험 `tests/view_defer_first_test.py`(봇). 주간스쿼드 `body` 상한은 이미 300자(`WEEKLY_BODY_MAX`, #84)라 변경 없음 — CLAUDE.md 의 「200자」 문구를 정정.
 
 ## 2026-11-28 07:50 KST · epoch 1795819714 — 56회차
