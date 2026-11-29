@@ -341,6 +341,27 @@ window.SGG_DC_BOOT=(function(){
      둘이 어긋나면 그 사이 폭에서 엠블럼이 이름·지표 위에 그대로 얹힌다(2026-08-03 사장님 제보). */
   @media(max-width:760px){.kizuki-emblem{position:static;transform:none;margin:2px 0 10px;display:block}
     .kizuki-emblem svg{width:104px;height:95px}}
+  /* ⭐ [2026-11-30 사장님 「십이귀월 마크 생기는 곳 옆에 우승 횟수만큼 고급스러운 황금 별」 · 「파이널 MVP를 받으면 특별한 별」]
+     상단 중앙 배지 줄 — 엠블럼이 있으면 그 옆에, 없으면 엠블럼이 서던 바로 그 자리에 별이 선다. */
+  .kz-toprow{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;
+    width:max-content;max-width:calc(100% - 18px);gap:12px;flex-wrap:wrap;row-gap:6px;pointer-events:none;z-index:2}
+  .kz-toprow .kizuki-emblem{position:static;transform:none;margin:0;flex:none}
+  .kz-stars{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none;pointer-events:auto;cursor:help}
+  .kz-starrow{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;row-gap:3px;max-width:min(100%,320px)}
+  .kz-star{display:block;width:34px;height:34px;flex:none;
+    filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)) drop-shadow(0 0 7px rgba(255,200,80,.45))}
+  .kz-star.mvp{width:54px;height:58px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6)) drop-shadow(0 0 15px rgba(255,186,72,.85))}
+  .kz-star .mvp-halo,.kz-star .mvp-rays{transform-box:fill-box;transform-origin:center}
+  .kz-star .mvp-halo{animation:kzstar-halo 3.6s ease-in-out infinite}
+  .kz-star .mvp-rays{animation:kzstar-rays 5.2s ease-in-out infinite}
+  @keyframes kzstar-halo{0%,100%{opacity:.55;transform:scale(.93)}50%{opacity:1;transform:scale(1.07)}}
+  @keyframes kzstar-rays{0%,100%{opacity:.4}50%{opacity:.95}}
+  .kz-starcap{font-size:10.5px;font-weight:900;letter-spacing:.5px;white-space:nowrap;line-height:1;
+    background:linear-gradient(90deg,#fff6d8,#ffe3a0 38%,#e9b84e 68%,#fff2c4);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
+    filter:drop-shadow(0 1px 3px rgba(0,0,0,.9))}
+  @media(max-width:760px){.kz-toprow{position:static;transform:none;margin:2px 0 10px;width:auto;max-width:none}
+    .kz-starrow{max-width:min(74vw,300px)}.kz-star{width:29px;height:29px}.kz-star.mvp{width:42px;height:45px}.kz-starcap{font-size:10px}}
+  @media(prefers-reduced-motion:reduce){.kz-star .mvp-halo,.kz-star .mvp-rays{animation:none!important}}
   /* 🧬 GPTI 성향유형 카드 */
   .gpti-top{display:flex;align-items:baseline;gap:12px;margin:2px 0 12px}
   .gpti-type{font-size:30px;font-weight:900;letter-spacing:3px;background:linear-gradient(90deg,#7cc0ff,#b78cff);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1464,7 +1485,7 @@ window.SGG_DC_BOOT=(function(){
   /* 🖼 [2026-07-30] 프로필 배너 — 모스트 챔피언 스플래시. 글자가 묻히지 않게 위/아래로 어둡게 덮는다. */
   .card.hasbanner{overflow:hidden}
   /* 🩸 [2026-11-23 사장님 「상현·하현 개인 전적 페이지도 이펙트」] 십이귀월 멤버의 프로필 머리 카드: 후광+회전 빛살 · 숨 쉬는 테두리 · 불씨/서리 입자 · 번쩍이는 빛줄기 · 엠블럼 맥동 · 입장 섬광 */
-  .card.hasbanner>*:not(.pbanner):not(.kizuki-emblem):not(.kzp-fx):not(.kzp-flash){position:relative;z-index:1}
+  .card.hasbanner>*:not(.pbanner):not(.kizuki-emblem):not(.kzp-fx):not(.kzp-flash):not(.kz-toprow){position:relative;z-index:1}
   .card.kz-prof.kz-up{border-color:rgba(230,182,84,.75);animation:kzpcU 2.8s ease-in-out infinite}
   .card.kz-prof.kz-low{border-color:rgba(159,184,255,.7);animation:kzpcL 2.8s ease-in-out infinite}
   .card.kz-prof.kz-kis{border-color:rgba(96,235,190,.75);animation:kzpcK 2.8s ease-in-out infinite}   /* ⚔ [2026-11-27] 귀살대 개인 전적 페이지 */
@@ -3557,6 +3578,96 @@ function kisatsuEmblem(name){
     </svg>
     <div class="kz-cap">⚔ 귀살대 · ${n}위</div>
   </div>`;
+}
+/* ⭐ [2026-11-30 사장님 「개인전적 프로필카드에 십이귀월 마크생기는곳 옆에 멸망전·점수전 우승횟수만큼 고급스러운 황금색 별」
+      + 「파이널mvp를 받으면 특별한 별」]
+   세는 출처는 집계마다 한 곳만 쓴다(뱃지와 같은 출처): 멸망전=MYEOL(myeolOf), 점수전=CAREER(careersOfPlayer), 파이널 MVP=웹 보관(MYEOL_FINALS_MVPS).
+   닉변·부계는 각 집계가 이미 aliasKeysOf로 합산하므로 별도 처리가 없다. */
+let _kzStarSeq=0;
+const _KZ_STAR5="M50 8 L60.87 37.03 L91.85 38.4 L67.59 57.72 L75.86 87.6 L50 70.5 L24.14 87.6 L32.41 57.72 L8.15 38.4 L39.13 37.03 Z";
+const _KZ_STAR5IN="M50 18.5 L58.23 40.67 L81.86 41.65 L63.31 56.33 L69.69 79.1 L50 66 L30.31 79.1 L36.69 56.33 L18.14 41.65 L41.77 40.67 Z";
+const _KZ_STAR_BURST="M99.4 43.5 L90 77.5 L117.6 99.5 L82.3 101 L70 134 L57.7 101 L22.4 99.5 L50 77.5 L40.6 43.5 L70 63 Z";
+const _KZ_STAR_M="M70 42 L80.3 69.8 L109.9 71 L86.6 89.4 L94.7 118 L70 101.5 L45.3 118 L53.4 89.4 L30.1 71 L59.7 69.8 Z";
+const _KZ_STAR_MIN="M70 51 L77.9 73.1 L101.4 73.8 L82.8 88.2 L89.4 110.7 L70 97.5 L50.6 110.7 L57.2 88.2 L38.6 73.8 L62.1 73.1 Z";
+/* 우승 별 — 금박 오각별. 세로 금 그라데이션 + 안쪽 베벨 + 위쪽 면 하이라이트 */
+function _kzWinStarSvg(){
+  const u=++_kzStarSeq, g="sg"+u, b="sb"+u;
+  return `<svg class="kz-star win" viewBox="0 0 100 100" width="34" height="34" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="${g}" x1="18%" y1="0%" x2="72%" y2="100%">
+        <stop offset="0" stop-color="#fffdf2"/><stop offset="22%" stop-color="#ffeeb8"/><stop offset="48%" stop-color="#f2c862"/>
+        <stop offset="72%" stop-color="#d09a2e"/><stop offset="100%" stop-color="#8a5e1c"/>
+      </linearGradient>
+      <linearGradient id="${b}" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0" stop-color="#fff8dc" stop-opacity=".8"/><stop offset="52%" stop-color="#ffe9a8" stop-opacity=".2"/><stop offset="100%" stop-color="#6b4710" stop-opacity=".2"/>
+      </linearGradient>
+    </defs>
+    <path d="${_KZ_STAR5}" fill="url(#${g})" stroke="#6f4a0d" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="${_KZ_STAR5IN}" fill="url(#${b})" stroke="#fff6d6" stroke-width=".8" stroke-opacity=".3" stroke-linejoin="round"/>
+    <path d="M50 8 L60.87 37.03 L50 47.5 L39.13 37.03 Z" fill="#fffdf2" opacity=".22"/>
+    <path d="M60.87 37.03 L91.85 38.4 L67.59 57.72 L50 47.5 Z" fill="#8a5e1c" opacity=".13"/>
+    <path d="M39.13 37.03 L24.14 87.6 L32.41 57.72 Z" fill="#fff8dc" opacity=".18"/>
+  </svg>`;
+}
+/* 특별한 별 — 파이널 MVP. 더 큰 팔각 금별 + 금관 + 루비 다이아몬드 코어 + 후광·빛살 */
+function _kzMvpStarSvg(){
+  const u=++_kzStarSeq, g="mg"+u, r="mr"+u, h="mh"+u, rg="mrg"+u;
+  return `<svg class="kz-star mvp" viewBox="0 0 140 150" width="54" height="58" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="${h}" cx="50%" cy="56%" r="50%">
+        <stop offset="0" stop-color="#fff3cd" stop-opacity=".7"/><stop offset="38%" stop-color="#ffc766" stop-opacity=".28"/>
+        <stop offset="72%" stop-color="#ff9a2e" stop-opacity=".09"/><stop offset="100%" stop-color="#ff8a1f" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="${g}" x1="20%" y1="2%" x2="72%" y2="100%">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="16%" stop-color="#fffbe9"/><stop offset="40%" stop-color="#ffe28f"/>
+        <stop offset="64%" stop-color="#f2b843"/><stop offset="86%" stop-color="#c98a1e"/><stop offset="100%" stop-color="#8c5c14"/>
+      </linearGradient>
+      <linearGradient id="${rg}" x1="10%" y1="0%" x2="80%" y2="100%">
+        <stop offset="0" stop-color="#fff0e0"/><stop offset="34%" stop-color="#f6c49c"/><stop offset="70%" stop-color="#d0905f"/><stop offset="100%" stop-color="#8a5433"/>
+      </linearGradient>
+      <linearGradient id="${r}" x1="0%" y1="0%" x2="80%" y2="100%">
+        <stop offset="0" stop-color="#ffe1e8"/><stop offset="26%" stop-color="#ff7d97"/><stop offset="62%" stop-color="#cf1f3c"/><stop offset="100%" stop-color="#56050f"/>
+      </linearGradient>
+    </defs>
+    <circle class="mvp-halo" cx="70" cy="84" r="62" fill="url(#${h})"/>
+    <path d="${_KZ_STAR_M}" fill="url(#${g})" stroke="#6f4a0d" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="${_KZ_STAR_MIN}" fill="none" stroke="#fffbe8" stroke-width="1.2" stroke-opacity=".45" stroke-linejoin="round"/>
+    <path d="M70 42 L80.3 69.8 L70 79 L59.7 69.8 Z" fill="#ffffff" opacity=".3"/>
+    <path class="mvp-spark" fill="#fff8e2" d="M118 30 q1.7 6.2 7.9 7.9 q-6.2 1.7 -7.9 7.9 q-1.7 -6.2 -7.9 -7.9 q6.2 -1.7 7.9 -7.9 Z"/>
+    <path class="mvp-spark" fill="#fff8e2" opacity=".75" d="M22 116 q1.3 4.8 6.1 6.1 q-4.8 1.3 -6.1 6.1 q-1.3 -4.8 -6.1 -6.1 q4.8 -1.3 6.1 -6.1 Z"/>
+    <g class="mvp-crown">
+      <path d="M52 42 L52 24 L60 32 L70 14 L80 32 L88 24 L88 42 Z" fill="url(#${g})" stroke="#6b4710" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="52" cy="24" r="2.4" fill="url(#${r})"/><circle cx="70" cy="14" r="2.9" fill="url(#${r})"/><circle cx="88" cy="24" r="2.4" fill="url(#${r})"/>
+    </g>
+    <g class="mvp-core">
+      <path d="M70 68 L83 84 L70 101 L57 84 Z" fill="url(#${r})" stroke="#ffe9a8" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M70 73 L77 84 L70 96 L63 84 Z" fill="#ffffff" opacity=".34"/>
+    </g>
+  </svg>`;
+}
+/* 우승·파이널 MVP 횟수 — 프로필 카드 별과 툴팁이 함께 쓰는 단일 계산 */
+function kzWinCounts(name){
+  let mv=0, mw=0, jw=0;
+  try{
+    if(typeof MYEOL_FINALS_MVPS!=="undefined"&&MYEOL_FINALS_MVPS.length){
+      const mine=new Set(aliasKeysOf(name));
+      mv=MYEOL_FINALS_MVPS.filter(r=>{ for(const k of aliasKeysOf(r.name)) if(mine.has(k)) return true; return false; }).length;
+    }
+  }catch(e){}
+  try{ const e=myeolOf(name); mw=(e&&e.wins)||0; }catch(e){}
+  try{ jw=careersOfPlayer(name).filter(r=>String(r.title||"").includes("점수전")).length; }catch(e){}
+  return {mv, mw, jw, total:mw+jw};
+}
+function winStarsHtml(name){
+  const c=kzWinCounts(name);
+  if(!c.total&&!c.mv) return "";
+  const parts=[];
+  if(c.mv) parts.push(`파이널 MVP ${c.mv}회`);
+  parts.push(`멸망전 우승 ${c.mw}회`, `점수전 우승 ${c.jw}회`);
+  const tip=parts.join(" · ")+(c.total?` (우승 총 ${c.total}회)`:"");
+  const capParts=[]; if(c.mv) capParts.push(`MVP ${c.mv}`); if(c.total) capParts.push(`우승 ${c.total}회`);
+  const stars=_kzMvpStarSvg().repeat(c.mv)+_kzWinStarSvg().repeat(c.total);   // 특별한 별이 앞
+  return `<div class="kz-stars" title="${escAttr(tip)}" aria-label="${escAttr(tip)}"><div class="kz-starrow">${stars}</div><div class="kz-starcap">${esc(capParts.join(" · "))}</div></div>`;
 }
 // 🎂 판수 사다리(높은 순) — 고인물(100판) 위로. 이름은 사장님이 바꾸셔도 된다
 const G_LADDER=[
@@ -13774,6 +13885,8 @@ function renderPlayer(name){
   const _emb=kizukiEmblem(name)||kisatsuEmblem(name);
   const _kzT=(ASSESSMENTS.get(name)||{}).title||"";
   const _kzK=_emb?(/상현/.test(_kzT)?"up":(/하현/.test(_kzT)?"low":(kisatsuRankOf(name)?"kis":""))):"";
+  const _stars=winStarsHtml(name);   // ⭐ 우승 별 + 파이널 MVP 특별 별(엠블럼과 같은 줄)
+  const _topRow=(_emb||_stars)?`<div class="kz-toprow">${_emb}${_stars}</div>`:"";
   const _kzFx=_kzK?`<div class="kzp-fx"><div class="kzp-rays"></div><span class="kzp-kj">${_kzK==="up"?"上弦":(_kzK==="low"?"下弦":"鬼殺隊")}</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kzp-flash"></div>`:"";
   // 📱 [P-23] 폰: 머리 카드는 이름·뱃지만 남기고, 승률 링·지표 칸·플레이스타일·밤 카드는 탭 줄 밑 「요약」 카드로 옮긴다(같은 조각을 PC 는 머리 카드에, 폰은 요약에).
   const _ph=profPhone();
@@ -13796,7 +13909,7 @@ function renderPlayer(name){
     ${_fellMsg}
     <div class="card${_splash?' hasbanner':''}${_kzK?' kz-prof kz-'+_kzK:''}" style="margin-top:10px;position:relative">
       ${bannerHtml}
-      ${_kzFx}${_emb}
+      ${_kzFx}${_topRow}
       <div class="prof${_emb?' profemb':''}">
         <div class="profmain" style="flex:1">
           ${(()=>{const _pi=profIconHtml(name); return _pi?`<div class="pidrow">${_pi}<div class="pidtxt">`:"";})()}
@@ -15125,7 +15238,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611300230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611300310";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
