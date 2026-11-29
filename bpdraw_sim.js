@@ -57,9 +57,10 @@ function create(opt){
   // 포탑 4문 — 위치는 판마다 조금씩, 출발선 바로 앞은 비운다
   const cannons=[0.13,0.38,0.63,0.86].map(s=>({s:s+(rng()-0.5)*0.06,st:'idle',t:1.5+rng()*2.5,fx:0}));
   const S={seed,laps,mode,count,t:0,over:false,racers,cannons,finished:[],winners:[],log:[],nextEv:5+rng()*3,rng,pick,banner:null,
-    holes:[],bananas:[],fx:[],cut:null,cutN:0,ults:0,nextUlt:0,shake:0};
+    holes:[],bananas:[],fx:[],snd:[],cut:null,cutN:0,ults:0,nextUlt:0,shake:0};
 
   function say(text,kind){ S.log.push({t:S.t,text,kind:kind||''}); if(S.log.length>60) S.log.shift(); S.banner={text,kind:kind||'',t:S.t}; }
+  function snd(k){ S.snd.push(k); if(S.snd.length>30) S.snd.shift(); }   // 화면이 꺼내 가는 효과음 신호(난수와 무관 — 결과에 영향 없음)
   function running(){ return racers.filter(r=>!r.rank); }
   function canHit(r){ return !r.rank&&r.down<=0&&!(r.god>0); }
   function knock(r,back){
@@ -83,27 +84,27 @@ function create(opt){
     if(k==='bolt'){                 // ⚡ 연쇄 번개 — 자기 말고 상위 4명
       const tg=others.slice(0,4).filter(r=>rng()<0.8&&knock(r));
       fx('bolt',{from:me,tg}); S.shake=0.4;
-      say('⚡ '+me.nm+'의 연쇄 번개! '+(tg.length?nlist(tg)+' 감전되어 귀환':'전부 빗나감'),'bad');
+      snd('bolt'); say('⚡ '+me.nm+'의 연쇄 번개! '+(tg.length?nlist(tg)+' 감전되어 귀환':'전부 빗나감'),'bad');
     }else if(k==='hole'){           // 🕳 블랙홀 — 선두 바로 앞에 4초. 빨려 들면 앞뒤 아무 데나 튕겨 나온다
       const s=((ord[0].p+0.04)%1); S.holes.push({s,t:4,by:me.nm});
-      say('🕳 '+me.nm+'의 블랙홀! 선두 앞을 삼킨다 — 빠지면 어디로 튈지 모름','big');
+      snd('hole'); say('🕳 '+me.nm+'의 블랙홀! 선두 앞을 삼킨다 — 빠지면 어디로 튈지 모름','big');
     }else if(k==='banana'){         // 🍌 바나나 지옥 — 트랙 곳곳에 8개
       for(let i=0;i<8;i++) S.bananas.push({s:rng(),t:8});
-      say('🍌 '+me.nm+'의 바나나 지옥! 트랙에 바나나 8개 투척','');
+      snd('banana'); say('🍌 '+me.nm+'의 바나나 지옥! 트랙에 바나나 8개 투척','');
     }else if(k==='warp'){           // 🌀 순간이동 — 내 앞에 있는 아무나와 자리를 바꾼다
       const ahead=ord.filter(r=>r.p>me.p&&r!==me);
-      if(!ahead.length){ me.slow=0; me.form=FORMS[5]; say('🌀 '+me.nm+'의 순간이동… 앞에 아무도 없어서 🚀 로켓으로!','good'); return; }
+      if(!ahead.length){ me.slow=0; me.form=FORMS[5]; snd('warp'); say('🌀 '+me.nm+'의 순간이동… 앞에 아무도 없어서 🚀 로켓으로!','good'); return; }
       const t=ahead[Math.floor(rng()*ahead.length)], pa=me.p; place(me,t.p); place(t,pa);
-      fx('warp',{a:me,b:t}); say('🌀 '+me.nm+'의 순간이동! '+t.nm+'와 자리를 바꿨다','big');
+      fx('warp',{a:me,b:t}); snd('warp'); say('🌀 '+me.nm+'의 순간이동! '+t.nm+'와 자리를 바꿨다','big');
     }else if(k==='ice'){            // 🧊 빙결 — 시전자 빼고 전원 1.6초 얼음
       for(const r of others) if(canHit(r)){ r.stun=1.6; r.ice=1.6; }
-      fx('ice',{}); say('🧊 '+me.nm+'의 절대영도! 나 빼고 전부 얼어붙었다','big');
+      fx('ice',{}); snd('ice'); say('🧊 '+me.nm+'의 절대영도! 나 빼고 전부 얼어붙었다','big');
     }else if(k==='rocket'){         // 🚀 전원 로켓 — 빠르지만 터진다
       for(const r of run) r.form=FORMS[5];
-      say('🚀 '+me.nm+'의 로켓 배달! 전원 로켓 탑승 — 폭발 주의','');
+      snd('rocket'); say('🚀 '+me.nm+'의 로켓 배달! 전원 로켓 탑승 — 폭발 주의','');
     }else if(k==='magnet'){         // 🧲 자석 — 내 뒤 0.25바퀴 안 사람을 끌어오고, 앞 사람은 밀어낸다
       let pulled=0; for(const r of others){ const d=me.p-r.p; if(d>0&&d<0.25){ place(r,me.p-0.01); pulled++; } else if(d<0&&d>-0.15&&canHit(r)){ place(r,r.p-0.06); } }
-      fx('magnet',{from:me}); say('🧲 '+me.nm+'의 자석! 뒤에 있던 '+pulled+'명을 끌어오고 앞사람은 밀어냈다','');
+      fx('magnet',{from:me}); snd('magnet'); say('🧲 '+me.nm+'의 자석! 뒤에 있던 '+pulled+'명을 끌어오고 앞사람은 밀어냈다','');
     }
   }
 
@@ -122,7 +123,7 @@ function create(opt){
     const pool=k==='crown'||k==='zero'?ord.slice(Math.floor(ord.length/2)):run;   // 왕관·시간 정지는 하위권만
     const me=pool[Math.floor(rng()*pool.length)];
     S.cut={k,by:me,t:CUT_T,dur:CUT_T,...ULTS[k]}; S.cutN++; S.ults++;
-    say(ULTS[k].ic+' '+me.nm+'의 궁극기 — '+ULTS[k].nm+'!','win');
+    snd('ult'); say(ULTS[k].ic+' '+me.nm+'의 궁극기 — '+ULTS[k].nm+'!','win');
     return true;
   }
   function ultFire(c){
@@ -131,21 +132,21 @@ function create(opt){
     if(c.k==='meteor'){
       const lead=ord[0]; if(!lead) return;
       const tg=ord.filter(r=>lead.p-r.p<0.12).slice(0,6).filter(r=>knock(r,1));   // 선두 무리 최대 6명
-      fx('meteor',{s:lead.p%1}); say('☄️ 쾅! '+(tg.length?nlist(tg)+' 한 구간 더 뒤로 날아갔다':'운석이 빗나갔다'),'bad');
+      fx('meteor',{s:lead.p%1}); snd('meteor'); say('☄️ 쾅! '+(tg.length?nlist(tg)+' 한 구간 더 뒤로 날아갔다':'운석이 빗나갔다'),'bad');
     }else if(c.k==='flip'){
       const all=order(run); const ps=all.map(r=>r.p);
       all.forEach((r,ix)=>{ place(r,ps[all.length-1-ix]); r.flash=0.6; });
-      fx('flip',{}); say('🙃 순위가 통째로 뒤집혔다! '+all[all.length-1].nm+' ↔ '+all[0].nm,'big');
+      fx('flip',{}); snd('flip'); say('🙃 순위가 통째로 뒤집혔다! '+all[all.length-1].nm+' ↔ '+all[0].nm,'big');
     }else if(c.k==='dragon'){
       const s0=(me.p+0.02)%1, tg=[];
       for(const r of ord){ let d=(r.p%1)-s0; d-=Math.floor(d); if(d<0.5&&rng()<0.7&&knock(r)) tg.push(r); }
-      fx('fire',{s0,s1:s0+0.5}); say('🐉 불바다! '+(tg.length?nlist(tg)+' 전부 체크포인트로':'아무도 없었다'),'bad');
+      fx('fire',{s0,s1:s0+0.5}); snd('dragon'); say('🐉 불바다! '+(tg.length?nlist(tg)+' 전부 체크포인트로':'아무도 없었다'),'bad');
     }else if(c.k==='crown'){
       me.god=6; me.form=EAGLE; me.down=0; me.stun=0; me.slow=0;
-      say('👑 '+me.nm+' 6초간 무적의 🦅 독수리!','good');
+      snd('crown'); say('👑 '+me.nm+' 6초간 무적의 🦅 독수리!','good');
     }else if(c.k==='zero'){
       for(const r of run) if(r!==me&&canHit(r)){ r.stun=5; r.ice=0; r.zero=5; }
-      me.form=FORMS[4]; fx('zero',{}); say('⏳ '+me.nm+' 혼자만 달린다 — 5초','good');
+      me.form=FORMS[4]; fx('zero',{}); snd('zero'); say('⏳ '+me.nm+' 혼자만 달린다 — 5초','good');
     }
   }
 
@@ -158,7 +159,7 @@ function create(opt){
     full.forEach((r,ix)=>{ r.place=ix+1; });
     S.winners=mode==='first'?full.slice(0,count):full.slice(n-count).reverse();
     S.order=full; S.over=true;
-    say('🏆 당첨: '+S.winners.map(r=>r.nm).join(', '),'win');
+    snd('win'); say('🏆 당첨: '+S.winners.map(r=>r.nm).join(', '),'win');
   }
 
   S.step=function(){
@@ -175,19 +176,19 @@ function create(opt){
       if(r.stun>0){ r.stun-=dt; if(r.zero>0) r.zero-=dt; continue; }
       const f=r.form;
       if(f.wobble){ r.wobT-=dt; if(r.wobT<=0){ r.wob=0.55+rng()*0.9; r.wobT=0.5; } } else r.wob=1;
-      if(f.boom&&rng()<f.boom*dt&&canHit(r)){ knock(r); say('💥 '+r.nm+'의 로켓 폭발!','bad'); continue; }
+      if(f.boom&&rng()<f.boom*dt&&canHit(r)){ knock(r); snd('boom'); say('💥 '+r.nm+'의 로켓 폭발!','bad'); continue; }
       let v=f.v*r.wob*(r.slow>0?0.45:1);
       if(r.slow>0) r.slow-=dt;
       r.p+=v*dt/LAP_T;
       const c=Math.floor(r.p*4+1e-9);
       if(c>r.cp){ r.cp=c; if(r.p<laps&&!(r.god>0)) r.form=pick(); }
       if(r.p>=laps){ r.p=laps; r.rank=S.finished.length+1; r.finT=S.t; S.finished.push(r);
-        if(r.rank===1) say('🏁 '+r.nm+' 1등으로 골인!','good'); }
+        snd(r.rank===1?'first':'finish'); if(r.rank===1) say('🏁 '+r.nm+' 1등으로 골인!','good'); }
     }
     for(const c of S.cannons){
       if(c.fx>0) c.fx-=dt;
       c.t-=dt;
-      if(c.st==='idle'&&c.t<=0){ c.st='warn'; c.t=WARN_T; }
+      if(c.st==='idle'&&c.t<=0){ c.st='warn'; c.t=WARN_T; snd('warn'); }
       else if(c.st==='warn'&&c.t<=0){
         c.st='idle'; c.t=1.6+rng()*2.2; c.fx=0.35;
         let hit=[];
@@ -197,15 +198,15 @@ function create(opt){
           if(r.form.armor){ r.flash=0.3; continue; }
           if(rng()<CANNON_HIT&&knock(r)) hit.push(r.nm);
         }
-        if(hit.length) say('💣 포탑 명중! '+(hit.length>3?hit.slice(0,3).join(', ')+' 외 '+(hit.length-3)+'명':hit.join(', ')),'bad');
+        if(hit.length){ snd('cannon'); say('💣 포탑 명중! '+(hit.length>3?hit.slice(0,3).join(', ')+' 외 '+(hit.length-3)+'명':hit.join(', ')),'bad'); }
       }
     }
     // 블랙홀·바나나
     for(const h of S.holes){ h.t-=dt;
-      for(const r of racers){ if(!canHit(r)) continue; let d=(r.p%1)-h.s; d-=Math.floor(d); if(d<0.012||d>0.988){ place(r,r.p+(rng()-0.55)*0.6); r.stun=0.5; r.flash=0.5; fx('spit',{r}); say('🕳 '+r.nm+' 블랙홀에 빨려 들어갔다가 튕겨 나옴!',''); } } }
+      for(const r of racers){ if(!canHit(r)) continue; let d=(r.p%1)-h.s; d-=Math.floor(d); if(d<0.012||d>0.988){ snd('spit'); place(r,r.p+(rng()-0.55)*0.6); r.stun=0.5; r.flash=0.5; fx('spit',{r}); say('🕳 '+r.nm+' 블랙홀에 빨려 들어갔다가 튕겨 나옴!',''); } } }
     S.holes=S.holes.filter(h=>h.t>0);
     for(const b of S.bananas){ b.t-=dt; if(b.used) continue;
-      for(const r of racers){ if(!canHit(r)||r.stun>0) continue; let d=(r.p%1)-b.s; d-=Math.floor(d); if(d<0.006){ r.stun=0.9; r.spin=0.9; b.used=true; break; } } }
+      for(const r of racers){ if(!canHit(r)||r.stun>0) continue; let d=(r.p%1)-b.s; d-=Math.floor(d); if(d<0.006){ r.stun=0.9; r.spin=0.9; b.used=true; snd('slip'); break; } } }
     S.bananas=S.bananas.filter(b=>b.t>0&&!b.used);
     for(const r of racers) if(r.spin>0) r.spin-=dt;
     // 스킬·궁극기
