@@ -3581,7 +3581,7 @@ function kisatsuEmblem(name){
 }
 /* ⭐ [2026-11-30 사장님 「개인전적 프로필카드에 십이귀월 마크생기는곳 옆에 멸망전·점수전 우승횟수만큼 고급스러운 황금색 별」
       + 「파이널mvp를 받으면 특별한 별」]
-   세는 출처는 집계마다 한 곳만 쓴다(뱃지와 같은 출처): 멸망전=MYEOL(myeolOf), 점수전=CAREER(careersOfPlayer), 파이널 MVP=웹 보관(MYEOL_FINALS_MVPS).
+   세는 출처는 집계마다 한 곳만 쓴다(뱃지와 같은 출처): 멸망전=myeolOf(MYEOL+CAREER 중 큰 쪽), 점수전=CAREER(careersOfPlayer), 파이널 MVP=웹 보관(MYEOL_FINALS_MVPS).
    닉변·부계는 각 집계가 이미 aliasKeysOf로 합산하므로 별도 처리가 없다. */
 let _kzStarSeq=0;
 const _KZ_STAR5="M50 8 L60.87 37.03 L91.85 38.4 L67.59 57.72 L75.86 87.6 L50 70.5 L24.14 87.6 L32.41 57.72 L8.15 38.4 L39.13 37.03 Z";
@@ -5140,11 +5140,26 @@ function myeolOf(name){   // 🔁 닉변·부계 추적 + [2026-07-28] 옛닉/�
     const v=MYEOL.get(k);
     if(v&&!seen.has(v)){ seen.add(v); wins+=v.wins||0; if(!hit)hit=v; }
   }
-  return hit ? {name:hit.name, wins} : null;
+  /* 🩹 [2026-11-30 사장님 제보 「태웅 멸망전우승 2회인데 왜1회로되있지? 다른사람들도 빼먹지않게 잘확인해봐」]
+     MYEOL 탭은 봇이 명예의전당 채널을 긁어 쌓은 집계라 17명만 있고, 제10회(2026-11-29) 우승자 5명과
+     제1~9회 우승자 20명이 통째로 빠져 있었다. CAREER 탭에는 제1~10회 우승자 50명이 다 들어 있다.
+     그래서 CAREER의 '멸망전' 행도 함께 세되, 같은 우승을 두 집계에서 두 번 세지 않도록 **합산하지 않고 큰 쪽**을 쓴다.
+     MYEOL에 없고 CAREER에만 있는 선수도 이 경로로 우승 횟수를 얻어 ⚔️ 뱃지·황금별에 그대로 반영된다. */
+  let cwins=0, chit=null;
+  try{
+    if(CAREERS.length&&typeof careersOfPlayer==="function"){
+      for(const r of careersOfPlayer(name)){
+        if(!String(r.title||"").includes("멸망전")) continue;
+        cwins++; if(!chit) chit=r;
+      }
+    }
+  }catch(e){}
+  if(cwins>wins){ wins=cwins; if(!hit) hit={name:(chit&&(chit.name||chit.riot))||String(name||"").split("#")[0]}; }
+  return wins>0 ? {name:(hit&&hit.name)||String(name||"").split("#")[0], wins} : null;
 }
 function myeolChip(name){
   const e=myeolOf(name); if(!e||!e.wins) return '';
-  return `<span title="스쿼드 멸망전(대규모 팀 대항전) 역대 우승 기록 — 디코 명예의전당 채널 집계" style="background:rgba(255,90,90,.10);border:1px solid rgba(255,90,90,.45);color:#ff9d9d;font-size:var(--fs-sm);font-weight:800;padding:3px 10px;border-radius:9px;white-space:nowrap">⚔️ 멸망전 우승 ${e.wins}회</span>`;
+  return `<span title="스쿼드 멸망전(대규모 팀 대항전) 역대 우승 기록 — 디코 명예의전당 채널 집계 + 커리어(CAREER) 기록" style="background:rgba(255,90,90,.10);border:1px solid rgba(255,90,90,.45);color:#ff9d9d;font-size:var(--fs-sm);font-weight:800;padding:3px 10px;border-radius:9px;white-space:nowrap">⚔️ 멸망전 우승 ${e.wins}회</span>`;
 }
 /* 🏅 [2026-08-12 클랜원 제보] 점수전 우승자에게만 뱃지가 없었다.
    멸망전은 MYEOL 탭 집계로 '⚔️ 멸망전 우승 N회' 뱃지가 붙는데 점수전은 커리어 목록에만 있어
@@ -15238,7 +15253,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611300310";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611300200";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

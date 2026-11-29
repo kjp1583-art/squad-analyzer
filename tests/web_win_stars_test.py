@@ -7,6 +7,9 @@
   A 세는 출처 — 멸망전(MYEOL).wins + 점수전(CAREER '점수전' 행) / 0이면 별 없음
   B 파이널 MVP — MYEOL_FINALS_MVPS 별칭 대조(망무새). 일반 우승과 함께면 특별한 별이 앞
   C 툴팁 — 파이널 MVP·멸망전·점수전 내역이 한 줄에
+  E CAREER 누락 방지 — MYEOL 탭에 없거나 적게 들어간 선수도 CAREER 탭으로 우승 횟수를 얻는다
+    (2026-11-30 제보: 태 웅 MYEOL=1·CAREER=2인데 1회로 표시 / 제10회 우승자 5명은 MYEOL에 아예 없음)
+    두 집계를 합산하지 않고 큰 쪽을 쓴다 — 같은 우승을 두 번 세지 않기 위해서
   D 배치 — 상단 배지 줄(.kz-toprow)에 엠블럼과 나란히 서고, 이름(.pname)을 덮지 않는다
 
   LD_LIBRARY_PATH=/workspace/work/pwlibs/root/usr/lib/x86_64-linux-gnu python3 tests/web_win_stars_test.py
@@ -70,8 +73,46 @@ with sync_playwright() as p:
     ok(h.count('class="kz-star mvp"') == 1 and h.count('class="kz-star win"') == 1, "B 우승 1 + MVP 1 = 별 2개")
     ok(h.find('class="kz-star mvp"') < h.find('class="kz-star win"'), "B MVP 별이 맨 앞")
 
+    # E CAREER 누락 방지 — MYEOL 탭은 봇이 긁은 일부(17명)뿐이라 제10회 우승자·역대 우승자가 빠져 있다
+    pg.evaluate("""() => {
+      MYEOL = new Map([
+        ["테스트태웅", {name:"테스트태웅", wins:1}],
+        ["테스트더많음", {name:"테스트더많음", wins:3}]
+      ]);
+      CAREERS = [
+        {title:"멸망전 우승자", name:"테스트태웅", riot:"", date:"2024-12-06 (제5회)", cur:false},
+        {title:"멸망전 우승자", name:"테스트태웅", riot:"", date:"2026-11-29 (제10회)", cur:true},
+        {title:"점수전 우승자", name:"테스트태웅", riot:"", date:"2024-09-20 (제2회)", cur:false},
+        {title:"멸망전 우승자", name:"테스트커리어만", riot:"테스트커리어만#8209", date:"2026-11-29 (제10회)", cur:true},
+        {title:"멸망전 우승자", name:"테스트더많음", riot:"", date:"2024-12-06 (제5회)", cur:false},
+        {title:"멸망전 우승자", name:"테스트 건빡", riot:"테스트건빡#3004", date:"2024-12-06 (제5회)", cur:false},
+        {title:"멸망전 우승자", name:"테스트건빡", riot:"테스트건빡#3004", date:"2026-11-29 (제10회)", cur:true}
+      ];
+    }""")
+
+    e = pg.evaluate("myeolOf('테스트태웅')")
+    ok(bool(e) and e["wins"] == 2, "E MYEOL 1회 + CAREER 2회 → 멸망전 우승 2회 (%s)" % (e,))
+    ok(pg.evaluate("myeolChip('테스트태웅')").count("멸망전 우승 2회") == 1, "E 뱃지에 '⚔️ 멸망전 우승 2회'")
+    c = pg.evaluate("kzWinCounts('테스트태웅')")
+    ok(c == {"mv": 0, "mw": 2, "jw": 1, "total": 3}, "E 별 집계 멸망전 2 + 점수전 1 = 3 (%s)" % c)
+    h = pg.evaluate("winStarsHtml('테스트태웅')")
+    ok(h.count('class="kz-star win"') == 3 and "우승 3회" in h, "E 황금별 3개 · 캡션 '우승 3회'")
+
+    e = pg.evaluate("myeolOf('테스트커리어만#8209')")
+    ok(bool(e) and e["wins"] == 1, "E MYEOL에 없는 선수도 CAREER로 1회 (%s)" % (e,))
+    ok("멸망전 우승 1회" in pg.evaluate("myeolChip('테스트커리어만#8209')"), "E MYEOL에 없어도 ⚔️ 뱃지가 붙는다")
+    ok(pg.evaluate("winStarsHtml('테스트커리어만#8209')").count('class="kz-star win"') == 1, "E MYEOL에 없어도 황금별 1개")
+
+    e = pg.evaluate("myeolOf('테스트더많음')")
+    ok(bool(e) and e["wins"] == 3, "E 두 집계를 더하지 않고 큰 쪽 (MYEOL 3 · CAREER 1 → 3) (%s)" % (e,))
+    ok(pg.evaluate("myeolOf('아무도없는사람')") is None, "E 기록 없는 선수는 null(뱃지·별 없음)")
+    e = pg.evaluate("myeolOf('테스트건빡#3004')")
+    ok(bool(e) and e["wins"] == 2, "E CAREER 표기가 '테스트 건빡'(공백)·프로필은 태그 붙은 닉 → 같은 사람 2회 (%s)" % (e,))
+
     # D 실제 카드에 넣어 배치 확인 — 엠블럼(가짜 132x121) 옆에 별이 겹치지 않고, 이름을 덮지 않는다
     layout = pg.evaluate("""() => {
+      MYEOL = new Map([["테스트우승", {name:"테스트우승", wins:2}], ["테스트엠브이피", {name:"테스트엠브이피", wins:1}]]);
+      CAREERS = [];
       const host = document.createElement("div");
       host.className = "card hasbanner";
       host.style.cssText = "position:relative;width:900px;margin:20px;padding:18px";
