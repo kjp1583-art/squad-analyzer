@@ -31,4 +31,26 @@ for(const mode of ['first','last']){
 const r=B.create({names:mk(30),laps:3,mode:'last',seed:99}).run();
 const kinds=r.log.map(l=>l.text).join('\n');
 ok('포탑·사건 로그가 쌓인다', /포탑|저격|역풍|부스터|대혼란|자리 바꾸기/.test(kinds));
+// 스킬·궁극기가 전부 나온다 · 궁극기는 한 판 3번까지 · 컷씬 동안 레이스 시간이 멈춘다
+{
+  const sk=new Set(), ul=new Set(); let maxU=0, frozen=true, godHit=false;
+  for(let s=1;s<=300;s++){
+    const r=B.create({names:mk(16),laps:2,mode:s%2?'first':'last',seed:s*31+7});
+    let lastCut=0;
+    while(!r.over){
+      if(r.cut){ const t0=r.t, ps=r.racers.map(x=>x.p); r.step(); if(r.t!==t0||r.racers.some((x,i)=>x.p!==ps[i])&&r.cut) frozen=false; continue; }
+      const gods=r.racers.filter(x=>x.god>0&&!x.rank).map(x=>[x,x.hits]);
+      r.step();
+      for(const [x,h] of gods) if(x.god>0&&x.hits>h) godHit=true;
+      if(r.cutN!==lastCut){ lastCut=r.cutN; if(r.cut) ul.add(r.cut.k); }
+    }
+    maxU=Math.max(maxU,r.ults);
+    for(const l of r.log){ const m=/(연쇄 번개|블랙홀!|바나나 지옥|순간이동|절대영도|로켓 배달|자석)/.exec(l.text); if(m) sk.add(m[1]); }
+  }
+  ok('일반 스킬 7종이 다 나온다 ('+[...sk].join('·')+')', sk.size===7);
+  ok('궁극기 5종이 다 나온다 ('+[...ul].join('·')+')', ul.size===5);
+  ok('궁극기는 한 판 최대 3번', maxU<=3);
+  ok('컷씬 동안 레이스는 멈춘다', frozen);
+  ok('무적 독수리는 맞지 않는다', !godHit);
+}
 console.log(bad?'FAILED':'ALL PASS'); process.exit(bad?1:0);
