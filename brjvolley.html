@@ -33,10 +33,11 @@ header h1{margin:0;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow
 .btn.gold{background:linear-gradient(180deg,#ffd75e,#f09a12);color:var(--ink);box-shadow:0 4px 0 #8a5a00}
 .btn.alt{background:linear-gradient(180deg,#8b98c9,#5b6aa3);box-shadow:0 4px 0 #333f70}
 .rec{font-size:clamp(11px,2vw,13px);opacity:.85}
-#pad{flex:none;display:none;justify-content:space-between;align-items:center;padding:6px 14px calc(12px + env(safe-area-inset-bottom));gap:10px}
+#pad{flex:none;display:none;justify-content:space-between;align-items:flex-end;padding:6px min(14px,3vw) calc(12px + env(safe-area-inset-bottom));gap:8px}
 #pad.on{display:flex}
-.cl{display:flex;gap:10px}.cl button{width:76px;height:76px;border-radius:50%;border:3px solid var(--line);background:var(--panel);color:var(--txt);font-size:26px;font-weight:900;box-shadow:0 5px 0 var(--line);touch-action:none}
-.cl button.big{width:84px;height:84px;font-size:15px}.cl button.act{background:linear-gradient(180deg,#ffd75e,#f09a12);border-color:#fff;color:var(--ink);box-shadow:0 5px 0 #8a5a00}.cl button.down{transform:translateY(3px);filter:brightness(.92)}
+.cl{display:flex;gap:min(10px,2.4vw)}.cl button{width:min(76px,19vw);height:min(76px,19vw);border-radius:50%;border:3px solid var(--line);background:var(--panel);color:var(--txt);font-size:26px;font-weight:900;box-shadow:0 5px 0 var(--line);touch-action:none}
+.cr{display:grid;grid-template-columns:auto auto;gap:6px min(10px,2.4vw);justify-items:center}.cr #bd{grid-column:1/3;width:100%;height:40px;border-radius:20px;font-size:15px;background:linear-gradient(180deg,#8fe0ff,#3aa6e8);border-color:#fff;color:#08233f;box-shadow:0 4px 0 #1d5f96}
+.cl button.big{width:min(84px,20.5vw);height:min(84px,20.5vw);font-size:15px}.cl button.act{background:linear-gradient(180deg,#ffd75e,#f09a12);border-color:#fff;color:var(--ink);box-shadow:0 5px 0 #8a5a00}.cl button.down{transform:translateY(3px);filter:brightness(.92)}
 #hint{flex:none;text-align:center;font-size:12.5px;color:var(--mut);padding:0 12px calc(10px + env(safe-area-inset-bottom))}
 @media (pointer:coarse){#hint{display:none}}
 /* ---- 온라인 ---- */
@@ -91,7 +92,7 @@ header h1{margin:0;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow
       <div class="btns"><button class="btn" data-start="cpu" data-level="easy">쉬움</button><button class="btn" data-start="cpu" data-level="normal">보통</button><button class="btn gold" data-start="cpu" data-level="hard">어려움</button></div>
       <div class="btns"><button class="btn alt" data-start="2p">👥 2인 대전 (한 기기)</button><button class="btn gold" id="goOnline">🌐 온라인 대전</button></div>
       <p class="rec" id="rec"></p>
-      <p class="rec">이동 ←→ / A D · 점프 ↑ / W · 때리기 Space(공중에서 누르면 <b>강타</b>, ↓ 같이 누르면 내려찍기) · 2P는 방향키 + Enter</p>
+      <p class="rec">이동 ←→ / A D · 점프 ↑ / W · 때리기 Space(공중에서 누르면 <b>강타</b>, ↓ 같이 누르면 내려찍기) · <b>대쉬</b> 왼쪽 Shift(또는 방향 + Space — 공이 멀 때 몸을 날려 받는다) · 2P는 방향키 + Enter, 대쉬 오른쪽 Shift</p>
     </div>
     <div class="ov" id="ovOver"><h2 id="overT">승리!</h2><p id="overP"></p><div class="btns"><button class="btn gold" id="again">한 판 더</button><button class="btn alt" id="toMenu">메뉴</button></div></div>
     <div class="ov" id="ovWait"><h2 id="waitT">상대를 기다려요</h2><p id="waitP"></p><div class="codeBig" id="waitCode" hidden></div><div class="btns"><button class="btn alt" id="waitBack" hidden>돌아가기</button><button class="btn alt" id="waitCancel">나가기</button></div></div>
@@ -100,11 +101,11 @@ header h1{margin:0;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow
   </div></div>
   <div id="pad" aria-label="터치 조작">
     <div class="cl"><button id="bl" aria-label="왼쪽으로 이동">◀</button><button id="br" aria-label="오른쪽으로 이동">▶</button></div>
-    <div class="cl"><button id="bh" class="act big" aria-label="때리기. 공중에서 누르면 강타">때리기</button><button id="bj" class="big" aria-label="점프">점프</button></div>
+    <div class="cl cr"><button id="bd" aria-label="대쉬. 보고 있는 쪽(또는 누른 방향)으로 몸을 날린다">💨 대쉬</button><button id="bh" class="act big" aria-label="때리기. 공중에서 누르면 강타">때리기</button><button id="bj" class="big" aria-label="점프">점프</button></div>
   </div>
-  <div id="hint">키보드: ←→ 이동 · ↑ 점프 · Space 때리기(공중=강타) · ↓ 같이 누르면 내려찍기 · P 일시정지</div>
+  <div id="hint">키보드: ←→ 이동 · ↑ 점프 · Space 때리기(공중=강타) · ↓ 같이 누르면 내려찍기 · <b>Shift 대쉬</b>(←/→ + Space 도 대쉬) · P 일시정지</div>
 </div>
-<script src="brjvolley.js?v=3"></script>
+<script src="brjvolley.js?v=4"></script>
 <script src="brjvolley_net.js?v=2"></script>
 <script>
 (function(){
@@ -115,7 +116,7 @@ const cv=$('cv'), ctx=cv.getContext('2d');
 const ls={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 // ---------- 상태 ----------
 let G=null, MODE='menu', LEVEL='normal', P2=false, paused=false, parts=[], texts=[], shake=0, flash=0, clouds=[], banner=null, acc=0, last=0, tNow=0, ballAng=0, trail=[];
-const keys={}, pend={}, tpend={}, touch={l:false,r:false,u:false,hit:false}, hitEdge=[false,false];
+const keys={}, pend={}, tpend={}, touch={l:false,r:false,u:false,hit:false,dash:false}, hitEdge=[false,false], dashPrev=[false,false];
 const REC=(()=>{try{return JSON.parse(ls.get('brjvolley_rec')||'{}')||{};}catch(e){return {};}})();
 function saveRec(){ ls.set('brjvolley_rec',JSON.stringify(REC)); }
 function recText(){ const L={easy:'쉬움',normal:'보통',hard:'어려움'}; const p=['easy','normal','hard'].filter(k=>REC[k]&&(REC[k].w||REC[k].l)).map(k=>`${L[k]} ${REC[k].w||0}승 ${REC[k].l||0}패`); return p.length?'내 기록: '+p.join(' · ')+(REC.best?` · 최고 연승 ${REC.best}`:''):'아직 기록이 없어요. 첫 판을 시작해 보세요!'; }
@@ -130,15 +131,19 @@ const TINT={}; function tinted(n){   // 상대 병아리는 색을 돌려 구분
 let AC=null, MUTED=ls.get('brjvolley_mute')==='1';
 function ac(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==='suspended') AC.resume(); return AC; }
 function tone(f0,f1,d,type,vol){ if(MUTED) return; const a=ac(); if(!a) return; const t=a.currentTime, o=a.createOscillator(), g=a.createGain(); o.type=type||'square'; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+d); g.gain.setValueAtTime(vol||.12,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+d+.02); }
-const SND={hit:()=>tone(420,300,.09,'triangle',.16),dig:()=>tone(300,200,.12,'triangle',.18),spike:()=>{tone(900,120,.2,'sawtooth',.14);tone(160,60,.18,'square',.12);},wall:()=>tone(240,200,.05,'sine',.08),net:()=>tone(180,120,.08,'sine',.1),bounce:()=>tone(140,70,.12,'sine',.18),point:()=>{tone(523,523,.1,'square',.1);setTimeout(()=>tone(659,659,.1,'square',.1),100);setTimeout(()=>tone(784,784,.18,'square',.1),200);},lose:()=>{tone(392,392,.12,'square',.1);setTimeout(()=>tone(294,294,.2,'square',.1),130);},win:()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,f,.16,'square',.11),i*120));},serve:()=>tone(660,880,.08,'sine',.1)};
+const SND={hit:()=>tone(420,300,.09,'triangle',.16),dig:()=>tone(300,200,.12,'triangle',.18),spike:()=>{tone(900,120,.2,'sawtooth',.14);tone(160,60,.18,'square',.12);},wall:()=>tone(240,200,.05,'sine',.08),net:()=>tone(180,120,.08,'sine',.1),bounce:()=>tone(140,70,.12,'sine',.18),point:()=>{tone(523,523,.1,'square',.1);setTimeout(()=>tone(659,659,.1,'square',.1),100);setTimeout(()=>tone(784,784,.18,'square',.1),200);},lose:()=>{tone(392,392,.12,'square',.1);setTimeout(()=>tone(294,294,.2,'square',.1),130);},win:()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,f,.16,'square',.11),i*120));},serve:()=>tone(660,880,.08,'sine',.1),dash:()=>tone(520,180,.16,'triangle',.12),save:()=>{tone(380,760,.12,'triangle',.16);}};
 const snd=n=>{ try{ SND[n]&&SND[n](); }catch(e){} };
 // ---------- 입력 ----------
-const K1={l:['ArrowLeft','KeyA'],r:['ArrowRight','KeyD'],u:['ArrowUp','KeyW'],d:['ArrowDown','KeyS'],hit:['Space','KeyZ','KeyF']};
-const K2={l:['ArrowLeft'],r:['ArrowRight'],u:['ArrowUp'],d:['ArrowDown'],hit:['Enter','NumpadEnter','Slash']};
-const K1B={l:['KeyA'],r:['KeyD'],u:['KeyW'],d:['KeyS'],hit:['Space','KeyF']};   // 2인용일 때 1P 는 글자 키만
+const K1={l:['ArrowLeft','KeyA'],r:['ArrowRight','KeyD'],u:['ArrowUp','KeyW'],d:['ArrowDown','KeyS'],hit:['Space','KeyZ','KeyF'],dash:['ShiftLeft','KeyX']};
+const K2={l:['ArrowLeft'],r:['ArrowRight'],u:['ArrowUp'],d:['ArrowDown'],hit:['Enter','NumpadEnter','Slash'],dash:['ShiftRight','Period']};
+const K1B={l:['KeyA'],r:['KeyD'],u:['KeyW'],d:['KeyS'],hit:['Space','KeyF'],dash:['ShiftLeft','KeyG']};   // 2인용일 때 1P 는 글자 키만
 const down=(list)=>list.some(c=>keys[c]||pend[c]);   // 한 프레임보다 짧게 톡 눌러도 한 번은 먹는다(pend)
-function in1(){ const K=P2?K1B:K1; return {l:down(K.l)||touch.l||tpend.l,r:down(K.r)||touch.r||tpend.r,u:down(K.u)||touch.u||tpend.u,d:down(K.d),hit:down(K.hit)||touch.hit||tpend.hit}; }
-function in2(){ return {l:down(K2.l),r:down(K2.r),u:down(K2.u),d:down(K2.d),hit:down(K2.hit)}; }
+// 대쉬 키는 엔진 입장에서 「방향 + 때리기」다(온라인 입력 비트 그대로). 누른 순간 한 프레임만 그렇게 바꾸고, 방향을 안 눌렀으면 보고 있는 쪽으로.
+function dashIn(i,side){ const on=!!i.dash, edge=on&&!dashPrev[side]; dashPrev[side]=on; delete i.dash;
+  if(edge){ i.hit=true; if(!i.l&&!i.r){ const p=G&&G.s&&G.s.p[side], f=p?p.face:(side?-1:1); if(f<0) i.l=true; else i.r=true; } }
+  return i; }
+function in1(side){ const K=P2?K1B:K1; return dashIn({l:down(K.l)||touch.l||tpend.l,r:down(K.r)||touch.r||tpend.r,u:down(K.u)||touch.u||tpend.u,d:down(K.d),hit:down(K.hit)||touch.hit||tpend.hit,dash:down(K.dash)||touch.dash||tpend.dash},side||0); }
+function in2(){ return dashIn({l:down(K2.l),r:down(K2.r),u:down(K2.u),d:down(K2.d),hit:down(K2.hit),dash:down(K2.dash)},1); }
 window.addEventListener('keydown',e=>{
   if((MODE==='play'||MODE==='net')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
   if(e.target&&e.target.id==='codeIn') return;
@@ -148,10 +153,10 @@ window.addEventListener('keydown',e=>{
   ac();
 });
 window.addEventListener('keyup',e=>{ keys[e.code]=false; });
-window.addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; touch.l=touch.r=touch.u=touch.hit=false; if(MODE==='play'&&!paused) setPause(true); });
+window.addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; touch.l=touch.r=touch.u=touch.hit=touch.dash=false; if(MODE==='play'&&!paused) setPause(true); });
 function bindPad(id,key){ const b=$(id); const on=e=>{ e.preventDefault(); touch[key]=true; tpend[key]=true; b.classList.add('down'); ac(); }, off=e=>{ e.preventDefault(); touch[key]=false; b.classList.remove('down'); };
   b.addEventListener('pointerdown',on); ['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,off)); b.addEventListener('contextmenu',e=>e.preventDefault()); }
-bindPad('bl','l'); bindPad('br','r'); bindPad('bj','u'); bindPad('bh','hit');
+bindPad('bl','l'); bindPad('br','r'); bindPad('bj','u'); bindPad('bh','hit'); bindPad('bd','dash');
 if(window.matchMedia&&matchMedia('(pointer:coarse)').matches) $('pad').classList.add('on');
 // ---------- 흐름 ----------
 function show(id,on){ $(id).classList.toggle('show',!!on); }
@@ -179,6 +184,8 @@ function handleEv(){
     if(e.t==='hit'){ snd('hit'); burst(e.x,e.y,'#fff',6,2.5); }
     else if(e.t==='dig'){ snd('dig'); burst(e.x,e.y,'#bfe8ff',10,3); say('톡!',e.x,e.y-28,'#bfe8ff'); }
     else if(e.t==='spike'){ snd('spike'); burst(e.x,e.y,'#ffd23c',18,5); flash=.35; shake=7; say('쾅!',e.x,e.y-30,'#ffd23c',26); }
+    else if(e.t==='dash'){ snd('dash'); burst(e.x,GROUND-4,'#e8c27a',10,2.2); say('슝!',e.x,GROUND-60,'#bfe8ff',16); }
+    else if(e.t==='save'){ snd('save'); burst(e.x,e.y,'#8fe0ff',14,3.5); say('구출!',e.x,e.y-28,'#8fe0ff',20); }
     else if(e.t==='wall') snd('wall'); else if(e.t==='net'){ snd('net'); burst(NET_X,NET_TOP+20,'#fff',4,1.5); }
     else if(e.t==='bounce') { snd('bounce'); burst(e.x,GROUND,'#e8c27a',8,2.5); }
     else if(e.t==='point'){ updScore(); const mine=e.side===(MODE==='net'?MYSIDE:0); if(P2||mine) snd('point'); else snd('lose'); banner={t:(P2?(mine?'1P':'2P')+' 득점!':mine?'득점! +1':'실점…'),life:70,c:mine?'#ffe27a':'#ffb0c0'}; }
@@ -223,10 +230,13 @@ function shadow(x,y,r,a){ ctx.fillStyle=`rgba(0,0,0,${a})`; ctx.beginPath(); ctx
 function drawChick(p,idx){
   const air=GROUND-p.y, sc=Math.max(.6,1-air/360);
   shadow(p.x,GROUND,22*sc,.28*sc);
-  const name=p.pose==='hit'?(air>6?'chick_atk2':'chick_atk1'):p.pose==='jump'?'chick_skill':'chick_idle';
+  const dive=p.dash>0||p.rec>0;
+  const name=dive?'chick_hit':p.pose==='hit'?(air>6?'chick_atk2':'chick_atk1'):p.pose==='jump'?'chick_skill':'chick_idle';
   let im=idx===(MODE==='net'?1-MYSIDE:1)?tinted(name):ld(name); const ok=im&&(im.complete===undefined||im.complete)&&(im.naturalWidth||im.width);
   const size=64, x=p.x, y=p.y+3;
-  ctx.save(); ctx.translate(x,y); ctx.scale(p.face<0?-1:1,1); if(p.pose==='jump'&&p.vy<0) ctx.scale(.94,1.08); else if(p.vy>0&&air>2) ctx.scale(1.04,.96);
+  ctx.save(); ctx.translate(x,y); ctx.scale(p.face<0?-1:1,1);
+  if(dive){ const k=p.dash>0?1:Math.min(1,p.rec/5); ctx.translate(10*k,-31+6*k); ctx.rotate(1.35*k); ctx.translate(0,31); if(p.dash>0&&(p.dash&3)===0) parts.push({x:p.x-p.face*14,y:GROUND-3,vx:-p.face*(.6+Math.random()),vy:-.6-Math.random(),l:16,m:16,c:'#e8c27a',r:2+Math.random()*2}); }
+  else if(p.pose==='jump'&&p.vy<0) ctx.scale(.94,1.08); else if(p.vy>0&&air>2) ctx.scale(1.04,.96);
   if(ok) ctx.drawImage(im,-size/2,-size*.97,size,size); else { ctx.font='42px serif'; ctx.textAlign='center'; ctx.fillText('🐥',0,-6); }
   ctx.restore();
   ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.55)'; const lab=MODE==='net'?(NAMES[idx]||'').slice(0,8):idx===0?(P2?'1P':'나'):(P2?'2P':'CPU'); ctx.strokeText(lab,x,p.y-64); ctx.fillStyle=idx===0?'#9cc6ff':'#ff9fb4'; ctx.fillText(lab,x,p.y-64);
@@ -437,7 +447,7 @@ function netBarText(){
   const cc=!m.finished&&st.canClaim&&!m.localOver; const b=$('nbClaim'); if(b.hidden===cc) b.hidden=!cc;
 }
 let INJECT=null;
-function sampleBits(){ if(INJECT){ for(const k in pend) delete pend[k]; for(const k in tpend) delete tpend[k]; return INJECT(NETM.G.s.t,MYSIDE)&31; } const b=NL.enc(in1()); for(const k in pend) delete pend[k]; for(const k in tpend) delete tpend[k]; return b; }
+function sampleBits(){ if(INJECT){ for(const k in pend) delete pend[k]; for(const k in tpend) delete tpend[k]; return INJECT(NETM.G.s.t,MYSIDE)&31; } const b=NL.enc(in1(MYSIDE)); for(const k in pend) delete pend[k]; for(const k in tpend) delete tpend[k]; return b; }
 function netFrame(dt){
   const m=NETM; if(!m) return;
   if(CD.phase==='wait'&&m.status.state==='play'){

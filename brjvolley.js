@@ -4,6 +4,8 @@
  *
  * const g = BrjVolley.create({seed:1, level:'normal'|'easy'|'hard'|null, target:15, p2cpu:true});
  * g.step(in1, in2)   in = {l,r,u,d,hit}  (hit 는 누른 순간 한 번만 먹는다 — 엔진이 가장자리를 본다)
+ * 대쉬(몸 날리기): 땅에서 방향(←/→)을 누른 채 때리기를 눌렀는데 공이 손에 안 닿으면 그쪽으로 몸을 날린다(새 입력 비트 없음 — 온라인 프로토콜 그대로).
+ *   DASH_T 프레임 미끄러지고 REC_T 프레임 엎드려 있다(그동안 이동·점프·때리기 불가). 날리는 중·엎드린 몸에 공이 닿으면 높이 퍼 올린다('save').
  * g.s                상태: {ball:{x,y,vx,vy,spin}, p:[{x,y,vy,side,pose,...},{...}], score:[a,b], phase, server, winner, t, ev:[...]}
  * g.hash()           상태 해시(정수 32비트) · g.dump() 정수 배열 — 온라인 락스텝이 어긋남을 잡는 데 쓴다. 시뮬레이션 경로에는 Math.random·Date·삼각함수가 없다(CPU AI 는 예외, 온라인에서는 안 쓴다)
  * g.cpuInput(i[,level])  i 번 선수(0|1)의 CPU 입력(level 로 난이도를 따로 줄 수 있다)
@@ -15,10 +17,12 @@
   var BR = 16, PR = 22, PCY = 24, SUB = 3;                       // 공 반지름 · 선수 머리 원 반지름 · 발에서 원 중심까지
   var G_BALL = 0.24, G_P = 0.5, JUMP = 9.4, SPEED = 3.7, VMAX = 9.2, SPIKE_V = 9.0, DIG_V = 8.2;   // 원작 느낌: 공이 천천히 떠 있다 떨어진다(1프레임 = 1/60초)
   var POINT_T = 75, READY_T = 45;
+  var DASH_T = 20, DASH_V = 7.4, REC_T = 16, DIVE_CY = 12, DIVE_POP = -7.2;   // 대쉬: 프레임 · 첫 속도(선형으로 줄어 약 78px) · 엎드린 프레임 · 몸 높이 · 퍼 올리는 속도
   // 때리기 각도 표 [cos, sin] — 지상 −60° · 강타 위 −34° · 앞 12° · 아래 40° · 아래+앞 50° · 아래+뒤 32°. (옛 Math.cos/sin 값을 그대로 옮긴 것: 동작은 같다)
   var SPK = { g: [0.5000000000000001, -0.8660254037844386], u: [0.8290375725550416, -0.5591929034707469], f: [0.9781476007338057, 0.20791169081775931], d: [0.766044443118978, 0.6427876096865393], df: [0.6427876096865394, 0.766044443118978], bk: [0.848048096156426, 0.5299192642332049] };
   var PHASE = { ready: 1, rally: 2, point: 3, over: 4 };
   var LV = { easy: { delay: 16, err: 44, spd: 0.72, jump: 0.55, spike: 0.35 }, normal: { delay: 8, err: 24, spd: 0.88, jump: 0.8, spike: 0.6 }, hard: { delay: 3, err: 9, spd: 1.0, jump: 1.0, spike: 0.9 } };
+  var DIVE_P = { easy: 0.04, normal: 0.12, hard: 0.3 };            // CPU 가 못 닿는 공에 몸을 날릴 확률(프레임당)
 
   function rng(seed) { var a = (seed >>> 0) || 1; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -30,7 +34,7 @@
       ball: { x: 108, y: 70, vx: 0, vy: 0, spin: 0, cool: 0 },
       p: [mk(0), mk(1)], score: [0, 0], phase: 'ready', timer: READY_T, server: 0, winner: -1, t: 0, ev: [], rally: 0, target: target, lastHit: -1, shake: 0
     };
-    function mk(side) { return { side: side, x: side ? 324 : 108, y: GROUND, vy: 0, vx: 0, pose: 'idle', poseT: 0, hitLock: 0, prevHit: false, face: side ? -1 : 1 }; }
+    function mk(side) { return { side: side, x: side ? 324 : 108, y: GROUND, vy: 0, vx: 0, pose: 'idle', poseT: 0, hitLock: 0, prevHit: false, face: side ? -1 : 1, dash: 0, rec: 0, ddir: 0 }; }
     var ai = [{ tx: 108, ct: 0, hist: [] }, { tx: 324, ct: 0, hist: [] }];
     var g = { s: s, W: W, H: H, GROUND: GROUND, NET_X: NET_X, NET_TOP: NET_TOP, BR: BR, PR: PR, PCY: PCY };
 
@@ -39,12 +43,20 @@
       var b = s.ball, sx = s.server ? 324 : 108;
       b.x = sx; b.y = 80; b.vx = 0; b.vy = 0; b.spin = 0; b.cool = 0; s.rally = 0; s.lastHit = -1;
       s.p[0].x = 108; s.p[1].x = 324; s.p[0].y = s.p[1].y = GROUND; s.p[0].vy = s.p[1].vy = 0;
+      s.p[0].dash = s.p[1].dash = 0; s.p[0].rec = s.p[1].rec = 0;
     }
     g.reset = function () { s.score[0] = s.score[1] = 0; s.winner = -1; s.server = 0; s.phase = 'ready'; s.timer = READY_T; s.t = 0; serveSetup(); };
 
     // ---------- 선수 ----------
     function movePlayer(p, inp) {
       var lo = p.side ? NET_X + NET_HW + PR : PR, hi = p.side ? W - PR : NET_X - NET_HW - PR;
+      if (p.dash > 0 || p.rec > 0) {                               // 대쉬 중(미끄러짐) → 끝나면 엎드림. 입력은 안 먹는다
+        if (p.dash > 0) { p.vx = p.ddir * DASH_V * p.dash / DASH_T; p.x = clamp(p.x + p.vx, lo, hi); p.dash--; if (!p.dash) p.rec = REC_T; }
+        else { p.vx = 0; p.rec--; }
+        p.pose = p.dash ? 'dive' : p.rec ? 'down' : 'idle';
+        p.poseT = Math.max(0, p.poseT - 1); p.hitLock = Math.max(0, p.hitLock - 1);
+        return;
+      }
       var dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0), sp = SPEED * (inp.spd || 1);
       p.vx = dir * sp; p.x = clamp(p.x + p.vx, lo, hi);
       if (dir) p.face = dir;
@@ -57,7 +69,12 @@
     function hitCheck(p, inp, idx) {                               // 때리기 버튼(강타·받아치기) — 누른 순간 한 번
       var b = s.ball, cx = p.x, cy = p.y - PCY, dx = b.x - cx, dy = b.y - cy, d = Math.sqrt(dx * dx + dy * dy), R = PR + BR;
       var wantHit = inp.hit && !p.prevHit && p.hitLock === 0; p.prevHit = !!inp.hit;
-      if (!(wantHit && d < R + 12 && b.cool === 0)) return;
+      if (wantHit && !(d < R + 12 && b.cool === 0)) {                // 공이 손에 안 닿는다 → 땅에서 방향을 누르고 있으면 대쉬
+        var dd = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+        if (dd && p.y >= GROUND && p.vy === 0) { p.dash = DASH_T; p.ddir = dd; p.face = dd; p.hitLock = DASH_T + REC_T; p.pose = 'dive'; emit('dash', { x: p.x, side: p.side, dir: dd }); }
+        return;
+      }
+      if (!wantHit) return;
       var fwd = p.side ? -1 : 1, air = p.y < GROUND - 6, k;        // 앞쪽 기준 각도(위가 −) — 삼각함수 대신 상수 표(엔진마다 결과가 다를 수 있어서)
       if (air) { k = inp.d ? 'd' : inp.u ? 'u' : 'f'; if (inp.d && (p.side ? inp.l : inp.r)) k = 'df'; else if (inp.d && (p.side ? inp.r : inp.l)) k = 'bk'; }
       else k = 'g';
@@ -69,15 +86,16 @@
       emit(air ? 'spike' : 'dig', { x: b.x, y: b.y, side: p.side });
     }
     function resolve(p, idx) {                                     // 몸(머리 원)과의 물리 충돌 — 서브스텝마다
-      var b = s.ball, cx = p.x, cy = p.y - PCY, dx = b.x - cx, dy = b.y - cy, d = Math.sqrt(dx * dx + dy * dy), R = PR + BR;
+      var dive = p.dash > 0 || p.rec > 0, b = s.ball, cx = p.x, cy = p.y - (dive ? DIVE_CY : PCY), dx = b.x - cx, dy = b.y - cy, d = Math.sqrt(dx * dx + dy * dy), R = PR + BR;
       if (d >= R || d < 0.0001) return;
       var nx = dx / d, ny = dy / d, rvx = b.vx - p.vx, rvy = b.vy - p.vy, vn = rvx * nx + rvy * ny;
       b.x = cx + nx * R; b.y = cy + ny * R;
       if (vn < 0 && b.cool === 0) {                                // 상대속도의 법선 성분을 반사(반발 0.9) — 선수 속도가 공에 실린다
         b.vx = p.vx + (rvx - 1.9 * vn * nx); b.vy = p.vy + (rvy - 1.9 * vn * ny);
         if (ny < -0.3 && b.vy > -3.6) b.vy = -3.6 + Math.min(0, p.vy * 0.3);   // 머리로 받으면 살짝 뜬다
+        if (dive) { b.vx = b.vx * 0.4 + (p.side ? -1.5 : 1.5); if (b.vy > DIVE_POP) b.vy = DIVE_POP; }   // 몸 날려 받기 → 네트 쪽으로 높이 퍼 올린다
         if (s.lastHit !== idx) s.rally++;
-        s.lastHit = idx; b.cool = 3; emit('hit', { x: b.x, y: b.y, side: p.side }); p.pose = 'hit'; p.poseT = 8;
+        s.lastHit = idx; b.cool = 3; emit(dive ? 'save' : 'hit', { x: b.x, y: b.y, side: p.side }); if (!dive) p.pose = 'hit'; p.poseT = 8;
       }
     }
     // ---------- 공 ----------
@@ -168,6 +186,10 @@
           }
         }
         else if (comingMine && p.y >= GROUND && Math.hypot(dx, rb.y - (p.y - PCY)) < PR + BR + 6 && rb.y > GROUND - 70 && R() < lvn.spike * 0.8) out.hit = true;
+        else if (comingMine && p.y >= GROUND && !p.dash && !p.rec && p.hitLock === 0 && b.vy > 0 && ownSide(L.x)) {   // 걸어서는 못 닿는 공 → 몸 날리기
+          var gap = L.x - p.x, ag = Math.abs(gap);
+          if (ag > 34 && ag < 100 && L.t < 26 && (ag - 30) / (SPEED * lvn.spd) > L.t && R() < (DIVE_P[lvl] || DIVE_P.normal)) { out.hit = true; out.l = gap < 0; out.r = gap > 0; return out; }
+        }
       }
       if (a.tx - p.x > 6) out.r = true; else if (a.tx - p.x < -6) out.l = true;
       return out;
@@ -176,7 +198,7 @@
     // 시뮬레이션 값을 정수로 바꿔(×1024 반올림) 섞는다. 온라인에서는 두 브라우저가 같은 프레임에서 같은 값을 내야 한다.
     g.dump = function () {
       var b = s.ball, q = function (v) { return Math.round(v * 1024) | 0; }, a = [q(b.x), q(b.y), q(b.vx), q(b.vy), q(b.spin), b.cool | 0];
-      for (var i = 0; i < 2; i++) { var p = s.p[i]; a.push(q(p.x), q(p.y), q(p.vy), q(p.vx), p.hitLock | 0, p.poseT | 0, p.face | 0, p.prevHit ? 1 : 0); }
+      for (var i = 0; i < 2; i++) { var p = s.p[i]; a.push(q(p.x), q(p.y), q(p.vy), q(p.vx), p.hitLock | 0, p.poseT | 0, p.face | 0, p.prevHit ? 1 : 0, p.dash | 0, p.rec | 0, p.ddir | 0); }
       a.push(s.score[0], s.score[1], PHASE[s.phase] | 0, s.timer | 0, s.server | 0, s.t | 0, s.rally | 0, s.lastHit | 0, s.winner | 0);
       return a;
     };
@@ -185,6 +207,6 @@
     serveSetup();
     return g;
   }
-  root.BrjVolley = { create: create, BR: BR, PR: PR, PCY: PCY, W: W, H: H, GROUND: GROUND, NET_X: NET_X, NET_TOP: NET_TOP, LEVELS: Object.keys(LV) };
+  root.BrjVolley = { create: create, BR: BR, PR: PR, PCY: PCY, W: W, H: H, GROUND: GROUND, NET_X: NET_X, NET_TOP: NET_TOP, DASH_T: DASH_T, REC_T: REC_T, LEVELS: Object.keys(LV) };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.BrjVolley;
 })(typeof window !== 'undefined' ? window : globalThis);

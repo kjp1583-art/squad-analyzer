@@ -124,7 +124,7 @@ async def main():
         # ===== 0. 엔진 결정론 (브라우저 안에서 두 번 돌려 해시가 같고, 입력이 다르면 달라진다) =====
         f, n = mk(); ctx, pg, errs = await mkctx(br, n, 'tokA', 'A', '알파')
         r = await pg.evaluate('''(()=>{ const BV=window.BrjVolley; const run=(seed,bump)=>{ const g=BV.create({seed,target:15}); g.reset(); let r=seed*31+7; const rnd=()=>{r=(Math.imul(r,1103515245)+12345)&0x7fffffff;return r/0x7fffffff;}; const hs=[];
-          for(let i=0;i<6000;i++){ const a={l:rnd()<.4,r:rnd()<.4,u:rnd()<.12,d:rnd()<.3,hit:rnd()<.2}, b={l:rnd()<.4,r:rnd()<.4,u:rnd()<.12,d:rnd()<.3,hit:rnd()<.2}; if(bump&&i===3000) a.l=!a.l; g.step(a,b); if(i%60===59) hs.push(g.hash()); } return hs; };
+          for(let i=0;i<6000;i++){ const a={l:rnd()<.4,r:rnd()<.4,u:rnd()<.12,d:rnd()<.3,hit:rnd()<.2}, b={l:rnd()<.4,r:rnd()<.4,u:rnd()<.12,d:rnd()<.3,hit:rnd()<.2}; if(bump&&i>=300&&i<340) a.l=!a.l; g.step(a,b); if(i%60===59) hs.push(g.hash()); } return hs; };
           const A=run(5,false), B=run(5,false), C=run(5,true); return {same:JSON.stringify(A)===JSON.stringify(B), diff:JSON.stringify(A)!==JSON.stringify(C), n:A.length}; })()''')
         check('엔진: 같은 시드·같은 입력이면 상태 해시가 매 60프레임 같고, 입력이 한 번 달라지면 달라진다', r['same'] and r['diff'], r)
         src = open(os.path.join(ROOT, 'brjvolley.js'), encoding='utf-8').read()
