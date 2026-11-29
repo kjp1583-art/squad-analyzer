@@ -10971,10 +10971,9 @@ const MYEOL_FINALS_MVPS=[
   {title:"멸망전 파이널 MVP",name:"지 르",riot:"지 르#8209",ed:10,date:"2026-11-29 (제10회)",note:"결승 3-1 역전 우승 · 2세트 벡스 14/1/8 · 4세트 나피리 10/4/16 게임 MVP"},
 ];
 // 🏆 [2026-08-30 사장님 지시] 개인 멸망전 본선 전적 — 프로필 카드 표기용(본선 경기의 그 선수 승패)
-function myeolMainRecOf(name){
-  const S=_myeolScrims(); if(!S) return null;
-  const gids=new Set(S.list.filter(m=>m.day>=MYEOL_MAIN_START).map(m=>m.gid));
-  if(!gids.size) return null;
+//    [2026-11-29 사장님 「10회 멸망전 꺼가 반영이 안 된 것 같은데 반영해줘」] 회차별로 센다 — 제9회 + 제10회(공식 경기만).
+function _myeolPlayerRec(name,gids){
+  if(!gids||!gids.size) return null;
   const src=(typeof GAMES_ALL!=="undefined"&&GAMES_ALL.size)?GAMES_ALL:GAMES;
   const me=_myNk(canonOfName(name)); if(!me) return null;
   let w=0,l=0;
@@ -10985,6 +10984,30 @@ function myeolMainRecOf(name){
       break;   // 한 판에 한 행만
     } }
   return (w+l)?{w,l}:null;
+}
+/* 제10회 본선 공식 경기 판 — 승패표·대진표와 같은 규칙을 그대로 쓴다(myeol10Stages):
+   · 예선: 같은 조 두 팀의 **첫 판만**(그 뒤 판은 연습·재경기). 몰수 처리된 두 팀(프싱 vs 뀨잉언진)은 몰수가 우선이라 판이 없다 → 개인 전적 미반영.
+   · 8강·4강·결승: 각 단계 시작 이후 대진표의 두 팀이 붙은 세트(승부가 난 뒤의 판은 연습). */
+function _myeol10OfficialGids(){
+  const det=(typeof aucMyeolAuctions==="function"?aucMyeolAuctions():[]).filter(d=>/제\s*10\s*회/.test(d.name))
+    .sort((a,b)=>String(b.finishedAt).localeCompare(String(a.finishedAt))||b.id-a.id)[0];
+  const cfg=det?aucMyeolCfg(det):null; if(!cfg) return null;
+  const St=myeol10Stages(cfg), out=new Set();
+  for(const D of St.GD||[]) for(const m of D.ms) if(!m.ff&&m.gid) out.add(m.gid);
+  for(const x of [...St.qf,...St.sf,St.fin]) if(x&&x.ser) for(const z of x.ser.sets) out.add(z.gid);
+  return out;
+}
+function myeolMainRecByEd(name){
+  const res=[];
+  const S=_myeolScrims();
+  if(S){ const r=_myeolPlayerRec(name,new Set(S.list.filter(m=>m.day>=MYEOL_MAIN_START).map(m=>m.gid))); if(r) res.push({ed:9,...r}); }
+  let g10=null; try{ g10=_myeol10OfficialGids(); }catch(e){ g10=null; }
+  { const r=_myeolPlayerRec(name,g10); if(r) res.push({ed:10,...r}); }
+  return res;
+}
+function myeolMainRecOf(name){
+  const eds=myeolMainRecByEd(name); if(!eds.length) return null;
+  return {w:eds.reduce((a,e)=>a+e.w,0),l:eds.reduce((a,e)=>a+e.l,0),eds};
 }
 function myeolBracketHtml(){
   const S=_myeolScrims();
@@ -11752,7 +11775,8 @@ async function aucEnsure(force){
     AUCGG.list=list; AUCGG.t=Date.now(); AUCGG.state="ok"; AUCGG.err=""; _aucCacheSave(); MYEOL_FAIR=null;   // 새 경매 결과가 오면 적정가(참가 60인 기준)를 다시 계산
   }catch(e){ AUCGG.err=String((e&&e.message)||e); if(!AUCGG.list.length) AUCGG.state="fail"; }
   finally{ _aucBusy=false; }
-  try{ if(document.querySelector(".vs-root,.vs-wait")&&VS_CUR) renderVs(VS_CUR,true); else if(document.querySelector(".tp-root")&&TEAM_CUR) renderTeam(TEAM_CUR); else if(document.getElementById("aucgg-host")||document.querySelector(".mx-ed")) renderMyeol(); }catch(e){}   // 회차·탭이 데이터에 따라 생기므로 통째로 다시 그린다
+  try{ if(document.querySelector(".vs-root,.vs-wait")&&VS_CUR) renderVs(VS_CUR,true); else if(document.querySelector(".tp-root")&&TEAM_CUR) renderTeam(TEAM_CUR); else if(document.getElementById("aucgg-host")||document.querySelector(".mx-ed")) renderMyeol();
+    else if(CUR_PLAYER&&document.querySelector(".pt-root, .prof")&&history.state&&history.state.route==="player"){ const ta=document.getElementById("cmtContent"); if(!(ta&&ta.value.trim())){ const y=window.scrollY; renderPlayer(CUR_PLAYER); window.scrollTo(0,y); } } }catch(e){}   // 🏆 개인 카드 멸망전 칸(제10회~)도 대회 데이터를 본다 — 오면 다시 그린다   // 회차·탭이 데이터에 따라 생기므로 통째로 다시 그린다
 }
 function aucMyeolAuctions(){   // 제9회를 뺀 멸망전 경매(내장 값에 없는 새 대회) — 적정가 분포에 더한다
   return [...AUCGG.det.values()].filter(d=>/AUCTION/i.test(d.mode)&&/멸망전/.test(d.name)&&!/(제\s*9\s*회|9\s*회)/.test(d.name));
@@ -13535,11 +13559,12 @@ function renderPlayer(name){
       if(_ts!=null){ const _pw=Math.round((_ts+((w+0.5*8)/(w+l+8))*10)/2*10)/10;
         it.push(cell("⚔️ 전투력",_pw.toFixed(1),"전투력차 1 = 예상승률 4%p","","전투력 = (내부티어 점수 + 내전 통산승률 수축×10) ÷ 2 — 예상승률·밸런스 사후평가와 같은 산식. 전투력차 1 = 예상승률 4%p")); } }
     // 🏆 멸망전 본선 개인 전적 — 본선(조별리그+토너먼트) 경기에 뛴 판의 승패 [2026-08-30 사장님 지시]
-    { const _mr=myeolMainRecOf(name);
+    { try{ aucEnsure(); }catch(e){}   // 제10회~ 전적은 대회(AUC) 데이터가 있어야 센다 — 오면 위에서 카드를 다시 그린다
+      const _mr=myeolMainRecOf(name);
       if(_mr) it.push(cell("🏆 멸망전",
         `${_mr.w+_mr.l}전 <b style="color:var(--win)">${_mr.w}승</b> <b style="color:var(--lose)">${_mr.l}패</b>`,
-        "제9회 본선 (조별리그+토너먼트)","",
-        "8/29 본선 개막 이후 '양 팀 모두 같은 멸망전 팀 4인 이상' 경기에서 본인이 뛴 판의 승패 — 경기가 기록되는 대로 자동 갱신")); }
+        _mr.eds.map(e=>`제${e.ed}회 ${e.w}승 ${e.l}패`).join(" · ")+" (본선)","",
+        "멸망전 본선(조별리그+토너먼트)에서 본인이 뛴 판의 승패 합계 — 제9회: 8/29 본선 개막 이후 팀 대 팀 경기 · 제10회: 예선은 같은 조 두 팀의 첫 판만, 8강·4강·결승은 대진표 세트만(몰수 경기는 판이 없어 개인 전적 미반영). 경기가 기록되는 대로 자동 갱신")); }
     if(_sc!=null) it.push(cell("🔥 내전 활약",`${_sc}<span style="font-size:12px;color:var(--mut);font-weight:600">/100</span>`,`${bandTag('act',_sc)} · 클랜 평균 50`,"cmp-hi",
       "내전 기록만으로 낸 활약 점수 — 승률 30% · MVP/ACE율 25% · 역적율 −20% · KDA 15% · 킬관여 10%. 솔랭·AI는 넣지 않습니다(그건 '클랜 상위 %'가 봅니다). 50점이 클랜 평균."));
     if(avgRatio!=null){ const q=pc("kda"); it.push(cell("KDA",avgRatio.toFixed(2),`${q.band}${kdaGames}판 평균`,q.cls,q.tip)); }
@@ -15098,7 +15123,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611300135";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611300200";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
