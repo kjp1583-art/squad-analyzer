@@ -9,7 +9,9 @@
       카운트다운 '3' · '2' · '1' · '가위바위보!' 순차 전송, 선/후, 블루/레드, 1-2-2-2-1 순서,
       남은 1명 선 팀 자동 배정, 번호 파싱, 줄임말(맛장유→맛동산장인유미)·모호한 줄임말 재요청,
       비차례 발언·이미 뽑힌 인원·로비 밖 인원 무시, 시간 초과 재안내/중단,
-      관전 슬롯(customSpectators) 판별과 참가 10명 확정 규칙(11~12명 방).
+      관전 슬롯(customSpectators) 판별과 참가 10명 확정 규칙(11~12명 방),
+      커스텀 로비(MUC) type='groupchat' 채팅 인식·시스템 줄 거름, puuid 기반 본인 채팅,
+      sec.pvp.net 대화방 ID 폴백, 진단 로그가 진행 로그창에 남는지.
 """
 import os
 import py_compile
@@ -623,9 +625,10 @@ ME = TEN[0]          # 맛동산장인유미 — 분석기를 켜고 '내전진�
 class EchoLcu:
     """로비 채팅을 닮은 LCU 클라이언트 — 보낸 말이 곧바로 채팅 목록에 되돌아온다(실제 롤과 같다)."""
 
-    def __init__(self, me, my_id, parts, echo=True):
+    def __init__(self, me, my_id, parts, echo=True, my_puuid=""):
         self._me = me
         self.my_id = my_id
+        self.my_puuid = my_puuid
         self.parts = parts
         self.echo = echo
         self.msgs = []
@@ -636,10 +639,13 @@ class EchoLcu:
         return True
 
     def me(self):
-        return {"id": self.my_id, "gameName": self._me}
+        return {"id": self.my_id, "puuid": self.my_puuid, "gameName": self._me}
 
     def chat_id(self):
         return self.cid
+
+    def chat_types(self):
+        return "groupchat:" + str(self.cid)
 
     def messages(self):
         return list(self.msgs)
@@ -670,7 +676,9 @@ def manual_runner(client, names, clk=None):
     """스레드 없이 _pump 를 직접 돌리는 실행기 — _run 이 하던 초기화만 옮겨 온다."""
     r = ld.DraftRunner(client=client, interval=0.01, names=names)
     mine = client.me()
-    r._me, r._my_id = str(mine.get("gameName") or ""), str(mine.get("id") or "")
+    r._me = str(mine.get("gameName") or "")
+    r._my_id = str(mine.get("id") or "")
+    r._my_puuid = str(mine.get("puuid") or getattr(client, "my_puuid", "") or "")
     r.engine = ld.DraftEngine(names, send=r._chat_send, now=clk or Clock())
     r.engine.start()
     r._pump()                            # 첫 폴링 = 시작 전 대화 프라임
@@ -801,6 +809,146 @@ def test_bot_echo_filter():
           r._take_bot_echo("2") is False)
 
 
+def test_groupchat_messages():
+    """[2026-11-29 사장님 제보] 커스텀 로비(MUC) 채팅은 type='groupchat' — 예전엔 전부 걸러져
+    'ㅉ'·'찌'를 아예 감지하지 못했다. 시스템·정보 줄만 빠지고 나머지는 다 먹여야 한다."""
+    parts = {f"id{i + 1}": n for i, n in enumerate(TEN)}
+    c = EchoLcu(ME, "id1", parts)
+
+    def say(mtype, from_id, body):
+        m = c.say(from_id, body)
+        if mtype is not None:
+            m["type"] = mtype
+        return m
+
+    # 시작 전에 쌓여 있던 시스템 줄·대화는 먹이지 않는다(프라임)
+    say("system", None, "맛동산장인유미 님이 로비에 참가했습니다")
+    say("groupchat", "id2", "ㅉㅉㅉㅉ")
+    r = manual_runner(c, TEN)                 # 첫 _pump = 프라임
+    fed = record_feed(r)
+    check("시작 전 groupchat 히스토리·시스템 줄은 먹이지 않음", fed == [], fed)
+
+    say("system", None, "김철수 님이 로비에 참가했습니다")
+    say("information", None, "대기 중")
+    r._pump()
+    check("system·information 줄은 사용자 채팅이 아님", fed == [], fed)
+
+    say("groupchat", "id1", "ㅉ")           # 호스트 — 초성 가위
+    say("groupchat", "id2", "ㅂ")            # 김철수 — 초성 보
+    r._pump()
+    check("type='groupchat' 'ㅉ'·'ㅂ' 채팅이 엔진에 들어간다", (ME, "ㅉ") in fed and (TEN[1], "ㅂ") in fed, fed)
+    check("groupchat 채팅으로 가위바위보 판정 완료",
+          r.engine.captains == [ME, TEN[1]] and r.engine.phase == "side",
+          (r.engine.captains, r.engine.phase))
+
+    say("groupchat", "id1", "찌")           # 이번 판정이 끝나 '찌'는 무시돼야 한다(이미 팀장 확정)
+    say("groupchat", "id1", "선")
+    r._pump()
+    check("groupchat '선' 인식", r.engine.phase == "color" and r.engine.seon == ME,
+          (r.engine.phase, r.engine.seon))
+
+    say("groupchat", "id1", "레드")          # 진영은 선(호스트)이 고른다
+    r._pump()
+    check("groupchat '레드' 인식 → 지명 시작",
+          r.engine.phase == "draft" and r.engine.seon_color == "레드" and len(r.engine.roster) == 8,
+          (r.engine.phase, r.engine.seon_color))
+
+    cap = r.engine._current_captain()
+    who_id = "id1" if cap == ME else [k for k, v in parts.items() if v == cap][0]
+    say("groupchat", who_id, "3")
+    r._pump()
+    check("groupchat 번호 지목 '3' 인식", 3 in r.engine.taken, (cap, r.engine.taken))
+
+    # 예전 동작(chat·type 없음)도 그대로 살아 있어야 한다
+    say("chat", "id2", "가위")
+    say(None, "id2", "바위")
+    r._pump()
+    check("type='chat'·type 없음 메시지도 계속 통과", (TEN[1], "가위") in fed and (TEN[1], "바위") in fed, fed)
+
+
+def test_host_self_by_puuid():
+    """커스텀 로비 메시지는 발신자를 puuid 로만 주기도 한다 — summonerId 가 아닌 puuid 로도 내 채팅을 알아본다."""
+    c = EchoLcu(ME, "111", {"id2": TEN[1]}, echo=False, my_puuid="pu-me-1111")
+    r = manual_runner(c, TEN)
+    fed = record_feed(r)
+    c.say(None, "ㅉ", fromPid="pu-me-1111")
+    r._pump()
+    check("puuid(fromPid)만으로 내 채팅 인식", (ME, "ㅉ") in fed, fed)
+    c.say(None, "ㅁ", fromPid="pu-me-1111@kr.pvp.net")
+    r._pump()
+    check("puuid 에 '@도메인' 이 붙어도 인식", (ME, "ㅁ") in fed, fed)
+    c.say(None, "보", fromSummonerId=111)
+    r._pump()
+    check("summonerId 기반 인식도 유지", (ME, "보") in fed, fed)
+
+    c2 = EchoLcu(ME, "", {"id2": TEN[1]}, echo=False, my_puuid="pu-me-1111")
+    r2 = manual_runner(c2, TEN)
+    c2.say(None, "ㅉ", fromPid="pu-me-1111")
+    r2._my_id = ""                                  # summonerId 를 못 읽은 경우
+    fed2 = record_feed(r2)
+    r2._pump()
+    check("summonerId 없이 puuid 만 있어도 내 채팅 인식", (ME, "ㅉ") in fed2, fed2)
+
+
+def test_chat_id_sec_pvp_fallback():
+    """multiUserChatId·type(customGame/lobby) 이 안 잡혀도 대화방 id 로 로비 채팅방을 찾는다."""
+    def client(lobby, convs):
+        c = ld.LcuClient()
+
+        def get(path):
+            if path == "/lol-lobby/v2/lobby":
+                return lobby
+            if path == "/lol-chat/v1/conversations":
+                return convs
+            return None
+        c.get = get
+        return c
+
+    muc = {"id": "0055e8a1-7d3c-4a7e-9f4b-1c2d3e4f5a6b@sec.pvp.net", "type": "groupchat"}
+    c = client({}, [{"id": "friend-1", "type": "friend"}, muc])
+    check("sec.pvp.net 대화방 id 로 로비 채팅방 폴백", c.chat_id() == muc["id"], c.cid)
+    check("폴백 후 대화방 목록을 진단용으로 남긴다", "sec.pvp.net" in c.chat_types(), c.chat_types())
+
+    custom = {"id": "custom-1", "type": "customGame"}
+    c2 = client({}, [{"id": "friend-1", "type": "friend"}, muc, custom])
+    check("customGame 이 있으면 그 방을 먼저 쓴다", c2.chat_id() == "custom-1", c2.cid)
+
+    lid = "6a0f2c3d-1111-2222-3333-444455556666@sec.pvp.net"
+    c3 = client({"multiUserChatId": lid}, [{"id": "x-other@sec.pvp.net", "type": "groupchat"}, {"id": lid, "type": "groupchat"}])
+    check("multiUserChatId 가 맞는 방을 최우선", c3.chat_id() == lid, c3.cid)
+
+    c4 = client({}, [{"id": "friend-1", "type": "friend"}])
+    check("로비 방이 없으면 빈 값(친구 대화방은 쓰지 않음)", c4.chat_id() == "", c4.cid)
+
+
+def test_debug_notes_in_lines():
+    """창모드 .exe 에는 stdout 이 없다 — 진단은 진행 로그창(engine.lines)에도 남아야 한다."""
+    sent = []
+    r = ld.DraftRunner(client=EchoLcu(ME, "id1", {}), names=TEN)
+    r.engine = ld.DraftEngine(TEN, send=sent.append)
+    r.engine.start()
+    r._debug_once("no-cid", "로비 채팅방 ID를 못 찾았습니다 — 채팅을 읽지 못해 진행이 안 됩니다")
+    r._debug_once("no-cid", "같은 경고는 두 번 남기지 않는다")
+    notes = [x for x in r.engine.lines if x.startswith("[진단]")]
+    check("진단이 진행 로그창에 한 줄 남는다", len(notes) == 1 and "채팅방 ID" in notes[0], notes)
+    check("진단은 로비 채팅으로 보내지 않는다", not [x for x in sent if "[진단]" in x], sent)
+
+
+def test_debug_no_cid_includes_conv_types():
+    """채팅방을 못 잡았을 때 어떤 대화방이 보이는지 진단에 적는다(현장 디버깅용)."""
+    c = EchoLcu(ME, "id1", {})
+    c.cid = ""
+    c.chat_id = lambda: ""
+    c.chat_types = lambda: "friend:abc, groupchat:0055e8a1-7d3c"
+    r = ld.DraftRunner(client=c, interval=0.01, names=TEN)
+    r.engine = ld.DraftEngine(TEN, send=lambda _t: None)
+    r.engine.start()
+    r._pump()
+    notes = [x for x in r.engine.lines if x.startswith("[진단]")]
+    check("no-cid 진단에 보이는 대화방 목록이 붙는다",
+          bool(notes) and "groupchat:0055e8a1" in notes[0], notes)
+
+
 def test_compile():
     import tempfile
     tmp = tempfile.mkdtemp()
@@ -832,6 +980,11 @@ def main():
     test_participant_ids()
     test_pump_sender_ids()
     test_host_self_by_summoner_id()
+    test_groupchat_messages()
+    test_host_self_by_puuid()
+    test_chat_id_sec_pvp_fallback()
+    test_debug_notes_in_lines()
+    test_debug_no_cid_includes_conv_types()
     test_bot_echo_filter()
     test_compile()
     print()
