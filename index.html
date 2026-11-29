@@ -8713,6 +8713,7 @@ const MIL_SERVICE=[
   // [2026-08-01 사장님 지시] 전역일만 확정(2028-08-26) — 임관일은 단기복무 부사관 의무복무 4년으로 역산.
   //   진행바·연차 계급이 어긋나면 start 만 실제 임관일로 고치면 된다.
   {name:"언 진#응애응애", start:"2024-08-27", end:"2028-08-26", nco:true},
+  {name:"흐접새우", branch:"육군", start:"2026-12-14"},   // [2026-11-29 사장님 지시] 입대일 12/14 · 병종 미지정 → 육군 18개월
 ];
 const MIL_MONTHS={"육군":18,"해병대":18,"해군":20,"공군":21,"사회복무":21};
 function renderArmy(){
@@ -14974,7 +14975,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611290410";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611290845";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
