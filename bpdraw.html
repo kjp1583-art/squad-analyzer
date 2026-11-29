@@ -16,6 +16,9 @@ header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:
 header a{color:var(--sub);text-decoration:none;font-size:22px;font-weight:900;padding:0 6px}
 header h1{margin:0;font-size:18px;flex:1}
 header .who{font-size:12px;color:var(--mut)}
+#sndBtn{border:1px solid var(--line);background:#141a31;color:var(--txt);border-radius:10px;font-size:18px;width:40px;height:34px;cursor:pointer}
+#count3{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:4;pointer-events:none;font-size:clamp(80px,26vmin,220px);font-weight:900;color:#fff;text-shadow:0 0 30px var(--pink),0 8px 0 rgba(0,0,0,.5)}
+#count3.on{display:flex}#count3 span{animation:c3 .8s ease-out both}@keyframes c3{0%{transform:scale(2.2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
 main{flex:1;display:flex;flex-direction:column;min-height:0}
 .wrap{width:100%;max-width:880px;margin:0 auto;padding:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
@@ -111,6 +114,7 @@ input[type=number]{width:64px;background:#0b0f1e;color:var(--txt);border:1px sol
   <a href="index.html#games" title="미니게임 목록" aria-label="미니게임 목록으로">‹</a>
   <h1>🏁 혈압 레이스 추첨</h1>
   <span class="who" id="who"></span>
+  <button id="sndBtn" type="button" title="소리 켜고 끄기" aria-label="소리 켜고 끄기">🔊</button>
 </header>
 <main>
   <div class="wrap" id="setup">
@@ -153,6 +157,7 @@ input[type=number]{width:64px;background:#0b0f1e;color:var(--txt);border:1px sol
   <div id="race">
     <div id="stage">
       <div id="cvBox"><canvas id="cv" role="img" aria-label="참가자들이 타원 트랙을 도는 추첨 레이스"></canvas>
+        <div id="count3"></div>
         <div id="cut" aria-live="assertive"><div class="bg"></div><div class="ray"></div><div class="lb t"></div><div class="lb b"></div><div class="ic" id="cutIc"></div><div class="tx"><div class="k">ULTIMATE · 궁극기</div><div class="n" id="cutN"></div><div class="by" id="cutBy"></div><div class="ln" id="cutLn"></div></div><div class="fl"></div></div></div>
       <div id="bar">
         <span class="seg" id="spdSeg"><button data-v="1" class="on">x1</button><button data-v="2">x2</button><button data-v="4">x4</button></span>
@@ -176,6 +181,7 @@ input[type=number]{width:64px;background:#0b0f1e;color:var(--txt);border:1px sol
 </div></div>
 
 <script src="bpdraw_sim.js"></script>
+<script src="bpdraw_audio.js"></script>
 <script>
 'use strict';
 const P6_API='https://hth3thmujs.apps.bot-hosting.cloud';
@@ -239,8 +245,10 @@ $('vcBtn').onclick=vcFetch;
 $('clrBtn').onclick=()=>{ $('names').value=''; upd(); };
 $('shufBtn').onclick=()=>{ const a=names(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } $('names').value=a.join('\n'); upd(); };
 $('goBtn').onclick=()=>start();
+function sndPaint(){ $('sndBtn').textContent=BPAudio.muted()?'🔇':'🔊'; }
+$('sndBtn').onclick=()=>{ BPAudio.unlock(); BPAudio.setMuted(!BPAudio.muted()); sndPaint(); }; sndPaint();
 $('backBtn').onclick=()=>stop();
-$('skipBtn').onclick=()=>{ if(R&&!R.over){ R.run(); cutSeen=R.cutN; $('cut').classList.remove('on'); } };
+$('skipBtn').onclick=()=>{ if(R&&!R.over&&!CD){ R.run(); cutSeen=R.cutN; $('cut').classList.remove('on'); } };
 $('closeBtn').onclick=()=>$('res').classList.remove('on');
 $('againBtn').onclick=()=>{ $('res').classList.remove('on'); start(); };
 $('copyBtn').onclick=()=>{
@@ -260,13 +268,23 @@ function start(){
   $('setup').style.display='none'; $('race').classList.add('on'); $('res').classList.remove('on');
   $('rankH').textContent='순위 · '+(R.mode==='first'?'1등부터 ':'꼴찌부터 ')+R.count+'명 당첨';
   shown=false; acc=0; last=performance.now(); logN=-1; cutSeen=0; $('cut').classList.remove('on');
+  BPAudio.unlock(); BPAudio.bgm(false); BPAudio.heat(0);
   resize(); cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
+  countdown();
 }
-function stop(){ cancelAnimationFrame(raf); R=null; $('race').classList.remove('on'); $('res').classList.remove('on'); $('setup').style.display=''; }
+let CD=0, cdTimers=[];
+function countdown(){   // 3·2·1·GO — 그동안 레이스는 멈춰 있다
+  cdTimers.forEach(clearTimeout); cdTimers=[]; CD=1; const el=$('count3'); el.classList.add('on');
+  ['3','2','1','GO!'].forEach((t,i)=>cdTimers.push(setTimeout(()=>{ el.innerHTML='<span>'+t+'</span>'; BPAudio.sfx(i<3?'count':'go');
+    if(i===3){ cdTimers.push(setTimeout(()=>{ el.classList.remove('on'); },650)); CD=0; last=performance.now(); BPAudio.bgm(true); } },i*700)));
+}
+function stop(){ cancelAnimationFrame(raf); R=null; cdTimers.forEach(clearTimeout); CD=0; $('count3').classList.remove('on'); BPAudio.bgm(false); $('race').classList.remove('on'); $('res').classList.remove('on'); $('setup').style.display=''; }
 function loop(now){
   const dt=Math.min(0.1,(now-last)/1000); last=now;
-  if(R&&!R.over){ acc+=dt*(R.cut?1:OPT.speed); let k=0; while(acc>=BPSim.DT&&k<400&&!R.over){ R.step(); acc-=BPSim.DT; k++; if(R.cut&&R.cutN!==cutSeen) break; } }
-  if(R&&R.cutN!==cutSeen){ cutSeen=R.cutN; if(R.cut) showCut(R.cut); }
+  if(R&&!R.over&&!CD){ acc+=dt*(R.cut?1:OPT.speed); let k=0; while(acc>=BPSim.DT&&k<400&&!R.over){ R.step(); acc-=BPSim.DT; k++; if(R.cut&&R.cutN!==cutSeen) break; } }
+  if(R&&R.cutN!==cutSeen){ cutSeen=R.cutN; if(R.cut){ showCut(R.cut); BPAudio.duck(BPSim.CUT_T); } }
+  if(R&&R.snd.length){ const q=R.snd.splice(0); if(q.length<=6) q.forEach(k=>BPAudio.sfx(k)); else BPAudio.sfx(q[q.length-1]); }   // 결과 바로 보기로 몰린 신호는 마지막 하나만
+  if(R){ const ld=R.standing()[0]; BPAudio.heat(ld?Math.max(0,(ld.p-(R.laps-1))):0); if(R.over) BPAudio.bgm(false); }
   if(R&&R.shake>0.9&&!shook){ shook=true; const b=$('cvBox'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); } if(R&&R.shake<=0) shook=false;
   draw(now/1000);
   if(now-rankAt>180){ rankAt=now; side(); }
@@ -309,6 +327,7 @@ function resize(){
   const r=Math.max(40,Math.min(FH/2-tw/2-26,FW*0.22));
   const L=Math.max(0,FW-2*r-tw-40);
   T={cx:FW/2,cy:FH/2,r,L,tw,P:2*L+2*Math.PI*r,vert};
+  buildBg();
 }
 window.addEventListener('resize',()=>{ if(R) resize(); });
 function pt(s,off){ const q=pt0(s,off); return T.vert?[W-q[1],q[0]]:q; }   // 세로 화면은 시계 방향으로 90° 돌린다
@@ -321,12 +340,50 @@ function pt0(s,off){   // s=바퀴 비율(0~1) → 가로 틀 좌표 · 출발�
   d-=Math.PI*r; return [cx-h+d,cy-r-off];
 }
 function path(off,s0,s1){ const n=Math.max(8,Math.ceil((s1-s0)*220)); g.beginPath(); for(let i=0;i<=n;i++){ const [x,y]=pt(s0+(s1-s0)*i/n,off); i?g.lineTo(x,y):g.moveTo(x,y); } }
+// ---------- 배경: 밤의 마라톤 경기장(코드로 그려 한 번만 만든다) ----------
+let BG=null, CROWD=[];
+function buildBg(){
+  BG=document.createElement('canvas'); BG.width=W*DPR; BG.height=H*DPR; const b=BG.getContext('2d'); b.setTransform(DPR,0,0,DPR,0,0);
+  const rnd=BPSim.mulberry32(20261129);
+  const sky=b.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#0a0d24'); sky.addColorStop(1,'#151033'); b.fillStyle=sky; b.fillRect(0,0,W,H);
+  // 도시 스카이라인(가장자리)
+  for(const side of [0,1]){ let x=0; while(x<W){ const w=18+rnd()*40, h=30+rnd()*Math.min(110,H*0.18), y=side?H-h:0;
+      b.fillStyle=side?'#0d0f26':'#0c0e24'; b.fillRect(x,y,w-3,h);
+      for(let wy=y+6;wy<y+h-6;wy+=9) for(let wx=x+4;wx<x+w-8;wx+=7) if(rnd()<0.35){ b.fillStyle=rnd()<0.8?'rgba(255,214,120,.55)':'rgba(120,220,255,.6)'; b.fillRect(wx,wy,3,4); }
+      x+=w; } }
+  // 관중석: 트랙 바깥 둘레를 따라 여러 줄
+  const rows=Math.max(3,Math.min(8,Math.floor(T.tw*0.12)));
+  CROWD=[];
+  for(let k=0;k<rows;k++){ const off=T.tw/2+14+k*9; const n=Math.floor(T.P/6);
+    b.beginPath(); for(let i=0;i<=240;i++){ const [x,y]=pt(i/240,off); i?b.lineTo(x,y):b.moveTo(x,y); } b.lineWidth=10; b.strokeStyle=k%2?'#1c1a3e':'#221d47'; b.stroke();   // 계단
+    for(let i=0;i<n;i++){ if(rnd()<0.18) continue; const [x,y]=pt((i+rnd()*0.5)/n,off+(rnd()-0.5)*4);
+      if(x<-4||y<-4||x>W+4||y>H+4) continue;
+      const c=['#ff5d8f','#ffd23f','#3ee8b5','#5db8ff','#c77dff','#ff8a3d','#e8e8ff','#ff4d4d'][Math.floor(rnd()*8)];
+      b.fillStyle=c; b.globalAlpha=0.45+rnd()*0.35; b.beginPath(); b.arc(x,y,2.4,0,Math.PI*2); b.fill();
+      b.fillStyle='#f1c7a3'; b.globalAlpha=0.5; b.beginPath(); b.arc(x,y-2.6,1.4,0,Math.PI*2); b.fill();
+      if(rnd()<0.05) CROWD.push([x,y,rnd()*6.28]); } }
+  b.globalAlpha=1;
+  // 안쪽 잔디(줄무늬) — 트랙 안쪽 모양으로 잘라 낸다
+  b.save(); b.beginPath(); const inner=-T.tw/2-1; const N=240; for(let i=0;i<=N;i++){ const [x,y]=pt(i/N,inner); i?b.lineTo(x,y):b.moveTo(x,y); } b.closePath(); b.clip();
+  b.fillStyle='#0f3b2a'; b.fillRect(0,0,W,H);
+  for(let i=-H;i<W+H;i+=28){ b.fillStyle='rgba(255,255,255,.035)'; b.beginPath(); b.moveTo(i,0); b.lineTo(i+14,0); b.lineTo(i+14+H*0.3,H); b.lineTo(i+H*0.3,H); b.fill(); }
+  const vg=b.createRadialGradient(W/2,H/2,10,W/2,H/2,Math.max(W,H)*0.5); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.45)'); b.fillStyle=vg; b.fillRect(0,0,W,H);
+  b.strokeStyle='rgba(255,255,255,.12)'; b.lineWidth=2; b.beginPath(); b.arc(W/2,H/2,Math.min(W,H)*0.09,0,Math.PI*2); b.stroke();
+  b.restore();
+  // 조명탑 빛 웅덩이
+  for(const [fx,fy] of [[0.06,0.08],[0.94,0.08],[0.06,0.92],[0.94,0.92]]){ const x=W*fx,y=H*fy, gr=b.createRadialGradient(x,y,2,x,y,Math.max(W,H)*0.45);
+    gr.addColorStop(0,'rgba(200,230,255,.22)'); gr.addColorStop(1,'rgba(200,230,255,0)'); b.fillStyle=gr; b.fillRect(0,0,W,H);
+    b.fillStyle='#e9f6ff'; b.shadowColor='#bfe8ff'; b.shadowBlur=16; b.fillRect(x-7,y-3,14,6); b.shadowBlur=0; }
+}
 function draw(now){
   if(!T||!R) return;
   g.clearRect(0,0,W,H);
-  // 트랙
+  if(BG) g.drawImage(BG,0,0,W,H);
+  for(const [x,y,ph] of CROWD){ const a=Math.sin(now*3+ph); if(a>0.6){ g.fillStyle='rgba(255,255,255,'+((a-0.6)*2.2)+')'; g.beginPath(); g.arc(x,y-3,2.2,0,Math.PI*2); g.fill(); } }   // 관중 폰 플래시
+  // 트랙(붉은 육상 트랙 + 레인)
   g.lineCap='round'; g.lineJoin='round';
-  path(0,0,1); g.strokeStyle='#151c3a'; g.lineWidth=T.tw; g.stroke();
+  path(0,0,1); g.strokeStyle='#6b2722'; g.lineWidth=T.tw; g.stroke();
+  for(let k=1;k<4;k++){ path(-T.tw/2+T.tw*k/4,0,1); g.strokeStyle='rgba(255,255,255,.16)'; g.lineWidth=1; g.stroke(); }
   for(const o of [-T.tw/2,T.tw/2]){ path(o,0,1); g.strokeStyle='rgba(62,232,255,.85)'; g.lineWidth=2.5; g.shadowColor='#3ee8ff'; g.shadowBlur=12; g.stroke(); }
   g.shadowBlur=0;
   // 체크포인트(4분의 1 바퀴) · 출발선
