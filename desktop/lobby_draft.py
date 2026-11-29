@@ -395,6 +395,15 @@ class DraftEngine:
         self._noticed.add(key)
         self.says(text)
 
+    def note(self, text):
+        """로비에는 안 보내고 진행 로그창에만 남긴다 — 진단·안내용."""
+        text = str(text)
+        if not text:
+            return
+        self.lines.append(text)
+        if len(self.lines) > 300:
+            del self.lines[:-300]
+
     # ── 시작 ──
     def start(self):
         if not self.names:
@@ -1054,6 +1063,8 @@ class LcuClient:
         self.lobby_key = ""
         self.cid = ""
         self.my_id = ""
+        self.my_puuid = ""
+        self.conv_seen = ""      # 진단용 — 마지막으로 본 대화방 (type:id) 목록
 
     # ── 저수준 ──
     def _requests(self):
@@ -1100,15 +1111,24 @@ class LcuClient:
         return [m for m in self.members() if not m.get("spectator")]
 
     def me(self):
+        """내 소환사 — summonerId 뿐 아니라 puuid 도 기억한다.
+
+        [2026-11-29] 커스텀 로비 채팅(MUC)은 메시지 발신자를 puuid 로만 주는 경우가 있어,
+        summonerId 하나만 들고 있으면 호스트 본인 채팅을 못 알아본다.
+        """
         j = self.get("/lol-summoner/v1/current-summoner") or {}
         self.my_id = str(j.get("summonerId") or "")
-        return {"id": self.my_id, "gameName": str(j.get("gameName") or j.get("displayName") or "")}
+        self.my_puuid = str(j.get("puuid") or "")
+        return {"id": self.my_id, "puuid": self.my_puuid,
+                "gameName": str(j.get("gameName") or j.get("displayName") or "")}
 
     def chat_id(self):
-        """로비 채팅방 — 방 채팅 ID(multiUserChatId)가 들어간 대화 우선, 없으면 customGame/lobby."""
+        """로비 채팅방 — 방 채팅 ID(multiUserChatId)가 들어간 대화 우선, 없으면 customGame/lobby,
+        그래도 없으면 id 가 sec.pvp.net 인 방(커스텀 로비 MUC — 클라 버전에 따라 type 이 다르다)."""
         self.lobby_key = str((self.lobby() or {}).get("multiUserChatId") or "")
         convs = self.get("/lol-chat/v1/conversations") or []
         convs = [c for c in convs if isinstance(c, dict)]
+        self.conv_seen = ", ".join(f"{c.get('type')}:{str(c.get('id'))[-22:]}" for c in convs[:8]) or "없음"
         key = self.lobby_key.split("@")[0].lower()
         for c in convs:
             if key and key in str(c.get("id", "")).lower():
@@ -1118,7 +1138,15 @@ class LcuClient:
             if str(c.get("type")) in ("customGame", "lobby"):
                 self.cid = str(c.get("id"))
                 return self.cid
+        for c in convs:                     # [2026-11-29] type 이름이 달라도 방 id 로 잡는다(squad_analyzer _noban 과 같은 판정)
+            if "sec.pvp.net" in str(c.get("id") or "").lower():
+                self.cid = str(c.get("id"))
+                return self.cid
         return ""
+
+    def chat_types(self):
+        """진단 — 지금 보이는 대화방 (type:id). 왜 채팅방을 못 잡았는지 로그에 남길 때 쓴다."""
+        return self.conv_seen or "없음"
 
     def messages(self):
         if not self.cid:
@@ -1171,6 +1199,7 @@ class DraftRunner:
         self._primed = False
         self._me = ""
         self._my_id = ""
+        self._my_puuid = ""
         self._bot_sent = []      # [(monotonic, 정규화 문구)] — 봇이 보낸 안내문(에코만 걸러 낼 때 쓴다)
         self._dbg_once = set()   # 같은 디버그 경고를 반복해서 찍지 않는다
         self._names = []
@@ -1236,6 +1265,7 @@ class DraftRunner:
             mine = c.me() or {}
             self._me = str(mine.get("gameName") or "")
             self._my_id = str(mine.get("id") or getattr(c, "my_id", "") or "")
+            self._my_puuid = str(mine.get("puuid") or getattr(c, "my_puuid", "") or "")
             if not self.stats and self.stats_factory:
                 try:
                     self.stats = self.stats_factory(names) or {}
@@ -1309,11 +1339,20 @@ class DraftRunner:
         return False
 
     def _debug_once(self, key, msg):
-        """같은 경고는 한 번만 — 1.2초 폴링에서 로그가 쌓이지 않게."""
+        """같은 경고는 한 번만 — 1.2초 폴링에서 로그가 쌓이지 않게.
+
+        [2026-11-29] Windows GUI(창모드 .exe)에는 stdout 이 없어 print 만으로는 원인을 볼 수 없다.
+        진행 로그창(status()['lines'])에도 '[진단] ...' 한 줄을 남긴다 — 로비 채팅으로 보내지는 않는다.
+        """
         if key in self._dbg_once:
             return
         self._dbg_once.add(key)
         print(f"[lobby-draft] {msg}", flush=True)
+        try:
+            if self.engine is not None:
+                self.engine.note(f"[진단] {msg}")
+        except Exception:
+            pass
 
     # ── 채팅 한 줄의 발신자 ──
     _SENDER_KEYS = ("fromId", "fromPid", "fromSummonerId", "fromSummonerPid",
@@ -1336,15 +1375,16 @@ class DraftRunner:
         return nm.split("#")[0].strip()          # '박민수#KR1' → '박민수' (이름 비교는 어차피 태그를 뗀다)
 
     def _from_me(self, m):
-        """내 소환사 ID 와 같은 줄인가 — 닉네임을 못 읽어도 내 채팅임을 알아본다."""
-        my = str(self._my_id or "").strip()
-        if not my:
+        """내 소환사 ID·puuid 와 같은 줄인가 — 닉네임을 못 읽어도 내 채팅임을 알아본다."""
+        mine = {x for x in (str(self._my_id or "").strip(), str(self._my_puuid or "").strip()) if x}
+        if not mine:
             return False
         for key in self._SENDER_KEYS:
             raw = m.get(key)
             if raw is None or raw == "" or raw == 0:
                 continue
-            if str(raw).strip().split("@")[0].strip() == my:
+            sid = str(raw).strip()
+            if sid in mine or sid.split("@")[0].strip() in mine:
                 return True
         return False
 
@@ -1353,7 +1393,8 @@ class DraftRunner:
         if not c.cid:
             c.chat_id()
         if not c.cid:
-            self._debug_once("no-cid", "로비 채팅방 ID를 못 찾았습니다 — 채팅을 읽지 못해 진행이 안 됩니다")
+            self._debug_once("no-cid", "로비 채팅방 ID를 못 찾았습니다 — 채팅을 읽지 못해 진행이 안 됩니다"
+                             + " (보이는 대화방: " + str(c.chat_types() if hasattr(c, "chat_types") else "?") + ")")
             return
         msgs = c.messages()
         if msgs is None:
@@ -1382,7 +1423,10 @@ class DraftRunner:
                 continue
             self._seen.add(mid)
             body = str(m.get("body") or "").strip()
-            if str(m.get("type") or "chat") not in ("chat", ""):
+            # [2026-11-29 사장님 제보 "ㅉ, 찌를 아예 감지 못함"] 커스텀 로비 채팅(MUC)은 type 이
+            # 'groupchat' 으로 온다. 예전엔 chat/'' 만 통과시켜 로비 채팅이 전부 버려졌다.
+            # 시스템·정보 줄만 거르고 나머지 타입은 모두 사용자 채팅으로 본다(_noban 스캐너와 같은 판정).
+            if str(m.get("type") or "").strip().lower() in ("system", "information"):
                 continue
             if not self._primed:
                 # 시작 전에 쌓여 있던 대화는 먹이지 않는다 — 다만 그 안에 섞인 '내 안내문 에코'는
