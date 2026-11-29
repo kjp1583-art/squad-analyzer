@@ -2378,6 +2378,7 @@ window.SGG_DC_BOOT=(function(){
   .m10-cup span{font-size:18px;line-height:1.1;filter:grayscale(.6);opacity:.7}
   .m10-cup b{font-size:var(--fs-sm);font-weight:900;color:var(--sub)} .m10-cup i{font-style:normal;font-size:var(--fs-2xs);color:var(--mut)}
   .m10-cup.win{border-style:solid;border-color:rgba(224,164,55,.5);background:radial-gradient(120% 140% at 50% 0%,rgba(224,164,55,.22),rgba(224,164,55,.02))}
+  .m10-cup .m10-mvp{margin-top:3px;color:#ffd75e;font-weight:800} .m10-cup .m10-mvp b{font-size:inherit;color:inherit}
   .m10-cup.win span{filter:none;opacity:1} .m10-cup.win b{color:var(--gold);font-size:var(--fs-base)}
   .m10-foot{margin-top:7px;font-size:var(--fs-2xs);line-height:1.5;color:var(--mut)}
   .m10-foot a{color:var(--accent);text-decoration:underline}
@@ -10852,6 +10853,9 @@ const MYEOL9_CHAMP={cap:"수직낙하하는중",runner:"RAYB",score:"3-2",date:"
 // 🏅 파이널 MVP 커리어 — '…우승자' 역할 스캔 파이프라인(CAREER 탭)에 없는 특별 기록이라 웹이 직접 보관.
 const MYEOL_FINALS_MVPS=[
   {title:"멸망전 파이널 MVP",name:"망무새",riot:"망무새#난 망했어",date:"2026-08-30 (제9회)",note:"결승 리버스 스윕 3·4·5세트 게임 MVP 싹쓸이"},
+  // 🏅 [2026-11-30 사장님 「10회 멸망전 파이널 MVP 선정해서 명예의 전당에」] 제9회와 같은 기준(승리 세트 게임 MVP) — 결승 3-1 승리 세트 3판 중 2판 MVP.
+  //    시트 실측(#8478673857 · #8478758892 · #8478891042): 지 르 승리 세트 36/7/32 · AI 평균 38.4 · 팀 최다 킬. 차점 태 웅(승리 세트 29/10/34 · AI 37.8 · MVP 0).
+  {title:"멸망전 파이널 MVP",name:"지 르",riot:"지 르#8209",ed:10,date:"2026-11-29 (제10회)",note:"결승 3-1 역전 우승 · 2세트 벡스 14/1/8 · 4세트 나피리 10/4/16 게임 MVP"},
 ];
 // 🏆 [2026-08-30 사장님 지시] 개인 멸망전 본선 전적 — 프로필 카드 표기용(본선 경기의 그 선수 승패)
 function myeolMainRecOf(name){
@@ -11307,7 +11311,7 @@ function myeol10BracketHtml(cfg, nowMs){
   const flow=[["예선","pre","11/28 19:00"],["8강","qf","11/28 밤"],["4강","sf",_when10(AT.sf,now)],["결승","fin",_when10(AT.fin,now)]]
     .map(([n,k,t])=>`<li class="${S.st[k]}"><b>${n}</b><em>${LB[S.st[k]]}</em><i>${t}</i></li>`).join("");
   const cup=fin.ser&&fin.ser.win
-    ? `<div class="m10-cup win"><span>🏆</span><b>${esc(_capLabel(cfg,fin.ser.win))}</b><i>제10회 멸망전 우승 · 결승 ${Math.max(fin.ser.wa,fin.ser.wb)}-${Math.min(fin.ser.wa,fin.ser.wb)}</i></div>`
+    ? `<div class="m10-cup win"><span>🏆</span><b>${esc(_capLabel(cfg,fin.ser.win))}</b><i>제10회 멸망전 우승 · 결승 ${Math.max(fin.ser.wa,fin.ser.wb)}-${Math.min(fin.ser.wa,fin.ser.wb)}</i>${(()=>{ const M=(typeof MYEOL_FINALS_MVPS!=="undefined"?MYEOL_FINALS_MVPS:[]).find(r=>r.ed===10); return M?`<i class="m10-mvp">🏅 파이널 MVP · <b>${esc(M.name)}</b></i>`:""; })()}</div>`
     : `<div class="m10-cup"><span>🏆</span><b>우승</b><i>${fin.a&&fin.b?"결승 승자":"결승 승자 · 대진 미정"}</i></div>`;
   return `<div class="m10">
     <ol class="m10-flow" aria-label="토너먼트 단계">${flow}</ol>
@@ -14981,7 +14985,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611300106";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611300120";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
