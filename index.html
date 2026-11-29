@@ -7813,13 +7813,15 @@ function kizukiBoard(){
   // [2026-08-07 사장님 지시] 동부가 빠진 오른쪽 자리에 '다가오는 일정' 패널
   // [2026-08-12 사장님 지시] 일정 아래로 남던 빈 공간에 🏪 거래소 현재 매물을 붙인다.
   ytHomeLoad(); setTimeout(kzcStart,0); setTimeout(ksdStart,0);
+  // [2026-11-29 사장님 「클랜일정과 클랜영상의 위아래를 서로 바꿔줘」] 클랜 영상이 위, 클랜일정이 아래 — 사이 간격은 영상 카드의 margin-bottom 이 맡는다(영상이 없으면 일정이 맨 위에 붙는다)
   const evPane=`<div class="kzleague">
+    ${ytHomeHtml()}
     <div style="cursor:pointer" onclick="go('cal')" title="클릭하면 클랜일정 달력으로">
       <div class="kzhd"><h2>📅 클랜일정</h2><span class="kanji">디스코드 이벤트 연동</span></div>
       <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px">${eventsListHtml(5)||'<div class="muted" style="font-size:var(--fs-sm)">예정된 일정이 없어요</div>'}</div>
       <div class="cta-row"><button class="cta" type="button">일정 전체 →</button></div>
     </div>
-    ${ytHomeHtml()}   <!-- 🗑 [2026-11-23 사장님 「메인에 유니크칭호시세는 빼자」] 거래소 매물 카드는 홈에서 뺐다(쓰지 않게 되어 함수째 정리, 2026-11-26) — 거래소 탭은 그대로 -->
+    <!-- 🗑 [2026-11-23 사장님 「메인에 유니크칭호시세는 빼자」] 거래소 매물 카드는 홈에서 뺐다(쓰지 않게 되어 함수째 정리, 2026-11-26) — 거래소 탭은 그대로 -->
   </div>`;
   return `<div class="card kzboard two">${leagues.map(pane).join("")}${evPane}</div>`;
 }
@@ -8361,7 +8363,7 @@ function ytHomeHtml(){
   const clip=CLIP_HOME.clip;
   if(!hasYt&&!clip) return "";
   const tab=clipTabNow();
-  return `<div id="ytHomePane" style="margin-top:18px">
+  return `<div id="ytHomePane" style="margin-bottom:18px">
     <div class="kzhd"><h2>▶ 클랜 영상</h2><span class="kanji">클랜원 영상</span><a class="yt-ch" href="${YT_CHANNEL}" target="_blank" rel="noopener">채널 ↗</a></div>
     <div class="seg yt-seg" role="tablist" aria-label="클랜 영상 전환">
       <button type="button" role="tab" data-cltab="clip" class="segbtn${tab==="clip"?" on":""}" aria-selected="${tab==="clip"}" onclick="clipSetTab('clip')">🎬 #영상신청</button>
@@ -15123,7 +15125,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611300200";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611300230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
