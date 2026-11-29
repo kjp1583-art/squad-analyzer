@@ -1994,6 +1994,26 @@ window.SGG_DC_BOOT=(function(){
   .cl-send{flex:0 0 auto;padding:8px 13px;border-radius:9px;border:1px solid var(--accent);background:var(--accent);color:#12161f;font-size:13px;font-weight:800;cursor:pointer}
   .cl-send:hover{filter:brightness(1.06)}
   .cl-note{min-height:15px;margin-top:6px;font-size:12px;color:var(--mut)}
+  /* 📂 [2026-11-29] #영상신청 영상 목록 — 홈 카드 아래(지난 영상) · 팝업 안(다른 영상) */
+  .clp-box{margin-top:10px}
+  .clp-hd{display:flex;align-items:baseline;gap:6px;font-size:13px;font-weight:800;margin-bottom:6px}
+  .clp-hd b{color:var(--gold)}
+  .clp-hd span{margin-left:auto;font-size:11px;font-weight:700;color:var(--mut)}
+  .clp-list{display:flex;flex-direction:column;gap:5px}
+  .clp-scroll{max-height:216px;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+  .clp-row{display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s}
+  .clp-row:hover{border-color:var(--accent)}
+  .clp-row:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .clp-row.on{border-color:var(--accent);background:rgba(91,140,255,.1)}
+  .clp-i{flex:0 0 30px;text-align:center;font-size:11px;font-weight:800;color:var(--sub)}
+  .clp-row.on .clp-i{color:var(--accent)}
+  .clp-b{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .clp-t{font-size:13px;font-weight:700;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .clp-m{font-size:11.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .clp-c{flex:none;font-size:11.5px;color:var(--sub)}
+  .clp-more{display:block;width:100%;margin-top:6px;padding:7px;border-radius:9px;border:1px dashed var(--line);background:transparent;color:var(--sub);font-size:12px;font-weight:800;cursor:pointer}
+  .clp-more:hover{color:var(--txt);border-color:var(--accent)}
+  .clp-in-modal{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   /* 🎬 [2026-11-27 사장님 「전적카드 클릭하면 뜨는 그 팝업 형식으로 영상도 띄워 달라」] 홈 카드는 미리보기만 두고,
      재생은 팝업(#clipModal)에서 한다. 홈에 <video> 를 붙여 두면 탭·스크롤·2분 갱신마다 재생기를 다시 세우느라
      폰이 무거워지고 화면이 굳는다 — 카드는 그림·제목·재생 아이콘만 그린다. */
@@ -8190,7 +8210,14 @@ let YT_HOME={videos:[{id:"XNJNjI1SGyY",title:"스쿼드 제 8회 멸망전 경�
    최신 직접 영상과 그 댓글을 준다 — 같은 카드에 두 탭(🎬 #영상신청 · ▶ 유튜브 최신)으로 나눠 담는다.
    봇이 응답하지 않거나 JSON 이 아니면(배포 전 등) 조용히 '유튜브 최신' 만 남긴다 — 카드가 깨지지 않게. */
 const CLIP_API="https://hth3thmujs.apps.bot-hosting.cloud/clip";
-let CLIP_HOME={clip:null,comments:[],at:0,busy:false,err:false,note:""}, CLIP_TAB=null, CLIP_SENDING=false;
+let CLIP_HOME={clip:null,comments:[],at:0,busy:false,err:false,note:"",list:[],listOk:false,cmtFor:null,cur:null,cmtBusy:false}, CLIP_TAB=null, CLIP_SENDING=false;
+/* 📂 [2026-11-29 사장님 「최신 단 1개만 볼 수 있는 게 별로다, 영상목록을 띄우고 오래된 영상도 선택해서 볼 수 있게」]
+   봇 /clip/list 가 #영상신청 최근 영상(최대 40개 · 최신 우선 · 영상마다 댓글 수 n)을 준다.
+   · CLIP_HOME.clip = 목록 맨 앞(최신) — 홈 큰 카드 · CLIP_HOME.list = 전체 목록
+   · CLIP_HOME.cur  = 팝업에 띄운 영상 id(닫혀 있으면 null) · CLIP_HOME.comments 는 cmtFor 영상의 댓글
+   · 홈 카드 아래 「📂 지난 영상」 목록과 팝업 안 「📂 다른 영상」 목록에서 아무 영상이나 골라 같은 팝업으로 본다
+   봇이 아직 /clip/list 를 모르면(배포 전) 예전 /clip/latest 한 건으로 그린다. */
+let CLIP_LIST_OPEN=false;   // 홈 「지난 영상」 목록 펼침
 function ytHomeLoad(){
   if(!YT_HOME_BUSY&&!(YT_HOME_AT&&Date.now()-YT_HOME_AT<30*60000)){
     YT_HOME_BUSY=true;
@@ -8205,18 +8232,49 @@ function clipLoad(force){
   if(CLIP_HOME.busy) return;
   if(!force&&CLIP_HOME.at&&Date.now()-CLIP_HOME.at<2*60000) return;   // 2분 캐시 — 댓글 등록 뒤엔 force 로 바로 다시 읽는다
   CLIP_HOME.busy=true;
-  fetch(CLIP_API+"/latest",{cache:"no-cache"})
+  const viaLatest=()=>fetch(CLIP_API+"/latest",{cache:"no-cache"})   // 예전 봇(목록 없음) — 최신 한 건 + 그 댓글
     .then(r=>r.ok?r.json():Promise.reject(0))
-    .then(d=>{ if(!d||typeof d!=="object") throw 0; CLIP_HOME.clip=clipNorm(d.clip); CLIP_HOME.comments=clipCmts(d.comments); CLIP_HOME.err=false; })
+    .then(d=>{ if(!d||typeof d!=="object") throw 0;
+      const c=clipNorm(d.clip); CLIP_HOME.listOk=false; CLIP_HOME.clip=c; CLIP_HOME.list=c?[c]:[];
+      CLIP_HOME.comments=clipCmts(d.comments); CLIP_HOME.cmtFor=c?c.id:null; CLIP_HOME.err=false; });
+  fetch(CLIP_API+"/list",{cache:"no-cache"})
+    .then(r=>r.ok?r.json():Promise.reject(0))
+    .then(d=>{ if(!d||typeof d!=="object"||!Array.isArray(d.clips)) throw 0;
+      const seen={}, L=d.clips.map(clipNorm).filter(c=>c&&!seen[c.id]&&(seen[c.id]=1)).slice(0,60);
+      CLIP_HOME.listOk=true; CLIP_HOME.list=L; CLIP_HOME.clip=L[0]||null; CLIP_HOME.err=false;
+      const want=clipTarget();                                    // 지금 댓글을 보여 줄 영상(팝업이면 그 영상, 아니면 최신)
+      if(want&&CLIP_HOME.cmtFor!==want.id){ CLIP_HOME.comments=[]; CLIP_HOME.cmtFor=null; }
+      if(want) clipCmtLoad(want.id);
+    }, ()=>viaLatest())
     .catch(()=>{ CLIP_HOME.err=!CLIP_HOME.clip; })
     .then(()=>{ CLIP_HOME.at=Date.now(); CLIP_HOME.busy=false; ytHomePaint(); });
+}
+function clipList(){ const L=CLIP_HOME.list||[]; return L.length?L:(CLIP_HOME.clip?[CLIP_HOME.clip]:[]); }
+function clipById(id){ id=String(id||""); return clipList().find(c=>c.id===id)||null; }
+function clipTarget(){ return (CLIP_HOME.cur&&clipById(CLIP_HOME.cur))||CLIP_HOME.clip||null; }   // 댓글을 다는 영상
+function clipCount(c){   // 영상의 댓글 수 — 지금 들고 있는 댓글이 그 영상 것이면 그 길이, 아니면 목록의 n
+  if(!c) return 0;
+  if(CLIP_HOME.cmtFor===c.id||(CLIP_HOME.cmtFor==null&&c===CLIP_HOME.clip)) return (CLIP_HOME.comments||[]).length;
+  return c.n||0;
+}
+function clipCmtLoad(id){   // 영상 하나의 댓글 — 목록 모드에서만(예전 봇은 /clip/latest 에 같이 온다)
+  if(!CLIP_HOME.listOk||!/^\d{1,32}$/.test(String(id||""))) return;
+  const c=clipById(id);
+  if(c&&!c.n&&CLIP_HOME.cmtFor!==id){ CLIP_HOME.comments=[]; CLIP_HOME.cmtFor=id; clipCmtPaint(); return; }   // 댓글 0개면 부르지 않는다
+  fetch(CLIP_API+"/comments?id="+encodeURIComponent(id),{cache:"no-cache"})
+    .then(r=>r.ok?r.json():Promise.reject(0))
+    .then(d=>{ const t=clipTarget(); if(!t||t.id!==id||!d||!Array.isArray(d.comments)) return;
+      CLIP_HOME.comments=clipCmts(d.comments); CLIP_HOME.cmtFor=id;
+      const cc=clipById(id); if(cc) cc.n=CLIP_HOME.comments.length;
+      clipCmtPaint(); })
+    .catch(()=>{});
 }
 function clipNorm(c){
   if(!c||typeof c!=="object") return null;
   const id=String(c.id||"").trim(), url=String(c.url||"").trim();
   if(!/^\d{1,32}$/.test(id)||!/^https:\/\/[^\s"'<>]{4,}$/i.test(url)) return null;   // https URL 만 — 그 밖은 영상으로 안 띄운다
   return {id:id,url:url,author:String(c.author||"").slice(0,40),caption:String(c.caption||"").slice(0,160),
-          filename:String(c.filename||"").slice(0,120),created_at:String(c.created_at||"")};
+          filename:String(c.filename||"").slice(0,120),created_at:String(c.created_at||""),n:Math.max(0,Math.min(9999,+c.n||0))};
 }
 function clipCmts(a){
   return (Array.isArray(a)?a:[]).filter(c=>c&&typeof c==="object")
@@ -8245,18 +8303,53 @@ function ytHomePaint(){
   clipThumbWatch();
   if(nick){ const n=document.getElementById("clNick"); if(n&&!n.value) n.value=nick; }
   if(txt){ const t=document.getElementById("clText"); if(t&&!t.value) t.value=txt; }
-  if(CLIP_MODAL.open){
-    if(CLIP_MODAL.id==="clip:"+((CLIP_HOME.clip&&CLIP_HOME.clip.id)||"")) clipCmtPaint();
-    else clipCloseModal();   // 팝업에 띄운 클립이 더 이상 최신이 아니면 닫는다(제목·댓글이 어긋나지 않게)
+  if(CLIP_MODAL.open&&String(CLIP_MODAL.id||"").startsWith("clip:")){
+    const sid=CLIP_MODAL.id.slice(5);
+    if(clipById(sid)){ clipCmtPaint(); clipPlPaint(); }
+    else clipCloseModal();   // 팝업에 띄운 영상이 목록에서 빠졌으면 닫는다(제목·댓글이 어긋나지 않게)
   }
 }
 function clipCmtPaint(){   // 재생 중인 재생기를 건드리지 않고 댓글·제목·댓글 수만 새로 그린다
   const list=document.getElementById("clCmtList"); if(list) list.innerHTML=clipCmtRows();
-  const n=(CLIP_HOME.comments||[]).length;
+  const t=clipTarget(), n=clipCount(t);
   const cnt=document.getElementById("clCmtCnt"); if(cnt) cnt.textContent=String(n);
-  const cc=document.getElementById("clCardCmt"); if(cc) cc.textContent=String(n);   // 카드 쪽 댓글 수
+  const cc=document.getElementById("clCardCmt"); if(cc) cc.textContent=String(clipCount(CLIP_HOME.clip));   // 카드 쪽(최신 영상) 댓글 수
+  document.querySelectorAll("[data-clpick]").forEach(el=>{ const c=clipById(el.getAttribute("data-clpick")), b=el.querySelector(".clp-n"); if(c&&b) b.textContent=String(clipCount(c)); });
   const ttl=document.getElementById("clTtl");
-  if(ttl&&CLIP_HOME.clip) ttl.textContent=CLIP_HOME.clip.caption||"#영상신청 최신 영상";
+  if(ttl&&t) ttl.textContent=t.caption||clipNoTitle(t);
+}
+function clipNoTitle(c){ return (c&&CLIP_HOME.clip&&c.id!==CLIP_HOME.clip.id)?"#영상신청 영상":"#영상신청 최신 영상"; }
+/* 📂 목록 한 줄 — 번호·제목·업로더·날짜·댓글 수. 썸네일은 받지 않는다(영상 40개를 다 받으면 폰 데이터가 녹는다). */
+function clipRowHtml(c,i,on){
+  const ds=clipDate(c.created_at);
+  return `<button type="button" class="clp-row${on?" on":""}" data-clpick="${escAttr(c.id)}" onclick="clipOpen('${escAttr(c.id)}')"${on?' aria-current="true"':""}
+      aria-label="${escAttr((c.caption||"#영상신청 영상")+" 재생")}">
+    <span class="clp-i">${on?"▶":i===0?"NEW":i+1}</span>
+    <span class="clp-b"><span class="clp-t">${esc(c.caption||"#영상신청 영상")}</span><span class="clp-m">${esc(c.author||"클랜원")}${ds?" · "+ds:""}</span></span>
+    <span class="clp-c">💬 <b class="clp-n">${clipCount(c)}</b></span>
+  </button>`;
+}
+function clipHomeListHtml(){   // 홈 카드 아래 — 지난 영상(최신 제외) 3개 + 「전체 보기」
+  const L=clipList(); if(L.length<2) return "";
+  const rest=L.slice(1), show=CLIP_LIST_OPEN?rest:rest.slice(0,3);
+  return `<div class="clp-box" id="clHomeList">
+    <div class="clp-hd">📂 지난 영상 <b>${rest.length}</b><span>눌러서 바로 재생</span></div>
+    <div class="clp-list">${show.map((c,k)=>clipRowHtml(c,k+1,false)).join("")}</div>
+    ${rest.length>3?`<button type="button" class="clp-more" onclick="clipListToggle()">${CLIP_LIST_OPEN?"접기 ▲":`전체 ${rest.length}개 보기 ▼`}</button>`:""}
+  </div>`;
+}
+function clipListToggle(){ CLIP_LIST_OPEN=!CLIP_LIST_OPEN; ytHomePaint(); }
+function clipPlHtml(curId){   // 팝업 안 — 다른 영상으로 바로 넘기는 목록(지금 영상 표시)
+  const L=clipList(); if(L.length<2) return "";
+  return `<div class="clp-box clp-in-modal">
+    <div class="clp-hd">📂 #영상신청 영상 <b>${L.length}</b><span>골라서 보기</span></div>
+    <div class="clp-list clp-scroll" id="clPlList">${L.map((c,i)=>clipRowHtml(c,i,c.id===curId)).join("")}</div>
+  </div>`;
+}
+function clipPlPaint(){   // 팝업 목록만 새로 그린다(재생기는 그대로) — 2분 갱신으로 새 영상이 붙었을 때
+  const el=document.getElementById("clPlList"); if(!el||!CLIP_MODAL.open) return;
+  const sc=el.scrollTop, cur=String(CLIP_MODAL.id||"").slice(5);
+  el.innerHTML=clipList().map((c,i)=>clipRowHtml(c,i,c.id===cur)).join(""); el.scrollTop=sc;
 }
 function clipTabNow(){   // 지금 화면에 보이는 탭 — 한 번도 안 골랐으면(CLIP_TAB=null) 최신 클립이 있으면 클립, 없으면 유튜브
   return (CLIP_TAB==="clip"||CLIP_TAB==="yt")?CLIP_TAB:(CLIP_HOME.clip?"clip":"yt");
@@ -8273,7 +8366,7 @@ function ytHomeHtml(){
       <button type="button" role="tab" data-cltab="clip" class="segbtn${tab==="clip"?" on":""}" aria-selected="${tab==="clip"}" onclick="clipSetTab('clip')">🎬 #영상신청</button>
       <button type="button" role="tab" data-cltab="yt" class="segbtn${tab==="yt"?" on":""}" aria-selected="${tab==="yt"}" onclick="clipSetTab('yt')">▶ 유튜브 최신</button>
     </div>
-    <div id="clPanelClip" style="display:${tab==="clip"?"":"none"}">${clip?clipBodyHtml(clip):clipEmptyHtml()}</div>
+    <div id="clPanelClip" style="display:${tab==="clip"?"":"none"}">${clip?clipBodyHtml(clip)+clipHomeListHtml():clipEmptyHtml()}</div>
     <div id="clPanelYt" style="display:${tab==="yt"?"":"none"}">${hasYt?ytBodyHtml(v,clipDate(v.published)):""}</div>
   </div>`;
 }
@@ -8289,7 +8382,7 @@ function ytBodyHtml(v,ds){
    카드는 미리보기만 그리고, 누르면 팝업을 열어 그 안에서 재생한다. 인라인 <video> 를 홈에 두지 않으므로
    카드가 다시 그려져도(탭 전환·2분 갱신) 재생기 준비·디코딩이 따라붙지 않는다. */
 function clipBodyHtml(clip){
-  const ds=clipDate(clip.created_at), n=(CLIP_HOME.comments||[]).length;
+  const ds=clipDate(clip.created_at), n=clipCount(clip);
   return `<div class="cl-card" id="clCard" data-cid="${escAttr(clip.id)}" role="button" tabindex="0"
       onclick="clipOpen()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();clipOpen();}"
       aria-label="클랜 영상 재생 — ${escAttr(clip.caption||"#영상신청 최신 영상")}">
@@ -8378,8 +8471,19 @@ function clipModalHost(){
 function clipModalHead(label,sub){
   return `<div class="clm-hd">${label}<span class="clm-hs">${esc(sub||"")}</span><button type="button" class="clm-x" onclick="clipCloseModal()" aria-label="닫기 (Esc)">✕</button></div>`;
 }
-function clipOpen(){
-  const clip=CLIP_HOME.clip; if(!clip||!clip.url) return false;
+function clipVideoRelease(){   // 팝업에서 다른 영상으로 넘어갈 때 — 앞 영상의 소리·버퍼·감시 타이머를 놓아 준다
+  const v=document.getElementById("clVideo"); if(!v) return;
+  try{ v.pause(); }catch(e){}
+  if(v._clT){ clearInterval(v._clT); v._clT=null; }
+  try{ v.removeAttribute("src"); v.load(); }catch(e){}
+}
+function clipOpen(id){
+  const clip=(id?clipById(id):null)||CLIP_HOME.clip; if(!clip||!clip.url) return false;
+  const pl=document.getElementById("clPlList"), plTop=pl?pl.scrollTop:0, bd=document.querySelector("#clipModal .clm-body");
+  const was=CLIP_MODAL.open;
+  clipVideoRelease();
+  CLIP_HOME.cur=clip.id;
+  if(CLIP_HOME.cmtFor!==clip.id&&!(CLIP_HOME.cmtFor==null&&clip===CLIP_HOME.clip)){ CLIP_HOME.comments=[]; CLIP_HOME.cmtFor=CLIP_HOME.listOk?null:clip.id; }
   const u=escAttr(clip.url), fn=escAttr(clip.filename||"clip.mp4");
   clipModalHost().innerHTML=`<div class="clm-back" onclick="clipBack(event)">
     <div class="clm-card" role="dialog" aria-modal="true" aria-label="클랜 영상 재생" tabindex="-1" onclick="event.stopPropagation()">
@@ -8387,14 +8491,17 @@ function clipOpen(){
       <div class="clm-body">
         <div class="cl-player clm-player"><video id="clVideo" data-cid="${escAttr(clip.id)}" controls playsinline webkit-playsinline x5-playsinline preload="metadata" src="${u}"></video></div>
         <div class="cl-fix" id="clFix" hidden><span id="clFixTx">화면이 멈췄어요</span><button type="button" onclick="clipRelink(null,true)">다시 연결</button><a href="${u}" target="_blank" rel="noopener" download="${fn}">원본 내려받기</a></div>
-        <div class="yt-ttl" id="clTtl">${esc(clip.caption||"#영상신청 최신 영상")}</div>
+        <div class="yt-ttl" id="clTtl">${esc(clip.caption||clipNoTitle(clip))}</div>
         <div class="yt-meta">${esc(clip.author||"클랜원")}${clipDate(clip.created_at)?" · "+clipDate(clip.created_at):""}</div>
+        ${clipPlHtml(clip.id)}
         ${clipCmtsHtml()}
       </div>
     </div>
   </div>`;
   CLIP_MODAL={open:true,id:"clip:"+clip.id};
   document.body.style.overflow="hidden";                      // 뒤 배경 스크롤 잠금(전적 카드 팝업과 같은 방식)
+  if(was){ const pl2=document.getElementById("clPlList"); if(pl2) pl2.scrollTop=plTop; const b2=document.querySelector("#clipModal .clm-body"); if(b2) b2.scrollTop=0; }
+  clipCmtLoad(clip.id);                                       // 그 영상 댓글(0개면 부르지 않는다)
   const v=document.getElementById("clVideo");
   if(v){
     clipWatchStart();                                          // 16:9 상자·멈춤 감지·자동 재붙임은 PR #104 그대로
@@ -8437,6 +8544,11 @@ function clipCloseModal(e){
   }
   el.innerHTML="";                                             // iframe(유튜브)도 여기서 함께 사라진다
   CLIP_MODAL={open:false,id:null};
+  if(CLIP_HOME.cur){
+    CLIP_HOME.cur=null;
+    const L0=CLIP_HOME.clip;                                   // 지난 영상을 보다 닫았으면 댓글 주인을 최신 영상으로 되돌린다
+    if(L0&&CLIP_HOME.cmtFor&&CLIP_HOME.cmtFor!==L0.id){ CLIP_HOME.comments=[]; CLIP_HOME.cmtFor=null; clipCmtLoad(L0.id); }
+  }
   document.body.style.overflow="";
   const card=document.getElementById("clCard"); if(card) try{ card.focus({preventScroll:true}); }catch(e2){}
 }
@@ -8506,7 +8618,7 @@ function clipEmptyHtml(){
   return `<div class="cl-empty" style="margin-top:12px;padding:16px 12px;text-align:center">${msg}</div>`;
 }
 function clipCmtsHtml(){
-  const n=(CLIP_HOME.comments||[]).length;
+  const n=clipCount(clipTarget());
   return `<div class="cl-cmt">
     <div class="cl-cmt-hd">💬 클랜원 댓글 (<b id="clCmtCnt">${n}</b>)</div>
     <div class="cl-cmt-list" id="clCmtList">${clipCmtRows()}</div>
@@ -8519,7 +8631,8 @@ function clipCmtsHtml(){
   </div>`;
 }
 function clipCmtRows(){
-  const cs=CLIP_HOME.comments||[];
+  const cs=CLIP_HOME.comments||[], t=clipTarget();
+  if(!cs.length&&t&&t.n>0&&CLIP_HOME.cmtFor!==t.id) return `<div class="cl-empty">댓글 불러오는 중…</div>`;
   if(!cs.length) return `<div class="cl-empty">아직 댓글이 없어요 — 첫 댓글을 남겨 보세요</div>`;
   return cs.slice().reverse().map(c=>`<div class="cl-row"><div class="cl-row-hd"><b>${esc(c.author||"익명")}</b><span>${esc(clipWhen(c.ts))}</span></div><div class="cl-row-tx">${esc(c.text||"")}</div></div>`).join("");
 }
@@ -8536,7 +8649,7 @@ function clipSetTab(t){
   if(CLIP_TAB==="clip") clipThumbWatch();   // 🖼 숨은 동안 미뤄 둔 썸네일을 이제 받는다
 }
 function clipCommentSend(){
-  const clip=CLIP_HOME.clip; if(!clip){ clipNote("영상을 불러오면 댓글을 남길 수 있어요"); return false; }
+  const clip=clipTarget(); if(!clip){ clipNote("영상을 불러오면 댓글을 남길 수 있어요"); return false; }
   if(CLIP_SENDING) return false;
   const nEl=document.getElementById("clNick"), tEl=document.getElementById("clText");
   const author=String((nEl&&nEl.value)||"").replace(/\s+/g," ").trim().slice(0,20);
@@ -8551,7 +8664,7 @@ function clipCommentSend(){
     .then(res=>{
       CLIP_SENDING=false;
       if(res.ok&&res.j.ok!==false&&Array.isArray(res.j.comments)){
-        CLIP_HOME.comments=clipCmts(res.j.comments); clipNote("");
+        CLIP_HOME.comments=clipCmts(res.j.comments); CLIP_HOME.cmtFor=clip.id; clip.n=CLIP_HOME.comments.length; clipNote("");
         if(tEl) tEl.value="";
         clipCmtPaint();   // 팝업 안 댓글 목록·댓글 수 + 홈 카드 댓글 수를 같이 맞춘다
       } else if(res.status===429||res.j.code==="cooldown") clipNote("너무 빨라요 — 3~5초 뒤에 다시 등록해 주세요");
@@ -14981,7 +15094,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611292110";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611300120";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
