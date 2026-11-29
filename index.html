@@ -3482,51 +3482,215 @@ function assessPlayer(name){ return ASSESSMENTS.get(name)||null; }
 function titleBadge(t){ if(!t) return ''; const up=t.includes('상현'); return `<span class="${up?'sanghyun':'haha'}">${up?'🗡':'🌙'} ${t}</span>`; }
 // 🩸 십이귀월 홀더 엠블럼 — '악귀의 눈 각인' 모티프(생성형 SVG, 上弦/下弦+숫자 한자). 저작권 캐릭터 이미지 대신 테마 오마주.
 const KIZUKI_NUM={1:"壱",2:"弐",3:"参",4:"肆",5:"伍",6:"陸"};
+/* 🎨 [2026-11-30 사장님 「십이귀월 엠블렘이미지를 조금더 고급화해서 다시만들어줘」]
+   평면 아몬드 선 + 단색 삼각 왕관이던 옛 엠블럼을 금세공 입체 엠블럼으로 다시 그렸다.
+   · 눈 외곽 — 금박 그라데이션 링(금속 광택 밴드) + 밀이그레인 구슬 + 안쪽 홈/바깥 하이라이트 이중 베벨
+   · 공막 — 흑요석·혈옥 방사형 질감 + 위쪽 안쪽 그림자 + 아래 반사광
+   · 홍채 — 금 베젤 + 24분할 눈금 각인 + 깊은 방사형 루비(상현)/아메시스트(하현) + 초승달 유리 광택
+   · 왕관/뿔 — 계급(1~3)별 면분할 금관 + 카보숑 보석
+   · 한자 — 음각 그림자 + 금박 그라데이션 각인, 이름패(上弦/下弦)를 따로 세겨 숫자와 겹치지 않게
+   좌우는 같은 조각을 translate/scale 로 뒤집어 그린다. 좌표계는 0 0 140 128 그대로(레이아웃·모바일 크기 유지). */
+
+/* 방사형 눈금 묶음 */
+function kzTicks(cx,cy,r1,r2,count,w,color,op){
+  let s='';
+  for(let i=0;i<count;i++){
+    const a=(i*360/count-90)*Math.PI/180;
+    s+=`<line x1="${(cx+r1*Math.cos(a)).toFixed(2)}" y1="${(cy+r1*Math.sin(a)).toFixed(2)}" x2="${(cx+r2*Math.cos(a)).toFixed(2)}" y2="${(cy+r2*Math.sin(a)).toFixed(2)}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`;
+  }
+  return s;
+}
+function kzRays(cx,cy,r1,r2,count,w,color,op,off){
+  let s='';
+  for(let i=0;i<count;i++){
+    const a=(i*360/count+(off||0))*Math.PI/180;
+    s+=`<line x1="${(cx+r1*Math.cos(a)).toFixed(2)}" y1="${(cy+r1*Math.sin(a)).toFixed(2)}" x2="${(cx+r2*Math.cos(a)).toFixed(2)}" y2="${(cy+r2*Math.sin(a)).toFixed(2)}" stroke="${color}" stroke-width="${w}" opacity="${op}"/>`;
+  }
+  return s;
+}
+/* 금테 밀이그레인 — 타원 중심선을 따라 작은 구슬. 빛이 오는 쪽(좌상)만 밝게 */
+function kzMilgrain(uid,cx,cy,hw,hh,n,r){
+  let s='';
+  for(let i=0;i<n;i++){
+    const t=(i*2*Math.PI/n);
+    const x=cx+hw*Math.cos(t), y=cy+hh*Math.sin(t);
+    const lit=0.42+0.52*Math.max(0,Math.cos(t-0.75));
+    s+=`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r}" fill="url(#mg${uid})" opacity="${lit.toFixed(2)}"/>`;
+  }
+  return s;
+}
+/* 금박 각인 한자 — 바닥에 음각 그림자, 그 위에 금 그라데이션 + 진한 테두리 */
+function kzKanji(txt,x,y,size,inkId,deep,KF,sw){
+  return `
+    <text x="${x}" y="${(y+size*0.075).toFixed(2)}" text-anchor="middle" font-size="${size}" font-weight="900" fill="${deep}" opacity=".9" style="${KF}">${txt}</text>
+    <text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="900" fill="url(#${inkId})" paint-order="stroke" stroke="${deep}" stroke-width="${sw||0.9}" stroke-linejoin="round" style="${KF}">${txt}</text>`;
+}
+
+const KZ_THEME={
+  up :{ruby:"#ff8a6e", mid:"#c0161f", deep:"#570310", edge:"#170006", glow:"rgba(255,120,60,.28)", enamel:"#26020a", light:"#ffd9c4",
+       s0:"#2e0710", s1:"#16030b", s2:"#060103", vein:"#8a0c1c", vein2:"#460710"},
+  low:{ruby:"#dcbcff", mid:"#7428cc", deep:"#2e0755", edge:"#0c0016", glow:"rgba(150,110,255,.28)", enamel:"#0e0122", light:"#e3ccff",
+       s0:"#1c0730", s1:"#0d0318", s2:"#040108", vein:"#5a1aa8", vein2:"#2e0a58"},
+  kis:{ruby:"#7df3cf", mid:"#0f8f70", deep:"#04463c", edge:"#01120f", glow:"rgba(40,200,160,.26)", enamel:"#02201a", light:"#d6fff2",
+       s0:"#07251e", s1:"#031410", s2:"#010605", vein:"#0f8f70", vein2:"#07463a"}
+};
+/* side: 'up' | 'low' | 'kis' — 엠블럼 SVG 한 벌 */
+function kzEmblemSvg(side,n,rankLabel,w,h){
+  const T=KZ_THEME[side]||KZ_THEME.up;
+  const numk=KIZUKI_NUM[n]||n;
+  const uid=side+Math.floor(Math.random()*1e6);
+  const g=`g${uid}`, mg=`mg${uid}`, scl=`sc${uid}`, orb=`or${uid}`;
+  const KF="font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+  const tier = side==='kis' ? 1 : (n<=2?3 : n<=4?2 : 1);   // 1=가장 수수, 3=가장 화려
+
+  /* ── 팁 장식 — 창끝 모양 금 고정판 + 카보숑 ────────────── */
+  const wing=`
+    <path d="M21 55.6 Q12.4 59.4 8.6 64 Q12.4 68.6 21 72.4 Q18.4 64 21 55.6 Z" fill="url(#${g})" stroke="#241503" stroke-width=".45"/>
+    <path d="M19.6 57.8 Q13.4 60.6 11.4 64" fill="none" stroke="#fff8dd" stroke-width=".45" opacity=".38"/>
+    <circle cx="15.4" cy="64" r="2.5" fill="url(#${orb})" stroke="#f0cf86" stroke-width=".8"/>
+    <circle cx="14.6" cy="63.1" r=".8" fill="#fff" opacity=".8"/>`;
+
+  /* ── 왕관/뿔 ─────────────────────────────────────────── */
+  const spike=(tipx,tipy,bx1,bx2,by,facet)=>{
+    const mx=(bx1+bx2)/2;
+    return `<path d="M${tipx} ${tipy} L${bx2} ${by} L${mx} ${by-1.3} L${bx1} ${by} Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
+            <path d="M${tipx} ${tipy} L${mx} ${by-1.3} L${bx1} ${by} Z" fill="#fff6d6" opacity="${facet}"/>
+            <path d="M${tipx} ${tipy} L${bx2} ${by} L${mx} ${by-1.3} Z" fill="#3a2408" opacity=".18"/>`;
+  };
+  const plinth=`<path d="M46 46 Q70 32 94 46 Q70 38.6 46 46 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
+                <path d="M46 46 Q70 32 94 46 Q70 41 46 46 Z" fill="#2a1804" opacity=".20"/>
+                <path d="M48.6 44.6 Q70 34.4 91.4 44.6" fill="none" stroke="#fff8dd" stroke-width=".45" opacity=".35"/>`;
+  let crown='';
+  if(tier>=3){
+    crown=`<g>
+      ${spike(70,6,64.2,75.8,37,.22)}
+      ${spike(54,15,49.4,58.6,40,.17)}
+      ${spike(86,15,81.4,90.6,40,.17)}
+      ${spike(42,25,38.2,46.4,43,.12)}
+      ${spike(98,25,93.6,101.8,43,.12)}
+      ${plinth}
+      <circle cx="70" cy="34.4" r="3.5" fill="url(#${orb})" stroke="#f6d78c" stroke-width=".9"/>
+      <circle cx="68.9" cy="33.2" r="1.1" fill="#fff" opacity=".8"/>
+      <circle cx="60" cy="39.6" r="1.3" fill="url(#${orb})" stroke="#f2d089" stroke-width=".5"/>
+      <circle cx="80" cy="39.6" r="1.3" fill="url(#${orb})" stroke="#f2d089" stroke-width=".5"/>
+    </g>`;
+  } else if(tier>=2){
+    crown=`<g>
+      <path d="M61 41 C53 27 47 18 40 21 C49 25 56 33 58 43 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
+      <path d="M61 41 C53 27 47 18 40 21 C47 29 52 35 53 43 Z" fill="#2a1804" opacity=".20"/>
+      <path d="M79 41 C87 27 93 18 100 21 C91 25 84 33 82 43 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
+      <path d="M79 41 C87 27 93 18 100 21 C93 29 88 35 87 43 Z" fill="#2a1804" opacity=".20"/>
+      ${spike(70,16,65,74,39,.18)}
+      ${plinth}
+      <circle cx="70" cy="35.4" r="2.6" fill="url(#${orb})" stroke="#f6d78c" stroke-width=".8"/>
+    </g>`;
+  } else if(tier>=1){
+    crown=`<g>
+      <path d="M63 43 C58 33 54 26 48 28 C55 31 59 36 60 44 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
+      <path d="M77 43 C82 33 86 26 92 28 C85 31 81 36 80 44 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
+      ${spike(70,24,66.4,73.6,41,.16)}
+      <path d="M51 45 Q70 35 89 45 Q70 40 51 45 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
+    </g>`;
+  }
+
+  const OUT="M20 64 C37 26 103 26 120 64 C103 102 37 102 20 64 Z";
+  const IN ="M25.6 64 C40.6 33 99.4 33 114.4 64 C99.4 95 40.6 95 25.6 64 Z";
+  const RING=`${OUT} ${IN}`;
+  const cx=70, cy=64, RI=20.6, RB=22.9;
+  const blades = side==='kis'
+    ? `<path d="M30 92 L108 34 L114 40 Z" fill="url(#${g})" opacity=".22"/>
+       <path d="M110 92 L32 34 L26 40 Z" fill="url(#${g})" opacity=".14"/>` : '';
+
+  return `<svg viewBox="0 0 140 128" width="${w}" height="${h}" aria-hidden="true">
+    <defs>
+      <linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="24" y1="2" x2="104" y2="120">
+        <stop offset="0" stop-color="#fffdf0"/><stop offset=".07" stop-color="#ffeeb8"/><stop offset=".15" stop-color="#edcb78"/>
+        <stop offset=".24" stop-color="#b98a30"/><stop offset=".31" stop-color="#7d5510"/><stop offset=".38" stop-color="#d9b25c"/>
+        <stop offset=".47" stop-color="#fdefbf"/><stop offset=".56" stop-color="#e2bb63"/><stop offset=".66" stop-color="#a87a24"/>
+        <stop offset=".75" stop-color="#6f4a0c"/><stop offset=".84" stop-color="#c3963c"/><stop offset=".93" stop-color="#7a5211"/>
+        <stop offset="1" stop-color="#402905"/>
+      </linearGradient>
+      <linearGradient id="ikn${uid}" gradientUnits="userSpaceOnUse" x1="58" y1="52" x2="82" y2="80">
+        <stop offset="0" stop-color="#fffaea"/><stop offset=".16" stop-color="#ffe9a6"/><stop offset=".34" stop-color="#f4cb6e"/>
+        <stop offset=".55" stop-color="#d3a03a"/><stop offset=".74" stop-color="#a06f1d"/><stop offset="1" stop-color="#6d480d"/>
+      </linearGradient>
+      <linearGradient id="ikp${uid}" gradientUnits="userSpaceOnUse" x1="58" y1="98" x2="82" y2="108">
+        <stop offset="0" stop-color="#fffaea"/><stop offset=".30" stop-color="#ffe6a0"/><stop offset=".62" stop-color="#d8a642"/>
+        <stop offset="1" stop-color="#8a5e14"/>
+      </linearGradient>
+      <linearGradient id="${mg}" gradientUnits="userSpaceOnUse" x1="0" y1="38" x2="0" y2="92">
+        <stop offset="0" stop-color="#fffbe8"/><stop offset=".45" stop-color="#ecc87c"/><stop offset="1" stop-color="#8a5c18"/>
+      </linearGradient>
+      <radialGradient id="${orb}" cx="38%" cy="28%" r="78%">
+        <stop offset="0" stop-color="${T.ruby}"/><stop offset=".16" stop-color="${T.mid}"/>
+        <stop offset=".52" stop-color="${T.deep}"/><stop offset="1" stop-color="${T.edge}"/>
+      </radialGradient>
+      <radialGradient id="${scl}" cx="50%" cy="44%" r="66%">
+        <stop offset="0" stop-color="${T.s0}"/><stop offset=".5" stop-color="${T.s1}"/><stop offset="1" stop-color="${T.s2}"/>
+      </radialGradient>
+      <linearGradient id="insh${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset=".55" stop-color="#000" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+      </linearGradient>
+      <clipPath id="ci${uid}"><circle cx="${cx}" cy="${cy}" r="${RI}"/></clipPath>
+      <clipPath id="cs${uid}"><path d="${IN}"/></clipPath>
+    </defs>
+
+    <ellipse cx="70" cy="64" rx="58" ry="38" fill="${T.glow}" opacity=".55"/>
+    ${blades}
+
+    ${wing}<g transform="translate(140,0) scale(-1,1)">${wing}</g>
+
+    <path d="${OUT}" fill="#0b0407" stroke="#26150a" stroke-width="7.4" opacity=".95"/>
+    <path d="${RING}" fill-rule="evenodd" fill="url(#${g})"/>
+    ${kzMilgrain(uid,70,64,47.4,23.4,54,0.62)}
+    <path d="${OUT}" fill="none" stroke="#2a1804" stroke-width=".6" opacity=".9"/>
+    <path d="${IN}" fill="none" stroke="#fff4cd" stroke-width=".7" opacity=".45"/>
+
+    <path d="${IN}" fill="url(#${scl})"/>
+    <g clip-path="url(#cs${uid})">
+      ${kzRays(70,64,6,64,72,0.4,T.vein,.14,0)}
+      ${kzRays(70,64,12,60,48,0.55,T.vein2,.26,0)}
+      <ellipse cx="70" cy="47" rx="30" ry="7" fill="${T.vein2}" opacity=".16"/>
+      <ellipse cx="70" cy="82" rx="26" ry="5" fill="${T.vein}" opacity=".10"/>
+      ${blades}
+      <rect x="14" y="30" width="112" height="26" fill="url(#insh${uid})" opacity=".9"/>
+    </g>
+
+    ${crown}
+
+    <circle cx="${cx}" cy="${cy}" r="${RB}" fill="url(#${g})"/>
+    <circle cx="${cx}" cy="${cy}" r="${RB}" fill="none" stroke="#2b1a05" stroke-width=".5"/>
+    <circle cx="${cx}" cy="${cy}" r="${RI+0.35}" fill="none" stroke="#180610" stroke-width="1" opacity=".95"/>
+    <circle cx="${cx}" cy="${cy}" r="${RI}" fill="url(#${orb})"/>
+    <g clip-path="url(#ci${uid})">
+      ${kzRays(cx,cy,5,RI,48,0.4,"#000",.10,0)}
+      <circle cx="${cx}" cy="${cy}" r="${RI-1.2}" fill="none" stroke="#3a0510" stroke-width="3.4" opacity=".55"/>
+      <ellipse cx="${cx}" cy="${cy+11}" rx="14" ry="6" fill="${T.light}" opacity=".08"/>
+    </g>
+    ${kzTicks(cx,cy,RI+0.55,RI+1.8,24,0.38,"#2a0a10",.55)}
+    <circle cx="${cx}" cy="${cy}" r="${RI-3.4}" fill="none" stroke="#ffe9c0" stroke-width=".3" opacity=".14"/>
+
+    <path d="M56.5 56 C59 49.4 65 45.4 72 45.6 C66.4 48.6 60.6 52.4 58.4 57.6 Z" fill="#fff" opacity=".14"/>
+    <ellipse cx="62.4" cy="52.6" rx="3.1" ry="1.7" transform="rotate(-32 62.4 52.6)" fill="#fff" opacity=".5"/>
+    <ellipse cx="60.8" cy="50.9" rx="1.3" ry=".85" transform="rotate(-32 60.8 50.9)" fill="#fff" opacity=".85"/>
+    <path d="M85.5 72.5 C84 80 78.8 84 71.5 84.8" fill="none" stroke="${T.light}" stroke-width=".9" opacity=".2" stroke-linecap="round"/>
+
+    ${kzKanji(numk,70,73.5,25,"ikn"+uid,"#2a0704",KF,1.0)}
+
+    <rect x="48" y="95.6" width="44" height="15" rx="3.8" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
+    <rect x="51.4" y="98.5" width="37.2" height="9.2" rx="2.2" fill="${T.enamel}"/>
+    <rect x="51.4" y="98.5" width="37.2" height="9.2" rx="2.2" fill="none" stroke="#000" stroke-width=".5" opacity=".55"/>
+    <circle cx="50.6" cy="103.1" r="1.05" fill="url(#${orb})" stroke="#f2d089" stroke-width=".45"/>
+    <circle cx="89.4" cy="103.1" r="1.05" fill="url(#${orb})" stroke="#f2d089" stroke-width=".45"/>
+    ${kzKanji(rankLabel,70,106.4,rankLabel.length>2?7.6:9.2,"ikp"+uid,"#1d0104",KF,.42)}
+  </svg>`;
+}
 function kizukiEmblem(name){
   const a=ASSESSMENTS.get(name); if(!a||!a.title)return "";
   const up=a.title.includes("상현"); const n=parseInt(String(a.title).replace(/[^0-9]/g,""))||1;
   const rankk=up?"上弦":"下弦", numk=KIZUKI_NUM[n]||n;
-  const uid="kz"+(up?"u":"l")+n+"_"+Math.floor(Math.random()*1e5);
-  // 🎨 [2026-07-31] 리디자인 — 금색 귀문 프레임 + 계급별 장식 + 금속 각인 한자.
-  const c1=up?"#ff5a46":"#c07bff", c2=up?"#a01418":"#5a1ea0";
-  const tier = n<=2?3 : n<=4?2 : 1;            // 1=최강(壱). 높을수록 화려
-  const KF="font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
-  const g=`gold${uid}`, ink=`ink${uid}`, orb=`orb${uid}`;
-  const crown = tier>=3
-    ? `<path d="M70 12 L58 30 L70 24 L82 30 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>
-       <path d="M52 18 L47 33 L57 28 Z M88 18 L93 33 L83 28 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>
-       <circle cx="70" cy="17" r="3.4" fill="#fff2c2" stroke="#8a5e1c" stroke-width="1"/>`
-    : tier>=2
-    ? `<path d="M56 30 Q48 12 40 16 Q50 20 54 34 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>
-       <path d="M84 30 Q92 12 100 16 Q90 20 86 34 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>
-       <path d="M70 14 L64 26 L70 22 L76 26 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>`
-    : `<path d="M60 30 Q54 18 48 20 Q56 24 58 33 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>
-       <path d="M80 30 Q86 18 92 20 Q84 24 82 33 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>`;
-  const kanji=(txt,x,y,size)=>`
-    <text x="${x}" y="${y+1.4}" text-anchor="middle" font-size="${size}" font-weight="900" fill="#2a0305" style="${KF}">${txt}</text>
-    <text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="900" fill="url(#${ink})" paint-order="stroke" stroke="#4a2f0c" stroke-width="1.4" stroke-linejoin="round" style="${KF}">${txt}</text>
-    <text x="${x-0.6}" y="${y-1}" text-anchor="middle" font-size="${size}" font-weight="900" fill="#fff6da" opacity=".3" style="${KF}">${txt}</text>`;
   return `<div class="kizuki-emblem ${up?'up':'low'}" title="십이귀월 · ${rankk}の${numk} (${esc(a.title)})">
-    <svg viewBox="0 0 140 128" width="132" height="121" aria-hidden="true">
-      <defs>
-        <radialGradient id="${orb}" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="${c1}"/><stop offset="62%" stop-color="${c2}"/><stop offset="100%" stop-color="#1a0206"/></radialGradient>
-        <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="45%" stop-color="#e6b654"/><stop offset="100%" stop-color="#8a5e1c"/></linearGradient>
-        <linearGradient id="${ink}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4cf"/><stop offset="40%" stop-color="#f0c15e"/><stop offset="72%" stop-color="#c9922e"/><stop offset="100%" stop-color="#7c520f"/></linearGradient>
-      </defs>
-      ${crown}
-      <path d="M14 64 Q70 16 126 64 Q70 112 14 64 Z" fill="#120306" stroke="url(#${g})" stroke-width="4"/>
-      <path d="M14 64 Q70 16 126 64 Q70 112 14 64 Z" fill="none" stroke="#4a2f0c" stroke-width="1" opacity=".7"/>
-      <path d="M14 64 l7 -5 0 10 Z M126 64 l-7 -5 0 10 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>
-      <path d="M70 24 q-9 8 -3 16 q-3 -9 3 -12 q6 3 3 12 q6 -8 -3 -16Z" fill="url(#${g})" opacity=".9"/>
-      <path d="M70 104 q-9 -8 -3 -16 q-3 9 3 12 q6 -3 3 -12 q6 8 -3 16Z" fill="url(#${g})" opacity=".9"/>
-      <circle cx="70" cy="64" r="30" fill="url(#${orb})"/>
-      <circle cx="70" cy="64" r="30" fill="none" stroke="url(#${g})" stroke-width="2.4"/>
-      <circle cx="70" cy="64" r="30" fill="none" stroke="#1a0206" stroke-width="1" opacity=".5"/>
-      <circle cx="70" cy="61" r="20" fill="#ffffff" opacity=".10"/>
-      <circle cx="70" cy="64" r="22" fill="none" stroke="#ffe9a8" stroke-width="1" opacity=".14"/>
-      ${kanji(rankk,70,60,17)}
-      ${kanji(numk,70,89,34)}
-    </svg>
+    ${kzEmblemSvg(up?'up':'low',n,rankk,132,121)}
     <div class="kz-cap">🩸 십이귀월 · ${esc(a.title)}</div>
   </div>`;
 }
@@ -3546,36 +3710,11 @@ function kisatsuChip(name){
   const n=kisatsuRankOf(name); if(!n) return "";
   return `<span class="kisatsu-chip" title="이번 달 상현을 맞라이너로 만나 가장 잘 이기는 6인 · 최근 90일 기준">⚔ 귀살대 ${n}위</span>`;
 }
-/* 귀살대 엠블럼 — 십이귀월 엠블럼과 같은 금테 틀에 청록 보석 + 엇갈린 일륜도 + 鬼 / 순위 */
+/* 귀살대 엠블럼 — 십이귀월과 같은 금세공 틀에 청록 보석 + 엇갈린 일륜도 + 鬼殺隊 / 순위 */
 function kisatsuEmblem(name){
   const n=kisatsuRankOf(name); if(!n) return "";
-  const numk=KIZUKI_NUM[n]||n;
-  const uid="ks"+n+"_"+Math.floor(Math.random()*1e5);
-  const g=`gold${uid}`, ink=`ink${uid}`, orb=`orb${uid}`;
-  const KF="font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
-  const kanji=(txt,x,y,size)=>`
-    <text x="${x}" y="${y+1.4}" text-anchor="middle" font-size="${size}" font-weight="900" fill="#02110c" style="${KF}">${txt}</text>
-    <text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="900" fill="url(#${ink})" paint-order="stroke" stroke="#0b3a2e" stroke-width="1.4" stroke-linejoin="round" style="${KF}">${txt}</text>
-    <text x="${x-0.6}" y="${y-1}" text-anchor="middle" font-size="${size}" font-weight="900" fill="#eafff8" opacity=".3" style="${KF}">${txt}</text>`;
   return `<div class="kizuki-emblem kis" title="귀살대 · ${n}위 — 상현을 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼">
-    <svg viewBox="0 0 140 128" width="132" height="121" aria-hidden="true">
-      <defs>
-        <radialGradient id="${orb}" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#4ff0c4"/><stop offset="58%" stop-color="#0e7f66"/><stop offset="100%" stop-color="#03130f"/></radialGradient>
-        <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="45%" stop-color="#e6b654"/><stop offset="100%" stop-color="#8a5e1c"/></linearGradient>
-        <linearGradient id="${ink}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2fffb"/><stop offset="40%" stop-color="#9ff0da"/><stop offset="72%" stop-color="#43c3a4"/><stop offset="100%" stop-color="#106b57"/></linearGradient>
-      </defs>
-      <path d="M28 94 L110 32 L117 39 Z" fill="url(#${g})" opacity=".5"/>
-      <path d="M112 94 L30 32 L23 39 Z" fill="url(#${g})" opacity=".3"/>
-      <path d="M14 64 Q70 16 126 64 Q70 112 14 64 Z" fill="#03120e" stroke="url(#${g})" stroke-width="4"/>
-      <path d="M14 64 Q70 16 126 64 Q70 112 14 64 Z" fill="none" stroke="#0b3a2e" stroke-width="1" opacity=".7"/>
-      <path d="M14 64 l7 -5 0 10 Z M126 64 l-7 -5 0 10 Z" fill="url(#${g})" stroke="#5c3d10" stroke-width="1"/>
-      <circle cx="70" cy="64" r="30" fill="url(#${orb})"/>
-      <circle cx="70" cy="64" r="30" fill="none" stroke="url(#${g})" stroke-width="2.4"/>
-      <circle cx="70" cy="64" r="30" fill="none" stroke="#03130f" stroke-width="1" opacity=".5"/>
-      <circle cx="70" cy="61" r="20" fill="#ffffff" opacity=".10"/>
-      ${kanji("鬼",70,60,17)}
-      ${kanji(numk,70,89,34)}
-    </svg>
+    ${kzEmblemSvg('kis',n,"鬼殺隊",132,121)}
     <div class="kz-cap">⚔ 귀살대 · ${n}위</div>
   </div>`;
 }
@@ -15253,7 +15392,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611300200";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611300230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
