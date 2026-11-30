@@ -2667,6 +2667,14 @@ window.SGG_DC_BOOT=(function(){
   .gcm-ri .nm{font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gcm-ri .tg{margin-left:auto;flex:none;font-size:11px;font-weight:800;color:var(--mut)}
   .gcm-ri.new .nm{color:#ffe08a}
+  .gcm-res .gcm-ri{animation:gcmRow .32s ease both}
+  .gcm-res .gcm-ri:nth-child(2){animation-delay:.06s}.gcm-res .gcm-ri:nth-child(3){animation-delay:.12s}
+  .gcm-res .gcm-ri:nth-child(4){animation-delay:.18s}.gcm-res .gcm-ri:nth-child(5){animation-delay:.24s}
+  .gcm-res .gcm-ri:nth-child(6){animation-delay:.3s}
+  @keyframes gcmRow{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .gcm-spin{display:flex;align-items:center;justify-content:center;gap:8px;padding:16px 0;font-size:var(--fs-sm);font-weight:800;color:#ffe08a}
+  .gcm-spin i{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,224,138,.3);border-top-color:#ffe08a;animation:gcmSpin .8s linear infinite}
+  @keyframes gcmSpin{to{transform:rotate(360deg)}}
   .gcm-ri.dup .tg{color:#8fe3b0}
   .gcm-sec{margin-top:14px}
   .gcm-sec>h3{margin:0 0 8px;font-size:13px;font-weight:800;color:var(--sub);display:flex;align-items:center;gap:6px}
@@ -2712,7 +2720,7 @@ window.SGG_DC_BOOT=(function(){
     .bract{gap:6px}
     .gcta{padding:7px 11px;font-size:12.5px}
   }
-  @media (prefers-reduced-motion:reduce){.gcm-back,.gcm-card,.gcm-pop{animation:none}}
+  @media (prefers-reduced-motion:reduce){.gcm-back,.gcm-card,.gcm-pop,.gcm-res .gcm-ri,.gcm-spin i{animation:none}}
 </style>
 </head>
 <body>
@@ -14059,12 +14067,13 @@ function gachaPaint() {
   }
   if (GACHA.note) rows.push(`<div class="gcm-warn">⚠️ ${esc(GACHA.note)}</div>`);
   if (GACHA.err) rows.push(`<div class="gcm-warn">⚠️ ${esc(GACHA.err)}${/로그인이 풀렸/.test(GACHA.err) ? ` <button class="gcm-x" style="width:auto;padding:2px 8px;margin-left:6px" onclick="gachaLogin()">다시 로그인</button>` : ""}</div>`);
+  if (GACHA.busy & 2) rows.push(`<div class="gcm-res"><div class="gcm-spin"><i></i> 🎰 돌아가는 중…</div></div>`);
   if (GACHA.last && GACHA.last.results.length) {
     const L = GACHA.last.results;
     rows.push(`<div class="gcm-res gcm-pop"><h4>이번 결과 — ${L.length}회 · −${fmtP(GACHA.last.cost)}P${GACHA.last.returned ? " · 환급 +" + fmtP(GACHA.last.returned) + "P" : ""}</h4>
       ${L.map(x => {
         const isP = x.kind === "pts";
-        const tg = x.dup ? `중복 +${fmtP(x.refund)}P` : isP ? "포인트" : (x.tier || "");
+        const tg = x.dup ? `중복 +${fmtP(x.refund)}P` : isP ? "포인트" : `${x.tier || ""} · NEW`;
         return `<div class="gcm-ri ${x.dup ? "dup" : "new"}"><span class="em">${esc(x.emoji || (isP ? "💰" : "🎁"))}</span>
           <span class="nm">${esc(x.name || "")}</span><span class="tg">${esc(tg)}</span></div>`;
       }).join("")}
@@ -14087,7 +14096,7 @@ function gachaPaint() {
       for (const k of ht) {
         const t = GACHA_TT.get(k); if (!t) continue;
         const onnow = (st.equip || {}).title === k;
-        rows.push(`<div class="gpv own">${gachaPreview("title", k)}<span class="nm">${esc(t.e)} ${esc(t.n)}</span><span class="tg">${esc(t.tier)} 등급</span>
+        rows.push(`<div class="gpv own">${gachaPreview("title", k)}<span class="nm">🏷️ 한정 칭호</span><span class="tg">${esc(t.tier)} 등급</span>
           <button type="button" class="eq${onnow ? " on" : ""}" onclick="gachaEquip('title','${escAttr(onnow ? "" : k)}')">${onnow ? "✓ 장착 중" : "장착"}</button></div>`);
       }
       rows.push(`</div>`);
@@ -15807,7 +15816,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611301010";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611301030";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
