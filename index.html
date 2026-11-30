@@ -2569,6 +2569,133 @@ window.SGG_DC_BOOT=(function(){
   .aie-acts li>span:last-child{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
   .aie-n{flex:none;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px}
   @media(max-width:480px){.aie-sec{padding:9px 10px}.aie-row{gap:7px}.aie-rowt{padding:2px 6px}}
+  /* ═════════ 🎰 포인트 뽑기 (2026-11-30 사장님 지시) — 내 전적창 한정 테두리·칭호 + 뽑기 팝업 ═════════
+     · keys: bot.py 의 GACHA_BORDERS / GACHA_TITLES 와 같아야 한다(테두리 클래스 = .gb-<key 뒤>)
+     · 움직임은 전부 prefers-reduced-motion 에서 멈춘다(멀미·배터리) */
+  /* 상단 액션 줄 — 뒤로 / 🎰 뽑기 / 링크 복사 */
+  .bract{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+  .gbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,205,90,.75);border-radius:10px;
+    background:linear-gradient(135deg,#3a1e6e,#6b2fb3 45%,#a8452b);color:#ffe9b0;font-size:var(--fs-sm);font-weight:800;
+    padding:8px 13px;cursor:pointer;white-space:nowrap;position:relative;overflow:hidden;
+    box-shadow:0 0 0 1px rgba(255,205,90,.18),0 6px 16px rgba(107,47,179,.35)}
+  .gbtn:hover{color:#fff6d8;border-color:#ffd75e;box-shadow:0 0 0 1px rgba(255,215,94,.35),0 8px 22px rgba(168,69,43,.45)}
+  .gbtn::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);animation:gbShine 4.2s ease-in-out infinite}
+  @keyframes gbShine{0%,72%{left:-60%}92%,100%{left:120%}}
+  .gbtn .gk{font-size:15px;line-height:1;filter:drop-shadow(0 0 4px rgba(255,215,94,.8))}
+  /* ── 한정 테두리: 카드 바깥을 감싸는 그라데이션 링(.gbw) ── */
+  .gbw{position:relative;margin-top:10px;border-radius:14px;padding:2px;background:linear-gradient(135deg,#6b7280,#4b5563);
+    box-shadow:0 0 0 1px rgba(255,255,255,.05)}
+  .gbw>.card{margin-top:0!important;border-color:transparent}
+  .gbw::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0}
+  .gb-neon{background:linear-gradient(120deg,#19e6d6,#ff2d95,#19e6d6);background-size:220% 220%;animation:gbFlow 7s linear infinite;
+    box-shadow:0 0 0 1px rgba(25,230,214,.45),0 0 18px rgba(25,230,214,.35),0 0 26px rgba(255,45,149,.28)}
+  .gb-aurora{background:linear-gradient(115deg,#5ef7a1,#37d6ff,#7b61ff,#ff7ad9,#5ef7a1);background-size:260% 260%;animation:gbFlow 11s ease-in-out infinite;
+    box-shadow:0 0 0 1px rgba(94,247,161,.35),0 0 20px rgba(123,97,255,.32)}
+  .gb-blood{background:linear-gradient(135deg,#5c060c,#e0413f,#ff9a8b,#8c1017,#5c060c);background-size:200% 200%;animation:gbPulse 3.4s ease-in-out infinite;
+    box-shadow:0 0 0 1px rgba(224,65,63,.55),0 0 18px rgba(224,65,63,.42),inset 0 0 14px rgba(255,90,90,.25)}
+  .gb-prism{background:linear-gradient(90deg,#ff5ec4,#ffd75e,#5ef7a1,#37d6ff,#9a5cff,#ff5ec4);background-size:320% 100%;animation:gbFlow 9s linear infinite;
+    box-shadow:0 0 0 1px rgba(255,255,255,.22),0 0 20px rgba(154,92,255,.3),0 0 26px rgba(55,214,255,.22)}
+  .gb-void{background:linear-gradient(135deg,#231044,#4c1d95,#8b5cf6,#1b1035,#231044);background-size:220% 220%;animation:gbFlow 14s ease-in-out infinite;
+    box-shadow:0 0 0 1px rgba(139,92,246,.55),0 0 22px rgba(88,28,135,.55),inset 0 0 18px rgba(0,0,0,.6)}
+  .gb-void::after{background-image:radial-gradient(1.6px 1.6px at 12% 22%,#fff,transparent),radial-gradient(1.4px 1.4px at 78% 14%,#e9d5ff,transparent),
+    radial-gradient(1.2px 1.2px at 34% 78%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 68%,#d8b4fe,transparent),
+    radial-gradient(1.2px 1.2px at 58% 42%,#fff,transparent),radial-gradient(1.3px 1.3px at 22% 55%,#c4b5fd,transparent);opacity:.85;
+    animation:gbTwinkle 5s ease-in-out infinite}
+  @keyframes gbFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  @keyframes gbPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.28)}}
+  @keyframes gbTwinkle{0%,100%{opacity:.35}50%{opacity:.95}}
+  @media (prefers-reduced-motion:reduce){
+    .gb-neon,.gb-aurora,.gb-blood,.gb-prism,.gb-void,.gb-void::after,.gbtn::after{animation:none}
+    .gb-neon,.gb-aurora{background-position:30% 50%}.gb-prism{background-position:20% 50%}
+  }
+  /* ── 한정 칭호 뱃지 ── */
+  .gtt{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-sm);font-weight:800;padding:3px 10px;border-radius:9px;white-space:nowrap;
+    border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--sub)}
+  .gtt-전설{background:linear-gradient(90deg,rgba(255,205,90,.26),rgba(255,120,60,.18));border-color:rgba(255,205,90,.85);color:#ffe9a8;
+    box-shadow:0 0 12px rgba(255,180,60,.28)}
+  .gtt-에픽{background:rgba(200,120,255,.16);border-color:rgba(200,120,255,.65);color:#dcb6ff}
+  .gtt-레어{background:rgba(90,170,255,.14);border-color:rgba(90,170,255,.6);color:#9ecbff}
+  .gtt-일반{background:rgba(255,255,255,.07);border-color:var(--line);color:var(--sub)}
+  .gtt b{font-size:11px;font-weight:800;opacity:.75}
+  /* ── 뽑기 팝업 ── */
+  .gcm-back{position:fixed;inset:0;z-index:96;display:flex;align-items:center;justify-content:center;padding:14px;
+    background:rgba(6,8,13,.78);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);overscroll-behavior:contain;animation:tbm-fade .16s ease both}
+  .gcm-card{position:relative;display:flex;flex-direction:column;overflow:hidden;width:min(680px,100%);
+    max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 24px 60px rgba(0,0,0,.62);animation:tbm-pop .2s cubic-bezier(.2,1.2,.4,1) both}
+  .gcm-card:focus,.gcm-card:focus-visible{outline:none}
+  .gcm-hd{display:flex;align-items:center;gap:7px;flex:none;padding:11px 14px;border-bottom:1px solid var(--line);
+    background:linear-gradient(135deg,rgba(107,47,179,.35),rgba(27,31,43,.2) 55%,rgba(168,69,43,.28));font-size:14px;font-weight:800}
+  .gcm-hs{font-size:11px;font-weight:700;color:var(--sub)}
+  .gcm-x{margin-left:auto;flex:none;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.42);
+    color:var(--sub);font-size:13px;line-height:1;cursor:pointer}
+  .gcm-x:hover{color:var(--txt);background:rgba(0,0,0,.62)}
+  .gcm-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 14px 16px}
+  .gcm-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+  .gcm-pts{font-size:var(--fs-lg);font-weight:800;color:#ffe08a}
+  .gcm-pts small{font-size:11px;font-weight:700;color:var(--mut);margin-left:3px}
+  .gcm-have{font-size:var(--fs-sm);color:var(--sub);font-weight:700}
+  .gcm-rolls{display:flex;gap:8px;margin-top:10px}
+  .gcm-roll{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:12px;padding:11px 8px;cursor:pointer;
+    border:1px solid rgba(255,205,90,.6);background:linear-gradient(135deg,#3a1e6e,#6b2fb3 55%,#8c3a2a);color:#ffe9b0;
+    font-size:15px;font-weight:800;line-height:1.25;transition:transform .12s ease,filter .12s ease}
+  .gcm-roll small{font-size:11px;font-weight:700;color:rgba(255,233,176,.78)}
+  .gcm-roll:hover{filter:brightness(1.12)}
+  .gcm-roll:active{transform:translateY(1px)}
+  .gcm-roll[disabled]{opacity:.5;cursor:not-allowed;filter:grayscale(.35)}
+  .gcm-roll.r5{border-color:rgba(255,140,90,.75);background:linear-gradient(135deg,#5c1f7a,#a8452b 60%,#c9741f)}
+  .gcm-login{margin-top:10px;border:1px dashed rgba(91,140,255,.5);background:rgba(91,140,255,.08);border-radius:12px;padding:12px;text-align:center}
+  .gcm-login p{margin:0 0 9px;font-size:var(--fs-sm);color:var(--txt);line-height:1.6}
+  .gcm-login .cmt-discord{margin:0 auto}
+  .gcm-note{margin:10px 0 0;font-size:var(--fs-xs);color:var(--mut);line-height:1.6}
+  .gcm-warn{margin-top:10px;border:1px solid rgba(255,170,80,.55);background:rgba(255,170,80,.10);color:#ffd7a1;border-radius:10px;
+    padding:10px 12px;font-size:var(--fs-sm);line-height:1.6}
+  .gcm-res{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);padding:10px 12px}
+  .gcm-res h4{margin:0 0 7px;font-size:var(--fs-sm);color:var(--sub);font-weight:800;letter-spacing:.02em}
+  .gcm-ri{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:var(--fs-sm);min-width:0}
+  .gcm-ri:first-of-type{border-top:0}
+  .gcm-ri .em{flex:none;font-size:17px;line-height:1}
+  .gcm-ri .nm{font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gcm-ri .tg{margin-left:auto;flex:none;font-size:11px;font-weight:800;color:var(--mut)}
+  .gcm-ri.new .nm{color:#ffe08a}
+  .gcm-ri.dup .tg{color:#8fe3b0}
+  .gcm-sec{margin-top:14px}
+  .gcm-sec>h3{margin:0 0 8px;font-size:13px;font-weight:800;color:var(--sub);display:flex;align-items:center;gap:6px}
+  .gcm-sec>h3 .cnt{font-size:11px;font-weight:700;color:var(--mut)}
+  .gcm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+  .gpv{position:relative;border:1px solid var(--line);border-radius:11px;padding:9px;background:var(--card2);min-width:0;text-align:left}
+  .gpv .pp{position:relative;height:44px;border-radius:9px;padding:2px;background:linear-gradient(135deg,#6b7280,#4b5563)}
+  .gpv .pp>i{display:block;height:100%;border-radius:7px;background:var(--card)}
+  .gpv .nm{display:block;margin-top:6px;font-size:var(--fs-xs);font-weight:800;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gpv .tg{display:block;font-size:10.5px;font-weight:800;color:var(--mut);margin-top:1px}
+  .gpv .od{position:absolute;top:7px;right:8px;font-size:10.5px;font-weight:800;color:#ffe08a;background:rgba(0,0,0,.5);border-radius:6px;padding:1px 5px}
+  .gpv.own{border-color:rgba(120,220,160,.5)}
+  .gpv.own .od{color:#8fe3b0}
+  .gpv .eq{display:block;margin-top:6px;width:100%;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--sub);
+    font-size:11px;font-weight:800;border-radius:7px;padding:4px 0;cursor:pointer}
+  .gpv .eq:hover{color:var(--txt);border-color:var(--accent)}
+  .gpv .eq.on{color:#0b1220;background:#8fe3b0;border-color:#8fe3b0}
+  .gcm-odds{width:100%;border-collapse:collapse;font-size:var(--fs-xs)}
+  .gcm-odds th{text-align:left;font-weight:800;color:var(--mut);font-size:11px;padding:4px 6px;border-bottom:1px solid var(--line)}
+  .gcm-odds td{padding:4px 6px;border-bottom:1px solid rgba(42,48,66,.55);color:var(--sub)}
+  .gcm-odds td.n{color:var(--txt);font-weight:700}
+  .gcm-odds td.r{text-align:right;color:#ffe08a;font-weight:800;white-space:nowrap}
+  .gcm-odds tr.pts td.n{color:#9ecbff}
+  .gcm-fold>summary{cursor:pointer;font-size:12px;font-weight:800;color:var(--sub);padding:6px 0;list-style:none}
+  .gcm-fold>summary::-webkit-details-marker{display:none}
+  .gcm-fold>summary::before{content:"▸ ";color:var(--accent)}
+  .gcm-fold[open]>summary::before{content:"▾ "}
+  @keyframes gcmPop{0%{transform:scale(.86);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+  .gcm-pop{animation:gcmPop .42s cubic-bezier(.2,1.4,.4,1) both}
+  @media (max-width:560px){
+    .gcm-body{padding:10px 11px 14px}
+    .gcm-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:7px}
+    .gcm-roll{font-size:14px;padding:10px 6px}
+    .bract{gap:6px}
+    .gbtn{padding:7px 11px;font-size:12.5px}
+  }
+  @media (prefers-reduced-motion:reduce){.gcm-back,.gcm-card,.gcm-pop{animation:none}}
 </style>
 </head>
 <body>
@@ -13715,6 +13842,268 @@ function ringScopeHtml(name){
   const tip=(PATCH_SEL==="R30"&&R30.to?`링의 승률은 최근 30일(${r30Range()}) 기록입니다. `:`링의 승률은 ${lab} 기록입니다. `)+`통산은 전체 기간 합계예요.`;
   return `<div class="side-scope" title="${escAttr(tip)}"><span>${esc(lab)}</span> · <span>통산 ${n}전 ${wn}승</span></div>`;
 }
+/* ═════════ 🎰 포인트 뽑기 — 한정 웹 테두리·칭호 (2026-11-30 사장님 지시) ═════════
+   "디스코드에 뽑기는 존재조차 모르는 클랜원들이 태반이니 웹 자기전적창에 뽑기버튼을 추가해서 누구든 존재를 알수있게"
+   · 봇(squad-naejeon-bot) `/gacha/*` 가 진짜 계산을 한다 — 웹은 화면만 그린다(확률표도 서버가 준다).
+   · 로그아웃 상태에서도 팝업이 열린다: 전체 상품 미리보기 + 확률표 + 로그인 안내 → 존재를 모르고 지나칠 수 없게.
+   · 장착한 테두리·칭호는 남의 프로필에도 보인다(`GET /gacha/equipped`, 30초 캐시 · 웹은 5분 캐시).
+   ⚠️ 상품 키(gb_… / gt_…)는 bot.py 의 GACHA_BORDERS·GACHA_TITLES 와 같아야 한다(테두리 CSS 클래스 = .gb-<키 뒤>). */
+const GACHA_API = "https://hth3thmujs.apps.bot-hosting.cloud/gacha";
+const GACHA_COST1 = 10, GACHA_COST5 = 45;
+const GACHA_BORDERS = [
+  {k: "gb_neon",   n: "네온 사이버",    tier: "레어", d: "시안·마젠타 네온이 카드 테두리를 타고 흐른다"},
+  {k: "gb_aurora", n: "오로라",         tier: "레어", d: "초록과 보라가 천천히 물결치는 오로라"},
+  {k: "gb_blood",  n: "혈옥 각인",      tier: "에픽", d: "핏빛 결정이 박힌 각인 — 붉은 빛이 맥동한다"},
+  {k: "gb_prism",  n: "프리즘 홀로그램", tier: "에픽", d: "각도마다 색이 바뀌는 홀로그램"},
+  {k: "gb_void",   n: "공허의 성운",    tier: "전설", d: "별이 떠도는 검보라 성운"},
+];
+const GACHA_TITLES = [
+  {k: "gt_gacha",    n: "가챠의 신",      e: "💎", tier: "전설"},
+  {k: "gt_lucky777", n: "럭키 777",      e: "🎲", tier: "에픽"},
+  {k: "gt_ten",      n: "10연차의 지배자", e: "🎯", tier: "에픽"},
+  {k: "gt_star",     n: "별을 뽑는 자",    e: "🌌", tier: "레어"},
+  {k: "gt_addict",   n: "내전 중독자",     e: "🔥", tier: "레어"},
+  {k: "gt_clown",    n: "오늘의 광대",     e: "🤡", tier: "레어"},
+  {k: "gt_pickme",   n: "행운의 주인공",   e: "🍀", tier: "일반"},
+  {k: "gt_broke",    n: "파산 직전",      e: "🪙", tier: "일반"},
+];
+const GACHA_BD = new Map(GACHA_BORDERS.map(x => [x.k, x]));
+const GACHA_TT = new Map(GACHA_TITLES.map(x => [x.k, x]));
+const GACHA_TIER_CSS = { "전설": "gtt-전설", "에픽": "gtt-에픽", "레어": "gtt-레어", "일반": "gtt-일반" };
+let GACHA_EQ = new Map();          // tnorm(롤닉) -> {b:테두리키, t:칭호키}
+let GACHA_EQ_AT = 0, GACHA_EQ_BUSY = false, GACHA_EQ_ERR = "", GACHA_EQ_PAINTED = 0;
+let GACHA = { open: false, name: "", me: "", st: null, pool: null, last: null, busy: 0, err: "", note: "" };
+
+function gachaFetch(path, body, ms) {
+  const ac = ("AbortController" in window) ? new AbortController() : null;
+  const tm = setTimeout(() => { try { ac && ac.abort(); } catch (e) {} }, ms || 9000);
+  const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } :
+                     { method: "GET", cache: "no-store" };
+  if (ac) opt.signal = ac.signal;
+  return fetch(GACHA_API + path, opt)
+    .then(r => r.json().catch(() => ({ ok: false, code: "http" + r.status })).then(j => { j = j || {}; if (!j.code && !r.ok) j.code = "http" + r.status; return j; }))
+    .finally(() => clearTimeout(tm));
+}
+/* 다른 사람 프로필에도 보이게 — 장착 목록. 5분 캐시(봇 쪽도 30초 캐시). 실패해도 화면은 그대로(테두리만 안 보임) */
+function gachaEqLoad(force) {
+  if (GACHA_EQ_BUSY) return Promise.resolve();
+  if (!force && GACHA_EQ_AT && Date.now() - GACHA_EQ_AT < 5 * 60000) return Promise.resolve();
+  GACHA_EQ_BUSY = true;
+  return gachaFetch("/equipped", null, 8000).then(j => {
+    if (j && Array.isArray(j.rows)) {
+      const m2 = new Map();
+      for (const r of j.rows) { if (r && r.n) m2.set(tnorm(r.n), { b: String(r.b || ""), t: String(r.t || "") }); }
+      GACHA_EQ = m2; GACHA_EQ_AT = Date.now(); GACHA_EQ_ERR = "";
+    } else GACHA_EQ_ERR = (j && j.code) || "err";
+  }, () => { GACHA_EQ_ERR = "net"; }).finally(() => { GACHA_EQ_BUSY = false; });
+}
+function gachaOf(name) {
+  const v = aliasLookup(GACHA_EQ, name);
+  return (v && typeof v === "object") ? v : null;
+}
+function gachaBorderCls(name) {   // 카드 바깥 링 클래스 — 없으면 ""
+  const g = gachaOf(name); const k = g && g.b;
+  return (k && GACHA_BD.has(k)) ? "gb-" + String(k).slice(3) : "";
+}
+function gachaTitleHtml(name) {   // 이름 옆 한정 칭호 뱃지
+  const g = gachaOf(name); const k = g && g.t; const t = k && GACHA_TT.get(k);
+  if (!t) return "";
+  return `<span class="gtt ${GACHA_TIER_CSS[t.tier] || "gtt-일반"}" title="포인트 뽑기 한정 칭호 — squad.gg 내 전적창 전용(권한·전적과 무관)">${esc(t.e)} ${esc(t.n)} <b>한정</b></span>`;
+}
+/* ── 팝업 ── */
+function gachaHost() {
+  let el = document.getElementById("gachaModal");
+  if (!el) { el = document.createElement("div"); el.id = "gachaModal"; document.body.appendChild(el); }
+  return el;
+}
+function gachaOpen(name) {
+  GACHA.open = true; GACHA.name = name || CUR_PLAYER || "";
+  GACHA.last = null; GACHA.note = "";
+  gachaEqLoad(false); gachaLoadPool();
+  gachaPaint();
+  document.body.style.overflow = "hidden";
+  gachaLoadState();
+  return false;
+}
+function gachaClose() {
+  GACHA.open = false;
+  try { sessionStorage.removeItem("sgg_gacha_reopen"); } catch (e) {}
+  gachaHost().innerHTML = "";
+  document.body.style.overflow = "";
+}
+function gachaBack(e) { if (e && e.target && e.target.classList && e.target.classList.contains("gcm-back")) gachaClose(); }
+function gachaFocus() { const c = document.querySelector("#gachaModal .gcm-card"); try { c && c.focus(); } catch (e) {} }
+function gachaLoadState() {         // 내 현황 — 로그인 안 했으면 부르지 않는다
+  GACHA.err = "";
+  if (!dcValid()) { GACHA.st = null; gachaPaint(); return; }
+  GACHA.busy |= 1;
+  gachaFetch("/state", { token: DISCORD_USER.token }).then(j => {
+    if (j && j.ok && typeof j.pts === "number") { GACHA.st = j; GACHA.me = String(j.nick || ""); }
+    else GACHA.err = gachaErrText(j);
+  }, () => { GACHA.err = gachaErrText(null); }).finally(() => { GACHA.busy &= ~1; if (GACHA.open) gachaPaint(); });
+}
+function gachaLoadPool() {
+  if (GACHA.pool) return;
+  gachaFetch("/pool", null, 8000).then(j => { if (j && Array.isArray(j.pool)) GACHA.pool = j.pool; else GACHA.note = gachaErrText(j); },
+    () => { GACHA.note = gachaErrText(null); }).finally(() => { if (GACHA.open) gachaPaint(); });
+}
+function gachaErrText(j) {
+  const c = (j && j.code) || "";
+  if (c === "auth") return "디스코드 로그인이 풀렸어요 — 아래 버튼으로 다시 로그인하면 바로 뽑을 수 있어요.";
+  if (c === "not_member") return "클랜 디스코드 서버에 있는 분만 뽑을 수 있어요.";
+  if (c === "rate") return "너무 빨라요 — 1초만 쉬었다 다시 눌러 주세요.";
+  if (c === "points") return "포인트가 모자라요.";
+  if (c === "save") return "지금은 포인트 저장이 잠겨 있어요(점검 중) — 잠시 뒤 다시 시도해 주세요.";
+  if (/^http4|^http5|^http0|net|err|upstream|busy$/.test(c) || !c) return "봇이 지금 응답하지 않아요 — 잠시 뒤 다시 시도해 주세요 · 디스코드 `/뽑기` 도 같은 뽑기예요.";
+  return "지금은 뽑을 수 없어요 — 잠시 뒤 다시 시도해 주세요.";
+}
+function gachaRoll(n) {
+  if (!dcValid()) { gachaLogin(); return; }
+  if (GACHA.busy & 2) return;
+  const st = GACHA.st;
+  const need = n === 5 ? GACHA_COST5 : GACHA_COST1;
+  if (st && st.pts < need) { GACHA.note = "포인트가 모자라요 — " + fmtP(need) + "P 필요 (보유 " + fmtP(st.pts) + "P) · 내전 1판 = 1P"; gachaPaint(); return; }
+  GACHA.busy |= 2; GACHA.note = ""; gachaPaint();
+  gachaFetch("/roll", { token: DISCORD_USER.token, count: n }).then(j => {
+    if (j && j.ok && j.state) {
+      GACHA.st = j.state; GACHA.me = String(j.state.nick || GACHA.me || "");
+      GACHA.last = { results: j.results || [], cost: j.cost || need, returned: j.returned || 0, at: Date.now() };
+      gachaEqLoad(true);                                  // 내 장식이 공개 목록에도 바로 반영되게
+      gachaSyncMine(true);                                // 내 프로필이면 방금 바뀐 장착 상태를 화면에 즉시
+    } else GACHA.note = gachaErrText(j);
+  }, () => { GACHA.note = gachaErrText(null); }).finally(() => { GACHA.busy &= ~2; if (GACHA.open) { gachaPaint(); } });
+}
+function gachaEquip(kind, key) {
+  if (!dcValid()) { gachaLogin(); return; }
+  if (GACHA.busy & 4) return;
+  GACHA.busy |= 4; GACHA.note = ""; gachaPaint();
+  gachaFetch("/equip", { token: DISCORD_USER.token, kind: kind, key: key || "" }).then(j => {
+    if (j && j.ok && j.state) { GACHA.st = j.state; GACHA.me = String(j.state.nick || GACHA.me || ""); gachaSyncMine(true); }
+    else GACHA.note = gachaErrText(j);
+  }, () => { GACHA.note = gachaErrText(null); }).finally(() => { GACHA.busy &= ~4; if (GACHA.open) gachaPaint(); });
+}
+/* 장착 결과를 내 프로필에 즉시 반영 — 지금 보고 있는 전적창이 내 것이면 다시 그린다(아니면 공개 목록이 곧 따라온다) */
+function gachaSyncMine(rerender) {
+  const st = GACHA.st; if (!st || !GACHA.me) return;
+  const v = { b: (st.equip && st.equip.border) || "", t: (st.equip && st.equip.title) || "" };
+  GACHA_EQ.set(tnorm(GACHA.me), v);
+  GACHA_EQ_AT = Date.now();
+  if (rerender && CUR_PLAYER && tnorm(CUR_PLAYER) === tnorm(GACHA.me)) {
+    const y = window.scrollY;
+    try { renderPlayer(CUR_PLAYER); } catch (e) {}
+    window.scrollTo(0, y);
+  }
+}
+function gachaLogin() {
+  try { sessionStorage.setItem("sgg_gacha_reopen", GACHA.name || CUR_PLAYER || ""); } catch (e) {}
+  dcLogin(CUR_PLAYER || GACHA.name || "");
+}
+function fmtP(n) { try { return Number(n || 0).toLocaleString(); } catch (e) { return String(n); } }
+function gachaBtnHtml(name) {       // 내 전적창(누구 것이든) 상단 액션 — 뽑기의 존재를 알리는 유일한 입구
+  const arg = JSON.stringify(String(name || "")).replace(/"/g, "&quot;");
+  return `<button type="button" class="gbtn" onclick="gachaOpen(${arg})" title="포인트로 한정 테두리·칭호를 뽑아 이 전적창에 낀다 · 1회 10P / 5회 45P"><span class="gk">🎰</span> 포인트 뽑기</button>`;
+}
+function gachaAfterRender(name) {   // 로그인하고 돌아왔으면 보던 뽑기 팝업을 다시 연다
+  let want = "";
+  try { want = sessionStorage.getItem("sgg_gacha_reopen") || ""; } catch (e) {}
+  if (!want) return;
+  try { sessionStorage.removeItem("sgg_gacha_reopen"); } catch (e) {}
+  if (tnorm(want) === tnorm(name)) setTimeout(() => { if (dcValid()) gachaOpen(name); }, 60);
+}
+/* ── 그리기 ── */
+function gachaPreview(kind, key) {   // 작은 테두리 미리보기(실제 CSS 그대로)
+  const cls = kind === "border" ? "gb-" + String(key).slice(3) : "";
+  return `<span class="pp ${cls}"><i></i></span>`;
+}
+function gachaPaint() {
+  if (!GACHA.open) return;
+  const st = GACHA.st, on = dcValid();
+  const rows = [];
+  if (st) rows.push(`<div class="gcm-top"><span class="gcm-pts">💰 ${fmtP(st.pts)}P<small>보유</small></span>
+      <span class="gcm-have">🖼️ 테두리 ${(st.have.border || []).length}/${st.total_border} · 🏷️ 칭호 ${(st.have.title || []).length}/${st.total_title}</span>
+      ${st.equip && st.equip.border ? `<span class="gtt gtt-레어" style="margin-left:auto">🖼️ ${esc((GACHA_BD.get(st.equip.border) || {}).n || "")}</span>` : ""}
+      ${st.equip && st.equip.title ? `<span class="gtt ${GACHA_TIER_CSS[(GACHA_TT.get(st.equip.title) || {}).tier] || "gtt-일반"}">${esc((GACHA_TT.get(st.equip.title) || {}).e || "")} ${esc((GACHA_TT.get(st.equip.title) || {}).n || "")}</span>` : ""}
+    </div>`);
+  else if (on) rows.push(`<div class="gcm-top"><span class="gcm-have">불러오는 중…</span></div>`);
+  if (on) {
+    const afford1 = !st || st.pts >= GACHA_COST1, afford5 = !st || st.pts >= GACHA_COST5;
+    const dis = (GACHA.busy & 2) ? " disabled" : "";
+    rows.push(`<div class="gcm-rolls">
+      <button type="button" class="gcm-roll" onclick="gachaRoll(1)"${afford1 ? dis : " disabled"}>🎰 1회<small>${GACHA_COST1}P</small></button>
+      <button type="button" class="gcm-roll r5" onclick="gachaRoll(5)"${afford5 ? dis : " disabled"}>🎰🎰 5회<small>${GACHA_COST5}P · 1회보다 5P 이득</small></button>
+    </div>`);
+  } else {
+    rows.push(`<div class="gcm-login"><p>디스코드 <b>로그인하면 내 포인트로 바로 뽑을 수 있어요</b><br>
+      <span class="muted" style="font-size:12px">내전 1판 = 1P · 1회 10P · 5회 45P</span></p>
+      <button class="cmt-discord" onclick="gachaLogin()">Discord로 로그인</button></div>`);
+  }
+  if (GACHA.note) rows.push(`<div class="gcm-warn">⚠️ ${esc(GACHA.note)}</div>`);
+  if (GACHA.err) rows.push(`<div class="gcm-warn">⚠️ ${esc(GACHA.err)}${/로그인이 풀렸/.test(GACHA.err) ? ` <button class="gcm-x" style="width:auto;padding:2px 8px;margin-left:6px" onclick="gachaLogin()">다시 로그인</button>` : ""}</div>`);
+  if (GACHA.last && GACHA.last.results.length) {
+    const L = GACHA.last.results;
+    rows.push(`<div class="gcm-res gcm-pop"><h4>이번 결과 — ${L.length}회 · −${fmtP(GACHA.last.cost)}P${GACHA.last.returned ? " · 환급 +" + fmtP(GACHA.last.returned) + "P" : ""}</h4>
+      ${L.map(x => {
+        const isP = x.kind === "pts";
+        const tg = x.dup ? `중복 +${fmtP(x.refund)}P` : isP ? "포인트" : (x.tier || "");
+        return `<div class="gcm-ri ${x.dup ? "dup" : "new"}"><span class="em">${esc(x.emoji || (isP ? "💰" : "🎁"))}</span>
+          <span class="nm">${esc(x.name || "")}</span><span class="tg">${esc(tg)}</span></div>`;
+      }).join("")}
+      ${L.some(x => !x.dup && x.kind !== "pts") ? `<div class="gcm-note">새로 얻은 건 아래 <b>내 한정 장식</b>에서 바로 낄 수 있어요.</div>` : ""}</div>`);
+  }
+  // 내가 가진 것 — 장착/해제
+  const hb = (st && st.have.border) || [], ht = (st && st.have.title) || [];
+  if (st) {
+    rows.push(`<div class="gcm-sec"><h3>🎨 내 한정 장식 <span class="cnt">${hb.length + ht.length}개</span></h3>`);
+    if (!hb.length && !ht.length) rows.push(`<div class="gcm-note">아직 없어요 — 한 번 돌려 보세요. 안 나오면 포인트를 돌려받아요.</div>`);
+    else {
+      rows.push(`<div class="gcm-grid">`);
+      if (hb.length) rows.push(`<button type="button" class="gpv${(st.equip || {}).border ? " own" : ""}" style="cursor:pointer" onclick="gachaEquip('border','')" title="장착 해제"><span class="pp"></span><span class="nm">🖼️ 테두리 끄기</span><span class="tg">장착 안 함</span></button>`);
+      for (const k of hb) {
+        const b = GACHA_BD.get(k); if (!b) continue;
+        const onnow = (st.equip || {}).border === k;
+        rows.push(`<div class="gpv own">${gachaPreview("border", k)}<span class="nm">${esc(b.n)}</span><span class="tg">🖼️ ${esc(b.tier)}</span>
+          <button type="button" class="eq${onnow ? " on" : ""}" onclick="gachaEquip('border','${escAttr(onnow ? "" : k)}')">${onnow ? "✓ 장착 중" : "장착"}</button></div>`);
+      }
+      for (const k of ht) {
+        const t = GACHA_TT.get(k); if (!t) continue;
+        const onnow = (st.equip || {}).title === k;
+        rows.push(`<div class="gpv own"><span class="pp"><i></i></span><span class="nm">${esc(t.e)} ${esc(t.n)}</span><span class="tg">🏷️ ${esc(t.tier)}</span>
+          <button type="button" class="eq${onnow ? " on" : ""}" onclick="gachaEquip('title','${escAttr(onnow ? "" : k)}')">${onnow ? "✓ 장착 중" : "장착"}</button></div>`);
+      }
+      rows.push(`</div>`);
+    }
+    rows.push(`</div>`);
+  }
+  // 전체 상품 + 확률
+  const pool = GACHA.pool;
+  rows.push(`<div class="gcm-sec"><h3>🎁 뽑기 상품 <span class="cnt">한정 테두리 5 · 칭호 8 · 포인트</span></h3>`);
+  if (!pool) rows.push(`<div class="gcm-note">${GACHA.note ? esc(GACHA.note) : "확률표를 불러오는 중…"}</div>`);
+  else {
+    const bd = pool.filter(x => x.kind === "border"), tt = pool.filter(x => x.kind === "title"), pt = pool.filter(x => x.kind === "pts");
+    rows.push(`<div class="gcm-grid">` + bd.map(x => `<div class="gpv"><span class="od">${x.odds}%</span>${gachaPreview("border", x.key)}<span class="nm">${esc(x.name)}</span><span class="tg">🖼️ ${esc(x.tier)} · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
+    rows.push(`<div class="gcm-grid" style="margin-top:8px">` + tt.map(x => `<div class="gpv"><span class="od">${x.odds}%</span><span class="pp"><i></i></span><span class="nm">${esc(x.emoji)} ${esc(x.name)}</span><span class="tg">🏷️ ${esc(x.tier)} · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
+    rows.push(`<details class="gcm-fold" style="margin-top:10px"><summary>확률표 자세히 · 포인트 상품</summary>
+      <table class="gcm-odds"><thead><tr><th>상품</th><th>등급</th><th style="text-align:right">확률</th></tr></thead><tbody>
+      ${pool.map(x => `<tr${x.kind === "pts" ? ' class="pts"' : ""}><td class="n">${esc(x.emoji)} ${esc(x.name)}${x.kind === "pts" ? "" : " " + (x.kind === "border" ? "테두리" : "칭호")}</td><td>${esc(x.tier)}</td><td class="r">${x.odds}%</td></tr>`).join("")}
+      </tbody></table>
+      <div class="gcm-note">중복 당첨은 등급별 포인트로 돌려받아요(일반 2 · 레어 6 · 에픽 12 · 전설 30P). 전부 모아도 기대 환급이 뽑기 값보다 적어서 포인트가 불어나지 않아요.</div>
+      ${pt.length ? `<div class="gcm-note">포인트 상품: ${pt.map(x => x.name + " " + x.odds + "%").join(" · ")}</div>` : ""}
+    </details>`);
+  }
+  rows.push(`</div>`);
+  rows.push(`<div class="gcm-note">한정 테두리·칭호는 <b>squad.gg 내 전적창</b>에만 보여요 — 내전 참여·호출 순번·권한과는 아무 상관 없는 꾸미기입니다.
+    디스코드에서도 <b>/뽑기</b> 로 같은 뽑기를 할 수 있어요.</div>`);
+
+  gachaHost().innerHTML = `<div class="gcm-back" onclick="gachaBack(event)">
+    <div class="gcm-card" role="dialog" aria-modal="true" aria-label="포인트 뽑기" tabindex="-1" onclick="event.stopPropagation()">
+      <div class="gcm-hd">🎰 <b>포인트 뽑기</b><span class="gcm-hs">한정 테두리 · 칭호</span>
+        <button type="button" class="gcm-x" onclick="gachaClose()" aria-label="닫기 (Esc)">✕</button></div>
+      <div class="gcm-body">${rows.join("")}</div>
+    </div></div>`;
+  gachaFocus();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && GACHA.open) gachaClose(); });
+
 function renderPlayer(name){
   name=canonOfName(name);                 // 옛 닉으로 들어와도 최신 닉 프로필로 통합
   if(CUR_PLAYER!==name){ MOST_EXPANDED=false; PROF_POS=null; PROF_TAB=PROF_TAB_DEFAULT; }   // 다른 선수로 이동 시 펼침·포지션 선택·탭 초기화
@@ -13733,7 +14122,7 @@ function renderPlayer(name){
     const _lbl = (PATCH_SEL==="ALL"||PATCH_SEL==null) ? "" :
       (PATCH_SEL==="R30" ? "최근 30일" : selYear(PATCH_SEL) ? `${selYear(PATCH_SEL)}년` : `패치 ${PATCH_SEL}`);
     view().innerHTML=`
-      <div class="backrow"><button class="backbtn" onclick="goBack()">← 뒤로</button></div>
+      <div class="backrow sharerow"><button class="backbtn" onclick="goBack()">← 뒤로</button><span class="bract">${gachaBtnHtml(name)}</span></div>
       <div class="card" style="margin-top:10px;text-align:center;padding:30px 16px">
         <div style="font-size:18px;font-weight:800">${esc(shortName(name))} <span class="muted" style="font-size:14px;font-weight:400">${esc(tagOf(name))}</span></div>
         <div class="muted" style="margin-top:10px;font-size:var(--fs-base)">${_lbl?`<b style="color:var(--sub)">${esc(_lbl)}</b> 에는 기록이 없어요.`:"기록이 없어요."}</div>
@@ -14040,6 +14429,10 @@ function renderPlayer(name){
   const _kzT=(ASSESSMENTS.get(name)||{}).title||"";
   const _kzK=_emb?(/상현/.test(_kzT)?"up":(/하현/.test(_kzT)?"low":(kisatsuRankOf(name)?"kis":""))):"";
   const _stars=winStarsHtml(name);   // ⭐ 우승 별 + 파이널 MVP 특별 별(엠블럼과 같은 줄)
+  // 🎰 뽑기 한정 테두리 — 장착 목록을 (5분 캐시로) 받아 와 카드 바깥 링으로 두른다. 처음 받아 왔으면 한 번만 다시 그린다
+  const _gbCls = (typeof gachaBorderCls === "function") ? gachaBorderCls(name) : "";
+  GACHA_EQ_PAINTED = GACHA_EQ_AT;
+  try { gachaEqLoad(false).then(() => { if (GACHA_EQ_AT && GACHA_EQ_AT !== GACHA_EQ_PAINTED && CUR_PLAYER === name) { GACHA_EQ_PAINTED = GACHA_EQ_AT; const _y = window.scrollY; renderPlayer(name); window.scrollTo(0, _y); } }); } catch (e) {}
   const _topRow=(_emb||_stars)?`<div class="kz-toprow">${_emb}${_stars}</div>`:"";
   const _kzFx=_kzK?`<div class="kzp-fx"><div class="kzp-rays"></div><span class="kzp-kj">${_kzK==="up"?"上弦":(_kzK==="low"?"下弦":"鬼殺隊")}</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kzp-flash"></div>`:"";
   // 📱 [P-23] 폰: 머리 카드는 이름·뱃지만 남기고, 승률 링·지표 칸·플레이스타일·밤 카드는 탭 줄 밑 「요약」 카드로 옮긴다(같은 조각을 PC 는 머리 카드에, 폰은 요약에).
@@ -14059,9 +14452,9 @@ function renderPlayer(name){
   const sumCardHtml=_ph?`<div class="card pt-sumcard"><div class="sidecol">${ringBlock}</div>${statBox}${recent5Html}${ctaHtml}${nightHtml}<div class="sidecol">${radarHtml}</div></div>`:'';
   const ptRoot=_ph?` pt-on`:'';
   view().innerHTML=`
-    <div class="backrow sharerow"><button class="backbtn" onclick="goBack()">← 뒤로</button>${shareBtn('p',name)}</div>
+    <div class="backrow sharerow"><button class="backbtn" onclick="goBack()">← 뒤로</button><span class="bract">${gachaBtnHtml(name)}${shareBtn('p',name)}</span></div>
     ${_fellMsg}
-    <div class="card${_splash?' hasbanner':''}${_kzK?' kz-prof kz-'+_kzK:''}" style="margin-top:10px;position:relative">
+    ${_gbCls?`<div class="gbw ${_gbCls}">`:''}<div class="card${_splash?' hasbanner':''}${_kzK?' kz-prof kz-'+_kzK:''}" style="margin-top:${_gbCls?'0':'10px'};position:relative">
       ${bannerHtml}
       ${_kzFx}${_topRow}
       <div class="prof${_emb?' profemb':''}">
@@ -14070,13 +14463,14 @@ function renderPlayer(name){
           <div class="pname"><button id="favbtn" class="favbtn${isFav(name)?' on':''}" title="${isFav(name)?'즐겨찾기 해제':'즐겨찾기 추가'}" onclick="toggleFav(${JSON.stringify(name).replace(/"/g,'&quot;')})">${isFav(name)?'★':'☆'}</button>${esc(shortName(name))} <span class="ptag">${esc(tagOf(name))}</span></div>${departedNote(name)}
           ${(()=>{ const _st=(tierBadge(name)+departedChip(name)+nightOwlChip(name)+asmtChip+kisatsuChip(name)+(posDeclLabel(name)?'<span class="pc-pos">'+esc(posDeclLabel(name))+'</span>':'')).trim(); return _st?`<div class="pchips pc-st">${_st}</div>`:''; })()}
           ${(()=>{ const _tt=String(_titleChip||'').trim(); return _tt?`<div class="pchips pc-tt" id="pcTitles">${_tt}</div><button type="button" class="pc-more" id="pcMore" hidden onclick="pchipsToggle()"></button>`:''; })()}
+          ${(()=>{ const _gt=gachaTitleHtml(name); return _gt?`<div class="pchips pc-gt">${_gt}</div>`:''; })()}
           ${(()=>{const pk=peakLabel(name);return pk?`<div class="pchips pc-pk"><span class="peakbadge pk-${pk.cls}" title="최근 3시즌 솔로랭크 최고 기록 (fow.lol)">🏆 3시즌 최고 <b>${esc(pk.txt)}</b>${pk.season?` <span style="opacity:.6;font-weight:600">${esc(pk.season)}</span>`:''}</span></div>`:'';})()}
           ${profIconOf(name)?`</div></div>`:""}
           ${_ph?'':ctaHtml+statBox+nightHtml}
         </div>
         ${_ph?'':`<div class="sidecol">${radarHtml}${ringBlock}</div>`}
       </div>
-    </div>
+    </div>${_gbCls?'</div>':''}
     <div class="pt-root${ptRoot}" data-ptab="${PROF_TAB}">
     ${_ph?profTabsHtml(PROF_TAB):''}
     ${ptw('sum',sumCardHtml)}
@@ -14123,6 +14517,7 @@ function renderPlayer(name){
     </div>`;
   try{ _pchipsFit(); }catch(e){}
   loadComments(name);
+  try{ gachaAfterRender(name); }catch(e){}
 }
 
 // 🆕 [2026-09-28 P-1] 전적 카드 '개인 최고 경신' — 통산 판을 날짜순으로 훑어 게임ID → 새로 쓴 항목
@@ -15392,7 +15787,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611300230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611300935";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
