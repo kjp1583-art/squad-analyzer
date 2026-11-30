@@ -1640,6 +1640,8 @@ window.SGG_DC_BOOT=(function(){
   .card.pstats{padding:14px 16px;margin-top:10px}
   .pstats .cmpbox{margin-top:0;background:transparent;border:0;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
   .pstats .cmpbox+.cmpbox{margin-top:16px!important;padding-top:14px;border-top:1px solid var(--line)}
+  /* 카드 전체 폭을 다 쓰게 되면서 칸이 8개씩 들어가 글자가 세 줄로 접혔다 — 원래 머리 카드에서 보던 6칸 폭을 지킨다 */
+  .pstats .cmpgrid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
   /* 🏅 등급 배지 */
   .grade{display:inline-block;margin-left:8px;vertical-align:middle;min-width:26px;text-align:center;
     font-size:14px;font-weight:900;line-height:1;padding:5px 8px;border-radius:8px;
@@ -16399,7 +16401,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611302242";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611302246";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
