@@ -14428,6 +14428,7 @@ const GACHA_EFFECTS = [
 const GACHA_EF = new Map(GACHA_EFFECTS.map(x => [x.k, x]));
 const GACHA_TIER_CSS = { "전설": "gtt-전설", "에픽": "gtt-에픽", "레어": "gtt-레어", "일반": "gtt-일반" };
 let GACHA_EQ = new Map();          // tnorm(롤닉) -> {b:테두리키, t:칭호키, e:이펙트키}
+let GACHA_EQ_FULL = new Map();     // norm(태그까지 붙인 롤닉) -> 같은 값 (봇이 태그를 실어 주면 동명이인도 정확히 갈린다)
 let GACHA_EQ_AT = 0, GACHA_EQ_BUSY = false, GACHA_EQ_ERR = "", GACHA_EQ_PAINTED = 0;
 let GACHA = { open: false, name: "", me: "", st: null, pool: null, last: null, busy: 0, err: "", note: "" };
 
@@ -14448,14 +14449,57 @@ function gachaEqLoad(force) {
   GACHA_EQ_BUSY = true;
   return gachaFetch("/equipped", null, 8000).then(j => {
     if (j && Array.isArray(j.rows)) {
-      const m2 = new Map();
-      for (const r of j.rows) { if (r && r.n) m2.set(tnorm(r.n), { b: String(r.b || ""), t: String(r.t || ""), e: String(r.e || "") }); }
-      GACHA_EQ = m2; GACHA_EQ_AT = Date.now(); GACHA_EQ_ERR = "";
+      const m2 = new Map(), m3 = new Map();
+      for (const r of j.rows) {
+        if (!r || !r.n) continue;
+        const v = { b: String(r.b || ""), t: String(r.t || ""), e: String(r.e || "") };
+        m2.set(tnorm(r.n), v); m3.set(norm(r.n), v);
+      }
+      GACHA_EQ = m2; GACHA_EQ_FULL = m3; GACHA_EQ_AT = Date.now(); GACHA_EQ_ERR = "";
+      _GACHA_OWN_KEY = "";                       // 명단·장착 목록이 바뀌었으니 동명이인 임자 캐시를 다시 계산한다
     } else GACHA_EQ_ERR = (j && j.code) || "err";
   }, () => { GACHA_EQ_ERR = "net"; }).finally(() => { GACHA_EQ_BUSY = false; });
 }
+/* ✨ [2026-11-30 사장님 제보 「허거덩만 테두리·칭호·이펙트가 안 보인다」]
+   봇 /gacha/equipped 는 롤닉에서 태그를 떼고 준다('허거덩#최대4강' → '허거덩') — 그래서 장착 목록의 키는 태그리스 베이스닉이다.
+   그런데 동명이인 보호(AMBIG_BASE)가 걸린 베이스닉은 aliasKeysOf 가 그 키를 빼 버려서(다른 '허거덩'의 기록을 가져가지 않으려고)
+   자기 꾸미기까지 못 찾는다 → 포인트로 산 테두리·한정 칭호·이펙트가 그 사람에게만 영구히 안 보였다.
+   ① 목록에 태그까지 같은 이름이 있으면 그것부터 쓴다 — 봇이 태그를 실어 주면 동명이인도 정확히 갈린다.
+   ② 태그를 뗀 별칭 키(현재닉·과거닉·부계닉)로 찾는다 — 지금까지의 정상 동작 그대로.
+   ③ 그래도 없고 베이스닉이 동명이인일 때만, 그 베이스닉의 '임자'에게 허용한다.
+      임자 = 현재닉 베이스가 같은 대표닉 중 **클랜 내전을 실제로 뛰는 사람(내부티어 기준 판수 이상)이 한 명뿐**인 사람.
+      (실측: '허거덩#최대4강' 482판 vs 같은 베이스닉의 다른 '허거덩#JJPQ' 2판 — 후자는 지나가던 상대라 클랜원이 아니다)
+      둘 다 그 기준을 넘으면 아무에게도 안 준다 — 남의 꾸미기를 보여 주느니 안 보이는 쪽이 낫다. */
+let _GACHA_OWN_CACHE = new Map(), _GACHA_OWN_KEY = "";
+function gachaBaseOwnerIn(base) {
+  const b = tnorm(base);
+  if (!b || !AMBIG_BASE.has(b)) return null;
+  const key = [GACHA_EQ_AT, PLAYERS_ALL.size, AMBIG_BASE.size].join("|");
+  if (key !== _GACHA_OWN_KEY) { _GACHA_OWN_CACHE = new Map(); _GACHA_OWN_KEY = key; }
+  if (_GACHA_OWN_CACHE.has(b)) return _GACHA_OWN_CACHE.get(b);
+  const cands = [...CANON_TO_ALIASES.keys()].filter(c => norm(String(c).split("#")[0]) === b);
+  let owner = null;
+  if (cands.length === 1) owner = cands[0];
+  else {
+    const real = cands.filter(c => ((PLAYERS_ALL.get(c) || []).length >= TIER_MIN_GAMES));
+    if (real.length === 1) owner = real[0];
+  }
+  _GACHA_OWN_CACHE.set(b, owner);
+  return owner;
+}
+function gachaEqLookup(name) {
+  if (name == null) return null;
+  const cn = canonOfName(name);
+  const names = [name, cn];
+  const al = CANON_TO_ALIASES.get(cn); if (al) for (const a of al) names.push(a);
+  for (const n of names) { const v = GACHA_EQ_FULL.get(norm(String(n))); if (v) return v; }      // ① 태그까지 같은 이름
+  const v2 = aliasLookup(GACHA_EQ, name); if (v2) return v2;                                     // ② 태그 뗀 별칭 키
+  const b = tnorm(name);                                                                          // ③ 동명이인 베이스닉의 임자
+  if (b && !aliasKeysOf(name).includes(b) && gachaBaseOwnerIn(b) === cn) return GACHA_EQ.get(b) || null;
+  return null;
+}
 function gachaOf(name) {
-  const v = aliasLookup(GACHA_EQ, name);
+  const v = gachaEqLookup(name);
   return (v && typeof v === "object") ? v : null;
 }
 function gachaBorderCls(name) {   // 카드 바깥 링 클래스 — 없으면 ""
@@ -14551,7 +14595,8 @@ function gachaSyncMine(rerender) {
   const st = GACHA.st; if (!st || !GACHA.me) return;
   const v = { b: (st.equip && st.equip.border) || "", t: (st.equip && st.equip.title) || "", e: (st.equip && st.equip.effect) || "" };
   GACHA_EQ.set(tnorm(GACHA.me), v);
-  GACHA_EQ_AT = Date.now();
+  GACHA_EQ_FULL.set(norm(GACHA.me), v);
+  GACHA_EQ_AT = Date.now(); _GACHA_OWN_KEY = "";
   if (rerender && CUR_PLAYER && tnorm(CUR_PLAYER) === tnorm(GACHA.me)) {
     const y = window.scrollY;
     try { renderPlayer(CUR_PLAYER); } catch (e) {}
@@ -16401,7 +16446,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611302246";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612010658";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

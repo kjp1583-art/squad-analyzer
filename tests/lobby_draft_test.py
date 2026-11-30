@@ -949,6 +949,79 @@ def test_debug_no_cid_includes_conv_types():
           bool(notes) and "groupchat:0055e8a1" in notes[0], notes)
 
 
+def test_transient_pump_errors():
+    """[2026-12-01 제보] 로비 조회가 네트워크 순단으로 한 번 던졌다고 진행 중이던 드래프트가 통째로 날아갔다.
+    일시적 실패는 다음 틱에 다시 시도하고, PUMP_FAIL_MAX 회 **연속** 실패에만 error 로 접는다."""
+    parts = {f"id{i + 1}": n for i, n in enumerate(TEN)}
+
+    class FlakyLcu(EchoLcu):
+        """messages() 가 정해진 횟수만큼(또는 계속) 네트워크 오류를 던지는 로비."""
+
+        def __init__(self, fail_times=0, fail_always=False):
+            EchoLcu.__init__(self, ME, "id1", parts, echo=False)
+            self.fail_left = fail_times
+            self.fail_always = fail_always
+            self.calls = 0
+
+        def messages(self):
+            self.calls += 1
+            if self.fail_always:
+                raise ConnectionResetError("peer reset by peer")
+            if self.fail_left > 0:
+                self.fail_left -= 1
+                raise OSError("lcu connection aborted")
+            return EchoLcu.messages(self)
+
+    def wait_for(fn, n=400):
+        for _ in range(n):
+            if fn():
+                return True
+            time.sleep(0.01)
+        return False
+
+    # ① 짧은 순단(2틱)은 세션을 죽이지 않고, 그 사이 쌓인 채팅도 복구 후에 먹인다
+    c = FlakyLcu(fail_times=0)
+    r = ld.DraftRunner(client=c, interval=0.01, names=TEN)
+    r.start()
+    check("순단 시험: 엔진이 가위바위보 단계까지 뜨다", wait_for(lambda: r.engine is not None and r.engine.phase == "rps"),
+          r.status())
+    c.fail_left = 2
+    c.say("id1", "ㅉㅉㅉㅉ")
+    c.say("id2", "ㅂㅂㅂㅂ")
+    check("2틱 순단을 견디고 판정까지 이어진다(phase 그대로 rps→side)",
+          wait_for(lambda: r.engine.phase == "side"),
+          (r.status().get("phase"), r.status().get("error")))
+    check("순단 시험: 성공하면 실패 카운터가 0으로 되돌아간다", r._pump_fail == 0 and not r.error, (r._pump_fail, r.error))
+    check("순단 시험: 실패는 진행 로그창에 진단으로 한 번 남는다", any(k.startswith("pump-") for k in r._dbg_once), r._dbg_once)
+    r.abort("테스트 종료")
+    wait_for(lambda: not r.alive())
+
+    # ② 짧게 끊겼다 붙으면 계속 돈다(PUMP_FAIL_MAX-1 회 연속 실패 후 성공)
+    c2 = FlakyLcu(fail_times=ld.DraftRunner.PUMP_FAIL_MAX - 1)
+    r2 = ld.DraftRunner(client=c2, interval=0.01, names=TEN)
+    r2.start()
+    check("%d회 연속 실패까지는 살아 있다" % (ld.DraftRunner.PUMP_FAIL_MAX - 1),
+          wait_for(lambda: r2._pump_fail == 0 and c2.calls > ld.DraftRunner.PUMP_FAIL_MAX + 1),
+          (r2._pump_fail, c2.calls, r2.status()))
+    check("%d회 실패 뒤에도 error 가 아니다" % (ld.DraftRunner.PUMP_FAIL_MAX - 1),
+          r2.status().get("phase") != "error" and not r2.error, r2.status())
+    r2.abort("테스트 종료")
+    wait_for(lambda: not r2.alive())
+
+    # ③ 계속 끊긴 채 PUMP_FAIL_MAX 회 연속 실패하면 그때만 error 로 접는다(무한 재시도 금지)
+    c3 = FlakyLcu(fail_always=True)
+    r3 = ld.DraftRunner(client=c3, interval=0.01, names=TEN)
+    r3.start()
+    check("계속 실패하면 PUMP_FAIL_MAX 틱에서 멈춘다",
+          wait_for(lambda: not r3.alive(), n=800), (c3.calls, r3._pump_fail, r3.status()))
+    st = r3.status()
+    check("그때만 phase=error · 사유에 '연속 실패'와 원인 예외가 남는다",
+          st.get("phase") == "error" and "연속 실패" in st.get("error", "")
+          and "ConnectionResetError" in st.get("error", ""), st)
+    check("실패가 %d회를 넘겨 계속 돌지 않았다" % ld.DraftRunner.PUMP_FAIL_MAX,
+          c3.calls <= ld.DraftRunner.PUMP_FAIL_MAX + 1, c3.calls)
+
+
 def test_compile():
     import tempfile
     tmp = tempfile.mkdtemp()
@@ -986,6 +1059,7 @@ def main():
     test_debug_notes_in_lines()
     test_debug_no_cid_includes_conv_types()
     test_bot_echo_filter()
+    test_transient_pump_errors()
     test_compile()
     print()
     if FAILS:
