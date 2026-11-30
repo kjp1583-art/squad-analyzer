@@ -13911,6 +13911,73 @@ function aiScoreChip(r){
   const col=sc>=25?'var(--gold)':sc>=15?'var(--win)':sc>=8?'var(--sub)':'var(--lose)';
   return `<span class="aisc" style="color:${col};border-color:${col}" title="AI 종합점수">${sc.toFixed(1)}</span>`;
 }
+/* 🎯 [v83.92] 경기 상세 '1등~10등'도 MVP·ACE와 같은 눈금 — 포지션별 Z-score.
+   AI점수 절대 눈금이 라인마다 달라(원딜·정글은 높고 서폿은 낮다) 원점수로 줄을 세우면 '1등'이 분석기가 고른 MVP와
+   다른 사람에게 붙는다(2026-11-30 21:30 판 #8480085936: 원점수 1등 원딜 옴팡이 36.0 ↔ MVP 탑 단단묵직 31.9).
+   분석기가 v83.91(2026-11-30 17:49 릴리스)부터 Z-score로 MVP·ACE를 고르므로, 그 뒤에 마감된 협곡 판은 웹 등수도 Z로
+   세운다. 그 이전 판은 시트에 남은 옛 MVP 기록(원점수 최고)과 어긋나지 않도록 원점수 정렬 그대로 둔다. 칼바람은 대상 아님.
+   기준 평균·표준편차는 desktop/squad_analyzer.py 의 ROLE_SCORE_PRIOR + 최근 90일 동적 갱신(같은 상수·같은 수축)을 그대로 옮겼다. */
+const ROLE_SCORE_PRIOR={TOP:[22.27,8.35],JUNGLE:[26.03,9.31],MIDDLE:[22.92,9.68],BOTTOM:[25.20,10.82],UTILITY:[22.99,7.87]};
+const ROLE_SCORE_KOR={"탑":"TOP","정글":"JUNGLE","미드":"MIDDLE","원딜":"BOTTOM","서폿":"UTILITY"};
+const ROLE_Z_MIN_N=200, ROLE_Z_PRIOR_W=400, ROLE_Z_DAYS=90;             // squad_analyzer.py 와 같은 값(표본·수축·기간)
+const ROLE_Z_FROM=Date.parse("2026-11-30T17:49:00+09:00");              // v83.91 릴리스 시각 — 이 뒤에 마감된 협곡 판부터
+let ROLE_Z_CACHE={raw:null,stats:null};
+// 시트 '날짜'(YYYY-MM-DD 또는 YYYY-MM-DD HH:MM) → ms. 시각이 없으면 그날 00:00(그날 낮에 기록된 옛 판은 기준 이전으로 본다).
+function sheetDateTime(s){
+  const m=/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(String(s==null?"":s).trim());
+  if(!m) return null;
+  const t=new Date(+m[1], +m[2]-1, +m[3], m[4]!=null?+m[4]:0, m[5]!=null?+m[5]:0).getTime();
+  return isNaN(t)?null:t;
+}
+// 포지션별 평균·표준편차 — RAW(지금 연 탭 전체)의 최근 90일 '점수'로 다시 재고, 표본이 모자란 포지션은 실측 상수.
+function roleZStats(){
+  if(ROLE_Z_CACHE.raw===RAW && ROLE_Z_CACHE.stats) return ROLE_Z_CACHE.stats;
+  const st={};
+  for(const k in ROLE_SCORE_PRIOR) st[k]={mu:ROLE_SCORE_PRIOR[k][0], sd:ROLE_SCORE_PRIOR[k][1], n:0};
+  try{
+    const cut=Date.now()-ROLE_Z_DAYS*86400000, vals={};
+    for(const r of (RAW||[])){
+      const role=ROLE_SCORE_KOR[String(r["포지션"]||"").trim()]; if(!role) continue;
+      const sc=parseFloat(r["점수"]); if(!(sc>0&&sc<=300)) continue;            // 빈 칸·깨진 값·이상치 제외
+      const t=sheetDateTime(r["날짜"]); if(t==null||t<cut) continue;            // 날짜를 모르는 행은 '최근' 판이 아니다
+      (vals[role]=vals[role]||[]).push(sc);
+    }
+    for(const role in vals){
+      const xs=vals[role], n=xs.length;
+      if(n<ROLE_Z_MIN_N) continue;
+      const mu=xs.reduce((a,b)=>a+b,0)/n;
+      const sd=Math.sqrt(xs.reduce((a,b)=>a+(b-mu)*(b-mu),0)/Math.max(1,n-1));
+      const med=xs.slice().sort((a,b)=>a-b)[Math.floor(n/2)];
+      const pMu=ROLE_SCORE_PRIOR[role][0], pSd=ROLE_SCORE_PRIOR[role][1];
+      if(!(med>=5&&med<=60)||Math.abs(med-pMu)>12) continue;                  // 🛡 점수 열이 다른 눈금이면 갱신하지 않는다
+      const w=n/(n+ROLE_Z_PRIOR_W);
+      st[role]={mu:w*mu+(1-w)*pMu, sd:Math.max(1, w*sd+(1-w)*pSd), n:n};
+    }
+  }catch(e){}
+  ROLE_Z_CACHE={raw:RAW, stats:st};
+  return st;
+}
+// 이 판을 Z-score로 줄 세울지 — 맞으면 통계표, 아니면 null(원점수 정렬).
+//   협곡 탭만 · v83.91 이후 마감 · 참가자 전원이 유효 포지션과 점수를 가질 때(하나라도 모르면 Z와 원점수를 섞지 않는다).
+function rankZStatsFor(g){
+  if(CURRENT_CAT!=="rift") return null;
+  const ps=(g&&g.rows)||[]; if(!ps.length) return null;
+  const t=sheetDateTime(ps[0]["날짜"]!=null?ps[0]["날짜"]:g.date);
+  if(t==null||t<ROLE_Z_FROM) return null;
+  const st=roleZStats();
+  for(const p of ps){
+    const role=ROLE_SCORE_KOR[String(p["포지션"]||"").trim()];
+    if(!role||!st[role]) return null;
+    if(isNaN(parseFloat(p["점수"]))) return null;
+  }
+  return st;
+}
+// (점수 − 그 포지션 평균) / 표준편차
+function roleZOf(score,pos,st){
+  const role=ROLE_SCORE_KOR[String(pos||"").trim()]; const s=(st||{})[role];
+  const sc=parseFloat(score); if(!s||!s.sd||isNaN(sc)) return null;
+  return (sc-s.mu)/s.sd;
+}
 // 딜량 막대바 (게임 내 최대 딜량 대비)
 function dmgBar(r,maxDmg){
   const dv=parseFloat(r["딜량"]); if(isNaN(dv)||!maxDmg)return "";
@@ -15276,9 +15343,17 @@ function gameDetailHtml(g){
   const sides=teamOrder(g);
   // 인게임 평점 랭킹: 양 팀 통합 점수순 등수 (점수/ KDA 있는 사람만). 점수 컬럼 생기면 자동 반영.
   const allP=sides.flatMap(s=>g.teams[s]||[]);
-  const scored=allP.map(p=>({p,sc:perfScore(p)})).filter(x=>x.sc!=null).sort((a,b)=>b.sc-a.sc);
+  const zst=rankZStatsFor(g);   // 🎯 v83.91 이후 협곡 판이면 포지션 Z-score, 아니면 null(옛 원점수 정렬)
+  const scored=allP.map(p=>({p,sc:perfScore(p),z:zst?roleZOf(p["점수"],p["포지션"],zst):null}))
+                   .filter(x=>x.sc!=null)
+                   .sort((a,b)=>zst?((b.z==null?-1e9:b.z)-(a.z==null?-1e9:a.z)):(b.sc-a.sc));
   const rankMap=new Map(); scored.forEach((x,i)=>rankMap.set(x.p,i+1));
   const total=scored.length;
+  // 👑 판 최고 왕관은 한 명에게만 — MVP 기록이 있는 판은 MVP가 전체 1등이 아닐 때(진 팀 선수가 더 높은 Z 등)
+  //    왕관을 MVP 가져간다. MVP가 없으면 1등에게(칼바람 등 기존 모양 그대로).
+  const mvpP=allP.find(p=>p["매치평가"]==="MVP")||null;
+  const crownMvp=!!mvpP && rankMap.get(mvpP)!==1;
+  const zTxt=zst?" · 포지션 보정":"";
   const maxDmg=allP.reduce((m,p)=>{const d=parseFloat(p["딜량"]);return !isNaN(d)&&d>m?d:m;},0);
   const teamsHtml=sides.map(side=>{
     const players=sortByPos(g.teams[side]);
@@ -15290,9 +15365,9 @@ function gameDetailHtml(g){
       const rk=rankMap.get(p);
       // 🏅 [2026-07-31 사장님 지시] MVP·ACE는 등수 자리에 딱지로 대체(줄 끝 뱃지 제거).
       //    등수는 어차피 순위 지표라, 그 판의 대표 칭호가 있으면 그걸 먼저 보여주는 게 읽기 쉽다.
-      const rankBadge = me==="MVP" ? `<span class="rk rk-mvp" title="이 게임 MVP${rk?` · ${total}명 중 ${rk}등`:''}">MVP</span>`
-                      : me==="ACE" ? `<span class="rk rk-ace" title="이 게임 ACE(진 팀 최고 활약)${rk?` · ${total}명 중 ${rk}등`:''}">ACE</span>`
-                      : rk ? `<span class="rk ${rk===1?'rk1':''}" title="이 게임 ${total}명 중 ${rk}등">${rk===1?'👑 ':''}${rk}등</span>` : "";
+      const rankBadge = me==="MVP" ? `<span class="rk rk-mvp" title="이 게임 MVP${rk?` · ${total}명 중 ${rk}등`:''}${zTxt}">${crownMvp?'👑 ':''}MVP</span>`
+                      : me==="ACE" ? `<span class="rk rk-ace" title="이 게임 ACE(진 팀 최고 활약)${rk?` · ${total}명 중 ${rk}등`:''}${zTxt}">ACE</span>`
+                      : rk ? `<span class="rk ${rk===1?'rk1':''}" title="이 게임 ${total}명 중 ${rk}등${zTxt}">${(rk===1&&!mvpP)?'👑 ':''}${rk}등</span>` : "";
       const badge = me==="역적" ? `<span class="badge b-bad">역적</span>` : "";
       const bl=buildLine(p);
       return `<div class="prow${me==="MVP"?' is-mvp':me==="ACE"?' is-ace':''}">
@@ -16310,7 +16385,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611302118";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611302230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
