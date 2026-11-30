@@ -3313,7 +3313,7 @@ const REL_GOOD_G=30, REL_GOOD_SOLO=30, REL_GOOD_DAYS=14;   // ⑥ 신뢰도 '상
 const REL_WEAK_G=15, REL_WEAK_SOLO=10, REL_WEAK_DAYS=60;   // ⑥ 신뢰도 '하' 문턱
 let _TD_REF=null, _TD_AGE=new Map();          // 기준일(데이터 마지막 기록일) · 날짜→경과일 캐시
 let _DIFF_EXP=new Map(), _DIFF_SEQ=-1;        // 판(row) → 그 판의 기대 승률(0.5 = 티어 기록 없음)
-let _MAIN_POS=new Map();                      // 대표닉 → 주 포지션(선언 우선, 없으면 최다 판수)
+let _MAIN_POS=new Map();                      // 대표닉 → 주 포지션(실제 최다 플레이 우선, 뛴 기록이 없으면 선언)
 function _dayMsOf(day){
   const m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(day||"")); if(!m) return null;
   return Date.UTC(+m[1],+m[2]-1,+m[3]);
@@ -3331,16 +3331,24 @@ function _rowWeight(r, mainPos){   // ①×④ — 한 판의 가중치(시간 �
   if(mainPos){ const ln=laneOfPos(r["포지션"]); if(ln&&ln!==mainPos) w*=OFFROLE_W; }
   return w;
 }
-function _computeMainPos(){   // ④ 주 포지션 = 선언(CLAN_POSITIONS) 우선, 없으면 실제 최다 포지션
+/* ④ 주 포지션 — [2026-11-30 사장님 「설정된 포지션이 아니라 가장많이 플레이한 포지션으로」]
+   실제로 가장 많이 뛴 포지션을 쓴다(동률이면 최근에 뛴 쪽, 그것도 같으면 탑→서폿 순서로 고정).
+   선언 포지션(CLAN_POSITIONS)은 그 사람에게 라인이 잡히는 판이 하나도 없을 때만 쓴다. */
+function _computeMainPos(){
   _MAIN_POS=new Map();
   for(const [nm,parts] of PLAYERS_ALL){
+    const cnt={}, last={};
+    for(const r of (parts||[])){ const res=r["결과"]; if(res!=="승리"&&res!=="패배") continue;
+      const ln=laneOfPos(r["포지션"]); if(!ln) continue;
+      cnt[ln]=(cnt[ln]||0)+1;
+      const d=String(r["날짜"]||"").slice(0,10); if(d>(last[ln]||"")) last[ln]=d; }
     let mp=null;
-    try{ const p=posDecl(nm); if(p&&p.main) mp=laneOfPos(p.main)||null; }catch(e){}
-    if(!mp){
-      const cnt={}; let best=0;
-      for(const r of (parts||[])){ const res=r["결과"]; if(res!=="승리"&&res!=="패배")continue;
-        const ln=laneOfPos(r["포지션"]); if(!ln)continue; const n=(cnt[ln]=(cnt[ln]||0)+1); if(n>best){best=n;mp=ln;} }
+    for(const ln of POS_LIST){
+      if(!cnt[ln]) continue;
+      if(!mp){ mp=ln; continue; }
+      if(cnt[ln]>cnt[mp]||(cnt[ln]===cnt[mp]&&(last[ln]||"")>(last[mp]||""))) mp=ln;
     }
+    if(!mp){ try{ const p=posDecl(nm); if(p&&p.main) mp=laneOfPos(p.main)||null; }catch(e){} }
     if(mp) _MAIN_POS.set(nm,mp);
   }
 }
@@ -10343,6 +10351,89 @@ function csObsCalc(){ return _funMemo("cs",()=>{
     for(const r of arr){ r.idx=r.pcsm-r.pkp; out.push(r); } }
   out.sort((a,b)=>b.idx-a.idx); out.forEach((r,i)=>r.rank=i+1); return out; }); }
 function csObsOf(name){ const cn=canonOfName(name); return csObsCalc().find(r=>r.name===cn||r.name===name)||null; }
+/*P15-BEGIN 🎯🚌🧪 [2026-11-30 사장님 지시] 재미 지수 3종(저격·버스·실험실) — 순수 함수.
+   입력은 '그 사람 판 목록'과 '판 준비물'뿐이고 DOM·전역에 기대지 않는다. tests/fun_metrics_test.js 가 이 구간을 그대로 떼어 시험한다.
+   판 준비물 = f3Game(그 판 행들) 한 개: 진영별 참가자·밴·AI점수·결과. */
+const F3={TGT_G:15, TGT_CHAMP:4, TGT_IN:8, TGT_OUT:60, TGT_MAINS:6, BUS_G:15, BUS_LOW:3, BUS_TOP:3, LAB_N:30, LAB_G:15};
+function f3BanName(v){ try{ if(typeof validBan==='function'&&!validBan(v)) return ""; }catch(e){}
+  const s=String(v==null?"":v).trim(); if(!s) return "";
+  if(s==="-"||s==="?"||s==="승리"||s==="패배"||s==="무효"||s==="밴 없음"||s==="밴 안함") return "";
+  return s; }
+function f3Game(rows,keyOf){
+  const o={side:{'블루팀':new Set(),'레드팀':new Set()},bans:{'블루팀':new Set(),'레드팀':new Set()},
+           sc:{'블루팀':new Map(),'레드팀':new Map()},res:{'블루팀':"",'레드팀':""},any:false};
+  for(const r of (rows||[])){
+    const s=r["진영"]; if(s!=='블루팀'&&s!=='레드팀') continue;
+    const k=keyOf?keyOf(r):r["소환사명"]; if(!k) continue;
+    o.side[s].add(k);
+    const bn=f3BanName(r["밴"]); if(bn){ o.bans[s].add(bn); o.any=true; }
+    const sc=parseFloat(r["점수"]); if(isFinite(sc)) o.sc[s].set(k,sc);
+    const rs=r["결과"]; if(!o.res[s]&&(rs==="승리"||rs==="패배")) o.res[s]=rs;
+  }
+  return o;
+}
+function f3SideOf(g,k){ if(!g||!k) return ""; return g.side['블루팀'].has(k)?'블루팀':(g.side['레드팀'].has(k)?'레드팀':""); }
+/* 🎯 저격지수 — 내 주력 챔프(4판↑)가 [내가 뛴 판에서 상대 팀이 밴한 비율] − [내가 빠진 판의 그 챔프 밴율(기준선)] 만큼 더 밴되면 저격.
+   가장 크게 벌어진 챔프 하나를 대표로 삼는다('레넥톤 +28%p' 꼴). 밴 기록이 있는 판만 센다. */
+function targetedStats(key, parts, games, opt){
+  opt=opt||{};
+  const MIN_G=opt.minG||F3.TGT_G, MIN_C=opt.minChamp||F3.TGT_CHAMP,
+        MIN_IN=opt.minIn||F3.TGT_IN, MIN_OUT=opt.minOut||F3.TGT_OUT, MAINS=opt.mains||F3.TGT_MAINS;
+  let g=0; const cc=new Map();
+  for(const r of (parts||[])){ const res=r["결과"]; if(res!=="승리"&&res!=="패배") continue; g++;
+    const c=String(r["챔피언"]||"").trim(); if(c&&c!=="?") cc.set(c,(cc.get(c)||0)+1); }
+  if(g<MIN_G) return null;
+  const mains=[...cc.entries()].filter(e=>e[1]>=MIN_C).sort((a,b)=>b[1]-a[1]).slice(0,MAINS);
+  if(!mains.length) return null;
+  const inn=[], out=[];
+  for(const gm of (games||[])){ if(!gm.any) continue; const s=f3SideOf(gm,key); if(s) inn.push([gm,s]); else out.push(gm); }
+  if(inn.length<MIN_IN||out.length<MIN_OUT) return null;
+  let best=null;
+  for(const [c,n] of mains){
+    let ib=0; for(const [gm,s] of inn){ if(gm.bans[s==='블루팀'?'레드팀':'블루팀'].has(c)) ib++; }
+    let ob=0; for(const gm of out){ if(gm.bans['블루팀'].has(c)||gm.bans['레드팀'].has(c)) ob++; }
+    const ir=ib/inn.length*100, or=ob/out.length*100, d=ir-or;
+    if(!best||d>best.d) best={champ:c,d,ir,or,champG:n};
+  }
+  return {idx:best.d, champ:best.champ, inR:best.ir, outR:best.or, champG:best.champG, inG:inn.length, outG:out.length, g};
+}
+/* 🚌 버스탑승지수 — 그 판 팀 안 인게임 AI점수 순위로 [팀 하위권(4·5등)일 때 승률] − [팀 1등일 때 패율].
+   둘 다 높으면 '내가 못해도 이기고, 내가 잘해도 안 진다' = 버스를 탄다. 점수가 4명 이상 있는 팀만 순위를 매긴다. */
+function busStats(key, parts, games, opt){
+  opt=opt||{};
+  const MIN_G=opt.minG||F3.BUS_G, MIN_LOW=opt.minLow||F3.BUS_LOW, MIN_TOP=opt.minTop||F3.BUS_TOP;
+  let g=0;
+  for(const r of (parts||[])){ const res=r["결과"]; if(res==="승리"||res==="패배") g++; }
+  if(g<MIN_G) return null;
+  let low=0,lowW=0,top=0,topL=0,n=0;
+  for(const gm of (games||[])){
+    const s=f3SideOf(gm,key); if(!s) continue;
+    const sc=gm.sc&&gm.sc[s]; if(!sc||sc.size<4||!sc.has(key)) continue;
+    const rs=gm.res?gm.res[s]:""; if(rs!=="승리"&&rs!=="패배") continue;
+    const arr=[...sc.entries()].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0));
+    const rank=arr.findIndex(e=>e[0]===key)+1; if(rank<1) continue;
+    n++; const win=rs==="승리";
+    if(rank>=4){ low++; if(win) lowW++; }
+    if(rank===1){ top++; if(!win) topL++; }
+  }
+  if(low<MIN_LOW||top<MIN_TOP) return null;
+  const lowR=lowW/low*100, topLR=topL/top*100;
+  return {idx:lowR-topLR, lowR, topLR, low, top, n, g};
+}
+/* 🧪 실험실지수 — 최근 30판(15~29판이면 그 판수)에서 서로 다른 챔피언 수 ÷ 판수. 높으면 매드사이언티스트, 낮으면 깎는 노인. */
+function labStats(parts, opt){
+  opt=opt||{};
+  const N=opt.window||F3.LAB_N, MIN_G=opt.minG||F3.LAB_G;
+  const L=[];
+  for(const r of (parts||[])){ const res=r["결과"]; if(res!=="승리"&&res!=="패배") continue;
+    L.push({d:String(r["날짜"]||""),gid:String(r["게임ID"]||""),c:String(r["챔피언"]||"").trim()}); }
+  if(L.length<MIN_G) return null;
+  L.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(a.gid<b.gid?1:a.gid>b.gid?-1:0));
+  const last=L.slice(0,N), uniq=new Set();
+  for(const x of last) if(x.c&&x.c!=="?") uniq.add(x.c);
+  return {uniq:uniq.size, n:last.length, pct:uniq.size/last.length*100};
+}
+/*P15-END*/
 /*P14-BEGIN 🌙 판 순서별 성적 — 순수 함수(입력=그 사람 판 목록, DOM·전역 무관). tests/night_order_test.js 가 이 구간을 그대로 떼어 시험한다 */
 // 밤 = 정오 기준(날짜+시각에서 12시간을 빼서 날짜로 묶음 → 자정 넘긴 판은 전날 밤). 시각 없는 옛 기록·결과 대기·무효는 제외.
 function nightOrderStats(rows,opt){
@@ -10446,6 +10537,96 @@ function csObsHtml(){
     <div class="muted" style="font-size:12px;font-weight:700;margin:4px 0 2px">🐢 CS 강박러</div>${L.slice(0,N).map(row).join('')}
     ${!CSO_OPEN&&L.length>10?`<div class="muted" style="font-size:12px;font-weight:700;margin:8px 0 2px">⚔ 난전 중독자</div>${L.slice(-5).map(row).join('')}`:''}
     ${L.length>10?`<div style="text-align:center;margin-top:8px"><button class="btn" style="font-size:12px;padding:3px 12px" onclick="toggleCso()">${CSO_OPEN?'접기':`전체 ${L.length}명 보기`}</button></div>`:''}
+  </div>`;
+}
+/* 🎯🚌🧪 [2026-11-30 사장님 지시] 재미 지수 3종 — 판 준비물을 한 번만 만들어 캐시(데이터가 바뀌면 DATA_SEQ 로 무효화). */
+let _F3G={seq:-1,list:null};
+function f3Games(){
+  if(_F3G.seq===DATA_SEQ&&_F3G.list) return _F3G.list;
+  const out=[];
+  if(typeof GAMES_ALL!=='undefined') for(const [gid,g] of GAMES_ALL){
+    const gm=f3Game(g.rows||[],r=>canonOfRow(r)||r["소환사명"]||""); gm.id=String(gid); out.push(gm);
+  }
+  _F3G={seq:DATA_SEQ,list:out}; return out;
+}
+function targetCalc(){ return _funMemo("target",()=>{
+  if(typeof PLAYERS_ALL==='undefined') return [];
+  const games=f3Games(), out=[];
+  for(const [nm,parts] of PLAYERS_ALL){ if(isDeparted(nm)) continue;
+    const r=targetedStats(nm,parts,games); if(r){ r.name=nm; r.tier=tierOf(nm)||''; out.push(r); } }
+  out.sort((a,b)=>b.idx-a.idx); out.forEach((r,i)=>r.rank=i+1); return out; }); }
+function targetOf(name){ const cn=canonOfName(name); return targetCalc().find(r=>r.name===cn||r.name===name)||null; }
+function busCalc(){ return _funMemo("bus",()=>{
+  if(typeof PLAYERS_ALL==='undefined') return [];
+  const games=f3Games(), out=[];
+  for(const [nm,parts] of PLAYERS_ALL){ if(isDeparted(nm)) continue;
+    const r=busStats(nm,parts,games); if(r){ r.name=nm; r.tier=tierOf(nm)||''; out.push(r); } }
+  out.sort((a,b)=>b.idx-a.idx); out.forEach((r,i)=>r.rank=i+1); return out; }); }
+function busOf(name){ const cn=canonOfName(name); return busCalc().find(r=>r.name===cn||r.name===name)||null; }
+function labCalc(){ return _funMemo("lab",()=>{
+  if(typeof PLAYERS_ALL==='undefined') return [];
+  const out=[];
+  for(const [nm,parts] of PLAYERS_ALL){ if(isDeparted(nm)) continue;
+    const r=labStats(parts); if(r){ r.name=nm; r.tier=tierOf(nm)||''; out.push(r); } }
+  out.sort((a,b)=>b.pct-a.pct||b.uniq-a.uniq); out.forEach((r,i)=>r.rank=i+1); return out; }); }
+function labOf(name){ const cn=canonOfName(name); return labCalc().find(r=>r.name===cn||r.name===name)||null; }
+function labMood(pct){ return pct>=70?'매드사이언티스트':(pct<=35?'깎는 노인':'평범한 로테이션'); }
+let TGT_OPEN=false, BUS_OPEN=false, LAB_OPEN=false;
+function toggleTgt(){ TGT_OPEN=!TGT_OPEN; const y=window.scrollY; renderTiers(); window.scrollTo(0,y); }
+function toggleBus(){ BUS_OPEN=!BUS_OPEN; const y=window.scrollY; renderTiers(); window.scrollTo(0,y); }
+function toggleLab(){ LAB_OPEN=!LAB_OPEN; const y=window.scrollY; renderTiers(); window.scrollTo(0,y); }
+function _f3Rows(arr,rowFn){ return arr.map(rowFn).join('')||'<div class="muted" style="font-size:12px">해당자 없음</div>'; }
+function targetHtml(){
+  const L=targetCalc(); if(L.length<5) return '';
+  const mx=Math.max(...L.map(r=>Math.abs(r.idx)))||1;
+  const row=r=>_idxRow(r.rank,r.name,r.tier,`${r.idx>0?'+':''}${r.idx.toFixed(0)}%p`,Math.min(100,Math.abs(r.idx)/mx*100),r.idx>=0,
+    `🎯 ${esc(r.champ)} · 내 판 ${r.inR.toFixed(0)}%(${r.inG}판) / 불참 ${r.outR.toFixed(0)}% · 챔프 ${r.champG}판`);
+  const N=TGT_OPEN?L.length:5;
+  return `<div class="card" style="margin:10px 0 12px;padding:12px 14px">
+    <h3 style="margin:0 0 2px;font-size:15px">🎯 저격지수 <span class="muted" style="font-size:var(--fs-sm)">— 상대가 제일 신경 쓰는 챔프 · ${L.length}명</span></h3>
+    <div class="muted" style="font-size:12px;margin:0 0 8px;line-height:1.6">
+      내 주력 챔프(4판 이상)가 <b>내가 뛴 판에서 상대 팀에게 밴된 비율</b>에서 <b>내가 빠진 판의 그 챔프 밴율(기준선)</b>을 뺀 값.
+      <b style="color:#7ee8b0">양수</b>면 내가 있을 때만 더 밴된다 = 상대가 나를 견제하려고 밴한다는 뜻(저격당하는 챔프).
+      <b style="color:#ff8a9a">음수</b>면 내가 뛸 때 오히려 덜 밴되는 챔프. <span style="opacity:.75">밴 기록이 있는 판만 · 내전 15판 이상 · 주력 챔프 4판 이상 · 내 판 8판·불참 판 60판 이상.</span>
+    </div>
+    <div class="muted" style="font-size:12px;font-weight:700;margin:4px 0 2px">🎯 제일 저격당하는 챔프</div>${_f3Rows(L.slice(0,N),row)}
+    ${!TGT_OPEN&&L.length>10?`<div class="muted" style="font-size:12px;font-weight:700;margin:8px 0 2px">🛡️ 아무도 안 밴하는 챔프</div>${_f3Rows(L.slice(-5),row)}`:''}
+    ${L.length>10?`<div style="text-align:center;margin-top:8px"><button class="btn" style="font-size:12px;padding:3px 12px" onclick="toggleTgt()">${TGT_OPEN?'접기':`전체 ${L.length}명 보기`}</button></div>`:''}
+  </div>`;
+}
+function busHtml(){
+  const L=busCalc(); if(L.length<5) return '';
+  const mx=Math.max(...L.map(r=>Math.abs(r.idx)))||1;
+  const row=r=>_idxRow(r.rank,r.name,r.tier,`${r.idx>0?'+':''}${r.idx.toFixed(0)}%p`,Math.min(100,Math.abs(r.idx)/mx*100),r.idx>=0,
+    `🚌 하위권 승률 ${r.lowR.toFixed(0)}%(${r.low}판) · 1등 패율 ${r.topLR.toFixed(0)}%(${r.top}판)`);
+  const N=BUS_OPEN?L.length:5;
+  return `<div class="card" style="margin:10px 0 12px;padding:12px 14px">
+    <h3 style="margin:0 0 2px;font-size:15px">🚌 버스탑승지수 <span class="muted" style="font-size:var(--fs-sm)">— 나는 버스를 타는 사람인가 · ${L.length}명</span></h3>
+    <div class="muted" style="font-size:12px;margin:0 0 8px;line-height:1.6">
+      그 판 <b>팀 안 인게임 AI점수 순위</b>로 <b>팀 하위권(4·5등)일 때 승률</b>에서 <b>팀 1등일 때 패율</b>을 뺀 값.
+      <b style="color:#7ee8b0">양수</b>면 내가 못해도 이기고 내가 잘해도 안 진다 = <b>버스를 탄다</b>, <b style="color:#ff8a9a">음수</b>면 내가 1등이면 지고 하위권이면 같이 진다 = <b>내가 버스 기사</b>.
+      <span style="opacity:.75">내전 15판 이상 · 하위권 3판·1등 3판 이상 · 점수 4명 이상인 팀의 판만.</span>
+    </div>
+    <div class="muted" style="font-size:12px;font-weight:700;margin:4px 0 2px">🚌 버스 탑승객</div>${_f3Rows(L.slice(0,N),row)}
+    ${!BUS_OPEN&&L.length>10?`<div class="muted" style="font-size:12px;font-weight:700;margin:8px 0 2px">🚕 버스 기사</div>${_f3Rows(L.slice(-5),row)}`:''}
+    ${L.length>10?`<div style="text-align:center;margin-top:8px"><button class="btn" style="font-size:12px;padding:3px 12px" onclick="toggleBus()">${BUS_OPEN?'접기':`전체 ${L.length}명 보기`}</button></div>`:''}
+  </div>`;
+}
+function labHtml(){
+  const L=labCalc(); if(L.length<5) return '';
+  const row=r=>_idxRow(r.rank,r.name,r.tier,`${r.pct.toFixed(0)}%`,Math.min(100,r.pct),r.pct>=70,
+    `🧪 ${r.uniq}/${r.n}챔프 · ${labMood(r.pct)}`);
+  const N=LAB_OPEN?L.length:5;
+  return `<div class="card" style="margin:10px 0 12px;padding:12px 14px">
+    <h3 style="margin:0 0 2px;font-size:15px">🧪 실험실지수 <span class="muted" style="font-size:var(--fs-sm)">— 매드사이언티스트 vs 깎는 노인 · ${L.length}명</span></h3>
+    <div class="muted" style="font-size:12px;margin:0 0 8px;line-height:1.6">
+      <b>최근 30판에서 서로 다른 챔피언 수 ÷ 판수</b>(30판을 안 못 채웠으면 그 판수 기준).
+      높으면 <b style="color:#7ee8b0">매드사이언티스트</b>(내전 실험실형), 낮으면 <b style="color:#ff8a9a">깎는 노인</b>(한 챔프만 파는 장인형).
+      <span style="opacity:.75">내전 15판 이상.</span>
+    </div>
+    <div class="muted" style="font-size:12px;font-weight:700;margin:4px 0 2px">🧪 매드사이언티스트</div>${_f3Rows(L.slice(0,N),row)}
+    ${!LAB_OPEN&&L.length>10?`<div class="muted" style="font-size:12px;font-weight:700;margin:8px 0 2px">🪨 깎는 노인</div>${_f3Rows(L.slice(-5),row)}`:''}
+    ${L.length>10?`<div style="text-align:center;margin-top:8px"><button class="btn" style="font-size:12px;padding:3px 12px" onclick="toggleLab()">${LAB_OPEN?'접기':`전체 ${L.length}명 보기`}</button></div>`:''}
   </div>`;
 }
 // 🍶 세대대결 — 생년 그룹별 전력 비교 + 팀 평균 나이 차 3세 이상인 판의 노장 vs 신예 승패
@@ -10721,9 +10902,9 @@ function pcardGo(n){ closePlayerCard(); go('player', n); }
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&PCARD) closePlayerCard(); });
 /* 📱 [2026-10-11 A-28] 내부티어 평가 카드 하나가 폰(360px)에서 10화면이었다 — 티어표 아래 「재미 지수」 여섯 카드(억울·항노화·뒷심·CS강박·몇 판째·세대)를 한 줄 머리글로 접고 펴게 했다.
    [2026-10-11 사장님 「펼치자」] 처음엔 접혀 있었는데 재미 지수가 안 보인다고 해서 기본값을 펼침으로 되돌렸다. 접는 단추는 그대로 — 접어 두면 다시 그려져도(각 카드의 전체 보기 버튼) 접힌 채 유지한다. */
-let TFUN_OPEN=!(window.matchMedia&&matchMedia("(max-width:760px)").matches);   // ✂️ [P-37] 폰에서는 재미 지수 7가지를 접어 둔다(PC 는 예전처럼 펼침)
+let TFUN_OPEN=!(window.matchMedia&&matchMedia("(max-width:760px)").matches);   // ✂️ [P-37] 폰에서는 재미 지수 9가지를 접어 둔다(PC 는 예전처럼 펼침)
 function tierFunHtml(){
-  const parts=[["😤 억울지수",grudgeHtml()],["🧬 항노화지수",antiAgingHtml()],["🔥 뒷심지수",gritHtml()],["🐢 CS강박지수",csObsHtml()],["🌙 몇 판째에 강한가",nightHtml()],["🍶 세대대결",generationHtml()]].filter(x=>x[1]);
+  const parts=[["😤 억울지수",grudgeHtml()],["🧬 항노화지수",antiAgingHtml()],["🔥 뒷심지수",gritHtml()],["🐢 CS강박지수",csObsHtml()],["🌙 몇 판째에 강한가",nightHtml()],["🎯 저격지수",targetHtml()],["🚌 버스탑승지수",busHtml()],["🧪 실험실지수",labHtml()],["🍶 세대대결",generationHtml()]].filter(x=>x[1]);
   if(!parts.length) return '';
   return `<details class="tfun" ${TFUN_OPEN?'open':''} ontoggle="TFUN_OPEN=this.open" style="margin:14px 0 6px">
     <summary style="cursor:pointer;font-size:14px;font-weight:700;padding:8px 2px">🎲 재미 지수 ${parts.length}가지 보기 <span class="muted" style="font-size:12px;font-weight:400">— ${parts.map(x=>x[0]).join(" · ")}</span></summary>
@@ -10803,7 +10984,7 @@ function renderTiers(){
         ※ 평가 방식: <b>클랜원 전체</b>를 종합 실력(🏅솔랭·AI·승률·솔랭승률·MVP율·역적율을 베이지안 보정 후 전체평균 z점수 가중합)으로 <b>한 줄로 세운 뒤</b>, 실제 내부티어 분포와 <b>같은 칸 수</b>에 성적순으로 재배치합니다. 재배치된 <b>추정 티어</b>가 현재 티어보다 <b style="color:#5b8cff">2등급↑ 위면 저평가(승격 후보)</b>, <b style="color:#e84057">2등급↑ 아래면 고평가</b>, <b>±1등급(약 0.5티어) 이내면 적절</b>. 다만 2등급 이상 벌어져도 <b>현재 티어 평균 실력(power)과의 차이가 작으면(0.25 미만)</b> 단순 자리 밀림으로 보고 적절로 둡니다. <b style="color:#ffd24a">긴급픽스요망</b>은 2티어(4등급) 이상 어긋나면서 실력 차이도 확실한(0.45 이상) 경우만. <b style="color:#ffd24a">🎯 클랜 상위 X%</b> = 클랜 전체에서의 종합 실력 순위. 평가엔 10판 이상 필요.<br>
         <span style="opacity:.75">· 각 지표 뒤 <b>(동티어)</b>는 <b>같은 내부티어</b> 동료들의 평균(참고용) — 판정 자체는 위의 클랜 전체 기준입니다.</span><br>
         <span style="opacity:.75">· 🛡️ <b>신뢰도 배지(상/중/하)</b> = 내전 판수(${REL_GOOD_G}판↑)·솔랭 판수(${REL_GOOD_SOLO}판↑)·최근 활동일(${REL_GOOD_DAYS}일 이내)이 모두 넉넉하면 <b style="color:#5fd39a">상</b>, 하나라도 얇으면(내전 ${REL_WEAK_G}판 미만·솔랭 ${REL_WEAK_SOLO}판 미만·${REL_WEAK_DAYS}일↑ 무기록) <b>하</b>. 배지에 마우스를 올리면 근거가 뜹니다.</span><br>
-        <span style="opacity:.75">· 🛡️ <b>최근 폼 우대(시간 감쇠)</b> = 판마다 나이에 따라 무게를 둡니다(반감기 ${TD_HALF_LIFE}일, 오래된 판도 최소 ${Math.round(TD_MIN_W*100)}%는 반영). <b>내전 난이도 보정</b> = 그 판 양 팀 평균 티어로 기대 승률을 구해, 열세에서 이긴 판은 더 세고 우세에서 진 판은 더 깎습니다. <b>솔랭 판수 신뢰도</b> = 솔랭을 ${SOLO_REL_GAMES}판 미만 뛰었으면 솔랭 비중을 그만큼 줄이고 내전 지표로 넘깁니다. <b>부포지션 감쇠</b> = 주 포지션이 아닌 판은 절반 무게, AI·MVP·역적율은 같은 포지션 평균 대비로 보정합니다. 판수 표기는 실제 판수 그대로예요.</span><br>
+        <span style="opacity:.75">· 🛡️ <b>최근 폼 우대(시간 감쇠)</b> = 판마다 나이에 따라 무게를 둡니다(반감기 ${TD_HALF_LIFE}일, 오래된 판도 최소 ${Math.round(TD_MIN_W*100)}%는 반영). <b>내전 난이도 보정</b> = 그 판 양 팀 평균 티어로 기대 승률을 구해, 열세에서 이긴 판은 더 세고 우세에서 진 판은 더 깎습니다. <b>솔랭 판수 신뢰도</b> = 솔랭을 ${SOLO_REL_GAMES}판 미만 뛰었으면 솔랭 비중을 그만큼 줄이고 내전 지표로 넘깁니다. <b>포지션 구분</b> = <b>가장 많이 뛴 포지션</b>을 주 포지션으로 씁니다(동률이면 최근에 뛴 쪽 · 뛴 기록이 없으면 설정된 포지션). <b>부포지션 감쇠</b> = 주 포지션이 아닌 판은 절반 무게, AI·MVP·역적율은 같은 포지션 평균 대비로 보정합니다. 판수 표기는 실제 판수 그대로예요.</span><br>
         <span style="color:#39c7d6">ℹ MVP율 = (MVP + <b>ACE</b>×0.5) / 평가판</span> — 진 팀에서 제일 잘한 <b style="color:#39c7d6">ACE</b>도 MVP의 절반 비중으로 긍정 반영됩니다.<br>
         <span style="opacity:.75">· 🏅솔랭 = 카드에는 <b>현시즌 실제 티어</b>(예: 다이아 2 30LP)로 보여 주고, 평가 계산에는 <b>현시즌 점수와 최근 3시즌 최고 점수의 평균</b>을 씁니다(최고 기록이 없으면 연결된 계정의 최고 기록, 그것도 없으면 시트에 남은 최근 시즌 점수) — 과거 시즌은 op.gg 기준(시즌 종료 시점 티어).</span><br>
         <span style="opacity:.75">· 😴 <b>휴면</b> = 최근 90일 내전 기록이 없어 평가를 보류한 인원(티어 자리는 그대로 두고, 동티어 평균에서도 제외).</span>
@@ -14608,6 +14789,22 @@ function renderPlayer(name){
         `${r.pos} · CS/분 상위 ${100-r.pcsm}% · 킬관여 상위 ${100-r.pkp}% · ${r.rank}위/${csObsCalc().length}명`,
         r.idx>=30?'cmp-bad':(r.idx<=-30?'cmp-good':''),
         "주포지션 동료 대비 CS/분 백분위 − 킬관여 백분위. 양수가 클수록 파밍만 하고 한타엔 없는 강박형, 음수면 난전형.")); }
+    // 🎯🚌🧪 [2026-11-30 사장님 지시] 재미 지수 3종 — 저격 · 버스 · 실험실
+    { const r=(typeof targetOf==='function')?targetOf(name):null;
+      if(r) it.push(cell("🎯 저격지수",`${r.idx>0?'+':''}${r.idx.toFixed(0)}<span style="font-size:11px;color:var(--mut)">%p</span>`,
+        `${esc(r.champ)} · 내 판 ${r.inR.toFixed(0)}% / 불참 ${r.outR.toFixed(0)}% · ${r.rank}위/${targetCalc().length}명`,
+        r.idx>=10?'cmp-good':(r.idx<=-10?'cmp-bad':''),
+        "내 주력 챔프(4판 이상)가 내가 뛴 판에서 상대 팀에게 밴된 비율 − 내가 빠진 판의 그 챔프 밴율(기준선). 양수일수록 상대가 나를 견제하려고 밴한다는 뜻이고, 그 폭이 제일 큰 챔프를 보여 줍니다. 음수면 내가 뛸 때 오히려 덜 밴되는 챔프.")); }
+    { const r=(typeof busOf==='function')?busOf(name):null;
+      if(r) it.push(cell("🚌 버스탑승지수",`${r.idx>0?'+':''}${r.idx.toFixed(0)}<span style="font-size:11px;color:var(--mut)">%p</span>`,
+        `하위권 승률 ${r.lowR.toFixed(0)}% (${r.low}판) · 1등 패율 ${r.topLR.toFixed(0)}% (${r.top}판) · ${r.rank}위/${busCalc().length}명`,
+        r.idx>=15?'cmp-good':(r.idx<=-15?'cmp-bad':''),
+        "그 판 팀 안 인게임 AI점수 순위로, 팀 하위권(4·5등)일 때 승률 − 팀 1등일 때 패율. 높을수록 '내가 못해도 이기고 내가 잘해도 안 진다' = 버스 탑승객, 낮으면 내가 버스 기사.")); }
+    { const r=(typeof labOf==='function')?labOf(name):null;
+      if(r) it.push(cell("🧪 실험실지수",`${r.pct.toFixed(0)}<span style="font-size:11px;color:var(--mut)">%</span>`,
+        `${r.uniq}/${r.n}챔프 · ${labMood(r.pct)} · ${r.rank}위/${labCalc().length}명`,
+        r.pct>=70?'cmp-good':(r.pct<=35?'cmp-bad':''),
+        "최근 30판(모자라면 실제 판수)에서 서로 다른 챔피언 수 ÷ 판수. 높으면 매드사이언티스트(내전 실험실형), 낮으면 깎는 노인(장인형).")); }
     const head=(_asmt&&_asmt.implPct!=null)?`<b style="color:#ffd24a">🎯 클랜 상위 ${_asmt.implPct}%</b>`:'<b>스탯 요약</b>';
     const sub=(d)?'전체기간 · 같은 내부티어 평균과 비교':'';
     const note=(_asmt&&!d)?`<div class="muted" style="font-size:var(--fs-sm);margin-bottom:6px">${_asmt.games}판 — 티어 비교엔 10판 이상 필요</div>`:'';
@@ -16107,7 +16304,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611301700";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611301815";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
