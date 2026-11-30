@@ -546,6 +546,16 @@ window.SGG_DC_BOOT=(function(){
   .assess.a-ok{background:#16331f;color:#2bb177}
   .assess.a-under{background:#16243f;color:#5b8cff}
   .assess.a-na{background:var(--card2);color:var(--mut)}
+  /* 🛡 [2026-11-30 ⑥] 평가 신뢰도 배지 — 판수·솔랭 판수·최근 활동일로 상/중/하 */
+  .relb{display:inline-block;padding:2px 9px;border-radius:7px;font-size:var(--fs-sm);font-weight:800;line-height:1.5;white-space:nowrap;vertical-align:middle}
+  .relb.r-hi{background:rgba(43,177,119,.16);color:#5fd39a;border:1px solid rgba(43,177,119,.42)}
+  .relb.r-mid{background:rgba(255,210,74,.13);color:#ffd24a;border:1px solid rgba(255,210,74,.32)}
+  .relb.r-lo{background:var(--card2);color:var(--mut);border:1px solid var(--line)}
+  .tb-rel{flex:none;font-size:9px;font-weight:800;padding:0 3px;border-radius:3px;line-height:1.7;opacity:.92}
+  .tb-rel.r-hi{color:#5fd39a;background:rgba(43,177,119,.14)}
+  .tb-rel.r-mid{color:#d8b54a;background:rgba(255,210,74,.10)}
+  .tb-rel.r-lo{color:var(--mut)}
+  @media (prefers-reduced-motion: reduce){.relb{transition:none}}
   /* 🗡 상현(파워랭킹 1~3위) / 🌙 하현(4~6위) = 십이귀월 정예 타이틀 배지 */
   .sanghyun{display:inline-block;padding:2px 8px;border-radius:6px;font-size:var(--fs-sm);font-weight:800;background:linear-gradient(135deg,#3a1020,#7a1f2e);color:#ffd24a;border:1px solid #c9a24a;white-space:nowrap}
   .haha{display:inline-block;padding:2px 8px;border-radius:6px;font-size:var(--fs-sm);font-weight:800;background:linear-gradient(135deg,#1c2230,#39445c);color:#cfd8e8;border:1px solid #8a94a8;white-space:nowrap}
@@ -3290,6 +3300,98 @@ const SHRINK_WR=10, SHRINK_AI=10, SHRINK_EVAL=5, ASSESS_Z=0.85, SHRINK_SOLOWR=20
 const W_SOLO=0.25, W_AI=0.25, W_WR=0.20, W_SOLOWR=0.05, W_MVP=0.15, W_TROLL=0.10;  // 역적율은 0.10 유지(MVP 동급)
 const _amean=xs=>{xs=xs.filter(x=>x!=null);return xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;};
 const _astd=(xs,mu)=>{xs=xs.filter(x=>x!=null);if(xs.length<2||mu==null)return null;return Math.sqrt(xs.reduce((a,b)=>a+(b-mu)*(b-mu),0)/(xs.length-1));};
+/* 🛡 [2026-11-30 사장님 「현재 내부티어 시스템의 평가신뢰도를 올릴방법검토」 → 「일단 다 해볼까」] 평가 신뢰도 6종 개편.
+   ① 시간 감쇠  ② 매치 난이도(팀 밸런스) 보정  ③ 솔랭 판수 신뢰도 가중  ④ 포지션 정규화·부포지션 감쇠
+   ⑤ 제로섬 슬롯 재배치 왜곡 완화  ⑥ 화면 신뢰도 배지(상/중/하)
+   문턱·배율은 전부 여기 한 곳에 모은다 — 시험(tests/web_tier_reliability_test.py)도 이 상수를 읽는다. */
+const TD_HALF_LIFE=60, TD_MIN_W=0.25;        // ① 반감기 60일 · 아무리 오래된 판도 최소 25%는 남긴다
+const DIFF_K=6, DIFF_GAIN=0.25;              // ② 로지스틱 기울기(전투력 1 ≈ 예상승률 4%p — 기존 밸런스 산식과 같은 눈금) · 기대 대비 초과성과 1 = 승률 25%p
+const SOLO_REL_GAMES=30, SOLO_PEAK_ONLY=0.6; // ③ 솔랭 30판이면 신뢰도 1 · 현시즌 판수 없이 피크만 있으면 0.6배
+const OFFROLE_W=0.5, POS_MIN_PLAYERS=4;      // ④ 부포지션 판 0.5배 · 포지션 기준선 최소 표본(사람 수)
+const PDEV_GRACE=0.5;                        // ⑤ 재배치 인정 범위 = pdev/STEP + 0.5등급(경계선 자리 밀림 여유)
+const REL_GOOD_G=30, REL_GOOD_SOLO=30, REL_GOOD_DAYS=14;   // ⑥ 신뢰도 '상' 문턱
+const REL_WEAK_G=15, REL_WEAK_SOLO=10, REL_WEAK_DAYS=60;   // ⑥ 신뢰도 '하' 문턱
+let _TD_REF=null, _TD_AGE=new Map();          // 기준일(데이터 마지막 기록일) · 날짜→경과일 캐시
+let _DIFF_EXP=new Map(), _DIFF_SEQ=-1;        // 판(row) → 그 판의 기대 승률(0.5 = 티어 기록 없음)
+let _MAIN_POS=new Map();                      // 대표닉 → 주 포지션(선언 우선, 없으면 최다 판수)
+function _dayMsOf(day){
+  const m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(day||"")); if(!m) return null;
+  return Date.UTC(+m[1],+m[2]-1,+m[3]);
+}
+function _ageDays(day){   // 데이터 마지막 기록일 기준 경과일 — 수집이 며칠 멈춰도 전원이 늙지 않게(ghostCutoff 와 같은 원칙)
+  const d=String(day||"").slice(0,10);
+  let a=_TD_AGE.get(d); if(a!==undefined) return a;
+  const ms=_dayMsOf(d); a=(ms==null||_TD_REF==null)?null:Math.max(0,Math.round((_TD_REF-ms)/86400000));
+  _TD_AGE.set(d,a); return a;
+}
+function _rowWeight(r, mainPos){   // ①×④ — 한 판의 가중치(시간 감쇠 · 부포지션 0.5배)
+  let w=1;
+  const age=_ageDays(r["날짜"]);
+  if(age!=null) w=Math.max(TD_MIN_W, Math.pow(0.5, age/TD_HALF_LIFE));
+  if(mainPos){ const ln=laneOfPos(r["포지션"]); if(ln&&ln!==mainPos) w*=OFFROLE_W; }
+  return w;
+}
+function _computeMainPos(){   // ④ 주 포지션 = 선언(CLAN_POSITIONS) 우선, 없으면 실제 최다 포지션
+  _MAIN_POS=new Map();
+  for(const [nm,parts] of PLAYERS_ALL){
+    let mp=null;
+    try{ const p=posDecl(nm); if(p&&p.main) mp=laneOfPos(p.main)||null; }catch(e){}
+    if(!mp){
+      const cnt={}; let best=0;
+      for(const r of (parts||[])){ const res=r["결과"]; if(res!=="승리"&&res!=="패배")continue;
+        const ln=laneOfPos(r["포지션"]); if(!ln)continue; const n=(cnt[ln]=(cnt[ln]||0)+1); if(n>best){best=n;mp=ln;} }
+    }
+    if(mp) _MAIN_POS.set(nm,mp);
+  }
+}
+function _buildDiffExp(){   // ② 판마다 양 팀 참가자 평균 전투력(tierScore) 차이 → 로지스틱 기대 승률
+  _DIFF_EXP=new Map();
+  for(const [,g] of GAMES_ALL){
+    const sd={};
+    for(const r of (g.rows||[])){ const res=r["결과"]; if(res!=="승리"&&res!=="패배")continue;
+      const k=r["진영"]||"기타"; (sd[k]=sd[k]||[]).push(r); }
+    const ks=Object.keys(sd);
+    let pa=null,pb=null;
+    if(ks.length===2){
+      const mu=k=>{ let s=0,n=0; for(const r of sd[k]){ const t=tierScore(tierOf(r["소환사명"])); if(t!=null){s+=t;n++;} } return n?s/n:null; };
+      const a=mu(ks[0]), b=mu(ks[1]);
+      if(a!=null&&b!=null){ pa=1/(1+Math.exp(-(a-b)/DIFF_K)); pb=1-pa; }
+    }
+    for(const r of (g.rows||[])){ const k=r["진영"]||"기타";
+      _DIFF_EXP.set(r, ks.length===2?(k===ks[0]?pa:(k===ks[1]?pb:null)):null); }   // 상대 티어가 없는 판 = null(중립)
+  }
+  _DIFF_SEQ=DATA_SEQ;
+}
+function _ensureDiffExp(){ if(_DIFF_SEQ!==DATA_SEQ||!_DIFF_EXP.size) _buildDiffExp(); }
+/* ③ 솔랭 축은 '솔랭을 실제로 몇 판 뛰었는가'만큼만 — 줄어든 몫은 내전 지표로 자동 재분배된다(wsum 으로 나누므로). */
+function _assessTerms(z, rel){
+  const t=[], sr=(rel==null?1:rel);
+  if(z.solo!=null) t.push([W_SOLO*sr,z.solo]);
+  if(z.ai!=null) t.push([W_AI,z.ai]);
+  if(z.wr!=null) t.push([W_WR,z.wr]);
+  if(z.solowr!=null) t.push([W_SOLOWR*sr,z.solowr]);
+  if(z.mvp!=null) t.push([W_MVP,z.mvp]);
+  if(z.tr!=null) t.push([W_TROLL,-z.tr]);
+  return t;
+}
+function _mixPower(terms){ const ws=terms.reduce((a,b)=>a+b[0],0)||1; return terms.reduce((a,b)=>a+b[0]*b[1],0)/ws; }
+/* ⑥ 신뢰도 배지 — 판수·솔랭 판수·최근 활동일. '상'은 셋 다 넉넉할 때만, '하'는 하나라도 얇으면. */
+function tierRelOf(m, lastDay){
+  const soloG=(Number(m.soloW)||0)+(Number(m.soloL)||0);
+  const dms=_dayMsOf(lastDay);
+  const days=(dms==null||_TD_REF==null)?null:Math.max(0,Math.round((_TD_REF-dms)/86400000));
+  const strong = m.g>=REL_GOOD_G && soloG>=REL_GOOD_SOLO && days!=null && days<=REL_GOOD_DAYS;
+  const weak = m.g<REL_WEAK_G || soloG<REL_WEAK_SOLO || days==null || days>REL_WEAK_DAYS;
+  const grade = strong?"상":(weak?"하":"중");
+  const cls = grade==="상"?"r-hi":(grade==="중"?"r-mid":"r-lo");
+  const why=[`내전 ${m.g}판`, soloG?`솔랭 ${soloG}판`:"솔랭 기록 없음", days!=null?`최근 ${days}일 전 기록`:"최근 기록 없음"];
+  const whyWhy = grade==="상" ? "판수·솔랭·최근 활동이 모두 넉넉해요" : (grade==="중" ? "판수는 충분하지만 솔랭이나 최근 활동이 조금 얇아요" : "판수·솔랭·최근 활동 중 하나가 얇아 평가가 흔들릴 수 있어요");
+  return {grade, cls, games:m.g, solo:soloG, days, title:`평가 신뢰도 ${grade} — ${why.join(" · ")} · ${whyWhy}`};
+}
+function relBadgeHtml(name){
+  const a=ASSESSMENTS.get(name), r=a&&a.rel; if(!r) return "";
+  return `<span class="relb ${r.cls}" title="${escAttr(r.title)}">🛡 신뢰 ${r.grade}</span>`;
+}
 function evalGameSet(){
   const s=new Set();
   for(const [gid,g] of GAMES_ALL){   // 내부티어는 항상 전체 데이터(패치 필터 무관)
@@ -3297,17 +3399,26 @@ function evalGameSet(){
   }
   return s;
 }
-// 한 플레이어의 승률 / MVP율 / 역적율 / 평균 AI점수
+// 한 플레이어의 승률 / MVP율 / 역적율 / 평균 AI점수 — 🛡 2026-11-30: 시간 감쇠·부포지션 감쇠·난이도 보정을 얹었다.
+//   ⚠️ 판수(g·evalG)는 화면 표기와 문턱(TIER_MIN_GAMES·TIER_MIN_EVAL)에 그대로 쓰려고 '실제 판수'를 유지한다.
+//      가중치는 비율(승률·MVP율·역적율·AI평균)에만 적용 — 판수가 줄어 보이는 혼선을 막는다.
 function tierMetricsOf(name, evalGids){
   const parts=PLAYERS_ALL.get(name)||[];   // 내부티어는 항상 전체 데이터(패치 필터 무관)
-  let w=0,l=0,mvp=0,ace=0,troll=0,aiSum=0,aiN=0; const eg=new Set();
+  let w=0,l=0,mvp=0,ace=0,troll=0,aiSum=0,aiN=0,evalW=0;   // 가중 합
+  let g=0;                                                // 실제 승패 판수(문턱·표기용)
+  const eg=new Set();
+  let diffSum=0,diffW=0;                                  // ② Σ가중×(실제−기대승률)
   // 🔥 [2026-07-31] 내전 활약 점수 재료 — KDA·킬관여(솔랭은 쓰지 않는다)
   let kdaSum=0,kdaN=0,kpSum=0,kpN=0;
+  const mp=_MAIN_POS.get(name)||null;
   for(const r of parts){
-    if(r["결과"]==="승리")w++;else if(r["결과"]==="패배")l++;
-    const e=r["매치평가"]; if(e==="MVP")mvp++;else if(e==="ACE")ace++;else if(e==="역적")troll++;
-    const gid=r["게임ID"]; if(gid&&evalGids.has(gid))eg.add(gid);
-    const sv=parseFloat(r["점수"]); if(!isNaN(sv)){aiSum+=sv;aiN++;}
+    const res=r["결과"], isG=(res==="승리"||res==="패배");
+    const wgt=_rowWeight(r,mp);
+    if(isG){ g++; if(res==="승리")w+=wgt; else l+=wgt;
+      const exp=_DIFF_EXP.get(r); if(exp!=null){ diffSum+=wgt*((res==="승리"?1:0)-exp); diffW+=wgt; } }
+    const e=r["매치평가"]; if(e==="MVP")mvp+=wgt;else if(e==="ACE")ace+=wgt;else if(e==="역적")troll+=wgt;
+    const gid=r["게임ID"]; if(gid&&evalGids.has(gid)){ eg.add(gid); evalW+=wgt; }
+    const sv=parseFloat(r["점수"]); if(!isNaN(sv)){aiSum+=sv*wgt;aiN+=wgt;}
     const ko=parseKDA(r["KDA"]);
     if(ko){ kdaSum += (ko.d===0?(ko.k+ko.a):(ko.k+ko.a)/ko.d); kdaN++; }
     const mt=parseMetrics(r); if(mt&&mt.kp!=null){ kpSum+=mt.kp; kpN++; }
@@ -3321,15 +3432,21 @@ function tierMetricsOf(name, evalGids){
   // [v81.31 보류] 직전시즌 블렌드 중단 — 현재시즌 점수만 사용. 사유: desktop squad_analyzer.py의
   // 같은 지점 주석 참고(previousSeasonEndTier는 "종료값"이라 원래 취지인 "최고점"과 다르고,
   // 진짜 최고점 필드는 LP가 없고 솔로/자유랭크 큐 구분이 안 됨 — 2026-07-01 실측 확인).
-  const g=w+l, evalG=eg.size;
-  return {g,evalG,w,l,mvp,ace,troll,aiSum,aiN,
+  const evalG=eg.size, gW=w+l;
+  // ③ 솔랭 판수 신뢰도 — 이번 시즌을 몇 판 뛰었는가. 피크만 있고 현시즌 판수가 없으면 축소.
+  const _soloG=sr?((Number(sr.wins)||0)+(Number(sr.losses)||0)):0;
+  //   판수 기록이 아예 없으면(0) '모름'이라 절반(0.5)만 인정, 피크만 있으면 한 번 더 축소(0.6배).
+  const _soloBase=_soloG>0?Math.min(1,_soloG/SOLO_REL_GAMES):0.5;
+  const soloRel=(sr&&sr.score!=null)?_soloBase*(sr.cur!=null?1:SOLO_PEAK_ONLY):null;
+  return {g,evalG,evalW,w,l,mvp,ace,troll,aiSum,aiN,diffExp:diffW?diffSum/diffW:null,
     avgKda:kdaN?kdaSum/kdaN:null, avgKP:kpN?kpSum/kpN:null, kdaN, kpN,
-    wr:g?w/g*100:null,
-    mvpRate:evalG?(mvp+0.5*ace)/evalG*100:null,
-    trollRate:evalG?troll/evalG*100:null,
+    wr:gW?w/gW*100:null,
+    wrAdj:gW?((w+DIFF_GAIN*(diffW?diffSum/diffW:0)*gW)/gW*100):null,   // ② 난이도 보정 승률(표기용)
+    mvpRate:evalW?(mvp+0.5*ace)/evalW*100:null,
+    trollRate:evalW?troll/evalW*100:null,
     aceRate:l?ace/l*100:null,   // ACE획득률 = ACE ÷ 패배수(진 판에서만 %)
     avgAI:aiN?aiSum/aiN:null,
-    soloScore:sr?sr.score:null, soloWR:sr?sr.wr:null, soloW:sr?sr.wins:0, soloL:sr?sr.losses:0,
+    soloScore:sr?sr.score:null, soloWR:sr?sr.wr:null, soloW:sr?sr.wins:0, soloL:sr?sr.losses:0, soloRel,
     // 🏅 표시 전용 — 현시즌 점수·'다이아 2 30LP' 라벨(시트 티어·LP 우선). 현시즌 없으면(피크만) null
     soloCur:(sr&&sr.cur!=null)?sr.cur:null,
     soloTxt:(sr&&sr.cur!=null)?(soloTierText(sr.tier,sr.lp)||soloScoreText(sr.cur)):null};
@@ -3345,27 +3462,50 @@ function ghostCutoff(){ return _cutBehind(GHOST_DAYS); }   // 이 날짜보다 �
 // 전체 평가 1회 산출 → ASSESSMENTS(name→평가), TIER_AVG 채움
 function computeAssessments(){
   TIER_EVAL_GIDS=evalGameSet();
+  // 🛡 [2026-11-30] 6종 개편의 재료를 먼저 준비 — 기준일(데이터 마지막 기록일)·주 포지션·판별 기대승률.
+  _TD_REF=_dayMsOf(dataLastDay()); _TD_AGE=new Map();
+  _computeMainPos();
+  _ensureDiffExp();
   // 👻 [2026-08-18 사장님 지시] 동티어 평균에서 90일 무기록(유령)을 제외 — 티어표(CLAN_TIERS)는 그대로 두고
   //   통계 분모에서만 뺀다. 기준일은 '오늘'이 아니라 데이터의 마지막 기록일(수집이 며칠 멈춰도 전원 유령화 방지).
   //   유령 본인의 카드·평가는 계속 나온다 — 활동 중인 동티어와 비교될 뿐이다.
   const _lastOf=lastGameDate, _gcut=ghostCutoff();   // 💘 [2026-10-18] 이상형월드컵 후보 명단도 같은 유령 기준을 쓰도록 함수로 뺐다(계산은 그대로)
   const members=[];
   for(const [name] of PLAYERS_ALL){ const t=tierOf(name); if(!t)continue;
-    members.push({name,t,m:tierMetricsOf(name,TIER_EVAL_GIDS),act:_lastOf(PLAYERS_ALL.get(name))>=_gcut}); }   // 전체 데이터 기준
+    const _last=_lastOf(PLAYERS_ALL.get(name));
+    members.push({name,t,last:_last,m:tierMetricsOf(name,TIER_EVAL_GIDS),act:_last>=_gcut}); }   // 전체 데이터 기준
   const elig=members.filter(x=>x.m.g>=TIER_MIN_GAMES&&x.act&&!isDeparted(x.name));   // 👥 탈퇴자 분모 제외 — [2026-09-17] 대표닉 한 개(tnorm(x.name))만 보던 것을 isDeparted(현재닉·과거닉·별칭)로. 대표닉 문자열은 탭(협곡/칼바람)마다 달라 같은 사람을 다르게 판정했고, 닉변 뒤 탈퇴한 사람은 놓쳤다. 분석기 _sibgui_excluded·툴링과 같은 규칙
+  // ④ 포지션 정규화 — 주포지션별 평균을 기준선으로 빼고 전체 평균을 더한다(서폿 AI가 낮은 식의 편향 완화).
+  //   표본이 얇은 포지션(POS_MIN_PLAYERS 미만)은 전체 평균 폴백 = 보정 없음.
+  const _posMs={};
+  for(const x of elig){ const p=_MAIN_POS.get(x.name)||""; if(p)(_posMs[p]=_posMs[p]||[]).push(x.m); }
+  const _posBase={};
+  for(const p in _posMs){ const ms=_posMs[p]; if(ms.length<POS_MIN_PLAYERS) continue;
+    const b={ai:_amean(ms.map(m=>m.avgAI)), mvp:_amean(ms.filter(m=>m.evalG>=TIER_MIN_EVAL).map(m=>m.mvpRate)), tr:_amean(ms.filter(m=>m.evalG>=TIER_MIN_EVAL).map(m=>m.trollRate))};
+    if(b.ai!=null||b.mvp!=null) _posBase[p]=b;
+  }
+  const _gAIraw=_amean(elig.map(x=>x.m.avgAI)), _gMVPraw=_amean(elig.filter(x=>x.m.evalG>=TIER_MIN_EVAL).map(x=>x.m.mvpRate)), _gTRraw=_amean(elig.filter(x=>x.m.evalG>=TIER_MIN_EVAL).map(x=>x.m.trollRate));
+  for(const x of members){
+    const m=x.m, b=_posBase[_MAIN_POS.get(x.name)||""]||null;
+    const adj=(v,key,ref)=>(v!=null&&b&&b[key]!=null&&ref!=null)?(v-b[key]+ref):v;
+    m.aiAdj=adj(m.avgAI,"ai",_gAIraw); m.mvpAdj=adj(m.mvpRate,"mvp",_gMVPraw); m.trAdj=adj(m.trollRate,"tr",_gTRraw);
+  }
   const g_wr=_amean(elig.map(x=>x.m.wr))??50;
-  const g_ai=_amean(elig.filter(x=>x.m.avgAI!=null).map(x=>x.m.avgAI))??0;
-  const g_mvp=_amean(elig.filter(x=>x.m.evalG>=TIER_MIN_EVAL).map(x=>x.m.mvpRate))??10;
-  const g_tr=_amean(elig.filter(x=>x.m.evalG>=TIER_MIN_EVAL).map(x=>x.m.trollRate))??10;
+  const g_ai=_amean(elig.filter(x=>x.m.aiAdj!=null).map(x=>x.m.aiAdj))??0;
+  const g_mvp=_amean(elig.filter(x=>x.m.evalG>=TIER_MIN_EVAL).map(x=>x.m.mvpAdj))??10;
+  const g_tr=_amean(elig.filter(x=>x.m.evalG>=TIER_MIN_EVAL).map(x=>x.m.trAdj))??10;
   const g_solowr=_amean(elig.filter(x=>x.m.soloWR!=null).map(x=>x.m.soloWR))??50;
   const shrunk=m=>{
-    const wr=(m.w+SHRINK_WR*(g_wr/100))/(m.g+SHRINK_WR)*100;
+    const gW=m.w+m.l;
+    // ② 난이도 보정 — 기대승률 대비 초과 성과를 승수로 환산해 승률 축에 얹는다(열세 매치 승리 +, 우세 매치 패배 −)
+    const adjW=gW?(m.w+DIFF_GAIN*(m.diffExp||0)*gW):0;
+    const wr=(adjW+SHRINK_WR*(g_wr/100))/(gW+SHRINK_WR)*100;
     const ai=m.aiN>0?((m.aiSum+SHRINK_AI*g_ai)/(m.aiN+SHRINK_AI)):null;
     let mvp=null,tr=null;
-    if(m.evalG>=TIER_MIN_EVAL){ mvp=((m.mvp+0.5*m.ace)+SHRINK_EVAL*(g_mvp/100))/(m.evalG+SHRINK_EVAL)*100; tr=(m.troll+SHRINK_EVAL*(g_tr/100))/(m.evalG+SHRINK_EVAL)*100; }
+    if(m.evalG>=TIER_MIN_EVAL){ mvp=((m.mvp+0.5*m.ace)+SHRINK_EVAL*(g_mvp/100))/((m.evalW||0)+SHRINK_EVAL)*100; tr=(m.troll+SHRINK_EVAL*(g_tr/100))/((m.evalW||0)+SHRINK_EVAL)*100; }
     const solo=m.soloScore;
     const solowr=m.soloWR!=null?((m.soloW+SHRINK_SOLOWR*(g_solowr/100))/(m.soloW+m.soloL+SHRINK_SOLOWR)*100):null;
-    return {wr,ai,mvp,tr,solo,solowr};
+    return {wr,ai,mvp,tr,solo,solowr,wrAdj:gW?adjW/gW*100:null};
   };
   // ⚠️ [2026-08-19 사장님 제보 '아무것도 안 나옴'] sh는 '카드가 나올 모든 인원'에 계산해야 한다 —
   //   elig에서 빠진 인원(유령·디스코드 탈퇴자)도 아래 z 루프는 도니, elig에만 계산하면 sh=undefined로
@@ -3380,7 +3520,7 @@ function computeAssessments(){
   ASSESSMENTS=new Map();
   for(const x of members){
     const {name,t,m}=x;
-    if(m.g<TIER_MIN_GAMES){ASSESSMENTS.set(name,{tier:t,label:"표본부족",cls:"a-na",games:m.g,detail:null});continue;}
+    if(m.g<TIER_MIN_GAMES){ASSESSMENTS.set(name,{tier:t,label:"표본부족",cls:"a-na",games:m.g,rel:tierRelOf(m,x.last),detail:null});continue;}
     const peers=(byTier[t]||[]).filter(p=>p!==x), sMe=x.sh;
     const z=(metric,gkey)=>{
       const me=sMe&&sMe[metric]; if(me==null)return null;   // 방어: sh 미계산 인원은 지표 생략(전면 장애 금지)
@@ -3390,11 +3530,8 @@ function computeAssessments(){
       return (me-mu)/sd;
     };
     const zwr=z("wr","wr"),zai=z("ai","ai"),zmvp=z("mvp","mvp"),ztr=z("tr","tr"),zsolo=z("solo","solo"),zsolowr=z("solowr","solowr");
-    const terms=[];
-    if(zsolo!=null)terms.push([W_SOLO,zsolo]);    // 솔랭 점수(객관 외부 실력)=최대 가중
-    if(zai!=null)terms.push([W_AI,zai]); if(zwr!=null)terms.push([W_WR,zwr]);
-    if(zsolowr!=null)terms.push([W_SOLOWR,zsolowr]);
-    if(zmvp!=null)terms.push([W_MVP,zmvp]); if(ztr!=null)terms.push([W_TROLL,-ztr]);
+    // ③ 솔랭 축은 솔랭 판수 신뢰도(m.soloRel)만큼만 — 줄어든 몫은 wsum 정규화로 내전 지표가 가져간다.
+    const terms=_assessTerms({solo:zsolo,ai:zai,wr:zwr,solowr:zsolowr,mvp:zmvp,tr:ztr}, m.soloRel);
     const wsum=terms.reduce((a,b)=>a+b[0],0)||1;
     const composite=terms.reduce((a,b)=>a+b[0]*b[1],0)/wsum;
     let label="적절",cls="a-ok";
@@ -3405,9 +3542,10 @@ function computeAssessments(){
     else if(composite<=-ASSESS_Z){label="고평가";cls="a-over";}
     const avg=TIER_AVG[t]||{};
     const r1=v=>v!=null?Math.round(v):null, r2=v=>v!=null?Math.round(v*10)/10:null;
-    ASSESSMENTS.set(name,{tier:t,label,cls,games:m.g,detail:{
-      wr:r1(m.wr),wrAvg:r1(avg.wr), ai:r2(m.avgAI),aiAvg:r2(avg.ai),
-      mvp:r1(m.mvpRate),mvpAvg:r1(avg.mvp), troll:r1(m.trollRate),trollAvg:r1(avg.troll), ace:r1(m.aceRate),
+    ASSESSMENTS.set(name,{tier:t,label,cls,games:m.g,rel:tierRelOf(m,x.last),soloRel:(m.soloRel==null?null:Math.round(m.soloRel*100)/100),detail:{
+      wr:r1(m.wr),wrAvg:r1(avg.wr),wrAdj:r1(sMe&&sMe.wrAdj),wrDiff:r1(m.diffExp!=null?m.diffExp*100:null),
+      ai:r2(m.aiAdj),aiRaw:r2(m.avgAI),aiAvg:r2(avg.ai),
+      mvp:r1(m.mvpAdj),mvpRaw:r1(m.mvpRate),mvpAvg:r1(avg.mvp), troll:r1(m.trAdj),trollRaw:r1(m.trollRate),trollAvg:r1(avg.troll), ace:r1(m.aceRate),
       solo:r1(m.soloScore),soloAvg:r1(avg.solo),soloWR:r1(m.soloWR),
       soloCur:r1(m.soloCur),soloCurAvg:avg.soloCur!=null?Math.floor(avg.soloCur):null,soloTxt:m.soloTxt,   // 🏅 표시 전용(평균은 내림 — soloScoreText 와 같은 눈)
       score:Math.round(composite*100)/100}});
@@ -3432,15 +3570,10 @@ function computeAssessments(){
   //   유령 방지는 elig의 act(90일 무기록 제외)가 이미 담당하므로 중복 게이트를 걷어낸다.
   const _MIN_RECENT=(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT!=="rift")?0:5;
   const _powered=elig.filter(x=>x.sh.solo!=null&&(_recent.get(x.name)||0)>=_MIN_RECENT).map(x=>{
-    const sh=x.sh, tm=[];
-    const zs=_zG(sh,"solo"); if(zs!=null)tm.push([W_SOLO,zs]);
-    const za=_zG(sh,"ai"); if(za!=null)tm.push([W_AI,za]);
-    const zw=_zG(sh,"wr"); if(zw!=null)tm.push([W_WR,zw]);
-    const zsw=_zG(sh,"solowr"); if(zsw!=null)tm.push([W_SOLOWR,zsw]);
-    const zm=_zG(sh,"mvp"); if(zm!=null)tm.push([W_MVP,zm]);
-    const zt=_zG(sh,"tr"); if(zt!=null)tm.push([W_TROLL,-zt]);
-    const ws=tm.reduce((a,b)=>a+b[0],0)||1;
-    return {name:x.name, power:tm.reduce((a,b)=>a+b[0]*b[1],0)/ws, solo:(x.sh.solo??-1e9)};
+    const sh=x.sh;
+    // ③ 솔랭 판수 신뢰도까지 같은 눈금으로 — 평가(라벨)와 십이귀월 파워랭킹이 서로 다른 가중치를 쓰지 않게.
+    const tm=_assessTerms({solo:_zG(sh,"solo"),ai:_zG(sh,"ai"),wr:_zG(sh,"wr"),solowr:_zG(sh,"solowr"),mvp:_zG(sh,"mvp"),tr:_zG(sh,"tr")}, x.m.soloRel);
+    return {name:x.name, power:_mixPower(tm), solo:(x.sh.solo??-1e9)};
   });
   _powered.sort((a,b)=> (b.power-a.power) || (b.solo-a.solo) || (a.name<b.name?-1:a.name>b.name?1:0));   // 동점 시 솔랭↑, 그래도 같으면 이름순(웹·앱 일관)
   // [2026-07-21 사장님 지시] 서부/동부 리그 분할 — 내부티어 0·1티어=서부 십이귀월, 2·3티어=동부 십이귀월 (각 상현6+하현6 = 총 24인)
@@ -3529,15 +3662,9 @@ function computeAssessments(){
   // elig 전원(솔랭 없으면 그 항 빼고 재정규화)을 전체평균 z로 절대 파워랭킹 → 실제 티어 분포와 동일한 칸 수에 성적순 재배치.
   // (전체를 한 통에 넣되 '슬롯 수'를 실제 분포에 맞춰, 상위티어=전원저평가 식 붕괴를 방지 = 사장님 '전체 한 그룹' 관점을 안전하게 구현)
   const _powerAll=elig.map(x=>{
-    const sh=x.sh, tm=[];
-    const zs=_zG(sh,"solo"); if(zs!=null)tm.push([W_SOLO,zs]);
-    const za=_zG(sh,"ai");   if(za!=null)tm.push([W_AI,za]);
-    const zw=_zG(sh,"wr");   if(zw!=null)tm.push([W_WR,zw]);
-    const zsw=_zG(sh,"solowr");if(zsw!=null)tm.push([W_SOLOWR,zsw]);
-    const zm=_zG(sh,"mvp");  if(zm!=null)tm.push([W_MVP,zm]);
-    const zt=_zG(sh,"tr");   if(zt!=null)tm.push([W_TROLL,-zt]);
-    const ws=tm.reduce((a,b)=>a+b[0],0)||1;
-    return {name:x.name, t:x.t, power:tm.reduce((a,b)=>a+b[0]*b[1],0)/ws};
+    const sh=x.sh;
+    const tm=_assessTerms({solo:_zG(sh,"solo"),ai:_zG(sh,"ai"),wr:_zG(sh,"wr"),solowr:_zG(sh,"solowr"),mvp:_zG(sh,"mvp"),tr:_zG(sh,"tr")}, x.m.soloRel);
+    return {name:x.name, t:x.t, power:_mixPower(tm)};
   });
   _powerAll.sort((a,b)=> (b.power-a.power) || (a.name<b.name?-1:a.name>b.name?1:0));
   // 🧭 [2026-11-27] 티어별 평균 power — 경계선 밀림(±2등급)인데 실력 차이는 작은 경우를 가려낸다
@@ -3548,6 +3675,20 @@ function computeAssessments(){
   const _torder=[..._TORD.filter(t=>byTier[t]), ...Object.keys(byTier).filter(t=>!_TORD.includes(t))];
   const _slots=[]; for(const t of _torder){ for(let i=0;i<byTier[t].length;i++)_slots.push(t); }   // 실제 티어 분포 = 슬롯(길이 = elig 인원)
   const _tIdx=t=>{ const i=_TORD.indexOf(t); return i<0?99:i; };
+  /* 🧭 [2026-11-30 ⑤ 사장님 「제로섬 슬롯 재배치 왜곡 완화」] 슬롯은 '성적 순서'만 알고 티어 경계가 얼마나 벌어졌는지는 모른다.
+     그래서 아래 티어가 통째로 올라오면 위 티어 사람들이 한두 칸씩 밀려 '억울한 고평가'로 굳었다.
+     → 등급 한 칸에 해당하는 power 간격(STEP, 티어별 평균의 인접 차이 중앙값)으로 '자기 티어 평균에서 벗어난 거리(pdev)'를
+       등급으로 환산하고, 슬롯이 밀어낸 등급차(di)는 그만큼(여유 0.5등급 = 경계선 자리 밀림)까지만 인정한다.
+       자기 티어 평균 근처에 있는 사람은 아무리 멀리 밀렸어도 '적절' — 실력이 티어보다 확실히 위/아래일 때만 저/고평가.
+     표에 보이는 '추정 티어'(슬롯 자리)와 클랜 상위 %는 예전 그대로다. */
+  const _powStep=(function(){
+    const pts=[];
+    for(const t of _torder){ const mu=_tierPowMu[t]; if(mu!=null) pts.push([_tIdx(t),mu]); }
+    pts.sort((a,b)=>a[0]-b[0]);
+    const gp=[]; for(let i=1;i<pts.length;i++) gp.push(Math.abs(pts[i][1]-pts[i-1][1]));
+    const pos=gp.filter(g=>g>1e-6).sort((a,b)=>a-b);
+    return pos.length?Math.max(0.05,pos[Math.floor(pos.length/2)]):0.25;   // 티어 평균이 하나뿐이면 sd 대용 0.25
+  })();
   const _N=_powerAll.length||1;
   _powerAll.forEach((p,i)=>{
     const a=ASSESSMENTS.get(p.name); if(!a||!a.detail)return;   // 표본부족(10판↓)은 그대로 '표본부족'
@@ -3555,9 +3696,10 @@ function computeAssessments(){
     a.implTier=impl;
     a.implPct=Math.max(1,Math.round((i+1)/_N*100));   // 상위 X%
     a.power=p.power;
-    const di=_tIdx(a.tier)-_tIdx(impl);   // >0 = 추정이 더 높은 티어(실력이 티어보다 위=저평가), <0 = 과대배치(고평가)
+    const _ti=_tIdx(a.tier);
+    const di=_ti-_tIdx(impl);   // >0 = 추정이 더 높은 티어(실력이 티어보다 위=저평가), <0 = 과대배치(고평가)
     a.implRel=di>0?"up":di<0?"down":"eq";
-    a.implGap=Math.abs(di);
+    a.implGap=Math.abs(di);     // 표에 보이는 '밀린 등급 수'(슬롯 자리 기준)
     // ★ 평가 로직 = 클랜 전체 기준 재배치로 재정의(단일 라벨). ±1등급(≈0.5티어) 이내는 적절, 2등급↑ 벌어질 때만 저/고평가.
     // [2026-08-07 사장님 지시] 4등급(≈2티어) 이상 어긋나면 단순 저/고평가를 넘어 '긴급픽스요망'
     //   — 방향(저평가=승격 시급 ↑ / 고평가=강등 시급 ↓)까지 라벨에 병기해 구분한다.
@@ -3566,7 +3708,13 @@ function computeAssessments(){
     const _tmu=_tierPowMu[a.tier];
     const _pdev=(_tmu==null)?null:Math.abs(p.power-_tmu);
     a.powerDev=_pdev!=null?Math.round(_pdev*100)/100:null;   // 카드·디버그용
-    const _r=tierAssessLabel(di,_pdev);
+    a.powDevRaw=_pdev;   // 반올림 전 값(시험용)
+    // ⑤ pdev 가 설명하는 만큼만 재배치로 인정 — 자기 티어 평균에서 1등급어치(STEP) 벗어날 때마다 1등급, 여유 0.5등급.
+    const _allow=(_pdev==null||_ti>90)?99:(_pdev/_powStep)+PDEV_GRACE;
+    const diEff=(_pdev==null)?di:Math.sign(di)*Math.min(Math.abs(di),_allow);
+    a.diEff=diEff;             // 판정에 실제로 쓴 등급차(디버그·시험용)
+    a.powStep=_powStep;        // 등급 한 칸 = power 몇 점인지(디버그·시험용)
+    const _r=tierAssessLabel(diEff,_pdev);
     a.urgent=!!_r.urgent;
     a.label=_r.label;
     a.cls=_r.cls;
@@ -10459,9 +10607,11 @@ function playerCardHtml(name){
         mentalLabel(mt.score), mt.score>=65?'cmp-good':(mt.score<=35?'cmp-bad':'')); }
     if(d){
       // 이 칸은 패치 필터와 무관한 전체 통산(내부티어 산출과 같은 기준) — 위쪽 전적과 값이 달라 헷갈린다는 제보.
-      cells+=box('승률 <span style="font-size:var(--fs-2xs);opacity:.7">통산</span>',`${d.wr}%`,`동티어 ${d.wrAvg}%`,cmpCls(d.wr,d.wrAvg,1));
+      cells+=box('승률 <span style="font-size:var(--fs-2xs);opacity:.7">통산</span>',`${d.wr}%`,`동티어 ${d.wrAvg}%`,cmpCls(d.wr,d.wrAvg,1),
+        (d.wrAdj!=null&&d.wr!=null)?`최근 판에 무게를 더하고(반감기 ${TD_HALF_LIFE}일) 그 판 난이도까지 보정한 승률은 ${d.wrAdj}%예요 (난이도 초과성과 ${d.wrDiff>0?'+':''}${d.wrDiff}%p). 판정에는 이 값을 씁니다.`:'');
       if(d.solo!=null){ const sp=soloCellParts(a.name,d,cmpCls,'opacity:.6;font-size:var(--fs-sm)'); cells+=box('🏅솔랭',sp.v,sp.ref,sp.cls,sp.tip); }   // 🏅 점수 대신 실제 티어
-      if(d.ai!=null) cells+=box('AI점수',d.ai,`동티어 ${d.aiAvg}`,cmpCls(d.ai,d.aiAvg,1));
+      if(d.ai!=null) cells+=box('AI점수',d.ai,`동티어 ${d.aiAvg}`,cmpCls(d.ai,d.aiAvg,1),
+        `주 포지션 평균 대비로 보정한 값이에요${d.aiRaw!=null?` (보정 전 ${d.aiRaw})`:''} — 서폿·정글처럼 포지션마다 점수 눈금이 다른 것을 맞췄습니다.`);
       if(d.mvp!=null) cells+=box('MVP율',`${d.mvp}%`,`동티어 ${d.mvpAvg}%`,cmpCls(d.mvp,d.mvpAvg,1));
       if(d.troll!=null) cells+=box('역적율',`${d.troll}%`,`동티어 ${d.trollAvg}%`,cmpCls(d.troll,d.trollAvg,0));
       if(d.ace!=null) cells+=box('ACE율',`${d.ace}%`,'패배 중');
@@ -10504,7 +10654,7 @@ function playerCardHtml(name){
             ${hasEval?`<span class="assess ${a.cls}">${a.urgent?"🚨 ":""}${a.label}</span>`:''}
           </div>
           <div class="tbm-sub">
-            ${titleBadge(a.title)}${kisatsuChip(a.name)}
+            ${titleBadge(a.title)}${kisatsuChip(a.name)}${relBadgeHtml(a.name)}
             ${posDeclLabel(a.name)?`<span style="background:#20304a;color:#8fd0ff;font-size:var(--fs-xs);font-weight:700;padding:2px 8px;border-radius:8px">${esc(posDeclLabel(a.name))}</span>`:''}
             ${a.implPct!=null?`<b style="color:#ffd24a;font-size:13px">🎯 클랜 상위 ${a.implPct}%</b>`:''}
           </div>
@@ -10587,6 +10737,9 @@ function renderTiers(){
   for(const [name,a] of ASSESSMENTS){ if(isDeparted(name)){ cDep++; continue; } (byTier[a.tier]||(byTier[a.tier]=[])).push(Object.assign({name},a)); }
   let cU=0,cOk=0,cOv=0,cNa=0,cDorm=0;
   let cUr=0;
+  let cRelHi=0,cRelMid=0,cRelLo=0;   // 🛡 ⑥ 신뢰도 배지 분포(탈퇴자 제외)
+  for(const [name,a] of ASSESSMENTS){ if(isDeparted(name)||!a.rel||a.label==='표본부족') continue;
+    if(a.rel.grade==='상')cRelHi++; else if(a.rel.grade==='중')cRelMid++; else cRelLo++; }
   for(const [name,a] of ASSESSMENTS){ if(isDeparted(name)) continue;
     if(String(a.label||'').startsWith('긴급픽스요망'))cUr++; else if(a.label==='저평가')cU++; else if(a.label==='적절')cOk++; else if(a.label==='고평가')cOv++; else if(a.label==='휴면')cDorm++; else cNa++; }
 
@@ -10598,9 +10751,13 @@ function renderTiers(){
       const on = PCARD===a.name;
       const chip = a.label && a.label!=='표본부족'
         ? `<span class="tb-tag ${a.cls}">${a.label}</span>` : '';
+      // 🛡 ⑥ 신뢰도 배지 — 한 글자(상/중/하)로 좁게. 마우스를 올리면 근거(판수·솔랭·최근 활동일)가 뜬다.
+      const rel = (a.rel&&a.label!=='표본부족')
+        ? `<span class="tb-rel ${a.rel.cls}" title="${escAttr(a.rel.title)}">${a.rel.grade}</span>` : '';
+      const relTip = a.rel?` 신뢰도 ${a.rel.grade}`:'';
       return `<button class="tb-name${on?' on':''}" onclick="openPlayerCard(${JSON.stringify(a.name).replace(/"/g,'&quot;')})"
-        title="${escAttr(a.name)} — 눌러서 세부 지표 보기">
-        <span class="tb-nm">${esc(shortName(a.name))}</span>${chip}</button>`;
+        title="${escAttr(a.name)} — 눌러서 세부 지표 보기${relTip}">
+        <span class="tb-nm">${esc(shortName(a.name))}</span>${rel}${chip}</button>`;
     }).join("");
     return `<div class="tb-col ${cls}">
       <div class="tb-sub">${SUBLABEL[t.slice(1)]||'&nbsp;'}<span class="tb-cnt">${arr.length}</span></div>
@@ -10635,6 +10792,7 @@ function renderTiers(){
         <span><span class="assess a-over">고평가</span> <span class="muted">티어보다 아래 · ${cOv}명</span></span>
         <span class="muted">표본부족 ${cNa}명</span>
         <span class="muted">😴 휴면 <b>${cDorm}명</b> <span style="opacity:.8">(최근 90일 무기록 — 평가 보류)</span></span>
+        <span class="muted">🛡 신뢰 <b style="color:#5fd39a">상 ${cRelHi}명</b> · <b style="color:#ffd24a">중 ${cRelMid}명</b> · <b>하 ${cRelLo}명</b></span>
       </div>
       ${boards}
       <div style="font-size:13px;margin:14px 0 6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span class="sanghyun">🗡 상현</span><span class="haha">🌙 하현</span><span class="muted">= 솔로랭크·AI·내전성적 종합 파워랭킹 (십이귀월 — <b style="color:#ffd24a">서부(0·1티어) 12인 + 동부(2·3티어) 12인 = 총 24인</b>, 리그별 상현 1~6·하현 7~12, 솔랭 보유+10판↑+최근 30일 5판↑ 대상)</span></div>
@@ -10642,6 +10800,8 @@ function renderTiers(){
       <div class="muted" style="font-size:12px;margin-top:14px;line-height:1.6">
         ※ 평가 방식: <b>클랜원 전체</b>를 종합 실력(🏅솔랭·AI·승률·솔랭승률·MVP율·역적율을 베이지안 보정 후 전체평균 z점수 가중합)으로 <b>한 줄로 세운 뒤</b>, 실제 내부티어 분포와 <b>같은 칸 수</b>에 성적순으로 재배치합니다. 재배치된 <b>추정 티어</b>가 현재 티어보다 <b style="color:#5b8cff">2등급↑ 위면 저평가(승격 후보)</b>, <b style="color:#e84057">2등급↑ 아래면 고평가</b>, <b>±1등급(약 0.5티어) 이내면 적절</b>. 다만 2등급 이상 벌어져도 <b>현재 티어 평균 실력(power)과의 차이가 작으면(0.25 미만)</b> 단순 자리 밀림으로 보고 적절로 둡니다. <b style="color:#ffd24a">긴급픽스요망</b>은 2티어(4등급) 이상 어긋나면서 실력 차이도 확실한(0.45 이상) 경우만. <b style="color:#ffd24a">🎯 클랜 상위 X%</b> = 클랜 전체에서의 종합 실력 순위. 평가엔 10판 이상 필요.<br>
         <span style="opacity:.75">· 각 지표 뒤 <b>(동티어)</b>는 <b>같은 내부티어</b> 동료들의 평균(참고용) — 판정 자체는 위의 클랜 전체 기준입니다.</span><br>
+        <span style="opacity:.75">· 🛡 <b>신뢰도 배지(상/중/하)</b> = 내전 판수(${REL_GOOD_G}판↑)·솔랭 판수(${REL_GOOD_SOLO}판↑)·최근 활동일(${REL_GOOD_DAYS}일 이내)이 모두 넉넉하면 <b style="color:#5fd39a">상</b>, 하나라도 얇으면(내전 ${REL_WEAK_G}판 미만·솔랭 ${REL_WEAK_SOLO}판 미만·${REL_WEAK_DAYS}일↑ 무기록) <b>하</b>. 배지에 마우스를 올리면 근거가 뜹니다.</span><br>
+        <span style="opacity:.75">· 🛡 <b>최근 폼 우대(시간 감쇠)</b> = 판마다 나이에 따라 무게를 둡니다(반감기 ${TD_HALF_LIFE}일, 오래된 판도 최소 ${Math.round(TD_MIN_W*100)}%는 반영). <b>내전 난이도 보정</b> = 그 판 양 팀 평균 티어로 기대 승률을 구해, 열세에서 이긴 판은 더 세고 우세에서 진 판은 더 깎습니다. <b>솔랭 판수 신뢰도</b> = 솔랭을 ${SOLO_REL_GAMES}판 미만 뛰었으면 솔랭 비중을 그만큼 줄이고 내전 지표로 넘깁니다. <b>부포지션 감쇠</b> = 주 포지션이 아닌 판은 절반 무게, AI·MVP·역적율은 같은 포지션 평균 대비로 보정합니다. 판수 표기는 실제 판수 그대로예요.</span><br>
         <span style="color:#39c7d6">ℹ MVP율 = (MVP + <b>ACE</b>×0.5) / 평가판</span> — 진 팀에서 제일 잘한 <b style="color:#39c7d6">ACE</b>도 MVP의 절반 비중으로 긍정 반영됩니다.<br>
         <span style="opacity:.75">· 🏅솔랭 = 카드에는 <b>현시즌 실제 티어</b>(예: 다이아 2 30LP)로 보여 주고, 평가 계산에는 <b>현시즌 점수와 최근 3시즌 최고 점수의 평균</b>을 씁니다(최고 기록이 없으면 연결된 계정의 최고 기록, 그것도 없으면 시트에 남은 최근 시즌 점수) — 과거 시즌은 op.gg 기준(시즌 종료 시점 티어).</span><br>
         <span style="opacity:.75">· 😴 <b>휴면</b> = 최근 90일 내전 기록이 없어 평가를 보류한 인원(티어 자리는 그대로 두고, 동티어 평균에서도 제외).</span>
@@ -14457,7 +14617,7 @@ function renderPlayer(name){
       if(more>0) fold=`<div style="text-align:center;margin-top:8px"><button class="ghost cmp-morebtn" data-more="칸 ${more}개 더 보기 ▼" onclick="togglePcmp(this)">칸 ${more}개 더 보기 ▼</button></div>`;
     }
     return `<div class="cmpbox${_ph?' cmp-fold':''}" style="margin-top:9px">
-      <div class="cmpbox-h">${head}${sub?`<span class="muted" style="font-size:12px;font-weight:400">${sub}</span>`:''}</div>
+      <div class="cmpbox-h">${head}${relBadgeHtml(name)}${sub?`<span class="muted" style="font-size:12px;font-weight:400">${sub}</span>`:''}</div>
       ${note}<div class="cmpgrid">${it.join("")}</div>${fold}</div>`;
   })();
 
@@ -14619,7 +14779,7 @@ function renderPlayer(name){
         <div class="profmain" style="flex:1">
           ${(()=>{const _pi=profIconHtml(name); return _pi?`<div class="pidrow">${_pi}<div class="pidtxt">`:"";})()}
           <div class="pname"><button id="favbtn" class="favbtn${isFav(name)?' on':''}" title="${isFav(name)?'즐겨찾기 해제':'즐겨찾기 추가'}" onclick="toggleFav(${JSON.stringify(name).replace(/"/g,'&quot;')})">${isFav(name)?'★':'☆'}</button>${esc(shortName(name))} <span class="ptag">${esc(tagOf(name))}</span></div>${departedNote(name)}
-          ${(()=>{ const _st=(tierBadge(name)+departedChip(name)+nightOwlChip(name)+asmtChip+kisatsuChip(name)+(posDeclLabel(name)?'<span class="pc-pos">'+esc(posDeclLabel(name))+'</span>':'')).trim(); return _st?`<div class="pchips pc-st">${_st}</div>`:''; })()}
+          ${(()=>{ const _st=(tierBadge(name)+departedChip(name)+nightOwlChip(name)+asmtChip+relBadgeHtml(name)+kisatsuChip(name)+(posDeclLabel(name)?'<span class="pc-pos">'+esc(posDeclLabel(name))+'</span>':'')).trim(); return _st?`<div class="pchips pc-st">${_st}</div>`:''; })()}
           ${(()=>{ const _tt=String(_titleChip||'').trim(); return _tt?`<div class="pchips pc-tt" id="pcTitles">${_tt}</div><button type="button" class="pc-more" id="pcMore" hidden onclick="pchipsToggle()"></button>`:''; })()}
           ${(()=>{ const _gt=gachaTitleHtml(name); return _gt?`<div class="pchips pc-gt">${_gt}</div>`:''; })()}
           ${(()=>{const pk=peakLabel(name);return pk?`<div class="pchips pc-pk"><span class="peakbadge pk-${pk.cls}" title="최근 3시즌 솔로랭크 최고 기록 (fow.lol)">🏆 3시즌 최고 <b>${esc(pk.txt)}</b>${pk.season?` <span style="opacity:.6;font-weight:600">${esc(pk.season)}</span>`:''}</span></div>`:'';})()}
@@ -15945,7 +16105,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611301309";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611301355";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
