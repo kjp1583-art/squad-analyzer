@@ -2573,40 +2573,48 @@ window.SGG_DC_BOOT=(function(){
      · keys: bot.py 의 GACHA_BORDERS / GACHA_TITLES 와 같아야 한다(테두리 클래스 = .gb-<key 뒤>)
      · 움직임은 전부 prefers-reduced-motion 에서 멈춘다(멀미·배터리) */
   /* 상단 액션 줄 — 뒤로 / 🎰 뽑기 / 링크 복사 */
-  .bract{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
-  .gbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,205,90,.75);border-radius:10px;
+  /* 한 줄 고정(flex-wrap:nowrap) — wrap 이면 이 상자의 최대폭이 '가장 넓은 버튼' 하나로 잡혀 버튼이 두 줄로 갈라진다 */
+  .bract{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-left:auto;flex:none}
+  /* 버튼 두 개가 서로 밀어내며 글자가 세로로 쪼개지지 않게 — 자식은 줄지도 늘지도 않는다 */
+  .bract>*{flex:none}
+  .bract .backbtn,.bract .gcta{white-space:nowrap}
+  .gcta{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,205,90,.75);border-radius:10px;
     background:linear-gradient(135deg,#3a1e6e,#6b2fb3 45%,#a8452b);color:#ffe9b0;font-size:var(--fs-sm);font-weight:800;
     padding:8px 13px;cursor:pointer;white-space:nowrap;position:relative;overflow:hidden;
     box-shadow:0 0 0 1px rgba(255,205,90,.18),0 6px 16px rgba(107,47,179,.35)}
-  .gbtn:hover{color:#fff6d8;border-color:#ffd75e;box-shadow:0 0 0 1px rgba(255,215,94,.35),0 8px 22px rgba(168,69,43,.45)}
-  .gbtn::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
+  .gcta:hover{color:#fff6d8;border-color:#ffd75e;box-shadow:0 0 0 1px rgba(255,215,94,.35),0 8px 22px rgba(168,69,43,.45)}
+  .gcta::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
     background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);animation:gbShine 4.2s ease-in-out infinite}
   @keyframes gbShine{0%,72%{left:-60%}92%,100%{left:120%}}
-  .gbtn .gk{font-size:15px;line-height:1;filter:drop-shadow(0 0 4px rgba(255,215,94,.8))}
+  .gcta .gk{font-size:15px;line-height:1;filter:drop-shadow(0 0 4px rgba(255,215,94,.8))}
   /* ── 한정 테두리: 카드 바깥을 감싸는 그라데이션 링(.gbw) ── */
-  .gbw{position:relative;margin-top:10px;border-radius:14px;padding:2px;background:linear-gradient(135deg,#6b7280,#4b5563);
+  .gbw{position:relative;margin-top:10px;border-radius:15px;padding:3px;background:linear-gradient(135deg,#6b7280,#4b5563);
     box-shadow:0 0 0 1px rgba(255,255,255,.05)}
   .gbw>.card{margin-top:0!important;border-color:transparent}
-  .gbw::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0}
   .gb-neon{background:linear-gradient(120deg,#19e6d6,#ff2d95,#19e6d6);background-size:220% 220%;animation:gbFlow 7s linear infinite;
-    box-shadow:0 0 0 1px rgba(25,230,214,.45),0 0 18px rgba(25,230,214,.35),0 0 26px rgba(255,45,149,.28)}
+    box-shadow:0 0 0 1px rgba(25,230,214,.55),0 0 20px rgba(25,230,214,.5),0 0 40px rgba(255,45,149,.38)}
   .gb-aurora{background:linear-gradient(115deg,#5ef7a1,#37d6ff,#7b61ff,#ff7ad9,#5ef7a1);background-size:260% 260%;animation:gbFlow 11s ease-in-out infinite;
-    box-shadow:0 0 0 1px rgba(94,247,161,.35),0 0 20px rgba(123,97,255,.32)}
+    box-shadow:0 0 0 1px rgba(94,247,161,.45),0 0 22px rgba(123,97,255,.42),0 0 42px rgba(55,214,255,.22)}
   .gb-blood{background:linear-gradient(135deg,#5c060c,#e0413f,#ff9a8b,#8c1017,#5c060c);background-size:200% 200%;animation:gbPulse 3.4s ease-in-out infinite;
-    box-shadow:0 0 0 1px rgba(224,65,63,.55),0 0 18px rgba(224,65,63,.42),inset 0 0 14px rgba(255,90,90,.25)}
+    box-shadow:0 0 0 1px rgba(224,65,63,.65),0 0 22px rgba(224,65,63,.55),0 0 40px rgba(150,20,30,.4)}
   .gb-prism{background:linear-gradient(90deg,#ff5ec4,#ffd75e,#5ef7a1,#37d6ff,#9a5cff,#ff5ec4);background-size:320% 100%;animation:gbFlow 9s linear infinite;
-    box-shadow:0 0 0 1px rgba(255,255,255,.22),0 0 20px rgba(154,92,255,.3),0 0 26px rgba(55,214,255,.22)}
-  .gb-void{background:linear-gradient(135deg,#231044,#4c1d95,#8b5cf6,#1b1035,#231044);background-size:220% 220%;animation:gbFlow 14s ease-in-out infinite;
-    box-shadow:0 0 0 1px rgba(139,92,246,.55),0 0 22px rgba(88,28,135,.55),inset 0 0 18px rgba(0,0,0,.6)}
-  .gb-void::after{background-image:radial-gradient(1.6px 1.6px at 12% 22%,#fff,transparent),radial-gradient(1.4px 1.4px at 78% 14%,#e9d5ff,transparent),
-    radial-gradient(1.2px 1.2px at 34% 78%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 68%,#d8b4fe,transparent),
-    radial-gradient(1.2px 1.2px at 58% 42%,#fff,transparent),radial-gradient(1.3px 1.3px at 22% 55%,#c4b5fd,transparent);opacity:.85;
-    animation:gbTwinkle 5s ease-in-out infinite}
+    box-shadow:0 0 0 1px rgba(255,255,255,.3),0 0 22px rgba(154,92,255,.45),0 0 42px rgba(55,214,255,.32)}
+  /* 공허의 성운 — 성운 그라데이션 위에 별을 여러 겹 얹는다(의사요소 없이 → 카드 글자 위로 뜨지 않는다) */
+  .gb-void{background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%,rgba(255,255,255,.95),transparent),
+      radial-gradient(1.3px 1.3px at 78% 12%,rgba(233,213,255,.9),transparent),
+      radial-gradient(1.2px 1.2px at 34% 78%,rgba(255,255,255,.85),transparent),
+      radial-gradient(1.4px 1.4px at 88% 68%,rgba(216,180,254,.9),transparent),
+      radial-gradient(1.1px 1.1px at 58% 42%,rgba(255,255,255,.8),transparent),
+      radial-gradient(1.2px 1.2px at 22% 55%,rgba(196,181,253,.85),transparent),
+      linear-gradient(135deg,#231044,#4c1d95,#8b5cf6,#1b1035,#231044);
+    background-size:100% 100%,100% 100%,100% 100%,100% 100%,100% 100%,100% 100%,220% 220%;
+    animation:gbFlow 14s ease-in-out infinite;
+    box-shadow:0 0 0 1px rgba(139,92,246,.65),0 0 24px rgba(88,28,135,.7),0 0 44px rgba(139,92,246,.3)}
   @keyframes gbFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
   @keyframes gbPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.28)}}
-  @keyframes gbTwinkle{0%,100%{opacity:.35}50%{opacity:.95}}
   @media (prefers-reduced-motion:reduce){
-    .gb-neon,.gb-aurora,.gb-blood,.gb-prism,.gb-void,.gb-void::after,.gbtn::after{animation:none}
+    .gb-neon,.gb-aurora,.gb-blood,.gb-prism,.gb-void,.gcta::after{animation:none}
     .gb-neon,.gb-aurora{background-position:30% 50%}.gb-prism{background-position:20% 50%}
   }
   /* ── 한정 칭호 뱃지 ── */
@@ -2665,11 +2673,20 @@ window.SGG_DC_BOOT=(function(){
   .gcm-sec>h3 .cnt{font-size:11px;font-weight:700;color:var(--mut)}
   .gcm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
   .gpv{position:relative;border:1px solid var(--line);border-radius:11px;padding:9px;background:var(--card2);min-width:0;text-align:left}
-  .gpv .pp{position:relative;height:44px;border-radius:9px;padding:2px;background:linear-gradient(135deg,#6b7280,#4b5563)}
+  .gpv .pp{display:block;position:relative;height:42px;border-radius:9px;padding:2px;box-sizing:border-box}
+  /* 기본(무지개 회색)은 장식이 없을 때만 — .gb-* 가 붙으면 그 그라데이션이 이긴다(미리보기는 움직이지 않는다) */
+  .gpv .pp:not(.gb-neon):not(.gb-aurora):not(.gb-blood):not(.gb-prism):not(.gb-void){background:linear-gradient(135deg,#6b7280,#4b5563)}
+  .gpv .pp.gb-neon,.gpv .pp.gb-aurora,.gpv .pp.gb-blood,.gpv .pp.gb-prism,.gpv .pp.gb-void{animation:none!important}
   .gpv .pp>i{display:block;height:100%;border-radius:7px;background:var(--card)}
+  .gpv .pp.pvt>i{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:800;padding:0 4px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:7px}
+  .gpv .pp.pvt>i.gtt-전설{background:linear-gradient(90deg,rgba(255,205,90,.34),rgba(255,120,60,.26));color:#ffe9a8}
+  .gpv .pp.pvt>i.gtt-에픽{background:rgba(200,120,255,.26);color:#e4c6ff}
+  .gpv .pp.pvt>i.gtt-레어{background:rgba(90,170,255,.22);color:#b9dbff}
+  .gpv .pp.pvt>i.gtt-일반{background:rgba(255,255,255,.10);color:#cdd5e6}
   .gpv .nm{display:block;margin-top:6px;font-size:var(--fs-xs);font-weight:800;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gpv .tg{display:block;font-size:10.5px;font-weight:800;color:var(--mut);margin-top:1px}
-  .gpv .od{position:absolute;top:7px;right:8px;font-size:10.5px;font-weight:800;color:#ffe08a;background:rgba(0,0,0,.5);border-radius:6px;padding:1px 5px}
+  .gpv .od{position:absolute;top:7px;right:8px;z-index:2;font-size:10.5px;font-weight:800;color:#ffe08a;background:rgba(0,0,0,.62);border-radius:6px;padding:1px 5px}
   .gpv.own{border-color:rgba(120,220,160,.5)}
   .gpv.own .od{color:#8fe3b0}
   .gpv .eq{display:block;margin-top:6px;width:100%;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--sub);
@@ -2693,7 +2710,7 @@ window.SGG_DC_BOOT=(function(){
     .gcm-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:7px}
     .gcm-roll{font-size:14px;padding:10px 6px}
     .bract{gap:6px}
-    .gbtn{padding:7px 11px;font-size:12.5px}
+    .gcta{padding:7px 11px;font-size:12.5px}
   }
   @media (prefers-reduced-motion:reduce){.gcm-back,.gcm-card,.gcm-pop{animation:none}}
 </style>
@@ -13887,7 +13904,7 @@ function gachaFetch(path, body, ms) {
 /* 다른 사람 프로필에도 보이게 — 장착 목록. 5분 캐시(봇 쪽도 30초 캐시). 실패해도 화면은 그대로(테두리만 안 보임) */
 function gachaEqLoad(force) {
   if (GACHA_EQ_BUSY) return Promise.resolve();
-  if (!force && GACHA_EQ_AT && Date.now() - GACHA_EQ_AT < 5 * 60000) return Promise.resolve();
+  if (!force && GACHA_EQ_AT && Date.now() - GACHA_EQ_AT < 90 * 1000) return Promise.resolve();   // 90초 — 남이 내 테두리를 보기까지의 지연(서버도 30초 캐시)
   GACHA_EQ_BUSY = true;
   return gachaFetch("/equipped", null, 8000).then(j => {
     if (j && Array.isArray(j.rows)) {
@@ -13968,8 +13985,7 @@ function gachaRoll(n) {
     if (j && j.ok && j.state) {
       GACHA.st = j.state; GACHA.me = String(j.state.nick || GACHA.me || "");
       GACHA.last = { results: j.results || [], cost: j.cost || need, returned: j.returned || 0, at: Date.now() };
-      gachaEqLoad(true);                                  // 내 장식이 공개 목록에도 바로 반영되게
-      gachaSyncMine(true);                                // 내 프로필이면 방금 바뀐 장착 상태를 화면에 즉시
+      gachaEqLoad(true).then(() => gachaSyncMine(true));   // 공개 목록을 새로 받아 온 뒤 내 프로필에 즉시 반영(서버 30초 캐시에 덮이지 않게)
     } else GACHA.note = gachaErrText(j);
   }, () => { GACHA.note = gachaErrText(null); }).finally(() => { GACHA.busy &= ~2; if (GACHA.open) { gachaPaint(); } });
 }
@@ -14001,7 +14017,7 @@ function gachaLogin() {
 function fmtP(n) { try { return Number(n || 0).toLocaleString(); } catch (e) { return String(n); } }
 function gachaBtnHtml(name) {       // 내 전적창(누구 것이든) 상단 액션 — 뽑기의 존재를 알리는 유일한 입구
   const arg = JSON.stringify(String(name || "")).replace(/"/g, "&quot;");
-  return `<button type="button" class="gbtn" onclick="gachaOpen(${arg})" title="포인트로 한정 테두리·칭호를 뽑아 이 전적창에 낀다 · 1회 10P / 5회 45P"><span class="gk">🎰</span> 포인트 뽑기</button>`;
+  return `<button type="button" class="gcta" onclick="gachaOpen(${arg})" title="포인트로 한정 테두리·칭호를 뽑아 이 전적창에 낀다 · 1회 10P / 5회 45P"><span class="gk">🎰</span> 포인트 뽑기</button>`;
 }
 function gachaAfterRender(name) {   // 로그인하고 돌아왔으면 보던 뽑기 팝업을 다시 연다
   let want = "";
@@ -14011,7 +14027,11 @@ function gachaAfterRender(name) {   // 로그인하고 돌아왔으면 보던 �
   if (tnorm(want) === tnorm(name)) setTimeout(() => { if (dcValid()) gachaOpen(name); }, 60);
 }
 /* ── 그리기 ── */
-function gachaPreview(kind, key) {   // 작은 테두리 미리보기(실제 CSS 그대로)
+function gachaPreview(kind, key) {   // 작은 미리보기 — 테두리는 실제 CSS 그라데이션 그대로, 칭호는 등급색 칩
+  if (kind === "title") {
+    const t = GACHA_TT.get(key) || {};
+    return `<span class="pp pvt"><i class="${GACHA_TIER_CSS[t.tier] || "gtt-일반"}">${esc(t.e || "")} ${esc(t.n || "")}</i></span>`;
+  }
   const cls = kind === "border" ? "gb-" + String(key).slice(3) : "";
   return `<span class="pp ${cls}"><i></i></span>`;
 }
@@ -14067,7 +14087,7 @@ function gachaPaint() {
       for (const k of ht) {
         const t = GACHA_TT.get(k); if (!t) continue;
         const onnow = (st.equip || {}).title === k;
-        rows.push(`<div class="gpv own"><span class="pp"><i></i></span><span class="nm">${esc(t.e)} ${esc(t.n)}</span><span class="tg">🏷️ ${esc(t.tier)}</span>
+        rows.push(`<div class="gpv own">${gachaPreview("title", k)}<span class="nm">${esc(t.e)} ${esc(t.n)}</span><span class="tg">${esc(t.tier)} 등급</span>
           <button type="button" class="eq${onnow ? " on" : ""}" onclick="gachaEquip('title','${escAttr(onnow ? "" : k)}')">${onnow ? "✓ 장착 중" : "장착"}</button></div>`);
       }
       rows.push(`</div>`);
@@ -14080,8 +14100,8 @@ function gachaPaint() {
   if (!pool) rows.push(`<div class="gcm-note">${GACHA.note ? esc(GACHA.note) : "확률표를 불러오는 중…"}</div>`);
   else {
     const bd = pool.filter(x => x.kind === "border"), tt = pool.filter(x => x.kind === "title"), pt = pool.filter(x => x.kind === "pts");
-    rows.push(`<div class="gcm-grid">` + bd.map(x => `<div class="gpv"><span class="od">${x.odds}%</span>${gachaPreview("border", x.key)}<span class="nm">${esc(x.name)}</span><span class="tg">🖼️ ${esc(x.tier)} · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
-    rows.push(`<div class="gcm-grid" style="margin-top:8px">` + tt.map(x => `<div class="gpv"><span class="od">${x.odds}%</span><span class="pp"><i></i></span><span class="nm">${esc(x.emoji)} ${esc(x.name)}</span><span class="tg">🏷️ ${esc(x.tier)} · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
+    rows.push(`<div class="gcm-grid">` + bd.map(x => `<div class="gpv"><span class="od">${x.odds}%</span>${gachaPreview("border", x.key)}<span class="nm">${esc(x.name)}</span><span class="tg">${esc(x.tier)} 등급 · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
+    rows.push(`<div class="gcm-grid" style="margin-top:8px">` + tt.map(x => `<div class="gpv"><span class="od">${x.odds}%</span>${gachaPreview("title", x.key)}<span class="nm">${esc(x.name)}</span><span class="tg">${esc(x.tier)} 등급 · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
     rows.push(`<details class="gcm-fold" style="margin-top:10px"><summary>확률표 자세히 · 포인트 상품</summary>
       <table class="gcm-odds"><thead><tr><th>상품</th><th>등급</th><th style="text-align:right">확률</th></tr></thead><tbody>
       ${pool.map(x => `<tr${x.kind === "pts" ? ' class="pts"' : ""}><td class="n">${esc(x.emoji)} ${esc(x.name)}${x.kind === "pts" ? "" : " " + (x.kind === "border" ? "테두리" : "칭호")}</td><td>${esc(x.tier)}</td><td class="r">${x.odds}%</td></tr>`).join("")}
@@ -15787,7 +15807,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611300935";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611301010";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
