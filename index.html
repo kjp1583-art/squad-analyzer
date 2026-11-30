@@ -1616,8 +1616,13 @@ window.SGG_DC_BOOT=(function(){
     .ge-fx::before{opacity:.5}.ge-flash{opacity:0}}
   /* [2026-07-31] 어둡게 덮는 그라데이션 대신 '페이드' — 이미지 자체의 투명도가 아래로 갈수록 빠진다.
      덮개가 없으니 위쪽 그림이 원래 색으로 보이고, 아래는 카드 배경으로 자연스럽게 녹아든다. */
+  /* 🖼 [2026-11-30 사장님 「개인전적 PC 배너 얼굴 잘림」(세라핀 제보)] 세로 기준을 30% → 맨 위(top)로.
+     PC(넓은 화면, 카드 폭 ~1016px)에서는 cover 로 그림 높이가 599px 까지 커지는데 상자가 270px 뿐이라
+     위에서 330px(그림 높이의 55%)가 남는다 — 30% 로 두면 그림 위쪽 16%가 잘려 머리·얼굴이 잘렸다.
+     맨 위에 맞추면 어떤 챔피언도 위에서 잘리지 않고, 아래쪽은 원래 페이드로 카드 배경에 녹는다.
+     (모바일 360px 은 cover 가 세로에 맞춰져 세로 위치가 아무 영향이 없다) */
   .pbanner{position:absolute;left:0;right:0;top:0;height:270px;z-index:0;
-    background-size:cover;background-position:center 30%;opacity:.4;
+    background-size:cover;background-position:center top;opacity:.4;
     -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 26%,rgba(0,0,0,.34) 60%,transparent 92%);
     mask-image:linear-gradient(180deg,#000 0%,#000 26%,rgba(0,0,0,.34) 60%,transparent 92%);
     animation:pb-in .8s ease both}
@@ -16305,7 +16310,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611301905";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611302118";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
