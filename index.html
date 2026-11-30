@@ -1559,7 +1559,7 @@ window.SGG_DC_BOOT=(function(){
   .ge-sakura .ge-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(255,120,170,.32),transparent 72%),radial-gradient(60% 80% at 100% 100%,rgba(180,120,255,.16),transparent 70%)}
   .ge-sakura .ge-rays{background:repeating-conic-gradient(from 0deg,rgba(255,170,205,.20) 0 4deg,transparent 4deg 19deg)}
   .ge-sakura .ge-fx i{width:6px;height:6px;border-radius:60% 0 60% 60%;background:#ffc2dc;animation-name:gepetal;animation-duration:7.4s}
-  .ge-sakura .ge-fx::before{background:linear-gradient(74deg,transparent 46%,rgba(255,235,245,.95) 50%,transparent 54%);opacity:0;animation:geshoot 7.2s ease-in 1.4s infinite}
+  .ge-sakura .ge-fx::before{background:linear-gradient(74deg,transparent 47.8%,rgba(255,235,245,.35) 49.4%,rgba(255,255,255,.92) 50%,rgba(255,235,245,.35) 50.6%,transparent 52.2%);filter:blur(.6px);opacity:0;animation:geshoot 7.2s ease-in 1.4s infinite}
   .ge-sakura .ge-flash{background-image:linear-gradient(110deg,transparent 40%,rgba(255,225,240,.88) 50%,transparent 60%)}
   /* ── 빙결 월광 ── */
   .ge-frost .ge-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(120,200,255,.30),transparent 72%),radial-gradient(60% 80% at 0% 100%,rgba(210,240,255,.16),transparent 70%)}
@@ -15945,7 +15945,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611301256";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611301309";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
