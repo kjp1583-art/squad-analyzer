@@ -1503,7 +1503,10 @@ window.SGG_DC_BOOT=(function(){
   #view>.card.kz-prof.kz-up{animation:kzpcU 2.8s ease-in-out infinite}
   #view>.card.kz-prof.kz-low{animation:kzpcL 2.8s ease-in-out infinite}
   #view>.card.kz-prof.kz-kis{animation:kzpcK 2.8s ease-in-out infinite}
-  .kzp-fx{position:absolute;left:0;right:0;top:0;height:300px;z-index:1;overflow:hidden;pointer-events:none;border-radius:14px 14px 0 0}
+  /* 🧱 [2026-11-30] height:300px + overflow:hidden 이 빛살을 가로로 뚝 잘라 절단선을 만들었다 → 카드 높이만큼 늘리고 아래로 페이드 */
+  .kzp-fx{position:absolute;left:0;right:0;top:0;height:100%;z-index:1;overflow:hidden;pointer-events:none;border-radius:14px 14px 0 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.45) 84%,transparent 100%);
+    mask-image:linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.45) 84%,transparent 100%)}
   .kz-up .kzp-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(255,80,40,.40),transparent 72%),radial-gradient(60% 80% at 0% 100%,rgba(230,160,60,.14),transparent 70%)}
   .kz-low .kzp-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(80,120,255,.38),transparent 72%),radial-gradient(60% 80% at 0% 100%,rgba(190,215,255,.14),transparent 70%)}
   .kz-kis .kzp-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(40,220,170,.38),transparent 72%),radial-gradient(60% 80% at 0% 100%,rgba(230,190,90,.12),transparent 70%)}
@@ -1532,7 +1535,7 @@ window.SGG_DC_BOOT=(function(){
   @keyframes kzpem-u{0%,100%{filter:drop-shadow(0 0 8px rgba(224,65,63,.55))}50%{filter:drop-shadow(0 0 24px rgba(255,150,60,.95))}}
   @keyframes kzpem-l{0%,100%{filter:drop-shadow(0 0 8px rgba(154,107,255,.55))}50%{filter:drop-shadow(0 0 24px rgba(150,190,255,.95))}}
   @keyframes kzpem-k{0%,100%{filter:drop-shadow(0 0 8px rgba(40,200,160,.55))}50%{filter:drop-shadow(0 0 24px rgba(110,250,215,.95))}}
-  @media(max-width:760px){.kzp-fx{height:240px}.kzp-kj{font-size:100px;top:20px}.kzp-rays{width:520px;height:520px;margin-left:-260px;top:-200px}}
+  @media(max-width:760px){.kzp-kj{font-size:100px;top:20px}.kzp-rays{width:520px;height:520px;margin-left:-260px;top:-200px}}
   @media(prefers-reduced-motion:reduce){.card.kz-prof,.kzp-rays,.kzp-fx i,.kzp-fx::after,.kzp-flash,.kz-prof .kizuki-emblem svg{animation:none!important}}
   /* ✨ [2026-11-30 사장님 「십이귀월 되면 얻는 이펙트효과같은것도 뽑기에 추가해줘」] 뽑기 한정 이펙트
      · 십이귀월·귀살대와 같은 결(후광 링 · 회전 빛살 · 상승 입자 · 입장 섬광 · 이름 빛남)에 테마 색만 갈아 끼운 것.
@@ -1546,7 +1549,9 @@ window.SGG_DC_BOOT=(function(){
   .ge-radiance{--gec:255,205,110} /* 황금 성광 — 황금 */
   .card.kz-prof.ge-prof{border-color:rgba(var(--gec),.62);animation:gepc 3.6s ease-in-out infinite}
   #view>.card.kz-prof.ge-prof{animation:gepc 3.6s ease-in-out infinite}
-  .ge-fx{position:absolute;left:0;right:0;top:0;height:300px;z-index:1;overflow:hidden;pointer-events:none;border-radius:14px 14px 0 0}
+  .ge-fx{position:absolute;left:0;right:0;top:0;height:100%;z-index:1;overflow:hidden;pointer-events:none;border-radius:14px 14px 0 0;
+    -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.45) 84%,transparent 100%);
+    mask-image:linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.45) 84%,transparent 100%)}
   .ge-halo{position:absolute;left:50%;top:-104px;width:308px;height:308px;margin-left:-154px;border-radius:50%;
     border:1px solid rgba(var(--gec),.55);box-shadow:0 0 30px rgba(var(--gec),.26) inset,0 0 30px rgba(var(--gec),.22);animation:gehalo 5.8s ease-in-out infinite}
   .ge-halo::after{content:"";position:absolute;inset:30px;border-radius:50%;border:1px solid rgba(var(--gec),.4);animation:gehalo2 5.8s ease-in-out infinite}
@@ -1610,7 +1615,7 @@ window.SGG_DC_BOOT=(function(){
   @keyframes gethunder{0%,86%,100%{opacity:0}88%{opacity:.95}89%{opacity:.15}91%{opacity:.85}93%{opacity:.1}95%{opacity:.7}97%{opacity:0}}
   @keyframes gethunderr{0%,84%,100%{filter:none}87%{filter:brightness(1.9)}90%{filter:brightness(.85)}93%{filter:brightness(1.6)}96%{filter:none}}
   @keyframes geheat{0%,100%{opacity:.4}50%{opacity:.9}}
-  @media(max-width:760px){.ge-fx{height:240px}.ge-kj{font-size:100px;top:20px}
+  @media(max-width:760px){.ge-kj{font-size:100px;top:20px}
     .ge-rays{width:520px;height:520px;margin-left:-260px;top:-200px}.ge-halo{width:250px;height:250px;margin-left:-125px;top:-86px}.ge-halo::after{inset:24px}}
   @media(prefers-reduced-motion:reduce){.card.kz-prof.ge-prof,.ge-rays,.ge-halo,.ge-halo::after,.ge-fx i,.ge-fx::before,.ge-fx::after,.ge-flash{animation:none!important}
     .ge-fx::before{opacity:.5}.ge-flash{opacity:0}}
@@ -1621,12 +1626,20 @@ window.SGG_DC_BOOT=(function(){
      위에서 330px(그림 높이의 55%)가 남는다 — 30% 로 두면 그림 위쪽 16%가 잘려 머리·얼굴이 잘렸다.
      맨 위에 맞추면 어떤 챔피언도 위에서 잘리지 않고, 아래쪽은 원래 페이드로 카드 배경에 녹는다.
      (모바일 360px 은 cover 가 세로에 맞춰져 세로 위치가 아무 영향이 없다) */
-  .pbanner{position:absolute;left:0;right:0;top:0;height:270px;z-index:0;
+  /* 🧱 [2026-11-30 사장님 「챔피언 초상화 밑으로 다 짤려 어색」] 높이 270px 고정을 없앴다 —
+     배너는 이제 히어로 카드(프로필 머리) 전체를 채우고, 카드 맨 아래에서 투명해지며 끝난다.
+     카드 중간에서 뚝 끊기던 절단선은 카드 경계와 만나 사라진다(지표 그리드는 아래 별도 카드로 분리). */
+  .pbanner{position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;
     background-size:cover;background-position:center top;opacity:.4;
-    -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 26%,rgba(0,0,0,.34) 60%,transparent 92%);
-    mask-image:linear-gradient(180deg,#000 0%,#000 26%,rgba(0,0,0,.34) 60%,transparent 92%);
+    -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 30%,rgba(0,0,0,.52) 56%,rgba(0,0,0,.2) 82%,transparent 100%);
+    mask-image:linear-gradient(180deg,#000 0%,#000 30%,rgba(0,0,0,.52) 56%,rgba(0,0,0,.2) 82%,transparent 100%);
     animation:pb-in .8s ease both}
   @keyframes pb-in{from{opacity:0;transform:scale(1.06)}to{opacity:.4;transform:none}}
+  /* 🧱 [2026-11-30] 지표 그리드를 히어로 카드에서 떼어 낸 두 번째 블록 — 카드 안에 상자(.cmpbox)를 또 넣지 않고
+     카드 자체가 상자가 되게 배경·테두리·여백을 벗긴다. 두 덩어리(클랜 상위 % · 판 순서별)는 가는 선으로 나눈다. */
+  .card.pstats{padding:14px 16px;margin-top:10px}
+  .pstats .cmpbox{margin-top:0;background:transparent;border:0;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .pstats .cmpbox+.cmpbox{margin-top:16px!important;padding-top:14px;border-top:1px solid var(--line)}
   /* 🏅 등급 배지 */
   .grade{display:inline-block;margin-left:8px;vertical-align:middle;min-width:26px;text-align:center;
     font-size:14px;font-weight:900;line-height:1;padding:5px 8px;border-radius:8px;
@@ -15056,11 +15069,12 @@ function renderPlayer(name){
           ${(()=>{ const _gt=gachaTitleHtml(name); return _gt?`<div class="pchips pc-gt">${_gt}</div>`:''; })()}
           ${(()=>{const pk=peakLabel(name);return pk?`<div class="pchips pc-pk"><span class="peakbadge pk-${pk.cls}" title="최근 3시즌 솔로랭크 최고 기록 (fow.lol)">🏆 3시즌 최고 <b>${esc(pk.txt)}</b>${pk.season?` <span style="opacity:.6;font-weight:600">${esc(pk.season)}</span>`:''}</span></div>`:'';})()}
           ${profIconOf(name)?`</div></div>`:""}
-          ${_ph?'':ctaHtml+statBox+nightHtml}
+          ${_ph?'':ctaHtml}
         </div>
         ${_ph?'':`<div class="sidecol">${radarHtml}${ringBlock}</div>`}
       </div>
     </div>${_gbCls?'</div>':''}
+    ${_ph?'':`<div class="card pstats">${statBox}${nightHtml}</div>`}
     <div class="pt-root${ptRoot}" data-ptab="${PROF_TAB}">
     ${_ph?profTabsHtml(PROF_TAB):''}
     ${ptw('sum',sumCardHtml)}
@@ -16385,7 +16399,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611302230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611302242";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
