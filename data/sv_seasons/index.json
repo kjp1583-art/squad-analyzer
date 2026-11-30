@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-11-01T00:00:21+09:00",
+ "updated": "2026-12-01T00:00:17+09:00",
  "seasons": [
   {
    "season": 1,
@@ -304,6 +304,84 @@
       "kills": 134500,
       "ch": "yj",
       "clears": 2
+     }
+    ]
+   }
+  },
+  {
+   "season": 3,
+   "start": "2026-11-01",
+   "end": "2026-11-30",
+   "closed_at": "2026-12-01T00:00:17+09:00",
+   "players": 37,
+   "file": "season3.json",
+   "champions": {
+    "board": {
+     "rank": 1,
+     "pid": "e3eac2178035",
+     "name": "조선제일하리보",
+     "t": 3600,
+     "kills": 132368,
+     "ch": "bgb",
+     "lv": 153,
+     "clears": 1
+    },
+    "hard": null,
+    "vhard": {
+     "rank": 1,
+     "pid": "52cce448f7f4",
+     "name": "ascass",
+     "t": 958,
+     "kills": 13359,
+     "ch": "yj",
+     "clears": 0
+    },
+    "endless": null,
+    "endless_h": null,
+    "endless_v": null,
+    "total": {
+     "rank": 1,
+     "pid": "e3eac2178035",
+     "name": "조선제일하리보",
+     "pts": 3600,
+     "t_n": 3600,
+     "t_h": 0,
+     "t_v": 0,
+     "kills": 132368,
+     "clears": 1
+    }
+   },
+   "medals": {
+    "board": [
+     {
+      "place": 1,
+      "pid": "e3eac2178035",
+      "name": "조선제일하리보",
+      "t": 3600,
+      "kills": 132368,
+      "ch": "bgb",
+      "clears": 1
+     }
+    ],
+    "hard": [],
+    "vhard": [
+     {
+      "place": 1,
+      "pid": "52cce448f7f4",
+      "name": "ascass",
+      "t": 958,
+      "kills": 13359,
+      "ch": "yj",
+      "clears": 0
+     },
+     {
+      "place": 2,
+      "pid": "7b368a9de4d8",
+      "name": "맛동산장인 유미",
+      "t": 50,
+      "kills": 41,
+      "ch": "yumi",
+      "clears": 0
      }
     ]
    }
