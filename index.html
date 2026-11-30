@@ -1485,7 +1485,7 @@ window.SGG_DC_BOOT=(function(){
   /* 🖼 [2026-07-30] 프로필 배너 — 모스트 챔피언 스플래시. 글자가 묻히지 않게 위/아래로 어둡게 덮는다. */
   .card.hasbanner{overflow:hidden}
   /* 🩸 [2026-11-23 사장님 「상현·하현 개인 전적 페이지도 이펙트」] 십이귀월 멤버의 프로필 머리 카드: 후광+회전 빛살 · 숨 쉬는 테두리 · 불씨/서리 입자 · 번쩍이는 빛줄기 · 엠블럼 맥동 · 입장 섬광 */
-  .card.hasbanner>*:not(.pbanner):not(.kizuki-emblem):not(.kzp-fx):not(.kzp-flash):not(.kz-toprow){position:relative;z-index:1}
+  .card.hasbanner>*:not(.pbanner):not(.kizuki-emblem):not(.kzp-fx):not(.kzp-flash):not(.ge-fx):not(.ge-flash):not(.kz-toprow){position:relative;z-index:1}
   .card.kz-prof.kz-up{border-color:rgba(230,182,84,.75);animation:kzpcU 2.8s ease-in-out infinite}
   .card.kz-prof.kz-low{border-color:rgba(159,184,255,.7);animation:kzpcL 2.8s ease-in-out infinite}
   .card.kz-prof.kz-kis{border-color:rgba(96,235,190,.75);animation:kzpcK 2.8s ease-in-out infinite}   /* ⚔ [2026-11-27] 귀살대 개인 전적 페이지 */
@@ -1524,6 +1524,86 @@ window.SGG_DC_BOOT=(function(){
   @keyframes kzpem-k{0%,100%{filter:drop-shadow(0 0 8px rgba(40,200,160,.55))}50%{filter:drop-shadow(0 0 24px rgba(110,250,215,.95))}}
   @media(max-width:760px){.kzp-fx{height:240px}.kzp-kj{font-size:100px;top:20px}.kzp-rays{width:520px;height:520px;margin-left:-260px;top:-200px}}
   @media(prefers-reduced-motion:reduce){.card.kz-prof,.kzp-rays,.kzp-fx i,.kzp-fx::after,.kzp-flash,.kz-prof .kizuki-emblem svg{animation:none!important}}
+  /* ✨ [2026-11-30 사장님 「십이귀월 되면 얻는 이펙트효과같은것도 뽑기에 추가해줘」] 뽑기 한정 이펙트
+     · 십이귀월·귀살대와 같은 결(후광 링 · 회전 빛살 · 상승 입자 · 입장 섬광 · 이름 빛남)에 테마 색만 갈아 끼운 것.
+     · 이펙트를 달면 이 연출이 뜨고 kz-* 연출은 빠진다(끄면 원래 십이귀월 연출로 돌아온다) — renderPlayer 가 클래스를 통째로 갈아 끼운다.
+     · keys = bot.py(GACHA_EFFECTS) / 웹 GACHA_EFFECTS 의 ge_* · 움직임은 prefers-reduced-motion 에서 전부 멈춘다. */
+  .ge-prof{--gec:255,255,255}
+  .ge-sakura{--gec:255,150,195}   /* 벚꽃 유성 — 분홍 */
+  .ge-frost{--gec:168,224,255}    /* 빙결 월광 — 얼음빛 */
+  .ge-thunder{--gec:190,150,255}  /* 자전 뇌격 — 보랏빛 */
+  .ge-ember{--gec:255,96,72}      /* 홍염 오라 — 진홍 */
+  .ge-radiance{--gec:255,205,110} /* 황금 성광 — 황금 */
+  .card.kz-prof.ge-prof{border-color:rgba(var(--gec),.62);animation:gepc 3.6s ease-in-out infinite}
+  #view>.card.kz-prof.ge-prof{animation:gepc 3.6s ease-in-out infinite}
+  .ge-fx{position:absolute;left:0;right:0;top:0;height:300px;z-index:1;overflow:hidden;pointer-events:none;border-radius:14px 14px 0 0}
+  .ge-halo{position:absolute;left:50%;top:-104px;width:308px;height:308px;margin-left:-154px;border-radius:50%;
+    border:1px solid rgba(var(--gec),.55);box-shadow:0 0 30px rgba(var(--gec),.26) inset,0 0 30px rgba(var(--gec),.22);animation:gehalo 5.8s ease-in-out infinite}
+  .ge-halo::after{content:"";position:absolute;inset:30px;border-radius:50%;border:1px solid rgba(var(--gec),.4);animation:gehalo2 5.8s ease-in-out infinite}
+  .ge-rays{position:absolute;left:50%;top:-250px;width:680px;height:680px;margin-left:-340px;animation:geprays 54s linear infinite;
+    -webkit-mask-image:radial-gradient(circle,#000 0,rgba(0,0,0,.52) 34%,transparent 66%);mask-image:radial-gradient(circle,#000 0,rgba(0,0,0,.52) 34%,transparent 66%)}
+  .ge-kj{position:absolute;left:16px;top:34px;font-size:140px;font-weight:900;line-height:1;opacity:.09;font-family:serif;white-space:nowrap;color:rgb(var(--gec))}
+  .ge-fx::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-40%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.22),transparent);animation:gecsheen 7s ease-in-out 1.6s infinite}
+  .ge-fx::before{content:"";position:absolute;inset:0}
+  .ge-fx i{position:absolute;bottom:-6px;width:4px;height:4px;border-radius:50%;opacity:0;background:rgb(var(--gec));
+    box-shadow:0 0 10px 2px rgba(var(--gec),.75);animation:geemb 4.6s linear infinite}
+  .ge-fx i:nth-of-type(1){left:4%}.ge-fx i:nth-of-type(2){left:12%;animation-delay:1.2s;animation-duration:3.8s}.ge-fx i:nth-of-type(3){left:21%;animation-delay:.5s}
+  .ge-fx i:nth-of-type(4){left:31%;animation-delay:2.1s;animation-duration:5s}.ge-fx i:nth-of-type(5){left:41%;animation-delay:.2s;animation-duration:4s}
+  .ge-fx i:nth-of-type(6){left:50%;animation-delay:1.7s}.ge-fx i:nth-of-type(7){left:59%;animation-delay:2.7s;animation-duration:4.2s}
+  .ge-fx i:nth-of-type(8){left:68%;animation-delay:.9s}.ge-fx i:nth-of-type(9){left:77%;animation-delay:1.9s;animation-duration:5.2s}
+  .ge-fx i:nth-of-type(10){left:86%;animation-delay:.4s;animation-duration:3.6s}.ge-fx i:nth-of-type(11){left:93%;animation-delay:2.4s}
+  .ge-fx i:nth-of-type(12){left:97%;animation-delay:1.1s;animation-duration:4.4s}
+  .ge-flash{position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:14px;opacity:0;background-size:300% 100%;background-repeat:no-repeat;animation:kzpflash2 1s ease-out .15s both}
+  .ge-prof .pname{text-shadow:0 0 18px rgba(var(--gec),.6),0 0 2px rgba(255,255,255,.35)}
+  /* ── 벽꽃 유성 ── */
+  .ge-sakura .ge-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(255,120,170,.32),transparent 72%),radial-gradient(60% 80% at 100% 100%,rgba(180,120,255,.16),transparent 70%)}
+  .ge-sakura .ge-rays{background:repeating-conic-gradient(from 0deg,rgba(255,170,205,.20) 0 4deg,transparent 4deg 19deg)}
+  .ge-sakura .ge-fx i{width:6px;height:6px;border-radius:60% 0 60% 60%;background:#ffc2dc;animation-name:gepetal;animation-duration:7.4s}
+  .ge-sakura .ge-fx::before{background:linear-gradient(74deg,transparent 46%,rgba(255,235,245,.95) 50%,transparent 54%);opacity:0;animation:geshoot 7.2s ease-in 1.4s infinite}
+  .ge-sakura .ge-flash{background-image:linear-gradient(110deg,transparent 40%,rgba(255,225,240,.88) 50%,transparent 60%)}
+  /* ── 빙결 월광 ── */
+  .ge-frost .ge-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(120,200,255,.30),transparent 72%),radial-gradient(60% 80% at 0% 100%,rgba(210,240,255,.16),transparent 70%)}
+  .ge-frost .ge-rays{background:repeating-conic-gradient(from 0deg,rgba(190,235,255,.22) 0 3deg,transparent 3deg 14deg)}
+  .ge-frost .ge-fx i{width:5px;height:5px;border-radius:1px;background:#e8f7ff;transform:rotate(45deg);animation-duration:6.2s}
+  .ge-frost .ge-fx::before{background:linear-gradient(0deg,rgba(215,245,255,.26),transparent 58%);animation:gefrostb 9s ease-in-out infinite}
+  .ge-frost .ge-flash{background-image:linear-gradient(110deg,transparent 40%,rgba(225,248,255,.9) 50%,transparent 60%)}
+  /* ── 자전 뇌격 ── */
+  .ge-thunder .ge-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(120,80,255,.34),transparent 72%),radial-gradient(60% 80% at 100% 0%,rgba(60,40,140,.22),transparent 70%)}
+  .ge-thunder .ge-rays{background:repeating-conic-gradient(from 0deg,rgba(200,170,255,.26) 0 2deg,transparent 2deg 9deg);animation:geprays 54s linear infinite,gethunderr 5.2s steps(1) infinite}
+  .ge-thunder .ge-fx i{width:3px;height:3px;background:#e0d0ff;box-shadow:0 0 12px 3px rgba(190,150,255,.95);animation-name:geembf;animation-duration:2.6s}
+  .ge-thunder .ge-fx::before{background:linear-gradient(112deg,transparent 44%,rgba(215,200,255,.95) 49%,rgba(255,255,255,.95) 50%,rgba(215,200,255,.95) 51%,transparent 56%);opacity:0;animation:gethunder 5.6s steps(1) infinite}
+  .ge-thunder .ge-flash{background-image:linear-gradient(110deg,transparent 40%,rgba(220,205,255,.92) 50%,transparent 60%)}
+  /* ── 홍염 오라 ── */
+  .ge-ember .ge-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(210,50,40,.38),transparent 72%),radial-gradient(60% 80% at 0% 100%,rgba(255,140,60,.20),transparent 70%)}
+  .ge-ember .ge-rays{background:repeating-conic-gradient(from 0deg,rgba(255,120,80,.24) 0 4deg,transparent 4deg 17deg)}
+  .ge-ember .ge-fx i{width:4px;height:6px;border-radius:50% 50% 40% 40%;background:#ff8a5c;box-shadow:0 0 12px 3px rgba(255,90,50,.85);animation-duration:3.4s}
+  .ge-ember .ge-fx::before{background:radial-gradient(60% 70% at 50% 100%,rgba(255,120,50,.32),transparent 72%);animation:geheat 3.2s ease-in-out infinite}
+  .ge-ember .ge-flash{background-image:linear-gradient(110deg,transparent 40%,rgba(255,190,150,.9) 50%,transparent 60%)}
+  /* ── 황금 성광 ── */
+  .ge-radiance .ge-fx{background:radial-gradient(70% 100% at 50% 0%,rgba(255,205,110,.34),transparent 72%),radial-gradient(60% 80% at 0% 100%,rgba(255,240,200,.14),transparent 70%)}
+  .ge-radiance .ge-rays{background:repeating-conic-gradient(from 0deg,rgba(255,215,130,.26) 0 3deg,transparent 3deg 12deg);animation:geprays 34s linear infinite}
+  .ge-radiance .ge-halo{border-width:2px;box-shadow:0 0 34px rgba(255,205,110,.32) inset,0 0 38px rgba(255,205,110,.3)}
+  .ge-radiance .ge-fx i{width:3px;height:3px;background:#ffe6a8;box-shadow:0 0 12px 3px rgba(255,205,110,.9);animation-duration:6.8s}
+  .ge-radiance .ge-fx::before{background:linear-gradient(0deg,rgba(255,220,140,.28),transparent 60%);animation:geheat 4.6s ease-in-out infinite}
+  .ge-radiance .ge-flash{background-image:linear-gradient(110deg,transparent 38%,rgba(255,240,190,.95) 50%,transparent 62%)}
+  @keyframes gepc{0%,100%{box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 0 1px rgba(var(--gec),.26),0 0 24px rgba(var(--gec),.2)}
+    50%{box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 0 1px rgba(var(--gec),.62),0 0 52px rgba(var(--gec),.46)}}
+  @keyframes geprays{to{transform:rotate(360deg)}}
+  @keyframes gehalo{0%,100%{opacity:.45;transform:scale(.96)}50%{opacity:.9;transform:scale(1.04)}}
+  @keyframes gehalo2{0%,100%{opacity:.3;transform:scale(1.03)}50%{opacity:.7;transform:scale(.97)}}
+  @keyframes gecsheen{0%,72%{left:-40%}92%,100%{left:120%}}
+  @keyframes geemb{0%{opacity:0;transform:translateY(0) scale(1)}14%{opacity:1}100%{opacity:0;transform:translateY(-280px) scale(.42)}}
+  @keyframes geembf{0%{opacity:0;transform:translateY(0) scale(.8)}10%{opacity:1}100%{opacity:0;transform:translateY(-260px) scale(.3)}}
+  @keyframes gepetal{0%{opacity:0;transform:translate(0,0) rotate(0)}12%{opacity:.95}100%{opacity:0;transform:translate(34px,-270px) rotate(240deg)}}
+  @keyframes geshoot{0%{opacity:0;transform:rotate(-6deg) translate(-45%,-30%)}6%{opacity:.9}20%{opacity:0;transform:rotate(-6deg) translate(45%,30%)}100%{opacity:0;transform:rotate(-6deg) translate(45%,30%)}}
+  @keyframes gefrostb{0%,100%{opacity:.35}50%{opacity:.85}}
+  @keyframes gethunder{0%,86%,100%{opacity:0}88%{opacity:.95}89%{opacity:.15}91%{opacity:.85}93%{opacity:.1}95%{opacity:.7}97%{opacity:0}}
+  @keyframes gethunderr{0%,84%,100%{filter:none}87%{filter:brightness(1.9)}90%{filter:brightness(.85)}93%{filter:brightness(1.6)}96%{filter:none}}
+  @keyframes geheat{0%,100%{opacity:.4}50%{opacity:.9}}
+  @media(max-width:760px){.ge-fx{height:240px}.ge-kj{font-size:100px;top:20px}
+    .ge-rays{width:520px;height:520px;margin-left:-260px;top:-200px}.ge-halo{width:250px;height:250px;margin-left:-125px;top:-86px}.ge-halo::after{inset:24px}}
+  @media(prefers-reduced-motion:reduce){.card.kz-prof.ge-prof,.ge-rays,.ge-halo,.ge-halo::after,.ge-fx i,.ge-fx::before,.ge-fx::after,.ge-flash{animation:none!important}
+    .ge-fx::before{opacity:.5}.ge-flash{opacity:0}}
   /* [2026-07-31] 어둡게 덮는 그라데이션 대신 '페이드' — 이미지 자체의 투명도가 아래로 갈수록 빠진다.
      덮개가 없으니 위쪽 그림이 원래 색으로 보이고, 아래는 카드 배경으로 자연스럽게 녹아든다. */
   .pbanner{position:absolute;left:0;right:0;top:0;height:270px;z-index:0;
@@ -2683,7 +2763,7 @@ window.SGG_DC_BOOT=(function(){
   .gpv{position:relative;border:1px solid var(--line);border-radius:11px;padding:9px;background:var(--card2);min-width:0;text-align:left}
   .gpv .pp{display:block;position:relative;height:42px;border-radius:9px;padding:2px;box-sizing:border-box}
   /* 기본(무지개 회색)은 장식이 없을 때만 — .gb-* 가 붙으면 그 그라데이션이 이긴다(미리보기는 움직이지 않는다) */
-  .gpv .pp:not(.gb-neon):not(.gb-aurora):not(.gb-blood):not(.gb-prism):not(.gb-void){background:linear-gradient(135deg,#6b7280,#4b5563)}
+  .gpv .pp:not(.gb-neon):not(.gb-aurora):not(.gb-blood):not(.gb-prism):not(.gb-void):not(.pfx){background:linear-gradient(135deg,#6b7280,#4b5563)}
   .gpv .pp.gb-neon,.gpv .pp.gb-aurora,.gpv .pp.gb-blood,.gpv .pp.gb-prism,.gpv .pp.gb-void{animation:none!important}
   .gpv .pp>i{display:block;height:100%;border-radius:7px;background:var(--card)}
   .gpv .pp.pvt>i{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:800;padding:0 4px;
@@ -2692,6 +2772,16 @@ window.SGG_DC_BOOT=(function(){
   .gpv .pp.pvt>i.gtt-에픽{background:rgba(200,120,255,.26);color:#e4c6ff}
   .gpv .pp.pvt>i.gtt-레어{background:rgba(90,170,255,.22);color:#b9dbff}
   .gpv .pp.pvt>i.gtt-일반{background:rgba(255,255,255,.10);color:#cdd5e6}
+  /* ✨ 이펙트 미리보기 — 테마 색 사각 + 카드 위에 올라오는 큰 글씨(실제 연출의 색만 따 온 것) */
+  .gpv .pp.pfx{background:radial-gradient(120% 150% at 50% 0%,rgba(255,255,255,.16),transparent 72%),linear-gradient(135deg,#242a38,#12151e)}
+  .gpv .pp.pfx.pe-sakura{background:radial-gradient(120% 150% at 50% 0%,#ff9ec7,rgba(123,58,106,.92))}
+  .gpv .pp.pfx.pe-frost{background:radial-gradient(120% 150% at 50% 0%,#a8e0ff,rgba(42,74,106,.92))}
+  .gpv .pp.pfx.pe-thunder{background:radial-gradient(120% 150% at 50% 0%,#be96ff,rgba(42,26,90,.92))}
+  .gpv .pp.pfx.pe-ember{background:radial-gradient(120% 150% at 50% 0%,#ff7048,rgba(90,20,20,.92))}
+  .gpv .pp.pfx.pe-radiance{background:radial-gradient(120% 150% at 50% 0%,#ffd76e,rgba(106,74,16,.92))}
+  .gpv .pp.pfx.pf-none{background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 6px,transparent 6px 12px),linear-gradient(135deg,#242a38,#12151e)}
+  .gpv .pp.pfx>i{display:flex;align-items:center;justify-content:flex-end;flex-direction:column;font-family:serif;font-size:15px;font-weight:900;line-height:1;
+    padding-bottom:4px;color:rgba(255,255,255,.9);text-shadow:0 1px 3px rgba(0,0,0,.65);background:linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.34))}
   .gpv .nm{display:block;margin-top:6px;font-size:var(--fs-xs);font-weight:800;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gpv .tg{display:block;font-size:10.5px;font-weight:800;color:var(--mut);margin-top:1px}
   .gpv .od{position:absolute;top:7px;right:8px;z-index:2;font-size:10.5px;font-weight:800;color:#ffe08a;background:rgba(0,0,0,.62);border-radius:6px;padding:1px 5px}
@@ -13894,8 +13984,19 @@ const GACHA_TITLES = [
 ];
 const GACHA_BD = new Map(GACHA_BORDERS.map(x => [x.k, x]));
 const GACHA_TT = new Map(GACHA_TITLES.map(x => [x.k, x]));
+// ✨ 한정 이펙트 — [2026-11-30 사장님 「십이귀월 되면 얻는 이펙트효과같은것도 뽑기에 추가해줘」]
+//   개인 전적창 머리 카드에 십이귀월과 같은 결의 연출(후광 링·회전 빛살·상승 입자·입장 섬광·이름 빛남)을 입힌다.
+//   끼면 이 연출이 뜨고 kz-* 연출은 빠진다(끄면 원래 십이귀월 연출 복귀). CSS 클래스 = `.ge-<키 뒤>` · kj = 카드 위 큰 글씨
+const GACHA_EFFECTS = [
+  {k: "ge_sakura",   n: "벚꽃 유성", tier: "레어", kj: "櫻", d: "분홍 벚꽃잎이 흩날리고 별똥별이 비껴 지나간다"},
+  {k: "ge_frost",    n: "빙결 월광", tier: "레어", kj: "霜", d: "은빛 달 후광 아래 서리 결정이 피어오른다"},
+  {k: "ge_thunder",  n: "자전 뇌격", tier: "에픽", kj: "雷", d: "보랏빛 뇌광이 갈라지고 전기 불티가 튄다"},
+  {k: "ge_ember",    n: "홍염 오라", tier: "에픽", kj: "焰", d: "진홍 화염이 타오르고 불티가 흩날린다"},
+  {k: "ge_radiance", n: "황금 성광", tier: "전설", kj: "聖", d: "겹겹의 황금 고리가 맥동하고 빛살·금가루가 쏟아진다"},
+];
+const GACHA_EF = new Map(GACHA_EFFECTS.map(x => [x.k, x]));
 const GACHA_TIER_CSS = { "전설": "gtt-전설", "에픽": "gtt-에픽", "레어": "gtt-레어", "일반": "gtt-일반" };
-let GACHA_EQ = new Map();          // tnorm(롤닉) -> {b:테두리키, t:칭호키}
+let GACHA_EQ = new Map();          // tnorm(롤닉) -> {b:테두리키, t:칭호키, e:이펙트키}
 let GACHA_EQ_AT = 0, GACHA_EQ_BUSY = false, GACHA_EQ_ERR = "", GACHA_EQ_PAINTED = 0;
 let GACHA = { open: false, name: "", me: "", st: null, pool: null, last: null, busy: 0, err: "", note: "" };
 
@@ -13917,7 +14018,7 @@ function gachaEqLoad(force) {
   return gachaFetch("/equipped", null, 8000).then(j => {
     if (j && Array.isArray(j.rows)) {
       const m2 = new Map();
-      for (const r of j.rows) { if (r && r.n) m2.set(tnorm(r.n), { b: String(r.b || ""), t: String(r.t || "") }); }
+      for (const r of j.rows) { if (r && r.n) m2.set(tnorm(r.n), { b: String(r.b || ""), t: String(r.t || ""), e: String(r.e || "") }); }
       GACHA_EQ = m2; GACHA_EQ_AT = Date.now(); GACHA_EQ_ERR = "";
     } else GACHA_EQ_ERR = (j && j.code) || "err";
   }, () => { GACHA_EQ_ERR = "net"; }).finally(() => { GACHA_EQ_BUSY = false; });
@@ -13929,6 +14030,14 @@ function gachaOf(name) {
 function gachaBorderCls(name) {   // 카드 바깥 링 클래스 — 없으면 ""
   const g = gachaOf(name); const k = g && g.b;
   return (k && GACHA_BD.has(k)) ? "gb-" + String(k).slice(3) : "";
+}
+function gachaEffectOf(name) {    // 끼고 있는 뽑기 이펙트 키 — 없으면 ""
+  const g = gachaOf(name); const k = g && g.e;
+  return (k && GACHA_EF.has(k)) ? k : "";
+}
+function gachaEffectCls(name) {   // 이펙트 CSS 클래스(.ge-sakura …) — 없으면 ""
+  const k = gachaEffectOf(name);
+  return k ? "ge-" + k.slice(3) : "";
 }
 function gachaTitleHtml(name) {   // 이름 옆 한정 칭호 뱃지
   const g = gachaOf(name); const k = g && g.t; const t = k && GACHA_TT.get(k);
@@ -14009,7 +14118,7 @@ function gachaEquip(kind, key) {
 /* 장착 결과를 내 프로필에 즉시 반영 — 지금 보고 있는 전적창이 내 것이면 다시 그린다(아니면 공개 목록이 곧 따라온다) */
 function gachaSyncMine(rerender) {
   const st = GACHA.st; if (!st || !GACHA.me) return;
-  const v = { b: (st.equip && st.equip.border) || "", t: (st.equip && st.equip.title) || "" };
+  const v = { b: (st.equip && st.equip.border) || "", t: (st.equip && st.equip.title) || "", e: (st.equip && st.equip.effect) || "" };
   GACHA_EQ.set(tnorm(GACHA.me), v);
   GACHA_EQ_AT = Date.now();
   if (rerender && CUR_PLAYER && tnorm(CUR_PLAYER) === tnorm(GACHA.me)) {
@@ -14025,7 +14134,7 @@ function gachaLogin() {
 function fmtP(n) { try { return Number(n || 0).toLocaleString(); } catch (e) { return String(n); } }
 function gachaBtnHtml(name) {       // 내 전적창(누구 것이든) 상단 액션 — 뽑기의 존재를 알리는 유일한 입구
   const arg = JSON.stringify(String(name || "")).replace(/"/g, "&quot;");
-  return `<button type="button" class="gcta" onclick="gachaOpen(${arg})" title="포인트로 한정 테두리·칭호를 뽑아 이 전적창에 낀다 · 1회 10P / 5회 45P"><span class="gk">🎰</span> 포인트 뽑기</button>`;
+  return `<button type="button" class="gcta" onclick="gachaOpen(${arg})" title="포인트로 한정 테두리·칭호·이펙트를 뽑아 이 전적창에 낀다 · 1회 10P / 5회 45P"><span class="gk">🎰</span> 포인트 뽑기</button>`;
 }
 function gachaAfterRender(name) {   // 로그인하고 돌아왔으면 보던 뽑기 팝업을 다시 연다
   let want = "";
@@ -14035,10 +14144,14 @@ function gachaAfterRender(name) {   // 로그인하고 돌아왔으면 보던 �
   if (tnorm(want) === tnorm(name)) setTimeout(() => { if (dcValid()) gachaOpen(name); }, 60);
 }
 /* ── 그리기 ── */
-function gachaPreview(kind, key) {   // 작은 미리보기 — 테두리는 실제 CSS 그라데이션 그대로, 칭호는 등급색 칩
+function gachaPreview(kind, key) {   // 작은 미리보기 — 테두리는 실제 CSS 그라데이션 그대로, 칭호는 등급색 칩, 이펙트는 테마 색 사각+
   if (kind === "title") {
     const t = GACHA_TT.get(key) || {};
     return `<span class="pp pvt"><i class="${GACHA_TIER_CSS[t.tier] || "gtt-일반"}">${esc(t.e || "")} ${esc(t.n || "")}</i></span>`;
+  }
+  if (kind === "effect") {
+    const f = GACHA_EF.get(key) || {};
+    return `<span class="pp pfx pe-${escAttr(String(key).slice(3))}"><i>${esc(f.kj || "✨")}</i></span>`;
   }
   const cls = kind === "border" ? "gb-" + String(key).slice(3) : "";
   return `<span class="pp ${cls}"><i></i></span>`;
@@ -14048,9 +14161,10 @@ function gachaPaint() {
   const st = GACHA.st, on = dcValid();
   const rows = [];
   if (st) rows.push(`<div class="gcm-top"><span class="gcm-pts">💰 ${fmtP(st.pts)}P<small>보유</small></span>
-      <span class="gcm-have">🖼️ 테두리 ${(st.have.border || []).length}/${st.total_border} · 🏷️ 칭호 ${(st.have.title || []).length}/${st.total_title}</span>
+      <span class="gcm-have">🖼️ 테두리 ${(st.have.border || []).length}/${st.total_border} · 🏷️ 칭호 ${(st.have.title || []).length}/${st.total_title} · ✨ 이펙트 ${(st.have.effect || []).length}/${st.total_effect}</span>
       ${st.equip && st.equip.border ? `<span class="gtt gtt-레어" style="margin-left:auto">🖼️ ${esc((GACHA_BD.get(st.equip.border) || {}).n || "")}</span>` : ""}
       ${st.equip && st.equip.title ? `<span class="gtt ${GACHA_TIER_CSS[(GACHA_TT.get(st.equip.title) || {}).tier] || "gtt-일반"}">${esc((GACHA_TT.get(st.equip.title) || {}).e || "")} ${esc((GACHA_TT.get(st.equip.title) || {}).n || "")}</span>` : ""}
+      ${st.equip && st.equip.effect ? `<span class="gtt ${GACHA_TIER_CSS[(GACHA_EF.get(st.equip.effect) || {}).tier] || "gtt-일반"}">✨ ${esc((GACHA_EF.get(st.equip.effect) || {}).n || "")}</span>` : ""}
     </div>`);
   else if (on) rows.push(`<div class="gcm-top"><span class="gcm-have">불러오는 중…</span></div>`);
   if (on) {
@@ -14080,13 +14194,15 @@ function gachaPaint() {
       ${L.some(x => !x.dup && x.kind !== "pts") ? `<div class="gcm-note">새로 얻은 건 아래 <b>내 한정 장식</b>에서 바로 낄 수 있어요.</div>` : ""}</div>`);
   }
   // 내가 가진 것 — 장착/해제
-  const hb = (st && st.have.border) || [], ht = (st && st.have.title) || [];
+  const hb = (st && st.have.border) || [], ht = (st && st.have.title) || [], he = (st && st.have.effect) || [];
   if (st) {
-    rows.push(`<div class="gcm-sec"><h3>🎨 내 한정 장식 <span class="cnt">${hb.length + ht.length}개</span></h3>`);
-    if (!hb.length && !ht.length) rows.push(`<div class="gcm-note">아직 없어요 — 한 번 돌려 보세요. 안 나오면 포인트를 돌려받아요.</div>`);
+    rows.push(`<div class="gcm-sec"><h3>🎨 내 한정 장식 <span class="cnt">${hb.length + ht.length + he.length}개</span></h3>`);
+    if (!hb.length && !ht.length && !he.length) rows.push(`<div class="gcm-note">아직 없어요 — 한 번 돌려 보세요. 안 나오면 포인트를 돌려받아요.</div>`);
     else {
       rows.push(`<div class="gcm-grid">`);
       if (hb.length) rows.push(`<button type="button" class="gpv${(st.equip || {}).border ? " own" : ""}" style="cursor:pointer" onclick="gachaEquip('border','')" title="장착 해제"><span class="pp"></span><span class="nm">🖼️ 테두리 끄기</span><span class="tg">장착 안 함</span></button>`);
+      if (ht.length) rows.push(`<button type="button" class="gpv${(st.equip || {}).title ? " own" : ""}" style="cursor:pointer" onclick="gachaEquip('title','')" title="장착 해제"><span class="pp pvt"><i class="gtt-일반">🏷️</i></span><span class="nm">🏷️ 칭호 끄기</span><span class="tg">장착 안 함</span></button>`);
+      if (he.length) rows.push(`<button type="button" class="gpv${(st.equip || {}).effect ? " own" : ""}" style="cursor:pointer" onclick="gachaEquip('effect','')" title="이펙트 해제 — 십이귀월·귀살대는 원래 연출로 돌아간다"><span class="pp pfx pf-none"><i>—</i></span><span class="nm">✨ 이펙트 끄기</span><span class="tg">장착 안 함</span></button>`);
       for (const k of hb) {
         const b = GACHA_BD.get(k); if (!b) continue;
         const onnow = (st.equip || {}).border === k;
@@ -14099,33 +14215,41 @@ function gachaPaint() {
         rows.push(`<div class="gpv own">${gachaPreview("title", k)}<span class="nm">🏷️ 한정 칭호</span><span class="tg">${esc(t.tier)} 등급</span>
           <button type="button" class="eq${onnow ? " on" : ""}" onclick="gachaEquip('title','${escAttr(onnow ? "" : k)}')">${onnow ? "✓ 장착 중" : "장착"}</button></div>`);
       }
+      for (const k of he) {
+        const f = GACHA_EF.get(k); if (!f) continue;
+        const onnow = (st.equip || {}).effect === k;
+        rows.push(`<div class="gpv own">${gachaPreview("effect", k)}<span class="nm">✨ ${esc(f.n)}</span><span class="tg" title="${escAttr(f.d)}">${esc(f.tier)} 등급 · 이펙트</span>
+          <button type="button" class="eq${onnow ? " on" : ""}" onclick="gachaEquip('effect','${escAttr(onnow ? "" : k)}')">${onnow ? "✓ 장착 중" : "장착"}</button></div>`);
+      }
       rows.push(`</div>`);
     }
     rows.push(`</div>`);
   }
   // 전체 상품 + 확률
   const pool = GACHA.pool;
-  rows.push(`<div class="gcm-sec"><h3>🎁 뽑기 상품 <span class="cnt">한정 테두리 5 · 칭호 8 · 포인트</span></h3>`);
+  rows.push(`<div class="gcm-sec"><h3>🎁 뽑기 상품 <span class="cnt">${pool ? `한정 테두리 ${pool.filter(x => x.kind === "border").length} · 칭호 ${pool.filter(x => x.kind === "title").length} · 이펙트 ${pool.filter(x => x.kind === "effect").length} · 포인트` : "한정 테두리 5 · 칭호 8 · 이펙트 5 · 포인트"}</span></h3>`);
   if (!pool) rows.push(`<div class="gcm-note">${GACHA.note ? esc(GACHA.note) : "확률표를 불러오는 중…"}</div>`);
   else {
-    const bd = pool.filter(x => x.kind === "border"), tt = pool.filter(x => x.kind === "title"), pt = pool.filter(x => x.kind === "pts");
+    const bd = pool.filter(x => x.kind === "border"), tt = pool.filter(x => x.kind === "title"),
+          ef = pool.filter(x => x.kind === "effect"), pt = pool.filter(x => x.kind === "pts");
     rows.push(`<div class="gcm-grid">` + bd.map(x => `<div class="gpv"><span class="od">${x.odds}%</span>${gachaPreview("border", x.key)}<span class="nm">${esc(x.name)}</span><span class="tg">${esc(x.tier)} 등급 · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
     rows.push(`<div class="gcm-grid" style="margin-top:8px">` + tt.map(x => `<div class="gpv"><span class="od">${x.odds}%</span>${gachaPreview("title", x.key)}<span class="nm">${esc(x.name)}</span><span class="tg">${esc(x.tier)} 등급 · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
+    rows.push(`<div class="gcm-grid" style="margin-top:8px">` + ef.map(x => `<div class="gpv"><span class="od">${x.odds}%</span>${gachaPreview("effect", x.key)}<span class="nm">✨ ${esc(x.name)}</span><span class="tg" title="${escAttr(x.desc || "")}">${esc(x.tier)} 등급 · 중복 ${x.refund}P</span></div>`).join("") + `</div>`);
     rows.push(`<details class="gcm-fold" style="margin-top:10px"><summary>확률표 자세히 · 포인트 상품</summary>
       <table class="gcm-odds"><thead><tr><th>상품</th><th>등급</th><th style="text-align:right">확률</th></tr></thead><tbody>
-      ${pool.map(x => `<tr${x.kind === "pts" ? ' class="pts"' : ""}><td class="n">${esc(x.emoji)} ${esc(x.name)}${x.kind === "pts" ? "" : " " + (x.kind === "border" ? "테두리" : "칭호")}</td><td>${esc(x.tier)}</td><td class="r">${x.odds}%</td></tr>`).join("")}
+      ${pool.map(x => `<tr${x.kind === "pts" ? ' class="pts"' : ""}><td class="n">${esc(x.emoji)} ${esc(x.name)}${x.kind === "pts" ? "" : " " + (x.kind === "border" ? "테두리" : x.kind === "effect" ? "이펙트" : "칭호")}</td><td>${esc(x.tier)}</td><td class="r">${x.odds}%</td></tr>`).join("")}
       </tbody></table>
       <div class="gcm-note">중복 당첨은 등급별 포인트로 돌려받아요(일반 2 · 레어 6 · 에픽 12 · 전설 30P). 전부 모아도 기대 환급이 뽑기 값보다 적어서 포인트가 불어나지 않아요.</div>
       ${pt.length ? `<div class="gcm-note">포인트 상품: ${pt.map(x => x.name + " " + x.odds + "%").join(" · ")}</div>` : ""}
     </details>`);
   }
   rows.push(`</div>`);
-  rows.push(`<div class="gcm-note">한정 테두리·칭호는 <b>squad.gg 내 전적창</b>에만 보여요 — 내전 참여·호출 순번·권한과는 아무 상관 없는 꾸미기입니다.
+  rows.push(`<div class="gcm-note">한정 테두리·칭호·이펙트는 <b>squad.gg 내 전적창</b>에만 보여요 — 내전 참여·호출 순번·권한과는 아무 상관 없는 꾸미기입니다.
     디스코드에서도 <b>/뽑기</b> 로 같은 뽑기를 할 수 있어요.</div>`);
 
   gachaHost().innerHTML = `<div class="gcm-back" onclick="gachaBack(event)">
     <div class="gcm-card" role="dialog" aria-modal="true" aria-label="포인트 뽑기" tabindex="-1" onclick="event.stopPropagation()">
-      <div class="gcm-hd">🎰 <b>포인트 뽑기</b><span class="gcm-hs">한정 테두리 · 칭호</span>
+      <div class="gcm-hd">🎰 <b>포인트 뽑기</b><span class="gcm-hs">한정 테두리 · 칭호 · 이펙트</span>
         <button type="button" class="gcm-x" onclick="gachaClose()" aria-label="닫기 (Esc)">✕</button></div>
       <div class="gcm-body">${rows.join("")}</div>
     </div></div>`;
@@ -14463,7 +14587,12 @@ function renderPlayer(name){
   GACHA_EQ_PAINTED = GACHA_EQ_AT;
   try { gachaEqLoad(false).then(() => { if (GACHA_EQ_AT && GACHA_EQ_AT !== GACHA_EQ_PAINTED && CUR_PLAYER === name) { GACHA_EQ_PAINTED = GACHA_EQ_AT; const _y = window.scrollY; renderPlayer(name); window.scrollTo(0, _y); } }); } catch (e) {}
   const _topRow=(_emb||_stars)?`<div class="kz-toprow">${_emb}${_stars}</div>`:"";
-  const _kzFx=_kzK?`<div class="kzp-fx"><div class="kzp-rays"></div><span class="kzp-kj">${_kzK==="up"?"上弦":(_kzK==="low"?"下弦":"鬼殺隊")}</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kzp-flash"></div>`:"";
+  // ✨ 뽑기 한정 이펙트 — 끼면 이 연출이 십이귀월/귀살대 연출 자리에 들어온다(끄면 원래 연출로 돌아온다)
+  const _geKey=(typeof gachaEffectOf === "function")?gachaEffectOf(name):"";
+  const _geCls=_geKey?"ge-"+_geKey.slice(3):"";
+  const _geEf=_geKey?GACHA_EF.get(_geKey):null;
+  const _kzFx=(_kzK&&!_geCls)?`<div class="kzp-fx"><div class="kzp-rays"></div><span class="kzp-kj">${_kzK==="up"?"上弦":(_kzK==="low"?"下弦":"鬼殺隊")}</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kzp-flash"></div>`:"";
+  const _geFx=_geCls?`<div class="ge-fx"><div class="ge-halo"></div><div class="ge-rays"></div><span class="ge-kj">${esc((_geEf||{}).kj||"")}</span>${"<i></i>".repeat(12)}</div><div class="ge-flash"></div>`:"";
   // 📱 [P-23] 폰: 머리 카드는 이름·뱃지만 남기고, 승률 링·지표 칸·플레이스타일·밤 카드는 탭 줄 밑 「요약」 카드로 옮긴다(같은 조각을 PC 는 머리 카드에, 폰은 요약에).
   const _ph=profPhone();
   const ctaHtml=`<button class="st-cta" onclick="go('style','${escAttr(name)}')"><span class="st-cta-i">📊</span><span><b>플레이스타일 자세히보기</b><small>통산 세부 지표 25종 · 포지션 등급 · 챔피언 풀 · 진영·시간대 패턴</small></span><span class="st-cta-a">→</span></button>`;
@@ -14483,9 +14612,9 @@ function renderPlayer(name){
   view().innerHTML=`
     <div class="backrow sharerow"><button class="backbtn" onclick="goBack()">← 뒤로</button><span class="bract">${gachaBtnHtml(name)}${shareBtn('p',name)}</span></div>
     ${_fellMsg}
-    ${_gbCls?`<div class="gbw ${_gbCls}">`:''}<div class="card${_splash?' hasbanner':''}${_kzK?' kz-prof kz-'+_kzK:''}" style="margin-top:${_gbCls?'0':'10px'};position:relative">
+    ${_gbCls?`<div class="gbw ${_gbCls}">`:''}<div class="card${_splash?' hasbanner':''}${_geCls?' kz-prof ge-prof '+_geCls:(_kzK?' kz-prof kz-'+_kzK:'')}" style="margin-top:${_gbCls?'0':'10px'};position:relative">
       ${bannerHtml}
-      ${_kzFx}${_topRow}
+      ${_kzFx}${_geFx}${_topRow}
       <div class="prof${_emb?' profemb':''}">
         <div class="profmain" style="flex:1">
           ${(()=>{const _pi=profIconHtml(name); return _pi?`<div class="pidrow">${_pi}<div class="pidtxt">`:"";})()}
@@ -15816,7 +15945,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611301030";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611301256";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
