@@ -52,7 +52,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "82.97"
+CURRENT_VERSION = "83.91"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -7751,6 +7751,14 @@ def update_hof_stats(force=False):
             if len(rows) <= 1: continue
             
             headers = rows[0]
+            if is_classic:
+                # 🎯 [v83.91] MVP/ACE 포지션 Z-score 기준을 방금 읽은 협곡 최근 판으로 갱신 — 표본이 모자란 포지션은
+                #   실측 상수(ROLE_SCORE_PRIOR)를 그대로 쓴다. 점수 산식·시트 기록값은 건드리지 않는다(순위 키만).
+                try:
+                    _rs = refresh_role_score_stats(rows, headers)
+                    _dyn = {k: f"{v[0]:.2f}/{v[1]:.2f}({v[2]}판)" for k, v in _rs.items() if v[2]}
+                    if _dyn: print(f"[mvp] 포지션 Z-score 기준 {_dyn}", flush=True)
+                except Exception: pass
             col_gid = headers.index("게임ID") if "게임ID" in headers else -1
             col_name = headers.index("소환사명") if "소환사명" in headers else -1
             col_puuid = headers.index("PUUID") if "PUUID" in headers else -1
@@ -12663,6 +12671,110 @@ def _eog_puuid_team(match_data):
         return {}
     return out
 
+# 🎯 [v83.91] 포지션별 AI점수 기준값 — MVP/ACE 를 '절대 점수 최고'가 아니라 '같은 라인 안에서 얼마나 잘했나'(Z-score)로 고른다.
+#   사유(실측): AI점수 절대 스케일이 라인마다 달라(최근 3개월 1,416판 MVP/ACE 비중 원딜 36.2%·정글 28.0% vs
+#   서폿 4.9%·탑 12.5%) 원점수 max 로 뽑으면 라인이 사실상 고정됐다. 아래는 그 1,416판의 포지션별 평균·표준편차이며,
+#   시트를 읽을 때 최근 판으로 다시 재고(refresh_role_score_stats) 표본이 부족하면 이 상수로 돌아간다.
+#   ⚠️ 시트 '점수'에 기록되는 숫자(웹 AI-Score·십이귀월 산식)는 기존 스케일 그대로다 — 순위 비교 키에만 Z를 쓴다.
+ROLE_SCORE_PRIOR = {
+    "TOP":     (22.27, 8.35),
+    "JUNGLE":  (26.03, 9.31),
+    "MIDDLE":  (22.92, 9.68),
+    "BOTTOM":  (25.20, 10.82),
+    "UTILITY": (22.99, 7.87),
+}
+ROLE_SCORE_STATS = {r: {"mu": m, "sd": s, "n": 0} for r, (m, s) in ROLE_SCORE_PRIOR.items()}
+_ROLE_SCORE_LOCK = threading.Lock()
+_ROLE_SCORE_MIN_N = 200        # 포지션당 최소 표본 — 못 미치면 실측 상수 유지
+_ROLE_SCORE_PRIOR_W = 400.0    # 사전분포 가중(가상 표본) — 최근 표본이 적을수록 상수 쪽으로 수축
+_ROLE_SCORE_DAYS = 90          # 최근 3개월 판만 센다
+_ROLE_SCORE_KOR = {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE", "원딜": "BOTTOM", "서폿": "UTILITY"}
+
+
+def role_z_score(score, role):
+    """(점수 − 그 포지션 평균) / 표준편차. 역할을 모르면(NONE·빈 값·아이콘 문자열 등) None → 호출부가 원점수로 폴백."""
+    _k = str(role or "").strip()
+    st = ROLE_SCORE_STATS.get(_ROLE_SCORE_KOR.get(_k, _k.upper()))
+    if not st: return None
+    try: sd = float(st.get("sd") or 0.0)
+    except Exception: return None
+    if sd <= 0: return None
+    try: return (float(score) - float(st.get("mu") or 0.0)) / sd
+    except Exception: return None
+
+
+def pick_award(cands, is_aram=False):
+    """한 팀의 수상자 1명(MVP·ACE) — 포지션 Z-score 최고.
+    칼바람이거나 역할을 모르는 선수가 섞이면 기존 절대 AI점수로 폴백한다(Z와 원점수는 눈금이 달라
+    한 판에서 섞어 비교하면 원점수가 무조건 이긴다)."""
+    if not cands: return None
+    if not is_aram:
+        _zs = [role_z_score(p.get("score", 0), p.get("role")) for p in cands]
+        if all(_z is not None for _z in _zs):
+            return cands[max(range(len(cands)), key=lambda _i: _zs[_i])]
+    return max(cands, key=lambda p: p.get("score", 0))
+
+
+def refresh_role_score_stats(rows, headers=None, now=None):
+    """협곡 시트 행에서 최근 90일 '포지션·점수'를 모아 포지션별 평균·표준편차를 갱신한다.
+
+    표본이 _ROLE_SCORE_MIN_N 미만인 포지션은 실측 상수(ROLE_SCORE_PRIOR)를 그대로 쓴다.
+    표본이 있어도 사전분포 가중(_ROLE_SCORE_PRIOR_W)만큼 상수 쪽으로 수축시켜 기준이 흔들리지 않게 한다.
+    반환: {포지션: (mu, sd, n)} — 갱신 후 값(시트가 비었거나 열이 없으면 지금 값 그대로).
+    """
+    def _snapshot():
+        return {r: (ROLE_SCORE_STATS[r]["mu"], ROLE_SCORE_STATS[r]["sd"], ROLE_SCORE_STATS[r]["n"])
+                for r in ROLE_SCORE_PRIOR}
+    out = _snapshot()
+    try:
+        import datetime as _dt
+        if not rows or len(rows) <= 1: return out
+        h = list(headers or rows[0] or [])
+        def _ci(name):
+            try: return h.index(name)
+            except ValueError: return -1
+        c_pos, c_score, c_date = _ci("포지션"), _ci("점수"), _ci("날짜")
+        if c_pos == -1 or c_score == -1: return out
+        _cut = (now or _dt.datetime.now()) - _dt.timedelta(days=_ROLE_SCORE_DAYS)
+        vals = {r: [] for r in ROLE_SCORE_PRIOR}
+        for row in rows[1:]:
+            if not isinstance(row, (list, tuple)) or c_score >= len(row): continue
+            role = _ROLE_SCORE_KOR.get(str(row[c_pos]).strip() if c_pos < len(row) else "")
+            if not role: continue
+            try: sc = float(str(row[c_score]).strip() or 0)
+            except Exception: continue
+            if not (0.0 < sc <= 300.0): continue          # 빈 칸·깨진 값·이상치 제외
+            if c_date != -1:
+                _m = re.match(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})",
+                              str(row[c_date]) if c_date < len(row) else "")
+                if not _m: continue                        # 날짜를 모르는 행은 '최근' 판이라 할 수 없다
+                try:
+                    if _dt.datetime(int(_m.group(1)), int(_m.group(2)), int(_m.group(3))) < _cut: continue
+                except ValueError: continue
+            vals[role].append(sc)
+        upd = {}
+        for role, xs in vals.items():
+            n = len(xs)
+            if n < _ROLE_SCORE_MIN_N: continue            # 표본 부족 → 실측 상수 유지
+            mu_o = sum(xs) / n
+            sd_o = (sum((x - mu_o) ** 2 for x in xs) / max(1, n - 1)) ** 0.5
+            p_mu, p_sd = ROLE_SCORE_PRIOR[role]
+            # 🛡 안전밸드 — '점수' 열이 다른 눈금(웨 점수·뒤바뀐 열 등)으로 오면 순위 기준이 통째로 틀어진다.
+            #   중앙값으로 보아 실측 기준에서 12점 넘게 벗어나면 갱신하지 않고 상수를 유지한다(중앙값은 이상치에 강함).
+            _med = sorted(xs)[n // 2]
+            if not (5.0 <= _med <= 60.0) or abs(_med - p_mu) > 12.0: continue
+            w = n / (n + _ROLE_SCORE_PRIOR_W)
+            upd[role] = {"mu": w * mu_o + (1 - w) * p_mu,
+                         "sd": max(1.0, w * sd_o + (1 - w) * p_sd), "n": n}
+        if upd:
+            with _ROLE_SCORE_LOCK:
+                ROLE_SCORE_STATS.update(upd)
+            out = _snapshot()
+        return out
+    except Exception:
+        return out
+
+
 def _sides_swapped(rows, puuid_team):
     """rows: [(시트 진영 라벨, PUUID)] — 진짜 팀과 비교해 라벨이 통째로 뒤바뀐 판이면 True."""
     ok = bad = 0
@@ -13020,14 +13132,16 @@ def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red
             mvp = next((p for p in ps if _valid_pu(p)), ps[0])   # (임시 기본값) — 아래서 이긴팀 기준으로 재선정
 
             # 🔥 [V81.25] MVP=이긴팀 최고 · ACE=진팀 최고 · 역적=진팀 최저(편향수정).
+            # 🎯 [v83.91] '최고'의 기준을 포지션 Z-score 로 바꿈 — AI점수 원점수는 라인별 눈금이 달라(원딜·정글이
+            #   구조적으로 높다) 원점수 max 는 원딜·정글에 MVP/ACE 를 몰아줬다. pick_award 가 칼바람·역할미상을 알아서 폴백한다.
             win_t = next((tid for tid in (100, 200) if teams.get(tid, {}).get('win')), None)
             if win_t:
                 winners = [p for p in pool if p.get('t_id') == win_t]
                 losers  = [p for p in pool if p.get('t_id') != win_t]
             else:                                    # 승패 불명(드묾) → 전체를 한 풀로(구버전 호환)
                 winners, losers = pool, []
-            if winners: mvp = max(winners, key=lambda x: x['score'])         # 이긴팀 최고
-            ace = max(losers, key=lambda x: x['score']) if losers else None   # 진팀 최고
+            if winners: mvp = pick_award(winners, is_aram=is_aram) or mvp        # 이긴팀 최고
+            ace = pick_award(losers, is_aram=is_aram) if losers else None        # 진팀 최고
 
             # 역적: 진팀(없으면 전체)에서 '같은 역할 맞상대(평균 상한 cap)보다 크게 뒤진 사람'.
             #   AI점수는 역할마다 절대 스케일이 달라(원딜·미드 천장↑, 서폿↓) 전체 최저/−1σ 방식이
