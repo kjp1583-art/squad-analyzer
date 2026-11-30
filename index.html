@@ -10571,6 +10571,7 @@ function labCalc(){ return _funMemo("lab",()=>{
   out.sort((a,b)=>b.pct-a.pct||b.uniq-a.uniq); out.forEach((r,i)=>r.rank=i+1); return out; }); }
 function labOf(name){ const cn=canonOfName(name); return labCalc().find(r=>r.name===cn||r.name===name)||null; }
 function labMood(pct){ return pct>=70?'매드사이언티스트':(pct<=35?'깎는 노인':'평범한 로테이션'); }
+function _f3Pp(v){ const n=Math.abs(v)<0.5?0:Math.round(v); return (n>0?'+':'')+n; }   // -0%p 방지
 let TGT_OPEN=false, BUS_OPEN=false, LAB_OPEN=false;
 function toggleTgt(){ TGT_OPEN=!TGT_OPEN; const y=window.scrollY; renderTiers(); window.scrollTo(0,y); }
 function toggleBus(){ BUS_OPEN=!BUS_OPEN; const y=window.scrollY; renderTiers(); window.scrollTo(0,y); }
@@ -10579,7 +10580,7 @@ function _f3Rows(arr,rowFn){ return arr.map(rowFn).join('')||'<div class="muted"
 function targetHtml(){
   const L=targetCalc(); if(L.length<5) return '';
   const mx=Math.max(...L.map(r=>Math.abs(r.idx)))||1;
-  const row=r=>_idxRow(r.rank,r.name,r.tier,`${r.idx>0?'+':''}${r.idx.toFixed(0)}%p`,Math.min(100,Math.abs(r.idx)/mx*100),r.idx>=0,
+  const row=r=>_idxRow(r.rank,r.name,r.tier,`${_f3Pp(r.idx)}%p`,Math.min(100,Math.abs(r.idx)/mx*100),r.idx>=0,
     `🎯 ${esc(r.champ)} · 내 판 ${r.inR.toFixed(0)}%(${r.inG}판) / 불참 ${r.outR.toFixed(0)}% · 챔프 ${r.champG}판`);
   const N=TGT_OPEN?L.length:5;
   return `<div class="card" style="margin:10px 0 12px;padding:12px 14px">
@@ -10597,7 +10598,7 @@ function targetHtml(){
 function busHtml(){
   const L=busCalc(); if(L.length<5) return '';
   const mx=Math.max(...L.map(r=>Math.abs(r.idx)))||1;
-  const row=r=>_idxRow(r.rank,r.name,r.tier,`${r.idx>0?'+':''}${r.idx.toFixed(0)}%p`,Math.min(100,Math.abs(r.idx)/mx*100),r.idx>=0,
+  const row=r=>_idxRow(r.rank,r.name,r.tier,`${_f3Pp(r.idx)}%p`,Math.min(100,Math.abs(r.idx)/mx*100),r.idx>=0,
     `🚌 하위권 승률 ${r.lowR.toFixed(0)}%(${r.low}판) · 1등 패율 ${r.topLR.toFixed(0)}%(${r.top}판)`);
   const N=BUS_OPEN?L.length:5;
   return `<div class="card" style="margin:10px 0 12px;padding:12px 14px">
@@ -10615,7 +10616,7 @@ function busHtml(){
 function labHtml(){
   const L=labCalc(); if(L.length<5) return '';
   const row=r=>_idxRow(r.rank,r.name,r.tier,`${r.pct.toFixed(0)}%`,Math.min(100,r.pct),r.pct>=70,
-    `🧪 ${r.uniq}/${r.n}챔프 · ${labMood(r.pct)}`);
+    `🧪 ${r.uniq}/${r.n}챔프`);
   const N=LAB_OPEN?L.length:5;
   return `<div class="card" style="margin:10px 0 12px;padding:12px 14px">
     <h3 style="margin:0 0 2px;font-size:15px">🧪 실험실지수 <span class="muted" style="font-size:var(--fs-sm)">— 매드사이언티스트 vs 깎는 노인 · ${L.length}명</span></h3>
@@ -14791,12 +14792,12 @@ function renderPlayer(name){
         "주포지션 동료 대비 CS/분 백분위 − 킬관여 백분위. 양수가 클수록 파밍만 하고 한타엔 없는 강박형, 음수면 난전형.")); }
     // 🎯🚌🧪 [2026-11-30 사장님 지시] 재미 지수 3종 — 저격 · 버스 · 실험실
     { const r=(typeof targetOf==='function')?targetOf(name):null;
-      if(r) it.push(cell("🎯 저격지수",`${r.idx>0?'+':''}${r.idx.toFixed(0)}<span style="font-size:11px;color:var(--mut)">%p</span>`,
+      if(r) it.push(cell("🎯 저격지수",`${_f3Pp(r.idx)}<span style="font-size:11px;color:var(--mut)">%p</span>`,
         `${esc(r.champ)} · 내 판 ${r.inR.toFixed(0)}% / 불참 ${r.outR.toFixed(0)}% · ${r.rank}위/${targetCalc().length}명`,
         r.idx>=10?'cmp-good':(r.idx<=-10?'cmp-bad':''),
         "내 주력 챔프(4판 이상)가 내가 뛴 판에서 상대 팀에게 밴된 비율 − 내가 빠진 판의 그 챔프 밴율(기준선). 양수일수록 상대가 나를 견제하려고 밴한다는 뜻이고, 그 폭이 제일 큰 챔프를 보여 줍니다. 음수면 내가 뛸 때 오히려 덜 밴되는 챔프.")); }
     { const r=(typeof busOf==='function')?busOf(name):null;
-      if(r) it.push(cell("🚌 버스탑승지수",`${r.idx>0?'+':''}${r.idx.toFixed(0)}<span style="font-size:11px;color:var(--mut)">%p</span>`,
+      if(r) it.push(cell("🚌 버스탑승지수",`${_f3Pp(r.idx)}<span style="font-size:11px;color:var(--mut)">%p</span>`,
         `하위권 승률 ${r.lowR.toFixed(0)}% (${r.low}판) · 1등 패율 ${r.topLR.toFixed(0)}% (${r.top}판) · ${r.rank}위/${busCalc().length}명`,
         r.idx>=15?'cmp-good':(r.idx<=-15?'cmp-bad':''),
         "그 판 팀 안 인게임 AI점수 순위로, 팀 하위권(4·5등)일 때 승률 − 팀 1등일 때 패율. 높을수록 '내가 못해도 이기고 내가 잘해도 안 진다' = 버스 탑승객, 낮으면 내가 버스 기사.")); }
@@ -16304,7 +16305,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202611301815";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202611301905";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
