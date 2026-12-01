@@ -2963,7 +2963,9 @@ window.SGG_DC_BOOT=(function(){
   .dl-thumb{position:relative;display:block;aspect-ratio:1/1;background:#0f1219}
   .dl-thumb img{width:100%;height:100%;object-fit:contain;display:block}
   .dl-cat{position:absolute;left:8px;top:8px;background:rgba(17,19,26,.86);border:1px solid var(--line);color:var(--sub);
-    border-radius:6px;padding:2px 7px;font-size:var(--fs-2xs);font-weight:800}
+    border-radius:6px;padding:2px 7px;font-size:var(--fs-2xs);font-weight:800;
+    /* 「⭐ 맛장유 Pick」 배지(오른쪽 8px)와 겹치지 않게 — 긴 상품종류는 …로 줄인다 */
+    max-width:calc(100% - 100px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dl-pickbadge{position:absolute;right:8px;top:8px;display:inline-flex;align-items:center;gap:3px;border-radius:999px;
     padding:3px 9px;font-size:var(--fs-2xs);font-weight:900;color:#3a2600;letter-spacing:-.2px;
     background:linear-gradient(180deg,#ffe08a,#e8a825);box-shadow:0 4px 12px rgba(0,0,0,.42)}
@@ -16841,7 +16843,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612011530";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612011540";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
