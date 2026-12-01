@@ -8,7 +8,7 @@
   E2 카드 딱지는 상품종류(category) 그대로 (마우스·요거트·스피커 …)
   F 대가성 문구(쿠팡 파트너스)가 화면 위·아래 두 번 보인다
   G ⭐ 맛장유 Pick — item.pick 카드가 맨 앞에 오고 「⭐ 맛장유 Pick」 금색 배지·dl-pick 강조가 붙는다(다른 카드엔 없음)
-  H 홈 「귀살대」 밑 빈 자리 랜덤 픽 카드 — 픽 상품만 뽑고, 배지·상품명·가격·쿠팡 링크·대가성 문구가 있고 🎲 으로 다른 픽이 나온다
+  H 홈 「귀살대」 밑 빈 자리 랜덤 픽 카드 — 픽 상품 중 서로 다른 2개가 위아래 두 줄로 뜨고, 줄마다 배지·상품명·가격·할인율·쿠팡 링크가 있으며 대가성 문구는 카드 아래 한 번 · 🎲 을 누르면 지금 2개를 뺀 다른 2개가 나온다
   I 폰(360) · PC(1440) 가로 넘침 0 · 상단 구역 버튼이 한 줄 · 콘솔 오류 0
 """
 import asyncio, json, os, sys, tempfile
@@ -39,15 +39,22 @@ CARDS_JS = """()=>[...document.querySelectorAll('.dl-card')].map(c=>({
 }))"""
 OV_JS = "()=>({sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth})"
 MJP_JS = """()=>{const h=document.querySelector('.mjp-mount'); if(!h) return null; const c=h.querySelector('.mjp');
-  return {hidden:h.hidden, id:h.dataset.id||null, hasCard:!!c,
-    name:c?c.querySelector('.mjp-nm').textContent.trim():null,
-    price:c?c.querySelector('.mjp-pr b').textContent.trim():null,
+  const rows=[...h.querySelectorAll('.mjp-in')].map(a=>({name:a.querySelector('.mjp-nm').textContent.trim(),
+    price:a.querySelector('.mjp-pr b').textContent.trim(),
+    off:a.querySelector('.mjp-off')?a.querySelector('.mjp-off').textContent.trim():null,
+    go:a.querySelector('.mjp-go').textContent.trim(),
+    href:a.getAttribute('href'), target:a.getAttribute('target'), rel:a.getAttribute('rel')||'',
+    img:a.querySelector('.mjp-th').getAttribute('src'),
+    top:Math.round(a.getBoundingClientRect().top), left:Math.round(a.getBoundingClientRect().left)}));
+  const disc=c?c.querySelector('.mjp-disc'):null;
+  const last=rows.length?rows[rows.length-1]:null;
+  return {hidden:h.hidden, ids:(h.dataset.ids||'').split(',').filter(Boolean), id:h.dataset.id||null, hasCard:!!c,
     badge:c?c.querySelector('.mjp-badge').textContent.trim():null,
-    go:c?c.querySelector('.mjp-go').textContent.trim():null,
-    disc:c?c.querySelector('.mjp-disc').textContent.trim():null,
-    href:c?c.querySelector('.mjp-in').getAttribute('href'):null,
-    target:c?c.querySelector('.mjp-in').getAttribute('target'):null,
-    img:c?c.querySelector('.mjp-th').getAttribute('src'):null,
+    disc:disc?disc.textContent.trim():null,
+    discCount:c?c.querySelectorAll('.mjp-disc').length:0,
+    discAfter:!!(disc&&last&&Math.round(disc.getBoundingClientRect().top)>=last.top),
+    rows:rows,
+    ov:{sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth},
     inAsk:!!h.closest('.kzboard') || !!h.closest('.kzleague') };}"""
 
 async def scene(pg):
@@ -65,23 +72,41 @@ async def scene(pg):
     out['mjp1'] = await pg.evaluate("""async ()=>{const hv=document.querySelector('.hv2'); if(!hv) return {err:'no home'};
       const h=document.createElement('div'); h.className='mjp-mount'; h.id='mjpTest'; hv.appendChild(h); mjPickPaint();
       await new Promise(r=>setTimeout(r,1400));
-      const q=document.querySelector('#mjpTest'); const c=q?q.querySelector('.mjp'):null;
-      return {hidden:q?q.hidden:null, id:q?q.dataset.id:null, hasCard:!!c,
-        name:c?c.querySelector('.mjp-nm').textContent.trim():null,
-        price:c?c.querySelector('.mjp-pr b').textContent.trim():null,
-        badge:c?c.querySelector('.mjp-badge').textContent.trim():null,
-        go:c?c.querySelector('.mjp-go').textContent.trim():null,
-        disc:c?c.querySelector('.mjp-disc').textContent.trim():null,
-        href:c?c.querySelector('.mjp-in').getAttribute('href'):null,
-        target:c?c.querySelector('.mjp-in').getAttribute('target'):null,
-        img:c?c.querySelector('.mjp-th').getAttribute('src'):null};}""")
+      return (()=>{const q=document.querySelector('#mjpTest'); if(!q) return {err:'no mount'};
+        const c=q.querySelector('.mjp');
+        const rows=[...q.querySelectorAll('.mjp-in')].map(a=>({name:a.querySelector('.mjp-nm').textContent.trim(),
+          price:a.querySelector('.mjp-pr b').textContent.trim(),
+          off:a.querySelector('.mjp-off')?a.querySelector('.mjp-off').textContent.trim():null,
+          go:a.querySelector('.mjp-go').textContent.trim(),
+          href:a.getAttribute('href'), target:a.getAttribute('target'), rel:a.getAttribute('rel')||'',
+          img:a.querySelector('.mjp-th').getAttribute('src'),
+          top:Math.round(a.getBoundingClientRect().top), left:Math.round(a.getBoundingClientRect().left)}));
+        const disc=c?c.querySelector('.mjp-disc'):null;
+        const last=rows.length?rows[rows.length-1]:null;
+        return {hidden:q.hidden, ids:(q.dataset.ids||'').split(',').filter(Boolean), id:q.dataset.id||null, hasCard:!!c,
+          badge:c?c.querySelector('.mjp-badge').textContent.trim():null,
+          disc:disc?disc.textContent.trim():null,
+          discCount:c?c.querySelectorAll('.mjp-disc').length:0,
+          discAfter:!!(disc&&last&&Math.round(disc.getBoundingClientRect().top)>=last.top),
+          rows:rows, ov:{sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth}};})();}""")
     out['mjp1']['sec_pick_ids'] = [str(it['id']) for it in PICKS]
     out['mjp1']['pick_names'] = [it['name'] for it in PICKS]
+    out['mjp1']['pick_by_id'] = [{'id': str(it['id']), 'name': it['name'], 'price': '{:,}원'.format(int(it['price'])),
+                                  'off': (str(it['discountRate']) + '%') if it.get('discountRate') else None,
+                                  'url': it['url'], 'image': it['image']} for it in PICKS]
     try:
         await pg.evaluate("()=>mjPickShuffle()"); await pg.wait_for_timeout(300)
         out['mjp_shuf'] = await pg.evaluate(MJP_JS)
+        await pg.evaluate("()=>mjPickShuffle()"); await pg.wait_for_timeout(300)
+        out['mjp_shuf2'] = await pg.evaluate(MJP_JS)
     except Exception as e:
         out['mjp_shuf'] = {'err': str(e)[:120]}
+    out['mjp_unit'] = await pg.evaluate("""()=>{const L=mjPickList();
+      const ids=x=>x.map(it=>String(it.id));
+      return {n:L.length, two:ids(mjPickDraw(L,[])),
+        one:ids(mjPickDraw(L.slice(0,1),[])),
+        excl:ids(mjPickDraw(L, L.map(it=>String(it.id)))),
+        twiceSame:(()=>{for(let i=0;i<40;i++){const p=mjPickDraw(L,[]); if(String(p[0].id)===String(p[1].id)) return true;} return false;})()};}""")
     await pg.evaluate("()=>{const h=document.getElementById('mjpTest'); if(h) h.remove()}")
     # ── B: 상단 「🛒 롤은 장비빨」 로 열기
     await pg.evaluate("()=>{const b=document.querySelector('.secnav .sec[data-g=deals]');if(b)b.click()}")
@@ -131,17 +156,39 @@ async def main():
         ok(o['sec'][-1].endswith('롤은 장비빨') and o['sec'][-2] == '라운지', 'A 「롤은 장비빨」이 라운지 바로 옆이다')
         ok(all('특가' not in t for t in o['lounge_tabs']) and '미니게임' in o['lounge_tabs'], 'A 라운지 하위 탭엔 특가가 없다 %s' % o['lounge_tabs'])
         ok(all(32 <= r['h'] <= 46 for r in o['sec_rects']), 'I 상단 구역 버튼이 한 줄(높이 32~46) %s' % [(r['t'], r['h']) for r in o['sec_rects']])
-        # H 랜덤 픽
+        # H 랜덤 픽 2개
         m = o['mjp1'] or {}
+        rows = m.get('rows') or []
+        byid = {p['id']: p for p in (m.get('pick_by_id') or [])}
         ok(m.get('hasCard') and not m.get('hidden') and m.get('badge') == '⭐ 맛장유 Pick', 'H 홈에 「⭐ 맛장유 Pick」 카드가 뜬다 %s' % {k: m.get(k) for k in ('hasCard', 'hidden', 'badge')})
-        ok(m.get('id') in m.get('sec_pick_ids', []), 'H 픽 상품 중에서 뽑는다 %s in %s' % (m.get('id'), m.get('sec_pick_ids')))
-        ok(m.get('name') in m.get('pick_names', []), 'H 상품명이 data/deals.json 의 픽과 같다 %s' % (m.get('name') or '')[:40])
-        ok(m.get('href', '').startswith('https://link.coupang.com/a/') and m.get('target') == '_blank', 'H 「쿠팡에서 보기」가 단축링크 · 새 창 %s' % m.get('href'))
-        ok(bool(m.get('price')) and m.get('price').endswith('원'), 'H 가격 표기 %s' % m.get('price'))
-        ok(m.get('disc') == '쿠팡 파트너스 활동으로 일정액의 수수료를 제공받을 수 있습니다.', 'H 대가성 문구 %s' % m.get('disc'))
-        ok(m.get('img', '') == [it['image'] for it in PICKS if str(it['id']) == m.get('id')][0] and 'coupangcdn.com' in m.get('img', ''), 'H 썸네일 이미지가 JSON 의 image %s' % (m.get('img') or '')[:48])
-        sh = o['mjp_shuf'] or {}
-        ok(sh.get('id') and sh.get('id') != m.get('id'), 'H 🎲 을 누르면 다른 픽이 나온다 %s → %s' % (m.get('id'), sh.get('id')))
+        ok(len(rows) == 2 and 2 <= len(m.get('ids') or []) <= 2, 'H 카드에 상품이 2개 뜬다 %d줄 / ids %s' % (len(rows), m.get('ids')))
+        ok(len(set(m.get('ids') or [])) == len(m.get('ids') or []) == 2 and all(i in m.get('sec_pick_ids', []) for i in m.get('ids') or []),
+           'H 픽 상품 중에서 서로 다른 2개를 뽑는다 %s in %d종' % (m.get('ids'), len(m.get('sec_pick_ids') or [])))
+        ok(all(byid.get(i) for i in m.get('ids') or []), 'H 뽑힌 id 가 모두 data/deals.json 의 픽 %s' % m.get('ids'))
+        ok([r['name'] for r in rows] == [byid[i]['name'] for i in m.get('ids') or []], 'H 줄 순서·상품명이 JSON 과 같다 %s' % [(r['name'] or '')[:18] for r in rows])
+        ok([r['price'] for r in rows] == [byid[i]['price'] for i in m.get('ids') or []], 'H 줄마다 가격 표기 %s' % [r['price'] for r in rows])
+        ok([r['off'] for r in rows] == [byid[i]['off'] for i in m.get('ids') or []], 'H 할인 상품은 할인율 %s' % [r['off'] for r in rows])
+        ok([r['href'] for r in rows] == [byid[i]['url'] for i in m.get('ids') or []], 'H 줄마다 쿠팡 파트너스 단축링크 %s' % [r['href'] for r in rows])
+        ok(all((r['href'] or '').startswith('https://link.coupang.com/a/') and r['target'] == '_blank' and 'noopener' in (r['rel'] or '') for r in rows),
+           'H 「쿠팡에서 보기」가 단축링크 · 새 창(noopener)')
+        ok(all(r['go'] == '쿠팡에서 보기 →' for r in rows), 'H 줄마다 「쿠팡에서 보기 →」 버튼 %s' % [r['go'] for r in rows])
+        ok([r['img'] for r in rows] == [byid[i]['image'] for i in m.get('ids') or []] and all('coupangcdn.com' in (r['img'] or '') for r in rows),
+           'H 줄마다 썸네일이 JSON 의 image %s' % [(r['img'] or '')[:40] for r in rows])
+        ok(m.get('discCount') == 1 and m.get('disc') == '쿠팡 파트너스 활동으로 일정액의 수수료를 제공받을 수 있습니다.', 'H 대가성 문구는 카드 아래 한 번 %s' % m.get('disc'))
+        ok(m.get('discAfter'), 'H 대가성 문구가 2줄 아래에 있다')
+        ok(len(rows) == 2 and abs(rows[0]['left'] - rows[1]['left']) <= 1 and rows[1]['top'] > rows[0]['top'] + 40,
+           'H 두 상품이 위아래 두 줄(같은 왼쪽 정렬) %s' % [(r['left'], r['top']) for r in rows])
+        ok(m.get('ov', {}).get('sw', 1) <= m.get('ov', {}).get('cw', 0), 'H 카드가 가로로 넘치지 않는다 %s' % m.get('ov'))
+        sh, sh2 = o.get('mjp_shuf') or {}, o.get('mjp_shuf2') or {}
+        ok(len(sh.get('ids') or []) == 2 and len(set(sh.get('ids') or [])) == 2 and not (set(sh.get('ids') or []) & set(m.get('ids') or [])),
+           'H 🎲 을 누르면 지금 2개를 뺀 다른 2개가 나온다 %s → %s' % (m.get('ids'), sh.get('ids')))
+        ok(len(sh2.get('ids') or []) == 2 and len(set(sh2.get('ids') or [])) == 2 and not (set(sh2.get('ids') or []) & set(sh.get('ids') or [])),
+           'H 🎲 을 한 번 더 누르면 또 다른 2개 %s → %s' % (sh.get('ids'), sh2.get('ids')))
+        ok([r['name'] for r in (sh.get('rows') or [])] == [byid[i]['name'] for i in sh.get('ids') or [] if i in byid], 'H 🎲 뒤에도 상품명·순서가 맞다')
+        u = o.get('mjp_unit') or {}
+        ok(len(u.get('two') or []) == 2 and len(set(u.get('two') or [])) == 2 and not u.get('twiceSame'), 'H 뽑기는 2개 · 40번 돌려도 같은 상품 두 번 없음 %s' % u.get('two'))
+        ok(len(u.get('one') or []) == 1, 'H 후보가 1개뿐이면 1개만(빈 줄 없이) %s' % u.get('one'))
+        ok(len(u.get('excl') or []) == 2 and len(set(u.get('excl') or [])) == 2, 'H 후보가 모자라면 중복 없이 채운다 %s' % u.get('excl'))
         # B
         ok(o.get('hash') == '#deals' and o.get('root') == 'dl-wrap' and o.get('open_err') is None, 'B 「🛒 롤은 장비빨」을 누르면 #deals 가 열린다 %s %s' % (o.get('hash'), o.get('root')))
         ok(o.get('hero') == '🛒 롤은 장비빨' and o.get('sec_on') == '🛒 롤은 장비빨', 'B 화면 제목·상단 구역이 「🛒 롤은 장비빨」 %s / %s' % (o.get('hero'), o.get('sec_on')))
