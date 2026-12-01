@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T14:58:00+09:00",
+  "updatedAt": "2026-12-01T15:20:00+09:00",
   "trackingCode": "AF3373698",
   "source": "쿠팡 파트너스 상품 링크(수동 발급)",
   "disclosure": "이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
@@ -696,6 +696,81 @@
       "productId": 9065459250,
       "vendorItemId": 93593597935,
       "group": "게이밍 기어"
+    },
+    {
+      "id": "mouse-razer-viper-v4-pro",
+      "category": "마우스",
+      "brand": "레이저",
+      "name": "레이저코리아 바이퍼 V4 프로 Razer Viper V4 Pro 무선 게이밍 마우스 + 동글이 + 그립 + 스왑 세트, 블랙 (정품), 바이퍼 V4 Pro + 스왑세트",
+      "tag": "49g 초경량 · 8K 무선 · Focus Pro 50K",
+      "price": 249900,
+      "listPrice": null,
+      "discountRate": null,
+      "image": "https://t4a.coupangcdn.com/thumbnails/remote/212x212ex/image/vendor_inventory/image_audit/stage/manual/ec9892f345039f175a324bf37beac7f6a03ab1702b18fa8d11d7c6cec426_1790928869093.jpg",
+      "url": "https://link.coupang.com/a/i7yJduzdq8",
+      "productId": 9661332865,
+      "vendorItemId": 95629876046,
+      "group": "게이밍 기어"
+    },
+    {
+      "id": "mouse-logitech-gpro-x2-superstrike",
+      "category": "마우스",
+      "brand": "로지텍",
+      "name": "로지텍 G PRO X2 SUPERSTRIKE 게이밍 무선 마우스, 혼합색상, 910-007779",
+      "tag": "HITS 햅틱 클릭 · 8K 무선 · 61g",
+      "price": 246680,
+      "listPrice": null,
+      "discountRate": null,
+      "image": "https://thumbnail6.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/2026/02/09/18/4/5f1f6871-6c1b-4edb-a2c2-7fb621a39ecb.jpg",
+      "url": "https://link.coupang.com/a/i7yLm8eSuy",
+      "productId": 9367133118,
+      "vendorItemId": 94757815643,
+      "group": "게이밍 기어"
+    },
+    {
+      "id": "earbuds-galaxy-buds4-pro",
+      "category": "이어폰",
+      "brand": "삼성전자",
+      "name": "삼성전자 갤럭시 버즈4 프로, SM-R640N, 블랙",
+      "tag": "적응형 ANC · 2-Way 스피커 · IP57",
+      "price": 311900,
+      "listPrice": 359000,
+      "discountRate": 13,
+      "image": "https://t1c.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/34055262522115-0178c898-6be9-4840-b819-ce847614c76f.jpg",
+      "url": "https://link.coupang.com/a/i7yNDQsdhs",
+      "productId": 9309807812,
+      "vendorItemId": 94548723287,
+      "group": "음향·테크"
+    },
+    {
+      "id": "earbuds-airpods-5",
+      "category": "이어폰",
+      "brand": "Apple",
+      "name": "Apple 2026 에어팟 5 무선 충전 케이스 액티브 노이즈 캔슬링 블루투스 이어폰, MKFT4KH/A, 화이트",
+      "tag": "ANC · 무선 충전 케이스 · MKFT4KH/A",
+      "price": 228900,
+      "listPrice": null,
+      "discountRate": null,
+      "image": "https://t2c.coupangcdn.com/thumbnails/remote/212x212ex/image/rs_quotation_api/2j3xod6k/0cd2c680f3834549ac73842316fde7c2.jpg",
+      "url": "https://link.coupang.com/a/i7yPmvWkQC",
+      "productId": 9729244275,
+      "vendorItemId": 96039310972,
+      "group": "음향·테크"
+    },
+    {
+      "id": "earbuds-galaxy-buds-on",
+      "category": "이어폰",
+      "brand": "삼성전자",
+      "name": "삼성전자 갤럭시 버즈 온 블루투스 이어폰, 블랙, SM-U600N",
+      "tag": "클립형 오픈형 · 트윈부스트 · 누음 저감",
+      "price": 299000,
+      "listPrice": null,
+      "discountRate": null,
+      "image": "https://t1a.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/272564317755642-d2ff20e2-1a12-4655-98eb-930001bba993.jpg",
+      "url": "https://link.coupang.com/a/i7yQCXnaIC",
+      "productId": 9779817165,
+      "vendorItemId": 96194986212,
+      "group": "음향·테크"
     }
   ]
 }
