@@ -138,7 +138,7 @@ STATE_JS = r"""(() => {
   const rule={};
   if(typeof tierAssessLabel==='function'){
     const cases=[[2,0.10,'적절'],[2,0.24,'적절'],[-2,0.20,'적절'],[2,0.30,'저평가'],[-2,0.30,'고평가'],
-                 [4,0.50,'긴급픽스요망↑저평가'],[-4,0.60,'긴급픽스요망↓고평가'],[4,0.20,'적절'],
+                 [4,0.50,'오염된평가'],[-4,0.60,'오염된평가'],[4,0.20,'적절'],
                  [4,0.30,'저평가'],[1,0.90,'적절'],[3,0.80,'저평가'],[-3,0.46,'고평가']];
     rule.cases=cases.map(([di,dev,want])=>{ const r=tierAssessLabel(di,dev); return {di,dev,want,got:r.label,ok:r.label===want}; });
   }
