@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""🛒 롤은 장비빨(#deals) 시험 — `python3 tests/web_deals_test.py`
-  A 상단 구역 바 = 내전 · 대회 · 라운지 · 🛒 롤은 장비빨 (라운지 바로 옆) · 라운지 하위 탭엔 특가가 없다
-  B 「🛒 롤은 장비빨」을 누르면 #deals 가 열리고, 주소창 #deals 로 바로 들어와도 열린다
+"""🛒 맛장유추천템(#deals) 시험 — `python3 tests/web_deals_test.py`
+  A 상단 구역 바 = 내전 · 대회 · 라운지 · 🛒 맛장유추천템 (라운지 바로 옆) · 라운지 하위 탭엔 특가가 없다
+  B 「🛒 맛장유추천템」을 누르면 #deals 가 열리고, 주소창 #deals 로 바로 들어와도 열린다
   C 카드 68장(맛장유 Pick 52종 포함) — 링크가 실제 쿠팡 파트너스 단축링크(https://link.coupang.com/a/…)이고 새 창(target=_blank)으로 연다
   D 카드의 상품명·가격이 data/deals.json 과 같고, 할인 상품에는 할인율 배지가 붙는다
   E 칩은 묶음(group) 기준 5개뿐: 전체 68 → 게이밍 기어 15 → 식품·건강 23 → 생활·뷰티 20 → 음향·테크 10 → 전체 68
@@ -9,7 +9,7 @@
   F 대가성 문구(쿠팡 파트너스)가 화면 위·아래 두 번 보인다
   G ⭐ 맛장유 Pick — item.pick 카드가 맨 앞에 오고 「⭐ 맛장유 Pick」 금색 배지·dl-pick 강조가 붙는다(다른 카드엔 없음)
   H 홈 「귀살대」 밑 빈 자리 랜덤 픽 카드 — 부제는 「건강정보에 미쳐있는 맛장유가 고른템」, 픽 상품 중 서로 다른 3개가 위아래 세 줄로 뜨고, 줄마다 배지·상품명·가격·할인율·쿠팡 링크가 있으며 대가성 문구는 목록 아래 한 번 · 🎲 을 누르면 지금 3개를 뺀 다른 3개가 나온다
-  J 카드 맨 밑 「롤은 장비빨 전체 목록 보기 →」를 누르면 #deals 전체 목록(68장)이 열린다
+  J 카드 맨 밑 「맛장유추천템 전체 목록 보기 →」를 누르면 #deals 전체 목록(68장)이 열린다
   I 폰(360) · PC(1440) 가로 넘침 0 · 상단 구역 버튼이 한 줄 · 콘솔 오류 0
 """
 import asyncio, json, os, sys, tempfile
@@ -112,7 +112,7 @@ async def scene(pg):
         one:ids(mjPickDraw(L.slice(0,1),[])),
         excl:ids(mjPickDraw(L, L.map(it=>String(it.id)))),
         dup:(()=>{for(let i=0;i<40;i++){const p=ids(mjPickDraw(L,[])); if(new Set(p).size!==p.length) return true;} return false;})()};}""")
-    # ── J: 카드 맨 밑 「롤은 장비빨 전체 목록 보기 →」 → #deals
+    # ── J: 카드 맨 밑 「맛장유추천템 전체 목록 보기 →」 → #deals
     out['mjp_cta'] = await pg.evaluate("""()=>{const q=document.querySelector('#mjpTest .mjp'); if(!q) return null;
       const b=q.querySelector('.mjp-all'); if(!b) return {err:'no button'};
       const rows=[...q.querySelectorAll('.mjp-in')], last=rows[rows.length-1];
@@ -127,7 +127,7 @@ async def scene(pg):
         cards:document.querySelectorAll('#dlGrid .dl-card').length, secOn:(document.querySelector('.secnav .sec.on')||{}).textContent||''};
       go('home'); await new Promise(r=>setTimeout(r,400)); return o;}""")
     await pg.evaluate("()=>{const h=document.getElementById('mjpTest'); if(h) h.remove()}")
-    # ── B: 상단 「🛒 롤은 장비빨」 로 열기
+    # ── B: 상단 「🛒 맛장유추천템」 로 열기
     await pg.evaluate("()=>{const b=document.querySelector('.secnav .sec[data-g=deals]');if(b)b.click()}")
     try:
         await pg.wait_for_selector('#dlGrid .dl-card', timeout=12000)
@@ -178,8 +178,8 @@ async def main():
         res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=vp, after=scene)
         o = res['after']; log = res['meta']['log']
         print('==', name)
-        ok(o['sec'] == ['내전', '대회', '라운지', '🛒 롤은 장비빨'], 'A 상단 구역 = 내전 · 대회 · 라운지 · 🛒 롤은 장비빨 %s' % o['sec'])
-        ok(o['sec'][-1].endswith('롤은 장비빨') and o['sec'][-2] == '라운지', 'A 「롤은 장비빨」이 라운지 바로 옆이다')
+        ok(o['sec'] == ['내전', '대회', '라운지', '🛒 맛장유추천템'], 'A 상단 구역 = 내전 · 대회 · 라운지 · 🛒 맛장유추천템 %s' % o['sec'])
+        ok(o['sec'][-1].endswith('맛장유추천템') and o['sec'][-2] == '라운지', 'A 「맛장유추천템」이 라운지 바로 옆이다')
         ok(all('특가' not in t for t in o['lounge_tabs']) and '미니게임' in o['lounge_tabs'], 'A 라운지 하위 탭엔 특가가 없다 %s' % o['lounge_tabs'])
         ok(all(32 <= r['h'] <= 46 for r in o['sec_rects']), 'I 상단 구역 버튼이 한 줄(높이 32~46) %s' % [(r['t'], r['h']) for r in o['sec_rects']])
         # H 랜덤 픽 2개
@@ -219,15 +219,15 @@ async def main():
         ok(len(u.get('one') or []) == 1, 'H 후보가 1개뿐이면 1개만(빈 줄 없이) %s' % u.get('one'))
         ok(len(u.get('excl') or []) == 3 and len(set(u.get('excl') or [])) == 3, 'H 후보가 모자라면 중복 없이 3개를 채운다 %s' % u.get('excl'))
         j = o.get('mjp_cta') or {}
-        ok(j.get('tag') == 'BUTTON' and j.get('txt') == '롤은 장비빨 전체 목록 보기 →', 'J 카드 맨 밑에 「롤은 장비빨 전체 목록 보기 →」 버튼 %s' % j)
+        ok(j.get('tag') == 'BUTTON' and j.get('txt') == '맛장유추천템 전체 목록 보기 →', 'J 카드 맨 밑에 「맛장유추천템 전체 목록 보기 →」 버튼 %s' % j)
         ok(j.get('afterList') is True and j.get('afterDisc') is True and abs((j.get('w') or 0) - (j.get('inner') or 1)) <= 2,
            'J 버튼이 대가성 문구·목록 아래에 카드 폭 그대로 붙는다 %s' % j)
         k = o.get('mjp_cta_click') or {}
-        ok(k.get('hash') == '#deals' and k.get('hero') == '🛒 롤은 장비빨' and k.get('cards') == len(items),
+        ok(k.get('hash') == '#deals' and k.get('hero') == '🛒 맛장유추천템' and k.get('cards') == len(items),
            'J 버튼을 누르면 #deals 전체 목록이 열린다 %s' % k)
         # B
-        ok(o.get('hash') == '#deals' and o.get('root') == 'dl-wrap' and o.get('open_err') is None, 'B 「🛒 롤은 장비빨」을 누르면 #deals 가 열린다 %s %s' % (o.get('hash'), o.get('root')))
-        ok(o.get('hero') == '🛒 롤은 장비빨' and o.get('sec_on') == '🛒 롤은 장비빨', 'B 화면 제목·상단 구역이 「🛒 롤은 장비빨」 %s / %s' % (o.get('hero'), o.get('sec_on')))
+        ok(o.get('hash') == '#deals' and o.get('root') == 'dl-wrap' and o.get('open_err') is None, 'B 「🛒 맛장유추천템」을 누르면 #deals 가 열린다 %s %s' % (o.get('hash'), o.get('root')))
+        ok(o.get('hero') == '🛒 맛장유추천템' and o.get('sec_on') == '🛒 맛장유추천템', 'B 화면 제목·상단 구역이 「🛒 맛장유추천템」 %s / %s' % (o.get('hero'), o.get('sec_on')))
         ok(o.get('subtab') == 0, 'B 한 칸짜리 구역이라 하위 탭 줄은 그리지 않는다 %s' % o.get('subtab'))
         ok([c['n'] for c in o['cards']] == [i['name'] for i in items], 'C·D 카드 %d장 · 상품명이 data/deals.json 과 같다' % len(items))
         ok(all(c['href'].startswith('https://link.coupang.com/a/') for c in o['cards']), 'C 링크가 모두 실제 쿠팡 파트너스 단축링크 %s' % [c['href'] for c in o['cards']][:2])
@@ -258,7 +258,7 @@ async def main():
         ok(o.get('cat_overlap') == [], 'D 카드 위 상품종류 딱지가 「⭐ 맛장유 Pick」 배지와 겹치지 않는다 %s' % o.get('cat_overlap'))
         ok(o['disc'] == [DATA['disclosure'], DATA['disclosure']], 'F 대가성 문구(「이 페이지는 …」) 위·아래 %d회 · 문구 일치' % len(o['disc']))
         ok('가격' in o['foot'], 'F 가격 변동 안내 문구 있음')
-        ok(o['deep']['hash'] == '#deals' and o['deep']['cards'] == len(items) and o['deep']['hero'] == '🛒 롤은 장비빨', 'B #deals 딥링크로 바로 열린다 %s' % o['deep'])
+        ok(o['deep']['hash'] == '#deals' and o['deep']['cards'] == len(items) and o['deep']['hero'] == '🛒 맛장유추천템', 'B #deals 딥링크로 바로 열린다 %s' % o['deep'])
         ok(o['ov_pc']['sw'] <= o['ov_pc']['cw'] and o['ov_after']['sw'] <= o['ov_after']['cw'], 'I 가로 넘침 0 (%s / %s)' % (o['ov_pc'], o['ov_after']))
         ok(not log['pageerror'] and not log['console'], 'I 콘솔 오류 0 %s' % (log['pageerror'] + log['console']))
     print('ALL PASS' if not fails else 'FAIL %d' % len(fails))

@@ -8276,11 +8276,11 @@ function dealsChipsHtml(){
 function dealsBody(){
   const msg=(DEALS&&DEALS.disclosure)||COUPANG.disclosure;
   const disc=`<div class="dl-disc">${esc(msg)}</div>`;
-  if(!DEALS) return `<div class="dl-hero"><h2>🛒 롤은 장비빨</h2><span class="dl-sub">맛장유가 골라 둔 장비 · 먹거리 · 생활 아이템</span></div>${disc}
+  if(!DEALS) return `<div class="dl-hero"><h2>🛒 맛장유추천템</h2><span class="dl-sub">맛장유가 골라 둔 장비 · 먹거리 · 생활 아이템</span></div>${disc}
     <div class="empty">특가 목록을 불러오지 못했어요. <a href="data/deals.json" style="color:var(--accent)">목록 파일</a>을 확인해 주세요.</div>`;
   let when="";
   try{ const t=new Date(DEALS.updatedAt); if(!isNaN(t)) when=t.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){}
-  return `<div class="dl-hero"><h2>🛒 롤은 장비빨</h2><span class="dl-sub">맛장유가 골라 둔 장비 · 먹거리 · 생활 아이템 · 누르면 쿠팡 상품 페이지로 바로 이동${when?` · ${esc(when)} 확인`:''}</span></div>
+  return `<div class="dl-hero"><h2>🛒 맛장유추천템</h2><span class="dl-sub">맛장유가 골라 둔 장비 · 먹거리 · 생활 아이템 · 누르면 쿠팡 상품 페이지로 바로 이동${when?` · ${esc(when)} 확인`:''}</span></div>
     ${disc}
     <div class="dl-chips" role="group" aria-label="카테고리">${dealsChipsHtml()}</div>
     <div class="dl-grid" id="dlGrid">${dealsGridHtml()}</div>
@@ -8344,7 +8344,7 @@ function mjPickCardHtml(list){
       <button type="button" class="mjp-sh" onclick="event.preventDefault();event.stopPropagation();mjPickShuffle()" title="다른 픽 보기" aria-label="다른 픽 보기">🎲</button></div>
     <div class="mjp-list">${list.map(mjPickRowHtml).join("")}</div>
     <div class="mjp-disc">쿠팡 파트너스 활동으로 일정액의 수수료를 제공받을 수 있습니다.</div>
-    <button type="button" class="mjp-all" onclick="event.preventDefault();event.stopPropagation();go('deals')" title="롤은 장비빨 전체 목록으로">롤은 장비빨 전체 목록 보기 →</button>
+    <button type="button" class="mjp-all" onclick="event.preventDefault();event.stopPropagation();go('deals')" title="맛장유추천템 전체 목록으로">맛장유추천템 전체 목록 보기 →</button>
   </div>`;
 }
 function mjPickPaint(){
@@ -8371,7 +8371,7 @@ function mjPickShuffle(){
 }
 function renderDeals(){
   const v=view();
-  if(v) v.innerHTML=`${navTabsHtml('deals')}<div class="dl-wrap" id="dlRoot"><div class="dl-hero"><h2>🛒 롤은 장비빨</h2></div><div class="empty">불러오는 중…</div></div>`;
+  if(v) v.innerHTML=`${navTabsHtml('deals')}<div class="dl-wrap" id="dlRoot"><div class="dl-hero"><h2>🛒 맛장유추천템</h2></div><div class="empty">불러오는 중…</div></div>`;
   dealsLoad().then(()=>{ const root=document.getElementById("dlRoot"); if(root) root.innerHTML=dealsBody(); });
 }
 function renderGames(){
@@ -10100,11 +10100,12 @@ function syncLiveBadge(){
    메뉴 = 큰 구역 3개(내전 · 대회 · 라운지) + 선택한 구역의 탭. 구역을 누르면 그 구역 첫 탭으로 간다. 모르는 화면(선수·게임 상세 등)은 내전 구역으로 본다. */
 function navGroups(){
   return [
-    {k:"war",label:"내전",tabs:[["home","홈"],["log","내전기록"],...(IS_ADMIN?[["counts","내전 횟수 🔒"]]:[]),["champ","챔피언 티어"],["mastery","장인랭킹"],["tiers","내부티어"],["ach","업적 도감"],["duo","듀오시너지"],["report","리포트"],["rival","인간상성"],["scrim","스크림"]]},
+    {k:"war",label:"내전",tabs:[["home","홈"],["log","내전기록"],...(IS_ADMIN?[["counts","내전 횟수 🔒"]]:[]),["champ","챔피언 티어"],["mastery","장인랭킹"],["tiers","내부티어"],["ach","업적 도감"],["duo","시너지"],["report","리포트"],["rival","인간상성"],["scrim","스크림"]]},
     {k:"event",label:"대회",tabs:[["myeol","멸망전"],...((MITO_CODES.size||MITO_CODE_PREFIXES.length)?[["mito","미토"]]:[]),["cal","클랜일정"]]},
     {k:"lounge",label:"라운지",tabs:[["games","미니게임"],["army","전역일"],["market","거래소"],["gpti","성향유형"],["ideal","이상형월드컵"],["donate","♥ 후원"]]},
     // 🛒 [2026-12-01 사장님 「라운지에 숨기지말고 라운지옆에 탭이름 롤은 장비빨 이름바꿔서 옮겨줘」] 상단 구역 바로 옆에 자기 자리를 가진 한 칸짜리 구역
-    {k:"deals",label:"🛒 롤은 장비빨",tabs:[["deals","🛒 롤은 장비빨"]]}
+    // 🏷 [2026-12-01 사장님 「롤은장비빨 탭 이름을 맛장유추천템 으로」] 탭·제목 문구만 바꿈(경로 #deals 그대로)
+    {k:"deals",label:"🛒 맛장유추천템",tabs:[["deals","🛒 맛장유추천템"]]}
   ];
 }
 /* 🧭 [2026-11-23 사장님 「상단 탭에 마우스를 올리면 하위 탭이 쭉 뜨는 형식으로」] 구역 버튼(내전·대회·라운지)에 마우스를 올리면 그 구역의 탭이 설명과 함께 펼쳐진다. 누르면 첫 탭으로(전과 같음). 손가락 화면(hover 없음)은 펼침 없이 전처럼. */
@@ -16781,7 +16782,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612012255";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612012315";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
