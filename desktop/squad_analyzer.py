@@ -52,7 +52,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "83.93"
+CURRENT_VERSION = "83.94"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -354,6 +354,7 @@ def load_config():
     default_cfg = {"windows_startup": True, "lol_auto_show": True, "minimize_to_tray": False,
                    "pos_view_default": True,   # [v82.37] 대기실 모스트 표시 기본값(True=현재포지션)
                    "show_synergy": True,       # 🧩 우측 시너지 3칸(고승률·역시너지·천적) 표시
+                   "show_lolps_card": True,    # 🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드(기본 켬 = 기존 동작)
                    "ingame_tts_briefing": True}   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
     # [v82.30] lol_auto_show 기본값을 설정 UI(True)와 일치시킴
     try:
@@ -3128,20 +3129,170 @@ def _pos_label(probs, top=3):
     return "·".join(f"{p} {round(v * 100)}%" for p, v in it if v > 0)
 
 
+# ── 🚫 노밴 챔프 × 시너지 위협 (v83.94) ────────────────────────────────────────
+#   [2026-12-01 사장님 제보] "노밴을 인식하고 게임시작해서 고스트밴픽왕도 노밴을 인지하고 있는데도
+#   밴추천에 노밴이 뜨는 문제" — 원인은 금지 문장이 **프롬프트에만** 있었던 것이다. 사전 스코어링 보드에는
+#   노밴 챔프가 그대로 올라가 있었고, 보드는 "이 순서가 곧 답"이라고 지시하므로 모델은 보드를 따랐다.
+#   → ① 후보 스코어링 단계에서 아예 빼고 ② 응답 후처리에서 한 번 더 자른다.
+#   → 노밴 챔프는 밴으로 막을 수 없으니, 그 챔프와 '같이 나오면 이기는' 시너지 챔프를 대신 올린다.
+_NOBAN_SYN_MIN_N = 6        # 내전 시너지 최소 표본(판) — 5판 미만 승률은 우연(기존 관례와 동일)
+_NOBAN_SYN_MIN_WR = 0.55    # 이 이상 함께 이겼으면 '위협 시너지'
+_NOBAN_SYN_CAP = 0.45       # 위협도 가산 상한 — 등장확률을 뒤집지 않을 만큼만
+_NOBAN_SYN_LIMIT = 5        # 프롬프트에 싣는 줄 수
+_NOBAN_SYN_PRO_N = 200      # 프로 통계는 판수를 안 준다 — 신뢰도 1.0 으로 두는 표본 자리값
+
+
+def _noban_set(noban):
+    """노밴 선언 챔피언 → 정규화 이름 집합(tnorm). '미스 포츈'/'미스포츈'·영문 표기차를 흡수한다."""
+    return {tnorm(c) for c in (noban or ()) if str(c or "").strip()}
+
+
+def _noban_syn_rank(noban, pairs, min_n=_NOBAN_SYN_MIN_N, min_wr=_NOBAN_SYN_MIN_WR,
+                    limit=_NOBAN_SYN_LIMIT):
+    """노밴 챔프와 '같은 편으로 나왔을 때 이긴' 상대 챔프를 위협도 가산치로 바꾼다.
+
+    pairs: {(챔프A, 챔프B): (승률 0~1, 판수, 출처)} — 이름은 tnorm 정규화 값(띄어쓰기 무관).
+           출처는 '내전'(클랜 실측) 또는 '프로'(lol-draft-game 조합 승률).
+    반환: [{'champ','with','wr','n','src','bonus'}] — 강한 순. 노밴 챔프 자신·다른 노밴 챔프는 후보가 아니다.
+
+    bonus 는 '노밴 챔프와 함께 나오면 위협적'이라는 신호를 위협도에 더하는 값이다. 표본이 적을수록 깎아
+    '6판 100%'가 '40판 65%'를 이기지 않게 한다(내전 표본은 작아서 이 보정이 없으면 잡음이 이긴다).
+    """
+    nbn = _noban_set(noban)
+    if not nbn or not pairs:
+        return []
+    best = {}
+    for key, v in pairs.items():
+        try:
+            a, b = key
+            wr = float(v[0])
+            n = int(v[1] or 0)
+            src = str(v[2]) if len(v) > 2 else "내전"
+        except Exception:
+            continue
+        a, b = tnorm(a), tnorm(b)
+        if n < min_n or wr < min_wr:
+            continue
+        for x, y in ((a, b), (b, a)):
+            if x not in nbn or not y or y in nbn:
+                continue
+            trust = min(1.0, n / 20.0)
+            bonus = min(_NOBAN_SYN_CAP, (wr - 0.5) * 2.0 * trust)
+            if bonus <= 0:
+                continue
+            cur = best.get(y)
+            if cur is None or bonus > cur["bonus"]:
+                best[y] = {"champ": y, "with": x, "wr": round(wr, 3), "n": n, "src": src,
+                           "bonus": round(bonus, 3)}
+    return sorted(best.values(), key=lambda d: (-d["bonus"], -d["n"], d["champ"]))[:limit]
+
+
+def _noban_syn_bonus_map(ranked):
+    """_noban_syn_rank 결과 → {정규화 챔프: 항목} — _ban_candidates 에 바로 넣는 형태."""
+    return {tnorm(d.get("champ")): d for d in (ranked or []) if d.get("champ")}
+
+
+def _noban_syn_lines(ranked, disp=None):
+    """프롬프트용 줄 — '1. 레나타글라스크 — 파이크와 함께 내전 12판 68% (위협 +0.34)'."""
+    disp = disp or {}
+    out = []
+    for i, d in enumerate(ranked or (), 1):
+        nm = disp.get(d["champ"]) or d["champ"]
+        wth = disp.get(d["with"]) or d["with"]
+        if d.get("src") == "프로":
+            sample = "프로 조합"
+        else:
+            sample = f"내전 {d['n']}판"
+        out.append(f"{i}. {nm} — {wth}{_josa(wth, '과', '와')} 함께 {sample} {d['wr'] * 100:.0f}% (위협 +{d['bonus']:.2f})")
+    return out
+
+
+def _josa(word, with_batchim, without_batchim):
+    """받침 유무에 맞는 조사 — '리신'→'과', '아리'→'와'. 한글이 아니면 기본(받침 없음) 쪽."""
+    w = str(word or "").strip()
+    if not w:
+        return without_batchim
+    o = ord(w[-1]) - 0xAC00
+    if 0 <= o < 11172:
+        return with_batchim if (o % 28) else without_batchim
+    return without_batchim
+
+
+def _champ_disp_map():
+    """정규화 이름 → 화면 표기(한글 정식명). 이미 받아 둔 Data Dragon 맵만 쓴다(네트워크 없음)."""
+    out = {}
+    try:
+        for _d in (global_champ_map or {}).values():
+            if not isinstance(_d, dict):
+                continue
+            _kor = str(_d.get("kor") or "").strip()
+            if _kor and tnorm(_kor) not in out:
+                out[tnorm(_kor)] = _kor
+    except Exception:
+        pass
+    return out
+
+
+def _noban_syn_meta(noban):
+    """노밴 챔프와 함께 나오면 위협적인 시너지 챔프 — 클랜 내전 실측 우선, 프로 조합 통계 보조.
+
+    반환 (ranked, disp). 데이터가 없거나 실패하면 ([], {}) — 밴픽왕은 기존대로 동작한다.
+    """
+    pairs = {}
+    try:
+        _M = _clanstat_meta() or {}
+        for _k, _v in (_M.get("synergy") or {}).items():
+            try:
+                _a, _b = str(_k).split("|")
+                _wr, _n = float(_v[0]), int(_v[1])
+            except Exception:
+                continue
+            pairs[tuple(sorted((tnorm(_a), tnorm(_b))))] = (_wr, _n, "내전")
+    except Exception:
+        pass
+    try:
+        _PM = _ldg_meta() or {}
+        _eng2kor = {}
+        try:
+            for _d in (global_champ_map or {}).values():
+                if isinstance(_d, dict):
+                    _e = str(_d.get("eng") or "").lower().strip()
+                    _kor = str(_d.get("kor") or "").strip()
+                    if _e and _kor and _e not in _eng2kor:
+                        _eng2kor[_e] = _kor
+        except Exception:
+            pass
+        for _k, _v in (_PM.get("synergy") or {}).items():
+            try:
+                _a, _b = str(_k).split("|")
+                _wr = float(_v)
+            except Exception:
+                continue
+            _ka, _kb = _eng2kor.get(_a) or _a, _eng2kor.get(_b) or _b
+            # 내전 실측이 이미 있는 짝은 덮지 않는다(우리 클랜 데이터가 항상 우선).
+            pairs.setdefault(tuple(sorted((tnorm(_ka), tnorm(_kb)))), (_wr, _NOBAN_SYN_PRO_N, "프로"))
+    except Exception:
+        pass
+    return _noban_syn_rank(noban, pairs), _champ_disp_map()
+
+
 # ── ④ 밴 후보 사전 스코어링 (등장확률 × 위협도) ───────────────────────────────
 _BAN_LIMIT = 10
 
 
 def _ban_candidates(pool_rows, ally_champs=(), dead=(), limit=_BAN_LIMIT,
-                    quiz=None, bp=None, threat=None, weak=None):
+                    quiz=None, bp=None, threat=None, weak=None,
+                    noban=(), noban_syn=None):
     """밴 후보 사전 랭킹 — 파이썬에서 정량 계산해 모델에는 'Top N + 수치 근거'만 넘긴다.
 
     pool_rows: [{'pu','name','champ','p_show'(0~1),'g','w','pos'}] — 상대 전원의 후보 행(그룹·최근성·포지션 확률 반영).
     quiz: {챔프: 표수} · bp: {챔프: +%p(견제압력)} · threat: {챔프: 0~1}(프로 밴 위협도·내전 수축승률) · weak: {챔프: 0~1}
+    noban: 노밴 선언 챔프(이름 아무 표기) — 이 판에서 밴할 수 없으니 후보에서 통째로 뺀다.
+    noban_syn: {정규화 챔프: {'bonus','wr','n','with','src'}} — 노밴 챔프와 함께 나오면 위협적인 시너지(위협도 가산).
 
     등장확률 = 1 - Π(1-p_show) — 여러 상대가 같은 챔프를 쓰면 '누군가는 꺼낸다'로 합산.
-    위협도   = 1 + 수축승률편차 + 숙련(판수) + 견제압력 + 퀴즈 + 외부 위협(프로·내전) + 우리 팀 취약도.
-    점수     = 등장확률 × 위협도. 아군 챔프·이미 밴·픽된 챔프(dead)는 처음부터 후보가 아니다.
+    위협도   = 1 + 수축승률편차 + 숙련(판수) + 견제압력 + 퀴즈 + 외부 위협(프로·내전) + 우리 팀 취약도 + 노밴 시너지.
+    점수     = 등장확률 × 위협도. 아군 챔프·이미 밴·픽된 챔프(dead)·노밴 챔프는 처음부터 후보가 아니다.
     """
     def _n(c):
         return tnorm(c)
@@ -3151,10 +3302,12 @@ def _ban_candidates(pool_rows, ally_champs=(), dead=(), limit=_BAN_LIMIT,
     th = {_n(c): v for c, v in (threat or {}).items() if v is not None}
     wk = {_n(c): v for c, v in (weak or {}).items() if v}
     deadn = {_n(c) for c in (dead or ())} | {_n(c) for c, _p in (ally_champs or ())}
+    nbn = _noban_set(noban)                     # 🚫 노밴 챔프 — 밴 추천 후보에서 원천 제외
+    syn = {_n(c): d for c, d in (noban_syn or {}).items() if d}
     agg = {}
     for r in pool_rows or ():
         ch = str((r or {}).get("champ") or "").strip()
-        if not ch or _n(ch) in deadn:
+        if not ch or _n(ch) in deadn or _n(ch) in nbn:
             continue
         try:
             p = max(0.0, min(0.98, float((r or {}).get("p_show") or 0)))
@@ -3176,15 +3329,19 @@ def _ban_candidates(pool_rows, ally_champs=(), dead=(), limit=_BAN_LIMIT,
         if _n(ch) in th:
             t += max(-0.15, min(0.30, (th[_n(ch)] - 0.5) * 0.6))
         t += min(0.25, (wk.get(_n(ch)) or 0) * 0.25)
+        _sy = syn.get(_n(ch))                   # 🤝 노밴 챔프와 함께 나오면 위협적인 시너지
+        if _sy:
+            t += float(_sy.get("bonus") or 0)
         e = agg.get(ch)
         if e is None:
-            agg[ch] = {"champ": ch, "p": [p], "threat": t, "g": g, "w": w,
+            agg[ch] = {"champ": ch, "p": [p], "threat": t, "g": g, "w": w, "syn": _sy,
                        "players": [(r or {}).get("name") or ""]}
         else:
             e["p"].append(p)
             e["players"].append((r or {}).get("name") or "")
             if t > e["threat"]:
                 e["threat"] = t
+                e["syn"] = _sy
             e["g"] += g
             e["w"] += w
     out = []
@@ -3196,7 +3353,7 @@ def _ban_candidates(pool_rows, ally_champs=(), dead=(), limit=_BAN_LIMIT,
         out.append({"champ": ch, "p_show": round(p_any, 3), "p_player": round(max(e["p"]), 3),
                     "threat": round(e["threat"], 2), "score": round(p_any * e["threat"], 3),
                     "g": e["g"], "w": e["w"], "wr": round(e["w"] / e["g"] * 100) if e["g"] else 0,
-                    "players": [x for x in e["players"] if x]})
+                    "syn": e.get("syn"), "players": [x for x in e["players"] if x]})
     out.sort(key=lambda x: (-x["score"], -x["p_show"], -x["g"], x["champ"]))
     return out[:limit]
 
@@ -3214,6 +3371,9 @@ def _ban_board_lines(cands, quiz=None, bp=None, limit=_BAN_LIMIT):
         _qv = (quiz or {}).get(c["champ"])
         if _qv:
             bits.append(f"퀴즈 {_qv}표")
+        _sy = c.get("syn")
+        if _sy:   # 🤝 노밴 챔프와 함께 나오면 위협적 — 왜 이 후보가 올라왔는지 숫자로 남긴다
+            bits.append(f"{_sy.get('with')} 시너지 {float(_sy.get('wr') or 0) * 100:.0f}%·위협+{float(_sy.get('bonus') or 0):.2f}")
         who = (c.get("players") or [""])[0]
         lines.append(f"{i}. {c['champ']}" + (f" ← {who}" if who else "") + " — " + " · ".join(bits))
     return lines
@@ -4204,6 +4364,7 @@ _DRAFT_BAN_RULES = (
     "P3 2페이즈(확정 픽 3↑): '조합'을 자른다 — 우리 윈컨을 깨는 카운터, 상대 조합의 마지막 퍼즐(빈 앞라인·이니시·AP).\n"
     "   상대 확정 픽이 AD 쏠림이면 남은 상대는 자기 챔프폭의 AP 대안을 고른다(실측 25%↑) — 최다판이 아니라 그 대안을 밴하라.\n"
     "P4 아군(나·팀원) 챔프 밴 금지. 이미 밴·픽된 챔프 금지. 실존 챔프의 정식 한글 이름만.\n"
+    "P4b 노밴으로 선언된 챔프는 밴 금지 — 넣지 말고, 그 챔프와 함께 나오면 위협적인 시너지 챔프를 밴하라(아래 시너지 표).\n"
     "P5 선수 근거는 그 줄에 적힌 한 사람 것만. [이번 판 포지션]·[예상 포지션 %]와 다른 자리의 챔프를 그 사람 것으로 말하지 마라. 이미 픽을 마친 선수는 챔프폭 목록에 없다 — 기억으로 되살려 밴하지 마라.\n"
     "P6 표본 5판 미만 승률, 솔랭 메타·티어리스트·패치 OP는 근거로 쓰지 마라.\n"
     "P7 사전 스코어링이 비었을 때만: 견제압력 > 퀴즈 표(3표↑) > 챔프폭·승률 순으로 무게를 두고, [프로경기 통계]는 동급 후보의 순서만 가른다.\n"
@@ -4287,16 +4448,32 @@ def _draft_advise(ctx, my_pool):
         _comp_blk = ("\n\n[🧩 조합 결핍 — 확정 픽 태그를 파이썬이 세서 계산(AD/AP·앞라인·하드CC·이니시·포킹)]\n"
                      + "\n".join(_cb)
                      + "\n※ 같은 값의 후보면 **우리 결핍을 메우는 쪽**을 올려라. 미등록 챔프는 중립(없음으로 단정 금지).")
-    # 🚫 [v82.41] 노밴 선언 — 로비 채팅에서 감지된 '밴 금지 약속' 챔피언
+    # 🚫 [v82.41 → v83.94] 노밴 선언 — 로비 채팅에서 감지된 '밴 금지 약속' 챔피언
+    #   [2026-12-01 사장님 제보] "노밴을 인지하고 있는데도 밴추천에 노밴이 뜬다" — 금지 문장이 프롬프트에만
+    #   있었고 사전 스코어링 보드에는 그대로 올라가 있었다(보드가 '이 순서가 곧 답'이라 모델이 보드를 따름).
+    #   이제 후보 스코어링에서 아예 빠지고(_nb_excluded), 대신 노밴 챔프와 함께 나오면 위협적인 시너지 챔프가 올라온다.
     _nb = ctx.get("noban") or []
+    _nb_ex = bool(ctx.get("noban_excluded"))      # 이번 밴 페이즈에서 노밴 챔프를 후보에서 뺐나
+    _nb_syn = ctx.get("noban_syn") or []          # 🤝 노밴 챔프와 같이 나오면 위협적인 시너지 챔프
     _nb_blk = ""
-    if _nb:
-        _nb_blk = ("\n\n[🚫 노밴 선언 — 로비에서 '1페이즈 밴 금지'로 약속된 챔피언(채팅 감지)]\n"
+    if _nb and is_ban:
+        _nb_blk = ("\n\n[🚫 노밴 선언 — 클랜 룰로 이 판에서 밴할 수 없는 챔피언(로비 채팅 감지)]\n"
                    + "\n".join(f"- {c}" for c in _nb)
-                   + "\n※ 클랜 규칙: **1페이즈에서는 이 챔피언을 절대 밴 추천에 넣지 마라.**\n"
-                     "   단 **2페이즈에서는 밴해도 된다** — 상대 조합을 보고 이 챔피언이 위협적이면 2페이즈 밴 후보로 올려라.\n"
-                     "   또한 선언했다고 반드시 플레이하는 건 아니다(안 하는 경우도 많음) — '픽 가능성이 높은 후보' 정도의\n"
-                     "   참고 정보로만 쓰고, 조합 예측을 이 픽 하나에 걸지 마라.")
+                   + ("\n※ **이 챔피언들은 밴 추천 목록에 절대 넣지 마라.** 밴해서 막을 수 없고, 넣으면 그 줄이 통째로 빈칸이 된다.\n"
+                      "   사전 스코어링 보드에도 이미 빠져 있다 — 없는 챔프를 기억으로 되살려 올리지 마라.\n"
+                      if _nb_ex else "")
+                   + "   대신 노밴 챔프는 실제로 나올 확률이 높다 — 밴 가치는 '그 챔프와 함께 나오면 위협적인 챔프'로 돌려라.")
+        if _nb_syn:
+            _nb_blk += ("\n\n[🤝 노밴 챔프와 함께 나오면 위협적인 시너지 — 파이썬 계산(내전 실측·프로 보조)]\n"
+                        + "\n".join(_nb_syn)
+                        + "\n※ 위 챔프들은 노밴 챔프와 같은 편으로 나왔을 때 실제로 이긴 조합의 상대다.\n"
+                          "   사전 스코어링에서 위협도가 이미 올라가 있다 — 노밴 챔프 자체를 밴하지 말고,\n"
+                          "   이 시너지 상대를 밴해 '함께 나오는 구도'를 깨라. 근거에는 '○○와 시너지 N판 M%'를 붙여라.")
+    elif _nb:
+        _nb_blk = ("\n\n[🚫 노밴 선언 — 클랜 룰로 이 판에서 밴 금지된 챔피언(로비 채팅 감지)]\n"
+                   + "\n".join(f"- {c}" for c in _nb)
+                   + "\n※ 이 챔피언은 밴으로 막을 수 없다 — 상대가 실제로 꺼낼 확률이 높은 픽이다. 상성·조합 예측에 반영하라.\n"
+                     "   선언했다고 반드시 플레이하는 건 아니다(안 하는 경우도 많음) — 조합 예측을 이 픽 하나에 걸지 마라.")
     # 🎯 [v82.40] 선픽 안전 블록 — 상대 무관 안정성(A) + 이 상대 특정(B)
     _sg = ctx.get("safe_gen") or ""
     _so = ctx.get("safe_opp") or ""
@@ -4671,6 +4848,30 @@ DRAFT_OVL_FLASH = theme.LOSE      # 새 추천이 뜰 때 깜빡이는 색
 DRAFT_OVL_WRAP = 520             # 380 → 520 (글자도 11 → 14pt)
 
 _REASON_SEP = "=====근거====="   # [v82.40] AI 출력의 요약/근거 구분자 — 기본은 요약만 표시, 버튼으로 근거 펼침
+
+def _cut_ban_lines(lines, dead=(), noban=()):
+    """모델 응답 요약부의 'N. 챔프 — 이유' 줄에서 **밴할 수 없는 챔프**를 잘라낸다 — 파일 마지막 방어선.
+
+    [v83.94] 사유가 늘었다: 이미 밴·픽된 챔프·아군 챔프(dead)에 더해 **노밴 챔프**(noban)도 밴 금지다.
+    프롬프트·사전 스코어링·후처리 세 겹으로 막는다 — 어느 하나만 있으면 새는 경우가 있었다.
+    표기차 흡수를 위해 이름은 tnorm 으로 비교한다('미스 포츈' = '미스포츈').
+    반환 (남은 줄 목록, 잘린 챔프 목록). 줄 번호는 남은 줄에 1부터 다시 매긴다.
+    """
+    deadn = {tnorm(c) for c in (dead or ())}
+    nbn = _noban_set(noban)
+    keep, cut, n = [], [], 0
+    for ln in (lines or []):
+        m = re.match(r"\s*\d+\s*[.)]\s*(.+)", str(ln).strip())
+        if m:
+            nm = re.split(r"[—–\-:]", m.group(1), 1)[0].replace("*", "").replace("`", "").strip()
+            if tnorm(nm) in deadn or tnorm(nm) in nbn:
+                cut.append(nm)
+                continue
+            n += 1
+            ln = re.sub(r"^(\s*)\d+(\s*[.)])", lambda mm: f"{mm.group(1)}{n}{mm.group(2)}", ln)
+        keep.append(ln)
+    return keep, cut
+
 
 def _split_reason(txt):
     """AI 출력 → (요약, 근거). 구분자 없으면 전부 요약."""
@@ -5135,6 +5336,8 @@ def _lolps_build_sync(root):
             lolps_build.configure(DDRAGON_VERSION, _lolps_champ_name, cache_dir=CONFIG_DIR)
             lolps_build.tracker.pos_store = APP_CONFIG      # 손으로 옮긴 자리를 config.json 에 기억
             lolps_build.set_dock_provider(_lolps_dock_rect)
+            # 🖥 [v83.94 사장님 지시] 챔피언 선택 후 lol.ps 템트리 카드 — 설정에서 끌 수 있다(기본 켬)
+            lolps_build.set_enabled(bool(APP_CONFIG.get("show_lolps_card", True)))
         except Exception: pass
     lolps_build.sync(root)
 
@@ -5644,6 +5847,24 @@ def _draft_coach_tick(s_json, headers, base_url):
         if mode == "ban" and _dead_ch:
             enemy_pools = [(_h7, [_s7 for _s7 in _cs7 if _s7.split("(")[0].strip() not in _dead_ch])
                            for _h7, _cs7 in enemy_pools]
+        # 🚫 [v83.94] 노밴 선언 챔프 — 이 판에서 밴할 수 없으므로 **밴 추천 후보에서 통째로** 뺐다.
+        #    [v82.41]에는 프롬프트 금지 문장만 있었고 사전 스코어링 보드에는 그대로 올라가서 추천에 떴다.
+        #    노밴 챔프는 '상대가 실제로 꺼낼 확률이 높은 픽'이므로, 대신 그 챔프와 함께 나오면 위협적인
+        #    시너지 챔프를 위협도 가산으로 올린다(내전 실측 우선 · 프로 조합 통계 보조).
+        #    ⚠️ 밴 페이즈 범위는 _NOBAN_BAN_PHASES 하나로 바뀐다 — 룰이 바뀌면 그 줄만 고치면 된다.
+        _nb_list = [str(_c) for _c in (list(_NOBAN.get("decls") or []) if mode == "ban" else []) if str(_c or "").strip()]
+        _nb_hard = _noban_set(_nb_list) if ban_phase in _NOBAN_BAN_PHASES else set()
+        _nb_syn_map, _nb_syn_lines = {}, []
+        if mode == "ban" and _nb_list:
+            try:
+                _nb_rank, _nb_disp = _noban_syn_meta(_nb_list)
+                _nb_syn_map = _noban_syn_bonus_map(_nb_rank)
+                _nb_syn_lines = _noban_syn_lines(_nb_rank, _nb_disp)
+                if _nb_syn_lines:
+                    print("[draft] 노밴 시너지 위협 — " + " / ".join(
+                        f"{_nb_disp.get(d['champ']) or d['champ']}(+{d['bonus']:.2f})" for d in _nb_rank[:5]), flush=True)
+            except Exception as _nse:
+                print(f"[draft] 노밴 시너지 계산 실패(무시): {_nse}", flush=True)
         # 🔨 [2026-08-07 사장님 지시] 밴픽 퀴즈 표(클랜 집단 학습) — 이번 판 상대에게 찍힌 밴 표를 근거로 첨부
         quiz_lines = []
         _quiz_v = {}
@@ -5675,7 +5896,8 @@ def _draft_coach_tick(s_json, headers, base_url):
                         if _x and int(_x.get("n") or 0) >= 20: _th_v[_c] = float(_x.get("wr") or 0.5)
                 except Exception: pass
                 ban_score = _ban_candidates(_score_rows, ally_champs=[c for c, _p in ally], dead=_dead_ch,
-                                            limit=_BAN_LIMIT, quiz=_quiz_v, bp=_bp_v, threat=_th_v, weak=_weak_ch)
+                                            limit=_BAN_LIMIT, quiz=_quiz_v, bp=_bp_v, threat=_th_v, weak=_weak_ch,
+                                            noban=[c for c in _nb_list if tnorm(c) in _nb_hard], noban_syn=_nb_syn_map)
                 ban_board = _ban_board_lines(ban_score, quiz=_quiz_v, bp=_bp_v)
                 if ban_board: print("[draft] 사전 스코어링 Top — " + " / ".join(
                     f"{c['champ']} {c['p_show']*100:.0f}%×{c['threat']:.2f}" for c in ban_score[:5]), flush=True)
@@ -5705,6 +5927,8 @@ def _draft_coach_tick(s_json, headers, base_url):
                "ep_probs": _ep_probs,   # 🧬 포지션 미확정 상대의 예상 포지션 확률
                "comp": _comp,   # 🧩 조합 결핍(픽 모드)
                "noban": list(_NOBAN.get("decls") or []),   # 🚫 이 판 노밴 선언(로비 채팅 감지)
+               "noban_excluded": bool(_nb_hard),   # 🚫 이번 밴 페이즈에서 노밴 챔프를 후보에서 뺐나
+               "noban_syn": _nb_syn_lines,        # 🤝 노밴 챔프와 함께 나오면 위협적인 시너지
                "pos_known": bool(my_pos and my_pos != "선택안함")}
         # 밴은 페이즈당 1회만(팀 밴 통째 추천) / 픽은 판 상태 바뀌면 갱신
         # [2026-07-25 사장님 제보 수정] 서명에 게임 식별자 포함 — 닷지·다음 게임에서 같은 서명("banphase1")으로
@@ -5747,18 +5971,9 @@ def _draft_coach_tick(s_json, headers, base_url):
                 try:
                     if mode == "ban" and txt and not str(txt).lstrip().startswith(("⚠️", "⏳", "🔐", "✅")):
                         _sum8, _rea8 = _split_reason(txt)
-                        _keep8, _cut8, _n8 = [], [], 0
-                        for _ln8 in _sum8.split("\n"):
-                            _m8 = re.match(r"\s*\d+\s*[.)]\s*(.+)", _ln8.strip())
-                            if _m8:
-                                _nm8 = re.split(r"[—–\-:]", _m8.group(1), 1)[0].replace("*", "").replace("`", "").strip()
-                                if _nm8 in _dead_ch:
-                                    _cut8.append(_nm8); continue
-                                _n8 += 1
-                                _ln8 = re.sub(r"^(\s*)\d+(\s*[.)])", lambda m9: f"{m9.group(1)}{_n8}{m9.group(2)}", _ln8)
-                            _keep8.append(_ln8)
+                        _keep8, _cut8 = _cut_ban_lines(_sum8.split("\n"), dead=_dead_ch, noban=_nb_hard)
                         if _cut8:
-                            print(f"[coach] 죽은 챔프 추천 {len(_cut8)}건 제거: {', '.join(_cut8)}", flush=True)
+                            print(f"[coach] 밴 불가·죽은 챔프 추천 {len(_cut8)}건 제거: {', '.join(_cut8)}", flush=True)
                             txt = "\n".join(_keep8) + ((f"\n{_REASON_SEP}\n" + _rea8) if _rea8 else "")
                 except Exception: pass
                 # 🗒️ [2026-07-30] 코치가 실제로 뭐라고 답했는지 로그에 남긴다.
@@ -9840,6 +10055,9 @@ def _noban_sheet_push(game_id, date_str):
         print(f"[noban] 시트 적재 실패(무시): {e}", flush=True)
 
 _NOBAN = {"decls": [], "trig": False, "conv": None, "seen": set(), "names": {}, "last": 0.0, "r1": False, "r2": False}
+# 🚫 [v83.94] 노밴 챔프를 밴 추천에서 빼는 밴 페이즈. [2026-12-01 사장님]
+#   "노밴일 경우 밴을 못 하니까 추천에 안 뜨게" — 두 페이즈 모두 뺀다(1페이즈만 막히는 룰로 되돌리려면 (1,) 로).
+_NOBAN_BAN_PHASES = (1, 2)
 # 🔚 막판자 조사(같은 로비 채팅 의식) — 진행자 "막판(조사)" → 카운트다운(3/2/1) 중 '.'(오타 ',' 포함) 타이핑 = 막판 선언
 #    [2026-11-27] ① 개시는 명시적 표현만('막판'이 든 잡담 오발동 방지) ② 취소/안함/한판더 = 그 사람만 번복
 #                 ③ 새 로비(cid 변경)·조사 종료 뒤엔 상태 초기화 ④ 게임 진입 순간 봇에 알림(_makpan_notify_start)
@@ -15527,6 +15745,7 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_tray = tk.BooleanVar(value=APP_CONFIG.get("minimize_to_tray", False))
         self.var_posview = tk.BooleanVar(value=APP_CONFIG.get("pos_view_default", True))   # [v82.37]
         self.var_syn = tk.BooleanVar(value=APP_CONFIG.get("show_synergy", True))   # 🧩 우측 시너지 3칸
+        self.var_lps = tk.BooleanVar(value=APP_CONFIG.get("show_lolps_card", True))   # 🖥 [v83.94] lol.ps 템트리 카드
         self.var_lb = tk.BooleanVar(value=APP_CONFIG.get("lobby_balance", True))   # ⚖️ [P-12] 대기실 전력차 한 줄
         self.var_itt = tk.BooleanVar(value=APP_CONFIG.get("ingame_tts_briefing", True))   # 🎙 인게임 AI 브리핑
         self.var_lf = tk.BooleanVar(value=APP_CONFIG.get("lobby_fun", True))   # 🎲 [2026-10-19] 안내 뒤에 클랜 정보 한 줄 랜덤
@@ -15567,6 +15786,16 @@ class ClanSettingsWindow(tk.Toplevel):
         tk.Label(txt_sy, text="우측 시너지 3칸 표시", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
         tk.Label(txt_sy, text="고승률 시너지·역시너지 경보·천적 관계 칸입니다. 끄면 그 열이 사라지고 "
                              "블루/레드 팀 칸이 넓어져 더 컴팩트하게 씁니다. (저장 즉시 적용)",
+                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
+
+        # 🖥 [v83.94 사장님 지시 "챔피언선택하고나면 lol.ps템트리 오버레이 뜨는거 끌수있는 설정옵션 추가"]
+        #   끄면 챔피언을 골라도 템트리 카드가 뜨지 않고, 떠 있던 카드도 즉시 내린다(기본 켬 = 기존 동작).
+        opt_lps = tk.Frame(body_frame, bg=theme.BG); opt_lps.pack(fill="x", pady=10)
+        ttk.Checkbutton(opt_lps, variable=self.var_lps, style="TCheckbutton").pack(side="right", padx=(8, 6))
+        txt_lps = tk.Frame(opt_lps, bg=theme.BG); txt_lps.pack(side="left", fill="both", expand=True)
+        tk.Label(txt_lps, text="챔피언 선택 후 lol.ps 템트리 카드 표시", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
+        tk.Label(txt_lps, text="밴픽창에서 내 챔피언이 정해지면 lol.ps 빌드(코어템·룬·스펠) 카드를 클라 왼쪽에 띄웁니다. "
+                              "끄면 챔피언을 골라도 뜨지 않고, 떠 있던 카드도 바로 사라집니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
         # 🔊 [2026-08-18 사장님 지시] 스펠 타이머 음성팩 선택 — 기본 AI vs 성우 더빙판 (전용 계정에서만 노출)
@@ -15671,12 +15900,17 @@ class ClanSettingsWindow(tk.Toplevel):
         _pv = bool(self.var_posview.get())
         APP_CONFIG["pos_view_default"] = _pv
         APP_CONFIG["show_synergy"] = bool(self.var_syn.get())   # 🧩 우측 시너지 3칸
+        APP_CONFIG["show_lolps_card"] = bool(self.var_lps.get())   # 🖥 [v83.94] lol.ps 템트리 카드 표시
         APP_CONFIG["lobby_balance"] = bool(self.var_lb.get())   # ⚖️ [P-12] 대기실 전력차 한 줄
         APP_CONFIG["lobby_fun"] = bool(self.var_lf.get())   # 🎲 로비 안내 뒤 클랜 정보 한 줄
         APP_CONFIG["ingame_tts_briefing"] = bool(self.var_itt.get())   # 🎙 인게임 AI 브리핑(루프가 매번 읽는다)
         APP_CONFIG["lobby_intro"] = bool(self.var_li.get())   # 💬 로비 안내 채팅 — 저장 즉시 반영(루프가 매번 이 값을 읽는다)
         try:
             if _SYNERGY_SYNC[0]: _SYNERGY_SYNC[0](APP_CONFIG["show_synergy"])   # 재시작 없이 즉시 반영
+        except Exception: pass
+        try:   # 🖥 [v83.94] lol.ps 카드 — 저장 즉시 적용(OFF 면 떠 있는 카드도 바로 내린다)
+            if lolps_build is not None:
+                lolps_build.set_enabled(APP_CONFIG["show_lolps_card"])
         except Exception: pass
         try:
             with gui_lock: gui_data["pos_view_mode"] = _pv
@@ -15741,7 +15975,8 @@ class GuideWindow(tk.Toplevel):
                             "그 판에 한 명만 켜져 있어도 기록됩니다."),
         ("👑 디스코드 결과 리포트", "종료 시 결과·MVP·역적·밴 목록이 디스코드에 자동으로 올라갑니다."),
         ("🔗 닉변·부계 통합", "이름을 바꿔도 PUUID 로 같은 사람으로 묶습니다. 따로 등록하지 않아도 됩니다."),
-        ("🚫 노밴 선언 감지", "로비 채팅의 '○○ 노밴' 약속을 읽어 기록하고, 1페이즈 밴 추천에서 제외합니다."),
+        ("🚫 노밴 선언 감지", "로비 채팅의 '○○ 노밴' 약속을 읽어 기록하고, 밴 추천에서 뺍니다 — "
+                          "그 챔프와 함께 나오면 위협적인 시너지 챔프를 대신 올립니다."),
         ("🔄 자동 업데이트", "새 버전이 나오면 켜져 있는 동안 알아서 받아 교체하고 다시 켭니다."),
         ("직접 누르는 것", None),
         ("🔘 상단 버튼", "화면 위쪽 한 줄 — 팀초대·호출자초대·내전진행·팀뽑선정·모의밴픽·"
@@ -15757,7 +15992,7 @@ class GuideWindow(tk.Toplevel):
         ("🎙 인게임 AI 브리핑", "내전이 시작되면 판마다 한 번, 예상 승률·최근 연승/연패·상대 라인 꼬임·우리 조합 플레이 방향을 "
                             "10~15초 음성으로 읽어 줍니다. 설정에서 끌 수 있고, 인터넷이 없으면 조용히 넘어갑니다."),
         ("⚙ 설정", "부팅 시 자동 실행(숨김) · 롤 켜질 때 자동 팝업 · 트레이 최소화 · 시너지 3칸 표시 · "
-                  "인게임 AI 브리핑 · 창 크기 · 고스트밴픽왕 구독 토큰. 바꾼 뒤 반드시 [설정 및 저장]을 눌러야 적용됩니다."),
+                  "lol.ps 템트리 카드 표시 · 인게임 AI 브리핑 · 창 크기 · 고스트밴픽왕 구독 토큰. 바꾼 뒤 반드시 [설정 및 저장]을 눌러야 적용됩니다."),
         ("알아두면 좋은 것", None),
         ("🧠 고스트밴픽왕", "밴·픽 차례에 AI 추천을 받는 구독 기능입니다. 구독 안 해도 나머지는 전부 무료입니다."),
         ("🩹 누락된 판", "아무도 분석기를 안 켠 판은 기록이 비어 있습니다. 디스코드 누락경기 채널에 "
