@@ -72,7 +72,7 @@ async def scene(pg):
     await pg.evaluate("()=>go('home')"); await pg.wait_for_timeout(600)
     out['mjp_src'] = await pg.evaluate("""()=>({mounts:document.querySelectorAll('.mjp-mount').length})""")
     out['mjp1'] = await pg.evaluate("""async ()=>{const hv=document.querySelector('.hv2'); if(!hv) return {err:'no home'};
-      const h=document.createElement('div'); h.className='mjp-mount'; h.id='mjpTest'; hv.appendChild(h); mjPickPaint();
+      const h=document.createElement('div'); h.className='mjp-mount'; h.id='mjpTest'; if(window.innerWidth<700) h.style.width='280px'; hv.appendChild(h); mjPickPaint();
       await new Promise(r=>setTimeout(r,1400));
       return (()=>{const q=document.querySelector('#mjpTest'); if(!q) return {err:'no mount'};
         const c=q.querySelector('.mjp');
@@ -167,7 +167,7 @@ async def main():
         byid = {p['id']: p for p in (m.get('pick_by_id') or [])}
         ok(m.get('hasCard') and not m.get('hidden') and m.get('badge') == '⭐ 맛장유 Pick', 'H 홈에 「⭐ 맛장유 Pick」 카드가 뜨다 %s' % {k: m.get(k) for k in ('hasCard', 'hidden', 'badge')})
         ok(m.get('tt') == '건강정보에 미쳐있는 맛장유가 고른템', 'H 카드 부제 = 「건강정보에 미쳐있는 맛장유가 고른템」 %s' % m.get('tt'))
-        ok(m.get('ttClip') is False, 'H 카드 부제가 잘리지 않고 한 번에 보인다(…) %s' % m.get('ttClip'))
+        ok(m.get('ttClip') is False, 'H 카드 부제가 잘리지 않고 한 번에 보인다(…) — 폰 실제 카드 폭 280px %s' % m.get('ttClip'))
         ok(len(rows) == 2 and 2 <= len(m.get('ids') or []) <= 2, 'H 카드에 상품이 2개 뜬다 %d줄 / ids %s' % (len(rows), m.get('ids')))
         ok(len(set(m.get('ids') or [])) == len(m.get('ids') or []) == 2 and all(i in m.get('sec_pick_ids', []) for i in m.get('ids') or []),
            'H 픽 상품 중에서 서로 다른 2개를 뽑는다 %s in %d종' % (m.get('ids'), len(m.get('sec_pick_ids') or [])))
