@@ -1,7 +1,10 @@
-"""🚫 고스트밴픽왕 노밴 처리(v83.94) 단위 테스트 — ① 노밴 챔프 밴 추천 제외 ② 노밴 시너지 위협 가중.
+"""🚫 고스트밴픽왕 노밴 처리(v83.95) 단위 테스트 — ① 1페이즈 밴 추천에서 노밴 챔프 제외 ② 2페이즈는 밴 허용
+③ 노밴 시너지 위협 가중.
 
 [2026-12-01 사장님 제보] "노밴을 인지하고 게임시작해서 고스트밴픽왕도 노밴을 인지하고 있는데도
 밴추천에 노밴이 뜨는 문제" — 원인은 금지 문장이 프롬프트에만 있었던 것(사전 스코어링 보드에는 그대로).
+[2026-12-02 사장님] "1페이즈까지만 밴해" — 클랜 룰은 1페이즈 밴만 참는 약속이라 2페이즈에는
+노밴 챔프도 밴 후보에 정상 포함돼야 한다(v83.94는 두 페이즈를 다 뻤다).
 
 squad_analyzer.py 는 Windows 전용 import 가 많아 필요한 함수만 AST 로 떼어 실행한다
 (draft_person_test.py · clan_line_ep_test.py 와 같은 방식). 외부 접속·실제 시트 없음.
@@ -17,10 +20,11 @@ SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "squad_analyzer.p
 TEXT = open(SRC, encoding="utf-8").read()
 TREE = ast.parse(TEXT)
 
-FUNCS = ("tnorm", "_noban_set", "_noban_syn_rank", "_noban_syn_bonus_map", "_noban_syn_lines", "_josa",
+FUNCS = ("tnorm", "_noban_set", "_noban_ban_excluded", "_noban_ban_block",
+         "_noban_syn_rank", "_noban_syn_bonus_map", "_noban_syn_lines", "_josa",
          "_ban_candidates", "_ban_board_lines", "_cut_ban_lines", "_split_reason")
-CONSTS = ("_BAN_LIMIT", "_NOBAN_SYN_MIN_N", "_NOBAN_SYN_MIN_WR", "_NOBAN_SYN_CAP",
-          "_NOBAN_SYN_LIMIT", "_NOBAN_SYN_PRO_N")
+CONSTS = ("_BAN_LIMIT", "_NOBAN_BAN_PHASES", "_NOBAN_SYN_MIN_N", "_NOBAN_SYN_MIN_WR", "_NOBAN_SYN_CAP",
+          "_NOBAN_SYN_LIMIT", "_NOBAN_SYN_PRO_N", "_DRAFT_BAN_RULES")
 
 
 def load_env():
@@ -85,6 +89,75 @@ class T_BanExclude(unittest.TestCase):
         B = load_env()["_ban_candidates"]
         out = B(self._rows(), limit=10, noban=["파이크"], dead=["미스 포츈"])
         self.assertEqual([c["champ"] for c in out], ["레나타글라스크"])
+
+
+class T_PhaseGate(unittest.TestCase):
+    """🚫 v83.95 — 클랜 룰은 **1페이즈 밴만** 참는 약속이다. 2페이즈에는 노밴 챔프도 밴할 수 있다."""
+
+    def _rows(self):
+        return [
+            {"champ": "파이크", "name": "상대1", "p_show": 0.90, "g": 30, "w": 21},   # 노밴인데 1등감
+            {"champ": "레나타글라스크", "name": "상대2", "p_show": 0.60, "g": 20, "w": 13},
+            {"champ": "미스 포츈", "name": "상대3", "p_show": 0.50, "g": 20, "w": 12},
+        ]
+
+    def test_only_phase1_excludes(self):
+        ns = load_env()
+        self.assertEqual(tuple(ns["_NOBAN_BAN_PHASES"]), (1,))          # v83.94 의 (1,2) 에서 바뀜
+        E = ns["_noban_ban_excluded"]
+        self.assertEqual(E(["파이크"], 1), {"파이크"})
+        self.assertEqual(E(["파이크"], 2), set())                      # 2페이즈는 빼지 않는다
+        self.assertEqual(E(["미스 포츈"], 1), {"미스포츈"})          # 표기차 흡수
+        self.assertEqual(E(None, 1), set())
+        self.assertEqual(E(["파이크"], None), set())
+
+    def test_phase1_top_excludes_phase2_top_includes(self):
+        """핵심 검증 — 1페이즈 추천엔 노밴이 없고, 2페이즈 추천엔 노밴이 1순위로 돌아온다."""
+        ns = load_env()
+        for ph, top in ((1, "레나타글라스크"), (2, "파이크")):
+            _ex = ns["_noban_ban_excluded"](["파이크"], ph)
+            names = [c["champ"] for c in ns["_ban_candidates"](self._rows(), limit=10, noban=_ex)]
+            self.assertEqual(names[0], top, f"phase {ph}")
+            self.assertEqual("파이크" in names, ph == 2, f"phase {ph}")
+
+    def test_board_lines_phase2_keep_noban(self):
+        ns = load_env()
+        _ex = ns["_noban_ban_excluded"](["파이크"], 2)
+        out = ns["_ban_candidates"](self._rows(), limit=10, noban=_ex)
+        lines = ns["_ban_board_lines"](out)
+        self.assertTrue(any("파이크" in x for x in lines), lines)
+
+    def test_cut_lines_phase2_keeps_noban(self):
+        """응답 후처리도 페이즈에 맞다 — 2페이즈에는 노밴 챔프 줄을 자르지 않는다."""
+        ns = load_env()
+        _ex2 = ns["_noban_ban_excluded"](["파이크"], 2)
+        keep, cut = ns["_cut_ban_lines"](["1. 파이크 — 30판 70%", "2. 아리 — 20판 55%"], noban=_ex2)
+        self.assertEqual(cut, [])
+        self.assertEqual(keep[0], "1. 파이크 — 30판 70%")
+        _ex1 = ns["_noban_ban_excluded"](["파이크"], 1)
+        keep1, cut1 = ns["_cut_ban_lines"](["1. 파이크 — 30판 70%", "2. 아리 — 20판 55%"], noban=_ex1)
+        self.assertEqual(cut1, ["파이크"])
+        self.assertEqual(keep1, ["1. 아리 — 20판 55%"])
+
+    def test_prompt_block_wording_by_phase(self):
+        ns = load_env()
+        B = ns["_noban_ban_block"]
+        p1 = B(["파이크"], True, ["레나타 글라스크 — 파이크와 함께 내전 12판 68%"])
+        self.assertIn("1페이즈에서만", p1)
+        self.assertIn("절대 넣지 마라", p1)
+        self.assertIn("시너지", p1)
+        p2 = B(["파이크"], False, ["레나타 글라스크 — 파이크와 함께 내전 12판 68%"])
+        self.assertIn("2페이즈", p2)
+        self.assertIn("밴할 수 있다", p2)
+        self.assertIn("정상 포함", p2)
+        self.assertNotIn("절대 넣지 마라", p2)
+        self.assertNotIn("밴하지 말고", p2)
+        self.assertEqual(B([], True), "")
+
+    def test_rules_text_states_both_phases(self):
+        rules = load_env()["_DRAFT_BAN_RULES"]
+        self.assertIn("1페이즈에서만", rules)
+        self.assertIn("2페이즈에는 밴할 수 있으니", rules)
 
 
 class T_NobanSyn(unittest.TestCase):
