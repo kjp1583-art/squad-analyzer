@@ -2982,7 +2982,7 @@ window.SGG_DC_BOOT=(function(){
   /* ⭐ [2026-12-01] 홈 「귀살대」 밑 빈 자리 — 랜덤 맛장유 Pick 카드(같은 금색 결) */
   .mjp-mount{margin-top:12px}
   .mjp-mount[hidden]{display:none}
-  .mjp{border:1px solid #e0a437;border-radius:14px;padding:10px 11px 9px;
+  .mjp{border:1px solid #e0a437;border-radius:14px;padding:10px 11px 9px;text-align:left;   /* 폰에서 부모의 가운데 정렬을 이어받지 않게 */
     background:linear-gradient(180deg,rgba(224,164,55,.12),rgba(224,164,55,.02) 62%),var(--card);
     box-shadow:0 6px 20px rgba(224,164,55,.10)}
   .mjp-hd{display:flex;align-items:center;gap:7px;margin-bottom:8px}
@@ -16783,7 +16783,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612011300";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612011335";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
