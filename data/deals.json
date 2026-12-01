@@ -1,10 +1,40 @@
 {
-  "updatedAt": "2026-12-01T12:35:00+09:00",
+  "updatedAt": "2026-12-01T13:05:00+09:00",
   "trackingCode": "AF3373698",
   "source": "쿠팡 파트너스 상품 링크(수동 발급)",
   "disclosure": "이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
   "priceNote": "가격·할인율·재고는 쿠팡에서 수시로 바뀝니다. 표시 가격은 2026-12-01 확인 기준이고, 실제 결제 가격은 상품 페이지에서 확인해 주세요.",
   "items": [
+    {
+      "id": "mouse-atk-f1v3-ultimate",
+      "category": "마우스",
+      "brand": "ATK",
+      "name": "에이티케이 F1 V3 플러스 얼티메이트 유무선 마우스, 화이트, F1 V3+ Ultimate",
+      "tag": "37g 초경량 · 8K 유무선 · PAW3955",
+      "price": 67640,
+      "listPrice": 129400,
+      "discountRate": 47,
+      "image": "https://t5a.coupangcdn.com/thumbnails/remote/212x212ex/image/vendor_inventory/4579/60e4fe74f7ad14673ff6089059bb9f2749be71372d43a64e2f8c5821140f.jpeg",
+      "url": "https://link.coupang.com/a/i7pH9cZtmK",
+      "productId": 9649850384,
+      "vendorItemId": 96025525281,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "keyboard-atk-rs7-air",
+      "category": "키보드",
+      "brand": "ATK",
+      "name": "에이티케이 래피드 트리거 8K 유선 텐키리스 키보드 아이스 블레이드축, 블랙, RS7 Air, 마그네틱축(자석축)",
+      "tag": "75배열 자석축 · 래피드 트리거 (쿠폰가 93,100원)",
+      "price": 98000,
+      "listPrice": null,
+      "discountRate": null,
+      "image": "https://thumbnail7.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/2026/06/10/14/2/4f8108b7-2118-4b6a-9235-0a9898c10a3b.jpg",
+      "url": "https://link.coupang.com/a/i7pGGWx6QK",
+      "productId": 9595698928,
+      "vendorItemId": 95587848667,
+      "pick": "맛장유 Pick"
+    },
     {
       "id": "mouse-gpro-superlight",
       "category": "마우스",
