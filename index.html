@@ -8154,7 +8154,8 @@ function mgAuto(){ clearInterval(_mgTimer); _mgTimer=setInterval(()=>{ if(!docum
    상품 목록은 data/deals.json 한 곳에만 두고 화면은 그것을 읽어 그리기만 한다 — 파트너스 Open API 키가 나오면
    JSON 만 자동으로 갱신하면 화면 코드는 손대지 않아도 된다(가격 추적·디스코드 알림도 같은 파일 위에 얹으면 된다).
    ⚠️ 링크·상품명·가격·이미지·상품ID 는 쿠팡 파트너스에서 실제로 발급받은 값만 넣는다(추측·임의 생성 금지).
-   ⚠️ 대가성 문구(COUPANG.disclosure)는 위·아래 두 번 보이게 둔다 — 쿠팡 파트너스 필수 표기. */
+   ⚠️ 대가성 문구는 위·아래 두 번 보이게 둔다 — 쿠팡 파트너스 필수 표기. 문구는 data/deals.json 의 disclosure 를 쓴다
+      (없으면 사이트 공통 COUPANG.disclosure). */
 let DEALS=null, DEALS_P=null, DEALS_CAT="전체";
 function dealsLoad(){
   if(DEALS_P) return DEALS_P;
@@ -8196,7 +8197,8 @@ function dealsChipsHtml(){
   return dealsCats().map(c=>`<button type="button" class="dl-chip${c===DEALS_CAT?' on':''}" aria-pressed="${c===DEALS_CAT}" onclick="dealsFilter('${escAttr(c)}')">${esc(c)}</button>`).join("");
 }
 function dealsBody(){
-  const disc=`<div class="dl-disc">${esc(COUPANG.disclosure)}</div>`;
+  const msg=(DEALS&&DEALS.disclosure)||COUPANG.disclosure;
+  const disc=`<div class="dl-disc">${esc(msg)}</div>`;
   if(!DEALS) return `<div class="dl-hero"><h2>🔥 특가·장비</h2><span class="dl-sub">클랜원이 자주 사는 게이밍 장비 모음</span></div>${disc}
     <div class="empty">특가 목록을 불러오지 못했어요. <a href="data/deals.json" style="color:var(--accent)">목록 파일</a>을 확인해 주세요.</div>`;
   let when="";
@@ -8205,7 +8207,7 @@ function dealsBody(){
     ${disc}
     <div class="dl-chips" role="group" aria-label="카테고리">${dealsChipsHtml()}</div>
     <div class="dl-grid" id="dlGrid">${dealsGridHtml()}</div>
-    <div class="dl-disc" style="margin-top:14px">${esc(COUPANG.disclosure)}</div>
+    <div class="dl-disc" style="margin-top:14px">${esc(msg)}</div>
     <div class="dl-foot">${esc(DEALS.priceNote||"가격·재고는 쿠팡에서 수시로 바뀝니다. 실제 결제 가격은 상품 페이지에서 확인해 주세요.")}<br>
       상품·가격·링크는 쿠팡 파트너스에서 직접 확인한 값이고, 쿠팡 사정에 따라 판매가 끝난 상품은 목록에서 뺀다.</div>`;
 }
@@ -16695,7 +16697,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612011228";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612011240";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

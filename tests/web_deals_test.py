@@ -79,7 +79,7 @@ async def main():
         ok([c['cat'] for c in o['cards']] == [i['category'] for i in items], 'C 카테고리 딱지 %s' % sorted(set(c['cat'] for c in o['cards'])))
         ok(o['chips'] == ['전체', '마우스', '키보드', '헤드셋', '모니터', '모니터암', '마우스패드', '마이크'] and o['sel'] == ['전체'], 'D 카테고리 칩 순서·기본 선택 %s %s' % (o['chips'], o['sel']))
         ok(len(o['f_mouse']) == 2 and len(o['f_kb']) == 1 and o['f_all'] == 8, 'D 칩 거르기 마우스 2 · 키보드 1 · 전체 8 (%d/%d/%d)' % (len(o['f_mouse']), len(o['f_kb']), o['f_all']))
-        ok(len(o['disc']) == 2 and all('쿠팡 파트너스 활동의 일환으로' in d and '수수료' in d for d in o['disc']), 'E 대가성 문구 위·아래 %d회' % len(o['disc']))
+        ok(o['disc'] == [DATA['disclosure'], DATA['disclosure']], 'E 대가성 문구(「이 페이지는 …」) 위·아래 %d회 · 문구 일치' % len(o['disc']))
         ok('가격' in o['foot'], 'E 가격 변동 안내 문구 있음')
         ok(o['deep']['hash'] == '#deals' and o['deep']['cards'] == 8 and '특가' in o['deep']['tab'], 'F #deals 딥링크로 바로 열린다 %s' % o['deep'])
         ok(o['ov_pc']['sw'] <= o['ov_pc']['cw'] and o['ov_after']['sw'] <= o['ov_after']['cw'], 'G 가로 넘침 0 (%s / %s)' % (o['ov_pc'], o['ov_after']))
