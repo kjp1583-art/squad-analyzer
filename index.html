@@ -3008,7 +3008,7 @@ window.SGG_DC_BOOT=(function(){
   .mjp-go{align-self:flex-start;padding:5px 10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:var(--fs-xs);font-weight:800}
   .mjp-in:hover .mjp-go{border-color:var(--accent);color:#fff}
   .mjp-disc{margin-top:6px;color:var(--mut);font-size:10.5px;line-height:1.5}
-  @media (max-width:560px){ .mjp-th{width:60px;height:60px} .mjp-in{gap:9px;padding:8px 0} }
+  @media (max-width:560px){ .mjp-th{width:58px;height:58px;border-radius:9px} .mjp-in{gap:9px;padding:7px 0;align-items:flex-start} }
   /* 넓은 화면에서는 한 줄을 꽉 쓰게 — 이름·가격은 왼쪽, 「쿠팡에서 보기」는 오른쪽 끝 */
   @media (min-width:720px){
     .mjp-bd{flex-direction:row;align-items:center;gap:14px}
@@ -16829,7 +16829,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612011411";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612011415";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
