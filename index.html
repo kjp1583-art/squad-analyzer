@@ -8197,9 +8197,13 @@ function dealsLoad(){
     .catch(()=>{ DEALS=null; return null; });
   return DEALS_P;
 }
+/* 칩은 「묶음(group)」 기준 — 상품종류(category)가 20가지라 칩이 지저분해지므로
+   게이밍 기어 / 음향·테크 / 식품·건강 / 생활·뷰티 네 묶음만 칩으로 보여 주고,
+   카드 위 작은 딱지는 상품종류(category)를 그대로 보여 준다. group 이 없으면 category 로 대신한다. */
+function dealsGroup(it){ return String((it&&(it.group||it.category))||"기타"); }
 function dealsCats(){
   const out=["전체"];
-  ((DEALS&&DEALS.items)||[]).forEach(it=>{ const c=String(it.category||"기타"); if(out.indexOf(c)<0) out.push(c); });
+  ((DEALS&&DEALS.items)||[]).forEach(it=>{ const c=dealsGroup(it); if(out.indexOf(c)<0) out.push(c); });
   return out;
 }
 function dealsCardHtml(it){
@@ -8224,7 +8228,7 @@ function dealsCardHtml(it){
 }
 function dealsGridHtml(){
   // ⭐ 픽(item.pick)은 늘 맨 앞 — JSON 순서가 흐트러져도 픽이 먼저 온다
-  const items=((DEALS&&DEALS.items)||[]).filter(it=>DEALS_CAT==="전체"||String(it.category||"기타")===DEALS_CAT)
+  const items=((DEALS&&DEALS.items)||[]).filter(it=>DEALS_CAT==="전체"||dealsGroup(it)===DEALS_CAT)
     .map((it,i)=>({it,i})).sort((a,b)=>((b.it.pick?1:0)-(a.it.pick?1:0))||(a.i-b.i)).map(x=>x.it);
   if(!items.length) return `<div class="empty">해당 카테고리 상품이 아직 없어요</div>`;
   return items.map(dealsCardHtml).join("");
@@ -8235,11 +8239,11 @@ function dealsChipsHtml(){
 function dealsBody(){
   const msg=(DEALS&&DEALS.disclosure)||COUPANG.disclosure;
   const disc=`<div class="dl-disc">${esc(msg)}</div>`;
-  if(!DEALS) return `<div class="dl-hero"><h2>🛒 롤은 장비빨</h2><span class="dl-sub">맛장유가 골라 둔 게이밍 장비 모음</span></div>${disc}
+  if(!DEALS) return `<div class="dl-hero"><h2>🛒 롤은 장비빨</h2><span class="dl-sub">맛장유가 골라 둔 장비 · 먹거리 · 생활 아이템</span></div>${disc}
     <div class="empty">특가 목록을 불러오지 못했어요. <a href="data/deals.json" style="color:var(--accent)">목록 파일</a>을 확인해 주세요.</div>`;
   let when="";
   try{ const t=new Date(DEALS.updatedAt); if(!isNaN(t)) when=t.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){}
-  return `<div class="dl-hero"><h2>🛒 롤은 장비빨</h2><span class="dl-sub">맛장유가 골라 둔 게이밍 장비 · 누르면 쿠팡 상품 페이지로 바로 이동${when?` · ${esc(when)} 확인`:''}</span></div>
+  return `<div class="dl-hero"><h2>🛒 롤은 장비빨</h2><span class="dl-sub">맛장유가 골라 둔 장비 · 먹거리 · 생활 아이템 · 누르면 쿠팡 상품 페이지로 바로 이동${when?` · ${esc(when)} 확인`:''}</span></div>
     ${disc}
     <div class="dl-chips" role="group" aria-label="카테고리">${dealsChipsHtml()}</div>
     <div class="dl-grid" id="dlGrid">${dealsGridHtml()}</div>
@@ -8262,7 +8266,7 @@ function mjPickCardHtml(it){
   const a=`href="${escAttr(it.url)}" target="_blank" rel="noopener" referrerpolicy="unsafe-url"`;
   const price=Number(it.price)||0, off=Number(it.discountRate)||0;
   return `<div class="mjp">
-    <div class="mjp-hd"><span class="mjp-badge">⭐ ${esc(it.pick)}</span><span class="mjp-tt">맛장유가 골라 둔 장비</span>
+    <div class="mjp-hd"><span class="mjp-badge">⭐ ${esc(it.pick)}</span><span class="mjp-tt">맛장유가 골라 둔 아이템</span>
       <button type="button" class="mjp-sh" onclick="event.preventDefault();event.stopPropagation();mjPickShuffle()" title="다른 픽 보기" aria-label="다른 픽 보기">🎲</button></div>
     <a class="mjp-in" ${a} aria-label="${escAttr(it.name)} — 쿠팡에서 보기">
       <img class="mjp-th" src="${escAttr(it.image)}" alt="" loading="lazy" referrerpolicy="unsafe-url">
@@ -16783,7 +16787,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612011335";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612011455";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

@@ -2,9 +2,10 @@
 """🛒 롤은 장비빨(#deals) 시험 — `python3 tests/web_deals_test.py`
   A 상단 구역 바 = 내전 · 대회 · 라운지 · 🛒 롤은 장비빨 (라운지 바로 옆) · 라운지 하위 탭엔 특가가 없다
   B 「🛒 롤은 장비빨」을 누르면 #deals 가 열리고, 주소창 #deals 로 바로 들어와도 열린다
-  C 카드 10장 — 링크가 실제 쿠팡 파트너스 단축링크(https://link.coupang.com/a/…)이고 새 창(target=_blank)으로 연다
+  C 카드 25장(맛장유 Pick 17종 포함) — 링크가 실제 쿠팡 파트너스 단축링크(https://link.coupang.com/a/…)이고 새 창(target=_blank)으로 연다
   D 카드의 상품명·가격이 data/deals.json 과 같고, 할인 상품에는 할인율 배지가 붙는다
-  E 카테고리 칩: 전체 10 → 마우스 3 → 키보드 2 → 전체 10
+  E 칩은 묶음(group) 기준 5개뿐: 전체 25 → 게이밍 기어 11 → 식품·건강 9 → 음향·테크 3 → 생활·뷰티 2 → 전체 25
+  E2 카드 딱지는 상품종류(category) 그대로 (마우스·요거트·스피커 …)
   F 대가성 문구(쿠팡 파트너스)가 화면 위·아래 두 번 보인다
   G ⭐ 맛장유 Pick — item.pick 카드가 맨 앞에 오고 「⭐ 맛장유 Pick」 금색 배지·dl-pick 강조가 붙는다(다른 카드엔 없음)
   H 홈 「귀살대」 밑 빈 자리 랜덤 픽 카드 — 픽 상품만 뽑고, 배지·상품명·가격·쿠팡 링크·대가성 문구가 있고 🎲 으로 다른 픽이 나온다
@@ -100,11 +101,10 @@ async def scene(pg):
     out['foot'] = await pg.evaluate("()=>{const f=document.querySelector('.dl-foot');return f?f.textContent.trim():''}")
     out['root'] = await pg.evaluate("()=>{const r=document.getElementById('dlRoot');return r?r.className:''}")
     out['ov_pc'] = await pg.evaluate(OV_JS)
-    await pg.click(".dl-chip:has-text('마우스')"); await pg.wait_for_timeout(250)
-    out['f_mouse'] = await pg.evaluate("()=>[...document.querySelectorAll('.dl-card .dl-name')].map(e=>e.textContent.trim())")
-    await pg.click(".dl-chip:has-text('키보드')"); await pg.wait_for_timeout(250)
-    out['f_kb'] = await pg.evaluate("()=>[...document.querySelectorAll('.dl-card .dl-name')].map(e=>e.textContent.trim())")
-    out['f_kb_first'] = await pg.evaluate("()=>{const c=document.querySelector('.dl-card .dl-name');return c?c.textContent.trim():''}")
+    out['f'] = {}
+    for chip in ('게이밍 기어', '식품·건강', '음향·테크', '생활·뷰티'):
+        await pg.click(".dl-chip:has-text('%s')" % chip); await pg.wait_for_timeout(250)
+        out['f'][chip] = await pg.evaluate("()=>[...document.querySelectorAll('.dl-card')].map(c=>c.querySelector('.dl-name').textContent.trim())")
     await pg.click(".dl-chip:has-text('전체')"); await pg.wait_for_timeout(250)
     out['f_all'] = await pg.evaluate("()=>document.querySelectorAll('.dl-card').length")
     # B: 주소창 #deals 딥링크(다른 화면에 있다가 해시가 바뀐 경우)
@@ -154,9 +154,18 @@ async def main():
         ok([c['won'] for c in o['cards']] == ['{:,}원'.format(int(i['price'])) for i in items], 'D 가격 표기 일치 %s' % [c['won'] for c in o['cards']])
         ok([c['off'] for c in o['cards']] == [(str(i['discountRate']) + '%') if i.get('discountRate') else None for i in items], 'D 할인 상품만 할인율 배지 %s' % [c['off'] for c in o['cards']])
         ok([c['cat'] for c in o['cards']] == [i['category'] for i in items], 'D 카테고리 딱지 %s' % sorted(set(c['cat'] for c in o['cards'])))
-        ok(o['chips'] == ['전체', '마우스', '키보드', '헤드셋', '모니터', '모니터암', '마우스패드', '마이크'] and o['sel'] == ['전체'], 'E 카테고리 칩 순서·기본 선택 %s %s' % (o['chips'], o['sel']))
-        ok(len(o['f_mouse']) == 3 and len(o['f_kb']) == 2 and o['f_all'] == len(items), 'E 칩 거르기 마우스 3 · 키보드 2 · 전체 %d (%d/%d/%d)' % (len(items), len(o['f_mouse']), len(o['f_kb']), o['f_all']))
-        ok('ATK' in o['f_kb_first'] or '에이티케이' in o['f_kb_first'], 'E 키보드 칩에서도 픽(ATK RS7 Air)이 맨 앞 %s' % (o['f_kb_first'] or '')[:40])
+        groups = []
+        for i in items:
+            g = i.get('group') or i.get('category')
+            if g not in groups: groups.append(g)
+        ok(o['chips'] == ['전체'] + groups and o['sel'] == ['전체'], 'E 칩은 묶음 기준 %d개 · 기본 선택 전체 %s %s' % (len(groups) + 1, o['chips'], o['sel']))
+        ok(len(o['chips']) <= 6 and all(g in ('게이밍 기어', '음향·테크', '식품·건강', '생활·뷰티') for g in groups), 'E 칩이 지저분해지지 않게 4묶음(+전체)로만 %s' % o['chips'])
+        for chip in groups:
+            want = [i['name'] for i in items if (i.get('group') or i.get('category')) == chip]
+            ok(o['f'][chip] == want and len(want) > 0, 'E 「%s」 칩 → %d장 %s' % (chip, len(want), [n[:14] for n in want][:3]))
+        ok(o['f_all'] == len(items), 'E 전체 칩으로 되돌아오면 %d장' % o['f_all'])
+        ok(o['f']['게이밍 기어'][0] == [i['name'] for i in items if i['id'] == 'mouse-atk-f1v3-ultimate'][0], 'E 게이밍 기어 칩에서도 픽(ATK F1 V3 Ultimate+)이 맨 앞 %s' % (o['f'].get('게이밍 기어') or [''])[0][:40])
+        ok(o['f']['식품·건강'][0] == [i['name'] for i in items if i['id'] == 'food-blueberry-organic-900g'][0], 'E 식품·건강 칩 첫 카드도 픽 %s' % (o['f'].get('식품·건강') or [''])[0][:40])
         picks = [i for i, c in enumerate(o['cards']) if c['pick']]
         ok(picks == [i for i, it in enumerate(items) if it.get('pick')] and all('dl-pick' in o['cards'][i]['cls'].split() for i in picks),
            'G 픽 카드가 맨 앞 %s' % picks)
