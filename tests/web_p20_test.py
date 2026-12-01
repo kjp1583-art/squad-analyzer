@@ -87,7 +87,8 @@ def expect(last):
             k = who.index(p); win = ((0 if k < 5 else 1) == 0) == (gi % 2 == 0)
             n += 1; w += win
         return n, w
-    return {'games': games, 'from': frm, 'in30': in30, 'latest': latest, 'players30': set(p for x in in30 for p in x[3]),
+    prev = [x for x in games if x[2] == 'v16.19']          # P-47: 최신 패치 표본이 NEWPATCH_MIN 미만이면 직전 패치를 합친다
+    return {'games': games, 'from': frm, 'in30': in30, 'latest': latest, 'prev': prev, 'players30': set(p for x in in30 for p in x[3]),
             'playersLatest': set(p for x in latest for p in x[3]), 'allp': allp, 'rec': rec}
 
 
@@ -95,7 +96,8 @@ def expect(last):
 STATE = r"""()=>{const _nm=t=>t.replace(/ 패치$/,"").replace(/^전체 기간$/,"전체").replace(/년$/,"");return ({sel:PATCH_SEL,label:patchScopeLabel(),user:(typeof PATCH_USER!=='undefined'?PATCH_USER:null),meta:(typeof META_VIEW!=='undefined'?META_VIEW:null),games:GAMES.size,players:PLAYERS.size,playersAll:PLAYERS_ALL.size,
   r30:(typeof R30!=='undefined'?[R30.from,R30.to]:null),latest:LATEST_PATCH,on:[...document.querySelectorAll('#patchbar #pbSel option')].filter(e=>e.selected).map(e=>_nm(e.textContent.trim())),
   chips:[...document.querySelectorAll('#patchbar #pbSel option')].map(e=>_nm(e.textContent.trim())),note:(document.querySelector('#patchnote')||{}).textContent||'',
-  noteHidden:document.querySelector('#patchnote')?document.querySelector('#patchnote').classList.contains('hidden'):null});}"""
+  noteHidden:document.querySelector('#patchnote')?document.querySelector('#patchnote').classList.contains('hidden'):null,
+  merge:(document.querySelector('.np-merge')||{}).textContent||'',mergeOn:!!document.querySelector('.np-merge'),npmin:typeof NEWPATCH_MIN!=='undefined'?NEWPATCH_MIN:null});}"""
 GO = r"""async([route,arg])=>{go(route,arg);await new Promise(r=>setTimeout(r,700));}"""
 CLICK = r"""async(txt)=>{const _nm=t=>t.replace(/ 패치$/,"").replace(/^전체 기간$/,"전체").replace(/년$/,"");const o=[...document.querySelectorAll('#patchbar #pbSel option')].find(e=>_nm(e.textContent.trim())===txt);if(!o)return false;const sel=o.parentNode.closest('select');sel.value=o.value;sel.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,700));return true;}"""
 OVERFLOW = r"""(route)=>{const de=document.documentElement;return {route,sw:de.scrollWidth,cw:de.clientWidth};}"""
@@ -169,6 +171,13 @@ async def run_synth(src, tmp):
         await pg.evaluate(GO, ['home', None]); o['home_after_champ'] = await pg.evaluate(STATE)
         await pg.evaluate(GO, ['champ', None]); o['champ1'] = await pg.evaluate(STATE)
         await pg.evaluate(GO, ['player', me]); o['player_after_champ'] = await pg.evaluate(STATE)
+        # S4e: 칩을 직접 누르면(이번 패치만 보기) 직전 패치를 합치지 않는다 · S4f: NEWPATCH_MIN 을 0 으로 두면 병합 자체가 꺼진다
+        await pg.evaluate(GO, ['champ', None])
+        await pg.evaluate("()=>{PATCH_USER=false;PATCH_SEL=null;build();renderPatchbar();}")
+        await pg.evaluate(CLICK, '16.20'); o['champ_user'] = await pg.evaluate(STATE)
+        await pg.evaluate("()=>{const _m=NEWPATCH_MIN;NEWPATCH_MIN=0;PATCH_USER=false;PATCH_SEL=null;build();renderPatchbar();NEWPATCH_MIN=_m;}")
+        await pg.evaluate(GO, ['champ', None]); o['champ_off'] = await pg.evaluate(STATE)
+        await pg.evaluate("()=>{PATCH_USER=false;PATCH_SEL=null;build();renderPatchbar();}")
         # S3: 패치 칩 → 그 패치만 · 탭을 옮겨도 유지
         await pg.evaluate(GO, ['home', None])
         await pg.evaluate(CLICK, '16.18'); o['p18'] = await pg.evaluate(STATE)
@@ -243,8 +252,18 @@ async def run_synth(src, tmp):
     ok(o['ring_rec'].startswith('%d전 %d승 %d패' % (n30, w30, n30 - w30)), 'S7b 링 밑 전적은 30일치다 (%s)' % o['ring_rec'])
     ok(o['ring_all'] == '전체 기간(통산)', 'S7c 전체 기간이면 「전체 기간(통산)」 한 줄만 (%s)' % o['ring_all'])
     c0 = o['champ0']
-    ok(c0['sel'] == '16.20' and c0['games'] == len(E['latest']) and c0['on'] == ['16.20'] and '최신 패치(16.20)' in c0['note'],
-       'S4a 챔피언 티어 탭은 최신 패치로 열리고 안내가 나온다 (sel=%s · 판 %d · 켜짐 %s · 안내 %s)' % (c0['sel'], c0['games'], c0['on'], c0['note'][:30]))
+    # 📈 [P-47] 최신 패치가 3판뿐(NEWPATCH_MIN=100 미만)이면 직전 패치(16.19)를 합쳐 19판을 보여 준다 — 예전 시험은 3판을 기대해 늘 실패했다
+    nmerge = len(E['latest']) + len(E['prev'])
+    ok(c0['sel'] == '16.20' and c0['on'] == ['16.20'] and '최신 패치(16.20)' in c0['note'],
+       'S4a 챔피언 티어 탭은 최신 패치로 열린다 (sel=%s · 켜짐 %s · 안내 %s)' % (c0['sel'], c0['on'], c0['note'][:30]))
+    ok(c0['games'] == nmerge and c0['mergeOn'] and '직전 패치(16.19)를 합쳐' in c0['merge'] and ('%d판' % len(E['latest'])) in c0['merge'],
+       'S4a 표본 부족(이번 패치 %d판 < NEWPATCH_MIN %s)이라 직전 패치를 자동 병합 — %d판 · 안내 문구 (%d · %s)' % (len(E['latest']), c0['npmin'], nmerge, c0['games'], c0['merge'][:60]))
+    cu = o['champ_user']
+    ok(cu['sel'] == '16.20' and cu['games'] == len(E['latest']) and not cu['mergeOn'],
+       'S4a 칩을 직접 누르면 그 패치만 — 병합·안내 없음 (%s · %d판 · merge=%s)' % (cu['sel'], cu['games'], cu['mergeOn']))
+    cf = o['champ_off']
+    ok(cf['games'] == len(E['latest']) and not cf['mergeOn'],
+       'S4a NEWPATCH_MIN=0 이면 자동 병합을 끈다 (%d판 · merge=%s)' % (cf['games'], cf['mergeOn']))
     ok(o['champlog']['sel'] == '16.20', 'S4b 티어 탭에서 챔피언 상세로 들어가면 같은 범위를 이어 본다 (%s)' % o['champlog']['sel'])
     ok(o['home_after_champ']['sel'] == 'R30' and o['home_after_champ']['games'] == len(E['in30']), 'S4c 다른 탭(홈)으로 가면 다시 최근 30일 (%s · %d판)' % (o['home_after_champ']['sel'], o['home_after_champ']['games']))
     ok(o['champ1']['sel'] == '16.20' and o['player_after_champ']['sel'] == 'R30', 'S4d 티어 탭 ↔ 선수 페이지를 오가도 각자 기본 범위로 간다 (%s · %s)' % (o['champ1']['sel'], o['player_after_champ']['sel']))

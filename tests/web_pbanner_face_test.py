@@ -9,7 +9,7 @@
 
   A 세로 기준 — 배너는 카드를 위에서 자르지 않는다 (background-position 세로 0% · cover)
   B 표시 구간 계산 — 얼굴 top 이 그림 높이의 3~25% 인 챔피언들이 배너 안에 들어온다
-  C 히어로 카드 = 배너 높이 (배너가 카드 끝까지 채운다) · 불투명도 0.4 · 페이드 마스크
+  C 히어로 카드 = 배너 높이 (배너가 카드 끝까지 채운다) · 불투명도 0.4 · 페이드 마스크 · PC 압축판에서 카드 높이 240~300px
   D 배너·카드 끝 — 지표 그리드(.cmpbox)는 히어로 카드 밖 별도 카드(.pstats)에 있고,
     히어로 카드 안쪽 어디에도 가로로 뚝 자르는 효과 상자(height:300px 고정)가 없다
   E 모바일 360 — 머리 카드 높이만큼 배너가 차고, 이름이 카드 위쪽에 그대로
@@ -99,9 +99,14 @@ with sync_playwright() as p:
        "C 배너가 히어로 카드 전체를 채운다 (배너 %spx / 카드 %spx)" % (m["banner"]["h"], m["cardH"]))
     ok(abs(float(m["opacity"]) - 0.4) < 0.01, "C 배너 불투명도 %s 그대로" % m["opacity"])
     ok("linear-gradient" in m["mask"], "C 배너 페이드 마스크 붙어 있음")
-    ok(m["profPadTop"] == "178px", "C 닉네임 위 여백 178px 그대로 (%s)" % m["profPadTop"])
-    ok(m["name"]["top"] >= 178 and m["name"]["top"] < m["cardH"] - 100,
-       "C 닉네임은 위 여백(178px) 아래·카드 하단부에 얹힌다 (y=%spx / 카드 %s)" % (m["name"]["top"], m["cardH"]))
+    # 🧱 [2026-12-01 사장님 「쓸데없이 챔피언 이미지만 대문짝만하다」] PC 히어로를 압축 — 위 여백 178 → 80px,
+    #    오른쪽 레이더·도넛을 가로로 세워 카드 높이를 240~300px 대로. 배너는 여전히 카드 전체를 채운다.
+    ok(m["profPadTop"] == "80px", "C 닉네임 위 여백이 압축판(80px)이다 (%s)" % m["profPadTop"])
+    ok(m["name"]["top"] >= 80 and m["name"]["top"] < m["cardH"] - 100,
+       "C 닉네임은 위 여백(80px) 아래·카드 하단부에 얹힌다 (y=%spx / 카드 %s)" % (m["name"]["top"], m["cardH"]))
+    ok(220 <= m["cardH"] <= 320, "C 히어로 카드가 컴팩트하다 (카드 %spx · 240~300 목표, 합성 내용이라 여유)" % m["cardH"])
+    ok(m["banner"]["top"] <= 2 and m["banner"]["left"] <= 2 and abs(m["banner"]["w"] - m["cardW"]) <= 4,
+       "C 배너가 카드 안쪽 모서리(테두리 1px)를 덮는다 (%s / 카드 폭 %s)" % (m["banner"], m["cardW"]))
     ok(m["chips"]["top"] > m["name"]["top"], "C 칩 줄은 닉네임 아래 (y=%spx)" % m["chips"]["top"])
     ok(m["cta"]["top"] > m["name"]["top"] and m["cta"]["top"] < m["cardH"],
        "C 자세히보기 버튼이 히어로 카드 안 (y=%s / 카드 %s)" % (m["cta"]["top"], m["cardH"]))
