@@ -145,6 +145,12 @@ async def scene(pg):
     out['foot'] = await pg.evaluate("()=>{const f=document.querySelector('.dl-foot');return f?f.textContent.trim():''}")
     out['root'] = await pg.evaluate("()=>{const r=document.getElementById('dlRoot');return r?r.className:''}")
     out['ov_pc'] = await pg.evaluate(OV_JS)
+    # 카드 위 딱지(상품종류)와 「⭐ 맛장유 Pick」 배지가 겹치지 않는지(긴 상품종류도 … 로 줄인다)
+    out['cat_overlap'] = await pg.evaluate("""()=>{const cs=[...document.querySelectorAll('.dl-card')];
+      return cs.map(c=>{const a=c.querySelector('.dl-cat'), b=c.querySelector('.dl-pickbadge'); if(!a||!b) return null;
+        const r1=a.getBoundingClientRect(), r2=b.getBoundingClientRect();
+        const ov=!(r1.right<=r2.left||r2.right<=r1.left||r1.bottom<=r2.top||r2.bottom<=r1.top);
+        return ov?{name:c.querySelector('.dl-name').textContent.trim().slice(0,20), cat:a.textContent.trim()}:null;}).filter(Boolean);}""")
     out['f'] = {}
     for chip in ('게이밍 기어', '식품·건강', '음향·테크', '생활·뷰티'):
         await pg.click(".dl-chip:has-text('%s')" % chip); await pg.wait_for_timeout(250)
@@ -249,6 +255,7 @@ async def main():
         ok(all(c['pick'] == ('⭐ ' + it['pick']) and 'dl-pick' in c['cls'].split() for c, it in zip(o['cards'], items) if it.get('pick')),
            'G 픽 카드에 「⭐ 맛장유 Pick」 배지 · dl-pick 강조 %s' % [c['pick'] for c in o['cards']][:2])
         ok(all(c['pick'] is None and 'dl-pick' not in c['cls'] for c, it in zip(o['cards'], items) if not it.get('pick')), 'G 픽이 아닌 카드에는 배지가 없다')
+        ok(o.get('cat_overlap') == [], 'D 카드 위 상품종류 딱지가 「⭐ 맛장유 Pick」 배지와 겹치지 않는다 %s' % o.get('cat_overlap'))
         ok(o['disc'] == [DATA['disclosure'], DATA['disclosure']], 'F 대가성 문구(「이 페이지는 …」) 위·아래 %d회 · 문구 일치' % len(o['disc']))
         ok('가격' in o['foot'], 'F 가격 변동 안내 문구 있음')
         ok(o['deep']['hash'] == '#deals' and o['deep']['cards'] == len(items) and o['deep']['hero'] == '🛒 롤은 장비빨', 'B #deals 딥링크로 바로 열린다 %s' % o['deep'])
