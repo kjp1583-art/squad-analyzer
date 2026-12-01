@@ -28,7 +28,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "squad_analyzer.py")
 
 LOAD_FUNCS = ("tnorm", "_sheet_date", "_recency_w", "_recency_score", "_pos_prob",
-              "_pool_p_show", "_ban_candidates", "_ban_board_lines")
+              "_pool_p_show", "_ban_candidates", "_ban_board_lines",
+              "_noban_set")   # 🚫 v83.94 — _ban_candidates 가 노밴 챔프를 빼는 데 쓴다
 LOAD_CONSTS = ("_ROLES5", "_REC_W", "_REC_OLD_W", "_BAN_LIMIT")
 
 

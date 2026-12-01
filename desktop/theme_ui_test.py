@@ -41,7 +41,8 @@ CORE_SIGNATURES = {
     "_team_split": ["entries", "cidx", "avoid_key"],
     "_captain_pick": ["entries", "exclude_tnorms", "cidx"],
     "_pos_recommend": ["A", "B", "idx"],
-    "_ban_candidates": ["pool_rows", "ally_champs", "dead", "limit", "quiz", "bp", "threat", "weak"],
+    "_ban_candidates": ["pool_rows", "ally_champs", "dead", "limit", "quiz", "bp", "threat", "weak",
+                          "noban", "noban_syn"],   # 🚫 v83.94: 노밴 챔프 제외·노밴 시너지 가중
     "_clan_index": ["force"],
     "save_clan_tier": ["name", "tier"],
     "update_hof_stats": ["force"],

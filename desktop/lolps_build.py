@@ -1722,6 +1722,7 @@ class BuildTracker:
         self.cache_dir = _default_cache_dir()
         self.dock_provider = None        # () -> (x,y,w,h) 롤 클라 창. 앱이 _lol_client_rect 로 넘겨준다.
         self.pos_store = None            # 수동 위치 기억(APP_CONFIG)
+        self.enabled = True              # 🖥 [v83.94] 설정에서 끄면 카드를 아예 만들지 않는다(기본 켬)
 
     # ── 설정 ──
     def configure(self, ddragon_version="", champion_name_lookup=None, cache_dir=None):
@@ -1741,6 +1742,33 @@ class BuildTracker:
         if self.overlay is not None:
             self.overlay.dock_fn = fn
 
+    def set_enabled(self, value):
+        """🖥 [v83.94 사장님 지시] 챔피언 선택 후 lol.ps 템트리 카드 표시 켜기/끄기.
+
+        끄면 지금 떠 있는 카드도 즉시 내리고, 대상도 비운다 — 다음 폴링의 feed() 가 새 카드를
+        요청하지 않으므로 챔피언을 골라도 다시 뜨지 않는다. 켜면 다음 feed() 부터 그대로 동작한다.
+        GUI 스레드(설정 저장)에서도, 다른 스레드에서도 안전하도록 tk 호출은 try/except 로 감싼다.
+        """
+        on = bool(value)
+        with self._lock:
+            self.enabled = on
+            if not on:
+                self.target = (0, None)
+                self.target_name = ""
+                self.rev += 1
+        if not on:
+            if self.overlay is not None:
+                try:
+                    self.overlay.hide()
+                except Exception:
+                    pass
+            self._shown_target = None
+        return self.enabled
+
+    def is_enabled(self):
+        """카드 표시 설정이 켜져 있나(기본 True)."""
+        return bool(getattr(self, "enabled", True))
+
     def _champion_name(self, cid):
         try:
             if getattr(self, "name_lookup", None):
@@ -1752,6 +1780,8 @@ class BuildTracker:
     # ── LCU 쪽 ──
     def feed(self, champion_id, position="", phase="ChampSelect"):
         """내 칸의 지금 챔피언·포지션. 같은 값이면 아무 일도 안 한다(폴링마다 불러도 안전)."""
+        if not self.is_enabled():     # 🖥 [v83.94] 설정 OFF — 챔피언이 잡혀도 카드를 요청하지 않는다
+            return
         try:
             cid = _int(champion_id, 0)
         except Exception:
@@ -1775,6 +1805,14 @@ class BuildTracker:
     # ── GUI 쪽 ──
     def sync(self, root=None):
         """GUI 1초 틱. 준비된 빌드가 있으면 카드를 올리고, 없으면 내린다."""
+        if not self.is_enabled():      # 🖥 [v83.94] 설정 OFF — 떠 있던 카드도 내린다(창은 재사용하려고 남긴다)
+            if self.overlay is not None:
+                try:
+                    self.overlay.hide()
+                except Exception:
+                    pass
+            self._shown_target = None
+            return
         with self._lock:
             cid, lane = self.target
             rev = self.rev
@@ -1911,6 +1949,15 @@ def configure(ddragon_version="", champion_name_lookup=None, cache_dir=None):
 
 def set_dock_provider(fn):
     tracker.set_dock_provider(fn)
+
+
+def set_enabled(value):
+    """🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드 표시 켜기/끄기(설정값)."""
+    return tracker.set_enabled(value)
+
+
+def is_enabled():
+    return tracker.is_enabled()
 
 
 def feed(champion_id, position="", phase="ChampSelect"):

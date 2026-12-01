@@ -227,8 +227,9 @@ class RolledBackMachineryTest(unittest.TestCase):
                      "refresh_role_score_stats", "_ROLE_SCORE_LOCK"):
             self.assertFalse(hasattr(S, name), f"{name} 이 아직 남아 있다 — 롤백이 덜 됐다")
 
-    def test_version_is_83_93(self):
-        self.assertEqual(S.CURRENT_VERSION, "83.93")
+    def test_version_is_at_least_83_93(self):
+        """롤백(v83.93) 이후 버전이 유지되는지만 본다 — 릴리스마다 올라가므로 고정값 비교는 하지 않는다."""
+        self.assertGreaterEqual(tuple(int(x) for x in S.CURRENT_VERSION.split(".")), (83, 93))
 
 
 if __name__ == "__main__":
