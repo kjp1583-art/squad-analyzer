@@ -7,7 +7,8 @@
   ② 매치 난이도 보정 — 판마다 양 팀 평균 티어로 기대승률(로지스틱)을 만들고, 열세 승리 가산·우세 패배 감산.
      티어 기록이 없는 판은 0.5(중립).
   ③ 솔랭 판수 신뢰도 — 솔랭 30판에서 1, 그 미만은 그만큼만. 솔랭 축 가중치가 같이 줄고 내전 지표가 비중을 가져간다.
-  ④ 포지션 정규화·부포지션 감쇠 — 부포 판은 0.5배, AI점수는 주포지션 평균 대비로 보정.
+  ④ 포지션 정규화·부포지션 감쇠 — 주 포지션은 '가장 많이 뛴 포지션'(설정 포지션이 아니다 · 뛴 기록이 없을 때만 설정 값).
+     부포 판은 0.5배, AI점수는 주포지션 평균 대비로 보정.
   ⑤ 제로섬 슬롯 왜곡 완화 — 슬롯이 밀어낸 등급차는 '자기 티어 평균에서 벗어난 거리(pdev)'가 설명하는 만큼만 인정.
   ⑥ 화면 신뢰도 배지 — 상/중/하 + 근거 툴팁이 티어표·카드에 뜬다.
 
@@ -46,9 +47,10 @@ for p in ROSTER:
 SPECIAL = {
     '최근이': ('2中', '미드'), '옛날이': ('2中', '미드'), '부포': ('2中', '미드'),
     '저솔': ('2中', '미드'), '고솔': ('2上', '미드'), '서폿에이': ('2中', '서폿'),
-    '언더독': ('3下', '미드'), '강자': ('0', '미드'),
+    '언더독': ('3下', '미드'), '강자': ('0', '미드'), '선언만': ('2中', '서폿'),
 }
-DECL = {'부포': '탑'}            # 선언 주포지션(실제로는 미드만 뛴다 → 부포지션 감쇠 검사)
+# 설정(선언) 포지션 — ④ 는 '가장 많이 뛴 포지션'을 주 포지션으로 쓰고, 선언 값은 뛴 기록이 없을 때만 쓴다.
+DECL = {'부포': '탑', '선언만': '서폿'}
 
 
 def build_xlsx(path):
@@ -150,6 +152,15 @@ def build_xlsx(path):
                  for j, n in enumerate(rnd.sample(every, 9))]
         game(day, rows)
 
+    # ── ④ 뛴 포지션이 하나도 없는 사람: 주 포지션은 설정(선언) 값을 쓴다 ──
+    for i in range(12):
+        day = (LAST - dt.timedelta(days=i)).isoformat()
+        rows = [('선언만#T', '블루팀', '선택안함', '승리' if i % 2 else '패배', 21.0)]
+        rows += [(n, '블루팀' if j < 4 else '레드팀', players[n]['pos'],
+                  ('승리' if i % 2 else '패배') if (j < 4) else ('패배' if i % 2 else '승리'), 22.0)
+                 for j, n in enumerate(rnd.sample(every, 9))]
+        game(day, rows)
+
     # ── ④ 포지션 정규화: 서폿만 AI점수가 확 낮은 사람 ──
     for i in range(14):
         day = (LAST - dt.timedelta(days=i)).isoformat()
@@ -204,13 +215,13 @@ PROBE = r"""(() => {
     w60:_rowWeight({'날짜':shift(last,-60),'포지션':'미드'},'미드'),
     w90:_rowWeight({'날짜':shift(last,-90),'포지션':'미드'},'미드'),
     w400:_rowWeight({'날짜':shift(last,-400),'포지션':'미드'},'미드')};
-  out.off={on:_rowWeight({'날짜':last,'포지션':'탑'},'탑'), off:_rowWeight({'날짜':last,'포지션':'미드'},'탑'),
-           w:OFFROLE_W, main:_MAIN_POS.get('부포#T')||null};
+  out.off={mainRow:_rowWeight({'날짜':last,'포지션':'미드'},'미드'), declRow:_rowWeight({'날짜':last,'포지션':'탑'},'미드'),
+           w:OFFROLE_W, main:_MAIN_POS.get('부포#T')||null, declOnly:_MAIN_POS.get('선언만#T')||null};
   out.terms={full:_assessTerms({solo:1,ai:1,wr:1,solowr:1,mvp:1,tr:1},1).map(x=>x[0]),
              low:_assessTerms({solo:1,ai:1,wr:1,solowr:1,mvp:1,tr:1},0.2).map(x=>x[0])};
   out.W={solo:W_SOLO,ai:W_AI,wr:W_WR,solowr:W_SOLOWR,mvp:W_MVP,troll:W_TROLL,border:TIER_POW_BORDER,urgent:TIER_POW_URGENT,gain:DIFF_GAIN,k:DIFF_K,grace:PDEV_GRACE};
   out.players={};
-  for(const n of ['최근이','옛날이','언더독','강자','저솔','고솔','부포','서폿에이']) out.players[n]=P(n+'#T');
+  for(const n of ['최근이','옛날이','언더독','강자','저솔','고솔','부포','서폿에이','선언만']) out.players[n]=P(n+'#T');
   let neutral=null;
   for(const [,g] of GAMES_ALL){ if((g.rows||[]).some(r=>String(r['소환사명']||'').indexOf('무명')===0)){
     neutral=(g.rows||[]).map(r=>{ const e=_DIFF_EXP.get(r); return e===undefined?'undefined':e; }); break; } }
@@ -297,9 +308,10 @@ def check(S):
 
     # ④ 포지션 정규화·부포지션 감쇠
     o = S['off']
-    ok(o['main'] == '탑', '④ 선언 주포지션을 먼저 쓴다(부포 = 탑, 실제로는 미드만 뛰었다) %s' % o['main'])
-    ok(abs(o['on'] - 1) < 1e-6, '④ 주포지션 판 = 가중 1 (%.4f)' % o['on'])
-    ok(abs(o['off'] - o['w']) < 1e-9 and abs(o['w'] - .5) < 1e-9, '④ 부포지션 판 = 0.5배 (%.4f)' % o['off'])
+    ok(o['main'] == '미드', '④ 가장 많이 뛴 포지션을 주 포지션으로 쓴다(부포 = 설정 탑 · 실제 미드 12판 → 미드) %s' % o['main'])
+    ok(o['declOnly'] == '서폿', '④ 뛴 포지션이 하나도 없을 때만 설정 포지션을 쓴다(선언만 = 서폿) %s' % o['declOnly'])
+    ok(abs(o['mainRow'] - 1) < 1e-6, '④ 주포지션 판 = 가중 1 (%.4f)' % o['mainRow'])
+    ok(abs(o['declRow'] - o['w']) < 1e-9 and abs(o['w'] - .5) < 1e-9, '④ 주포지션이 아닌 판(설정 탑) = 0.5배 (%.4f)' % o['declRow'])
     sp = S['players']['서폿에이']
     ok(sp and sp['ai'] is not None and sp['aiRaw'] is not None and sp['ai'] > sp['aiRaw'] + 1,
        '④ 포지션 평균 대비 보정 — 서폿 AI가 전체 평균 쪽으로 올라온다 (%s → %s)' % (sp and sp['aiRaw'], sp and sp['ai']))

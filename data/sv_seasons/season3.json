@@ -1,0 +1,151 @@
+{
+ "v": 1,
+ "season": 3,
+ "start": "2026-11-01",
+ "end": "2026-11-30",
+ "closed_at": "2026-12-01T00:00:17+09:00",
+ "players": 37,
+ "boards": {
+  "board": [
+   {
+    "rank": 1,
+    "pid": "e3eac2178035",
+    "name": "조선제일하리보",
+    "t": 3600,
+    "kills": 132368,
+    "ch": "bgb",
+    "lv": 153,
+    "clears": 1
+   }
+  ],
+  "hard": [],
+  "vhard": [
+   {
+    "rank": 1,
+    "pid": "52cce448f7f4",
+    "name": "ascass",
+    "t": 958,
+    "kills": 13359,
+    "ch": "yj",
+    "clears": 0
+   },
+   {
+    "rank": 2,
+    "pid": "7b368a9de4d8",
+    "name": "맛동산장인 유미",
+    "t": 50,
+    "kills": 41,
+    "ch": "yumi",
+    "clears": 0
+   }
+  ],
+  "endless": [],
+  "endless_h": [],
+  "endless_v": [],
+  "total": [
+   {
+    "rank": 1,
+    "pid": "e3eac2178035",
+    "name": "조선제일하리보",
+    "pts": 3600,
+    "t_n": 3600,
+    "t_h": 0,
+    "t_v": 0,
+    "kills": 132368,
+    "clears": 1
+   },
+   {
+    "rank": 2,
+    "pid": "52cce448f7f4",
+    "name": "ascass",
+    "pts": 958,
+    "t_n": 0,
+    "t_h": 0,
+    "t_v": 958,
+    "kills": 13359,
+    "clears": 0
+   },
+   {
+    "rank": 3,
+    "pid": "7b368a9de4d8",
+    "name": "맛동산장인 유미",
+    "pts": 50,
+    "t_n": 0,
+    "t_h": 0,
+    "t_v": 50,
+    "kills": 41,
+    "clears": 0
+   }
+  ]
+ },
+ "champions": {
+  "board": {
+   "rank": 1,
+   "pid": "e3eac2178035",
+   "name": "조선제일하리보",
+   "t": 3600,
+   "kills": 132368,
+   "ch": "bgb",
+   "lv": 153,
+   "clears": 1
+  },
+  "hard": null,
+  "vhard": {
+   "rank": 1,
+   "pid": "52cce448f7f4",
+   "name": "ascass",
+   "t": 958,
+   "kills": 13359,
+   "ch": "yj",
+   "clears": 0
+  },
+  "endless": null,
+  "endless_h": null,
+  "endless_v": null,
+  "total": {
+   "rank": 1,
+   "pid": "e3eac2178035",
+   "name": "조선제일하리보",
+   "pts": 3600,
+   "t_n": 3600,
+   "t_h": 0,
+   "t_v": 0,
+   "kills": 132368,
+   "clears": 1
+  }
+ },
+ "medals": {
+  "board": [
+   {
+    "place": 1,
+    "pid": "e3eac2178035",
+    "name": "조선제일하리보",
+    "t": 3600,
+    "kills": 132368,
+    "ch": "bgb",
+    "clears": 1
+   }
+  ],
+  "hard": [],
+  "vhard": [
+   {
+    "place": 1,
+    "pid": "52cce448f7f4",
+    "name": "ascass",
+    "t": 958,
+    "kills": 13359,
+    "ch": "yj",
+    "clears": 0
+   },
+   {
+    "place": 2,
+    "pid": "7b368a9de4d8",
+    "name": "맛동산장인 유미",
+    "t": 50,
+    "kills": 41,
+    "ch": "yumi",
+    "clears": 0
+   }
+  ]
+ }
+}

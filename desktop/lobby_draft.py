@@ -1179,6 +1179,10 @@ class DraftRunner:
     INTERVAL = 1.2
     BOT_ECHO_TTL = 10.0     # 봇이 보낸 안내문이 채팅 목록에 되돌아오는 시간 — 이 안의 같은 문구만 재입력으로 본다
     BOT_ECHO_KEEP = 60      # 기억해 둘 최근 봇 발송 문구 수
+    # [2026-12-01 제보] 로비 조회(채팅 목록·참가자 명단)가 네트워크 순단으로 한 번 던지면 진행 중이던
+    #   밴픽·가위바위보가 통째로 날아갔다. 일시적 실패는 다음 틱에 다시 시도하고,
+    #   PUMP_FAIL_MAX 회(1.2초 × 8 ≈ 10초) **연속** 실패했을 때만 세션을 접는다. 한 번이라도 성공하면 0으로 되돌린다.
+    PUMP_FAIL_MAX = 8
 
     def __init__(self, client=None, interval=None, engine_factory=None, names=None,
                  stats=None, stats_factory=None):
@@ -1202,6 +1206,8 @@ class DraftRunner:
         self._my_puuid = ""
         self._bot_sent = []      # [(monotonic, 정규화 문구)] — 봇이 보낸 안내문(에코만 걸러 낼 때 쓴다)
         self._dbg_once = set()   # 같은 디버그 경고를 반복해서 찍지 않는다
+        self._pump_fail = 0      # 연속으로 실패한 로비 조회 횟수(성공하면 0)
+        self._pump_err = ""      # 마지막 로비 조회 실패 사유
         self._names = []
         self.started_at = time.time()
 
@@ -1279,7 +1285,7 @@ class DraftRunner:
             self.phase = "running"
             self.engine.start()
             while not self._stop.is_set():
-                self._pump()
+                self._pump_guarded()
                 self.engine.tick()
                 if self.engine.phase in ("done", "aborted"):
                     break
@@ -1291,6 +1297,35 @@ class DraftRunner:
             if self.engine is not None and self.phase != "error":
                 self.phase = self.engine.phase
             self._stop.set()
+
+    def _pump_guarded(self):
+        """_pump 한 번 — 일시적 조회 예외는 세션을 죽이지 않고 다음 틱에 다시 시도한다.
+
+        PUMP_FAIL_MAX 회 연속 실패하면 그때만 예외를 올려 _run 이 phase="error" 로 접는다(무한 재시도 금지).
+        성공하는 순간 카운터를 0으로 되돌리므로, 10초 넘게 끊긴 게 아니면 진행 중이던 드래프트는 그대로 이어진다.
+        """
+        try:
+            self._pump()
+        except Exception as e:
+            self._pump_fail += 1
+            self._pump_err = f"{type(e).__name__}: {e}"
+            print(f"[lobby-draft] 로비 조회 실패 {self._pump_fail}/{self.PUMP_FAIL_MAX} — {self._pump_err}", flush=True)
+            if self._pump_fail == 1:
+                self._debug_once("pump-" + type(e).__name__,
+                                 f"로비 조회가 잠깐 실패했습니다({type(e).__name__}) — 진행을 유지한 채 다시 시도합니다")
+            if self._pump_fail >= self.PUMP_FAIL_MAX:
+                raise RuntimeError(f"로비 조회가 {self._pump_fail}회 연속 실패해 진행을 멈췄습니다 — {self._pump_err}")
+            return False
+        if self._pump_fail:
+            print(f"[lobby-draft] 로비 조회 복구 — {self._pump_fail}회 실패 뒤 성공", flush=True)
+            try:
+                if self.engine is not None:
+                    self.engine.note(f"[진단] 로비 조회 복구({self._pump_fail}회 실패 뒤)")
+            except Exception:
+                pass
+            self._pump_fail = 0
+            self._pump_err = ""
+        return True
 
     def _chat_send(self, text):
         """엔진이 시키는 말을 로비에 보낸다 — 보낸 문구는 기억해 두었다가 에코만 걸러 낸다."""

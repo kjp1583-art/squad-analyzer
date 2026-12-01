@@ -52,7 +52,10 @@ OPEN = """async (h)=>{location.hash=h;
 KEYS_JS = r"""()=>{
   const vis=e=>e.getClientRects().length>0;
   const strip=t=>String(t||'').replace(/[0-9,.%판종개명\s()·/]/g,'').slice(0,14);
-  const cards=[...document.querySelectorAll('#view .card')].map(c=>{const h=c.querySelector('h2,h3');return (h?strip(h.textContent):(c.querySelector('.pname')?'HEAD':'?'+c.className))+'|'+c.className.split(' ').filter(x=>/^(sect|hasbanner|pt-sumcard|pt-recent)$/.test(x)).join('.');});
+  const cards=[...document.querySelectorAll('#view .card')].map(c=>{const h=c.querySelector('h2,h3');
+    // 🧱 [2026-11-30] PC 는 머리 카드와 지표 카드(.pstats)를 나눠 그리지만, 폰은 지표를 「요약」 카드(.pt-sumcard)로 모은다 —
+    //   같은 조각이라 짝 대조에서는 머리(HEAD)로 본다.
+    return (h?strip(h.textContent):((c.querySelector('.pname')||c.classList.contains('pstats'))?'HEAD':'?'+c.className))+'|'+c.className.split(' ').filter(x=>/^(sect|hasbanner|pstats|pt-sumcard|pt-recent)$/.test(x)).join('.');});
   const marks={};
   for(const s of ['.ring','.side-rec','.st-cta','.radarbox','.cmpbox','.cmp','.cmpbox-h','.sidecol','.ach-row','.match','.logrow']) marks[s]=[...document.querySelectorAll('#view '+s)].map(vis);
   return {cards:cards.map((k,i)=>[k,vis(document.querySelectorAll('#view .card')[i])]),marks};
