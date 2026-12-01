@@ -88,8 +88,12 @@ async def main():
         check('C 접힘: 시즌 칭호 5개 → 3개 보이고 2개 숨김 · 「외 2개」', n['all'] == 5 and n['hid'] == 2 and n['btn'] == '외 2개', n)
         r = await pg.evaluate("""(()=>{const d=document.createElement('div');d.id='tmpwrap';document.body.appendChild(d);d.innerHTML=titleChip('시험이');
           d.querySelector('.stt-more').click();const x=[...d.querySelectorAll('.stt-grp > span')];
-          const out={vis:x.filter(e=>getComputedStyle(e).display!=='none').length,btn:!!d.querySelector('.stt-more'),bd:getComputedStyle(x[4]).borderTopWidth,fs:getComputedStyle(x[4]).fontSize,last:x[4].textContent.trim()};d.remove();return out;})()""")
-        check('C 펼침: 버튼을 누르면 5개 모두 보이고 버튼은 사라진다 · 같은 모양(테두리·글자 크기)', r['vis'] == 5 and not r['btn'] and r['bd'] == '1px' and r['fs'] == '12.5px', r)
+          const out={vis:x.filter(e=>getComputedStyle(e).display!=='none').length,btn:!!d.querySelector('.stt-more'),bd:getComputedStyle(x[4]).borderTopWidth,fs:getComputedStyle(x[4]).fontSize,
+            fsVar:getComputedStyle(document.documentElement).getPropertyValue('--fs-sm').trim(),
+            fsAll:[...x].map(e=>getComputedStyle(e).fontSize),last:x[4].textContent.trim()};d.remove();return out;})()""")
+        # 글자 크기는 숫자를 박아 두면 디자인이 바뀔 때마다 거짓 실패한다 — 화면 공통 변수(--fs-sm)와 5개 칩이 서로 같은지만 본다(예전 12.5 → 13px)
+        check('C 펼침: 버튼을 누르면 5개 모두 보이고 버튼은 사라진다 · 같은 모양(테두리·글자 크기)',
+              r['vis'] == 5 and not r['btn'] and r['bd'] == '1px' and len(set(r['fsAll'])) == 1 and r['fs'] == r['fsVar'], r)
         check('C 시즌 칭호 3개 이하면 버튼 없음', await pg.evaluate("titleChip('한개').indexOf('stt-more')<0&&titleChip('한개').indexOf('stt-grp')>=0"))
         # E. 이름으로 판별 · esc
         h = await pg.evaluate("titleChip('엉뚱이')")
@@ -98,7 +102,9 @@ async def main():
         check('E 이름의 HTML 은 글자로만(실행·태그화 안 됨)', await pg.evaluate("!window.__xss&&!document.querySelector('#xs img')&&document.getElementById('xs').textContent.indexOf('<img src=x')>=0"))
         await pg.evaluate("document.getElementById('xs').remove()")
         check('E 시즌 칭호는 코인 수집 뱃지 개수에 안 센다', await pg.evaluate("coinCountOf('엉뚱이')===0&&coinCountOf('시험이')===1"))
-        check('E titleOf: 상점/유니크가 있으면 그게 대표', await pg.evaluate("titleOf('시험이').title")=='스쿼드코인 No.7')
+        # 대표 칭호 = 칩 줄의 맨 앞. 내부 함수명(titleOf → titlesOf/titleChip)에 기대지 않고 그려진 DOM 으로 본다(2026-12-01 개선)
+        rep = await pg.evaluate("(()=>{const d=document.createElement('div');d.innerHTML=titleChip('시험이');return [...d.querySelectorAll('span[title]')].map(e=>e.textContent.trim());})()")
+        check('E 대표 칭호: 상점/유니크가 있으면 그게 맨 앞', rep and '스쿼드코인 No.7' in rep[0] and '엄장신' in rep[1], rep[:3])
         # D. 시즌 칭호 없는 사람 = 기준과 동일
         d_new = await pg.evaluate("[titleChip('평범'),titleChip('없는사람'),titleChip('시험이').split('stt-grp')[0]]")
         await ctx.close()

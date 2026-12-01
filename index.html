@@ -1726,6 +1726,24 @@ window.SGG_DC_BOOT=(function(){
   /* [2026-07-30] 왼쪽 정보 블록을 아래로 내려 오른쪽(레이더+승률) 끝라인에 맞춘다. */
   .prof .profmain{align-self:flex-end}
   @media(max-width:760px){.prof .profmain{align-self:auto}}
+  /* 🖼 [2026-12-01 사장님 「개인전적 히어로가 쓸데없이 챔피언 이미지만 대문짝만하다 — 오른쪽 레이더·도넛이 세로로 쌓여
+     카드가 450px 넘게 커지고 왼쪽 이름·버튼은 아래로 몰려 가운데가 비어 보인다」] PC 히어로를 컴팩트하게.
+     · 아트 띠를 178 → 96px 로 줄이고(엠블럼 있는 사람은 128px), 레이더와 승률 도넛을 **가로로** 나란히 세운다.
+     · 오른쪽 묶음은 위로 당겨(-margin) 아트 띠와 겹쳐 세운다 — 그래야 카드 높이가 '아트 띠 + 왼쪽 정보'로 정해진다.
+     · 챔피언 스플래시(.pbanner)·뽑기 테두리(.gbw)·이펙트(.ge-fx)·십이귀월 엠블럼·우승별은 위치·크기 그대로 두거나
+       엠블럼만 조금 줄인다(잘림·겹침 없음). 폰(≤760px)은 지금 배치 그대로. */
+  .ringbox{display:flex;flex-direction:column;align-items:center;gap:6px}
+  @media(min-width:761px){
+    .prof{padding-top:80px}
+    .prof.profemb{padding-top:112px}
+    .prof .sidecol{flex-direction:row;align-items:flex-start;gap:10px;margin-top:-92px}
+    .prof.profemb .sidecol{margin-top:-114px}
+    .prof .ringbox{margin-top:auto;margin-bottom:auto}
+    .kz-toprow .kizuki-emblem svg{width:96px;height:88px}   /* 엠블럼은 조금 줄여 압축 여백(112px) 안에 들어오게 — 이름줄과 겹치지 않는다 */
+    .prof .st-cta{padding:8px 12px;margin:8px 0 2px}
+    .prof .st-cta-i{font-size:18px}
+    .prof .st-cta small{font-size:11.5px}
+  }
   /* 📱 [P-23] 폰 프로필 탭 — .pt 는 평소 display:contents(PC 배치 불변), 폰(.pt-on)에서만 고른 탭 것만 보인다. 원복 = 이 블록 + 렌더의 ptw/profTabsHtml 제거 */
   .pt{display:contents}
   .ptabs{display:flex;gap:6px;margin:12px 0 4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -15089,9 +15107,9 @@ function renderPlayer(name){
   const _ph=profPhone();
   const ctaHtml=`<button class="st-cta" onclick="go('style','${escAttr(name)}')"><span class="st-cta-i">📊</span><span><b>플레이스타일 자세히보기</b><small>통산 세부 지표 25종 · 포지션 등급 · 챔피언 풀 · 진영·시간대 패턴</small></span><span class="st-cta-a">→</span></button>`;
   const nightHtml=nightCardHtml(name);
-  const ringBlock=`          <div class="ring" style="--p:${wr}"><div class="inner"><b>${wr}%</b><span>승률</span></div></div>
+  const ringBlock=`<div class="ringbox"><div class="ring" style="--p:${wr}"><div class="inner"><b>${wr}%</b><span>승률</span></div></div>
           <div class="side-rec">${w+l}전 <b style="color:var(--win)">${w}승</b> <b style="color:var(--lose)">${l}패</b></div>
-          ${ringScopeHtml(name)}`;
+          ${ringScopeHtml(name)}</div>`;
   const recent5Html=(()=>{
     const rc=list.slice(0,5); if(!rc.length) return '';
     return `<div class="card sect pt-recent"><h2>🕒 최근 5판 <span class="muted" style="font-size:13px;font-weight:400">· 누르면 게임 상세</span></h2><div class="pt-rrow">`+rc.map(r=>{
@@ -16446,7 +16464,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612010930";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612011002";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
@@ -16481,6 +16499,12 @@ async function checkNewBuild(){
 setInterval(checkNewBuild, 10*60*1000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkNewBuild(); });
 
+// 🪶 [2026-12-01 ②-4 초기 로딩] 첫 화면에 필요 없는 부가 작업을 한가한 틈으로 미룬다.
+//   requestIdleCallback 이 없거나 오래 바쁘면 timeout 안에서 반드시 한 번은 돈다(광고·버전 표시가 영영 안 나오지 않게).
+function _idleRun(fn,timeout){
+  const t=timeout||2500, run=()=>{ try{ fn(); }catch(e){} };
+  try{ if(window.requestIdleCallback) requestIdleCallback(run,{timeout:t}); else setTimeout(run,Math.min(1200,t)); }catch(e){ setTimeout(run,Math.min(1200,t)); }
+}
 (async function init(){
   if(DC_BOOT.bounce){   // 🔐 [2026-09-29 사장님 지시] 자동 로그인하러 디스코드에 다녀오는 중 — 무거운 로딩은 시작하지 않는다(보통 1초 안에 떠난다 · 못 떠났으면 8초 뒤 평소대로)
     try{ view().innerHTML='<div class="muted" style="padding:48px 0;text-align:center;font-size:14px">🔐 디스코드 로그인 이어가는 중…</div>'; }catch(e){}
@@ -16488,7 +16512,6 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkNe
   }
   dcLoad();                          // 저장된 디스코드 세션 복원
   $("#srcUrl").value=DEFAULT_SHEET;
-  renderAds();
   setTimeout(()=>{ novelPopShow(); },900);   // 🗑 [2026-11-22] 옛 브장신 홍보 팝업(brjPopShow)은 더 띄우지 않는다   // 🍗 홍보 팝업(데이터 로드 뒤 살짝 늦게)
   renderCatbar();
   renderLoading();
@@ -16521,8 +16544,8 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkNe
     MITO_CODES=_mc.exact; MITO_CODE_PREFIXES=_mc.pre; }   // 🏟 상단 '미토' 탭 노출 여부(navGroups)가 이 값을 본다
   // [v81.31 보류] PREV_SEASONS = await loadPrevSeasons(); — 직전시즌 블렌드 기능 잠정 중단(사유는 tierMetricsOf 주석 참고)
   // ⬇ 다운로드 버튼 버전 자동 표시 — 분석기 자동업데이트와 동일 소스(version.txt). 실패 시 버전만 생략(버튼은 releases/latest라 항상 최신 zip)
-  fetch("https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt",{cache:"no-store"})
-    .then(r=>r.ok?r.text():"").then(v=>{v=String(v).trim();const el=document.getElementById("dlver");if(el&&/^\d+(\.\d+)+$/.test(v))el.textContent="v"+v;}).catch(()=>{});
+  _idleRun(()=>{ fetch("https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt",{cache:"no-store"})
+    .then(r=>r.ok?r.text():"").then(v=>{v=String(v).trim();const el=document.getElementById("dlver");if(el&&/^\d+(\.\d+)+$/.test(v))el.textContent="v"+v;}).catch(()=>{}); });
   // 💾 시트가 아직 안 왔으면 지난 방문 스냅샷으로 먼저 화면을 채운다(도착하면 아래에서 갈아끼움)
   //    아이콘(ddP)은 여기서 기다리지 않는다 — 아직이면 챔피언 칸이 잠깐 글자로 뜨고 곧 그림으로 바뀐다.
   let _painted=false;
@@ -16540,6 +16563,9 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkNe
   await ddP;                         // 아이콘 맵 — 위 로더들과 함께 흘렀으니 여기선 대개 이미 끝나 있다
   const _same = (CURRENT_CAT===_bootCat);   // 부팅 중 카테고리를 바꿨으면 미리 받은 협곡 응답을 쓰면 안 된다
   await loadCategory(CURRENT_CAT, _same?mainP:null, _painted&&_same);   // 기본=협곡, 미리 받아둔 응답으로 즉시 진행
+  // 🪶 [2026-12-01 ②-4] 광고 레일·푸터 쿠팡 배너는 첫 화면에 필요 없다 — 그려진 뒤 한가한 틈에 넣는다.
+  //    (세로 1200px 배너 3~4장 + 쿠팡 배너가 시트 5.8MB 다운로드와 대역폭을 다투던 것을 뺐다. 자리(#adL·#adR·#adFooter)는 비어 있다가 채워진다)
+  _idleRun(renderAds, 3000);
   // 🚀 [P1-4] 첫 화면이 그려진 뒤에야 프로필용 탭(칭호·커리어·AI평·MBTI·멸망전·티어이력·고스트·미토·억울)을 한가한 틈에 미리 받아 둔다.
   //    홈 첫 화면은 이미 끝났으니 대역폭을 다투지 않고, 프로필을 누르면 대개 이미 와 있다(보통 방문 1.5초 뒤).
   try{ const _pf=()=>setTimeout(prefetchProfileTabs,200); if(window.requestIdleCallback) requestIdleCallback(_pf,{timeout:3000}); else setTimeout(prefetchProfileTabs,1500); }catch(e){}
