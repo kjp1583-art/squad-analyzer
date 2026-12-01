@@ -917,8 +917,13 @@ class LobbyLayoutV8371(unittest.TestCase):
         # 스크롤바만 숨기고 휠·키 스크롤은 막지 않는다(Text 기본 바인딩 유지) — 내용도 그대로 넣는다.
         self.assertNotIn("unbind\", \"<MouseWheel>", self.src)
         self.assertIn("pos_box = _hide_vbar(", ast.unparse(self.ui))
-        self.assertIn("pos_box.insert", ast.unparse(self.ui), "내용 삽입은 그대로")
-        self.assertIn("nemesis_box.insert", ast.unparse(self.ui), "내용 삽입은 그대로")
+        # [v83.96] 내용 삽입은 _set_ro_text(pos_box, …) 로 위임한다(같은 글자면 다시 쓰지 않는 dirty-check).
+        #   계약은 그대로 — 세 칸 모두 tick 마다 지금 값으로 채워진다.
+        self.assertIn("_set_ro_text(pos_box", ast.unparse(self.ui), "내용 삽입은 그대로")
+        self.assertIn("_set_ro_text(nemesis_box", ast.unparse(self.ui), "내용 삽입은 그대로")
+        ro = ast.unparse(next(n for n in ast.walk(self.tree)
+                              if isinstance(n, ast.FunctionDef) and n.name == "_set_ro_text"))
+        self.assertIn("insert", ro, "_set_ro_text 가 실제로 Text 에 넣는다")
 
 
 if __name__ == "__main__":

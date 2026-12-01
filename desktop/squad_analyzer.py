@@ -16,6 +16,7 @@ import winreg
 import webbrowser
 import re
 import json
+import queue          # [v83.96] 초상화 다운로드 큐(백그라운드 1스레드)
 import random
 import hashlib
 import tkinter as tk
@@ -52,7 +53,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "83.95"
+CURRENT_VERSION = "83.96"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -407,6 +408,7 @@ PATCH_VERSION_SHORT = "14.23"
 POSITION_TRANSLATE_KOR = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿", "NONE": "선택안함"}
 TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER", "UNRANKED"]
 CHAMP_KOR_TO_ENG = {}
+_CHAMP_ENG_MEMO = {}      # [v83.96] 한글명 → 영문명 메모(전역 맵 선형 탐색 반복 제거)
 GLOBAL_NUMERIC_CHAMP_MAP = {}
 
 try:
@@ -2237,9 +2239,10 @@ def _spell_overlay_tick(root):
         nm = (MY_RIOT_NAME[0] or "").split("#")[0].replace(" ", "").lower()
         U = _SPELL_OVL_UI
         if nm not in {o.lower() for o in _SPELL_OWNERS} or U["hidden"]:
-            if U["win"] is not None:
+            if U["win"] is not None and U.get("vis"):
                 try: U["win"].withdraw()
                 except Exception: pass
+                U["vis"] = False     # ⚡ [v83.96] 숨김 상태에서 매 틱 withdraw 를 다시 부르지 않는다
             return
         if U["win"] is None:
             w = tk.Toplevel(root)
@@ -2314,8 +2317,16 @@ def _spell_overlay_tick(root):
             except Exception: w.geometry(f"+12+{max(0, w.winfo_screenheight() // 2 - 90)}")
             U["win"], U["rows"] = w, rows
         w, rows = U["win"], U["rows"]
-        try: w.deiconify(); w.attributes("-topmost", True)
-        except Exception: pass
+        # ⚡ [v83.96] 예전엔 500ms 틱마다 deiconify + topmost(SetWindowPos) 를 걸었다 — 창이 이미 떠 있는데도
+        #    매번 Z순서를 다시 잡아 게임 화면 위에서 깜박임·입력 지연을 만들었다. 상태가 바뀔 때만 하고,
+        #    다른 창이 순서를 바꿔먹는 경우를 대비해 5초에 한 번만 다시 확인한다.
+        _vis_now = time.time()
+        if (not U.get("vis")) or (_vis_now - float(U.get("vis_ts") or 0) > 5.0):
+            try:
+                if not U.get("vis"): w.deiconify()
+                w.attributes("-topmost", True)
+                U["vis"] = True; U["vis_ts"] = _vis_now
+            except Exception: pass
         _now = time.time()
         for _pk, _kor in _SPELL_OVL_ORDER:
             t = _SPELL_OVL.get(_pk); lb = rows[_pk]
@@ -8224,8 +8235,15 @@ def get_champ_eng_name(kor_name):
     if not kor_name: return None
     clean_name = kor_name.strip()
     if clean_name in CHAMP_KOR_TO_ENG: return CHAMP_KOR_TO_ENG[clean_name]
+    # ⚡ [v83.96] 결과 메모 — 전역 맵을 매번 선형 탐색하던 것을 1회로(1초 틱에서 최대 100회 불린다).
+    #    성공값만 저장한다(맵이 나중에 차는 경우 실패를 캐시하면 영영 못 찾는다).
+    hit = _CHAMP_ENG_MEMO.get(clean_name)
+    if hit: return hit
     for champ_id, data in global_champ_map.items():
-        if data.get('kor') == clean_name: return data.get('eng')
+        if data.get('kor') == clean_name:
+            _eng = data.get('eng')
+            if _eng: _CHAMP_ENG_MEMO[clean_name] = _eng
+            return _eng
     return None
 
 def _dedupe_champ_entries(entries):
@@ -8251,34 +8269,129 @@ def _champ_id_of(kor_name):
     return 0
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# 🖼 [v83.96 성능] 챔피언 초상화 — 다운로드는 백그라운드, PhotoImage 생성만 GUI 스레드
+#   랙 제보("분석기 렉이 너무심해")의 직접 원인 ①: 예전 load_champion_image 는 **호출한 스레드에서**
+#   requests.get(timeout=3) 을 돌렸다. 이 함수는 update_gui(1초 틱)에서 슬롯마다·밴 추천마다
+#   최대 100번 불리므로, 로비에 새 챔피언이 뜨면 Tk 메인 스레드가 초상화 40~50장을 받는 동안
+#   통째로 멈췄다(장당 0.2~3초, 실패하면 매 초 다시). 이제:
+#     · 챔피언당 **1회**만(크기 무관) 백그라운드 1스레드가 PNG bytes 를 받아 캐시한다
+#     · load_champion_image 는 캐시된 bytes 로 PhotoImage 를 만드는 일만 하고, 없으면 즉시 None
+#     · 실패한 챔피언은 10분간 다시 두드리지 않는다(매 초 재시도로 렉이 되살아나던 것 차단)
+_CHAMP_IMG_BYTES = {}        # 영문 챔프명 -> PNG bytes (크기 무관 1회 다운로드)
+_CHAMP_IMG_PENDING = set()   # 지금 받는 중인 영문명
+_CHAMP_IMG_FAIL = {}         # 영문명 -> 이 시각까지는 다시 시도하지 않는다
+_CHAMP_IMG_RETRY_SEC = 600
+_CHAMP_IMG_THREADS = []    # 백그라운드 받기 스레드(최대 3개) — 초상화 40장이 1초에 떠도 순차 대기하지 않게
+_CHAMP_IMG_Q = queue.Queue()
+_CHAMP_IMG_LOCK = threading.Lock()
+
+
+def _champ_img_urls(kor_name, eng_name):
+    """초상화 PNG 후보 주소 — Community Dragon(실제 클라 아트) 우선, 실패 시 Data Dragon."""
+    urls = []
+    _cid = _champ_id_of(kor_name)
+    if _cid:
+        urls.append("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/"
+                    f"default/v1/champion-icons/{_cid}.png")
+    if eng_name:
+        urls.append(f"https://ddragon.leagueoflegends.com/cdn/{DDRAGON_VERSION}/img/champion/{eng_name}.png")
+    return urls
+
+
+def _champ_img_worker():
+    """백그라운드 스레드 — 요청 큐를 하나씩 처리(같은 챔피언을 두 번 받지 않는다)."""
+    while True:
+        try:
+            kor_name, eng_name = _CHAMP_IMG_Q.get(timeout=5.0)
+        except queue.Empty:
+            return
+        raw = None
+        try:
+            for url in _champ_img_urls(kor_name, eng_name):
+                try:
+                    res = requests.get(url, timeout=6)
+                    if getattr(res, "status_code", 0) == 200 and getattr(res, "content", b""):
+                        raw = res.content; break
+                except Exception:
+                    pass
+        except Exception:
+            raw = None
+        with _CHAMP_IMG_LOCK:
+            _CHAMP_IMG_PENDING.discard(eng_name)
+            if raw:
+                _CHAMP_IMG_BYTES[eng_name] = raw
+                _CHAMP_IMG_FAIL.pop(eng_name, None)
+            else:
+                _CHAMP_IMG_FAIL[eng_name] = time.time() + _CHAMP_IMG_RETRY_SEC
+
+
+def _champ_img_ensure_workers(n=3):
+    """받기 스레드를 n개까지 살려 둔다(네트워크 지연이 큰 초상화를 병렬로 — 메인 스레드는 안 기다린다)."""
+    _CHAMP_IMG_THREADS[:] = [t for t in _CHAMP_IMG_THREADS if t.is_alive()]
+    while len(_CHAMP_IMG_THREADS) < n:
+        t = threading.Thread(target=_champ_img_worker, name="champ-icon", daemon=True)
+        t.start()
+        _CHAMP_IMG_THREADS.append(t)
+
+
+def _champ_img_request(kor_name, eng_name):
+    """캐시에 없으면 백그라운드로 한 번 요청(중복 요청·실패 폭주 방지). 절대 기다리지 않는다."""
+    if not eng_name:
+        return
+    now = time.time()
+    with _CHAMP_IMG_LOCK:
+        if eng_name in _CHAMP_IMG_BYTES or eng_name in _CHAMP_IMG_PENDING:
+            return
+        fail_at = _CHAMP_IMG_FAIL.get(eng_name)
+        if fail_at and now < fail_at:
+            return
+        _CHAMP_IMG_PENDING.add(eng_name)
+        try:
+            _CHAMP_IMG_Q.put_nowait((kor_name, eng_name))
+        except Exception:
+            _CHAMP_IMG_PENDING.discard(eng_name)
+            return
+    _champ_img_ensure_workers()
+
+
 def load_champion_image(champ_kor_name, size=32):
     """[2026-07-29 사장님 제보] 초상화가 옛날 그림으로 바뀐 문제.
        Data Dragon 최신 버전이 구 아트를 주는 구간이 있어, 실제 클라이언트와 같은 아트를 쓰는
-       Community Dragon(라이브 클라이언트 에셋 미러)을 먼저 받고, 실패할 때만 종전 경로로 떨어진다."""
+       Community Dragon(라이브 클라이언트 에셋 미러)을 먼저 받고, 실패할 때만 종전 경로로 떨어진다.
+
+       ⚡ [v83.96] **절대 네트워크를 기다리지 않는다**(위 캐시 설명 참고). 아직 안 받았으면 None 을
+       돌려주고 다음 틱(1초)에 다시 부르면 그때는 캐시에서 즉시 만들어진다 — UI 는 멈추지 않는다."""
     if not PILLOW_INSTALLED or not champ_kor_name: return None
     champ_eng_name = get_champ_eng_name(champ_kor_name)
     if not champ_eng_name: return None
 
     cache_key = f"{champ_eng_name}_{size}"
-    if cache_key in champion_image_cache: return champion_image_cache[cache_key]
+    photo_img = champion_image_cache.get(cache_key)
+    if photo_img is not None: return photo_img
 
-    urls = []
-    _cid = _champ_id_of(champ_kor_name)
-    if _cid:
-        urls.append("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/"
-                    f"default/v1/champion-icons/{_cid}.png")
-    urls.append(f"https://ddragon.leagueoflegends.com/cdn/{DDRAGON_VERSION}/img/champion/{champ_eng_name}.png")
-    for url in urls:
-        try:
-            res = requests.get(url, timeout=3)
-            if res.status_code == 200:
-                img_data = Image.open(BytesIO(res.content)).convert("RGBA")
-                img_resized = img_data.resize((size, size), Image.Resampling.LANCZOS)
-                photo_img = ImageTk.PhotoImage(img_resized)
-                champion_image_cache[cache_key] = photo_img
-                return photo_img
-        except Exception: pass
-    return None
+    with _CHAMP_IMG_LOCK:
+        raw = _CHAMP_IMG_BYTES.get(champ_eng_name)
+    if raw is None:
+        _champ_img_request(champ_kor_name, champ_eng_name)   # 다음 틱에 도착
+        return None
+    try:
+        img_data = Image.open(BytesIO(raw)).convert("RGBA")
+        img_resized = img_data.resize((size, size), Image.Resampling.LANCZOS)
+        photo_img = ImageTk.PhotoImage(img_resized)
+    except Exception:
+        return None
+    if len(champion_image_cache) > 600:   # 크기(22·24·32…)×챔피언 — 상한을 두고 비우면 다시 만들 뿐 손해가 없다
+        champion_image_cache.clear()
+    champion_image_cache[cache_key] = photo_img
+    return photo_img
+
+
+def _champ_img_ready(champ_kor_name, size=32):
+    """그 초상화가 **지금** 캐시에 있나(위젯을 다시 그릴지 판단용) — 네트워크를 타지 않는다."""
+    eng = get_champ_eng_name(champ_kor_name) if champ_kor_name else None
+    if not eng: return False
+    return f"{eng}_{size}" in champion_image_cache
 
 # 🎯 [v83.4 사장님 지시] "밴 당할 시 승률 N% 하락" 을 현재포지션 기준으로도 낸다.
 #   기존 줄은 그 사람의 **전체 라인** 승률을 기준으로 계산한다 — 원딜만 하는 사람에겐 맞지만,
@@ -8415,6 +8528,86 @@ def _fatal_ban_text(p, s, pos_view):
     fb = fbs[0]
     # 포지션 뷰인데 그 자리 표본이 모자라 전체로 돌아왔다면, 무엇 기준인지 밝힌다.
     return (("[전체] " if pos_view else "") + f"{fb['champ']} 밴 당할 시 승률 {fb['drop']}% 하락")
+
+
+def _render_ban_advice(frame, champs, bg, fg, size=24):
+    """밴 추천 초상화(5개씩 2줄) — 추천 목록이 그대로면 위젯을 다시 만들지 않는다.
+       예전엔 1초 틱마다 프레임 자식을 전부 destroy 하고 아이콘 10개를 다시 grid 했다(v83.96 렉 수정)."""
+    names = [str(c) for c in (champs or []) if str(c)]
+    avail = tuple(_champ_img_ready(nm, size) for nm in names)
+    sig = (tuple(names), avail, str(bg))
+    if getattr(frame, "_adv_sig", None) == sig:
+        return False
+    frame._adv_sig = sig
+    for widget in frame.winfo_children(): widget.destroy()
+    if not names:
+        tk.Label(frame, text="자유 밴", bg=bg, fg=fg, font=UF(11, "bold")).grid(row=0, column=0, sticky="w")
+        return True
+    for _i, champ_name in enumerate(names):
+        _r, _c = divmod(_i, 5)      # [v81.76] 5개씩 2줄
+        img = load_champion_image(champ_name, size=size)
+        if img:
+            lbl = tk.Label(frame, image=img, bg=bg)
+            lbl.image = img
+            lbl.grid(row=_r, column=_c, padx=2, pady=1)
+        else:
+            tk.Label(frame, text=champ_name, bg=bg, fg=fg, font=UF(10, "bold")).grid(row=_r, column=_c, padx=2, pady=1)
+    return True
+
+
+def _set_ro_text(box, text):
+    """읽기전용 Text(시너지 3칸) 내용 교체 — **같은 글자면 아무 일도 안 한다**.
+       예전 코드는 1초마다 state=normal → delete → insert → disabled 를 해서, 바뀐 게 없어도
+       Text 위젯을 통째로 다시 그렸다(v83.96 렉 수정)."""
+    text = "" if text is None else str(text)
+    if getattr(box, "_ro_text", None) == text:
+        return False
+    try:
+        box._ro_text = text
+        box.configure(state="normal"); box.delete("1.0", tk.END); box.insert(tk.END, text)
+        box.configure(state="disabled")
+    except Exception:
+        pass
+    return True
+
+
+def _render_champ_row(parent, head_lbl, champs, bg, size=32, limit=5, empty=""):
+    """모스트·고승률픽 초상화 줄 — **내용이 그대로면 위젯을 건드리지 않는다**.
+
+       렉 제보의 직접 원인 ②: 예전 update_gui 는 1초마다 슬롯마다 이 줄의 자식 라벨을 전부
+       destroy() 하고 새 Label 을 5개씩 다시 만들어 pack 했다. 10칸 × 2줄 × 5장 = 매 초 100개
+       위젯 생성/파괴 → Tk 가 매 초 전체 레이아웃을 다시 계산하며 게임 중 입력이 끊겼다.
+       지금은 (초상화 이름들 + 그 초상화가 캐시에 있는지) 를 서명으로 비교해, 바뀔 때만 다시 그린다.
+       이미지가 아직 안 받아졌으면 글자로 그리고, 받아지면(서명이 바뀌므로) 다음 틱에 초상화로 바뀐다."""
+    names = []
+    for c in list(champs or [])[:limit]:
+        try:
+            nm = str((c or {}).get("name") or "")
+        except Exception:
+            nm = str(c or "")
+        if nm:
+            names.append(nm)
+    avail = tuple(_champ_img_ready(nm, size) for nm in names)
+    sig = (tuple(names), avail, str(bg), str(empty))
+    if getattr(parent, "_row_sig", None) == sig:
+        return False
+    parent._row_sig = sig
+    for w in parent.winfo_children():
+        if w is not head_lbl:
+            try: w.destroy()
+            except Exception: pass
+    if not names:
+        if empty:
+            tk.Label(parent, text=empty, bg=bg, fg=theme.TEXT_SUB, font=UF(10)).pack(side="left", padx=2)
+        return True
+    for nm in names:
+        img = load_champion_image(nm, size)
+        if img:
+            lbl = tk.Label(parent, image=img, bg=bg)
+            lbl.image = img; lbl.pack(side="left", padx=2)
+        else:
+            tk.Label(parent, text=nm + " ", bg=bg, fg=theme.TEXT_SUB, font=UF(10)).pack(side="left", padx=2)
+    return True
 
 
 def _display_champ_lists(p, s, pos_view):
@@ -13528,6 +13721,44 @@ class TierAdminWindow(tk.Toplevel):
             else:
                 messagebox.showerror("티어 관리", "삭제 실패 (목록에 없거나 시트 오류).")
 
+def _process_running(exe_name):
+    """그 exe 가 돌고 있나 — ctypes 프로세스 열람(수 밀리초, 프로세스 생성 없음).
+       [v83.96] 예전 stealth_monitor 는 3초마다 `tasklist` 를 subprocess 로 띄워 확인했다 —
+       저사양 PC에서 3초마다 30~40MB 프로세스를 새로 만드는 비용이 계속 CPU·디스크를 먹었다.
+       읽을 수 없으면 None(호출부가 창 존재로 판단)."""
+    try:
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        class _PROCESSENTRY32W(ctypes.Structure):
+            _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                        ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_void_p),
+                        ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                        ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                        ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+        k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        k.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+        k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        snap = k.CreateToolhelp32Snapshot(0x00000002, 0)   # TH32CS_SNAPPROCESS
+        if not snap or int(snap) == -1:
+            return None
+        try:
+            ent = _PROCESSENTRY32W(); ent.dwSize = ctypes.sizeof(ent)
+            target = str(exe_name or "").lower()
+            ok = k.Process32FirstW(snap, ctypes.byref(ent))
+            while ok:
+                if str(ent.szExeFile or "").lower() == target:
+                    return True
+                ok = k.Process32NextW(snap, ctypes.byref(ent))
+            return False
+        finally:
+            try: k.CloseHandle(snap)
+            except Exception: pass
+    except Exception:
+        return None
+
+
 def create_graphic_ui():
     try: ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception: pass
@@ -13590,8 +13821,12 @@ def create_graphic_ui():
         was_running = False
         while True:
             try:
-                output = subprocess.check_output('tasklist /FI "IMAGENAME eq LeagueClient.exe"', shell=True).decode('cp949', errors='ignore')
-                is_running = "LeagueClient.exe" in output
+                is_running = _process_running("LeagueClient.exe")
+                if is_running is None:      # 프로세스 열람이 막힌 환경 — 클라 창 유무로 대신 판단(프로세스 생성 없음)
+                    try:
+                        is_running = bool(ctypes.windll.user32.FindWindowW("RCLIENT", None))
+                    except Exception:
+                        is_running = False
                 
                 if is_running and not was_running:
                     with gui_lock:
@@ -14766,8 +15001,11 @@ def create_graphic_ui():
 
             # 🚫 [v81.77] 10밴 현황을 챔피언 초상화로 렌더(텍스트 나열 → 아이콘)
             _bl = list(gui_data.get("ban_list", []))
-            if _bl != _BANS_SHOWN[0]:
-                _BANS_SHOWN[0] = _bl
+            # ⚡ [v83.96] 초상화를 이제 백그라운드로 받으므로, 목록이 같아도 '이미지가 도착했는지'를 서명에 넣는다
+            #    (안 넣으면 밴 아이콘이 영영 예전 틱의 빈 상태로 멈춰 버린다)
+            _bl_sig = (tuple(_bl), tuple(_champ_img_ready(_bn, 22) for _bn in _bl))
+            if _bl_sig != _BANS_SHOWN[0]:
+                _BANS_SHOWN[0] = _bl_sig
                 for w in bans_icon_frame.winfo_children(): w.destroy()
                 for _bn in _bl:
                     _bimg = load_champion_image(_bn, size=22)
@@ -14799,38 +15037,14 @@ def create_graphic_ui():
                 _set_winrate_gauge(blue_wr_gauge, "blue", local_b_wr, _show_g)
                 _set_power_gauge(blue_pw_gauge, "blue", _team_power_sum(local_blue), _show_g)
             # 🚫 [v81.76] 추천 밴 10개 → 5개씩 2줄(grid). 가로 한 줄로 늘어지지 않게.
-            for widget in blue_ban_frame.winfo_children(): widget.destroy()
-            if not local_b_advice:
-                tk.Label(blue_ban_frame, text="자유 밴", bg=theme.TEAM_BLUE_BG, fg=theme.TEAM_BLUE_FG, font=UF(11, "bold")).grid(row=0, column=0, sticky="w")
-            else:
-                for _bi, champ_name in enumerate(local_b_advice):
-                    _r, _c = divmod(_bi, 5)
-                    img = load_champion_image(champ_name, size=24)
-                    if img:
-                        lbl = tk.Label(blue_ban_frame, image=img, bg=theme.TEAM_BLUE_BG)
-                        lbl.image = img
-                        lbl.grid(row=_r, column=_c, padx=2, pady=1)
-                    else:
-                        tk.Label(blue_ban_frame, text=champ_name, bg=theme.TEAM_BLUE_BG, fg=theme.TEAM_BLUE_FG, font=UF(10, "bold")).grid(row=_r, column=_c, padx=2, pady=1)
+            _render_ban_advice(blue_ban_frame, local_b_advice, theme.TEAM_BLUE_BG, theme.TEAM_BLUE_FG)
 
             red_title_lbl.config(text="🟥 RED TEAM  | 밴 추천: " if CARD_UI else f"🟥 RED TEAM (예상 승률: {local_r_wr}%) | 밴 추천: ")
             if CARD_UI:
                 _show_g = len(local_blue) == 5 and len(local_red) == 5
                 _set_winrate_gauge(red_wr_gauge, "red", local_r_wr, _show_g)
                 _set_power_gauge(red_pw_gauge, "red", _team_power_sum(local_red), _show_g)
-            for widget in red_ban_frame.winfo_children(): widget.destroy()
-            if not local_r_advice:
-                tk.Label(red_ban_frame, text="자유 밴", bg=theme.TEAM_RED_BG, fg=theme.TEAM_RED_FG, font=UF(11, "bold")).grid(row=0, column=0, sticky="w")
-            else:
-                for _ri, champ_name in enumerate(local_r_advice):
-                    _r, _c = divmod(_ri, 5)      # [v81.76] 5개씩 2줄
-                    img = load_champion_image(champ_name, size=24)
-                    if img:
-                        lbl = tk.Label(red_ban_frame, image=img, bg=theme.TEAM_RED_BG)
-                        lbl.image = img
-                        lbl.grid(row=_r, column=_c, padx=2, pady=1)
-                    else:
-                        tk.Label(red_ban_frame, text=champ_name, bg=theme.TEAM_RED_BG, fg=theme.TEAM_RED_FG, font=UF(10, "bold")).grid(row=_r, column=_c, padx=2, pady=1)
+            _render_ban_advice(red_ban_frame, local_r_advice, theme.TEAM_RED_BG, theme.TEAM_RED_FG)
 
             if ad_list:
                 current_time = time.time()
@@ -14920,31 +15134,11 @@ def create_graphic_ui():
                     #    한 줄에 붙여 두면 모스트 초상화가 오른쪽에서 잘렸다. (밴 당할 시 승률 하락 줄은 슬롯에서 뺐다)
                     blue_slots[i][1].config(text=" 전적: " + str(s.get('summary', '')))
                     blue_slots[i][8].config(text=" 모스트" + _pos_tag + ": ")
-                    for widget in blue_slots[i][7].winfo_children():
-                        if widget != blue_slots[i][8]: widget.destroy()
-                    
-                    for champ_info in _most_disp[:5]:   # [시인성] 모스트5·초상화만(판수 텍스트 제거)
-                        img = load_champion_image(champ_info["name"])
-                        if img:
-                            lbl = tk.Label(blue_slots[i][7], image=img, bg=theme.TEAM_BLUE_SOFT)
-                            lbl.image = img; lbl.pack(side="left", padx=2)
-                        else:
-                            tk.Label(blue_slots[i][7], text=str(champ_info["name"]) + " ", bg=theme.TEAM_BLUE_SOFT, fg=theme.TEXT_SUB, font=UF(10)).pack(side="left", padx=2)
+                    _render_champ_row(blue_slots[i][7], blue_slots[i][8], _most_disp, theme.TEAM_BLUE_SOFT)
 
                     blue_slots[i][10].config(text=" 고승률픽" + _pos_tag + ": ")
-                    for widget in blue_slots[i][9].winfo_children():
-                        if widget != blue_slots[i][10]: widget.destroy()
-                    
-                    op_list = _op_disp
-                    if not op_list: tk.Label(blue_slots[i][9], text="없음", bg=theme.TEAM_BLUE_SOFT, fg=theme.TEXT_SUB, font=UF(10)).pack(side="left", padx=2)
-                    else:
-                        for champ_info in op_list[:5]:   # [시인성] 고승률픽 초상화만(승률·판수 텍스트 제거)
-                            img = load_champion_image(champ_info["name"])
-                            if img:
-                                lbl = tk.Label(blue_slots[i][9], image=img, bg=theme.TEAM_BLUE_SOFT)
-                                lbl.image = img; lbl.pack(side="left", padx=2)
-                            else:
-                                tk.Label(blue_slots[i][9], text=str(champ_info["name"]) + " ", bg=theme.TEAM_BLUE_SOFT, fg=theme.TEXT_SUB, font=UF(10)).pack(side="left", padx=2)
+                    _render_champ_row(blue_slots[i][9], blue_slots[i][10], _op_disp, theme.TEAM_BLUE_SOFT,
+                                      empty="없음")
 
                     ti = tier_images.get(p.get("tier_icon", "UNRANKED"))
                     ci = position_images.get(p.get("chosen_pos_icon", "NONE"))
@@ -14973,12 +15167,9 @@ def create_graphic_ui():
                     blue_slots[i][1].config(text="소환사를 정찰하고 있습니다.")
                     blue_slots[i][8].config(text="")
                     blue_slots[i][10].config(text="")
-                    
-                    for widget in blue_slots[i][7].winfo_children():
-                        if widget != blue_slots[i][8]: widget.destroy()
-                    for widget in blue_slots[i][9].winfo_children():
-                        if widget != blue_slots[i][10]: widget.destroy()
-                        
+                    _render_champ_row(blue_slots[i][7], blue_slots[i][8], [], theme.TEAM_BLUE_SOFT)
+                    _render_champ_row(blue_slots[i][9], blue_slots[i][10], [], theme.TEAM_BLUE_SOFT)
+
                     blue_slots[i][2].config(image='')
                     blue_slots[i][3].config(image='')
                     blue_slots[i][11].config(text="")
@@ -15000,31 +15191,11 @@ def create_graphic_ui():
                     # 🧱 [v83.71] 블루팀과 같은 4줄 — 전적 / 모스트 / 고승률픽
                     red_slots[i][1].config(text=" 전적: " + str(s.get('summary', '')))
                     red_slots[i][8].config(text=" 모스트" + _pos_tag + ": ")
-                    for widget in red_slots[i][7].winfo_children():
-                        if widget != red_slots[i][8]: widget.destroy()
-                        
-                    for champ_info in _most_disp[:5]:   # [시인성] 모스트5·초상화만(판수 텍스트 제거)
-                        img = load_champion_image(champ_info["name"])
-                        if img:
-                            lbl = tk.Label(red_slots[i][7], image=img, bg=theme.TEAM_RED_SOFT)
-                            lbl.image = img; lbl.pack(side="left", padx=2)
-                        else:
-                            tk.Label(red_slots[i][7], text=str(champ_info["name"]) + " ", bg=theme.TEAM_RED_SOFT, fg=theme.TEXT_SUB, font=UF(10)).pack(side="left", padx=2)
+                    _render_champ_row(red_slots[i][7], red_slots[i][8], _most_disp, theme.TEAM_RED_SOFT)
 
                     red_slots[i][10].config(text=" 고승률픽" + _pos_tag + ": ")
-                    for widget in red_slots[i][9].winfo_children():
-                        if widget != red_slots[i][10]: widget.destroy()
-                    
-                    op_list = _op_disp
-                    if not op_list: tk.Label(red_slots[i][9], text="없음", bg=theme.TEAM_RED_SOFT, fg=theme.TEXT_SUB, font=UF(10)).pack(side="left", padx=2)
-                    else:
-                        for champ_info in op_list[:5]:   # [시인성] 고승률픽 초상화만(승률·판수 텍스트 제거)
-                            img = load_champion_image(champ_info["name"])
-                            if img:
-                                lbl = tk.Label(red_slots[i][9], image=img, bg=theme.TEAM_RED_SOFT)
-                                lbl.image = img; lbl.pack(side="left", padx=2)
-                            else:
-                                tk.Label(red_slots[i][9], text=str(champ_info["name"]) + " ", bg=theme.TEAM_RED_SOFT, fg=theme.TEXT_SUB, font=UF(10)).pack(side="left", padx=2)
+                    _render_champ_row(red_slots[i][9], red_slots[i][10], _op_disp, theme.TEAM_RED_SOFT,
+                                      empty="없음")
 
                     ti = tier_images.get(p.get("tier_icon", "UNRANKED"))
                     ci = position_images.get(p.get("chosen_pos_icon", "NONE"))
@@ -15053,12 +15224,9 @@ def create_graphic_ui():
                     red_slots[i][1].config(text="소환사를 정찰하고 있습니다.")
                     red_slots[i][8].config(text="")
                     red_slots[i][10].config(text="")
-                    
-                    for widget in red_slots[i][7].winfo_children():
-                        if widget != red_slots[i][8]: widget.destroy()
-                    for widget in red_slots[i][9].winfo_children():
-                        if widget != red_slots[i][10]: widget.destroy()
-                        
+                    _render_champ_row(red_slots[i][7], red_slots[i][8], [], theme.TEAM_RED_SOFT)
+                    _render_champ_row(red_slots[i][9], red_slots[i][10], [], theme.TEAM_RED_SOFT)
+
                     red_slots[i][2].config(image='')
                     red_slots[i][3].config(image='')
                     red_slots[i][11].config(text="")
@@ -15075,9 +15243,9 @@ def create_graphic_ui():
                 except Exception: pass
                 _T1_REG.discard(_bf)
 
-            pos_box.configure(state="normal"); pos_box.delete("1.0", tk.END); pos_box.insert(tk.END, str(local_pos_syn)); pos_box.configure(state="disabled")
-            neg_box.configure(state="normal"); neg_box.delete("1.0", tk.END); neg_box.insert(tk.END, str(local_neg_syn)); neg_box.configure(state="disabled")
-            nemesis_box.configure(state="normal"); nemesis_box.delete("1.0", tk.END); nemesis_box.insert(tk.END, str(local_nem_syn)); nemesis_box.configure(state="disabled")
+            _set_ro_text(pos_box, local_pos_syn)
+            _set_ro_text(neg_box, local_neg_syn)
+            _set_ro_text(nemesis_box, local_nem_syn)
             
             # 🧠 [v81.74] 고스트밴픽왕 오버레이 — 추천이 생기면 항상-위 작은 창으로 띄움(롤 클라 위에 보이게)
             try: _draft_overlay_sync(root)
