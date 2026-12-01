@@ -2,7 +2,7 @@
 """🛒 롤은 장비빨(#deals) 시험 — `python3 tests/web_deals_test.py`
   A 상단 구역 바 = 내전 · 대회 · 라운지 · 🛒 롤은 장비빨 (라운지 바로 옆) · 라운지 하위 탭엔 특가가 없다
   B 「🛒 롤은 장비빨」을 누르면 #deals 가 열리고, 주소창 #deals 로 바로 들어와도 열린다
-  C 카드 52장(맛장유 Pick 39종 포함) — 링크가 실제 쿠팡 파트너스 단축링크(https://link.coupang.com/a/…)이고 새 창(target=_blank)으로 연다
+  C 카드 52장(맛장유 Pick 36종 포함) — 링크가 실제 쿠팡 파트너스 단축링크(https://link.coupang.com/a/…)이고 새 창(target=_blank)으로 연다
   D 카드의 상품명·가격이 data/deals.json 과 같고, 할인 상품에는 할인율 배지가 붙는다
   E 칩은 묶음(group) 기준 5개뿐: 전체 52 → 게이밍 기어 14 → 음향·테크 10 → 식품·건강 14 → 생활·뷰티 14 → 전체 52
   E2 카드 딱지는 상품종류(category) 그대로 (마우스·요거트·스피커 …)
