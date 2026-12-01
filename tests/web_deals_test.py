@@ -2,13 +2,13 @@
 """🛒 롤은 장비빨(#deals) 시험 — `python3 tests/web_deals_test.py`
   A 상단 구역 바 = 내전 · 대회 · 라운지 · 🛒 롤은 장비빨 (라운지 바로 옆) · 라운지 하위 탭엔 특가가 없다
   B 「🛒 롤은 장비빨」을 누르면 #deals 가 열리고, 주소창 #deals 로 바로 들어와도 열린다
-  C 카드 25장(맛장유 Pick 17종 포함) — 링크가 실제 쿠팡 파트너스 단축링크(https://link.coupang.com/a/…)이고 새 창(target=_blank)으로 연다
+  C 카드 32장(맛장유 Pick 24종 포함) — 링크가 실제 쿠팡 파트너스 단축링크(https://link.coupang.com/a/…)이고 새 창(target=_blank)으로 연다
   D 카드의 상품명·가격이 data/deals.json 과 같고, 할인 상품에는 할인율 배지가 붙는다
-  E 칩은 묶음(group) 기준 5개뿐: 전체 25 → 게이밍 기어 11 → 식품·건강 9 → 음향·테크 3 → 생활·뷰티 2 → 전체 25
+  E 칩은 묶음(group) 기준 5개뿐: 전체 32 → 게이밍 기어 11 → 식품·건강 10 → 음향·테크 3 → 생활·뷰티 8 → 전체 32
   E2 카드 딱지는 상품종류(category) 그대로 (마우스·요거트·스피커 …)
   F 대가성 문구(쿠팡 파트너스)가 화면 위·아래 두 번 보인다
   G ⭐ 맛장유 Pick — item.pick 카드가 맨 앞에 오고 「⭐ 맛장유 Pick」 금색 배지·dl-pick 강조가 붙는다(다른 카드엔 없음)
-  H 홈 「귀살대」 밑 빈 자리 랜덤 픽 카드 — 픽 상품 중 서로 다른 2개가 위아래 두 줄로 뜨고, 줄마다 배지·상품명·가격·할인율·쿠팡 링크가 있으며 대가성 문구는 카드 아래 한 번 · 🎲 을 누르면 지금 2개를 뺀 다른 2개가 나온다
+  H 홈 「귀살대」 밑 빈 자리 랜덤 픽 카드 — 부제는 「건강정보에 미쳐있는 맛장유가 고른템」, 픽 상품 중 서로 다른 2개가 위아래 두 줄로 뜨고, 줄마다 배지·상품명·가격·할인율·쿠팡 링크가 있으며 대가성 문구는 카드 아래 한 번 · 🎲 을 누르면 지금 2개를 뺀 다른 2개가 나온다
   I 폰(360) · PC(1440) 가로 넘침 0 · 상단 구역 버튼이 한 줄 · 콘솔 오류 0
 """
 import asyncio, json, os, sys, tempfile
@@ -50,6 +50,8 @@ MJP_JS = """()=>{const h=document.querySelector('.mjp-mount'); if(!h) return nul
   const last=rows.length?rows[rows.length-1]:null;
   return {hidden:h.hidden, ids:(h.dataset.ids||'').split(',').filter(Boolean), id:h.dataset.id||null, hasCard:!!c,
     badge:c?c.querySelector('.mjp-badge').textContent.trim():null,
+    tt:c?c.querySelector('.mjp-tt').textContent.trim():null,
+    ttClip:(()=>{const e=c&&c.querySelector('.mjp-tt'); return e?(e.scrollWidth>e.clientWidth+1):null;})(),
     disc:disc?disc.textContent.trim():null,
     discCount:c?c.querySelectorAll('.mjp-disc').length:0,
     discAfter:!!(disc&&last&&Math.round(disc.getBoundingClientRect().top)>=last.top),
@@ -85,6 +87,8 @@ async def scene(pg):
         const last=rows.length?rows[rows.length-1]:null;
         return {hidden:q.hidden, ids:(q.dataset.ids||'').split(',').filter(Boolean), id:q.dataset.id||null, hasCard:!!c,
           badge:c?c.querySelector('.mjp-badge').textContent.trim():null,
+          tt:c?c.querySelector('.mjp-tt').textContent.trim():null,
+          ttClip:(()=>{const e=c&&c.querySelector('.mjp-tt'); return e?(e.scrollWidth>e.clientWidth+1):null;})(),
           disc:disc?disc.textContent.trim():null,
           discCount:c?c.querySelectorAll('.mjp-disc').length:0,
           discAfter:!!(disc&&last&&Math.round(disc.getBoundingClientRect().top)>=last.top),
@@ -148,6 +152,7 @@ async def main():
     ok(src.index('mjp-mount') > src.index('kz-corps') and src.index('mjp-mount') < src.index('function kizukiBoard'), 'H 그 칸은 귀살대(kz-corps) 다음 · 내부티어 버튼 아래다')
     ok('mjPickPaint();' in src and src.index('mjPickPaint();') > src.index('function renderHome'), 'H 홈을 그릴 때마다 다시 뽑는다')
     ok('쿠팡 파트너스 활동으로 일정액의 수수료를 제공받을 수 있습니다.' in src, 'H 카드에 대가성 문구가 있다')
+    ok('건강정보에 미쳐있는 맛장유가 고른템' in src and '맛장유가 골라 둔 아이템' not in src, 'H 카드 부제가 사장님이 정한 문구다')
     for name, vp in (('PC 1440×900', (1440, 900)), ('폰 360×800', (360, 800))):
         res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=vp, after=scene)
         o = res['after']; log = res['meta']['log']
@@ -160,7 +165,9 @@ async def main():
         m = o['mjp1'] or {}
         rows = m.get('rows') or []
         byid = {p['id']: p for p in (m.get('pick_by_id') or [])}
-        ok(m.get('hasCard') and not m.get('hidden') and m.get('badge') == '⭐ 맛장유 Pick', 'H 홈에 「⭐ 맛장유 Pick」 카드가 뜬다 %s' % {k: m.get(k) for k in ('hasCard', 'hidden', 'badge')})
+        ok(m.get('hasCard') and not m.get('hidden') and m.get('badge') == '⭐ 맛장유 Pick', 'H 홈에 「⭐ 맛장유 Pick」 카드가 뜨다 %s' % {k: m.get(k) for k in ('hasCard', 'hidden', 'badge')})
+        ok(m.get('tt') == '건강정보에 미쳐있는 맛장유가 고른템', 'H 카드 부제 = 「건강정보에 미쳐있는 맛장유가 고른템」 %s' % m.get('tt'))
+        ok(m.get('ttClip') is False, 'H 카드 부제가 잘리지 않고 한 번에 보인다(…) %s' % m.get('ttClip'))
         ok(len(rows) == 2 and 2 <= len(m.get('ids') or []) <= 2, 'H 카드에 상품이 2개 뜬다 %d줄 / ids %s' % (len(rows), m.get('ids')))
         ok(len(set(m.get('ids') or [])) == len(m.get('ids') or []) == 2 and all(i in m.get('sec_pick_ids', []) for i in m.get('ids') or []),
            'H 픽 상품 중에서 서로 다른 2개를 뽑는다 %s in %d종' % (m.get('ids'), len(m.get('sec_pick_ids') or [])))

@@ -8314,7 +8314,7 @@ function mjPickRowHtml(it){
 function mjPickCardHtml(list){
   if(!list||!list.length) return "";
   return `<div class="mjp">
-    <div class="mjp-hd"><span class="mjp-badge">⭐ ${esc(list[0].pick)}</span><span class="mjp-tt">맛장유가 골라 둔 아이템</span>
+    <div class="mjp-hd"><span class="mjp-badge">⭐ ${esc(list[0].pick)}</span><span class="mjp-tt">건강정보에 미쳐있는 맛장유가 고른템</span>
       <button type="button" class="mjp-sh" onclick="event.preventDefault();event.stopPropagation();mjPickShuffle()" title="다른 픽 보기" aria-label="다른 픽 보기">🎲</button></div>
     <div class="mjp-list">${list.map(mjPickRowHtml).join("")}</div>
     <div class="mjp-disc">쿠팡 파트너스 활동으로 일정액의 수수료를 제공받을 수 있습니다.</div>
@@ -16829,7 +16829,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612011415";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612011512";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
