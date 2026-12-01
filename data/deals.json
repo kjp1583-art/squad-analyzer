@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T14:25:00+09:00",
+  "updatedAt": "2026-12-01T14:45:00+09:00",
   "trackingCode": "AF3373698",
   "source": "쿠팡 파트너스 상품 링크(수동 발급)",
   "disclosure": "이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
@@ -118,19 +118,19 @@
       "pick": "맛장유 Pick"
     },
     {
-      "id": "dairy-greek-yogurt-plain-800g",
+      "id": "dairy-greek-yogurt-plain-150g-x12",
       "category": "요거트",
       "group": "식품·건강",
       "brand": "매일바이오",
-      "name": "매일바이오 그릭 요거트 무가당 플레인, 800g, 1개",
-      "tag": "무가당 플레인 · 800g",
-      "price": 7490,
-      "listPrice": 7490,
+      "name": "매일바이오 그릭요거트 무가당 플레인, 150g, 12개",
+      "tag": "무가당 플레인 · 150g×12 · 로켓프레시",
+      "price": 20550,
+      "listPrice": 20550,
       "discountRate": null,
-      "image": "https://t3c.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/337323164658519-fd650ea4-05ee-4414-b1e3-ec12ea0c1491.jpg",
-      "url": "https://link.coupang.com/a/i7sJafQ6MK",
-      "productId": 7216495213,
-      "vendorItemId": 82254446775,
+      "image": "https://thumbnail1.coupangcdn.com/thumbnails/remote/212x212ex/image/rs_quotation_api/slydpnwe/bb9792a7bf364adab5a9733b758700ee.jpg",
+      "url": "https://link.coupang.com/a/i7w9wKm40O",
+      "productId": 9281513889,
+      "vendorItemId": 94444935650,
       "pick": "맛장유 Pick"
     },
     {
