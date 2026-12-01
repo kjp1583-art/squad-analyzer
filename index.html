@@ -6110,6 +6110,10 @@ function careerHofHtml(){   // 명예의전당 커리어 섹션(대회별 현재
 
 // ★ 🤖 AI선생 주간평(AI_EVAL 탭 — Claude가 주 1회 전 클랜원 평가 생성) → 프로필 카드
 let AI_EVAL={};   // tnorm(닉) -> {name, text, date}
+/* 🎭 [2026-12-01 사장님 제보 「허거덩은 주간평이 안 생긴다」] 시트엔 '허거덩#최대4강' 평가가 매주 있는데,
+   태그 뗀 키('허거덩')만 두다 보니 다른 사람(허거덩#JJPQ)과 베이스닉이 겹쳐 동명이인 보호(AMBIG_BASE)에 막혀
+   아무도 못 읽었다(정글위치생각해요#4028 도 같은 이유). 태그까지 맞는 키를 먼저 본다. */
+let AI_EVAL_FULL={};   // norm(닉#태그) -> {name, text, date}
 function loadAiEval(){
   return new Promise((resolve)=>{
     const cb="__aieCb_"+Math.floor(performance.now())+"_"+Math.floor(Math.random()*1e6);
@@ -6117,16 +6121,18 @@ function loadAiEval(){
     const s=document.createElement("script");
     const cleanup=()=>{try{delete window[cb];}catch(e){window[cb]=undefined;} if(s.parentNode)s.parentNode.removeChild(s);};
     window[cb]=(resp)=>{ done=true; cleanup();
-      const out={};
+      const out={}, full={};
       try{
         const cols=(resp.table.cols||[]).map(c=>(c.label||"").trim());
         const ni=cols.indexOf("닉네임"), ti=cols.indexOf("평가"), di=cols.indexOf("갱신일");
         for(const row of (resp.table.rows||[])){
           const c=row.c||[]; const gv=i=>(i<0||c[i]==null)?"":(c[i].f!=null?c[i].f:String(c[i].v));
           const nm=String(gv(ni)||"").trim(), tx=String(gv(ti)||"").trim();
-          if(nm&&tx) out[tnorm(nm)]={name:nm, text:tx, date:String(gv(di)||"").trim()};
+          if(nm&&tx){ const v={name:nm, text:tx, date:String(gv(di)||"").trim()};
+            out[tnorm(nm)]=v; if(nm.indexOf("#")>=0) full[norm(nm)]=v; }
         }
       }catch(e){}
+      AI_EVAL_FULL=full;
       resolve(out);
     };
     s.onerror=()=>{ if(!done){cleanup(); resolve({});} };
@@ -6135,7 +6141,14 @@ function loadAiEval(){
     setTimeout(()=>{ if(!done){cleanup(); resolve({});} },12000);
   });
 }
-function aiEvalOf(name){ return aliasLookup(AI_EVAL, name); }   // 🔁 닉변·부계 추적
+function aiEvalOf(name){   // 🔁 닉변·부계 추적 — 태그까지 같은 닉(대표닉 → 받은 이름 → 옛 닉) 먼저, 없으면 태그 뗀 키
+  const cn=canonOfName(name);
+  for(const n of [cn, name, ...(CANON_TO_ALIASES.get(cn)||[])]){
+    if(n==null||String(n).indexOf("#")<0) continue;
+    const v=AI_EVAL_FULL[norm(n)]; if(v) return v;
+  }
+  return aliasLookup(AI_EVAL, name);
+}
 /* 🤖 주간평 본문 렌더 — 시트에 저장된 **한 줄 텍스트를 그대로** 읽어 화면에서만 구조를 만든다.
    계약(2026-11-27 개편 후에도 같다): 【전체】/【지난주】/【이번주】 세 구획, 순서 고정, 줄바꿈 없음.
    - 새 포맷(2026-11-27 STYLE.md): 【지난주】의 `▸승리 조건:` / `▸패배 패턴:` 줄과 【이번주】의 `① ②` 액션을
@@ -16843,7 +16856,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612011745";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612012230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

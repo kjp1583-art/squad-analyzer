@@ -10,7 +10,8 @@
   B. 옛 포맷 — 구획 3개 · 문단으로 나뉘어 읽힘 · 마커 없음 · 글자 손실 없음
   C. 계약 — 【전체】【지난주】【이번주】 키·순서 고정, 모르는 키는 키 이름 그대로, 구획 없는 글은 한 문단,
      HTML 이 섞여 들어와도 글자로만 그려진다
-  D. 화면 — 폰 360 · 데스크톱 1280 에서 분석 탭 카드가 그려지고 가로 넘침 0, 콘솔·페이지 오류 0
+  D. 동명이인 — 베이스닉이 겹치는 다른 사람이 있어도 태그까지 같은 본인의 평가는 보이고, 남의 것은 안 가져간다
+  E. 화면 — 폰 360 · 데스크톱 1280 에서 분석 탭 카드가 그려지고 가로 넘침 0, 콘솔·페이지 오류 0
   python3 tests/web_ai_eval_test.py [--src index.html] [--out 폴더] [--shot 폴더]
 시트 스냅샷이 필요 없다(합성). playwright/openpyxl 이 없으면 SKIP.
 """
@@ -125,6 +126,14 @@ async def screen(src, xlsx, out, width, shot_dir):
     """한 폭에서 폰/데스크톱 화면을 열어 두 선수의 분석 탭 카드를 잰다."""
     async def after(pg):
         out2 = {}
+        # 동명이인 — 같은 베이스닉을 쓰는 다른 사람이 있으면(AMBIG_BASE · 임자 없음) 태그 뗀 키가 막힌다.
+        # 2026-12-01 「허거덩#최대4강 주간평이 안 생긴다」(허거덩#JJPQ 와 겹침) — 태그까지 같은 키로는 읽혀야 한다.
+        await pg.evaluate("()=>sheetTab('aieval')")
+        out2["ambig"] = await pg.evaluate("""(nick)=>{ const b=tnorm(nick), had=AMBIG_BASE.has(b), own=AMBIG_OWNER.get(b);
+            AMBIG_BASE.add(b); AMBIG_OWNER.delete(b);
+            const me=(aiEvalOf(nick)||{}).name||null, other=(aiEvalOf(nick.split('#')[0]+'#ZZZ9')||{}).name||null;
+            if(!had) AMBIG_BASE.delete(b); if(own!=null) AMBIG_OWNER.set(b,own);
+            return {me, other}; }""", NEW_NICK)
         for tag, nick in (("new", NEW_NICK), ("old", OLD_NICK)):
             await pg.evaluate("()=>sheetTab('aieval')")
             await pg.evaluate("(n)=>go('player', n)", nick)
@@ -177,6 +186,11 @@ def main():
     ok(s["invalid"]["secs"] == ["전체기간", "지난주 평가"] and len(s["invalid"]["paras"]) == 2, "한 줄짜리 옛 글도 문단으로")
     ok(s["inject"]["img"] == 0 and s["inject"]["b"] == 0, "HTML 은 글자로만 그려진다")
     ok("<img" in s["inject"]["text"], "주입하려던 글자는 그대로 보인다")
+
+    print("D. 동명이인(베이스닉이 겹치는 다른 사람)")
+    am = (res["screen"] or {}).get("ambig") or {}
+    ok(am.get("me") == NEW_NICK, "태그까지 같은 본인은 주간평이 보인다 (%s)" % am.get("me"))
+    ok(am.get("other") is None, "태그가 다른 동명이인은 남의 주간평을 못 가져간다 (%s)" % am.get("other"))
 
     print("C. 화면(폰 360 · 데스크톱 1280)")
     first = asyncio.run(screen(a.src, xlsx, a.out, 360, a.shot))
