@@ -8,7 +8,8 @@
   E2 카드 딱지는 상품종류(category) 그대로 (마우스·요거트·스피커 …)
   F 대가성 문구(쿠팡 파트너스)가 화면 위·아래 두 번 보인다
   G ⭐ 맛장유 Pick — item.pick 카드가 맨 앞에 오고 「⭐ 맛장유 Pick」 금색 배지·dl-pick 강조가 붙는다(다른 카드엔 없음)
-  H 홈 「귀살대」 밑 빈 자리 랜덤 픽 카드 — 부제는 「건강정보에 미쳐있는 맛장유가 고른템」, 픽 상품 중 서로 다른 2개가 위아래 두 줄로 뜨고, 줄마다 배지·상품명·가격·할인율·쿠팡 링크가 있으며 대가성 문구는 카드 아래 한 번 · 🎲 을 누르면 지금 2개를 뺀 다른 2개가 나온다
+  H 홈 「귀살대」 밑 빈 자리 랜덤 픽 카드 — 부제는 「건강정보에 미쳐있는 맛장유가 고른템」, 픽 상품 중 서로 다른 3개가 위아래 세 줄로 뜨고, 줄마다 배지·상품명·가격·할인율·쿠팡 링크가 있으며 대가성 문구는 목록 아래 한 번 · 🎲 을 누르면 지금 3개를 뺀 다른 3개가 나온다
+  J 카드 맨 밑 「롤은 장비빨 전체 목록 보기 →」를 누르면 #deals 전체 목록(49장)이 열린다
   I 폰(360) · PC(1440) 가로 넘침 0 · 상단 구역 버튼이 한 줄 · 콘솔 오류 0
 """
 import asyncio, json, os, sys, tempfile
@@ -107,10 +108,24 @@ async def scene(pg):
         out['mjp_shuf'] = {'err': str(e)[:120]}
     out['mjp_unit'] = await pg.evaluate("""()=>{const L=mjPickList();
       const ids=x=>x.map(it=>String(it.id));
-      return {n:L.length, two:ids(mjPickDraw(L,[])),
+      return {n:L.length, three:ids(mjPickDraw(L,[])),
         one:ids(mjPickDraw(L.slice(0,1),[])),
         excl:ids(mjPickDraw(L, L.map(it=>String(it.id)))),
-        twiceSame:(()=>{for(let i=0;i<40;i++){const p=mjPickDraw(L,[]); if(String(p[0].id)===String(p[1].id)) return true;} return false;})()};}""")
+        dup:(()=>{for(let i=0;i<40;i++){const p=ids(mjPickDraw(L,[])); if(new Set(p).size!==p.length) return true;} return false;})()};}""")
+    # ── J: 카드 맨 밑 「롤은 장비빨 전체 목록 보기 →」 → #deals
+    out['mjp_cta'] = await pg.evaluate("""()=>{const q=document.querySelector('#mjpTest .mjp'); if(!q) return null;
+      const b=q.querySelector('.mjp-all'); if(!b) return {err:'no button'};
+      const rows=[...q.querySelectorAll('.mjp-in')], last=rows[rows.length-1];
+      const rb=b.getBoundingClientRect(), rc=q.getBoundingClientRect();
+      return {tag:b.tagName, txt:b.textContent.trim(), cls:b.className,
+        afterList: !!(last && rb.top >= last.getBoundingClientRect().top),
+        afterDisc: (()=>{const d=q.querySelector('.mjp-disc'); return !!(d && rb.top >= d.getBoundingClientRect().top);})(),
+        w:Math.round(rb.width), inner:Math.round(rc.width - 22), ov:{sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth}};}""")
+    out['mjp_cta_click'] = await pg.evaluate("""async ()=>{const b=document.querySelector('#mjpTest .mjp-all'); if(!b) return {err:'no button'};
+      b.click(); await new Promise(r=>setTimeout(r,1500));
+      const o={hash:location.hash, hero:(document.querySelector('.dl-hero h2')||{}).textContent||'',
+        cards:document.querySelectorAll('#dlGrid .dl-card').length, secOn:(document.querySelector('.secnav .sec.on')||{}).textContent||''};
+      go('home'); await new Promise(r=>setTimeout(r,400)); return o;}""")
     await pg.evaluate("()=>{const h=document.getElementById('mjpTest'); if(h) h.remove()}")
     # ── B: 상단 「🛒 롤은 장비빨」 로 열기
     await pg.evaluate("()=>{const b=document.querySelector('.secnav .sec[data-g=deals]');if(b)b.click()}")
@@ -168,9 +183,9 @@ async def main():
         ok(m.get('hasCard') and not m.get('hidden') and m.get('badge') == '⭐ 맛장유 Pick', 'H 홈에 「⭐ 맛장유 Pick」 카드가 뜨다 %s' % {k: m.get(k) for k in ('hasCard', 'hidden', 'badge')})
         ok(m.get('tt') == '건강정보에 미쳐있는 맛장유가 고른템', 'H 카드 부제 = 「건강정보에 미쳐있는 맛장유가 고른템」 %s' % m.get('tt'))
         ok(m.get('ttClip') is False, 'H 카드 부제가 잘리지 않고 한 번에 보인다(…) — 폰 실제 카드 폭 280px %s' % m.get('ttClip'))
-        ok(len(rows) == 2 and 2 <= len(m.get('ids') or []) <= 2, 'H 카드에 상품이 2개 뜬다 %d줄 / ids %s' % (len(rows), m.get('ids')))
-        ok(len(set(m.get('ids') or [])) == len(m.get('ids') or []) == 2 and all(i in m.get('sec_pick_ids', []) for i in m.get('ids') or []),
-           'H 픽 상품 중에서 서로 다른 2개를 뽑는다 %s in %d종' % (m.get('ids'), len(m.get('sec_pick_ids') or [])))
+        ok(len(rows) == 3 and len(m.get('ids') or []) == 3, 'H 카드에 상품이 3개 뜬다 %d줄 / ids %s' % (len(rows), m.get('ids')))
+        ok(len(set(m.get('ids') or [])) == len(m.get('ids') or []) == 3 and all(i in m.get('sec_pick_ids', []) for i in m.get('ids') or []),
+           'H 픽 상품 중에서 서로 다른 3개를 뽑는다 %s in %d종' % (m.get('ids'), len(m.get('sec_pick_ids') or [])))
         ok(all(byid.get(i) for i in m.get('ids') or []), 'H 뽑힌 id 가 모두 data/deals.json 의 픽 %s' % m.get('ids'))
         ok([r['name'] for r in rows] == [byid[i]['name'] for i in m.get('ids') or []], 'H 줄 순서·상품명이 JSON 과 같다 %s' % [(r['name'] or '')[:18] for r in rows])
         ok([r['price'] for r in rows] == [byid[i]['price'] for i in m.get('ids') or []], 'H 줄마다 가격 표기 %s' % [r['price'] for r in rows])
@@ -183,19 +198,27 @@ async def main():
            'H 줄마다 썸네일이 JSON 의 image %s' % [(r['img'] or '')[:40] for r in rows])
         ok(m.get('discCount') == 1 and m.get('disc') == '쿠팡 파트너스 활동으로 일정액의 수수료를 제공받을 수 있습니다.', 'H 대가성 문구는 카드 아래 한 번 %s' % m.get('disc'))
         ok(m.get('discAfter'), 'H 대가성 문구가 2줄 아래에 있다')
-        ok(len(rows) == 2 and abs(rows[0]['left'] - rows[1]['left']) <= 1 and rows[1]['top'] > rows[0]['top'] + 40,
-           'H 두 상품이 위아래 두 줄(같은 왼쪽 정렬) %s' % [(r['left'], r['top']) for r in rows])
+        ok(len(rows) == 3 and max(r['left'] for r in rows) - min(r['left'] for r in rows) <= 1
+           and rows[0]['top'] < rows[1]['top'] < rows[2]['top'] and rows[1]['top'] - rows[0]['top'] > 40 and rows[2]['top'] - rows[1]['top'] > 40,
+           'H 세 상품이 위아래 세 줄(같은 왼쪽 정렬) %s' % [(r['left'], r['top']) for r in rows])
         ok(m.get('ov', {}).get('sw', 1) <= m.get('ov', {}).get('cw', 0), 'H 카드가 가로로 넘치지 않는다 %s' % m.get('ov'))
         sh, sh2 = o.get('mjp_shuf') or {}, o.get('mjp_shuf2') or {}
-        ok(len(sh.get('ids') or []) == 2 and len(set(sh.get('ids') or [])) == 2 and not (set(sh.get('ids') or []) & set(m.get('ids') or [])),
-           'H 🎲 을 누르면 지금 2개를 뺀 다른 2개가 나온다 %s → %s' % (m.get('ids'), sh.get('ids')))
-        ok(len(sh2.get('ids') or []) == 2 and len(set(sh2.get('ids') or [])) == 2 and not (set(sh2.get('ids') or []) & set(sh.get('ids') or [])),
-           'H 🎲 을 한 번 더 누르면 또 다른 2개 %s → %s' % (sh.get('ids'), sh2.get('ids')))
+        ok(len(sh.get('ids') or []) == 3 and len(set(sh.get('ids') or [])) == 3 and not (set(sh.get('ids') or []) & set(m.get('ids') or [])),
+           'H 🎲 을 누르면 지금 3개를 뺀 다른 3개가 나온다 %s → %s' % (m.get('ids'), sh.get('ids')))
+        ok(len(sh2.get('ids') or []) == 3 and len(set(sh2.get('ids') or [])) == 3 and not (set(sh2.get('ids') or []) & set(sh.get('ids') or [])),
+           'H 🎲 을 한 번 더 누르면 또 다른 3개 %s → %s' % (sh.get('ids'), sh2.get('ids')))
         ok([r['name'] for r in (sh.get('rows') or [])] == [byid[i]['name'] for i in sh.get('ids') or [] if i in byid], 'H 🎲 뒤에도 상품명·순서가 맞다')
         u = o.get('mjp_unit') or {}
-        ok(len(u.get('two') or []) == 2 and len(set(u.get('two') or [])) == 2 and not u.get('twiceSame'), 'H 뽑기는 2개 · 40번 돌려도 같은 상품 두 번 없음 %s' % u.get('two'))
+        ok(len(u.get('three') or []) == 3 and len(set(u.get('three') or [])) == 3 and not u.get('dup'), 'H 뽑기는 3개 · 40번 돌려도 같은 상품 두 번 없음 %s' % u.get('three'))
         ok(len(u.get('one') or []) == 1, 'H 후보가 1개뿐이면 1개만(빈 줄 없이) %s' % u.get('one'))
-        ok(len(u.get('excl') or []) == 2 and len(set(u.get('excl') or [])) == 2, 'H 후보가 모자라면 중복 없이 채운다 %s' % u.get('excl'))
+        ok(len(u.get('excl') or []) == 3 and len(set(u.get('excl') or [])) == 3, 'H 후보가 모자라면 중복 없이 3개를 채운다 %s' % u.get('excl'))
+        j = o.get('mjp_cta') or {}
+        ok(j.get('tag') == 'BUTTON' and j.get('txt') == '롤은 장비빨 전체 목록 보기 →', 'J 카드 맨 밑에 「롤은 장비빨 전체 목록 보기 →」 버튼 %s' % j)
+        ok(j.get('afterList') is True and j.get('afterDisc') is True and abs((j.get('w') or 0) - (j.get('inner') or 1)) <= 2,
+           'J 버튼이 대가성 문구·목록 아래에 카드 폭 그대로 붙는다 %s' % j)
+        k = o.get('mjp_cta_click') or {}
+        ok(k.get('hash') == '#deals' and k.get('hero') == '🛒 롤은 장비빨' and k.get('cards') == len(items),
+           'J 버튼을 누르면 #deals 전체 목록이 열린다 %s' % k)
         # B
         ok(o.get('hash') == '#deals' and o.get('root') == 'dl-wrap' and o.get('open_err') is None, 'B 「🛒 롤은 장비빨」을 누르면 #deals 가 열린다 %s %s' % (o.get('hash'), o.get('root')))
         ok(o.get('hero') == '🛒 롤은 장비빨' and o.get('sec_on') == '🛒 롤은 장비빨', 'B 화면 제목·상단 구역이 「🛒 롤은 장비빨」 %s / %s' % (o.get('hero'), o.get('sec_on')))
