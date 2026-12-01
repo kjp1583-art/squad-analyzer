@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T16:15:00+09:00",
+  "updatedAt": "2026-12-01T17:00:00+09:00",
   "trackingCode": "AF3373698",
   "source": "쿠팡 파트너스 상품 링크(수동 발급)",
   "disclosure": "이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
@@ -640,6 +640,38 @@
       "url": "https://link.coupang.com/a/i7AjznbNNk",
       "productId": 8634067368,
       "vendorItemId": 94394899398,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "beauty-iope-xmd-stem3-clinical-recovery-cream-50ml",
+      "category": "보습크림",
+      "group": "생활·뷰티",
+      "brand": "아이오페",
+      "name": "아이오페 XMD 스템3 클리니컬 리커버리 크림, 50ml, 1개",
+      "tag": "XMD 스템3 리커버리 크림 · 50ml",
+      "price": 53800,
+      "listPrice": 80000,
+      "discountRate": 32,
+      "image": "https://thumbnail11.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/2025/08/25/14/0/852e45a3-9701-4c47-ad1a-117844fa0fb2.jpg",
+      "url": "https://link.coupang.com/a/i7GE8pfURw",
+      "productId": 8957080036,
+      "vendorItemId": 93408731080,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "beauty-estra-atobarrier365-cream-80ml",
+      "category": "보습크림",
+      "group": "생활·뷰티",
+      "brand": "에스트라",
+      "name": "에스트라 아토베리어 365 크림, 80ml, 1개",
+      "tag": "세라마이드 장벽 크림 · 80ml",
+      "price": 26870,
+      "listPrice": 31000,
+      "discountRate": 13,
+      "image": "https://thumbnail6.coupangcdn.com/thumbnails/remote/212x212ex/image/vendor_inventory/8222/2abf1f5fb2c41c432e0355b8df2d92a4c106ab1d17af9826382045b53b02.jpg",
+      "url": "https://link.coupang.com/a/i7GHbYvYJM",
+      "productId": 8487852070,
+      "vendorItemId": 86434267569,
       "pick": "맛장유 Pick"
     },
     {
