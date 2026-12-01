@@ -46,7 +46,7 @@ SETUP = r"""(()=>{
   window.__setEqFull = rows => { GACHA_EQ_FULL = new Map(rows.map(([k]) => [k, V()])); _GACHA_OWN_KEY = ''; };
   window.__cls = n => gachaBorderCls(n);
   window.__fx  = n => gachaEffectCls(n);
-  window.__ttl = n => (gachaTitleHtml(n)||'').replace(/<[^>]*>/g,'').trim();
+  window.__ttl = n => { const d=document.createElement('div'); d.innerHTML=gachaTitleHtml(n)||''; const im=d.querySelector('img'); return im? im.alt.trim() : d.textContent.trim(); };   // 2026-12-02 칭호가 명판 그림이면 alt 로 읽는다
 })()"""
 
 CHECK_T = r"""(()=>{

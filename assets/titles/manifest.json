@@ -1,0 +1,344 @@
+{
+ "attend": {
+  "title": "성실한 출석러",
+  "family": "classic",
+  "w": 880,
+  "h": 176
+ },
+ "carry": {
+  "title": "캐리 머신",
+  "family": "classic",
+  "w": 752,
+  "h": 176
+ },
+ "clutch": {
+  "title": "클러치 장인",
+  "family": "classic",
+  "w": 816,
+  "h": 176
+ },
+ "coin1": {
+  "title": "스쿼드코인 No.1",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "coin10": {
+  "title": "스쿼드코인 No.10",
+  "family": "dragon",
+  "w": 1067,
+  "h": 242
+ },
+ "coin2": {
+  "title": "스쿼드코인 No.2",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "coin3": {
+  "title": "스쿼드코인 No.3",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "coin4": {
+  "title": "스쿼드코인 No.4",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "coin5": {
+  "title": "스쿼드코인 No.5",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "coin6": {
+  "title": "스쿼드코인 No.6",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "coin7": {
+  "title": "스쿼드코인 No.7",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "coin8": {
+  "title": "스쿼드코인 No.8",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "coin9": {
+  "title": "스쿼드코인 No.9",
+  "family": "dragon",
+  "w": 1019,
+  "h": 242
+ },
+ "farmer": {
+  "title": "CS 머신",
+  "family": "classic",
+  "w": 720,
+  "h": 176
+ },
+ "gambler": {
+  "title": "도박왕",
+  "family": "classic",
+  "w": 666,
+  "h": 176
+ },
+ "gt_addict": {
+  "title": "내전 중독자",
+  "family": "mythic",
+  "w": 776,
+  "h": 260
+ },
+ "gt_broke": {
+  "title": "파산 직전",
+  "family": "mythic",
+  "w": 708,
+  "h": 260
+ },
+ "gt_clown": {
+  "title": "오늘의 광대",
+  "family": "mythic",
+  "w": 780,
+  "h": 260
+ },
+ "gt_gacha": {
+  "title": "가챠의 신",
+  "family": "mythic",
+  "w": 708,
+  "h": 260
+ },
+ "gt_lucky777": {
+  "title": "럭키 777",
+  "family": "mythic",
+  "w": 720,
+  "h": 260
+ },
+ "gt_pickme": {
+  "title": "행운의 주인공",
+  "family": "mythic",
+  "w": 844,
+  "h": 260
+ },
+ "gt_star": {
+  "title": "별을 뽑는 자",
+  "family": "mythic",
+  "w": 800,
+  "h": 260
+ },
+ "gt_ten": {
+  "title": "10연차의 지배자",
+  "family": "mythic",
+  "w": 934,
+  "h": 260
+ },
+ "phoenix": {
+  "title": "불사조",
+  "family": "classic",
+  "w": 664,
+  "h": 176
+ },
+ "ruler": {
+  "title": "협곡의 지배자",
+  "family": "classic",
+  "w": 884,
+  "h": 176
+ },
+ "season1_hard_1": {
+  "title": "흐접새우 시즌1 하드 챔피언",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season1_hard_2": {
+  "title": "흐접새우 시즌1 하드 준우승",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season1_hard_3": {
+  "title": "흐접새우 시즌1 하드 3위",
+  "family": "medal",
+  "w": 1249,
+  "h": 239
+ },
+ "season1_normal_1": {
+  "title": "흐접새우 시즌1 일반 챔피언",
+  "family": "medal",
+  "w": 1331,
+  "h": 239
+ },
+ "season1_normal_2": {
+  "title": "흐접새우 시즌1 일반 준우승",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season1_normal_3": {
+  "title": "흐접새우 시즌1 일반 3위",
+  "family": "medal",
+  "w": 1247,
+  "h": 239
+ },
+ "season1_veryhard_1": {
+  "title": "흐접새우 시즌1 베리하드 챔피언",
+  "family": "medal",
+  "w": 1463,
+  "h": 239
+ },
+ "season1_veryhard_2": {
+  "title": "흐접새우 시즌1 베리하드 준우승",
+  "family": "medal",
+  "w": 1465,
+  "h": 239
+ },
+ "season1_veryhard_3": {
+  "title": "흐접새우 시즌1 베리하드 3위",
+  "family": "medal",
+  "w": 1379,
+  "h": 239
+ },
+ "season2_hard_1": {
+  "title": "흐접새우 시즌2 하드 챔피언",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season2_hard_2": {
+  "title": "흐접새우 시즌2 하드 준우승",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season2_hard_3": {
+  "title": "흐접새우 시즌2 하드 3위",
+  "family": "medal",
+  "w": 1249,
+  "h": 239
+ },
+ "season2_normal_1": {
+  "title": "흐접새우 시즌2 일반 챔피언",
+  "family": "medal",
+  "w": 1331,
+  "h": 239
+ },
+ "season2_normal_2": {
+  "title": "흐접새우 시즌2 일반 준우승",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season2_normal_3": {
+  "title": "흐접새우 시즌2 일반 3위",
+  "family": "medal",
+  "w": 1247,
+  "h": 239
+ },
+ "season2_veryhard_1": {
+  "title": "흐접새우 시즌2 베리하드 챔피언",
+  "family": "medal",
+  "w": 1463,
+  "h": 239
+ },
+ "season2_veryhard_2": {
+  "title": "흐접새우 시즌2 베리하드 준우승",
+  "family": "medal",
+  "w": 1465,
+  "h": 239
+ },
+ "season2_veryhard_3": {
+  "title": "흐접새우 시즌2 베리하드 3위",
+  "family": "medal",
+  "w": 1379,
+  "h": 239
+ },
+ "season3_hard_1": {
+  "title": "흐접새우 시즌3 하드 챔피언",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season3_hard_2": {
+  "title": "흐접새우 시즌3 하드 준우승",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season3_hard_3": {
+  "title": "흐접새우 시즌3 하드 3위",
+  "family": "medal",
+  "w": 1249,
+  "h": 239
+ },
+ "season3_normal_1": {
+  "title": "흐접새우 시즌3 일반 챔피언",
+  "family": "medal",
+  "w": 1331,
+  "h": 239
+ },
+ "season3_normal_2": {
+  "title": "흐접새우 시즌3 일반 준우승",
+  "family": "medal",
+  "w": 1333,
+  "h": 239
+ },
+ "season3_normal_3": {
+  "title": "흐접새우 시즌3 일반 3위",
+  "family": "medal",
+  "w": 1247,
+  "h": 239
+ },
+ "season3_veryhard_1": {
+  "title": "흐접새우 시즌3 베리하드 챔피언",
+  "family": "medal",
+  "w": 1463,
+  "h": 239
+ },
+ "season3_veryhard_2": {
+  "title": "흐접새우 시즌3 베리하드 준우승",
+  "family": "medal",
+  "w": 1465,
+  "h": 239
+ },
+ "season3_veryhard_3": {
+  "title": "흐접새우 시즌3 베리하드 3위",
+  "family": "medal",
+  "w": 1379,
+  "h": 239
+ },
+ "sprout": {
+  "title": "협곡 새싹",
+  "family": "classic",
+  "w": 756,
+  "h": 176
+ },
+ "teamfight": {
+  "title": "한타의 신",
+  "family": "classic",
+  "w": 752,
+  "h": 176
+ },
+ "uniq_chili": {
+  "title": "브장신의 고추바사삭",
+  "family": "flame",
+  "w": 1003,
+  "h": 243
+ },
+ "uniq_eom": {
+  "title": "브장신의 엄",
+  "family": "classic",
+  "w": 816,
+  "h": 176
+ },
+ "vision": {
+  "title": "시야의 화신",
+  "family": "classic",
+  "w": 816,
+  "h": 176
+ }
+}

@@ -1409,7 +1409,25 @@ window.SGG_DC_BOOT=(function(){
   .pchips>*{display:inline-flex!important;align-items:center;gap:4px;box-sizing:border-box;height:24px;margin:0!important;padding:0 10px!important;border-radius:8px!important;font-size:12px!important;font-weight:800!important;line-height:1!important;white-space:nowrap!important;vertical-align:baseline!important}
   .pchips>.tier{padding:0 9px!important}
   .pchips .pc-pos,.pc-pos{background:#20304a;color:#8fd0ff;border:1px solid rgba(143,208,255,.25)}
-  .pc-tt{max-height:54px;overflow:hidden} .pc-tt.open{max-height:none}
+  .pc-tt{max-height:150px;overflow:hidden} .pc-tt.open{max-height:none}
+  /* 🖼 [2026-12-02 사장님 「여기칸에 올라가는 칭호들 던전앤파이터 칭호느낌으로 이미지 하나씩 다 제작해서 넣어줘」]
+     칭호 = 금장 명판 PNG. 높이는 원본 비율(176 기준)에 맞춰 두어 어느 화면에서도 글자 크기가 같다.
+     이미지가 없는 새 칭호·새 시즌은 지금까지의 뱃지 그대로(폴백). */
+  .pchips img.tt-art{display:block!important;height:auto!important;width:auto;max-width:100%;flex:0 0 auto;padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))}
+  .pchips img.tt-art.tt-classic{height:30px!important}
+  .pchips img.tt-art.tt-medal{height:40px!important}
+  .pchips img.tt-art.tt-mythic{height:44px!important}
+  .pchips img.tt-art.tt-dragon{height:42px!important}
+  .pchips img.tt-art.tt-flame{height:42px!important}
+  .pc-tt .stt-grp{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+  @media (max-width:600px){
+    .pchips{margin-top:6px}
+    .pchips img.tt-art.tt-classic{height:26px!important}
+    .pchips img.tt-art.tt-medal{height:35px!important}
+    .pchips img.tt-art.tt-mythic{height:38px!important}
+    .pchips img.tt-art.tt-dragon{height:36px!important}
+    .pchips img.tt-art.tt-flame{height:36px!important}
+  }
   .pc-more{margin:6px 0 0;padding:3px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--sub);font-size:12px;font-weight:700;cursor:pointer} .pc-more:hover{color:var(--txt)}
 
   /* 🖼 [P-5] 롤 프로필 아이콘 + 레벨 뱃지(op.gg 식) */
@@ -5578,6 +5596,73 @@ function _seasonTitleKey(t){   // 정렬: 최신 시즌 먼저 → 🥇🥈🥉 
   const m=/시즌\s*(\d+)/.exec(String(t.title||"")), n=m?+m[1]:0, md=/베리하드/.test(t.title)?2:/하드/.test(t.title)?1:0;
   return [n, "🥇🥈🥉".indexOf(String(t.emoji||"").slice(0,2)), md];
 }
+/* 🖼 [2026-12-02 사장님 「칭호들 던전앤파이터 칭호느낌으로 이미지 하나씩 다 제작해서 넣어줘」]
+   칭호 이름 → assets/titles/{키}.webp (원본 세트 = classic·medal·mythic·dragon·flame).
+   표에 없는 칭호(새로 생긴 상점 칭호·새 시즌)는 예전 뱃지로 그린다 — 그림이 없어도 화면은 그대로. */
+const TITLE_ART={
+  "스쿼드코인 No.1":"coin1|dragon",
+  "스쿼드코인 No.10":"coin10|dragon",
+  "스쿼드코인 No.2":"coin2|dragon",
+  "스쿼드코인 No.3":"coin3|dragon",
+  "스쿼드코인 No.4":"coin4|dragon",
+  "스쿼드코인 No.5":"coin5|dragon",
+  "스쿼드코인 No.6":"coin6|dragon",
+  "스쿼드코인 No.7":"coin7|dragon",
+  "스쿼드코인 No.8":"coin8|dragon",
+  "스쿼드코인 No.9":"coin9|dragon",
+  "브장신의 고추바사삭":"uniq_chili|flame",
+  "내전 중독자":"gt_addict|mythic",
+  "파산 직전":"gt_broke|mythic",
+  "오늘의 광대":"gt_clown|mythic",
+  "가챠의 신":"gt_gacha|mythic",
+  "럭키 777":"gt_lucky777|mythic",
+  "행운의 주인공":"gt_pickme|mythic",
+  "별을 뽑는 자":"gt_star|mythic",
+  "10연차의 지배자":"gt_ten|mythic",
+  "흐접새우 시즌1 하드 챔피언":"season1_hard_1|medal",
+  "흐접새우 시즌1 하드 준우승":"season1_hard_2|medal",
+  "흐접새우 시즌1 하드 3위":"season1_hard_3|medal",
+  "흐접새우 시즌1 일반 챔피언":"season1_normal_1|medal",
+  "흐접새우 시즌1 일반 준우승":"season1_normal_2|medal",
+  "흐접새우 시즌1 일반 3위":"season1_normal_3|medal",
+  "흐접새우 시즌1 베리하드 챔피언":"season1_veryhard_1|medal",
+  "흐접새우 시즌1 베리하드 준우승":"season1_veryhard_2|medal",
+  "흐접새우 시즌1 베리하드 3위":"season1_veryhard_3|medal",
+  "흐접새우 시즌2 하드 챔피언":"season2_hard_1|medal",
+  "흐접새우 시즌2 하드 준우승":"season2_hard_2|medal",
+  "흐접새우 시즌2 하드 3위":"season2_hard_3|medal",
+  "흐접새우 시즌2 일반 챔피언":"season2_normal_1|medal",
+  "흐접새우 시즌2 일반 준우승":"season2_normal_2|medal",
+  "흐접새우 시즌2 일반 3위":"season2_normal_3|medal",
+  "흐접새우 시즌2 베리하드 챔피언":"season2_veryhard_1|medal",
+  "흐접새우 시즌2 베리하드 준우승":"season2_veryhard_2|medal",
+  "흐접새우 시즌2 베리하드 3위":"season2_veryhard_3|medal",
+  "흐접새우 시즌3 하드 챔피언":"season3_hard_1|medal",
+  "흐접새우 시즌3 하드 준우승":"season3_hard_2|medal",
+  "흐접새우 시즌3 하드 3위":"season3_hard_3|medal",
+  "흐접새우 시즌3 일반 챔피언":"season3_normal_1|medal",
+  "흐접새우 시즌3 일반 준우승":"season3_normal_2|medal",
+  "흐접새우 시즌3 일반 3위":"season3_normal_3|medal",
+  "흐접새우 시즌3 베리하드 챔피언":"season3_veryhard_1|medal",
+  "흐접새우 시즌3 베리하드 준우승":"season3_veryhard_2|medal",
+  "흐접새우 시즌3 베리하드 3위":"season3_veryhard_3|medal",
+  "성실한 출석러":"attend|classic",
+  "캐리 머신":"carry|classic",
+  "클러치 장인":"clutch|classic",
+  "CS 머신":"farmer|classic",
+  "도박왕":"gambler|classic",
+  "불사조":"phoenix|classic",
+  "협곡의 지배자":"ruler|classic",
+  "협곡 새싹":"sprout|classic",
+  "한타의 신":"teamfight|classic",
+  "브장신의 엄":"uniq_eom|classic",
+  "시야의 화신":"vision|classic",
+};
+function titleArtImg(name, tip, cls, hid, altTail){
+  const v=TITLE_ART[name]; if(!v) return "";
+  const p=v.split("|");
+  return `<img class="tt-art tt-${p[1]}${cls?" "+cls:""}" src="assets/titles/${p[0]}.webp" alt="${escAttr(name+(altTail||""))}" title="${escAttr(tip||name)}" loading="lazy" decoding="async"${hid?' style="display:none"':''}>`;
+}
 const _TITLE_TIER_CSS={
   "유니크":{bg:"linear-gradient(90deg,rgba(255,200,60,.20),rgba(255,110,199,.16))",bd:"rgba(255,180,90,.75)",fg:"#ffe08a"},
   "전설":{bg:"rgba(255,200,60,.13)",bd:"rgba(255,200,60,.55)",fg:"#ffd75e"},
@@ -5588,24 +5673,27 @@ const _TITLE_TIER_CSS={
 const _SEASON_CSS={"🥇":{bg:"linear-gradient(90deg,rgba(255,200,60,.22),rgba(255,160,40,.12))",bd:"rgba(255,200,60,.7)",fg:"#ffe08a"},
   "🥈":{bg:"rgba(200,210,230,.14)",bd:"rgba(200,210,230,.6)",fg:"#dfe6f3"},"🥉":{bg:"rgba(210,140,80,.15)",bd:"rgba(210,140,80,.6)",fg:"#f0b98a"}};
 const SEASON_CHIP_SHOW=3;   // 시즌 칭호가 많아지면 최신 3개만 먼저 — 나머지는 「외 N개」 로 펼친다
-function _seasonChip(t,hid){
+function _seasonChip(t,hid,compact){
+  const tip="흐접새우 서바이벌 시즌 메달 보상 칭호 — 시즌 마감 때 1~3위에게 주는 기념 칭호(구매·거래 불가)";
+  if(!compact){ const art=titleArtImg(t.title, tip, hid?"stt-x":"", hid); if(art) return art; }
   const cs=_SEASON_CSS[String(t.emoji||"").slice(0,2)]||_SEASON_CSS["🥇"];
-  return `<span${hid?' class="stt-x"':''} title="흐접새우 서바이벌 시즌 메달 보상 칭호 — 시즌 마감 때 1~3위에게 주는 기념 칭호(구매·거래 불가)" style="background:${cs.bg};border:1px solid ${cs.bd};color:${cs.fg};font-size:var(--fs-sm);font-weight:800;padding:3px 10px;border-radius:9px;white-space:normal;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box${hid?';display:none':''}">${esc(t.emoji||'🏅')} ${esc(t.title)}</span>`;
+  return `<span${hid?' class="stt-x"':''} title="${tip}" style="background:${cs.bg};border:1px solid ${cs.bd};color:${cs.fg};font-size:var(--fs-sm);font-weight:800;padding:3px 10px;border-radius:9px;white-space:normal;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box${hid?';display:none':''}">${esc(t.emoji||'🏅')} ${esc(t.title)}</span>`;
 }
-function seasonTitleChips(list){
+function seasonTitleChips(list,compact){
   if(!list.length) return '';
   const L=list.slice().sort((a,b)=>{const x=_seasonTitleKey(a),y=_seasonTitleKey(b);return (y[0]-x[0])||(x[1]-y[1])||(x[2]-y[2]);});
   const vis=L.slice(0,SEASON_CHIP_SHOW), rest=L.slice(SEASON_CHIP_SHOW);
   const more=rest.length?`<button type="button" class="stt-more" onclick="this.parentNode.querySelectorAll('.stt-x').forEach(function(e){e.style.display='inline-block'});this.remove()" aria-label="시즌 칭호 ${rest.length}개 더 보기" style="background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--sub);font:inherit;font-size:var(--fs-sm);font-weight:700;padding:3px 10px;min-height:28px;border-radius:9px;cursor:pointer">외 ${rest.length}개</button>`:'';
-  return `<span class="stt-grp">${vis.map(t=>_seasonChip(t,false)).join(" ")}${rest.length?" "+rest.map(t=>_seasonChip(t,true)).join(" ")+" "+more:""}</span>`;
+  return `<span class="stt-grp">${vis.map(t=>_seasonChip(t,false,compact)).join(" ")}${rest.length?" "+rest.map(t=>_seasonChip(t,true,compact)).join(" ")+" "+more:""}</span>`;
 }
-function titleChip(name){   // 보유한 칭호 전부 (유니크 → 상점 칭호 → 시즌 보상 칭호 순)
+function titleChip(name, compact){   // 보유한 칭호 전부 (유니크 → 상점 칭호 → 시즌 보상 칭호 순)
   const all=titlesOf(name), seas=all.filter(isSeasonTitle);
   return all.filter(t=>!isSeasonTitle(t)).map(t=>{
     const cs=_TITLE_TIER_CSS[t.tier]||_TITLE_TIER_CSS["일반"];
     const tip=t.tier==="유니크"?"세상에 단 하나뿐인 칭호 — 경매·거래소에서만 구할 수 있습니다":`포인트 상점에서 구매한 칭호 (${escAttr(t.tier||'일반')})`;
+    if(!compact){ const art=titleArtImg(t.title, tip); if(art) return art; }
     return `<span title="${tip}" style="background:${cs.bg};border:1px solid ${cs.bd};color:${cs.fg};font-size:var(--fs-sm);font-weight:800;padding:3px 10px;border-radius:9px;white-space:nowrap">${esc(t.emoji||'🏷️')} ${esc(t.title)}</span>`;
-  }).join(" ")+(seas.length?" "+seasonTitleChips(seas):"");
+  }).join(" ")+(seas.length?" "+seasonTitleChips(seas, compact):"");
 }
 // 🪙 [2026-09-03 사장님 지시] 스쿼드코인 수집 뱃지 시리즈 — 보유한 유니크 '스쿼드코인 No.N' 개수로 등급이 오른다.
 //    특별 발행(고추바사삭·엄 등)은 코인이 아니라 제외. 데이터는 TITLES 탭(봇이 보유 칭호 전부 미러) 그대로.
@@ -11263,7 +11351,7 @@ function playerCardHtml(name){
               const cs=(typeof careersOfPlayer==='function')?careersOfPlayer(a.name):[];
               c+=[...cs].sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(x=>
                 `<span class="tbm-car${x.cur?' cur':''}" title="${escAttr(x.date+' 획득')}">👑 ${esc(x.title)}${x.cur?'':`<span style="opacity:.55;font-weight:400"> ${esc(x.date)}</span>`}</span>`).join("");
-              if(typeof titleChip==='function') c+=titleChip(a.name)||'';
+              if(typeof titleChip==='function') c+=titleChip(a.name,true)||'';
               if(typeof myeolChip==='function') c+=myeolChip(a.name)||'';
               if(typeof jumsuChip==='function') c+=jumsuChip(a.name)||'';
               const mi=(typeof mitoStatOf==='function')?mitoStatOf(a.name):null;
@@ -14845,7 +14933,10 @@ function gachaEffectCls(name) {   // 이펙트 CSS 클래스(.ge-sakura …) —
 function gachaTitleHtml(name) {   // 이름 옆 한정 칭호 뱃지
   const g = gachaOf(name); const k = g && g.t; const t = k && GACHA_TT.get(k);
   if (!t) return "";
-  return `<span class="gtt ${GACHA_TIER_CSS[t.tier] || "gtt-일반"}" title="포인트 뽑기 한정 칭호 — squad.gg 내 전적창 전용(권한·전적과 무관)">${esc(t.e)} ${esc(t.n)} <b>한정</b></span>`;
+  const tip = "포인트 뽑기 한정 칭호 — squad.gg 내 전적창 전용(권한·전적과 무관)";
+  const art = titleArtImg(t.n, tip, "tt-gt", false, " (한정)");
+  if (art) return art;
+  return `<span class="gtt ${GACHA_TIER_CSS[t.tier] || "gtt-일반"}" title="${tip}">${esc(t.e)} ${esc(t.n)} <b>한정</b></span>`;
 }
 /* ── 팝업 ── */
 function gachaHost() {
@@ -16782,7 +16873,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612012315";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612020109";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
