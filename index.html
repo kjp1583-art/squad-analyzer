@@ -552,8 +552,11 @@ window.SGG_DC_BOOT=(function(){
   .assess{display:inline-block;padding:2px 9px;border-radius:6px;font-size:var(--fs-sm);font-weight:800}
   .assess.a-over{background:#3a1c25;color:#e84057}
   .assess.a-urgent{background:linear-gradient(135deg,rgba(232,64,87,.3),rgba(255,122,92,.22));border:1px solid #ff5a6e;color:#ff8a9a;font-weight:900;animation:urgent-blink 1.4s ease-in-out infinite}
+  /* [2026-12-01 사장님] 오염평가↑(저평가) = 파란 계열 · 오염평가↓(고평가) = 붉은 계열(기본 a-urgent) */
+  .assess.a-urgent.u-up,.tb-tag.a-urgent.u-up{background:linear-gradient(135deg,rgba(64,120,232,.35),rgba(92,170,255,.25));border-color:#5b8cff;color:#9dbcff;animation-name:urgent-blink-b}
+  @keyframes urgent-blink-b{0%,100%{box-shadow:0 0 0 rgba(91,140,255,0)}50%{box-shadow:0 0 9px rgba(91,140,255,.6)}}
   @keyframes urgent-blink{0%,100%{box-shadow:0 0 0 rgba(255,90,110,0)}50%{box-shadow:0 0 9px rgba(255,90,110,.55)}}
-  @media (prefers-reduced-motion: reduce){.assess.a-urgent{animation:none}}
+  @media (prefers-reduced-motion: reduce){.assess.a-urgent,.tb-tag.a-urgent{animation:none}}
   .assess.a-ok{background:#16331f;color:#2bb177}
   .assess.a-under{background:#16243f;color:#5b8cff}
   .assess.a-na{background:var(--card2);color:var(--mut)}
@@ -3406,7 +3409,7 @@ const TIER_POW_BORDER=0.25, TIER_POW_URGENT=0.45;
 function tierAssessLabel(di, pdev){
   const border = Math.abs(di)>=2 && pdev!=null && pdev<TIER_POW_BORDER;
   const urgent = Math.abs(di)>=4 && (pdev==null || pdev>=TIER_POW_URGENT);
-  if(urgent) return {label:di>0?"오염↑":"오염↓", cls:"a-urgent", urgent:true, border:false};
+  if(urgent) return {label:di>0?"오염평가↑":"오염평가↓", cls:di>0?"a-urgent u-up":"a-urgent u-down", urgent:true, border:false};
   if(border || Math.abs(di)<2) return {label:"적절", cls:"a-ok", urgent:false, border};
   return {label:di>0?"저평가":"고평가", cls:di>0?"a-under":"a-over", urgent:false, border:false};
 }
@@ -11063,7 +11066,7 @@ function renderTiers(){
     if(String(a.label||'').startsWith('오염'))cUr++; else if(a.label==='저평가')cU++; else if(a.label==='적절')cOk++; else if(a.label==='고평가')cOv++; else if(a.label==='휴면')cDorm++; else cNa++; }
 
   // 한 칸(등급 열) — 그 티어에 속한 사람들을 평가 순(고평가→저평가→적절)으로 세운다.
-  const OL={'오염↑':-1,'오염↓':-1,'고평가':0,'저평가':1,'적절':2,'표본부족':3,'휴면':3};
+  const OL={'오염평가↑':-1,'오염평가↓':-1,'고평가':0,'저평가':1,'적절':2,'표본부족':3,'휴면':3};
   const cell=(t,cls)=>{
     const arr=(byTier[t]||[]).slice().sort((a,b)=>(OL[a.label]-OL[b.label])||((a.implPct||999)-(b.implPct||999)));
     const names=arr.map(a=>{
@@ -11107,7 +11110,7 @@ function renderTiers(){
         <a href="tier_note.html" target="_blank" rel="noopener" class="pchip on" style="text-decoration:none;font-size:13px;white-space:nowrap" title="2026-09-11 내부티어 조정을 성적 데이터로 검토한 보고서">📝 내부티어 분석노트</a></div>
       ${cDep?`<div class="muted" style="font-size:12px;margin:-2px 0 8px">🚪 클랜 탈퇴자 ${cDep}명은 이 표에서 빠져 있어요 — 지난 전적과 카드는 그대로 볼 수 있습니다</div>`:""}
       <div style="font-size:13px;margin:2px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <span><span class="assess a-urgent">🚨 오염↑↓</span> <span class="muted">추정과 2티어 이상 차이 — ↑승격 시급 · ↓강등 시급 · ${cUr}명</span></span>
+        <span><span class="assess a-urgent u-up">🚨 오염평가↑</span> <span class="assess a-urgent u-down">🚨 오염평가↓</span> <span class="muted">추정과 2티어 이상 차이 — ↑저평가(승격 시급) · ↓고평가(강등 시급) · ${cUr}명</span></span>
         <span><span class="assess a-under">저평가</span> <span class="muted">클랜 전체 성적이 현 티어보다 <b>위</b>(승격 후보) · ${cU}명</span></span>
         <span><span class="assess a-ok">적절</span> <span class="muted">티어와 비슷(±0.5티어) · ${cOk}명</span></span>
         <span><span class="assess a-over">고평가</span> <span class="muted">티어보다 아래 · ${cOv}명</span></span>
@@ -16583,7 +16586,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612011210";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612011220";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
