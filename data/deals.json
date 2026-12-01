@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T17:25:00+09:00",
+  "updatedAt": "2026-12-01T17:45:00+09:00",
   "trackingCode": "AF3373698",
   "source": "쿠팡 파트너스 상품 링크(수동 발급)",
   "disclosure": "이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
@@ -767,6 +767,22 @@
       "url": "https://link.coupang.com/a/i7ImwIHhcq",
       "productId": 8674894406,
       "vendorItemId": 92180000584,
+      "pick": "맛장유 Pick",
+      "group": "식품·건강"
+    },
+    {
+      "id": "food-weongsun-makkimchi-1kg",
+      "category": "김치",
+      "brand": "웅순네김치",
+      "name": "웅순네김치 막김치, 1kg, 1개",
+      "tag": "막김치 1kg · 2만원↑ 무료배송",
+      "price": 8830,
+      "listPrice": 9600,
+      "discountRate": 8,
+      "image": "https://thumbnail.coupangcdn.com/thumbnails/remote/212x212ex/image/vendor_inventory/9d5b/f8a820bc6a2819f3f495ff66a60f8c18547c1d5b6dfd796029e177e7ce21.jpg",
+      "url": "https://link.coupang.com/a/i7J2uchWyi",
+      "productId": 7138978555,
+      "vendorItemId": 3014617663,
       "pick": "맛장유 Pick",
       "group": "식품·건강"
     },
