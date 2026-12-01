@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T13:05:00+09:00",
+  "updatedAt": "2026-12-01T14:20:00+09:00",
   "trackingCode": "AF3373698",
   "source": "쿠팡 파트너스 상품 링크(수동 발급)",
   "disclosure": "이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
@@ -18,7 +18,8 @@
       "url": "https://link.coupang.com/a/i7pH9cZtmK",
       "productId": 9649850384,
       "vendorItemId": 96025525281,
-      "pick": "맛장유 Pick"
+      "pick": "맛장유 Pick",
+      "group": "게이밍 기어"
     },
     {
       "id": "keyboard-atk-rs7-air",
@@ -33,6 +34,247 @@
       "url": "https://link.coupang.com/a/i7pGGWx6QK",
       "productId": 9595698928,
       "vendorItemId": 95587848667,
+      "pick": "맛장유 Pick",
+      "group": "게이밍 기어"
+    },
+    {
+      "id": "headset-atk-n9-pro",
+      "category": "헤드셋",
+      "group": "게이밍 기어",
+      "brand": "ATK",
+      "name": "에이티케이 N9 프로 넵튠 4모드 유무선 게이밍 헤드셋, 블랙",
+      "tag": "4모드 무선 · 넵튠 게이밍 헤드셋",
+      "price": 45500,
+      "listPrice": 45500,
+      "discountRate": null,
+      "image": "https://thumbnail15.coupangcdn.com/thumbnails/remote/212x212ex/image/vendor_inventory/c323/bb5eb8aaf0b2573af6a21a120d3fe146b6f2ff6773282d9a02104cf0046e.jpg",
+      "url": "https://link.coupang.com/a/i7sEBbR9jg",
+      "productId": 9244210465,
+      "vendorItemId": 94225519830,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "speaker-edifier-qr65",
+      "category": "스피커",
+      "group": "음향·테크",
+      "brand": "에디파이어",
+      "name": "에디파이어 QR65 데스크테리어 블루투스 스피커, EDF286005, 화이트",
+      "tag": "데스크테리어 블루투스 · 화이트",
+      "price": 343170,
+      "listPrice": 559000,
+      "discountRate": 38,
+      "image": "https://thumbnail9.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/2026/01/14/12/6/ac04d50a-343f-41d4-85c6-d2b34775384f.jpg",
+      "url": "https://link.coupang.com/a/i7s01buOFo",
+      "productId": 8581428900,
+      "vendorItemId": 94539860658,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "headphone-sony-wh1000xm6",
+      "category": "헤드폰",
+      "group": "음향·테크",
+      "brand": "소니",
+      "name": "소니 노이즈캔슬링 블루투스 헤드폰, 블랙, WH-1000XM6",
+      "tag": "노이즈캔슬링 · 블랙",
+      "price": 468000,
+      "listPrice": 619000,
+      "discountRate": 24,
+      "image": "https://t1a.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/2025/06/11/15/5/0777b6da-f969-41ac-aecd-24bb062c8577.jpg",
+      "url": "https://link.coupang.com/a/i7s25gCYfI",
+      "productId": 8832674019,
+      "vendorItemId": 92725754714,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "phone-galaxy-zfold8-256",
+      "category": "스마트폰",
+      "group": "음향·테크",
+      "brand": "삼성전자",
+      "name": "삼성전자 Galaxy Z Fold8 자급제 SM-F971N, 그라파이트, 256GB",
+      "tag": "자급제 256GB · 그라파이트",
+      "price": 2141400,
+      "listPrice": 2278100,
+      "discountRate": 6,
+      "image": "https://t2c.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/74467791175677-a0ceaebd-60a3-417e-81d2-902ce5af1587.jpg",
+      "url": "https://link.coupang.com/a/i7s12vNWg0",
+      "productId": 9640170508,
+      "vendorItemId": 95739034496,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "food-blueberry-organic-900g",
+      "category": "과일",
+      "group": "식품·건강",
+      "brand": "딜라잇가든",
+      "name": "딜라잇가든 유기가공식품 인증 블루베리 (냉동), 900g, 1개",
+      "tag": "유기가공식품 인증 · 냉동 900g",
+      "price": 18310,
+      "listPrice": 19310,
+      "discountRate": 5,
+      "image": "https://thumbnail15.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/265696874022468-6bc621dd-7982-43bb-9280-f2aed5d347b7.jpg",
+      "url": "https://link.coupang.com/a/i7sHT2Q6bQ",
+      "productId": 6530634410,
+      "vendorItemId": 85763685858,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "dairy-greek-yogurt-plain-800g",
+      "category": "요거트",
+      "group": "식품·건강",
+      "brand": "매일바이오",
+      "name": "매일바이오 그릭 요거트 무가당 플레인, 800g, 1개",
+      "tag": "무가당 플레인 · 800g",
+      "price": 7490,
+      "listPrice": 7490,
+      "discountRate": null,
+      "image": "https://t3c.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/337323164658519-fd650ea4-05ee-4414-b1e3-ec12ea0c1491.jpg",
+      "url": "https://link.coupang.com/a/i7sJafQ6MK",
+      "productId": 7216495213,
+      "vendorItemId": 82254446775,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "meal-mackerel-bapsang-550g",
+      "category": "간편식",
+      "group": "식품·건강",
+      "brand": "가시제거연구소",
+      "name": "가시제거연구소 고등어밥상 오렌지라벨 4~5입 (냉동), 550g, 1개",
+      "tag": "가시 제거 · 4~5입 550g",
+      "price": 18900,
+      "listPrice": 18900,
+      "discountRate": null,
+      "image": "https://t3a.coupangcdn.com/thumbnails/remote/212x212ex/image/rs_quotation_api/0xis45od/db3c6d2fe5a449d4ab2185a49a1fc41b.jpg",
+      "url": "https://link.coupang.com/a/i7sKcdOp2a",
+      "productId": 7923609064,
+      "vendorItemId": 94847806324,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "snack-nuts-signature-23g-x20",
+      "category": "견과",
+      "group": "식품·건강",
+      "brand": "하루견과",
+      "name": "하루견과 넛츠 시그니처, 23g, 20개",
+      "tag": "23g × 20봉",
+      "price": 22900,
+      "listPrice": 22900,
+      "discountRate": null,
+      "image": "https://thumbnail1.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/31970835640322-94278638-e502-46b8-84f8-e4c40d285881.jpg",
+      "url": "https://link.coupang.com/a/i7sLr8HCKa",
+      "productId": 7324746853,
+      "vendorItemId": 96246889453,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "drink-oiocha-green-tea-525ml-x24",
+      "category": "음료",
+      "group": "식품·건강",
+      "brand": "오이오차",
+      "name": "오이오차 녹차, 525ml, 24개",
+      "tag": "525ml × 24병",
+      "price": 30240,
+      "listPrice": 30240,
+      "discountRate": null,
+      "image": "https://thumbnail12.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/92670000586247-4f70f0fd-53aa-47ef-b400-fc033bf7be2f.jpg",
+      "url": "https://link.coupang.com/a/i7sMuAi0dw",
+      "productId": 6684771350,
+      "vendorItemId": 3000937145,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "food-quick-rolled-oats-600g",
+      "category": "오트밀",
+      "group": "식품·건강",
+      "brand": "대구농산",
+      "name": "대구농산 냉장고쏙 퀵 롤드 오트, 600g, 1개",
+      "tag": "냉장고쏙 퀵 롤드 600g",
+      "price": 3590,
+      "listPrice": 6980,
+      "discountRate": 48,
+      "image": "https://thumbnail7.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/1592464258644-0bb03104-bef9-49a2-a850-ddd80a08fb0a.jpg",
+      "url": "https://link.coupang.com/a/i7sZR8r1JA",
+      "productId": 6928070150,
+      "vendorItemId": 83936234868,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "snack-chickpea-20p-400g",
+      "category": "간식",
+      "group": "식품·건강",
+      "brand": "",
+      "name": "촉촉하고 부드러운 맛 병아리콩 20p, 400g, 1개",
+      "tag": "400g · 20팩",
+      "price": 9490,
+      "listPrice": 21420,
+      "discountRate": 55,
+      "image": "https://thumbnail10.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/266941103563283-a2d32bcd-54cd-4cd6-98ab-62c8b9a968a3.jpg",
+      "url": "https://link.coupang.com/a/i7taKxniSW",
+      "productId": 9700962600,
+      "vendorItemId": 95947304572,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "sauce-low-sugar-gochujang-270g",
+      "category": "양념",
+      "group": "식품·건강",
+      "brand": "고맙당",
+      "name": "고맙당 저당 초고추장, 270g, 1개",
+      "tag": "저당 초고추장 270g",
+      "price": 9800,
+      "listPrice": 9800,
+      "discountRate": null,
+      "image": "https://thumbnail9.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/1346176770992765-9957422d-95b2-4558-87d0-20e9a0678c21.png",
+      "url": "https://link.coupang.com/a/i7sSopdK7o",
+      "productId": 7297511863,
+      "vendorItemId": 82801254204,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "sauce-liquid-allulose-500g",
+      "category": "양념",
+      "group": "식품·건강",
+      "brand": "무화당",
+      "name": "무화당 액상 알룰로스, 1개, 500g",
+      "tag": "액상 대체당 500g",
+      "price": 6900,
+      "listPrice": 9900,
+      "discountRate": 30,
+      "image": "https://t3c.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/2024/02/18/18/0/408385b6-1014-42b1-8ef6-fe9b20037d7d.png",
+      "url": "https://link.coupang.com/a/i7sTm3txDg",
+      "productId": 7728544183,
+      "vendorItemId": 88718014848,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "living-disposable-pillow-cover",
+      "category": "생활",
+      "group": "생활·뷰티",
+      "brand": "바른피부연구소",
+      "name": "바른피부연구소 뽑아쓰는 일회용 숙면패드 베개커버",
+      "tag": "뽑아쓰는 일회용 숙면패드",
+      "price": 7800,
+      "listPrice": 60000,
+      "discountRate": 87,
+      "image": "https://t4a.coupangcdn.com/thumbnails/remote/212x212ex/image/vendor_inventory/b85c/f2d385422064cb0d1beac4ff8d1f211728bb3ce9db78d31a4f7cd0ee2420.jpg",
+      "url": "https://link.coupang.com/a/i7sUBdEnwy",
+      "productId": 9453346482,
+      "vendorItemId": 95080003578,
+      "pick": "맛장유 Pick"
+    },
+    {
+      "id": "beauty-gounbal-foot-cream-110g",
+      "category": "뷰티",
+      "group": "생활·뷰티",
+      "brand": "웰빙헬스팜",
+      "name": "고운발 명품 크림, 1개, 110g, 1개입",
+      "tag": "발뒤꿈치 보습 · 110g",
+      "price": 5690,
+      "listPrice": 10000,
+      "discountRate": 43,
+      "image": "https://t1c.coupangcdn.com/thumbnails/remote/212x212ex/image/vendor_inventory/ce40/1979f05c1cc69677281052f11fb86a9ec5a5933f94b74a0621d9b7fa57e4.jpg",
+      "url": "https://link.coupang.com/a/i7tbEe0MtU",
+      "productId": 6429602575,
+      "vendorItemId": 94232845404,
       "pick": "맛장유 Pick"
     },
     {
@@ -47,7 +289,8 @@
       "image": "https://thumbnail15.coupangcdn.com/thumbnails/remote/212x212ex/image/1025_amir_coupang_oct_80k/86bc/8c8aad4371841d688f5b059ede2d928f82f5d3d35aada6da5ba6908b0a4d.jpg",
       "url": "https://link.coupang.com/a/i7nepovbi0",
       "productId": 5016390860,
-      "vendorItemId": 74015594124
+      "vendorItemId": 74015594124,
+      "group": "게이밍 기어"
     },
     {
       "id": "mouse-g102",
@@ -61,7 +304,8 @@
       "image": "https://thumbnail14.coupangcdn.com/thumbnails/remote/212x212ex/image/vendor_inventory/7da3/e94584078d66e031dba9868da058edaaeb177e613a102fc41e2069540135.jpg",
       "url": "https://link.coupang.com/a/i7npWR97Ho",
       "productId": 9595729489,
-      "vendorItemId": 95941738844
+      "vendorItemId": 95941738844,
+      "group": "게이밍 기어"
     },
     {
       "id": "keyboard-atwo-ag0302",
@@ -75,7 +319,8 @@
       "image": "https://thumbnail10.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/2024/10/25/10/2/10c19bb0-bf40-4724-9a50-db1d8a3994cb.jpg",
       "url": "https://link.coupang.com/a/i7nf5FUVLU",
       "productId": 6764000977,
-      "vendorItemId": 91354866509
+      "vendorItemId": 91354866509,
+      "group": "게이밍 기어"
     },
     {
       "id": "headset-logitech-g321",
@@ -89,7 +334,8 @@
       "image": "https://thumbnail6.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/58554041430853-a7e165c2-abad-4b6d-b844-5e3d23154c73.jpg",
       "url": "https://link.coupang.com/a/i7nicK09e0",
       "productId": 9637064896,
-      "vendorItemId": 93915608776
+      "vendorItemId": 93915608776,
+      "group": "게이밍 기어"
     },
     {
       "id": "monitor-msi-g242l850",
@@ -103,7 +349,8 @@
       "image": "https://thumbnail3.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/21367461398879-8fe7c27b-2368-412d-8e3f-9118b44b2fab.jpg",
       "url": "https://link.coupang.com/a/i7nj17zgXc",
       "productId": 8736713509,
-      "vendorItemId": 92431959402
+      "vendorItemId": 92431959402,
+      "group": "게이밍 기어"
     },
     {
       "id": "arm-carmel-ca1h",
@@ -117,7 +364,8 @@
       "image": "https://thumbnail2.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/46430190965526-8e7c9976-ceed-4ebe-83d1-eed2d01f498f.jpg",
       "url": "https://link.coupang.com/a/i7nl1N8o0a",
       "productId": 8785144089,
-      "vendorItemId": 92743584208
+      "vendorItemId": 92743584208,
+      "group": "게이밍 기어"
     },
     {
       "id": "pad-steelseries-qck-large",
@@ -131,7 +379,8 @@
       "image": "https://thumbnail8.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/981054157135033-f1f26c65-eceb-4587-b775-7f25c9eb800d.png",
       "url": "https://link.coupang.com/a/i7nnNWuR2a",
       "productId": 6643754210,
-      "vendorItemId": 4119513691
+      "vendorItemId": 4119513691,
+      "group": "게이밍 기어"
     },
     {
       "id": "mic-joytron-silo",
@@ -145,7 +394,8 @@
       "image": "https://thumbnail6.coupangcdn.com/thumbnails/remote/212x212ex/image/retail/images/85033829768793-a8d519b6-0baf-4018-9af4-08479ef1db37.jpg",
       "url": "https://link.coupang.com/a/i7nrFN6YOi",
       "productId": 9065459250,
-      "vendorItemId": 93593597935
+      "vendorItemId": 93593597935,
+      "group": "게이밍 기어"
     }
   ]
 }
