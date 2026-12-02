@@ -6888,6 +6888,61 @@ def _lcu_backfill_loop():
         time.sleep(1200)
 
 
+# ===== 🩹 [2026-12-02] 전적 상세(아이템·룬·스펠·지표) 누락 자가복구 — Match-V5 =====
+# 경위: 전적 카드에 템트리·스펠이 빈 판이 생겼다(2026-12-01 제보). 원인은 시트에 그 행들이
+#   **상세 열 없이** 들어간 것 — 시작 기록이 옛 14열 헤더로 짧려 아이템·주룬·보조룬·스펠·지표
+#   칸이 아예 만들어지지 않았고, 뒤 마감 패스도 그 열을 몰라 영원히 빈 채로 남았다.
+#   그래서 ① 그런 행이 다시 생기지 않게(19열 고정 + 빈 값 덮어쓰기 금지) 막고,
+#   ② 이미 그렇게 된 최근 판은 여기서 리엇 공식 기록(Match-V5)으로 조용히 메운다.
+BF_DETAIL_DAYS = 14      # 상세 누락 자가복구 대상 — 최근 2주만(그 이전은 열이 없던 시절이다)
+_bf_detail_done = set()  # 한 번 채워 본 게임ID — 같은 실행에서 매 주기 재조회 방지
+
+
+def _bf_parse_stamp(s):
+    """'2026-12-01 21:32' · '2026-12-01' 둘 다 epoch 로. 모르면 None."""
+    v = str(s or "").strip()
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try: return time.mktime(time.strptime(v[:len(time.strftime(fmt))], fmt))
+        except Exception: continue
+    return None
+
+
+def _bf_date_only(s):
+    """시각이 없는(날짜만 적힌) 칸인가."""
+    v = str(s or "").strip()
+    return len(v) <= 10 and bool(re.match(r"^\d{4}-\d{2}-\d{2}$", v))
+
+
+def _bf_metrics_pack(p, team_kills=0, team_obj=0, mins=0.0):
+    """Match-V5 참가자 → 시트 '지표' 팩(라이브 EOG 와 같은 형식). 없는 키는 빼고 만든다."""
+    def _i(v):
+        try: return int(float(v or 0))
+        except Exception: return 0
+    m = float(mins or 0.0)
+    k, a = _i(p.get("kills")), _i(p.get("assists"))
+    cs = _i(p.get("totalMinionsKilled")) + _i(p.get("neutralMinionsKilled"))
+    kp = round(min(1.0, (k + a) / team_kills) * 100) if team_kills else 0
+    parts = [f"g{_i(p.get('goldEarned'))}", f"cs{cs}"]
+    if m >= 1.0: parts.append(f"m{m:.1f}")
+    parts += [f"kp{kp}", f"vs{_i(p.get('visionScore'))}", f"cw{_i(p.get('visionWardsBoughtInGame'))}",
+              f"wp{_i(p.get('wardsPlaced'))}", f"wk{_i(p.get('wardsKilled'))}"]
+    _dr, _br = _i(p.get("dragonKills")), _i(p.get("baronKills"))
+    if team_obj: parts.append(f"op{round(min(1.0, (_dr + _br) / team_obj) * 100)}")
+    parts += [f"tk{_i(p.get('turretKills'))}", f"dt{_i(p.get('totalDamageTaken'))}",
+              f"hs{_i(p.get('totalHealOnTeammates')) + _i(p.get('totalDamageShieldedOnTeammates'))}",
+              f"dr{_dr}", f"br{_br}"]
+    return "|".join(parts)
+
+
+def _bf_detail_gaps(row, cols):
+    """이 행에서 비어 있는 상세 열 번호 목록(아이템·주룬·보조룬·스펠·지표)."""
+    out = []
+    for c in cols:
+        if c is None or c < 0: continue
+        if len(row) <= c or not str(row[c]).strip(): out.append(c)
+    return out
+
+
 def backfill_pending_results():
     key = load_riot_key()
     if not key or not global_spreadsheet: return
@@ -6907,7 +6962,9 @@ def backfill_pending_results():
         c_kda, c_eval = _ci("KDA"), _ci("매치평가")
         c_item, c_rune1, c_rune2 = _ci("아이템"), _ci("주룬"), _ci("보조룬")   # 🛒 [v81.70] 백필에도 소급
         c_spell = _ci("스펠")   # 🔮 [v81.73] 스펠 소급
+        c_met = _ci("지표")     # 📊 [2026-12-02] 상세지표 팩도 소급 대상
         c_puuid = _ci("PUUID")   # 🔄 [2026-11-20] 진영 라벨 뒤바뀜 감지용
+        _detail_cols = [c_item, c_rune1, c_rune2, c_spell, c_met]
         if c_gid < 0 or c_res < 0 or c_side < 0: continue
         # ① '결과 대기' + '#숫자' 게임ID 수집(CUSTOM_ 폴백ID는 리엇 역추적 불가 → 제외)
         #   🏅 [v82.48 사장님 지시] 여기에 '결과는 있는데 매치평가가 「평가 없음」인 게임'도 포함 —
@@ -6924,6 +6981,7 @@ def backfill_pending_results():
                         _eval_done_gids.add(str(r[c_gid]).strip())
                 except Exception: continue
         pend = []
+        _detail_gids = set()   # 🩹 [2026-12-02] 상세 칸만 비어 있는 게임 — 결과는 그대로 두고 상세만 메운다
         _pend_meta = {}   # gid -> (가장 이른 날짜문자열, [시트행번호…]) — 오래된 미보관 판 마감용
         _res_by_gid = {}; _gid_date = {}; _rmk_suspects = set()   # 🔁 [v83.31] 전원 패배 게임 = 리메이크 의심 재검용
         for _ri, r in enumerate(rows[1:], start=2):
@@ -6935,16 +6993,21 @@ def backfill_pending_results():
                 if _g0 and _g0 not in _gid_date and c_date >= 0 and len(r) > c_date:
                     _gid_date[_g0] = str(r[c_date]).strip()
                 _eval_v = str(r[c_eval]).strip() if (c_eval >= 0 and len(r) > c_eval) else ""
-                _need_eval = ((_res_v in ("승리", "패배")) and (_eval_v == "평가 없음")
-                              and str(r[c_gid]).strip() not in _eval_done_gids)
-                if _res_v != "결과 대기" and not _need_eval: continue
                 gid = str(r[c_gid]).strip()
                 if not re.fullmatch(r"#\d+", gid) or gid in _bf_skip_gids: continue
+                _need_eval = ((_res_v in ("승리", "패배")) and (_eval_v == "평가 없음")
+                              and gid not in _eval_done_gids)
+                # 🩹 [2026-12-02] 결과는 이미 있는데 상세(아이템·룬·스펠·지표)가 빈 판 — 자가복구 대상
+                _need_detail = ((_res_v in ("승리", "패배")) and gid not in _bf_detail_done
+                                and bool(_bf_detail_gaps(r, _detail_cols)))
+                if _res_v != "결과 대기" and not _need_eval and not _need_detail: continue
+                _stamp = _bf_parse_stamp(r[c_date] if (c_date >= 0 and len(r) > c_date) else "")
+                if _need_detail:
+                    # 상세 자가복구는 최근 판만 — 그 이전은 아이템/스펠 열이 없던 시절이라 채울 의미가 없다
+                    if _stamp is None or (now - _stamp) > BF_DETAIL_DAYS * 86400: continue
                 # 진행중/방금 끝난 게임의 라이브 finalize와 경합 방지: 시작 30분 경과 행만(날짜 파싱 불가 시 안전하게 보류)
-                try:
-                    if now - time.mktime(time.strptime(str(r[c_date]).strip(), "%Y-%m-%d %H:%M")) < 1800: continue
-                except Exception:
-                    continue
+                if _stamp is None or (now - _stamp) < 1800: continue
+                if _need_detail: _detail_gids.add(gid)
                 if gid not in pend: pend.append(gid)
                 _m = _pend_meta.setdefault(gid, [str(r[c_date]).strip(), []])
                 if _res_v == "결과 대기": _m[1].append(_ri)
@@ -7035,6 +7098,16 @@ def backfill_pending_results():
                 # 참가자 KDA 매칭 맵: ①소환사명(롤닉#태그, tnorm) ②(진영, 포지션) 폴백
                 kda_by_name, kda_by_pos = {}, {}
                 ext_by_name, ext_by_pos = {}, {}   # 🛒 (아이템, 주룬, 보조룬)
+                met_by_name, met_by_pos = {}, {}   # 📊 [2026-12-02] 상세지표 팩(지표 칸)
+                _tk_team, _obj_team = {100: 0, 200: 0}, {100: 0, 200: 0}   # kp·op 분모
+                for p in info.get("participants", []):
+                    _tt = 100 if p.get("teamId") == 100 else 200
+                    try:
+                        _tk_team[_tt] += int(p.get("kills") or 0)
+                        _obj_team[_tt] += int(p.get("dragonKills") or 0) + int(p.get("baronKills") or 0)
+                    except Exception: pass
+                try: _bf_mins = float(info.get("gameDuration") or 0) / 60.0
+                except Exception: _bf_mins = 0.0
                 for p in info.get("participants", []):
                     _k = "{}/{}/{}".format(p.get("kills", 0), p.get("deaths", 0), p.get("assists", 0))
                     _it = "|".join(str(p.get(f"item{_n}") or "") for _n in range(7) if p.get(f"item{_n}"))
@@ -7049,14 +7122,18 @@ def backfill_pending_results():
                     _ext = (_it, f"{_ks}|{_p1}" if (_ks and _p1) else "", str(_p2) if _p2 else "", _sp)
                     _rn = str(p.get("riotIdGameName") or "").strip()
                     _rt = str(p.get("riotIdTagline") or "").strip()
+                    _tt = 100 if p.get("teamId") == 100 else 200
+                    _met = _bf_metrics_pack(p, _tk_team.get(_tt, 0), _obj_team.get(_tt, 0), _bf_mins)
                     if _rn:
                         kda_by_name[tnorm(_rn + ("#" + _rt if _rt else ""))] = _k
                         ext_by_name[tnorm(_rn + ("#" + _rt if _rt else ""))] = _ext
+                        met_by_name[tnorm(_rn + ("#" + _rt if _rt else ""))] = _met
                     _sd = "블루팀" if p.get("teamId") == 100 else "레드팀"
                     _ps = _BF_POS_KOR.get(str(p.get("teamPosition") or "").upper())
                     if _ps:
                         kda_by_pos[(_sd, _ps)] = _k
                         ext_by_pos[(_sd, _ps)] = _ext
+                        met_by_pos[(_sd, _ps)] = _met
                 # 🏅 [v82.48] 매치평가(MVP/ACE/역적) 소급 계산 — 실패해도 무해(빈 dict)
                 _bf_evals = _bf_compute_evals(info, is_aram=(tab == "KIWI_KIWI"))
                 # ② 쓰기 직전 서비스계정 재독(행번호 정확성 — gviz 스캔 뒤 행 추가/수동편집 대비)
@@ -7075,22 +7152,25 @@ def backfill_pending_results():
                     if str(lr[c_gid]).strip() != gid: continue
                     _lres = str(lr[c_res]).strip()
                     _leval = str(lr[c_eval]).strip() if (c_eval >= 0 and len(lr) > c_eval) else ""
-                    _eval_only = (_lres in ("승리", "패배")) and (_leval == "평가 없음")   # 🏅 평가만 소급하는 행
-                    if _lres != "결과 대기" and not _eval_only: continue
+                    _res_final = _lres in ("승리", "패배")
+                    _eval_only = _res_final and (_leval == "평가 없음")   # 🏅 평가만 소급하는 행
+                    _detail_row = _res_final and (gid in _detail_gids)   # 🩹 상세만 메우는 행 — 결과·평가는 그대로 둔다
+                    if _lres != "결과 대기" and not _eval_only and not _detail_row: continue
                     side = str(lr[c_side]).strip()
                     tid = 100 if side == "블루팀" else (200 if side == "레드팀" else None)
                     if tid is None: continue
                     if _sw_bf:                                            # 🔄 라벨 뒤바뀐 판 — 실제 팀으로 되돌리고 진영 칸도 바로잡는다
                         tid = 300 - tid; side = "블루팀" if tid == 100 else "레드팀"
                         cells.append(gspread.Cell(row=r_i, col=c_side + 1, value=side))
-                    if not _eval_only:
+                    if not _eval_only and not _detail_row:
                         cells.append(gspread.Cell(row=r_i, col=c_res + 1, value="승리" if win_by_team.get(tid) else "패배"))
                     if c_kda >= 0 and len(lr) > c_kda and str(lr[c_kda]).strip() == "기록 대기":
                         _k = kda_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None
                         if not _k and c_pos >= 0 and len(lr) > c_pos:
                             _k = kda_by_pos.get((side, str(lr[c_pos]).strip()))
                         if _k: cells.append(gspread.Cell(row=r_i, col=c_kda + 1, value=_k))
-                    if c_eval >= 0 and len(lr) > c_eval and str(lr[c_eval]).strip() in ("평가 대기", "평가 없음"):
+                    if c_eval >= 0 and len(lr) > c_eval and str(lr[c_eval]).strip() in ("평가 대기", "평가 없음") \
+                            and (not _res_final or _eval_only):   # 🩹 상세만 메우는 행은 평가를 다시 쓰지 않는다
                         # 🏅 [v82.48 사장님 지시] 매치평가 소급 — Match-V5 participants는 EOG와 필드 호환이라
                         #    (kills/deaths/assists·딜·받은딜·힐·시야·CS·포탑·오브젝트딜·teamPosition 전부 존재)
                         #    동일한 parse_endgame_achievements 산식으로 MVP/ACE/역적을 그대로 계산할 수 있다.
@@ -7111,30 +7191,48 @@ def backfill_pending_results():
                             cells.append(gspread.Cell(row=r_i, col=c_rune2 + 1, value=_ex[2]))
                         if c_spell >= 0 and len(_ex) > 3 and _ex[3] and (len(lr) <= c_spell or not str(lr[c_spell]).strip()):
                             cells.append(gspread.Cell(row=r_i, col=c_spell + 1, value=_ex[3]))
+                        # 📊 [2026-12-02] 지표 팩도 비어 있으면 메운다(라이브와 같은 형식 · Match-V5 값)
+                        if c_met >= 0 and (len(lr) <= c_met or not str(lr[c_met]).strip()):
+                            _mp = (met_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
+                                  or (met_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
+                            if _mp: cells.append(gspread.Cell(row=r_i, col=c_met + 1, value=_mp))
+                    # 🕒 [2026-12-02] 날짜만 적힌 행(시각 없음)은 리엇 기록의 시작시각으로 메운다
+                    if c_date >= 0 and _bf_date_only(lr[c_date] if len(lr) > c_date else ""):
+                        _start_ms = info.get("gameStartTimestamp") or info.get("gameCreation")
+                        if _start_ms:
+                            try:
+                                cells.append(gspread.Cell(row=r_i, col=c_date + 1, value=time.strftime(
+                                    "%Y-%m-%d %H:%M", time.localtime(float(_start_ms) / 1000.0))))
+                            except Exception: pass
                 if cells:
                     ws.update_cells(cells)
                     print(f"[backfill] ✅ {tab} {gid} 결과 백필 완료({len(cells)}셀)", flush=True)
                     # 🏆 [v81.67 사장님 지시] 백필 시 디스코드 결과 리포트도 발송 — 종료신호 유실 게임이 시트만 조용히
                     #    마감되고 #내전결과리포트에 아무것도 안 남던 구멍 보완. ⚠️ 봇 종료 트리거 어구('경기 종료',
                     #    '매치 결과 리포트')는 금지 — 다음 판이 이미 진행 중일 때 뒷북 종료처리로 진행판이 꼬임.
+                    #    🩹 [2026-12-02] 상세만 메운 판(gid in _detail_gids)은 "종료신호 유실 복구"가 아니므로 보내지 않는다.
                     try:
-                        _bw = win_by_team.get(100)
-                        _bl, _rl, _dt = [], [], ""
-                        for lr in live[1:]:
-                            if len(lr) <= max(c_gid, c_side) or str(lr[c_gid]).strip() != gid: continue
-                            if not _dt and c_date >= 0 and len(lr) > c_date: _dt = str(lr[c_date]).strip()
-                            _nm = str(lr[c_name]).strip().split("#")[0] if (c_name >= 0 and len(lr) > c_name) else "?"
-                            _kv = str(lr[c_kda]).strip() if (c_kda >= 0 and len(lr) > c_kda) else ""
-                            _cell = _nm + (f" ({_kv})" if _kv and "대기" not in _kv else "")
-                            (_bl if str(lr[c_side]).strip() == "블루팀" else _rl).append(_cell)
-                        _msg = ("🏆 **[스쿼드 내전 결과 — 자동 복구]** 🏆  " + (f"🕐 {_dt} 판" if _dt else "") + chr(10)
-                                + ("🟦 **블루 승리!**" if _bw else "🟥 **레드 승리!**") + chr(10)
-                                + "🟦 " + ", ".join(_bl) + chr(10)
-                                + "🟥 " + ", ".join(_rl) + chr(10)
-                                + "-# 종료 신호가 유실된 게임을 리엇 공식 기록으로 자동 복구했어요 (매치평가 없음)")
-                        broadcast_plain_webhook(_msg)
+                        if gid not in _detail_gids:
+                            _bw = win_by_team.get(100)
+                            _bl, _rl, _dt = [], [], ""
+                            for lr in live[1:]:
+                                if len(lr) <= max(c_gid, c_side) or str(lr[c_gid]).strip() != gid: continue
+                                if not _dt and c_date >= 0 and len(lr) > c_date: _dt = str(lr[c_date]).strip()
+                                _nm = str(lr[c_name]).strip().split("#")[0] if (c_name >= 0 and len(lr) > c_name) else "?"
+                                _kv = str(lr[c_kda]).strip() if (c_kda >= 0 and len(lr) > c_kda) else ""
+                                _cell = _nm + (f" ({_kv})" if _kv and "대기" not in _kv else "")
+                                (_bl if str(lr[c_side]).strip() == "블루팀" else _rl).append(_cell)
+                            _msg = ("🏆 **[스쿼드 내전 결과 — 자동 복구]** 🏆  " + (f"🕐 {_dt} 판" if _dt else "") + chr(10)
+                                    + ("🟦 **블루 승리!**" if _bw else "🟥 **레드 승리!**") + chr(10)
+                                    + "🟦 " + ", ".join(_bl) + chr(10)
+                                    + "🟥 " + ", ".join(_rl) + chr(10)
+                                    + "-# 종료 신호가 유실된 게임을 리엇 공식 기록으로 자동 복구했어요 (매치평가 없음)")
+                            broadcast_plain_webhook(_msg)
                     except Exception as _re:
                         print(f"[backfill] 리포트 발송 실패(무시): {_re}", flush=True)
+                if gid in _detail_gids:
+                    _bf_detail_done.add(gid)
+                    print(f"[backfill] 🩹 {tab} {gid} 전적 상세 자가복구 — {len(cells) if cells else 0}셀 기록", flush=True)
             except Exception as _be:
                 print(f"[backfill] {gid} 실패(다음 주기 재시도): {type(_be).__name__} {str(_be)[:100]}", flush=True)
             time.sleep(1.3)   # rate limit(개인키 여유)
@@ -12162,7 +12260,12 @@ def lcu_core_backend_loop():
                                 except Exception: sheet_data_fresh = []
                                 
                                 # list()로 복사 — get_sheet_data_cached가 캐시객체를 그대로 반환하므로 아래 headers_row.append가 캐시를 오염시키지 않게(리뷰반영)
-                                headers_row = list(sheet_data_fresh[0]) if sheet_data_fresh else ["게임ID", "날짜", "소환사명", "PUUID", "진영", "포지션", "챔피언", "밴", "결과", "KDA", "매치평가", "패치버전", "점수", "딜량"]
+                                # [2026-12-02] 시트 읽기가 실패한 판에도 '14칸짜리 옛 헤더'로 행을 만들지 않는다 —
+                                #   그렇게 쓴 행은 아이템·주룬·보조룬·스펠·지표 칸이 아예 없어(뒤 마감 패스도
+                                #   그 열을 모른다) 전적 카드가 영원히 빈 상태로 남는다. 지금 표준 19열로 짧는다.
+                                headers_row = list(sheet_data_fresh[0]) if sheet_data_fresh else ["게임ID", "날짜", "소환사명", "PUUID", "진영", "포지션", "챔피언", "밴", "결과", "KDA", "매치평가", "패치버전", "점수", "딜량", "아이템", "주룬", "보조룬", "스펠", "지표"]
+                                if not sheet_data_fresh:
+                                    print("[기록] ⚠ 시트 읽기 실패 — 표준 19열로 기록합니다(상세 칸 포함)", flush=True)
 
                                 # 🧩 [v81.90 2026-07-15 사장님 제보] 관전→참가 등으로 밴픽 PUUID맵(lcu_puuid_map)에 없는 실제 플레이어 대비:
                                 #   시트 '과거기록의 소환사명→PUUID' 폴백맵. 같은 LCU형식 PUUID라 안전(Match-V5 Riot PUUID와 형식 달라 못 씀).
@@ -12926,9 +13029,13 @@ def lcu_core_backend_loop():
                                             if kda_val: cells_to_update.append(gspread.Cell(row=row_num, col=kda_c+1, value=kda_val))
 
                                         # 🛒 [v81.70] 최종 아이템 빌드 ("id|id|..." — 웹이 ddragon 아이콘으로 렌더)
+                                        #   [2026-12-02] 값이 없을 때 빈칸으로 '덮어쓰지' 않는다 — EOG가 부분만 읽힌 판에서
+                                        #   시작 때 적어 둔 '기록 대기'나 이미 기록된 상세가 지워져 전적 카드가 비어 보이던 문제.
+                                        #   빈칸은 그대로 두면 Match-V5 백필 스위퍼가 채운다.
                                         if item_c != -1:
                                             _iv = item_map.get(row_puuid) or item_map.get(f"{t_id_num}_{row_cid}")
-                                            cells_to_update.append(gspread.Cell(row=row_num, col=item_c+1, value=_iv if _iv else ""))
+                                            if _iv:
+                                                cells_to_update.append(gspread.Cell(row=row_num, col=item_c+1, value=_iv))
 
                                         # 🔥 웹 AI-Score/딜량 기록 (0·음수도 안전하게 — None만 스킵)
                                         if score_c != -1:
@@ -12951,11 +13058,13 @@ def lcu_core_backend_loop():
                                                 print(f"[포지션정정] {target_gid} {_pold or '(빈칸)'} → {_pv}", flush=True)
 
                                         # 📊 [v82.26] 상세지표 팩 + 픽순서(드래프트만, pk1~10)
+                                        #   [2026-12-02] 아이템과 같은 이유로 빈 값으로 덮어쓰지 않는다(부분 EOG 방어).
                                         if met_c != -1:
                                             _mv = metrics_map.get(row_puuid) or metrics_map.get(f"{t_id_num}_{row_cid}") or ""
                                             _po = frozen_pick_order.get(row_puuid)
                                             if _po: _mv = (_mv + "|" if _mv else "") + f"pk{_po}"
-                                            cells_to_update.append(gspread.Cell(row=row_num, col=met_c+1, value=_mv))
+                                            if _mv:
+                                                cells_to_update.append(gspread.Cell(row=row_num, col=met_c+1, value=_mv))
                                             
                                         eval_str = "평가 없음"
                                         is_mvp = False
