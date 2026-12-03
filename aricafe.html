@@ -111,7 +111,7 @@ img{display:block;max-width:100%}
 @keyframes ariIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .ari.talk{animation:ariTalk .9s var(--ease)}
 @keyframes ariTalk{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-5px) scale(1.012)}100%{transform:translateY(0) scale(1)}}
-.aribub{position:absolute;right:6%;bottom:78%;max-width:56%;background:#1b1f2bee;border:1px solid #3a3f4f;border-radius:12px;padding:7px 10px;font-size:12px;color:#dde3ef;z-index:6;opacity:0;transform:translateY(6px);transition:.24s var(--ease);pointer-events:none}
+.aribub{position:absolute;right:10px;bottom:30%;max-width:58%;background:#1b1f2bee;border:1px solid #3a3f4f;border-radius:12px;padding:7px 10px;font-size:12px;color:#dde3ef;z-index:6;opacity:0;transform:translateY(6px);transition:.24s var(--ease);pointer-events:none}
 .aribub.on{opacity:1;transform:translateY(0)}
 .aribub:after{content:"";position:absolute;right:22px;bottom:-5px;width:8px;height:8px;background:#1b1f2b;border-right:1px solid #3a3f4f;border-bottom:1px solid #3a3f4f;transform:rotate(45deg)}
 
@@ -405,6 +405,20 @@ img{display:block;max-width:100%}
 .arinote b{color:var(--amber);font-size:10px;letter-spacing:.12em;margin-right:8px;white-space:nowrap}
 @media (min-width:900px){ .arinote{display:flex;align-items:flex-start} }
 
+.feverchip{position:absolute;right:10px;bottom:30px;z-index:6;display:flex;align-items:center;gap:4px;font-size:8.5px;letter-spacing:.1em;color:#b08a52;background:#12161fee;border:1px solid #2b3242;border-radius:99px;padding:2px 7px}
+.feverchip i{display:block;width:38px;height:3px;border-radius:99px;background:#2b3242;overflow:hidden}
+.feverchip i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#a87a3c,var(--amber2));transition:width .25s}
+.feverchip.full i b{background:var(--amber2);box-shadow:0 0 8px rgba(246,210,157,.8)}
+.combo{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;font-size:10.5px;color:#ffd9a3;background:#20180fee;border:1px solid #46351e;border-radius:99px;padding:2px 9px;letter-spacing:.02em;animation:comboPop .3s var(--ease)}
+.combo b{font-size:12px;font-weight:800}
+@keyframes comboPop{0%{transform:translateX(-50%) scale(.85)}100%{transform:translateX(-50%) scale(1)}}
+
+.craft.idle{justify-content:center;gap:6px;min-height:300px}
+.craft.idle .step{display:none}
+.craft.idle .spec{justify-content:center}
+.craft.idle .craftMsg{display:block}
+@media (min-width:900px){ .craft.idle{min-height:0} }
+
 </style>
 </head>
 <body>
@@ -447,6 +461,8 @@ img{display:block;max-width:100%}
         </div>
         <div class="aribub" id="ariBub"></div>
         <div class="mental" id="mental">멘탈 <i><b id="mentalFill"></b></i></div>
+        <div class="feverchip" id="feverChip">FEVER <i><b id="feverFill"></b></i></div>
+        <div class="combo hide" id="combo">🔥 <b id="comboN">2</b> 연속</div>
         <button class="cat" id="cat" aria-label="맛장유 쓰다듬기">
           <img src="img/survivors/char_yumi.webp" alt="맛장유">
           <span class="heart">♥</span><span class="tag">맛장유</span><i class="cd" id="catCd"></i>
@@ -847,6 +863,12 @@ img{display:block;max-width:100%}
     $('btnSound').style.opacity = soundOn ? 1 : 0.45;
     $('mentalFill').style.width = clamp(S.mental, 0, 100) + '%';
     $('mental').classList.toggle('low', S.mental < 35);
+    var fg = clamp(S.feverGauge || 0, 0, 100);
+    $('feverFill').style.width = fg + '%';
+    $('feverChip').classList.toggle('full', fg >= 100);
+    var cb = $('combo');
+    cb.classList.toggle('hide', !(S.combo >= 2));
+    if (S.combo >= 2) $('comboN').textContent = S.combo;
   }
 
   function renderBoss() {
@@ -894,6 +916,9 @@ img{display:block;max-width:100%}
     var g = D && D.active;
     $('guest').classList.toggle('hide', !g);
     $('sceneEmpty').classList.toggle('hide', !!g || !D || D.left <= 0);
+    if (D) $('sceneEmpty').innerHTML = D.served > 0
+      ? '<b>다음 손님을 기다리는 중</b>문이 열리면 바로 주문을 받아요'
+      : '<b>오늘의 첫 손님을 기다리는 중</b>문이 열리면 바로 주문을 받아요';
     if (!g) return;
     $('gAv').src = 'img/novel/av_' + g.who.id + '.webp';
     $('gName').textContent = g.who.n + (g.isBoss ? ' · 보스' : '');
@@ -936,6 +961,7 @@ img{display:block;max-width:100%}
     $('step2').className = 'step' + (g && CUR.base && !CUR.timing ? ' on' : (CUR.timing ? ' done' : ''));
     $('step3').className = 'step' + (g && CUR.timing && !CUR.top ? ' on' : '');
 
+    $('craft').classList.toggle('idle', !g);
     if (!g) {
       spec.innerHTML = '<span class="none">아직 주문이 없어요</span>';
       $('v1').textContent = $('v2').textContent = $('v3').textContent = '';
