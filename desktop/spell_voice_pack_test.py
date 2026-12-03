@@ -1,4 +1,4 @@
-"""스펠체크 음성팩 시험 — 아리 보이스(voice_ari/spell) 추가분(v83.98).
+"""스펠체크 음성팩 시험 — 아리 보이스(voice_ari/spell) — Fish Audio 교체분(v83.99).
 squad_analyzer.py 는 Windows 전용 import 가 많아 _spell_say 만 AST 로 떼어 가짜 환경에서 돌린다.
 확인: 설정 'ari'(기본)/'tts'/'pickle'/'dub'(·키 없음) 에 따라 찾는 폴더·확장자 우선순위가 맞는지,
       아리 mp3 가 없거나 재생(MCI)이 실패하면 wav 기본 음성 → 비프음으로 내려가는지,

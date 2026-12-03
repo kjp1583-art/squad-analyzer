@@ -1,24 +1,25 @@
 아리 스펠체크 음성 10종 (포지션 5 × 노플/플온)
-보이스: ElevenLabs "아리 (Ari) KR 15lines" (grisiUtFHJqPiZVY1MtD) — Fish Audio 무료 월 7분 한도 소진으로 대체
-음량: 42종 브리핑 세트와 동일한 활성구간 RMS -21dB
+보이스: Fish Audio "아리 (Ari) KR 15lines" (Fish Audio Plus, v83.99 교체분) — 직전 세트는 ElevenLabs
+음량: 42종 브리핑 세트와 동일한 활성구간 RMS -21dB 목표
+대본: "{포지션} 노플!" / "{포지션} 플래시 온!"
 ======================================================================
-탑_noflash | 1.04초 | 활성RMS -20.6dB · 게인 -7.9dB | 탑_noflash.mp3
-     탑 점멸 없어!
-탑_flashon | 1.36초 | 활성RMS -20.9dB · 게인 -8.4dB | 탑_flashon.mp3
-     탑 점멸 돌았어!
-정글_noflash | 1.36초 | 활성RMS -21.0dB · 게인 -6.3dB | 정글_noflash.mp3
-     정글 점멸 없어!
-정글_flashon | 1.20초 | 활성RMS -21.0dB · 게인 -6.1dB | 정글_flashon.mp3
-     정글 점멸 돌았어!
-미드_noflash | 1.12초 | 활성RMS -20.8dB · 게인 -9.8dB | 미드_noflash.mp3
-     미드 점멸 없어!
+탑_noflash | 0.97초 | 활성RMS -20.9dB · 게인 -10.0dB | 탑_noflash.mp3
+     탑 노플!
+탑_flashon | 1.20초 | 활성RMS -20.8dB · 게인 -9.7dB | 탑_flashon.mp3
+     탑 플래시 온!
+정글_noflash | 1.15초 | 활성RMS -20.9dB · 게인 -10.0dB | 정글_noflash.mp3
+     정글 노플!
+정글_flashon | 1.52초 | 활성RMS -20.8dB · 게인 -9.3dB | 정글_flashon.mp3
+     정글 플래시 온!
+미드_noflash | 1.02초 | 활성RMS -20.3dB · 게인 -10.1dB | 미드_noflash.mp3
+     미드 노플!
 미드_flashon | 1.28초 | 활성RMS -20.5dB · 게인 -10.0dB | 미드_flashon.mp3
-     미드 점멸 돌았어!
-원딜_noflash | 1.41초 | 활성RMS -20.6dB · 게인 -9.7dB | 원딜_noflash.mp3
-     원딜 점멸 없어!
-원딜_flashon | 1.44초 | 활성RMS -20.8dB · 게인 -8.8dB | 원딜_flashon.mp3
-     원딜 점멸 돌았어!
-서폿_noflash | 1.25초 | 활성RMS -20.7dB · 게인 -6.3dB | 서폿_noflash.mp3
-     서폿은 점멸 없어!
-서폿_flashon | 1.20초 | 활성RMS -20.7dB · 게인 -8.1dB | 서폿_flashon.mp3
-     서폿 점멸 돌았어!
+     미드 플래시 온!
+원딜_noflash | 1.10초 | 활성RMS -20.6dB · 게인 -10.0dB | 원딜_noflash.mp3
+     원딜 노플!
+원딜_flashon | 1.38초 | 활성RMS -21.0dB · 게인 -9.6dB | 원딜_flashon.mp3
+     원딜 플래시 온!
+서폿_noflash | 1.10초 | 활성RMS -20.2dB · 게인 -9.9dB | 서폿_noflash.mp3
+     서폿 노플!
+서폿_flashon | 1.28초 | 활성RMS -20.4dB · 게인 -8.2dB | 서폿_flashon.mp3
+     서폿 플래시 온!
