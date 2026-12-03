@@ -34,7 +34,7 @@ def serve():
     handler = functools.partial(Quiet, directory=ROOT)
     httpd = socketserver.TCPServer(('127.0.0.1', 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    return httpd, 'http://127.0.0.1:%d/aricafe.html' % httpd.server_address[1]
+    return httpd, 'http://127.0.0.1:%d/aricafe.html?admin=1' % httpd.server_address[1]   # 🔒 비공개 게임 — 사장님 판정 파라미터로 연다
 
 
 async def start(pg, url):
@@ -76,6 +76,12 @@ async def main():
         pg = await br.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
         errs = await start(pg, URL)
         check('A 부팅 · 타이틀/새로 시작 버튼', await pg.is_visible('#ovTitle') and await pg.is_visible('#btnNew'))
+        # 🔒 비공개: 사장님 판정(?admin=1)이 없는 주소에서는 게임이 뜨지 않고 준비 중 화면만 보인다
+        pg0 = await br.new_page(viewport={'width': 390, 'height': 844})
+        await pg0.goto(URL.replace('?admin=1', '')); await pg0.wait_for_timeout(350)
+        lock = await pg0.evaluate("()=>({gate:getComputedStyle(document.getElementById('gate')).display,title:getComputedStyle(document.getElementById('ovTitle')).display,locked:document.documentElement.classList.contains('locked'),booted:!!window.ARICA})")
+        check('A 비공개 — 일반 주소는 준비 중 화면만 · 게임 부팅 없음', lock['locked'] and lock['gate'] == 'flex' and lock['title'] == 'none' and not lock['booted'], lock)
+        await pg0.close()
         check('A 스크립트 오류 0', not errs, errs[:2])
         await pg.click('#btnNew'); await pg.wait_for_timeout(350)
         boss = await pg.evaluate("()=>({menu:document.getElementById('bMenu').textContent,who:document.getElementById('bWho').textContent,need:document.querySelectorAll('#bNeed .needrow').length,btn:document.getElementById('bStart').textContent})")

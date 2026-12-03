@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """🎮 스쿼드 미니게임 포털 시험 — `python3.13 tests/web_games_test.py`
   A 상단 탭에 「🎮 미니게임」이 있고 옛 「🦐 서바이벌」 탭은 없다 · 머리 링크도 하나로 합쳐졌다
-  B 탭을 누르면 포털이 열린다(#games · 대표 배너 · 게임 카드 7장(아리네 커피숍·흐접새우·스콰드 생존게임·브장신 키우기·브장신 배구·라이어 게임·혈압 레이스 추첨) + 준비 중 칸) · 카드의 플레이 링크가 각 게임 html
-  C 장르 필터(액션 → 흐접새우만, 이야기 → 스콰드 생존게임만, 파티 → 라이어·혈압 레이스 2장, 전체 → 6장) · 대표 배너 점을 누르면 다른 게임으로
+  B 탭을 누르면 포털이 열린다(#games · 대표 배너 · 일반인에게는 게임 카드 6장(흐접새우·스콰드 생존게임·브장신 키우기·브장신 배구·라이어 게임·혈압 레이스 추첨) + 준비 중 칸, 사장님 판정이면 비공개 「아리네 커피숍」 포함 7장) · 카드의 플레이 링크가 각 게임 html
+  C 장르 필터(액션 → 흐접새우만, 이야기 → 스콰드 생존게임만, 파티 → 라이어·혈압 레이스 2장, 전체 → 6장 · 경영 칩은 비공개 게임뿐이라 일반인에게 없음) · 대표 배너 점을 누르면 다른 게임으로
   D 게임 소식에 두 게임의 패치노트가 게임 이름표와 함께 나온다
   E 플레이를 누르면 「마지막으로 한 게임」이 기억되고 다시 열면 「이어서 하기」가 뜬다
   F 폰(360)·PC(1280) 가로 넘침 0 · 콘솔 오류 0"""
@@ -36,6 +36,8 @@ async def scene(pg):
     await pg.click("button.mg-chip:has-text('파티')"); out['f_party'] = await pg.evaluate("()=>[...document.querySelectorAll('.mg-card:not(.soon) .mg-name')].map(e=>e.textContent.trim())")
     await pg.click("button.mg-chip:has-text('육성')"); out['f_raise'] = await pg.evaluate("()=>[...document.querySelectorAll('.mg-card:not(.soon) .mg-name')].map(e=>e.textContent.trim())")
     out['bj_btns'] = await pg.evaluate("()=>[...document.querySelectorAll('.mg-card[data-mg=bj] .mg-act > *')].map(e=>e.textContent.trim())")
+    # 🔒 사장님 판정(localStorage sqadmin)일 때만 비공개 「아리네 커피숍」 카드가 보인다
+    out['owner'] = await pg.evaluate("()=>{mgFilter('all'); const names=()=>[...document.querySelectorAll('.mg-card:not(.soon) .mg-name')].map(e=>e.textContent.trim()); const n=()=>document.querySelectorAll('.mg-card:not(.soon)').length; const had=!!document.querySelector('.mg-card[data-mg=ac]'); const plain=names(); localStorage.setItem('sqadmin','1'); mgPaint(); const own=names(); const acHref=(document.querySelector('.mg-card[data-mg=ac] a.mg-play')||{}).href||''; localStorage.removeItem('sqadmin'); mgPaint(); return {had, plain, own, ac:acHref, back:n()}}")
     await pg.click("button.mg-chip:has-text('전체')"); out['f_all'] = await pg.evaluate("()=>document.querySelectorAll('.mg-card:not(.soon)').length")
     h0 = await pg.evaluate("()=>document.querySelector('.mg-hero-t').textContent")
     await pg.evaluate("()=>document.querySelectorAll('.mg-hero-dots i')[1].click()"); h1 = await pg.evaluate("()=>document.querySelector('.mg-hero-t').textContent")
@@ -56,12 +58,14 @@ async def main():
         ok(any('미니게임' in t for t in o['tabs']) and not any('서바이벌' in t for t in o['tabs']), 'A 탭: 🎮 미니게임 있음 · 옛 서바이벌 탭 없음 %s' % o['tabs'][-4:])
         ok(sum('미니게임' in t for t in o['head']) == 1 and not any('생존게임' in t for t in o['head']), 'A 머리 링크가 하나로 합쳐짐 %s' % o['head'])
         ok(o['hash'] == '#games' and o['hero'], 'B 포털이 열린다(#games · 대표 배너) %s' % o['hash'])
-        ok([c['href'] for c in o['cards']] == ['aricafe.html', 'survivors.html', 'novel.html', 'brjhunt.html', 'brjvolley.html', 'liar.html', 'bpdraw.html'] and o['soon'] == 1, 'B 카드 7장 · 링크 맞음(아리네 커피숍·혈압 레이스 추첨 포함) · 준비 중 칸 1 %s' % o['cards'])
-        ok(o['f_mgmt'] == ['☕ 아리네 커피숍'], 'C 장르 필터 경영 = 아리네 커피숍 %s' % o['f_mgmt'])
-        ok(o['f_act'] == ['🦐 흐접새우 서바이벌'] and o['f_story'] == ['📖 스콰드 생존게임'] and o['f_raise'] == ['🍗 브장신 키우기'] and o['f_sport'] == ['🏐 브장신 배구'] and o['f_party'] == ['🕵 라이어 게임', '🏁 혈압 레이스 추첨'] and o['f_all'] == 7, 'C 장르 필터(파티 = 라이어·혈압 레이스 2장 · 전체 7장) %s %s %s %s %s' % (o['f_act'], o['f_story'], o['f_raise'], o['f_party'], o['f_all']))
+        ok([c['href'] for c in o['cards']] == ['survivors.html', 'novel.html', 'brjhunt.html', 'brjvolley.html', 'liar.html', 'bpdraw.html'] and o['soon'] == 1, 'B 카드 6장 · 링크 맞음(일반인에게 비공개 「아리네 커피숍」 없음) · 준비 중 칸 1 %s' % o['cards'])
+        ok(o['owner']['had'] == False and o['owner']['back'] == 6 and len(o['owner']['plain']) == 6 and ('☕ 아리네 커피숍' not in o['owner']['plain']), 'B 일반인(로그아웃)에게는 아리네 카드가 없고 6장 %s' % (o['owner']['plain'],))
+        ok(len(o['owner']['own']) == 7 and '☕ 아리네 커피숍' in o['owner']['own'] and o['owner']['ac'].endswith('/aricafe.html'), 'B 사장님 판정(sqadmin)이면 비공개 「아리네 커피숍」 포함 7장 %s' % (o['owner']['own'],))
+        ok(o['f_mgmt'] == ['NO_CHIP'], 'C 일반인에게 경영 칩 없음(비공개 게임뿐) %s' % o['f_mgmt'])
+        ok(o['f_act'] == ['🦐 흐접새우 서바이벌'] and o['f_story'] == ['📖 스콰드 생존게임'] and o['f_raise'] == ['🍗 브장신 키우기'] and o['f_sport'] == ['🏐 브장신 배구'] and o['f_party'] == ['🕵 라이어 게임', '🏁 혈압 레이스 추첨'] and o['f_all'] == 6, 'C 장르 필터(파티 = 라이어·혈압 레이스 2장 · 전체 6장) %s %s %s %s %s' % (o['f_act'], o['f_story'], o['f_raise'], o['f_party'], o['f_all']))
         ok(o['bj_btns'] == ['▶ 지금 플레이'], 'B 브장신 카드는 웹 게임(brjhunt.html)이라 「지금 플레이」 버튼 %s' % o['bj_btns'])
         ok(o['hero_changed'], 'C 대표 배너 점으로 게임이 바뀐다')
-        ok('아리네 커피숍' in o['feed'] and '흐접새우 서바이벌' in o['feed'] and '스콰드 생존게임' in o['feed'] and '브장신 키우기' in o['feed'] and '브장신 배구' in o['feed'] and '라이어 게임' in o['feed'] and '혈압 레이스 추첨' in o['feed'], 'D 게임 소식에 일곱 게임이 이름표와 함께 나온다 %s' % o['feed'][:8])
+        ok('아리네 커피숍' not in o['feed'] and '흐접새우 서바이벌' in o['feed'] and '스콰드 생존게임' in o['feed'] and '브장신 키우기' in o['feed'] and '브장신 배구' in o['feed'] and '라이어 게임' in o['feed'] and '혈압 레이스 추첨' in o['feed'], 'D 게임 소식에 여섯 게임이 이름표와 함께 나온다(비공개 게임 소식 없음) %s' % o['feed'][:8])
         ok('sgg_mg_last' not in (o['last'] or '') and '"id":"sv"' in (o['last'] or ''), 'E 마지막으로 한 게임 기억 %s' % o['last'])
         ok('이어서 하기' in o['recent'] and '흐접새우' in o['recent'], 'E 다시 열면 이어서 하기 %s' % o['recent'])
         ok(o['ov']['sw'] <= o['ov']['cw'] + 1, 'F 가로 넘침 없음 %s' % o['ov'])
