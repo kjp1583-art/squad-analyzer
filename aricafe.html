@@ -1063,6 +1063,31 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   .mental i{width:26px}
 }
 
+/* 주문 줄은 어디서든 두 줄 (이름/조건 · 순서 배지) */
+.craft .order,.sd-craft .order{flex-wrap:wrap;row-gap:4px}
+.order .mn{max-width:70%;flex:1 1 auto}
+.order .seq{flex:1 1 100%;justify-content:flex-start;gap:4px}
+.order .cond{margin-left:auto}
+.sd-craft{backdrop-filter:none}
+.sd-ari{height:86%}
+.sd-bossart{height:94%}
+@media (min-width:900px){
+  .sd-stage .sd-ari img{max-width:26vw}
+  .sd-stage .sd-bossart img{max-width:30vw}
+  .order .mn{font-size:14px}
+}
+
+/* '지금 재료' 표시 — transform 대신 그림자/색으로 (합성 레이어 아티팩트 방지) */
+.sb.now{animation:sbNow2 1.1s ease-in-out infinite}
+@keyframes sbNow2{0%,100%{box-shadow:0 0 0 2px rgba(232,161,58,.34)}50%{box-shadow:0 0 0 4px rgba(232,161,58,.55)}}
+
+/* 카드 밖으로 새는 그림/합성 잔상 방지 */
+.craft,.sd-craft{overflow:hidden}
+
+@media (min-width:900px){
+  .order .seq{justify-content:flex-end}
+}
+
 </style>
 </head>
 <body>
@@ -3149,8 +3174,12 @@ var VN = (function () {
     $('sdResult').classList.remove('on');
     renderSdGauge();
     SND.bgm('boss'); SND.voice('showdown');
-    nextSdCup(true);
-    startSdTimer();
+    /* 무대가 화면에 붙은 뒤에 첫 잔을 그린다 — 숨은 상태에서 잡힌 레이아웃 잔상 방지 */
+    void $('sd').offsetHeight;
+    requestAnimationFrame(function () {
+      nextSdCup(true);
+      startSdTimer();
+    });
   }
   function startSdTimer() {
     clearInterval(SD.tm);
