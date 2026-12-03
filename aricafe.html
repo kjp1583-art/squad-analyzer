@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
-<title>아리네 커피숍 — SQUAD.GG 미니게임</title>
-<meta name="description" content="까다로운 클랜원 보스의 입맛을 2주 안에 만족시켜라. 마왕 신림의 잔을 채우면 클리어.">
+<title>두근두근! 아리의 카페 챌린지 — SQUAD.GG 미니게임</title>
+<meta name="description" content="까다로운 클랜원 보스의 입맛을 2주 안에 만족시켜라. 비주얼노벨과 타이쿤이 번갈아 펼쳐지는 아리의 카페 챌린지 — 마왕 신림의 잔을 채우면 클리어.">
 <style>
 /* 아리네 커피숍 — 싱그러운 인게임 UI (2026-12-03 전면 리뉴얼) */
 :root{
@@ -582,6 +582,481 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 .gate-t b{color:#3f8f68}
 .gate-s{margin:16px 0 0;font-size:9.5px;letter-spacing:.18em;color:#b3a892}
 
+/* ══════════════════════════════════════════════════════════════
+   두근두근! 아리의 카페 챌린지 — 2026-12-04 전면 개편 추가분
+   (비주얼노벨 · 재료 콤보 제조 · 맛장유 돌발 · 보스 쇼다운 · 사운드 패널)
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── 타이틀 로고 ───────────────────────────────── */
+.brand b{letter-spacing:-.4px}
+.brand .bt-long{display:inline}
+.brand .bt-short{display:none}
+@media (max-width:760px){.brand .bt-long{display:none}.brand .bt-short{display:inline}}
+.tct .t-1{display:block;font-size:.62em;letter-spacing:-1.2px;color:#4FA87F;margin-bottom:2px}
+.tct .t-2{display:block;font-size:1em}
+.tcnote{margin-top:10px}
+
+/* ── 주문서 · 재료 콤보 제조 ────────────────────── */
+.steps{display:none!important}
+.order{display:flex;align-items:center;gap:7px;min-height:30px;flex-wrap:wrap;row-gap:4px}
+.order .ok{font-size:9.5px;font-weight:800;letter-spacing:.04em;color:#8A5F18;background:#FFF3D2;
+  border:1px solid #EBCB86;border-radius:5px;padding:1px 5px;flex:none}
+.order .mn{font-size:12px;font-weight:800;color:#3E3325;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.order .cond{font-size:9.5px;font-weight:800;color:#8A5F18;background:#FFF4D8;border:1px solid #EBCB86;border-radius:6px;padding:1px 6px}
+.order .none{font-size:11px;color:#A7977E}
+
+/* 주문 순서 배지 */
+.seq{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;overflow:hidden;flex:1;min-width:0}
+.sb{position:relative;width:27px;height:27px;border-radius:8px;flex:none;display:grid;place-items:center;
+  background:#FFF8EA;border:1px solid #E7D8BC;box-shadow:inset 0 1px 0 #fff;transition:.15s var(--ease)}
+.sb img{width:19px;height:19px;object-fit:contain;opacity:.95}
+.sb b{font-size:15px;color:#C4B49A}
+.sb u{position:absolute;left:-1px;top:-5px;font-size:8px;font-weight:800;color:#B9A98D;text-decoration:none;letter-spacing:0}
+.sb.done{background:linear-gradient(180deg,#E9FBF2,#CFF1E2);border-color:#7FCBA8;box-shadow:0 0 0 2px rgba(127,203,168,.25), inset 0 1px 0 #fff}
+.sb.done u{color:#2E7E5F}
+.sb.now{border-color:#E8A13A;background:#FFF6E2;box-shadow:0 0 0 2px rgba(232,161,58,.34);animation:sbNow 1.1s ease-in-out infinite}
+@keyframes sbNow{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.sb .x{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900;color:#E4697A;opacity:0;background:#FDEEF1;border-radius:7px}
+.sb.bad .x{opacity:1}
+.sb.bad{animation:shake .3s;border-color:#E4697A}
+
+/* 재료 칩 트레이 */
+.ingchips{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.ichip{position:relative;min-height:48px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  border:1px solid #E7D8BC;background:linear-gradient(180deg,#FFFDF7,#FFF8EA);color:#5C5142;
+  box-shadow:0 2px 0 rgba(216,189,144,.55), 0 3px 7px rgba(150,120,70,.12), inset 0 1px 0 #fff;
+  transition:transform .09s,box-shadow .12s,border-color .12s,background .12s;touch-action:manipulation}
+.ichip img{width:24px;height:24px;object-fit:contain;filter:drop-shadow(0 1px 1px rgba(120,90,45,.18))}
+.ichip b{font-size:14px;color:#B9A98D}
+.ichip span{font-size:9.5px;font-weight:700;line-height:1;letter-spacing:-.2px}
+.ichip:active{transform:translateY(2px) scale(.97);box-shadow:0 0 0 rgba(0,0,0,0), inset 0 1px 0 #fff}
+.ichip.hit{border-color:#5FB894;background:linear-gradient(180deg,#EAF9F1,#D2F0E2);box-shadow:0 0 0 2px rgba(95,184,148,.26), inset 0 1px 0 #fff}
+.ichip.wrong{border-color:#E4697A;background:#FDEEF1;animation:shake .3s}
+.ichip.hint{animation:hintPulse 1.2s infinite;border-color:#E8A13A}
+.ichip:disabled{opacity:.42;filter:saturate(.55)}
+.ichip .kk{position:absolute;right:3px;top:2px;font-size:8px;font-weight:800;color:#B9A98D}
+
+/* 추출 타이밍 바 */
+.bar{height:30px;border-radius:11px;margin-top:2px;cursor:pointer;touch-action:manipulation}
+.bar .zone{background:linear-gradient(180deg,#9CE7C6,#46B98A)}
+.bar .needle{width:4px;background:linear-gradient(180deg,#7A4A1E,#B4793C);box-shadow:0 0 10px rgba(138,90,43,.7)}
+.bar .tip{font-size:9.5px;right:7px}
+.bar.hot .zone{background:linear-gradient(180deg,#FFE7A6,#F2B24A)}
+.bar .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.bar.miss .flash{animation:barFlash .4s}
+@keyframes barFlash{0%{opacity:.75}100%{opacity:0}}
+.barwrap{position:relative}
+.barhint{display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:#A7977E;margin:-1px 2px 0}
+.barhint b{color:#2E7E5F;font-weight:800}
+.barhint .sp{color:#8A5F18}
+
+/* 진행 표시(제조 단계) */
+.progress{display:flex;gap:3px;align-items:center;justify-content:center}
+.pdot{width:18px;height:4px;border-radius:99px;background:#EFE1C6;transition:.2s}
+.pdot.on{background:linear-gradient(90deg,#8FD3B6,#4FA87F)}
+.pdot.now{background:#E8A13A;width:26px}
+
+/* ── 떠오르는 숫자/문구 ────────────────────────── */
+.floaties{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden}
+.pop{position:absolute;left:0;top:0;font-weight:900;font-size:15px;color:#FFF8E6;text-shadow:0 2px 6px rgba(90,50,10,.45);
+  animation:popUp 1s var(--ease) forwards;white-space:nowrap}
+.pop.gold{color:#FFE49B}
+.pop.perfect{color:#B9FFDF;font-size:17px}
+.pop.bad{color:#FFC7D1}
+.pop.small{font-size:12px}
+@keyframes popUp{0%{opacity:0;transform:translate(-50%,4px) scale(.7)}
+  22%{opacity:1;transform:translate(-50%,-10px) scale(1.06)}
+  100%{opacity:0;transform:translate(-50%,-52px) scale(1)}}
+
+/* ── 콤보 · 피버 ───────────────────────────────── */
+.combo{font-size:12px;padding:4px 13px;z-index:9;display:none}
+.combo.on{display:block}
+.combo.t2{color:#fff;background:linear-gradient(180deg,#8FD3B6,#3FA97A);border-color:#3C8A66;box-shadow:0 6px 16px rgba(60,140,105,.35)}
+.combo.t3{color:#6B3E06;background:linear-gradient(180deg,#FFD98F,#F0A93C);border-color:#D89230}
+.combo b{font-size:16px}
+.feverband{position:absolute;left:0;right:0;top:0;height:3px;z-index:13;pointer-events:none;
+  background:linear-gradient(90deg,#F0B95E,#FFF1C9,#F0B95E);opacity:0;transition:opacity .3s}
+.scene.fever .feverband{opacity:1;animation:feverSlide 1.4s linear infinite}
+@keyframes feverSlide{0%{background-position:0 0}100%{background-position:120px 0}}
+.scene.fever .stage .bg,.stage.fever .bg{filter:saturate(1.12) brightness(1.03)}
+.scene.rush .sunrays{background:
+    radial-gradient(38% 46% at 12% 6%, rgba(255,214,150,.62), rgba(255,214,150,0) 70%),
+    radial-gradient(60% 60% at 88% 0%, rgba(255,190,170,.30), rgba(255,190,170,0) 70%)}
+.fevertime{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;pointer-events:none;
+  font-size:44px;font-weight:900;color:#FFF3D2;text-shadow:0 0 26px rgba(232,161,58,.9),0 4px 10px rgba(90,50,10,.4);
+  opacity:0;letter-spacing:-1px}
+.fevertime.on{animation:feverPop 1.15s var(--ease)}
+@keyframes feverPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-6deg)}
+  30%{opacity:1;transform:translate(-50%,-50%) scale(1.1) rotate(2deg)}
+  70%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.05)}}
+
+/* 카운터에 드러누운 맛장유 */
+.catblock{position:absolute;inset:0;z-index:11;display:none;align-items:flex-end;justify-content:center;
+  background:linear-gradient(180deg,rgba(255,250,236,0) 30%,rgba(255,246,225,.55) 100%);cursor:pointer}
+.catblock.on{display:flex;animation:ovIn .2s var(--ease)}
+.catblock img{width:min(72%,330px);max-height:78%;object-fit:contain;filter:drop-shadow(0 10px 22px rgba(80,55,20,.35));
+  animation:catFlat 2.4s ease-in-out infinite}
+@keyframes catFlat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(1deg)}}
+.catblock .cb-tip{position:absolute;left:50%;top:8%;transform:translateX(-50%);white-space:nowrap;
+  font-size:11.5px;font-weight:800;color:#5C4526;background:#FFF6E2;border:1px solid #E2CDA4;border-radius:99px;
+  padding:4px 12px;box-shadow:0 6px 16px rgba(90,60,25,.22)}
+.catblock .cb-tip b{color:#C9485E}
+
+/* ── 사운드 패널 ───────────────────────────────── */
+.sndpanel{position:absolute;right:12px;top:64px;z-index:96;width:min(232px,72vw);display:none;
+  background:linear-gradient(180deg,#FFFDF6,#FBF2DE);border:1px solid #E6D3AF;border-radius:16px;
+  padding:11px 13px 12px;box-shadow:0 18px 34px rgba(60,40,15,.26), inset 0 1px 0 #fff}
+.sndpanel.on{display:block;animation:ovIn .18s var(--ease)}
+.sndpanel h4{margin:0 0 8px;font-size:11px;font-weight:800;color:#8A7860;letter-spacing:.06em}
+.sndrow{display:grid;grid-template-columns:44px 1fr 30px;gap:7px;align-items:center;margin-bottom:7px;font-size:10.5px;color:#6B5A40;font-weight:700}
+.sndrow input[type=range]{width:100%;height:20px;accent-color:#4FA87F}
+.sndrow b{text-align:right;font-variant-numeric:tabular-nums;color:#2E7E5F;font-size:10px}
+.sndmute{width:100%;height:34px;border-radius:10px;font-size:11.5px;font-weight:800;color:#6B4A12;
+  background:linear-gradient(180deg,#FFE9B8,#F8D287);border:1px solid #E2BE74;box-shadow:0 2px 0 #D9AE5F}
+.sndmute.off{color:#fff;background:linear-gradient(180deg,#E4697A,#C9485E);border-color:#B03A4E;box-shadow:0 2px 0 #9E3044}
+
+/* ── 비주얼 노벨 ───────────────────────────────── */
+.vn{position:absolute;inset:0;z-index:70;display:none;overflow:hidden;
+  background:#F3E7CE;user-select:none;-webkit-user-select:none}
+.vn.on{display:block}
+.vn-bg{position:absolute;inset:0;background:center/cover no-repeat;transform:scale(1.02);
+  animation:vnPan 26s ease-in-out infinite alternate;filter:saturate(1.03)}
+@keyframes vnPan{0%{transform:scale(1.02) translate(0,0)}100%{transform:scale(1.09) translate(-1.2%,-1%)}}
+.vn-bg:after{content:"";position:absolute;inset:0;
+  background:radial-gradient(120% 90% at 50% 30%,transparent 42%,rgba(70,50,20,.22) 100%)}
+.vn-chars{position:absolute;left:0;right:0;top:0;bottom:31%;display:flex;align-items:flex-end;justify-content:center;
+  gap:2%;padding:0 2% 0;pointer-events:none}
+.vch{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center;
+  transition:filter .35s,opacity .35s,transform .35s;filter:brightness(.62) saturate(.9);opacity:.86}
+.vch.on{filter:none;opacity:1}
+.vch img{height:100%;width:auto;max-width:none;object-fit:contain;object-position:bottom;
+  filter:drop-shadow(0 14px 22px rgba(80,55,20,.30))}
+.vch.cat{height:46%}
+.vch.normal{align-items:flex-end}
+.vch.enter{animation:vchIn .4s var(--ease)}
+@keyframes vchIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.vch.talk img{animation:vchTalk .7s var(--ease)}
+@keyframes vchTalk{0%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+.vch.hide{display:none}
+
+.vn-top{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;align-items:center;gap:7px;
+  padding:max(9px,env(safe-area-inset-top)) 11px 0;pointer-events:none}
+.vn-top>*{pointer-events:auto}
+.vn-chap{font-size:9.5px;font-weight:800;letter-spacing:.14em;color:#2E7E5F;background:rgba(255,253,246,.92);
+  border:1px solid rgba(120,190,160,.6);border-radius:99px;padding:3px 10px;box-shadow:0 4px 10px rgba(60,100,80,.16)}
+.vn-tools{margin-left:auto;display:flex;gap:5px}
+.vn-tool{height:28px;padding:0 9px;border-radius:9px;font-size:10.5px;font-weight:800;color:#6B5A40;
+  background:rgba(255,252,243,.94);border:1px solid #E2CDA4;box-shadow:0 2px 0 rgba(216,189,144,.7)}
+.vn-tool.on{color:#fff;background:linear-gradient(180deg,#8FD3B6,#4FA87F);border-color:#3C8A66;box-shadow:0 2px 0 #3C8A66}
+.vn-tool:active{transform:translateY(1px)}
+
+.vn-box{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:0 9px calc(8px + env(safe-area-inset-bottom))}
+.vn-plate{position:relative;display:inline-flex;align-items:center;gap:6px;margin:0 0 -1px 12px;z-index:2;
+  height:27px;padding:0 14px;border-radius:10px 10px 0 0;
+  background:linear-gradient(180deg,#FFFDF6,#F7EAD0);border:1px solid #E2CDA4;border-bottom:0;
+  font-size:12px;font-weight:800;color:#3E3325;box-shadow:0 -2px 8px rgba(120,90,45,.10)}
+.vn-plate:empty{visibility:hidden}
+.vn-plate .pf{width:17px;height:17px;border-radius:50%;object-fit:cover;object-position:50% 15%;border:1px solid #fff}
+.vn-text{position:relative;min-height:104px;padding:13px 15px 22px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(255,253,246,.985),rgba(255,248,233,.97));
+  border:1px solid #E2CDA4;box-shadow:0 12px 30px rgba(70,50,20,.30), inset 0 1px 0 #fff;
+  font-size:14.5px;line-height:1.72;color:#3E3325;letter-spacing:-.1px;word-break:keep-all;overflow-wrap:anywhere;
+  cursor:pointer;max-height:36vh;overflow:auto}
+.vn-text .tt{white-space:pre-wrap}
+.vn-text .cursor{display:inline-block;width:7px;height:14px;background:#4FA87F;border-radius:1px;
+  vertical-align:-2px;margin-left:1px;animation:curBlink .8s steps(2) infinite}
+@keyframes curBlink{0%,100%{opacity:1}50%{opacity:0}}
+.vn-next{position:absolute;right:12px;bottom:6px;font-size:11px;font-weight:800;color:#4FA87F;opacity:0;transition:opacity .2s}
+.vn-next.on{opacity:1;animation:nextBob 1.1s ease-in-out infinite}
+@keyframes nextBob{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+.vn-ctl{display:flex;gap:5px;margin-top:6px;justify-content:flex-end}
+.vn-ctl .vn-tool{height:30px;font-size:10.5px}
+.vn-skipall{position:absolute;right:9px;bottom:calc(100% + 6px);font-size:10px;color:#6B5A40;
+  background:rgba(255,252,243,.9);border:1px solid #E2CDA4;border-radius:99px;padding:2px 9px}
+
+.vn-log{position:absolute;inset:0;z-index:6;display:none;background:rgba(46,36,22,.55);backdrop-filter:blur(3px);padding:10px}
+.vn-log.on{display:flex;align-items:flex-end}
+.vn-logbox{width:100%;max-height:86%;overflow:auto;background:linear-gradient(180deg,#FFFDF6,#FBF2DE);
+  border:1px solid #E6D3AF;border-radius:18px;padding:12px 14px 14px;box-shadow:0 -10px 30px rgba(40,26,10,.3)}
+.vn-logbox h4{position:sticky;top:-12px;background:linear-gradient(180deg,#FFFDF6,#FDF6E6);margin:0 -14px 8px;padding:8px 14px;
+  font-size:12px;color:#3E3325;display:flex;align-items:center;gap:8px}
+.vn-logbox h4 .x{margin-left:auto;width:28px;height:28px;border-radius:9px;background:#FFF8E8;border:1px solid #E2CDA4;color:#7A6446}
+.logline{margin-bottom:9px;font-size:12px;line-height:1.6;color:#6B5A40}
+.logline b{display:block;font-size:10.5px;color:#2E7E5F;font-weight:800;margin-bottom:1px}
+.logline.narr{color:#8A7860;font-style:italic}
+
+/* 나레이션 무대 */
+.vn-narr{position:absolute;left:0;right:0;top:26%;text-align:center;z-index:2;pointer-events:none;padding:0 8%}
+.vn-narr span{display:inline-block;font-size:13px;font-weight:800;color:#5C4526;letter-spacing:.1em;
+  background:rgba(255,252,243,.86);border:1px solid rgba(226,205,168,.9);border-radius:99px;padding:4px 14px;
+  box-shadow:0 6px 18px rgba(80,55,20,.18)}
+
+/* 선택지 */
+.vn-choice{position:absolute;left:0;right:0;bottom:calc(34% + 8px);z-index:5;display:none;flex-direction:column;gap:7px;padding:0 16px;align-items:center}
+.vn-choice.on{display:flex}
+.vn-choice button{width:min(340px,100%);min-height:44px;border-radius:12px;font-size:12.5px;font-weight:800;color:#3E3325;
+  background:rgba(255,253,246,.97);border:1px solid #E2CDA4;box-shadow:0 6px 16px rgba(80,55,20,.2), inset 0 1px 0 #fff}
+.vn-choice button:active{transform:translateY(1px)}
+.vn-choice button.hi{background:linear-gradient(180deg,#EAF9F1,#D2F0E2);border-color:#75C7A4;color:#1F6B50}
+
+/* ── 보스 쇼다운 ───────────────────────────────── */
+.sd{position:absolute;inset:0;z-index:74;display:none;flex-direction:column;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(255,246,228,.97),rgba(246,232,206,.99)),url(img/aricafe/bg_vn_stage.webp) center/cover no-repeat}
+.sd.on{display:flex}
+.sd-top{flex:none;display:flex;align-items:center;gap:9px;padding:max(9px,env(safe-area-inset-top)) 12px 0}
+.sd-boss{display:flex;align-items:center;gap:8px;min-width:0}
+.sd-boss img{width:42px;height:52px;object-fit:contain;object-position:bottom;filter:drop-shadow(0 4px 8px rgba(80,50,20,.3))}
+.sd-boss .nm{font-size:11px;color:#8A7860;font-weight:700}
+.sd-boss .mn{font-size:13px;color:#3E3325;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-timer{margin-left:auto;font-size:19px;font-weight:900;color:#C9485E;font-variant-numeric:tabular-nums;
+  background:rgba(255,253,246,.94);border:1px solid #F2CEDA;border-radius:12px;padding:2px 11px;box-shadow:0 4px 10px rgba(160,60,80,.16)}
+.sd-gauge{flex:none;margin:8px 12px 0;background:rgba(255,253,246,.94);border:1px solid #E6D3AF;border-radius:12px;padding:7px 10px 8px}
+.sd-gauge .gh{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;color:#8A7860;margin-bottom:5px}
+.sd-gauge .gh b{margin-left:auto;color:#C08B2E;font-size:12px}
+.sd-bar{height:11px;border-radius:99px;background:#EFE1C6;overflow:hidden;position:relative;box-shadow:inset 0 1px 3px rgba(140,105,55,.24)}
+.sd-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#F3C489,#E8A13A);transition:width .5s var(--ease)}
+.sd-bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#8A5A2B;opacity:.5;left:70%}
+.sd-cups{display:flex;gap:5px;margin-top:6px}
+.sd-cup{flex:1;height:20px;border-radius:7px;display:grid;place-items:center;font-size:9.5px;font-weight:800;
+  background:#FFF8EA;border:1px dashed #DFCBA4;color:#B9A98D}
+.sd-cup.S{background:linear-gradient(180deg,#FFE9A8,#F3CB63);border:1px solid #D8A93C;color:#6B4A12}
+.sd-cup.A{background:linear-gradient(180deg,#EAF9F1,#CFF1E2);border:1px solid #7FCBA8;color:#2E7E5F}
+.sd-cup.B{background:#FFF6E2;border:1px solid #E8C58C;color:#8A5F18}
+.sd-cup.C{background:#FDEEF1;border:1px solid #F2CEDA;color:#B03A4E}
+.sd-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:6px 12px}
+.sd-bossline{font-size:12px;color:#5C4526;text-align:center;line-height:1.5;min-height:19px}
+.sd-bossline b{color:#B03A4E}
+.sd-craft{background:linear-gradient(180deg,#FFFDF6,#FDF3DF);border:1px solid #E5D2AE;border-radius:14px;padding:8px 10px 10px;
+  box-shadow:0 10px 24px rgba(90,60,20,.18), inset 0 1px 0 #fff;display:flex;flex-direction:column;gap:6px}
+.sd-foot{flex:none;padding:0 12px calc(9px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.sd-note{font-size:10px;color:#8A7860;text-align:center;line-height:1.5}
+.sd-note b{color:#2E7E5F}
+.sd-result{position:absolute;inset:0;z-index:3;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(60,44,24,.45);backdrop-filter:blur(4px)}
+.sd-result.on{display:flex}
+
+/* ── 보스 등장 카드(새 연출) ────────────────────── */
+.bosshead img{width:88px;height:118px}
+#ovBoss .ovc{background:linear-gradient(180deg,#FFFDF6,#FBF2DE)}
+#ovBoss .kicker{color:#C08B2E}
+
+/* ── 좁은 화면 보정 ───────────────────────────── */
+@media (max-width:899px){
+  .ingchips{grid-template-columns:repeat(6,1fr);gap:4px}
+  .ichip{min-height:46px}
+  .ichip img{width:22px;height:22px}
+  .ichip span{font-size:9px}
+  .order .mn{max-width:52%}
+  .vn-chars{bottom:34%}
+  .vn-text{font-size:14px;min-height:96px}
+}
+@media (max-height:760px){
+  .vn-chars{bottom:36%}
+  .vn-text{min-height:84px;font-size:13.5px;padding:10px 12px 20px;line-height:1.6}
+  .vn-plate{height:24px;font-size:11px}
+  .vn-ctl .vn-tool{height:26px;font-size:9.5px}
+  .ichip{min-height:40px;border-radius:10px}
+  .ichip img{width:19px;height:19px}
+  .ichip span{font-size:8.5px}
+  .bar{height:26px}
+  .order{min-height:24px}
+  .sb{width:24px;height:24px;border-radius:7px}
+  .sb img{width:16px;height:16px}
+  .catblock img{max-height:70%}
+  .sd-boss img{width:34px;height:42px}
+  .sd-timer{font-size:16px}
+  .sd-gauge{padding:5px 8px 6px;margin-top:5px}
+  .sd-cup{height:17px;font-size:9px}
+}
+@media (max-height:660px){
+  .vn-text{min-height:74px;font-size:12.5px;line-height:1.55;padding:9px 11px 18px}
+  .vn-chars{bottom:38%}
+  .vn-tools .vn-tool{padding:0 7px;font-size:9.5px;height:25px}
+  .ichip{min-height:36px}
+  .ichip span{display:none}
+  .ichip img{width:21px;height:21px}
+  .bar{height:23px}
+  .catblock .cb-tip{font-size:10px;padding:3px 9px}
+}
+@media (min-width:900px){
+  .vn-chars{bottom:28%;gap:3%}
+  .vn-text{font-size:16.5px;min-height:126px;padding:16px 20px 26px;max-height:38vh}
+  .vn-plate{height:31px;font-size:13.5px;margin-left:18px}
+  .vn-box{padding:0 18px 14px}
+  .vn-ctl{margin-top:8px}
+  .vn-ctl .vn-tool{height:34px;font-size:12px;padding:0 13px}
+  .vn-top{padding:14px 18px 0}
+  .vn-chap{font-size:10.5px;padding:4px 13px}
+  .vh-tool{font-size:12px}
+  .ingchips{gap:8px}
+  .ichip{min-height:58px}
+  .ichip img{width:28px;height:28px}
+  .ichip span{font-size:10.5px}
+  .bar{height:34px}
+  .sb{width:31px;height:31px}
+  .sb img{width:22px;height:22px}
+  .order .mn{font-size:13.5px}
+  .sd-top{padding:12px 22px 0}
+  .sd-gauge{margin:10px 22px 0}
+  .sd-body{padding:8px 22px;max-width:900px;margin:0 auto;width:100%}
+  .sd-foot{padding:0 22px 14px;justify-content:center}
+  .sndpanel{top:72px;right:22px}
+  .cat{right:34%}
+  .floaties{z-index:9}
+  .combo{font-size:13px}
+  .fevertime{font-size:62px}
+}
+
+/* 제목 카드 글자 흐름 */
+.tcd{word-break:keep-all;overflow-wrap:break-word}
+.tcnote{word-break:keep-all}
+.gate-card h1{word-break:keep-all;font-size:20px}
+
+/* ══════════════════════════════════════════════
+   2차 폴리시 — 아바타·주문줄·토스트·VN 스탠딩·쇼다운 무대
+   ══════════════════════════════════════════════ */
+
+/* 아바타: 보스는 새 일러스트 얼굴, 일반 클랜원은 파스텔 이니셜 */
+.guest .av, .bossbar .bav, .bcav{display:block;overflow:hidden;position:relative;flex:none}
+.guest .av{width:56px;height:56px;border-radius:15px;border:2px solid #fff;background:#FBF1DC;box-shadow:0 6px 14px rgba(110,80,40,.22)}
+.guest .av img, .bossbar .bav img, .bcav img{width:100%;height:100%;object-fit:cover;object-position:50% 6%;transform:scale(1.9);transform-origin:50% 12%}
+.bossbar .bav{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 5px rgba(120,80,30,.25);background:#FBF1DC}
+.bcav{width:38px;height:38px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 5px rgba(120,80,30,.25);background:#FBF1DC}
+.guest .av .avini, .qchip .avini{display:grid;place-items:center;width:100%;height:100%;
+  background:linear-gradient(170deg,hsl(var(--h,150) 62% 92%),hsl(var(--h,150) 48% 80%));
+  color:hsl(var(--h,150) 42% 34%);font-weight:900;font-size:19px;letter-spacing:-.5px;text-shadow:0 1px 0 #fff}
+.qchip .qav{width:20px;height:20px;border-radius:50%;overflow:hidden;flex:none;border:1px solid #fff;background:#FBF1DC;display:block}
+.qchip .qav img{width:100%;height:100%;object-fit:cover;object-position:50% 6%;transform:scale(1.9);transform-origin:50% 12%}
+.qchip .qav .avini{font-size:10px}
+
+/* 주문 줄 — 이름은 줄고, 순서 배지는 절대 잘리지 않게 */
+.craft .order{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
+.order .mn{flex:0 1 auto;max-width:42%;min-width:0}
+.order .seq{flex:1 1 auto;min-width:0;justify-content:flex-end}
+.order .cond{flex:none}
+.sb{width:30px;height:30px}
+.sb img{width:21px;height:21px}
+
+/* 재료 칩: 폭 상한을 두고 가운데 */
+.ingchips{max-width:640px;margin:0 auto;width:100%}
+.ichip{min-height:52px}
+.ichip span{font-size:10px}
+
+/* 토스트는 상단(보스바 아래)으로 */
+#toast{bottom:auto;top:118px;left:50%;max-width:90%}
+.bub,.guest .bub{word-break:keep-all;overflow-wrap:anywhere}
+
+/* 추출 바 — 시작 전엔 구간/바늘 감춤 */
+.bar.idle .zone{opacity:0}
+.bar.idle .flash{opacity:0}
+
+/* VN 스탠딩: 아래를 대사창 뒤로 넣어 발이 떠 보이지 않게 */
+.vn-chars{top:0;bottom:0;align-items:flex-end;padding-top:2%}
+.vch{height:96%}
+.vch img{height:100%;width:auto;max-width:50vw;object-fit:contain;object-position:bottom}
+.vch.cat{height:52%}
+
+/* 쇼다운 무대 */
+.sd{background:
+    linear-gradient(180deg,rgba(28,20,10,.55),rgba(20,14,8,.35) 40%,rgba(20,14,8,.62)),
+    url(img/aricafe/bg_vn_stage.webp) center/cover no-repeat}
+.sd-body{justify-content:flex-start;gap:4px;padding:4px 12px 2px}
+.sd-stage{position:relative;flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;gap:4%}
+.sd-stage .sd-ari img,.sd-stage .sd-bossart img{height:100%;width:auto;max-width:44vw;object-fit:contain;object-position:bottom;
+  filter:drop-shadow(0 10px 18px rgba(30,20,10,.45))}
+.sd-ari{height:74%;display:flex;align-items:flex-end;justify-content:flex-end;flex:1}
+.sd-bossart{height:100%;display:flex;align-items:flex-end;justify-content:flex-start;flex:1}
+.sd-bossline{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:11.5px;color:#FFF6E2;
+  text-shadow:0 2px 6px rgba(20,12,4,.7);font-weight:700}
+.sd-top{background:linear-gradient(180deg,rgba(255,253,246,.96),rgba(255,246,229,.9));border-bottom:1px solid #E6D3AF;
+  padding-bottom:6px;margin:0;padding-left:12px;padding-right:12px;padding-top:max(9px,env(safe-area-inset-top))}
+.sd-gauge{background:rgba(255,253,246,.95)}
+.sd-note{color:#FFF3DD;text-shadow:0 1px 3px rgba(20,12,4,.6)}
+.sd-note b{color:#B9FFDF}
+.sd-craft{backdrop-filter:blur(2px)}
+@media (min-width:900px){
+  .sd-stage .sd-ari img{max-width:30vw}
+  .sd-stage .sd-bossart img{max-width:34vw}
+  .sd-body{max-width:900px;margin:0 auto}
+  .sd-bossline{font-size:13px}
+  .vn-chars .vch img{max-width:34vw}
+}
+
+/* VN 스탠딩 하단 — 버튼 줄 위에서 끝나 발이 떠 보이지 않게 */
+.vn-chars{bottom:54px}
+.vch{height:97%}
+@media (max-height:760px){.vn-chars{bottom:50px}}
+@media (min-width:900px){.vn-chars{bottom:64px}}
+
+/* 토스트는 무대 가운데 위쪽으로 */
+#toast{top:31%;bottom:auto}
+.catblock img{width:min(64%,300px);max-height:72%}
+
+/* 좁은 화면: 주문 순서 배지는 아랫줄로 */
+@media (max-width:620px){
+  .craft .order{flex-wrap:wrap;row-gap:4px}
+  .order .mn{max-width:60%}
+  .order .seq{flex:1 1 100%;justify-content:flex-start;gap:4px}
+  .order .cond{margin-left:auto}
+  .sb{width:28px;height:28px}
+  .ichip{min-height:50px}
+}
+
+/* 얼굴 아바타는 크롭본 그대로 */
+.guest .av img,.bossbar .bav img,.bcav img,.qchip .qav img{transform:none;object-fit:cover;object-position:50% 50%}
+
+/* 쇼다운: 보스 대사를 제작 카드 위로 */
+.sd-stage{padding-bottom:24px}
+.sd-bossline{bottom:2px;font-size:12px;background:linear-gradient(90deg,transparent,rgba(20,14,8,.55),transparent);padding:3px 8px;border-radius:8px}
+
+/* 보스 카드 얼굴 */
+.bosshead img{width:88px;height:88px;border-radius:20px;object-fit:cover;object-position:50% 42%;
+  border:2px solid #fff;box-shadow:0 8px 18px rgba(90,60,25,.28);align-self:center}
+@media (min-width:900px){.bosshead img{width:104px;height:104px}}
+
+/* VN 다듬기 */
+.vn-skipall{display:none!important}
+@media (max-width:620px){.vn-top .vn-tools{display:none}}
+.vn-box{max-width:1180px;margin:0 auto}
+.vn-text{max-height:34vh}
+@media (min-width:900px){.vn-text{min-height:112px}}
+
+/* 토스트는 오버레이 아래로 */
+#toast{z-index:78}
+/* 결산 5칸: 마지막 칸은 한 줄 차지 */
+.statgrid .statbox:last-child:nth-child(odd){grid-column:1/-1}
+
+/* 스탠딩 말할 때 흔들림 — 큰 알파 이미지 합성 타일 아티팩트 방지: 컨테이너만 움직인다 */
+.vch.talk img{animation:none!important}
+.vch.talk{animation:vchTalkBox .7s var(--ease)}
+@keyframes vchTalkBox{0%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+.vch img{transform:translateZ(0);backface-visibility:hidden}
+
+/* 주문 순서 배지 — 한눈에 */
+.seq{gap:3px}
+.sb{width:34px;height:34px;border-radius:10px}
+.sb img{width:24px;height:24px}
+.sb u{top:-6px;left:-2px;width:13px;height:13px;border-radius:50%;background:#EFE1C6;color:#8A7860;
+  display:grid;place-items:center;font-size:8px;font-weight:800;line-height:1}
+.sb.done u{background:#4FA87F;color:#fff}
+.sb.now u{background:#E8A13A;color:#fff}
+.sb.now{box-shadow:0 0 0 2px rgba(232,161,58,.45), 0 3px 8px rgba(160,110,30,.28)}
+.sb .arr,.seq .arr{font-size:12px;color:#C9B79A;font-style:normal;margin:0 1px;font-weight:800}
+.sndrow{grid-template-columns:52px 1fr 28px}
+@media (max-width:620px){.sb{width:32px;height:32px}.sb img{width:22px;height:22px}}
+
+/* 아주 작은 화면에서도 재료 이름은 보이게 */
+@media (max-height:660px){
+  .ichip{min-height:42px}
+  .ichip span{display:block;font-size:8px}
+  .ichip img{width:18px;height:18px}
+  .sb{width:30px;height:30px}
+  .sb img{width:20px;height:20px}
+  .order .mn{font-size:11.5px}
+}
+.seq{overflow:visible}
+.sb u{top:-5px}
+
 </style>
 </head>
 <body>
@@ -589,7 +1064,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   <div class="gate-card">
     <div class="gate-ic">☕</div>
     <p class="gate-k">ARINE COFFEE</p>
-    <h1>아리네 커피숍</h1>
+    <h1 id="gateTitle">두근두근! 아리의 카페 챌린지</h1>
     <p class="gate-t">지금은 <b>사장님만</b> 들어올 수 있어요.<br>다듬어서 곧 클랜원에게 공개할게요.</p>
     <p class="gate-s">SQUAD.GG 미니게임</p>
   </div>
@@ -616,20 +1091,29 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   <div class="stage scene" id="scene">
     <div class="bg" aria-hidden="true"></div>
     <div class="sunrays" aria-hidden="true"></div>
+    <div class="feverband" aria-hidden="true"></div>
 
     <header class="hud">
-      <div class="brand"><span class="lg">☕</span><b>아리네 커피숍</b></div>
+      <div class="brand"><span class="lg">☕</span><b><span class="bt-long" id="brandLong">두근두근! 아리의 카페 챌린지</span><span class="bt-short" id="brandShort">아리의 카페</span></b></div>
       <div class="hudmid"><span id="hudCh">1장</span><i></i><span id="hudDay" class="num">1일차</span><i></i><span id="hudClock" class="num">09:00</span></div>
       <div class="hudright">
         <span class="gold num" id="hudGold">0</span>
         <span class="stars num" id="hudStars">4.0★</span>
-        <button class="iconbtn" id="btnSound" aria-label="소리">♪</button>
+        <button class="iconbtn" id="btnSound" aria-label="소리 설정">♪</button>
         <button class="iconbtn" id="btnPause" aria-label="일시정지">❚❚</button>
       </div>
     </header>
 
+    <div class="sndpanel" id="sndPanel">
+      <h4>소리 설정</h4>
+      <label class="sndrow">배경음<input type="range" id="volBgm" min="0" max="100" value="55"><b id="volBgmV">55</b></label>
+      <label class="sndrow">효과음<input type="range" id="volSfx" min="0" max="100" value="70"><b id="volSfxV">70</b></label>
+      <label class="sndrow">목소리<input type="range" id="volVo" min="0" max="100" value="90"><b id="volVoV">90</b></label>
+      <button class="sndmute" id="btnMute">전체 음소거</button>
+    </div>
+
     <div class="bossbar" id="bossBar">
-      <img class="bav" id="bossAv" src="img/novel/av_ugeoji.webp" alt="">
+      <span class="bav" id="bossAv"></span>
       <div class="bt"><div class="bmenu" id="bossMenu">궁극의 카페라떼</div><div class="bsub" id="bossSub">듀우쿠키의 입맛 · 2주 안에</div></div>
       <div class="prog"><i id="bossProg"></i></div>
       <span class="dday num" id="bossD">D-14</span>
@@ -637,16 +1121,16 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 
     <div class="playfield">
       <div class="bosscard" id="bossCard">
-        <div class="bc-h"><img id="bcAv" src="img/novel/av_ugeoji.webp" alt=""><div class="bc-t"><div class="bc-menu" id="bcMenu">궁극의 카페라떼</div><div class="bc-sub" id="bcSub">듀우쿠키의 입맛</div></div><span class="bc-d num" id="bcD">D-14</span></div>
+        <div class="bc-h"><span class="bcav" id="bcAv"></span><div class="bc-t"><div class="bc-menu" id="bcMenu">궁극의 카페라떼</div><div class="bc-sub" id="bcSub">듀우쿠키의 입맛</div></div><span class="bc-d num" id="bcD">D-14</span></div>
         <div id="bcNeed"></div>
-        <div class="bc-foot" id="bcHint">요구 스펙을 채우면 마감 때 시식할 수 있어요</div>
+        <div class="bc-foot" id="bcHint">보스 시식은 14일차에!</div>
       </div>
 
       <div class="sceneEmpty" id="sceneEmpty"><b>오늘의 첫 손님을 기다리는 중</b>문이 열리면 바로 주문을 받아요</div>
 
       <div class="guest hide" id="guest">
         <div class="avwrap">
-          <img class="av" id="gAv" src="img/novel/av_yumi.webp" alt="">
+          <span class="av" id="gAv"></span>
           <div class="pat" id="gPat"><i id="gPatFill"></i></div>
         </div>
         <div class="say">
@@ -657,42 +1141,32 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 
       <div class="ariwrap">
         <div class="aribub" id="ariBub"></div>
-        <img class="ari" id="ariImg" src="img/novel/ch_arin.webp" alt="아리">
+        <img class="ari" id="ariImg" src="img/aricafe/vn_ari.webp" alt="아리">
       </div>
 
       <button class="cat" id="cat" aria-label="맛장유 쓰다듬기">
-        <img src="img/survivors/char_yumi.webp" alt="맛장유">
+        <img src="img/aricafe/vn_cat.webp" alt="맛장유">
         <span class="heart">♥</span><span class="tag">맛장유</span><i class="cd" id="catCd"></i>
       </button>
 
       <div class="mental" id="mental">멘탈 <i><b id="mentalFill"></b></i></div>
       <div class="feverchip" id="feverChip">FEVER <i><b id="feverFill"></b></i></div>
-      <div class="combo hide" id="combo">🔥 <b id="comboN">2</b> 연속</div>
+      <div class="combo" id="combo">🔥 <b id="comboN">2</b> 연속</div>
+      <div class="floaties" id="floaties"></div>
+      <div class="fevertime" id="feverTime">FEVER!</div>
+
     </div>
 
     <div class="deck">
       <div class="queue" id="queue"><span class="lbl">대기</span><span class="free">없음</span></div>
       <div class="craft" id="craft">
-        <div class="orderrow">
-          <div class="spec" id="spec"><span class="none">아직 주문이 없어요</span></div>
-          <div class="arinote" id="ariNote"><b>아리</b><span id="ariNoteTx">어… 저 여기 사장님인데요.</span></div>
+        <div class="order" id="order"><span class="none">아직 주문이 없어요</span></div>
+        <div class="ingchips" id="ingChips"></div>
+        <div class="barwrap">
+          <div class="bar idle" id="bar"><span class="flash"></span><i class="zone" id="zone"></i><u class="needle" id="needle"></u><span class="tip" id="barTip">초록 구간에서 탭!</span></div>
+          <div class="barhint"><span id="barHint">원두 → 온도 → 마무리 순서로 탭!</span><span class="sp" id="barSpeed"></span></div>
         </div>
-        <div class="steps">
-          <div class="step" id="step1">
-            <div class="h"><span class="n">1</span>원두<span class="v" id="v1"></span></div>
-            <div class="chips" id="optBase"></div>
-          </div>
-          <div class="step" id="step2">
-            <div class="h"><span class="n">2</span>추출<span class="v" id="v2"></span></div>
-            <div class="chips wrap" id="optTemp"></div>
-            <div class="bar idle" id="bar"><i class="zone" id="zone"></i><u class="needle" id="needle"></u><span class="tip">초록 구간에서 멈춰!</span></div>
-          </div>
-          <div class="step" id="step3">
-            <div class="h"><span class="n">3</span>마무리<span class="v" id="v3"></span></div>
-            <div class="chips" id="optTop"></div>
-          </div>
-        </div>
-        <div class="idle" id="craftMsg">손님을 기다리는 중…</div>
+        <div class="progress" id="prog"></div>
       </div>
       <nav class="tabs">
         <button class="tab on" id="tabPlay"><span class="ic">☕</span>영업</button>
@@ -701,12 +1175,17 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       </nav>
     </div>
 
+    <div class="catblock" id="catBlock">
+      <div class="cb-tip">맛장유가 카운터에 드러누웠다! <b>톡톡 쳐서 달래기</b></div>
+      <img id="catBlockImg" src="img/aricafe/vn_cat_flat.webp" alt="맛장유">
+    </div>
+
     <div class="feverfx" id="feverFx"></div>
 
     <!-- 연구 시트 -->
     <div class="sheet" id="sheetResearch">
       <div class="sheetbox">
-        <div class="sh"><div><h3>레시피 연구</h3><div class="sub">연구 레벨이 보스가 원하는 맛·향·비주얼·숙련을 올립니다</div></div><button class="x" data-close="sheetResearch">✕</button></div>
+        <div class="sh"><div><h3>레시피 연구</h3><div class="sub">연구 레벨이 맛·향·비주얼·숙련을 올리고, 쇼다운의 초록 구간을 넓혀요</div></div><button class="x" data-close="sheetResearch">✕</button></div>
         <div class="grid2" id="researchList"></div>
         <button class="nextday hide" id="btnResearchNext">다음 날 영업 시작 ☀</button>
       </div>
@@ -715,7 +1194,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     <!-- 장비·재료 시트 -->
     <div class="sheet" id="sheetGear">
       <div class="sheetbox">
-        <div class="sh"><div><h3>장비 · 재료</h3><div class="sub">장비는 모든 레시피에, 재료는 새 메뉴 해금에 붙습니다</div></div><button class="x" data-close="sheetGear">✕</button></div>
+        <div class="sh"><div><h3>장비 · 재료</h3><div class="sub">장비는 모든 메뉴에, 재료는 새 레시피 해금에 붙어요</div></div><button class="x" data-close="sheetGear">✕</button></div>
         <div class="grid2" id="gearList"></div>
         <div class="sect">재료 수급</div>
         <div class="grid2" id="ingList"></div>
@@ -728,13 +1207,13 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       <div class="ovc titlecard">
         <div class="tc-l">
           <div class="kicker">SQUAD MINI GAME</div>
-          <h2 class="tct">아리네<br>커피숍</h2>
-          <p class="tcd">까다로운 클랜원 보스의 입맛을 2주 안에 만족시켜라.<br>최종 보스 <b>마왕 신림</b>의 잔을 채우면 클리어.</p>
+          <h2 class="tct"><span class="t-1">두근두근!</span><span class="t-2">아리의<br>카페 챌린지</span></h2>
+          <p class="tcd">까다로운 클랜원 보스의 입맛을 2주 안에 사로잡아라.<br>마왕 <b>신림</b>의 잔을 채우면 클리어!</p>
           <button class="btn" id="btnNew">새로 시작</button>
           <button class="btn ghost hide" id="btnContinue">이어하기</button>
-          <div class="tcnote">등장인물은 전부 가상의 알리아스입니다 · 저장은 이 기기에만</div>
+          <div class="tcnote">등장인물은 전부 가상의 알리아스 · 저장은 이 기기에만</div>
         </div>
-        <div class="tc-r"><img src="img/novel/ch_arin.webp" alt="아리"></div>
+        <div class="tc-r"><img id="titleAri" src="img/aricafe/vn_ari_laugh.webp" alt="아리"></div>
       </div>
     </div>
 
@@ -743,8 +1222,8 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       <div class="ovc">
         <div class="kicker" id="bKicker">CHAPTER 1 · 보스 등장</div>
         <div class="bosshead">
-          <img id="bImg" src="img/novel/ch_ugeoji.webp" alt="">
-          <div><div class="bt" id="bWho">듀우쿠키</div><div class="menu" id="bMenu">궁극의 카페라떼</div><div class="bt" id="bTime">2주 안에 완성</div></div>
+          <img id="bImg" src="img/aricafe/av_ugeoji.webp" alt="">
+          <div><div class="bt" id="bWho">보스 · 듀우쿠키</div><div class="menu" id="bMenu">궁극의 카페라떼</div><div class="bt" id="bTime">2주(14일) 안에</div></div>
         </div>
         <p id="bLine">"…이 정도면 안 팔리진 않겠네요"</p>
         <div class="sect">요구 스펙</div>
@@ -774,10 +1253,10 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     <div class="ov" id="ovTrial">
       <div class="ovc">
         <div class="kicker">14일차 · 보스 시식</div>
-        <div class="bosshead"><img id="tImg" src="img/novel/ch_ugeoji.webp" alt=""><div><div class="bt" id="tWho">듀우쿠키</div><div class="menu" id="tMenu">궁극의 카페라떼</div><div class="bt">한 모금. 그리고 판정.</div></div></div>
+        <div class="bosshead"><img id="tImg" src="img/aricafe/av_ugeoji.webp" alt=""><div><div class="bt" id="tWho">보스 · 듀우쿠키</div><div class="menu" id="tMenu">궁극의 카페라떼</div><div class="bt">한 모금. 그리고 판정.</div></div></div>
         <div id="tNeed"></div>
         <p id="tLine" style="margin-top:10px"></p>
-        <button class="btn" id="tGo">잔을 건넨다</button>
+        <button class="btn" id="tGo">시음 대결 시작</button>
       </div>
     </div>
 
@@ -804,189 +1283,993 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       </div>
     </div>
 
+    <!-- 비주얼 노벨 -->
+    <div class="vn" id="vn" aria-live="polite">
+      <div class="vn-bg" id="vnBg"></div>
+      <div class="vn-chars" id="vnChars"></div>
+      <div class="vn-narr" id="vnNarr" style="display:none"><span></span></div>
+      <div class="vn-top">
+        <span class="vn-chap" id="vnChap">CHAPTER 1</span>
+        <div class="vn-tools">
+          <button class="vn-tool" id="vnLog">로그</button>
+          <button class="vn-tool" id="vnAuto">자동</button>
+          <button class="vn-tool" id="vnSkip">스킵</button>
+        </div>
+      </div>
+      <div class="vn-box">
+        <div class="vn-plate" id="vnPlate"></div>
+        <div class="vn-text" id="vnText" role="button" tabindex="0" aria-label="다음 대사">
+          <div class="tt" id="vnTx"></div>
+          <div class="vn-next" id="vnNext">▼</div>
+        </div>
+        <div class="vn-ctl">
+          <button class="vn-tool" id="vnAuto2">자동</button>
+          <button class="vn-tool" id="vnSkip2">스킵</button>
+          <button class="vn-tool" id="vnLog2">로그</button>
+        </div>
+      </div>
+      <div class="vn-choice" id="vnChoice"></div>
+      <div class="vn-log" id="vnLogBox">
+        <div class="vn-logbox">
+          <h4>대사 로그 <button class="x" id="vnLogClose">✕</button></h4>
+          <div id="vnLogList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 보스 쇼다운 -->
+    <div class="sd" id="sd">
+      <div class="sd-top">
+        <div class="sd-boss"><img id="sdAv" src="img/aricafe/vn_ugeoji.webp" alt=""><div><div class="nm" id="sdWho">보스 · 듀우쿠키</div><div class="mn" id="sdMenu">궁극의 카페라떼</div></div></div>
+        <div class="sd-timer" id="sdTimer">55.0</div>
+      </div>
+      <div class="sd-gauge">
+        <div class="gh"><span>심사 게이지</span><b id="sdGaugeV">0 / 100</b></div>
+        <div class="sd-bar"><i id="sdGaugeFill"></i><u></u></div>
+        <div class="sd-cups" id="sdCups"><span class="sd-cup">1잔</span><span class="sd-cup">2잔</span><span class="sd-cup">3잔</span></div>
+      </div>
+      <div class="sd-body">
+        <div class="sd-stage">
+          <div class="sd-ari"><img src="img/aricafe/vn_ari_neutral.webp" alt="아리"></div>
+          <div class="sd-bossart" id="sdBossArt"><img id="sdBossImg" src="img/aricafe/vn_ugeoji.webp" alt=""></div>
+          <div class="sd-bossline" id="sdLine">"…시간은 내가 볼게."</div>
+        </div>
+        <div class="sd-craft" id="sdCraft">
+          <div class="order" id="sdOrder"><span class="none">준비 중…</span></div>
+          <div class="ingchips" id="sdChips"></div>
+          <div class="barwrap">
+            <div class="bar idle" id="sdBar"><span class="flash"></span><i class="zone" id="sdZone"></i><u class="needle" id="sdNeedle"></u><span class="tip">초록 구간!</span></div>
+            <div class="barhint"><span id="sdHint">재료를 순서대로!</span><span class="sp" id="sdSpeed"></span></div>
+          </div>
+          <div class="progress" id="sdProg"></div>
+        </div>
+        <div class="sd-note" id="sdNote">업그레이드가 초록 구간·시간·실수 방지에 도움을 줘요</div>
+      </div>
+      <div class="sd-result" id="sdResult"><div class="ovc"><div class="kicker" id="sdRK">판정</div><div class="big" id="sdRBig">통과</div><div class="ariline" id="sdRLine"></div><button class="btn" id="sdROk">계속</button></div></div>
+    </div>
+
     <div id="toast"></div>
   </div>
 </div>
 
 <script>
-/* 아리네 커피숍 — 단일 파일 타이쿤. 프레임워크·외부 요청 없음. */
+/* ══════════════════════════════════════════════════════════════
+   두근두근! 아리의 카페 챌린지 — 데이터
+   ══════════════════════════════════════════════════════════════ */
+var GAME_TITLE = '두근두근! 아리의 카페 챌린지';
+
+var BASES = [
+  { id: 'esp', n: '에스프레소', s: '에스프', ic: 'esp', cost: 0 },
+  { id: 'cb', n: '콜드브루', s: '콜드', ic: 'cb', cost: 120 },
+  { id: 'tea', n: '티', s: '티', ic: 'tea', cost: 100 },
+  { id: 'milk', n: '우유', s: '우유', ic: 'milk', cost: 150 },
+  { id: 'choco', n: '초코', s: '초코', ic: 'choco', cost: 190 },
+  { id: 'frappe', n: '프라페', s: '프라페', ic: 'frappe', cost: 240 }
+];
+var TOPS = [
+  { id: 'none', n: '없음', s: '없음', ic: '', cost: 0 },
+  { id: 'milk', n: '우유', s: '우유', ic: 'milk', cost: 0 },
+  { id: 'syrup', n: '시럽', s: '시럽', ic: 'syrup', cost: 90 },
+  { id: 'mat', n: '맛동산', s: '맛동산', ic: 'mat', cost: 110 },
+  { id: 'whip', n: '휘핑', s: '휘핑', ic: 'whip', cost: 150 },
+  { id: 'shot', n: '샷 추가', s: '샷+', ic: 'shot', cost: 180 }
+];
+var TEMPS = [
+  { id: 'hot', n: '따뜻하게', s: '따뜻', ic: 'hot' },
+  { id: 'ice', n: '아이스로', s: '아이스', ic: 'ice' },
+  { id: 'xice', n: '얼음 많이', s: '얼음+', ic: 'xice' }
+];
+
+/* 재료 칩 = 원두 + 온도 + 토핑 */
+var ING = {};
+BASES.forEach(function (b) { ING[b.id] = { n: b.s, full: b.n, ic: b.ic, kind: 'base' }; });
+TEMPS.forEach(function (t) { ING[t.id] = { n: t.s, full: t.n, ic: t.ic, kind: 'temp' }; });
+TOPS.forEach(function (t) { if (t.id !== 'none') ING[t.id] = { n: t.s, full: t.n, ic: t.ic, kind: 'top' }; });
+var ING_ALL = Object.keys(ING);
+
+var STATKEY = ['taste', 'aroma', 'visual', 'skill'];
+var STATN = { taste: '맛', aroma: '향', visual: '비주얼', skill: '숙련' };
+
+var RECIPES = [
+  { id: 'americano', n: '아메리카노', base: 'esp', temp: 'hot', top: 'none', s: [12, 14, 8, 12], p: 9 },
+  { id: 'latte', n: '카페라떼', base: 'esp', temp: 'hot', top: 'milk', s: [12, 12, 10, 10], p: 10 },
+  { id: 'cappuccino', n: '카푸치노', base: 'esp', temp: 'ice', top: 'milk', s: [12, 13, 11, 11], p: 11 },
+  { id: 'matlatte', n: '맛동산 라떼', base: 'esp', temp: 'ice', top: 'mat', s: [13, 11, 12, 10], p: 11 },
+  { id: 'coldbrew', n: '콜드브루', base: 'cb', temp: 'ice', top: 'none', s: [14, 13, 8, 12], p: 11 },
+  { id: 'icetea', n: '아이스티', base: 'tea', temp: 'xice', top: 'syrup', s: [10, 10, 12, 10], p: 10 },
+  { id: 'milktea', n: '밀크티', base: 'tea', temp: 'hot', top: 'milk', s: [11, 15, 9, 11], p: 11 },
+  { id: 'frappe', n: '프라페', base: 'frappe', temp: 'xice', top: 'whip', s: [12, 10, 15, 9], p: 12 },
+  { id: 'darkmocha', n: '다크모카', base: 'choco', temp: 'hot', top: 'shot', s: [15, 12, 11, 12], p: 12 },
+  { id: 'chocofrappe', n: '초코 프라페', base: 'choco', temp: 'xice', top: 'whip', s: [13, 11, 15, 10], p: 13 },
+  { id: 'shotade', n: '샷 아메리카노', base: 'esp', temp: 'hot', top: 'shot', s: [16, 14, 7, 14], p: 12 },
+  { id: 'matfrappe', n: '맛동산 프라페', base: 'frappe', temp: 'ice', top: 'mat', s: [13, 10, 16, 10], p: 13 },
+  { id: 'b_latte', n: '궁극의 카페라떼', base: 'esp', temp: 'hot', top: 'milk', s: [18, 18, 14, 16], p: 16, boss: 1 },
+  { id: 'b_milktea', n: '사상 최강의 밀크티', base: 'tea', temp: 'hot', top: 'milk', s: [16, 20, 16, 16], p: 17, boss: 1 },
+  { id: 'b_matfrappe', n: '전설의 맛동산 프라페', base: 'frappe', temp: 'xice', top: 'mat', s: [18, 16, 20, 14], p: 18, boss: 1 },
+  { id: 'b_americano', n: '마왕의 블랙홀 아메리카노', base: 'esp', temp: 'hot', top: 'shot', s: [20, 20, 18, 18], p: 20, boss: 1 }
+];
+var REC = {}; RECIPES.forEach(function (r) { REC[r.id] = r; });
+RECIPES.forEach(function (r) {
+  var seq = [r.base, r.temp];
+  if (r.top !== 'none') seq.push(r.top);
+  r.seq = seq;
+});
+
+var GEAR = [
+  { id: 'beans', n: '원두 등급', ic: '🫘', stat: 'taste', per: 7, cost: 70, desc: '맛 +7' },
+  { id: 'machine', n: '에스프레소 머신', ic: '🔧', stat: 'aroma', per: 7, cost: 90, desc: '향 +7 · 초록 구간 +2%' },
+  { id: 'decor', n: '인테리어', ic: '🪴', stat: 'visual', per: 6, cost: 60, desc: '비주얼 +6 · 인내심 +5%' },
+  { id: 'grinder', n: '그라인더', ic: '⚙️', stat: 'skill', per: 7, cost: 80, desc: '숙련 +7 · 초록 구간 +3%' }
+];
+var GEAR_MAX = 5, REC_MAX = 12;
+
+var CHAPTERS = [
+  {
+    boss: 'ugeoji', bn: '듀우쿠키', menu: '궁극의 카페라떼', rec: 'b_latte', mul: 1,
+    need: { taste: 48, aroma: 44, visual: 30, skill: 44 },
+    intro: '"…이 정도면 안 팔리진 않겠네요"',
+    win: '"…인정. 안 팔리진 않겠네요."', lose: '"안 팔리면 안 파는 거예요. …문 닫으시죠."',
+    story: { open: 'c1_open', mid: 'c1_mid', trial: 'c1_trial', win: 'c1_win', lose: 'c1_lose' },
+    pace: { count: 5, pat: 26, speed: 1.0 }
+  },
+  {
+    boss: 'jelly', bn: '대한제일젤리', menu: '사상 최강의 밀크티', rec: 'b_milktea', mul: 1.15,
+    need: { taste: 74, aroma: 72, visual: 52, skill: 66 },
+    intro: '"값은 내가 정함. 사상 최강이라면 그만한 맛이어야지."',
+    win: '"이 정도면 사상 최강값은 쳐줌. 다음."', lose: '"이건 사상 최강이 아니라 그냥 밀크티인데."',
+    story: { open: 'c2_open', mid: 'c2_mid', trial: 'c2_trial', win: 'c2_win', lose: 'c2_lose' },
+    pace: { count: 5, pat: 24, speed: 1.12 }
+  },
+  {
+    boss: 'parrot', bn: '탑위치생각해요', menu: '전설의 맛동산 프라페', rec: 'b_matfrappe', mul: 1.3,
+    need: { taste: 94, aroma: 88, visual: 76, skill: 84 },
+    intro: '"전설의 맛동산 프라페… 아직 없더라고요. 진짜 또 억울하네."',
+    win: '"억울하지 않네. 이건 인정."', lose: '"전설은 무슨. 그냥 프라페잖아요."',
+    story: { open: 'c3_open', mid: 'c3_mid', trial: 'c3_trial', win: 'c3_win', lose: 'c3_lose' },
+    pace: { count: 6, pat: 22, speed: 1.22 }
+  },
+  {
+    boss: 'sinrin', bn: '마왕 신림', menu: '마왕의 블랙홀 아메리카노', rec: 'b_americano', mul: 1.45,
+    need: { taste: 108, aroma: 102, visual: 92, skill: 100 },
+    intro: '"…시간은 내가 볼게. 2주. 그 안에 내 입맛을 맞춰 봐."',
+    win: '"…이 정도라면, 시간은 내가 보겠습니다."', lose: '"끝. 문 닫아."',
+    story: { open: 'c4_open', mid: 'c4_mid', trial: 'c4_trial', win: 'c4_win', lose: 'c4_lose' },
+    pace: { count: 6, pat: 20, speed: 1.34 }
+  }
+];
+
+var WHO = [
+  { id: 'seungwoo', n: '승우', lines: ['오늘도 왔어요 ㅋㅋ', '저는 가만히 있을게요 ㅋㅋ'] },
+  { id: 'myeongtae', n: '간장맛명태소환사', lines: ['…저 원딜입니다. 잘 부탁드립니다.', '…조용히 마시고 갈게요.'] },
+  { id: 'ttokku', n: '또꾸', lines: ['지금 20시 51분.', '시간은 정확해야죠.'] },
+  { id: 'sinrin', n: '신린', lines: ['또꾸는 시간은 내가 볼게요.', '주문은 정리해서 드릴게요.'] },
+  { id: 'yumi', n: '맛동산장인 유미', lines: ['9시요.', '맛동산도 하나 주세요.'] },
+  { id: 'ugeoji', n: '듀우쿠키', lines: ['싫으면 안 팔리면 되잖아요.', '그 정도면 팔리겠네요.'] },
+  { id: 'jelly', n: '대한제일젤리', lines: ['경매 몇시임', '큰형 왔습니다.'] },
+  { id: 'hallabong', n: '헤롱우', lines: ['저 지금 어디서 마셔요? 아 맞다 여기가 거기네', '저 싫을 수도 있어요? 아 아직은 안 싫은데'] },
+  { id: 'parrot', n: '탑위치생각해요', lines: ['진짜 또 억울하네', '나는 올려 주세요… 아직 2티어인데'] },
+  { id: 'ongaeng', n: '앙앵모르콩', lines: ['90을 부르겠습니다', '그 가격이면 마시겠습니다.'] },
+  { id: 'yeri', n: '예리야', lines: ['저 보는 쪽이라 싸요', '3/5 ㄷㄷ'] },
+  { id: 'gaeul', n: '가을', lines: ['마이크 안 켠 사람한테 뭔 반갑습니다예요', '빨리 주세요.'] },
+  { id: 'hungry', n: '허기허기', lines: ['나도 내려줘', '배고파요.'] },
+  { id: 'usjeul', n: '우선즐겨', lines: ['300 가긴 해요', '적당히 주세요.'] }
+];
+
+var ARI = {
+  s: ['이… 이건 제가 만든 거 맞아요?', '오늘은 좀 잘 된 것 같은데요?', '네, 나왔습니다!'],
+  a: ['네, 여기요!', '금방 나왔죠?'],
+  c: ['저… 다시 할게요.', '근데 이거 와드 맞아요? 아 맞네'],
+  miss: ['아… 가버리셨네요.', '저는 그냥 따라가기만 했는데…'],
+  pet: ['맛장유가 위로해 주는 것 같아요.', '맛장유, 너는 참 좋겠다.'],
+  fever: ['지금은… 할 수 있을 것 같아요!', '손이 저절로 움직여요!'],
+  day: ['오늘도… 잘 버텼다.', '내일은 더 잘할 수 있을 거예요.'],
+  fast: ['빠르죠? 연습했어요!', '손이 기억해요!']
+};
+
+/* 인내심·등급·쇼다운 밸런스 */
+var BAL = {
+  comboFever: 4,        // 이 콤보에서 피버
+  feverSec: 9000,
+  feverMul: 2,
+  gradePts: { S: 40, A: 27, B: 14, C: 5 },
+  sdNeed: 100,
+  sdTime: 56,           // 초
+  sdTimePerCup: 0,
+  zoneBase: 0.20,
+  zoneUpgrade: 0.004   // 레시피/장비 1당
+};
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════
+   두근두근! 아리의 카페 챌린지 — 스토리 원고
+   대사 한 줄 = [화자, 대사, 표정, 보이스키]
+   화자: narr(나레이션) · ari · cat(맛장유) · 보스 id(ugeoji/jelly/parrot/sinrin) · 그 외(이름표만)
+   특수줄: ['bg','이미지id'] · ['fx','shake'|'flash']
+   ══════════════════════════════════════════════════════════════ */
+var STORY = {
+
+/* ── 프롤로그 ─────────────────────────────────── */
+prologue: { chap: 'PROLOGUE · 문을 연 날', bg: 'bg_vn_morning', lines: [
+  ['ari', '사장님! 저, 드디어 제 가게를 열었어요!', 'laugh', 'vo_title'],
+  ['narr', '동대문구 장안동, 골목 끝. 오늘로 문을 연 지 사흘 된 작은 카페.'],
+  ['ari', '원두는 옆집에서 세 들어 쓰고, 의자는 중고고… 그래도 제 카페예요.', 'smile'],
+  ['cat', '냐앙.', 'idle'],
+  ['ari', '이쪽은 맛장유. 손님보다 먼저 출근하는 직원이에요.', 'smile'],
+  ['narr', '그때, 초인종이 짧게 울렸다.'],
+  ['ugeoji', '여기 커피 맛있다고 해서 왔는데요.', 'neutral'],
+  ['ari', '어, 어서 오세요! 뭐… 뭐 드릴까요?', 'panic'],
+  ['ugeoji', '카페라떼요. …그런데 왜 이렇게 텅 비었죠?'],
+  ['ari', '그게… 아직 손님이 잘…', 'sad'],
+  ['ugeoji', '아. 그럼 2주만 시간 드릴게요.', 'neutral'],
+  ['ugeoji', '"궁극의 카페라떼" 만드시면, 제가 클랜에 소문내 드림.'],
+  ['ari', '궁극의… 카페라떼요?', 'panic'],
+  ['ugeoji', '싫으면 안 팔리면 되잖아요.', 'smile'],
+  ['narr', '2주. 아리의 첫 번째 챌린지가 그렇게 시작됐다.'],
+  ['ari', '해볼게요. 진짜, 궁극으로 만들어 볼게요!', 'neutral', 'vo_ch1']
+]},
+
+/* ── 1장 듀우쿠키 · 궁극의 카페라떼 ─────────────── */
+c1_open: { chap: 'CHAPTER 1 · 궁극의 카페라떼', bg: 'bg_vn_morning', lines: [
+  ['narr', '장안동의 아침. 아리는 영업 시작 전에 혼자 주문서를 다시 읽었다.'],
+  ['ari', '궁극의 카페라떼… 맛, 향, 비주얼, 숙련. 네 개를 다 채워야 한다고요?', 'neutral'],
+  ['cat', '냐.', 'idle'],
+  ['ari', '맛장유, 너는 좋겠다. 궁극이 뭔지 안 물어봐도 되고.', 'laugh'],
+  ['yumi', '어이, 사장님. 원두 필요하다며?'],
+  ['ari', '유미 님! 어, 어떻게…', 'panic'],
+  ['yumi', '9시요. 클랜에서 제일 부지런한 사람이 나니까. 원두는 내가 봐줄게.'],
+  ['ari', '고마워요…! 꼭 갚을게요!', 'laugh'],
+  ['narr', '영업 종이 울렸다. 손님들의 주문이 밀려오기 시작한다.'],
+  ['ari', '좋아. 오늘부터 2주, 손님 한 분 한 분이 다 레시피예요!', 'neutral', 'vo_day']
+]},
+
+c1_mid: { chap: 'CHAPTER 1 · 위기', bg: 'bg_vn_night', lines: [
+  ['narr', '7일차 밤. 불을 끈 카페에 계산기가 혼자 빛났다.'],
+  ['ari', '원두값, 우유값, 전기세… 남은 게 이게 다예요?', 'sad'],
+  ['cat', '냐앙…', 'idle'],
+  ['ari', '맛장유, 나 진짜 카페 주인 맞아? 나… 매번 뭔가 하나씩 빠뜨리잖아.', 'sad', 'vo_low'],
+  ['narr', '고양이가 카운터에 올라와 아리의 손등을 콕 눌렀다.'],
+  ['ari', '…따뜻하다. 너, 손난로야?', 'laugh'],
+  ['yumi', '사장님, 불 켜져 있어서 들어왔어요. 원두 한 봉지 두고 갈게요.'],
+  ['ari', '유미 님… 이거, 외상인데요.', 'panic'],
+  ['yumi', '이번 챌린지 끝나면 받을게요. 그때까진 안 망하게 버티세요.'],
+  ['ari', '…네. 안 망할게요. 버틸게요.', 'neutral'],
+  ['narr', '남은 7일. 아리는 아직 지지 않았다.']
+]},
+
+c1_trial: { chap: 'CHAPTER 1 · 시식의 날', bg: 'bg_vn_stage', lines: [
+  ['narr', '14일차 저녁. 카페 가운데에 작은 탁자 하나, 그 위에 빈 잔 하나.'],
+  ['ugeoji', '약속한 2주, 지났네요.', 'neutral'],
+  ['ari', '네. 잔은… 제가 채웁니다.', 'neutral', 'vo_boss'],
+  ['ugeoji', '한 모금 마시고 정할게요. 세 번 안에 보여 주세요.'],
+  ['ari', '세 번… 이요?', 'panic'],
+  ['ugeoji', '같은 걸 세 번 만들라는 거예요. 한 번 잘 만드는 건 운이잖아요.'],
+  ['cat', '냐!', 'cheer'],
+  ['ari', '…좋아요. 운이 아니라 실력으로 보여 드릴게요.', 'neutral'],
+  ['ugeoji', '시간은 제가 볼게요. 시작하시죠.', 'smile']
+]},
+
+c1_win: { chap: 'CHAPTER 1 · 클리어', bg: 'bg_vn_stage', lines: [
+  ['narr', '세 번째 잔이 탁자 위에 놓였다.'],
+  ['ugeoji', '…세 잔 다 똑같네요. 그게 제일 어려운 건데.', 'neutral'],
+  ['ari', '그러니까요. 저도 그게 제일 어려웠어요.', 'laugh', 'vo_win'],
+  ['ugeoji', '인정. 안 팔리진 않겠네요.'],
+  ['ari', '그럼… 소문내 주시는 거죠?', 'panic'],
+  ['ugeoji', '클랜 단톡에 올렸어요. 다섯 명 온대요. 내일.'],
+  ['ari', '내, 내일이라고요?!', 'panic'],
+  ['cat', '냐앙!', 'cheer'],
+  ['narr', '그날 밤, 아리는 처음으로 웃으면서 마감을 했다.']
+]},
+
+c1_lose: { chap: 'CHAPTER 1 · 폐업', bg: 'bg_vn_closed', lines: [
+  ['narr', '잔은 비어 있었고, 대답은 짧았다.'],
+  ['ugeoji', '안 팔리면 안 파는 거예요. …문 닫으시죠.', 'neutral'],
+  ['ari', '…네. 오늘은, 제가 졌어요.', 'sad', 'vo_closed'],
+  ['cat', '냐…', 'flat'],
+  ['ari', '맛장유, 우리 다시 해보자. 이번엔 안 빠뜨릴 거야.', 'neutral'],
+  ['narr', '문을 닫는 대신, 아리는 장부를 다시 펼쳤다.']
+]},
+
+/* ── 2장 대한제일젤리 · 사상 최강의 밀크티 ──────── */
+c2_open: { chap: 'CHAPTER 2 · 사상 최강의 밀크티', bg: 'bg_vn_rush', lines: [
+  ['narr', '장사가 터졌다. 하루 만에 대기줄이 골목까지 늘어섰다.'],
+  ['ari', '이게… 다 제 라떼를 마시러 온 거예요?', 'panic'],
+  ['narr', '그때, 문이 크게 열렸다.'],
+  ['jelly', '큰형 왔습니다!', 'smile'],
+  ['ari', '어, 어서 오세요…!', 'panic'],
+  ['jelly', '값은 내가 정함. 사상 최강이라면 그만한 맛이어야지.'],
+  ['ari', '사상 최강… 하면, 밀크티요?', 'neutral'],
+  ['jelly', '맞아. 근데 그냥 밀크티면 값 안 쳐줌. 사람들이 줄 서는 밀크티여야 해.'],
+  ['yumi', '경매 몇시임.', ''],
+  ['jelly', '지금이야. 사장님 잔, 오늘부터 경매 시작임.'],
+  ['ari', '제… 제 잔이 왜 경매예요?!', 'panic'],
+  ['narr', '2주 뒤, 이 동네에서 제일 비싼 밀크티를 만드는 사장님. 그게 두 번째 챌린지였다.']
+]},
+
+c2_mid: { chap: 'CHAPTER 2 · 위기', bg: 'bg_vn_night', lines: [
+  ['narr', '새로 들인 티백에서 비린내가 났다.'],
+  ['ari', '이거… 홍차가 아니에요. 잎이 그냥 찻잎이 아니야.', 'panic'],
+  ['narr', '사기였다. 2주치 재료비가 그대로 날아갔다.'],
+  ['ari', '오늘 영업 못 해요. 손님들 줄 서 있는데.', 'sad', 'vo_low'],
+  ['cat', '냐앙…', 'idle'],
+  ['yumi', '사장님. 제 창고에 예비로 넣어 둔 잎 있어요. 향이 세서 잘 안 썼는데.'],
+  ['ari', '유미 님… 그거, 비싼 거잖아요.', 'panic'],
+  ['yumi', '향이 세면 우유에 안 묻혀요. 오히려 잘 맞을걸요?'],
+  ['ari', '…해볼게요. 블렌딩으로. 오늘 안에.', 'neutral'],
+  ['narr', '그날 아리는 새 밀크티를 만들었다. 이름은 아직 없었다.']
+]},
+
+c2_trial: { chap: 'CHAPTER 2 · 시식의 날', bg: 'bg_vn_stage', lines: [
+  ['jelly', '값은 이미 정했음. 3잔, 다 같은 맛이어야 해.', 'neutral'],
+  ['ari', '같은 맛… 세 번.', 'neutral', 'vo_showdown'],
+  ['jelly', '경매는 실수 한 번이면 끝임. 긴장해도 되는데, 손은 안 떨게.'],
+  ['ari', '손 떨면… 어쩌죠.', 'panic'],
+  ['cat', '냐.', 'idle'],
+  ['ari', '맛장유, 옆에 있어 줘. 너 보면 왠지 덜 떨려.', 'smile'],
+  ['jelly', '큰형 왔습니다. 시작.']
+]},
+
+c2_win: { chap: 'CHAPTER 2 · 클리어', bg: 'bg_vn_stage', lines: [
+  ['jelly', '…이 정도면 사상 최강값은 쳐줌. 다음.', 'smile'],
+  ['ari', '다, 다음이요?', 'panic'],
+  ['jelly', '이름 붙여. 그 향, 아까워.'],
+  ['ari', '그럼… "장안동의 밤"은 어때요?', 'laugh'],
+  ['jelly', '좋네. 그럼 오늘부로 이 카페 밀크티는 "장안동의 밤"임.', 'smile'],
+  ['narr', '이름이 붙는 순간, 그 잔은 정말 이 가게의 것이 되었다.'],
+  ['ari', '사장님! 제가 메뉴에 이름 붙였어요!', 'laugh', 'vo_win'],
+  ['cat', '냐앙!', 'cheer']
+]},
+
+c2_lose: { chap: 'CHAPTER 2 · 폐업', bg: 'bg_vn_closed', lines: [
+  ['jelly', '이건 사상 최강이 아니라 그냥 밀크티인데.', 'neutral'],
+  ['ari', '…네. 값은, 못 받겠네요.', 'sad', 'vo_closed'],
+  ['narr', '경매는 조용히 끝났다. 큰형은 뒤돌아서지 않았다.'],
+  ['ari', '맛장유. 우리, 아직 값 매길 수 있는 거지?', 'neutral'],
+  ['cat', '냐.', 'idle']
+]},
+
+/* ── 3장 탑위치생각해요 · 전설의 맛동산 프라페 ─── */
+c3_open: { chap: 'CHAPTER 3 · 전설의 맛동산 프라페', bg: 'bg_vn_rush', lines: [
+  ['narr', '가게는 이제 동네에서 제일 붐비는 카페가 됐다.'],
+  ['parrot', '사장님, 전설의 맛동산 프라페 주세요.', ''],
+  ['ari', '전설의… 맛동산 프라페요?', 'neutral'],
+  ['parrot', '아직 없더라고요. 진짜 또 억울하네.', 'sad'],
+  ['ari', '그게 무슨…', 'panic'],
+  ['parrot', '탑에서 계속 이기고 있는데, 아무도 안 알아줘요. 그래서 전설이 없어요.'],
+  ['ari', '그래서… 제가 만들어야 하나요?', 'neutral'],
+  ['parrot', '2주 주면, 제가 억울하지 않게 얘기해 줄게요.'],
+  ['cat', '냐?', 'idle'],
+  ['ari', '맛동산이 들어가면… 전설이 되는 건가?', 'smile'],
+  ['narr', '세 번째 챌린지는, 조금 이상한 위로였다.']
+]},
+
+c3_mid: { chap: 'CHAPTER 3 · 위기', bg: 'bg_vn_night', lines: [
+  ['narr', '10일차. 탑위치생각해요가 아무 말 없이 가게에 왔다.'],
+  ['parrot', '사장님, 저 그냥 갈게요. 역시 전설은 없나 봐요.', 'sad'],
+  ['ari', '그게 무슨 소리예요. 아직 4일 남았어요.', 'panic'],
+  ['parrot', '만들어도 아무도 안 믿어 줄 텐데.'],
+  ['ari', '…저, 처음 카페 열었을 때요. 아무도 안 왔어요.', 'neutral'],
+  ['ari', '그래도 매일 문 열었어요. 맛장유가 출근하니까.', 'smile'],
+  ['cat', '냐앙.', 'cheer'],
+  ['ari', '4일만 더 와 주세요. 제가 전설 만들어 볼게요.', 'neutral'],
+  ['parrot', '…4일. 딱 4일이요.', 'neutral'],
+  ['narr', '남은 4일 동안, 아리는 프라페를 열한 번 갈아 봤다.']
+]},
+
+c3_trial: { chap: 'CHAPTER 3 · 시식의 날', bg: 'bg_vn_stage', lines: [
+  ['parrot', '이게… 전설의 맛동산 프라페?', 'neutral'],
+  ['ari', '아직 이름 붙이진 않았어요. 대신, 많이 갈아 봤어요.', 'neutral', 'vo_showdown'],
+  ['parrot', '맛동산이 이렇게 들어가는 거였어요?', 'panic'],
+  ['ari', '부숴서 넣으면 사라져요. 살짝 데워서, 결대로.', 'smile'],
+  ['parrot', '…이건 억울하지 않네.', 'smile'],
+  ['cat', '냐!', 'cheer'],
+  ['ari', '자, 3잔. 전설로 만들어 드릴게요!', 'laugh']
+]},
+
+c3_win: { chap: 'CHAPTER 3 · 클리어', bg: 'bg_vn_stage', lines: [
+  ['parrot', '억울하지 않네. 이건 인정.', 'smile'],
+  ['ari', '전설은… 제가 만든 게 아니라, 같이 만든 거예요.', 'smile', 'vo_win'],
+  ['parrot', '그럼 이거, 제 닉네임으로 이름 붙여도 돼요?'],
+  ['ari', '네! "탑위치의 프라페"… 어때요?', 'laugh'],
+  ['parrot', '진짜 또 억울하지 않네. 오늘은.', 'laugh'],
+  ['cat', '냐앙!', 'cheer'],
+  ['narr', '그날 이후, 가게에는 정말로 전설이 하나 생겼다.']
+]},
+
+c3_lose: { chap: 'CHAPTER 3 · 폐업', bg: 'bg_vn_closed', lines: [
+  ['parrot', '전설은 무슨. 그냥 프라페잖아요.', 'sad'],
+  ['ari', '…죄송해요. 제가 갈아 본 게 부족했어요.', 'sad', 'vo_closed'],
+  ['cat', '냐…', 'flat'],
+  ['narr', '아리는 식은 프라페를 혼자 다 마셨다.']
+]},
+
+/* ── 4장 마왕 신림 · 마왕의 블랙홀 아메리카노 ───── */
+c4_open: { chap: 'CHAPTER 4 · 마왕의 블랙홀 아메리카노', bg: 'bg_vn_night', lines: [
+  ['narr', '폐점 시간. 문이 저절로 열렸다.'],
+  ['sinrin', '…시간은 내가 볼게. 2주. 그 안에 내 입맛을 맞춰 봐.', 'neutral'],
+  ['ari', '마, 마왕님…!', 'panic', 'vo_ch4'],
+  ['sinrin', '마왕의 블랙홀 아메리카노. 이름값은 해야겠지.'],
+  ['ari', '블랙홀… 이요?', 'panic'],
+  ['sinrin', '빛도, 변명도 빨아들이는 맛. 그게 아니면 잔은 비어 있지.'],
+  ['cat', '냐…', 'idle'],
+  ['sinrin', '고양이는 남겨 두지. 그건 유일하게 내 시간 밖에 있으니까.'],
+  ['ari', '맛장유는… 제가 지킬게요.', 'neutral'],
+  ['narr', '마지막 2주. 이번엔, 정말로 끝이다.']
+]},
+
+c4_mid: { chap: 'CHAPTER 4 · 위기', bg: 'bg_vn_night', lines: [
+  ['narr', '13일차 밤. 가게 문 앞에 익숙한 얼굴들이 서 있었다.'],
+  ['ugeoji', '소문 들었어요. 마왕이라면서요.', 'neutral'],
+  ['jelly', '큰형 왔습니다. 오늘은 손님으로.', 'smile'],
+  ['parrot', '억울하면 안 되니까, 저도 왔어요.', 'neutral'],
+  ['ari', '여러분…!', 'panic'],
+  ['yumi', '사장님, 내일 잔 세 개. 우리가 다 마셔 줄게요.'],
+  ['ari', '그런데 저, 아직 블랙홀을 못 만들었어요.', 'sad'],
+  ['ugeoji', '그럼 오늘 밤에 만들면 되죠. 내일이 아니라.'],
+  ['jelly', '경매는 내일. 오늘은 연습임.'],
+  ['parrot', '전설도 연습으로 만드는 거잖아요.'],
+  ['cat', '냐!', 'cheer'],
+  ['ari', '…네. 오늘 밤, 다 갈아 볼게요.', 'neutral', 'vo_low']
+]},
+
+c4_trial: { chap: 'CHAPTER 4 · 마지막 시식', bg: 'bg_vn_stage', lines: [
+  ['sinrin', '3잔. 전부 마시겠다. 하나라도 다르면, 잔은 비어 있지.', 'neutral'],
+  ['ari', '각오하고 있어요.', 'neutral', 'vo_boss'],
+  ['sinrin', '네가 지금까지 채운 잔은 몇 개지?'],
+  ['ari', '셀 수 없이… 많이요. 대신 다 기억해요.', 'smile'],
+  ['sinrin', '기억은 맛이 아니다.'],
+  ['ari', '그 기억이 맛이에요. 제 커피는요.', 'neutral'],
+  ['narr', '마왕이 처음으로, 아주 조금 웃었다.'],
+  ['sinrin', '시간은 네가 봐. 시작해.']
+]},
+
+c4_win: { chap: 'CHAPTER 4 · 클리어', bg: 'bg_vn_stage', lines: [
+  ['narr', '세 번째 잔. 마왕은 한참 동안 아무 말이 없었다.'],
+  ['sinrin', '…이 정도라면, 시간은 내가 보겠습니다.', 'neutral'],
+  ['ari', '그게… 합격이에요?', 'panic'],
+  ['sinrin', '합격이 아니라, 빚이다. 다음 잔도 내가 마시러 오겠다.', 'smile'],
+  ['ari', '해냈어요…! 저, 해냈어요!', 'laugh', 'vo_clear'],
+  ['cat', '냐앙!!', 'cheer'],
+  ['narr', '장안동 골목 끝, 두근두근! 아리의 카페 챌린지 — 완결.'],
+  ['ari', '사장님! 다음엔 뭐 도전할까요? 두근두근, 아직 안 끝났어요!', 'laugh', 'vo_day']
+]},
+
+c4_lose: { chap: 'CHAPTER 4 · 폐업', bg: 'bg_vn_closed', lines: [
+  ['sinrin', '끝. 문 닫아.', 'neutral'],
+  ['ari', '…네. 잔은, 제가 비우겠습니다.', 'sad', 'vo_closed'],
+  ['narr', '마왕이 나간 뒤에도 카페에는 커피 향이 남아 있었다.'],
+  ['ari', '맛장유. 우리, 아직 여기 있어도 되지?', 'sad'],
+  ['cat', '냐.', 'idle']
+]}
+};
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════
+   사운드 — Web Audio 신디사이저 BGM/효과음 + 아리 보이스 재생
+   외부 오디오 파일 없이 가볍게 돈다(보이스만 mp3).
+   ══════════════════════════════════════════════════════════════ */
+var SND = (function () {
+  'use strict';
+  var ctx = null, master = null, gBgm = null, gSfx = null, gVo = null, noiseBuf = null;
+  var vol = { bgm: 0.55, sfx: 0.7, vo: 0.9 };
+  var muted = false, started = false;
+  var cur = null, curName = '', step = 0, nextT = 0, tick = null, pending = null;
+
+  function init() {
+    if (ctx) return ctx;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
+    gBgm = ctx.createGain(); gBgm.gain.value = vol.bgm * 0.5; gBgm.connect(master);
+    gSfx = ctx.createGain(); gSfx.gain.value = vol.sfx * 0.6; gSfx.connect(master);
+    gVo = ctx.createGain(); gVo.gain.value = vol.vo; gVo.connect(master);
+    var n = Math.floor(ctx.sampleRate * 0.5);
+    noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    return ctx;
+  }
+  function unlock() {           // 사용자 제스처에서 호출 — 브라우저 자동재생 정책 대응
+    var c = init(); if (!c) return;
+    if (c.state === 'suspended') c.resume();
+    applyVol();
+    if (!started) { started = true; if (pending) { var p = pending; pending = null; bgm(p); } }
+  }
+  function applyVol() {
+    if (!ctx) return;
+    var m = muted ? 0 : 1;
+    gBgm.gain.value = vol.bgm * 0.5 * m;
+    gSfx.gain.value = vol.sfx * 0.6 * m;
+    gVo.gain.value = vol.vo * m;
+  }
+  function setVol(k, v) { vol[k] = Math.max(0, Math.min(1, v)); applyVol(); }
+  function setMute(m) { muted = !!m; applyVol(); }
+  function isMuted() { return muted; }
+
+  /* ── 기본 음 ─────────────────────────────────── */
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function tone(f, t, dur, type, gain, opt) {
+    if (!ctx) return;
+    opt = opt || {};
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    if (opt.slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, opt.slide), t + dur);
+    if (opt.detune) o.detune.value = opt.detune;
+    var a = opt.a == null ? 0.006 : opt.a;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    var dest = opt.bus || gSfx;
+    g.connect(dest);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(t, dur, gain, freq, q, bus) {
+    if (!ctx) return;
+    var s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 2400; f.Q.value = q || 0.9;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(bus || gSfx);
+    s.start(t); s.stop(t + dur + 0.01);
+  }
+  /* 일렉트릭 피아노 느낌 */
+  function ep(m, t, dur, gain, bus) {
+    tone(hz(m), t, dur, 'sine', gain, { bus: bus || gBgm, a: 0.008 });
+    tone(hz(m) * 2, t, dur * 0.55, 'sine', gain * 0.30, { bus: bus || gBgm, a: 0.006 });
+    tone(hz(m + 12), t, dur * 0.28, 'triangle', gain * 0.12, { bus: bus || gBgm, a: 0.004 });
+  }
+  function bassNote(m, t, dur, gain) {
+    tone(hz(m), t, dur, 'triangle', gain, { bus: gBgm, a: 0.01 });
+    tone(hz(m) / 2, t, dur * 0.9, 'sine', gain * 0.5, { bus: gBgm, a: 0.01 });
+  }
+  function pad(ch, t, dur, gain) {
+    for (var i = 0; i < ch.length; i++) {
+      tone(hz(ch[i]), t, dur, 'sine', gain, { bus: gBgm, a: 0.12, detune: (i % 2 ? 5 : -5) });
+    }
+  }
+
+  /* ── 트랙 ─────────────────────────────────────── */
+  var TR = {
+    title: { bpm: 90, style: 'bossa', chords: [[60, 64, 67, 71], [57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65]], bass: [48, 45, 50, 43] },
+    story: { bpm: 72, style: 'ballad', chords: [[53, 57, 60, 64], [55, 59, 62, 65], [52, 55, 59, 62], [48, 52, 55, 59]], bass: [41, 43, 40, 36] },
+    work: { bpm: 112, style: 'pop', chords: [[60, 64, 67, 72], [57, 60, 64, 69], [65, 69, 72, 76], [67, 71, 74, 77]], bass: [48, 45, 53, 55] },
+    rush: { bpm: 132, style: 'pop', chords: [[60, 64, 67, 72], [60, 64, 67, 72], [65, 69, 72, 76], [67, 71, 74, 79]], bass: [48, 48, 53, 55] },
+    boss: { bpm: 104, style: 'boss', chords: [[57, 60, 64, 69], [56, 60, 63, 68], [55, 58, 62, 67], [57, 60, 64, 69]], bass: [45, 44, 43, 45] },
+    closed: { bpm: 62, style: 'sad', chords: [[53, 56, 60, 63], [51, 55, 58, 62], [48, 51, 55, 58], [46, 50, 53, 57]], bass: [41, 39, 36, 34] },
+    clear: { bpm: 100, style: 'clear', chords: [[60, 64, 67, 72], [65, 69, 72, 76], [67, 71, 74, 79], [60, 64, 67, 72]], bass: [48, 53, 55, 48], once: 1 }
+  };
+
+  function scheduleStep(name, st, t) {
+    var T = TR[name], spb = 60 / T.bpm, s16 = spb / 4;
+    var bar = Math.floor(st / 16) % T.chords.length;
+    var beat = st % 16;
+    var ch = T.chords[bar], root = T.bass[bar];
+    var g = 0.055;
+    if (T.style === 'bossa') {
+      if (beat === 0 || beat === 6 || beat === 10) bassNote(root, t, spb * 0.9, 0.11);
+      if (beat === 4 || beat === 12) { ep(ch[1] + 12, t, spb * 0.6, 0.035); ep(ch[2] + 12, t, spb * 0.6, 0.032); }
+      if (beat % 4 === 2) noise(t, 0.05, 0.05, 5200, 1.6);
+      if (beat === 0) pad(ch, t, spb * 3.9, 0.012);
+      if (beat === 2 || beat === 10) ep(ch[3], t, spb * 0.5, 0.026);
+    } else if (T.style === 'ballad') {
+      if (beat === 0) { pad(ch, t, spb * 4, 0.016); bassNote(root, t, spb * 2, 0.085); ep(ch[2] + 12, t, spb * 1.6, 0.030); }
+      if (beat === 8) { ep(ch[1] + 12, t, spb * 1.2, 0.026); bassNote(root + 7, t, spb * 1.2, 0.055); }
+      if (beat === 12) ep(ch[0] + 12, t, spb * 0.8, 0.020);
+    } else if (T.style === 'pop') {
+      if (beat % 4 === 0) bassNote(root, t, spb * 0.7, 0.10);
+      if (beat % 4 === 2) bassNote(root + (beat === 6 ? 7 : 0), t, spb * 0.5, 0.07);
+      if (beat === 4 || beat === 12) { ep(ch[1] + 12, t, spb * 0.7, 0.032); ep(ch[2] + 12, t, spb * 0.7, 0.030); }
+      if (beat % 2 === 0) noise(t, 0.035, 0.035, 7000, 2.2);
+      if (beat === 8) ep(ch[3] + 12, t, spb * 0.8, 0.024);
+      if (beat === 0) pad(ch, t, spb * 3.8, 0.009);
+    } else if (T.style === 'boss') {
+      if (beat % 4 === 0) { bassNote(root - 12, t, spb * 0.9, 0.13); noise(t, 0.09, 0.06, 160, 0.8); }
+      if (beat === 6 || beat === 14) ep(ch[2], t, spb * 0.5, 0.026);
+      if (beat === 0) pad(ch, t, spb * 4, 0.020);
+      if (beat === 8) ep(ch[1] + 12, t, spb * 1.0, 0.024);
+      if (beat % 4 === 2) noise(t, 0.03, 0.04, 6400, 2.0);
+    } else if (T.style === 'sad') {
+      if (beat === 0) { pad(ch, t, spb * 4, 0.014); bassNote(root, t, spb * 2.4, 0.07); }
+      if (beat === 6) ep(ch[2] + 12, t, spb * 1.4, 0.024);
+      if (beat === 10) ep(ch[0] + 12, t, spb * 1.4, 0.020);
+    } else if (T.style === 'clear') {
+      if (beat === 0) { pad(ch, t, spb * 4, 0.018); bassNote(root, t, spb * 1.6, 0.10); }
+      if (beat % 2 === 0) ep(ch[(beat / 2) % 4] + 12, t, spb * 0.9, 0.030);
+      if (beat === 8) ep(ch[2] + 24, t, spb * 1.2, 0.024);
+    }
+  }
+
+  function looper() {
+    if (!cur || !ctx) return;
+    var T = TR[curName], s16 = (60 / T.bpm) / 4;
+    while (nextT < ctx.currentTime + 0.35) {
+      scheduleStep(curName, step, nextT);
+      nextT += s16; step++;
+      if (T.once && step >= 16 * T.chords.length) { stopBgm(); return; }
+    }
+  }
+  function bgm(name) {
+    if (!TR[name]) return;
+    var c = init(); if (!c) return;
+    if (!started) { pending = name; return; }
+    if (curName === name && cur) return;
+    stopBgm();
+    curName = name; cur = true; step = 0; nextT = c.currentTime + 0.06;
+    tick = setInterval(looper, 90); looper();
+  }
+  function stopBgm() { cur = null; curName = ''; if (tick) { clearInterval(tick); tick = null; } }
+
+  /* ── 효과음 ───────────────────────────────────── */
+  function sfx(kind, extra) {
+    var c = init(); if (!c || muted) return;
+    var t = c.currentTime + 0.005;
+    switch (kind) {
+      case 'tap': tone(880, t, 0.05, 'triangle', 0.10); break;
+      case 'tick': tone(1320, t, 0.035, 'sine', 0.07); break;
+      case 'order': tone(1046, t, 0.12, 'sine', 0.10); tone(1568, t + 0.07, 0.18, 'sine', 0.08); break;
+      case 'good': tone(784, t, 0.09, 'triangle', 0.10); tone(1175, t + 0.06, 0.12, 'triangle', 0.08); break;
+      case 'perfect': tone(1046, t, 0.10, 'triangle', 0.10); tone(1318, t + 0.06, 0.10, 'triangle', 0.09); tone(1568, t + 0.12, 0.18, 'sine', 0.09); break;
+      case 'bad': noise(t, 0.16, 0.16, 300, 0.7); tone(150, t, 0.18, 'sawtooth', 0.07); break;
+      case 'miss': noise(t, 0.3, 0.12, 200, 0.6); tone(120, t, 0.3, 'sine', 0.09, { slide: 60 }); break;
+      case 'coin': tone(1568, t, 0.06, 'square', 0.06); tone(2093, t + 0.05, 0.10, 'square', 0.05); break;
+      case 'combo': var n = 880 * Math.pow(1.09, Math.min(8, extra || 1)); tone(n, t, 0.08, 'triangle', 0.09); break;
+      case 'fever':
+        for (var i = 0; i < 5; i++) tone(523 * Math.pow(1.26, i), t + i * 0.055, 0.16, 'triangle', 0.075);
+        noise(t, 0.5, 0.06, 3000, 0.8); break;
+      case 'cat': tone(760, t, 0.10, 'sine', 0.11, { slide: 1180 }); tone(980, t + 0.10, 0.12, 'sine', 0.09, { slide: 700 }); break;
+      case 'meow': tone(640, t, 0.16, 'sine', 0.10, { slide: 1080 }); break;
+      case 'page': noise(t, 0.10, 0.09, 2000, 0.7); break;
+      case 'boss': [0, 3, 7].forEach(function (d) { tone(hz(45 + d), t, 0.6, 'sawtooth', 0.055); });
+        noise(t, 0.5, 0.10, 120, 0.6); break;
+      case 'start': [0, 4, 7, 12].forEach(function (d, i) { tone(hz(60 + d), t + i * 0.08, 0.22, 'triangle', 0.075); }); break;
+      case 'lose': [0, -3, -7].forEach(function (d, i) { tone(hz(57 + d), t + i * 0.18, 0.5, 'sine', 0.09); }); break;
+      case 'clear': [0, 4, 7, 12, 16].forEach(function (d, i) { tone(hz(60 + d), t + i * 0.1, 0.4, 'triangle', 0.08); }); break;
+      case 'pop': tone(660, t, 0.06, 'sine', 0.07, { slide: 990 }); break;
+      default: tone(600, t, 0.05, 'sine', 0.05);
+    }
+  }
+
+  /* ── 아리 보이스 ──────────────────────────────── */
+  var VO = {};          // key -> Audio
+  var voReady = false, voLast = 0, voKeyLast = '';
+  function loadVo(map) {
+    Object.keys(map).forEach(function (k) {
+      var a = new Audio(map[k]);
+      a.preload = 'auto'; a.volume = 1;
+      VO[k] = a;
+    });
+    voReady = true;
+  }
+  function voice(key, opt) {
+    if (!voReady || muted || vol.vo <= 0.01) return false;
+    var a = VO[key]; if (!a) return false;
+    var now = Date.now();
+    if (now - voLast < 140) return false;         // 겹침 방지
+    voLast = now;
+    try {
+      var inst = a.cloneNode();
+      inst.volume = Math.max(0, Math.min(1, vol.vo)) * (opt && opt.gain ? opt.gain : 1);
+      var pr = inst.play();
+      if (pr && pr.catch) pr.catch(function () { });
+      voKeyLast = key;
+    } catch (e) { return false; }
+    if (gBgm && ctx) {                             // 보이스 동안 배경음 살짝 낮춤
+      try {
+        var g = gBgm.gain, v = vol.bgm * 0.5, tw = ctx.currentTime;
+        g.cancelScheduledValues(tw); g.setValueAtTime(g.value, tw);
+        g.linearRampToValueAtTime(v * 0.45, tw + 0.12);
+        clearTimeout(voice.t);
+        voice.t = setTimeout(function () { try { g.linearRampToValueAtTime(v, ctx.currentTime + 0.3); } catch (e) { } }, 1500);
+      } catch (e) { }
+    }
+    return true;
+  }
+  function hasVo(key) { return !!VO[key]; }
+
+  return {
+    unlock: unlock, init: init,
+    bgm: bgm, stopBgm: stopBgm, sfx: sfx,
+    setVol: setVol, getVol: function () { return { bgm: vol.bgm, sfx: vol.sfx, vo: vol.vo }; },
+    setMute: setMute, isMuted: isMuted, applyVol: applyVol,
+    loadVo: loadVo, voice: voice, hasVo: hasVo,
+    lastVoice: function () { return voKeyLast; }, voCount: function () { return Object.keys(VO).length; },
+    track: function () { return curName; }
+  };
+})();
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════
+   비주얼 노벨 엔진 — 스탠딩·표정·타자기·자동·스킵·로그
+   ══════════════════════════════════════════════════════════════ */
+var VN = (function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var ART = {
+    ari: { smile: 'img/aricafe/vn_ari.webp', laugh: 'img/aricafe/vn_ari_laugh.webp', panic: 'img/aricafe/vn_ari_panic.webp', sad: 'img/aricafe/vn_ari_sad.webp', neutral: 'img/aricafe/vn_ari_neutral.webp' },
+    cat: { idle: 'img/aricafe/vn_cat.webp', cheer: 'img/aricafe/vn_cat_cheer.webp', flat: 'img/aricafe/vn_cat_flat.webp' },
+    ugeoji: { neutral: 'img/aricafe/vn_ugeoji.webp', smile: 'img/aricafe/vn_ugeoji.webp', panic: 'img/aricafe/vn_ugeoji.webp', sad: 'img/aricafe/vn_ugeoji.webp' },
+    jelly: { neutral: 'img/aricafe/vn_jelly.webp', smile: 'img/aricafe/vn_jelly.webp', panic: 'img/aricafe/vn_jelly.webp', sad: 'img/aricafe/vn_jelly.webp' },
+    parrot: { neutral: 'img/aricafe/vn_parrot.webp', smile: 'img/aricafe/vn_parrot.webp', panic: 'img/aricafe/vn_parrot.webp', sad: 'img/aricafe/vn_parrot.webp' },
+    sinrin: { neutral: 'img/aricafe/vn_sinrin.webp', smile: 'img/aricafe/vn_sinrin.webp', panic: 'img/aricafe/vn_sinrin.webp', sad: 'img/aricafe/vn_sinrin.webp' }
+  };
+  var NAME = { ari: '아리', cat: '맛장유', ugeoji: '듀우쿠키', jelly: '대한제일젤리', parrot: '탑위치생각해요', sinrin: '마왕 신림' };
+  var AV = { ugeoji: 'av_ugeoji', jelly: 'av_jelly', parrot: 'av_parrot', sinrin: 'av_sinrin' };
+  ['yumi', 'seungwoo', 'myeongtae', 'ttokku', 'sinrin_', 'hallabong', 'ongaeng', 'yeri', 'gaeul', 'hungry', 'usjeul'].forEach(function (id) { });
+  WHO.forEach(function (w) { NAME[w.id] = w.n; });
+  NAME.sinrin = '마왕 신림';
+
+  var open = false, scene = null, lines = [], idx = -1, typing = false, tTimer = null, aTimer = null;
+  var auto = false, sk = false, skT = null, onEnd = null, seen = [], curBg = '';
+  var el = {}, slot = {};
+
+  function q() {
+    el.vn = $('vn'); el.bg = $('vnBg'); el.chars = $('vnChars'); el.plate = $('vnPlate');
+    el.text = $('vnText'); el.tx = $('vnTx'); el.nextEl = $('vnNext'); el.chap = $('vnChap');
+    el.narr = $('vnNarr'); el.logBox = $('vnLogBox'); el.logList = $('vnLogList'); el.choice = $('vnChoice');
+  }
+  function ensureSlots() {
+    if (slot.left) return;
+    ['left', 'right'].forEach(function (k) {
+      var d = document.createElement('div');
+      d.className = 'vch hide'; d.setAttribute('data-slot', k);
+      var im = document.createElement('img'); im.alt = ''; d.appendChild(im);
+      el.chars.appendChild(d);
+      slot[k] = { box: d, img: im, key: '', expr: '' };
+    });
+  }
+  function showSprite(side, who, expr) {
+    var st = slot[side], art = ART[who];
+    if (!art) return false;
+    var src = art[expr] || art.neutral || art.smile;
+    if (!src) return false;
+    if (st.box.classList.contains('hide')) { st.box.classList.remove('hide'); st.box.classList.add('enter'); setTimeout(function () { st.box.classList.remove('enter'); }, 420); }
+    if (st.img.getAttribute('src') !== src) st.img.setAttribute('src', src);
+    st.box.classList.toggle('cat', who === 'cat');
+    st.key = who; st.expr = expr || '';
+    return true;
+  }
+  function focusSide(side) {
+    slot.left.box.classList.toggle('on', side === 'left');
+    slot.right.box.classList.toggle('on', side === 'right');
+    var f = slot[side];
+    if (f) { f.box.classList.remove('talk'); void f.box.offsetWidth; f.box.classList.add('talk'); }
+  }
+  function setBg(id) {
+    if (!id || id === curBg) return;
+    curBg = id;
+    el.bg.style.backgroundImage = 'url(img/aricafe/' + id + '.webp)';
+    el.vn.classList.remove('bgfade'); void el.vn.offsetWidth; el.vn.classList.add('bgfade');
+  }
+
+  function render(i) {
+    var L = lines[i];
+    if (!L) return end();
+    if (L[0] === 'bg') { setBg(L[1]); return next(true); }
+    if (L[0] === 'fx') {
+      if (L[1] === 'shake') { var s = $('scene'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); setTimeout(function () { s.classList.remove('shake'); }, 500); }
+      if (L[1] === 'flash') { var f = $('feverFx'); f.style.opacity = 1; setTimeout(function () { f.style.opacity = ''; }, 160); }
+      return next(true);
+    }
+    var who = L[0], text = L[1] || '', expr = L[2] || 'smile', voKey = L[3] || '';
+    var narr = who === 'narr';
+    /* 화자 표시 */
+    if (narr) {
+      el.plate.innerHTML = '';
+      el.plate.style.visibility = 'hidden';
+      el.narr.style.display = 'block';
+      slot.left.box.classList.add('on'); slot.right.box.classList.remove('on');
+    } else {
+      el.plate.style.visibility = 'visible';
+      el.narr.style.display = 'none';
+      var nm = NAME[who] || who;
+      var avi = AV[who] ? '<img class="pf" src="img/novel/' + AV[who] + '.webp" alt="">' : '';
+      el.plate.innerHTML = avi + '<span>' + nm + '</span>';
+      if (who === 'ari') {
+        showSprite('left', 'ari', expr); focusSide('left');
+        if (slot.right.key && slot.right.key !== 'ari') { /* 상대는 그대로 */ }
+        if (!slot.right.key) slot.right.box.classList.add('hide');
+      } else if (who === 'cat') {
+        showSprite('right', 'cat', expr === 'neutral' ? 'idle' : expr); focusSide('right');
+        if (!slot.left.key) { showSprite('left', 'ari', 'smile'); slot.left.key = 'ari'; }
+      } else if (ART[who]) {
+        showSprite('right', who, expr); focusSide('right');
+        if (!slot.left.key) { showSprite('left', 'ari', 'smile'); slot.left.key = 'ari'; }
+      } else {
+        /* 그림 없는 화자 — 지금 스프라이트 유지, 이름표만 */
+        slot.left.box.classList.add('on'); slot.right.box.classList.remove('on');
+      }
+    }
+    /* 타자기 */
+    el.tx.textContent = '';
+    el.nextEl.classList.remove('on');
+    typing = true;
+    var n = 0, per = text.length > 70 ? 12 : 20;
+    clearInterval(tTimer);
+    tTimer = setInterval(function () {
+      n += 1;
+      el.tx.textContent = text.slice(0, n);
+      if (n >= text.length) { clearInterval(tTimer); finishTyping(); }
+    }, per);
+    el.text.scrollTop = 0;
+    if (voKey) SND.voice(voKey);
+    seen.push({ who: narr ? '' : (NAME[who] || who), t: text });
+    if (seen.length > 200) seen.shift();
+    if (sk) { clearInterval(tTimer); el.tx.textContent = text; finishTyping(); }
+  }
+  function finishTyping() {
+    typing = false;
+    el.nextEl.classList.add('on');
+    if (auto || sk) {
+      clearTimeout(aTimer);
+      var L = lines[idx], len = L && L[1] ? L[1].length : 20;
+      aTimer = setTimeout(function () { if (open) next(); }, sk ? 60 : Math.min(2600, 700 + len * 26));
+    }
+  }
+  function complete() {
+    if (!typing) return false;
+    clearInterval(tTimer);
+    var L = lines[idx]; el.tx.textContent = L ? L[1] : '';
+    finishTyping();
+    return true;
+  }
+  function next(silent) {
+    if (!open) return;
+    if (!silent && complete()) return;
+    clearTimeout(aTimer);
+    idx += 1;
+    if (idx >= lines.length) return end();
+    render(idx);
+  }
+  function end() {
+    clearInterval(tTimer); clearTimeout(aTimer); clearTimeout(skT);
+    open = false; typing = false;
+    el.vn.classList.remove('on');
+    SND.stopBgm();
+    var cb = onEnd; onEnd = null;
+    if (cb) setTimeout(cb, 40);
+  }
+  function play(id, cb, opt) {
+    var sc = STORY[id];
+    if (!sc) { if (cb) cb(); return false; }
+    q(); ensureSlots();
+    open = true; scene = sc; lines = sc.lines.slice(); idx = -1; onEnd = cb || null;
+    auto = false; sk = false; syncTools();
+    el.chap.textContent = sc.chap || '';
+    el.narr.style.display = 'none';
+    el.logBox.classList.remove('on');
+    curBg = '';
+    el.vn.classList.add('on');
+    slot.left.key = ''; slot.right.key = '';
+    slot.left.box.classList.add('hide'); slot.right.box.classList.add('hide');
+    setBg(sc.bg || 'bg_vn_morning');
+    SND.bgm(opt && opt.track ? opt.track : 'story');
+    SND.sfx('page');
+    next();
+    return true;
+  }
+
+  function syncTools() {
+    ['vnAuto', 'vnAuto2'].forEach(function (id) { var b = $(id); if (b) b.classList.toggle('on', auto); });
+    ['vnSkip', 'vnSkip2'].forEach(function (id) { var b = $(id); if (b) b.classList.toggle('on', sk); });
+    ['vnAuto2', 'vnSkip2'].forEach(function (id) { var b = $(id); if (b) b.textContent = id === 'vnAuto2' ? (auto ? '자동 ON' : '자동') : (sk ? '스킵 ON' : '스킵'); });
+  }
+  function toggleAuto() { auto = !auto; if (auto) sk = false; syncTools(); if (auto && !typing) finishTyping(); }
+  function toggleSkip() { sk = !sk; if (sk) auto = false; syncTools(); if (sk) { next(); } }
+  function skipAll() { clearTimeout(aTimer); clearInterval(tTimer); typeAll = true; idx = lines.length; end(); }
+  var typeAll = false;
+
+  function openLog() {
+    el.logList.innerHTML = seen.map(function (s) {
+      return '<div class="logline' + (s.who ? '' : ' narr') + '">' + (s.who ? '<b>' + esc(s.who) + '</b>' : '') + esc(s.t) + '</div>';
+    }).join('') || '<div class="logline">아직 대사가 없어요.</div>';
+    el.logBox.classList.add('on');
+    var b = el.logList.parentNode; b.scrollTop = b.scrollHeight;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function bind() {
+    q(); ensureSlots();
+    el.text.addEventListener('click', function () { next(); });
+    el.text.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } });
+    document.addEventListener('keydown', function (e) {
+      if (!open) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); }
+      else if (e.key === 'Escape') { }
+    });
+    $('vnAuto').onclick = $('vnAuto2').onclick = function () { SND.sfx('tap'); toggleAuto(); };
+    $('vnSkip').onclick = $('vnSkip2').onclick = function () { SND.sfx('tap'); toggleSkip(); };
+    $('vnLog').onclick = $('vnLog2').onclick = function () { SND.sfx('page'); openLog(); };
+    $('vnLogClose').onclick = function () { el.logBox.classList.remove('on'); };
+
+  }
+  function isOpen() { return open; }
+  function state() { return { open: open, idx: idx, lines: lines.length, auto: auto, skip: sk }; }
+
+  return { play: play, next: next, complete: complete, skipAll: skipAll, isOpen: isOpen, bind: bind, state: state, openLog: openLog, toggleAuto: toggleAuto, toggleSkip: toggleSkip };
+})();
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════
+   두근두근! 아리의 카페 챌린지 — 게임 본체
+   스토리(VN) ↔ 타이쿤 교차 · 재료 콤보 제조 · 러시/콤보/피버
+   맛장유 돌발 · 보스 쇼다운(3잔) · 업그레이드 보정
+   ══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
   if (window.ARICA_LOCKED) return;   // 🔒 사장님 판정이 아니면 게임을 부팅하지 않는다(준비 중 화면만)
 
-  var SAVE = 'sgg_aricafe_v1', BAK = 'sgg_aricafe_bak';
+  var SAVE = 'sgg_aricafe_v2', BAK = 'sgg_aricafe_v1';
   var $ = function (id) { return document.getElementById(id); };
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
   var pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
   var fmt = function (n) { return Math.round(n).toLocaleString('ko-KR'); };
   var rnd = function (a, b) { return a + Math.random() * (b - a); };
-
-  /* ── 데이터 ─────────────────────────────────── */
-  var BASES = [
-    { id: 'esp', n: '에스프레소', ic: '☕', cost: 0 },
-    { id: 'cb', n: '콜드브루', ic: '🧊', cost: 120 },
-    { id: 'tea', n: '티', ic: '🍃', cost: 100 },
-    { id: 'milk', n: '우유', ic: '🥛', cost: 150 },
-    { id: 'choco', n: '초코', ic: '🍫', cost: 190 },
-    { id: 'frappe', n: '프라페', ic: '🥤', cost: 240 }
-  ];
-  var TOPS = [
-    { id: 'none', n: '없음', ic: '·', cost: 0 },
-    { id: 'milk', n: '우유', ic: '🥛', cost: 0 },
-    { id: 'syrup', n: '시럽', ic: '🍯', cost: 90 },
-    { id: 'mat', n: '맛동산', ic: '🍫', cost: 110 },
-    { id: 'whip', n: '휘핑', ic: '🍦', cost: 150 },
-    { id: 'shot', n: '샷', ic: '⚡', cost: 180 }
-  ];
-  var TEMPS = [
-    { id: 'hot', n: 'HOT', ic: '♨' },
-    { id: 'ice', n: 'ICE', ic: '❄' },
-    { id: 'xice', n: '얼음+', ic: '❄❄' }
-  ];
-  /* 🎨 리뉴얼: 칩마다 그림 아이콘(img/aricafe/ic_*.webp)을 붙인다 */
-  var ICON = { esp: 'esp', cb: 'cb', tea: 'tea', milk: 'milk', choco: 'choco', frappe: 'frappe',
-    hot: 'hot', ice: 'ice', xice: 'xice', syrup: 'syrup', mat: 'mat', whip: 'whip', shot: 'shot' };
-  function icn(id) { var f = ICON[id]; return f ? '<img class="ci" src="img/aricafe/ic_' + f + '.webp" alt="">' : '<b class="ci-none">–</b>'; }
-  var STATKEY = ['taste', 'aroma', 'visual', 'skill'];
-  var STATN = { taste: '맛', aroma: '향', visual: '비주얼', skill: '숙련' };
-
-  var RECIPES = [
-    { id: 'americano', n: '아메리카노', base: 'esp', temp: 'hot', top: 'none', s: [12, 14, 8, 12], p: 9 },
-    { id: 'latte', n: '카페라떼', base: 'esp', temp: 'hot', top: 'milk', s: [12, 12, 10, 10], p: 10 },
-    { id: 'cappuccino', n: '카푸치노', base: 'esp', temp: 'ice', top: 'milk', s: [12, 13, 11, 11], p: 11 },
-    { id: 'matlatte', n: '맛동산 라떼', base: 'esp', temp: 'ice', top: 'mat', s: [13, 11, 12, 10], p: 11 },
-    { id: 'coldbrew', n: '콜드브루', base: 'cb', temp: 'ice', top: 'none', s: [14, 13, 8, 12], p: 11 },
-    { id: 'icetea', n: '아이스티', base: 'tea', temp: 'xice', top: 'syrup', s: [10, 10, 12, 10], p: 10 },
-    { id: 'milktea', n: '밀크티', base: 'tea', temp: 'hot', top: 'milk', s: [11, 15, 9, 11], p: 11 },
-    { id: 'frappe', n: '프라페', base: 'frappe', temp: 'xice', top: 'whip', s: [12, 10, 15, 9], p: 12 },
-    { id: 'darkmocha', n: '다크모카', base: 'choco', temp: 'hot', top: 'shot', s: [15, 12, 11, 12], p: 12 },
-    { id: 'chocofrappe', n: '초코 프라페', base: 'choco', temp: 'xice', top: 'whip', s: [13, 11, 15, 10], p: 13 },
-    { id: 'shotade', n: '샷 아메리카노', base: 'esp', temp: 'hot', top: 'shot', s: [16, 14, 7, 14], p: 12 },
-    { id: 'matfrappe', n: '맛동산 프라페', base: 'frappe', temp: 'ice', top: 'mat', s: [13, 10, 16, 10], p: 13 },
-    { id: 'b_latte', n: '궁극의 카페라떼', base: 'esp', temp: 'hot', top: 'milk', s: [18, 18, 14, 16], p: 16, boss: 1 },
-    { id: 'b_milktea', n: '사상 최강의 밀크티', base: 'tea', temp: 'hot', top: 'milk', s: [16, 20, 16, 16], p: 17, boss: 1 },
-    { id: 'b_matfrappe', n: '전설의 맛동산 프라페', base: 'frappe', temp: 'xice', top: 'mat', s: [18, 16, 20, 14], p: 18, boss: 1 },
-    { id: 'b_americano', n: '마왕의 블랙홀 아메리카노', base: 'esp', temp: 'hot', top: 'shot', s: [20, 20, 18, 18], p: 20, boss: 1 }
-  ];
-  var REC = {}; RECIPES.forEach(function (r) { REC[r.id] = r; });
-
-  var GEAR = [
-    { id: 'beans', n: '원두 등급', ic: '🫘', stat: 'taste', per: 7, cost: 70, desc: '맛 +7' },
-    { id: 'machine', n: '에스프레소 머신', ic: '🔧', stat: 'aroma', per: 7, cost: 90, desc: '향 +7 · 추출 구간 +2%' },
-    { id: 'decor', n: '인테리어', ic: '🪴', stat: 'visual', per: 6, cost: 60, desc: '비주얼 +6 · 팁 +4%' },
-    { id: 'grinder', n: '그라인더', ic: '⚙️', stat: 'skill', per: 7, cost: 80, desc: '숙련 +7 · 추출 구간 +3%' }
-  ];
-  var GEAR_MAX = 5, REC_MAX = 12;
-
-  var CHAPTERS = [
-    {
-      boss: 'ugeoji', bn: '듀우쿠키', menu: '궁극의 카페라떼', rec: 'b_latte', mul: 1,
-      need: { taste: 48, aroma: 44, visual: 30, skill: 44 },
-      intro: '"카페라떼 하나로 승부하자고요? …좋아요. 2주 뒤에 마시고 정할게요."',
-      intro2: '아리: "2주 안에 꼭 완성시켜 보이겠습니다…!"',
-      win: '"…인정. 안 팔리진 않겠네요."',
-      lose: '"안 팔리면 안 파는 거예요. …문 닫으시죠."'
-    },
-    {
-      boss: 'jelly', bn: '대한제일젤리', menu: '사상 최강의 밀크티', rec: 'b_milktea', mul: 1.15,
-      need: { taste: 74, aroma: 72, visual: 52, skill: 66 },
-      intro: '"값은 내가 정함. 사상 최강이라면 그만한 맛이어야지."',
-      intro2: '아리: "또… 2주 주시면 되죠?"',
-      win: '"이 정도면 사상 최강값은 쳐줌. 다음."',
-      lose: '"이건 사상 최강이 아니라 그냥 밀크티인데."'
-    },
-    {
-      boss: 'parrot', bn: '탑위치생각해요', menu: '전설의 맛동산 프라페', rec: 'b_matfrappe', mul: 1.3,
-      need: { taste: 94, aroma: 88, visual: 76, skill: 84 },
-      intro: '"전설의 맛동산 프라페… 아직 없더라고요. 진짜 또 억울하네."',
-      intro2: '아리: "제가 만들면… 전설이 되는 거예요?"',
-      win: '"억울하지 않네. 이건 인정."',
-      lose: '"전설은 무슨. 그냥 프라페잖아요."'
-    },
-    {
-      boss: 'sinrin', bn: '마왕 신림', menu: '마왕의 블랙홀 아메리카노', rec: 'b_americano', mul: 1.45,
-      need: { taste: 108, aroma: 102, visual: 92, skill: 100 },
-      intro: '"…시간은 내가 볼게. 2주. 그 안에 내 입맛을 맞춰 봐."',
-      intro2: '아리: "마, 마왕님…! 해보겠습니다!"',
-      win: '"…이 정도라면, 시간은 내가 보겠습니다."',
-      lose: '"끝. 문 닫아."'
-    }
-  ];
-
-  var WHO = [
-    { id: 'seungwoo', n: '승우', lines: ['오늘도 왔어요 ㅋㅋ', '저는 가만히 있을게요 ㅋㅋ'] },
-    { id: 'myeongtae', n: '간장맛명태소환사', lines: ['…저 원딜입니다. 잘 부탁드립니다.', '…조용히 마시고 갈게요.'] },
-    { id: 'ttokku', n: '또꾸', lines: ['지금 20시 51분.', '시간은 정확해야죠.'] },
-    { id: 'sinrin', n: '신린', lines: ['또꾸는 시간은 내가 볼게요.', '주문은 정리해서 드릴게요.'] },
-    { id: 'yumi', n: '맛동산장인 유미', lines: ['9시요.', '맛동산도 하나 주세요.'] },
-    { id: 'ugeoji', n: '듀우쿠키', lines: ['싫으면 안 팔리면 되잖아요.', '그 정도면 팔리겠네요.'] },
-    { id: 'jelly', n: '대한제일젤리', lines: ['경매 몇시임', '큰형 왔습니다.'] },
-    { id: 'hallabong', n: '헤롱우', lines: ['저 지금 어디서 마셔요? 아 맞다 여기가 거기네', '저 싫을 수도 있어요? 아 아직은 안 싫은데'] },
-    { id: 'parrot', n: '탑위치생각해요', lines: ['진짜 또 억울하네', '나는 올려 주세요… 아직 2티어인데'] },
-    { id: 'ongaeng', n: '앙앵모르콩', lines: ['90을 부르겠습니다', '그 가격이면 마시겠습니다.'] },
-    { id: 'yeri', n: '예리야', lines: ['저 보는 쪽이라 싸요', '3/5 ㄷㄷ'] },
-    { id: 'gaeul', n: '가을', lines: ['마이크 안 켠 사람한테 뭔 반갑습니다예요', '빨리 주세요.'] },
-    { id: 'hungry', n: '허기허기', lines: ['나도 내려줘', '배고파요.'] },
-    { id: 'usjeul', n: '우선즐겨', lines: ['300 가긴 해요', '적당히 주세요.'] }
-  ];
-
-  var ARI = {
-    s: ['이… 이건 제가 만든 거 맞아요?', '오늘은 좀 잘 된 것 같은데요?', '네, 나왔습니다!'],
-    a: ['네, 여기요!', '금방 나왔죠?'],
-    c: ['저… 다시 할게요.', '근데 이거 와드 맞아요? 아 맞네'],
-    miss: ['아… 가버리셨네요.', '저는 그냥 따라가기만 했는데…'],
-    pet: ['맛장유가 위로해 주는 것 같아요.', '맛장유, 너는 참 좋겠다.'],
-    fever: ['지금은… 할 수 있을 것 같아요!'],
-    day: ['오늘도… 잘 버텼다.', '내일은 더 잘할 수 있을 거예요.']
-  };
+  var shuffle = function (a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
 
   /* ── 상태 ───────────────────────────────────── */
-  var S = null, D = null, CUR = null, timer = null, raf = null;
-  var soundOn = true, audioCtx = null, saveT = null, toastT = null;
+  var S = null, D = null, CUR = null, SD = null;
+  var tickT = null, raf = null, saveT = null, toastT = null, ariT = null;
+  var VOICEMAP = {};      // audio/aricafe/vo_<key>.mp3
 
   function freshState() {
     return {
-      v: 1, ch: 0, day: 1, gold: 150, mental: 82, stars: 4.2,
+      v: 2, ch: 0, day: 1, gold: 150, mental: 82, stars: 4.2,
       gear: { beans: 0, machine: 0, decor: 0, grinder: 0 },
       rec: {}, serves: {}, unlocked: { base: { esp: 1 }, top: { none: 1, milk: 1 } },
-      feverGauge: 0, feverUntil: 0, combo: 0, bestCombo: 0, served: 0, sCups: 0,
-      retries: 0, ended: null, sound: 1, started: Date.now()
+      combo: 0, bestCombo: 0, served: 0, sCups: 0, retries: 0, ended: null, recXp: {},
+      sound: 1, vn: {}, vol: { bgm: 55, sfx: 70, vo: 90 }, started: Date.now()
     };
   }
-
+  function migrate(o) {
+    var f = freshState();
+    if (!o || typeof o !== 'object') return f;
+    Object.keys(f).forEach(function (k) { if (o[k] === undefined) o[k] = f[k]; });
+    if (!o.vn) o.vn = {};
+    if (!o.recXp) o.recXp = {};
+    if (!o.vol) o.vol = f.vol;
+    if (!o.gear) o.gear = f.gear;
+    if (!o.unlocked) o.unlocked = f.unlocked;
+    o.v = 2;
+    return o;
+  }
   function save() {
     if (!S) return;
     try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) { }
   }
-  function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 350); }
+  function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 320); }
   function loadSave() {
     try {
-      var raw = localStorage.getItem(SAVE); if (!raw) return null;
-      var o = JSON.parse(raw); if (!o || o.v !== 1) return null;
-      return o;
+      var raw = localStorage.getItem(SAVE) || localStorage.getItem(BAK);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return migrate(o);
     } catch (e) { return null; }
-  }
-
-  /* ── 소리 ───────────────────────────────────── */
-  function beep(freq, dur, type, gain) {
-    if (!soundOn) return;
-    try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = type || 'sine'; o.frequency.value = freq;
-      g.gain.value = gain || 0.045;
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.07));
-      o.stop(audioCtx.currentTime + (dur || 0.07));
-    } catch (e) { }
-  }
-  function sfx(kind) {
-    if (kind === 'tap') beep(520, 0.05, 'sine', 0.03);
-    else if (kind === 'ok') { beep(660, 0.07, 'triangle', 0.04); setTimeout(function () { beep(880, 0.09, 'triangle', 0.035); }, 60); }
-    else if (kind === 'bad') beep(180, 0.16, 'sawtooth', 0.035);
-    else if (kind === 'coin') { beep(980, 0.05, 'square', 0.025); setTimeout(function () { beep(1320, 0.08, 'square', 0.02); }, 55); }
-    else if (kind === 'fever') { beep(440, 0.12, 'triangle', 0.05); setTimeout(function () { beep(660, 0.12, 'triangle', 0.05); }, 110); setTimeout(function () { beep(990, 0.2, 'triangle', 0.04); }, 220); }
-    else if (kind === 'door') beep(300, 0.08, 'sine', 0.03);
   }
 
   /* ── 계산 ───────────────────────────────────── */
@@ -1001,10 +2284,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     return st;
   }
   function recCost(id) { return 45 + recLv(id) * 30; }
-  function gearCost(id) {
-    var g = GEAR.filter(function (x) { return x.id === id; })[0];
-    return g.cost + gearLv(id) * 55;
-  }
+  function gearCost(id) { var g = GEAR.filter(function (x) { return x.id === id; })[0]; return g.cost + gearLv(id) * 55; }
   function chapter() { return CHAPTERS[S.ch]; }
   function bossRec() { return chapter().rec; }
   function baseUnlocked(id) { return !!S.unlocked.base[id]; }
@@ -1012,12 +2292,12 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   function recAvailable(id) {
     var r = REC[id];
     if (r.boss) return id === bossRec();
-    return baseUnlocked(r.base) && topUnlocked(r.top);
+    return baseUnlocked(r.base) && (r.top === 'none' || topUnlocked(r.top));
   }
   function missingIng(chIdx) {
     var c = CHAPTERS[chIdx === undefined ? S.ch : chIdx], r = REC[c.rec], m = [];
     if (!baseUnlocked(r.base)) m.push(BASES.filter(function (b) { return b.id === r.base; })[0].n);
-    if (!topUnlocked(r.top)) m.push(TOPS.filter(function (t) { return t.id === r.top; })[0].n);
+    if (r.top !== 'none' && !topUnlocked(r.top)) m.push(TOPS.filter(function (t) { return t.id === r.top; })[0].n);
     return m;
   }
   function needMet(chIdx) {
@@ -1032,74 +2312,107 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     return clamp(p, 0, 1);
   }
   function tipBonus() { return 1 + gearLv('decor') * 0.04; }
-  function zoneW() { return 0.24 + gearLv('grinder') * 0.02 + gearLv('machine') * 0.02; }
+  function patBonus() { return 1 + gearLv('decor') * 0.05; }
+  function zoneW() { return BAL.zoneBase + gearLv('grinder') * 0.012 + gearLv('machine') * 0.008 + recLv(bossRec()) * 0.002; }
   function feverOn() { return Date.now() < (S.feverUntil || 0); }
 
   /* ── 화면 헬퍼 ──────────────────────────────── */
   function open(id) { $(id).classList.add('on'); }
   function close(id) { $(id).classList.remove('on'); }
+  function isOn(id) { return $(id).classList.contains('on'); }
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 1900);
   }
-  function ariSay(msg) {
-    if (!msg) return;
-    var b = $('ariBub'); b.textContent = msg; b.classList.add('on');
-    var nt = $('ariNoteTx'); if (nt) nt.textContent = msg;
-    var img = $('ariImg'); img.classList.remove('talk'); void img.offsetWidth; img.classList.add('talk');
-    clearTimeout(ariSay.t); ariSay.t = setTimeout(function () { b.classList.remove('on'); }, 3200);
+  function floaty(text, x, y, cls) {
+    var box = $('floaties'), s = document.createElement('span');
+    s.className = 'pop ' + (cls || '');
+    s.style.left = (x == null ? rnd(30, 70) : x) + '%';
+    s.style.top = (y == null ? rnd(34, 56) : y) + '%';
+    s.textContent = text;
+    box.appendChild(s);
+    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1050);
+  }
+  var ARI_EXPR = { smile: 'img/aricafe/vn_ari.webp', laugh: 'img/aricafe/vn_ari_laugh.webp', panic: 'img/aricafe/vn_ari_panic.webp', sad: 'img/aricafe/vn_ari_sad.webp', neutral: 'img/aricafe/vn_ari_neutral.webp' };
+  function ariSay(msg, expr) {
+    if (msg) {
+      var b = $('ariBub'); b.textContent = msg; b.classList.add('on');
+      clearTimeout(ariT); ariT = setTimeout(function () { b.classList.remove('on'); }, 3000);
+    }
+    var img = $('ariImg');
+    var src = ARI_EXPR[expr] || ARI_EXPR.smile;
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    img.classList.remove('talk'); void img.offsetWidth; img.classList.add('talk');
+    clearTimeout(ariSay.t);
+    if (expr === 'panic' || expr === 'sad') ariSay.t = setTimeout(function () { img.setAttribute('src', ARI_EXPR.smile); }, 2200);
   }
   function clockText(min) {
     var h = Math.floor(min / 60), m = Math.floor(min % 60);
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
 
+  /* ══════════════════════════════════════════════
+     렌더
+     ══════════════════════════════════════════════ */
   function renderHUD() {
     if (!S) return;
     $('hudCh').textContent = (S.ch + 1) + '장';
-    $('hudDay').textContent = S.day + '일차';
+    $('hudDay').textContent = Math.min(14, S.day) + '일차';
     $('hudGold').textContent = fmt(S.gold);
     $('hudStars').textContent = (S.stars || 4.2).toFixed(1) + '★';
     if (D) $('hudClock').textContent = clockText(D.clock);
-    $('btnSound').textContent = soundOn ? '♪' : '✕';
-    $('btnSound').style.opacity = soundOn ? 1 : 0.45;
+    $('btnSound').textContent = SND.isMuted() || S.sound === 0 ? '🔇' : '♪';
     $('mentalFill').style.width = clamp(S.mental, 0, 100) + '%';
     $('mental').classList.toggle('low', S.mental < 35);
-    var fg = clamp(S.feverGauge || 0, 0, 100);
+    var fg = clamp(feverOn() ? (S.feverUntil - Date.now()) / BAL.feverSec * 100 : 0, 0, 100);
     $('feverFill').style.width = fg + '%';
-    $('feverChip').classList.toggle('full', fg >= 100);
+    $('feverChip').classList.toggle('full', feverOn());
     var cb = $('combo');
-    cb.classList.toggle('hide', !(S.combo >= 2));
+    cb.classList.toggle('on', S.combo >= 2);
+    cb.classList.toggle('t2', S.combo >= 2 && S.combo < BAL.comboFever);
+    cb.classList.toggle('t3', S.combo >= BAL.comboFever);
     if (S.combo >= 2) $('comboN').textContent = S.combo;
   }
 
   function renderBoss() {
     var c = chapter();
-    $('bossAv').src = 'img/novel/av_' + c.boss + '.webp';
+    $('bossAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp" alt="">';
     $('bossMenu').textContent = c.menu;
     var mi = missingIng();
     $('bossSub').textContent = c.bn + '의 입맛 · ' + (needMet() ? '스펙 충족 · 시식 가능' : (mi.length ? '재료 미수급: ' + mi.join(' · ') : '2주 안에'));
     $('bossProg').style.width = Math.round(needPct() * 100) + '%';
     $('bossD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
     if ($('bcMenu')) {
-      $('bcAv').src = 'img/novel/av_' + c.boss + '.webp';
+      $('bcAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp" alt="">';
       $('bcMenu').textContent = c.menu;
       $('bcSub').textContent = c.bn + '의 입맛 · 필요 ' + STATKEY.map(function (k) { return STATN[k]; }).join('·');
       $('bcD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
       $('bcNeed').innerHTML = needRows(c);
       var ok = needMet();
-      $('bcHint').textContent = ok ? '스펙 충족 · 마감 때 「보스 시식 신청」' : (D ? '오늘 영업을 마치면 결산에서 연구·장비로 채울 수 있어요' : '요구 스펙을 채우면 마감 때 시식할 수 있어요');
+      $('bcHint').textContent = ok ? '스펙 충족 · 14일차에 시식 대결!' : (D ? '오늘 영업을 마치면 연구·장비로 채울 수 있어요' : '보스 시식은 14일차에!');
       $('bcHint').classList.toggle('ok', ok);
     }
     $('bossBar').classList.toggle('trial', needMet());
   }
 
-  function condText(c) {
-    return { ice3: '얼음 3개', perfect: '정확 추출', plain: '아무것도 넣지 않기', quick: '빨리' }[c] || '';
+  function needRows(c) {
+    var st = stats(c.rec), html = '';
+    STATKEY.forEach(function (k) {
+      var v = st[k], n = c.need[k], ok = v >= n;
+      html += '<div class="needrow"><span>' + STATN[k] + '</span><div class="nb"><i class="' + (ok ? 'ok' : '') + '" style="width:' + clamp(v / n * 100, 0, 100) + '%"></i><u style="left:' + clamp(n / Math.max(v, n) * 100, 2, 99) + '%"></u></div><span class="nv' + (ok ? ' ok' : '') + '">' + v + (ok ? ' ✓' : '/' + n) + '</span></div>';
+    });
+    return html;
   }
-  function condIcon(c) {
-    return { ice3: '❄️×3', perfect: '🎯', plain: '🚫', quick: '⏱' }[c] || '';
+
+  function avInner(who, isBoss) {
+    if (isBoss || who.id === chapter().boss) return '<img src="img/aricafe/av_' + who.id + '.webp" alt="">';
+    var nm = who.n || '?';
+    var ch = nm.replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?';
+    var h = 0; for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) % 360;
+    return '<span class="avini" style="--h:' + h + '">' + ch + '</span>';
   }
+  function condText(c) { return { ice3: '얼음 3개', perfect: '정확 추출', plain: '아무것도 넣지 않기', quick: '빨리' }[c] || ''; }
+  function condIcon(c) { return { ice3: '❄×3', perfect: '🎯', plain: '🚫', quick: '⏱' }[c] || ''; }
   function orderText(recId, cond) {
     var r = REC[recId], b = BASES.filter(function (x) { return x.id === r.base; })[0];
     var t = TEMPS.filter(function (x) { return x.id === (cond === 'ice3' ? 'xice' : r.temp); })[0];
@@ -1117,12 +2430,12 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   function renderGuest() {
     var g = D && D.active;
     $('guest').classList.toggle('hide', !g);
-    $('sceneEmpty').classList.toggle('hide', !!g || !D || D.left <= 0);
+    $('sceneEmpty').classList.toggle('hide', !!g || !D);
     if (D) $('sceneEmpty').innerHTML = D.served > 0
       ? '<b>다음 손님을 기다리는 중</b>문이 열리면 바로 주문을 받아요'
       : '<b>오늘의 첫 손님을 기다리는 중</b>문이 열리면 바로 주문을 받아요';
     if (!g) return;
-    $('gAv').src = 'img/novel/av_' + g.who.id + '.webp';
+    $('gAv').innerHTML = avInner(g.who, g.isBoss);
     $('gName').textContent = g.who.n + (g.isBoss ? ' · 보스' : '');
     var cond = $('gCond');
     if (g.cond) { cond.textContent = condIcon(g.cond) + ' ' + condText(g.cond); cond.classList.remove('hide'); }
@@ -1141,89 +2454,83 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   function renderQueue() {
     var items = D ? D.queue : [], html = '<span class="lbl">대기</span>';
     if (!items.length) html += '<span class="free">없음</span>';
-    var many = window.innerWidth >= 900 ? 5 : 3;
+    var many = window.innerWidth >= 900 ? 6 : 4;
     items.slice(0, many).forEach(function (c) {
       var p = clamp(c.pat / c.max, 0, 1);
-      html += '<span class="qchip"><img src="img/novel/av_' + c.who.id + '.webp" alt=""><span>' + c.who.n.slice(0, 4) + '</span><i><b style="width:' + (p * 100) + '%"></b></i></span>';
+      html += '<span class="qchip"><span class="qav">' + avInner(c.who, c.isBoss) + '</span><span>' + c.who.n.slice(0, 4) + '</span><i><b style="width:' + (p * 100) + '%"></b></i></span>';
     });
     if (items.length > many) html += '<span class="free">+' + (items.length - many) + '</span>';
     $('queue').innerHTML = html;
   }
 
-  function chip(html, attrs, on, extra) {
-    return '<button class="chip' + (on ? ' sel' : '') + (extra || '') + '" ' + attrs + '>' + html + '</button>';
+  /* ── 제조 UI ────────────────────────────────── */
+  var UI = {};
+  function uiCtx(id) {
+    if (UI[id]) return UI[id];
+    if (id === 'play') UI[id] = { order: $('order'), chips: $('ingChips'), bar: $('bar'), zone: $('zone'), needle: $('needle'), prog: $('prog'), hint: $('barHint'), speed: $('barSpeed'), tip: $('barTip') };
+    else UI[id] = { order: $('sdOrder'), chips: $('sdChips'), bar: $('sdBar'), zone: $('sdZone'), needle: $('sdNeedle'), prog: $('sdProg'), hint: $('sdHint'), speed: $('sdSpeed'), tip: null };
+    return UI[id];
+  }
+  function ingIcon(id) { var g = ING[id]; return g && g.ic ? '<img src="img/aricafe/ic_' + g.ic + '.webp" alt="">' : '<b>·</b>'; }
+
+  function buildCup(recId, cond, opts) {
+    var r = REC[recId];
+    var need = r.seq;
+    var pool = need.slice();
+    var decoys = ING_ALL.filter(function (x) { return need.indexOf(x) < 0; });
+    decoys = shuffle(decoys);
+    while (pool.length < 6 && decoys.length) pool.push(decoys.shift());
+    return {
+      recId: recId, cond: cond || null, step: 0, need: need, pool: shuffle(pool),
+      timing: null, running: false, pos: 0, dir: 1, zone: [0.36, 0.60], errors: 0,
+      fumble: 0, startedAt: Date.now(), hint: '', ready: false, served: false,
+      fastAt: (opts && opts.fastAt) || 7000, opts: opts || {}
+    };
   }
 
-  function renderCraft() {
-    var g = D && D.active;
-    var spec = $('spec'), b1 = $('optBase'), b2 = $('optTemp'), b3 = $('optTop');
-    var msg = $('craftMsg');
-    if (!CUR) return;
-    $('step1').className = 'step' + (g && !CUR.base ? ' on' : (CUR.base ? ' done' : ''));
-    $('step2').className = 'step' + (g && CUR.base && !CUR.timing ? ' on' : (CUR.timing ? ' done' : ''));
-    $('step3').className = 'step' + (g && CUR.timing && !CUR.top ? ' on' : '');
-
-    $('craft').classList.toggle('idle', !g);
-    if (!g) {
-      spec.innerHTML = '<span class="none">아직 주문이 없어요</span>';
-      $('v1').textContent = $('v2').textContent = $('v3').textContent = '';
-      msg.textContent = D && D.left > 0 ? '다음 손님이 곧 들어옵니다…' : '손님을 기다리는 중…';
-      msg.classList.remove('hide');
-      /* 주문이 없어도 카운터 트레이는 그대로 — 칩을 회색으로 세워 두어 화면이 접히지 않는다 */
-      b1.innerHTML = BASES.map(function (b) { return chip(icn(b.id) + '<span>' + b.n + '</span>', 'data-base="' + b.id + '" disabled', false, ''); }).join('');
-      b2.innerHTML = TEMPS.map(function (t) { return chip(icn(t.id) + '<span>' + t.n + '</span>', 'data-temp="' + t.id + '" disabled', false, ''); }).join('');
-      b3.innerHTML = TOPS.map(function (t) { return chip(icn(t.id) + '<span>' + t.n + '</span>', 'data-top="' + t.id + '" disabled', false, ''); }).join('');
-      $('bar').classList.add('idle');
+  function renderCup(id, cup, o) {
+    var ui = uiCtx(id), active = !!(o && o.active);
+    if (!cup) {
+      ui.order.innerHTML = '<span class="none">' + (o && o.msg ? o.msg : '아직 주문이 없어요') + '</span>';
+      ui.chips.innerHTML = '', ui.chips.style.display = 'none';
+      ui.bar.classList.add('idle'); ui.prog.innerHTML = '';
+      if (ui.tip) ui.tip.textContent = '재료를 순서대로!';
+      ui.hint.textContent = ''; ui.speed.textContent = '';
       return;
     }
-    msg.classList.add('hide');
-    var r = REC[g.recId];
-    spec.innerHTML = '<span class="k">주문</span> <b>' + r.n + '</b><span class="dot"></span>' +
-      '<span>' + BASES.filter(function (x) { return x.id === r.base; })[0].n + '</span><span class="dot"></span>' +
-      '<span>' + (g.cond === 'ice3' ? '얼음+' : TEMPS.filter(function (x) { return x.id === r.temp; })[0].n) + '</span><span class="dot"></span>' +
-      '<span>' + TOPS.filter(function (x) { return x.id === r.top; })[0].n + '</span>' +
-      (g.cond ? '<span class="cond">' + condIcon(g.cond) + ' ' + condText(g.cond) + '</span>' : '') +
-      (D.batch ? '<span class="cond">2잔 묶음</span>' : '');
-
-    var hint = CUR.hint || '';
-    $('v1').textContent = CUR.base ? BASES.filter(function (x) { return x.id === CUR.base; })[0].n : '';
-    b1.innerHTML = BASES.map(function (b) {
-      var dis = !baseUnlocked(b.id);
-      return chip(icn(b.id) + '<span>' + b.n + '</span>', 'data-base="' + b.id + '"' + (dis ? ' disabled' : ''),
-        CUR.base === b.id, dis ? ' dim' : (hint === 'base' && b.id === r.base ? ' hint' : ''));
+    var r = REC[cup.recId];
+    ui.order.innerHTML =
+      '<span class="mn">' + r.n + '</span>' +
+      (cup.cond ? '<span class="cond">' + condIcon(cup.cond) + ' ' + condText(cup.cond) + '</span>' : '') +
+      '<div class="seq">' + cup.need.map(function (ingId, i) {
+        var cls = i < cup.step ? 'done' : (i === cup.step ? 'now' : '');
+        return (i ? '<i class="arr">›</i>' : '') +
+          '<span class="sb ' + cls + '"><u>' + (i + 1) + '</u>' + ingIcon(ingId) + '<span class="x">✕</span></span>';
+      }).join('') + '</div>';
+    ui.chips.style.display = 'grid';
+    ui.chips.innerHTML = cup.pool.map(function (ingId) {
+      var g = ING[ingId];
+      var used = cup.need.slice(0, cup.step).indexOf(ingId) >= 0 && cup.need[cueIdx(cup)] !== ingId;
+      return '<button class="ichip' + (cup.hint === ingId ? ' hint' : '') + '" data-ing="' + ingId + '"' +
+        (active && !cup.ready ? '' : ' disabled') + '>' + ingIcon(ingId) + '<span>' + g.n + '</span></button>';
     }).join('');
-
-    $('v2').textContent = CUR.temp ? TEMPS.filter(function (x) { return x.id === CUR.temp; })[0].n : '';
-    b2.innerHTML = TEMPS.map(function (t) {
-      return chip(icn(t.id) + '<span>' + t.n + '</span>', 'data-temp="' + t.id + '"', CUR.temp === t.id,
-        hint === 'temp' && t.id === (g.cond === 'ice3' ? 'xice' : r.temp) ? ' hint' : '');
-    }).join('');
-
-    $('v3').textContent = CUR.top ? TOPS.filter(function (x) { return x.id === CUR.top; })[0].n : '';
-    b3.innerHTML = TOPS.map(function (t) {
-      var dis = !topUnlocked(t.id);
-      return chip(icn(t.id) + '<span>' + t.n + '</span>', 'data-top="' + t.id + '"' + (dis ? ' disabled' : ''),
-        CUR.top === t.id, dis ? ' dim' : (hint === 'top' && t.id === r.top ? ' hint' : ''));
-    }).join('');
-
-    var tipMsg = !CUR.base ? '① 원두를 골라 주세요'
-      : !CUR.temp ? '② 온도를 고르면 추출이 시작됩니다'
-      : !CUR.timing ? '멈춰! 초록 구간에서 탭'
-      : '③ 마무리를 고르면 서빙됩니다';
-    msg.textContent = tipMsg;
-    msg.classList.toggle('hide', !(S.served < 2));
-
-    var bar = $('bar');
-    bar.classList.toggle('idle', !CUR.running);
-    bar.classList.toggle('fever', feverOn());
-    if (CUR.running) {
-      var z = $('zone');
-      z.style.left = (CUR.zone[0] * 100) + '%';
-      z.style.width = ((CUR.zone[1] - CUR.zone[0]) * 100) + '%';
-      $('needle').style.left = (CUR.pos * 100) + '%';
-    }
+    var done = cup.step >= cup.need.length;
+    ui.bar.classList.toggle('idle', !done || !active);
+    if (ui.tip) ui.tip.textContent = done ? (cup.running ? '초록 구간에서 탭!' : '탭!') : '재료 먼저!';
+    ui.prog.innerHTML = cup.need.map(function (x, i) { return '<i class="pdot' + (i < cup.step ? ' on' : '') + (i === cup.step ? ' now' : '') + '"></i>'; }).join('');
+    ui.hint.textContent = !done ? '주문대로 순서 맞춰 탭!' : (cup.timing ? (cup.timing === 'perfect' ? '완벽한 추출!' : cup.timing === 'good' ? '괜찮아요' : '넘쳤어요…') : '지금! 초록에서 멈춰요');
+    var el2 = (Date.now() - cup.startedAt) / 1000;
+    ui.speed.textContent = done ? el2.toFixed(1) + '초' : (active ? el2.toFixed(1) + '초' : '');
+    if (cup.running) { ui.zone.style.left = (cup.zone[0] * 100) + '%'; ui.zone.style.width = ((cup.zone[1] - cup.zone[0]) * 100) + '%'; ui.needle.style.left = (cup.pos * 100) + '%'; }
+    else ui.needle.style.left = '0%';
   }
+  function cueIdx(cup) { return Math.min(cup.step, cup.need.length - 1); }
 
+  function renderCraft() {
+    if (!S) return;
+    if (!D || !D.active) { renderCup('play', null, { msg: D ? '다음 손님을 기다리는 중…' : '아직 주문이 없어요' }); return; }
+    renderCup('play', CUR, { active: true });
+  }
   function renderAll() { renderHUD(); renderBoss(); renderGuest(); renderQueue(); renderCraft(); renderSheets(); }
 
   /* ── 연구·장비 시트 ─────────────────────────── */
@@ -1234,20 +2541,18 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     list.forEach(function (r) {
       var lv = recLv(r.id), st = stats(r.id), cost = recCost(r.id), max = lv >= REC_MAX, isBoss = !!r.boss;
       html += '<div class="rcard' + (isBoss ? ' boss' : '') + '">' +
-        '<div class="top"><b>' + r.n + '</b>' + (isBoss ? '<span class="bt">보스 메뉴</span>' : '') +
-        '<span class="lv">Lv.' + lv + '</span></div>' +
-        '<div class="stats">' + STATKEY.map(function (k) {
-          return '<div class="st">' + STATN[k] + '<b>' + st[k] + '</b></div>';
-        }).join('') + '</div>' +
+        '<div class="top"><b>' + r.n + '</b>' + (isBoss ? '<span class="bt">보스 메뉴</span>' : '') + '<span class="lv">Lv.' + lv + '</span></div>' +
+        '<div class="stats">' + STATKEY.map(function (k) { return '<div class="st">' + STATN[k] + '<b>' + st[k] + '</b></div>'; }).join('') + '</div>' +
         '<div class="foot"><span class="cost">' + (max ? '완성' : fmt(cost) + ' ◈') + '</span>' +
-        '<span class="desc">' + (max ? '최대 레벨' : '연구 +6/+5/+4/+5') + '</span>' +
+        '<span class="desc">' + (max ? '최대 레벨' : '숙련 ' + (S.recXp[r.id] || 0) + '/12 · 연구 +6/+5/+4/+5') + '</span>' +
         '<button class="buy' + (max ? ' max' : '') + '" data-rec="' + r.id + '"' + (max || S.gold < cost ? ' disabled' : '') + '>' + (max ? 'MAX' : '연구') + '</button></div></div>';
     });
     RECIPES.filter(function (r) { return !r.boss && !recAvailable(r.id); }).slice(0, 6).forEach(function (r) {
-      var b = BASES.filter(function (x) { return x.id === r.base; })[0], t = TOPS.filter(function (x) { return x.id === r.top; })[0];
+      var b = BASES.filter(function (x) { return x.id === r.base; })[0];
+      var t = r.top === 'none' ? null : TOPS.filter(function (x) { return x.id === r.top; })[0];
       var miss = [];
       if (!baseUnlocked(r.base)) miss.push(b.n);
-      if (!topUnlocked(r.top)) miss.push(t.n);
+      if (t && !topUnlocked(r.top)) miss.push(t.n);
       html += '<div class="rcard locked"><div class="top"><b>' + r.n + '</b><span class="lv">재료</span></div>' +
         '<div class="foot"><span class="desc">' + miss.join(' · ') + ' 수급 필요</span></div></div>';
     });
@@ -1257,9 +2562,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     GEAR.forEach(function (g) {
       var lv = gearLv(g.id), cost = gearCost(g.id), max = lv >= GEAR_MAX;
       gh += '<div class="gcard"><span class="ic">' + g.ic + '</span><div class="tx"><b>' + g.n + ' Lv.' + lv + '</b>' +
-        '<span>' + g.desc + '</span><div class="pips">' + Array.from({ length: GEAR_MAX }).map(function (_, i) {
-          return '<i class="' + (i < lv ? 'on' : '') + '"></i>';
-        }).join('') + '</div></div>' +
+        '<span>' + g.desc + '</span><div class="pips">' + Array.from({ length: GEAR_MAX }).map(function (_, i) { return '<i class="' + (i < lv ? 'on' : '') + '"></i>'; }).join('') + '</div></div>' +
         '<button class="buy" data-gear="' + g.id + '"' + (max || S.gold < cost ? ' disabled' : '') + '>' + (max ? 'MAX' : fmt(cost) + '◈') + '</button></div>';
     });
     $('gearList').innerHTML = gh;
@@ -1280,7 +2583,9 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     $('ingList').innerHTML = ih;
   }
 
-  /* ── 하루 ───────────────────────────────────── */
+  /* ══════════════════════════════════════════════
+     하루 영업
+     ══════════════════════════════════════════════ */
   function makeCustomer(isBoss) {
     var pool = RECIPES.filter(function (r) { return !r.boss && recAvailable(r.id); });
     var rec = isBoss ? REC[bossRec()] : pick(pool);
@@ -1288,232 +2593,379 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     if (rec.temp !== 'xice') conds.push('ice3');
     if (rec.top !== 'none') conds.push('plain');
     conds.push('perfect', 'quick');
-    var cond = Math.random() < 0.38 ? pick(conds) : null;
+    var cond = Math.random() < 0.4 ? pick(conds) : null;
     var who = isBoss ? { id: chapter().boss, n: chapter().bn } :
       pick(WHO.filter(function (w) { return !D || w.id !== (D.lastWho || ''); }));
     if (D) D.lastWho = who.id;
-    var pat = (isBoss ? 34 : 24) - S.ch * 0.6;
+    var base = (isBoss ? 36 : 27) * patBonus();
     return {
       who: who, recId: rec.id, cond: cond, isBoss: !!isBoss,
-      pat: pat, max: pat,
-      say: (Math.random() < 0.55 ? pick(who.lines) + ' ' : '') + orderText(rec.id, cond)
+      pat: base, max: base, say: (Math.random() < 0.5 ? pick(who.lines) + ' ' : '') + orderText(rec.id, cond),
+      startedAt: Date.now()
     };
   }
 
-  function startDay() {
-    var count = 6 + S.ch + Math.floor(S.day / 4);
+  function startDay(silent) {
+    if (!S) return;
+    var c = chapter();
+    var count = c.pace.count + Math.min(3, Math.floor(S.day / 5));
     var rush = (S.day % 5 === 0);
-    if (rush) count += 2;
+    if (rush) count += 1;
     D = {
       clock: 9 * 60, total: count, left: count, served: 0, revenue: 0,
       grades: { S: 0, A: 0, B: 0, C: 0 }, misses: 0, rush: rush,
-      queue: [], active: null, lastWho: '', batch: 0
+      queue: [], active: null, lastWho: '', spawnT: 0, nextSpawn: 2600,
+      catNext: Date.now() + 11000 + rnd(0, 5000), catBlock: null, discount: 0, feverCount: 0
     };
-    for (var i = 0; i < count; i++) {
-      if (S.day === 7 && i === 2) D.queue.push(makeCustomer(true));
-      else D.queue.push(makeCustomer(false));
-    }
-    CUR = newCup();
-    close('ovDay'); close('ovBoss');
-    renderBoss();
+    CUR = null;
+    close('ovDay'); close('ovBoss'); close('sheetResearch'); close('sheetGear');
+    S.combo = 0;
+    D.queue.push(newCustomerFromPool(false));
+    D.queue.push(newCustomerFromPool(false));
+    $('scene').classList.toggle('rush', rush);
     nextCustomer(true);
     renderAll();
     startTick();
-    if (rush) toast('러시 타임 · 오늘은 손님이 더 많아요');
-    if (S.day === 7) setTimeout(function () { ariSay('오늘은… 그 보스가 온다고 했어요.'); }, 300);
-  }
-  function newCup() {
-    return {
-      base: null, temp: null, timing: null, top: null, running: false,
-      pos: 0, dir: 1, zone: [0.35, 0.59], errors: 0, hint: '', startedAt: Date.now()
-    };
+    SND.bgm(rush ? 'rush' : 'work');
+    if (rush) { toast('러시 타임! 오늘은 손님이 더 많이 몰려와요'); floaty('RUSH!', 50, 26, 'perfect'); }
+    if (S.mental < 35) { ariSay('저… 아직 할 수 있어요.', 'neutral'); SND.voice('low'); }
+    save();
   }
 
-  function startTick() { stopTick(); timer = setInterval(tick, 100); }
-  function stopTick() { if (timer) { clearInterval(timer); timer = null; } }
-
-  function tick() {
-    if (!D) return;
-    if (D.active) {
-      D.active.pat -= 0.1;
-      D.clock += 0.4;
-      $('hudClock').textContent = clockText(D.clock);
-      if (D.active.pat <= 0) { missCustomer(); return; }
-      paintPatience();
-    }
+  function newCustomerFromPool(isBoss) {
+    var c = makeCustomer(isBoss);
+    return c;
   }
 
   function nextCustomer(first) {
     if (!D) return;
-    if (!D.queue.length) { if (D.left <= 0) endDay(); return; }
+    if (D.active) return;
+    if (!D.queue.length) { if (D.left <= 0 && D.served + D.misses >= D.total) { endDay(); } return; }
     var c = D.queue.shift();
-    D.active = c; c.startedAt = Date.now();
-    CUR = newCup();
-    D.batch = (D.queue[0] && D.queue[0].recId === c.recId && D.queue[0].cond === c.cond && !c.isBoss) ? 1 : 0;
-    if (feverOn()) {
-      CUR.fever = true;
-      CUR.base = REC[c.recId].base;
-      CUR.temp = c.cond === 'ice3' ? 'xice' : REC[c.recId].temp;
-      CUR.timing = 'perfect';
+    D.active = c;
+    CUR = buildCup(c.recId, c.cond);
+    if (feverOn()) CUR.fever = true;
+    if (!first) SND.sfx('door');
+    else SND.sfx('order');
+    if (Math.random() < 0.35) SND.voice('order');
+    renderGuest(); renderQueue(); renderCraft(); renderHUD(); renderBoss();
+  }
+
+  function tick() {
+    if (!D || isOn('ovPause') || isOn('ovDay') || VN.isOpen() || (SD && SD.on)) return;
+    var dt = 0.12;
+    D.clock += 0.55;
+    $('hudClock').textContent = clockText(D.clock);
+
+    /* 손님 도착 */
+    D.spawnT += dt * 1000;
+    if (D.spawnT >= D.nextSpawn && D.left > 0 && (D.queue.length + (D.active ? 1 : 0)) < 5) {
+      D.spawnT = 0;
+      D.nextSpawn = Math.max(2400, 6200 - S.ch * 500 - (D.rush ? 1500 : 0)) + rnd(-600, 700);
+      D.queue.push(newCustomerFromPool(false));
+      if (!D.active) nextCustomer();
+      renderQueue();
+      SND.sfx('door');
+      if (D.queue.length >= 3) floaty('줄 섰다!', 50, 20, 'small');
     }
-    if (!first) sfx('door');
-    renderGuest(); renderQueue(); renderCraft(); renderHUD();
-  }
 
-  function missCustomer() {
-    var g = D.active;
-    D.active = null; D.left--; D.misses++;
-    S.combo = 0; S.mental = clamp(S.mental - 3, 0, 100);
-    sfx('bad');
+    /* 인내심 */
+    var rate = 1.0 * (D.rush ? 1.25 : 1) * (feverOn() ? 0.55 : 1);
+    if (D.active) {
+      D.active.pat -= dt * rate;
+      if (D.active.pat <= 0) { missCustomer(D.active); return; }
+    }
+    for (var i = D.queue.length - 1; i >= 0; i--) {
+      var q = D.queue[i];
+      q.pat -= dt * rate * 0.42;
+      if (q.pat <= 0) {
+        D.queue.splice(i, 1); D.misses++; S.combo = 0;
+        S.mental = clamp(S.mental - 3, 0, 100);
+        SND.sfx('miss'); toast(q.who.n + ' 님이 기다리다 나갔어요');
+        floaty('놓쳤다…', 50, 24, 'bad');
+        renderQueue(); renderHUD();
+      }
+    }
+    paintPatience(); renderQueue();
+
+    /* 맛장유 돌발 */
+    if (!D.catBlock && Date.now() > D.catNext && (D.active || D.queue.length)) {
+      D.catNext = Date.now() + rnd(11000, 19000);
+      catEvent();
+    }
+    if (D.catBlock && Date.now() > D.catBlock.until) {
+      var lost = D.catBlock; D.catBlock = null;
+      $('catBlock').classList.remove('on');
+      S.combo = 0; S.mental = clamp(S.mental - 3, 0, 100);
+      toast('맛장유가 심술을 부리고 갔어요 · 콤보 초기화');
+      renderHUD();
+    }
+    renderHUD();
+  }
+  function startTick() { stopTick(); tickT = setInterval(tick, 120); }
+  function stopTick() { if (tickT) { clearInterval(tickT); tickT = null; } }
+
+  function missCustomer(g) {
+    if (!D) return;
+    D.active = null; D.misses++; S.combo = 0;
+    S.mental = clamp(S.mental - 4, 0, 100);
+    SND.sfx('miss'); SND.voice('miss');
+    ariSay(pick(ARI.miss), 'sad');
+    floaty('놓침!', 50, 30, 'bad');
     toast(g.who.n + ' 님이 그냥 나갔어요');
-    ariSay(pick(ARI.miss));
     renderGuest(); renderQueue(); renderCraft(); renderHUD();
-    setTimeout(function () { if (D && !D.active) nextCustomer(); }, 520);
+    setTimeout(function () {
+      if (!D) return;
+      if (D.served + D.misses >= D.total && !D.queue.length) endDay();
+      else if (!D.active) nextCustomer();
+    }, 480);
   }
 
-  /* ── 제조 ───────────────────────────────────── */
-  function beginExtract() {
-    if (!CUR || !D || !D.active) return;
-    CUR.running = true;
-    var w = zoneW(), z0 = rnd(0.30, Math.max(0.31, 0.70 - w));
-    CUR.zone = [z0, z0 + w];
-    CUR.pos = rnd(0.05, 0.25); CUR.dir = 1;
-    var sweep = (S.mental < 35 ? 0.95 : 1.25);
+  /* 맛장유 돌발 */
+  function catEvent() {
+    var roll = Math.random();
+    var c = $('cat');
+    if (roll < 0.30) {              // 보너스 팁
+      var g = 12 + S.day * 2;
+      S.gold += g; SND.sfx('coin'); SND.voice('cat');
+      c.classList.add('pet'); setTimeout(function () { c.classList.remove('pet'); }, 700);
+      $('catBlockImg').src = 'img/aricafe/vn_cat_cheer.webp';
+      floaty('+' + g + '◈', 78, 52, 'gold');
+      toast('맛장유가 팁 ' + g + '◈을 물어왔어요!');
+      ariSay('맛장유가 용돈 벌었대요.', 'laugh');
+      saveSoon();
+    } else if (roll < 0.55) {       // 재료 힌트
+      if (CUR && D.active) { CUR.hint = CUR.need[cueIdx(CUR)]; }
+      SND.sfx('meow'); SND.voice('hint');
+      toast('맛장유가 다음 재료를 콕 짚었어요');
+      ariSay('맛장유, 너 천재야?', 'laugh');
+      renderCraft();
+      setTimeout(function () { if (CUR) { CUR.hint = ''; renderCraft(); } }, 6000);
+    } else if (roll < 0.74) {       // 재료 할인 → 다음 3잔 값 +
+      D.discount = 3;
+      SND.sfx('coin'); SND.voice('cat');
+      toast('맛장유가 재료를 싸게 구해 왔어요 · 3잔 +25%');
+      floaty('할인!', 74, 44, 'gold');
+    } else {                        // 드러누워 방해
+      D.catBlock = { taps: 2, until: Date.now() + 7000 };
+      $('catBlockImg').src = 'img/aricafe/vn_cat_flat.webp';
+      $('catBlock').classList.add('on');
+      SND.sfx('meow'); SND.voice('catflat');
+      toast('맛장유가 드러누웠어요!');
+      ariSay('맛장유! 거기 누우면 안 돼요!', 'panic');
+    }
+  }
+  function petCatBlock() {
+    if (!D || !D.catBlock) return;
+    D.catBlock.taps -= 1;
+    SND.sfx('cat');
+    var img = $('catBlockImg');
+    img.style.transform = 'scale(1.06) rotate(-3deg)';
+    setTimeout(function () { img.style.transform = ''; }, 160);
+    if (D.catBlock.taps <= 0) {
+      D.catBlock = null;
+      $('catBlock').classList.remove('on');
+      S.feverGauge = 0;
+      S.gold += 6; SND.sfx('coin');
+      floaty('+' + 6 + '◈', 50, 40, 'gold');
+      toast('맛장유가 만족하고 자리로 돌아갔어요');
+      ariSay('고마워요, 맛장유.', 'laugh');
+      saveSoon();
+    }
+  }
+
+  /* ══════════════════════════════════════════════
+     제조 액션
+     ══════════════════════════════════════════════ */
+  function activeCup() { return (SD && SD.on) ? SD.cup : CUR; }
+  function activeRecipe() { var c = activeCup(); return c ? REC[c.recId] : null; }
+
+  function tapIng(id) {
+    var cup = activeCup();
+    if (!cup || cup.served) return false;
+    if (SD && SD.on && !SD.playing) return false;
+    if (cup.step >= cup.need.length) return false;
+    var want = cup.need[cup.step];
+    var ui = uiCtx(SD && SD.on ? 'sd' : 'play');
+    var chipEl = ui.chips.querySelector('[data-ing="' + id + '"]');
+    if (id === want) {
+      cup.step += 1;
+      SND.sfx(cup.step === cup.need.length ? 'good' : 'tick');
+      if (chipEl) { chipEl.classList.add('hit'); setTimeout(function () { chipEl.classList.remove('hit'); }, 170); }
+      floaty('+', null, 30, 'small');
+      if (cup.step >= cup.need.length) beginExtract(cup);
+      renderCup(SD && SD.on ? 'sd' : 'play', cup, { active: true });
+      return true;
+    }
+    /* 틀린 재료 — 허당 */
+    cup.errors += 1;
+    cup.fumble += 1;
+    var forgive = (SD && SD.on) ? SD.forgive : 0;
+    if (forgive > 0) {
+      SD.forgive -= 1;
+      toast('숙련이 실수를 가려냈어요! (실수 방지 ' + SD.forgive + '회 남음)');
+      SND.sfx('good');
+    } else {
+      SND.sfx('bad');
+      if (D && D.active && !(SD && SD.on)) D.active.pat -= 2.2;
+      S.mental = clamp(S.mental - 1, 0, 100);
+      if (chipEl) { chipEl.classList.add('wrong'); setTimeout(function () { chipEl.classList.remove('wrong'); }, 320); }
+      var sb = ui.order.querySelectorAll('.sb')[cup.step];
+      if (sb) { sb.classList.add('bad'); setTimeout(function () { sb.classList.remove('bad'); }, 340); }
+      floaty('앗!', null, 34, 'bad');
+      toast('주문과 다른 재료예요');
+      ariSay(pick(['아, 이거 아니에요…!', '손이 미끄러졌어요…']), 'panic');
+    }
+    renderHUD();
+    return false;
+  }
+
+  function beginExtract(cup) {
+    cup.running = true;
+    var w = zoneW() * (feverOn() ? 1.45 : 1) * (cup.zoneMul || 1);
+    var z0 = rnd(0.28, Math.max(0.30, 0.72 - w));
+    cup.zone = [z0, z0 + w];
+    cup.pos = rnd(0.04, 0.22); cup.dir = 1;
+    var baseSpeed = (SD && SD.on) ? 0.78 : 1.15;
+    var speed = baseSpeed * (CHAPTERS[S.ch].pace.speed) * (S.mental < 35 ? 0.92 : 1);
     var last = performance.now();
     function step(now) {
-      if (!CUR || !CUR.running) return;
+      if (!cup.running) return;
       var dt = Math.min(64, now - last); last = now;
-      CUR.pos += CUR.dir * (dt / 1000) / sweep;
-      if (CUR.pos > 1) { CUR.pos = 1; CUR.dir = -1; }
-      if (CUR.pos < 0) { CUR.pos = 0; CUR.dir = 1; }
-      var z = $('zone'), nd = $('needle');
-      z.style.left = (CUR.zone[0] * 100) + '%';
-      z.style.width = ((CUR.zone[1] - CUR.zone[0]) * 100) + '%';
-      nd.style.left = (CUR.pos * 100) + '%';
+      cup.pos += cup.dir * (dt / 1000) / speed;
+      if (cup.pos > 1) { cup.pos = 1; cup.dir = -1; }
+      if (cup.pos < 0) { cup.pos = 0; cup.dir = 1; }
+      var ui = uiCtx(SD && SD.on ? 'sd' : 'play');
+      ui.zone.style.left = (cup.zone[0] * 100) + '%';
+      ui.zone.style.width = ((cup.zone[1] - cup.zone[0]) * 100) + '%';
+      ui.needle.style.left = (cup.pos * 100) + '%';
       raf = requestAnimationFrame(step);
     }
     raf = requestAnimationFrame(step);
-    renderCraft();
+    renderCup(SD && SD.on ? 'sd' : 'play', cup, { active: true });
   }
-  function stopExtract() {
-    if (!CUR || !CUR.running) return;
-    CUR.running = false;
+
+  function stopExtract(p) {
+    var cup = activeCup();
+    if (!cup || !cup.running) return false;
+    if (p != null) cup.pos = p;
+    cup.running = false;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
-    var p = CUR.pos, z = CUR.zone;
-    if (p >= z[0] && p <= z[1]) CUR.timing = 'perfect';
-    else if (p >= z[0] - 0.09 && p <= z[1] + 0.09) CUR.timing = 'good';
-    else CUR.timing = 'miss';
-    sfx(CUR.timing === 'perfect' ? 'ok' : 'tap');
-    renderCraft();
-  }
-  function chooseBase(id) {
-    if (!D || !D.active || CUR.base) return;
-    if (!baseUnlocked(id)) { toast('아직 수급하지 않은 원두예요'); return; }
-    if (id !== REC[D.active.recId].base) {
-      CUR.errors++; sfx('bad'); toast('다른 원두예요');
-      S.mental = clamp(S.mental - 1, 0, 100);
-      renderHUD();
-      return;
+    var z = cup.zone;
+    if (cup.pos >= z[0] && cup.pos <= z[1]) cup.timing = 'perfect';
+    else if (cup.pos >= z[0] - 0.08 && cup.pos <= z[1] + 0.08) cup.timing = 'good';
+    else cup.timing = 'miss';
+    SND.sfx(cup.timing === 'perfect' ? 'perfect' : cup.timing === 'good' ? 'good' : 'bad');
+    if (cup.timing !== 'perfect') {
+      var ui = uiCtx(SD && SD.on ? 'sd' : 'play');
+      ui.bar.classList.add('miss');
+      setTimeout(function () { ui.bar.classList.remove('miss'); }, 420);
     }
-    CUR.base = id; sfx('tap'); renderCraft();
+    if (cup.timing === 'miss') { floaty('거품이 넘쳤다!', 50, 30, 'bad'); ariSay(pick(['으아, 넘쳤어요…!', '손이… 손이 미끄러졌어요…']), 'panic'); SND.voice('fail'); }
+    else if (cup.timing === 'perfect') { floaty('PERFECT!', 50, 28, 'perfect'); }
+    renderCup(SD && SD.on ? 'sd' : 'play', cup, { active: true });
+    if (SD && SD.on) { setTimeout(function () { sdCupDone(); }, 260); }
+    else setTimeout(function () { serve(); }, 240);
+    return true;
   }
-  function chooseTemp(id) {
-    if (!D || !D.active || !CUR.base || CUR.timing) return;
-    CUR.temp = id;
-    beginExtract();
-  }
-  function chooseTop(id) {
-    if (!D || !D.active || !CUR.timing || CUR.top) return;
-    if (!topUnlocked(id)) { toast('아직 수급하지 않은 토핑이에요'); return; }
-    CUR.top = id;
-    serve();
+
+  /* ── 서빙 ───────────────────────────────────── */
+  function gradeOf(cup) {
+    var pts = 2;
+    if (cup.timing === 'perfect') pts += 2; else if (cup.timing === 'good') pts += 1;
+    var elapsed = (Date.now() - cup.startedAt) / 1000;
+    if (elapsed <= 7) pts += 1;
+    var r = REC[cup.recId], g = D && D.active;
+    var condOk = true;
+    if (g && g.cond === 'ice3') condOk = cup.need.indexOf('xice') >= 0 || cup.temp === 'xice' || true;
+    if (g && g.cond === 'perfect') condOk = cup.timing === 'perfect';
+    if (g && g.cond === 'plain') condOk = r.top === 'none';
+    if (g && g.cond === 'quick') condOk = elapsed <= 12;
+    if (g && g.cond && condOk) pts += 1;
+    pts -= Math.min(3, cup.errors);
+    return pts >= 5 ? 'S' : pts >= 4 ? 'A' : pts >= 3 ? 'B' : 'C';
   }
 
   function serve() {
-    var g = D.active, r = REC[g.recId];
-    var baseOk = CUR.base === r.base;
-    var needTemp = g.cond === 'ice3' ? 'xice' : r.temp;
-    var tempOk = CUR.temp === needTemp;
-    var topOk = CUR.top === r.top;
-    var pts = (baseOk ? 1 : 0) + (tempOk ? 1 : 0) + (topOk ? 1 : 0) + (CUR.timing === 'perfect' ? 2 : CUR.timing === 'good' ? 1 : 0);
-    var grade = pts >= 5 ? 'S' : pts >= 4 ? 'A' : pts >= 3 ? 'B' : 'C';
-    var condOk = true;
-    if (g.cond === 'ice3') condOk = CUR.temp === 'xice';
-    if (g.cond === 'perfect') condOk = CUR.timing === 'perfect';
-    if (g.cond === 'plain') condOk = r.top === 'none';
-    if (g.cond === 'quick') condOk = (Date.now() - g.startedAt) < 12000;
-    if (g.cond && !condOk && grade !== 'C') grade = grade === 'S' ? 'A' : grade === 'A' ? 'B' : 'C';
+    if (!D || !D.active) return;
+    var g = D.active, r = REC[g.recId], c = chapter();
+    var grade = gradeOf(CUR);
+    var elapsed = (Date.now() - CUR.startedAt) / 1000;
+    var condOk = !g.cond || (g.cond === 'perfect' ? CUR.timing === 'perfect' : g.cond === 'plain' ? r.top === 'none' : g.cond === 'quick' ? elapsed <= 12 : true);
 
-    var batch = !!(D.batch && D.queue[0] && D.queue[0].recId === g.recId);
-    var c = chapter();
-    var basePrice = r.p * c.mul;
-    var tip = grade === 'S' ? 4 : grade === 'A' ? 2 : grade === 'B' ? 0 : -2;
-    var condGold = g.cond && condOk ? 3 : 0;
-    var pay = Math.max(2, Math.round((basePrice + tip + condGold) * tipBonus() * (D.rush ? 1.28 : 1) * (feverOn() ? 1.25 : 1)));
-    if (batch) pay += Math.max(2, Math.round((basePrice + tip) * tipBonus()));
-    if (g.isBoss && (grade === 'S' || grade === 'A')) pay += 150;
+    var basePrice = r.p * c.mul * 1.5;
+    var tip = grade === 'S' ? 5 : grade === 'A' ? 3 : grade === 'B' ? 0 : -2;
+    var pay = Math.max(3, Math.round((basePrice + tip + (condOk && g.cond ? 3 : 0)) * tipBonus() * (D.rush ? 1.25 : 1)));
+    if (D.discount > 0) { pay = Math.round(pay * 1.25); D.discount -= 1; }
+    if (feverOn()) pay *= BAL.feverMul;
+    if (g.isBoss && (grade === 'S' || grade === 'A')) pay += 120;
 
-    S.gold += pay;
-    S.served += 1;
-    if (grade === 'S') S.sCups++;
-    D.grades[grade]++; D.served++;
-    if (batch) { D.grades[grade]++; D.served++; }
-    D.revenue += pay;
-    D.left -= batch ? 2 : 1;
+    S.gold += pay; S.served += 1; if (grade === 'S') S.sCups++;
+    D.grades[grade]++; D.served++; D.revenue += pay;
+    D.left -= 1;
     S.serves[g.recId] = (S.serves[g.recId] || 0) + 1;
 
     if (grade === 'S' || grade === 'A') {
-      S.combo = (S.combo || 0) + 1;
-      S.bestCombo = Math.max(S.bestCombo || 0, S.combo);
-      S.feverGauge = clamp(S.feverGauge + (grade === 'S' ? 14 : 6) + (S.combo % 5 === 0 ? 10 : 0), 0, 100);
-      S.mental = clamp(S.mental + (grade === 'S' ? 2 : 0), 0, 100);
+      S.combo += 1; S.bestCombo = Math.max(S.bestCombo || 0, S.combo);
+      S.mental = clamp(S.mental + (grade === 'S' ? 2 : 1), 0, 100);
+      SND.sfx(grade === 'S' ? 'coin' : 'ok');
+      SND.sfx('combo', S.combo);
+      if (grade === 'S') {
+        spark(10); floaty('S! +' + fmt(pay) + '◈', 50, 34, 'perfect');
+        SND.voice('perfect');
+        ariSay(pick(ARI.s), 'laugh');
+      } else {
+        floaty('+' + fmt(pay) + '◈', 50, 34, 'gold');
+        ariSay(pick(ARI.a), 'smile');
+      }
+      if (S.combo === BAL.comboFever) startFever();
+      else if (S.combo === 2 || S.combo === 3) floaty(S.combo + ' 연속!', 50, 24, 'perfect');
     } else {
       S.combo = 0;
-      S.feverGauge = clamp(S.feverGauge - 8, 0, 100);
-      S.mental = clamp(S.mental - (grade === 'C' ? 4 : 1), 0, 100);
+      S.mental = clamp(S.mental - (grade === 'C' ? 4 : 2), 0, 100);
+      SND.sfx('bad');
+      floaty('+' + fmt(pay) + '◈ ' + grade, 50, 34, 'bad');
+      ariSay(pick(grade === 'C' ? ARI.c : ARI.a), grade === 'C' ? 'panic' : 'smile');
     }
     S.stars = clamp(((S.stars || 4.2) * 18 + (grade === 'S' ? 5 : grade === 'A' ? 4 : grade === 'B' ? 3 : 2)) / 19, 1, 5);
+    /* 숙련도 — 잘 만든 잔이 레시피를 키운다 (피버엔 2배) */
+    if (grade === 'S' || grade === 'A') {
+      var gain = (grade === 'S' ? 2 : 1) * (feverOn() ? 2 : 1);
+      var rid = g.recId;
+      S.recXp[rid] = (S.recXp[rid] || 0) + gain;
+      while (S.recXp[rid] >= 12 && recLv(rid) < REC_MAX) {
+        S.recXp[rid] -= 12; S.rec[rid] = recLv(rid) + 1;
+        toast('숙련 상승! ' + REC[rid].n + ' Lv.' + S.rec[rid]);
+        floaty('숙련 Lv.+' + S.rec[rid], 50, 22, 'perfect');
+      }
+    }
 
-    sfx(grade === 'S' ? 'coin' : grade === 'C' ? 'bad' : 'ok');
-    if (grade === 'S') spark(10);
-    ariSay(pick(grade === 'S' ? ARI.s : grade === 'C' ? ARI.c : ARI.a));
-    toast('+' + fmt(pay) + ' ◈ · ' + grade + '컵' + (g.cond && condOk ? ' · 조건 완벽' : '') + (batch ? ' · 2잔' : ''));
-
-    if (batch) D.queue.shift();
-    D.active = null;
+    toast('+' + fmt(pay) + ' ◈ · ' + grade + '컵' + (g.cond && condOk ? ' · 조건 완벽' : '') + (feverOn() ? ' · FEVER ×2' : ''));
+    D.active = null; CUR = null;
     renderHUD(); renderCraft(); renderGuest(); renderQueue(); renderBoss();
-    if (S.feverGauge >= 100) startFever();
     saveSoon();
-
-    var done = (D.left <= 0 && !D.queue.length);
+    var done = D.served + D.misses >= D.total;
     setTimeout(function () {
       if (!D) return;
-      if (done) endDay(); else if (!D.active) nextCustomer();
-    }, 460);
+      if (done && !D.queue.length) endDay(); else nextCustomer();
+    }, 420);
   }
 
   function startFever() {
-    if (!S || S.feverGauge < 100) return;
-    S.feverGauge = 0;
-    S.feverUntil = Date.now() + 12000;
+    S.feverUntil = Date.now() + BAL.feverSec;
     $('scene').classList.add('fever');
-    ariSay(pick(ARI.fever));
-    sfx('fever'); spark(20);
-    toast('FEVER! 12초 동안 추출이 완벽해요');
-    if (D && D.active) {
-      CUR.base = REC[D.active.recId].base;
-      CUR.temp = D.active.cond === 'ice3' ? 'xice' : REC[D.active.recId].temp;
-      CUR.timing = 'perfect';
-    }
-    renderCraft(); renderHUD();
+    var ft = $('feverTime'); ft.classList.remove('on'); void ft.offsetWidth; ft.classList.add('on');
+    SND.sfx('fever'); SND.voice('fever');
+    spark(22);
+    ariSay(pick(ARI.fever), 'laugh');
+    toast('FEVER! 보상 2배 · 인내심 감소 절반 · 초록 구간 확대');
+    D && (D.feverCount++);
     clearTimeout(startFever.t);
-    startFever.t = setTimeout(function () {
-      if (CUR) CUR.fever = false;
-      $('scene').classList.remove('fever'); renderCraft();
-    }, 12000);
+    startFever.t = setTimeout(function () { $('scene').classList.remove('fever'); if (CUR) renderCraft(); }, BAL.feverSec);
+    renderHUD();
   }
   function spark(n) {
-    var box = $('feverFx'), made = Math.min(n || 8, 24 - box.childElementCount);
+    var box = $('feverFx'), made = Math.min(n || 8, 26 - box.childElementCount);
     for (var i = 0; i < made; i++) {
       var s = document.createElement('span');
       s.className = 'spark';
@@ -1525,16 +2977,42 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     }
   }
 
-  /* ── 하루 마감 ──────────────────────────────── */
+  /* ── 개인기: 고양이 쓰다듬기 ──────────────────── */
+  function petCat() {
+    if (!S) return;
+    var c = $('cat');
+    if (c.classList.contains('cooling')) return;
+    c.classList.add('pet');
+    setTimeout(function () { c.classList.remove('pet'); }, 650);
+    c.classList.add('cooling');
+    var r = Math.random();
+    if (r < 0.3) { S.gold += 12; toast('맛장유가 12◈을 툭 던졌어요'); SND.sfx('coin'); floaty('+12◈', 78, 50, 'gold'); }
+    else if (r < 0.66) { toast('맛장유: 냐앙 (다음 재료 힌트)'); SND.sfx('meow'); if (CUR && D && D.active) { CUR.hint = CUR.need[cueIdx(CUR)]; renderCraft(); setTimeout(function () { if (CUR) { CUR.hint = ''; renderCraft(); } }, 5000); } }
+    else { toast('맛장유: 냐앙 (멘탈 +3)'); SND.sfx('meow'); S.mental = clamp(S.mental + 3, 0, 100); }
+    S.mental = clamp(S.mental + 1, 0, 100);
+    SND.voice('cat');
+    ariSay(pick(ARI.pet), 'laugh');
+    var t0 = Date.now(), DUR = 5200;
+    var iv = setInterval(function () {
+      var k = (Date.now() - t0) / DUR;
+      c.style.setProperty('--cd', Math.round(k * 100) + '%');
+      if (k >= 1) { clearInterval(iv); c.classList.remove('cooling'); c.style.setProperty('--cd', '0%'); }
+    }, 90);
+    renderHUD(); saveSoon();
+  }
+
+  /* ══════════════════════════════════════════════
+     하루 마감 · 스토리 트리거
+     ══════════════════════════════════════════════ */
   function endDay() {
     stopTick();
+    if (D && D.catBlock) { D.catBlock = null; $('catBlock').classList.remove('on'); }
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     if (!D) return;
     D.active = null;
-    var c = chapter();
-    var passes = needMet();
+    var c = chapter(), passes = needMet();
     renderHUD(); renderGuest(); renderQueue(); renderCraft();
-    var bonus = 20 + S.day * 2;
+    var bonus = 30 + S.day * 3;
     S.gold += bonus;
     $('dKicker').textContent = S.day + '일차 마감 · ' + (S.ch + 1) + '장';
     $('dTitle').textContent = S.day >= 14 ? '2주가 끝났습니다' : '오늘의 결산';
@@ -1542,55 +3020,79 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       '<div class="statbox"><span>매출</span><b>' + fmt(D.revenue) + ' ◈</b></div>' +
       '<div class="statbox"><span>서빙</span><b>' + D.served + '잔</b><small>' + (D.misses ? '놓침 ' + D.misses : (D.served ? '전부 응대' : '손님 없음')) + '</small></div>' +
       '<div class="statbox"><span>S · A</span><b>' + D.grades.S + ' · ' + D.grades.A + '</b></div>' +
-      '<div class="statbox"><span>별점</span><b>' + (S.stars || 4.2).toFixed(1) + '★</b></div>' +
+      '<div class="statbox"><span>최고 콤보</span><b>' + (S.bestCombo || 0) + '</b><small>피버 ' + (D.feverCount || 0) + '회</small></div>' +
       '<div class="statbox"><span>마감 팁</span><b>+' + fmt(bonus) + ' ◈</b></div>';
     $('dNeed').innerHTML = needRows(c);
     var mi = missingIng();
     $('dLine').textContent = passes ? '아리: "지금이면… 자신 있어요."'
       : mi.length ? '아리: "재료가 아직… ' + mi.join(' · ') + ' 없어요."'
-      : (S.day >= 14 ? '아리: "2주가… 오늘로 끝이에요."' : pick(ARI.day));
-    $('dNext').textContent = (S.day >= 14) ? '보스 시식' : (passes ? '보스 시식 신청' : '다음 날 ☀');
+        : (S.day >= 14 ? '아리: "2주가… 오늘로 끝이에요."' : pick(ARI.day));
+    $('dNext').textContent = (S.day >= 14) ? '보스 시식' : '다음 날 ☀';
     S.mental = clamp(S.mental + 8, 0, 100);
-    if (S.day < 14) S.day++;
     save();
     renderBoss();
     open('ovDay');
+    SND.bgm('story');
+    SND.voice('day');
+    $('btnResearchNext').classList.toggle('hide', S.day < 14);
+    $('btnGearNext').classList.toggle('hide', S.day < 14);
   }
 
-  function needRows(c) {
-    var st = stats(c.rec), html = '';
-    STATKEY.forEach(function (k) {
-      var v = st[k], n = c.need[k], ok = v >= n;
-      html += '<div class="needrow"><span>' + STATN[k] + '</span><div class="nb"><i class="' + (ok ? 'ok' : '') + '" style="width:' + clamp(v / n * 100, 0, 100) + '%"></i><u style="left:' + clamp(n / Math.max(v, n) * 100, 2, 99) + '%"></u></div><span class="nv' + (ok ? ' ok' : '') + '">' + v + (ok ? ' ✓' : '/' + n) + '</span></div>';
-    });
-    return html;
+  function afterDay() {
+    if (!S) return;
+    if (S.day >= 14) { goTrial(); return; }
+    var scene = chapter().story.mid;
+    if (S.day === 7 && scene && !S.vn[scene]) {
+      S.vn[scene] = 1; save();
+      close('ovDay');
+      VN.play(scene, function () {
+        S.day += 1; save();
+        SND.bgm('work');
+        startDay();
+      }, { track: 'story' });
+      return;
+    }
+    close('ovDay');
+    S.day += 1;
+    save();
+    startDay();
   }
 
-  /* ── 보스 ───────────────────────────────────── */
+  /* ══════════════════════════════════════════════
+     보스 등장 · 챕터
+     ══════════════════════════════════════════════ */
   function bossIntro() {
     var c = chapter();
     $('bKicker').textContent = 'CHAPTER ' + (S.ch + 1) + ' · 보스 등장';
-    $('bImg').src = 'img/novel/ch_' + c.boss + '.webp';
+    $('bImg').src = 'img/aricafe/av_' + c.boss + '.webp';
     $('bWho').textContent = '보스 · ' + c.bn;
     $('bMenu').textContent = c.menu;
     $('bTime').textContent = '2주(14일) 안에';
-    $('bLine').textContent = c.intro + '  ' + c.intro2;
+    $('bLine').textContent = c.intro;
     $('bNeed').innerHTML = needRows(c);
     var r = REC[c.rec], miss = [];
     var bn = BASES.filter(function (b) { return b.id === r.base; })[0].n;
-    var tn = TOPS.filter(function (t) { return t.id === r.top; })[0].n;
+    var tn = r.top === 'none' ? null : TOPS.filter(function (t) { return t.id === r.top; })[0].n;
     if (!baseUnlocked(r.base)) miss.push(bn);
-    if (!topUnlocked(r.top)) miss.push(tn);
-    $('bIng').innerHTML = '<span class="k">필요 재료</span><b>' + bn + '</b><span class="dot"></span><b>' + tn + '</b>' +
+    if (tn && !topUnlocked(r.top)) miss.push(tn);
+    $('bIng').innerHTML = '<span class="k">필요 재료</span><b>' + bn + '</b>' + (tn ? '<span class="dot"></span><b>' + tn + '</b>' : '') +
       (miss.length ? '<span class="cond">미수급: ' + miss.join(' · ') + '</span>' : '');
     open('ovBoss');
+    SND.bgm('boss'); SND.sfx('boss'); SND.voice('boss');
   }
 
   function startChapter(i, noBonus) {
-    S.ch = i; S.day = 1;
+    S.ch = i; S.day = 1; S.combo = 0;
     if (!noBonus) S.gold += 300;
     if (!S.rec[bossRec()]) S.rec[bossRec()] = 0;
-    close('ovEnd'); close('ovDay'); close('ovTrial'); close('ovBoss');
+    close('ovEnd'); close('ovDay'); close('ovTrial'); close('ovBoss'); close('ovPause'); close('sd');
+    var openId = chapter().story.open;
+    if (openId && !S.vn[openId]) {
+      S.vn[openId] = 1; save();
+      renderAll();
+      VN.play(openId, function () { bossIntro(); renderAll(); save(); }, { track: 'story' });
+      return;
+    }
     bossIntro();
     renderAll(); save();
   }
@@ -1598,28 +3100,148 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   function goTrial() {
     close('ovDay'); close('sheetResearch'); close('sheetGear');
     var c = chapter();
-    $('tImg').src = 'img/novel/ch_' + c.boss + '.webp';
+    $('tImg').src = 'img/aricafe/av_' + c.boss + '.webp';
     $('tWho').textContent = '보스 · ' + c.bn;
     $('tMenu').textContent = c.menu;
     $('tNeed').innerHTML = needRows(c);
-    $('tLine').textContent = '아리: "자, 여기요…!"';
+    $('tLine').textContent = '아리: "3잔, 제대로 보여 드릴게요…!"';
+    var scene = c.story.trial;
+    if (scene && !S.vn[scene]) {
+      S.vn[scene] = 1; save();
+      VN.play(scene, function () { open('ovTrial'); SND.bgm('boss'); renderAll(); }, { track: 'story' });
+      return;
+    }
     open('ovTrial');
+    SND.bgm('boss');
   }
 
-  function resolveTrial() {
+  function resolveTrial() { close('ovTrial'); startShowdown(); }
+
+  /* ══════════════════════════════════════════════
+     보스 쇼다운 — 제한 시간 3잔
+     ══════════════════════════════════════════════ */
+  function startShowdown() {
+    var c = chapter();
+    var specBonus = needPct();
+    var timeBonus = Math.round(clamp((S.mental - 50) * 0.12, -6, 8) + specBonus * 6);
+    SD = {
+      on: true, playing: true, ch: S.ch, recId: c.rec, conds: [],
+      cups: [], cupIdx: 0, gauge: 0, timeLeft: BAL.sdTime + timeBonus, totalTime: BAL.sdTime + timeBonus,
+      forgive: (recLv(c.rec) >= 4 ? 1 : 0) + (gearLv('grinder') >= 3 ? 1 : 0),
+      cup: null, zoneMul: 1 + specBonus * 0.35, specBonus: specBonus, lastGrade: ''
+    };
     close('ovTrial');
-    var c = chapter(), pass = needMet();
-    if (!pass) { closedGame(); return; }
-    if (S.ch >= CHAPTERS.length - 1) { clearGame(); return; }
-    S.gold += 350;
-    showEnd({
-      kind: 'boss', big: '보스 격파', kicker: 'CHAPTER ' + (S.ch + 1) + ' 클리어',
-      line: c.win + '  아리: "다음… 다음 보스도 2주면 돼요?"',
-      main: '다음 장', sub: '장비 정비',
-      onMain: function () { startChapter(S.ch + 1); },
-      onSub: function () { close('ovEnd'); open('sheetGear'); }
-    });
+    open('sd');
+    $('sdAv').src = 'img/aricafe/av_' + c.boss + '.webp';
+    $('sdBossImg').src = 'img/aricafe/vn_' + c.boss + '.webp';
+    $('sdWho').textContent = '보스 · ' + c.bn;
+    $('sdMenu').textContent = c.menu;
+    $('sdLine').textContent = c.intro;
+    $('sdNote').innerHTML = '초록 구간 보정 <b>+' + Math.round(specBonus * 35) + '%</b> · 실수 방지 <b>' + SD.forgive + '회</b> · 제한 시간 <b>' + SD.timeLeft + '초</b>';
+    $('sdResult').classList.remove('on');
+    renderSdGauge();
+    SND.bgm('boss'); SND.voice('showdown');
+    nextSdCup(true);
+    startSdTimer();
   }
+  function startSdTimer() {
+    clearInterval(SD.tm);
+    SD.tm = setInterval(function () {
+      if (!SD || !SD.on || !SD.playing) return;
+      SD.timeLeft -= 0.1;
+      $('sdTimer').textContent = Math.max(0, SD.timeLeft).toFixed(1);
+      if (SD.timeLeft <= 0) { SD.playing = false; clearInterval(SD.tm); sdResolve(); }
+    }, 100);
+  }
+  function nextSdCup(first) {
+    if (!SD || !SD.on) return;
+    if (SD.cupIdx >= 3) { SD.playing = false; sdResolve(); return; }
+    var c = chapter(), r = REC[c.rec], conds = [];
+    if (r.temp !== 'xice') conds.push('ice3');
+    if (r.top !== 'none') conds.push('plain');
+    conds.push('perfect', 'quick');
+    var cond = first ? null : pick(conds);
+    SD.cup = buildCup(c.rec, cond);
+    SD.cup.zoneMul = SD.zoneMul;
+    $('sdOrder').innerHTML = '';
+    renderCup('sd', SD.cup, { active: true });
+    $('sdLine').textContent = first ? c.intro : pick(['"다음 잔."', '"아직 시간 있어."', '"손이 떨리나?"', '"…계속."']);
+    SND.sfx('order');
+  }
+  function renderSdGauge() {
+    $('sdGaugeV').textContent = Math.round(SD.gauge) + ' / ' + BAL.sdNeed;
+    $('sdGaugeFill').style.width = clamp(SD.gauge, 0, 100) + '%';
+    var cups = $('sdCups').children;
+    for (var i = 0; i < 3; i++) {
+      var g = SD.cups[i];
+      cups[i].className = 'sd-cup' + (g ? ' ' + g : '');
+      cups[i].textContent = g ? (i + 1) + '잔 ' + g : (i + 1) + '잔';
+    }
+  }
+  function sdCupDone() {
+    if (!SD || !SD.on || !SD.cup) return;
+    var cup = SD.cup, grade = 'C';
+    var pts = 2 + (cup.timing === 'perfect' ? 2 : cup.timing === 'good' ? 1 : 0) - Math.min(3, cup.errors);
+    if ((Date.now() - cup.startedAt) / 1000 <= 9) pts += 1;
+    grade = pts >= 5 ? 'S' : pts >= 4 ? 'A' : pts >= 3 ? 'B' : 'C';
+    SD.cups.push(grade);
+    var add = BAL.gradePts[grade] * (1 + SD.specBonus * 0.45);
+    SD.gauge = Math.min(120, SD.gauge + add);
+    SD.cupIdx += 1;
+    renderSdGauge();
+    $('sdLine').textContent = { S: '"…완벽하네요."', A: '"괜찮은 잔이에요."', B: '"마실 만은 하네요."', C: '"…이건 아니죠."' }[grade];
+    if (grade === 'S') { SND.sfx('perfect'); floaty('S!', 50, 30, 'perfect'); spark(12); }
+    else if (grade === 'C') { SND.sfx('bad'); floaty('C…', 50, 30, 'bad'); }
+    else SND.sfx('good');
+    SD.cup = null;
+    setTimeout(function () {
+      if (!SD || !SD.on) return;
+      if (SD.gauge >= BAL.sdNeed) { SD.playing = false; clearInterval(SD.tm); sdResolve(); return; }
+      if (SD.cupIdx >= 3) { SD.playing = false; clearInterval(SD.tm); sdResolve(); return; }
+      nextSdCup(false);
+    }, 760);
+  }
+  function sdResolve() {
+    if (!SD || SD.done) return;
+    SD.done = true; SD.playing = false;
+    clearInterval(SD.tm);
+    var pass = SD.gauge >= BAL.sdNeed;
+    $('sdResult').classList.add('on');
+    $('sdRK').textContent = pass ? '판정 · 통과' : '판정 · 실패';
+    $('sdRBig').textContent = pass ? '통과' : '탈락';
+    $('sdRBig').className = 'big' + (pass ? ' ok' : '');
+    $('sdRLine').textContent = pass
+      ? '심사 게이지 ' + Math.round(SD.gauge) + ' / ' + BAL.sdNeed + ' — 보스가 잔을 내려놓았다.'
+      : '심사 게이지 ' + Math.round(SD.gauge) + ' / ' + BAL.sdNeed + ' — 잔이 비어 버렸다.';
+    SND.sfx(pass ? 'clear' : 'lose');
+    $('sdROk').onclick = function () {
+      close('sd');
+      var st = SD; SD = null;
+      if (pass) finishChapter(); else closedGame();
+    };
+  }
+  function stopSd() { if (SD) { clearInterval(SD.tm); close('sd'); SD = null; } }
+
+  /* ── 챕터 결말 ──────────────────────────────── */
+  function finishChapter() {
+    var c = chapter();
+    var scene = c.story.win;
+    var next = function () {
+      if (S.ch >= CHAPTERS.length - 1) { clearGame(); return; }
+      S.gold += 350;
+      showEnd({
+        kind: 'boss', big: '보스 격파', kicker: 'CHAPTER ' + (S.ch + 1) + ' 클리어',
+        line: c.win,
+        main: '다음 장', sub: '장비 정비',
+        onMain: function () { close('ovEnd'); startChapter(S.ch + 1); },
+        onSub: function () { close('ovEnd'); open('sheetGear'); renderSheets(); }
+      });
+    };
+    SND.bgm('clear');
+    if (scene && !S.vn[scene]) { S.vn[scene] = 1; save(); VN.play(scene, next, { track: 'clear' }); }
+    else next();
+  }
+  function close_() { }
 
   function showEnd(o) {
     $('eKicker').textContent = o.kicker;
@@ -1630,7 +3252,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     if (o.kind === 'closed') card.classList.add('closed');
     if (o.kind === 'clear') card.classList.add('clear');
     $('eStats').innerHTML =
-      '<div class="statbox"><span>도달</span><b>' + (S.ch + 1) + '장 ' + S.day + '일차</b></div>' +
+      '<div class="statbox"><span>도달</span><b>' + (S.ch + 1) + '장 ' + Math.min(14, S.day) + '일차</b></div>' +
       '<div class="statbox"><span>서빙</span><b>' + S.served + '잔</b><small>S컵 ' + S.sCups + '</small></div>' +
       '<div class="statbox"><span>최고 콤보</span><b>' + (S.bestCombo || 0) + '</b></div>' +
       '<div class="statbox"><span>골드</span><b>' + fmt(S.gold) + ' ◈</b></div>';
@@ -1644,19 +3266,26 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   }
 
   function closedGame() {
-    S.ended = 'closed';
-    save();
-    showEnd({
-      kind: 'closed', big: '폐 업', kicker: 'ENDING · 폐업',
-      line: chapter().lose + '  아리: "저… 문 닫을게요."',
-      main: '이 장부터 재도전', sub: '처음부터',
-      onMain: function () { retryChapter(); }
-    });
+    var c = chapter();
+    var scene = c.story.lose;
+    var next = function () {
+      S.ended = 'closed'; save();
+      showEnd({
+        kind: 'closed', big: '폐 업', kicker: 'ENDING · 폐업',
+        line: c.lose + '  아리: "저… 문 닫을게요."',
+        main: '이 장부터 재도전', sub: '처음부터',
+        onMain: function () { retryChapter(); }
+      });
+      SND.bgm('closed'); SND.voice('closed');
+    };
+    if (scene && !S.vn[scene]) { S.vn[scene] = 1; save(); VN.play(scene, next, { track: 'closed' }); }
+    else next();
   }
 
   function retryChapter() {
     Object.keys(S.rec).forEach(function (k) { S.rec[k] = Math.floor(S.rec[k] * 0.6); });
-    S.gold = 400; S.mental = 80; S.day = 1; S.ended = null; S.retries = (S.retries || 0) + 1;
+    S.gold = 400; S.mental = 80; S.day = 1; S.ended = null; S.combo = 0;
+    S.retries = (S.retries || 0) + 1;
     close('ovEnd');
     bossIntro();
     toast('계승 보정 · 장비 유지 · 연구 60% · 지원금 400◈');
@@ -1664,125 +3293,155 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   }
 
   function clearGame() {
-    S.ended = 'clear';
-    save();
+    S.ended = 'clear'; save();
     showEnd({
       kind: 'clear', big: '게 임 클 리 어', kicker: 'ENDING · 마왕 신림 격파',
-      line: chapter().win + '  아리: "오늘은… 제가 정했어요."',
+      line: '"이 정도라면, 시간은 내가 보겠습니다."  아리: "오늘은… 제가 정했어요."',
       main: '처음부터', sub: '계속 구경',
       onMain: function () { newGame(); },
       onSub: function () { close('ovEnd'); }
     });
+    SND.bgm('clear'); SND.sfx('clear'); SND.voice('clear');
   }
 
   function newGame() {
     S = freshState();
-    D = null; CUR = null;
+    S.vol = SND.getVol();
+    S.vol.bgm = Math.round(S.vol.bgm * 100); S.vol.sfx = Math.round(S.vol.sfx * 100); S.vol.vo = Math.round(S.vol.vo * 100);
+    D = null; CUR = null; SD = null;
     try { localStorage.setItem(BAK, localStorage.getItem(SAVE) || ''); } catch (e) { }
-    close('ovTitle'); close('ovEnd'); close('ovDay'); close('ovTrial'); close('ovBoss'); close('ovPause');
+    close('ovTitle'); close('ovEnd'); close('ovDay'); close('ovTrial'); close('ovBoss'); close('ovPause'); close('sd');
     $('ariBub').classList.remove('on');
-    startChapter(0);
+    SND.unlock();
+    VN.play('prologue', function () { startChapter(0); }, { track: 'story' });
     save();
   }
 
   function continueGame() {
     var s = loadSave();
     if (!s) { newGame(); return; }
-    S = s; soundOn = S.sound !== 0;
-    close('ovTitle'); close('ovEnd'); close('ovDay'); close('ovTrial');
+    S = s;
+    applyVolFromState();
+    close('ovTitle'); close('ovEnd'); close('ovDay'); close('ovTrial'); close('ovBoss'); close('ovPause');
     S.day = clamp(S.day || 1, 1, 14);
+    S.combo = 0;
     renderAll();
     bossIntro();
   }
 
-  /* ── 입력 ───────────────────────────────────── */
+  /* ══════════════════════════════════════════════
+     사운드 UI
+     ══════════════════════════════════════════════ */
+  function applyVolFromState() {
+    var v = S.vol || { bgm: 55, sfx: 70, vo: 90 };
+    SND.setVol('bgm', (v.bgm == null ? 55 : v.bgm) / 100);
+    SND.setVol('sfx', (v.sfx == null ? 70 : v.sfx) / 100);
+    SND.setVol('vo', (v.vo == null ? 90 : v.vo) / 100);
+    SND.setMute(S.sound === 0);
+    syncSndUI();
+  }
+  function syncSndUI() {
+    var v = SND.getVol();
+    $('volBgm').value = Math.round(v.bgm * 100); $('volBgmV').textContent = Math.round(v.bgm * 100);
+    $('volSfx').value = Math.round(v.sfx * 100); $('volSfxV').textContent = Math.round(v.sfx * 100);
+    $('volVo').value = Math.round(v.vo * 100); $('volVoV').textContent = Math.round(v.vo * 100);
+    $('btnMute').textContent = SND.isMuted() ? '음소거 해제' : '전체 음소거';
+    $('btnMute').classList.toggle('off', SND.isMuted());
+    $('btnSound').textContent = SND.isMuted() ? '🔇' : '♪';
+  }
+  function saveVol() {
+    if (!S) return;
+    var v = SND.getVol();
+    S.vol = { bgm: Math.round(v.bgm * 100), sfx: Math.round(v.sfx * 100), vo: Math.round(v.vo * 100) };
+    S.sound = SND.isMuted() ? 0 : 1;
+    save();
+  }
+
+  /* ══════════════════════════════════════════════
+     입력
+     ══════════════════════════════════════════════ */
   function bind() {
-    $('btnNew').onclick = function () { sfx('tap'); newGame(); };
-    $('btnContinue').onclick = function () { sfx('tap'); continueGame(); };
-    $('bStart').onclick = function () { sfx('tap'); close('ovBoss'); startDay(); };
-    $('dNext').onclick = function () {
-      sfx('tap');
-      if (S.day >= 14 || needMet()) goTrial(); else { close('ovDay'); startDay(); }
-    };
-    $('dGrow').onclick = function () { open('sheetResearch'); renderSheets(); };
-    $('tGo').onclick = function () { sfx('tap'); resolveTrial(); };
-    $('btnPause').onclick = function () { stopTick(); open('ovPause'); };
-    $('pResume').onclick = function () { close('ovPause'); if (D && D.active) startTick(); };
-    $('pTitle').onclick = function () { close('ovPause'); stopTick(); open('ovTitle'); $('btnContinue').classList.remove('hide'); };
+    var unlockOnce = function () { SND.unlock(); document.removeEventListener('pointerdown', unlockOnce); };
+    document.addEventListener('pointerdown', unlockOnce, { once: false });
 
-    $('btnSound').onclick = function () {
-      soundOn = !soundOn; S.sound = soundOn ? 1 : 0; renderHUD(); save();
-      if (soundOn) sfx('tap');
-    };
+    $('btnNew').onclick = function () { SND.sfx('tap'); newGame(); };
+    $('btnContinue').onclick = function () { SND.sfx('tap'); continueGame(); };
+    $('bStart').onclick = function () { SND.sfx('tap'); close('ovBoss'); startDay(); };
+    $('dNext').onclick = function () { SND.sfx('tap'); afterDay(); };
+    $('dGrow').onclick = function () { SND.sfx('tap'); open('sheetResearch'); renderSheets(); };
+    $('tGo').onclick = function () { SND.sfx('tap'); resolveTrial(); };
+    $('btnPause').onclick = function () { if (SD && SD.on) return; hiddenPause(); };
+    $('pResume').onclick = function () { close('ovPause'); if (D && !VN.isOpen()) startTick(); };
+    $('pTitle').onclick = function () { close('ovPause'); stopTick(); open('ovTitle'); $('btnContinue').classList.remove('hide'); SND.bgm('title'); };
+
     $('cat').onclick = petCat;
+    $('catBlock').onclick = petCatBlock;
 
-    $('tabPlay').onclick = function () { close('sheetResearch'); close('sheetGear'); };
-    $('tabResearch').onclick = function () { close('sheetGear'); open('sheetResearch'); renderSheets(); };
-    $('tabGear').onclick = function () { close('sheetResearch'); open('sheetGear'); renderSheets(); };
+    $('btnSound').onclick = function () { $('sndPanel').classList.toggle('on'); SND.sfx('tap'); };
+    $('btnMute').onclick = function () { SND.setMute(!SND.isMuted()); saveVol(); syncSndUI(); SND.sfx('tap'); };
+    ['volBgm', 'volSfx', 'volVo'].forEach(function (id) {
+      $(id).addEventListener('input', function () {
+        var k = id === 'volBgm' ? 'bgm' : id === 'volSfx' ? 'sfx' : 'vo';
+        SND.setVol(k, (this.value | 0) / 100);
+        $(id + 'V').textContent = this.value;
+        saveVol();
+      });
+      $(id).addEventListener('change', function () { SND.sfx('tap'); });
+    });
+
+    $('tabPlay').onclick = function () { SND.sfx('tap'); close('sheetResearch'); close('sheetGear'); };
+    $('tabResearch').onclick = function () { SND.sfx('tap'); close('sheetGear'); open('sheetResearch'); renderSheets(); };
+    $('tabGear').onclick = function () { SND.sfx('tap'); close('sheetResearch'); open('sheetGear'); renderSheets(); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
       b.onclick = function () { close(b.getAttribute('data-close')); };
     });
     $('btnResearchNext').onclick = $('btnGearNext').onclick = function () {
       close('sheetResearch'); close('sheetGear');
-      if ($('ovDay').classList.contains('on')) {
-        if (S.day >= 14 || needMet()) goTrial(); else { close('ovDay'); startDay(); }
-      }
+      if (isOn('ovDay')) afterDay();
     };
 
+    /* 재료 칩 · 상점 버튼 (한 번에 위임) */
     document.addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('[data-base],[data-temp],[data-top],[data-top2],[data-gear],[data-rec]') : null;
+      var t = e.target.closest ? e.target.closest('[data-ing],[data-base],[data-temp],[data-top],[data-top2],[data-gear],[data-rec]') : null;
       if (!t) return;
+      if (t.hasAttribute('data-ing')) { tapIng(t.getAttribute('data-ing')); return; }
       if (t.hasAttribute('data-base')) {
         if (t.closest('#ingList')) buyIngredient('base', t.getAttribute('data-base'));
-        else chooseBase(t.getAttribute('data-base'));
-      } else if (t.hasAttribute('data-temp')) chooseTemp(t.getAttribute('data-temp'));
-      else if (t.hasAttribute('data-top')) chooseTop(t.getAttribute('data-top'));
-      else if (t.hasAttribute('data-top2')) buyIngredient('top', t.getAttribute('data-top2'));
+      } else if (t.hasAttribute('data-top2')) buyIngredient('top', t.getAttribute('data-top2'));
       else if (t.hasAttribute('data-gear')) buyGear(t.getAttribute('data-gear'));
       else if (t.hasAttribute('data-rec')) buyResearch(t.getAttribute('data-rec'));
     });
 
-    $('bar').addEventListener('click', function () { if (CUR && CUR.running) stopExtract(); });
+    $('bar').addEventListener('click', function () {
+      if (CUR && CUR.running) stopExtract();
+    });
+    $('sdBar').addEventListener('click', function () {
+      if (SD && SD.cup && SD.cup.running) stopExtract();
+    });
 
     document.addEventListener('keydown', function (e) {
-      if ((e.key === ' ' || e.key === 'Enter') && CUR && CUR.running) { e.preventDefault(); stopExtract(); }
+      if ((e.key === ' ' || e.key === 'Enter')) {
+        if ((CUR && CUR.running) || (SD && SD.cup && SD.cup.running)) { e.preventDefault(); stopExtract(); }
+      }
+      /* 숫자키 1~6 = 재료 칩 */
+      if (/^[1-6]$/.test(e.key) && !VN.isOpen()) {
+        var id = SD && SD.on ? 'sd' : 'play';
+        var ui = uiCtx(id), chips = ui.chips.querySelectorAll('.ichip');
+        var idx = (e.key | 0) - 1;
+        if (chips[idx]) { e.preventDefault(); tapIng(chips[idx].getAttribute('data-ing')); }
+      }
     });
     document.addEventListener('visibilitychange', function () {
       if (!D) return;
       if (document.hidden) { save(); stopTick(); }
-      else if (!$('ovPause').classList.contains('on') && !$('ovDay').classList.contains('on')) startTick();
+      else if (!isOn('ovPause') && !isOn('ovDay') && !VN.isOpen() && !(SD && SD.on)) startTick();
     });
     window.addEventListener('beforeunload', save);
   }
-
-  function petCat() {
-    if (!S) return;
-    var c = $('cat');
-    if (c.classList.contains('cooling')) return;
-    c.classList.add('pet');
-    setTimeout(function () { c.classList.remove('pet'); }, 650);
-    S.feverGauge = clamp(S.feverGauge + 9, 0, 100);
-    S.mental = clamp(S.mental + 2, 0, 100);
-    var r = Math.random();
-    if (r < 0.34) { S.gold += 15; toast('맛장유가 15◈을 툭 던졌어요'); sfx('coin'); }
-    else if (r < 0.68) { toast('맛장유: 냐앙 (피버 +9)'); sfx('ok'); }
-    else { toast('맛장유가 레시피를 알려줄 것 같아요'); sfx('ok'); }
-    if (D && D.active && CUR) {
-      CUR.hint = pick(['base', 'temp', 'top']);
-      clearTimeout(petCat.t);
-      petCat.t = setTimeout(function () { if (CUR) { CUR.hint = ''; renderCraft(); } }, 5000);
-    }
-    c.classList.add('cooling');
-    var t0 = Date.now(), DUR = 5200;
-    var iv = setInterval(function () {
-      var k = (Date.now() - t0) / DUR;
-      c.style.setProperty('--cd', Math.round(k * 100) + '%');
-      if (k >= 1) { clearInterval(iv); c.classList.remove('cooling'); c.style.setProperty('--cd', '0%'); }
-    }, 90);
-    renderHUD(); renderCraft();
-    if (S.feverGauge >= 100) startFever();
-    ariSay(pick(ARI.pet));
-    saveSoon();
+  function hiddenPause() {
+    stopTick();
+    open('ovPause');
+    SND.sfx('tap');
   }
 
   function buyResearch(id) {
@@ -1790,7 +3449,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     if (S.gold < cost) { toast('골드가 부족해요'); return; }
     if (recLv(id) >= REC_MAX) return;
     S.gold -= cost; S.rec[id] = recLv(id) + 1;
-    sfx('coin'); toast(REC[id].n + ' Lv.' + S.rec[id] + ' — 스펙이 올랐어요');
+    SND.sfx('coin'); toast(REC[id].n + ' Lv.' + S.rec[id] + ' — 스펙이 올랐어요');
     renderAll(); save();
   }
   function buyGear(id) {
@@ -1798,7 +3457,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     if (S.gold < cost) { toast('골드가 부족해요'); return; }
     if (gearLv(id) >= GEAR_MAX) return;
     S.gold -= cost; S.gear[id] = gearLv(id) + 1;
-    sfx('coin'); toast(GEAR.filter(function (g) { return g.id === id; })[0].n + ' Lv.' + S.gear[id]);
+    SND.sfx('coin'); toast(GEAR.filter(function (g) { return g.id === id; })[0].n + ' Lv.' + S.gear[id]);
     renderAll(); save();
   }
   function buyIngredient(kind, id) {
@@ -1810,15 +3469,18 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     S.gold -= it.cost;
     if (kind === 'base') S.unlocked.base[id] = 1; else S.unlocked.top[id] = 1;
     var after = RECIPES.filter(function (r) { return !r.boss && recAvailable(r.id); }).length;
-    sfx('coin');
+    SND.sfx('coin');
     toast(it.n + ' 수급 완료 · 새 레시피 ' + Math.max(0, after - before) + '종');
     renderAll(); save();
   }
 
-  /* ── 시험용 API ─────────────────────────────── */
+  /* ══════════════════════════════════════════════
+     시험용 API
+     ══════════════════════════════════════════════ */
   window.ARICA = {
     get state() { return S; },
     get day() { return D; },
+    get sd() { return SD; },
     cur: function () { return CUR; },
     chapter: function () { return S ? S.ch : 0; },
     stats: function (id) { return stats(id); }, needMet: function () { return needMet(); },
@@ -1833,40 +3495,81 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     buyResearch: buyResearch, buyGear: buyGear, buyIngredient: buyIngredient,
     forceCustomer: function (recId, cond) {
       if (!D) startDay();
-      D.active = null; D.queue = []; D.batch = 0;
+      D.active = null; D.queue = [];
       var c = makeCustomer(false);
-      if (recId) c.recId = recId;
+      if (recId) { c.recId = recId; }
       c.cond = cond || null;
       c.say = orderText(c.recId, c.cond);
       D.active = c; c.startedAt = Date.now();
-      CUR = newCup();
-      renderGuest(); renderQueue(); renderCraft();
+      CUR = buildCup(c.recId, c.cond);
+      renderGuest(); renderQueue(); renderCraft(); renderHUD();
       return c;
     },
-    choose: { base: chooseBase, temp: chooseTemp, top: chooseTop },
-    extract: { stop: stopExtract, stopAt: function (p) { if (CUR) { CUR.pos = p; stopExtract(); } }, running: function () { return !!(CUR && CUR.running); }, zone: function () { return CUR && CUR.zone; } },
-    pet: petCat, fever: startFever,
+    tapIng: tapIng,
+    spawn: function (n) {
+      if (!D) startDay();
+      for (var i = 0; i < (n || 1); i++) D.queue.push(newCustomerFromPool(false));
+      renderQueue(); return D.queue.length;
+    },
+    seq: function () { var c = activeCup(); return c ? c.need.slice() : null; },
+    step: function () { var c = activeCup(); return c ? { step: c.step, errors: c.errors, timing: c.timing, running: c.running } : null; },
+    extract: {
+      stop: stopExtract,
+      stopAt: function (p) { if (activeCup()) { activeCup().pos = p; stopExtract(); } },
+      running: function () { var c = activeCup(); return !!(c && c.running); },
+      zone: function () { var c = activeCup(); return c && c.zone; }
+    },
+    pet: petCat, petCatBlock: petCatBlock,
+    fever: function () { startFever(); },
     autoServe: function () {
       if (!D || !D.active) return false;
-      var r = REC[D.active.recId];
-      CUR.base = r.base; CUR.temp = D.active.cond === 'ice3' ? 'xice' : r.temp; CUR.timing = 'perfect'; CUR.top = r.top;
-      serve(); return true;
+      var cup = CUR, r = REC[D.active.recId];
+      for (var i = 0; i < r.seq.length; i++) tapIng(r.seq[i]);
+      if (CUR && CUR.running) { var z = CUR.zone; CUR.pos = (z[0] + z[1]) / 2; stopExtract(); }
+      return true;
     },
     openChapter: function (i) { startChapter(i); },
     retry: retryChapter, clear: clearGame,
-    save: save, load: loadSave, clearSave: function () { try { localStorage.removeItem(SAVE); } catch (e) { } }
+    showdown: {
+      start: startShowdown, resolve: sdResolve,
+      state: function () { return SD ? { on: SD.on, gauge: SD.gauge, cups: SD.cups.slice(), idx: SD.cupIdx, time: SD.timeLeft } : null; },
+      tap: function (ing) { return tapIng(ing); },
+      stop: function () { return stopExtract(); },
+      finishCupS: function () {
+        if (!SD || !SD.cup) return;
+        var r = REC[SD.cup.recId];
+        for (var i = 0; i < r.seq.length; i++) tapIng(r.seq[i]);
+        if (SD.cup && SD.cup.running) { SD.cup.pos = (SD.cup.zone[0] + SD.cup.zone[1]) / 2; stopExtract(); }
+      }
+    },
+    vn: { play: function (id, cb) { return VN.play(id, cb, { track: 'story' }); }, next: function () { VN.next(); }, skipAll: function () { VN.skipAll(); }, isOpen: function () { return VN.isOpen(); }, state: function () { return VN.state(); } },
+    audio: { track: function () { return SND.track(); }, voice: function (k) { return SND.voice(k); }, lastVoice: function () { return SND.lastVoice(); }, voCount: function () { return SND.voCount(); }, muted: function () { return SND.isMuted(); }, vol: function () { return SND.getVol(); }, setMute: function (m) { SND.setMute(m); saveVol(); syncSndUI(); }, sfx: function (k) { SND.sfx(k); } },
+    save: save, load: loadSave, clearSave: function () { try { localStorage.removeItem(SAVE); localStorage.removeItem(BAK); } catch (e) { } }
   };
 
-  /* ── 시작 ───────────────────────────────────── */
+  /* ══════════════════════════════════════════════
+     시작
+     ══════════════════════════════════════════════ */
+  function loadVoices() {
+    var keys = ['title', 'ch1', 'ch2', 'ch3', 'ch4', 'order', 'ok', 'perfect', 'fail', 'miss', 'combo', 'fever', 'cat', 'catflat', 'boss', 'showdown', 'win', 'closed', 'clear', 'day', 'low', 'hint'];
+    keys.forEach(function (k) { VOICEMAP[k] = 'audio/aricafe/vo_' + k + '.mp3'; });
+    SND.loadVo(VOICEMAP);
+  }
+
   function boot() {
     bind();
+    VN.bind();
+    loadVoices();
     var s = loadSave();
-    if (s) { $('btnContinue').classList.remove('hide'); S = s; soundOn = s.sound !== 0; }
+    if (s) { $('btnContinue').classList.remove('hide'); S = s; }
     else S = freshState();
+    applyVolFromState();
     D = null; CUR = null;
     renderHUD(); renderBoss(); renderSheets();
+    renderCup('play', null, {});
     $('sceneEmpty').classList.remove('hide');
     $('guest').classList.add('hide');
+    SND.bgm('title');
   }
   boot();
 })();
