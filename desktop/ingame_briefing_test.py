@@ -19,6 +19,8 @@ TTS 실재생(edge-tts·MCI)은 이 시험에서 하지 않는다 — 여기서�
     python desktop/ingame_briefing_test.py
 """
 import ast
+import sys
+import types
 import hashlib
 import os
 import re
@@ -35,9 +37,21 @@ TREE = ast.parse(SRC_TEXT)
 
 _DEFS = {n.name: n for n in TREE.body if isinstance(n, ast.FunctionDef)}
 
+# 소스의 클립 표를 그대로 읽어 온다(표를 따로 적으면 실제 코드와 어긋날 수 있다)
+_CLIPS = {}
+for _node in TREE.body:
+    if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "_BRIEF_CLIPS" for t in _node.targets):
+        _CLIPS = ast.literal_eval(_node.value)
+assert len(_CLIPS) == 42, f"_BRIEF_CLIPS 는 42개여야 합니다({len(_CLIPS)})"
+
+_HERE_DIR = HERE
+_fake_sys = types.SimpleNamespace(frozen=False, executable=sys.executable)
+
 BRIEF_FUNCS = (
     "_brief_base_name", "_brief_sv", "_brief_pos_norm", "_brief_ira", "_brief_live_pos", "_brief_main_pos",
     "_brief_match_live", "_brief_direction_lines", "_brief_trim", "_build_ingame_briefing",
+    "_brief_clip_file", "_brief_role_kor", "_brief_direction_clip", "_build_brief_clip_plan",
+    "_brief_play_clip_plan",
     "_brief_game_key", "_brief_claim", "_ingame_briefing_tick", "_ingame_briefing_worker",
     "_brief_champ_by_id", "_brief_pseudo_live",
 )   # _brief_champ_kor·_speak_neural_tts 는 가짜로 바꿔 끼운다(load_one 으로 따로 뺀다)
@@ -74,15 +88,24 @@ class FakeThreading:
 
 
 def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
-            speak_recorder=None, my_side="blue", champ_kor=None):
+            speak_recorder=None, my_side="blue", champ_kor=None, clips_ok=True):
+    mci_played = []
     ns = {
         "re": re, "os": os, "time": time, "hashlib": hashlib,
         "tnorm": _tnorm,
         "threading": threading_mod or FakeThreading(),
+        "sys": _fake_sys,
+        "__file__": SRC,
+        "resource_path": lambda p: os.path.join(_HERE_DIR, p),
         "_BRIEF_POS_KO": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
                          "BOTTOM": "원딜", "UTILITY": "서폿"},
         "_BRIEF_SIDE_KO": {"blue": "블루 팀", "red": "레드 팀"},
         "_BRIEF_ENG2KOR": {},
+        "_BRIEF_CLIPS": _CLIPS,
+        "_BRIEF_CLIP_POS": ("탑", "정글", "미드", "원딜", "서폿"),
+        "INGAME_BRIEF_MAX_SEC": 24.0,
+        "_BRIEF_MCI": mci_played,
+        "_brief_mci_play": lambda p: (mci_played.append(p), clips_ok)[1],
         "_BRIEFED_GAMES": set(),
         "_BRIEF_GUARD": threading.Lock(),
         "_BRIEF_STATE": {"pending": False, "last_try": 0.0},
@@ -90,7 +113,9 @@ def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
         "INGAME_BRIEF_MAX_CHARS": 100,
         "INGAME_BRIEF_MAX_GAMETIME": 120,
         "INGAME_BRIEF_MIN_CHAMPS": 6,
-        "APP_CONFIG": dict(config if config is not None else {"ingame_tts_briefing": True}),
+        # 기본은 문장(뉴럴 TTS) 경로를 시험한다 — 아리 클립 경로는 AriClipTest 에서 따로 켠다
+        "APP_CONFIG": dict(config if config is not None else {"ingame_tts_briefing": True,
+                                                             "ingame_brief_ari": False}),
         "gui_data": {"blue": [], "red": [], "blue_win_rate": 50, "red_win_rate": 50},
         "gui_lock": threading.Lock(),
         "MY_RIOT_NAME": [""],
@@ -756,6 +781,295 @@ class GameStartBriefingTest(unittest.TestCase):
         self.assertEqual(_t.args[3], "GameStart")
         self.assertEqual(_t.args[4], "a1")
         self.assertEqual(_t.args[5], {"a1": 1})
+
+
+class AriClipTest(unittest.TestCase):
+    """🎙 [v83.98] 아리 음성 42종 — 포지션 기반 분기 매칭과 재생 경로."""
+
+    @staticmethod
+    def _live(entries):
+        """entries = [(puuid, team, position)] → liveclientdata/playerlist 모양."""
+        out = []
+        for pu, team, pos in entries:
+            out.append({"puuid": pu, "riotIdGameName": pu, "team": team, "position": pos,
+                        "championName": "가렌"})
+        return out
+
+    def _ctx(self, blue=(), red=(), my_side="blue", bw=50, live=None, cidx=None,
+             champs=None, ai=""):
+        return {"my_side": my_side, "blue": list(blue), "red": list(red), "blue_wr": bw,
+                "live": list(live or []), "cidx": cidx or {}, "champs": champs or {}, "ai_comment": ai}
+
+    @staticmethod
+    def _clips(seq):
+        return [v for k, v in seq if k == "clip"]
+
+    # ── ① 예상 승률 40/41/42 ─────────────────────────────────
+    def test_win_rate_clips(self):
+        ns = load(make_ns())
+        f = ns["_build_brief_clip_plan"]
+        self.assertEqual(self._clips(f(self._ctx(bw=72))[0])[0], 40)     # 72% 유리
+        self.assertEqual(self._clips(f(self._ctx(bw=30))[0])[0], 41)     # 30% 아쉬움
+        self.assertEqual(self._clips(f(self._ctx(bw=54))[0])[0], 42)     # 팽팽
+        self.assertEqual(self._clips(f(self._ctx(bw=72, my_side="red"))[0])[0], 41)  # 레드 28%
+
+    def test_no_side_no_win_clip(self):
+        ns = load(make_ns())
+        seq, _ = ns["_build_brief_clip_plan"](self._ctx(my_side="", bw=54))
+        self.assertNotIn(40, self._clips(seq))
+        self.assertNotIn(41, self._clips(seq))
+        self.assertNotIn(42, self._clips(seq))
+
+    # ── ② 포지션 기반 연승·연패 ─────────────────────────────
+    def test_our_streak_clips_by_position(self):
+        ns = load(make_ns())
+        f = ns["_build_brief_clip_plan"]
+        live = self._live([("a1", "ORDER", "TOP"), ("a2", "ORDER", "JUNGLE")])
+        blue = [(P("탑님", "a1"), S(5)), (P("정글님", "a2"), S(-4))]
+        seq, _ = f(self._ctx(blue=blue, live=live, bw=54))
+        self.assertIn(1, self._clips(seq))      # 우리 탑 3연승
+        self.assertIn(7, self._clips(seq))      # 우리 정글 3연패
+
+    def test_enemy_streak_and_cold_clips(self):
+        ns = load(make_ns())
+        f = ns["_build_brief_clip_plan"]
+        live = self._live([("b1", "CHAOS", "MIDDLE"), ("b2", "CHAOS", "BOTTOM")])
+        red = [(P("미드님", "b1"), S(6)), (P("원딜님", "b2"), S(-5))]
+        seq, _ = f(self._ctx(red=red, live=live, bw=54))
+        self.assertIn(13, self._clips(seq))     # 상대 미드 3연승
+        self.assertIn(19, self._clips(seq))     # 상대 원딜 연패 기회
+
+    def test_streak_needs_three(self):
+        ns = load(make_ns())
+        seq, _ = ns["_build_brief_clip_plan"](
+            self._ctx(blue=[(P("탑님", "a1"), S(2))], live=self._live([("a1", "ORDER", "TOP")])))
+        self.assertFalse([c for c in self._clips(seq) if 1 <= c <= 20], "2연승은 대상 아님")
+
+    def test_unknown_position_skips_streak_clip(self):
+        ns = load(make_ns())
+        seq, _ = ns["_build_brief_clip_plan"](self._ctx(blue=[(P("탑님", "a1"), S(5))]))
+        self.assertFalse([c for c in self._clips(seq) if 1 <= c <= 20],
+                         "라인을 모르면 '우리 탑'이라고 말할 수 없다")
+
+    # ── ③ 상대 라인 꼬임 21~25 ───────────────────────────────
+    def test_twist_clip_and_one_streak_only(self):
+        ns = load(make_ns())
+        cidx = {"by_pu": {"b1": {"name": "상대", "pos": {"미드": 12}}}}
+        live = self._live([("b1", "CHAOS", "TOP")])
+        red = [(P("상대#KR1", "b1"), S(6)), (P("상대2#KR1", "b2"), S(4))]
+        seq, why = ns["_build_brief_clip_plan"](self._ctx(red=red, live=live, cidx=cidx, bw=54))
+        self.assertIn(21, self._clips(seq))                 # 상대 탑 자리로 꼬임
+        self.assertEqual(len([c for c in self._clips(seq) if 11 <= c <= 20]), 1, "꼬임이 있으면 연승은 1명만")
+        self.assertIn("꼬임탑→21", why)
+
+    def test_same_position_is_not_twist(self):
+        ns = load(make_ns())
+        cidx = {"by_pu": {"b1": {"pos": {"탑": 12}}}}
+        seq, _ = ns["_build_brief_clip_plan"](
+            self._ctx(red=[(P("상대#KR1", "b1"), S(0))], live=self._live([("b1", "CHAOS", "TOP")]), cidx=cidx))
+        self.assertFalse([c for c in self._clips(seq) if 21 <= c <= 25])
+
+    # ── ④ 팀 흐름 26/27/28 ──────────────────────────────────
+    def test_team_flow_average_winrate(self):
+        ns = load(make_ns())
+        blue = [(P("a", "a1"), S(0, 20, 0.55)), (P("b", "a2"), S(0, 20, 0.51))]
+        seq, _ = ns["_build_brief_clip_plan"](self._ctx(blue=blue, bw=54))
+        self.assertIn(26, self._clips(seq))
+
+    def test_team_flow_ups_and_downs(self):
+        ns = load(make_ns())
+        up = [(P("a", "a1"), S(2, 3, None)), (P("b", "a2"), S(2, 3, None))]
+        seq, _ = ns["_build_brief_clip_plan"](self._ctx(blue=up, bw=54))
+        self.assertIn(27, self._clips(seq))
+        down = [(P("a", "a1"), S(-2, 3, None)), (P("b", "a2"), S(-2, 3, None))]
+        seq, _ = ns["_build_brief_clip_plan"](self._ctx(blue=down, bw=54))
+        self.assertIn(28, self._clips(seq))
+
+    def test_team_flow_skipped_when_streak_said(self):
+        ns = load(make_ns())
+        blue = [(P("탑님", "a1"), S(4, 20, 0.6))]
+        seq, _ = ns["_build_brief_clip_plan"](
+            self._ctx(blue=blue, live=self._live([("a1", "ORDER", "TOP")]), bw=54))
+        self.assertFalse([c for c in self._clips(seq) if 26 <= c <= 28])
+
+    # ── ⑤ 방향성 29~39 / AI 코멘트 ──────────────────────────
+    def test_direction_from_gaps(self):
+        ns = load(make_ns(comp_report=lambda a, e: {"gaps": ["앞라인 없음"], "threats": []}))
+        champs = {"blue": ["가렌"], "red": ["진"]}
+        seq, _ = ns["_build_brief_clip_plan"](self._ctx(bw=54, champs=champs))
+        self.assertEqual(self._clips(seq)[-1], 29)
+
+    def test_direction_from_threats(self):
+        ns = load(make_ns(comp_report=lambda a, e: {"gaps": [], "threats": ["상대 포킹 강함"]}))
+        champs = {"blue": ["가렌"], "red": ["제라스"]}
+        seq, _ = ns["_build_brief_clip_plan"](self._ctx(bw=54, champs=champs))
+        self.assertEqual(self._clips(seq)[-1], 35)
+
+    def test_direction_default_normal(self):
+        ns = load(make_ns(comp_report=lambda a, e: {}))
+        seq, _ = ns["_build_brief_clip_plan"](self._ctx(bw=54, champs={"blue": ["가렌"]}))
+        self.assertEqual(self._clips(seq)[-1], 39)
+
+    def test_ai_comment_reads_with_tts(self):
+        ns = load(make_ns(comp_report=lambda a, e: {"gaps": ["앞라인 없음"]}))
+        seq, why = ns["_build_brief_clip_plan"](
+            self._ctx(bw=54, champs={"blue": ["가렌"]}, ai="초반에 굴리세요."))
+        self.assertEqual(seq[-1][0], "text")
+        self.assertEqual(seq[-1][1], "초반에 굴리세요.")
+        self.assertNotIn(29, self._clips(seq), "AI 코멘트가 있으면 규칙 클립 대신 그 문장")
+        self.assertIn("AI코멘트", why)
+
+    # ── ⑥ 길이 상한 ────────────────────────────────────────
+    def test_total_length_capped(self):
+        ns = load(make_ns())
+        live = self._live([("a1", "ORDER", "TOP")])
+        blue = [(P("탑님", "a1"), S(6, 20, 0.6))]
+        red = [(P("상대#KR1", "b1"), S(6))]
+        champs = {"blue": ["가렌"], "red": ["진"]}
+        seq, _ = ns["_build_brief_clip_plan"](
+            self._ctx(blue=blue, red=red, live=live, bw=54, champs=champs))
+        self.assertGreaterEqual(len(self._clips(seq)), 2)
+        total = sum(_CLIPS.get(c, ("", 4.5))[1] for c in self._clips(seq))
+        self.assertLessEqual(total, 24.0, f"클립 합계가 너무 깁니다: {total}")
+        self.assertEqual(self._clips(seq)[-1], 39, "방향성은 잘리지 않고 남는다")
+
+    # ── ⑦ 자산·재생 ────────────────────────────────────────
+    def test_asset_table_matches_disk(self):
+        d = os.path.join(HERE, "voice_ari", "brief")
+        for n, (label, dur) in _CLIPS.items():
+            p = os.path.join(d, f"{n:02d}_{label}.mp3")
+            self.assertTrue(os.path.exists(p), f"{p} 가 없습니다")
+            self.assertGreater(dur, 2.0)
+
+    def test_worker_plays_ari_clips(self):
+        spoken = []
+        live = self._live([("a1", "ORDER", "TOP")])
+        ns = load(make_ns(live_json=lambda path: live if path == "playerlist" else {"gameTime": 5},
+                          speak_recorder=lambda t: spoken.append(t),
+                          config={"ingame_tts_briefing": True, "ingame_brief_ari": True}))
+        ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
+        ns["gui_data"]["red"] = [(P("상대#KR1", "b1"), S(4, 20, 0.6))]
+        ns["gui_data"]["blue_win_rate"] = 58
+        ns["_ingame_briefing_worker"]("id:ari1", [], [])
+        self.assertGreaterEqual(len(ns["_BRIEF_MCI"]), 2, "아리 mp3 를 이어서 재생한다")
+        self.assertTrue(all(p.endswith(".mp3") for p in ns["_BRIEF_MCI"]))
+        self.assertEqual(spoken, [], "클립으로 읽었으면 뉴럴 TTS 는 쓰지 않는다")
+
+    def test_worker_falls_back_to_tts_when_clips_fail(self):
+        spoken = []
+        live = self._live([("a1", "ORDER", "TOP")])
+        ns = load(make_ns(live_json=lambda path: live if path == "playerlist" else {"gameTime": 5},
+                          speak_recorder=lambda t: spoken.append(t), clips_ok=False,
+                          config={"ingame_tts_briefing": True, "ingame_brief_ari": True}))
+        ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
+        ns["gui_data"]["blue_win_rate"] = 58
+        ns["_ingame_briefing_worker"]("id:ari2", [], [])
+        self.assertEqual(len(spoken), 1, "mp3 재생이 전부 실패하면 기존 뉴럴 TTS 한 줄")
+        self.assertIn("예상 승률", spoken[0])
+
+    def test_worker_skips_clips_when_ari_off(self):
+        spoken = []
+        live = self._live([("a1", "ORDER", "TOP")])
+        ns = load(make_ns(live_json=lambda path: live if path == "playerlist" else {"gameTime": 5},
+                          speak_recorder=lambda t: spoken.append(t),
+                          config={"ingame_tts_briefing": True, "ingame_brief_ari": False}))
+        ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
+        ns["_ingame_briefing_worker"]("id:ari3", [], [])
+        self.assertEqual(ns["_BRIEF_MCI"], [])
+        self.assertEqual(len(spoken), 1)
+
+    def test_clip_file_missing_returns_empty(self):
+        ns = load(make_ns())
+        self.assertEqual(ns["_brief_clip_file"](99), "")
+        self.assertEqual(ns["_brief_clip_file"](0), "")
+
+
+class BundleTest(unittest.TestCase):
+    """exe 번들 — spec 이 52개 mp3 를 싣고, frozen 에서 경로가 풀리는지."""
+
+    def test_spec_includes_ari_assets(self):
+        spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
+        self.assertIn("voice_ari/brief/*.mp3", spec, "spec 에 브리핑 42종이 빠졌습니다")
+        self.assertIn("voice_ari/spell/*.mp3", spec, "spec 에 스펠 10종이 빠졌습니다")
+        self.assertIn("'voice_ari/brief'", spec)
+        self.assertIn("'voice_ari/spell'", spec)
+
+    def test_clip_path_resolves_under_meipass(self):
+        real = {"sys": types.SimpleNamespace(_MEIPASS=HERE, frozen=True, executable="C:/app/x.exe"), "os": os}
+        exec(compile(ast.fix_missing_locations(
+            ast.Module(body=[_DEFS["resource_path"]], type_ignores=[])), SRC, "exec"), real)
+        ns = load(make_ns())
+        ns["sys"] = real["sys"]
+        ns["resource_path"] = real["resource_path"]
+        p = ns["_brief_clip_file"](1)
+        self.assertTrue(p.endswith("01_우리탑_3연승.mp3"), p)
+        self.assertTrue(os.path.exists(p))
+
+    def test_missing_asset_returns_empty(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            ns = load(make_ns())
+            ns["resource_path"] = lambda rel: os.path.join(d, "_nope", rel)
+            ns["__file__"] = os.path.join(d, "squad_analyzer.py")
+            self.assertEqual(ns["_brief_clip_file"](1), "", "파일이 없으면 빈 값 → TTS 폴백")
+
+
+class _MciFn:
+    """ctypes 의 함수 포인터처럼 argtypes/restype 를 받는 호출 객체(바운드 메서드엔 속성을 못 붙인다)."""
+    def __init__(self, owner):
+        self.owner = owner
+        self.argtypes = None
+        self.restype = None
+
+    def __call__(self, cmd, buf=None, size=0, hwnd=None):
+        o = self.owner
+        o.calls.append(cmd)
+        if o.fail_open and cmd.startswith("open"):
+            return 260
+        if o.fail_play and cmd.startswith("play"):
+            return 260
+        return 0
+
+
+class FakeWinmm:
+    def __init__(self, fail_open=False, fail_play=False):
+        self.calls = []
+        self.fail_open = fail_open
+        self.fail_play = fail_play
+        self.mciSendStringW = _MciFn(self)
+
+
+class SpellMciTest(unittest.TestCase):
+    """아리 mp3 재생기 — 이전 앨리어스를 닫고 비동기로 틀고, 실패는 False."""
+
+    def _load(self, **kw):
+        winmm = FakeWinmm(**kw)
+        ns = {"ctypes": types.SimpleNamespace(windll=types.SimpleNamespace(winmm=winmm),
+                                             c_wchar_p=object, c_uint=int, c_void_p=object),
+              "_SPELL_MCI": {"alias": "", "tag": 0},
+              "threading": FakeThreading(), "time": time, "print": lambda *a, **k: None}
+        nodes = [_DEFS["_spell_mci_play"], _DEFS["_spell_mci_release"]]   # 재생 + 정리 스레드 둘 다
+        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), SRC, "exec"), ns)
+        return ns, winmm
+
+    def test_plays_and_closes_previous(self):
+        ns, winmm = self._load()
+        self.assertTrue(ns["_spell_mci_play"]("C:/a.mp3"))
+        self.assertEqual(ns["_SPELL_MCI"]["alias"], "sv1")
+        self.assertIn('open "C:/a.mp3" type mpegvideo alias sv1', winmm.calls)
+        self.assertIn("play sv1", winmm.calls)
+        self.assertTrue(ns["_spell_mci_play"]("C:/b.mp3"))
+        self.assertIn("close sv1", winmm.calls, "두 번째 재생 전에 이전 음성을 끊는다")
+
+    def test_open_failure_returns_false(self):
+        ns, _ = self._load(fail_open=True)
+        self.assertFalse(ns["_spell_mci_play"]("C:/a.mp3"))
+        self.assertEqual(ns["_SPELL_MCI"]["alias"], "")
+
+    def test_play_failure_closes_alias(self):
+        ns, winmm = self._load(fail_play=True)
+        self.assertFalse(ns["_spell_mci_play"]("C:/a.mp3"))
+        self.assertIn("close sv1", winmm.calls)
 
 
 if __name__ == "__main__":
