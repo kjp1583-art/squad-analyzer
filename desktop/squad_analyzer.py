@@ -53,7 +53,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "83.96"
+CURRENT_VERSION = "83.98"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -356,7 +356,9 @@ def load_config():
                    "pos_view_default": True,   # [v82.37] 대기실 모스트 표시 기본값(True=현재포지션)
                    "show_synergy": True,       # 🧩 우측 시너지 3칸(고승률·역시너지·천적) 표시
                    "show_lolps_card": True,    # 🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드(기본 켬 = 기존 동작)
-                   "ingame_tts_briefing": True}   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
+                   "ingame_tts_briefing": True,   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
+                   "ingame_brief_ari": True,   # 🎙 [v83.98] 브리핑을 아리 음성 42종으로(끄면 뉴럴 TTS)
+                   "spell_voice_pack": "ari"}   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
     # [v82.30] lol_auto_show 기본값을 설정 UI(True)와 일치시킴
     try:
         if os.path.exists(CONFIG_FILE):
@@ -2032,29 +2034,67 @@ _SPELL_OVL_UI = {"win": None, "rows": None, "hidden": False}
 _SPELL_POSKOR = dict(_SPELL_OVL_ORDER)          # "TOP"→"탑" …
 _SPELL_IMG_RAW = {}   # 챔프 한글명 → png bytes (핫키 스레드가 미리 받아둠 — GUI 블로킹 방지)
 _SPELL_IMG_TK = {}    # 챔프 한글명 → PhotoImage (GUI 스레드에서만 생성)
+_SPELL_MCI = {"alias": "", "tag": 0}   # 🔊 [v83.98] 아리 스펠 음성 mp3 재생용 MCI 별칭
+
+def _spell_mci_play(path):
+    """🔊 [v83.98] MCI 로 mp3 재생 — 핫키 스레드를 막지 않는다(비동기). 이전 재생은 끊고 새로 튼다.
+       Windows 내장 기능만 쓴다(ffmpeg·pygame 추가 없음). 실패는 조용히 False → 호출부가 기존 wav/비프로 대체."""
+    try:
+        winmm = ctypes.windll.winmm
+        winmm.mciSendStringW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p]
+        winmm.mciSendStringW.restype = ctypes.c_uint
+        def cmd(t): return winmm.mciSendStringW(t, None, 0, None)
+        prev = _SPELL_MCI.get("alias") or ""
+        if prev: cmd(f"close {prev}")
+        _SPELL_MCI["tag"] = int(_SPELL_MCI.get("tag") or 0) + 1
+        alias = f"sv{_SPELL_MCI['tag'] % 10000}"
+        if cmd(f'open "{path}" type mpegvideo alias {alias}'):
+            if cmd(f'open "{path}" alias {alias}'):
+                return False
+        if cmd(f"play {alias}"):
+            cmd(f"close {alias}"); return False
+        _SPELL_MCI["alias"] = alias
+        threading.Thread(target=_spell_mci_release, args=(alias,), daemon=True).start()
+        return True
+    except Exception:
+        return False
+
+def _spell_mci_release(alias, wait=4.0):
+    """재생이 끝나면 MCI 핸들을 닫는다(열린 채로 두면 다음에 다시 열 때 노는 자원)."""
+    try:
+        time.sleep(wait)
+        if (_SPELL_MCI.get("alias") or "") == alias:
+            ctypes.windll.winmm.mciSendStringW(f"close {alias}", None, 0, None)
+            _SPELL_MCI["alias"] = ""
+    except Exception:
+        pass
 
 def _spell_say(pos_kor, kind):
     """🔊 [2026-08-18 사장님 지시] 비프음 대신 음성 — kind: 'noflash'(점멸 사용) / 'flashon'(쿨 회복).
-       분석기 폴더의 voice/ 에 같은 이름의 파일이 있으면 그걸 먼저 쓴다(클랜원 더빙 교체용),
-       없으면 내장 AI 음성. 그것도 없으면 종전 비프음."""
+       [v83.98] 기본 팩 'ari' = 아리 목소리 mp3(voice_ari/spell, 10종) → 없으면 내장 AI wav → 비프음.
+       클랜원 더빙 교체용 voice/·voice_pickle·voice_dub 는 종전대로 쓸 수 있다."""
     try:
         import winsound
-        fn = f"{pos_kor}_{kind}.wav"
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
-        # 🎙 팩 선택(환경 설정): 'pickle'=피클 보이스팩(voice_pickle) 우선, 'dub'=성우 더빙판(voice_dub) 우선,
-        #    기본 'tts'=내장 AI(voice). 고른 팩에 파일이 없으면 기본 AI(voice)로 자동 대체.
-        _pack = APP_CONFIG.get("spell_voice_pack", "tts")
-        if _pack == "pickle":
-            _dirs = ("voice_pickle", "voice")
+        # 🎙 팩 선택(환경 설정): 'ari'=아리 보이스(mp3), 'pickle'=피클 보이스팩, 'dub'=성우 더빙판, 'tts'=내장 AI
+        _pack = APP_CONFIG.get("spell_voice_pack", "ari")
+        if _pack == "ari":
+            _dirs = (("voice_ari/spell", ".mp3"), ("voice", ".wav"))
+        elif _pack == "pickle":
+            _dirs = (("voice_pickle", ".wav"), ("voice", ".wav"))
         elif _pack == "dub":
-            _dirs = ("voice_dub", "voice")
+            _dirs = (("voice_dub", ".wav"), ("voice", ".wav"))
         else:
-            _dirs = ("voice",)
-        for _d in _dirs:
+            _dirs = (("voice", ".wav"),)
+        for _d, _ext in _dirs:
+            fn = f"{pos_kor}_{kind}{_ext}"
             for p in (os.path.join(_appdir, _d, fn), resource_path(os.path.join(_d, fn))):
-                if p and os.path.exists(p):
-                    winsound.PlaySound(p, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
-                    return
+                if not (p and os.path.exists(p)): continue
+                if _ext == ".mp3":
+                    if _spell_mci_play(p): return
+                    continue                       # mp3 재생 실패 → 다음 팩(wav)·비프음으로
+                winsound.PlaySound(p, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+                return
         winsound.MessageBeep(0x40)
     except Exception:
         pass
@@ -11193,6 +11233,244 @@ def _build_ingame_briefing(ctx):
         out = _brief_trim(out, cap_body)
     return [str(x).strip() for x in (out + direction) if str(x or "").strip()]
 
+# ────────────────────────────────────────────────
+# 🎙 [v83.98] 아리 브리핑 음성 42종 — 포지션 기반 분기 매칭
+#   1~15번은 아리 실제 녹음, 16~42번은 Fish Audio 보이스로 채운 나머지 줄(대사 고정형).
+#   대사에 이름·숫자가 없도록 미리 뽑아 둔 세트라, 숫자·닉네임이 들어가는 '예상 승률 %'와
+#   AI 코멘트만 기존 뉴럴 TTS 로 읽고 나머지는 이 mp3 들을 순서대로 이어 붙인다.
+#   (파일: desktop/voice_ari/brief/ · exe 번들: squad_analyzer.spec 의 voice_ari 항목)
+INGAME_BRIEF_MAX_SEC = 24.0      # 클립 총 길이 상한 — 늘어지지 않게(체감 20초 안팎)
+_BRIEF_CLIP_POS = ("탑", "정글", "미드", "원딜", "서폿")
+# 번호: (파일 이름, 길이초) — 정본은 work/fishaudio/ari_42lines/manifest.txt
+_BRIEF_CLIPS = {
+    1: ("우리탑_3연승", 4.10),
+    2: ("우리정글_3연승", 4.91),
+    3: ("우리미드_3연승", 4.10),
+    4: ("우리원딜_3연승", 5.93),
+    5: ("우리서폿_3연승", 4.10),
+    6: ("우리탑_3연패", 5.51),
+    7: ("우리정글_3연패", 4.57),
+    8: ("우리미드_3연패", 5.51),
+    9: ("우리원딜_3연패", 4.23),
+    10: ("우리서폿_3연패", 4.70),
+    11: ("상대탑_3연승", 8.33),
+    12: ("상대정글_3연승", 5.36),
+    13: ("상대미드_3연승", 5.64),
+    14: ("상대원딜_3연승", 4.70),
+    15: ("상대서폿_3연승", 5.69),
+    16: ("상대탑_연패기회", 5.36),
+    17: ("상대정글_연패기회", 6.11),
+    18: ("상대미드_연패기회", 5.30),
+    19: ("상대원딜_연패기회", 5.41),
+    20: ("상대서폿_연패기회", 5.36),
+    21: ("상대탑_라인꼬임", 4.94),
+    22: ("상대정글_라인꼬임", 5.17),
+    23: ("상대미드_라인꼬임", 5.49),
+    24: ("상대원딜_라인꼬임", 5.36),
+    25: ("상대서폿_라인꼬임", 5.69),
+    26: ("팀평균승률", 4.91),
+    27: ("팀최근흐름", 4.00),
+    28: ("팀연패많음", 5.85),
+    29: ("앞라인없음", 4.49),
+    30: ("AP딜없음", 4.41),
+    31: ("AD딜없음", 4.49),
+    32: ("하드CC없음", 4.91),
+    33: ("이니시포킹없음", 5.30),
+    34: ("상대스케일링", 3.81),
+    35: ("상대포킹강함", 4.26),
+    36: ("상대이니시강함", 5.51),
+    37: ("상대암살자", 4.49),
+    38: ("상대앞라인두꺼움", 4.91),
+    39: ("조합무난", 4.39),
+    40: ("승률유리", 4.99),
+    41: ("승률아쉬움", 4.78),
+    42: ("승률팽팽", 4.88),
+}
+
+def _brief_clip_file(n):
+    """클립 번호 → 실제 mp3 경로(frozen=_MEIPASS, 아니면 exe/스크립트 옆). 없으면 ''."""
+    try:
+        ent = _BRIEF_CLIPS.get(int(n or 0))
+        if not ent: return ""
+        rel = os.path.join("voice_ari", "brief", f"{int(n):02d}_{ent[0]}.mp3")
+        _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+        for p in (resource_path(rel), os.path.join(_appdir, rel)):
+            if p and os.path.exists(p): return p
+    except Exception: pass
+    return ""
+
+def _brief_role_kor(p, ctx):
+    """이번 판 그 사람의 라인(한글) — 라이브 포지션 우선, 없으면 시트 주포지션. 모르면 ''."""
+    try:
+        ctx = ctx or {}
+        pu = str((p or {}).get("puuid") or "").strip().lower()
+        nm = tnorm((p or {}).get("name") or "")
+        for lp in (ctx.get("live") or []):
+            lpu = str((lp or {}).get("puuid") or "").strip().lower()
+            if not ((pu and lpu == pu) or (nm and tnorm((lp or {}).get("summonerName") or "") == nm)):
+                continue
+            role = _brief_pos_norm(_brief_live_pos(lp))
+            if role in _BRIEF_CLIP_POS: return role
+            break
+        role = _brief_pos_norm(_brief_main_pos(p, ctx.get("cidx") or {}))
+        return role if role in _BRIEF_CLIP_POS else ""
+    except Exception:
+        return ""
+
+def _brief_direction_clip(rep):
+    """조합 분석 결과(_comp_report) → 플레이 방향성 클립 번호(29~39). 기본 39(무난)."""
+    rep = rep or {}
+    for g in (rep.get("gaps") or []):
+        g = str(g)
+        if "앞라인" in g: return 29
+        if "AP 딜" in g: return 30
+        if "AD 딜" in g: return 31
+        if "하드CC" in g: return 32
+        if "이니시" in g: return 33
+    for t in (rep.get("threats") or []):
+        t = str(t)
+        if "스케일링" in t: return 34
+        if "포킹" in t: return 35
+        if "이니시" in t: return 36
+        if "암살" in t: return 37
+        if "앞라인" in t: return 38
+    return 39
+
+def _build_brief_clip_plan(ctx):
+    """브리핑을 아리 음성 클립 순서로 고른다 — '무엇을 말할지'만 결정(재생과 무관, 테스트 대상).
+       반환 (seq, why): seq=[("clip", 번호) | ("text", 문장), …], why=로그용 짧은 요약.
+       순서는 기존 문장 브리핑과 같다: 예상 승률 → 연승·연패 → 라인 꼬임 → 팀 흐름 → 방향성."""
+    ctx = ctx or {}
+    blue, red = list(ctx.get("blue") or []), list(ctx.get("red") or [])
+    my_side = str(ctx.get("my_side") or "")
+    if my_side == "blue": ally, enemy = blue, red
+    elif my_side == "red": ally, enemy = red, blue
+    else: ally, enemy = [], []
+    enemy_side = {"blue": "red", "red": "blue"}.get(my_side, "")
+    ally_side = my_side if my_side in ("blue", "red") else ""
+    groups = ([(my_side, ally), (enemy_side, enemy)] if ally_side
+              else [("blue", blue), ("red", red)])
+    head, tail, why = [], [], []   # head: (우선순위, ("clip", n)) — 우선순위가 큰 줄부터 덜어낸다
+    def _add(prio, num, note):
+        head.append((prio, ("clip", num))); why.append(note)
+
+    # ① 예상 승률 — 60↑ 40(유리) / 40↓ 41(아쉬움) / 그 사이 42(팽팽)
+    try: bw = max(15, min(85, int(ctx.get("blue_wr", 50))))
+    except Exception: bw = 50
+    mine = (100 - bw) if ally_side == "red" else (bw if ally_side == "blue" else None)
+    if mine is not None:
+        n = 40 if mine >= 60 else (41 if mine <= 40 else 42)
+        _add(1, n, f"승률{mine}%→{n}")
+
+    # ② 상대 라인 꼬임 — 시트 주포지션과 이번 판 실제 라인이 다르면 그 자리를 콕 집는다
+    twist_role = ""
+    if enemy_side and ctx.get("live"):
+        cidx = ctx.get("cidx") or {}
+        for lp in (ctx.get("live") or []):
+            t = str((lp or {}).get("team") or "").upper()
+            side = "blue" if t == "ORDER" else ("red" if t == "CHAOS" else "")
+            if side != enemy_side: continue
+            hit = _brief_match_live(lp, enemy)
+            if not hit: continue
+            actual = _brief_pos_norm(_brief_live_pos(lp))
+            main = _brief_pos_norm(_brief_main_pos(hit[0], cidx))
+            if actual in _BRIEF_CLIP_POS and main and actual != main:
+                twist_role = actual; break
+
+    # ③ 연승·연패 — 상대 연승(경계) > 우리 연패 > 우리 연승 > 상대 연패, 꼬임이 있으면 1명만
+    hot = []
+    for side, entries in groups:
+        for p, s in (entries or []):
+            sv = _brief_sv(s)
+            if abs(sv) < 3: continue
+            role = _brief_role_kor(p, ctx)
+            if not role: continue
+            hot.append((side, 1 if sv > 0 else -1, abs(sv), role))
+    def _rank(item):
+        side, sign, n, _role = item
+        if side == enemy_side and sign > 0: return (0, -n)
+        if side == ally_side and sign < 0: return (1, -n)
+        if side == ally_side: return (2, -n)
+        return (3, -n)
+    hot.sort(key=_rank)
+    said_ally = False
+    _hot_prio = [1]      # 연승 줄 우선순위: 먼저 넣은 줄이 더 오래 남는다(2, 3 …)
+    for side, sign, n, role in hot[:1 if twist_role else 2]:
+        idx = _BRIEF_CLIP_POS.index(role)
+        if side == enemy_side:
+            num = (11 + idx) if sign > 0 else (16 + idx)
+        elif side == ally_side:
+            said_ally = True
+            num = (1 + idx) if sign > 0 else (6 + idx)
+        else:
+            continue          # 진영을 모를 때는 '우리/상대'를 말할 수 없다 — 클립 생략
+        _hot_prio[0] += 1
+        _add(_hot_prio[0], num, f"{side}{role}{n}{'연승' if sign > 0 else '연패'}→{num}")
+    if twist_role:
+        num = 21 + _BRIEF_CLIP_POS.index(twist_role)
+        _add(1, num, f"꼬임{twist_role}→{num}")   # 승률과 함께 끝까지 살린다
+
+    # ④ 우리 팀 최근 흐름 — 연승·연패 한 줄을 이미 읽었으면 겹치지 않게 생략
+    if ally and not said_ally:
+        svs = [_brief_sv(s) for _p, s in ally]
+        ups = sum(1 for v in svs if v >= 2)
+        downs = sum(1 for v in svs if v <= -2)
+        wrs = []
+        for _p, s in ally:
+            try:
+                if int((s or {}).get("games") or 0) >= 5 and (s or {}).get("overall_wr") is not None:
+                    wrs.append(float(s.get("overall_wr")))
+            except Exception: pass
+        num = 26 if wrs else (27 if (ups >= 2 and downs == 0) else (28 if downs >= 2 else 0))
+        if num:
+            _add(4, num, f"팀흐름→{num}")
+
+    # ⑤ 방향성 — AI 코멘트(숫자·이름 없는 동적 문장)는 뉴럴 TTS, 없으면 조합 규칙 클립
+    comment = re.sub(r"\s+", " ", str(ctx.get("ai_comment") or "")).strip()
+    if comment:
+        tail.append(("text", comment)); why.append("AI코멘트")
+    elif ally_side:
+        champs = ctx.get("champs") or {}
+        a_ch, e_ch = list(champs.get(ally_side) or []), list(champs.get(enemy_side) or [])
+        if a_ch:
+            try: rep = _comp_report(a_ch, e_ch)
+            except Exception: rep = {}
+            num = _brief_direction_clip(rep)
+        else:
+            num = 39
+        tail.append(("clip", num)); why.append(f"방향→{num}")
+
+    def _sec(item):
+        if item[0] == "clip": return float((_BRIEF_CLIPS.get(item[1]) or ("", 4.5))[1])
+        return min(9.0, 0.16 * len(str(item[1])) + 0.6)
+
+    def _total():
+        return sum(_sec(i) for _p, i in head) + sum(_sec(i) for i in tail)
+    # 길이를 넘으면 '덜 중요한 줄'부터 덜어낸다 — 팀 흐름(4) → 연승 2번째(3) → 연승 1번째(2).
+    # 승률(1)·라인 꼬임(1)은 끝까지 남긴다(꼬임이 이 브리핑에서 제일 쓸모 있다).
+    while head and _total() > INGAME_BRIEF_MAX_SEC:
+        _pmax = max(p for p, _i in head)
+        if _pmax <= 1: break
+        for _k in range(len(head) - 1, -1, -1):
+            if head[_k][0] == _pmax:
+                head.pop(_k); break
+    return [i for _p, i in head] + tail, " · ".join(why)
+
+def _brief_play_clip_plan(seq):
+    """클립은 MCI 로, 동적 문장은 뉴럴 TTS 로 순서대로 재생. 하나라도 재생했으면 True.
+       (호출은 브리핑 작업 스레드 — 재생이 끝날 때까지 그 스레드가 기다린다)"""
+    played = False
+    for item in (seq or []):
+        try:
+            if item[0] == "clip":
+                p = _brief_clip_file(item[1])
+                if p and _brief_mci_play(p): played = True
+            else:
+                if _speak_neural_tts(item[1]): played = True
+        except Exception as e:
+            print(f"[brief] 아리 음성 한 줄 생략({type(e).__name__}): {item}", flush=True)
+    return played
+
 def _brief_game_key(game_id, blue, red, game_seq=0):
     """이 판의 브리핑 키 — gameId 우선, 커스텀게임(gameId=0)은 로스터+게임카운터 해시."""
     gid = str(game_id or "").strip()
@@ -11472,6 +11750,16 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
             return
         text = " ".join(lines)
         print(f"[brief] {key} ({'-' if gt is None else int(gt)}s / {my_side or '진영미상'}) → {text}", flush=True)
+        # 🎙 [v83.98] 아리 음성 42종 우선 — 파일이 없거나 전부 재생 실패하면 기존 뉴럴 TTS 로 그대로 읽는다
+        if bool(APP_CONFIG.get("ingame_brief_ari", True)):
+            try: seq, why = _build_brief_clip_plan(ctx)
+            except Exception as e:
+                seq, why = [], ""
+                print(f"[brief] 아리 음성 선택 실패(무시): {type(e).__name__} {e}", flush=True)
+            if seq:
+                print(f"[brief] 아리 음성 {len(seq)}줄 · {why}", flush=True)
+                if _brief_play_clip_plan(seq): return
+                print("[brief] 아리 음성 재생 실패 — 뉴럴 TTS 로 대체", flush=True)
         _speak_neural_tts(text)
     except Exception as e:
         print(f"[brief] worker 예외(무시): {type(e).__name__} {e}", flush=True)
@@ -16065,6 +16353,7 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_lps = tk.BooleanVar(value=APP_CONFIG.get("show_lolps_card", True))   # 🖥 [v83.94] lol.ps 템트리 카드
         self.var_lb = tk.BooleanVar(value=APP_CONFIG.get("lobby_balance", True))   # ⚖️ [P-12] 대기실 전력차 한 줄
         self.var_itt = tk.BooleanVar(value=APP_CONFIG.get("ingame_tts_briefing", True))   # 🎙 인게임 AI 브리핑
+        self.var_bari = tk.BooleanVar(value=APP_CONFIG.get("ingame_brief_ari", True))   # 🎙 [v83.98] 브리핑을 아리 목소리로
         self.var_lf = tk.BooleanVar(value=APP_CONFIG.get("lobby_fun", True))   # 🎲 [2026-10-19] 안내 뒤에 클랜 정보 한 줄 랜덤
         self.var_li = tk.BooleanVar(value=APP_CONFIG.get("lobby_intro", True))   # 💬 [2026-10-17 사장님 지시] 로비 채팅 안내 멘트(스쿼드해체분석기 사용중) 켜기/끄기
         
@@ -16115,8 +16404,8 @@ class ClanSettingsWindow(tk.Toplevel):
                               "끄면 챔피언을 골라도 뜨지 않고, 떠 있던 카드도 바로 사라집니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
-        # 🔊 [2026-08-18 사장님 지시] 스펠 타이머 음성팩 선택 — 기본 AI vs 성우 더빙판 (전용 계정에서만 노출)
-        self.var_voice = tk.StringVar(value=APP_CONFIG.get("spell_voice_pack", "tts"))
+        # 🔊 [2026-08-18 사장님 지시] 스펠 타이머 음성팩 선택 — 기본 아리 보이스 vs 피클·성우 더빙판 (전용 계정에서만 노출)
+        self.var_voice = tk.StringVar(value=APP_CONFIG.get("spell_voice_pack", "ari"))
         try:
             _me_nm = (MY_RIOT_NAME[0] or "").split("#")[0].replace(" ", "").lower()
             _is_owner = _me_nm in {o.lower() for o in _SPELL_OWNERS}
@@ -16125,16 +16414,16 @@ class ClanSettingsWindow(tk.Toplevel):
         if _is_owner:
             opt_vc = tk.Frame(body_frame, bg=theme.BG); opt_vc.pack(fill="x", pady=10)
             rb_f = tk.Frame(opt_vc, bg=theme.BG); rb_f.pack(side="right", padx=(8, 6))
-            for _lbl, _val in (("기본(AI)", "tts"), ("피클", "pickle"), ("성우 더빙판", "dub")):
+            for _lbl, _val in (("아리", "ari"), ("기본(AI)", "tts"), ("피클", "pickle"), ("성우 더빙판", "dub")):
                 tk.Radiobutton(rb_f, text=_lbl, variable=self.var_voice, value=_val,
                                bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
                                activebackground=theme.BG, activeforeground=theme.TEXT,
                                font=UF(10)).pack(anchor="w")
             txt_vc = tk.Frame(opt_vc, bg=theme.BG); txt_vc.pack(side="left", fill="both", expand=True)
             tk.Label(txt_vc, text="스펠 타이머 음성", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '피클'은 피클 보이스팩(voice_pickle 폴더), "
-                                 "'성우 더빙판'은 성우 녹음(voice_dub 폴더)을 씁니다. 고른 팩 파일이 아직 없으면 "
-                                 "자동으로 기본 음성이 나옵니다. (저장 즉시 적용)",
+            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '아리'는 아리 보이스(voice_ari 폴더, 인게임 브리핑과 같은 목소리), "
+                                 "'피클'은 피클 보이스팩(voice_pickle), '성우 더빙판'은 성우 녹음(voice_dub)을 씁니다. "
+                                 "고른 팩 파일이 없으면 자동으로 기본 음성으로 대체됩니다. (저장 즉시 적용)",
                      bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
         # 🎯 [v82.37] 대기실 모스트 표시 기본값 — 켜면 '현재포지션', 끄면 '전체라인'으로 시작
@@ -16175,7 +16464,16 @@ class ClanSettingsWindow(tk.Toplevel):
         txt_itt = tk.Frame(opt_itt, bg=theme.BG); txt_itt.pack(side="left", fill="both", expand=True)
         tk.Label(txt_itt, text="🎙 인게임 AI 브리핑 (게임 시작 시 예상 승률·연승·라인꼬임 음성 안내)", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
         tk.Label(txt_itt, text="내전이 시작되면 판마다 딱 한 번, 예상 승률·최근 연승/연패·상대 라인 꼬임·플레이 방향을 10~15초 음성으로 읽어 줍니다. "
-                             "음성은 뉴럴 TTS(인터넷 필요)이고, 인터넷·음성 구성요소가 없으면 조용히 넘어갑니다. (저장 즉시 적용)",
+                             "'아리 목소리'를 켜면 아리 더빙 42줄(녹음 + Fish Audio)로 읽고, 숫자·이름이 들어가는 줄만 뉴럴 TTS로 읽습니다. "
+                             "인터넷·음성 구성요소가 없으면 조용히 넘어갑니다. (저장 즉시 적용)",
+                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
+
+        # 🎙 [v83.98] 브리핑 목소리 — 아리 음성 42종 vs 기존 뉴럴 TTS
+        opt_bari = tk.Frame(body_frame, bg=theme.BG); opt_bari.pack(fill="x", pady=10)
+        ttk.Checkbutton(opt_bari, variable=self.var_bari, style="TCheckbutton").pack(side="right", padx=(8, 6))
+        txt_bari = tk.Frame(opt_bari, bg=theme.BG); txt_bari.pack(side="left", fill="both", expand=True)
+        tk.Label(txt_bari, text="🎙 인게임 브리핑을 아리 목소리로", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
+        tk.Label(txt_bari, text="아리 더빙 42줄(실제 녹음 15줄 + Fish Audio 27줄)로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
         # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
@@ -16221,6 +16519,7 @@ class ClanSettingsWindow(tk.Toplevel):
         APP_CONFIG["lobby_balance"] = bool(self.var_lb.get())   # ⚖️ [P-12] 대기실 전력차 한 줄
         APP_CONFIG["lobby_fun"] = bool(self.var_lf.get())   # 🎲 로비 안내 뒤 클랜 정보 한 줄
         APP_CONFIG["ingame_tts_briefing"] = bool(self.var_itt.get())   # 🎙 인게임 AI 브리핑(루프가 매번 읽는다)
+        APP_CONFIG["ingame_brief_ari"] = bool(self.var_bari.get())     # 🎙 [v83.98] 브리핑을 아리 음성으로
         APP_CONFIG["lobby_intro"] = bool(self.var_li.get())   # 💬 로비 안내 채팅 — 저장 즉시 반영(루프가 매번 이 값을 읽는다)
         try:
             if _SYNERGY_SYNC[0]: _SYNERGY_SYNC[0](APP_CONFIG["show_synergy"])   # 재시작 없이 즉시 반영
@@ -16248,7 +16547,7 @@ class ClanSettingsWindow(tk.Toplevel):
                 _root.geometry(f"{min(1560, int(_sw*0.95))}x{min(1150, int(_sh*0.95))}")
                 if _sh <= 1080: _root.state('zoomed')
         except Exception: pass
-        try: APP_CONFIG["spell_voice_pack"] = self.var_voice.get() or "tts"   # 🔊 스펠 음성팩(저장 즉시 적용)
+        try: APP_CONFIG["spell_voice_pack"] = self.var_voice.get() or "ari"   # 🔊 스펠 음성팩(저장 즉시 적용)
         except Exception: pass
         save_config(APP_CONFIG)
         _ok, _detail = toggle_windows_startup(val_start)

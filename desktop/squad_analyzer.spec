@@ -15,6 +15,11 @@ if _g.glob('voice_dub/*.wav'):                    # 🔊 성우 더빙판 — �
     datas += [('voice_dub/*.wav', 'voice_dub')]   # icon.ico: 트레이/창 아이콘이 런타임에 resource_path로 읽음
 if _g.glob('voice_pickle/*.wav'):                 # 🎙 피클 보이스팩 — 파일이 들어오면 자동 동봉
     datas += [('voice_pickle/*.wav', 'voice_pickle')]
+# 🎙 [v83.98] 아리 보이스 — 인게임 브리핑 42종 + 스펠체크 10종(mp3). 없으면 그 기능만 조용히 기본 음성으로 떨어진다.
+if _g.glob('voice_ari/brief/*.mp3'):
+    datas += [('voice_ari/brief/*.mp3', 'voice_ari/brief')]
+if _g.glob('voice_ari/spell/*.mp3'):
+    datas += [('voice_ari/spell/*.mp3', 'voice_ari/spell')]
 binaries = []
 hiddenimports = []
 
