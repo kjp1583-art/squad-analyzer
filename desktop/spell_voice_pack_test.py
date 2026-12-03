@@ -119,6 +119,30 @@ class PackTest(unittest.TestCase):
         self.say("탑", "noflash")
         self.assertEqual(self.ws.beeps, [0x40])
 
+    # ── [v84.00] 히히 보이스 팩 ─────────────────────────────────
+    def test_hee_pack_uses_voice_hee(self):
+        self.config["voice_pack"] = "hee"
+        self.put("voice_hee/spell", MP3)
+        self.put("voice_ari/spell", MP3)
+        self.say("탑", "noflash")
+        self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_hee", "spell", MP3)),
+                        "보이스 팩 '히히'면 voice_hee/spell mp3 부터")
+
+    def test_hee_pack_falls_back_to_ari(self):
+        self.config["voice_pack"] = "hee"
+        self.put("voice_ari/spell", MP3)
+        self.say("탑", "noflash")
+        self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_ari", "spell", MP3)),
+                        "히히 파일이 없으면 아리 mp3 로 대체")
+
+    def test_hee_ignored_when_pack_is_ari(self):
+        self.config["voice_pack"] = "ari"
+        self.put("voice_hee/spell", MP3)
+        self.put("voice_ari/spell", MP3)
+        self.say("탑", "noflash")
+        self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_ari", "spell", MP3)),
+                        "기본(아리) 동작은 히히 폴더를 보지 않는다")
+
     # ── 기존 팩 동작 유지 ────────────────────────────────────────
     def test_tts_ignores_other_packs(self):
         self.config["spell_voice_pack"] = "tts"
@@ -190,6 +214,22 @@ class PackTest(unittest.TestCase):
         self.assertEqual(have, want, "voice_ari/spell 에는 10개 mp3 가 정확히 있어야 합니다")
         for f in want:
             self.assertGreater(os.path.getsize(os.path.join(d, f)), 5000, f"{f} 가 비어 있습니다")
+
+    def test_hee_spell_ten_mp3_committed(self):
+        d = os.path.join(HERE, "voice_hee", "spell")
+        want = {f"{p}_{k}.mp3" for p in ("탑", "정글", "미드", "원딜", "서폿") for k in ("noflash", "flashon")}
+        self.assertTrue(os.path.isdir(d), "desktop/voice_hee/spell 폴더가 없습니다")
+        have = {f for f in os.listdir(d) if f.lower().endswith(".mp3")}
+        self.assertEqual(have, want, "voice_hee/spell 에는 10개 mp3 가 정확히 있어야 합니다")
+        for f in want:
+            self.assertGreater(os.path.getsize(os.path.join(d, f)), 5000, f"{f} 가 비어 있습니다")
+
+    def test_hee_brief_42_mp3_committed(self):
+        d = os.path.join(HERE, "voice_hee", "brief")
+        self.assertTrue(os.path.isdir(d), "desktop/voice_hee/brief 폴더가 없습니다")
+        mp3 = sorted(f for f in os.listdir(d) if f.lower().endswith(".mp3"))
+        self.assertEqual(len(mp3), 42, "voice_hee/brief 에는 42개 mp3 가 있어야 합니다")
+        self.assertEqual([f[:2] for f in mp3], [f"{i:02d}" for i in range(1, 43)], "01~42 번호가 빠짐없이")
 
     def test_ari_brief_42_mp3_committed(self):
         d = os.path.join(HERE, "voice_ari", "brief")
