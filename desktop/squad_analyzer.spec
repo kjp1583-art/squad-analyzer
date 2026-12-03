@@ -20,6 +20,11 @@ if _g.glob('voice_ari/brief/*.mp3'):
     datas += [('voice_ari/brief/*.mp3', 'voice_ari/brief')]
 if _g.glob('voice_ari/spell/*.mp3'):
     datas += [('voice_ari/spell/*.mp3', 'voice_ari/spell')]
+# 🎙 [v84.00] 히히 보이스 — 브리핑 42종 + 스펠 10종(mp3). 설정에서 '히히'를 고른 사람만 재생된다.
+if _g.glob('voice_hee/brief/*.mp3'):
+    datas += [('voice_hee/brief/*.mp3', 'voice_hee/brief')]
+if _g.glob('voice_hee/spell/*.mp3'):
+    datas += [('voice_hee/spell/*.mp3', 'voice_hee/spell')]
 binaries = []
 hiddenimports = []
 

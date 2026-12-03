@@ -43,6 +43,11 @@ for _node in TREE.body:
     if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "_BRIEF_CLIPS" for t in _node.targets):
         _CLIPS = ast.literal_eval(_node.value)
 assert len(_CLIPS) == 42, f"_BRIEF_CLIPS 는 42개여야 합니다({len(_CLIPS)})"
+_CLIPS_HEE = {}
+for _node in TREE.body:
+    if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "_BRIEF_CLIPS_HEE" for t in _node.targets):
+        _CLIPS_HEE = ast.literal_eval(_node.value)
+assert len(_CLIPS_HEE) == 42, f"_BRIEF_CLIPS_HEE 는 42개여야 합니다({len(_CLIPS_HEE)})"
 
 _HERE_DIR = HERE
 _fake_sys = types.SimpleNamespace(frozen=False, executable=sys.executable)
@@ -50,7 +55,7 @@ _fake_sys = types.SimpleNamespace(frozen=False, executable=sys.executable)
 BRIEF_FUNCS = (
     "_brief_base_name", "_brief_sv", "_brief_pos_norm", "_brief_ira", "_brief_live_pos", "_brief_main_pos",
     "_brief_match_live", "_brief_direction_lines", "_brief_trim", "_build_ingame_briefing",
-    "_brief_clip_file", "_brief_role_kor", "_brief_direction_clip", "_build_brief_clip_plan",
+    "_brief_clip_file", "_brief_clips", "_brief_role_kor", "_brief_direction_clip", "_build_brief_clip_plan",
     "_brief_play_clip_plan",
     "_brief_game_key", "_brief_claim", "_ingame_briefing_tick", "_ingame_briefing_worker",
     "_brief_champ_by_id", "_brief_pseudo_live",
@@ -102,6 +107,7 @@ def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
         "_BRIEF_SIDE_KO": {"blue": "블루 팀", "red": "레드 팀"},
         "_BRIEF_ENG2KOR": {},
         "_BRIEF_CLIPS": _CLIPS,
+        "_BRIEF_CLIPS_HEE": _CLIPS_HEE,
         "_BRIEF_CLIP_POS": ("탑", "정글", "미드", "원딜", "서폿"),
         "INGAME_BRIEF_MAX_SEC": 24.0,
         "_BRIEF_MCI": mci_played,
@@ -983,6 +989,22 @@ class AriClipTest(unittest.TestCase):
         self.assertEqual(ns["_brief_clip_file"](99), "")
         self.assertEqual(ns["_brief_clip_file"](0), "")
 
+    # 🎙 [v84.00] 보이스 팩 — 히히를 고르면 voice_hee/brief, 아니면 voice_ari/brief
+    def test_clip_file_uses_hee_pack(self):
+        ns = load(make_ns(config={"voice_pack": "hee"}))
+        p = ns["_brief_clip_file"](1)
+        self.assertIn(os.path.join("voice_hee", "brief"), p, "히히 팩이면 voice_hee/brief 를 읽는다")
+        ns2 = load(make_ns(config={"voice_pack": "ari"}))
+        self.assertIn(os.path.join("voice_ari", "brief"), ns2["_brief_clip_file"](1),
+                      "기본(아리) 동작은 그대로 voice_ari/brief")
+
+    def test_hee_pack_has_own_durations(self):
+        ns = load(make_ns(config={"voice_pack": "hee"}))
+        self.assertIs(ns["_brief_clips"](), ns["_BRIEF_CLIPS_HEE"])
+        self.assertEqual(len(ns["_BRIEF_CLIPS_HEE"]), 42)
+        self.assertNotEqual(ns["_BRIEF_CLIPS_HEE"][1][1], ns["_BRIEF_CLIPS"][1][1],
+                            "히히 테이크 길이는 아리와 다르다(같은 표를 쓰면 안 된다)")
+
 
 class BundleTest(unittest.TestCase):
     """exe 번들 — spec 이 52개 mp3 를 싣고, frozen 에서 경로가 풀리는지."""
@@ -993,6 +1015,13 @@ class BundleTest(unittest.TestCase):
         self.assertIn("voice_ari/spell/*.mp3", spec, "spec 에 스펠 10종이 빠졌습니다")
         self.assertIn("'voice_ari/brief'", spec)
         self.assertIn("'voice_ari/spell'", spec)
+
+    def test_spec_includes_hee_assets(self):
+        spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
+        self.assertIn("voice_hee/brief/*.mp3", spec, "spec 에 히히 브리핑 42종이 빠졌습니다")
+        self.assertIn("voice_hee/spell/*.mp3", spec, "spec 에 히히 스펠 10종이 빠졌습니다")
+        self.assertIn("'voice_hee/brief'", spec)
+        self.assertIn("'voice_hee/spell'", spec)
 
     def test_clip_path_resolves_under_meipass(self):
         real = {"sys": types.SimpleNamespace(_MEIPASS=HERE, frozen=True, executable="C:/app/x.exe"), "os": os}
