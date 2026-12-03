@@ -1088,6 +1088,16 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   .order .seq{justify-content:flex-end}
 }
 
+/* PC: 제작 카드를 가운데로 모으고 보스 카드와 아리가 겹치지 않게 */
+@media (min-width:900px){
+  .deck .craft{max-width:1000px;margin:0 auto;width:100%}
+  .ari{right:27%}
+  .bosscard{right:18px;top:10px;width:236px}
+  .craft .order{gap:10px}
+  .order .seq{justify-content:flex-start}
+  .order .mn{flex:0 1 auto}
+}
+
 </style>
 </head>
 <body>
@@ -2418,7 +2428,7 @@ var VN = (function () {
     if ($('bcMenu')) {
       $('bcAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp" alt="">';
       $('bcMenu').textContent = c.menu;
-      $('bcSub').textContent = c.bn + '의 입맛 · 필요 ' + STATKEY.map(function (k) { return STATN[k]; }).join('·');
+      $('bcSub').textContent = c.bn + '의 입맛';
       $('bcD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
       $('bcNeed').innerHTML = needRows(c);
       var ok = needMet();
