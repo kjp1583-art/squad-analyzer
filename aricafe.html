@@ -300,6 +300,7 @@ img{display:block;max-width:100%}
 /* ── PC ───────────────────────────────────────── */
 @media (min-width:900px){
   #hudCh{display:none}
+  .bossbar{display:none}
   body{overflow:hidden}
   .app{height:100vh}
   .hud{height:58px;padding:0 22px}
@@ -372,6 +373,38 @@ img{display:block;max-width:100%}
   .craft .idle.hide{display:none}
 }
 
+/* ── PC 보스 카드(오른쪽) ─────────────────────── */
+.bosscard{display:none}
+@media (min-width:900px){
+  .bosscard{display:block;flex:none;background:linear-gradient(180deg,rgba(232,176,106,.08),rgba(232,176,106,.01)),var(--panel);
+    border:1px solid #33291d;border-radius:var(--r2);padding:12px 14px}
+  .bc-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .bc-h img{width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:50% 15%;border:1px solid #4a3b26}
+  .bc-t{flex:1;min-width:0}
+  .bc-menu{font-size:14px;font-weight:700;letter-spacing:-.2px;color:#f6e6cd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bc-sub{font-size:10.5px;color:var(--mut)}
+  .bc-d{font-size:11.5px;font-weight:800;color:var(--amber);background:#241d13;border:1px solid #45351f;border-radius:8px;padding:3px 8px}
+  .bc-foot{font-size:10.5px;color:var(--mut);margin-top:8px;padding-top:8px;border-top:1px solid #262c3a}
+  .bc-foot.ok{color:var(--ok)}
+  .left{justify-content:flex-start}
+  .scene{max-height:568px}
+  .ari{height:70%}
+  .guest .av{width:66px;height:66px}.guest .avwrap{width:66px}.guest .pat{width:66px}
+  .guest .say{max-width:330px}.guest .bub{font-size:13px;padding:8px 11px}
+  .guest .who b{font-size:12.5px}
+  .cat{width:82px;bottom:3%}
+  .craft{flex:1;gap:10px}
+  .craft .step{padding:8px 10px}
+  .craft .chip{min-height:34px;font-size:12px}
+  .craft .spec{font-size:12px;min-height:24px}
+  .craft .bar{height:26px}
+  .craft .idle{font-size:11.5px}
+}
+
+.arinote{display:none;margin-top:auto;border-top:1px solid #242b3a;padding-top:10px;font-size:12px;color:#aab4c6;line-height:1.5}
+.arinote b{color:var(--amber);font-size:10px;letter-spacing:.12em;margin-right:8px;white-space:nowrap}
+@media (min-width:900px){ .arinote{display:flex;align-items:flex-start} }
+
 </style>
 </head>
 <body>
@@ -426,6 +459,11 @@ img{display:block;max-width:100%}
     </section>
 
     <section class="right">
+      <div class="bosscard" id="bossCard">
+        <div class="bc-h"><img id="bcAv" src="img/novel/av_ugeoji.webp" alt=""><div class="bc-t"><div class="bc-menu" id="bcMenu">궁극의 카페라떼</div><div class="bc-sub" id="bcSub">듀우쿠키의 입맛</div></div><span class="bc-d num" id="bcD">D-14</span></div>
+        <div id="bcNeed"></div>
+        <div class="bc-foot" id="bcHint">요구 스펙을 채우면 마감 때 시식할 수 있어요</div>
+      </div>
       <div class="craft" id="craft">
         <div class="spec" id="spec"><span class="none">아직 주문이 없어요</span></div>
         <div class="step" id="step1">
@@ -442,6 +480,7 @@ img{display:block;max-width:100%}
           <div class="chips" id="optTop"></div>
         </div>
         <div class="idle" id="craftMsg">손님을 기다리는 중…</div>
+        <div class="arinote" id="ariNote"><b>아리</b><span id="ariNoteTx">어… 저 여기 사장님인데요.</span></div>
       </div>
     </section>
   </main>
@@ -788,6 +827,7 @@ img{display:block;max-width:100%}
   function ariSay(msg) {
     if (!msg) return;
     var b = $('ariBub'); b.textContent = msg; b.classList.add('on');
+    var nt = $('ariNoteTx'); if (nt) nt.textContent = msg;
     var img = $('ariImg'); img.classList.remove('talk'); void img.offsetWidth; img.classList.add('talk');
     clearTimeout(ariSay.t); ariSay.t = setTimeout(function () { b.classList.remove('on'); }, 3200);
   }
@@ -817,6 +857,16 @@ img{display:block;max-width:100%}
     $('bossSub').textContent = c.bn + '의 입맛 · ' + (needMet() ? '스펙 충족 · 시식 가능' : (mi.length ? '재료 미수급: ' + mi.join(' · ') : '2주 안에'));
     $('bossProg').style.width = Math.round(needPct() * 100) + '%';
     $('bossD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
+    if ($('bcMenu')) {
+      $('bcAv').src = 'img/novel/av_' + c.boss + '.webp';
+      $('bcMenu').textContent = c.menu;
+      $('bcSub').textContent = c.bn + '의 입맛 · 필요 ' + STATKEY.map(function (k) { return STATN[k]; }).join('·');
+      $('bcD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
+      $('bcNeed').innerHTML = needRows(c);
+      var ok = needMet();
+      $('bcHint').textContent = ok ? '스펙 충족 · 마감 때 「보스 시식 신청」' : (D ? '오늘 영업을 마치면 결산에서 연구·장비로 채울 수 있어요' : '요구 스펙을 채우면 마감 때 시식할 수 있어요');
+      $('bcHint').classList.toggle('ok', ok);
+    }
     $('bossBar').classList.toggle('trial', needMet());
   }
 
