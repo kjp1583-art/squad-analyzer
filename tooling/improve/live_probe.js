@@ -22,7 +22,7 @@ function fetchCurl(url,method,body,headers){
       try{const f=fetchCurl(u,q.method(),q.postData(),q.headers());await r.fulfill({status:f.status,headers:f.hdrs,body:f.body});}catch(e){await r.abort();}});
     await pg.goto('https://kjp1583-art.github.io/squad-analyzer/'+hs,{waitUntil:'domcontentloaded',timeout:60000});
     await pg.waitForTimeout(12000);
-    const v=await pg.evaluate(()=>{const t=document.getElementById('tabswrap')||document.querySelector('.tabs');const r=t?t.getBoundingClientRect():null;return {tabsBottom:r?Math.round(r.bottom+scrollY):null,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth,docH:document.documentElement.scrollHeight}});
+    const v=await pg.evaluate(()=>{const merge=document.querySelector('.np-merge');const mt=merge?merge.innerText.slice(0,120):null;const t=document.getElementById('tabswrap')||document.querySelector('.tabs');const r=t?t.getBoundingClientRect():null;return {tabsBottom:r?Math.round(r.bottom+scrollY):null,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth,docH:document.documentElement.scrollHeight,merge:mt}});
     console.log(hs||'(home)',w,h,JSON.stringify(v),'screens',(v.docH/h).toFixed(1));await ctx.close();}
   await b.close();
 })().catch(e=>{console.error('ERR',e.message);process.exit(1)});
