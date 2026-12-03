@@ -8239,7 +8239,7 @@ function loadNewsIssue(to){   // 지난 호 — data/weekly_archive/{to}.json (�
 /* 🎮 [2026-10-29 사장님 지시] 스쿼드 미니게임 — "흐접새우, 스콰드 생존게임을 스쿼드미니게임 탭을 신설해서 한곳에 몰아주고, 골라서 할 수 있게 게임포털사이트처럼"
    게임이 늘면 MG_CATALOG 에 한 줄 추가하면 카드·필터·소식이 같이 생긴다. 소식은 data/patch_notes.json 에서 게임별로 가려 낸다(isSvPatch · 생존게임 키워드). */
 const MG_CATALOG=[
-  {id:'ac', name:'아리네 커피숍', ic:'☕', genre:'경영', url:'aricafe.html', img:'img/aricafe_promo.webp', pos:'center 42%',
+  {id:'ac', name:'아리네 커피숍', ic:'☕', genre:'경영', url:'aricafe.html', img:'img/aricafe_promo.webp', pos:'center 42%', adminOnly:true,
    hook:'까다로운 클랜원 보스의 입맛을 2주 안에 만족시켜라 — 궁극의 카페라떼부터 마왕의 블랙홀 아메리카노까지, 아리가 오늘도 혼자 결정한다.',
    tags:['경영','타이쿤','보스 4명','14일 챌린지'], time:'한 장 약 10~15분 · 4장', play:'PC · 폰 웹', login:'로그인 없이 바로 플레이',
    isMine:n=>/아리네 커피숍/.test(String((n&&n.title)||'')+' '+String((n&&n.how)||''))},
@@ -8268,12 +8268,23 @@ const MG_CATALOG=[
    tags:['추첨','레이스','음성채널 연동','방송용'], time:'한 판 약 1분', play:'PC · 폰 웹 (화면 공유해서 같이 보기)', login:'이름 입력은 로그인 없이 · 음성방 불러오기는 디스코드 로그인',
    isMine:n=>/혈압 레이스/.test(String((n&&n.title)||'')+' '+String((n&&n.how)||''))},
 ];
+/* 🔒 [2026-12-03 사장님 「게임 일단 비공개해 나한테만 노출시켜」] adminOnly 게임은 사장님 판정일 때만 카드·배너·소식에 나온다.
+   판정 = ① 주소 ?admin=1 로 켜 둔 관리자 모드 ② 디스코드 로그인 이름이 사장님 계정(맛동산장인유미) ③ ?preview / ?test 확인용 파라미터.
+   정적 사이트라 완전한 보안이 아니라 '일반 노출 숨김'이 목적이다(IS_ADMIN 과 같은 원칙). */
+function mgIsOwner(){
+  try{ if(IS_ADMIN||localStorage.getItem('sqadmin')==='1') return true; }catch(e){}
+  try{ if(/^맛동산장인유미$/.test(String(DISCORD_USER&&DISCORD_USER.name||'').replace(/\s+/g,''))) return true; }catch(e){}
+  try{ const p=new URLSearchParams(location.search); if(p.get('admin')==='1'||p.has('test')||p.has('preview')) return true; }catch(e){}
+  return false;
+}
+function mgVisible(g){ if(!g) return false; return !g.adminOnly || mgIsOwner(); }
+function mgCatalog(){ return MG_CATALOG.filter(mgVisible); }
 let MG_PATCH=null, MG_FILTER='all', MG_HERO=0, _mgTimer=null;
 function mgLoadPatch(){
   if(MG_PATCH!==null) return Promise.resolve(MG_PATCH);
   return fetch(`data/patch_notes.json?cb=${BUILD_ID}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{
-    const all=(j&&Array.isArray(j.notes))?j.notes:[];
-    MG_PATCH=all.map(n=>{ const g=MG_CATALOG.find(c=>{ try{ return c.isMine(n); }catch(e){ return false; } }); return g?{...n,_g:g.id}:null; }).filter(Boolean);
+    const all=(j&&Array.isArray(j.notes))?j.notes:[], CAT=mgCatalog();
+    MG_PATCH=all.map(n=>{ const g=CAT.find(c=>{ try{ return c.isMine(n); }catch(e){ return false; } }); return g?{...n,_g:g.id}:null; }).filter(Boolean);
     return MG_PATCH;
   }).catch(()=>{ MG_PATCH=[]; return MG_PATCH; });
 }
@@ -8293,25 +8304,26 @@ function mgGameCard(g){
 }
 function mgPaint(){
   const v=document.getElementById("mgRoot"); if(!v) return;
-  const games=MG_CATALOG.filter(g=>MG_FILTER==="all"||g.genre===MG_FILTER);
-  const genres=[...new Set(MG_CATALOG.map(g=>g.genre))];
-  const last=_mgLast(), lg=last&&MG_CATALOG.find(g=>g.id===last.id);
-  const hero=MG_CATALOG[MG_HERO%MG_CATALOG.length];
-  const feed=MG_CATALOG.flatMap(g=>(MG_PATCH||[]).filter(n=>n._g===g.id).slice(0,4)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));   // 게임마다 최근 4건씩 — 한 게임 소식이 다른 게임을 밀어내지 않게
+  const CAT=mgCatalog();   // 🔒 비공개(adminOnly) 게임은 사장님에게만
+  const games=CAT.filter(g=>MG_FILTER==="all"||g.genre===MG_FILTER);
+  const genres=[...new Set(CAT.map(g=>g.genre))];
+  const last=_mgLast(), lg=last&&CAT.find(g=>g.id===last.id);
+  const hero=CAT[MG_HERO%CAT.length];
+  const feed=CAT.flatMap(g=>(MG_PATCH||[]).filter(n=>n._g===g.id).slice(0,4)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));   // 게임마다 최근 4건씩 — 한 게임 소식이 다른 게임을 밀어내지 않게
   v.innerHTML=`
     <div class="mg-hero" id="mgHero"><div class="mg-hero-bg" style="background-image:url('${hero.img}');background-position:${hero.pos}"></div>
-      <div class="mg-hero-dots">${MG_CATALOG.map((g,i)=>`<i class="${i===MG_HERO%MG_CATALOG.length?"on":""}" onclick="mgHero(${i})" title="${esc(g.name)}"></i>`).join("")}</div>
+      <div class="mg-hero-dots">${CAT.map((g,i)=>`<i class="${i===MG_HERO%CAT.length?"on":""}" onclick="mgHero(${i})" title="${esc(g.name)}"></i>`).join("")}</div>
       <div class="mg-hero-in"><div class="mg-hero-k">🎮 스쿼드 미니게임 · 추천</div><h2 class="mg-hero-t">${hero.ic} ${esc(hero.name)}</h2><p class="mg-hero-d">${esc(hero.hook)}</p>
         <div class="mg-act" style="max-width:300px"><a class="mg-play" href="${hero.url}" onclick="mgPlayed('${hero.id}')">${hero.discord?'📖 시작하는 법 보기':'▶ 지금 플레이'}</a></div></div></div>
     ${lg?`<div class="mg-recent">🕹 마지막으로 한 게임 <b>${lg.ic} ${esc(lg.name)}</b><a href="${lg.url}" onclick="mgPlayed('${lg.id}')">${lg.discord?'열기':'이어서 하기'}</a></div>`:""}
-    <div class="mg-bar"><button class="mg-chip ${MG_FILTER==="all"?"on":""}" onclick="mgFilter('all')">전체 ${MG_CATALOG.length}</button>${genres.map(gn=>`<button class="mg-chip ${MG_FILTER===gn?"on":""}" onclick="mgFilter('${gn}')">${esc(gn)}</button>`).join("")}<span class="mg-note">게임을 골라 바로 시작해요</span></div>
+    <div class="mg-bar"><button class="mg-chip ${MG_FILTER==="all"?"on":""}" onclick="mgFilter('all')">전체 ${CAT.length}</button>${genres.map(gn=>`<button class="mg-chip ${MG_FILTER===gn?"on":""}" onclick="mgFilter('${gn}')">${esc(gn)}</button>`).join("")}<span class="mg-note">게임을 골라 바로 시작해요</span></div>
     <div class="mg-grid">${games.map(mgGameCard).join("")}${MG_FILTER==="all"?`<div class="mg-card soon"><div class="mg-thumb">🎲</div><div class="mg-body"><h3 class="mg-name">다음 게임 준비 중</h3><p class="mg-desc">새 미니게임이 나오면 이 자리에 카드가 생겨요. 하고 싶은 게임이 있으면 사장님께 말해 주세요!</p></div></div>`:""}</div>
     <h2 class="mg-h2">🔔 게임 소식</h2>
     <div class="mg-feed">${MG_PATCH===null?`<div class="muted" style="padding:12px 0">불러오는 중…</div>`:feed.length?feed.map(n=>{ const g=MG_CATALOG.find(c=>c.id===n._g); return `<div class="mg-fi"><div class="mg-fd">${esc(_mgFmt(n.date))}</div><div><div class="mg-ft"><span class="mg-fg ${g.id==="nv"?"nv":g.id==="bj"?"bj":""}">${esc(g.name)}</span>${esc(n.title||"")}</div><div class="mg-fl">${(n.lines||[]).slice(0,2).map(l=>mdLite(l)).join("<br>")}</div></div></div>`; }).join(""):`<div class="muted" style="padding:12px 0">아직 소식이 없어요.</div>`}</div>`;
 }
 function mgFilter(f){ MG_FILTER=f; mgPaint(); }
 function mgHero(i){ MG_HERO=i; mgPaint(); mgAuto(); }
-function mgAuto(){ clearInterval(_mgTimer); _mgTimer=setInterval(()=>{ if(!document.getElementById("mgRoot")){ clearInterval(_mgTimer); return; } MG_HERO=(MG_HERO+1)%MG_CATALOG.length; mgPaint(); },7000); }
+function mgAuto(){ clearInterval(_mgTimer); _mgTimer=setInterval(()=>{ if(!document.getElementById("mgRoot")){ clearInterval(_mgTimer); return; } MG_HERO=(MG_HERO+1)%mgCatalog().length; mgPaint(); },7000); }
 /* 🛒 [2026-12-01 사장님 「웹에 쿠팡 파트너스 특가·장비 코너를 달아라」] 특가·장비(#deals)
    상품 목록은 data/deals.json 한 곳에만 두고 화면은 그것을 읽어 그리기만 한다 — 파트너스 Open API 키가 나오면
    JSON 만 자동으로 갱신하면 화면 코드는 손대지 않아도 된다(가격 추적·디스코드 알림도 같은 파일 위에 얹으면 된다).
@@ -14455,6 +14467,7 @@ function dcLogout(){
   try{ localStorage.removeItem("sgg_dc"); }catch(e){}
   _dcForget();   // 🔐 로그아웃하면 자동 로그인도 끈다
   if(CUR_PLAYER) renderPlayer(CUR_PLAYER);
+  if(document.getElementById("mgRoot")){ try{ mgPaint(); }catch(e){} }   // 🔒 로그아웃하면 비공개 게임 카드가 사라진다
 }
 function dcLogin(target){
   const st=Math.random().toString(36).slice(2)+"."+Math.floor(performance.now());
@@ -14509,6 +14522,7 @@ if(DC_VERIFY_P&&DC_BOOT.ret==="게임:novel_dash") DC_VERIFY_P.then(()=>_dcRetur
 // 🔐 확인이 첫 화면보다 늦게 끝났으면 로그인에 따라 달라지는 화면만 다시 그린다
 if(DC_VERIFY_P) DC_VERIFY_P.then(ok=>{ if(ok&&GAMES.size) _dcRefreshView(); });
 function _dcRefreshView(){   // 🔐 로그인 상태가 바뀌었을 때 — 댓글·편지 칸이 있는 화면만, 쓰던 글이 없을 때만 다시 그린다
+  if(document.getElementById("mgRoot")){ try{ mgLoadPatch().then(()=>mgPaint()); }catch(e){} }   // 🔒 사장님 로그인·로그아웃이면 미니게임 카드(비공개 게임 포함)를 다시 그린다
   const st=history.state; if(!st||!st.route||!GAMES.size) return;
   if([...document.querySelectorAll("textarea.cmt-ta")].some(t=>t.value.trim())) return;
   const y=window.scrollY;
@@ -16879,7 +16893,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612031815";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612031735";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

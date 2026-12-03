@@ -424,9 +424,51 @@ img{display:block;max-width:100%}
 .craft.idle .craftMsg{display:block}
 @media (min-width:900px){ .craft.idle{min-height:0} }
 
+/* 🔒 비공개(준비 중) 화면 — 사장님 판정이 아닐 때 게임 대신 보여 준다 */
+html.locked,html.locked body{overflow:hidden!important;height:100%}
+html.locked body>*:not(.gate):not(script):not(style){display:none!important}
+.gate{display:none}
+html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(120% 100% at 50% 0%,#eafaf1 0%,#f6f1e3 58%,#eadfc8 100%)}
+.gate-card{width:min(340px,100%);text-align:center;background:#fffdf6;border:1px solid #e4dbc6;border-radius:22px;
+  padding:30px 22px 24px;box-shadow:0 18px 40px rgba(90,72,44,.16),inset 0 1px 0 #fff}
+.gate-ic{font-size:38px;line-height:1}
+.gate-k{margin:8px 0 2px;font-size:9px;letter-spacing:.32em;color:#9bbfa8;font-weight:800}
+.gate-card h1{margin:0 0 10px;font-size:22px;letter-spacing:-.01em;color:#3c3227}
+.gate-t{margin:0;font-size:12.5px;line-height:1.75;color:#6c6152}
+.gate-t b{color:#3f8f68}
+.gate-s{margin:16px 0 0;font-size:9.5px;letter-spacing:.18em;color:#b3a892}
+
 </style>
 </head>
 <body>
+<div id="gate" class="gate">
+  <div class="gate-card">
+    <div class="gate-ic">☕</div>
+    <p class="gate-k">ARINE COFFEE</p>
+    <h1>아리네 커피숍</h1>
+    <p class="gate-t">지금은 <b>사장님만</b> 들어올 수 있어요.<br>다듬어서 곧 클랜원에게 공개할게요.</p>
+    <p class="gate-s">SQUAD.GG 미니게임</p>
+  </div>
+</div>
+<script>
+/* 🔒 [2026-12-03 사장님 「게임 일단 비공개해 나한테만 노출시켜」] 사장님 판정이 아니면 게임을 시작하지 않고 준비 중 화면만 보여 준다.
+   판정 = ① ?admin=1 ② 브라우저에 저장된 관리자 모드(sqadmin) ③ 디스코드 로그인 이름이 사장님 계정  (* ?test / ?preview 확인용) */
+(function(){
+  var ok=false;
+  try{
+    var p=new URLSearchParams(location.search);
+    if(p.get('admin')==='1'||p.has('test')||p.has('preview')) ok=true;
+    else if(localStorage.getItem('sqadmin')==='1') ok=true;
+    else{
+      var d=JSON.parse(localStorage.getItem('sgg_dc')||'null');
+      if(d&&String(d.name||'').replace(/[\s\u00a0]/g,'')==='맛동산장인유미') ok=true;
+    }
+  }catch(e){}
+  window.ARICA_LOCKED=!ok;
+  if(!ok){ document.documentElement.className+=' locked'; }
+})();
+</script>
 <div class="app" id="app">
   <header class="hud">
     <div class="brand"><span class="lg">☕</span><b>아리네 커피숍</b></div>
@@ -620,6 +662,7 @@ img{display:block;max-width:100%}
 /* 아리네 커피숍 — 단일 파일 타이쿤. 프레임워크·외부 요청 없음. */
 (function () {
   'use strict';
+  if (window.ARICA_LOCKED) return;   // 🔒 사장님 판정이 아니면 게임을 부팅하지 않는다(준비 중 화면만)
 
   var SAVE = 'sgg_aricafe_v1', BAK = 'sgg_aricafe_bak';
   var $ = function (id) { return document.getElementById(id); };
