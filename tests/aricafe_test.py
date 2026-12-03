@@ -326,8 +326,8 @@ async def main():
             return out;}""")
         okv = [k for k, s in voices if s == 200]
         check('H 아리 보이스 22줄 로드 · 전부 200', len(okv) == 22, [x for x in voices if x[1] != 200])
-        played = await pg.evaluate("()=>{let ok=0;try{ok=window.__voPlayed?1:0}catch(e){};return document.querySelectorAll('audio').length}")
-        check('H 보이스 오디오 객체 준비', await pg.evaluate("()=>true"))
+        st = await pg.evaluate("()=>{ARICA.audio.voice('title');return new Promise(r=>setTimeout(()=>r(ARICA.audio.lastState()),300))}")
+        check('H 아리 보이스 실제 재생(재생 위치 진행)', bool(st) and st['key'] == 'title' and (st['time'] > 0 or st['paused'] is False), st)
 
         # ── I 저장/이어하기 ────────────────────────────
         saved = await pg.evaluate("()=>{ARICA.save();return {gold:ARICA.state.gold,ch:ARICA.chapter(),day:ARICA.state.day,vn:JSON.stringify(ARICA.state.vn).length}}")

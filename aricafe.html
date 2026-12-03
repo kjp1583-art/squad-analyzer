@@ -1057,6 +1057,12 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 .seq{overflow:visible}
 .sb u{top:-5px}
 
+/* 작은 화면에서도 멘탈은 보이게 (보스바 아래 왼쪽) */
+@media (max-height:660px){
+  .mental{display:flex;top:6px;bottom:auto;left:10px;right:auto;font-size:9px;padding:2px 7px;z-index:7}
+  .mental i{width:26px}
+}
+
 </style>
 </head>
 <body>
@@ -1955,7 +1961,7 @@ var SND = (function () {
 
   /* ── 아리 보이스 ──────────────────────────────── */
   var VO = {};          // key -> Audio
-  var voReady = false, voLast = 0, voKeyLast = '';
+  var voReady = false, voLast = 0, voKeyLast = '', lastEl = null;
   function loadVo(map) {
     Object.keys(map).forEach(function (k) {
       var a = new Audio(map[k]);
@@ -1974,6 +1980,7 @@ var SND = (function () {
       var inst = a.cloneNode();
       inst.volume = Math.max(0, Math.min(1, vol.vo)) * (opt && opt.gain ? opt.gain : 1);
       var pr = inst.play();
+      lastEl = inst;
       if (pr && pr.catch) pr.catch(function () { });
       voKeyLast = key;
     } catch (e) { return false; }
@@ -1997,6 +2004,7 @@ var SND = (function () {
     setMute: setMute, isMuted: isMuted, applyVol: applyVol,
     loadVo: loadVo, voice: voice, hasVo: hasVo,
     lastVoice: function () { return voKeyLast; }, voCount: function () { return Object.keys(VO).length; },
+    lastState: function () { return lastEl ? { key: voKeyLast, paused: lastEl.paused, time: +lastEl.currentTime.toFixed(2), dur: +((lastEl.duration || 0).toFixed(2)), err: lastEl.error ? lastEl.error.code : 0 } : null; },
     track: function () { return curName; }
   };
 })();
@@ -3179,7 +3187,7 @@ var VN = (function () {
     }
   }
   function sdCupDone() {
-    if (!SD || !SD.on || !SD.cup) return;
+    if (!SD || !SD.on || !SD.cup || !SD.playing) return;
     var cup = SD.cup, grade = 'C';
     var pts = 2 + (cup.timing === 'perfect' ? 2 : cup.timing === 'good' ? 1 : 0) - Math.min(3, cup.errors);
     if ((Date.now() - cup.startedAt) / 1000 <= 9) pts += 1;
@@ -3543,7 +3551,7 @@ var VN = (function () {
       }
     },
     vn: { play: function (id, cb) { return VN.play(id, cb, { track: 'story' }); }, next: function () { VN.next(); }, skipAll: function () { VN.skipAll(); }, isOpen: function () { return VN.isOpen(); }, state: function () { return VN.state(); } },
-    audio: { track: function () { return SND.track(); }, voice: function (k) { return SND.voice(k); }, lastVoice: function () { return SND.lastVoice(); }, voCount: function () { return SND.voCount(); }, muted: function () { return SND.isMuted(); }, vol: function () { return SND.getVol(); }, setMute: function (m) { SND.setMute(m); saveVol(); syncSndUI(); }, sfx: function (k) { SND.sfx(k); } },
+    audio: { track: function () { return SND.track(); }, voice: function (k) { return SND.voice(k); }, lastVoice: function () { return SND.lastVoice(); }, voCount: function () { return SND.voCount(); }, lastState: function () { return SND.lastState(); }, muted: function () { return SND.isMuted(); }, vol: function () { return SND.getVol(); }, setMute: function (m) { SND.setMute(m); saveVol(); syncSndUI(); }, sfx: function (k) { SND.sfx(k); } },
     save: save, load: loadSave, clearSave: function () { try { localStorage.removeItem(SAVE); localStorage.removeItem(BAK); } catch (e) { } }
   };
 
