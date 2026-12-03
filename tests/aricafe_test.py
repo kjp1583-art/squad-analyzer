@@ -57,13 +57,13 @@ async def perfect(pg, rec='latte'):
     """주문을 하나 띄우고 정확히 만들어 S컵을 낸다."""
     await pg.evaluate("(r)=>{ARICA.forceCustomer(r,null)}", rec)
     r = await pg.evaluate("()=>{const a=ARICA.day.active;const R=a.recId;return {rec:R,base:{americano:'esp',latte:'esp',cappuccino:'esp',milktea:'tea',coldbrew:'cb'}[R]||'esp',temp:{americano:'hot',latte:'hot',cappuccino:'ice',milktea:'hot'}[R]||'hot',top:{americano:'none',latte:'milk',cappuccino:'milk'}[R]||'none'}}")
-    await pg.click('[data-base="%s"]' % r['base'])
+    await pg.click('#optBase [data-base="%s"]' % r['base'])
     await pg.wait_for_timeout(80)
-    await pg.click('[data-temp="%s"]' % r['temp'])
+    await pg.click('#optTemp [data-temp="%s"]' % r['temp'])
     await pg.wait_for_timeout(120)
     await pg.evaluate("()=>{const z=ARICA.extract.zone();ARICA.extract.stopAt((z[0]+z[1])/2)}")
     await pg.wait_for_timeout(80)
-    await pg.click('[data-top="%s"]' % r['top'])
+    await pg.click('#optTop [data-top="%s"]' % r['top'])
     await pg.wait_for_timeout(450)
 
 
@@ -79,8 +79,8 @@ async def main():
         # 🔒 비공개: 사장님 판정(?admin=1)이 없는 주소에서는 게임이 뜨지 않고 준비 중 화면만 보인다
         pg0 = await br.new_page(viewport={'width': 390, 'height': 844})
         await pg0.goto(URL.replace('?admin=1', '')); await pg0.wait_for_timeout(350)
-        lock = await pg0.evaluate("()=>({gate:getComputedStyle(document.getElementById('gate')).display,title:getComputedStyle(document.getElementById('ovTitle')).display,locked:document.documentElement.classList.contains('locked'),booted:!!window.ARICA})")
-        check('A 비공개 — 일반 주소는 준비 중 화면만 · 게임 부팅 없음', lock['locked'] and lock['gate'] == 'flex' and lock['title'] == 'none' and not lock['booted'], lock)
+        lock = await pg0.evaluate("()=>({gate:getComputedStyle(document.getElementById('gate')).display,appH:Math.round(document.getElementById('app').getBoundingClientRect().height),locked:document.documentElement.classList.contains('locked'),booted:!!window.ARICA})")
+        check('A 비공개 — 일반 주소는 준비 중 화면만 · 게임 부팅 없음', lock['locked'] and lock['gate'] == 'flex' and lock['appH'] == 0 and not lock['booted'], lock)
         await pg0.close()
         check('A 스크립트 오류 0', not errs, errs[:2])
         await pg.click('#btnNew'); await pg.wait_for_timeout(350)
@@ -103,11 +103,11 @@ async def main():
 
         # ── C 온도 오답 → A ─────────────────────────────
         await pg.evaluate("()=>ARICA.forceCustomer('latte',null)")
-        await pg.click('[data-base="esp"]'); await pg.wait_for_timeout(60)
-        await pg.click('[data-temp="ice"]'); await pg.wait_for_timeout(120)
+        await pg.click('#optBase [data-base="esp"]'); await pg.wait_for_timeout(60)
+        await pg.click('#optTemp [data-temp="ice"]'); await pg.wait_for_timeout(120)
         await pg.evaluate("()=>{const z=ARICA.extract.zone();ARICA.extract.stopAt((z[0]+z[1])/2)}")
         await pg.wait_for_timeout(60)
-        await pg.click('[data-top="milk"]'); await pg.wait_for_timeout(400)
+        await pg.click('#optTop [data-top="milk"]'); await pg.wait_for_timeout(400)
         gr = await pg.evaluate("()=>ARICA.day.grades")
         check('C 온도 오답은 A컵(축 하나 −)', gr['A'] >= 1, gr)
 
@@ -133,7 +133,7 @@ async def main():
         v1 = await pg.evaluate("()=>ARICA.state.gear.beans")
         t2 = await pg.evaluate("()=>ARICA.stats('b_latte').taste")
         check('D 장비(원두) Lv+1 · 맛 +7', v1 == v0 + 1 and t2 == t1 + 7, (v0, v1, t2))
-        await pg.click('[data-base="tea"]'); await pg.wait_for_timeout(250)
+        await pg.click('#ingList [data-base="tea"]'); await pg.wait_for_timeout(250)
         has_tea = await pg.evaluate("()=>!!ARICA.state.unlocked.base.tea")
         has_menu = await pg.evaluate("()=>!!document.querySelector('#researchList')")
         check('D 재료 수급(티) → 해금', has_tea, has_menu)
@@ -207,9 +207,11 @@ async def main():
         # ── H 레이아웃 ─────────────────────────────────
         lay = await pg.evaluate("""()=>{const d=document.documentElement;const c=document.getElementById('craft').getBoundingClientRect();
             const t=document.querySelector('.tabs').getBoundingClientRect();const s=document.getElementById('scene').getBoundingClientRect();
-            return {sw:d.scrollWidth,cw:d.clientWidth,sh:d.scrollHeight,vh:innerHeight,craftBottom:Math.round(c.bottom),tabsTop:Math.round(t.top),sceneH:Math.round(s.height),craftH:Math.round(c.height)}}""")
+            return {sw:d.scrollWidth,cw:d.clientWidth,sh:d.scrollHeight,vh:innerHeight,craftBottom:Math.round(c.bottom),tabsTop:Math.round(t.top),sceneH:Math.round(s.height),craftH:Math.round(c.height),
+                    stageW:Math.round(s.width),stageH:Math.round(s.height),craftInStage:c.left>=s.left-1&&c.right<=s.right+1&&c.bottom<=s.bottom+1,tabsInStage:t.bottom<=s.bottom+1}}""")
         check('H 모바일 390 · 가로 넘침 0', lay['sw'] <= lay['cw'] + 1, lay)
         check('H 모바일 390 · 세로 스크롤 0 · 제조 패널이 탭 위에', lay['sh'] <= lay['vh'] + 1 and lay['craftBottom'] <= lay['tabsTop'] + 1, lay)
+        check('H 모바일 390 · 스테이지가 화면을 꽉 채우고 조작 UI가 그 안에', lay['stageW'] >= 388 and lay['stageH'] >= 842 and lay['craftInStage'] and lay['tabsInStage'], lay)
         check('A 런타임 오류 0(모바일 전체)', not errs, errs[:3])
         if SHOTS:
             await pg.screenshot(path=os.path.join(SHOTS, '06_mobile.png'))
@@ -236,9 +238,12 @@ async def main():
         await new_game(pg3)
         pc = await pg3.evaluate("""()=>{const s=document.getElementById('scene').getBoundingClientRect();
             const c=document.getElementById('craft').getBoundingClientRect();const d=document.documentElement;
-            return {sceneRight:Math.round(s.right),craftLeft:Math.round(c.left),sceneW:Math.round(s.width),craftW:Math.round(c.width),
+            const t=document.querySelector('.tabs').getBoundingClientRect();
+            return {stageW:Math.round(s.width),stageH:Math.round(s.height),ratio:+(s.width/s.height).toFixed(2),
+                    craftW:Math.round(c.width),craftInStage:c.left>=s.left-1&&c.right<=s.right+1&&c.top>=s.top-1&&c.bottom<=s.bottom+1,
+                    tabsInStage:t.left>=s.left-1&&t.right<=s.right+1&&t.bottom<=s.bottom+1,
                     sw:d.scrollWidth,cw:d.clientWidth,sh:d.scrollHeight,vh:innerHeight}}""")
-        check('H PC 1440 · 2단(씬 왼쪽/제조 오른쪽)', pc['sceneRight'] <= pc['craftLeft'] + 2 and pc['craftW'] >= 340, pc)
+        check('H PC 1440 · 인게임 16:9 스테이지 한 판(제조·메뉴 버튼이 스테이지 안)', abs(pc['ratio'] - 16 / 9) < 0.03 and pc['craftInStage'] and pc['tabsInStage'] and pc['craftW'] >= 900, pc)
         check('H PC 1440 · 넘침/스크롤 0 · 오류 0', pc['sw'] <= pc['cw'] + 1 and pc['sh'] <= pc['vh'] + 1 and not e3, (pc, e3[:2]))
         if SHOTS:
             await pg3.screenshot(path=os.path.join(SHOTS, '08_pc.png'))
