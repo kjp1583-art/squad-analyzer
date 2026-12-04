@@ -683,6 +683,10 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   animation:popUp 1s var(--ease) forwards;white-space:nowrap}
 .pop.gold{color:#FFE49B}
 .pop.perfect{color:#B9FFDF;font-size:17px}
+.pop.stamp{transform:translate(-50%,-50%);padding:10px 18px;border-radius:14px;background:rgba(20,44,34,.92);border:2px solid #86EFAC;box-shadow:0 10px 26px rgba(0,0,0,.35);color:#fff;font-size:18px;font-weight:900;letter-spacing:.4px;white-space:nowrap;animation:stampPop 1.45s cubic-bezier(.2,.85,.3,1) forwards;z-index:25}
+.pop.stamp.s{border-color:#FDE047;background:linear-gradient(135deg,rgba(26,56,42,.96),rgba(42,84,54,.95));color:#FEF08A}
+.pop.stamp.b{border-color:#FDBA74;color:#FFEDD5}
+@keyframes stampPop{0%{opacity:0;transform:translate(-50%,-40%) scale(.72)}16%{opacity:1;transform:translate(-50%,-50%) scale(1.07)}28%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1;transform:translate(-50%,-52%) scale(1)}100%{opacity:0;transform:translate(-50%,-60%) scale(.96)}}
 .pop.bad{color:#FFC7D1}
 .pop.small{font-size:12px}
 @keyframes popUp{0%{opacity:0;transform:translate(-50%,4px) scale(.7)}
@@ -2546,6 +2550,17 @@ var VN = (function () {
     box.appendChild(s);
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1050);
   }
+  function showServeStamp(grade, pay, combo, condOk) {
+    var box = $('floaties'), s = document.createElement('span');
+    var label = grade === 'S' ? '✨ S PERFECT!' : grade === 'A' ? '👍 A GOOD!' : grade === 'B' ? '☕ B OK' : '💦 C MISS';
+    var cls = grade === 'S' ? 's' : (grade === 'B' || grade === 'C') ? 'b' : '';
+    s.className = 'pop stamp ' + cls;
+    s.style.left = '50%';
+    s.style.top = '42%';
+    s.textContent = label + '  +' + fmt(pay) + '◈' + (combo >= 2 ? ' · ' + combo + '연속' : '') + (condOk ? ' · 요청완벽' : '');
+    box.appendChild(s);
+    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1500);
+  }
   var ARI_EXPR = { smile: 'img/aricafe/vn_ari.webp?v=20261204i', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261204i', panic: 'img/aricafe/vn_ari_panic.webp?v=20261204i', sad: 'img/aricafe/vn_ari_sad.webp?v=20261204i', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261204i' };
   function ariSay(msg, expr) {
     if (msg) {
@@ -3463,14 +3478,16 @@ var VN = (function () {
     }
 
     toast('+' + fmt(pay) + ' ◈ · ' + grade + '컵' + (g.cond && condOk ? ' · 조건 완벽' : '') + (feverOn() ? ' · FEVER ×2' : ''));
+    showServeStamp(grade, pay, S.combo, !!(g.cond && condOk));
     D.active = null; CUR = null;
     renderHUD(); renderCraft(); renderGuest(); renderQueue(); renderBoss();
     saveSoon();
     var done = D.served + D.misses >= D.total;
+    var nextDelay = grade === 'S' ? 1650 : 1000;
     setTimeout(function () {
       if (!D) return;
       if (done && !D.queue.length) endDay(); else nextCustomer();
-    }, 420);
+    }, nextDelay);
   }
 
   function startFever() {
