@@ -2601,7 +2601,7 @@ var VN = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var ART = {
-    ari: { smile: 'img/aricafe/vn_ari.webp?v=20261205a', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261205a', panic: 'img/aricafe/vn_ari_panic.webp?v=20261205a', sad: 'img/aricafe/vn_ari_sad.webp?v=20261205a', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261205a' },
+    ari: { smile: 'img/aricafe/vn_ari.webp?v=20261205a', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261205a', panic: 'img/aricafe/vn_ari_panic.webp?v=20261205p', sad: 'img/aricafe/vn_ari_sad.webp?v=20261205a', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261205a' },
     cat: { idle: 'img/aricafe/vn_cat.webp?v=20261204i', cheer: 'img/aricafe/vn_cat_cheer.webp?v=20261204i', flat: 'img/aricafe/vn_cat_flat.webp?v=20261204i' },
     ugeoji: { neutral: 'img/aricafe/vn_ugeoji.webp?v=20261204i', smile: 'img/aricafe/vn_ugeoji.webp?v=20261204i', panic: 'img/aricafe/vn_ugeoji.webp?v=20261204i', sad: 'img/aricafe/vn_ugeoji.webp?v=20261204i' },
     jelly: { neutral: 'img/aricafe/vn_jelly.webp?v=20261204i', smile: 'img/aricafe/vn_jelly.webp?v=20261204i', panic: 'img/aricafe/vn_jelly.webp?v=20261204i', sad: 'img/aricafe/vn_jelly.webp?v=20261204i' },
@@ -3046,7 +3046,7 @@ var VN = (function () {
     box.appendChild(s);
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1500);
   }
-  var ARI_EXPR = { smile: 'img/aricafe/vn_ari.webp?v=20261205a', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261205a', panic: 'img/aricafe/vn_ari_panic.webp?v=20261205a', sad: 'img/aricafe/vn_ari_sad.webp?v=20261205a', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261205a' };
+  var ARI_EXPR = { smile: 'img/aricafe/vn_ari.webp?v=20261205a', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261205a', panic: 'img/aricafe/vn_ari_panic.webp?v=20261205p', sad: 'img/aricafe/vn_ari_sad.webp?v=20261205a', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261205a' };
   function ariSay(msg, expr) {
     if (msg) {
       var b = $('ariBub'); b.textContent = msg; b.classList.add('on');
