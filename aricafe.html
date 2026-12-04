@@ -950,11 +950,11 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 .bar.idle .zone{opacity:0}
 .bar.idle .flash{opacity:0}
 
-/* VN 스탠딩: 아래를 대사창 뒤로 넣어 발이 떠 보이지 않게 */
-.vn-chars{top:0;bottom:0;align-items:flex-end;padding-top:2%;z-index:2}
-.vch{height:96%}
-.vch img{height:100%;width:auto;max-width:50vw;object-fit:contain;object-position:bottom}
-.vch.cat{position:relative;right:auto;left:auto;bottom:auto;width:auto;z-index:auto;height:46%;margin-bottom:clamp(72px,13vh,118px)}
+/* VN 스탠딩: 상반신~엉덩이라인까지 크게 잡고 하체는 대사창 아래로 자연스럽게 크롭 */
+.vn-chars{top:0;bottom:0;align-items:flex-end;padding-top:0;z-index:2;overflow:hidden}
+.vch{height:126%;margin-bottom:-29vh}
+.vch img{height:100%;width:auto;max-width:none;object-fit:contain;object-position:bottom}
+.vch.cat{position:relative;right:auto;left:auto;bottom:auto;width:auto;z-index:auto;height:44%;margin-bottom:clamp(132px,22vh,176px)}
 .vch.cat img{width:auto;height:100%}
 
 /* 쇼다운 무대 */
@@ -980,14 +980,14 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   .sd-stage .sd-bossart img{max-width:34vw}
   .sd-body{max-width:900px;margin:0 auto}
   .sd-bossline{font-size:13px}
-  .vn-chars .vch img{max-width:34vw}
+  .vn-chars .vch img{max-width:none}
 }
 
-/* VN 스탠딩 하단 — 버튼 줄 위에서 끝나 발이 떠 보이지 않게 */
-.vn-chars{bottom:54px}
-.vch{height:97%}
-@media (max-height:760px){.vn-chars{bottom:50px}}
-@media (min-width:900px){.vn-chars{bottom:64px}}
+/* VN 스탠딩 하단 — 대사창 아래까지 내려서 엉덩이라인 아래 하체 크롭 */
+.vn-chars{bottom:0}
+.vch{height:126%;margin-bottom:-29vh}
+@media (max-height:760px){.vn-chars{bottom:0}.vch{height:124%;margin-bottom:-28vh}}
+@media (min-width:900px){.vn-chars{bottom:0}.vch{height:126%;margin-bottom:-29vh}}
 
 /* 토스트는 무대 가운데 위쪽으로 */
 #toast{top:31%;bottom:auto}
