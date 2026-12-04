@@ -49,13 +49,21 @@ for _node in TREE.body:
         _CLIPS_HEE = ast.literal_eval(_node.value)
 assert len(_CLIPS_HEE) == 42, f"_BRIEF_CLIPS_HEE 는 42개여야 합니다({len(_CLIPS_HEE)})"
 
+_CLIPS_DEFAULT = {}
+for _node in TREE.body:
+    if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "_BRIEF_CLIPS_DEFAULT" for t in _node.targets):
+        _CLIPS_DEFAULT = ast.literal_eval(_node.value)
+assert len(_CLIPS_DEFAULT) == 42, f"_BRIEF_CLIPS_DEFAULT 는 42개여야 합니다({len(_CLIPS_DEFAULT)})"
+assert set(_CLIPS_DEFAULT) == set(_CLIPS), "기본 팩은 아리와 같은 42줄 번호를 써야 합니다"
+assert all(_CLIPS_DEFAULT[k][0] == _CLIPS[k][0] for k in _CLIPS), "기본 팩 파일명은 아리와 같아야 합니다"
+
 _HERE_DIR = HERE
 _fake_sys = types.SimpleNamespace(frozen=False, executable=sys.executable)
 
 BRIEF_FUNCS = (
     "_brief_base_name", "_brief_sv", "_brief_pos_norm", "_brief_ira", "_brief_live_pos", "_brief_main_pos",
     "_brief_match_live", "_brief_direction_lines", "_brief_trim", "_build_ingame_briefing",
-    "_brief_clip_file", "_brief_clips", "_brief_role_kor", "_brief_direction_clip", "_build_brief_clip_plan",
+    "_brief_clip_file", "_brief_clips", "_voice_pack_key", "_voice_pack_label", "_brief_role_kor", "_brief_direction_clip", "_build_brief_clip_plan",
     "_brief_play_clip_plan",
     "_brief_game_key", "_brief_claim", "_ingame_briefing_tick", "_ingame_briefing_worker",
     "_brief_champ_by_id", "_brief_pseudo_live",
@@ -108,6 +116,7 @@ def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
         "_BRIEF_ENG2KOR": {},
         "_BRIEF_CLIPS": _CLIPS,
         "_BRIEF_CLIPS_HEE": _CLIPS_HEE,
+        "_BRIEF_CLIPS_DEFAULT": _CLIPS_DEFAULT,
         "_BRIEF_CLIP_POS": ("탑", "정글", "미드", "원딜", "서폿"),
         "INGAME_BRIEF_MAX_SEC": 24.0,
         "_BRIEF_MCI": mci_played,
@@ -998,6 +1007,22 @@ class AriClipTest(unittest.TestCase):
         self.assertIn(os.path.join("voice_ari", "brief"), ns2["_brief_clip_file"](1),
                       "기본(아리) 동작은 그대로 voice_ari/brief")
 
+    def test_default_pack_is_hayoon_and_has_files(self):
+        """🎙 v84.03 — 설정이 비면 보이스 팩은 '기본'(하윤). 파일도 42+10개가 저장소에 있어야 한다."""
+        ns = load(make_ns(config={}))
+        self.assertEqual(ns["_voice_pack_key"](), "default", "보이스 팩 기본값은 '기본'")
+        self.assertEqual(ns["_voice_pack_label"](), "기본")
+        self.assertIs(ns["_brief_clips"](), ns["_BRIEF_CLIPS_DEFAULT"])
+        p = ns["_brief_clip_file"](1)
+        self.assertIn(os.path.join("voice_default", "brief"), p, "기본 팩이면 voice_default/brief 를 읽는다")
+        self.assertTrue(os.path.exists(p), p)
+        brief = sorted(f for f in os.listdir(os.path.join(HERE, "voice_default", "brief")) if f.endswith(".mp3"))
+        spell = sorted(f for f in os.listdir(os.path.join(HERE, "voice_default", "spell")) if f.endswith(".mp3"))
+        self.assertEqual(len(brief), 42, f"기본 팩 브리핑 42개 필요({len(brief)})")
+        self.assertEqual(len(spell), 10, f"기본 팩 스펠 10개 필요({len(spell)})")
+        self.assertEqual([f[3:-4] for f in brief], [_CLIPS[k][0] for k in sorted(_CLIPS)],
+                         "파일명 규격이 아리·Heeッ와 같아야 한다")
+
     def test_hee_pack_has_own_durations(self):
         ns = load(make_ns(config={"voice_pack": "hee"}))
         self.assertIs(ns["_brief_clips"](), ns["_BRIEF_CLIPS_HEE"])
@@ -1008,6 +1033,13 @@ class AriClipTest(unittest.TestCase):
 
 class BundleTest(unittest.TestCase):
     """exe 번들 — spec 이 52개 mp3 를 싣고, frozen 에서 경로가 풀리는지."""
+
+    def test_spec_includes_default_pack(self):
+        """🎙 v84.03 — spec 이 기본 팩(voice_default) 52개를 번들하고, 모자라면 빌드를 세운다."""
+        spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
+        self.assertIn("voice_default/brief/*.mp3", spec, "spec 에 기본 팩 브리핑 42종이 빠졌습니다")
+        self.assertIn("voice_default/spell/*.mp3", spec, "spec 에 기본 팩 스펠 10종이 빠졌습니다")
+        self.assertIn("_n_def != 52", spec, "기본 팩 52개 미만이면 빌드가 실패해야 합니다")
 
     def test_spec_includes_ari_assets(self):
         spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()

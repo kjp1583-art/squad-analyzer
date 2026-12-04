@@ -25,6 +25,17 @@ if _g.glob('voice_hee/brief/*.mp3'):
     datas += [('voice_hee/brief/*.mp3', 'voice_hee/brief')]
 if _g.glob('voice_hee/spell/*.mp3'):
     datas += [('voice_hee/spell/*.mp3', 'voice_hee/spell')]
+# 🎙 [v84.03] 기본 보이스 팩(하윤 Hayoon) — 브리핑 42종 + 스펠 10종(mp3). 설정 기본값이 이 팩이다.
+#    빠지면 exe 에서 브리핑이 조용히 아리 음성(또는 무음)으로 떨어진다. 빌드 후 zip 안 52개를 확인할 것.
+if _g.glob('voice_default/brief/*.mp3'):
+    datas += [('voice_default/brief/*.mp3', 'voice_default/brief')]
+if _g.glob('voice_default/spell/*.mp3'):
+    datas += [('voice_default/spell/*.mp3', 'voice_default/spell')]
+# 🚦 [v84.03] 기본 팩은 반드시 52개(42+10)가 번들돼야 한다 — 모자라면 '성공'으로 릴리스되면서
+#    exe 에서 기본 브리핑이 무음/아리 대체로 조용해지므로, 빌드 단계에서 강제로 세운다.
+_n_def = len(_g.glob('voice_default/brief/*.mp3')) + len(_g.glob('voice_default/spell/*.mp3'))
+if _n_def != 52:
+    raise SystemExit(f"voice_default 번들 실패: {_n_def}/52 (desktop/voice_default/brief 42 + spell 10 필요)")
 binaries = []
 hiddenimports = []
 

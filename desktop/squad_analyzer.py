@@ -53,7 +53,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.02"
+CURRENT_VERSION = "84.03"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -358,7 +358,7 @@ def load_config():
                    "show_lolps_card": True,    # 🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드(기본 켬 = 기존 동작)
                    "ingame_tts_briefing": True,   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
                    "ingame_brief_ari": True,   # 🎙 [v83.98] 브리핑을 아리 음성 42종으로(끄면 뉴럴 TTS)
-                   "voice_pack": "ari",        # 🎙 [v84.00] 보이스 팩: 'ari'=아리 / 'hee'=Heeッ(브리핑+스펠 동시 적용)
+                   "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ(브리핑+스펠 동시 적용)
                    "spell_voice_pack": "ari"}   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
     # [v82.30] lol_auto_show 기본값을 설정 UI(True)와 일치시킴
     try:
@@ -1994,25 +1994,63 @@ def _position_sync_loop():
         time.sleep(3600)
 
 MY_RIOT_NAME = [""]   # 🩺 LCU 로그인 계정 롤닉#태그(폴링 루프가 채움)
+
+# 🎙 [v84.03] 보이스 팩 재생횟수 — 브리핑 클립·스펠 안내가 실제로 재생된 횟수.
+#    실행할 때마다 누적되도록 config(voice_play_total)에 담고, 시트 쓰기는 하트비트 때 한 번만 한다.
+_VOICE_PLAY = [0]
+try: _VOICE_PLAY[0] = max(0, int(APP_CONFIG.get("voice_play_total", 0) or 0))
+except Exception: _VOICE_PLAY[0] = 0
+_VOICE_PLAY_DIRTY = [False]
+
+def _voice_play_total():
+    return int(_VOICE_PLAY[0] or 0)
+
+def _voice_play_bump(n=1):
+    """보이스 팩이 실제로 재생됐을 때만 부른다(파일은 있지만 재생 실패한 경우는 안 센다)."""
+    try:
+        _VOICE_PLAY[0] = int(_VOICE_PLAY[0] or 0) + int(n)
+        _VOICE_PLAY_DIRTY[0] = True
+    except Exception: pass
+
+def _voice_play_flush():
+    """누적 재생횟수를 config 파일에 내려 쓴다(하트비트 때만 호출 — 디스크 쓰기 최소화)."""
+    try:
+        if not _VOICE_PLAY_DIRTY[0]: return
+        APP_CONFIG["voice_play_total"] = _voice_play_total()
+        save_config(APP_CONFIG)
+        _VOICE_PLAY_DIRTY[0] = False
+    except Exception: pass
+
+# 🎙 [v84.03] VERSIONS 시트 머리글 — [롤닉, 버전, 마지막 실행, 보이스팩, 재생횟수]
+VERSIONS_HEAD = ["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"]
+
+def _version_row_values(now_s=None):
+    """한 인스턴스가 VERSIONS 에 남길 값(롤닉 제외) — B~E열."""
+    return [CURRENT_VERSION, now_s or time.strftime("%Y-%m-%d %H:%M"), _voice_pack_label(), str(_voice_play_total())]
+
 def _version_heartbeat_loop():
     """🩺 [2026-07-13 사장님 지시] 실행 인스턴스별 [롤닉, 버전, 마지막 실행]을 VERSIONS 탭에 기록 —
        누가 구버전/미갱신인지 시트에서 바로 확인(구버전 접속자 색출). 시작 90초 후 1회 + 이후 60분 주기.
-       라이브 중 429 경쟁 최소화: 읽기 1회(col A) + 셀 update 1회의 초경량 upsert."""
+       라이브 중 429 경쟁 최소화: 읽기 1회(col A) + 셀 update 1회의 초경량 upsert.
+       🎙 [v84.03] D·E열에 보이스 팩 / 재생횟수를 같이 남긴다 — 어느 팩이 실제로 쓰이는지 시트에서 바로 보인다."""
     time.sleep(90)
     while True:
         try:
             nm = MY_RIOT_NAME[0]
             if nm and global_spreadsheet is not None:
                 try: ws = global_spreadsheet.worksheet("VERSIONS")
-                except Exception: ws = global_spreadsheet.add_worksheet(title="VERSIONS", rows="300", cols="4")
+                except Exception: ws = global_spreadsheet.add_worksheet(title="VERSIONS", rows="300", cols="5")
                 now_s = time.strftime("%Y-%m-%d %H:%M")
+                vals = _version_row_values(now_s)
                 col = ws.col_values(1)
-                if not col: ws.update("A1:C1", [["롤닉", "버전", "마지막 실행"]]); col = ["롤닉"]
+                if not col:
+                    ws.update("A1:E1", [VERSIONS_HEAD]); col = ["롤닉"]
                 row = None
                 for i, v in enumerate(col[1:], 2):
                     if str(v).strip() == nm: row = i; break
-                if row: ws.update(f"B{row}:C{row}", [[CURRENT_VERSION, now_s]])
-                else: ws.append_row([nm, CURRENT_VERSION, now_s])
+                if row: ws.update(f"B{row}:E{row}", [vals])
+                else: ws.append_row([nm] + vals, value_input_option="USER_ENTERED")
+                _voice_play_flush()          # 재생횟수는 여기서만 파일로 내려 쓴다(쓰기 최소화)
         except Exception: pass
         time.sleep(3600)
 
@@ -2101,6 +2139,8 @@ def _spell_mci_play(path):
         if cmd(f"play {alias}"):
             cmd(f"close {alias}"); return False
         _SPELL_MCI["alias"] = alias
+        try: _voice_play_bump()          # 🎙 [v84.03] 스펠 안내 실제 재생 카운트
+        except Exception: pass
         threading.Thread(target=_spell_mci_release, args=(alias,), daemon=True).start()
         return True
     except Exception:
@@ -2127,8 +2167,13 @@ def _spell_say(pos_kor, kind):
         _pack = APP_CONFIG.get("spell_voice_pack", "ari")
         if _pack == "ari":
             # 🎙 [v84.00] 보이스 팩이 'Heeッ'면 Heeッ 스펠 mp3 먼저 → 없으면 아리 → 내장 wav 순으로 떨어진다.
-            if str(APP_CONFIG.get("voice_pack", "ari")) == "hee":
+            # 🎙 [v84.03] 보이스 팩 'default'=하윤 스펠 mp3 먼저 → 없으면 아리 → 내장 wav.
+            try: _pk = _voice_pack_key()
+            except Exception: _pk = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
+            if _pk == "hee":
                 _dirs = (("voice_hee/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
+            elif _pk == "default":
+                _dirs = (("voice_default/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
             else:
                 _dirs = (("voice_ari/spell", ".mp3"), ("voice", ".wav"))
         elif _pack == "pickle":
@@ -11385,23 +11430,88 @@ _BRIEF_CLIPS_HEE = {
 }
 
 
-def _brief_clips():
-    """지금 보이스 팩의 42줄 표 — 기본(아리) 동작은 종전과 똑같다."""
+# 🎙 [v84.03] 기본(default) 보이스 팩 — 하윤 Hayoon(Fish Audio 공개 보이스), 같은 42줄·같은 파일명 규칙.
+#    정본: work/fishaudio/hayoon52/final/manifest.json (활성 RMS -21dB · 128kbps 44.1kHz 모노)
+_BRIEF_CLIPS_DEFAULT = {
+    1: ("우리탑_3연승", 4.91),
+    2: ("우리정글_3연승", 5.28),
+    3: ("우리미드_3연승", 5.15),
+    4: ("우리원딜_3연승", 5.38),
+    5: ("우리서폿_3연승", 5.15),
+    6: ("우리탑_3연패", 6.03),
+    7: ("우리정글_3연패", 5.98),
+    8: ("우리미드_3연패", 6.71),
+    9: ("우리원딜_3연패", 6.03),
+    10: ("우리서폿_3연패", 6.71),
+    11: ("상대탑_3연승", 6.16),
+    12: ("상대정글_3연승", 6.11),
+    13: ("상대미드_3연승", 5.46),
+    14: ("상대원딜_3연승", 5.33),
+    15: ("상대서폿_3연승", 6.27),
+    16: ("상대탑_연패기회", 5.46),
+    17: ("상대정글_연패기회", 6.27),
+    18: ("상대미드_연패기회", 5.43),
+    19: ("상대원딜_연패기회", 6.09),
+    20: ("상대서폿_연패기회", 5.56),
+    21: ("상대탑_라인꼬임", 5.43),
+    22: ("상대정글_라인꼬임", 5.33),
+    23: ("상대미드_라인꼬임", 5.56),
+    24: ("상대원딜_라인꼬임", 5.69),
+    25: ("상대서폿_라인꼬임", 5.8),
+    26: ("팀평균승률", 5.62),
+    27: ("팀최근흐름", 4.13),
+    28: ("팀연패많음", 5.51),
+    29: ("앞라인없음", 4.6),
+    30: ("AP딜없음", 4.31),
+    31: ("AD딜없음", 4.49),
+    32: ("하드CC없음", 4.96),
+    33: ("이니시포킹없음", 5.56),
+    34: ("상대스케일링", 4.26),
+    35: ("상대포킹강함", 4.41),
+    36: ("상대이니시강함", 5.2),
+    37: ("상대암살자", 4.83),
+    38: ("상대앞라인두꺼움", 5.38),
+    39: ("조합무난", 4.6),
+    40: ("승률유리", 5.33),
+    41: ("승률아쉬움", 5.25),
+    42: ("승률팽팽", 4.91),
+}
+
+def _voice_pack_key():
+    """🎙 [v84.03] 지금 보이스 팩 키 — 'default'(하윤·기본) / 'ari'(아리) / 'hee'(Heeッ)."""
     try:
-        if str(APP_CONFIG.get("voice_pack", "ari")) == "hee":
-            return _BRIEF_CLIPS_HEE
-    except Exception: pass
-    return _BRIEF_CLIPS
+        k = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
+    except Exception:
+        k = "default"
+    return k if k in ("default", "ari", "hee") else "default"
+
+
+def _voice_pack_label():
+    """시트 VERSIONS 에 남길 보이스 팩 이름."""
+    return {"default": "기본", "ari": "아리", "hee": "Heeッ"}.get(_voice_pack_key(), "기본")
+
+
+def _brief_clips():
+    """지금 보이스 팩의 42줄 표 — 기본(하윤)·아리·Heeッ 모두 같은 42줄, 길이만 다르다."""
+    try: k = _voice_pack_key()
+    except Exception: k = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
+    if k == "hee": return _BRIEF_CLIPS_HEE
+    if k == "ari": return _BRIEF_CLIPS
+    return _BRIEF_CLIPS_DEFAULT
 
 
 def _brief_clip_file(n):
-    """클립 번호 → 실제 mp3 경로(frozen=_MEIPASS, 아니면 exe/스크립트 옆). 없으면 ''."""
+    """클립 번호 → 실제 mp3 경로(frozen=_MEIPASS, 아니면 exe/스크립트 옆). 없으면 ''.
+       고른 팩 파일이 없으면 아리(종전 기본) 파일로, 그것도 없으면 ''."""
     try:
         n = int(n or 0)
         ent = _brief_clips().get(n)
         if not ent: return ""
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
-        rels = [os.path.join("voice_hee" if _brief_clips() is _BRIEF_CLIPS_HEE else "voice_ari", "brief", f"{n:02d}_{ent[0]}.mp3")]
+        try: _pk = _voice_pack_key()
+        except Exception: _pk = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
+        _dir = {"default": "voice_default", "hee": "voice_hee"}.get(_pk, "voice_ari")
+        rels = [os.path.join(_dir, "brief", f"{n:02d}_{ent[0]}.mp3")]
         _ari = _BRIEF_CLIPS.get(n)
         if _ari: rels.append(os.path.join("voice_ari", "brief", f"{n:02d}_{_ari[0]}.mp3"))
         for rel in rels:
@@ -11697,6 +11807,8 @@ def _brief_mci_play(path):
             cmd(f"play {alias} wait")
         finally:
             cmd(f"close {alias}")
+        try: _voice_play_bump()          # 🎙 [v84.03] 브리핑 클립 실제 재생 카운트
+        except Exception: pass
         return True
     except Exception as e:
         print(f"[brief] MCI 재생 실패(무시): {type(e).__name__} {e}", flush=True)
@@ -16517,11 +16629,12 @@ class ClanSettingsWindow(tk.Toplevel):
                               "끄면 챔피언을 골라도 뜨지 않고, 떠 있던 카드도 바로 사라집니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
-        # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종 + 스펠 안내를 같은 목소리로(아리 / Heeッ). 모든 사용자에게 노출.
-        self.var_pack = tk.StringVar(value=APP_CONFIG.get("voice_pack", "ari"))
+        # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종 + 스펠 안내를 같은 목소리로(기본·아리 / Heeッ). 모든 사용자에게 노출.
+        # 🎙 [v84.03] '기본'(하윤 Hayoon) 추가 · 기본값을 '기본'으로
+        self.var_pack = tk.StringVar(value=_voice_pack_key())
         opt_pk = tk.Frame(body_frame, bg=theme.BG); opt_pk.pack(fill="x", pady=10)
         rb_pk = tk.Frame(opt_pk, bg=theme.BG); rb_pk.pack(side="right", padx=(8, 6))
-        for _lbl, _val in (("아리", "ari"), ("Heeッ", "hee")):
+        for _lbl, _val in (("기본", "default"), ("아리", "ari"), ("Heeッ", "hee")):
             tk.Radiobutton(rb_pk, text=_lbl, variable=self.var_pack, value=_val,
                            bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
                            activebackground=theme.BG, activeforeground=theme.TEXT,
@@ -16529,8 +16642,9 @@ class ClanSettingsWindow(tk.Toplevel):
         txt_pk = tk.Frame(opt_pk, bg=theme.BG); txt_pk.pack(side="left", fill="both", expand=True)
         tk.Label(txt_pk, text="보이스 팩", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
         tk.Label(txt_pk, text="인게임 브리핑과 스펠 타이머 안내를 같은 목소리로 읽습니다. "
-                             "'아리'는 아리 보이스(voice_ari), 'Heeッ'는 Heeッ 보이스(voice_hee) 팩을 씁니다. "
-                             "고른 팩 파일이 없으면 아리(기본) 음성으로 자동 대체됩니다. (저장 즉시 적용)",
+                             "'기본'은 하윤(voice_default), '아리'는 아리 보이스(voice_ari), "
+                             "'Heeッ'는 Heeッ 보이스(voice_hee) 팩을 씁니다. "
+                             "고른 팩 파일이 없으면 아리 음성으로 자동 대체됩니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
         # 🔊 [2026-08-18 사장님 지시] 스펠 타이머 음성팩 선택 — 기본 아리 보이스 vs 피클·성우 더빙판 (전용 계정에서만 노출)
@@ -16602,7 +16716,7 @@ class ClanSettingsWindow(tk.Toplevel):
         ttk.Checkbutton(opt_bari, variable=self.var_bari, style="TCheckbutton").pack(side="right", padx=(8, 6))
         txt_bari = tk.Frame(opt_bari, bg=theme.BG); txt_bari.pack(side="left", fill="both", expand=True)
         tk.Label(txt_bari, text="🎙 인게임 브리핑을 고른 보이스 팩으로", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_bari, text="위에서 고른 보이스 팩(아리 / Heeッ)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
+        tk.Label(txt_bari, text="위에서 고른 보이스 팩(기본 / 아리 / Heeッ)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
         # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
@@ -16676,7 +16790,7 @@ class ClanSettingsWindow(tk.Toplevel):
                 _root.geometry(f"{min(1560, int(_sw*0.95))}x{min(1150, int(_sh*0.95))}")
                 if _sh <= 1080: _root.state('zoomed')
         except Exception: pass
-        try: APP_CONFIG["voice_pack"] = self.var_pack.get() or "ari"           # 🎙 [v84.00] 보이스 팩(브리핑+스펠)
+        try: APP_CONFIG["voice_pack"] = self.var_pack.get() or "default"      # 🎙 [v84.03] 보이스 팩(브리핑+스펠)
         except Exception: pass
         try: APP_CONFIG["spell_voice_pack"] = self.var_voice.get() or "ari"   # 🔊 스펠 음성팩(저장 즉시 적용)
         except Exception: pass
