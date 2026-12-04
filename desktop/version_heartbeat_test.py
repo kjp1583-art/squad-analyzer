@@ -114,10 +114,19 @@ class MigrateTest(unittest.TestCase):
         cfg = {"voice_pack": "ari", "spell_voice_pack": "ari"}
         self.assertTrue(ns["migrate_voice_pack"](cfg))
         self.assertEqual(cfg["voice_pack"], "default")
-        self.assertEqual(cfg["voice_pack_v"], 3)
+        self.assertEqual(cfg["voice_pack_v"], 4)
         cfg["voice_pack"] = "ari"          # 사용자가 다시 아리를 고른 뒤
         self.assertFalse(ns["migrate_voice_pack"](cfg), "두 번째 실행은 아무것도 바꾸지 않는다")
         self.assertEqual(cfg["voice_pack"], "ari")
+
+    def test_old_spell_tts_moves_to_ari_link(self):
+        ns = {"print": lambda *a, **k: None}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[self._fn()], type_ignores=[])), SRC, "exec"), ns)
+        cfg = {"voice_pack": "ari", "voice_pack_v": 3, "spell_voice_pack": "tts"}
+        self.assertTrue(ns["migrate_voice_pack"](cfg))
+        self.assertEqual(cfg["spell_voice_pack"], "ari")
+        self.assertEqual(cfg["voice_pack"], "ari")
+        self.assertEqual(cfg["voice_pack_v"], 4)
 
     def test_hee_choice_survives_first_migration(self):
         ns = {"print": lambda *a, **k: None}
