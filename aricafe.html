@@ -120,7 +120,7 @@ img{display:block;max-width:100%}
 .ev-ari{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#fff5e8;border:1px solid rgba(182,115,48,.22);margin-top:8px}
 .ev-ari img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top center;background:#ffe7cc;flex-shrink:0}
 .ev-ari span{font-size:12px;color:#5b381b;font-weight:700;line-height:1.35;text-align:left}
-.ari-thought{position:absolute;left:56px;bottom:68%;max-width:215px;padding:7px 11px;border-radius:14px;background:rgba(250,245,255,.96);border:1.5px dashed #a882c8;color:#4b2e68;font-size:11px;font-weight:700;line-height:1.38;box-shadow:0 6px 16px rgba(60,30,90,.16);opacity:0;transform:translateY(6px);transition:.22s;pointer-events:none;z-index:8}
+.ari-thought{position:absolute;right:calc(22% + 26px);left:auto;bottom:62%;max-width:215px;padding:7px 11px;border-radius:14px;background:rgba(250,245,255,.96);border:1.5px dashed #a882c8;color:#4b2e68;font-size:11px;font-weight:700;line-height:1.38;box-shadow:0 6px 16px rgba(60,30,90,.16);opacity:0;transform:translateY(6px);transition:.22s;pointer-events:none;z-index:8}
 .ari-thought.on{opacity:1;transform:translateY(0)}
 .sd-thought{position:absolute;left:10px;top:10px;max-width:230px;padding:6px 10px;border-radius:12px;background:rgba(250,245,255,.95);border:1.5px dashed #a882c8;color:#4b2e68;font-size:11px;font-weight:700;line-height:1.35;box-shadow:0 6px 14px rgba(30,10,50,.22);opacity:0;transform:translateY(4px);transition:.22s;pointer-events:none;z-index:6}
 .sd-thought.on{opacity:1;transform:translateY(0)}
@@ -780,8 +780,11 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 .vn-chars{position:absolute;left:0;right:0;top:0;bottom:31%;display:flex;align-items:flex-end;justify-content:center;
   gap:2%;padding:0 2% 0;pointer-events:none}
 .vch{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center;
-  transition:filter .35s,opacity .35s,transform .35s;filter:brightness(.62) saturate(.9);opacity:.86}
+  transition:filter .35s,opacity .35s,transform .35s;
+  /* 비발화자: 투명도로 비치지 않고 어둡게만 — 얼굴이 배경에 씻기지 않는다 */
+  filter:brightness(.55) saturate(.85);opacity:1}
 .vch.on{filter:none;opacity:1}
+.vch.dim{filter:brightness(.55) saturate(.85);opacity:1}
 .vch img{height:100%;width:auto;max-width:none;object-fit:contain;object-position:bottom;
   filter:drop-shadow(0 14px 22px rgba(80,55,20,.30))}
 .vch.cat{height:46%}
@@ -1205,12 +1208,303 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 @media (min-width:900px){
   .vn-chars .vch.cat{height:38%;margin-bottom:clamp(140px,18vh,196px)}
 }
-/* 스탠딩이 화면 밖으로 잘리지 않게 — 혼자 설 땐 96%, 둘이 설 땐 각자 반씩 */
+/* 스탠딩이 화면 밖으로 잘리지 않게 — 혼자 설 땐 96% */
 .vn-chars .vch{max-width:96%;min-width:0}
 .vn-chars .vch img{max-width:100%;width:auto;object-fit:contain}
-/* 둘이 설 땐 키를 기준으로 채우고 좌우만 살짝 잘라, 옆에 선 캐릭터가 작아지지 않게 */
-.vn-chars.two .vch{max-width:50%;flex:0 1 50%}
-.vn-chars.two .vch img{width:auto;height:100%;max-width:100%;object-fit:cover;object-position:center bottom}
+/* 2인 구도 — 슬롯 경계에서 칼같이 자르지 않는다.
+   두 스탠딩의 실제 폭(원본 비율)을 재서 화면 안에 들어오도록 키를 맞추고(JS fitChars),
+   가운데에서 자연스럽게 겹치게 한다. object-fit:cover 로 잘라내지 않는다. */
+.vn-chars.two{gap:0;justify-content:center;align-items:flex-end;padding:0}
+.vn-chars.two .vch{flex:0 0 auto;height:100%;max-width:none;min-width:0;margin-bottom:0;overflow:visible}
+.vn-chars.two .vch img{width:auto;height:100%;max-width:none;object-fit:contain;object-position:bottom center}
+.vn-chars.two .vch.on{z-index:3}
+.vn-chars.two .vch{filter:brightness(.55) saturate(.85)}
+.vn-chars.two .vch.on{filter:none}
+.vn-chars.two .vch.cat{height:42%;margin-bottom:0}
+
+/* ══════════════════════════════════════════════════════════════
+   인게임 카운터 연출 — 손님 스탠딩 · 카운터 위 라이브 컵 · 피버 조명
+   (2026-12-04: 넓은 배경을 살린다)
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── 손님: 카운터 앞에 서서 주문한다 ───────────── */
+.guest{--gw:100px;position:absolute;inset:0;z-index:5;display:block;
+  max-width:none;pointer-events:none}
+.guest.hide{display:none}
+.gfigure{position:absolute;left:5%;bottom:8%;width:var(--gw);height:calc(var(--gw)*1.34);
+  transform-origin:50% 100%;animation:gIdle 4.4s ease-in-out infinite}
+@keyframes gIdle{0%,100%{transform:translateY(0) rotate(-1.6deg)}50%{transform:translateY(-3px) rotate(-1.6deg)}}
+.gfigure .gshadow{position:absolute;left:50%;bottom:-6px;width:112%;height:16px;transform:translateX(-50%);
+  background:radial-gradient(50% 50% at 50% 50%,rgba(70,45,15,.34),rgba(70,45,15,0) 72%)}
+/* 손님 카드 — 카운터 앞에 세워 둔 명찰 카드 */
+.gfigure .gtorso{position:absolute;inset:0;height:auto;
+  border-radius:calc(var(--gw)*.10);
+  background:linear-gradient(180deg,#FFFDF7,#FBEFD7 70%,#F6E4C4);
+  border:3px solid #fff;
+  box-shadow:0 12px 26px rgba(90,60,25,.26), inset 0 0 0 1px rgba(226,205,168,.9),
+    inset 0 -26px 30px -18px hsl(var(--h,25) 34% 62% / .55)}
+.gfigure .gtorso:after{content:"";position:absolute;left:0;right:0;bottom:0;height:26%;
+  border-radius:0 0 calc(var(--gw)*.08) calc(var(--gw)*.08);
+  background:linear-gradient(180deg,hsl(var(--h,25) 40% 72%),hsl(var(--h,25) 34% 56%));opacity:.95}
+.gfigure .garm{display:none}
+.ghead{position:absolute;left:9%;right:9%;top:6%;aspect-ratio:1;z-index:2}
+.ghead .av{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#FBF1DC;
+  border:3px solid #fff;box-shadow:0 6px 14px rgba(90,60,25,.24), 0 0 0 2px rgba(226,205,168,.9)}
+.ghead .av img{width:100%;height:100%;object-fit:cover;object-position:50% 42%}
+.ghead .av .avini{width:100%;height:100%;display:grid;place-items:center;font-size:calc(var(--gw)*.34);
+  font-weight:800;color:#fff;background:linear-gradient(180deg,hsl(var(--h,25) 46% 70%),hsl(var(--h,25) 44% 52%))}
+.gmood{position:absolute;right:-7%;top:-5%;width:calc(var(--gw)*.26);height:calc(var(--gw)*.26);
+  display:grid;place-items:center;font-size:calc(var(--gw)*.15);line-height:1;
+  background:#FFFDF6;border:2px solid #fff;border-radius:50%;box-shadow:0 3px 8px rgba(90,60,25,.22);
+  animation:moodPop .3s var(--ease)}
+@keyframes moodPop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.gping{position:absolute;inset:-7%;border-radius:50%;pointer-events:none;
+  border:2px solid rgba(127,203,168,.55);opacity:.9}
+.gfigure.warn .gping{border-color:rgba(232,161,58,.75)}
+.gfigure.bad .gping{border-color:rgba(228,105,122,.85);animation:pingAlarm 1s infinite}
+@keyframes pingAlarm{0%,100%{box-shadow:0 0 0 0 rgba(228,105,122,.45)}50%{box-shadow:0 0 0 7px rgba(228,105,122,0)} }
+.gplate{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:1px;
+  max-width:100%;padding:1px 6px;border-radius:9px;white-space:nowrap;
+  background:rgba(255,253,246,.95);border:1px solid rgba(230,212,178,.9);
+  box-shadow:0 3px 8px rgba(90,60,25,.18)}
+.gplate b{font-size:calc(var(--gw)*.075);font-weight:800;color:#3E3325;max-width:104px;overflow:hidden;text-overflow:ellipsis}
+.gplate .cond{font-size:calc(var(--gw)*.058);font-weight:800;color:#8A5F18;background:#FFF3D2;border:1px solid #EBCB86;
+  border-radius:5px;padding:0 4px}
+.gfigure .pat{position:absolute;left:50%;bottom:5.5%;transform:translateX(-50%);width:72%;height:6px;
+  border-radius:99px;background:rgba(255,255,255,.9);box-shadow:inset 0 1px 2px rgba(120,90,45,.3), 0 2px 5px rgba(90,60,25,.2);overflow:hidden}
+.gfigure .pat i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#7FD3AB,#4FA87F);
+  transition:width .2s linear,background .3s}
+.gfigure .pat.warn i{background:linear-gradient(90deg,#F6C88C,#E8A13A)}
+.gfigure .pat.bad i{background:linear-gradient(90deg,#F19AA8,#E4697A);animation:patPulse .8s infinite}
+.gsay{position:absolute;left:calc(5% + var(--gw)*0.82);bottom:calc(8% + var(--gw)*1.16);
+  max-width:min(300px,28%);z-index:6}
+.gsay .bub{position:relative;background:rgba(255,253,246,.97);border:1px solid #E6D4B2;border-radius:14px;border-bottom-left-radius:5px;
+  padding:8px 12px;font-size:12.5px;line-height:1.5;color:#4A3E2C;word-break:keep-all;
+  box-shadow:0 10px 22px rgba(110,80,40,.18), inset 0 1px 0 #fff;animation:bubIn .26s var(--ease)}
+@keyframes bubIn{0%{opacity:0;transform:translateY(5px) scale(.97)}100%{opacity:1;transform:none}}
+.gsay .bub:after{content:"";position:absolute;left:-5px;bottom:10px;width:10px;height:10px;background:#FFFDF6;
+  border-left:1px solid #E6D4B2;border-bottom:1px solid #E6D4B2;transform:rotate(45deg)}
+/* 서빙 성공 — 기뻐하며 사라진다 / 실패 — 시무룩 */
+.guest.leaving .gfigure{animation:gLeave .78s var(--ease) forwards}
+.guest.happy .gfigure{animation:gCheer .78s var(--ease) forwards}
+@keyframes gCheer{0%{transform:translateY(0)}30%{transform:translateY(-16px) rotate(-3deg)}55%{transform:translateY(-4px) rotate(2deg)}100%{transform:translateY(-10px);opacity:0}}
+@keyframes gLeave{0%{transform:none}100%{transform:translateY(6px);opacity:0}}
+.guest.leaving .gsay{animation:sayOut .5s var(--ease) forwards}
+@keyframes sayOut{0%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+.guest.leaving .gheart{position:absolute;left:50%;bottom:70%;font-size:20px;animation:heartUp .9s var(--ease) forwards}
+
+/* 대기줄 — 카운터 앞에 줄 서서 기다린다 */
+.gq{position:absolute;left:calc(5% + var(--gw) + 12px);bottom:9.5%;display:flex;gap:7px;align-items:flex-end;z-index:1}
+.gq .qm{position:relative;width:calc(var(--gw)*.44);display:flex;flex-direction:column;align-items:center;gap:2px;
+  animation:gIdle 5s ease-in-out infinite}
+.gq .qm:nth-child(2){animation-delay:.4s}
+.gq .qm:nth-child(3){animation-delay:.8s}
+.gq .qm .qav{width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid #fff;background:#FBF1DC;
+  box-shadow:0 4px 10px rgba(90,60,25,.2);opacity:.94}
+.gq .qm .qav img{width:100%;height:100%;object-fit:cover;object-position:50% 42%}
+.gq .qm .qav .avini{width:100%;height:100%;display:grid;place-items:center;font-size:calc(var(--gw)*.14);
+  font-weight:800;color:#fff;background:linear-gradient(180deg,hsl(var(--h,25) 40% 72%),hsl(var(--h,25) 38% 56%))}
+.gq .qm .qbody{width:76%;height:calc(var(--gw)*.20);border-radius:40% 40% 12% 12%/60% 60% 20% 20%;
+  margin-top:-8%;background:linear-gradient(180deg,hsl(var(--h,25) 34% 78%),hsl(var(--h,25) 30% 60%));opacity:.9}
+.gq .qm .qbar{width:88%;height:3px;border-radius:99px;background:rgba(255,255,255,.85);overflow:hidden;
+  box-shadow:inset 0 1px 2px rgba(120,90,45,.28)}
+.gq .qm .qbar i{display:block;height:100%;background:linear-gradient(90deg,#F6C88C,#E8A13A);transition:width .2s linear}
+
+/* ── 카운터 위 라이브 컵 ───────────────────────── */
+.livecup{position:absolute;left:53%;bottom:0;transform:translateX(-50%);z-index:4;
+  width:clamp(96px,9.5vw,140px);display:flex;flex-direction:column;align-items:center;pointer-events:none;
+  filter:drop-shadow(0 10px 16px rgba(80,55,20,.30))}
+.livecup.hide{display:none!important}
+.lc-head{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:1px;margin-bottom:5px}
+.lc-title{font-size:10.5px;font-weight:800;color:#3E3325;background:rgba(255,253,246,.96);
+  border:1px solid #E6D4B2;border-radius:999px;padding:1px 9px;white-space:nowrap;box-shadow:0 3px 8px rgba(90,60,25,.16)}
+.lc-sub{font-size:8.5px;font-weight:800;letter-spacing:.06em;color:#2E7E5F}
+.lc-stage{position:relative;width:100%;height:clamp(104px,17vh,172px)}
+.lc-aura{position:absolute;left:50%;bottom:2%;width:150%;height:120%;transform:translateX(-50%);
+  background:radial-gradient(50% 46% at 50% 62%,rgba(255,214,140,.40),rgba(255,214,140,0) 72%);
+  opacity:.95;animation:auraPulse 3.4s ease-in-out infinite}
+@keyframes auraPulse{0%,100%{opacity:.65;transform:translateX(-50%) scale(.96)}50%{opacity:1;transform:translateX(-50%) scale(1.04)}}
+/* 컵: 흰 테두리를 가진 테이크아웃 잔 — 속이 비쳐 액체가 쌓이는 게 보인다 */
+.lc-cup{position:absolute;left:50%;bottom:7%;width:64%;height:86%;transform:translateX(-50%);
+  clip-path:polygon(11% 0,89% 0,80% 100%,20% 100%);
+  background:linear-gradient(100deg,#FFFDF8,#EFE6D6 46%,#FFF9EE);
+  filter:drop-shadow(0 3px 6px rgba(90,60,25,.18))}
+.lc-glass{position:absolute;inset:2.5px;clip-path:polygon(11% 0,89% 0,80% 100%,20% 100%);overflow:hidden;
+  background:linear-gradient(100deg,rgba(255,255,255,.34),rgba(255,255,255,.05) 40%,rgba(255,255,255,.14) 78%,rgba(255,255,255,.3));
+  box-shadow:inset 5px 0 9px -6px rgba(255,255,255,.95), inset -5px 0 9px -6px rgba(255,255,255,.95)}
+.lc-rim{position:absolute;left:50%;bottom:calc(7% + 86% - 6px);width:64%;height:13px;transform:translateX(-50%);
+  border-radius:50%;border:2px solid rgba(255,255,255,.95);background:rgba(255,255,255,.22);
+  box-shadow:inset 0 2px 4px rgba(120,90,45,.22)}
+.lc-saucer{position:absolute;left:50%;bottom:3.5%;width:92%;height:11px;transform:translateX(-50%);
+  border-radius:50%;background:radial-gradient(50% 50% at 50% 45%,rgba(255,252,243,.95),rgba(238,222,196,.9));
+  box-shadow:0 4px 9px rgba(80,55,20,.26)}
+.lc-liquid{position:absolute;left:2.5%;right:2.5%;bottom:0;height:var(--fill,0%);
+  background:linear-gradient(180deg,var(--lc3),var(--lc2) 34%,var(--lc1));
+  transition:height .55s cubic-bezier(.2,.7,.2,1)}
+.lc-surface{position:absolute;left:-8%;right:-8%;top:-5px;height:10px;border-radius:50%;
+  background:var(--lc3);filter:brightness(1.05);box-shadow:inset 0 -2px 4px rgba(0,0,0,.12)}
+.lc-crema{position:absolute;left:0;right:0;top:0;height:26%;
+  background:linear-gradient(180deg,rgba(255,240,208,.85),rgba(255,240,208,0));opacity:0;transition:opacity .3s}
+.lc-glass.esp .lc-crema,.lc-glass.cb .lc-crema,.lc-glass.choco .lc-crema{opacity:.9}
+.lc-ice{position:absolute;inset:0;opacity:0;transition:opacity .3s}
+.lc-glass.iced .lc-ice{opacity:1}
+.lc-ice i{position:absolute;width:30%;aspect-ratio:1;border-radius:16%;
+  background:linear-gradient(135deg,rgba(255,255,255,.98),rgba(206,236,255,.62) 60%,rgba(255,255,255,.85));
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9), 0 2px 4px rgba(90,120,140,.25);transform:rotate(14deg);
+  animation:iceBob 3.2s ease-in-out infinite}
+.lc-ice i:nth-child(1){left:14%;bottom:12%}
+.lc-ice i:nth-child(2){left:44%;bottom:30%;width:25%;animation-delay:.5s;transform:rotate(-18deg)}
+.lc-ice i:nth-child(3){left:22%;bottom:44%;width:22%;animation-delay:1s}
+.lc-ice i:nth-child(4){left:54%;bottom:8%;width:23%;animation-delay:.2s;transform:rotate(28deg)}
+@keyframes iceBob{0%,100%{translate:0 0}50%{translate:0 -2px}}
+.lc-foam{position:absolute;left:0;right:0;bottom:calc(var(--fill,0%) - 6%);height:0;overflow:visible;
+  opacity:0;transition:height .45s var(--ease),opacity .3s,bottom .55s cubic-bezier(.2,.7,.2,1)}
+.lc-glass.foam .lc-foam{height:10%;opacity:1}
+.lc-foam .lc-surface{background:linear-gradient(180deg,#FFFDF8,#F6E7CF);top:-3px;height:8px}
+.lc-foam:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#FFFDF6,#F7EBD6);
+  border-radius:6px 6px 3px 3px}
+.lc-whip{position:absolute;left:8%;right:8%;bottom:calc(var(--fill,0%) - 8%);height:0;opacity:0;
+  transition:all .4s var(--ease)}
+.lc-glass.whip .lc-whip{height:26%;opacity:1}
+.lc-whip i{position:absolute;left:0;right:0;border-radius:50%;background:linear-gradient(180deg,#FFFEFA,#F1E2C8);
+  box-shadow:inset 0 -2px 3px rgba(180,150,110,.2)}
+.lc-whip i:nth-child(1){bottom:0;height:52%}
+.lc-whip i:nth-child(2){bottom:38%;left:14%;right:14%;height:46%}
+.lc-whip i:nth-child(3){bottom:72%;left:32%;right:32%;height:44%}
+.lc-crumbs{position:absolute;inset:0;opacity:0;transition:opacity .3s}
+.lc-glass.mat .lc-crumbs{opacity:1}
+.lc-crumbs i{position:absolute;width:16%;aspect-ratio:1.25;border-radius:32%;
+  background:linear-gradient(180deg,#E2A74F,#B9741F);box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
+  animation:crumbIn .4s var(--ease) backwards}
+.lc-crumbs i:nth-child(1){left:16%;bottom:calc(var(--fill,0%) - 3%);width:17%}
+.lc-crumbs i:nth-child(2){left:40%;bottom:calc(var(--fill,0%) - 1%);width:15%;animation-delay:.06s}
+.lc-crumbs i:nth-child(3){left:58%;bottom:calc(var(--fill,0%) - 4%);width:16%;animation-delay:.12s}
+.lc-crumbs i:nth-child(4){left:30%;bottom:calc(var(--fill,0%) + 2%);width:12%;animation-delay:.18s}
+.lc-crumbs i:nth-child(5){left:50%;bottom:calc(var(--fill,0%) + 1%);width:11%;animation-delay:.24s}
+.lc-crumbs i:nth-child(6){left:36%;bottom:calc(var(--fill,0%) - 6%);width:10%;animation-delay:.3s}
+@keyframes crumbIn{0%{transform:translateY(-14px) scale(.4);opacity:0}100%{transform:none;opacity:1}}
+.lc-drizzle{position:absolute;inset:0;opacity:0;transition:opacity .3s}
+.lc-glass.syrup .lc-drizzle{opacity:1;background:
+  repeating-linear-gradient(74deg,rgba(190,120,40,.55) 0 4px,transparent 4px 14px);
+  mask-image:linear-gradient(180deg,#000 0 46%,transparent 62%)}
+.lc-shine{position:absolute;left:16%;top:6%;width:9%;height:78%;border-radius:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.15));filter:blur(1px);opacity:.75}
+.lc-steam{position:absolute;left:50%;bottom:92%;width:64%;height:60px;transform:translateX(-50%);opacity:0;transition:opacity .4s}
+.lc-glass.hot+.lc-steam,.livecup.hot .lc-steam{opacity:1}
+.lc-steam i{position:absolute;bottom:0;width:9px;height:9px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,255,255,0) 70%);
+  animation:steamUp 2.6s ease-in infinite}
+.lc-steam i:nth-child(1){left:16%;animation-delay:0s}
+.lc-steam i:nth-child(2){left:40%;animation-delay:.7s}
+.lc-steam i:nth-child(3){left:62%;animation-delay:1.3s}
+.lc-steam i:nth-child(4){left:80%;animation-delay:1.9s}
+@keyframes steamUp{0%{opacity:0;transform:translateY(0) scale(.6)}25%{opacity:.85}
+  100%{opacity:0;transform:translateY(-46px) scale(1.9)}}
+.lc-drops{position:absolute;inset:0;opacity:0;transition:opacity .4s;pointer-events:none}
+.lc-glass.iced+.lc-rim+.lc-drops,.livecup.iced .lc-drops{opacity:.9}
+.lc-drops i{position:absolute;width:5px;height:7px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(200,230,245,.55));box-shadow:0 1px 2px rgba(120,150,170,.35)}
+.lc-drops i:nth-child(1){left:12%;bottom:38%}
+.lc-drops i:nth-child(2){left:80%;bottom:26%;width:4px;height:6px}
+.lc-drops i:nth-child(3){left:74%;bottom:56%;width:4px;height:5px}
+.lc-fx{position:absolute;inset:0;overflow:visible}
+.lc-fx span{position:absolute;border-radius:50%;animation:lcSplash .7s ease-out forwards}
+@keyframes lcSplash{0%{opacity:0;transform:translateY(6px) scale(.4)}25%{opacity:1}
+  100%{opacity:0;transform:translateY(-26px) scale(1.1)}}
+.lc-grade{position:absolute;right:-4%;top:14%;font-size:clamp(18px,2.4vh,30px);font-weight:900;color:#fff;
+  text-shadow:0 2px 0 #3C8A66,0 0 16px rgba(120,220,180,.9);opacity:0;transform:scale(.6) rotate(-8deg)}
+.lc-grade.on{animation:gradePop .5s var(--ease) forwards}
+@keyframes gradePop{0%{opacity:0;transform:scale(.6) rotate(-8deg)}60%{opacity:1;transform:scale(1.15) rotate(-8deg)}100%{opacity:1;transform:scale(1) rotate(-8deg)}}
+.livecup.making .lc-glass{animation:cupShake .34s var(--ease)}
+@keyframes cupShake{0%,100%{transform:translateX(-50%) rotate(0)}35%{transform:translateX(-50%) rotate(-2deg)}70%{transform:translateX(-50%) rotate(1.6deg)}}
+.livecup.perfect .lc-aura{animation:auraBurst .8s var(--ease)}
+@keyframes auraBurst{0%{opacity:.6;transform:translateX(-50%) scale(.9)}40%{opacity:1;transform:translateX(-50%) scale(1.35)}
+  100%{opacity:.8;transform:translateX(-50%) scale(1)}}
+.lc-need{display:flex;gap:4px;align-items:center;justify-content:center;margin:0 0 3px;min-height:16px;position:relative;z-index:3}
+.lc-need .n{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;background:rgba(255,253,246,.92);
+  border:1px solid #E7D8BC;box-shadow:0 2px 5px rgba(90,60,25,.14);position:relative}
+.lc-need .n img{width:12px;height:12px;object-fit:contain}
+.lc-need .n.done{background:linear-gradient(180deg,#EAF9F1,#CFF1E2);border-color:#7FCBA8}
+.lc-need .n.done:after{content:"✔";position:absolute;right:-3px;top:-4px;font-size:7px;color:#2E7E5F;font-weight:900}
+.lc-need .n.now{box-shadow:0 0 0 2px rgba(232,161,58,.55)}
+
+/* 피버 조명 — 따뜻한 골든/네온 글로우 */
+.scene.fever .playfield:after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
+  background:radial-gradient(64% 56% at 52% 56%,rgba(255,190,92,.46),rgba(255,190,92,0) 72%),
+             radial-gradient(40% 40% at 14% 30%,rgba(255,140,175,.26),rgba(255,140,175,0) 70%);
+  mix-blend-mode:screen;animation:feverGlow 2.2s ease-in-out infinite}
+@keyframes feverGlow{0%,100%{opacity:.62}50%{opacity:1}}
+.scene.fever{box-shadow:inset 0 0 90px rgba(255,196,110,.45)}
+.scene.streak .playfield:after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
+  background:radial-gradient(58% 52% at 50% 52%,rgba(255,226,150,.38),rgba(255,226,150,0) 72%);
+  mix-blend-mode:screen;animation:feverGlow 1.6s ease-in-out 2}
+.scene.streak .livecup .lc-aura{animation:auraBurst .9s var(--ease)}
+.scene.fever .livecup .lc-aura{background:radial-gradient(50% 46% at 50% 62%,rgba(255,204,110,.62),rgba(255,204,110,0) 74%)}
+.scene.fever .lc-title{color:#6B3E06;border-color:#EBCB86;background:linear-gradient(180deg,#FFF3D2,#FFE5AE)}
+
+/* 아리 손동작 — 재료 투입/서빙에 즉각 반응 */
+.ari.pour{animation:ariPour .42s var(--ease)}
+@keyframes ariPour{0%{transform:none}38%{transform:translateY(-6px) rotate(-1.2deg)}100%{transform:none}}
+.ari.cheer{animation:ariCheer .9s var(--ease)}
+@keyframes ariCheer{0%{transform:none}22%{transform:translateY(-12px) scale(1.02)}48%{transform:translateY(0)}70%{transform:translateY(-7px)}100%{transform:none}}
+.ari.sad{animation:ariSad .8s var(--ease)}
+@keyframes ariSad{0%{transform:none}30%{transform:translateY(3px) rotate(.8deg)}100%{transform:none}}
+
+/* ── 좁은 화면(폰) 카운터 연출 ─────────────────── */
+@media (max-width:899px){
+  .gfigure{left:2%;bottom:8%}
+  .gsay{left:calc(2% + var(--gw)*0.70);bottom:calc(8% + var(--gw)*1.30);max-width:min(224px,58%)}
+  .ari{height:66%}
+  .gsay .bub{font-size:10.5px;padding:5px 8px;line-height:1.45}
+  .gq{display:none}
+  /* 폰: 아리 생각·말풍선은 오른쪽(아리 몸 앞, 앞쪽 레이어) — 손님 말풍선·카드와 겹치지 않게 */
+  .ari-thought{left:auto;right:8px;bottom:62%;max-width:min(210px,56%);font-size:10px}
+  .aribub{left:auto;right:6px;bottom:12%;max-width:min(200px,52%);z-index:9}
+  .aribub:after{left:auto;right:14px;border-left:0;border-right:1px solid #E4D2B0;
+    border-bottom:1px solid #E4D2B0;transform:rotate(45deg)}
+  .gq .qm{width:calc(var(--gw)*.40)}
+  .gplate b{font-size:9.5px;max-width:78px}
+  .livecup{left:46%;bottom:0;width:clamp(74px,17vw,100px)}
+  .lc-stage{height:clamp(96px,13vh,124px)}
+  .lc-title{font-size:9px;padding:0 7px}
+  .lc-sub{font-size:7.5px}
+  .lc-need .n{width:15px;height:15px}
+  .lc-need .n img{width:10px;height:10px}
+}
+@media (max-width:899px) and (max-height:760px){
+  .gsay .bub{font-size:10px;padding:4px 7px}
+  .livecup{width:clamp(66px,15vw,90px);bottom:0}
+  .lc-stage{height:clamp(84px,12vh,104px)}
+}
+
+/* ── 제조 조작부: PC·모바일 모두 시원하게 누르기 좋게 ── */
+.deck{gap:clamp(5px,.9vh,9px);padding:clamp(7px,1.1vh,11px) clamp(10px,1.2vw,20px) calc(clamp(8px,1.2vh,13px) + env(safe-area-inset-bottom))}
+.craft{padding:clamp(6px,1vh,11px) clamp(8px,1vw,14px) clamp(7px,1.2vh,13px);gap:clamp(4px,.8vh,8px);
+  border-radius:clamp(12px,1.6vh,18px)}
+#order,.craft .order{min-height:clamp(28px,4vh,40px);gap:clamp(5px,.8vh,10px)}
+.order .mn{font-size:clamp(12px,1.6vh,15.5px)}
+.order .cond{font-size:clamp(9.5px,1.2vh,11.5px);padding:2px 7px}
+.seq{gap:clamp(3px,.5vh,6px)}
+.sb{width:clamp(30px,4.4vh,44px);height:clamp(30px,4.4vh,44px);border-radius:clamp(8px,1.2vh,12px)}
+.sb img{width:60%;height:60%}
+.sb u{font-size:clamp(8px,1.1vh,10px)}
+.ingchips{max-width:min(760px,100%);gap:clamp(4px,.7vh,9px)}
+.ichip{min-height:clamp(46px,6.4vh,64px);border-radius:clamp(10px,1.5vh,15px);gap:clamp(1px,.4vh,3px)}
+.ichip img{width:clamp(22px,3.2vh,32px);height:clamp(22px,3.2vh,32px)}
+.ichip span{font-size:clamp(9px,1.3vh,11.5px)}
+.bar{height:clamp(30px,4.2vh,40px);border-radius:clamp(10px,1.4vh,14px)}
+.barwrap{max-width:min(760px,100%);margin:0 auto;width:100%}
+.barhint{font-size:clamp(9px,1.2vh,11px);margin-top:2px}
+.barprep{padding:clamp(2px,.5vh,5px) clamp(8px,1vw,12px);font-size:clamp(9.5px,1.2vh,11.5px)}
+.progress{gap:5px}
+.pdot{width:clamp(18px,2.4vh,26px);height:clamp(4px,.7vh,6px)}
+.pdot.now{width:clamp(26px,3.4vh,38px)}
+.tabs{gap:clamp(6px,1vw,12px)}
+.tab{height:clamp(40px,5.4vh,52px);font-size:clamp(11.5px,1.6vh,14px);border-radius:clamp(10px,1.5vh,14px)}
+@media (min-width:900px){
+  .deck .craft{max-width:1080px}
+  .tabs{grid-template-columns:repeat(3,200px)}
+}
 
 </style>
 </head>
@@ -1283,13 +1577,49 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 
       <div class="sceneEmpty" id="sceneEmpty"><b>오늘의 첫 손님을 기다리는 중</b>문이 열리면 바로 주문을 받아요</div>
 
+      <!-- 카운터 위 라이브 음료 제작 -->
+      <div class="livecup hide" id="liveCup" aria-hidden="true">
+        <div class="lc-head">
+          <span class="lc-title" id="lcTitle">카페라떼</span>
+          <span class="lc-sub" id="lcSub">만드는 중…</span>
+        </div>
+        <div class="lc-need" id="lcNeed"></div>
+        <div class="lc-stage" id="lcStage">
+          <div class="lc-aura"></div>
+          <div class="lc-steam" id="lcSteam"><i></i><i></i><i></i><i></i></div>
+          <div class="lc-cup">
+            <div class="lc-glass">
+            <div class="lc-liquid" id="lcLiquid"><i class="lc-surface"></i><i class="lc-crema"></i></div>
+            <div class="lc-ice" id="lcIce"><i></i><i></i><i></i><i></i></div>
+            <div class="lc-foam" id="lcFoam"><i class="lc-surface"></i></div>
+            <div class="lc-whip" id="lcWhip"><i></i><i></i><i></i></div>
+            <div class="lc-crumbs" id="lcCrumbs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="lc-drizzle" id="lcDrizzle"></div>
+            <div class="lc-shine"></div>
+            <div class="lc-fx" id="lcFx"></div>
+            </div>
+          </div>
+          <div class="lc-rim"></div>
+          <div class="lc-drops" id="lcDrops"><i></i><i></i><i></i></div>
+          <div class="lc-saucer"></div>
+          <div class="lc-grade" id="lcGrade"></div>
+        </div>
+      </div>
+
       <div class="guest hide" id="guest">
-        <div class="avwrap">
-          <span class="av" id="gAv"></span>
+        <div class="gq" id="gQueueStage" aria-hidden="true"></div>
+        <div class="gfigure" id="gFigure">
+          <div class="gshadow"></div>
+          <div class="gtorso"><i class="garm l"></i><i class="garm r"></i></div>
+          <div class="ghead">
+            <span class="av" id="gAv"></span>
+            <span class="gmood" id="gMood">🙂</span>
+            <span class="gping" aria-hidden="true"></span>
+          </div>
+          <div class="gplate"><b id="gName">손님</b><span class="cond hide" id="gCond"></span></div>
           <div class="pat" id="gPat"><i id="gPatFill"></i></div>
         </div>
-        <div class="say">
-          <div class="who"><b id="gName">맛동산장인 유미</b><span class="cond hide" id="gCond"></span></div>
+        <div class="gsay" id="gSay">
           <div class="bub" id="gBub">…</div>
         </div>
       </div>
@@ -2297,7 +2627,10 @@ var VN = (function () {
     var src = art[expr] || art.neutral || art.smile;
     if (!src) return false;
     if (st.box.classList.contains('hide')) { st.box.classList.remove('hide'); st.box.classList.add('enter'); setTimeout(function () { st.box.classList.remove('enter'); }, 420); }
-    if (st.img.getAttribute('src') !== src) st.img.setAttribute('src', src);
+    if (st.img.getAttribute('src') !== src) {
+      st.img.setAttribute('src', src);
+      if (!st.img._fit) { st.img._fit = 1; st.img.addEventListener('load', function () { fitChars(); }); }
+    }
     st.box.classList.toggle('cat', who === 'cat');
     st.key = who; st.expr = expr || '';
     return true;
@@ -2306,10 +2639,45 @@ var VN = (function () {
     if (!el.chars) return;
     var two = !!(slot.left && slot.left.key && slot.right && slot.right.key);
     el.chars.classList.toggle('two', two);
+    fitChars(two);
+  }
+  /* 2인 구도: 두 스탠딩의 원본 비율로 폭을 계산해, 화면 안에 통째로 들어오도록 키를 맞춘다.
+     (예전엔 슬롯 50% 에 object-fit:cover 로 넣어 팔·옷이 네모나게 잘렸다)
+     가운데는 살짝 겹치게 해서 두 사람이 자연스럽게 서 있게 한다. */
+  function fitChars(two) {
+    if (!el.chars || !slot.left || !slot.right) return;
+    var L = slot.left, R = slot.right;
+    [L, R].forEach(function (s) { s.box.style.height = ''; s.box.style.marginLeft = ''; s.box.style.marginRight = ''; });
+    if (two === undefined) two = el.chars.classList.contains('two');
+    if (!two) return;
+    var W = el.chars.clientWidth || 0, H = el.chars.clientHeight || 0;
+    if (!W || !H) return;
+    var ar = function (s) {
+      var w = s.img.naturalWidth || 0, h = s.img.naturalHeight || 1;
+      return w > 0 ? w / h : 0.667;
+    };
+    var ratio = function (s) { return s.box.classList.contains('cat') ? 0.42 : 1; };
+    var a1 = ar(L) * ratio(L), a2 = ar(R) * ratio(R);
+    if (!(a1 > 0 && a2 > 0)) return;
+    var OV = 0.16;                                    /* 좁은 쪽 폭의 16% 만큼 겹친다 */
+    var per = (a1 + a2) - OV * Math.min(a1, a2);      /* 단위 높이당 필요한 가로 폭 */
+    var h = Math.min(H, (W * 0.98) / per);
+    h = Math.max(h, H * 0.34);
+    var h1 = h * ratio(L), h2 = h * ratio(R);
+    L.box.style.height = h1.toFixed(1) + 'px';
+    R.box.style.height = h2.toFixed(1) + 'px';
+    var ov = Math.min(a1 * h1, a2 * h2) * OV;
+    R.box.style.marginLeft = (-ov).toFixed(1) + 'px';
+    L.box.style.zIndex = L.box.classList.contains('on') ? '3' : '2';
+    R.box.style.zIndex = R.box.classList.contains('on') ? '3' : '2';
   }
   function focusSide(side) {
     slot.left.box.classList.toggle('on', side === 'left');
     slot.right.box.classList.toggle('on', side === 'right');
+    if (el.chars && el.chars.classList.contains('two')) {
+      slot.left.box.style.zIndex = slot.left.box.classList.contains('on') ? '3' : '2';
+      slot.right.box.style.zIndex = slot.right.box.classList.contains('on') ? '3' : '2';
+    }
     var f = slot[side];
     if (f) { f.box.classList.remove('talk'); void f.box.offsetWidth; f.box.classList.add('talk'); }
   }
@@ -2490,6 +2858,10 @@ var VN = (function () {
 
   function bind() {
     q(); ensureSlots();
+    var rt = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(rt); rt = setTimeout(function () { fitChars(); }, 120);
+    });
     el.vn.addEventListener('click', function (e) {
       if (e.target.closest('button, .vn-ctl, .vn-tools, .vn-choice, .vn-log')) return;
       next();
@@ -2674,6 +3046,20 @@ var VN = (function () {
     clearTimeout(ariSay.t);
     if (expr === 'panic' || expr === 'sad') ariSay.t = setTimeout(function () { img.setAttribute('src', ARI_EXPR.smile); }, 2200);
   }
+  function ariCheer(big) {
+    var img = $('ariImg'); if (!img) return;
+    img.classList.remove('sad', 'pour');
+    img.classList.add('cheer');
+    clearTimeout(ariCheer.t);
+    ariCheer.t = setTimeout(function () { img.classList.remove('cheer'); }, 950);
+  }
+  function ariSad(t) {
+    var img = $('ariImg'); if (!img) return;
+    img.classList.remove('cheer', 'pour');
+    img.classList.add('sad');
+    clearTimeout(ariSad.t);
+    ariSad.t = setTimeout(function () { img.classList.remove('sad'); }, t || 800);
+  }
   var ARI_THOUGHTS = {
     boss: [
       '(아 내전이나 그렇게 까다롭게 해보지… 게임은 대충하면서 주문은 더럽게 까다롭네)',
@@ -2826,19 +3212,48 @@ var VN = (function () {
 
   function renderGuest() {
     var g = D && D.active;
-    $('guest').classList.toggle('hide', !g);
-    $('sceneEmpty').classList.toggle('hide', !!g || !D);
+    var gb = $('guest');
+    var leaving = gb && gb.classList.contains('leaving');
+    if (!g && !leaving) { gb.classList.add('hide'); gb.classList.remove('happy', 'sad'); }
+    $('sceneEmpty').classList.toggle('hide', !!g || leaving || !D);
     if (D) $('sceneEmpty').innerHTML = D.served > 0
       ? '<b>다음 손님을 기다리는 중</b>문이 열리면 바로 주문을 받아요'
       : '<b>오늘의 첫 손님을 기다리는 중</b>문이 열리면 바로 주문을 받아요';
     if (!g) return;
+    gb.classList.remove('hide');
+    var hue = 0; for (var i = 0; i < g.who.n.length; i++) hue = (hue * 31 + g.who.n.charCodeAt(i)) % 360;
+    $('gFigure').style.setProperty('--h', hue);
+    var pf = document.querySelector('.playfield');
+    var gw = pf ? Math.round(Math.min(pf.clientHeight * 0.50, pf.clientWidth * 0.28)) : 120;
+    gb.style.setProperty('--gw', clamp(gw, 62, 172) + 'px');
     $('gAv').innerHTML = avInner(g.who, g.isBoss);
     $('gName').textContent = g.who.n + (g.isBoss ? ' · 보스' : '');
     var cond = $('gCond');
     if (g.cond) { cond.textContent = condIcon(g.cond) + ' ' + condText(g.cond); cond.classList.remove('hide'); }
     else cond.classList.add('hide');
-    $('gBub').textContent = g.say;
+    var say = $('gBub');
+    if (say.textContent !== g.say) {
+      say.textContent = g.say;
+      var b = say.parentNode; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+    }
     paintPatience();
+  }
+  function guestLeave(g, grade) {
+    var box = $('guest'); if (!box || box.classList.contains('hide') || !g) return;
+    var good = grade === 'S' || grade === 'A';
+    box.classList.add('leaving', good ? 'happy' : 'sad');
+    $('gMood').textContent = good ? '😊' : '😞';
+    if (good) {
+      var h = document.createElement('span');
+      h.className = 'gheart'; h.textContent = '♥';
+      $('gFigure').appendChild(h);
+    }
+    clearTimeout(guestLeave.t);
+    guestLeave.t = setTimeout(function () {
+      box.classList.remove('leaving', 'happy', 'sad');
+      box.classList.add('hide');
+      var hh = box.querySelector('.gheart'); if (hh) hh.remove();
+    }, 760);
   }
   function paintPatience() {
     var g = D && D.active; if (!g) return;
@@ -2846,6 +3261,34 @@ var VN = (function () {
     $('gPatFill').style.width = (p * 100) + '%';
     var w = $('gPat'); w.classList.toggle('warn', p <= 0.5 && p > 0.2);
     w.classList.toggle('bad', p <= 0.2);
+    var fig = $('gFigure');
+    fig.classList.toggle('warn', p <= 0.5 && p > 0.2);
+    fig.classList.toggle('bad', p <= 0.2);
+    var mood = p <= 0.2 ? '😠' : p <= 0.5 ? '😰' : '🙂';
+    if ($('gMood').textContent !== mood) $('gMood').textContent = mood;
+    /* 대기줄 미니 스탠딩의 인내심도 같이 (매 틱 DOM 조회 없이 캐시) */
+    var qs = D.queue || [];
+    for (var i = 0; i < QS.length && i < qs.length; i++) {
+      QS[i].style.width = (clamp(qs[i].pat / qs[i].max, 0, 1) * 100) + '%';
+    }
+  }
+
+  var QS = [];
+  function renderQueueStage() {
+    var box = $('gQueueStage'); if (!box) return;
+    var items = (D && D.queue) ? D.queue : [];
+    var used = (D && D.active) ? 1 : 0;
+    if (!used || !items.length) { box.innerHTML = ''; QS = []; return; }
+    box.innerHTML = items.slice(0, 3).map(function (c) {
+      var hue = 0, nm = c.who.n || '?';
+      for (var i = 0; i < nm.length; i++) hue = (hue * 31 + nm.charCodeAt(i)) % 360;
+      var p = clamp(c.pat / c.max, 0, 1);
+      return '<div class="qm" style="--h:' + hue + '">' +
+        '<span class="qav">' + avInner(c.who, c.isBoss) + '</span>' +
+        '<span class="qbody"></span>' +
+        '<span class="qbar"><i style="width:' + (p * 100) + '%"></i></span></div>';
+    }).join('');
+    QS = Array.prototype.slice.call(box.querySelectorAll('.qbar i'));
   }
 
   function renderQueue() {
@@ -2858,6 +3301,7 @@ var VN = (function () {
     });
     if (items.length > many) html += '<span class="free">+' + (items.length - many) + '</span>';
     $('queue').innerHTML = html;
+    renderQueueStage();
   }
 
   /* ── 제조 UI ────────────────────────────────── */
@@ -2897,6 +3341,86 @@ var VN = (function () {
   }
   function ingIcon(id) { var g = ING[id]; return g && g.ic ? '<img src="img/aricafe/ic_' + g.ic + '.webp?v=20261204i" alt="">' : '<b>·</b>'; }
 
+  /* ── 카운터 위 라이브 컵 ─────────────────────── */
+  var LCC = {
+    esp: ['#4A2A12', '#7B4520', '#B57A45'],
+    cb: ['#2E1A0E', '#4E2E18', '#6E4428'],
+    tea: ['#8F4E16', '#B96D25', '#E0A253'],
+    milk: ['#E4CFAC', '#F5E7CC', '#FFFAF0'],
+    choco: ['#4E2A14', '#7A4726', '#A8703F'],
+    frappe: ['#B08454', '#D3AC7C', '#F0D6AE']
+  };
+  function lcSplash(col) {
+    var fx = $('lcFx'); if (!fx) return;
+    for (var i = 0; i < 5; i++) {
+      var s = document.createElement('span');
+      s.style.left = rnd(16, 70) + '%';
+      s.style.bottom = rnd(10, 46) + '%';
+      s.style.width = s.style.height = rnd(4, 8).toFixed(0) + 'px';
+      s.style.background = col;
+      s.style.animationDelay = rnd(0, 0.12) + 's';
+      fx.appendChild(s);
+      (function (el) { setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 900); })(s);
+    }
+  }
+  /* 현재 만드는 잔을 카운터 위에 그린다 — 재료가 컵 안에 쌓인다 */
+  function renderLiveCup(cup) {
+    var box = $('liveCup'); if (!box) return;
+    if (!cup || cup.served || (SD && SD.on)) { box.classList.add('hide'); return; }
+    box.classList.remove('hide');
+    var r = REC[cup.recId] || { n: '음료' }, need = cup.need || [];
+    var base = need[0] || 'esp';
+    var temp = need.indexOf('hot') >= 0 ? 'hot' : need.indexOf('xice') >= 0 ? 'xice' : need.indexOf('ice') >= 0 ? 'ice' : 'hot';
+    var top = need.length > 2 ? need[2] : 'none';
+    var col = LCC[base] || LCC.esp;
+    var step = Math.min(cup.step || 0, 3);
+    var doneAll = step >= need.length;
+    var fill = cup.running || cup.timing ? 92 : [4, 44, 72, 88][step];
+    var glass = box.querySelector('.lc-glass');
+    glass.className = 'lc-glass ' + base + (step >= 2 ? (temp === 'hot' ? ' hot' : ' iced') : '');
+    if (step >= 2 && (top === 'milk' || base === 'milk')) glass.classList.add('foam');
+    if (step >= 3 && top === 'whip') glass.classList.add('whip');
+    if (step >= 3 && top === 'mat') glass.classList.add('mat');
+    if (step >= 3 && top === 'syrup') glass.classList.add('syrup');
+    glass.style.setProperty('--fill', fill + '%');
+    glass.style.setProperty('--lc1', col[0]);
+    glass.style.setProperty('--lc2', col[1]);
+    glass.style.setProperty('--lc3', col[2]);
+    box.classList.toggle('hot', temp === 'hot');
+    box.classList.toggle('iced', temp !== 'hot');
+    box.classList.toggle('full', doneAll);
+    $('lcTitle').textContent = r.n;
+    $('lcSub').textContent = cup.timing ? (cup.timing === 'perfect' ? '완벽한 한 잔!' : cup.timing === 'good' ? '완성!' : '아쉬워요…')
+      : cup.running ? '추출 중…' : doneAll ? '마무리!' : '만드는 중…';
+    var gotL = cup.got || [], hidL = cupHidden(cup), nowL = cueIdx(cup);
+    $('lcNeed').innerHTML = need.map(function (id, i) {
+      var g = ING[id]; if (!g) return '';
+      var dn = gotL.indexOf(i) >= 0;
+      /* 주문표가 가려진 동안엔 카운터 컵에서도 안 담은 재료를 보여 주지 않는다 */
+      return '<span class="n' + (dn ? ' done' : i === nowL ? ' now' : '') + '">' + ((hidL && !dn) ? '<b>?</b>' : ingIcon(id)) + '</span>';
+    }).join('');
+    var st = box._step;
+    if (st !== step) {
+      box._step = step;
+      box.classList.remove('making'); void box.offsetWidth; box.classList.add('making');
+      clearTimeout(box._mk); box._mk = setTimeout(function () { box.classList.remove('making'); }, 360);
+      lcSplash(col[2]);
+    }
+    renderCupGrade(cup);
+  }
+  function renderCupGrade(cup) {
+    var g = $('lcGrade'); if (!g) return;
+    var t = cup && cup.timing;
+    if (!t) { g.className = 'lc-grade'; g.textContent = ''; return; }
+    var box = $('liveCup');
+    g.textContent = t === 'perfect' ? 'PERFECT!' : t === 'good' ? 'GOOD' : 'MISS';
+    g.className = 'lc-grade on';
+    if (t === 'perfect') {
+      box.classList.remove('perfect'); void box.offsetWidth; box.classList.add('perfect');
+      lcSplash('#FFE49B'); lcSplash('#FFF8E6');
+    }
+  }
+
   function buildCup(recId, cond, opts) {
     var r = REC[recId];
     var need = r.seq.slice();
@@ -2918,6 +3442,7 @@ var VN = (function () {
 
   function renderCup(id, cup, o) {
     var ui = uiCtx(id), active = !!(o && o.active);
+    if (id === 'play') renderLiveCup(cup);
     if (!cup) {
       ui.order.innerHTML = '<span class="none">' + (o && o.msg ? o.msg : '아직 주문이 없어요') + '</span>';
       ui.chips.innerHTML = '', ui.chips.style.display = 'none';
@@ -3899,6 +4424,7 @@ var VN = (function () {
     S.mental = clamp(S.mental - 4, 0, 100);
     SND.sfx('miss'); SND.voice('miss');
     ariSay(pick(ARI.miss), 'sad');
+    guestLeave(g, 'C'); ariSad(900);
     floaty('놓침!', 50, 30, 'bad');
     toast(g.who.n + ' 님이 그냥 나갔어요');
     renderGuest(); renderQueue(); renderCraft(); renderHUD();
@@ -3986,7 +4512,11 @@ var VN = (function () {
       SND.sfx(cup.step === cup.need.length ? 'good' : 'tick');
       if (chipEl) { chipEl.classList.add('hit'); setTimeout(function () { chipEl.classList.remove('hit'); }, 170); }
       var ai = $('ariImg');
-      if (ai) { ai.classList.add('busy'); clearTimeout(ai._bt); ai._bt = setTimeout(function () { ai.classList.remove('busy'); }, 450); }
+      if (ai) {
+        ai.classList.add('busy', 'pour');
+        clearTimeout(ai._bt);
+        ai._bt = setTimeout(function () { ai.classList.remove('busy', 'pour'); }, 450);
+      }
       floaty('+', null, 30, 'small');
       if (cup.step >= cup.need.length) {
         beginExtract(cup);
@@ -4174,7 +4704,15 @@ var VN = (function () {
         ariSay(pick(ARI.a), 'smile');
       }
       if (S.combo === BAL.comboFever) startFever();
-      else if (S.combo === 2 || S.combo === 3) floaty(S.combo + ' 연속!', 50, 24, 'perfect');
+      else if (S.combo === 2 || S.combo === 3) {
+        floaty(S.combo + ' 연속!', 50, 24, 'perfect');
+        if (S.combo === 3) {
+          spark(12); ariSay(pick(['3연속 S…! 손이 기억했어요!', '이 흐름, 놓치기 싫어요!']), 'laugh');
+          $('scene').classList.add('streak');
+          clearTimeout(serve.streakT);
+          serve.streakT = setTimeout(function () { $('scene').classList.remove('streak'); }, 2600);
+        }
+      }
     } else {
       S.combo = 0;
       S.mental = clamp(S.mental - (grade === 'C' ? 4 : 2), 0, 100);
@@ -4199,6 +4737,8 @@ var VN = (function () {
 
     toast('+' + fmt(pay) + ' ◈ · ' + grade + '컵' + (g.cond && condOk ? ' · 조건 완벽' : '') + (feverOn() ? ' · FEVER ×2' : ''));
     showServeStamp(grade, pay, S.combo, !!(g.cond && condOk));
+    guestLeave(g, grade);
+    if (grade === 'S' || grade === 'A') ariCheer(grade === 'S');
     D.active = null; CUR = null;
     renderHUD(); renderCraft(); renderGuest(); renderQueue(); renderBoss();
     saveSoon();
@@ -4210,8 +4750,7 @@ var VN = (function () {
     }, nextDelay);
   }
 
-  function startFever() {
-    S.feverUntil = Date.now() + BAL.feverSec;
+  function startFever() {    S.feverUntil = Date.now() + BAL.feverSec;
     $('scene').classList.add('fever');
     var ft = $('feverTime'); ft.classList.remove('on'); void ft.offsetWidth; ft.classList.add('on');
     SND.sfx('fever'); SND.voice('fever');
