@@ -1860,6 +1860,19 @@ var SND = (function () {
   var vol = { bgm: 0.55, sfx: 0.7, vo: 0.9 };
   var muted = false, started = false;
   var cur = null, curName = '', step = 0, nextT = 0, tick = null, pending = null;
+  var bgmEl = null, bgmDuck = 1, bgmFileTracks = { title: 1, story: 1, work: 1, rush: 1, boss: 1 };
+  var BGM_SRC = 'audio/aricafe/bgm_01.mp3';
+
+  function ensureBgmEl() {
+    if (bgmEl) return bgmEl;
+    try {
+      bgmEl = new Audio(BGM_SRC);
+      bgmEl.loop = true;
+      bgmEl.preload = 'auto';
+      bgmEl.volume = muted ? 0 : Math.min(1, vol.bgm * 0.9 * bgmDuck);
+    } catch (e) { bgmEl = null; }
+    return bgmEl;
+  }
 
   function init() {
     if (ctx) return ctx;
@@ -1919,6 +1932,7 @@ var SND = (function () {
     gBgm.gain.value = vol.bgm * 2.0 * m;
     gSfx.gain.value = vol.sfx * 1.2 * m;
     gVo.gain.value = vol.vo * m;
+    if (bgmEl) bgmEl.volume = muted ? 0 : Math.min(1, vol.bgm * 0.9 * bgmDuck);
   }
   function setVol(k, v) { vol[k] = Math.max(0, Math.min(1, v)); applyVol(); }
   function setMute(m) { muted = !!m; applyVol(); }
@@ -2046,12 +2060,29 @@ var SND = (function () {
     if (!TR[name]) return;
     var c = init(); if (!c) return;
     if (!started) { pending = name; return; }
+    if (bgmFileTracks[name]) {
+      var el = ensureBgmEl();
+      if (el) {
+        if (tick) { clearInterval(tick); tick = null; }
+        cur = true; curName = name;
+        el.volume = muted ? 0 : Math.min(1, vol.bgm * 0.9 * bgmDuck);
+        if (el.paused) {
+          var pr = el.play();
+          if (pr && pr.catch) pr.catch(function () { });
+        }
+        return;
+      }
+    }
     if (curName === name && cur) return;
     stopBgm();
     curName = name; cur = true; step = 0; nextT = c.currentTime + 0.06;
     tick = setInterval(looper, 90); looper();
   }
-  function stopBgm() { cur = null; curName = ''; if (tick) { clearInterval(tick); tick = null; } }
+  function stopBgm() {
+    cur = null; curName = '';
+    if (tick) { clearInterval(tick); tick = null; }
+    if (bgmEl && !bgmEl.paused) { try { bgmEl.pause(); } catch (e) { } }
+  }
 
   /* ── 효과음 ───────────────────────────────────── */
   function sfx(kind, extra) {
@@ -2113,8 +2144,12 @@ var SND = (function () {
         var g = gBgm.gain, v = vol.bgm * 2.0, tw = ctx.currentTime;
         g.cancelScheduledValues(tw);
         g.setTargetAtTime(v * 0.45, tw, 0.08);        // 값 점프 없이 서서히 덕킹
+        bgmDuck = 0.45; applyVol();
         clearTimeout(voice.t);
-        voice.t = setTimeout(function () { try { g.setTargetAtTime(v, ctx.currentTime, 0.12); } catch (e) { } }, 1500);
+        voice.t = setTimeout(function () {
+          bgmDuck = 1; applyVol();
+          try { g.setTargetAtTime(v, ctx.currentTime, 0.12); } catch (e) { }
+        }, 1500);
       } catch (e) { }
     }
     return true;
