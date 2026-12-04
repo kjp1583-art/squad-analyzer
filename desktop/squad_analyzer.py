@@ -53,7 +53,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.01"
+CURRENT_VERSION = "84.02"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -2015,6 +2015,52 @@ def _version_heartbeat_loop():
                 else: ws.append_row([nm, CURRENT_VERSION, now_s])
         except Exception: pass
         time.sleep(3600)
+
+
+# 🔗 [2026-12-04 사장님 지시 「그거 릴리스하자」] 디스코드ID ↔ 롤 계정(PUUID) 조합 누적 기록 — ACCOUNT_LINKS 탭.
+#   ONLINE_USERS 는 계정당 한 줄이고 디스코드ID를 마지막 값으로 덮어써서, 한 디스코드로 여러 롤 계정을
+#   돌린 흔적(부캐 후보)이 남지 않았다. 여기는 (디스코드ID, PUUID) 조합마다 한 줄을 지우지 않고 쌓는다.
+#   새로 모으는 값은 없다(둘 다 ONLINE_USERS 에 이미 있는 값). 같은 조합은 6시간에 한 번만 쓴다(쿼터 절약).
+#   웹 프로필 「닉네임 변경 로그」가 이 탭을 읽어 같은 디스코드로 확인된 다른 계정을 부계정으로 표기한다.
+ACCT_LINK_TAB = "ACCOUNT_LINKS"
+ACCT_LINK_HEAD = ["디스코드ID", "PUUID", "닉네임", "처음확인", "마지막확인", "확인횟수"]
+ACCT_LINK_EVERY = 6 * 3600
+_ACCT_LINK_LAST = {}   # (디스코드ID, puuid) -> 마지막으로 시트에 쓴 time.time()
+
+def _acct_link_plan(records, did, puuid, name, now_s):
+    """순수 로직 — 시트 행(records, 머리줄 포함)을 보고 할 일을 정한다.
+       반환: None(쓸 것 없음) · ("append", 행) · ("update", 행번호(1부터), 행)."""
+    did = str(did or "").strip(); puuid = str(puuid or "").strip().lower()
+    if not did.isdigit() or not puuid: return None
+    for idx, r in enumerate(records[1:] if records else [], 2):
+        if len(r) > 1 and str(r[0]).strip() == did and str(r[1]).strip().lower() == puuid:
+            first = str(r[3]).strip() if len(r) > 3 and str(r[3]).strip() else now_s
+            try: cnt = int(str(r[5]).strip()) if len(r) > 5 else 0
+            except ValueError: cnt = 0
+            return ("update", idx, [did, puuid, name or (r[2] if len(r) > 2 else ""), first, now_s, str(cnt + 1)])
+    return ("append", [did, puuid, name or "", now_s, now_s, "1"])
+
+def _acct_link_record(did, puuid, name):
+    """ONLINE_USERS 갱신 직후 같은 스레드에서 부른다. 실패는 조용히 넘긴다(접속 기록을 막지 않는다)."""
+    try:
+        if global_spreadsheet is None or not did or not puuid: return
+        key = (str(did), str(puuid).lower())
+        if time.time() - _ACCT_LINK_LAST.get(key, 0) < ACCT_LINK_EVERY: return
+        try: ws = global_spreadsheet.worksheet(ACCT_LINK_TAB)
+        except Exception:
+            ws = global_spreadsheet.add_worksheet(title=ACCT_LINK_TAB, rows="500", cols=str(len(ACCT_LINK_HEAD)))
+            ws.update(range_name="A1:F1", values=[ACCT_LINK_HEAD], value_input_option="RAW")
+            invalidate_sheet_cache(ACCT_LINK_TAB)
+        records = get_sheet_data_cached(ws, force=True, prefer_service=True)   # 행번호로 쓰므로 정확한 직독
+        if not records: return   # 읽기 실패 — 모르는 채로 덧붙이면 같은 조합이 두 줄이 된다. 다음 주기에 다시
+        plan = _acct_link_plan(records, did, puuid, name, time.strftime("%Y-%m-%d %H:%M:%S"))
+        if not plan: return
+        if plan[0] == "update": ws.update(range_name=f"A{plan[1]}:F{plan[1]}", values=[plan[2]], value_input_option="RAW")
+        else: ws.append_row(plan[1], value_input_option="RAW")   # RAW: 18자리 디스코드ID가 숫자로 뭉개지지 않게
+        invalidate_sheet_cache(ACCT_LINK_TAB)
+        _ACCT_LINK_LAST[key] = time.time()
+    except Exception as e:
+        print(f"[acct-link] 기록 실패(무시): {e}", flush=True)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -12056,6 +12102,8 @@ def lcu_core_backend_loop():
                                     on_sheet.append_row(new_row)
                                     invalidate_sheet_cache("ONLINE_USERS")
                                 except Exception: pass
+                            if global_discord_id:   # 🔗 디스코드ID↔PUUID 조합 누적(부캐 후보용 · 6시간 1회)
+                                _acct_link_record(global_discord_id, global_my_puuid, c_name)
                 except Exception: pass
                 last_ping_time = time.time()
 
