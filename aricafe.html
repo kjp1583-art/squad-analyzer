@@ -951,10 +951,11 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 .bar.idle .flash{opacity:0}
 
 /* VN 스탠딩: 아래를 대사창 뒤로 넣어 발이 떠 보이지 않게 */
-.vn-chars{top:0;bottom:0;align-items:flex-end;padding-top:2%}
+.vn-chars{top:0;bottom:0;align-items:flex-end;padding-top:2%;z-index:2}
 .vch{height:96%}
 .vch img{height:100%;width:auto;max-width:50vw;object-fit:contain;object-position:bottom}
-.vch.cat{height:52%}
+.vch.cat{position:relative;right:auto;left:auto;bottom:auto;width:auto;z-index:auto;height:46%;margin-bottom:clamp(72px,13vh,118px)}
+.vch.cat img{width:auto;height:100%}
 
 /* 쇼다운 무대 */
 .sd{background:
@@ -1591,7 +1592,7 @@ var STORY = {
 /* ── 프롤로그 ─────────────────────────────────── */
 prologue: { chap: 'PROLOGUE · 문을 연 날', bg: 'bg_vn_morning', lines: [
   ['ari', '사장님! 저, 드디어 제 가게를 열었어요!', 'laugh', 'vo_title'],
-  ['narr', '동대문구 장안동, 골목 끝. 오늘로 문을 연 지 사흘 된 작은 카페.'],
+  ['narr', '조용한 골목 끝. 오늘로 문을 연 지 사흘 된 작은 카페.'],
   ['ari', '원두는 옆집에서 세 들어 쓰고, 의자는 중고고… 그래도 제 카페예요.', 'smile'],
   ['cat', '냐앙.', 'idle'],
   ['ari', '이쪽은 맛장유. 손님보다 먼저 출근하는 직원이에요.', 'smile'],
@@ -1610,7 +1611,7 @@ prologue: { chap: 'PROLOGUE · 문을 연 날', bg: 'bg_vn_morning', lines: [
 
 /* ── 1장 듀우쿠키 · 궁극의 카페라떼 ─────────────── */
 c1_open: { chap: 'CHAPTER 1 · 궁극의 카페라떼', bg: 'bg_vn_morning', lines: [
-  ['narr', '장안동의 아침. 아리는 영업 시작 전에 혼자 주문서를 다시 읽었다.'],
+  ['narr', '이른 아침. 아리는 영업 시작 전에 혼자 주문서를 다시 읽었다.'],
   ['ari', '궁극의 카페라떼… 맛, 향, 비주얼, 숙련. 네 개를 다 채워야 한다고요?', 'neutral'],
   ['cat', '냐.', 'idle'],
   ['ari', '맛장유, 너는 좋겠다. 궁극이 뭔지 안 물어봐도 되고.', 'laugh'],
@@ -1712,8 +1713,8 @@ c2_win: { chap: 'CHAPTER 2 · 클리어', bg: 'bg_vn_stage', lines: [
   ['jelly', '…이 정도면 사상 최강값은 쳐줌. 다음.', 'smile'],
   ['ari', '다, 다음이요?', 'panic'],
   ['jelly', '이름 붙여. 그 향, 아까워.'],
-  ['ari', '그럼… "장안동의 밤"은 어때요?', 'laugh'],
-  ['jelly', '좋네. 그럼 오늘부로 이 카페 밀크티는 "장안동의 밤"임.', 'smile'],
+  ['ari', '그럼… "새벽의 달빛"은 어때요?', 'laugh'],
+  ['jelly', '좋네. 그럼 오늘부로 이 카페 밀크티는 "새벽의 달빛"임.', 'smile'],
   ['narr', '이름이 붙는 순간, 그 잔은 정말 이 가게의 것이 되었다.'],
   ['ari', '사장님! 제가 메뉴에 이름 붙였어요!', 'laugh', 'vo_win'],
   ['cat', '냐앙!', 'cheer']
@@ -1829,7 +1830,7 @@ c4_win: { chap: 'CHAPTER 4 · 클리어', bg: 'bg_vn_stage', lines: [
   ['sinrin', '합격이 아니라, 빚이다. 다음 잔도 내가 마시러 오겠다.', 'smile'],
   ['ari', '해냈어요…! 저, 해냈어요!', 'laugh', 'vo_clear'],
   ['cat', '냐앙!!', 'cheer'],
-  ['narr', '장안동 골목 끝, 두근두근! 아리의 카페 챌린지 — 완결.'],
+  ['narr', '작은 골목 끝, 두근두근! 아리의 카페 챌린지 — 완결.'],
   ['ari', '사장님! 다음엔 뭐 도전할까요? 두근두근, 아직 안 끝났어요!', 'laugh', 'vo_day']
 ]},
 
