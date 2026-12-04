@@ -120,6 +120,10 @@ img{display:block;max-width:100%}
 .ev-ari{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#fff5e8;border:1px solid rgba(182,115,48,.22);margin-top:8px}
 .ev-ari img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top center;background:#ffe7cc;flex-shrink:0}
 .ev-ari span{font-size:12px;color:#5b381b;font-weight:700;line-height:1.35;text-align:left}
+.ari-thought{position:absolute;left:56px;bottom:68%;max-width:215px;padding:7px 11px;border-radius:14px;background:rgba(250,245,255,.96);border:1.5px dashed #a882c8;color:#4b2e68;font-size:11px;font-weight:700;line-height:1.38;box-shadow:0 6px 16px rgba(60,30,90,.16);opacity:0;transform:translateY(6px);transition:.22s;pointer-events:none;z-index:8}
+.ari-thought.on{opacity:1;transform:translateY(0)}
+.sd-thought{position:absolute;left:10px;top:10px;max-width:230px;padding:6px 10px;border-radius:12px;background:rgba(250,245,255,.95);border:1.5px dashed #a882c8;color:#4b2e68;font-size:11px;font-weight:700;line-height:1.35;box-shadow:0 6px 14px rgba(30,10,50,.22);opacity:0;transform:translateY(4px);transition:.22s;pointer-events:none;z-index:6}
+.sd-thought.on{opacity:1;transform:translateY(0)}
 .ari{position:absolute;right:3%;bottom:-3%;height:96%;width:auto;object-fit:contain;object-position:bottom;
   filter:brightness(1.06) saturate(1.03) drop-shadow(-10px 8px 18px rgba(90,60,25,.30));
   animation:ariIdle 6s ease-in-out infinite}
@@ -1244,6 +1248,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 
       <div class="ariwrap">
         <div class="aribub" id="ariBub"></div>
+        <div class="ari-thought" id="ariThought"></div>
         <img class="ari" id="ariImg" src="img/aricafe/vn_ari.webp?v=20261204a" alt="아리">
       </div>
 
@@ -1445,6 +1450,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       <div class="sd-body">
         <div class="sd-stage">
           <div class="sd-ari"><img src="img/aricafe/vn_ari_neutral.webp?v=20261204a" alt="아리"></div>
+          <div class="sd-thought" id="sdThought"></div>
           <div class="sd-bossart" id="sdBossArt"><img id="sdBossImg" src="img/aricafe/vn_ugeoji.webp?v=20261204a" alt=""></div>
           <div class="sd-bossline" id="sdLine">"…시간은 내가 볼게."</div>
         </div>
@@ -2550,6 +2556,54 @@ var VN = (function () {
     clearTimeout(ariSay.t);
     if (expr === 'panic' || expr === 'sad') ariSay.t = setTimeout(function () { img.setAttribute('src', ARI_EXPR.smile); }, 2200);
   }
+  var ARI_THOUGHTS = {
+    boss: [
+      '(아 내전이나 그렇게 까다롭게 해보지… 게임은 대충하면서 주문은 더럽게 까다롭네)',
+      '(주문서 쓰는 정성으로 와드나 좀 박아주시지…)',
+      '(이 사람 칼바람 할 땐 눈 감고 궁 쓰더니 커피엔 왜 이렇게 진심이야…)'
+    ],
+    ice3: [
+      '(얼음 딱 세 개? 하나씩 세서 넣으란 건가…)',
+      '(네 번째 얼음 넣으면 CS 뺏긴 것처럼 화내시려나…)'
+    ],
+    plain: [
+      '(아무것도 넣지 말라고? 이분 템트리도 저렇게 깔끔했으면…)',
+      '(토핑 빼는 건 좋은데, 내 멘탈도 같이 빠지는 기분…)'
+    ],
+    ristretto: [
+      '(리스트레토 20ml? 본인은 CS도 20개씩 놓치면서…)',
+      '(1ml라도 넘치면 리폿하실 기세네…)'
+    ],
+    lungo: [
+      '(룽고 38ml… 한타 때 포지션이나 좀 길게 보시지…)'
+    ],
+    microfoam: [
+      '(60°C 실키 마이크로폼? 집에선 믹스커피 마실 거면서…)',
+      '(거품 두께 재는 정성으로 미니맵 좀 봐주세요…)'
+    ],
+    extrahot: [
+      '(65°C 따뜻하게… 어제 내전 채팅창 온도보다 낮긴 하네…)'
+    ],
+    perfect: [
+      '(정확 추출? 아 예, 고객님 KDA처럼 칼같이 맞춰드릴게요…)',
+      '(카페 알바가 무슨 롤드컵 결승전인가…)'
+    ],
+    quick: [
+      '(급하다고요? 라인전 합류나 그렇게 빨리 오시지…)',
+      '(로딩창에서도 저렇게 보채실 듯…)'
+    ]
+  };
+  var ariThoughtT = null;
+  function ariThink(cond, isBoss) {
+    var pool = isBoss ? ARI_THOUGHTS.boss.concat(ARI_THOUGHTS[cond] || []) : (ARI_THOUGHTS[cond] || ARI_THOUGHTS.perfect);
+    var msg = '💭 ' + pick(pool);
+    var el = $(isBoss ? 'sdThought' : 'ariThought');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(ariThoughtT);
+    ariThoughtT = setTimeout(function () { el.classList.remove('on'); }, 3600);
+  }
   function clockText(min) {
     var h = Math.floor(min / 60), m = Math.floor(min % 60);
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
@@ -3090,7 +3144,12 @@ var VN = (function () {
     if (!first) SND.sfx('door');
     else SND.sfx('order');
     if (Math.random() < 0.65) SND.voice('order');
-    if (Math.random() < 0.45) ariSay(pick(['어서 오세요! 바로 만들어 드릴게요~', '사장님, 새 주문 들어왔어요!', '이 메뉴는 자신 있어요!']), 'smile');
+    if (g.cond && Math.random() < 0.65) {
+      ariSay(pick(['네~ 고객님! 바로 맞춰드릴게요~', '잠시만요, 정성껏 해드릴게요!']), 'smile');
+      setTimeout(function () { ariThink(g.cond, false); }, 550);
+    } else if (Math.random() < 0.45) {
+      ariSay(pick(['어서 오세요! 바로 만들어 드릴게요~', '사장님, 새 주문 들어왔어요!', '이 메뉴는 자신 있어요!']), 'smile');
+    }
     renderGuest(); renderQueue(); renderCraft(); renderHUD(); renderBoss();
   }
 
@@ -3623,6 +3682,8 @@ var VN = (function () {
     var c = chapter(), r = REC[c.rec], conds = [];
     if (r.temp !== 'xice') conds.push('ice3');
     if (r.top !== 'none') conds.push('plain');
+    if (r.temp === 'hot' && r.seq.indexOf('milk') >= 0) { conds.push('microfoam'); conds.push('extrahot'); }
+    else if (r.base === 'esp' || r.base === 'dark') { conds.push('ristretto'); conds.push('lungo'); }
     conds.push('perfect', 'quick');
     var cond = first ? null : pick(conds);
     SD.cup = buildCup(c.rec, cond);
@@ -3630,6 +3691,7 @@ var VN = (function () {
     $('sdOrder').innerHTML = '';
     renderCup('sd', SD.cup, { active: true });
     $('sdLine').textContent = first ? c.intro : pick(['"다음 잔."', '"아직 시간 있어."', '"손이 떨리나?"', '"…계속."']);
+    if (cond) setTimeout(function () { ariThink(cond, true); }, 350);
     SND.sfx('order');
   }
   function renderSdGauge() {
