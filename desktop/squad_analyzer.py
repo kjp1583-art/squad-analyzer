@@ -53,7 +53,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.03"
+CURRENT_VERSION = "84.04"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -376,6 +376,23 @@ def save_config(cfg):
     except Exception: pass
 
 APP_CONFIG = load_config()
+
+def migrate_voice_pack(cfg):
+    """🎙 [v84.03] 보이스 팩 1회 마이그레이션 — 예전엔 저장된 값이 없으면 'ari'(아리)로 시작했다.
+       그래서 설정을 한 번이라도 저장한 사람은 '아리'가 박혀 있는데, 그건 고른 값이 아니라 옛 기본값일 수 있다.
+       표식(voice_pack_v)이 없는 config 는 이번 한 번만 'default'(하윤)로 옮기고, 이후에 고른 값은 건드리지 않는다.
+       반환: 이번에 바꿨으면 True(호출부가 파일에 내려 쓴다)."""
+    try:
+        if "voice_pack_v" in cfg: return False
+        cfg["voice_pack"] = "default"
+        cfg["voice_pack_v"] = 3
+        return True
+    except Exception:
+        return False
+
+if migrate_voice_pack(APP_CONFIG):
+    save_config(APP_CONFIG)
+
 global_champ_map = {}
 
 # 🎨 [v81.93] '내 꾸미기' — 분석기 로컬 전환(내 화면·내 칸에만 적용, 봇/공유 무관). config.json에 저장.
