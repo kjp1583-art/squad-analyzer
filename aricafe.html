@@ -1904,7 +1904,7 @@ var SND = (function () {
       bgmEl = new Audio(BGM_SRC);
       bgmEl.loop = true;
       bgmEl.preload = 'auto';
-      bgmEl.volume = muted ? 0 : Math.min(1, vol.bgm * 0.9 * bgmDuck);
+      bgmEl.volume = muted ? 0 : Math.min(1, vol.bgm * 0.65 * bgmDuck);
     } catch (e) { bgmEl = null; }
     return bgmEl;
   }
@@ -1967,7 +1967,7 @@ var SND = (function () {
     gBgm.gain.value = vol.bgm * 2.0 * m;
     gSfx.gain.value = vol.sfx * 1.2 * m;
     gVo.gain.value = vol.vo * m;
-    if (bgmEl) bgmEl.volume = muted ? 0 : Math.min(1, vol.bgm * 0.9 * bgmDuck);
+    if (bgmEl) bgmEl.volume = muted ? 0 : Math.min(1, vol.bgm * 0.65 * bgmDuck);
   }
   function setVol(k, v) { vol[k] = Math.max(0, Math.min(1, v)); applyVol(); }
   function setMute(m) { muted = !!m; applyVol(); }
@@ -2100,7 +2100,7 @@ var SND = (function () {
       if (el) {
         if (tick) { clearInterval(tick); tick = null; }
         cur = true; curName = name;
-        el.volume = muted ? 0 : Math.min(1, vol.bgm * 0.9 * bgmDuck);
+        el.volume = muted ? 0 : Math.min(1, vol.bgm * 0.65 * bgmDuck);
         if (el.paused) {
           var pr = el.play();
           if (pr && pr.catch) pr.catch(function () { });
@@ -2181,8 +2181,8 @@ var SND = (function () {
       try {
         var g = gBgm.gain, v = vol.bgm * 2.0, tw = ctx.currentTime;
         g.cancelScheduledValues(tw);
-        g.setTargetAtTime(v * 0.45, tw, 0.08);        // 값 점프 없이 서서히 덕킹
-        bgmDuck = 0.45; applyVol();
+        g.setTargetAtTime(v * 0.22, tw, 0.08);        // 값 점프 없이 서서히 덕킹
+        bgmDuck = 0.22; applyVol();
         clearTimeout(voice.t);
         voice.t = setTimeout(function () {
           bgmDuck = 1; applyVol();
