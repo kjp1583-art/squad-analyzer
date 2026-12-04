@@ -1522,10 +1522,23 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 /* 🔒 [2026-12-03 사장님 「게임 일단 비공개해 나한테만 노출시켜」] 사장님 판정이 아니면 게임을 시작하지 않고 준비 중 화면만 보여 준다.
    판정 = ① 브라우저에 저장된 관리자 모드(sqadmin) ② 디스코드 로그인 이름이 사장님 계정
    (2026-12-04 사장님 「전부다 개선」 — 주소에 ?admin=1·?preview 만 붙이면 누구나 열리던 우회를 없앴다. 시험은 localStorage sqadmin 을 심는다) */
+/* 🔗 [2026-12-04 사장님 「기존버전 클랜원한테 공유할 링크하나 열어줘」] 공유 링크(?k=…)로 들어온 사람은 게임만 열린다.
+   관리자 권한(sqadmin)은 주지 않는다. 저장소가 공개라 원문 키는 두지 않고 해시만 비교한다. 한 번 들어오면 이 브라우저에 기억(aricafe_k).
+   링크를 막으려면 ARICA_SHARE 를 비우면 된다(기억된 키도 같이 무효). */
+var ARICA_SHARE=['15gpd3r1wbq'];
+function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
 (function(){
   var ok=false;
   try{
-    if(localStorage.getItem('sqadmin')==='1') ok=true;
+    var k=new URLSearchParams(location.search).get('k')||localStorage.getItem('aricafe_k')||'';
+    if(k && ARICA_SHARE.indexOf(_acShareHash(String(k)))>=0){ ok=true; window.ARICA_GUEST=true; try{localStorage.setItem('aricafe_k',String(k));}catch(e){} }
+    else if(localStorage.getItem('aricafe_k')){ try{localStorage.removeItem('aricafe_k');}catch(e){} }
+  }catch(e){}
+  try{
+    if(ok){}
+    else if(localStorage.getItem('sqadmin')==='1') ok=true;
     else{
       var d=JSON.parse(localStorage.getItem('sgg_dc')||'null');
       if(d&&String(d.name||'').replace(/[\s\u00a0]/g,'')==='맛동산장인유미') ok=true;
