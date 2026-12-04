@@ -2215,7 +2215,7 @@ var VN = (function () {
       el.plate.style.visibility = 'visible';
       el.narr.style.display = 'none';
       var nm = NAME[who] || who;
-      var avi = AV[who] ? '<img class="pf" src="img/novel/' + AV[who] + '.webp" alt="">' : '';
+      var avi = AV[who] ? '<img class="pf" src="img/novel/' + AV[who] + '.webp?v=20261204a" alt="">' : '';
       el.plate.innerHTML = avi + '<span>' + nm + '</span>';
       if (who === 'ari') {
         showSprite('left', 'ari', expr); focusSide('left');
@@ -2504,14 +2504,14 @@ var VN = (function () {
 
   function renderBoss() {
     var c = chapter();
-    $('bossAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp" alt="">';
+    $('bossAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=20261204a" alt="">';
     $('bossMenu').textContent = c.menu;
     var mi = missingIng();
     $('bossSub').textContent = c.bn + '의 입맛 · ' + (needMet() ? '스펙 충족 · 시식 가능' : (mi.length ? '재료 미수급: ' + mi.join(' · ') : '2주 안에'));
     $('bossProg').style.width = Math.round(needPct() * 100) + '%';
     $('bossD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
     if ($('bcMenu')) {
-      $('bcAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp" alt="">';
+      $('bcAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=20261204a" alt="">';
       $('bcMenu').textContent = c.menu;
       $('bcSub').textContent = c.bn + '의 입맛';
       $('bcD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
@@ -2533,7 +2533,7 @@ var VN = (function () {
   }
 
   function avInner(who, isBoss) {
-    if (isBoss || who.id === chapter().boss) return '<img src="img/aricafe/av_' + who.id + '.webp" alt="">';
+    if (isBoss || who.id === chapter().boss) return '<img src="img/aricafe/av_' + who.id + '.webp?v=20261204a" alt="">';
     var nm = who.n || '?';
     var ch = nm.replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?';
     var h = 0; for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) % 360;
@@ -2599,7 +2599,7 @@ var VN = (function () {
     else UI[id] = { order: $('sdOrder'), chips: $('sdChips'), bar: $('sdBar'), zone: $('sdZone'), needle: $('sdNeedle'), prog: $('sdProg'), hint: $('sdHint'), speed: $('sdSpeed'), tip: null };
     return UI[id];
   }
-  function ingIcon(id) { var g = ING[id]; return g && g.ic ? '<img src="img/aricafe/ic_' + g.ic + '.webp" alt="">' : '<b>·</b>'; }
+  function ingIcon(id) { var g = ING[id]; return g && g.ic ? '<img src="img/aricafe/ic_' + g.ic + '.webp?v=20261204a" alt="">' : '<b>·</b>'; }
 
   function buildCup(recId, cond, opts) {
     var r = REC[recId];
