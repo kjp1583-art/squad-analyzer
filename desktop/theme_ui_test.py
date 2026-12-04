@@ -25,11 +25,12 @@ SRC_PATH = os.path.join(HERE, "squad_analyzer.py")
 
 HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
 
-# 헤더 텍스트 메뉴 10칸 — 아이콘 없이 글자만, 이 순서·이 이름이 사용자가 보는 메뉴다(계약).
+# 헤더 텍스트 메뉴 9칸 — 아이콘 없이 글자만, 이 순서·이 이름이 사용자가 보는 메뉴다(계약).
 #   [v83.71] '팀초대·팀뽑선정'을 맨 왼쪽 두 칸으로(로비에서 먼저 쓰는 순서).
 #   [v83.78] '호출자초대', [v83.79] '내전진행' 이 로비 묶음에 붙었다.
+#   [v84.08] '설정'은 글자 메뉴에서 빠졌다 — 팀초대 위 톱니바퀴 아이콘(gear_icon)이 그 자리다.
 NAV_LABELS = ["팀초대", "호출자초대", "내전진행", "팀뽑선정", "모의밴픽",
-              "SQUAD.GG", "AUC.GG", "포지션별", "설정", "후원하기"]
+              "SQUAD.GG", "AUC.GG", "포지션별", "후원하기"]
 # 2026-11-27 개편으로 메뉴에서 뺑 5개 — UI 버튼만 사라지고 기능 정의는 남아야 한다.
 REMOVED_LABELS = ["사용안내", "명예전당", "내부티어", "티어관리", "로그"]
 
@@ -55,6 +56,15 @@ CORE_SIGNATURES = {
 
 def load_theme():
     spec = importlib.util.spec_from_file_location("theme_under_test", THEME_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load_gear(raises=False):
+    """gear_icon.py — 순수 Pillow 모듈(창 없이 그려볼 수 있다)."""
+    spec = importlib.util.spec_from_file_location("gear_icon_under_test",
+                                                  os.path.join(HERE, "gear_icon.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -558,6 +568,25 @@ class AnalyzerUiContract(unittest.TestCase):
         ui_src = ast.unparse(self.find_func("create_graphic_ui"))
         self.assertNotIn("btn_row2", ui_src)
 
+    def test_options_button_is_gear_icon_above_team_invite(self):
+        """[v84.08] 옵션(설정) = 팀초대 위 톱니바퀴 아이콘 — 배경색에 알파로 합성, hover 시 또렷해짐."""
+        ui = self.find_func("create_graphic_ui")
+        self.assertIsNotNone(ui)
+        src = ast.unparse(ui)
+        self.assertIn("import gear_icon", self.src)          # 손으로 그린 톱니(이모지·특수문자 아님)
+        self.assertIn("GEAR.gear_image", src)
+        self.assertIn("bg=theme.BG_BAR", src)               # 알파를 헤더 배경색에 미리 합성 → 이음새 없음
+        self.assertIn("ClanSettingsWindow(root)", src)      # 클릭 = 기존 설정 창 그대로
+        self.assertIn("hand2", src)
+        # 메뉴 묶음(nav_wrap) 안에서 nav_bar(팀초대 줄) 앞에 붙는다 = 팀초대 위
+        self.assertIn("nav_wrap", src)
+        self.assertLess(src.index("gear_row = "), src.index("nav_bar = "), "톱니는 메뉴 줄보다 위")
+        self.assertLess(src.index("GEAR_ALPHA"), src.index("nav_bar = "), "알파값은 아이콘 쪽에서 정한다")
+        self.assertIn("<Enter>", src)
+        self.assertIn("<Leave>", src)
+        # _ui_do(창 크기 변경)에서 아이콘도 배율을 따라간다
+        self.assertIn("_gear_scale()", ast.unparse(self.find_func("_ui_do")))
+
     def test_no_icons_left_in_header_menu(self):
         nav_src = ast.unparse(self.find_class("_TextNavBtn"))
         self.assertNotIn("Segoe UI Emoji", nav_src, "메뉴는 아이콘 없는 텍스트 전용")
@@ -924,6 +953,74 @@ class LobbyLayoutV8371(unittest.TestCase):
         ro = ast.unparse(next(n for n in ast.walk(self.tree)
                               if isinstance(n, ast.FunctionDef) and n.name == "_set_ro_text"))
         self.assertIn("insert", ro, "_set_ro_text 가 실제로 Text 에 넣는다")
+
+
+class GearIconRenderer(unittest.TestCase):
+    """⚙ 톱니바퀴 옵션 아이콘 — 순수 Pillow 라 창 없이(테스트·CI) 그려 확인할 수 있다."""
+
+    def setUp(self):
+        self.g = load_gear()
+        if not getattr(self.g, "PIL_OK", False):
+            self.skipTest("Pillow 없음 — 아이콘 렌더 테스트 건너뜀")
+        self.bg = load_theme().BG_BAR          # 분석기가 넘기는 헤더 배경색 그대로
+        self.fg = load_theme().TEXT_SUB        # 아이콘 색도 같은 테마 토큰
+
+    def test_shape_hole_teeth_and_gaps(self):
+        import math
+        m = self.g.gear_mask(160)
+        self.assertEqual(m.mode, "L")
+        w, h = m.size
+        self.assertEqual(m.getpixel((w // 2, h // 2)), 0, "가운데 구멍은 뚫려 있다")
+        self.assertEqual(m.getpixel((w // 2, int(h * 0.06))), 255, "위쪽 이빨 끝은 찼다")
+        self.assertEqual(m.getpixel((w // 2, int(h * 0.5 - h * 0.30))), 255, "구멍과 이빨 사이 허브도 찼다")
+        # 이빨 사이 골: 이빨 간격(45°=8개)의 한가운데 방향, 허브 바깥 반지름이면 비어 있다
+        ang = math.radians(22.5)
+        gx = int(w / 2 + math.cos(ang) * (w / 2) * 0.86)
+        gy = int(h / 2 + math.sin(ang) * (h / 2) * 0.86)
+        self.assertEqual(m.getpixel((gx, gy)), 0, "이빨 사이 골은 파여 있다")
+
+    def test_eight_teeth_evenly_spaced(self):
+        """이빨 8개가 45° 간격 — 이빨 끝은 차고, 그 사이 골은 파여 있다(대칭 확인)."""
+        import math
+        m = self.g.gear_mask(160)
+        w, h = m.size
+
+        def at(ang_deg, k):
+            a = math.radians(ang_deg)
+            return m.getpixel((int(w / 2 + math.cos(a) * (w / 2) * k),
+                               int(h / 2 - math.sin(a) * (h / 2) * k)))
+
+        for i in range(8):
+            self.assertEqual(at(90 + 45 * i, 0.90), 255, f"{90 + 45 * i}° 이빨 끝")
+            gap = (90 + 45 * i + 22.5) % 360
+            self.assertEqual(at(gap, 0.90), 0, f"{gap}° 골")
+
+    def test_left_right_symmetry(self):
+        m = self.g.gear_mask(160)
+        w, h = m.size
+        flip = m.transpose(self.g.Image.FLIP_LEFT_RIGHT)
+        diff = sum(1 for a, b in zip(m.tobytes(), flip.tobytes()) if abs(a - b) > 24)
+        # 회전 보간 때문에 가장자리 1px 이 좌우로 살짝 다르다 — 눈에 보일 정도면 실패(2%)
+        self.assertLess(diff, w * h * 0.02, "좌우 대칭이어야 한다")
+
+    def test_alpha_blended_on_header_bg(self):
+        bg = self.g._rgb(self.bg)
+        im = self.g.gear_image(20, self.fg, 0.60, bg=self.bg)
+        self.assertEqual((im.size, im.mode), ((20, 20), "RGB"))
+        hole = im.getpixel((10, 10))
+        self.assertLessEqual(max(abs(c - b) for c, b in zip(hole, bg)), 6,
+                             "구멍은 거의 배경색 → 라벨에 얹어도 이음새가 없다")
+        body = im.getpixel((10, 6))
+        self.assertGreater(sum(body) - sum(bg), 100, "허브는 아이콘 색이 섞여 있다")
+        bold = self.g.gear_image(20, self.fg, 1.0, bg=self.bg)
+        self.assertGreater(sum(bold.getpixel((10, 6))), sum(body), "hover 는 기본(60%)보다 밝다")
+
+    def test_downscale_is_antialiased(self):
+        im = self.g.gear_image(24, self.fg, 1.0)      # bg 없음 → RGBA
+        self.assertEqual(im.mode, "RGBA")
+        alphas = set(im.getchannel("A").tobytes())
+        self.assertGreater(len(alphas), 3, "가장자리는 슈퍼샘플링으로 안티앨리어싱된다")
+        self.assertEqual(im.getpixel((12, 12))[3], 0, "구멍은 투명")
 
 
 if __name__ == "__main__":
