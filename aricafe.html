@@ -3144,9 +3144,9 @@ var VN = (function () {
     if (!first) SND.sfx('door');
     else SND.sfx('order');
     if (Math.random() < 0.65) SND.voice('order');
-    if (g.cond && Math.random() < 0.65) {
+    if (c.cond && Math.random() < 0.65) {
       ariSay(pick(['네~ 고객님! 바로 맞춰드릴게요~', '잠시만요, 정성껏 해드릴게요!']), 'smile');
-      setTimeout(function () { ariThink(g.cond, false); }, 550);
+      setTimeout(function () { ariThink(c.cond, false); }, 550);
     } else if (Math.random() < 0.45) {
       ariSay(pick(['어서 오세요! 바로 만들어 드릴게요~', '사장님, 새 주문 들어왔어요!', '이 메뉴는 자신 있어요!']), 'smile');
     }
