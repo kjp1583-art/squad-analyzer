@@ -36,7 +36,7 @@ def serve():
     h = functools.partial(Quiet, directory=ROOT)
     httpd = socketserver.TCPServer(('127.0.0.1', 0), h)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    return 'http://127.0.0.1:%d/aricafe.html?admin=1' % httpd.server_address[1]
+    return 'http://127.0.0.1:%d/aricafe.html' % httpd.server_address[1]
 
 
 async def main():
@@ -46,6 +46,7 @@ async def main():
         br = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
         pg = await br.new_page(viewport={'width': 390, 'height': 844})
         await pg.add_init_script("window.__ARICAFE_METER=1")
+        await pg.add_init_script("localStorage.setItem('sqadmin','1')")
         await pg.goto(url)
         await pg.wait_for_timeout(1200)
         await pg.evaluate("()=>ARICA.clearSave()")
