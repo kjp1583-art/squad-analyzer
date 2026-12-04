@@ -54,17 +54,44 @@ async def start(pg, url):
     return bad
 
 
-async def vn_finish(pg, limit=160):
-    """VN 을 다음 버튼으로 끝까지 넘긴다. 남은 대사 수를 돌려준다."""
+async def vn_finish(pg, limit=160, key='a'):
+    """VN 을 끝까지 넘긴다. 사건 선택지가 나오면 key 로 고른다. 남은 대사 수를 돌려준다."""
     n = 0
     for _ in range(limit):
         st = await pg.evaluate("()=>ARICA.vn.isOpen()?ARICA.vn.state():null")
         if not st:
             return n
         n += 1
-        await pg.evaluate("()=>ARICA.vn.next()")
+        if st.get('choice'):
+            await pg.evaluate("(k)=>ARICA.evt.pick(k)", key)
+        else:
+            await pg.evaluate("()=>ARICA.vn.next()")
         await pg.wait_for_timeout(12)
     return n
+
+
+async def settle(pg, key='a', limit=120):
+    """VN(사건 도입·후일담 포함)이 모두 끝날 때까지 넘긴다."""
+    for _ in range(limit):
+        st = await pg.evaluate("()=>ARICA.vn.isOpen()?ARICA.vn.state():null")
+        if not st:
+            return True
+        if st.get('choice'):
+            await pg.evaluate("(k)=>ARICA.evt.pick(k)", key)
+        else:
+            await pg.evaluate("()=>ARICA.vn.next()")
+        await pg.wait_for_timeout(10)
+    return not await pg.evaluate("()=>ARICA.vn.isOpen()")
+
+
+async def cup(pg, rec, cond=None):
+    """지정 레시피·조건으로 S컵을 만들어 서빙한다."""
+    await pg.evaluate("([r,c])=>ARICA.forceCustomer(r,c)", [rec, cond])
+    seq = await pg.evaluate("()=>ARICA.seq()")
+    await tap_seq(pg, seq)
+    await pg.wait_for_timeout(60)
+    await pg.evaluate("()=>{const z=ARICA.extract.zone();ARICA.extract.stopAt((z[0]+z[1])/2)}")
+    await pg.wait_for_timeout(500)
 
 
 async def tap_seq(pg, seq, delay=40):
@@ -150,6 +177,8 @@ async def main():
         await pg.click('#bStart'); await pg.wait_for_timeout(500)
         st = await pg.evaluate("()=>({act:!!ARICA.day.active,q:ARICA.day.queue.length,chips:document.querySelectorAll('#ingChips .ichip').length,ari:document.getElementById('ariImg').naturalWidth,src:document.getElementById('ariImg').getAttribute('src')})")
         check('B 영업 시작 · 손님/대기줄 · 재료 칩 6 · 아리 새 일러스트', st['act'] and st['q'] >= 0 and st['chips'] == 6 and st['ari'] > 0 and 'vn_ari' in st['src'], st)
+        # 영업 준비 단계의 사건 도입 VN — 선택지까지 넘긴다
+        await settle(pg)
 
         # ── C 재료 콤보 + 타이밍 제조 ──────────────────
         seq = await pg.evaluate("()=>ARICA.seq()")
@@ -200,6 +229,7 @@ async def main():
         if await pg.evaluate("()=>document.getElementById('ovDay').classList.contains('on')"):
             await pg.evaluate("()=>{document.getElementById('ovDay').classList.remove('on');ARICA.startDay();}")
             await pg.wait_for_timeout(350)
+            await settle(pg)
         e0 = await pg.evaluate("()=>ARICA.state.gold")
         await pg.evaluate("()=>document.getElementById('cat').click()")
         await pg.wait_for_timeout(200)
@@ -209,8 +239,10 @@ async def main():
         if await pg.evaluate("()=>document.getElementById('ovDay').classList.contains('on')"):
             await pg.evaluate("()=>{document.getElementById('ovDay').classList.remove('on');ARICA.startDay();}")
             await pg.wait_for_timeout(350)
+            await settle(pg)
         await pg.evaluate("()=>ARICA.startDay()")
         await pg.wait_for_timeout(600)
+        await settle(pg)
         await pg.evaluate("""()=>{const dd=ARICA.day; dd.total=99; dd.left=99; dd.active&&(dd.active.pat=999);
             document.getElementById('ovDay').classList.remove('on');
             dd.catBlock={taps:2,until:Date.now()+12000}; dd.catNext=Date.now()+600000;
@@ -229,20 +261,91 @@ async def main():
         cleared = await pg.evaluate("()=>({on:document.getElementById('catBlock').classList.contains('on'),blk:ARICA.day.catBlock})")
         check('E 카운터에 드러누운 맛장유 → 톡톡 2번에 달램', blk['on'] and blk['taps'] == 2 and cleared['on'] is False and cleared['blk'] is None, (blk, cleared))
 
+        # ── K 스토리형 일일 사건 (도입 VN → 영업 중 미션 → 후일담) ──
+        evs = await pg.evaluate("()=>ARICA.evt.list()")
+        check('K 사건 6종 이상 · 각 2선택지 · 도입 4줄+ · 후일담', len(evs) >= 6 and all(len(e['opts']) == 2 and e['ep'] and e['lines'] >= 4 for e in evs), [(e['id'], e['lines']) for e in evs])
+        kinds = sorted({o['kind'] for e in evs for o in e['opts']})
+        check('K 사건마다 다른 미션 종류(조건·S컵·콤보·공정·무실수·서빙)', len(kinds) >= 6, kinds)
+        picks = []
+        for _ in range(4):
+            await pg.evaluate("()=>ARICA.startDay()"); await pg.wait_for_timeout(140)
+            for _ in range(30):
+                st = await pg.evaluate("()=>ARICA.vn.state()")
+                if not st:
+                    break
+                if st.get('choice'):
+                    await pg.evaluate("()=>ARICA.evt.pick('a')")
+                else:
+                    await pg.evaluate("()=>ARICA.vn.next()")
+                await pg.wait_for_timeout(12)
+            picks.append(await pg.evaluate("()=>ARICA.state.lastEvt"))
+        check('K 어제 사건은 오늘 다시 나오지 않는다', all(picks[i] != picks[i + 1] for i in range(len(picks) - 1)) and len(set(picks)) >= 3, picks)
+
+        await pg.evaluate("()=>ARICA.startDay(true)"); await pg.wait_for_timeout(200)
+        await pg.evaluate("()=>ARICA.evt.play('bitter_shot')"); await pg.wait_for_timeout(350)
+        vn0 = await pg.evaluate("()=>({open:ARICA.vn.isOpen(),chap:document.getElementById('vnChap').textContent,sp:document.querySelectorAll('#vnChars .vch:not(.hide) img').length,plate:document.getElementById('vnPlate').textContent.trim()})")
+        check('K 사건 도입 VN · EVENT 표기 · 캐릭터 스탠딩', vn0['open'] and 'EVENT' in vn0['chap'] and vn0['sp'] >= 1 and vn0['plate'] != '', vn0)
+        for _ in range(16):
+            if (await pg.evaluate("()=>ARICA.vn.state()")).get('choice'):
+                break
+            await pg.evaluate("()=>ARICA.vn.next()"); await pg.wait_for_timeout(30)
+        ch = await pg.evaluate("()=>ARICA.vn.state().choice")
+        ui = await pg.evaluate("()=>({on:document.getElementById('vnChoice').classList.contains('on'),n:document.querySelectorAll('#vnChoice button').length,sub:!!document.querySelector('#vnChoice button span')})")
+        check('K 선택지 2개 · 화면에 표시(제목+설명)', bool(ch) and len(ch) == 2 and ui['on'] and ui['n'] == 2 and ui['sub'], (ch, ui))
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, '14_evt_choice.png'))
+        await pg.click('#vnChoice button:nth-child(1)'); await pg.wait_for_timeout(250)
+        m0 = await pg.evaluate("()=>ARICA.evt.current()")
+        check('K 선택 → 오늘 미션 연결 · HUD 진행도', m0['kind'] == 'cond' and m0['need'] == 2 and m0['hudOn'] and '리스트레토 0/2' in m0['hud'], m0)
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, '15_evt_hud.png'))
+        await settle(pg)
+        await cup(pg, 'latte', 'ristretto')
+        mid = await pg.evaluate("()=>ARICA.evt.current()")
+        check('K 서빙 1잔 → HUD 1/2 반영', mid['cur'] == 1 and '1/2' in mid['hud'], mid)
+        await cup(pg, 'latte', 'ristretto')
+        done = await pg.evaluate("()=>ARICA.evt.current()")
+        check('K 2잔 → 사건 해결 · HUD 완료 표시', done['done'] and done['hudDone'] and '해결' in done['hud'], done)
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, '15b_evt_hud_done.png'))
+        g_before = await pg.evaluate("()=>ARICA.state.gold")
+        await pg.evaluate("()=>ARICA.endDay()"); await pg.wait_for_timeout(450)
+        ep = await pg.evaluate("()=>({open:ARICA.vn.isOpen(),chap:document.getElementById('vnChap').textContent,sp:document.querySelectorAll('#vnChars .vch:not(.hide) img').length,lines:ARICA.vn.state().lines})")
+        check('K 마감 → 후일담 VN(등장인물 재등장 2~3줄)', ep['open'] and '후일담' in ep['chap'] and ep['sp'] >= 1 and 2 <= ep['lines'] <= 3, ep)
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, '16_evt_epilogue.png'))
+        await settle(pg); await pg.wait_for_timeout(250)
+        day = await pg.evaluate("()=>({on:document.getElementById('ovDay').classList.contains('on'),cls:document.getElementById('dEvt').className,txt:document.getElementById('dEvt').innerText,gold:ARICA.state.gold,last:ARICA.state.evtLast})")
+        check('K 결산에 사건 해결 배지 · 보상 지급', day['on'] and 'win' in day['cls'] and '사건 해결' in day['txt'] and '+120◈' in day['txt'] and day['gold'] - g_before >= 120, day)
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, '17_evt_daycard.png'))
+        # 실패 경로 — S컵 미션을 못 채우고 마감
+        await pg.evaluate("()=>ARICA.startDay(true)"); await pg.wait_for_timeout(200)
+        await pg.evaluate("()=>ARICA.evt.arm('parrot_live','b')"); await pg.wait_for_timeout(150)
+        arm = await pg.evaluate("()=>ARICA.evt.current()")
+        await pg.evaluate("()=>ARICA.endDay()"); await pg.wait_for_timeout(400)
+        ep2 = await pg.evaluate("()=>({open:ARICA.vn.isOpen(),chap:document.getElementById('vnChap').textContent,lines:ARICA.vn.state()?ARICA.vn.state().lines:0})")
+        await settle(pg); await pg.wait_for_timeout(250)
+        day2 = await pg.evaluate("()=>({cls:document.getElementById('dEvt').className,txt:document.getElementById('dEvt').innerText,last:ARICA.state.evtLast})")
+        check('K 미달성 → 후일담 VN · 미달성 배지 · 보상 없음', arm['kind'] == 's' and ep2['open'] and '후일담' in ep2['chap'] and 'lose' in day2['cls'] and '미달성' in day2['txt'] and day2['last']['ok'] is False, (arm, ep2, day2))
+
         # ── F 7일차 위기 VN → 시식 VN ──────────────────
         await pg.evaluate("()=>{ARICA.setDay(7);ARICA.endDay()}")
         await pg.wait_for_timeout(300)
+        await settle(pg)                      # 마감 후일담 VN
         await pg.click('#dNext'); await pg.wait_for_timeout(400)
         mid = await pg.evaluate("()=>({vn:ARICA.vn.isOpen(),chap:document.getElementById('vnChap').textContent,day:ARICA.state.day})")
         await vn_finish(pg)
         await pg.wait_for_timeout(400)
         after = await pg.evaluate("()=>({day:ARICA.state.day,act:!!ARICA.day.active,vn:ARICA.vn.isOpen()})")
         check('F 7일차 마감 → 위기 VN → 8일차 영업', mid['vn'] and 'CHAPTER 1' in mid['chap'] and mid['day'] == 7 and after['day'] == 8 and after['act'], (mid, after))
+        await settle(pg)                      # 8일차 사건 도입 VN
 
         # ── G 쇼다운 ──────────────────────────────────
         await pg.evaluate("()=>{ARICA.setResearch('b_latte',8);ARICA.setGear('beans',3);ARICA.setGear('machine',3);ARICA.setGear('decor',3);ARICA.setGear('grinder',3);}")
         await pg.evaluate("()=>{ARICA.setDay(14);ARICA.endDay()}")
         await pg.wait_for_timeout(250)
+        await settle(pg)
         await pg.click('#dNext'); await pg.wait_for_timeout(450)
         trial = await pg.evaluate("()=>({vn:ARICA.vn.isOpen(),chap:document.getElementById('vnChap').textContent})")
         if trial['vn']:
@@ -284,6 +387,7 @@ async def main():
         await pg.evaluate("()=>ARICA.vn.skipAll()"); await pg.wait_for_timeout(200)
         await pg.evaluate("()=>{document.getElementById('ovBoss').classList.remove('on');ARICA.setDay(14);ARICA.endDay()}")
         await pg.wait_for_timeout(200)
+        await settle(pg)
         await pg.click('#dNext'); await pg.wait_for_timeout(400)
         if await pg.evaluate("()=>ARICA.vn.isOpen()"):
             await vn_finish(pg)
@@ -369,6 +473,7 @@ async def main():
             await pg2.evaluate("()=>ARICA.startDay&&0")
         if await pg2.is_visible('#bStart'):
             await pg2.click('#bStart'); await pg2.wait_for_timeout(400)
+            await settle(pg2)
         small = await pg2.evaluate("""()=>{const d=document.documentElement;const c=document.getElementById('craft').getBoundingClientRect();
             const t=document.querySelector('.tabs').getBoundingClientRect();const q=document.querySelectorAll('#ingChips .ichip');
             const h=q.length?q[0].getBoundingClientRect().height:0;
@@ -393,6 +498,7 @@ async def main():
         await pg3.wait_for_timeout(300)
         if await pg3.is_visible('#bStart'):
             await pg3.click('#bStart'); await pg3.wait_for_timeout(500)
+            await settle(pg3)
         pc = await pg3.evaluate("""()=>{const s=document.getElementById('scene').getBoundingClientRect();const c=document.getElementById('craft').getBoundingClientRect();
             const d=document.documentElement;const t=document.querySelector('.tabs').getBoundingClientRect();
             return {stageW:Math.round(s.width),stageH:Math.round(s.height),ratio:+(s.width/s.height).toFixed(2),craftW:Math.round(c.width),

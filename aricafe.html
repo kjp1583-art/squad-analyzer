@@ -369,14 +369,26 @@ img{display:block;max-width:100%}
 .ovc .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #3C8A66}
 .ovc .row{display:flex;gap:8px}
 .ovc .row .btn{flex:1}
-.evt-badge{position:relative;z-index:2;align-self:center;margin:6px 14px 0;padding:5px 12px;border-radius:999px;background:rgba(255,250,240,.92);border:1px solid rgba(182,115,48,.28);color:#6e3f14;font-size:11.5px;font-weight:800;box-shadow:0 3px 10px rgba(40,24,10,.08);display:none;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evt-badge{position:relative;z-index:2;align-self:center;margin:6px 14px 0;padding:5px 11px;border-radius:999px;background:linear-gradient(180deg,rgba(255,252,244,.97),rgba(255,244,224,.95));border:1px solid rgba(182,115,48,.34);color:#6e3f14;font-size:11.5px;font-weight:800;box-shadow:0 3px 10px rgba(40,24,10,.09);display:none;max-width:92%;white-space:nowrap;overflow:hidden}
 .evt-badge.on{display:inline-flex;align-items:center;gap:6px}
-.evt-opts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-.evt-opt{text-align:left;padding:11px 13px;border-radius:14px;border:1.5px solid rgba(182,115,48,.24);background:#fffaf2;cursor:pointer;transition:transform .08s ease,border-color .15s ease}
-.evt-opt:hover{border-color:#c67a32;transform:translateY(-1px)}
-.evt-opt:disabled{opacity:.48;cursor:not-allowed;transform:none}
-.evt-opt b{display:block;font-size:13.5px;color:#3d2412;margin-bottom:2px}
-.evt-opt span{display:block;font-size:11.5px;color:#7a5940;line-height:1.35}
+.evt-badge .ev-ic{flex:none;font-size:12px}
+.evt-badge .ev-tx{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.evt-badge .ev-bar{flex:none;width:38px;height:5px;border-radius:99px;background:rgba(182,115,48,.18);overflow:hidden}
+.evt-badge .ev-bar b{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#E0A253,#C2762C);transition:width .28s ease}
+.evt-badge .ev-done{display:none;flex:none;color:#2F8A5F;font-size:12px}
+.evt-badge.done{background:linear-gradient(180deg,#F0FBF3,#DAF3E3);border-color:#7CC79F;color:#1F6B4C}
+.evt-badge.done .ev-bar b{background:linear-gradient(90deg,#63C193,#2F8A5F)}
+.evt-badge.done .ev-done{display:inline}
+.evt-badge.bump{animation:evtBump .5s ease}
+@keyframes evtBump{0%{transform:scale(1)}35%{transform:scale(1.06)}100%{transform:scale(1)}}
+.d-evt{margin-top:12px;padding:10px 12px;border-radius:14px;border:1.5px dashed rgba(182,115,48,.3);background:rgba(255,251,242,.92);text-align:left}
+.d-evt .k{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:#9A7448}
+.d-evt .t{font-size:13px;font-weight:900;color:#3D2412;margin-top:2px}
+.d-evt .p{font-size:11.5px;font-weight:700;color:#6E5334;margin-top:3px;line-height:1.45}
+.d-evt .r{font-size:11.5px;font-weight:800;color:#2F8A5F;margin-top:4px}
+.d-evt.win{border-style:solid;border-color:#7CC79F;background:linear-gradient(180deg,#F3FCF6,#E2F6E9)}
+.d-evt.lose{border-color:#E7BFA0;background:rgba(255,248,242,.94)}
+.d-evt.lose .r{color:#A45C34}
 
 .bosshead{display:flex;gap:12px;align-items:center;margin-bottom:12px}
 .bosshead img{width:78px;height:96px;object-fit:contain;object-position:bottom;filter:drop-shadow(0 6px 14px rgba(90,60,25,.25))}
@@ -1167,6 +1179,21 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
   .vn-chars{bottom:24%}
 }
 
+/* ── VN 선택지 · 맛장유 스탠딩 폭 보정 ─────────────── */
+/* 선택지: 제목/설명을 두 줄로 */
+.vn-choice button{min-height:52px;padding:9px 12px;text-align:left}
+.vn-choice button b{display:block;font-size:12.5px;line-height:1.25;letter-spacing:-.2px}
+.vn-choice button span{display:block;font-size:10.5px;font-weight:700;color:#7A6647;margin-top:2px;line-height:1.3}
+/* 맛장유: 슬롯 높이(126%)를 그대로 쓰면 화면을 덮는다 — 아리 옆에 작게 앉힌다 */
+.vn-chars .vch.cat{height:42%;margin-bottom:clamp(126px,20vh,172px)}
+.vn-chars .vch.cat img{height:100%;width:auto;object-position:bottom}
+@media (min-width:900px){
+  .vn-chars .vch.cat{height:38%;margin-bottom:clamp(140px,18vh,196px)}
+}
+/* 두 사람이 같이 서면 각자 반씩 — 넓은 스탠딩이 화면 밖으로 잘리지 않게 */
+.vn-chars.two .vch{max-width:50%;min-width:0;flex:0 1 50%}
+.vn-chars.two .vch img{max-width:100%;width:auto;object-fit:contain}
+
 </style>
 </head>
 <body>
@@ -1228,7 +1255,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       <div class="prog"><i id="bossProg"></i></div>
       <span class="dday num" id="bossD">D-14</span>
     </div>
-    <div class="evt-badge" id="hudEvt"></div>
+    <div class="evt-badge" id="hudEvt"><span class="ev-ic" id="evIc">🎯</span><span class="ev-tx" id="evTx"></span><i class="ev-bar"><b id="evBarFill"></b></i><span class="ev-done" id="evDone">✔</span></div>
 
     <div class="playfield">
       <div class="bosscard" id="bossCard">
@@ -1345,23 +1372,13 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       </div>
     </div>
 
-    <!-- 일일 돌발이벤트 -->
-    <div class="ov" id="ovEvt">
-      <div class="ovc">
-        <div class="kicker" id="evKicker">오늘의 돌발이벤트</div>
-        <h2 id="evTitle">☀️ 평범한 아침</h2>
-        <div class="ev-ari"><img id="evAriImg" src="img/aricafe/av_ari.webp?v=20261204i" alt="아리"><span id="evAriLine">사장님! 오늘 이런 일이 생겼어요!</span></div>
-        <p id="evDesc" style="margin-top:8px"></p>
-        <div class="evt-opts" id="evOpts"></div>
-      </div>
-    </div>
-
     <!-- 하루 결산 -->
     <div class="ov" id="ovDay">
       <div class="ovc">
         <div class="kicker" id="dKicker">1일차 마감</div>
         <h2 id="dTitle">오늘의 결산</h2>
         <div class="statgrid" id="dStats"></div>
+        <div class="d-evt hide" id="dEvt"></div>
         <div class="sect">보스 요구 스펙</div>
         <div id="dNeed"></div>
         <p id="dLine" style="margin-top:10px"></p>
@@ -2239,6 +2256,7 @@ var VN = (function () {
 
   var open = false, scene = null, lines = [], idx = -1, typing = false, tTimer = null, aTimer = null;
   var auto = false, sk = false, skT = null, onEnd = null, seen = [], curBg = '';
+  var choiceOn = false, choiceOpts = [], onChoice = null, picked = '';
   var el = {}, slot = {};
 
   function q() {
@@ -2267,6 +2285,11 @@ var VN = (function () {
     st.key = who; st.expr = expr || '';
     return true;
   }
+  function syncSlotLayout() {
+    if (!el.chars) return;
+    var two = !!(slot.left && slot.left.key && slot.right && slot.right.key);
+    el.chars.classList.toggle('two', two);
+  }
   function focusSide(side) {
     slot.left.box.classList.toggle('on', side === 'left');
     slot.right.box.classList.toggle('on', side === 'right');
@@ -2284,6 +2307,7 @@ var VN = (function () {
     var L = lines[i];
     if (!L) return end();
     if (L[0] === 'bg') { setBg(L[1]); return next(true); }
+    if (L[0] === 'choice') { return renderChoice(L[1] || []); }
     if (L[0] === 'fx') {
       if (L[1] === 'shake') { var s = $('scene'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); setTimeout(function () { s.classList.remove('shake'); }, 500); }
       if (L[1] === 'flash') { var f = $('feverFx'); f.style.opacity = 1; setTimeout(function () { f.style.opacity = ''; }, 160); }
@@ -2318,6 +2342,7 @@ var VN = (function () {
         slot.left.box.classList.add('on'); slot.right.box.classList.remove('on');
       }
     }
+    syncSlotLayout();
     /* 타자기 */
     el.tx.textContent = '';
     el.nextEl.classList.remove('on');
@@ -2353,6 +2378,7 @@ var VN = (function () {
   }
   function next(silent) {
     if (!open) return;
+    if (!silent && choiceOn) return;         /* 선택지를 고르기 전엔 넘어가지 않는다 */
     if (!silent && complete()) return;
     clearTimeout(aTimer);
     idx += 1;
@@ -2361,25 +2387,60 @@ var VN = (function () {
   }
   function end() {
     clearInterval(tTimer); clearTimeout(aTimer); clearTimeout(skT);
-    open = false; typing = false;
+    open = false; typing = false; choiceOn = false;
+    if (el.choice) { el.choice.classList.remove('on'); el.choice.innerHTML = ''; }
     el.vn.classList.remove('on');
     SND.stopBgm();
     var cb = onEnd; onEnd = null;
     if (cb) setTimeout(cb, 40);
   }
+
+  /* ── 선택지 — 사건 분기를 고른다 ──────────────────── */
+  function renderChoice(opts) {
+    choiceOpts = opts.slice(); choiceOn = true;
+    typing = false; el.nextEl.classList.remove('on');
+    el.tx.textContent = el.tx.textContent || '';
+    if (!el.choice) return;
+    el.choice.innerHTML = choiceOpts.map(function (o, i) {
+      return '<button type="button" data-k="' + esc(o.key) + '"' + (i === 0 ? ' class="hi"' : '') + '>' +
+        '<b>' + esc(o.label) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</button>';
+    }).join('');
+    el.choice.classList.add('on');
+  }
+  function pickChoice(key, silent) {
+    if (!choiceOn) return false;
+    var o = null;
+    for (var i = 0; i < choiceOpts.length; i++) if (choiceOpts[i].key === key) o = choiceOpts[i];
+    if (!o) return false;
+    choiceOn = false; picked = key;
+    if (el.choice) { el.choice.classList.remove('on'); el.choice.innerHTML = ''; }
+    if (!silent) SND.sfx('pop');
+    seen.push({ who: '', t: '→ ' + o.label });
+    if (scene && scene.byChoice && scene.byChoice[key]) {   /* 선택별 반응 대사를 끼워 넣는다 */
+      lines = lines.slice(0, idx + 1).concat(scene.byChoice[key]).concat(lines.slice(idx + 1));
+    }
+    if (onChoice) { try { onChoice(key, o); } catch (e) { } }
+    if (!silent) next(true);
+    return true;
+  }
+  function choose(key) { return pickChoice(key); }
+
   function play(id, cb, opt) {
-    var sc = STORY[id];
+    var sc = (id && typeof id === 'object') ? id : STORY[id];
     if (!sc) { if (cb) cb(); return false; }
     q(); ensureSlots();
-    open = true; scene = sc; lines = sc.lines.slice(); idx = -1; onEnd = cb || null;
+    open = true; scene = sc; lines = (sc.lines || []).slice(); idx = -1; onEnd = cb || null;
+    choiceOn = false; choiceOpts = []; picked = ''; onChoice = (opt && opt.onChoice) || null;
     auto = false; sk = false; syncTools();
     el.chap.textContent = sc.chap || '';
     el.narr.style.display = 'none';
     el.logBox.classList.remove('on');
+    if (el.choice) { el.choice.classList.remove('on'); el.choice.innerHTML = ''; }
     curBg = '';
     el.vn.classList.add('on');
     slot.left.key = ''; slot.right.key = '';
     slot.left.box.classList.add('hide'); slot.right.box.classList.add('hide');
+    if (el.chars) el.chars.classList.remove('two');
     setBg(sc.bg || 'bg_vn_morning');
     SND.bgm(opt && opt.track ? opt.track : 'story');
     SND.sfx('page');
@@ -2394,7 +2455,11 @@ var VN = (function () {
   }
   function toggleAuto() { auto = !auto; if (auto) sk = false; syncTools(); if (auto && !typing) finishTyping(); }
   function toggleSkip() { sk = !sk; if (sk) auto = false; syncTools(); if (sk) { next(); } }
-  function skipAll() { clearTimeout(aTimer); clearInterval(tTimer); typeAll = true; idx = lines.length; end(); }
+  function skipAll() {
+    clearTimeout(aTimer); clearInterval(tTimer); typeAll = true;
+    if (choiceOn) pickChoice(choiceOpts[0].key, true);   /* 건너뛰면 첫 선택지로 진행 */
+    idx = lines.length; end();
+  }
   var typeAll = false;
 
   function openLog() {
@@ -2422,12 +2487,24 @@ var VN = (function () {
     $('vnSkip').onclick = $('vnSkip2').onclick = function () { SND.sfx('tap'); toggleSkip(); };
     $('vnLog').onclick = $('vnLog2').onclick = function () { SND.sfx('page'); openLog(); };
     $('vnLogClose').onclick = function () { el.logBox.classList.remove('on'); };
+    el.choice.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-k]');
+      if (!b) return;
+      pickChoice(b.getAttribute('data-k'));
+    });
 
   }
   function isOpen() { return open; }
-  function state() { return { open: open, idx: idx, lines: lines.length, auto: auto, skip: sk }; }
+  function state() {
+    return {
+      open: open, idx: idx, lines: lines.length, auto: auto, skip: sk,
+      choice: choiceOn ? choiceOpts.map(function (o) { return { key: o.key, label: o.label }; }) : null,
+      picked: picked
+    };
+  }
+  function isChoosing() { return choiceOn; }
 
-  return { play: play, next: next, complete: complete, skipAll: skipAll, isOpen: isOpen, bind: bind, state: state, openLog: openLog, toggleAuto: toggleAuto, toggleSkip: toggleSkip };
+  return { play: play, next: next, complete: complete, skipAll: skipAll, isOpen: isOpen, bind: bind, state: state, openLog: openLog, toggleAuto: toggleAuto, toggleSkip: toggleSkip, choose: choose, isChoosing: isChoosing };
 })();
 
 </script>
@@ -2460,7 +2537,8 @@ var VN = (function () {
       gear: { beans: 0, machine: 0, decor: 0, grinder: 0 },
       rec: {}, serves: {}, unlocked: { base: { esp: 1 }, top: { none: 1, milk: 1 } },
       combo: 0, bestCombo: 0, served: 0, sCups: 0, retries: 0, ended: null, recXp: {},
-      sound: 1, vn: {}, vol: { bgm: 55, sfx: 70, vo: 90 }, started: Date.now()
+      sound: 1, vn: {}, vol: { bgm: 55, sfx: 70, vo: 90 }, started: Date.now(),
+      lastEvt: '', evtHist: [], evtWins: 0, evtLosses: 0, evtLast: null
     };
   }
   function migrate(o) {
@@ -2472,6 +2550,7 @@ var VN = (function () {
     if (!o.vol) o.vol = f.vol;
     if (!o.gear) o.gear = f.gear;
     if (!o.unlocked) o.unlocked = f.unlocked;
+    if (!Array.isArray(o.evtHist)) o.evtHist = [];
     o.v = 2;
     return o;
   }
@@ -2648,6 +2727,7 @@ var VN = (function () {
     cb.classList.toggle('t2', S.combo >= 2 && S.combo < BAL.comboFever);
     cb.classList.toggle('t3', S.combo >= BAL.comboFever);
     if (S.combo >= 2) $('comboN').textContent = S.combo;
+    paintEvtBadge();
   }
 
   function renderBoss() {
@@ -2928,9 +3008,24 @@ var VN = (function () {
   /* ══════════════════════════════════════════════
      하루 영업
      ══════════════════════════════════════════════ */
+  function condAllowed(cond, rec) {
+    if (!rec || !cond) return false;
+    if (cond === 'ice3') return rec.temp !== 'xice';
+    if (cond === 'plain') return rec.top !== 'none';
+    if (cond === 'microfoam' || cond === 'extrahot') return rec.temp === 'hot' && rec.seq.indexOf('milk') >= 0;
+    if (cond === 'ristretto' || cond === 'lungo') return rec.base === 'esp' || rec.base === 'dark';
+    return true;
+  }
+
   function makeCustomer(isBoss) {
     var pool = RECIPES.filter(function (r) { return !r.boss && recAvailable(r.id); });
     var rec = isBoss ? REC[bossRec()] : pick(pool);
+    /* 사건 조건 미션 — 오늘은 그 조건으로 주문하는 손님이 자주 들어온다 */
+    var wantCond = (!isBoss && D && D.mission && D.mission.kind === 'cond') ? D.mission.cond : '';
+    if (wantCond) {
+      var canPool = pool.filter(function (r) { return condAllowed(wantCond, r); });
+      if (canPool.length && !condAllowed(wantCond, rec)) rec = pick(canPool);
+    }
     var conds = [];
     if (rec.temp !== 'xice') conds.push('ice3');
     if (rec.top !== 'none') conds.push('plain');
@@ -2938,6 +3033,7 @@ var VN = (function () {
     else if (rec.base === 'esp' || rec.base === 'dark') { conds.push('ristretto'); conds.push('lungo'); }
     conds.push('perfect', 'quick');
     var cond = Math.random() < 0.4 ? pick(conds) : null;
+    if (wantCond && Math.random() < 0.72) cond = wantCond;
     var who = isBoss ? { id: chapter().boss, n: chapter().bn } :
       pick(WHO.filter(function (w) { return !D || w.id !== (D.lastWho || ''); }));
     if (D) D.lastWho = who.id;
@@ -2949,171 +3045,517 @@ var VN = (function () {
     };
   }
 
-  var DAILY_EVENTS = [
+  /* ══════════════════════════════════════════════════════════════
+     스토리형 일일 사건 — 도입 VN → 영업 중 미션 → 마감 후일담
+     · 클랜원이 아침에 찾아와 사건을 던지고, 플레이어 선택이 오늘의 미션과 보상을 바꾼다
+     · 영업 중에는 HUD 에 미션 달성도가 실시간으로 뜨고, 마감 때 후일담 VN + 보상
+     ══════════════════════════════════════════════════════════════ */
+  var EVT_STORY = [
     {
-      id: 'rain', title: '🌧️ 갑작스런 소나기',
-      desc: '창밖에 굵은 비가 쏟아져요! 비를 피해 들어온 손님들이 느긋하게 기다려 줄 것 같아요.',
+      id: 'bitter_shot', ic: '☕', who: 'ugeoji', kicker: '듀우쿠키의 항의', title: '샷이 너무 쓰다',
+      bg: 'bg_vn_morning',
+      lines: [
+        ['ari', '오늘도 영업 준비 끝…! 좋아, 문 열자!', 'laugh'],
+        ['narr', '영업 시작 전. 초인종이 짧게 세 번 울렸다.'],
+        ['ugeoji', '사장님. 어제 라떼, 샷이 너무 썼어요.', 'neutral'],
+        ['ari', '어, 어제요? 제가 뽑은 건데… 그렇게 썼나요?', 'panic'],
+        ['ugeoji', '제 입맛은 클랜에서 제일 까다로운 걸로 유명합니다. 오늘 다시 보여 주시죠.', 'neutral'],
+        ['ari', '(오늘은 무조건…!) 사장님, 어떻게 뽑을까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [
+          ['ugeoji', '리스트레토 20ml. 좋습니다. 대신 한 잔도 대충 뽑으면 의미 없어요.', 'smile'],
+          ['ari', '네! 오늘 리스트레토 주문, 두 잔 제대로 뽑아 볼게요!', 'laugh']
+        ],
+        b: [
+          ['ugeoji', '온도라… 우유가 문제였다는 거네요. 60도, 실키하게.', 'neutral'],
+          ['ari', '마이크로폼 두 잔…! 손 떨지 말자, 손 떨지 말자…', 'panic']
+        ]
+      },
       opts: [
-        { title: '☂️ 우산 대여 서비스 (-15◈)', sub: '오늘 팁 +30% · 별점 +0.15', cost: 15, eff: { stars: 0.15, tipMul: 1.3, patMul: 1.15, label: '☂️ 우산 서비스 · 팁+30%' } },
-        { title: '🎵 창밖 빗소리 감상 (무료)', sub: '아리 멘탈 +12 · 인내심 +15%', cost: 0, eff: { mental: 12, patMul: 1.15, label: '🌧️ 빗소리 · 인내심+15%' } }
-      ]
+        {
+          key: 'a', label: '리스트레토 20ml로 정면 승부', sub: '오늘 리스트레토 주문 2잔을 제대로 뽑기',
+          mission: { kind: 'cond', cond: 'ristretto', need: 2, short: '리스트레토' },
+          reward: { gold: 120, stars: 0.15, mental: 8 }, eff: { tipMul: 1.12, label: '☕ 리스트레토 승부' }
+        },
+        {
+          key: 'b', label: '스팀 온도로 승부', sub: '60°C 마이크로폼 2잔 완성',
+          mission: { kind: 'cond', cond: 'microfoam', need: 2, short: '마이크로폼' },
+          reward: { gold: 90, stars: 0.1, mental: 14 }, eff: { patMul: 1.12, label: '♨️ 스팀 온도 승부' }
+        }
+      ],
+      ep: {
+        win: [
+          ['ugeoji', '…이번엔 안 썼네요. 인정.', 'neutral'],
+          ['ari', '해냈어요…! 사장님, 해냈어요!', 'laugh'],
+          ['narr', '듀우쿠키가 고개를 끄덕이고, 계산대에 팁을 남겼다.']
+        ],
+        lose: [
+          ['ugeoji', '오늘은… 조금 아쉬웠어요.', 'sad'],
+          ['ari', '죄송해요… 내일은 꼭 다시 보여 드릴게요.', 'sad'],
+          ['narr', '계산대 위 팁통은 조용했다.']
+        ]
+      }
     },
     {
-      id: 'clan_buzz', title: '📺 클랜 톡방 입소문',
-      desc: '스쿼드 톡방에 아리카페가 소문났어요! 평소보다 손님 2명이 더 찾아옵니다.',
+      id: 'parrot_live', ic: '📺', who: 'parrot', kicker: '패럿의 먹방 라이브', title: '라이브 습격',
+      bg: 'bg_vn_rush',
+      lines: [
+        ['ari', '점심 전에 재료 정리부터… 응?', 'neutral'],
+        ['narr', '점심 직전. 카페 문이 벌컥 열렸다.'],
+        ['parrot', '사장님! 저 오늘 먹방 라이브 켰어요. 여기서 마실게요.', 'smile'],
+        ['ari', '여, 여기서요? 라이브로요…?', 'panic'],
+        ['parrot', '시청자들이 커피 나오는 순간을 봐야 해요. 연속으로 나와야 재밌잖아요.', 'neutral'],
+        ['ari', '연속으로… 아니면 S컵으로라도! 사장님, 어느 쪽으로 갈까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [
+          ['parrot', '좋아요, 채팅창에 "연속 간다" 떴어요!', 'smile'],
+          ['ari', '4연속…! 손이 기억하게 만들어야죠!', 'laugh']
+        ],
+        b: [
+          ['parrot', 'S컵이면 클립이 잘 나와요. 시청자들이 그거 좋아하거든요.', 'neutral'],
+          ['ari', 'S컵 두 잔, 완벽하게 뽑을게요!', 'neutral']
+        ]
+      },
       opts: [
-        { title: '🍪 서비스 쿠키 돌리기 (-20◈)', sub: '손님 +2명 · 팁 +40% · 인내심 +20%', cost: 20, eff: { addCust: 2, tipMul: 1.4, patMul: 1.2, label: '🍪 입소문+쿠키 · 팁+40%' } },
-        { title: '🔥 정면 승부! (무료)', sub: '손님 +2명 · 팁 +20%', cost: 0, eff: { addCust: 2, tipMul: 1.2, label: '📺 클랜 입소문 · 손님+2 팁+20%' } }
-      ]
+        {
+          key: 'a', label: '연속 콤보로 몰아치기', sub: '한 번에 4연속 서빙 (콤보 4)',
+          mission: { kind: 'combo', need: 4, short: '연속' },
+          reward: { gold: 140, stars: 0.2, mental: 6 }, eff: { tipMul: 1.15, label: '📺 연속 라이브' }
+        },
+        {
+          key: 'b', label: 'S컵 2잔으로 확실하게', sub: 'S등급 2잔',
+          mission: { kind: 's', need: 2, short: 'S컵' },
+          reward: { gold: 110, stars: 0.1, mental: 12 }, eff: { sBonus: 6, label: '📺 S컵 클립' }
+        }
+      ],
+      ep: {
+        win: [
+          ['parrot', '방금 그거 클립 떴어요. 조회수 장난 아닌데요?', 'smile'],
+          ['ari', '진짜요? 사장님, 우리 카페 유명해지는 거예요?', 'laugh']
+        ],
+        lose: [
+          ['parrot', '아… 라이브는 솔직해야 해서요. 오늘은 여기까지!', 'neutral'],
+          ['ari', '다음엔 꼭…! 라이브 다시 켜 주실 거죠?', 'sad']
+        ]
+      }
     },
     {
-      id: 'grinder', title: '⚡ 원두 그라인더 과열',
-      desc: '아침부터 그라인더가 뜨끈뜨끈해요. 잠깐 손보고 갈지 그냥 돌릴지 정해야 해요!',
+      id: 'cat_beans', ic: '🐱', who: 'cat', kicker: '맛장유의 특제 원두', title: '은닉 소동',
+      bg: 'bg_vn_morning',
+      lines: [
+        ['ari', '창고 정리, 창고 정리… 어? 맛장유, 등 뒤에 뭐 숨겼어요?', 'neutral'],
+        ['cat', '냐…', 'flat'],
+        ['narr', '고양이 발밑에서 반질반질한 원두 봉투가 굴러 나왔다.'],
+        ['ari', '이거… 어디서 난 거예요? 오늘 쓸 원두는 따로 있는데.', 'panic'],
+        ['ari', '달래서 물어볼까요, 아니면 바로 따져 물을까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [
+          ['cat', '냐앙~', 'cheer'],
+          ['ari', '(츄르 하나에 이렇게 솔직해지다니…) 좋아, 이 원두 오늘 써 볼게요!', 'laugh']
+        ],
+        b: [
+          ['cat', '냐…', 'sad'],
+          ['ari', '(으, 미안한데…) 원두는 출처를 알아야 손님께 드리죠. 오늘은 정석으로 갈게요!', 'neutral']
+        ]
+      },
       opts: [
-        { title: '🧊 급속 냉각 정비 (-20◈)', sub: '오늘 숙련 +3 · 팁 +15%', cost: 20, eff: { stat: { skill: 3 }, tipMul: 1.15, label: '🧊 냉각 정비 · 숙련+3' } },
-        { title: '💨 부채질로 대충 식히기 (무료)', sub: '아리 멘탈 -5 · 첫 손님 전까지 잠깐 휴식', cost: 0, eff: { mental: -5, patMul: 1.1, label: '⚡ 그라인더 과열 · 멘탈-5' } }
-      ]
+        {
+          key: 'a', label: '간식으로 달래서 묻기', sub: '탬핑·퍼징 등 바리스타 공정 3회',
+          mission: { kind: 'prep', need: 3, short: '공정' },
+          reward: { gold: 80, stars: 0.1, mental: 14 }, eff: { patMul: 1.12, label: '🐱 달래서 얻은 원두' }
+        },
+        {
+          key: 'b', label: '원두 출처 바로 따지기', sub: '완벽 추출 2잔',
+          mission: { kind: 'perfect', need: 2, short: '완벽' },
+          reward: { gold: 110, stars: 0.15, mental: 6 }, eff: { tipMul: 1.1, label: '🐱 정석 원두' }
+        }
+      ],
+      ep: {
+        win: [
+          ['cat', '냐앙!', 'cheer'],
+          ['ari', '맛장유 덕분에 오늘 커피가 살았어요. 고마워요.', 'laugh'],
+          ['narr', '고양이가 만족한 듯 카운터 위에서 몸을 말았다.']
+        ],
+        lose: [
+          ['cat', '냐…', 'flat'],
+          ['ari', '미안해요, 맛장유. 오늘은 내가 부족했어요.', 'sad']
+        ]
+      }
     },
     {
-      id: 'cat_bean', title: '🐱 맛장유 특제 원두 발견',
-      desc: '맛장유가 창고 구석에서 숨겨둔 고급 원두 봉투를 물고 왔어요!',
+      id: 'sinrin_audit', ic: '🕵️', who: 'sinrin', kicker: '마왕의 암행 점검', title: '불시 점검',
+      bg: 'bg_vn_stage',
+      lines: [
+        ['ari', '오후 손님 오기 전에 잔 정리하고…', 'neutral'],
+        ['narr', '오후. 예고도 없이 문이 열렸다.'],
+        ['sinrin', '점검 나왔습니다. 오늘 영업, 그대로 보겠습니다.', 'neutral'],
+        ['ari', '마, 마왕님이 왜 여기에…!', 'panic'],
+        ['sinrin', '노즐 퍼징, 잔 칠링. 손님 눈에 안 보인다고 안 하는 집이 많아요.', 'neutral'],
+        ['ari', '(오늘은 실수하면 안 돼…) 사장님, 어떻게 준비할까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [
+          ['sinrin', '…손이 깔끔하네요. 그런 건 보입니다.', 'smile'],
+          ['ari', '(칭찬…인가요?) 넵! 끝까지 챙길게요!', 'laugh']
+        ],
+        b: [
+          ['sinrin', '좋습니다. 화려함보다 실수 없는 쪽. 그게 오래 갑니다.', 'neutral'],
+          ['ari', '한 잔 한 잔, 실수 없이!', 'neutral']
+        ]
+      },
       opts: [
-        { title: '✨ 오늘의 스페셜 원두로 쓰기 (무료)', sub: '향 +3 · 오늘 팁 +25%', cost: 0, eff: { stat: { aroma: 3 }, tipMul: 1.25, label: '🐱 특제 원두 · 향+3 팁+25%' } },
-        { title: '💰 원두 소분 판매하기 (무료)', sub: '즉시 +35◈ 획득', cost: 0, eff: { gold: 35, label: '🐱 원두 판매 · +35◈' } }
-      ]
+        {
+          key: 'a', label: '퍼징·칠링부터 챙기기', sub: '바리스타 공정 2회 + C등급 0회',
+          mission: { kind: 'audit', need: 2, prepNeed: 2, short: '점검' },
+          reward: { gold: 100, stars: 0.25, mental: 6 }, eff: { patMul: 1.08, label: '🕵️ 깔끔한 매장' }
+        },
+        {
+          key: 'b', label: '실수 없이 정석 서빙', sub: 'C등급 0회로 3잔 서빙',
+          mission: { kind: 'clean', need: 3, short: '무실수' },
+          reward: { gold: 90, stars: 0.2, mental: 8 }, eff: { label: '🕵️ 정석 영업' }
+        }
+      ],
+      ep: {
+        win: [
+          ['sinrin', '합격입니다. …다음 점검 때도 이대로.', 'smile'],
+          ['ari', '통과했어요…! 사장님, 우리 통과했어요!', 'laugh'],
+          ['narr', '마왕이 점검표를 접어 주머니에 넣고 조용히 나갔다.']
+        ],
+        lose: [
+          ['sinrin', '오늘은 감점이 있었습니다. 이유는 본인이 더 잘 알겠죠.', 'neutral'],
+          ['ari', '…네. 어디서 놓쳤는지, 저도 알아요.', 'sad']
+        ]
+      }
     },
     {
-      id: 'group_order', title: '🏢 옆 건물 단체 회식',
-      desc: '옆 사무실 팀원들이 우르르 커피를 사러 온다고 연락이 왔어요!',
+      id: 'clan_dinner', ic: '🍻', who: 'jelly', kicker: '클랜 회식 단체 주문', title: '갑작스런 단체 주문',
+      bg: 'bg_vn_rush',
+      lines: [
+        ['ari', '오늘도 무사히 마감… 은 아직이고, 카톡이 왜 이렇게 와요?', 'neutral'],
+        ['narr', '해 질 무렵. 카톡이 요란하게 울렸다.'],
+        ['jelly', '사장님, 오늘 클랜 회식인데요. 여기서 커피 좀 해 주면 안 됨?', 'smile'],
+        ['ari', '회, 회식이요? 몇 분이나 오시는데요…?', 'panic'],
+        ['jelly', '큰형이 쏘는 거니까 넉넉하게. 건배사 전에 나와야 해요.', 'laugh'],
+        ['ari', '빠르게 몰아서! 아니면 여유 있게 끊어서! 어떻게 갈까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [
+          ['jelly', '오케이, 다들 들이닥친다!', 'laugh'],
+          ['ari', '네 잔! 한 번에 가 볼게요!', 'laugh']
+        ],
+        b: [
+          ['jelly', '그럼 한 잔씩 여유 있게. 건배사는 제가 길게 할게요.', 'smile'],
+          ['ari', '천천히, 정확하게! 알겠습니다!', 'neutral']
+        ]
+      },
       opts: [
-        { title: '🪑 단체석 풀오픈! (무료)', sub: '손님 +3명 · 오늘 팁 +35%', cost: 0, eff: { addCust: 3, tipMul: 1.35, label: '🏢 단체 주문 · 손님+3 팁+35%' } },
-        { title: '☕ 1인 1잔 정원제 (무료)', sub: '손님 수 유지 · 아리 멘탈 +8', cost: 0, eff: { mental: 8, label: '☕ 여유 영업 · 멘탈+8' } }
-      ]
+        {
+          key: 'a', label: '단체석 풀오픈', sub: '4잔 서빙 (놓침 1 이하)',
+          mission: { kind: 'served', need: 4, maxMiss: 1, short: '서빙' },
+          reward: { gold: 160, stars: 0.15, mental: 8 }, eff: { addCust: 1, tipMul: 1.2, label: '🍻 단체 주문' }
+        },
+        {
+          key: 'b', label: '1인 1잔 정원제', sub: '놓침 0으로 3잔 서빙',
+          mission: { kind: 'nomiss', need: 3, short: '무놓침' },
+          reward: { gold: 100, stars: 0.1, mental: 16 }, eff: { patMul: 1.2, label: '🍻 여유 영업' }
+        }
+      ],
+      ep: {
+        win: [
+          ['jelly', '야, 여기 커피 좋다. 다음 회식도 여기다.', 'laugh'],
+          ['ari', '다음에도…! 꼭 불러 주세요!', 'laugh']
+        ],
+        lose: [
+          ['jelly', '아이고, 우리가 너무 몰아갔나. 다음엔 미리 말할게요.', 'neutral'],
+          ['ari', '죄송해요… 다음엔 꼭 준비해 둘게요.', 'sad']
+        ]
+      }
     },
     {
-      id: 'sns_photo', title: '📸 SNS 인증샷 챌린지',
-      desc: '오늘 손님들이 예쁜 음료를 찍어 올리는 날이래요! S등급 한 잔이 큰 홍보가 됩니다.',
+      id: 'machine_trouble', ic: '⚡', who: 'ari', kicker: '머신 트러블', title: '제빙기·머신 소동',
+      bg: 'bg_vn_morning',
+      lines: [
+        ['ari', '머신 컨디션 좋고, 오늘도 문제없겠지…?', 'smile'],
+        ['narr', '영업 준비 중. 머신이 컥컥거리더니 물줄기가 끊겼다.'],
+        ['ari', '으아… 오늘 예약 손님도 있는데! 맛장유, 어쩌지?', 'panic'],
+        ['narr', '머신에서 마지막 물방울이 툭, 떨어졌다.'],
+        ['ari', '사장님, 정비 불러서 제대로 잡을까요? 아니면 지금 급한 대로 얼음으로 버틸까요?', 'neutral'],
+        ['ari', '(오늘 하루가 걸려 있어…)', 'neutral']
+      ],
+      byChoice: {
+        a: [
+          ['ari', '정비 기사님 금방 오신대요! 그동안 준비 단단히 해 둘게요!', 'laugh'],
+          ['cat', '냐!', 'cheer']
+        ],
+        b: [
+          ['ari', '얼음으로… 아이스만이라도! 해 볼게요!', 'panic'],
+          ['cat', '냐앙.', 'idle']
+        ]
+      },
       opts: [
-        { title: '🍓 데코 토핑 강화 (-15◈)', sub: '비주얼 +2 · S등급마다 +12◈ · 별점 +0.2', cost: 15, eff: { stat: { visual: 2 }, stars: 0.2, sBonus: 12, label: '📸 인증샷 · S등급+12◈' } },
-        { title: '🙂 평소처럼 정성껏 (무료)', sub: 'S등급마다 +6◈ · 무료', cost: 0, eff: { sBonus: 6, label: '📸 인증샷 · S등급+6◈' } }
-      ]
-    },
-    {
-      id: 'milk_late', title: '🚚 우유 배송 지연',
-      desc: '아침 우유 트럭이 교통체증으로 조금 늦는대요. 어떻게 대처할까요?',
-      opts: [
-        { title: '🛒 옆 마트 급히 공수 (-18◈)', sub: '정상 영업 + 아리 멘탈 +6 · 팁 +15%', cost: 18, eff: { mental: 6, tipMul: 1.15, label: '🛒 우유 공수 · 팁+15%' } },
-        { title: '🏷️ 블랙커피 데이 선언 (무료)', sub: '손님 인내심 +35% · 팁 -10%', cost: 0, eff: { patMul: 1.35, tipMul: 0.9, label: '🏷️ 블랙데이 · 인내심+35%' } }
-      ]
-    },
-    {
-      id: 'ari_live', title: '🎧 아리 즉흥 플레이리스트',
-      desc: '아리가 직접 만든 신나는 곡을 매장 스피커에 틀었어요! 작업 텐션이 올라갑니다.',
-      opts: [
-        { title: '🎶 볼륨 업! 텐션 모드 (무료)', sub: '아리 멘탈 +15 · 오늘 팁 +20%', cost: 0, eff: { mental: 15, tipMul: 1.2, label: '🎧 아리 BGM · 멘탈+15 팁+20%' } },
-        { title: '🎯 리듬에 맞춰 집중 (무료)', sub: '맛 +2 · S등급마다 +8◈', cost: 0, eff: { stat: { taste: 2 }, sBonus: 8, label: '🎯 리듬 집중 · 맛+2 S+8◈' } }
-      ]
-    },
-    {
-      id: 'critic', title: '🕵️ 미스터리 평론가 방문',
-      desc: '오늘 손님 중 한 명이 까다로운 미식 블로거라는 소문이 돌아요!',
-      opts: [
-        { title: '👑 정면 대접 선언 (무료)', sub: 'S등급마다 +15◈ · 별점 +0.25', cost: 0, eff: { stars: 0.25, sBonus: 15, label: '🕵️ 평론가 · S등급+15◈' } },
-        { title: '🍃 부담 없이 평소대로 (무료)', sub: '인내심 +20% · 멘탈 +5', cost: 0, eff: { patMul: 1.2, mental: 5, label: '🍃 평온 영업 · 인내심+20%' } }
-      ]
-    },
-    {
-      id: 'ice_boom', title: '🧊 제빙기 대풍년',
-      desc: '오늘따라 얼음이 맑고 단단하게 쏟아져 나와요! 시원한 음료가 잘 팔릴 날이에요.',
-      opts: [
-        { title: '🥤 아이스 메뉴 추천 (무료)', sub: '오늘 팁 +25%', cost: 0, eff: { tipMul: 1.25, label: '🧊 제빙기 대풍년 · 팁+25%' } },
-        { title: '🍧 얼음 빙수 보너스 (무료)', sub: '+20◈ 즉시 획득 · 아리 멘탈 +6', cost: 0, eff: { gold: 20, mental: 6, label: '🍧 빙수 보너스 · +20◈' } }
-      ]
-    },
-    {
-      id: 'regular_gift', title: '🎁 단골 감사 데이',
-      desc: '자주 들르던 클랜원들이 오픈 축하 작은 선물을 들고 찾아왔어요!',
-      opts: [
-        { title: '☕ 무료 시음 한 잔 대접 (무료)', sub: '별점 +0.2 · 아리 멘탈 +12', cost: 0, eff: { stars: 0.2, mental: 12, label: '🎁 단골 감사 · 별점+0.2' } },
-        { title: '🛍️ 아리카페 굿즈 판매 (무료)', sub: '+35◈ 즉시 획득 · 멘탈 -3', cost: 0, eff: { gold: 35, mental: -3, label: '🛍️ 굿즈 판매 · +35◈' } }
-      ]
-    },
-    {
-      id: 'deep_clean', title: '🧹 오픈 전 대청소',
-      desc: '아리가 일찍 나와서 매장 구석구석을 반짝반짝 닦았어요!',
-      opts: [
-        { title: '✨ 쾌적한 매장 자랑 (무료)', sub: '별점 +0.2 · 손님 인내심 +15%', cost: 0, eff: { stars: 0.2, patMul: 1.15, label: '✨ 반짝 매장 · 인내심+15%' } },
-        { title: '🪙 카운터 밑 동전 발견 (무료)', sub: '+28◈ 즉시 획득', cost: 0, eff: { gold: 28, label: '🪙 동전 발견 · +28◈' } }
-      ]
+        {
+          key: 'a', label: '정비 불러서 제대로 잡기', sub: '완벽 추출 2잔 · 놓침 0',
+          mission: { kind: 'repair', need: 2, short: '정비' },
+          reward: { gold: 150, stars: 0.2, mental: 6 }, eff: { tipMul: 1.1, label: '⚡ 긴급 정비' }
+        },
+        {
+          key: 'b', label: '얼음으로 급히 버티기', sub: '놓침 0으로 3잔 서빙',
+          mission: { kind: 'nomiss', need: 3, short: '무놓침' },
+          reward: { gold: 90, stars: 0.1, mental: 10 }, eff: { patMul: 1.15, label: '🧊 얼음 영업' }
+        }
+      ],
+      ep: {
+        win: [
+          ['ari', '머신도 살아났고, 손님도 안 놓쳤어요!', 'laugh'],
+          ['cat', '냐앙!', 'cheer']
+        ],
+        lose: [
+          ['ari', '중간에 손님이 나가셨어요… 제가 더 챙겼어야 했는데.', 'sad'],
+          ['cat', '냐…', 'flat']
+        ]
+      }
     }
   ];
+  var EVT_BY_ID = {};
+  EVT_STORY.forEach(function (e) { EVT_BY_ID[e.id] = e; });
+
+  function freshEvtStats() {
+    return { cond: {}, perfect: 0, s: 0, prep: 0, c: 0, served: 0, maxCombo: 0 };
+  }
 
   function pickDailyEvent() {
-    var pool = DAILY_EVENTS.filter(function (e) { return e.id !== (S.lastEvt || ''); });
-    var ev = pick(pool.length ? pool : DAILY_EVENTS);
+    var hist = (S.evtHist || []).slice();
+    var pool = EVT_STORY.filter(function (e) { return e.id !== (S.lastEvt || '') && hist.indexOf(e.id) < 0; });
+    if (!pool.length) pool = EVT_STORY.filter(function (e) { return e.id !== (S.lastEvt || ''); });
+    if (!pool.length) pool = EVT_STORY.slice();
+    var ev = pick(pool);
+    hist.push(ev.id);
+    S.evtHist = hist.slice(-2);           /* 바로 앞 두 사건은 다시 나오지 않는다 */
     S.lastEvt = ev.id;
     return ev;
+  }
+
+  /* 미션 진행도 — HUD·결산·후일담이 같은 계산을 본다 */
+  function evMissionInfo(m, st) {
+    st = st || freshEvtStats();
+    var misses = (D && D.misses) || 0;
+    var r = { cur: 0, need: Math.max(1, m.need || 1), text: '', ok: false };
+    switch (m.kind) {
+      case 'cond':
+        r.cur = st.cond[m.cond] || 0;
+        r.text = m.short + ' ' + r.cur + '/' + r.need;
+        break;
+      case 'perfect':
+        r.cur = st.perfect; r.text = '완벽 추출 ' + r.cur + '/' + r.need; break;
+      case 's':
+        r.cur = st.s; r.text = 'S컵 ' + r.cur + '/' + r.need; break;
+      case 'combo':
+        r.cur = st.maxCombo; r.text = '연속 ' + r.cur + '/' + r.need; break;
+      case 'prep':
+        r.cur = st.prep; r.text = '공정 ' + r.cur + '/' + r.need; break;
+      case 'clean':
+        r.cur = Math.min(st.served, r.need);
+        r.text = 'C 0회 · 서빙 ' + r.cur + '/' + r.need;
+        r.ok = st.c === 0 && st.served >= r.need;
+        break;
+      case 'audit':
+        r.need = Math.max(1, m.prepNeed || 1);
+        r.cur = Math.min(st.prep, r.need);
+        r.text = '퍼징·칠링 ' + r.cur + '/' + r.need + ' · 실수 ' + st.c;
+        r.ok = st.prep >= (m.prepNeed || 1) && st.c === 0 && st.served >= (m.need || 0);
+        break;
+      case 'served':
+        r.cur = Math.min(st.served, r.need);
+        r.text = '서빙 ' + r.cur + '/' + r.need + '잔';
+        r.ok = st.served >= r.need && misses <= (m.maxMiss || 0);
+        break;
+      case 'nomiss':
+        r.cur = Math.min(st.served, r.need);
+        r.text = '놓침 ' + misses + ' · 서빙 ' + r.cur + '/' + r.need;
+        r.ok = st.served >= r.need && misses === 0;
+        break;
+      case 'repair':
+        r.cur = Math.min(st.perfect, r.need);
+        r.text = '완벽 ' + r.cur + '/' + r.need + ' · 놓침 ' + misses;
+        r.ok = st.perfect >= r.need && misses === 0 && st.served >= r.need;
+        break;
+      default:
+        r.cur = st.served; r.text = '서빙 ' + r.cur + '/' + r.need;
+    }
+    if (m.kind === 'cond' || m.kind === 'perfect' || m.kind === 's' || m.kind === 'combo' || m.kind === 'prep') {
+      r.ok = r.cur >= r.need;
+    }
+    r.ratio = r.ok ? 1 : clamp(r.cur / r.need, 0, 0.99);
+    r.cur = Math.min(r.cur, r.need);        /* 달성 뒤에도 2/2 로 보이게 */
+    return r;
   }
 
   function paintEvtBadge() {
     var el = $('hudEvt');
     if (!el) return;
-    if (D && D.ev && D.ev.label) {
-      el.textContent = D.ev.label;
-      el.classList.add('on');
-    } else {
-      el.textContent = '';
-      el.classList.remove('on');
+    var m = D && D.mission;
+    var tx = $('evTx'), fill = $('evBarFill'), ic = $('evIc');
+    if (!m) {
+      el.classList.remove('on', 'done', 'bump');
+      if (tx) tx.textContent = '';
+      if (fill) fill.style.width = '0%';
+      return;
     }
+    var pr = evMissionInfo(m, D.evst || freshEvtStats());
+    el.classList.add('on');
+    el.classList.toggle('done', !!pr.ok);
+    if (ic) ic.textContent = m.ic || '🎯';
+    if (tx) tx.textContent = pr.ok ? '사건 해결! ' + pr.text : m.title + ' · ' + pr.text;
+    if (fill) fill.style.width = Math.round(pr.ratio * 100) + '%';
   }
 
-  function showDailyEvent() {
+  function checkEvtDone() {
+    if (!D || !D.mission) return;
+    var m = D.mission;
+    var pr = evMissionInfo(m, D.evst);
+    if (!pr.ok || m.done) return;
+    m.done = true;
+    SND.sfx('perfect'); SND.voice('perfect');
+    floaty('사건 해결!', 50, 27, 'perfect');
+    toast('사건 해결! ' + m.title + ' — 마감 때 보상이 와요');
+    var el = $('hudEvt');
+    if (el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    saveSoon();
+  }
+
+  function noteEvtServe(grade, cond, condOk, timing) {
+    if (!D || !D.mission) return;
+    var st = D.evst || (D.evst = freshEvtStats());
+    st.served += 1;
+    if (grade === 'S') st.s += 1;
+    if (grade === 'C') st.c += 1;
+    if (cond && condOk) st.cond[cond] = (st.cond[cond] || 0) + 1;
+    if (timing === 'perfect') st.perfect += 1;
+    st.maxCombo = Math.max(st.maxCombo, S.combo || 0);
+    paintEvtBadge();
+    checkEvtDone();
+  }
+  function noteEvtPrep() {
+    if (!D || !D.mission) return;
+    var st = D.evst || (D.evst = freshEvtStats());
+    st.prep += 1;
+    paintEvtBadge();
+    checkEvtDone();
+  }
+
+  function applyEventOption(ev, key, o) {
+    o = o || ev.opts.filter(function (x) { return x.key === key; })[0] || ev.opts[0];
+    if (!D) return null;
+    D.mission = {
+      id: ev.id, key: o.key, ic: ev.ic, who: ev.who, title: ev.title,
+      kind: o.mission.kind, cond: o.mission.cond, need: o.mission.need,
+      prepNeed: o.mission.prepNeed, maxMiss: o.mission.maxMiss, short: o.mission.short,
+      reward: o.reward || {}, label: o.label, done: false
+    };
+    var ef = o.eff || {};
+    D.ev = { tipMul: ef.tipMul || 1, patMul: ef.patMul || 1, sBonus: ef.sBonus || 0, label: ef.label || o.label };
+    if (ef.gold) S.gold += ef.gold;
+    if (ef.mental) S.mental = clamp(S.mental + ef.mental, 0, 100);
+    if (ef.stars) S.stars = clamp(+(S.stars + ef.stars).toFixed(2), 1, 5);
+    if (ef.stat) Object.keys(ef.stat).forEach(function (k) { S.stats[k] = (S.stats[k] || 0) + ef.stat[k]; });
+    if (ef.addCust) {
+      D.total += ef.addCust; D.left += ef.addCust;
+      for (var i = 0; i < ef.addCust && D.queue.length < 4; i++) D.queue.push(newCustomerFromPool(false));
+    }
+    if (ef.patMul && D.active) { D.active.pat *= ef.patMul; D.active.max *= ef.patMul; }
+    paintEvtBadge(); renderAll();
+    toast('오늘의 사건 · ' + o.label);
+    saveSoon();
+    return D.mission;
+  }
+
+  /* 영업 준비 단계 — 사건 도입 VN (선택지에서 미션이 갈린다) */
+  function startEventStory() {
     var ev = pickDailyEvent();
-    stopTick();
-    $('evKicker').textContent = S.day + '일차 · 오늘의 돌발이벤트';
-    $('evTitle').textContent = ev.title;
-    $('evDesc').textContent = ev.desc;
-    if ($('evAriLine')) $('evAriLine').textContent = pick([
-      '사장님! 오늘 매장 분위기가 심상치 않아요. 어떻게 할까요?',
-      '사장님, 오픈 전에 이런 일이 생겼어요! 정해주세요!',
-      '오, 오늘 재밌는 날이 될 것 같아요! 골라봐요~'
-    ]);
-    SND.voice('day');
-    var box = $('evOpts');
-    box.innerHTML = '';
-    ev.opts.forEach(function (o) {
-      var b = document.createElement('button');
-      b.className = 'evt-opt';
-      var lack = o.cost && S.gold < o.cost;
-      if (lack) b.disabled = true;
-      b.innerHTML = '<b>' + o.title + (lack ? ' (골드 부족)' : '') + '</b><span>' + o.sub + '</span>';
-      b.onclick = function () {
-        if (o.cost && S.gold < o.cost) return;
-        if (o.cost) S.gold -= o.cost;
-        var ef = o.eff || {};
-        if (ef.gold) S.gold += ef.gold;
-        if (ef.mental) S.mental = clamp(S.mental + ef.mental, 0, 100);
-        if (ef.stars) S.stars = clamp(+(S.stars + ef.stars).toFixed(2), 1, 5);
-        if (ef.stat) {
-          Object.keys(ef.stat).forEach(function (k) { S.stats[k] = (S.stats[k] || 0) + ef.stat[k]; });
-        }
-        if (ef.addCust) {
-          D.total += ef.addCust; D.left += ef.addCust;
-          for (var i = 0; i < ef.addCust && D.queue.length < 4; i++) D.queue.push(newCustomerFromPool(false));
-        }
-        D.ev = { tipMul: ef.tipMul || 1, patMul: ef.patMul || 1, sBonus: ef.sBonus || 0, label: ef.label || ev.title };
-        if (ef.patMul && D.active) { D.active.pat *= ef.patMul; D.active.max *= ef.patMul; }
-        SND.sfx(o.cost || ef.gold ? 'coin' : 'pop');
-        close('ovEvt');
-        paintEvtBadge();
+    var sc = {
+      chap: 'EVENT · ' + ev.kicker,
+      bg: ev.bg,
+      lines: ev.lines.concat([['choice', ev.opts.map(function (o) { return { key: o.key, label: o.label, sub: o.sub }; })]]),
+      byChoice: ev.byChoice
+    };
+    if (D) { D.mission = null; D.ev = null; D.evt = ev.id; }
+    paintEvtBadge();
+    VN.play(sc, function () {
+      if (!D) return;
+      paintEvtBadge(); renderAll();
+      startTick();
+      saveSoon();
+    }, {
+      track: 'story',
+      onChoice: function (key) {
+        var o = ev.opts.filter(function (x) { return x.key === key; })[0];
+        if (o) applyEventOption(ev, key, o);
         renderAll();
-        startTick();
-        toast(D.ev.label);
-        saveSoon();
-      };
-      box.appendChild(b);
+      }
     });
-    open('ovEvt');
+  }
+
+  function showDailyEvent() { startEventStory(); }
+
+  /* 마감 — 사건 성공/미달성 결산 + 후일담 */
+  function resolveEvtMission() {
+    var m = D && D.mission;
+    if (!m) return null;
+    var pr = evMissionInfo(m, D.evst || freshEvtStats());
+    var res = {
+      id: m.id, key: m.key, ic: m.ic, who: m.who, title: m.title, label: m.label,
+      ok: !!pr.ok, text: pr.text, reward: m.reward || {}
+    };
+    if (res.ok) {
+      var r = res.reward;
+      if (r.gold) S.gold += r.gold;
+      if (r.stars) S.stars = clamp(+(S.stars + r.stars).toFixed(2), 1, 5);
+      if (r.mental) S.mental = clamp(S.mental + r.mental, 0, 100);
+      S.evtWins = (S.evtWins || 0) + 1;
+    } else {
+      S.evtLosses = (S.evtLosses || 0) + 1;
+    }
+    S.evtLast = { id: m.id, ok: res.ok, day: S.day, txt: pr.text };
+    return res;
+  }
+
+  function evEpilogue(res) {
+    var ev = EVT_BY_ID[res.id];
+    if (!ev) return null;
+    return {
+      chap: '후일담 · ' + ev.kicker,
+      bg: res.ok ? 'bg_vn_night' : 'bg_vn_closed',
+      lines: (res.ok ? ev.ep.win : ev.ep.lose).slice()
+    };
+  }
+
+  function evtRewardText(res) {
+    if (!res.ok) return '미달성 · 보상 없음 (다음엔 꼭!)';
+    var r = res.reward, out = [];
+    if (r.gold) out.push('+' + r.gold + '◈');
+    if (r.mental) out.push('멘탈 +' + r.mental);
+    if (r.stars) out.push('평판 +' + r.stars);
+    return out.length ? out.join(' · ') : '보상 없음';
+  }
+
+  function paintDayEvt(res) {
+    var box = $('dEvt');
+    if (!box) return;
+    if (!res) { box.className = 'd-evt hide'; box.innerHTML = ''; return; }
+    box.className = 'd-evt ' + (res.ok ? 'win' : 'lose');
+    box.innerHTML =
+      '<div class="k">' + (res.ok ? '사건 해결' : '사건 미달성') + ' · ' + (res.ic || '🎯') + ' ' + escHtml(res.title) + '</div>' +
+      '<div class="t">' + escHtml(res.label) + '</div>' +
+      '<div class="p">' + escHtml(res.text) + '</div>' +
+      '<div class="r">' + escHtml(evtRewardText(res)) + '</div>';
+  }
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
   }
 
   function startDay(silent) {
@@ -3127,10 +3569,10 @@ var VN = (function () {
       grades: { S: 0, A: 0, B: 0, C: 0 }, misses: 0, rush: rush,
       queue: [], active: null, lastWho: '', spawnT: 0, nextSpawn: 2600,
       catNext: Date.now() + 11000 + rnd(0, 5000), catBlock: null, discount: 0, feverCount: 0,
-      ev: null
+      ev: null, evt: '', mission: null, evst: freshEvtStats()
     };
     CUR = null;
-    close('ovDay'); close('ovBoss'); close('ovEvt'); close('sheetResearch'); close('sheetGear');
+    close('ovDay'); close('ovBoss'); close('sheetResearch'); close('sheetGear');
     S.combo = 0;
     D.queue.push(newCustomerFromPool(false));
     D.queue.push(newCustomerFromPool(false));
@@ -3172,7 +3614,7 @@ var VN = (function () {
   }
 
   function tick() {
-    if (!D || isOn('ovPause') || isOn('ovDay') || isOn('ovEvt') || VN.isOpen() || (SD && SD.on)) return;
+    if (!D || isOn('ovPause') || isOn('ovDay') || VN.isOpen() || (SD && SD.on)) return;
     var dt = 0.12;
     D.clock += 0.55;
     $('hudClock').textContent = clockText(D.clock);
@@ -3465,6 +3907,8 @@ var VN = (function () {
       ariSay(pick(grade === 'C' ? ARI.c : ARI.a), grade === 'C' ? 'panic' : 'smile');
     }
     S.stars = clamp(((S.stars || 4.2) * 18 + (grade === 'S' ? 5 : grade === 'A' ? 4 : grade === 'B' ? 3 : 2)) / 19, 1, 5);
+    /* 오늘의 사건 — 서빙 한 잔이 미션 달성도에 쌓인다 */
+    noteEvtServe(grade, g.cond, condOk, CUR.timing);
     /* 숙련도 — 잘 만든 잔이 레시피를 키운다 (피버엔 2배) */
     if (grade === 'S' || grade === 'A') {
       var gain = (grade === 'S' ? 2 : 1) * (feverOn() ? 2 : 1);
@@ -3551,8 +3995,25 @@ var VN = (function () {
     D.active = null;
     var c = chapter(), passes = needMet();
     renderHUD(); renderGuest(); renderQueue(); renderCraft();
+    /* 오늘의 사건 — 성공/미달성 판정과 보상은 결산 화면보다 먼저 확정한다 */
+    var evRes = resolveEvtMission();
     var bonus = 30 + S.day * 3;
     S.gold += bonus;
+    S.mental = clamp(S.mental + 8, 0, 100);
+    paintDayCard(evRes, bonus, passes, c);
+    save();
+    renderBoss();
+    if (evRes) {
+      var ep = evEpilogue(evRes);
+      if (ep) {
+        VN.play(ep, function () { openDayCard(); }, { track: 'story' });
+        return;
+      }
+    }
+    openDayCard();
+  }
+
+  function paintDayCard(evRes, bonus, passes, c) {
     $('dKicker').textContent = S.day + '일차 마감 · ' + (S.ch + 1) + '장';
     $('dTitle').textContent = S.day >= 14 ? '2주가 끝났습니다' : '오늘의 결산';
     $('dStats').innerHTML =
@@ -3561,15 +4022,16 @@ var VN = (function () {
       '<div class="statbox"><span>S · A</span><b>' + D.grades.S + ' · ' + D.grades.A + '</b></div>' +
       '<div class="statbox"><span>최고 콤보</span><b>' + (S.bestCombo || 0) + '</b><small>피버 ' + (D.feverCount || 0) + '회</small></div>' +
       '<div class="statbox"><span>마감 팁</span><b>+' + fmt(bonus) + ' ◈</b></div>';
+    paintDayEvt(evRes);
     $('dNeed').innerHTML = needRows(c);
     var mi = missingIng();
     $('dLine').textContent = passes ? '아리: "지금이면… 자신 있어요."'
       : mi.length ? '아리: "재료가 아직… ' + mi.join(' · ') + ' 없어요."'
         : (S.day >= 14 ? '아리: "2주가… 오늘로 끝이에요."' : pick(ARI.day));
     $('dNext').textContent = (S.day >= 14) ? '보스 시식' : '다음 날 ☀';
-    S.mental = clamp(S.mental + 8, 0, 100);
-    save();
-    renderBoss();
+  }
+
+  function openDayCard() {
     open('ovDay');
     SND.bgm('story');
     SND.voice('day');
@@ -3975,6 +4437,7 @@ var VN = (function () {
       ariSay(m === 'steam' ? '치익~ 노즐 깔끔해요!' : m === 'blend' ? '잔이 시원해졌어요!' : '사장님 탬핑 각도 완벽한데요?', 'laugh');
       floaty('+2◈', 50, 34, 'gold');
       toast(pi.msg);
+      noteEvtPrep();
       renderCraft(); renderHUD();
     });
     var ariCheerCd = 0;
@@ -4119,7 +4582,60 @@ var VN = (function () {
         if (SD.cup && SD.cup.running) { SD.cup.pos = (SD.cup.zone[0] + SD.cup.zone[1]) / 2; stopExtract(); }
       }
     },
-    vn: { play: function (id, cb) { return VN.play(id, cb, { track: 'story' }); }, next: function () { VN.next(); }, skipAll: function () { VN.skipAll(); }, isOpen: function () { return VN.isOpen(); }, state: function () { return VN.state(); } },
+    vn: { play: function (id, cb) { return VN.play(id, cb, { track: 'story' }); }, next: function () { VN.next(); }, skipAll: function () { VN.skipAll(); }, isOpen: function () { return VN.isOpen(); }, state: function () { return VN.state(); }, choose: function (k) { return VN.choose(k); } },
+    evt: {
+      list: function () {
+        return EVT_STORY.map(function (e) {
+          return {
+            id: e.id, title: e.title, who: e.who, lines: e.lines.length,
+            opts: e.opts.map(function (o) { return { key: o.key, label: o.label, kind: o.mission.kind, need: o.mission.need, cond: o.mission.cond || '' }; }),
+            ep: !!e.ep
+          };
+        });
+      },
+      current: function () {
+        var m = D && D.mission;
+        if (!m) return null;
+        var pr = evMissionInfo(m, D.evst || freshEvtStats());
+        return {
+          id: m.id, key: m.key, kind: m.kind, done: !!pr.ok, text: pr.text, cur: pr.cur, need: pr.need,
+          hud: $('evTx') ? $('evTx').textContent : '', hudOn: $('hudEvt') ? $('hudEvt').classList.contains('on') : false,
+          hudDone: $('hudEvt') ? $('hudEvt').classList.contains('done') : false
+        };
+      },
+      pick: function (k) { return VN.choose(k); },
+      /* 시험용: VN 없이 사건 미션만 걸고 시작 */
+      arm: function (id, key) {
+        var ev = EVT_BY_ID[id] || EVT_STORY[0];
+        if (!D) startDay(true);
+        D.mission = null; D.ev = null;
+        var o = ev.opts.filter(function (x) { return x.key === key; })[0] || ev.opts[0];
+        applyEventOption(ev, o.key, o);
+        renderAll(); paintEvtBadge();
+        return { id: ev.id, key: o.key, kind: o.mission.kind };
+      },
+      /* 시험용: 오늘 사건 도입 VN 재생(랜덤 대신 지정 사건) */
+      play: function (id) {
+        var ev = EVT_BY_ID[id] || pickDailyEvent();
+        if (!D) startDay(true);
+        D.mission = null; D.ev = null; D.evt = ev.id;
+        paintEvtBadge();
+        VN.play({
+          chap: 'EVENT · ' + ev.kicker, bg: ev.bg,
+          lines: ev.lines.concat([['choice', ev.opts.map(function (o) { return { key: o.key, label: o.label, sub: o.sub }; })]]),
+          byChoice: ev.byChoice
+        }, function () { if (D) { paintEvtBadge(); renderAll(); startTick(); } }, {
+          track: 'story',
+          onChoice: function (k) {
+            var o = ev.opts.filter(function (x) { return x.key === k; })[0];
+            if (o) applyEventOption(ev, k, o);
+            renderAll();
+          }
+        });
+        return ev.id;
+      },
+      lastResult: function () { return (D && D.mission) ? null : (S.evtLast || null); }
+    },
     audio: { track: function () { return SND.track(); }, voice: function (k) { return SND.voice(k); }, lastVoice: function () { return SND.lastVoice(); }, voCount: function () { return SND.voCount(); }, lastState: function () { return SND.lastState(); }, muted: function () { return SND.isMuted(); }, vol: function () { return SND.getVol(); }, setMute: function (m) { SND.setMute(m); saveVol(); syncSndUI(); }, sfx: function (k) { SND.sfx(k); } },
     save: save, load: loadSave, clearSave: function () { try { localStorage.removeItem(SAVE); localStorage.removeItem(BAK); } catch (e) { } }
   };
