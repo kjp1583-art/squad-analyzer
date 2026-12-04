@@ -11718,7 +11718,7 @@ def _build_brief_clip_plan(ctx):
     return [i for _p, i in head] + tail, " · ".join(why)
 
 def _brief_play_clip_plan(seq):
-    """클립은 MCI 로, 동적 문장은 뉴럴 TTS 로 순서대로 재생. 하나라도 재생했으면 True.
+    """[v84.07] 선택한 보이스 팩(기본·아리·Heeッ) 클립만 MCI로 재생 — 뒷부분 일반 Edge-TTS는 섞이지 않게 생략.
        (호출은 브리핑 작업 스레드 — 재생이 끝날 때까지 그 스레드가 기다린다)"""
     played = False
     for item in (seq or []):
@@ -11726,10 +11726,8 @@ def _brief_play_clip_plan(seq):
             if item[0] == "clip":
                 p = _brief_clip_file(item[1])
                 if p and _brief_mci_play(p): played = True
-            else:
-                if _speak_neural_tts(item[1]): played = True
         except Exception as e:
-            print(f"[brief] 아리 음성 한 줄 생략({type(e).__name__}): {item}", flush=True)
+            print(f"[brief] 보이스 클립 한 줄 생략({type(e).__name__}): {item}", flush=True)
     return played
 
 def _brief_game_key(game_id, blue, red, game_seq=0):
@@ -16697,16 +16695,15 @@ class ClanSettingsWindow(tk.Toplevel):
         if _is_owner:
             opt_vc = tk.Frame(body_frame, bg=theme.BG); opt_vc.pack(fill="x", pady=10)
             rb_f = tk.Frame(opt_vc, bg=theme.BG); rb_f.pack(side="right", padx=(8, 6))
-            for _lbl, _val in (("아리", "ari"), ("기본(AI)", "tts"), ("피클", "pickle"), ("성우 더빙판", "dub")):
+            for _lbl, _val in (("보이스 팩 따름", "ari"), ("기본(하윤)", "default"), ("Heeッ", "hee"), ("기본(AI)", "tts"), ("피클", "pickle")):
                 tk.Radiobutton(rb_f, text=_lbl, variable=self.var_voice, value=_val,
                                bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
                                activebackground=theme.BG, activeforeground=theme.TEXT,
                                font=UF(10)).pack(anchor="w")
             txt_vc = tk.Frame(opt_vc, bg=theme.BG); txt_vc.pack(side="left", fill="both", expand=True)
             tk.Label(txt_vc, text="스펠 타이머 음성", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '아리'는 아리 보이스(voice_ari 폴더, 인게임 브리핑과 같은 목소리), "
-                                 "'피클'은 피클 보이스팩(voice_pickle), '성우 더빙판'은 성우 녹음(voice_dub)을 씁니다. "
-                                 "고른 팩 파일이 없으면 자동으로 기본 음성으로 대체됩니다. (저장 즉시 적용)",
+            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '보이스 팩 따름'은 위 보이스 팩(기본·아리·Heeッ)과 같은 목소리를 쓰고, "
+                                 "필요하면 기본(하윤)·Heeッ·피클(voice_pickle)·기본(AI)을 따로 지정할 수 있습니다. (저장 즉시 적용)",
                      bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
         # 🎯 [v82.37] 대기실 모스트 표시 기본값 — 켜면 '현재포지션', 끄면 '전체라인'으로 시작
