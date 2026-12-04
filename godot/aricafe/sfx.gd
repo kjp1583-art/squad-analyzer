@@ -121,6 +121,55 @@ func play(kind: String, extra := 0) -> void:
 	p.stream = cache[key]
 	p.play()
 
+var hiss_p: AudioStreamPlayer
+var hiss_on := false
+
+# 이어지는 스팀 소리: 끊김 없이 반복되는 부드러운 잡음. 켤 때 살짝 키우고 끌 때 살짝 줄여서 딸깍 소리가 안 나게 한다
+func hiss(on: bool) -> void:
+	if hiss_p == null:
+		hiss_p = AudioStreamPlayer.new()
+		add_child(hiss_p)
+		var n := RATE  # 1초짜리 반복
+		var bytes := PackedByteArray()
+		bytes.resize(n * 2)
+		var lp := 0.0
+		var lp2 := 0.0
+		var raw := PackedFloat32Array()
+		raw.resize(n)
+		for i in n:
+			lp += (randf_range(-1.0, 1.0) - lp) * 0.55
+			lp2 += (lp - lp2) * 0.5
+			raw[i] = lp - lp2 * 0.6
+		var fade := 600  # 반복 이음새를 섞어서 매끄럽게
+		for i in fade:
+			var k := float(i) / fade
+			raw[i] = raw[i] * k + raw[n - fade + i] * (1.0 - k)
+		for i in n - fade:
+			bytes.encode_s16(i * 2, int(clampf(raw[i] * 0.35, -1.0, 1.0) * 32767.0))
+		bytes.resize((n - fade) * 2)
+		var w := AudioStreamWAV.new()
+		w.format = AudioStreamWAV.FORMAT_16_BITS
+		w.mix_rate = RATE
+		w.data = bytes
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = n - fade
+		hiss_p.stream = w
+		hiss_p.volume_db = -60.0
+	on = on and not muted
+	if on == hiss_on:
+		if on and hiss_p.volume_db < -6.0:
+			hiss_p.volume_db = minf(-6.0, hiss_p.volume_db + 4.0)
+		elif not on and hiss_p.playing:
+			hiss_p.volume_db -= 6.0
+			if hiss_p.volume_db < -50.0:
+				hiss_p.stop()
+		return
+	hiss_on = on
+	if on:
+		hiss_p.volume_db = -36.0
+		if not hiss_p.playing:
+			hiss_p.play()
+
 func voice(key: String) -> void:
 	if muted:
 		return

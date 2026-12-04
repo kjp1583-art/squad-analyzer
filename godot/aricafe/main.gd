@@ -92,6 +92,10 @@ func pick(a: Array):
 # ════════════════════════════════════════════════
 func _ready() -> void:
 	rng.randomize()
+	# 버튼이 키보드 포커스를 잡으면 스페이스가 그 버튼을 계속 눌러 버린다 → 포커스를 아예 안 받게
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n is BaseButton:
+			(n as BaseButton).focus_mode = Control.FOCUS_NONE)
 	font_b = load("res://assets/font/Pretendard-Bold.subset.woff2")
 	font_m = load("res://assets/font/Pretendard-Medium.subset.woff2")
 	snd = SfxScript.new()
@@ -707,6 +711,8 @@ func _process(delta: float) -> void:
 			_sd_resolve()
 	if cur != null and cur.running:
 		_step(delta)
+	# 우유 스팀: 누르는 동안만 부드러운 "쉬익" 한 줄기(예전엔 짧은 잡음을 무작위로 끊어 틀어서 탁탁 소리가 났다)
+	snd.hiss(cur != null and cur.running and cur.holding and _craft_mode(cur) == "steam")
 	if cur != null and cur.hide_at > 0 and not cur.get("hidden", false) and now() >= cur.hide_at and cur.step < cur.need.size():
 		cur.hidden = true
 		_render_guest()
@@ -852,8 +858,6 @@ func _hold_start() -> void:
 		return
 	cur.holding = true
 	snd.play("tick")
-	if _craft_mode(cur) == "steam":
-		snd.play("steam")
 	_render_craft()
 
 func _hold_end() -> void:
@@ -863,8 +867,12 @@ func _hold_end() -> void:
 	cur.coast = 0.15
 	_render_craft()
 
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.keycode == KEY_SPACE and not e.echo:
+func _input(e: InputEvent) -> void:
+	# 스페이스 = 꾹 누르기 전용. 화면 버튼보다 먼저 받아서 삼킨다(키 반복 포함).
+	if e is InputEventKey and e.keycode == KEY_SPACE:
+		get_viewport().set_input_as_handled()
+		if e.echo:
+			return
 		if e.pressed:
 			_hold_start()
 		else:
@@ -875,8 +883,6 @@ func _step(delta: float) -> void:
 	var rate := _heat_rate()
 	if cur.holding:
 		cur.pos += rate * dt
-		if _craft_mode(cur) == "steam" and rng.randf() < dt * 3.0:
-			snd.play("steam")
 	elif cur.coast > 0:
 		var d := minf(cur.coast, dt)
 		cur.pos += rate * d * (cur.coast / 0.15) * 0.6
