@@ -1525,7 +1525,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 /* 🔗 [2026-12-04 사장님 「기존버전 클랜원한테 공유할 링크하나 열어줘」] 공유 링크(?k=…)로 들어온 사람은 게임만 열린다.
    관리자 권한(sqadmin)은 주지 않는다. 저장소가 공개라 원문 키는 두지 않고 해시만 비교한다. 한 번 들어오면 이 브라우저에 기억(aricafe_k).
    링크를 막으려면 ARICA_SHARE 를 비우면 된다(기억된 키도 같이 무효). */
-var ARICA_SHARE=['15gpd3r1wbq'];
+var ARICA_SHARE=[];   // 2026-12-05 사장님 「지금 아리카페 비공개로 돌려」 — 공유 링크 차단(기억된 키도 무효)
 function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
   h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
   return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
