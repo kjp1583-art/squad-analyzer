@@ -8292,7 +8292,7 @@ function loadNewsIssue(to){   // 지난 호 — data/weekly_archive/{to}.json (�
    게임이 늘면 MG_CATALOG 에 한 줄 추가하면 카드·필터·소식이 같이 생긴다. 소식은 data/patch_notes.json 에서 게임별로 가려 낸다(isSvPatch · 생존게임 키워드). */
 const MG_CATALOG=[
   {id:'ac', name:'두근두근! 아리의 카페 챌린지', ic:'☕', genre:'경영', url:'aricafe.html', img:'img/aricafe_promo.webp', pos:'center 42%', adminOnly:true,
-   hook:'까다로운 클랜원 보스의 입맛을 2주 안에 사로잡아라 — 비주얼노벨 스토리와 타이쿤이 번갈아! 재료 콤보·타이밍 제조, 맛장유 돌발, 3잔 시음 쇼다운까지.',
+   hook:'까다로운 클랜원 보스의 입맛을 2주 안에 사로잡아라 — 비주얼노벨 스토리와 타이쿤이 번갈아! 불 세기를 골라 꾹 눌러 추출·스팀하고 딱 맞을 때 손 떼기, 주문 기억하기, 맛장유 돌발, 3잔 시음 쇼다운까지.',
    tags:['경영','타이쿤','비주얼노벨','보스 4명','14일 챌린지'], time:'한 장 약 15~20분 · 4장', play:'PC · 폰 웹', login:'로그인 없이 바로 플레이',
    isMine:n=>/아리네 커피숍|아리의 카페 챌린지/.test(String((n&&n.title)||'')+' '+String((n&&n.how)||''))},
   {id:'sv', name:'흐접새우 서바이벌', ic:'🦐', genre:'액션', url:'survivors.html', img:'img/survivors_key.webp', pos:'center 22%',
@@ -16958,7 +16958,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612041730";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612042300";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

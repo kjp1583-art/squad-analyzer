@@ -41,7 +41,7 @@ def serve():
     handler = functools.partial(Quiet, directory=ROOT)
     httpd = socketserver.TCPServer(('127.0.0.1', 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    return httpd, 'http://127.0.0.1:%d/aricafe.html?admin=1' % httpd.server_address[1]
+    return httpd, 'http://127.0.0.1:%d/aricafe.html' % httpd.server_address[1]
 
 
 async def start(pg, url):
@@ -49,6 +49,7 @@ async def start(pg, url):
     pg.on('pageerror', lambda e: bad.append('pageerror: ' + str(e)))
     pg.on('console', lambda m: bad.append('console: ' + m.text) if m.type == 'error' else None)
     pg.on('response', lambda r: bad.append('HTTP %d %s' % (r.status, r.url)) if r.status >= 400 else None)
+    await pg.add_init_script("localStorage.setItem('sqadmin','1')")   # 사장님 판정 = 관리자 모드(주소 우회는 없앴다)
     await pg.goto(url)
     await pg.wait_for_timeout(500)
     return bad
@@ -122,11 +123,11 @@ async def main():
         bad = await start(pg, URL)
         t = await pg.evaluate("()=>({title:document.title,brand:document.getElementById('brandLong').textContent,gate:document.getElementById('gateTitle').textContent,h1:document.querySelector('.tct').textContent.replace(/\\s+/g,' ').trim(),booted:!!window.ARICA,locked:document.documentElement.classList.contains('locked')})")
         check('A 부팅 · GAME_TITLE 표기(타이틀/헤더/게이트)', TITLE in t['title'] and TITLE in t['brand'] and TITLE in t['gate'] and '아리의' in t['h1'] and t['booted'] and not t['locked'], t)
-        check('A 비공개 게이트 · ?admin=1 로만 부팅', await pg.evaluate("()=>ARICA.state!==null"))
+        check('A 비공개 게이트 · 관리자 모드(sqadmin)면 부팅', await pg.evaluate("()=>ARICA.state!==null"))
         pg0 = await br.new_page(viewport={'width': 390, 'height': 844})
-        await pg0.goto(URL.replace('?admin=1', '')); await pg0.wait_for_timeout(350)
+        await pg0.goto(URL + '?admin=1&preview&test'); await pg0.wait_for_timeout(350)
         lock = await pg0.evaluate("()=>({gate:getComputedStyle(document.getElementById('gate')).display,appH:Math.round(document.getElementById('app').getBoundingClientRect().height),locked:document.documentElement.classList.contains('locked'),booted:!!window.ARICA,txt:document.getElementById('gateTitle').textContent})")
-        check('A 일반 주소 → 준비 중 화면만 · 게임 부팅 없음', lock['locked'] and lock['gate'] == 'flex' and lock['appH'] == 0 and not lock['booted'] and TITLE in lock['txt'], lock)
+        check('A 일반 주소(?admin=1·?preview 붙여도) → 준비 중 화면만 · 게임 부팅 없음', lock['locked'] and lock['gate'] == 'flex' and lock['appH'] == 0 and not lock['booted'] and TITLE in lock['txt'], lock)
         await pg0.close()
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True)
@@ -267,6 +268,7 @@ async def main():
         kinds = sorted({o['kind'] for e in evs for o in e['opts']})
         check('K 사건마다 다른 미션 종류(조건·S컵·콤보·공정·무실수·서빙)', len(kinds) >= 6, kinds)
         picks = []
+        await pg.evaluate("()=>ARICA.setDay(2)")   # 1장 1일차는 사건 없이 바로 영업(튜토리얼)
         for _ in range(4):
             await pg.evaluate("()=>ARICA.startDay()"); await pg.wait_for_timeout(140)
             for _ in range(30):
@@ -359,7 +361,7 @@ async def main():
             await pg.screenshot(path=os.path.join(SHOTS, '06_showdown.png'))
         for i in range(3):
             await pg.evaluate("()=>ARICA.showdown.finishCupS()")
-            await pg.wait_for_timeout(1000)
+            await pg.wait_for_timeout(1300)   # 잔 사이 연출(0.26+0.76초)이 끝나 다음 잔이 나온 뒤에
         for _ in range(30):
             if await pg.evaluate("()=>document.getElementById('sdResult').classList.contains('on')"):
                 break

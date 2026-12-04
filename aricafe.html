@@ -648,6 +648,21 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 @keyframes sbNow{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 .sb .x{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900;color:#E4697A;opacity:0;background:#FDEEF1;border-radius:7px}
 .sb.bad .x{opacity:1}
+.bar{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.bar::before{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--fill,0%);background:linear-gradient(90deg,rgba(138,90,43,.10),rgba(138,90,43,.28));pointer-events:none;z-index:0}
+.bar .zone,.bar .needle,.bar .tip{z-index:1}
+.bar.hold{box-shadow:0 0 0 2px rgba(232,161,58,.55), inset 0 0 14px rgba(232,120,40,.25)}
+.bar.hold .needle{box-shadow:0 0 14px rgba(232,120,40,.9)}
+.heat{display:inline-flex;gap:3px;margin:0 6px;flex:none}
+.heatbtn{border:1px solid #E4D6BB;background:#FFF9EC;color:#8A7860;font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;cursor:pointer;line-height:1.4}
+.heatbtn.on{background:linear-gradient(180deg,#FFB35C,#E8782A);color:#fff;border-color:#D86A1E}
+.heatbtn[data-heat="1"].on{background:linear-gradient(180deg,#FFD98F,#E8A13A);border-color:#D9952E}
+.sd-out{margin-top:6px;padding:5px 8px;border-radius:9px;font-size:11px;font-weight:700;line-height:1.4;background:#EEF7F1;color:#2E7E5F}
+.sd-out.ok{background:#F4F7E6;color:#5B7A1E}.sd-out.warn{background:#FFF4E0;color:#A0661A}.sd-out.bad{background:#FDEEF1;color:#B23A4E}
+.sb.hid{background:#F3EBDD;border-style:dashed}
+.sb .q{font-size:15px;font-weight:900;color:#A8946F}
+.memo-t{flex:none;margin-left:6px;font-size:10px;font-weight:800;color:#B0623A;white-space:nowrap}
+.memo-t.peek{color:#3F8F68;animation:sbNow 1.1s ease-in-out infinite}
 .sb.bad{animation:shake .3s;border-color:#E4697A}
 
 /* 재료 칩 트레이 */
@@ -1505,13 +1520,12 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 </div>
 <script>
 /* 🔒 [2026-12-03 사장님 「게임 일단 비공개해 나한테만 노출시켜」] 사장님 판정이 아니면 게임을 시작하지 않고 준비 중 화면만 보여 준다.
-   판정 = ① ?admin=1 ② 브라우저에 저장된 관리자 모드(sqadmin) ③ 디스코드 로그인 이름이 사장님 계정  (* ?test / ?preview 확인용) */
+   판정 = ① 브라우저에 저장된 관리자 모드(sqadmin) ② 디스코드 로그인 이름이 사장님 계정
+   (2026-12-04 사장님 「전부다 개선」 — 주소에 ?admin=1·?preview 만 붙이면 누구나 열리던 우회를 없앴다. 시험은 localStorage sqadmin 을 심는다) */
 (function(){
   var ok=false;
   try{
-    var p=new URLSearchParams(location.search);
-    if(p.get('admin')==='1'||p.has('test')||p.has('preview')) ok=true;
-    else if(localStorage.getItem('sqadmin')==='1') ok=true;
+    if(localStorage.getItem('sqadmin')==='1') ok=true;
     else{
       var d=JSON.parse(localStorage.getItem('sgg_dc')||'null');
       if(d&&String(d.name||'').replace(/[\s\u00a0]/g,'')==='맛동산장인유미') ok=true;
@@ -1635,8 +1649,8 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
         <div class="order" id="order"><span class="none">아직 주문이 없어요</span></div>
         <div class="ingchips" id="ingChips"></div>
         <div class="barwrap">
-          <div class="bar idle" id="bar"><span class="flash"></span><i class="zone" id="zone"></i><u class="needle" id="needle"></u><span class="tip" id="barTip">초록 구간에서 탭!</span></div>
-          <div class="barhint"><span id="barHint">원두 → 온도 → 마무리 순서로 탭!</span><button class="barprep" id="barPrepBtn" type="button" style="display:none">🔨 탬핑</button><span class="sp" id="barSpeed"></span></div>
+          <div class="bar idle" id="bar"><span class="flash"></span><i class="zone" id="zone"></i><u class="needle" id="needle"></u><span class="tip" id="barTip">꾹 눌러 조리!</span></div>
+          <div class="barhint"><span id="barHint">주문 재료를 담아요!</span><span class="heat" aria-label="불 세기"><button type="button" class="heatbtn" data-heat="1">약</button><button type="button" class="heatbtn" data-heat="2">중</button><button type="button" class="heatbtn" data-heat="3">강</button></span><button class="barprep" id="barPrepBtn" type="button" style="display:none">🔨 탬핑</button><span class="sp" id="barSpeed"></span></div>
         </div>
         <div class="progress" id="prog"></div>
       </div>
@@ -1657,7 +1671,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     <!-- 연구 시트 -->
     <div class="sheet" id="sheetResearch">
       <div class="sheetbox">
-        <div class="sh"><div><h3>레시피 연구</h3><div class="sub">연구 레벨이 맛·향·비주얼·숙련을 올리고, 쇼다운의 초록 구간을 넓혀요</div></div><button class="x" data-close="sheetResearch">✕</button></div>
+        <div class="sh"><div><h3>레시피 연구</h3><div class="sub">연구 레벨이 맛·향·비주얼·숙련을 올려요 — 스펙이 찰수록 보스 심사 배율이 올라가고(×0.45→×1.2) 주문표도 더 오래 보여요</div></div><button class="x" data-close="sheetResearch">✕</button></div>
         <div class="grid2" id="researchList"></div>
         <button class="nextday hide" id="btnResearchNext">다음 날 영업 시작 ☀</button>
       </div>
@@ -1812,8 +1826,8 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
           <div class="order" id="sdOrder"><span class="none">준비 중…</span></div>
           <div class="ingchips" id="sdChips"></div>
           <div class="barwrap">
-            <div class="bar idle" id="sdBar"><span class="flash"></span><i class="zone" id="sdZone"></i><u class="needle" id="sdNeedle"></u><span class="tip">초록 구간!</span></div>
-            <div class="barhint"><span id="sdHint">재료를 순서대로!</span><span class="sp" id="sdSpeed"></span></div>
+            <div class="bar idle" id="sdBar"><span class="flash"></span><i class="zone" id="sdZone"></i><u class="needle" id="sdNeedle"></u><span class="tip">꾹 눌러 조리!</span></div>
+            <div class="barhint"><span id="sdHint">주문 재료를 담아요!</span><span class="heat" aria-label="불 세기"><button type="button" class="heatbtn" data-heat="1">약</button><button type="button" class="heatbtn" data-heat="2">중</button><button type="button" class="heatbtn" data-heat="3">강</button></span><span class="sp" id="sdSpeed"></span></div>
           </div>
           <div class="progress" id="sdProg"></div>
         </div>
@@ -2583,7 +2597,7 @@ var VN = (function () {
   };
   var NAME = { ari: '아리', cat: '맛장유', ugeoji: '듀우쿠키', jelly: '대한제일젤리', parrot: '탑위치생각해요', sinrin: '마왕 신림' };
   var AV = { ugeoji: 'av_ugeoji', jelly: 'av_jelly', parrot: 'av_parrot', sinrin: 'av_sinrin' };
-  ['yumi', 'seungwoo', 'myeongtae', 'ttokku', 'sinrin_', 'hallabong', 'ongaeng', 'yeri', 'gaeul', 'hungry', 'usjeul'].forEach(function (id) { });
+  ['yumi', 'seungwoo', 'myeongtae', 'ttokku', 'hallabong', 'ongaeng', 'yeri', 'gaeul', 'hungry', 'usjeul'].forEach(function (id) { AV[id] = 'av_' + id; });
   WHO.forEach(function (w) { NAME[w.id] = w.n; });
   NAME.sinrin = '마왕 신림';
 
@@ -2913,7 +2927,7 @@ var VN = (function () {
       rec: {}, serves: {}, unlocked: { base: { esp: 1 }, top: { none: 1, milk: 1 } },
       combo: 0, bestCombo: 0, served: 0, sCups: 0, retries: 0, ended: null, recXp: {},
       sound: 1, vn: {}, vol: { bgm: 55, sfx: 70, vo: 90 }, started: Date.now(),
-      lastEvt: '', evtHist: [], evtWins: 0, evtLosses: 0, evtLast: null
+      lastEvt: '', evtHist: [], evtWins: 0, evtLosses: 0, evtLast: null, evtSeen: {}
     };
   }
   function migrate(o) {
@@ -2926,6 +2940,7 @@ var VN = (function () {
     if (!o.gear) o.gear = f.gear;
     if (!o.unlocked) o.unlocked = f.unlocked;
     if (!Array.isArray(o.evtHist)) o.evtHist = [];
+    if (!o.evtSeen || typeof o.evtSeen !== 'object') o.evtSeen = {};
     o.v = 2;
     return o;
   }
@@ -2977,9 +2992,12 @@ var VN = (function () {
     if (missingIng(chIdx).length) ok = false;
     return ok;
   }
-  function needPct() {
-    var c = chapter(), st = stats(c.rec), p = 1;
+  function needPct(c) {
+    c = c || chapter();
+    var st = stats(c.rec), p = 1;
     STATKEY.forEach(function (k) { p = Math.min(p, st[k] / c.need[k]); });
+    /* 보스 메뉴 재료를 아직 안 샀으면 흉내만 낸 잔 — 통과 불가 구간(0.4)으로 묶는다 */
+    if (missingIng(CHAPTERS.indexOf(c)).length) p = Math.min(p, 0.4);
     return clamp(p, 0, 1);
   }
   function tipBonus() { return 1 + gearLv('decor') * 0.04; }
@@ -3146,11 +3164,17 @@ var VN = (function () {
       var v = st[k], n = c.need[k], ok = v >= n;
       html += '<div class="needrow"><span>' + STATN[k] + '</span><div class="nb"><i class="' + (ok ? 'ok' : '') + '" style="width:' + clamp(v / n * 100, 0, 100) + '%"></i><u style="left:' + clamp(n / Math.max(v, n) * 100, 2, 99) + '%"></u></div><span class="nv' + (ok ? ' ok' : '') + '">' + v + (ok ? ' ✓' : '/' + n) + '</span></div>';
     });
+    var ol = sdOutlook(needPct(c));
+    html += '<div class="sd-out ' + ol.cls + '">🎯 심사 배율 ×' + ol.m.toFixed(2) + ' · ' + ol.t + '</div>';
     return html;
   }
 
+  var CAFE_AV = { ugeoji: 1, jelly: 1, parrot: 1, sinrin: 1 };
+  var NOVEL_AV = { seungwoo: 1, myeongtae: 1, ttokku: 1, yumi: 1, hallabong: 1, ongaeng: 1, yeri: 1, gaeul: 1, hungry: 1, usjeul: 1 };
   function avInner(who, isBoss) {
-    if (isBoss || who.id === chapter().boss) return '<img src="img/aricafe/av_' + who.id + '.webp?v=20261204i" alt="">';
+    if (isBoss || who.id === chapter().boss || CAFE_AV[who.id]) return '<img src="img/aricafe/av_' + who.id + '.webp?v=20261204i" alt="">';
+    /* 단골 클랜원 얼굴 — 스콰드 노벨과 같은 얼굴(img/novel/av_*) 을 쓴다. 없으면 이니셜 */
+    if (NOVEL_AV[who.id]) return '<img class="nov" src="img/novel/av_' + who.id + '.webp?v=20261204i" alt="">';
     var nm = who.n || '?';
     var ch = nm.replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 1) || '?';
     var h = 0; for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) % 360;
@@ -3368,9 +3392,12 @@ var VN = (function () {
     $('lcTitle').textContent = r.n;
     $('lcSub').textContent = cup.timing ? (cup.timing === 'perfect' ? '완벽한 한 잔!' : cup.timing === 'good' ? '완성!' : '아쉬워요…')
       : cup.running ? '추출 중…' : doneAll ? '마무리!' : '만드는 중…';
+    var gotL = cup.got || [], hidL = cupHidden(cup), nowL = cueIdx(cup);
     $('lcNeed').innerHTML = need.map(function (id, i) {
       var g = ING[id]; if (!g) return '';
-      return '<span class="n' + (i < step ? ' done' : i === step ? ' now' : '') + '">' + ingIcon(id) + '</span>';
+      var dn = gotL.indexOf(i) >= 0;
+      /* 주문표가 가려진 동안엔 카운터 컵에서도 안 담은 재료를 보여 주지 않는다 */
+      return '<span class="n' + (dn ? ' done' : i === nowL ? ' now' : '') + '">' + ((hidL && !dn) ? '<b>?</b>' : ingIcon(id)) + '</span>';
     }).join('');
     var st = box._step;
     if (st !== step) {
@@ -3394,8 +3421,12 @@ var VN = (function () {
     }
   }
 
-  function buildCup(recId, cond, opts) {    var r = REC[recId];
-    var need = r.seq;
+  function buildCup(recId, cond, opts) {
+    var r = REC[recId];
+    var need = r.seq.slice();
+    /* 손님 주문 변경을 실제 재료에 반영 — 「아무것도 넣지 않기」는 토핑을 빼고, 「얼음 3개」(아이스)는 얼음 칩이 아이스로 */
+    if (cond === 'plain' && r.top !== 'none') need = need.filter(function (x) { return x !== r.top; });
+    if (cond === 'ice3') need = need.map(function (x) { return (x === 'hot' || x === 'xice') ? 'ice' : x; });
     var pool = need.slice();
     var decoys = ING_ALL.filter(function (x) { return need.indexOf(x) < 0; });
     decoys = shuffle(decoys);
@@ -3404,7 +3435,8 @@ var VN = (function () {
       recId: recId, cond: cond || null, step: 0, need: need, pool: shuffle(pool),
       timing: null, running: false, pos: 0, dir: 1, zone: [0.36, 0.60], errors: 0,
       fumble: 0, startedAt: Date.now(), hint: '', ready: false, served: false,
-      fastAt: (opts && opts.fastAt) || 7000, opts: opts || {}
+      fastAt: (opts && opts.fastAt) || 7000, opts: opts || {}, got: [],
+      hideAt: (function () { var pm = peekMs(recId, !!(opts && opts.sd)); return pm ? Date.now() + pm : 0; })()
     };
   }
 
@@ -3415,19 +3447,29 @@ var VN = (function () {
       ui.order.innerHTML = '<span class="none">' + (o && o.msg ? o.msg : '아직 주문이 없어요') + '</span>';
       ui.chips.innerHTML = '', ui.chips.style.display = 'none';
       ui.bar.classList.add('idle'); ui.prog.innerHTML = '';
-      if (ui.tip) ui.tip.textContent = '재료를 순서대로!';
+      if (ui.tip) ui.tip.textContent = '주문 재료를 담아요!';
       ui.hint.textContent = ''; ui.speed.textContent = '';
       return;
     }
     var r = REC[cup.recId];
+    var got = cup.got || [];
+    var firstLeft = -1;
+    for (var fi = 0; fi < cup.need.length; fi++) { if (got.indexOf(fi) < 0) { firstLeft = fi; break; } }
+    var hidden = cupHidden(cup);
+    if (!hidden && cup.hideAt && !cup._hideT && Date.now() < cup.hideAt) {
+      cup._hideT = setTimeout(function () { if (activeCup() === cup && !cup.served) renderCup(id, cup, o); }, cup.hideAt - Date.now() + 20);
+    }
+    ui.order.classList.toggle('memo', hidden);
     ui.order.innerHTML =
       '<span class="mn">' + r.n + '</span>' +
       (cup.cond ? '<span class="cond">' + condIcon(cup.cond) + ' ' + condText(cup.cond) + '</span>' : '') +
       '<div class="seq">' + cup.need.map(function (ingId, i) {
-        var cls = i < cup.step ? 'done' : (i === cup.step ? 'now' : '');
-        return (i ? '<i class="arr">›</i>' : '') +
-          '<span class="sb ' + cls + '"><u>' + (i + 1) + '</u>' + ingIcon(ingId) + '<span class="x">✕</span></span>';
-      }).join('') + '</div>';
+        var isDone = got.indexOf(i) >= 0;
+        var cls = isDone ? 'done' : (i === firstLeft ? 'now' : '');
+        var face = (hidden && !isDone) ? '<b class="q">?</b>' : ingIcon(ingId);
+        return (i ? '<i class="arr">·</i>' : '') +
+          '<span class="sb ' + cls + (hidden && !isDone ? ' hid' : '') + '"><u>' + (i + 1) + '</u>' + face + '<span class="x">✕</span></span>';
+      }).join('') + (hidden ? '<span class="memo-t">주문표가 가려졌어요 · 손님 말을 떠올려요!</span>' : (cup.hideAt && Date.now() < cup.hideAt ? '<span class="memo-t peek">외워 두세요 — 곧 가려져요</span>' : '')) + '</div>';
     ui.chips.style.display = 'grid';
     ui.chips.innerHTML = cup.pool.map(function (ingId) {
       var g = ING[ingId];
@@ -3450,12 +3492,12 @@ var VN = (function () {
     }
     if (ui.tip) {
       if (!done) ui.tip.textContent = '재료 먼저!';
-      else if (cup.running) ui.tip.textContent = craftMetric(cup, cup.pos) + ' · 탭!';
+      else if (cup.running) ui.tip.textContent = craftMetric(cup, cup.pos) + (cup.holding ? ' · 떼면 멈춤' : ' · 꾹 누르기');
       else ui.tip.textContent = craftMode(cup) === 'steam' ? '스팀 온도 맞추기!' : craftMode(cup) === 'blend' ? '얼음 밸런스!' : '추출량 조절!';
     }
     ui.prog.innerHTML = cup.need.map(function (x, i) { return '<i class="pdot' + (i < cup.step ? ' on' : '') + (i === cup.step ? ' now' : '') + '"></i>'; }).join('');
     if (!done) {
-      ui.hint.textContent = '주문 순서대로 탭!';
+      ui.hint.textContent = cupHidden(cup) ? '가려진 주문 — 손님 말을 떠올려 담아요 (순서 자유)' : '주문 재료를 담아요 (순서 자유)';
     } else if (cup.timing) {
       var m = craftMode(cup);
       ui.hint.textContent = cup.timing === 'perfect'
@@ -3463,14 +3505,31 @@ var VN = (function () {
         : cup.timing === 'good' ? '적당하게 완성됐어요'
         : (m === 'steam' ? (cup.pos > cup.zone[1] ? '과열! 우유 가열취…' : '미지근한 우유…') : (cup.pos < cup.zone[0] ? '과소 추출(신맛↑)' : '과다 추출(쓴맛↑)'));
     } else {
-      ui.hint.textContent = craftMode(cup) === 'steam' ? '55~65°C 스위트 스팟에서 멈춰요' : craftMode(cup) === 'blend' ? '초록 얼음 구간에서 멈춰요' : '목표 추출량(ml) 구간에서 멈춰요';
+      ui.hint.textContent = craftMode(cup) === 'steam' ? '바를 꾹 눌러 스팀 · 초록 온도에서 손 떼기 (잔열 주의)' : craftMode(cup) === 'blend' ? '바를 꾹 눌러 블렌딩 · 초록 구간에서 손 떼기' : '바를 꾹 눌러 추출 · 목표 ml 에서 손 떼기 (잔열 주의)';
     }
     var el2 = (Date.now() - cup.startedAt) / 1000;
     ui.speed.textContent = done ? el2.toFixed(1) + '초' : (active ? el2.toFixed(1) + '초' : '');
     if (cup.running) { ui.zone.style.left = (cup.zone[0] * 100) + '%'; ui.zone.style.width = ((cup.zone[1] - cup.zone[0]) * 100) + '%'; ui.needle.style.left = (cup.pos * 100) + '%'; }
     else ui.needle.style.left = '0%';
+    if (!cup.running) ui.bar.style.setProperty('--fill', cup.timing ? (cup.pos * 100) + '%' : '0%');
+    paintHeat();
   }
-  function cueIdx(cup) { return Math.min(cup.step, cup.need.length - 1); }
+  function cueIdx(cup) {
+    var got = cup.got || [];
+    for (var i = 0; i < cup.need.length; i++) if (got.indexOf(i) < 0) return i;
+    return cup.need.length - 1;
+  }
+  /* 🧠 주문표 기억 — 주문 아이콘은 잠깐(peek)만 보이고 가려진다. 장이 오를수록 짧고, 그 메뉴 연구 Lv 이 오를수록 길다.
+     1장 1~2일차(튜토리얼)와 피버 중에는 가리지 않는다. */
+  function peekMs(recId, isSd) {
+    if (!S) return 0;
+    if (!isSd && S.ch === 0 && S.day <= 2) return 0;
+    var base = isSd ? [2400, 2000, 1700, 1400][S.ch] : [3400, 2600, 2000, 1600][S.ch];
+    return base + recLv(recId) * 90;
+  }
+  function cupHidden(cup) {
+    return !!(cup && cup.hideAt && Date.now() >= cup.hideAt && !feverOn() && cup.step < cup.need.length);
+  }
 
   function renderCraft() {
     if (!S) return;
@@ -3841,6 +3900,168 @@ var VN = (function () {
           ['cat', '냐…', 'flat']
         ]
       }
+    },
+    {
+      id: 'ttokku_clock', ic: '⏰', who: 'ttokku', kicker: '또꾸의 9시 정각', title: '내전 전 러시',
+      bg: 'bg_vn_rush',
+      lines: [
+        ['ari', '오늘은 손님이 좀 늦게 오시려나…', 'smile'],
+        ['ttokku', '지금 20시 51분. 9시 내전 전에 다들 커피 들고 들어가야 해요.', 'neutral'],
+        ['ari', '9, 9분이요?! 다들 같이 오시는 거예요?', 'panic'],
+        ['ttokku', '시간은 정확해야죠. 늦으면 대기실에서 기다리는 사람이 생깁니다.', 'neutral'],
+        ['ari', '사장님, 속도로 밀까요? 아니면 한 잔 한 잔 정확하게 갈까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [['ttokku', '좋아요. 급한 주문부터 빨리.', 'neutral'], ['ari', '손이 기억해요! 빨리빨리!', 'laugh']],
+        b: [['ttokku', '정확하게라… 그것도 좋죠. 시간은 내가 볼게요.', 'neutral'], ['ari', '추출만큼은 완벽하게!', 'smile']]
+      },
+      opts: [
+        { key: 'a', label: '급한 주문부터 속도전', sub: '「빨리」 주문 2잔을 12초 안에',
+          mission: { kind: 'cond', cond: 'quick', need: 2, short: '빨리' },
+          reward: { gold: 120, stars: 0.1, mental: 8 }, eff: { tipMul: 1.12, label: '⏰ 9시 속도전' } },
+        { key: 'b', label: '정각까지 정확하게', sub: '완벽 추출 3잔',
+          mission: { kind: 'perfect', need: 3, short: '완벽' },
+          reward: { gold: 110, stars: 0.15, mental: 10 }, eff: { patMul: 1.1, label: '⏰ 정각 영업' } }
+      ],
+      ep: {
+        win: [['ttokku', '20시 59분. 전원 커피 들고 입장. 완벽해요.', 'neutral'], ['ari', '시간 안에 해냈어요…!', 'laugh']],
+        lose: [['ttokku', '21시 03분. …3분 늦었네요.', 'neutral'], ['ari', '내일은 시계 보면서 할게요…', 'sad']]
+      }
+    },
+    {
+      id: 'hungry_snack', ic: '🍞', who: 'hungry', kicker: '허기허기의 야식 습격', title: '배고픈 단골',
+      bg: 'bg_vn_night',
+      lines: [
+        ['narr', '마감 준비 직전. 문이 벌컥 열렸다.'],
+        ['hungry', '배고파요… 커피에 뭐라도 좀 올려 주시면 안 돼요?', 'neutral'],
+        ['ari', '커피에… 빵을 올릴 순 없는데요?', 'panic'],
+        ['hungry', '그럼 그냥 깔끔하게. 아니면 제일 맛있는 걸로. 다 좋아요, 배만 안 고프면.', 'neutral'],
+        ['ari', '사장님, 깔끔하게 갈까요, 최고의 한 잔으로 갈까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [['hungry', '토핑 없이 깔끔하게요. 빵은 제가 가져왔어요.', 'neutral'], ['ari', '(가져오셨구나…) 네, 아무것도 안 넣을게요!', 'smile']],
+        b: [['hungry', '제일 맛있는 거! 기대할게요.', 'neutral'], ['ari', 'S급으로만 드릴게요!', 'laugh']]
+      },
+      opts: [
+        { key: 'a', label: '토핑 없이 깔끔하게', sub: '「아무것도 넣지 않기」 주문 2잔을 실수 없이',
+          mission: { kind: 'cond', cond: 'plain', need: 2, short: '노토핑' },
+          reward: { gold: 100, stars: 0.1, mental: 12 }, eff: { patMul: 1.12, label: '🍞 노토핑 데이' } },
+        { key: 'b', label: '오늘의 최고 한 잔', sub: 'S컵 3잔',
+          mission: { kind: 's', need: 3, short: 'S컵' },
+          reward: { gold: 140, stars: 0.15, mental: 6 }, eff: { sBonus: 5, label: '🍞 최고의 한 잔' } }
+      ],
+      ep: {
+        win: [['hungry', '배는 고픈데… 기분은 배불러요.', 'neutral'], ['ari', '그게 무슨 말인지 모르겠지만 좋아요!', 'laugh']],
+        lose: [['hungry', '…아직 배고파요.', 'neutral'], ['ari', '다음엔 꼭 든든하게 드릴게요…', 'sad']]
+      }
+    },
+    {
+      id: 'gaeul_mic', ic: '🎙️', who: 'gaeul', kicker: '가을의 마이크 체크', title: '켜진 마이크',
+      bg: 'bg_vn_morning',
+      lines: [
+        ['gaeul', '아 아, 마이크 됩니다. 지금 카페에서 디코 켜 놓고 있어요.', 'neutral'],
+        ['ari', '네? 그럼 지금 제 목소리가 클랜 전체에…?', 'panic'],
+        ['gaeul', '마이크 안 켠 사람한테 뭔 반갑습니다예요. 실수하면 다 들려요.', 'neutral'],
+        ['narr', '디스코드 너머로 웃음소리가 새어 나왔다.'],
+        ['ari', '사장님… 실수 없이 갈까요? 아니면 연속으로 몰아서 보여 줄까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [['gaeul', '실수 하나도 없으면 인정해 드릴게요.', 'neutral'], ['ari', '숨 고르고… 천천히 정확하게!', 'smile']],
+        b: [['gaeul', '연속 콤보면 다들 박수 칠걸요.', 'neutral'], ['ari', '콤보 소리 들려 드릴게요!', 'laugh']]
+      },
+      opts: [
+        { key: 'a', label: '실수 0 생중계', sub: 'C컵 없이 4잔 서빙',
+          mission: { kind: 'clean', need: 4, short: '무실수' },
+          reward: { gold: 130, stars: 0.2, mental: 8 }, eff: { tipMul: 1.1, label: '🎙️ 무실수 생중계' } },
+        { key: 'b', label: '콤보 쇼', sub: 'S·A 4연속',
+          mission: { kind: 'combo', need: 4, short: '연속' },
+          reward: { gold: 120, stars: 0.15, mental: 10 }, eff: { tipMul: 1.15, label: '🎙️ 콤보 쇼' } }
+      ],
+      ep: {
+        win: [['gaeul', '디코 채팅창 난리 났어요. 박수 이모지 백 개.', 'neutral'], ['ari', '헤헤… 마이크 끄고 좋아할게요.', 'laugh']],
+        lose: [['gaeul', '…방금 그거 다 들렸어요.', 'neutral'], ['ari', '으아아, 잊어 주세요…!', 'panic']]
+      }
+    },
+    {
+      id: 'ongaeng_auction', ic: '🔨', who: 'ongaeng', kicker: '앙앵모르콩의 경매', title: '커피 경매',
+      bg: 'bg_vn_stage',
+      lines: [
+        ['ongaeng', '오늘 이 카페 첫 잔, 제가 경매로 사겠습니다.', 'neutral'],
+        ['ari', '커, 커피를 경매로요?', 'panic'],
+        ['ongaeng', '90을 부르겠습니다. 단, 그 값어치를 해야죠.', 'neutral'],
+        ['jelly', '경매 몇시임? 나도 낌.', 'laugh'],
+        ['ari', '사장님, S급 잔으로 값을 올릴까요? 아니면 룽고로 정성을 보여 줄까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [['ongaeng', 'S급이면 값을 더 쳐 드리죠.', 'neutral'], ['ari', '낙찰가 올려 볼게요!', 'laugh']],
+        b: [['ongaeng', '룽고라. 길게, 부드럽게. 그 가격이면 마시겠습니다.', 'neutral'], ['ari', '38ml, 정확하게!', 'smile']]
+      },
+      opts: [
+        { key: 'a', label: 'S급으로 낙찰가 올리기', sub: 'S컵 3잔 (S컵마다 팁 +)',
+          mission: { kind: 's', need: 3, short: 'S컵' },
+          reward: { gold: 150, stars: 0.1, mental: 6 }, eff: { sBonus: 8, label: '🔨 경매 S컵' } },
+        { key: 'b', label: '룽고 정성 승부', sub: '「룽고」 주문 2잔을 완벽 추출',
+          mission: { kind: 'cond', cond: 'lungo', need: 2, short: '룽고' },
+          reward: { gold: 110, stars: 0.15, mental: 10 }, eff: { tipMul: 1.12, label: '🔨 룽고 경매' } }
+      ],
+      ep: {
+        win: [['ongaeng', '낙찰. 이 값이면 아깝지 않네요.', 'neutral'], ['ari', '제 커피가 팔렸어요…!', 'laugh']],
+        lose: [['ongaeng', '유찰입니다. 다음 경매를 기대하죠.', 'neutral'], ['ari', '유찰… 그 말 아파요…', 'sad']]
+      }
+    },
+    {
+      id: 'yeri_review', ic: '✍️', who: 'yeri', kicker: '예리야의 관전평', title: '리뷰 쓰는 날',
+      bg: 'bg_vn_morning',
+      lines: [
+        ['yeri', '저 보는 쪽이라서요. 오늘은 그냥 구경만 하고 리뷰 쓸게요.', 'neutral'],
+        ['ari', '리, 리뷰요? 별점도 주세요?', 'panic'],
+        ['yeri', '3/5 정도면 후한 거예요. 손 떨리는 것까지 다 적을 거예요.', 'neutral'],
+        ['cat', '냐아.', 'idle'],
+        ['ari', '사장님, 추출로 보여 줄까요? 아니면 손님 한 명도 안 놓치는 걸로 보여 줄까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [['yeri', '추출이라. 크레마까지 볼게요.', 'neutral'], ['ari', '황금 크레마, 갑니다!', 'smile']],
+        b: [['yeri', '응대라. 줄 서는 것까지 볼게요.', 'neutral'], ['ari', '한 분도 안 보낼게요!', 'laugh']]
+      },
+      opts: [
+        { key: 'a', label: '추출로 승부', sub: '완벽 추출 3잔',
+          mission: { kind: 'perfect', need: 3, short: '완벽' },
+          reward: { gold: 120, stars: 0.25, mental: 6 }, eff: { tipMul: 1.1, label: '✍️ 추출 리뷰' } },
+        { key: 'b', label: '응대로 승부', sub: '놓침 0으로 4잔 서빙',
+          mission: { kind: 'nomiss', need: 4, short: '무놓침' },
+          reward: { gold: 110, stars: 0.2, mental: 12 }, eff: { patMul: 1.15, label: '✍️ 응대 리뷰' } }
+      ],
+      ep: {
+        win: [['yeri', '4/5. …올해 처음 준 점수예요.', 'neutral'], ['ari', '4점이요?! 액자에 걸어 둘게요!', 'laugh']],
+        lose: [['yeri', '2/5. 그래도 다음 리뷰는 기대할게요.', 'neutral'], ['ari', '2점… 내일 다시 와 주세요…', 'sad']]
+      }
+    },
+    {
+      id: 'heatwave', ic: '🧊', who: 'cat', kicker: '폭염 주의보', title: '얼음이 모자라',
+      bg: 'bg_vn_rush',
+      lines: [
+        ['narr', '한낮 기온 35도. 가게 문이 열릴 때마다 뜨거운 바람이 들이쳤다.'],
+        ['ari', '오늘은 다들 아이스만 찾으시겠네요… 맛장유, 얼음 통 좀 봐 줄래?', 'neutral'],
+        ['cat', '냐… (얼음 통에 들어가 있다)', 'flat'],
+        ['ari', '거기 들어가 있으면 안 돼!', 'panic'],
+        ['ari', '사장님, 얼음 아껴서 주문대로 정확히 갈까요? 아니면 손님을 최대한 받을까요?', 'neutral']
+      ],
+      byChoice: {
+        a: [['ari', '「얼음 3개」 주문은 아이스로 정확하게! 얼음 아껴요!', 'smile'], ['cat', '냐.', 'idle']],
+        b: [['ari', '더위 피해 오신 분 다 받을게요! 줄 서도 괜찮아요!', 'laugh'], ['cat', '냐앙!', 'cheer']]
+      },
+      opts: [
+        { key: 'a', label: '얼음 아껴 정확하게', sub: '「얼음 3개」 주문 2잔을 실수 없이',
+          mission: { kind: 'cond', cond: 'ice3', need: 2, short: '얼음 3개' },
+          reward: { gold: 110, stars: 0.1, mental: 12 }, eff: { patMul: 1.1, label: '🧊 얼음 절약' } },
+        { key: 'b', label: '더위 손님 총동원', sub: '5잔 서빙 (놓침 1 이하)',
+          mission: { kind: 'served', need: 5, maxMiss: 1, short: '서빙' },
+          reward: { gold: 160, stars: 0.15, mental: 6 }, eff: { addCust: 1, tipMul: 1.15, label: '🧊 폭염 특수' } }
+      ],
+      ep: {
+        win: [['ari', '얼음도 남았고, 손님들도 시원하게 가셨어요!', 'laugh'], ['cat', '냐앙! (얼음 통에서 나왔다)', 'cheer']],
+        lose: [['ari', '얼음이… 다 녹아 버렸어요…', 'sad'], ['cat', '냐…', 'flat']]
+      }
     }
   ];
   var EVT_BY_ID = {};
@@ -3999,13 +4220,18 @@ var VN = (function () {
   /* 영업 준비 단계 — 사건 도입 VN (선택지에서 미션이 갈린다) */
   function startEventStory() {
     var ev = pickDailyEvent();
+    /* ✂ 이미 본 사건은 2줄 요약 + 선택지만 (예전엔 12종도 안 되는 사건을 56일 내내 20줄씩 다시 읽었다) */
+    var seen = !!(S.evtSeen && S.evtSeen[ev.id]);
+    if (!S.evtSeen) S.evtSeen = {};
+    S.evtSeen[ev.id] = (S.evtSeen[ev.id] || 0) + 1;
+    var choice = ['choice', ev.opts.map(function (o) { return { key: o.key, label: o.label, sub: o.sub }; })];
     var sc = {
       chap: 'EVENT · ' + ev.kicker,
       bg: ev.bg,
-      lines: ev.lines.concat([['choice', ev.opts.map(function (o) { return { key: o.key, label: o.label, sub: o.sub }; })]]),
-      byChoice: ev.byChoice
+      lines: seen ? [['narr', (ev.ic || '') + ' 오늘도 ' + ev.kicker + ' — ' + ev.title + '!'], ev.lines[ev.lines.length - 1], choice] : ev.lines.concat([choice]),
+      byChoice: seen ? null : ev.byChoice
     };
-    if (D) { D.mission = null; D.ev = null; D.evt = ev.id; }
+    if (D) { D.mission = null; D.ev = null; D.evt = ev.id; D.evtRepeat = seen; }
     paintEvtBadge();
     VN.play(sc, function () {
       if (!D) return;
@@ -4107,7 +4333,8 @@ var VN = (function () {
     SND.bgm(rush ? 'rush' : 'work');
     if (rush) { toast('러시 타임! 오늘은 손님이 더 많이 몰려와요'); floaty('RUSH!', 50, 26, 'perfect'); }
     if (S.mental < 35) { ariSay('저… 아직 할 수 있어요.', 'neutral'); SND.voice('low'); }
-    if (!silent) showDailyEvent();
+    /* 1장 1일차는 프롤로그·보스 소개를 막 봤으니 사건 없이 바로 영업(첫 잔까지 대사 50줄 → 30줄) */
+    if (!silent && !(S.ch === 0 && S.day === 1)) showDailyEvent();
     else startTick();
     save();
   }
@@ -4272,10 +4499,15 @@ var VN = (function () {
     if (!cup || cup.served) return false;
     if (SD && SD.on && !SD.playing) return false;
     if (cup.step >= cup.need.length) return false;
-    var want = cup.need[cup.step];
     var ui = uiCtx(SD && SD.on ? 'sd' : 'play');
     var chipEl = ui.chips.querySelector('[data-ing="' + id + '"]');
-    if (id === want) {
+    /* 담는 순서는 자유 — 주문에 들어 있고 아직 안 담은 재료면 정답. (주문표는 잠깐 보여 주고 가려지므로
+       손님 말과 기억으로 맞히는 게 핵심이다. 순서까지 강요하면 말 순서와 어긋나 억울한 실수가 난다) */
+    if (!cup.got) cup.got = [];
+    var wi = -1;
+    for (var k = 0; k < cup.need.length; k++) { if (cup.need[k] === id && cup.got.indexOf(k) < 0) { wi = k; break; } }
+    if (wi >= 0) {
+      cup.got.push(wi);
       cup.step += 1;
       SND.sfx(cup.step === cup.need.length ? 'good' : 'tick');
       if (chipEl) { chipEl.classList.add('hit'); setTimeout(function () { chipEl.classList.remove('hit'); }, 170); }
@@ -4326,32 +4558,77 @@ var VN = (function () {
     else if (m === 'steam' && cup.cond === 'extrahot') z0 = Math.min(0.88 - w, 0.68 - w * 0.4);
     else if (m === 'steam' && cup.cond === 'microfoam') z0 = Math.max(0.32, Math.min(0.62 - w, 0.46));
     cup.zone = [z0, z0 + w];
-    cup.pos = rnd(0.04, 0.22); cup.dir = 1;
-    var baseSpeed = (SD && SD.on) ? 0.78 : 1.15;
-    var speed = baseSpeed * (CHAPTERS[S.ch].pace.speed) * (S.mental < 35 ? 0.92 : 1);
+    /* 🔥 직접 조리 — 바(또는 스페이스)를 누르고 있는 동안만 추출·스팀·블렌딩이 진행되고, 손을 떼면 잔열로 조금 더 간 뒤 멈춘다.
+       불 세기(약·중·강)는 빠르기 ↔ 정확도 거래: 강불은 빨라서 「빨리」 보너스가 쉽지만 초록 구간을 지나치기 쉽다.
+       (2026-12-04 사장님 「옛날 요리 플래시게임처럼 불조절·시간조절로 실제로 조리하듯이」) */
+    cup.pos = 0; cup.dir = 1; cup.holding = false; cup.coast = 0;
+    if (!cup.heat) cup.heat = (S && S.heat) || 2;
     var last = performance.now();
     function step(now) {
       if (!cup.running) return;
-      var dt = Math.min(64, now - last); last = now;
-      cup.pos += cup.dir * (dt / 1000) / speed;
-      if (cup.pos > 1) { cup.pos = 1; cup.dir = -1; }
-      if (cup.pos < 0) { cup.pos = 0; cup.dir = 1; }
+      var dt = Math.min(64, now - last) / 1000; last = now;
+      var rate = heatRate(cup);
+      if (cup.holding) {
+        cup.pos += rate * dt;
+      } else if (cup.coast > 0) {            /* 잔열 — 손을 뗀 뒤 0.15초 남짓 줄어들며 더 간다 */
+        var d = Math.min(cup.coast, dt);
+        cup.pos += rate * d * (cup.coast / 0.15) * 0.6;
+        cup.coast -= d;
+        if (cup.coast <= 0) { cup.coast = 0; cup.pos = Math.min(cup.pos, 1); raf = null; stopExtract(); return; }
+      }
+      if (cup.pos >= 1) { cup.pos = 1; raf = null; stopExtract(); return; }   /* 넘쳤다 */
       var ui = uiCtx(SD && SD.on ? 'sd' : 'play');
       ui.zone.style.left = (cup.zone[0] * 100) + '%';
       ui.zone.style.width = ((cup.zone[1] - cup.zone[0]) * 100) + '%';
       ui.needle.style.left = (cup.pos * 100) + '%';
-      if (ui.tip) ui.tip.textContent = craftMetric(cup, cup.pos) + ' · 탭!';
+      ui.bar.classList.toggle('hold', !!cup.holding);
+      ui.bar.style.setProperty('--fill', (cup.pos * 100) + '%');
+      if (ui.tip) ui.tip.textContent = craftMetric(cup, cup.pos) + (cup.holding ? ' · 떼면 멈춤' : ' · 꾹 누르기');
       raf = requestAnimationFrame(step);
     }
     raf = requestAnimationFrame(step);
     renderCup(SD && SD.on ? 'sd' : 'play', cup, { active: true });
+  }
+  /* 불 세기별 진행 속도(바 전체 = 1). 뒤 장일수록 빠르고, 멘탈이 바닥이면 손이 떨려 조금 더 빠르다. 보스전은 약간 느긋하게. */
+  var HEAT = { 1: { n: '약', r: 0.30 }, 2: { n: '중', r: 0.50 }, 3: { n: '강', r: 0.80 } };
+  function heatRate(cup) {
+    var r = HEAT[cup.heat || 2].r * CHAPTERS[S.ch].pace.speed * (S.mental < 35 ? 1.08 : 1);
+    return (SD && SD.on) ? r * 0.85 : r;
+  }
+  function holdStart() {
+    var cup = activeCup();
+    if (!cup || !cup.running || cup.coast > 0 || cup.holding) return false;
+    if (SD && SD.on && !SD.playing) return false;
+    cup.holding = true; cup.heldAt = Date.now();
+    SND.sfx('tick');
+    return true;
+  }
+  function holdEnd() {
+    var cup = activeCup();
+    if (!cup || !cup.running || !cup.holding) return false;
+    cup.holding = false; cup.coast = 0.15;
+    return true;
+  }
+  function setHeat(h) {
+    h = clamp(h | 0, 1, 3);
+    if (S) { S.heat = h; saveSoon(); }
+    var cup = activeCup();
+    if (cup && !cup.holding && !(cup.pos > 0)) cup.heat = h;
+    else if (cup && !cup.running) cup.heat = h;
+    paintHeat();
+    SND.sfx('tap');
+  }
+  function paintHeat() {
+    var h = (activeCup() && activeCup().heat) || (S && S.heat) || 2;
+    document.querySelectorAll('.heatbtn').forEach(function (b) { b.classList.toggle('on', (b.getAttribute('data-heat') | 0) === h); });
   }
 
   function stopExtract(p) {
     var cup = activeCup();
     if (!cup || !cup.running) return false;
     if (p != null) cup.pos = p;
-    cup.running = false;
+    cup.running = false; cup.holding = false; cup.coast = 0;
+    uiCtx(SD && SD.on ? 'sd' : 'play').bar.classList.remove('hold');
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     var z = cup.zone;
     if (cup.pos >= z[0] && cup.pos <= z[1]) cup.timing = 'perfect';
@@ -4372,18 +4649,23 @@ var VN = (function () {
   }
 
   /* ── 서빙 ───────────────────────────────────── */
+  /* 손님 조건 달성 — 일반 영업(gradeOf·serve)과 보스 쇼다운(sdCupDone)이 이 한 함수만 본다.
+     예전엔 세 곳이 따로 판정해서 ① 추출 조건 4종(리스트레토·룽고·마이크로폼·65°C)이 실패해도 등급 가산을 받고
+     ② 「아무것도 넣지 않기」는 서빙 보너스를 절대 못 받고 ③ 보스전은 조건을 아예 안 봤다. */
+  function condMet(cup, cond, elapsed) {
+    if (!cond) return true;
+    if (cond === 'perfect' || cond === 'ristretto' || cond === 'lungo' || cond === 'microfoam' || cond === 'extrahot') return cup.timing === 'perfect';
+    if (cond === 'quick') return elapsed <= 12;
+    if (cond === 'plain' || cond === 'ice3') return cup.errors === 0;   /* 바뀐 주문(토핑 빼기·얼음 많이)을 틀림없이 담았나 */
+    return true;
+  }
   function gradeOf(cup) {
     var pts = 2;
     if (cup.timing === 'perfect') pts += 2; else if (cup.timing === 'good') pts += 1;
     var elapsed = (Date.now() - cup.startedAt) / 1000;
     if (elapsed <= 7) pts += 1;
-    var r = REC[cup.recId], g = D && D.active;
-    var condOk = true;
-    if (g && g.cond === 'ice3') condOk = cup.need.indexOf('xice') >= 0 || cup.temp === 'xice' || true;
-    if (g && g.cond === 'perfect') condOk = cup.timing === 'perfect';
-    if (g && g.cond === 'plain') condOk = r.top === 'none';
-    if (g && g.cond === 'quick') condOk = elapsed <= 12;
-    if (g && g.cond && condOk) pts += 1;
+    var cond = cup.cond;
+    if (cond && condMet(cup, cond, elapsed)) pts += 1;
     pts -= Math.min(3, cup.errors);
     return pts >= 5 ? 'S' : pts >= 4 ? 'A' : pts >= 3 ? 'B' : 'C';
   }
@@ -4393,12 +4675,7 @@ var VN = (function () {
     var g = D.active, r = REC[g.recId], c = chapter();
     var grade = gradeOf(CUR);
     var elapsed = (Date.now() - CUR.startedAt) / 1000;
-    var condOk = !g.cond || (
-      g.cond === 'perfect' || g.cond === 'ristretto' || g.cond === 'lungo' || g.cond === 'microfoam' || g.cond === 'extrahot'
-        ? CUR.timing === 'perfect'
-        : g.cond === 'plain' ? r.top === 'none'
-        : g.cond === 'quick' ? elapsed <= 12 : true
-    );
+    var condOk = condMet(CUR, g.cond, elapsed);
 
     var basePrice = r.p * c.mul * 1.5;
     var tip = grade === 'S' ? 5 : grade === 'A' ? 3 : grade === 'B' ? 0 : -2;
@@ -4541,7 +4818,7 @@ var VN = (function () {
     paintDayCard(evRes, bonus, passes, c);
     save();
     renderBoss();
-    if (evRes) {
+    if (evRes && !(D && D.evtRepeat)) {   /* 다시 본 사건은 후일담 VN 없이 결산 카드에만 */
       var ep = evEpilogue(evRes);
       if (ep) {
         VN.play(ep, function () { openDayCard(); }, { track: 'story' });
@@ -4659,6 +4936,17 @@ var VN = (function () {
   /* ══════════════════════════════════════════════
      보스 쇼다운 — 제한 시간 3잔
      ══════════════════════════════════════════════ */
+  /* 📈 보스 심사 배율 — 요구 스펙 충족률(0~1, 네 스탯 중 가장 모자란 것)에 따라 0.45~1.2.
+     14일 동안 연구·장비로 스펙을 채워야 통과가 쉬워진다(예전엔 1~1.45 라 스펙 0 으로도 S 3잔이면 최종 보스 통과).
+     충족률 50% 미만이면 S 3잔으로도 100 에 못 미친다 → 성장이 필수. */
+  function sdMul(p) { return 0.45 + 0.75 * clamp(p, 0, 1); }
+  function sdOutlook(p) {
+    var m = sdMul(p), s = BAL.gradePts.S * m, a = BAL.gradePts.A * m;
+    if (s * 3 < BAL.sdNeed) return { m: m, cls: 'bad', t: '지금 스펙으론 S 3잔이어도 통과 불가 — 연구·장비로 스펙을 채워요' };
+    if (s * 2 + a < BAL.sdNeed) return { m: m, cls: 'warn', t: 'S 3잔이 전부 나와야 통과' };
+    if (s + a * 2 < BAL.sdNeed) return { m: m, cls: 'ok', t: 'S 2잔 + A 1잔이면 통과' };
+    return { m: m, cls: 'good', t: 'A 3잔만 내도 거의 통과 — 여유 있어요' };
+  }
   function startShowdown() {
     var c = chapter();
     var specBonus = needPct();
@@ -4676,7 +4964,7 @@ var VN = (function () {
     $('sdWho').textContent = '보스 · ' + c.bn;
     $('sdMenu').textContent = c.menu;
     $('sdLine').textContent = c.intro;
-    $('sdNote').innerHTML = '초록 구간 보정 <b>+' + Math.round(specBonus * 35) + '%</b> · 실수 방지 <b>' + SD.forgive + '회</b> · 제한 시간 <b>' + SD.timeLeft + '초</b>';
+    $('sdNote').innerHTML = '심사 배율 <b>×' + sdMul(specBonus).toFixed(2) + '</b> · 초록 구간 보정 <b>+' + Math.round(specBonus * 35) + '%</b> · 실수 방지 <b>' + SD.forgive + '회</b> · 제한 시간 <b>' + SD.timeLeft + '초</b>';
     $('sdResult').classList.remove('on');
     renderSdGauge();
     SND.bgm('boss'); SND.voice('showdown');
@@ -4706,7 +4994,7 @@ var VN = (function () {
     else if (r.base === 'esp' || r.base === 'dark') { conds.push('ristretto'); conds.push('lungo'); }
     conds.push('perfect', 'quick');
     var cond = first ? null : pick(conds);
-    SD.cup = buildCup(c.rec, cond);
+    SD.cup = buildCup(c.rec, cond, { sd: 1 });
     SD.cup.zoneMul = SD.zoneMul;
     $('sdOrder').innerHTML = '';
     renderCup('sd', SD.cup, { active: true });
@@ -4727,11 +5015,16 @@ var VN = (function () {
   function sdCupDone() {
     if (!SD || !SD.on || !SD.cup || !SD.playing) return;
     var cup = SD.cup, grade = 'C';
+    var el = (Date.now() - cup.startedAt) / 1000;
     var pts = 2 + (cup.timing === 'perfect' ? 2 : cup.timing === 'good' ? 1 : 0) - Math.min(3, cup.errors);
-    if ((Date.now() - cup.startedAt) / 1000 <= 9) pts += 1;
+    if (el <= 9) pts += 1;
+    /* 보스 조건 — 맞히면 +1, 어기면 -2 (예전엔 조건을 보여만 주고 채점은 안 했다) */
+    var cOk = condMet(cup, cup.cond, el);
+    if (cup.cond) pts += cOk ? 1 : -2;
     grade = pts >= 5 ? 'S' : pts >= 4 ? 'A' : pts >= 3 ? 'B' : 'C';
     SD.cups.push(grade);
-    var add = BAL.gradePts[grade] * (1 + SD.specBonus * 0.45);
+    if (cup.cond && !cOk) floaty('조건 실패!', 50, 22, 'bad');
+    var add = BAL.gradePts[grade] * sdMul(SD.specBonus);
     SD.gauge = Math.min(120, SD.gauge + add);
     SD.cupIdx += 1;
     renderSdGauge();
@@ -4958,9 +5251,18 @@ var VN = (function () {
       else if (t.hasAttribute('data-rec')) buyResearch(t.getAttribute('data-rec'));
     });
 
-    $('bar').addEventListener('click', function () {
-      if (CUR && CUR.running) stopExtract();
+    /* 누르고 있는 동안 조리 · 떼면 멈춤 — 마우스·터치·펜 공통 */
+    ['bar', 'sdBar'].forEach(function (bid) {
+      var b = $(bid);
+      b.addEventListener('pointerdown', function (e) { if (holdStart()) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (er) { } } });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, function () { holdEnd(); }); });
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     });
+    window.addEventListener('blur', function () { holdEnd(); });
+    document.addEventListener('click', function (e) {
+      var hb = e.target.closest && e.target.closest('.heatbtn');
+      if (hb) { e.stopPropagation(); setHeat(hb.getAttribute('data-heat') | 0); }
+    }, true);
     $('barPrepBtn').addEventListener('click', function (e) {
       e.stopPropagation();
       var cup = activeCup();
@@ -4993,14 +5295,15 @@ var VN = (function () {
       floaty('멘탈 +5 ♥', 28, 42, 'perfect');
       renderHUD();
     });
-    $('sdBar').addEventListener('click', function () {
-      if (SD && SD.cup && SD.cup.running) stopExtract();
-    });
 
     document.addEventListener('keydown', function (e) {
       if ((e.key === ' ' || e.key === 'Enter')) {
-        if ((CUR && CUR.running) || (SD && SD.cup && SD.cup.running)) { e.preventDefault(); stopExtract(); }
+        var ac = activeCup();
+        if (ac && ac.running) { e.preventDefault(); if (!e.repeat) holdStart(); }
       }
+      /* Q·W·E = 불 세기 약·중·강 */
+      var hk = { q: 1, w: 2, e: 3 }[String(e.key).toLowerCase()];
+      if (hk && !VN.isOpen()) { setHeat(hk); }
       /* 숫자키 1~6 = 재료 칩 */
       if (/^[1-6]$/.test(e.key) && !VN.isOpen()) {
         var id = SD && SD.on ? 'sd' : 'play';
@@ -5008,6 +5311,9 @@ var VN = (function () {
         var idx = (e.key | 0) - 1;
         if (chips[idx]) { e.preventDefault(); tapIng(chips[idx].getAttribute('data-ing')); }
       }
+    });
+    document.addEventListener('keyup', function (e) {
+      if (e.key === ' ' || e.key === 'Enter') holdEnd();
     });
     document.addEventListener('visibilitychange', function () {
       if (!D) return;
@@ -5094,6 +5400,8 @@ var VN = (function () {
     extract: {
       stop: stopExtract,
       stopAt: function (p) { if (activeCup()) { activeCup().pos = p; stopExtract(); } },
+      hold: holdStart, release: holdEnd, heat: setHeat,
+      pos: function () { var c = activeCup(); return c ? c.pos : null; },
       running: function () { var c = activeCup(); return !!(c && c.running); },
       zone: function () { var c = activeCup(); return c && c.zone; }
     },
@@ -5101,8 +5409,8 @@ var VN = (function () {
     fever: function () { startFever(); },
     autoServe: function () {
       if (!D || !D.active) return false;
-      var cup = CUR, r = REC[D.active.recId];
-      for (var i = 0; i < r.seq.length; i++) tapIng(r.seq[i]);
+      var need = CUR ? CUR.need.slice() : [];
+      for (var i = 0; i < need.length; i++) tapIng(need[i]);
       if (CUR && CUR.running) { var z = CUR.zone; CUR.pos = (z[0] + z[1]) / 2; stopExtract(); }
       return true;
     },
@@ -5115,8 +5423,8 @@ var VN = (function () {
       stop: function () { return stopExtract(); },
       finishCupS: function () {
         if (!SD || !SD.cup) return;
-        var r = REC[SD.cup.recId];
-        for (var i = 0; i < r.seq.length; i++) tapIng(r.seq[i]);
+        var need = SD.cup.need.slice();   /* 손님 조건(토핑 빼기·아이스)이 반영된 실제 주문 */
+        for (var i = 0; i < need.length; i++) tapIng(need[i]);
         if (SD.cup && SD.cup.running) { SD.cup.pos = (SD.cup.zone[0] + SD.cup.zone[1]) / 2; stopExtract(); }
       }
     },
