@@ -6026,6 +6026,58 @@ function grudgeOf(name){
   const cn=canonOfName(name);
   return GRUDGE.find(g=>g.name===name||canonOfName(g.name)===cn)||null;
 }
+// 🔗 [2026-12-04 사장님 지시 「부계정이 특정된 유저는 웹 프로필 닉네임변경로그에 부계정정보도 같이 표기」]
+//   ACCOUNT_LINKS 탭(분석기 v84.02↑) = (디스코드ID, PUUID) 조합 누적 기록. 같은 디스코드로 분석기에 접속한
+//   서로 다른 롤 계정 = 부계정 후보. 디스코드ID 는 화면에 내지 않고 묶는 데만 쓴다. 탭 없거나 실패 시 빈 맵(무해).
+let ACCT_LINKS={byPu:new Map(), byDid:new Map()};   // puuid -> Set(did) · did -> [{pu,nick,last}]
+function acctLinksFromRows(rows){
+  const byPu=new Map(), byDid=new Map();
+  for(const r of rows||[]){
+    const did=String(r.did||"").trim(), pu=String(r.pu||"").trim().toLowerCase();
+    if(!/^\d{5,25}$/.test(did)||!pu) continue;
+    if(!byPu.has(pu)) byPu.set(pu,new Set());
+    byPu.get(pu).add(did);
+    if(!byDid.has(did)) byDid.set(did,[]);
+    const L=byDid.get(did); if(!L.some(x=>x.pu===pu)) L.push({pu,nick:String(r.nick||"").trim(),last:String(r.last||"").slice(0,10)});
+  }
+  return {byPu,byDid};
+}
+function loadAcctLinks(){
+  return new Promise((resolve)=>{
+    const cb="__alCb_"+Math.floor(performance.now())+"_"+Math.floor(Math.random()*1e6);
+    let done=false;
+    const s=document.createElement("script");
+    const cleanup=()=>{try{delete window[cb];}catch(e){window[cb]=undefined;} if(s.parentNode)s.parentNode.removeChild(s);};
+    const empty=()=>acctLinksFromRows([]);
+    window[cb]=(resp)=>{ done=true; cleanup();
+      try{
+        const cols=(resp.table.cols||[]).map(c=>(c.label||"").trim());
+        const di=cols.indexOf("디스코드ID"), pi=cols.indexOf("PUUID"), ni=cols.indexOf("닉네임"), li=cols.indexOf("마지막확인");
+        if(di<0||pi<0||cols.indexOf("확인횟수")<0){ resolve(empty()); return; }   // 탭 부재 → gviz 가 첫 시트로 폴백한 것
+        const rows=[];
+        for(const row of (resp.table.rows||[])){
+          const c=row.c||[]; const g=i=>(i<0||c[i]==null)?"":(c[i].f!=null&&typeof c[i].v!=="string"?String(c[i].v):String(c[i].v==null?"":c[i].v));
+          rows.push({did:g(di),pu:g(pi),nick:g(ni),last:g(li)});
+        }
+        resolve(acctLinksFromRows(rows));
+      }catch(e){ resolve(empty()); }
+    };
+    s.onerror=()=>{ if(!done){cleanup(); resolve(empty());} };
+    s.src=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=ACCOUNT_LINKS&range=A1:F3000&headers=1&tqx=out:json;responseHandler:${cb}`;   // range: 탭이 아직 없어 첫 시트로 폴백해도 작게;
+    document.body.appendChild(s);
+    setTimeout(()=>{ if(!done){cleanup(); resolve(empty());} },12000);
+  });
+}
+/* 이 사람(PUUID 목록)과 같은 디스코드로 확인된 다른 계정들. 본인 PUUID 는 뺀다. */
+function acctAltsOf(puuids, AL){
+  AL=AL||ACCT_LINKS; const mine=new Set([...puuids].map(x=>String(x||"").trim().toLowerCase()).filter(Boolean));
+  const out=new Map();
+  for(const pu of mine) for(const did of (AL.byPu.get(pu)||[])) for(const a of (AL.byDid.get(did)||[])){
+    if(mine.has(a.pu)) continue;
+    const o=out.get(a.pu); if(!o||(a.last||"")>(o.last||"")) out.set(a.pu,a);
+  }
+  return [...out.values()];
+}
 function loadGrudge(){
   return new Promise((resolve)=>{
     const cb="__grCb_"+Math.floor(performance.now())+"_"+Math.floor(Math.random()*1e6);
@@ -14637,7 +14689,14 @@ function nickHistHtml(name){
     e.n++;
     if(d){ if(!e.min||d<e.min)e.min=d; if(!e.max||d>e.max)e.max=d; }
   }
-  if(m.size<2) return "";
+  // 🔗 같은 디스코드로 분석기에 접속한 다른 계정(ACCOUNT_LINKS) — 이미 위 목록(닉변·LINK_ACCOUNT)에 있는 이름은 빼고
+  const pus=new Set(parts.map(r=>String(r["PUUID"]||"").trim().toLowerCase()).filter(Boolean));
+  const seen=new Set([...m.keys()].map(tnorm));
+  const alts=acctAltsOf(pus).map(a=>{
+    const nm=(typeof CANON_BY_PUUID!=='undefined'&&CANON_BY_PUUID.get(a.pu))||a.nick;   // 내전 기록에 있으면 최신 닉
+    return {nm,last:a.last};
+  }).filter(a=>a.nm&&!seen.has(tnorm(a.nm))&&(seen.add(tnorm(a.nm)),true));
+  if(m.size<2&&!alts.length) return "";
   const cur=tnorm(name);
   const list=[...m.entries()].sort((a,b)=>(a[1].max||"")<(b[1].max||"")?1:-1);   // 최근 사용 순
   const rows=list.map(([nm,e])=>{
@@ -14646,8 +14705,13 @@ function nickHistHtml(name){
       <span>${isCur?'🟢 ':''}<b${isCur?' style="color:var(--gold)"':''}>${esc(nm)}</b>${isCur?' <span class="muted" style="font-size:var(--fs-xs)">현재</span>':''}</span>
       <span class="muted" style="font-size:var(--fs-sm);white-space:nowrap">${e.min===e.max?esc(e.max):esc(e.min)+" ~ "+esc(e.max)} · ${e.n}판</span></div>`;
   }).join("");
-  return `<div class="card" style="margin-top:14px"><h2>📛 닉네임 기록 <span class="muted" style="font-size:var(--fs-sm);font-weight:400">${m.size}개</span></h2>
-    <div class="muted" style="font-size:var(--fs-sm);margin:2px 0 6px">같은 사람으로 확인된 이름들(닉변·부계 포함) — 내전 기록의 사용 기간·판수 기준</div>${rows}</div>`;
+  const altRows=alts.length?`<div class="muted" style="font-size:var(--fs-xs);margin:10px 0 2px;font-weight:800">🎭 부계정 · 같은 디스코드로 분석기에 접속한 계정</div>`+alts.map(a=>
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px;border-top:1px solid var(--line);font-size:var(--fs-sm)">
+      <span>🎭 <b>${esc(a.nm)}</b> <span class="muted" style="font-size:var(--fs-xs)">부계정</span></span>
+      <span class="muted" style="font-size:var(--fs-sm);white-space:nowrap">${a.last?"마지막 확인 "+esc(a.last):""}</span></div>`).join(""):"";
+  const total=m.size+alts.length;
+  return `<div class="card" style="margin-top:14px"><h2>📛 닉네임 기록 <span class="muted" style="font-size:var(--fs-sm);font-weight:400">${total}개</span></h2>
+    <div class="muted" style="font-size:var(--fs-sm);margin:2px 0 6px">같은 사람으로 확인된 이름들(닉변·부계 포함) — 내전 기록의 사용 기간·판수 기준</div>${rows}${altRows}</div>`;
 }
 /* ============== 📊 플레이스타일 (2026-09-11 사장님 지시 "op.gg 플레이 스타일 페이지처럼 세부 데이터") ==============
    CLASSIC_NORMAL 행(현재 패치 필터)의 '지표' 팩(g골드|cs|m분|kp킬관여|vs시야|cw제어와드|wp설치|wk제거|op오브젝트관여|tk포탑|dt받은피해|hs힐실드|dr용|br바론)
@@ -16085,6 +16149,7 @@ const LATE_TABS={
   ghosts:     ()=>loadGhosts().then(v=>{ GHOSTS=v; }),
   predictions:()=>loadPredictions().then(v=>{ PREDICTIONS=v; computePredTitles(); }),
   grudge:     ()=>loadGrudge().then(v=>{ GRUDGE=v; }),
+  acctlinks:  ()=>loadAcctLinks().then(v=>{ ACCT_LINKS=v; }),   // 🔗 부계정(같은 디스코드) — 프로필 닉네임 기록
   mitowins:   ()=>loadMitoWins().then(v=>{ MITO_WINS=v; }),
   mitogames:  ()=>loadMitoGames().then(v=>{ MITO_CODE_BY_GAME=v; }),
   lckgpti:    ()=>loadLckGpti().then(v=>{ LCK_GPTI=v; }),
@@ -16102,7 +16167,7 @@ function sheetTab(key){
 }
 const _tabReady=k=>!!TAB_DONE[k];
 /* 인물 카드·프로필이 함께 쓰는 탭 — 카드 팝업은 바로 뜨고, 이 탭이 도착하면 카드만 다시 채운다(openPlayerCard). */
-const ID_TABS=["titles","careers","aieval","mbti","myeol","tierhist","ghosts","mitowins","grudge"];
+const ID_TABS=["titles","careers","aieval","mbti","myeol","tierhist","ghosts","mitowins","grudge","acctlinks"];
 /* 화면별로 '먼저 있어야 하는' 탭. 여기 없는 화면은 지연 탭과 무관하게 바로 그린다(홈·내전기록·멸망전·클랜일정…). */
 const ROUTE_TABS={ player:ID_TABS, gpti:["lckgpti","mbti"], mito:["mitogames"], game:["mitogames"] };
 function _hofNeeds(arg){
@@ -16893,7 +16958,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612040135";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612041730";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
