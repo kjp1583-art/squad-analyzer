@@ -119,21 +119,21 @@ class PackTest(unittest.TestCase):
         self.say("탑", "noflash")
         self.assertEqual(self.ws.beeps, [0x40])
 
-    # ── [v84.00] 히히 보이스 팩 ─────────────────────────────────
+    # ── [v84.00] Heeッ 보이스 팩 ─────────────────────────────────
     def test_hee_pack_uses_voice_hee(self):
         self.config["voice_pack"] = "hee"
         self.put("voice_hee/spell", MP3)
         self.put("voice_ari/spell", MP3)
         self.say("탑", "noflash")
         self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_hee", "spell", MP3)),
-                        "보이스 팩 '히히'면 voice_hee/spell mp3 부터")
+                        "보이스 팩 'Heeッ'면 voice_hee/spell mp3 부터")
 
     def test_hee_pack_falls_back_to_ari(self):
         self.config["voice_pack"] = "hee"
         self.put("voice_ari/spell", MP3)
         self.say("탑", "noflash")
         self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_ari", "spell", MP3)),
-                        "히히 파일이 없으면 아리 mp3 로 대체")
+                        "Heeッ 파일이 없으면 아리 mp3 로 대체")
 
     def test_hee_ignored_when_pack_is_ari(self):
         self.config["voice_pack"] = "ari"
@@ -141,7 +141,7 @@ class PackTest(unittest.TestCase):
         self.put("voice_ari/spell", MP3)
         self.say("탑", "noflash")
         self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_ari", "spell", MP3)),
-                        "기본(아리) 동작은 히히 폴더를 보지 않는다")
+                        "기본(아리) 동작은 Heeッ 폴더를 보지 않는다")
 
     # ── 기존 팩 동작 유지 ────────────────────────────────────────
     def test_tts_ignores_other_packs(self):

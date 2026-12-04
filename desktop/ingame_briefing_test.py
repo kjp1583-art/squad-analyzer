@@ -989,11 +989,11 @@ class AriClipTest(unittest.TestCase):
         self.assertEqual(ns["_brief_clip_file"](99), "")
         self.assertEqual(ns["_brief_clip_file"](0), "")
 
-    # 🎙 [v84.00] 보이스 팩 — 히히를 고르면 voice_hee/brief, 아니면 voice_ari/brief
+    # 🎙 [v84.00] 보이스 팩 — Heeッ를 고르면 voice_hee/brief, 아니면 voice_ari/brief
     def test_clip_file_uses_hee_pack(self):
         ns = load(make_ns(config={"voice_pack": "hee"}))
         p = ns["_brief_clip_file"](1)
-        self.assertIn(os.path.join("voice_hee", "brief"), p, "히히 팩이면 voice_hee/brief 를 읽는다")
+        self.assertIn(os.path.join("voice_hee", "brief"), p, "Heeッ 팩이면 voice_hee/brief 를 읽는다")
         ns2 = load(make_ns(config={"voice_pack": "ari"}))
         self.assertIn(os.path.join("voice_ari", "brief"), ns2["_brief_clip_file"](1),
                       "기본(아리) 동작은 그대로 voice_ari/brief")
@@ -1003,7 +1003,7 @@ class AriClipTest(unittest.TestCase):
         self.assertIs(ns["_brief_clips"](), ns["_BRIEF_CLIPS_HEE"])
         self.assertEqual(len(ns["_BRIEF_CLIPS_HEE"]), 42)
         self.assertNotEqual(ns["_BRIEF_CLIPS_HEE"][1][1], ns["_BRIEF_CLIPS"][1][1],
-                            "히히 테이크 길이는 아리와 다르다(같은 표를 쓰면 안 된다)")
+                            "Heeッ 테이크 길이는 아리와 다르다(같은 표를 쓰면 안 된다)")
 
 
 class BundleTest(unittest.TestCase):
@@ -1018,8 +1018,8 @@ class BundleTest(unittest.TestCase):
 
     def test_spec_includes_hee_assets(self):
         spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
-        self.assertIn("voice_hee/brief/*.mp3", spec, "spec 에 히히 브리핑 42종이 빠졌습니다")
-        self.assertIn("voice_hee/spell/*.mp3", spec, "spec 에 히히 스펠 10종이 빠졌습니다")
+        self.assertIn("voice_hee/brief/*.mp3", spec, "spec 에 Heeッ 브리핑 42종이 빠졌습니다")
+        self.assertIn("voice_hee/spell/*.mp3", spec, "spec 에 Heeッ 스펠 10종이 빠졌습니다")
         self.assertIn("'voice_hee/brief'", spec)
         self.assertIn("'voice_hee/spell'", spec)
 
