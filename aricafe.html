@@ -2167,9 +2167,12 @@ var SND = (function () {
     if (!voReady || muted || vol.vo <= 0.01) return false;
     var a = VO[key]; if (!a) return false;
     var now = Date.now();
-    if (now - voLast < 140) return false;         // 겹침 방지
+    if (now - voLast < 140) return false;         // 연타 방지
     voLast = now;
     try {
+      if (lastEl && !lastEl.paused) {             // 앞 보이스 재생 중이면 정지해 겹침 방지
+        try { lastEl.pause(); lastEl.currentTime = 0; } catch (e) { }
+      }
       var inst = a.cloneNode();
       inst.volume = Math.max(0, Math.min(1, vol.vo)) * (opt && opt.gain ? opt.gain : 1);
       var pr = inst.play();
