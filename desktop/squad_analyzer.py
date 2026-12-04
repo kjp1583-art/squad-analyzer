@@ -378,15 +378,21 @@ def save_config(cfg):
 APP_CONFIG = load_config()
 
 def migrate_voice_pack(cfg):
-    """🎙 [v84.03] 보이스 팩 1회 마이그레이션 — 예전엔 저장된 값이 없으면 'ari'(아리)로 시작했다.
-       그래서 설정을 한 번이라도 저장한 사람은 '아리'가 박혀 있는데, 그건 고른 값이 아니라 옛 기본값일 수 있다.
-       표식(voice_pack_v)이 없는 config 는 이번 한 번만 'default'(하윤)로 옮기고, 이후에 고른 값은 건드리지 않는다.
-       반환: 이번에 바꿨으면 True(호출부가 파일에 내려 쓴다)."""
+    """🎙 [v84.03/v84.05] 보이스 팩 1회 마이그레이션.
+       - v3: 표식(voice_pack_v)이 없는 config 는 'default'(하윤)로 1회 전환.
+       - v4: 옛날 '스펠 타이머 음성=tts(내장 wav)'가 남아 있으면 상단 '보이스 팩'과 연동되도록 'ari'로 1회 전환."""
     try:
-        if "voice_pack_v" in cfg: return False
-        cfg["voice_pack"] = "default"
-        cfg["voice_pack_v"] = 3
-        return True
+        v = int(cfg.get("voice_pack_v") or 0)
+        changed = False
+        if "voice_pack_v" not in cfg:
+            cfg["voice_pack"] = "default"
+            changed = True
+        if v < 4:
+            if (cfg.get("spell_voice_pack") or "").strip().lower() in ("", "tts"):
+                cfg["spell_voice_pack"] = "ari"
+            cfg["voice_pack_v"] = 4
+            changed = True
+        return changed
     except Exception:
         return False
 
@@ -2139,26 +2145,40 @@ _SPELL_IMG_TK = {}    # 챔프 한글명 → PhotoImage (GUI 스레드에서만 
 _SPELL_MCI = {"alias": "", "tag": 0}   # 🔊 [v83.98] 아리 스펠 음성 mp3 재생용 MCI 별칭
 
 def _spell_mci_play(path):
-    """🔊 [v83.98] MCI 로 mp3 재생 — 핫키 스레드를 막지 않는다(비동기). 이전 재생은 끊고 새로 튼다.
-       Windows 내장 기능만 쓴다(ffmpeg·pygame 추가 없음). 실패는 조용히 False → 호출부가 기존 wav/비프로 대체."""
+    """🔊 [v83.98/v84.05] MCI 로 mp3 재생 — 핫키 스레드를 막지 않으면서 단일 워커 스레드에서 open→play wait→close 수행."""
     try:
-        winmm = ctypes.windll.winmm
-        winmm.mciSendStringW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p]
-        winmm.mciSendStringW.restype = ctypes.c_uint
-        def cmd(t): return winmm.mciSendStringW(t, None, 0, None)
-        prev = _SPELL_MCI.get("alias") or ""
-        if prev: cmd(f"close {prev}")
-        _SPELL_MCI["tag"] = int(_SPELL_MCI.get("tag") or 0) + 1
-        alias = f"sv{_SPELL_MCI['tag'] % 10000}"
-        if cmd(f'open "{path}" type mpegvideo alias {alias}'):
-            if cmd(f'open "{path}" alias {alias}'):
-                return False
-        if cmd(f"play {alias}"):
-            cmd(f"close {alias}"); return False
-        _SPELL_MCI["alias"] = alias
-        try: _voice_play_bump()          # 🎙 [v84.03] 스펠 안내 실제 재생 카운트
-        except Exception: pass
-        threading.Thread(target=_spell_mci_release, args=(alias,), daemon=True).start()
+        if os.name != "nt":
+            return False
+        def _worker():
+            alias = None
+            try:
+                winmm = ctypes.windll.winmm
+                winmm.mciSendStringW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p]
+                winmm.mciSendStringW.restype = ctypes.c_uint
+                def cmd(t): return winmm.mciSendStringW(t, None, 0, None)
+                prev = _SPELL_MCI.get("alias") or ""
+                if prev: cmd(f"close {prev}")
+                _SPELL_MCI["tag"] = int(_SPELL_MCI.get("tag") or 0) + 1
+                alias = f"sv{_SPELL_MCI['tag'] % 10000}"
+                if cmd(f'open "{path}" type mpegvideo alias {alias}'):
+                    if cmd(f'open "{path}" alias {alias}'):
+                        return
+                _SPELL_MCI["alias"] = alias
+                if cmd(f"play {alias} wait"):
+                    return
+                try: _voice_play_bump()
+                except Exception: pass
+            except Exception:
+                pass
+            finally:
+                if alias:
+                    try:
+                        ctypes.windll.winmm.mciSendStringW(f"close {alias}", None, 0, None)
+                    except Exception:
+                        pass
+                    if (_SPELL_MCI.get("alias") or "") == alias:
+                        _SPELL_MCI["alias"] = ""
+        threading.Thread(target=_worker, daemon=True).start()
         return True
     except Exception:
         return False
