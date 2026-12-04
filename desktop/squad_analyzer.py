@@ -8659,10 +8659,13 @@ def load_champion_image(champ_kor_name, size=32):
 
 
 def _champ_img_ready(champ_kor_name, size=32):
-    """그 초상화가 **지금** 캐시에 있나(위젯을 다시 그릴지 판단용) — 네트워크를 타지 않는다."""
+    """그 초상화가 **지금** 캐시에 있나(PhotoImage 또는 백그라운드 다운로드 완료 bytes) — 네트워크를 타지 않는다."""
     eng = get_champ_eng_name(champ_kor_name) if champ_kor_name else None
     if not eng: return False
-    return f"{eng}_{size}" in champion_image_cache
+    if f"{eng}_{size}" in champion_image_cache:
+        return True
+    with _CHAMP_IMG_LOCK:
+        return eng in _CHAMP_IMG_BYTES
 
 # 🎯 [v83.4 사장님 지시] "밴 당할 시 승률 N% 하락" 을 현재포지션 기준으로도 낸다.
 #   기존 줄은 그 사람의 **전체 라인** 승률을 기준으로 계산한다 — 원딜만 하는 사람에겐 맞지만,
