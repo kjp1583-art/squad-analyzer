@@ -53,7 +53,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "83.99"
+CURRENT_VERSION = "84.01"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -358,7 +358,7 @@ def load_config():
                    "show_lolps_card": True,    # 🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드(기본 켬 = 기존 동작)
                    "ingame_tts_briefing": True,   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
                    "ingame_brief_ari": True,   # 🎙 [v83.98] 브리핑을 아리 음성 42종으로(끄면 뉴럴 TTS)
-                   "voice_pack": "ari",        # 🎙 [v84.00] 보이스 팩: 'ari'=아리 / 'hee'=히히(브리핑+스펠 동시 적용)
+                   "voice_pack": "ari",        # 🎙 [v84.00] 보이스 팩: 'ari'=아리 / 'hee'=Heeッ(브리핑+스펠 동시 적용)
                    "spell_voice_pack": "ari"}   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
     # [v82.30] lol_auto_show 기본값을 설정 UI(True)와 일치시킴
     try:
@@ -2080,7 +2080,7 @@ def _spell_say(pos_kor, kind):
         # 🎙 팩 선택(환경 설정): 'ari'=아리 보이스(mp3), 'pickle'=피클 보이스팩, 'dub'=성우 더빙판, 'tts'=내장 AI
         _pack = APP_CONFIG.get("spell_voice_pack", "ari")
         if _pack == "ari":
-            # 🎙 [v84.00] 보이스 팩이 '히히'면 히히 스펠 mp3 먼저 → 없으면 아리 → 내장 wav 순으로 떨어진다.
+            # 🎙 [v84.00] 보이스 팩이 'Heeッ'면 Heeッ 스펠 mp3 먼저 → 없으면 아리 → 내장 wav 순으로 떨어진다.
             if str(APP_CONFIG.get("voice_pack", "ari")) == "hee":
                 _dirs = (("voice_hee/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
             else:
@@ -11292,7 +11292,7 @@ _BRIEF_CLIPS = {
     42: ("승률팽팽", 4.88),
 }
 
-# 🎙 [v84.00] 히히(hee) 보이스 팩 — 같은 42줄, 같은 파일명 규칙. 길이만 다르다(정본 work/fishaudio/hee52/final/manifest.json).
+# 🎙 [v84.00] Heeッ(hee) 보이스 팩 — 같은 42줄, 같은 파일명 규칙. 길이만 다르다(정본 work/fishaudio/hee52/final/manifest.json).
 _BRIEF_CLIPS_HEE = {
     1: ("우리탑_3연승", 4.31),
     2: ("우리정글_3연승", 4.62),
@@ -16469,11 +16469,11 @@ class ClanSettingsWindow(tk.Toplevel):
                               "끄면 챔피언을 골라도 뜨지 않고, 떠 있던 카드도 바로 사라집니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
-        # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종 + 스펠 안내를 같은 목소리로(아리 / 히히). 모든 사용자에게 노출.
+        # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종 + 스펠 안내를 같은 목소리로(아리 / Heeッ). 모든 사용자에게 노출.
         self.var_pack = tk.StringVar(value=APP_CONFIG.get("voice_pack", "ari"))
         opt_pk = tk.Frame(body_frame, bg=theme.BG); opt_pk.pack(fill="x", pady=10)
         rb_pk = tk.Frame(opt_pk, bg=theme.BG); rb_pk.pack(side="right", padx=(8, 6))
-        for _lbl, _val in (("아리", "ari"), ("히히", "hee")):
+        for _lbl, _val in (("아리", "ari"), ("Heeッ", "hee")):
             tk.Radiobutton(rb_pk, text=_lbl, variable=self.var_pack, value=_val,
                            bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
                            activebackground=theme.BG, activeforeground=theme.TEXT,
@@ -16481,7 +16481,7 @@ class ClanSettingsWindow(tk.Toplevel):
         txt_pk = tk.Frame(opt_pk, bg=theme.BG); txt_pk.pack(side="left", fill="both", expand=True)
         tk.Label(txt_pk, text="보이스 팩", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
         tk.Label(txt_pk, text="인게임 브리핑과 스펠 타이머 안내를 같은 목소리로 읽습니다. "
-                             "'아리'는 아리 보이스(voice_ari), '히히'는 히히 보이스(voice_hee) 팩을 씁니다. "
+                             "'아리'는 아리 보이스(voice_ari), 'Heeッ'는 Heeッ 보이스(voice_hee) 팩을 씁니다. "
                              "고른 팩 파일이 없으면 아리(기본) 음성으로 자동 대체됩니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
@@ -16554,7 +16554,7 @@ class ClanSettingsWindow(tk.Toplevel):
         ttk.Checkbutton(opt_bari, variable=self.var_bari, style="TCheckbutton").pack(side="right", padx=(8, 6))
         txt_bari = tk.Frame(opt_bari, bg=theme.BG); txt_bari.pack(side="left", fill="both", expand=True)
         tk.Label(txt_bari, text="🎙 인게임 브리핑을 고른 보이스 팩으로", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_bari, text="위에서 고른 보이스 팩(아리 / 히히)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
+        tk.Label(txt_bari, text="위에서 고른 보이스 팩(아리 / Heeッ)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
         # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
