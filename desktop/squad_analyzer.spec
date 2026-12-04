@@ -77,6 +77,8 @@ hiddenimports += [
     'lobby_draft',    # 🎲 [v83.79] 내전진행(팀뽑 자동화) — 함수 안 지연 import 라 명시하지 않으면 빠질 수 있다
     'PIL.ImageFont',   # 🎨 v83.75 카드 렌더러의 글자(게이지 숫자) — 없으면 숫자가 기본 폰트로 떨어진다
     'card_render',     # 🎨 v83.75 Pillow 카드·게이지·뱃지 렌더러(별도 모듈 — 같은 폴더)
+    'gear_icon',       # ⚙️ v84.08 헤더 옵션 톱니바퀴 아이콘 렌더러(별도 모듈 — 같은 폴더)
+    'PIL.ImageChops',  # ⚙️ v84.08 톱니바퀴 이빨 8개를 회전해 합치는 합집합 연산
 ]
 
 hiddenimports = sorted(set(hiddenimports))

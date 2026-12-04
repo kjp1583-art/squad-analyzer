@@ -48,6 +48,17 @@ except Exception:
     CARD = None
     CARD_UI = False
 
+# ⚙️ [v84.08 사장님 지시] 헤더 옵션 버튼 = 손으로 그린 톱니바퀴 아이콘.
+#   card_render 와 같은 규칙의 순수 Pillow 모듈(tkinter 없음) — 창 없이 그려 PNG 로 검증할 수 있고,
+#   여기서는 배경색까지 합성된 이미지를 ImageTk.PhotoImage 로 바꿔 라벨에 얹기만 한다.
+#   모듈이 없거나 렌더가 실패하면 헤더 버튼은 글자 '⚙' 로 조용히 폴백한다(앱은 그대로 뜬다).
+try:
+    import gear_icon as GEAR
+    GEAR_UI = bool(PILLOW_INSTALLED)
+except Exception:
+    GEAR = None
+    GEAR_UI = False
+
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # =========================================================================
@@ -14854,9 +14865,68 @@ def create_graphic_ui():
 
     # 🧲 [2026-11-27] 상단 메뉴 = lol.ps 스타일 텍스트 전용 가로 1줄(아이콘 없음).
     #    hover = 글자 밝아짐(TEXT) + 미세 배경(BG_RAISED), 선택 상태 = 하단 2px 액센트 밑줄.
-    #    폭은 글자 길이에 맞춰 자동 — 1280(컴팩트)에서도 10칸이 한 줄에 다 들어간다(_nav_fit 보정).
-    nav_bar = tk.Frame(left_header, bg=theme.BG_BAR)
-    nav_bar.pack(expand=True, anchor="w")
+    #    폭은 글자 길이에 맞춰 자동 — 1280(컴팩트)에서도 9칸이 한 줄에 다 들어간다(_nav_fit 보정).
+    # ⚙️ [v84.08 사장님 지시] 옵션(설정) = 글자 메뉴 대신 '팀초대' 바로 위 톱니바퀴 아이콘.
+    #    · 톱니는 Pillow 로 직접 그려(gear_icon) 8배로 그린 뒤 LANCZOS 로 줄인다 — 이모지·글꼴에 기대지 않는다.
+    #    · 알파값을 헤더 배경(BG_BAR)에 미리 합성해 굽는다 → 라벨에 얹어도 테두리 없이 배경에 자연스럽게 녹아든다
+    #      (은은한 기본 60% → hover 100%, 커서 hand2). 클릭하면 기존 설정 창(ClanSettingsWindow)이 열린다.
+    #    · 메뉴 한 줄은 nav_wrap 으로 묶어 헤더 세로 가운데 정렬을 유지한다(아이콘 줄이 위에 붙어도 균형이 같다).
+    nav_wrap = tk.Frame(left_header, bg=theme.BG_BAR)
+    nav_wrap.pack(expand=True, anchor="w")
+    gear_row = tk.Frame(nav_wrap, bg=theme.BG_BAR)
+    gear_row.pack(side="top", anchor="w", pady=(0, 1))
+    GEAR_PX = [20]                  # 기본 20px — 창 배율(_UI_SCALE)에 따라 17~26px 로 따라간다
+    GEAR_ALPHA = (0.60, 1.0)        # (기본, hover) 불투명도
+    _gear_cache = {}                # px → (idle, hover) PhotoImage — 참조를 들고 있어야 Tk 가 지우지 않는다
+    _gear_live = [False]            # Pillow/렌더 실패 시 False → 글자 폴백
+
+    def _gear_images(px):
+        px = int(px)
+        got = _gear_cache.get(px)
+        if got is None:
+            got = (ImageTk.PhotoImage(GEAR.gear_image(px, theme.TEXT_SUB, GEAR_ALPHA[0], bg=theme.BG_BAR)),
+                   ImageTk.PhotoImage(GEAR.gear_image(px, theme.TEXT_SUB, GEAR_ALPHA[1], bg=theme.BG_BAR)))
+            _gear_cache[px] = got
+        return got
+
+    gear_lbl = tk.Label(gear_row, bg=theme.BG_BAR, bd=0, padx=3, pady=2, cursor="hand2")
+    gear_lbl.pack(side="left")
+
+    def _gear_paint(hover=False):
+        if not _gear_live[0]: return
+        try: gear_lbl.configure(image=_gear_images(GEAR_PX[0])[1 if hover else 0])
+        except Exception: pass
+
+    def _gear_scale():
+        """창 배율에 맞춰 아이콘 크기도 바꾼다 — 글자만 커지고 아이콘이 작아 보이지 않게."""
+        if not _gear_live[0]: return
+        try: px = int(round(20 * max(0.55, min(1.30, _UI_SCALE[0]))))
+        except Exception: px = 20
+        px = max(17, min(26, px))
+        if px == GEAR_PX[0]: return
+        GEAR_PX[0] = px
+        _gear_paint()
+
+    def _open_settings():
+        try: ClanSettingsWindow(root)
+        except Exception as e: messagebox.showerror("설정 오류", f"설정 창을 열지 못했습니다.\n(에러: {e})")
+
+    if GEAR_UI:
+        try:
+            _gear_images(GEAR_PX[0])
+            _gear_live[0] = True
+        except Exception:
+            _gear_live[0] = False
+    if _gear_live[0]:
+        _gear_paint()
+    else:
+        gear_lbl.configure(text="⚙", fg=theme.TEXT_SUB, font=UF(12, "bold"))
+    gear_lbl.bind("<Button-1>", lambda _e: _open_settings())
+    gear_lbl.bind("<Enter>", lambda _e: _gear_paint(True))
+    gear_lbl.bind("<Leave>", lambda _e: _gear_paint(False))
+
+    nav_bar = tk.Frame(nav_wrap, bg=theme.BG_BAR)
+    nav_bar.pack(anchor="w")
 
     class _TextNavBtn:
         """lol.ps 스타일 텍스트 메뉴 버튼 — 아이콘 없는 한 줄, 활성은 하단 2px 밑줄.
@@ -14996,7 +15066,7 @@ def create_graphic_ui():
     btn_posview.config(bg=(theme.SUCCESS if _pv0 else theme.BG_RAISED))   # 켜짐 = 골드 대신 SUCCESS 밑줄
     _POSVIEW_BTN[0] = btn_posview   # 설정 창에서 즉시 갱신할 수 있도록 참조 보관
 
-    _TextNavBtn("설정", lambda: ClanSettingsWindow(root))
+    # ⚙️ [v84.08] 설정은 여기 글자 메뉴로 두지 않는다 — 팀초대 위 톱니바퀴 아이콘(_open_settings)이 그 자리다.
 
     def _open_log():
         try:
@@ -15269,7 +15339,7 @@ def create_graphic_ui():
     _ui_job = [None]
     # 📐 [2026-11-27] 텍스트 메뉴가 1280(컴팩트)에서도 한 줄에 다 들어가게 폭을 지킨다.
     #    자리가 모자라면 개발·기획 크레딧 줄만 접는다 — 메뉴가 잘리거나 2줄로 깨지는 것보다 낫다.
-    #    (내전진행·호출자초대가 붙은 10칸 기준 — 8칸 때 1340 이면 두 칸(=약 130px)만큼 더 필요하다)
+    #    (내전진행·호출자초대가 붙은 9칸 기준 — 8칸 때 1340 이면 한 칸(약 65px)만큼 더 필요하다)
     NAV_CREDIT_MIN_W = 1470
     def _nav_fit():
         try:
@@ -15308,6 +15378,7 @@ def create_graphic_ui():
             if w < 200 or h < 200: return          # 최소화·초기화 중엔 무시
             ui_scale_apply(min(w / UI_BASE_W, h / UI_BASE_H))
             _nav_fit()
+            _gear_scale()
         except Exception: pass
     def _ui_rescale(_e=None):
         if _ui_job[0]:
@@ -16878,7 +16949,8 @@ class GuideWindow(tk.Toplevel):
         ("🔄 자동 업데이트", "새 버전이 나오면 켜져 있는 동안 알아서 받아 교체하고 다시 켭니다."),
         ("직접 누르는 것", None),
         ("🔘 상단 버튼", "화면 위쪽 한 줄 — 팀초대·호출자초대·내전진행·팀뽑선정·모의밴픽·"
-                      "SQUAD.GG·AUC.GG / 포지션별 전환·설정·후원이 바로 눌립니다."),
+                      "SQUAD.GG·AUC.GG / 포지션별 전환·후원이 바로 눌립니다. "
+                      "설정(옵션)은 팀초대 위 톱니바퀴 아이콘입니다."),
         ("🎲 내전진행", "가위바위보 팀장 선정 → 선/후 → 진영 → 1-2-2-2-1 지명까지 로비 채팅으로 자동 진행합니다. "
                      "카운트는 '3' '2' '1' '가위바위보!'를 한 줄씩 보내고, ㅉㅉㅉㅉ(가위)·ㅁㅁㅁㅁ(바위)·ㅂㅂㅂㅂ(보) 같은 "
                      "초성도 알아봅니다. 방에 11~12명이면 관전자를 체크해 참가 10명을 확정하고, 매 차례 남은 후보 중 "
@@ -16889,7 +16961,7 @@ class GuideWindow(tk.Toplevel):
         ("🎯 모스트 표시 전환", "모스트를 '현재 선택한 포지션' 기준으로 볼지 '전체 라인' 기준으로 볼지 바꿉니다."),
         ("🎙 인게임 AI 브리핑", "내전이 시작되면 판마다 한 번, 예상 승률·최근 연승/연패·상대 라인 꼬임·우리 조합 플레이 방향을 "
                             "10~15초 음성으로 읽어 줍니다. 설정에서 끌 수 있고, 인터넷이 없으면 조용히 넘어갑니다."),
-        ("⚙ 설정", "부팅 시 자동 실행(숨김) · 롤 켜질 때 자동 팝업 · 트레이 최소화 · 시너지 3칸 표시 · "
+        ("⚙ 설정 (팀초대 위 톱니바퀴)", "부팅 시 자동 실행(숨김) · 롤 켜질 때 자동 팝업 · 트레이 최소화 · 시너지 3칸 표시 · "
                   "lol.ps 템트리 카드 표시 · 인게임 AI 브리핑 · 창 크기 · 고스트밴픽왕 구독 토큰. 바꾼 뒤 반드시 [설정 및 저장]을 눌러야 적용됩니다."),
         ("알아두면 좋은 것", None),
         ("🧠 고스트밴픽왕", "밴·픽 차례에 AI 추천을 받는 구독 기능입니다. 구독 안 해도 나머지는 전부 무료입니다."),
