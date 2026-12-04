@@ -101,6 +101,33 @@ class RowTest(unittest.TestCase):
         self.assertEqual(len(ns["_saved"]), 1, "바뀐 게 없으면 다시 쓰지 않는다")
 
 
+
+class MigrateTest(unittest.TestCase):
+    """🎙 v84.03 — 표식 없는 옛 config 는 한 번만 '기본'(하윤)으로 옮기고, 이후엔 고른 값을 존중한다."""
+
+    def _fn(self):
+        return _DEFS["migrate_voice_pack"]
+
+    def test_old_ari_moves_to_default_once(self):
+        ns = {"print": lambda *a, **k: None}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[self._fn()], type_ignores=[])), SRC, "exec"), ns)
+        cfg = {"voice_pack": "ari", "spell_voice_pack": "ari"}
+        self.assertTrue(ns["migrate_voice_pack"](cfg))
+        self.assertEqual(cfg["voice_pack"], "default")
+        self.assertEqual(cfg["voice_pack_v"], 3)
+        cfg["voice_pack"] = "ari"          # 사용자가 다시 아리를 고른 뒤
+        self.assertFalse(ns["migrate_voice_pack"](cfg), "두 번째 실행은 아무것도 바꾸지 않는다")
+        self.assertEqual(cfg["voice_pack"], "ari")
+
+    def test_hee_choice_survives_first_migration(self):
+        ns = {"print": lambda *a, **k: None}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[self._fn()], type_ignores=[])), SRC, "exec"), ns)
+        cfg = {}
+        ns["migrate_voice_pack"](cfg)
+        cfg["voice_pack"] = "hee"
+        self.assertFalse(ns["migrate_voice_pack"](cfg))
+        self.assertEqual(cfg["voice_pack"], "hee")
+
 class HeartbeatTest(unittest.TestCase):
     def _run_once(self, sheet, ns_rows=None):
         """하트비트 몸통 1회 — sleep 을 예외로 끊어 while 을 한 바퀴만 돌린다."""
