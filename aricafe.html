@@ -114,6 +114,12 @@ img{display:block;max-width:100%}
 
 /* 아리 */
 .ariwrap{position:absolute;inset:0;pointer-events:none;z-index:3}
+.ari{pointer-events:auto;cursor:pointer}
+.ari.busy{animation:ariBob .35s ease-in-out infinite}
+@keyframes ariBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.ev-ari{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#fff5e8;border:1px solid rgba(182,115,48,.22);margin-top:8px}
+.ev-ari img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top center;background:#ffe7cc;flex-shrink:0}
+.ev-ari span{font-size:12px;color:#5b381b;font-weight:700;line-height:1.35;text-align:left}
 .ari{position:absolute;right:3%;bottom:-3%;height:96%;width:auto;object-fit:contain;object-position:bottom;
   filter:brightness(1.06) saturate(1.03) drop-shadow(-10px 8px 18px rgba(90,60,25,.30));
   animation:ariIdle 6s ease-in-out infinite}
@@ -359,6 +365,14 @@ img{display:block;max-width:100%}
 .ovc .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #3C8A66}
 .ovc .row{display:flex;gap:8px}
 .ovc .row .btn{flex:1}
+.evt-badge{position:relative;z-index:2;align-self:center;margin:6px 14px 0;padding:5px 12px;border-radius:999px;background:rgba(255,250,240,.92);border:1px solid rgba(182,115,48,.28);color:#6e3f14;font-size:11.5px;font-weight:800;box-shadow:0 3px 10px rgba(40,24,10,.08);display:none;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evt-badge.on{display:inline-flex;align-items:center;gap:6px}
+.evt-opts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.evt-opt{text-align:left;padding:11px 13px;border-radius:14px;border:1.5px solid rgba(182,115,48,.24);background:#fffaf2;cursor:pointer;transition:transform .08s ease,border-color .15s ease}
+.evt-opt:hover{border-color:#c67a32;transform:translateY(-1px)}
+.evt-opt:disabled{opacity:.48;cursor:not-allowed;transform:none}
+.evt-opt b{display:block;font-size:13.5px;color:#3d2412;margin-bottom:2px}
+.evt-opt span{display:block;font-size:11.5px;color:#7a5940;line-height:1.35}
 
 .bosshead{display:flex;gap:12px;align-items:center;margin-bottom:12px}
 .bosshead img{width:78px;height:96px;object-fit:contain;object-position:bottom;filter:drop-shadow(0 6px 14px rgba(90,60,25,.25))}
@@ -646,7 +660,10 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 .bar.miss .flash{animation:barFlash .4s}
 @keyframes barFlash{0%{opacity:.75}100%{opacity:0}}
 .barwrap{position:relative}
-.barhint{display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:#A7977E;margin:-1px 2px 0}
+.barhint{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:9.5px;color:#A7977E;margin:-1px 2px 0}
+.barprep{padding:2px 8px;border-radius:999px;border:1px solid rgba(182,115,48,.34);background:#fff5e6;color:#784212;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap}
+.barprep:hover{background:#ffe9ca}
+.barprep.done{background:#e7f7ec;border-color:#4ea86d;color:#1e6b3a;cursor:default}
 .barhint b{color:#2E7E5F;font-weight:800}
 .barhint .sp{color:#8A5F18}
 
@@ -1203,6 +1220,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       <div class="prog"><i id="bossProg"></i></div>
       <span class="dday num" id="bossD">D-14</span>
     </div>
+    <div class="evt-badge" id="hudEvt"></div>
 
     <div class="playfield">
       <div class="bosscard" id="bossCard">
@@ -1249,7 +1267,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
         <div class="ingchips" id="ingChips"></div>
         <div class="barwrap">
           <div class="bar idle" id="bar"><span class="flash"></span><i class="zone" id="zone"></i><u class="needle" id="needle"></u><span class="tip" id="barTip">초록 구간에서 탭!</span></div>
-          <div class="barhint"><span id="barHint">원두 → 온도 → 마무리 순서로 탭!</span><span class="sp" id="barSpeed"></span></div>
+          <div class="barhint"><span id="barHint">원두 → 온도 → 마무리 순서로 탭!</span><button class="barprep" id="barPrepBtn" type="button" style="display:none">🔨 탬핑</button><span class="sp" id="barSpeed"></span></div>
         </div>
         <div class="progress" id="prog"></div>
       </div>
@@ -1315,6 +1333,17 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
         <div id="bNeed"></div>
         <div id="bIng" class="spec" style="margin-top:6px"></div>
         <button class="btn" id="bStart">장사 시작</button>
+      </div>
+    </div>
+
+    <!-- 일일 돌발이벤트 -->
+    <div class="ov" id="ovEvt">
+      <div class="ovc">
+        <div class="kicker" id="evKicker">오늘의 돌발이벤트</div>
+        <h2 id="evTitle">☀️ 평범한 아침</h2>
+        <div class="ev-ari"><img id="evAriImg" src="img/aricafe/av_ari.webp?v=20261204a" alt="아리"><span id="evAriLine">사장님! 오늘 이런 일이 생겼어요!</span></div>
+        <p id="evDesc" style="margin-top:8px"></p>
+        <div class="evt-opts" id="evOpts"></div>
       </div>
     </div>
 
@@ -2110,6 +2139,9 @@ var SND = (function () {
       case 'lose': [0, -3, -7].forEach(function (d, i) { tone(hz(57 + d), t + i * 0.18, 0.5, 'sine', 0.09); }); break;
       case 'clear': [0, 4, 7, 12, 16].forEach(function (d, i) { tone(hz(60 + d), t + i * 0.1, 0.4, 'triangle', 0.08); }); break;
       case 'pop': tone(660, t, 0.06, 'sine', 0.07, { slide: 990 }); break;
+      case 'tamp': tone(140, t, 0.09, 'triangle', 0.14, { slide: 75 }); noise(t, 0.05, 0.08, 600, 1.2); break;
+      case 'purge': noise(t, 0.24, 0.13, 3800, 1.4); break;
+      case 'chill': tone(1480, t, 0.07, 'sine', 0.08); tone(1975, t + 0.05, 0.10, 'sine', 0.07); break;
       default: tone(600, t, 0.05, 'sine', 0.05);
     }
   }
@@ -2583,8 +2615,18 @@ var VN = (function () {
     var h = 0; for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) % 360;
     return '<span class="avini" style="--h:' + h + '">' + ch + '</span>';
   }
-  function condText(c) { return { ice3: '얼음 3개', perfect: '정확 추출', plain: '아무것도 넣지 않기', quick: '빨리' }[c] || ''; }
-  function condIcon(c) { return { ice3: '❄×3', perfect: '🎯', plain: '🚫', quick: '⏱' }[c] || ''; }
+  function condText(c) {
+    return {
+      ice3: '얼음 3개', perfect: '정확 추출', plain: '아무것도 넣지 않기', quick: '빨리',
+      ristretto: '리스트레토 진하게', lungo: '룽고 부드럽게', microfoam: '마이크로폼 얇게', extrahot: '65°C 따뜻하게'
+    }[c] || '';
+  }
+  function condIcon(c) {
+    return {
+      ice3: '❄×3', perfect: '🎯', plain: '🚫', quick: '⏱',
+      ristretto: '💧', lungo: '🌊', microfoam: '🥛', extrahot: '🔥'
+    }[c] || '';
+  }
   function orderText(recId, cond) {
     var r = REC[recId], b = BASES.filter(function (x) { return x.id === r.base; })[0];
     var t = TEMPS.filter(function (x) { return x.id === (cond === 'ice3' ? 'xice' : r.temp); })[0];
@@ -2596,6 +2638,10 @@ var VN = (function () {
     if (cond === 'plain') out = tempWord + ' ' + b.n + ', 아무것도 넣지 말아 주세요.';
     if (cond === 'perfect') out += ' 추출은 정확하게 부탁해요.';
     if (cond === 'quick') out += ' 급해요, 금방 주세요.';
+    if (cond === 'ristretto') out += ' 샷은 리스트레토(20ml)로 진하게 뽑아주세요.';
+    if (cond === 'lungo') out += ' 샷은 룽고(38ml)로 길게 뽑아주세요.';
+    if (cond === 'microfoam') out += ' 우유 거품은 60°C 실키한 마이크로폼으로요.';
+    if (cond === 'extrahot') out += ' 우유는 65°C 정도로 따뜻하게 스팀해 주세요.';
     return out;
   }
 
@@ -2639,9 +2685,36 @@ var VN = (function () {
   var UI = {};
   function uiCtx(id) {
     if (UI[id]) return UI[id];
-    if (id === 'play') UI[id] = { order: $('order'), chips: $('ingChips'), bar: $('bar'), zone: $('zone'), needle: $('needle'), prog: $('prog'), hint: $('barHint'), speed: $('barSpeed'), tip: $('barTip') };
-    else UI[id] = { order: $('sdOrder'), chips: $('sdChips'), bar: $('sdBar'), zone: $('sdZone'), needle: $('sdNeedle'), prog: $('sdProg'), hint: $('sdHint'), speed: $('sdSpeed'), tip: null };
+    if (id === 'play') UI[id] = { order: $('order'), chips: $('ingChips'), bar: $('bar'), zone: $('zone'), needle: $('needle'), prog: $('prog'), hint: $('barHint'), speed: $('barSpeed'), tip: $('barTip'), prep: $('barPrepBtn') };
+    else UI[id] = { order: $('sdOrder'), chips: $('sdChips'), bar: $('sdBar'), zone: $('sdZone'), needle: $('sdNeedle'), prog: $('sdProg'), hint: $('sdHint'), speed: $('sdSpeed'), tip: null, prep: null };
     return UI[id];
+  }
+  function craftMode(cup) {
+    if (!cup) return 'extract';
+    var r = REC[cup.recId];
+    if (r && r.temp === 'hot' && cup.need.indexOf('milk') >= 0) return 'steam';
+    if (r && (r.temp === 'ice' || r.temp === 'xice')) return 'blend';
+    return 'extract';
+  }
+  function craftMetric(cup, pos) {
+    var m = craftMode(cup);
+    if (m === 'steam') {
+      var deg = Math.round(25 + pos * 53);
+      return '우유 스팀 ' + deg + '°C';
+    }
+    if (m === 'blend') {
+      var ice = Math.round(30 + pos * 70);
+      return '얼음·밸런스 ' + ice + '%';
+    }
+    var ml = Math.round(10 + pos * 40);
+    var tag = ml < 23 ? '리스트레토' : ml <= 35 ? '에스프레소' : '룽고';
+    return tag + ' ' + ml + 'ml · 9bar';
+  }
+  function prepInfo(cup) {
+    var m = craftMode(cup);
+    if (m === 'steam') return { btn: '💨 노즐 퍼징', done: '💨 퍼징 완료', msg: '치익! 스팀 노즐 응결수 제거 완료 (+2◈ · 스팀 구간↑)' };
+    if (m === 'blend') return { btn: '🧊 잔 칠링', done: '🧊 칠링 완료', msg: '차갑게 잔 칠링 완료! (+2◈ · 밸런스 구간↑)' };
+    return { btn: '🔨 15kg 탬핑', done: '🔨 탬핑 완료', msg: '꾹! 수평 15kg 탬핑 완료 (+2◈ · 추출 구간↑)' };
   }
   function ingIcon(id) { var g = ING[id]; return g && g.ic ? '<img src="img/aricafe/ic_' + g.ic + '.webp?v=20261204a" alt="">' : '<b>·</b>'; }
 
@@ -2688,9 +2761,34 @@ var VN = (function () {
     }).join('');
     var done = cup.step >= cup.need.length;
     ui.bar.classList.toggle('idle', !done || !active);
-    if (ui.tip) ui.tip.textContent = done ? (cup.running ? '초록 구간에서 탭!' : '탭!') : '재료 먼저!';
+    if (ui.prep) {
+      if (active && !cup.ready && !cup.served) {
+        var pi = prepInfo(cup);
+        ui.prep.style.display = 'inline-block';
+        ui.prep.textContent = cup.prepDone ? pi.done : pi.btn;
+        ui.prep.classList.toggle('done', !!cup.prepDone);
+        ui.prep.disabled = !!cup.prepDone;
+      } else {
+        ui.prep.style.display = 'none';
+      }
+    }
+    if (ui.tip) {
+      if (!done) ui.tip.textContent = '재료 먼저!';
+      else if (cup.running) ui.tip.textContent = craftMetric(cup, cup.pos) + ' · 탭!';
+      else ui.tip.textContent = craftMode(cup) === 'steam' ? '스팀 온도 맞추기!' : craftMode(cup) === 'blend' ? '얼음 밸런스!' : '추출량 조절!';
+    }
     ui.prog.innerHTML = cup.need.map(function (x, i) { return '<i class="pdot' + (i < cup.step ? ' on' : '') + (i === cup.step ? ' now' : '') + '"></i>'; }).join('');
-    ui.hint.textContent = !done ? '주문대로 순서 맞춰 탭!' : (cup.timing ? (cup.timing === 'perfect' ? '완벽한 추출!' : cup.timing === 'good' ? '괜찮아요' : '넘쳤어요…') : '지금! 초록에서 멈춰요');
+    if (!done) {
+      ui.hint.textContent = '주문 순서대로 탭!';
+    } else if (cup.timing) {
+      var m = craftMode(cup);
+      ui.hint.textContent = cup.timing === 'perfect'
+        ? (m === 'steam' ? '60°C 실키 마이크로폼!' : m === 'blend' ? '완벽한 칠링 밸런스!' : '황금 크레마 추출!')
+        : cup.timing === 'good' ? '적당하게 완성됐어요'
+        : (m === 'steam' ? (cup.pos > cup.zone[1] ? '과열! 우유 가열취…' : '미지근한 우유…') : (cup.pos < cup.zone[0] ? '과소 추출(신맛↑)' : '과다 추출(쓴맛↑)'));
+    } else {
+      ui.hint.textContent = craftMode(cup) === 'steam' ? '55~65°C 스위트 스팟에서 멈춰요' : craftMode(cup) === 'blend' ? '초록 얼음 구간에서 멈춰요' : '목표 추출량(ml) 구간에서 멈춰요';
+    }
     var el2 = (Date.now() - cup.startedAt) / 1000;
     ui.speed.textContent = done ? el2.toFixed(1) + '초' : (active ? el2.toFixed(1) + '초' : '');
     if (cup.running) { ui.zone.style.left = (cup.zone[0] * 100) + '%'; ui.zone.style.width = ((cup.zone[1] - cup.zone[0]) * 100) + '%'; ui.needle.style.left = (cup.pos * 100) + '%'; }
@@ -2764,17 +2862,186 @@ var VN = (function () {
     var conds = [];
     if (rec.temp !== 'xice') conds.push('ice3');
     if (rec.top !== 'none') conds.push('plain');
+    if (rec.temp === 'hot' && rec.seq.indexOf('milk') >= 0) { conds.push('microfoam'); conds.push('extrahot'); }
+    else if (rec.base === 'esp' || rec.base === 'dark') { conds.push('ristretto'); conds.push('lungo'); }
     conds.push('perfect', 'quick');
     var cond = Math.random() < 0.4 ? pick(conds) : null;
     var who = isBoss ? { id: chapter().boss, n: chapter().bn } :
       pick(WHO.filter(function (w) { return !D || w.id !== (D.lastWho || ''); }));
     if (D) D.lastWho = who.id;
-    var base = (isBoss ? 36 : 27) * patBonus();
+    var base = (isBoss ? 36 : 27) * patBonus() * (D && D.ev && D.ev.patMul ? D.ev.patMul : 1);
     return {
       who: who, recId: rec.id, cond: cond, isBoss: !!isBoss,
       pat: base, max: base, say: (Math.random() < 0.5 ? pick(who.lines) + ' ' : '') + orderText(rec.id, cond),
       startedAt: Date.now()
     };
+  }
+
+  var DAILY_EVENTS = [
+    {
+      id: 'rain', title: '🌧️ 갑작스런 소나기',
+      desc: '창밖에 굵은 비가 쏟아져요! 비를 피해 들어온 손님들이 느긋하게 기다려 줄 것 같아요.',
+      opts: [
+        { title: '☂️ 우산 대여 서비스 (-15◈)', sub: '오늘 팁 +30% · 별점 +0.15', cost: 15, eff: { stars: 0.15, tipMul: 1.3, patMul: 1.15, label: '☂️ 우산 서비스 · 팁+30%' } },
+        { title: '🎵 창밖 빗소리 감상 (무료)', sub: '아리 멘탈 +12 · 인내심 +15%', cost: 0, eff: { mental: 12, patMul: 1.15, label: '🌧️ 빗소리 · 인내심+15%' } }
+      ]
+    },
+    {
+      id: 'clan_buzz', title: '📺 클랜 톡방 입소문',
+      desc: '스쿼드 톡방에 아리카페가 소문났어요! 평소보다 손님 2명이 더 찾아옵니다.',
+      opts: [
+        { title: '🍪 서비스 쿠키 돌리기 (-20◈)', sub: '손님 +2명 · 팁 +40% · 인내심 +20%', cost: 20, eff: { addCust: 2, tipMul: 1.4, patMul: 1.2, label: '🍪 입소문+쿠키 · 팁+40%' } },
+        { title: '🔥 정면 승부! (무료)', sub: '손님 +2명 · 팁 +20%', cost: 0, eff: { addCust: 2, tipMul: 1.2, label: '📺 클랜 입소문 · 손님+2 팁+20%' } }
+      ]
+    },
+    {
+      id: 'grinder', title: '⚡ 원두 그라인더 과열',
+      desc: '아침부터 그라인더가 뜨끈뜨끈해요. 잠깐 손보고 갈지 그냥 돌릴지 정해야 해요!',
+      opts: [
+        { title: '🧊 급속 냉각 정비 (-20◈)', sub: '오늘 숙련 +3 · 팁 +15%', cost: 20, eff: { stat: { skill: 3 }, tipMul: 1.15, label: '🧊 냉각 정비 · 숙련+3' } },
+        { title: '💨 부채질로 대충 식히기 (무료)', sub: '아리 멘탈 -5 · 첫 손님 전까지 잠깐 휴식', cost: 0, eff: { mental: -5, patMul: 1.1, label: '⚡ 그라인더 과열 · 멘탈-5' } }
+      ]
+    },
+    {
+      id: 'cat_bean', title: '🐱 맛장유 특제 원두 발견',
+      desc: '맛장유가 창고 구석에서 숨겨둔 고급 원두 봉투를 물고 왔어요!',
+      opts: [
+        { title: '✨ 오늘의 스페셜 원두로 쓰기 (무료)', sub: '향 +3 · 오늘 팁 +25%', cost: 0, eff: { stat: { aroma: 3 }, tipMul: 1.25, label: '🐱 특제 원두 · 향+3 팁+25%' } },
+        { title: '💰 원두 소분 판매하기 (무료)', sub: '즉시 +35◈ 획득', cost: 0, eff: { gold: 35, label: '🐱 원두 판매 · +35◈' } }
+      ]
+    },
+    {
+      id: 'group_order', title: '🏢 옆 건물 단체 회식',
+      desc: '옆 사무실 팀원들이 우르르 커피를 사러 온다고 연락이 왔어요!',
+      opts: [
+        { title: '🪑 단체석 풀오픈! (무료)', sub: '손님 +3명 · 오늘 팁 +35%', cost: 0, eff: { addCust: 3, tipMul: 1.35, label: '🏢 단체 주문 · 손님+3 팁+35%' } },
+        { title: '☕ 1인 1잔 정원제 (무료)', sub: '손님 수 유지 · 아리 멘탈 +8', cost: 0, eff: { mental: 8, label: '☕ 여유 영업 · 멘탈+8' } }
+      ]
+    },
+    {
+      id: 'sns_photo', title: '📸 SNS 인증샷 챌린지',
+      desc: '오늘 손님들이 예쁜 음료를 찍어 올리는 날이래요! S등급 한 잔이 큰 홍보가 됩니다.',
+      opts: [
+        { title: '🍓 데코 토핑 강화 (-15◈)', sub: '비주얼 +2 · S등급마다 +12◈ · 별점 +0.2', cost: 15, eff: { stat: { visual: 2 }, stars: 0.2, sBonus: 12, label: '📸 인증샷 · S등급+12◈' } },
+        { title: '🙂 평소처럼 정성껏 (무료)', sub: 'S등급마다 +6◈ · 무료', cost: 0, eff: { sBonus: 6, label: '📸 인증샷 · S등급+6◈' } }
+      ]
+    },
+    {
+      id: 'milk_late', title: '🚚 우유 배송 지연',
+      desc: '아침 우유 트럭이 교통체증으로 조금 늦는대요. 어떻게 대처할까요?',
+      opts: [
+        { title: '🛒 옆 마트 급히 공수 (-18◈)', sub: '정상 영업 + 아리 멘탈 +6 · 팁 +15%', cost: 18, eff: { mental: 6, tipMul: 1.15, label: '🛒 우유 공수 · 팁+15%' } },
+        { title: '🏷️ 블랙커피 데이 선언 (무료)', sub: '손님 인내심 +35% · 팁 -10%', cost: 0, eff: { patMul: 1.35, tipMul: 0.9, label: '🏷️ 블랙데이 · 인내심+35%' } }
+      ]
+    },
+    {
+      id: 'ari_live', title: '🎧 아리 즉흥 플레이리스트',
+      desc: '아리가 직접 만든 신나는 곡을 매장 스피커에 틀었어요! 작업 텐션이 올라갑니다.',
+      opts: [
+        { title: '🎶 볼륨 업! 텐션 모드 (무료)', sub: '아리 멘탈 +15 · 오늘 팁 +20%', cost: 0, eff: { mental: 15, tipMul: 1.2, label: '🎧 아리 BGM · 멘탈+15 팁+20%' } },
+        { title: '🎯 리듬에 맞춰 집중 (무료)', sub: '맛 +2 · S등급마다 +8◈', cost: 0, eff: { stat: { taste: 2 }, sBonus: 8, label: '🎯 리듬 집중 · 맛+2 S+8◈' } }
+      ]
+    },
+    {
+      id: 'critic', title: '🕵️ 미스터리 평론가 방문',
+      desc: '오늘 손님 중 한 명이 까다로운 미식 블로거라는 소문이 돌아요!',
+      opts: [
+        { title: '👑 정면 대접 선언 (무료)', sub: 'S등급마다 +15◈ · 별점 +0.25', cost: 0, eff: { stars: 0.25, sBonus: 15, label: '🕵️ 평론가 · S등급+15◈' } },
+        { title: '🍃 부담 없이 평소대로 (무료)', sub: '인내심 +20% · 멘탈 +5', cost: 0, eff: { patMul: 1.2, mental: 5, label: '🍃 평온 영업 · 인내심+20%' } }
+      ]
+    },
+    {
+      id: 'ice_boom', title: '🧊 제빙기 대풍년',
+      desc: '오늘따라 얼음이 맑고 단단하게 쏟아져 나와요! 시원한 음료가 잘 팔릴 날이에요.',
+      opts: [
+        { title: '🥤 아이스 메뉴 추천 (무료)', sub: '오늘 팁 +25%', cost: 0, eff: { tipMul: 1.25, label: '🧊 제빙기 대풍년 · 팁+25%' } },
+        { title: '🍧 얼음 빙수 보너스 (무료)', sub: '+20◈ 즉시 획득 · 아리 멘탈 +6', cost: 0, eff: { gold: 20, mental: 6, label: '🍧 빙수 보너스 · +20◈' } }
+      ]
+    },
+    {
+      id: 'regular_gift', title: '🎁 단골 감사 데이',
+      desc: '자주 들르던 클랜원들이 오픈 축하 작은 선물을 들고 찾아왔어요!',
+      opts: [
+        { title: '☕ 무료 시음 한 잔 대접 (무료)', sub: '별점 +0.2 · 아리 멘탈 +12', cost: 0, eff: { stars: 0.2, mental: 12, label: '🎁 단골 감사 · 별점+0.2' } },
+        { title: '🛍️ 아리카페 굿즈 판매 (무료)', sub: '+35◈ 즉시 획득 · 멘탈 -3', cost: 0, eff: { gold: 35, mental: -3, label: '🛍️ 굿즈 판매 · +35◈' } }
+      ]
+    },
+    {
+      id: 'deep_clean', title: '🧹 오픈 전 대청소',
+      desc: '아리가 일찍 나와서 매장 구석구석을 반짝반짝 닦았어요!',
+      opts: [
+        { title: '✨ 쾌적한 매장 자랑 (무료)', sub: '별점 +0.2 · 손님 인내심 +15%', cost: 0, eff: { stars: 0.2, patMul: 1.15, label: '✨ 반짝 매장 · 인내심+15%' } },
+        { title: '🪙 카운터 밑 동전 발견 (무료)', sub: '+28◈ 즉시 획득', cost: 0, eff: { gold: 28, label: '🪙 동전 발견 · +28◈' } }
+      ]
+    }
+  ];
+
+  function pickDailyEvent() {
+    var pool = DAILY_EVENTS.filter(function (e) { return e.id !== (S.lastEvt || ''); });
+    var ev = pick(pool.length ? pool : DAILY_EVENTS);
+    S.lastEvt = ev.id;
+    return ev;
+  }
+
+  function paintEvtBadge() {
+    var el = $('hudEvt');
+    if (!el) return;
+    if (D && D.ev && D.ev.label) {
+      el.textContent = D.ev.label;
+      el.classList.add('on');
+    } else {
+      el.textContent = '';
+      el.classList.remove('on');
+    }
+  }
+
+  function showDailyEvent() {
+    var ev = pickDailyEvent();
+    stopTick();
+    $('evKicker').textContent = S.day + '일차 · 오늘의 돌발이벤트';
+    $('evTitle').textContent = ev.title;
+    $('evDesc').textContent = ev.desc;
+    if ($('evAriLine')) $('evAriLine').textContent = pick([
+      '사장님! 오늘 매장 분위기가 심상치 않아요. 어떻게 할까요?',
+      '사장님, 오픈 전에 이런 일이 생겼어요! 정해주세요!',
+      '오, 오늘 재밌는 날이 될 것 같아요! 골라봐요~'
+    ]);
+    SND.voice('day');
+    var box = $('evOpts');
+    box.innerHTML = '';
+    ev.opts.forEach(function (o) {
+      var b = document.createElement('button');
+      b.className = 'evt-opt';
+      var lack = o.cost && S.gold < o.cost;
+      if (lack) b.disabled = true;
+      b.innerHTML = '<b>' + o.title + (lack ? ' (골드 부족)' : '') + '</b><span>' + o.sub + '</span>';
+      b.onclick = function () {
+        if (o.cost && S.gold < o.cost) return;
+        if (o.cost) S.gold -= o.cost;
+        var ef = o.eff || {};
+        if (ef.gold) S.gold += ef.gold;
+        if (ef.mental) S.mental = clamp(S.mental + ef.mental, 0, 100);
+        if (ef.stars) S.stars = clamp(+(S.stars + ef.stars).toFixed(2), 1, 5);
+        if (ef.stat) {
+          Object.keys(ef.stat).forEach(function (k) { S.stats[k] = (S.stats[k] || 0) + ef.stat[k]; });
+        }
+        if (ef.addCust) {
+          D.total += ef.addCust; D.left += ef.addCust;
+          for (var i = 0; i < ef.addCust && D.queue.length < 4; i++) D.queue.push(newCustomerFromPool(false));
+        }
+        D.ev = { tipMul: ef.tipMul || 1, patMul: ef.patMul || 1, sBonus: ef.sBonus || 0, label: ef.label || ev.title };
+        if (ef.patMul && D.active) { D.active.pat *= ef.patMul; D.active.max *= ef.patMul; }
+        SND.sfx(o.cost || ef.gold ? 'coin' : 'pop');
+        close('ovEvt');
+        paintEvtBadge();
+        renderAll();
+        startTick();
+        toast(D.ev.label);
+        saveSoon();
+      };
+      box.appendChild(b);
+    });
+    open('ovEvt');
   }
 
   function startDay(silent) {
@@ -2787,20 +3054,23 @@ var VN = (function () {
       clock: 9 * 60, total: count, left: count, served: 0, revenue: 0,
       grades: { S: 0, A: 0, B: 0, C: 0 }, misses: 0, rush: rush,
       queue: [], active: null, lastWho: '', spawnT: 0, nextSpawn: 2600,
-      catNext: Date.now() + 11000 + rnd(0, 5000), catBlock: null, discount: 0, feverCount: 0
+      catNext: Date.now() + 11000 + rnd(0, 5000), catBlock: null, discount: 0, feverCount: 0,
+      ev: null
     };
     CUR = null;
-    close('ovDay'); close('ovBoss'); close('sheetResearch'); close('sheetGear');
+    close('ovDay'); close('ovBoss'); close('ovEvt'); close('sheetResearch'); close('sheetGear');
     S.combo = 0;
     D.queue.push(newCustomerFromPool(false));
     D.queue.push(newCustomerFromPool(false));
     $('scene').classList.toggle('rush', rush);
+    paintEvtBadge();
     nextCustomer(true);
     renderAll();
-    startTick();
     SND.bgm(rush ? 'rush' : 'work');
     if (rush) { toast('러시 타임! 오늘은 손님이 더 많이 몰려와요'); floaty('RUSH!', 50, 26, 'perfect'); }
     if (S.mental < 35) { ariSay('저… 아직 할 수 있어요.', 'neutral'); SND.voice('low'); }
+    if (!silent) showDailyEvent();
+    else startTick();
     save();
   }
 
@@ -2819,12 +3089,13 @@ var VN = (function () {
     if (feverOn()) CUR.fever = true;
     if (!first) SND.sfx('door');
     else SND.sfx('order');
-    if (Math.random() < 0.35) SND.voice('order');
+    if (Math.random() < 0.65) SND.voice('order');
+    if (Math.random() < 0.45) ariSay(pick(['어서 오세요! 바로 만들어 드릴게요~', '사장님, 새 주문 들어왔어요!', '이 메뉴는 자신 있어요!']), 'smile');
     renderGuest(); renderQueue(); renderCraft(); renderHUD(); renderBoss();
   }
 
   function tick() {
-    if (!D || isOn('ovPause') || isOn('ovDay') || VN.isOpen() || (SD && SD.on)) return;
+    if (!D || isOn('ovPause') || isOn('ovDay') || isOn('ovEvt') || VN.isOpen() || (SD && SD.on)) return;
     var dt = 0.12;
     D.clock += 0.55;
     $('hudClock').textContent = clockText(D.clock);
@@ -2964,8 +3235,13 @@ var VN = (function () {
       cup.step += 1;
       SND.sfx(cup.step === cup.need.length ? 'good' : 'tick');
       if (chipEl) { chipEl.classList.add('hit'); setTimeout(function () { chipEl.classList.remove('hit'); }, 170); }
+      var ai = $('ariImg');
+      if (ai) { ai.classList.add('busy'); clearTimeout(ai._bt); ai._bt = setTimeout(function () { ai.classList.remove('busy'); }, 450); }
       floaty('+', null, 30, 'small');
-      if (cup.step >= cup.need.length) beginExtract(cup);
+      if (cup.step >= cup.need.length) {
+        beginExtract(cup);
+        if (Math.random() < 0.4) ariSay(craftMode(cup) === 'steam' ? '스팀 온도 잘 보세요, 사장님!' : '자, 지금 타이밍이에요!', 'smile');
+      }
       renderCup(SD && SD.on ? 'sd' : 'play', cup, { active: true });
       return true;
     }
@@ -2995,7 +3271,12 @@ var VN = (function () {
   function beginExtract(cup) {
     cup.running = true;
     var w = zoneW() * (feverOn() ? 1.45 : 1) * (cup.zoneMul || 1);
+    var m = craftMode(cup);
     var z0 = rnd(0.28, Math.max(0.30, 0.72 - w));
+    if (cup.cond === 'ristretto') z0 = Math.max(0.08, 0.24 - w * 0.4);
+    else if (cup.cond === 'lungo') z0 = Math.min(0.92 - w, 0.72 - w * 0.4);
+    else if (m === 'steam' && cup.cond === 'extrahot') z0 = Math.min(0.88 - w, 0.68 - w * 0.4);
+    else if (m === 'steam' && cup.cond === 'microfoam') z0 = Math.max(0.32, Math.min(0.62 - w, 0.46));
     cup.zone = [z0, z0 + w];
     cup.pos = rnd(0.04, 0.22); cup.dir = 1;
     var baseSpeed = (SD && SD.on) ? 0.78 : 1.15;
@@ -3011,6 +3292,7 @@ var VN = (function () {
       ui.zone.style.left = (cup.zone[0] * 100) + '%';
       ui.zone.style.width = ((cup.zone[1] - cup.zone[0]) * 100) + '%';
       ui.needle.style.left = (cup.pos * 100) + '%';
+      if (ui.tip) ui.tip.textContent = craftMetric(cup, cup.pos) + ' · 탭!';
       raf = requestAnimationFrame(step);
     }
     raf = requestAnimationFrame(step);
@@ -3063,11 +3345,17 @@ var VN = (function () {
     var g = D.active, r = REC[g.recId], c = chapter();
     var grade = gradeOf(CUR);
     var elapsed = (Date.now() - CUR.startedAt) / 1000;
-    var condOk = !g.cond || (g.cond === 'perfect' ? CUR.timing === 'perfect' : g.cond === 'plain' ? r.top === 'none' : g.cond === 'quick' ? elapsed <= 12 : true);
+    var condOk = !g.cond || (
+      g.cond === 'perfect' || g.cond === 'ristretto' || g.cond === 'lungo' || g.cond === 'microfoam' || g.cond === 'extrahot'
+        ? CUR.timing === 'perfect'
+        : g.cond === 'plain' ? r.top === 'none'
+        : g.cond === 'quick' ? elapsed <= 12 : true
+    );
 
     var basePrice = r.p * c.mul * 1.5;
     var tip = grade === 'S' ? 5 : grade === 'A' ? 3 : grade === 'B' ? 0 : -2;
-    var pay = Math.max(3, Math.round((basePrice + tip + (condOk && g.cond ? 3 : 0)) * tipBonus() * (D.rush ? 1.25 : 1)));
+    var pay = Math.max(3, Math.round((basePrice + tip + (condOk && g.cond ? 3 : 0)) * tipBonus() * (D.rush ? 1.25 : 1) * (D.ev && D.ev.tipMul ? D.ev.tipMul : 1)));
+    if (grade === 'S' && D.ev && D.ev.sBonus) pay += D.ev.sBonus;
     if (D.discount > 0) { pay = Math.round(pay * 1.25); D.discount -= 1; }
     if (feverOn()) pay *= BAL.feverMul;
     if (g.isBoss && (grade === 'S' || grade === 'A')) pay += 120;
@@ -3590,6 +3878,37 @@ var VN = (function () {
 
     $('bar').addEventListener('click', function () {
       if (CUR && CUR.running) stopExtract();
+    });
+    $('barPrepBtn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      var cup = activeCup();
+      if (!cup || cup.prepDone || cup.ready || cup.served) return;
+      cup.prepDone = true;
+      cup.zoneMul = (cup.zoneMul || 1) * 1.15;
+      S.gold += 2;
+      var m = craftMode(cup);
+      var pi = prepInfo(cup);
+      SND.sfx(m === 'steam' ? 'purge' : m === 'blend' ? 'chill' : 'tamp');
+      if (Math.random() < 0.5) SND.voice('ok');
+      ariSay(m === 'steam' ? '치익~ 노즐 깔끔해요!' : m === 'blend' ? '잔이 시원해졌어요!' : '사장님 탬핑 각도 완벽한데요?', 'laugh');
+      floaty('+2◈', 50, 34, 'gold');
+      toast(pi.msg);
+      renderCraft(); renderHUD();
+    });
+    var ariCheerCd = 0;
+    $('ariImg').addEventListener('click', function () {
+      if (!D || Date.now() < ariCheerCd) {
+        if (D) toast('아리가 열심히 일하는 중이에요!');
+        return;
+      }
+      ariCheerCd = Date.now() + 12000;
+      S.mental = clamp(S.mental + 5, 0, 100);
+      if (D.active) D.active.pat = Math.min(D.active.max, D.active.pat + 3);
+      SND.sfx('pop');
+      SND.voice(pick(['ok', 'combo', 'fever']));
+      ariSay(pick(['사장님 파이팅! 같이 힘내요~', '하이파이브! 오늘 호흡 찰떡이네요!', '저 믿고 맡겨주세요, 사장님!']), 'laugh');
+      floaty('멘탈 +5 ♥', 28, 42, 'perfect');
+      renderHUD();
     });
     $('sdBar').addEventListener('click', function () {
       if (SD && SD.cup && SD.cup.running) stopExtract();
