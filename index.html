@@ -16044,7 +16044,10 @@ function renderAds(){
   const nov = `<a class="brjad" href="novel.html" title="스콰드 생존게임 — 클랜 이야기 비주얼 노벨"><img src="img/novel_promo_tall.webp?v=3" width="320" height="1200" alt="스콰드 생존게임 — 5점에 팔린 신입, 첫 멸망전이 시작된다"></a>`;   // 📖 [2026-10-02 사장님 지시]
   // 🗑 [2026-11-27 사장님 「브장신이 더 이상 bhc 합정점에서 근무하지 않는다 — 웹에 있는 광고배너 빼줘」] 좌측 레일의 BHC 합정점 배너를 뺐다.
   //    남은 배너를 한 칸씩 당겨 붙여 빈 슬롯 없이 정리 — 좌측 스콰드 생존게임, 우측 브장신 키우기 웹 사냥터 + 남은 클랜원 가게(성수동 아카보시).
-  const elL=$("#adL"); if(elL) elL.innerHTML = nov;  // 좌측: 스콰드 생존게임 (흐접새우 서바이벌은 상단 링크로)
+  // ☕ [2026-12-06 사장님 「스콰드생존게임 배너 자리에 아리카페 배너」] 좌측 레일 = 아리카페. 게임이 아직 adminOnly 라 안 보이는 사람에겐 예전 생존게임 배너.
+  const _acG=MG_CATALOG.find(g=>g.id==='ac');
+  const ari = `<a class="brjad" href="aricafe_godot/" title="두근두근! 아리의 카페 챌린지 — 웹 미니게임 바로 하기"><img src="img/aricafe_promo_tall.webp?v=1" width="320" height="1200" alt="두근두근! 아리의 카페 챌린지 — 카페 타이쿤 · 비주얼 노벨"></a>`;
+  const elL=$("#adL"); if(elL) elL.innerHTML = mgVisible(_acG) ? ari : nov;  // 좌측: 아리카페(공개 전엔 스콰드 생존게임)
   const elR=$("#adR"); if(elR) elR.innerHTML = brjHunt + (STORES.length ? railStoreHtml(STORES[0]) : "");  // 우측: 브장신 키우기 웹 사냥터 + 클랜원 가게
   const f=$("#adFooter");
   if(f)f.innerHTML=COUPANG.banners.map(bannerHtml).join("")
@@ -16958,7 +16961,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612042300";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612060115";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
