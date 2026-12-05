@@ -412,6 +412,9 @@ func _focus(side: String) -> void:
 		if k == side:
 			slot[k].talk = 1.0
 
+const STAND_H := 0.95
+# 아리 그림은 더 가까이서 그린 구도(얼굴이 큼) — 남자 손님과 얼굴 크기가 비슷해지게 줄인다
+const ARI_K := 0.86
 func _layout_chars() -> void:
 	var W := chars.size.x
 	var H := chars.size.y
@@ -426,13 +429,23 @@ func _layout_chars() -> void:
 		if s.key == "":
 			continue
 		var cat: bool = s.key == "cat"
-		var h := H * (0.45 if cat else 1.0)
-		var w := W * (0.62 if two else 0.9)
+		var h: float
+		var w: float
 		if cat:
+			h = H * 0.45
 			w = W * 0.4
+		else:
+			# 사람은 모두 같은 키(머리~허벅지 = 화면 높이의 STAND_H)로, 바닥선도 같게 — 그림 비율 따라 폭만 달라진다
+			h = H * STAND_H * (ARI_K if s.key == "ari" else 1.0)
+			var t: Texture2D = im.texture
+			var asp: float = (float(t.get_width()) / float(t.get_height())) if t != null and t.get_height() > 0 else 0.5
+			w = h * asp
 		im.size = Vector2(w, h)
-		var x := (W - w) * 0.5
+		var cx := W * 0.5
 		if two:
+			cx = W * (0.3 if k == "left" else 0.7)
+		var x := cx - w * 0.5
+		if cat and two:
 			x = W * 0.02 if k == "left" else W * 0.98 - w
 		im.position = Vector2(x, H - h)
 		im.pivot_offset = Vector2(w * 0.5, h)
