@@ -3215,6 +3215,23 @@ func _render_receipt() -> void:
 		var q: String = ("%d/%d" % [g, l.n] if (g > 0 and not done) else "×%d" % l.n) if int(l.n) > 1 else "1"
 		rows.append(_receipt_row(_jin_line_name(l.id, li), q, Color(0.6, 0.56, 0.5) if done else INK, done, (l.id == now_id) and not done))
 		li += 1
+	# 🔥 불 세기 줄 — 일반 손님 주문표의 불꽃 칸과 같은 정보 (영수증엔 맨 위)
+	var hn := int(cur.get("heatNeed", 0))
+	if hn > 0:
+		var hu := int(cur.get("heatUsed", 0))
+		var hdone := hu > 0 and hu == hn
+		var hcol: Color = BAD if _heat_wrong(cur) else (Color(0.6, 0.56, 0.5) if hdone else INK)
+		var hr := _receipt_row("불 세기", ["", "약", "중", "강"][clampi(hn, 0, 3)], hcol, hdone, hu == 0)
+		var hb: HBoxContainer = hr.get_child(0)
+		var fl := HBoxContainer.new()
+		fl.add_theme_constant_override("separation", 0)
+		for _k in hn:
+			var f := _flame(0.8)
+			f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			fl.add_child(f)
+		hb.add_child(fl)
+		hb.move_child(fl, 1)
+		rows.insert(0, hr)
 	# NO 줄은 사이사이에 — 맨 아래 몰아 두면 안 읽고 넘긴다
 	var bad_flash: bool = now() < jin_bad_until
 	var step := maxi(2, rows.size() / (jin.ban.size() + 1))
