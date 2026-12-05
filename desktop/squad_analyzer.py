@@ -15625,6 +15625,23 @@ def create_graphic_ui():
     # 🖱 [v84.12] 끄는 동안 본문 고정 — 본문을 pack 에서 빼서 지금 크기 그대로 place 로 붙여 둔다(재배치 0).
     #    놓으면(버튼 뗌) 본문을 잠깐 숨긴 채 글자 배율·메뉴를 먼저 맞추고 다시 pack → 재배치는 놓을 때 한 번뿐.
     _frz = {}
+    def _body_cover(bx, by, bw, bh):
+        """[v84.12] 고정한 본문 위에 '지금 화면을 찍은 그림 한 장'을 덮는다 — Windows 는 창이 커질/줄어들 때마다
+           안쪽 창(위젯) 수백 개를 전부 다시 그려 한 걸음 200ms 가 들었다. 그림 한 장으로 덮으면 밑의 위젯은
+           가려져 그리지 않는다. 찍기에 실패하면 덮지 않고 고정만 한다(그래도 동작은 같다)."""
+        try:
+            from PIL import ImageGrab
+            x0, y0 = root.winfo_rootx() + bx, root.winfo_rooty() + by
+            shot = ImageGrab.grab(bbox=(x0, y0, x0 + bw, y0 + bh), all_screens=True)
+            if shot.size != (bw, bh): return
+            ph = ImageTk.PhotoImage(shot.convert("RGB"))
+            lbl = tk.Label(root, image=ph, bd=0, highlightthickness=0, bg=BG_MAIN)
+            lbl.image = ph
+            lbl.place(x=bx, y=by, width=bw, height=bh)
+            lbl.lift()
+            _frz["cover"] = lbl
+        except Exception:
+            pass
     def _body_freeze():
         if _DRAG_HOLD[0]: return
         try:
@@ -15633,6 +15650,7 @@ def create_graphic_ui():
             info = body.pack_info()
             bx, by = body.winfo_x(), body.winfo_y()
             _frz["info"] = info
+            _body_cover(bx, by, bw, bh)
             body.pack_forget()
             body.place(x=bx, y=by, width=bw, height=bh)
             _DRAG_HOLD[0] = True
@@ -15644,30 +15662,39 @@ def create_graphic_ui():
             root.after(40, _hold_poll); return
         _body_thaw()
     def _body_thaw():
+        """놓았다 — 본문을 다시 pack 하고 글자 배율을 **같은 콜백 안에서** 바꾼다(Tk 가 재배치를 한 번으로 합친다).
+           메뉴·톱니는 그 재배치가 화면에 그려진 다음 프레임에 맞춘다."""
         info = _frz.pop("info", None)
+        cover = _frz.pop("cover", None)
+        _DRAG_HOLD[0] = False
+        _RESIZE_AT[0] = 0.0
         try:
             if _ui_job[0]:
                 try: root.after_cancel(_ui_job[0])
                 except Exception: pass
                 _ui_job[0] = None
-            body.place_forget()                     # 숨긴 채로 배율·메뉴를 맞춰야 재배치가 한 번으로 끝난다
-            _DRAG_HOLD[0] = False
-            _RESIZE_AT[0] = 0.0
+        except Exception: pass
+        try:
+            body.place_forget()
+            if info:
+                info = dict(info); info.pop("in", None)
+                body.pack(in_=root, **info)
+            else:
+                body.pack(fill="both", expand=True, padx=20, pady=5)
+        except Exception: pass
+        try:
             w, h = root.winfo_width(), root.winfo_height()
             if w >= 200 and h >= 200:
                 ui_scale_apply(min(w / UI_BASE_W, h / UI_BASE_H))
-                _nav_fit()
-                _gear_scale()
         except Exception: pass
-        finally:
-            _DRAG_HOLD[0] = False
+        try:
+            if cover is not None: cover.destroy()
+        except Exception: pass
+        def _after():
             try:
-                if info:
-                    info = dict(info); info.pop("in", None)
-                    body.pack(in_=root, **info)
-                elif not body.winfo_manager():
-                    body.pack(fill="both", expand=True, padx=20, pady=5)
+                _nav_fit(); _gear_scale()
             except Exception: pass
+        root.after_idle(lambda: root.after(1, _after))
     def _ui_rescale(_e=None):
         # 📐 [2026-12-05] 창 '이동'도 <Configure> 로 온다 — 크기가 그대로면 아무것도 안 한다.
         if _e is not None:
