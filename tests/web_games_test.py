@@ -60,7 +60,7 @@ async def main():
         ok(o['hash'] == '#games' and o['hero'], 'B 포털이 열린다(#games · 대표 배너) %s' % o['hash'])
         ok([c['href'] for c in o['cards']] == ['survivors.html', 'novel.html', 'brjhunt.html', 'brjvolley.html', 'liar.html', 'bpdraw.html'] and o['soon'] == 1, 'B 카드 6장 · 링크 맞음(일반인에게 비공개 「아리네 커피숍」 없음) · 준비 중 칸 1 %s' % o['cards'])
         ok(o['owner']['had'] == False and o['owner']['back'] == 6 and len(o['owner']['plain']) == 6 and ('☕ 아리네 커피숍' not in o['owner']['plain']), 'B 일반인(로그아웃)에게는 아리네 카드가 없고 6장 %s' % (o['owner']['plain'],))
-        ok(len(o['owner']['own']) == 7 and '☕ 아리네 커피숍' in o['owner']['own'] and o['owner']['ac'].endswith('/aricafe.html'), 'B 사장님 판정(sqadmin)이면 비공개 「아리네 커피숍」 포함 7장 %s' % (o['owner']['own'],))
+        ok(len(o['owner']['own']) == 7 and '☕ 아리네 커피숍' in o['owner']['own'] and o['owner']['ac'].endswith('/aricafe_godot/'), 'B 사장님 판정(sqadmin)이면 비공개 「아리네 커피숍」 포함 7장 %s' % (o['owner']['own'],))
         ok(o['f_mgmt'] == ['NO_CHIP'], 'C 일반인에게 경영 칩 없음(비공개 게임뿐) %s' % o['f_mgmt'])
         ok(o['f_act'] == ['🦐 흐접새우 서바이벌'] and o['f_story'] == ['📖 스콰드 생존게임'] and o['f_raise'] == ['🍗 브장신 키우기'] and o['f_sport'] == ['🏐 브장신 배구'] and o['f_party'] == ['🕵 라이어 게임', '🏁 혈압 레이스 추첨'] and o['f_all'] == 6, 'C 장르 필터(파티 = 라이어·혈압 레이스 2장 · 전체 6장) %s %s %s %s %s' % (o['f_act'], o['f_story'], o['f_raise'], o['f_party'], o['f_all']))
         ok(o['bj_btns'] == ['▶ 지금 플레이'], 'B 브장신 카드는 웹 게임(brjhunt.html)이라 「지금 플레이」 버튼 %s' % o['bj_btns'])

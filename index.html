@@ -8291,7 +8291,7 @@ function loadNewsIssue(to){   // 지난 호 — data/weekly_archive/{to}.json (�
 /* 🎮 [2026-10-29 사장님 지시] 스쿼드 미니게임 — "흐접새우, 스콰드 생존게임을 스쿼드미니게임 탭을 신설해서 한곳에 몰아주고, 골라서 할 수 있게 게임포털사이트처럼"
    게임이 늘면 MG_CATALOG 에 한 줄 추가하면 카드·필터·소식이 같이 생긴다. 소식은 data/patch_notes.json 에서 게임별로 가려 낸다(isSvPatch · 생존게임 키워드). */
 const MG_CATALOG=[
-  {id:'ac', name:'두근두근! 아리의 카페 챌린지', ic:'☕', genre:'경영', url:'aricafe.html', img:'img/aricafe_promo.webp', pos:'center 42%', adminOnly:true,
+  {id:'ac', name:'두근두근! 아리의 카페 챌린지', ic:'☕', genre:'경영', url:'aricafe_godot/', img:'img/aricafe_promo.webp', pos:'center 42%', adminOnly:true,
    hook:'까다로운 클랜원 보스의 입맛을 2주 안에 사로잡아라 — 비주얼노벨 스토리와 타이쿤이 번갈아! 불 세기를 골라 꾹 눌러 추출·스팀하고 딱 맞을 때 손 떼기, 주문 기억하기, 맛장유 돌발, 3잔 시음 쇼다운까지.',
    tags:['경영','타이쿤','비주얼노벨','보스 4명','14일 챌린지'], time:'한 장 약 15~20분 · 4장', play:'PC · 폰 웹', login:'로그인 없이 바로 플레이',
    isMine:n=>/아리네 커피숍|아리의 카페 챌린지/.test(String((n&&n.title)||'')+' '+String((n&&n.how)||''))},
@@ -14629,7 +14629,7 @@ function _dcReturn(ret){   // 로그인 복귀 — '@라우트'/'이주의인물
   else if(ret==='게임:brjhunt'){ location.replace('brjhunt.html'); }   // 🍗 브장신 키우기 웹 사냥터
   else if(ret==='게임:liar'){ location.replace('liar.html'); }   // 🕵 라이어 게임
   else if(ret==='게임:bpdraw'){ location.replace('bpdraw.html'); }   // 🏁 혈압 레이스 추첨
-  else if(ret==='게임:aricafe'){ location.replace('aricafe.html'); }   // ☕ 두근두근! 아리의 카페 챌린지 — VN+타이쿤 보스 2주 챌린지
+  else if(ret==='게임:aricafe'){ location.replace('aricafe_godot/'); }   // ☕ (2026-12-06 고닷판으로 교체) 두근두근! 아리의 카페 챌린지 — VN+타이쿤 보스 2주 챌린지
   else if(ret==='게임:survivors'){ location.replace('survivors.html'); }   // 🦐 흐접새우 서바이벌 — 게임 페이지에서 로그인하고 돌아가기
   else if(ret[0]==='#'||ret[0]==='?') _dcReturnRaw(ret);   // 🔐 [2026-09-29 사장님 지시] 자동 로그인 복귀(떠나기 전 주소) — 머리 스크립트가 주소를 못 되돌렸을 때만 여기로
   else go('player',ret);
