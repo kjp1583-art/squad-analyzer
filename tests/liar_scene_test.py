@@ -99,7 +99,7 @@ async def main():
             ctx, pg = await mk(br, 'u2', w, h, rm=True); bad = []; fonts = {}
             hs = [{'uid': 'u3', 'name': NAMES[2], 'round': 1, 'text': '겨울에 먹으면 따뜻해요', 't': 1}]
             ms = [{'id': 1, 'uid': 'u3', 'name': NAMES[2], 'text': '저는 시민이에요', 'sys': False, 't': 1}]
-            for st, kw in (('lobby', dict(deadline=0)), ('hints', dict(turn='u2', hints=hs)), ('discuss', dict(hints=hs, msgs=ms)), ('vote', dict(players=players(10, voted=('u3',)))), ('guess', dict(turn='u4', accused='u4')),
+            for st, kw in (('lobby', dict(deadline=0)), ('hints', dict(turn='u2', hints=hs)), ('ask', dict(round=2, hints=hs, ask={'rounds': 2, 'more': 1, 'go': 2, 'total': 10, 'voted': 3})), ('discuss', dict(hints=hs, msgs=ms)), ('vote', dict(players=players(10, voted=('u3',)))), ('guess', dict(turn='u4', accused='u4')),
                            ('result', dict(deadline=0, result={'liar_uids': ['u4'], 'word': WORD, 'category': '음식', 'votes': {f'u{i}': 'u4' for i in range(1, 11) if i != 4}, 'tally': {'u4': 9}, 'accused': 'u4', 'caught': True, 'winner': 'citizen', 'points': {'u1': 2}, 'log': ['a'], 'names': {u: NAMES[i] for i, u in enumerate(U(10))}}))):
                 post('/__reset'); setroom('ROOM', st, n=10, **kw)
                 await pg.goto(URL + '#ROOM'); await wf(pg, "Object.keys(window.__lg.pos()).length===10"); await pg.wait_for_timeout(500)
@@ -118,7 +118,7 @@ async def main():
                 if pc and not m['sideBySide']: bad.append((st, 'not 2col', m))
                 if pc and m['f']['tag'] and m['f']['tag'] < 14: bad.append((st, 'font', m['f']))
                 fonts[st] = m['f']; last = m
-            check(f'{w}x{h}: 6단계 × 10명 — ' + ('스크롤 없음 · 장면+입력+채팅 한 화면 · 2단 · 이름표 14px 이상' if w >= 900 else '가로 스크롤 없음'), not bad, bad[:2])
+            check(f'{w}x{h}: 7단계 × 10명 — ' + ('스크롤 없음 · 장면+입력+채팅 한 화면 · 2단 · 이름표 14px 이상' if w >= 900 else '가로 스크롤 없음'), not bad, bad[:2])
             print('   장면', last['scene'], '글자', fonts.get('discuss'))
             if w >= 900:   # 장면이 가용 공간을 크게 쓰는지(여백 낭비 점검)
                 check(f'{w}x{h}: 장면이 화면 폭의 45% 이상·높이의 55% 이상을 차지', last['scene'][0] >= w * 0.45 and last['scene'][1] >= h * 0.55, last['scene'])
@@ -153,7 +153,7 @@ async def main():
         check('키보드: 방향키로 후보 카드 이동(Enter 로 선택은 버튼 기본 동작)', first != second and second is not None, (first, second))
         # 라이어 화면 누출: 제시어가 DOM·카드·툴팁 어디에도 없다
         ctxL, L = await mk(br, 'u4', 1280, 720); leak = []
-        for st, kw in (('reveal', {}), ('hints', dict(turn='u4')), ('discuss', {}), ('vote', {}), ('guess', dict(turn='u4', accused='u4'))):
+        for st, kw in (('reveal', {}), ('hints', dict(turn='u4')), ('ask', dict(ask={'rounds': 1, 'more': 0, 'go': 0, 'total': 5, 'voted': 0})), ('discuss', {}), ('vote', {}), ('guess', dict(turn='u4', accused='u4'))):
             post('/__reset'); setroom('ROOM', st, n=5, **kw); await L.goto(URL + '#ROOM'); await wf(L, "Object.keys(window.__lg.pos()).length===5"); await L.wait_for_timeout(2300 if st == 'reveal' else 600)
             html = await L.content(); txt = await L.inner_text('body')
             if WORD in html or WORD in txt: leak.append(st)

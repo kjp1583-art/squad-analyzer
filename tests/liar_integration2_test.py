@@ -62,12 +62,16 @@ def to_vote(code):
                     api(n, 'hint', code=code, text='힌트'); ok = True; break
             if not ok: skip(31)
         elif r['state'] == 'discuss': skip(10)
+        elif r['state'] == 'ask':
+            for n in N:
+                if n not in (r.get('ask') or {}): api(n, 'ask', code=code, choice='go')
+            time.sleep(.2)
         elif r['state'] in ('vote', 'revote'): return
         elif r['state'] == 'reveal': skip(11)
         else: raise SystemExit('to_vote: 예상 밖 단계 ' + r['state'])
 
 async def main():
-    srv = subprocess.Popen(['/usr/bin/python3', SERVER, '--bot', BOT, '--port', str(PORT), '--web', ROOT, '--no-tick'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    srv = subprocess.Popen([sys.executable, SERVER, '--bot', BOT, '--port', str(PORT), '--web', ROOT, '--no-tick'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
         for _ in range(50):
             try: post('/__lg/reset'); break

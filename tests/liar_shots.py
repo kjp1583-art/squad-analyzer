@@ -22,7 +22,7 @@ def players(voted=(), hinted=()): return [{'uid': u, 'name': NAMES[i], 'online':
 def view(uid, state, **kw):
     base = {'state': state, 'host': 'u1', 'deadline': time.time() + 30, 'turn': None, 'round': 1, 'rounds': 2, 'opts': {'rounds': 2, 'discuss_s': 90, 'mode': 'normal', 'category': '', 'liars': 1, 'max': 10},
             'players': players(), 'my': {'role': None, 'category': None, 'word': None, 'fool': False}, 'hints': [], 'msgs': [], 'votes': None, 'result': None}
-    if state in ('reveal', 'hints', 'discuss', 'vote', 'revote', 'guess'):
+    if state in ('reveal', 'hints', 'ask', 'discuss', 'vote', 'revote', 'guess'):
         base['my'] = {'role': 'liar', 'category': '음식', 'word': None, 'fool': False} if uid == LIAR else {'role': 'citizen', 'category': '음식', 'word': WORD, 'fool': False}
     base.update(kw); return base
 def setroom(code, state, **kw): return post('/__set', {'code': code, 'views': {u: view(u, state, **kw) for u in U}})
@@ -49,6 +49,8 @@ async def main():
                     setroom('ROOM', 'discuss', hints=hs); await pg.wait_for_timeout(800)
                     ms = [{'id': i + 1, 'uid': f'u{(i % NP) + 1}', 'name': NAMES[i % NP], 'text': t, 'sys': False, 't': i} for i, t in enumerate(['저는 처음부터 이상했어요', '힌트가 너무 애매하지 않나요?', '아니에요 저 시민이에요!', '라이어님이 제일 수상해요'])]
                     setroom('ROOM', 'discuss', hints=hs, msgs=ms); await pg.wait_for_timeout(1400); await S('4discuss')
+                    setroom('ROOM', 'discuss', hints=hs, msgs=ms, skip={'n': 2, 'total': NP, 'need': NP // 2 + 1}); await pg.wait_for_timeout(1200); await S('4discuss_skip')
+                    setroom('ROOM', 'ask', hints=hs, round=2, ask={'rounds': 2, 'more': 3, 'go': 1, 'total': NP, 'voted': 4}); await pg.wait_for_timeout(1200); await S('4ask')
                     setroom('ROOM', 'vote', deadline=time.time() + 9, players=players(voted=('u2', 'u3'))); await pg.wait_for_timeout(1500)
                     sel = 'button.pc[data-uid=u3]' if uid != 'u3' else 'button.pc[data-uid=u2]'
                     await pg.locator('#bMain ' + sel).click(); await pg.wait_for_timeout(900); await S('5vote_pointing')

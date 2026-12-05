@@ -113,11 +113,13 @@ async def main():
         stages = {
             'reveal': dict(),
             'hints': dict(turn='a1', hints=hs, players=players(hinted=('b2', 'c3'))),
-            'discuss': dict(hints=hs),
+            'ask': dict(ask={'rounds': 2, 'more': 1, 'go': 2, 'total': 5, 'voted': 3}, round=2, per={'a1': {'my': {'role': 'citizen', 'category': '음식', 'word': WORD, 'fool': False, 'ask': 'go'}}}),
+            'discuss': dict(hints=hs, skip={'n': 1, 'total': 5, 'need': 3}, per={'a1': {'my': {'role': 'citizen', 'category': '음식', 'word': WORD, 'fool': False, 'skip': False}}}),
             'vote': dict(players=players(voted=('b2',))),
             'revote': dict(players=players(voted=())),
             'guess': dict(turn='d4', accused='d4'),
         }
+        PHN = {'reveal': '역할 공개', 'hints': '설명 라운드', 'ask': '한 바퀴 더?', 'discuss': '자유 토론', 'vote': '투표', 'revote': '재투표', 'guess': '마지막 기회'}
         leaks = []
         cc = {}
         for uid in ('a1', 'd4'):
@@ -127,7 +129,7 @@ async def main():
             setroom('GAME', st, **kw)
             for uid, (c, pg) in cc.items():
                 if st == 'reveal': await pg.goto(URL + '#GAME')
-                await wait_for(pg, f"document.getElementById('phName').textContent==='{ {'reveal':'역할 공개','hints':'설명 라운드','discuss':'자유 토론','vote':'투표','revote':'재투표','guess':'마지막 기회'}[st] }'")
+                await wait_for(pg, f"document.getElementById('phName').textContent==='{ PHN[st] }'")
                 await pg.wait_for_timeout(120)
                 body = await pg.inner_text('body'); html = await pg.content()
                 if uid == 'd4' and (WORD in body or WORD in html): leaks.append((st, 'liar sees word'))
@@ -144,8 +146,24 @@ async def main():
         check('설명: 힌트 타임라인에 이스케이프된 힌트·현재 차례 강조', '빨갛고 매워요<img' in await text(a, '#bMain') and await a.locator('#bPlayers .pc.turn').count() == 1)
         await a.fill('#hintIn', '국물이 있어요'); await a.press('#hintIn', 'Enter'); await a.wait_for_timeout(300)
         check('힌트 전송: Enter 로 /lg/hint', any(x['path'] == '/lg/hint' and x['body']['text'] == '국물이 있어요' for x in getlog()['log']))
-        setroom('GAME', 'discuss', hints=hs); await a.wait_for_timeout(1300)
+        setroom('GAME', 'discuss', hints=hs, skip={'n': 1, 'total': 5, 'need': 3}, per={'a1': {'my': {'role': 'citizen', 'category': '음식', 'word': WORD, 'fool': False, 'skip': False}}}); await a.wait_for_timeout(1300)
         check('토론: 채팅이 열리고 힌트 입력창은 닫힌다', await a.locator('#chatIn:not([disabled])').count() == 1 and not await a.locator('#hintForm').is_visible())
+        check('토론: 건너뛰기 버튼과 동의 수(1/5·과반 3명)가 보인다', await a.locator('[data-a=endskip]').count() == 1 and '동의 1/5명' in await text(a, '#phAct') and '과반(3명)' in await text(a, '#phAct'), await text(a, '#phAct'))
+        await a.click('[data-a=endskip]'); await a.wait_for_timeout(400)
+        check('토론: 건너뛰기를 누르면 /lg/skip 한 번', [x for x in getlog()['log'] if x['path'] == '/lg/skip'] and [x for x in getlog()['log'] if x['path'] == '/lg/skip'][-1]['uid'] == 'a1')
+        setroom('GAME', 'discuss', hints=hs, skip={'n': 3, 'total': 5, 'need': 3}, per={'a1': {'my': {'role': 'citizen', 'category': '음식', 'word': WORD, 'fool': False, 'skip': True}}}); await a.wait_for_timeout(1300)
+        check('토론: 내가 동의하면 버튼이 "동의함" 으로 바뀐다', '동의함' in await text(a, '[data-a=endskip]'), await text(a, '[data-a=endskip]'))
+        # 한 바퀴 더? (ask)
+        setroom('GAME', 'ask', hints=hs, ask={'rounds': 2, 'more': 1, 'go': 2, 'total': 5, 'voted': 3}, round=2, per={'a1': {'my': {'role': 'citizen', 'category': '음식', 'word': WORD, 'fool': False, 'ask': 'go'}}}); await a.wait_for_timeout(1300)
+        check('한 바퀴 더?: 단계 이름과 두 선택지·표 수가 보인다', await text(a, '#phName') == '한 바퀴 더?' and await a.locator('#phAct [data-a=askmore]').count() == 1 and await a.locator('#phAct [data-a=askgo]').count() == 1 and '2바퀴 완료' in await text(a, '#phSub') and '한 바퀴 더 · 1' in await text(a, '#phAct') and '회의로 · 2' in await text(a, '#phAct'), await text(a, '#phAct'))
+        check('한 바퀴 더?: 내가 고른 쪽만 눌린 모양·3/5명 골랐다고 표시', await a.locator('#phAct [data-a=askgo][aria-pressed=true]').count() == 1 and await a.locator('#phAct [data-a=askmore][aria-pressed=false]').count() == 1 and '3/5명 골랐어요' in await text(a, '#phAct'))
+        check('한 바퀴 더?: 이 단계에서도 채팅은 열려 있다', await a.locator('#chatIn:not([disabled])').count() == 1)
+        await a.click('[data-a=askmore]'); await a.wait_for_timeout(400)
+        check('한 바퀴 더?: 누르면 /lg/ask 와 choice=more', [x for x in getlog()['log'] if x['path'] == '/lg/ask'] and [x for x in getlog()['log'] if x['path'] == '/lg/ask'][-1]['body'].get('choice') == 'more')
+        await a.click('[data-a=askgo]'); await a.wait_for_timeout(400)
+        check('한 바퀴 더?: 회의로는 choice=go', [x for x in getlog()['log'] if x['path'] == '/lg/ask'][-1]['body'].get('choice') == 'go')
+        setroom('GAME', 'ask', ask={'rounds': 1, 'more': 0, 'go': 0, 'total': 4, 'voted': 0}); await d.wait_for_timeout(1300)
+        check('한 바퀴 더?: 아무도 안 골랐으면 0/4 표시(라이어 화면도 같다)', '0/4명 골랐어요' in await text(d, '#phAct') and await d.locator('#phAct [data-a=askmore][aria-pressed=false]').count() == 1),
         setroom('GAME', 'vote', players=players(voted=('b2',))); await a.wait_for_timeout(1300)
         check('투표: 후보 카드 5장·자기 자신은 비활성·완료 인원 표시', await a.locator('#bMain button.pc').count() == 5 and await a.locator('#bMain button.pc[disabled]').count() == 1 and '투표 완료 1/5' in await text(a, '#bMain'))
         await a.locator('#bMain button.pc[data-uid=d4]').click(); await a.wait_for_timeout(300)
