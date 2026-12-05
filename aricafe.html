@@ -1562,7 +1562,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 /* 🔗 [2026-12-04 사장님 「기존버전 클랜원한테 공유할 링크하나 열어줘」] 공유 링크(?k=…)로 들어온 사람은 게임만 열린다.
    관리자 권한(sqadmin)은 주지 않는다. 저장소가 공개라 원문 키는 두지 않고 해시만 비교한다. 한 번 들어오면 이 브라우저에 기억(aricafe_k).
    링크를 막으려면 ARICA_SHARE 를 비우면 된다(기억된 키도 같이 무효). */
-var ARICA_SHARE=['15gpd3r1wbq'];
+var ARICA_SHARE=[];   // 2026-12-05 사장님 「지금 아리카페 비공개로 돌려」 — 공유 링크 차단(기억된 키도 무효)
 function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
   h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
   return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
@@ -1677,7 +1677,7 @@ function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str
       <div class="ariwrap">
         <div class="aribub" id="ariBub"></div>
         <div class="ari-thought" id="ariThought"></div>
-        <img class="ari" id="ariImg" src="img/aricafe/vn_ari.webp?v=20261204m" alt="아리">
+        <img class="ari" id="ariImg" src="img/aricafe/vn_ari.webp?v=20261205w" alt="아리">
       </div>
 
       <button class="cat" id="cat" aria-label="맛장유 쓰다듬기">
@@ -1750,7 +1750,7 @@ function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str
           <button class="btn ghost hide" id="btnContinue">이어하기</button>
           <div class="tcnote">등장인물은 전부 가상의 알리아스 · 저장은 이 기기에만</div>
         </div>
-        <div class="tc-r"><img id="titleAri" src="img/aricafe/vn_ari_laugh.webp?v=20261204m" alt="아리"></div>
+        <div class="tc-r"><img id="titleAri" src="img/aricafe/vn_ari_laugh.webp?v=20261205w" alt="아리"></div>
       </div>
     </div>
 
@@ -1868,7 +1868,7 @@ function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str
       </div>
       <div class="sd-body">
         <div class="sd-stage">
-          <div class="sd-ari"><img src="img/aricafe/vn_ari_neutral.webp?v=20261204m" alt="아리"></div>
+          <div class="sd-ari"><img src="img/aricafe/vn_ari_neutral.webp?v=20261205w" alt="아리"></div>
           <div class="sd-thought" id="sdThought"></div>
           <div class="sd-bossart" id="sdBossArt"><img id="sdBossImg" src="img/aricafe/vn_ugeoji.webp?v=20261204i" alt=""></div>
           <div class="sd-bossline" id="sdLine">"…시간은 내가 볼게."</div>
@@ -2652,7 +2652,7 @@ var VN = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var ART = {
-    ari: { smile: 'img/aricafe/vn_ari.webp?v=20261204m', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261204m', panic: 'img/aricafe/vn_ari_panic.webp?v=20261204m', sad: 'img/aricafe/vn_ari_sad.webp?v=20261204m', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261204m' },
+    ari: { smile: 'img/aricafe/vn_ari.webp?v=20261205w', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261205w', panic: 'img/aricafe/vn_ari_panic.webp?v=20261205w', sad: 'img/aricafe/vn_ari_sad.webp?v=20261205w', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261205w' },
     cat: { idle: 'img/aricafe/vn_cat.webp?v=20261204i', cheer: 'img/aricafe/vn_cat_cheer.webp?v=20261204i', flat: 'img/aricafe/vn_cat_flat.webp?v=20261204i' },
     ugeoji: { neutral: 'img/aricafe/vn_ugeoji.webp?v=20261204i', smile: 'img/aricafe/vn_ugeoji.webp?v=20261204i', panic: 'img/aricafe/vn_ugeoji.webp?v=20261204i', sad: 'img/aricafe/vn_ugeoji.webp?v=20261204i' },
     jelly: { neutral: 'img/aricafe/vn_jelly.webp?v=20261204i', smile: 'img/aricafe/vn_jelly.webp?v=20261204i', panic: 'img/aricafe/vn_jelly.webp?v=20261204i', sad: 'img/aricafe/vn_jelly.webp?v=20261204i' },
@@ -3097,7 +3097,7 @@ var VN = (function () {
     box.appendChild(s);
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1500);
   }
-  var ARI_EXPR = { smile: 'img/aricafe/vn_ari.webp?v=20261204m', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261204m', panic: 'img/aricafe/vn_ari_panic.webp?v=20261204m', sad: 'img/aricafe/vn_ari_sad.webp?v=20261204m', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261204m' };
+  var ARI_EXPR = { smile: 'img/aricafe/vn_ari.webp?v=20261205w', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261205w', panic: 'img/aricafe/vn_ari_panic.webp?v=20261205w', sad: 'img/aricafe/vn_ari_sad.webp?v=20261205w', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261205w' };
   function ariSay(msg, expr) {
     if (msg) {
       var b = $('ariBub'); b.textContent = msg; b.classList.add('on');
@@ -3203,14 +3203,14 @@ var VN = (function () {
 
   function renderBoss() {
     var c = chapter();
-    $('bossAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=20261204i" alt="">';
+    $('bossAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i') + '" alt="">';
     $('bossMenu').textContent = c.menu;
     var mi = missingIng();
     $('bossSub').textContent = c.bn + '의 입맛 · ' + (needMet() ? '스펙 충족 · 시식 가능' : (mi.length ? '재료 미수급: ' + mi.join(' · ') : '2주 안에'));
     $('bossProg').style.width = Math.round(needPct() * 100) + '%';
     $('bossD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
     if ($('bcMenu')) {
-      $('bcAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=20261204i" alt="">';
+      $('bcAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i') + '" alt="">';
       $('bcMenu').textContent = c.menu;
       $('bcSub').textContent = c.bn + '의 입맛';
       $('bcD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
@@ -3236,7 +3236,7 @@ var VN = (function () {
   var CAFE_AV = { ugeoji: 1, jelly: 1, parrot: 1, sinrin: 1 };
   var NOVEL_AV = { seungwoo: 1, myeongtae: 1, ttokku: 1, yumi: 1, hallabong: 1, ongaeng: 1, yeri: 1, gaeul: 1, hungry: 1, usjeul: 1 };
   function avInner(who, isBoss) {
-    if (isBoss || who.id === chapter().boss || CAFE_AV[who.id]) return '<img src="img/aricafe/av_' + who.id + '.webp?v=20261204i" alt="">';
+    if (isBoss || who.id === chapter().boss || CAFE_AV[who.id]) return '<img src="img/aricafe/av_' + who.id + '.webp?v=' + (who.id === 'ari' ? '20261205a' : '20261204i') + '" alt="">';
     /* 단골 클랜원 얼굴 — 스콰드 노벨과 같은 얼굴(img/novel/av_*) 을 쓴다. 없으면 이니셜 */
     if (NOVEL_AV[who.id]) return '<img class="nov" src="img/novel/av_' + who.id + '.webp?v=20261204i" alt="">';
     var nm = who.n || '?';
@@ -5074,7 +5074,7 @@ var VN = (function () {
   function bossIntro() {
     var c = chapter();
     $('bKicker').textContent = 'CHAPTER ' + (S.ch + 1) + ' · 보스 등장';
-    $('bImg').src = 'img/aricafe/av_' + c.boss + '.webp?v=20261204i';
+    $('bImg').src = 'img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i');
     $('bWho').textContent = '보스 · ' + c.bn;
     $('bMenu').textContent = c.menu;
     $('bTime').textContent = '2주(14일) 안에';
@@ -5110,7 +5110,7 @@ var VN = (function () {
   function goTrial() {
     close('ovDay'); close('sheetResearch'); close('sheetGear');
     var c = chapter();
-    $('tImg').src = 'img/aricafe/av_' + c.boss + '.webp?v=20261204i';
+    $('tImg').src = 'img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i');
     $('tWho').textContent = '보스 · ' + c.bn;
     $('tMenu').textContent = c.menu;
     $('tNeed').innerHTML = needRows(c);
@@ -5153,7 +5153,7 @@ var VN = (function () {
     };
     close('ovTrial');
     open('sd');
-    $('sdAv').src = 'img/aricafe/av_' + c.boss + '.webp?v=20261204i';
+    $('sdAv').src = 'img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i');
     $('sdBossImg').src = 'img/aricafe/vn_' + c.boss + '.webp?v=20261204i';
     $('sdWho').textContent = '보스 · ' + c.bn;
     $('sdMenu').textContent = c.menu;
@@ -5697,7 +5697,7 @@ var VN = (function () {
      ══════════════════════════════════════════════ */
   function loadVoices() {
     var keys = ['title', 'ch1', 'ch2', 'ch3', 'ch4', 'order', 'ok', 'perfect', 'fail', 'miss', 'combo', 'fever', 'cat', 'catflat', 'boss', 'showdown', 'win', 'closed', 'clear', 'day', 'low', 'hint'];
-    keys.forEach(function (k) { VOICEMAP[k] = 'audio/aricafe/vo_' + k + '.mp3?v=20261204b'; });
+    keys.forEach(function (k) { VOICEMAP[k] = 'audio/aricafe/vo_' + k + '.mp3?v=' + (k === 'day' ? '20261205a' : '20261204b'); });
     SND.loadVo(VOICEMAP);
   }
 
