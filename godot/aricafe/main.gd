@@ -982,7 +982,7 @@ func _show_title() -> void:
 	var ari := _img("res://assets/img/vn_ari_laugh.webp")
 	ari.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(ari)
-	var t := _lbl("두근두근! 아리의 카페", 46, INK)
+	var t := _lbl("두근두근! 아리의 카페 챌린지", 42, INK)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_color_override("font_outline_color", Color.WHITE)
 	t.add_theme_constant_override("outline_size", 14)
