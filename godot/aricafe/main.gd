@@ -199,9 +199,13 @@ func _ready() -> void:
 # 🔗 2026-12-05 사장님 「고닷 링크 나말고 다른사람도 할수있게 열어둬줘」 — 공유 링크(?k=…)로 들어오면 게임만 열린다(관리자 권한 X).
 # 웹판(aricafe.html ARICA_SHARE)과 같은 방식: 저장소가 공개라 원문 키는 두지 않고 해시만 비교, 한 번 들어오면 이 브라우저에 기억(aricafe_godot_k).
 # 링크를 막으려면 GODOT_SHARE 를 비우면 된다(기억된 키도 같이 무효).
+const PUBLIC := true
 const GODOT_SHARE := ["zzl4f6cmgg"]
 
 func _locked() -> bool:
+	# 2026-12-06 사장님 「나 말고 다른 사람한테도 노출되게 배포」 → 모두에게 공개. 다시 잠그려면 PUBLIC 을 false 로
+	if PUBLIC:
+		return false
 	if not OS.has_feature("web"):
 		return false
 	var js := "(function(){var S=%s;function H(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}try{var k=new URLSearchParams(location.search).get('k')||localStorage.getItem('aricafe_godot_k')||'';if(k&&S.indexOf(H(String(k)))>=0){try{localStorage.setItem('aricafe_godot_k',String(k));}catch(e){}return 1;}if(localStorage.getItem('aricafe_godot_k')){try{localStorage.removeItem('aricafe_godot_k');}catch(e){}}}catch(e){}try{if(localStorage.getItem('sqadmin')==='1')return 1;var d=JSON.parse(localStorage.getItem('sgg_dc')||'null');if(d&&String(d.name||'').replace(/[\\s\\u00a0]/g,'')==='맛동산장인유미')return 1;}catch(e){}return 0;})()" % JSON.stringify(GODOT_SHARE)
