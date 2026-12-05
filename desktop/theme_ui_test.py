@@ -688,6 +688,13 @@ class AnalyzerUiContract(unittest.TestCase):
         self.assertIn("if sz == _ui_size[0]:", ui_src, "창 이동만으로는 아무것도 안 한다")
         self.assertGreaterEqual(ui_src.count("if _resize_busy():"), 3, "글자 배율·카드·팀 밴드 모두 드래그 중엔 미룬다")
         self.assertNotIn("root.after(140, _ui_do)", ui_src)
+        # [v84.11] 끝 멈춤 줄이기 — 메뉴 폭은 계산으로, 카드는 줄에 넣어 나눠 그리고, 루트 크기 이벤트만 받는다
+        self.assertIn(".measure(", ast.unparse(self.find_func("_nav_content_w")))
+        self.assertIn("PAINT_BUDGET_S", ui_src)
+        self.assertGreaterEqual(ui_src.count("_paint_enqueue(parent, _draw)"), 2, "슬롯 카드·팀 밴드 모두 줄로")
+        self.assertIn('bind_class(\'SquadRootResize\', \'<Configure>\'', ui_src)
+        self.assertNotIn("root.bind('<Configure>'", ui_src, "'.' 태그에 걸면 모든 위젯 이벤트가 올라온다")
+        self.assertIn("_gear_prewarm", ui_src)
         # 배율 단계화 — ui_scale_apply 를 실제로 실행해 0.05 단위로만 바뀌는지 본다
         fn = self.find_func("ui_scale_apply")
         ns = {"_UI_SCALE": [1.0], "_UI_FONTS": {}, "UI_SCALE_STEP": 0.05}

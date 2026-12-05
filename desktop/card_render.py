@@ -15,9 +15,9 @@
 """
 from collections import OrderedDict
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-CARD_VERSION = "1.0"      # 렌더 규칙이 바뀌면 올린다(캐시 키에 포함 — 구 이미지 재사용 방지)
+CARD_VERSION = "1.1"      # 렌더 규칙이 바뀌면 올린다(캐시 키에 포함 — 구 이미지 재사용 방지)
 SS = 2                    # 슈퍼샘플 배율(둥근 모서리·링 안티앨리어싱)
 CACHE_MAX = 32            # 캐시 항목 상한(항목당 수백 KB — 최대 ~10MB)
 
@@ -100,23 +100,48 @@ def mix(c1, c2, t):
     return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(4))
 
 
+_RAMP = None
+
+
+def _ramp(n):
+    """0→255 로 고르게 오르는 1×n 'L' 띠 — 그라데이션 마스크. 픽셀마다 파이썬으로 색을 섞던 것을
+       Pillow 합성 한 번으로 바꿔 창 크기 변경 후 다시 그리는 시간을 줄인다(2026-12-05)."""
+    global _RAMP
+    n = max(1, int(n))
+    if n == 1:
+        return Image.new("L", (1, 1), 0)
+    if _RAMP is None:
+        _RAMP = Image.frombytes("L", (1, 256), bytes(range(256)))
+    # 끝점이 정확히 0·255 가 되게: 256칸 램프를 n 칸으로 줄인다(BILINEAR — 이웃 칸 사이를 선형 보간)
+    return _RAMP.resize((1, n), Image.Resampling.BILINEAR)
+
+
+def _grad_img(n, c1, c2):
+    """1×n 세로 그라데이션(RGBA) — c1(위) → c2(아래)."""
+    a = Image.new("RGBA", (1, max(1, n)), hex_rgb(c1) if isinstance(c1, str) else tuple(c1))
+    b = Image.new("RGBA", (1, max(1, n)), hex_rgb(c2) if isinstance(c2, str) else tuple(c2))
+    return Image.composite(b, a, _ramp(n))
+
+
 def _vgrad(size, top, bottom):
     """세로 그라데이션 이미지(1px 폭으로 그려 늘린다 — 픽셀 수를 아낀다)."""
     w, h = size
-    col = Image.new("RGBA", (1, max(1, h)))
-    px = col.load()
-    for y in range(max(1, h)):
-        px[0, y] = mix(top, bottom, 0 if h <= 1 else y / (h - 1))
+    col = _grad_img(max(1, h), top, bottom)
     return col.resize((max(1, w), max(1, h)), Image.Resampling.NEAREST)
 
 
 def _hgrad(size, left, right):
     w, h = size
-    row = Image.new("RGBA", (max(1, w), 1))
-    px = row.load()
-    for x in range(max(1, w)):
-        px[x, 0] = mix(left, right, 0 if w <= 1 else x / (w - 1))
+    row = _grad_img(max(1, w), left, right).transpose(Image.Transpose.TRANSPOSE)
     return row.resize((max(1, w), max(1, h)), Image.Resampling.NEAREST)
+
+
+def _shrink(img, w, h, ss):
+    """ss 배로 그린 그림을 (w,h)로 줄인다. 정확히 ss 배면 박스 평균(reduce) — LANCZOS 와 눈으로 구분이 안 되면서
+       몇 배 빠르다. 창 크기를 바꿀 때마다 10장 넘게 다시 그리는 슬롯 카드·팀 밴드용(2026-12-05)."""
+    if ss > 1 and img.size == (w * ss, h * ss):
+        return img.reduce(ss)
+    return img.resize((w, h), Image.Resampling.LANCZOS)
 
 
 def _rrect_mask(size, radius, box=None):
@@ -197,25 +222,18 @@ def slot_card(w, h, team="blue", bg="#1b1f2b", fill=None, accent=None,
         # ② 좌측 팀 컬러 글로우 — 가로 그라데이션을 카드 모양으로 잘라 얹는다
         gw = max(2, int(glow * ss))
         band = _hgrad((gw, H), mix(accent, fill, 0.12), fill)
-        al = Image.new("L", (gw, H), 255)
-        ap = al.load()
         fade = 6 * ss
-        for y in range(H):                       # 위아래 끝은 잦아들게(카드 안에 자연스럽게)
-            edge = min(y, H - 1 - y)
-            k = 1.0 if edge > fade else max(0.15, edge / float(fade))
-            for x in range(gw):
-                ap[x, y] = int(255 * k)
-        card = _rrect_mask((W, H), r).crop((0, 0, gw, H))
-        mp = card.load()
-        for y in range(H):                       # 두 마스크(세로 페이드 × 카드 모양)를 곱한다
-            for x in range(gw):
-                mp[x, y] = (mp[x, y] * ap[x, y]) // 255
+        # 위아래 끝은 잦아들게(카드 안에 자연스럽게) — 세로 1px 열을 계산해 가로로 늘린다(픽셀 루프 대신)
+        colv = bytes(255 if min(y, H - 1 - y) > fade else int(255 * max(0.15, min(y, H - 1 - y) / float(fade)))
+                     for y in range(H))
+        al = Image.frombytes("L", (1, H), colv).resize((gw, H), Image.Resampling.NEAREST)
+        rmask = _rrect_mask((W, H), r)
+        card = ImageChops.multiply(rmask.crop((0, 0, gw, H)), al)   # 두 마스크(세로 페이드 × 카드 모양)를 곱한다
         img.paste(band, (0, 0), card)
         # ③ 바닥 음영 — 카드가 살짝 '앉아' 보이게(가장자리 4px)
         bh = max(1, int(bottom_shade * ss))
         strip = _vgrad((W, bh), fill, mix(fill, (0, 0, 0), 0.35))
-        img.paste(strip, (0, H - bh),
-                  _rrect_mask((W, H), r).crop((0, H - bh, W, H)))
+        img.paste(strip, (0, H - bh), rmask.crop((0, H - bh, W, H)))
         # ④ 안쪽 하이라이트/그림자 한 줄 — 위에서 빛이 오는 느낌(테두리처럼 보이지 않게 아주 약하게)
         d = ImageDraw.Draw(img)
         inset = max(1, ss // 2)
@@ -223,7 +241,7 @@ def slot_card(w, h, team="blue", bg="#1b1f2b", fill=None, accent=None,
                             outline=mix(fill, (255, 255, 255), 0.07), width=max(1, ss // 2))
         d.line([(r, H - 1 - inset), (W - r, H - 1 - inset)],
                fill=mix(fill, (0, 0, 0), 0.28), width=max(1, ss // 2))
-        return img.resize((w, h), Image.Resampling.LANCZOS)
+        return _shrink(img, w, h, ss)
 
     return _cached(key, _make)
 
@@ -386,6 +404,6 @@ def team_band(w, h, team="blue", bg="#16243f", ss=2):
         img = Image.new("RGBA", (W, H), hex_rgb(base))
         row = _hgrad((max(1, int(W * 0.55)), 1), tint, base)
         img.paste(row.resize((max(1, int(W * 0.55)), H), Image.Resampling.NEAREST), (0, 0))
-        return img.resize((w, h), Image.Resampling.LANCZOS)
+        return _shrink(img, w, h, ss)
 
     return _cached(key, _make)

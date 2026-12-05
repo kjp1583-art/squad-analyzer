@@ -64,7 +64,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.10"
+CURRENT_VERSION = "84.11"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -8867,7 +8867,12 @@ def ui_scale_apply(scale):
     if abs(scale - _UI_SCALE[0]) < 0.005: return
     _UI_SCALE[0] = scale
     for (fam, base, wt), f in list(_UI_FONTS.items()):
-        try: f.configure(size=max(6, int(round(base * scale))))
+        # ⚡ [2026-12-05 v84.11] 크기가 그대로인 폰트는 건드리지 않는다 — configure 만 해도 그 폰트를 쓰는
+        #    위젯이 전부 다시 재고 배치돼 끝 멈춤이 길어진다.
+        _sz = max(6, int(round(base * scale)))
+        try:
+            if int(f.cget("size")) == _sz: continue
+            f.configure(size=_sz)
         except Exception: pass
 
 _POSVIEW_BTN = [None]   # 설정 저장 시 버튼 문구·색을 즉시 맞추기 위한 참조
@@ -14740,6 +14745,34 @@ def create_graphic_ui():
         _RAW_PIL[file_name] = im
         return im
 
+    # 🧩 [2026-12-05 v84.11] 카드·팀 밴드 다시 그리기 줄 — 창 크기를 바꾸면 슬롯 10칸 + 밴드가 한꺼번에 다시
+    #    그려져 한 번에 길게 멈췄다. 줄에 넣고 한 프레임에 PAINT_BUDGET_S 만큼만 그린 뒤 화면을 한 번 갱신하고 이어 그린다.
+    PAINT_BUDGET_S = 0.012
+    _PAINT_Q = []                     # [(parent, fn)] — 같은 칸은 한 번만
+    _paint_job = [None]
+    def _paint_enqueue(parent, fn):
+        for i, (p_, _f) in enumerate(_PAINT_Q):
+            if p_ is parent:
+                _PAINT_Q[i] = (parent, fn); break
+        else:
+            _PAINT_Q.append((parent, fn))
+        if _paint_job[0] is None:
+            _paint_job[0] = root.after(1, _paint_step)
+    def _paint_step():
+        _paint_job[0] = None
+        if _resize_busy():                         # 다시 끌기 시작했으면 끝날 때까지 미룬다
+            _paint_job[0] = root.after(_resize_wait_ms(60), _paint_step); return
+        t0 = time.time()
+        while _PAINT_Q and (time.time() - t0) < PAINT_BUDGET_S:
+            _p, fn = _PAINT_Q.pop(0)
+            try: fn()
+            except Exception: pass
+        if _PAINT_Q:                               # 남은 건 화면을 한 번 그린 다음에(after_idle → after)
+            _paint_job[0] = "idle"
+            def _next():
+                _paint_job[0] = root.after(1, _paint_step)
+            root.after_idle(_next)
+
     def _card_photo(team, w, h, corner, fill):
         """슬롯 카드 배경 한 장 — 같은 (팀·크기·색)이면 같은 PhotoImage 를 돌려준다(10칸이 공유)."""
         if not CARD_UI: return None
@@ -14786,7 +14819,7 @@ def create_graphic_ui():
                     if getattr(parent, "_card_job", None) is not None:
                         parent.after_cancel(parent._card_job)
                 except Exception: pass
-                try: parent._card_job = parent.after(_resize_wait_ms(60), _draw)
+                try: parent._card_job = parent.after(_resize_wait_ms(60), lambda: (_paint_enqueue(parent, _draw)))
                 except Exception: pass
 
             parent.bind("<Configure>", _defer, add="+")
@@ -14896,7 +14929,7 @@ def create_graphic_ui():
                     if getattr(parent, "_band_job", None) is not None:
                         parent.after_cancel(parent._band_job)
                 except Exception: pass
-                try: parent._band_job = parent.after(_resize_wait_ms(60), _draw)
+                try: parent._band_job = parent.after(_resize_wait_ms(60), lambda: (_paint_enqueue(parent, _draw)))
                 except Exception: pass
 
             parent.bind("<Configure>", _defer, add="+")
@@ -15020,6 +15053,15 @@ def create_graphic_ui():
             _gear_live[0] = False
     if _gear_live[0]:
         _gear_paint()
+        # ⚡ [2026-12-05 v84.11] 톱니 아이콘(17~26px)을 시작 직후 한가할 때 미리 구워 둔다 — 창 크기를 바꾼 직후
+        #    새 크기 톱니를 그 자리에서 그리느라(8배 슈퍼샘플) 끝 멈춤에 15ms 가 더해졌다. 한 번에 한 크기씩.
+        _gear_warm = [px for px in range(17, 27) if px not in _gear_cache]
+        def _gear_prewarm():
+            if not _gear_warm: return
+            try: _gear_images(_gear_warm.pop(0))
+            except Exception: return
+            root.after(150, _gear_prewarm)
+        root.after(3000, _gear_prewarm)
     else:
         gear_lbl.configure(text="⚙", fg=theme.TEXT_SUB, font=UF(12, "bold"))
     gear_lbl.bind("<Button-1>", lambda _e: _open_settings())
@@ -15496,19 +15538,45 @@ def create_graphic_ui():
             if nav_row2.winfo_manager(): nav_row2.pack_forget()
         elif not nav_row2.winfo_manager():
             nav_row2.pack(side="top", anchor="w")
+    def _nav_content_w(_b, lv):
+        """버튼 글자 칸의 '바뀌는 부분' 폭 = 글자 폭 + 좌우 여백(그 단계 기준)."""
+        padk, fi = NAV_LEVELS[lv]
+        f = _b.tx._nav_fonts[fi]
+        return f.measure(str(_b.tx.cget("text"))) + 2 * max(2, int(round(_b.tx._nav_pad0 * padk)))
     def _nav_levels_fit():
+        """[2026-12-05 v84.11] 단계마다 실제로 배치해 보고 재던 것(최대 8번 재배치)을 계산으로 바꿨다 —
+           지금 단계의 실제 폭에서 '글자 폭 + 여백'만 갈아 끼워 각 단계 폭을 예측하고, 고른 단계를 한 번만 적용한다."""
         _nav_split(None)
         nav_bar.update_idletasks()               # 글자 배율이 막 바뀐 직후라 폭을 새로 잰다(옛 폭으로 판단하면 한 박자 늦다)
         avail = left_header.winfo_width()
         if avail <= 60: return True
-        for lv in range(len(NAV_LEVELS)):
-            _nav_apply(lv)
+        try:
+            cur = _nav_state["lv"]
+            base = [_b.f.winfo_reqwidth() - _nav_content_w(_b, cur) for _b in _NAV_BTNS]   # 단계와 무관한 몫(테두리 등)
+            outer = [sum(_b._pk["padx"]) for _b in _NAV_BTNS]
+            def _widths(lv):
+                return [base[i] + _nav_content_w(_b, lv) + outer[i] for i, _b in enumerate(_NAV_BTNS)]
+            pick = None
+            for lv in range(len(NAV_LEVELS)):
+                if sum(_widths(lv)) <= avail - 2:            # 2px 여유 — 반올림 오차로 마지막 칸이 1px 잘리지 않게
+                    pick = lv; break
+            if pick is not None:
+                _nav_apply(pick)
+                return pick <= 2                             # True = 글자 크기 그대로 한 줄에 들어갔다
+            last = len(NAV_LEVELS) - 1
+            _nav_apply(last)
+            ws = _widths(last)
+        except Exception:
+            # 폰트가 이름 있는 폰트가 아닐 때(초기화 실패 폴백) — 예전처럼 단계마다 배치해 보고 잰다
+            for lv in range(len(NAV_LEVELS)):
+                _nav_apply(lv)
+                nav_bar.update_idletasks()
+                if nav_bar.winfo_reqwidth() <= avail: return lv <= 2
             nav_bar.update_idletasks()
-            if nav_bar.winfo_reqwidth() <= avail: return lv <= 2    # True = 글자 크기 그대로 한 줄에 들어갔다
+            ws = [_b.f.winfo_reqwidth() + sum(_b._pk["padx"]) for _b in _NAV_BTNS]
         # 가장 작게 해도 넘친다 → 들어가는 만큼만 1줄에 두고 나머지는 2줄로(겹치지 않게)
         used, k = 0, 0
-        for _b in _NAV_BTNS:
-            _w = _b.f.winfo_reqwidth() + sum(_b._pk["padx"])
+        for _w in ws:
             if used + _w > avail and k > 0: break
             used += _w; k += 1
         _nav_split(k if k < len(_NAV_BTNS) else None)
@@ -15529,8 +15597,14 @@ def create_graphic_ui():
             if _resize_busy():                     # 아직 드래그 중 — 끝나면 다시 온다
                 _ui_job[0] = root.after(_resize_wait_ms(60), _ui_do); return
             ui_scale_apply(min(w / UI_BASE_W, h / UI_BASE_H))
-            _nav_fit()
-            _gear_scale()
+            # ⚡ [2026-12-05 v84.11] 글자 배율 재배치와 메뉴 맞춤을 한 프레임에 몰지 않는다 — 배율 재배치가 화면에
+            #    한 번 그려진 다음 프레임에 메뉴·헤더·톱니를 맞춘다(끝 멈춤 한 번의 길이를 절반 가까이로).
+            def _ui_do2():
+                try:
+                    _nav_fit()
+                    _gear_scale()
+                except Exception: pass
+            root.after_idle(lambda: root.after(1, _ui_do2))
         except Exception: pass
     _ui_size = [None]
     def _ui_rescale(_e=None):
@@ -15545,7 +15619,10 @@ def create_graphic_ui():
             except Exception: pass
         # 드래그가 멈춘 뒤 한 번만(예전 140ms 는 드래그 중 잠깐 멈춰도 전체 재배치가 돌았다)
         _ui_job[0] = root.after(int(UI_RESIZE_SETTLE * 1000) + 30, _ui_do)
-    root.bind("<Configure>", lambda e: (_ui_rescale(e) if e.widget is root else None), add="+")
+    # ⚡ [2026-12-05 v84.11] root.bind 는 '.' 태그에 걸려 **창 안 모든 위젯**의 <Configure> 가 파이썬까지 올라왔다
+    #    (재배치 한 번에 500건 넘게 — 그때마다 이벤트 필드 16개를 변환). 루트 창에만 붙는 전용 태그로 받는다.
+    root.bindtags(tuple(root.bindtags()) + ("SquadRootResize",))
+    root.bind_class("SquadRootResize", "<Configure>", lambda e: (_ui_rescale(e) if e.widget is root else None))
     root.after(500, _ui_do)                        # 시작 크기(프리셋·저장된 크기)에도 즉시 반영
     root.after(120, _nav_fit)                      # 첫 배치 직후 메뉴 폭 보정(첫 0.5초 잘림 방지)
 
