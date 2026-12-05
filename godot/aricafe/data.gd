@@ -40,3 +40,16 @@ const ARI_EXTRA := {
 	"over": ["으아, 넘쳤어요…!", "손이… 손이 미끄러졌어요…"],
 	"order": ["어서 오세요!", "사장님, 새 주문 들어왔어요!", "이 메뉴는 자신 있어요!"],
 }
+
+# 🔥 2026-12-05 사장님 「댐퍼·얼음·불세기가 부실」 → B안(메뉴마다 정답)
+# 메뉴마다 맞는 불 세기(1 약 · 2 중 · 3 강). 주문표에 불꽃 개수로 보여 주고, 틀리면 등급 상한 B.
+const REC_HEAT := {
+	"americano": 2, "latte": 2, "cappuccino": 1, "matlatte": 1, "coldbrew": 1, "icetea": 1,
+	"milktea": 2, "frappe": 3, "darkmocha": 3, "chocofrappe": 3, "shotade": 3, "matfrappe": 3,
+	"b_latte": 2, "b_milktea": 2, "b_matfrappe": 3, "b_americano": 3,
+}
+# 얼음 개수: 아이스 2 · 얼음 많이 3 (얼음×3 조건도 3)
+const ICE_N := {"ice": 2, "xice": 3}
+# 탬핑(꾹 누르는 시간 = 세기): 0.9초에 가득. 초록 구간에서 떼면 성공.
+const TAMP_FULL := 0.9
+const TAMP_BAND := Vector2(0.55, 0.8)

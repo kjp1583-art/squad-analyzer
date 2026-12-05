@@ -771,7 +771,33 @@ func _build() -> void:
 		heat_btns.append(hb)
 	prep_btn = _btn("탬핑", 22, Color("#8C6A52"))
 	prep_btn.custom_minimum_size = Vector2(130, 58)
-	prep_btn.pressed.connect(_prep)
+	prep_btn.gui_input.connect(_prep_input)
+	# 꾹 누르는 세기 막대(버튼 아래쪽 띠): 어두운 바탕 · 초록 목표 구간 · 차오르는 막대
+	var track := Control.new()
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.anchor_top = 1.0
+	track.anchor_right = 1.0
+	track.anchor_bottom = 1.0
+	track.offset_left = 16
+	track.offset_right = -16
+	track.offset_top = -13
+	track.offset_bottom = -7
+	prep_btn.add_child(track)
+	for k in 3:
+		var rr := ColorRect.new()
+		rr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rr.anchor_bottom = 1.0
+		if k == 0:
+			rr.color = Color(0, 0, 0, 0.25)
+			rr.anchor_right = 1.0
+		elif k == 1:
+			rr.color = Color(MINT.r, MINT.g, MINT.b, 0.55)
+			rr.anchor_left = DATA.TAMP_BAND.x
+			rr.anchor_right = DATA.TAMP_BAND.y
+		else:
+			rr.anchor_right = 0.0
+			prep_btn.set_meta("fill", rr)
+		track.add_child(rr)
 	hrow.add_child(prep_btn)
 	var crow := HBoxContainer.new()
 	crow.add_theme_constant_override("separation", 6)
@@ -1409,6 +1435,20 @@ func _build_cup(rec_id: String, cond, sd := false, jin = null) -> Dictionary:
 		need = need.filter(func(x): return x != r.top)
 	if cond == "ice3":
 		need = need.map(func(x): return "ice" if (x == "hot" or x == "xice") else x)
+	# 🧊 얼음은 개수로: 아이스 2개 · 얼음 많이(또는 얼음×3) 3개. 「얼음 많이」 칩은 따로 없고 같은 얼음 칩을 여러 번 누른다
+	var ice_n := 0
+	for x in need:
+		if x == "ice" or x == "xice":
+			ice_n = 3 if cond == "ice3" else int(DATA.ICE_N[x])
+	if ice_n > 0:
+		var n2 := []
+		for x in need:
+			if x == "ice" or x == "xice":
+				for _k in ice_n:
+					n2.append("ice")
+			else:
+				n2.append(x)
+		need = n2
 	if jin != null:
 		need = (jin.need as Array).duplicate()
 	var pool := []
@@ -1419,7 +1459,7 @@ func _build_cup(rec_id: String, cond, sd := false, jin = null) -> Dictionary:
 		for x in jin.ban:
 			if not pool.has(x):
 				pool.append(x)
-	var decoys: Array = G.ING.keys().filter(func(x): return not pool.has(x))
+	var decoys: Array = G.ING.keys().filter(func(x): return not pool.has(x) and x != "xice")
 	decoys.shuffle()
 	while pool.size() < (int(JIN.chips) if jin != null else 6) and decoys.size() > 0:
 		pool.append(decoys.pop_front())
@@ -1429,7 +1469,7 @@ func _build_cup(rec_id: String, cond, sd := false, jin = null) -> Dictionary:
 		"running": false, "pos": 0.0, "zone": Vector2(0.36, 0.6), "errors": 0, "timing": "",
 		"started": now(), "heat": int(S.heat), "holding": false, "coast": 0.0, "zone_mul": 1.0,
 		"hide_at": (now() + pk) if pk > 0 else 0.0, "done": false, "used": [], "hint": "", "prepDone": false,
-		"jin": jin, "banHit": 0}
+		"jin": jin, "banHit": 0, "heatNeed": int(DATA.REC_HEAT.get(rec_id, 0)), "heatUsed": 0, "tamp": -1.0}
 
 func _cup_hidden(c) -> bool:
 	return c != null and c.hide_at > 0 and now() >= c.hide_at and not fever_on() and c.step < c.need.size()
@@ -1463,6 +1503,28 @@ func _next_customer(first := false) -> void:
 	_render_hud()
 
 func _process(delta: float) -> void:
+	# 내 확인용(--tamptest): 공정 버튼을 실제 입력으로 0.6초 꾹 눌렀다 떼서 세기·구간이 반영되는지 본다
+	if "--tamptest" in OS.get_cmdline_user_args() and screen == "day" and cur != null and _prep_can() and not vn.is_open and not has_meta("tamptest"):
+		set_meta("tamptest", 1)
+		var pc := prep_btn.get_global_rect().get_center()
+		for down in [true, false]:
+			var tev := InputEventMouseButton.new()
+			tev.button_index = MOUSE_BUTTON_LEFT
+			tev.pressed = down
+			tev.position = pc
+			tev.global_position = pc
+			get_viewport().push_input(tev, true)
+			if down:
+				await get_tree().create_timer(0.6).timeout
+				print("TAMPTEST mid fill=", (prep_btn.get_meta("fill") as ColorRect).anchor_right)
+		await get_tree().process_frame
+		print("TAMPTEST done=", cur.prepDone, " tamp=", cur.tamp, " zone_mul=", cur.zone_mul)
+	if tamp_t0 >= 0:
+		if not _prep_can():
+			tamp_t0 = -1.0
+			_tamp_fill(0.0)
+		else:
+			_tamp_fill(clampf((now() - tamp_t0) / DATA.TAMP_FULL, 0.0, 1.0))
 	# 내 확인용(--cattest): 맛장유를 눕히고 그 위를 실제 터치 이벤트로 두 번 눌러 비키는지 본다
 	if "--cattest" in OS.get_cmdline_user_args() and screen == "day" and D != null and D.running and not vn.is_open and not has_meta("cattest"):
 		set_meta("cattest", 1)
@@ -1789,22 +1851,59 @@ func _prep_name(c) -> String:
 	var m := _craft_mode(c)
 	return "퍼징" if m == "steam" else ("칠링" if m == "blend" else "탬핑")
 
-func _prep() -> void:
-	if cur == null or cur.prepDone or cur.done or cur.running or cur.timing != "" or SD != null:
+# 공정 버튼은 꾹 누르는 시간 = 세기. 초록 구간(TAMP_BAND)에서 떼면 성공(구간 ×1.15 · +2G), 너무 세면 구간 ×0.85
+var tamp_t0 := -1.0
+
+func _prep_can() -> bool:
+	return cur != null and not cur.prepDone and not cur.done and not cur.running and cur.timing == "" and SD == null
+
+func _prep_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if e.pressed:
+		if _prep_can() and tamp_t0 < 0:
+			tamp_t0 = now()
+			snd.play("tick")
+	elif tamp_t0 >= 0:
+		var t := clampf((now() - tamp_t0) / DATA.TAMP_FULL, 0.0, 1.0)
+		tamp_t0 = -1.0
+		_tamp_fill(0.0)
+		_prep(t)
+
+func _tamp_fill(t: float) -> void:
+	var f: ColorRect = prep_btn.get_meta("fill")
+	f.anchor_right = t
+	f.color = MINT if (t >= DATA.TAMP_BAND.x and t <= DATA.TAMP_BAND.y) else (BAD if t > DATA.TAMP_BAND.y else Color(1, 1, 1, 0.55))
+
+func _prep(t := 0.67) -> void:
+	if not _prep_can():
 		return
 	cur.prepDone = true
-	cur.zone_mul *= 1.15
-	S.gold += 2
+	cur.tamp = t
 	var m := _craft_mode(cur)
-	snd.play("steam" if m == "steam" else ("good" if m == "blend" else "tap"))
-	if rng.randf() < 0.5:
-		snd.voice("ok")
-	_ari("laugh", "치익~ 노즐 깔끔!" if m == "steam" else ("잔이 시원해졌어요!" if m == "blend" else "탬핑 각도 완벽!"))
-	_floaty("+2G", prep_btn.global_position + Vector2(prep_btn.size.x * 0.5, 0), GOLD, 28)
-	_note_evt_prep()
+	var at := prep_btn.global_position + Vector2(prep_btn.size.x * 0.5, 0)
+	if t >= DATA.TAMP_BAND.x and t <= DATA.TAMP_BAND.y:
+		cur.zone_mul *= 1.15
+		S.gold += 2
+		snd.play("steam" if m == "steam" else ("good" if m == "blend" else "tap"))
+		if rng.randf() < 0.5:
+			snd.voice("ok")
+		_ari("laugh", "치익~ 노즐 깔끔!" if m == "steam" else ("잔이 시원해졌어요!" if m == "blend" else "탬핑 각도 완벽!"))
+		_floaty("딱 좋아 +2G", at, GOLD, 28)
+		_note_evt_prep()
+	elif t > DATA.TAMP_BAND.y:
+		cur.zone_mul *= 0.85
+		snd.play("bad")
+		_ari("panic", "너무 세게 눌렀어요…!")
+		_floaty("너무 세게", at, BAD, 28)
+	else:
+		snd.play("tick")
+		_floaty("약하게", at, SUB, 28)
 	_render_craft()
 	_render_hud()
 
+func _heat_wrong(c) -> bool:
+	return int(c.get("heatNeed", 0)) > 0 and int(c.get("heatUsed", 0)) > 0 and int(c.heatUsed) != int(c.heatNeed)
 # ── 추출 (꾹 누르는 동안만 차오르고, 떼면 잔열로 조금 더 간 뒤 멈춤) ──
 func _begin_extract() -> void:
 	var w: float = zone_w() * (1.45 if fever_on() else 1.0) * cur.zone_mul
@@ -1828,6 +1927,9 @@ func _begin_extract() -> void:
 
 func _heat_rate() -> float:
 	var r: float = DATA.HEAT[int(cur.heat)] * float(chapter().pace.speed) * (1.08 if float(S.mental) < 35 else 1.0)
+	# 탬핑 세기: 약하게 누르면 빨리 흐르고(×1.2) 세게 누르면 느리게 흐른다(×0.8) — 에스프레소 추출만
+	if float(cur.get("tamp", -1.0)) >= 0.0 and _craft_mode(cur) == "extract":
+		r *= lerpf(1.2, 0.8, float(cur.tamp))
 	return r * 0.85 if SD != null else r
 
 func _hold_start() -> void:
@@ -1838,6 +1940,8 @@ func _hold_start() -> void:
 	if D != null and D.catBlock != null and SD == null:
 		return
 	cur.holding = true
+	if int(cur.heatUsed) == 0:
+		cur.heatUsed = int(cur.heat)
 	snd.play("tick")
 	_render_craft()
 
@@ -1973,6 +2077,8 @@ func _grade_of(c) -> String:
 	pts -= mini(3, c.errors)
 	if c.get("jin") != null and int(c.banHit) > 0 and pts >= 4:
 		return "B"
+	if _heat_wrong(c) and pts >= 4:
+		return "B"
 	return "S" if pts >= 5 else ("A" if pts >= 4 else ("B" if pts >= 3 else "C"))
 
 func _serve() -> void:
@@ -1983,6 +2089,10 @@ func _serve() -> void:
 	var r: Dictionary = G.REC[g.rec]
 	var c := chapter()
 	var grade := _grade_of(cur)
+	if _heat_wrong(cur):
+		var hb0: Control = heat_btns[int(cur.heatNeed) - 1]
+		_floaty("불 세기 X", hb0.global_position + Vector2(hb0.size.x * 0.5, -10), BAD, 34)
+		_shake(hb0)
 	var elapsed: float = now() - cur.started
 	var cond_ok := _cond_met(cur, g.cond, elapsed)
 	var tip: int = {"S": 5, "A": 3, "B": 0, "C": -2}[grade]
@@ -2838,6 +2948,32 @@ func _render_guest() -> void:
 		else:
 			p.add_child(_img("res://assets/img/ic_%s.webp" % G.ING[id].ic, 48, 48))
 		order_row.add_child(p)
+	# 🔥 이 메뉴의 정답 불 세기 — 불꽃 개수(주문표처럼 기억 시간이 지나면 가려진다)
+	if int(cur.heatNeed) > 0:
+		var hp := PanelContainer.new()
+		var hsb := _box(Color(1, 0.94, 0.86), 14, Color("#F07A3A"), 3)
+		hsb.content_margin_left = 6
+		hsb.content_margin_right = 6
+		hsb.content_margin_top = 4
+		hsb.content_margin_bottom = 4
+		hp.add_theme_stylebox_override("panel", hsb)
+		if hidden and int(cur.heatUsed) == 0:
+			var hq := _lbl("?", 30, SUB)
+			hq.custom_minimum_size = Vector2(48, 48)
+			hq.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			hq.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			hp.add_child(hq)
+		else:
+			var fr := HBoxContainer.new()
+			fr.alignment = BoxContainer.ALIGNMENT_CENTER
+			fr.add_theme_constant_override("separation", 1)
+			fr.custom_minimum_size = Vector2(48, 48)
+			for _k in int(cur.heatNeed):
+				var fl := _flame()
+				fl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				fr.add_child(fl)
+			hp.add_child(fr)
+		order_row.add_child(hp)
 	if cur.cond != null:
 		cond_tag.text = DATA.COND[cur.cond]
 		ct.visible = true
@@ -3160,8 +3296,11 @@ func _autoplay() -> void:
 	if cur == null or cur.done:
 		return
 	if cur.step < cur.need.size():
+		if int(cur.heatNeed) > 0 and int(S.heat) != int(cur.heatNeed) and rng.randf() < 0.85:
+			_set_heat(int(cur.heatNeed))
+			return
 		if SD == null and not cur.prepDone and rng.randf() < 0.5:
-			_prep()
+			_prep(rng.randf_range(0.4, 1.0))
 			return
 		var want: String = cur.need[_cue_idx(cur)]
 		if rng.randf() < 0.1:
