@@ -4,7 +4,7 @@ extends Node
 
 var main
 var layer: Control       # 화면 맨 위 연출 층(입력 통과)
-var style := "A"
+var style := "C"
 var fever_node: Control = null
 var t := 0.0
 var preview := false

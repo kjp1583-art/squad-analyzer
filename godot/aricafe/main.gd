@@ -830,7 +830,6 @@ func _build() -> void:
 	fx_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fx_top)
 	fxs.setup(self, fx_top)
-	_load_fx()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fx="):
 			fxs.style = a.substr(5)
@@ -980,24 +979,6 @@ func _show_title() -> void:
 		nw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		nw.pressed.connect(_new_game)
 		v.add_child(nw)
-	# 연출 시안 고르기 — 누르면 고르고 바로 미리보기
-	var fr := HBoxContainer.new()
-	fr.alignment = BoxContainer.ALIGNMENT_CENTER
-	fr.add_theme_constant_override("separation", 10)
-	var fl := _lbl("연출", 24, INK)
-	fl.add_theme_color_override("font_outline_color", Color.WHITE)
-	fl.add_theme_constant_override("outline_size", 8)
-	fr.add_child(fl)
-	for s in [["A", "A 만화"], ["B", "B 무드"], ["C", "C 임팩트"]]:
-		var on: bool = fxs.style == s[0]
-		var b := _btn(s[1], 24, ACC if on else Color(1, 1, 1, 0.9), Color.WHITE if on else INK)
-		b.custom_minimum_size = Vector2(150, 66)
-		b.pressed.connect(func():
-			_set_fx(s[0])
-			_show_title()
-			_fx_preview())
-		fr.add_child(b)
-	v.add_child(fr)
 	var pad := Control.new()
 	pad.custom_minimum_size = Vector2(0, 50)
 	v.add_child(pad)
