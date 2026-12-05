@@ -1117,6 +1117,28 @@ func _show_title() -> void:
 	var pad := Control.new()
 	pad.custom_minimum_size = Vector2(0, 50)
 	v.add_child(pad)
+	_js_title(has_save, ("%d장 · %d일차" % [int(sv.ch) + 1, int(sv.day)]) if has_save else "")
+
+# 웹 키아트 첫 화면(keyart.js)의 시작 버튼이 고닷 타이틀을 건너뛰고 바로 들어오게 하는 다리
+var _js_go_cb = null
+func _js_title(has_save: bool, info: String) -> void:
+	if not OS.has_feature("web"):
+		return
+	if _js_go_cb == null:
+		_js_go_cb = JavaScriptBridge.create_callback(_on_js_go)
+	var w = JavaScriptBridge.get_interface("window")
+	w.aricafe_go = _js_go_cb
+	JavaScriptBridge.eval("window.aricafe_title = %s;" % JSON.stringify({"save": has_save, "info": info}))
+
+func _on_js_go(args: Array) -> void:
+	if screen != "title":
+		return
+	var sv = _load_save()
+	var has_save: bool = sv != null and sv.get("ended") != "clear"
+	if has_save and not (args.size() > 0 and str(args[0]) == "new"):
+		_continue_game()
+	else:
+		_new_game()
 
 func _fx_preview() -> void:
 	var c: Dictionary = G.CHAPTERS[0]

@@ -22,6 +22,7 @@
     '#ka .go[disabled]{cursor:progress;filter:saturate(.3) brightness(.85)}',
     '#ka .go .bar{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.4);transition:width .3s}',
     '#ka .go span{position:relative}',
+    '#ka .go2{display:block;margin:10px auto 0;font:700 15px/1 system-ui,sans-serif;color:#fff;background:rgba(20,11,8,.6);border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:9px 18px;cursor:pointer}',
     '#ka .go:not([disabled]){animation:kaPulse 1.1s ease-in-out infinite}',
     '@keyframes kaPulse{50%{transform:scale(1.05)}}',
     '#ka .go:focus-visible{outline:3px solid #fff;outline-offset:3px}',
@@ -84,9 +85,23 @@
   document.body.appendChild(el);
 
   var btn = el.querySelector('.go'), lab = btn.querySelector('span'), bar = btn.querySelector('.bar');
+  // 고닷 타이틀이 뜨면 window.aricafe_title {save, info} 를 알려 준다 → 여기 버튼이 곧장 이어하기/새 게임으로 들어간다
+  var ready = function (ti) {
+    btn.disabled = false; bar.style.width = '0';
+    lab.textContent = ti && ti.save ? '▶ 이어하기 · ' + ti.info : '▶ 영업 시작';
+    if (ti && ti.save) {
+      var nw = document.createElement('button');
+      nw.type = 'button'; nw.className = 'go2'; nw.textContent = '처음부터';
+      nw.addEventListener('click', function () { start('new'); });
+      btn.insertAdjacentElement('afterend', nw);
+    }
+  };
+  var waited = 0;
   var t = setInterval(function () {
     if (!document.getElementById('status')) {   // 고닷이 다 뜨면 #status 를 지운다
-      clearInterval(t); btn.disabled = false; bar.style.width = '0'; lab.textContent = '▶ 영업 시작'; return;
+      if (window.aricafe_title || waited > 4000) { clearInterval(t); ready(window.aricafe_title); }
+      else { waited += 200; lab.textContent = '로딩 99%'; }
+      return;
     }
     var p = document.getElementById('status-progress');
     if (p && p.max) {
@@ -94,9 +109,12 @@
       lab.textContent = '로딩 ' + pc + '%'; bar.style.width = pc + '%';
     }
   }, 200);
-  btn.addEventListener('click', function () {
+  var start = function (mode) {
+    if (el.classList.contains('out')) return;
+    if (window.aricafe_title && typeof window.aricafe_go === 'function') { try { window.aricafe_go(mode); } catch (e) {} }
     el.classList.add('out');
     var c = document.getElementById('canvas'); if (c) c.focus();
     setTimeout(function () { el.remove(); }, 500);
-  });
+  };
+  btn.addEventListener('click', function () { start('go'); });
 })();
