@@ -96,6 +96,10 @@ var metric: Label
 var heat_btns: Array = []
 var prep_btn: Button
 var chip_btns: Array = []
+var chip_row2: HBoxContainer
+var receipt: PanelContainer
+var receipt_list: VBoxContainer
+var jin_bad_until := 0.0
 var hold_btn
 var cat_block: Control
 var fx: Control
@@ -715,6 +719,22 @@ func _build() -> void:
 	mtp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cup_view.add_child(mtp)
 	metric.set_meta("panel", mtp)
+	# 진상 영수증 — 컵 옆에 붙은 감열지. 담은 줄은 흐리게, 지금 담을 줄은 강조, NO 줄은 빨강
+	receipt = PanelContainer.new()
+	var rs := _box(Color("#FFFDF6"), 6, Color(0.82, 0.78, 0.7), 2)
+	rs.shadow_color = Color(0, 0, 0, 0.25)
+	rs.shadow_size = 8
+	rs.content_margin_left = 14
+	rs.content_margin_right = 14
+	receipt.add_theme_stylebox_override("panel", rs)
+	receipt.custom_minimum_size = Vector2(250, 0)
+	receipt.rotation = 0.03
+	receipt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	receipt.visible = false
+	receipt_list = VBoxContainer.new()
+	receipt_list.add_theme_constant_override("separation", 2)
+	receipt.add_child(receipt_list)
+	cup_view.add_child(receipt)
 
 	# 5) 조리대 (불 세기 · 공정 · 재료 · 꾹)
 	var bench := PanelContainer.new()
@@ -750,7 +770,13 @@ func _build() -> void:
 	var crow := HBoxContainer.new()
 	crow.add_theme_constant_override("separation", 6)
 	bcol.add_child(crow)
-	for i in 6:
+	chip_row2 = HBoxContainer.new()
+	chip_row2.add_theme_constant_override("separation", 6)
+	chip_row2.visible = false
+	bcol.add_child(chip_row2)
+	for i in 12:
+		if i == 6:
+			crow = chip_row2
 		var cb := _btn("", 18, Color(1, 1, 1), INK)
 		cb.custom_minimum_size = Vector2(0, 106)
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1181,11 +1207,19 @@ func _start_day(silent := false) -> void:
 		"grades": {"S": 0, "A": 0, "B": 0, "C": 0}, "misses": 0, "rush": rush,
 		"queue": [], "active": null, "lastWho": "", "spawn_t": 0.0, "next_spawn": 2.6,
 		"catNext": now() + 11.0 + rng.randf_range(0, 5), "catBlock": null, "discount": 0, "feverCount": 0,
-		"ev": null, "evt": "", "mission": null, "evst": _fresh_evt_stats(), "running": false}
+		"ev": null, "evt": "", "mission": null, "evst": _fresh_evt_stats(), "running": false,
+		"spawnN": 0, "jinAt": []}
+	# 진상 손님 순번 — 첫 손님은 빼고 그날 손님 중 무작위 자리에
+	var jn := mini(_jin_count(), count - 1)
+	var slots := range(1, count)
+	slots.shuffle()
+	D.jinAt = slots.slice(0, maxi(0, jn))
+	if "--jin" in OS.get_cmdline_user_args():
+		D.jinAt = range(0, count + 6)
 	cur = null
 	S.combo = 0
-	D.queue.append(_make_customer(false))
-	D.queue.append(_make_customer(false))
+	D.queue.append(_new_cust())
+	D.queue.append(_new_cust())
 	_next_customer(true)
 	_render_all()
 	snd.music(true)
@@ -1225,7 +1259,95 @@ func _conds_for(r: Dictionary) -> Array:
 	conds.append_array(["perfect", "quick"])
 	return conds
 
-func _make_customer(is_boss: bool) -> Dictionary:
+# ════════════════════════════════════════════════
+#  진상 손님(영수증 폭탄) — 원본 JIN 그대로
+#  1장 3일차부터 · 장별 하루 1/2/2/3명 · 담기 7~14회 · 수량 ×2·×3 · NO 줄 1~3개
+#  NO 재료를 담으면 최고 B · 성공 보수 ×3·별점 +0.2 · 실패/놓침 별점 −0.3·멘탈 −15
+# ════════════════════════════════════════════════
+const JIN := {"fromDay": 3, "perDay": [1, 2, 2, 3], "taps": [7, 9, 11, 13], "bans": [1, 2, 2, 3],
+	"chips": 12, "patMul": 1.6, "payMul": 3, "starsUp": 0.2, "starsDown": 0.3, "mentalDown": 15}
+const JIN_SAY := ["적힌 대로요. 하나라도 틀리면 다시.", "영수증 그대로요. 빼라는 건 빼고요.", "제 주문 좀 길어요. 괜찮죠?", "저번에 틀렸으니까 이번엔 제대로요.", "옵션 다 적어 왔어요. 읽어 보세요."]
+
+func _jin_count() -> int:
+	if S == null:
+		return 0
+	if int(S.ch) == 0 and int(S.day) < int(JIN.fromDay):
+		return 0
+	return int(JIN.perDay[int(S.ch)])
+
+func _new_cust() -> Dictionary:
+	var jin := false
+	if D != null:
+		jin = (D.jinAt as Array).has(int(D.spawnN))
+		D.spawnN = int(D.spawnN) + 1
+	return _make_customer(false, jin)
+
+func _jin_line_name(id: String, i: int) -> String:
+	var g: Dictionary = G.ING[id]
+	if g.kind == "base":
+		return g.full + (" 베이스" if i == 0 else " 한 방울")
+	if g.kind == "temp":
+		return {"hot": "따뜻하게", "ice": "아이스", "xice": "얼음 많이"}[id]
+	return {"shot": "샷 추가", "syrup": "시럽", "mat": "맛동산", "whip": "휘핑", "milk": "우유"}.get(id, g.full)
+
+func _make_jin_order(rec: Dictionary) -> Dictionary:
+	var ch := int(S.ch)
+	var cnt := {}
+	var order := []
+	var add := func(id: String):
+		if not cnt.has(id):
+			cnt[id] = 0
+			order.append(id)
+		cnt[id] += 1
+	add.call(rec.base)
+	if rng.randf() < 0.5:
+		var others: Array = G.BASES.filter(func(b): return b.id != rec.base and b.id != "frappe")
+		add.call(pick(others).id)
+	add.call(rec.temp)
+	if rec.top != "none":
+		add.call(rec.top)
+	var T: int = int(JIN.taps[ch]) + (1 if rng.randf() < 0.5 else 0)
+	var guard := 0
+	while guard < 60:
+		guard += 1
+		var sum := 0
+		for k in order:
+			sum += int(cnt[k])
+		if sum >= T:
+			break
+		var t: String = pick(["shot", "syrup", "mat", "whip", "milk"])
+		if int(cnt.get(t, 0)) < 3:
+			add.call(t)
+	var free: Array = G.ING.keys().filter(func(x): return not cnt.has(x))
+	var prefer: Array = free.filter(func(x): return x in ["hot", "ice", "xice"])
+	var rest: Array = free.filter(func(x): return not (x in ["hot", "ice", "xice"]))
+	prefer.shuffle()
+	rest.shuffle()
+	rest.sort_custom(func(a, b): return G.ING[a].kind == "top" and G.ING[b].kind != "top")
+	var ban: Array = (prefer.slice(0, 1) + rest).slice(0, int(JIN.bans[ch]))
+	var head: Array = order.filter(func(k): return G.ING[k].kind != "top")
+	var body: Array = order.filter(func(k): return G.ING[k].kind == "top")
+	body.shuffle()
+	var lines := []
+	var need := []
+	for k in head + body:
+		lines.append({"id": k, "n": int(cnt[k])})
+		for i in int(cnt[k]):
+			need.append(k)
+	return {"lines": lines, "ban": ban, "need": need, "no": rng.randi_range(1, 98)}
+
+func _jin_after(g: Dictionary, grade: String) -> void:
+	var at := Vector2(size.x * 0.5, size.y * 0.3)
+	if grade == "S" or grade == "A":
+		S.stars = clampf(float(S.stars) + float(JIN.starsUp), 1, 5)
+		get_tree().create_timer(0.38).timeout.connect(func(): _floaty("진상 만족 ★+%s" % str(JIN.starsUp), at, MINT, 40))
+	elif grade == "C":
+		S.stars = clampf(float(S.stars) - float(JIN.starsDown), 1, 5)
+		S.mental = clampf(float(S.mental) - float(JIN.mentalDown), 0, 100)
+		get_tree().create_timer(0.38).timeout.connect(func(): _floaty("리뷰 테러 ★−%s" % str(JIN.starsDown), at, BAD, 40))
+		_toast("%s 별점 테러 · ★−%s · 멘탈 −%d" % [g.who.n, str(JIN.starsDown), int(JIN.mentalDown)])
+
+func _make_customer(is_boss: bool, jin := false) -> Dictionary:
 	var pool := []
 	for r in G.RECIPES:
 		if not r.get("boss", 0) and rec_available(r.id):
@@ -1250,8 +1372,11 @@ func _make_customer(is_boss: bool) -> Dictionary:
 	if D != null:
 		D.lastWho = who.id
 	var ev_pat: float = D.ev.patMul if (D != null and D.ev != null) else 1.0
-	var base: float = (36.0 if is_boss else 27.0) * pat_bonus() * ev_pat
-	return {"who": who, "rec": rec.id, "cond": cond, "boss": is_boss, "pat": base, "max": base}
+	var jo = _make_jin_order(rec) if (jin and not is_boss) else null
+	if jo != null:
+		cond = null
+	var base: float = (36.0 if is_boss else 27.0) * pat_bonus() * ev_pat * (float(JIN.patMul) if jo != null else 1.0)
+	return {"who": who, "rec": rec.id, "cond": cond, "boss": is_boss, "pat": base, "max": base, "jin": jo}
 
 func _craft_mode(c) -> String:
 	if c == null:
@@ -1270,24 +1395,34 @@ func _peek(rec_id: String, is_sd: bool) -> float:
 	var base: float = ([2.4, 2.0, 1.7, 1.4] if is_sd else [3.4, 2.6, 2.0, 1.6])[int(S.ch)]
 	return base + rec_lv(rec_id) * 0.09
 
-func _build_cup(rec_id: String, cond, sd := false) -> Dictionary:
+func _build_cup(rec_id: String, cond, sd := false, jin = null) -> Dictionary:
 	var r: Dictionary = G.REC[rec_id]
 	var need: Array = (r.seq as Array).duplicate()
 	if cond == "plain" and r.top != "none":
 		need = need.filter(func(x): return x != r.top)
 	if cond == "ice3":
 		need = need.map(func(x): return "ice" if (x == "hot" or x == "xice") else x)
-	var pool := need.duplicate()
-	var decoys: Array = G.ING.keys().filter(func(x): return not need.has(x))
+	if jin != null:
+		need = (jin.need as Array).duplicate()
+	var pool := []
+	for x in need:
+		if not pool.has(x):
+			pool.append(x)
+	if jin != null:
+		for x in jin.ban:
+			if not pool.has(x):
+				pool.append(x)
+	var decoys: Array = G.ING.keys().filter(func(x): return not pool.has(x))
 	decoys.shuffle()
-	while pool.size() < 6 and decoys.size() > 0:
+	while pool.size() < (int(JIN.chips) if jin != null else 6) and decoys.size() > 0:
 		pool.append(decoys.pop_front())
 	pool.shuffle()
-	var pk := _peek(rec_id, sd)
+	var pk := 0.0 if jin != null else _peek(rec_id, sd)
 	return {"rec": rec_id, "cond": cond, "need": need, "pool": pool, "got": [], "step": 0,
 		"running": false, "pos": 0.0, "zone": Vector2(0.36, 0.6), "errors": 0, "timing": "",
 		"started": now(), "heat": int(S.heat), "holding": false, "coast": 0.0, "zone_mul": 1.0,
-		"hide_at": (now() + pk) if pk > 0 else 0.0, "done": false, "used": [], "hint": "", "prepDone": false}
+		"hide_at": (now() + pk) if pk > 0 else 0.0, "done": false, "used": [], "hint": "", "prepDone": false,
+		"jin": jin, "banHit": 0}
 
 func _cup_hidden(c) -> bool:
 	return c != null and c.hide_at > 0 and now() >= c.hide_at and not fever_on() and c.step < c.need.size()
@@ -1300,11 +1435,17 @@ func _next_customer(first := false) -> void:
 			_end_day()
 		return
 	D.active = D.queue.pop_front()
-	cur = _build_cup(D.active.rec, D.active.cond)
+	cur = _build_cup(D.active.rec, D.active.cond, false, D.active.get("jin"))
 	snd.play("order" if first else "door")
-	if rng.randf() < 0.65:
+	if D.active.get("jin") != null:
+		snd.play("boss")
+		_floaty("진상 주문!", Vector2(size.x * 0.5, size.y * 0.28), BAD, 52)
+		_ari("panic", pick(["으… 영수증이 엄청 길어요…!", "이, 이걸 다요…? 해볼게요!", "NO 줄은 절대 넣으면 안 돼요…!"]))
+	elif rng.randf() < 0.65:
 		snd.voice("order")
-	if D.active.cond != null and rng.randf() < 0.65:
+	if D.active.get("jin") != null:
+		pass
+	elif D.active.cond != null and rng.randf() < 0.65:
 		_ari("smile", pick(["네~ 바로 맞춰드릴게요~", "잠시만요, 정성껏!"]))
 	elif rng.randf() < 0.45:
 		_ari("smile", pick(DATA.ARI_EXTRA.order))
@@ -1359,7 +1500,7 @@ func _tick(delta: float) -> void:
 	if D.spawn_t >= D.next_spawn and D.left > in_shop - (0) and _remaining_to_spawn() > 0 and in_shop < 5:
 		D.spawn_t = 0.0
 		D.next_spawn = maxf(2.4, 6.2 - int(S.ch) * 0.5 - (1.5 if D.rush else 0.0)) + rng.randf_range(-0.6, 0.7)
-		D.queue.append(_make_customer(false))
+		D.queue.append(_new_cust())
 		snd.play("door")
 		if D.active == null:
 			_next_customer()
@@ -1381,6 +1522,8 @@ func _tick(delta: float) -> void:
 			D.left -= 1
 			S.combo = 0
 			S.mental = clampf(float(S.mental) - 3, 0, 100)
+			if q.get("jin") != null:
+				_jin_after(q, "C")
 			snd.play("miss")
 			_toast("%s 퇴장" % q.who.n)
 			_floaty("놓쳤다…", Vector2(size.x * 0.7, 330), BAD, 28)
@@ -1415,6 +1558,8 @@ func _miss_customer() -> void:
 	D.left -= 1
 	S.combo = 0
 	S.mental = clampf(float(S.mental) - 4, 0, 100)
+	if g.get("jin") != null:
+		_jin_after(g, "C")
 	cur = null
 	snd.play("miss")
 	snd.voice("miss")
@@ -1557,7 +1702,13 @@ func _tap_ing(id: String, chip: Button, idx := -1) -> bool:
 			break
 	if wi >= 0:
 		cur.got.append(wi)
-		cur.used.append(idx)
+		# 같은 재료가 ×2·×3 이면 다 담을 때까지 칩이 남는다
+		var left := 0
+		for k in cur.need.size():
+			if cur.need[k] == id and not cur.got.has(k):
+				left += 1
+		if left == 0:
+			cur.used.append(idx)
 		cur.step += 1
 		snd.play("good" if cur.step == cur.need.size() else "tick")
 		_pop(chip)
@@ -1567,6 +1718,22 @@ func _tap_ing(id: String, chip: Button, idx := -1) -> bool:
 		_render_guest()
 		_render_craft()
 		return true
+	# NO 줄 재료 — 진상 손님이 「빼라」고 적은 것
+	if cur.jin != null and (cur.jin.ban as Array).has(id):
+		cur.errors += 1
+		cur.banHit += 1
+		snd.play("bad")
+		if D != null and D.active != null:
+			D.active.pat -= 5
+		S.mental = clampf(float(S.mental) - 2, 0, 100)
+		_shake(chip)
+		_floaty("NO 줄!", chip.global_position + Vector2(chip.size.x * 0.5, -10), BAD, 40)
+		_ari("panic", pick(["헉, 그건 빼라고 했는데…!", "아앗, NO 줄이었어요…!"]))
+		jin_bad_until = now() + 0.7
+		get_tree().create_timer(0.72).timeout.connect(_render_receipt)
+		_render_receipt()
+		_render_hud()
+		return false
 	cur.errors += 1
 	if SD != null and SD.forgive > 0:
 		SD.forgive -= 1
@@ -1765,11 +1932,13 @@ func _grade_of(c) -> String:
 	elif c.timing == "good":
 		pts += 1
 	var elapsed: float = now() - c.started
-	if elapsed <= 7.0:
+	if elapsed <= ((4.0 + c.need.size() * 0.9) if c.get("jin") != null else 7.0):
 		pts += 1
 	if c.cond != null and _cond_met(c, c.cond, elapsed):
 		pts += 1
 	pts -= mini(3, c.errors)
+	if c.get("jin") != null and int(c.banHit) > 0 and pts >= 4:
+		return "B"
 	return "S" if pts >= 5 else ("A" if pts >= 4 else ("B" if pts >= 3 else "C"))
 
 func _serve() -> void:
@@ -1794,6 +1963,8 @@ func _serve() -> void:
 		pay *= int(G.BAL.feverMul)
 	if g.boss and (grade == "S" or grade == "A"):
 		pay += 120
+	if g.get("jin") != null:
+		pay = roundi(pay * float(JIN.payMul))
 	S.gold += pay
 	S.served += 1
 	if grade == "S":
@@ -1828,6 +1999,8 @@ func _serve() -> void:
 		snd.play("bad")
 		_ari("panic" if grade == "C" else "smile", pick(G.ARI.c if grade == "C" else G.ARI.a))
 	S.stars = clampf((float(S.stars) * 18.0 + {"S": 5, "A": 4, "B": 3, "C": 2}[grade]) / 19.0, 1, 5)
+	if g.get("jin") != null:
+		_jin_after(g, grade)
 	_note_evt_serve(grade, g.cond, cond_ok, cur.timing)
 	# 숙련도 — 잘 만든 잔이 레시피를 키운다 (피버엔 2배)
 	if grade == "S" or grade == "A":
@@ -1989,7 +2162,7 @@ func _apply_event_option(ev: Dictionary, key: String) -> void:
 		D.left += int(ef.addCust)
 		for i in int(ef.addCust):
 			if D.queue.size() < 4:
-				D.queue.append(_make_customer(false))
+				D.queue.append(_new_cust())
 	if ef.has("patMul") and D.active != null:
 		D.active.pat *= float(ef.patMul)
 		D.active.max *= float(ef.patMul)
@@ -2604,6 +2777,13 @@ func _render_guest() -> void:
 	guest_av.texture = tex(_av_path(who.id))
 	if SD == null:
 		guest_name.text = "%s · %s" % [who.n, G.REC[cur.rec].n]
+	if cur.get("jin") != null:
+		guest_name.text = "%s · %s" % [who.n, G.REC[cur.rec].n]
+		cond_tag.text = "진상 · 영수증 %d/%d" % [cur.step, cur.need.size()]
+		(cond_tag.get_meta("panel") as PanelContainer).add_theme_stylebox_override("panel", _box(BAD, 12))
+		ct.visible = true
+		return
+	(cond_tag.get_meta("panel") as PanelContainer).add_theme_stylebox_override("panel", _box(ACC, 12))
 	var hidden := _cup_hidden(cur)
 	for k in cur.need.size():
 		var id: String = cur.need[k]
@@ -2672,6 +2852,12 @@ func _render_craft() -> void:
 		prep_btn.disabled = cur.prepDone or cur.running or cur.timing != ""
 	else:
 		prep_btn.disabled = true
+	var many: bool = has and cur.pool.size() > 6
+	chip_row2.visible = many
+	for cb in chip_btns:
+		cb.custom_minimum_size.y = 80 if many else 106
+		(cb.get_meta("ic") as Control).custom_minimum_size = Vector2(44, 44) if many else Vector2(60, 60)
+	_render_receipt()
 	for i in chip_btns.size():
 		var cb: Button = chip_btns[i]
 		var ic: TextureRect = cb.get_meta("ic")
@@ -2692,6 +2878,89 @@ func _render_craft() -> void:
 			nl.text = ""
 			cb.disabled = true
 			cb.modulate = Color(1, 1, 1, 0.35)
+
+func _receipt_row(left: String, right: String, col: Color, strike := false, hl := false) -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 0.86, 0.4, 0.55) if hl else Color(0, 0, 0, 0)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	p.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	var a := _lbl(left, 19, col, not strike)
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(a)
+	h.add_child(_lbl(right, 19, col))
+	p.add_child(h)
+	if strike:
+		var line := Control.new()
+		line.set_anchors_preset(Control.PRESET_FULL_RECT)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.draw.connect(func(): line.draw_line(Vector2(0, line.size.y * 0.55), Vector2(line.size.x, line.size.y * 0.55), col, 2.0))
+		p.add_child(line)
+	return p
+
+func _render_receipt() -> void:
+	var on: bool = cur != null and cur.get("jin") != null and SD == null
+	receipt.visible = on
+	if not on:
+		return
+	for c in receipt_list.get_children():
+		receipt_list.remove_child(c)
+		c.queue_free()
+	var jin: Dictionary = cur.jin
+	var cnt := {}
+	for i in cur.got:
+		var k: String = cur.need[i]
+		cnt[k] = int(cnt.get(k, 0)) + 1
+	var now_id: String = cur.need[_cue_idx(cur)] if cur.step < cur.need.size() else ""
+	var rows := []
+	var li := 0
+	for l in jin.lines:
+		var g := int(cnt.get(l.id, 0))
+		var done: bool = g >= int(l.n)
+		var q: String = ("%d/%d" % [g, l.n] if (g > 0 and not done) else "×%d" % l.n) if int(l.n) > 1 else "1"
+		rows.append(_receipt_row(_jin_line_name(l.id, li), q, Color(0.6, 0.56, 0.5) if done else INK, done, (l.id == now_id) and not done))
+		li += 1
+	# NO 줄은 사이사이에 — 맨 아래 몰아 두면 안 읽고 넘긴다
+	var bad_flash: bool = now() < jin_bad_until
+	var step := maxi(2, rows.size() / (jin.ban.size() + 1))
+	var k := 0
+	for id in jin.ban:
+		var nm := _jin_line_name(id, 1).replace(" 한 방울", "")
+		var r := _receipt_row("NO " + nm, "X", Color.WHITE if bad_flash else BAD, false, false)
+		if bad_flash:
+			(r.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = BAD
+		rows.insert(mini(rows.size(), step * (k + 1) + k), r)
+		k += 1
+	var hd := HBoxContainer.new()
+	var h1 := _lbl("RECEIPT", 16, SUB)
+	h1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(h1)
+	hd.add_child(_lbl("#%02d" % int(jin.no), 16, SUB))
+	receipt_list.add_child(hd)
+	receipt_list.add_child(_receipt_rule())
+	for r in rows:
+		receipt_list.add_child(r)
+	receipt_list.add_child(_receipt_rule())
+	var ft := HBoxContainer.new()
+	var f1 := _lbl("%d줄" % rows.size(), 16, SUB)
+	f1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ft.add_child(f1)
+	ft.add_child(_lbl("%d/%d" % [cur.step, cur.need.size()], 16, INK))
+	receipt_list.add_child(ft)
+	_place_receipt.call_deferred()
+
+func _receipt_rule() -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 6)
+	c.draw.connect(func():
+		var x := 0.0
+		while x < c.size.x:
+			c.draw_line(Vector2(x, 3), Vector2(x + 6, 3), Color(0.6, 0.56, 0.5), 2.0)
+			x += 10)
+	return c
 
 func _set_heat(h: int) -> void:
 	if S == null:
@@ -2936,3 +3205,11 @@ func _ap_mouse(down: bool) -> void:
 	e.position = get_viewport().get_screen_transform() * c
 	e.global_position = e.position
 	Input.parse_input_event(e)
+
+func _place_receipt() -> void:
+	if not receipt.visible:
+		return
+	receipt.size = receipt.get_combined_minimum_size()
+	var x: float = cup_view.size.x - receipt.size.x - 8
+	var y: float = cup_view.size.y - receipt.size.y - 8
+	receipt.position = Vector2(x, maxf(-150.0, y))
