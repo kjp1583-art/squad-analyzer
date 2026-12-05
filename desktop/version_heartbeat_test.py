@@ -1,13 +1,16 @@
-"""보이스 팩 VERSIONS 하트비트 시험 — [롤닉, 버전, 마지막 실행, 보이스팩, 재생횟수] (v84.03).
+"""보이스 팩 VERSIONS 하트비트 시험 — [롤닉, 버전, 마지막 실행, 보이스팩, 재생횟수] (v84.03 → v84.09).
 
 squad_analyzer.py 는 Windows 전용 import 가 많아 필요한 함수만 AST 로 떼어 가짜 환경에서 돌린다.
 확인: _version_row_values 가 B~E열 순서·타입을 지키는지, 보이스 팩 라벨이 설정을 따르는지,
-      재생횟수가 누적·내려쓰기(flush) 되는지, 하트비트가 시트에 5열을 쓰는지(가짜 시트).
+      재생횟수가 누적·'즉시' 내려쓰기 되는지(v84.09), _push_versions_row 가
+      머리글 보강·upsert·쿨다운(60초)을 지키는지, 하트비트가 시트에 5열을 쓰는지(가짜 시트).
       python desktop/version_heartbeat_test.py
 """
 import ast
 import os
 import sys
+import threading
+import time as _real_time
 import types
 import unittest
 
@@ -18,10 +21,16 @@ with open(SRC, encoding="utf-8") as _f:
     TREE = ast.parse(_f.read())
 
 _DEFS = {n.name: n for n in TREE.body if isinstance(n, ast.FunctionDef)}
-_VERSIONS_HEAD = None
+_ASSIGN = {}
 for _node in TREE.body:
-    if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "VERSIONS_HEAD" for t in _node.targets):
-        _VERSIONS_HEAD = ast.literal_eval(_node.value)
+    if isinstance(_node, ast.Assign):
+        for _t in _node.targets:
+            if getattr(_t, "id", "") in ("VERSIONS_HEAD", "_A1_COLS", "VERSIONS_PUSH_EVERY"):
+                try:
+                    _ASSIGN[_t.id] = ast.literal_eval(_node.value)
+                except Exception:
+                    pass
+_VERSIONS_HEAD = _ASSIGN.get("VERSIONS_HEAD")
 
 
 class FakeWs:
@@ -29,6 +38,9 @@ class FakeWs:
         self.rows = [list(r) for r in (rows or [])]
         self.updates = []
         self.appended = []
+
+    def row_values(self, idx):
+        return list(self.rows[idx - 1]) if len(self.rows) >= idx else []
 
     def col_values(self, idx):
         return [str((r[idx - 1] if len(r) >= idx else "") or "") for r in self.rows]
@@ -38,6 +50,7 @@ class FakeWs:
 
     def append_row(self, values, **kw):
         self.appended.append(list(values))
+        self.rows.append(list(values))
 
 
 class FakeSheet:
@@ -54,23 +67,37 @@ class FakeSheet:
         return self.sheets[title]
 
 
+CLOCK = [1000.0]
+
+
 def make_ns(config=None, play_start=0, nm="우리팀장#KR1", sheet=None):
     cfg = dict(config or {})
+    CLOCK[0] = 1000.0
     ns = {
         "os": os, "sys": types.SimpleNamespace(frozen=False, executable=sys.executable),
-        "time": types.SimpleNamespace(strftime=lambda fmt: "2026-12-04 18:00", sleep=lambda s: None),
+        "time": types.SimpleNamespace(strftime=lambda fmt: "2026-12-04 18:00", sleep=lambda s: None,
+                                      time=lambda: CLOCK[0]),
+        "threading": threading,
         "APP_CONFIG": cfg,
         "save_config": lambda c: ns.setdefault("_saved", []).append(dict(c)),
-        "CURRENT_VERSION": "84.03",
+        "CURRENT_VERSION": "84.09",
         "VERSIONS_HEAD": _VERSIONS_HEAD,
+        "VERSIONS_PUSH_EVERY": _ASSIGN.get("VERSIONS_PUSH_EVERY", 60),
+        "_A1_COLS": _ASSIGN.get("_A1_COLS", "ABCDEFGH"),
         "MY_RIOT_NAME": [nm],
         "global_spreadsheet": sheet,
         "print": lambda *a, **k: None,
         "_VOICE_PLAY": [play_start],
         "_VOICE_PLAY_DIRTY": [False],
+        "_VOICE_PLAY_LOCK": threading.RLock(),
+        "_VERSIONS_PUSH_LOCK": threading.Lock(),
+        "_VERSIONS_PUSH_LAST": [0.0],
+        "_VERSIONS_PUSH_STATE": {"busy": False, "any": False, "force": False},
     }
+    ns["_push_versions_async"] = lambda force=False: ns.setdefault("_push_reqs", []).append(bool(force))
     nodes = [_DEFS[n] for n in ("_voice_pack_key", "_voice_pack_label", "_voice_play_total",
-                                "_voice_play_bump", "_voice_play_flush", "_version_row_values")]
+                                "_voice_play_bump", "_voice_play_flush", "_version_row_values",
+                                "_push_versions_row")]
     exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), SRC, "exec"), ns)
     return ns
 
@@ -82,7 +109,7 @@ class RowTest(unittest.TestCase):
     def test_row_order_and_types(self):
         ns = make_ns(config={"voice_pack": "default"}, play_start=7)
         row = ns["_version_row_values"]("2026-12-04 18:00")
-        self.assertEqual(row, ["84.03", "2026-12-04 18:00", "기본", "7"])
+        self.assertEqual(row, ["84.09", "2026-12-04 18:00", "기본", "7"])
 
     def test_pack_label_follows_config(self):
         self.assertEqual(make_ns(config={})["_voice_pack_label"](), "기본", "설정이 비면 기본")
@@ -90,16 +117,105 @@ class RowTest(unittest.TestCase):
         self.assertEqual(make_ns(config={"voice_pack": "hee"})["_voice_pack_label"](), "Heeッ")
         self.assertEqual(make_ns(config={"voice_pack": "이상한값"})["_voice_pack_label"](), "기본")
 
-    def test_play_count_accumulates_and_flushes(self):
-        ns = make_ns(play_start=3)
-        ns["_voice_play_bump"](); ns["_voice_play_bump"](2)
-        self.assertEqual(ns["_voice_play_total"](), 6)
-        ns["_voice_play_flush"]()
-        self.assertEqual(ns["APP_CONFIG"]["voice_play_total"], 6)
-        self.assertEqual(ns["_VOICE_PLAY_DIRTY"][0], False, "내려쓴 뒤에는 dirty 가 꺼진다")
-        ns["_voice_play_flush"]()
-        self.assertEqual(len(ns["_saved"]), 1, "바뀐 게 없으면 다시 쓰지 않는다")
 
+class PlayCountTest(unittest.TestCase):
+    """🎙 [v84.09] 재생 즉시 저장 — 60분 하트비트 전에 꺼도 누적이 0 으로 돌아가지 않는다."""
+
+    def test_bump_persists_immediately(self):
+        ns = make_ns(play_start=3)
+        ns["_voice_play_bump"]()
+        self.assertEqual(ns["APP_CONFIG"]["voice_play_total"], 4, "한 번 재생 = 즉시 파일에 4")
+        self.assertEqual(len(ns["_saved"]), 1)
+        self.assertEqual(ns["_VOICE_PLAY_DIRTY"][0], False)
+
+    def test_each_bump_persists(self):
+        ns = make_ns(play_start=0)
+        ns["_voice_play_bump"](); ns["_voice_play_bump"](2)
+        self.assertEqual(ns["_voice_play_total"](), 3)
+        self.assertEqual(len(ns["_saved"]), 2, "재생마다 저장된다")
+        self.assertEqual(ns["_saved"][-1]["voice_play_total"], 3)
+
+    def test_flush_without_change_writes_nothing(self):
+        ns = make_ns(play_start=5)
+        ns["_voice_play_flush"]()
+        self.assertEqual(ns.get("_saved", []), [])
+
+    def test_bump_requests_sheet_push(self):
+        ns = make_ns(play_start=1)
+        ns["_voice_play_bump"]()
+        self.assertEqual(ns.get("_push_reqs"), [False], "쿨다운을 지키는 일반 시트 갱신 요청")
+
+
+class PushRowTest(unittest.TestCase):
+    """🎙 [v84.09] VERSIONS 한 줄 upsert — 머리글 보강·쿨다운·force."""
+
+    def test_creates_sheet_with_five_column_head(self):
+        sheet = FakeSheet()
+        ns = make_ns(sheet=sheet)
+        self.assertTrue(ns["_push_versions_row"](force=True))
+        ws = sheet.sheets["VERSIONS"]
+        self.assertEqual(ws.updates[0], ("A1:E1", [_VERSIONS_HEAD]))
+        self.assertEqual(ws.appended[0][0], "우리팀장#KR1")
+        self.assertEqual(len(ws.appended[0]), 5, "롤닉 + 4열")
+
+    def test_updates_existing_row(self):
+        sheet = FakeSheet()
+        sheet.sheets["VERSIONS"] = FakeWs([["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"],
+                                          ["우리팀장#KR1", "84.08", "2026-12-03 09:00", "아리", "120"]])
+        ns = make_ns(sheet=sheet)
+        self.assertTrue(ns["_push_versions_row"](force=True))
+        ws = sheet.sheets["VERSIONS"]
+        self.assertEqual(ws.updates[-1][0], "B2:E2")
+        self.assertEqual(ws.updates[-1][1], [["84.09", "2026-12-04 18:00", "기본", "0"]])
+        self.assertEqual(ws.appended, [], "같은 롤닉은 덧붙이지 않는다")
+
+    def test_backfills_empty_header_tail_only(self):
+        """D1:E1 이 비어 있던 옛 시트 — 빠진 두 칸만 채우고 기존 머리글은 건드리지 않는다."""
+        sheet = FakeSheet()
+        sheet.sheets["VERSIONS"] = FakeWs([["롤닉", "버전", "마지막 실행"], ["우리팀장#KR1", "84.08", "", "", ""]])
+        ns = make_ns(sheet=sheet)
+        self.assertTrue(ns["_push_versions_row"](force=True))
+        ws = sheet.sheets["VERSIONS"]
+        self.assertEqual(ws.updates[0], ("D1:E1", [["보이스팩", "재생횟수"]]))
+        self.assertEqual(ws.updates[-1][0], "B2:E2")
+
+    def test_cooldown_blocks_second_write(self):
+        sheet = FakeSheet()
+        sheet.sheets["VERSIONS"] = FakeWs([["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"],
+                                          ["우리팀장#KR1", "84.08", "", "", ""]])
+        ns = make_ns(sheet=sheet)
+        self.assertTrue(ns["_push_versions_row"]())
+        self.assertFalse(ns["_push_versions_row"](), "60초 안에는 다시 쓰지 않는다(429 보호)")
+        self.assertEqual(len(sheet.sheets["VERSIONS"].updates), 1)
+        CLOCK[0] += 61
+        self.assertTrue(ns["_push_versions_row"](), "쿨다운이 지나면 다시 쓴다")
+
+    def test_force_ignores_cooldown(self):
+        sheet = FakeSheet()
+        sheet.sheets["VERSIONS"] = FakeWs([["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"],
+                                          ["우리팀장#KR1", "84.08", "", "", ""]])
+        ns = make_ns(sheet=sheet)
+        ns["_push_versions_row"](force=True)
+        self.assertTrue(ns["_push_versions_row"](force=True), "보이스팩 변경은 쿨다운을 무시")
+        self.assertEqual(len(sheet.sheets["VERSIONS"].updates), 2)
+
+    def test_no_riot_name_no_write(self):
+        sheet = FakeSheet()
+        ns = make_ns(nm="", sheet=sheet)
+        self.assertFalse(ns["_push_versions_row"](force=True))
+        self.assertEqual(sheet.sheets, {})
+
+    def test_no_sheet_no_write(self):
+        ns = make_ns(sheet=None)
+        self.assertFalse(ns["_push_versions_row"](force=True))
+
+    def test_push_flushes_play_count_to_file(self):
+        sheet = FakeSheet()
+        sheet.sheets["VERSIONS"] = FakeWs([["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"],
+                                          ["우리팀장#KR1", "84.08", "", "", ""]])
+        ns = make_ns(play_start=9, sheet=sheet)
+        ns["_push_versions_row"](force=True)
+        self.assertEqual(sheet.sheets["VERSIONS"].updates[-1][1][0][-1], "9", "시트 E열 = 재생횟수")
 
 
 class MigrateTest(unittest.TestCase):
@@ -137,8 +253,9 @@ class MigrateTest(unittest.TestCase):
         self.assertFalse(ns["migrate_voice_pack"](cfg))
         self.assertEqual(cfg["voice_pack"], "hee")
 
+
 class HeartbeatTest(unittest.TestCase):
-    def _run_once(self, sheet, ns_rows=None):
+    def _run_once(self, sheet):
         """하트비트 몸통 1회 — sleep 을 예외로 끊어 while 을 한 바퀴만 돌린다."""
         ns = make_ns(sheet=sheet)
         calls = []
@@ -146,7 +263,8 @@ class HeartbeatTest(unittest.TestCase):
             calls.append(sec)
             if len(calls) >= 2:            # 첫 sleep(90)은 통과, 주기 sleep(3600)에서 끊는다
                 raise StopIteration
-        ns["time"] = types.SimpleNamespace(strftime=lambda fmt: "2026-12-04 18:00", sleep=_sleep)
+        ns["time"] = types.SimpleNamespace(strftime=lambda fmt: "2026-12-04 18:00", sleep=_sleep,
+                                           time=lambda: CLOCK[0])
         node = _DEFS["_version_heartbeat_loop"]
         body = ast.parse(ast.unparse(node)).body[0]
         exec(compile(ast.fix_missing_locations(ast.Module(body=[body], type_ignores=[])), SRC, "exec"), ns)
@@ -171,7 +289,69 @@ class HeartbeatTest(unittest.TestCase):
         self._run_once(sheet)
         ws = sheet.sheets["VERSIONS"]
         self.assertEqual(ws.updates[-1][0], "B2:E2")
-        self.assertEqual(ws.updates[-1][1], [["84.03", "2026-12-04 18:00", "기본", "0"]])
+        self.assertEqual(ws.updates[-1][1], [["84.09", "2026-12-04 18:00", "기본", "0"]])
+
+    def test_heartbeat_forces_past_cooldown(self):
+        """하트비트는 60분 주기라 쿨다운과 무관하게 '지금' 상태를 한 번 더 남긴다."""
+        sheet = FakeSheet()
+        sheet.sheets["VERSIONS"] = FakeWs([["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"],
+                                           ["우리팀장#KR1", "84.08", "", "", ""]])
+        ns = make_ns(sheet=sheet)
+        ns["_push_versions_row"]()          # 방금 재생으로 이미 한 번 씀
+        self._run_once(sheet)
+        self.assertEqual(len(sheet.sheets["VERSIONS"].updates), 2)
+
+
+class AsyncPushTest(unittest.TestCase):
+    """🎙 [v84.09] 시트 갱신은 백그라운드 1스레드 — 겹쳐 부르면 하나로 합친다."""
+
+    def _ns(self):
+        ns = make_ns()
+        calls = []
+        def _row(force=False):
+            calls.append(bool(force))
+            _real_time.sleep(0.05)
+            return True
+        ns["_push_versions_row"] = _row
+        body = ast.parse(ast.unparse(_DEFS["_push_versions_async"])).body[0]
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[body], type_ignores=[])), SRC, "exec"), ns)
+        return ns, calls
+
+    def test_runs_in_background_and_coalesces(self):
+        ns, calls = self._ns()
+        ns["_push_versions_async"]()
+        ns["_push_versions_async"]()
+        ns["_push_versions_async"](force=True)
+        deadline = _real_time.time() + 2.0
+        while ns["_VERSIONS_PUSH_STATE"]["busy"] and _real_time.time() < deadline:
+            _real_time.sleep(0.02)
+        self.assertEqual(len(calls), 2, "도는 동안 들어온 요청은 한 번으로 합쳐진다")
+        self.assertIn(True, calls, "force 요청은 유지된다")
+        self.assertFalse(ns["_VERSIONS_PUSH_STATE"]["busy"], "끝나면 busy 가 풀린다")
+
+    def test_no_pending_no_thread(self):
+        ns, calls = self._ns()
+        ns["_push_versions_async"]()
+        deadline = _real_time.time() + 2.0
+        while ns["_VERSIONS_PUSH_STATE"]["busy"] and _real_time.time() < deadline:
+            _real_time.sleep(0.02)
+        self.assertEqual(calls, [False])
+
+    def test_retries_once_after_cooldown(self):
+        """쿨다운에 막힌 재생 갱신은 쿨다운이 끝나면 한 번 더 시도한다(판의 마지막 재생도 1분 안에 반영)."""
+        ns, _ = self._ns()
+        ns["VERSIONS_PUSH_EVERY"] = 0.1
+        ns["_VERSIONS_PUSH_LAST"] = [_real_time.time()]
+        seen = []
+        def _row(force=False):
+            seen.append(bool(force))
+            return len(seen) > 1          # 첫 시도는 쿨다운에 막힌 것처럼 False
+        ns["_push_versions_row"] = _row
+        ns["_push_versions_async"]()
+        deadline = _real_time.time() + 3.0
+        while ns["_VERSIONS_PUSH_STATE"]["busy"] and _real_time.time() < deadline:
+            _real_time.sleep(0.02)
+        self.assertEqual(seen, [False, False], "쿨다운이 지난 뒤 한 번 더 시도하고 끝난다")
 
 
 if __name__ == "__main__":

@@ -64,7 +64,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.04"
+CURRENT_VERSION = "84.09"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -379,11 +379,24 @@ def load_config():
     except Exception: pass
     return default_cfg
 
+# 🔒 [v84.09] config.json 은 GUI·재생·하트비트 스레드가 같이 쓴다 — 락으로 겹쳐 쓰기를 막고,
+#   임시 파일에 다 쓴 뒤 교체한다(저장 도중 종료돼도 반쯤 쓰인 JSON 이 남지 않게).
+_CONFIG_LOCK = threading.RLock()
+
 def save_config(cfg):
     try:
-        if not os.path.exists(CONFIG_DIR): os.makedirs(CONFIG_DIR)
-        with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
-            json.dump(cfg, f)
+        with _CONFIG_LOCK:
+            if not os.path.exists(CONFIG_DIR): os.makedirs(CONFIG_DIR)
+            try:
+                tmp = CONFIG_FILE + ".tmp"
+                snap = dict(cfg)   # 다른 스레드가 동시에 고쳐도 dump 도중에 dict 가 바뀌지 않게
+                with open(tmp, 'w', encoding='utf-8') as f:
+                    json.dump(snap, f)
+                os.replace(tmp, CONFIG_FILE)
+            except Exception:
+                # 교체가 막히는 환경(백신·잠금) — 종전처럼 직접 쓰기로 폴백
+                with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
+                    json.dump(dict(cfg), f)
     except Exception: pass
 
 APP_CONFIG = load_config()
@@ -2029,62 +2042,126 @@ def _position_sync_loop():
 
 MY_RIOT_NAME = [""]   # 🩺 LCU 로그인 계정 롤닉#태그(폴링 루프가 채움)
 
-# 🎙 [v84.03] 보이스 팩 재생횟수 — 브리핑 클립·스펠 안내가 실제로 재생된 횟수.
-#    실행할 때마다 누적되도록 config(voice_play_total)에 담고, 시트 쓰기는 하트비트 때 한 번만 한다.
+# 🎙 [v84.03/v84.09] 보이스 팩 재생횟수 — 브리핑 클립·스펠 안내가 실제로 재생된 횟수.
+#    [v84.09] 센 즉시 config(voice_play_total)에 내려 쓴다. 예전엔 60분 하트비트에서만 저장해서
+#    그 전에 분석기를 끄면 누적이 통째로 날아가 0 으로 보였다. 시트(VERSIONS)도 60분을 기다리지 않고 반영한다.
 _VOICE_PLAY = [0]
 try: _VOICE_PLAY[0] = max(0, int(APP_CONFIG.get("voice_play_total", 0) or 0))
 except Exception: _VOICE_PLAY[0] = 0
 _VOICE_PLAY_DIRTY = [False]
+_VOICE_PLAY_LOCK = threading.RLock()   # 브리핑·스펠 재생 스레드와 하트비트가 같이 만진다
 
 def _voice_play_total():
     return int(_VOICE_PLAY[0] or 0)
 
 def _voice_play_bump(n=1):
-    """보이스 팩이 실제로 재생됐을 때만 부른다(파일은 있지만 재생 실패한 경우는 안 센다)."""
+    """보이스 팩이 실제로 재생됐을 때만 부른다(파일은 있지만 재생 실패한 경우는 안 센다).
+       [v84.09] 센 즉시 파일에 내려 쓰고, 쿨다운이 지났으면 시트 한 줄도 비동기로 갱신한다."""
     try:
-        _VOICE_PLAY[0] = int(_VOICE_PLAY[0] or 0) + int(n)
-        _VOICE_PLAY_DIRTY[0] = True
+        with _VOICE_PLAY_LOCK:
+            _VOICE_PLAY[0] = int(_VOICE_PLAY[0] or 0) + int(n)
+            _VOICE_PLAY_DIRTY[0] = True
+    except Exception:
+        return
+    _voice_play_flush()
+    try: _push_versions_async()
     except Exception: pass
 
 def _voice_play_flush():
-    """누적 재생횟수를 config 파일에 내려 쓴다(하트비트 때만 호출 — 디스크 쓰기 최소화)."""
+    """누적 재생횟수를 config 파일에 내려 쓴다(바뀐 게 없으면 아무것도 안 쓴다).
+       [v84.09] 하트비트 전용이 아니라 재생 즉시 불린다 — 남은 dirty 는 하트비트가 마저 내린다."""
     try:
-        if not _VOICE_PLAY_DIRTY[0]: return
-        APP_CONFIG["voice_play_total"] = _voice_play_total()
+        with _VOICE_PLAY_LOCK:
+            if not _VOICE_PLAY_DIRTY[0]: return
+            APP_CONFIG["voice_play_total"] = _voice_play_total()
+            _VOICE_PLAY_DIRTY[0] = False
         save_config(APP_CONFIG)
-        _VOICE_PLAY_DIRTY[0] = False
     except Exception: pass
 
 # 🎙 [v84.03] VERSIONS 시트 머리글 — [롤닉, 버전, 마지막 실행, 보이스팩, 재생횟수]
 VERSIONS_HEAD = ["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"]
+_A1_COLS = "ABCDEFGH"           # VERSIONS 는 A~E 만 쓴다
+VERSIONS_PUSH_EVERY = 60        # 초 — 한 인스턴스가 시트에 쓰는 최소 간격(429 쿼터 보호)
+
+_VERSIONS_PUSH_LOCK = threading.Lock()
+_VERSIONS_PUSH_LAST = [0.0]     # 마지막으로 시트에 쓴 시각(time.time 기준)
+_VERSIONS_PUSH_STATE = {"busy": False, "any": False, "force": False}
 
 def _version_row_values(now_s=None):
     """한 인스턴스가 VERSIONS 에 남길 값(롤닉 제외) — B~E열."""
     return [CURRENT_VERSION, now_s or time.strftime("%Y-%m-%d %H:%M"), _voice_pack_label(), str(_voice_play_total())]
 
+def _push_versions_row(force=False):
+    """🩺 [v84.09] 내 한 줄(롤닉·버전·마지막 실행·보이스팩·재생횟수)을 VERSIONS 에 upsert — 쿨다운 60초.
+       하트비트(60분)·보이스팩 변경·재생횟수 증가가 모두 이 함수 하나만 쓴다(429 경쟁 최소화: col A 읽기 + 셀 update 1회).
+       D·E 머리글이 비어 있는 옛 시트는 '빠진 열만' 머리글로 채운다(이미 있는 머리글은 건드리지 않는다).
+       반환: 실제로 썼으면 True(쿨다운 중·롤닉 없음·시트 없음·실패면 False)."""
+    with _VERSIONS_PUSH_LOCK:
+        now = time.time()
+        if not force and (now - float(_VERSIONS_PUSH_LAST[0] or 0.0)) < VERSIONS_PUSH_EVERY:
+            return False
+        nm = MY_RIOT_NAME[0]
+        if not nm or global_spreadsheet is None:
+            return False
+        try:
+            try: ws = global_spreadsheet.worksheet("VERSIONS")
+            except Exception: ws = global_spreadsheet.add_worksheet(title="VERSIONS", rows="300", cols="5")
+            head = [str(x) for x in (ws.row_values(1) or [])]
+            while head and not head[-1].strip(): head.pop()
+            if len(head) < len(VERSIONS_HEAD):
+                start = len(head) + 1
+                ws.update(f"{_A1_COLS[start - 1]}1:E1", [VERSIONS_HEAD[start - 1:]], value_input_option="RAW")
+            col = ws.col_values(1)
+            if not col: col = ["롤닉"]
+            vals = _version_row_values(time.strftime("%Y-%m-%d %H:%M"))
+            row = None
+            for i, v in enumerate(col[1:], 2):
+                if str(v).strip() == nm: row = i; break
+            if row: ws.update(f"B{row}:E{row}", [vals], value_input_option="USER_ENTERED")
+            else: ws.append_row([nm] + vals, value_input_option="USER_ENTERED")
+            _VERSIONS_PUSH_LAST[0] = time.time()
+        except Exception:
+            return False
+        _voice_play_flush()      # 시트에 쓴 재생횟수와 같은 값으로 파일에도 남긴다
+        return True
+
+def _push_versions_async(force=False):
+    """_push_versions_row 를 백그라운드 1스레드로 — GUI·음성 재생 스레드를 시트 I/O 로 막지 않는다.
+       도는 동안 들어온 요청은 하나로 합치고(force 는 유지), 끝나고 한 번 더 돌린다.
+       [v84.09] 쿨다운 때문에 못 쓴 일반 요청(재생)은 쿨다운이 끝나는 시점에 한 번 더 시도한다 —
+                판의 마지막 재생도 1분 안에 시트에 반영되게(하트비트를 기다리지 않게)."""
+    st = _VERSIONS_PUSH_STATE
+    st["any"] = True
+    if force: st["force"] = True
+    if st["busy"]: return
+    st["busy"] = True
+    def _run():
+        try:
+            while st["any"]:
+                _f = bool(st["force"])
+                st["any"] = False; st["force"] = False
+                try: _ok = _push_versions_row(force=_f)
+                except Exception: _ok = False
+                if _ok: continue
+                if _f or st["any"]: continue          # 강제인데 실패(시트 없음 등) / 그새 새 요청 — 바로 다시
+                _wait = VERSIONS_PUSH_EVERY - (time.time() - float(_VERSIONS_PUSH_LAST[0] or 0.0))
+                if _wait <= 0: continue
+                time.sleep(_wait + 0.5)
+                st["any"] = True
+        finally:
+            st["busy"] = False
+    try: threading.Thread(target=_run, daemon=True).start()
+    except Exception: st["busy"] = False
+
 def _version_heartbeat_loop():
     """🩺 [2026-07-13 사장님 지시] 실행 인스턴스별 [롤닉, 버전, 마지막 실행]을 VERSIONS 탭에 기록 —
        누가 구버전/미갱신인지 시트에서 바로 확인(구버전 접속자 색출). 시작 90초 후 1회 + 이후 60분 주기.
-       라이브 중 429 경쟁 최소화: 읽기 1회(col A) + 셀 update 1회의 초경량 upsert.
-       🎙 [v84.03] D·E열에 보이스 팩 / 재생횟수를 같이 남긴다 — 어느 팩이 실제로 쓰이는지 시트에서 바로 보인다."""
+       🎙 [v84.03] D·E열에 보이스 팩 / 재생횟수를 같이 남긴다 — 어느 팩이 실제로 쓰이는지 시트에서 바로 보인다.
+       🎙 [v84.09] 쓰기는 _push_versions_row 하나로 모았다 — 보이스팩 변경·재생때 이미 갱신됐어도
+                  이 주기가 한 번 더 확인하고, 옛 시트의 빈 머리글도 여기서 보강된다."""
     time.sleep(90)
     while True:
-        try:
-            nm = MY_RIOT_NAME[0]
-            if nm and global_spreadsheet is not None:
-                try: ws = global_spreadsheet.worksheet("VERSIONS")
-                except Exception: ws = global_spreadsheet.add_worksheet(title="VERSIONS", rows="300", cols="5")
-                now_s = time.strftime("%Y-%m-%d %H:%M")
-                vals = _version_row_values(now_s)
-                col = ws.col_values(1)
-                if not col:
-                    ws.update("A1:E1", [VERSIONS_HEAD]); col = ["롤닉"]
-                row = None
-                for i, v in enumerate(col[1:], 2):
-                    if str(v).strip() == nm: row = i; break
-                if row: ws.update(f"B{row}:E{row}", [vals])
-                else: ws.append_row([nm] + vals, value_input_option="USER_ENTERED")
-                _voice_play_flush()          # 재생횟수는 여기서만 파일로 내려 쓴다(쓰기 최소화)
+        try: _push_versions_row(force=True)
         except Exception: pass
         time.sleep(3600)
 
@@ -16884,6 +16961,7 @@ class ClanSettingsWindow(tk.Toplevel):
             _posview_btn_sync(_pv)
         except Exception: pass
         APP_CONFIG.pop("win_last", None)   # [v82.18] 프리셋을 고르면 '마지막 크기 기억'보다 우선 적용되도록 초기화
+        _pack_was = _voice_pack_key()      # 🎙 [v84.09] 보이스팩이 실제로 바뀌었는지 비교할 값(바뀔 때만 시트 갱신)
         try:
             _root = self.master
             _sw, _sh = _root.winfo_screenwidth(), _root.winfo_screenheight()
@@ -16903,6 +16981,10 @@ class ClanSettingsWindow(tk.Toplevel):
         try: APP_CONFIG["spell_voice_pack"] = self.var_voice.get() or "ari"   # 🔊 스펠 음성팩(저장 즉시 적용)
         except Exception: pass
         save_config(APP_CONFIG)
+        try:
+            if _voice_pack_key() != _pack_was:
+                _push_versions_async(force=True)   # 🎙 [v84.09] 보이스팩이 바뀌면 VERSIONS D열에 바로 반영
+        except Exception: pass
         _ok, _detail = toggle_windows_startup(val_start)
         self.destroy()
         if not _ok:
