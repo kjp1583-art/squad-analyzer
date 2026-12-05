@@ -1342,6 +1342,7 @@ func _start_day(silent := false) -> void:
 		_start_event_story()
 	else:
 		D.running = true
+		_flush_order_sound()
 	_save()
 
 func _cond_allowed(cond: String, r: Dictionary) -> bool:
@@ -1550,6 +1551,21 @@ func _build_cup(rec_id: String, cond, sd := false, jin = null) -> Dictionary:
 func _cup_hidden(c) -> bool:
 	return c != null and c.hide_at > 0 and now() >= c.hide_at and not fever_on() and c.step < c.need.size()
 
+func _order_sound(first: bool) -> void:
+	if D == null or D.active == null:
+		return
+	snd.play("order" if first else "door")
+	if D.active.get("jin") != null:
+		snd.play("boss")
+	elif not snd.order_voice(str(D.active.who.id), str(D.active.rec)) and rng.randf() < 0.65:
+		snd.voice("order")
+
+func _flush_order_sound() -> void:
+	var p := int(D.get("pendingSound", 0))
+	if p > 0:
+		D.pendingSound = 0
+		_order_sound(p == 2)
+
 func _next_customer(first := false) -> void:
 	if D == null or D.active != null:
 		return
@@ -1559,13 +1575,14 @@ func _next_customer(first := false) -> void:
 		return
 	D.active = D.queue.pop_front()
 	cur = _build_cup(D.active.rec, D.active.cond, false, D.active.get("jin"))
-	snd.play("order" if first else "door")
+	# 이벤트 스토리(VN)가 떠 있는 동안엔 소리를 미뤘다가 영업이 실제로 시작될 때 낸다
+	if D.running:
+		_order_sound(first)
+	else:
+		D.pendingSound = 2 if first else 1
 	if D.active.get("jin") != null:
-		snd.play("boss")
 		_floaty("진상 주문!", Vector2(size.x * 0.5, size.y * 0.28), BAD, 52)
 		_ari("panic", pick(["으… 영수증이 엄청 길어요…!", "이, 이걸 다요…? 해볼게요!", "NO 줄은 절대 넣으면 안 돼요…!"]))
-	elif not snd.order_voice(str(D.active.who.id), str(D.active.rec)) and rng.randf() < 0.65:
-		snd.voice("order")
 	if D.active.get("jin") != null:
 		pass
 	elif D.active.cond != null and rng.randf() < 0.65:
@@ -2416,6 +2433,7 @@ func _start_event_story() -> void:
 	_vn(sc, func():
 		screen = "day"
 		D.running = true
+		_flush_order_sound()
 		_render_all()
 		_save(),
 		func(key): _apply_event_option(ev, key))
