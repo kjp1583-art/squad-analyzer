@@ -8,6 +8,9 @@
   POST /__drop   {"on":true}                               모든 /lg/ 요청에 연결 끊김(500)
   POST /__reset  · GET /__log
 토큰은 'tok-<uid>' 꼴이어야 통과한다.
+
+규칙은 없지만 길은 가리지 않는다 — /lg/ask(한 바퀴 더?)·/lg/skip(토론 건너뛰기)도 다른 길처럼 {'ok':true} 로 받고,
+화면이 보낸 본문(choice 등)은 /__log 에 그대로 남는다(무엇을 눌렀는지는 시험이 로그로 본다).
 """
 import json, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
