@@ -8,6 +8,8 @@ const CupView := preload("res://cup_view.gd")
 const SfxScript := preload("res://sfx.gd")
 const HoldPad := preload("res://hold_pad.gd")
 const VNScript := preload("res://vn.gd")
+const FxScript := preload("res://fx.gd")
+var fxs
 
 const INK := Color("#3B2A20")
 const SUB := Color("#7A6456")
@@ -821,6 +823,17 @@ func _build() -> void:
 	vn = VNScript.new()
 	add_child(vn)
 	vn.setup(self, G.WHO)
+	fxs = FxScript.new()
+	add_child(fxs)
+	var fx_top := Control.new()
+	fx_top.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fx_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(fx_top)
+	fxs.setup(self, fx_top)
+	_load_fx()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fx="):
+			fxs.style = a.substr(5)
 
 # ════════════════════════════════════════════════
 #  오버레이 카드
@@ -967,9 +980,46 @@ func _show_title() -> void:
 		nw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		nw.pressed.connect(_new_game)
 		v.add_child(nw)
+	# 연출 시안 고르기 — 누르면 고르고 바로 미리보기
+	var fr := HBoxContainer.new()
+	fr.alignment = BoxContainer.ALIGNMENT_CENTER
+	fr.add_theme_constant_override("separation", 10)
+	var fl := _lbl("연출", 24, INK)
+	fl.add_theme_color_override("font_outline_color", Color.WHITE)
+	fl.add_theme_constant_override("outline_size", 8)
+	fr.add_child(fl)
+	for s in [["A", "A 만화"], ["B", "B 무드"], ["C", "C 임팩트"]]:
+		var on: bool = fxs.style == s[0]
+		var b := _btn(s[1], 24, ACC if on else Color(1, 1, 1, 0.9), Color.WHITE if on else INK)
+		b.custom_minimum_size = Vector2(150, 66)
+		b.pressed.connect(func():
+			_set_fx(s[0])
+			_show_title()
+			_fx_preview())
+		fr.add_child(b)
+	v.add_child(fr)
 	var pad := Control.new()
 	pad.custom_minimum_size = Vector2(0, 50)
 	v.add_child(pad)
+
+func _fx_preview() -> void:
+	var c: Dictionary = G.CHAPTERS[0]
+	var mid := size * Vector2(0.5, 0.45)
+	var dummy := Control.new()
+	dummy.size = Vector2(200, 260)
+	dummy.position = mid - dummy.size * 0.5
+	fx.add_child(dummy)
+	snd.play("perfect")
+	fxs.perfect(mid, dummy)
+	get_tree().create_timer(0.9).timeout.connect(func():
+		snd.play("fever")
+		fxs.preview = true
+		fxs.fever_start())
+	get_tree().create_timer(3.2).timeout.connect(func():
+		fxs.fever_stop()
+		fxs.preview = false
+		dummy.queue_free()
+		fxs.boss_cutin(c.boss, c.bn, c.menu, func(): pass))
 
 func _show_pause() -> void:
 	if SD != null or screen != "day":
@@ -1296,6 +1346,7 @@ func _process(delta: float) -> void:
 	if cur != null and cur.running and not paused:
 		_step(delta)
 	snd.hiss(cur != null and cur.running and cur.holding and _craft_mode(cur) == "steam")
+	fxs.tick(delta, fever_on() and screen == "day")
 	if cur != null and not cur.get("hid_drawn", false) and _cup_hidden(cur):
 		cur.hid_drawn = true
 		_render_guest()
@@ -1315,7 +1366,7 @@ func _process(delta: float) -> void:
 	if autoplay:
 		_autoplay()
 	if shot_dir != "" and now() >= shot_next:
-		shot_next = now() + 0.8
+		shot_next = now() + (0.12 if "--shotfast" in OS.get_cmdline_user_args() else 0.8)
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("%s/shot_%03d.png" % [shot_dir, shot_n])
 		shot_n += 1
@@ -1690,7 +1741,9 @@ func _stop_extract() -> void:
 	if cur.timing == "perfect":
 		snd.play("perfect")
 		cup_view.flash(Color(0.4, 0.85, 0.5))
-		_floaty("PERFECT!", cpos, MINT, 52)
+		if fxs.style != "C":
+			_floaty("PERFECT!", cpos, MINT, 52)
+		fxs.perfect(cup_view.global_position + cup_view.size * 0.5, cup_view)
 	elif cur.timing == "good":
 		snd.play("good")
 		cup_view.flash(GOLD)
@@ -1829,8 +1882,7 @@ func _start_fever() -> void:
 	snd.play("fever")
 	snd.voice("fever")
 	_ari("laugh", pick(G.ARI.fever))
-	_floaty("FEVER ×2", Vector2(size.x * 0.5, size.y * 0.42), ACC, 64)
-	_sparks(Vector2(size.x * 0.5, size.y * 0.42), 24)
+	fxs.fever_start()
 
 # ════════════════════════════════════════════════
 #  오늘의 사건 (원본 EVT_STORY)
@@ -2327,7 +2379,15 @@ func _start_showdown() -> void:
 		s.add_theme_color_override("font_color", SUB)
 	_render_sd_gauge()
 	snd.voice("showdown")
-	_next_sd_cup(true)
+	SD.playing = false
+	cur = null
+	_render_guest()
+	_render_craft()
+	fxs.boss_cutin(c.boss, c.bn, c.menu, func():
+		if SD == null:
+			return
+		SD.playing = true
+		_next_sd_cup(true))
 
 func _next_sd_cup(first: bool) -> void:
 	if SD == null:
@@ -2675,23 +2735,29 @@ func _ari(expr: String, line := "") -> void:
 
 # ── 손님 들어오고 나가기 ──
 func _guest_enter() -> void:
-	guest_panel.pivot_offset = guest_panel.size * 0.5
-	guest_panel.modulate.a = 0.0
-	guest_av.position.x = 60
-	var tw := create_tween()
-	tw.tween_property(guest_panel, "modulate:a", 1.0, 0.18)
+	fxs.guest_enter(guest_panel, guest_av)
 
 func _guest_leave(happy: bool) -> void:
-	var at := guest_av.global_position + guest_av.size * 0.5
-	if happy:
-		_floaty("♥", at + Vector2(30, -30), BAD, 40)
-	guest_panel.modulate.a = 1.0
-	var tw := create_tween()
-	tw.tween_property(guest_panel, "modulate:a", 0.35, 0.3)
-	tw.tween_callback(func():
+	if happy and fxs.style != "A":
+		_floaty("♥", guest_av.global_position + guest_av.size * 0.5 + Vector2(30, -30), BAD, 40)
+	fxs.guest_leave(guest_panel, happy, func():
 		if cur == null:
-			_render_guest()
-		guest_panel.modulate.a = 1.0)
+			_render_guest())
+
+# ── 연출 시안 고르기 (A·B·C) ──
+const FX_PATH := "user://aricafe_fx.txt"
+
+func _load_fx() -> void:
+	if FileAccess.file_exists(FX_PATH):
+		var s := FileAccess.open(FX_PATH, FileAccess.READ).get_as_text().strip_edges()
+		if s in ["A", "B", "C"]:
+			fxs.style = s
+
+func _set_fx(s: String) -> void:
+	fxs.style = s
+	var f := FileAccess.open(FX_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(s)
 
 # ── 연출 ──
 func _floaty(t: String, at: Vector2, c: Color, sz := 36) -> void:
@@ -2779,6 +2845,11 @@ func _autoplay() -> void:
 		return
 	match screen:
 		"title":
+			if "--fxprev" in OS.get_cmdline_user_args() and not has_meta("fxprev"):
+				set_meta("fxprev", 1)
+				_fx_preview()
+				ap_next = now() + 7.0
+				return
 			ap_next = now() + 1.5
 			_new_game()
 			return
