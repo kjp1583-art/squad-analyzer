@@ -1222,6 +1222,43 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 .vn-chars.two .vch.on{filter:none}
 .vn-chars.two .vch.cat{height:42%;margin-bottom:0}
 
+
+/* ══ 🧾 진상 손님 영수증 (2026-12-04) ══ */
+.jinrcpt{display:none}
+.craft.jin{display:grid;grid-template-columns:clamp(128px,15vw,168px) minmax(0,1fr);column-gap:10px;row-gap:6px;align-items:start}
+.craft.jin > *{grid-column:2}
+.craft.jin .jinrcpt{display:block;grid-column:1;grid-row:1 / span 4;align-self:start}
+.jinrcpt{background:#fff;border-radius:4px;padding:7px 8px 9px;font-family:"D2Coding","Consolas","Courier New",monospace;
+  font-size:11px;line-height:1.38;color:#2B2B2B;position:relative;transform:rotate(-1deg);margin:2px 0 8px;
+  box-shadow:0 1px 0 #ddd,0 6px 14px rgba(80,60,30,.20);animation:jinIn .35s var(--ease,ease-out)}
+@keyframes jinIn{0%{transform:translateY(-14px) rotate(-4deg);opacity:0}100%{transform:rotate(-1deg);opacity:1}}
+.jinrcpt:after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:7px;
+  background:radial-gradient(circle at 5px 0,transparent 4px,#fff 4.5px) 0 0/10px 7px repeat-x}
+.jinrcpt .hd{font-weight:800;border-bottom:1px dashed #bbb;padding-bottom:2px;margin-bottom:3px;display:flex;justify-content:space-between}
+.jinrcpt .ln{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;padding:0 2px;border-radius:3px}
+.jinrcpt .ln span:first-child{overflow:hidden;text-overflow:ellipsis}
+.jinrcpt .ln.ok{color:#A9B0B0;text-decoration:line-through}
+.jinrcpt .ln.now{background:#FFF1C4}
+.jinrcpt .ln.no{color:#C0392B;font-weight:800}
+.jinrcpt .ln.no.bad{background:#FDE2E7;animation:shake .32s}
+.jinrcpt .ft{display:flex;justify-content:space-between;border-top:1px dashed #bbb;margin-top:3px;padding-top:2px;font-size:9.5px;color:#888}
+.order .cond.jin{color:#fff;background:#E4697A;border-color:#D2556A}
+.craft.jin .ingchips{grid-template-columns:repeat(6,1fr)}
+.ichip .cnt{position:absolute;right:3px;top:2px;font-style:normal;font-size:9.5px;font-weight:800;color:#fff;background:#5FB894;
+  border-radius:99px;min-width:15px;height:15px;line-height:15px;padding:0 3px;text-align:center}
+.guest.jin .gtorso{border-color:#F2A3B1;box-shadow:0 0 0 3px rgba(228,105,122,.55),0 12px 26px rgba(160,40,60,.28)}
+.guest.jin .gplate .cond{color:#fff;background:#E4697A;border-color:#D2556A}
+.guest.jin .bub{border-color:#E4697A}
+.qchip.jin{border-color:#E4697A;background:#FFF1F3}
+.qm.jin .qav{box-shadow:0 0 0 2px #E4697A}
+@media (max-width:600px){
+  .craft.jin{grid-template-columns:118px minmax(0,1fr);column-gap:8px}
+  .craft.jin .ingchips{grid-template-columns:repeat(4,1fr);gap:4px}
+  .craft.jin .ichip{min-height:40px}
+  .craft.jin .jinrcpt{grid-row:1 / span 2;margin-bottom:4px}
+  .craft.jin .barwrap,.craft.jin .progress{grid-column:1 / -1}
+  .jinrcpt{font-size:10px;line-height:1.32;padding:6px 6px 8px}
+}
 /* ══════════════════════════════════════════════════════════════
    인게임 카운터 연출 — 손님 스탠딩 · 카운터 위 라이브 컵 · 피버 조명
    (2026-12-04: 넓은 배경을 살린다)
@@ -1522,10 +1559,23 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
 /* 🔒 [2026-12-03 사장님 「게임 일단 비공개해 나한테만 노출시켜」] 사장님 판정이 아니면 게임을 시작하지 않고 준비 중 화면만 보여 준다.
    판정 = ① 브라우저에 저장된 관리자 모드(sqadmin) ② 디스코드 로그인 이름이 사장님 계정
    (2026-12-04 사장님 「전부다 개선」 — 주소에 ?admin=1·?preview 만 붙이면 누구나 열리던 우회를 없앴다. 시험은 localStorage sqadmin 을 심는다) */
+/* 🔗 [2026-12-04 사장님 「기존버전 클랜원한테 공유할 링크하나 열어줘」] 공유 링크(?k=…)로 들어온 사람은 게임만 열린다.
+   관리자 권한(sqadmin)은 주지 않는다. 저장소가 공개라 원문 키는 두지 않고 해시만 비교한다. 한 번 들어오면 이 브라우저에 기억(aricafe_k).
+   링크를 막으려면 ARICA_SHARE 를 비우면 된다(기억된 키도 같이 무효). */
+var ARICA_SHARE=[];   // 2026-12-05 사장님 「지금 아리카페 비공개로 돌려」 — 공유 링크 차단(기억된 키도 무효)
+function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
 (function(){
   var ok=false;
   try{
-    if(localStorage.getItem('sqadmin')==='1') ok=true;
+    var k=new URLSearchParams(location.search).get('k')||localStorage.getItem('aricafe_k')||'';
+    if(k && ARICA_SHARE.indexOf(_acShareHash(String(k)))>=0){ ok=true; window.ARICA_GUEST=true; try{localStorage.setItem('aricafe_k',String(k));}catch(e){} }
+    else if(localStorage.getItem('aricafe_k')){ try{localStorage.removeItem('aricafe_k');}catch(e){} }
+  }catch(e){}
+  try{
+    if(ok){}
+    else if(localStorage.getItem('sqadmin')==='1') ok=true;
     else{
       var d=JSON.parse(localStorage.getItem('sgg_dc')||'null');
       if(d&&String(d.name||'').replace(/[\s\u00a0]/g,'')==='맛동산장인유미') ok=true;
@@ -1627,7 +1677,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       <div class="ariwrap">
         <div class="aribub" id="ariBub"></div>
         <div class="ari-thought" id="ariThought"></div>
-        <img class="ari" id="ariImg" src="img/aricafe/vn_ari.webp?v=20261204m" alt="아리">
+        <img class="ari" id="ariImg" src="img/aricafe/vn_ari.webp?v=20261205aa" alt="아리">
       </div>
 
       <button class="cat" id="cat" aria-label="맛장유 쓰다듬기">
@@ -1646,6 +1696,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
     <div class="deck">
       <div class="queue" id="queue"><span class="lbl">대기</span><span class="free">없음</span></div>
       <div class="craft" id="craft">
+        <div class="jinrcpt" id="jinRcpt" aria-label="진상 영수증"></div>
         <div class="order" id="order"><span class="none">아직 주문이 없어요</span></div>
         <div class="ingchips" id="ingChips"></div>
         <div class="barwrap">
@@ -1699,7 +1750,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
           <button class="btn ghost hide" id="btnContinue">이어하기</button>
           <div class="tcnote">등장인물은 전부 가상의 알리아스 · 저장은 이 기기에만</div>
         </div>
-        <div class="tc-r"><img id="titleAri" src="img/aricafe/vn_ari_laugh.webp?v=20261204m" alt="아리"></div>
+        <div class="tc-r"><img id="titleAri" src="img/aricafe/vn_ari_laugh.webp?v=20261205aa" alt="아리"></div>
       </div>
     </div>
 
@@ -1817,7 +1868,7 @@ html.locked .gate{display:flex;position:fixed;inset:0;z-index:9999;align-items:c
       </div>
       <div class="sd-body">
         <div class="sd-stage">
-          <div class="sd-ari"><img src="img/aricafe/vn_ari_neutral.webp?v=20261204m" alt="아리"></div>
+          <div class="sd-ari"><img src="img/aricafe/vn_ari_neutral.webp?v=20261205aa" alt="아리"></div>
           <div class="sd-thought" id="sdThought"></div>
           <div class="sd-bossart" id="sdBossArt"><img id="sdBossImg" src="img/aricafe/vn_ugeoji.webp?v=20261204i" alt=""></div>
           <div class="sd-bossline" id="sdLine">"…시간은 내가 볼게."</div>
@@ -1973,6 +2024,19 @@ var ARI = {
   day: ['오늘도… 잘 버텼다.', '내일은 더 잘할 수 있을 거예요.'],
   fast: ['빠르죠? 연습했어요!', '손이 기억해요!']
 };
+
+/* 🧾 진상 손님(영수증 폭탄) — 2026-12-04 사장님 「만들기 빡센 주문을 하는 고난이도 손님」 시안 A
+   옵션 줄이 길게 붙은 영수증 · 수량 ×2·×3 · NO 줄(담으면 실수) · 영수증은 가려지지 않는다 */
+var JIN = {
+  fromDay: 3,              // 1장은 3일차부터
+  perDay: [1, 2, 2, 3],    // 장별 하루 출몰 수
+  taps: [7, 9, 11, 13],    // 장별 담기 횟수(+0~1)
+  bans: [1, 2, 2, 3],      // 장별 NO 줄 수
+  chips: 12,
+  patMul: 1.6, payMul: 3,
+  starsUp: 0.2, starsDown: 0.3, mentalDown: 15
+};
+var JIN_SAY = ['적힌 대로요. 하나라도 틀리면 다시.', '영수증 그대로요. 빼라는 건 빼고요.', '제 주문 좀 길어요. 괜찮죠?', '저번에 틀렸으니까 이번엔 제대로요.', '옵션 다 적어 왔어요. 읽어 보세요.'];
 
 /* 인내심·등급·쇼다운 밸런스 */
 var BAL = {
@@ -2588,7 +2652,7 @@ var VN = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var ART = {
-    ari: { smile: 'img/aricafe/vn_ari.webp?v=20261204m', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261204m', panic: 'img/aricafe/vn_ari_panic.webp?v=20261204m', sad: 'img/aricafe/vn_ari_sad.webp?v=20261204m', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261204m' },
+    ari: { smile: 'img/aricafe/vn_ari.webp?v=20261205aa', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261205aa', panic: 'img/aricafe/vn_ari_panic.webp?v=20261205aa', sad: 'img/aricafe/vn_ari_sad.webp?v=20261205aa', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261205aa' },
     cat: { idle: 'img/aricafe/vn_cat.webp?v=20261204i', cheer: 'img/aricafe/vn_cat_cheer.webp?v=20261204i', flat: 'img/aricafe/vn_cat_flat.webp?v=20261204i' },
     ugeoji: { neutral: 'img/aricafe/vn_ugeoji.webp?v=20261204i', smile: 'img/aricafe/vn_ugeoji.webp?v=20261204i', panic: 'img/aricafe/vn_ugeoji.webp?v=20261204i', sad: 'img/aricafe/vn_ugeoji.webp?v=20261204i' },
     jelly: { neutral: 'img/aricafe/vn_jelly.webp?v=20261204i', smile: 'img/aricafe/vn_jelly.webp?v=20261204i', panic: 'img/aricafe/vn_jelly.webp?v=20261204i', sad: 'img/aricafe/vn_jelly.webp?v=20261204i' },
@@ -3033,7 +3097,7 @@ var VN = (function () {
     box.appendChild(s);
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1500);
   }
-  var ARI_EXPR = { smile: 'img/aricafe/vn_ari.webp?v=20261204m', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261204m', panic: 'img/aricafe/vn_ari_panic.webp?v=20261204m', sad: 'img/aricafe/vn_ari_sad.webp?v=20261204m', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261204m' };
+  var ARI_EXPR = { smile: 'img/aricafe/vn_ari.webp?v=20261205aa', laugh: 'img/aricafe/vn_ari_laugh.webp?v=20261205aa', panic: 'img/aricafe/vn_ari_panic.webp?v=20261205aa', sad: 'img/aricafe/vn_ari_sad.webp?v=20261205aa', neutral: 'img/aricafe/vn_ari_neutral.webp?v=20261205aa' };
   function ariSay(msg, expr) {
     if (msg) {
       var b = $('ariBub'); b.textContent = msg; b.classList.add('on');
@@ -3139,14 +3203,14 @@ var VN = (function () {
 
   function renderBoss() {
     var c = chapter();
-    $('bossAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=20261204i" alt="">';
+    $('bossAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i') + '" alt="">';
     $('bossMenu').textContent = c.menu;
     var mi = missingIng();
     $('bossSub').textContent = c.bn + '의 입맛 · ' + (needMet() ? '스펙 충족 · 시식 가능' : (mi.length ? '재료 미수급: ' + mi.join(' · ') : '2주 안에'));
     $('bossProg').style.width = Math.round(needPct() * 100) + '%';
     $('bossD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
     if ($('bcMenu')) {
-      $('bcAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=20261204i" alt="">';
+      $('bcAv').innerHTML = '<img src="img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i') + '" alt="">';
       $('bcMenu').textContent = c.menu;
       $('bcSub').textContent = c.bn + '의 입맛';
       $('bcD').textContent = 'D-' + Math.max(0, 14 - S.day + 1);
@@ -3172,7 +3236,7 @@ var VN = (function () {
   var CAFE_AV = { ugeoji: 1, jelly: 1, parrot: 1, sinrin: 1 };
   var NOVEL_AV = { seungwoo: 1, myeongtae: 1, ttokku: 1, yumi: 1, hallabong: 1, ongaeng: 1, yeri: 1, gaeul: 1, hungry: 1, usjeul: 1 };
   function avInner(who, isBoss) {
-    if (isBoss || who.id === chapter().boss || CAFE_AV[who.id]) return '<img src="img/aricafe/av_' + who.id + '.webp?v=20261204i" alt="">';
+    if (isBoss || who.id === chapter().boss || CAFE_AV[who.id]) return '<img src="img/aricafe/av_' + who.id + '.webp?v=' + (who.id === 'ari' ? '20261205a' : '20261204i') + '" alt="">';
     /* 단골 클랜원 얼굴 — 스콰드 노벨과 같은 얼굴(img/novel/av_*) 을 쓴다. 없으면 이니셜 */
     if (NOVEL_AV[who.id]) return '<img class="nov" src="img/novel/av_' + who.id + '.webp?v=20261204i" alt="">';
     var nm = who.n || '?';
@@ -3228,8 +3292,10 @@ var VN = (function () {
     gb.style.setProperty('--gw', clamp(gw, 62, 172) + 'px');
     $('gAv').innerHTML = avInner(g.who, g.isBoss);
     $('gName').textContent = g.who.n + (g.isBoss ? ' · 보스' : '');
+    gb.classList.toggle('jin', !!g.jin);
     var cond = $('gCond');
-    if (g.cond) { cond.textContent = condIcon(g.cond) + ' ' + condText(g.cond); cond.classList.remove('hide'); }
+    if (g.jin) { cond.textContent = '🧾 진상'; cond.classList.remove('hide'); }
+    else if (g.cond) { cond.textContent = condIcon(g.cond) + ' ' + condText(g.cond); cond.classList.remove('hide'); }
     else cond.classList.add('hide');
     var say = $('gBub');
     if (say.textContent !== g.say) {
@@ -3283,7 +3349,7 @@ var VN = (function () {
       var hue = 0, nm = c.who.n || '?';
       for (var i = 0; i < nm.length; i++) hue = (hue * 31 + nm.charCodeAt(i)) % 360;
       var p = clamp(c.pat / c.max, 0, 1);
-      return '<div class="qm" style="--h:' + hue + '">' +
+      return '<div class="qm' + (c.jin ? ' jin' : '') + '" style="--h:' + hue + '">' +
         '<span class="qav">' + avInner(c.who, c.isBoss) + '</span>' +
         '<span class="qbody"></span>' +
         '<span class="qbar"><i style="width:' + (p * 100) + '%"></i></span></div>';
@@ -3297,7 +3363,7 @@ var VN = (function () {
     var many = window.innerWidth >= 900 ? 6 : 4;
     items.slice(0, many).forEach(function (c) {
       var p = clamp(c.pat / c.max, 0, 1);
-      html += '<span class="qchip"><span class="qav">' + avInner(c.who, c.isBoss) + '</span><span>' + c.who.n.slice(0, 4) + '</span><i><b style="width:' + (p * 100) + '%"></b></i></span>';
+      html += '<span class="qchip' + (c.jin ? ' jin' : '') + '"><span class="qav">' + avInner(c.who, c.isBoss) + '</span><span>' + c.who.n.slice(0, 4) + '</span><i><b style="width:' + (p * 100) + '%"></b></i></span>';
     });
     if (items.length > many) html += '<span class="free">+' + (items.length - many) + '</span>';
     $('queue').innerHTML = html;
@@ -3374,8 +3440,8 @@ var VN = (function () {
     var top = need.length > 2 ? need[2] : 'none';
     var col = LCC[base] || LCC.esp;
     var step = Math.min(cup.step || 0, 3);
-    var doneAll = step >= need.length;
-    var fill = cup.running || cup.timing ? 92 : [4, 44, 72, 88][step];
+    var doneAll = (cup.step || 0) >= need.length;
+    var fill = cup.running || cup.timing ? 92 : need.length > 3 ? Math.round(4 + 84 * (cup.step || 0) / need.length) : [4, 44, 72, 88][step];
     var glass = box.querySelector('.lc-glass');
     glass.className = 'lc-glass ' + base + (step >= 2 ? (temp === 'hot' ? ' hot' : ' iced') : '');
     if (step >= 2 && (top === 'milk' || base === 'milk')) glass.classList.add('foam');
@@ -3393,7 +3459,7 @@ var VN = (function () {
     $('lcSub').textContent = cup.timing ? (cup.timing === 'perfect' ? '완벽한 한 잔!' : cup.timing === 'good' ? '완성!' : '아쉬워요…')
       : cup.running ? '추출 중…' : doneAll ? '마무리!' : '만드는 중…';
     var gotL = cup.got || [], hidL = cupHidden(cup), nowL = cueIdx(cup);
-    $('lcNeed').innerHTML = need.map(function (id, i) {
+    $('lcNeed').innerHTML = cup.jin ? '<span class="n jin">🧾</span>' : need.map(function (id, i) {
       var g = ING[id]; if (!g) return '';
       var dn = gotL.indexOf(i) >= 0;
       /* 주문표가 가려진 동안엔 카운터 컵에서도 안 담은 재료를 보여 주지 않는다 */
@@ -3427,22 +3493,51 @@ var VN = (function () {
     /* 손님 주문 변경을 실제 재료에 반영 — 「아무것도 넣지 않기」는 토핑을 빼고, 「얼음 3개」(아이스)는 얼음 칩이 아이스로 */
     if (cond === 'plain' && r.top !== 'none') need = need.filter(function (x) { return x !== r.top; });
     if (cond === 'ice3') need = need.map(function (x) { return (x === 'hot' || x === 'xice') ? 'ice' : x; });
-    var pool = need.slice();
-    var decoys = ING_ALL.filter(function (x) { return need.indexOf(x) < 0; });
+    var jin = opts && opts.jin;
+    if (jin) need = jin.need.slice();
+    var pool = need.filter(function (x, i) { return need.indexOf(x) === i; });
+    if (jin) jin.ban.forEach(function (x) { if (pool.indexOf(x) < 0) pool.push(x); });
+    var decoys = ING_ALL.filter(function (x) { return pool.indexOf(x) < 0; });
     decoys = shuffle(decoys);
-    while (pool.length < 6 && decoys.length) pool.push(decoys.shift());
+    while (pool.length < (jin ? JIN.chips : 6) && decoys.length) pool.push(decoys.shift());
     return {
       recId: recId, cond: cond || null, step: 0, need: need, pool: shuffle(pool),
       timing: null, running: false, pos: 0, dir: 1, zone: [0.36, 0.60], errors: 0,
       fumble: 0, startedAt: Date.now(), hint: '', ready: false, served: false,
       fastAt: (opts && opts.fastAt) || 7000, opts: opts || {}, got: [],
-      hideAt: (function () { var pm = peekMs(recId, !!(opts && opts.sd)); return pm ? Date.now() + pm : 0; })()
+      jin: jin || null, banHit: 0,
+      hideAt: (function () { if (jin) return 0; var pm = peekMs(recId, !!(opts && opts.sd)); return pm ? Date.now() + pm : 0; })()
     };
+  }
+
+  /* 🧾 진상 영수증 — 사진처럼 컵에 붙은 감열지. 다 담은 줄은 취소선, NO 줄은 빨강 */
+  function renderJinRcpt(cup) {
+    var box = $('jinRcpt'); if (!box) return;
+    var craft = $('craft');
+    var on = !!(cup && cup.jin && !(SD && SD.on));
+    craft.classList.toggle('jin', on);
+    if (!on) { box.innerHTML = ''; return; }
+    var got = cup.got || [], cntGot = {};
+    got.forEach(function (i) { var k = cup.need[i]; cntGot[k] = (cntGot[k] || 0) + 1; });
+    var nowId = cup.step < cup.need.length ? cup.need[cueIdx(cup)] : '';
+    var rows = cup.jin.lines.map(function (l, i) {
+      var g = cntGot[l.id] || 0, done = g >= l.n;
+      var q = l.n > 1 ? (g && !done ? g + '/' + l.n : '×' + l.n) : '1';
+      return '<div class="ln' + (done ? ' ok' : l.id === nowId ? ' now' : '') + '"><span>' + jinLineName(l.id, i) + '</span><span>' + q + '</span></div>';
+    });
+    var no = cup.jin.ban.map(function (id) {
+      return '<div class="ln no" data-no="' + id + '"><span>NO ' + jinLineName(id, 1).replace(' 한 방울', '') + '</span><span>✕</span></div>';
+    });
+    /* NO 줄은 사이사이에 끼운다 — 맨 아래 몰아 두면 안 읽고 넘긴다 */
+    var all = rows.slice(), step = Math.max(2, Math.floor(rows.length / (no.length + 1)));
+    no.forEach(function (h, k) { all.splice(Math.min(all.length, step * (k + 1) + k), 0, h); });
+    box.innerHTML = '<div class="hd"><span>ITEM 1/1</span><span>#' + ('0' + cup.jin.no).slice(-2) + '</span></div>' +
+      all.join('') + '<div class="ft"><span>' + all.length + '줄</span><span>' + cup.step + '/' + cup.need.length + '</span></div>';
   }
 
   function renderCup(id, cup, o) {
     var ui = uiCtx(id), active = !!(o && o.active);
-    if (id === 'play') renderLiveCup(cup);
+    if (id === 'play') { renderLiveCup(cup); renderJinRcpt(cup); }
     if (!cup) {
       ui.order.innerHTML = '<span class="none">' + (o && o.msg ? o.msg : '아직 주문이 없어요') + '</span>';
       ui.chips.innerHTML = '', ui.chips.style.display = 'none';
@@ -3460,6 +3555,9 @@ var VN = (function () {
       cup._hideT = setTimeout(function () { if (activeCup() === cup && !cup.served) renderCup(id, cup, o); }, cup.hideAt - Date.now() + 20);
     }
     ui.order.classList.toggle('memo', hidden);
+    if (cup.jin) {
+      ui.order.innerHTML = '<span class="mn">' + r.n + '</span><span class="cond jin">🧾 진상 주문</span>';
+    } else
     ui.order.innerHTML =
       '<span class="mn">' + r.n + '</span>' +
       (cup.cond ? '<span class="cond">' + condIcon(cup.cond) + ' ' + condText(cup.cond) + '</span>' : '') +
@@ -3474,8 +3572,10 @@ var VN = (function () {
     ui.chips.innerHTML = cup.pool.map(function (ingId) {
       var g = ING[ingId];
       var used = cup.need.slice(0, cup.step).indexOf(ingId) >= 0 && cup.need[cueIdx(cup)] !== ingId;
+      var gc = 0;
+      if (cup.jin) (cup.got || []).forEach(function (gi) { if (cup.need[gi] === ingId) gc++; });
       return '<button class="ichip' + (cup.hint === ingId ? ' hint' : '') + '" data-ing="' + ingId + '"' +
-        (active && !cup.ready ? '' : ' disabled') + '>' + ingIcon(ingId) + '<span>' + g.n + '</span></button>';
+        (active && !cup.ready ? '' : ' disabled') + '>' + ingIcon(ingId) + '<span>' + g.n + '</span>' + (gc ? '<em class="cnt">' + gc + '</em>' : '') + '</button>';
     }).join('');
     var done = cup.step >= cup.need.length;
     ui.bar.classList.toggle('idle', !done || !active);
@@ -3600,7 +3700,50 @@ var VN = (function () {
     return true;
   }
 
-  function makeCustomer(isBoss) {
+  /* 🧾 진상 영수증 — 메뉴 기본(원두·온도·토핑) 위에 토핑을 ×2·×3 으로 쌓고, NO 줄을 붙인다 */
+  function makeJinOrder(rec) {
+    var ch = S ? S.ch : 0;
+    var cnt = {}, order = [];
+    function add(id, n) { if (!cnt[id]) { cnt[id] = 0; order.push(id); } cnt[id] += n || 1; }
+    add(rec.base);
+    if (Math.random() < 0.5) add(pick(BASES.filter(function (b) { return b.id !== rec.base && b.id !== 'frappe'; })).id);
+    add(rec.temp);
+    if (rec.top !== 'none') add(rec.top);
+    var T = JIN.taps[ch] + (Math.random() < 0.5 ? 1 : 0);
+    var tops = ['shot', 'syrup', 'mat', 'whip', 'milk'];
+    var sum = function () { var t = 0; order.forEach(function (k) { t += cnt[k]; }); return t; };
+    var guard = 0;
+    while (sum() < T && guard++ < 60) {
+      var t = pick(tops);
+      if ((cnt[t] || 0) < 3) add(t);
+    }
+    var temps = ['hot', 'ice', 'xice'];
+    var free = ING_ALL.filter(function (x) { return !cnt[x]; });
+    var prefer = free.filter(function (x) { return temps.indexOf(x) >= 0; });
+    var rest = shuffle(free.filter(function (x) { return temps.indexOf(x) < 0; }));
+    rest.sort(function (a, b) { return (ING[a].kind === 'top' ? 0 : 1) - (ING[b].kind === 'top' ? 0 : 1); });
+    var ban = shuffle(prefer).slice(0, 1).concat(rest).slice(0, JIN.bans[ch]);
+    /* 영수증 줄 순서: 베이스 → 온도 → 토핑(섞어서) — 사진처럼 위에서부터 읽힌다 */
+    var head = order.filter(function (k) { return ING[k].kind !== 'top'; });
+    var body = shuffle(order.filter(function (k) { return ING[k].kind === 'top'; }));
+    var lines = head.concat(body).map(function (k) { return { id: k, n: cnt[k] }; });
+    var need = [];
+    lines.forEach(function (l) { for (var i = 0; i < l.n; i++) need.push(l.id); });
+    return { lines: lines, ban: ban, need: need, no: Math.floor(rnd(1, 99)) };
+  }
+  function jinCount() {
+    if (!S) return 0;
+    if (S.ch === 0 && S.day < JIN.fromDay) return 0;
+    return JIN.perDay[S.ch] || 0;
+  }
+  function jinLineName(id, i) {
+    var g = ING[id];
+    if (g.kind === 'base') return i === 0 ? g.full + ' 베이스' : g.full + ' 한 방울';
+    if (g.kind === 'temp') return { hot: '따뜻하게', ice: '아이스', xice: '얼음 많이' }[id];
+    return { shot: '샷 추가', syrup: '시럽', mat: '맛동산', whip: '휘핑', milk: '우유' }[id] || g.full;
+  }
+
+  function makeCustomer(isBoss, jin) {
     var pool = RECIPES.filter(function (r) { return !r.boss && recAvailable(r.id); });
     var rec = isBoss ? REC[bossRec()] : pick(pool);
     /* 사건 조건 미션 — 오늘은 그 조건으로 주문하는 손님이 자주 들어온다 */
@@ -3617,13 +3760,15 @@ var VN = (function () {
     conds.push('perfect', 'quick');
     var cond = Math.random() < 0.4 ? pick(conds) : null;
     if (wantCond && Math.random() < 0.72) cond = wantCond;
+    var jo = (!isBoss && jin) ? makeJinOrder(rec) : null;
+    if (jo) cond = null;
     var who = isBoss ? { id: chapter().boss, n: chapter().bn } :
       pick(WHO.filter(function (w) { return !D || w.id !== (D.lastWho || ''); }));
     if (D) D.lastWho = who.id;
-    var base = (isBoss ? 36 : 27) * patBonus() * (D && D.ev && D.ev.patMul ? D.ev.patMul : 1);
+    var base = (isBoss ? 36 : 27) * patBonus() * (D && D.ev && D.ev.patMul ? D.ev.patMul : 1) * (jo ? JIN.patMul : 1);
     return {
-      who: who, recId: rec.id, cond: cond, isBoss: !!isBoss,
-      pat: base, max: base, say: (Math.random() < 0.5 ? pick(who.lines) + ' ' : '') + orderText(rec.id, cond),
+      who: who, recId: rec.id, cond: cond, isBoss: !!isBoss, jin: jo,
+      pat: base, max: base, say: jo ? pick(JIN_SAY) : (Math.random() < 0.5 ? pick(who.lines) + ' ' : '') + orderText(rec.id, cond),
       startedAt: Date.now()
     };
   }
@@ -4319,8 +4464,15 @@ var VN = (function () {
       grades: { S: 0, A: 0, B: 0, C: 0 }, misses: 0, rush: rush,
       queue: [], active: null, lastWho: '', spawnT: 0, nextSpawn: 2600,
       catNext: Date.now() + 11000 + rnd(0, 5000), catBlock: null, discount: 0, feverCount: 0,
-      ev: null, evt: '', mission: null, evst: freshEvtStats()
+      ev: null, evt: '', mission: null, evst: freshEvtStats(),
+      spawnN: 0, jinAt: [], jinSeen: 0
     };
+    /* 🧾 진상 손님 순번 — 첫 손님은 빼고 그날 손님 중 무작위 자리에 */
+    (function () {
+      var n = Math.min(jinCount(), count - 1), slots = [];
+      for (var i = 1; i < count; i++) slots.push(i);
+      D.jinAt = shuffle(slots).slice(0, Math.max(0, n));
+    })();
     CUR = null;
     close('ovDay'); close('ovBoss'); close('sheetResearch'); close('sheetGear');
     S.combo = 0;
@@ -4340,7 +4492,9 @@ var VN = (function () {
   }
 
   function newCustomerFromPool(isBoss) {
-    var c = makeCustomer(isBoss);
+    var jin = false;
+    if (!isBoss && D) { jin = D.jinAt.indexOf(D.spawnN) >= 0; D.spawnN++; }
+    var c = makeCustomer(isBoss, jin);
     return c;
   }
 
@@ -4350,12 +4504,18 @@ var VN = (function () {
     if (!D.queue.length) { if (D.left <= 0 && D.served + D.misses >= D.total) { endDay(); } return; }
     var c = D.queue.shift();
     D.active = c;
-    CUR = buildCup(c.recId, c.cond);
+    CUR = buildCup(c.recId, c.cond, c.jin ? { jin: c.jin } : null);
     if (feverOn()) CUR.fever = true;
     if (!first) SND.sfx('door');
     else SND.sfx('order');
-    if (Math.random() < 0.65) SND.voice('order');
-    if (c.cond && Math.random() < 0.65) {
+    if (c.jin) {
+      D.jinSeen++;
+      SND.sfx('boss');
+      floaty('🧾 진상 주문!', 50, 22, 'bad');
+      ariSay(pick(['으… 영수증이 엄청 길어요…!', '이, 이걸 다요…? 해볼게요!', 'NO 줄은 절대 넣으면 안 돼요…!']), 'panic');
+    } else if (Math.random() < 0.65) SND.voice('order');
+    if (c.jin) { /* 진상 대사로 끝 */ }
+    else if (c.cond && Math.random() < 0.65) {
       ariSay(pick(['네~ 고객님! 바로 맞춰드릴게요~', '잠시만요, 정성껏 해드릴게요!']), 'smile');
       setTimeout(function () { ariThink(c.cond, false); }, 550);
     } else if (Math.random() < 0.45) {
@@ -4393,6 +4553,7 @@ var VN = (function () {
       q.pat -= dt * rate * 0.42;
       if (q.pat <= 0) {
         D.queue.splice(i, 1); D.misses++; S.combo = 0;
+        if (q.jin) jinAfter(q, 'C');
         S.mental = clamp(S.mental - 3, 0, 100);
         SND.sfx('miss'); toast(q.who.n + ' 님이 기다리다 나갔어요');
         floaty('놓쳤다…', 50, 24, 'bad');
@@ -4418,10 +4579,23 @@ var VN = (function () {
   function startTick() { stopTick(); tickT = setInterval(tick, 120); }
   function stopTick() { if (tickT) { clearInterval(tickT); tickT = null; } }
 
+  /* 🧾 진상 결과 — 만족(S·A)은 별점↑, 실패(C·놓침)는 리뷰 테러(별점↓·멘탈↓) */
+  function jinAfter(g, grade) {
+    if (grade === 'S' || grade === 'A') {
+      S.stars = clamp((S.stars || 4.2) + JIN.starsUp, 1, 5);
+      setTimeout(function () { floaty('🧾 진상 만족! ★+' + JIN.starsUp, 50, 18, 'perfect'); }, 380);
+    } else if (grade === 'C') {
+      S.stars = clamp((S.stars || 4.2) - JIN.starsDown, 1, 5);
+      S.mental = clamp(S.mental - JIN.mentalDown, 0, 100);
+      setTimeout(function () { floaty('리뷰 테러 ★−' + JIN.starsDown, 50, 18, 'bad'); }, 380);
+      toast('🧾 ' + g.who.n + ' 님이 별점 테러를 남겼어요 (★−' + JIN.starsDown + ' · 멘탈 −' + JIN.mentalDown + ')');
+    }
+  }
   function missCustomer(g) {
     if (!D) return;
     D.active = null; D.misses++; S.combo = 0;
     S.mental = clamp(S.mental - 4, 0, 100);
+    if (g && g.jin) jinAfter(g, 'C');
     SND.sfx('miss'); SND.voice('miss');
     ariSay(pick(ARI.miss), 'sad');
     guestLeave(g, 'C'); ariSad(900);
@@ -4524,6 +4698,21 @@ var VN = (function () {
       }
       renderCup(SD && SD.on ? 'sd' : 'play', cup, { active: true });
       return true;
+    }
+    /* 🧾 NO 줄 재료 — 진상 손님이 「빼라」고 적은 것 */
+    if (cup.jin && cup.jin.ban.indexOf(id) >= 0) {
+      cup.errors += 1; cup.fumble += 1; cup.banHit += 1;
+      SND.sfx('bad');
+      if (D && D.active) D.active.pat -= 5;
+      S.mental = clamp(S.mental - 2, 0, 100);
+      if (chipEl) { chipEl.classList.add('wrong'); setTimeout(function () { chipEl.classList.remove('wrong'); }, 320); }
+      var rb = $('jinRcpt') && $('jinRcpt').querySelector('[data-no="' + id + '"]');
+      if (rb) { rb.classList.remove('bad'); void rb.offsetWidth; rb.classList.add('bad'); setTimeout(function () { rb.classList.remove('bad'); }, 700); }
+      floaty('NO 줄!', null, 34, 'bad');
+      toast('영수증에 NO 라고 적힌 재료예요');
+      ariSay(pick(['헉, 그건 빼라고 했는데…!', '아앗, NO 줄이었어요…!']), 'panic');
+      renderHUD();
+      return false;
     }
     /* 틀린 재료 — 허당 */
     cup.errors += 1;
@@ -4663,11 +4852,14 @@ var VN = (function () {
     var pts = 2;
     if (cup.timing === 'perfect') pts += 2; else if (cup.timing === 'good') pts += 1;
     var elapsed = (Date.now() - cup.startedAt) / 1000;
-    if (elapsed <= 7) pts += 1;
+    if (elapsed <= (cup.jin ? 4 + cup.need.length * 0.9 : 7)) pts += 1;
     var cond = cup.cond;
     if (cond && condMet(cup, cond, elapsed)) pts += 1;
     pts -= Math.min(3, cup.errors);
-    return pts >= 5 ? 'S' : pts >= 4 ? 'A' : pts >= 3 ? 'B' : 'C';
+    var gr = pts >= 5 ? 'S' : pts >= 4 ? 'A' : pts >= 3 ? 'B' : 'C';
+    /* 🧾 진상: NO 줄을 한 번이라도 담았으면 최고 B */
+    if (cup.jin && cup.banHit && (gr === 'S' || gr === 'A')) gr = 'B';
+    return gr;
   }
 
   function serve() {
@@ -4684,6 +4876,7 @@ var VN = (function () {
     if (D.discount > 0) { pay = Math.round(pay * 1.25); D.discount -= 1; }
     if (feverOn()) pay *= BAL.feverMul;
     if (g.isBoss && (grade === 'S' || grade === 'A')) pay += 120;
+    if (g.jin) pay = Math.round(pay * JIN.payMul);
 
     S.gold += pay; S.served += 1; if (grade === 'S') S.sCups++;
     D.grades[grade]++; D.served++; D.revenue += pay;
@@ -4721,6 +4914,7 @@ var VN = (function () {
       ariSay(pick(grade === 'C' ? ARI.c : ARI.a), grade === 'C' ? 'panic' : 'smile');
     }
     S.stars = clamp(((S.stars || 4.2) * 18 + (grade === 'S' ? 5 : grade === 'A' ? 4 : grade === 'B' ? 3 : 2)) / 19, 1, 5);
+    if (g.jin) jinAfter(g, grade);
     /* 오늘의 사건 — 서빙 한 잔이 미션 달성도에 쌓인다 */
     noteEvtServe(grade, g.cond, condOk, CUR.timing);
     /* 숙련도 — 잘 만든 잔이 레시피를 키운다 (피버엔 2배) */
@@ -4880,7 +5074,7 @@ var VN = (function () {
   function bossIntro() {
     var c = chapter();
     $('bKicker').textContent = 'CHAPTER ' + (S.ch + 1) + ' · 보스 등장';
-    $('bImg').src = 'img/aricafe/av_' + c.boss + '.webp?v=20261204i';
+    $('bImg').src = 'img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i');
     $('bWho').textContent = '보스 · ' + c.bn;
     $('bMenu').textContent = c.menu;
     $('bTime').textContent = '2주(14일) 안에';
@@ -4916,7 +5110,7 @@ var VN = (function () {
   function goTrial() {
     close('ovDay'); close('sheetResearch'); close('sheetGear');
     var c = chapter();
-    $('tImg').src = 'img/aricafe/av_' + c.boss + '.webp?v=20261204i';
+    $('tImg').src = 'img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i');
     $('tWho').textContent = '보스 · ' + c.bn;
     $('tMenu').textContent = c.menu;
     $('tNeed').innerHTML = needRows(c);
@@ -4959,7 +5153,7 @@ var VN = (function () {
     };
     close('ovTrial');
     open('sd');
-    $('sdAv').src = 'img/aricafe/av_' + c.boss + '.webp?v=20261204i';
+    $('sdAv').src = 'img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i');
     $('sdBossImg').src = 'img/aricafe/vn_' + c.boss + '.webp?v=20261204i';
     $('sdWho').textContent = '보스 · ' + c.bn;
     $('sdMenu').textContent = c.menu;
@@ -5390,6 +5584,18 @@ var VN = (function () {
       return c;
     },
     tapIng: tapIng,
+    /* 🧾 진상 손님 강제 등장 (시험용) */
+    forceJinsang: function (recId) {
+      if (!D) startDay();
+      D.active = null; D.queue = [];
+      var c = makeCustomer(false, true);
+      if (recId) { c.recId = recId; c.jin = makeJinOrder(REC[recId]); }
+      D.active = c; c.startedAt = Date.now();
+      CUR = buildCup(c.recId, null, { jin: c.jin });
+      renderGuest(); renderQueue(); renderCraft(); renderHUD();
+      return c;
+    },
+    jin: { cfg: JIN, count: jinCount, plan: function () { return D ? D.jinAt.slice() : null; }, make: function (r) { return makeJinOrder(REC[r]); } },
     spawn: function (n) {
       if (!D) startDay();
       for (var i = 0; i < (n || 1); i++) D.queue.push(newCustomerFromPool(false));
@@ -5491,7 +5697,7 @@ var VN = (function () {
      ══════════════════════════════════════════════ */
   function loadVoices() {
     var keys = ['title', 'ch1', 'ch2', 'ch3', 'ch4', 'order', 'ok', 'perfect', 'fail', 'miss', 'combo', 'fever', 'cat', 'catflat', 'boss', 'showdown', 'win', 'closed', 'clear', 'day', 'low', 'hint'];
-    keys.forEach(function (k) { VOICEMAP[k] = 'audio/aricafe/vo_' + k + '.mp3'; });
+    keys.forEach(function (k) { VOICEMAP[k] = 'audio/aricafe/vo_' + k + '.mp3?v=' + (k === 'day' ? '20261205a' : '20261204b'); });
     SND.loadVo(VOICEMAP);
   }
 
