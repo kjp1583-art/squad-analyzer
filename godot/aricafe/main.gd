@@ -1564,7 +1564,7 @@ func _next_customer(first := false) -> void:
 		snd.play("boss")
 		_floaty("진상 주문!", Vector2(size.x * 0.5, size.y * 0.28), BAD, 52)
 		_ari("panic", pick(["으… 영수증이 엄청 길어요…!", "이, 이걸 다요…? 해볼게요!", "NO 줄은 절대 넣으면 안 돼요…!"]))
-	elif rng.randf() < 0.65:
+	elif not snd.order_voice(str(D.active.who.id), str(D.active.rec)) and rng.randf() < 0.65:
 		snd.voice("order")
 	if D.active.get("jin") != null:
 		pass

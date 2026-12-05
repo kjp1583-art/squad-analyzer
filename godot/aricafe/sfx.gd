@@ -188,3 +188,14 @@ func music(on: bool) -> void:
 			bgm.play()
 	else:
 		bgm.stop()
+
+# 손님 주문 음성 — 오픈소스 TTS(Supertonic 3)로 미리 녹음한 「따뜻한 카페라떼 주세요」 (hee 는 피쉬보이스)
+func order_voice(who: String, rec: String) -> bool:
+	if muted:
+		return false
+	var path := "res://assets/audio/order/%s_%s.ogg" % [who, rec]
+	if not ResourceLoader.exists(path):
+		return false
+	vo.stream = load(path)
+	vo.play()
+	return true
