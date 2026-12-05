@@ -68,6 +68,10 @@ func setup(m, who: Array) -> void:
 	# 이름표 얼굴도 스탠딩과 같은 새 그림으로(예전 생존게임 그림 X)
 	for b in ["ugeoji", "jelly", "parrot", "sinrin"]:
 		NOVEL_AV[b] = ari_dir + "av_%s.webp" % b
+	# 신규 손님(프싱·Hee) — 확정 일러스트. 대사가 생기면 다른 손님과 같은 기준으로 스탠딩이 뜬다
+	for b in ["psing", "hee"]:
+		ART[b] = {"neutral": "res://assets/av/vn_%s.webp" % b}
+		NOVEL_AV[b] = "res://assets/av/av_%s.png" % b
 	_build()
 	visible = false
 

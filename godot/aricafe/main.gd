@@ -181,8 +181,12 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--vntest="):
 			var outp := a.substr(9)
+			var tw := "ugeoji"
+			for b in OS.get_cmdline_user_args():
+				if b.begins_with("--vnwho="):
+					tw = b.substr(8)
 			await get_tree().process_frame
-			vn.play({"chap": "TEST", "bg": "bg_vn_morning", "lines": [["ari", "선택지 확인", "panic"], ["ugeoji", "오늘 다시 보여 주시죠.", "neutral"],
+			vn.play({"chap": "TEST", "bg": "bg_vn_morning", "lines": [["ari", "선택지 확인", "panic"], [tw, "오늘 다시 보여 주시죠.", "neutral"],
 				["choice", [{"key": "a", "label": "리스트레토 20ml로 정면 승부", "sub": "리스트레토 2잔"}, {"key": "b", "label": "스팀 온도로 승부", "sub": "마이크로폼 2잔"}]]]}, func(): pass)
 			for _i in 3:
 				await get_tree().create_timer(0.6).timeout
@@ -486,7 +490,7 @@ func _av_path(id: String) -> String:
 		if id == b:
 			return "res://assets/img/av_%s.webp" % id
 	if id in ["psing", "hee"]:
-		return "res://assets/av/av_%s.png" % id  # 임시 얼굴 — 일러스트 받으면 교체
+		return "res://assets/av/av_%s.png" % id  # 2026-12-06 확정 일러스트(프싱 A4 · Hee B4)
 	return "res://assets/av/av_%s.webp" % id
 
 # ════════════════════════════════════════════════
