@@ -169,10 +169,15 @@ func _ready() -> void:
 	else:
 		_show_title()
 
+# 🔗 2026-12-05 사장님 「고닷 링크 나말고 다른사람도 할수있게 열어둬줘」 — 공유 링크(?k=…)로 들어오면 게임만 열린다(관리자 권한 X).
+# 웹판(aricafe.html ARICA_SHARE)과 같은 방식: 저장소가 공개라 원문 키는 두지 않고 해시만 비교, 한 번 들어오면 이 브라우저에 기억(aricafe_godot_k).
+# 링크를 막으려면 GODOT_SHARE 를 비우면 된다(기억된 키도 같이 무효).
+const GODOT_SHARE := ["zzl4f6cmgg"]
+
 func _locked() -> bool:
 	if not OS.has_feature("web"):
 		return false
-	var js := "(function(){try{if(localStorage.getItem('sqadmin')==='1')return 1;var d=JSON.parse(localStorage.getItem('sgg_dc')||'null');if(d&&String(d.name||'').replace(/[\\s\\u00a0]/g,'')==='맛동산장인유미')return 1;}catch(e){}return 0;})()"
+	var js := "(function(){var S=%s;function H(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}try{var k=new URLSearchParams(location.search).get('k')||localStorage.getItem('aricafe_godot_k')||'';if(k&&S.indexOf(H(String(k)))>=0){try{localStorage.setItem('aricafe_godot_k',String(k));}catch(e){}return 1;}if(localStorage.getItem('aricafe_godot_k')){try{localStorage.removeItem('aricafe_godot_k');}catch(e){}}}catch(e){}try{if(localStorage.getItem('sqadmin')==='1')return 1;var d=JSON.parse(localStorage.getItem('sgg_dc')||'null');if(d&&String(d.name||'').replace(/[\\s\\u00a0]/g,'')==='맛동산장인유미')return 1;}catch(e){}return 0;})()" % JSON.stringify(GODOT_SHARE)
 	var ok = JavaScriptBridge.eval(js, true)
 	return int(ok) != 1
 
@@ -741,6 +746,7 @@ func _build() -> void:
 	bench.add_theme_stylebox_override("panel", _box(Color(1, 0.98, 0.94, 0.96), 28))
 	col.add_child(bench)
 	var bwrap := Control.new()
+	bwrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bench.add_child(bwrap)
 	var bcol := VBoxContainer.new()
 	bcol.add_theme_constant_override("separation", 8)
@@ -827,6 +833,7 @@ func _build() -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_pet_cat_block())
 	bwrap.add_child(cat_block)
+	bench.move_child(bwrap, -1)  # 맛장유는 조리대 버튼들 위에 — 아래 있으면 터치를 버튼이 가로챈다
 
 	fx = Control.new()
 	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1456,6 +1463,33 @@ func _next_customer(first := false) -> void:
 	_render_hud()
 
 func _process(delta: float) -> void:
+	# 내 확인용(--cattest): 맛장유를 눕히고 그 위를 실제 터치 이벤트로 두 번 눌러 비키는지 본다
+	if "--cattest" in OS.get_cmdline_user_args() and screen == "day" and D != null and D.running and not vn.is_open and not has_meta("cattest"):
+		set_meta("cattest", 1)
+		D.catNext = now() + 999.0
+		D.catBlock = null
+		rng.seed = 1
+		while true:
+			var st := rng.state
+			if rng.randf() >= 0.74:
+				rng.state = st
+				break
+		_cat_event()
+		await get_tree().create_timer(0.6).timeout
+		var c := cat_block.get_global_rect().get_center()
+		print("CATTEST shown=", cat_block.visible, " rect=", cat_block.get_global_rect())
+		var hv := get_viewport().gui_get_hovered_control()
+		for i in 2:
+			for down in [true, false]:
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.pressed = down
+				ev.position = c
+				ev.global_position = c
+				get_viewport().push_input(ev, true)
+				await get_tree().process_frame
+			await get_tree().create_timer(0.2).timeout
+		print("CATTEST after2taps visible=", cat_block.visible, " block=", D.catBlock)
 	if screen == "day" and D != null and D.running and not paused and not vn.is_open:
 		_tick(delta)
 	if screen == "boss" and SD != null and SD.playing:
