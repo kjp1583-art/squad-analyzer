@@ -195,7 +195,10 @@ func order_voice(who: String, rec: String) -> bool:
 		return false
 	var path := "res://assets/audio/order/%s_%s.ogg" % [who, rec]
 	if not ResourceLoader.exists(path):
-		return false
+		# 메뉴별 녹음이 없는 손님(hee — 피쉬보이스 1줄)은 인사 녹음으로
+		path = "res://assets/audio/order/%s_greet.mp3" % who
+		if not ResourceLoader.exists(path):
+			return false
 	vo.stream = load(path)
 	vo.play()
 	return true
