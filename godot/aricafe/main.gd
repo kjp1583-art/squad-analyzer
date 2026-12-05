@@ -87,6 +87,17 @@ var guest_panel: PanelContainer
 var guest_av: TextureRect
 var guest_name: Label
 var order_row: HBoxContainer
+var ord_wrap: PanelContainer
+const ORD_SZ := 84
+var big_ari: TextureRect
+var ari_slot: Control
+var cat_slot: Control
+var stage_box: VBoxContainer
+var col_box: VBoxContainer
+var lay := "A"
+var ari_expr := "smile"
+var cat_face := ""
+var cat_face_until := 0.0
 var cond_tag: Label
 var pat_bar: ProgressBar
 var queue_row: HBoxContainer
@@ -164,6 +175,22 @@ func _ready() -> void:
 			snd.muted = true
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build()
+	_load_lay()
+	_apply_lay()
+	# 내 확인용(--vntest=PATH): 듀우쿠키 스탠딩 + 선택지가 보이는 장면을 찍고 끝낸다
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--vntest="):
+			var outp := a.substr(9)
+			await get_tree().process_frame
+			vn.play({"chap": "TEST", "bg": "bg_vn_morning", "lines": [["ari", "선택지 확인", "panic"], ["ugeoji", "오늘 다시 보여 주시죠.", "neutral"],
+				["choice", [{"key": "a", "label": "리스트레토 20ml로 정면 승부", "sub": "리스트레토 2잔"}, {"key": "b", "label": "스팀 온도로 승부", "sub": "마이크로폼 2잔"}]]]}, func(): pass)
+			for _i in 3:
+				await get_tree().create_timer(0.6).timeout
+				vn.next()
+			await get_tree().create_timer(1.2).timeout
+			get_viewport().get_texture().get_image().save_png(outp)
+			get_tree().quit()
+			return
 	if not autoplay and _locked():
 		_show_locked()
 	else:
@@ -439,11 +466,12 @@ func _icon(kind: String) -> Control:
 			c.draw_line(o, o + Vector2(5, 2), INK, 2.5))
 	return c
 
-func _flame() -> Control:
+func _flame(k := 1.0) -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(16, 26)
+	c.custom_minimum_size = Vector2(16, 26) * k
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func():
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 		var pts := PackedVector2Array([Vector2(8, 2), Vector2(15, 16), Vector2(12, 24), Vector2(4, 24), Vector2(1, 16)])
 		c.draw_colored_polygon(pts, Color("#F07A3A"))
 		c.draw_colored_polygon(PackedVector2Array([Vector2(8, 11), Vector2(11, 19), Vector2(8, 24), Vector2(5, 19)]), Color("#FFD36B")))
@@ -453,6 +481,8 @@ func _av_path(id: String) -> String:
 	for b in ["ugeoji", "jelly", "parrot", "sinrin"]:
 		if id == b:
 			return "res://assets/img/av_%s.webp" % id
+	if id in ["psing", "hee"]:
+		return "res://assets/av/av_%s.png" % id  # 임시 얼굴 — 일러스트 받으면 교체
 	return "res://assets/av/av_%s.webp" % id
 
 # ════════════════════════════════════════════════
@@ -662,10 +692,23 @@ func _build() -> void:
 	guest_name = _lbl("", 19, SUB, false)
 	guest_name.clip_text = true
 	gr.add_child(guest_name)
+	# 레시피 재료 줄은 손님 칸이 아니라 큰 띠(ord_wrap)로 따로 — 위치는 배치 시안(A·B)이 정한다
+	ord_wrap = PanelContainer.new()
+	var ows := _box(Color(1, 0.98, 0.94, 0.94), 22, Color.WHITE, 4)
+	ows.content_margin_left = 10
+	ows.content_margin_right = 10
+	ows.content_margin_top = 8
+	ows.content_margin_bottom = 8
+	ows.shadow_color = Color(0, 0, 0, 0.18)
+	ows.shadow_size = 8
+	ord_wrap.add_theme_stylebox_override("panel", ows)
+	ord_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ord_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	order_row = HBoxContainer.new()
-	order_row.add_theme_constant_override("separation", 6)
-	order_row.custom_minimum_size = Vector2(0, 60)
-	gr.add_child(order_row)
+	order_row.add_theme_constant_override("separation", 8)
+	order_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	order_row.custom_minimum_size = Vector2(0, ORD_SZ + 8)
+	ord_wrap.add_child(order_row)
 	cond_tag = _lbl("", 19, Color.WHITE)
 	var ct := PanelContainer.new()
 	var cts := _box(ACC, 12)
@@ -709,7 +752,40 @@ func _build() -> void:
 	mframe.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	mframe.clip_contents = true
 	mframe.add_child(machine)
-	stage.add_child(mframe)
+	# 추출기 양옆: 아리(왼쪽) · 맛장유(오른쪽) 일러스트가 상황마다 호들갑
+	var mrow := HBoxContainer.new()
+	mrow.add_theme_constant_override("separation", 0)
+	stage.add_child(mrow)
+	ari_slot = Control.new()
+	ari_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ari_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mrow.add_child(ari_slot)
+	mrow.add_child(mframe)
+	cat_slot = Control.new()
+	cat_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cat_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mrow.add_child(cat_slot)
+	big_ari = TextureRect.new()
+	big_ari.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	big_ari.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	big_ari.mouse_filter = Control.MOUSE_FILTER_STOP
+	big_ari.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_ari_tapped())
+	ari_slot.add_child(big_ari)
+	ari_wrap.remove_child(cat_btn)
+	cat_btn.texture_normal = tex("res://assets/img/vn_cat.webp")
+	cat_slot.add_child(cat_btn)
+	ari_col.remove_child(ari_bubble)
+	ari_slot.add_child(ari_bubble)
+	ari_bubble.custom_minimum_size = Vector2(200, 0)
+	ari_bubble.z_index = 5
+	ari_col.visible = false
+	top.custom_minimum_size = Vector2(0, 0)
+	ari_slot.resized.connect(_place_chars)
+	cat_slot.resized.connect(_place_chars)
+	stage_box = stage
+	col_box = col
 	cup_view = CupView.new()
 	cup_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cup_view.custom_minimum_size = Vector2(0, 220)
@@ -1038,6 +1114,18 @@ func _show_title() -> void:
 		nw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		nw.pressed.connect(_new_game)
 		v.add_child(nw)
+	# 배치 시안 고르기(임시) — 사장님이 고르면 지운다
+	var lrow := HBoxContainer.new()
+	lrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	lrow.add_theme_constant_override("separation", 10)
+	for L in ["A", "B"]:
+		var lb := _btn("배치 " + L, 24, ACC if lay == L else Color(1, 1, 1, 0.9), Color.WHITE if lay == L else INK)
+		lb.custom_minimum_size = Vector2(150, 60)
+		lb.pressed.connect(func():
+			_set_lay(L)
+			_show_title())
+		lrow.add_child(lb)
+	v.add_child(lrow)
 	var pad := Control.new()
 	pad.custom_minimum_size = Vector2(0, 50)
 	v.add_child(pad)
@@ -1571,6 +1659,9 @@ func _process(delta: float) -> void:
 	if ari_reset_at > 0 and now() > ari_reset_at:
 		ari_reset_at = 0
 		ari_img.texture = tex("res://assets/img/av_ari.webp")
+		if big_ari != null:
+			ari_expr = "smile"
+			big_ari.texture = _ari_art("smile")
 	if say_hide_at > 0 and now() > say_hide_at:
 		say_hide_at = 0
 		create_tween().tween_property(ari_bubble, "modulate:a", 0.0, 0.25)
@@ -1578,6 +1669,9 @@ func _process(delta: float) -> void:
 		toast_hide_at = 0
 		create_tween().tween_property(toast_box, "modulate:a", 0.0, 0.25)
 	cat_btn.modulate = Color(1, 1, 1, 0.45) if now() < cat_cool_until else Color.WHITE
+	cat_btn.visible = D == null or D.catBlock == null
+	if cat_face != "" and now() > cat_face_until:
+		_cat_face("")
 	tint.color = Color(1, 0.8, 0.4, 0.22 + 0.06 * sin(now() * 8)) if fever_on() else Color(1, 0.97, 0.92, 0.18)
 	if S != null and screen == "day":
 		fever_bar.value = clampf((float(S.feverUntil) - now()) / float(G.BAL.feverSec) * 100000.0 / 1000.0, 0, 100) if fever_on() else 0.0
@@ -2940,13 +3034,13 @@ func _render_guest() -> void:
 		sb.content_margin_bottom = 4
 		p.add_theme_stylebox_override("panel", sb)
 		if hidden and not got:
-			var q := _lbl("?", 30, SUB)
-			q.custom_minimum_size = Vector2(48, 48)
+			var q := _lbl("?", 44, SUB)
+			q.custom_minimum_size = Vector2(ORD_SZ, ORD_SZ)
 			q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			p.add_child(q)
 		else:
-			p.add_child(_img("res://assets/img/ic_%s.webp" % G.ING[id].ic, 48, 48))
+			p.add_child(_img("res://assets/img/ic_%s.webp" % G.ING[id].ic, ORD_SZ, ORD_SZ))
 		order_row.add_child(p)
 	# 🔥 이 메뉴의 정답 불 세기 — 불꽃 개수(주문표처럼 기억 시간이 지나면 가려진다)
 	if int(cur.heatNeed) > 0:
@@ -2959,7 +3053,7 @@ func _render_guest() -> void:
 		hp.add_theme_stylebox_override("panel", hsb)
 		if hidden and int(cur.heatUsed) == 0:
 			var hq := _lbl("?", 30, SUB)
-			hq.custom_minimum_size = Vector2(48, 48)
+			hq.custom_minimum_size = Vector2(ORD_SZ, ORD_SZ)
 			hq.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			hq.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			hp.add_child(hq)
@@ -2967,9 +3061,9 @@ func _render_guest() -> void:
 			var fr := HBoxContainer.new()
 			fr.alignment = BoxContainer.ALIGNMENT_CENTER
 			fr.add_theme_constant_override("separation", 1)
-			fr.custom_minimum_size = Vector2(48, 48)
+			fr.custom_minimum_size = Vector2(ORD_SZ, ORD_SZ)
 			for _k in int(cur.heatNeed):
-				var fl := _flame()
+				var fl := _flame(2.0)
 				fl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				fr.add_child(fl)
 			hp.add_child(fr)
@@ -3148,6 +3242,16 @@ func _ari(expr: String, line := "") -> void:
 	var path := "res://assets/img/av_ari.webp" if expr == "smile" else "res://assets/img/av_ari_%s.webp" % expr
 	ari_img.texture = tex(path)
 	ari_reset_at = now() + 2.2 if expr in ["panic", "sad"] else (now() + 1.6 if expr != "smile" else 0.0)
+	if big_ari != null:
+		ari_expr = expr
+		big_ari.texture = _ari_art(expr)
+		_char_react(big_ari, "ari", {"laugh": "jump", "panic": "shake", "sad": "droop"}.get(expr, "bob"))
+		# 맛장유도 같이 호들갑
+		if expr == "laugh":
+			_cat_face("cheer")
+			_char_react(cat_btn, "cat", "hop")
+		elif expr == "panic" and (D == null or D.catBlock == null):
+			_char_react(cat_btn, "cat", "shake")
 	if line != "":
 		ari_say.text = line
 		ari_bubble.modulate.a = 1.0
@@ -3386,3 +3490,115 @@ func _place_receipt() -> void:
 	var x: float = cup_view.size.x - receipt.size.x - 8
 	var y: float = cup_view.size.y - receipt.size.y - 8
 	receipt.position = Vector2(x, maxf(-150.0, y))
+
+# ── 배치 시안 (A·B) — 2026-12-05 사장님 「레시피 재료가 너무 작다 · 아리랑 맛장유가 추출기 옆에서 호들갑」 ──
+# A: 레시피 띠 = 추출기와 컵 사이 · 아리/맛장유 = 추출기 양옆(상반신)
+# B: 레시피 띠 = 조리대 바로 위 · 아리/맛장유 = 더 크게, 컵 옆까지 내려옴
+const LAY_PATH := "user://aricafe_lay.txt"
+
+func _load_lay() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lay="):
+			lay = a.substr(6)
+			return
+	if FileAccess.file_exists(LAY_PATH):
+		var s := FileAccess.open(LAY_PATH, FileAccess.READ).get_as_text().strip_edges()
+		if s in ["A", "B"]:
+			lay = s
+
+func _set_lay(v: String) -> void:
+	lay = v
+	var f := FileAccess.open(LAY_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(v)
+	_apply_lay()
+
+func _apply_lay() -> void:
+	if ord_wrap.get_parent() != null:
+		ord_wrap.get_parent().remove_child(ord_wrap)
+	if lay == "B":
+		col_box.add_child(ord_wrap)
+		col_box.move_child(ord_wrap, stage_box.get_index() + 1)
+	else:
+		stage_box.add_child(ord_wrap)
+		stage_box.move_child(ord_wrap, 1)
+	_place_chars()
+
+func _ari_art(expr: String) -> Texture2D:
+	var p := "res://assets/img/vn_ari.webp" if expr == "smile" else "res://assets/img/vn_ari_%s.webp" % expr
+	if lay == "B":
+		return tex(p)
+	var key := p + "#top"
+	if not tex_cache.has(key):
+		var at := AtlasTexture.new()
+		at.atlas = tex(p)
+		at.region = Rect2(40, 0, 560, 640)
+		tex_cache[key] = at
+	return tex_cache[key]
+
+func _place_chars() -> void:
+	if big_ari == null or ari_slot.size.x <= 0:
+		return
+	big_ari.texture = _ari_art(ari_expr)
+	var aw := ari_slot.size.x
+	var ah := ari_slot.size.y
+	if lay == "B":
+		big_ari.size = Vector2(aw + 40, (aw + 40) * 1.5)
+		big_ari.position = Vector2(-26, ah - big_ari.size.y * 0.55)
+		cat_btn.size = Vector2(cat_slot.size.x + 10, cat_slot.size.x + 10)
+		cat_btn.position = Vector2(0, ah * 0.35)
+	else:
+		big_ari.size = Vector2(aw, minf(ah + 30, aw * 1.15))
+		big_ari.position = Vector2(-6, ah - big_ari.size.y + 30)
+		cat_btn.size = Vector2(cat_slot.size.x * 0.95, cat_slot.size.x * 0.95)
+		cat_btn.position = Vector2(4, ah - cat_btn.size.y + 26)
+	big_ari.pivot_offset = Vector2(big_ari.size.x * 0.5, big_ari.size.y)
+	cat_btn.pivot_offset = Vector2(cat_btn.size.x * 0.5, cat_btn.size.y)
+	char_base = {"ari": big_ari.position, "cat": cat_btn.position}
+	ari_bubble.position = Vector2(big_ari.position.x + 10, big_ari.position.y - 40)
+
+# 호들갑 — kind: hop(깡총) · jump(크게 두 번) · shake(부들부들) · droop(축) · bob(살짝)
+var char_base := {}
+var char_tw := {}
+func _char_react(n: Control, key: String, kind: String) -> void:
+	if not char_base.has(key):
+		return
+	if char_tw.has(key) and char_tw[key] != null:
+		(char_tw[key] as Tween).kill()
+	var base: Vector2 = char_base[key]
+	n.position = base
+	n.rotation = 0.0
+	n.scale = Vector2.ONE
+	var tw := n.create_tween()
+	char_tw[key] = tw
+	match kind:
+		"jump":
+			for i in 2:
+				tw.tween_property(n, "position:y", base.y - 46, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				tw.parallel().tween_property(n, "scale", Vector2(0.94, 1.08), 0.14)
+				tw.tween_property(n, "position:y", base.y, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				tw.parallel().tween_property(n, "scale", Vector2(1.08, 0.92), 0.14)
+			tw.tween_property(n, "scale", Vector2.ONE, 0.12)
+		"hop":
+			tw.tween_property(n, "position:y", base.y - 26, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(n, "position:y", base.y, 0.14).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		"shake":
+			tw.tween_property(n, "scale", Vector2(1.1, 1.1), 0.06)
+			for i in 6:
+				tw.tween_property(n, "rotation", 0.09 if i % 2 == 0 else -0.09, 0.05)
+			tw.tween_property(n, "rotation", 0.0, 0.05)
+			tw.parallel().tween_property(n, "scale", Vector2.ONE, 0.12)
+		"droop":
+			tw.tween_property(n, "scale", Vector2(1.04, 0.9), 0.25)
+			tw.parallel().tween_property(n, "position:y", base.y + 10, 0.25)
+			tw.tween_interval(0.6)
+			tw.tween_property(n, "scale", Vector2.ONE, 0.3)
+			tw.parallel().tween_property(n, "position:y", base.y, 0.3)
+		_:
+			tw.tween_property(n, "position:y", base.y - 10, 0.1)
+			tw.tween_property(n, "position:y", base.y, 0.12)
+
+func _cat_face(f: String, sec := 1.6) -> void:
+	cat_face = f
+	cat_face_until = now() + sec
+	cat_btn.texture_normal = tex("res://assets/img/vn_cat%s.webp" % ("" if f == "" else "_" + f))

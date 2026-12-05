@@ -65,6 +65,9 @@ func setup(m, who: Array) -> void:
 		ART[b] = {"neutral": ari_dir + "vn_%s.webp" % b}
 	for id in ["ugeoji", "jelly", "parrot", "sinrin", "yumi", "seungwoo", "myeongtae", "ttokku", "hallabong", "ongaeng", "yeri", "gaeul", "hungry", "usjeul"]:
 		NOVEL_AV[id] = "res://assets/novel/av_%s.webp" % id
+	# 이름표 얼굴도 스탠딩과 같은 새 그림으로(예전 생존게임 그림 X)
+	for b in ["ugeoji", "jelly", "parrot", "sinrin"]:
+		NOVEL_AV[b] = ari_dir + "av_%s.webp" % b
 	_build()
 	visible = false
 
@@ -181,6 +184,7 @@ func _build() -> void:
 	choice_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	choice_box.add_theme_constant_override("separation", 16)
 	choice_box.visible = false
+	choice_box.z_index = 10  # 말하는 캐릭터(z 1)보다 위 — 선택지가 일러스트에 가려지던 문제
 	add_child(choice_box)
 
 	log_panel = PanelContainer.new()
@@ -386,9 +390,21 @@ func _show(side: String, who: String, expr: String) -> void:
 	if not im.visible:
 		im.visible = true
 		s.enter = 1.0
-	im.texture = main.tex(p)
+	im.texture = _crop_tex(p) if not (who in ["ari", "cat"]) else main.tex(p)
 	s.key = who
 	s.expr = expr
+
+# 아리처럼 허벅지에서 잘리는 구도 — 전신 스탠딩의 위쪽 60%만 쓴다
+var crop_cache := {}
+func _crop_tex(p: String) -> Texture2D:
+	if crop_cache.has(p):
+		return crop_cache[p]
+	var t: Texture2D = main.tex(p)
+	var at := AtlasTexture.new()
+	at.atlas = t
+	at.region = Rect2(0, 0, t.get_width(), t.get_height() * 0.6)
+	crop_cache[p] = at
+	return at
 
 func _focus(side: String) -> void:
 	for k in slot:

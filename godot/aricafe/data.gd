@@ -20,6 +20,9 @@ static func load_all() -> Dictionary:
 		for e in G.EVT_STORY:
 			ev[e.id] = e
 		G.EVT_BY_ID = ev
+		# 2026-12-05 사장님 「신규캐릭터 프싱, hee 추가 — 역할은 뭐든」 → 단골 손님으로
+		G.WHO.append({"id": "psing", "n": "프싱", "lines": ["오늘 추천 메뉴 뭐예요?", "아 여기 분위기 좋다."]})
+		G.WHO.append({"id": "hee", "n": "hee", "lines": ["안녕하세요~ 저 또 왔어요.", "천천히 해 주셔도 돼요!"]})
 	return G
 
 # 손님 조건 — 화면에는 짧은 꼬리표만
