@@ -858,6 +858,21 @@ window.SGG_DC_BOOT=(function(){
   .brjpop-btn{font-size:var(--fs-sm);font-weight:700;padding:9px 14px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--txt);cursor:pointer;text-decoration:none}
   .brjpop-btn.ghost{color:var(--sub);margin-right:auto} .brjpop-btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
   .brjpop-btn:hover{filter:brightness(1.1)}
+  /* 💝 [2026-12-05 사장님 지시] 주 1회 후원 팝업 — 맛장유 포만감 게이지(시안 C) */
+  .dnp-box{position:relative;width:min(440px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 20px 12px;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:brjpop-in .28s cubic-bezier(.2,1.2,.4,1)}
+  @media (prefers-reduced-motion:reduce){.dnp-box{animation:none}}
+  .dnp-hd{display:flex;align-items:center;gap:12px}
+  .dnp-av{width:56px;height:56px;border-radius:50%;background:#26141c;border:2px solid #6b3049;display:flex;align-items:center;justify-content:center;font-size:30px;flex:none}
+  .dnp-nm{font-weight:800;font-size:17px}
+  .dnp-st{font-size:13px;color:#ff8a8a}
+  .dnp-gl{margin:16px 0 4px;display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
+  .dnp-bar{height:14px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);overflow:hidden}
+  .dnp-bar i{display:block;height:100%;width:12%;background:linear-gradient(90deg,#e84057,#ff8a8a)}
+  .dnp-ul{list-style:none;padding:0;margin:14px 0 16px;font-size:14px;color:var(--sub)}
+  .dnp-ul li{padding:4px 0} .dnp-ul b{color:var(--txt)}
+  .dnp-go{display:block;width:100%;padding:13px;border:0;border-radius:11px;background:var(--gold);color:#151515;font-weight:800;font-size:16px;cursor:pointer}
+  .dnp-go:hover{filter:brightness(1.08)}
+  .dnp-x{display:block;margin:6px 0 0 auto;background:none;border:0;color:var(--mut);font-size:13px;padding:6px 8px;cursor:pointer}
   .adrail{display:none;position:fixed;top:84px;width:160px;z-index:5}
   .adrail.left{left:calc(50% - 716px)}
   .adrail.right{left:calc(50% + 556px)}
@@ -3056,6 +3071,21 @@ window.SGG_DC_BOOT=(function(){
 </head>
 <body>
 <div class="loadbar" id="loadbar"></div>
+<div id="donPop" class="brjpop" hidden role="dialog" aria-modal="true" aria-label="후원 안내">
+  <div class="brjpop-bd"></div>
+  <div class="dnp-box">
+    <div class="dnp-hd"><div class="dnp-av">🥺</div><div><div class="dnp-nm">맛장유</div><div class="dnp-st">상태: 굶주림</div></div></div>
+    <div class="dnp-gl"><span>포만감</span><span>12%</span></div>
+    <div class="dnp-bar"><i></i></div>
+    <ul class="dnp-ul">
+      <li>🖥 <b>SQUAD.GG · 스쿼드해체분석기</b> 운영</li>
+      <li>💸 매월 <b>약 10만원</b> · 전액 사비</li>
+      <li>🍚 클랜원 후원 = 맛장유 밥</li>
+    </ul>
+    <button class="dnp-go" onclick="donPopClose(true)">🍚 밥 주기 (후원하기)</button>
+    <button class="dnp-x" onclick="donPopClose(false)">닫기</button>
+  </div>
+</div>
 <div id="novelPop" class="brjpop" hidden role="dialog" aria-modal="true" aria-label="스콰드 생존게임 안내">
   <div class="brjpop-bd"></div>
   <div class="brjpop-box">
@@ -15999,6 +16029,25 @@ function renderGame(gid){
 function togglePanel(){$("#panel").classList.toggle("hidden");}
 function togglePrivacy(){$("#privacy").classList.toggle("hidden");}
 
+/* 💝 [2026-12-05 사장님 지시] 주 1회 후원 팝업(시안 C) — 마지막으로 띄운 때부터 7일이 지나야 다시 뜬다(닫든 안 닫든).
+   뜬 방문엔 스콰드 생존게임 팝업을 겹쳐 띄우지 않는다. [후원하기] → ♥ 후원 탭(계좌 페이지). */
+const DON_POP_KEY="donPopLastShown";
+function donPopShow(){
+  if(WELCOME_FIRST_VISIT) return false;
+  if(/^#(news|brj|ideal|donate|p\/|g\/|c\/)/.test(location.hash||"")) return false;
+  try{ const t=parseInt(localStorage.getItem(DON_POP_KEY)||"0",10); if(t&&Date.now()-t<7*86400*1000) return false; }catch(e){ return false; }
+  const el=document.getElementById("donPop"); if(!el) return false;
+  try{ sessionStorage.setItem("novelPopSeen","1"); }catch(e){}
+  // 내전 데이터가 뜬 뒤에 띄운다 — 그 전엔 ♥ 후원 탭이 '불러오는 중'에 막히고, 로딩 끝의 홈 이동이 후원 탭을 덮는다
+  let n=0; (function wait(){ if(!GAMES.size){ if(++n<60) setTimeout(wait,500); return; }
+    if(location.hash&&/^#(news|brj|ideal|donate|p\/|g\/|c\/)/.test(location.hash)) return;
+    el.hidden=false; try{ localStorage.setItem(DON_POP_KEY,String(Date.now())); }catch(e){} })();
+  return true;
+}
+function donPopClose(go_){
+  const el=document.getElementById("donPop"); if(el) el.hidden=true;
+  if(go_){ try{ go('donate'); window.scrollTo(0,0); }catch(e){ location.hash="#donate"; } }
+}
 /* 🍗 [2026-09-12 사장님 지시] 브장신 키우기 홍보 팝업 — 첫 진입 시 1회, '일주일간 보지 않기'는 로컬 저장 */
 const BRJ_POP_KEY="brjPromoHideUntil";
 const WELCOME_FIRST_VISIT=(()=>{ try{ return localStorage.getItem("sgg_welcome_off")!=="1"; }catch(e){ return false; } })();   // 이 방문에 안내 카드가 보이는가(페이지를 연 순간 기준)
@@ -16044,7 +16093,9 @@ function renderAds(){
   const nov = `<a class="brjad" href="novel.html" title="스콰드 생존게임 — 클랜 이야기 비주얼 노벨"><img src="img/novel_promo_tall.webp?v=3" width="320" height="1200" alt="스콰드 생존게임 — 5점에 팔린 신입, 첫 멸망전이 시작된다"></a>`;   // 📖 [2026-10-02 사장님 지시]
   // 🗑 [2026-11-27 사장님 「브장신이 더 이상 bhc 합정점에서 근무하지 않는다 — 웹에 있는 광고배너 빼줘」] 좌측 레일의 BHC 합정점 배너를 뺐다.
   //    남은 배너를 한 칸씩 당겨 붙여 빈 슬롯 없이 정리 — 좌측 스콰드 생존게임, 우측 브장신 키우기 웹 사냥터 + 남은 클랜원 가게(성수동 아카보시).
-  const elL=$("#adL"); if(elL) elL.innerHTML = nov;  // 좌측: 스콰드 생존게임 (흐접새우 서바이벌은 상단 링크로)
+  // ☕ [2026-12-06 사장님 「스콰드생존게임 배너 자리에 아리카페 배너」] 좌측 레일 = 아리카페. 모두에게 보인다.
+  const ari = `<a class="brjad" href="aricafe_godot/" title="두근두근! 아리의 카페 챌린지 — 웹 미니게임 바로 하기"><img src="img/aricafe_promo_tall.webp?v=1" width="320" height="1200" alt="두근두근! 아리의 카페 챌린지 — 카페 타이쿤 · 비주얼 노벨"></a>`;
+  const elL=$("#adL"); if(elL) elL.innerHTML = ari;  // 좌측: 아리카페 (2026-12-06 사장님 「다른 사람한테도 노출」 — 모두에게)
   const elR=$("#adR"); if(elR) elR.innerHTML = brjHunt + (STORES.length ? railStoreHtml(STORES[0]) : "");  // 우측: 브장신 키우기 웹 사냥터 + 클랜원 가게
   const f=$("#adFooter");
   if(f)f.innerHTML=COUPANG.banners.map(bannerHtml).join("")
@@ -16958,7 +17009,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612042300";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612060325";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
@@ -17006,7 +17057,7 @@ function _idleRun(fn,timeout){
   }
   dcLoad();                          // 저장된 디스코드 세션 복원
   $("#srcUrl").value=DEFAULT_SHEET;
-  setTimeout(()=>{ novelPopShow(); },900);   // 🗑 [2026-11-22] 옛 브장신 홍보 팝업(brjPopShow)은 더 띄우지 않는다   // 🍗 홍보 팝업(데이터 로드 뒤 살짝 늦게)
+  setTimeout(()=>{ if(!donPopShow()) novelPopShow(); },900);   // 🗑 [2026-11-22] 옛 브장신 홍보 팝업(brjPopShow)은 더 띄우지 않는다   // 🍗 홍보 팝업(데이터 로드 뒤 살짝 늦게)
   renderCatbar();
   renderLoading();
   if(NEWS_BOOT_HASH){ try{ go('news',NEWS_BOOT_HASH.arg); }catch(e){} }   // 📰 #news 딥링크는 '지면 불러오는 중' 스켈레톤부터(홈을 거치지 않는다)

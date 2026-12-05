@@ -27,7 +27,7 @@ async def mk(br, name):
 async def phase(pg): return (await pg.inner_text('#phName')) if await pg.locator('#room').is_visible() else ''
 
 async def main():
-    srv = subprocess.Popen(['/usr/bin/python3', SERVER, '--bot', BOT, '--port', str(PORT), '--web', ROOT], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    srv = subprocess.Popen([sys.executable, SERVER, '--bot', BOT, '--port', str(PORT), '--web', ROOT], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
         for _ in range(50):
             try: post('/__lg/reset'); break
@@ -79,7 +79,18 @@ async def main():
                 elif st == 'discuss':
                     if not chatted:
                         chatted = True; await pgs[NAMES[2]].fill('#chatIn', '라이어 같은 사람이 있어요'); await pgs[NAMES[2]].click('#chatBtn'); await pgs[NAMES[2]].wait_for_timeout(1500); acted = True
-                    post('/__lg/clock', {'add': 31}); post('/__lg/tick'); acted = True
+                    # 회의 건너뛰기: 버튼으로 과반(5명 중 3명) 동의 → 바로 투표
+                    for n in NAMES[:3]:
+                        if await pgs[n].locator('[data-a=endskip]').count() and not await pgs[n].locator('#phAct .gold').count():
+                            await pgs[n].click('[data-a=endskip]'); acted = True; await pgs[n].wait_for_timeout(250)
+                    if not acted: post('/__lg/clock', {'add': 31}); post('/__lg/tick')
+                    await asyncio.sleep(.6)
+                elif st == 'ask':
+                    for n in NAMES:      # 한 바퀴 더? — 이 시험은 모두 「바로 회의로」를 눌러 지나간다
+                        if await pgs[n].locator('[data-a=askgo][aria-pressed=false]').count():
+                            await pgs[n].click('[data-a=askgo]'); acted = True; await pgs[n].wait_for_timeout(200)
+                    if not acted: post('/__lg/clock', {"add": 16}); post('/__lg/tick'); acted = True
+                    await asyncio.sleep(.4)
                 elif st in ('vote', 'revote'):
                     for n in NAMES:
                         targ = liar if ('u_' + n) != liar else 'u_' + NAMES[0 if n != NAMES[0] else 1]
@@ -97,7 +108,7 @@ async def main():
                     if stuck % 4 == 0: post('/__lg/clock', {'add': 31}); post('/__lg/tick')
                 await asyncio.sleep(.5)
             check('판이 결과 단계까지 끝난다', peek()['rooms'][code]['state'] == 'result', peek()['rooms'][code]['state'])
-            check('단계가 순서대로 거쳐졌다(역할 공개·설명·토론·투표)', {'reveal', 'hints', 'discuss', 'vote'} <= seen_states, seen_states)
+            check('단계가 순서대로 거쳐졌다(역할 공개·설명·한 바퀴 더?·토론·투표)', {'reveal', 'hints', 'ask', 'discuss', 'vote'} <= seen_states, seen_states)
             check('진행 내내 라이어 화면에 제시어가 한 번도 없었다', not word_seen_by_liar)
             await asyncio.sleep(2)
             for n in NAMES:
