@@ -542,7 +542,7 @@ class T_UiWiring(unittest.TestCase):
             self.assertIn("if ph is not None", src, f"{name}: 캐시 허트면 바로 반환")
         for name in ("_card_bg", "_team_band"):
             src = ast.unparse(_func(name))
-            self.assertIn("after(60", src, f"{name}: 크기 변경 디바운스")
+            self.assertIn("after(_resize_wait_ms(60)", src, f"{name}: 크기 변경 디바운스(드래그 중엔 끝날 때까지)")
 
 
 if __name__ == "__main__":

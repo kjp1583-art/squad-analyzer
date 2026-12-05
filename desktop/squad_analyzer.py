@@ -444,6 +444,7 @@ CARD_POWER_MAX = 60.0
 
 # 🖥 [v82.17] 창 크기 프리셋(설정에서 선택, config.json `win_preset` 저장). auto=화면 맞춤(기존 동작), max=최대화.
 WIN_PRESETS = {"compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 1150)}
+WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 이보다 작게 줄이면 글자가 겹치고 잘린다
 WIN_PRESET_CHOICES = [("auto", "자동 (화면 맞춤)"), ("compact", "컴팩트 1280×950"), ("standard", "표준 1420×1045"),
                       ("wide", "와이드 1560×1150"), ("max", "최대화 (전체 화면)")]
 # 📰 [2026-11-27] 헤더 슬림화(136→116)에 맞춘 스폰서 배너 크기 — 헤더 높이 - 8(위아래 pady 4씩).
@@ -8829,6 +8830,19 @@ def _compute_pos_champ_lists(p_matches):
 _UI_FONTS = {}          # (family, 기준크기, weight) -> tkfont.Font
 _UI_SCALE = [1.0]
 UI_BASE_W, UI_BASE_H = 1560, 1045    # 이 크기일 때 배율 1.0 ('표준' 프리셋 기준)
+UI_SCALE_STEP = 0.05                 # 글자 배율 단위(이보다 작은 변화는 무시)
+# 📐 [2026-12-05] 마지막으로 창 크기가 바뀐 시각 — 드래그 중엔 카드 그림·글자 배율 같은 무거운 일을 미룬다.
+_RESIZE_AT = [0.0]
+UI_RESIZE_SETTLE = 0.25              # 크기 변화가 이만큼(초) 멈춰야 '드래그 끝'으로 본다
+
+def _resize_busy():
+    """창 크기를 바꾸는 중인가(마지막 크기 변화 후 UI_RESIZE_SETTLE 초가 안 지났나)."""
+    return (time.time() - _RESIZE_AT[0]) < UI_RESIZE_SETTLE
+
+def _resize_wait_ms(base_ms):
+    """무거운 다시 그리기를 미룰 시간(ms) — 드래그 중이면 끝날 때까지, 아니면 base_ms."""
+    left = UI_RESIZE_SETTLE - (time.time() - _RESIZE_AT[0])
+    return max(int(base_ms), int(left * 1000) + 20) if left > 0 else int(base_ms)
 
 def UF(size, weight="normal", family="Malgun Gothic"):
     """이름 있는 폰트를 돌려준다(같은 조합은 재사용). 배율이 바뀌면 여기 등록된 폰트가 전부 따라간다."""
@@ -8847,7 +8861,10 @@ def ui_scale_apply(scale):
     #  아래로 0.55 까지 열어 둔다 — 사장님이 창을 아주 작게 쓰실 때 글자가 안 줄면 서로 겹친다.
     #  위로는 1.30 까지만 — 큰 화면에서 무한정 커지면 정작 정보가 덜 들어간다.
     scale = max(0.55, min(1.30, float(scale)))
-    if abs(scale - _UI_SCALE[0]) < 0.02: return
+    # 📐 [2026-12-05 '창을 키웠다 줄였다 하면 렉'] 배율을 0.05 단위로 끊는다 — 예전엔 2%만 달라도 앱 전체 폰트를
+    #    다시 잡아(= 창 전체 재배치 + 카드 그림 재생성) 드래그 한 번에 수십 번 무거운 작업이 돌았다.
+    scale = round(round(scale / UI_SCALE_STEP) * UI_SCALE_STEP, 2)
+    if abs(scale - _UI_SCALE[0]) < 0.005: return
     _UI_SCALE[0] = scale
     for (fam, base, wt), f in list(_UI_FONTS.items()):
         try: f.configure(size=max(6, int(round(base * scale))))
@@ -14538,6 +14555,11 @@ def create_graphic_ui():
         root.geometry(f"{app_w}x{app_h}")
         if _preset == "max" or screen_h <= 1080: root.state('zoomed')
 
+    # 📐 [2026-12-05 사장님 제보 '해상도를 조절하면 텍스트가 잘린다'] 최소 창 크기 — 이보다 작으면
+    #    메뉴·슬롯 글자를 어떻게 줄여도 서로 겹치거나 잘린다. (작은 화면에선 화면의 90% 까지만 요구)
+    try: root.minsize(min(WIN_MIN_W, int(screen_w * 0.9)), min(WIN_MIN_H, int(screen_h * 0.9)))
+    except Exception: pass
+
     BG_MAIN = theme.BG
     root.configure(bg=BG_MAIN)
     # 🎨 [디자인 리뉴얼] ttk 위젯(콤보·스크롤바·체크·탭·트리)을 다크 토큰으로 통일 —
@@ -14749,6 +14771,7 @@ def create_graphic_ui():
             def _draw():
                 try:
                     parent._card_job = None
+                    if _resize_busy(): return _defer()     # 드래그 중이면 끝난 뒤 한 번만 그린다
                     w, h = parent.winfo_width(), parent.winfo_height()
                     if w < 8 or h < 8: return
                     if (w, h) == parent._card_state: return
@@ -14763,7 +14786,7 @@ def create_graphic_ui():
                     if getattr(parent, "_card_job", None) is not None:
                         parent.after_cancel(parent._card_job)
                 except Exception: pass
-                try: parent._card_job = parent.after(60, _draw)
+                try: parent._card_job = parent.after(_resize_wait_ms(60), _draw)
                 except Exception: pass
 
             parent.bind("<Configure>", _defer, add="+")
@@ -14855,6 +14878,7 @@ def create_graphic_ui():
             def _draw():
                 try:
                     parent._band_job = None
+                    if _resize_busy(): return _defer()
                     w, h = parent.winfo_width(), parent.winfo_height()
                     if w < 8 or h < 4 or parent._band_state == (w, h): return
                     key = (str(team), w, h, bg)
@@ -14872,7 +14896,7 @@ def create_graphic_ui():
                     if getattr(parent, "_band_job", None) is not None:
                         parent.after_cancel(parent._band_job)
                 except Exception: pass
-                try: parent._band_job = parent.after(60, _draw)
+                try: parent._band_job = parent.after(_resize_wait_ms(60), _draw)
                 except Exception: pass
 
             parent.bind("<Configure>", _defer, add="+")
@@ -15004,6 +15028,14 @@ def create_graphic_ui():
 
     nav_bar = tk.Frame(nav_wrap, bg=theme.BG_BAR)
     nav_bar.pack(anchor="w")
+    # 📐 [2026-12-05 사장님 제보 '창 크기를 바꾸면 메뉴 글자가 잘리고 겹친다'] 메뉴는 줄(row) 두 개에 담는다.
+    #    평소엔 1줄(nav_row1)만 쓰고, 여백·글자를 다 줄여도 안 들어갈 때만 뒤쪽 버튼을 2줄(nav_row2)로 내린다
+    #    — 넘친 버튼이 옆 버튼을 덮던 문제(포지션별 알약이 AUC.GG 를 덮음)를 없앤다.
+    #    ⚠️ 줄 프레임을 버튼보다 먼저 만들어야 한다(Tk 는 나중에 만든 형제가 위에 그려진다 — 버튼이 줄 뒤로 숨지 않게).
+    nav_row1 = tk.Frame(nav_bar, bg=theme.BG_BAR)
+    nav_row1.pack(side="top", anchor="w")
+    nav_row2 = tk.Frame(nav_bar, bg=theme.BG_BAR)   # 필요할 때만 pack
+    _NAV_BTNS = []                                   # 메뉴 순서 그대로(_nav_fit 이 다시 배치할 때 쓴다)
 
     class _TextNavBtn:
         """lol.ps 스타일 텍스트 메뉴 버튼 — 아이콘 없는 한 줄, 활성은 하단 2px 밑줄.
@@ -15022,19 +15054,25 @@ def create_graphic_ui():
                 # 🕹 토글 알약: 테두리 있는 배지형 버튼 + 켜짐/꺼짐 채움색 (일반 메뉴와 확실히 구분)
                 self.f = tk.Frame(nav_bar, bg=theme.BG_RAISED, cursor="hand2", bd=0,
                                   highlightthickness=1, highlightbackground=theme.LINE_STRONG)
-                self.f.pack(side="left", padx=(8, 2), pady=1)
+                self._pk = dict(side="left", padx=(8, 2), pady=1)
                 self.tx = tk.Label(self.f, text=TOGGLE_GLYPH + " " + self.label, bg=theme.BG_RAISED,
                                    fg=theme.TEXT_SUB, font=UF(11, "bold"), padx=8, pady=2, cursor="hand2")
+                self.tx._nav_pad0 = 8
+                self.tx._nav_fonts = (UF(11, "bold"), UF(10, "bold"), UF(9, "bold"))   # 알약은 줄여도 굵게
                 self.tx.pack(side="top")
                 self.bar = None          # 알약은 밑줄 대신 테두리·채움으로 상태를 보여준다
             else:
                 self.f = tk.Frame(nav_bar, bg=theme.BG_BAR, cursor="hand2")
-                self.f.pack(side="left", padx=(0, 2), pady=2)
+                self._pk = dict(side="left", padx=(0, 2), pady=2)
                 self.tx = tk.Label(self.f, text=self.label, bg=theme.BG_BAR, fg=theme.TEXT_SUB,
                                    font=UF(11), padx=self.PAD_X, pady=3, cursor="hand2")
+                self.tx._nav_pad0 = self.PAD_X
+                self.tx._nav_fonts = (UF(11), UF(10), UF(9))
                 self.tx.pack(side="top")
                 self.bar = tk.Frame(self.f, bg=theme.BG_BAR, height=2)   # 활성 밑줄(2px)
                 self.bar.pack(side="bottom", fill="x")
+            self.f.pack(in_=nav_row1, **self._pk)
+            _NAV_BTNS.append(self)
             self.cmd = cmd
             for wgt in (self.f, self.tx):
                 wgt.bind("<Button-1>", self._hit)
@@ -15423,46 +15461,91 @@ def create_graphic_ui():
             w = root.winfo_width()
             if w < 400: return                     # 최소화·초기화 중엔 무시
             show = w >= NAV_CREDIT_MIN_W
-            if show and not credit_row.winfo_ismapped():
-                credit_row.pack(anchor="e", pady=1, before=status_lbl)
-            elif not show and credit_row.winfo_ismapped():
-                credit_row.pack_forget()
-            # 그래도 메뉴가 넘치면 좌우 여백(10 → 6 → 4px) → 마지막엔 글자 한 단계(11 → 10pt)만 줄인다.
-            try:
-                avail = left_header.winfo_width()
-                if avail > 60:
-                    for _pad in (6, 4):
-                        if nav_bar.winfo_reqwidth() <= avail: break
-                        for _fr in nav_bar.winfo_children():
-                            for _w in _fr.winfo_children():
-                                if isinstance(_w, tk.Label):
-                                    try: _w.configure(padx=_pad)
-                                    except Exception: pass
-                        nav_bar.update_idletasks()
-                    if nav_bar.winfo_reqwidth() > avail:
-                        for _fr in nav_bar.winfo_children():
-                            for _w in _fr.winfo_children():
-                                if isinstance(_w, tk.Label):
-                                    try: _w.configure(font=UF(10))
-                                    except Exception: pass
-                        nav_bar.update_idletasks()
+            def _credit(on):
+                if on and not credit_row.winfo_manager():
+                    credit_row.pack(anchor="e", pady=1, before=status_lbl)
+                elif not on and credit_row.winfo_manager():
+                    credit_row.pack_forget()
+            _credit(show)
+            # 크레딧 줄이 오른쪽 폭을 먹어 메뉴가 글자를 줄이거나 2줄로 내려가야 한다면 → 크레딧을 먼저 접는다(메뉴 우선)
+            if not _nav_levels_fit() and show:
+                _credit(False)
+                _nav_levels_fit()
+            _header_fit()
+        except Exception: pass
+    # 📐 [2026-12-05] 메뉴 맞춤 단계 — 매번 '원래 크기(0단계)'부터 다시 재서, 창을 줄였다 키우면 원래대로 돌아온다.
+    #    (예전엔 줄이기만 하고 되돌리지 않아, 한 번 작게 쓰면 큰 창에서도 작은 글자로 남았다.)
+    #    단계: (여백 배율, 글자 단계) — 여백 100%→60%→40% → 글자 11→10→9pt → 그래도 넘치면 뒤쪽 버튼을 2줄로.
+    NAV_LEVELS = ((1.0, 0), (0.6, 0), (0.4, 0), (0.4, 1), (0.4, 2))
+    _nav_state = {"lv": 0, "split": None}
+    def _nav_apply(lv):
+        if _nav_state["lv"] == lv: return
+        _nav_state["lv"] = lv
+        padk, fi = NAV_LEVELS[lv]
+        for _b in _NAV_BTNS:
+            try: _b.tx.configure(padx=max(2, int(round(_b.tx._nav_pad0 * padk))), font=_b.tx._nav_fonts[fi])
             except Exception: pass
+    def _nav_split(k):
+        """앞 k 개는 1줄, 나머지는 2줄. k=None 이면 전부 1줄."""
+        if _nav_state["split"] == k: return
+        _nav_state["split"] = k
+        for _b in _NAV_BTNS: _b.f.pack_forget()
+        for _i, _b in enumerate(_NAV_BTNS):
+            _b.f.pack(in_=(nav_row1 if (k is None or _i < k) else nav_row2), **_b._pk)
+        if k is None:
+            if nav_row2.winfo_manager(): nav_row2.pack_forget()
+        elif not nav_row2.winfo_manager():
+            nav_row2.pack(side="top", anchor="w")
+    def _nav_levels_fit():
+        _nav_split(None)
+        nav_bar.update_idletasks()               # 글자 배율이 막 바뀐 직후라 폭을 새로 잰다(옛 폭으로 판단하면 한 박자 늦다)
+        avail = left_header.winfo_width()
+        if avail <= 60: return True
+        for lv in range(len(NAV_LEVELS)):
+            _nav_apply(lv)
+            nav_bar.update_idletasks()
+            if nav_bar.winfo_reqwidth() <= avail: return lv <= 2    # True = 글자 크기 그대로 한 줄에 들어갔다
+        # 가장 작게 해도 넘친다 → 들어가는 만큼만 1줄에 두고 나머지는 2줄로(겹치지 않게)
+        used, k = 0, 0
+        for _b in _NAV_BTNS:
+            _w = _b.f.winfo_reqwidth() + sum(_b._pk["padx"])
+            if used + _w > avail and k > 0: break
+            used += _w; k += 1
+        _nav_split(k if k < len(_NAV_BTNS) else None)
+        return False
+    # 📐 [2026-12-05] 헤더 높이 = 내용에 맞춘다(최소 HEADER_H). 고정 116px 였을 때 창을 키워 글자가 1.3배가 되면
+    #    톱니·메뉴 줄 위아래가 잘렸다. 메뉴가 2줄로 내려갈 때도 여기서 같이 늘어난다.
+    def _header_fit():
+        try:
+            need = max(nav_wrap.winfo_reqheight(), mid_header.winfo_reqheight()) + 12
+            h = max(HEADER_H, need)
+            if int(header.cget("height")) != h: header.configure(height=h)
         except Exception: pass
     def _ui_do():
         _ui_job[0] = None
         try:
             w, h = root.winfo_width(), root.winfo_height()
             if w < 200 or h < 200: return          # 최소화·초기화 중엔 무시
+            if _resize_busy():                     # 아직 드래그 중 — 끝나면 다시 온다
+                _ui_job[0] = root.after(_resize_wait_ms(60), _ui_do); return
             ui_scale_apply(min(w / UI_BASE_W, h / UI_BASE_H))
             _nav_fit()
             _gear_scale()
         except Exception: pass
+    _ui_size = [None]
     def _ui_rescale(_e=None):
+        # 📐 [2026-12-05] 창 '이동'도 <Configure> 로 온다 — 크기가 그대로면 아무것도 안 한다.
+        if _e is not None:
+            sz = (_e.width, _e.height)
+            if sz == _ui_size[0]: return
+            _ui_size[0] = sz
+            _RESIZE_AT[0] = time.time()
         if _ui_job[0]:
             try: root.after_cancel(_ui_job[0])
             except Exception: pass
-        _ui_job[0] = root.after(140, _ui_do)
-    root.bind("<Configure>", lambda e: (_ui_rescale() if e.widget is root else None), add="+")
+        # 드래그가 멈춘 뒤 한 번만(예전 140ms 는 드래그 중 잠깐 멈춰도 전체 재배치가 돌았다)
+        _ui_job[0] = root.after(int(UI_RESIZE_SETTLE * 1000) + 30, _ui_do)
+    root.bind("<Configure>", lambda e: (_ui_rescale(e) if e.widget is root else None), add="+")
     root.after(500, _ui_do)                        # 시작 크기(프리셋·저장된 크기)에도 즉시 반영
     root.after(120, _nav_fit)                      # 첫 배치 직후 메뉴 폭 보정(첫 0.5초 잘림 방지)
 
