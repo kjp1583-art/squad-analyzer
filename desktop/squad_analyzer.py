@@ -15662,8 +15662,7 @@ def create_graphic_ui():
             root.after(40, _hold_poll); return
         _body_thaw()
     def _body_thaw():
-        """놓았다 — 본문을 다시 pack 하고 글자 배율을 **같은 콜백 안에서** 바꾼다(Tk 가 재배치를 한 번으로 합친다).
-           메뉴·톱니는 그 재배치가 화면에 그려진 다음 프레임에 맞춘다."""
+        """놓았다 — 본문을 다시 pack 하고, 글자 배율·메뉴는 다음 프레임들로 나눠 맞춘다."""
         info = _frz.pop("info", None)
         cover = _frz.pop("cover", None)
         _DRAG_HOLD[0] = False
@@ -15682,19 +15681,27 @@ def create_graphic_ui():
             else:
                 body.pack(fill="both", expand=True, padx=20, pady=5)
         except Exception: pass
-        try:
-            w, h = root.winfo_width(), root.winfo_height()
-            if w >= 200 and h >= 200:
-                ui_scale_apply(min(w / UI_BASE_W, h / UI_BASE_H))
-        except Exception: pass
-        try:
-            if cover is not None: cover.destroy()
-        except Exception: pass
-        def _after():
-            try:
-                _nav_fit(); _gear_scale()
+        # 사장님 PC 실측: 본문 다시 붙이기와 글자 배율 변경을 한 콜백에 몰면 한 번에 0.5초 넘게 멈췄다(각각 ~0.25초).
+        # 프레임을 나눠 ① 본문 붙이기 → 화면 갱신 → ② 글자 배율 → 화면 갱신 → ③ 메뉴·톱니 순으로 한다.
+        def _next(fn):
+            root.after_idle(lambda: root.after(1, fn))
+        def _step3():
+            try: _nav_fit(); _gear_scale()
             except Exception: pass
-        root.after_idle(lambda: root.after(1, _after))
+        def _step2():
+            try:
+                if _DRAG_HOLD[0]: return            # 그새 다시 끌기 시작했으면 다음 놓기에서
+                w, h = root.winfo_width(), root.winfo_height()
+                if w >= 200 and h >= 200:
+                    ui_scale_apply(min(w / UI_BASE_W, h / UI_BASE_H))
+            except Exception: pass
+            _next(_step3)
+        def _drop_cover():
+            try:
+                if cover is not None: cover.destroy()
+            except Exception: pass
+            _next(_step2)
+        _next(_drop_cover)                          # 덮은 그림은 본문이 새 크기로 그려진 다음에 걷는다(빈 화면 깜빡임 없이)
     def _ui_rescale(_e=None):
         # 📐 [2026-12-05] 창 '이동'도 <Configure> 로 온다 — 크기가 그대로면 아무것도 안 한다.
         if _e is not None:
