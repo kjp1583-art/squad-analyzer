@@ -94,7 +94,7 @@ var ari_slot: Control
 var cat_slot: Control
 var stage_box: VBoxContainer
 var col_box: VBoxContainer
-var lay := "A"
+var lay := "B"  # 2026-12-05 사장님 「B로 가자」 — 배치 B 고정
 var ari_expr := "smile"
 var cat_face := ""
 var cat_face_until := 0.0
@@ -1114,18 +1114,6 @@ func _show_title() -> void:
 		nw.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		nw.pressed.connect(_new_game)
 		v.add_child(nw)
-	# 배치 시안 고르기(임시) — 사장님이 고르면 지운다
-	var lrow := HBoxContainer.new()
-	lrow.alignment = BoxContainer.ALIGNMENT_CENTER
-	lrow.add_theme_constant_override("separation", 10)
-	for L in ["A", "B"]:
-		var lb := _btn("배치 " + L, 24, ACC if lay == L else Color(1, 1, 1, 0.9), Color.WHITE if lay == L else INK)
-		lb.custom_minimum_size = Vector2(150, 60)
-		lb.pressed.connect(func():
-			_set_lay(L)
-			_show_title())
-		lrow.add_child(lb)
-	v.add_child(lrow)
 	var pad := Control.new()
 	pad.custom_minimum_size = Vector2(0, 50)
 	v.add_child(pad)
@@ -3501,10 +3489,6 @@ func _load_lay() -> void:
 		if a.begins_with("--lay="):
 			lay = a.substr(6)
 			return
-	if FileAccess.file_exists(LAY_PATH):
-		var s := FileAccess.open(LAY_PATH, FileAccess.READ).get_as_text().strip_edges()
-		if s in ["A", "B"]:
-			lay = s
 
 func _set_lay(v: String) -> void:
 	lay = v
