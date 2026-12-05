@@ -658,19 +658,44 @@ class AnalyzerUiContract(unittest.TestCase):
         self.assertGreaterEqual(ad_consts["AD_BANNER_W"].value, 300)
 
     def test_nav_fit_keeps_menu_on_one_line_at_1280(self):
-        """1280(컴팩트)에서도 8칸이 잘리지 않게 폭을 지키는 장치가 있다."""
+        """1280(컴팩트)에서도 메뉴가 잘리거나 겹치지 않게 폭을 지키는 장치가 있다.
+           [2026-12-05] 줄이기만 하던 것을 '매번 원래 크기부터 다시 재기'로 바꾸고, 끝까지 넘치면 2줄로 내린다."""
         fit = self.find_func("_nav_fit")
         self.assertIsNotNone(fit, "_nav_fit 폭 보정 필요")
         src = ast.unparse(fit)
         self.assertIn("winfo_width", src)
         self.assertIn("pack_forget", src)
         self.assertGreaterEqual(src.count("credit_row"), 2)
-        self.assertIn("padx", src, "크레딧을 집혀도 넘치면 버튼 좌우 여백을 줄인다")
-        self.assertIn("UF(10)", src, "마지막 수단은 메뉴 글자 한 단계 축소(11 → 10pt)")
-        self.assertIn("nav_bar.winfo_reqwidth", src)
+        self.assertIn("_nav_levels_fit()", src)
+        self.assertIn("_header_fit()", src, "메뉴가 2줄이 되거나 글자가 커지면 헤더도 같이 늘어난다")
+        lv = ast.unparse(self.find_func("_nav_levels_fit"))
+        self.assertIn("_nav_split(None)", lv, "매번 1줄 원래 상태부터 다시 잰다(되돌림)")
+        self.assertIn("nav_bar.winfo_reqwidth", lv)
+        self.assertIn("update_idletasks", lv, "글자 배율이 바뀐 직후 옛 폭으로 판단하지 않는다")
+        self.assertIn("for lv in range(len(NAV_LEVELS))", lv, "0단계(원래 크기)부터 차례로")
+        ap = ast.unparse(self.find_func("_nav_apply"))
+        self.assertIn("padx", ap); self.assertIn("_nav_fonts", ap)
         ui_src = ast.unparse(self.find_func("create_graphic_ui"))
         self.assertIn("NAV_CREDIT_MIN_W", ui_src)
+        self.assertIn("NAV_LEVELS = ((1.0, 0), (0.6, 0), (0.4, 0), (0.4, 1), (0.4, 2))", ui_src)
         self.assertIn("_nav_fit()", ui_src, "창 크기 변경(_ui_do)에서 폭 보정 호출")
+        self.assertIn("root.minsize(", ui_src, "최소 창 크기")
+
+    def test_resize_defers_heavy_work_until_drag_ends(self):
+        """[2026-12-05 '창을 키웠다 줄였다 하면 렉'] 드래그 중엔 글자 배율·카드 그림을 다시 계산하지 않는다."""
+        ui_src = ast.unparse(self.find_func("create_graphic_ui"))
+        self.assertIn("_RESIZE_AT[0] = time.time()", ui_src, "크기가 바뀐 시각 기록(이동은 제외)")
+        self.assertIn("if sz == _ui_size[0]:", ui_src, "창 이동만으로는 아무것도 안 한다")
+        self.assertGreaterEqual(ui_src.count("if _resize_busy():"), 3, "글자 배율·카드·팀 밴드 모두 드래그 중엔 미룬다")
+        self.assertNotIn("root.after(140, _ui_do)", ui_src)
+        # 배율 단계화 — ui_scale_apply 를 실제로 실행해 0.05 단위로만 바뀌는지 본다
+        fn = self.find_func("ui_scale_apply")
+        ns = {"_UI_SCALE": [1.0], "_UI_FONTS": {}, "UI_SCALE_STEP": 0.05}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "<ui_scale>", "exec"), ns)
+        ns["ui_scale_apply"](0.99); self.assertEqual(ns["_UI_SCALE"][0], 1.0, "1% 변화는 무시")
+        ns["ui_scale_apply"](0.93); self.assertEqual(ns["_UI_SCALE"][0], 0.95)
+        ns["ui_scale_apply"](0.94); self.assertEqual(ns["_UI_SCALE"][0], 0.95, "같은 단계 안에서는 그대로")
+        ns["ui_scale_apply"](0.40); self.assertEqual(ns["_UI_SCALE"][0], 0.55, "하한")
 
     def test_dwm_applied_to_root_and_modals(self):
         ui = self.find_func("create_graphic_ui")
@@ -715,7 +740,8 @@ class AnalyzerUiContract(unittest.TestCase):
         self.assertIsNotNone(src)
         box = FakeTKWidget()
         ns = {"tk": self.fake_tk, "theme": self.theme_mod,
-              "UF": lambda *a, **k: ("Malgun Gothic", 11), "nav_bar": box}
+              "UF": lambda *a, **k: ("Malgun Gothic", 11), "nav_bar": box,
+              "nav_row1": box, "_NAV_BTNS": []}
         exec(compile(src, "<nav>", "exec"), ns)   # 테스트에서만 클래스 소스를 그대로 실행
         return ns["_TextNavBtn"], box
 
