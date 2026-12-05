@@ -695,6 +695,13 @@ class AnalyzerUiContract(unittest.TestCase):
         self.assertIn('bind_class(\'SquadRootResize\', \'<Configure>\'', ui_src)
         self.assertNotIn("root.bind('<Configure>'", ui_src, "'.' 태그에 걸면 모든 위젯 이벤트가 올라온다")
         self.assertIn("_gear_prewarm", ui_src)
+        # [v84.12] 마우스로 끄는 동안 본문 고정 — 놓을 때 한 번만 맞춘다
+        self.assertIn("_body_freeze()", ui_src)
+        self.assertIn("body.place(x=bx, y=by, width=bw, height=bh)", ui_src)
+        self.assertIn("body.place_forget()", ui_src, "놓을 때 숨긴 채 배율·메뉴를 맞춘 뒤 다시 pack")
+        md = ast.unparse(self.find_func("_mouse_down"))
+        self.assertIn("GetAsyncKeyState", md); self.assertIn("GetSystemMetrics(23)", md, "왼손잡이(버튼 바꿈) 설정")
+        self.assertIn("_DRAG_HOLD[0]", ast.unparse(self.find_func("_resize_busy")))
         # 배율 단계화 — ui_scale_apply 를 실제로 실행해 0.05 단위로만 바뀌는지 본다
         fn = self.find_func("ui_scale_apply")
         ns = {"_UI_SCALE": [1.0], "_UI_FONTS": {}, "UI_SCALE_STEP": 0.05}

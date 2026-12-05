@@ -34,6 +34,7 @@ H.DESKTOP = DESKTOP
 import tkinter as tk  # noqa: E402
 
 RES = {}
+HOLD = [False]
 
 
 def driver(root, S, cnt):
@@ -49,6 +50,7 @@ def driver(root, S, cnt):
     pump(1.5)
     cnt["card"] = 0
     cnt["scale"] = 0
+    HOLD[0] = True          # 마우스 버튼을 누른 채 끄는 중(v84.12 이상은 이걸 보고 본문을 고정한다)
     drag = []
     for i in range(160):
         d = 8 if (i // 40) % 2 == 0 else -8
@@ -68,6 +70,8 @@ def driver(root, S, cnt):
                 time.sleep(0.005)
     # 놓기 — 시작과 다른 크기에서 끝낸다(글자 배율이 실제로 바뀌는 경우)
     root.geometry(f"{w + 60}x{h + 40}")
+    root.update()
+    HOLD[0] = False         # 버튼을 뗀다
     ts = [time.perf_counter()]
 
     def probe():
@@ -113,6 +117,8 @@ def main():
     tk.Tk.__init__ = _ni
     S = H.load_analyzer()
     S.stealth_monitor = lambda *a, **k: None      # LCU 감시·게임 기록은 끈다(측정만)
+    if hasattr(S, "_mouse_down"):
+        S._mouse_down = lambda: HOLD[0]           # 실제 마우스 대신 측정기가 '누름/뗌'을 흉내 낸다
     cnt = {"card": 0, "scale": 0}
     _sc = S.CARD.slot_card if getattr(S, "CARD", None) else None
     if _sc:

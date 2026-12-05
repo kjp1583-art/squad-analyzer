@@ -8835,9 +8835,24 @@ UI_SCALE_STEP = 0.05                 # 글자 배율 단위(이보다 작은 변
 _RESIZE_AT = [0.0]
 UI_RESIZE_SETTLE = 0.25              # 크기 변화가 이만큼(초) 멈춰야 '드래그 끝'으로 본다
 
+# 🖱 [2026-12-05 v84.12] 창 끝을 잡고 끄는 중인가 — 사장님 PC 실측: Windows 는 위젯 1개 재배치에 약 1ms 라
+#    크기가 8px 바뀔 때마다 274개 전부 다시 배치하느라 한 걸음 200~300ms 가 걸렸다. 그래서 마우스를 누르고 있는
+#    동안엔 본문(팀 칸)을 그 크기로 고정해 두고, 놓을 때 한 번만 맞춘다. 시간으로 '드래그 끝'을 짐작하던 방식은
+#    한 걸음이 0.25초를 넘는 PC 에서 드래그 중에도 끝났다고 잘못 판단했다(드래그 한 번에 글자 배율 12~13번 변경).
+_DRAG_HOLD = [False]
+
+def _mouse_down():
+    """마우스 주 버튼이 눌려 있나(Windows). 왼손잡이 설정(버튼 바꿈)이면 오른쪽 버튼이 주 버튼이다. 그 밖의 OS 는 False."""
+    try:
+        u32 = ctypes.windll.user32
+        vk = 0x02 if u32.GetSystemMetrics(23) else 0x01      # SM_SWAPBUTTON → VK_RBUTTON / VK_LBUTTON
+        return bool(u32.GetAsyncKeyState(vk) & 0x8000)
+    except Exception:
+        return False
+
 def _resize_busy():
-    """창 크기를 바꾸는 중인가(마지막 크기 변화 후 UI_RESIZE_SETTLE 초가 안 지났나)."""
-    return (time.time() - _RESIZE_AT[0]) < UI_RESIZE_SETTLE
+    """창 크기를 바꾸는 중인가 — 마우스로 끄는 중이거나, 마지막 크기 변화 후 UI_RESIZE_SETTLE 초가 안 지났거나."""
+    return _DRAG_HOLD[0] or (time.time() - _RESIZE_AT[0]) < UI_RESIZE_SETTLE
 
 def _resize_wait_ms(base_ms):
     """무거운 다시 그리기를 미룰 시간(ms) — 드래그 중이면 끝날 때까지, 아니면 base_ms."""
@@ -15607,6 +15622,52 @@ def create_graphic_ui():
             root.after_idle(lambda: root.after(1, _ui_do2))
         except Exception: pass
     _ui_size = [None]
+    # 🖱 [v84.12] 끄는 동안 본문 고정 — 본문을 pack 에서 빼서 지금 크기 그대로 place 로 붙여 둔다(재배치 0).
+    #    놓으면(버튼 뗌) 본문을 잠깐 숨긴 채 글자 배율·메뉴를 먼저 맞추고 다시 pack → 재배치는 놓을 때 한 번뿐.
+    _frz = {}
+    def _body_freeze():
+        if _DRAG_HOLD[0]: return
+        try:
+            bw, bh = body.winfo_width(), body.winfo_height()
+            if bw < 50 or bh < 50 or body.winfo_manager() != "pack": return
+            info = body.pack_info()
+            bx, by = body.winfo_x(), body.winfo_y()
+            _frz["info"] = info
+            body.pack_forget()
+            body.place(x=bx, y=by, width=bw, height=bh)
+            _DRAG_HOLD[0] = True
+            root.after(40, _hold_poll)
+        except Exception:
+            _DRAG_HOLD[0] = False
+    def _hold_poll():
+        if _mouse_down():
+            root.after(40, _hold_poll); return
+        _body_thaw()
+    def _body_thaw():
+        info = _frz.pop("info", None)
+        try:
+            if _ui_job[0]:
+                try: root.after_cancel(_ui_job[0])
+                except Exception: pass
+                _ui_job[0] = None
+            body.place_forget()                     # 숨긴 채로 배율·메뉴를 맞춰야 재배치가 한 번으로 끝난다
+            _DRAG_HOLD[0] = False
+            _RESIZE_AT[0] = 0.0
+            w, h = root.winfo_width(), root.winfo_height()
+            if w >= 200 and h >= 200:
+                ui_scale_apply(min(w / UI_BASE_W, h / UI_BASE_H))
+                _nav_fit()
+                _gear_scale()
+        except Exception: pass
+        finally:
+            _DRAG_HOLD[0] = False
+            try:
+                if info:
+                    info = dict(info); info.pop("in", None)
+                    body.pack(in_=root, **info)
+                elif not body.winfo_manager():
+                    body.pack(fill="both", expand=True, padx=20, pady=5)
+            except Exception: pass
     def _ui_rescale(_e=None):
         # 📐 [2026-12-05] 창 '이동'도 <Configure> 로 온다 — 크기가 그대로면 아무것도 안 한다.
         if _e is not None:
@@ -15614,6 +15675,9 @@ def create_graphic_ui():
             if sz == _ui_size[0]: return
             _ui_size[0] = sz
             _RESIZE_AT[0] = time.time()
+            if not _DRAG_HOLD[0] and _mouse_down():
+                _body_freeze()
+            if _DRAG_HOLD[0]: return                 # 놓을 때(_body_thaw) 한 번에 맞춘다
         if _ui_job[0]:
             try: root.after_cancel(_ui_job[0])
             except Exception: pass
