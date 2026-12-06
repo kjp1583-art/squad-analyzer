@@ -475,7 +475,7 @@ const esc=v=>String(v==null?'':v).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;
 const N=v=>{v=Number(v);return Number.isFinite(v)?v:0;};
 const $=id=>document.getElementById(id);
 const ls={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
-const CAT_FALLBACK=['음식','동물','장소','직업','스포츠','영화/드라마','교통','과일','학교','집안 물건','롤 챔피언','롤 아이템/포지션','게임','브장신 키우기','클랜 용어','한국 지명'];
+const CAT_FALLBACK=['음식','동물','장소','직업','스포츠','영화·드라마 소재','교통','과일','학교','집안 물건','롤 챔피언','롤 용어','게임','나라','악기'];
 const PH_KO={lobby:'대기실',reveal:'역할 공개',hints:'설명 라운드',ask:'한 바퀴 더?',discuss:'자유 토론',vote:'투표',revote:'재투표',guess:'마지막 기회',result:'결과',over:'방 종료'};
 const CODE_MSG={
   auth:'로그인이 끝났어요. 디스코드로 다시 로그인해 주세요.',
