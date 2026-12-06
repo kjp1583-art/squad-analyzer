@@ -24,7 +24,7 @@ def players(n, voted=(), hinted=()): return [{'uid': u, 'name': NAMES[i], 'onlin
 def view(uid, state, n, liar='u4', **kw):
     base = {'state': state, 'host': 'u1', 'deadline': time.time() + 30, 'turn': None, 'round': 1, 'rounds': 2, 'opts': {'rounds': 2, 'discuss_s': 90, 'mode': 'normal', 'category': '', 'liars': 1, 'max': 10},
             'players': players(n), 'my': {'role': None, 'category': None, 'word': None, 'fool': False}, 'hints': [], 'msgs': [], 'votes': None, 'result': None}
-    if state in ('reveal', 'hints', 'discuss', 'vote', 'revote', 'guess'):
+    if state in ('reveal', 'hints', 'discuss', 'vote', 'revote', 'caught', 'guess'):
         base['my'] = {'role': 'liar', 'category': '음식', 'word': None, 'fool': False} if uid == liar else {'role': 'citizen', 'category': '음식', 'word': WORD, 'fool': False}
     base.update(kw); return base
 def setroom(code, state, n=5, liar='u4', **kw): return post('/__set', {'code': code, 'views': {u: view(u, state, n, liar, **kw) for u in U(n)}})
@@ -164,16 +164,17 @@ async def main():
         # ---------- 결과 연출: 지목 팔 동시 · 한 글자씩 · 건너뛰기 · 누출 없음 ----------
         votes = {'u1': 'u4', 'u2': 'u4', 'u3': 'u1', 'u4': 'u2', 'u5': 'u4'}
         def res(caught=True, acc='u4'): return {'liar_uids': ['u4'], 'word': WORD, 'category': '음식', 'votes': votes, 'tally': {'u4': 3, 'u1': 1, 'u2': 1}, 'accused': acc, 'caught': caught, 'winner': 'citizen' if caught else 'liar', 'points': {'u1': 2}, 'log': ['a'], 'names': {u: NAMES[i] for i, u in enumerate(U(5))}}
-        post('/__reset'); setroom('ROOM', 'guess', n=5, turn='u4', accused='u4')
+        # [2026-12-06] 잡힌 판은 투표 → 「라이어 공개」(caught: 손가락질 → 그는 라이어가… 맞습니다.) → 마지막 기회 → 결과 순서
+        post('/__reset'); setroom('ROOM', 'vote', n=5)
         ctx, pg = await mk(br, 'u1', 1280, 720); await pg.goto(URL + '#ROOM'); await wf(pg, "Object.keys(window.__lg.pos()).length===5"); await pg.wait_for_timeout(500)
         pre = (await pg.inner_text('body')) + (await pg.inner_text('#ann'))
         check('결과 전: 「맞습니다/아닙니다」·결과가 화면에 새지 않는다', '맞습니다' not in pre and '아닙니다' not in pre and await pg.locator('#ann.on').count() == 0)
-        setroom('ROOM', 'result', n=5, result=res(True), deadline=0)
+        setroom('ROOM', 'caught', n=5, votes=votes, accused='u4', deadline=time.time() + 12)
         await wf(pg, "window.__lg.res()==='point'", 5000); await pg.wait_for_timeout(600)
         arms = sorted(await pg.evaluate('window.__lg.armPairs()'))
         want = sorted(f'{a}>{b}' for a, b in votes.items() if b and a != b)
         check('결과 지목: 모든 사람의 팔이 한꺼번에(투표 내역 그대로) 그려진다', arms == want, (arms, want))
-        check('결과 전 패널: 라이어 이름·승패가 아직 패널에 없다(「결과 발표 중」)', '결과 발표 중' in await pg.inner_text('#bMain') and '시민 승리' not in await pg.inner_text('#bMain'))
+        check('공개 단계 패널: 「라이어 공개」 · 승패는 아직 없음', '라이어 공개' in await pg.inner_text('#bMain') and '시민 승리' not in await pg.inner_text('#bMain'), await pg.inner_text('#bMain'))
         seen = []; t0 = time.time(); fin = ''
         while time.time() - t0 < 16:
             t = await pg.evaluate("(()=>{const a=document.querySelector('#ann .a1'),b=document.querySelector('#ann .a2');return [a?a.textContent:'',b?b.textContent:'',window.__lg.res(),getComputedStyle(document.getElementById('scene')).getPropertyValue('--lb')]})()")
@@ -186,9 +187,15 @@ async def main():
         mono = all(b.startswith(a) and len(b) - len(a) <= 2 for a, b in zip(l1, l1[1:])) and all(b.startswith(a) and len(b) - len(a) <= 1 for a, b in zip(l2, l2[1:]))
         check('발표: 「그는 라이어가 …」 가 한 글자씩 늘어난다(앞글자 그대로·건너뛰기 없이)', mono and '그는 라이어가' in l1[-1] and l1[-1].endswith('...') and len(set(l1)) >= 9, l1[:14])
         check('발표: 「…」 뒤 정적 후 「맞습니다.」 도 한 글자씩', l2[-1] == '맞습니다.' and any(0 < len(x) < 5 for x in l2) and len(set(l2)) >= 5, l2)
-        await wf(pg, "window.__lg.res()==='liar'||window.__lg.res()==='guess'||window.__lg.res()==='verdict'", 9000)
+        check('공개 연출이 끝나면 라이어 표시가 남는다', await wf(pg, "window.__lg.res()==='done'&&document.querySelector('#ann').textContent.includes('맞습니다')&&!!document.querySelector('.ch.liar')", 9000))
+        setroom('ROOM', 'guess', n=5, turn='u4', accused='u4'); await pg.wait_for_timeout(900)
+        check('공개 → 마지막 기회: 발표 문구는 걷히고 지목된 라이어 표시는 남는다', await pg.locator('#ann.on').count() == 0 and await pg.locator('.ch.liar').count() == 1 and '마지막 기회' in await pg.inner_text('#bMain'))
+        setroom('ROOM', 'result', n=5, result=res(True), deadline=0); rs = set(); t0 = time.time()
+        while time.time() - t0 < 4.5: rs.add(await pg.evaluate('window.__lg.res()')); await pg.wait_for_timeout(100)
+        check('잡힌 판 결과: 손가락질·「맞습니다」 를 다시 틀지 않는다', not ({'point', 'accuse', 'ann'} & rs) and 'liar' in rs, rs)
+        await wf(pg, "window.__lg.res()==='done'", 9000)
         # 건너뛰기: 클릭
-        setroom('ROOM', 'reveal', n=5); await pg.wait_for_timeout(1400); setroom('ROOM', 'result', n=5, result=res(True), deadline=0); await wf(pg, "window.__lg.res()==='point'", 5000)
+        setroom('ROOM', 'reveal', n=5); await pg.wait_for_timeout(1400); setroom('ROOM', 'result', n=5, result=res(True), deadline=0); await wf(pg, "['dark','liar'].includes(window.__lg.res())", 5000)
         await pg.click('#scene'); ok = await wf(pg, "window.__lg.res()==='done'", 3000)
         check('건너뛰기(장면 클릭): 바로 결과 화면(시민 승리·점수표)', ok and '시민 승리' in await pg.inner_text('#bMain') and await pg.locator('.pts tbody tr').count() == 5)
         setroom('ROOM', 'reveal', n=5); await pg.wait_for_timeout(1400); setroom('ROOM', 'result', n=5, result=res(False, 'u2'), deadline=0); await wf(pg, "window.__lg.res()==='point'", 5000)
@@ -205,8 +212,10 @@ async def main():
         check('아닙니다: 「아닙니다.」 + 푸른(안도) 조명으로 바뀐다', word == '아닙니다.' and blue, (word, blue))
         check('결과 연출 중 콘솔 오류 0', not pg._errs, pg._errs[:2]); await ctx.close()
         # 움직임 줄이기: 줄 단위로 단순화(두 줄이 한 번에, 연출 없이 바로 결과)
-        post('/__reset'); setroom('ROOM', 'guess', n=5, turn='u4', accused='u4')
+        post('/__reset'); setroom('ROOM', 'caught', n=5, votes=votes, accused='u4')
         ctx, pg = await mk(br, 'u1', 1280, 720, rm=True); await pg.goto(URL + '#ROOM'); await wf(pg, "Object.keys(window.__lg.pos()).length===5")
+        check('움직임 줄이기: 공개 단계도 연출 없이 「그는 라이어가…」「맞습니다.」 줄 단위', await wf(pg, "window.__lg.res()==='done'&&document.querySelector('#ann').textContent.includes('맞습니다.')", 3000))
+        setroom('ROOM', 'guess', n=5, turn='u4', accused='u4'); await pg.goto(URL + '#ROOM'); await wf(pg, "Object.keys(window.__lg.pos()).length===5"); await wf(pg, "window.__lg.res()===''", 3000)
         setroom('ROOM', 'result', n=5, result=res(True), deadline=0); ok = await wf(pg, "window.__lg.res()==='done'", 3000)
         check('움직임 줄이기: 연출 없이 줄 단위(「그는 라이어가…」「맞습니다.」)로 바로 결과', ok and '그는 라이어가…' in await pg.inner_text('#ann') and '맞습니다.' in await pg.inner_text('#ann') and '시민 승리' in await pg.inner_text('#bMain'))
         await ctx.close()

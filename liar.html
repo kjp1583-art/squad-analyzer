@@ -476,7 +476,7 @@ const N=v=>{v=Number(v);return Number.isFinite(v)?v:0;};
 const $=id=>document.getElementById(id);
 const ls={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
 const CAT_FALLBACK=['음식','동물','장소','직업','스포츠','영화·드라마 소재','교통','과일','학교','집안 물건','롤 챔피언','롤 용어','게임','나라','악기'];
-const PH_KO={lobby:'대기실',reveal:'역할 공개',hints:'설명 라운드',ask:'한 바퀴 더?',discuss:'자유 토론',vote:'투표',revote:'재투표',guess:'마지막 기회',result:'결과',over:'방 종료'};
+const PH_KO={lobby:'대기실',reveal:'역할 공개',hints:'설명 라운드',ask:'한 바퀴 더?',discuss:'자유 토론',vote:'투표',revote:'재투표',caught:'라이어 공개',guess:'마지막 기회',result:'결과',over:'방 종료'};
 const CODE_MSG={
   auth:'로그인이 끝났어요. 디스코드로 다시 로그인해 주세요.',
   busy:'요청이 너무 몰려서 잠깐 막혔어요. 잠시 뒤에 다시 해 주세요.',
@@ -683,7 +683,7 @@ function renderRoom(){
   $('phSub').textContent=(st==='hints'?N(V.round)+'/'+N(V.rounds)+'바퀴':st==='ask'?N((V.ask||{}).rounds||V.round)+'바퀴 완료':'');
   // 역할 카드
   let rc='';
-  if(['reveal','hints','ask','discuss','vote','revote','guess'].includes(st)&&my.role){
+  if(['reveal','hints','ask','discuss','vote','revote','caught','guess'].includes(st)&&my.role){
     if(my.role==='liar') rc='<div class="rc liar"><small>당신의 역할</small><span class="big">🕵 라이어</span><small>카테고리: <b>'+esc(my.category)+'</b></small><small>제시어를 몰라요. 들키지 않게 눈치껏 말하고, 제시어를 알아내세요!</small></div>';
     else rc='<div class="rc cit"><small>제시어 · 카테고리 '+esc(my.category)+'</small><span class="big">'+esc(my.word)+'</span><small>라이어에게 새지 않게, 직접 말하지 말고 설명하세요.</small></div>';
   }
@@ -695,7 +695,7 @@ function renderRoom(){
     const kick=st==='lobby'&&iAmHost()&&String(p.uid)!==ME?'<button class="btn sm sub" data-a="kick" data-uid="'+esc(p.uid)+'" aria-label="'+esc(p.name)+' 강퇴">강퇴</button>':'';
     pl+=playerCard(p,kick);
   }
-  $('bPlayersC').hidden=(st==='vote'||st==='revote'||st==='result'||st==='over');
+  $('bPlayersC').hidden=(st==='vote'||st==='revote'||st==='caught'||st==='result'||st==='over');
   setHTML($('bPlayers'),pl);
   renderOpts();
   // 본문
@@ -727,6 +727,8 @@ function renderRoom(){
     for(const p of players){ const uid=String(p.uid), self=uid===ME||(cands&&!cands.includes(uid)), sel=MYVOTE===uid;
       m+='<button class="pc'+(sel?' sel':'')+cc(uid)+' data-a="vote" data-uid="'+esc(uid)+'"'+(self?' disabled':'')+' aria-pressed="'+(sel?'true':'false')+'">'+av(uid)+'<span class="nm"><b class="cn"><i class="no">'+(slotOf(uid)+1)+'</i> '+esc(p.name)+'</b><small>'+(sel?'✔ 내 선택':uid===ME?'나':self?'후보 아님':p.voted?'투표함':'고민 중')+'</small></span></button>'; }
     m+='</div><p><button class="btn sub" data-a="vote" data-uid=""'+(MYVOTE===''&&myAbst?' aria-pressed="true"':' aria-pressed="false"')+'>'+(myAbst?'✔ ':'')+'기권</button></p></div>';
+  } else if(st==='caught'){
+    m+='<div class="card"><h3>🎭 라이어 공개</h3>'+(V.accused?'<p class="big cn cc" style="'+cstyle(String(V.accused))+'"><b>'+esc(nameOf(V.accused))+'</b> = 라이어</p>':'')+'<p class="mut">다음 · 🎯 라이어의 제시어 맞히기</p></div>';
   } else if(st==='guess'){
     m+='<div class="card"><h3>🎯 마지막 기회</h3>'+(V.accused?'<p>지목된 사람: <b>'+esc(nameOf(V.accused))+'</b></p>':'')
       +(canGuess()?'<p>라이어로 지목됐어요! 제한 시간 안에 제시어를 맞히면 역전해요.</p>':'<p class="mut">라이어가 제시어를 추측하는 중이에요…</p>')+'</div>';
@@ -757,7 +759,7 @@ function renderRoom(){
   $('chatIn').placeholder=chatOK?'메시지 (120자)':st==='hints'?'설명 중에는 자기 차례에 힌트만 보낼 수 있어요':'지금은 채팅이 잠겨 있어요';
   hf.classList.toggle('mine',myHint); gf.classList.toggle('mine',myGuess); hf.classList.toggle('form-glow',myHint);
   document.body.dataset.st=st;
-  const dm=$('dockMsg'); dm.textContent=myHint?'':st==='lobby'?(iAmHost()?'3명 이상 모이면 ▶ 게임 시작을 눌러요':'방장이 시작하기를 기다려요'):st==='reveal'?'역할을 확인하세요':st==='hints'?(V.turn?nameOf(V.turn)+' 님이 설명하는 중 — 다른 사람은 들으며 의심해 보세요':''):st==='ask'?'한 바퀴 더 설명할지 골라 주세요':st==='discuss'?'채팅으로 라이어를 추리하세요 · 다 같이 넘길 땐 토론 건너뛰기':(st==='vote'||st==='revote')?'지목할 사람을 캐릭터·카드로 고르세요 (숫자 키 1~0 · Tab/방향키 + Enter)':st==='guess'?'라이어가 제시어를 추측하는 중이에요':st==='result'?'결과를 확인하세요':'';
+  const dm=$('dockMsg'); dm.textContent=myHint?'':st==='lobby'?(iAmHost()?'3명 이상 모이면 ▶ 게임 시작을 눌러요':'방장이 시작하기를 기다려요'):st==='reveal'?'역할을 확인하세요':st==='hints'?(V.turn?nameOf(V.turn)+' 님이 설명하는 중 — 다른 사람은 들으며 의심해 보세요':''):st==='ask'?'한 바퀴 더 설명할지 골라 주세요':st==='discuss'?'채팅으로 라이어를 추리하세요 · 다 같이 넘길 땐 토론 건너뛰기':(st==='vote'||st==='revote')?'지목할 사람을 캐릭터·카드로 고르세요 (숫자 키 1~0 · Tab/방향키 + Enter)':st==='caught'?(V.accused?nameOf(V.accused)+' 님 = 라이어 · 곧 제시어 맞히기':''):st==='guess'?'라이어가 제시어를 추측하는 중이에요':st==='result'?'결과를 확인하세요':'';
   dm.hidden=myHint||myGuess;
   sceneRender();
   tick();
@@ -978,7 +980,7 @@ function spotUid(){
   if(SC.res&&SC.res!=='done') return SC.spot;
   if(!V) return ''; const st=V.state;
   if(st==='hints'&&V.turn) return String(V.turn);
-  if(st==='guess') return String(V.accused||V.turn||'');
+  if(st==='guess'||st==='caught') return String(V.accused||V.turn||'');
   return '';
 }
 function sceneRender(){
@@ -1036,7 +1038,7 @@ function drawArm(g,from,to,delay,pv){
   grp.appendChild(hand); g.appendChild(grp);
 }
 function armsWanted(){   // 지금 보여 줄 팔 목록: 투표 중엔 내 팔(내 화면에서만) · 결과 연출 중엔 모두의 팔
-  if(SC.res==='point'||SC.res==='accuse'||SC.res==='silence'){ const r=V.result||{}, v=r.votes&&typeof r.votes==='object'?r.votes:{}; return Object.entries(v).filter(([a,b])=>b&&String(a)!==String(b)).map(([a,b])=>[String(a),String(b)]); }
+  if(SC.res==='point'||SC.res==='accuse'||SC.res==='silence'){ const r=V.result||(V.votes?{votes:V.votes}:{}), v=r.votes&&typeof r.votes==='object'?r.votes:{}; return Object.entries(v).filter(([a,b])=>b&&String(a)!==String(b)).map(([a,b])=>[String(a),String(b)]); }
   if(V&&(V.state==='vote'||V.state==='revote')&&ME){ const l=[]; if(MYVOTE) l.push([ME,MYVOTE]); if(SC.hover&&SC.hover!==MYVOTE&&SC.hover!==ME) l.push([ME,SC.hover,true]); return l; }
   return [];
 }
@@ -1069,7 +1071,7 @@ function placeBubbles(){
 }
 // ---- 내 카드(역할 공개) ----
 function cardRender(){
-  const c=$('scard'), my=V.my||{}, st=V.state, show=['reveal','hints','ask','discuss','vote','revote','guess'].includes(st)&&!!my.role&&!(SC.res&&SC.res!=='done');
+  const c=$('scard'), my=V.my||{}, st=V.state, show=['reveal','hints','ask','discuss','vote','revote','caught','guess'].includes(st)&&!!my.role&&!(SC.res&&SC.res!=='done');
   c.hidden=!show; if(!show){ SC.cardKey=''; return; }
   const mp=SC.pos[ME]; if(mp&&c.classList.contains('chip')){ c.style.left=(mp.x+mp.s*0.95)+'px'; c.style.top=(mp.y-mp.s*0.05)+'px'; } else { c.style.left=''; c.style.top=''; }
   const key=CODE+'|'+my.role+'|'+(my.word||'')+'|'+(my.category||'');
@@ -1099,9 +1101,26 @@ function scenePhase(prevState,j){
   else if(st==='ask'){ mood('ask'); A.bgm('discuss'); cardStatic(); if(intro) A.sfx('ding'); }
   else if(st==='discuss'){ mood('discuss'); A.bgm('discuss'); cardStatic(); }
   else if(st==='vote'||st==='revote'){ mood('vote'); A.bgm('vote'); cardStatic(); }
-  else if(st==='guess'){ mood('guess'); A.bgm('guess'); cardStatic(); if(intro) A.sfx('hitLiar'); }
+  else if(st==='caught'){ caughtStart(j,intro); }
+  else if(st==='guess'){ mood('guess'); A.bgm('guess'); cardStatic(); markLiar(j.accused); if(intro) A.sfx('hitLiar'); }
   else if(st==='result'){ resultStart(j); }
   if(st!=='lobby'&&st!=='over') $('bPlayersC').open=false;
+}
+function markLiar(uid){ const el=uid!=null&&SC.els.get(String(uid)); if(el) el.classList.add('liar'); }
+function annStatic(acc,caught){ const an=$('ann'); an.textContent=''; an.className='on '+(caught?'yes':'no'); const a0=document.createElement('div'); a0.className='a0 cn cc'; a0.setAttribute('style',cstyle(acc)); a0.textContent='최다 득표 · '+nameOf(acc); const l1=document.createElement('div'); l1.className='a1'; l1.textContent=ANN_T1+'…'; const l2=document.createElement('div'); l2.className='a2'; l2.textContent=annWord(caught); an.appendChild(a0); an.appendChild(l1); an.appendChild(l2); }
+// 라이어 공개 단계(caught): 손가락질 → 최다 득표 → 「그는 라이어가… 맞습니다.」 — 그다음 서버가 마지막 기회(guess)로 넘긴다
+function caughtStart(j,intro){
+  const acc=String(j.accused||''); A.bgm('result'); cardStatic(); if(!acc){ mood('liarred'); return; }
+  const fin=()=>{ clearT(); $('svgF').textContent=''; SC.armKey='X'; $('floats').querySelectorAll('.tal').forEach(x=>x.remove()); SC.res='done'; SC.lbl=''; SC.spot=''; $('scene').dataset.res='done'; $('skipBtn').hidden=true; const a2=document.querySelector('#ann .a2'); if(!(a2&&a2.textContent===annWord(true))) annStatic(acc,true); $('scene').classList.remove('pulse'); markLiar(acc); camTo(acc); mood('liarred'); sceneRender(); renderRoom(); };
+  SC.finish=fin;
+  if(!intro){ fin(); return; }
+  const tally={}; for(const v of Object.values(j.votes||{})) if(v) tally[String(v)]=(tally[String(v)]||0)+1;
+  SC.res='dark'; $('scene').dataset.res='dark'; $('skipBtn').hidden=false; mood('dark'); SC.lbl='투표 결과를 공개합니다…';
+  let tc=0; const at=(dt,fn)=>{ tc+=dt; T(tc,fn); };
+  at(900,()=>{ SC.res='point'; $('scene').dataset.res='point'; SC.lbl='모두가 한 명을 가리킵니다'; mood('vote'); A.sfx('point'); armsRender(); for(const [u,c] of Object.entries(tally)) floatAt(u,c+'표','fl tal'); });
+  at(2400,()=>{ SC.res='accuse'; $('scene').dataset.res='accuse'; SC.spot=acc; SC.lbl=nameOf(acc)+' 님이 최다 득표!'; A.sfx('thud'); mood('guess'); camTo(acc); sceneRender(); });
+  at(1500,()=>{ SC.res='ann'; $('scene').dataset.res='ann'; SC.lbl=''; $('svgF').textContent=''; SC.armKey='X'; $('floats').querySelectorAll('.tal').forEach(x=>x.remove()); sceneRender(); runAnn(acc,true,()=>markLiar(acc)); });
+  tc+=annPlan(true).total; T(tc,fin);
 }
 function resultStart(j){
   const r=j.result; if(!r){ mood('dark'); A.bgm('result'); return; }
@@ -1119,6 +1138,7 @@ function resultStart(j){
   SC.res='dark'; $('scene').dataset.res='dark'; $('skipBtn').hidden=false; mood('dark'); A.bgm('result'); SC.lbl='투표 결과를 공개합니다…';
   let tc=0; const at=(dt,fn)=>{ tc+=dt; T(tc,fn); };
   const caught=!!r.caught, hasGuess=r.liar_guess!=null&&r.liar_guess!=='';
+  if(!caught){
   at(900,()=>{ SC.res='point'; $('scene').dataset.res='point'; SC.lbl='모두가 한 명을 가리킵니다'; mood('vote'); A.sfx('point'); armsRender();
     for(const [u,c] of Object.entries(tally)) floatAt(u,c+'표','fl tal'); });
   at(2400,()=>{ SC.res='accuse'; $('scene').dataset.res='accuse'; SC.spot=acc; if(acc){ SC.lbl=nameOf(acc)+' 님이 최다 득표!'; A.sfx('thud'); mood('guess'); camTo(acc); } else { SC.lbl='동률 — 아무도 지목되지 않았어요'; } sceneRender(); });
@@ -1127,6 +1147,7 @@ function resultStart(j){
     at(1500,()=>{ SC.res='ann'; $('scene').dataset.res='ann'; SC.lbl=''; $('svgF').textContent=''; SC.armKey='X'; $('floats').querySelectorAll('.tal').forEach(x=>x.remove()); sceneRender(); runAnn(acc,caught,unmask); });
     tc+=plan.total;
   } else { at(1000,()=>{ SC.res='silence'; $('scene').dataset.res='silence'; SC.lbl='…'; A.sfx('silence'); $('scene').classList.add('flick'); A.sfx('flicker'); }); }
+  } else tc+=700;   // 잡힌 판: 「라이어가 맞습니다」 는 공개 단계(caught)에서 이미 보여 줬다 → 바로 라이어 표시 · 추측 · 판정
   at(acc?200:1400,()=>{ $('scene').classList.remove('flick'); endAnn(); SC.res='liar'; $('scene').dataset.res='liar'; SC.spot=liars[0]||acc; $('svgF').textContent=''; SC.armKey='X'; $('floats').querySelectorAll('.tal').forEach(x=>x.remove()); SC.lbl=(caughtText(r,liars)); mood(caught?'liarred':'liarred'); A.sfx('hitLiar'); unmask(); camTo(SC.spot); sceneRender(); });
   if(hasGuess) at(1800,()=>{ SC.res='guess'; $('scene').dataset.res='guess'; const l=liars[0]; if(l) sayBubble(l,'추측: '+r.liar_guess+(r.liar_guess_ok?' (정답!)':' (오답)'),'think'); SC.lbl='라이어의 마지막 기회: '+(r.liar_guess_ok?'제시어를 맞혔어요!':'틀렸어요'); sceneRender(); });
   at(hasGuess?2400:2200,()=>{ SC.res='verdict'; $('scene').dataset.res='verdict'; SC.spot=''; SC.lbl=''; camTo(''); verdict(); sceneRender(); });
