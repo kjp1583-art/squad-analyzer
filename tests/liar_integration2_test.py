@@ -44,6 +44,14 @@ async def until(fn, t=10):
         await asyncio.sleep(.3)
     return False
 async def phase(pg): return (await pg.inner_text('#phName')) if await pg.locator('#room').is_visible() else ''
+async def until_js(pg, expr, t=8):
+    end = time.time() + t
+    while time.time() < end:
+        try:
+            if await pg.evaluate(expr): return True
+        except Exception: pass
+        await asyncio.sleep(.25)
+    return False
 async def waitphase(pg, txt, t=8):
     end = time.time() + t
     while time.time() < end:
@@ -126,7 +134,14 @@ async def main():
             for n in names: api(n, 'vote', code=code, target=L if 'u_' + n != L else 'u_' + names[0] if L != 'u_' + names[0] else 'u_' + names[1])
             skip(4)
             ln = L[2:]
-            check('C 지목되면 마지막 기회 단계', await waitphase(pg[ln], '마지막') or peek(code)['state'] == 'guess', peek(code)['state'])
+            # [2026-12-06] 먼저 「라이어 공개」(○○ 님 = 라이어 · 그는 라이어가… 맞습니다) → 그다음 마지막 기회
+            check('C 지목되면 먼저 라이어 공개 단계', await waitphase(pg[names[0]], '라이어 공개') and peek(code)['state'] == 'caught', peek(code)['state'])
+            check('C 공개 단계엔 아직 입력창이 없다', not await pg[ln].locator('#guessForm').is_visible())
+            oth = [n for n in names if n != ln][0]
+            check('C 공개 연출 「라이어가… 맞습니다.」', await until_js(pg[oth], "document.getElementById('ann').textContent.includes('맞습니다')", 14))
+            check('C 공개 카드에 지목된 이름', ln in await pg[oth].inner_text('#bMain'), await pg[oth].inner_text('#bMain'))
+            skip(13)
+            check('C 공개가 끝나면 마지막 기회 단계', await waitphase(pg[ln], '마지막') or peek(code)['state'] == 'guess', peek(code)['state'])
             await pg[ln].wait_for_selector('#guessForm', state='visible', timeout=6000)
             check('C 다른 사람에겐 입력창이 없다', not [n for n in names if n != ln and await pg[n].locator('#guessForm').is_visible()])
             await pg[ln].fill('#guessIn', W); await pg[ln].click('#guessBtn')
@@ -140,7 +155,7 @@ async def main():
             to_vote(code)
             r = peek(code); L = r['secret']['liars'][0]
             for n in names: api(n, 'vote', code=code, target=L if 'u_' + n != L else 'u_' + (names[0] if L != 'u_' + names[0] else names[1]))
-            skip(4); ln = L[2:]
+            skip(4); ln = L[2:]; skip(13)
             await pg[ln].wait_for_selector('#guessForm', state='visible', timeout=6000)
             await pg[ln].fill('#guessIn', '엉뚱한말'); await pg[ln].press('#guessIn', 'Enter')
             check('C 틀리면 결과(시민 승)', await until(lambda: peek(code)['state'] == 'result', 8))
@@ -167,7 +182,7 @@ async def main():
             to_vote(code)
             for n in names8: api(n, 'vote', code=code, target=Ls[0] if 'u_' + n != Ls[0] else Ls[1])
             skip(4)
-            check('E 8명판이 결과/마지막 기회까지 간다', peek(code)['state'] in ('guess', 'result'), peek(code)['state'])
+            check('E 8명판이 결과/마지막 기회까지 간다', peek(code)['state'] in ('caught', 'guess', 'result'), peek(code)['state'])
             for n in names8: check(f'콘솔 오류 0 ({n})', not pg[n]._errs, pg[n]._errs[:2])
             await br.close()
     finally:
