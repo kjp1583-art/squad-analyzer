@@ -89,7 +89,7 @@ NAMES_JS = r"""
 # 내부티어 칸의 이름 버튼은 openPlayerCard(...) 로 프로필 카드를 연다 — 그 이름을 그대로 꺼내 판정한다.
 TB_NAMES_JS = r"""
 () => {
-  const out = [...document.querySelectorAll('#view .tb-name')].map(b => {
+  const out = [...document.querySelectorAll('#view .tb-name, #view .tv-c')].map(b => {
     const m = /openPlayerCard\(&quot;(.*?)&quot;\)/.exec(b.getAttribute('onclick') || '') ||
               /openPlayerCard\("(.*?)"\)/.exec(b.getAttribute('onclick') || '');
     return m ? m[1].replace(/&amp;/g, '&') : null;
@@ -141,7 +141,7 @@ async def main():
         t = await ev("""()=>{
           const inBoard=new Set(); LEAGUES.forEach(L=>L.groups.forEach(g=>g.cols.forEach(c=>inBoard.add(c))));
           let exp=0; for(const [n,a] of ASSESSMENTS) if(!isDeparted(n)&&inBoard.has(a.tier)) exp++;
-          return {shown:document.querySelectorAll('#view .tb-name').length, exp,
+          return {shown:document.querySelectorAll('#view .tb-name, #view .tv-c').length, exp,
                   depTotal:ASSESSMENTS.size-[...ASSESSMENTS.keys()].filter(n=>!isDeparted(n)).length};
         }""")
         names = await ev(TB_NAMES_JS)
@@ -164,10 +164,10 @@ async def main():
         late = await ev("""async ()=>{
           DEPARTED_SET=new Set(); ASSESSMENTS=new Map(); TIER_AVG={}; DATA_SEQ++;
           renderTiers();
-          const before=document.querySelectorAll('#view .tb-name').length;
+          const before=document.querySelectorAll('#view .tb-name, #view .tv-c').length;
           await loadDeparted();
           await new Promise(r=>setTimeout(r,300));
-          return {before, after:document.querySelectorAll('#view .tb-name').length};
+          return {before, after:document.querySelectorAll('#view .tb-name, #view .tv-c').length};
         }""")
         names2 = await ev(NAMES_JS)
         ok(late['before'] == 0 and late['after'] > 0,

@@ -569,6 +569,36 @@ window.SGG_DC_BOOT=(function(){
   .tb-rel.r-hi{color:#5fd39a;background:rgba(43,177,119,.14)}
   .tb-rel.r-mid{color:#d8b54a;background:rgba(255,210,74,.10)}
   .tb-rel.r-lo{color:var(--mut)}
+  /* 🗂 [2026-12-07 사장님 「사진처럼 한눈에 모든 인원의 내부티어가 들어오게」 → 시안 C 구역형 선택]
+     PC 는 서부·동부 두 판 대신 시트처럼 한 판 11칸(0 · I·II·III 上中下 · 휴면). 평가는 색 대신 모양(▲저평가 ▼고평가 · ▲▲/▼▼ 오염) —
+     I티어 빨강·II티어 파랑 칸에 빨강·파랑 글자를 얹으면 묻힌다. 칸마다 ▲ 는 위·▼ 는 아래로 모으고 바탕을 깐다. 폰(≤760px)은 예전 접는 판 그대로. */
+  .tv{margin:10px 0 6px;overflow-x:auto}
+  .tv-grid{display:grid;grid-template-columns:minmax(60px,.7fr) repeat(9,minmax(84px,1fr)) minmax(70px,.85fr);gap:0 6px}
+  .tv-h,.tv-s{text-align:center;font-size:12px}
+  .tv-h{font-weight:900;font-size:13px;padding:6px 0;border-radius:8px 8px 0 0}
+  .tv-h.g0{background:#1f4d33;color:#7ee081}.tv-h.g1{background:#5c1f27;color:#ff8a95}.tv-h.g2{background:#1e3a63;color:#8fbaff}.tv-h.g3{background:#5a4517;color:#ffd77a}.tv-h.gz{background:#2a2f3a;color:#aab}
+  .tv-s{display:flex;align-items:center;justify-content:center;gap:5px;font-weight:800;color:var(--sub);padding:4px 0;border-bottom:2px solid var(--line);background:rgba(255,255,255,.03)}
+  .tv-s.g0{border-color:#3c8a5a}.tv-s.g1{border-color:#c44a58}.tv-s.g2{border-color:#4a78c4}.tv-s.g3{border-color:#c4a04a}
+  .tv-cnt{font-weight:600;opacity:.6;font-size:11px}
+  .tv-ud{display:inline-flex;gap:3px;font-size:10px}.tv-ud i,.tv-lg i{font-style:normal;font-weight:900}
+  .tv-ud .u,.tv-lg .u{color:#5fd39a}.tv-ud .d,.tv-lg .d{color:#ff6b6b}
+  .tv-col{display:flex;flex-direction:column;min-width:0}
+  .tv-c{display:flex;align-items:center;height:21px;padding:0 4px 0 5px;margin:1px 0;border:0;border-radius:4px;background:transparent;
+    color:var(--txt);font:inherit;font-size:11.5px;letter-spacing:-.2px;cursor:pointer;min-width:0;white-space:nowrap;text-align:left;width:100%}
+  .tv-c:hover{background:rgba(255,255,255,.08)}
+  .tv-c.on{box-shadow:inset 0 0 0 1px rgba(255,210,74,.7)}
+  .tv-n{overflow:hidden;text-overflow:ellipsis}
+  .tv-c.m1{background:rgba(95,211,154,.16)}.tv-c.m2{background:rgba(95,211,154,.34)}
+  .tv-c.m-1{background:rgba(255,107,107,.16)}.tv-c.m-2{background:rgba(255,107,107,.34)}
+  .tv-c.m2 .tv-n,.tv-c.m-2 .tv-n{font-weight:900}
+  .tv-m{margin-left:auto;font-style:normal;font-size:10px;font-weight:900;padding-left:3px}
+  .tv-c.m1 .tv-m,.tv-c.m2 .tv-m{color:#5fd39a}.tv-c.m-1 .tv-m,.tv-c.m-2 .tv-m{color:#ff8080}
+  .tv-c.lo .tv-n{opacity:.45}
+  .tv-c.gz .tv-n{color:var(--mut)}
+  .tv-c.gz .tv-n::before{content:'';display:inline-block;width:6px;height:6px;border-radius:2px;margin-right:4px;vertical-align:middle;background:#555}
+  .tv-c.zt0 .tv-n::before{background:#7ee081}.tv-c.zt1 .tv-n::before{background:#ff8a95}.tv-c.zt2 .tv-n::before{background:#8fbaff}.tv-c.zt3 .tv-n::before{background:#ffd77a}
+  .tv-lg{display:flex;gap:14px;font-size:12px;color:var(--sub);margin:6px 2px 0;flex-wrap:wrap}
+  .tv-lg i{margin-right:3px}
   @media (prefers-reduced-motion: reduce){.relb{transition:none}}
   /* 🗡 상현(파워랭킹 1~3위) / 🌙 하현(4~6위) = 십이귀월 정예 타이틀 배지 */
   .sanghyun{display:inline-block;padding:2px 8px;border-radius:6px;font-size:var(--fs-sm);font-weight:800;background:linear-gradient(135deg,#3a1020,#7a1f2e);color:#ffd24a;border:1px solid #c9a24a;white-space:nowrap}
@@ -11508,6 +11538,35 @@ function tierFunHtml(){
     ${parts.map(x=>x[1]).join("")}
   </details>`;
 }
+/* 🗂 [2026-12-07] 내부티어 한 판(PC) — 시안 C 구역형. 칸마다 ▲(저평가·오염↑) 위 · 무표시(적절·표본부족) 가운데 · ▼(고평가·오염↓) 아래.
+   휴면은 제 티어 칸이 아니라 맨 오른쪽 💤 칸에 모으고, 이름 앞 작은 네모 색으로 원래 티어를 보인다. 탈퇴자는 renderTiers 가 이미 뺐다. */
+const TV_COLS=[{k:'0',g:'0',lab:'0티어',sub:''},
+  {k:'1上',g:'1',lab:'I 티어',sub:'上'},{k:'1中',g:'1',sub:'中'},{k:'1下',g:'1',sub:'下'},
+  {k:'2上',g:'2',lab:'II 티어',sub:'上'},{k:'2中',g:'2',sub:'中'},{k:'2下',g:'2',sub:'下'},
+  {k:'3上',g:'3',lab:'III 티어',sub:'上'},{k:'3中',g:'3',sub:'中'},{k:'3下',g:'3',sub:'下'},
+  {k:'Z',g:'z',lab:'휴면',sub:'💤'}];
+function tvMove(a){ const l=String(a.label||''); return l==='오염평가↑'?2:l==='오염평가↓'?-2:l==='저평가'?1:l==='고평가'?-1:0; }
+function tierGlanceHtml(byTier){
+  const by={}; TV_COLS.forEach(c=>by[c.k]=[]);
+  for(const t in byTier) for(const a of byTier[t]){ const k=a.label==='휴면'?'Z':a.tier; if(by[k]) by[k].push(a); }
+  for(const k in by) by[k]=by[k].map((a,i)=>[a,i]).sort((x,y)=>(tvMove(y[0])-tvMove(x[0]))||(x[1]-y[1])).map(x=>x[0]);   // 같은 구역 안은 시트 순서 그대로
+  by.Z.sort((x,y)=>String(x.tier).localeCompare(String(y.tier)));
+  const gl=m=>m===2?'▲▲':m===1?'▲':m===-1?'▼':m===-2?'▼▼':'';
+  let head='';
+  for(let i=0;i<TV_COLS.length;){ const c=TV_COLS[i]; let n=1; while(TV_COLS[i+n]&&TV_COLS[i+n].g===c.g) n++;
+    head+=`<div class="tv-h g${c.g}" style="grid-column:span ${n}">${c.lab}</div>`; i+=n; }
+  const sub=TV_COLS.map(c=>{ const arr=by[c.k], up=arr.filter(a=>tvMove(a)>0).length, dn=arr.filter(a=>tvMove(a)<0).length;
+    return `<div class="tv-s g${c.g}"><b>${c.sub||'&nbsp;'}</b><span class="tv-cnt">${arr.length}</span>`
+      +(c.k!=='Z'?`<span class="tv-ud">${up?`<i class="u">▲${up}</i>`:''}${dn?`<i class="d">▼${dn}</i>`:''}</span>`:'')+`</div>`; }).join("");
+  const cols=TV_COLS.map(c=>`<div class="tv-col">${by[c.k].map(a=>{
+      const m=tvMove(a), lo=a.rel&&a.rel.grade==='하'&&a.label!=='표본부족';
+      const zt=c.k==='Z'?' zt'+String(a.tier).charAt(0):'';
+      const tip=a.name+' · '+(a.label||'')+(a.rel&&a.label!=='표본부족'?' · 신뢰도 '+a.rel.grade:'')+(a.implPct!=null?' · 클랜 상위 '+a.implPct+'%':'');
+      return `<button class="tv-c g${c.g}${zt} m${m}${lo?' lo':''}${PCARD===a.name?' on':''}" title="${escAttr(tip)}" onclick="openPlayerCard(${JSON.stringify(a.name).replace(/"/g,'&quot;')})"><span class="tv-n">${esc(shortName(a.name))}</span>${gl(m)?`<i class="tv-m">${gl(m)}</i>`:''}</button>`;
+    }).join("")}</div>`).join("");
+  return `<div class="tv"><div class="tv-grid">${head}${sub}${cols}</div>
+    <div class="tv-lg"><span><i class="u">▲</i>저평가</span><span><i class="u">▲▲</i>오염↑</span><span><i class="d">▼</i>고평가</span><span><i class="d">▼▼</i>오염↓</span><span style="opacity:.45">흐림 = 신뢰도 하</span></div></div>`;
+}
 function renderTiers(){
   const r1=v=>v!=null?Math.round(v):'—';
   const byTier={};
@@ -11550,7 +11609,7 @@ function renderTiers(){
 
 
   const _tbPhone = !!(window.matchMedia && matchMedia("(max-width:760px)").matches);   // ✂️ [2026-11-03 P-37] 폰에서는 첫 리그만 펼치고 나머지는 제목 줄로 접어 둔다(PC 는 그대로 모두 펼침)
-  const boards = LEAGUES.map((L,li)=>{
+  const boards = !_tbPhone ? tierGlanceHtml(byTier) : LEAGUES.map((L,li)=>{
     const total = L.groups.reduce((n,g)=>n+g.cols.reduce((m,c)=>m+((byTier[c]||[]).length),0),0);
     const cols  = L.groups.map(g=>`<div class="tb-group ${g.cls}" style="--n:${g.cols.length}">
         <div class="tb-ghead">${esc(g.label)}</div>
@@ -17009,7 +17068,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612061530";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612071215";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
