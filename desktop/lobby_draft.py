@@ -519,6 +519,7 @@ class DraftEngine:
             self._countdown(f"🤝 무승부 — {tight_name(na)} · {tight_name(nb)} 다시")
             return
         win, lose = (na, nb) if res > 0 else (nb, na)
+        wh, lh = (ha, hb) if res > 0 else (hb, ha)
         self.captains = [win, lose]
         self.winner, self.loser = win, lose
         self.tie_pair = []
@@ -526,7 +527,7 @@ class DraftEngine:
         self.phase = "side"
         self.ask_tries = 0
         self.deadline = self.now() + self.ASK_WAIT
-        self.says(f"👑 {tight_name(win)} 승 ({ha}>{hb}) — 선/후?")
+        self.says(f"👑 {tight_name(win)} 승 ({wh}>{lh}) — 선/후?")
 
     # ── ② 선/후 ──
     def _feed_side(self, name, body):

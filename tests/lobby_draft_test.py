@@ -125,6 +125,11 @@ def test_engine_basics():
           eng.winner == "김철수" and eng.phase == "side", (eng.winner, eng.phase))
     check("팀장 확정 공지는 승자 한 줄(가위>보 · 선/후?)",
           "👑 김철수 승 (가위>보) — 선/후?" in eng.sent, eng.sent[-2:])
+    e2 = ld.DraftEngine(TEN, now=Clock())
+    e2.start()
+    e2.feed("김철수", "가위")
+    e2.feed("박민수", "바위")
+    check("두 번째 사람이 이겨도 '승자 손>패자 손' 으로 표기", "👑 박민수 승 (바위>가위) — 선/후?" in e2.sent, e2.sent[-1])
     eng.feed("김철수", "후")
     check("승자가 '후' → 진영 선택권은 패자에게", eng.seon == "박민수" and eng.hu == "김철수")
     eng.feed("박민수", "레드")
