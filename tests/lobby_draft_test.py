@@ -116,15 +116,15 @@ def test_engine_basics():
     eng = ld.DraftEngine(TEN, now=Clock())
     eng.start()
     check("시작하자마자 가위바위보 안내가 나감",
-          "가위바위보" in eng.sent[0] and "(먼저 내는 2명이 팀장)" in eng.sent[0], eng.sent[:2])
+          eng.sent[0] == "🎲 팀장 가위바위보", eng.sent[:2])
 
     eng.feed("김철수", "가위")
     check("한 명만 냈을 때는 아직 팀장 확정 전", eng.phase == "rps" and not eng.winner)
     eng.feed("박민수", "보")
     check("두 번째가 내면 승패 판정(가위>보)",
           eng.winner == "김철수" and eng.phase == "side", (eng.winner, eng.phase))
-    check("팀장 확정 공지에 두 이름이 다 들어감",
-          "김철수" in spoken(eng) and "박민수" in spoken(eng))
+    check("팀장 확정 공지는 승자 한 줄(가위>보 · 선/후?)",
+          "👑 김철수 승 (가위>보) — 선/후?" in eng.sent, eng.sent[-2:])
     eng.feed("김철수", "후")
     check("승자가 '후' → 진영 선택권은 패자에게", eng.seon == "박민수" and eng.hu == "김철수")
     eng.feed("박민수", "레드")
@@ -133,7 +133,10 @@ def test_engine_basics():
           len(eng.roster) == 8 and "김철수" not in [n for _i, n in eng.roster]
           and "박민수" not in [n for _i, n in eng.roster])
     check("번호 1~8 이 로비 순서대로", [n for n, _nm in eng.roster] == list(range(1, 9)))
-    check("번호 명단을 로비에 공지", "1.맛동산장인유미" in spoken(eng))
+    board = eng.sent[-1]
+    check("지목 판 — 'HH:MM / 블루 / 레드 / 남은인원 / 두 명씩' 만", board.split("\n")[1:4] == ["블루 김철수", "레드 박민수", "남은인원"]
+          and board.split("\n")[4].startswith("1. 맛동산장인유미 / 2. "), board)
+    check("지목 판에 차례·추천·이모지 없음", not any(w in board for w in ("차례", "★", "🔵", "🔴", "번호나")), board)
 
 
 # ─────────────────────── 3. 전체 흐름 ───────────────────────
@@ -173,7 +176,8 @@ def test_full_flow():
     check("남은 1명은 선 팀으로 자동 배정하고 종료",
           eng.phase == "done" and TEN[9] in eng.teams["블루"] and len(eng.teams["블루"]) == 5)
     check("최종 5:5 명단을 로비에 확정 공지",
-          "🏁 팀뽑 종료!" in spoken(eng) and "🔵 블루 (5명)" in spoken(eng) and "🔴 레드 (5명)" in spoken(eng))
+          eng.sent[-1].split("\n")[1:] == ["블루 " + " ".join(ld.tight_name(n) for n in eng.teams["블루"]),
+                                            "레드 " + " ".join(ld.tight_name(n) for n in eng.teams["레드"])], eng.sent[-1])
     check("종료 뒤 채팅에는 반응하지 않음",
           (eng.feed(TEN[1], "8"), eng.phase) == (None, "done"))
 
@@ -206,10 +210,10 @@ def test_abbreviation_and_ambiguity():
 
     eng.feed(draft_cap, "맛")
     check("'맛'은 두 명과 겹침 → 확정하지 않고 후보 번호를 알려 줌",
-          "후보가 2명" in spoken(eng) and len(eng.teams["블루"]) == 1)
+          "❓ '맛' — 1번/" in spoken(eng) and len(eng.teams["블루"]) == 1)
     check("모호할 때는 차례가 넘어가지 않음", eng.turn == 0)
     eng.feed(draft_cap, "맛장유")
-    check("'맛장유'도 두 명과 겹쳐 재요청", "후보가 2명" in spoken(eng) and len(eng.teams["블루"]) == 1)
+    check("'맛장유'도 두 명과 겹쳐 재요청", "❓ '맛장유' — " in spoken(eng) and len(eng.teams["블루"]) == 1)
     eng.feed(draft_cap, "1번")
     check("번호로 다시 고르면 확정", len(eng.teams["블루"]) == 2)
 
@@ -232,12 +236,12 @@ def test_ignored_and_errors():
     check("로비 인원이 아니면 무시", len(eng.teams["블루"]) == 1)
     eng.feed(TEN[1], "1")
     eng.feed(TEN[2], "99")
-    check("번호 범위 밖은 안내만, 차례 유지", eng.turn == 1 and "1~8번" in spoken(eng),
+    check("번호 범위 밖은 안내만, 차례 유지", eng.turn == 1 and "99번 없음 (1~8)" in spoken(eng),
           (eng.turn, eng.sent[-1]))
     eng.feed(TEN[2], "zzzz")
     check("알아들을 수 없는 잡담은 조용히 무시", eng.turn == 1)
     eng.feed(TEN[2], "1")
-    check("이미 뽑힌 번호는 안내만, 차례 유지", eng.turn == 1 and "이미 뽑혔" in spoken(eng))
+    check("이미 뽑힌 번호는 안내만, 차례 유지", eng.turn == 1 and "1번 이미 뽑힘" in spoken(eng))
 
     eng.feed(TEN[2], "2")
     eng.feed(TEN[2], "3 4")
@@ -251,7 +255,7 @@ def test_countdown_lines():
     eng = ld.DraftEngine(TEN, now=clk)
     eng.start()
     check("안내문 다음에 '3' 이 바로 따로 나감(한 줄에 몰아 보내지 않음)",
-          eng.sent[:2] == ["🎲 팀장 가위바위보! (먼저 내는 2명이 팀장)", "3"], eng.sent[:3])
+          eng.sent[:2] == ["🎲 팀장 가위바위보", "3"], eng.sent[:3])
     check("'2'·'1'·'가위바위보!' 는 큐에 대기(전송 함수가 한 번도 막히지 않음)", len(eng.sent) == 2, eng.sent)
     got = ["3"]
     for _ in range(3):
@@ -298,7 +302,7 @@ def test_timeout():
     eng.start()
     clk.tick(ld.DraftEngine.COUNTDOWN_GAP * (len(ld.DraftEngine.COUNTDOWN) - 1) + ld.DraftEngine.RPS_WAIT + 1)
     eng.tick()
-    check("가위바위보 응답이 없으면 다시 카운트", "다시 카운트" in eng.sent[-2] and eng.sent[-1] == "3"
+    check("가위바위보 응답이 없으면 다시 카운트", eng.sent[-2] == "⏳ 다시" and eng.sent[-1] == "3"
           and eng.phase == "rps", eng.sent[-2:])
     eng.feed(TEN[1], "바위")
     for _ in range(4):
@@ -311,7 +315,7 @@ def test_timeout():
     play_to_draft(eng2)
     clk2.tick(ld.DraftEngine.PICK_WAIT + 1)
     eng2.tick()
-    check("지목이 없으면 추천과 함께 다시 안내(⏳)", eng2.sent[-1].startswith("⏳") and "차례" in eng2.sent[-1]
+    check("지목이 없으면 판을 다시 보냄", "남은인원" in eng2.sent[-1]
           and eng2.phase == "draft", eng2.sent[-1])
     for _ in range(ld.DraftEngine.PICK_TRIES + 1):
         clk2.tick(ld.DraftEngine.PICK_WAIT + 1)
@@ -547,22 +551,23 @@ def test_recommendations():
     # 엔진: 차례마다 추천이 바뀌는지 — 포지션이 차면 그 포지션 추천이 사라진다
     eng = ld.DraftEngine(TEN, now=Clock(), stats=STATS)
     play_to_draft(eng)                       # 블루 팀장 = 김철수(탑)
-    turn1 = eng.sent[-1]
-    check("첫 차례 안내에 ★추천이 붙음", "★[" in turn1, turn1)
-    check("첫 추천 — 원딜 1순위(맛동산장인유미)", "1.맛동산장인유미 ★[빈 포지션 원딜 · 전투력 1위]" in turn1, turn1)
-    check("데이터 없는 후보에는 ★가 붙지 않음", "8.서하늘 ★" not in turn1)
+    rec_of = lambda e: [ln for ln in e.lines if ln.startswith("★추천")][-1]
+    turn1 = rec_of(eng)
+    check("추천은 로비 채팅이 아니라 진행창에만", "★" not in eng.sent[-1] and "★" in turn1, (eng.sent[-1], turn1))
+    check("첫 추천 — 원딜 1순위(맛동산장인유미)", "1.맛동산장인유미[빈 포지션 원딜 · 전투력 1위]" in turn1, turn1)
+    check("데이터 없는 후보에는 ★가 붙지 않음", "8.서하늘[" not in turn1)
 
     eng.feed(eng._current_captain(), "1")    # 블루 → 맛동산(원딜)
-    red_turn = eng.sent[-1]
+    red_turn = rec_of(eng)
     check("후 팀장 차례 — 정글은 이미 있으니 보너스 없는 박민수는 추천 제외",
-          "2.박민수 ★" not in red_turn, red_turn)
+          "2.박민수[" not in red_turn, red_turn)
     check("후 팀장 추천은 빈 포지션 기준(미드·원딜)",
-          "5.한예린 ★[빈 포지션 미드" in red_turn and "4.정수빈 ★[빈 포지션 원딜" in red_turn, red_turn)
+          "5.한예린[빈 포지션 미드" in red_turn and "4.정수빈[빈 포지션 원딜" in red_turn, red_turn)
 
     eng.feed(eng._current_captain(), "3 4")  # 레드 → 박민수·최지훈
-    blue_turn = eng.sent[-1]
+    blue_turn = rec_of(eng)
     check("블루 다음 차례 — 남은 인원·빈 포지션에 맞춰 추천이 바뀜",
-          "2.박민수 ★[빈 포지션 정글 · 전투력 1위]" in blue_turn, blue_turn)
+          "2.박민수[빈 포지션 정글 · 전투력 1위]" in blue_turn, blue_turn)
 
 
 # ─────────────────────── 5. LCU 응답·실행기 구조 ───────────────────────
@@ -1076,7 +1081,7 @@ def test_real_lobby_1207():
     r._pump()
     check("12/07 호스트 'ㅉㅉㅉㅉㅉ' 1/2 로 받음", r.engine.rps_round == [("맛동산장인  유미", "가위")], r.engine.rps_round)
     check("12/07 받은 손을 채팅에 바로 알림(손 모양은 숨김)",
-          any(t.startswith("✋ 1/2") and "유미" in t and "가위" not in t for t in r.engine.sent), r.engine.sent[-2:])
+          "✋ 맛동산장인유미 (1/2)" in r.engine.sent, r.engine.sent[-2:])
     say("7e2bfe82", "ㅃ")
     r._pump()
     check("12/07 관전 슬롯 방장 손은 안 받음", len(r.engine.rps_round) == 1, r.engine.rps_round)
@@ -1087,6 +1092,14 @@ def test_real_lobby_1207():
     check("12/07 좌 거 'ㅁㅁㅁㅁㅁ' → 팀장 확정",
           r.engine.phase == "side" and r.engine.captains == ["좌 거", "맛동산장인  유미"],
           (r.engine.phase, r.engine.captains))
+    say("7e2bfe82", "2팀 23:14 ㅎㅌ\n블루 : \n레드 :")        # 방장이 적는 방 번호 줄
+    say("1a69a4f5", "선")
+    r._pump()
+    say("1a69a4f5", "블루")
+    r._pump()
+    head = r.engine.sent[-1].split("\n")
+    check("12/07 판 머리 'N팀' 은 로비 채팅의 방 번호를 따름", head[0].startswith("2팀 "), head[:2])
+    check("12/07 판 이름은 띄어쓰기 없이", head[1] == "블루 좌거" and head[2] == "레드 맛동산장인유미", head[:3])
 
 
 def main():
