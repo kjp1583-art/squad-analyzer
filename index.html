@@ -470,6 +470,8 @@ window.SGG_DC_BOOT=(function(){
   .tb-group.t2 .tb-ghead{background:linear-gradient(180deg,#1e3a63,#172c4b);color:#8fbaff}
   .tb-group.t3 .tb-ghead{background:linear-gradient(180deg,#5a4517,#453511);color:#ffd77a}
   .tb-group.t0{border-color:rgba(126,224,129,.32)}
+  .tb-group.tz .tb-ghead{background:#2a2f3a;color:#aab}
+  .tb-group.tz{border-color:rgba(170,170,187,.25)}
   .tb-group.t1{border-color:rgba(255,138,149,.32)}
   .tb-group.t2{border-color:rgba(143,186,255,.32)}
   .tb-group.t3{border-color:rgba(255,215,122,.32)}
@@ -573,7 +575,7 @@ window.SGG_DC_BOOT=(function(){
      PC 는 서부·동부 두 판 대신 시트처럼 한 판 11칸(0 · I·II·III 上中下 · 휴면). 평가는 색 대신 모양(▲저평가 ▼고평가 · ▲▲/▼▼ 오염) —
      I티어 빨강·II티어 파랑 칸에 빨강·파랑 글자를 얹으면 묻힌다. 칸마다 ▲ 는 위·▼ 는 아래로 모으고 바탕을 깐다. 폰(≤760px)은 예전 접는 판 그대로. */
   .tv{margin:10px 0 6px;overflow-x:auto}
-  .tv-grid{display:grid;grid-template-columns:minmax(60px,.7fr) repeat(9,minmax(84px,1fr)) minmax(70px,.85fr);gap:0 6px}
+  .tv-grid{display:grid;grid-template-columns:repeat(9,minmax(84px,1fr)) minmax(84px,1fr);gap:0 6px}
   .tv-h,.tv-s{text-align:center;font-size:12px}
   .tv-h{font-weight:900;font-size:13px;padding:6px 0;border-radius:8px 8px 0 0}
   .tv-h.g0{background:#1f4d33;color:#7ee081}.tv-h.g1{background:#5c1f27;color:#ff8a95}.tv-h.g2{background:#1e3a63;color:#8fbaff}.tv-h.g3{background:#5a4517;color:#ffd77a}.tv-h.gz{background:#2a2f3a;color:#aab}
@@ -11540,7 +11542,7 @@ function tierFunHtml(){
 }
 /* 🗂 [2026-12-07] 내부티어 한 판(PC) — 시안 C 구역형. 칸마다 ▲(저평가·오염↑) 위 · 무표시(적절·표본부족) 가운데 · ▼(고평가·오염↓) 아래.
    휴면은 제 티어 칸이 아니라 맨 오른쪽 💤 칸에 모으고, 이름 앞 작은 네모 색으로 원래 티어를 보인다. 탈퇴자는 renderTiers 가 이미 뺐다. */
-const TV_COLS=[{k:'0',g:'0',lab:'0티어',sub:''},
+const TV_COLS=[
   {k:'1上',g:'1',lab:'I 티어',sub:'上'},{k:'1中',g:'1',sub:'中'},{k:'1下',g:'1',sub:'下'},
   {k:'2上',g:'2',lab:'II 티어',sub:'上'},{k:'2中',g:'2',sub:'中'},{k:'2下',g:'2',sub:'下'},
   {k:'3上',g:'3',lab:'III 티어',sub:'上'},{k:'3中',g:'3',sub:'中'},{k:'3下',g:'3',sub:'下'},
@@ -11548,7 +11550,7 @@ const TV_COLS=[{k:'0',g:'0',lab:'0티어',sub:''},
 function tvMove(a){ const l=String(a.label||''); return l==='오염평가↑'?2:l==='오염평가↓'?-2:l==='저평가'?1:l==='고평가'?-1:0; }
 function tierGlanceHtml(byTier){
   const by={}; TV_COLS.forEach(c=>by[c.k]=[]);
-  for(const t in byTier) for(const a of byTier[t]){ const k=a.label==='휴면'?'Z':a.tier; if(by[k]) by[k].push(a); }
+  for(const t in byTier) if(by[t]) by[t].push(...byTier[t]);
   for(const k in by) by[k]=by[k].map((a,i)=>[a,i]).sort((x,y)=>(tvMove(y[0])-tvMove(x[0]))||(x[1]-y[1])).map(x=>x[0]);   // 같은 구역 안은 시트 순서 그대로
   by.Z.sort((x,y)=>String(x.tier).localeCompare(String(y.tier)));
   const gl=m=>m===2?'▲▲':m===1?'▲':m===-1?'▼':m===-2?'▼▼':'';
@@ -11559,7 +11561,7 @@ function tierGlanceHtml(byTier){
     return `<div class="tv-s g${c.g}"><b>${c.sub||'&nbsp;'}</b><span class="tv-cnt">${arr.length}</span>`
       +(c.k!=='Z'?`<span class="tv-ud">${up?`<i class="u">▲${up}</i>`:''}${dn?`<i class="d">▼${dn}</i>`:''}</span>`:'')+`</div>`; }).join("");
   const cols=TV_COLS.map(c=>`<div class="tv-col">${by[c.k].map(a=>{
-      const m=tvMove(a), lo=a.rel&&a.rel.grade==='하'&&a.label!=='표본부족';
+      const m=c.k==='Z'?0:tvMove(a), lo=a.rel&&a.rel.grade==='하'&&a.label!=='표본부족';
       const zt=c.k==='Z'?' zt'+String(a.tier).charAt(0):'';
       const tip=a.name+' · '+(a.label||'')+(a.rel&&a.label!=='표본부족'?' · 신뢰도 '+a.rel.grade:'')+(a.implPct!=null?' · 클랜 상위 '+a.implPct+'%':'');
       return `<button class="tv-c g${c.g}${zt} m${m}${lo?' lo':''}${PCARD===a.name?' on':''}" title="${escAttr(tip)}" onclick="openPlayerCard(${JSON.stringify(a.name).replace(/"/g,'&quot;')})"><span class="tv-n">${esc(shortName(a.name))}</span>${gl(m)?`<i class="tv-m">${gl(m)}</i>`:''}</button>`;
@@ -11573,7 +11575,9 @@ function renderTiers(){
   // 👥 [2026-11-27 사장님] 클랜 탈퇴자(DEPARTED)는 내부티어 화면에서 통째로 뺀다 — 칸 목록·명수·요약 카운트 모두.
   //   ASSESSMENTS 자체는 전원분을 담고 있으므로(카드·프로필용) 그리는 자리에서 거른다. isDeparted = 현재닉·과거닉·별칭.
   let cDep=0;   // 🚪 탈퇴자라서 표에서 뺀 인원(안내 문구용) — 예전에는 칸에 그대로 서 있었다
-  for(const [name,a] of ASSESSMENTS){ if(isDeparted(name)){ cDep++; continue; } (byTier[a.tier]||(byTier[a.tier]=[])).push(Object.assign({name},a)); }
+  // 💤 [2026-12-07 사장님 「0티어는 없앤 것 같다 — 지금 0티어 사람들은 휴면으로」] 0티어 칸은 없애고, 0티어·휴면 판정자를 한 칸('Z' = 휴면)에 모은다.
+  //   (클랜 휴면 = 당분간 못 뛰는 사람이 디스코드 닉을 '(휴)하리도리' 로 바꾸는 제도 — 0티어 셋이 그 상태였다.) 이름 앞 네모 색이 원래 티어다.
+  for(const [name,a] of ASSESSMENTS){ if(isDeparted(name)){ cDep++; continue; } const k=(a.label==='휴면'||String(a.tier)==='0')?'Z':a.tier; (byTier[k]||(byTier[k]=[])).push(Object.assign({name},a)); }
   let cU=0,cOk=0,cOv=0,cNa=0,cDorm=0;
   let cUr=0;
   let cRelHi=0,cRelMid=0,cRelLo=0;   // 🛡 ⑥ 신뢰도 배지 분포(탈퇴자 제외)
@@ -11599,7 +11603,7 @@ function renderTiers(){
         <span class="tb-nm">${esc(shortName(a.name))}</span>${rel}${chip}</button>`;
     }).join("");
     return `<div class="tb-col ${cls}">
-      <div class="tb-sub">${SUBLABEL[t.slice(1)]||'&nbsp;'}<span class="tb-cnt">${arr.length}</span></div>
+      <div class="tb-sub">${t==='Z'?'💤':(SUBLABEL[t.slice(1)]||'&nbsp;')}<span class="tb-cnt">${arr.length}</span></div>
       <div class="tb-list">
         <div class="tb-hrow" aria-hidden="true"><span>소환사</span><span>신뢰도</span><span>평가</span></div>
         ${names||'<div class="tb-empty">-</div>'}</div>
@@ -11609,7 +11613,9 @@ function renderTiers(){
 
 
   const _tbPhone = !!(window.matchMedia && matchMedia("(max-width:760px)").matches);   // ✂️ [2026-11-03 P-37] 폰에서는 첫 리그만 펼치고 나머지는 제목 줄로 접어 둔다(PC 는 그대로 모두 펼침)
-  const boards = !_tbPhone ? tierGlanceHtml(byTier) : LEAGUES.map((L,li)=>{
+  const _phLeagues = LEAGUES.map(L=>Object.assign({},L,{sub:L.sub.replace(/^0 · /,''),groups:L.groups.filter(g=>g.g!=='0')}))
+    .concat([{key:'dorm',name:'휴면',sub:'💤',groups:[{g:'z',label:'휴면',cls:'tz',cols:['Z']}]}]);
+  const boards = !_tbPhone ? tierGlanceHtml(byTier) : _phLeagues.map((L,li)=>{
     const total = L.groups.reduce((n,g)=>n+g.cols.reduce((m,c)=>m+((byTier[c]||[]).length),0),0);
     const cols  = L.groups.map(g=>`<div class="tb-group ${g.cls}" style="--n:${g.cols.length}">
         <div class="tb-ghead">${esc(g.label)}</div>
@@ -17068,7 +17074,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612071215";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612071225";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
