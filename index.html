@@ -3773,6 +3773,9 @@ function computeAssessments(){
   const _lastOf=lastGameDate, _gcut=ghostCutoff();   // 💘 [2026-10-18] 이상형월드컵 후보 명단도 같은 유령 기준을 쓰도록 함수로 뺐다(계산은 그대로)
   const members=[];
   for(const [name] of PLAYERS_ALL){ const t=tierOf(name); if(!t)continue;
+    // 🪪 [2026-12-07 사장님 「천쇄참월 > Nightroad 닉변했는데 천쇄참월이 내부티어에 남아 있다」] 옛 닉이 CLAN_TIERS 에 남아 있고
+    //   그 닉으로 몇 판이 따로 잡히면 같은 사람(PUUID)이 두 줄로 섰다. 대표닉(현재 닉)이 따로 기록·티어를 갖고 있으면 옛 닉 줄은 뺀다.
+    { const cn=canonOfName(name); if(cn&&cn!==name&&PLAYERS_ALL.has(cn)&&tierOf(cn)) continue; }
     const _last=_lastOf(PLAYERS_ALL.get(name));
     members.push({name,t,last:_last,m:tierMetricsOf(name,TIER_EVAL_GIDS),act:_last>=_gcut}); }   // 전체 데이터 기준
   const elig=members.filter(x=>x.m.g>=TIER_MIN_GAMES&&x.act&&!isDeparted(x.name));   // 👥 탈퇴자 분모 제외 — [2026-09-17] 대표닉 한 개(tnorm(x.name))만 보던 것을 isDeparted(현재닉·과거닉·별칭)로. 대표닉 문자열은 탭(협곡/칼바람)마다 달라 같은 사람을 다르게 판정했고, 닉변 뒤 탈퇴한 사람은 놓쳤다. 분석기 _sibgui_excluded·툴링과 같은 규칙
@@ -17074,7 +17077,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612071225";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612071510";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
