@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(HERE, 'web_replay'))
 import replay as R
 J = lambda route: ("(async()=>{go('%s');await new Promise(r=>setTimeout(r,1500));const de=document.documentElement;"
                    "return {route:'%s',screens:+(de.scrollHeight/innerHeight).toFixed(1),sw:de.scrollWidth,cw:de.clientWidth,"
-                   "leagues:document.querySelectorAll('details.tb-league').length,leaguesOpen:document.querySelectorAll('details.tb-league[open]').length,"
+                   "leagues:document.querySelectorAll('details.tb-league').length,leaguesOpen:document.querySelectorAll('details.tb-league[open]').length,glance:document.querySelectorAll('.tv .tv-c').length,"
                    "myfold:document.querySelectorAll('details.myfold').length,myfoldOpen:document.querySelectorAll('details.myfold[open]').length};})()") % (route, route)
 
 async def main():
@@ -29,7 +29,7 @@ async def main():
     ok(my['myfold'] == 8 and my['myfoldOpen'] == 1, f"멸망전: 카드 8개 중 4강만 펼침 ({my['myfoldOpen']}/{my['myfold']})")
     ok(ti['leagues'] == 2 and ti['leaguesOpen'] == 1, f"내부티어 폰: 첫 리그만 펼침 ({ti['leaguesOpen']}/{ti['leagues']})")
     pm, pn, pt = pc['evals']; print('PC', json.dumps(pc['evals'], ensure_ascii=False))
-    ok(pt['leagues'] == 2 and pt['leaguesOpen'] == 2, 'PC: 내부티어 두 리그 모두 펼침(예전 그대로)')
+    ok(pt['leagues'] == 0 and pt['glance'] > 0, f"PC: 내부티어는 한 판(11칸)으로 전원 표시 — 2026-12-07 시안 C ({pt['glance']}명)")
     ok(all(e['sw'] <= e['cw'] for e in pc['evals']), 'PC 가로 넘침 0')
     print('ALL PASS' if not fails else f'FAIL {len(fails)}'); return 1 if fails else 0
 sys.exit(asyncio.run(main()))
