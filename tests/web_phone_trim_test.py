@@ -27,9 +27,9 @@ async def main():
     ok(my['screens'] <= 6, f"멸망전 폰 {my['screens']}화면 ≤ 6 (옛 23.3)"); ok(nw['screens'] <= 10, f"주간스쿼드 폰 {nw['screens']}화면 ≤ 10 (옛 16.4)"); ok(ti['screens'] <= 6, f"내부티어 폰 {ti['screens']}화면 ≤ 6 (옛 13.2)")
     ok(all(e['sw'] <= e['cw'] for e in ph['evals']), '폰 가로 넘침 0')
     ok(my['myfold'] == 8 and my['myfoldOpen'] == 1, f"멸망전: 카드 8개 중 4강만 펼침 ({my['myfoldOpen']}/{my['myfold']})")
-    ok(ti['leagues'] == 2 and ti['leaguesOpen'] == 1, f"내부티어 폰: 첫 리그만 펼침 ({ti['leaguesOpen']}/{ti['leagues']})")
+    ok(ti['leagues'] == 3 and ti['leaguesOpen'] == 1, f"내부티어 폰: 서부·동부·휴면 중 첫 리그만 펼침 ({ti['leaguesOpen']}/{ti['leagues']})")
     pm, pn, pt = pc['evals']; print('PC', json.dumps(pc['evals'], ensure_ascii=False))
-    ok(pt['leagues'] == 0 and pt['glance'] > 0, f"PC: 내부티어는 한 판(11칸)으로 전원 표시 — 2026-12-07 시안 C ({pt['glance']}명)")
+    ok(pt['leagues'] == 0 and pt['glance'] > 0, f"PC: 내부티어는 한 판(10칸)으로 전원 표시 — 2026-12-07 시안 C ({pt['glance']}명)")
     ok(all(e['sw'] <= e['cw'] for e in pc['evals']), 'PC 가로 넘침 0')
     print('ALL PASS' if not fails else f'FAIL {len(fails)}'); return 1 if fails else 0
 sys.exit(asyncio.run(main()))
