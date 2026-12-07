@@ -452,7 +452,14 @@ class DraftEngine:
             return
         name = self._resolve(who)
         if not name:
-            return                                   # 로비 인원이 아니면(관전자·외부) 무시
+            # 로비 인원이 아니면(관전자·외부) 무시 — 다만 가위바위보 손이면 왜 안 받았는지 진행창에 남긴다.
+            # [2026-12-07 사장님 제보 "ㅉㅉ ㅁㅁ 외쳐도 전혀 감지를 못해"] 방장이 관전 슬롯에 앉아 낸 손이 조용히 버려졌다.
+            if self.phase == "rps" and str(who or "").strip() and parse_rps(body):
+                key = ("skip", name_key(who))
+                if key not in self._noticed:
+                    self._noticed.add(key)
+                    self.note(f"[진단] {str(who).strip()}님 손은 안 받았어요 — 참가자 명단에 없음(관전 슬롯?)")
+            return
         if self.phase == "rps":
             self._feed_rps(name, body)
         elif self.phase == "side":
@@ -480,6 +487,8 @@ class DraftEngine:
             return                                   # 한 판정에서 한 번만 센다
         self.rps_round.append((name, hand))
         if len(self.rps_round) < 2:
+            # [2026-12-07] 받은 손을 바로 알린다 — 표시가 없어 '감지 못함'으로 보였다. 손 모양은 숨긴다(두 번째 사람이 보고 이기는 손을 낼 수 있다).
+            self.says(f"✋ 1/2 — {name}님 냄 · 한 명 더!")
             return
         (na, ha), (nb, hb) = self.rps_round
         res = rps_result(ha, hb)
