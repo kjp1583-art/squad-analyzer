@@ -1034,6 +1034,61 @@ def test_compile():
             check("py_compile " + os.path.basename(path), False, e)
 
 
+def test_real_lobby_1207():
+    """[2026-12-07 사장님 제보 "3,2,1하고 ㅉㅉㅉ ㅁㅁㅁ 외쳐도 전혀 감지를 못해"] — 실제 로비 채팅 모양 그대로.
+    fromSummonerId=0 · fromId/fromPid='{puuid}@kr1.pvp.net' · type='groupchat' · 방장(우 거)은 관전 슬롯."""
+    ME = "cac75d28"
+    P = {"cac75d28": "맛동산장인  유미", "1a69a4f5": "좌 거", "7e2bfe82": "우 거", "e25a31d2": "난 오늘만 살아",
+         "b5380629": "Siah K", "631ea04d": "덜맞았네", "72e917d7": "한 입", "707f68d4": "반 가",
+         "6a4f5512": "브론즈장인신지드", "a7fe1bb4": "맨헤라공원팬티도둑"}
+    msgs, n = [], [0]
+
+    def say(pu, b):
+        n[0] += 1
+        msgs.append({"body": b, "fromId": pu + "@kr1.pvp.net", "fromPid": pu + "@kr1.pvp.net",
+                     "fromPuuid": pu, "fromSummonerId": 0, "id": f"179665291{n[0]:04d}:1", "type": "groupchat"})
+
+    class C:
+        cid = "31997d0f@lol-pre-game.kr1.pvp.net"
+
+        def chat_id(self):
+            return self.cid
+
+        def messages(self):
+            return list(msgs)
+
+        def participants(self):
+            return ld.chat_participant_names([{"gameName": v, "gameTag": "KR1", "id": k + "@kr1.pvp.net",
+                                               "pid": k + "@kr1.pvp.net", "puuid": k, "summonerId": 0, "name": ""}
+                                              for k, v in P.items()])
+
+        def send(self, t):
+            say(ME, t)
+            return True
+
+    names = [v for k, v in P.items() if k not in ("7e2bfe82", "a7fe1bb4")]   # 기본 선택: 관전 슬롯 둘 제외
+    r = ld.DraftRunner(client=C(), names=names)
+    r._me, r._my_puuid = "맛동산장인  유미", "cac75d28"
+    r.engine = ld.DraftEngine(names, send=r._chat_send)
+    r.engine.start()
+    r._pump()
+    say(ME, "ㅉㅉㅉㅉㅉ")
+    r._pump()
+    check("12/07 호스트 'ㅉㅉㅉㅉㅉ' 1/2 로 받음", r.engine.rps_round == [("맛동산장인  유미", "가위")], r.engine.rps_round)
+    check("12/07 받은 손을 채팅에 바로 알림(손 모양은 숨김)",
+          any(t.startswith("✋ 1/2") and "유미" in t and "가위" not in t for t in r.engine.sent), r.engine.sent[-2:])
+    say("7e2bfe82", "ㅃ")
+    r._pump()
+    check("12/07 관전 슬롯 방장 손은 안 받음", len(r.engine.rps_round) == 1, r.engine.rps_round)
+    check("12/07 안 받은 이유가 진행창에 남음", any("우 거" in ln and "[진단]" in ln for ln in r.engine.lines),
+          r.engine.lines[-3:])
+    say("1a69a4f5", "ㅁㅁㅁㅁㅁ")
+    r._pump()
+    check("12/07 좌 거 'ㅁㅁㅁㅁㅁ' → 팀장 확정",
+          r.engine.phase == "side" and r.engine.captains == ["좌 거", "맛동산장인  유미"],
+          (r.engine.phase, r.engine.captains))
+
+
 def main():
     test_parsing()
     test_engine_basics()
@@ -1060,6 +1115,7 @@ def main():
     test_debug_no_cid_includes_conv_types()
     test_bot_echo_filter()
     test_transient_pump_errors()
+    test_real_lobby_1207()
     test_compile()
     print()
     if FAILS:
