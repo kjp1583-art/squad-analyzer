@@ -176,6 +176,23 @@ def name_key(s):
     return "".join(t.split()).lower()
 
 
+def tight_name(s):
+    """표시용 닉 — 태그 떼고 띄어쓰기 전부 제거('맛동산장인  유미' → '맛동산장인유미'). 2026-12-07 사장님 지시."""
+    t = str(s or "").strip()
+    if "#" in t:
+        t = t.split("#")[0]
+    return "".join(t.split())
+
+
+_TEAM_NO_RE = re.compile(r"^\s*([1-9])\s*팀(?![가-힣])")
+
+
+def team_no_of(body):
+    """'2팀 23:14 ㅎㅌ' 같은 줄 → '2'. 아니면 ''."""
+    m = _TEAM_NO_RE.match(str(body or ""))
+    return m.group(1) if m else ""
+
+
 def is_subsequence(needle, hay):
     """글자 순서가 유지되면 True — '맛장유' ⊂ '맛동산장인유미'."""
     it = iter(hay)
@@ -376,6 +393,9 @@ class DraftEngine:
         self.deadline = 0.0
         self._noticed = set()
         self._pending = []      # [(보낼 시각, 문구)] — 카운트다운을 한 줄씩 순서대로 보내는 큐
+        self.team_no = ""       # 판 머리 'N팀' — 로비 채팅에 'N팀 HH:MM' 이 보이면 러너가 채운다
+        self.board_time = ""    # 판 머리 시각(지목 시작 시각, PC 시계)
+        self.clock = time.time
 
     # ── 바깥으로 말하기 ──
     def says(self, text):
@@ -413,7 +433,7 @@ class DraftEngine:
         self.tries = 0
         self.rps_round = []
         self.tie_pair = []
-        self._countdown("🎲 팀장 가위바위보! (먼저 내는 2명이 팀장)")
+        self._countdown("🎲 팀장 가위바위보")
         return self
 
     def _flush_pending(self):
@@ -444,7 +464,7 @@ class DraftEngine:
         if self.phase not in ("done", "aborted"):
             self.phase = "aborted"
             self._pending = []
-            self.says("⛔ 내전진행 중단 — " + str(reason))
+            self.says("⛔ 중단 — " + str(reason))
 
     # ── 채팅 한 줄 ──
     def feed(self, who, body):
@@ -488,7 +508,7 @@ class DraftEngine:
         self.rps_round.append((name, hand))
         if len(self.rps_round) < 2:
             # [2026-12-07] 받은 손을 바로 알린다 — 표시가 없어 '감지 못함'으로 보였다. 손 모양은 숨긴다(두 번째 사람이 보고 이기는 손을 낼 수 있다).
-            self.says(f"✋ 1/2 — {name}님 냄 · 한 명 더!")
+            self.says(f"✋ {tight_name(name)} (1/2)")
             return
         (na, ha), (nb, hb) = self.rps_round
         res = rps_result(ha, hb)
@@ -496,18 +516,18 @@ class DraftEngine:
             self.tie_pair = [na, nb]
             self.rps_round = []
             self.tries = 0
-            self._countdown(f"🤝 무승부! {na} · {nb} 한 번 더")
+            self._countdown(f"🤝 무승부 — {tight_name(na)} · {tight_name(nb)} 다시")
             return
         win, lose = (na, nb) if res > 0 else (nb, na)
+        wh, lh = (ha, hb) if res > 0 else (hb, ha)
         self.captains = [win, lose]
         self.winner, self.loser = win, lose
         self.tie_pair = []
         self._pending = []                               # 판정됐으면 남은 카운트 줄은 보내지 않는다
-        self.says(f"👑 팀장 확정 — {win}(승) · {lose}  ({ha} vs {hb})")
         self.phase = "side"
         self.ask_tries = 0
         self.deadline = self.now() + self.ASK_WAIT
-        self.says(f"➡️ {win}님 — '선' 또는 '후' 를 채팅으로 골라주세요 (선 = 먼저 지명 + 진영 선택권)")
+        self.says(f"👑 {tight_name(win)} 승 ({wh}>{lh}) — 선/후?")
 
     # ── ② 선/후 ──
     def _feed_side(self, name, body):
@@ -515,17 +535,16 @@ class DraftEngine:
         if not pick:
             return
         if name != self.winner:
-            self._notice_once(("side", name), f"🙋 {name}님 — 이번 선택은 가위바위보 승자 {self.winner}님이 해주세요")
+            self._notice_once(("side", name), f"🙋 선/후는 {tight_name(self.winner)}")
             return
         if pick == "선":
             self.seon, self.hu = self.winner, self.loser
         else:
             self.seon, self.hu = self.loser, self.winner
-        self.says(f"📌 선: {self.seon} (지명 먼저 + 진영 선택) · 후: {self.hu}")
         self.phase = "color"
         self.ask_tries = 0
         self.deadline = self.now() + self.ASK_WAIT
-        self.says(f"🚩 {self.seon}님 — 진영을 골라주세요: '블루' / '레드'")
+        self.says(f"🚩 선 {tight_name(self.seon)} — 블루/레드?")
 
     # ── ③ 진영 → 번호 부여 ──
     def _feed_color(self, name, body):
@@ -533,13 +552,11 @@ class DraftEngine:
         if not color:
             return
         if name != self.seon:
-            self._notice_once(("color", name), f"🙋 {name}님 — 진영은 선({self.seon})이 고릅니다")
+            self._notice_once(("color", name), f"🙋 진영은 {tight_name(self.seon)}")
             return
         self.seon_color = color
         opp = other_color(color)
         self.teams = {color: [self.seon], opp: [self.hu]}
-        self.says(f"🔵 블루: {self.seon}(팀장) · 🔴 레드: {self.hu}(팀장)" if color == "블루"
-                  else f"🔵 블루: {self.hu}(팀장) · 🔴 레드: {self.seon}(팀장)")
         self._begin_draft()
 
     def _begin_draft(self):
@@ -552,8 +569,8 @@ class DraftEngine:
         if not self.roster:
             self._finish()
             return
-        self.says(f"📋 팀장 제외 {len(self.roster)}명 번호 — "
-                  + " · ".join(f"{n}.{nm}" for n, nm in self.roster))
+        if not self.board_time:
+            self.board_time = time.strftime("%H:%M", time.localtime(self.clock()))
         self._announce_turn()
 
     # ── ④ 지목 ──
@@ -572,18 +589,17 @@ class DraftEngine:
             kind = r.get("kind")
             if kind == "pick":
                 if len(picks) >= run:
-                    msgs.append(f"✋ 이번엔 {run}명까지예요 — 남은 번호는 다음 차례에 골라주세요")
+                    msgs.append(f"✋ 이번엔 {run}명까지")
                     break
                 picks.append(r["num"])
                 took.add(r["num"])
             elif kind == "ambiguous":
                 cand = [n for n in r.get("nums") or [] if n not in took]
-                msgs.append(f"❓ '{tok}' 후보가 {len(cand)}명이에요 — "
-                            + ", ".join(f"{n}번" for n in sorted(cand)) + " 중에서 번호로 다시 골라주세요")
+                msgs.append(f"❓ '{tok}' — " + "/".join(f"{n}번" for n in sorted(cand)) + " 중 번호로")
             elif kind == "taken":
-                msgs.append(f"🚫 {r['num']}번은 이미 뽑혔어요")
+                msgs.append(f"🚫 {r['num']}번 이미 뽑힘")
             elif kind == "range":
-                msgs.append(f"❓ {r['num']}번은 없어요 — 1~{len(self.roster)}번 사이로 골라주세요")
+                msgs.append(f"❓ {r['num']}번 없음 (1~{len(self.roster)})")
         for m in dict.fromkeys(msgs):
             self.says(m)
         for num in picks:
@@ -602,7 +618,6 @@ class DraftEngine:
         self.teams.setdefault(color, []).append(name)
         self.taken.add(num)
         self.turn += 1
-        self.says(f"✅ {color} ← {num}. {name}  ({len(self.teams[color])}명)")
         if self.turn >= len(self.order):
             self._finish()
         else:
@@ -627,28 +642,46 @@ class DraftEngine:
         return {num: why for num, why in recs}
 
     def _announce_turn(self, remind=False):
+        """[2026-12-07 사장님 지시] 팀뽑 채팅은 닉네임만 — 아래 판 한 장을 차례마다 보낸다.
+
+            1팀 12:29
+            블루 맛동산장인유미 그냥해
+            레드 일단즐겨
+            남은인원
+            1. apieu / 2. 아이스아메리카노
+            3. 아리 / 4. 프싱
+
+        차례·추천·포지션 같은 다른 정보는 로비 채팅에 싣지 않는다(추천은 진행창에만).
+        """
         side = self._current_side()
         if not side:
             self._finish()
             return
-        cap = self._current_captain()
-        color = self._color_of(side)
-        icon = "🔵" if color == "블루" else "🔴"
         left = [(n, nm) for n, nm in self.roster if n not in self.taken]
         self.deadline = self.now() + self.PICK_WAIT
         if not remind:
             self.pick_tries = 0                   # 새 차례 — 다시 안내 횟수 초기화
         recs = self._turn_recommendation(left)
-        items = [f"{n}.{nm}" + (f" ★[{recs[n]}]" if n in recs else "") for n, nm in left]
-        head = ("⏳ " if remind else "") + f"{icon} {color} · {cap} 차례"
-        line = head + " — " + " · ".join(items) + "  (번호나 이름으로)"
-        if len(line) <= 220:
-            self.says(line)
-            return
-        # 너무 길면 번호만 먼저, 추천은 다음 줄에 — 롤 채방 한 줄이 잘리지 않게
-        self.says(f"{head} — 남은 번호 {', '.join(str(n) for n, _nm in left)} (번호나 이름으로)")
         if recs:
-            self.says("★추천 — " + " · ".join(f"{n}.{nm}[{recs[n]}]" for n, nm in left if n in recs))
+            self.note(f"★추천({self._current_captain()}) — "
+                      + " · ".join(f"{n}.{nm}[{recs[n]}]" for n, nm in left if n in recs))
+        self.says(self.board(left))
+
+    def board_head(self):
+        t = self.board_time or time.strftime("%H:%M", time.localtime(self.clock()))
+        return (f"{self.team_no}팀 " if self.team_no else "") + t
+
+    def board(self, left=None):
+        """판 한 장(여러 줄). left 가 비면 '남은인원' 칸 없이 최종 명단만."""
+        lines = [self.board_head(),
+                 "블루 " + " ".join(tight_name(n) for n in (self.teams.get("블루") or [])),
+                 "레드 " + " ".join(tight_name(n) for n in (self.teams.get("레드") or []))]
+        if left:
+            lines.append("남은인원")
+            cells = [f"{n}. {tight_name(nm)}" for n, nm in left]
+            for k in range(0, len(cells), 2):
+                lines.append(" / ".join(cells[k:k + 2]))
+        return "\n".join(lines)
 
     def _finish(self):
         if self.phase == "done":
@@ -657,15 +690,9 @@ class DraftEngine:
         for num, nm in left:                         # 마지막 남은 1명은 선 팀으로 자동 배정
             self.teams.setdefault(self.seon_color, []).append(nm)
             self.taken.add(num)
-            self.says(f"🎁 남은 {num}. {nm} → {self.seon_color}(선) 자동 배정")
         self.turn = max(self.turn, len(self.order))
         self.phase = "done"
-        b = self.teams.get("블루") or []
-        r = self.teams.get("레드") or []
-        self.says("🏁 팀뽑 종료!")
-        self.says(f"🔵 블루 ({len(b)}명): " + " · ".join(b))
-        self.says(f"🔴 레드 ({len(r)}명): " + " · ".join(r))
-        self.says("각자 로비에서 자기 진영 칸을 눌러 이동해 주세요.")
+        self.says(self.board())                      # 최종 명단 — 남은인원 칸 없이
 
     # ── 시간 초과 ──
     def tick(self):
@@ -680,8 +707,7 @@ class DraftEngine:
                 return
             got = [n for n, _h in self.rps_round]
             left = 2 - len(got)
-            self._countdown((f"⏳ 아직 {left}명! {' · '.join(got)} — 다시 카운트합니다") if got
-                            else "⏳ 아직 2명! — 다시 카운트합니다")
+            self._countdown((f"⏳ {left}명 더 — 다시" ) if got else "⏳ 다시")
         elif self.phase in ("side", "color"):
             self.ask_tries += 1
             if self.ask_tries > self.ASK_TRIES:
@@ -689,9 +715,9 @@ class DraftEngine:
                 return
             self.deadline = self.now() + self.ASK_WAIT
             if self.phase == "side":
-                self.says(f"⏳ {self.winner}님 — '선' 또는 '후' 를 채팅으로 골라주세요")
+                self.says(f"⏳ {tight_name(self.winner)} — 선/후?")
             else:
-                self.says(f"⏳ {self.seon}님 — '블루' 또는 '레드' 를 채팅으로 골라주세요")
+                self.says(f"⏳ 선 {tight_name(self.seon)} — 블루/레드?")
         elif self.phase == "draft":
             self.pick_tries += 1
             if self.pick_tries > self.PICK_TRIES:
@@ -1472,6 +1498,10 @@ class DraftRunner:
             # 시스템·정보 줄만 거르고 나머지 타입은 모두 사용자 채팅으로 본다(_noban 스캐너와 같은 판정).
             if str(m.get("type") or "").strip().lower() in ("system", "information"):
                 continue
+            # 판 머리 'N팀' — 방장이 적는 'N팀 HH:MM …' 줄에서 방 번호를 배운다(지난 대화 포함 · 지목 시작 전까지만).
+            tn = team_no_of(body)
+            if tn and self.engine is not None and not getattr(self.engine, "board_time", ""):
+                self.engine.team_no = tn
             if not self._primed:
                 # 시작 전에 쌓여 있던 대화는 먹이지 않는다 — 다만 그 안에 섞인 '내 안내문 에코'는
                 # 지워 둔다(안 지우면 나중에 호스트가 친 같은 문구를 봇 안내문으로 오해한다).

@@ -10948,10 +10948,10 @@ def _rr_try_send(headers=None, base_url=None, cid=None):
         h = hashlib.md5(("|".join(sorted(set(b) | set(r)))).encode()).hexdigest()[:10]
         if h in _RREC["sent"]: return                    # 이 인스턴스는 같은 매치업 1회만
         _RREC["sent"].add(h)
-        _nm = lambda k: lobby.get(k) or pool.get(k) or k
+        # [2026-12-07 사장님 지시] 닉 띄어쓰기는 지우고('맛동산장인 유미' → '맛동산장인유미'), 3번째 줄 '원문'은 싣지 않는다.
+        _nm = lambda k: "".join(str(lobby.get(k) or pool.get(k) or k).split("#")[0].split())
         txt = ("블루 : " + " ".join(_nm(x) for x in sorted(b)) + "\n"
-               + "레드 : " + " ".join(_nm(x) for x in sorted(r))
-               + "\n-# 원문 · " + b_txt[:80] + " | " + r_txt[:80])
+               + "레드 : " + " ".join(_nm(x) for x in sorted(r)))
         if DATA_WEBHOOK_URL and not DATA_WEBHOOK_URL.startswith("여기에"):
             rr = requests.post(DATA_WEBHOOK_URL, json={"content": "📋 [수동기록백업] h=" + h + chr(10) + txt}, timeout=5)
             print(f"[기록릴레이] 5:5 성립 → 백업 발송 (h={h}) 블루 {sorted(b)} 레드 {sorted(r)}", flush=True)
