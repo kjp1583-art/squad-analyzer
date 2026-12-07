@@ -105,6 +105,9 @@ class T_ChampionImage(unittest.TestCase):
             S._CHAMP_IMG_PENDING.discard("LagTest")
             S._CHAMP_IMG_FAIL.pop("LagTest", None)
         S.champion_image_cache.clear()
+        if S._ICON_DISK:   # 🖼 PC 저장본은 시험마다 빈 폴더로(앞 시험이 저장한 그림이 '받기'를 건너뛰게 하지 않게)
+            import tempfile
+            S._ICON_DISK.configure(tempfile.mkdtemp(prefix="icon_lag_"))
 
     def tearDown(self):
         S.requests = self._old_req

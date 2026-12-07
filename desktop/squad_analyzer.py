@@ -462,35 +462,67 @@ CHAMP_KOR_TO_ENG = {}
 _CHAMP_ENG_MEMO = {}      # [v83.96] 한글명 → 영문명 메모(전역 맵 선형 탐색 반복 제거)
 GLOBAL_NUMERIC_CHAMP_MAP = {}
 
+# 🖼 [2026-12-07 사장님 「켤 때마다 초상화를 받는 것 같은데 미리 저장해 두면 안 돼?」] 챔프 목록·초상화를 PC에 저장한다.
+#   예전엔 켤 때마다 versions.json·champion.json 을 3초씩 기다리며 받았다(인터넷이 느리면 시작이 최대 약 6초 멈춤).
+#   이제 저장해 둔 목록으로 바로 채우고, 최신 버전 확인은 백그라운드에서 한다. 처음 켤 때(저장본 없음)만 예전처럼 기다린다.
 try:
-    ver_req = requests.get("https://ddragon.leagueoflegends.com/api/versions.json", timeout=3)
-    if ver_req.status_code == 200: 
-        DDRAGON_VERSION = ver_req.json()[0]
-        match = re.search(r'^(\d+\.\d+)', DDRAGON_VERSION)
-        if match:
-            PATCH_VERSION_SHORT = match.group(1)
-        else:
-            PATCH_VERSION_SHORT = ".".join(DDRAGON_VERSION.split(".")[:2]) if "." in DDRAGON_VERSION else DDRAGON_VERSION
-        
-    if DDRAGON_VERSION:
-        champ_json_url = f"https://ddragon.leagueoflegends.com/cdn/{DDRAGON_VERSION}/data/ko_KR/champion.json"
-        c_req = requests.get(champ_json_url, timeout=3)
+    import champ_icon_cache as _ICON_DISK
+    _ICON_DISK.configure(CONFIG_DIR)
+except Exception:
+    _ICON_DISK = None
+
+def _apply_ddragon_version(ver):
+    global DDRAGON_VERSION, PATCH_VERSION_SHORT
+    if not ver: return
+    DDRAGON_VERSION = ver
+    match = re.search(r'^(\d+\.\d+)', ver)
+    if match:
+        PATCH_VERSION_SHORT = match.group(1)
+    else:
+        PATCH_VERSION_SHORT = ".".join(ver.split(".")[:2]) if "." in ver else ver
+
+def _apply_champ_data(c_data):
+    """champion.json 의 data 로 한글↔영문↔숫자ID 맵을 채운다(덮어쓰기만 — 비우지 않아 다른 스레드가 읽는 중에도 안전)."""
+    for eng_name, c_info in (c_data or {}).items():
+        kor_name = c_info.get("name", "")
+        c_id = c_info.get("key", "")
+        # 🚫 [2026-08-01 사장님 제보] '롤 클래식' 항목 제외 — 초상화가 2009년 그림으로 뜨던 원인.
+        #   라이엇이 클래식 모드를 내며 Jade_* (key 60000번대) 항목을 추가했는데 한글명이
+        #   정규 챔피언과 같아서, 한글명이 키인 맵을 뒤에 오는 Jade 쪽이 덮어썼다.
+        if str(eng_name).startswith("Jade_") or (str(c_id).isdigit() and int(c_id) >= 60000):
+            continue
+        if kor_name and eng_name:
+            CHAMP_KOR_TO_ENG[kor_name] = eng_name
+            CHAMP_KOR_TO_ENG[kor_name.replace(" ", "")] = eng_name
+        if c_id.isdigit() and kor_name:
+            global_champ_map[int(c_id)] = {"kor": kor_name, "eng": eng_name}
+            GLOBAL_NUMERIC_CHAMP_MAP[int(c_id)] = kor_name.replace(" ", "")
+
+def _ddragon_refresh(cached_ver=None, timeout=3):
+    """최신 버전 확인 → 저장본과 다르면 champion.json 을 받아 맵·저장본을 갱신."""
+    try:
+        ver_req = requests.get("https://ddragon.leagueoflegends.com/api/versions.json", timeout=timeout)
+        if ver_req.status_code != 200: return
+        ver = ver_req.json()[0]
+        if ver and ver == cached_ver: return
+        if not cached_ver: _apply_ddragon_version(ver)   # 저장본 없음 → 목록을 못 받아도 주소용 버전은 최신으로(예전 동작)
+        c_req = requests.get(f"https://ddragon.leagueoflegends.com/cdn/{ver}/data/ko_KR/champion.json", timeout=timeout)
         if c_req.status_code == 200:
             c_data = c_req.json().get("data", {})
-            for eng_name, c_info in c_data.items():
-                kor_name = c_info.get("name", "")
-                c_id = c_info.get("key", "")
-                # 🚫 [2026-08-01 사장님 제보] '롤 클래식' 항목 제외 — 초상화가 2009년 그림으로 뜨던 원인.
-                #   라이엇이 클래식 모드를 내며 Jade_* (key 60000번대) 항목을 추가했는데 한글명이
-                #   정규 챔피언과 같아서, 한글명이 키인 맵을 뒤에 오는 Jade 쪽이 덮어썼다.
-                if str(eng_name).startswith("Jade_") or (str(c_id).isdigit() and int(c_id) >= 60000):
-                    continue
-                if kor_name and eng_name:
-                    CHAMP_KOR_TO_ENG[kor_name] = eng_name
-                    CHAMP_KOR_TO_ENG[kor_name.replace(" ", "")] = eng_name
-                if c_id.isdigit() and kor_name:
-                    global_champ_map[int(c_id)] = {"kor": kor_name, "eng": eng_name}
-                    GLOBAL_NUMERIC_CHAMP_MAP[int(c_id)] = kor_name.replace(" ", "")
+            if c_data:
+                _apply_champ_data(c_data)
+                _apply_ddragon_version(ver)
+                if _ICON_DISK: _ICON_DISK.save_champ_meta(ver, c_data)
+    except Exception: pass
+
+try:
+    _cached_ver, _cached_data = _ICON_DISK.load_champ_meta() if _ICON_DISK else (None, None)
+    if _cached_data:
+        _apply_champ_data(_cached_data)
+        _apply_ddragon_version(_cached_ver)
+        threading.Thread(target=_ddragon_refresh, args=(_cached_ver, 8), name="ddragon-refresh", daemon=True).start()
+    else:
+        _ddragon_refresh()
 except Exception: pass
 
 gui_data = {
@@ -2324,7 +2356,7 @@ def _spell_say(pos_kor, kind):
 def _spell_prefetch_img(kor):
     """챔프 초상화 bytes 를 백그라운드에서 받아둔다(핫키 스레드) — PhotoImage 는 GUI 틱이 만든다."""
     if not kor or kor in _SPELL_IMG_RAW: return
-    try:
+    def _dl():
         urls = []
         _cid = _champ_id_of(kor)
         if _cid:
@@ -2336,10 +2368,11 @@ def _spell_prefetch_img(kor):
         for u in urls:
             try:
                 r = requests.get(u, timeout=3)
-                if r.status_code == 200:
-                    _SPELL_IMG_RAW[kor] = r.content; return
+                if r.status_code == 200 and r.content: return r.content
             except Exception: pass
-        _SPELL_IMG_RAW[kor] = None                      # 실패 기록 — 재시도 폭주 방지
+        return None
+    try:
+        _SPELL_IMG_RAW[kor] = _icon_disk_fetch(kor, _dl)   # None = 실패 기록 — 재시도 폭주 방지
     except Exception:
         pass
 def _spell_set_clipboard(text):
@@ -5271,6 +5304,10 @@ _DRAFT_PORT_RETRY_SEC = 20   # 실패 뒤 이만큼 지나면 다시 받아 본�
 _DRAFT_PORT_MAX_TRY = 6      # 판 하나(밴픽 몇 분) 안에 충분히 다시 시도하되 무한 반복은 안 한다
 
 def _draft_fetch_icon(kor):
+    """PC 저장본 먼저(🖼 2026-12-07), 없으면 _draft_fetch_icon_net 으로 받아 저장한다."""
+    return _icon_disk_fetch(kor, lambda: _draft_fetch_icon_net(kor))
+
+def _draft_fetch_icon_net(kor):
     """초상화 bytes — ① 롤 클라이언트 로컬 에셋(인터넷 불필요·밴픽 중에도 빠름) ② Community Dragon ③ Data Dragon. 못 받으면 None.
        🐛 [2026-11-22 사장님 「비공개 선택에선 되는데 내전에서 99% 쓰는 토너먼트 드래프트에선 초상화가 안 나온다」] 예전엔 인터넷 두 주소를 3초씩만 두드리고
           한 번 실패하면 그 챔프는 프로그램을 끌 때까지 이름 글자로 고정이었다. 토너먼트 드래프트는 밴만 5~10개를 한꺼번에 띄우고 클라이언트가 가장 바쁜 때라
@@ -8629,6 +8666,16 @@ def _champ_id_of(kor_name):
     return 0
 
 
+def _icon_disk_fetch(kor_name, downloader, eng_name=None):
+    """🖼 [2026-12-07] 초상화 세 경로(밴픽 카드·스펠 타이머·일반 초상화)가 같이 쓰는 PC 저장본.
+       디스크에 있으면 인터넷을 안 탄다 · 없으면 downloader() 로 받아 저장 · 받기 실패면 30일 지난 옛 파일이라도 쓴다."""
+    _eng = eng_name or get_champ_eng_name(kor_name) or (str(_champ_id_of(kor_name) or "") and "id%s" % _champ_id_of(kor_name))
+    if not (_ICON_DISK and _eng):
+        try: return downloader()
+        except Exception: return None
+    return _ICON_DISK.fetch(_eng, downloader)
+
+
 # ══════════════════════════════════════════════════════════════════════════
 # 🖼 [v83.96 성능] 챔피언 초상화 — 다운로드는 백그라운드, PhotoImage 생성만 GUI 스레드
 #   랙 제보("분석기 렉이 너무심해")의 직접 원인 ①: 예전 load_champion_image 는 **호출한 스레드에서**
@@ -8666,15 +8713,17 @@ def _champ_img_worker():
             kor_name, eng_name = _CHAMP_IMG_Q.get(timeout=5.0)
         except queue.Empty:
             return
-        raw = None
-        try:
+        def _dl():
             for url in _champ_img_urls(kor_name, eng_name):
                 try:
                     res = requests.get(url, timeout=6)
                     if getattr(res, "status_code", 0) == 200 and getattr(res, "content", b""):
-                        raw = res.content; break
+                        return res.content
                 except Exception:
                     pass
+            return None
+        try:
+            raw = _icon_disk_fetch(kor_name, _dl, eng_name=eng_name)   # 🖼 PC 저장본 먼저
         except Exception:
             raw = None
         with _CHAMP_IMG_LOCK:
