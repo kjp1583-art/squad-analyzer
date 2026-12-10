@@ -17,7 +17,7 @@ const PAD_W := 98.0
 const PAD_H := 118.0
 const PAD_GAP := 8.0
 const PAD_X := 112.0
-const RUN_Y := [164.0, 354.0, 544.0, 734.0]
+const RUN_Y := [180.0, 354.0, 544.0, 734.0]
 
 const WAVES := 20
 const WAVE_SEC := 24.0
@@ -36,8 +36,8 @@ const SUMMON_ODDS := [0.90, 0.09, 0.01]
 const SUMMON_BASE := 20
 const SUMMON_STEP := 1
 const SELL_BACK := [8, 25, 70, 180, 450]
-const HP0 := 30.0
-const HPG := 1.29
+const HP0 := 44.0
+const HPG := 1.355
 const ESPD := 70.0
 const KILL_GOLD := 2
 const WAVE_GOLD := 20
@@ -56,6 +56,7 @@ const POS := {
 	"mid": {"nm": "미드", "col": Color("#b07cff")},
 	"ad":  {"nm": "원딜", "col": Color("#ff9a3c")},
 	"sup": {"nm": "서폿", "col": Color("#5aa9ff")},
+	"jk":  {"nm": "만능", "col": Color("#ff7ad9")},
 }
 const POS_KEYS := ["top", "jg", "mid", "ad", "sup"]
 const STAGE_TAG := ["3티어", "2티어", "1中·下", "1上", "0티어"]
@@ -139,6 +140,48 @@ const BOSSES := {
 	20: {"img": "boss_fin", "nm": "흐접새우 본체", "hp": 70000.0, "sp": 40.0, "ln": ["증바람 하실분?", "이거 캐리 픽임"]},
 }
 
+# ── 1단계 고도화: 포지션 시너지 · 조커 · 성장형 · 버프 타일 ──
+# 시너지: 포지션별 동일 2개/4개 + 5포지션 전부 보유(풀스쿼드)
+const SYN_T := [2, 4]
+const SYN_Y := 126.0
+const SYN_H := 26.0
+const SYN_CHIP_W := 100.0
+const SYN_CHIP_GAP := 4.0
+const SYN_DMG := {"top": [0.08, 0.15], "jg": [0.10, 0.20], "mid": [0.12, 0.25]}
+const SYN_SPD_AD := [0.12, 0.25]
+const SYN_CC := [0.25, 0.50]      # 탑: 기절·둔화·밀치기 지속
+const SYN_JG_GOLD := [1, 2]
+const SYN_SUP_DMG := [0.06, 0.12] # 서폿: 전 타워
+const SYN_SUP_RNG := [0.06, 0.12]
+const SYN_FULL_DMG := 0.10
+const SYN_FULL_SPD := 0.10
+const SYN_FULL_GOLD := 1
+const SYN_DESC := {
+	"top": {"t2": "기절·둔화·밀치기 +25% · 피해 +8%", "t4": "기절·둔화·밀치기 +50% · 피해 +15%"},
+	"jg":  {"t2": "피해 +10% · 처치 금화 +1", "t4": "피해 +20% · 처치 금화 +2"},
+	"mid": {"t2": "피해 +12%", "t4": "피해 +25%"},
+	"ad":  {"t2": "공격 속도 +12%", "t4": "공격 속도 +25%"},
+	"sup": {"t2": "전 타워 피해·사거리 +6%", "t4": "전 타워 피해·사거리 +12%"},
+	"jk":  {"t2": "-", "t4": "-"},
+}
+const SYN_FULL_TXT := "5포지션 모두 1개 이상 → 전 타워 피해·공속 +10%, 처치 금화 +1"
+
+const JOKER_CHANCE := 0.07
+const JOKER_AB := {"nm": "만능", "k": "single", "cd": 1.2, "dmg": 7.0, "rng": 250.0,
+	"ds": ["같은 등급 아무 타워와 합성 가능", "상대 포지션의 다음 등급으로 승급"]}
+const GROW_CHANCE := 0.30
+const GROW_PER := 0.015
+const GROW_CAP := 1.20
+
+const BUFF_N := [3, 4]
+const BUFF := {
+	"atk": {"nm": "공격력", "ic": "공", "col": Color("#ff6a3d"), "ds": "공격력 +30%"},
+	"spd": {"nm": "공속", "ic": "속", "col": Color("#ffd23f"), "ds": "공격 속도 +25%"},
+	"rng": {"nm": "사거리", "ic": "거", "col": Color("#5aa9ff"), "ds": "사거리 +25%"},
+	"gold": {"nm": "금화", "ic": "금", "col": Color("#5fd16a"), "ds": "처치 금화 +2"},
+}
+const BUFF_MUL := {"atk": 1.30, "spd": 1.25, "rng": 1.25, "gold": 2}
+
 # 보스 보상 카드
 const REWARDS := {
 	"gold": {"nm": "금화", "ic": "G"},
@@ -146,6 +189,7 @@ const REWARDS := {
 	"upfree": {"nm": "무료 강화 3회", "ic": "▲"},
 	"freesum": {"nm": "무료 소환 5회", "ic": "+"},
 	"life": {"nm": "목숨 +5", "ic": "♥"},
+	"joker": {"nm": "조커 타워", "ic": "J"},
 }
 
 const INK := Color("#1b1f16")
@@ -188,6 +232,13 @@ var free_sum := 0
 var rewards: Array = []
 var pick_opts: Array = []
 var pick_stage := 2
+var syn_n := {}
+var syn_full := false
+var buffs: Array = []
+var syn_open := false
+var st_joker := 0
+var st_jmerge := 0
+var st_growkill := 0
 
 var cells: Array = []
 var enemies: Array = []
@@ -339,6 +390,16 @@ func _demo(k: String) -> void:
 	for i in range(cells.size()):
 		if i % 4 != 3:
 			cells[i] = _new_tower(1 + (i * 7) % 4)
+	# 조커·성장형·시너지 시연
+	cells[2] = _new_joker(2)
+	cells[17] = _new_joker(1)
+	var gp := [0, 5, 9, 14]
+	var gv := [12, 34, 51, 8]
+	for j in range(gp.size()):
+		if cells[gp[j]] != null:
+			cells[gp[j]].grow = true
+			cells[gp[j]].gk = gv[j]
+	_recalc_syn()
 	for p in POS_KEYS:
 		up_atk[p] = (hash(p) % 4)
 		up_spd[p] = (hash(p + "s") % 3)
@@ -354,7 +415,7 @@ func _demo(k: String) -> void:
 	elif k == "pick":
 		_take_reward("pick")
 	elif k == "info":
-		sel_cell = 6
+		sel_cell = 5
 		speed_x = 1
 
 
@@ -513,6 +574,9 @@ func _start() -> void:
 	bubbles.clear()
 	sel_cell = -1
 	drag_from = -1
+	syn_open = false
+	_roll_buffs()
+	_recalc_syn()
 
 
 func _over(w: bool, why: String = "") -> void:
@@ -526,6 +590,18 @@ func _over(w: bool, why: String = "") -> void:
 		for p in POS_KEYS:
 			ups += "%s%d/%d " % [p, up_atk[p], up_spd[p]]
 		print("RESULT wave=%d won=%s lives=%d kills=%d t=%d summons=%d top=%d gold=%d ups=%s why=%s" % [wave, w, lives, kills, int(t_play), summons, _top_stage(), gold, ups, why])
+		var sl := ""
+		for p in POS_KEYS:
+			sl += "%s%d " % [p, int(syn_n.get(p, 0))]
+		var nj := 0
+		var ng := 0
+		for c in cells:
+			if c != null and c.get("jk", false):
+				nj += 1
+			if c != null and c.get("grow", false):
+				ng += 1
+		print("SYN %s full=%s jokers=%d grow=%d buffs=%d" % [sl, syn_full, nj, ng, buffs.size()])
+		print("STAT joker_sum=%d joker_merge=%d grow_kills=%d" % [st_joker, st_jmerge, st_growkill])
 		if fast > 1:
 			get_tree().quit()
 
@@ -568,7 +644,13 @@ func _new_tower(st: int, mi: int = -1) -> Dictionary:
 	if mi < 0:
 		var pool: Array = roster[st - 1]
 		mi = pool[rng.randi() % pool.size()]
-	return {"m": mi, "s": st, "cd": rng.randf_range(0.2, 0.8), "n": 0, "bub": 0.0, "cards": 0, "pop": 0.35, "mode": 0, "mt": 10.0}
+	return {"m": mi, "s": st, "cd": rng.randf_range(0.2, 0.8), "n": 0, "bub": 0.0, "cards": 0, "pop": 0.35, "mode": 0, "mt": 10.0,
+		"grow": rng.randf() < GROW_CHANCE, "gk": 0}
+
+
+func _new_joker(st: int) -> Dictionary:
+	return {"m": -1, "jk": true, "s": st, "cd": rng.randf_range(0.2, 0.8), "n": 0, "bub": 0.0, "cards": 0, "pop": 0.35, "mode": 0, "mt": 10.0,
+		"grow": rng.randf() < GROW_CHANCE, "gk": 0}
 
 
 func _empty_cells() -> Array:
@@ -601,6 +683,12 @@ func _summon() -> bool:
 	elif x > SUMMON_ODDS[0]:
 		st = 2
 	var i: int = empty[rng.randi() % empty.size()]
+	if rng.randf() < JOKER_CHANCE:
+		cells[i] = _new_joker(st)
+		st_joker += 1
+		play_sfx("summon")
+		_float(cell_rect(i).get_center(), "조커!", POS["jk"].col)
+		return true
 	cells[i] = _new_tower(st)
 	play_sfx("summon")
 	if st > 1:
@@ -613,18 +701,51 @@ func can_merge(a: int, b: int) -> bool:
 		return false
 	var ta = cells[a]
 	var tb = cells[b]
-	return ta != null and tb != null and ta.m == tb.m and ta.s == tb.s and ta.s < 5
+	if ta == null or tb == null or ta.s != tb.s or ta.s >= 5:
+		return false
+	if ta.get("jk", false) or tb.get("jk", false):
+		return true
+	return ta.m == tb.m
 
 
 func _merge(a: int, b: int) -> void:
-	var st: int = cells[a].s + 1
+	var ta = cells[a]
+	var tb = cells[b]
+	var st: int = ta.s + 1
+	if (ta.get("jk", false) or tb.get("jk", false)) and not (ta.get("jk", false) and tb.get("jk", false)):
+		st_jmerge += 1
+	var grow: bool = ta.get("grow", false) or tb.get("grow", false)
+	var gk: int = max(int(ta.gk), int(tb.gk))
+	var base_mi := -1
+	if ta.get("jk", false) and not tb.get("jk", false):
+		base_mi = tb.m
+	elif tb.get("jk", false) and not ta.get("jk", false):
+		base_mi = ta.m
 	cells[a] = null
-	_promote(b, st)
+	if ta.get("jk", false) and tb.get("jk", false):
+		cells[b] = _new_joker(st)
+		st_jmerge += 1
+		rings.append({"p": cell_rect(b).get_center(), "r": 10.0, "max": 90.0, "t": 0.4, "c": POS["jk"].col})
+		_float(cell_rect(b).get_center() + Vector2(0, -50), "조커 %s!" % STAGE_TAG[st - 1], POS["jk"].col)
+	else:
+		_promote(b, st, base_mi)
+	cells[b].grow = grow
+	cells[b].gk = gk
 	play_sfx("merge")
 
 
-func _promote(b: int, st: int) -> void:
-	cells[b] = _new_tower(st)
+func _promote(b: int, st: int, src_mi: int = -1) -> void:
+	var mi := -1
+	if src_mi >= 0:
+		# 조커 합성: 상대 타워의 포지션 계열로 다음 등급
+		var want: String = members[src_mi].p
+		var cand: Array = []
+		for x in roster[st - 1]:
+			if members[x].p == want:
+				cand.append(x)
+		if cand.size() > 0:
+			mi = cand[rng.randi() % cand.size()]
+	cells[b] = _new_tower(st, mi)
 	rings.append({"p": cell_rect(b).get_center(), "r": 10.0, "max": 90.0, "t": 0.4, "c": STAGE_COL[st - 1]})
 	if st >= 4:
 		_float(cell_rect(b).get_center() + Vector2(0, -50), STAGE_TAG[st - 1] + "!", STAGE_COL[st - 1])
@@ -696,6 +817,17 @@ func _take_reward(k: String) -> void:
 			free_sum += 5
 		"life":
 			lives += 5
+		"joker":
+			var empty := _empty_cells()
+			if empty.is_empty():
+				gold += 80
+				_flash("칸이 없어 금화로 받음", GOLD)
+			else:
+				var i: int = empty[rng.randi() % empty.size()]
+				cells[i] = _new_joker(2 if wave < 10 else 3)
+				cells[i].pop = 0.5
+				play_sfx("summon")
+				_float(cell_rect(i).get_center(), "조커!", POS["jk"].col)
 
 
 func _take_pick(mi: int) -> void:
@@ -748,6 +880,15 @@ func _press(p: Vector2) -> void:
 		_toggle_mute()
 		play_sfx("click")
 		return
+	if state == "play":
+		if syn_open:
+			syn_open = false
+			return
+		for k in range(6):
+			if _syn_chip_rect(k).has_point(p):
+				syn_open = true
+				play_sfx("click")
+				return
 	match state:
 		"title", "over":
 			if R_START.has_point(p):
@@ -829,12 +970,14 @@ func _process(delta: float) -> void:
 		var dt: float = min(delta, 0.05) if fast == 1 else 1.0 / 30.0
 		for i in range(n):
 			_tick(dt)
+			if autoplay:
+				_auto(dt)
 			if state != "play":
 				break
 	else:
 		_step_fx(delta)
-	if autoplay:
-		_auto(delta * fast * speed_x)
+		if autoplay:
+			_auto(delta * fast * speed_x)
 	queue_redraw()
 
 
@@ -945,8 +1088,16 @@ func _kill(e, t) -> void:
 			_boss_reward()
 	else:
 		var g := KILL_GOLD + wave / 4
-		if t != null and AB[members[t.m].ab].has("killgold"):
-			g *= AB[members[t.m].ab].killgold
+		if t != null:
+			var a := t_ab(t)
+			if a.has("killgold"):
+				g *= a.killgold
+			g += syn_kill_gold(tower_pos(t))
+			if buff_at(cell_of(t)) == "gold":
+				g += int(BUFF_MUL["gold"])
+			if t.get("grow", false):
+				t.gk += 1
+				st_growkill += 1
 		gold += g
 
 
@@ -1000,6 +1151,8 @@ func _aura(i: int) -> Vector2:
 	# x = 피해 보너스, y = 공속 보너스
 	var b := Vector2.ZERO
 	for t in _neighbors(i):
+		if t.get("jk", false):
+			continue
 		var a: Dictionary = AB[members[t.m].ab]
 		var k: float = 1.0 + 0.25 * (t.s - 1)
 		if a.has("buff"):
@@ -1011,44 +1164,175 @@ func _aura(i: int) -> Vector2:
 
 func _has_sup_near(i: int) -> bool:
 	for t in _neighbors(i):
+		if t.get("jk", false):
+			continue
 		if members[t.m].p == "sup":
 			return true
 	return false
 
 
+# ── 타워 공통 접근자(조커 포함) ──
+func is_joker(t) -> bool:
+	return t != null and t.get("jk", false)
+
+
+func t_ab(t) -> Dictionary:
+	if t.get("jk", false):
+		return JOKER_AB
+	return AB[members[t.m].ab]
+
+
+func t_key(t) -> String:
+	if t.get("jk", false):
+		return ""
+	return members[t.m].key
+
+
 func tower_pos(t) -> String:
+	if t.get("jk", false):
+		return "jk"
 	var m: Dictionary = members[t.m]
 	if m.ab == "swap":
 		return "top" if t.mode == 1 else "sup"
 	return m.p
 
 
+# ── 포지션 시너지 ──
+func _recalc_syn() -> void:
+	syn_n = {}
+	for p in POS_KEYS:
+		syn_n[p] = 0
+	for t in cells:
+		if t == null or t.get("jk", false):
+			continue
+		var p := tower_pos(t)
+		if syn_n.has(p):
+			syn_n[p] += 1
+	syn_full = true
+	for p in POS_KEYS:
+		if int(syn_n.get(p, 0)) < 1:
+			syn_full = false
+
+
+func syn_tier(p: String) -> int:
+	var n: int = int(syn_n.get(p, 0))
+	if n >= int(SYN_T[1]):
+		return 2
+	if n >= int(SYN_T[0]):
+		return 1
+	return 0
+
+
+func syn_dmg_mul(p: String) -> float:
+	var m := 1.0
+	var tr := syn_tier(p)
+	if SYN_DMG.has(p) and tr > 0:
+		m *= 1.0 + float(SYN_DMG[p][tr - 1])
+	var st := syn_tier("sup")
+	if st > 0:
+		m *= 1.0 + float(SYN_SUP_DMG[st - 1])
+	if syn_full:
+		m *= 1.0 + SYN_FULL_DMG
+	return m
+
+
+func syn_spd_mul(p: String) -> float:
+	var m := 1.0
+	var tr := syn_tier(p)
+	if p == "ad" and tr > 0:
+		m *= 1.0 + float(SYN_SPD_AD[tr - 1])
+	if syn_full:
+		m *= 1.0 + SYN_FULL_SPD
+	return m
+
+
+func syn_rng_mul() -> float:
+	var tr := syn_tier("sup")
+	if tr > 0:
+		return 1.0 + float(SYN_SUP_RNG[tr - 1])
+	return 1.0
+
+
+func syn_kill_gold(p: String) -> int:
+	var g := 0
+	if p == "jg":
+		var tr := syn_tier("jg")
+		if tr > 0:
+			g += int(SYN_JG_GOLD[tr - 1])
+	if syn_full:
+		g += SYN_FULL_GOLD
+	return g
+
+
+# ── 버프 타일 ──
+func buff_at(i: int) -> String:
+	for b in buffs:
+		if int(b.i) == i:
+			return b.k
+	return ""
+
+
+func buff_mul(i: int, kind: String) -> float:
+	if buff_at(i) == kind:
+		return float(BUFF_MUL[kind])
+	return 1.0
+
+
+func cell_of(t) -> int:
+	for i in range(cells.size()):
+		if cells[i] == t:
+			return i
+	return -1
+
+
+func _roll_buffs() -> void:
+	buffs = []
+	var n: int = rng.randi_range(int(BUFF_N[0]), int(BUFF_N[1]))
+	var pool: Array = []
+	for i in range(PAD_COLS * PAD_ROWS):
+		pool.append(i)
+	_shuffle(pool, rng)
+	var keys: Array = BUFF.keys()
+	for j in range(n):
+		buffs.append({"i": pool[j], "k": keys[rng.randi() % keys.size()]})
+
+
 func tower_dmg(i: int) -> float:
 	var t = cells[i]
-	var a: Dictionary = AB[members[t.m].ab]
+	var a := t_ab(t)
 	var p := tower_pos(t)
-	var dmg: float = a.dmg * STAGE_MUL[t.s - 1] * (1.0 + UP_ATK * up_atk[p]) * (1.0 + _aura(i).x)
+	var dmg: float = a.dmg * STAGE_MUL[t.s - 1] * (1.0 + UP_ATK * int(up_atk.get(p, 0))) * (1.0 + _aura(i).x)
+	dmg *= syn_dmg_mul(p)
+	dmg *= buff_mul(i, "atk")
 	if a.has("loner") and not _has_sup_near(i):
 		dmg *= 1.0 + a.loner
+	if t.get("grow", false):
+		dmg *= 1.0 + min(float(t.gk) * GROW_PER, GROW_CAP)
 	return dmg
 
 
 func tower_cd(i: int) -> float:
 	var t = cells[i]
-	var a: Dictionary = AB[members[t.m].ab]
+	var a := t_ab(t)
 	var p := tower_pos(t)
-	return a.cd / ((1.0 + UP_SPD * up_spd[p]) * (1.0 + _aura(i).y))
+	return a.cd / ((1.0 + UP_SPD * int(up_spd.get(p, 0))) * (1.0 + _aura(i).y) * syn_spd_mul(p) * buff_mul(i, "spd"))
+
+
+func tower_rng(i: int) -> float:
+	return t_ab(cells[i]).rng * syn_rng_mul() * buff_mul(i, "rng")
 
 
 func _step_towers(dt: float) -> void:
+	_recalc_syn()
 	for i in range(cells.size()):
 		var t = cells[i]
 		if t == null:
 			continue
 		t.bub -= dt
 		t.pop = max(0.0, t.pop - dt)
-		var m: Dictionary = members[t.m]
-		var a: Dictionary = AB[m.ab]
+		var jk: bool = t.get("jk", false)
+		var m: Dictionary = {} if jk else members[t.m]
+		var a: Dictionary = t_ab(t)
 		if a.k == "swap":
 			t.mt -= dt
 			if t.mt <= 0.0:
@@ -1060,14 +1344,15 @@ func _step_towers(dt: float) -> void:
 		if t.cd > 0.0:
 			continue
 		var c := cell_rect(i).get_center()
-		var e = _target(c, a.rng, a.get("pick", ""))
+		var rng_i := tower_rng(i)
+		var e = _target(c, rng_i, a.get("pick", ""))
 		if e == null:
 			t.cd = 0.1
 			continue
 		t.cd = tower_cd(i)
 		t.n += 1
 		var dmg := tower_dmg(i)
-		var sp = SPECIAL.get(m.key)
+		var sp = null if jk else SPECIAL.get(m.key)
 		if sp != null and t.n % 5 == 0 and a.k != "swap":
 			_bubble(i, sp.ln, false)
 		var card := ""
@@ -1079,9 +1364,9 @@ func _step_towers(dt: float) -> void:
 		var col: Color = POS[tower_pos(t)].col
 		match a.k:
 			"around":
-				rings.append({"p": c, "r": 20.0, "max": a.rng, "t": 0.3, "c": col})
+				rings.append({"p": c, "r": 20.0, "max": rng_i, "t": 0.3, "c": col})
 				for o in enemies.duplicate():
-					if path_pos(o.d).distance_to(c) <= a.rng:
+					if path_pos(o.d).distance_to(c) <= rng_i:
 						_apply(i, o, dmg, a)
 			"burst":
 				for k in range(int(a.n)):
@@ -1114,7 +1399,7 @@ func _step_shots(dt: float) -> void:
 
 func _hit(i: int, e, dmg: float, card: String) -> void:
 	var t = cells[i]
-	var a: Dictionary = AB[members[t.m].ab]
+	var a := t_ab(t)
 	var tp := path_pos(e.d)
 	play_sfx("hit", 0.12)
 	var k: String = a.k
@@ -1194,19 +1479,25 @@ func _apply(i: int, e, dmg: float, a: Dictionary) -> void:
 		return
 	var boss_k := 0.25 if e.boss else 1.0
 	var p := tower_pos(t) if t != null else ""
+	# 탑 시너지: 기절·둔화·밀치기 지속 증가
+	var cc := 1.0
+	if p == "top":
+		var tr := syn_tier("top")
+		if tr > 0:
+			cc = 1.0 + float(SYN_CC[tr - 1])
 	if a.k == "swap":
 		if p == "top":
-			e.d = max(0.0, e.d - 40.0 * boss_k)
+			e.d = max(0.0, e.d - 40.0 * boss_k * cc)
 		else:
-			e.slow = 1.6
+			e.slow = 1.6 * cc
 	if a.has("knock"):
-		e.d = max(0.0, e.d - a.knock * boss_k)
+		e.d = max(0.0, e.d - a.knock * boss_k * cc)
 	if a.has("slow"):
-		e.slow = a.slow
+		e.slow = a.slow * cc
 	if a.has("stun") and not a.has("every") and rng.randf() < a.get("stunp", 0.0):
-		e.stun = max(e.stun, a.stun * boss_k)
+		e.stun = max(e.stun, a.stun * boss_k * cc)
 	if a.has("every") and t != null and t.n % int(a.every) == 0:
-		e.stun = max(e.stun, a.stun * boss_k)
+		e.stun = max(e.stun, a.stun * boss_k * cc)
 	if a.has("charm"):
 		e.charm = a.charm * boss_k
 	if a.has("bleed"):
@@ -1297,6 +1588,8 @@ func _draw() -> void:
 		else:
 			draw_circle(s.p, 5.0, s.col)
 	_draw_hud()
+	if syn_open:
+		_draw_syn_panel()
 	_draw_bottom()
 	for f in floats:
 		if f.has("line"):
@@ -1359,6 +1652,12 @@ func _draw_map() -> void:
 func _draw_cells() -> void:
 	for i in range(cells.size()):
 		var r := cell_rect(i)
+		var bk := buff_at(i)
+		if bk != "":
+			var bc: Color = BUFF[bk].col
+			var pulse: float = 0.06 + 0.04 * sin(t_play * 3.0 + i)
+			draw_rect(r.grow(6.0), Color(bc, pulse + 0.10))
+			draw_rect(r.grow(6.0), Color(bc, 0.45), false, 2.0)
 		draw_rect(r, Color("#ffffff10"))
 		draw_rect(r, Color("#ffffff22"), false, 2.0)
 		if cells[i] != null:
@@ -1366,16 +1665,29 @@ func _draw_cells() -> void:
 				_draw_tile(cells[i], r, 0.25)
 			else:
 				_draw_tile(cells[i], r.grow(cells[i].pop * 20.0), 1.0)
+		elif bk != "":
+			# 빈 버프 타일: 아이콘 + 이름
+			var bc2: Color = BUFF[bk].col
+			draw_circle(r.get_center() + Vector2(0, -6), 27, Color(bc2, 0.16))
+			_text(r.position + Vector2(0, 62), BUFF[bk].ic, 40, Color(bc2, 0.85), r.size.x)
+			_text(r.position + Vector2(0, 96), BUFF[bk].nm, 16, Color(bc2, 0.9), r.size.x)
+		if bk != "" and cells[i] != null:
+			var bc3: Color = BUFF[bk].col
+			draw_rect(Rect2(r.position.x + 1, r.position.y + 1, 18, 18), Color(bc3, 0.95))
+			_text(Vector2(r.position.x + 1, r.position.y + 15), BUFF[bk].ic, 13, Color(INK), 18)
 		if drag_from >= 0 and dragging and can_merge(drag_from, i):
 			var a: float = 0.55 + 0.45 * sin(t_play * 10.0)
 			draw_rect(r.grow(4), Color(1, 0.95, 0.4, a), false, 6.0)
 		if i == sel_cell and cells[i] != null:
-			var ab: Dictionary = AB[members[cells[i].m].ab]
-			draw_arc(r.get_center(), ab.rng, 0, TAU, 64, Color(1, 1, 1, 0.35), 3.0)
+			var rr := tower_rng(i)
+			draw_arc(r.get_center(), rr, 0, TAU, 64, Color(1, 1, 1, 0.35), 3.0)
 			draw_rect(r.grow(3), Color.WHITE, false, 4.0)
 
 
 func _draw_tile(t, r: Rect2, a: float) -> void:
+	if t.get("jk", false):
+		_draw_joker(t, r, a)
+		return
 	var m: Dictionary = members[t.m]
 	var st: int = t.s
 	var col: Color = STAGE_COL[st - 1]
@@ -1390,19 +1702,56 @@ func _draw_tile(t, r: Rect2, a: float) -> void:
 		var ir := Rect2(r.get_center().x - s * 0.5, r.position.y + 22, s, s)
 		draw_texture_rect(tx, ir, false, Color(1, 1, 1, a if sp != null else a * 0.45))
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 21)), Color(0, 0, 0, 0.55 * a))
-	_text(r.position + Vector2(0, 16), m.n, _fit(m.n, r.size.x - 6, 16), Color(1, 1, 1, a), r.size.x)
+	_text(r.position + Vector2(0, 16), m.n, _fit(m.n, r.size.x - 6 - (46.0 if t.get("grow", false) else 0.0), 16), Color(1, 1, 1, a), r.size.x - (46.0 if t.get("grow", false) else 0.0))
 	var ab: Dictionary = AB[m.ab]
 	var an: String = ab.nm
-	var aw: float = font.get_string_size(an, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 10
+	var aw: float = min(font.get_string_size(an, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 10, 48.0)
 	var pc: Color = POS[tower_pos(t)].col
 	draw_rect(Rect2(r.position.x + 2, r.position.y + 23, aw, 18), Color(0, 0, 0, 0.6 * a))
-	_text(Vector2(r.position.x + 2, r.position.y + 37), an, 13, Color(GOLD if sp != null else Color.WHITE, a), aw)
+	_text(Vector2(r.position.x + 2, r.position.y + 37), an, _fit(an, aw - 8, 13), Color(GOLD if sp != null else Color.WHITE, a), aw)
 	var by := r.end.y - 21
 	draw_rect(Rect2(r.position.x, by, r.size.x * 0.5, 21), Color(col, a))
 	_text(Vector2(r.position.x, by + 16), m.t if st < 5 else "0", 15, Color(INK, a), r.size.x * 0.5)
 	draw_rect(Rect2(r.position.x + r.size.x * 0.5, by, r.size.x * 0.5, 21), Color(pc.darkened(0.35), a))
 	_text(Vector2(r.position.x + r.size.x * 0.5, by + 16), POS[tower_pos(t)].nm, 14, Color(1, 1, 1, a), r.size.x * 0.5)
 	draw_rect(r, Color(col, a), false, 4.0 if st < 4 else 6.0)
+	_draw_grow_badge(t, r, a)
+
+
+func _draw_grow_badge(t, r: Rect2, a: float) -> void:
+	if not t.get("grow", false):
+		return
+	var gk := int(t.gk)
+	var br := Rect2(r.end.x - 46, r.position.y + 23, 44, 18)
+	draw_rect(br, Color(1.0, 0.46, 0.1, 0.95 * a))
+	if gk <= 0:
+		_text(Vector2(br.position.x, br.position.y + 14), "성장", 12, Color(INK, a), br.size.x)
+	else:
+		var pct := int(min(float(gk) * GROW_PER, GROW_CAP) * 100.0)
+		_text(Vector2(br.position.x, br.position.y + 14), "+%d%%" % pct, 12, Color(INK, a), br.size.x)
+
+
+func _draw_joker(t, r: Rect2, a: float) -> void:
+	var hue := fposmod(t_play * 0.22 + float(t.s) * 0.13, 1.0)
+	draw_rect(r, Color(0.13, 0.09, 0.17, a))
+	for k in range(4):
+		var cc := Color.from_hsv(fposmod(hue + k * 0.25, 1.0), 0.55, 1.0)
+		draw_circle(r.get_center() + Vector2(0, 6), r.size.x * (0.46 - 0.10 * k), Color(cc, a * 0.20))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 21)), Color(0, 0, 0, 0.6 * a))
+	_text(r.position + Vector2(0, 16), "JOKER", 15, Color(1, 1, 1, a), r.size.x)
+	_text(r.position + Vector2(0, 82), "J", 46, Color(Color.WHITE, a), r.size.x, true)
+	var by := r.end.y - 21
+	var jc: Color = Color.from_hsv(fposmod(hue + 0.5, 1.0), 0.45, 1.0)
+	draw_rect(Rect2(r.position.x, by, r.size.x * 0.5, 21), Color(jc, a))
+	_text(Vector2(r.position.x, by + 16), STAGE_TAG[t.s - 1] if t.s <= 5 else "0", _fit(STAGE_TAG[t.s - 1], r.size.x * 0.5 - 4, 13), Color(INK, a), r.size.x * 0.5)
+	draw_rect(Rect2(r.position.x + r.size.x * 0.5, by, r.size.x * 0.5, 21), Color(POS["jk"].col.darkened(0.35), a))
+	_text(Vector2(r.position.x + r.size.x * 0.5, by + 16), "만능", 14, Color(1, 1, 1, a), r.size.x * 0.5)
+	var lw := 5.0
+	draw_line(r.position + Vector2(0, lw * 0.5), Vector2(r.end.x, r.position.y + lw * 0.5), Color(Color.from_hsv(hue, 0.6, 1.0), a), lw)
+	draw_line(Vector2(r.end.x - lw * 0.5, r.position.y), Vector2(r.end.x - lw * 0.5, r.end.y), Color(Color.from_hsv(fposmod(hue + 0.25, 1.0), 0.6, 1.0), a), lw)
+	draw_line(Vector2(r.position.x, r.end.y - lw * 0.5), Vector2(r.end.x, r.end.y - lw * 0.5), Color(Color.from_hsv(fposmod(hue + 0.5, 1.0), 0.6, 1.0), a), lw)
+	draw_line(r.position + Vector2(lw * 0.5, 0), Vector2(r.position.x + lw * 0.5, r.end.y), Color(Color.from_hsv(fposmod(hue + 0.75, 1.0), 0.6, 1.0), a), lw)
+	_draw_grow_badge(t, r, a)
 
 
 func _draw_enemy(e) -> void:
@@ -1457,6 +1806,7 @@ func _bar(r: Rect2, f: float, c: Color) -> void:
 
 func _draw_hud() -> void:
 	draw_rect(Rect2(0, 0, W, MAP_T), Color(0, 0, 0, 0.35))
+	_draw_syn()
 	_text(Vector2(20, 48), "WAVE", 20, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(Vector2(90, 50), "%d/%d" % [max(wave, 1), WAVES], 34, Color.WHITE, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
 	_bar(Rect2(20, 62, 200, 10), 1.0 - wave_t / WAVE_SEC if wave > 0 else 0.0, Color("#ffffffaa"))
@@ -1495,6 +1845,64 @@ func _draw_hud() -> void:
 			if tx2:
 				draw_texture_rect(tx2, Rect2(16, 80, 38, 38), false, Color(1, 1, 1, 0.6))
 			_text(Vector2(62, 108), "보스 · WAVE %d" % nb, 20, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _syn_chip_rect(k: int) -> Rect2:
+	var x0 := 8.0
+	if k < 5:
+		return Rect2(x0 + k * (SYN_CHIP_W + SYN_CHIP_GAP), SYN_Y, SYN_CHIP_W, SYN_H)
+	var w := W - 16.0 - 5.0 * (SYN_CHIP_W + SYN_CHIP_GAP) - SYN_CHIP_GAP
+	return Rect2(x0 + 5.0 * (SYN_CHIP_W + SYN_CHIP_GAP), SYN_Y, w, SYN_H)
+
+
+func _draw_syn() -> void:
+	for k in range(6):
+		var r := _syn_chip_rect(k)
+		if k < 5:
+			var p: String = POS_KEYS[k]
+			var n: int = int(syn_n.get(p, 0))
+			var tr := syn_tier(p)
+			var col: Color = POS[p].col
+			var act := tr > 0
+			draw_rect(r, Color(col, 0.55 if act else 0.14))
+			draw_rect(r, Color(col, 1.0 if tr == 2 else (0.85 if tr == 1 else 0.28)), false, 3.0 if tr == 2 else 1.5)
+			_text(Vector2(r.position.x, r.position.y + 19), "%s %d/%d%s" % [POS[p].nm, min(n, int(SYN_T[1])), int(SYN_T[1]), (" ★" if tr == 2 else "")], 15, Color(1, 1, 1, 1.0 if act else 0.45), r.size.x)
+			if tr == 2:
+				draw_circle(Vector2(r.end.x - 7, r.position.y + 7), 3.0, GOLD)
+		else:
+			var cnt := 0
+			for p2 in POS_KEYS:
+				if int(syn_n.get(p2, 0)) > 0:
+					cnt += 1
+			draw_rect(r, Color(GOLD, 0.5 if syn_full else 0.10))
+			draw_rect(r, Color(GOLD, 1.0 if syn_full else 0.28), false, 3.0 if syn_full else 1.5)
+			_text(Vector2(r.position.x, r.position.y + 19), "풀스쿼드 ON" if syn_full else "풀스쿼드 %d/5" % cnt, 14, Color(1, 1, 1, 1.0 if syn_full else 0.5), r.size.x)
+
+
+func _draw_syn_panel() -> void:
+	var h := 52.0 + 5.0 * 48.0 + 66.0
+	var r := Rect2(16, SYN_Y + SYN_H + 8, W - 32, h)
+	draw_rect(r, Color(0.05, 0.07, 0.04, 0.97))
+	draw_rect(r, GOLD, false, 3.0)
+	_text(Vector2(32, r.position.y + 32), "포지션 시너지", 26, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(r.end.x - 96, r.position.y + 32), "탭해서 닫기", 16, Color(1, 1, 1, 0.5), 80, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var y := r.position.y + 56
+	for k in range(5):
+		var p: String = POS_KEYS[k]
+		var n: int = int(syn_n.get(p, 0))
+		var tr := syn_tier(p)
+		var col: Color = POS[p].col
+		draw_rect(Rect2(32, y, 4, 40), col)
+		_text(Vector2(44, y + 18), "%s %d개" % [POS[p].nm, n], 19, col, -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var t2c := Color(1, 1, 1, 0.88) if tr >= 1 else Color(1, 1, 1, 0.34)
+		var t4c := Color(1, 1, 1, 0.88) if tr >= 2 else Color(1, 1, 1, 0.34)
+		_text(Vector2(150, y + 16), "2개 " + str(SYN_DESC[p].t2), 15, t2c, 560, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(150, y + 36), "4개 " + str(SYN_DESC[p].t4), 15, t4c, 560, false, HORIZONTAL_ALIGNMENT_LEFT)
+		y += 48
+	draw_rect(Rect2(32, y + 2, W - 64, 56), Color(GOLD, 0.5 if syn_full else 0.08))
+	draw_rect(Rect2(32, y + 2, W - 64, 56), Color(GOLD, 1.0 if syn_full else 0.3), false, 2.0)
+	_text(Vector2(44, y + 22), "풀스쿼드", 18, GOLD, -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(44, y + 44), SYN_FULL_TXT, 14, Color(1, 1, 1, 0.85), W - 88, false, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _heart(c: Vector2, r: float, col: Color) -> void:
@@ -1566,20 +1974,30 @@ func _draw_mute() -> void:
 
 func _draw_info(i: int) -> void:
 	var t = cells[i]
-	var m: Dictionary = members[t.m]
-	var a: Dictionary = AB[m.ab]
-	var sp = SPECIAL.get(m.key)
+	var jk: bool = t.get("jk", false)
+	var m: Dictionary = {} if jk else members[t.m]
+	var a := t_ab(t)
+	var sp = null if jk else SPECIAL.get(m.key)
 	var p := tower_pos(t)
-	var ds: Array = a.ds
+	var ds: Array = a.ds.duplicate()
+	if not jk and syn_tier(p) > 0:
+		ds.append("시너지 %s %d개 · %s" % [POS[p].nm, int(syn_n.get(p, 0)), str(SYN_DESC[p]["t%d" % syn_tier(p)])])
+	if syn_full:
+		ds.append("풀스쿼드 · 전 타워 피해·공속 +10%, 처치 금화 +1")
+	var bk := buff_at(i)
+	if bk != "":
+		ds.append("버프 타일 · %s" % BUFF[bk].ds)
+	if t.get("grow", false):
+		ds.append("성장형 · 처치 %d → 피해 +%d%%" % [int(t.gk), int(min(float(t.gk) * GROW_PER, GROW_CAP) * 100.0)])
 	var h := 118.0 + ds.size() * 30.0 + (34.0 if sp != null else 0.0)
 	var cr := cell_rect(i)
 	var y := cr.end.y + 10.0 if cr.get_center().y < 520 else cr.position.y - h - 10.0
 	var r := Rect2(16, y, W - 32, h)
 	draw_rect(r, Color(0.06, 0.08, 0.05, 0.94))
 	draw_rect(r, STAGE_COL[t.s - 1], false, 3.0)
-	_text(Vector2(32, y + 40), m.n, 30, Color.WHITE, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
-	var chips: Array = [[m.t if t.s < 5 else "0티어", STAGE_COL[t.s - 1]], [POS[p].nm, POS[p].col], [a.nm, GOLD],
-		["피해 %d" % int(tower_dmg(i)), Color.WHITE], ["%.1f초" % tower_cd(i), Color.WHITE], ["사거리 %d" % int(a.rng), Color.WHITE]]
+	_text(Vector2(32, y + 40), "조커" if jk else m.n, 30, Color.WHITE, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+	var chips: Array = [[("JOKER" if jk else (m.t if t.s < 5 else "0티어")), STAGE_COL[t.s - 1]], [POS[p].nm, POS[p].col], [a.nm, GOLD],
+		["피해 %d" % int(tower_dmg(i)), Color.WHITE], ["%.1f초" % tower_cd(i), Color.WHITE], ["사거리 %d" % int(tower_rng(i)), Color.WHITE]]
 	var x := 32.0
 	for c in chips:
 		var w := font.get_string_size(c[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 20
@@ -1589,7 +2007,7 @@ func _draw_info(i: int) -> void:
 		x += w + 6
 	var ly := y + 118.0
 	for d in ds:
-		_text(Vector2(36, ly), "· " + d, 21, Color(1, 1, 1, 0.85), W - 72, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(36, ly), "· " + str(d), 21, Color(1, 1, 1, 0.85), W - 72, false, HORIZONTAL_ALIGNMENT_LEFT)
 		ly += 30
 	if sp != null:
 		_text(Vector2(36, ly + 2), "「%s」" % sp.ln, 20, Color(1, 1, 1, 0.6), W - 72, false, HORIZONTAL_ALIGNMENT_LEFT)
@@ -1640,10 +2058,13 @@ func _draw_reward() -> void:
 			nm = "금화 +%d" % _reward_gold()
 		elif k == "pick":
 			nm = "%s 선택권" % STAGE_TAG[(1 if wave < 10 else 2)]
+		elif k == "joker":
+			nm = "조커 %s" % STAGE_TAG[(1 if wave < 10 else 2)]
 		_text(Vector2(r.position.x + 6, r.position.y + 200), nm, _fit(nm, r.size.x - 16, 26), Color.WHITE, r.size.x - 12)
 		var sub := ""
 		match k:
 			"pick": sub = "3명 중 1명"
+			"joker": sub = "아무 타워와 합성"
 			"upfree": sub = "강화 비용 0"
 			"freesum": sub = "소환 비용 0"
 			"life": sub = "목숨 %d → %d" % [lives, lives + 5]
@@ -1704,7 +2125,7 @@ func _draw_over() -> void:
 var _auto_t := 0.0
 func _auto(dt: float) -> void:
 	if state == "reward":
-		for want in ["pick", "upfree", "freesum", "gold", "life"]:
+		for want in ["pick", "joker", "upfree", "freesum", "gold", "life"]:
 			if rewards.has(want):
 				_take_reward(want)
 				return
@@ -1733,8 +2154,10 @@ func _auto(dt: float) -> void:
 	for p in POS_KEYS:
 		weight[p] = 0.0
 	for c in cells:
-		if c != null:
-			weight[tower_pos(c)] += STAGE_MUL[c.s - 1]
+		if c != null and not c.get("jk", false):
+			var tp := tower_pos(c)
+			if weight.has(tp):
+				weight[tp] += STAGE_MUL[c.s - 1]
 	var bp := ""
 	var bw := 0.0
 	for p in POS_KEYS:
