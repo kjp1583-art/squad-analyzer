@@ -4944,6 +4944,33 @@ let ALT_TO_MAIN    = new Map();   // 🎭 LINK_ACCOUNT 시트: norm(부계닉 #�
 let TAGLESS_TO_CANON = new Map(); // norm(대표닉 #앞) -> 대표닉(태그 포함) — 본계 이름을 태그 없이 적어도 매칭되게
 let AMBIG_BASE = new Set();       // 🎭 동명이인(태그·PUUID 다른 동일 베이스닉) — 태그리스 매칭 금지 목록
 let AMBIG_OWNER = new Map();      // 🎭 그 베이스닉의 '임자' — 현재 닉의 베이스가 그 이름인 사람(없으면 미등록)
+/* 🪪 [2026-12-10 사장님 결정 A안 「닉변한 유저가 옛 닉으로 표기되는 문제 근본 해결」] 공용 신원표(people.json) — 사람 묶기의 단일 출처.
+   tooling/people_build.py 가 30분마다 전적 전 탭 + 분석기 실행 기록 + LINK_ACCOUNT + Riot 현재 닉으로 계산해 identity-data 브랜치에 올린다.
+   웹은 이걸 받아 buildIdentity 위에 덮는다(못 받으면 예전처럼 직접 계산). 화면에 이름을 찍을 땐 who(아무 이름) 하나만 쓴다 — CLAUDE.md 🪪 절. */
+let PEOPLE=null;   // {byPu:Map(puuid→지금닉), byFull:Map(norm→지금닉), byBase:Map(tnorm→지금닉), names:Map(지금닉→[모든 이름]), disp:Set(norm 지금닉)}
+async function loadPeople(){
+  try{
+    const ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+    const t=setTimeout(()=>{try{ctl&&ctl.abort();}catch(e){}},5000);
+    const r=await fetch("https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/identity-data/people.json",{cache:"no-cache",signal:ctl?ctl.signal:undefined});
+    clearTimeout(t);
+    if(!r.ok) return null;
+    return peopleIndex(await r.json());
+  }catch(e){ return null; }
+}
+function peopleIndex(d){
+  if(!d||d.v!==1||!Array.isArray(d.people)||d.people.length<50) return null;   // 비었거나 깨진 파일이면 쓰지 않는다(직접 계산으로)
+  const P={byPu:new Map(),byFull:new Map(),byBase:new Map(),names:new Map(),disp:new Set()};
+  const ppl=d.people;
+  for(const p of ppl){ if(!p||!p.name) continue; P.names.set(p.name,(p.names||[p.name]).slice()); P.disp.add(norm(p.name)); for(const u of (p.pu||[])) P.byPu.set(u,p.name); }
+  for(const k in (d.full||{})){ const p=ppl[d.full[k]]; if(p) P.byFull.set(k,p.name); }
+  for(const k in (d.base||{})){ const p=ppl[d.base[k]]; if(p) P.byBase.set(k,p.name); }
+  return P;
+}
+function peopleName(name){   // 신원표만으로 지금 이름(모르면 null) — 태그까지 같으면 그 사람, 아니면 베이스닉(동명이인은 신원표가 이미 걸렀다)
+  if(!PEOPLE||name==null) return null;
+  const s=String(name); return PEOPLE.byFull.get(norm(s)) || PEOPLE.byBase.get(tnorm(s)) || null;
+}
 let CANON_TO_ALIASES = new Map(); // 최신 닉 -> [그 사람의 모든 닉...]
 let CHAMPMAP = {};       // 한글챔프명 -> 초상화 주소(Community Dragon = 라이브 클라이언트 아트)
 let CHAMPFB = {};        // 같은 키의 Data Dragon 폴백 주소(CD 실패 시 사용)
@@ -6868,7 +6895,7 @@ function renderLckPredHof(){
     board.forEach((p,i)=>{ const md=i===0?"🥇":i===1?"🥈":i===2?"🥉":`${i+1}.`;
       const dim=p.n<MIN?';opacity:.55':'';
       const tag=p.n<MIN?` <span style="font-size:11px;opacity:.7">(${MIN}판 미달)</span>`:'';
-      h+=`<div style="display:flex;justify-content:space-between;padding:3px 2px;border-top:1px solid rgba(255,255,255,.06)${dim}"><span>${md} ${esc2(p.name)}${(god&&god.name===p.name)?' 👑':''}${tag}</span><span style="opacity:.85">${p.rate.toFixed(0)}% (${p.w}/${p.n}) · ${p.profit>=0?'+':''}${p.profit}P</span></div>`; });
+      h+=`<div style="display:flex;justify-content:space-between;padding:3px 2px;border-top:1px solid rgba(255,255,255,.06)${dim}"><span>${md} ${esc2(shortName(p.name))}${(god&&god.name===p.name)?' 👑':''}${tag}</span><span style="opacity:.85">${p.rate.toFixed(0)}% (${p.w}/${p.n}) · ${p.profit>=0?'+':''}${p.profit}P</span></div>`; });
     h+='</div>';
   }
   h+='<div style="margin-top:10px;font-size:var(--fs-xs);opacity:.6">디스코드 🎲승부예측 채널에서 LCK 경기 시작 전 베팅 · 파이 배당(최대 ×5) · 봇이 자동 정산</div></div>';
@@ -6897,7 +6924,7 @@ function renderPredictionTitles(){
   const board=all.filter(p=>p.total>=3).sort((a,b)=> b.rate-a.rate || b.total-a.total).slice(0,10);
   const esc=s=>String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
   const box=(bg,bd,icon,label,p)=> p
-    ? `<div style="flex:1;min-width:150px;background:${bg};border:1px solid ${bd};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:13px;opacity:.85">${icon} ${label}</div><div style="font-size:19px;font-weight:800;margin:3px 0">${esc(p.name)}</div><div style="font-size:var(--fs-sm);opacity:.8">적중률 ${p.rate.toFixed(0)}% · ${p.hits}/${p.total}</div></div>`
+    ? `<div style="flex:1;min-width:150px;background:${bg};border:1px solid ${bd};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:13px;opacity:.85">${icon} ${label}</div><div style="font-size:19px;font-weight:800;margin:3px 0">${esc(shortName(p.name))}</div><div style="font-size:var(--fs-sm);opacity:.8">적중률 ${p.rate.toFixed(0)}% · ${p.hits}/${p.total}</div></div>`
     : `<div style="flex:1;min-width:150px;background:${bg};border:1px solid ${bd};border-radius:12px;padding:12px 14px;text-align:center;opacity:.55"><div style="font-size:13px">${icon} ${label}</div><div style="font-size:var(--fs-sm);margin-top:6px">10판 이상 예측자 대기중</div></div>`;
   let h='<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:14px 16px;margin:10px 0">';
   h+='<div style="font-weight:800;font-size:15px;margin-bottom:10px">🎲 승부예측 명예의 전당</div>';
@@ -6910,7 +6937,7 @@ function renderPredictionTitles(){
     board.forEach((p,i)=>{ const md=i===0?"🥇":i===1?"🥈":i===2?"🥉":`${i+1}.`;
       const dim=p.total<PRED_MIN?';opacity:.55':'';
       const tag=p.total<PRED_MIN?' <span style="font-size:11px;opacity:.7">(10판 미달)</span>':'';
-      h+=`<div style="display:flex;justify-content:space-between;padding:3px 2px;border-top:1px solid rgba(255,255,255,.06)${dim}"><span>${md} ${esc(p.name)} ${predTitleOf(p.name)}${tag}</span><span style="opacity:.85">${p.rate.toFixed(0)}% (${p.hits}/${p.total})</span></div>`; });
+      h+=`<div style="display:flex;justify-content:space-between;padding:3px 2px;border-top:1px solid rgba(255,255,255,.06)${dim}"><span>${md} ${esc(shortName(p.name))} ${predTitleOf(p.name)}${tag}</span><span style="opacity:.85">${p.rate.toFixed(0)}% (${p.hits}/${p.total})</span></div>`; });
     h+='</div>';
   }
   h+='<div style="margin-top:10px;font-size:var(--fs-xs);opacity:.6">게임 시작 4분 내 🔵블루/🔴레드 예측 · 최소 10판부터 타이틀 · 디스코드 봇이 자동 채점</div></div>';
@@ -7053,16 +7080,20 @@ function puuidLatestFromRows(rows){
 }
 function buildIdentity(){
   CANON_BY_PUUID = puuidLatestFromRows(RAW);
+  // 🪪 신원표가 있으면 PUUID → 사람의 지금 이름은 신원표 것(모든 탭·분석기 기록·Riot 을 본 값 · 부계는 본계 사람으로)
+  if(PEOPLE){ for(const pu of [...CANON_BY_PUUID.keys()]){ const v=PEOPLE.byPu.get(String(pu).toLowerCase()); if(v) CANON_BY_PUUID.set(pu,v); } }
   NAME_TO_CANON = new Map();
   CANON_TO_ALIASES = new Map();
   for(const r of RAW){
     const pu=r["PUUID"], nm=r["소환사명"]; if(!nm)continue;
-    const canon=(pu && CANON_BY_PUUID.has(pu)) ? CANON_BY_PUUID.get(pu) : nm;
+    const canon=(pu && CANON_BY_PUUID.has(pu)) ? CANON_BY_PUUID.get(pu) : (peopleName(nm)||nm);
     const k=norm(nm);
     if(pu && CANON_BY_PUUID.has(pu)) NAME_TO_CANON.set(k,canon);   // 옛 닉/현재 닉 → 최신 닉
-    else if(!NAME_TO_CANON.has(k)) NAME_TO_CANON.set(k,nm);        // PUUID 없으면 자기 자신
+    else if(!NAME_TO_CANON.has(k)) NAME_TO_CANON.set(k,canon);     // PUUID 없으면 자기 자신(신원표가 알면 그 사람)
     let al=CANON_TO_ALIASES.get(canon); if(!al){al=new Set();CANON_TO_ALIASES.set(canon,al);} al.add(nm);
   }
+  // 🪪 신원표의 모든 이름(이 탭에 행이 없는 옛 닉·부계·LINK 표기 포함)을 지금 이름에 잇는다 — tierOf·isDeparted·aliasLookup 이 옛 닉 표를 찾게
+  if(PEOPLE){ for(const [c,names] of PEOPLE.names){ let al=CANON_TO_ALIASES.get(c); if(!al){al=new Set();CANON_TO_ALIASES.set(c,al);} al.add(c); for(const n of names){ al.add(n); const k=norm(n); if(!NAME_TO_CANON.has(k)||PEOPLE.byFull.get(k)===c) NAME_TO_CANON.set(k,c); } } }
   for(const [c,s] of CANON_TO_ALIASES) CANON_TO_ALIASES.set(c,[...s]);
   TAGLESS_TO_CANON=new Map();   // 대표닉의 태그 뗀 형태 → 대표닉 (LINK_ACCOUNT 본계명 정규화용)
   for(const c of CANON_TO_ALIASES.keys()){
@@ -7095,6 +7126,7 @@ function buildIdentity(){
 // 🎭 부계닉 → 본계 대표닉 (LINK_ACCOUNT). 미등록이면 그대로. 본계 이름은 태그 유무 무관 매칭.
 function resolveAlt(nm){
   if(!ALT_TO_MAIN.size || nm==null) return nm;
+  if(PEOPLE && PEOPLE.disp.has(norm(nm))) return nm;   // 🪪 신원표의 지금 이름은 이미 본계 사람이다(LINK 를 다시 타면 옛 본계 이름으로 되돌아간다)
   const main=ALT_TO_MAIN.get(norm(String(nm).split("#")[0]));
   if(!main) return nm;
   return NAME_TO_CANON.get(norm(main)) || TAGLESS_TO_CANON.get(norm(String(main).split("#")[0])) || main;
@@ -7108,8 +7140,10 @@ function canonOfRow(r){
 // 임의의 닉(과거/현재) → 대표(최신) 닉네임
 function canonOfName(name){
   if(name==null) return name;
-  return resolveAlt(NAME_TO_CANON.get(norm(name)) || name);
+  return resolveAlt(NAME_TO_CANON.get(norm(name)) || peopleName(name) || name);
 }
+// 🪪 화면에 이름을 찍을 때 쓰는 함수 — 옛 닉·부계·태그 없는 표기(사람이 쓴 표) 무엇이 와도 그 사람의 지금 이름. 모르면 받은 그대로.
+function who(name){ if(name==null||name==="") return name; return canonOfName(name)||name; }
 // 🔁 [2026-07-21] 닉변 추적 공용 헬퍼 — 시트가 닉네임 키인 부가데이터(GPTI·AI평가·MBTI·미토 등)를
 //   현재닉/과거닉/부계닉 어느 쪽으로 저장돼 있어도 찾아준다. ★새 닉네임 키 데이터는 반드시 이걸로 조회할 것.
 function aliasKeysOf(name){
@@ -16258,21 +16292,35 @@ async function loadCategory(key, preP, keep){
    · go() 는 필요한 탭이 아직이면 기존 '불러오는 중' 자리로 기다렸다가 같은 화면을 다시 그린다 — 빈 화면·오류가 나지 않는다.
    값·계산·화면은 하나도 바뀌지 않는다. 받는 '때'만 그 화면에 맞춘다. */
 const TAB_DONE={}, TAB_P={};
+/* 🪪 [2026-12-10 신원표 A안] 이름으로 적힌 표(사람·봇이 쓴 탭)는 받자마자 '사람' 단위로 다시 묶는다 — 옛 닉 행은 지금 이름으로 보이고,
+   같은 사람의 옛 닉 행·새 닉 행이 순위표에 두 줄로 서지 않는다(#287 천쇄참월 꼴). 합치는 법은 탭마다(merge) — 횟수는 더하고, 값 하나짜리는 먼저 것.
+   ⚠ 새 이름 표를 붙일 때도 여기를 거친다(CLAUDE.md 🪪 절). 원래 시트 이름은 raw 에 남긴다. */
+function _whoName(e){ if(e&&e.name!=null&&e.raw==null){ e.raw=e.name; e.name=who(e.name); } return e; }
+function _whoMap(m, merge){   // Map(tnorm→{name…}) 또는 {tnorm:{name…}} → 같은 꼴, 키 = tnorm(지금 이름)
+  const isMap=m instanceof Map, out=isMap?new Map():{};
+  const ents=isMap?[...m.values()]:Object.values(m||{});
+  for(const e0 of ents){ const e=_whoName(e0); const k=tnorm(e.name); if(!k) continue;
+    const prev=isMap?out.get(k):out[k]; const v=prev?(merge?merge(prev,e):prev):e;
+    if(isMap) out.set(k,v); else out[k]=v; }
+  return out;
+}
+const _sumWins=(a,b)=>Object.assign({},a,{wins:(a.wins||0)+(b.wins||0),parts:(a.parts||0)+(b.parts||0)});
 const LATE_TABS={
-  titles:     ()=>loadTitles().then(v=>{ TITLES=v; }),
-  careers:    ()=>loadCareers().then(v=>{ CAREERS=v; }),
+  titles:     ()=>loadTitles().then(v=>{ const o=new Map(); for(const arr of v.values()) for(const t of arr){ _whoName(t); const k=tnorm(t.name); if(!o.has(k)) o.set(k,[]); o.get(k).push(t); } TITLES=o; }),
+  careers:    ()=>loadCareers().then(v=>{ CAREERS=v; }),   // 커리어는 careerKeysOf 가 롤닉·이름을 canonOfName 으로 맞춘다(표시도 선수 키로)
   aieval:     ()=>loadAiEval().then(v=>{ AI_EVAL=v; }),
-  mbti:       ()=>loadMbti().then(v=>{ MBTI_MAP=v; }),
-  myeol:      ()=>loadMyeol().then(v=>{ MYEOL=v; }),
+  mbti:       ()=>loadMbti().then(v=>{ MBTI_MAP=_whoMap(v); }),
+  myeol:      ()=>loadMyeol().then(v=>{ MYEOL=_whoMap(v,_sumWins); }),
   tierhist:   ()=>loadTierHistory(),
-  ghosts:     ()=>loadGhosts().then(v=>{ GHOSTS=v; }),
-  predictions:()=>loadPredictions().then(v=>{ PREDICTIONS=v; computePredTitles(); }),
-  grudge:     ()=>loadGrudge().then(v=>{ GRUDGE=v; }),
+  ghosts:     ()=>loadGhosts().then(v=>{ const o=new Map(); for(const nm of v.values()){ const w=who(nm); o.set(tnorm(w),w); } GHOSTS=o; }),
+  predictions:()=>loadPredictions().then(v=>{ PREDICTIONS=_whoMap(v,(a,b)=>{ const h=(a.hits||0)+(b.hits||0), t=(a.total||0)+(b.total||0); return Object.assign({},a,{hits:h,total:t,rate:t?h/t*100:0}); }); computePredTitles(); }),
+  grudge:     ()=>loadGrudge().then(v=>{ const seen=new Map(); for(const g of v){ _whoName(g); const k=tnorm(g.name), p=seen.get(k); if(!p||(g.n||0)>(p.n||0)) seen.set(k,g); } GRUDGE=[...seen.values()].sort((a,b)=>b.score-a.score); }),
   acctlinks:  ()=>loadAcctLinks().then(v=>{ ACCT_LINKS=v; }),   // 🔗 부계정(같은 디스코드) — 프로필 닉네임 기록
-  mitowins:   ()=>loadMitoWins().then(v=>{ MITO_WINS=v; }),
+  mitowins:   ()=>loadMitoWins().then(v=>{ MITO_WINS=_whoMap(v,_sumWins); }),
   mitogames:  ()=>loadMitoGames().then(v=>{ MITO_CODE_BY_GAME=v; }),
   lckgpti:    ()=>loadLckGpti().then(v=>{ LCK_GPTI=v; }),
-  lckpred:    ()=>loadLckPred(),
+  lckpred:    ()=>loadLckPred().then(()=>{ const m=new Map(); for(const p of (LCK_PRED||[])){ _whoName(p); const k=tnorm(p.name), q=m.get(k);   // 🪪 사람 단위로 합침(옛 닉 행 + 새 닉 행)
+                  m.set(k, q?Object.assign({},q,{w:q.w+p.w,n:q.n+p.n,profit:q.profit+p.profit}):p); } LCK_PRED=[...m.values()]; }),
   brjang:     ()=>loadBrjang().then(v=>{ BRJANG=v; }),
 };
 function sheetTab(key){
@@ -17077,7 +17125,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612071510";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612110230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
@@ -17147,7 +17195,8 @@ function _idleRun(fn,timeout){
   // 🚀 [2026-11-26 P1-4] 부팅에 받는 탭 = 홈이 실제로 쓰는 것만(내부티어·탈퇴자·LINK_ACCOUNT·솔랭·피크·선언포지션·GPTI·상점효과·나이·LAST_SKIN).
   //    나머지(칭호·커리어·AI평·MBTI·멸망전·고스트·예측·억울·미토·LCK·브장신)는 그 화면에 들어갈 때 sheetTab() 이 받는다.
   //    → 구글 동시연결 6개를 25개 탭이 나눠 쓰던 줄서기가 사라져 큰 시트가 먼저 끝난다.
-  { const [,,_cur,_peak,_pos,_alt,_gp,,,_nb,_mc,_lsk]=await Promise.all([loadClanTiers(),loadDeparted(),loadSoloRanks(),loadPeakSeasons(),loadPositions(),loadLinkAccount(),loadGptiStats(),loadPerks(),loadAges(),loadNoban(),loadMitoCodes(),loadLastSkin(),loadSanghyunHistory()]);
+  { const [,,_cur,_peak,_pos,_alt,_gp,,,_nb,_mc,_lsk,,_ppl]=await Promise.all([loadClanTiers(),loadDeparted(),loadSoloRanks(),loadPeakSeasons(),loadPositions(),loadLinkAccount(),loadGptiStats(),loadPerks(),loadAges(),loadNoban(),loadMitoCodes(),loadLastSkin(),loadSanghyunHistory(),loadPeople()]);
+    PEOPLE=_ppl;   // 🪪 공용 신원표 — build() 의 buildIdentity 가 쓴다(못 받으면 null → 예전처럼 직접 계산)
     LAST_SKINS=_lsk;   // 🎭 [2026-11-27] 마지막 사용 스킨 — 홈 상현·하현·귀살대 카드 스플래시가 바로 이 맵을 본다(없으면 빈 맵)
     GPTI_ROWS=_gp;   // 🧬 GPTI 리치스탯(GPTI_STATS 탭) — 있으면 4축, 없으면 KDA 2축
     ALT_TO_MAIN = _alt;   // 🎭 부계→본계 통합 맵 — 솔랭 블렌드(그룹 피크)보다 먼저

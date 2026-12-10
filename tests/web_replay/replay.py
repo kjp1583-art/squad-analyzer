@@ -177,6 +177,15 @@ async def replay(src, xlsx=None, gviz_dir=None, master=None, now=None, out=None,
             body = gviz.render(resp, cb)
             await route.fulfill(status=200, body=body, headers={"content-type": "text/javascript; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store"})
             return
+        if u.netloc == "raw.githubusercontent.com" and u.path.endswith("/identity-data/people.json"):
+            # 🪪 공용 신원표 — REPLAY_PEOPLE=<people.json 경로> 로 주면 그걸, 아니면 404(웹은 직접 계산으로 돌아간다)
+            pf = os.environ.get("REPLAY_PEOPLE", "")
+            if pf and os.path.isfile(pf):
+                with open(pf, "rb") as fh: await route.fulfill(status=200, body=fh.read(), headers={"content-type": "application/json", "access-control-allow-origin": "*"})
+                note("served", "people.json")
+            else:
+                await route.fulfill(status=404, body="", headers={"access-control-allow-origin": "*"})   # 없는 게 기본 — 시트 탭 누락(missing)으로 세지 않는다
+            return
         if u.netloc == "raw.githubusercontent.com" and u.path.endswith("/version.txt"):
             await route.fulfill(status=200, body="0.0.0", headers={"content-type": "text/plain", "access-control-allow-origin": "*"})
             return
