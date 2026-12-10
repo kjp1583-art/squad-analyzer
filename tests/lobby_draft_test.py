@@ -1044,6 +1044,18 @@ def test_compile():
             check("py_compile " + os.path.basename(path), False, e)
 
 
+def test_jieut_scissors():
+    """[2026-12-07 2차 제보] Da capo 가 'ㅈㅈㅈ'·'ㅈㅈ' 를 쳤는데 인식 못함 — Shift 없이 친 ㅉ 도 가위."""
+    check("'ㅈㅈㅈ' = 가위", ld.parse_rps("ㅈㅈㅈ") == "가위", ld.parse_rps("ㅈㅈㅈ"))
+    check("'ㅈ' = 가위", ld.parse_rps("ㅈ") == "가위")
+    check("'ㅈㅁ' 처럼 섞이면 무효", ld.parse_rps("ㅈㅁ") is None)
+    e = ld.DraftEngine(["Da capo", "쭌 생", "x", "y"], now=Clock())
+    e.start()
+    e.feed("Da capo", "ㅈㅈㅈ")
+    e.feed("쭌 생", "ㅁㅁㅁㅁ")
+    check("Da capo 'ㅈㅈㅈ' vs 쭌생 'ㅁ' → 쭌생 승", e.winner == "쭌 생" and e.phase == "side", (e.winner, e.phase))
+
+
 def test_real_lobby_1207():
     """[2026-12-07 사장님 제보 "3,2,1하고 ㅉㅉㅉ ㅁㅁㅁ 외쳐도 전혀 감지를 못해"] — 실제 로비 채팅 모양 그대로.
     fromSummonerId=0 · fromId/fromPid='{puuid}@kr1.pvp.net' · type='groupchat' · 방장(우 거)은 관전 슬롯."""
@@ -1134,6 +1146,7 @@ def main():
     test_bot_echo_filter()
     test_transient_pump_errors()
     test_real_lobby_1207()
+    test_jieut_scissors()
     test_compile()
     print()
     if FAILS:
