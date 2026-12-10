@@ -47,10 +47,8 @@ const UP_ATK := 0.15          # 레벨당 피해 +15%
 const UP_SPD := 0.08          # 레벨당 공속 +8%
 const UP_ATK_COST := [30, 20] # 기본 + 레벨당
 const UP_SPD_COST := [40, 25]
-# 도박
-const GAMBLE_GOLD_WIN := 0.45
-const GAMBLE_GOLD_MUL := 2.2
-const GAMBLE_UP_WIN := 0.40
+# 몬스터 이미지 — 웨이브 구간별
+const MOB_SCALE := {"mob_slime": 1.6, "mob_goblin": 1.7, "mob_mage": 1.8, "mob_golem": 2.1}
 
 const POS := {
 	"top": {"nm": "탑",   "col": Color("#e2334f")},
@@ -148,7 +146,6 @@ const REWARDS := {
 	"upfree": {"nm": "무료 강화 3회", "ic": "▲"},
 	"freesum": {"nm": "무료 소환 5회", "ic": "+"},
 	"life": {"nm": "목숨 +5", "ic": "♥"},
-	"lucky": {"nm": "승급 도박 성공권", "ic": "?"},
 }
 
 const INK := Color("#1b1f16")
@@ -170,7 +167,7 @@ var pts := PackedVector2Array()
 var seg_len := PackedFloat32Array()
 var path_len := 0.0
 
-var state := "title"   # title · play · reward · pick · gamble · over
+var state := "title"   # title · play · reward · pick · over
 var wave := 0
 var wave_t := 0.0
 var spawn_left := 0
@@ -188,12 +185,9 @@ var up_atk := {}
 var up_spd := {}
 var free_up := 0
 var free_sum := 0
-var lucky := 0
 var rewards: Array = []
 var pick_opts: Array = []
 var pick_stage := 2
-var gamble_msg := ""
-var gamble_t := 0.0
 
 var cells: Array = []
 var enemies: Array = []
@@ -214,10 +208,10 @@ var best_wave := 0
 var best_day := ""
 var best_today := 0
 
-const R_SELL := Rect2(12, 928, 120, 120)
-const R_GAMBLE := Rect2(144, 928, 120, 120)
-const R_SUMMON := Rect2(276, 928, 300, 120)
-const R_SPEED := Rect2(588, 928, 120, 120)
+const R_SELL := Rect2(12, 928, 150, 120)
+const R_SUMMON := Rect2(174, 928, 372, 120)
+const R_SPEED := Rect2(558, 928, 150, 120)
+const R_MUTE := Rect2(660, 14, 48, 44)
 const R_START := Rect2(160, 1040, 400, 110)
 const UP_X := 12.0
 const UP_Y := 1060.0
@@ -226,7 +220,15 @@ const UP_GAP := 7.0
 
 var autoplay := false
 var fast := 1
-var stat_gamble := 0
+
+# 소리
+var audio_ok := true
+var bgm_player: AudioStreamPlayer
+var bgm_started := false
+var muted := false
+var sfx_players: Array = []
+var sfx_streams := {}
+var sfx_last := {}
 
 
 func _ready() -> void:
@@ -236,8 +238,12 @@ func _ready() -> void:
 		(font as FontFile).fallbacks = [fb]
 	for k in ["char_ildj", "char_jjg", "char_mms", "char_ddmj", "char_kyo", "char_amd", "char_bbb", "boss_bgb",
 			"hero_brj", "av_ari", "av_hee", "av_ugeoji", "char_psg", "char_yumi", "char_hrb", "char_ssu",
-			"boss_sr", "boss_ddo", "boss_tw", "boss_fin"]:
+			"boss_sr", "boss_ddo", "boss_tw", "boss_fin",
+			"mob_slime", "mob_goblin", "mob_mage", "mob_golem"]:
 		tex[k] = load("res://assets/img/%s.webp" % k)
+	audio_ok = DisplayServer.get_name() != "headless"
+	if audio_ok:
+		_setup_audio()
 	var d := Time.get_date_dict_from_system()
 	seed_day = "%04d-%02d-%02d" % [d.year, d.month, d.day]
 	var seed_v := hash(seed_day)
@@ -262,11 +268,67 @@ func _ready() -> void:
 	rng.seed = seed_v
 	if autoplay:
 		_start()
-	# 화면 확인용: ?demo=board|reward|pick|gamble
+	# 화면 확인용: ?demo=board|reward|pick|info
 	if OS.has_feature("web"):
 		var q2 = JavaScriptBridge.eval("location.search", true)
 		if typeof(q2) == TYPE_STRING and q2.find("demo=") >= 0:
 			_demo(q2.get_slice("demo=", 1).get_slice("&", 0))
+
+
+# ── 소리 ──
+func _setup_audio() -> void:
+	bgm_player = AudioStreamPlayer.new()
+	var b: AudioStream = load("res://assets/audio/bgm_defense.mp3")
+	if b is AudioStreamMP3:
+		(b as AudioStreamMP3).loop = true
+	bgm_player.stream = b
+	bgm_player.volume_db = -10.0
+	add_child(bgm_player)
+	for k in ["click", "summon", "merge", "hit", "kill", "upgrade", "boss", "win", "lose"]:
+		sfx_streams[k] = load("res://assets/audio/sfx_%s.wav" % k)
+	for i in range(6):
+		var p := AudioStreamPlayer.new()
+		p.volume_db = -4.0
+		add_child(p)
+		sfx_players.append(p)
+
+
+# 첫 터치(사용자 제스처)에서 BGM 시작 — 브라우저 자동재생 정책
+func _bgm_start() -> void:
+	if not audio_ok or bgm_started or bgm_player == null:
+		return
+	bgm_started = true
+	if not muted:
+		bgm_player.play()
+
+
+func _toggle_mute() -> void:
+	muted = not muted
+	if not audio_ok or bgm_player == null:
+		return
+	if muted:
+		bgm_player.stop()
+	elif bgm_started:
+		bgm_player.play()
+
+
+func play_sfx(k: String, cd: float = 0.0) -> void:
+	if not audio_ok or muted or not sfx_streams.has(k):
+		return
+	if cd > 0.0:
+		var t := Time.get_ticks_msec() / 1000.0
+		if t - float(sfx_last.get(k, -99.0)) < cd:
+			return
+		sfx_last[k] = t
+	for p in sfx_players:
+		if not p.playing:
+			p.stream = sfx_streams[k]
+			p.play()
+			return
+	if sfx_players.size() > 0:
+		var p0: AudioStreamPlayer = sfx_players[0]
+		p0.stream = sfx_streams[k]
+		p0.play()
 
 
 func _demo(k: String) -> void:
@@ -291,8 +353,6 @@ func _demo(k: String) -> void:
 		_boss_reward()
 	elif k == "pick":
 		_take_reward("pick")
-	elif k == "gamble":
-		state = "gamble"
 	elif k == "info":
 		sel_cell = 6
 		speed_x = 1
@@ -440,7 +500,6 @@ func _start() -> void:
 	lose_why = ""
 	free_up = 0
 	free_sum = 0
-	lucky = 0
 	for p in POS_KEYS:
 		up_atk[p] = 0
 		up_spd[p] = 0
@@ -461,11 +520,12 @@ func _over(w: bool, why: String = "") -> void:
 	lose_why = why
 	state = "over"
 	_save_best()
+	play_sfx("win" if w else "lose")
 	if autoplay:
 		var ups := ""
 		for p in POS_KEYS:
 			ups += "%s%d/%d " % [p, up_atk[p], up_spd[p]]
-		print("RESULT wave=%d won=%s lives=%d kills=%d t=%d summons=%d top=%d gold=%d gamble=%d ups=%s why=%s" % [wave, w, lives, kills, int(t_play), summons, _top_stage(), gold, stat_gamble, ups, why])
+		print("RESULT wave=%d won=%s lives=%d kills=%d t=%d summons=%d top=%d gold=%d ups=%s why=%s" % [wave, w, lives, kills, int(t_play), summons, _top_stage(), gold, ups, why])
 		if fast > 1:
 			get_tree().quit()
 
@@ -542,6 +602,7 @@ func _summon() -> bool:
 		st = 2
 	var i: int = empty[rng.randi() % empty.size()]
 	cells[i] = _new_tower(st)
+	play_sfx("summon")
 	if st > 1:
 		_float(cell_rect(i).get_center(), "대박! %s" % STAGE_TAG[st - 1], STAGE_COL[st - 1])
 	return true
@@ -559,6 +620,7 @@ func _merge(a: int, b: int) -> void:
 	var st: int = cells[a].s + 1
 	cells[a] = null
 	_promote(b, st)
+	play_sfx("merge")
 
 
 func _promote(b: int, st: int) -> void:
@@ -582,43 +644,8 @@ func _sell(i: int) -> void:
 		sel_cell = -1
 
 
-# 승급 도박: 성공하면 한 단계 위 랜덤, 실패하면 사라짐
-func _gamble_tower(i: int) -> void:
-	var t = cells[i]
-	if t == null or t.s >= 5:
-		return
-	stat_gamble += 1
-	var c := cell_rect(i).get_center()
-	if lucky > 0 or rng.randf() < GAMBLE_UP_WIN:
-		if lucky > 0:
-			lucky -= 1
-		_promote(i, t.s + 1)
-		_flash("승급 성공! → %s" % STAGE_TAG[t.s], GOOD)
-	else:
-		cells[i] = null
-		rings.append({"p": c, "r": 10.0, "max": 70.0, "t": 0.4, "c": BAD})
-		_flash("승급 실패…", BAD)
-	sel_cell = -1
-
-
-func _gamble_gold() -> void:
-	var bet := gold / 2
-	if bet < 10:
-		_flash("금화 20 이상 필요", BAD)
-		return
-	stat_gamble += 1
-	gold -= bet
-	if rng.randf() < GAMBLE_GOLD_WIN:
-		var win := int(bet * GAMBLE_GOLD_MUL)
-		gold += win
-		_flash("대박! +%d" % win, GOOD)
-	else:
-		_flash("꽝… -%d" % bet, BAD)
-
-
+# ── 도박 제거: 승급·금화 도박 기능은 폐지 ──
 func _flash(s: String, c: Color) -> void:
-	gamble_msg = s
-	gamble_t = 1.6
 	_float(Vector2(W * 0.5, 600), s, c)
 
 
@@ -636,6 +663,7 @@ func _upgrade(kind: String, p: String) -> bool:
 		up_atk[p] += 1
 	else:
 		up_spd[p] += 1
+	play_sfx("upgrade")
 	return true
 
 
@@ -668,8 +696,6 @@ func _take_reward(k: String) -> void:
 			free_sum += 5
 		"life":
 			lives += 5
-		"lucky":
-			lucky += 1
 
 
 func _take_pick(mi: int) -> void:
@@ -682,6 +708,7 @@ func _take_pick(mi: int) -> void:
 	var i: int = empty[0]
 	cells[i] = _new_tower(pick_stage, mi)
 	cells[i].pop = 0.5
+	play_sfx("summon")
 	var sp = SPECIAL.get(members[mi].key)
 	if sp != null:
 		_bubble(i, sp.ln, true)
@@ -716,35 +743,40 @@ func _up_rect(col: int, kind: String) -> Rect2:
 
 
 func _press(p: Vector2) -> void:
+	_bgm_start()
+	if R_MUTE.has_point(p):
+		_toggle_mute()
+		play_sfx("click")
+		return
 	match state:
 		"title", "over":
 			if R_START.has_point(p):
+				play_sfx("click")
 				_start()
 			return
 		"reward":
 			for i in range(rewards.size()):
 				if _card_rect(i, rewards.size()).has_point(p):
+					play_sfx("click")
 					_take_reward(rewards[i])
 			return
 		"pick":
 			for i in range(pick_opts.size()):
 				if _card_rect(i, pick_opts.size()).has_point(p):
+					play_sfx("click")
 					_take_pick(pick_opts[i])
 			return
-		"gamble":
-			if Rect2(160, 640, 400, 110).has_point(p):
-				_gamble_gold()
-			elif Rect2(160, 770, 400, 90).has_point(p) or not Rect2(100, 380, 520, 520).has_point(p):
-				state = "play"
-			return
+	if R_SELL.has_point(p):
+		if sel_cell >= 0 and cells[sel_cell] != null:
+			_sell(sel_cell)
+			play_sfx("click")
+		return
 	if R_SUMMON.has_point(p):
 		_summon()
 		return
 	if R_SPEED.has_point(p):
 		speed_x = 1 + speed_x % 3
-		return
-	if R_GAMBLE.has_point(p):
-		state = "gamble"
+		play_sfx("click")
 		return
 	for col in range(5):
 		for kind in ["atk", "spd"]:
@@ -774,9 +806,7 @@ func _release(p: Vector2) -> void:
 		return
 	if R_SELL.has_point(p):
 		_sell(a)
-		return
-	if R_GAMBLE.has_point(p):
-		_gamble_tower(a)
+		play_sfx("click")
 		return
 	var b := cell_at(p)
 	if b < 0 or b == a:
@@ -805,7 +835,6 @@ func _process(delta: float) -> void:
 		_step_fx(delta)
 	if autoplay:
 		_auto(delta * fast * speed_x)
-	gamble_t = max(0.0, gamble_t - delta)
 	queue_redraw()
 
 
@@ -856,6 +885,7 @@ func _spawn_boss(w: int) -> void:
 		"slow": 0.0, "stun": 0.0, "charm": 0.0, "bleed": 0.0, "bt": 0.0, "boss": true, "r": 34.0, "w": w, "say": 1.0, "line": 0})
 	boss_id = next_eid
 	next_eid += 1
+	play_sfx("boss")
 
 
 func _step_enemies(dt: float) -> void:
@@ -889,6 +919,7 @@ func _step_enemies(dt: float) -> void:
 		if e.d >= path_len:
 			enemies.erase(e)
 			lives -= BOSS_LEAK if e.boss else 1
+			play_sfx("lose", 0.12)
 			if e.boss:
 				boss_id = -1
 				_flash("%s 통과!" % BOSSES[e.w].nm, BAD)
@@ -904,6 +935,7 @@ func _step_enemies(dt: float) -> void:
 func _kill(e, t) -> void:
 	enemies.erase(e)
 	kills += 1
+	play_sfx("kill", 0.08)
 	if e.boss:
 		_float(path_pos(e.d), "처치!", GOLD)
 		boss_id = -1
@@ -1084,6 +1116,7 @@ func _hit(i: int, e, dmg: float, card: String) -> void:
 	var t = cells[i]
 	var a: Dictionary = AB[members[t.m].ab]
 	var tp := path_pos(e.d)
+	play_sfx("hit", 0.12)
 	var k: String = a.k
 	if k == "roulette":
 		k = ["slowr", "stunr", "aoe", "chain", "goldr"][rng.randi() % 5]
@@ -1285,8 +1318,7 @@ func _draw() -> void:
 			_draw_reward()
 		"pick":
 			_draw_pick()
-		"gamble":
-			_draw_gamble()
+	_draw_mute()
 
 
 func _text(p: Vector2, s: String, fs: int, c: Color, w: float = -1.0, outline: bool = false, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
@@ -1375,29 +1407,47 @@ func _draw_tile(t, r: Rect2, a: float) -> void:
 
 func _draw_enemy(e) -> void:
 	var p := path_pos(e.d)
+	var half: float = e.r
 	if e.boss:
 		var tx: Texture2D = tex.get(BOSSES[e.w].img)
 		draw_circle(p, e.r + 4, BAD)
 		if tx:
 			draw_texture_rect(tx, Rect2(p - Vector2(e.r, e.r), Vector2(e.r, e.r) * 2.0), false)
 	else:
-		var hue := fposmod(e.w * 0.13, 1.0)
-		draw_circle(p, e.r + 2, INK)
-		draw_circle(p, e.r, Color.from_hsv(hue, 0.55, 0.85))
-		draw_circle(p + Vector2(-5, -3), 3, INK)
-		draw_circle(p + Vector2(5, -3), 3, INK)
+		var key := _mob_key(e.w)
+		var tx2: Texture2D = tex.get(key)
+		var sz: float = e.r * 2.0 * float(MOB_SCALE.get(key, 1.6))
+		half = sz * 0.5
+		draw_circle(p + Vector2(0, sz * 0.32), sz * 0.30, Color(0, 0, 0, 0.30))
+		if tx2:
+			draw_texture_rect(tx2, Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
+		else:
+			draw_circle(p, e.r + 2, INK)
+			draw_circle(p, e.r, Color.from_hsv(fposmod(e.w * 0.13, 1.0), 0.55, 0.85))
 	if e.stun > 0.0:
-		draw_arc(p, e.r + 7, 0, TAU, 20, GOLD, 3.0)
+		draw_arc(p, half + 7, 0, TAU, 20, GOLD, 3.0)
 	elif e.charm > 0.0:
-		draw_arc(p, e.r + 7, 0, TAU, 20, Color("#ff7ab8"), 3.0)
+		draw_arc(p, half + 7, 0, TAU, 20, Color("#ff7ab8"), 3.0)
 	elif e.slow > 0.0:
-		draw_arc(p, e.r + 6, 0, TAU, 20, Color("#5aa9ff"), 2.0)
+		draw_arc(p, half + 6, 0, TAU, 20, Color("#5aa9ff"), 2.0)
 	if e.bt > 0.0:
 		draw_circle(p + Vector2(e.r * 0.7, e.r * 0.7), 4, BAD)
-	var w: float = e.r * 2.0
+	var w: float = max(e.r * 2.0, 34.0)
 	var f: float = clamp(e.hp / e.mhp, 0.0, 1.0)
-	draw_rect(Rect2(p.x - w * 0.5, p.y - e.r - 10, w, 5), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(p.x - w * 0.5, p.y - e.r - 10, w * f, 5), BAD if e.boss else GOOD)
+	var by: float = p.y - half - 10.0
+	draw_rect(Rect2(p.x - w * 0.5, by, w, 5), Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(p.x - w * 0.5, by, w * f, 5), BAD if e.boss else GOOD)
+
+
+# 웨이브 구간별 몬스터 이미지
+func _mob_key(w: int) -> String:
+	if w <= 5:
+		return "mob_slime"
+	if w <= 10:
+		return "mob_goblin"
+	if w <= 15:
+		return "mob_mage"
+	return "mob_golem"
 
 
 func _bar(r: Rect2, f: float, c: Color) -> void:
@@ -1421,8 +1471,6 @@ func _draw_hud() -> void:
 		chips.append(["▲%d" % free_up, GOOD])
 	if free_sum > 0:
 		chips.append(["+%d" % free_sum, GOOD])
-	if lucky > 0:
-		chips.append(["?%d" % lucky, GOLD])
 	var cx := 540.0
 	for c in chips:
 		draw_rect(Rect2(cx, 22, 52, 32), Color(c[1], 0.25))
@@ -1462,27 +1510,24 @@ func _btn(r: Rect2, bg: Color, border: Color) -> void:
 
 func _draw_bottom() -> void:
 	var hot := drag_from >= 0 and dragging and cells[drag_from] != null
-	_btn(R_SELL, Color("#7a2733") if hot else Color("#3a1d22"), BAD)
-	_text(Vector2(R_SELL.position.x, R_SELL.position.y + 62), "판매", 28, Color.WHITE, R_SELL.size.x)
-	if hot:
-		_text(Vector2(R_SELL.position.x, R_SELL.position.y + 100), "+%d" % SELL_BACK[cells[drag_from].s - 1], 24, GOLD, R_SELL.size.x)
-	_btn(R_GAMBLE, Color("#5b3f86") if hot else Color("#2f2442"), Color("#b07cff"))
-	_text(Vector2(R_GAMBLE.position.x, R_GAMBLE.position.y + 62), "도박", 28, Color.WHITE, R_GAMBLE.size.x)
-	if hot:
-		var pct := 100 if lucky > 0 else int(GAMBLE_UP_WIN * 100)
-		_text(Vector2(R_GAMBLE.position.x, R_GAMBLE.position.y + 100), "승급 %d%%" % pct, 20, GOLD, R_GAMBLE.size.x)
+	var show_i := drag_from if hot else (sel_cell if sel_cell >= 0 and cells[sel_cell] != null and state == "play" else -1)
+	_btn(R_SELL, Color("#7a2733") if show_i >= 0 else Color("#3a1d22"), BAD)
+	_text(Vector2(R_SELL.position.x, R_SELL.position.y + 56), "판매", 32, Color.WHITE, R_SELL.size.x)
+	if show_i >= 0:
+		_text(Vector2(R_SELL.position.x, R_SELL.position.y + 100), "+%d" % SELL_BACK[cells[show_i].s - 1], 26, GOLD, R_SELL.size.x)
 	else:
-		_text(Vector2(R_GAMBLE.position.x, R_GAMBLE.position.y + 100), "금화·승급", 17, Color(1, 1, 1, 0.5), R_GAMBLE.size.x)
+		_text(Vector2(R_SELL.position.x, R_SELL.position.y + 100), "타워 선택", 17, Color(1, 1, 1, 0.5), R_SELL.size.x)
 	var ok := gold >= summon_cost() and _empty_cells().size() > 0
 	_btn(R_SUMMON, Color("#3f7d34") if ok else Color("#33402f"), GOLD if ok else Color("#ffffff33"))
-	_text(Vector2(R_SUMMON.position.x, R_SUMMON.position.y + 62), "소환", 40, Color.WHITE if ok else Color(1, 1, 1, 0.45), R_SUMMON.size.x, true)
+	_text(Vector2(R_SUMMON.position.x, R_SUMMON.position.y + 62), "소환", 44, Color.WHITE if ok else Color(1, 1, 1, 0.45), R_SUMMON.size.x, true)
 	if free_sum > 0:
 		_text(Vector2(R_SUMMON.position.x, R_SUMMON.position.y + 104), "무료 %d" % free_sum, 26, GOOD, R_SUMMON.size.x, true)
 	else:
 		draw_circle(Vector2(R_SUMMON.get_center().x - 30, R_SUMMON.position.y + 95), 11, GOLD)
 		_text(Vector2(R_SUMMON.get_center().x - 14, R_SUMMON.position.y + 105), "%d" % summon_cost(), 28, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
 	_btn(R_SPEED, Color("#26303a"), Color("#ffffff55"))
-	_text(Vector2(R_SPEED.position.x, R_SPEED.position.y + 76), "x%d" % speed_x, 40, Color.WHITE, R_SPEED.size.x)
+	_text(Vector2(R_SPEED.position.x, R_SPEED.position.y + 70), "속도", 22, Color(1, 1, 1, 0.7), R_SPEED.size.x)
+	_text(Vector2(R_SPEED.position.x, R_SPEED.position.y + 105), "x%d" % speed_x, 34, Color.WHITE, R_SPEED.size.x)
 	for col in range(5):
 		var p: String = POS_KEYS[col]
 		var x := UP_X + col * (UP_CW + UP_GAP)
@@ -1504,6 +1549,19 @@ func _draw_bottom() -> void:
 			else:
 				draw_circle(Vector2(r.position.x + 40, r.position.y + 62), 9, GOLD if can else Color(GOLD, 0.4))
 				_text(Vector2(r.position.x + 54, r.position.y + 71), "%d" % c, 24, GOLD if can else Color(GOLD, 0.4), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _draw_mute() -> void:
+	var c := R_MUTE.get_center()
+	var on := not muted
+	_btn(R_MUTE, Color(0.1, 0.13, 0.1, 0.85), Color("#ffcf3f") if on else Color(1, 1, 1, 0.35))
+	draw_rect(Rect2(c.x - 15, c.y - 4, 6, 8), Color(1, 1, 1, 0.9))
+	draw_colored_polygon(PackedVector2Array([Vector2(c.x - 9, c.y - 8), Vector2(c.x - 2, c.y - 14), Vector2(c.x - 2, c.y + 14), Vector2(c.x - 9, c.y + 8)]), Color(1, 1, 1, 0.9))
+	if on:
+		draw_arc(Vector2(c.x - 2, c.y), 8.0, -0.9, 0.9, 12, GOLD, 2.0)
+		draw_arc(Vector2(c.x - 2, c.y), 14.0, -0.9, 0.9, 16, GOLD, 2.0)
+	else:
+		draw_line(Vector2(c.x + 3, c.y - 13), Vector2(c.x + 15, c.y + 13), BAD, 3.5)
 
 
 func _draw_info(i: int) -> void:
@@ -1589,7 +1647,6 @@ func _draw_reward() -> void:
 			"upfree": sub = "강화 비용 0"
 			"freesum": sub = "소환 비용 0"
 			"life": sub = "목숨 %d → %d" % [lives, lives + 5]
-			"lucky": sub = "다음 승급 100%"
 			"gold": sub = "즉시 지급"
 		_text(Vector2(r.position.x, r.position.y + 240), sub, 20, Color(1, 1, 1, 0.6), r.size.x)
 
@@ -1605,32 +1662,10 @@ func _draw_pick() -> void:
 		_text(Vector2(r.position.x, r.position.y + 272), a.ds[0], _fit(a.ds[0], r.size.x - 8, 19), Color(1, 1, 1, 0.8), r.size.x)
 
 
-func _draw_gamble() -> void:
-	_dim(0.82)
-	var box := Rect2(100, 380, 520, 520)
-	_btn(box, Color("#1e1a29"), Color("#b07cff"))
-	_text(Vector2(box.position.x, box.position.y + 70), "도박", 48, GOLD, box.size.x, true)
-	var rows := [["금화 도박", "금화 절반 · %d%% · ×%.1f" % [int(GAMBLE_GOLD_WIN * 100), GAMBLE_GOLD_MUL]],
-		["승급 도박", "타워를 도박 칸에 끌어다 놓기 · %d%%" % int(GAMBLE_UP_WIN * 100)]]
-	var y := box.position.y + 130
-	for r in rows:
-		_text(Vector2(140, y), "· " + r[0], 24, Color.WHITE, -1, false, HORIZONTAL_ALIGNMENT_LEFT)
-		_text(Vector2(160, y + 32), r[1], 19, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
-		y += 76
-	var bet := gold / 2
-	_btn(Rect2(160, 640, 400, 110), Color("#5b3f86") if bet >= 10 else Color("#2a2433"), GOLD)
-	_text(Vector2(160, 690), "금화 걸기", 34, Color.WHITE, 400, true)
-	_text(Vector2(160, 730), "-%d → +%d" % [bet, int(bet * GAMBLE_GOLD_MUL)], 22, GOLD, 400)
-	_btn(Rect2(160, 770, 400, 90), Color("#26303a"), Color("#ffffff55"))
-	_text(Vector2(160, 826), "닫기", 30, Color.WHITE, 400)
-	if gamble_t > 0.0:
-		_text(Vector2(0, 340), gamble_msg, 34, GOOD if gamble_msg.begins_with("대박") else BAD, W, true)
-
-
 func _draw_title() -> void:
 	_dim(0.94)
 	_text(Vector2(0, 230), "클랜 디펜스", 72, GOLD, W, true)
-	_text(Vector2(0, 280), "소환 · 같은 사람 합치기 · 강화 · 도박", 24, Color(1, 1, 1, 0.75), W)
+	_text(Vector2(0, 280), "소환 · 같은 사람 합치기 · 강화", 24, Color(1, 1, 1, 0.75), W)
 	_text(Vector2(0, 360), "오늘의 1上  %s" % seed_day, 26, STAGE_COL[3], W)
 	var pool: Array = roster[3]
 	for k in range(pool.size()):
@@ -1669,7 +1704,7 @@ func _draw_over() -> void:
 var _auto_t := 0.0
 func _auto(dt: float) -> void:
 	if state == "reward":
-		for want in ["pick", "upfree", "freesum", "gold", "life", "lucky"]:
+		for want in ["pick", "upfree", "freesum", "gold", "life"]:
 			if rewards.has(want):
 				_take_reward(want)
 				return
