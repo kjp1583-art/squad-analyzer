@@ -26,18 +26,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Fetch previous registry
+        run: |
+          echo '{}' > "$RUNNER_TEMP/old.json"; echo '{"v":1,"a":{}}' > "$RUNNER_TEMP/riot.json"
+          if git fetch -q origin identity-data 2>/dev/null; then
+            git show FETCH_HEAD:people.json > "$RUNNER_TEMP/old.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/old.json"
+            git show FETCH_HEAD:riot.json > "$RUNNER_TEMP/riot.json" 2>/dev/null || echo '{"v":1,"a":{}}' > "$RUNNER_TEMP/riot.json"
+          fi
+          cp "$RUNNER_TEMP/riot.json" "$RUNNER_TEMP/riot_old.json"
       - name: Build people.json
-        run: python tooling/people_build.py --gviz --out "$RUNNER_TEMP/people.json"
+        env:
+          # Riot 현재 닉 조회(없으면 저장된 Riot 이름만 쓴다). 원본은 호스트 PC 분석기 폴더의 riot_key.txt
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+        run: python tooling/people_build.py --gviz --out "$RUNNER_TEMP/people.json" --riot-cache "$RUNNER_TEMP/riot.json"
       - name: Publish to identity-data
         run: |
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if git fetch -q origin identity-data 2>/dev/null; then
-            git show FETCH_HEAD:people.json > "$RUNNER_TEMP/old.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/old.json"
-          else
-            echo '{}' > "$RUNNER_TEMP/old.json"
-          fi
           same=$(python - "$RUNNER_TEMP/old.json" "$RUNNER_TEMP/people.json" <<'EOF'
           import json, sys
           a, b = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:3])
@@ -45,12 +51,13 @@ jobs:
           print("1" if strip(a) == strip(b) else "0")
           EOF
           )
-          if [ "$same" = "1" ]; then echo "바뀐 사람 없음 — 커밋 안 함"; exit 0; fi
-          # 한 커밋짜리 브랜치로 유지(30분마다 쌓이지 않게)
+          if [ "$same" = "1" ] && cmp -s "$RUNNER_TEMP/riot.json" "$RUNNER_TEMP/riot_old.json"; then echo "바뀐 것 없음 — 커밋 안 함"; exit 0; fi
+          # 한 커밋짜리 브랜치로 유지(30분마다 쌓이지 않게). riot.json = Riot 조회 기록(묶인 API PUUID·마지막 조회 시각)
           git checkout -q --orphan people-tmp
           git rm -rfq --cached . >/dev/null
           cp "$RUNNER_TEMP/people.json" people.json
-          git add people.json
+          cp "$RUNNER_TEMP/riot.json" riot.json
+          git add people.json riot.json
           git commit -qm "data: people registry $(date -u +%FT%H:%M)"
           git push -fq origin HEAD:identity-data
           python -c "import json; d=json.load(open('people.json', encoding='utf-8')); print(d['stats'])"

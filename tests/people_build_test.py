@@ -122,5 +122,75 @@ class T(unittest.TestCase):
         self.assertEqual(d["full"][pb.norm("옛#1")], 0); self.assertEqual(d["base"]["옛"], 0)
 
 
+class Riot(unittest.TestCase):
+    """Riot 현재 닉 — 시트 PUUID(LCU) 는 API 에 못 쓰므로 이름으로 한 번 묶고, 그 뒤엔 API PUUID 로 지금 이름을 묻는다."""
+    NOW = __import__("datetime").datetime(2026, 12, 10, 12, 0)
+
+    def fake(self, world):
+        calls = []
+        def http(url, key):
+            calls.append(url)
+            if "/by-riot-id/" in url:
+                import urllib.parse as up
+                gn, tl = [up.unquote(x) for x in url.split("/by-riot-id/")[1].split("/")]
+                for api, (n, t) in world.items():
+                    if (n, t) == (gn, tl): return 200, {"puuid": api, "gameName": n, "tagLine": t}, {}
+                return 404, None, {}
+            api = __import__("urllib.parse").parse.unquote(url.split("/by-puuid/")[1])
+            if api in world: return 200, {"puuid": api, "gameName": world[api][0], "tagLine": world[api][1]}, {}
+            return 404, None, {}
+        return http, calls
+
+    def run_(self, acct, cache, world, **kw):
+        http, calls = self.fake(world)
+        return pb.riot_refresh(acct, cache, "k", self.NOW, http=http, sleep=lambda s: None, **kw), calls
+
+    def test_bind_then_follow_rename(self):
+        acct = {pu(1): ["옛닉#1", "2026-12-01"]}
+        c, _ = self.run_(acct, {}, {"API1": ("옛닉", "1")})
+        self.assertEqual(c["a"][pu(1)]["api"], "API1")
+        # 사람이 닉을 바꿨다 — 시트는 아직 옛닉만 안다
+        c["a"][pu(1)]["t"] = "2026-12-09 00:00:00"
+        c, calls = self.run_(acct, c, {"API1": ("새닉", "9")})
+        self.assertIn("/by-puuid/", calls[0])
+        d = pb.build({"CLASSIC_NORMAL": (H, [g("2026-12-01", "옛닉#1", pu(1))])}, riot=c)
+        self.assertEqual(pb.current_name(d, "옛닉"), "새닉#9")
+
+    def test_newer_game_beats_older_riot(self):
+        c = {"a": {pu(1): {"api": "API1", "n": "중간#1", "t": "2026-12-01 00:00:00"}}}
+        d = pb.build({"CLASSIC_NORMAL": (H, [g("2026-11-01", "옛#1", pu(1)), g("2026-12-05 20:00", "최신#1", pu(1))])}, riot=c)
+        self.assertEqual(pb.current_name(d, "옛"), "최신#1")
+
+    def test_stale_name_not_bound(self):
+        # 60일 넘게 안 보인 이름은 남이 가져갔을 수 있어 묶지 않는다
+        c, calls = self.run_({pu(1): ["오래된#1", "2026-08-01"]}, {}, {"X": ("오래된", "1")})
+        self.assertEqual(calls, []); self.assertNotIn(pu(1), c["a"])
+
+    def test_404_backoff(self):
+        acct = {pu(1): ["없는닉#1", "2026-12-01"]}
+        c, calls = self.run_(acct, {}, {})
+        self.assertEqual(len(calls), 1); self.assertIsNone(c["a"][pu(1)].get("api"))
+        c, calls = self.run_(acct, c, {})
+        self.assertEqual(calls, [])                      # 7일 안엔 다시 안 부른다
+
+    def test_duplicate_binding_released(self):
+        c = {"a": {pu(1): {"api": "SAME", "n": "a#1", "t": "2026-12-01 00:00:00"},
+                   pu(2): {"api": "SAME", "n": "a#1", "t": "2026-12-01 00:00:00"}}}
+        c, _ = self.run_({pu(1): ["a#1", "2026-12-01"], pu(2): ["b#2", "2026-12-01"]}, c, {"SAME": ("a", "1")}, budget=0)
+        self.assertIsNone(c["a"][pu(1)]["api"]); self.assertIsNone(c["a"][pu(2)]["api"])
+
+    def test_key_error_stops(self):
+        calls = []
+        def http(url, key): calls.append(url); return 403, None, {}
+        acct = {pu(i): [f"n{i}#1", "2026-12-01"] for i in range(5)}
+        pb.riot_refresh(acct, {}, "k", self.NOW, http=http, sleep=lambda s: None)
+        self.assertEqual(len(calls), 1)
+
+    def test_budget(self):
+        acct = {pu(i): [f"n{i}#1", "2026-12-01"] for i in range(10)}
+        _, calls = self.run_(acct, {}, {}, budget=3)
+        self.assertEqual(len(calls), 3)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
