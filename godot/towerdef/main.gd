@@ -36,8 +36,8 @@ const SUMMON_ODDS := [0.90, 0.09, 0.01]
 const SUMMON_BASE := 20
 const SUMMON_STEP := 1
 const SELL_BACK := [8, 25, 70, 180, 450]
-const HP0 := 44.0
-const HPG := 1.355
+const HP0 := 66
+const HPG := 1.410
 const ESPD := 70.0
 const KILL_GOLD := 2
 const WAVE_GOLD := 20
@@ -166,6 +166,39 @@ const SYN_DESC := {
 }
 const SYN_FULL_TXT := "5포지션 모두 1개 이상 → 전 타워 피해·공속 +10%, 처치 금화 +1"
 
+# ── 2단계: 히든 0티어 조합식 ──
+# 보드에 재료가 다 모이면 [조합] 버튼이 반짝이고, 패널에서 원클릭 합성. 재료는 소모된다.
+# need: {"p": 포지션, "s": 최소 등급} · {"jk": true} 조커 아무 등급 · {"all": [포지션…], "s": 최소 등급}
+const HIDDEN := {
+	"gale": {"nm": "질풍의 추격", "pos": "ad", "img": "char_hrb", "col": Color("#4fe6dc"),
+		"need": [{"p": "ad", "s": 3}, {"p": "jg", "s": 3}],
+		"ds": ["3연발 집중 사격", "체력 12% 아래 즉사"],
+		"ab": {"nm": "질풍", "k": "burst", "cd": 1.2, "dmg": 9.0, "rng": 440.0, "n": 3, "exe": 0.12}},
+	"dragon": {"nm": "용의 강림", "pos": "mid", "img": "char_psg", "col": Color("#ff8a3d"),
+		"need": [{"p": "mid", "s": 4}, {"p": "mid", "s": 3}],
+		"ds": ["초대형 불 장판 3초", "사거리 300 · 범위 118"],
+		"ab": {"nm": "용강림", "k": "zone", "cd": 3.0, "dmg": 11.0, "rng": 300.0, "aoe": 118.0, "dur": 3.0}},
+	"ironwall": {"nm": "철벽 진형", "pos": "top", "img": "char_ddmj", "col": Color("#9fb4c9"),
+		"need": [{"p": "top", "s": 3}, {"p": "sup", "s": 3}, {"jk": true}],
+		"ds": ["사거리 안 전체 타격", "45% 기절 1초", "옆 칸 피해 +50% · 공속 +24%"],
+		"ab": {"nm": "철벽", "k": "around", "cd": 1.7, "dmg": 10.0, "rng": 230.0, "stunp": 0.45, "stun": 1.0, "buff": 0.25, "haste": 0.12}},
+	"master": {"nm": "클랜마스터", "pos": "jk", "img": "hero_brj", "col": Color("#ffcf3f"),
+		"need": [{"all": ["top", "jg", "mid", "ad", "sup"], "s": 2}],
+		"ds": ["5포지션 2티어+ 전부 소모", "7명 연쇄 · 처치 금화 ×3", "공격마다 50% 금화 +2"],
+		"ab": {"nm": "군단", "k": "chain", "cd": 1.6, "dmg": 15.0, "rng": 280.0, "n": 7, "goldp": 0.5, "gold": 2, "killgold": 3}},
+}
+const REC_KEYS := ["gale", "ironwall", "dragon", "master"]
+
+# ── 2단계: 판마다 도전하는 미니 미션 5종 ──
+const MISSION_DEF := [
+	{"k": "merge3", "nm": "첫 합성 3회", "goal": 3, "rew": "gold", "amt": 60, "rtxt": "금화 +60"},
+	{"k": "syn4", "nm": "포지션 시너지 4단계", "goal": 4, "rew": "freesum", "amt": 3, "rtxt": "무료 소환 3회"},
+	{"k": "full", "nm": "풀스쿼드 달성", "goal": 5, "rew": "gold", "amt": 120, "rtxt": "금화 +120"},
+	{"k": "grow15", "nm": "성장 타워 15킬", "goal": 15, "rew": "freeup", "amt": 2, "rtxt": "무료 강화 2회"},
+	{"k": "hidden", "nm": "히든 조합 · 0티어 소환", "goal": 1, "rew": "life", "amt": 3, "rtxt": "목숨 +3"},
+]
+const MIS_ALL_GOLD := 150
+
 const JOKER_CHANCE := 0.07
 const JOKER_AB := {"nm": "만능", "k": "single", "cd": 1.2, "dmg": 7.0, "rng": 250.0,
 	"ds": ["같은 등급 아무 타워와 합성 가능", "상대 포지션의 다음 등급으로 승급"]}
@@ -192,6 +225,10 @@ const REWARDS := {
 	"life": {"nm": "목숨 +5", "ic": "♥"},
 	"joker": {"nm": "조커 타워", "ic": "J"},
 }
+
+const R_REC := Rect2(486, 10, 84, 50)
+const R_MIS := Rect2(578, 10, 74, 50)
+const PANEL_Y := 160.0
 
 const INK := Color("#1b1f16")
 const GOLD := Color("#ffcf3f")
@@ -240,6 +277,18 @@ var syn_open := false
 var st_joker := 0
 var st_jmerge := 0
 var st_growkill := 0
+
+# 2단계 — 히든 조합 · 미니 미션
+var rec_open := false
+var mis_open := false
+var rec_ok: Array = []          # 지금 합성 가능한 레시피 키
+var rec_mat: Dictionary = {}    # 칸 인덱스 → 레시피 키 (반짝임 표시용)
+var merges_n := 0
+var st_hidden := 0
+var st_t5 := 0
+var mis: Array = []             # [{k,nm,goal,rew,amt,rtxt,done}]
+var mis_clear := false
+var toasts: Array = []
 
 var cells: Array = []
 var enemies: Array = []
@@ -416,13 +465,27 @@ func _demo(k: String) -> void:
 	enemies[enemies.size() - 1].d = 900.0
 	enemies[enemies.size() - 1].hp = 1e9
 	enemies[enemies.size() - 1].mhp = 2e9
+	cells[8] = _new_hidden("gale", 0.4)
+	cells[13] = _new_hidden("ironwall", 0.4)
+	_recalc_syn()
+	_recalc_recipes()
 	if k == "reward":
 		_boss_reward()
 	elif k == "pick":
 		_take_reward("pick")
 	elif k == "info":
-		sel_cell = 5
+		sel_cell = 8
 		speed_x = 1
+	elif k == "recipe":
+		_demo_fill("ironwall")
+		_recalc_recipes()
+		rec_open = true
+	elif k == "mission":
+		merges_n = 4
+		st_growkill = 9
+		st_hidden = 1
+		_check_missions()
+		mis_open = true
 	elif k == "action":
 		for j in range(26):
 			_spawn_minion()
@@ -430,6 +493,30 @@ func _demo(k: String) -> void:
 			e0.d = 240.0 + float(j) * 58.0
 			e0.hp = e0.mhp * 0.55
 			e0.mhp = e0.hp / 0.72
+
+
+func _demo_put(p: String, st: int) -> void:
+	var e := _empty_cells()
+	if e.is_empty():
+		return
+	for mi in roster[st - 1]:
+		if members[mi].p == p:
+			cells[e[0]] = _new_tower(st, mi)
+			return
+	cells[e[0]] = _new_tower(st)
+
+
+func _demo_fill(k: String) -> void:
+	for nd in HIDDEN[k].need:
+		if nd.has("all"):
+			for p in nd.all:
+				_demo_put(String(p), int(nd.s))
+		elif nd.has("jk"):
+			var e := _empty_cells()
+			if not e.is_empty():
+				cells[e[0]] = _new_joker(2)
+		else:
+			_demo_put(String(nd.p), int(nd.s))
 
 
 func norm(s: String) -> String:
@@ -590,8 +677,12 @@ func _start() -> void:
 	sel_cell = -1
 	drag_from = -1
 	syn_open = false
+	rec_open = false
+	mis_open = false
+	_reset_missions()
 	_roll_buffs()
 	_recalc_syn()
+	_recalc_recipes()
 
 
 func _over(w: bool, why: String = "") -> void:
@@ -617,8 +708,17 @@ func _over(w: bool, why: String = "") -> void:
 				ng += 1
 		print("SYN %s full=%s jokers=%d grow=%d buffs=%d" % [sl, syn_full, nj, ng, buffs.size()])
 		print("STAT joker_sum=%d joker_merge=%d grow_kills=%d" % [st_joker, st_jmerge, st_growkill])
+		print("HIDDEN n=%d merges=%d t5=%d mis=%d/%d" % [st_hidden, merges_n, st_t5, _mis_done_n(), mis.size()])
 		if fast > 1:
 			get_tree().quit()
+
+
+func _mis_done_n() -> int:
+	var n := 0
+	for m in mis:
+		if m.done:
+			n += 1
+	return n
 
 
 func _top_stage() -> int:
@@ -703,11 +803,13 @@ func _summon() -> bool:
 		st_joker += 1
 		play_sfx("summon")
 		_float(cell_rect(i).get_center(), "조커!", POS["jk"].col)
+		_recalc_recipes()
 		return true
 	cells[i] = _new_tower(st)
 	play_sfx("summon")
 	if st > 1:
 		_float(cell_rect(i).get_center(), "대박! %s" % STAGE_TAG[st - 1], STAGE_COL[st - 1])
+	_recalc_recipes()
 	return true
 
 
@@ -747,6 +849,9 @@ func _merge(a: int, b: int) -> void:
 	cells[b].grow = grow
 	cells[b].gk = gk
 	play_sfx("merge")
+	merges_n += 1
+	_recalc_recipes()
+	_check_missions()
 
 
 func _promote(b: int, st: int, src_mi: int = -1) -> void:
@@ -761,6 +866,8 @@ func _promote(b: int, st: int, src_mi: int = -1) -> void:
 		if cand.size() > 0:
 			mi = cand[rng.randi() % cand.size()]
 	cells[b] = _new_tower(st, mi)
+	if st >= 5:
+		st_t5 += 1
 	rings.append({"p": cell_rect(b).get_center(), "r": 10.0, "max": 90.0, "t": 0.4, "c": STAGE_COL[st - 1]})
 	if st >= 4:
 		_float(cell_rect(b).get_center() + Vector2(0, -50), STAGE_TAG[st - 1] + "!", STAGE_COL[st - 1])
@@ -778,6 +885,188 @@ func _sell(i: int) -> void:
 	cells[i] = null
 	if sel_cell == i:
 		sel_cell = -1
+	_recalc_recipes()
+
+
+# ── 히든 0티어 조합식 ──
+func _new_hidden(k: String, pop: float = 0.35) -> Dictionary:
+	return {"m": -1, "hd": k, "s": 5, "cd": rng.randf_range(0.2, 0.8), "n": 0, "bub": 0.0, "cards": 0,
+		"pop": pop, "mode": 0, "mt": 10.0, "grow": false, "gk": 0}
+
+
+func _find_mat(used: Array, p: String, st: int) -> int:
+	var best := -1
+	for i in range(cells.size()):
+		if cells[i] == null or used.has(i):
+			continue
+		var t = cells[i]
+		if is_hidden(t) or t.get("jk", false):
+			continue
+		if int(t.s) < st or tower_pos(t) != p:
+			continue
+		if best < 0 or int(cells[i].s) < int(cells[best].s):
+			best = i
+	return best
+
+
+func _find_joker(used: Array) -> int:
+	var best := -1
+	for i in range(cells.size()):
+		if cells[i] == null or used.has(i) or not cells[i].get("jk", false):
+			continue
+		if best < 0 or int(cells[i].s) < int(cells[best].s):
+			best = i
+	return best
+
+
+# 레시피 하나의 재료 충족 여부 — {"ok":bool, "cells":[칸…], "have":[bool…], "got":N, "total":N}
+func _recipe_match(k: String) -> Dictionary:
+	var used: Array = []
+	var out_cells: Array = []
+	var have: Array = []
+	var got := 0
+	var total := 0
+	for nd in HIDDEN[k].need:
+		if nd.has("all"):
+			var ps: Array = nd.all
+			total += ps.size()
+			var found: Array = []
+			for p in ps:
+				var ci := _find_mat(used, String(p), int(nd.s))
+				if ci < 0:
+					break
+				found.append(ci)
+				used.append(ci)
+			if found.size() == ps.size():
+				for ci in found:
+					out_cells.append(ci)
+				got += ps.size()
+				have.append(true)
+			else:
+				have.append(false)
+		elif nd.has("jk"):
+			total += 1
+			var cj := _find_joker(used)
+			have.append(cj >= 0)
+			if cj >= 0:
+				used.append(cj)
+				out_cells.append(cj)
+				got += 1
+		else:
+			total += 1
+			var cm := _find_mat(used, String(nd.p), int(nd.s))
+			have.append(cm >= 0)
+			if cm >= 0:
+				used.append(cm)
+				out_cells.append(cm)
+				got += 1
+	return {"ok": got == total, "cells": out_cells, "have": have, "got": got, "total": total}
+
+
+func _recalc_recipes() -> void:
+	rec_ok = []
+	rec_mat = {}
+	for k in REC_KEYS:
+		var r := _recipe_match(k)
+		if r.ok:
+			rec_ok.append(k)
+			for ci in r.cells:
+				rec_mat[ci] = k
+
+
+func _craft(k: String) -> bool:
+	if state != "play" or not rec_ok.has(k):
+		return false
+	var r := _recipe_match(k)
+	if not r.ok or (r.cells as Array).is_empty():
+		return false
+	var dst: int = r.cells[0]
+	for ci in r.cells:
+		cells[ci] = null
+	cells[dst] = _new_hidden(k, 0.5)
+	st_hidden += 1
+	play_sfx("merge")
+	var cr := cell_rect(dst).get_center()
+	for j in range(3):
+		rings.append({"p": cr, "r": 12.0 + float(j) * 16.0, "max": 96.0 + float(j) * 26.0, "t": 0.45 + float(j) * 0.1, "c": HIDDEN[k].col})
+	_spark(cr, HIDDEN[k].col, 12)
+	_float(cr + Vector2(0, -54), "히든 %s!" % HIDDEN[k].nm, HIDDEN[k].col, 26)
+	rec_open = false
+	_recalc_recipes()
+	_check_missions()
+	return true
+
+
+# ── 미니 미션 ──
+func _reset_missions() -> void:
+	mis = []
+	for d in MISSION_DEF:
+		mis.append({"k": String(d.k), "nm": String(d.nm), "goal": int(d.goal), "rew": String(d.rew),
+			"amt": int(d.amt), "rtxt": String(d.rtxt), "done": false})
+	mis_clear = false
+	merges_n = 0
+	st_hidden = 0
+	st_t5 = 0
+	toasts = []
+
+
+func _mission_cur(k: String) -> int:
+	match k:
+		"merge3":
+			return merges_n
+		"syn4":
+			var m := 0
+			for p in POS_KEYS:
+				m = max(m, int(syn_n.get(p, 0)))
+			return m
+		"full":
+			var n := 0
+			for p in POS_KEYS:
+				if int(syn_n.get(p, 0)) > 0:
+					n += 1
+			return n
+		"grow15":
+			return st_growkill
+		"hidden":
+			return mini(st_hidden + st_t5, 1)
+	return 0
+
+
+func _grant(k: String, n: int) -> void:
+	match k:
+		"gold":
+			gold += n
+		"freesum":
+			free_sum += n
+		"freeup":
+			free_up += n
+		"life":
+			lives += n
+
+
+func _toast(s: String, sub: String) -> void:
+	if toasts.size() >= 3:
+		toasts.pop_front()
+	toasts.append({"t": 2.8, "t0": 2.8, "s": s, "sub": sub})
+
+
+func _check_missions() -> void:
+	var done_n := 0
+	for m in mis:
+		if m.done:
+			done_n += 1
+			continue
+		if _mission_cur(String(m.k)) >= int(m.goal):
+			m.done = true
+			done_n += 1
+			_grant(String(m.rew), int(m.amt))
+			_toast("미션 달성 · %s" % m.nm, "+ %s" % m.rtxt)
+			play_sfx("upgrade")
+	if done_n >= mis.size() and not mis_clear:
+		mis_clear = true
+		gold += MIS_ALL_GOLD
+		_toast("미션 올클리어!", "+ 금화 %d" % MIS_ALL_GOLD)
+		play_sfx("win")
 
 
 # ── 도박 제거: 승급·금화 도박 기능은 폐지 ──
@@ -843,6 +1132,7 @@ func _take_reward(k: String) -> void:
 				cells[i].pop = 0.5
 				play_sfx("summon")
 				_float(cell_rect(i).get_center(), "조커!", POS["jk"].col)
+				_recalc_recipes()
 
 
 func _take_pick(mi: int) -> void:
@@ -856,6 +1146,7 @@ func _take_pick(mi: int) -> void:
 	cells[i] = _new_tower(pick_stage, mi)
 	cells[i].pop = 0.5
 	play_sfx("summon")
+	_recalc_recipes()
 	var sp = SPECIAL.get(members[mi].key)
 	if sp != null:
 		_bubble(i, sp.ln, true)
@@ -896,8 +1187,29 @@ func _press(p: Vector2) -> void:
 		play_sfx("click")
 		return
 	if state == "play":
+		if rec_open:
+			for i in range(REC_KEYS.size()):
+				if rec_ok.has(REC_KEYS[i]) and _rec_btn_rect(i).has_point(p):
+					play_sfx("click")
+					_craft(REC_KEYS[i])
+					return
+			rec_open = false
+			return
+		if mis_open:
+			mis_open = false
+			return
 		if syn_open:
 			syn_open = false
+			return
+		if R_REC.has_point(p):
+			rec_open = true
+			sel_cell = -1
+			play_sfx("click")
+			return
+		if R_MIS.has_point(p):
+			mis_open = true
+			sel_cell = -1
+			play_sfx("click")
 			return
 		for k in range(6):
 			if _syn_chip_rect(k).has_point(p):
@@ -981,6 +1293,10 @@ func _process(delta: float) -> void:
 	var vs := get_viewport_rect().size
 	position = Vector2(max(0.0, (vs.x - W) * 0.5), max(0.0, (vs.y - H) * 0.5)).round()
 	if state == "play":
+		if rec_open or mis_open:
+			_step_fx(delta)
+			queue_redraw()
+			return
 		var n := fast * speed_x
 		var dt: float = min(delta, 0.05) if fast == 1 else 1.0 / 30.0
 		for i in range(n):
@@ -1006,6 +1322,7 @@ func _tick(dt: float) -> void:
 	_step_towers(dt)
 	_step_shots(dt)
 	_step_fx(dt)
+	_check_missions()
 
 
 func _step_waves(dt: float) -> void:
@@ -1176,7 +1493,7 @@ func _aura(i: int) -> Vector2:
 	for t in _neighbors(i):
 		if t.get("jk", false):
 			continue
-		var a: Dictionary = AB[members[t.m].ab]
+		var a: Dictionary = t_ab(t)
 		var k: float = 1.0 + 0.25 * (t.s - 1)
 		if a.has("buff"):
 			b.x += a.buff * k
@@ -1189,7 +1506,7 @@ func _has_sup_near(i: int) -> bool:
 	for t in _neighbors(i):
 		if t.get("jk", false):
 			continue
-		if members[t.m].p == "sup":
+		if tower_pos(t) == "sup":
 			return true
 	return false
 
@@ -1200,18 +1517,26 @@ func is_joker(t) -> bool:
 
 
 func t_ab(t) -> Dictionary:
+	if t.get("hd", "") != "":
+		return HIDDEN[t.hd].ab
 	if t.get("jk", false):
 		return JOKER_AB
 	return AB[members[t.m].ab]
 
 
 func t_key(t) -> String:
-	if t.get("jk", false):
+	if t.get("hd", "") != "" or t.get("jk", false):
 		return ""
 	return members[t.m].key
 
 
+func is_hidden(t) -> bool:
+	return t != null and t.get("hd", "") != ""
+
+
 func tower_pos(t) -> String:
+	if t.get("hd", "") != "":
+		return String(HIDDEN[t.hd].pos)
 	if t.get("jk", false):
 		return "jk"
 	var m: Dictionary = members[t.m]
@@ -1354,7 +1679,9 @@ func _step_towers(dt: float) -> void:
 		t.bub -= dt
 		t.pop = max(0.0, t.pop - dt)
 		var jk: bool = t.get("jk", false)
-		var m: Dictionary = {} if jk else members[t.m]
+		var hd: bool = is_hidden(t)
+		var plain: bool = not jk and not hd
+		var m: Dictionary = members[t.m] if plain else {}
 		var a: Dictionary = t_ab(t)
 		if a.k == "swap":
 			t.mt -= dt
@@ -1375,7 +1702,7 @@ func _step_towers(dt: float) -> void:
 		t.cd = tower_cd(i)
 		t.n += 1
 		var dmg := tower_dmg(i)
-		var sp = null if jk else SPECIAL.get(m.key)
+		var sp = null if not plain else SPECIAL.get(m.key)
 		if sp != null and t.n % 5 == 0 and a.k != "swap":
 			_bubble(i, sp.ln, false)
 		var card := ""
@@ -1567,6 +1894,10 @@ func _step_fx(dt: float) -> void:
 			sparks.erase(s)
 	if float(banner.get("t", 0.0)) > 0.0:
 		banner["t"] = max(0.0, float(banner.t) - dt)
+	for tst in toasts.duplicate():
+		tst.t -= dt
+		if tst.t <= 0.0:
+			toasts.erase(tst)
 
 func _float(p: Vector2, s: String, c: Color, fs: int = 24) -> void:
 	floats.append({"p": p, "s": s, "c": c, "t": 1.0, "fs": fs})
@@ -1818,13 +2149,18 @@ func _draw() -> void:
 	_draw_hud()
 	if syn_open:
 		_draw_syn_panel()
+	if rec_open:
+		_draw_rec_panel()
+	if mis_open:
+		_draw_mis_panel()
 	_draw_bottom()
 	_draw_floats()
 	_draw_bubbles()
+	_draw_toasts()
 	if drag_from >= 0 and dragging and cells[drag_from] != null:
 		var dr := Rect2(drag_pos - Vector2(PAD_W, PAD_H) * 0.5, Vector2(PAD_W, PAD_H))
 		_draw_tile(cells[drag_from], dr, 0.85, -1)
-	if sel_cell >= 0 and cells[sel_cell] != null and state == "play":
+	if sel_cell >= 0 and cells[sel_cell] != null and state == "play" and not (syn_open or rec_open or mis_open):
 		_draw_info(sel_cell)
 	_draw_boss_banner()
 	match state:
@@ -1917,6 +2253,10 @@ func _draw_cells() -> void:
 			var san := tower_rng(i)
 			draw_arc(r.get_center(), san, 0, TAU, 64, Color(1, 1, 1, 0.30), 3.0)
 			_rrect(r.grow(3), Color(0, 0, 0, 0), 12, Color(1, 1, 1, 0.85), 3)
+		if cells[i] != null and rec_mat.has(i):
+			var mp: float = 0.5 + 0.5 * sin(t_play * 7.0 + float(i))
+			_rrect(r.grow(5), Color(0, 0, 0, 0), 13, Color(GOLD, 0.30 + 0.60 * mp), 3)
+			_star(Vector2(r.end.x - 7.0, r.position.y + 7.0), 8.0 + 2.5 * mp, Color(1, 0.95, 0.55, 0.55 + 0.45 * mp), 1.0)
 
 
 func _draw_pop(t, r: Rect2) -> void:
@@ -1949,6 +2289,9 @@ func _draw_buff_floor(r: Rect2, bk: String, i: int) -> void:
 	_text(Vector2(r.position.x, c.y + 34.0), lbl, _fit(lbl, r.size.x - 8.0, 13), Color(bc.lightened(0.30), 0.95), r.size.x)
 
 func _draw_tile(t, r: Rect2, a: float, ci: int = -1) -> void:
+	if t.get("hd", "") != "":
+		_draw_hidden(t, r, a, ci)
+		return
 	if t.get("jk", false):
 		_draw_joker(t, r, a, ci)
 		return
@@ -2013,6 +2356,48 @@ func _draw_tile(t, r: Rect2, a: float, ci: int = -1) -> void:
 	_rrect(Rect2(r.position.x + hw, by, hw, bh), Color(pc.darkened(0.28), a), 10, Color(0, 0, 0, 0), 0, 0, 0, 0, 10)
 	_text(Vector2(r.position.x + hw, by + 15.0), POS[p].nm, 13, Color(1, 1, 1, a), hw)
 	_rrect(r, Color(0, 0, 0, 0), 10, Color(col, a), 4 if st < 4 else 5)
+
+func _draw_hidden(t, r: Rect2, a: float, ci: int = -1) -> void:
+	var h: Dictionary = HIDDEN[t.hd]
+	var col: Color = h.col
+	var nh := 20.0
+	var ch := 17.0
+	var bh := 20.0
+	var gp: float = 0.5 + 0.5 * sin(t_play * 3.2)
+	_rrect(r, Color(col.darkened(0.74), a), 10)
+	var pr := Rect2(r.position.x + 3.0, r.position.y + nh + ch, r.size.x - 6.0, r.size.y - nh - ch - bh - 1.0)
+	_rrect(pr, Color(col.darkened(0.88), a * 0.95), 4)
+	draw_circle(pr.get_center(), pr.size.x * 0.46, Color(col, 0.10 + 0.08 * gp))
+	draw_arc(pr.get_center(), pr.size.x * 0.42, t_play * 1.4, t_play * 1.4 + TAU, 18, Color(col, 0.35 * a), 2.0)
+	var tx: Texture2D = tex.get(String(h.img))
+	if tx:
+		var s: float = min(pr.size.x - 2.0, pr.size.y - 2.0)
+		draw_texture_rect(tx, Rect2(pr.get_center().x - s * 0.5, pr.get_center().y - s * 0.5 + 2.0, s, s), false, Color(1, 1, 1, a))
+	_star(Vector2(r.end.x - 10.0, pr.end.y - 9.0), 5.0 + 2.5 * gp, Color(col.lightened(0.35), a), a)
+	# 이름 바
+	_rrect(Rect2(r.position, Vector2(r.size.x, nh + 1.0)), Color(col.darkened(0.90), 0.92 * a), 10, Color(0, 0, 0, 0), 0, 10, 10, 0, 0)
+	_text(Vector2(r.position.x + 2.0, r.position.y + 14.5), String(h.nm), _fit(String(h.nm), r.size.x - 8.0, 14), Color(col.lightened(0.42), a), r.size.x - 4.0)
+	# 상태 줄 — 히든 태그 + 능력 이름
+	var sy: float = r.position.y + nh + 1.0
+	var hw := 34.0
+	_rrect(Rect2(r.position.x + 3.0, sy, hw, 15.0), Color(col, 0.30 * a), 5, Color(col, 0.75 * a), 1)
+	_text(Vector2(r.position.x + 3.0, sy + 11.5), "히든", 10, Color(1, 1, 1, a), hw)
+	var an := String(h.ab.nm)
+	var aw: float = min(font.get_string_size(an, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10.0, max(r.size.x - hw - 12.0, 0.0))
+	if aw > 20.0:
+		var ar := Rect2(r.position.x + hw + 6.0, sy, aw, 15.0)
+		_rrect(ar, Color(0, 0, 0, 0.62 * a), 5)
+		_text(Vector2(ar.position.x, ar.position.y + 11.5), an, _fit(an, aw - 6.0, 12), Color(GOLD, a), aw)
+	# 아래 바: 0티어 | 포지션
+	var by: float = r.end.y - bh
+	var hw2: float = r.size.x * 0.5
+	_rrect(Rect2(r.position.x, by, hw2, bh), Color(col, a), 10, Color(0, 0, 0, 0), 0, 0, 0, 10, 0)
+	_text(Vector2(r.position.x, by + 15.0), "0티어", _fit("0티어", hw2 - 6.0, 13), Color(INK, a), hw2)
+	var p: String = String(h.pos)
+	_rrect(Rect2(r.position.x + hw2, by, hw2, bh), Color(POS[p].col.darkened(0.30), a), 10, Color(0, 0, 0, 0), 0, 0, 0, 0, 10)
+	_text(Vector2(r.position.x + hw2, by + 15.0), POS[p].nm, 13, Color(1, 1, 1, a), hw2)
+	_rrect(r, Color(0, 0, 0, 0), 10, Color(col, 0.75 + 0.25 * gp), 4)
+
 
 func _draw_joker(t, r: Rect2, a: float, ci: int = -1) -> void:
 	var hue := fposmod(t_play * 0.22 + float(t.s) * 0.13, 1.0)
@@ -2131,21 +2516,13 @@ func _draw_hud() -> void:
 	_bar(Rect2(20, 62, 200, 10), 1.0 - wave_t / WAVE_SEC if wave > 0 else 0.0, Color("#ffffffaa"))
 	var lc := GOOD if lives > 10 else (GOLD if lives > 5 else BAD)
 	_heart(Vector2(262, 38), 13, lc)
-	_text(Vector2(284, 50), "%d" % lives, 34, lc, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+	var ls := "%d" % lives
+	_text(Vector2(284, 50), ls, _fit(ls, 74.0, 34), lc, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
 	draw_circle(Vector2(390, 38), 14, GOLD)
 	draw_circle(Vector2(390, 38), 14, INK, false, 2.0)
-	_text(Vector2(412, 50), "%d" % gold, 34, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
-	var chips: Array = []
-	if free_up > 0:
-		chips.append(["▲%d" % free_up, GOOD])
-	if free_sum > 0:
-		chips.append(["+%d" % free_sum, GOOD])
-	var cx := 540.0
-	for c in chips:
-		draw_rect(Rect2(cx, 22, 52, 32), Color(c[1], 0.25))
-		draw_rect(Rect2(cx, 22, 52, 32), c[1], false, 2.0)
-		_text(Vector2(cx, 46), c[0], 20, Color.WHITE, 52)
-		cx += 58
+	var gs := "%d" % gold
+	_text(Vector2(412, 50), gs, _fit(gs, 66.0, 32), GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+	_draw_entry_buttons()
 	var b = _enemy(boss_id) if boss_id >= 0 else null
 	if b != null:
 		var info: Dictionary = BOSSES[b.w]
@@ -2224,6 +2601,140 @@ func _draw_syn_panel() -> void:
 	_text(Vector2(44, y + 44), SYN_FULL_TXT, 14, Color(1, 1, 1, 0.85), W - 88, false, HORIZONTAL_ALIGNMENT_LEFT)
 
 
+func _draw_entry_buttons() -> void:
+	# 조합 — 재료가 모이면 금테가 반짝인다
+	var pulse: float = 0.5 + 0.5 * sin(t_play * 6.5)
+	var hot := rec_ok.size() > 0
+	_btn(R_REC, Color(0.10, 0.16, 0.09, 0.92), Color(GOLD, 0.55 + 0.45 * pulse) if hot else Color(1, 1, 1, 0.16))
+	if hot:
+		_rrect(R_REC.grow(3.0), Color(0, 0, 0, 0), 5, Color(GOLD, 0.30 + 0.55 * pulse), 2)
+	_text(Vector2(R_REC.position.x, R_REC.position.y + 26), "조합", 21, Color.WHITE if hot else Color(1, 1, 1, 0.72), R_REC.size.x, hot)
+	_text(Vector2(R_REC.position.x, R_REC.position.y + 43), ("합성 %d" % rec_ok.size()) if hot else "도감 4", 12,
+		GOLD if hot else Color(1, 1, 1, 0.40), R_REC.size.x)
+	if hot:
+		draw_circle(Vector2(R_REC.end.x - 8, R_REC.position.y + 8), 4.0 + 2.0 * pulse, Color(1, 0.95, 0.55, 0.55 + 0.45 * pulse))
+	# 미션
+	var dn := _mis_done_n()
+	var all_done := mis.size() > 0 and dn >= mis.size()
+	_btn(R_MIS, Color(0.09, 0.13, 0.19, 0.92), GOLD if all_done else Color("#6fb2f0", 0.75))
+	_text(Vector2(R_MIS.position.x, R_MIS.position.y + 26), "미션", 21, Color.WHITE, R_MIS.size.x)
+	_text(Vector2(R_MIS.position.x, R_MIS.position.y + 43), "%d/%d" % [dn, mis.size()], 13,
+		GOLD if all_done else Color("#9ed2ff"), R_MIS.size.x)
+	if all_done:
+		_star(Vector2(R_MIS.end.x - 9, R_MIS.position.y + 9), 6.0, GOLD, 1.0)
+
+
+func _need_txt(nd: Dictionary) -> String:
+	if nd.has("all"):
+		var nm: Array = []
+		for p in nd.all:
+			nm.append(String(POS[p].nm))
+		return "%s %s+" % ["·".join(nm), STAGE_TAG[int(nd.s) - 1]]
+	if nd.has("jk"):
+		return "조커"
+	return "%s %s+" % [POS[nd.p].nm, STAGE_TAG[int(nd.s) - 1]]
+
+
+func _rec_row_rect(i: int) -> Rect2:
+	return Rect2(24, PANEL_Y + 74 + i * 100, W - 48, 92)
+
+
+func _rec_btn_rect(i: int) -> Rect2:
+	var r := _rec_row_rect(i)
+	return Rect2(r.end.x - 112, r.position.y + 26, 96, 40)
+
+
+func _mis_row_rect(i: int) -> Rect2:
+	return Rect2(24, PANEL_Y + 78 + i * 78, W - 48, 70)
+
+
+func _draw_rec_panel() -> void:
+	draw_rect(Rect2(0, PANEL_Y, W, H - PANEL_Y), Color(0.02, 0.04, 0.02, 0.90))
+	var ph := 74.0 + REC_KEYS.size() * 100.0 + 44.0
+	var pr := Rect2(12, PANEL_Y + 6, W - 24, ph)
+	_rrect(pr, Color(0.05, 0.08, 0.05, 0.99), 16, Color(GOLD, 0.85), 3)
+	_text(Vector2(28, PANEL_Y + 44), "히든 조합식 · 0티어", 27, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(pr.end.x - 148, PANEL_Y + 42), "빈 곳 탭해서 닫기", 15, Color(1, 1, 1, 0.45), 124, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(28, PANEL_Y + 64), "재료 타워를 보드에 모으면 원클릭 합성 · 재료는 소모된다", 14, Color(1, 1, 1, 0.52), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
+	for i in range(REC_KEYS.size()):
+		var k: String = REC_KEYS[i]
+		var h: Dictionary = HIDDEN[k]
+		var col: Color = h.col
+		var ok := rec_ok.has(k)
+		var m := _recipe_match(k)
+		var r := _rec_row_rect(i)
+		_rrect(r, Color(col.darkened(0.88), 0.96) if ok else Color(0.07, 0.09, 0.07, 0.96), 12, Color(col, 0.9 if ok else 0.26), 2)
+		if ok:
+			var gp: float = 0.5 + 0.5 * sin(t_play * 5.0 + float(i))
+			_rrect(r.grow(3.0), Color(0, 0, 0, 0), 13, Color(col, 0.18 + 0.30 * gp), 2)
+		_star(Vector2(r.position.x + 20, r.position.y + 22), 9.0, Color(col, 0.95), 1.0)
+		_text(Vector2(r.position.x + 34, r.position.y + 28), String(h.nm), 21, Color(1, 1, 1, 0.96), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(r.position.x + 34, r.position.y + 48), "%s · %s · %s" % [POS[h.pos].nm, String(h.ab.nm), String(h.ds[0])], 14,
+			Color(1, 1, 1, 0.55), r.size.x - 150, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var x := r.position.x + 14
+		for j in range(h.need.size()):
+			var nd: Dictionary = h.need[j]
+			var have: bool = j < m.have.size() and bool(m.have[j])
+			var txt := ("O " if have else "X ") + _need_txt(nd)
+			var cw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 22
+			var cr := Rect2(x, r.position.y + 58, cw, 22)
+			_rrect(cr, Color(GOOD, 0.20) if have else Color(BAD, 0.16), 7, Color(GOOD, 0.75) if have else Color(BAD, 0.45), 1)
+			_text(Vector2(cr.position.x, cr.position.y + 16), txt, 13, Color(1, 1, 1, 0.92) if have else Color(1, 1, 1, 0.48), cw)
+			x += cw + 6
+		var br := _rec_btn_rect(i)
+		_btn(br, Color("#3f7d34") if ok else Color(0.11, 0.14, 0.11, 0.9), GOLD if ok else Color(1, 1, 1, 0.14))
+		_text(Vector2(br.position.x, br.position.y + 27), "합성" if ok else "재료 %d/%d" % [int(m.got), int(m.total)], 19,
+			Color.WHITE if ok else Color(1, 1, 1, 0.42), br.size.x, ok)
+	_text(Vector2(28, pr.end.y - 14), "합성하면 첫 번째 재료 칸에 0티어 히든 타워가 생긴다 · 히든 타워는 포지션 시너지에 포함", 13,
+		Color(1, 1, 1, 0.42), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _draw_mis_panel() -> void:
+	draw_rect(Rect2(0, PANEL_Y, W, H - PANEL_Y), Color(0.02, 0.03, 0.05, 0.90))
+	var ph := 78.0 + mis.size() * 78.0 + 38.0
+	var pr := Rect2(12, PANEL_Y + 6, W - 24, ph)
+	_rrect(pr, Color(0.05, 0.07, 0.09, 0.99), 16, Color("#6fb2f0", 0.85), 3)
+	var dn := _mis_done_n()
+	_text(Vector2(28, PANEL_Y + 44), "미션 %d/%d" % [dn, mis.size()], 27, Color("#cfe6ff"), -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(pr.end.x - 148, PANEL_Y + 42), "빈 곳 탭해서 닫기", 15, Color(1, 1, 1, 0.45), 124, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(28, PANEL_Y + 66), "판마다 새로 도전 · 달성 즉시 보상 지급 · 모두 달성하면 금화 %d" % MIS_ALL_GOLD, 14, Color(1, 1, 1, 0.52), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
+	for i in range(mis.size()):
+		var m: Dictionary = mis[i]
+		var r := _mis_row_rect(i)
+		var cur := _mission_cur(String(m.k))
+		var goal := int(m.goal)
+		var done := bool(m.done)
+		var bc: Color = GOLD if done else Color("#6fb2f0")
+		_rrect(r, Color(bc.darkened(0.88), 0.96) if done else Color(0.08, 0.10, 0.13, 0.96), 12, Color(bc, 0.85 if done else 0.22), 2)
+		_text(Vector2(r.position.x + 14, r.position.y + 26), String(m.nm), 19, Color(1, 1, 1, 0.96 if not done else 1.0), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(r.end.x - 110, r.position.y + 26), "달성" if done else "%d/%d" % [mini(cur, goal), goal], 18,
+			GOLD if done else Color("#9ed2ff"), 96, false, HORIZONTAL_ALIGNMENT_RIGHT)
+		var bw := r.size.x - 28.0
+		var bar := Rect2(r.position.x + 14, r.position.y + 36, bw - 120.0, 10)
+		_bar(bar, float(mini(cur, goal)) / float(max(goal, 1)), GOLD if done else Color("#4f8fe0"))
+		_text(Vector2(r.position.x + 14, r.position.y + 62), "보상 · %s" % m.rtxt, 14,
+			GOLD if done else Color(1, 1, 1, 0.55), r.size.x - 28, false, HORIZONTAL_ALIGNMENT_LEFT)
+		if done:
+			_star(Vector2(r.end.x - 132, r.position.y + 20), 6.0, Color(1, 0.92, 0.5, 0.95), 1.0)
+
+
+func _draw_toasts() -> void:
+	for i in range(toasts.size()):
+		var t: Dictionary = toasts[i]
+		var el: float = float(t.t0) - float(t.t)
+		var al: float = clampf(float(t.t) * 3.0, 0.0, 1.0) * clampf(el * 5.0, 0.0, 1.0)
+		if al <= 0.01:
+			continue
+		var w := 470.0
+		var x := (W - w) * 0.5
+		var y: float = 168.0 + float(i) * 54.0 - (1.0 - clampf(el * 5.0, 0.0, 1.0)) * 12.0
+		_rrect(Rect2(x + 3, y + 4, w, 48), Color(0, 0, 0, 0.35 * al), 12)
+		_rrect(Rect2(x, y, w, 48), Color(0.10, 0.14, 0.08, 0.94 * al), 12, Color(GOLD, 0.95 * al), 2)
+		_star(Vector2(x + 26, y + 24), 9.0, Color(GOLD, al), al)
+		_text(Vector2(x + 40, y + 21), String(t.s), _fit(String(t.s), w - 150.0, 17), Color(1, 1, 1, al), w - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(x + 40, y + 40), String(t.sub), 15, Color(GOLD, al), w - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+
 func _heart(c: Vector2, r: float, col: Color) -> void:
 	draw_circle(c + Vector2(-r * 0.5, -r * 0.2), r * 0.6, col)
 	draw_circle(c + Vector2(r * 0.5, -r * 0.2), r * 0.6, col)
@@ -2272,7 +2783,7 @@ func _draw_bottom() -> void:
 			if lv >= UP_MAX:
 				_text(Vector2(r.position.x, r.position.y + 70), "MAX", 24, GOLD, r.size.x)
 			elif c == 0:
-				_text(Vector2(r.position.x, r.position.y + 70), "무료", 24, GOOD, r.size.x)
+				_text(Vector2(r.position.x, r.position.y + 70), "무료 %d" % free_up, 22, GOOD, r.size.x)
 			else:
 				draw_circle(Vector2(r.position.x + 40, r.position.y + 62), 9, GOLD if can else Color(GOLD, 0.4))
 				_text(Vector2(r.position.x + 54, r.position.y + 71), "%d" % c, 24, GOLD if can else Color(GOLD, 0.4), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
@@ -2294,12 +2805,22 @@ func _draw_mute() -> void:
 func _draw_info(i: int) -> void:
 	var t = cells[i]
 	var jk: bool = t.get("jk", false)
-	var m: Dictionary = {} if jk else members[t.m]
+	var hd: bool = is_hidden(t)
+	var m: Dictionary = members[t.m] if (not jk and not hd) else {}
 	var a := t_ab(t)
-	var sp = null if jk else SPECIAL.get(m.key)
+	var sp = null if (jk or hd) else SPECIAL.get(m.key)
 	var p := tower_pos(t)
-	var ds: Array = a.ds.duplicate()
-	if not jk and syn_tier(p) > 0:
+	var ds: Array = []
+	if hd:
+		ds = (HIDDEN[t.hd].ds as Array).duplicate()
+	else:
+		ds = a.ds.duplicate()
+	if hd:
+		var parts: Array = []
+		for nd in HIDDEN[t.hd].need:
+			parts.append(_need_txt(nd))
+		ds.append("히든 조합 · 재료 " + ", ".join(parts))
+	if not jk and not hd and syn_tier(p) > 0:
 		var tr0 := syn_tier(p)
 		var sd: Dictionary = SYN_DESC.get(p, {})
 		ds.append("시너지 %s %d개 · %s" % [POS[p].nm, int(syn_n.get(p, 0)), String(sd.get("t%d" % int(SYN_T[tr0 - 1]), ""))])
@@ -2316,8 +2837,8 @@ func _draw_info(i: int) -> void:
 	var r := Rect2(16, y, W - 32, h)
 	draw_rect(r, Color(0.06, 0.08, 0.05, 0.94))
 	draw_rect(r, STAGE_COL[t.s - 1], false, 3.0)
-	_text(Vector2(32, y + 40), "조커" if jk else m.n, 30, Color.WHITE, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
-	var chips: Array = [[("JOKER" if jk else (m.t if t.s < 5 else "0티어")), STAGE_COL[t.s - 1]], [POS[p].nm, POS[p].col], [a.nm, GOLD],
+	_text(Vector2(32, y + 40), "조커" if jk else (String(HIDDEN[t.hd].nm) if hd else m.n), 30, Color.WHITE, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+	var chips: Array = [[("히든" if hd else ("JOKER" if jk else (m.t if t.s < 5 else "0티어"))), STAGE_COL[t.s - 1]], [POS[p].nm, POS[p].col], [a.nm, GOLD],
 		["피해 %d" % int(tower_dmg(i)), Color.WHITE], ["%.1f초" % tower_cd(i), Color.WHITE], ["사거리 %d" % int(tower_rng(i)), Color.WHITE]]
 	var x := 32.0
 	for c in chips:
@@ -2483,6 +3004,9 @@ func _auto(dt: float) -> void:
 	if best_a >= 0:
 		_merge(best_a, best_b)
 		return
+	if rec_ok.size() > 0 and wave >= 2:
+		if _craft(rec_ok[0]):
+			return
 	var weight := {}
 	for p in POS_KEYS:
 		weight[p] = 0.0
