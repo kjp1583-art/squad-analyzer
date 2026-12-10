@@ -34,9 +34,15 @@ const TW := {
 	"kyo": {"nm": "김야옹", "cost": 120, "rng": 230.0, "cd": 1.3, "dmg": 20.0, "bounce": 2,
 		"ln": "편의점 햄버거로 꺼지쇼"},
 	"amd": {"nm": "앙앵모르딱", "cost": 140, "rng": 200.0, "cd": 2.8, "dmg": 12.0, "stun": 1.0, "aura": 160.0,
-		"ln": "팀원과 싸우지 말자"},
+		"swap": 20.0, "top_dmg": 30.0, "knock": 40.0, "ln": "나 탑으로 포변할래"},
+	# 배불배불 — 주변 타워가 적을수록(서폿 없이 혼자일수록) 세다
+	"bbb": {"nm": "배불배불", "cost": 130, "rng": 240.0, "cd": 1.0, "dmg": 15.0, "alone": 180.0,
+		"ln": "아 서폿차이 ㅅㅂ"},
+	# 배고배고 — 쏠 때마다 효과가 랜덤(롤체 룰렛)
+	"bgb": {"nm": "배고배고", "cost": 140, "rng": 220.0, "cd": 1.7, "dmg": 18.0,
+		"ln": "플레이브 콘서트 보러가서 롤체하실분"},
 }
-const TW_ORDER := ["ildj", "jjg", "mms", "ddmj", "kyo", "amd"]
+const TW_ORDER := ["ildj", "jjg", "mms", "ddmj", "kyo", "amd", "bbb", "bgb"]
 const MAX_LV := 3
 
 const BOSSES := {
@@ -108,8 +114,9 @@ var lazy := false
 
 func _ready() -> void:
 	font = load("res://assets/font/Pretendard-Bold.subset.woff2")
-	for k in ["ildj", "jjg", "mms", "ddmj", "kyo", "amd"]:
+	for k in ["ildj", "jjg", "mms", "ddmj", "kyo", "amd", "bbb"]:
 		tex[k] = load("res://assets/img/char_%s.webp" % k)
+	tex["bgb"] = load("res://assets/img/boss_bgb.webp")
 	for k in ["boss_sr", "boss_ddo", "boss_tw", "boss_fin", "hero_brj"]:
 		tex[k] = load("res://assets/img/%s.webp" % k)
 	var d := Time.get_date_dict_from_system()
@@ -601,8 +608,17 @@ func _step_towers(dt: float) -> void:
 		var df: Dictionary = TW[t.k]
 		var spd := 1.0
 		for o in towers:
-			if o.k == "amd" and o != t and o.p.distance_to(t.p) <= TW.amd.aura:
+			if o.k == "amd" and o != t and not o.get("top", false) and o.p.distance_to(t.p) <= TW.amd.aura:
 				spd = 1.25
+		if t.k == "amd":
+			t["sw"] = t.get("sw", df.swap) - dt
+			if t.sw <= 0.0:
+				t.sw = df.swap
+				t["top"] = not t.get("top", false)
+				rings.append({"p": t.p, "r": 10.0, "max": 60.0, "t": 0.4, "c": BAD if t.top else MINE})
+				if t.top:
+					t.bub = 0.0
+					_bubble(t, df.ln)
 		t.cd -= dt * spd
 		if t.cd > 0.0:
 			continue
@@ -647,11 +663,46 @@ func _step_towers(dt: float) -> void:
 				shots.append({"k": "burger", "p": t.p, "tid": tg.id, "tp": tg.p, "dmg": df.dmg * mul, "left": df.bounce + (t.lv - 1), "sp": 560.0, "hit": []})
 				_bubble(t, df.ln)
 				t.cd = df.cd
+			"amd" when t.get("top", false):
+				var hit := false
+				for e in enemies:
+					if e.p.distance_to(t.p) <= 130.0:
+						hurt(e, df.top_dmg * mul)
+						e.d = max(0.0, e.d - (df.knock if e.k != "b" else df.knock * 0.25))
+						hit = true
+				if not hit: continue
+				rings.append({"p": t.p, "r": 20.0, "max": 130.0, "t": 0.35, "c": BAD})
+				t.cd = 2.0
+			"bbb":
+				var tg = _pick_target(t.p, r, "first")
+				if tg == null: continue
+				var near := 0
+				for o in towers:
+					if o != t and o.p.distance_to(t.p) <= df.alone:
+						near += 1
+				var m2: float = 1.0 + 0.3 * max(0, 3 - near)
+				shots.append({"k": "bullet", "p": t.p, "tid": tg.id, "tp": tg.p, "dmg": df.dmg * mul * m2, "crit": near == 0, "sp": 900.0})
+				if near == 0: _bubble(t, df.ln)
+				t.cd = df.cd
+			"bgb":
+				var tg = _pick_target(t.p, r, "first")
+				if tg == null: continue
+				var roll := rng.randi() % 4
+				var d2: float = df.dmg * mul
+				if roll == 0:
+					shots.append({"k": "heart", "p": t.p, "tid": tg.id, "tp": tg.p, "dmg": d2, "stun": 0.8, "sp": 420.0})
+				elif roll == 1:
+					shots.append({"k": "bomb", "p": t.p, "o": t.p, "tid": tg.id, "tp": tg.p, "dmg": d2 * 1.2, "aoe": 70.0, "sp": 380.0, "big": 1.0})
+				elif roll == 2:
+					shots.append({"k": "card", "p": t.p, "tid": tg.id, "tp": tg.p, "dmg": d2, "red": false, "sp": 520.0, "from": null})
+				else:
+					shots.append({"k": "burger", "p": t.p, "tid": tg.id, "tp": tg.p, "dmg": d2, "left": 2, "sp": 560.0, "hit": []})
+				_bubble(t, df.ln)
+				t.cd = df.cd
 			"amd":
 				var tg = _pick_target(t.p, r, "strong")
 				if tg == null: continue
 				shots.append({"k": "heart", "p": t.p, "tid": tg.id, "tp": tg.p, "dmg": df.dmg * mul, "stun": df.stun + 0.25 * (t.lv - 1), "sp": 420.0})
-				_bubble(t, df.ln)
 				t.cd = df.cd
 
 
@@ -876,6 +927,11 @@ func _draw() -> void:
 		draw_texture_rect(tex[t.k], Rect2(t.p - Vector2(34, 36), Vector2(68, 68)), false)
 		for i in range(t.lv):
 			draw_circle(t.p + Vector2(-12 + i * 12, rr - 2), 5, GOLD)
+		if t.k == "amd":
+			var top: bool = t.get("top", false)
+			var tag := "TOP" if top else "SUP"
+			draw_string_outline(font, t.p + Vector2(-30, -rr + 2), tag, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, 4, Color.BLACK)
+			draw_string(font, t.p + Vector2(-30, -rr + 2), tag, HORIZONTAL_ALIGNMENT_CENTER, 60, 14, BAD if top else MINE)
 		if hover.distance_to(t.p) < 36 and sel == "":
 			var r: float = TW[t.k].rng * (1.0 + 0.1 * (t.lv - 1))
 			draw_arc(t.p, r, 0, TAU, 64, Color(MINE.r, MINE.g, MINE.b, 0.6), 2)
