@@ -14,7 +14,7 @@ const PATH_W := 60.0
 const PAD_COLS := 5
 const PAD_ROWS := 4
 const PAD_W := 98.0
-const PAD_H := 118.0
+const PAD_H := 122.0
 const PAD_GAP := 8.0
 const PAD_X := 112.0
 const RUN_Y := [180.0, 354.0, 544.0, 734.0]
@@ -181,6 +181,7 @@ const BUFF := {
 	"gold": {"nm": "금화", "ic": "금", "col": Color("#5fd16a"), "ds": "처치 금화 +2"},
 }
 const BUFF_MUL := {"atk": 1.30, "spd": 1.25, "rng": 1.25, "gold": 2}
+const BUFF_VAL := {"atk": "+30%", "spd": "+25%", "rng": "+25%", "gold": "+2"}
 
 # 보스 보상 카드
 const REWARDS := {
@@ -247,6 +248,8 @@ var zones: Array = []
 var rings: Array = []
 var floats: Array = []
 var bubbles: Array = []
+var sparks: Array = []
+var banner := {"t": 0.0, "nm": "", "img": "", "w": 0}
 var next_eid := 1
 
 var drag_from := -1
@@ -280,9 +283,12 @@ var muted := false
 var sfx_players: Array = []
 var sfx_streams := {}
 var sfx_last := {}
+var _sb: StyleBoxFlat
+var hit_n := 0
 
 
 func _ready() -> void:
+	_sb = StyleBoxFlat.new()
 	font = load("res://assets/font/Pretendard-Bold.subset.woff2")
 	var fb = load("res://assets/font/fallback_cjk.ttf")
 	if fb and font is FontFile:
@@ -417,6 +423,13 @@ func _demo(k: String) -> void:
 	elif k == "info":
 		sel_cell = 5
 		speed_x = 1
+	elif k == "action":
+		for j in range(26):
+			_spawn_minion()
+			var e0 = enemies[enemies.size() - 1]
+			e0.d = 240.0 + float(j) * 58.0
+			e0.hp = e0.mhp * 0.55
+			e0.mhp = e0.hp / 0.72
 
 
 func norm(s: String) -> String:
@@ -572,6 +585,8 @@ func _start() -> void:
 	rings.clear()
 	floats.clear()
 	bubbles.clear()
+	sparks.clear()
+	banner = {"t": 0.0, "nm": "", "img": "", "w": 0}
 	sel_cell = -1
 	drag_from = -1
 	syn_open = false
@@ -1018,21 +1033,24 @@ func _step_waves(dt: float) -> void:
 func _spawn_minion() -> void:
 	var hp := HP0 * pow(HPG, wave - 1)
 	enemies.append({"id": next_eid, "d": 0.0, "hp": hp, "mhp": hp, "sp": ESPD + wave * 1.5,
-		"slow": 0.0, "stun": 0.0, "charm": 0.0, "bleed": 0.0, "bt": 0.0, "boss": false, "r": 14.0, "w": wave, "say": 0.0})
+		"slow": 0.0, "stun": 0.0, "charm": 0.0, "bleed": 0.0, "bt": 0.0, "boss": false, "r": 14.0, "w": wave, "say": 0.0, "flash": 0.0})
 	next_eid += 1
 
 
 func _spawn_boss(w: int) -> void:
 	var b: Dictionary = BOSSES[w]
 	enemies.append({"id": next_eid, "d": 0.0, "hp": b.hp, "mhp": b.hp, "sp": b.sp,
-		"slow": 0.0, "stun": 0.0, "charm": 0.0, "bleed": 0.0, "bt": 0.0, "boss": true, "r": 34.0, "w": w, "say": 1.0, "line": 0})
+		"slow": 0.0, "stun": 0.0, "charm": 0.0, "bleed": 0.0, "bt": 0.0, "boss": true, "r": 34.0, "w": w, "say": 1.0, "line": 0, "flash": 0.0})
 	boss_id = next_eid
 	next_eid += 1
+	banner = {"t": 2.9, "nm": String(b.nm), "img": String(b.img), "w": w}
 	play_sfx("boss")
 
 
 func _step_enemies(dt: float) -> void:
 	for e in enemies.duplicate():
+		if float(e.get("flash", 0.0)) > 0.0:
+			e.flash = max(0.0, float(e.flash) - dt)
 		if e.bt > 0.0:
 			e.bt -= dt
 			hurt(e, e.bleed * dt, null)
@@ -1076,9 +1094,12 @@ func _step_enemies(dt: float) -> void:
 
 
 func _kill(e, t) -> void:
+	var kp := path_pos(e.d)
 	enemies.erase(e)
 	kills += 1
 	play_sfx("kill", 0.08)
+	_spark(kp, GOLD if e.boss else Color(1.0, 0.88, 0.5), 9 if e.boss else 4)
+	rings.append({"p": kp, "r": 4.0, "max": 34.0 if e.boss else 15.0, "t": 0.24, "c": Color(1.0, 0.9, 0.6)})
 	if e.boss:
 		_float(path_pos(e.d), "처치!", GOLD)
 		boss_id = -1
@@ -1103,6 +1124,8 @@ func _kill(e, t) -> void:
 
 func hurt(e, dmg: float, t) -> void:
 	e.hp -= dmg
+	if t != null:
+		e["flash"] = 0.12
 	if e.hp <= 0.0 and enemies.has(e):
 		_kill(e, t)
 
@@ -1388,6 +1411,7 @@ func _step_shots(dt: float) -> void:
 		var v: Vector2 = tp - s.p
 		var step := 900.0 * dt
 		if v.length() > step:
+			s["v"] = v.normalized()
 			s.p += v.normalized() * step
 			continue
 		shots.erase(s)
@@ -1402,6 +1426,9 @@ func _hit(i: int, e, dmg: float, card: String) -> void:
 	var a := t_ab(t)
 	var tp := path_pos(e.d)
 	play_sfx("hit", 0.12)
+	hit_n += 1
+	if hit_n % 2 == 1:
+		_spark(tp, POS[tower_pos(t)].col.lightened(0.2), 4)
 	var k: String = a.k
 	if k == "roulette":
 		k = ["slowr", "stunr", "aoe", "chain", "goldr"][rng.randi() % 5]
@@ -1527,17 +1554,22 @@ func _step_fx(dt: float) -> void:
 			rings.erase(r)
 	for f in floats.duplicate():
 		f.t -= dt
-		f.p.y -= 40.0 * dt
+		f.p.y -= 26.0 * dt
 		if f.t <= 0.0:
 			floats.erase(f)
 	for b in bubbles.duplicate():
 		b.t -= dt
 		if b.t <= 0.0:
 			bubbles.erase(b)
+	for s in sparks.duplicate():
+		s.t -= dt
+		if s.t <= 0.0:
+			sparks.erase(s)
+	if float(banner.get("t", 0.0)) > 0.0:
+		banner["t"] = max(0.0, float(banner.t) - dt)
 
-
-func _float(p: Vector2, s: String, c: Color) -> void:
-	floats.append({"p": p, "s": s, "c": c, "t": 1.0})
+func _float(p: Vector2, s: String, c: Color, fs: int = 24) -> void:
+	floats.append({"p": p, "s": s, "c": c, "t": 1.0, "fs": fs})
 
 
 func _bubble(i: int, s: String, force: bool) -> void:
@@ -1566,42 +1598,234 @@ func _say_at(p: Vector2, s: String, boss: bool) -> void:
 	bubbles.append({"p": p + Vector2(0, -34), "s": s, "t": 2.6, "boss": boss})
 
 
+# ── 그리기 도우미 ──
+func _rule(c: Vector2, w: float, col: Color, al: float = 1.0) -> void:
+	draw_line(Vector2(c.x - w * 0.5, c.y), Vector2(c.x + w * 0.5, c.y), Color(col, 0.85 * al), 2.0)
+	_star(Vector2(c.x - w * 0.5 - 10.0, c.y), 5.0, col, 0.9 * al)
+	_star(Vector2(c.x + w * 0.5 + 10.0, c.y), 5.0, col, 0.9 * al)
+
+
+# 포지션 아이콘(작게) — 방패/단검/마법모자/활/하트
+func _icon_pos(p: String, c: Vector2, s: float, col: Color) -> void:
+	var lw: float = max(1.2, s * 0.10)
+	match p:
+		"top":
+			var pts := PackedVector2Array([c + Vector2(-0.34, -0.40) * s, c + Vector2(0.34, -0.40) * s,
+				c + Vector2(0.30, 0.06) * s, c + Vector2(0.0, 0.42) * s, c + Vector2(-0.30, 0.06) * s])
+			draw_colored_polygon(pts, col)
+			draw_line(c + Vector2(0, -0.26) * s, c + Vector2(0, 0.22) * s, Color(0, 0, 0, 0.45), lw)
+		"jg":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-0.08, -0.44) * s, c + Vector2(0.10, -0.44) * s,
+				c + Vector2(0.05, 0.06) * s, c + Vector2(-0.05, 0.06) * s]), col)
+			draw_line(c + Vector2(-0.26, 0.10) * s, c + Vector2(0.22, 0.06) * s, col, lw * 1.6)
+			draw_line(c + Vector2(0.0, 0.10) * s, c + Vector2(-0.08, 0.42) * s, Color(col.darkened(0.4), 1.0), lw * 1.4)
+		"mid":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0.02, -0.44) * s, c + Vector2(0.32, 0.10) * s,
+				c + Vector2(-0.28, 0.10) * s]), col)
+			draw_line(c + Vector2(-0.40, 0.18) * s, c + Vector2(0.40, 0.18) * s, col, lw * 1.5)
+			draw_circle(c + Vector2(0.14, -0.20) * s, max(1.0, s * 0.06), Color(1, 1, 1, 0.9))
+		"ad":
+			draw_arc(c + Vector2(-0.06, 0.0) * s, s * 0.36, -PI * 0.55, PI * 0.55, 10, col, lw * 1.4)
+			draw_line(c + Vector2(-0.06, -0.34) * s, c + Vector2(-0.06, 0.34) * s, Color(1, 1, 1, 0.7), max(1.0, lw))
+			draw_line(c + Vector2(-0.24, 0.0) * s, c + Vector2(0.34, 0.0) * s, col, max(1.0, lw * 1.2))
+		"sup":
+			_heart(c + Vector2(0, -0.02) * s, s * 0.34, col)
+		_:
+			draw_circle(c, s * 0.28, col)
+
+
+func _pos_badge(p: String, c: Vector2, rad: float, al: float) -> void:
+	if rad < 6.0:
+		return
+	var col: Color = POS[p].col
+	draw_circle(c, rad + 1.2, Color(0, 0, 0, 0.55 * al))
+	draw_circle(c, rad, Color(col.darkened(0.78), 0.95 * al))
+	draw_arc(c, rad - 0.6, 0, TAU, 20, Color(col, 0.95 * al), 1.6)
+	_icon_pos(p, c, rad * 1.45, Color(col.lightened(0.30), al))
+
+
+func _icon_reward(k: String, c: Vector2, s: float, col: Color) -> void:
+	match k:
+		"gold":
+			draw_circle(c, s * 0.40, col)
+			draw_circle(c, s * 0.40, Color(0.35, 0.22, 0.02, 0.55), false, max(2.0, s * 0.05))
+			draw_arc(c, s * 0.22, 0, TAU, 18, Color(0.35, 0.22, 0.02, 0.55), max(2.0, s * 0.05))
+			draw_line(c + Vector2(0, -0.18) * s, c + Vector2(0, 0.18) * s, Color(0.35, 0.22, 0.02, 0.55), max(2.0, s * 0.05))
+		"pick":
+			_star(c, s * 0.46, col, 1.0)
+			draw_circle(c, s * 0.12, Color(1, 1, 1, 0.85))
+		"upfree":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.44) * s, c + Vector2(0.36, -0.04) * s,
+				c + Vector2(0.14, -0.04) * s, c + Vector2(0.14, 0.40) * s, c + Vector2(-0.14, 0.40) * s,
+				c + Vector2(-0.14, -0.04) * s, c + Vector2(-0.36, -0.04) * s]), col)
+		"freesum":
+			draw_line(c + Vector2(0, -0.44) * s, c + Vector2(0, 0.44) * s, col, max(3.0, s * 0.13))
+			draw_line(c + Vector2(-0.44, 0) * s, c + Vector2(0.44, 0) * s, col, max(3.0, s * 0.13))
+		"life":
+			_heart(c, s * 0.44, col)
+		"joker":
+			_star(c, s * 0.46, Color.from_hsv(0.92, 0.35, 1.0), 1.0)
+			_star(c, s * 0.26, Color.WHITE, 0.95)
+		_:
+			draw_circle(c, s * 0.30, col)
+func _rrect(r: Rect2, c: Color, rad: int = 8, bd: Color = Color(0, 0, 0, 0), bw: int = 0,
+		ktl: int = -1, ktr: int = -1, kbl: int = -1, kbr: int = -1) -> void:
+	_sb.bg_color = c
+	_sb.border_color = bd
+	_sb.set_border_width_all(bw)
+	_sb.corner_radius_top_left = rad if ktl < 0 else ktl
+	_sb.corner_radius_top_right = rad if ktr < 0 else ktr
+	_sb.corner_radius_bottom_left = rad if kbl < 0 else kbl
+	_sb.corner_radius_bottom_right = rad if kbr < 0 else kbr
+	draw_style_box(_sb, r)
+
+
+func _star(c: Vector2, rad: float, col: Color, al: float) -> void:
+	if rad <= 0.5 or al <= 0.01:
+		return
+	var pts := PackedVector2Array()
+	for i in range(8):
+		var ang: float = -PI * 0.5 + float(i) * TAU / 8.0
+		var rr: float = rad if i % 2 == 0 else rad * 0.30
+		pts.append(c + Vector2(cos(ang), sin(ang)) * rr)
+	draw_colored_polygon(pts, Color(col, al))
+
+
+func _spark(p: Vector2, c: Color, n: int = 5) -> void:
+	if sparks.size() > 90:
+		return
+	sparks.append({"p": p, "c": c, "t": 0.26, "t0": 0.26, "n": n, "sd": float(sparks.size()) * 1.7})
+
+
+func _draw_sparks() -> void:
+	for s in sparks:
+		var k: float = 1.0 - float(s.t) / float(s.t0)
+		var al: float = clamp(float(s.t) / float(s.t0), 0.0, 1.0)
+		var c: Color = s.c
+		for i in range(int(s.n)):
+			var ang: float = float(i) * TAU / float(s.n) + float(s.sd)
+			var dv := Vector2(cos(ang), sin(ang))
+			var d0: float = 5.0 + 15.0 * k
+			draw_line(s.p + dv * d0, s.p + dv * (d0 + 3.0 + 10.0 * (1.0 - k)), Color(c, al * 0.9), 3.0 * (1.0 - k) + 1.0)
+		draw_circle(s.p, 7.0 * (1.0 - k) + 1.0, Color(1, 1, 1, al * 0.45))
+
+
+# 버프·보상용 벡터 아이콘: 검/번개/조준경/금화
+func _icon_buff(k: String, c: Vector2, s: float, col: Color) -> void:
+	var lw: float = max(1.5, s * 0.11)
+	match k:
+		"atk":
+			draw_line(c + Vector2(-0.34, 0.38) * s, c + Vector2(0.24, -0.20) * s, col, lw * 1.4)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0.30, -0.46) * s, c + Vector2(0.46, -0.26) * s, c + Vector2(0.16, -0.22) * s]), col)
+			draw_line(c + Vector2(-0.46, 0.16) * s, c + Vector2(-0.12, 0.50) * s, col, lw * 1.3)
+			draw_circle(c + Vector2(-0.42, 0.44) * s, max(1.2, s * 0.10), col)
+		"spd":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0.06, -0.52) * s, c + Vector2(0.40, -0.52) * s,
+				c + Vector2(0.06, -0.04) * s, c + Vector2(0.34, -0.04) * s, c + Vector2(-0.26, 0.52) * s,
+				c + Vector2(-0.02, 0.02) * s, c + Vector2(-0.32, 0.02) * s]), col)
+		"rng":
+			draw_arc(c, s * 0.30, 0, TAU, 18, col, lw)
+			draw_circle(c, max(1.2, s * 0.10), col)
+			for i in range(4):
+				var dv := Vector2(cos(float(i) * PI * 0.5), sin(float(i) * PI * 0.5))
+				draw_line(c + dv * s * 0.38, c + dv * s * 0.52, col, lw)
+		"gold":
+			draw_circle(c, s * 0.34, col)
+			draw_arc(c, s * 0.20, 0, TAU, 14, Color(0, 0, 0, 0.32), lw)
+
+
+func _draw_shot(s) -> void:
+	if s.card != "":
+		var rc: Color = BAD if s.card == "red" else GOLD
+		_rrect(Rect2(s.p - Vector2(8, 11), Vector2(16, 22)), rc, 3, INK, 2)
+		return
+	var v: Vector2 = s.get("v", Vector2.ZERO)
+	if v != Vector2.ZERO:
+		draw_line(s.p - v * 17.0, s.p, Color(s.col, 0.30), 5.0)
+		draw_line(s.p - v * 10.0, s.p, Color(s.col, 0.85), 2.5)
+	draw_circle(s.p, 6.5, Color(s.col, 0.18))
+	draw_circle(s.p, 3.0, Color(s.col.lightened(0.45), 0.95))
+
+
+func _draw_floats() -> void:
+	for f in floats:
+		if f.has("line"):
+			draw_line(f.p, f.line, Color(0.72, 0.88, 1.0, 0.80), 3.0)
+			draw_circle(f.p, 3.0, Color(0.85, 0.95, 1.0))
+			draw_circle(f.line, 3.5, Color(0.85, 0.95, 1.0))
+			continue
+		if f.s == "":
+			continue
+		var al: float = clamp(float(f.t) * 2.2, 0.0, 1.0)
+		var fs: int = int(f.get("fs", 24))
+		var tw: float = font.get_string_size(f.s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var bw: float = tw + 22.0
+		var bh: float = fs + 11.0
+		var r := Rect2(f.p.x - bw * 0.5, f.p.y - bh * 0.5, bw, bh)
+		_rrect(r, Color(0.04, 0.05, 0.03, 0.80 * al), 9, Color(f.c, 0.75 * al), 2)
+		_text(Vector2(r.position.x, r.position.y + fs + 1.0), f.s, fs, Color(f.c.lightened(0.25), al), bw)
+
+
+func _draw_boss_banner() -> void:
+	var bt: float = float(banner.get("t", 0.0))
+	if bt <= 0.0:
+		return
+	var el: float = 2.9 - bt
+	var ik: float = clamp(el / 0.45, 0.0, 1.0)
+	var ok2: float = clamp(bt / 0.55, 0.0, 1.0)
+	var al: float = min(ik, ok2)
+	var y: float = lerp(-124.0, 0.0, 1.0 - pow(1.0 - ik, 3.0))
+	var h := 116.0
+	draw_rect(Rect2(-10, y - 8, W + 20, h + 16), Color(0, 0, 0, 0.32 * al))
+	_rrect(Rect2(0, y, W, h), Color(0.34, 0.04, 0.08, 0.95 * al), 0, Color(BAD, al), 3)
+	for k in range(10):
+		var x0: float = -50.0 + float(k) * 86.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x0, y + h), Vector2(x0 + 34.0, y + h),
+			Vector2(x0 + 74.0, y), Vector2(x0 + 40.0, y)]), Color(1, 1, 1, 0.035 * al))
+	var tx: Texture2D = tex.get(String(banner.get("img", "")))
+	if tx:
+		_rrect(Rect2(16, y + 24, 68, 68), Color(0, 0, 0, 0.45 * al), 8, Color(BAD, 0.5 * al), 2)
+		draw_texture_rect(tx, Rect2(20, y + 28, 60, 60), false, Color(1, 1, 1, al))
+	var nm: String = String(banner.get("nm", ""))
+	_text(Vector2(100, y + 48), "WARNING · 보스 등장", 17, Color(1, 0.86, 0.36, al), 490, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(100, y + 88), nm, _fit(nm, 480.0, 32), Color(1, 1, 1, al), 490, true, HORIZONTAL_ALIGNMENT_LEFT)
+	var wc := Vector2(W - 54, y + h * 0.5)
+	draw_colored_polygon(PackedVector2Array([wc + Vector2(0, -26), wc + Vector2(28, 22), wc + Vector2(-28, 22)]), Color(1, 0.86, 0.36, al))
+	_text(wc + Vector2(-28, 15), "!", 24, Color(0.30, 0.03, 0.06, al), 56)
+
+
 # ── 그리기 ──
 func _draw() -> void:
 	var vs := get_viewport_rect().size
 	draw_rect(Rect2(-position, vs), Color("#22331f"))
 	_draw_map()
-	_draw_cells()
 	for z in zones:
-		draw_circle(z.p, z.r, Color(1.0, 0.45, 0.1, 0.22 * clamp(z.t, 0.0, 1.0)))
-		draw_arc(z.p, z.r, 0, TAU, 28, Color(1.0, 0.55, 0.2, 0.5 * clamp(z.t, 0.0, 1.0)), 2.0)
-	for r in rings:
-		draw_arc(r.p, r.r, 0, TAU, 32, Color(r.c, clamp(r.t * 4.0, 0.0, 1.0)), 4.0)
+		var za: float = clamp(z.t, 0.0, 1.0)
+		draw_circle(z.p, z.r, Color(1.0, 0.45, 0.1, 0.18 * za))
+		draw_arc(z.p, z.r, 0, TAU, 28, Color(1.0, 0.55, 0.2, 0.5 * za), 2.0)
 	for e in enemies:
 		_draw_enemy(e)
+	_draw_cells()
+	for r in rings:
+		var ra: float = clamp(r.t * 4.0, 0.0, 1.0)
+		draw_arc(r.p, r.r, 0, TAU, 32, Color(r.c, ra), 4.0)
+		draw_arc(r.p, r.r * 0.62, 0, TAU, 24, Color(r.c.lightened(0.35), ra * 0.55), 2.0)
+	_draw_sparks()
 	for s in shots:
 		if s.delay > 0.0:
 			continue
-		if s.card != "":
-			draw_rect(Rect2(s.p - Vector2(9, 12), Vector2(18, 24)), BAD if s.card == "red" else GOLD)
-			draw_rect(Rect2(s.p - Vector2(9, 12), Vector2(18, 24)), INK, false, 2.0)
-		else:
-			draw_circle(s.p, 5.0, s.col)
+		_draw_shot(s)
 	_draw_hud()
 	if syn_open:
 		_draw_syn_panel()
 	_draw_bottom()
-	for f in floats:
-		if f.has("line"):
-			draw_line(f.p, f.line, Color("#bfe6ff"), 3.0)
-		elif f.s != "":
-			_text(f.p + Vector2(-110, 0), f.s, 26, f.c, 220, true)
+	_draw_floats()
 	_draw_bubbles()
+	if drag_from >= 0 and dragging and cells[drag_from] != null:
+		var dr := Rect2(drag_pos - Vector2(PAD_W, PAD_H) * 0.5, Vector2(PAD_W, PAD_H))
+		_draw_tile(cells[drag_from], dr, 0.85, -1)
 	if sel_cell >= 0 and cells[sel_cell] != null and state == "play":
 		_draw_info(sel_cell)
-	if drag_from >= 0 and dragging and cells[drag_from] != null:
-		var r := Rect2(drag_pos - Vector2(PAD_W, PAD_H) * 0.5, Vector2(PAD_W, PAD_H))
-		_draw_tile(cells[drag_from], r, 0.85)
 	match state:
 		"title":
 			_draw_title()
@@ -1611,8 +1835,8 @@ func _draw() -> void:
 			_draw_reward()
 		"pick":
 			_draw_pick()
+	_draw_boss_banner()
 	_draw_mute()
-
 
 func _text(p: Vector2, s: String, fs: int, c: Color, w: float = -1.0, outline: bool = false, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	if outline:
@@ -1628,138 +1852,230 @@ func _fit(s: String, w: float, fs: int) -> int:
 
 func _draw_map() -> void:
 	draw_rect(Rect2(0, MAP_T, W, MAP_B - MAP_T), Color("#2c4227"))
+	for k in range(5):
+		var yy: float = MAP_T + (MAP_B - MAP_T) * (0.10 + 0.19 * float(k))
+		var xx: float = W * (0.16 + 0.17 * float((k * 3) % 5))
+		draw_circle(Vector2(xx, yy), 120.0, Color(1, 1, 1, 0.012))
 	var edge := Color("#8f7f58")
 	var road := Color("#c9b98f")
-	for pass_i in range(2):
-		var w := PATH_W + (8.0 if pass_i == 0 else 0.0)
-		var c := edge if pass_i == 0 else road
+	var passes := [
+		[PATH_W + 18.0, Color(0.04, 0.08, 0.03, 0.55)],
+		[PATH_W + 8.0, edge],
+		[PATH_W, road],
+		[PATH_W * 0.32, road.lightened(0.13)],
+	]
+	for pss in passes:
+		var pw: float = pss[0]
+		var pc: Color = pss[1]
 		for i in range(pts.size() - 1):
-			draw_line(pts[i], pts[i + 1], c, w)
+			draw_line(pts[i], pts[i + 1], pc, pw)
 		for v in pts:
-			draw_rect(Rect2(v - Vector2(w, w) * 0.5, Vector2(w, w)), c)
+			draw_rect(Rect2(v - Vector2(pw, pw) * 0.5, Vector2(pw, pw)), pc)
 	var d := 120.0
 	while d < path_len:
 		var a := path_pos(d)
 		var b := path_pos(d + 14.0)
 		var dir := (b - a).normalized()
 		var n := Vector2(-dir.y, dir.x)
-		draw_colored_polygon(PackedVector2Array([a + dir * 11, a - dir * 7 + n * 8, a - dir * 7 - n * 8]), Color("#00000030"))
+		draw_colored_polygon(PackedVector2Array([a + dir * 11, a - dir * 7 + n * 8, a - dir * 7 - n * 8]), Color(0, 0, 0, 0.10))
 		d += 260.0
 	var e := pts[pts.size() - 1]
-	draw_rect(Rect2(e.x - 40, MAP_B - 14, 80, 14), BAD)
-
+	var gp: float = 0.5 + 0.5 * sin(t_play * 4.0)
+	_rrect(Rect2(e.x - 46, MAP_B - 19, 92, 19), Color(BAD.darkened(0.35), 0.92), 6, Color(BAD, 0.55 + 0.35 * gp), 2)
+	_text(Vector2(e.x - 46, MAP_B - 5), "우리 진영", 12, Color(1, 1, 1, 0.85), 92)
 
 func _draw_cells() -> void:
 	for i in range(cells.size()):
 		var r := cell_rect(i)
 		var bk := buff_at(i)
+		_rrect(Rect2(r.position + Vector2(0, 3), r.size), Color(0, 0, 0, 0.20), 11)
 		if bk != "":
 			var bc: Color = BUFF[bk].col
-			var pulse: float = 0.06 + 0.04 * sin(t_play * 3.0 + i)
-			draw_rect(r.grow(6.0), Color(bc, pulse + 0.10))
-			draw_rect(r.grow(6.0), Color(bc, 0.45), false, 2.0)
-		draw_rect(r, Color("#ffffff10"))
-		draw_rect(r, Color("#ffffff22"), false, 2.0)
+			var pulse: float = 0.10 + 0.05 * sin(t_play * 3.0 + float(i))
+			_rrect(r.grow(4.0), Color(bc, pulse), 13)
+			_rrect(r, Color(bc.darkened(0.74), 0.60), 11, Color(bc, 0.55), 2)
+		else:
+			_rrect(r, Color(1, 1, 1, 0.05), 11, Color(1, 1, 1, 0.09), 2)
 		if cells[i] != null:
 			if i == drag_from and dragging:
-				_draw_tile(cells[i], r, 0.25)
+				_draw_tile(cells[i], r, 0.25, i)
 			else:
-				_draw_tile(cells[i], r.grow(cells[i].pop * 20.0), 1.0)
+				var rr := r.grow(cells[i].pop * 16.0)
+				_draw_tile(cells[i], rr, 1.0, i)
+				if float(cells[i].pop) > 0.02:
+					_draw_pop(cells[i], rr)
 		elif bk != "":
-			# 빈 버프 타일: 아이콘 + 이름
-			var bc2: Color = BUFF[bk].col
-			draw_circle(r.get_center() + Vector2(0, -6), 27, Color(bc2, 0.16))
-			_text(r.position + Vector2(0, 62), BUFF[bk].ic, 40, Color(bc2, 0.85), r.size.x)
-			_text(r.position + Vector2(0, 96), BUFF[bk].nm, 16, Color(bc2, 0.9), r.size.x)
-		if bk != "" and cells[i] != null:
-			var bc3: Color = BUFF[bk].col
-			draw_rect(Rect2(r.position.x + 1, r.position.y + 1, 18, 18), Color(bc3, 0.95))
-			_text(Vector2(r.position.x + 1, r.position.y + 15), BUFF[bk].ic, 13, Color(INK), 18)
+			_draw_buff_floor(r, bk, i)
+		else:
+			var cc := r.get_center()
+			draw_line(cc + Vector2(-7, 0), cc + Vector2(7, 0), Color(1, 1, 1, 0.07), 2.0)
+			draw_line(cc + Vector2(0, -7), cc + Vector2(0, 7), Color(1, 1, 1, 0.07), 2.0)
 		if drag_from >= 0 and dragging and can_merge(drag_from, i):
-			var a: float = 0.55 + 0.45 * sin(t_play * 10.0)
-			draw_rect(r.grow(4), Color(1, 0.95, 0.4, a), false, 6.0)
+			var ma: float = 0.55 + 0.45 * sin(t_play * 10.0)
+			_rrect(r.grow(4), Color(0, 0, 0, 0), 12, Color(1, 0.95, 0.4, ma), 6)
 		if i == sel_cell and cells[i] != null:
-			var rr := tower_rng(i)
-			draw_arc(r.get_center(), rr, 0, TAU, 64, Color(1, 1, 1, 0.35), 3.0)
-			draw_rect(r.grow(3), Color.WHITE, false, 4.0)
+			var san := tower_rng(i)
+			draw_arc(r.get_center(), san, 0, TAU, 64, Color(1, 1, 1, 0.30), 3.0)
+			_rrect(r.grow(3), Color(0, 0, 0, 0), 12, Color(1, 1, 1, 0.85), 3)
 
 
-func _draw_tile(t, r: Rect2, a: float) -> void:
+func _draw_pop(t, r: Rect2) -> void:
+	var k: float = clamp(float(t.pop) / 0.35, 0.0, 1.0)
+	_rrect(r.grow(2.0), Color(1, 1, 1, 0.30 * k), 10, Color(STAGE_COL[int(t.s) - 1].lightened(0.35), 0.85 * k), 3)
+	var pts := [Vector2(r.position.x + 8, r.position.y + 8), Vector2(r.end.x - 10, r.position.y + 12),
+		Vector2(r.position.x + 12, r.end.y - 12), Vector2(r.end.x - 12, r.end.y - 10)]
+	for j in range(4):
+		_star(pts[j], 3.0 + 7.0 * k, Color(1, 1, 0.88), k)
+
+
+func _draw_buff_floor(r: Rect2, bk: String, i: int) -> void:
+	var bc: Color = BUFF[bk].col
+	var c := r.get_center()
+	var pulse: float = 0.5 + 0.5 * sin(t_play * 2.2 + float(i))
+	draw_circle(c + Vector2(0, -10), 42.0, Color(bc, 0.05 + 0.03 * pulse))
+	draw_circle(c + Vector2(0, -10), 27.0, Color(bc, 0.07 + 0.04 * pulse))
+	_icon_buff(bk, c + Vector2(0, -12), 40.0, Color(bc.lightened(0.22), 0.95))
+	var lw := 2.0
+	var ln := 13.0
+	var pts := [Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y),
+		Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y)]
+	for j in range(4):
+		var p0: Vector2 = pts[j]
+		var sx: float = 1.0 if j % 2 == 0 else -1.0
+		var sy: float = 1.0 if j < 2 else -1.0
+		draw_line(p0, p0 + Vector2(ln * sx, 0), Color(bc, 0.45 + 0.3 * pulse), lw)
+		draw_line(p0, p0 + Vector2(0, ln * sy), Color(bc, 0.45 + 0.3 * pulse), lw)
+	var lbl: String = "%s %s" % [BUFF[bk].nm, BUFF_VAL[bk]]
+	_text(Vector2(r.position.x, c.y + 34.0), lbl, _fit(lbl, r.size.x - 8.0, 13), Color(bc.lightened(0.30), 0.95), r.size.x)
+
+func _draw_tile(t, r: Rect2, a: float, ci: int = -1) -> void:
 	if t.get("jk", false):
-		_draw_joker(t, r, a)
+		_draw_joker(t, r, a, ci)
 		return
 	var m: Dictionary = members[t.m]
 	var st: int = t.s
 	var col: Color = STAGE_COL[st - 1]
 	if st == 5:
 		col = Color.from_hsv(fposmod(t_play * 0.3, 1.0), 0.7, 1.0)
-	draw_rect(r, Color(col.darkened(0.55), a))
 	var sp = SPECIAL.get(m.key)
+	var p: String = tower_pos(t)
+	var pc: Color = POS[p].col
+	var nh := 20.0
+	var ch := 17.0
+	var bh := 20.0
+	_rrect(r, Color(col.darkened(0.68), a), 10)
+	var pr := Rect2(r.position.x + 3.0, r.position.y + nh + ch, r.size.x - 6.0, r.size.y - nh - ch - bh - 1.0)
+	_rrect(pr, Color(col.darkened(0.78), a * 0.92), 4)
 	var img_key: String = sp.img if sp != null else "hero_brj"
 	var tx: Texture2D = tex.get(img_key)
 	if tx:
-		var s: float = min(r.size.x - 10, r.size.y - 46)
-		var ir := Rect2(r.get_center().x - s * 0.5, r.position.y + 22, s, s)
-		draw_texture_rect(tx, ir, false, Color(1, 1, 1, a if sp != null else a * 0.45))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 21)), Color(0, 0, 0, 0.55 * a))
-	_text(r.position + Vector2(0, 16), m.n, _fit(m.n, r.size.x - 6 - (46.0 if t.get("grow", false) else 0.0), 16), Color(1, 1, 1, a), r.size.x - (46.0 if t.get("grow", false) else 0.0))
-	var ab: Dictionary = AB[m.ab]
-	var an: String = ab.nm
-	var aw: float = min(font.get_string_size(an, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 10, 48.0)
-	var pc: Color = POS[tower_pos(t)].col
-	draw_rect(Rect2(r.position.x + 2, r.position.y + 23, aw, 18), Color(0, 0, 0, 0.6 * a))
-	_text(Vector2(r.position.x + 2, r.position.y + 37), an, _fit(an, aw - 8, 13), Color(GOLD if sp != null else Color.WHITE, a), aw)
-	var by := r.end.y - 21
-	draw_rect(Rect2(r.position.x, by, r.size.x * 0.5, 21), Color(col, a))
-	_text(Vector2(r.position.x, by + 16), m.t if st < 5 else "0", 15, Color(INK, a), r.size.x * 0.5)
-	draw_rect(Rect2(r.position.x + r.size.x * 0.5, by, r.size.x * 0.5, 21), Color(pc.darkened(0.35), a))
-	_text(Vector2(r.position.x + r.size.x * 0.5, by + 16), POS[tower_pos(t)].nm, 14, Color(1, 1, 1, a), r.size.x * 0.5)
-	draw_rect(r, Color(col, a), false, 4.0 if st < 4 else 6.0)
-	_draw_grow_badge(t, r, a)
-
-
-func _draw_grow_badge(t, r: Rect2, a: float) -> void:
-	if not t.get("grow", false):
-		return
-	var gk := int(t.gk)
-	var br := Rect2(r.end.x - 46, r.position.y + 23, 44, 18)
-	draw_rect(br, Color(1.0, 0.46, 0.1, 0.95 * a))
-	if gk <= 0:
-		_text(Vector2(br.position.x, br.position.y + 14), "성장", 12, Color(INK, a), br.size.x)
-	else:
+		var s: float = min(pr.size.x - 2.0, pr.size.y - 2.0)
+		var ir := Rect2(pr.get_center().x - s * 0.5, pr.get_center().y - s * 0.5 + 2.0, s, s)
+		var tnt := Color(1, 1, 1, a) if sp != null else Color.WHITE.lerp(pc, 0.16)
+		draw_texture_rect(tx, ir, false, Color(tnt.r, tnt.g, tnt.b, a if sp != null else a * 0.92))
+		_pos_badge(p, Vector2(ir.position.x + s * 0.16, ir.position.y + s * 0.84), s * 0.145, a)
+	# 이름 바(전체 폭)
+	_rrect(Rect2(r.position, Vector2(r.size.x, nh + 1.0)), Color(0, 0, 0, 0.58 * a), 10, Color(0, 0, 0, 0), 0, 10, 10, 0, 0)
+	_text(Vector2(r.position.x + 2.0, r.position.y + 14.5), m.n, _fit(m.n, r.size.x - 8.0, 14), Color(1, 1, 1, a), r.size.x - 4.0)
+	# 상태 줄: 능력 · 버프 · 성장
+	var sy: float = r.position.y + nh + 1.0
+	var sh := 15.0
+	var right: float = r.position.x + r.size.x - 3.0
+	if t.get("grow", false):
+		var gk := int(t.gk)
 		var pct := int(min(float(gk) * GROW_PER, GROW_CAP) * 100.0)
-		_text(Vector2(br.position.x, br.position.y + 14), "+%d%%" % pct, 12, Color(INK, a), br.size.x)
+		var gr := Rect2(right - 31.0, sy, 31.0, sh)
+		_rrect(gr, Color(1.0, 0.55, 0.14, 0.95 * a), 5, Color(0.28, 0.12, 0.02, 0.8 * a), 1)
+		_text(Vector2(gr.position.x, gr.position.y + 11.5), "성장" if gk <= 0 else "+%d%%" % pct, 10, Color(INK, a), gr.size.x)
+		right -= 34.0
+	var bk := ""
+	if ci >= 0:
+		bk = buff_at(ci)
+	if bk != "":
+		var bc: Color = BUFF[bk].col
+		var br := Rect2(right - 16.0, sy, 16.0, sh)
+		_rrect(br, Color(bc, 0.95 * a), 5, Color(1, 1, 1, 0.35 * a), 1)
+		_text(Vector2(br.position.x, br.position.y + 11.5), String(BUFF[bk].ic), 10, Color(INK, a), br.size.x)
+		right -= 19.0
+	var ab: Dictionary = t_ab(t)
+	var an: String = String(ab.nm)
+	var aw: float = min(font.get_string_size(an, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10.0, max(right - r.position.x - 5.0, 0.0))
+	if aw > 20.0:
+		var ar := Rect2(r.position.x + 3.0, sy, aw, sh)
+		_rrect(ar, Color(0, 0, 0, 0.62 * a), 5)
+		_text(Vector2(ar.position.x, ar.position.y + 11.5), an, _fit(an, aw - 6.0, 12), Color(GOLD if sp != null else Color.WHITE, a), aw)
+	# 아래 바: 등급 | 포지션
+	var by: float = r.end.y - bh
+	var hw: float = r.size.x * 0.5
+	_rrect(Rect2(r.position.x, by, hw, bh), Color(col, a), 10, Color(0, 0, 0, 0), 0, 0, 0, 10, 0)
+	var stg: String = m.t if st < 5 else "0"
+	_text(Vector2(r.position.x, by + 15.0), stg, _fit(stg, hw - 6.0, 14), Color(INK, a), hw)
+	_rrect(Rect2(r.position.x + hw, by, hw, bh), Color(pc.darkened(0.28), a), 10, Color(0, 0, 0, 0), 0, 0, 0, 0, 10)
+	_text(Vector2(r.position.x + hw, by + 15.0), POS[p].nm, 13, Color(1, 1, 1, a), hw)
+	_rrect(r, Color(0, 0, 0, 0), 10, Color(col, a), 4 if st < 4 else 5)
 
-
-func _draw_joker(t, r: Rect2, a: float) -> void:
+func _draw_joker(t, r: Rect2, a: float, ci: int = -1) -> void:
 	var hue := fposmod(t_play * 0.22 + float(t.s) * 0.13, 1.0)
-	draw_rect(r, Color(0.13, 0.09, 0.17, a))
-	for k in range(4):
-		var cc := Color.from_hsv(fposmod(hue + k * 0.25, 1.0), 0.55, 1.0)
-		draw_circle(r.get_center() + Vector2(0, 6), r.size.x * (0.46 - 0.10 * k), Color(cc, a * 0.20))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 21)), Color(0, 0, 0, 0.6 * a))
-	_text(r.position + Vector2(0, 16), "JOKER", 15, Color(1, 1, 1, a), r.size.x)
-	_text(r.position + Vector2(0, 82), "J", 46, Color(Color.WHITE, a), r.size.x, true)
-	var by := r.end.y - 21
-	var jc: Color = Color.from_hsv(fposmod(hue + 0.5, 1.0), 0.45, 1.0)
-	draw_rect(Rect2(r.position.x, by, r.size.x * 0.5, 21), Color(jc, a))
-	_text(Vector2(r.position.x, by + 16), STAGE_TAG[t.s - 1] if t.s <= 5 else "0", _fit(STAGE_TAG[t.s - 1], r.size.x * 0.5 - 4, 13), Color(INK, a), r.size.x * 0.5)
-	draw_rect(Rect2(r.position.x + r.size.x * 0.5, by, r.size.x * 0.5, 21), Color(POS["jk"].col.darkened(0.35), a))
-	_text(Vector2(r.position.x + r.size.x * 0.5, by + 16), "만능", 14, Color(1, 1, 1, a), r.size.x * 0.5)
-	var lw := 5.0
-	draw_line(r.position + Vector2(0, lw * 0.5), Vector2(r.end.x, r.position.y + lw * 0.5), Color(Color.from_hsv(hue, 0.6, 1.0), a), lw)
-	draw_line(Vector2(r.end.x - lw * 0.5, r.position.y), Vector2(r.end.x - lw * 0.5, r.end.y), Color(Color.from_hsv(fposmod(hue + 0.25, 1.0), 0.6, 1.0), a), lw)
-	draw_line(Vector2(r.position.x, r.end.y - lw * 0.5), Vector2(r.end.x, r.end.y - lw * 0.5), Color(Color.from_hsv(fposmod(hue + 0.5, 1.0), 0.6, 1.0), a), lw)
-	draw_line(r.position + Vector2(lw * 0.5, 0), Vector2(r.position.x + lw * 0.5, r.end.y), Color(Color.from_hsv(fposmod(hue + 0.75, 1.0), 0.6, 1.0), a), lw)
-	_draw_grow_badge(t, r, a)
-
+	var nh := 20.0
+	var ch := 17.0
+	var bh := 20.0
+	_rrect(r, Color(0.09, 0.06, 0.15, a), 10)
+	var pr := Rect2(r.position.x + 3.0, r.position.y + nh + ch, r.size.x - 6.0, r.size.y - nh - ch - bh - 1.0)
+	_rrect(pr, Color(0.17, 0.10, 0.26, a * 0.9), 4)
+	var c := pr.get_center()
+	for k in range(8):
+		var ang: float = t_play * 0.7 + float(k) * TAU / 8.0
+		var cc: Color = Color.from_hsv(fposmod(hue + float(k) / 8.0, 1.0), 0.8, 1.0)
+		var dv := Vector2(cos(ang), sin(ang))
+		var nv := Vector2(-dv.y, dv.x)
+		draw_colored_polygon(PackedVector2Array([c + dv * 4.0, c + dv * pr.size.x * 0.80 + nv * pr.size.x * 0.26,
+			c + dv * pr.size.x * 0.80 - nv * pr.size.x * 0.26]), Color(cc, a * 0.07))
+	var rad: float = min(pr.size.x, pr.size.y) * 0.30
+	_star(c, rad * 1.55, Color.from_hsv(fposmod(hue + 0.5, 1.0), 0.62, 1.0), a * 0.20)
+	_star(c, rad, Color.from_hsv(hue, 0.52, 1.0), a * 0.95)
+	_star(c, rad * 0.62, Color.WHITE, a * 0.55)
+	_star(c, rad * 0.32, Color.WHITE, a)
+	for k in range(3):
+		var ang2: float = t_play * 1.3 + float(k) * TAU / 3.0
+		var sp2 := c + Vector2(cos(ang2), sin(ang2)) * rad * 1.45
+		var tw: float = 0.45 + 0.55 * abs(sin(t_play * 4.0 + float(k) * 2.1))
+		_star(sp2, 3.0 + 4.0 * tw, Color(1, 1, 1), a * tw)
+	var jc: Color = Color.from_hsv(hue, 0.55, 1.0)
+	_rrect(Rect2(r.position, Vector2(r.size.x, nh + 1.0)), Color(0.06, 0.04, 0.10, 0.88 * a), 10, Color(0, 0, 0, 0), 0, 10, 10, 0, 0)
+	_text(Vector2(r.position.x + 2.0, r.position.y + 14.5), "JOKER", _fit("JOKER", r.size.x - 8.0, 14), Color(jc.lightened(0.45), a), r.size.x - 4.0)
+	var sy: float = r.position.y + nh + 1.0
+	var rgt: float = r.position.x + r.size.x - 3.0
+	if t.get("grow", false):
+		var gk := int(t.gk)
+		var pct := int(min(float(gk) * GROW_PER, GROW_CAP) * 100.0)
+		var gr := Rect2(rgt - 31.0, sy, 31.0, 15.0)
+		_rrect(gr, Color(1.0, 0.55, 0.14, 0.95 * a), 5, Color(0.28, 0.12, 0.02, 0.8 * a), 1)
+		_text(Vector2(gr.position.x, gr.position.y + 11.5), "성장" if gk <= 0 else "+%d%%" % pct, 10, Color(INK, a), gr.size.x)
+		rgt -= 34.0
+	var ar := Rect2(r.position.x + 3.0, sy, min(46.0, rgt - r.position.x - 5.0), 15.0)
+	if ar.size.x > 20.0:
+		_rrect(ar, Color(POS["jk"].col, 0.30 * a), 5, Color(POS["jk"].col, 0.65 * a), 1)
+		_text(Vector2(ar.position.x, ar.position.y + 11.5), "만능", 11, Color(1, 1, 1, a), ar.size.x)
+	var by: float = r.end.y - bh
+	var hw: float = r.size.x * 0.5
+	_rrect(Rect2(r.position.x, by, hw, bh), Color(jc.darkened(0.10), a), 10, Color(0, 0, 0, 0), 0, 0, 0, 10, 0)
+	var stag: String = STAGE_TAG[t.s - 1] if t.s <= 5 else "0"
+	_text(Vector2(r.position.x, by + 15.0), stag, _fit(stag, hw - 6.0, 13), Color(INK, a), hw)
+	_rrect(Rect2(r.position.x + hw, by, hw, bh), Color(POS["jk"].col.darkened(0.30), a), 10, Color(0, 0, 0, 0), 0, 0, 0, 0, 10)
+	_text(Vector2(r.position.x + hw, by + 15.0), "만능", 13, Color(1, 1, 1, a), hw)
+	var e := [0.0, 0.25, 0.5, 0.75]
+	draw_line(Vector2(r.position.x + 9, r.position.y + 2), Vector2(r.end.x - 9, r.position.y + 2), Color.from_hsv(fposmod(hue + e[0], 1.0), 0.75, 1.0), 3.0)
+	draw_line(Vector2(r.end.x - 2, r.position.y + 9), Vector2(r.end.x - 2, r.end.y - 9), Color.from_hsv(fposmod(hue + e[1], 1.0), 0.75, 1.0), 3.0)
+	draw_line(Vector2(r.position.x + 9, r.end.y - 2), Vector2(r.end.x - 9, r.end.y - 2), Color.from_hsv(fposmod(hue + e[2], 1.0), 0.75, 1.0), 3.0)
+	draw_line(Vector2(r.position.x + 2, r.position.y + 9), Vector2(r.position.x + 2, r.end.y - 9), Color.from_hsv(fposmod(hue + e[3], 1.0), 0.75, 1.0), 3.0)
 
 func _draw_enemy(e) -> void:
 	var p := path_pos(e.d)
 	var half: float = e.r
 	if e.boss:
 		var tx: Texture2D = tex.get(BOSSES[e.w].img)
-		draw_circle(p, e.r + 4, BAD)
+		draw_circle(p, e.r + 8, Color(BAD.darkened(0.25), 0.45))
+		draw_arc(p, e.r + 9, 0, TAU, 26, Color(BAD, 0.75), 2.5)
 		if tx:
 			draw_texture_rect(tx, Rect2(p - Vector2(e.r, e.r), Vector2(e.r, e.r) * 2.0), false)
 	else:
@@ -1767,12 +2083,15 @@ func _draw_enemy(e) -> void:
 		var tx2: Texture2D = tex.get(key)
 		var sz: float = e.r * 2.0 * float(MOB_SCALE.get(key, 1.6))
 		half = sz * 0.5
-		draw_circle(p + Vector2(0, sz * 0.32), sz * 0.30, Color(0, 0, 0, 0.30))
+		draw_circle(p + Vector2(0, sz * 0.32), sz * 0.30, Color(0, 0, 0, 0.28))
 		if tx2:
 			draw_texture_rect(tx2, Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false)
 		else:
 			draw_circle(p, e.r + 2, INK)
 			draw_circle(p, e.r, Color.from_hsv(fposmod(e.w * 0.13, 1.0), 0.55, 0.85))
+	var fl: float = clamp(float(e.get("flash", 0.0)) / 0.12, 0.0, 1.0)
+	if fl > 0.0:
+		draw_circle(p, half * 0.90, Color(1, 1, 1, 0.24 * fl))
 	if e.stun > 0.0:
 		draw_arc(p, half + 7, 0, TAU, 20, GOLD, 3.0)
 	elif e.charm > 0.0:
@@ -1781,14 +2100,14 @@ func _draw_enemy(e) -> void:
 		draw_arc(p, half + 6, 0, TAU, 20, Color("#5aa9ff"), 2.0)
 	if e.bt > 0.0:
 		draw_circle(p + Vector2(e.r * 0.7, e.r * 0.7), 4, BAD)
-	var w: float = max(e.r * 2.0, 34.0)
-	var f: float = clamp(e.hp / e.mhp, 0.0, 1.0)
-	var by: float = p.y - half - 10.0
-	draw_rect(Rect2(p.x - w * 0.5, by, w, 5), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(p.x - w * 0.5, by, w * f, 5), BAD if e.boss else GOOD)
+	if e.hp < e.mhp - 0.01 or e.boss:
+		var w: float = max(e.r * 2.0, 34.0)
+		var f: float = clamp(e.hp / e.mhp, 0.0, 1.0)
+		var by: float = p.y - half - 11.0
+		_rrect(Rect2(p.x - w * 0.5 - 1, by - 1, w + 2, 7), Color(0, 0, 0, 0.68), 3)
+		draw_rect(Rect2(p.x - w * 0.5, by, w * f, 5), BAD if e.boss else GOOD)
+		draw_rect(Rect2(p.x - w * 0.5, by, w * f, 2), Color(1, 1, 1, 0.22))
 
-
-# 웨이브 구간별 몬스터 이미지
 func _mob_key(w: int) -> String:
 	if w <= 5:
 		return "mob_slime"
@@ -1981,7 +2300,9 @@ func _draw_info(i: int) -> void:
 	var p := tower_pos(t)
 	var ds: Array = a.ds.duplicate()
 	if not jk and syn_tier(p) > 0:
-		ds.append("시너지 %s %d개 · %s" % [POS[p].nm, int(syn_n.get(p, 0)), str(SYN_DESC[p]["t%d" % syn_tier(p)])])
+		var tr0 := syn_tier(p)
+		var sd: Dictionary = SYN_DESC.get(p, {})
+		ds.append("시너지 %s %d개 · %s" % [POS[p].nm, int(syn_n.get(p, 0)), String(sd.get("t%d" % int(SYN_T[tr0 - 1]), ""))])
 	if syn_full:
 		ds.append("풀스쿼드 · 전 타워 피해·공속 +10%, 처치 금화 +1")
 	var bk := buff_at(i)
@@ -2043,16 +2364,22 @@ func _dim(a: float) -> void:
 
 
 func _draw_reward() -> void:
-	_dim(0.82)
-	_text(Vector2(0, 360), "보스 처치!", 60, GOLD, W, true)
-	_text(Vector2(0, 420), "보상 1개 선택", 26, Color(1, 1, 1, 0.75), W)
+	_dim(0.84)
+	_text(Vector2(0, 342), "보스 처치!", 58, GOLD, W, true)
+	_rule(Vector2(W * 0.5, 366), 108, GOLD)
+	_text(Vector2(0, 412), "보상을 하나 고르세요", 24, Color(1, 1, 1, 0.72), W)
 	for i in range(rewards.size()):
 		var k: String = rewards[i]
 		var r := _card_rect(i, rewards.size())
-		_btn(r, Color("#2b3a27"), GOLD)
+		_rrect(Rect2(r.position + Vector2(0, 7), r.size), Color(0, 0, 0, 0.35), 16)
+		_rrect(r, Color(0.13, 0.18, 0.11, 0.98), 16, Color(GOLD, 0.70), 3)
+		_rrect(Rect2(r.position, Vector2(r.size.x, 6)), Color(GOLD, 0.95), 3, Color(0, 0, 0, 0), 0, 16, 16, 0, 0)
+		var ic := Vector2(r.get_center().x, r.position.y + 92)
+		var pulse: float = 0.5 + 0.5 * sin(t_play * 2.0 + float(i))
+		draw_circle(ic, 52, Color(GOLD, 0.08 + 0.05 * pulse))
+		draw_arc(ic, 52, 0, TAU, 28, Color(GOLD, 0.30 + 0.15 * pulse), 2)
+		_icon_reward(k, ic, 62, GOLD)
 		var info: Dictionary = REWARDS[k]
-		draw_circle(Vector2(r.get_center().x, r.position.y + 90), 50, Color(GOLD, 0.2))
-		_text(Vector2(r.position.x, r.position.y + 112), info.ic, 60, GOLD, r.size.x, true)
 		var nm: String = info.nm
 		if k == "gold":
 			nm = "금화 +%d" % _reward_gold()
@@ -2070,18 +2397,24 @@ func _draw_reward() -> void:
 			"life": sub = "목숨 %d → %d" % [lives, lives + 5]
 			"gold": sub = "즉시 지급"
 		_text(Vector2(r.position.x, r.position.y + 240), sub, 20, Color(1, 1, 1, 0.6), r.size.x)
-
+		_rrect(Rect2(r.position.x + 16, r.position.y + 262, r.size.x - 32, 26), Color(GOLD, 0.12), 8, Color(GOLD, 0.30), 1)
+		_text(Vector2(r.position.x + 16, r.position.y + 281), "선택", 17, Color(GOLD, 0.9), r.size.x - 32)
 
 func _draw_pick() -> void:
-	_dim(0.82)
-	_text(Vector2(0, 360), "타워 선택권", 56, GOLD, W, true)
-	_text(Vector2(0, 420), "%s · 1명 선택" % STAGE_TAG[pick_stage - 1], 26, Color(1, 1, 1, 0.75), W)
+	_dim(0.84)
+	var sc: Color = STAGE_COL[pick_stage - 1]
+	_text(Vector2(0, 342), "타워 선택권", 54, GOLD, W, true)
+	_rule(Vector2(W * 0.5, 366), 108, GOLD)
+	_text(Vector2(0, 412), "%s · 1명 선택" % STAGE_TAG[pick_stage - 1], 24, Color(1, 1, 1, 0.75), W)
 	for i in range(pick_opts.size()):
 		var r := _card_rect(i, pick_opts.size())
-		_draw_tile({"m": pick_opts[i], "s": pick_stage, "mode": 0}, Rect2(r.position, Vector2(r.size.x, 240)), 1.0)
+		_rrect(Rect2(r.position + Vector2(0, 7), r.size), Color(0, 0, 0, 0.35), 16)
+		_rrect(r, Color(0.13, 0.18, 0.11, 0.98), 16, Color(sc, 0.75), 3)
+		_rrect(Rect2(r.position, Vector2(r.size.x, 6)), Color(sc, 0.95), 3, Color(0, 0, 0, 0), 0, 16, 16, 0, 0)
+		_draw_tile({"m": pick_opts[i], "s": pick_stage, "mode": 0}, Rect2(r.position + Vector2(12, 22), Vector2(r.size.x - 24, 240)), 1.0, -1)
 		var a: Dictionary = AB[members[pick_opts[i]].ab]
-		_text(Vector2(r.position.x, r.position.y + 272), a.ds[0], _fit(a.ds[0], r.size.x - 8, 19), Color(1, 1, 1, 0.8), r.size.x)
-
+		var sub: String = String(a.ds[0])
+		_text(Vector2(r.position.x + 6, r.position.y + 286), sub, _fit(sub, r.size.x - 12, 19), Color(1, 1, 1, 0.8), r.size.x - 12)
 
 func _draw_title() -> void:
 	_dim(0.94)
