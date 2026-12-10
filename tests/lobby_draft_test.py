@@ -1119,6 +1119,80 @@ def test_real_lobby_1207():
     check("12/07 판 이름은 띄어쓰기 없이", head[1] == "블루 좌거" and head[2] == "레드 맛동산장인유미", head[:3])
 
 
+# ─────────────────────── 2026-12-10 붙여 친 번호 · 종료 결과 ───────────────────────
+def test_digit_run_and_result():
+    check("'15' → 1·5 (8명 명단)", ld.expand_digit_run("15", 8) == ["1", "5"])
+    check("'15번' 도 1·5", ld.expand_digit_run("15번", 8) == ["1", "5"])
+    check("범위 안 숫자는 그대로", ld.expand_digit_run("5", 8) == ["5"])
+    check("'10'(0 포함)·'11'(같은 자리)·'19'(9 범위 밖) 은 안 나눔",
+          (ld.expand_digit_run("10", 8), ld.expand_digit_run("11", 8), ld.expand_digit_run("19", 8))
+          == (["10"], ["11"], ["19"]))
+    check("이름 토큰은 손대지 않음", ld.expand_digit_run("맛장유", 8) == ["맛장유"])
+
+    eng = ld.DraftEngine(TEN, now=Clock())
+    play_to_draft(eng)
+    eng.feed(TEN[1], "1")                         # 선 1명
+    eng.feed(TEN[2], "23")                        # 후 2명 — 붙여서
+    check("후 팀장 '23' → 2번·3번 두 명", eng.teams["레드"] == [TEN[2], TEN[3], TEN[4]], eng.teams["레드"])
+    check("'23' 에 '없음' 안내가 안 나감", not any("없음" in x for x in eng.sent[-3:]), eng.sent[-3:])
+    eng.feed(TEN[1], "45")
+    eng.feed(TEN[2], "67")
+    check("붙여 친 번호만으로 끝까지 진행", eng.phase == "done", eng.phase)
+    res = eng.result()
+    check("결과: 블루/레드 5명씩 · 시각 HH:MM",
+          len(res["blue"]) == 5 and len(res["red"]) == 5 and len(res["time"]) == 5 and res["time"][2] == ":", res)
+    check("결과 판 = 로비에 보낸 마지막 판", res["board"] == eng.sent[-1], (res["board"], eng.sent[-1]))
+
+    e1 = ld.DraftEngine(TEN, now=Clock())
+    play_to_draft(e1)
+    e1.feed(TEN[1], "1")
+    e1.feed(TEN[2], "15")                         # 2명 차례에 1번(이미 뽑힘)+5번
+    check("이미 뽑힌 번호가 섞인 '15' → 5번만 + 뽑힘 안내",
+          e1.teams["레드"] == [TEN[2], dict(e1.roster)[5]] and any("1번 이미 뽑힘" in x for x in e1.sent), (e1.teams, e1.sent[-3:]))
+
+    e2 = ld.DraftEngine(TEN, now=Clock())
+    e2.team_no = "1"
+    play_to_draft(e2)
+    check("방 번호를 배웠으면 결과에 team_no", e2.result()["team_no"] == "1")
+
+
+def test_runner_on_done():
+    got = []
+
+    class _Eng:
+        phase = "done"
+        def result(self):
+            return {"blue": ["a"], "red": ["b"]}
+
+    r = ld.DraftRunner(client=object(), names=["a", "b", "c"], on_done=got.append)
+    r.engine = _Eng()
+    # _run 의 finally 부분만 흉내 — connect 실패로 바로 끝나는 경우엔 호출되면 안 된다
+    class _C:
+        def connect(self):
+            return False
+    r2 = ld.DraftRunner(client=_C(), names=["a", "b", "c"], on_done=got.append)
+    r2._run()
+    check("연결 실패로 끝나면 on_done 안 부름", got == [])
+    # 엔진이 done 으로 끝나는 경로
+    class _C2:
+        cid = "x"
+        def connect(self): return True
+        def me(self): return {"gameName": "a"}
+        def chat_id(self): return "x"
+        def messages(self): return []
+        def participants(self): return {}
+        def send(self, t): return True
+    class _E:
+        def __init__(self, names, send=None, stats=None):
+            self.phase = "idle"
+        def start(self): self.phase = "done"
+        def tick(self): pass
+        def result(self): return {"blue": ["a"], "red": ["b"], "board": "x"}
+    r3 = ld.DraftRunner(client=_C2(), names=["a", "b", "c"], engine_factory=_E, on_done=got.append, interval=0.01)
+    r3._run()
+    check("팀뽑 종료(done) → on_done 한 번", len(got) == 1 and got[0]["blue"] == ["a"], got)
+
+
 def main():
     test_parsing()
     test_engine_basics()
@@ -1147,6 +1221,8 @@ def main():
     test_transient_pump_errors()
     test_real_lobby_1207()
     test_jieut_scissors()
+    test_digit_run_and_result()
+    test_runner_on_done()
     test_compile()
     print()
     if FAILS:

@@ -219,6 +219,23 @@ def match_names(token, names):
     return None, []
 
 
+def expand_digit_run(token, roster_len):
+    """[2026-12-10 사장님 지시] '15' 처럼 붙여 친 번호 → ['1','5'].
+
+    번호 범위(1~roster_len)를 넘는 두 자리 이상 숫자이고, 각 자리가 모두 1~roster_len 안의
+    서로 다른 번호일 때만 나눈다. 아니면 [token] 그대로('10' · '11' · '19'(9명 미만) 은 안 나눈다).
+    """
+    num = as_number(token)
+    if num is None or 1 <= num <= roster_len:
+        return [token]
+    digits = re.sub(r"\D", "", norm_text(token))
+    if len(digits) < 2 or len(set(digits)) != len(digits):
+        return [token]
+    if all(1 <= int(d) <= roster_len for d in digits):
+        return list(digits)
+    return [token]
+
+
 def resolve_pick(token, roster, taken):
     """토큰 하나 → 로스터 번호.
 
@@ -579,7 +596,7 @@ class DraftEngine:
         cap = self._current_captain()
         if not cap or name != cap:
             return                                   # 차례가 아닌 사람의 채팅은 조용히 무시
-        toks = split_tokens(body)
+        toks = [t for tok in split_tokens(body) for t in expand_digit_run(tok, len(self.roster))]
         if not toks:
             return
         run = self._run_len()
@@ -683,6 +700,14 @@ class DraftEngine:
             for k in range(0, len(cells), 2):
                 lines.append(" / ".join(cells[k:k + 2]))
         return "\n".join(lines)
+
+    def result(self):
+        """종료된 판 — {'team_no','time','blue','red','board'}. 이름은 판과 같은 표기(띄어쓰기 없음)."""
+        return {"team_no": self.team_no or "",
+                "time": self.board_time or time.strftime("%H:%M", time.localtime(self.clock())),
+                "blue": [tight_name(n) for n in (self.teams.get("블루") or [])],
+                "red": [tight_name(n) for n in (self.teams.get("레드") or [])],
+                "board": self.board()}
 
     def _finish(self):
         if self.phase == "done":
@@ -1221,8 +1246,9 @@ class DraftRunner:
     PUMP_FAIL_MAX = 8
 
     def __init__(self, client=None, interval=None, engine_factory=None, names=None,
-                 stats=None, stats_factory=None):
+                 stats=None, stats_factory=None, on_done=None):
         self.client = client or LcuClient()
+        self.on_done = on_done              # 팀뽑이 끝나면 한 번 — 결과(engine.result())를 넘긴다(#내전기록 웹훅)
         self.interval = float(interval or self.INTERVAL)
         self.engine_factory = engine_factory or DraftEngine
         self.engine = None
@@ -1333,6 +1359,11 @@ class DraftRunner:
             if self.engine is not None and self.phase != "error":
                 self.phase = self.engine.phase
             self._stop.set()
+            if self.on_done and self.engine is not None and getattr(self.engine, "phase", "") == "done":
+                try:
+                    self.on_done(self.engine.result())
+                except Exception as e:
+                    print(f"[lobby-draft] 종료 후 처리 실패(무시): {type(e).__name__}: {e}", flush=True)
 
     def _pump_guarded(self):
         """_pump 한 번 — 일시적 조회 예외는 세션을 죽이지 않고 다음 틱에 다시 시도한다.
@@ -1546,10 +1577,10 @@ def current_runner():
     return RUNNER["r"]
 
 
-def start_runner(client=None, names=None, stats=None, stats_factory=None):
+def start_runner(client=None, names=None, stats=None, stats_factory=None, on_done=None):
     r = RUNNER["r"]
     if r is not None and r.alive():
         return r
-    r = DraftRunner(client=client, names=names, stats=stats, stats_factory=stats_factory)
+    r = DraftRunner(client=client, names=names, stats=stats, stats_factory=stats_factory, on_done=on_done)
     RUNNER["r"] = r
     return r.start()

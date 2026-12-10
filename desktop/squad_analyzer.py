@@ -10019,11 +10019,46 @@ def _lobby_draft_launch(root, names):
     """확정된 참가자로 엔진을 돌린다 — 페이즈별 추천 데이터는 스레드 안에서 만든다."""
     try:
         import lobby_draft as ld
-        runner = ld.start_runner(names=names, stats_factory=_draft_stats)
+        runner = ld.start_runner(names=names, stats_factory=_draft_stats, on_done=_draft_record_send)
     except Exception as e:
         messagebox.showerror("내전진행", f"시작하지 못했습니다.\n({e})")
         return
     open_lobby_draft_window(root, runner)
+
+
+def _draft_record_send(res):
+    """📋 [2026-12-10 사장님 지시] 내전진행 팀뽑이 끝나면 최종 판을 #내전기록에 자동으로 올린다.
+
+    로비 채팅에 마지막으로 보낸 판과 같은 모양이다:
+        1팀 22:50
+        블루 a b c d e
+        레드 f g h i j
+    DATA 웹훅에 수동기록백업 마커로 쏘면 봇이 #내전기록(수동기록 채널)에 그대로 게시한다(해시 중복 제거).
+    'N팀' 을 로비 채팅에서 못 배웠으면 시각만 보내고, 봇이 참가자들의 디스코드 음성방(N팀)으로 채운다.
+    """
+    try:
+        if _OUTDATED:
+            return
+        blue, red = list(res.get("blue") or []), list(res.get("red") or [])
+        if not blue or not red:
+            return
+        tn, hm = str(res.get("team_no") or ""), str(res.get("time") or "")
+        head = (f"{tn}팀 " if tn else "") + hm
+        txt = head + "\n블루 " + " ".join(blue) + "\n레드 " + " ".join(red)
+        h = hashlib.md5(("|".join(sorted(tnorm(x) for x in blue)) + "/"
+                         + "|".join(sorted(tnorm(x) for x in red)) + "/" + hm).encode()).hexdigest()[:10]
+        # 옛 릴레이(채팅에서 블루/레드 줄을 찾아 보내는 쪽)가 같은 10명을 또 보내지 않게 그쪽 해시도 막아 둔다
+        try:
+            _RREC["sent"].add(hashlib.md5(("|".join(sorted({tnorm(x) for x in blue + red}))).encode()).hexdigest()[:10])
+        except Exception: pass
+        if not DATA_WEBHOOK_URL or DATA_WEBHOOK_URL.startswith("여기에"):
+            print("[내전진행] DATA 웹훅 미설정 — #내전기록 자동 발송 생략", flush=True)
+            return
+        r = requests.post(DATA_WEBHOOK_URL, json={"content": "📋 [수동기록백업] h=" + h + " src=draft\n" + txt},
+                          timeout=5)
+        print(f"[내전진행] #내전기록 자동 발송 HTTP {r.status_code} (h={h})", flush=True)
+    except Exception as e:
+        print(f"[내전진행] #내전기록 자동 발송 실패(무시): {e}", flush=True)
 
 
 def _draft_stats(names):
