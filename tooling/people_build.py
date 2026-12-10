@@ -11,6 +11,7 @@
     ① 같은 PUUID = 같은 계정. 계정의 지금 이름 = 가장 최근에 관측된 이름(날짜 → 같은 날이면 나중 행).
        관측 = 전적 탭(CLASSIC_NORMAL·KIWI_KIWI·LOL_CLASSIC·SCRIM_EXT)의 판 + 분석기 실행 기록(ONLINE_USERS·ACCOUNT_LINKS).
        분석기 실행 기록 덕에 '닉변 후 아직 판을 안 뛴 사람'도 분석기를 한 번 켜면 새 닉이 잡힌다.
+       Riot API(riot_refresh)가 알려 준 지금 이름도 '조회한 시각의 관측'으로 더한다 — 판도 분석기도 없이 새 닉이 잡힌다.
        증거로 안 쓰는 행: 태그(#) 없는 이름 · 소환사명 칸에 챔피언이 들어간 버그 행 ·
        UUID 꼴이 아닌 PUUID(BOT_FALLBACK_아트록스 처럼 남남이 공유하는 자리표시자 — 웹은 이걸 걸러내지 않았다).
     ② LINK_ACCOUNT(본계 ← 부계) 는 계정끼리 잇는 선. 연결 요소 전체(사슬 포함)가 한 사람이다.
@@ -30,7 +31,7 @@
     python3 tooling/people_build.py --xlsx sheet.xlsx --out people.json     # 시트 스냅샷으로
     python3 tooling/people_build.py --gviz --out people.json                # 공개 gviz CSV 로(Actions)
 """
-import argparse, csv, datetime as dt, io, json, re, sys, time, urllib.parse, urllib.request
+import argparse, csv, datetime as dt, io, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import defaultdict
 
 SHEET_ID = "10j2QBdXiyL0_UGKLMDcndieXD7jeMGxVHqH3nj6gJnU"
@@ -100,8 +101,9 @@ def load_gviz():
 
 
 # ───────────────────────── 계산 ─────────────────────────
-def build(tabs, now=None):
-    """tabs: {탭: (머리줄, 행들)} → people.json 사전. 순수 함수(시험은 이것만 부른다)."""
+def build(tabs, now=None, riot=None):
+    """tabs: {탭: (머리줄, 행들)} → people.json 사전. 순수 함수(시험은 이것만 부른다).
+    riot: riot.json 사전(riot_refresh 결과) — 계정마다 Riot 이 알려 준 지금 이름을 '그 시각의 관측'으로 더한다."""
     acc = {}            # puuid -> {"names": {norm: [표시, 마지막시각, 순번, 판수]}, "last": 시각}
     seq = 0
     stats = defaultdict(int)
@@ -142,6 +144,10 @@ def build(tabs, now=None):
             nm, pu = str(r[ix[cn]] or "").strip(), str(r[ix[cp]] or "").strip().lower()
             if PUUID_RE.match(pu) and "#" in nm:
                 see(pu, nm, _when(r[ix[cw]]), False); stats["seen"] += 1
+
+    for pu, e in ((riot or {}).get("a") or {}).items():
+        if pu in acc and e.get("api") and e.get("n") and "#" in e["n"] and e.get("t"):
+            see(pu, e["n"], e["t"], False); stats["riot"] += 1
 
     # 계정(노드) = PUUID. 각 계정의 지금 이름.
     nodes = []                      # [{"pu":…, "cur":표시, "names":[표시…], "last":…}]
@@ -235,7 +241,9 @@ def build(tabs, now=None):
             stats["ambiguous_base"] += 1
     stats["people"] = len(people)
     stats["renamed"] = sum(1 for p in people if len({tnorm(n) for n in p["names"]}) > 1)
-    return {"v": 1, "built": (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    acct = {n["pu"]: [n["cur"], max((acc[n["pu"]]["names"][k][1] for k in acc[n["pu"]]["names"]), default="")]
+            for n in nodes if n["pu"]}
+    return {"_acct": acct, "v": 1, "built": (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "stats": dict(stats), "people": people, "full": full, "base": base}
 
 
@@ -247,15 +255,104 @@ def current_name(doc, name):
     return doc["people"][i]["name"] if i is not None else name
 
 
+# ───────────────────────── Riot 현재 닉 ─────────────────────────
+#   시트 PUUID 는 클라이언트(LCU) 형식이라 Riot API 에 그대로 못 쓴다(분석기 fetch_solo_rank_by_riotid 주석과 같은 이유).
+#   그래서 ① 이름이 아직 유효할 때 by-riot-id 로 API PUUID 를 한 번 받아 묶어 두고 ② 그 뒤로는 by-puuid 로 지금 이름을 묻는다.
+#   닉을 바꾸기 '전에' 한 번 묶여 있으면, 그 뒤 판을 안 뛰고 분석기도 안 켜도 새 닉이 잡힌다.
+#   키는 GitHub 시크릿 RIOT_API_KEY(원본은 호스트 PC 분석기 폴더의 riot_key.txt). 한 번에 RIOT_BUDGET 번만 부른다(개인 키 100회/2분).
+RIOT_BUDGET = 90
+RIOT_GAP = 1.25          # 초 — 100회/2분 아래로
+BIND_FRESH_DAYS = 60     # 이 안에 관측된 이름으로만 묶는다(오래된 이름은 남이 가져갔을 수 있다)
+BIND_RETRY_DAYS = 7      # 묶기 실패(404)한 계정은 이만큼 쉬었다가 다시
+
+
+def _riot_http(url, key, timeout=10):
+    req = urllib.request.Request(url, headers={"X-Riot-Token": key})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read().decode("utf-8")), {}
+    except urllib.error.HTTPError as e:
+        return e.code, None, dict(e.headers or {})
+    except Exception:
+        return 0, None, {}
+
+
+def riot_refresh(acct, cache, key, now, http=_riot_http, budget=RIOT_BUDGET, gap=RIOT_GAP, sleep=time.sleep):
+    """acct: {LCU puuid: [시트가 아는 지금 이름, 마지막 관측 시각]} · cache: 이전 riot.json → 새 riot.json(사전).
+    부르는 순서: 한 번도 안 본 계정 → 가장 오래전에 본 계정. 401/403(키 문제)이면 바로 멈추고 cache 그대로."""
+    a = dict((cache or {}).get("a") or {})
+    nows = now.strftime("%Y-%m-%d %H:%M:%S")
+    fresh_cut = (now - dt.timedelta(days=BIND_FRESH_DAYS)).strftime("%Y-%m-%d")
+    retry_cut = (now - dt.timedelta(days=BIND_RETRY_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
+    base = "https://asia.api.riotgames.com/riot/account/v1/accounts"
+    todo = []
+    for pu, (nm, last) in acct.items():
+        e = a.get(pu) or {}
+        if e.get("api"): todo.append((e.get("t") or "", pu))
+        elif "#" in nm and last >= fresh_cut and (e.get("t") or "") < retry_cut: todo.append((e.get("t") or "", pu))
+    todo.sort()
+    calls, st = 0, defaultdict(int)
+    for _, pu in todo:
+        if calls >= budget: break
+        e = dict(a.get(pu) or {})
+        if e.get("api"):
+            url = f"{base}/by-puuid/{urllib.parse.quote(e['api'])}"
+        else:
+            gn, tl = acct[pu][0].rsplit("#", 1)
+            url = f"{base}/by-riot-id/{urllib.parse.quote(gn.strip())}/{urllib.parse.quote(tl.strip())}"
+        if calls: sleep(gap)
+        code, body, hdr = http(url, key); calls += 1
+        if code == 429:
+            try: ra = float(hdr.get("Retry-After", 10))
+            except Exception: ra = 10
+            sleep(min(max(ra, 2), 30)); st["429"] += 1; continue
+        if code in (401, 403):
+            st["key_error"] += 1; print(f"  ! Riot 키 거절({code}) — 이번 회차 Riot 조회를 멈춥니다", flush=True); break
+        if code == 200 and body and body.get("puuid") and body.get("gameName"):
+            if not e.get("api"): st["bound"] += 1
+            e.update(api=body["puuid"], n=f"{body['gameName']}#{body.get('tagLine') or ''}", t=nows); st["ok"] += 1
+        elif code == 404:
+            if e.get("api"): e.update(api=None, n=None)      # 계정이 사라졌다 — 다음엔 이름으로 다시 묶기
+            e["t"] = nows; st["404"] += 1
+        else:
+            st["err"] += 1; continue                          # 일시 오류 — 시각을 안 바꿔서 다음 회차에 먼저 다시
+        a[pu] = e
+    # 🛡 API PUUID 하나에 시트 계정 둘이 묶이면(이름을 남이 가져간 뒤 묶인 경우) 둘 다 풀어 준다
+    owners = defaultdict(list)
+    for pu, e in a.items():
+        if e.get("api"): owners[e["api"]].append(pu)
+    for api, pus in owners.items():
+        if len(pus) > 1:
+            for pu in pus: a[pu] = {"api": None, "n": None, "t": nows}
+            st["unbound_dup"] += len(pus)
+    st["calls"] = calls
+    print(f"  · Riot: {dict(st)} · 묶인 계정 {sum(1 for e in a.values() if e.get('api'))}/{len(acct)}", flush=True)
+    return {"v": 1, "a": a}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--xlsx"); ap.add_argument("--gviz", action="store_true"); ap.add_argument("--out", required=True)
+    ap.add_argument("--riot-cache", help="이전 riot.json(읽고 같은 경로에 새로 씀). RIOT_API_KEY 가 있을 때만 조회")
     a = ap.parse_args()
     if not a.xlsx and not a.gviz: ap.error("--xlsx 또는 --gviz")
     tabs = load_xlsx(a.xlsx) if a.xlsx else load_gviz()
     if "CLASSIC_NORMAL" not in tabs or len(tabs["CLASSIC_NORMAL"][1]) < 1000:
         print("! CLASSIC_NORMAL 을 제대로 못 읽었습니다 — 이전 파일을 덮어쓰지 않고 끝냅니다", file=sys.stderr); return 1
-    doc = build(tabs)
+    riot = None
+    if a.riot_cache:
+        try: riot = json.load(open(a.riot_cache, encoding="utf-8"))
+        except Exception: riot = {"v": 1, "a": {}}
+        key = os.environ.get("RIOT_API_KEY", "").strip()
+        if key:
+            now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + dt.timedelta(hours=9)   # 시트 시각은 KST
+            riot = riot_refresh(build(tabs)["_acct"], riot, key, now)
+            with open(a.riot_cache, "w", encoding="utf-8") as f:
+                json.dump(riot, f, ensure_ascii=False, separators=(",", ":"))
+        else:
+            print("  · RIOT_API_KEY 없음 — 저장된 Riot 이름만 씁니다", flush=True)
+    doc = build(tabs, riot=riot)
+    doc.pop("_acct", None)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     print(json.dumps(doc["stats"], ensure_ascii=False))
