@@ -1826,6 +1826,7 @@ func _draw() -> void:
 		_draw_tile(cells[drag_from], dr, 0.85, -1)
 	if sel_cell >= 0 and cells[sel_cell] != null and state == "play":
 		_draw_info(sel_cell)
+	_draw_boss_banner()
 	match state:
 		"title":
 			_draw_title()
@@ -1835,7 +1836,6 @@ func _draw() -> void:
 			_draw_reward()
 		"pick":
 			_draw_pick()
-	_draw_boss_banner()
 	_draw_mute()
 
 func _text(p: Vector2, s: String, fs: int, c: Color, w: float = -1.0, outline: bool = false, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
