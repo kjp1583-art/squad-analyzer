@@ -7811,6 +7811,22 @@ def _load_prev_seasons():
     except Exception: pass
     return out
 
+# 🎯 [2026-12-10] MVP·ACE 선정용 포지션 눈금 — 협곡 시트 최근 90일(2026-09-09~12-10) 실제 AI점수의 포지션별 평균·표준편차.
+#   AI점수는 포지션마다 절대 스케일이 달라 원점수로 뽑으면 원딜이 MVP 36%·서폿 7%를 가져갔다.
+#   값은 고정(시트를 다시 읽지 않는다) — 산식 가중치를 바꾸면 이 표도 다시 잰다.
+ROLE_SCORE_STATS = {
+    "TOP": (22.30, 8.48), "JUNGLE": (26.07, 9.38), "MIDDLE": (22.84, 9.78),
+    "BOTTOM": (25.12, 10.88), "UTILITY": (23.01, 7.97),
+}
+ROLE_SCORE_ALL = (23.87, 9.38)   # 칼바람·포지션 미상 — 전 포지션 합친 눈금(순서는 원점수와 같다)
+
+
+def role_z_score(score, role, is_aram=False):
+    """MVP·ACE 비교용 점수: 같은 포지션 평균 대비 Z. 칼바람·미상은 전체 눈금."""
+    m, sd = ROLE_SCORE_ALL if is_aram else ROLE_SCORE_STATS.get(str(role or "").upper(), ROLE_SCORE_ALL)
+    return (float(score) - m) / sd
+
+
 # 평가 기준 (웹 squad.gg와 동일) — 신뢰도 강화: 베이지안 shrinkage + leave-one-out + z표준화 + AI점수 평균 + 솔랭
 TIER_MIN_GAMES = 10            # 평가 최소 표본
 TIER_MIN_EVAL = 5             # MVP/역적율 인정 최소 평가판
@@ -14312,8 +14328,12 @@ def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red
                 losers  = [p for p in pool if p.get('t_id') != win_t]
             else:                                    # 승패 불명(드묾) → 전체를 한 풀로(구버전 호환)
                 winners, losers = pool, []
-            if winners: mvp = max(winners, key=lambda x: x['score'])         # 이긴팀 최고
-            ace = max(losers, key=lambda x: x['score']) if losers else None   # 진팀 최고
+            # 🎯 [2026-12-10] 사장님 선택 「B 포지션 평균 대비」 — 원점수 1등은 원딜 MVP 36%·서폿 7%로 쏠려서
+            #   같은 포지션 클랜 평균과 비교한 Z점수 1등을 뽑는다(지난 2,463판 재계산: 포지션별 MVP 15~23%).
+            #   리포트·시트에 남는 AI점수는 원점수 그대로. 칼바람·포지션 미상은 전체 평균 눈금으로 같은 줄에 세운다.
+            _rk = (lambda x: role_z_score(x['score'], x.get('role'), is_aram))
+            if winners: mvp = max(winners, key=_rk)                          # 이긴팀 포지션 대비 최고
+            ace = max(losers, key=_rk) if losers else None                    # 진팀 포지션 대비 최고
 
             # 역적: 진팀(없으면 전체)에서 '같은 역할 맞상대(평균 상한 cap)보다 크게 뒤진 사람'.
             #   AI점수는 역할마다 절대 스케일이 달라(원딜·미드 천장↑, 서폿↓) 전체 최저/−1σ 방식이
