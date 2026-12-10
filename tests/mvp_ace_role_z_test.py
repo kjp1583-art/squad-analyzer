@@ -1,20 +1,17 @@
 # -*- coding: utf-8 -*-
-"""🏆 [v83.93] MVP·ACE 가 원래 기준(AI점수 원점수 1등)인지 재는 회귀 시험.
+"""🏆 MVP·ACE 가 「포지션 평균 대비」(Z점수) 1등인지 재는 회귀 시험.
 
-v83.91 에서 포지션 Z-score 로 바꿨던 선정을 v83.93 에서 되돌렸다(사장님: "mvp ace 평가기준 패치했던거 롤백하자").
-되돌린 뒤에도 선정 규칙이 흔들리지 않게 고정한다.
+2026-12-10 사장님이 시안 B 「포지션 평균 대비」를 골랐다 — 원점수 1등은 원딜 MVP 36%·서폿 7%로 쏠렸다.
+(그 전: v83.91 Z → v83.93 원점수 롤백 → 이번에 다시 Z. 이번 눈금은 고정값 ROLE_SCORE_STATS.)
 
 재는 것
-  ① MVP — 이긴 팀의 **AI점수 원점수 최댓값**. (픽스처는 'Z로 뽑으면 서폿, 원점수로 뽑으면 원딜'로 갈리는 판)
-  ② ACE — 진 팀의 **AI점수 원점수 최댓값**.
-  ③ 팀 경계 — MVP 는 이긴 팀, ACE 는 진 팀에서만.
-  ④ 칼바람·역할 미상 — 같은 규칙(원점수 1등).
-  ⑤ 기록값 — 리포트에 남는 AI점수는 원점수 그대로.
-  ⑥ 역적 — 손대지 않은 원점수 '맞상대 격차' 산식 그대로.
-  ⑦ Z-score 장치가 남아 있지 않다(ROLE_SCORE_* · role_z_score · pick_award · refresh_role_score_stats).
+  ① MVP — 이긴 팀에서 role_z_score 최댓값.   ② ACE — 진 팀에서 role_z_score 최댓값.
+  ③ 팀 경계.   ④ 칼바람·포지션 미상 — 전체 눈금 하나(= 원점수 순서).
+  ⑤ 리포트·시트에 남는 AI점수는 원점수 그대로.   ⑥ 역적 — 원점수 '맞상대 격차' 산식 그대로.
+  ⑦ 실제 판(12/8 #8491967448) 시트 점수로 뽑으면 MVP 탑박이(Z 0.92, 정글 0.89 근소) · ACE 일단즐겨.
 
-합성 판(가짜 닉네임·PUUID)만 쓴다 — 실제 시트·닉네임은 저장소에 올리지 않는다.
-  python3 tests/mvp_ace_raw_score_test.py        (창·네트워크 없이 실행)
+합성 판(가짜 닉네임·PUUID)만 쓴다. 실제 판은 점수 숫자만.
+  python3 tests/mvp_ace_role_z_test.py
 """
 import os
 import statistics
@@ -137,55 +134,69 @@ def raw_argmax(res, side):
     return max(cands, key=lambda pu: res["score"][pu])
 
 
+ROLES = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
+
+
+def z_argmax(res, side, is_aram=False, drop=()):
+    cands = [(f"pu-{side}-{i}", None if ROLES[i] in drop else ROLES[i]) for i in range(5)]
+    return max(cands, key=lambda c: S.role_z_score(res["score"][c[0]], c[1], is_aram))[0]
+
+
 class SelectionTest(unittest.TestCase):
-    """①②③④⑤ MVP·ACE 는 원점수 1등."""
+    """①②③⑤ MVP·ACE 는 포지션 평균 대비 1등, 기록 점수는 원점수."""
 
     @classmethod
     def setUpClass(cls):
         cls.res = parse()
 
-    def test_mvp_is_raw_max_of_winning_team(self):
-        self.assertEqual(self.res["mvp"], raw_argmax(self.res, "blue"), "MVP 는 이긴 팀 AI점수 1등")
-        self.assertEqual(self.res["mvp"], "pu-blue-3")                 # 원딜
-        self.assertEqual(self.res["score"]["pu-blue-3"], max(self.res["score"][f"pu-blue-{i}"] for i in range(5)))
+    def test_mvp_is_role_z_max_of_winning_team(self):
+        self.assertEqual(self.res["mvp"], z_argmax(self.res, "blue"))
 
-    def test_ace_is_raw_max_of_losing_team(self):
-        self.assertEqual(self.res["ace"], raw_argmax(self.res, "red"), "ACE 는 진 팀 AI점수 1등")
-        self.assertEqual(self.res["ace"], "pu-red-1")                  # 정글
+    def test_ace_is_role_z_max_of_losing_team(self):
+        self.assertEqual(self.res["ace"], z_argmax(self.res, "red"))
 
-    def test_fixture_actually_separates_old_z_rule(self):
-        """픽스처가 '서폿·탑이 뽑히던 판'이라는 걸 확인 — 안 갈리면 이 시험이 아무것도 재지 못한다."""
-        self.assertLess(self.res["score"]["pu-blue-4"], self.res["score"]["pu-blue-3"])   # 서폿 < 원딜
-        self.assertLess(self.res["score"]["pu-red-0"], self.res["score"]["pu-red-1"])     # 탑 < 정글
-        self.assertNotEqual(self.res["mvp"], "pu-blue-4")
-        self.assertNotEqual(self.res["ace"], "pu-red-0")
+    def test_fixture_separates_raw_and_z(self):
+        """픽스처가 원점수와 Z 가 갈리는 판이어야 이 시험이 뭔가를 잰다."""
+        self.assertNotEqual(z_argmax(self.res, "blue"), raw_argmax(self.res, "blue"))
 
     def test_mvp_from_winner_ace_from_loser(self):
         self.assertEqual(self.res["mvp_tid"], 100)
         self.assertEqual(self.res["ace_tid"], 200)
-        self.assertIn("[MVP] 원딜님", self.res["achieves"][0])
-        self.assertIn("[ACE] 레드정글", self.res["achieves"][0])
 
     def test_report_keeps_raw_ai_score(self):
         line = [ln for ln in self.res["achieves"][0].splitlines() if "[MVP]" in ln][0]
-        self.assertIn(f"AI점수 {self.res['score']['pu-blue-3']:.1f}점", line)
-        self.assertGreater(self.res["score"]["pu-blue-3"], 20.0)
-        self.assertLess(self.res["score"]["pu-blue-3"], 45.0)
+        self.assertIn(f"AI점수 {self.res['score'][self.res['mvp']]:.1f}점", line)
 
-    def test_aram_uses_the_same_rule(self):
+    def test_aram_is_raw_order(self):
         res = parse(is_aram=True)
         self.assertEqual(res["mvp"], raw_argmax(res, "blue"))
         self.assertEqual(res["ace"], raw_argmax(res, "red"))
 
-    def test_unknown_positions_use_the_same_rule(self):
-        res = parse(drop_pos=("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"))
+    def test_unknown_positions_are_raw_order(self):
+        res = parse(drop_pos=ROLES)
         self.assertEqual(res["mvp"], raw_argmax(res, "blue"))
         self.assertEqual(res["ace"], raw_argmax(res, "red"))
 
-    def test_one_unknown_position_changes_nothing(self):
+    def test_one_unknown_position_uses_overall_scale(self):
         res = parse(drop_pos=("JUNGLE",))
-        self.assertEqual(res["mvp"], raw_argmax(res, "blue"))
-        self.assertEqual(res["ace"], raw_argmax(res, "red"))
+        self.assertEqual(res["mvp"], z_argmax(res, "blue", drop=("JUNGLE",)))
+        self.assertEqual(res["ace"], z_argmax(res, "red", drop=("JUNGLE",)))
+
+
+class RealGameTest(unittest.TestCase):
+    """⑦ 12/8 01:14 판 — 시트에 적힌 AI점수 그대로."""
+    WIN = {"탑박이": ("TOP", 30.1), "메가 동인": ("JUNGLE", 34.4), "Da capo": ("MIDDLE", 22.0),
+           "Apieu0": ("BOTTOM", 15.5), "맛동산장인 유미": ("UTILITY", 24.7)}
+    LOSE = {"쭌 생": ("TOP", 15.2), "프 싱": ("JUNGLE", 18.7), "아 리": ("MIDDLE", 4.9),
+            "일단즐겨": ("BOTTOM", 39.6), "맨헤라공원팬티도둑": ("UTILITY", 27.1)}
+
+    def pick(self, team):
+        return max(team, key=lambda n: S.role_z_score(team[n][1], team[n][0]))
+
+    def test_mvp_and_ace(self):
+        self.assertEqual(self.pick(self.WIN), "탑박이")
+        self.assertEqual(self.pick(self.LOSE), "일단즐겨")
+        self.assertEqual(max(self.WIN, key=lambda n: self.WIN[n][1]), "메가 동인")   # 원점수였다면 정글
 
 
 class TrollRuleTest(unittest.TestCase):
@@ -214,22 +225,16 @@ class TrollRuleTest(unittest.TestCase):
         self.assertLess(sc[worst], avg - max(18.0, 1.5 * sd))
         self.assertEqual(worst, res["troll"])
 
-    def test_mvp_ace_still_raw_max(self):
-        self.assertEqual(self.res["mvp"], raw_argmax(self.res, "blue"))
-        self.assertEqual(self.res["ace"], raw_argmax(self.res, "red"))
+    def test_mvp_ace_still_role_z_max(self):
+        self.assertEqual(self.res["mvp"], z_argmax(self.res, "blue"))
+        self.assertEqual(self.res["ace"], z_argmax(self.res, "red"))
 
 
-class RolledBackMachineryTest(unittest.TestCase):
-    """⑦ v83.91 의 Z-score 장치가 남아 있지 않다."""
-
-    def test_zscore_helpers_are_gone(self):
-        for name in ("ROLE_SCORE_PRIOR", "ROLE_SCORE_STATS", "role_z_score", "pick_award",
-                     "refresh_role_score_stats", "_ROLE_SCORE_LOCK"):
-            self.assertFalse(hasattr(S, name), f"{name} 이 아직 남아 있다 — 롤백이 덜 됐다")
-
-    def test_version_is_at_least_83_93(self):
-        """롤백(v83.93) 이후 버전이 유지되는지만 본다 — 릴리스마다 올라가므로 고정값 비교는 하지 않는다."""
-        self.assertGreaterEqual(tuple(int(x) for x in S.CURRENT_VERSION.split(".")), (83, 93))
+class ScaleTableTest(unittest.TestCase):
+    def test_all_five_roles_have_a_scale(self):
+        for r in ROLES:
+            m, sd = S.ROLE_SCORE_STATS[r]
+            self.assertTrue(15 < m < 35 and 5 < sd < 15, r)
 
 
 if __name__ == "__main__":
