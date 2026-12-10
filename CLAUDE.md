@@ -121,9 +121,11 @@
 - **단일 출처**: `tooling/people_build.py` → `people.json`(30분마다 `.github/workflows/people-build.yml` · `identity-data` 브랜치 — main 이 아니라서 웹 재배포 없음).
   읽는 주소 `https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/identity-data/people.json`. 규칙은 파일 머리말(PUUID 최신 관측 · LINK 사슬 · 동명이인은 지금 이름 임자만 · 자리표시자 PUUID 제외).
 - **분석기 실행 기록(ONLINE_USERS·ACCOUNT_LINKS)도 관측**이라 닉변 후 아직 판을 안 뛴 사람도 분석기를 켜면 새 닉이 잡힌다.
-- **새 코드 규칙**: 화면에 이름을 찍거나 이름 키 표를 조회할 때는 신원표 함수 하나만 쓴다(`current_name` 꼴 — 웹·봇 함수는 2·3단계에서 생긴다). 사람 묶기를 새로 구현하지 않는다.
+- **새 코드 규칙**: 화면에 이름을 찍거나 이름 키 표를 조회할 때는 신원표 함수 하나만 쓴다 — 웹 `who(이름)`(`peopleName`·`PEOPLE`) · 봇 `_who`/`_who_base`/`_who_pu`/`_who_key`(`_people_doc` — 루프 없이 30분 TTL, 뒤에서 데몬 스레드로 받음) · 툴링 `people_build.current_name`. 사람 묶기를 새로 구현하지 않는다.
+  웹에서 이름으로 적힌 시트 탭을 새로 붙이면 `LATE_TABS` 처럼 받자마자 `_whoMap`/`_whoName` 으로 사람 단위로 묶는다(옛 닉 줄 → 지금 닉, 두 줄 → 한 줄).
+  ⚠ 봇 미토 보상(`_mito_from_games`)의 이름은 **바꾸지 않는다** — 보상 멱등키(sid)의 재료라 바꾸면 지난 회차를 다시 지급할 수 있다. 표시는 MITO 탭 기록(`_mito_match_and_push`)과 웹이 맞춘다.
 - **마스터 티어 차트·디스코드 닉은 손으로 고치지 않아도 된다**(사장님 확인) — 옛 닉은 그 사람의 별칭으로 읽힌다. 디스코드 닉은 사장님이 직접 바꾼다(봇이 바꾸지 않는다).
-- 진행: ① 생성기 ✅ ② 웹 ③ 봇 6곳 ④ 툴링·분석기(분석기 릴리스는 지시 시) ⑤ 재발 방지 시험 ⑥ Riot 현재 닉 조회 ✅(시크릿 `RIOT_API_KEY` — 키 원본은 호스트 PC 분석기 폴더의 `riot_key.txt`). 시트 PUUID 는 LCU 형식이라 API 에 못 쓴다 → 이름이 유효할 때 by-riot-id 로 API PUUID 를 묶고(`identity-data/riot.json`) 그 뒤엔 by-puuid 로 지금 이름을 묻는다. 한 번에 90회.
+- 진행: ① 생성기 ✅ ② 웹 ✅ ③ 봇(미토 탭 기록·주간스쿼드·레이드 챔프 풀) ✅ ④ 툴링·분석기(분석기 릴리스는 지시 시) ⑤ 재발 방지 시험 ⑥ Riot 현재 닉 조회 ✅(시크릿 `RIOT_API_KEY` — 키 원본은 호스트 PC 분석기 폴더의 `riot_key.txt`). 시트 PUUID 는 LCU 형식이라 API 에 못 쓴다 → 이름이 유효할 때 by-riot-id 로 API PUUID 를 묶고(`identity-data/riot.json`) 그 뒤엔 by-puuid 로 지금 이름을 묻는다. 한 번에 90회.
 - 시험: `python3 tests/people_build_test.py`(합성) · 실제 시트 대조는 `--xlsx` 스냅샷으로 웹 `canonOfName` 과 비교(차이는 전부 웹 쪽 구멍이었다: 탭별 대표닉·태그 없는 LINK 본계·챔피언 이름 행).
 
 ## 📊 흐접새우 캐릭터가 약하다·세다는 의견은 먼저 숫자로 잰다 (2026-10-09 엄장신)
