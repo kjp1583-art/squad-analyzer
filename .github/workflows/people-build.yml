@@ -1,0 +1,56 @@
+name: People registry (공용 신원표)
+
+# 🪪 공용 신원표 people.json — "이 이름은 누구고 지금 이름은 무엇인가"의 단일 출처 (2026-12-10 사장님 결정 A안)
+#   웹·봇·분석기·툴링이 각자 하던 닉변·부계 묶기를 여기서 한 번만 계산한다. 규칙은 tooling/people_build.py 머리말.
+#   결과는 main 이 아니라 identity-data 브랜치에 올린다 — main 에 올리면 30분마다 웹(Pages)이 다시 배포된다.
+#   읽는 주소: https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/identity-data/people.json
+#   공개 gviz CSV 만 읽으므로 비밀 값이 필요 없다. 내용이 그대로면 커밋하지 않는다(built 시각만 바뀐 경우 포함).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: people-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build people.json
+        run: python tooling/people_build.py --gviz --out "$RUNNER_TEMP/people.json"
+      - name: Publish to identity-data
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin identity-data 2>/dev/null; then
+            git show FETCH_HEAD:people.json > "$RUNNER_TEMP/old.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/old.json"
+          else
+            echo '{}' > "$RUNNER_TEMP/old.json"
+          fi
+          same=$(python - "$RUNNER_TEMP/old.json" "$RUNNER_TEMP/people.json" <<'EOF'
+          import json, sys
+          a, b = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:3])
+          strip = lambda d: {k: v for k, v in d.items() if k not in ("built", "stats")}
+          print("1" if strip(a) == strip(b) else "0")
+          EOF
+          )
+          if [ "$same" = "1" ]; then echo "바뀐 사람 없음 — 커밋 안 함"; exit 0; fi
+          # 한 커밋짜리 브랜치로 유지(30분마다 쌓이지 않게)
+          git checkout -q --orphan people-tmp
+          git rm -rfq --cached . >/dev/null
+          cp "$RUNNER_TEMP/people.json" people.json
+          git add people.json
+          git commit -qm "data: people registry $(date -u +%FT%H:%M)"
+          git push -fq origin HEAD:identity-data
+          python -c "import json; d=json.load(open('people.json', encoding='utf-8')); print(d['stats'])"
