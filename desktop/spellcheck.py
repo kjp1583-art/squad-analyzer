@@ -48,6 +48,17 @@ _FALLBACK_DIRS = [("voice_ari/spell", ".mp3"), ("voice", ".wav")]
 DEFAULT_CONFIG = {"voice_pack": "ari", "volume": 100, "ovl_pos": None, "ovl_scale": 1.0}
 
 
+def log(msg):
+    """콘솔 인코딩(cp1252 등)이 한글을 못 받아도, exe(창 모드)라 콘솔이 없어도 죽지 않는 출력."""
+    try:
+        print(msg, flush=True)
+    except Exception:
+        try:
+            print(str(msg).encode("ascii", "backslashreplace").decode("ascii"), flush=True)
+        except Exception:
+            pass
+
+
 # ─────────────────────────────────────────────────────────────
 # 순수 로직(플랫폼 무관 — spellcheck_test.py 가 이 부분을 시험한다)
 # ─────────────────────────────────────────────────────────────
@@ -79,7 +90,7 @@ def voice_candidates(pack, pos_kor, kind, bases):
     for d, ext in voice_dirs(pack):
         fn = f"{pos_kor}_{kind}{ext}"
         for b in bases:
-            p = os.path.join(b, d, fn)
+            p = os.path.join(b, *d.split("/"), fn)
             if os.path.exists(p) and p not in out:
                 out.append(p)
     return out
@@ -194,7 +205,7 @@ def save_config(cfg, path=None):
         os.replace(tmp, path)
         return True
     except Exception as e:
-        print(f"[spell] 설정 저장 실패(무시): {e}", flush=True)
+        log(f"[spell] 설정 저장 실패(무시): {e}")
         return False
 
 
@@ -424,7 +435,7 @@ VK_RECOPY, VK_NUM0, VK_SHIFT = 0x7A, 0x60, 0x10                                 
 class Engine:
     """단축키 하나를 처리하는 흐름(키 감시와 분리 — 시험에서 가짜 API 로 돌린다)."""
 
-    def __init__(self, tracker, live, voice, portraits, clip=set_clipboard, diag=print):
+    def __init__(self, tracker, live, voice, portraits, clip=set_clipboard, diag=log):
         self.tracker, self.live, self.voice, self.portraits = tracker, live, voice, portraits
         self.clip, self.diag = clip, diag
 
@@ -583,7 +594,7 @@ class App:
 
     def set_diag(self, msg):
         self.diag_msg[0], self.diag_msg[1] = msg, time.time()
-        print(f"[spell] {msg}", flush=True)
+        log(f"[spell] {msg}")
 
     def _show_overlay(self):
         self.ovl["hidden"] = False
@@ -704,7 +715,7 @@ class App:
                     else:
                         lb.config(text=f"{kor}{shown} UP!", fg=T.SUCCESS_SOFT)
         except Exception as e:
-            print(f"[spell] 화면 갱신 오류(무시): {type(e).__name__} {e}", flush=True)
+            log(f"[spell] 화면 갱신 오류(무시): {type(e).__name__} {e}")
         finally:
             try: self.root.after(500, self.tick)
             except Exception: pass
