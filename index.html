@@ -931,6 +931,10 @@ window.SGG_DC_BOOT=(function(){
   .store .sinq{font-size:var(--fs-sm);font-weight:600;opacity:.92;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .store .sgo{display:none}
   .store.aka{background:linear-gradient(135deg,#16213e 0%,#3c2a52 100%)}
+  /* 💝 [2026-12-11 사장님 「우측 아카보시 배너처럼 왼쪽에 후원하기 링크 배너」] 좌측 레일 후원 카드 — 아카보시(.store)와 같은 틀, 그림 칸은 그림 파일 대신 CSS */
+  .store.don{background:linear-gradient(135deg,#2a1420 0%,#4a2233 100%)}
+  .store .spic.donpic{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;background:radial-gradient(circle at 50% 42%,#6b3049 0%,#26141c 72%);font-size:46px;line-height:1}
+  .store .spic.donpic small{font-size:var(--fs-sm);font-weight:700;color:#ffc3d6;letter-spacing:.3px}
   .adrail .storead{display:block;margin-top:12px}
   .adrail .store{width:100%}
   .adrail .store .scta,.adrail .store .sinq{white-space:normal;text-overflow:clip}
@@ -3251,6 +3255,14 @@ function storeAdHtml(){
 }
 function railStoreHtml(s){
   return `<div class="storead"><div class="slabel">🍴 클랜원 맛집</div>${storeHtml(s)}</div>`;
+}
+/* 💝 [2026-12-11 사장님 지시] 좌측 레일 후원하기 배너 — 우측 아카보시 카드와 같은 틀(.store). 누르면 사이트 안 💝 후원하기 화면(#donate)으로 간다. */
+function railDonateHtml(){
+  return `<div class="storead"><div class="slabel">💝 스쿼드 후원</div>`
+    +`<a class="store don" href="#donate" onclick="event.preventDefault();go('donate');window.scrollTo(0,0)" title="💝 후원하기 — 후원 계좌 보기">`
+    +`<span class="spic donpic" aria-hidden="true">💝<small>맛장유 밥 주기</small></span>`
+    +`<span class="stxt"><span class="stag">SQUAD.GG를 응원하려면?</span><span class="snm">후원하기</span><span class="scta">💳 후원 계좌 보기 →</span><span class="sinq">🍘 1천원당 맛동산 1개</span></span>`
+    +`<span class="sgo">›</span></a></div>`;
 }
 const POS_ORDER = {"탑":0,"탑솔":0,"top":0,"정글":1,"정굴":1,"jungle":1,"미드":2,"mid":2,"원딜":3,"바텀":3,"adc":3,"서폿":4,"서포터":4,"support":4};
 const POS_LIST = ["탑","정글","미드","원딜","서폿"];
@@ -16197,7 +16209,7 @@ function renderAds(){
   //    남은 배너를 한 칸씩 당겨 붙여 빈 슬롯 없이 정리 — 좌측 스콰드 생존게임, 우측 브장신 키우기 웹 사냥터 + 남은 클랜원 가게(성수동 아카보시).
   // ☕ [2026-12-06 사장님 「스콰드생존게임 배너 자리에 아리카페 배너」] 좌측 레일 = 아리카페. 모두에게 보인다.
   const ari = `<a class="brjad" href="aricafe_godot/" title="두근두근! 아리의 카페 챌린지 — 웹 미니게임 바로 하기"><img src="img/aricafe_promo_tall.webp?v=1" width="320" height="1200" alt="두근두근! 아리의 카페 챌린지 — 카페 타이쿤 · 비주얼 노벨"></a>`;
-  const elL=$("#adL"); if(elL) elL.innerHTML = ari;  // 좌측: 아리카페 (2026-12-06 사장님 「다른 사람한테도 노출」 — 모두에게)
+  const elL=$("#adL"); if(elL) elL.innerHTML = ari + railDonateHtml();   // 💝 [2026-12-11 사장님] 아리카페 아래 후원하기 카드(우측 아카보시와 짝)  // 좌측: 아리카페 (2026-12-06 사장님 「다른 사람한테도 노출」 — 모두에게)
   const elR=$("#adR"); if(elR) elR.innerHTML = brjHunt + (STORES.length ? railStoreHtml(STORES[0]) : "");  // 우측: 브장신 키우기 웹 사냥터 + 클랜원 가게
   const f=$("#adFooter");
   if(f)f.innerHTML=COUPANG.banners.map(bannerHtml).join("")
@@ -17125,7 +17137,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612110230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612112145";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
