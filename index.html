@@ -3261,7 +3261,7 @@ function railDonateHtml(){
   return `<div class="storead"><div class="slabel">💝 스쿼드 후원</div>`
     +`<a class="store don" href="#donate" onclick="event.preventDefault();go('donate');window.scrollTo(0,0)" title="💝 후원하기 — 후원 계좌 보기">`
     +`<span class="spic donpic" aria-hidden="true">💝<small>맛장유 밥 주기</small></span>`
-    +`<span class="stxt"><span class="stag">SQUAD.GG를 응원하려면?</span><span class="snm">후원하기</span><span class="scta">💳 후원 계좌 보기 →</span><span class="sinq">🍘 1천원당 맛동산 1개</span></span>`
+    +`<span class="stxt"><span class="stag">SQUAD.GG 응원</span><span class="snm">후원하기</span><span class="scta">💳 후원 계좌 보기 →</span><span class="sinq">🍘 1천원당 맛동산 1개</span></span>`
     +`<span class="sgo">›</span></a></div>`;
 }
 const POS_ORDER = {"탑":0,"탑솔":0,"top":0,"정글":1,"정굴":1,"jungle":1,"미드":2,"mid":2,"원딜":3,"바텀":3,"adc":3,"서폿":4,"서포터":4,"support":4};
@@ -17137,7 +17137,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612112145";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612112155";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
