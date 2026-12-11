@@ -188,6 +188,9 @@ def tight_name(s):
 _TEAM_NO_RE = re.compile(r"^\s*([1-9])\s*팀(?![가-힣])")
 
 
+GAME_MODES = ("형탐", "동탐", "조율")   # 🎯 [2026-12-11 사장님 지시] 판 머리 게임 방식 — 내전진행 창 버튼으로 고른다
+
+
 def team_no_of(body):
     """'2팀 23:14 ㅎㅌ' 같은 줄 → '2'. 아니면 ''."""
     m = _TEAM_NO_RE.match(str(body or ""))
@@ -413,6 +416,7 @@ class DraftEngine:
         self._pending = []      # [(보낼 시각, 문구)] — 카운트다운을 한 줄씩 순서대로 보내는 큐
         self.team_no = ""       # 판 머리 'N팀' — 로비 채팅에 'N팀 HH:MM' 이 보이면 러너가 채운다
         self.board_time = ""    # 판 머리 시각(지목 시작 시각, PC 시계)
+        self.mode = ""          # 판 머리 게임 방식(형탐·동탐·조율) — 내전진행 창 버튼으로 고른다. 안 고르면 비움
         self.clock = time.time
 
     # ── 바깥으로 말하기 ──
@@ -687,7 +691,8 @@ class DraftEngine:
 
     def board_head(self):
         t = self.board_time or time.strftime("%H:%M", time.localtime(self.clock()))
-        return (f"{self.team_no}팀 " if self.team_no else "") + t
+        # 'N팀 형탐 22:50' — 팀 번호·방식은 아는 것만 붙인다
+        return " ".join(x for x in ((f"{self.team_no}팀" if self.team_no else ""), self.mode or "", t) if x)
 
     def board(self, left=None):
         """판 한 장(여러 줄). left 가 비면 '남은인원' 칸 없이 최종 명단만."""
@@ -704,6 +709,7 @@ class DraftEngine:
     def result(self):
         """종료된 판 — {'team_no','time','blue','red','board'}. 이름은 판과 같은 표기(띄어쓰기 없음)."""
         return {"team_no": self.team_no or "",
+                "mode": self.mode or "",
                 "time": self.board_time or time.strftime("%H:%M", time.localtime(self.clock())),
                 "blue": [tight_name(n) for n in (self.teams.get("블루") or [])],
                 "red": [tight_name(n) for n in (self.teams.get("레드") or [])],
@@ -1249,6 +1255,7 @@ class DraftRunner:
                  stats=None, stats_factory=None, on_done=None):
         self.client = client or LcuClient()
         self.on_done = on_done              # 팀뽑이 끝나면 한 번 — 결과(engine.result())를 넘긴다(#내전기록 웹훅)
+        self.mode = ""                      # 형탐·동탐·조율 — 창 버튼(set_mode). 엔진이 생기기 전에 눌러도 넘겨 준다
         self.interval = float(interval or self.INTERVAL)
         self.engine_factory = engine_factory or DraftEngine
         self.engine = None
@@ -1293,6 +1300,22 @@ class DraftRunner:
             pass
         self._stop.set()
 
+    def set_mode(self, mode):
+        """🎯 판 머리 게임 방식(형탐·동탐·조율). 같은 걸 다시 누르면 해제. 판이 끝난 뒤에는 바꾸지 않는다(기록은 이미 나감)."""
+        m = str(mode or "").strip()
+        if m and m not in GAME_MODES:
+            return self.mode
+        e = self.engine
+        if e is not None and getattr(e, "phase", "") in ("done", "aborted"):
+            return self.mode
+        self.mode = "" if m == self.mode else m
+        if e is not None:
+            e.mode = self.mode
+            try:
+                e.note("게임 방식: " + (self.mode or "선택 안 함"))
+            except Exception: pass
+        return self.mode
+
     def status(self):
         e = self.engine
         if self.error:
@@ -1310,6 +1333,7 @@ class DraftRunner:
             "remaining": ([f"{n}. {nm}" for n, nm in e.roster if n not in e.taken] if e else []),
             "lines": list(e.lines) if e else [],
             "members": list(e.names) if e else [],
+            "mode": (getattr(e, "mode", "") if e else self.mode) or "",
         }
 
     # ── 스레드 본체 ──
@@ -1344,6 +1368,9 @@ class DraftRunner:
                 self.engine = self.engine_factory(names, send=self._chat_send, stats=self.stats)
             except TypeError:
                 self.engine = self.engine_factory(names, send=self._chat_send)
+            try:
+                self.engine.mode = self.mode
+            except Exception: pass
             self.phase = "running"
             self.engine.start()
             while not self._stop.is_set():
@@ -1581,6 +1608,10 @@ def start_runner(client=None, names=None, stats=None, stats_factory=None, on_don
     r = RUNNER["r"]
     if r is not None and r.alive():
         return r
+    prev = r
     r = DraftRunner(client=client, names=names, stats=stats, stats_factory=stats_factory, on_done=on_done)
+    # 중단 뒤 '다시 시작'·'참가자 다시 고르기'는 같은 판 — 고른 게임 방식을 이어받는다(끝난 판 다음 판은 새로 고름)
+    if prev is not None and getattr(getattr(prev, "engine", None), "phase", "") != "done":
+        r.mode = getattr(prev, "mode", "") or ""
     RUNNER["r"] = r
     return r.start()

@@ -1156,6 +1156,30 @@ def test_digit_run_and_result():
     check("방 번호를 배웠으면 결과에 team_no", e2.result()["team_no"] == "1")
 
 
+# ─────────────────────── 2026-12-11 게임 방식(형탐·동탐·조율) ───────────────────────
+def test_game_mode():
+    check("방식 세 가지", ld.GAME_MODES == ("형탐", "동탐", "조율"))
+    e = ld.DraftEngine(TEN, now=Clock())
+    e.team_no, e.mode, e.board_time = "1", "형탐", "22:00"
+    check("머리 = '1팀 형탐 22:00'", e.board_head() == "1팀 형탐 22:00", e.board_head())
+    check("결과에 mode", e.result()["mode"] == "형탐")
+    e.team_no = ""
+    check("팀 모르면 '형탐 22:00'", e.board_head() == "형탐 22:00", e.board_head())
+    e.mode = ""
+    check("방식 안 고르면 예전처럼 '22:00'", e.board_head() == "22:00", e.board_head())
+
+    r = ld.DraftRunner(client=object(), names=TEN)
+    check("엔진 전에 눌러도 기억", r.set_mode("동탐") == "동탐" and r.status()["mode"] == "동탐")
+    check("없는 방식은 무시", r.set_mode("아무거나") == "동탐")
+    check("같은 걸 또 누르면 해제", r.set_mode("동탐") == "" and r.status()["mode"] == "")
+    r.set_mode("조율")
+    r.engine = ld.DraftEngine(TEN, now=Clock())
+    r.engine.mode = r.mode
+    check("엔진 생긴 뒤 바꾸면 엔진에도", r.set_mode("형탐") == "형탐" and r.engine.mode == "형탐")
+    r.engine.phase = "done"
+    check("판이 끝난 뒤에는 안 바뀜", r.set_mode("조율") == "형탐" and r.engine.mode == "형탐")
+
+
 def test_runner_on_done():
     got = []
 
@@ -1223,6 +1247,7 @@ def main():
     test_jieut_scissors()
     test_digit_run_and_result()
     test_runner_on_done()
+    test_game_mode()
     test_compile()
     print()
     if FAILS:

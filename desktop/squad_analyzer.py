@@ -10115,7 +10115,7 @@ def _draft_record_send(res):
     """📋 [2026-12-10 사장님 지시] 내전진행 팀뽑이 끝나면 최종 판을 #내전기록에 자동으로 올린다.
 
     로비 채팅에 마지막으로 보낸 판과 같은 모양이다:
-        1팀 22:50
+        1팀 형탐 22:50      ← 형탐·동탐·조율은 내전진행 창 버튼으로 고른 것(안 고르면 빠짐)
         블루 a b c d e
         레드 f g h i j
     DATA 웹훅에 수동기록백업 마커로 쏘면 봇이 #내전기록(수동기록 채널)에 그대로 게시한다(해시 중복 제거).
@@ -10128,7 +10128,8 @@ def _draft_record_send(res):
         if not blue or not red:
             return
         tn, hm = str(res.get("team_no") or ""), str(res.get("time") or "")
-        head = (f"{tn}팀 " if tn else "") + hm
+        mode = str(res.get("mode") or "")
+        head = " ".join(x for x in ((f"{tn}팀" if tn else ""), mode, hm) if x)
         txt = head + "\n블루 " + " ".join(blue) + "\n레드 " + " ".join(red)
         h = hashlib.md5(("|".join(sorted(tnorm(x) for x in blue)) + "/"
                          + "|".join(sorted(tnorm(x) for x in red)) + "/" + hm).encode()).hexdigest()[:10]
@@ -10265,6 +10266,16 @@ def open_lobby_draft_window(root, runner=None):
     head.pack(padx=18)
     sub = tk.Label(win, text="", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9), wraplength=440, justify="left")
     sub.pack(padx=18, pady=(3, 8))
+    # 🎯 [2026-12-11 사장님 지시] 게임 방식(형탐·동탐·조율) — 고르면 #내전기록 머리가 '1팀 형탐 22:50' 이 된다.
+    #    같은 걸 다시 누르면 해제. 판이 끝나 기록이 나간 뒤에는 잠근다.
+    mode_bar = tk.Frame(win, bg=theme.BG)
+    mode_bar.pack(padx=18, pady=(0, 8))
+    tk.Label(mode_bar, text="게임 방식", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9)).pack(side="left", padx=(0, 6))
+    mode_btns = {}
+    for _m in ld.GAME_MODES:
+        _b = theme.make_button(mode_bar, _m, "neutral", command=lambda m=_m: _pick_mode(m))
+        _b.pack(side="left", padx=3)
+        mode_btns[_m] = _b
     body = tk.Text(win, height=15, width=56, bg=theme.BG_CARD, fg=theme.TEXT, font=UF(9),
                    relief="flat", bd=0, wrap="word", padx=8, pady=6)
     body.pack(padx=18, fill="both", expand=True)
@@ -10284,6 +10295,22 @@ def open_lobby_draft_window(root, runner=None):
         try:
             run.abort("사용자가 중단")
         except Exception: pass
+
+    def _pick_mode(m):
+        try:
+            run.set_mode(m)
+        except Exception: pass
+        _paint_mode(run.status())
+
+    def _paint_mode(st):
+        cur = st.get("mode") or ""
+        locked = st.get("phase") in ("done", "aborted", "error")
+        for _m, _b in mode_btns.items():
+            bg, fg, act = theme._BTN_KIND["primary" if _m == cur else "neutral"]
+            try:
+                _b.configure(bg=bg, fg=fg, activebackground=act, activeforeground=fg,
+                             state="disabled" if locked else "normal")
+            except Exception: pass
 
     def _after_dead(fn):
         """중단한 스레드가 끝난 뒤에 다음 단계로 — 진행이 겹치지 않게."""
@@ -10322,6 +10349,7 @@ def open_lobby_draft_window(root, runner=None):
         if not win.winfo_exists():
             return
         st = run.status()
+        _paint_mode(st)
         head.config(text=_draft_phase_text(st.get("phase"))
                          + (f"  ·  {st.get('headline')}" if st.get("headline") else ""))
         teams = st.get("teams") or {}
@@ -17490,7 +17518,8 @@ class GuideWindow(tk.Toplevel):
         ("🎲 내전진행", "가위바위보 팀장 선정 → 선/후 → 진영 → 1-2-2-2-1 지명까지 로비 채팅으로 자동 진행합니다. "
                      "카운트는 '3' '2' '1' '가위바위보!'를 한 줄씩 보내고, ㅉㅉㅉㅉ(가위)·ㅁㅁㅁㅁ(바위)·ㅂㅂㅂㅂ(보) 같은 "
                      "초성도 알아봅니다. 방에 11~12명이면 관전자를 체크해 참가 10명을 확정하고, 매 차례 남은 후보 중 "
-                     "전투력·팀의 빈 포지션 기준 추천을 ★로 표시합니다."),
+                     "전투력·팀의 빈 포지션 기준 추천을 ★로 표시합니다. 진행 창의 '게임 방식'에서 형탐·동탐·조율을 고르면 "
+                     "#내전기록에 '1팀 형탐 22:50'처럼 함께 적힙니다."),
         ("👑 팀뽑선정", "방에 있는 사람 중 전투력이 가장 비슷한 2인을 팀장으로 뽑습니다(직전 판 팀장은 회피). "
                       "전투력차 1 이내 짝만 추천하고 그 안에서 주포지션이 같은 짝을 우선, 비슷한 짝이 없으면 "
                       "포지션을 보지 않고 전투력이 가장 가까운 두 명을 고릅니다. 결과를 로비 채팅에 바로 알릴 수 있습니다."),
