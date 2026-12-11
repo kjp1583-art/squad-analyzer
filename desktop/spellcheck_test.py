@@ -7,6 +7,7 @@
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -34,6 +35,9 @@ class FakeLive:
 
     def game_time(self):
         return self.t
+
+    def me(self):
+        return "나#KR1"
 
     def enemy(self, pos_key):
         return sc.enemy_champ(PL, "나#KR1", pos_key)
@@ -158,6 +162,68 @@ class EngineTest(unittest.TestCase):
         e = self.make(clip_ok=False)
         e.press("TOP")
         self.assertIn("실패", self.diags[-1])
+
+
+class AllowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.cache = os.path.join(self.tmp, "allow_cache.json")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def al(self, fetch):
+        return sc.Allowlist(fetch=fetch, cache_path=self.cache)
+
+    def test_name_match_ignores_tag_space_case(self):
+        a = self.al(lambda: '{"allow": ["맛동산 장인유미", "Daype#KR1"]}')
+        self.assertTrue(a.refresh())
+        self.assertTrue(a.check("맛동산장인유미#KR1")[0])
+        self.assertTrue(a.check("daype")[0])
+        ok, why = a.check("모르는사람#KR1")
+        self.assertFalse(ok)
+        self.assertIn("모르는사람 계정은 허용 목록에 없어요", why)
+
+    def test_blocked_until_list_arrives(self):
+        def boom():
+            raise OSError("offline")
+        a = self.al(boom)
+        self.assertFalse(a.refresh())
+        ok, why = a.check("맛동산장인유미")
+        self.assertFalse(ok)
+        self.assertIn("허용 목록을 아직 못 받았어요", why)
+
+    def test_cache_used_when_offline(self):
+        self.assertTrue(self.al(lambda: '{"allow": ["여니"]}').refresh())
+        def boom():
+            raise OSError("offline")
+        a = self.al(boom)
+        self.assertTrue(a.refresh())
+        self.assertEqual(a.source, "cache")
+        self.assertTrue(a.check("여니#KR1")[0])
+
+    def test_broken_list_keeps_last_good(self):
+        a = self.al(lambda: '{"allow": ["여니"]}')
+        a.refresh()
+        a.fetch = lambda: "<html>404</html>"
+        a.refresh()
+        self.assertTrue(a.check("여니")[0])
+        self.assertIsNone(sc.parse_allow('{"allow": "여니"}'))
+
+    def test_engine_refuses_when_not_allowed(self):
+        a = self.al(lambda: '{"allow": ["다른사람"]}')
+        a.refresh()
+        a.refresh_bg = lambda force=False: None
+        clips, diags, voice = [], [], FakeVoice()
+        tr = sc.SpellTracker()
+        e = sc.Engine(tr, FakeLive(600), voice, FakePortraits(), clip=lambda t: clips.append(t) or True,
+                      diag=diags.append, allow=a)
+        e.press("TOP")
+        self.assertEqual((clips, voice.said, tr.seq), ([], [], 0))
+        self.assertIn("허용 목록에 없어요", diags[-1])
+        a.names = {"나"}
+        e.press("TOP")
+        self.assertEqual(clips, ["가렌 15:00"])
 
 
 class VoiceFilesTest(unittest.TestCase):

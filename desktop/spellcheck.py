@@ -12,7 +12,9 @@
 게임에 키 입력을 주입하거나 게임 메모리를 읽지 않는다. 채팅 붙여넣기(Ctrl+V)는 사람이 직접 한다.
 분석기(squad_analyzer.py)와 같은 음성 폴더(voice_*/spell, voice)를 그대로 쓴다.
 
-분석기와 다른 점: 계정 제한(_SPELL_OWNERS)이 없다 — 이 프로그램을 켠 사람은 누구나 쓴다.
+허용 목록: 롤 닉이 허용 목록에 있는 계정만 쓴다(게임에 들어가 단축키를 누를 때 확인).
+목록은 저장소 spellcheck-allow 브랜치의 spellcheck_allow.json 한 파일 — 고치면 exe 를 다시 만들지 않아도
+다음 실행(또는 10분 안)부터 반영된다. 목록을 못 받아 오면 마지막으로 받은 목록을 쓰고, 그것도 없으면 막는다.
 설정은 %APPDATA%/SquadSpellcheck/config.json 에 따로 저장한다(분석기 설정과 섞이지 않는다).
 
 실행:  python desktop/spellcheck.py        빌드:  pyinstaller --clean spellcheck.spec
@@ -44,6 +46,10 @@ VOICE_PACKS = {
 }
 VOICE_ORDER = ("ari", "default", "hee", "winter", "pickle", "tts")
 _FALLBACK_DIRS = [("voice_ari/spell", ".mp3"), ("voice", ".wav")]
+
+ALLOW_URL = ("https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/"
+             "refs/heads/spellcheck-allow/spellcheck_allow.json")
+ALLOW_REFRESH = 600     # 허용 목록 다시 받기 간격(초)
 
 DEFAULT_CONFIG = {"voice_pack": "ari", "volume": 100, "ovl_pos": None, "ovl_scale": 1.0}
 
@@ -209,6 +215,102 @@ def save_config(cfg, path=None):
         return False
 
 
+# ─────────────────────────────────────────────────────────────
+# 허용 목록 — 넷푸네푸님이 허용한 클랜원(롤 닉)만 쓴다
+# ─────────────────────────────────────────────────────────────
+def norm_name(s):
+    """롤 닉 비교용: '#태그' 떼고, 공백 없애고, 소문자."""
+    return str(s or "").split("#", 1)[0].replace(" ", "").strip().lower()
+
+
+def parse_allow(raw):
+    """JSON 문자열/객체 → 정규화한 닉 집합. 형식이 틀리면 None."""
+    try:
+        d = json.loads(raw) if isinstance(raw, (str, bytes)) else raw
+        names = d.get("allow") if isinstance(d, dict) else None
+        if not isinstance(names, list):
+            return None
+        return {n for n in (norm_name(x) for x in names if isinstance(x, str)) if n}
+    except Exception:
+        return None
+
+
+def allow_cache_path():
+    return os.path.join(os.path.dirname(config_path()), "allow_cache.json")
+
+
+class Allowlist:
+    """허용 목록. fetch() 는 원문 JSON 을 돌려주거나 실패 시 예외/None."""
+
+    def __init__(self, fetch=None, cache_path=None):
+        self.fetch = fetch or self._http
+        self.cache_path = cache_path or allow_cache_path()
+        self.names, self.source, self.at = None, "", 0.0
+        self.lock = threading.Lock()
+        self._busy = False
+
+    @staticmethod
+    def _http():
+        import requests
+        r = requests.get(ALLOW_URL, timeout=6, headers={"Cache-Control": "no-cache"})
+        r.raise_for_status()
+        return r.text
+
+    def refresh(self):
+        """목록을 새로 받는다. 실패하면 캐시(마지막으로 받은 목록)로 버틴다. → 지금 목록이 있나."""
+        got = None
+        try:
+            got = parse_allow(self.fetch())
+        except Exception as e:
+            log(f"[spell] 허용 목록 받기 실패: {e}")
+        with self.lock:
+            self.at = time.time()
+            if got is not None:
+                self.names, self.source = got, "net"
+                try:
+                    os.makedirs(os.path.dirname(self.cache_path), exist_ok=True)
+                    with open(self.cache_path, "w", encoding="utf-8") as f:
+                        json.dump({"allow": sorted(got)}, f, ensure_ascii=False)
+                except Exception:
+                    pass
+            elif self.names is None:
+                try:
+                    with open(self.cache_path, encoding="utf-8") as f:
+                        cached = parse_allow(f.read())
+                    if cached is not None:
+                        self.names, self.source = cached, "cache"
+                except Exception:
+                    pass
+            return self.names is not None
+
+    def refresh_bg(self, force=False):
+        """오래됐으면 뒤에서 다시 받는다(키 처리 흐름을 막지 않게)."""
+        if self._busy or time.time() - self.at < (30 if force else ALLOW_REFRESH):
+            return
+        self._busy = True
+
+        def run():
+            try:
+                self.refresh()
+            finally:
+                self._busy = False
+        threading.Thread(target=run, daemon=True).start()
+
+    def check(self, riot_id):
+        """→ (허용?, 안내 문구). 목록이 아직 없으면 막는다."""
+        with self.lock:
+            names = self.names
+        if names is None:
+            return False, "허용 목록을 아직 못 받았어요 — 인터넷 연결을 확인해 주세요"
+        me = norm_name(riot_id)
+        if not me:
+            return False, "내 롤 닉을 못 읽었어요 — 잠시 뒤 다시 눌러 주세요"
+        if me in names:
+            return True, ""
+        nick = str(riot_id).split("#", 1)[0].strip()
+        return False, f"{nick} 계정은 허용 목록에 없어요 — 클랜 관리자에게 요청해 주세요"
+
+
 def app_dir():
     return os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
 
@@ -251,6 +353,10 @@ class LiveClient:
             return int(float(t)) if t is not None else None
         except Exception:
             return None
+
+    def me(self):
+        v = self.get("activeplayername")
+        return v if isinstance(v, str) else None
 
     def enemy(self, pos_key):
         return enemy_champ(self.get("playerlist") or [], self.get("activeplayername"), pos_key)
@@ -435,15 +541,21 @@ VK_RECOPY, VK_NUM0, VK_SHIFT = 0x7A, 0x60, 0x10                                 
 class Engine:
     """단축키 하나를 처리하는 흐름(키 감시와 분리 — 시험에서 가짜 API 로 돌린다)."""
 
-    def __init__(self, tracker, live, voice, portraits, clip=set_clipboard, diag=log):
+    def __init__(self, tracker, live, voice, portraits, clip=set_clipboard, diag=log, allow=None):
         self.tracker, self.live, self.voice, self.portraits = tracker, live, voice, portraits
-        self.clip, self.diag = clip, diag
+        self.clip, self.diag, self.allow = clip, diag, allow
 
     def press(self, pos_key=None, shift=False, recopy=False):
         now = self.live.game_time()
         if now is None:
             self.diag("게임 중이 아니에요(인게임 API 2999 무응답) — 게임에 들어가면 동작해요")
             return
+        if self.allow is not None:
+            ok, why = self.allow.check(self.live.me())
+            self.allow.refresh_bg(force=not ok)
+            if not ok:
+                self.diag(why)
+                return
         self.tracker.note_game_time(now)
         if pos_key:
             cd = COSMIC_CD if shift else FLASH_CD
@@ -569,7 +681,7 @@ class App:
         row = tk.Frame(body, bg=T.BG); row.pack(fill="x", pady=(T.SP_3, 0))
         T.make_button(row, "오버레이 보이기", command=self._show_overlay).pack(side="left")
         T.make_button(row, "위치 처음으로", command=self._reset_overlay).pack(side="left", padx=(T.SP_2, 0))
-        self.lb_diag = tk.Label(body, text="게임에 들어가면 단축키가 동작해요", bg=T.BG, fg=T.TEXT_MUT,
+        self.lb_diag = tk.Label(body, text="허용된 클랜원 계정만 쓸 수 있어요 · 게임에 들어가면 단축키가 동작해요", bg=T.BG, fg=T.TEXT_MUT,
                                 font=T.FONTS["SMALL"], anchor="w", justify="left", wraplength=340)
         self.lb_diag.pack(fill="x", pady=(T.SP_3, 0))
         tk.Label(body, text="오버레이: 드래그 = 이동 · 우클릭 = 숨기기 · Ctrl+휠 = 크기", bg=T.BG, fg=T.TEXT_MUT,
@@ -733,7 +845,9 @@ def main():
     tracker = SpellTracker()
     voice = VoicePlayer(cfg)
     portraits = Portraits()
-    engine = Engine(tracker, LiveClient(), voice, portraits)
+    allow = Allowlist()
+    allow.refresh_bg(force=True)
+    engine = Engine(tracker, LiveClient(), voice, portraits, allow=allow)
     app = App(root, cfg, tracker, engine, voice, portraits)
     stop = threading.Event()
     if os.name == "nt":
