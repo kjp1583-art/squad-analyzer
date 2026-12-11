@@ -130,6 +130,30 @@ class PackTest(unittest.TestCase):
         self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_hee", "spell", MP3)),
                         "보이스 팩 'Heeッ'면 voice_hee/spell mp3 부터")
 
+    def test_winter_pack_uses_voice_winter(self):
+        self.config["voice_pack"] = "winter"
+        self.put("voice_winter/spell", MP3)
+        self.put("voice_ari/spell", MP3)
+        self.say("탑", "noflash")
+        self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_winter", "spell", MP3)),
+                        "보이스 팩 '겨울'이면 voice_winter/spell mp3 부터")
+
+    def test_winter_spell_override(self):
+        """[v84.20] 스펠 음성을 '겨울'로 따로 지정해도 겨울 mp3 (전에는 기본·Heeッ 지정이 내장 wav 로 떨어졌다)."""
+        self.config["voice_pack"] = "ari"
+        self.config["spell_voice_pack"] = "winter"
+        self.put("voice_winter/spell", MP3)
+        self.put("voice_ari/spell", MP3)
+        self.say("탑", "noflash")
+        self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice_winter", "spell", MP3)))
+
+    def test_winter_spell_ten_mp3_committed(self):
+        d = os.path.join(HERE, "voice_winter", "spell")
+        want = {f"{p}_{k}.mp3" for p in ("탑", "정글", "미드", "원딜", "서폿") for k in ("noflash", "flashon")}
+        self.assertTrue(os.path.isdir(d), "desktop/voice_winter/spell 폴더가 없습니다")
+        have = {f for f in os.listdir(d) if f.lower().endswith(".mp3")}
+        self.assertEqual(have, want, "voice_winter/spell 에는 10개 mp3 가 정확히 있어야 합니다")
+
     def test_hee_pack_falls_back_to_ari(self):
         self.config["voice_pack"] = "hee"
         self.put("voice_ari/spell", MP3)

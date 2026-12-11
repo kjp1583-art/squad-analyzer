@@ -48,6 +48,12 @@ for _node in TREE.body:
     if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "_BRIEF_CLIPS_HEE" for t in _node.targets):
         _CLIPS_HEE = ast.literal_eval(_node.value)
 assert len(_CLIPS_HEE) == 42, f"_BRIEF_CLIPS_HEE 는 42개여야 합니다({len(_CLIPS_HEE)})"
+_CLIPS_WINTER = {}
+for _node in TREE.body:
+    if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "_BRIEF_CLIPS_WINTER" for t in _node.targets):
+        _CLIPS_WINTER = ast.literal_eval(_node.value)
+assert len(_CLIPS_WINTER) == 42, f"_BRIEF_CLIPS_WINTER 는 42개여야 합니다({len(_CLIPS_WINTER)})"
+assert all(_CLIPS_WINTER[k][0] == _CLIPS[k][0] for k in _CLIPS), "겨울 팩 파일명은 아리와 같아야 합니다"
 
 _CLIPS_DEFAULT = {}
 for _node in TREE.body:
@@ -116,6 +122,7 @@ def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
         "_BRIEF_ENG2KOR": {},
         "_BRIEF_CLIPS": _CLIPS,
         "_BRIEF_CLIPS_HEE": _CLIPS_HEE,
+        "_BRIEF_CLIPS_WINTER": _CLIPS_WINTER,
         "_BRIEF_CLIPS_DEFAULT": _CLIPS_DEFAULT,
         "_BRIEF_CLIP_POS": ("탑", "정글", "미드", "원딜", "서폿"),
         "INGAME_BRIEF_MAX_SEC": 24.0,
@@ -1031,6 +1038,23 @@ class AriClipTest(unittest.TestCase):
                             "Heeッ 테이크 길이는 아리와 다르다(같은 표를 쓰면 안 된다)")
 
 
+    # 🎙 [v84.20] 겨울 보이스 팩
+    def test_winter_pack_uses_voice_winter_and_has_files(self):
+        ns = load(make_ns(config={"voice_pack": "winter"}))
+        self.assertEqual(ns["_voice_pack_key"](), "winter")
+        self.assertEqual(ns["_voice_pack_label"](), "겨울")
+        self.assertIs(ns["_brief_clips"](), ns["_BRIEF_CLIPS_WINTER"])
+        p = ns["_brief_clip_file"](1)
+        self.assertIn(os.path.join("voice_winter", "brief"), p, "겨울 팩이면 voice_winter/brief 를 읽는다")
+        self.assertTrue(os.path.exists(p), p)
+        brief = sorted(f for f in os.listdir(os.path.join(HERE, "voice_winter", "brief")) if f.endswith(".mp3"))
+        spell = sorted(f for f in os.listdir(os.path.join(HERE, "voice_winter", "spell")) if f.endswith(".mp3"))
+        self.assertEqual([f[3:-4] for f in brief], [_CLIPS[k][0] for k in sorted(_CLIPS)], "겨울 브리핑 42개·파일명 규격")
+        self.assertEqual(len(spell), 10, f"겨울 스펠 10개 필요({len(spell)})")
+        for f in brief:
+            self.assertGreater(os.path.getsize(os.path.join(HERE, "voice_winter", "brief", f)), 5000, f)
+
+
 class BundleTest(unittest.TestCase):
     """exe 번들 — spec 이 52개 mp3 를 싣고, frozen 에서 경로가 풀리는지."""
 
@@ -1054,6 +1078,11 @@ class BundleTest(unittest.TestCase):
         self.assertIn("voice_hee/spell/*.mp3", spec, "spec 에 Heeッ 스펠 10종이 빠졌습니다")
         self.assertIn("'voice_hee/brief'", spec)
         self.assertIn("'voice_hee/spell'", spec)
+
+    def test_spec_includes_winter_assets(self):
+        spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
+        self.assertIn("'voice_winter/brief'", spec, "spec 에 겨울 브리핑 42종이 빠졌습니다")
+        self.assertIn("'voice_winter/spell'", spec, "spec 에 겨울 스펠 10종이 빠졌습니다")
 
     def test_clip_path_resolves_under_meipass(self):
         real = {"sys": types.SimpleNamespace(_MEIPASS=HERE, frozen=True, executable="C:/app/x.exe"), "os": os}

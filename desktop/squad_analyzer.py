@@ -369,7 +369,7 @@ def load_config():
                    "show_lolps_card": True,    # 🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드(기본 켬 = 기존 동작)
                    "ingame_tts_briefing": True,   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
                    "ingame_brief_ari": True,   # 🎙 [v83.98] 브리핑을 아리 음성 42종으로(끄면 뉴럴 TTS)
-                   "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ(브리핑+스펠 동시 적용)
+                   "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ / 'winter'=겨울(브리핑+스펠 동시 적용)
                    "spell_voice_pack": "ari",   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
                    "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
                    "spell_volume": 100}        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
@@ -2349,13 +2349,19 @@ def _spell_say(pos_kor, kind, vol=None):
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
         # 🎙 팩 선택(환경 설정): 'ari'=아리 보이스(mp3), 'pickle'=피클 보이스팩, 'dub'=성우 더빙판, 'tts'=내장 AI
         _pack = APP_CONFIG.get("spell_voice_pack", "ari")
-        if _pack == "ari":
+        _pack_dir = {"default": "voice_default", "hee": "voice_hee", "winter": "voice_winter"}
+        if _pack in _pack_dir:
+            # 🎙 [v84.20] 스펠 음성을 팩 하나로 따로 지정(기본·Heeッ·겨울) → 그 팩 mp3 → 아리 → 내장 wav.
+            _dirs = ((_pack_dir[_pack] + "/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
+        elif _pack == "ari":
             # 🎙 [v84.00] 보이스 팩이 'Heeッ'면 Heeッ 스펠 mp3 먼저 → 없으면 아리 → 내장 wav 순으로 떨어진다.
             # 🎙 [v84.03] 보이스 팩 'default'=하윤 스펠 mp3 먼저 → 없으면 아리 → 내장 wav.
             try: _pk = _voice_pack_key()
             except Exception: _pk = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
             if _pk == "hee":
                 _dirs = (("voice_hee/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
+            elif _pk == "winter":   # 🎙 [v84.20] 겨울 보이스 팩
+                _dirs = (("voice_winter/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
             elif _pk == "default":
                 _dirs = (("voice_default/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
             else:
@@ -11951,18 +11957,64 @@ _BRIEF_CLIPS_DEFAULT = {
     42: ("승률팽팽", 4.91),
 }
 
+# 🎙 [v84.20] 겨울 보이스 팩 — Fish Audio "겨울"(S3 Pro) 3회 합성 중 길이·끊김 기준으로 고른 테이크, 활성 RMS -21.6dB 맞춤.
+_BRIEF_CLIPS_WINTER = {
+    1: ("우리탑_3연승", 4.02),
+    2: ("우리정글_3연승", 4.02),
+    3: ("우리미드_3연승", 4.18),
+    4: ("우리원딜_3연승", 4.41),
+    5: ("우리서폿_3연승", 4.18),
+    6: ("우리탑_3연패", 4.49),
+    7: ("우리정글_3연패", 4.49),
+    8: ("우리미드_3연패", 5.27),
+    9: ("우리원딜_3연패", 4.96),
+    10: ("우리서폿_3연패", 5.51),
+    11: ("상대탑_3연승", 4.91),
+    12: ("상대정글_3연승", 4.83),
+    13: ("상대미드_3연승", 4.62),
+    14: ("상대원딜_3연승", 4.31),
+    15: ("상대서폿_3연승", 5.01),
+    16: ("상대탑_연패기회", 4.36),
+    17: ("상대정글_연패기회", 5.04),
+    18: ("상대미드_연패기회", 4.49),
+    19: ("상대원딜_연패기회", 4.72),
+    20: ("상대서폿_연패기회", 4.72),
+    21: ("상대탑_라인꼬임", 4.18),
+    22: ("상대정글_라인꼬임", 4.59),
+    23: ("상대미드_라인꼬임", 4.59),
+    24: ("상대원딜_라인꼬임", 4.41),
+    25: ("상대서폿_라인꼬임", 4.49),
+    26: ("팀평균승률", 4.54),
+    27: ("팀최근흐름", 3.42),
+    28: ("팀연패많음", 4.18),
+    29: ("앞라인없음", 3.6),
+    30: ("AP딜없음", 3.52),
+    31: ("AD딜없음", 3.71),
+    32: ("하드CC없음", 3.89),
+    33: ("이니시포킹없음", 4.41),
+    34: ("상대스케일링", 3.65),
+    35: ("상대포킹강함", 3.52),
+    36: ("상대이니시강함", 4.12),
+    37: ("상대암살자", 3.89),
+    38: ("상대앞라인두꺼움", 4.12),
+    39: ("조합무난", 3.78),
+    40: ("승률유리", 4.18),
+    41: ("승률아쉬움", 4.25),
+    42: ("승률팽팽", 4.18),
+}
+
 def _voice_pack_key():
-    """🎙 [v84.03] 지금 보이스 팩 키 — 'default'(하윤·기본) / 'ari'(아리) / 'hee'(Heeッ)."""
+    """🎙 [v84.03] 지금 보이스 팩 키 — 'default'(하윤·기본) / 'ari'(아리) / 'hee'(Heeッ) / 'winter'(겨울 · v84.20)."""
     try:
         k = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
     except Exception:
         k = "default"
-    return k if k in ("default", "ari", "hee") else "default"
+    return k if k in ("default", "ari", "hee", "winter") else "default"
 
 
 def _voice_pack_label():
     """시트 VERSIONS 에 남길 보이스 팩 이름."""
-    return {"default": "기본", "ari": "아리", "hee": "Heeッ"}.get(_voice_pack_key(), "기본")
+    return {"default": "기본", "ari": "아리", "hee": "Heeッ", "winter": "겨울"}.get(_voice_pack_key(), "기본")
 
 
 def _brief_clips():
@@ -11970,6 +12022,7 @@ def _brief_clips():
     try: k = _voice_pack_key()
     except Exception: k = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
     if k == "hee": return _BRIEF_CLIPS_HEE
+    if k == "winter": return _BRIEF_CLIPS_WINTER
     if k == "ari": return _BRIEF_CLIPS
     return _BRIEF_CLIPS_DEFAULT
 
@@ -11984,7 +12037,7 @@ def _brief_clip_file(n):
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
         try: _pk = _voice_pack_key()
         except Exception: _pk = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
-        _dir = {"default": "voice_default", "hee": "voice_hee"}.get(_pk, "voice_ari")
+        _dir = {"default": "voice_default", "hee": "voice_hee", "winter": "voice_winter"}.get(_pk, "voice_ari")
         rels = [os.path.join(_dir, "brief", f"{n:02d}_{ent[0]}.mp3")]
         _ari = _BRIEF_CLIPS.get(n)
         if _ari: rels.append(os.path.join("voice_ari", "brief", f"{n:02d}_{_ari[0]}.mp3"))
@@ -17398,7 +17451,7 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_pack = tk.StringVar(value=_voice_pack_key())
         opt_pk = tk.Frame(body_frame, bg=theme.BG); opt_pk.pack(fill="x", pady=10)
         rb_pk = tk.Frame(opt_pk, bg=theme.BG); rb_pk.pack(side="right", padx=(8, 6))
-        for _lbl, _val in (("기본", "default"), ("아리", "ari"), ("Heeッ", "hee")):
+        for _lbl, _val in (("기본", "default"), ("아리", "ari"), ("Heeッ", "hee"), ("겨울", "winter")):
             tk.Radiobutton(rb_pk, text=_lbl, variable=self.var_pack, value=_val,
                            bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
                            activebackground=theme.BG, activeforeground=theme.TEXT,
@@ -17407,7 +17460,7 @@ class ClanSettingsWindow(tk.Toplevel):
         tk.Label(txt_pk, text="보이스 팩", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
         tk.Label(txt_pk, text="인게임 브리핑과 스펠 타이머 안내를 같은 목소리로 읽습니다. "
                              "'기본'은 하윤(voice_default), '아리'는 아리 보이스(voice_ari), "
-                             "'Heeッ'는 Heeッ 보이스(voice_hee) 팩을 씁니다. "
+                             "'Heeッ'는 Heeッ 보이스(voice_hee), '겨울'은 겨울 보이스(voice_winter) 팩을 씁니다. "
                              "고른 팩 파일이 없으면 아리 음성으로 자동 대체됩니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
@@ -17421,15 +17474,15 @@ class ClanSettingsWindow(tk.Toplevel):
         if _is_owner:
             opt_vc = tk.Frame(body_frame, bg=theme.BG); opt_vc.pack(fill="x", pady=10)
             rb_f = tk.Frame(opt_vc, bg=theme.BG); rb_f.pack(side="right", padx=(8, 6))
-            for _lbl, _val in (("보이스 팩 따름", "ari"), ("기본(하윤)", "default"), ("Heeッ", "hee"), ("기본(AI)", "tts"), ("피클", "pickle")):
+            for _lbl, _val in (("보이스 팩 따름", "ari"), ("기본(하윤)", "default"), ("Heeッ", "hee"), ("겨울", "winter"), ("기본(AI)", "tts"), ("피클", "pickle")):
                 tk.Radiobutton(rb_f, text=_lbl, variable=self.var_voice, value=_val,
                                bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
                                activebackground=theme.BG, activeforeground=theme.TEXT,
                                font=UF(10)).pack(anchor="w")
             txt_vc = tk.Frame(opt_vc, bg=theme.BG); txt_vc.pack(side="left", fill="both", expand=True)
             tk.Label(txt_vc, text="스펠 타이머 음성", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '보이스 팩 따름'은 위 보이스 팩(기본·아리·Heeッ)과 같은 목소리를 쓰고, "
-                                 "필요하면 기본(하윤)·Heeッ·피클(voice_pickle)·기본(AI)을 따로 지정할 수 있습니다. (저장 즉시 적용)",
+            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '보이스 팩 따름'은 위 보이스 팩(기본·아리·Heeッ·겨울)과 같은 목소리를 쓰고, "
+                                 "필요하면 기본(하윤)·Heeッ·겨울·피클(voice_pickle)·기본(AI)을 따로 지정할 수 있습니다. (저장 즉시 적용)",
                      bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
             # 🔊 [v84.17] 스펠체크 음성 볼륨(▶ = 고른 음성팩으로 '탑 점멸' 미리듣기)
             def _spell_prev(v, _self=self):
@@ -17488,7 +17541,7 @@ class ClanSettingsWindow(tk.Toplevel):
         ttk.Checkbutton(opt_bari, variable=self.var_bari, style="TCheckbutton").pack(side="right", padx=(8, 6))
         txt_bari = tk.Frame(opt_bari, bg=theme.BG); txt_bari.pack(side="left", fill="both", expand=True)
         tk.Label(txt_bari, text="🎙 인게임 브리핑을 고른 보이스 팩으로", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_bari, text="위에서 고른 보이스 팩(기본 / 아리 / Heeッ)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
+        tk.Label(txt_bari, text="위에서 고른 보이스 팩(기본 / 아리 / Heeッ / 겨울)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
         # 🔊 [v84.17] 브리핑 볼륨(▶ = 고른 보이스 팩 클립 미리듣기 · 0 = 음소거)
         _voice_vol_row(body_frame, "🔊 브리핑 볼륨", self.var_bvol,
