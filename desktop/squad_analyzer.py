@@ -370,7 +370,9 @@ def load_config():
                    "ingame_tts_briefing": True,   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
                    "ingame_brief_ari": True,   # 🎙 [v83.98] 브리핑을 아리 음성 42종으로(끄면 뉴럴 TTS)
                    "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ(브리핑+스펠 동시 적용)
-                   "spell_voice_pack": "ari"}   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
+                   "spell_voice_pack": "ari",   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
+                   "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
+                   "spell_volume": 100}        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
     # [v82.30] lol_auto_show 기본값을 설정 UI(True)와 일치시킴
     try:
         if os.path.exists(CONFIG_FILE):
@@ -2253,6 +2255,25 @@ def _acct_link_record(did, puuid, name):
 #   채팅 입력은 사람이 직접(Ctrl+V) — 게임에 키 입력을 주입하지 않으므로 자동화 아님.
 #   사장님 계정(MY_RIOT_NAME)이 아닐 땐 스레드가 아무것도 하지 않는다.
 _SPELL_OWNERS = {"맛동산장인유미"}
+
+# 🔊 [v84.17 사장님 지시 "ai브리핑,스펠체크 보이스의 볼륨을 조절할수있게 옵션에"] 음성 볼륨 0~100.
+#   MCI(mpegvideo) 'setaudio … volume to 0~1000' 으로 그 재생에만 적용 — 윈도 전체 볼륨은 건드리지 않는다.
+def _voice_vol(key, override=None):
+    """설정 볼륨(0~100 정수). 잘못된 값은 100(종전 동작)."""
+    try:
+        v = APP_CONFIG.get(key, 100) if override is None else override
+        return max(0, min(100, int(round(float(v)))))
+    except Exception:
+        return 100
+
+def _mci_set_volume(cmd, alias, pct):
+    """열린 MCI 별칭에 볼륨 적용(100=원음이면 명령 생략). 실패해도 원음으로 재생된다."""
+    try:
+        pct = max(0, min(100, int(pct)))
+        if pct < 100:
+            cmd(f"setaudio {alias} volume to {pct * 10}")
+    except Exception:
+        pass
 _SPELL_TIMERS = {}   # 표기명 -> 만료 인게임초
 # 🕒 [2026-08-18 사장님 지시] 클립보드 붙여넣기가 게임에서 막히는 환경 대비 — 화면 위 상시 오버레이.
 #   포지션별 벽시계 만료를 따로 들고, GUI 쪽 오버레이 틱이 이걸 읽어 카운트다운을 그린다.
@@ -2265,11 +2286,13 @@ _SPELL_IMG_RAW = {}   # 챔프 한글명 → png bytes (핫키 스레드가 미�
 _SPELL_IMG_TK = {}    # 챔프 한글명 → PhotoImage (GUI 스레드에서만 생성)
 _SPELL_MCI = {"alias": "", "tag": 0}   # 🔊 [v83.98] 아리 스펠 음성 mp3 재생용 MCI 별칭
 
-def _spell_mci_play(path):
-    """🔊 [v83.98/v84.05] MCI 로 mp3 재생 — 핫키 스레드를 막지 않으면서 단일 워커 스레드에서 open→play wait→close 수행."""
+def _spell_mci_play(path, vol=None):
+    """🔊 [v83.98/v84.05] MCI 로 mp3 재생 — 핫키 스레드를 막지 않으면서 단일 워커 스레드에서 open→play wait→close 수행.
+       [v84.17] vol(0~100, 없으면 설정 spell_volume) 적용."""
     try:
         if os.name != "nt":
             return False
+        _pct = _voice_vol("spell_volume", vol)
         def _worker():
             alias = None
             try:
@@ -2285,6 +2308,7 @@ def _spell_mci_play(path):
                     if cmd(f'open "{path}" alias {alias}'):
                         return
                 _SPELL_MCI["alias"] = alias
+                _mci_set_volume(cmd, alias, _pct)
                 if cmd(f"play {alias} wait"):
                     return
                 try: _voice_play_bump()
@@ -2314,11 +2338,13 @@ def _spell_mci_release(alias, wait=4.0):
     except Exception:
         pass
 
-def _spell_say(pos_kor, kind):
+def _spell_say(pos_kor, kind, vol=None):
     """🔊 [2026-08-18 사장님 지시] 비프음 대신 음성 — kind: 'noflash'(점멸 사용) / 'flashon'(쿨 회복).
        [v83.98] 기본 팩 'ari' = 아리 목소리 mp3(voice_ari/spell, 10종) → 없으면 내장 AI wav → 비프음.
        클랜원 더빙 교체용 voice/·voice_pickle·voice_dub 는 종전대로 쓸 수 있다."""
     try:
+        _vol = _voice_vol("spell_volume", vol)
+        if _vol <= 0: return                 # 🔊 [v84.17] 볼륨 0 = 음소거(비프음도 내지 않는다)
         import winsound
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
         # 🎙 팩 선택(환경 설정): 'ari'=아리 보이스(mp3), 'pickle'=피클 보이스팩, 'dub'=성우 더빙판, 'tts'=내장 AI
@@ -2345,13 +2371,56 @@ def _spell_say(pos_kor, kind):
             for p in (os.path.join(_appdir, _d, fn), resource_path(os.path.join(_d, fn))):
                 if not (p and os.path.exists(p)): continue
                 if _ext == ".mp3":
-                    if _spell_mci_play(p): return
+                    if _spell_mci_play(p, _vol): return
                     continue                       # mp3 재생 실패 → 다음 팩(wav)·비프음으로
+                if _vol < 100 and _spell_mci_play(p, _vol): return   # 🔊 [v84.17] wav 도 볼륨을 먹이려면 MCI 로
                 winsound.PlaySound(p, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
                 return
         winsound.MessageBeep(0x40)
     except Exception:
         pass
+
+def _voice_vol_row(parent, title, var, on_preview):
+    """🔊 [v84.17] 설정창 볼륨 한 줄 — [제목] [━━●━━] [75%] [▶]. 글은 최소, 슬라이더가 뜻을 전한다."""
+    row = tk.Frame(parent, bg=theme.BG); row.pack(fill="x", pady=(2, 8))
+    tk.Label(row, text=title, bg=theme.BG, fg=theme.TEXT, font=UF(11, "bold"), width=14, anchor="w").pack(side="left")
+    pct = tk.Label(row, text=f"{int(var.get())}%", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), width=5, anchor="e")
+    def _show(_v=None):
+        try:
+            n = int(round(float(var.get())))
+            pct.config(text=("🔇" if n <= 0 else f"{n}%"))
+        except Exception: pass
+    btn = tk.Button(row, text="▶", command=lambda: on_preview(int(round(float(var.get())))),
+                    bg=theme.BG_RAISED, fg=theme.TEXT, activebackground=theme.ACCENT, activeforeground=theme.TEXT,
+                    relief="flat", bd=0, font=UF(10), width=3, cursor="hand2")
+    btn.pack(side="right", padx=(6, 6))
+    pct.pack(side="right")
+    sc = tk.Scale(row, from_=0, to=100, orient="horizontal", resolution=5, variable=var, showvalue=False,
+                  command=_show, bg=theme.BG, fg=theme.TEXT, troughcolor=theme.BG_RAISED,
+                  activebackground=theme.ACCENT, highlightthickness=0, bd=0, sliderlength=18, length=220)
+    sc.pack(side="right", fill="x", expand=True, padx=(8, 4))
+    _show()
+    return sc
+
+def _brief_preview(vol, pack=None):
+    """🔊 [v84.17] 설정창 ▶ — 고른 보이스 팩(pack, 저장 전 라디오 값)의 브리핑 첫 클립을 그 볼륨으로(없으면 뉴럴 TTS 한 줄)."""
+    p = ""
+    _old = APP_CONFIG.get("voice_pack", "default")
+    try:
+        if pack: APP_CONFIG["voice_pack"] = pack
+        for n in sorted(_brief_clips().keys()):
+            p = _brief_clip_file(n)
+            if p: break
+    except Exception: p = ""
+    finally:
+        APP_CONFIG["voice_pack"] = _old
+    def _run():
+        try:
+            if p: _brief_mci_play(p, vol)
+            elif vol > 0: _speak_neural_tts("인게임 브리핑 볼륨 확인")
+        except Exception as e:
+            print(f"[brief] 미리듣기 실패(무시): {type(e).__name__} {e}", flush=True)
+    threading.Thread(target=_run, daemon=True).start()
 
 def _spell_prefetch_img(kor):
     """챔프 초상화 bytes 를 백그라운드에서 받아둔다(핫키 스레드) — PhotoImage 는 GUI 틱이 만든다."""
@@ -12049,8 +12118,11 @@ def _brief_ai_comment(ctx):
         print(f"[brief] AI 코멘트 생략({type(e).__name__}) — 규칙 기반 방향성으로 대체", flush=True)
         return ""
 
-def _brief_mci_play(path):
-    """Windows 내장 MCI 로 mp3 직접 재생(ffmpeg 불필요). 재생이 끝날 때까지 이 스레드에서 기다린다."""
+def _brief_mci_play(path, vol=None):
+    """Windows 내장 MCI 로 mp3 직접 재생(ffmpeg 불필요). 재생이 끝날 때까지 이 스레드에서 기다린다.
+       [v84.17] vol(0~100, 없으면 설정 brief_volume) 적용 · 0 이면 재생하지 않고 '재생한 셈'(True)."""
+    _pct = _voice_vol("brief_volume", vol)
+    if _pct <= 0: return True
     try:
         winmm = ctypes.windll.winmm
         winmm.mciSendStringW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p]
@@ -12067,6 +12139,7 @@ def _brief_mci_play(path):
             print(f"[brief] MCI open 실패(code {err}) — 음성 생략", flush=True)
             return False
         try:
+            _mci_set_volume(cmd, alias, _pct)
             cmd(f"play {alias} wait")
         finally:
             cmd(f"close {alias}")
@@ -12260,6 +12333,7 @@ def _ingame_briefing_tick(game_id=None, blue=None, red=None, game_seq=0, phase="
        반환값은 로그·테스트용: off/설정꺼짐 · none/키없음 · done/이미함 · busy/진행중 · throttled/방금시도 · started."""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
+        if _voice_vol("brief_volume") <= 0: return "off"   # 🔊 [v84.17] 볼륨 0 = 꺼짐과 같다
         key = _brief_game_key(game_id, blue, red, game_seq)
         if not key: return "none"
         with _BRIEF_GUARD:
@@ -17127,6 +17201,8 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_lb = tk.BooleanVar(value=APP_CONFIG.get("lobby_balance", True))   # ⚖️ [P-12] 대기실 전력차 한 줄
         self.var_itt = tk.BooleanVar(value=APP_CONFIG.get("ingame_tts_briefing", True))   # 🎙 인게임 AI 브리핑
         self.var_bari = tk.BooleanVar(value=APP_CONFIG.get("ingame_brief_ari", True))   # 🎙 [v83.98] 브리핑을 아리 목소리로
+        self.var_bvol = tk.IntVar(value=_voice_vol("brief_volume"))   # 🔊 [v84.17] 브리핑 볼륨
+        self.var_svol = tk.IntVar(value=_voice_vol("spell_volume"))   # 🔊 [v84.17] 스펠체크 볼륨
         self.var_lf = tk.BooleanVar(value=APP_CONFIG.get("lobby_fun", True))   # 🎲 [2026-10-19] 안내 뒤에 클랜 정보 한 줄 랜덤
         self.var_li = tk.BooleanVar(value=APP_CONFIG.get("lobby_intro", True))   # 💬 [2026-10-17 사장님 지시] 로비 채팅 안내 멘트(스쿼드해체분석기 사용중) 켜기/끄기
         
@@ -17215,6 +17291,15 @@ class ClanSettingsWindow(tk.Toplevel):
             tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '보이스 팩 따름'은 위 보이스 팩(기본·아리·Heeッ)과 같은 목소리를 쓰고, "
                                  "필요하면 기본(하윤)·Heeッ·피클(voice_pickle)·기본(AI)을 따로 지정할 수 있습니다. (저장 즉시 적용)",
                      bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
+            # 🔊 [v84.17] 스펠체크 음성 볼륨(▶ = 고른 음성팩으로 '탑 점멸' 미리듣기)
+            def _spell_prev(v, _self=self):
+                _old = APP_CONFIG.get("spell_voice_pack", "ari")
+                try:
+                    APP_CONFIG["spell_voice_pack"] = _self.var_voice.get() or _old
+                    _spell_say("탑", "noflash", v)
+                finally:
+                    APP_CONFIG["spell_voice_pack"] = _old
+            _voice_vol_row(body_frame, "🔊 스펠체크 볼륨", self.var_svol, _spell_prev)
 
         # 🎯 [v82.37] 대기실 모스트 표시 기본값 — 켜면 '현재포지션', 끄면 '전체라인'으로 시작
         opt_pv = tk.Frame(body_frame, bg=theme.BG); opt_pv.pack(fill="x", pady=10)
@@ -17265,6 +17350,9 @@ class ClanSettingsWindow(tk.Toplevel):
         tk.Label(txt_bari, text="🎙 인게임 브리핑을 고른 보이스 팩으로", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
         tk.Label(txt_bari, text="위에서 고른 보이스 팩(기본 / 아리 / Heeッ)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
+        # 🔊 [v84.17] 브리핑 볼륨(▶ = 고른 보이스 팩 클립 미리듣기 · 0 = 음소거)
+        _voice_vol_row(body_frame, "🔊 브리핑 볼륨", self.var_bvol,
+                       lambda v, _self=self: _brief_preview(v, _self.var_pack.get()))
 
         # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
         opt_f4 = tk.Frame(body_frame, bg=theme.BG); opt_f4.pack(fill="x", pady=10)
@@ -17341,6 +17429,10 @@ class ClanSettingsWindow(tk.Toplevel):
         try: APP_CONFIG["voice_pack"] = self.var_pack.get() or "default"      # 🎙 [v84.03] 보이스 팩(브리핑+스펠)
         except Exception: pass
         try: APP_CONFIG["spell_voice_pack"] = self.var_voice.get() or "ari"   # 🔊 스펠 음성팩(저장 즉시 적용)
+        except Exception: pass
+        try:   # 🔊 [v84.17] 음성 볼륨(재생할 때마다 읽으므로 저장 즉시 적용)
+            APP_CONFIG["brief_volume"] = _voice_vol("", self.var_bvol.get())
+            APP_CONFIG["spell_volume"] = _voice_vol("", self.var_svol.get())
         except Exception: pass
         save_config(APP_CONFIG)
         try:

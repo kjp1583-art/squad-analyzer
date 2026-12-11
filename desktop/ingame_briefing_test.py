@@ -66,7 +66,7 @@ BRIEF_FUNCS = (
     "_brief_clip_file", "_brief_clips", "_voice_pack_key", "_voice_pack_label", "_brief_role_kor", "_brief_direction_clip", "_build_brief_clip_plan",
     "_brief_play_clip_plan",
     "_brief_game_key", "_brief_claim", "_ingame_briefing_tick", "_ingame_briefing_worker",
-    "_brief_champ_by_id", "_brief_pseudo_live",
+    "_brief_champ_by_id", "_brief_pseudo_live", "_voice_vol", "_mci_set_volume",
 )   # _brief_champ_kor·_speak_neural_tts 는 가짜로 바꿔 끼운다(load_one 으로 따로 뺀다)
 
 
@@ -1107,30 +1107,85 @@ class SpellMciTest(unittest.TestCase):
         winmm = FakeWinmm(**kw)
         ns = {"ctypes": types.SimpleNamespace(windll=types.SimpleNamespace(winmm=winmm),
                                              c_wchar_p=object, c_uint=int, c_void_p=object),
-              "_SPELL_MCI": {"alias": "", "tag": 0},
+              "_SPELL_MCI": {"alias": "", "tag": 0}, "os": types.SimpleNamespace(name="nt"),
+              "APP_CONFIG": {}, "_voice_play_bump": lambda *a: None,
               "threading": FakeThreading(), "time": time, "print": lambda *a, **k: None}
-        nodes = [_DEFS["_spell_mci_play"], _DEFS["_spell_mci_release"]]   # 재생 + 정리 스레드 둘 다
+        nodes = [_DEFS["_spell_mci_play"], _DEFS["_spell_mci_release"], _DEFS["_voice_vol"], _DEFS["_mci_set_volume"]]   # 재생 + 정리 스레드 둘 다
         exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), SRC, "exec"), ns)
         return ns, winmm
 
-    def test_plays_and_closes_previous(self):
-        ns, winmm = self._load()
-        self.assertTrue(ns["_spell_mci_play"]("C:/a.mp3"))
-        self.assertEqual(ns["_SPELL_MCI"]["alias"], "sv1")
-        self.assertIn('open "C:/a.mp3" type mpegvideo alias sv1', winmm.calls)
-        self.assertIn("play sv1", winmm.calls)
-        self.assertTrue(ns["_spell_mci_play"]("C:/b.mp3"))
-        self.assertIn("close sv1", winmm.calls, "두 번째 재생 전에 이전 음성을 끊는다")
+    def _run(self, ns, path):
+        """[v84.05] 재생은 워커 스레드 — 띄운 스레드를 여기서 직접 돌린다."""
+        th = ns["threading"]
+        n0 = len(th.started)
+        ok = ns["_spell_mci_play"](path)
+        for t in th.started[n0:]:
+            t.target(*t.args)
+        return ok
 
-    def test_open_failure_returns_false(self):
-        ns, _ = self._load(fail_open=True)
-        self.assertFalse(ns["_spell_mci_play"]("C:/a.mp3"))
+    def test_plays_and_closes(self):
+        ns, winmm = self._load()
+        self.assertTrue(self._run(ns, "C:/a.mp3"))
+        self.assertIn('open "C:/a.mp3" type mpegvideo alias sv1', winmm.calls)
+        self.assertIn("play sv1 wait", winmm.calls)
+        self.assertIn("close sv1", winmm.calls, "다 읽으면 별칭을 닫는다")
+        self.assertEqual(ns["_SPELL_MCI"]["alias"], "")
+        self.assertFalse([c for c in winmm.calls if c.startswith("setaudio")], "100% 면 볼륨 명령 생략")
+
+    def test_open_failure_never_plays(self):
+        ns, winmm = self._load(fail_open=True)
+        self._run(ns, "C:/a.mp3")
+        self.assertFalse([c for c in winmm.calls if c.startswith("play")])
         self.assertEqual(ns["_SPELL_MCI"]["alias"], "")
 
     def test_play_failure_closes_alias(self):
         ns, winmm = self._load(fail_play=True)
-        self.assertFalse(ns["_spell_mci_play"]("C:/a.mp3"))
+        self._run(ns, "C:/a.mp3")
         self.assertIn("close sv1", winmm.calls)
+
+    def test_spell_volume_applied_before_play(self):
+        ns, winmm = self._load()
+        ns["APP_CONFIG"]["spell_volume"] = 30
+        self._run(ns, "C:/a.mp3")
+        self.assertIn("setaudio sv1 volume to 300", winmm.calls)
+        self.assertLess(winmm.calls.index("setaudio sv1 volume to 300"), winmm.calls.index("play sv1 wait"))
+
+class BriefVolumeTest(unittest.TestCase):
+    """[v84.17] 브리핑 볼륨 — MCI setaudio 로 그 재생에만 적용, 100 은 명령 생략, 0 은 열지도 않음."""
+
+    def _load(self, cfg):
+        import threading as _th
+        winmm = FakeWinmm()
+        ns = {"ctypes": types.SimpleNamespace(windll=types.SimpleNamespace(winmm=winmm),
+                                             c_wchar_p=object, c_uint=int, c_void_p=object),
+              "os": os, "_BRIEF_GUARD": _th.RLock(), "_BRIEF_TAG": [0], "APP_CONFIG": cfg,
+              "_voice_play_bump": lambda *a: None, "print": lambda *a, **k: None}
+        nodes = [_DEFS[n] for n in ("_brief_mci_play", "_voice_vol", "_mci_set_volume", "_ingame_briefing_tick")]
+        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), SRC, "exec"), ns)
+        return ns, winmm
+
+    def test_half_volume_sets_audio(self):
+        ns, w = self._load({"brief_volume": 50})
+        self.assertTrue(ns["_brief_mci_play"]("C:/a.mp3"))
+        sa = [c for c in w.calls if c.startswith("setaudio")]
+        self.assertEqual(len(sa), 1); self.assertTrue(sa[0].endswith("volume to 500"))
+        self.assertLess(w.calls.index(sa[0]), [i for i, c in enumerate(w.calls) if c.startswith("play")][0])
+
+    def test_full_volume_no_setaudio(self):
+        ns, w = self._load({})
+        self.assertTrue(ns["_brief_mci_play"]("C:/a.mp3"))
+        self.assertFalse([c for c in w.calls if c.startswith("setaudio")])
+
+    def test_override(self):
+        ns, w = self._load({"brief_volume": 50})
+        ns["_brief_mci_play"]("C:/a.mp3", 20)
+        self.assertTrue([c for c in w.calls if c.endswith("volume to 200")])
+
+    def test_mute_skips(self):
+        ns, w = self._load({"brief_volume": 0})
+        self.assertTrue(ns["_brief_mci_play"]("C:/a.mp3"), "0 = 재생한 셈(TTS 로 넘어가지 않게)")
+        self.assertEqual(w.calls, [])
+        self.assertEqual(ns["_ingame_briefing_tick"](1, [], [], 1), "off", "0 이면 브리핑 자체를 띄우지 않는다")
 
 
 if __name__ == "__main__":

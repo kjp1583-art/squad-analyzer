@@ -23,8 +23,8 @@ with open(SRC, encoding="utf-8") as _f:
 
 def load_spell_say():
     """_spell_say 함수 하나만 떼어 가짜 환경에서 돌릴 수 있게 만든다."""
-    body = [n for n in TREE.body if isinstance(n, ast.FunctionDef) and n.name == "_spell_say"]
-    assert body, "_spell_say 를 찾지 못했습니다"
+    body = [n for n in TREE.body if isinstance(n, ast.FunctionDef) and n.name in ("_spell_say", "_voice_vol")]
+    assert len(body) == 2, "_spell_say / _voice_vol 을 찾지 못했습니다"
     return body
 
 
@@ -56,8 +56,10 @@ class PackTest(unittest.TestCase):
         self.config = {}
         self.mci = []          # mp3 로 재생을 시도한 경로
         self.mci_ok = True
-        def _fake_mci(path):
+        self.mci_vol = []      # [v84.17] 재생에 넘긴 볼륨
+        def _fake_mci(path, vol=None):
             self.mci.append(path)
+            self.mci_vol.append(vol)
             return self.mci_ok
         self.ns = {
             "os": os,
@@ -239,6 +241,46 @@ class PackTest(unittest.TestCase):
         self.assertEqual([f[:2] for f in mp3], [f"{i:02d}" for i in range(1, 43)], "01~42 번호가 빠짐없이")
         for f in mp3:
             self.assertGreater(os.path.getsize(os.path.join(d, f)), 5000, f"{f} 가 비어 있습니다")
+
+
+class VolumeTest(PackTest):
+    """[v84.17] 스펠체크 볼륨 — 0=무음(비프도 없음) · mp3 는 볼륨을 넘김 · 100 미만 wav 는 MCI 로 · 잘못된 값은 100."""
+    def test_mute_plays_nothing(self):
+        self.config["spell_volume"] = 0
+        self.put("voice_ari/spell", MP3); self.put("voice")
+        self.say("탑", "noflash")
+        self.assertEqual((self.mci, self.ws.played, self.ws.beeps), ([], [], []))
+
+    def test_mp3_gets_volume(self):
+        self.config["spell_volume"] = 40
+        self.put("voice_ari/spell", MP3)
+        self.say("탑", "noflash")
+        self.assertEqual(self.mci_vol, [40])
+
+    def test_override_beats_config(self):
+        self.config["spell_volume"] = 40
+        self.put("voice_ari/spell", MP3)
+        self.say("탑", "noflash", 70)
+        self.assertEqual(self.mci_vol, [70])
+
+    def test_quiet_wav_goes_through_mci(self):
+        self.config["spell_volume"] = 30
+        self.put("voice")
+        self.say("탑", "noflash")
+        self.assertEqual(self.ws.played, [], "볼륨<100 wav 는 winsound(볼륨 불가) 대신 MCI")
+        self.assertTrue(self.mci and self.mci[0].endswith(os.path.join("voice", WAV)))
+
+    def test_full_wav_keeps_winsound(self):
+        self.config["spell_volume"] = 100
+        self.put("voice")
+        self.say("탑", "noflash")
+        self.assertEqual(self.last(), "voice/" + WAV)
+
+    def test_bad_value_is_full(self):
+        vv = self.ns["_voice_vol"]
+        for raw, want in (("abc", 100), (None, 100), (-5, 0), (250, 100), ("55", 55), (42.6, 43)):
+            self.config["spell_volume"] = raw
+            self.assertEqual(vv("spell_volume"), want, raw)
 
 
 if __name__ == "__main__":
