@@ -1217,6 +1217,167 @@ def test_runner_on_done():
     check("팀뽑 종료(done) → on_done 한 번", len(got) == 1 and got[0]["blue"] == ["a"], got)
 
 
+# ─────────────────────── 늦는 인원 더미 (2026-12-11 사장님 지시) ───────────────────────
+def test_dummy_late_player():
+    """1명이 늦게 접속 — 9명 + 닉네임 직접 입력한 더미 1명으로 미리 팀뽑. 들어오면 자동으로 맞춘다."""
+    known = ["맛동산장인유미", "김철수", "이영희", "박민수", "강보람"]
+    r = ld.match_dummy("  강 보람#KR1 ", known)
+    check("더미 닉: 공백·태그 무시 정확 일치 → 클랜 표기", r["status"] == "exact" and r["name"] == "강보람", r)
+    r = ld.match_dummy("맛동산", known)
+    check("더미 닉: 앞부분이 한 명과만 겹치면 그 사람으로", r["status"] == "partial" and r["name"] == "맛동산장인유미", r)
+    r = ld.match_dummy("맛장유", known)
+    check("더미 닉: 글자순서 줄임말은 확정하지 않고 후보로만", r["status"] == "none" and r["name"] == "맛장유"
+          and r["cands"] == ["맛동산장인유미"], r)
+    r = ld.match_dummy("홍길동", known)
+    check("더미 닉: 기록 없으면 입력 그대로 · status none", r == {"name": "홍길동", "status": "none", "cands": []}, r)
+    r = ld.match_dummy("김", ["김철수", "김영희"])
+    check("더미 닉: 여러 명 걸리면 ambiguous · 입력 그대로", r["status"] == "ambiguous" and r["name"] == "김", r)
+    check("더미 닉: 빈 입력", ld.match_dummy("  ", known)["status"] == "empty")
+
+    check("9명 + 더미 1명 = 10명 → 시작 가능", ld.selection_ready(10, 10) and not ld.selection_ready(10, 9))
+    check("9명뿐일 때 안내에 '닉네임을 넣어' 채울 수 있다는 말", "닉네임" in ld.selection_hint(9, 9)
+          and ld.selection_ready(9, 9), ld.selection_hint(9, 9))
+
+    # ── 엔진: 9명 + 더미(강보람=TEN[9]) ──
+    eng = ld.DraftEngine(TEN, now=Clock(), dummies=["강보람"])
+    play_to_draft(eng)
+    check("더미 시작 안내가 로비에 한 줄", any("늦는 인원" in x and "강보람" in x for x in eng.sent), eng.sent[:3])
+    check("더미는 지목 후보 번호표에 들어간다", (8, "강보람") in eng.roster, eng.roster)
+    check("남은인원 칸에만 (늦음) 표시", "8. 강보람(늦음)" in eng.sent[-1], eng.sent[-1])
+    eng.feed(TEN[1], "8")                             # 선 팀장이 더미를 첫 지목
+    check("더미도 지목된다", "강보람" in eng.teams["블루"], eng.teams)
+    # 늦은 사람이 다른 닉(새닉)으로 들어와 자리를 바꾼다
+    ok = eng.replace_name("강보람", "강보람부계")
+    check("다른 닉으로 들어오면 더미 자리를 그 사람으로 바꾼다",
+          ok and "강보람부계" in eng.teams["블루"] and "강보람" not in eng.teams["블루"] and not eng.dummies, eng.teams)
+    check("바뀐 사람은 채팅도 인식된다", eng._resolve("강보람부계") == "강보람부계")
+    check("이미 명단에 있는 이름으로는 안 바꾼다", not eng.replace_name("강보람부계", TEN[0]))
+    for who, body in ((TEN[2], "1 2"), (TEN[1], "3 4"), (TEN[2], "5 6")):
+        eng.feed(who, body)
+    res = eng.result()
+    check("최종 판(#내전기록)에 실제 이름 · (늦음) 표시 없음",
+          eng.phase == "done" and "강보람부계" in res["blue"] and "(늦음)" not in res["board"], res)
+
+    # ── 엔진: 같은 닉이 들어오면 표시만 뗀다 ──
+    e2 = ld.DraftEngine(TEN, now=Clock(), dummies=["강보람"])
+    check("같은 닉 입장 → arrive", e2.arrive("강 보람") and not e2.dummies and "강보람" in e2.names)
+    check("더미 아닌 사람은 arrive 아님", not e2.arrive(TEN[0]))
+
+    # ── 러너: 로비 명단을 읽어 맞추기 ──
+    class _LobbyC:
+        def __init__(self, ps):
+            self.ps = list(ps)
+        def players(self):
+            return [{"name": n} for n in self.ps]
+    nine = TEN[:9]
+    c = _LobbyC(nine + ["관전안한사람"])               # 시작할 때 이미 있던(호스트가 뺀) 사람
+    r = ld.DraftRunner(client=c, names=nine + ["강보람"], dummies=["강보람"], interval=0.01)
+    r.engine = ld.DraftEngine(nine + ["강보람"], now=Clock(), dummies=["강보람"])
+    r._arrival_snapshot()
+    check("시작 때 있던 사람은 더미로 바꾸지 않는다",
+          r.check_arrivals(force=True) == 0 and r.pending_dummies() == ["강보람"], r.pending_dummies())
+    c.ps.append("늦게온사람")
+    check("새로 들어온 1명 + 남은 더미 1명 → 자동 교체",
+          r.check_arrivals(force=True) == 1 and "늦게온사람" in r.engine.names and not r.pending_dummies(),
+          (r.engine.names, r.pending_dummies()))
+    check("상태에 남은 더미가 비어 있다", r.status()["dummies"] == [])
+
+    c2 = _LobbyC(TEN[:8])
+    r2 = ld.DraftRunner(client=c2, names=TEN[:8] + ["a1", "b2"], dummies=["a1", "b2"], interval=0.01)
+    r2.engine = ld.DraftEngine(TEN[:8] + ["a1", "b2"], now=Clock(), dummies=["a1", "b2"])
+    r2._arrival_snapshot()
+    c2.ps += ["모르는사람"]
+    r2.check_arrivals(force=True)
+    check("더미 2명 남았는데 모르는 새 사람 → 누군지 몰라 그대로 둔다",
+          r2.pending_dummies() == ["a1", "b2"] and "모르는사람" not in r2.engine.names,
+          (r2.pending_dummies(), r2.engine.names))
+    c2.ps += ["B2"]
+    r2.check_arrivals(force=True)
+    check("같은 닉(B2)은 더미 수와 상관없이 맞춘다", r2.pending_dummies() == ["a1"], r2.pending_dummies())
+    c2.ps += ["또다른사람"]
+    r2.check_arrivals(force=True)
+    check("더미가 1명만 남은 뒤 새로 들어온 사람 → 그 자리로", r2.pending_dummies() == []
+          and "또다른사람" in r2.engine.names and "모르는사람" not in r2.engine.names, r2.engine.names)
+
+    class _Bad:
+        def players(self):
+            raise OSError("lcu down")
+    r3 = ld.DraftRunner(client=_Bad(), names=TEN, dummies=["강보람"], interval=0.01)
+    r3.engine = ld.DraftEngine(TEN, now=Clock(), dummies=["강보람"])
+    check("로비 명단을 못 읽어도 진행에 영향 없음", r3.check_arrivals(force=True) == 0 and r3.pending_dummies() == ["강보람"])
+
+    # ── 러너: 팀뽑이 끝났는데 더미가 아직 → 들어올 때까지 기다렸다 #내전기록 ──
+    got = []
+    c4 = _LobbyC(nine)
+    r4 = ld.DraftRunner(client=c4, names=nine + ["강보람"], dummies=["강보람"], interval=0.01, on_done=got.append)
+    e4 = ld.DraftEngine(nine + ["강보람"], now=Clock(), dummies=["강보람"])
+    r4.engine = e4
+    r4._arrival_snapshot()
+    play_to_draft(e4)
+    for who, body in ((TEN[1], "1"), (TEN[2], "2 3"), (TEN[1], "4 5"), (TEN[2], "6 7")):
+        e4.feed(who, body)
+    check("더미 포함 팀뽑 종료(5:5)", e4.phase == "done" and len(e4.teams["블루"]) == 5 and len(e4.teams["레드"]) == 5,
+          e4.teams)
+    r4.ARRIVAL_EVERY = 0.0
+    import threading as _th
+    t = _th.Thread(target=r4._wait_dummies_after_done, daemon=True)
+    t.start()
+    time.sleep(0.05)
+    check("기다리는 동안은 아직 보내지 않는다", t.is_alive() and got == [])
+    c4.ps.append("진짜닉")
+    t.join(2.0)
+    check("들어오면 기다림이 끝나고 이름이 바뀐다", not t.is_alive() and "진짜닉" in e4.names, e4.names)
+    check("바뀐 최종 명단을 로비에 다시 한 장", e4.sent[-1].startswith(e4.board_head()) and "진짜닉" in e4.sent[-1],
+          e4.sent[-1])
+    r5 = ld.DraftRunner(client=_LobbyC([]), names=TEN, dummies=["강보람"], interval=0.01, on_done=got.append)
+    r5.engine = ld.DraftEngine(TEN, now=Clock(), dummies=["강보람"])
+    r5.engine.phase = "done"
+    r5.abort("x")
+    check("끝난 판을 기다리다 중단하면 #내전기록 발송 안 함", r5._done_skip)
+
+    # ── 스레드 끝까지: 9명 로비 + 더미 → 지목 중에 늦은 사람이 다른 닉으로 입장 → on_done 에 실제 이름 ──
+    parts = {f"id{i + 1}": n for i, n in enumerate(nine)}
+
+    class LobbyEcho(EchoLcu):
+        def __init__(self):
+            EchoLcu.__init__(self, nine[0], "id1", parts, echo=True)
+            self.ps = list(nine)
+
+        def players(self):
+            return [{"name": n} for n in self.ps]
+
+    def wait_for(fn, n=500):
+        for _ in range(n):
+            if fn():
+                return True
+            time.sleep(0.01)
+        return False
+
+    done = []
+    c6 = LobbyEcho()
+    r6 = ld.DraftRunner(client=c6, names=nine + ["강보람"], dummies=["강보람"], interval=0.01, on_done=done.append)
+    r6.ARRIVAL_EVERY = 0.0
+    r6.start()
+    check("스레드: 가위바위보까지", wait_for(lambda: r6.engine is not None and r6.engine.phase == "rps"), r6.status())
+    c6.say("id2", "바위")
+    c6.say("id3", "가위")
+    wait_for(lambda: r6.engine.phase == "side")
+    c6.say("id2", "선")
+    wait_for(lambda: r6.engine.phase == "color")
+    c6.say("id2", "블루")
+    check("스레드: 지목 단계 · 더미 번호 있음", wait_for(lambda: r6.engine.phase == "draft")
+          and any(nm == "강보람" for _n, nm in r6.engine.roster), r6.engine.roster)
+    c6.ps.append("보람이본계")
+    check("스레드: 진행 중 입장 → 자동 교체", wait_for(lambda: "보람이본계" in r6.engine.names), r6.status())
+    parts["id10"] = "보람이본계"
+    for who, body in (("id2", "1"), ("id3", "2 3"), ("id2", "4 5"), ("id3", "6 7")):
+        c6.say(who, body)
+        time.sleep(0.05)
+    check("스레드: 종료 → on_done 한 번 · 실제 이름으로",
+          wait_for(lambda: len(done) == 1) and "보람이본계" in (done[0]["blue"] + done[0]["red"])
+          and "강보람" not in (done[0]["blue"] + done[0]["red"]), done)
+
+
 def main():
     test_parsing()
     test_engine_basics()
@@ -1248,6 +1409,7 @@ def main():
     test_digit_run_and_result()
     test_runner_on_done()
     test_game_mode()
+    test_dummy_late_player()
     test_compile()
     print()
     if FAILS:

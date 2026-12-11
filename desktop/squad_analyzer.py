@@ -10071,7 +10071,7 @@ def _draft_phase_text(phase):
     return _DRAFT_PHASE_TEXT.get(str(phase), str(phase))
 
 
-def _start_lobby_draft(root):
+def _start_lobby_draft(root, dummies=None):
     """'내전진행' 버튼 — 이미 돌고 있으면 상태 창만, 아니면 로비를 읽어 바로/관전자 선택 창으로 시작."""
     try:
         import lobby_draft as ld
@@ -10096,15 +10096,16 @@ def _start_lobby_draft(root):
         if len(cand) == ld.TARGET_PLAYERS:
             _lobby_draft_launch(root, cand)       # 관전 슬롯을 뺀 이미 10명 → 선택 창 없이 바로
             return
-        _lobby_draft_pick(root, rows)             # 11~12명 · 관전 슬롯 표시가 있으면 호스트가 고른다
+        _lobby_draft_pick(root, rows, dummies=dummies)   # 11~12명 · 관전 슬롯 표시 · 10명 미만(늦는 사람 더미 추가)이면 호스트가 고른다
     threading.Thread(target=_work, daemon=True).start()
 
 
-def _lobby_draft_launch(root, names):
-    """확정된 참가자로 엔진을 돌린다 — 페이즈별 추천 데이터는 스레드 안에서 만든다."""
+def _lobby_draft_launch(root, names, dummies=None):
+    """확정된 참가자로 엔진을 돌린다 — 페이즈별 추천 데이터는 스레드 안에서 만든다. dummies = 늦는 인원(수동 입력)."""
     try:
         import lobby_draft as ld
-        runner = ld.start_runner(names=names, stats_factory=_draft_stats, on_done=_draft_record_send)
+        runner = ld.start_runner(names=names, stats_factory=_draft_stats, on_done=_draft_record_send,
+                                 dummies=dummies or None)
     except Exception as e:
         messagebox.showerror("내전진행", f"시작하지 못했습니다.\n({e})")
         return
@@ -10184,8 +10185,44 @@ def _draft_stats(names):
     return out
 
 
-def _lobby_draft_pick(root, rows):
-    """관전자 선택 창 — 체크된 사람이 참가자. 참가 10명이 맞아야 [시작]이 켜진다."""
+def _draft_known_names():
+    """늦는 인원 닉 맞추기용 클랜원 이름 — 내부티어 명단 + 클랜 인덱스(내전 기록)."""
+    out = []
+    try:
+        for _ns in TIER_DATA.values(): out.extend(_ns)
+        out.extend(TIER_NICK.keys())
+    except Exception: pass
+    try:
+        for e in ((_clan_index() or {}).get("by_pu") or {}).values():
+            if e.get("name"): out.append(str(e["name"]))
+    except Exception: pass
+    return out
+
+
+def _draft_dummy_info(name, res):
+    """더미 줄 오른쪽 안내 — 클랜 기록이 있으면 티어·판수, 없으면 그 사실."""
+    st = {}
+    try: st = (_draft_stats([name]) or {}).get(name) or {}
+    except Exception: st = {}
+    bits = []
+    if res.get("status") == "partial":
+        bits.append(f"'{res.get('typed', '')}' → {name}")
+    if st:
+        if st.get("tier"): bits.append("티어 " + str(st["tier"]))
+        if st.get("games"): bits.append(f"내전 {int(st['games'])}판")
+        if st.get("pos"): bits.append(str(st["pos"]))
+        return "늦음 · " + " · ".join(bits or ["클랜 기록 있음"]), True
+    if res.get("cands"):
+        bits.append("비슷한 클랜원: " + ", ".join(res["cands"][:3]))
+    return "늦음 · 클랜 기록 없음" + (f" ({' · '.join(bits)})" if bits else ""), False
+
+
+def _lobby_draft_pick(root, rows, dummies=None):
+    """관전자 선택 창 — 체크된 사람이 참가자. 참가 10명이 맞아야 [시작]이 켜진다.
+
+    ➕ [2026-12-11 사장님 지시] 10명이 안 될 때(1명이 늦게 접속) 닉네임을 직접 넣어 더미 인원을 채우고 미리 팀뽑을 한다.
+       더미는 지목 후보로만 나오고(채팅을 못 치니 팀장 불가), 그 사람이 방에 들어오면 러너가 자동으로 맞춘다.
+    """
     try:
         import lobby_draft as ld
     except Exception as e:
@@ -10216,7 +10253,24 @@ def _lobby_draft_pick(root, rows):
         if r.get("spectator"):
             tk.Label(line, text="관전 슬롯", bg=theme.BG_CARD, fg=theme.TEXT_MUT,
                      font=UF(8)).pack(side="right", padx=4)
-    hint = tk.Label(win, text="", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9))
+    # ── ➕ 늦는 인원(더미) ──
+    dbox = tk.Frame(win, bg=theme.BG_CARD, highlightthickness=1, highlightbackground=theme.LINE)
+    dummies_l = []           # [(이름, 줄 Frame)]
+    known = {"v": None}
+    add = tk.Frame(win, bg=theme.BG)
+    add.pack(padx=18, pady=(10, 0), fill="x")
+    tk.Label(add, text="➕ 늦는 사람", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9)).pack(side="left")
+    ent_var = tk.StringVar()
+    ent = tk.Entry(add, textvariable=ent_var, bg=theme.BG_INPUT, fg=theme.TEXT, insertbackground=theme.TEXT,
+                   font=UF(10), width=18, **theme.hairline())
+    ent.pack(side="left", padx=6, fill="x", expand=True)
+    btn_add = theme.make_button(add, "추가", "neutral", command=lambda: _add())
+    btn_add.pack(side="left")
+    ent.bind("<Return>", lambda _e: _add())
+    add_msg = tk.Label(win, text="닉네임을 넣으면 그 사람 자리를 미리 채워 팀뽑을 해요. 방에 들어오면 자동으로 맞춰요.",
+                       bg=theme.BG, fg=theme.TEXT_MUT, font=UF(8), wraplength=380, justify="left")
+    add_msg.pack(padx=20, pady=(3, 0), anchor="w")
+    hint = tk.Label(win, text="", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9), wraplength=380, justify="left")
     hint.pack(padx=20, pady=(10, 2))
     bar = tk.Frame(win, bg=theme.BG)
     bar.pack(pady=(2, 14))
@@ -10224,25 +10278,77 @@ def _lobby_draft_pick(root, rows):
     btn_start.pack(side="left", padx=4)
 
     def _sel():
-        return [r["name"] for r, v in rows_v if v.get()]
+        return [r["name"] for r, v in rows_v if v.get()] + [n for n, _f in dummies_l]
+
+    def _total():
+        return len(rows) + len(dummies_l)
+
+    def _add(prefill=None):
+        typed = str(prefill if prefill is not None else ent_var.get()).strip()
+        if not typed:
+            return
+        if known["v"] is None:
+            known["v"] = _draft_known_names()
+        res = ld.match_dummy(typed, known["v"])
+        res["typed"] = typed
+        name = res.get("name") or ""
+        if not name:
+            return
+        k = ld.name_key(name)
+        if any(ld.name_key(r["name"]) == k for r in rows):
+            add_msg.config(text=f"{name} 님은 이미 방에 있어요 — 위 목록에서 체크하면 돼요", fg=theme.LOSE)
+            return
+        if any(ld.name_key(n) == k for n, _f in dummies_l):
+            add_msg.config(text=f"{name} 님은 이미 추가했어요", fg=theme.LOSE)
+            return
+        info, has = _draft_dummy_info(name, res)
+        if not dummies_l:
+            dbox.pack(padx=18, pady=(8, 0), fill="x", before=add)
+        line = tk.Frame(dbox, bg=theme.BG_CARD)
+        line.pack(fill="x", padx=10, pady=2)
+        tk.Label(line, text="⏳ " + name, bg=theme.BG_CARD, fg=theme.TEXT, font=UF(10)).pack(side="left")
+        tk.Label(line, text=info, bg=theme.BG_CARD, fg=(theme.TEXT_SUB if has else theme.GOLD),
+                 font=UF(8)).pack(side="left", padx=8)
+        theme.make_button(line, "✕", "neutral", padx=6, pady=0,
+                          command=lambda n=name, f=line: _remove(n, f)).pack(side="right")
+        dummies_l.append((name, line))
+        ent_var.set("")
+        add_msg.config(text=(f"{name} 님 자리를 채웠어요." if has else
+                             f"{name} — 클랜 기록이 없어 추천·전투력 없이 후보로만 나와요. 닉이 맞는지 확인해 주세요."),
+                       fg=(theme.TEXT_MUT if has else theme.GOLD))
+        _refresh()
+
+    def _remove(name, frame):
+        try: frame.destroy()
+        except Exception: pass
+        dummies_l[:] = [(n, f) for n, f in dummies_l if n != name]
+        if not dummies_l:
+            dbox.pack_forget()
+        _refresh()
 
     def _refresh():
         names = _sel()
-        hint.config(text=ld.selection_hint(len(rows), len(names)))
+        hint.config(text=ld.selection_hint(_total(), len(names)))
         try:
-            btn_start.configure(state="normal" if ld.selection_ready(len(rows), len(names)) else "disabled")
+            btn_start.configure(state="normal" if ld.selection_ready(_total(), len(names)) else "disabled")
         except Exception: pass
 
     def _go():
         names = _sel()
-        if not ld.selection_ready(len(rows), len(names)):
-            hint.config(text=ld.selection_hint(len(rows), len(names)))
+        if not ld.selection_ready(_total(), len(names)):
+            hint.config(text=ld.selection_hint(_total(), len(names)))
             return
+        dm = [n for n, _f in dummies_l]
         win.destroy()
-        _lobby_draft_launch(root, names)
+        _lobby_draft_launch(root, names, dummies=dm)
 
     theme.make_button(bar, "취소", "neutral", command=win.destroy).pack(side="left", padx=4)
+    for _d in (dummies or []):                 # '참가자 다시 고르기' — 아직 안 온 더미는 이어받는다
+        if not any(ld.name_key(r["name"]) == ld.name_key(_d) for r in rows):
+            _add(_d)
     _refresh()
+    try: ent.focus_set()
+    except Exception: pass
 
 
 def open_lobby_draft_window(root, runner=None):
@@ -10337,13 +10443,17 @@ def open_lobby_draft_window(root, runner=None):
                 if not info.get("ok"):
                     messagebox.showwarning("내전진행", info.get("error") or "로비를 읽지 못했어요.")
                     return
-                _lobby_draft_pick(root, info.get("rows") or [])
+                _lobby_draft_pick(root, info.get("rows") or [], dummies=pend)
 
             threading.Thread(target=_probe, daemon=True).start()
+        try: pend = run.pending_dummies()
+        except Exception: pend = []
         _after_dead(_go)
 
     def _restart():
-        _after_dead(lambda: (win.destroy(), _start_lobby_draft(root)))
+        try: pend = run.pending_dummies()
+        except Exception: pend = []
+        _after_dead(lambda: (win.destroy(), _start_lobby_draft(root, dummies=pend)))
 
     def _draw():
         if not win.winfo_exists():
@@ -10362,7 +10472,9 @@ def open_lobby_draft_window(root, runner=None):
             head.config(fg=theme.TEXT)
             sub.config(fg=theme.TEXT_SUB,
                        text=(f"🔵 {', '.join(b) if b else '—'}\n🔴 {', '.join(rd) if rd else '—'}")
-                       + ("\n잔여: " + ", ".join(st.get("remaining") or []) if st.get("remaining") else ""))
+                       + ("\n잔여: " + ", ".join(st.get("remaining") or []) if st.get("remaining") else "")
+                       + ("\n⏳ 아직 안 들어옴: " + ", ".join(st.get("dummies") or [])
+                          + " — 들어오면 자동으로 맞춰요" if st.get("dummies") else ""))
         lines = st.get("lines") or []
         if len(lines) != seen["n"]:
             seen["n"] = len(lines)

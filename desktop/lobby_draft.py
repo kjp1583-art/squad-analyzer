@@ -25,6 +25,11 @@
         (전투력 = 내부티어 + 내전 승률, 이미 분석기가 들고 있는 클랜 인덱스만 사용. 데이터 없는 사람은 추천 없음)
   ⑤ 최종 🔵 블루 / 🔴 레드 명단 확정 공지
 
+[2026-12-11 사장님 지시] 늦는 1명 — 참가자 선택 창에서 닉네임을 넣어 더미 자리를 채우고 9명이 먼저 팀뽑한다.
+  더미는 지목 후보로만(채팅을 못 치니 팀장 불가). 러너가 로비 명단을 3초마다 보고, 같은 닉이 들어오면 그대로,
+  다른 닉이 1명 들어오면(남은 더미 1명일 때) 그 사람으로 바꾼다. 팀뽑이 먼저 끝나면 #내전기록은 그 사람이
+  들어올 때까지(최대 15분) 기다렸다 실제 이름으로 보낸다. 10명이 다 차 있으면 이전과 똑같이 돈다.
+
 [2026-11-29 제보] "가위바위보 채팅쳐도 인식을 못하네?" — 내전진행을 누른 호스트 본인의 채팅을
   발신자 이름만 보고 전부 버리던 버그. 지금은 봇이 실제로 보낸 안내문(에코)만 걸러 내고,
   호스트가 직접 친 'ㅉㅉㅉㅉ' · '선' · '블루' · '3' 은 그대로 엔진에 먹인다.
@@ -336,6 +341,49 @@ def recommend_picks(candidates, stats, filled_positions=(), limit=2):
     return out
 
 
+# ── 늦는 인원 더미 (2026-12-11 사장님 지시) ──
+#   "1명이 어떠한 이유로 방에 접속이 늦어져서 … 9명이서 미리 팀뽑기를 진행하고있기위해서 10명 미만인상태에서
+#    수동으로 닉네임을 입력해서 더미인원을 추가해서 미리 팀뽑을 진행할수있도록"
+#   참가자 선택 창에서 닉네임을 넣어 빈자리를 채운다. 더미는 채팅을 못 치므로 팀장(가위바위보)이 될 수 없고,
+#   지목 후보로만 나온다. 그 사람이 방에 들어오면 러너가 로비 명단을 보고 자동으로 맞물린다
+#   (같은 닉이면 그대로, 다른 닉이 1명 들어왔고 남은 더미가 1명이면 그 사람으로 바꾼다).
+DUMMY_TAG = "(늦음)"                                   # 로비 채팅 '남은인원' 칸에서만 붙는 표시 — 최종 판·기록엔 안 붙는다
+DUMMY_WAIT_AFTER_DONE = 15 * 60                      # 팀뽑이 끝났는데 아직 안 온 더미가 있으면 #내전기록을 이만큼 기다렸다 보낸다
+
+
+def match_dummy(typed, known):
+    """수동 입력한 닉 → 클랜 기록 이름과 맞춰 본다.
+
+    반환 {'name': 쓸 이름, 'status': 'exact'|'partial'|'ambiguous'|'none'|'empty', 'cands': [후보]}
+      · exact     — 공백·대소문자·태그를 빼면 똑같은 클랜원이 있다 → 그 표기로
+      · partial   — 앞부분·일부가 딱 한 명과 겹친다(예: '맛동산' → '맛동산장인유미') → 그 사람으로
+                    (글자순서 줄임말 '맛장유' 처럼 느슨한 것은 확정하지 않고 후보로만 보여 준다)
+      · ambiguous — 여러 명이 걸린다 → 입력 그대로 두고 후보를 보여 준다
+      · none      — 기록 없음 → 입력 그대로(외부인·새 클랜원)
+    """
+    raw = " ".join(str(typed or "").split()).strip()
+    if "#" in raw:
+        raw = raw.split("#")[0].strip()
+    if not raw:
+        return {"name": "", "status": "empty", "cands": []}
+    uniq, seen = [], set()
+    for n in known or []:
+        n = str(n or "").strip()
+        k = name_key(n)
+        if k and k not in seen:
+            seen.add(k)
+            uniq.append(n)
+    tier, idxs = match_names(raw, uniq)
+    if tier is None:
+        return {"name": raw, "status": "none", "cands": []}
+    cands = [uniq[i] for i in idxs]
+    if tier == "exact":
+        return {"name": cands[0], "status": "exact", "cands": cands[:1]}
+    if tier in ("prefix", "sub") and len(cands) == 1 and len(name_key(raw)) >= 2:
+        return {"name": cands[0], "status": "partial", "cands": cands}
+    return {"name": raw, "status": "ambiguous" if len(cands) > 1 else "none", "cands": cands[:6]}
+
+
 def selection_ready(total, selected):
     """참가 확정이 가능한가 — 10명 이상 있으면 정확히 10명을 골라야 하고,
        10명이 안 되면 모인 전원으로 진행한다(그 사실은 selection_hint 가 안내한다)."""
@@ -357,6 +405,9 @@ def selection_hint(total, selected):
         if left > 0:
             return f"참가 {selected}명 — {left}명을 관전자로 체크해 주세요"
         return f"참가 {selected}명 — {TARGET_PLAYERS - selected}명을 더 참가로 체크해 주세요"
+    if selected == total:
+        return (f"참가 {selected}명 — 10명이 안 돼요. 늦는 사람이 있으면 아래에 닉네임을 넣어 "
+                f"{TARGET_PLAYERS - selected}자리를 미리 채울 수 있어요(그냥 시작해도 됩니다)")
     return f"참가 {selected}/{total}명 — 10명이 안 되니 이 인원으로 시작합니다"
 
 
@@ -382,8 +433,11 @@ class DraftEngine:
     COUNTDOWN = ("3", "2", "1", "가위바위보!")   # 한 줄씩 따로 — "3 엔터 2 엔터 1 엔터"(사장님 지시)
     COUNTDOWN_GAP = 1.0    # 줄 사이 간격(초) — 롤 채팅에 한꺼번에 몰리지 않게
 
-    def __init__(self, names, send=None, now=None, stats=None):
+    def __init__(self, names, send=None, now=None, stats=None, dummies=None):
         self.names = [str(n).strip() for n in (names or []) if str(n or "").strip()]
+        # 아직 방에 없는 더미(늦는 인원) — names 에도 들어 있다. 들어오면 arrive/replace_name 으로 빠진다
+        dk = {name_key(d) for d in (dummies or []) if name_key(d)}
+        self.dummies = [n for n in self.names if name_key(n) in dk]
         self.stats = stats or {}          # {이름: {'power','pos','tier','games','wr'}} — 분석기가 넣어 준다
         self._by_key = {}
         for n in self.names:
@@ -455,8 +509,53 @@ class DraftEngine:
         self.tries = 0
         self.rps_round = []
         self.tie_pair = []
+        if self.dummies:
+            self.says("⏳ 늦는 인원 자리 미리 채움: " + ", ".join(tight_name(d) for d in self.dummies))
+            self.note("더미는 팀장이 될 수 없고 지목 후보로만 나와요 — 방에 들어오면 자동으로 맞춰요")
         self._countdown("🎲 팀장 가위바위보")
         return self
+
+    # ── 늦는 인원(더미) ──
+    def is_dummy(self, name):
+        k = name_key(name)
+        return bool(k) and any(name_key(d) == k for d in self.dummies)
+
+    def arrive(self, name):
+        """더미와 같은 닉의 사람이 방에 들어왔다 — 더미 표시만 뗀다. 맞췄으면 True."""
+        k = name_key(name)
+        hit = [d for d in self.dummies if name_key(d) == k]
+        if not hit:
+            return False
+        self.dummies = [d for d in self.dummies if name_key(d) != k]
+        self.note(f"✅ {hit[0]} 입장 — 미리 채운 자리가 실제 인원이 됐어요")
+        return True
+
+    def replace_name(self, old, new):
+        """더미 old 를 실제로 들어온 new 로 바꾼다 — 명단·번호표·팀·팀장 전부. 바꿨으면 True."""
+        new = str(new or "").strip()
+        ko = name_key(old)
+        if not new or not ko or not self.is_dummy(old):
+            return False
+        if any(name_key(n) == name_key(new) for n in self.names):
+            return False                                     # 이미 명단에 있는 사람이면 바꾸지 않는다
+
+        def sw(n):
+            return new if name_key(n) == ko else n
+        self.names = [sw(n) for n in self.names]
+        self._by_key = {}
+        for n in self.names:
+            self._by_key.setdefault(name_key(n), n)
+        self.roster = [(i, sw(n)) for i, n in self.roster]
+        self.teams = {c: [sw(n) for n in v] for c, v in self.teams.items()}
+        self.captains = [sw(n) for n in self.captains]
+        self.dummies = [d for d in self.dummies if name_key(d) != ko]
+        oldn = str(old).strip()
+        self.note(f"🔄 {oldn} 자리 → {new} (방에 들어온 사람으로 바꿈)")
+        if self.phase not in ("idle", "aborted"):
+            self.says(f"🔄 {tight_name(oldn)} 자리 → {tight_name(new)}")
+            if self.phase == "done":
+                self.says(self.board())                     # 바뀐 최종 명단을 다시 한 장
+        return True
 
     def _flush_pending(self):
         """때가 된 대기 문구를 보낸다 — tick 마다 불러, 기다리는 동안에도 스레드가 막지 않는다."""
@@ -701,7 +800,7 @@ class DraftEngine:
                  "레드 " + " ".join(tight_name(n) for n in (self.teams.get("레드") or []))]
         if left:
             lines.append("남은인원")
-            cells = [f"{n}. {tight_name(nm)}" for n, nm in left]
+            cells = [f"{n}. {tight_name(nm)}" + (DUMMY_TAG if self.is_dummy(nm) else "") for n, nm in left]
             for k in range(0, len(cells), 2):
                 lines.append(" / ".join(cells[k:k + 2]))
         return "\n".join(lines)
@@ -1251,9 +1350,15 @@ class DraftRunner:
     #   PUMP_FAIL_MAX 회(1.2초 × 8 ≈ 10초) **연속** 실패했을 때만 세션을 접는다. 한 번이라도 성공하면 0으로 되돌린다.
     PUMP_FAIL_MAX = 8
 
+    ARRIVAL_EVERY = 3.0      # 더미가 있을 때 로비 명단을 다시 읽는 간격(초) — 늦는 사람이 들어왔는지
+
     def __init__(self, client=None, interval=None, engine_factory=None, names=None,
-                 stats=None, stats_factory=None, on_done=None):
+                 stats=None, stats_factory=None, on_done=None, dummies=None):
         self.client = client or LcuClient()
+        self.dummies = [str(d).strip() for d in (dummies or []) if str(d or "").strip()]   # 늦는 인원(수동 입력)
+        self._arr_at = 0.0
+        self._arr_known = set()   # 이미 본 로비 인원(name_key) — 같은 사람을 두 번 처리하지 않게
+        self._done_skip = False   # 팀뽑이 끝난 뒤 더미를 기다리다 사용자가 중단하면 기록을 보내지 않는다
         self.on_done = on_done              # 팀뽑이 끝나면 한 번 — 결과(engine.result())를 넘긴다(#내전기록 웹훅)
         self.mode = ""                      # 형탐·동탐·조율 — 창 버튼(set_mode). 엔진이 생기기 전에 눌러도 넘겨 준다
         self.interval = float(interval or self.INTERVAL)
@@ -1296,9 +1401,103 @@ class DraftRunner:
         try:
             if self.engine and self.engine.phase not in ("done", "aborted"):
                 self.engine.abort(reason)
+            elif self.engine and self.engine.phase == "done" and getattr(self.engine, "dummies", None):
+                self._done_skip = True
+                self.engine.note("⛔ 늦는 인원 기다리기 중단 — #내전기록 자동 발송 안 함")
         except Exception:
             pass
         self._stop.set()
+
+    def pending_dummies(self):
+        e = self.engine
+        return list(getattr(e, "dummies", []) or []) if e is not None else list(self.dummies)
+
+    def check_arrivals(self, force=False):
+        """🙋 늦는 인원이 방에 들어왔나 — 로비 명단(관전 슬롯 제외)을 읽어 더미와 맞춘다.
+
+        ① 더미와 같은 닉이 보이면 → 그대로 실제 인원(arrive)
+        ② 명단에 없던 새 사람이 보이면 → 남은 더미가 딱 1명일 때만 그 사람으로 바꾼다(replace_name).
+           더미가 여럿이면 누가 누군지 모르니 진행 로그에만 남긴다(호스트가 '참가자 다시 고르기'로 고친다).
+        반환: 이번에 처리한 건수. 로비를 못 읽으면 0(진행에는 영향 없음).
+        """
+        e = self.engine
+        if e is None or not getattr(e, "dummies", None):
+            return 0
+        now = time.monotonic()
+        if not force and now - self._arr_at < self.ARRIVAL_EVERY:
+            return 0
+        self._arr_at = now
+        try:
+            ps = [m for m in (self.client.players() or []) if str(m.get("name") or "").strip()
+                  and not m.get("unknown") and not str(m.get("name")).startswith("이름 미확인")]
+        except Exception as ex:
+            self._debug_once("arr-" + type(ex).__name__, f"늦는 인원 확인용 로비 명단을 못 읽었어요({type(ex).__name__}) — 다음에 다시 봐요")
+            return 0
+        done = 0
+        in_names = {name_key(n) for n in e.names}
+        for m in ps:
+            nm = str(m.get("name")).strip()
+            k = name_key(nm)
+            if e.is_dummy(nm):
+                if e.arrive(nm):
+                    done += 1
+                self._arr_known.add(k)
+            elif k in in_names:
+                self._arr_known.add(k)
+        new = [str(m.get("name")).strip() for m in ps
+               if name_key(m.get("name")) not in self._arr_known and name_key(m.get("name")) not in in_names]
+        for nm in new:
+            pend = list(e.dummies)
+            if len(pend) == 1:
+                old = pend[0]
+                if e.replace_name(old, nm):
+                    done += 1
+                    self._arr_known.add(name_key(nm))
+                    if self.stats_factory:
+                        try:
+                            add = self.stats_factory([nm]) or {}
+                            if add:
+                                e.stats = dict(e.stats or {}, **add)
+                        except Exception:
+                            pass
+            elif len(pend) > 1:
+                self._debug_once("arr-many-" + name_key(nm),
+                                 f"{nm} 님이 들어왔는데 미리 채운 자리({', '.join(pend)}) 중 누구인지 몰라 그대로 둬요")
+                self._arr_known.add(name_key(nm))
+            else:
+                self._arr_known.add(name_key(nm))
+        return done
+
+    def _arrival_snapshot(self):
+        """시작할 때 방에 이미 있던 사람(호스트가 참가자에서 뺀 사람 포함)은 '새로 들어온 사람'으로 보지 않는다."""
+        e = self.engine
+        if e is None or not getattr(e, "dummies", None):
+            return
+        try:
+            for m in (self.client.players() or []):
+                nm = str(m.get("name") or "").strip()
+                if nm and not e.is_dummy(nm):
+                    self._arr_known.add(name_key(nm))
+        except Exception:
+            pass
+        self._arr_at = time.monotonic()
+
+    def _wait_dummies_after_done(self):
+        """팀뽑은 끝났는데 늦는 인원이 아직 안 왔다 — 들어와서 이름이 맞춰질 때까지(최대 DUMMY_WAIT_AFTER_DONE)
+        기다렸다가 #내전기록을 보낸다. 그 사람이 다른 닉으로 들어오면 바뀐 이름으로 올라간다."""
+        e = self.engine
+        if e is None or not getattr(e, "dummies", None) or self.on_done is None:
+            return
+        e.note("⏳ 팀뽑 끝 — 늦는 인원(" + ", ".join(e.dummies) + ")이 들어오면 #내전기록에 올려요 "
+               f"(최대 {DUMMY_WAIT_AFTER_DONE // 60}분, 안 오면 이 이름 그대로)")
+        t0 = time.monotonic()
+        while not self._stop.is_set() and e.dummies and time.monotonic() - t0 < DUMMY_WAIT_AFTER_DONE:
+            self.check_arrivals()
+            if not e.dummies:
+                break
+            time.sleep(min(self.interval, 1.0))
+        if e.dummies and not self._done_skip:
+            e.note("⌛ 늦는 인원을 더 기다리지 않고 지금 명단으로 #내전기록에 올려요")
 
     def set_mode(self, mode):
         """🎯 판 머리 게임 방식(형탐·동탐·조율). 같은 걸 다시 누르면 해제. 판이 끝난 뒤에는 바꾸지 않는다(기록은 이미 나감)."""
@@ -1334,6 +1533,7 @@ class DraftRunner:
             "lines": list(e.lines) if e else [],
             "members": list(e.names) if e else [],
             "mode": (getattr(e, "mode", "") if e else self.mode) or "",
+            "dummies": self.pending_dummies(),
         }
 
     # ── 스레드 본체 ──
@@ -1365,20 +1565,28 @@ class DraftRunner:
                     print(f"[lobby-draft] 추천 데이터를 못 만들었습니다(추천 없이 진행): {type(e).__name__}", flush=True)
                     self.stats = {}
             try:
-                self.engine = self.engine_factory(names, send=self._chat_send, stats=self.stats)
+                if self.dummies:
+                    self.engine = self.engine_factory(names, send=self._chat_send, stats=self.stats,
+                                                      dummies=self.dummies)
+                else:
+                    self.engine = self.engine_factory(names, send=self._chat_send, stats=self.stats)
             except TypeError:
                 self.engine = self.engine_factory(names, send=self._chat_send)
             try:
                 self.engine.mode = self.mode
             except Exception: pass
+            self._arrival_snapshot()
             self.phase = "running"
             self.engine.start()
             while not self._stop.is_set():
                 self._pump_guarded()
+                self.check_arrivals()
                 self.engine.tick()
                 if self.engine.phase in ("done", "aborted"):
                     break
                 time.sleep(self.interval)
+            if getattr(self.engine, "phase", "") == "done":
+                self._wait_dummies_after_done()
         except Exception as e:
             self.error = f"{type(e).__name__}: {e}"
             self.phase = "error"
@@ -1386,7 +1594,8 @@ class DraftRunner:
             if self.engine is not None and self.phase != "error":
                 self.phase = self.engine.phase
             self._stop.set()
-            if self.on_done and self.engine is not None and getattr(self.engine, "phase", "") == "done":
+            if (self.on_done and self.engine is not None and getattr(self.engine, "phase", "") == "done"
+                    and not self._done_skip):
                 try:
                     self.on_done(self.engine.result())
                 except Exception as e:
@@ -1604,12 +1813,13 @@ def current_runner():
     return RUNNER["r"]
 
 
-def start_runner(client=None, names=None, stats=None, stats_factory=None, on_done=None):
+def start_runner(client=None, names=None, stats=None, stats_factory=None, on_done=None, dummies=None):
     r = RUNNER["r"]
     if r is not None and r.alive():
         return r
     prev = r
-    r = DraftRunner(client=client, names=names, stats=stats, stats_factory=stats_factory, on_done=on_done)
+    r = DraftRunner(client=client, names=names, stats=stats, stats_factory=stats_factory, on_done=on_done,
+                    dummies=dummies)
     # 중단 뒤 '다시 시작'·'참가자 다시 고르기'는 같은 판 — 고른 게임 방식을 이어받는다(끝난 판 다음 판은 새로 고름)
     if prev is not None and getattr(getattr(prev, "engine", None), "phase", "") != "done":
         r.mode = getattr(prev, "mode", "") or ""
