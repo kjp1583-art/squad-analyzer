@@ -32,6 +32,12 @@ const WAVE_SEC := 24.0
 const SPAWN_N := 18
 const SPAWN_SEC := 13.0
 const LIVES := 25
+# 난이도 — 0 쉬움(원래 밸런스 그대로) · 1 보통 · 2 어려움. 적 체력·이동 속도·처치/웨이브 금화·목숨만 바꾼다
+const DIFF := [
+	{"nm": "쉬움", "hp": 1.0, "sp": 1.0, "gold": 1.0, "lives": 25, "col": Color("#5fd16a")},
+	{"nm": "보통", "hp": 1.1, "sp": 1.03, "gold": 1.0, "lives": 20, "col": Color("#ffcf3f")},
+	{"nm": "어려움", "hp": 1.22, "sp": 1.05, "gold": 0.95, "lives": 15, "col": Color("#e2334f")},
+]
 const BOSS_LEAK := 8
 const START_GOLD := 100
 const ROSTER_N := 6
@@ -326,6 +332,9 @@ var spawn_left := 0
 var spawn_t := 0.0
 var gold := START_GOLD
 var lives := LIVES
+var diff := 0              # 난이도(DIFF 인덱스) — 첫 화면에서 고르고, 고른 값은 저장
+var best_d := [0, 0, 0]    # 난이도별 최고 웨이브
+var today_d := [0, 0, 0]   # 난이도별 오늘 최고
 var summons := 0
 var kills := 0
 var t_play := 0.0
@@ -400,8 +409,11 @@ const R_CONT := Rect2(160, 956, 400, 74)
 const RUN_KEYS := ["wave", "wave_t", "spawn_left", "spawn_t", "gold", "lives", "summons", "kills", "t_play",
 	"boss_id", "up_atk", "up_spd", "free_up", "free_sum", "buffs", "st_joker", "st_jmerge", "st_growkill",
 	"ecall_n", "ecall_gold", "merges_n", "crafted", "st_hidden", "st_t5", "mis", "mis_clear",
-	"cells", "enemies", "next_eid", "speed_x"]
+	"cells", "enemies", "next_eid", "speed_x", "diff"]
 var run_wave := 0          # 이어할 판의 웨이브(0이면 없음)
+var run_diff := 0
+func _diff_rect(i: int) -> Rect2:
+	return Rect2(148 + i * 144, 1162, 136, 60)
 
 var best_wave := 0
 var best_day := ""
@@ -461,6 +473,8 @@ func _ready() -> void:
 			autoplay = true
 		if a.begins_with("--seed="):
 			seed_v = int(a.substr(7))
+		if a.begins_with("--diff="):
+			diff = clampi(int(a.substr(7)), 0, DIFF.size() - 1)
 		if a == "--fast":
 			fast = 40
 		if a.begins_with("--quiet"):
@@ -913,7 +927,7 @@ func _shuffle(a: Array, r: RandomNumberGenerator) -> void:
 # ── 난이도 곡선 — 50웨이브 완주 기준 ──
 # 체력은 완만한 지수 곡선, 방어력은 후반으로 갈수록 쌓여 방깎·고티어가 필요해진다.
 func wave_hp(w: int) -> float:
-	return HP0 * pow(HPG, max(w, 1) - 1)
+	return HP0 * pow(HPG, max(w, 1) - 1) * float(DIFF[diff].hp)
 
 
 func wave_armor(w: int) -> float:
@@ -922,15 +936,15 @@ func wave_armor(w: int) -> float:
 
 # 적 기동 — 후반에도 너무 빨라지지 않게 완만하게
 func wave_spd(w: int) -> float:
-	return ESPD + min(float(w) * 1.1, 46.0)
+	return (ESPD + min(float(w) * 1.1, 46.0)) * float(DIFF[diff].sp)
 
 
 func wave_kill_gold(w: int) -> int:
-	return KILL_GOLD + int(float(w) * 0.55)
+	return int(round(float(KILL_GOLD + int(float(w) * 0.55)) * float(DIFF[diff].gold)))
 
 
 func wave_gold(w: int) -> int:
-	return WAVE_GOLD + int(float(w) * 2.2)
+	return int(round(float(WAVE_GOLD + int(float(w) * 2.2)) * float(DIFF[diff].gold)))
 
 
 # 꼬불길: 5줄을 지그재그로 내려가며 코너에서 두 번씩 길을 감싼다. 날짜마다 좌우 뒤집기 + 줄마다 작은 굴곡
@@ -1006,25 +1020,47 @@ func path_pos(d: float) -> Vector2:
 	return pts[pts.size() - 1]
 
 
+func _bkey(k: String, d: int) -> String:
+	return k if d == 0 else "%s%d" % [k, d]   # 쉬움은 예전 키 그대로 — 이전 기록 유지
+
+
 func _load_best() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SAVE_PATH) == OK:
-		best_wave = cf.get_value("b", "all", 0)
 		best_day = cf.get_value("b", "day", "")
 		tut_done = bool(cf.get_value("b", "tut", false))
-		if best_day == seed_day:
-			best_today = cf.get_value("b", "today", 0)
+		if not autoplay:
+			diff = clampi(int(cf.get_value("b", "diff", 0)), 0, DIFF.size() - 1)
+		for d in range(DIFF.size()):
+			best_d[d] = int(cf.get_value("b", _bkey("all", d), 0))
+			today_d[d] = int(cf.get_value("b", _bkey("today", d), 0)) if best_day == seed_day else 0
+	_sync_best()
+
+
+func _sync_best() -> void:
+	best_wave = best_d[diff]
+	best_today = today_d[diff]
 
 
 func _save_best() -> void:
 	var w := wave if not won else WAVES + 1
-	best_wave = max(best_wave, w)
-	best_today = max(best_today, w)
+	best_d[diff] = max(int(best_d[diff]), w)
+	today_d[diff] = max(int(today_d[diff]), w)
+	_sync_best()
+	_save_cfg()
+
+
+func _save_cfg() -> void:
+	if autoplay:
+		return
 	var cf := ConfigFile.new()
-	cf.set_value("b", "all", best_wave)
+	cf.load(SAVE_PATH)
 	cf.set_value("b", "day", seed_day)
-	cf.set_value("b", "today", best_today)
+	for d in range(DIFF.size()):
+		cf.set_value("b", _bkey("all", d), best_d[d])
+		cf.set_value("b", _bkey("today", d), today_d[d])
 	cf.set_value("b", "tut", tut_done)
+	cf.set_value("b", "diff", diff)
 	cf.save(SAVE_PATH)
 
 
@@ -1039,6 +1075,7 @@ func _load_run_info() -> void:
 	var d = cf.get_value("r", "data", null)
 	if typeof(d) == TYPE_DICTIONARY:
 		run_wave = int(d.get("wave", 0))
+		run_diff = clampi(int(d.get("diff", 0)), 0, DIFF.size() - 1)
 
 
 func _autosave() -> void:
@@ -1072,6 +1109,8 @@ func _continue() -> bool:
 	var d = cf.get_value("r", "data", null)
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
+	diff = clampi(int(d.get("diff", 0)), 0, DIFF.size() - 1)
+	_sync_best()
 	_start()
 	for k in RUN_KEYS:
 		if d.has(k):
@@ -1117,7 +1156,7 @@ func _start() -> void:
 	wave_t = 3.0
 	spawn_left = 0
 	gold = START_GOLD
-	lives = LIVES
+	lives = int(DIFF[diff].lives)
 	summons = 0
 	kills = 0
 	t_play = 0.0
@@ -1756,6 +1795,14 @@ func _press(p: Vector2) -> void:
 				if not _continue():
 					run_wave = 0
 				return
+			if state == "title":
+				for i in range(DIFF.size()):
+					if _diff_rect(i).has_point(p):
+						diff = i
+						_sync_best()
+						_save_cfg()
+						play_sfx("click")
+						return
 			if R_START.has_point(p):
 				play_sfx("click")
 				_start()
@@ -1951,7 +1998,7 @@ func _spawn_boss(w: int) -> void:
 	var g: Dictionary = BOSS_GK.get(w, {})
 	var g0: float = 999.0 if String(g.get("k", "")) == "enrage" else 3.0
 	var hp := wave_hp(w) * float(b.mul)
-	enemies.append({"id": next_eid, "d": 0.0, "hp": hp, "mhp": hp, "sp": float(b.sp),
+	enemies.append({"id": next_eid, "d": 0.0, "hp": hp, "mhp": hp, "sp": float(b.sp) * float(DIFF[diff].sp),
 		"armor": min(wave_armor(w) + ARMOR_BOSS_ADD, 0.62), "sh": 0.0, "sht": 0.0,
 		"slow": 0.0, "stun": 0.0, "charm": 0.0, "bleed": 0.0, "bt": 0.0, "boss": true, "r": 34.0, "w": w, "say": 1.0, "line": 0, "flash": 0.0,
 		"gt": g0, "dash": 0.0, "shield": 0.0, "enr": false, "gn": 0})
@@ -4133,11 +4180,17 @@ func _draw_title() -> void:
 		x += 150
 	if run_wave > 0:
 		_btn(R_CONT, Color("#2d5a7a"), Color("#9fd3ff"))
-		_text(Vector2(R_CONT.position.x, R_CONT.position.y + 50), "이어하기 · WAVE %d" % run_wave, 32, Color.WHITE, R_CONT.size.x, true)
+		_text(Vector2(R_CONT.position.x, R_CONT.position.y + 50), "이어하기 · %s WAVE %d" % [DIFF[run_diff].nm, run_wave], 30, Color.WHITE, R_CONT.size.x, true)
 	_btn(R_START, Color("#3f7d34"), GOLD)
 	_text(Vector2(R_START.position.x, R_START.position.y + 74), "새로 시작" if run_wave > 0 else "시작", 50, Color.WHITE, R_START.size.x, true)
+	for i in range(DIFF.size()):
+		var r := _diff_rect(i)
+		var dc: Color = DIFF[i].col
+		var on := i == diff
+		_btn(r, Color(dc.darkened(0.55), 0.95) if on else Color(0.1, 0.13, 0.1, 0.85), dc if on else Color(1, 1, 1, 0.25))
+		_text(Vector2(r.position.x, r.position.y + 40), String(DIFF[i].nm), 26, Color.WHITE if on else Color(1, 1, 1, 0.55), r.size.x, on)
 	if best_wave > 0:
-		_text(Vector2(0, 1200), "최고 WAVE %d · 오늘 %d" % [min(best_wave, WAVES), min(best_today, WAVES)], 24, Color(1, 1, 1, 0.6), W)
+		_text(Vector2(0, 1258), "%s 최고 WAVE %d · 오늘 %d" % [DIFF[diff].nm, min(best_wave, WAVES), min(best_today, WAVES)], 22, Color(1, 1, 1, 0.6), W)
 
 
 func _draw_over() -> void:
@@ -4145,8 +4198,8 @@ func _draw_over() -> void:
 	_text(Vector2(0, 360), "클리어!" if won else "패배", 80, GOLD if won else BAD, W, true)
 	if lose_why != "":
 		_text(Vector2(0, 420), lose_why, 28, Color(1, 1, 1, 0.8), W)
-	var rows := [["WAVE", "%d/%d" % [wave, WAVES]], ["목숨", "%d" % lives], ["처치", "%d" % kills], ["소환", "%d" % summons], ["최고 티어", STAGE_TAG[max(_top_stage(), 1) - 1]]]
-	var y := 520.0
+	var rows := [["난이도", String(DIFF[diff].nm)], ["WAVE", "%d/%d" % [wave, WAVES]], ["목숨", "%d" % lives], ["처치", "%d" % kills], ["소환", "%d" % summons], ["최고 티어", STAGE_TAG[max(_top_stage(), 1) - 1]]]
+	var y := 490.0
 	for r in rows:
 		_text(Vector2(160, y), r[0], 30, Color(1, 1, 1, 0.6), 200, false, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(Vector2(360, y), r[1], 34, Color.WHITE, 200, true, HORIZONTAL_ALIGNMENT_RIGHT)
