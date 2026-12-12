@@ -6,8 +6,9 @@
 카운트다운을 띄우며, "탑 노플!" / "탑 플래시 온!" 음성을 낸다.
 
   F6~F10 (또는 숫자패드 1~5)  = 탑 / 정글 / 미드 / 원딜 / 서폿 점멸 사용(5:00)
-  Shift 같이 누르기            = 우주적 통찰 쿨(4:32)
-  F11 (또는 숫자패드 0)        = 남은 타이머 다시 복사
+  Shift 같이 누르기            = 우주적 통찰 쿨(4:32) — Shift+숫자패드도 된다(아래 numpad_nav)
+  F11 (또는 숫자패드 0)        = 남은 타이머 다시 복사 + 숨긴 오버레이 다시 보이기
+  오버레이 우클릭으로 숨겨도 F11·숫자패드 0·점멸 단축키·새 판 시작 중 하나면 다시 나온다.
 
 게임에 키 입력을 주입하거나 게임 메모리를 읽지 않는다. 채팅 붙여넣기(Ctrl+V)는 사람이 직접 한다.
 분석기(squad_analyzer.py)와 같은 음성 폴더(voice_*/spell, voice)를 그대로 쓴다.
@@ -133,12 +134,18 @@ class SpellTracker:
         self.seq = 0            # 단축키로 타이머를 걸 때마다 +1 (숨긴 오버레이를 다시 꺼내는 신호)
 
     def note_game_time(self, now_gt):
-        """인게임 시각이 1분 넘게 뒤로 가면 새 게임 — 이전 판 타이머를 버린다."""
+        """인게임 시각이 1분 넘게 뒤로 가면 새 게임 — 이전 판 타이머를 버리고 숨긴 오버레이도 꺼낸다."""
         with self.lock:
             if now_gt < self.last_gt - 60:
                 self.timers.clear()
                 self.ovl.clear()
+                self.seq += 1
             self.last_gt = now_gt
+
+    def reveal(self):
+        """숨긴 오버레이를 다시 꺼내라는 신호(GUI 틱이 seq 변화를 보고 보인다)."""
+        with self.lock:
+            self.seq += 1
 
     def mark(self, pos_key, label, champ_key, now_gt, cd, wall_now):
         with self.lock:
@@ -536,6 +543,27 @@ class Portraits:
 SOLO = {0x75: "TOP", 0x76: "JUNGLE", 0x77: "MIDDLE", 0x78: "BOTTOM", 0x79: "UTILITY"}     # F6~F10
 NUMPAD = {0x61: "TOP", 0x62: "JUNGLE", 0x63: "MIDDLE", 0x64: "BOTTOM", 0x65: "UTILITY"}   # 숫자패드 1~5
 VK_RECOPY, VK_NUM0, VK_SHIFT = 0x7A, 0x60, 0x10                                          # F11, 숫자패드 0
+# ⌨ [2026-12-12 클랜원 건의 "우통 체크를 쉬프트+숫자패드로도"] NumLock 이 켜진 채 Shift+숫자패드를 누르면
+#   윈도가 숫자패드 키를 End/↓/PgDn/←/Clear/Insert 로 바꿔 보낸다(VK_NUMPAD1 은 안 눌린 것으로 보임).
+#   GetAsyncKeyState 로는 방향키 블록의 End·↓ 와 구분이 안 돼서, 저수준 키보드 훅의 '확장키' 표시로 가른다:
+#   방향키 블록 = 확장키, 숫자패드 = 확장키 아님. 숫자패드에서 온 것만 받는다.
+NUMPAD_NAV = {0x23: "TOP", 0x28: "JUNGLE", 0x22: "MIDDLE", 0x25: "BOTTOM", 0x0C: "UTILITY"}  # End ↓ PgDn ← Clear
+VK_NUMPAD_INS = 0x2D                                                                         # Insert(숫자패드 0)
+LLKHF_EXTENDED = 0x01
+
+
+def numpad_nav(vk, flags, numlock, shift):
+    """저수준 훅에서 받은 키 하나 → (pos_key, cosmic, recopy) 또는 None(우리 키 아님).
+       NumLock 켜짐 + 숫자패드가 탐색키로 왔다 = Shift 를 누른 것(윈도가 Shift 를 잠깐 뗀 것처럼 보이게 해서
+       Shift 상태는 못 믿는다) → 우통. NumLock 꺼짐이면 원래 탐색키라 Shift 를 실제로 본다."""
+    if flags & LLKHF_EXTENDED:
+        return None                                     # 방향키 블록의 End·↓·Insert … — 건드리지 않는다
+    if vk == VK_NUMPAD_INS:
+        return (None, False, True)
+    pk = NUMPAD_NAV.get(vk)
+    if not pk:
+        return None
+    return (pk, bool(numlock or shift), False)
 
 
 class Engine:
@@ -546,6 +574,8 @@ class Engine:
         self.clip, self.diag, self.allow = clip, diag, allow
 
     def press(self, pos_key=None, shift=False, recopy=False):
+        if recopy:
+            self.tracker.reveal()                              # F11·숫자패드 0 = 숨긴 오버레이도 다시
         now = self.live.game_time()
         if now is None:
             self.diag("게임 중이 아니에요(인게임 API 2999 무응답) — 게임에 들어가면 동작해요")
@@ -574,6 +604,74 @@ class Engine:
             self.voice.beep()                                  # 재복사만 비프(위치키는 음성이 대신)
 
 
+    def poll_new_game(self, state):
+        """단축키를 안 눌러도 새 판이 시작되면 숨긴 오버레이를 꺼낸다(게임 밖 → 게임 안, 또는 시각 역행).
+           state = {"gt": 직전 인게임초 또는 None}. 새 판이면 True."""
+        now = self.live.game_time()
+        prev = state.get("gt")
+        state["gt"] = now
+        if now is None:
+            return False
+        if prev is None or now < prev - 60:
+            self.tracker.reveal()
+            return True
+        return False
+
+
+def numpad_hook_loop(events, stop):
+    """저수준 키보드 훅(읽기만 — 키를 막거나 만들지 않는다). Shift+숫자패드만 골라 events 에 넣는다.
+       콜백이 느리면 윈도가 훅을 조용히 떼므로 판정만 하고 바로 넘긴다."""
+    import ctypes
+    from ctypes import wintypes
+    u, k = ctypes.windll.user32, ctypes.windll.kernel32
+    WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 13, 0x100, 0x101, 0x104, 0x105
+
+    class KBD(ctypes.Structure):
+        _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD), ("flags", wintypes.DWORD),
+                    ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+    PROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+    u.CallNextHookEx.argtypes = [wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+    u.CallNextHookEx.restype = ctypes.c_ssize_t
+    u.SetWindowsHookExW.argtypes = [ctypes.c_int, PROC, wintypes.HINSTANCE, wintypes.DWORD]
+    u.SetWindowsHookExW.restype = wintypes.HHOOK
+    u.GetKeyState.argtypes = [ctypes.c_int]; u.GetKeyState.restype = ctypes.c_short
+    u.GetAsyncKeyState.argtypes = [ctypes.c_int]; u.GetAsyncKeyState.restype = ctypes.c_short
+    k.GetModuleHandleW.restype = wintypes.HMODULE
+    held = set()
+    # NumLock 토글은 훅이 직접 따라간다 — 입력 메시지를 안 읽는 이 스레드의 GetKeyState 는 낡을 수 있다
+    numlock = [bool(u.GetKeyState(0x90) & 1)]
+
+    def cb(code, wp, lp):
+        try:
+            if code == 0:
+                kb = ctypes.cast(lp, ctypes.POINTER(KBD)).contents
+                vk = int(kb.vkCode)
+                if wp in (WM_KEYUP, WM_SYSKEYUP):
+                    held.discard(vk)
+                elif wp in (WM_KEYDOWN, WM_SYSKEYDOWN) and vk not in held:   # 꾹 누름 반복은 한 번만
+                    if vk == 0x90:
+                        held.add(vk); numlock[0] = not numlock[0]
+                    hit = numpad_nav(vk, int(kb.flags), numlock[0],
+                                     bool(u.GetAsyncKeyState(VK_SHIFT) & 0x8000))
+                    if hit:
+                        held.add(vk)
+                        events.append(hit)
+        except Exception:
+            pass
+        return u.CallNextHookEx(None, code, wp, lp)
+
+    proc = PROC(cb)                                     # 참조를 쥐고 있어야 GC 로 콜백이 사라지지 않는다
+    hook = u.SetWindowsHookExW(WH_KEYBOARD_LL, proc, k.GetModuleHandleW(None), 0)
+    if not hook:
+        log("[spell] Shift+숫자패드 훅 설치 실패 — F6~F10+Shift 는 그대로 동작")
+        return
+    log("[spell] Shift+숫자패드 훅 설치")
+    msg = wintypes.MSG()
+    while not stop.is_set() and u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+        u.TranslateMessage(ctypes.byref(msg)); u.DispatchMessageW(ctypes.byref(msg))
+    u.UnhookWindowsHookEx(hook)
+
+
 def hotkey_loop(engine, stop):
     import ctypes
     u = ctypes.windll.user32
@@ -586,9 +684,18 @@ def hotkey_loop(engine, stop):
         down[vk] = cur
         return cur and not was
 
+    events = []                                          # 훅 스레드 → 이 스레드(press 는 한 스레드에서만)
+    threading.Thread(target=numpad_hook_loop, args=(events, stop), daemon=True).start()
+    game_state, next_poll = {"gt": None}, 0.0
     while not stop.is_set():
         time.sleep(0.05)
         try:
+            while events:
+                pk, cosmic, rc = events.pop(0)
+                engine.press(pk, shift=cosmic, recopy=rc)
+            if time.time() >= next_poll:                 # 새 판 감시는 5초에 한 번(게임 밖이면 2999 가 바로 거절)
+                next_poll = time.time() + 5.0
+                engine.poll_new_game(game_state)
             hit = None
             for table in (SOLO, NUMPAD):
                 for vk, pk in table.items():
@@ -653,8 +760,8 @@ class App:
         body = tk.Frame(r, bg=T.BG, padx=T.SP_4, pady=T.SP_4); body.pack(fill="both")
         tk.Label(body, text="🕒 스펠체크", bg=T.BG, fg=T.TEXT, font=T.FONTS["H1"], anchor="w").pack(fill="x")
         guide = ("F6~F10 · 숫자패드 1~5  =  탑 / 정글 / 미드 / 원딜 / 서폿 점멸\n"
-                 "Shift 같이 누르기  =  우주적 통찰(4:32)\n"
-                 "F11 · 숫자패드 0  =  남은 타이머 다시 복사 → 채팅에 Ctrl+V")
+                 "Shift + 위 키  =  우주적 통찰(4:32)\n"
+                 "F11 · 숫자패드 0  =  다시 복사(Ctrl+V) · 오버레이 다시 보이기")
         tk.Label(body, text=guide, bg=T.BG, fg=T.TEXT_SUB, font=T.FONTS["SMALL"], justify="left",
                  anchor="w").pack(fill="x", pady=(T.SP_1, T.SP_3))
 
@@ -684,7 +791,7 @@ class App:
         self.lb_diag = tk.Label(body, text="허용된 클랜원 계정만 쓸 수 있어요 · 게임에 들어가면 단축키가 동작해요", bg=T.BG, fg=T.TEXT_MUT,
                                 font=T.FONTS["SMALL"], anchor="w", justify="left", wraplength=340)
         self.lb_diag.pack(fill="x", pady=(T.SP_3, 0))
-        tk.Label(body, text="오버레이: 드래그 = 이동 · 우클릭 = 숨기기 · Ctrl+휠 = 크기", bg=T.BG, fg=T.TEXT_MUT,
+        tk.Label(body, text="오버레이: 드래그 = 이동 · 우클릭 = 숨기기(F11로 복귀) · Ctrl+휠 = 크기", bg=T.BG, fg=T.TEXT_MUT,
                  font=T.FONTS["MICRO"], anchor="w").pack(fill="x", pady=(T.SP_1, 0))
 
     def _vol_changed(self, save=True):
