@@ -164,6 +164,56 @@ class EngineTest(unittest.TestCase):
         self.assertIn("실패", self.diags[-1])
 
 
+class RevealAndNumpadTest(unittest.TestCase):
+    """2026-12-12 클랜원 건의: 우클릭 숨김이 게임 중 복구 안 됨 · Shift+숫자패드로 우통."""
+
+    def make(self, t=600):
+        self.tr = sc.SpellTracker()
+        self.live = FakeLive(t)
+        return sc.Engine(self.tr, self.live, FakeVoice(), FakePortraits(), clip=lambda x: True, diag=lambda m: None)
+
+    def test_recopy_reveals_even_out_of_game(self):
+        e = self.make(t=None)
+        e.press(recopy=True)
+        self.assertEqual(self.tr.seq, 1)                    # 숨긴 오버레이를 꺼내는 신호
+
+    def test_new_game_reveals(self):
+        e = self.make(t=None)
+        st = {"gt": None}
+        self.assertFalse(e.poll_new_game(st))               # 게임 밖
+        self.live.t = 5
+        self.assertTrue(e.poll_new_game(st))                # 게임 시작
+        self.live.t = 10
+        self.assertFalse(e.poll_new_game(st))               # 같은 판은 다시 안 꺼낸다(우클릭 숨김 유지)
+        self.live.t = 1500; e.poll_new_game(st); self.live.t = 3
+        self.assertTrue(e.poll_new_game(st))                # 시각 역행 = 새 판
+        self.assertEqual(self.tr.seq, 2)
+
+    def test_tracker_new_game_bumps_seq(self):
+        t = sc.SpellTracker()
+        t.note_game_time(1200); t.note_game_time(30)
+        self.assertEqual(t.seq, 1)
+
+    def test_numpad_nav_mapping(self):
+        f = sc.numpad_nav
+        # NumLock 켜짐 + Shift+숫자패드1 → 윈도가 End(확장키 아님)로 보냄 → 탑 우통
+        self.assertEqual(f(0x23, 0, True, False), ("TOP", True, False))
+        self.assertEqual(f(0x28, 0, True, False), ("JUNGLE", True, False))
+        self.assertEqual(f(0x22, 0, True, False), ("MIDDLE", True, False))
+        self.assertEqual(f(0x25, 0, True, False), ("BOTTOM", True, False))
+        self.assertEqual(f(0x0C, 0, True, False), ("UTILITY", True, False))
+        self.assertEqual(f(0x2D, 0, True, False), (None, False, True))     # Shift+숫자패드0 = 다시 복사
+        # 방향키 블록의 End·↓·Insert(확장키)는 무시
+        for vk in (0x23, 0x28, 0x22, 0x25, 0x2D):
+            self.assertIsNone(f(vk, sc.LLKHF_EXTENDED, True, True))
+        # NumLock 꺼짐: 숫자패드1 = End — Shift 를 실제로 본다
+        self.assertEqual(f(0x23, 0, False, False), ("TOP", False, False))
+        self.assertEqual(f(0x23, 0, False, True), ("TOP", True, False))
+        # 숫자패드 숫자 그 자체(0x61…)·다른 키는 훅이 안 받는다(폴링이 받음 — 이중 처리 방지)
+        self.assertIsNone(f(0x61, 0, True, True))
+        self.assertIsNone(f(0x41, 0, True, True))
+
+
 class AllowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

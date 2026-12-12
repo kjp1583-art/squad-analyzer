@@ -34,6 +34,9 @@ jobs:
       - name: Test
         run: python spellcheck_test.py
 
+      - name: Shift+numpad hook check
+        run: python spellcheck_hook_check.py
+
       - name: Build
         run: pyinstaller --clean --noconfirm spellcheck.spec
 
@@ -45,6 +48,11 @@ jobs:
           $p = Start-Process -FilePath dist/spellcheck/spellcheck.exe -PassThru
           Start-Sleep -Seconds 5
           if ($p.HasExited) { throw "spellcheck.exe 가 바로 종료됨 (exit $($p.ExitCode))" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/spellcheck_screen.png")
           Stop-Process -Id $p.Id -Force
           Compress-Archive -Path dist/spellcheck -DestinationPath spellcheck.zip
 
@@ -52,4 +60,10 @@ jobs:
         with:
           name: spellcheck-windows
           path: desktop/spellcheck.zip
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellcheck-screen
+          path: desktop/spellcheck_screen.png
           retention-days: 14
