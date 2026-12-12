@@ -3892,6 +3892,7 @@ function computeAssessments(){
     return {name:x.name, power:_mixPower(tm), solo:(x.sh.solo??-1e9)};
   });
   _powered.sort((a,b)=> (b.power-a.power) || (b.solo-a.solo) || (a.name<b.name?-1:a.name>b.name?1:0));   // 동점 시 솔랭↑, 그래도 같으면 이름순(웹·앱 일관)
+  // [2026-12-12 사장님 지시] 0티어 폐지 — 상현 = 1티어 上中下 · 하현 = 2·3티어 전부. 시트에 '0' 이 남아 있어도 상현 쪽(1티어 위)으로 본다.
   // [2026-07-21 사장님 지시] 서부/동부 리그 분할 — 내부티어 0·1티어=서부 십이귀월, 2·3티어=동부 십이귀월 (각 상현6+하현6 = 총 24인)
   const _leagueOf=t=>{const c=String(t||"")[0]; return (c==="0"||c==="1")?"서부":"동부";};
   if(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT!=="rift"){   // 칼바람·클래식은 리그 분할 없이 단일 12인
@@ -9150,10 +9151,10 @@ function kizukiBoard(){
     const pre=lg?lg+" ":"";
     const nm=lg?`${lg} 십이귀월`:"십이귀월";
     // 좁은 화면에서 두 줄로 넘어가지 않게, 없어도 뜻이 통하는 말은 접을 수 있게 감싼다
-    const scope=lg==="서부"?'<span class="kzsub-m">내부티어 </span>0·1티어'
+    const scope=lg==="서부"?'<span class="kzsub-m">내부티어 </span>1티어'
               :lg==="동부"?'<span class="kzsub-m">내부티어 </span>2·3티어'
               :(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT==="rift")
-                ?'상현=<span class="kzsub-m">내부티어 </span>0·1티어 · 하현=2·3티어 <span class="kzsub-m">각 상위 6인</span>':"전체";
+                ?'상현=<span class="kzsub-m">내부티어 </span>1티어 · 하현=2·3티어 <span class="kzsub-m">각 상위 6인</span>':"전체";
     return `<div class="kzleague">
       <div class="kzhd"><h2>🩸 ${(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT==="rift")?"이번 달 최강 12인":"최강 12인"}</h2><span class="kanji">${nm}</span></div>
       <div class="kzsub" title="파워랭킹 상위 12인 — 솔랭·AI점수·승률·MVP·역적을 합친 실력 점수 순 · ${(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT!=="rift")?"통산 10판 이상(90일 내 기록)":"최근 30일 5판 이상만"} 편성 · 실시간 변동">${scope==="전체"?"전체 상위 12인":scope}</div>
@@ -11720,7 +11721,7 @@ function renderTiers(){
         <span class="muted">🛡️ 신뢰 <b style="color:#5fd39a">상 ${cRelHi}명</b> · <b style="color:#ffd24a">중 ${cRelMid}명</b> · <b>하 ${cRelLo}명</b></span>
       </div>
       ${boards}
-      <div style="font-size:13px;margin:14px 0 6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span class="sanghyun">🗡 상현</span><span class="haha">🌙 하현</span><span class="muted">= 솔로랭크·AI·내전성적 종합 파워랭킹 (십이귀월 — <b style="color:#ffd24a">서부(0·1티어) 12인 + 동부(2·3티어) 12인 = 총 24인</b>, 리그별 상현 1~6·하현 7~12, 솔랭 보유+10판↑+최근 30일 5판↑ 대상)</span></div>
+      <div style="font-size:13px;margin:14px 0 6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span class="sanghyun">🗡 상현</span><span class="haha">🌙 하현</span><span class="muted">= 솔로랭크·AI·내전성적 종합 파워랭킹 (십이귀월 — <b style="color:#ffd24a">상현 = 1티어 상위 6인 · 하현 = 2·3티어 상위 6인 = 총 12인</b>, 솔랭 보유+10판↑+최근 30일 5판↑ 대상)</span></div>
       ${tierFunHtml()}
       <div class="muted" style="font-size:12px;margin-top:14px;line-height:1.6">
         ※ 평가 방식: <b>클랜원 전체</b>를 종합 실력(🏅솔랭·AI·승률·솔랭승률·MVP율·역적율을 베이지안 보정 후 전체평균 z점수 가중합)으로 <b>한 줄로 세운 뒤</b>, 실제 내부티어 분포와 <b>같은 칸 수</b>에 성적순으로 재배치합니다. 재배치된 <b>추정 티어</b>가 현재 티어보다 <b style="color:#5b8cff">2등급↑ 위면 저평가(승격 후보)</b>, <b style="color:#e84057">2등급↑ 아래면 고평가</b>, <b>±1등급(약 0.5티어) 이내면 적절</b>. 다만 2등급 이상 벌어져도 <b>현재 티어 평균 실력(power)과의 차이가 작으면(0.25 미만)</b> 단순 자리 밀림으로 보고 적절로 둡니다. <b style="color:#ffd24a">긴급픽스요망</b>은 2티어(4등급) 이상 어긋나면서 실력 차이도 확실한(0.45 이상) 경우만. <b style="color:#ffd24a">🎯 클랜 상위 X%</b> = 클랜 전체에서의 종합 실력 순위. 평가엔 10판 이상 필요.<br>
@@ -17157,7 +17158,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612121625";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612130405";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
