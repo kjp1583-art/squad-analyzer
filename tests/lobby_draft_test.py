@@ -1381,6 +1381,80 @@ def test_dummy_late_player():
           and "강보람" not in (done[0]["blue"] + done[0]["red"]), done)
 
 
+# ─────────────────────── 한 줄에 선·진영·첫 지목 (2026-12-14) ───────────────────────
+def test_one_line_combo():
+    names = ["맛동산장인유미", "김철수", "이영희", "우거", "최지훈", "정수빈", "레드불", "오도현", "서하늘", "강보람"]
+
+    def to_side():
+        e = ld.DraftEngine(names, now=Clock())
+        e.start()
+        e.feed("김철수", "바위")
+        e.feed("이영희", "가위")          # 김철수 승
+        return e
+
+    e = to_side()
+    n0 = len(e.sent)
+    e.feed("김철수", "선 레드 우거")
+    check("'선 레드 우거' — 선·레드·첫 지목 우거 한 번에",
+          e.seon == "김철수" and e.seon_color == "레드" and e.teams["레드"] == ["김철수", "우거"]
+          and e.turn == 1 and e._current_captain() == "이영희", (e.seon, e.seon_color, e.teams, e.turn))
+    boards = [x for x in e.sent[n0:] if "남은인원" in x]
+    check("판은 한 장만(지목 뒤 상태)", len(boards) == 1 and "우거" not in boards[0].split("남은인원")[1], e.sent[n0:])
+
+    e = to_side()
+    e.feed("김철수", "선, 블루")
+    check("'선, 블루' — 선·진영만, 지목 판 공지", e.phase == "draft" and e.seon_color == "블루" and e.turn == 0
+          and "남은인원" in e.sent[-1])
+
+    e = to_side()
+    e.feed("김철수", "선 r 맛장유")
+    check("줄임말·영문 색도 한 줄로", e.teams["레드"] == ["김철수", "맛동산장인유미"], e.teams)
+
+    e = to_side()
+    e.feed("김철수", "선 레드 ㅋㅋㅋ")
+    check("못 알아듣는 지목은 빼고 선·진영만", e.phase == "draft" and e.seon_color == "레드" and e.turn == 0
+          and any("[한 줄]" in x for x in e.lines), e.lines[-2:])
+
+    e = to_side()
+    e.feed("김철수", "선 레드 3")
+    check("번호 지목은 한 줄에서 안 받음(번호 공지 전)", e.seon_color == "레드" and e.turn == 0)
+
+    e = to_side()
+    e.feed("김철수", "레드불")
+    check("'레드불'(이름) 한 단어는 선/후로 안 읽음", e.phase == "side")
+    e.feed("김철수", "선 레드불")
+    check("'선 레드불' — 둘째 토큰이 색이 아니면 무시", e.phase == "side")
+    e.feed("김철수", "선 할게")
+    e.feed("김철수", "선 아니면 후")
+    check("잡담('선 할게' · '선 아니면 후')은 예전처럼 무시", e.phase == "side")
+    e.feed("김철수", "후 레드")
+    check("'후 레드' — 진영은 상대 몫이라 무시", e.phase == "side")
+    e.feed("이영희", "선 레드 우거")
+    check("패자가 치면 안내만", e.phase == "side" and any("선/후는 김철수" in x for x in e.sent), e.sent[-1])
+    e.feed("김철수", "선 블루 레드불")
+    check("색 뒤 이름이 색처럼 생겨도(레드불) 지목", e.seon_color == "블루" and e.teams["블루"] == ["김철수", "레드불"], e.teams)
+
+    # 진영 단계: 선 팀장이 '레드 우거'
+    e = to_side()
+    e.feed("김철수", "후")                # 선 = 이영희
+    e.feed("이영희", "레드 우거")
+    check("진영 단계 '레드 우거' — 진영+첫 지목", e.seon_color == "레드" and e.teams["레드"] == ["이영희", "우거"], e.teams)
+    e = to_side()
+    e.feed("김철수", "후")
+    e.feed("이영희", "레드 할게")
+    check("진영 단계 '레드 할게' 는 예전처럼 무시", e.phase == "color")
+    e.feed("김철수", "레드 우거")
+    check("진영 단계 남의 한 줄은 무시", e.phase == "color")
+
+    # 모호한 이름 — 선·진영은 받고 재요청, 판은 한 장
+    names2 = ["맛동산장인유미", "맛동산장인유미2", "김철수", "이영희"] + names[4:]
+    e = ld.DraftEngine(names2, now=Clock())
+    e.start(); e.feed("김철수", "바위"); e.feed("이영희", "가위")
+    e.feed("김철수", "선 레드 맛")
+    check("모호한 이름 — 선·진영 확정 + 번호로 재요청 + 판 공지",
+          e.seon_color == "레드" and e.turn == 0 and any("❓ '맛'" in x for x in e.sent) and "남은인원" in e.sent[-1], e.sent[-2:])
+
+
 def main():
     test_parsing()
     test_engine_basics()
@@ -1413,6 +1487,7 @@ def main():
     test_runner_on_done()
     test_game_mode()
     test_dummy_late_player()
+    test_one_line_combo()
     test_compile()
     print()
     if FAILS:
