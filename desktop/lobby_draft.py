@@ -650,10 +650,68 @@ class DraftEngine:
         self.deadline = self.now() + self.ASK_WAIT
         self.says(f"👑 {tight_name(win)} 승 ({wh}>{lh}) — 선/후?")
 
+    # ── ②+③(+④) 한 줄에 몰아 말하기 ──
+    #   [2026-12-14 사장님 지시] "팀뽑진행할때 선 레드 우거 이렇게 3개의 내용을 한번에 말해도 인식되게"
+    #   가위바위보 승자가 '선 레드 우거' = 선 + 진영 레드 + 첫 지목 우거. '선 레드' 만도 된다.
+    #   진영 단계에서는 선 팀장이 '레드 우거' = 진영 + 첫 지목.
+    #   오인식을 막는 규칙 — 첫 토큰이 선(진영 단계는 색)이고 바로 다음이 색일 때만 받는다.
+    #   '선 할게' · '선 아니면 후' 같은 잡담은 예전처럼 통째로 무시. '후'는 진영이 상대 몫이라 한 줄 처리 안 함.
+    #   지목은 이름만(번호는 아직 공지 전이라 받지 않는다). 이름이 하나라도 안 맞으면 지목만 빼고 선·진영은 받는다.
+    def _combo_picks(self, seon, hu, toks):
+        """첫 지목 후보 토큰 → 전부 이름으로 풀리면 그대로, 아니면 []."""
+        if not toks:
+            return []
+        others = [(i + 1, n) for i, n in enumerate(x for x in self.names if x not in (seon, hu))]
+        for tok in toks:
+            if as_number(tok) is not None:
+                return []
+            if resolve_pick(tok, others, set()).get("kind") == "none":
+                return []
+        return toks
+
+    def _apply_color(self, color, picks=()):
+        self.seon_color = color
+        opp = other_color(color)
+        self.teams = {color: [self.seon], opp: [self.hu]}
+        if not picks:
+            self._begin_draft()
+            return
+        self._begin_draft(announce=False)
+        if self.phase != "draft":
+            return
+        self._feed_draft(self.seon, " ".join(picks))
+        if self.phase == "draft" and self.turn == 0:
+            self._announce_turn()                    # 지목이 안 됐으면(모호 등) 판을 그제서야 보여 준다
+
+    def _feed_side_combo(self, name, body):
+        toks = split_tokens(body)
+        if len(toks) < 2 or _SIDE_TOKENS.get(toks[0]) != "선" or toks[1] not in _COLOR_TOKENS:
+            return False
+        if name != self.winner:
+            self._notice_once(("side", name), f"🙋 선/후는 {tight_name(self.winner)}")
+            return True
+        picks = self._combo_picks(self.winner, self.loser, toks[2:])
+        if toks[2:] and not picks:
+            self.note(f"[한 줄] '{' '.join(toks[2:])}' 지목은 못 알아들어 선·진영만 받았어요")
+        self.seon, self.hu = self.winner, self.loser
+        self._apply_color(_COLOR_TOKENS[toks[1]], picks)
+        return True
+
+    def _feed_color_combo(self, name, body):
+        toks = split_tokens(body)
+        if len(toks) < 2 or toks[0] not in _COLOR_TOKENS or name != self.seon:
+            return False
+        picks = self._combo_picks(self.seon, self.hu, toks[1:])
+        if not picks:
+            return False                             # '레드 할게' 등 — 예전처럼 무시
+        self._apply_color(_COLOR_TOKENS[toks[0]], picks)
+        return True
+
     # ── ② 선/후 ──
     def _feed_side(self, name, body):
         pick = parse_side(body)
         if not pick:
+            self._feed_side_combo(name, body)
             return
         if name != self.winner:
             self._notice_once(("side", name), f"🙋 선/후는 {tight_name(self.winner)}")
@@ -671,16 +729,14 @@ class DraftEngine:
     def _feed_color(self, name, body):
         color = parse_color(body)
         if not color:
+            self._feed_color_combo(name, body)
             return
         if name != self.seon:
             self._notice_once(("color", name), f"🙋 진영은 {tight_name(self.seon)}")
             return
-        self.seon_color = color
-        opp = other_color(color)
-        self.teams = {color: [self.seon], opp: [self.hu]}
-        self._begin_draft()
+        self._apply_color(color)
 
-    def _begin_draft(self):
+    def _begin_draft(self, announce=True):
         others = [n for n in self.names if n not in (self.seon, self.hu)]
         self.roster = [(i + 1, n) for i, n in enumerate(others)]
         self.order = draft_order(len(self.roster))
@@ -692,7 +748,8 @@ class DraftEngine:
             return
         if not self.board_time:
             self.board_time = time.strftime("%H:%M", time.localtime(self.clock()))
-        self._announce_turn()
+        if announce:
+            self._announce_turn()
 
     # ── ④ 지목 ──
     def _feed_draft(self, name, body):
