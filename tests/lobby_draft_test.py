@@ -1177,7 +1177,10 @@ def test_game_mode():
     r.engine.mode = r.mode
     check("엔진 생긴 뒤 바꾸면 엔진에도", r.set_mode("형탐") == "형탐" and r.engine.mode == "형탐")
     r.engine.phase = "done"
-    check("판이 끝난 뒤에는 안 바뀜", r.set_mode("조율") == "형탐" and r.engine.mode == "형탐")
+    # 📋 [2026-12-13] 기록은 진행자가 버튼으로 올린다 — 판이 끝나도 올리기 전까지는 바꿀 수 있다
+    check("판이 끝나도 올리기 전엔 바뀜", r.set_mode("조율") == "조율" and r.engine.mode == "조율")
+    r.rec_sent = True
+    check("기록을 올린 뒤에는 안 바뀜", r.set_mode("형탐") == "조율" and r.engine.mode == "조율")
 
 
 def test_runner_on_done():

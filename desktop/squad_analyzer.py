@@ -10118,40 +10118,114 @@ def _lobby_draft_launch(root, names, dummies=None):
     open_lobby_draft_window(root, runner)
 
 
-def _draft_record_send(res):
-    """📋 [2026-12-10 사장님 지시] 내전진행 팀뽑이 끝나면 최종 판을 #내전기록에 자동으로 올린다.
+# 📋 [2026-12-13 사장님 지시] 팀뽑 명단은 #내전기록에 자동으로 올리지 않는다 — 진행자가 버튼을 눌러야 올라간다.
+#    내전진행(팀뽑 자동 진행)·로비 채팅 명단 감지(옛 릴레이) 둘 다 여기 '올리기 대기'에만 넣고,
+#    내전진행 창 [📋 기록 올리기] 또는 상단 메뉴 '기록올리기'가 _rec_send_pending() 으로 보낸다.
+REC_PEND_TTL = 3 * 3600          # 이만큼 지난 대기 명단은 버린다(다음 날 잘못 올라가지 않게)
+_REC_PEND = {"txt": "", "h": "", "src": "", "at": 0.0, "blue": [], "red": [], "sent": set()}
 
-    로비 채팅에 마지막으로 보낸 판과 같은 모양이다:
+
+def _rec_pend_set(blue, red, txt, h, src):
+    """올리기 대기에 명단을 넣는다(전송 안 함). 이미 올린 h 는 다시 넣지 않는다."""
+    if not h or h in _REC_PEND["sent"]:
+        return False
+    _REC_PEND.update({"txt": str(txt), "h": str(h), "src": str(src or ""), "at": time.time(),
+                      "blue": list(blue or []), "red": list(red or [])})
+    print(f"[기록올리기] 대기 등록 ({src or 'chat'} h={h}) — 진행자가 버튼을 누르면 올라감", flush=True)
+    return True
+
+
+def _rec_pending():
+    """올릴 명단이 있으면 dict, 없으면 None."""
+    d = _REC_PEND
+    if not d["h"] or d["h"] in d["sent"] or time.time() - float(d["at"] or 0) > REC_PEND_TTL:
+        return None
+    return d
+
+
+def _rec_send_pending():
+    """대기 명단을 DATA 웹훅(수동기록백업 마커)으로 보낸다 → 봇이 #내전기록에 게시(해시 중복 제거). (ok, 안내문)."""
+    d = _rec_pending()
+    if not d:
+        return False, "올릴 명단 없음"
+    if _OUTDATED:
+        return False, "구버전 — 업데이트 후 사용"
+    if not DATA_WEBHOOK_URL or DATA_WEBHOOK_URL.startswith("여기에"):
+        return False, "데이터 웹훅 미설정"
+    h = d["h"]
+    head = "📋 [수동기록백업] h=" + h + (" src=" + d["src"] if d["src"] else "")
+    try:
+        r = requests.post(DATA_WEBHOOK_URL, json={"content": head + "\n" + d["txt"]}, timeout=5)
+    except Exception as e:
+        print(f"[기록올리기] 발송 실패: {e}", flush=True)
+        return False, "전송 실패 — 다시 눌러 주세요"
+    print(f"[기록올리기] 발송 HTTP {r.status_code} (h={h})", flush=True)
+    if r.status_code >= 400:
+        return False, f"전송 실패 (HTTP {r.status_code})"
+    d["sent"].add(h)
+    if not _RREC["noticed"]:            # 로비 채팅 한 줄 안내 — 다음 채팅 틱에 올라간다
+        _RREC["gap"] = _rr_gap_text({tnorm(x) for x in d["blue"]}, {tnorm(x) for x in d["red"]})
+        _RREC["notice_due"] = time.time()
+    return True, "#내전기록에 올림"
+
+
+def _draft_record_text(res):
+    """내전진행 결과 → (블루, 레드, 본문, 해시). 로비 채팅에 마지막으로 보낸 판과 같은 모양:
         1팀 형탐 22:50      ← 형탐·동탐·조율은 내전진행 창 버튼으로 고른 것(안 고르면 빠짐)
         블루 a b c d e
         레드 f g h i j
-    DATA 웹훅에 수동기록백업 마커로 쏘면 봇이 #내전기록(수동기록 채널)에 그대로 게시한다(해시 중복 제거).
-    'N팀' 을 로비 채팅에서 못 배웠으면 시각만 보내고, 봇이 참가자들의 디스코드 음성방(N팀)으로 채운다.
-    """
+    'N팀' 을 로비 채팅에서 못 배웠으면 시각만 보내고, 봇이 참가자들의 디스코드 음성방(N팀)으로 채운다."""
+    blue, red = list(res.get("blue") or []), list(res.get("red") or [])
+    if not blue or not red:
+        return None
+    tn, hm = str(res.get("team_no") or ""), str(res.get("time") or "")
+    mode = str(res.get("mode") or "")
+    head = " ".join(x for x in ((f"{tn}팀" if tn else ""), mode, hm) if x)
+    txt = head + "\n블루 " + " ".join(blue) + "\n레드 " + " ".join(red)
+    h = hashlib.md5(("|".join(sorted(tnorm(x) for x in blue)) + "/"
+                     + "|".join(sorted(tnorm(x) for x in red)) + "/" + hm).encode()).hexdigest()[:10]
+    return blue, red, txt, h
+
+
+def _draft_block_relay(blue, red):
+    """옛 릴레이(채팅에서 블루/레드 줄을 찾는 쪽)가 같은 10명을 따로 대기에 넣지 않게 그쪽 해시를 막는다."""
     try:
-        if _OUTDATED:
+        _RREC["sent"].add(hashlib.md5(("|".join(sorted({tnorm(x) for x in list(blue) + list(red)}))).encode()).hexdigest()[:10])
+    except Exception: pass
+
+
+def _draft_record_send(res):
+    """내전진행 팀뽑이 끝나면(늦는 인원 맞추기까지) 최종 판을 '올리기 대기'에 넣는다 — 전송은 진행자 버튼.
+    (이름은 옛 콜백 이름 그대로 둔다 — 러너 on_done 계약)"""
+    try:
+        got = _draft_record_text(res)
+        if not got:
             return
-        blue, red = list(res.get("blue") or []), list(res.get("red") or [])
-        if not blue or not red:
-            return
-        tn, hm = str(res.get("team_no") or ""), str(res.get("time") or "")
-        mode = str(res.get("mode") or "")
-        head = " ".join(x for x in ((f"{tn}팀" if tn else ""), mode, hm) if x)
-        txt = head + "\n블루 " + " ".join(blue) + "\n레드 " + " ".join(red)
-        h = hashlib.md5(("|".join(sorted(tnorm(x) for x in blue)) + "/"
-                         + "|".join(sorted(tnorm(x) for x in red)) + "/" + hm).encode()).hexdigest()[:10]
-        # 옛 릴레이(채팅에서 블루/레드 줄을 찾아 보내는 쪽)가 같은 10명을 또 보내지 않게 그쪽 해시도 막아 둔다
-        try:
-            _RREC["sent"].add(hashlib.md5(("|".join(sorted({tnorm(x) for x in blue + red}))).encode()).hexdigest()[:10])
-        except Exception: pass
-        if not DATA_WEBHOOK_URL or DATA_WEBHOOK_URL.startswith("여기에"):
-            print("[내전진행] DATA 웹훅 미설정 — #내전기록 자동 발송 생략", flush=True)
-            return
-        r = requests.post(DATA_WEBHOOK_URL, json={"content": "📋 [수동기록백업] h=" + h + " src=draft\n" + txt},
-                          timeout=5)
-        print(f"[내전진행] #내전기록 자동 발송 HTTP {r.status_code} (h={h})", flush=True)
+        blue, red, txt, h = got
+        _draft_block_relay(blue, red)
+        _rec_pend_set(blue, red, txt, h, "draft")
     except Exception as e:
-        print(f"[내전진행] #내전기록 자동 발송 실패(무시): {e}", flush=True)
+        print(f"[내전진행] 기록 대기 등록 실패(무시): {e}", flush=True)
+
+
+def _draft_record_now(run):
+    """내전진행 창 [📋 기록 올리기] — 지금 판(늦는 인원 맞추는 중이면 지금 이름)으로 바로 올린다."""
+    e = getattr(run, "engine", None)
+    if e is None or getattr(e, "phase", "") != "done":
+        return False, "팀뽑이 끝나야 올릴 수 있어요"
+    got = _draft_record_text(e.result())
+    if not got:
+        return False, "명단 없음"
+    blue, red, txt, h = got
+    if h in _REC_PEND["sent"]:
+        run.rec_sent = True
+        return False, "이미 올림"
+    _draft_block_relay(blue, red)
+    _rec_pend_set(blue, red, txt, h, "draft")
+    ok, msg = _rec_send_pending()
+    if ok:
+        run.rec_sent = True
+    return ok, msg
 
 
 def _draft_stats(names):
@@ -10395,6 +10469,10 @@ def open_lobby_draft_window(root, runner=None):
     bar = tk.Frame(win, bg=theme.BG)
     bar.pack(pady=(8, 14))
     seen = {"n": -1}
+    # 📋 [2026-12-13 사장님 지시] #내전기록은 자동으로 안 올라간다 — 팀뽑이 끝나면 켜지는 이 버튼을 진행자가 누른다.
+    btn_rec = theme.make_button(bar, "📋 기록 올리기", "primary", command=lambda: _rec())
+    btn_rec.pack(side="left", padx=4)
+    rec_busy = {"on": False}
     btn_stop = theme.make_button(bar, "⛔ 중단", "danger", command=lambda: _stop())
     btn_stop.pack(side="left", padx=4)
     btn_pick = theme.make_button(bar, "👥 참가자 고르기", "neutral", command=lambda: _repick())
@@ -10408,6 +10486,23 @@ def open_lobby_draft_window(root, runner=None):
             run.abort("사용자가 중단")
         except Exception: pass
 
+    def _rec():
+        if rec_busy["on"] or getattr(run, "rec_sent", False):
+            return
+        rec_busy["on"] = True
+        try: btn_rec.configure(state="disabled", text="⏳ 올리는 중")
+        except Exception: pass
+
+        def _work():
+            ok, msg = _draft_record_now(run)
+
+            def _fin():
+                rec_busy["on"] = False
+                if not ok and win.winfo_exists():
+                    messagebox.showwarning("기록 올리기", msg, parent=win)
+            root.after(0, _fin)
+        threading.Thread(target=_work, daemon=True).start()
+
     def _pick_mode(m):
         try:
             run.set_mode(m)
@@ -10416,7 +10511,7 @@ def open_lobby_draft_window(root, runner=None):
 
     def _paint_mode(st):
         cur = st.get("mode") or ""
-        locked = st.get("phase") in ("done", "aborted", "error")
+        locked = st.get("phase") in ("aborted", "error") or bool(getattr(run, "rec_sent", False))
         for _m, _b in mode_btns.items():
             bg, fg, act = theme._BTN_KIND["primary" if _m == cur else "neutral"]
             try:
@@ -10490,6 +10585,14 @@ def open_lobby_draft_window(root, runner=None):
             body.see("end")
             body.configure(state="disabled")
         alive = bool(st.get("alive"))
+        try:
+            _sent = bool(getattr(run, "rec_sent", False))
+            _eng = getattr(run, "engine", None)
+            _done = _eng is not None and getattr(_eng, "phase", "") == "done"
+            if not rec_busy["on"]:
+                btn_rec.configure(text="✅ 올림" if _sent else "📋 기록 올리기",
+                                  state="normal" if (_done and not _sent) else "disabled")
+        except Exception: pass
         try:
             btn_stop.configure(state="normal" if alive else "disabled")
             btn_pick.configure(state="normal")      # 진행 중이어도 "중단하고 참가자 다시 고르기"로 동작(_after_dead)
@@ -11116,7 +11219,7 @@ def _rr_pool():
 def _rr_scan(body, lobby=None):
     b = (body or "").strip()
     if not b: return
-    if "자동발송 완료" in b: _RREC["noticed"] = True; return   # 다른 분석기가 이미 안내함
+    if "자동발송 완료" in b or "내전기록 올림" in b: _RREC["noticed"] = True; return   # 다른 분석기가 이미 안내함
     if lobby is None: lobby = _rr_pool()
     hit = _rr_hits(b, lobby)
     if len(hit) < 3: return                         # 3명 미만은 명단으로 보지 않는다(잡담 배제)
@@ -11188,8 +11291,7 @@ def _rr_try_send(headers=None, base_url=None, cid=None):
                 and headers and base_url and cid):
             _RREC["notice_due"] = 0.0; _RREC["noticed"] = True
             try:
-                _msg = ("📋 내전기록 자동발송 완료 — 수동 복붙 안 하셔도 됩니다!"
-                        + str(_RREC.get("gap") or ""))
+                _msg = ("📋 내전기록 올림" + str(_RREC.get("gap") or ""))
                 requests.post(str(base_url) + "/lol-chat/v1/conversations/" + str(cid) + "/messages",
                               headers=headers, data=json.dumps({"body": _msg}),
                               verify=False, timeout=3)
@@ -11197,6 +11299,13 @@ def _rr_try_send(headers=None, base_url=None, cid=None):
             except Exception: pass
         elif _RREC["notice_due"] and _RREC["noticed"]:
             _RREC["notice_due"] = 0.0                    # 남이 먼저 안내함 — 예약 취소
+        # 📋 [2026-12-13] 내전진행이 도는 동안엔 그쪽 결과가 기록 후보다 — 채팅 명단 감지는 쉰다.
+        try:
+            import lobby_draft as _ld
+            _cr = _ld.current_runner()
+            if _cr is not None and _cr.alive():
+                return
+        except Exception: pass
         lobby = _rr_lobby()          # 실제 로비 참가자(유찰 보충·표기 복원용)
         pool = _rr_pool()            # 이름 인식 풀(참가자 + 클랜 로스터)
         pair = _rr_pair(pool, lobby)
@@ -11214,18 +11323,14 @@ def _rr_try_send(headers=None, base_url=None, cid=None):
         h = hashlib.md5(("|".join(sorted(set(b) | set(r)))).encode()).hexdigest()[:10]
         if h in _RREC["sent"]: return                    # 이 인스턴스는 같은 매치업 1회만
         _RREC["sent"].add(h)
+        if h in _REC_PEND["sent"]: return
         # [2026-12-07 사장님 지시] 닉 띄어쓰기는 지우고('맛동산장인 유미' → '맛동산장인유미'), 3번째 줄 '원문'은 싣지 않는다.
         _nm = lambda k: "".join(str(lobby.get(k) or pool.get(k) or k).split("#")[0].split())
         txt = ("블루 : " + " ".join(_nm(x) for x in sorted(b)) + "\n"
                + "레드 : " + " ".join(_nm(x) for x in sorted(r)))
-        if DATA_WEBHOOK_URL and not DATA_WEBHOOK_URL.startswith("여기에"):
-            rr = requests.post(DATA_WEBHOOK_URL, json={"content": "📋 [수동기록백업] h=" + h + chr(10) + txt}, timeout=5)
-            print(f"[기록릴레이] 5:5 성립 → 백업 발송 (h={h}) 블루 {sorted(b)} 레드 {sorted(r)}", flush=True)
-            if rr.status_code < 400 and not _RREC["noticed"]:
-                # 발송 성공 시에만 안내 예약 — 닉 기반 지터로 선착 1명이 대표 발화
-                _RREC["gap"] = _rr_gap_text(b, r)   # ⚖ 전력차·예상승률 병기(팀뽑선정과 동일 산식)
-                _j = (int(hashlib.md5((MY_RIOT_NAME[0] or "?").encode()).hexdigest(), 16) % 55) / 10.0 + 0.5
-                _RREC["notice_due"] = time.time() + _j
+        # 📋 [2026-12-13 사장님 지시] 자동 발송하지 않는다 — '올리기 대기'에 넣고 진행자가 상단 '기록올리기'를 누른다.
+        _rec_pend_set([_nm(x) for x in sorted(b)], [_nm(x) for x in sorted(r)], txt, h, "")
+        print(f"[기록릴레이] 5:5 성립 → 올리기 대기 (h={h}) 블루 {sorted(b)} 레드 {sorted(r)}", flush=True)
     except Exception as e:
         print(f"[기록릴레이] 예외: {e}", flush=True)
 
@@ -15576,6 +15681,36 @@ def create_graphic_ui():
     # 👑 [v83.71 사장님 지시] '팀뽑선정'을 팀초대 바로 옆(맨 왼쪽 묶음)으로 — 로비에서 먼저 쓰는 순서대로.
     #    _do_team_menu 정의는 아래에 있다. 버튼 클릭 시점에 이름이 바인딩되므로 람다로 넘긴다.
     _TextNavBtn("팀뽑선정", lambda: _do_team_menu())
+    # 📋 [2026-12-13 사장님 지시] 팀뽑 명단은 자동으로 안 올라간다 — 명단이 잡히면 밑줄이 켜지고, 진행자가 눌러 #내전기록에 올린다.
+    def _do_rec_send():
+        d = _rec_pending()
+        if not d:
+            messagebox.showinfo("기록올리기", "올릴 팀뽑 명단 없음")
+            return
+        if not messagebox.askyesno("기록올리기", d["txt"] + "\n\n#내전기록에 올릴까요?"):
+            return
+        def _work():
+            ok, msg = _rec_send_pending()
+            if ok:
+                try:
+                    import lobby_draft as _ld
+                    _cr = _ld.current_runner()
+                    if _cr is not None and d.get("src") == "draft":
+                        _cr.rec_sent = True
+                except Exception: pass
+            root.after(0, lambda: (messagebox.showinfo if ok else messagebox.showwarning)("기록올리기", msg))
+        threading.Thread(target=_work, daemon=True).start()
+    _rec_nav = _TextNavBtn("기록올리기", _do_rec_send)
+    _rec_nav_on = {"v": None}
+    def _rec_nav_tick():
+        try:
+            _on = bool(_rec_pending())
+            if _on != _rec_nav_on["v"]:
+                _rec_nav_on["v"] = _on
+                _rec_nav.config(bg=(theme.SUCCESS if _on else theme.BG_BAR))
+        except Exception: pass
+        root.after(1500, _rec_nav_tick)
+    root.after(1500, _rec_nav_tick)
 
     # 👥 접속자 버튼 제거(2026-07-05 사장님 지시). 접속기록 자체는 백그라운드로 계속 시트에 기록됨.
     # ❄ 증내의 전당 버튼 삭제(2026-07-16) → 명예의 전당 창 내부 '칼바람' 탭으로 통합
@@ -17677,14 +17812,15 @@ class GuideWindow(tk.Toplevel):
                           "그 챔프와 함께 나오면 위협적인 시너지 챔프를 대신 올립니다."),
         ("🔄 자동 업데이트", "새 버전이 나오면 켜져 있는 동안 알아서 받아 교체하고 다시 켭니다."),
         ("직접 누르는 것", None),
-        ("🔘 상단 버튼", "화면 위쪽 한 줄 — 팀초대·호출자초대·내전진행·팀뽑선정·모의밴픽·"
+        ("🔘 상단 버튼", "화면 위쪽 한 줄 — 팀초대·호출자초대·내전진행·팀뽑선정·기록올리기·모의밴픽·"
                       "SQUAD.GG·AUC.GG / 포지션별 전환·후원이 바로 눌립니다. "
                       "설정(옵션)은 팀초대 위 톱니바퀴 아이콘입니다."),
         ("🎲 내전진행", "가위바위보 팀장 선정 → 선/후 → 진영 → 1-2-2-2-1 지명까지 로비 채팅으로 자동 진행합니다. "
                      "카운트는 '3' '2' '1' '가위바위보!'를 한 줄씩 보내고, ㅉㅉㅉㅉ(가위)·ㅁㅁㅁㅁ(바위)·ㅂㅂㅂㅂ(보) 같은 "
                      "초성도 알아봅니다. 방에 11~12명이면 관전자를 체크해 참가 10명을 확정하고, 매 차례 남은 후보 중 "
                      "전투력·팀의 빈 포지션 기준 추천을 ★로 표시합니다. 진행 창의 '게임 방식'에서 형탐·동탐·조율을 고르면 "
-                     "#내전기록에 '1팀 형탐 22:50'처럼 함께 적힙니다."),
+                     "#내전기록에 '1팀 형탐 22:50'처럼 함께 적힙니다. 팀뽑이 끝나도 자동으로 올라가지 않고, "
+                     "진행 창 [📋 기록 올리기] 또는 상단 '기록올리기'를 눌러야 #내전기록에 올라갑니다."),
         ("👑 팀뽑선정", "방에 있는 사람 중 전투력이 가장 비슷한 2인을 팀장으로 뽑습니다(직전 판 팀장은 회피). "
                       "전투력차 1 이내 짝만 추천하고 그 안에서 주포지션이 같은 짝을 우선, 비슷한 짝이 없으면 "
                       "포지션을 보지 않고 전투력이 가장 가까운 두 명을 고릅니다. 결과를 로비 채팅에 바로 알릴 수 있습니다."),
