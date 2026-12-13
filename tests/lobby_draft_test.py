@@ -1455,6 +1455,22 @@ def test_one_line_combo():
           e.seon_color == "레드" and e.turn == 0 and any("❓ '맛'" in x for x in e.sent) and "남은인원" in e.sent[-1], e.sent[-2:])
 
 
+def test_eng_keyboard_rps():
+    """[2026-12-14] 한/영 안 바꾸고 친 초성 — ㅈ=w · ㅁ=a · ㅂ=q."""
+    check("영타 초성 반복: w=가위 · a=바위 · q=보 (대문자 포함)",
+          [ld.parse_rps(x) for x in ("wwwwwwww", "W", "WWWW", "aaaaaa", "AAA", "qqqqqq", "QQ")]
+          == ["가위", "가위", "가위", "바위", "바위", "보", "보"])
+    check("한글·영타 섞어 이어 쳐도 같은 손", ld.parse_rps("ㅈㅈㅈㅈwwww") == "가위" and ld.parse_rps("ㅁㅁaa") == "바위")
+    check("다른 손이 섞이거나 잡담은 손 아님",
+          [ld.parse_rps(x) for x in ("wa", "wq", "qwer", "asdf", "ww ㅋㅋ", "wow", "aq")] == [None] * 7)
+    check("기존 영단어 표기는 그대로", (ld.parse_rps("paper"), ld.parse_rps("rock"), ld.parse_rps("scissors")) == ("보", "바위", "가위"))
+    eng = ld.DraftEngine(TEN, now=Clock())
+    eng.start()
+    eng.feed(TEN[1], "wwwwwwwwwwwwwwww")
+    eng.feed(TEN[2], "qqqqqq")
+    check("영타 가위(w) > 영타 보(q) 판정", eng.winner == TEN[1] and eng.phase == "side", (eng.winner, eng.phase))
+
+
 def main():
     test_parsing()
     test_engine_basics()
@@ -1488,6 +1504,7 @@ def main():
     test_game_mode()
     test_dummy_late_player()
     test_one_line_combo()
+    test_eng_keyboard_rps()
     test_compile()
     print()
     if FAILS:
