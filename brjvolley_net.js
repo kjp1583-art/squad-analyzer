@@ -167,9 +167,10 @@
   P._period = function () {
     if (this.finished) return NET.PERIOD;
     if (this.localOver) return this._needFlush() ? 120 : 300;          // 끝나면 남은 입력을 서버로 밀어 넣는다
-    if (this.playing) return this._slow() ? NET.P2P_PERIOD : NET.PERIOD;
+    if (this.playing) return (this._slow() && !this._behind()) ? NET.P2P_PERIOD : NET.PERIOD;   // 직결 중이라도 서버가 밀려 있으면 따라잡을 때까지 빨리
     return this.p2p.state === 'try' ? NET.SIG_PERIOD : NET.IDLE_PERIOD;
   };
+  P._behind = function () { return !!this.hasGot && this.myIn.length - this.srvHave > NET.MAX_FRAMES / 2; };   // 서버가 받은 내 입력이 1초 넘게 밀렸다
   P._arm = function (ms, onlyIfNone) {
     if (this.stopped) return;
     if (onlyIfNone && this.timer) return;
@@ -219,6 +220,9 @@
     var anchor = this.hasGot ? Math.min(this.srvHave, end) : Math.max(0, end - NET.MAX_FRAMES);
     var from = Math.max(0, anchor - (this.hasGot ? NET.OVERLAP : 0));
     if (end - from > NET.MAX_FRAMES) from = anchor;      // 밀린 입력이 많으면 겹침을 포기하고 「서버가 받은 지점」부터 — 빈 곳(유실)을 만들지 않는다
+    // [2026-12-13] 그래도 120 을 넘으면 앞 120 만 싣는다 — 서버는 120 초과 요청을 통째로 거절(bad)해서, 직결 중 요청 한 번만 늦어도
+    //   밀린 양이 120 을 넘고 그 뒤 모든 요청이 거절돼 「서버 응답 없음」이 1초에 1씩 오르다 20초 뒤 끊겼다. 남은 건 _period 가 곧바로 이어 보낸다.
+    if (end - from > NET.MAX_FRAMES) end = from + NET.MAX_FRAMES;
     var b = { token: this.token, room: this.room, from: from, inputs: this.myIn.slice(from, end), ack: this.ack };
     var hs = null;
     if (this.hsent < this.hq.length) { b.hash = this.hq[this.hsent]; hs = this.hsent; }
