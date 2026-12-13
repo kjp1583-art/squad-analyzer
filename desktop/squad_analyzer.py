@@ -10088,6 +10088,16 @@ def _start_lobby_draft(root, dummies=None):
     if cur is not None and cur.alive():
         open_lobby_draft_window(root, cur)        # 재클릭 = 현재 상태 확인(중단·참가자 다시 고르기)
         return
+    # 📋 [2026-12-13 사장님 지시] 기록올리기는 이 창에서 — 아직 안 올린 팀뽑 명단이 있으면 새로 시작하기 전에 먼저 보여 준다.
+    if dummies is None:
+        _eng = getattr(cur, "engine", None) if cur is not None else None
+        if (_eng is not None and getattr(_eng, "phase", "") == "done" and not getattr(cur, "rec_sent", False)
+                and time.time() - float(getattr(cur, "done_at", 0) or 0) < REC_PEND_TTL):
+            open_lobby_draft_window(root, cur)    # 내전진행으로 뽑은 판 — 진행 창의 [📋 기록 올리기]
+            return
+        if _rec_pending():
+            _open_rec_popup(root)                 # 채팅으로 뽑은 판 — 명단 + [📋 기록 올리기]
+            return
 
     def _work():
         info = ld.probe_lobby()
@@ -10120,7 +10130,7 @@ def _lobby_draft_launch(root, names, dummies=None):
 
 # 📋 [2026-12-13 사장님 지시] 팀뽑 명단은 #내전기록에 자동으로 올리지 않는다 — 진행자가 버튼을 눌러야 올라간다.
 #    내전진행(팀뽑 자동 진행)·로비 채팅 명단 감지(옛 릴레이) 둘 다 여기 '올리기 대기'에만 넣고,
-#    내전진행 창 [📋 기록 올리기] 또는 상단 메뉴 '기록올리기'가 _rec_send_pending() 으로 보낸다.
+#    내전진행 창(또는 채팅으로 뽑은 판이면 내전진행을 눌렀을 때 뜨는 명단 창)의 [📋 기록 올리기]가 _rec_send_pending() 으로 보낸다.
 REC_PEND_TTL = 3 * 3600          # 이만큼 지난 대기 명단은 버린다(다음 날 잘못 올라가지 않게)
 _REC_PEND = {"txt": "", "h": "", "src": "", "at": 0.0, "blue": [], "red": [], "sent": set()}
 
@@ -10226,6 +10236,45 @@ def _draft_record_now(run):
     if ok:
         run.rec_sent = True
     return ok, msg
+
+
+def _open_rec_popup(root):
+    """📋 [2026-12-13] 로비 채팅으로 뽑은 판(내전진행 안 씀) — 명단을 보여 주고 진행자가 눌러 #내전기록에 올린다."""
+    d = _rec_pending()
+    if not d:
+        return _start_lobby_draft(root, dummies=[])
+    win = tk.Toplevel(root)
+    win.title("내전진행")
+    win.attributes("-topmost", True)
+    win.configure(bg=theme.BG)
+    tk.Label(win, text="📋 팀뽑 명단", bg=theme.BG, fg=theme.GOLD, font=UF(13, "bold")).pack(padx=18, pady=(14, 6))
+    tk.Label(win, text=d["txt"], bg=theme.BG_CARD, fg=theme.TEXT, font=UF(10), justify="left",
+             padx=12, pady=8).pack(padx=18, fill="x")
+    bar = tk.Frame(win, bg=theme.BG)
+    bar.pack(pady=(10, 14))
+    btn = theme.make_button(bar, "📋 기록 올리기", "primary", command=lambda: _go())
+    btn.pack(side="left", padx=4)
+    theme.make_button(bar, "🎲 새 내전진행", "neutral",
+                      command=lambda: (win.destroy(), _start_lobby_draft(root, dummies=[]))).pack(side="left", padx=4)
+    theme.make_button(bar, "닫기", "neutral", command=win.destroy).pack(side="left", padx=4)
+
+    def _go():
+        try: btn.configure(state="disabled", text="⏳ 올리는 중")
+        except Exception: pass
+
+        def _work():
+            ok, msg = _rec_send_pending()
+
+            def _fin():
+                if not win.winfo_exists():
+                    return
+                if ok:
+                    btn.configure(text="✅ 올림", state="disabled")
+                else:
+                    btn.configure(text="📋 기록 올리기", state="normal")
+                    messagebox.showwarning("기록 올리기", msg, parent=win)
+            root.after(0, _fin)
+        threading.Thread(target=_work, daemon=True).start()
 
 
 def _draft_stats(names):
@@ -11328,7 +11377,7 @@ def _rr_try_send(headers=None, base_url=None, cid=None):
         _nm = lambda k: "".join(str(lobby.get(k) or pool.get(k) or k).split("#")[0].split())
         txt = ("블루 : " + " ".join(_nm(x) for x in sorted(b)) + "\n"
                + "레드 : " + " ".join(_nm(x) for x in sorted(r)))
-        # 📋 [2026-12-13 사장님 지시] 자동 발송하지 않는다 — '올리기 대기'에 넣고 진행자가 상단 '기록올리기'를 누른다.
+        # 📋 [2026-12-13 사장님 지시] 자동 발송하지 않는다 — '올리기 대기'에 넣고 진행자가 내전진행 창에서 누른다.
         _rec_pend_set([_nm(x) for x in sorted(b)], [_nm(x) for x in sorted(r)], txt, h, "")
         print(f"[기록릴레이] 5:5 성립 → 올리기 대기 (h={h}) 블루 {sorted(b)} 레드 {sorted(r)}", flush=True)
     except Exception as e:
@@ -15681,36 +15730,6 @@ def create_graphic_ui():
     # 👑 [v83.71 사장님 지시] '팀뽑선정'을 팀초대 바로 옆(맨 왼쪽 묶음)으로 — 로비에서 먼저 쓰는 순서대로.
     #    _do_team_menu 정의는 아래에 있다. 버튼 클릭 시점에 이름이 바인딩되므로 람다로 넘긴다.
     _TextNavBtn("팀뽑선정", lambda: _do_team_menu())
-    # 📋 [2026-12-13 사장님 지시] 팀뽑 명단은 자동으로 안 올라간다 — 명단이 잡히면 밑줄이 켜지고, 진행자가 눌러 #내전기록에 올린다.
-    def _do_rec_send():
-        d = _rec_pending()
-        if not d:
-            messagebox.showinfo("기록올리기", "올릴 팀뽑 명단 없음")
-            return
-        if not messagebox.askyesno("기록올리기", d["txt"] + "\n\n#내전기록에 올릴까요?"):
-            return
-        def _work():
-            ok, msg = _rec_send_pending()
-            if ok:
-                try:
-                    import lobby_draft as _ld
-                    _cr = _ld.current_runner()
-                    if _cr is not None and d.get("src") == "draft":
-                        _cr.rec_sent = True
-                except Exception: pass
-            root.after(0, lambda: (messagebox.showinfo if ok else messagebox.showwarning)("기록올리기", msg))
-        threading.Thread(target=_work, daemon=True).start()
-    _rec_nav = _TextNavBtn("기록올리기", _do_rec_send)
-    _rec_nav_on = {"v": None}
-    def _rec_nav_tick():
-        try:
-            _on = bool(_rec_pending())
-            if _on != _rec_nav_on["v"]:
-                _rec_nav_on["v"] = _on
-                _rec_nav.config(bg=(theme.SUCCESS if _on else theme.BG_BAR))
-        except Exception: pass
-        root.after(1500, _rec_nav_tick)
-    root.after(1500, _rec_nav_tick)
 
     # 👥 접속자 버튼 제거(2026-07-05 사장님 지시). 접속기록 자체는 백그라운드로 계속 시트에 기록됨.
     # ❄ 증내의 전당 버튼 삭제(2026-07-16) → 명예의 전당 창 내부 '칼바람' 탭으로 통합
@@ -17812,7 +17831,7 @@ class GuideWindow(tk.Toplevel):
                           "그 챔프와 함께 나오면 위협적인 시너지 챔프를 대신 올립니다."),
         ("🔄 자동 업데이트", "새 버전이 나오면 켜져 있는 동안 알아서 받아 교체하고 다시 켭니다."),
         ("직접 누르는 것", None),
-        ("🔘 상단 버튼", "화면 위쪽 한 줄 — 팀초대·호출자초대·내전진행·팀뽑선정·기록올리기·모의밴픽·"
+        ("🔘 상단 버튼", "화면 위쪽 한 줄 — 팀초대·호출자초대·내전진행·팀뽑선정·모의밴픽·"
                       "SQUAD.GG·AUC.GG / 포지션별 전환·후원이 바로 눌립니다. "
                       "설정(옵션)은 팀초대 위 톱니바퀴 아이콘입니다."),
         ("🎲 내전진행", "가위바위보 팀장 선정 → 선/후 → 진영 → 1-2-2-2-1 지명까지 로비 채팅으로 자동 진행합니다. "
@@ -17820,7 +17839,7 @@ class GuideWindow(tk.Toplevel):
                      "초성도 알아봅니다. 방에 11~12명이면 관전자를 체크해 참가 10명을 확정하고, 매 차례 남은 후보 중 "
                      "전투력·팀의 빈 포지션 기준 추천을 ★로 표시합니다. 진행 창의 '게임 방식'에서 형탐·동탐·조율을 고르면 "
                      "#내전기록에 '1팀 형탐 22:50'처럼 함께 적힙니다. 팀뽑이 끝나도 자동으로 올라가지 않고, "
-                     "진행 창 [📋 기록 올리기] 또는 상단 '기록올리기'를 눌러야 #내전기록에 올라갑니다."),
+                     "내전진행 창의 [📋 기록 올리기]를 눌러야 #내전기록에 올라갑니다(채팅으로 뽑은 판도 내전진행을 누르면 나옵니다)."),
         ("👑 팀뽑선정", "방에 있는 사람 중 전투력이 가장 비슷한 2인을 팀장으로 뽑습니다(직전 판 팀장은 회피). "
                       "전투력차 1 이내 짝만 추천하고 그 안에서 주포지션이 같은 짝을 우선, 비슷한 짝이 없으면 "
                       "포지션을 보지 않고 전투력이 가장 가까운 두 명을 고릅니다. 결과를 로비 채팅에 바로 알릴 수 있습니다."),
