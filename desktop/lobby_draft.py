@@ -1360,6 +1360,7 @@ class DraftRunner:
         self._arr_known = set()   # 이미 본 로비 인원(name_key) — 같은 사람을 두 번 처리하지 않게
         self._done_skip = False   # 팀뽑이 끝난 뒤 더미를 기다리다 사용자가 중단하면 기록을 보내지 않는다
         self.on_done = on_done              # 팀뽑이 끝나면 한 번 — 결과(engine.result())를 넘긴다(#내전기록 올리기 대기로 보관 · 전송은 버튼)
+        self.done_at = 0.0
         self.rec_sent = False               # 📋 [2026-12-13] 진행자가 [기록 올리기]를 눌러 #내전기록에 올렸는지
         self.mode = ""                      # 형탐·동탐·조율 — 창 버튼(set_mode). 엔진이 생기기 전에 눌러도 넘겨 준다
         self.interval = float(interval or self.INTERVAL)
@@ -1588,6 +1589,7 @@ class DraftRunner:
                     break
                 time.sleep(self.interval)
             if getattr(self.engine, "phase", "") == "done":
+                self.done_at = time.time()     # 📋 기록 올리기 대기 만료 기준(분석기 REC_PEND_TTL)
                 self._wait_dummies_after_done()
         except Exception as e:
             self.error = f"{type(e).__name__}: {e}"

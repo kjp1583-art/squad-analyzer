@@ -79,5 +79,34 @@ check("창 버튼 후 rec_sent", run.rec_sent is True)
 run.rec_sent = False
 okk4, msg4 = S._draft_record_now(run)
 check("같은 판 다시 → 이미 올림", not okk4 and msg4 == "이미 올림" and len(sent) == 1, (msg4, sent))
+
+# ── 내전진행 버튼 갈래: 안 올린 명단이 있으면 새로 시작 전에 먼저 보여 준다 ──
+import lobby_draft as _ld
+calls = []
+S.open_lobby_draft_window = lambda root, run=None: calls.append("win")
+S._open_rec_popup = lambda root: calls.append("popup")
+S.threading.Thread = lambda target=None, daemon=None: type("T", (), {"start": lambda self: calls.append("new")})()
+
+
+class _Dead:
+    engine = _Eng()
+    rec_sent = False
+    done_at = S.time.time()
+    def alive(self): return False
+
+
+_ld.RUNNER["r"] = _Dead()
+S._start_lobby_draft(None)
+check("끝난 내전진행·안 올림 → 진행 창", calls == ["win"], calls)
+calls.clear(); _ld.RUNNER["r"].rec_sent = True
+S._REC_PEND.update({"h": "zz", "txt": "블루 a\n레드 b", "at": S.time.time()})
+S._start_lobby_draft(None)
+check("채팅 명단 대기 → 명단 창", calls == ["popup"], calls)
+calls.clear(); S._REC_PEND["sent"].add("zz")
+S._start_lobby_draft(None)
+check("올릴 것 없음 → 새 내전진행", calls == ["new"], calls)
+calls.clear(); S._REC_PEND["sent"].discard("zz")
+S._start_lobby_draft(None, dummies=[])
+check("[새 내전진행]·[다시 시작] → 바로 새로", calls == ["new"], calls)
 print("\n✅ 전부 통과" if ok else "\n❌ 실패")
 sys.exit(0 if ok else 1)
