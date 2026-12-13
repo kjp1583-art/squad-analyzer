@@ -27,8 +27,8 @@
 
 [2026-12-11 사장님 지시] 늦는 1명 — 참가자 선택 창에서 닉네임을 넣어 더미 자리를 채우고 9명이 먼저 팀뽑한다.
   더미는 지목 후보로만(채팅을 못 치니 팀장 불가). 러너가 로비 명단을 3초마다 보고, 같은 닉이 들어오면 그대로,
-  다른 닉이 1명 들어오면(남은 더미 1명일 때) 그 사람으로 바꾼다. 팀뽑이 먼저 끝나면 #내전기록은 그 사람이
-  들어올 때까지(최대 15분) 기다렸다 실제 이름으로 보낸다. 10명이 다 차 있으면 이전과 똑같이 돈다.
+  다른 닉이 1명 들어오면(남은 더미 1명일 때) 그 사람으로 바꾼다. 팀뽑이 먼저 끝나도 그 사람이
+  들어올 때까지(최대 15분) 이름을 맞춘다(#내전기록은 진행자가 [기록 올리기]로 올린다 · 2026-12-13). 10명이 다 차 있으면 이전과 똑같이 돈다.
 
 [2026-11-29 제보] "가위바위보 채팅쳐도 인식을 못하네?" — 내전진행을 누른 호스트 본인의 채팅을
   발신자 이름만 보고 전부 버리던 버그. 지금은 봇이 실제로 보낸 안내문(에코)만 걸러 내고,
@@ -348,7 +348,7 @@ def recommend_picks(candidates, stats, filled_positions=(), limit=2):
 #   지목 후보로만 나온다. 그 사람이 방에 들어오면 러너가 로비 명단을 보고 자동으로 맞물린다
 #   (같은 닉이면 그대로, 다른 닉이 1명 들어왔고 남은 더미가 1명이면 그 사람으로 바꾼다).
 DUMMY_TAG = "(늦음)"                                   # 로비 채팅 '남은인원' 칸에서만 붙는 표시 — 최종 판·기록엔 안 붙는다
-DUMMY_WAIT_AFTER_DONE = 15 * 60                      # 팀뽑이 끝났는데 아직 안 온 더미가 있으면 #내전기록을 이만큼 기다렸다 보낸다
+DUMMY_WAIT_AFTER_DONE = 15 * 60                      # 팀뽑이 끝났는데 아직 안 온 더미가 있으면 이만큼 기다리며 이름을 맞춘다(#내전기록은 진행자가 버튼으로 올린다)
 
 
 def match_dummy(typed, known):
@@ -1359,7 +1359,8 @@ class DraftRunner:
         self._arr_at = 0.0
         self._arr_known = set()   # 이미 본 로비 인원(name_key) — 같은 사람을 두 번 처리하지 않게
         self._done_skip = False   # 팀뽑이 끝난 뒤 더미를 기다리다 사용자가 중단하면 기록을 보내지 않는다
-        self.on_done = on_done              # 팀뽑이 끝나면 한 번 — 결과(engine.result())를 넘긴다(#내전기록 웹훅)
+        self.on_done = on_done              # 팀뽑이 끝나면 한 번 — 결과(engine.result())를 넘긴다(#내전기록 올리기 대기로 보관 · 전송은 버튼)
+        self.rec_sent = False               # 📋 [2026-12-13] 진행자가 [기록 올리기]를 눌러 #내전기록에 올렸는지
         self.mode = ""                      # 형탐·동탐·조율 — 창 버튼(set_mode). 엔진이 생기기 전에 눌러도 넘겨 준다
         self.interval = float(interval or self.INTERVAL)
         self.engine_factory = engine_factory or DraftEngine
@@ -1403,7 +1404,7 @@ class DraftRunner:
                 self.engine.abort(reason)
             elif self.engine and self.engine.phase == "done" and getattr(self.engine, "dummies", None):
                 self._done_skip = True
-                self.engine.note("⛔ 늦는 인원 기다리기 중단 — #내전기록 자동 발송 안 함")
+                self.engine.note("⛔ 늦는 인원 기다리기 중단 — 지금 명단으로 [📋 기록 올리기] 가능")
         except Exception:
             pass
         self._stop.set()
@@ -1484,12 +1485,12 @@ class DraftRunner:
 
     def _wait_dummies_after_done(self):
         """팀뽑은 끝났는데 늦는 인원이 아직 안 왔다 — 들어와서 이름이 맞춰질 때까지(최대 DUMMY_WAIT_AFTER_DONE)
-        기다렸다가 #내전기록을 보낸다. 그 사람이 다른 닉으로 들어오면 바뀐 이름으로 올라간다."""
+        이름을 맞춘다. 그 사람이 다른 닉으로 들어오면 바뀐 이름으로 바뀐다(#내전기록은 진행자가 버튼으로 올린다)."""
         e = self.engine
         if e is None or not getattr(e, "dummies", None) or self.on_done is None:
             return
-        e.note("⏳ 팀뽑 끝 — 늦는 인원(" + ", ".join(e.dummies) + ")이 들어오면 #내전기록에 올려요 "
-               f"(최대 {DUMMY_WAIT_AFTER_DONE // 60}분, 안 오면 이 이름 그대로)")
+        e.note("⏳ 팀뽑 끝 — 늦는 인원(" + ", ".join(e.dummies) + ")이 들어오면 이름을 맞춰요 "
+               f"(최대 {DUMMY_WAIT_AFTER_DONE // 60}분)")
         t0 = time.monotonic()
         while not self._stop.is_set() and e.dummies and time.monotonic() - t0 < DUMMY_WAIT_AFTER_DONE:
             self.check_arrivals()
@@ -1497,15 +1498,16 @@ class DraftRunner:
                 break
             time.sleep(min(self.interval, 1.0))
         if e.dummies and not self._done_skip:
-            e.note("⌛ 늦는 인원을 더 기다리지 않고 지금 명단으로 #내전기록에 올려요")
+            e.note("⌛ 늦는 인원 기다리기 끝 — 지금 명단 그대로")
 
     def set_mode(self, mode):
-        """🎯 판 머리 게임 방식(형탐·동탐·조율). 같은 걸 다시 누르면 해제. 판이 끝난 뒤에는 바꾸지 않는다(기록은 이미 나감)."""
+        """🎯 판 머리 게임 방식(형탐·동탐·조율). 같은 걸 다시 누르면 해제. #내전기록을 올린 뒤에는 바꾸지 않는다."""
         m = str(mode or "").strip()
         if m and m not in GAME_MODES:
             return self.mode
         e = self.engine
-        if e is not None and getattr(e, "phase", "") in ("done", "aborted"):
+        # 📋 [2026-12-13] 기록을 진행자가 버튼으로 올리게 바뀌어 — 판이 끝나도 올리기 전까지는 바꿀 수 있다.
+        if e is not None and (getattr(e, "phase", "") == "aborted" or self.rec_sent):
             return self.mode
         self.mode = "" if m == self.mode else m
         if e is not None:
