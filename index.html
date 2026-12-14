@@ -2076,6 +2076,24 @@ window.SGG_DC_BOOT=(function(){
   .mg-ft{font-size:14px;font-weight:700;line-height:1.35}.mg-fl{font-size:13px;color:var(--sub);line-height:1.5;margin-top:3px}
   .mg-fg.bj{background:#b8860b}
   .mg-fg{font-size:11px;font-weight:800;border-radius:5px;padding:2px 6px;margin-right:6px;color:#fff;background:#d9534f}.mg-fg.nv{background:#8a6a2f}
+  /* 🍘 [2026-12-14 사장님 지시] 웹 맛동산 상점 — 디스코드 상점을 닫고 미니게임 탭에서 산다 */
+  .md-go{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,rgba(255,180,80,.18),transparent);border:1px solid #6a4a20;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:var(--fs-sm)}
+  .md-go button{margin-left:auto;color:#1b1206;background:#ffc46b;border:0;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .md-shop{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .md-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
+  .md-bal{font-size:18px;font-weight:800}.md-bal small{font-size:13px;color:var(--sub);font-weight:600;margin-left:8px}
+  .md-who{font-size:var(--fs-sm);color:var(--sub)}
+  .md-top .mg-sub{min-height:38px;padding:8px 12px;margin-left:auto}
+  .md-note{font-size:13px;color:var(--mut);line-height:1.5;margin:0 0 10px}
+  .md-msg{border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.45;background:#173022;border:1px solid #2f6b47;color:#cdf3da}
+  .md-msg.bad{background:#341818;border-color:#7a3030;color:#ffd6d6}
+  .md-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  .md-it{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--card2)}
+  .md-it-n{font-weight:800;font-size:15px}.md-it-d{font-size:13px;color:var(--sub);line-height:1.45;flex:1}
+  .md-it-f{display:flex;align-items:center;gap:8px}.md-pr{font-weight:800;color:#ffc46b}
+  .md-once{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 7px;color:var(--sub)}
+  .md-buy{margin-left:auto;background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:800;min-height:40px;cursor:pointer}
+  .md-buy[disabled]{background:#3a4258;color:#aab;cursor:default}
   .mg-recent{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,rgba(91,140,255,.16),transparent);border:1px solid #2c3a63;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:var(--fs-sm)}
   .mg-recent a{margin-left:auto;color:#fff;background:var(--accent);border-radius:8px;padding:8px 14px;font-weight:700;text-decoration:none;white-space:nowrap}
   @media (max-width:560px){.mg-hero{min-height:200px}.mg-hero-t{font-size:22px}.mg-grid{grid-template-columns:1fr}.mg-thumb{height:150px}}
@@ -8522,11 +8540,73 @@ function mgPaint(){
       <div class="mg-hero-dots">${CAT.map((g,i)=>`<i class="${i===MG_HERO%CAT.length?"on":""}" onclick="mgHero(${i})" title="${esc(g.name)}"></i>`).join("")}</div>
       <div class="mg-hero-in"><div class="mg-hero-k">🎮 스쿼드 미니게임 · 추천</div><h2 class="mg-hero-t">${hero.ic} ${esc(hero.name)}</h2><p class="mg-hero-d">${esc(hero.hook)}</p>
         <div class="mg-act" style="max-width:300px"><a class="mg-play" href="${hero.url}" onclick="mgPlayed('${hero.id}')">${hero.discord?'📖 시작하는 법 보기':'▶ 지금 플레이'}</a></div></div></div>
+    <div class="md-go">🍘 <b>맛동산 상점</b>이 웹으로 옮겨왔어요. 디스코드 로그인 후 바로 살 수 있어요.<button type="button" onclick="mdShopJump()">상점 열기</button></div>
     ${lg?`<div class="mg-recent">🕹 마지막으로 한 게임 <b>${lg.ic} ${esc(lg.name)}</b><a href="${lg.url}" onclick="mgPlayed('${lg.id}')">${lg.discord?'열기':'이어서 하기'}</a></div>`:""}
     <div class="mg-bar"><button class="mg-chip ${MG_FILTER==="all"?"on":""}" onclick="mgFilter('all')">전체 ${CAT.length}</button>${genres.map(gn=>`<button class="mg-chip ${MG_FILTER===gn?"on":""}" onclick="mgFilter('${gn}')">${esc(gn)}</button>`).join("")}<span class="mg-note">게임을 골라 바로 시작해요</span></div>
     <div class="mg-grid">${games.map(mgGameCard).join("")}${MG_FILTER==="all"?`<div class="mg-card soon"><div class="mg-thumb">🎲</div><div class="mg-body"><h3 class="mg-name">다음 게임 준비 중</h3><p class="mg-desc">새 미니게임이 나오면 이 자리에 카드가 생겨요. 하고 싶은 게임이 있으면 사장님께 말해 주세요!</p></div></div>`:""}</div>
+    <h2 class="mg-h2" id="mdShopH">🍘 맛동산 상점</h2>
+    <div class="md-shop" id="mdShop">${mdShopHtml()}</div>
     <h2 class="mg-h2">🔔 게임 소식</h2>
     <div class="mg-feed">${MG_PATCH===null?`<div class="muted" style="padding:12px 0">불러오는 중…</div>`:feed.length?feed.map(n=>{ const g=MG_CATALOG.find(c=>c.id===n._g); return `<div class="mg-fi"><div class="mg-fd">${esc(_mgFmt(n.date))}</div><div><div class="mg-ft"><span class="mg-fg ${g.id==="nv"?"nv":g.id==="bj"?"bj":""}">${esc(g.name)}</span>${esc(n.title||"")}</div><div class="mg-fl">${(n.lines||[]).slice(0,2).map(l=>mdLite(l)).join("<br>")}</div></div></div>`; }).join(""):`<div class="muted" style="padding:12px 0">아직 소식이 없어요.</div>`}</div>`;
+}
+/* 🍘 [2026-12-14 사장님 지시 「디스코드 맛동산상점 닫아놔서 웹 미니게임탭에 맛동산상점 추가해서 구매할수있게」] 웹 맛동산 상점
+   봇 /md/shop(잔액·상품) · /md/buy(구매) — 상품·가격·1인 1회 규칙은 봇 MD_SHOP 한 곳에서만 온다(웹은 그리기만).
+   로그인은 미니게임과 같은 디스코드 로그인(클랜 서버 멤버만). 응답이 늦으면 같은 상품을 다시 누르게 하지 말고 잔액부터 새로고침하게 한다. */
+const MD_API="https://hth3thmujs.apps.bot-hosting.cloud";
+const MD={st:"idle",d:null,err:"",msg:"",bad:false,busy:""};
+async function mdApi(path,body){
+  const ac=new AbortController(), t=setTimeout(()=>ac.abort(),12000);
+  try{
+    const r=await fetch(MD_API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",referrerPolicy:"no-referrer",signal:ac.signal});
+    let j=null; try{ j=await r.json(); }catch(e){}
+    return {s:r.status,j:j||{}};
+  }catch(e){ return {s:0,j:{}}; } finally{ clearTimeout(t); }
+}
+function mdErrText(s,buying){
+  if(s===401) return "로그인이 만료됐어요. 다시 로그인해 주세요.";
+  if(s===403) return "클랜 디스코드 서버 멤버만 이용할 수 있어요.";
+  if(s===429) return "너무 빨리 눌렀어요. 잠깐 뒤에 다시 눌러 주세요.";
+  if(buying) return "봇 응답이 늦어요. 같은 상품을 다시 누르기 전에 [새로고침]으로 잔액부터 확인해 주세요.";
+  return "봇에 연결하지 못했어요. 잠시 뒤 [새로고침]을 눌러 주세요.";
+}
+function mdRepaint(){ const el=document.getElementById("mdShop"); if(el) el.innerHTML=mdShopHtml(); }
+async function mdShopLoad(){
+  if(!dcValid()){ MD.st="idle"; mdRepaint(); return; }
+  MD.st="loading"; MD.err=""; mdRepaint();
+  const {s,j}=await mdApi("/md/shop",{token:DISCORD_USER.token});
+  if(s===200&&j.ok&&Array.isArray(j.items)){ MD.d=j; MD.st="ok"; }
+  else{ MD.st="err"; MD.err=mdErrText(s,false); if(s===401){ try{ dcLogout(); }catch(e){} } }
+  mdRepaint();
+}
+async function mdBuy(k){
+  if(MD.busy||!MD.d) return;
+  const it=(MD.d.items||[]).find(x=>x.k===k); if(!it) return;
+  if(!confirm(`${it.em} ${it.nm}\n🍘 맛동산 ${it.pr}개로 살까요?\n(보유 ${MD.d.bal}개)`)) return;
+  MD.busy=k; MD.msg=""; mdRepaint();
+  const {s,j}=await mdApi("/md/buy",{token:DISCORD_USER.token,k});
+  MD.busy="";
+  if(s===200&&Array.isArray(j.items)){ MD.d=j; MD.msg=String(j.msg||(j.ok?"구매했어요.":"살 수 없어요.")); MD.bad=!j.ok; }
+  else{ MD.msg=mdErrText(s,true); MD.bad=true; if(s===401){ try{ dcLogout(); }catch(e){} MD.st="idle"; } }
+  mdRepaint();
+}
+function mdShopJump(){ const h=document.getElementById("mdShopH"); if(h) h.scrollIntoView({behavior:"smooth",block:"start"}); if(MD.st==="idle"&&dcValid()) mdShopLoad(); }
+function mdShopHtml(){
+  if(!dcValid()){ MD.d=null; MD.st="idle"; MD.msg=""; return `<p class="md-note">맛동산 잔액을 보고 사려면 디스코드로 로그인해 주세요. 클랜 서버 멤버만 쓸 수 있어요.</p><div class="mg-act" style="max-width:280px"><button class="mg-play" type="button" style="border:0;cursor:pointer" onclick="dcLogin('@games')">🔐 디스코드로 로그인</button></div>`; }
+  if(MD.st==="idle"){ setTimeout(mdShopLoad,0); MD.st="loading"; }
+  if(MD.st==="loading"&&!MD.d) return `<div class="muted" style="padding:8px 0">맛동산 상점을 불러오는 중…</div>`;
+  if(MD.st==="err"&&!MD.d) return `<div class="md-msg bad">${esc(MD.err)}</div><button class="mg-sub" type="button" onclick="mdShopLoad()">🔄 새로고침</button>`;
+  const d=MD.d||{items:[]};
+  const rows=(d.items||[]).map(it=>{
+    const own=!!it.own, short=!own&&Number(d.bal)<Number(it.pr), busy=MD.busy===it.k;
+    const lbl=own?"구매 완료":busy?"구매 중…":short?"맛동산 부족":"구매";
+    return `<div class="md-it"><div class="md-it-n">${esc(it.em)} ${esc(it.nm)}</div><div class="md-it-d">${esc(it.d)}</div>
+      <div class="md-it-f"><span class="md-pr">🍘 ${fmtP(it.pr)}</span>${it.once?`<span class="md-once">1인 1회</span>`:""}<button class="md-buy" type="button" ${(own||short||MD.busy)?"disabled":""} onclick="mdBuy('${escAttr(it.k)}')">${esc(lbl)}</button></div></div>`;
+  }).join("");
+  return `<div class="md-top"><div class="md-bal">🍘 ${fmtP(d.bal)}개<small>🪙 부활 코인 ${fmtP(d.coins)}개</small></div><div class="md-who">${esc(d.name||"")} 님</div><button class="mg-sub" type="button" onclick="mdShopLoad()">🔄 새로고침</button></div>
+    ${MD.msg?`<div class="md-msg${MD.bad?" bad":""}">${esc(MD.msg)}</div>`:""}
+    ${MD.st==="err"?`<div class="md-msg bad">${esc(MD.err)}</div>`:""}
+    <p class="md-note">후원 ${esc(d.rate||"")} (맛장유가 지급) · 포인트와 별개 · 거래 불가 · 브장신 키우기 전용이에요. 🪙 코인은 흐접새우 서바이벌에서 써요.</p>
+    <div class="md-list">${rows}</div>`;
 }
 function mgFilter(f){ MG_FILTER=f; mgPaint(); }
 function mgHero(i){ MG_HERO=i; mgPaint(); mgAuto(); }
@@ -17190,7 +17270,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612141700";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612141730";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
