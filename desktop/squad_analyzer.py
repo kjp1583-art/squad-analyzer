@@ -10854,6 +10854,12 @@ def _lobby_balance_cands(entries, cidx):
         out.append({'nm': nm, 'pw': _captain_power(p, st_), 'pos': _captain_main_pos(p, cidx)})
     return out
 
+def _lobby_balance_key(blue_entries, red_entries):
+    # 팀 안에서 순서만 바뀌면 그대로 두고, 양 팀 간 교환은 감지한다.
+    return tuple(tuple(sorted(tnorm(str((p or {}).get('name') or '')) for p, _ in team))
+                 for team in (blue_entries, red_entries))
+
+
 def _lobby_balance_text(blue_entries, red_entries, cidx=None):
     """대기실 한 줄 문구(여러 줄이면 줄바꿈). 10명이 아니면 빈 문자열."""
     try:
@@ -16608,7 +16614,7 @@ def create_graphic_ui():
 
             try:   # ⚖️ [P-12] 대기실 전력차 — 사람이 바뀔 때만 다시 계산(포지션용 클랜 색인은 백그라운드)
                 if APP_CONFIG.get("lobby_balance", True) and len(local_blue) == 5 and len(local_red) == 5:
-                    _fp = "|".join(sorted(tnorm(str((p or {}).get('name') or '')) for p, _s in local_blue + local_red))
+                    _fp = _lobby_balance_key(local_blue, local_red)
                     _PRE_WR[0], _PRE_WR[1] = local_b_wr, time.time()
                     if _fp != _LB_STATE["fp"]:
                         _LB_STATE["fp"] = _fp
@@ -16616,7 +16622,10 @@ def create_graphic_ui():
                             try: cx = _clan_index()
                             except Exception: cx = None
                             t = _lobby_balance_text(be, re_, cx)
-                            if _LB_STATE["fp"] == fp: root.after(0, lambda: balance_var.set(t))
+                            def apply_balance():
+                                if _LB_STATE["fp"] == fp:
+                                    balance_var.set(t)
+                            root.after(0, apply_balance)
                         threading.Thread(target=_lb_work, daemon=True).start()
                 else:
                     _LB_STATE["fp"] = None

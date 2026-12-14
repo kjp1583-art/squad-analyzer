@@ -80,6 +80,10 @@ def ent(nm, g=None, wr_=0.5, pos=""): return ({'name': nm, 'pos': pos}, ({'games
 bl = [ent("강자#1", 50, 0.7, "탑")] + [ent(f"신입{i}#1") for i in range(4)]
 rd = [ent("약자#1", 50, 0.3, "탑")] + [ent(f"뉴비{i}#1") for i in range(4)]
 exp = ns['_unified_power_one']("강자#1", {'games': 50, 'overall_wr': 0.7}) - ns['_unified_power_one']("약자#1", {'games': 50, 'overall_wr': 0.3})
+key = ns['_lobby_balance_key']
+check("같은 팀 안의 순서 변경은 유지", key(bl, rd) == key(bl[::-1], rd[::-1]))
+check("10명이 그대로여도 팀 간 교환 감지", key(bl, rd) != key(rd[:1] + bl[1:], bl[:1] + rd[1:]))
+check("블루·레드 전체 교체 감지", key(bl, rd) != key(rd, bl))
 t = ns['_lobby_balance_text'](bl, rd)
 check("통합: 기본값 선수 포함 계산", t.startswith(f"⚖️ 예상 승률 블루 {wr(exp)}%") and "🔄" in t, t)
 check("통합: 10명 아님 빈 문자열", ns['_lobby_balance_text'](bl[:4], rd) == "")
