@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스쿼드 타워디펜스 · 플레이 통계</title>
+<!-- 📊 밸런스 로그 모아 보기 (2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
+     봇 GET /td/stats 의 숫자만 그린다(사람 id 없음). 원본은 봇 POST /td/logs(운영자) · 저장 파일 td_logs.jsonl.
+     게임 쪽은 main.gd _log_data / _submit_log, 보내는 쪽은 keyart.js td_log. 판본(LOG_VER)은 밸런스를 바꿀 때마다 올린다. -->
+<style>
+  body{margin:0;background:#120b06;color:#f3e8d4;font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  a{color:#ffcf3f}
+  .wrap{max-width:980px;margin:0 auto;padding:18px 14px 60px}
+  h1{font-size:22px;margin:4px 0 2px;color:#ffe27a}
+  h2{font-size:17px;margin:26px 0 8px;color:#ffe27a}
+  .muted{color:#b9a98c;font-size:13px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+  .bar button,.bar select{font:700 13px/1 system-ui,sans-serif;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#ddd;border-radius:16px;padding:8px 12px;cursor:pointer}
+  .bar button.on{background:#ffcf3f;color:#1d140b;border-color:transparent}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .tile{background:#1d140b;border:1px solid rgba(255,207,63,.25);border-radius:12px;padding:10px 12px}
+  .tile b{display:block;font-size:22px;color:#fff;font-variant-numeric:tabular-nums}
+  .card{background:#1d140b;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.07);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:#b9a98c;font-weight:700;cursor:pointer;user-select:none}
+  th.on{color:#ffe27a}
+  .hb{display:inline-block;height:8px;border-radius:4px;background:#ff9d2e;vertical-align:middle;margin-right:6px}
+  .pos{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;color:#120b06}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="./" class="muted">← 타워디펜스로</a>
+  <h1>📊 스쿼드 타워디펜스 플레이 통계</h1>
+  <div class="muted">판이 끝날 때마다 모인 기록을 합친 숫자예요. 누가 했는지는 보이지 않아요. 1분마다 새로 모아요.</div>
+  <div class="bar" id="bar"></div>
+  <div id="out"><div class="muted">불러오는 중…</div></div>
+</div>
+<script>
+(function () {
+  var API = 'https://hth3thmujs.apps.bot-hosting.cloud';
+  var DIFF = ['쉬움', '보통', '어려움', '지옥', '불지옥'];
+  var POS = { top: ['탑', '#e2334f'], jg: ['정글', '#5fd16a'], mid: ['미드', '#b07cff'], ad: ['원딜', '#ff9a3c'], sup: ['서폿', '#5aa9ff'], jk: ['만능', '#ff7ad9'] };
+  var RW = { gold: '금화', pick: '타워 선택권', upfree: '무료 강화', freesum: '무료 소환', life: '목숨 +5', joker: '조커 타워' };
+  var HID = { gale: '질풍의 추격', dragon: '용의 강림', ironwall: '철벽 진형', master: '클랜마스터' };
+  var KIND = { m: '', j: ' (조커)', h: ' (히든)' };
+  var st = { v: '', diff: '', sort: 'share' }, data = null;
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var pct = function (x) { return (Math.round(x * 1000) / 10) + '%'; };
+  function load() {
+    var q = []; if (st.v) q.push('v=' + encodeURIComponent(st.v)); if (st.diff !== '') q.push('diff=' + st.diff);
+    document.getElementById('out').innerHTML = '<div class="muted">불러오는 중…</div>';
+    fetch(API + '/td/stats' + (q.length ? '?' + q.join('&') : '')).then(function (r) { return r.json(); })
+      .then(function (j) { data = j && j.ok ? j : null; render(); })
+      .catch(function () { data = null; render(); });
+  }
+  function bar() {
+    var h = '<button data-d="" class="' + (st.diff === '' ? 'on' : '') + '">전체</button>' + DIFF.map(function (n, i) {
+      return '<button data-d="' + i + '" class="' + (st.diff === String(i) ? 'on' : '') + '">' + n + '</button>'; }).join('');
+    var vs = data && data.versions || [];
+    h += '<select id="ver"><option value="">모든 판본</option>' + vs.map(function (v) {
+      return '<option value="' + esc(v[0]) + '"' + (st.v === v[0] ? ' selected' : '') + '>판본 ' + esc(v[0]) + ' (' + v[1] + '판)</option>'; }).join('') + '</select>';
+    var b = document.getElementById('bar'); b.innerHTML = h;
+    var bs = b.querySelectorAll('[data-d]'), i;
+    for (i = 0; i < bs.length; i++) bs[i].onclick = function () { st.diff = this.getAttribute('data-d'); load(); };
+    document.getElementById('ver').onchange = function () { st.v = this.value; load(); };
+  }
+  function posTag(p) { var x = POS[p]; return x ? '<span class="pos" style="background:' + x[1] + '">' + x[0] + '</span>' : ''; }
+  function render() {
+    bar();
+    var o = document.getElementById('out');
+    if (!data) { o.innerHTML = '<div class="muted">통계 서버에 아직 연결되지 않았어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+    if (!data.n) { o.innerHTML = '<div class="muted">이 조건으로 모인 판이 아직 없어요.</div>'; return; }
+    var h = '<div class="tiles">' +
+      '<div class="tile">모인 판<b>' + data.n + '</b></div>' +
+      '<div class="tile">로그인 플레이어<b>' + data.players + '</b><span class="muted">익명 ' + data.anon + '판</span></div>' +
+      '<div class="tile">평균 웨이브<b>' + data.wave + '</b></div>' +
+      '<div class="tile">클리어율<b>' + pct(data.clear) + '</b></div>' +
+      '<div class="tile">판당 강화<b>' + data.ups + '</b></div>' +
+      '<div class="tile">판당 판매<b>' + data.sells + '</b></div></div>';
+    if (st.diff === '' && data.diffs) {
+      h += '<h2>난이도별</h2><div class="card"><table><tr><th>난이도</th><th>판</th><th>평균 웨이브</th><th>클리어율</th></tr>' +
+        data.diffs.map(function (d) { return '<tr><td>' + DIFF[d.diff] + '</td><td>' + d.n + '</td><td>' + d.wave + '</td><td>' + pct(d.clear) + '</td></tr>'; }).join('') + '</table></div>';
+    }
+    var cols = [['nm', '캐릭터'], ['pick', '픽률'], ['share', '피해 비중'], ['wave', '평균 웨이브'], ['clear', '클리어율'], ['st', '평균 최고 단계'], ['cnt', '판당 수']];
+    var ch = (data.chars || []).slice().sort(function (a, b) {
+      if (st.sort === 'nm') return a.nm < b.nm ? -1 : 1;
+      return (b[st.sort] - a[st.sort]) || (b.runs - a.runs); });
+    var mx = Math.max.apply(null, ch.map(function (c) { return c[st.sort === 'nm' ? 'share' : st.sort] || 0; }).concat([1e-9]));
+    h += '<h2>캐릭터별 (마지막 보드 기준)</h2><div class="muted">피해 비중 = 그 판 보드 전체 피해 중 이 캐릭터가 낸 몫의 평균. 평균 웨이브·클리어율은 이 캐릭터가 마지막 보드에 있던 판만 센 값이에요. 제목을 누르면 정렬돼요.</div>' +
+      '<div class="card"><table><tr>' + cols.map(function (c) { return '<th data-s="' + c[0] + '" class="' + (st.sort === c[0] ? 'on' : '') + '">' + c[1] + '</th>'; }).join('') + '</tr>' +
+      ch.map(function (c) {
+        var key = st.sort === 'nm' ? 'share' : st.sort, w = Math.max(2, Math.round(60 * (c[key] || 0) / mx));
+        return '<tr><td>' + esc(c.nm) + KIND[c.kind] + posTag(c.pos) + ' <span class="muted">' + esc(c.ab) + '</span></td>' +
+          '<td>' + pct(c.pick) + ' <span class="muted">(' + c.runs + ')</span></td>' +
+          '<td><span class="hb" style="width:' + (key === 'share' ? w : 0) + 'px"></span>' + pct(c.share) + '</td>' +
+          '<td>' + c.wave + '</td><td>' + pct(c.clear) + '</td><td>' + c.st + '</td><td>' + c.cnt + '</td></tr>';
+      }).join('') + '</table></div>';
+    h += '<div class="grid2">';
+    var ps = data.pos_share || {};
+    h += '<div><h2>포지션별 피해 비중</h2><div class="card"><table>' + Object.keys(POS).filter(function (p) { return p in ps; }).map(function (p) {
+      return '<tr><td>' + posTag(p) + '</td><td><span class="hb" style="width:' + Math.round(120 * ps[p]) + 'px"></span>' + pct(ps[p]) + '</td></tr>'; }).join('') + '</table></div></div>';
+    h += '<div><h2>보스 보상 선택률</h2><div class="card"><table><tr><th>보상</th><th>나온 횟수</th><th>고른 횟수</th><th>선택률</th></tr>' +
+      (data.rewards || []).map(function (r) { return '<tr><td>' + esc(RW[r.k] || r.k) + '</td><td>' + r.offered + '</td><td>' + r.picked + '</td><td>' + pct(r.rate) + '</td></tr>'; }).join('') + '</table></div></div>';
+    var hist = data.hist || {}, hk = ['0', '10', '20', '30', '40', '50', '60', '70', '80', '90', '클리어'], hm = Math.max.apply(null, hk.map(function (k) { return hist[k] || 0; }).concat([1]));
+    h += '<div><h2>끝난 웨이브</h2><div class="card"><table>' + hk.map(function (k) {
+      var n = hist[k] || 0; return '<tr><td>' + (k === '클리어' ? '클리어' : (k === '0' ? '1' : k) + '~' + (+k + 9)) + '</td><td><span class="hb" style="width:' + Math.round(120 * n / hm) + 'px"></span>' + n + '</td></tr>'; }).join('') + '</table></div></div>';
+    var why = data.why || {};
+    h += '<div><h2>진 이유</h2><div class="card"><table>' + (Object.keys(why).length ? Object.keys(why).sort(function (a, b) { return why[b] - why[a]; }).map(function (k) {
+      return '<tr><td>' + esc(k) + '</td><td>' + why[k] + '</td></tr>'; }).join('') : '<tr><td class="muted">진 판이 없어요</td></tr>') + '</table></div>' +
+      '<h2>히든 조합</h2><div class="card"><table>' + ((data.hidden || []).length ? data.hidden.map(function (x) {
+      return '<tr><td>' + esc(HID[x[0]] || x[0]) + '</td><td>' + x[1] + '판</td></tr>'; }).join('') : '<tr><td class="muted">아직 없어요</td></tr>') + '</table></div></div>';
+    h += '</div>';
+    o.innerHTML = h;
+    var ths = o.querySelectorAll('[data-s]'), i;
+    for (i = 0; i < ths.length; i++) ths[i].onclick = function () { st.sort = this.getAttribute('data-s'); render(); };
+  }
+  load();
+})();
+</script>
+</body>
+</html>

@@ -184,6 +184,13 @@
 - 저장: 봇 `/emb/save`(디스코드 로그인한 본인 = 팀장 이름일 때만 · 운영자는 누구든) → 봇 `emblems.json` · 읽기 `/emb/all`. 저장값이 없는 팀은 `_embAssign` 이 이름 순으로 해시 배정(같은 회차 안에서 문양·배경색이 안 겹침).
 - 시험: `tests/web_emblem_test.js`(웹) · `tests/emb_test.py`(봇).
 
+## 📊 타워디펜스 밸런스 로그 (2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
+- 판이 끝나면 `godot/towerdef/main.gd` `_submit_log` → `towerdef_godot/keyart.js` `td_log` → 봇 `POST /td/log` → 봇 `td_logs.jsonl`(한 줄 한 판, 30MB 넘으면 `.1`).
+- 모은 통계: `towerdef_godot/stats.html`(봇 `GET /td/stats?v=&diff=` · 사람 id 없음) · 원본: 봇 `POST /td/logs {token, n}`(운영자만).
+- **밸런스를 바꿔 릴리스할 때마다 `main.gd` `LOG_VER` 를 올린다** — 통계를 판본별로 갈라 보는 키다.
+- 남기는 칸을 바꾸면 봇 `_td_log_clean`(받는 칸 목록)과 시험 `tests/td_log_test.py` 를 같이 고친다. 개인정보는 디스코드 id 하나만(IP·이름·토큰 저장 금지).
+- 로그 확인용 자동 플레이: `godot --headless --path . -- --auto --fast --seed=3 --diff=1 --quiet --logjson` → `LOG {...}` 줄.
+
 ## 배포
 - 두 저장소 모두 `claude/project-cloud-migration-0qtorl` 에서 작업 → main 으로 fast-forward
 - 웹을 고쳤으면 `index.html` 의 `BUILD_ID` 를 올린다(안 올리면 캐시 때문에 안 바뀐 것처럼 보인다)

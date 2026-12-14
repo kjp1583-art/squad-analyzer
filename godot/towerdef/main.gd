@@ -479,6 +479,13 @@ var won := false
 var speed_x := 1
 var boss_id := -1
 var lose_why := ""
+# 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
+# 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
+const LOG_VER := "2026-12-14c"
+var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
+var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
+var lg_sell: Array = []        # 단계별 판매 수(1~10)
+var lg_up := 0                 # 강화 횟수
 var up_atk := {}
 var up_spd := {}
 var free_up := 0
@@ -553,7 +560,7 @@ const RUN_PATH := "user://towerdef_run3.cfg"   # 9단계(2026-12-14)부터 단�
 const R_CONT := Rect2(160, 956, 400, 74)
 const RUN_KEYS := ["wave", "wave_t", "spawn_left", "spawn_t", "gold", "lives", "summons", "kills", "t_play",
 	"boss_id", "up_atk", "up_spd", "free_up", "free_sum", "buffs", "st_joker", "st_jmerge", "st_growkill",
-	"ecall_n", "ecall_gold", "merges_n", "crafted", "st_hidden", "st_t5", "mis", "mis_clear",
+	"ecall_n", "ecall_gold", "merges_n", "crafted", "st_hidden", "st_t5", "mis", "mis_clear", "lg_rw", "lg_leak", "lg_sell", "lg_up",
 	"cells", "enemies", "next_eid", "speed_x", "diff", "spawn_n"]
 var run_wave := 0          # 이어할 판의 웨이브(0이면 없음)
 var run_diff := 0
@@ -582,6 +589,7 @@ const UP_CW := 132.0
 const UP_GAP := 7.0
 
 var autoplay := false
+var log_print := false          # 시험용: 판이 끝나면 밸런스 로그를 LOG 줄로 찍는다(--logjson)
 # 2026-12-14 사장님 「프레임이 뚝뚝 끊긴다」 — 매 프레임 다시 그리던 지도(길·지형·칸 바닥)를 한 번만 그려 두는 층.
 # map_layer 는 부모보다 먼저(뒤에) 그려지고, 카메라는 위치·배율만 바꾼다. 내용이 바뀔 때(map_key)만 다시 그린다.
 var cv: CanvasItem = self
@@ -1037,6 +1045,8 @@ func _ready() -> void:
 			shot_path = sp2[1]
 		if a == "--over":
 			shot_over = true
+		if a == "--logjson":
+			log_print = true
 		if a == "--automerge":   # 시험용: 자동조합 켠 채로
 			auto_merge_arg = true
 		if a == "--webui":   # 화면 확인용: 웹 전용 단추(순위표)를 데스크톱에서도 그린다
@@ -2092,6 +2102,12 @@ func _start() -> void:
 	free_sum = 0
 	ecall_n = 0
 	ecall_gold = 0
+	lg_rw = []
+	lg_leak = {}
+	lg_sell = []
+	lg_sell.resize(ST_HID)
+	lg_sell.fill(0)
+	lg_up = 0
 	for p in POS_KEYS:
 		up_atk[p] = 0
 		up_spd[p] = 0
@@ -2138,6 +2154,46 @@ func _submit_rank() -> void:
 	JavaScriptBridge.eval("window.td_submit && window.td_submit(%s)" % JSON.stringify(JSON.stringify(d)), true)
 
 
+# 📊 밸런스 로그 한 판 — 밸런스에 필요한 것만(누가 했는지는 웹이 디스코드 id 만 붙인다)
+func _log_data() -> Dictionary:
+	var tw: Array = []
+	for i in range(cells.size()):
+		var t = cells[i]
+		if t == null:
+			continue
+		var nm := ""
+		var kind := "m"
+		if is_hidden(t):
+			nm = String(HIDDEN[t.hd].nm)
+			kind = "h"
+		elif t.get("jk", false):
+			nm = "조커"
+			kind = "j"
+		else:
+			nm = String(members[t.m].n)
+		# [이름, 단계, 포지션, 능력, 이번 판 누적 피해, 종류(m 클랜원·j 조커·h 히든), 칸, 성장 처치]
+		tw.append([nm, int(t.s), tower_pos(t), String(t_ab(t).get("nm", "")), int(float(t.get("dsum", 0.0))), kind, i, int(t.get("gk", 0))])
+	var up := {}
+	var syn := {}
+	for p in POS_KEYS:
+		up[p] = [int(up_atk[p]), int(up_spd[p])]
+		syn[p] = int(syn_n.get(p, 0))
+	return {"v": LOG_VER, "diff": diff, "wave": wave if not won else WAVES, "won": won, "why": lose_why, "t": int(t_play),
+		"kills": kills, "summons": summons, "lives": lives, "gold": gold, "up": up, "upn": lg_up, "sell": lg_sell,
+		"rw": lg_rw, "leak": lg_leak, "syn": syn, "full": syn_full, "hid": crafted.keys(), "mis": _mis_done_n(),
+		"ecall": ecall_n, "merges": merges_n, "tw": tw, "wide": wmap}
+
+
+func _submit_log() -> void:
+	if autoplay:
+		if log_print:
+			print("LOG ", JSON.stringify(_log_data()))
+		return
+	if not OS.has_feature("web"):
+		return
+	JavaScriptBridge.eval("window.td_log && window.td_log(%s)" % JSON.stringify(JSON.stringify(_log_data())), true)
+
+
 # ⏩ 2·3배속 — 디스코드 맛동산 상점 「배속 해금」을 산 사람만(2026-12-14 사장님 지시). 기본은 1배속.
 #   웹: 첫 화면(keyart.js)이 봇 /td/me 의 spd 를 window.td_spd 에 넣는다. 웹이 아닌 곳(편집기·자동 시험)은 막지 않는다.
 func _spd_ok() -> bool:
@@ -2159,6 +2215,7 @@ func _over(w: bool, why: String = "") -> void:
 	_save_best()
 	play_sfx("win" if w else "lose")
 	_submit_rank()
+	_submit_log()
 	if autoplay:
 		var ups := ""
 		for p in POS_KEYS:
@@ -2488,6 +2545,8 @@ func _sell(i: int) -> void:
 	if t == null:
 		return
 	gold += SELL_BACK[t.s - 1]
+	if lg_sell.size() >= t.s:
+		lg_sell[t.s - 1] = int(lg_sell[t.s - 1]) + 1
 	_float_ui(r_sell().get_center() + Vector2(0, -80), "+%d" % SELL_BACK[t.s - 1], GOLD)
 	cells[i] = null
 	if sel_cell == i:
@@ -2704,6 +2763,7 @@ func _upgrade(kind: String, p: String) -> bool:
 		up_atk[p] += 1
 	else:
 		up_spd[p] += 1
+	lg_up += 1
 	play_sfx("upgrade")
 	_tut_next(2)
 	return true
@@ -2755,6 +2815,7 @@ func _pick_stage() -> int:
 
 func _take_reward(k: String) -> void:
 	state = "play"
+	lg_rw.append([wave, rewards.duplicate(), k])
 	match k:
 		"gold":
 			gold += _reward_gold()
@@ -3420,6 +3481,7 @@ func _step_enemies(dt: float) -> void:
 		if e.d >= elen(e):
 			enemies.erase(e)
 			lives -= BOSS_LEAK if e.boss else 1
+			lg_leak[str(wave)] = int(lg_leak.get(str(wave), 0)) + (BOSS_LEAK if e.boss else 1)
 			play_sfx("leak", 0.25)
 			if e.boss:
 				boss_id = -1

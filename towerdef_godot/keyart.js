@@ -67,6 +67,30 @@
   };
   (function () { var a = pendGet(); if (a.length && dcUser()) a.forEach(function (r) { send(r); }); })();
 
+  // ── 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」) ──
+  // 게임(main.gd _submit_log)이 판이 끝날 때 window.td_log(JSON 문자열)을 부른다. 로그인했으면 디스코드 토큰을 붙여(서버는 디스코드 id 만 남긴다), 아니면 익명으로 봇 /td/log 에 보낸다.
+  // 화면에는 아무것도 띄우지 않는다. 서버가 잠깐 안 되면 이 기기에 3판까지 두었다가 다음에 다시 보낸다. 모아 본 통계: stats.html
+  var LPEND = 'td_log_pend';
+  function lpGet() { try { var a = JSON.parse(localStorage.getItem(LPEND) || '[]'); return Array.isArray(a) ? a.slice(-3) : []; } catch (e) { return []; } }
+  function lpSet(a) { try { localStorage.setItem(LPEND, JSON.stringify(a.slice(-3))); } catch (e) {} }
+  function sendLog(lg) {
+    var u = dcUser(), b = { log: lg };
+    if (u) b.token = u.token;
+    return api('/td/log', b).then(function (j) {
+      var rest = lpGet().filter(function (r) { return r.rid !== lg.rid; });
+      if (j && !j.ok && (j.code === 'net' || j.code === 'http' || j.code === 'busy')) rest.push(lg);
+      lpSet(rest);
+      return j;
+    });
+  }
+  window.td_log = function (s) {
+    var d; try { d = typeof s === 'string' ? JSON.parse(s) : s; } catch (e) { return; }
+    if (!d || typeof d !== 'object') return;
+    d.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    sendLog(d);
+  };
+  setTimeout(function () { lpGet().forEach(function (r, i) { setTimeout(function () { sendLog(r); }, 16000 * i); }); }, 4000);
+
   // ── 키아트 덮개 ──
   var noCover = /[?&]ka=off/i.test(location.search);
   var css = [
@@ -178,7 +202,7 @@
     '<img class="art" src="' + IMG + '" alt="스쿼드 타워디펜스" decoding="async" fetchpriority="high"><div class="foot">' +
     '<div class="tags">' + tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div>' +
     '<button type="button" class="go" disabled><i class="bar"></i><span>로딩 0%</span></button>' +
-    '<div class="acct"></div><div class="board"></div>' +
+    '<div class="acct"></div><div class="board"></div><a class="muted" href="stats.html" target="_blank" rel="noopener" style="color:#b9a98c">📊 모두의 플레이 통계 보기</a>' +
     '<div class="muted">쉬움을 깨면 보통, 보통을 깨면 어려움 … 불지옥까지 차례로 열려요.</div></div></div></div>';
   document.body.appendChild(el);
   btn = el.querySelector('.go'); lab = btn.querySelector('span'); bar = btn.querySelector('.bar');
