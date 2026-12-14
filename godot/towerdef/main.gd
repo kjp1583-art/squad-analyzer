@@ -1920,16 +1920,16 @@ func can_merge(a: int, b: int) -> bool:
 	return ta.m == tb.m
 
 
-# 자동조합 — 3上까지(AUTO_MAX_ST) 같은 사람 둘을 한 번에 한 쌍씩. 조커·히든은 손으로만.
+# 자동조합 — 3上까지(AUTO_MAX_ST) 같은 사람 둘을 한 번에 한 쌍씩. 조커·히든·잠긴 타워(lk)는 손으로만.
 # 남는 칸은 버프 바닥·고지대 쪽을 우선한다.
 func _auto_merge_once() -> bool:
 	for i in range(cells.size()):
 		var ta = cells[i]
-		if ta == null or i == drag_from or ta.get("jk", false) or is_hidden(ta) or int(ta.s) > AUTO_MAX_ST:
+		if ta == null or i == drag_from or ta.get("jk", false) or ta.get("lk", false) or is_hidden(ta) or int(ta.s) > AUTO_MAX_ST:
 			continue
 		for j in range(i + 1, cells.size()):
 			var tb = cells[j]
-			if tb == null or j == drag_from or tb.get("jk", false) or is_hidden(tb):
+			if tb == null or j == drag_from or tb.get("jk", false) or tb.get("lk", false) or is_hidden(tb):
 				continue
 			if not can_merge(i, j):
 				continue
@@ -2385,6 +2385,9 @@ func _press(p: Vector2) -> void:
 		if sel_cell >= 0 and cells[sel_cell] != null and _tm_rect(sel_cell).has_point(p):
 			_cycle_target(sel_cell)
 			return
+		if sel_cell >= 0 and cells[sel_cell] != null and _lk_rect(sel_cell).has_point(p):
+			_toggle_lock(sel_cell)
+			return
 		if R_ECALL.has_point(p) and ecall_avail():
 			_early_call()
 			return
@@ -2564,6 +2567,16 @@ func _process(delta: float) -> void:
 				drag_from = src
 				dragging = true
 				drag_pos = Vector2(330, 500)
+		elif shot_demo == "lock":   # 잠긴 타워 하나를 골라 정보창의 잠금 버튼을 보인다
+			var lc := cell_at(Vector2(230, 400)) if not wmap else 10
+			var lc2 := cell_at(Vector2(590, 620)) if not wmap else 22
+			if lc >= 0:
+				cells[lc] = _new_tower(3)
+				cells[lc].lk = true
+				sel_cell = lc
+			if lc2 >= 0 and lc2 != lc:
+				cells[lc2] = _new_tower(5)
+				cells[lc2].lk = true
 		queue_redraw()
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
@@ -3140,6 +3153,48 @@ func _roll_buffs() -> void:
 	var keys: Array = BUFF.keys()
 	for j in range(n):
 		buffs.append({"i": pool[j], "k": keys[rng.randi() % keys.size()]})
+	# 2026-12-14 사장님 「금화 지형 위치가 구려서 넣을 일이 없다 · 앞라인 쪽으로 당겨」
+	# 금화 칸은 입구 쪽 앞 절반 길을 사거리 안에 많이 두는 칸(상위 6칸 중 하나)으로 옮긴다
+	var front := _front_cells(6)
+	var taken := {}
+	for b in buffs:
+		if b.k != "gold":
+			taken[int(b.i)] = true
+	for b in buffs:
+		if b.k != "gold":
+			continue
+		var cand: Array = []
+		for c in front:
+			if not taken.has(int(c)):
+				cand.append(int(c))
+		if cand.size() > 0:
+			b.i = cand[rng.randi() % cand.size()]
+		taken[int(b.i)] = true
+
+
+# 앞라인 칸 — 길 앞쪽(입구 → 길이의 FRONT_FRAC)을 사거리 250 안에 가장 많이 두는 칸 n개
+const FRONT_FRAC := 0.45
+func _front_cells(n: int) -> Array:
+	var sm: Array = []
+	for k in range(lanes.size()):
+		var q := 0.0
+		while q < float(lanes[k].len) * FRONT_FRAC:
+			sm.append(lane_pos(k, q))
+			q += 12.0
+	var arr: Array = []
+	for i in range(n_cells()):
+		var c := cell_rect(i).get_center()
+		var sc := 0.0
+		for p in sm:
+			if p.distance_to(c) <= 250.0:
+				sc += 1.0
+		arr.append([sc, i])
+	arr.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	var out: Array = []
+	for k in range(min(n, arr.size())):
+		if float(arr[k][0]) > 0.0:
+			out.append(int(arr[k][1]))
+	return out
 
 
 func tower_dmg(i: int) -> float:
@@ -4248,10 +4303,7 @@ func _draw_cells() -> void:
 			var san := tower_rng(i)
 			draw_arc(r.get_center(), san, 0, TAU, 64, Color(1, 1, 1, 0.30), 3.0)
 			_rrect(r.grow(3), Color(0, 0, 0, 0), 12, Color(1, 1, 1, 0.85), 3)
-		if cells[i] != null and rec_mat.has(i):
-			var mp: float = 0.5 + 0.5 * sin(t_play * 7.0 + float(i))
-			_rrect(r.grow(5), Color(0, 0, 0, 0), 13, Color(GOLD, 0.30 + 0.60 * mp), 3)
-			_star(Vector2(r.end.x - 7.0, r.position.y + 7.0), 8.0 + 2.5 * mp, Color(1, 0.95, 0.55, 0.55 + 0.45 * mp), 1.0)
+		# 2026-12-14 사장님 「고티어 타워 반짝이는 효과 제거」 — 조합 재료 타워의 깜빡이는 금테·별은 없앴다(알림은 [조합] 버튼만)
 
 # 고지대 표시 — 빈 칸엔 산 그림 + 글자, 타워 위엔 왼쪽 아래 작은 산 배지
 func _draw_hill_mark(r: Rect2, empty: bool) -> void:
@@ -4400,6 +4452,11 @@ func _draw_tile(t, r: Rect2, a: float, ci: int = -1) -> void:
 		var tmc: Color = TM_COL[tm0]
 		draw_line(Vector2(r.position.x + 1.5, r.position.y + 13.0), Vector2(r.position.x + 1.5, r.end.y - 13.0), Color(tmc, 0.85 * a), 3.0)
 		draw_circle(Vector2(r.position.x + 1.5, r.position.y + 8.0), 2.8, Color(tmc, a))
+	if t.get("lk", false):
+		var lc := Vector2(r.end.x - 13.0, r.position.y + 14.0)
+		draw_circle(lc, 12.0, Color(0, 0, 0, 0.70 * a))
+		draw_arc(lc, 12.0, 0, TAU, 18, Color(GOLD, a), 2.0)
+		_padlock(lc + Vector2(0, 1.5), 11.0, Color(GOLD, a))
 
 # 2026-12-14 사장님 「타워를 드래그해서 합쳐지는 타워를 찾을 때 점선으로 가이드 유도선」
 # 끌고 있는 타워 → 합칠 수 있는 모든 타워로 단계 색 점선(화면 좌표). 화면 밖 타워는 가장자리 화살표.
@@ -4477,17 +4534,15 @@ func _draw_hidden(t, r: Rect2, a: float, ci: int = -1) -> void:
 	var nh := TH_N
 	var ch := TH_S
 	var bh := TH_B
-	var gp: float = 0.5 + 0.5 * sin(t_play * 3.2)
+	var gp := 0.5   # 2026-12-14 반짝임 제거 — 맥박 없이 고정
 	_rrect(r, Color(col.darkened(0.74), a), 10)
 	var pr := Rect2(r.position.x + 3.0, r.position.y + nh + ch, r.size.x - 6.0, r.size.y - nh - ch - bh - 1.0)
 	_rrect(pr, Color(col.darkened(0.88), a * 0.95), 4)
 	draw_circle(pr.get_center(), pr.size.x * 0.46, Color(col, 0.10 + 0.08 * gp))
-	draw_arc(pr.get_center(), pr.size.x * 0.42, t_play * 1.4, t_play * 1.4 + TAU, 18, Color(col, 0.35 * a), 2.0)
 	var tx: Texture2D = tex.get(String(h.img))
 	if tx:
 		var s: float = min(pr.size.x - 2.0, pr.size.y - 2.0)
 		draw_texture_rect(tx, Rect2(pr.get_center().x - s * 0.5, pr.get_center().y - s * 0.5 + 1.0, s, s), false, Color(1, 1, 1, a))
-	_star(Vector2(r.end.x - 10.0, pr.end.y - 9.0), 5.0 + 2.5 * gp, Color(col.lightened(0.35), a), a)
 	# 이름 바 (16px)
 	_rrect(Rect2(r.position, Vector2(r.size.x, nh + 1.0)), Color(col.darkened(0.90), 0.92 * a), 10, Color(0, 0, 0, 0), 0, 10, 10, 0, 0)
 	var hn := _name_disp(String(h.nm), r.size.x - 6.0)
@@ -5099,7 +5154,40 @@ func _info_top(i: int) -> float:
 
 
 func _tm_rect(i: int) -> Rect2:
-	return Rect2(32, _info_top(i) + _info_h(i) - 42.0, W - 64, 36)
+	return Rect2(32, _info_top(i) + _info_h(i) - 42.0, W - 64 - LK_W - 8.0, 36)
+
+
+# 2026-12-14 사장님 「자동조합에 휘말리지 않는 타워 잠금」 — 정보창 오른쪽 아래 버튼. 손으로 끌어 합치는 건 그대로 된다.
+const LK_W := 132.0
+func _lk_rect(i: int) -> Rect2:
+	return Rect2(W - 32 - LK_W, _info_top(i) + _info_h(i) - 42.0, LK_W, 36)
+
+
+func _toggle_lock(i: int) -> void:
+	var t = cells[i]
+	if t == null:
+		return
+	t.lk = not t.get("lk", false)
+	_float_ui(_lk_rect(i).get_center() + Vector2(-120, -40),
+		"잠금 — 자동조합 제외" if t.lk else "잠금 풀림", GOLD if t.lk else Color(1, 1, 1, 0.85), 20)
+	play_sfx("click")
+
+
+# 자물쇠 그림(글꼴에 이모지가 없을 수 있어 직접 그린다). c = 몸통 가운데, s = 몸통 너비
+func _padlock(c: Vector2, s: float, col: Color, open := false) -> void:
+	var bw := s
+	var bh := s * 0.78
+	var body := Rect2(c.x - bw * 0.5, c.y - bh * 0.35, bw, bh)
+	var sr := s * 0.30
+	var sc := Vector2(c.x + (s * 0.22 if open else 0.0), body.position.y - (s * 0.10 if open else 0.0))
+	draw_arc(sc, sr, PI, TAU, 12, col, maxf(2.0, s * 0.14))
+	var lx: float = sc.x - sr
+	var rx: float = sc.x + sr
+	draw_line(Vector2(lx, sc.y), Vector2(lx, body.position.y + 1.0), col, maxf(2.0, s * 0.14))
+	if not open:
+		draw_line(Vector2(rx, sc.y), Vector2(rx, body.position.y + 1.0), col, maxf(2.0, s * 0.14))
+	_rrect(body, col, maxf(2.0, s * 0.14))
+	draw_circle(Vector2(c.x, body.get_center().y - 1.0), maxf(1.5, s * 0.10), Color(0, 0, 0, 0.75 * col.a))
 
 
 func _draw_info(i: int) -> void:
@@ -5141,6 +5229,11 @@ func _draw_info(i: int) -> void:
 	_btn(tr, Color(tc.darkened(0.78), 0.96), Color(tc, 0.85))
 	_text(Vector2(tr.position.x + 12, tr.position.y + 25), "타겟 · %s" % TM_NM[tm], 20, Color(tc.lightened(0.35), 1.0), 200.0, false, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(Vector2(tr.position.x + 12, tr.position.y + 25), "%s · 탭해서 전환" % TM_DS[tm], 15, Color(1, 1, 1, 0.72), tr.size.x - 24.0, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var lr := _lk_rect(i)
+	var lk: bool = t.get("lk", false)
+	_btn(lr, Color(0.20, 0.16, 0.04, 0.96) if lk else Color(0.08, 0.1, 0.07, 0.96), GOLD if lk else Color(1, 1, 1, 0.45))
+	_padlock(Vector2(lr.position.x + 24.0, lr.get_center().y + 2.0), 16.0, GOLD if lk else Color(1, 1, 1, 0.8), not lk)
+	_text(Vector2(lr.position.x + 40.0, lr.position.y + 25), "잠김" if lk else "잠금", 20, GOLD if lk else Color.WHITE, lr.size.x - 48.0)
 
 
 func _draw_bubbles() -> void:
