@@ -203,7 +203,7 @@ const BOSSES := {
 	25: {"img": "boss_sr", "nm": "신림 · 각성", "mul": 4.0, "sp": 47.0, "ln": ["장신씨, 이번엔 진짜 스탭입니다.", "각성했으니 다시 하시죠."]},
 	30: {"img": "boss_ddo", "nm": "또뀨 · 진실의 방", "mul": 3.6, "sp": 45.0, "ln": ["규정이 바뀌었습니다.", "이제부턴 제가 심판입니다."]},
 	35: {"img": "boss_tw", "nm": "태웅 · 폭주", "mul": 3.3, "sp": 52.0, "ln": ["씩씩씩!!! 이제 멈출 수 없어", "4연패면... 5연패도 하는거지."]},
-	40: {"img": "boss_bgb", "nm": "배고배고 대장", "mul": 3.0, "sp": 44.0, "ln": ["콘서트 끝나고 한 판 더?", "롤체만 하다 왔습니다."]},
+	40: {"img": "boss_bgb2", "nm": "배고배고 대장", "mul": 3.0, "sp": 44.0, "ln": ["콘서트 끝나고 한 판 더?", "롤체만 하다 왔습니다."]},
 	45: {"img": "boss_fin", "nm": "흐접새우 · 증바람", "mul": 2.7, "sp": 43.0, "ln": ["증바람 한 번 더 하실분?", "캐리 픽으로 끝내드리죠."]},
 	50: {"img": "boss_fin", "nm": "흐접새우 본체 · 최종", "mul": 2.5, "sp": 42.0, "ln": ["이게 마지막 캐리 픽임", "잘못들었습니다? 이번엔 안 끝났습니다."]},
 }
@@ -502,7 +502,8 @@ func _ready() -> void:
 	for k in ["char_ildj", "char_jjg", "char_mms", "char_ddmj", "char_kyo", "char_amd", "char_bbb", "boss_bgb",
 			"hero_brj", "av_ari", "av_hee", "av_ugeoji", "char_psg", "char_yumi", "char_hrb", "char_ssu",
 			"char_jester", "char_hanip", "char_hao", "char_team",
-			"boss_sr", "boss_ddo", "boss_tw", "boss_fin",
+			"boss_sr", "boss_ddo", "boss_tw", "boss_fin", "boss_bgb2",
+			"pos_top", "pos_jg", "pos_mid", "pos_ad", "pos_sup", "pos_jk",
 			"mob_slime", "mob_goblin", "mob_mage", "mob_golem"]:
 		tex[k] = load("res://assets/img/%s.webp" % k)
 	audio_ok = DisplayServer.get_name() != "headless"
@@ -3810,13 +3811,13 @@ func _draw_tile(t, r: Rect2, a: float, ci: int = -1) -> void:
 	_rrect(r, Color(col.darkened(0.68), a), 10)
 	var pr := Rect2(r.position.x + 3.0, r.position.y + nh + ch, r.size.x - 6.0, r.size.y - nh - ch - bh - 1.0)
 	_rrect(pr, Color(col.darkened(0.78), a * 0.92), 4)
-	var img_key: String = sp.img if sp != null else "hero_brj"
-	var tx: Texture2D = tex.get(img_key)
+	# 고유 그림이 없는 클랜원은 포지션 그림(탑·정글·미드·원딜·서폿·만능)
+	var img_key: String = sp.img if sp != null else "pos_" + p
+	var tx: Texture2D = tex.get(img_key, tex.get("hero_brj"))
 	if tx:
 		var s: float = min(pr.size.x - 2.0, pr.size.y - 2.0)
 		var ir := Rect2(pr.get_center().x - s * 0.5, pr.get_center().y - s * 0.5 + 1.0, s, s)
-		var tnt := Color(1, 1, 1, a) if sp != null else Color.WHITE.lerp(pc, 0.16)
-		draw_texture_rect(tx, ir, false, Color(tnt.r, tnt.g, tnt.b, a if sp != null else a * 0.92))
+		draw_texture_rect(tx, ir, false, Color(1, 1, 1, a))
 		_pos_badge(p, Vector2(ir.position.x + s * 0.16, ir.position.y + s * 0.84), s * 0.145, a)
 	# 이름 바(전체 폭) — 16px 이름 하나만. 성장·버프 타일은 글자 없는 표시로 그림 모서리에
 	_rrect(Rect2(r.position, Vector2(r.size.x, nh + 1.0)), Color(0, 0, 0, 0.58 * a), 10, Color(0, 0, 0, 0), 0, 10, 10, 0, 0)
