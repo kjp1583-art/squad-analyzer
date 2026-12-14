@@ -572,6 +572,13 @@ const UP_CW := 132.0
 const UP_GAP := 7.0
 
 var autoplay := false
+# 2026-12-14 사장님 「프레임이 뚝뚝 끊긴다」 — 매 프레임 다시 그리던 지도(길·지형·칸 바닥)를 한 번만 그려 두는 층.
+# map_layer 는 부모보다 먼저(뒤에) 그려지고, 카메라는 위치·배율만 바꾼다. 내용이 바뀔 때(map_key)만 다시 그린다.
+var cv: CanvasItem = self
+var sb_cache := {}
+var nd_cache := {}
+var map_layer: Node2D
+var map_key := ""
 var fast := 1
 var quiet := false
 
@@ -580,6 +587,14 @@ var audio_ok := true
 var bgm_player: AudioStreamPlayer
 var bgm_started := false
 var muted := false
+# 2026-12-14 사장님 「볼륨이 온오프만 되고 조절이 안 된다」 — 스피커를 누르면 음량 창(배경음악·효과음 따로)
+var vol_open := false
+var vol_bgm := 0.8
+var vol_sfx := 0.8
+var vol_drag := -1
+const R_VOL := Rect2(420, 64, 288, 190)
+const BGM_DB := -10.0
+const SFX_DB := -4.0
 var auto_merge := false   # 저장: SAVE_PATH b/auto
 var auto_t := 0.0
 var auto_merge_arg := false
@@ -592,6 +607,11 @@ var hit_n := 0
 
 func _ready() -> void:
 	_sb = StyleBoxFlat.new()
+	RenderingServer.set_default_clear_color(Color("#22331f"))
+	map_layer = Node2D.new()
+	map_layer.show_behind_parent = true
+	add_child(map_layer)
+	map_layer.draw.connect(_draw_map_layer)
 	font = load("res://assets/font/Pretendard-Bold.subset.woff2")
 	var fb = load("res://assets/font/fallback_cjk.ttf")
 	if fb and font is FontFile:
@@ -684,16 +704,100 @@ func _setup_audio() -> void:
 	if b is AudioStreamMP3:
 		(b as AudioStreamMP3).loop = true
 	bgm_player.stream = b
-	bgm_player.volume_db = -10.0
+	bgm_player.volume_db = BGM_DB
 	add_child(bgm_player)
 	# 2026-12-14 효과음 교체 — Kenney CC0 재료를 겹쳐 만든 한 방 소리(tooling/towerdef_sfx.py · assets/audio/CREDITS.txt)
 	for k in ["click", "summon", "merge", "hit", "hit2", "hit3", "kill", "upgrade", "boss", "win", "lose", "wave", "leak"]:
 		sfx_streams[k] = load("res://assets/audio/sfx_%s.wav" % k)
 	for i in range(6):
 		var p := AudioStreamPlayer.new()
-		p.volume_db = -4.0
+		p.volume_db = SFX_DB
 		add_child(p)
 		sfx_players.append(p)
+	_apply_vol()
+
+
+func _apply_vol() -> void:
+	if bgm_player == null:
+		return
+	bgm_player.volume_db = BGM_DB + linear_to_db(maxf(vol_bgm, 0.001))
+	for p in sfx_players:
+		p.volume_db = SFX_DB + linear_to_db(maxf(vol_sfx, 0.001))
+	var want_bgm: bool = audio_ok and bgm_started and not muted and vol_bgm > 0.01
+	if want_bgm and not bgm_player.playing:
+		bgm_player.play()
+	elif not want_bgm and bgm_player.playing:
+		bgm_player.stop()
+
+
+func _vol_bar(k: int) -> Rect2:
+	return Rect2(R_VOL.position.x + 20.0, R_VOL.position.y + 84.0 + 66.0 * k, R_VOL.size.x - 40.0, 16.0)
+
+
+func _vol_mute_rect() -> Rect2:
+	return Rect2(R_VOL.end.x - 104.0, R_VOL.position.y + 12.0, 92.0, 34.0)
+
+
+func _vol_set(k: int, x: float) -> void:
+	var b := _vol_bar(k)
+	var v: float = clampf((x - b.position.x) / b.size.x, 0.0, 1.0)
+	v = snappedf(v, 0.05)
+	if k == 0:
+		vol_bgm = v
+	else:
+		vol_sfx = v
+	if v > 0.0 and muted:
+		muted = false
+	_apply_vol()
+
+
+# 음량 창 누르기 — 창이 열려 있으면 이 입력은 여기서 끝난다
+func _vol_press(p: Vector2) -> bool:
+	if not vol_open:
+		if R_MUTE.has_point(p):
+			vol_open = true
+			play_sfx("click")
+			return true
+		return false
+	if R_VOL.has_point(p):
+		if _vol_mute_rect().has_point(p):
+			muted = not muted
+			_apply_vol()
+			_save_cfg()
+			play_sfx("click")
+			return true
+		for k in range(2):
+			if _vol_bar(k).grow_individual(6, 22, 6, 22).has_point(p):
+				vol_drag = k
+				_vol_set(k, p.x)
+				return true
+		return true
+	vol_open = false   # 창 밖을 누르면 닫기만
+	_save_cfg()
+	return true
+
+
+func _draw_vol() -> void:
+	var r := R_VOL
+	_rrect(Rect2(r.position + Vector2(0, 4), r.size), Color(0, 0, 0, 0.35), 14)
+	_rrect(r, Color(0.06, 0.08, 0.05, 0.97), 14, Color(GOLD, 0.7), 2)
+	_text(Vector2(r.position.x + 20, r.position.y + 37), "소리", 24, GOLD, -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+	var mr := _vol_mute_rect()
+	_btn(mr, Color(BAD.darkened(0.5), 0.95) if muted else Color(0.12, 0.15, 0.11, 0.95), BAD if muted else Color(1, 1, 1, 0.45))
+	_text(Vector2(mr.position.x, mr.position.y + 23), "음소거 중" if muted else "음소거", 17, Color.WHITE, mr.size.x)
+	var nm := ["배경음악", "효과음"]
+	for k in range(2):
+		var b := _vol_bar(k)
+		var v: float = vol_bgm if k == 0 else vol_sfx
+		var al: float = 0.45 if muted else 1.0
+		_text(Vector2(b.position.x, b.position.y - 12), nm[k], 19, Color(1, 1, 1, 0.9 * al), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(b.position.x, b.position.y - 12), "%d%%" % int(round(v * 100.0)), 19, Color(GOLD, al), b.size.x, false, HORIZONTAL_ALIGNMENT_RIGHT)
+		_rrect(b, Color(1, 1, 1, 0.14), 8)
+		if v > 0.0:
+			_rrect(Rect2(b.position, Vector2(maxf(16.0, b.size.x * v), b.size.y)), Color(GOLD, 0.85 * al), 8)
+		var kx: float = b.position.x + b.size.x * v
+		draw_circle(Vector2(kx, b.get_center().y), 14.0, Color(0, 0, 0, 0.35))
+		draw_circle(Vector2(kx, b.get_center().y - 1.0), 12.0, Color(1, 1, 1, al))
 
 
 # 첫 터치(사용자 제스처)에서 BGM 시작 — 브라우저 자동재생 정책
@@ -701,22 +805,11 @@ func _bgm_start() -> void:
 	if not audio_ok or bgm_started or bgm_player == null:
 		return
 	bgm_started = true
-	if not muted:
-		bgm_player.play()
-
-
-func _toggle_mute() -> void:
-	muted = not muted
-	if not audio_ok or bgm_player == null:
-		return
-	if muted:
-		bgm_player.stop()
-	elif bgm_started:
-		bgm_player.play()
+	_apply_vol()
 
 
 func play_sfx(k: String, cd: float = 0.0) -> void:
-	if not audio_ok or muted or not sfx_streams.has(k):
+	if not audio_ok or muted or vol_sfx <= 0.01 or not sfx_streams.has(k):
 		return
 	if cd > 0.0:
 		var t := Time.get_ticks_msec() / 1000.0
@@ -1465,6 +1558,10 @@ func _load_best() -> void:
 		tut_done = bool(cf.get_value("b", "tut", false))
 		if not autoplay:
 			auto_merge = bool(cf.get_value("b", "auto", false))
+		vol_bgm = clampf(float(cf.get_value("b", "vbgm", 0.8)), 0.0, 1.0)
+		vol_sfx = clampf(float(cf.get_value("b", "vsfx", 0.8)), 0.0, 1.0)
+		muted = bool(cf.get_value("b", "mute", false))
+		_apply_vol()
 		if not autoplay:
 			diff = clampi(int(cf.get_value("b", "diff", 0)), 0, DIFF.size() - 1)
 		for d in range(DIFF.size()):
@@ -1503,6 +1600,9 @@ func _save_cfg() -> void:
 		cf.set_value("b", _bkey("today", d), today_d[d])
 	cf.set_value("b", "tut", tut_done)
 	cf.set_value("b", "auto", auto_merge)
+	cf.set_value("b", "vbgm", vol_bgm)
+	cf.set_value("b", "vsfx", vol_sfx)
+	cf.set_value("b", "mute", muted)
 	cf.set_value("b", "diff", diff)
 	cf.save(SAVE_PATH)
 
@@ -2305,6 +2405,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if state != "title":
 			cam_y += (-90.0 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 90.0) / cam_s
 			_cam_clamp()
+	elif ev is InputEventMouseMotion and vol_drag >= 0:
+		_vol_set(vol_drag, to_local(ev.position).x)
 	elif ev is InputEventMouseMotion and scroll_drag:
 		_scroll_to(to_local(ev.position).y)
 	elif ev is InputEventMouseMotion and panning:
@@ -2334,9 +2436,7 @@ func _up_rect(col: int, kind: String) -> Rect2:
 
 func _press(p: Vector2) -> void:
 	_bgm_start()
-	if R_MUTE.has_point(p):
-		_toggle_mute()
-		play_sfx("click")
+	if _vol_press(p):
 		return
 	if state == "play":
 		if paused:
@@ -2498,6 +2598,11 @@ func _scroll_to(sy: float) -> void:
 
 
 func _release(p: Vector2) -> void:
+	if vol_drag >= 0:
+		vol_drag = -1
+		_save_cfg()
+		play_sfx("click")
+		return
 	panning = false
 	scroll_drag = false
 	if drag_from < 0:
@@ -2577,6 +2682,10 @@ func _process(delta: float) -> void:
 			if lc2 >= 0 and lc2 != lc:
 				cells[lc2] = _new_tower(5)
 				cells[lc2].lk = true
+		elif shot_demo == "vol":
+			vol_open = true
+			vol_bgm = 0.6
+		_sync_map_layer()
 		queue_redraw()
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
@@ -2591,6 +2700,7 @@ func _process(delta: float) -> void:
 		elif drag_pos.y > MAP_B - 70.0 and drag_pos.y < MAP_B + 20.0:
 			cam_y += 620.0 * delta
 			_cam_clamp()
+	_sync_map_layer()
 	if state == "play":
 		if sell_arm >= 0:
 			sell_arm_t -= delta
@@ -3786,14 +3896,22 @@ func _icon_reward(k: String, c: Vector2, s: float, col: Color) -> void:
 			draw_circle(c, s * 0.30, col)
 func _rrect(r: Rect2, c: Color, rad: int = 8, bd: Color = Color(0, 0, 0, 0), bw: int = 0,
 		ktl: int = -1, ktr: int = -1, kbl: int = -1, kbr: int = -1) -> void:
-	_sb.bg_color = c
-	_sb.border_color = bd
-	_sb.set_border_width_all(bw)
-	_sb.corner_radius_top_left = rad if ktl < 0 else ktl
-	_sb.corner_radius_top_right = rad if ktr < 0 else ktr
-	_sb.corner_radius_bottom_left = rad if kbl < 0 else kbl
-	_sb.corner_radius_bottom_right = rad if kbr < 0 else kbr
-	draw_style_box(_sb, r)
+	# 같은 모양은 만들어 둔 상자를 다시 쓴다 — 매번 속성을 바꾸면 상자가 바뀜 알림을 쏴서 느리다(2026-12-14 끊김)
+	var key := Vector4i(c.to_rgba32(), bd.to_rgba32(), rad | (bw << 8), (ktl + 1) | ((ktr + 1) << 8) | ((kbl + 1) << 16) | ((kbr + 1) << 24))
+	var sb: StyleBoxFlat = sb_cache.get(key)
+	if sb == null:
+		if sb_cache.size() > 2048:
+			sb_cache.clear()
+		sb = StyleBoxFlat.new()
+		sb.bg_color = c
+		sb.border_color = bd
+		sb.set_border_width_all(bw)
+		sb.corner_radius_top_left = rad if ktl < 0 else ktl
+		sb.corner_radius_top_right = rad if ktr < 0 else ktr
+		sb.corner_radius_bottom_left = rad if kbl < 0 else kbl
+		sb.corner_radius_bottom_right = rad if kbr < 0 else kbr
+		sb_cache[key] = sb
+	cv.draw_style_box(sb, r)
 
 
 func _star(c: Vector2, rad: float, col: Color, al: float) -> void:
@@ -3979,12 +4097,9 @@ func _draw_boss_banner() -> void:
 # ── 그리기 ──
 func _draw() -> void:
 	var vs := get_viewport_rect().size
-	draw_rect(Rect2(-position, vs), Color("#22331f"))
-	if wmap:
-		_rrect(map_r(), Color("#2c4227"), 14)
-	# 지도 층 — 카메라 변환(확대 1.0 · 전체 보기 · 가로 지도는 화면에 맞춤)
+	# 바탕·지도·칸 바닥은 map_layer 가 한 번 그려 둔 것(_draw_map_layer) — 여기선 움직이는 것만
 	draw_set_transform(view_o() - Vector2(cam_x, cam_y) * cam_s, 0.0, Vector2(cam_s, cam_s))
-	_draw_map()
+	_draw_map_live()
 	for z in zones:
 		var za: float = clamp(z.t, 0.0, 1.0)
 		draw_circle(z.p, z.r, Color(1.0, 0.45, 0.1, 0.18 * za))
@@ -4064,11 +4179,13 @@ func _draw() -> void:
 			_draw_pick()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_mute()
+	if vol_open:
+		_draw_vol()
 
 func _text(p: Vector2, s: String, fs: int, c: Color, w: float = -1.0, outline: bool = false, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	if outline:
-		draw_string_outline(font, p, s, align, w, fs, 6, Color(0, 0, 0, c.a))
-	draw_string(font, p, s, align, w, fs, c)
+		cv.draw_string_outline(font, p, s, align, w, fs, 6, Color(0, 0, 0, c.a))
+	cv.draw_string(font, p, s, align, w, fs, c)
 
 
 func _fit(s: String, w: float, fs: int) -> int:
@@ -4079,6 +4196,16 @@ func _fit(s: String, w: float, fs: int) -> int:
 
 # 이름이 넘치면 폰트를 줄이고, 그래도 넘치면 말줄임 — CJK 폴백 폰트 실측 차이를 감안한다
 func _name_disp(s: String, w: float) -> Array:
+	var ck := "%s|%d" % [s, int(w)]
+	var hit = nd_cache.get(ck)
+	if hit != null:
+		return hit
+	var res := _name_disp_calc(s, w)
+	nd_cache[ck] = res
+	return res
+
+
+func _name_disp_calc(s: String, w: float) -> Array:
 	var nfs := TILE_FS
 	while nfs > TILE_FS and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > w:
 		nfs -= 1
@@ -4090,18 +4217,71 @@ func _name_disp(s: String, w: float) -> Array:
 	return [out + "…", nfs]
 
 
+# 지도 층 — 내용이 바뀔 때만 다시 그린다(카메라는 위치·배율만)
+func _sync_map_layer() -> void:
+	if map_layer == null:
+		return
+	map_layer.position = view_o() - Vector2(cam_x, cam_y) * cam_s
+	map_layer.scale = Vector2(cam_s, cam_s)
+	var k := "%s|%d|%d|%s" % [wmap, map_seed, n_cells(), str(buffs)]
+	if wmap:
+		k += "|%s|%s|%s|%.4f" % [vsz, position, map_layer.position, cam_s]
+	if k != map_key:
+		map_key = k
+		map_layer.queue_redraw()
+
+
+func _draw_map_layer() -> void:
+	cv = map_layer
+	if wmap:
+		cv.draw_set_transform_matrix(map_layer.transform.affine_inverse())
+		_rrect(map_r(), Color("#2c4227"), 14)
+		cv.draw_set_transform_matrix(Transform2D.IDENTITY)
+	_draw_map()
+	_draw_cell_bases()
+	cv = self
+
+
+# 칸 바닥(그림자·바탕·버프 바닥 바탕) — 판 안에서 바뀌지 않는다
+func _draw_cell_bases() -> void:
+	for i in range(cells.size()):
+		var r := cell_rect(i)
+		var bk := buff_at(i)
+		_rrect(Rect2(r.position + Vector2(0, 3), r.size), Color(0, 0, 0, 0.20), 11)
+		if bk != "":
+			var bc: Color = BUFF[bk].col
+			_rrect(r, Color(bc.darkened(0.74), 0.60), 11, Color(bc, 0.55), 2)
+		else:
+			_rrect(r, Color(1, 1, 1, 0.05), 11, Color(1, 1, 1, 0.09), 2)
+
+
+# 지도에서 움직이는 것 — 우리 진영 테두리 깜빡임만
+func _draw_map_live() -> void:
+	var e := pts[pts.size() - 1]
+	var gp: float = 0.5 + 0.5 * sin(t_play * 4.0)
+	if wmap:
+		_rrect(Rect2(world_w() - 100, e.y - 70, 120, 28), Color(0, 0, 0, 0), 6, Color(BAD, 0.55 + 0.35 * gp), 2)
+	else:
+		_rrect(Rect2(e.x - 52, WORLD_H - 30, 104, 24), Color(0, 0, 0, 0), 6, Color(BAD, 0.55 + 0.35 * gp), 2)
+
+
+# 화면에 보이는 월드 범위(칸 하나만큼 여유) — 보이지 않는 칸은 그리지 않는다
+func _vis_world() -> Rect2:
+	return Rect2((-position - view_o()) / cam_s + Vector2(cam_x, cam_y), vsz / cam_s).grow(PAD_H)
+
+
 func _draw_map() -> void:
 	if wmap:
-		draw_rect(Rect2(-WIDE_PAD, Vector2(world_w(), world_h()) + WIDE_PAD * 2.0), Color("#2c4227"))
+		cv.draw_rect(Rect2(-WIDE_PAD, Vector2(world_w(), world_h()) + WIDE_PAD * 2.0), Color("#2c4227"))
 	else:
-		draw_rect(Rect2(0, 0, WORLD_W, WORLD_H + 60.0), Color("#2c4227"))
+		cv.draw_rect(Rect2(0, 0, WORLD_W, WORLD_H + 60.0), Color("#2c4227"))
 	for k in range(14):
 		var yy: float = world_h() * (0.04 + 0.07 * float(k))
 		var xx: float = world_w() * (0.12 + 0.19 * float((k * 3) % 5))
 		if wmap:
 			xx = world_w() * (0.04 + 0.07 * float(k))
 			yy = world_h() * (0.12 + 0.19 * float((k * 3) % 5))
-		draw_circle(Vector2(xx, yy), 120.0, Color(1, 1, 1, 0.012))
+		cv.draw_circle(Vector2(xx, yy), 120.0, Color(1, 1, 1, 0.012))
 	_draw_terrain_under()
 	var edge := Color("#8f7f58")
 	var road := Color("#c9b98f")
@@ -4117,9 +4297,9 @@ func _draw_map() -> void:
 		for L in lanes:
 			var lp: PackedVector2Array = L.pts
 			for i in range(lp.size() - 1):
-				draw_line(lp[i], lp[i + 1], pc, pw)
+				cv.draw_line(lp[i], lp[i + 1], pc, pw)
 			for v in lp:
-				draw_circle(v, pw * 0.5, pc)
+				cv.draw_circle(v, pw * 0.5, pc)
 	_draw_terrain_over()
 	for k in range(lanes.size()):
 		var d := 120.0
@@ -4129,11 +4309,11 @@ func _draw_map() -> void:
 			var b := lane_pos(k, d + 14.0)
 			var dir := (b - a).normalized()
 			var n := Vector2(-dir.y, dir.x)
-			draw_colored_polygon(PackedVector2Array([a + dir * 11, a - dir * 7 + n * 8, a - dir * 7 - n * 8]), Color(0, 0, 0, 0.12))
+			cv.draw_colored_polygon(PackedVector2Array([a + dir * 11, a - dir * 7 + n * 8, a - dir * 7 - n * 8]), Color(0, 0, 0, 0.12))
 			d += 220.0
 	# 입구 · 우리 진영
 	var e := pts[pts.size() - 1]
-	var gp: float = 0.5 + 0.5 * sin(t_play * 4.0)
+	var gp := 0.0   # 깜빡임은 _draw_map_live 가 위에 덧그린다
 	if wmap:
 		var st2 := pts[0]
 		_rrect(Rect2(-30, st2.y - 66, 80, 26), Color(0.1, 0.1, 0.1, 0.72), 6, Color(1, 1, 1, 0.35), 2)
@@ -4159,15 +4339,15 @@ func _draw_terrain_under() -> void:
 		_rrect(r, Color("#6f7a3e"), 16, Color("#a9b56a"), 3)
 		for j in range(3):
 			var y := r.position.y + 14.0 + 30.0 * float(j)
-			draw_line(Vector2(r.position.x + 10, y), Vector2(r.end.x - 10, y), Color(1, 1, 0.8, 0.07), 2.0)
+			cv.draw_line(Vector2(r.position.x + 10, y), Vector2(r.end.x - 10, y), Color(1, 1, 0.8, 0.07), 2.0)
 	# 늪 — 서쪽 갈래 구간 주변 물웅덩이
 	for z in lanes[0].zones:
 		var d: float = z[0]
 		while d <= float(z[1]):
 			var p := lane_pos(0, d)
 			var wob: float = sin(d * 0.05) * 10.0
-			draw_circle(p + Vector2(wob, -wob * 0.6), 58.0, Color("#2d4a3a"))
-			draw_circle(p + Vector2(-wob, wob * 0.5), 44.0, Color("#3b5e4b"))
+			cv.draw_circle(p + Vector2(wob, -wob * 0.6), 58.0, Color("#2d4a3a"))
+			cv.draw_circle(p + Vector2(-wob, wob * 0.5), 44.0, Color("#3b5e4b"))
 			d += 34.0
 	for p in rocks:
 		_draw_rock(p, 1.0)
@@ -4177,13 +4357,13 @@ func _draw_terrain_under() -> void:
 
 # 길 위 지형 — 늪 물빛 · 협곡 절벽 벽 · 표지
 func _draw_terrain_over() -> void:
-	var tt := t_play
+	var tt := 0.0   # 한 번만 그리는 층이라 물방울은 멈춘 그림
 	for z in lanes[0].zones:
 		var d: float = z[0]
 		while d <= float(z[1]):
 			var p := lane_pos(0, d)
-			draw_circle(p, PATH_W * 0.52, Color("#4d6b4f"))
-			draw_circle(p + Vector2(sin(tt * 1.3 + d) * 8.0, cos(tt + d * 0.3) * 6.0), 6.0, Color(0.75, 0.95, 0.80, 0.18))
+			cv.draw_circle(p, PATH_W * 0.52, Color("#4d6b4f"))
+			cv.draw_circle(p + Vector2(sin(tt * 1.3 + d) * 8.0, cos(tt + d * 0.3) * 6.0), 6.0, Color(0.75, 0.95, 0.80, 0.18))
 			d += 16.0
 		var mp := lane_pos(0, (float(z[0]) + float(z[1])) * 0.5)
 		_map_sign(mp + Vector2(0, -6), "늪", "이동 -28%", Color("#7fe0a8"))
@@ -4198,8 +4378,8 @@ func _draw_terrain_over() -> void:
 			for sgn in [-1.0, 1.0]:
 				var c: Vector2 = a + n * sgn * (PATH_W * 0.5 + 6.0)
 				var jag: float = 7.0 + 5.0 * absf(sin(d * 0.11 + sgn))
-				draw_colored_polygon(PackedVector2Array([c - dir * 9.0, c + dir * 9.0, c + n * sgn * jag * 2.2]), Color("#6b5a48"))
-				draw_colored_polygon(PackedVector2Array([c - dir * 6.0, c + dir * 6.0, c + n * sgn * jag * 1.4]), Color("#8a7660"))
+				cv.draw_colored_polygon(PackedVector2Array([c - dir * 9.0, c + dir * 9.0, c + n * sgn * jag * 2.2]), Color("#6b5a48"))
+				cv.draw_colored_polygon(PackedVector2Array([c - dir * 6.0, c + dir * 6.0, c + n * sgn * jag * 1.4]), Color("#8a7660"))
 			d += 12.0
 			side = -side
 		var mp := lane_pos(1, (float(z[0]) + float(z[1])) * 0.5)
@@ -4214,19 +4394,19 @@ func _map_sign(p: Vector2, nm: String, sub: String, col: Color) -> void:
 
 
 func _draw_rock(p: Vector2, k: float) -> void:
-	draw_circle(p + Vector2(4, 10) * k, 36.0 * k, Color(0, 0, 0, 0.25))
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-34, 14) * k, p + Vector2(-26, -20) * k, p + Vector2(-4, -34) * k,
+	cv.draw_circle(p + Vector2(4, 10) * k, 36.0 * k, Color(0, 0, 0, 0.25))
+	cv.draw_colored_polygon(PackedVector2Array([p + Vector2(-34, 14) * k, p + Vector2(-26, -20) * k, p + Vector2(-4, -34) * k,
 		p + Vector2(24, -24) * k, p + Vector2(36, 6) * k, p + Vector2(18, 28) * k, p + Vector2(-16, 30) * k]), Color("#6d6a5f"))
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-22, -14) * k, p + Vector2(-4, -28) * k, p + Vector2(18, -18) * k,
+	cv.draw_colored_polygon(PackedVector2Array([p + Vector2(-22, -14) * k, p + Vector2(-4, -28) * k, p + Vector2(18, -18) * k,
 		p + Vector2(4, -6) * k]), Color("#8d8a7c"))
 
 
 func _draw_tree_patch(p: Vector2) -> void:
 	for o in [Vector2(-20, -24), Vector2(18, -14), Vector2(-8, 18), Vector2(22, 30)]:
 		var c: Vector2 = p + o
-		draw_circle(c + Vector2(3, 8), 20.0, Color(0, 0, 0, 0.22))
-		draw_circle(c, 20.0, Color("#2f5a2c"))
-		draw_circle(c + Vector2(-5, -6), 11.0, Color("#44773c"))
+		cv.draw_circle(c + Vector2(3, 8), 20.0, Color(0, 0, 0, 0.22))
+		cv.draw_circle(c, 20.0, Color("#2f5a2c"))
+		cv.draw_circle(c + Vector2(-5, -6), 11.0, Color("#44773c"))
 
 
 # 오른쪽 스크롤 막대 — 지금 보는 곳 · 적 위치(빨강) · 보스(큰 점). 누르고 끌면 그곳으로 이동
@@ -4267,17 +4447,16 @@ func _draw_auto_btn() -> void:
 
 
 func _draw_cells() -> void:
+	var vis := _vis_world()
 	for i in range(cells.size()):
 		var r := cell_rect(i)
+		if not vis.intersects(r) and i != sel_cell:
+			continue
 		var bk := buff_at(i)
-		_rrect(Rect2(r.position + Vector2(0, 3), r.size), Color(0, 0, 0, 0.20), 11)
 		if bk != "":
 			var bc: Color = BUFF[bk].col
 			var pulse: float = 0.10 + 0.05 * sin(t_play * 3.0 + float(i))
-			_rrect(r.grow(4.0), Color(bc, pulse), 13)
-			_rrect(r, Color(bc.darkened(0.74), 0.60), 11, Color(bc, 0.55), 2)
-		else:
-			_rrect(r, Color(1, 1, 1, 0.05), 11, Color(1, 1, 1, 0.09), 2)
+			_rrect(r.grow(4.0), Color(0, 0, 0, 0), 13, Color(bc, pulse), 4)
 		if cells[i] != null:
 			if i == drag_from and dragging:
 				_draw_tile(cells[i], r, 0.25, i)
@@ -5074,7 +5253,7 @@ func _draw_bottom() -> void:
 
 func _draw_mute() -> void:
 	var c := R_MUTE.get_center()
-	var on := not muted
+	var on := not muted and (vol_bgm > 0.01 or vol_sfx > 0.01)
 	_btn(R_MUTE, Color(0.1, 0.13, 0.1, 0.85), Color("#ffcf3f") if on else Color(1, 1, 1, 0.35))
 	draw_rect(Rect2(c.x - 15, c.y - 4, 6, 8), Color(1, 1, 1, 0.9))
 	draw_colored_polygon(PackedVector2Array([Vector2(c.x - 9, c.y - 8), Vector2(c.x - 2, c.y - 14), Vector2(c.x - 2, c.y + 14), Vector2(c.x - 9, c.y + 8)]), Color(1, 1, 1, 0.9))
