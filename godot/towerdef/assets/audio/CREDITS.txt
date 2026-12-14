@@ -1,4 +1,4 @@
-클랜 디펜스 효과음 (sfx_*.wav) — 2026-12-14
+스쿼드 타워디펜스 효과음 (sfx_*.wav) — 2026-12-14
 
 재료: Kenney (www.kenney.nl) 효과음 팩 — Impact Sounds · Interface Sounds · Music Jingles
 라이선스: Creative Commons Zero (CC0) — 개인·교육·상업 용도 모두 무료, 출처 표기 의무 없음(고마움 표시로 적어 둠)

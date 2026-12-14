@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""클랜 디펜스 효과음 만들기 (2026-12-14 사장님 「뿅뿅거리기만 하니까 임팩트 있는 소리로」).
+"""스쿼드 타워디펜스 효과음 만들기 (2026-12-14 사장님 「뿅뿅거리기만 하니까 임팩트 있는 소리로」).
 
 재료: Kenney 효과음 팩(CC0 · 출처 표기 불필요 · 상업 이용 가능) — Impact Sounds / Interface Sounds / Music Jingles.
   https://kenney.nl/assets  (받은 곳: github.com/series-ai/jam-ready-assets 의 kenney-* 폴더 · LFS 원본은

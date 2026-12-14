@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""🎴 클랜 디펜스 키아트(첫 화면 그림) 조립 — 게임에 이미 들어 있는 일러스트(OpenAI 이미지로 뽑은 것)와 실제 게임 화면을 겹쳐 만든다.
+"""🎴 스쿼드 타워디펜스 키아트(첫 화면 그림) 조립 — 게임에 이미 들어 있는 일러스트(OpenAI 이미지로 뽑은 것)와 실제 게임 화면을 겹쳐 만든다.
 사용: python3 tooling/towerdef_keyart.py <게임 화면 png(1920x1080)> towerdef_godot/keyart/ka.webp
   게임 화면은: godot --path godot/towerdef --rendering-driver opengl3 --resolution 1920x1080 -- --auto --fast --seed=3 --diff=0 --shot=40:/tmp/play.png (xvfb-run)
 2026-12-14: 이 세션은 OpenAI 이미지 API 에 못 닿아서 새 그림 대신 조립본으로 만들었다 — API 가 되면 이 그림을 새 일러스트로 바꿔도 된다."""
@@ -72,9 +72,12 @@ def main(play, out):
     put(c, 'hero_brj', 400, 1600, 1214, glow=(255, 230, 120))
     # 제목
     f = ImageFont.truetype(FONT, 250); f2 = ImageFont.truetype(FONT, 82)
-    title = '클랜 디펜스'; sub = 'SQUAD TOWER DEFENSE'
+    title = '스쿼드 타워디펜스'; sub = 'SQUAD TOWER DEFENSE'
     tl = Image.new('RGBA', (W, H)); dt = ImageDraw.Draw(tl)
-    tw = dt.textlength(title, font=f); tx, ty = (W - tw) / 2, 40
+    fs = 250
+    while dt.textlength(title, font=f) > W - 160 and fs > 120:   # 긴 이름은 글자를 줄여 가로에 맞춘다
+        fs -= 6; f = ImageFont.truetype(FONT, fs)
+    tw = dt.textlength(title, font=f); tx, ty = (W - tw) / 2, 40 + (250 - fs) // 2
     for k, col in [(36, (90, 20, 0, 255)), (20, (255, 120, 20, 255))]:
         dt.text((tx, ty + 14), title, font=f, fill=col, stroke_width=k, stroke_fill=col)
     gl = tl.filter(ImageFilter.GaussianBlur(26)); c.alpha_composite(gl); c.alpha_composite(tl)

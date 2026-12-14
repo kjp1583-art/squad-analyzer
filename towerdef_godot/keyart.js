@@ -1,4 +1,4 @@
-/* 🏰 클랜 디펜스 키아트 첫 화면 + 🏆 순위표 (2026-12-14 사장님 「흐접새우서바이벌처럼 키아트페이지 따로 · 랭킹시스템 추가」)
+/* 🏰 스쿼드 타워디펜스 키아트 첫 화면 + 🏆 순위표 (2026-12-14 사장님 「흐접새우서바이벌처럼 키아트페이지 따로 · 랭킹시스템 추가」)
    - 고닷 웹 빌드(index.html)는 다시 내보내면 덮어써진다 → index.html 끝에 <script src="keyart.js?v=…"></script> 한 줄만 다시 넣으면 된다(아리의 카페와 같은 방식).
    - 엔진을 뒤에서 받는 동안 키아트를 띄우고, 다 받으면 「게임 시작」 버튼이 켜진다. 누르면 덮개가 걷히고 캔버스에 포커스(이 클릭이 소리 잠금도 푼다).
    - 그림: keyart/ka.webp (만드는 법은 tooling/towerdef_keyart.py)
@@ -12,7 +12,7 @@
   var DIFF = ['쉬움', '보통', '어려움', '지옥', '불지옥'];
   var DCOL = ['#5fd16a', '#ffcf3f', '#e2334f', '#b05cff', '#ff6a1f'];
   var WAVES = 50;
-  var IMG = 'keyart/ka.webp?v=20261214a';
+  var IMG = 'keyart/ka.webp?v=20261214b';
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var num = function (v, lo, hi) { v = Math.floor(+v); return isFinite(v) && v >= lo && v <= hi ? v : null; };
 
@@ -163,9 +163,9 @@
   var tags = ['🐣 클랜원 소환', '🔗 같은 사람 합치기', '🗺 자리 전략', '🔥 불지옥까지'];
   el = document.createElement('div');
   el.id = 'ka';
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '클랜 디펜스');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '스쿼드 타워디펜스');
   el.innerHTML = '<div class="blur"></div><a class="back" href="../">← SQUAD.GG</a><div class="stage"><div class="card">' +
-    '<img class="art" src="' + IMG + '" alt="클랜 디펜스" decoding="async" fetchpriority="high"><div class="foot">' +
+    '<img class="art" src="' + IMG + '" alt="스쿼드 타워디펜스" decoding="async" fetchpriority="high"><div class="foot">' +
     '<div class="tags">' + tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div>' +
     '<button type="button" class="go" disabled><i class="bar"></i><span>로딩 0%</span></button>' +
     '<div class="acct"></div><div class="board"></div>' +
