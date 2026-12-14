@@ -58,11 +58,14 @@ const WAVE_SEC := 24.0
 const SPAWN_N := 18
 const SPAWN_SEC := 13.0
 const LIVES := 25
-# 난이도 — 0 쉬움(원래 밸런스 그대로) · 1 보통 · 2 어려움. 적 체력·이동 속도·처치/웨이브 금화·목숨만 바꾼다
+# 난이도 — 0 쉬움(원래 밸런스 그대로) · 1 보통 · 2 어려움 · 3 지옥 · 4 불지옥. 적 체력·이동 속도·처치/웨이브 금화·목숨만 바꾼다
+# 쉬움을 깨야 보통이 열리고, 보통을 깨야 어려움 … 불지옥까지 차례로 열린다(_unlocked · 2026-12-14 사장님 지시)
 const DIFF := [
 	{"nm": "쉬움", "hp": 1.0, "sp": 1.0, "gold": 1.0, "lives": 25, "col": Color("#5fd16a")},
 	{"nm": "보통", "hp": 1.1, "sp": 1.03, "gold": 1.0, "lives": 20, "col": Color("#ffcf3f")},
 	{"nm": "어려움", "hp": 1.22, "sp": 1.05, "gold": 0.95, "lives": 15, "col": Color("#e2334f")},
+	{"nm": "지옥", "hp": 1.45, "sp": 1.1, "gold": 0.92, "lives": 10, "col": Color("#b05cff")},
+	{"nm": "불지옥", "hp": 1.75, "sp": 1.14, "gold": 0.88, "lives": 5, "col": Color("#ff6a1f")},
 ]
 const BOSS_LEAK := 8
 const START_GOLD := 150
@@ -389,8 +392,9 @@ var spawn_t := 0.0
 var gold := START_GOLD
 var lives := LIVES
 var diff := 0              # 난이도(DIFF 인덱스) — 첫 화면에서 고르고, 고른 값은 저장
-var best_d := [0, 0, 0]    # 난이도별 최고 웨이브
-var today_d := [0, 0, 0]   # 난이도별 오늘 최고
+var best_d := [0, 0, 0, 0, 0]    # 난이도별 최고 웨이브(깨면 WAVES+1)
+var today_d := [0, 0, 0, 0, 0]   # 난이도별 오늘 최고
+var unlock_msg := ""             # 이번 판으로 새로 열린 난이도(결과 화면에 띄움)
 var summons := 0
 var kills := 0
 var t_play := 0.0
@@ -447,6 +451,7 @@ var next_eid := 1
 var drag_from := -1
 var drag_pos := Vector2.ZERO
 var shot_t := -1.0
+var web_ui := OS.has_feature("web")   # 웹 빌드(순위표 단추 표시) — 화면 확인 때는 --webui
 var shot_path := ""
 var shot_over := false
 var shot_camy := -1.0
@@ -473,7 +478,12 @@ const RUN_KEYS := ["wave", "wave_t", "spawn_left", "spawn_t", "gold", "lives", "
 var run_wave := 0          # 이어할 판의 웨이브(0이면 없음)
 var run_diff := 0
 func _diff_rect(i: int) -> Rect2:
-	return Rect2(148 + i * 144, 1162, 136, 60)
+	return Rect2(88 + i * 110, 1162, 104, 60)
+
+
+# 난이도 해금: 바로 아래 난이도를 깼거나, 이미 그 난이도로 뛴 기록이 있으면(예전부터 보통·어려움을 하던 사람) 열려 있다
+func _unlocked(d: int) -> bool:
+	return autoplay or d <= 0 or int(best_d[d]) > 0 or int(best_d[d - 1]) > WAVES
 
 var best_wave := 0
 var best_day := ""
@@ -485,6 +495,7 @@ const R_SPEED := Rect2(558, 928, 72, 120)
 const R_PAUSE := Rect2(636, 928, 72, 120)
 const R_MUTE := Rect2(660, 14, 48, 44)
 const R_START := Rect2(160, 1040, 400, 110)
+const R_RANK := Rect2(250, 300, 220, 50)   # 첫 화면 「🏆 순위표」(웹에서만 — 키아트 덮개를 다시 연다)
 const UP_X := 12.0
 const UP_Y := 1060.0
 const UP_CW := 132.0
@@ -553,6 +564,8 @@ func _ready() -> void:
 			shot_path = sp2[1]
 		if a == "--over":
 			shot_over = true
+		if a == "--webui":   # 화면 확인용: 웹 전용 단추(순위표)를 데스크톱에서도 그린다
+			web_ui = true
 		if a.begins_with("--camy="):
 			shot_camy = float(a.substr(7))
 		if a.begins_with("--demo="):
@@ -1313,6 +1326,8 @@ func _load_best() -> void:
 		for d in range(DIFF.size()):
 			best_d[d] = int(cf.get_value("b", _bkey("all", d), 0))
 			today_d[d] = int(cf.get_value("b", _bkey("today", d), 0)) if best_day == seed_day else 0
+	while diff > 0 and not _unlocked(diff):
+		diff -= 1
 	_sync_best()
 
 
@@ -1323,7 +1338,11 @@ func _sync_best() -> void:
 
 func _save_best() -> void:
 	var w := wave if not won else WAVES + 1
+	var was := _unlocked(diff + 1) if diff + 1 < DIFF.size() else true
 	best_d[diff] = max(int(best_d[diff]), w)
+	unlock_msg = ""
+	if not was and _unlocked(diff + 1):
+		unlock_msg = "%s 난이도가 열렸어요!" % DIFF[diff + 1].nm
 	today_d[diff] = max(int(today_d[diff]), w)
 	_sync_best()
 	_save_cfg()
@@ -1483,6 +1502,20 @@ func _start() -> void:
 	_recalc_recipes()
 
 
+# 🏆 순위 기록 — 웹에서만. 첫 화면(keyart.js)의 td_submit 이 디스코드 로그인 토큰을 붙여 봇 서버(/td/run)로 보낸다
+func _submit_rank() -> void:
+	if autoplay or not OS.has_feature("web"):
+		return
+	var d := {"diff": diff, "wave": wave if not won else WAVES, "won": won, "kills": kills, "summons": summons,
+		"t": int(t_play), "top": _top_stage()}
+	JavaScriptBridge.eval("window.td_submit && window.td_submit(%s)" % JSON.stringify(JSON.stringify(d)), true)
+
+
+func _open_rank() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.tdShowCover && window.tdShowCover()", true)
+
+
 func _over(w: bool, why: String = "") -> void:
 	won = w
 	lose_why = why
@@ -1490,6 +1523,7 @@ func _over(w: bool, why: String = "") -> void:
 	_clear_run()
 	_save_best()
 	play_sfx("win" if w else "lose")
+	_submit_rank()
 	if autoplay:
 		var ups := ""
 		for p in POS_KEYS:
@@ -2180,9 +2214,17 @@ func _press(p: Vector2) -> void:
 				if not _continue():
 					run_wave = 0
 				return
+			if state == "title" and web_ui and R_RANK.has_point(p):
+				play_sfx("click")
+				_open_rank()
+				return
 			if state == "title":
 				for i in range(DIFF.size()):
 					if _diff_rect(i).has_point(p):
+						if not _unlocked(i):
+							play_sfx("click")
+							_toast("%s 잠김" % DIFF[i].nm, "%s 난이도를 깨면 열려요" % DIFF[i - 1].nm)
+							return
 						diff = i
 						_sync_best()
 						_save_cfg()
@@ -4823,7 +4865,10 @@ func _draw_title() -> void:
 	_dim(0.94)
 	_text(Vector2(0, 230), "클랜 디펜스", 72, GOLD, W, true)
 	_text(Vector2(0, 280), "소환 · 같은 사람 합치기 · 강화", 24, Color(1, 1, 1, 0.75), W)
-	_text(Vector2(0, 360), "오늘의 1上  %s" % seed_day, 26, STAGE_COL[3], W)
+	if web_ui:
+		_btn(R_RANK, Color(0.16, 0.12, 0.04, 0.9), GOLD)
+		_text(Vector2(R_RANK.position.x, R_RANK.position.y + 34), "순위표 보기", 24, GOLD, R_RANK.size.x, true)
+	_text(Vector2(0, 374), "오늘의 1上  %s" % seed_day, 26, STAGE_COL[3], W)
 	var pool: Array = roster[3]
 	for k in range(pool.size()):
 		var cx := k % 3
@@ -4845,8 +4890,14 @@ func _draw_title() -> void:
 		var r := _diff_rect(i)
 		var dc: Color = DIFF[i].col
 		var on := i == diff
-		_btn(r, Color(dc.darkened(0.55), 0.95) if on else Color(0.1, 0.13, 0.1, 0.85), dc if on else Color(1, 1, 1, 0.25))
-		_text(Vector2(r.position.x, r.position.y + 40), String(DIFF[i].nm), 26, Color.WHITE if on else Color(1, 1, 1, 0.55), r.size.x, on)
+		var open := _unlocked(i)
+		_btn(r, Color(dc.darkened(0.55), 0.95) if on else Color(0.1, 0.13, 0.1, 0.85), dc if on else Color(1, 1, 1, 0.25 if open else 0.12))
+		var nm := String(DIFF[i].nm)
+		_text(Vector2(r.position.x, r.position.y + (40 if open else 30)), nm, _fit(nm, r.size.x - 8, 24), Color.WHITE if on else Color(1, 1, 1, 0.55 if open else 0.3), r.size.x, on)
+		if not open:
+			_text(Vector2(r.position.x, r.position.y + 52), "잠김", 16, Color(1, 1, 1, 0.35), r.size.x)
+		elif int(best_d[i]) > WAVES:
+			_text(Vector2(r.position.x, r.position.y + 56), "클리어", 14, Color(dc, 0.9), r.size.x)
 	if best_wave > 0:
 		_text(Vector2(0, 1258), "%s 최고 WAVE %d · 오늘 %d" % [DIFF[diff].nm, min(best_wave, WAVES), min(best_today, WAVES)], 22, Color(1, 1, 1, 0.6), W)
 
@@ -4862,6 +4913,8 @@ func _draw_over() -> void:
 		_text(Vector2(160, y), r[0], 30, Color(1, 1, 1, 0.6), 200, false, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(Vector2(360, y), r[1], 34, Color.WHITE, 200, true, HORIZONTAL_ALIGNMENT_RIGHT)
 		y += 64
+	if unlock_msg != "":
+		_text(Vector2(0, 900), unlock_msg, 34, DIFF[min(diff + 1, DIFF.size() - 1)].col, W, true)
 	_btn(R_START, Color("#3f7d34"), GOLD)
 	_text(Vector2(R_START.position.x, R_START.position.y + 74), "다시", 50, Color.WHITE, R_START.size.x, true)
 
