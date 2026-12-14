@@ -123,10 +123,11 @@
   }
   function acctHtml() {
     var u = dcUser();
-    if (!u) return '로그인하면 기록이 순위표에 올라가요.<br><button type="button" class="dc">디스코드 로그인</button><div class="muted">로그인 없이도 플레이할 수 있어요(순위표 제외).</div>';
+    if (!u) return '로그인하면 기록이 순위표에 올라가요. 2·3배속(맛동산 상점 「배속 해금」)도 로그인해야 켜져요.<br><button type="button" class="dc">디스코드 로그인</button><div class="muted">로그인 없이도 플레이할 수 있어요(순위표 제외).</div>';
     var best = ME && Array.isArray(ME.best) ? ME.best : null, s = '';
     if (best) s = best.map(function (b, i) { return b ? DIFF[i] + ' ' + (b > WAVES ? '클리어' : 'W' + b) : ''; }).filter(Boolean).join(' · ');
-    return '🔐 <b>' + esc(ME && ME.name || u.name) + '</b> 로그인 중' + (s ? '<br><span class="muted">내 최고: ' + esc(s) + '</span>' : '');
+    var sp = window.td_spd ? '<br><span class="muted">⏩ 2·3배속 해금됨 — 게임 안 「속도」 버튼으로 바꿔요</span>' : '<br><span class="muted">🔒 2·3배속은 디스코드 맛동산 상점 「배속 해금」(🍘 3)으로 열려요</span>';
+    return '🔐 <b>' + esc(ME && ME.name || u.name) + '</b> 로그인 중' + (s ? '<br><span class="muted">내 최고: ' + esc(s) + '</span>' : '') + sp;
   }
   function render() {
     if (!el) return;
@@ -141,14 +142,23 @@
     api('/td/board').then(function (j) {
       BOARDS = j && j.ok && Array.isArray(j.boards) ? j.boards : null; render();
     });
-    var u = dcUser();
-    if (u) api('/td/me', { token: u.token }).then(function (j) { if (j && j.ok) { ME = j; render(); } });
+    spdCheck();
   }
   function hide() {
     if (!el || el.classList.contains('out')) return;
     el.classList.add('out');
     var c = document.getElementById('canvas'); if (c) c.focus();
     setTimeout(function () { el.classList.add('gone'); }, 450);
+  }
+  // ⏩ 2·3배속 해금(디스코드 맛동산 상점 「배속 해금」) — 봇 /td/me 의 spd → window.td_spd(게임 main.gd _spd_ok 가 읽는다).
+  //    봇에 잠깐 못 닿으면 같은 디스코드 계정의 지난 확인값을 쓴다(산 사람이 1배속으로 묶이지 않게).
+  var SPD = 'td_spd_ok';
+  function spdSet(u, ok) { window.td_spd = !!ok; try { if (ok) localStorage.setItem(SPD, u.id); else localStorage.removeItem(SPD); } catch (e) {} }
+  function spdCheck() {
+    var u = dcUser(); window.td_spd = false;
+    if (!u) return;
+    try { if (localStorage.getItem(SPD) === u.id) window.td_spd = true; } catch (e) {}
+    api('/td/me', { token: u.token }).then(function (j) { if (j && j.ok) { ME = j; spdSet(u, j.spd === true); render(); } });
   }
   window.tdShowCover = function () {
     if (!el) return;
@@ -157,7 +167,7 @@
     if (loaded) lab.textContent = '▶ 게임으로 돌아가기';
     loadBoard();
   };
-  if (noCover) return;
+  if (noCover) { spdCheck(); return; }
 
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var tags = ['🐣 클랜원 소환', '🔗 같은 사람 합치기', '🗺 자리 전략', '🔥 불지옥까지'];

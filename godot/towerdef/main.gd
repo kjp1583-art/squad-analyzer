@@ -490,6 +490,8 @@ var shot_camy := -1.0
 var press_pos := Vector2.ZERO
 var dragging := false
 var sel_cell := -1
+var spd_ok_c := true      # ⏩ 배속 해금 여부(1초마다 다시 읽음 — 버튼 글자용)
+var spd_ok_t := 0.0
 var paused := false        # 일시정지 버튼 — 아무 곳이나 누르면 계속
 var sell_arm := -1         # 판매 확인 대기 중인 칸(한 번 더 눌러야 판다)
 var sell_arm_t := 0.0
@@ -1486,6 +1488,8 @@ func _continue() -> bool:
 			set(k, d[k])
 	rng.state = int(d.get("rng", rng.state))
 	grng.state = int(d.get("grng", grng.state))
+	if not _spd_ok():
+		speed_x = 1
 	tut = -1
 	paused = true   # 이어할 때는 멈춘 채로 시작 — 아무 곳이나 누르면 계속
 	_recalc_syn()
@@ -1580,6 +1584,14 @@ func _submit_rank() -> void:
 	var d := {"diff": diff, "wave": wave if not won else WAVES, "won": won, "kills": kills, "summons": summons,
 		"t": int(t_play), "top": _top_stage()}
 	JavaScriptBridge.eval("window.td_submit && window.td_submit(%s)" % JSON.stringify(JSON.stringify(d)), true)
+
+
+# ⏩ 2·3배속 — 디스코드 맛동산 상점 「배속 해금」을 산 사람만(2026-12-14 사장님 지시). 기본은 1배속.
+#   웹: 첫 화면(keyart.js)이 봇 /td/me 의 spd 를 window.td_spd 에 넣는다. 웹이 아닌 곳(편집기·자동 시험)은 막지 않는다.
+func _spd_ok() -> bool:
+	if autoplay or not OS.has_feature("web"):
+		return true
+	return bool(JavaScriptBridge.eval("!!window.td_spd", true))
 
 
 func _open_rank() -> void:
@@ -2331,6 +2343,11 @@ func _press(p: Vector2) -> void:
 		_summon()
 		return
 	if R_SPEED.has_point(p):
+		if not _spd_ok():
+			speed_x = 1
+			_toast("2·3배속은 「배속 해금」이 필요해요", "디스코드 맛동산 상점(3맛동산) 구매 후 디스코드 로그인")
+			play_sfx("click")
+			return
 		speed_x = 1 + speed_x % 3
 		play_sfx("click")
 		return
@@ -2404,6 +2421,12 @@ func _release(p: Vector2) -> void:
 
 # ── 진행 ──
 func _process(delta: float) -> void:
+	spd_ok_t -= delta
+	if spd_ok_t <= 0.0:
+		spd_ok_t = 1.0
+		spd_ok_c = _spd_ok()
+		if not spd_ok_c and speed_x > 1:
+			speed_x = 1
 	var vs := get_viewport_rect().size
 	vsz = vs
 	var ww := _want_wide()
@@ -4684,7 +4707,7 @@ func _draw_bottom() -> void:
 		draw_circle(Vector2(R_SUMMON.get_center().x - 30, R_SUMMON.position.y + 95), 11, GOLD)
 		_text(Vector2(R_SUMMON.get_center().x - 14, R_SUMMON.position.y + 105), "%d" % summon_cost(), 28, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
 	_btn(R_SPEED, Color("#26303a"), Color("#ffffff55"))
-	_text(Vector2(R_SPEED.position.x, R_SPEED.position.y + 62), "속도", 18, Color(1, 1, 1, 0.7), R_SPEED.size.x)
+	_text(Vector2(R_SPEED.position.x, R_SPEED.position.y + 62), "속도" if spd_ok_c else "속도 잠김", 18 if spd_ok_c else 14, Color(1, 1, 1, 0.7), R_SPEED.size.x)
 	_text(Vector2(R_SPEED.position.x, R_SPEED.position.y + 100), "x%d" % speed_x, 30, Color.WHITE, R_SPEED.size.x)
 	_btn(R_PAUSE, Color("#26303a"), Color("#ffffff55"))
 	var pc0 := Vector2(R_PAUSE.get_center().x, R_PAUSE.position.y + 50)
