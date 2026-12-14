@@ -369,7 +369,7 @@ def load_config():
                    "show_lolps_card": True,    # 🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드(기본 켬 = 기존 동작)
                    "ingame_tts_briefing": True,   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
                    "ingame_brief_ari": True,   # 🎙 [v83.98] 브리핑을 아리 음성 42종으로(끄면 뉴럴 TTS)
-                   "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ(브리핑+스펠 동시 적용)
+                   "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ / 'winter'=겨울(브리핑+스펠 동시 적용)
                    "spell_voice_pack": "ari",   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
                    "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
                    "spell_volume": 100}        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
@@ -2349,13 +2349,19 @@ def _spell_say(pos_kor, kind, vol=None):
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
         # 🎙 팩 선택(환경 설정): 'ari'=아리 보이스(mp3), 'pickle'=피클 보이스팩, 'dub'=성우 더빙판, 'tts'=내장 AI
         _pack = APP_CONFIG.get("spell_voice_pack", "ari")
-        if _pack == "ari":
+        _pack_dir = {"default": "voice_default", "hee": "voice_hee", "winter": "voice_winter"}
+        if _pack in _pack_dir:
+            # 🎙 [v84.20] 스펠 음성을 팩 하나로 따로 지정(기본·Heeッ·겨울) → 그 팩 mp3 → 아리 → 내장 wav.
+            _dirs = ((_pack_dir[_pack] + "/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
+        elif _pack == "ari":
             # 🎙 [v84.00] 보이스 팩이 'Heeッ'면 Heeッ 스펠 mp3 먼저 → 없으면 아리 → 내장 wav 순으로 떨어진다.
             # 🎙 [v84.03] 보이스 팩 'default'=하윤 스펠 mp3 먼저 → 없으면 아리 → 내장 wav.
             try: _pk = _voice_pack_key()
             except Exception: _pk = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
             if _pk == "hee":
                 _dirs = (("voice_hee/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
+            elif _pk == "winter":   # 🎙 [v84.20] 겨울 보이스 팩
+                _dirs = (("voice_winter/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
             elif _pk == "default":
                 _dirs = (("voice_default/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
             else:
@@ -10071,7 +10077,7 @@ def _draft_phase_text(phase):
     return _DRAFT_PHASE_TEXT.get(str(phase), str(phase))
 
 
-def _start_lobby_draft(root):
+def _start_lobby_draft(root, dummies=None):
     """'내전진행' 버튼 — 이미 돌고 있으면 상태 창만, 아니면 로비를 읽어 바로/관전자 선택 창으로 시작."""
     try:
         import lobby_draft as ld
@@ -10082,6 +10088,16 @@ def _start_lobby_draft(root):
     if cur is not None and cur.alive():
         open_lobby_draft_window(root, cur)        # 재클릭 = 현재 상태 확인(중단·참가자 다시 고르기)
         return
+    # 📋 [2026-12-13 사장님 지시] 기록올리기는 이 창에서 — 아직 안 올린 팀뽑 명단이 있으면 새로 시작하기 전에 먼저 보여 준다.
+    if dummies is None:
+        _eng = getattr(cur, "engine", None) if cur is not None else None
+        if (_eng is not None and getattr(_eng, "phase", "") == "done" and not getattr(cur, "rec_sent", False)
+                and time.time() - float(getattr(cur, "done_at", 0) or 0) < REC_PEND_TTL):
+            open_lobby_draft_window(root, cur)    # 내전진행으로 뽑은 판 — 진행 창의 [📋 기록 올리기]
+            return
+        if _rec_pending():
+            _open_rec_popup(root)                 # 채팅으로 뽑은 판 — 명단 + [📋 기록 올리기]
+            return
 
     def _work():
         info = ld.probe_lobby()
@@ -10096,54 +10112,169 @@ def _start_lobby_draft(root):
         if len(cand) == ld.TARGET_PLAYERS:
             _lobby_draft_launch(root, cand)       # 관전 슬롯을 뺀 이미 10명 → 선택 창 없이 바로
             return
-        _lobby_draft_pick(root, rows)             # 11~12명 · 관전 슬롯 표시가 있으면 호스트가 고른다
+        _lobby_draft_pick(root, rows, dummies=dummies)   # 11~12명 · 관전 슬롯 표시 · 10명 미만(늦는 사람 더미 추가)이면 호스트가 고른다
     threading.Thread(target=_work, daemon=True).start()
 
 
-def _lobby_draft_launch(root, names):
-    """확정된 참가자로 엔진을 돌린다 — 페이즈별 추천 데이터는 스레드 안에서 만든다."""
+def _lobby_draft_launch(root, names, dummies=None):
+    """확정된 참가자로 엔진을 돌린다 — 페이즈별 추천 데이터는 스레드 안에서 만든다. dummies = 늦는 인원(수동 입력)."""
     try:
         import lobby_draft as ld
-        runner = ld.start_runner(names=names, stats_factory=_draft_stats, on_done=_draft_record_send)
+        runner = ld.start_runner(names=names, stats_factory=_draft_stats, on_done=_draft_record_send,
+                                 dummies=dummies or None)
     except Exception as e:
         messagebox.showerror("내전진행", f"시작하지 못했습니다.\n({e})")
         return
     open_lobby_draft_window(root, runner)
 
 
-def _draft_record_send(res):
-    """📋 [2026-12-10 사장님 지시] 내전진행 팀뽑이 끝나면 최종 판을 #내전기록에 자동으로 올린다.
+# 📋 [2026-12-13 사장님 지시] 팀뽑 명단은 #내전기록에 자동으로 올리지 않는다 — 진행자가 버튼을 눌러야 올라간다.
+#    내전진행(팀뽑 자동 진행)·로비 채팅 명단 감지(옛 릴레이) 둘 다 여기 '올리기 대기'에만 넣고,
+#    내전진행 창(또는 채팅으로 뽑은 판이면 내전진행을 눌렀을 때 뜨는 명단 창)의 [📋 기록 올리기]가 _rec_send_pending() 으로 보낸다.
+REC_PEND_TTL = 3 * 3600          # 이만큼 지난 대기 명단은 버린다(다음 날 잘못 올라가지 않게)
+_REC_PEND = {"txt": "", "h": "", "src": "", "at": 0.0, "blue": [], "red": [], "sent": set()}
 
-    로비 채팅에 마지막으로 보낸 판과 같은 모양이다:
-        1팀 22:50
+
+def _rec_pend_set(blue, red, txt, h, src):
+    """올리기 대기에 명단을 넣는다(전송 안 함). 이미 올린 h 는 다시 넣지 않는다."""
+    if not h or h in _REC_PEND["sent"]:
+        return False
+    _REC_PEND.update({"txt": str(txt), "h": str(h), "src": str(src or ""), "at": time.time(),
+                      "blue": list(blue or []), "red": list(red or [])})
+    print(f"[기록올리기] 대기 등록 ({src or 'chat'} h={h}) — 진행자가 버튼을 누르면 올라감", flush=True)
+    return True
+
+
+def _rec_pending():
+    """올릴 명단이 있으면 dict, 없으면 None."""
+    d = _REC_PEND
+    if not d["h"] or d["h"] in d["sent"] or time.time() - float(d["at"] or 0) > REC_PEND_TTL:
+        return None
+    return d
+
+
+def _rec_send_pending():
+    """대기 명단을 DATA 웹훅(수동기록백업 마커)으로 보낸다 → 봇이 #내전기록에 게시(해시 중복 제거). (ok, 안내문)."""
+    d = _rec_pending()
+    if not d:
+        return False, "올릴 명단 없음"
+    if _OUTDATED:
+        return False, "구버전 — 업데이트 후 사용"
+    if not DATA_WEBHOOK_URL or DATA_WEBHOOK_URL.startswith("여기에"):
+        return False, "데이터 웹훅 미설정"
+    h = d["h"]
+    head = "📋 [수동기록백업] h=" + h + (" src=" + d["src"] if d["src"] else "")
+    try:
+        r = requests.post(DATA_WEBHOOK_URL, json={"content": head + "\n" + d["txt"]}, timeout=5)
+    except Exception as e:
+        print(f"[기록올리기] 발송 실패: {e}", flush=True)
+        return False, "전송 실패 — 다시 눌러 주세요"
+    print(f"[기록올리기] 발송 HTTP {r.status_code} (h={h})", flush=True)
+    if r.status_code >= 400:
+        return False, f"전송 실패 (HTTP {r.status_code})"
+    d["sent"].add(h)
+    if not _RREC["noticed"]:            # 로비 채팅 한 줄 안내 — 다음 채팅 틱에 올라간다
+        _RREC["gap"] = _rr_gap_text({tnorm(x) for x in d["blue"]}, {tnorm(x) for x in d["red"]})
+        _RREC["notice_due"] = time.time()
+    return True, "#내전기록에 올림"
+
+
+def _draft_record_text(res):
+    """내전진행 결과 → (블루, 레드, 본문, 해시). 로비 채팅에 마지막으로 보낸 판과 같은 모양:
+        1팀 형탐 22:50      ← 형탐·동탐·조율은 내전진행 창 버튼으로 고른 것(안 고르면 빠짐)
         블루 a b c d e
         레드 f g h i j
-    DATA 웹훅에 수동기록백업 마커로 쏘면 봇이 #내전기록(수동기록 채널)에 그대로 게시한다(해시 중복 제거).
-    'N팀' 을 로비 채팅에서 못 배웠으면 시각만 보내고, 봇이 참가자들의 디스코드 음성방(N팀)으로 채운다.
-    """
+    'N팀' 을 로비 채팅에서 못 배웠으면 시각만 보내고, 봇이 참가자들의 디스코드 음성방(N팀)으로 채운다."""
+    blue, red = list(res.get("blue") or []), list(res.get("red") or [])
+    if not blue or not red:
+        return None
+    tn, hm = str(res.get("team_no") or ""), str(res.get("time") or "")
+    mode = str(res.get("mode") or "")
+    head = " ".join(x for x in ((f"{tn}팀" if tn else ""), mode, hm) if x)
+    txt = head + "\n블루 " + " ".join(blue) + "\n레드 " + " ".join(red)
+    h = hashlib.md5(("|".join(sorted(tnorm(x) for x in blue)) + "/"
+                     + "|".join(sorted(tnorm(x) for x in red)) + "/" + hm).encode()).hexdigest()[:10]
+    return blue, red, txt, h
+
+
+def _draft_block_relay(blue, red):
+    """옛 릴레이(채팅에서 블루/레드 줄을 찾는 쪽)가 같은 10명을 따로 대기에 넣지 않게 그쪽 해시를 막는다."""
     try:
-        if _OUTDATED:
+        _RREC["sent"].add(hashlib.md5(("|".join(sorted({tnorm(x) for x in list(blue) + list(red)}))).encode()).hexdigest()[:10])
+    except Exception: pass
+
+
+def _draft_record_send(res):
+    """내전진행 팀뽑이 끝나면(늦는 인원 맞추기까지) 최종 판을 '올리기 대기'에 넣는다 — 전송은 진행자 버튼.
+    (이름은 옛 콜백 이름 그대로 둔다 — 러너 on_done 계약)"""
+    try:
+        got = _draft_record_text(res)
+        if not got:
             return
-        blue, red = list(res.get("blue") or []), list(res.get("red") or [])
-        if not blue or not red:
-            return
-        tn, hm = str(res.get("team_no") or ""), str(res.get("time") or "")
-        head = (f"{tn}팀 " if tn else "") + hm
-        txt = head + "\n블루 " + " ".join(blue) + "\n레드 " + " ".join(red)
-        h = hashlib.md5(("|".join(sorted(tnorm(x) for x in blue)) + "/"
-                         + "|".join(sorted(tnorm(x) for x in red)) + "/" + hm).encode()).hexdigest()[:10]
-        # 옛 릴레이(채팅에서 블루/레드 줄을 찾아 보내는 쪽)가 같은 10명을 또 보내지 않게 그쪽 해시도 막아 둔다
-        try:
-            _RREC["sent"].add(hashlib.md5(("|".join(sorted({tnorm(x) for x in blue + red}))).encode()).hexdigest()[:10])
-        except Exception: pass
-        if not DATA_WEBHOOK_URL or DATA_WEBHOOK_URL.startswith("여기에"):
-            print("[내전진행] DATA 웹훅 미설정 — #내전기록 자동 발송 생략", flush=True)
-            return
-        r = requests.post(DATA_WEBHOOK_URL, json={"content": "📋 [수동기록백업] h=" + h + " src=draft\n" + txt},
-                          timeout=5)
-        print(f"[내전진행] #내전기록 자동 발송 HTTP {r.status_code} (h={h})", flush=True)
+        blue, red, txt, h = got
+        _draft_block_relay(blue, red)
+        _rec_pend_set(blue, red, txt, h, "draft")
     except Exception as e:
-        print(f"[내전진행] #내전기록 자동 발송 실패(무시): {e}", flush=True)
+        print(f"[내전진행] 기록 대기 등록 실패(무시): {e}", flush=True)
+
+
+def _draft_record_now(run):
+    """내전진행 창 [📋 기록 올리기] — 지금 판(늦는 인원 맞추는 중이면 지금 이름)으로 바로 올린다."""
+    e = getattr(run, "engine", None)
+    if e is None or getattr(e, "phase", "") != "done":
+        return False, "팀뽑이 끝나야 올릴 수 있어요"
+    got = _draft_record_text(e.result())
+    if not got:
+        return False, "명단 없음"
+    blue, red, txt, h = got
+    if h in _REC_PEND["sent"]:
+        run.rec_sent = True
+        return False, "이미 올림"
+    _draft_block_relay(blue, red)
+    _rec_pend_set(blue, red, txt, h, "draft")
+    ok, msg = _rec_send_pending()
+    if ok:
+        run.rec_sent = True
+    return ok, msg
+
+
+def _open_rec_popup(root):
+    """📋 [2026-12-13] 로비 채팅으로 뽑은 판(내전진행 안 씀) — 명단을 보여 주고 진행자가 눌러 #내전기록에 올린다."""
+    d = _rec_pending()
+    if not d:
+        return _start_lobby_draft(root, dummies=[])
+    win = tk.Toplevel(root)
+    win.title("내전진행")
+    win.attributes("-topmost", True)
+    win.configure(bg=theme.BG)
+    tk.Label(win, text="📋 팀뽑 명단", bg=theme.BG, fg=theme.GOLD, font=UF(13, "bold")).pack(padx=18, pady=(14, 6))
+    tk.Label(win, text=d["txt"], bg=theme.BG_CARD, fg=theme.TEXT, font=UF(10), justify="left",
+             padx=12, pady=8).pack(padx=18, fill="x")
+    bar = tk.Frame(win, bg=theme.BG)
+    bar.pack(pady=(10, 14))
+    btn = theme.make_button(bar, "📋 기록 올리기", "primary", command=lambda: _go())
+    btn.pack(side="left", padx=4)
+    theme.make_button(bar, "🎲 새 내전진행", "neutral",
+                      command=lambda: (win.destroy(), _start_lobby_draft(root, dummies=[]))).pack(side="left", padx=4)
+    theme.make_button(bar, "닫기", "neutral", command=win.destroy).pack(side="left", padx=4)
+
+    def _go():
+        try: btn.configure(state="disabled", text="⏳ 올리는 중")
+        except Exception: pass
+
+        def _work():
+            ok, msg = _rec_send_pending()
+
+            def _fin():
+                if not win.winfo_exists():
+                    return
+                if ok:
+                    btn.configure(text="✅ 올림", state="disabled")
+                else:
+                    btn.configure(text="📋 기록 올리기", state="normal")
+                    messagebox.showwarning("기록 올리기", msg, parent=win)
+            root.after(0, _fin)
+        threading.Thread(target=_work, daemon=True).start()
 
 
 def _draft_stats(names):
@@ -10183,8 +10314,44 @@ def _draft_stats(names):
     return out
 
 
-def _lobby_draft_pick(root, rows):
-    """관전자 선택 창 — 체크된 사람이 참가자. 참가 10명이 맞아야 [시작]이 켜진다."""
+def _draft_known_names():
+    """늦는 인원 닉 맞추기용 클랜원 이름 — 내부티어 명단 + 클랜 인덱스(내전 기록)."""
+    out = []
+    try:
+        for _ns in TIER_DATA.values(): out.extend(_ns)
+        out.extend(TIER_NICK.keys())
+    except Exception: pass
+    try:
+        for e in ((_clan_index() or {}).get("by_pu") or {}).values():
+            if e.get("name"): out.append(str(e["name"]))
+    except Exception: pass
+    return out
+
+
+def _draft_dummy_info(name, res):
+    """더미 줄 오른쪽 안내 — 클랜 기록이 있으면 티어·판수, 없으면 그 사실."""
+    st = {}
+    try: st = (_draft_stats([name]) or {}).get(name) or {}
+    except Exception: st = {}
+    bits = []
+    if res.get("status") == "partial":
+        bits.append(f"'{res.get('typed', '')}' → {name}")
+    if st:
+        if st.get("tier"): bits.append("티어 " + str(st["tier"]))
+        if st.get("games"): bits.append(f"내전 {int(st['games'])}판")
+        if st.get("pos"): bits.append(str(st["pos"]))
+        return "늦음 · " + " · ".join(bits or ["클랜 기록 있음"]), True
+    if res.get("cands"):
+        bits.append("비슷한 클랜원: " + ", ".join(res["cands"][:3]))
+    return "늦음 · 클랜 기록 없음" + (f" ({' · '.join(bits)})" if bits else ""), False
+
+
+def _lobby_draft_pick(root, rows, dummies=None):
+    """관전자 선택 창 — 체크된 사람이 참가자. 참가 10명이 맞아야 [시작]이 켜진다.
+
+    ➕ [2026-12-11 사장님 지시] 10명이 안 될 때(1명이 늦게 접속) 닉네임을 직접 넣어 더미 인원을 채우고 미리 팀뽑을 한다.
+       더미는 지목 후보로만 나오고(채팅을 못 치니 팀장 불가), 그 사람이 방에 들어오면 러너가 자동으로 맞춘다.
+    """
     try:
         import lobby_draft as ld
     except Exception as e:
@@ -10215,7 +10382,24 @@ def _lobby_draft_pick(root, rows):
         if r.get("spectator"):
             tk.Label(line, text="관전 슬롯", bg=theme.BG_CARD, fg=theme.TEXT_MUT,
                      font=UF(8)).pack(side="right", padx=4)
-    hint = tk.Label(win, text="", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9))
+    # ── ➕ 늦는 인원(더미) ──
+    dbox = tk.Frame(win, bg=theme.BG_CARD, highlightthickness=1, highlightbackground=theme.LINE)
+    dummies_l = []           # [(이름, 줄 Frame)]
+    known = {"v": None}
+    add = tk.Frame(win, bg=theme.BG)
+    add.pack(padx=18, pady=(10, 0), fill="x")
+    tk.Label(add, text="➕ 늦는 사람", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9)).pack(side="left")
+    ent_var = tk.StringVar()
+    ent = tk.Entry(add, textvariable=ent_var, bg=theme.BG_INPUT, fg=theme.TEXT, insertbackground=theme.TEXT,
+                   font=UF(10), width=18, **theme.hairline())
+    ent.pack(side="left", padx=6, fill="x", expand=True)
+    btn_add = theme.make_button(add, "추가", "neutral", command=lambda: _add())
+    btn_add.pack(side="left")
+    ent.bind("<Return>", lambda _e: _add())
+    add_msg = tk.Label(win, text="닉네임을 넣으면 그 사람 자리를 미리 채워 팀뽑을 해요. 방에 들어오면 자동으로 맞춰요.",
+                       bg=theme.BG, fg=theme.TEXT_MUT, font=UF(8), wraplength=380, justify="left")
+    add_msg.pack(padx=20, pady=(3, 0), anchor="w")
+    hint = tk.Label(win, text="", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9), wraplength=380, justify="left")
     hint.pack(padx=20, pady=(10, 2))
     bar = tk.Frame(win, bg=theme.BG)
     bar.pack(pady=(2, 14))
@@ -10223,25 +10407,77 @@ def _lobby_draft_pick(root, rows):
     btn_start.pack(side="left", padx=4)
 
     def _sel():
-        return [r["name"] for r, v in rows_v if v.get()]
+        return [r["name"] for r, v in rows_v if v.get()] + [n for n, _f in dummies_l]
+
+    def _total():
+        return len(rows) + len(dummies_l)
+
+    def _add(prefill=None):
+        typed = str(prefill if prefill is not None else ent_var.get()).strip()
+        if not typed:
+            return
+        if known["v"] is None:
+            known["v"] = _draft_known_names()
+        res = ld.match_dummy(typed, known["v"])
+        res["typed"] = typed
+        name = res.get("name") or ""
+        if not name:
+            return
+        k = ld.name_key(name)
+        if any(ld.name_key(r["name"]) == k for r in rows):
+            add_msg.config(text=f"{name} 님은 이미 방에 있어요 — 위 목록에서 체크하면 돼요", fg=theme.LOSE)
+            return
+        if any(ld.name_key(n) == k for n, _f in dummies_l):
+            add_msg.config(text=f"{name} 님은 이미 추가했어요", fg=theme.LOSE)
+            return
+        info, has = _draft_dummy_info(name, res)
+        if not dummies_l:
+            dbox.pack(padx=18, pady=(8, 0), fill="x", before=add)
+        line = tk.Frame(dbox, bg=theme.BG_CARD)
+        line.pack(fill="x", padx=10, pady=2)
+        tk.Label(line, text="⏳ " + name, bg=theme.BG_CARD, fg=theme.TEXT, font=UF(10)).pack(side="left")
+        tk.Label(line, text=info, bg=theme.BG_CARD, fg=(theme.TEXT_SUB if has else theme.GOLD),
+                 font=UF(8)).pack(side="left", padx=8)
+        theme.make_button(line, "✕", "neutral", padx=6, pady=0,
+                          command=lambda n=name, f=line: _remove(n, f)).pack(side="right")
+        dummies_l.append((name, line))
+        ent_var.set("")
+        add_msg.config(text=(f"{name} 님 자리를 채웠어요." if has else
+                             f"{name} — 클랜 기록이 없어 추천·전투력 없이 후보로만 나와요. 닉이 맞는지 확인해 주세요."),
+                       fg=(theme.TEXT_MUT if has else theme.GOLD))
+        _refresh()
+
+    def _remove(name, frame):
+        try: frame.destroy()
+        except Exception: pass
+        dummies_l[:] = [(n, f) for n, f in dummies_l if n != name]
+        if not dummies_l:
+            dbox.pack_forget()
+        _refresh()
 
     def _refresh():
         names = _sel()
-        hint.config(text=ld.selection_hint(len(rows), len(names)))
+        hint.config(text=ld.selection_hint(_total(), len(names)))
         try:
-            btn_start.configure(state="normal" if ld.selection_ready(len(rows), len(names)) else "disabled")
+            btn_start.configure(state="normal" if ld.selection_ready(_total(), len(names)) else "disabled")
         except Exception: pass
 
     def _go():
         names = _sel()
-        if not ld.selection_ready(len(rows), len(names)):
-            hint.config(text=ld.selection_hint(len(rows), len(names)))
+        if not ld.selection_ready(_total(), len(names)):
+            hint.config(text=ld.selection_hint(_total(), len(names)))
             return
+        dm = [n for n, _f in dummies_l]
         win.destroy()
-        _lobby_draft_launch(root, names)
+        _lobby_draft_launch(root, names, dummies=dm)
 
     theme.make_button(bar, "취소", "neutral", command=win.destroy).pack(side="left", padx=4)
+    for _d in (dummies or []):                 # '참가자 다시 고르기' — 아직 안 온 더미는 이어받는다
+        if not any(ld.name_key(r["name"]) == ld.name_key(_d) for r in rows):
+            _add(_d)
     _refresh()
+    try: ent.focus_set()
+    except Exception: pass
 
 
 def open_lobby_draft_window(root, runner=None):
@@ -10265,6 +10501,16 @@ def open_lobby_draft_window(root, runner=None):
     head.pack(padx=18)
     sub = tk.Label(win, text="", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9), wraplength=440, justify="left")
     sub.pack(padx=18, pady=(3, 8))
+    # 🎯 [2026-12-11 사장님 지시] 게임 방식(형탐·동탐·조율) — 고르면 #내전기록 머리가 '1팀 형탐 22:50' 이 된다.
+    #    같은 걸 다시 누르면 해제. 판이 끝나 기록이 나간 뒤에는 잠근다.
+    mode_bar = tk.Frame(win, bg=theme.BG)
+    mode_bar.pack(padx=18, pady=(0, 8))
+    tk.Label(mode_bar, text="게임 방식", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9)).pack(side="left", padx=(0, 6))
+    mode_btns = {}
+    for _m in ld.GAME_MODES:
+        _b = theme.make_button(mode_bar, _m, "neutral", command=lambda m=_m: _pick_mode(m))
+        _b.pack(side="left", padx=3)
+        mode_btns[_m] = _b
     body = tk.Text(win, height=15, width=56, bg=theme.BG_CARD, fg=theme.TEXT, font=UF(9),
                    relief="flat", bd=0, wrap="word", padx=8, pady=6)
     body.pack(padx=18, fill="both", expand=True)
@@ -10272,6 +10518,10 @@ def open_lobby_draft_window(root, runner=None):
     bar = tk.Frame(win, bg=theme.BG)
     bar.pack(pady=(8, 14))
     seen = {"n": -1}
+    # 📋 [2026-12-13 사장님 지시] #내전기록은 자동으로 안 올라간다 — 팀뽑이 끝나면 켜지는 이 버튼을 진행자가 누른다.
+    btn_rec = theme.make_button(bar, "📋 기록 올리기", "primary", command=lambda: _rec())
+    btn_rec.pack(side="left", padx=4)
+    rec_busy = {"on": False}
     btn_stop = theme.make_button(bar, "⛔ 중단", "danger", command=lambda: _stop())
     btn_stop.pack(side="left", padx=4)
     btn_pick = theme.make_button(bar, "👥 참가자 고르기", "neutral", command=lambda: _repick())
@@ -10284,6 +10534,39 @@ def open_lobby_draft_window(root, runner=None):
         try:
             run.abort("사용자가 중단")
         except Exception: pass
+
+    def _rec():
+        if rec_busy["on"] or getattr(run, "rec_sent", False):
+            return
+        rec_busy["on"] = True
+        try: btn_rec.configure(state="disabled", text="⏳ 올리는 중")
+        except Exception: pass
+
+        def _work():
+            ok, msg = _draft_record_now(run)
+
+            def _fin():
+                rec_busy["on"] = False
+                if not ok and win.winfo_exists():
+                    messagebox.showwarning("기록 올리기", msg, parent=win)
+            root.after(0, _fin)
+        threading.Thread(target=_work, daemon=True).start()
+
+    def _pick_mode(m):
+        try:
+            run.set_mode(m)
+        except Exception: pass
+        _paint_mode(run.status())
+
+    def _paint_mode(st):
+        cur = st.get("mode") or ""
+        locked = st.get("phase") in ("aborted", "error") or bool(getattr(run, "rec_sent", False))
+        for _m, _b in mode_btns.items():
+            bg, fg, act = theme._BTN_KIND["primary" if _m == cur else "neutral"]
+            try:
+                _b.configure(bg=bg, fg=fg, activebackground=act, activeforeground=fg,
+                             state="disabled" if locked else "normal")
+            except Exception: pass
 
     def _after_dead(fn):
         """중단한 스레드가 끝난 뒤에 다음 단계로 — 진행이 겹치지 않게."""
@@ -10310,18 +10593,23 @@ def open_lobby_draft_window(root, runner=None):
                 if not info.get("ok"):
                     messagebox.showwarning("내전진행", info.get("error") or "로비를 읽지 못했어요.")
                     return
-                _lobby_draft_pick(root, info.get("rows") or [])
+                _lobby_draft_pick(root, info.get("rows") or [], dummies=pend)
 
             threading.Thread(target=_probe, daemon=True).start()
+        try: pend = run.pending_dummies()
+        except Exception: pend = []
         _after_dead(_go)
 
     def _restart():
-        _after_dead(lambda: (win.destroy(), _start_lobby_draft(root)))
+        try: pend = run.pending_dummies()
+        except Exception: pend = []
+        _after_dead(lambda: (win.destroy(), _start_lobby_draft(root, dummies=pend)))
 
     def _draw():
         if not win.winfo_exists():
             return
         st = run.status()
+        _paint_mode(st)
         head.config(text=_draft_phase_text(st.get("phase"))
                          + (f"  ·  {st.get('headline')}" if st.get("headline") else ""))
         teams = st.get("teams") or {}
@@ -10334,7 +10622,9 @@ def open_lobby_draft_window(root, runner=None):
             head.config(fg=theme.TEXT)
             sub.config(fg=theme.TEXT_SUB,
                        text=(f"🔵 {', '.join(b) if b else '—'}\n🔴 {', '.join(rd) if rd else '—'}")
-                       + ("\n잔여: " + ", ".join(st.get("remaining") or []) if st.get("remaining") else ""))
+                       + ("\n잔여: " + ", ".join(st.get("remaining") or []) if st.get("remaining") else "")
+                       + ("\n⏳ 아직 안 들어옴: " + ", ".join(st.get("dummies") or [])
+                          + " — 들어오면 자동으로 맞춰요" if st.get("dummies") else ""))
         lines = st.get("lines") or []
         if len(lines) != seen["n"]:
             seen["n"] = len(lines)
@@ -10344,6 +10634,14 @@ def open_lobby_draft_window(root, runner=None):
             body.see("end")
             body.configure(state="disabled")
         alive = bool(st.get("alive"))
+        try:
+            _sent = bool(getattr(run, "rec_sent", False))
+            _eng = getattr(run, "engine", None)
+            _done = _eng is not None and getattr(_eng, "phase", "") == "done"
+            if not rec_busy["on"]:
+                btn_rec.configure(text="✅ 올림" if _sent else "📋 기록 올리기",
+                                  state="normal" if (_done and not _sent) else "disabled")
+        except Exception: pass
         try:
             btn_stop.configure(state="normal" if alive else "disabled")
             btn_pick.configure(state="normal")      # 진행 중이어도 "중단하고 참가자 다시 고르기"로 동작(_after_dead)
@@ -10970,7 +11268,7 @@ def _rr_pool():
 def _rr_scan(body, lobby=None):
     b = (body or "").strip()
     if not b: return
-    if "자동발송 완료" in b: _RREC["noticed"] = True; return   # 다른 분석기가 이미 안내함
+    if "자동발송 완료" in b or "내전기록 올림" in b: _RREC["noticed"] = True; return   # 다른 분석기가 이미 안내함
     if lobby is None: lobby = _rr_pool()
     hit = _rr_hits(b, lobby)
     if len(hit) < 3: return                         # 3명 미만은 명단으로 보지 않는다(잡담 배제)
@@ -11042,8 +11340,7 @@ def _rr_try_send(headers=None, base_url=None, cid=None):
                 and headers and base_url and cid):
             _RREC["notice_due"] = 0.0; _RREC["noticed"] = True
             try:
-                _msg = ("📋 내전기록 자동발송 완료 — 수동 복붙 안 하셔도 됩니다!"
-                        + str(_RREC.get("gap") or ""))
+                _msg = ("📋 내전기록 올림" + str(_RREC.get("gap") or ""))
                 requests.post(str(base_url) + "/lol-chat/v1/conversations/" + str(cid) + "/messages",
                               headers=headers, data=json.dumps({"body": _msg}),
                               verify=False, timeout=3)
@@ -11051,6 +11348,13 @@ def _rr_try_send(headers=None, base_url=None, cid=None):
             except Exception: pass
         elif _RREC["notice_due"] and _RREC["noticed"]:
             _RREC["notice_due"] = 0.0                    # 남이 먼저 안내함 — 예약 취소
+        # 📋 [2026-12-13] 내전진행이 도는 동안엔 그쪽 결과가 기록 후보다 — 채팅 명단 감지는 쉰다.
+        try:
+            import lobby_draft as _ld
+            _cr = _ld.current_runner()
+            if _cr is not None and _cr.alive():
+                return
+        except Exception: pass
         lobby = _rr_lobby()          # 실제 로비 참가자(유찰 보충·표기 복원용)
         pool = _rr_pool()            # 이름 인식 풀(참가자 + 클랜 로스터)
         pair = _rr_pair(pool, lobby)
@@ -11068,18 +11372,14 @@ def _rr_try_send(headers=None, base_url=None, cid=None):
         h = hashlib.md5(("|".join(sorted(set(b) | set(r)))).encode()).hexdigest()[:10]
         if h in _RREC["sent"]: return                    # 이 인스턴스는 같은 매치업 1회만
         _RREC["sent"].add(h)
+        if h in _REC_PEND["sent"]: return
         # [2026-12-07 사장님 지시] 닉 띄어쓰기는 지우고('맛동산장인 유미' → '맛동산장인유미'), 3번째 줄 '원문'은 싣지 않는다.
         _nm = lambda k: "".join(str(lobby.get(k) or pool.get(k) or k).split("#")[0].split())
         txt = ("블루 : " + " ".join(_nm(x) for x in sorted(b)) + "\n"
                + "레드 : " + " ".join(_nm(x) for x in sorted(r)))
-        if DATA_WEBHOOK_URL and not DATA_WEBHOOK_URL.startswith("여기에"):
-            rr = requests.post(DATA_WEBHOOK_URL, json={"content": "📋 [수동기록백업] h=" + h + chr(10) + txt}, timeout=5)
-            print(f"[기록릴레이] 5:5 성립 → 백업 발송 (h={h}) 블루 {sorted(b)} 레드 {sorted(r)}", flush=True)
-            if rr.status_code < 400 and not _RREC["noticed"]:
-                # 발송 성공 시에만 안내 예약 — 닉 기반 지터로 선착 1명이 대표 발화
-                _RREC["gap"] = _rr_gap_text(b, r)   # ⚖ 전력차·예상승률 병기(팀뽑선정과 동일 산식)
-                _j = (int(hashlib.md5((MY_RIOT_NAME[0] or "?").encode()).hexdigest(), 16) % 55) / 10.0 + 0.5
-                _RREC["notice_due"] = time.time() + _j
+        # 📋 [2026-12-13 사장님 지시] 자동 발송하지 않는다 — '올리기 대기'에 넣고 진행자가 내전진행 창에서 누른다.
+        _rec_pend_set([_nm(x) for x in sorted(b)], [_nm(x) for x in sorted(r)], txt, h, "")
+        print(f"[기록릴레이] 5:5 성립 → 올리기 대기 (h={h}) 블루 {sorted(b)} 레드 {sorted(r)}", flush=True)
     except Exception as e:
         print(f"[기록릴레이] 예외: {e}", flush=True)
 
@@ -11811,18 +12111,64 @@ _BRIEF_CLIPS_DEFAULT = {
     42: ("승률팽팽", 4.91),
 }
 
+# 🎙 [v84.20] 겨울 보이스 팩 — Fish Audio "겨울"(S3 Pro) 3회 합성 중 길이·끊김 기준으로 고른 테이크, 활성 RMS -21.6dB 맞춤.
+_BRIEF_CLIPS_WINTER = {
+    1: ("우리탑_3연승", 4.02),
+    2: ("우리정글_3연승", 4.02),
+    3: ("우리미드_3연승", 4.18),
+    4: ("우리원딜_3연승", 4.41),
+    5: ("우리서폿_3연승", 4.18),
+    6: ("우리탑_3연패", 4.49),
+    7: ("우리정글_3연패", 4.49),
+    8: ("우리미드_3연패", 5.27),
+    9: ("우리원딜_3연패", 4.96),
+    10: ("우리서폿_3연패", 5.51),
+    11: ("상대탑_3연승", 4.91),
+    12: ("상대정글_3연승", 4.83),
+    13: ("상대미드_3연승", 4.62),
+    14: ("상대원딜_3연승", 4.31),
+    15: ("상대서폿_3연승", 5.01),
+    16: ("상대탑_연패기회", 4.36),
+    17: ("상대정글_연패기회", 5.04),
+    18: ("상대미드_연패기회", 4.49),
+    19: ("상대원딜_연패기회", 4.72),
+    20: ("상대서폿_연패기회", 4.72),
+    21: ("상대탑_라인꼬임", 4.18),
+    22: ("상대정글_라인꼬임", 4.59),
+    23: ("상대미드_라인꼬임", 4.59),
+    24: ("상대원딜_라인꼬임", 4.41),
+    25: ("상대서폿_라인꼬임", 4.49),
+    26: ("팀평균승률", 4.54),
+    27: ("팀최근흐름", 3.42),
+    28: ("팀연패많음", 4.18),
+    29: ("앞라인없음", 3.6),
+    30: ("AP딜없음", 3.52),
+    31: ("AD딜없음", 3.71),
+    32: ("하드CC없음", 3.89),
+    33: ("이니시포킹없음", 4.41),
+    34: ("상대스케일링", 3.65),
+    35: ("상대포킹강함", 3.52),
+    36: ("상대이니시강함", 4.12),
+    37: ("상대암살자", 3.89),
+    38: ("상대앞라인두꺼움", 4.12),
+    39: ("조합무난", 3.78),
+    40: ("승률유리", 4.18),
+    41: ("승률아쉬움", 4.25),
+    42: ("승률팽팽", 4.18),
+}
+
 def _voice_pack_key():
-    """🎙 [v84.03] 지금 보이스 팩 키 — 'default'(하윤·기본) / 'ari'(아리) / 'hee'(Heeッ)."""
+    """🎙 [v84.03] 지금 보이스 팩 키 — 'default'(하윤·기본) / 'ari'(아리) / 'hee'(Heeッ) / 'winter'(겨울 · v84.20)."""
     try:
         k = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
     except Exception:
         k = "default"
-    return k if k in ("default", "ari", "hee") else "default"
+    return k if k in ("default", "ari", "hee", "winter") else "default"
 
 
 def _voice_pack_label():
     """시트 VERSIONS 에 남길 보이스 팩 이름."""
-    return {"default": "기본", "ari": "아리", "hee": "Heeッ"}.get(_voice_pack_key(), "기본")
+    return {"default": "기본", "ari": "아리", "hee": "Heeッ", "winter": "겨울"}.get(_voice_pack_key(), "기본")
 
 
 def _brief_clips():
@@ -11830,6 +12176,7 @@ def _brief_clips():
     try: k = _voice_pack_key()
     except Exception: k = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
     if k == "hee": return _BRIEF_CLIPS_HEE
+    if k == "winter": return _BRIEF_CLIPS_WINTER
     if k == "ari": return _BRIEF_CLIPS
     return _BRIEF_CLIPS_DEFAULT
 
@@ -11844,7 +12191,7 @@ def _brief_clip_file(n):
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
         try: _pk = _voice_pack_key()
         except Exception: _pk = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
-        _dir = {"default": "voice_default", "hee": "voice_hee"}.get(_pk, "voice_ari")
+        _dir = {"default": "voice_default", "hee": "voice_hee", "winter": "voice_winter"}.get(_pk, "voice_ari")
         rels = [os.path.join(_dir, "brief", f"{n:02d}_{ent[0]}.mp3")]
         _ari = _BRIEF_CLIPS.get(n)
         if _ari: rels.append(os.path.join("voice_ari", "brief", f"{n:02d}_{_ari[0]}.mp3"))
@@ -17258,7 +17605,7 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_pack = tk.StringVar(value=_voice_pack_key())
         opt_pk = tk.Frame(body_frame, bg=theme.BG); opt_pk.pack(fill="x", pady=10)
         rb_pk = tk.Frame(opt_pk, bg=theme.BG); rb_pk.pack(side="right", padx=(8, 6))
-        for _lbl, _val in (("기본", "default"), ("아리", "ari"), ("Heeッ", "hee")):
+        for _lbl, _val in (("기본", "default"), ("아리", "ari"), ("Heeッ", "hee"), ("겨울", "winter")):
             tk.Radiobutton(rb_pk, text=_lbl, variable=self.var_pack, value=_val,
                            bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
                            activebackground=theme.BG, activeforeground=theme.TEXT,
@@ -17267,7 +17614,7 @@ class ClanSettingsWindow(tk.Toplevel):
         tk.Label(txt_pk, text="보이스 팩", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
         tk.Label(txt_pk, text="인게임 브리핑과 스펠 타이머 안내를 같은 목소리로 읽습니다. "
                              "'기본'은 하윤(voice_default), '아리'는 아리 보이스(voice_ari), "
-                             "'Heeッ'는 Heeッ 보이스(voice_hee) 팩을 씁니다. "
+                             "'Heeッ'는 Heeッ 보이스(voice_hee), '겨울'은 겨울 보이스(voice_winter) 팩을 씁니다. "
                              "고른 팩 파일이 없으면 아리 음성으로 자동 대체됩니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
 
@@ -17281,15 +17628,15 @@ class ClanSettingsWindow(tk.Toplevel):
         if _is_owner:
             opt_vc = tk.Frame(body_frame, bg=theme.BG); opt_vc.pack(fill="x", pady=10)
             rb_f = tk.Frame(opt_vc, bg=theme.BG); rb_f.pack(side="right", padx=(8, 6))
-            for _lbl, _val in (("보이스 팩 따름", "ari"), ("기본(하윤)", "default"), ("Heeッ", "hee"), ("기본(AI)", "tts"), ("피클", "pickle")):
+            for _lbl, _val in (("보이스 팩 따름", "ari"), ("기본(하윤)", "default"), ("Heeッ", "hee"), ("겨울", "winter"), ("기본(AI)", "tts"), ("피클", "pickle")):
                 tk.Radiobutton(rb_f, text=_lbl, variable=self.var_voice, value=_val,
                                bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
                                activebackground=theme.BG, activeforeground=theme.TEXT,
                                font=UF(10)).pack(anchor="w")
             txt_vc = tk.Frame(opt_vc, bg=theme.BG); txt_vc.pack(side="left", fill="both", expand=True)
             tk.Label(txt_vc, text="스펠 타이머 음성", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '보이스 팩 따름'은 위 보이스 팩(기본·아리·Heeッ)과 같은 목소리를 쓰고, "
-                                 "필요하면 기본(하윤)·Heeッ·피클(voice_pickle)·기본(AI)을 따로 지정할 수 있습니다. (저장 즉시 적용)",
+            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '보이스 팩 따름'은 위 보이스 팩(기본·아리·Heeッ·겨울)과 같은 목소리를 쓰고, "
+                                 "필요하면 기본(하윤)·Heeッ·겨울·피클(voice_pickle)·기본(AI)을 따로 지정할 수 있습니다. (저장 즉시 적용)",
                      bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
             # 🔊 [v84.17] 스펠체크 음성 볼륨(▶ = 고른 음성팩으로 '탑 점멸' 미리듣기)
             def _spell_prev(v, _self=self):
@@ -17348,7 +17695,7 @@ class ClanSettingsWindow(tk.Toplevel):
         ttk.Checkbutton(opt_bari, variable=self.var_bari, style="TCheckbutton").pack(side="right", padx=(8, 6))
         txt_bari = tk.Frame(opt_bari, bg=theme.BG); txt_bari.pack(side="left", fill="both", expand=True)
         tk.Label(txt_bari, text="🎙 인게임 브리핑을 고른 보이스 팩으로", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_bari, text="위에서 고른 보이스 팩(기본 / 아리 / Heeッ)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
+        tk.Label(txt_bari, text="위에서 고른 보이스 팩(기본 / 아리 / Heeッ / 겨울)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
                  bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
         # 🔊 [v84.17] 브리핑 볼륨(▶ = 고른 보이스 팩 클립 미리듣기 · 0 = 음소거)
         _voice_vol_row(body_frame, "🔊 브리핑 볼륨", self.var_bvol,
@@ -17490,7 +17837,9 @@ class GuideWindow(tk.Toplevel):
         ("🎲 내전진행", "가위바위보 팀장 선정 → 선/후 → 진영 → 1-2-2-2-1 지명까지 로비 채팅으로 자동 진행합니다. "
                      "카운트는 '3' '2' '1' '가위바위보!'를 한 줄씩 보내고, ㅉㅉㅉㅉ(가위)·ㅁㅁㅁㅁ(바위)·ㅂㅂㅂㅂ(보) 같은 "
                      "초성도 알아봅니다. 방에 11~12명이면 관전자를 체크해 참가 10명을 확정하고, 매 차례 남은 후보 중 "
-                     "전투력·팀의 빈 포지션 기준 추천을 ★로 표시합니다."),
+                     "전투력·팀의 빈 포지션 기준 추천을 ★로 표시합니다. 진행 창의 '게임 방식'에서 형탐·동탐·조율을 고르면 "
+                     "#내전기록에 '1팀 형탐 22:50'처럼 함께 적힙니다. 팀뽑이 끝나도 자동으로 올라가지 않고, "
+                     "내전진행 창의 [📋 기록 올리기]를 눌러야 #내전기록에 올라갑니다(채팅으로 뽑은 판도 내전진행을 누르면 나옵니다)."),
         ("👑 팀뽑선정", "방에 있는 사람 중 전투력이 가장 비슷한 2인을 팀장으로 뽑습니다(직전 판 팀장은 회피). "
                       "전투력차 1 이내 짝만 추천하고 그 안에서 주포지션이 같은 짝을 우선, 비슷한 짝이 없으면 "
                       "포지션을 보지 않고 전투력이 가장 가까운 두 명을 고릅니다. 결과를 로비 채팅에 바로 알릴 수 있습니다."),

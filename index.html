@@ -931,6 +931,10 @@ window.SGG_DC_BOOT=(function(){
   .store .sinq{font-size:var(--fs-sm);font-weight:600;opacity:.92;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .store .sgo{display:none}
   .store.aka{background:linear-gradient(135deg,#16213e 0%,#3c2a52 100%)}
+  /* 💝 [2026-12-11 사장님 「우측 아카보시 배너처럼 왼쪽에 후원하기 링크 배너」] 좌측 레일 후원 카드 — 아카보시(.store)와 같은 틀, 그림 칸은 그림 파일 대신 CSS */
+  .store.don{background:linear-gradient(135deg,#2a1420 0%,#4a2233 100%)}
+  .store .spic.donpic{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;background:radial-gradient(circle at 50% 42%,#6b3049 0%,#26141c 72%);font-size:46px;line-height:1}
+  .store .spic.donpic small{font-size:var(--fs-sm);font-weight:700;color:#ffc3d6;letter-spacing:.3px}
   .adrail .storead{display:block;margin-top:12px}
   .adrail .store{width:100%}
   .adrail .store .scta,.adrail .store .sinq{white-space:normal;text-overflow:clip}
@@ -3252,6 +3256,14 @@ function storeAdHtml(){
 function railStoreHtml(s){
   return `<div class="storead"><div class="slabel">🍴 클랜원 맛집</div>${storeHtml(s)}</div>`;
 }
+/* 💝 [2026-12-11 사장님 지시] 좌측 레일 후원하기 배너 — 우측 아카보시 카드와 같은 틀(.store). 누르면 사이트 안 💝 후원하기 화면(#donate)으로 간다. */
+function railDonateHtml(){
+  return `<div class="storead"><div class="slabel">💝 스쿼드 후원</div>`
+    +`<a class="store don" href="#donate" onclick="event.preventDefault();go('donate');window.scrollTo(0,0)" title="💝 후원하기 — 후원 계좌 보기">`
+    +`<span class="spic donpic" aria-hidden="true">💝<small>맛장유 밥 주기</small></span>`
+    +`<span class="stxt"><span class="stag">SQUAD.GG 응원</span><span class="snm">후원하기</span><span class="scta">💳 후원 계좌 보기 →</span><span class="sinq">🍘 1천원당 맛동산 1개</span></span>`
+    +`<span class="sgo">›</span></a></div>`;
+}
 const POS_ORDER = {"탑":0,"탑솔":0,"top":0,"정글":1,"정굴":1,"jungle":1,"미드":2,"mid":2,"원딜":3,"바텀":3,"adc":3,"서폿":4,"서포터":4,"support":4};
 const POS_LIST = ["탑","정글","미드","원딜","서폿"];
 /* 🥊 [2026-11-27] 그 판의 포지션을 5개 라인 중 하나로 — 별칭(탑솔·바텀·서포터…)은 같은 라인으로 묶고,
@@ -3880,6 +3892,7 @@ function computeAssessments(){
     return {name:x.name, power:_mixPower(tm), solo:(x.sh.solo??-1e9)};
   });
   _powered.sort((a,b)=> (b.power-a.power) || (b.solo-a.solo) || (a.name<b.name?-1:a.name>b.name?1:0));   // 동점 시 솔랭↑, 그래도 같으면 이름순(웹·앱 일관)
+  // [2026-12-12 사장님 지시] 0티어 폐지 — 상현 = 1티어 上中下 · 하현 = 2·3티어 전부. 시트에 '0' 이 남아 있어도 상현 쪽(1티어 위)으로 본다.
   // [2026-07-21 사장님 지시] 서부/동부 리그 분할 — 내부티어 0·1티어=서부 십이귀월, 2·3티어=동부 십이귀월 (각 상현6+하현6 = 총 24인)
   const _leagueOf=t=>{const c=String(t||"")[0]; return (c==="0"||c==="1")?"서부":"동부";};
   if(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT!=="rift"){   // 칼바람·클래식은 리그 분할 없이 단일 12인
@@ -7828,10 +7841,37 @@ function findPlayers(q,limit){
     if(altNorm.startsWith(nq))add(c,starts);
     else if(altNorm.includes(nq))add(c,contains);
   }
+  // 4) [2026-12-12 사장님 지시] 같은 디스코드로 분석기에 접속한 부계정(ACCOUNT_LINKS) 닉으로 치면 본계 사람으로
+  for(const [altNorm,c] of acctAltSearchMap(SRC)){
+    if(seen.has(c))continue;
+    if(altNorm.startsWith(nq))add(c,starts);
+    else if(altNorm.includes(nq))add(c,contains);
+  }
   const rank=n=>[PLAYERS.has(n)?0:1, -((SRC.get(n)||[]).length)];   // 이번 패치 우선 → 통산 판수
   const cmp=(a,b)=>{const ra=rank(a),rb=rank(b);return ra[0]-rb[0]||ra[1]-rb[1];};
   starts.sort(cmp); contains.sort(cmp);
   return starts.concat(contains).slice(0,limit||8);
+}
+/* ACCOUNT_LINKS(같은 디스코드) 묶음 → { 부계 닉(norm, 태그 포함·베이스닉 둘 다) : 내전 기록이 있는 사람(대표닉) }.
+   한 디스코드 묶음에서 기록이 있는 계정 중 판수가 가장 많은 사람으로 보낸다. 탭이 아직 안 왔으면 빈 맵. */
+let _ACCT_SRCH=null, _ACCT_SRCH_KEY=null;
+function acctAltSearchMap(SRC){
+  const AL=(typeof ACCT_LINKS!=='undefined')&&ACCT_LINKS; if(!AL||!AL.byDid||!AL.byDid.size) return new Map();
+  if(_ACCT_SRCH&&_ACCT_SRCH_KEY===AL) return _ACCT_SRCH;
+  const out=new Map();
+  for(const L of AL.byDid.values()){
+    let best=null, bn=-1;
+    for(const a of L){
+      const raw=CANON_BY_PUUID.get(a.pu); if(!raw) continue;
+      const c=resolveAlt(canonOfName(raw)); const n=(SRC.get(c)||[]).length;
+      if(n>bn){ bn=n; best=c; }
+    }
+    if(!best||bn<=0) continue;
+    for(const a of L){ const nm=a.nick||""; if(!nm) continue;
+      for(const k of [norm(nm), norm(nm.split("#")[0])]) if(k&&!out.has(k)) out.set(k,best); }
+  }
+  _ACCT_SRCH=out; _ACCT_SRCH_KEY=AL;
+  return out;
 }
 function onSearch(e){
   e.preventDefault();
@@ -7844,6 +7884,7 @@ function onSearch(e){
     if(GAMES.has(q)){go('game',q);return;}
   }
   const matches=findPlayers(q,1);
+  if(!matches.length&&!_tabReady("acctlinks")){ sheetTab("acctlinks").then(()=>{ const m=findPlayers(q,1); if(m.length) go('player',m[0]); else onSearch({preventDefault(){}}); }); return; }   // 부계정 묶음이 아직 안 왔으면 받아서 다시
   if(matches.length)go('player',matches[0]);
   else if(GAMES.has(q))go('game',q);
   else view().innerHTML=`<div class="empty">‘${esc(q)}’ 에 대한 결과가 없습니다.<br><span class="muted" style="font-size:var(--fs-base)">이름 일부만 입력해도 됩니다 (예: 태웅, king)</span></div>`;
@@ -7889,6 +7930,7 @@ function onType(){
   const q=$("#q").value.trim();
   const box=$("#suggest");
   if(!q){ showFavSuggest(); return; }                       // 빈 칸 → 즐겨찾기 목록
+  if(!_tabReady("acctlinks")) sheetTab("acctlinks").then(()=>{ if($("#q").value.trim()===q&&document.activeElement===$("#q")) onType(); });   // 부계정 닉 검색용
   if((!GAMES.size&&!searchSrc().size)||/^#?\d{5,}$/.test(q)){hideSuggest();return;}
   SUGG=findPlayers(q,8);SUGGI=0;
   if(!SUGG.length){hideSuggest();return;}
@@ -9109,10 +9151,10 @@ function kizukiBoard(){
     const pre=lg?lg+" ":"";
     const nm=lg?`${lg} 십이귀월`:"십이귀월";
     // 좁은 화면에서 두 줄로 넘어가지 않게, 없어도 뜻이 통하는 말은 접을 수 있게 감싼다
-    const scope=lg==="서부"?'<span class="kzsub-m">내부티어 </span>0·1티어'
+    const scope=lg==="서부"?'<span class="kzsub-m">내부티어 </span>1티어'
               :lg==="동부"?'<span class="kzsub-m">내부티어 </span>2·3티어'
               :(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT==="rift")
-                ?'상현=<span class="kzsub-m">내부티어 </span>0·1티어 · 하현=2·3티어 <span class="kzsub-m">각 상위 6인</span>':"전체";
+                ?'상현=<span class="kzsub-m">내부티어 </span>1티어 · 하현=2·3티어 <span class="kzsub-m">각 상위 6인</span>':"전체";
     return `<div class="kzleague">
       <div class="kzhd"><h2>🩸 ${(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT==="rift")?"이번 달 최강 12인":"최강 12인"}</h2><span class="kanji">${nm}</span></div>
       <div class="kzsub" title="파워랭킹 상위 12인 — 솔랭·AI점수·승률·MVP·역적을 합친 실력 점수 순 · ${(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT!=="rift")?"통산 10판 이상(90일 내 기록)":"최근 30일 5판 이상만"} 편성 · 실시간 변동">${scope==="전체"?"전체 상위 12인":scope}</div>
@@ -11679,7 +11721,7 @@ function renderTiers(){
         <span class="muted">🛡️ 신뢰 <b style="color:#5fd39a">상 ${cRelHi}명</b> · <b style="color:#ffd24a">중 ${cRelMid}명</b> · <b>하 ${cRelLo}명</b></span>
       </div>
       ${boards}
-      <div style="font-size:13px;margin:14px 0 6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span class="sanghyun">🗡 상현</span><span class="haha">🌙 하현</span><span class="muted">= 솔로랭크·AI·내전성적 종합 파워랭킹 (십이귀월 — <b style="color:#ffd24a">서부(0·1티어) 12인 + 동부(2·3티어) 12인 = 총 24인</b>, 리그별 상현 1~6·하현 7~12, 솔랭 보유+10판↑+최근 30일 5판↑ 대상)</span></div>
+      <div style="font-size:13px;margin:14px 0 6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span class="sanghyun">🗡 상현</span><span class="haha">🌙 하현</span><span class="muted">= 솔로랭크·AI·내전성적 종합 파워랭킹 (십이귀월 — <b style="color:#ffd24a">상현 = 1티어 상위 6인 · 하현 = 2·3티어 상위 6인 = 총 12인</b>, 솔랭 보유+10판↑+최근 30일 5판↑ 대상)</span></div>
       ${tierFunHtml()}
       <div class="muted" style="font-size:12px;margin-top:14px;line-height:1.6">
         ※ 평가 방식: <b>클랜원 전체</b>를 종합 실력(🏅솔랭·AI·승률·솔랭승률·MVP율·역적율을 베이지안 보정 후 전체평균 z점수 가중합)으로 <b>한 줄로 세운 뒤</b>, 실제 내부티어 분포와 <b>같은 칸 수</b>에 성적순으로 재배치합니다. 재배치된 <b>추정 티어</b>가 현재 티어보다 <b style="color:#5b8cff">2등급↑ 위면 저평가(승격 후보)</b>, <b style="color:#e84057">2등급↑ 아래면 고평가</b>, <b>±1등급(약 0.5티어) 이내면 적절</b>. 다만 2등급 이상 벌어져도 <b>현재 티어 평균 실력(power)과의 차이가 작으면(0.25 미만)</b> 단순 자리 밀림으로 보고 적절로 둡니다. <b style="color:#ffd24a">긴급픽스요망</b>은 2티어(4등급) 이상 어긋나면서 실력 차이도 확실한(0.45 이상) 경우만. <b style="color:#ffd24a">🎯 클랜 상위 X%</b> = 클랜 전체에서의 종합 실력 순위. 평가엔 10판 이상 필요.<br>
@@ -14816,19 +14858,14 @@ function nickHistHtml(name){
   const m=new Map();
   for(const r of parts){
     const nm=(r["소환사명"]||"").trim(); if(!nm)continue;
+    if(r["챔피언"]&&tnorm(nm)===tnorm(String(r["챔피언"]))) continue;   // 소환사명 칸에 챔피언이 들어간 버그 행(people_build 와 같은 규칙)
     const d=String(r["날짜"]||"").slice(0,10);
     let e=m.get(nm); if(!e)m.set(nm,e={n:0,min:"",max:""});
     e.n++;
     if(d){ if(!e.min||d<e.min)e.min=d; if(!e.max||d>e.max)e.max=d; }
   }
-  // 🔗 같은 디스코드로 분석기에 접속한 다른 계정(ACCOUNT_LINKS) — 이미 위 목록(닉변·LINK_ACCOUNT)에 있는 이름은 빼고
-  const pus=new Set(parts.map(r=>String(r["PUUID"]||"").trim().toLowerCase()).filter(Boolean));
-  const seen=new Set([...m.keys()].map(tnorm));
-  const alts=acctAltsOf(pus).map(a=>{
-    const nm=(typeof CANON_BY_PUUID!=='undefined'&&CANON_BY_PUUID.get(a.pu))||a.nick;   // 내전 기록에 있으면 최신 닉
-    return {nm,last:a.last};
-  }).filter(a=>a.nm&&!seen.has(tnorm(a.nm))&&(seen.add(tnorm(a.nm)),true));
-  if(m.size<2&&!alts.length) return "";
+  // 🎭 ACCOUNT_LINKS 부계정 줄은 2026-12-12 사장님 지시로 표시하지 않는다
+  if(m.size<2) return "";
   const cur=tnorm(name);
   const list=[...m.entries()].sort((a,b)=>(a[1].max||"")<(b[1].max||"")?1:-1);   // 최근 사용 순
   const rows=list.map(([nm,e])=>{
@@ -14837,13 +14874,9 @@ function nickHistHtml(name){
       <span>${isCur?'🟢 ':''}<b${isCur?' style="color:var(--gold)"':''}>${esc(nm)}</b>${isCur?' <span class="muted" style="font-size:var(--fs-xs)">현재</span>':''}</span>
       <span class="muted" style="font-size:var(--fs-sm);white-space:nowrap">${e.min===e.max?esc(e.max):esc(e.min)+" ~ "+esc(e.max)} · ${e.n}판</span></div>`;
   }).join("");
-  const altRows=alts.length?`<div class="muted" style="font-size:var(--fs-xs);margin:10px 0 2px;font-weight:800">🎭 부계정 · 같은 디스코드로 분석기에 접속한 계정</div>`+alts.map(a=>
-    `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px;border-top:1px solid var(--line);font-size:var(--fs-sm)">
-      <span>🎭 <b>${esc(a.nm)}</b> <span class="muted" style="font-size:var(--fs-xs)">부계정</span></span>
-      <span class="muted" style="font-size:var(--fs-sm);white-space:nowrap">${a.last?"마지막 확인 "+esc(a.last):""}</span></div>`).join(""):"";
-  const total=m.size+alts.length;
+  const total=m.size;
   return `<div class="card" style="margin-top:14px"><h2>📛 닉네임 기록 <span class="muted" style="font-size:var(--fs-sm);font-weight:400">${total}개</span></h2>
-    <div class="muted" style="font-size:var(--fs-sm);margin:2px 0 6px">같은 사람으로 확인된 이름들(닉변·부계 포함) — 내전 기록의 사용 기간·판수 기준</div>${rows}${altRows}</div>`;
+    <div class="muted" style="font-size:var(--fs-sm);margin:2px 0 6px">같은 사람으로 확인된 이름들(닉변·부계 포함) — 내전 기록의 사용 기간·판수 기준</div>${rows}</div>`;
 }
 /* ============== 📊 플레이스타일 (2026-09-11 사장님 지시 "op.gg 플레이 스타일 페이지처럼 세부 데이터") ==============
    CLASSIC_NORMAL 행(현재 패치 필터)의 '지표' 팩(g골드|cs|m분|kp킬관여|vs시야|cw제어와드|wp설치|wk제거|op오브젝트관여|tk포탑|dt받은피해|hs힐실드|dr용|br바론)
@@ -16197,7 +16230,7 @@ function renderAds(){
   //    남은 배너를 한 칸씩 당겨 붙여 빈 슬롯 없이 정리 — 좌측 스콰드 생존게임, 우측 브장신 키우기 웹 사냥터 + 남은 클랜원 가게(성수동 아카보시).
   // ☕ [2026-12-06 사장님 「스콰드생존게임 배너 자리에 아리카페 배너」] 좌측 레일 = 아리카페. 모두에게 보인다.
   const ari = `<a class="brjad" href="aricafe_godot/" title="두근두근! 아리의 카페 챌린지 — 웹 미니게임 바로 하기"><img src="img/aricafe_promo_tall.webp?v=1" width="320" height="1200" alt="두근두근! 아리의 카페 챌린지 — 카페 타이쿤 · 비주얼 노벨"></a>`;
-  const elL=$("#adL"); if(elL) elL.innerHTML = ari;  // 좌측: 아리카페 (2026-12-06 사장님 「다른 사람한테도 노출」 — 모두에게)
+  const elL=$("#adL"); if(elL) elL.innerHTML = ari + railDonateHtml();   // 💝 [2026-12-11 사장님] 아리카페 아래 후원하기 카드(우측 아카보시와 짝)  // 좌측: 아리카페 (2026-12-06 사장님 「다른 사람한테도 노출」 — 모두에게)
   const elR=$("#adR"); if(elR) elR.innerHTML = brjHunt + (STORES.length ? railStoreHtml(STORES[0]) : "");  // 우측: 브장신 키우기 웹 사냥터 + 클랜원 가게
   const f=$("#adFooter");
   if(f)f.innerHTML=COUPANG.banners.map(bannerHtml).join("")
@@ -17125,7 +17158,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612110230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612131230";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

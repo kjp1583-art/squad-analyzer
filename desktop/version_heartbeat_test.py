@@ -115,6 +115,7 @@ class RowTest(unittest.TestCase):
         self.assertEqual(make_ns(config={})["_voice_pack_label"](), "기본", "설정이 비면 기본")
         self.assertEqual(make_ns(config={"voice_pack": "ari"})["_voice_pack_label"](), "아리")
         self.assertEqual(make_ns(config={"voice_pack": "hee"})["_voice_pack_label"](), "Heeッ")
+        self.assertEqual(make_ns(config={"voice_pack": "winter"})["_voice_pack_label"](), "겨울")
         self.assertEqual(make_ns(config={"voice_pack": "이상한값"})["_voice_pack_label"](), "기본")
 
 
