@@ -77,9 +77,8 @@
     var u = dcUser(), b = { log: lg };
     if (u) b.token = u.token;
     return api('/td/log', b).then(function (j) {
-      var rest = lpGet().filter(function (r) { return r.rid !== lg.rid; });
-      if (j && !j.ok && (j.code === 'net' || j.code === 'http' || j.code === 'busy')) rest.push(lg);
-      lpSet(rest);
+      if (!j || (!j.ok && (j.code === 'net' || j.code === 'http' || j.code === 'busy'))) return j;
+      lpSet(lpGet().filter(function (r) { return r.rid !== lg.rid; }));
       return j;
     });
   }
@@ -87,6 +86,8 @@
     var d; try { d = typeof s === 'string' ? JSON.parse(s) : s; } catch (e) { return; }
     if (!d || typeof d !== 'object') return;
     d.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    // 응답 전에 탭을 닫아도 다음 방문에 같은 rid로 재시도한다.
+    lpSet(lpGet().concat([d]));
     sendLog(d);
   };
   setTimeout(function () { lpGet().forEach(function (r, i) { setTimeout(function () { sendLog(r); }, 16000 * i); }); }, 4000);
