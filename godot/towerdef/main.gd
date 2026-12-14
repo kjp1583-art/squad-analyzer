@@ -53,7 +53,15 @@ const TH_S := 0.0    # (예전 능력·역할 줄 — 모바일 가독성 때문
 const TH_B := 21.0   # 아래 바 — 등급 | 포지션, 글자 16px
 const TILE_FS := 16  # 타일 위 글자 최소 크기
 
-const WAVES := 50
+# 2026-12-14 사장님 지시 「100웨이브까지 · 10웨이브마다 일반몹 없이 아주 단단한 보스 단독 · 못 막으면 목숨 무관 패배」
+# 곡선은 예전 50웨이브 판을 두 배로 늘린 것 — wp(w) 가 「예전 몇 웨이브에 해당하나」를 준다(체력·방어·속도·보상 단계 전부 이걸로)
+const WAVES := 100
+const WAVE_REF := 50.0
+const GATE_EVERY := 10          # 이 배수 웨이브는 관문 보스 단독(놓치면 즉시 패배)
+const GATE_MUL0 := 2.8          # 관문 보스 체력 = 같은 단계 보스 × 이 값(10웨이브) …
+const GATE_MUL1 := 7.0          # … 100웨이브까지 이 값으로 올라감(자동 플레이로 관문이 길 60~90% 까지 오도록 맞춤)
+const GATE_SP := 0.86           # 관문 보스 이동 속도 배수(혼자 오니 조금 느리게)
+const GOLD_STRETCH := 0.6       # 웨이브가 두 배라 처치·웨이브 금화는 이만큼만(총량이 예전과 비슷하게)
 const WAVE_SEC := 24.0
 const SPAWN_N := 18
 const SPAWN_SEC := 13.0
@@ -69,7 +77,7 @@ const DIFF := [
 ]
 const BOSS_LEAK := 8
 const START_GOLD := 150
-const ROSTER_N := 6
+const ROSTER_N := 9            # 등급마다 한 판에 나오는 사람 수(2026-12-14 사장님 「타워 종류 1.5배」 · 1上·0티어는 실제 인원이 더 적어 전원)
 const MERGE_SAME_POS := 0.75    # 같은 사람 합성 결과가 재료와 같은 포지션으로 나올 확률(나머지는 아무 포지션)
 const BUBBLE_CD := 8.0
 const BUBBLE_MAX := 2
@@ -201,17 +209,30 @@ const SPECIAL := {
 }
 
 const BOSSES := {
-	5: {"img": "boss_sr", "nm": "클랜마스터 신림", "mul": 9.0, "sp": 46.0, "ln": ["장신씨.. 스탭하실래요?", "나랑 싸워서 지면 스탭하는거다?"]},
-	10: {"img": "boss_ddo", "nm": "클랜마스터 또뀨", "mul": 7.0, "sp": 44.0, "ln": ["장신씨, 진실의 방으로 오시죠.", "억울하면 이기면 됩니다. 규정입니다."]},
-	15: {"img": "boss_tw", "nm": "멘헤라 태웅", "mul": 5.5, "sp": 50.0, "ln": ["씩씩... 나와 같은 기분을 느껴봐라!!", "3연패다. 3연패. 씩씩."]},
-	20: {"img": "boss_fin", "nm": "흐접새우 본체", "mul": 4.6, "sp": 40.0, "ln": ["증바람 하실분?", "이거 캐리 픽임"]},
-	25: {"img": "boss_sr", "nm": "신림 · 각성", "mul": 4.0, "sp": 47.0, "ln": ["장신씨, 이번엔 진짜 스탭입니다.", "각성했으니 다시 하시죠."]},
-	30: {"img": "boss_ddo", "nm": "또뀨 · 진실의 방", "mul": 3.6, "sp": 45.0, "ln": ["규정이 바뀌었습니다.", "이제부턴 제가 심판입니다."]},
-	35: {"img": "boss_tw", "nm": "태웅 · 폭주", "mul": 3.3, "sp": 52.0, "ln": ["씩씩씩!!! 이제 멈출 수 없어", "4연패면... 5연패도 하는거지."]},
-	40: {"img": "boss_bgb2", "nm": "배고배고 대장", "mul": 3.0, "sp": 44.0, "ln": ["콘서트 끝나고 한 판 더?", "롤체만 하다 왔습니다."]},
-	45: {"img": "boss_fin", "nm": "흐접새우 · 증바람", "mul": 2.7, "sp": 43.0, "ln": ["증바람 한 번 더 하실분?", "캐리 픽으로 끝내드리죠."]},
-	50: {"img": "boss_fin", "nm": "흐접새우 본체 · 최종", "mul": 2.5, "sp": 42.0, "ln": ["이게 마지막 캐리 픽임", "잘못들었습니다? 이번엔 안 끝났습니다."]},
+	5: {"img": "boss_sr", "nm": "클랜마스터 신림", "ln": ["장신씨.. 스탭하실래요?", "나랑 싸워서 지면 스탭하는거다?"]},
+	10: {"img": "boss_ddo", "nm": "관문 · 클랜마스터 또뀨", "ln": ["장신씨, 진실의 방으로 오시죠.", "억울하면 이기면 됩니다. 규정입니다."]},
+	15: {"img": "boss_tw", "nm": "멘헤라 태웅", "ln": ["씩씩... 나와 같은 기분을 느껴봐라!!", "3연패다. 3연패. 씩씩."]},
+	20: {"img": "boss_fin", "nm": "관문 · 흐접새우 본체", "ln": ["증바람 하실분?", "이거 캐리 픽임"]},
+	25: {"img": "boss_sr", "nm": "신림 · 각성", "ln": ["장신씨, 이번엔 진짜 스탭입니다.", "각성했으니 다시 하시죠."]},
+	30: {"img": "boss_ddo", "nm": "관문 · 또뀨 진실의 방", "ln": ["규정이 바뀌었습니다.", "이제부턴 제가 심판입니다."]},
+	35: {"img": "boss_tw", "nm": "태웅 · 폭주", "ln": ["씩씩씩!!! 이제 멈출 수 없어", "4연패면... 5연패도 하는거지."]},
+	40: {"img": "boss_bgb2", "nm": "관문 · 배고배고 대장", "ln": ["콘서트 끝나고 한 판 더?", "롤체만 하다 왔습니다."]},
+	45: {"img": "boss_fin", "nm": "흐접새우 · 증바람", "ln": ["증바람 한 번 더 하실분?", "캐리 픽으로 끝내드리죠."]},
+	50: {"img": "boss_sr", "nm": "관문 · 신림 스탭 면접", "ln": ["면접 시작하겠습니다.", "여기까지 온 거면 스탭 자격 있네요."]},
+	55: {"img": "boss_bgb2", "nm": "배고배고 · 앵콜", "ln": ["앵콜! 앵콜!", "한 판만 더 하고 잡니다."]},
+	60: {"img": "boss_ddo", "nm": "관문 · 또뀨 최종 심판", "ln": ["판결합니다. 유죄.", "규정 제1조, 또뀨는 지지 않는다."]},
+	65: {"img": "boss_tw", "nm": "태웅 · 멸망전", "ln": ["멸망전은 이기러 나왔다.", "씩씩... 이번엔 안 진다."]},
+	70: {"img": "boss_fin", "nm": "관문 · 흐접새우 장인", "ln": ["이 챔프 300판 했음", "장인한테 덤비지 마세요."]},
+	75: {"img": "boss_sr", "nm": "신림 · 스탭 총동원", "ln": ["스탭 전원 집합!", "장신씨도 스탭 하셔야죠."]},
+	80: {"img": "boss_tw", "nm": "관문 · 태웅 10연패", "ln": ["10연패... 이제 무서울 게 없다.", "씩씩씩씩!!!"]},
+	85: {"img": "boss_ddo", "nm": "또뀨 · 운영진 회의", "ln": ["회의 결과 장신씨는 탈락입니다.", "이의는 받지 않습니다."]},
+	90: {"img": "boss_bgb2", "nm": "관문 · 배고배고 마지막 콘서트", "ln": ["오늘이 마지막 공연입니다.", "끝나고 롤체 한 판?"]},
+	95: {"img": "boss_sr", "nm": "신림 · 클랜마스터 각성", "ln": ["클랜마스터의 진짜 힘을 보여주지.", "장신씨, 마지막 기회입니다."]},
+	100: {"img": "boss_fin", "nm": "흐접새우 본체 · 최종", "ln": ["이게 마지막 캐리 픽임", "잘못들었습니다? 이번엔 안 끝났습니다."]},
 }
+# 보스 체력 배수 — 예전 50웨이브 표(웨이브 → 배수)를 wp 로 이어서 읽는다. 관문은 여기에 GATE_MUL
+const BOSS_MUL_REF := [[5.0, 9.0], [10.0, 7.0], [15.0, 5.5], [20.0, 4.6], [25.0, 4.0], [30.0, 3.6], [35.0, 3.3], [40.0, 3.0], [45.0, 2.7], [50.0, 2.5]]
+const BOSS_SP_REF := 45.0
 
 # ── 3단계: 타워 타겟팅 우선순위 ──
 # tm 0=선두(가장 많이 진행) · 1=강적(체력 최대) · 2=약적(체력 최소). 보스는 어느 모드든 우선.
@@ -227,15 +248,25 @@ const R_ECALL := Rect2(470, 76, 230, 42)
 # ── 3단계: 보스 고유 기믹 — 5의 배수마다, 후반은 강화 변형 ──
 const BOSS_GK := {
 	5:  {"k": "dash", "nm": "가속 돌진", "ds": "5초마다 1.8초 이속 +60%", "cd": 5.0, "dur": 1.8},
-	10: {"k": "summon", "nm": "부하 소환", "ds": "7초마다 부하 2~3기", "cd": 7.0, "n": [2, 3]},
-	15: {"k": "shield", "nm": "보호막", "ds": "6초마다 2초 피해 절반", "cd": 6.0, "dur": 2.0},
-	20: {"k": "enrage", "nm": "최종 광폭화", "ds": "체력 45% 이하 광폭화 · 이속 +25%", "at": 0.45},
-	25: {"k": "dash", "nm": "각성 돌진", "ds": "4.2초마다 1.8초 이속 +75%", "cd": 4.2, "dur": 1.8},
-	30: {"k": "summon", "nm": "부하 소환", "ds": "5.5초마다 부하 3~4기", "cd": 5.5, "n": [3, 4]},
-	35: {"k": "shield", "nm": "보호막", "ds": "5초마다 2.5초 피해 절반", "cd": 5.0, "dur": 2.5},
-	40: {"k": "enrage", "nm": "광폭화", "ds": "체력 60% 이하 광폭화 · 이속 +25%", "at": 0.60},
-	45: {"k": "dash", "nm": "증바람 돌진", "ds": "3.6초마다 1.8초 이속 +85%", "cd": 3.6, "dur": 1.8},
-	50: {"k": "enrage", "nm": "최종 광폭화", "ds": "체력 65% 이하 광폭화 · 이속 +30%", "at": 0.65},
+	10: {"k": "shield", "nm": "보호막", "ds": "6초마다 2초 피해 절반", "cd": 6.0, "dur": 2.0},
+	15: {"k": "summon", "nm": "부하 소환", "ds": "7초마다 부하 2~3기", "cd": 7.0, "n": [2, 3]},
+	20: {"k": "enrage", "nm": "광폭화", "ds": "체력 45% 이하 광폭화 · 이속 +25%", "at": 0.45},
+	25: {"k": "dash", "nm": "각성 돌진", "ds": "4.6초마다 1.8초 이속 +70%", "cd": 4.6, "dur": 1.8},
+	30: {"k": "shield", "nm": "보호막", "ds": "5.5초마다 2초 피해 절반", "cd": 5.5, "dur": 2.0},
+	35: {"k": "shield", "nm": "보호막", "ds": "5.5초마다 2.2초 피해 절반", "cd": 5.5, "dur": 2.2},
+	40: {"k": "dash", "nm": "돌진", "ds": "4.6초마다 1.8초 이속 +60%", "cd": 4.6, "dur": 1.8},
+	45: {"k": "summon", "nm": "부하 소환", "ds": "6초마다 부하 3~4기", "cd": 6.0, "n": [3, 4]},
+	50: {"k": "enrage", "nm": "광폭화", "ds": "체력 55% 이하 광폭화 · 이속 +25%", "at": 0.55},
+	55: {"k": "dash", "nm": "앵콜 돌진", "ds": "4.2초마다 1.8초 이속 +75%", "cd": 4.2, "dur": 1.8},
+	60: {"k": "shield", "nm": "보호막", "ds": "5초마다 2.5초 피해 절반", "cd": 5.0, "dur": 2.5},
+	65: {"k": "summon", "nm": "부하 소환", "ds": "5.5초마다 부하 3~4기", "cd": 5.5, "n": [3, 4]},
+	70: {"k": "dash", "nm": "장인 돌진", "ds": "4초마다 1.8초 이속 +75%", "cd": 4.0, "dur": 1.8},
+	75: {"k": "enrage", "nm": "광폭화", "ds": "체력 60% 이하 광폭화 · 이속 +25%", "at": 0.60},
+	80: {"k": "enrage", "nm": "광폭화", "ds": "체력 60% 이하 광폭화 · 이속 +25%", "at": 0.60},
+	85: {"k": "shield", "nm": "보호막", "ds": "4.6초마다 2.5초 피해 절반", "cd": 4.6, "dur": 2.5},
+	90: {"k": "shield", "nm": "보호막", "ds": "4.6초마다 2.5초 피해 절반", "cd": 4.6, "dur": 2.5},
+	95: {"k": "dash", "nm": "각성 돌진", "ds": "3.6초마다 1.8초 이속 +85%", "cd": 3.6, "dur": 1.8},
+	100: {"k": "enrage", "nm": "최종 광폭화", "ds": "체력 65% 이하 광폭화 · 이속 +30%", "at": 0.65},
 }
 const GK_DASH_MUL := 1.60
 const GK_ENR_MUL := 1.25
@@ -390,6 +421,7 @@ var wave_t := 0.0
 var spawn_left := 0
 var spawn_t := 0.0
 var gold := START_GOLD
+var gold_acc := 0.0            # 처치 금화 소수점 모으기
 var lives := LIVES
 var diff := 0              # 난이도(DIFF 인덱스) — 첫 화면에서 고르고, 고른 값은 저장
 var best_d := [0, 0, 0, 0, 0]    # 난이도별 최고 웨이브(깨면 WAVES+1)
@@ -737,7 +769,7 @@ func _demo(k: String) -> void:
 			if j % 4 == 1:
 				e0.slow = 60.0
 				e0.slowm = 0.52
-		_spawn_boss(45)
+		_spawn_boss(95)
 		var b3 = _enemy(boss_id)
 		if b3 != null:
 			b3.d = max(40.0, base_d - 40.0)
@@ -815,14 +847,14 @@ func _demo(k: String) -> void:
 			b2.mhp = 2e9
 			b2.dash = 9.0
 	elif k == "final":
-		# 3단계 — 50웨이브 최종 보스 광폭화·보호막 확인용
+		# 3단계 — 마지막 관문 보스 광폭화·보호막 확인용
 		enemies.clear()
-		wave = 49
+		wave = WAVES - 1
 		wave_t = 16.0
 		spawn_left = 0
 		gold = 640
 		sel_cell = -1
-		_spawn_boss(50)
+		_spawn_boss(WAVES)
 		var b1 = _enemy(boss_id)
 		if b1 != null:
 			b1.d = _demo_d_near(Vector2(300, 544))
@@ -1024,25 +1056,64 @@ func _shuffle(a: Array, r: RandomNumberGenerator) -> void:
 
 # ── 난이도 곡선 — 50웨이브 완주 기준 ──
 # 체력은 완만한 지수 곡선, 방어력은 후반으로 갈수록 쌓여 방깎·고티어가 필요해진다.
+# 예전 50웨이브 판의 몇 웨이브에 해당하나 — 1 → 1, WAVES → WAVE_REF
+func wp(w: int) -> float:
+	return 1.0 + float(max(w, 1) - 1) * (WAVE_REF - 1.0) / float(WAVES - 1)
+
+
 func wave_hp(w: int) -> float:
-	return HP0 * pow(HPG, max(w, 1) - 1) * float(DIFF[diff].hp) * map_hp
+	return HP0 * pow(HPG, wp(w) - 1.0) * float(DIFF[diff].hp) * map_hp
 
 
 func wave_armor(w: int) -> float:
-	return clamp(ARMOR0 + ARMOR_PER * float(max(w, 1) - 1), 0.0, ARMOR_MAX)
+	return clamp(ARMOR0 + ARMOR_PER * (wp(w) - 1.0), 0.0, ARMOR_MAX)
 
 
 # 적 기동 — 후반에도 너무 빨라지지 않게 완만하게
 func wave_spd(w: int) -> float:
-	return (ESPD + min(float(w) * 1.1, 46.0)) * float(DIFF[diff].sp)
+	return (ESPD + min(wp(w) * 1.1, 46.0)) * float(DIFF[diff].sp)
 
 
-func wave_kill_gold(w: int) -> int:
-	return int(round(float(KILL_GOLD + int(float(w) * KILL_GOLD_W)) * float(DIFF[diff].gold)))
+# 처치 금화(소수) — 웨이브가 두 배라 GOLD_STRETCH 만큼만. 소수는 gold_acc 에 모았다가 1G 씩 준다
+func wave_kill_gold(w: int) -> float:
+	return float(KILL_GOLD + int(wp(w) * KILL_GOLD_W)) * float(DIFF[diff].gold)
 
 
 func wave_gold(w: int) -> int:
-	return int(round(float(WAVE_GOLD + int(float(w) * WAVE_GOLD_W)) * float(DIFF[diff].gold)))
+	return int(round(float(WAVE_GOLD + int(wp(w) * WAVE_GOLD_W)) * float(DIFF[diff].gold) * GOLD_STRETCH))
+
+
+func is_gate(w: int) -> bool:
+	return w > 0 and w % GATE_EVERY == 0
+
+
+func boss_mul(w: int) -> float:
+	var x := wp(w)
+	var t: Array = BOSS_MUL_REF
+	var m: float = float(t[0][1])
+	if x >= float(t[t.size() - 1][0]):
+		m = float(t[t.size() - 1][1])
+	else:
+		for i in range(t.size() - 1):
+			if x >= float(t[i][0]) and x <= float(t[i + 1][0]):
+				m = lerp(float(t[i][1]), float(t[i + 1][1]), (x - float(t[i][0])) / (float(t[i + 1][0]) - float(t[i][0])))
+				break
+	if is_gate(w):
+		m *= lerp(GATE_MUL0, GATE_MUL1, clamp(float(w - GATE_EVERY) / float(WAVES - GATE_EVERY), 0.0, 1.0))
+	return m
+
+
+func _add_gold_f(g: float) -> void:
+	gold_acc += g
+	var n := int(floor(gold_acc))
+	if n > 0:
+		gold += n
+		gold_acc -= float(n)
+
+
+func gate_alive() -> bool:
+	var b = _enemy(boss_id) if boss_id >= 0 else null
+	return b != null and bool(b.get("gate", false))
 
 
 # 지도 만들기 — 날짜마다 좌우 뒤집기. 길 두 갈래 · 늪·협곡 구간 · 고지대·바위·숲 · 설치 칸
@@ -2055,11 +2126,11 @@ func _boss_reward() -> void:
 
 
 func _reward_gold() -> int:
-	return 40 + wave * 5
+	return int(40.0 + wp(wave) * 5.0)
 
 
 func _pick_stage() -> int:
-	return 2 if wave < 15 else (3 if wave < 30 else (4 if wave < 45 else 5))
+	return 2 if wp(wave) < 15.0 else (3 if wp(wave) < 30.0 else (4 if wp(wave) < 45.0 else 5))
 
 
 func _take_reward(k: String) -> void:
@@ -2068,7 +2139,7 @@ func _take_reward(k: String) -> void:
 		"gold":
 			gold += _reward_gold()
 		"pick":
-			pick_stage = 2 if wave < 15 else (3 if wave < 30 else (4 if wave < 45 else 5))
+			pick_stage = _pick_stage()
 			var pool: Array = (roster[pick_stage - 1] as Array).duplicate()
 			_shuffle(pool, rng)
 			pick_opts = pool.slice(0, 3)
@@ -2086,7 +2157,7 @@ func _take_reward(k: String) -> void:
 				_flash("칸이 없어 금화로 받음", GOLD)
 			else:
 				var i: int = empty[rng.randi() % empty.size()]
-				cells[i] = _new_joker(2 if wave < 10 else 3)
+				cells[i] = _new_joker(2 if wp(wave) < 10.0 else 3)
 				cells[i].pop = 0.5
 				play_sfx("summon")
 				_float(cell_rect(i).get_center(), "조커!", POS["jk"].col)
@@ -2404,6 +2475,8 @@ func _tick(dt: float) -> void:
 
 
 func _step_waves(dt: float) -> void:
+	if gate_alive():
+		return      # 관문 보스와 1:1 — 다음 웨이브는 관문이 끝난 뒤
 	wave_t -= dt
 	if wave_t <= 0.0:
 		if wave >= WAVES:
@@ -2411,7 +2484,7 @@ func _step_waves(dt: float) -> void:
 		else:
 			wave += 1
 			wave_t = WAVE_SEC
-			spawn_left = SPAWN_N if not BOSSES.has(wave) else SPAWN_N / 2
+			spawn_left = 0 if is_gate(wave) else (SPAWN_N if not BOSSES.has(wave) else SPAWN_N / 2)
 			spawn_t = 0.0
 			if wave > 1:
 				gold += wave_gold(wave)
@@ -2434,7 +2507,7 @@ func _step_waves(dt: float) -> void:
 # ── 3단계: 웨이브 조기 호출 ──
 # 이번 웨이브 잡몹이 다 나오고 다음 웨이브까지 기다리는 중에만 열린다.
 func ecall_avail() -> bool:
-	if state != "play" or wave < 1 or wave >= WAVES:
+	if state != "play" or wave < 1 or wave >= WAVES or gate_alive():
 		return false
 	if spawn_left > 0:
 		return false
@@ -2481,14 +2554,16 @@ func _spawn_boss(w: int) -> void:
 	var b: Dictionary = BOSSES[w]
 	var g: Dictionary = BOSS_GK.get(w, {})
 	var g0: float = 999.0 if String(g.get("k", "")) == "enrage" else 3.0
-	var hp := wave_hp(w) * float(b.mul)
-	enemies.append({"id": next_eid, "d": 0.0, "ln": (w / 5) % 2, "hp": hp, "mhp": hp, "sp": float(b.sp) * float(DIFF[diff].sp),
+	var gate := is_gate(w)
+	var hp := wave_hp(w) * boss_mul(w)
+	var bsp: float = (BOSS_SP_REF + min(wp(w) * 0.12, 6.0)) * (GATE_SP if gate else 1.0)
+	enemies.append({"id": next_eid, "d": 0.0, "ln": (w / 5) % 2, "hp": hp, "mhp": hp, "sp": bsp * float(DIFF[diff].sp), "gate": gate,
 		"armor": min(wave_armor(w) + ARMOR_BOSS_ADD, 0.62), "sh": 0.0, "sht": 0.0,
 		"slow": 0.0, "stun": 0.0, "charm": 0.0, "bleed": 0.0, "bt": 0.0, "boss": true, "r": 34.0, "w": w, "say": 1.0, "line": 0, "flash": 0.0,
 		"gt": g0, "dash": 0.0, "shield": 0.0, "enr": false, "gn": 0})
 	boss_id = next_eid
 	next_eid += 1
-	banner = {"t": 2.9, "nm": String(b.nm), "img": String(b.img), "w": w}
+	banner = {"t": 2.9, "nm": String(b.nm), "img": String(b.img), "w": w, "gate": gate}
 	play_sfx("boss")
 
 
@@ -2535,7 +2610,7 @@ func _step_boss_gk(e, dt: float) -> void:
 			e.gt = 5.5
 			if bool(e.get("enr", false)):
 				e.gn = int(e.get("gn", 0)) + 1
-				if e.gn % 2 == 1:
+				if e.gn % 2 == 1 and not bool(e.get("gate", false)):
 					_boss_summon(e, 2)
 				else:
 					e.shield = 2.0
@@ -2621,6 +2696,9 @@ func _step_enemies(dt: float) -> void:
 			if e.boss:
 				boss_id = -1
 				_flash("%s 통과!" % BOSSES[e.w].nm, BAD)
+			if bool(e.get("gate", false)):
+				_over(false, "관문 보스 통과")
+				return
 			if lives <= 0:
 				lives = 0
 				_over(false, "목숨 0")
@@ -2643,9 +2721,13 @@ func _kill(e, t) -> void:
 		if e.w >= WAVES:
 			_over(true)
 		else:
+			if bool(e.get("gate", false)):
+				wave_t = min(wave_t, 6.0)     # 관문을 넘기면 곧 다음 웨이브
+				if autoplay:
+					print("GATE w=%d reach=%.2f" % [int(e.w), float(e.d) / max(1.0, float(lanes[int(e.get("ln", 0)) % lanes.size()].len))])
 			_boss_reward()
 	else:
-		var g := wave_kill_gold(wave)
+		var g: float = wave_kill_gold(wave)
 		if t != null:
 			var a := t_ab(t)
 			if a.has("killgold"):
@@ -2656,7 +2738,7 @@ func _kill(e, t) -> void:
 			if t.get("grow", false):
 				t.gk += 1
 				st_growkill += 1
-		gold += g
+		_add_gold_f(g * GOLD_STRETCH)
 
 
 func hurt(e, dmg: float, t) -> void:
@@ -3586,7 +3668,8 @@ func _draw_boss_banner() -> void:
 		_rrect(Rect2(16, y + 24, 68, 68), Color(0, 0, 0, 0.45 * al), 8, Color(BAD, 0.5 * al), 2)
 		draw_texture_rect(tx, Rect2(20, y + 28, 60, 60), false, Color(1, 1, 1, al))
 	var nm: String = String(banner.get("nm", ""))
-	_text(Vector2(100, y + 48), "WARNING · 보스 등장", 17, Color(1, 0.86, 0.36, al), 490, false, HORIZONTAL_ALIGNMENT_LEFT)
+	var gtag := "관문 보스 · 놓치면 즉시 패배" if bool(banner.get("gate", false)) else "WARNING · 보스 등장"
+	_text(Vector2(100, y + 48), gtag, 17, Color(1, 0.86, 0.36, al), 340, false, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(Vector2(100, y + 88), nm, _fit(nm, 480.0, 32), Color(1, 1, 1, al), 490, true, HORIZONTAL_ALIGNMENT_LEFT)
 	var bg: Dictionary = BOSS_GK.get(int(banner.get("w", 0)), {})
 	if bg.size() > 0:
@@ -4343,14 +4426,14 @@ func _draw_hud() -> void:
 			_rrect(Rect2(236, 120, 228, 3), Color(0.48, 0.84, 1.0, 0.92), 2)
 	elif wave > 0:
 		var nb := 0
-		for k in [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]:
-			if k > wave and nb == 0:
-				nb = k
+		for k in BOSSES.keys():
+			if int(k) > wave and (nb == 0 or int(k) < nb):
+				nb = int(k)
 		if nb > 0:
 			var tx2: Texture2D = tex.get(BOSSES[nb].img)
 			if tx2:
 				draw_texture_rect(tx2, Rect2(16, 80, 38, 38), false, Color(1, 1, 1, 0.6))
-			_text(Vector2(62, 108), "보스 · WAVE %d" % nb, 20, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+			_text(Vector2(62, 108), ("관문 · WAVE %d" if is_gate(nb) else "보스 · WAVE %d") % nb, 20, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
 	_draw_ecall()
 
 
@@ -4870,12 +4953,19 @@ func _draw_title() -> void:
 		_text(Vector2(R_RANK.position.x, R_RANK.position.y + 34), "순위표 보기", 24, GOLD, R_RANK.size.x, true)
 	_text(Vector2(0, 374), "오늘의 1上  %s" % seed_day, 26, STAGE_COL[3], W)
 	var pool: Array = roster[3]
-	for k in range(pool.size()):
+	# 7명 이상(등급마다 최대 9명)이면 세 줄로 작게 — 아래 보스 그림 줄(820)과 안 겹치게
+	var big := pool.size() <= 6
+	var tw := 160.0 if big else 120.0
+	var th := 180.0 if big else 132.0
+	var sx := 190.0 if big else 150.0
+	var sy := 200.0 if big else 140.0
+	var x0 := W * 0.5 - (sx * 2.0 + tw) * 0.5
+	for k in range(min(pool.size(), 9)):
 		var cx := k % 3
 		var cy := k / 3
-		_draw_tile({"m": pool[k], "s": 4, "mode": 0}, Rect2(90 + cx * 190, 390 + cy * 200, 160, 180), 1.0)
+		_draw_tile({"m": pool[k], "s": 4, "mode": 0}, Rect2(x0 + cx * sx, 390 + cy * sy, tw, th), 1.0)
 	var x := 80.0
-	for w in [10, 25, 40, 50]:
+	for w in [20, 50, 80, 100]:
 		var tx: Texture2D = tex.get(BOSSES[w].img)
 		if tx:
 			draw_texture_rect(tx, Rect2(x, 820, 96, 96), false)
@@ -4983,7 +5073,7 @@ func _auto(dt: float) -> void:
 	if bp != "" and (full or (wave >= 4 and _tower_n() >= 6)):
 		var kind := "atk" if up_atk[bp] <= up_spd[bp] else "spd"
 		# 소환 가격이 고정이라 웨이브가 오를수록 강화 쪽에 더 쓴다
-		if up_cost(kind, bp) <= summon_cost() * ((1.0 + float(wave) / 8.0) if _tower_n() >= 10 else 1.0) or full:
+		if up_cost(kind, bp) <= summon_cost() * ((1.0 + wp(wave) / 8.0) if _tower_n() >= 10 else 1.0) or full:
 			if _upgrade(kind, bp):
 				return
 	if gold >= summon_cost():

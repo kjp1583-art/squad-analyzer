@@ -11,7 +11,7 @@
   var DISCORD_CLIENT_ID = '1520763174675022028';
   var DIFF = ['쉬움', '보통', '어려움', '지옥', '불지옥'];
   var DCOL = ['#5fd16a', '#ffcf3f', '#e2334f', '#b05cff', '#ff6a1f'];
-  var WAVES = 50;
+  var WAVES = 100;
   var IMG = 'keyart/ka.webp?v=20261214b';
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var num = function (v, lo, hi) { v = Math.floor(+v); return isFinite(v) && v >= lo && v <= hi ? v : null; };
