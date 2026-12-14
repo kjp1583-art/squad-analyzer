@@ -3,9 +3,12 @@
 2026-12-14 사장님 지시 「타워의 모티브가 되는 클랜원을 내전 참여도 높은 인원으로 재편」:
   - 사람 단위로 묶는다 — 공용 신원표(people.json)로 본계·부계·옛 닉을 한 사람으로 · 이름은 지금 이름
   - 내전 판수 = 협곡 내전(CLASSIC_NORMAL) + 칼바람 내전(KIWI_KIWI), 최근 90일
-  - 최근 90일 MIN_G90 판 이상인 사람만 넣는다
-  - 예외 ① 0티어(숨은 5단)는 인원이 적어 판수와 관계없이 넣는다
-       ② 전용 그림·대사가 있는 특수 캐릭터(main.gd SPECIAL)는 빼지 않는다
+  - 최근 90일 MIN_G90 판 이상인 사람만 넣는다(2026-12-14 「인원 추가」로 30 → 10판)
+  - 예외: 전용 그림·대사가 있는 특수 캐릭터(main.gd SPECIAL)는 최근 90일 SPECIAL_MIN 판 이상이면 넣는다
+  - 시트의 0티어는 넣지 않는다 — 2026-12-07 사장님 「지금 0티어 사람들은 휴면으로」(웹 내부티어도 휴면 칸)
+    · 2026-12-14 사장님 「휴면이라 보이지도 않는 kbj 만 포지션이 3개」 → 0티어(휴면) 셋을 넣었던 예외를 없앴다
+  - 2026-12-14 사장님 「내부티어 9단계에 맞춰 타워단계도 9단계로 · 인원 추가」: 게임 단계 = 내부티어 그대로(3下=1 … 1上=9).
+    게임의 0티어(10단)는 히든 조합 전용이라 사람을 두지 않는다
   - 티어는 지금 이름 줄(없으면 그 사람 줄 중 가장 높은 것), 포지션은 CLAN_POSITIONS(지금 이름 줄 우선)
   - 탈퇴자(DEPARTED)는 뺀다
 
@@ -17,9 +20,10 @@
 import collections, datetime, json, os, re, sys
 import openpyxl
 
-STAGE = {"3上": 1, "3中": 1, "3下": 1, "2上": 2, "2中": 2, "2下": 2, "1中": 3, "1下": 3, "1上": 4, "0": 5}
+STAGE = {"3下": 1, "3中": 2, "3上": 3, "2下": 4, "2中": 5, "2上": 6, "1下": 7, "1中": 8, "1上": 9, "0": 10}
 POS = {"탑": "top", "정글": "jg", "미드": "mid", "원딜": "ad", "서폿": "sup"}
-MIN_G90 = 30
+MIN_G90 = 10
+SPECIAL_MIN = 10
 DAYS = 90
 TABS = ["CLASSIC_NORMAL", "KIWI_KIWI"]
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -84,7 +88,7 @@ def main(xlsx, people_path):
         if not r or not r[0]:
             continue
         n, t = str(r[0]).strip(), str(r[1]).strip()
-        if t not in STAGE or norm(n) in dep:
+        if t not in STAGE or t == "0" or norm(n) in dep:
             continue
         s = name2p.get(norm(n), set())
         if not s:
@@ -105,15 +109,12 @@ def main(xlsx, people_path):
         m = {"n": cur, "t": t, "s": STAGE[t], "p": p, "g90": g90}
         if key and key != norm(cur):
             m["key"] = key
-        if g90 >= MIN_G90 or STAGE[t] == 5 or key:
+        if g90 >= MIN_G90 or (key and g90 >= SPECIAL_MIN):
             out.append(m)
         else:
             dropped.append((g90, cur, t, str(last_d.get(pi, "-"))))
     for n, t in nop:
-        if STAGE[t] == 5 or norm(n) in sp:
-            out.append({"n": n, "t": t, "s": STAGE[t], "p": pos.get(norm(n), ""), "g90": 0})
-        else:
-            dropped.append((0, n, t, "-"))
+        dropped.append((0, n, t, "-"))
     out.sort(key=lambda m: (m["s"], m["n"]))
     dst = os.path.join(ROOT, "godot", "towerdef", "data", "members.json")
     with open(dst, "w", encoding="utf-8") as f:
