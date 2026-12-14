@@ -41,7 +41,7 @@ const HILL := [[3, 3], [4, 3], [3, 4], [4, 4], [3, 10], [4, 10]]
 const HILL_RNG := 1.20
 const HILL_DMG := 1.10
 const ROCK := [[7, 3], [7, 4], [7, 5], [0, 14], [7, 0]]
-const MAP_HP := 0.80                   # 5차 지도 — 길이 짧아지고 두 갈래로 나뉜 만큼 적 체력 보정
+const MAP_HP := 0.45                   # 2026-12-14 금화를 크게 줄인 만큼 적 체력도 낮춤(5차 지도 0.80 → 0.45)
 const SPOT_MIN_COV := 300.0       # 길이 거의 닿지 않는 칸은 숲으로 남긴다
 # 카메라 — 확대(1.0, 위아래 스크롤) · 전체(지도 전체가 한 화면)
 const VIEW_H := 792.0              # MAP_B - MAP_T
@@ -65,7 +65,7 @@ const DIFF := [
 	{"nm": "어려움", "hp": 1.22, "sp": 1.05, "gold": 0.95, "lives": 15, "col": Color("#e2334f")},
 ]
 const BOSS_LEAK := 8
-const START_GOLD := 100
+const START_GOLD := 150
 const ROSTER_N := 6
 const MERGE_SAME_POS := 0.75    # 같은 사람 합성 결과가 재료와 같은 포지션으로 나올 확률(나머지는 아무 포지션)
 const BUBBLE_CD := 8.0
@@ -74,14 +74,16 @@ const SAVE_PATH := "user://towerdef_rtd2.cfg"
 
 const STAGE_MUL := [1.0, 3.2, 9.0, 24.0, 60.0]
 const SUMMON_ODDS := [0.90, 0.09, 0.01]
-const SUMMON_BASE := 20
-const SUMMON_STEP := 1
+# 2026-12-14 사장님 지시: 금화를 크게 줄이고 소환 가격은 고정 — 소환·합성만 반복하지 말고 강화·배치로 풀게
+const SUMMON_COST := 50
 const SELL_BACK := [8, 25, 70, 180, 450]
 const HP0 := 66
 const HPG := 1.178           # 1~50웨이브 완만한 체력 곡선
 const ESPD := 70.0
-const KILL_GOLD := 3
-const WAVE_GOLD := 26
+const KILL_GOLD := 1
+const KILL_GOLD_W := 0.22      # 웨이브당 처치 금화 증가
+const WAVE_GOLD := 16
+const WAVE_GOLD_W := 1.1       # 웨이브당 웨이브 보상 증가
 # 웨이브가 오를수록 적 기본 방어력 — 방깎 타워 없이는 후반 딜이 급감한다
 const ARMOR0 := 0.04
 const ARMOR_PER := 0.0105
@@ -215,8 +217,8 @@ const TM_DS := ["가장 앞선 적", "체력이 가장 많은 적", "체력이 �
 const TM_COL := [Color("#e8f0d8"), Color("#ff7a3c"), Color("#5aa9ff")]
 
 # ── 3단계: 웨이브 조기 호출 ──
-const ECALL_MIN := 5
-const ECALL_PER_SEC := 1.5     # 남은 대기 1초당 보너스 금화
+const ECALL_MIN := 3
+const ECALL_PER_SEC := 0.8     # 남은 대기 1초당 보너스 금화
 const R_ECALL := Rect2(470, 76, 230, 42)
 
 # ── 3단계: 보스 고유 기믹 — 5의 배수마다, 후반은 강화 변형 ──
@@ -292,13 +294,13 @@ const REC_KEYS := ["gale", "ironwall", "dragon", "master"]
 
 # ── 2단계: 판마다 도전하는 미니 미션 5종 ──
 const MISSION_DEF := [
-	{"k": "merge3", "nm": "첫 합성 3회", "goal": 3, "rew": "gold", "amt": 60, "rtxt": "금화 +60"},
+	{"k": "merge3", "nm": "첫 합성 3회", "goal": 3, "rew": "gold", "amt": 40, "rtxt": "금화 +40"},
 	{"k": "syn4", "nm": "포지션 시너지 4단계", "goal": 4, "rew": "freesum", "amt": 3, "rtxt": "무료 소환 3회"},
-	{"k": "full", "nm": "풀스쿼드 달성", "goal": 5, "rew": "gold", "amt": 120, "rtxt": "금화 +120"},
+	{"k": "full", "nm": "풀스쿼드 달성", "goal": 5, "rew": "gold", "amt": 80, "rtxt": "금화 +80"},
 	{"k": "grow15", "nm": "성장 타워 15킬", "goal": 15, "rew": "freeup", "amt": 2, "rtxt": "무료 강화 2회"},
 	{"k": "hidden", "nm": "히든 조합 · 0티어 소환", "goal": 1, "rew": "life", "amt": 3, "rtxt": "목숨 +3"},
 ]
-const MIS_ALL_GOLD := 150
+const MIS_ALL_GOLD := 100
 
 const JOKER_CHANCE := 0.07
 const JOKER_AB := {"nm": "만능", "k": "single", "cd": 1.2, "dmg": 7.0, "rng": 250.0,
@@ -363,6 +365,17 @@ var cam_s := 1.0
 var cam_x := 0.0
 var cam_y := 0.0
 var cam_over := false          # 전체 보기
+# 2026-12-14 사장님 지시 「PC 에선 16:9 꽉 채우기」 — 가로 화면이면 지도를 눕혀(입구 왼쪽 → 진영 오른쪽) 왼쪽에 크게,
+# 조작판(720 세로 칸)은 오른쪽에 붙인다. 세로 화면(폰)은 예전 그대로.
+var wmap := false              # 가로 지도
+var force_wide := -1           # --wide / --tall (시험용)
+var map_seed := 0
+var vsz := Vector2(W, H)       # 지금 화면 크기(논리 좌표)
+var modal_o := Vector2.ZERO    # 가로 화면에서 시작·결과·보상 창을 화면 가운데로
+var rock_g: Array = []
+var tree_g: Array = []
+var map_hp := MAP_HP
+var shot_demo := ""
 var panning := false
 var pan_from := Vector2.ZERO
 var pan_cam := 0.0
@@ -525,6 +538,12 @@ func _ready() -> void:
 			diff = clampi(int(a.substr(7)), 0, DIFF.size() - 1)
 		if a == "--fast":
 			fast = 40
+		if a == "--wide":
+			force_wide = 1
+		if a == "--tall":
+			force_wide = 0
+		if a.begins_with("--hp="):
+			map_hp = float(a.substr(5))
 		if a.begins_with("--quiet"):
 			quiet = true
 		# 개발용 화면 캡처: --shot=초:경로 --over --camy=값
@@ -536,11 +555,15 @@ func _ready() -> void:
 			shot_over = true
 		if a.begins_with("--camy="):
 			shot_camy = float(a.substr(7))
+		if a.begins_with("--demo="):
+			shot_demo = a.substr(7)
 	for p in POS_KEYS:
 		up_atk[p] = 0
 		up_spd[p] = 0
 	_load_members()
 	_build_roster(seed_v)
+	map_seed = seed_v
+	wmap = _want_wide()
 	_build_path(seed_v)
 	_load_best()
 	_load_run_info()
@@ -550,6 +573,8 @@ func _ready() -> void:
 	grng.seed = seed_v + 606
 	if autoplay:
 		_start()
+	if shot_demo != "":
+		_demo(shot_demo)
 	# 화면 확인용: ?demo=board|reward|pick|info
 	if OS.has_feature("web"):
 		var q2 = JavaScriptBridge.eval("location.search", true)
@@ -852,7 +877,7 @@ func _load_members() -> void:
 	var blank: Array = []
 	for i in range(arr.size()):
 		var m: Dictionary = arr[i]
-		var key := norm(m.n)
+		var key := norm(String(m.get("key", m.n)))   # 닉변한 특수 캐릭터는 옛 이름 키로 그림·대사를 찾는다
 		members.append({"n": m.n, "t": m.t, "s": int(m.s), "p": String(m.p), "key": key, "ab": "", "flex": false})
 		if String(m.p) == "":
 			blank.append(members.size() - 1)
@@ -984,7 +1009,7 @@ func _shuffle(a: Array, r: RandomNumberGenerator) -> void:
 # ── 난이도 곡선 — 50웨이브 완주 기준 ──
 # 체력은 완만한 지수 곡선, 방어력은 후반으로 갈수록 쌓여 방깎·고티어가 필요해진다.
 func wave_hp(w: int) -> float:
-	return HP0 * pow(HPG, max(w, 1) - 1) * float(DIFF[diff].hp) * MAP_HP
+	return HP0 * pow(HPG, max(w, 1) - 1) * float(DIFF[diff].hp) * map_hp
 
 
 func wave_armor(w: int) -> float:
@@ -997,21 +1022,44 @@ func wave_spd(w: int) -> float:
 
 
 func wave_kill_gold(w: int) -> int:
-	return int(round(float(KILL_GOLD + int(float(w) * 0.55)) * float(DIFF[diff].gold)))
+	return int(round(float(KILL_GOLD + int(float(w) * KILL_GOLD_W)) * float(DIFF[diff].gold)))
 
 
 func wave_gold(w: int) -> int:
-	return int(round(float(WAVE_GOLD + int(float(w) * 2.2)) * float(DIFF[diff].gold)))
+	return int(round(float(WAVE_GOLD + int(float(w) * WAVE_GOLD_W)) * float(DIFF[diff].gold)))
 
 
 # 지도 만들기 — 날짜마다 좌우 뒤집기. 길 두 갈래 · 늪·협곡 구간 · 고지대·바위·숲 · 설치 칸
-func _gx(c: float) -> float:
-	var x := 4.0 + CW * c + CW * 0.5
-	return WORLD_W - x if mirror else x
+# 격자(열 c, 행 r) → 월드 좌표. 세로 지도는 행이 아래로, 가로 지도는 행이 오른쪽으로 간다(열·행을 맞바꿈)
+func _gp(c: float, r: float) -> Vector2:
+	var cc: float = float(PAD_COLS - 1) - c if mirror else c
+	if wmap:
+		return Vector2(4.0 + CW * r + CW * 0.5, CH * cc + CH * 0.5)
+	return Vector2(4.0 + CW * cc + CW * 0.5, CH * r + CH * 0.5)
 
 
-func _gy(r: float) -> float:
-	return CH * r + CH * 0.5
+# 칸 중심(g = 이미 뒤집힌 실제 열, 행)
+func _cell_c(g: Vector2i) -> Vector2:
+	if wmap:
+		return Vector2(4.0 + CW * g.y + CW * 0.5, CH * g.x + CH * 0.5)
+	return Vector2(4.0 + CW * g.x + CW * 0.5, CH * g.y + CH * 0.5)
+
+
+func world_w() -> float:
+	return 8.0 + CW * PAD_ROWS if wmap else WORLD_W
+
+
+func world_h() -> float:
+	return CH * PAD_COLS if wmap else WORLD_H
+
+
+func _want_wide() -> bool:
+	if force_wide >= 0:
+		return force_wide == 1
+	if DisplayServer.get_name() == "headless":
+		return false
+	var vs := get_viewport_rect().size
+	return vs.x >= vs.y * 1.15 and vs.x - W >= 640.0
 
 
 func _gcol(c: int) -> int:
@@ -1019,13 +1067,31 @@ func _gcol(c: int) -> int:
 
 
 func _wp(a: Array) -> Vector2:
-	return Vector2(_gx(float(a[0])), _gy(float(a[1])))
+	return _gp(float(a[0]), float(a[1]))
 
 
 func _build_path(s: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = s + 77
 	mirror = r.randf() < 0.5
+	# 설치 칸·바위·숲은 늘 세로 기준으로 정한다 — 가로/세로를 바꿔도 칸 목록(번호)이 같아서 판을 이어 갈 수 있다
+	var keep := wmap
+	wmap = false
+	_make_lanes()
+	_build_spots()
+	wmap = keep
+	if wmap:
+		_make_lanes()
+	rocks = []
+	trees = []
+	for g in rock_g:
+		rocks.append(_cell_c(g))
+	for g in tree_g:
+		trees.append(_cell_c(g))
+	_calc_chokes()
+
+
+func _make_lanes() -> void:
 	lanes = []
 	for k in range(2):
 		var wps: Array = LANE_IN.duplicate()
@@ -1060,8 +1126,40 @@ func _build_path(s: int) -> void:
 	pts = lanes[0].pts
 	seg_len = lanes[0].seg
 	path_len = lanes[0].len
-	_build_spots()
-	_calc_chokes()
+
+
+# 화면 방향이 바뀌면(창 크기·폰 회전) 지도를 다시 눕히거나 세운다 — 칸·타워는 그대로, 적은 같은 비율 지점으로
+func _set_orient(w: bool) -> void:
+	if w == wmap:
+		return
+	var old: Array = []
+	for L in lanes:
+		old.append(float(L.len))
+	wmap = w
+	_build_path(map_seed)
+	for e in enemies:
+		var k := int(e.get("ln", 0))
+		e.d = float(e.d) * float(lanes[k].len) / max(float(old[k]), 1.0)
+	shots.clear()
+	zones.clear()
+	rings.clear()
+	sparks.clear()
+	muzzles.clear()
+	beams.clear()
+	bubbles.clear()
+	var keepf: Array = []
+	for f in floats:
+		if f.get("ui", false):
+			keepf.append(f)
+	floats = keepf
+	drag_from = -1
+	panning = false
+	scroll_drag = false
+	cam_over = false
+	cam_s = 1.0
+	cam_x = 0.0
+	cam_y = cam_max_y()
+	_fit_cam()
 
 
 func _lane_samples(step: float) -> Array:
@@ -1079,8 +1177,8 @@ func _build_spots() -> void:
 	spot_g = []
 	spot_hill = []
 	spot_at = {}
-	rocks = []
-	trees = []
+	rock_g = []
+	tree_g = []
 	var sm := _lane_samples(6.0)
 	var rk := {}
 	for g in ROCK:
@@ -1091,9 +1189,9 @@ func _build_spots() -> void:
 	for rr in range(PAD_ROWS):
 		for cc in range(PAD_COLS):
 			var g := Vector2i(cc, rr)
-			var c := Vector2(4.0 + CW * cc + CW * 0.5, _gy(rr))
+			var c := _cell_c(g)
 			if rk.has(g):
-				rocks.append(c)
+				rock_g.append(g)
 				continue
 			var box := Rect2(c - Vector2(PAD_W, PAD_H) * 0.5, Vector2(PAD_W, PAD_H)).grow(30.0)
 			var bad := false
@@ -1111,7 +1209,7 @@ func _build_spots() -> void:
 			if bad:
 				continue
 			if cov < SPOT_MIN_COV and not hl.has(g):
-				trees.append(c)
+				tree_g.append(g)
 				continue
 			spot_at[g] = spot_g.size()
 			spot_g.append(g)
@@ -1367,6 +1465,7 @@ func _start() -> void:
 	cam_s = 1.0
 	cam_x = 0.0
 	cam_y = cam_max_y()   # 우리 진영 쪽에서 시작
+	_fit_cam()
 	panning = false
 	scroll_drag = false
 	syn_open = false
@@ -1444,7 +1543,7 @@ func board_dps() -> float:
 
 
 func summon_cost() -> int:
-	return 0 if free_sum > 0 else SUMMON_BASE + summons * SUMMON_STEP
+	return 0 if free_sum > 0 else SUMMON_COST
 
 
 func up_cost(kind: String, p: String) -> int:
@@ -1456,8 +1555,7 @@ func up_cost(kind: String, p: String) -> int:
 
 
 func cell_rect(i: int) -> Rect2:
-	var g: Vector2i = spot_g[i]
-	var c := Vector2(4.0 + CW * g.x + CW * 0.5, _gy(g.y))
+	var c := _cell_c(spot_g[i])
 	return Rect2(c - Vector2(PAD_W, PAD_H) * 0.5, Vector2(PAD_W, PAD_H))
 
 
@@ -1469,7 +1567,7 @@ func cell_srect(i: int) -> Rect2:
 
 # p는 화면 좌표
 func cell_at(p: Vector2) -> int:
-	if p.y < MAP_T or p.y > MAP_B:
+	if not map_r().has_point(p):
 		return -1
 	var wp := s2w(p)
 	for i in range(n_cells()):
@@ -1479,20 +1577,46 @@ func cell_at(p: Vector2) -> int:
 
 
 # ── 카메라 ──
-func view_x0() -> float:
-	return (W - WORLD_W * cam_s) * 0.5
+# 지도가 보이는 화면 영역(이 노드 좌표). 세로: 위 HUD 와 아래 버튼 사이 · 가로: 오른쪽 조작판 왼쪽 전부
+func map_r() -> Rect2:
+	if wmap:
+		return Rect2(-position.x + 14.0, -position.y + 14.0, position.x - 24.0, vsz.y - 28.0)
+	return Rect2(0, MAP_T, W, VIEW_H)
+
+
+# 가로 지도에서 화면에 맞출 월드 범위 — 입구·진영 쪽으로 삐져나간 길까지
+const WIDE_PAD := Vector2(46.0, 6.0)
+func view_o() -> Vector2:
+	if wmap:
+		var mr := map_r()
+		var cs := Vector2(world_w(), world_h()) + WIDE_PAD * 2.0
+		return mr.position + (mr.size - cs * cam_s) * 0.5 + WIDE_PAD * cam_s
+	return Vector2((W - world_w() * cam_s) * 0.5, MAP_T)
+
+
+func _fit_cam() -> void:
+	if not wmap:
+		return
+	var mr := map_r()
+	var cs := Vector2(world_w(), world_h()) + WIDE_PAD * 2.0
+	cam_s = max(0.2, min(mr.size.x / cs.x, mr.size.y / cs.y))
+	cam_x = 0.0
+	cam_y = 0.0
+	cam_over = true
 
 
 func w2s(p: Vector2) -> Vector2:
-	return Vector2((p.x - cam_x) * cam_s + view_x0(), (p.y - cam_y) * cam_s + MAP_T)
+	return (p - Vector2(cam_x, cam_y)) * cam_s + view_o()
 
 
 func s2w(p: Vector2) -> Vector2:
-	return Vector2((p.x - view_x0()) / cam_s + cam_x, (p.y - MAP_T) / cam_s + cam_y)
+	return (p - view_o()) / cam_s + Vector2(cam_x, cam_y)
 
 
 func cam_max_y() -> float:
-	return max(0.0, WORLD_H - VIEW_H / cam_s)
+	if wmap:
+		return 0.0
+	return max(0.0, world_h() - VIEW_H / cam_s)
 
 
 func _cam_clamp() -> void:
@@ -1500,9 +1624,11 @@ func _cam_clamp() -> void:
 
 
 func _set_zoom(over: bool) -> void:
+	if wmap:
+		return
 	var mid_w := s2w(Vector2(W * 0.5, (MAP_T + MAP_B) * 0.5)).y
 	cam_over = over
-	cam_s = VIEW_H / WORLD_H if over else 1.0
+	cam_s = VIEW_H / world_h() if over else 1.0
 	cam_x = 0.0
 	cam_y = mid_w - (VIEW_H * 0.5) / cam_s
 	_cam_clamp()
@@ -1510,9 +1636,8 @@ func _set_zoom(over: bool) -> void:
 
 # 화면 안(지도 영역)에 보이는 월드 사각형
 func view_rect() -> Rect2:
-	var a := s2w(Vector2(0, MAP_T))
-	var b := s2w(Vector2(W, MAP_B))
-	return Rect2(a, b - a)
+	var mr := map_r()
+	return Rect2(s2w(mr.position), mr.size / cam_s)
 
 
 func _new_tower(st: int, mi: int = -1) -> Dictionary:
@@ -1893,7 +2018,7 @@ func _boss_reward() -> void:
 
 
 func _reward_gold() -> int:
-	return 60 + wave * 10
+	return 40 + wave * 5
 
 
 func _pick_stage() -> int:
@@ -1955,6 +2080,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_press(to_local(ev.position))
 		else:
 			_release(to_local(ev.position))
+		queue_redraw()
 	elif ev is InputEventMouseButton and ev.pressed and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		if state != "title":
 			cam_y += (-90.0 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 90.0) / cam_s
@@ -2042,6 +2168,8 @@ func _press(p: Vector2) -> void:
 		if R_ECALL.has_point(p) and ecall_avail():
 			_early_call()
 			return
+	if state != "play":
+		p -= modal_o
 	match state:
 		"title", "over":
 			if state == "title" and run_wave > 0 and R_CONT.has_point(p):
@@ -2095,7 +2223,7 @@ func _press(p: Vector2) -> void:
 			if _up_rect(col, kind).has_point(p):
 				_upgrade(kind, POS_KEYS[col])
 				return
-	if state != "title" and R_ZOOM.has_point(p):
+	if state != "title" and not wmap and R_ZOOM.has_point(p):
 		_set_zoom(not cam_over)
 		play_sfx("click")
 		return
@@ -2107,7 +2235,7 @@ func _press(p: Vector2) -> void:
 		dragging = false
 		return
 	sel_cell = -1
-	if p.y >= MAP_T and p.y <= MAP_B:
+	if not wmap and p.y >= MAP_T and p.y <= MAP_B:
 		if not cam_over and p.x >= SCROLL_X - 14.0:
 			scroll_drag = true
 			_scroll_to(p.y)
@@ -2122,7 +2250,7 @@ func _scroll_to(sy: float) -> void:
 	var top := MAP_T + 34.0
 	var hh := VIEW_H - 120.0
 	var f: float = clamp((sy - top) / hh, 0.0, 1.0)
-	cam_y = f * WORLD_H - (VIEW_H * 0.5) / cam_s
+	cam_y = f * world_h() - (VIEW_H * 0.5) / cam_s
 	_cam_clamp()
 
 
@@ -2161,7 +2289,17 @@ func _release(p: Vector2) -> void:
 # ── 진행 ──
 func _process(delta: float) -> void:
 	var vs := get_viewport_rect().size
-	position = Vector2(max(0.0, (vs.x - W) * 0.5), max(0.0, (vs.y - H) * 0.5)).round()
+	vsz = vs
+	var ww := _want_wide()
+	if ww != wmap:
+		_set_orient(ww)
+	if wmap:
+		position = Vector2(max(0.0, vs.x - W), max(0.0, (vs.y - H) * 0.5)).round()
+		modal_o = Vector2(-position.x * 0.5, 0.0).round()
+		_fit_cam()
+	else:
+		position = Vector2(max(0.0, (vs.x - W) * 0.5), max(0.0, (vs.y - H) * 0.5)).round()
+		modal_o = Vector2.ZERO
 	if shot_t >= 0.0 and t_play >= shot_t:
 		if shot_over and not cam_over:
 			_set_zoom(true)
@@ -3360,7 +3498,7 @@ func _draw_floats() -> void:
 	for f in floats:
 		var ui: bool = f.get("ui", false)
 		var fp: Vector2 = f.p if ui else w2s(f.p)
-		if not ui and (fp.y < MAP_T or fp.y > MAP_B):
+		if not ui and not map_r().has_point(fp):
 			continue
 		if f.has("line"):
 			var fl: Vector2 = f.line if ui else w2s(f.line)
@@ -3417,8 +3555,10 @@ func _draw_boss_banner() -> void:
 func _draw() -> void:
 	var vs := get_viewport_rect().size
 	draw_rect(Rect2(-position, vs), Color("#22331f"))
-	# 지도 층 — 카메라 변환(확대 1.0 · 전체 보기)
-	draw_set_transform(Vector2(view_x0() - cam_x * cam_s, MAP_T - cam_y * cam_s), 0.0, Vector2(cam_s, cam_s))
+	if wmap:
+		_rrect(map_r(), Color("#2c4227"), 14)
+	# 지도 층 — 카메라 변환(확대 1.0 · 전체 보기 · 가로 지도는 화면에 맞춤)
+	draw_set_transform(view_o() - Vector2(cam_x, cam_y) * cam_s, 0.0, Vector2(cam_s, cam_s))
 	_draw_map()
 	for z in zones:
 		var za: float = clamp(z.t, 0.0, 1.0)
@@ -3442,9 +3582,18 @@ func _draw() -> void:
 		_draw_shot(s)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# 지도 밖으로 삐져나온 그림 가리기
-	draw_rect(Rect2(-position.x, -position.y, vs.x, MAP_T + position.y), Color("#22331f"))
-	draw_rect(Rect2(-position.x, MAP_B, vs.x, vs.y), Color("#22331f"))
-	if state != "title":
+	if wmap:
+		var mr := map_r()
+		draw_rect(Rect2(-position.x, -position.y, vs.x, mr.position.y + position.y), Color("#22331f"))
+		draw_rect(Rect2(-position.x, mr.end.y, vs.x, vs.y), Color("#22331f"))
+		draw_rect(Rect2(-position.x, -position.y, mr.position.x + position.x, vs.y), Color("#22331f"))
+		draw_rect(Rect2(mr.end.x, -position.y, vs.x, vs.y), Color("#1d2c1a"))
+		draw_line(Vector2(mr.end.x + 1.0, -position.y), Vector2(mr.end.x + 1.0, vs.y), Color(1, 1, 1, 0.10), 2.0)
+		_rrect(mr.grow(2.0), Color(0, 0, 0, 0), 14, Color(1, 1, 1, 0.14), 2)
+	else:
+		draw_rect(Rect2(-position.x, -position.y, vs.x, MAP_T + position.y), Color("#22331f"))
+		draw_rect(Rect2(-position.x, MAP_B, vs.x, vs.y), Color("#22331f"))
+	if state != "title" and not wmap:
 		_draw_scroll()
 	_draw_hud()
 	if syn_open:
@@ -3462,9 +3611,16 @@ func _draw() -> void:
 		_draw_tile(cells[drag_from], dr, 0.85, -1)
 	if sel_cell >= 0 and cells[sel_cell] != null and state == "play" and not (syn_open or rec_open or mis_open):
 		_draw_info(sel_cell)
+	elif wmap and state == "play" and not (syn_open or rec_open or mis_open):
+		_draw_legend()
+	if wmap:
+		var mr2 := map_r()
+		draw_set_transform(Vector2(mr2.position.x + (mr2.size.x - W) * 0.5, mr2.position.y), 0.0, Vector2.ONE)
 	_draw_boss_banner()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if state == "play" and tut >= 0 and not (rec_open or mis_open or syn_open or paused):
 		_draw_tut()
+	draw_set_transform(modal_o, 0.0, Vector2.ONE)
 	if state == "play" and paused:
 		_dim(0.62)
 		_text(Vector2(0, H * 0.5 - 20), "일시정지", 56, Color.WHITE, W, true)
@@ -3478,6 +3634,7 @@ func _draw() -> void:
 			_draw_reward()
 		"pick":
 			_draw_pick()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_mute()
 
 func _text(p: Vector2, s: String, fs: int, c: Color, w: float = -1.0, outline: bool = false, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
@@ -3506,10 +3663,16 @@ func _name_disp(s: String, w: float) -> Array:
 
 
 func _draw_map() -> void:
-	draw_rect(Rect2(0, 0, WORLD_W, WORLD_H + 60.0), Color("#2c4227"))
+	if wmap:
+		draw_rect(Rect2(-WIDE_PAD, Vector2(world_w(), world_h()) + WIDE_PAD * 2.0), Color("#2c4227"))
+	else:
+		draw_rect(Rect2(0, 0, WORLD_W, WORLD_H + 60.0), Color("#2c4227"))
 	for k in range(14):
-		var yy: float = WORLD_H * (0.04 + 0.07 * float(k))
-		var xx: float = WORLD_W * (0.12 + 0.19 * float((k * 3) % 5))
+		var yy: float = world_h() * (0.04 + 0.07 * float(k))
+		var xx: float = world_w() * (0.12 + 0.19 * float((k * 3) % 5))
+		if wmap:
+			xx = world_w() * (0.04 + 0.07 * float(k))
+			yy = world_h() * (0.12 + 0.19 * float((k * 3) % 5))
 		draw_circle(Vector2(xx, yy), 120.0, Color(1, 1, 1, 0.012))
 	_draw_terrain_under()
 	var edge := Color("#8f7f58")
@@ -3541,11 +3704,18 @@ func _draw_map() -> void:
 			draw_colored_polygon(PackedVector2Array([a + dir * 11, a - dir * 7 + n * 8, a - dir * 7 - n * 8]), Color(0, 0, 0, 0.12))
 			d += 220.0
 	# 입구 · 우리 진영
+	var e := pts[pts.size() - 1]
+	var gp: float = 0.5 + 0.5 * sin(t_play * 4.0)
+	if wmap:
+		var st2 := pts[0]
+		_rrect(Rect2(-30, st2.y - 66, 80, 26), Color(0.1, 0.1, 0.1, 0.72), 6, Color(1, 1, 1, 0.35), 2)
+		_text(Vector2(-30, st2.y - 47), "입구 ▶", 16, Color(1, 1, 1, 0.9), 80)
+		_rrect(Rect2(world_w() - 100, e.y - 70, 120, 28), Color(BAD.darkened(0.35), 0.92), 6, Color(BAD, 0.55 + 0.35 * gp), 2)
+		_text(Vector2(world_w() - 100, e.y - 50), "우리 진영", 17, Color(1, 1, 1, 0.92), 120)
+		return
 	var st := pts[0] + Vector2(0, 70)
 	_rrect(Rect2(st.x - 40, 6, 80, 22), Color(0.1, 0.1, 0.1, 0.65), 6, Color(1, 1, 1, 0.35), 2)
 	_text(Vector2(st.x - 40, 23), "입구", 14, Color(1, 1, 1, 0.85), 80)
-	var e := pts[pts.size() - 1]
-	var gp: float = 0.5 + 0.5 * sin(t_play * 4.0)
 	_rrect(Rect2(e.x - 52, WORLD_H - 30, 104, 24), Color(BAD.darkened(0.35), 0.92), 6, Color(BAD, 0.55 + 0.35 * gp), 2)
 	_text(Vector2(e.x - 52, WORLD_H - 12), "우리 진영", 15, Color(1, 1, 1, 0.9), 104)
 
@@ -3639,11 +3809,11 @@ func _draw_scroll() -> void:
 	if not cam_over:
 		_rrect(Rect2(x - 5, top - 4, 10, hh + 8), Color(0, 0, 0, 0.42), 5)
 		var vr := view_rect()
-		var y0: float = top + hh * clamp(vr.position.y / WORLD_H, 0.0, 1.0)
-		var y1: float = top + hh * clamp(vr.end.y / WORLD_H, 0.0, 1.0)
+		var y0: float = top + hh * clamp(vr.position.y / world_h(), 0.0, 1.0)
+		var y1: float = top + hh * clamp(vr.end.y / world_h(), 0.0, 1.0)
 		_rrect(Rect2(x - 4, y0, 8, max(10.0, y1 - y0)), Color(1, 1, 1, 0.22), 4, Color(1, 1, 1, 0.55), 2)
 		for e in enemies:
-			var ey: float = top + hh * clamp(epos(e).y / WORLD_H, 0.0, 1.0)
+			var ey: float = top + hh * clamp(epos(e).y / world_h(), 0.0, 1.0)
 			if e.boss:
 				draw_circle(Vector2(x, ey), 7.0, BAD)
 				draw_arc(Vector2(x, ey), 7.0, 0, TAU, 14, Color.WHITE, 1.5)
@@ -4481,6 +4651,8 @@ func _info_h(i: int) -> float:
 
 
 func _info_top(i: int) -> float:
+	if wmap:
+		return MAP_T + (72.0 if tut >= 0 else 8.0)
 	var cr := cell_srect(i)
 	var y: float = cr.end.y + 10.0 if cr.get_center().y < 520 else cr.position.y - _info_h(i) - 10.0
 	return clamp(y, MAP_T + 4.0, MAP_B - _info_h(i))
@@ -4534,15 +4706,16 @@ func _draw_info(i: int) -> void:
 func _draw_bubbles() -> void:
 	for b in bubbles:
 		var bp := w2s(b.p)
-		if bp.y < MAP_T - 20.0 or bp.y > MAP_B + 20.0:
+		var bmr := map_r()
+		if not bmr.grow(20.0).has_point(bp):
 			continue
 		var fs := 22 if not b.boss else 24
 		var sz := font.get_string_size(b.s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		var bw: float = min(sz.x + 28, W - 16)
 		fs = _fit(b.s, bw - 28, fs)
 		sz = font.get_string_size(b.s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		var bx: float = clamp(bp.x - bw * 0.5, 8, W - bw - 8)
-		var by: float = max(bp.y - sz.y - 30, MAP_T + 4)
+		var bx: float = clamp(bp.x - bw * 0.5, bmr.position.x + 8, bmr.end.x - bw - 8)
+		var by: float = max(bp.y - sz.y - 30, bmr.position.y + 4)
 		var box := Rect2(bx, by, bw, sz.y + 16)
 		var bg := Color.WHITE if not b.boss else Color("#ffe1e4")
 		var a: float = clamp(b.t * 4, 0, 1)
@@ -4559,8 +4732,33 @@ func _draw_bubbles() -> void:
 		draw_string(font, Vector2(bx + 14, by + 8 + sz.y * 0.78), b.s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.13, 0.13, 0.13, a))
 
 
+# 가로 화면 — 조작판 가운데(아무 칸도 안 골랐을 때) 지형 안내
+func _draw_legend() -> void:
+	var rows := [
+		[Color("#7fe0a8"), "늪", "지나는 적 이동속도 -28%"],
+		[Color("#ffb36b"), "협곡", "범위 공격 피해 +30%"],
+		[Color("#a9b56a"), "고지대", "피해 +10% · 사거리 +20%"],
+		[GOLD, "요충지", "피해 +12% · 사거리 +8%"],
+		[Color("#8d8a7c"), "바위·숲", "타워를 세울 수 없다"],
+	]
+	var h := 70.0 + 46.0 * rows.size() + 92.0
+	var r := Rect2(16, MAP_B - h - 8.0, W - 32, h)
+	_rrect(r, Color(0.05, 0.07, 0.05, 0.82), 14, Color(1, 1, 1, 0.12), 2)
+	_text(Vector2(36, r.position.y + 42), "지도 보는 법", 24, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(36, r.position.y + 42), "입구 → 우리 진영", 17, Color(1, 1, 1, 0.55), W - 104, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var y := r.position.y + 70.0
+	for rw in rows:
+		var c: Color = rw[0]
+		_rrect(Rect2(36, y + 6, 92, 32), Color(c, 0.18), 8, Color(c, 0.8), 2)
+		_text(Vector2(36, y + 29), String(rw[1]), 18, c.lightened(0.2), 92)
+		_text(Vector2(146, y + 29), String(rw[2]), 20, Color(1, 1, 1, 0.85), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+		y += 46.0
+	_text(Vector2(36, y + 34), "칸을 누르면 타워 정보 · 끌어서 옮기기/합치기", 18, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(36, y + 64), "Space · S 키 = 소환", 18, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+
 func _dim(a: float) -> void:
-	draw_rect(Rect2(-position, get_viewport_rect().size), Color(0.04, 0.06, 0.04, a))
+	draw_rect(Rect2(-position - modal_o, get_viewport_rect().size), Color(0.04, 0.06, 0.04, a))
 
 
 func _draw_reward() -> void:
@@ -4724,9 +4922,10 @@ func _auto(dt: float) -> void:
 			bw = weight[p]
 			bp = p
 	var full := _empty_cells().is_empty()
-	if bp != "" and (full or wave >= 4):
+	if bp != "" and (full or (wave >= 4 and _tower_n() >= 6)):
 		var kind := "atk" if up_atk[bp] <= up_spd[bp] else "spd"
-		if up_cost(kind, bp) <= summon_cost() or full:
+		# 소환 가격이 고정이라 웨이브가 오를수록 강화 쪽에 더 쓴다
+		if up_cost(kind, bp) <= summon_cost() * ((1.0 + float(wave) / 8.0) if _tower_n() >= 10 else 1.0) or full:
 			if _upgrade(kind, bp):
 				return
 	if gold >= summon_cost():
