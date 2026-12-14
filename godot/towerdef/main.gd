@@ -591,7 +591,8 @@ func _setup_audio() -> void:
 	bgm_player.stream = b
 	bgm_player.volume_db = -10.0
 	add_child(bgm_player)
-	for k in ["click", "summon", "merge", "hit", "kill", "upgrade", "boss", "win", "lose"]:
+	# 2026-12-14 효과음 교체 — Kenney CC0 재료를 겹쳐 만든 한 방 소리(tooling/towerdef_sfx.py · assets/audio/CREDITS.txt)
+	for k in ["click", "summon", "merge", "hit", "hit2", "hit3", "kill", "upgrade", "boss", "win", "lose", "wave", "leak"]:
 		sfx_streams[k] = load("res://assets/audio/sfx_%s.wav" % k)
 	for i in range(6):
 		var p := AudioStreamPlayer.new()
@@ -627,6 +628,8 @@ func play_sfx(k: String, cd: float = 0.0) -> void:
 		if t - float(sfx_last.get(k, -99.0)) < cd:
 			return
 		sfx_last[k] = t
+	if k == "hit":  # 타격은 아주 자주 나니까 세 가지 중 하나를 골라 같은 소리 반복을 피한다
+		k = ["hit", "hit2", "hit3"][randi() % 3]
 	for p in sfx_players:
 		if not p.playing:
 			p.stream = sfx_streams[k]
@@ -2372,6 +2375,8 @@ func _step_waves(dt: float) -> void:
 				gold += wave_gold(wave)
 			if BOSSES.has(wave):
 				_spawn_boss(wave)
+			else:
+				play_sfx("wave")
 			_autosave()
 			if autoplay and not quiet:
 				print("WAVE %d hp=%.0f armor=%.2f lives=%d gold=%d dps=%.0f towers=%d top=%d" % [
@@ -2570,7 +2575,7 @@ func _step_enemies(dt: float) -> void:
 		if e.d >= elen(e):
 			enemies.erase(e)
 			lives -= BOSS_LEAK if e.boss else 1
-			play_sfx("lose", 0.12)
+			play_sfx("leak", 0.25)
 			if e.boss:
 				boss_id = -1
 				_flash("%s 통과!" % BOSSES[e.w].nm, BAD)

@@ -1,0 +1,10 @@
+클랜 디펜스 효과음 (sfx_*.wav) — 2026-12-14
+
+재료: Kenney (www.kenney.nl) 효과음 팩 — Impact Sounds · Interface Sounds · Music Jingles
+라이선스: Creative Commons Zero (CC0) — 개인·교육·상업 용도 모두 무료, 출처 표기 의무 없음(고마움 표시로 적어 둠)
+받은 곳: github.com/series-ai/jam-ready-assets (kenney-impact-sounds · kenney-interface-sounds · kenney-music-jingles)
+
+재료를 그대로 쓰지 않고 tooling/towerdef_sfx.py 로 겹치고(저음 쿵·바람 소리·반짝임) 음 높이·크기를 바꿔 만들었다.
+쓰인 재료 파일 이름은 그 스크립트 안에 있다.
+
+bgm_defense.mp3 은 이번 교체와 무관(그대로).
