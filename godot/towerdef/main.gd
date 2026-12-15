@@ -66,6 +66,25 @@ const GATE_MUL0 := 2.8          # 관문 보스 체력 = 같은 단계 보스 ×
 const GATE_MUL1 := 7.0          # … 100웨이브까지 이 값으로 올라감(자동 플레이로 관문이 길 60~90% 까지 오도록 맞춤)
 const GATE_SP := 0.86           # 관문 보스 이동 속도 배수(혼자 오니 조금 느리게)
 const GOLD_STRETCH := 0.6       # 웨이브가 두 배라 처치·웨이브 금화는 이만큼만(총량이 예전과 비슷하게)
+# 2026-12-15 사장님 「골드·소환·강화의 물량을 50% 미만으로 — 너무 물량공세」 — 들어오는 금화를 전부 ECON 배로 줄인다.
+# 소환·강화 가격은 그대로라 소환·강화 횟수도 같이 줄고, 적 체력은 ECON_HP 배로 낮춰 한 판의 난이도를 맞춘다.
+# 초반(웨이브 1~)은 거의 예전대로 두고 웨이브 40쯤까지 점점 줄여 그 뒤로 ECON 배 — 초반에 타워 2개로 버티다 죽는 일을 막는다.
+const ECON := 0.42
+const ECON_HP := 0.36
+const ECON_EARLY := 0.85
+const ECON_HP_EARLY := 0.92
+
+
+func econ_ramp(w: int) -> float:
+	return clampf((wp(w) - 1.0) / 20.0, 0.0, 1.0)
+
+
+func econ_mul(w: int) -> float:
+	return lerpf(ECON_EARLY, ECON, econ_ramp(w))
+
+
+func econ_hp(w: int) -> float:
+	return lerpf(ECON_HP_EARLY, ECON_HP, econ_ramp(w))
 const WAVE_SEC := 24.0
 const SPAWN_N := 18
 const SPAWN_SEC := 13.0
@@ -129,11 +148,12 @@ const KNOCK_IMM := 0.8
 const SLOW_CAP := 0.30
 const CC_DECAY := 0.5           # 초당 중첩 감소량
 # 강화 — 포지션마다 공격력·공속 따로. 50웨이브 볼륨에 맞춰 상한 30
-const UP_MAX := 30
-const UP_ATK := 0.15          # 레벨당 피해 +15%
-const UP_SPD := 0.08          # 레벨당 공속 +8%
-const UP_ATK_COST := [26, 9]  # 기본 + 레벨당
-const UP_SPD_COST := [34, 11]
+# 2026-12-15 사장님 「강화 물량도 50% 미만으로」 — 값 두 배 · 한 번의 효과 ×1.6 · 상한 30 → 20(누르는 횟수를 줄이고 한 번을 묵직하게)
+const UP_MAX := 20
+const UP_ATK := 0.24          # 레벨당 피해 +24%(예전 15%)
+const UP_SPD := 0.12          # 레벨당 공속 +12%(예전 8%)
+const UP_ATK_COST := [52, 18]  # 기본 + 레벨당(예전 26·9)
+const UP_SPD_COST := [68, 22]  # 예전 34·11
 # 몬스터 이미지 — 웨이브 구간별
 const MOB_SCALE := {"mob_slime": 1.6, "mob_goblin": 1.7, "mob_mage": 1.8, "mob_golem": 2.1}
 
@@ -179,7 +199,7 @@ const AB := {
 	# 헤롱좌(3下 +15%/+5%)와 맛동산장인 유미(2中 +70%/+30%) 사이. 주인은 AB_PICK 에서 정한다.
 	"rally": {"pos": "sup", "nm": "옴팡 응원", "k": "single", "cd": 1.3, "dmg": 7.0, "rng": 260.0, "buff": 0.30, "haste": 0.12, "ds": ["주변(대각선 포함) 타워 피해 +45%", "공속 +18%"]},
 	"melt": {"pos": "sup", "nm": "용해", "k": "single", "cd": 1.3, "dmg": 7.0, "rng": 270.0, "shred": 0.30, "shdur": 4.0, "ds": ["맞은 적 방어력 -30% 4초", "중첩·갱신 · 아군 전체 화력 증폭"]},
-	"allow": {"pos": "sup", "nm": "용돈", "k": "single", "cd": 1.4, "dmg": 6.0, "rng": 260.0, "goldp": 0.2, "ds": ["공격마다 20% 금화 +1"]},
+	"allow": {"pos": "sup", "nm": "용돈", "k": "single", "cd": 1.4, "dmg": 6.0, "rng": 260.0, "goldp": 0.1, "ds": ["공격마다 10% 금화 +1"]},
 	# ── 고유 능력 ──
 	"card": {"nm": "카드", "k": "single", "cd": 1.4, "dmg": 10.0, "rng": 270.0, "card": true, "ds": ["2번째마다 옐로카드(둔화)", "3번째 카드는 레드카드(기절 1.5초)"]},
 	"focus": {"nm": "집중", "k": "single", "cd": 2.0, "dmg": 45.0, "rng": 460.0, "crit": 0.35, "critx": 4.0, "ds": ["가장 긴 사거리", "치명타 35% ×4"]},
@@ -194,7 +214,7 @@ const AB := {
 	"hair": {"nm": "모근", "k": "single", "cd": 0.9, "dmg": 8.0, "rng": 240.0, "bleed": 3.0, "ds": ["강한 출혈 3초(피해 ×3)", "중첩마다 따로 3초 뒤 사라짐"]},
 	"dating": {"nm": "미연시", "k": "chain", "cd": 1.6, "dmg": 9.0, "rng": 260.0, "n": 3, "charm": 0.8, "ds": ["3명에게 튕김", "맞은 적 0.8초 뒷걸음"]},
 	"picky": {"nm": "편식", "k": "single", "cd": 1.6, "dmg": 30.0, "rng": 300.0, "pick": "hp", "ds": ["체력 가장 많은 적만 노림"]},
-	"rob": {"nm": "빈집털이", "k": "single", "cd": 1.1, "dmg": 14.0, "rng": 250.0, "goldp": 0.35, "gold": 2, "ds": ["공격마다 35% 금화 +2"]},
+	"rob": {"nm": "빈집털이", "k": "single", "cd": 1.1, "dmg": 14.0, "rng": 250.0, "goldp": 0.16, "gold": 2, "ds": ["공격마다 16% 금화 +2"]},
 	"steal": {"nm": "도벽", "k": "single", "cd": 1.2, "dmg": 15.0, "rng": 250.0, "killgold": 3, "exe": 0.1, "ds": ["이 타워가 잡으면 금화 ×3", "체력 10% 아래 즉사"]},
 	"huh": {"nm": "뭐지요", "k": "around", "cd": 2.2, "dmg": 10.0, "rng": 200.0, "stunp": 0.4, "stun": 1.0, "ds": ["사거리 안 모든 적 피해", "40% 기절 1초"]},
 	"dragon": {"nm": "용의 강림", "k": "zone", "cd": 2.0, "dmg": 12.0, "rng": 280.0, "aoe": 95.0, "dur": 3.5, "ds": ["큰 불 장판 3.5초"]},
@@ -270,8 +290,8 @@ const TM_DS := ["가장 앞선 적", "체력이 가장 많은 적", "체력이 �
 const TM_COL := [Color("#e8f0d8"), Color("#ff7a3c"), Color("#5aa9ff")]
 
 # ── 3단계: 웨이브 조기 호출 ──
-const ECALL_MIN := 3
-const ECALL_PER_SEC := 0.8     # 남은 대기 1초당 보너스 금화
+const ECALL_MIN := 2
+const ECALL_PER_SEC := 0.36    # 남은 대기 1초당 보너스 금화(2026-12-15 물량 감축 0.8 → 0.36)
 const RT_ECALL := Rect2(12, 846, 262, 60)   # 2026-12-14 사장님 「조기호출 버튼 잘 보이는 곳으로」 — 지도 왼쪽 아래(소환 바로 위)
 
 # ── 3단계: 보스 고유 기믹 — 5의 배수마다, 후반은 강화 변형 ──
@@ -361,13 +381,13 @@ const REC_KEYS := []
 
 # ── 2단계: 판마다 도전하는 미니 미션 5종 ──
 const MISSION_DEF := [
-	{"k": "merge3", "nm": "첫 합성 3회", "goal": 3, "rew": "gold", "amt": 40, "rtxt": "금화 +40"},
-	{"k": "syn4", "nm": "포지션 시너지 4단계", "goal": 4, "rew": "freesum", "amt": 3, "rtxt": "무료 소환 3회"},
-	{"k": "full", "nm": "풀스쿼드 달성", "goal": 5, "rew": "gold", "amt": 80, "rtxt": "금화 +80"},
-	{"k": "grow15", "nm": "성장 타워 15킬", "goal": 15, "rew": "gold", "amt": 60, "rtxt": "금화 +60"},
+	{"k": "merge3", "nm": "첫 합성 3회", "goal": 3, "rew": "gold", "amt": 20, "rtxt": "금화 +20"},
+	{"k": "syn4", "nm": "포지션 시너지 4단계", "goal": 4, "rew": "freesum", "amt": 2, "rtxt": "무료 소환 2회"},
+	{"k": "full", "nm": "풀스쿼드 달성", "goal": 5, "rew": "gold", "amt": 40, "rtxt": "금화 +40"},
+	{"k": "grow15", "nm": "성장 타워 15킬", "goal": 15, "rew": "gold", "amt": 30, "rtxt": "금화 +30"},
 	{"k": "hidden", "nm": "최고 단계(1上) 만들기", "goal": 1, "rew": "life", "amt": 3, "rtxt": "목숨 +3"},
 ]
-const MIS_ALL_GOLD := 100
+const MIS_ALL_GOLD := 50
 
 const JOKER_CHANCE := 0.07
 const JOKER_AB := {"nm": "만능", "k": "single", "cd": 1.2, "dmg": 7.0, "rng": 250.0,
@@ -496,7 +516,7 @@ var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-15b"
+const LOG_VER := "2026-12-15c"
 var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
@@ -1109,6 +1129,11 @@ func _setup_audio() -> void:
 	# 2026-12-14 효과음 교체 — Kenney CC0 재료를 겹쳐 만든 한 방 소리(tooling/towerdef_sfx.py · assets/audio/CREDITS.txt)
 	for k in ["click", "summon", "merge", "hit", "hit2", "hit3", "kill", "upgrade", "boss", "win", "lose", "wave", "leak"]:
 		sfx_streams[k] = load("res://assets/audio/sfx_%s.wav" % k)
+	# 2026-12-15 사장님 「타워의 공격사운드 전부 제각각으로 분리」 — 능력마다 고유 공격음(tooling/towerdef_atk_sfx.py 로 합성)
+	for k in AB.keys() + ["joker"]:
+		var st = load("res://assets/audio/sfx_atk_%s.wav" % k)
+		if st != null:
+			sfx_streams["atk_" + k] = st
 	for i in range(6):
 		var p := AudioStreamPlayer.new()
 		p.volume_db = SFX_DB
@@ -1208,6 +1233,65 @@ func _bgm_start() -> void:
 	_apply_vol()
 
 
+# 공격음 — 능력별 소리, 같은 소리는 0.12초 간격, 공격음끼리는 동시에 ATK_VOICES 개까지만(후반 소음 방지).
+# 자리가 없으면 다른 소리를 끊지 않고 그냥 건너뛴다.
+const ATK_VOICES := 4
+const HD_SND := {"gale": "rapid", "dragon": "dragon", "ironwall": "quake", "master": "chain"}
+# 2026-12-15 사장님 「공격이펙트, 공격방식 차별화」 — 능력마다 탄 모양·속도·궤적·맞는 연출을 나눈다.
+# 그리기 호출은 예전 공용 탄(꼬리 6마디 ×2 + 원 6개 ≈ 18번)보다 적게 — 렉 수정 때 줄인 비용을 다시 늘리지 않는다.
+const SHOT_ST := {
+	"rapid": "bullet", "loner": "bullet", "salute": "bullet", "joker": "bullet",
+	"pierce": "arrow", "snipe": "tracer", "focus": "tracer",
+	"blast": "orb", "doom": "orb", "swap": "orb", "burn": "fire", "dragon": "fire", "melt": "acid",
+	"chain": "bolt", "burger": "bolt", "dating": "heart", "charm": "heart",
+	"execute": "blade", "bleed": "blade", "hair": "blade", "steal": "blade", "jjip": "blade",
+	"smash": "rock", "knock": "rock", "stun": "rock", "wall": "rock", "picky": "rock",
+	"slow": "ice", "cheer": "star", "rally": "star", "snack": "star", "allow": "coin", "rob": "coin",
+	"roulette": "dice",
+}
+const SHOT_SPD := {"bullet": 1450.0, "tracer": 2600.0, "arrow": 1550.0, "orb": 760.0, "fire": 760.0, "acid": 800.0,
+	"bolt": 1700.0, "blade": 1150.0, "rock": 980.0, "ice": 1200.0, "star": 950.0, "coin": 950.0, "heart": 900.0, "dice": 950.0}
+const LOB_ST := ["orb", "fire", "acid", "rock", "coin", "dice"]  # 포물선으로 던지는 탄
+
+
+func _shot_st(t) -> String:
+	return str(SHOT_ST.get(_atk_snd(t).substr(4), "bullet"))
+
+
+func _atk_snd(t) -> String:
+	if t.get("hd", "") != "":
+		return "atk_" + str(HD_SND.get(t.hd, "rapid"))
+	if t.get("jk", false):
+		return "atk_joker"
+	return "atk_" + str(members[t.m].ab)
+
+
+func play_atk(k: String) -> void:
+	if not sfx_streams.has(k):
+		play_sfx("hit", 0.12)
+		return
+	if not audio_ok or muted or vol_sfx <= 0.01:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	if t - float(sfx_last.get(k, -99.0)) < 0.12 or t - float(sfx_last.get("_atk", -99.0)) < 0.035:
+		return
+	var busy := 0
+	var free_p: AudioStreamPlayer = null
+	for p in sfx_players:
+		if p.playing:
+			if p.has_meta("atk") and bool(p.get_meta("atk")):
+				busy += 1
+		elif free_p == null:
+			free_p = p
+	if busy >= ATK_VOICES or free_p == null:
+		return
+	sfx_last[k] = t
+	sfx_last["_atk"] = t
+	free_p.stream = sfx_streams[k]
+	free_p.set_meta("atk", true)
+	free_p.play()
+
+
 func play_sfx(k: String, cd: float = 0.0) -> void:
 	if not audio_ok or muted or vol_sfx <= 0.01 or not sfx_streams.has(k):
 		return
@@ -1221,11 +1305,13 @@ func play_sfx(k: String, cd: float = 0.0) -> void:
 	for p in sfx_players:
 		if not p.playing:
 			p.stream = sfx_streams[k]
+			p.set_meta("atk", false)
 			p.play()
 			return
 	if sfx_players.size() > 0:
 		var p0: AudioStreamPlayer = sfx_players[0]
 		p0.stream = sfx_streams[k]
+		p0.set_meta("atk", false)
 		p0.play()
 
 
@@ -1629,7 +1715,7 @@ func wp(w: int) -> float:
 
 
 func wave_hp(w: int) -> float:
-	return HP0 * pow(HPG, wp(w) - 1.0) * float(DIFF[diff].hp) * map_hp
+	return HP0 * pow(HPG, wp(w) - 1.0) * float(DIFF[diff].hp) * map_hp * econ_hp(w)
 
 
 func wave_armor(w: int) -> float:
@@ -1643,11 +1729,11 @@ func wave_spd(w: int) -> float:
 
 # 처치 금화(소수) — 웨이브가 두 배라 GOLD_STRETCH 만큼만. 소수는 gold_acc 에 모았다가 1G 씩 준다
 func wave_kill_gold(w: int) -> float:
-	return float(KILL_GOLD + int(wp(w) * KILL_GOLD_W)) * float(DIFF[diff].gold)
+	return float(KILL_GOLD + int(wp(w) * KILL_GOLD_W)) * float(DIFF[diff].gold) * econ_mul(w)
 
 
 func wave_gold(w: int) -> int:
-	return int(round(float(WAVE_GOLD + int(wp(w) * WAVE_GOLD_W)) * float(DIFF[diff].gold) * GOLD_STRETCH))
+	return int(round(float(WAVE_GOLD + int(wp(w) * WAVE_GOLD_W)) * float(DIFF[diff].gold) * GOLD_STRETCH * econ_mul(w)))
 
 
 func is_gate(w: int) -> bool:
@@ -2071,6 +2157,10 @@ func _continue() -> bool:
 			set(k, d[k])
 	rng.state = int(d.get("rng", rng.state))
 	grng.state = int(d.get("grng", grng.state))
+	# 2026-12-15 강화 상한 30 → 20 — 예전 판의 강화 단계는 새 상한까지만
+	for p in POS_KEYS:
+		up_atk[p] = mini(int(up_atk.get(p, 0)), UP_MAX)
+		up_spd[p] = mini(int(up_spd.get(p, 0)), UP_MAX)
 	if not _spd_ok():
 		speed_x = 1
 	tut = -1
@@ -2853,7 +2943,8 @@ func _reward_life_gold() -> int:
 
 
 func _pick_stage() -> int:
-	return 3 if wp(wave) < 15.0 else (5 if wp(wave) < 30.0 else (7 if wp(wave) < 45.0 else 9))
+	# 2026-12-15 물량 감축 — 보상 단계를 두 칸 낮춰 값어치(예산)도 절반으로(3/5/7/9 → 1/3/5/7)
+	return 1 if wp(wave) < 15.0 else (3 if wp(wave) < 30.0 else (5 if wp(wave) < 45.0 else 7))
 
 
 func _take_reward(k: String) -> void:
@@ -4016,7 +4107,8 @@ func _step_towers(dt: float) -> void:
 		var dir := (tp - c).normalized() if tp != c else Vector2(0, -1)
 		t["rec"] = 1.0
 		t["rd"] = dir
-		_muzzle(c, dir, col, a)
+		var st := _shot_st(t)
+		_muzzle(c, dir, col, a, st)
 		var sz: float = 1.0
 		if a.k == "single" and float(a.get("rng", 0.0)) >= 360.0:
 			sz = 2.2
@@ -4026,17 +4118,26 @@ func _step_towers(dt: float) -> void:
 			sz = 1.3
 		match a.k:
 			"around":
-				rings.append({"p": c, "r": 24.0, "max": rng_i, "t": 0.3, "c": col, "w": 3.0, "al": 0.45})
+				# 진동은 굵은 흙빛 파동, 안전벨트는 노란 경고 고리, 그 밖(뭐지요 등)은 두 겹 고리
+				var ak := _atk_snd(t)
+				if ak == "atk_quake":
+					rings.append({"p": c, "r": 24.0, "max": rng_i, "t": 0.34, "c": Color("#c9a26a"), "w": 7.0, "al": 0.55})
+				elif ak == "atk_belt":
+					rings.append({"p": c, "r": 24.0, "max": rng_i, "t": 0.36, "c": GOLD, "w": 5.0, "al": 0.7})
+				else:
+					rings.append({"p": c, "r": 24.0, "max": rng_i, "t": 0.3, "c": col, "w": 3.0, "al": 0.45})
+					rings.append({"p": c, "r": 12.0, "max": rng_i * 0.6, "t": 0.26, "c": col.lightened(0.4), "w": 2.0, "al": 0.4})
 				for o in enemies.duplicate():
 					if epos(o).distance_to(c) <= rng_i:
 						_apply(i, o, dmg, a)
 			"burst":
 				for k in range(int(a.n)):
 					shots.append({"p": c + Vector2(rng.randf_range(-10, 10), rng.randf_range(-10, 10)), "to": e.id,
-						"dmg": dmg, "t": i, "card": "", "col": col, "delay": k * 0.08, "k": a.k, "sz": 0.9, "v": dir, "hist": []})
+						"dmg": dmg, "t": i, "card": "", "col": col, "delay": k * 0.08, "k": a.k, "sz": 0.9, "v": dir, "hist": [],
+						"st": st, "d0": c.distance_to(tp)})
 			_:
 				shots.append({"p": c, "to": e.id, "dmg": dmg, "t": i, "card": card, "col": col, "delay": 0.0,
-					"k": a.k, "sz": sz, "v": dir, "hist": []})
+					"k": a.k, "sz": sz, "v": dir, "hist": [], "st": st, "d0": c.distance_to(tp)})
 
 
 # ── 정글: 강타 · 갱킹 ──
@@ -4087,7 +4188,10 @@ func _jungle_step(i: int, t, dt: float) -> void:
 
 
 # ── 발사 연출: 총구 플래시(큰 발광 원 + 짧은 방출 링) ──
-func _muzzle(c: Vector2, dir: Vector2, col: Color, a: Dictionary) -> void:
+func _muzzle(c: Vector2, dir: Vector2, col: Color, a: Dictionary, st: String = "") -> void:
+	if st in ["star", "coin", "heart", "ice"]:  # 서폿 계열은 섬광 없이 작게 반짝
+		muzzles.append({"p": c + dir * 26.0, "v": dir, "t": 0.16, "t0": 0.16, "c": col.lightened(0.3), "r": 14.0})
+		return
 	var big: bool = a.k == "single" and float(a.get("rng", 0.0)) >= 360.0
 	muzzles.append({"p": c + dir * 30.0, "v": dir, "t": 0.22, "t0": 0.22, "c": col,
 		"r": (34.0 if big else 24.0) + (14.0 if a.k == "aoe" else 0.0)})
@@ -4105,13 +4209,15 @@ func _step_shots(dt: float) -> void:
 			continue
 		var tp := epos(e)
 		var v: Vector2 = tp - s.p
-		var step := 1050.0 * dt
+		var st: String = s.get("st", "")
+		var step := float(SHOT_SPD.get(st, 1050.0)) * dt
+		s["age"] = float(s.get("age", 0.0)) + dt
 		if v.length() > step:
 			var dv := v.normalized()
 			s["v"] = dv
 			s.p += dv * step
 			var h: Array = s.get("hist", [])
-			h.append(s.p)
+			h.append(_shot_dp(s))
 			if h.size() > 6:
 				h.pop_front()
 			s["hist"] = h
@@ -4128,10 +4234,12 @@ func _hit(i: int, e, dmg: float, card: String, s = null) -> void:
 	var a := t_ab(t)
 	var tp := epos(e)
 	var col: Color = POS[tower_pos(t)].col
-	play_sfx("hit", 0.12)
+	play_atk(_atk_snd(t))
 	hit_n += 1
-	_spark(tp, col.lightened(0.25), 7)
-	_hit_fx(tp, col, 1.1 if (a.k == "aoe" or a.k == "zone") else 1.0)
+	var hst: String = s.get("st", "") if s != null else ""
+	if hst == "" or hst in ["orb", "fire", "acid"]:
+		_spark(tp, col.lightened(0.25), 7)
+	_hit_fx(tp, col, 1.1 if (a.k == "aoe" or a.k == "zone") else 1.0, hst, s.get("v", Vector2.RIGHT) if s != null else Vector2.RIGHT)
 	var k: String = a.k
 	if k == "roulette":
 		k = ["slowr", "stunr", "aoe", "chain", "goldr"][rng.randi() % 5]
@@ -4187,7 +4295,7 @@ func _hit(i: int, e, dmg: float, card: String, s = null) -> void:
 				e.stun = max(e.stun, _cc(e, 0.6 if not e.boss else 0.2))
 		"goldr":
 			_apply(i, e, dmg, a)
-			gold += 2
+			gold += 1
 		_:
 			_apply(i, e, dmg, a)
 	# 긴 사거리 저격은 굵은 법으로 꽂는다
@@ -4202,7 +4310,42 @@ func _hit(i: int, e, dmg: float, card: String, s = null) -> void:
 
 
 # 히트 스파크 — 흰 섬광 + 파편 + 작은 충격파 링
-func _hit_fx(p: Vector2, col: Color, sz: float = 1.0) -> void:
+func _hit_fx(p: Vector2, col: Color, sz: float = 1.0, st: String = "", v: Vector2 = Vector2.RIGHT) -> void:
+	match st:
+		"bullet", "tracer":  # 작은 탄착 — 불꽃 몇 개
+			_spark(p, col.lightened(0.5), 4)
+			rings.append({"p": p, "r": 2.0, "max": 13.0, "t": 0.12, "c": Color(1, 1, 0.92), "w": 2.0})
+			return
+		"arrow":  # 꽂히는 자리 — 진행 방향으로 짧은 꼬리 둘
+			_spark(p, col.lightened(0.5), 4)
+			for sg in [-1.0, 1.0]:
+				var dv := v.rotated(PI + sg * 0.35)
+				beams.append({"pts": PackedVector2Array([p, p + dv * 20.0]), "t": 0.14, "t0": 0.14, "c": col, "w": 2.6, "beam": false})
+			return
+		"blade":  # 베기 — 진행 방향에 비스듬한 칼자국 한 줄
+			var nv := v.rotated(0.9)
+			beams.append({"pts": PackedVector2Array([p - nv * 22.0, p + nv * 22.0]), "t": 0.18, "t0": 0.18, "c": col.lightened(0.2), "w": 4.0, "beam": false})
+			_spark(p, Color(1, 0.35, 0.35), 4)
+			return
+		"rock":  # 둔탁한 타격 — 흙먼지 고리
+			rings.append({"p": p, "r": 6.0, "max": 28.0 * sz, "t": 0.2, "c": Color("#d2bb8c"), "w": 6.0, "al": 0.8})
+			_spark(p, Color("#e8d6ae"), 5)
+			return
+		"ice":  # 얼음 조각
+			_spark(p, Color(0.78, 0.95, 1.0), 6)
+			rings.append({"p": p, "r": 3.0, "max": 20.0, "t": 0.18, "c": Color(0.75, 0.92, 1.0), "w": 2.5})
+			return
+		"coin":
+			_spark(p, GOLD, 6)
+			return
+		"star", "heart", "dice":
+			_spark(p, col.lightened(0.55), 5)
+			rings.append({"p": p, "r": 3.0, "max": 18.0, "t": 0.16, "c": col.lightened(0.4), "w": 2.0})
+			return
+		"bolt":
+			_spark(p, Color(0.85, 0.92, 1.0), 6)
+			rings.append({"p": p, "r": 3.0, "max": 20.0, "t": 0.14, "c": Color(0.85, 0.92, 1.0), "w": 2.5})
+			return
 	_spark(p, col.lightened(0.45), int(7 * sz))
 	rings.append({"p": p, "r": 3.0, "max": 22.0 * sz, "t": 0.16, "c": Color(1, 1, 0.92), "w": 3.0})
 	# 파편 — 짧은 방사선 조각
@@ -4569,6 +4712,10 @@ func _draw_shot(s) -> void:
 		return
 	var v: Vector2 = s.get("v", Vector2.ZERO)
 	var col: Color = s.col
+	var st: String = s.get("st", "")
+	if st != "":
+		_draw_shot_st(s, st, v, col, sz)
+		return
 	var hist: Array = s.get("hist", [])
 	# 잔상 꼬리 — 지나온 자리를 굵게 칠한다
 	for k in range(hist.size()):
@@ -4584,6 +4731,100 @@ func _draw_shot(s) -> void:
 	draw_circle(s.p, 15.0 * sz, Color(col, 0.18))
 	draw_circle(s.p, 8.6 * sz, Color(col.lightened(0.42), 0.62))
 	draw_circle(s.p, 4.6 * sz, Color(1, 1, 1, 1.0))
+
+
+# 포물선 탄은 그리는 자리만 위로 띄운다(맞는 판정·추적은 그대로 s.p)
+func _shot_dp(s) -> Vector2:
+	var st: String = s.get("st", "")
+	if not (st in LOB_ST):
+		return s.p
+	var e = _enemy(s.to)
+	var d0: float = maxf(float(s.get("d0", 1.0)), 1.0)
+	var rem: float = epos(e).distance_to(s.p) if e != null else 0.0
+	var pr: float = clampf(1.0 - rem / d0, 0.0, 1.0)
+	return s.p + Vector2(0, -1) * sin(PI * pr) * minf(70.0, d0 * 0.32)
+
+
+func _draw_shot_st(s, st: String, v: Vector2, col: Color, sz: float) -> void:
+	var p := _shot_dp(s)
+	var age: float = float(s.get("age", 0.0))
+	if v == Vector2.ZERO:
+		v = Vector2.RIGHT
+	var nv := Vector2(-v.y, v.x)
+	match st:
+		"bullet":  # 짧고 빠른 탄 — 꼬리 한 줄 + 흰 심
+			draw_line(p - v * 22.0 * sz, p, Color(col.lightened(0.3), 0.8), 5.0 * sz)
+			draw_circle(p, 3.6 * sz, Color(1, 1, 0.95))
+		"tracer":  # 저격 예광 — 길고 가는 흰 줄
+			draw_line(p - v * 70.0, p, Color(col, 0.45), 9.0)
+			draw_line(p - v * 70.0, p, Color(1, 1, 1, 0.95), 3.0)
+		"arrow":  # 화살 — 자루 + 촉
+			draw_line(p - v * 34.0, p - v * 6.0, Color(col.lightened(0.35), 0.95), 4.0)
+			draw_colored_polygon(PackedVector2Array([p + v * 10.0, p - v * 6.0 + nv * 7.0, p - v * 6.0 - nv * 7.0]), Color(1, 1, 0.95))
+		"orb", "fire", "acid":  # 던지는 구슬 — 지나온 자리에 점점이 잔상
+			var oc := col
+			if st == "fire":
+				oc = Color("#ff7a2a").lerp(Color("#ffd23a"), 0.5 + 0.5 * sin(age * 40.0))
+			elif st == "acid":
+				oc = Color("#9be64a")
+			var hist: Array = s.get("hist", [])
+			for k in range(0, hist.size(), 2):
+				var t2: float = float(k + 1) / float(max(hist.size(), 1))
+				draw_circle(hist[k], 6.0 * sz * t2, Color(oc, 0.45 * t2))
+			draw_circle(p, 14.0 * sz, Color(oc, 0.25))
+			draw_circle(p, 8.5 * sz, Color(oc.lightened(0.35), 0.85))
+			draw_circle(p, 4.0 * sz, Color(1, 1, 0.95))
+		"bolt":  # 번개 — 지그재그 한 토막
+			var a0 := p - v * 34.0
+			var pts := PackedVector2Array([a0, a0 + v * 11.0 + nv * 7.0, a0 + v * 22.0 - nv * 7.0, p])
+			draw_polyline(pts, Color(col, 0.45), 8.0)
+			draw_polyline(pts, Color(0.92, 0.96, 1.0), 2.6)
+		"blade":  # 회전하는 초승달 칼날
+			var r0 := age * 22.0
+			draw_arc(p, 12.0 * sz, r0, r0 + PI * 1.2, 10, Color(col.lightened(0.3), 0.9), 5.0 * sz)
+			draw_arc(p, 12.0 * sz, r0 + 0.3, r0 + PI * 1.0, 8, Color(1, 1, 1, 0.95), 2.0)
+		"rock":  # 굴러가는 돌덩이
+			var r1 := age * 9.0
+			var q := PackedVector2Array()
+			for k in range(5):
+				var ang := r1 + float(k) * TAU / 5.0
+				q.append(p + Vector2(cos(ang), sin(ang)) * (10.0 if k % 2 == 0 else 8.0) * sz)
+			draw_colored_polygon(q, col.darkened(0.15))
+			q.append(q[0])
+			draw_polyline(q, INK, 2.0)
+		"ice":  # 길쭉한 얼음 조각
+			draw_line(p - v * 26.0, p, Color(0.75, 0.92, 1.0, 0.4), 4.0)
+			draw_colored_polygon(PackedVector2Array([p + v * 12.0, p + nv * 5.0, p - v * 10.0, p - nv * 5.0]), Color(0.82, 0.96, 1.0))
+		"star":  # 돌며 반짝이는 별
+			var r2 := age * 8.0
+			var d1 := Vector2(cos(r2), sin(r2)) * 11.0
+			var d2 := d1.rotated(PI * 0.5)
+			draw_line(p - d1, p + d1, Color(col.lightened(0.5), 0.95), 3.0)
+			draw_line(p - d2, p + d2, Color(col.lightened(0.5), 0.95), 3.0)
+			draw_circle(p, 4.0, Color(1, 1, 0.9))
+		"coin":  # 금화 — 납작해졌다 펴지며 돈다
+			var w := absf(cos(age * 14.0))
+			draw_circle(p, 7.5, Color("#c99a1e"))
+			draw_line(p - Vector2(0, 6.5), p + Vector2(0, 6.5), GOLD.lightened(0.3), 3.0 + 9.0 * w)
+		"heart":  # 하트
+			var hc := Color("#ff6fae")
+			draw_circle(p + Vector2(-4.5, -2.0), 5.5, hc)
+			draw_circle(p + Vector2(4.5, -2.0), 5.5, hc)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-9.8, 0.0), p + Vector2(9.8, 0.0), p + Vector2(0, 10.0)]), hc)
+		"dice":  # 롤체 — 색이 돌아가는 주사위
+			var dc := Color.from_hsv(fmod(age * 2.5, 1.0), 0.65, 1.0)
+			var r3 := age * 10.0
+			var sq := PackedVector2Array()
+			for k in range(4):
+				var ang := r3 + float(k) * TAU / 4.0 + PI * 0.25
+				sq.append(p + Vector2(cos(ang), sin(ang)) * 9.0)
+			draw_colored_polygon(sq, Color(1, 1, 1))
+			sq.append(sq[0])
+			draw_polyline(sq, dc, 2.5)
+			draw_circle(p, 2.4, dc)
+		_:
+			draw_circle(p, 8.0 * sz, Color(col.lightened(0.42), 0.8))
+			draw_circle(p, 4.0 * sz, Color(1, 1, 1))
 
 
 func _draw_beams() -> void:
@@ -5257,43 +5498,73 @@ func _draw_tile(t, r: Rect2, a: float, ci: int = -1) -> void:
 # 2026-12-14 사장님 「타워를 드래그해서 합쳐지는 타워를 찾을 때 점선으로 가이드 유도선」
 # 끌고 있는 타워 → 합칠 수 있는 모든 타워로 단계 색 점선(화면 좌표). 화면 밖 타워는 가장자리 화살표.
 func _draw_merge_guides() -> void:
+	# 2026-12-15 사장님 「끌어당길 때 가이드라인이 너무 짧다 — 도착지까지 점선 길게」
+	# 출발 칸 → 지금 손가락 아래 칸(도착지)까지 굵은 점선, 합칠 수 있는 타워들에게도 출발 칸에서 끝까지 이어지는 점선.
 	var t = cells[drag_from]
 	var col: Color = STAGE_COL[clampi(int(t.s), 1, ST_MAX) - 1].lightened(0.25)
 	var o := view_o() - Vector2(cam_x, cam_y) * cam_s
-	var vr := Rect2(Vector2(0, MAP_T), Vector2(W, MAP_B - MAP_T))
+	var vr := map_r().grow(-14.0)
 	var flow: float = fposmod(t_play * 40.0, 22.0)
+	var src: Vector2 = o + cell_rect(drag_from).get_center() * cam_s
 	var n := 0
 	for i in range(cells.size()):
-		if not can_merge(drag_from, i):
+		if i == drag_from or not can_merge(drag_from, i):
 			continue
 		n += 1
 		var c: Vector2 = o + cell_rect(i).get_center() * cam_s
-		var dv: Vector2 = c - drag_pos
-		var ln := dv.length()
-		if ln < 8.0:
-			continue
-		var u := dv / ln
-		var end := c
-		var off := false
-		if not vr.has_point(c):
-			off = true
-			end = drag_pos + u * min(ln, 180.0)
-			end.y = clamp(end.y, MAP_T + 14.0, MAP_B - 14.0)
-		var d: float = flow
-		var tot: float = drag_pos.distance_to(end)
-		while d < tot - 4.0:
-			var p0: Vector2 = drag_pos + u * d
-			var p1: Vector2 = drag_pos + u * min(d + 12.0, tot)
-			draw_line(p0, p1, Color(0, 0, 0, 0.55), 6.0)
-			draw_line(p0, p1, Color(col, 0.95), 3.5)
-			d += 22.0
-		if off:
+		if vr.has_point(c):
+			_dash(src, c, Color(col, 0.75), flow, 3.0)
+			draw_arc(c, 30.0 * cam_s + 4.0 * sin(t_play * 8.0), 0, TAU, 28, Color(col, 0.9), 3.0)
+		else:
+			# 화면 밖 — 화면 가장자리까지 쭉 긋고 화살표
+			var end := _ray_to_rect(src if vr.has_point(src) else vr.get_center(), c, vr)
+			_dash(src, end, Color(col, 0.75), flow, 3.0)
+			var u := (c - end).normalized()
 			var nv := Vector2(-u.y, u.x)
 			draw_colored_polygon(PackedVector2Array([end + u * 12.0, end - u * 6.0 + nv * 9.0, end - u * 6.0 - nv * 9.0]), Color(col, 0.95))
-		else:
-			draw_arc(c, 30.0 * cam_s + 4.0 * sin(t_play * 8.0), 0, TAU, 28, Color(col, 0.9), 3.0)
+	# 도착지 — 손가락 아래 칸(없으면 손가락)까지
+	var di := cell_at(drag_pos)
+	var dst := drag_pos
+	if di >= 0 and di != drag_from:
+		dst = o + cell_rect(di).get_center() * cam_s
+		var ok := can_merge(drag_from, di)
+		var rc: Color = GOOD if ok else (Color(1, 1, 1) if cells[di] == null else GOLD)
+		draw_arc(dst, 34.0 * cam_s, 0, TAU, 32, Color(rc, 0.95), 4.0)
+		_dash(src, dst, Color(rc, 1.0), flow, 5.0)
+	elif src.distance_to(dst) > 10.0:
+		_dash(src, dst, Color(1, 1, 1, 0.9), flow, 4.0)
 	if n == 0:
 		_text(Vector2(drag_pos.x - 110.0, drag_pos.y - 62.0 * cam_s), "합칠 타워 없음", 16, Color(1, 1, 1, 0.75), 220.0)
+
+
+# 흐르는 점선(검은 테두리 + 색)
+func _dash(a: Vector2, b: Vector2, c: Color, flow: float, w: float) -> void:
+	var tot := a.distance_to(b)
+	if tot < 4.0:
+		return
+	var u := (b - a) / tot
+	var d: float = flow
+	while d < tot - 2.0:
+		var p0: Vector2 = a + u * d
+		var p1: Vector2 = a + u * minf(d + 12.0, tot)
+		draw_line(p0, p1, Color(0, 0, 0, 0.55 * c.a), w + 2.5)
+		draw_line(p0, p1, c, w)
+		d += 22.0
+
+
+# a(사각형 안)에서 b 쪽으로 쏜 선이 사각형 r 테두리와 만나는 점
+func _ray_to_rect(a: Vector2, b: Vector2, r: Rect2) -> Vector2:
+	var v := b - a
+	var k := 1.0
+	if v.x > 0.001:
+		k = minf(k, (r.end.x - a.x) / v.x)
+	elif v.x < -0.001:
+		k = minf(k, (r.position.x - a.x) / v.x)
+	if v.y > 0.001:
+		k = minf(k, (r.end.y - a.y) / v.y)
+	elif v.y < -0.001:
+		k = minf(k, (r.position.y - a.y) / v.y)
+	return a + v * clampf(k, 0.0, 1.0)
 
 
 # 단계 색 위 글자 — 어두운 단계 색(파랑·남색·보라)엔 흰 글자
@@ -6354,9 +6625,12 @@ func _auto(dt: float) -> void:
 	if bp != "" and (full or (wave >= 4 and _tower_n() >= 6)):
 		var kind := "atk" if up_atk[bp] <= up_spd[bp] else "spd"
 		# 소환 가격이 고정이라 웨이브가 오를수록 강화 쪽에 더 쓴다
-		if up_cost(kind, bp) <= summon_cost() * ((1.0 + wp(wave) / 8.0) if _tower_n() >= 10 else 1.0) or full:
+		# 2026-12-15 강화값이 두 배가 됐으니 비교도 절반 값으로(한 번의 효과가 커진 만큼)
+		if up_cost(kind, bp) * 0.5 <= summon_cost() * ((1.0 + wp(wave) / 8.0) if _tower_n() >= 10 else 1.0) or full:
 			if _upgrade(kind, bp):
 				return
+			if gold < up_cost(kind, bp) and _tower_n() >= 8 and float(lg_up) < float(summons) * 0.3:
+				return  # 강화할 차례면 소환에 쓰지 말고 모은다
 	if gold >= summon_cost():
 		if not full:
 			_summon()
