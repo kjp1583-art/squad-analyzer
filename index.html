@@ -3158,6 +3158,88 @@ window.SGG_DC_BOOT=(function(){
     .dl-body{padding:8px 9px 10px}
     .dl-name{font-size:var(--fs-xs)}
   }
+  /* ⚔️ [2026-12-16 사장님 「내전 출석·대기판 미니앱 봤어! 이 느낌대로 웹(SQUAD.GG)이랑 봇에 실제 연동 진행하자」]
+     내전출석 탭 — 미니앱에서 승인한 구성을 SQUAD.GG 다크 테마 토큰(DESIGN.md)으로 옮겼다.
+     KPI 4칸 · 내 상태 바 · 호출 확정 · 대기자 명단 · 진행중 팀. 색은 전부 :root 변수만 쓴다. */
+  .att-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .att-title{font-size:var(--fs-lg);font-weight:800;letter-spacing:-.2px;white-space:nowrap}
+  .att-live{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-2xs);font-weight:800;white-space:nowrap;
+    padding:3px 9px;border-radius:999px;border:1px solid rgba(43,177,119,.45);background:rgba(43,177,119,.13);color:#8ce8b8}
+  .att-live i{width:6px;height:6px;border-radius:50%;background:var(--green);animation:att-pulse 1.8s ease-in-out infinite}
+  .att-live.off{border-color:rgba(232,64,87,.45);background:rgba(232,64,87,.12);color:#ffa4ae}
+  .att-live.off i{background:var(--lose);animation:none}
+  @keyframes att-pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){.att-live i{animation:none}}
+  .att-meta{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--mut);min-width:0}
+  .att-meta .err{color:#ff9aa8}
+  .att-rf{flex:none;border:1px solid var(--line);background:var(--bg2);color:var(--sub);border-radius:9px;
+    padding:6px 11px;font-size:var(--fs-xs);font-weight:700}
+  .att-rf:hover{color:var(--txt);border-color:rgba(255,255,255,.22)}
+  .att-rf:disabled{opacity:.5}
+  .att-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .att-k{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:9px 4px;text-align:center;min-width:0}
+  .att-kv{font-size:var(--fs-xl);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+  .att-kl{font-size:var(--fs-2xs);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .att-sess{margin-top:8px;font-size:var(--fs-xs);color:var(--mut)}
+  .att-sess b{color:var(--sub)}
+  .att-me{border-color:rgba(91,140,255,.42);background:linear-gradient(180deg,rgba(91,140,255,.09),var(--card))}
+  .att-chd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+  .att-chd h2{margin:0}
+  .att-n{font-size:var(--fs-xs);color:var(--sub);font-weight:700}
+  .att-acts{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+  .att-s{flex:none;border:1px solid var(--line);background:var(--bg2);color:var(--sub);border-radius:8px;
+    padding:5px 9px;font-size:var(--fs-2xs);font-weight:800}
+  .att-s:hover{color:var(--txt)}
+  .att-s:disabled{opacity:.45}
+  .att-s.gold{color:#f0c878;border-color:rgba(224,164,55,.42);background:rgba(224,164,55,.1)}
+  .att-s.red{color:#ffa4ae;border-color:rgba(232,64,87,.4);background:rgba(232,64,87,.1)}
+  .att-state{font-size:var(--fs-base);color:var(--sub);margin-bottom:10px}
+  .att-state b{color:var(--txt)}
+  .att-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  @media (min-width:640px){.att-btns{grid-template-columns:repeat(4,1fr)}}
+  .att-b{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:10px;padding:11px 8px;
+    font-size:var(--fs-sm);font-weight:800;display:flex;align-items:center;justify-content:center;gap:5px;
+    min-width:0;transition:transform .06s ease}
+  .att-b:active{transform:scale(.98)}
+  .att-b:disabled{opacity:.38;cursor:not-allowed}
+  .att-b.pri{border-color:rgba(43,177,119,.5);background:rgba(43,177,119,.14);color:#8ce8b8}
+  .att-b.gold{border-color:rgba(224,164,55,.5);background:rgba(224,164,55,.14);color:#f0c878}
+  .att-b.warn{border-color:rgba(232,64,87,.45);background:rgba(232,64,87,.13);color:#ff9aa8}
+  .att-b.blue{border-color:rgba(91,140,255,.5);background:rgba(91,140,255,.15);color:#a9c6ff}
+  .att-note{font-size:var(--fs-xs);color:var(--mut);margin-top:9px;line-height:1.6}
+  .att-note b{color:var(--sub)}
+  .att-cols{display:grid;grid-template-columns:1fr;gap:12px;align-items:start}
+  @media (min-width:820px){.att-cols{grid-template-columns:1fr 1fr}}
+  .att-list{display:flex;flex-direction:column;gap:6px}
+  .att-row{display:flex;align-items:center;gap:7px;background:var(--bg2);border:1px solid var(--line);
+    border-radius:9px;padding:8px 10px;min-width:0}
+  .att-row.me{border-color:rgba(91,140,255,.6);background:rgba(91,140,255,.09)}
+  .att-num{flex:none;min-width:21px;height:21px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--sub);
+    font-size:var(--fs-2xs);font-weight:800;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+  .att-nm{font-size:var(--fs-sm);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .att-tag{flex:none;font-size:var(--fs-2xs);font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap}
+  .att-t-full{background:rgba(138,92,214,.2);color:#c9a9ff;border:1px solid rgba(138,92,214,.45)}
+  .att-t-late{background:rgba(58,115,232,.2);color:#9cc0ff;border:1px solid rgba(58,115,232,.45)}
+  .att-t-call{background:rgba(224,164,55,.18);color:#f0c878;border:1px solid rgba(224,164,55,.45)}
+  .att-t-mak{background:rgba(232,64,87,.16);color:#ffa4ae;border:1px solid rgba(232,64,87,.42)}
+  .att-t-me{background:rgba(43,177,119,.18);color:#8ce8b8;border:1px solid rgba(43,177,119,.42)}
+  .att-sub{font-size:var(--fs-2xs);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .att-ract{flex:none;display:flex;gap:4px;margin-left:auto}
+  .att-empty{font-size:var(--fs-sm);color:var(--mut);padding:3px 2px}
+  .att-teams{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:700px){.att-teams{grid-template-columns:1fr 1fr}}
+  .att-tbox{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:10px;min-width:0}
+  .att-thd{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);font-weight:800;margin-bottom:8px;flex-wrap:wrap}
+  .att-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .att-chip{display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:8px;background:var(--card);
+    border:1px solid var(--line);font-size:var(--fs-xs);font-weight:700;color:var(--txt);min-width:0;max-width:100%}
+  .att-chip:hover{border-color:rgba(255,255,255,.28)}
+  .att-chip.mak{border-color:rgba(232,64,87,.55);background:rgba(232,64,87,.11);color:#ffb3bc}
+  .att-chip.me{border-color:rgba(91,140,255,.75)}
+  .att-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;
+    background:var(--card2);border:1px solid var(--accent);color:var(--txt);padding:10px 16px;border-radius:999px;
+    font-size:var(--fs-sm);font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:calc(100% - 32px);text-align:center}
+  .att-toast.err{border-color:var(--lose);color:#ffb3bc}
 </style>
 </head>
 <body>
@@ -7826,7 +7908,7 @@ function navPush(route,arg){
 }
 window.addEventListener("popstate",e=>{
   const st=e.state; if(!st||!st.route)return;
-  if(st.route!=='hof'&&!GAMES.size)return;   // 데이터 로딩 전(새로고침 직후) 뒤로가기는 무시 — '불러오지 못했습니다' 오도 방지
+  if(st.route!=='hof'&&st.route!=='attend'&&!GAMES.size)return;   // 데이터 로딩 전(새로고침 직후) 뒤로가기는 무시 — '불러오지 못했습니다' 오도 방지
   NAV_SILENT=true;
   try{
     if(st.cat&&st.cat!==CURRENT_CAT){
@@ -7937,6 +8019,7 @@ window.addEventListener("hashchange",async()=>{
   if(location.hash==="#ideal"){ if(!(history.state&&history.state.route==='ideal')) go('ideal'); return; }   // 💘 주소창에 #ideal
   if(location.hash==="#games"){ if(!(history.state&&history.state.route==='games')) go('games'); return; }   // 🎮 주소창에 #games
   if(location.hash==="#deals"){ if(!(history.state&&history.state.route==='deals')) go('deals'); return; }   // 🛒 주소창에 #deals
+  if(location.hash==="#attend"){ if(!(history.state&&history.state.route==='attend')) go('attend'); return; }   // ⚔️ 주소창에 #attend
   { const m=_subHashOf(location.hash); if(m){ if(!(history.state&&history.state.route===m.route&&history.state.arg===m.tab)) go(m.route,m.tab); return; } }   // 🗂 #ach/<탭> · #mst/<탭>
   if(location.hash===_ROUTE_CUR) return;   // popstate 가 이미 이 화면을 그렸다(뒤로/앞으로)
   const r=_parseRouteHash(location.hash); if(!r) return;
@@ -7950,9 +8033,11 @@ window.addEventListener("hashchange",async()=>{
    전에는 loadCategory 끝의 go('home') 이 딥링크를 덮어써서, #news 로 들어오면 홈이 먼저 뜨고 몇 초 뒤에야 지면이 나왔다.
    BOOT_LANDING 은 첫 데이터 로딩 한 번에만 쓴다(그 뒤 카테고리를 바꿔도 딥링크로 되돌아가지 않는다). */
 let BOOT_LANDING=true;
-const _bootRoutePending=()=>!!(BOOT_LANDING&&(ROUTE_BOOT_HASH||NEWS_BOOT_HASH||GAMES_BOOT_HASH||IDEAL_BOOT_HASH||DEALS_BOOT_HASH||SUB_BOOT_HASH||BRJ_BOOT_HASH));   // 딥링크로 열 화면이 아직 남아 있다
+const ATTEND_BOOT_HASH=()=>String(location.hash||"")==="#attend";   // ⚔️ 내전출석 딥링크 — 봇 API 한 장이라 시트 로딩과 무관
+const _bootRoutePending=()=>!!(BOOT_LANDING&&(ROUTE_BOOT_HASH||NEWS_BOOT_HASH||GAMES_BOOT_HASH||IDEAL_BOOT_HASH||DEALS_BOOT_HASH||SUB_BOOT_HASH||BRJ_BOOT_HASH||ATTEND_BOOT_HASH()));   // 딥링크로 열 화면이 아직 남아 있다
 function _bootLanding(){
-  if(!BOOT_LANDING||ROUTE_BOOT_HASH) return false;   // #p/#g/#c — _openBootRoute 가 따로 처리
+  if(!BOOT_LANDING||ROUTE_BOOT_HASH) return false;
+  if(ATTEND_BOOT_HASH()){ go('attend'); return true; }   // ⚔️ 내전출석 — 홈을 먼저 그리지 않고 바로 대기판   // #p/#g/#c — _openBootRoute 가 따로 처리
   if(NEWS_BOOT_HASH){ go('news',NEWS_BOOT_HASH.arg); return true; }
   if(GAMES_BOOT_HASH){ go('games'); return true; }
   if(DEALS_BOOT_HASH){ go('deals'); return true; }
@@ -8016,6 +8101,7 @@ function go(route,arg){
   if(route==='hof'){navPush(route,arg);renderHOF(arg);return;}   // 전당은 자체 데이터 로드 (현재 카테고리와 무관)
   if(route==='market'){navPush(route,arg);renderMarket();return;}   // 🪙 거래소 — 자체 데이터(UNIQ_MARKET) 로드
   if(route==='cal'){navPush(route,arg);renderCal();return;}         // 📅 클랜일정 — 디스코드 이벤트 탭 미러
+  if(route==='attend'){navPush(route,arg);renderAttend();try{ history.replaceState(history.state,"",location.pathname+location.search+"#attend"); }catch(e){} window.scrollTo(0,0); return;}   // ⚔️ 내전출석 — 봇 /attend 실시간 대기판(#attend)
   if(route==='deals'){navPush(route,arg);renderDeals();try{ history.replaceState(history.state,"",location.pathname+location.search+"#deals"); }catch(e){} window.scrollTo(0,0); return;}   // 🛒 특가·장비 — 자체 JSON(data/deals.json) · 내전 데이터와 무관(#deals)
   if(route==='report'){ if(!GAMES.size){renderEmpty();return;} navPush(route);renderReport();return;}   // 📊 리포트 — COACH_LOG 를 따로 읽는다
   if(route==='gpti'){ if(!GAMES.size){renderEmpty();return;} navPush(route);renderGPTI();return;}   // 🧬 성향유형 도감
@@ -10433,6 +10519,301 @@ function renderCal(){
     <div class="card"><h2>🗓 이 달의 일정</h2><div style="display:flex;flex-direction:column;gap:8px">${detail}</div></div>`;
   window.scrollTo(0,0);
 }
+/* ⚔️ [2026-12-16 사장님 「내전 출석·대기판 미니앱 봤어! 이 느낌대로 웹(SQUAD.GG)이랑 봇에 실제 연동 진행하자」]
+   내전출석 탭 — 봇 `/attend/state` 를 15초마다 읽어 출석·대기·호출·막판·우선권을 한 화면에 그린다.
+   내전봇의 `#내전출석`·`#내전기록`·분석기 웹훅이 재료라, 여기서 누른 출석·취소·막판도 디스코드 진행판과 같은 상태를 본다.
+   · 조회는 로그인 없이도 된다(내 상태 칸만 빠진다). 쓰기는 디스코드 로그인 + 클랜 서버 멤버만.
+   · 계약: GET /attend/state?token= · POST /attend/action {token,action,target?,value?} → 최신 상태 전체 + msg */
+const ATT_API="https://hth3thmujs.apps.bot-hosting.cloud/attend";
+const ATT_EVERY=15000;    // 탭을 켜 둔 동안 이 간격으로 다시 읽는다 — 디스코드 #내전출석 변동이 15초 안에 반영된다
+const ATT_MSG={auth:"디스코드 로그인이 풀렸어요 — 다시 로그인해 주세요", not_member:"클랜 디스코드 서버 멤버만 쓸 수 있어요",
+  host_only:"진행자만 할 수 있는 조작이에요", no:"진행자만 할 수 있는 조작이에요", busy:"잠시 뒤 다시 눌러 주세요",
+  upstream:"디스코드 응답이 느려요 — 잠시 뒤 다시", timeout:"디스코드 응답이 느려요 — 잠시 뒤 다시",
+  bad:"요청을 처리하지 못했어요", bad_action:"알 수 없는 조작이에요", error:"봇 서버가 처리하지 못했어요"};
+let ATT={st:null, at:0, err:"", busy:0, timer:null, seq:0, authLost:false};
+let _attToastT=null;
+function attTok(){ try{ return dcValid()?(DISCORD_USER.token||""):""; }catch(e){ return ""; } }
+function attSigned(){ return !!attTok()&&!ATT.authLost; }   // 서버가 '로그인 풀림'을 알려 왔으면 로그인 안내로 돌아간다
+function attAlive(){ return !!(history.state&&history.state.route==='attend'); }
+function attStop(){ if(ATT.timer){ clearInterval(ATT.timer); ATT.timer=null; } }
+function attStart(){ attStop(); ATT.timer=setInterval(attTick,ATT_EVERY); }
+function attTick(){
+  if(!attAlive()){ attStop(); return; }        // 다른 탭으로 갔으면 폴링을 멈춘다
+  if(document.hidden||ATT.busy) return;        // 백그라운드 탭·조작 중에는 쉰다(다음 주기에 다시)
+  attLoad();
+}
+function attClock(ms){ const d=new Date(+ms||0), p=n=>String(n).padStart(2,"0");
+  return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()); }
+function attReq(url,body,ms){
+  const ac=("AbortController" in window)?new AbortController():null;
+  const tm=setTimeout(()=>{ try{ ac&&ac.abort(); }catch(e){} }, ms||9000);
+  const opt=body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"}
+                :{method:"GET",cache:"no-store"};
+  if(ac) opt.signal=ac.signal;
+  return fetch(url,opt)
+    .then(r=>r.json().catch(()=>({ok:false,code:"bad"})))
+    .then(d=>{ clearTimeout(tm); return d; })
+    .catch(()=>{ clearTimeout(tm); return {ok:false,code:"net",net:true}; });
+}
+function attStateUrl(){
+  const t=attTok(), q=[];
+  if(t) q.push("token="+encodeURIComponent(t));
+  q.push("t="+Date.now());          // 브라우저·중간 캐시를 피한다
+  return ATT_API+"/state?"+q.join("&");
+}
+async function attLoad(){
+  const my=++ATT.seq;
+  const d=await attReq(attStateUrl(),null,9000);
+  if(my!==ATT.seq) return;          // 그 사이 다른 읽기·조작이 끝났으면 늦게 온 응답은 버린다
+  if(!d||d.net){ ATT.err="봇 서버에 연결하지 못했어요"; attPaint(); return; }
+  if(d.ok===false){
+    if(d.code==="auth"||d.code==="not_member") ATT.authLost=true;
+    ATT.err=ATT_MSG[d.code]||"대기판을 불러오지 못했어요"; attPaint(); return;
+  }
+  ATT.st=d; ATT.at=Date.now(); ATT.err="";
+  ATT.authLost=!d.me&&!!attTok();   // 토큰을 보냈는데 내 상태가 안 오면 서버가 로그인을 못 읽은 것 — 다시 로그인 안내
+  attPaint();
+}
+async function attAct(action,target,value){
+  if(ATT.busy) return;
+  if(!attSigned()){ attToast("디스코드 로그인하면 출석·막판을 조작할 수 있어요",true); return; }
+  const body={token:attTok(),action:action};
+  if(target) body.target=String(target);
+  if(value) body.value=String(value);
+  ATT.busy=1; attBusyPaint();
+  const my=++ATT.seq;
+  const d=await attReq(ATT_API+"/action",body,12000);
+  ATT.busy=0;
+  if(my!==ATT.seq){ attBusyPaint(); return; }
+  if(!d||d.net){ attBusyPaint(); attToast("연결이 끊겼어요 — 잠시 뒤 다시 눌러 주세요",true); return; }
+  if(d.ok===false){
+    if(d.code==="auth"||d.code==="not_member") ATT.authLost=true;
+    if(d.teams||d.counts){ ATT.st=d; ATT.at=Date.now(); }   // 실패해도 서버가 지금 상태를 같이 준다
+    attPaint(); attToast(ATT_MSG[d.code]||"처리하지 못했어요",true); return;
+  }
+  ATT.st=d; ATT.at=Date.now(); ATT.err=""; ATT.authLost=!d.me; attPaint();
+  if(d.msg) attToast(d.msg,false);
+}
+function attToast(msg,err){
+  let el=document.getElementById("attToast");
+  if(!el){ el=document.createElement("div"); el.id="attToast"; el.className="att-toast"; el.style.display="none"; document.body.appendChild(el); }
+  el.className="att-toast"+(err?" err":"");
+  el.textContent=String(msg||"").slice(0,160);
+  el.style.display="block";
+  clearTimeout(_attToastT);
+  _attToastT=setTimeout(()=>{ el.style.display="none"; },2600);
+}
+/* 조작을 보내는 동안(응답 1~2초) 버튼을 잠깐 잠근다 — 연타로 두 번 출석되는 걸 막는다.
+   원래 눌 수 없던 버튼(data-off=1)은 건드리지 않는다. */
+function attBusyPaint(){
+  const on=!!ATT.busy;
+  document.querySelectorAll("#attBtns button,#attCallAct button,#attWaitAct button,#attTeams button").forEach(el=>{
+    if(el.dataset&&el.dataset.off==="1") return;
+    el.disabled=on;
+  });
+}
+function attReload(){
+  const b=document.getElementById("attRf");
+  if(b){ b.disabled=true; setTimeout(()=>{ b.disabled=false; },500); }
+  attLoad();
+}
+function attIsMe(name,uid){
+  const me=(ATT.st&&ATT.st.me)||null; if(!me) return false;
+  if(uid&&me.uid) return String(uid)===String(me.uid);
+  const a=norm(name||""), b=norm(me.name||"");
+  return !!a&&a===b;
+}
+function attMak(name,uid){
+  const me=(ATT.st&&ATT.st.me)||null;
+  if(!attSigned()){ attToast("디스코드 로그인하면 막판을 체크할 수 있어요",true); return; }
+  const mine=attIsMe(name,uid);
+  if(!mine&&!(me&&me.is_host)){ attToast("다른 사람의 막판은 진행자만 바꿀 수 있어요",true); return; }
+  attAct("mak",mine?null:(uid||name));
+}
+/* 행·칩의 버튼은 이름을 data-* 로 넘긴다 — 닉에 따옴표가 있어도 onclick 문자열이 깨지지 않게(위임 한 곳에서 처리) */
+function attDeleg(e){
+  const t=e.target, b=(t&&t.closest)?t.closest("[data-att]"):null;
+  if(!b||!b.closest||!b.closest("#attWrap")) return;
+  const a=b.getAttribute("data-att");
+  if(a==="prio") attAct("prio",null,"full");
+  else if(a==="mak"){ if(b.hasAttribute("data-n")) attMak(b.getAttribute("data-n"),b.getAttribute("data-u")||""); else attAct("mak"); }
+  else if(a==="promote"||a==="drop_wait"||a==="drop_caller") attAct(a,b.getAttribute("data-t")||"");
+  else if(a) attAct(a);
+}
+document.addEventListener("click",attDeleg);
+/* 🎨 한 장 그리기 — 머리(갱신 시각·실시간) · KPI 4칸 · 내 상태 · 호출 확정 · 대기자 · 진행중 팀.
+   15초마다 다시 불려도 스크롤이 튀지 않게 '칸마다' innerHTML 만 갈아 끼운다(화면 뼈대는 renderAttend 가 한 번만). */
+function attPaint(){
+  if(!document.getElementById("attKpi")) return;    // 다른 탭으로 갔으면 아무것도 안 그린다
+  const st=ATT.st, me=(st&&st.me)||null, host=!!(me&&me.is_host);
+  const c=(st&&st.counts)||{playing:0,mak:0,callers:0,waiters:0};
+  const waiters=(st&&st.waiters)||[], callers=(st&&st.callers)||[], teams=(st&&st.teams)||[];
+  const signed=attSigned();
+
+  const live=document.getElementById("attLive");
+  if(live){
+    live.className="att-live"+(ATT.err?" off":"");
+    live.innerHTML=`<i></i>${ATT.err?"연결 끊김":"실시간 15초"}`;
+  }
+  const when=document.getElementById("attWhen");
+  if(when){
+    when.className=ATT.err?"err":"";
+    when.textContent=ATT.err?ATT.err:(ATT.at?attClock(ATT.at)+" 갱신":"불러오는 중…");
+  }
+  const sess=document.getElementById("attSess");
+  if(sess){
+    const s=+(st&&st.start)||0, any=(c.playing||0)+(c.callers||0)+(c.waiters||0);
+    sess.innerHTML=!st?"":(any?`이번 세션 <b>${attClock(s*1000)}</b> 시작 · 출석 ${any}명`
+      :`지금은 진행 중인 출석이 없어요 — 디스코드 <b>#내전출석</b> 에 출석하면 여기에 명단이 떠요`);
+  }
+
+  const k=document.getElementById("attKpi");
+  if(k) k.innerHTML=`
+    <div class="att-k"><div class="att-kv" style="color:var(--accent)">${c.playing||0}명</div><div class="att-kl">🎮 진행중</div></div>
+    <div class="att-k"><div class="att-kv" style="color:var(--lose)">${c.mak||0}명</div><div class="att-kl">🔚 막판</div></div>
+    <div class="att-k"><div class="att-kv" style="color:var(--gold)">${c.callers||0}명</div><div class="att-kl">📣 호출확정</div></div>
+    <div class="att-k"><div class="att-kv" style="color:var(--green)">${c.waiters||0}명</div><div class="att-kl">⏳ 대기자</div></div>`;
+
+  // ── 내 상태 ────────────────────────────────────────────────
+  const nmEl=document.getElementById("attMeName");
+  if(nmEl) nmEl.innerHTML=me?`${esc(me.name||"")}${host?' <span class="att-tag att-t-call">진행자</span>':""}`:"";
+  const stateEl=document.getElementById("attState");
+  const where=(me&&me.where)||"none";
+  const waitIdx=me?waiters.findIndex(w=>attIsMe(w.name,w.uid)):-1;
+  let stHtml="";
+  if(!signed) stHtml=`<b>조회 전용</b> — 디스코드 로그인하면 내 출석 상태가 여기 보여요`;
+  else if(!st) stHtml="불러오는 중…";
+  else if(where==="team") stHtml=`🎮 <b>게임 중</b> ${me.mak?'<span class="att-tag att-t-mak">🔚 막판 체크됨</span>':""}`;
+  else if(where==="caller") stHtml=`📣 <b>호출 확정</b> — 다음에 시작하는 판에 합류해 주세요`;
+  else if(where==="wait") stHtml=`⏳ <b>대기 ${waitIdx>=0?waitIdx+1:1}순위</b> ${me.prio==="full"?'<span class="att-tag att-t-full">💎 풀우선권</span>':me.prio==="late"?'<span class="att-tag att-t-late">💠 지각우선권</span>':""}`;
+  else stHtml=`<b>미출석</b> — 출석하면 대기 명단에 올라가요`;
+  if(stateEl) stateEl.innerHTML=stHtml;
+
+  const btns=document.getElementById("attBtns");
+  if(btns){
+    if(!signed){
+      btns.innerHTML=`<button type="button" class="att-b blue" style="grid-column:1/-1" onclick="dcLogin('@attend')">🔐 디스코드 로그인하고 출석하기</button>`;
+    }else{
+      const canAttend=where==="none", canCancel=where==="wait"||where==="caller";
+      const canPrio=where==="wait"&&!!(me&&me.can_prio)&&me.prio!=="full", canMak=where==="team";
+      const off=v=>v?"":'data-off="1" disabled';
+      btns.innerHTML=`
+        <button type="button" class="att-b pri" ${off(canAttend)} data-att="attend">✅ 내전 출석</button>
+        <button type="button" class="att-b warn" ${off(canCancel)} data-att="cancel">❌ 출석 취소</button>
+        <button type="button" class="att-b gold" ${off(canPrio)} data-att="prio" title="${(me&&me.can_prio)?"대기 1순위로 올라가요":"⚡우선권 역할 보유자만 쓸 수 있어요"}">💎 우선권</button>
+        <button type="button" class="att-b blue" ${off(canMak)} data-att="mak">🔚 ${me&&me.mak?"막판 취소":"막판 체크"}</button>`;
+    }
+  }
+  const note=document.getElementById("attNote");
+  if(note){
+    const ns=[];
+    if(!signed) ns.push("지금은 조회만 돼요 — 디스코드 로그인하면 <b>출석·취소·우선권·막판</b>을 여기서 누를 수 있어요(클랜 서버 멤버만).");
+    else{
+      if(where==="wait"&&!(me&&me.can_prio)) ns.push("💎 우선권은 <b>⚡우선권 역할</b>(운영진·스태프·우선권) 보유자만 써요 — 디스코드 진행판의 「우선권출석」 버튼으로도 쓸 수 있어요.");
+      if(host) ns.push("진행자로 접속했어요 — 대기자를 <b>호출</b>로 올리고, 호출자에게 <b>@멘션</b>을 보내고, 명단을 정리할 수 있어요.");
+      if(where==="team") ns.push("막판 = 이번 판이 마지막이라는 표시예요. 다음 판 자리를 비워 달라는 뜻이에요.");
+      if(where==="caller") ns.push("호출 확정이면 다음 판에 바로 들어가요 — 빠지려면 <b>출석 취소</b>를 눌러 주세요.");
+    }
+    note.innerHTML=ns.join(" ");
+  }
+
+  // ── 호출 확정 ──────────────────────────────────────────────
+  const callN=document.getElementById("attCallN"), callAct=document.getElementById("attCallAct"), callList=document.getElementById("attCallList");
+  if(callN) callN.textContent=callers.length?`${callers.length}명`:"";
+  if(callAct) callAct.innerHTML=host?`
+    <button type="button" class="att-s gold" data-att="mention_callers" title="디스코드 #인원호출 에 호출자 @멘션을 보내요">🔔 @멘션</button>
+    <button type="button" class="att-s red" data-att="clean_callers">호출자 정리</button>`:"";
+  if(callList) callList.innerHTML=callers.length?callers.map((x,i)=>`
+    <div class="att-row ${attIsMe(x.name,x.uid)?"me":""}">
+      <span class="att-num">${i+1}</span>
+      <span class="att-nm">${esc(x.name||"")}</span>
+      <span class="att-tag att-t-call">📣 호출</span>
+      ${attIsMe(x.name,x.uid)?'<span class="att-tag att-t-me">나</span>':""}
+      ${x.note?`<span class="att-sub">${esc(x.note)}</span>`:""}
+      ${host?`<span class="att-ract"><button type="button" class="att-s red" data-att="drop_caller" data-t="${escAttr(x.uid||x.name||"")}">제외</button></span>`:""}
+    </div>`).join(""):`<div class="att-empty">호출 확정된 인원이 없어요 — 진행자가 대기자를 호출하면 여기에 떠요.</div>`;
+
+  // ── 대기자 ────────────────────────────────────────────────
+  const waitN=document.getElementById("attWaitN"), waitAct=document.getElementById("attWaitAct"), waitList=document.getElementById("attWaitList");
+  if(waitN) waitN.textContent=waiters.length?`${waiters.length}명 · 우선권 순`:"";
+  if(waitAct) waitAct.innerHTML=host?`
+    <button type="button" class="att-s gold" data-att="auto_promote" title="막판 인원만큼 대기자를 자동으로 호출로 올려요">⚡ 막판만큼 호출</button>
+    <button type="button" class="att-s red" data-att="clean_waiters">대기자 정리</button>`:"";
+  if(waitList) waitList.innerHTML=waiters.length?waiters.map((w,i)=>`
+    <div class="att-row ${attIsMe(w.name,w.uid)?"me":""}">
+      <span class="att-num">${i+1}</span>
+      <span class="att-nm">${esc(w.name||"")}</span>
+      ${w.prio==="full"?'<span class="att-tag att-t-full">💎 풀</span>':w.prio==="late"?'<span class="att-tag att-t-late">💠 지각</span>':""}
+      ${attIsMe(w.name,w.uid)?'<span class="att-tag att-t-me">나</span>':""}
+      ${host?`<span class="att-ract">
+        <button type="button" class="att-s gold" data-att="promote" data-t="${escAttr(w.uid||w.name||"")}">호출</button>
+        <button type="button" class="att-s red" data-att="drop_wait" data-t="${escAttr(w.uid||w.name||"")}">제외</button>
+      </span>`:""}
+    </div>`).join(""):`<div class="att-empty">대기자가 없어요 — <b>내전 출석</b>을 누르거나 디스코드 #내전출석 에 출석하세요.</div>`;
+
+  // ── 진행중 팀 ──────────────────────────────────────────────
+  const tEl=document.getElementById("attTeams");
+  if(tEl) tEl.innerHTML=teams.length?teams.map(t=>{
+    const tn=String(t.name||"진행중");
+    const col=/블루|blue/i.test(tn)?"#9cc0ff":(/레드|red/i.test(tn)?"#ff9aa8":"var(--txt)");
+    const mk=(t.members||[]).filter(m=>m.mak).length;
+    return `<div class="att-tbox">
+      <div class="att-thd"><span style="color:${col}">${esc(tn)}</span>
+        <span class="att-sub">${(t.members||[]).length}명 · 막판 ${mk}명</span></div>
+      <div class="att-chips">${(t.members||[]).map(m=>`
+        <button type="button" class="att-chip ${m.mak?"mak ":""}${attIsMe(m.name,m.uid)?"me":""}" data-att="mak" data-n="${escAttr(m.name||"")}" data-u="${escAttr(m.uid||"")}" title="누르면 막판 체크/해제">${m.mak?"🔚 ":""}${esc(m.name||"")}${attIsMe(m.name,m.uid)?' <span class="att-tag att-t-me">나</span>':""}</button>`).join("")}</div>
+    </div>`;
+  }).join(""):`<div class="att-empty">지금 진행 중인 판이 없어요. 게임이 시작되면 블루·레드 인원이 여기에 떠요.</div>`;
+}
+function renderAttend(){
+  attStop(); ATT.seq++;        // 이전 화면에서 보낸 요청 결과는 버린다
+  const dash=`<div class="att-k"><div class="att-kv">–</div><div class="att-kl">🎮 진행중</div></div>
+    <div class="att-k"><div class="att-kv">–</div><div class="att-kl">🔚 막판</div></div>
+    <div class="att-k"><div class="att-kv">–</div><div class="att-kl">📣 호출확정</div></div>
+    <div class="att-k"><div class="att-kv">–</div><div class="att-kl">⏳ 대기자</div></div>`;
+  view().innerHTML=`${navTabsHtml('attend')}
+    <div id="attWrap" style="display:flex;flex-direction:column;gap:12px">
+    <div class="card">
+      <div class="att-head">
+        <span class="att-title">⚔️ 내전출석</span>
+        <span class="att-live" id="attLive"><i></i>실시간 15초</span>
+        <div class="att-meta">
+          <span id="attWhen">불러오는 중…</span>
+          <button type="button" class="att-rf" id="attRf" onclick="attReload()" title="지금 다시 읽기">↻ 새로고침</button>
+        </div>
+      </div>
+      <div class="att-kpi" id="attKpi">${dash}</div>
+      <div class="att-sess" id="attSess"></div>
+    </div>
+    <div class="card att-me">
+      <div class="att-chd"><h2>🙋 내 상태</h2><span class="att-n" id="attMeName"></span></div>
+      <div class="att-state" id="attState">불러오는 중…</div>
+      <div class="att-btns" id="attBtns"></div>
+      <div class="att-note" id="attNote"></div>
+    </div>
+    <div class="att-cols">
+      <div class="card">
+        <div class="att-chd"><h2>📣 호출 확정</h2><span class="att-n" id="attCallN"></span><div class="att-acts" id="attCallAct"></div></div>
+        <div class="att-list" id="attCallList"></div>
+      </div>
+      <div class="card">
+        <div class="att-chd"><h2>⏳ 대기자 명단</h2><span class="att-n" id="attWaitN"></span><div class="att-acts" id="attWaitAct"></div></div>
+        <div class="att-list" id="attWaitList"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="att-chd"><h2>🎮 진행중 내전 인원</h2><span class="att-n">칩을 누르면 막판 체크 (본인 또는 진행자)</span></div>
+      <div class="att-teams" id="attTeams"></div>
+    </div>
+    <div class="card" style="padding:12px 14px">
+      <div class="att-note" style="margin:0">출석·취소는 디스코드 <b>#내전출석</b> 명단과 같은 상태예요 · <b>막판</b>은 이번 판이 마지막이라는 표시 · <b>우선권</b>은 ⚡우선권 역할 보유자만 · 진행자는 대기자를 <b>호출</b>로 올리고 호출자에게 <b>@멘션</b>을 보낼 수 있어요.</div>
+    </div>
+    </div>`;
+  attLoad();
+  attStart();
+  window.scrollTo(0,0);
+}
+
 let WEB_ROLES=[];
 function roleBadge(name){
   const nk=s=>String(s||'').split('#')[0].toLowerCase().replace(/\s+/g,'');
@@ -10702,7 +11083,7 @@ function syncLiveBadge(){
    메뉴 = 큰 구역 3개(내전 · 대회 · 라운지) + 선택한 구역의 탭. 구역을 누르면 그 구역 첫 탭으로 간다. 모르는 화면(선수·게임 상세 등)은 내전 구역으로 본다. */
 function navGroups(){
   return [
-    {k:"war",label:"내전",tabs:[["home","홈"],["log","내전기록"],...(IS_ADMIN?[["counts","내전 횟수 🔒"]]:[]),["champ","챔피언 티어"],["mastery","장인랭킹"],["tiers","내부티어"],["ach","업적 도감"],["duo","시너지"],["report","리포트"],["rival","인간상성"],["scrim","스크림"]]},
+    {k:"war",label:"내전",tabs:[["home","홈"],["attend","⚔️ 내전출석"],["log","내전기록"],...(IS_ADMIN?[["counts","내전 횟수 🔒"]]:[]),["champ","챔피언 티어"],["mastery","장인랭킹"],["tiers","내부티어"],["ach","업적 도감"],["duo","시너지"],["report","리포트"],["rival","인간상성"],["scrim","스크림"]]},
     {k:"event",label:"대회",tabs:[["myeol","멸망전"],...((MITO_CODES.size||MITO_CODE_PREFIXES.length)?[["mito","미토"]]:[]),["cal","클랜일정"]]},
     {k:"lounge",label:"라운지",tabs:[["games","미니게임"],["army","전역일"],["market","거래소"],["gpti","성향유형"],["ideal","이상형월드컵"],["donate","♥ 후원"]]},
     // 🛒 [2026-12-01 사장님 「라운지에 숨기지말고 라운지옆에 탭이름 롤은 장비빨 이름바꿔서 옮겨줘」] 상단 구역 바로 옆에 자기 자리를 가진 한 칸짜리 구역
@@ -10711,7 +11092,7 @@ function navGroups(){
   ];
 }
 /* 🧭 [2026-11-23 사장님 「상단 탭에 마우스를 올리면 하위 탭이 쭉 뜨는 형식으로」] 구역 버튼(내전·대회·라운지)에 마우스를 올리면 그 구역의 탭이 설명과 함께 펼쳐진다. 누르면 첫 탭으로(전과 같음). 손가락 화면(hover 없음)은 펼침 없이 전처럼. */
-const NAV_DESC={home:"한눈에 보는 내전 · 방금 끝난 판",log:"판별 내전 기록부",counts:"내전 횟수 집계(운영진)",champ:"챔피언 티어표",mastery:"장인랭킹 · 챔피언별 전적",tiers:"내부티어 전체 표",ach:"업적 도감",duo:"듀오 시너지",report:"리포트 · 채점",rival:"인간 상성",scrim:"스크림 전적 · 순위",
+const NAV_DESC={home:"한눈에 보는 내전 · 방금 끝난 판",attend:"출석·대기·호출 실시간 대기판",log:"판별 내전 기록부",counts:"내전 횟수 집계(운영진)",champ:"챔피언 티어표",mastery:"장인랭킹 · 챔피언별 전적",tiers:"내부티어 전체 표",ach:"업적 도감",duo:"듀오 시너지",report:"리포트 · 채점",rival:"인간 상성",scrim:"스크림 전적 · 순위",
   myeol:"경매결과 · 파워랭킹 · 스크림 · 본선 · 적정가",mito:"미토 대회 기록",cal:"클랜 일정 달력",
   games:"클랜 미니게임 모음",deals:"게이밍 장비 특가 · 쿠팡",army:"입대일로 전역일 계산",market:"유니크 칭호 시세 · 매물",gpti:"내전 기록으로 보는 16가지 성향",ideal:"비슷한 급끼리 이상형 월드컵",donate:"사이트 후원"};
 function navTabsHtml(active){
@@ -17555,7 +17936,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612160505";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612160620";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
