@@ -15069,11 +15069,33 @@ def _process_running(exe_name):
         return None
 
 
-def create_graphic_ui():
-    try: ctypes.windll.shcore.SetProcessDpiAwareness(1)
+# 🔍 [2026-12-15 사장님 요청 '윈도우 텍스트 배율(125%)을 분석기에는 반영하지 말고 100% 고정']
+#   ① 프로세스를 DPI 인식으로 선언 → Windows 가 창을 통째로 늘리지 않는다(늘리면 글자가 흐려짐).
+#   ② 그런데 DPI 인식 상태의 Tk 는 시작할 때 'tk scaling' 을 화면 DPI/72 로 잡는다(125% = 120/72 = 1.667).
+#      포인트 단위 폰트(UF(11) 등)·ttk 기본 폰트가 전부 그만큼 커져 배율을 따라가 버린다.
+#      → 100% 기준값(96/72)으로 고정하면 어떤 배율(100·125·150%)에서도 100% 때와 같은 픽셀 크기가 된다.
+#   창 크기·여백·이미지는 원래 픽셀 단위라 ①만으로 이미 100% 고정이다. 제목 표시줄은 Windows 가 그려 배율을 따른다.
+UI_TK_SCALING_100 = 96 / 72
+
+def _dpi_aware_process():
+    """OS 가 창을 확대(비트맵 늘이기)하지 않게 프로세스를 DPI 인식으로 선언. 창을 만들기 전에 불러야 한다."""
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)      # 시스템 DPI 인식(Windows 8.1+)
+        return
     except Exception: pass
-    
+    try: ctypes.windll.user32.SetProcessDPIAware()          # 옛 Windows 폴백
+    except Exception: pass
+
+def _lock_tk_scaling_100(root):
+    """Tk 의 포인트→픽셀 환산을 100% 배율 값으로 고정한다(윈도우 배율 무시)."""
+    try: root.tk.call("tk", "scaling", UI_TK_SCALING_100)
+    except Exception: pass
+
+def create_graphic_ui():
+    _dpi_aware_process()
+
     root = tk.Tk()
+    _lock_tk_scaling_100(root)   # 위젯·폰트를 만들기 전에 — 이후 만드는 모든 창이 100% 크기
     root.title("스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]")   # 마케팅 부제만 제거·버전은 유지(사장님 요청 — 실행 버전 확인용)
     
     screen_w = root.winfo_screenwidth()
