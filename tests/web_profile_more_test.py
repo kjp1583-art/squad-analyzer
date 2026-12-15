@@ -5,17 +5,19 @@
 import re, subprocess, sys, os, json
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
-m1 = re.search(r'const PM_STEP=20;.*?\nfunction morePm\(\)\{[^\n]*\n', src, re.S)
+m1 = re.search(r'const PM_STEP=20;.*?\nfunction pmGoChamp\([^\n]*\n', src, re.S)   # 🧲 [P-24] 필터 칩 코드(pmFiltered 등)까지 같이 떼어 온다
 FAIL = []
 def check(n, c, x=''):
     print(('PASS ' if c else 'FAIL ') + n + ('' if c else ' — ' + str(x)[:300])); 
     if not c: FAIL.append(n)
 check('소스에 더보기 코드가 있다', bool(m1))
 check('E 한도 없는 전적 렌더가 없다', 'list.map(r=>matchCard(r,name)).join("")' not in src)
-check('렌더가 pmListHtml 을 쓴다', '<div id="pmList">${pmListHtml()}</div>' in src and 'if(_pmName!==name){_pmName=name;_pmLimit=PM_STEP;}' in src)
+check('렌더가 pmListHtml 을 쓴다', '<div id="pmList">${pmListHtml()}</div>' in src and 'if(_pmName!==name){_pmName=name;_pmLimit=PM_STEP;pmFltReset();}' in src)
 js = r"""
 const els={};const document={getElementById:id=>els[id]||(els[id]={innerHTML:''})};
 function matchCard(r,n){return '<i>'+r+'</i>'}
+const POS_LIST=[],CUR_PLAYER=null;function laneOfPos(){return ''}function parseKDA(){return null}function esc(x){return String(x)}function escAttr(x){return String(x)}function pct(a,b){return b?Math.round(a/b*100):0}
+function profPhone(){return false}function setProfTab(){}function _routeHashSet(){}function profHashTab(){return ''}function posIcon(){return ''}
 """ + m1.group(0) + r"""
 const out={};
 const cnt=h=>(h.match(/<i>/g)||[]).length, btn=h=>(h.match(/onclick="morePm\(\)"/g)||[]).length;

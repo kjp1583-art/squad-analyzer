@@ -178,6 +178,43 @@ window.SGG_DC_BOOT=(function(){
   .pb-sep{display:inline-block;width:1px;height:16px;background:var(--line);margin:0 3px;vertical-align:middle}
   .pchip{padding:7px 14px;border-radius:9px;background:var(--card);border:1px solid var(--line);color:var(--sub);font-weight:700;font-size:var(--fs-base);cursor:pointer}
   .pchip:hover{color:var(--txt)}
+  .pmchips{display:flex;flex-direction:column;gap:6px;margin:2px 0 10px}
+  .pmrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .pmlb{font-size:var(--fs-xs);color:var(--mut);font-weight:800;min-width:38px}
+  .pmchip{display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--sub);font-weight:700;font-size:var(--fs-sm);cursor:pointer;font-family:inherit}
+  .pmchip:hover{color:var(--txt)}
+  .pmchip.on{background:var(--card2);color:var(--txt);border-color:var(--accent)}
+  .pmchip.more,.pmchip.clr{background:transparent;border-style:dashed}
+  .pmsum{margin:0 0 10px;padding:8px 11px;border-radius:9px;background:var(--bg2);border:1px solid var(--line);font-size:var(--fs-sm);line-height:1.5}
+  .pmsum.small{opacity:.72}
+  .dex-card{margin-top:14px}
+  .dex-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.dex-n{font-size:22px}.dex-n .muted{font-size:var(--fs-base);font-weight:700}
+  .dex-bar{height:8px;border-radius:999px;background:var(--bg2);overflow:hidden;margin-top:6px;border:1px solid var(--line)}.dex-bar i{display:block;height:100%;background:linear-gradient(90deg,#4cd68f,#7aa2ff)}
+  .dex-sub{font-size:var(--fs-sm);color:var(--sub);font-weight:700;margin:10px 0 5px}
+  .dex-row{display:flex;flex-wrap:wrap;gap:6px}
+  .dex-c{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 4px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);font-size:var(--fs-xs);cursor:pointer}
+  .dex-c .champ{width:22px;height:22px;border-radius:50%}
+  .dex-miss{margin-top:8px}.dex-miss summary{cursor:pointer;color:var(--sub);font-weight:700;font-size:var(--fs-sm);padding:6px 0}
+  .syn-card{margin-top:14px}
+  .syn-blk{margin:8px 0 12px}.syn-h{font-size:var(--fs-sm);margin-bottom:5px}
+  .syn-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:var(--fs-sm);flex-wrap:wrap}
+  .syn-row:last-child{border-bottom:0}.syn-nm{flex:1;min-width:110px;font-weight:800}.syn-n{color:var(--mut);font-size:var(--fs-xs)}
+  .syn-wr.up{color:var(--win)}.syn-wr.dn{color:var(--lose)}
+  .syn-all{margin-top:6px}.syn-all summary{cursor:pointer;color:var(--sub);font-weight:700;font-size:var(--fs-sm);padding:6px 0}
+  .syn-tb{display:flex;flex-direction:column}
+  .syn-th,.syn-tr{display:grid;grid-template-columns:minmax(90px,1.3fr) 1fr 1fr;gap:8px;padding:5px 0;font-size:var(--fs-sm);border-bottom:1px solid var(--line)}
+  .syn-th{color:var(--mut);font-weight:800;font-size:var(--fs-xs)}
+  .syn-boxes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .syn-box{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+  .syn-bt{font-size:var(--fs-xs);color:var(--mut);font-weight:800}.syn-bn{font-size:var(--fs-lg,18px);margin:4px 0}
+  .syn-bn .up{color:var(--win)}.syn-bn .dn{color:var(--lose)}
+  .syn-gl{display:flex;flex-direction:column;gap:4px}
+  .syn-g{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:var(--bg2);border-left:3px solid var(--line);cursor:pointer;font-size:var(--fs-sm)}
+  .syn-g.w{border-left-color:var(--win)}.syn-g.l{border-left-color:var(--lose)}
+  .syn-gd{color:var(--mut);width:40px;flex:none}.syn-gk{width:50px;flex:none;color:var(--sub)}
+  .syn-gc{display:flex;align-items:center;gap:4px;flex:1}.syn-gc i{color:var(--mut);font-style:normal;font-size:var(--fs-xs)}
+  .syn-g b{flex:none}
+  @media(max-width:560px){.syn-boxes{grid-template-columns:1fr}}
   .p19-hint{display:none}   /* 탭 줄 옆 「›」 스크롤 힌트는 폰(아래 미디어 규칙)에서만 — 데스크톱에서 글자만 덩그러니 보이던 것 제거 */
   .pchip.on{background:var(--card2);color:var(--txt);border-color:var(--accent)}
   /* 대시보드 3단 레이아웃 (랭킹 · 챔피언통계 · 최근게임) */
@@ -4875,6 +4912,42 @@ function newbieCardHtml(name){
     ${cheer?`<div style="font-size:var(--fs-sm);font-weight:700;margin-top:6px;color:var(--win)">🌱 ${cheer}</div>`:''}
     <div class="muted" style="font-size:var(--fs-xs);margin-top:8px;opacity:.85">${smallN?'판수가 적어 흔들리는 숫자예요 · ':''}라인 평균은 같은 라인 클랜 기록(본인 제외) 기준 · 참고용이에요</div></div>`;
 }
+/* 📖 [P-40 · 2026-12-15 사장님 승인 「24 21 40」] 칼바람 챔피언 도감 — 「내가 칼바람에서 만나 본 챔프 N/전체」. 칼바람은 챔피언이 랜덤 배정이라
+   이긴 진 것과 상관없이 모으는 수집형 칭찬(나쁜 기록 없음). 칼바람 보기에서만 뜬다. 통산(패치 필터 무관) 기준 · 새 저장 없음 · 카드 하나라 지우면 원복.
+   분모는 챔피언 목록(Data Dragon · 정규 챔피언만)의 종 수 — 목록을 못 받았으면 클랜이 칼바람에서 만난 종 수로 대신하고 그렇게 적는다. 시험: tests/web_aramdex_test.py */
+function _dexCanon(c){ const k=String(c||"").replace(/\s/g,""); return CHAMP_CANON[k]||String(c||"").trim(); }
+function aramDexAll(){   // → {names:[전체 챔프], src:"list"|"clan"}
+  return _funMemo('aramDexAll',()=>{
+    const list=[...new Set(Object.values(CHAMP_CANON))].filter(Boolean);
+    if(list.length>=100) return {names:list.sort((a,b)=>a<b?-1:1),src:"list"};
+    const seen=new Set(); for(const parts of (PLAYERS_ALL.size?PLAYERS_ALL:PLAYERS).values()) for(const r of parts) if(r["챔피언"]) seen.add(_dexCanon(r["챔피언"]));
+    return {names:[...seen].sort((a,b)=>a<b?-1:1),src:"clan"};
+  });
+}
+function aramDexOf(name){
+  const rows=(PLAYERS_ALL.get(name)||PLAYERS.get(name)||[]);
+  const met=new Map();   // 챔프 → 판수
+  for(const r of rows){ const c=r["챔피언"]; if(!c||(r["결과"]!=="승리"&&r["결과"]!=="패배")) continue; const k=_dexCanon(c); met.set(k,(met.get(k)||0)+1); }
+  const all=aramDexAll(); const allSet=new Set(all.names);
+  for(const k of met.keys()) allSet.add(k);   // 목록에 없는 신규 챔프도 분모·분자에 같이 센다
+  const names=[...allSet];
+  const miss=names.filter(c=>!met.has(c)).sort((a,b)=>a<b?-1:1);
+  return {met,metN:met.size,total:names.length,miss,src:all.src,games:rows.length};
+}
+function aramDexCardHtml(name){
+  if(CURRENT_CAT!=="aram") return "";
+  const d=aramDexOf(name); if(!d.metN||d.total<20) return "";
+  const pctv=Math.round(d.metN/d.total*100);
+  const top=[...d.met.entries()].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).slice(0,8);
+  const chip=(c,n)=>`<span class="dex-c" title="${escAttr(c)}${n?` · ${n}판`:""}" onclick="go('mastery','${escAttr(c)}')">${champImg(c,"sm",true)}<span>${esc(c)}</span></span>`;
+  return `<div class="card sect dex-card"><h2>📖 칼바람 도감 <span class="muted" style="font-size:var(--fs-sm);font-weight:400">· 만나 본 챔프 모으기</span></h2>
+    <div class="dex-top"><b class="dex-n">${d.metN}<span class="muted">/${d.total}종</span></b><span class="muted" style="font-size:var(--fs-sm)">${pctv}% · 칼바람 ${d.games}판</span></div>
+    <div class="dex-bar" role="progressbar" aria-valuenow="${d.metN}" aria-valuemax="${d.total}"><i style="width:${pctv}%"></i></div>
+    ${d.src==="clan"?`<div class="muted" style="font-size:var(--fs-xs);margin-top:4px">※ 챔피언 목록을 못 받아 클랜이 칼바람에서 만난 ${d.total}종 기준이에요.</div>`:""}
+    ${top.length?`<div class="dex-sub">가장 많이 만난 챔프</div><div class="dex-row">${top.map(([c,n])=>chip(c,n)).join("")}</div>`:""}
+    ${d.miss.length?`<details class="dex-miss"><summary>🔍 아직 못 만난 챔프 ${d.miss.length}종 보기</summary><div class="dex-row">${d.miss.map(c=>chip(c,0)).join("")}</div></details>`:`<div class="dex-sub">🎉 전부 만났어요!</div>`}
+  </div>`;
+}
 function pickCardHtml(name){
   if(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT!=="rift") return '';
   if(isDeparted(name)) return '';
@@ -6752,6 +6825,114 @@ function nemesisOf(name,min=4,top=3){   // 붙으면 자주 지는 상대(승률
   return Object.entries(m).map(([opp,e])=>({opp,w:e.w,l:e.l,n:e.w+e.l,wr:e.w/(e.w+e.l)}))
     .filter(x=>x.n>=min && x.wr<0.5).sort((a,b)=>a.wr-b.wr || b.n-a.n).slice(0,top);
 }
+/* 🤝 [P-21 · 2026-12-15 사장님 승인 「24 21 40」] 내 시너지·천적 표 — 같은 팀일 때 잘 이기는 클랜원, 상대로 만나면 유독 지는/이기는 클랜원.
+   통산(GAMES_ALL) · 닉변·부계는 canonOfRow 로 한 사람 · 외부 스크림(_nbScrimSet)·탈퇴자 제외 · 10판↑ · 승률은 K=8 로 50% 쪽에 수축(듀오·전투력과 같은 상수).
+   ⚠ 「같이 서면 지는 팀원」(역시너지)은 공개 화면에 올리지 않는다 — 탓하기 방지. 표에도 낮은 순 정렬·빨간 표시를 두지 않는다. 새 저장 없음 · 읽기 전용.
+   시험: tests/web_synergy_test.py */
+const SYN_MIN=10, SYN_K=8;
+function _synSides(g){   // 한 판을 진영별 {사람→이김} 으로 — 같은 사람이 두 번 잡혀도 한 번, 확정 결과만
+  const sides={};
+  for(const r of g.rows||[]){
+    const res=r["결과"]; if(res!=="승리"&&res!=="패배") continue;
+    const sd=r["진영"]||""; if(!sd) continue;
+    const cn=canonOfRow(r); if(!cn) continue;
+    (sides[sd]=sides[sd]||new Map()).set(cn,res==="승리");
+  }
+  return sides;
+}
+function _synCalc(){
+  const src=(typeof GAMES_ALL!=="undefined"&&GAMES_ALL.size)?GAMES_ALL:GAMES;
+  const same=new Map(), opp=new Map(); if(!src||!src.size) return {same,opp};
+  const sc=_nbScrimSet();
+  const bump=(M,a,b,win)=>{ let m=M.get(a); if(!m) M.set(a,m=new Map()); let e=m.get(b); if(!e) m.set(b,e={n:0,w:0}); e.n++; if(win) e.w++; };
+  for(const [gid,g] of src){
+    if(sc.has(gid)) continue;
+    const sides=_synSides(g);
+    const ks=Object.keys(sides); if(ks.length!==2) continue;
+    for(let i=0;i<2;i++){ const A=[...sides[ks[i]]], B=[...sides[ks[1-i]]];
+      for(const [a,wa] of A){
+        for(const [b] of A) if(a!==b) bump(same,a,b,wa);
+        for(const [b] of B) if(a!==b&&!sides[ks[i]].has(b)) bump(opp,a,b,wa);
+      }
+    }
+  }
+  return {same,opp};
+}
+function synOf(){ return _funMemo('synergy',_synCalc); }
+function synShrunk(e){ return (e.w+0.5*SYN_K)/(e.n+SYN_K); }
+function synRows(name){   // → {same:[{p,n,w,sh}], opp:[{p,n,w,sh}]} — 10판↑, 탈퇴자 제외
+  const me=canonOfName(name), S=synOf();
+  const mk=M=>[...((M.get(me)||new Map()).entries())].filter(([p,e])=>e.n>=SYN_MIN&&!isDeparted(p)).map(([p,e])=>({p,n:e.n,w:e.w,sh:synShrunk(e)}));
+  return {same:mk(S.same), opp:mk(S.opp)};
+}
+function synCardHtml(name){
+  const R=synRows(name), me=canonOfName(name);
+  const best=R.same.filter(x=>x.sh>0.5).sort((a,b)=>b.sh-a.sh||b.n-a.n).slice(0,5);
+  const nem=R.opp.filter(x=>x.sh<0.5).sort((a,b)=>a.sh-b.sh||b.n-a.n).slice(0,3);
+  const prey=R.opp.filter(x=>x.sh>0.5).sort((a,b)=>b.sh-a.sh||b.n-a.n).slice(0,3);
+  const S=synOf(); const all=new Set([...(S.same.get(me)||new Map()).keys(),...(S.opp.get(me)||new Map()).keys()]);
+  const anyPair=[...all].some(p=>!isDeparted(p));
+  if(!best.length&&!nem.length&&!prey.length&&!anyPair) return "";
+  const row=(x,kind)=>`<div class="syn-row"><span class="clickname syn-nm" onclick="go('pair','${escAttr(me)}|${escAttr(x.p)}')" title="${escAttr(shortName(me)+" ↔ "+shortName(x.p)+" 1:1 기록")}">${esc(shortName(x.p))}${tierBadge(x.p)}</span><span class="syn-n">${kind==="same"?"같은 팀":"상대"} ${x.n}판</span><b class="syn-wr ${x.sh>=0.5?'up':'dn'}">${x.w}승 ${x.n-x.w}패 · ${pct(x.w,x.n)}%</b></div>`;
+  const blk=(ic,title,sub,arr,kind)=>arr.length?`<div class="syn-blk"><div class="syn-h">${ic} <b>${title}</b> <span class="muted">${sub}</span></div>${arr.map(x=>row(x,kind)).join("")}</div>`:"";
+  const body=blk("🔥","잘 맞는 팀원","같은 팀일 때 잘 이긴 순",best,"same")+blk("💀","나를 잘 잡는 상대","만나면 자주 진 순",nem,"opp")+blk("🎯","내가 잘 잡는 상대","만나면 자주 이긴 순",prey,"opp");
+  const empty=body?"":`<div class="muted" style="font-size:var(--fs-sm);padding:4px 0">아직 ${SYN_MIN}판 넘게 같이·맞서 뛴 클랜원 가운데 뚜렷한 상성이 없어요.</div>`;
+  return `<div class="card sect syn-card"><h2>🤝 시너지 · 천적 <span class="muted" style="font-size:var(--fs-sm);font-weight:400">· 통산 · 같은 팀/상대 ${SYN_MIN}판↑ · 참고용</span></h2>
+    ${body}${empty}
+    ${anyPair?`<details class="syn-all"><summary>📋 클랜원별 전체 보기 · 이름을 누르면 1:1 기록</summary><div id="synAll">${synAllHtml(me,"n")}</div></details>`:""}
+    <div class="muted" style="font-size:var(--fs-xs);margin-top:8px;line-height:1.5">※ 승률은 판수가 적으면 50% 쪽으로 보정해 순서를 매겨요(숫자는 실제 전적). 몇십 판이 아니면 ±30%p 쯤은 흔들릴 수 있어서 <b>재미로만</b> 봐 주세요. 스크림·탈퇴자 제외.</div></div>`;
+}
+let _synSort="n";
+function synAllHtml(me,sortKey){
+  const S=synOf(), sm=S.same.get(me)||new Map(), om=S.opp.get(me)||new Map();
+  const ps=new Set([...sm.keys(),...om.keys()]); const rows=[];
+  for(const p of ps){ if(isDeparted(p)) continue; const a=sm.get(p)||{n:0,w:0}, b=om.get(p)||{n:0,w:0}; if(a.n+b.n<3) continue; rows.push({p,a,b}); }
+  const key={n:x=>x.a.n+x.b.n, s:x=>x.a.n>=SYN_MIN?synShrunk(x.a):-1, o:x=>x.b.n>=SYN_MIN?synShrunk(x.b):-1}[sortKey]||(x=>x.a.n+x.b.n);   // 높은 쪽부터만 — 낮은 순 정렬은 두지 않는다
+  rows.sort((x,y)=>key(y)-key(x)||(y.a.n+y.b.n)-(x.a.n+x.b.n));
+  const sb=(k,lb)=>`<button class="pmchip${sortKey===k?' on':''}" onclick="synSort('${k}')">${lb}</button>`;
+  const cell=(e,hideLow)=>!e.n?`<span class="muted">–</span>`:((hideLow&&e.n>=SYN_MIN&&synShrunk(e)<0.5)||(hideLow&&e.n<SYN_MIN&&e.w*2<e.n))?`${e.n}판`:`${e.n}판 · ${pct(e.w,e.n)}%`;   // 같은 팀 칸은 50% 아래면 판수만(역시너지 비공개 — 1:1 화면에서는 둘 다 보인다)
+  const shown=rows.slice(0,40);
+  return `<div class="pmrow" style="margin:8px 0"><span class="pmlb">정렬</span>${sb("n","많이 만난 순")}${sb("s","같은 팀 승률 높은 순")}${sb("o","상대 승률 높은 순")}</div>
+    <div class="syn-tb"><div class="syn-th"><span>클랜원</span><span>같은 팀</span><span>상대로 (내 승률)</span></div>${shown.map(x=>`<div class="syn-tr"><span class="clickname" onclick="go('pair','${escAttr(me)}|${escAttr(x.p)}')">${esc(shortName(x.p))}</span><span>${cell(x.a,true)}</span><span>${cell(x.b)}</span></div>`).join("")}</div>
+    ${rows.length>shown.length?`<div class="muted" style="font-size:var(--fs-xs);margin-top:6px">상위 ${shown.length}명만 보여 줘요 (총 ${rows.length}명)</div>`:""}`;
+}
+function synSort(k){ _synSort=k; const el=document.getElementById("synAll"); if(el&&CUR_PLAYER) el.innerHTML=synAllHtml(canonOfName(CUR_PLAYER),k); }
+/* 🤝 1:1 화면 — 두 사람이 같은 팀으로·상대로 만난 기록과 판 목록. 주소 #pair/<A>/<B> */
+let PAIR_CUR="";
+function pairGames(a,b){
+  const src=(typeof GAMES_ALL!=="undefined"&&GAMES_ALL.size)?GAMES_ALL:GAMES, sc=_nbScrimSet(), out=[];
+  for(const [gid,g] of src){
+    if(sc.has(gid)) continue;
+    const sides=_synSides(g), ks=Object.keys(sides); if(ks.length!==2) continue;
+    const ia=ks.findIndex(k=>sides[k].has(a)); if(ia<0) continue;
+    const mine=sides[ks[ia]], other=sides[ks[1-ia]];
+    const sameT=mine.has(b), oppT=!sameT&&other.has(b); if(!sameT&&!oppT) continue;   // _synCalc 와 같은 규칙(양 진영에 다 잡힌 사람은 상대로 세지 않는다)
+    const ra=(g.rows||[]).find(r=>canonOfRow(r)===a&&(r["진영"]||"")===ks[ia]), rb=(g.rows||[]).find(r=>canonOfRow(r)===b&&(r["진영"]||"")===(sameT?ks[ia]:ks[1-ia]));
+    if(!ra||!rb) continue;
+    out.push({gid,ra,rb,same:sameT,win:mine.get(a),date:String(g.date||(g.rows&&g.rows[0]&&g.rows[0]["날짜"])||"").slice(0,10)});
+  }
+  return out.reverse();   // 최신순
+}
+function renderPair(arg){
+  PAIR_CUR=String(arg||"");
+  const head=`${navTabsHtml('home')}<div class="backrow"><button class="backbtn" onclick="goBack()">← 뒤로</button></div>`;
+  const m=/^(.+?)\|(.+)$/.exec(PAIR_CUR); if(!m){ view().innerHTML=head+`<div class="empty">1:1 주소를 읽지 못했어요.</div>`; return; }
+  const a=canonOfName(m[1]), b=canonOfName(m[2]);
+  if(!PLAYERS_ALL.has(a)&&!PLAYERS.has(a)||!PLAYERS_ALL.has(b)&&!PLAYERS.has(b)||a===b){ view().innerHTML=head+`<div class="empty">두 클랜원 기록을 찾지 못했어요.</div>`; return; }
+  const G=pairGames(a,b), same=G.filter(x=>x.same), opp=G.filter(x=>!x.same);
+  const tally=(L,key)=>{ const w=L.filter(key).length; return {n:L.length,w}; };
+  const sT=tally(same,x=>x.win), oT=tally(opp,x=>x.win);
+  const lane=opp.filter(x=>{ const pa=laneOfPos(x.ra["포지션"]), pb=laneOfPos(x.rb["포지션"]); return pa&&pa===pb; }), lT=tally(lane,x=>x.win);
+  const box=(ic,t,T,sub)=>`<div class="syn-box"><div class="syn-bt">${ic} ${t}</div>${T.n?`<div class="syn-bn">${T.n}판 <b class="${T.w*2>=T.n?'up':'dn'}">${pct(T.w,T.n)}%</b></div><div class="muted" style="font-size:var(--fs-xs)">${sub(T)}</div>`:`<div class="muted" style="padding:6px 0">기록 없음</div>`}</div>`;
+  const rowH=x=>{ const w=x.win; const pa=x.ra["챔피언"]||"?", pb=x.rb["챔피언"]||"?";
+    return `<div class="syn-g ${w?'w':'l'}" onclick="go('game','${escAttr(x.gid)}')"><span class="syn-gd">${esc(x.date.slice(5)||"")}</span><span class="syn-gk">${x.same?"같은 팀":"상대"}</span><span class="syn-gc">${champImg(pa,"sm",true)}<i>vs</i>${champImg(pb,"sm",true)}</span><b>${w?"승":"패"}</b></div>`; };
+  const nm=n=>`<span class="clickname" onclick="go('player','${escAttr(n)}')">${esc(shortName(n))}</span>`;
+  view().innerHTML=head+`<div class="card syn-pair"><h2>🤝 ${nm(a)} <span class="muted">↔</span> ${nm(b)}</h2>
+    <div class="muted" style="font-size:var(--fs-sm);margin-bottom:8px">${esc(shortName(a))} 기준 · 통산 · 스크림 제외</div>
+    <div class="syn-boxes">${box("👥","같은 팀",sT,T=>`${T.w}승 ${T.n-T.w}패`)}${box("⚔️","상대로",oT,T=>`${esc(shortName(a))} ${T.w}승 ${T.n-T.w}패`)}${box("🎯","맞라인",lT,T=>`${esc(shortName(a))} ${T.w}승 ${T.n-T.w}패`)}</div>
+    ${G.length?`<h3 style="margin:14px 0 6px;font-size:var(--fs-base)">함께한 판 <span class="muted" style="font-weight:400">최근 ${Math.min(G.length,40)}판 / 총 ${G.length}판 · 누르면 게임 상세</span></h3><div class="syn-gl">${G.slice(0,40).map(rowH).join("")}</div>`:`<div class="muted" style="padding:10px 0">같은 판에 뛴 기록이 아직 없어요.</div>`}
+    <div class="muted" style="font-size:var(--fs-xs);margin-top:10px">※ 표본이 적으면 ±30%p 쯤 흔들려요 — 재미로만 봐 주세요.</div></div>`;
+}
 function gptiCardHtml(name,compact){
   const g=gptiOf(name); if(!g) return "";
   const bar=ax=>{
@@ -7660,18 +7841,20 @@ window.addEventListener("popstate",e=>{
 let _ROUTE_CUR="";   // 우리가 replaceState 로 쓴 해시 — 뒤로/앞으로 때 hashchange 가 같은 화면을 또 열며 패치 필터를 '전체'로 바꾸던 것 방지
 function _routeHashClear(){
   _ROUTE_CUR="";
-  const h=location.hash||""; if(!/^#(p|g|c|news|brj|ach|mst|ideal|hof|deals)(\/|$)/.test(h)) return;
+  const h=location.hash||""; if(!/^#(p|g|c|news|brj|ach|mst|ideal|hof|deals|pair)(\/|$)/.test(h)) return;
   try{ history.replaceState(history.state,"",location.pathname+location.search); }catch(e){}
 }
-function _routeHashSet(k,v,tab){
+function _routeHashSet(k,v,tab,query){
   const c=CURRENT_CAT!=="rift"?CURRENT_CAT+"/":"";
-  const h="#"+k+"/"+c+encodeURIComponent(String(v))+(tab?"/"+tab:"");   // 프로필(폰)만 뒤에 탭 — #p/닉/전적탭
+  if(k==="p"&&query===undefined&&typeof pmFltQuery==="function") query=pmFltQuery();   // 🧲 [P-24] 필터 칩 상태도 주소에
+  const h="#"+k+"/"+c+encodeURIComponent(String(v))+(tab?"/"+tab:(query&&k==="p"?"/log":""))+(query&&k==="p"?"?"+query:"");   // 프로필(폰)만 뒤에 탭 — #p/닉/전적탭
   try{ history.replaceState(history.state,"",location.pathname+location.search+h); _ROUTE_CUR=location.hash; }catch(e){}
 }
 // 🗂 [2026-09-29 사장님 승인 A-12] 긴 탭 하위 탭 — 업적 도감 #ach/<탭> · 장인랭킹 #mst/<탭> (브키도감 #brj/<탭> 과 같은 방식)
 function _subHashSet(k,t){ try{ history.replaceState(history.state,"",location.pathname+location.search+"#"+k+"/"+t); }catch(e){} }
 function _subHashOf(h){
   const t=/^#team\/(\d+)\/(.+)$/.exec(h||""); if(t){ let cap; try{ cap=decodeURIComponent(t[2]); }catch(e){ return null; } return {route:"team",tab:t[1]+"|"+cap}; }   // 🛡 #team/<회차>/<팀장>
+  const pr=/^#pair\/([^\/]+)\/([^\/]+)$/.exec(h||""); if(pr){ let A,B; try{ A=decodeURIComponent(pr[1]); B=decodeURIComponent(pr[2]); }catch(e){ return null; } return {route:"pair",tab:A+"|"+B}; }   // 🤝 #pair/<A>/<B>
   const v=/^#vs\/(\d+)\/(.+)$/.exec(h||""); if(v){ let gid; try{ gid=decodeURIComponent(v[2]); }catch(e){ return null; } return {route:"vs",tab:v[1]+"|"+gid}; }   // ⚔️ #vs/<회차>/<게임ID>
   const m=/^#(ach|mst|hof)\/([a-z]+)$/.exec(h||""); return m?{route:m[1]==="ach"?"ach":m[1]==="mst"?"mastery":"hof",tab:m[2]}:null; }
 function _subRemember(k,t){ try{ localStorage.setItem("sgg_sub_"+k,t); }catch(e){} }
@@ -7713,11 +7896,12 @@ function shareCopy(k,arg){   // donCopy 와 같은 폴백: clipboard → execCom
 }
 function _parseRouteHash(h){   // → {k,cat,arg} | {k,bad:true}(잘린 링크) | null
   const m=/^#?(p|g|c)\/(?:(aram|classic|rift)\/)?(.*)$/.exec(h||""); if(!m) return null;
-  let raw=m[3], tab=null;
+  let raw=m[3], tab=null, flt=null;
+  if(m[1]==="p"){ const qi=raw.indexOf("?"); if(qi>=0){ flt=pmFltParse(raw.slice(qi+1)); raw=raw.slice(0,qi); } }   // 🧲 [P-24] #p/닉/log?r=승&p=정글&c=리신 — 닉 안의 ? 는 %3F 로 오니 날 ? 는 우리 필터뿐
   if(m[1]==="p"){ const t=/^(.*)\/(sum|log|champ|ana|cmt)$/.exec(raw); if(t){ raw=t[1]; tab=t[2]; } }   // 📱 #p/닉/탭 — 닉 안의 "/" 는 %2F 로 오니 마지막 /탭 만 떼어 낸다. 탭이 없는 옛 링크는 그대로
   let arg; try{ arg=decodeURIComponent(raw).trim(); }catch(e){ return {k:m[1],bad:true,raw}; }
   if(!arg) return {k:m[1],bad:true,raw:""};
-  return {k:m[1],cat:(m[2]&&m[2]!=="classic")?m[2]:"rift",arg,tab};   // 옛 클래식 공유 링크(#p/classic/…)는 협곡으로 연다
+  return {k:m[1],cat:(m[2]&&m[2]!=="classic")?m[2]:"rift",arg,tab,flt};   // 옛 클래식 공유 링크(#p/classic/…)는 협곡으로 연다
 }
 // final=최신 데이터 도착 뒤 — 그때만 '못 찾음' 판정. 열었으면 true
 function _openRoute(r,final){
@@ -7727,7 +7911,7 @@ function _openRoute(r,final){
   PATCH_SEL="ALL"; PATCH_USER=true; PATCH_AUTO=false; build(); renderPatchbar();   // 링크는 '전체 기간'으로 연다(복사 요약 줄의 통산 숫자와 맞춤)
   if(r.k==='p'){
     let nm=canonOfName(r.arg);
-    if(PLAYERS.has(nm)){ PROF_TAB_PENDING=r.tab||PROF_TAB_DEFAULT; go('player',nm); return true; }
+    if(PLAYERS.has(nm)){ PROF_TAB_PENDING=r.tab||PROF_TAB_DEFAULT; _pmFltPending=r.flt||null; go('player',nm); return true; }
     return miss(`🔗 링크 속 ‘${r.arg}’ 기록을 찾지 못했어요 — 닉이 바뀌었으면 검색창에 새 닉을 쳐 보세요`);
   }
   if(r.k==='g'){
@@ -7801,6 +7985,7 @@ function go(route,arg){
   if(route==='ideal'){ if(!GAMES.size){renderEmpty();return;} navPush(route,arg); renderIdeal();   // 💘 이상형월드컵 — 공유 주소 #ideal
     try{ history.replaceState(history.state,"",location.pathname+location.search+"#ideal"); }catch(e){} window.scrollTo(0,0); return; }
   if(route==='games'){navPush(route,arg);renderGames();try{ history.replaceState(history.state,"",location.pathname+location.search+"#games"); }catch(e){} window.scrollTo(0,0); return;}   // 🎮 스쿼드 미니게임 포털 — 내전 데이터와 무관(#games)
+  if(route==='pair'){ if(!GAMES.size){renderEmpty();return;} navPush(route,arg); renderPair(arg); { const _p=/^(.+?)\|(.+)$/.exec(String(arg||"")); try{ if(_p) history.replaceState(history.state,"",location.pathname+location.search+"#pair/"+encodeURIComponent(_p[1])+"/"+encodeURIComponent(_p[2])); }catch(e){} } window.scrollTo(0,0); return; }   // 🤝 [P-21] 1:1 시너지·천적 화면
   if(route==='vs'){ navPush(route,arg); renderVs(arg); const _v=/^(\d+)\|(.+)$/.exec(String(arg||"")); try{ if(_v) history.replaceState(history.state,"",location.pathname+location.search+"#vs/"+_v[1]+"/"+encodeURIComponent(_v[2])); }catch(e){} window.scrollTo(0,0); return; }   // ⚔️ 매치업(시리즈) 페이지
   if(route==='team'){ navPush(route,arg); renderTeam(arg); const _m=/^(\d+)\|(.+)$/.exec(String(arg||"")); try{ if(_m) history.replaceState(history.state,"",location.pathname+location.search+"#team/"+_m[1]+"/"+encodeURIComponent(_m[2])); }catch(e){} window.scrollTo(0,0); return; }   // 🛡 멸망전 팀 페이지
   if(route==='scrim'){navPush(route,arg);renderScrim();return;}   // 🤝 외부 스크림 상대전적 — 자체 탭(SCRIM_EXT·SCRIM_NOTICE_RAW) 로드
@@ -11832,11 +12017,79 @@ function renderTiers(){
 let LOG_LIMIT=60;
 const PM_STEP=20;let _pmLimit=PM_STEP,_pmName=null,_pmList=[],_pmFor="";
 function pmListHtml(){
-  const shown=_pmList.slice(0,_pmLimit).map(r=>matchCard(r,_pmFor)).join("");
-  const left=_pmList.length-_pmLimit;
+  const L=pmFiltered();
+  const shown=L.slice(0,_pmLimit).map(r=>matchCard(r,_pmFor)).join("");
+  const left=L.length-_pmLimit;
   return shown+(left>0?`<div style="text-align:center;margin-top:12px"><button class="ghost" style="background:var(--bg2);color:var(--sub);border:1px solid var(--line);padding:9px 18px;border-radius:8px;cursor:pointer" onclick="morePm()">${Math.min(PM_STEP,left)}판 더 (${left}판 남음)</button></div>`:'');
 }
 function morePm(){_pmLimit+=PM_STEP;const el=document.getElementById("pmList");if(el)el.innerHTML=pmListHtml();}
+/* 🧲 [P-24 · 2026-12-15 사장님 승인 「24 21 40」] 전적 목록 필터 칩 — 결과(승·패) / 라인 / 챔피언을 눌러 골라 보고,
+   고른 조건의 판수·승률·평균 KDA 를 한 줄로 보여 준다. 목록만 거르고 matchCard 는 그대로 · 새 저장 없음.
+   소표본(10판 미만)은 흐리게. 칩 상태는 주소 #p/닉/탭?r=승&p=정글&c=리신 에 실려 공유된다. */
+let _pmFlt={r:"",p:"",c:""}, _pmCAll=false, _pmFltPending=null;
+const PM_FLT_MIN=10, PM_CHAMP_CHIPS=8;
+function pmFltOn(){ return !!(_pmFlt.r||_pmFlt.p||_pmFlt.c); }
+function pmFltReset(){ _pmFlt={r:"",p:"",c:""}; _pmCAll=false; }
+function pmFiltered(){
+  if(!pmFltOn()) return _pmList;
+  return _pmList.filter(r=>{
+    if(_pmFlt.r==="승"&&r["결과"]!=="승리") return false;
+    if(_pmFlt.r==="패"&&r["결과"]!=="패배") return false;
+    if(_pmFlt.p&&laneOfPos(r["포지션"])!==_pmFlt.p) return false;
+    if(_pmFlt.c&&(r["챔피언"]||"")!==_pmFlt.c) return false;
+    return true;
+  });
+}
+function pmFltQuery(){   // 주소에 실을 필터 — 없으면 ""
+  const q=[]; if(_pmFlt.r)q.push("r="+encodeURIComponent(_pmFlt.r)); if(_pmFlt.p)q.push("p="+encodeURIComponent(_pmFlt.p)); if(_pmFlt.c)q.push("c="+encodeURIComponent(_pmFlt.c));
+  return q.join("&");
+}
+function pmFltParse(q){   // "r=승&p=정글&c=리신" → {r,p,c} (잘못된 값은 버린다)
+  const o={r:"",p:"",c:""}; if(!q) return o;
+  try{ const u=new URLSearchParams(q);
+    const r=u.get("r"); if(r==="승"||r==="패") o.r=r;
+    const p=u.get("p"); if(POS_LIST.includes(p)) o.p=p;
+    const c=u.get("c"); if(c&&c.length<=40) o.c=c;
+  }catch(e){}
+  return o;
+}
+function pmSummaryHtml(rows){
+  const dec=rows.filter(r=>r["결과"]==="승리"||r["결과"]==="패배"), w=dec.filter(r=>r["결과"]==="승리").length;
+  let k=0,d=0,a=0,n=0; for(const r of rows){ const o=parseKDA(r["KDA"]); if(o){ k+=o.k; d+=o.d; a+=o.a; n++; } }
+  const kda=n?(d===0?(k+a):(k+a)/d):null;
+  const lbl=[_pmFlt.p,_pmFlt.c,_pmFlt.r==="승"?"승리만":_pmFlt.r==="패"?"패배만":""].filter(Boolean).join(" · ")||"전체";
+  const small=dec.length<PM_FLT_MIN;
+  return `<div class="pmsum${small?' small':''}"><b>${esc(lbl)}</b> ${rows.length}판${dec.length?` · 승률 ${pct(w,dec.length)}% <span class="muted">(${w}승 ${dec.length-w}패)</span>`:""}${kda!=null?` · 평균 KDA ${kda.toFixed(1)}`:""}${small&&dec.length?` <span class="muted">· 표본이 적어요(${PM_FLT_MIN}판 미만)</span>`:""}</div>`;
+}
+function pmChipsHtml(){
+  const chip=(kind,val,label)=>{ const on=_pmFlt[kind]===val; return `<button class="pmchip${on?' on':''}" aria-pressed="${on}" onclick="pmSet('${kind}','${escAttr(val)}')">${label}</button>`; };
+  const resRow=`<div class="pmrow"><span class="pmlb">결과</span>${chip("r","승","승")}${chip("r","패","패")}</div>`;
+  const posN={}; for(const r of _pmList){ const l=laneOfPos(r["포지션"]); if(l) posN[l]=(posN[l]||0)+1; }
+  const posRow=Object.keys(posN).length>1?`<div class="pmrow"><span class="pmlb">라인</span>${POS_LIST.filter(l=>posN[l]).map(l=>chip("p",l,`${posIcon?posIcon(l,14):""}${l}`)).join("")}</div>`:"";
+  const cn=new Map(); for(const r of _pmList){ const c=r["챔피언"]; if(c) cn.set(c,(cn.get(c)||0)+1); }
+  let champs=[...cn.entries()].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).map(x=>x[0]);
+  if(_pmFlt.c&&!champs.slice(0,PM_CHAMP_CHIPS).includes(_pmFlt.c)&&champs.includes(_pmFlt.c)&&!_pmCAll) champs=[_pmFlt.c,...champs.filter(c=>c!==_pmFlt.c)];   // 주소로 열린 챔피언이 8개 밖이어도 칩이 보이게
+  const shown=_pmCAll?champs:champs.slice(0,PM_CHAMP_CHIPS);
+  const champRow=champs.length>1?`<div class="pmrow"><span class="pmlb">챔피언</span>${shown.map(c=>chip("c",c,`${esc(c)} <span class="muted">${cn.get(c)}</span>`)).join("")}${champs.length>PM_CHAMP_CHIPS?`<button class="pmchip more" onclick="pmCMore()">${_pmCAll?"접기 ▲":`＋더보기 ${champs.length-PM_CHAMP_CHIPS}`}</button>`:""}</div>`:"";
+  const clr=pmFltOn()?`<button class="pmchip clr" onclick="pmClear()">✕ 모두 해제</button>`:"";
+  if(!resRow&&!posRow&&!champRow) return "";
+  return `<div class="pmchips">${resRow}${posRow}${champRow}${clr?`<div class="pmrow">${clr}</div>`:""}</div>`;
+}
+function pmBoxHtml(){
+  const rows=pmFiltered();
+  const empty=pmFltOn()&&!rows.length?`<div class="muted" style="padding:14px 4px;text-align:center">이 조건의 판이 없어요 — 칩을 해제해 보세요.</div>`:"";
+  return pmChipsHtml()+(pmFltOn()?pmSummaryHtml(rows):"")+empty+`<div id="pmList">${pmListHtml()}</div>`;
+}
+function pmRedraw(){
+  const box=document.getElementById("pmBox"); if(box) box.innerHTML=pmBoxHtml();
+  if(CUR_PLAYER){ const q=pmFltQuery(); _routeHashSet("p",CUR_PLAYER,profHashTab(),q); }
+  const h=document.getElementById("pmH2"); if(h) h.textContent=`전적 (${pmFltOn()?pmFiltered().length+" / ":""}${_pmList.length})`;
+}
+function pmSet(kind,val){ _pmFlt[kind]=(_pmFlt[kind]===val)?"":val; _pmLimit=PM_STEP; pmRedraw(); }
+function pmClear(){ pmFltReset(); _pmLimit=PM_STEP; pmRedraw(); }
+function pmCMore(){ _pmCAll=!_pmCAll; pmRedraw(); }
+// 🧲 챔피언 탭의 모스트 챔피언을 누르면 전적 탭이 그 챔피언으로 걸린 채 열린다
+function pmGoChamp(c){ pmFltReset(); _pmFlt.c=c; _pmLimit=PM_STEP; if(profPhone()) setProfTab("log"); pmRedraw(); const el=document.getElementById("pmBox"); if(el&&!profPhone()){ const hd=document.querySelector("header"), hh=hd?hd.offsetHeight:0; window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-hh-12,behavior:"smooth"}); } }
 /* 📱 [P-23 · 2026-10-17 사장님 승인] 폰(≤820px) 프로필 탭 — [요약][전적][챔피언][분석][한마디].
    카드는 전부 그대로 그리고(칸 하나도 안 뺀다) 폰에서만 data-pt 가 맞는 탭의 것만 보이게 한다. PC 는 예전 2단 그대로.
    첫 탭은 아래 한 줄로 바꾼다(주소 #p/닉 에 탭이 없으면 이 탭으로 열린다). 주소 #p/닉/탭 = 그 탭으로 연다. */
@@ -15559,7 +15812,7 @@ function renderPlayer(name){
     const ck=c.kg?{k:c.k/c.kg,d:c.d/c.kg,a:c.a/c.kg}:null;
     const crat=ck?(ck.d===0?(ck.k+ck.a):(ck.k+ck.a)/ck.d):null;
     const kdaLine=ck?` · <span style="color:${kdaColor(crat)}">${crat.toFixed(2)}</span> <span style="opacity:.6">${ck.k.toFixed(1)}/${ck.d.toFixed(1)}/${ck.a.toFixed(1)}</span>`:'';
-    return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+    return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;cursor:pointer" onclick="pmGoChamp('${escAttr(c.champ)}')" title="${escAttr(c.champ)} 전적만 보기">
       ${champImg(c.champ)}
       <div style="flex:1"><b>${esc(c.champ)}</b><div class="muted" style="font-size:var(--fs-sm)">${c.g}게임${kdaLine}</div></div>
       <div style="text-align:right;color:${cwr>=50?'var(--win)':'var(--lose)'}"><b>${cwr}%</b></div>
@@ -15743,9 +15996,11 @@ function renderPlayer(name){
   })();
 
   // 🧾 [A-30] 전적 카드는 20판씩만 그린다(통산 593판 프로필이 카드 593·img 1만 개를 한 번에 그려 폰이 멎었다) — 내전기록 탭 moreLog 와 같은 더보기 방식
-  if(_pmName!==name){_pmName=name;_pmLimit=PM_STEP;}
+  if(_pmName!==name){_pmName=name;_pmLimit=PM_STEP;pmFltReset();}
   _pmList=list;_pmFor=name;
-  const matchHtml=`<div id="pmList">${pmListHtml()}</div>`;
+  if(_pmFltPending){ _pmFlt=_pmFltPending; _pmFltPending=null; _pmLimit=PM_STEP; }   // 🧲 [P-24] 주소 ?r=&p=&c= 로 열림
+  if(_pmFlt.c&&!list.some(r=>(r["챔피언"]||"")===_pmFlt.c)) _pmFlt.c="";   // 이 사람이 안 쓴 챔피언이면 버린다
+  const matchHtml=`<div id="pmBox">${pmBoxHtml()}</div>`;
 
   // 🏅 커리어(대회 우승) — CAREER 탭에서 이 선수 기록 추출 (현재 보유 타이틀은 강조)
   const myCareers = careersOfPlayer(name);
@@ -15880,6 +16135,7 @@ function renderPlayer(name){
         <div class="spb sp-grw">${growthCardHtml(name)}</div>
         <div class="spb sp-gp">${gptiCardHtml(name,true)}</div>
       </div></div>`;
+  const _synHtml=(()=>{ try{ return synCardHtml(name); }catch(e){ return ''; } })();   // 🤝 [P-21]
   const ptRoot=_ph?` pt-on`:'';
   view().innerHTML=`
     <div class="backrow sharerow"><button class="backbtn" onclick="goBack()">← 뒤로</button><span class="bract">${gachaBtnHtml(name)}${shareBtn('p',name)}</span></div>
@@ -15913,9 +16169,11 @@ function renderPlayer(name){
         <div class="pt" data-pt="champ"><div class="card"><h2>모스트 챔피언 <span class="muted" style="font-size:var(--fs-sm);font-weight:400">${champAll.length}종</span></h2>${mostHtml}${
           champAll.length>6?`<div style="text-align:center;margin-top:10px"><button class="ghost" style="background:var(--bg2);color:var(--sub);border:1px solid var(--line);padding:7px 16px;border-radius:8px;cursor:pointer" onclick="toggleMost()">${MOST_EXPANDED?'접기 ▲':`전체 보기 (${champAll.length}종) ▼`}</button></div>`:''}</div></div>
         ${ptw('champ',pickCardHtml(name))}
+        ${ptw('champ',(()=>{ try{ return aramDexCardHtml(name); }catch(e){ return ''; } })())}
         ${ptw('sum',nickHistHtml(name))}
         ${ptw('ana',tierHistHtml)}
         ${ptw('ana',subPanelTrend)}
+        ${ptw('ana',_synHtml)}
         <div class="pt" data-pt="champ"><div class="card" style="margin-top:14px"><h2>포지션</h2>${posDeclLabel(name)?'<div class="muted" style="font-size:var(--fs-sm);margin:2px 0 6px">📌 선언 포지션(디스코드 역할): <b style="color:#8fd0ff">'+esc(posDeclLabel(name))+'</b></div>':''}${posStyleHtml(parts,posAgg,posTotal,(()=>{const c=[...posAgg.entries()].filter(([p])=>p&&p!=="?"&&p!=="선택안함").sort((a,b)=>b[1]-a[1])[0];return c?c[0]:POS_LIST[0];})())}
           <div class="muted" style="font-size:var(--fs-sm);margin:14px 0 6px;font-weight:800">실제 플레이 분포</div>${posHtml}${isDeparted(name)?'':posLinesHtml(name)}</div></div>
         <div class="pt" data-pt="cmt"><div class="card" style="margin-top:14px">
@@ -15938,7 +16196,7 @@ function renderPlayer(name){
       <div>
         ${ptw('ana',bpHtml)}
         <div class="pt" data-pt="log"><div class="card"${bpHtml?' style="margin-top:14px"':''}>
-          <h2>전적 (${list.length})</h2>
+          <h2 id="pmH2">전적 (${pmFltOn()?pmFiltered().length+" / ":""}${list.length})</h2>
           ${matchHtml}
         </div></div>
       </div>
@@ -17270,7 +17528,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612141730";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612150511";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
