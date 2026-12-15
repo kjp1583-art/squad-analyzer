@@ -101,7 +101,7 @@ const DIFF := [
 	{"nm": "공허", "hp": 2.1, "sp": 1.18, "gold": 0.85, "lives": 3, "col": Color("#8f7dff")},
 ]
 const BOSS_LEAK := 8
-const START_GOLD := 150
+const START_GOLD := 250          # 2026-12-15 사장님 「스타트 금액 100원 추가」 150 → 250
 const ROSTER_N := 9            # 등급마다 한 판에 나오는 사람 수(2026-12-14 사장님 「타워 종류 1.5배」 · 1上·0티어는 실제 인원이 더 적어 전원)
 const MERGE_SAME_POS := 0.75    # 같은 사람 합성 결과가 재료와 같은 포지션으로 나올 확률(나머지는 아무 포지션)
 const BUBBLE_CD := 8.0
@@ -522,7 +522,7 @@ var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-15d"
+const LOG_VER := "2026-12-15e"
 var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
