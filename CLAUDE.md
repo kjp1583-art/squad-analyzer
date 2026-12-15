@@ -198,6 +198,18 @@
   타워디펜스는 예전부터 남던 판 기록(`td_logs.jsonl`)을 '끝낸 판'으로 같이 보여 준다.
 - **미니게임을 새로 추가하면 세 곳을 같이**: 봇 `USE_GAMES` · `usage.js` `KEYS` · 그 게임 페이지의 태그. 시험: 봇 `tests/use_test.py`(`--dump` 로 웹 표본 갱신) · 웹 `tests/web_usage_test.js`(미니게임 탭 `MG_CATALOG` 키가 전부 기록 대상인지도 본다).
 
+## 🌐 타워디펜스 온라인 생존 대결 · 125명 대사 · 타이틀 보이스 (2026-12-16)
+> 사장님: "타워디펜스를 온라인모드로 하면 누가 오래살아남냐로 대결하는걸로 추가못하나?" / "배속설정권한이 있는 유저가 1명이라도 있으면 시작전에 배속선택 가능" / "대사도 한개말고 여러대사" / "3명의 tts로 … 3개중1개 랜덤재생"
+- **방 중계는 봇 API 그대로**(`GET /td/rooms` · `POST /td/room/create|join|speed|start|sync` — 봇 `CLAUDE.md` 🏰 절). 화면은 `towerdef_godot/keyart.js` 로비가 만들고/참가한다.
+- 방 API 에 **난이도 칸이 없다** → 방장 uid 끝에 난이도를 실어 보낸다(`<uid>-d<0~6>`). 참가자는 `host.uid` 에서 읽어 같은 난이도로 시작한다. uid 는 방 안에서만 쓰는 표식(저장 안 됨).
+- 시작하면 keyart.js 가 `window.td_room {room_id, uid, seed, speed, diff, auto}` + `window.td_room_go=1` → `main.gd _net_read/_net_poll` 이 `_start()` 한다. **지도까지 같은 시드로 다시 만든다**(`_build_path(map_seed)` — 미러·바위·숲이 시드에서 나온다).
+- 진행 중 `main.gd _net_push` → `window.td_room_stat` → keyart.js 가 3초마다 `/td/room/sync`. 화면 왼쪽 위 패널(`#tdnetp`)에 상대 목숨·웨이브·처치, 끝나면 우승 창(`#tdnetw`).
+- **배속은 방이 정한다**(1·1.5·2·3). `main.gd` 는 실수 배속을 `net_spd` + `spd_acc` 로 1/60초 단위로 쌓아 맞춘다 — `speed_x`(정수 1~3)는 혼자 하기 전용 그대로 둔다. 온라인에선 속도 버튼·난이도 버튼이 잠긴다.
+- 대사: `godot/towerdef/data/dialogues.json`(키 = 이름 공백 제거 소문자 · 태그 소환/스킬/처치·MVP/웃음/잡담/위기·패배 · `c` = 한 줄 컨셉). `_load_dialogues`·`_say_member` — 한 타워가 다시 말하기까지 `DLG_CD`(20초).
+- 타이틀 보이스 3종: `towerdef_godot/audio/towerdef_title_{ari,hee,gyeoul}.mp3` (웹 전용 — PCK 밖). keyart.js 가 랜덤 1개 재생, 자동재생이 막히면 첫 클릭·터치에 1회. 🔊/↻ 버튼은 카드 안 `#kavoice`.
+- 점검용(화면에는 안 씀): `window.td_dlg_count`(대사 인원) · `window.td_voice_info()` · `window.td_net_info()`.
+- 웹을 다시 내보내면 `index.html` 끝의 `<script src="keyart.js?v=…">` 한 줄을 다시 넣는다(내보내기가 지운다).
+
 ## 배포
 - 두 저장소 모두 `claude/project-cloud-migration-0qtorl` 에서 작업 → main 으로 fast-forward
 - 웹을 고쳤으면 `index.html` 의 `BUILD_ID` 를 올린다(안 올리면 캐시 때문에 안 바뀐 것처럼 보인다)
