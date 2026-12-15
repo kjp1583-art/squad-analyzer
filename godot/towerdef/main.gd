@@ -651,6 +651,8 @@ var quiet := false
 # 소리
 var audio_ok := true
 var bgm_player: AudioStreamPlayer
+var bgm_bgb: AudioStreamPlayer   # 2026-12-15 사장님 「배고배고 출현시 bgm 이걸로」 — 배고배고 보스가 살아 있는 동안만
+const BGB_DB := -5.0             # 원곡이 기본 배경음보다 5dB 크다 — 같은 크기로 들리게
 var bgm_started := false
 var muted := false
 # 2026-12-14 사장님 「볼륨이 온오프만 되고 조절이 안 된다」 — 스피커를 누르면 음량 창(배경음악·효과음 따로)
@@ -1139,6 +1141,12 @@ func _setup_audio() -> void:
 	bgm_player.stream = b
 	bgm_player.volume_db = BGM_DB
 	add_child(bgm_player)
+	bgm_bgb = AudioStreamPlayer.new()
+	var bb: AudioStream = load("res://assets/audio/bgm_bgb.mp3")
+	if bb is AudioStreamMP3:
+		(bb as AudioStreamMP3).loop = true
+	bgm_bgb.stream = bb
+	add_child(bgm_bgb)
 	# 2026-12-14 효과음 교체 — Kenney CC0 재료를 겹쳐 만든 한 방 소리(tooling/towerdef_sfx.py · assets/audio/CREDITS.txt)
 	for k in ["click", "summon", "merge", "hit", "hit2", "hit3", "kill", "upgrade", "boss", "win", "lose", "wave", "leak"]:
 		sfx_streams[k] = load("res://assets/audio/sfx_%s.wav" % k)
@@ -1159,13 +1167,42 @@ func _apply_vol() -> void:
 	if bgm_player == null:
 		return
 	bgm_player.volume_db = BGM_DB + linear_to_db(maxf(vol_bgm, 0.001))
+	if bgm_bgb != null:
+		bgm_bgb.volume_db = BGM_DB + BGB_DB + linear_to_db(maxf(vol_bgm, 0.001))
 	for p in sfx_players:
 		p.volume_db = SFX_DB + linear_to_db(maxf(vol_sfx, 0.001))
+	_music_sync()
+
+
+# 배고배고 보스(boss_bgb2)가 살아 있으면 그 곡, 아니면 기본 배경음 — 기본 곡은 멈춘 자리에서 이어 튼다
+func _bgb_on() -> bool:
+	if state != "play" or boss_id < 0 or bgm_bgb == null or bgm_bgb.stream == null:
+		return false
+	var b = _enemy(boss_id)
+	if b == null:
+		return false
+	return String(BOSSES.get(int(b.get("w", 0)), {}).get("img", "")) == "boss_bgb2"
+
+
+func _music_sync() -> void:
+	if bgm_player == null:
+		return
 	var want_bgm: bool = audio_ok and bgm_started and not muted and vol_bgm > 0.01
-	if want_bgm and not bgm_player.playing:
+	var bgb := want_bgm and _bgb_on()
+	if bgm_bgb != null:
+		if bgb and not bgm_bgb.playing:
+			bgm_bgb.play()
+		elif not bgb and bgm_bgb.playing:
+			bgm_bgb.stop()
+	# 멈춰 둔(paused) 동안은 playing 이 false 라서 둘 다 본다 — 아니면 매 프레임 처음부터 다시 튼다
+	var on: bool = bgm_player.playing or bgm_player.stream_paused
+	if want_bgm and not on:
 		bgm_player.play()
-	elif not want_bgm and bgm_player.playing:
+	elif not want_bgm and on:
+		bgm_player.stream_paused = false
 		bgm_player.stop()
+	if want_bgm and bgm_player.stream_paused != bgb:
+		bgm_player.stream_paused = bgb
 
 
 func _vol_bar(k: int) -> Rect2:
@@ -3303,6 +3340,7 @@ func _release(p: Vector2) -> void:
 # ── 진행 ──
 func _process(delta: float) -> void:
 	spd_ok_t -= delta
+	_music_sync()
 	if spd_ok_t <= 0.0:
 		spd_ok_t = 1.0
 		spd_ok_c = _spd_ok()
