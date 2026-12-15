@@ -148,7 +148,7 @@
     '#ka .net .hint{color:#b9a98c;font-size:12px;line-height:1.5}',
     '#ka .net .code{font:900 26px/1 system-ui,sans-serif;letter-spacing:4px;color:#8fe0ff}',
     /* 게임 위 생존 현황 패널 · 우승 창 */
-    '#tdnetp{position:fixed;left:8px;top:8px;z-index:56;pointer-events:none;background:rgba(8,14,18,.84);border:1px solid rgba(143,224,255,.35);border-radius:12px;padding:8px 10px;color:#eaf7ff;font:700 12px/1.5 system-ui,sans-serif;max-width:52vw}',
+    '#tdnetp{position:fixed;left:8px;top:8px;z-index:56;pointer-events:none;background:rgba(8,14,18,.8);border:1px solid rgba(143,224,255,.35);border-radius:12px;padding:7px 9px;color:#eaf7ff;font:700 12px/1.45 system-ui,sans-serif;max-width:48vw}',
     '#tdnetp .hd{color:#8fe0ff;font-size:12px;margin-bottom:3px}',
     '#tdnetp .rw{display:flex;gap:6px;align-items:center;white-space:nowrap}',
     '#tdnetp .rw .nm{max-width:90px;overflow:hidden;text-overflow:ellipsis}',
@@ -484,7 +484,7 @@
     if (!c) return;
     var r = c.getBoundingClientRect();
     if (!r.height) return;
-    p.style.top = Math.max(4, Math.round(r.top + r.height * (124 / 1280) + 4)) + 'px';
+    p.style.top = Math.max(4, Math.round(r.top + r.height * (190 / 1280) + 4)) + 'px';   // 첫 판 안내 띠(② 합성) 아래
     p.style.left = Math.max(4, Math.round(r.left + 6)) + 'px';
   }
   window.addEventListener('resize', placePanel);
