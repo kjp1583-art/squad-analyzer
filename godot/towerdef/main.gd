@@ -3318,6 +3318,17 @@ func _process(delta: float) -> void:
 				drag_from = src
 				dragging = true
 				drag_pos = Vector2(330, 500)
+		elif shot_demo == "pick":   # 타워 선택권 보유중 표시 확인
+			autoplay = false
+			pick_stage = 3
+			var pool: Array = (roster[pick_stage - 1] as Array).duplicate()
+			pick_opts = pool.slice(0, 3)
+			var e := _empty_cells()
+			for k in range(mini(3, e.size())):
+				cells[e[k]] = _new_tower(3 if k < 2 else 1, int(pick_opts[0]))
+			if e.size() > 3:
+				cells[e[3]] = _new_tower(5, int(pick_opts[2]))
+			state = "pick"
 		elif shot_demo == "won":   # 결과 화면 버튼 확인(클리어 · 다음 난이도 열림)
 			autoplay = false
 			won = true
@@ -4945,6 +4956,7 @@ func _draw_boss_banner() -> void:
 # ── 그리기 ──
 func _draw() -> void:
 	var vs := get_viewport_rect().size
+	_calc_merge_marks()
 	# 바탕·지도·칸 바닥은 map_layer 가 한 번 그려 둔 것(_draw_map_layer) — 여기선 움직이는 것만
 	draw_set_transform(view_o() - Vector2(cam_x, cam_y) * cam_s, 0.0, Vector2(cam_s, cam_s))
 	_draw_map_live()
@@ -5361,6 +5373,13 @@ func _draw_cells() -> void:
 			draw_arc(r.get_center(), san, 0, TAU, 64, Color(1, 1, 1, 0.30), 3.0)
 			_rrect(r.grow(3), Color(0, 0, 0, 0), 12, Color(1, 1, 1, 0.85), 3)
 		# 2026-12-14 사장님 「고티어 타워 반짝이는 효과 제거」 — 조합 재료 타워의 깜빡이는 금테·별은 없앴다(알림은 [조합] 버튼만)
+	# 조합 가능 마크는 모든 타일을 그린 뒤 한 번 더 — 옆 타일·이름표에 가리지 않게
+	for i in mg_marks:
+		if dragging and i == drag_from:
+			continue
+		var mr := cell_rect(i)
+		if vis.intersects(mr):
+			_merge_mark(mr, 1.0)
 
 # 고지대 표시 — 빈 칸엔 산 그림 + 글자, 타워 위엔 왼쪽 아래 작은 산 배지
 func _draw_hill_mark(r: Rect2, empty: bool) -> void:
@@ -5595,6 +5614,37 @@ func _role_badge(rk: String, c: Vector2, a: float) -> void:
 	draw_circle(c, 11.0, Color(rc, 0.95 * a))
 	draw_arc(c, 11.0, 0, TAU, 20, Color(0, 0, 0, 0.45 * a), 1.5)
 	_text(Vector2(c.x - 11.0, c.y + 6.0), String(ROLE[rk].ic), TILE_FS, Color(INK, a), 22.0)
+
+
+# 2026-12-15 사장님 「인게임 타워 머리 위에도 조합 가능 마크 작게」 — 같은 사람·같은 단계 짝이 보드에 있는 타워.
+# 조커·히든·잠긴 타워(lk)·최고 단계는 빼고, 반짝임 없이 고정 표시. 매 프레임 이름+단계로 묶어 O(칸 수).
+var mg_marks: Dictionary = {}
+func _calc_merge_marks() -> void:
+	mg_marks = {}
+	if state != "play":
+		return
+	var grp := {}
+	for i in range(cells.size()):
+		var c = cells[i]
+		if c == null or c.get("jk", false) or c.get("lk", false) or is_hidden(c) or int(c.s) >= ST_MAX:
+			continue
+		var k := "%d|%d" % [int(c.m), int(c.s)]
+		if not grp.has(k):
+			grp[k] = []
+		grp[k].append(i)
+	for k in grp:
+		if grp[k].size() >= 2:
+			for i in grp[k]:
+				mg_marks[i] = true
+
+
+func _merge_mark(r: Rect2, a: float) -> void:
+	# 타일 오른쪽 위 모서리에 걸친 작은 초록 원 + 위 화살표(가운데는 이름표 자리)
+	var c := Vector2(r.end.x - 4.0, r.position.y + 4.0)
+	draw_circle(c, 9.5, Color(0, 0, 0, 0.55 * a))
+	draw_circle(c, 8.0, Color(GOOD.darkened(0.15), a))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -5.0), c + Vector2(4.6, 1.2), c + Vector2(-4.6, 1.2)]), Color(1, 1, 1, a))
+	draw_rect(Rect2(c.x - 1.6, c.y + 0.5, 3.2, 3.8), Color(1, 1, 1, a))
 
 
 # 글자 없는 표시 — 성장형(주황 불꽃 점, 처치할수록 채워짐) · 버프 타일(색 점)
@@ -6513,6 +6563,28 @@ func _draw_pick() -> void:
 		var a: Dictionary = AB[members[pick_opts[i]].ab]
 		var sub: String = String(a.ds[0])
 		_text(Vector2(r.position.x + 6, r.position.y + 286), sub, _fit(sub, r.size.x - 12, 19), Color(1, 1, 1, 0.8), r.size.x - 12)
+		# 2026-12-15 사장님 「선택권 3장 중 내가 보유 중인 타워는 보유중 마크」 — 보드에 같은 사람이 몇 명 있는지(같은 단계면 바로 합칠 수 있다고)
+		var own := _owned_of(int(pick_opts[i]))
+		if own[0] > 0:
+			var pw := 132.0
+			var pr2 := Rect2(r.get_center().x - pw * 0.5, r.position.y - 16.0, pw, 32.0)
+			_rrect(pr2, Color(GOOD.darkened(0.35), 0.98), 16, Color(1, 1, 1, 0.9), 2)
+			_text(Vector2(pr2.position.x, pr2.position.y + 23.0), "보유중 ×%d" % own[0], 20, Color.WHITE, pw, true)
+			if own[1] > 0:
+				_text(Vector2(r.position.x, r.end.y + 30.0), "같은 단계 %d명 · 바로 합성" % own[1], 18, GOOD.lightened(0.3), r.size.x, true)
+
+
+# 보드 위 같은 클랜원(조커·히든 제외) 수와 그중 선택권 단계와 같은 수
+func _owned_of(mi: int) -> Array:
+	var n := 0
+	var same := 0
+	for c in cells:
+		if c == null or c.get("jk", false) or is_hidden(c) or int(c.m) != mi:
+			continue
+		n += 1
+		if int(c.s) == pick_stage:
+			same += 1
+	return [n, same]
 
 func _draw_title() -> void:
 	_dim(0.94)
