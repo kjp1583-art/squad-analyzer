@@ -180,50 +180,50 @@ const STAGE_COL := [Color("#a3adb8"), Color("#62cc4f"), Color("#22c7b8"), Color(
 const AB := {
 	# 원딜
 	"rapid": {"pos": "ad", "nm": "연사", "k": "single", "cd": 0.5, "dmg": 9.0, "rng": 260.0, "ds": ["빠른 단일 공격"]},
-	"pierce": {"pos": "ad", "nm": "관통", "k": "pierce", "cd": 1.0, "dmg": 15.0, "rng": 280.0, "n": 2, "ds": ["뒤의 적 2명까지 관통"]},
+	"pierce": {"pos": "ad", "nm": "관통", "k": "pierce", "cd": 1.0, "dmg": 15.0, "rng": 280.0, "n": 2, "ds": ["뒤 2명 관통"]},
 	"snipe": {"pos": "ad", "nm": "저격", "k": "single", "cd": 2.2, "dmg": 38.0, "rng": 430.0, "crit": 0.25, "critx": 3.0, "ds": ["긴 사거리", "치명타 25% ×3"]},
 	# 미드
 	"blast": {"pos": "mid", "nm": "폭발", "k": "aoe", "cd": 1.6, "dmg": 15.0, "rng": 270.0, "aoe": 75.0, "ds": ["범위 75 폭발"]},
-	"chain": {"pos": "mid", "nm": "연쇄", "k": "chain", "cd": 1.4, "dmg": 15.0, "rng": 260.0, "n": 4, "ds": ["4명에게 튕김"]},
-	"burn": {"pos": "mid", "nm": "장판", "k": "zone", "cd": 2.4, "dmg": 9.0, "rng": 260.0, "aoe": 70.0, "dur": 3.0, "ds": ["불 장판 3초", "지나가는 적 지속 피해"]},
+	"chain": {"pos": "mid", "nm": "연쇄", "k": "chain", "cd": 1.4, "dmg": 15.0, "rng": 260.0, "n": 4, "ds": ["4명 튕김"]},
+	"burn": {"pos": "mid", "nm": "장판", "k": "zone", "cd": 2.4, "dmg": 9.0, "rng": 260.0, "aoe": 70.0, "dur": 3.0, "ds": ["불 장판 3초", "지속 피해"]},
 	# 정글
 	"execute": {"pos": "jg", "nm": "처형", "k": "single", "cd": 1.2, "dmg": 18.0, "rng": 240.0, "exe": 0.15, "ds": ["체력 15% 아래 즉사(보스 제외)"]},
-	"bleed": {"pos": "jg", "nm": "출혈", "k": "single", "cd": 1.0, "dmg": 10.5, "rng": 240.0, "bleed": 1.5, "ds": ["출혈 3초(피해 ×1.5)", "중첩마다 따로 3초 뒤 사라짐"]},
-	"smash": {"pos": "jg", "nm": "강타", "k": "single", "cd": 1.3, "dmg": 20.0, "rng": 240.0, "every": 3, "stun": 0.8, "ds": ["3번째 공격마다 기절 0.8초"]},
+	"bleed": {"pos": "jg", "nm": "출혈", "k": "single", "cd": 1.0, "dmg": 10.5, "rng": 240.0, "bleed": 1.5, "ds": ["출혈 3초 · 피해 ×1.5", "중첩별 3초"]},
+	"smash": {"pos": "jg", "nm": "강타", "k": "single", "cd": 1.3, "dmg": 20.0, "rng": 240.0, "every": 3, "stun": 0.8, "ds": ["3타마다 기절 0.8초"]},
 	# 탑
-	"knock": {"pos": "top", "nm": "밀치기", "k": "single", "cd": 1.8, "dmg": 9.0, "rng": 220.0, "knock": 40.0, "ds": ["뒤로 밀침"]},
+	"knock": {"pos": "top", "nm": "밀치기", "k": "single", "cd": 1.8, "dmg": 9.0, "rng": 220.0, "knock": 40.0, "ds": ["넉백"]},
 	"stun": {"pos": "top", "nm": "기절", "k": "single", "cd": 1.5, "dmg": 11.0, "rng": 220.0, "stunp": 0.3, "stun": 0.7, "ds": ["30% 확률 기절 0.7초"]},
-	"quake": {"pos": "top", "nm": "진동", "k": "around", "cd": 2.0, "dmg": 12.0, "rng": 170.0, "ds": ["사거리 안 모든 적 피해"]},
+	"quake": {"pos": "top", "nm": "진동", "k": "around", "cd": 2.0, "dmg": 12.0, "rng": 170.0, "ds": ["사거리 내 전체 피해"]},
 	# 서폿 — 둔화 · 방깎 · 공버프 세 갈래가 요충지 전략의 축
-	"slow": {"pos": "sup", "nm": "빙결", "k": "single", "cd": 1.2, "dmg": 6.0, "rng": 260.0, "slow": 2.4, "slowm": 0.52, "frost": true, "ds": ["맞은 적 이동속도 48% 둔화 2.4초", "보스에게도 동일 둔화율"]},
+	"slow": {"pos": "sup", "nm": "빙결", "k": "single", "cd": 1.2, "dmg": 6.0, "rng": 260.0, "slow": 2.4, "slowm": 0.52, "frost": true, "ds": ["이속 -48% · 2.4초", "보스 동일"]},
 	# 2026-12-14 사장님 「3下 서폿 헤롱좌 버프가 너무 강력하다 — 하향」 28%/10% → 15%/5%
 	"cheer": {"pos": "sup", "nm": "응원", "k": "single", "cd": 1.2, "dmg": 6.0, "rng": 260.0, "buff": 0.15, "haste": 0.05, "ds": ["주변(대각선 포함) 타워 피해 +15%", "공속 +5%"]},
 	# 2026-12-14 사장님 「3上 정도 유저에게 중간급 버프」 — 3上(단계 보정 ×1.5)에서 피해 +45% · 공속 +18%.
 	# 헤롱좌(3下 +15%/+5%)와 맛동산장인 유미(2中 +70%/+30%) 사이. 주인은 AB_PICK 에서 정한다.
 	"rally": {"pos": "sup", "nm": "옴팡 응원", "k": "single", "cd": 1.3, "dmg": 7.0, "rng": 260.0, "buff": 0.30, "haste": 0.12, "ds": ["주변(대각선 포함) 타워 피해 +45%", "공속 +18%"]},
-	"melt": {"pos": "sup", "nm": "용해", "k": "single", "cd": 1.3, "dmg": 7.0, "rng": 270.0, "shred": 0.30, "shdur": 4.0, "ds": ["맞은 적 방어력 -30% 4초", "중첩·갱신 · 아군 전체 화력 증폭"]},
+	"melt": {"pos": "sup", "nm": "용해", "k": "single", "cd": 1.3, "dmg": 7.0, "rng": 270.0, "shred": 0.30, "shdur": 4.0, "ds": ["방어력 -30% · 4초", "중첩·갱신 · 아군 화력 증폭"]},
 	"allow": {"pos": "sup", "nm": "용돈", "k": "single", "cd": 1.4, "dmg": 6.0, "rng": 260.0, "goldp": 0.1, "ds": ["공격마다 10% 금화 +1"]},
 	# ── 고유 능력 ──
-	"card": {"nm": "카드", "k": "single", "cd": 1.4, "dmg": 10.0, "rng": 270.0, "card": true, "ds": ["2번째마다 옐로카드(둔화)", "3번째 카드는 레드카드(기절 1.5초)"]},
+	"card": {"nm": "카드", "k": "single", "cd": 1.4, "dmg": 10.0, "rng": 270.0, "card": true, "ds": ["2타마다 옐로카드 · 둔화", "3번째 카드 레드 · 기절 1.5초"]},
 	"focus": {"nm": "집중", "k": "single", "cd": 2.0, "dmg": 45.0, "rng": 460.0, "crit": 0.35, "critx": 4.0, "ds": ["가장 긴 사거리", "치명타 35% ×4"]},
-	"doom": {"nm": "망했어", "k": "aoe", "cd": 1.8, "dmg": 15.0, "rng": 270.0, "aoe": 115.0, "shred": 0.22, "shdur": 4.0, "ds": ["범위 115 큰 폭발", "폭발한 적 방어력 -22% 4초"]},
-	"wall": {"nm": "묵직", "k": "single", "cd": 1.8, "dmg": 11.0, "rng": 220.0, "knock": 70.0, "stunp": 1.0, "stun": 0.3, "ds": ["크게 밀침 + 기절 0.3초"]},
-	"burger": {"nm": "햄버거", "k": "chain", "cd": 1.3, "dmg": 13.0, "rng": 260.0, "n": 6, "ds": ["6명에게 튕김"]},
-	"swap": {"nm": "포변", "k": "swap", "cd": 1.6, "dmg": 10.0, "rng": 230.0, "ds": ["10초마다 서폿↔탑 전환", "서폿: 둔화 · 탑: 밀치기"]},
-	"loner": {"nm": "서폿차이", "k": "single", "cd": 0.55, "dmg": 9.0, "rng": 270.0, "loner": 0.8, "ds": ["빠른 연사", "옆에 서폿 없으면 피해 +80%"]},
-	"roulette": {"nm": "롤체", "k": "roulette", "cd": 1.5, "dmg": 13.0, "rng": 260.0, "ds": ["맞힐 때마다 효과 랜덤", "둔화·기절·폭발·연쇄·금화"]},
+	"doom": {"nm": "망했어", "k": "aoe", "cd": 1.8, "dmg": 15.0, "rng": 270.0, "aoe": 115.0, "shred": 0.22, "shdur": 4.0, "ds": ["범위 115 큰 폭발", "방어력 -22% · 4초"]},
+	"wall": {"nm": "묵직", "k": "single", "cd": 1.8, "dmg": 11.0, "rng": 220.0, "knock": 70.0, "stunp": 1.0, "stun": 0.3, "ds": ["강한 넉백 · 기절 0.3초"]},
+	"burger": {"nm": "햄버거", "k": "chain", "cd": 1.3, "dmg": 13.0, "rng": 260.0, "n": 6, "ds": ["6명 튕김"]},
+	"swap": {"nm": "포변", "k": "swap", "cd": 1.6, "dmg": 10.0, "rng": 230.0, "ds": ["10초마다 서폿↔탑", "서폿 둔화 · 탑 넉백"]},
+	"loner": {"nm": "서폿차이", "k": "single", "cd": 0.55, "dmg": 9.0, "rng": 270.0, "loner": 0.8, "ds": ["빠른 연사", "옆 서폿 없음 → 피해 +80%"]},
+	"roulette": {"nm": "롤체", "k": "roulette", "cd": 1.5, "dmg": 13.0, "rng": 260.0, "ds": ["적중 효과 랜덤", "둔화·기절·폭발·연쇄·금화"]},
 	"salute": {"nm": "군기", "k": "burst", "cd": 2.4, "dmg": 9.0, "rng": 280.0, "n": 5, "ds": ["5연발 사격"]},
-	"charm": {"nm": "하이영", "k": "single", "cd": 1.5, "dmg": 9.0, "rng": 260.0, "charm": 1.2, "ds": ["맞은 적 1.2초 뒷걸음"]},
-	"hair": {"nm": "모근", "k": "single", "cd": 0.9, "dmg": 8.0, "rng": 240.0, "bleed": 3.0, "ds": ["강한 출혈 3초(피해 ×3)", "중첩마다 따로 3초 뒤 사라짐"]},
-	"dating": {"nm": "미연시", "k": "chain", "cd": 1.6, "dmg": 9.0, "rng": 260.0, "n": 3, "charm": 0.8, "ds": ["3명에게 튕김", "맞은 적 0.8초 뒷걸음"]},
-	"picky": {"nm": "편식", "k": "single", "cd": 1.6, "dmg": 30.0, "rng": 300.0, "pick": "hp", "ds": ["체력 가장 많은 적만 노림"]},
+	"charm": {"nm": "하이영", "k": "single", "cd": 1.5, "dmg": 9.0, "rng": 260.0, "charm": 1.2, "ds": ["매혹 · 1.2초 후퇴"]},
+	"hair": {"nm": "모근", "k": "single", "cd": 0.9, "dmg": 8.0, "rng": 240.0, "bleed": 3.0, "ds": ["강한 출혈 3초 · 피해 ×3", "중첩별 3초"]},
+	"dating": {"nm": "미연시", "k": "chain", "cd": 1.6, "dmg": 9.0, "rng": 260.0, "n": 3, "charm": 0.8, "ds": ["3명 튕김", "매혹 · 0.8초 후퇴"]},
+	"picky": {"nm": "편식", "k": "single", "cd": 1.6, "dmg": 30.0, "rng": 300.0, "pick": "hp", "ds": ["최대 체력 적 우선"]},
 	"rob": {"nm": "빈집털이", "k": "single", "cd": 1.1, "dmg": 14.0, "rng": 250.0, "goldp": 0.16, "gold": 2, "ds": ["공격마다 16% 금화 +2"]},
-	"steal": {"nm": "도벽", "k": "single", "cd": 1.2, "dmg": 15.0, "rng": 250.0, "killgold": 3, "exe": 0.1, "ds": ["이 타워가 잡으면 금화 ×3", "체력 10% 아래 즉사"]},
-	"huh": {"nm": "뭐지요", "k": "around", "cd": 2.2, "dmg": 10.0, "rng": 200.0, "stunp": 0.4, "stun": 1.0, "ds": ["사거리 안 모든 적 피해", "40% 기절 1초"]},
+	"steal": {"nm": "도벽", "k": "single", "cd": 1.2, "dmg": 15.0, "rng": 250.0, "killgold": 3, "exe": 0.1, "ds": ["처치 금화 ×3", "체력 10% 아래 즉사"]},
+	"huh": {"nm": "뭐지요", "k": "around", "cd": 2.2, "dmg": 10.0, "rng": 200.0, "stunp": 0.4, "stun": 1.0, "ds": ["사거리 내 전체 피해", "40% 기절 1초"]},
 	"dragon": {"nm": "용의 강림", "k": "zone", "cd": 2.0, "dmg": 12.0, "rng": 280.0, "aoe": 95.0, "dur": 3.5, "ds": ["큰 불 장판 3.5초"]},
 	"snack": {"nm": "맛동산", "k": "single", "cd": 1.4, "dmg": 7.0, "rng": 260.0, "buff": 0.35, "haste": 0.15, "ds": ["주변(대각선 포함) 타워 피해 +70%", "공속 +30%"]},
 	"jjip": {"nm": "집집집", "k": "burst", "cd": 1.6, "dmg": 10.0, "rng": 240.0, "n": 3, "exe": 0.15, "ds": ["3연타", "체력 15% 아래 즉사"]},
-	"belt": {"nm": "안전벨트", "k": "around", "cd": 5.0, "dmg": 20.0, "rng": 240.0, "stunp": 1.0, "stun": 1.2, "ds": ["5초마다 범위 전체 기절 1.2초"]},
+	"belt": {"nm": "안전벨트", "k": "around", "cd": 5.0, "dmg": 20.0, "rng": 240.0, "stunp": 1.0, "stun": 1.2, "ds": ["5초마다 범위 기절 1.2초"]},
 }
 # 특수 캐릭터(SPECIAL — 전용 그림·대사)는 아니지만 능력만 정해 주는 사람(키 = 공백 없는 소문자 닉)
 const AB_PICK := {"옴팡이": "rally"}
@@ -369,7 +369,7 @@ const HIDDEN := {
 		"ab": {"nm": "용강림", "k": "zone", "cd": 3.0, "dmg": 14.0, "rng": 300.0, "aoe": 118.0, "dur": 3.0}},
 	"ironwall": {"nm": "철벽 진형", "pos": "top", "img": "char_ddmj", "col": Color("#9fb4c9"),
 		"need": [{"p": "top", "s": 5}, {"p": "sup", "s": 5}, {"jk": true}],
-		"ds": ["사거리 안 전체 타격", "45% 기절 1초", "주변(대각선 포함) 타워 피해 +81% · 공속 +39%"],
+		"ds": ["사거리 내 전체 피해", "45% 기절 1초", "주변(대각선 포함) 타워 피해 +81% · 공속 +39%"],
 		"ab": {"nm": "철벽", "k": "around", "cd": 1.7, "dmg": 14.0, "rng": 230.0, "stunp": 0.45, "stun": 1.0, "buff": 0.25, "haste": 0.12}},
 	"master": {"nm": "클랜마스터", "pos": "jk", "img": "hero_brj", "col": Color("#ffcf3f"),
 		# 2026-12-11 밸런스: 2티어 5기(전투력 16) → 0티어(60) 3.75배 이득에 횟수 제한도 없어 정석 합성을 대체했다.
@@ -394,7 +394,7 @@ const MIS_ALL_GOLD := 50
 
 const JOKER_CHANCE := 0.07
 const JOKER_AB := {"nm": "만능", "k": "single", "cd": 1.2, "dmg": 7.0, "rng": 250.0,
-	"ds": ["같은 등급 아무 타워와 합성 가능", "상대 포지션의 다음 등급으로 승급"]}
+	"ds": ["같은 등급 아무 타워와 합성", "→ 상대 포지션 다음 등급"]}
 const GROW_CHANCE := 0.30
 const GROW_PER := 0.005       # 2026-12-14 사장님 「성장형이 밑도 끝도 없이 강해진다 — 한도」: 처치 1당 +0.5%
 const GROW_CAP := 0.40       # 상한 +40%(처치 80에서 멈춤 · 전엔 +120%)
@@ -412,13 +412,13 @@ const GANK_X := 2.0
 # 고유 캐릭터가 아닌 클랜원 일부가 이름 해시로 하나씩 갖는다. 한 특성의 피해 상승은 +40% 안쪽.
 const TRAIT_CHANCE := 0.40
 const TRAIT := {
-	"lone": {"nm": "고독", "ds": "상하좌우 옆 칸이 모두 비면 피해 +35%"},
-	"duo": {"nm": "듀오", "ds": "옆 칸에 같은 포지션이 있으면 피해 +20% · 공속 +10%"},
-	"care": {"nm": "서폿바라기", "ds": "옆 칸에 서폿이 있으면 공속 +25%"},
-	"team": {"nm": "팀워크", "ds": "옆 칸의 서로 다른 포지션 1개마다 피해 +8%(최대 +32%)"},
-	"choke": {"nm": "길목지기", "ds": "요충지 칸에 서면 피해 +25%"},
-	"clutch": {"nm": "역전각", "ds": "남은 목숨이 시작의 절반 이하면 피해 +30%"},
-	"carry": {"nm": "캐리", "ds": "자기보다 단계 높은 타워가 옆에 없으면 피해 +20%"},
+	"lone": {"nm": "고독", "ds": "상하좌우 빈칸 → 피해 +35%"},
+	"duo": {"nm": "듀오", "ds": "옆 같은 포지션 → 피해 +20% · 공속 +10%"},
+	"care": {"nm": "서폿바라기", "ds": "옆 서폿 → 공속 +25%"},
+	"team": {"nm": "팀워크", "ds": "옆 다른 포지션 1개당 피해 +8% (최대 +32%)"},
+	"choke": {"nm": "길목지기", "ds": "요충지 → 피해 +25%"},
+	"clutch": {"nm": "역전각", "ds": "목숨 절반 이하 → 피해 +30%"},
+	"carry": {"nm": "캐리", "ds": "옆에 상위 단계 없음 → 피해 +20%"},
 }
 const TRAIT_KEYS := ["lone", "duo", "care", "team", "choke", "clutch", "carry"]
 
@@ -594,9 +594,7 @@ var sell_arm_t := 0.0
 const SELL_ARM_SEC := 3.0
 var tut := -1              # 첫 판 안내 단계 0 소환 → 1 합성 → 2 강화, -1 끝
 var tut_done := false
-const TUT_TXT := ["① 아래 「소환」을 눌러 클랜원을 불러오세요",
-	"② 같은 사람 둘을 끌어서 겹치면 한 등급 위로 합성돼요",
-	"③ 맨 아래 포지션 「공격·공속」을 눌러 강화하세요"]
+const TUT_TXT := ["① 소환", "② 같은 유닛 끌어 겹치기 → 합성", "③ 공격·공속 강화"]
 const R_TUT := Rect2(12, 130, 696, 56)
 # 판 중간 저장 — 웨이브가 시작될 때마다, 앱이 뒤로 갈 때 저장. 오늘 시드일 때만 이어하기.
 const RUN_PATH := "user://towerdef_run3.cfg"   # 9단계(2026-12-14)부터 단계 번호가 달라 예전 판 저장은 안 읽는다
@@ -805,8 +803,8 @@ func _draw_dps_panel() -> void:
 			other += float(it[1])
 	_text(Vector2(28, PANEL_Y + 44), "유닛 DPS", 27, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(Vector2(150, PANEL_Y + 44), "팀 합계 %s" % _fmt_n(tot), 20, Color.WHITE, -1, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(pr.end.x - 168, PANEL_Y + 42), "빈 곳 탭해서 닫기", 15, Color(1, 1, 1, 0.45), 144, false, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Vector2(28, PANEL_Y + 66), "최근 %d초 동안 적에게 준 피해를 초당으로 · 보조 타워(버프·둔화)는 낮게 나와요" % int(DPS_WIN), 14, Color(1, 1, 1, 0.52), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_x_icon(Vector2(pr.end.x - 30, PANEL_Y + 36), 0.6)
+	_text(Vector2(28, PANEL_Y + 66), "최근 %d초 초당 피해 · 버프·둔화 타워 낮음" % int(DPS_WIN), 14, Color(1, 1, 1, 0.52), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
 	# 포지션별 합계
 	var bx := 28.0
 	var bw := (W - 56.0 - 4.0 * 8.0) / 5.0
@@ -827,7 +825,7 @@ func _draw_dps_panel() -> void:
 	_text(Vector2(0, y), "이번 판 누적", 14, Color(1, 1, 1, 0.45), W - 44, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	y += 10.0
 	if lst.size() == 0:
-		_text(Vector2(0, y + 30), "아직 소환한 유닛이 없어요", 18, Color(1, 1, 1, 0.55), W)
+		_text(Vector2(0, y + 30), "—", 18, Color(1, 1, 1, 0.55), W)
 	var top := float(lst[0][1]) if lst.size() > 0 else 0.0
 	for n in range(nrow):
 		var i: int = lst[n][0]
@@ -850,7 +848,7 @@ func _draw_dps_panel() -> void:
 		_text(Vector2(0, y + 22), _fmt_n(float(t.get("dsum", 0.0))), 15, Color(1, 1, 1, 0.7), W - 44, false, HORIZONTAL_ALIGNMENT_RIGHT)
 		y += 36.0
 	if lst.size() > nrow:
-		_text(Vector2(0, y + 22), "외 %d명" % (lst.size() - nrow), 15, Color(1, 1, 1, 0.5), W)
+		_text(Vector2(0, y + 22), "+%d" % (lst.size() - nrow), 15, Color(1, 1, 1, 0.5), W)
 
 
 # 가로 조작판 가운데 — 아무 칸도 안 골랐을 때 DPS 상위 몇 명(누르면 전체 DPS 창)
@@ -865,10 +863,10 @@ func _draw_dps_mini() -> void:
 	var lst := _dps_list()
 	_rrect(r, Color(0.05, 0.07, 0.05, 0.80), 12, Color(1, 1, 1, 0.12), 2)
 	_text(Vector2(r.position.x + 14, r.position.y + 30), "DPS 상위", 20, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(r.position.x, r.position.y + 30), "눌러서 전체 보기 ›", 14, Color(1, 1, 1, 0.55), r.size.x - 14, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(r.position.x, r.position.y + 30), "›", 26, Color(1, 1, 1, 0.6), r.size.x - 14, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	var y := r.position.y + 50.0
 	if lst.size() == 0:
-		_text(Vector2(r.position.x, y + 40), "소환하면 여기서 유닛별 DPS가 보여요", 15, Color(1, 1, 1, 0.5), r.size.x)
+		_text(Vector2(r.position.x, y + 40), "—", 15, Color(1, 1, 1, 0.5), r.size.x)
 	var top := float(lst[0][1]) if lst.size() > 0 else 0.0
 	for n in range(mini(lst.size(), 6)):
 		var t = cells[lst[n][0]]
@@ -947,8 +945,7 @@ func _draw_side_btns() -> void:
 	if wmap:
 		var h := r_help()
 		_btn(h, Color(0.10, 0.10, 0.08, 0.92), Color(1, 1, 1, 0.35))
-		_text(Vector2(h.position.x, h.position.y + 26), "도움말", 19, Color.WHITE, h.size.x)
-		_text(Vector2(h.position.x, h.position.y + 43), "지형·조작", 12, Color(1, 1, 1, 0.5), h.size.x)
+		_text(Vector2(h.position.x, h.get_center().y + 12.0), "?", 34, Color.WHITE, h.size.x, true)
 
 
 # ── 가로: 고른 타워 정보 카드(짧게) — 자세한 설명은 「자세히」 팝업 ──
@@ -1013,7 +1010,7 @@ func _draw_info_wide(i: int) -> void:
 	var tc: Color = TM_COL[tm]
 	_btn(tr, Color(tc.darkened(0.78), 0.96), Color(tc, 0.85))
 	_text(Vector2(tr.position.x + 12, tr.position.y + 26), "타겟 · %s" % TM_NM[tm], 18, Color(tc.lightened(0.35), 1.0), 180.0, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(tr.position.x + 12, tr.position.y + 26), "탭해서 전환", 14, Color(1, 1, 1, 0.6), tr.size.x - 24.0, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	_mode_dots(Vector2(tr.end.x - 16.0, tr.get_center().y), tm, tc)
 	var lr := _lk_rect(i)
 	var lk: bool = t.get("lk", false)
 	_btn(lr, Color(0.20, 0.16, 0.04, 0.96) if lk else Color(0.08, 0.1, 0.07, 0.96), GOLD if lk else Color(1, 1, 1, 0.45))
@@ -2096,7 +2093,7 @@ func _save_best() -> void:
 		clr_d[diff] = true
 	unlock_msg = ""
 	if not was and _unlocked(diff + 1):
-		unlock_msg = "%s 난이도가 열렸어요!" % DIFF[diff + 1].nm
+		unlock_msg = "%s 해금" % DIFF[diff + 1].nm
 	today_d[diff] = max(int(today_d[diff]), w)
 	_sync_best()
 	_save_cfg()
@@ -2998,7 +2995,7 @@ func _take_reward(k: String) -> void:
 			var empty := _empty_cells()
 			if empty.is_empty():
 				gold += _reward_gold()
-				_flash("칸이 없어 금화로 받음", GOLD)
+				_flash("칸 없음 → 금화", GOLD)
 			else:
 				var i: int = empty[rng.randi() % empty.size()]
 				cells[i] = _new_joker(_pick_stage())
@@ -3013,7 +3010,7 @@ func _take_pick(mi: int) -> void:
 	var empty := _empty_cells()
 	if empty.is_empty():
 		gold += _reward_gold()
-		_flash("칸이 없어 금화로 받음", GOLD)
+		_flash("칸 없음 → 금화", GOLD)
 		return
 	var i: int = empty[0]
 	cells[i] = _new_tower(pick_stage, mi)
@@ -3167,7 +3164,7 @@ func _press(p: Vector2) -> void:
 					if _diff_rect(i).has_point(p):
 						if not _unlocked(i):
 							play_sfx("click")
-							_toast("%s 잠김" % DIFF[i].nm, "%s 난이도를 깨면 열려요" % DIFF[i - 1].nm)
+							_toast("%s 잠김" % DIFF[i].nm, "해금 · %s 클리어" % DIFF[i - 1].nm)
 							return
 						diff = i
 						_sync_best()
@@ -3217,7 +3214,7 @@ func _press(p: Vector2) -> void:
 	if r_speed().has_point(p):
 		if not _spd_ok():
 			speed_x = 1
-			_toast("2·3배속은 「배속 해금」이 필요해요", "디스코드 맛동산 상점(3맛동산) 구매 후 디스코드 로그인")
+			_toast("2·3배속 잠김", "해금 · 맛동산 상점 「배속 해금」 · 디스코드 로그인")
 			play_sfx("click")
 			return
 		speed_x = 1 + speed_x % 3
@@ -3232,7 +3229,7 @@ func _press(p: Vector2) -> void:
 		auto_merge = not auto_merge
 		auto_t = 0.0
 		_save_cfg()
-		_float_ui(r_auto().get_center() + Vector2(0, -44), "자동조합 켬 (3上까지)" if auto_merge else "자동조합 끔", GOLD if auto_merge else Color(1, 1, 1, 0.85), 20)
+		_float_ui(r_auto().get_center() + Vector2(0, -44), "자동조합 ON · ~3上" if auto_merge else "자동조합 OFF", GOLD if auto_merge else Color(1, 1, 1, 0.85), 20)
 		play_sfx("click")
 		return
 	if state != "title" and not wmap and R_ZOOM.has_point(p):
@@ -3359,7 +3356,7 @@ func _process(delta: float) -> void:
 			won = true
 			state = "over"
 			clr_d[diff] = true
-			unlock_msg = "%s 난이도가 열렸어요!" % DIFF[diff + 1].nm
+			unlock_msg = "%s 해금" % DIFF[diff + 1].nm
 		elif shot_demo == "lock":   # 잠긴 타워 하나를 골라 정보창의 잠금 버튼을 보인다
 			var lc := cell_at(Vector2(230, 400)) if not wmap else 10
 			var lc2 := cell_at(Vector2(590, 620)) if not wmap else 22
@@ -4965,7 +4962,7 @@ func _draw_boss_banner() -> void:
 		_rrect(Rect2(16, y + 24, 68, 68), Color(0, 0, 0, 0.45 * al), 8, Color(BAD, 0.5 * al), 2)
 		draw_texture_rect(tx, Rect2(20, y + 28, 60, 60), false, Color(1, 1, 1, al))
 	var nm: String = String(banner.get("nm", ""))
-	var gtag := "관문 보스 · 놓치면 즉시 패배" if bool(banner.get("gate", false)) else "WARNING · 보스 등장"
+	var gtag := "관문 보스 · 통과 시 패배" if bool(banner.get("gate", false)) else "WARNING · 보스 등장"
 	_text(Vector2(100, y + 48), gtag, 17, Color(1, 0.86, 0.36, al), 340, false, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(Vector2(100, y + 88), nm, _fit(nm, 480.0, 32), Color(1, 1, 1, al), 490, true, HORIZONTAL_ALIGNMENT_LEFT)
 	var bg: Dictionary = BOSS_GK.get(int(banner.get("w", 0)), {})
@@ -5057,6 +5054,8 @@ func _draw() -> void:
 	if state == "play" and tut >= 0 and not (pop or paused):
 		_draw_tut()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if state == "play" and tut >= 0 and not (pop or paused):
+		_tut_ring()
 	# 가로: 설명 창은 화면 가운데 팝업
 	if wmap and pop and state == "play":
 		draw_set_transform(modal_o, 0.0, Vector2.ONE)
@@ -5075,13 +5074,15 @@ func _draw() -> void:
 			info_nobtn = true
 			_draw_info(info_pop)
 			info_nobtn = false
-			_text(Vector2(0, _info_top(info_pop) - 14.0), "아무 곳이나 누르면 닫기", 17, Color(1, 1, 1, 0.85), W, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	draw_set_transform(modal_o, 0.0, Vector2.ONE)
 	if state == "play" and paused:
 		_dim(0.62)
 		_text(Vector2(0, H * 0.5 - 20), "일시정지", 56, Color.WHITE, W, true)
-		_text(Vector2(0, H * 0.5 + 40), "아무 곳이나 누르면 계속", 24, Color(1, 1, 1, 0.8), W)
+		var pc := Vector2(W * 0.5, H * 0.5 + 70.0)
+		draw_circle(pc, 40.0, Color(1, 1, 1, 0.14))
+		draw_arc(pc, 40.0, 0.0, TAU, 48, Color(1, 1, 1, 0.55), 3.0, true)
+		draw_colored_polygon(PackedVector2Array([pc + Vector2(-12, -18), pc + Vector2(20, 0), pc + Vector2(-12, 18)]), Color.WHITE)
 	match state:
 		"title":
 			_draw_title()
@@ -5405,6 +5406,11 @@ func _draw_cells() -> void:
 		var mr := cell_rect(i)
 		if vis.intersects(mr):
 			_merge_mark(mr, 1.0)
+	# 튜토리얼 ② — 합칠 수 있는 타워에 깜빡이는 테두리(글자 대신 대상 표시)
+	if tut == 1 and state == "play" and not dragging:
+		var tp := 0.5 + 0.5 * sin(t_play * 4.0)
+		for i in mg_marks:
+			_rrect(cell_rect(i).grow(4.0 + 3.0 * tp), Color(0, 0, 0, 0), 12, Color(GOLD, 0.45 + 0.55 * tp), 3)
 
 # 고지대 표시 — 빈 칸엔 산 그림 + 글자, 타워 위엔 왼쪽 아래 작은 산 배지
 func _draw_hill_mark(r: Rect2, empty: bool) -> void:
@@ -5964,7 +5970,13 @@ func _draw_ecall() -> void:
 		if wmap and state == "play":   # 가로는 자리를 늘 보여 준다(어디 있는지 알게)
 			_rrect(r, Color(0.07, 0.09, 0.06, 0.85), 12, Color(1, 1, 1, 0.14), 2)
 			_text(Vector2(r.position.x + 18, cy - 2.0), "조기호출", 22, Color(1, 1, 1, 0.38), tw, false, HORIZONTAL_ALIGNMENT_LEFT)
-			_text(Vector2(r.position.x + 18, cy + 20.0), "이번 웨이브 적이 다 나오면 켜져요", 13, Color(1, 1, 1, 0.32), tw + 40.0, false, HORIZONTAL_ALIGNMENT_LEFT)
+			# 글자 대신 출현 진행 막대 — 다 차면 버튼이 켜진다
+			var tot := SPAWN_N if not BOSSES.has(wave) else SPAWN_N / 2
+			var fr := 1.0 if gate_alive() or wave >= WAVES or tot <= 0 else clampf(float(tot - spawn_left) / float(tot), 0.0, 1.0)
+			var br := Rect2(r.position.x + 18, cy + 12.0, r.size.x - 36.0, 6.0)
+			_rrect(br, Color(1, 1, 1, 0.10), 3)
+			if fr > 0.0:
+				_rrect(Rect2(br.position, Vector2(br.size.x * fr, br.size.y)), Color(GOLD, 0.45), 3)
 		return
 	var pulse: float = 0.5 + 0.5 * sin(t_play * 5.0)
 	_rrect(Rect2(r.position + Vector2(0, 4), r.size), Color(0, 0, 0, 0.35), 12)
@@ -5975,7 +5987,7 @@ func _draw_ecall() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(x0, cy - 12), Vector2(x0 + 14, cy), Vector2(x0, cy + 12)]), Color(GOLD, 0.75 + 0.25 * pulse))
 	var bs := "조기호출 +%dG" % ecall_bonus()
 	_text(Vector2(r.position.x + 52, cy + 1.0), bs, _fit(bs, tw, 24), Color.WHITE, tw, true, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(r.position.x + 52, cy + 21.0), "다음 웨이브 %d초 앞당김 · 누르기" % int(ceil(wave_t)), 13, Color(GOLD, 0.9), tw, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(r.position.x + 52, cy + 21.0), "다음 웨이브 -%d초" % int(ceil(wave_t)), 13, Color(GOLD, 0.9), tw, false, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _syn_chip_rect(k: int) -> Rect2:
@@ -6038,7 +6050,7 @@ func _draw_syn_wide() -> void:
 		if int(syn_n.get(p2, 0)) > 0:
 			cnt += 1
 	_rrect(fr, Color(GOLD, 0.40 if syn_full else 0.08), 6, Color(GOLD, 1.0 if syn_full else 0.28), 2 if syn_full else 1)
-	var fs := "풀스쿼드 ON · 전 타워 피해·공속 +10%" if syn_full else "풀스쿼드 %d/5 · 눌러서 시너지 보기" % cnt
+	var fs := "풀스쿼드 ON · 전 타워 피해·공속 +10%" if syn_full else "풀스쿼드 %d/5 ›" % cnt
 	_text(Vector2(fr.position.x, fr.position.y + 17), fs, 14, Color(1, 1, 1, 1.0 if syn_full else 0.6), fr.size.x)
 
 
@@ -6048,7 +6060,7 @@ func _draw_syn_panel() -> void:
 	draw_rect(r, Color(0.05, 0.07, 0.04, 0.97))
 	draw_rect(r, GOLD, false, 3.0)
 	_text(Vector2(32, r.position.y + 32), "포지션 시너지", 26, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(r.end.x - 96, r.position.y + 32), "탭해서 닫기", 16, Color(1, 1, 1, 0.5), 80, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	_x_icon(Vector2(r.end.x - 30, r.position.y + 26), 0.6)
 	var y := r.position.y + 56
 	for k in range(5):
 		var p: String = POS_KEYS[k]
@@ -6128,8 +6140,8 @@ func _draw_rec_panel() -> void:
 	var pr := Rect2(12, PANEL_Y + 6, W - 24, ph)
 	_rrect(pr, Color(0.05, 0.08, 0.05, 0.99), 16, Color(GOLD, 0.85), 3)
 	_text(Vector2(28, PANEL_Y + 44), "히든 조합식 · 0티어", 27, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(pr.end.x - 148, PANEL_Y + 42), "빈 곳 탭해서 닫기", 15, Color(1, 1, 1, 0.45), 124, false, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Vector2(28, PANEL_Y + 64), "재료 타워를 보드에 모으면 원클릭 합성 · 재료는 소모된다", 14, Color(1, 1, 1, 0.52), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_x_icon(Vector2(pr.end.x - 30, PANEL_Y + 36), 0.6)
+	_text(Vector2(28, PANEL_Y + 64), "재료 모으기 → 원클릭 합성 · 재료 소모", 14, Color(1, 1, 1, 0.52), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
 	for i in range(REC_KEYS.size()):
 		var k: String = REC_KEYS[i]
 		var h: Dictionary = HIDDEN[k]
@@ -6160,7 +6172,7 @@ func _draw_rec_panel() -> void:
 		var bt: String = "합성" if ok else ("사용함" if rec_used(k) else "재료 %d/%d" % [int(m.got), int(m.total)])
 		_text(Vector2(br.position.x, br.position.y + 27), bt, 19,
 			Color.WHITE if ok else Color(1, 1, 1, 0.42), br.size.x, ok)
-	_text(Vector2(28, pr.end.y - 14), "합성하면 첫 번째 재료 칸에 0티어 히든 타워가 생긴다 · 히든 타워는 포지션 시너지에 포함", 13,
+	_text(Vector2(28, pr.end.y - 14), "결과 · 첫 재료 칸에 0티어 · 시너지 포함", 13,
 		Color(1, 1, 1, 0.42), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
 
 
@@ -6171,8 +6183,8 @@ func _draw_mis_panel() -> void:
 	_rrect(pr, Color(0.05, 0.07, 0.09, 0.99), 16, Color("#6fb2f0", 0.85), 3)
 	var dn := _mis_done_n()
 	_text(Vector2(28, PANEL_Y + 44), "미션 %d/%d" % [dn, mis.size()], 27, Color("#cfe6ff"), -1, true, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(pr.end.x - 148, PANEL_Y + 42), "빈 곳 탭해서 닫기", 15, Color(1, 1, 1, 0.45), 124, false, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Vector2(28, PANEL_Y + 66), "판마다 새로 도전 · 달성 즉시 보상 지급 · 모두 달성하면 금화 %d" % MIS_ALL_GOLD, 14, Color(1, 1, 1, 0.52), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_x_icon(Vector2(pr.end.x - 30, PANEL_Y + 36), 0.6)
+	_text(Vector2(28, PANEL_Y + 66), "판마다 갱신 · 즉시 지급 · 올클리어 금화 +%d" % MIS_ALL_GOLD, 14, Color(1, 1, 1, 0.52), W - 56, false, HORIZONTAL_ALIGNMENT_LEFT)
 	for i in range(mis.size()):
 		var m: Dictionary = mis[i]
 		var r := _mis_row_rect(i)
@@ -6225,7 +6237,20 @@ func _draw_tut() -> void:
 	var pulse: float = 0.5 + 0.5 * sin(t_play * 4.0)
 	_rrect(R_TUT, Color(0.05, 0.08, 0.05, 0.90), 12, Color(GOLD, 0.55 + 0.45 * pulse), 3)
 	_text(Vector2(R_TUT.position.x + 14, R_TUT.position.y + 36), String(TUT_TXT[tut]), _fit(String(TUT_TXT[tut]), R_TUT.size.x - 90.0, 22), Color.WHITE, R_TUT.size.x - 90.0, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(R_TUT.end.x - 72, R_TUT.position.y + 36), "닫기", 18, Color(1, 1, 1, 0.6), 60)
+	_x_icon(Vector2(R_TUT.end.x - 30, R_TUT.get_center().y), 0.6)
+
+
+# 튜토리얼 ①·③ — 눌러야 할 버튼을 깜빡이는 테두리로 가리킨다
+func _tut_ring() -> void:
+	var r := Rect2()
+	if tut == 0:
+		r = r_summon()
+	elif tut == 2:
+		r = _up_rect(0, "atk").merge(_up_rect(4, "spd"))
+	else:
+		return
+	var tp := 0.5 + 0.5 * sin(t_play * 4.0)
+	_rrect(r.grow(5.0 + 4.0 * tp), Color(0, 0, 0, 0), 14, Color(GOLD, 0.45 + 0.55 * tp), 4)
 
 
 func _draw_bottom() -> void:
@@ -6236,8 +6261,6 @@ func _draw_bottom() -> void:
 	_text(Vector2(r_sell().position.x, r_sell().position.y + 56), "한 번 더" if armed else "판매", 30 if armed else 32, Color.WHITE, r_sell().size.x)
 	if show_i >= 0:
 		_text(Vector2(r_sell().position.x, r_sell().position.y + 100), "+%d" % SELL_BACK[cells[show_i].s - 1], 26, GOLD, r_sell().size.x)
-	else:
-		_text(Vector2(r_sell().position.x, r_sell().position.y + 100), "타워 선택", 17, Color(1, 1, 1, 0.5), r_sell().size.x)
 	var ok := gold >= summon_cost() and _empty_cells().size() > 0
 	_btn(r_summon(), Color("#3f7d34") if ok else Color("#33402f"), GOLD if ok else Color("#ffffff33"))
 	_text(Vector2(r_summon().position.x, r_summon().position.y + 62), "소환", 44, Color.WHITE if ok else Color(1, 1, 1, 0.45), r_summon().size.x, true)
@@ -6247,7 +6270,9 @@ func _draw_bottom() -> void:
 		draw_circle(Vector2(r_summon().get_center().x - 30, r_summon().position.y + 95), 11, GOLD)
 		_text(Vector2(r_summon().get_center().x - 14, r_summon().position.y + 105), "%d" % summon_cost(), 28, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
 	_btn(r_speed(), Color("#26303a"), Color("#ffffff55"))
-	_text(Vector2(r_speed().position.x, r_speed().position.y + 62), "속도" if spd_ok_c else "속도 잠김", 18 if spd_ok_c else 14, Color(1, 1, 1, 0.7), r_speed().size.x)
+	_text(Vector2(r_speed().position.x, r_speed().position.y + 62), "속도", 18, Color(1, 1, 1, 0.7), r_speed().size.x)
+	if not spd_ok_c:
+		_padlock(Vector2(r_speed().end.x - 18.0, r_speed().position.y + 20.0), 14.0, Color(1, 1, 1, 0.75))
 	_text(Vector2(r_speed().position.x, r_speed().position.y + 100), "x%d" % speed_x, 30, Color.WHITE, r_speed().size.x)
 	_btn(r_pause(), Color("#26303a"), Color("#ffffff55"))
 	var pc0 := Vector2(r_pause().get_center().x, r_pause().position.y + 50)
@@ -6337,7 +6362,7 @@ func _info_lines(i: int) -> Array:
 	else:
 		ds = a.ds.duplicate()
 	if not jk and not hd and bool(members[t.m].get("flex", false)):
-		ds.append("부포지션 · 이 등급에 %s 포지션이 없어 한 칸 더 맡음" % POS[p].nm)
+		ds.append("부포지션 · %s 겸임" % POS[p].nm)
 	if hd:
 		var parts: Array = []
 		for nd in HIDDEN[t.hd].need:
@@ -6359,12 +6384,12 @@ func _info_lines(i: int) -> Array:
 	if spot_hill[i]:
 		ds.append("고지대 · 피해 +%d%% · 사거리 +%d%%" % [int(round((HILL_DMG - 1.0) * 100.0)), int(round((HILL_RNG - 1.0) * 100.0))])
 	if _covers_zone(i, CANYON_AT) and _is_aoe(t):
-		ds.append("협곡을 내려다봄 · 범위 공격 +%d%%" % int(round((CANYON_AOE - 1.0) * 100.0)))
+		ds.append("협곡 인접 · 범위 +%d%%" % int(round((CANYON_AOE - 1.0) * 100.0)))
 	if t.get("grow", false):
 		ds.append("성장형 · 처치 %d → 피해 +%d%%" % [int(t.gk), int(min(float(t.gk) * GROW_PER, GROW_CAP) * 100.0)])
 	if p == "jg" and not jk:
-		ds.append("정글 강타 · %d초마다 체력 많은 적 고정 피해 ×%d(보스 ×%d)" % [int(SMITE_CD), int(SMITE_X), int(SMITE_X * SMITE_BOSS)])
-		ds.append("정글 갱킹 · %d초마다 맵 어디든 출구에 가장 가까운 적 피해 ×%d" % [int(GANK_CD), int(GANK_X)])
+		ds.append("정글 강타 · %d초 · 최대 체력 적 ×%d (보스 ×%d)" % [int(SMITE_CD), int(SMITE_X), int(SMITE_X * SMITE_BOSS)])
+		ds.append("정글 갱킹 · %d초 · 선두 적 ×%d" % [int(GANK_CD), int(GANK_X)])
 	var tk := t_trait(t)
 	if tk != "":
 		var on := _trait_mul(i) != Vector2.ONE
@@ -6405,11 +6430,30 @@ func _toggle_lock(i: int) -> void:
 		return
 	t.lk = not t.get("lk", false)
 	_float_ui(_lk_rect(i).get_center() + Vector2(-120, -40),
-		"잠금 — 자동조합 제외" if t.lk else "잠금 풀림", GOLD if t.lk else Color(1, 1, 1, 0.85), 20)
+		"잠금 · 자동조합 제외" if t.lk else "잠금 해제", GOLD if t.lk else Color(1, 1, 1, 0.85), 20)
 	play_sfx("click")
 
 
 # 자물쇠 그림(글꼴에 이모지가 없을 수 있어 직접 그린다). c = 몸통 가운데, s = 몸통 너비
+# 닫기 표시 — 글자 대신 ✕ 원
+func _x_icon(c: Vector2, a: float) -> void:
+	draw_circle(c, 15.0, Color(1, 1, 1, 0.10 * a / 0.6))
+	draw_arc(c, 15.0, 0.0, TAU, 32, Color(1, 1, 1, a * 0.6), 2.0, true)
+	var d := 6.0
+	draw_line(c + Vector2(-d, -d), c + Vector2(d, d), Color(1, 1, 1, a), 3.0, true)
+	draw_line(c + Vector2(d, -d), c + Vector2(-d, d), Color(1, 1, 1, a), 3.0, true)
+
+
+# 3단 전환 — 지금 몇 번째인지 점 셋으로(누르면 다음 점)
+func _mode_dots(c: Vector2, k: int, col: Color) -> void:
+	for j in range(3):
+		var p := c + Vector2(0, (float(j) - 1.0) * 10.0)
+		if j == k:
+			draw_circle(p, 4.2, col.lightened(0.3))
+		else:
+			draw_arc(p, 3.4, 0.0, TAU, 16, Color(1, 1, 1, 0.45), 1.5, true)
+
+
 func _padlock(c: Vector2, s: float, col: Color, open := false) -> void:
 	var bw := s
 	var bh := s * 0.78
@@ -6466,7 +6510,8 @@ func _draw_info(i: int) -> void:
 	var tc: Color = TM_COL[tm]
 	_btn(tr, Color(tc.darkened(0.78), 0.96), Color(tc, 0.85))
 	_text(Vector2(tr.position.x + 12, tr.position.y + 25), "타겟 · %s" % TM_NM[tm], 20, Color(tc.lightened(0.35), 1.0), 200.0, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(tr.position.x + 12, tr.position.y + 25), "%s · 탭해서 전환" % TM_DS[tm], 15, Color(1, 1, 1, 0.72), tr.size.x - 24.0, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(tr.position.x + 12, tr.position.y + 25), String(TM_DS[tm]), 15, Color(1, 1, 1, 0.72), tr.size.x - 60.0, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	_mode_dots(Vector2(tr.end.x - 16.0, tr.get_center().y), tm, tc)
 	var lr := _lk_rect(i)
 	var lk: bool = t.get("lk", false)
 	_btn(lr, Color(0.20, 0.16, 0.04, 0.96) if lk else Color(0.08, 0.1, 0.07, 0.96), GOLD if lk else Color(1, 1, 1, 0.45))
@@ -6506,11 +6551,11 @@ func _draw_bubbles() -> void:
 # 가로 화면 — 조작판 가운데(아무 칸도 안 골랐을 때) 지형 안내
 func _draw_legend() -> void:
 	var rows := [
-		[Color("#7fe0a8"), "늪", "지나는 적 이동속도 -28%"],
-		[Color("#ffb36b"), "협곡", "범위 공격 피해 +30%"],
+		[Color("#7fe0a8"), "늪", "적 이속 -28%"],
+		[Color("#ffb36b"), "협곡", "범위 피해 +30%"],
 		[Color("#a9b56a"), "고지대", "피해 +10% · 사거리 +20%"],
 		[GOLD, "요충지", "피해 +12% · 사거리 +8%"],
-		[Color("#8d8a7c"), "바위·숲", "타워를 세울 수 없다"],
+		[Color("#8d8a7c"), "바위·숲", "설치 불가"],
 	]
 	var h := 70.0 + 46.0 * rows.size() + 92.0
 	var r := Rect2(16, (H - h) * 0.5, W - 32, h)   # 가로 「도움말」 팝업 — 화면 가운데
@@ -6524,8 +6569,8 @@ func _draw_legend() -> void:
 		_text(Vector2(36, y + 29), String(rw[1]), 18, c.lightened(0.2), 92)
 		_text(Vector2(146, y + 29), String(rw[2]), 20, Color(1, 1, 1, 0.85), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
 		y += 46.0
-	_text(Vector2(36, y + 34), "칸을 누르면 타워 정보 · 끌어서 옮기기/합치기", 18, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(Vector2(36, y + 64), "Space · S 키 = 소환 · 아무 곳이나 누르면 닫기", 18, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(36, y + 34), "탭 · 정보   끌기 · 이동·합성", 18, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(36, y + 64), "Space · S · 소환", 18, Color(1, 1, 1, 0.6), -1, false, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _dim(a: float) -> void:
@@ -6536,7 +6581,6 @@ func _draw_reward() -> void:
 	_dim(0.84)
 	_text(Vector2(0, 342), "보스 처치!", 58, GOLD, W, true)
 	_rule(Vector2(W * 0.5, 366), 108, GOLD)
-	_text(Vector2(0, 412), "보상을 하나 고르세요", 24, Color(1, 1, 1, 0.72), W)
 	for i in range(rewards.size()):
 		var k: String = rewards[i]
 		var r := _card_rect(i, rewards.size())
@@ -6563,12 +6607,12 @@ func _draw_reward() -> void:
 		_text(Vector2(r.position.x + 6, r.position.y + 200), nm, _fit(nm, r.size.x - 16, 26), Color.WHITE, r.size.x - 12)
 		var sub := ""
 		match k:
-			"pick": sub = "3명 중 1명"
-			"joker": sub = "아무 타워와 합성"
+			"pick": sub = "3택 1"
+			"joker": sub = "만능 합성"
 			"upfree": sub = "강화 비용 0"
 			"freesum": sub = "소환 비용 0"
 			"life": sub = "목숨 %d → %d · 금화 +%d" % [lives, lives + 5, _reward_life_gold()]
-			"gold": sub = "즉시 지급"
+			"gold": sub = "즉시"
 		_text(Vector2(r.position.x + 4, r.position.y + 240), sub, _fit(sub, r.size.x - 14, 20), Color(1, 1, 1, 0.6), r.size.x - 8)
 		_rrect(Rect2(r.position.x + 16, r.position.y + 262, r.size.x - 32, 26), Color(GOLD, 0.12), 8, Color(GOLD, 0.30), 1)
 		_text(Vector2(r.position.x + 16, r.position.y + 281), "선택", 17, Color(GOLD, 0.9), r.size.x - 32)
@@ -6578,7 +6622,7 @@ func _draw_pick() -> void:
 	var sc: Color = STAGE_COL[pick_stage - 1]
 	_text(Vector2(0, 342), "타워 선택권", 54, GOLD, W, true)
 	_rule(Vector2(W * 0.5, 366), 108, GOLD)
-	_text(Vector2(0, 412), "%s · 1명 선택" % STAGE_TAG[pick_stage - 1], 24, Color(1, 1, 1, 0.75), W)
+	_text(Vector2(0, 412), "%s · 3택 1" % STAGE_TAG[pick_stage - 1], 24, Color(1, 1, 1, 0.75), W)
 	for i in range(pick_opts.size()):
 		var r := _card_rect(i, pick_opts.size())
 		_rrect(Rect2(r.position + Vector2(0, 7), r.size), Color(0, 0, 0, 0.35), 16)
@@ -6596,7 +6640,7 @@ func _draw_pick() -> void:
 			_rrect(pr2, Color(GOOD.darkened(0.35), 0.98), 16, Color(1, 1, 1, 0.9), 2)
 			_text(Vector2(pr2.position.x, pr2.position.y + 23.0), "보유중 ×%d" % own[0], 20, Color.WHITE, pw, true)
 			if own[1] > 0:
-				_text(Vector2(r.position.x, r.end.y + 30.0), "같은 단계 %d명 · 바로 합성" % own[1], 18, GOOD.lightened(0.3), r.size.x, true)
+				_text(Vector2(r.position.x, r.end.y + 30.0), "합성 가능 ×%d" % own[1], 18, GOOD.lightened(0.3), r.size.x, true)
 
 
 # 보드 위 같은 클랜원(조커·히든 제외) 수와 그중 선택권 단계와 같은 수
@@ -6614,10 +6658,10 @@ func _owned_of(mi: int) -> Array:
 func _draw_title() -> void:
 	_dim(0.94)
 	_text(Vector2(0, 230), "스쿼드 타워디펜스", _fit("스쿼드 타워디펜스", W - 40, 72), GOLD, W, true)
-	_text(Vector2(0, 280), "소환 · 같은 사람 합치기 · 강화", 24, Color(1, 1, 1, 0.75), W)
+	_text(Vector2(0, 280), "소환 → 합성 → 강화", 24, Color(1, 1, 1, 0.75), W)
 	if web_ui:
 		_btn(R_RANK, Color(0.16, 0.12, 0.04, 0.9), GOLD)
-		_text(Vector2(R_RANK.position.x, R_RANK.position.y + 34), "순위표 보기", 24, GOLD, R_RANK.size.x, true)
+		_text(Vector2(R_RANK.position.x, R_RANK.position.y + 34), "순위표", 24, GOLD, R_RANK.size.x, true)
 	# 2026-12-15 사장님 「오늘의 1상 시스템 제거」 — 날짜별 1上 명단 카드를 없애고 관문 보스 줄만 가운데에
 	_text(Vector2(0, 560), "관문 보스", 26, Color(1, 1, 1, 0.55), W)
 	var x := 80.0
@@ -6641,11 +6685,11 @@ func _draw_title() -> void:
 		var nm := String(DIFF[i].nm)
 		_text(Vector2(r.position.x, r.position.y + (40 if open else 30)), nm, _fit(nm, r.size.x - 8, 24), Color.WHITE if on else Color(1, 1, 1, 0.55 if open else 0.3), r.size.x, on)
 		if not open:
-			_text(Vector2(r.position.x, r.position.y + 52), "잠김", 16, Color(1, 1, 1, 0.35), r.size.x)
+			_padlock(Vector2(r.get_center().x, r.position.y + 46.0), 12.0, Color(1, 1, 1, 0.4))
 		elif int(best_d[i]) > WAVES:
 			_text(Vector2(r.position.x, r.position.y + 56), "클리어", 14, Color(dc, 0.9), r.size.x)
 	if best_wave > 0:
-		_text(Vector2(0, 1258), "%s 최고 WAVE %d · 오늘 %d" % [DIFF[diff].nm, min(best_wave, WAVES), min(best_today, WAVES)], 22, Color(1, 1, 1, 0.6), W)
+		_text(Vector2(0, 1258), "%s · 최고 %d · 오늘 %d" % [DIFF[diff].nm, min(best_wave, WAVES), min(best_today, WAVES)], 22, Color(1, 1, 1, 0.6), W)
 
 
 func _draw_over() -> void:
