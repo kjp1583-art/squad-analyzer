@@ -780,6 +780,28 @@ func _mapui_o() -> Vector2:
 	return Vector2(mr.position.x + (mr.size.x - W) * 0.5, mr.position.y).round()
 
 
+# 2026-12-16 사장님 「모바일 가로 화면에서 보상 선택창·보스 등장 경고 글자가 너무 작다」 —
+# 가로는 캔버스 높이 1280 이 폰 세로 1080px 안에 줄어 들어가서 720 폭 창이 작게 보인다. 옆 자리는 남으니 창째로 키운다.
+const WIDE_MODAL_K := 1.8     # 보상·선택권 창 배율(가로)
+const WIDE_MODAL_PIV := Vector2(360, 560)   # 그 창을 키울 때 가운데로 삼는 점
+const WIDE_BANNER_K := 1.6     # 보스 경보·알림 배율(가로) — 지도 폭이 모자라면 그만큼 줄인다
+
+
+func _modal_k() -> float:
+	return WIDE_MODAL_K if wmap and (state == "reward" or state == "pick") else 1.0
+
+
+func _modal_xf_o() -> Vector2:
+	var k := _modal_k()
+	return modal_o + WIDE_MODAL_PIV - WIDE_MODAL_PIV * k
+
+
+func _banner_k() -> float:
+	if not wmap:
+		return 1.0
+	return clampf(map_r().size.x / W, 1.0, WIDE_BANNER_K)
+
+
 # ── DPS ──
 func t_dps(t) -> float:
 	return float(t.get("dw", 0.0)) / DPS_WIN
@@ -3230,6 +3252,9 @@ func _press(p: Vector2) -> void:
 			return
 	if state != "play":
 		p -= modal_o
+		var mk := _modal_k()
+		if mk != 1.0:   # 가로 보상·선택권 창은 키워서 그렸다 — 누른 점도 같은 비율로 되돌린다
+			p = WIDE_MODAL_PIV + (p - WIDE_MODAL_PIV) / mk
 	match state:
 		"title", "over":
 			if state == "title" and run_wave > 0 and R_CONT.has_point(p):
@@ -3434,6 +3459,13 @@ func _process(delta: float) -> void:
 			if e.size() > 3:
 				cells[e[3]] = _new_tower(5, int(pick_opts[2]))
 			state = "pick"
+		elif shot_demo == "reward":   # 보스 처치 보상 창(가로 배율 확인)
+			autoplay = false
+			rewards = ["joker", "life", "gold"]
+			state = "reward"
+		elif shot_demo == "banner":   # 보스 등장 경보 + 알림(가로 배율 확인)
+			banner = {"t": 1.6, "nm": String(BOSSES[50].nm), "img": String(BOSSES[50].img), "w": 50, "gate": true}
+			_toast("보스 처치", "금화 +250")
 		elif shot_demo == "won":   # 결과 화면 버튼 확인(클리어 · 다음 난이도 열림)
 			autoplay = false
 			won = true
@@ -5291,13 +5323,13 @@ func _draw_boss_banner() -> void:
 		draw_texture_rect(tx, Rect2(20, y + 28, 60, 60), false, Color(1, 1, 1, al))
 	var nm: String = String(banner.get("nm", ""))
 	var gtag := "관문 보스 · 통과 시 패배" if bool(banner.get("gate", false)) else "WARNING · 보스 등장"
-	_text(Vector2(100, y + 48), gtag, 17, Color(1, 0.86, 0.36, al), 340, false, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(100, y + 48), gtag, 20, Color(1, 0.86, 0.36, al), 340, false, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(Vector2(100, y + 88), nm, _fit(nm, 480.0, 32), Color(1, 1, 1, al), 490, true, HORIZONTAL_ALIGNMENT_LEFT)
 	var bg: Dictionary = BOSS_GK.get(int(banner.get("w", 0)), {})
 	if bg.size() > 0:
 		var gs: String = "기믹 · " + String(bg.nm)
-		_rrect(Rect2(448, y + 28, 180, 26), Color(1, 0.86, 0.36, 0.16 * al), 8, Color(1, 0.86, 0.36, 0.72 * al), 1)
-		_text(Vector2(448, y + 47), gs, _fit(gs, 164.0, 14), Color(1, 0.93, 0.60, al), 180)
+		_rrect(Rect2(448, y + 24, 180, 32), Color(1, 0.86, 0.36, 0.16 * al), 8, Color(1, 0.86, 0.36, 0.72 * al), 1)
+		_text(Vector2(448, y + 47), gs, _fit(gs, 166.0, 18), Color(1, 0.93, 0.60, al), 180)
 	var wc := Vector2(W - 54, y + h * 0.5)
 	draw_colored_polygon(PackedVector2Array([wc + Vector2(0, -26), wc + Vector2(28, 22), wc + Vector2(-28, 22)]), Color(1, 0.86, 0.36, al))
 	_text(wc + Vector2(-28, 15), "!", 24, Color(0.30, 0.03, 0.06, al), 56)
@@ -5383,10 +5415,12 @@ func _draw() -> void:
 		_draw_auto_btn()
 	# 지도 위 가운데에 얹는 것(보스 경보·튜토리얼·알림) — 가로는 지도 한가운데 위쪽
 	draw_set_transform(_mapui_o(), 0.0, Vector2.ONE)
-	_draw_boss_banner()
-	_draw_toasts()
 	if state == "play" and tut >= 0 and not (pop or paused):
 		_draw_tut()
+	var bk := _banner_k()   # 보스 경보·알림은 튜토리얼 위에(가로는 키워서 겹친다)
+	draw_set_transform(_mapui_o() + Vector2(W * 0.5 * (1.0 - bk), 0.0), 0.0, Vector2(bk, bk))
+	_draw_boss_banner()
+	_draw_toasts()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if state == "play" and tut >= 0 and not (pop or paused):
 		_tut_ring()
@@ -5422,10 +5456,14 @@ func _draw() -> void:
 			_draw_title()
 		"over":
 			_draw_over()
-		"reward":
-			_draw_reward()
-		"pick":
-			_draw_pick()
+		"reward", "pick":
+			_dim(0.84)
+			var mk := _modal_k()
+			draw_set_transform(_modal_xf_o(), 0.0, Vector2(mk, mk))
+			if state == "reward":
+				_draw_reward()
+			else:
+				_draw_pick()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_mute()
 	if vol_open:
@@ -6919,7 +6957,6 @@ func _dim(a: float) -> void:
 
 
 func _draw_reward() -> void:
-	_dim(0.84)
 	_text(Vector2(0, 342), "보스 처치!", 58, GOLD, W, true)
 	_rule(Vector2(W * 0.5, 366), 108, GOLD)
 	for i in range(rewards.size()):
@@ -6959,7 +6996,6 @@ func _draw_reward() -> void:
 		_text(Vector2(r.position.x + 16, r.position.y + 281), "선택", 17, Color(GOLD, 0.9), r.size.x - 32)
 
 func _draw_pick() -> void:
-	_dim(0.84)
 	var sc: Color = STAGE_COL[pick_stage - 1]
 	_text(Vector2(0, 342), "타워 선택권", 54, GOLD, W, true)
 	_rule(Vector2(W * 0.5, 366), 108, GOLD)
