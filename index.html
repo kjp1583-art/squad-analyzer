@@ -7961,6 +7961,29 @@ function _bootLanding(){
   if(BRJ_BOOT_HASH){ go('brjang',BRJ_BOOT_HASH.tab); return true; }
   return false;
 }
+/* 📊 [2026-12-16] 웹 방문 로그 — 어느 탭을 보는지 봇 서버(/visit)에 가볍게 남긴다.
+   · 처음 연 화면 1회 + 탭이 바뀔 때만 보낸다(같은 탭이 연달아 오면 건너뛴다)
+   · who = 로그인한 디스코드 표시 이름(없으면 빈 값) · sid = 이 탭에서만 쓰는 임시 세션 ID
+   · 화면을 막지 않는다(비동기 · keepalive · 실패는 조용히 무시) — 기록이 안 되더라도 사이트는 그대로 돈다 */
+const VISIT_API="https://hth3thmujs.apps.bot-hosting.cloud/visit";
+let _sqVisitLast="";     // 마지막으로 보낸 탭 — 같은 탭 연속 전송 방지
+let _sqVisitSid="";      // sessionStorage 에 남기는 임시 세션 ID
+function _sqVisitSidGet(){
+  if(_sqVisitSid) return _sqVisitSid;
+  try{ let v=sessionStorage.getItem("sq_sid"); if(!v){ v=Date.now().toString(36)+Math.random().toString(36).slice(2,10); sessionStorage.setItem("sq_sid",v); } _sqVisitSid=v; }
+  catch(e){ _sqVisitSid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }   // 저장이 막힌 브라우저는 이번 화면에서만
+  return _sqVisitSid;
+}
+function _sqVisitDev(){ return (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(window.innerWidth||9999)<=820)?"mobile":"pc"; }
+function sqVisit(tab){
+  try{
+    const t=String(tab||"home").trim().slice(0,64)||"home";
+    if(t===_sqVisitLast) return;                     // 같은 탭이 연달아 오면 한 번만 센다
+    _sqVisitLast=t;
+    let who=""; try{ if(dcValid()&&DISCORD_USER&&DISCORD_USER.name) who=String(DISCORD_USER.name).slice(0,64); }catch(e){}
+    fetch(VISIT_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tab:t,who:who,dev:_sqVisitDev(),sid:_sqVisitSidGet()}),keepalive:true}).catch(()=>{});
+  }catch(e){}
+}
 function goBack(){ if(history.state&&history.state.depth>0)history.back(); else go('home'); }
 /* 📅 [P-20] 기본 범위는 화면이 정한다 — 사용자가 범위 칩을 직접 누르기 전까지는 '최근 30일', 챔피언 티어 탭(메타)만 '최신 패치'.
    직접 누른 뒤에는 어느 탭으로 가든 그 선택을 그대로 둔다. 챔피언 티어 → 챔피언 상세로 들어가면 같은 범위를 이어 본다(숫자가 안 어긋나게). */
@@ -7974,6 +7997,7 @@ function syncDefaultScope(route,arg){
 }
 function go(route,arg){
   if(route==='counts'&&!IS_ADMIN)route='home';   // 비관리자 counts는 화면·스택 모두 홈으로(불일치 방지)
+  sqVisit(route);   // 📊 방문 로그 — 탭이 바뀔 때(그리고 첫 화면을 열 때) 한 번
   if(route!=='news') _routeHashClear();   // 🔗 p/g/c/news 공유 해시는 맨 앞에서 한 번에 정리(guide·scrim 조기 return 보다 먼저)
   if(GAMES.size) syncDefaultScope(route,arg);  // 📅 일찍 return 하는 화면(성향유형·리포트·전당 …)도 범위·안내가 티어 탭 것으로 남지 않게 맨 앞에서
   const _wait=++TAB_WAIT;   // 🚀 [P1-4] 이 화면이 아직 마지막으로 연 화면인지 가르는 세대 번호
@@ -17531,7 +17555,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612160426";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612160505";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
@@ -17647,6 +17671,7 @@ function _idleRun(fn,timeout){
   try{ if(BRJ_BOOT_HASH) go('brjang',BRJ_BOOT_HASH.tab); }catch(e){}   // 🍗 #brj/<탭> — 새로고침·공유 링크로 브키도감 하위 탭 다시 열기   // 📰 #news[/종료일] 공유 링크(봇 /주간평생성 안내)
   try{ if(DC_VERIFY_P){ await DC_VERIFY_P; const _r=DC_BOOT.ret; if(_r&&_r!=="게임:survivors"&&_r!=="게임:brjhunt"&&_r!=="게임:liar"&&_r!=="게임:bpdraw"&&_r!=="게임:brjvolley"&&_r!=="게임:towerdef"&&_r!=="게임:novel"&&_r!=="게임:novel_dash"&&_r!=="게임:usage_dash") _dcReturn(_r); } }catch(e){}   // 디스코드 로그인 복귀 — 원래 보던 곳으로(확인은 부팅과 동시에 시작해 뒀다)
   try{ _cmtDraftRestore(); }catch(e){}   // 🔐 로그인하러 다녀오기 전에 쓰던 댓글·편지 되살리기
+  try{ sqVisit((history.state&&history.state.route)||"home"); }catch(e){}   // 📊 첫 화면 방문 로그(위에서 이미 보냈으면 같은 탭이라 건너뛴다 — 데이터가 안 와 홈을 못 그린 경우도 한 번은 남긴다)
   checkNewBuild();                   // 🆕 배포 확인은 부팅이 끝난 뒤에 — 부팅 중엔 시트와 대역폭을 다투지 않게(2026-08-27)
 })();
 </script>
