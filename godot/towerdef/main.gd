@@ -5498,41 +5498,39 @@ func _draw_tile(t, r: Rect2, a: float, ci: int = -1) -> void:
 # 2026-12-14 사장님 「타워를 드래그해서 합쳐지는 타워를 찾을 때 점선으로 가이드 유도선」
 # 끌고 있는 타워 → 합칠 수 있는 모든 타워로 단계 색 점선(화면 좌표). 화면 밖 타워는 가장자리 화살표.
 func _draw_merge_guides() -> void:
-	# 2026-12-15 사장님 「끌어당길 때 가이드라인이 너무 짧다 — 도착지까지 점선 길게」
-	# 출발 칸 → 지금 손가락 아래 칸(도착지)까지 굵은 점선, 합칠 수 있는 타워들에게도 출발 칸에서 끝까지 이어지는 점선.
+	# 2026-12-15 사장님 「가이드라인 점선을 강화가 가능한 같은 타워에게서 길게 뽑아줘」
+	# 끌고 있는 유닛(손가락 위치)에서 합쳐 강화할 수 있는 같은 타워 전부에게 굵은 점선을 끝까지 잇는다.
+	# 화면 밖 타워는 화면 가장자리까지 긋고 화살표. 출발 칸 → 놓을 칸 선은 없앴다(헷갈려서).
 	var t = cells[drag_from]
 	var col: Color = STAGE_COL[clampi(int(t.s), 1, ST_MAX) - 1].lightened(0.25)
 	var o := view_o() - Vector2(cam_x, cam_y) * cam_s
 	var vr := map_r().grow(-14.0)
+	if vr.size.x <= 0.0 or vr.size.y <= 0.0:   # 가로 지도에서 지도 칸 계산이 음수가 되는 화면 — 보이는 화면 전체로
+		vr = Rect2(-position, vsz).grow(-14.0)
 	var flow: float = fposmod(t_play * 40.0, 22.0)
-	var src: Vector2 = o + cell_rect(drag_from).get_center() * cam_s
+	var src: Vector2 = drag_pos
+	var di := cell_at(drag_pos)
 	var n := 0
 	for i in range(cells.size()):
 		if i == drag_from or not can_merge(drag_from, i):
 			continue
 		n += 1
+		var hov := i == di
+		var lc: Color = GOOD if hov else col
 		var c: Vector2 = o + cell_rect(i).get_center() * cam_s
 		if vr.has_point(c):
-			_dash(src, c, Color(col, 0.75), flow, 3.0)
-			draw_arc(c, 30.0 * cam_s + 4.0 * sin(t_play * 8.0), 0, TAU, 28, Color(col, 0.9), 3.0)
+			_dash(src, c, Color(lc, 0.95), flow, 6.0 if hov else 4.5)
+			draw_arc(c, 32.0 * cam_s + 4.0 * sin(t_play * 8.0), 0, TAU, 28, Color(lc, 0.95), 4.0)
 		else:
-			# 화면 밖 — 화면 가장자리까지 쭉 긋고 화살표
 			var end := _ray_to_rect(src if vr.has_point(src) else vr.get_center(), c, vr)
-			_dash(src, end, Color(col, 0.75), flow, 3.0)
+			_dash(src, end, Color(lc, 0.95), flow, 4.5)
 			var u := (c - end).normalized()
 			var nv := Vector2(-u.y, u.x)
-			draw_colored_polygon(PackedVector2Array([end + u * 12.0, end - u * 6.0 + nv * 9.0, end - u * 6.0 - nv * 9.0]), Color(col, 0.95))
-	# 도착지 — 손가락 아래 칸(없으면 손가락)까지
-	var di := cell_at(drag_pos)
-	var dst := drag_pos
-	if di >= 0 and di != drag_from:
-		dst = o + cell_rect(di).get_center() * cam_s
-		var ok := can_merge(drag_from, di)
-		var rc: Color = GOOD if ok else (Color(1, 1, 1) if cells[di] == null else GOLD)
-		draw_arc(dst, 34.0 * cam_s, 0, TAU, 32, Color(rc, 0.95), 4.0)
-		_dash(src, dst, Color(rc, 1.0), flow, 5.0)
-	elif src.distance_to(dst) > 10.0:
-		_dash(src, dst, Color(1, 1, 1, 0.9), flow, 4.0)
+			draw_colored_polygon(PackedVector2Array([end + u * 14.0, end - u * 7.0 + nv * 11.0, end - u * 7.0 - nv * 11.0]), Color(lc, 0.95))
+	# 놓을 칸 표시(선 없이 고리만)
+	if di >= 0 and di != drag_from and not can_merge(drag_from, di):
+		var dst: Vector2 = o + cell_rect(di).get_center() * cam_s
+		draw_arc(dst, 34.0 * cam_s, 0, TAU, 32, Color(Color(1, 1, 1) if cells[di] == null else GOLD, 0.8), 3.0)
 	if n == 0:
 		_text(Vector2(drag_pos.x - 110.0, drag_pos.y - 62.0 * cam_s), "합칠 타워 없음", 16, Color(1, 1, 1, 0.75), 220.0)
 
