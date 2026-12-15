@@ -219,3 +219,5 @@
   }, 200);
   btn.addEventListener('click', hide);
 })();
+/* 📈 이용률 기록(2026-12-15 · 사장님 전용 통계 usage_dash.html) — 게임 화면을 열면 ../usage.js 가 봇에 한 줄 보낸다. 실패해도 게임과 무관 */
+(function(){try{var s=document.createElement('script');s.src='../usage.js?v=20261215';s.async=true;s.setAttribute('data-g','td');document.head.appendChild(s);}catch(e){}})();

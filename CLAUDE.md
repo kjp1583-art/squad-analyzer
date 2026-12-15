@@ -191,6 +191,13 @@
 - 남기는 칸을 바꾸면 봇 `_td_log_clean`(받는 칸 목록)과 시험 `tests/td_log_test.py` 를 같이 고친다. 개인정보는 디스코드 id 하나만(IP·이름·토큰 저장 금지).
 - 로그 확인용 자동 플레이: `godot --headless --path . -- --auto --fast --seed=3 --diff=1 --quiet --logjson` → `LOG {...}` 줄.
 
+## 📈 미니게임 이용률 — 사장님 전용 (2026-12-15 사장님 「미니게임 전체를 통틀어서 사용자 이용률 로그수집 페이지 만들어줘 나만보는걸로」)
+- 게임 화면이 열리면 웹 `usage.js`(일반 게임은 `<script src="usage.js" data-g="키" async>` · 고닷 게임은 `keyart.js` 끝에서 `../usage.js` 를 붙인다) → 봇 `POST /use/hit {g, token?}` → 봇 `game_usage.json`(날짜(KST)·게임별 횟수·익명 횟수·디스코드 id별 횟수 + 사람별 이름·처음·마지막).
+  같은 기기·같은 게임은 30분에 1번(웹 localStorage `sgg_use_<키>` + 봇 `USE_GAP`). 로그인 안 했으면 익명 횟수만. IP 는 중복 판정 해시로만 쓰고 저장하지 않는다.
+- 화면: `usage_dash.html` — **어디에도 링크하지 않는다.** 봇 `POST /use/stats {token}` 은 **`BOT_OWNER_ID` 한 명만**(운영진 `SUB_OWNER_IDS` 도 403). 로그인 복귀 키 `게임:usage_dash`(index.html `_dcReturn`).
+  타워디펜스는 예전부터 남던 판 기록(`td_logs.jsonl`)을 '끝낸 판'으로 같이 보여 준다.
+- **미니게임을 새로 추가하면 세 곳을 같이**: 봇 `USE_GAMES` · `usage.js` `KEYS` · 그 게임 페이지의 태그. 시험: 봇 `tests/use_test.py`(`--dump` 로 웹 표본 갱신) · 웹 `tests/web_usage_test.js`(미니게임 탭 `MG_CATALOG` 키가 전부 기록 대상인지도 본다).
+
 ## 배포
 - 두 저장소 모두 `claude/project-cloud-migration-0qtorl` 에서 작업 → main 으로 fast-forward
 - 웹을 고쳤으면 `index.html` 의 `BUILD_ID` 를 올린다(안 올리면 캐시 때문에 안 바뀐 것처럼 보인다)

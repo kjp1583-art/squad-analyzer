@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>미니게임 이용률 (관리자)</title>
+<meta name="theme-color" content="#05060a">
+<!-- 📈 미니게임 이용률 — 사장님 전용 · 어디에도 링크하지 않는다 (2026-12-15 사장님 「미니게임 전체 이용률 로그수집 페이지 · 나만 보는 걸로」)
+     디스코드 로그인은 사이트와 같은 저장소(sgg_dc)를 쓰고, 봇의 /use/stats 가 사장님 계정(BOT_OWNER_ID)에게만 답한다(운영진도 403).
+     이 페이지는 토큰·키를 갖고 있지 않다. 기록은 각 게임이 usage.js 로 보낸다. -->
+<style>
+:root{--bg:#05060a;--card:#0f1118;--line:#2a2d3a;--tx:#e8e6ea;--mut:#8a8494;--gold:#f0c060;--red:#e0607a;--grn:#6fcf97;--blu:#7ab0f0}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:14px;line-height:1.5}
+body{padding:14px 16px 40px;max-width:1180px;margin:0 auto}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px;color:var(--gold)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:#161926}
+button:hover{border-color:var(--gold)}button.dc{background:#5865f2;border-color:#5865f2;color:#fff;font-weight:700}
+button.chip{min-height:34px;padding:4px 12px;border-radius:17px;font-size:13px}button.chip[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#1e1a10}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mut{color:var(--mut);font-size:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.msg{text-align:center;padding:40px 14px}.msg b{font-size:18px;display:block;margin-bottom:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.cards .panel{margin:0}.cards .v{font-size:26px;font-weight:700;color:var(--gold);line-height:1.2}.cards .l{font-size:12px;color:var(--mut)}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:middle}
+th{font-size:12px;color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--card)}
+th button{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center;min-height:32px}
+th[aria-sort] button{color:var(--gold)}
+td.num,th.num{font-variant-numeric:tabular-nums;text-align:right}
+td .s{color:var(--mut);font-size:12px}
+.pb{display:inline-block;width:90px;height:10px;background:#1b1e2b;border-radius:5px;overflow:hidden;vertical-align:middle;margin-right:6px}.pb i{display:block;height:100%;background:var(--gold)}
+.old{opacity:.55}
+input[type=search]{min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:#0b0d14;min-width:0;flex:1 1 160px}
+.chart{width:100%;height:220px;display:block}
+.chart .b{fill:var(--gold)}.chart .bd{fill:#6a5a30}.chart .u{fill:none;stroke:var(--blu);stroke-width:2}.chart .ax{stroke:var(--line)}.chart text{fill:var(--mut);font-size:11px}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:6px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.gi{display:inline-block;padding:1px 7px;margin:1px 3px 1px 0;border-radius:10px;font-size:11px;border:1px solid #4a6a9a;color:#9ac0f0}
+@media(max-width:480px){body{padding:10px 12px 32px}h1{font-size:17px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>📈 미니게임 이용률</h1><div class="mut" id="upd">불러오는 중…</div></div>
+ <div class="bar"><button id="bRef" type="button">새로고침</button><button id="bCsv" type="button" hidden>CSV 내보내기</button><button id="bOut" type="button" hidden>로그아웃</button></div>
+</header>
+<div id="state" class="panel msg" role="status" aria-live="polite">불러오는 중…</div>
+<main id="main" hidden>
+ <section class="cards" id="cards" aria-label="요약"></section>
+ <section class="panel"><h2>게임별</h2><div class="tw"><table id="gt"><thead></thead><tbody></tbody></table></div><p class="mut" id="gnote" style="margin:8px 0 0"></p></section>
+ <section class="panel"><h2>날짜별 추이 (최근 60일)</h2>
+  <div class="bar" id="chips" role="group" aria-label="게임 고르기" style="margin-bottom:8px"></div>
+  <svg class="chart" id="chart" role="img" aria-label="날짜별 이용 횟수와 이용자 수"></svg>
+  <div class="leg" id="leg"></div>
+ </section>
+ <section class="panel"><h2>주별 (월요일 시작, 최근 12주)</h2><div class="tw"><table id="wt"><thead></thead><tbody></tbody></table></div><p class="mut" style="margin:8px 0 0">칸마다 이용 횟수 · 이용자 수(로그인한 사람)</p></section>
+ <section class="panel"><h2>이용자</h2>
+  <div class="bar" style="margin-bottom:8px"><input type="search" id="q" placeholder="이름 검색" aria-label="이름 검색"><span class="mut" id="cnt"></span></div>
+  <div class="tw"><table id="pt"><thead></thead><tbody></tbody></table></div>
+ </section>
+</main>
+<script>
+"use strict";
+const API='https://hth3thmujs.apps.bot-hosting.cloud', CLIENT='1520763174675022028';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IC={td:'🏰',ac:'☕',sv:'🦐',nv:'📖',bj:'🍗',vb:'🏐',lg:'🕵',bp:'🏁'};
+function dcUser(){try{const o=JSON.parse(localStorage.getItem('sgg_dc')||'null');if(o&&o.id&&o.token&&o.exp>Date.now())return o}catch(e){}return null}
+function dcLogin(){
+  const st=Math.random().toString(36).slice(2)+'.'+Math.floor(performance.now());
+  let none=false; try{const a=JSON.parse(localStorage.getItem('sgg_dc_auto')||'null');none=!!(a&&a.id)}catch(e){}
+  try{sessionStorage.setItem('sgg_oauth_state',st);sessionStorage.setItem('sgg_oauth_return','게임:usage_dash');if(none)localStorage.setItem('sgg_dc_try',String(Date.now()))}catch(e){}
+  location.href='https://discord.com/api/oauth2/authorize?response_type=token&client_id='+encodeURIComponent(CLIENT)+'&redirect_uri='+encodeURIComponent(location.origin+new URL('./',location.href).pathname)+'&scope=identify&state='+encodeURIComponent(st)+(none?'&prompt=none':'');
+}
+function ago(ts,now){if(!ts)return '-';const d=Math.max(0,now-ts);if(d<90)return '방금';if(d<3600)return Math.floor(d/60)+'분 전';if(d<86400)return Math.floor(d/3600)+'시간 전';return Math.floor(d/86400)+'일 전'}
+function ymd(ts){if(!ts)return '-';const d=new Date(ts*1000);return (d.getMonth()+1)+'/'+d.getDate()}
+const md=s=>{const m=/^\d{4}-(\d\d)-(\d\d)$/.exec(String(s||''));return m?(+m[1])+'/'+(+m[2]):'-'};
+let DATA=null, SEL='all', GS={k:'d7',dir:-1}, PS={k:'last',dir:-1};
+
+function showState(html,btn){const s=$('state');s.hidden=false;s.innerHTML=html;$('main').hidden=true;$('bCsv').hidden=true;
+  if(btn==='login'){const b=document.createElement('button');b.className='dc';b.textContent='디스코드로 로그인';b.onclick=dcLogin;s.appendChild(document.createElement('br'));s.appendChild(b)}
+  if(btn==='retry'){const b=document.createElement('button');b.textContent='다시 시도';b.onclick=load;s.appendChild(document.createElement('br'));s.appendChild(b)}}
+async function load(){
+  const u=dcUser(); $('bOut').hidden=!u;
+  if(!u){showState('<b>로그인이 필요해요</b>관리자 전용 페이지예요.','login');$('upd').textContent='';return}
+  const ac=new AbortController(), to=setTimeout(()=>ac.abort(),15000);
+  try{
+    const r=await fetch(API+'/use/stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:u.token}),cache:'no-store',signal:ac.signal}); let j={};try{j=await r.json()}catch(e){}
+    if(r.status===403){DATA=null;showState('<b>관리자 전용</b>이 페이지는 볼 수 없어요.');$('upd').textContent='';return}
+    if(r.status===401){showState('<b>로그인이 만료됐어요</b>다시 로그인해 주세요.','login');return}
+    if(r.status===404){showState('<b>아직 준비 중이에요</b>봇이 새 버전을 받는 중이에요. 10분 뒤 다시 열어 주세요.','retry');return}
+    if(r.status!==200||!j.ok){showState('<b>불러오지 못했어요</b>봇이 점검 중이거나 연결이 끊겼어요.','retry');return}
+    DATA=j; render();
+  }catch(e){showState('<b>불러오지 못했어요</b>봇이 점검 중이거나 연결이 끊겼어요.','retry')}finally{clearTimeout(to)}
+}
+const gname=g=>{const x=(DATA.games||[]).find(v=>v.g===g);return x?x.name:g};
+function render(){
+  const D=DATA, now=D.now, T=D.total||{}; $('state').hidden=true;$('main').hidden=false;$('bCsv').hidden=false;
+  $('upd').textContent='갱신 '+new Date(now*1000).toLocaleTimeString('ko-KR')+' · 5분마다 자동 새로고침'+(D.since?' · 기록 시작 '+md(D.since):' · 아직 기록 없음');
+  const c=(o,k)=>(o&&o[k])||0;
+  const cards=[[c(T.today,'plays')+'회','오늘 이용 · 이용자 '+c(T.today,'users')+'명'],[c(T.d7,'users')+'명','최근 7일 이용자 · '+c(T.d7,'plays')+'회'],[c(T.d30,'users')+'명','최근 30일 이용자 · '+c(T.d30,'plays')+'회'],[c(T.all,'plays')+'회','전체 이용 · 익명 '+c(T.all,'anon')+'회'],[(D.people_total||0)+'명','한 번이라도 쓴 클랜원']];
+  $('cards').innerHTML=cards.map(x=>`<div class="panel"><div class="v">${esc(x[0])}</div><div class="l">${esc(x[1])}</div></div>`).join('');
+  renderGames(); renderChips(); renderChart(); renderWeeks(); renderPeople();
+}
+const GC=[['name','게임'],['today','오늘'],['d7','최근 7일'],['d30','최근 30일'],['all','전체'],['anon','익명(전체)'],['last','마지막 이용']];
+function gval(x,k){return k==='name'?x.name:k==='last'?x.last:k==='anon'?x.all.anon:x[k].plays}
+function renderGames(){
+  const L=DATA.games.slice().sort((a,b)=>{const x=gval(a,GS.k),y=gval(b,GS.k);return (typeof x==='string'?x.localeCompare(y,'ko'):x-y)*GS.dir});
+  const mx=Math.max(1,...DATA.games.map(x=>x.d7.plays));
+  $('gt').querySelector('thead').innerHTML='<tr>'+GC.map(([k,l])=>`<th${k==='name'?'':' class="num"'}${GS.k===k?` aria-sort="${GS.dir<0?'descending':'ascending'}"`:''}><button type="button" data-k="${k}">${l}${GS.k===k?(GS.dir<0?' ▼':' ▲'):''}</button></th>`).join('')+'</tr>';
+  const cell=o=>`${o.plays}회<div class="s">${o.users}명</div>`;
+  $('gt').querySelector('tbody').innerHTML=L.map(x=>`<tr class="${x.all.plays?'':'old'}"><td>${IC[x.g]||''} ${esc(x.name)}${x.g==='td'&&DATA.td_done_total!=null?`<div class="s">끝낸 판 ${DATA.td_done_total}판 · ${DATA.td_done_users}명${DATA.td_done_since?' ('+md(DATA.td_done_since)+'부터)':''}</div>`:''}</td><td class="num">${cell(x.today)}</td><td class="num"><span class="pb" aria-hidden="true"><i style="width:${Math.round(x.d7.plays/mx*100)}%"></i></span>${cell(x.d7)}</td><td class="num">${cell(x.d30)}</td><td class="num">${cell(x.all)}</td><td class="num">${x.all.anon}회</td><td class="num">${ago(x.last,DATA.now)}</td></tr>`).join('');
+  $('gt').querySelectorAll('th button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;GS=GS.k===k?{k,dir:-GS.dir}:{k,dir:k==='name'?1:-1};renderGames()});
+  $('gnote').textContent='게임 화면을 연 횟수예요. 같은 기기·같은 게임은 30분에 1번만 셉니다. 이용자 수는 디스코드 로그인한 사람만 세고, 로그인 안 한 이용은 익명 횟수로만 남아요.';
+}
+function renderChips(){
+  const opts=[['all','전체']].concat(DATA.games.map(x=>[x.g,(IC[x.g]||'')+' '+x.name]));
+  $('chips').innerHTML=opts.map(([k,l])=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${SEL===k}">${esc(l)}</button>`).join('');
+  $('chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{SEL=b.dataset.k;renderChips();renderChart()});
+}
+function serie(){
+  const n=DATA.days.length;
+  if(SEL==='all') return DATA.days.map((_,i)=>[DATA.games.reduce((s,x)=>s+DATA.series[x.g][i][0],0),DATA.all_users[i]]);
+  return DATA.series[SEL]||Array(n).fill([0,0]);
+}
+function renderChart(){
+  const S=serie(), td=SEL==='td'&&DATA.td_done?DATA.td_done:null, n=S.length, W=900,H=220,L=34,R=8,Tp=10,B=24;
+  const mx=Math.max(1,...S.map(x=>Math.max(x[0],x[1])),...(td?td.map(x=>x[0]):[0]));
+  const bw=(W-L-R)/n, y=v=>H-B-(v/mx)*(H-B-Tp);
+  let h=`<line class="ax" x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}"/>`;
+  [0,.5,1].forEach(f=>{const v=Math.round(mx*f);h+=`<text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`});
+  S.forEach((x,i)=>{const X=L+i*bw;h+=`<rect class="b" x="${X+1}" y="${y(x[0])}" width="${Math.max(1,bw*(td?.45:.8))}" height="${H-B-y(x[0])}"><title>${md(DATA.days[i])} 이용 ${x[0]}회 · ${x[1]}명</title></rect>`;
+    if(td)h+=`<rect class="bd" x="${X+1+bw*.45}" y="${y(td[i][0])}" width="${Math.max(1,bw*.4)}" height="${H-B-y(td[i][0])}"><title>${md(DATA.days[i])} 끝낸 판 ${td[i][0]}판</title></rect>`;
+    if(i%7===n%7)h+=`<text x="${X+bw/2}" y="${H-6}" text-anchor="middle">${md(DATA.days[i])}</text>`});
+  h+=`<polyline class="u" points="${S.map((x,i)=>(L+i*bw+bw/2).toFixed(1)+','+y(x[1]).toFixed(1)).join(' ')}"/>`;
+  const svg=$('chart'); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio','none'); svg.innerHTML=h;
+  const tp=S.reduce((s,x)=>s+x[0],0);
+  svg.setAttribute('aria-label',`${SEL==='all'?'전체':gname(SEL)} 최근 60일 이용 ${tp}회`);
+  $('leg').innerHTML=`<span><i style="background:var(--gold)"></i>이용 횟수</span><span><i style="background:var(--blu)"></i>이용자 수</span>${td?'<span><i style="background:#6a5a30"></i>끝낸 판(예전부터 남던 판 기록)</span>':''}<span>60일 합계 ${tp}회</span>`;
+}
+function renderWeeks(){
+  const W=DATA.weeks||[];
+  $('wt').querySelector('thead').innerHTML='<tr><th>게임</th>'+W.map(w=>`<th class="num">${md(w)}~</th>`).join('')+'</tr>';
+  $('wt').querySelector('tbody').innerHTML=W.length?DATA.games.map(x=>`<tr class="${x.all.plays?'':'old'}"><td>${IC[x.g]||''} ${esc(x.name)}</td>${(DATA.wseries[x.g]||[]).map(v=>`<td class="num">${v[0]}<div class="s">${v[1]}명</div></td>`).join('')}</tr>`).join(''):'<tr><td class="mut">아직 기록이 없어요</td></tr>';
+}
+const PC=[['name','이름'],['plays','총 이용'],['games','한 게임'],['last','마지막 이용'],['first','처음 이용']];
+function pval(p,k){return k==='games'?Object.keys(p.games).length:k==='name'?p.name:p[k]}
+function renderPeople(){
+  const q=$('q').value.trim().toLowerCase();
+  let L=(DATA.people||[]).filter(p=>!q||String(p.name).toLowerCase().includes(q));
+  L=L.slice().sort((a,b)=>{const x=pval(a,PS.k),y=pval(b,PS.k);return (typeof x==='string'?x.localeCompare(y,'ko'):x-y)*PS.dir});
+  $('cnt').textContent=L.length+'명'+(DATA.people_total>(DATA.people||[]).length?' (최근 '+DATA.people.length+'명만 보임 · 전체 '+DATA.people_total+'명)':'');
+  $('pt').querySelector('thead').innerHTML='<tr>'+PC.map(([k,l])=>`<th${k==='name'||k==='games'?'':' class="num"'}${PS.k===k?` aria-sort="${PS.dir<0?'descending':'ascending'}"`:''}><button type="button" data-k="${k}">${l}${PS.k===k?(PS.dir<0?' ▼':' ▲'):''}</button></th>`).join('')+'</tr>';
+  $('pt').querySelector('tbody').innerHTML=L.map(p=>`<tr><td>${esc(p.name)}</td><td class="num">${p.plays}회</td><td>${Object.entries(p.games).sort((a,b)=>b[1]-a[1]).map(([g,n])=>`<span class="gi" title="${esc(gname(g))} · 마지막 ${ago(p.glast[g],DATA.now)}">${IC[g]||g} ${n}</span>`).join('')}</td><td class="num">${ago(p.last,DATA.now)}</td><td class="num">${ymd(p.first)}</td></tr>`).join('')||'<tr><td class="mut" colspan="5">아직 로그인한 이용자가 없어요</td></tr>';
+  $('pt').querySelectorAll('th button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;PS=PS.k===k?{k,dir:-PS.dir}:{k,dir:k==='name'?1:-1};renderPeople()});
+}
+function csv(){
+  if(!DATA)return; const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[['날짜'].concat(DATA.games.flatMap(x=>[x.name+' 횟수',x.name+' 이용자'])).concat(['전체 이용자'])];
+  DATA.days.forEach((d,i)=>rows.push([d].concat(DATA.games.flatMap(x=>DATA.series[x.g][i])).concat([DATA.all_users[i]])));
+  const blob=new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='minigame_usage_'+DATA.today+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$('bRef').onclick=load; $('bCsv').onclick=csv; $('q').oninput=()=>{if(DATA)renderPeople()};
+$('bOut').onclick=()=>{try{localStorage.removeItem('sgg_dc')}catch(e){}DATA=null;load()};
+load(); setInterval(()=>{if(!document.hidden&&DATA)load()},300000);
+</script>
+</body>
+</html>
