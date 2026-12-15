@@ -551,11 +551,25 @@ var kills := 0
 var t_play := 0.0
 var won := false
 var speed_x := 1
+# 🌐 온라인 생존 대결(2026-12-16 사장님 「누가 오래살아남냐로 대결」) — 키아트 화면(keyart.js)이 window.td_room 을 두면
+#    그 방의 시드·배속·난이도로 시작하고, 내 웨이브·목숨·킬을 주기적으로 올려 서로의 생존 현황을 본다.
+var net_on := false            # 이번 판이 온라인 대결인가
+var net_room := ""             # 방 코드(5자리)
+var net_uid := ""              # 방 안에서만 쓰는 표식
+var net_seed := 0              # 방이 정한 공통 시드(지도·명단이 같아진다)
+var net_spd := 1.0             # 방이 정한 배속 1·1.5·2·3
+var net_diff := -1             # 방이 정한 난이도(방장이 고른 값 · -1 이면 내 저장값)
+var net_sync_t := 0.0          # 다음 생존 상태 올리기까지
+var net_alive := true          # 아직 살아 있는가(끝나면 false 로 한 번 올린다)
+var spd_acc := 0.0             # 1.5배속처럼 실수 배속을 1/60초 단위로 쌓는 그릇
+var net_auto_t := 0.0          # 로비 자동 시작 확인 간격
+const NET_SYNC_SEC := 3.0      # 생존 상태 올리는 간격(초)
+const DLG_CD := 20.0           # 한 타워가 대사를 다시 하기까지(초) — 125명이 쉬지 않고 수다 떨지 않게
 var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-16a"
+const LOG_VER := "2026-12-16b"
 var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
@@ -1164,6 +1178,7 @@ func _ready() -> void:
 		up_atk[p] = 0
 		up_spd[p] = 0
 	_load_members()
+	_load_dialogues()
 	_build_roster(seed_v)
 	map_seed = seed_v
 	wmap = _want_wide()
@@ -1721,6 +1736,91 @@ func _load_members() -> void:
 				m["tr"] = String(TRAIT_KEYS[(hv / 1000) % TRAIT_KEYS.size()])
 
 
+# ── 💬 클랜원 개성 대사(2026-12-16 사장님 「대사도 한개말고 여러대사」) ──
+#   data/dialogues.json — 125명 전부의 상황별 대사(소환·스킬·처치·MVP·웃음·잡담·위기·패배)와 한 줄 컨셉.
+#   이름에서 공백을 뺀 소문자(norm)를 키로 쓴다 — members.json 과 같은 규칙.
+var dlg := {}          # 키 → {"n": 이름, "c": 컨셉, "t": {태그: [대사…]}}
+var dlg_last := {}     # 같은 대사가 연달아 나오지 않게 마지막으로 고른 번호
+var dlg_n := 0         # 이번 판에 클랜원이 말한 횟수(자동 시험 확인용)
+
+func _load_dialogues() -> void:
+	dlg.clear()
+	var f := FileAccess.open("res://data/dialogues.json", FileAccess.READ)
+	if f == null:
+		return
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	var p = d.get("people", {})
+	if typeof(p) == TYPE_DICTIONARY:
+		dlg = p
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.td_dlg_count = %d" % dlg.size(), true)   # 점검용 — 웹에서 대사 데이터가 실렸는지 한 줄로 확인
+
+func _dlg_of(key: String) -> Dictionary:
+	var k := String(key).split("#")[0]      # 부포지션 키(이름#pos)는 원래 이름으로
+	var p = dlg.get(k)
+	return p if typeof(p) == TYPE_DICTIONARY else {}
+
+func dlg_concept(key: String) -> String:
+	return String(_dlg_of(key).get("c", ""))
+
+func _dlg_line(key: String, tag: String) -> String:
+	var p := _dlg_of(key)
+	var t = p.get("t", {})
+	if typeof(t) != TYPE_DICTIONARY:
+		return ""
+	var arr = t.get(tag)
+	if typeof(arr) != TYPE_ARRAY or (arr as Array).is_empty():
+		for alt in ["잡담", "소환", "스킬", "대사"]:      # 그 상황 대사가 없으면 가까운 것으로
+			arr = t.get(alt)
+			if typeof(arr) == TYPE_ARRAY and not (arr as Array).is_empty():
+				break
+	if typeof(arr) != TYPE_ARRAY or (arr as Array).is_empty():
+		return ""
+	var n: int = (arr as Array).size()
+	var li: int = abs(rng.randi()) % n
+	var lk := String(key).split("#")[0] + "|" + tag
+	if n > 1 and int(dlg_last.get(lk, -1)) == li:
+		li = (li + 1) % n
+	dlg_last[lk] = li
+	return String(arr[li])
+
+# 그 칸의 클랜원이 말한다(조커·히든·빈 칸은 조용히 넘긴다). 말했으면 true
+func _say_member(i: int, tag: String, force: bool = false) -> bool:
+	var m := _member_of(i)
+	if m.is_empty():
+		return false
+	if not force and float(cells[i].get("dbub", 0.0)) > 0.0:
+		return false
+	var s := _dlg_line(String(m.key), tag)
+	if s == "":
+		return false
+	_bubble(i, s, force)
+	cells[i]["dbub"] = DLG_CD
+	dlg_n += 1
+	return true
+
+func _member_of(i: int) -> Dictionary:
+	if i < 0 or i >= cells.size():
+		return {}
+	var t = cells[i]
+	if t == null or t.get("jk", false) or is_hidden(t) or int(t.m) < 0 or int(t.m) >= members.size():
+		return {}
+	return members[t.m]
+
+# 지금 보드에서 말할 수 있는 아무 타워 하나(가장 센 타워 쪽) — 웨이브·패배 알림용
+func _any_tower_cell(top: bool = false) -> int:
+	var best := -1
+	for i in range(cells.size()):
+		if _member_of(i).is_empty():
+			continue
+		if not top:
+			return i
+		if best < 0 or int(cells[i].s) > int(cells[best].s):
+			best = i
+	return best
+
 func _pos_count(st: int, p: String) -> int:
 	var n := 0
 	for m in members:
@@ -2236,8 +2336,8 @@ func _load_run_info() -> void:
 
 
 func _autosave() -> void:
-	if autoplay or state != "play":
-		return
+	if autoplay or state != "play" or net_on:
+		return      # 온라인 대결은 방 시드로만 이어지므로 중간 저장을 남기지 않는다
 	var d := {}
 	for k in RUN_KEYS:
 		d[k] = get(k)
@@ -2317,6 +2417,28 @@ func _tut_finish() -> void:
 
 # ── 판 흐름 ──
 func _start() -> void:
+	_net_read()
+	if net_on:
+		# 방이 정한 공통 시드 — 지도(미러·바위·숲)와 로스터가 모두 이 시드에서 나와야 서로 같은 판이 된다
+		fixed_seed = true
+		if net_seed > 0:
+			map_seed = net_seed
+			if net_diff >= 0 and net_diff < DIFF.size():
+				diff = net_diff
+				if not _unlocked(diff):
+					var top := 0
+					for i in range(DIFF.size()):
+						if _unlocked(i):
+							top = i
+					diff = top
+					_toast("방 난이도는 아직 안 열렸어요", "%s 로 대결합니다 · 내 화면에서만" % DIFF[top].nm)
+			_build_path(map_seed)
+			_fit_cam()
+		_clear_run()
+		net_alive = true
+		net_sync_t = 0.0
+	else:
+		net_room = ""
 	if fixed_seed:
 		game_seed = map_seed
 	else:
@@ -2439,7 +2561,62 @@ func _submit_log() -> void:
 func _spd_ok() -> bool:
 	if autoplay or not OS.has_feature("web"):
 		return true
+	if net_on:
+		return true      # 온라인 대결의 배속은 방이 정한다(권한자 1명이 고르면 방 전원 같은 배속)
 	return bool(JavaScriptBridge.eval("!!window.td_spd", true))
+
+
+# ── 🌐 온라인 생존 대결 ──
+#   keyart.js 로비가 방을 만들고/참가해 window.td_room 을 둔다 → 이 게임이 시드·배속·난이도를 받아 시작한다.
+#   진행 중에는 window.td_room_stat 으로 내 상태를 넘기고(keyart.js 가 봇 /td/room/sync 로 올린다), 화면 위 패널에
+#   상대방 남은 목숨·웨이브·처치와 최후 생존 우승이 뜬다. 방·상태는 봇 메모리에만 있고 누가 했는지는 남기지 않는다.
+func _net_cfg() -> Dictionary:
+	if not OS.has_feature("web"):
+		return {}
+	var js = JavaScriptBridge.eval("JSON.stringify(window.td_room || null)", true)
+	if typeof(js) != TYPE_STRING or String(js) == "" or String(js) == "null":
+		return {}
+	var d = JSON.parse_string(String(js))
+	return d if typeof(d) == TYPE_DICTIONARY else {}
+
+func _net_read() -> void:
+	var d := _net_cfg()
+	if d.is_empty():
+		net_on = false
+		return
+	net_on = true
+	net_room = String(d.get("room_id", ""))
+	net_uid = String(d.get("uid", ""))
+	net_seed = int(d.get("seed", 0))
+	var sp := float(d.get("speed", 1.0))
+	net_spd = sp if sp > 0.0 else 1.0
+	net_diff = int(d.get("diff", -1))
+	net_alive = true
+	net_sync_t = 0.0
+
+func _net_push() -> void:
+	if not net_on or not OS.has_feature("web"):
+		return
+	var d := {"room_id": net_room, "uid": net_uid, "wave": wave, "lives": lives, "kills": kills, "alive": net_alive}
+	JavaScriptBridge.eval("window.td_room_stat && window.td_room_stat(%s)" % JSON.stringify(JSON.stringify(d)), true)
+
+# 로비에서 「시작」을 눌러 자동으로 판을 여는 경우(keyart.js 가 window.td_room_go 를 1로) — 첫 화면에서 한 번만
+func _net_auto() -> bool:
+	if net_on or not OS.has_feature("web"):
+		return false
+	return bool(JavaScriptBridge.eval("!!window.td_room_go", true))
+
+# 배속 표시 — 1 · 1.5 · 2 · 3
+func _spd_txt(v: float) -> String:
+	return str(int(round(v))) if abs(v - round(v)) < 0.01 else str(snappedf(v, 0.1))
+
+func _net_quit() -> void:
+	if net_on and OS.has_feature("web"):
+		JavaScriptBridge.eval("window.td_room_leave && window.td_room_leave()", true)
+	net_on = false
+	net_room = ""
+	net_uid = ""
+	net_alive = true
 
 
 # 디스코드 로그인한 사람의 서버 클리어 기록(keyart.js 가 /td/me 의 clr 를 window.td_clr 에 둔다) — 다른 기기에서 깬 것도 연다
@@ -2471,6 +2648,12 @@ func _over(w: bool, why: String = "") -> void:
 	won = w
 	lose_why = why
 	state = "over"
+	if net_on:
+		net_alive = w      # 이겼으면 살아 있는 채로(방은 남이 다 죽어야 끝난다), 졌으면 탈락으로 올린다
+		_net_push()
+		var ci := _any_tower_cell(true)
+		if ci >= 0:
+			_say_member(ci, "처치·MVP" if w else "위기·패배", true)
 	_clear_run()
 	_save_best()
 	play_sfx("win" if w else "lose")
@@ -2493,6 +2676,7 @@ func _over(w: bool, why: String = "") -> void:
 				ng += 1
 		print("SYN %s full=%s jokers=%d grow=%d buffs=%d" % [sl, syn_full, nj, ng, buffs.size()])
 		print("STAT joker_sum=%d joker_merge=%d grow_kills=%d" % [st_joker, st_jmerge, st_growkill])
+		print("DLG said=%d people=%d" % [dlg_n, dlg.size()])
 		print("HIDDEN n=%d merges=%d t5=%d mis=%d/%d" % [st_hidden, merges_n, st_t5, _mis_done_n(), mis.size()])
 		if fast > 1:
 			get_tree().quit()
@@ -2687,6 +2871,7 @@ func _summon() -> bool:
 		_recalc_recipes()
 		return true
 	cells[i] = _new_tower(st)
+	_say_member(i, "소환")
 	play_sfx("summon")
 	_tut_next(0)
 	if st > 1:
@@ -2798,6 +2983,8 @@ func _promote(b: int, st: int, src_mi: int = -1, same_pos: String = "") -> void:
 	var sp = SPECIAL.get(members[cells[b].m].key)
 	if sp != null:
 		_bubble(b, _sp_ln(sp), true)
+	else:
+		_say_member(b, "소환", true)
 
 
 func _sell(i: int) -> void:
@@ -3269,6 +3456,10 @@ func _press(p: Vector2) -> void:
 			if state == "title":
 				for i in range(DIFF.size()):
 					if _diff_rect(i).has_point(p):
+						if net_on:
+							play_sfx("click")
+							_toast("온라인 대결", "난이도는 방에서 정해요 · %s 고정" % DIFF[diff].nm)
+							return
 						if not _unlocked(i):
 							play_sfx("click")
 							_toast("%s 잠김" % DIFF[i].nm, "해금 · %s 클리어" % DIFF[i - 1].nm)
@@ -3280,6 +3471,9 @@ func _press(p: Vector2) -> void:
 						return
 			if state == "over" and _has_next() and R_NEXT.has_point(p):
 				play_sfx("click")
+				if net_on:
+					_go_title()      # 온라인 대결은 방이 끝났으면 다음 난이도로 이어가지 않는다
+					return
 				diff += 1
 				_sync_best()
 				_save_cfg()
@@ -3291,6 +3485,9 @@ func _press(p: Vector2) -> void:
 				return
 			if R_START.has_point(p):
 				play_sfx("click")
+				if net_on and state == "over":
+					_go_title()      # 끝난 온라인 판은 같은 방으로 다시 시작하지 않는다
+					return
 				_start()
 			return
 		"reward":
@@ -3319,6 +3516,10 @@ func _press(p: Vector2) -> void:
 		_summon()
 		return
 	if r_speed().has_point(p):
+		if net_on:
+			_toast("온라인 대결", "배속은 방에서 정해요 · %s배속 고정" % _spd_txt(net_spd))
+			play_sfx("click")
+			return
 		if not _spd_ok():
 			speed_x = 1
 			_toast("2·3배속 잠김", "해금 · 맛동산 상점 「배속 해금」 · 디스코드 로그인")
@@ -3411,6 +3612,7 @@ func _release(p: Vector2) -> void:
 func _process(delta: float) -> void:
 	spd_ok_t -= delta
 	_music_sync()
+	_net_poll(delta)
 	if spd_ok_t <= 0.0:
 		spd_ok_t = 1.0
 		spd_ok_c = _spd_ok()
@@ -3535,6 +3737,16 @@ func _process(delta: float) -> void:
 			return
 		var n := fast * speed_x
 		var dt: float = min(delta, 0.05) if fast == 1 else 1.0 / 30.0
+		if net_on:
+			# 방 배속은 1·1.5·2·3 처럼 실수다 — 1/60초 단위로 쌓아 정확히 맞춘다(fast 시험 모드는 그대로)
+			if fast > 1:
+				n = int(round(fast * net_spd))
+			else:
+				n = 1
+				spd_acc += delta * (net_spd - 1.0)
+				while dt > 0.001 and spd_acc >= dt:
+					n += 1
+					spd_acc -= dt
 		for i in range(n):
 			_tick(dt)
 			if autoplay:
@@ -3551,6 +3763,22 @@ func _process(delta: float) -> void:
 		if autoplay:
 			_auto(delta * fast * speed_x)
 	queue_redraw()
+
+
+func _net_poll(delta: float) -> void:
+	if not OS.has_feature("web"):
+		return
+	net_auto_t -= delta
+	if state == "title" and not net_on and net_auto_t <= 0.0:
+		net_auto_t = 0.25
+		if _net_auto():      # 로비에서 「시작」을 눌렀다 — 방 설정을 읽어 바로 판을 연다
+			JavaScriptBridge.eval("window.td_room_go = 0", true)
+			_start()
+	if state == "play" and net_on:
+		net_sync_t -= delta
+		if net_sync_t <= 0.0:
+			net_sync_t = NET_SYNC_SEC
+			_net_push()
 
 
 func _tick(dt: float) -> void:
@@ -3585,6 +3813,10 @@ func _step_waves(dt: float) -> void:
 				_spawn_boss(wave)
 			else:
 				play_sfx("wave")
+			if wave % 10 == 0:      # 10웨이브마다 타워 하나가 한마디 — 판이 길어도 사람 냄새가 나게
+				var ci := _any_tower_cell(true)
+				if ci >= 0:
+					_say_member(ci, "웃음" if wave % 20 == 0 else "잡담", true)
 			_autosave()
 			if autoplay and not quiet:
 				print("WAVE %d hp=%.0f armor=%.2f lives=%d gold=%d dps=%.0f towers=%d top=%d" % [
@@ -3821,6 +4053,8 @@ func _kill(e, t) -> void:
 	rings.append({"p": kp, "r": 4.0, "max": 34.0 if e.boss else 15.0, "t": 0.24, "c": Color(1.0, 0.9, 0.6)})
 	if e.boss:
 		_float(epos(e), "처치!", GOLD)
+		if t != null:
+			_say_member(cell_of(t), "처치·MVP", true)      # 보스 막타를 친 타워가 한마디
 		boss_id = -1
 		if e.w >= WAVES:
 			_over(true)
@@ -4272,6 +4506,7 @@ func _step_towers(dt: float) -> void:
 		t["dw"] = float(t.get("dw", 0.0)) * dk
 		t.bub -= dt
 		t.pop = max(0.0, t.pop - dt)
+		t["dbub"] = max(0.0, float(t.get("dbub", 0.0)) - dt)
 		t["rec"] = max(0.0, float(t.get("rec", 0.0)) - dt * 6.0)
 		var jk: bool = t.get("jk", false)
 		var hd: bool = is_hidden(t)
@@ -4304,8 +4539,10 @@ func _step_towers(dt: float) -> void:
 		t.n += 1
 		var dmg := tower_dmg(i)
 		var sp = null if not plain else SPECIAL.get(m.key)
-		if sp != null and t.n % 5 == 0 and a.k != "swap":
-			_bubble(i, _sp_ln(sp), false)
+		if a.k != "swap" and t.n % 5 == 0:      # 5번마다 한마디 — 전용 대사(스킬)가 있으면 절반은 그쪽, 나머지는 특수 대사
+			var said := _say_member(i, "스킬", false) if rng.randf() < 0.5 else false
+			if not said and sp != null:
+				_bubble(i, _sp_ln(sp), false)
 		var card := ""
 		if a.has("card"):
 			if t.n % 4 == 0:
@@ -6643,9 +6880,12 @@ func _draw_bottom() -> void:
 		_text(Vector2(r_summon().get_center().x - 14, r_summon().position.y + 105), "%d" % summon_cost(), 28, GOLD, -1, true, HORIZONTAL_ALIGNMENT_LEFT)
 	_btn(r_speed(), Color("#26303a"), Color("#ffffff55"))
 	_text(Vector2(r_speed().position.x, r_speed().position.y + 62), "속도", 18, Color(1, 1, 1, 0.7), r_speed().size.x)
-	if not spd_ok_c:
+	if not spd_ok_c and not net_on:
 		_padlock(Vector2(r_speed().end.x - 18.0, r_speed().position.y + 20.0), 14.0, Color(1, 1, 1, 0.75))
-	_text(Vector2(r_speed().position.x, r_speed().position.y + 100), "x%d" % speed_x, 30, Color.WHITE, r_speed().size.x)
+	if net_on:
+		_text(Vector2(r_speed().position.x, r_speed().position.y + 100), "x%s" % _spd_txt(net_spd), 26, Color("#8fe0ff"), r_speed().size.x)
+	else:
+		_text(Vector2(r_speed().position.x, r_speed().position.y + 100), "x%d" % speed_x, 30, Color.WHITE, r_speed().size.x)
 	_btn(r_pause(), Color("#26303a"), Color("#ffffff55"))
 	var pc0 := Vector2(r_pause().get_center().x, r_pause().position.y + 50)
 	draw_rect(Rect2(pc0.x - 11, pc0.y - 15, 8, 30), Color.WHITE)
@@ -6735,6 +6975,10 @@ func _info_lines(i: int) -> Array:
 		ds = a.ds.duplicate()
 	if not jk and not hd and bool(members[t.m].get("flex", false)):
 		ds.append("부포지션 · %s 겸임" % POS[p].nm)
+	if not jk and not hd:
+		var cc := dlg_concept(String(members[t.m].key))      # 기획서 한 줄 컨셉(2026-12-16)
+		if cc != "":
+			ds.insert(0, "컨셉 · " + cc)
 	if hd:
 		var parts: Array = []
 		for nd in HIDDEN[t.hd].need:
@@ -7036,6 +7280,8 @@ func _draw_title() -> void:
 	_dim(0.94)
 	_text(Vector2(0, 230), "스쿼드 타워디펜스", _fit("스쿼드 타워디펜스", W - 40, 72), GOLD, W, true)
 	_text(Vector2(0, 280), "소환 → 합성 → 강화", 24, Color(1, 1, 1, 0.75), W)
+	if net_on:
+		_text(Vector2(0, 316), "온라인 생존 대결 · 방 %s · %s배속 · %s" % [net_room, _spd_txt(net_spd), DIFF[diff].nm], 22, Color("#8fe0ff"), W)
 	if web_ui:
 		_btn(R_RANK, Color(0.16, 0.12, 0.04, 0.9), GOLD)
 		_text(Vector2(R_RANK.position.x, R_RANK.position.y + 34), "순위표", 24, GOLD, R_RANK.size.x, true)
@@ -7082,7 +7328,7 @@ func _draw_over() -> void:
 		y += 64
 	if unlock_msg != "":
 		_text(Vector2(0, 900), unlock_msg, 34, DIFF[min(diff + 1, DIFF.size() - 1)].col, W, true)
-	if _has_next():
+	if _has_next() and not net_on:
 		var nc: Color = DIFF[diff + 1].col
 		_btn(R_NEXT, Color(nc.darkened(0.45)), nc)
 		_text(Vector2(R_NEXT.position.x, R_NEXT.position.y + 52), "다음 난이도 · %s ▶" % DIFF[diff + 1].nm, 32, Color.WHITE, R_NEXT.size.x, true)
@@ -7098,6 +7344,8 @@ func _has_next() -> bool:
 
 
 func _go_title() -> void:
+	if net_on:
+		_net_quit()      # 온라인 대결을 마치고 첫 화면으로 — 로비 패널도 닫는다
 	state = "title"
 	unlock_msg = ""
 	lose_why = ""
