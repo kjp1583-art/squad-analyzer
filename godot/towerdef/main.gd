@@ -1667,7 +1667,7 @@ func _flex_source(st: int) -> int:
 	return best
 
 
-# 오늘의 로스터 — 등급마다 ROSTER_N 명. 고유 캐릭터 2명 + 다섯 포지션이 최소 1명씩 들어가게 보장한다.
+# 한 판의 로스터(판마다 새 시드) — 등급마다 ROSTER_N 명. 고유 캐릭터 2명 + 다섯 포지션이 최소 1명씩 들어가게 보장한다.
 func _build_roster(s: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = s
@@ -6612,25 +6612,14 @@ func _draw_title() -> void:
 	if web_ui:
 		_btn(R_RANK, Color(0.16, 0.12, 0.04, 0.9), GOLD)
 		_text(Vector2(R_RANK.position.x, R_RANK.position.y + 34), "순위표 보기", 24, GOLD, R_RANK.size.x, true)
-	_text(Vector2(0, 374), "오늘의 1上  %s" % seed_day, 26, STAGE_COL[8], W)
-	var pool: Array = roster[8]
-	# 7명 이상(등급마다 최대 9명)이면 세 줄로 작게 — 아래 보스 그림 줄(820)과 안 겹치게
-	var big := pool.size() <= 6
-	var tw := 160.0 if big else 120.0
-	var th := 180.0 if big else 132.0
-	var sx := 190.0 if big else 150.0
-	var sy := 200.0 if big else 140.0
-	var x0 := W * 0.5 - (sx * 2.0 + tw) * 0.5
-	for k in range(min(pool.size(), 9)):
-		var cx := k % 3
-		var cy := k / 3
-		_draw_tile({"m": pool[k], "s": 9, "mode": 0}, Rect2(x0 + cx * sx, 390 + cy * sy, tw, th), 1.0)
+	# 2026-12-15 사장님 「오늘의 1상 시스템 제거」 — 날짜별 1上 명단 카드를 없애고 관문 보스 줄만 가운데에
+	_text(Vector2(0, 560), "관문 보스", 26, Color(1, 1, 1, 0.55), W)
 	var x := 80.0
 	for w in [20, 50, 80, 100]:
 		var tx: Texture2D = tex.get(BOSSES[w].img)
 		if tx:
-			draw_texture_rect(tx, Rect2(x, 820, 96, 96), false)
-		_text(Vector2(x - 20, 940), "W%d" % w, 22, Color(1, 1, 1, 0.7), 136)
+			draw_texture_rect(tx, Rect2(x, 590, 96, 96), false)
+		_text(Vector2(x - 20, 710), "W%d" % w, 22, Color(1, 1, 1, 0.7), 136)
 		x += 150
 	if run_wave > 0:
 		_btn(R_CONT, Color("#2d5a7a"), Color("#9fd3ff"))
