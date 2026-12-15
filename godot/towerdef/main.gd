@@ -204,7 +204,8 @@ const AB := {
 	"melt": {"pos": "sup", "nm": "용해", "k": "single", "cd": 1.3, "dmg": 7.0, "rng": 270.0, "shred": 0.30, "shdur": 4.0, "ds": ["방어력 -30% · 4초", "중첩·갱신 · 아군 화력 증폭"]},
 	"allow": {"pos": "sup", "nm": "용돈", "k": "single", "cd": 1.4, "dmg": 6.0, "rng": 260.0, "goldp": 0.1, "ds": ["공격마다 10% 금화 +1"]},
 	# ── 고유 능력 ──
-	"card": {"nm": "카드", "k": "single", "cd": 1.4, "dmg": 10.0, "rng": 270.0, "card": true, "ds": ["2타마다 옐로카드 · 둔화", "3번째 카드 레드 · 기절 1.5초"]},
+	# 2026-12-16 피클 기획서 「4타의 미학」 — 일단즐겨: 4번째 공격마다 레드카드 한 방
+	"card": {"nm": "4타의 미학", "k": "single", "cd": 1.3, "dmg": 12.0, "rng": 290.0, "card": true, "ds": ["4타마다 레드카드 · 피해 ×3.5 · 기절 1초", "2타째 옐로카드 · 둔화"]},
 	"focus": {"nm": "집중", "k": "single", "cd": 2.0, "dmg": 45.0, "rng": 460.0, "crit": 0.35, "critx": 4.0, "ds": ["가장 긴 사거리", "치명타 35% ×4"]},
 	"doom": {"nm": "망했어", "k": "aoe", "cd": 1.8, "dmg": 15.0, "rng": 270.0, "aoe": 115.0, "shred": 0.22, "shdur": 4.0, "ds": ["범위 115 큰 폭발", "방어력 -22% · 4초"]},
 	"wall": {"nm": "묵직", "k": "single", "cd": 1.8, "dmg": 11.0, "rng": 220.0, "knock": 70.0, "stunp": 1.0, "stun": 0.3, "ds": ["강한 넉백 · 기절 0.3초"]},
@@ -223,6 +224,14 @@ const AB := {
 	"dragon": {"nm": "용의 강림", "k": "zone", "cd": 2.0, "dmg": 12.0, "rng": 280.0, "aoe": 95.0, "dur": 3.5, "ds": ["큰 불 장판 3.5초"]},
 	"snack": {"nm": "맛동산", "k": "single", "cd": 1.4, "dmg": 7.0, "rng": 260.0, "buff": 0.35, "haste": 0.15, "ds": ["주변(대각선 포함) 타워 피해 +70%", "공속 +30%"]},
 	"jjip": {"nm": "집집집", "k": "burst", "cd": 1.6, "dmg": 10.0, "rng": 240.0, "n": 3, "exe": 0.15, "ds": ["3연타", "체력 15% 아래 즉사"]},
+	# ── 2026-12-16 피클 기획서(타워 개성 [완성] 8건) ──
+	"shadow": {"nm": "그림자", "k": "single", "cd": 1.1, "dmg": 13.0, "rng": 270.0, "shadow": 8.0, "weak": 0.10, "ds": ["8초마다 그림자 4초 · 표창 같이 던짐", "체력 50%↓ 적 · 최대 체력 10% 추가 · 적마다 1회 (보스 5%)"]},
+	"jgdiff": {"nm": "강한 정글", "k": "aoe", "cd": 1.5, "dmg": 15.0, "rng": 270.0, "aoe": 70.0, "jgx": 0.4, "ds": ["범위 70 폭발", "지르보다 센 정글 타워 보유 → 피해 +40%"]},
+	"chicken": {"nm": "치킨 돌리기", "k": "single", "cd": 1.4, "dmg": 10.0, "rng": 230.0, "chicken": 5.0, "ds": ["5초마다 가까운 아군 4명에게 치킨", "치킨 5초 · 피해 +30% · 공속 +12%"]},
+	"erase": {"nm": "소멸", "k": "single", "cd": 1.1, "dmg": 18.0, "rng": 260.0, "erase": 10.0, "ds": ["10초마다 사거리 안 적 1명 즉시 소멸", "보스 제외 · 처치 금화 그대로"]},
+	"topfan": {"nm": "탑신병자", "k": "single", "cd": 1.6, "dmg": 26.0, "rng": 230.0, "toprow": 0.6, "ds": ["강한 단일 공격", "맵 맨 윗줄 배치 → 피해 +60%"]},
+	"horizon": {"nm": "사건의 지평선", "k": "single", "cd": 1.7, "dmg": 26.0, "rng": 280.0, "horizon": 7.0, "ds": ["7초마다 선두 앞에 장판 3초", "장판에 들어온 적 기절 1.2초"]},
+	"shrimp": {"nm": "흐접새우 소환", "k": "single", "cd": 1.2, "dmg": 12.0, "rng": 280.0, "shrimp": 9.0, "ds": ["9초마다 흐접새우 소환 · 길 거꾸로 돌진", "부딪힌 적 피해 · 6번 치면 퇴장"]},
 	"belt": {"nm": "안전벨트", "k": "around", "cd": 5.0, "dmg": 20.0, "rng": 240.0, "stunp": 1.0, "stun": 1.2, "ds": ["5초마다 범위 기절 1.2초"]},
 }
 # 특수 캐릭터(SPECIAL — 전용 그림·대사)는 아니지만 능력만 정해 주는 사람(키 = 공백 없는 소문자 닉)
@@ -253,12 +262,34 @@ const SPECIAL := {
 	"한입": {"img": "char_hanip", "ab": "picky", "ln": "난 못생긴 여자 싫어해"},
 	"하오": {"img": "char_hao", "ab": "rob", "ln": "서폿 빈집털이하러가야겠다"},
 	"팀원과싸우지말자": {"img": "char_team", "ab": "steal", "ln": "서폿도벽이즈의 시간이다"},
-	"우거": {"img": "av_ugeoji", "ab": "huh", "ln": "아 뭐지요?"},
-	"프싱": {"img": "char_psg", "ab": "dragon", "ln": "용의 강림"},
+	"우거": {"img": "av_ugeoji", "ab": "shadow", "ln": "아 뭐지요?!"},
+	"프싱": {"img": "char_psg", "ab": "dragon", "ln": "용의 강림", "lns": ["용의 강림", "프싱이 없다고? 서운하네"]},
 	"맛동산장인유미": {"img": "char_yumi", "ab": "snack", "ln": "맛동산 드실래요?"},
 	"조선제일하리보": {"img": "char_hrb", "ab": "jjip", "ln": "집집집집집집"},
 	"승수": {"img": "char_ssu", "ab": "belt", "ln": "승객 여러분, 안전벨트를 매 주세요."},
+	# 2026-12-16 피클 기획서 [완성] — 전용 그림이 없으면 포지션 × 단계 그림을 쓴다(img "")
+	"겨울": {"img": "", "ab": "shrimp", "ln": "아니 새우야 깝치지마 좀 아니 나한테 왜 개념싸움을 하는거야 왜",
+		"lns": ["아니 흐접새우 그냥 ㅋㅋㅋ 개까부네? 3티어상따리가 말이 많네", "아니 흐접새우 유미하고 내리지 말라니까 왜 자꾸 내리는거야? 새우야",
+			"아니 새우야 깝치지마 좀 아니 나한테 왜 개념싸움을 하는거야 왜"]},
+	"지르": {"img": "", "ab": "jgdiff", "ln": "강한 정글이 강한 미드를 만든다."},
+	"태양": {"img": "", "ab": "chicken", "ln": "죄송합니다.. 치킨돌릴게요"},
+	"해원": {"img": "", "ab": "erase", "ln": "야 유미야 너가 만든 저것좀 안되게 해줘 내가 불편해 ㅇㅅㅇ"},
+	"탑박이": {"img": "", "ab": "topfan", "ln": ""},
+	"삼겹살맛있더라": {"img": "", "ab": "horizon", "ln": "베이가를 풀어? 너넨 져라"},
 }
+
+const CARD_RED_X := 3.5     # 일단즐겨 4번째 공격
+const SHADOW_DUR := 4.0     # 우거 그림자 지속
+const SHADOW_X := 0.6       # 그림자 표창 피해 배율
+const SHRIMP_SPD := 190.0   # 겨울 흐접새우 역주행 속도
+const SHRIMP_HITS := 6
+const SHRIMP_X := 2.0       # 흐접새우 한 번 부딪힐 때 = 겨울 피해 ×2
+const CHICKEN_DMG := 0.20   # 태양 치킨(단계 보정 1+0.25×(단계-1) 곱함)
+const CHICKEN_SPD := 0.08
+const CHICKEN_DUR := 5.0
+const HORIZON_R := 85.0
+const HORIZON_DUR := 3.0
+const HORIZON_STUN := 1.2
 
 const BOSSES := {
 	5: {"img": "boss_sr", "nm": "클랜마스터 신림", "ln": ["장신씨.. 스탭하실래요?", "나랑 싸워서 지면 스탭하는거다?"]},
@@ -524,7 +555,7 @@ var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-15f"
+const LOG_VER := "2026-12-16a"
 var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
@@ -564,6 +595,8 @@ var cells: Array = []
 var enemies: Array = []
 var shots: Array = []
 var zones: Array = []
+var allies: Array = []    # 겨울 흐접새우 — 길을 거꾸로 달리는 아군
+var tosses: Array = []    # 태양 치킨 던지기 연출
 var rings: Array = []
 var floats: Array = []
 var bubbles: Array = []
@@ -1152,7 +1185,11 @@ func _setup_audio() -> void:
 		sfx_streams[k] = load("res://assets/audio/sfx_%s.wav" % k)
 	# 2026-12-15 사장님 「타워의 공격사운드 전부 제각각으로 분리」 — 능력마다 고유 공격음(tooling/towerdef_atk_sfx.py 로 합성)
 	for k in AB.keys() + ["joker"]:
-		var st = load("res://assets/audio/sfx_atk_%s.wav" % k)
+		var fk: String = String(ATK_ALIAS.get(k, k))
+		var path := "res://assets/audio/sfx_atk_%s.wav" % fk
+		if not ResourceLoader.exists(path):
+			continue
+		var st = load(path)
 		if st != null:
 			sfx_streams["atk_" + k] = st
 	for i in range(6):
@@ -1298,7 +1335,11 @@ const SHOT_ST := {
 	"smash": "rock", "knock": "rock", "stun": "rock", "wall": "rock", "picky": "rock",
 	"slow": "ice", "cheer": "star", "rally": "star", "snack": "star", "allow": "coin", "rob": "coin",
 	"roulette": "dice",
+	"shadow": "blade", "jgdiff": "orb", "chicken": "rock", "erase": "blade", "topfan": "rock", "horizon": "orb", "shrimp": "bullet",
 }
+# 2026-12-16 새 고유 능력은 비슷한 기존 공격음을 빌려 쓴다
+const ATK_ALIAS := {"shadow": "jjip", "jgdiff": "blast", "chicken": "knock", "erase": "execute", "topfan": "stun",
+	"horizon": "doom", "shrimp": "salute"}
 const SHOT_SPD := {"bullet": 1450.0, "tracer": 2600.0, "arrow": 1550.0, "orb": 760.0, "fire": 760.0, "acid": 800.0,
 	"bolt": 1700.0, "blade": 1150.0, "rock": 980.0, "ice": 1200.0, "star": 950.0, "coin": 950.0, "heart": 900.0, "dice": 950.0}
 const LOB_ST := ["orb", "fire", "acid", "rock", "coin", "dice"]  # 포물선으로 던지는 탄
@@ -1934,6 +1975,8 @@ func _set_orient(w: bool) -> void:
 		e.d = float(e.d) * float(lanes[k].len) / max(float(old[k]), 1.0)
 	shots.clear()
 	zones.clear()
+	allies.clear()
+	tosses.clear()
 	rings.clear()
 	sparks.clear()
 	muzzles.clear()
@@ -2290,6 +2333,8 @@ func _start() -> void:
 	spawn_n = 0
 	shots.clear()
 	zones.clear()
+	allies.clear()
+	tosses.clear()
 	rings.clear()
 	floats.clear()
 	bubbles.clear()
@@ -2730,7 +2775,7 @@ func _promote(b: int, st: int, src_mi: int = -1, same_pos: String = "") -> void:
 		_float(cell_rect(b).get_center() + Vector2(0, -50), STAGE_TAG[st - 1] + "!", STAGE_COL[st - 1])
 	var sp = SPECIAL.get(members[cells[b].m].key)
 	if sp != null:
-		_bubble(b, sp.ln, true)
+		_bubble(b, _sp_ln(sp), true)
 
 
 func _sell(i: int) -> void:
@@ -3056,7 +3101,7 @@ func _take_pick(mi: int) -> void:
 	_recalc_recipes()
 	var sp = SPECIAL.get(members[mi].key)
 	if sp != null:
-		_bubble(i, sp.ln, true)
+		_bubble(i, _sp_ln(sp), true)
 
 
 # ── 입력 ──
@@ -3483,6 +3528,7 @@ func _tick(dt: float) -> void:
 	if state != "play":
 		return
 	_step_zones(dt)
+	_step_allies(dt)
 	_step_towers(dt)
 	_step_shots(dt)
 	_step_fx(dt)
@@ -3876,7 +3922,7 @@ func t_roles(t) -> Array:
 		out.append("slow")
 	if a.has("shred"):
 		out.append("shred")
-	if a.has("buff") or a.has("haste"):
+	if a.has("buff") or a.has("haste") or a.has("chicken"):
 		out.append("buff")
 	return out
 
@@ -4082,7 +4128,43 @@ func tower_dmg(i: int) -> float:
 	if t.get("grow", false):
 		dmg *= 1.0 + min(float(t.gk) * GROW_PER, GROW_CAP)
 	dmg *= _trait_mul(i).x
+	if float(t.get("ckb", 0.0)) > 0.0:
+		dmg *= 1.0 + float(t.get("ckd", 0.0))
+	if a.has("toprow") and _is_top_row(i):
+		dmg *= 1.0 + float(a.toprow)
+	if a.has("jgx"):
+		t["jgon"] = _strong_jg(i, dmg)
+		if t.jgon:
+			dmg *= 1.0 + float(a.jgx)
 	return dmg
+
+
+# 지르 — 지르(이번 한 방)보다 피해가 센 정글 타워가 판 위에 있나
+func _strong_jg(i: int, mine: float) -> bool:
+	for j in range(cells.size()):
+		var o = cells[j]
+		if j == i or o == null or o.get("jk", false) or is_hidden(o):
+			continue
+		if tower_pos(o) == "jg" and tower_dmg(j) > mine:
+			return true
+	return false
+
+
+# 탑박이 — 지도 맨 윗줄 칸인가(화면 기준 · 가로·세로 배치 모두)
+func _is_top_row(i: int) -> bool:
+	var y0 := 1e9
+	for j in range(n_cells()):
+		y0 = min(y0, cell_rect(j).position.y)
+	return cell_rect(i).position.y <= y0 + 4.0
+
+
+func _sp_ln(sp) -> String:
+	if sp == null:
+		return ""
+	var l: Array = sp.get("lns", [])
+	if l.is_empty():
+		return String(sp.ln)
+	return String(l[rng.randi() % l.size()])
 
 
 func t_trait(t) -> String:
@@ -4135,7 +4217,8 @@ func tower_cd(i: int) -> float:
 	var t = cells[i]
 	var a := t_ab(t)
 	var p := tower_pos(t)
-	return a.cd / ((1.0 + UP_SPD * int(up_spd.get(p, 0))) * (1.0 + _aura(i).y) * syn_spd_mul(p) * buff_mul(i, "spd") * _trait_mul(i).y)
+	var ck: float = 1.0 + (float(t.get("cks", 0.0)) if float(t.get("ckb", 0.0)) > 0.0 else 0.0)
+	return a.cd / ((1.0 + UP_SPD * int(up_spd.get(p, 0))) * (1.0 + _aura(i).y) * syn_spd_mul(p) * buff_mul(i, "spd") * _trait_mul(i).y * ck)
 
 
 func tower_rng(i: int) -> float:
@@ -4169,9 +4252,13 @@ func _step_towers(dt: float) -> void:
 				t.mt = 10.0
 				t.mode = 1 - t.mode
 				if t.mode == 1:
-					_bubble(i, SPECIAL[m.key].ln, false)
+					_bubble(i, _sp_ln(SPECIAL[m.key]), false)
 		if tower_pos(t) == "jg" and not jk:
 			_jungle_step(i, t, dt)
+		if float(t.get("ckb", 0.0)) > 0.0:
+			t["ckb"] = float(t.ckb) - dt
+		if plain:
+			_special_step(i, t, a, m, dt)
 		t.cd -= dt
 		if t.cd > 0.0:
 			continue
@@ -4186,13 +4273,17 @@ func _step_towers(dt: float) -> void:
 		var dmg := tower_dmg(i)
 		var sp = null if not plain else SPECIAL.get(m.key)
 		if sp != null and t.n % 5 == 0 and a.k != "swap":
-			_bubble(i, sp.ln, false)
+			_bubble(i, _sp_ln(sp), false)
 		var card := ""
-		if a.has("card") and t.n % 2 == 0:
-			t.cards += 1
-			card = "red" if t.cards % 3 == 0 else "yellow"
-			if card == "red":
-				_bubble(i, sp.ln2, true)
+		if a.has("card"):
+			if t.n % 4 == 0:
+				card = "red"
+				dmg *= CARD_RED_X
+				t.cards += 1
+				if t.cards % 3 == 1:
+					_bubble(i, String(sp.get("ln2", sp.ln)) if sp != null else "", true)
+			elif t.n % 4 == 2:
+				card = "yellow"
 		var col: Color = POS[tower_pos(t)].col
 		var tp := epos(e)
 		var dir := (tp - c).normalized() if tp != c else Vector2(0, -1)
@@ -4229,6 +4320,135 @@ func _step_towers(dt: float) -> void:
 			_:
 				shots.append({"p": c, "to": e.id, "dmg": dmg, "t": i, "card": card, "col": col, "delay": 0.0,
 					"k": a.k, "sz": sz, "v": dir, "hist": [], "st": st, "d0": c.distance_to(tp)})
+		# 우거 그림자 — 떠 있는 동안 그림자도 같은 적에게 표창을 던진다
+		if float(t.get("sdw", 0.0)) > 0.0:
+			var spp: Vector2 = t.get("sdp", c)
+			shots.append({"p": spp, "to": e.id, "dmg": dmg * SHADOW_X, "t": i, "card": "", "col": Color("#9a6bff"), "delay": 0.06,
+				"k": "single", "sz": 0.9, "v": (tp - spp).normalized(), "hist": [], "st": "blade", "d0": spp.distance_to(tp)})
+
+
+# ── 2026-12-16 피클 기획서 — 고유 능력의 주기 행동(그림자·흐접새우·치킨·소멸·사건의 지평선) ──
+func _special_step(i: int, t, a: Dictionary, m: Dictionary, dt: float) -> void:
+	var c := cell_rect(i).get_center()
+	if float(t.get("sdw", 0.0)) > 0.0:
+		t["sdw"] = float(t.sdw) - dt
+	var sp = SPECIAL.get(m.key)
+	for key in ["shadow", "shrimp", "chicken", "erase", "horizon"]:
+		if not a.has(key):
+			continue
+		var tk: String = "sx_" + key
+		if not t.has(tk):
+			t[tk] = rng.randf_range(1.5, float(a[key]))
+		t[tk] = float(t[tk]) - dt
+		if float(t[tk]) > 0.0:
+			continue
+		if enemies.is_empty():
+			t[tk] = 0.5
+			continue
+		t[tk] = float(a[key])
+		match key:
+			"shadow":
+				var e = _target(c, tower_rng(i), "", int(t.get("tm", 0)))
+				if e == null:
+					t[tk] = 0.4
+					continue
+				var dv := (epos(e) - c).normalized()
+				t["sdw"] = SHADOW_DUR
+				t["sdp"] = c + dv.rotated(PI * 0.5) * 46.0 + dv * 18.0
+				rings.append({"p": t.sdp, "r": 6.0, "max": 40.0, "t": 0.3, "c": Color("#9a6bff"), "w": 4.0})
+				_bubble(i, _sp_ln(sp), false)
+			"shrimp":
+				var best = null
+				var bv := -1e9
+				for o in enemies:
+					var v: float = o.d - elen(o)
+					if v > bv:
+						bv = v
+						best = o
+				var ln := int(best.get("ln", 0)) if best != null else 0
+				var L: Dictionary = lanes[ln % lanes.size()]
+				allies.append({"ln": ln % lanes.size(), "d": float(L.len), "hits": SHRIMP_HITS, "dmg": tower_dmg(i) * SHRIMP_X,
+					"ti": i, "hit": {}, "t": 0.0})
+				rings.append({"p": lane_pos(ln % lanes.size(), float(L.len)), "r": 8.0, "max": 46.0, "t": 0.34, "c": Color("#ff8a6a"), "w": 4.0})
+				_bubble(i, _sp_ln(sp), false)
+			"chicken":
+				var nb: Array = []
+				var g: Vector2i = spot_g[i]
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						if dx == 0 and dy == 0:
+							continue
+						var j = spot_at.get(g + Vector2i(dx, dy), -1)
+						if int(j) >= 0 and cells[j] != null:
+							nb.append([abs(dx) + abs(dy), int(j)])
+				nb.sort_custom(func(x, y): return int(x[0]) < int(y[0]))
+				var k: float = 1.0 + 0.25 * (int(t.s) - 1)
+				for q in nb.slice(0, 4):
+					var o = cells[int(q[1])]
+					o["ckb"] = CHICKEN_DUR
+					o["ckd"] = max(float(o.get("ckd", 0.0)) if float(o.get("ckb", 0.0)) > 0.0 else 0.0, CHICKEN_DMG * k)
+					o["cks"] = CHICKEN_SPD * k
+					tosses.append({"a": c, "b": cell_rect(int(q[1])).get_center(), "t": 0.5, "t0": 0.5})
+				if nb.is_empty():
+					t[tk] = 1.0
+				else:
+					_bubble(i, _sp_ln(sp), false)
+			"erase":
+				var best2 = null
+				var bh := -1.0
+				for o in enemies:
+					if o.boss or epos(o).distance_to(c) > tower_rng(i):
+						continue
+					if float(o.hp) > bh:
+						bh = float(o.hp)
+						best2 = o
+				if best2 == null:
+					t[tk] = 0.5
+					continue
+				var ep := epos(best2)
+				rings.append({"p": ep, "r": 30.0, "max": 4.0, "t": 0.32, "c": Color("#c07bff"), "w": 5.0})
+				rings.append({"p": ep, "r": 4.0, "max": 44.0, "t": 0.3, "c": Color(1, 1, 1), "w": 3.0})
+				beams.append({"pts": PackedVector2Array([c, ep]), "t": 0.24, "t0": 0.24, "c": Color("#c07bff"), "w": 5.0, "beam": true})
+				_float(ep + Vector2(0, -30), "소멸", Color("#c07bff"), 22)
+				t["dw"] = float(t.get("dw", 0.0)) + max(0.0, float(best2.hp))
+				t["dsum"] = float(t.get("dsum", 0.0)) + max(0.0, float(best2.hp))
+				_kill(best2, t)
+				_bubble(i, _sp_ln(sp), false)
+			"horizon":
+				var e2 = _target(c, tower_rng(i))
+				if e2 == null:
+					t[tk] = 0.4
+					continue
+				var ln2 := int(e2.get("ln", 0))
+				var zp := lane_pos(ln2, min(float(e2.d) + 70.0, elen(e2)))
+				zones.append({"p": zp, "r": HORIZON_R, "t": HORIZON_DUR, "dps": tower_dmg(i) * 0.4, "ti": i, "hz": true, "hit": {}})
+				rings.append({"p": zp, "r": 8.0, "max": HORIZON_R, "t": 0.34, "c": Color("#b45cff"), "w": 5.0})
+				_bubble(i, _sp_ln(sp), false)
+
+
+# 겨울 흐접새우 — 출구 쪽에서 입구 쪽으로 길을 거꾸로 달리며 부딪힌 적을 친다
+func _step_allies(dt: float) -> void:
+	for al in allies.duplicate():
+		al.t = float(al.t) + dt
+		al.d = float(al.d) - SHRIMP_SPD * dt
+		var ln: int = int(al.ln)
+		if ln >= lanes.size() or float(al.d) <= 0.0 or int(al.hits) <= 0:
+			allies.erase(al)
+			continue
+		var p := lane_pos(ln, float(al.d))
+		var t = cells[int(al.ti)] if int(al.ti) < cells.size() else null
+		for e in enemies.duplicate():
+			if int(e.get("ln", 0)) != ln or al.hit.has(e.id):
+				continue
+			if epos(e).distance_to(p) > 30.0:
+				continue
+			al.hit[e.id] = true
+			al.hits = int(al.hits) - (SHRIMP_HITS if e.boss else 1)
+			_spark(epos(e), Color("#ff8a6a"), 6)
+			rings.append({"p": epos(e), "r": 4.0, "max": 26.0, "t": 0.18, "c": Color("#ffb39a"), "w": 3.0})
+			hurt(e, float(al.dmg), t)
+			if int(al.hits) <= 0:
+				break
 
 
 # ── 정글: 강타 · 갱킹 ──
@@ -4394,7 +4614,7 @@ func _hit(i: int, e, dmg: float, card: String, s = null) -> void:
 		beams.append({"pts": PackedVector2Array([cell_rect(i).get_center(), tp]), "t": 0.22, "t0": 0.22, "c": col, "w": 7.0, "beam": true})
 	if card != "" and enemies.has(e):
 		if card == "red":
-			e.stun = max(e.stun, _cc(e, 1.5 if not e.boss else 0.5))
+			e.stun = max(e.stun, _cc(e, 1.0 if not e.boss else 0.35))
 		else:
 			e.slow = 2.0
 		_float(tp + Vector2(0, -30), "레드카드" if card == "red" else "옐로카드", BAD if card == "red" else GOLD)
@@ -4460,6 +4680,15 @@ func _apply(i: int, e, dmg: float, a: Dictionary) -> void:
 	hurt(e, dmg, t)
 	if not enemies.has(e):
 		return
+	# 우거 약자멸시 — 체력 50% 아래로 떨어진 적에게 최대 체력 비례 추가 피해(적마다 한 번)
+	if a.has("weak") and not e.get("ugw", false) and e.hp < e.mhp * 0.5:
+		e["ugw"] = true
+		var xp := epos(e)
+		_float(xp + Vector2(0, -34), "약자멸시", Color("#c07bff"), 22)
+		rings.append({"p": xp, "r": 6.0, "max": 34.0, "t": 0.26, "c": Color("#c07bff"), "w": 4.0})
+		hurt(e, e.mhp * float(a.weak) * (0.5 if e.boss else 1.0), t)
+		if not enemies.has(e):
+			return
 	var boss_k := 0.25 if e.boss else 1.0
 	var p := tower_pos(t) if t != null else ""
 	# 탑 시너지: 기절·둔화·밀치기 지속 증가
@@ -4565,8 +4794,13 @@ func _step_zones(dt: float) -> void:
 			zones.erase(z)
 			continue
 		var t = cells[z.ti]
+		var hz: bool = z.get("hz", false)
 		for e in enemies.duplicate():
 			if epos(e).distance_to(z.p) <= z.r:
+				if hz and not z.hit.has(e.id):
+					z.hit[e.id] = true
+					e.stun = max(e.stun, _cc(e, HORIZON_STUN * (0.25 if e.boss else 1.0)))
+					rings.append({"p": epos(e), "r": 4.0, "max": 24.0, "t": 0.2, "c": Color("#d6a8ff"), "w": 3.0})
 				hurt(e, z.dps * dt, t)
 
 
@@ -4590,6 +4824,11 @@ func _step_fx(dt: float) -> void:
 		bm.t -= dt
 		if bm.t <= 0.0:
 			beams.erase(bm)
+	for ts in tosses.duplicate():
+		ts.t -= dt
+		if ts.t <= 0.0:
+			tosses.erase(ts)
+			rings.append({"p": ts.b, "r": 6.0, "max": 30.0, "t": 0.22, "c": Color("#ffb648"), "w": 3.0})
 	for f in floats.duplicate():
 		f.t -= dt
 		f.p.y -= 26.0 * dt
@@ -4621,7 +4860,7 @@ func _float_ui(p: Vector2, s: String, c: Color, fs: int = 24) -> void:
 
 func _bubble(i: int, s: String, force: bool) -> void:
 	var t = cells[i]
-	if t == null:
+	if t == null or s == "":
 		return
 	if not force and t.bub > 0.0:
 		return
@@ -4793,6 +5032,57 @@ func _icon_buff(k: String, c: Vector2, s: float, col: Color) -> void:
 		"gold":
 			draw_circle(c, s * 0.34, col)
 			draw_arc(c, s * 0.20, 0, TAU, 14, Color(0, 0, 0, 0.32), lw)
+
+
+# 치킨 다리 — 갈색 살 + 흰 뼈
+func _drumstick(p: Vector2, sz: float, rot: float, al: float = 1.0) -> void:
+	var dv := Vector2(cos(rot), sin(rot))
+	var bone := p - dv * sz * 0.9
+	draw_line(p, bone, Color(0.97, 0.95, 0.88, al), sz * 0.32)
+	draw_circle(bone - dv.orthogonal() * sz * 0.16, sz * 0.2, Color(0.97, 0.95, 0.88, al))
+	draw_circle(bone + dv.orthogonal() * sz * 0.16, sz * 0.2, Color(0.97, 0.95, 0.88, al))
+	draw_circle(p + dv * sz * 0.15, sz * 0.55, Color(0.78, 0.45, 0.16, al))
+	draw_circle(p + dv * sz * 0.05 - dv.orthogonal() * sz * 0.14, sz * 0.2, Color(0.95, 0.66, 0.3, al))
+
+
+# 피클 기획서 능력 연출 — 우거 그림자 · 겨울 흐접새우 · 태양 치킨
+func _draw_specials() -> void:
+	for i in range(cells.size()):
+		var t = cells[i]
+		if t == null:
+			continue
+		if float(t.get("sdw", 0.0)) > 0.0:
+			var sp: Vector2 = t.get("sdp", cell_rect(i).get_center())
+			var al: float = clamp(float(t.sdw) * 2.0, 0.0, 1.0)
+			var bob := sin(t_play * 6.0 + float(i)) * 3.0
+			var q := sp + Vector2(0, bob)
+			draw_circle(q + Vector2(0, 18), 16.0, Color(0, 0, 0, 0.25 * al))
+			draw_circle(q, 19.0, Color(0.12, 0.05, 0.22, 0.85 * al))
+			draw_arc(q, 21.0, 0, TAU, 24, Color(0.6, 0.42, 1.0, 0.9 * al), 3.0)
+			draw_line(q + Vector2(-11, -3), q + Vector2(-3, -1), Color(1.0, 0.3, 0.3, al), 3.0)
+			draw_line(q + Vector2(3, -1), q + Vector2(11, -3), Color(1.0, 0.3, 0.3, al), 3.0)
+		if float(t.get("ckb", 0.0)) > 0.0:
+			var r := cell_rect(i)
+			_drumstick(Vector2(r.end.x - 14.0, r.position.y + 38.0), 12.0, -0.8 + sin(t_play * 4.0) * 0.2,
+				clamp(float(t.ckb) * 2.0, 0.0, 1.0))
+	var stx: Texture2D = tex.get("hero_brj")
+	for al2 in allies:
+		var ln: int = int(al2.ln)
+		if ln >= lanes.size():
+			continue
+		var p := lane_pos(ln, float(al2.d))
+		var hop: float = abs(sin(float(al2.t) * 12.0)) * 6.0
+		var sz := 46.0
+		draw_circle(p + Vector2(0, 14), 14.0, Color(0, 0, 0, 0.25))
+		if stx:
+			var rr := Rect2(p.x - sz * 0.5, p.y - sz * 0.6 - hop, sz, sz)
+			draw_texture_rect(stx, rr, false)
+		else:
+			draw_circle(p, 16.0, Color("#ff8a6a"))
+	for ts in tosses:
+		var k: float = 1.0 - float(ts.t) / float(ts.t0)
+		var pp: Vector2 = ts.a.lerp(ts.b, k) + Vector2(0, -sin(k * PI) * 46.0)
+		_drumstick(pp, 10.0, k * TAU * 1.5)
 
 
 func _draw_shot(s) -> void:
@@ -5022,9 +5312,15 @@ func _draw() -> void:
 	_draw_map_live()
 	for z in zones:
 		var za: float = clamp(z.t, 0.0, 1.0)
+		if z.get("hz", false):   # 사건의 지평선 — 보라 우리
+			draw_circle(z.p, z.r, Color(0.45, 0.2, 0.8, 0.20 * za))
+			draw_arc(z.p, z.r, 0, TAU, 40, Color(0.78, 0.55, 1.0, 0.85 * za), 5.0)
+			draw_arc(z.p, z.r * 0.82, t_play * 2.0, t_play * 2.0 + PI * 1.4, 20, Color(0.9, 0.75, 1.0, 0.6 * za), 2.5)
+			continue
 		draw_circle(z.p, z.r, Color(1.0, 0.45, 0.1, 0.18 * za))
 		draw_arc(z.p, z.r, 0, TAU, 28, Color(1.0, 0.55, 0.2, 0.5 * za), 2.0)
 	_draw_cells()
+	_draw_specials()
 	_draw_buff_links()
 	for e in enemies:
 		_draw_enemy(e)
@@ -5566,7 +5862,7 @@ func _draw_tile(t, r: Rect2, a: float, ci: int = -1) -> void:
 	var pr := Rect2(r.position.x + 3.0, r.position.y + nh + ch, r.size.x - 6.0, r.size.y - nh - ch - bh - 1.0)
 	_rrect(pr, Color(col.darkened(0.72), a * 0.92), 4)
 	# 고유 그림이 없는 클랜원은 포지션 × 단계 그림(없으면 포지션 그림)
-	var img_key: String = sp.img if sp != null else ("td_%s_%d" % [p, st] if tex.has("td_%s_%d" % [p, st]) else "pos_" + p)
+	var img_key: String = String(sp.img) if sp != null and tex.has(String(sp.img)) else ("td_%s_%d" % [p, st] if tex.has("td_%s_%d" % [p, st]) else "pos_" + p)
 	var tx: Texture2D = tex.get(img_key, tex.get("hero_brj"))
 	if tx:
 		var s: float = min(pr.size.x - 2.0, pr.size.y - 2.0)
@@ -6428,6 +6724,13 @@ func _info_lines(i: int) -> Array:
 	if p == "jg" and not jk:
 		ds.append("정글 강타 · %d초 · 최대 체력 적 ×%d (보스 ×%d)" % [int(SMITE_CD), int(SMITE_X), int(SMITE_X * SMITE_BOSS)])
 		ds.append("정글 갱킹 · %d초 · 선두 적 ×%d" % [int(GANK_CD), int(GANK_X)])
+	if not jk and not hd:
+		if a.has("jgx"):
+			ds.append("강한 정글 · %s" % ("발동 중 · 피해 +%d%%" % int(round(float(a.jgx) * 100.0)) if bool(t.get("jgon", false)) else "더 센 정글 타워 없음"))
+		if a.has("toprow"):
+			ds.append("탑신병자 · %s" % ("맨 윗줄 · 발동 중" if _is_top_row(i) else "맨 윗줄 아님"))
+	if float(t.get("ckb", 0.0)) > 0.0:
+		ds.append("치킨 · 피해 +%d%% · 공속 +%d%% · %d초" % [int(round(float(t.get("ckd", 0.0)) * 100.0)), int(round(float(t.get("cks", 0.0)) * 100.0)), int(ceil(float(t.ckb)))])
 	var tk := t_trait(t)
 	if tk != "":
 		var on := _trait_mul(i) != Vector2.ONE
