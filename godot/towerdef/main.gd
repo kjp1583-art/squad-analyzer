@@ -70,7 +70,7 @@ const WAVE_SEC := 24.0
 const SPAWN_N := 18
 const SPAWN_SEC := 13.0
 const LIVES := 25
-# 난이도 — 0 쉬움(원래 밸런스 그대로) · 1 보통 · 2 어려움 · 3 지옥 · 4 불지옥. 적 체력·이동 속도·처치/웨이브 금화·목숨만 바꾼다
+# 난이도 — 0 쉬움(원래 밸런스 그대로) · 1 보통 · 2 어려움 · 3 지옥 · 4 불지옥 · 5 공허. 적 체력·이동 속도·처치/웨이브 금화·목숨만 바꾼다
 # 쉬움을 깨야 보통이 열리고, 보통을 깨야 어려움 … 불지옥까지 차례로 열린다(_unlocked · 2026-12-14 사장님 지시)
 const DIFF := [
 	{"nm": "쉬움", "hp": 1.0, "sp": 1.0, "gold": 1.0, "lives": 25, "col": Color("#5fd16a")},
@@ -78,6 +78,8 @@ const DIFF := [
 	{"nm": "어려움", "hp": 1.22, "sp": 1.05, "gold": 0.95, "lives": 15, "col": Color("#e2334f")},
 	{"nm": "지옥", "hp": 1.45, "sp": 1.1, "gold": 0.92, "lives": 10, "col": Color("#b05cff")},
 	{"nm": "불지옥", "hp": 1.75, "sp": 1.14, "gold": 0.88, "lives": 5, "col": Color("#ff6a1f")},
+	# 2026-12-15 사장님 「불지옥 다음 난이도 공허」 — 불지옥을 깨면 열린다. 목숨 3이라 관문 보스 하나만 놓쳐도 끝
+	{"nm": "공허", "hp": 2.1, "sp": 1.18, "gold": 0.85, "lives": 3, "col": Color("#8f7dff")},
 ]
 const BOSS_LEAK := 8
 const START_GOLD := 150
@@ -120,6 +122,11 @@ const BLEED_MAX := 12           # 한 적에게 쌓이는 출혈 중첩 상한(�
 # 군중 제어 반복 감소 — 같은 적에게 기절·밀치기·뒷걸음이 이어질수록 지속(거리)이 CC_DR 배씩 줄어든다
 const CC_DR := 0.65
 const CC_DR_MIN := 0.2
+# 2026-12-15 사장님 「후반에 CC가 겹쳐 라인 몬스터가 아예 못 움직인다」 → ① 기절·뒷걸음이 풀리면 CC_IMM 초 동안 다시 안 걸림
+# (묶인 동안 새 기절로 늘어나지 않음 · 밀치기는 한 번 밀린 뒤 KNOCK_IMM 초) ③ 둔화(빙결·늪 등)를 아무리 겹쳐도 이동속도는 SLOW_CAP 아래로 안 떨어짐(최대 70% 둔화)
+const CC_IMM := 1.0
+const KNOCK_IMM := 0.8
+const SLOW_CAP := 0.30
 const CC_DECAY := 0.5           # 초당 중첩 감소량
 # 강화 — 포지션마다 공격력·공속 따로. 50웨이브 볼륨에 맞춰 상한 30
 const UP_MAX := 30
@@ -348,15 +355,17 @@ const HIDDEN := {
 		"ds": ["5포지션 2中+ 전부 소모 · 판당 1회", "7명 연쇄 · 처치 금화 ×3", "공격마다 50% 금화 +2"],
 		"ab": {"nm": "군단", "k": "chain", "cd": 1.6, "dmg": 15.0, "rng": 280.0, "n": 7, "goldp": 0.5, "gold": 2, "killgold": 3}},
 }
-const REC_KEYS := ["gale", "ironwall", "dragon", "master"]
+# 2026-12-15 사장님 「질풍추격·철벽진형 같은 퀘스트조합유닛 삭제」 — 조합식을 비워 새로 만들 수 없게 한다.
+# HIDDEN 표는 남긴다(오늘 이어하던 판·옛 로그의 히든 타워가 깨지지 않게). 조합 버튼·패널·자동 플레이 합성도 꺼진다.
+const REC_KEYS := []
 
 # ── 2단계: 판마다 도전하는 미니 미션 5종 ──
 const MISSION_DEF := [
 	{"k": "merge3", "nm": "첫 합성 3회", "goal": 3, "rew": "gold", "amt": 40, "rtxt": "금화 +40"},
 	{"k": "syn4", "nm": "포지션 시너지 4단계", "goal": 4, "rew": "freesum", "amt": 3, "rtxt": "무료 소환 3회"},
 	{"k": "full", "nm": "풀스쿼드 달성", "goal": 5, "rew": "gold", "amt": 80, "rtxt": "금화 +80"},
-	{"k": "grow15", "nm": "성장 타워 15킬", "goal": 15, "rew": "freeup", "amt": 2, "rtxt": "무료 강화 2회"},
-	{"k": "hidden", "nm": "히든 조합 · 0티어 소환", "goal": 1, "rew": "life", "amt": 3, "rtxt": "목숨 +3"},
+	{"k": "grow15", "nm": "성장 타워 15킬", "goal": 15, "rew": "gold", "amt": 60, "rtxt": "금화 +60"},
+	{"k": "hidden", "nm": "최고 단계(1上) 만들기", "goal": 1, "rew": "life", "amt": 3, "rtxt": "목숨 +3"},
 ]
 const MIS_ALL_GOLD := 100
 
@@ -471,12 +480,12 @@ var gold := START_GOLD
 var gold_acc := 0.0            # 처치 금화 소수점 모으기
 var lives := LIVES
 var diff := 0              # 난이도(DIFF 인덱스) — 첫 화면에서 고르고, 고른 값은 저장
-var best_d := [0, 0, 0, 0, 0]    # 난이도별 최고 웨이브(깨면 WAVES+1)
+var best_d := [0, 0, 0, 0, 0, 0]  # 난이도별 최고 웨이브(깨면 WAVES+1)
 # 난이도별 「깬 적 있음」 — 웨이브 수가 20→50→100 으로 바뀌어 옛 클리어(21·51)가 best_d 로는 깬 걸로 안 보였다
 # (2026-12-15 아리 제보 「이지 깼는데 보통이 안 열림」). 이제 깨면 이 표에 남고, 디스코드 로그인 기록(window.td_clr)도 합친다.
-var clr_d := [false, false, false, false, false]
+var clr_d := [false, false, false, false, false, false]
 var clr_poll := ""
-var today_d := [0, 0, 0, 0, 0]   # 난이도별 오늘 최고
+var today_d := [0, 0, 0, 0, 0, 0]   # 난이도별 오늘 최고
 var unlock_msg := ""             # 이번 판으로 새로 열린 난이도(결과 화면에 띄움)
 var summons := 0
 var kills := 0
@@ -487,7 +496,7 @@ var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-15a"
+const LOG_VER := "2026-12-15b"
 var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
@@ -571,7 +580,7 @@ const RUN_KEYS := ["wave", "wave_t", "spawn_left", "spawn_t", "gold", "lives", "
 var run_wave := 0          # 이어할 판의 웨이브(0이면 없음)
 var run_diff := 0
 func _diff_rect(i: int) -> Rect2:
-	return Rect2(88 + i * 110, 1162, 104, 60)
+	return Rect2(36 + i * 110, 1162, 104, 60)
 
 
 # 난이도 해금: 바로 아래 난이도를 깼거나, 이미 그 난이도로 뛴 기록이 있으면(예전부터 보통·어려움을 하던 사람) 열려 있다
@@ -1248,15 +1257,13 @@ func _demo(k: String) -> void:
 	enemies[enemies.size() - 1].d = 900.0
 	enemies[enemies.size() - 1].hp = 1e9
 	enemies[enemies.size() - 1].mhp = 2e9
-	cells[8] = _new_hidden("gale", 0.4)
-	cells[13] = _new_hidden("ironwall", 0.4)
 	_recalc_syn()
 	_recalc_recipes()
 	if k == "reward":
 		_boss_reward()
 	elif k == "reward2":
 		_boss_reward()
-		rewards = ["upfree", "freesum", "life"]
+		rewards = ["gold", "freesum", "life"]
 	elif k == "drag":
 		# 단계 색·드래그 점선 가이드 확인 — 1~9단계를 고루 깔고 같은 사람 셋을 흩어 둔 뒤 하나를 끄는 중
 		for i in range(cells.size()):
@@ -2806,6 +2813,8 @@ func _upgrade(kind: String, p: String) -> bool:
 # ── 보스 보상 ──
 func _boss_reward() -> void:
 	var pool: Array = REWARDS.keys()
+	# 2026-12-15 사장님 「무료강화 삭제」 — 카드에서 뺀다(표는 이어하던 판의 보상 화면이 깨지지 않게 남긴다)
+	pool.erase("upfree")
 	_shuffle(pool, rng)
 	rewards = pool.slice(0, 3)
 	state = "reward"
@@ -2997,7 +3006,7 @@ func _press(p: Vector2) -> void:
 			sell_arm = -1
 			play_sfx("click")
 			return
-		if r_rec().has_point(p):
+		if not REC_KEYS.is_empty() and r_rec().has_point(p):
 			rec_open = true
 			sel_cell = -1
 			play_sfx("click")
@@ -3495,21 +3504,31 @@ func _step_enemies(dt: float) -> void:
 				_say_at(epos(e), lines[e.line % lines.size()], true)
 				e.line += 1
 			_step_boss_gk(e, dt)
+		if float(e.get("imm", 0.0)) > 0.0:
+			e.imm = float(e.imm) - dt
+		if float(e.get("kimm", 0.0)) > 0.0:
+			e.kimm = float(e.kimm) - dt
 		if e.stun > 0.0:
 			e.stun -= dt
+			if e.stun <= 0.0:
+				e["imm"] = CC_IMM
 			continue
 		var sp: float = e.sp
 		if float(e.get("dash", 0.0)) > 0.0:
 			sp *= GK_DASH_MUL
 		if bool(e.get("enr", false)):
 			sp *= GK_ENR_MUL
+		var sf := 1.0
 		if e.slow > 0.0:
 			e.slow -= dt
-			sp *= float(e.get("slowm", 0.52))
+			sf *= float(e.get("slowm", 0.52))
 		if ezone(e) == "swamp":
-			sp *= SWAMP_SLOW
+			sf *= SWAMP_SLOW
+		sp *= max(sf, SLOW_CAP)
 		if e.charm > 0.0:
 			e.charm -= dt
+			if e.charm <= 0.0:
+				e["imm"] = CC_IMM
 			e.d = max(0.0, e.d - sp * 0.6 * dt)
 			continue
 		e.d += sp * dt
@@ -4217,12 +4236,12 @@ func _apply(i: int, e, dmg: float, a: Dictionary) -> void:
 			cc = 1.0 + float(SYN_CC[tr - 1])
 	if a.k == "swap":
 		if p == "top":
-			e.d = max(0.0, e.d - _cc(e, 40.0 * boss_k * cc))
+			e.d = max(0.0, e.d - _cc(e, 40.0 * boss_k * cc, "knock"))
 		else:
 			e.slow = 2.4 * cc
 			e.slowm = 0.52
 	if a.has("knock"):
-		e.d = max(0.0, e.d - _cc(e, a.knock * boss_k * cc))
+		e.d = max(0.0, e.d - _cc(e, a.knock * boss_k * cc, "knock"))
 	if a.has("slow"):
 		e.slow = float(a.slow) * cc
 		e.slowm = float(a.get("slowm", 0.52))
@@ -4252,7 +4271,13 @@ func _apply(i: int, e, dmg: float, a: Dictionary) -> void:
 
 
 # 군중 제어 반복 감소 — 이번 효과의 지속(거리)을 줄여 돌려주고 중첩을 하나 올린다
-func _cc(e, v: float) -> float:
+func _cc(e, v: float, kind: String = "stun") -> float:
+	if kind == "knock":
+		if float(e.get("kimm", 0.0)) > 0.0:
+			return 0.0
+		e["kimm"] = KNOCK_IMM
+	elif float(e.get("imm", 0.0)) > 0.0 or e.stun > 0.0 or e.charm > 0.0:
+		return 0.0   # 면역 중이거나 이미 묶여 있으면 새로 걸지도, 늘리지도 않는다(끝나면 면역)
 	var n := float(e.get("ccn", 0.0))
 	e["ccn"] = n + 1.0
 	return v * max(CC_DR_MIN, pow(CC_DR, n))
@@ -5680,8 +5705,11 @@ func _draw_syn_panel() -> void:
 
 
 func _draw_entry_buttons() -> void:
-	# 조합 — 재료가 모이면 금테가 반짝인다
+	# 조합 — 재료가 모이면 금테가 반짝인다(히든 조합이 없으면 그리지 않는다)
 	var pulse: float = 0.5 + 0.5 * sin(t_play * 6.5)
+	if REC_KEYS.is_empty():
+		_draw_entry_rest(pulse)
+		return
 	var hot := rec_ok.size() > 0
 	_btn(r_rec(), Color(0.10, 0.16, 0.09, 0.92), Color(GOLD, 0.55 + 0.45 * pulse) if hot else Color(1, 1, 1, 0.16))
 	if hot:
@@ -5691,6 +5719,10 @@ func _draw_entry_buttons() -> void:
 		GOLD if hot else Color(1, 1, 1, 0.40), r_rec().size.x)
 	if hot:
 		draw_circle(Vector2(r_rec().end.x - 8, r_rec().position.y + 8), 4.0 + 2.0 * pulse, Color(1, 0.95, 0.55, 0.55 + 0.45 * pulse))
+	_draw_entry_rest(pulse)
+
+
+func _draw_entry_rest(_pulse: float) -> void:
 	# 미션
 	var dn := _mis_done_n()
 	var all_done := mis.size() > 0 and dn >= mis.size()

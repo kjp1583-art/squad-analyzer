@@ -9,8 +9,8 @@
 (function () {
   var API = 'https://hth3thmujs.apps.bot-hosting.cloud';
   var DISCORD_CLIENT_ID = '1520763174675022028';
-  var DIFF = ['쉬움', '보통', '어려움', '지옥', '불지옥'];
-  var DCOL = ['#5fd16a', '#ffcf3f', '#e2334f', '#b05cff', '#ff6a1f'];
+  var DIFF = ['쉬움', '보통', '어려움', '지옥', '불지옥', '공허'];
+  var DCOL = ['#5fd16a', '#ffcf3f', '#e2334f', '#b05cff', '#ff6a1f', '#8f7dff'];
   var WAVES = 100;
   var IMG = 'keyart/ka.webp?v=20261214b';
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -195,7 +195,7 @@
   if (noCover) { spdCheck(); return; }
 
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-  var tags = ['🐣 클랜원 소환', '🔗 같은 사람 합치기', '🗺 자리 전략', '🔥 불지옥까지'];
+  var tags = ['🐣 클랜원 소환', '🔗 같은 사람 합치기', '🗺 자리 전략', '🌀 공허까지'];
   el = document.createElement('div');
   el.id = 'ka';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '스쿼드 타워디펜스');
@@ -204,7 +204,7 @@
     '<div class="tags">' + tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div>' +
     '<button type="button" class="go" disabled><i class="bar"></i><span>로딩 0%</span></button>' +
     '<div class="acct"></div><div class="board"></div><a class="muted" href="stats.html" target="_blank" rel="noopener" style="color:#b9a98c">📊 모두의 플레이 통계 보기</a>' +
-    '<div class="muted">쉬움을 깨면 보통, 보통을 깨면 어려움 … 불지옥까지 차례로 열려요.</div></div></div></div>';
+    '<div class="muted">쉬움을 깨면 보통, 보통을 깨면 어려움 … 불지옥, 공허까지 차례로 열려요.</div></div></div></div>';
   document.body.appendChild(el);
   btn = el.querySelector('.go'); lab = btn.querySelector('span'); bar = btn.querySelector('.bar');
   render(); loadBoard();
