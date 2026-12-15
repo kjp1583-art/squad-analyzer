@@ -89,7 +89,7 @@ const WAVE_SEC := 24.0
 const SPAWN_N := 18
 const SPAWN_SEC := 13.0
 const LIVES := 25
-# 난이도 — 0 쉬움(원래 밸런스 그대로) · 1 보통 · 2 어려움 · 3 지옥 · 4 불지옥 · 5 공허. 적 체력·이동 속도·처치/웨이브 금화·목숨만 바꾼다
+# 난이도 — 0 쉬움(원래 밸런스 그대로) · 1 보통 · 2 어려움 · 3 지옥 · 4 불지옥 · 5 공허 · 6 신. 적 체력·이동 속도·처치/웨이브 금화·목숨만 바꾼다
 # 쉬움을 깨야 보통이 열리고, 보통을 깨야 어려움 … 불지옥까지 차례로 열린다(_unlocked · 2026-12-14 사장님 지시)
 const DIFF := [
 	{"nm": "쉬움", "hp": 1.0, "sp": 1.0, "gold": 1.0, "lives": 25, "col": Color("#5fd16a")},
@@ -99,6 +99,8 @@ const DIFF := [
 	{"nm": "불지옥", "hp": 1.75, "sp": 1.14, "gold": 0.88, "lives": 5, "col": Color("#ff6a1f")},
 	# 2026-12-15 사장님 「불지옥 다음 난이도 공허」 — 불지옥을 깨면 열린다. 목숨 3이라 관문 보스 하나만 놓쳐도 끝
 	{"nm": "공허", "hp": 2.1, "sp": 1.18, "gold": 0.85, "lives": 3, "col": Color("#8f7dff")},
+	# 2026-12-15 사장님 「공허 다음 신 난이도」 — 공허를 깨면 열리는 마지막 난이도. 공허와 같은 폭(체력 ×1.2)으로 올리고 목숨 2
+	{"nm": "신", "hp": 2.5, "sp": 1.22, "gold": 0.82, "lives": 2, "col": Color("#ffe08a")},
 ]
 const BOSS_LEAK := 8
 const START_GOLD := 250          # 2026-12-15 사장님 「스타트 금액 100원 추가」 150 → 250
@@ -506,12 +508,12 @@ var gold := START_GOLD
 var gold_acc := 0.0            # 처치 금화 소수점 모으기
 var lives := LIVES
 var diff := 0              # 난이도(DIFF 인덱스) — 첫 화면에서 고르고, 고른 값은 저장
-var best_d := [0, 0, 0, 0, 0, 0]  # 난이도별 최고 웨이브(깨면 WAVES+1)
+var best_d := [0, 0, 0, 0, 0, 0, 0]  # 난이도별 최고 웨이브(깨면 WAVES+1)
 # 난이도별 「깬 적 있음」 — 웨이브 수가 20→50→100 으로 바뀌어 옛 클리어(21·51)가 best_d 로는 깬 걸로 안 보였다
 # (2026-12-15 아리 제보 「이지 깼는데 보통이 안 열림」). 이제 깨면 이 표에 남고, 디스코드 로그인 기록(window.td_clr)도 합친다.
-var clr_d := [false, false, false, false, false, false]
+var clr_d := [false, false, false, false, false, false, false]
 var clr_poll := ""
-var today_d := [0, 0, 0, 0, 0, 0]   # 난이도별 오늘 최고
+var today_d := [0, 0, 0, 0, 0, 0, 0]   # 난이도별 오늘 최고
 var unlock_msg := ""             # 이번 판으로 새로 열린 난이도(결과 화면에 띄움)
 var summons := 0
 var kills := 0
@@ -522,7 +524,7 @@ var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-15e"
+const LOG_VER := "2026-12-15f"
 var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
@@ -606,7 +608,11 @@ const RUN_KEYS := ["wave", "wave_t", "spawn_left", "spawn_t", "gold", "lives", "
 var run_wave := 0          # 이어할 판의 웨이브(0이면 없음)
 var run_diff := 0
 func _diff_rect(i: int) -> Rect2:
-	return Rect2(36 + i * 110, 1162, 104, 60)
+	# 난이도 7개(신 추가) — 한 줄에 다 들어가게 폭을 나눈다
+	var n := DIFF.size()
+	var gap := 6.0
+	var w := (W - 48.0 - gap * float(n - 1)) / float(n)
+	return Rect2(24.0 + float(i) * (w + gap), 1162, w, 60)
 
 
 # 난이도 해금: 바로 아래 난이도를 깼거나, 이미 그 난이도로 뛴 기록이 있으면(예전부터 보통·어려움을 하던 사람) 열려 있다
