@@ -11,6 +11,8 @@
     게임의 0티어(10단)는 히든 조합 전용이라 사람을 두지 않는다
   - 티어는 지금 이름 줄(없으면 그 사람 줄 중 가장 높은 것), 포지션은 CLAN_POSITIONS(지금 이름 줄 우선)
   - 탈퇴자(DEPARTED)는 뺀다
+  - 2026-12-15 사장님 「1티어 유닛이 너무 부족하니까 휴면에 있는 겨울, kbj06238(=KBJ0628), 승수, 하리도리, daype 추가」:
+    DORMANT 의 사람은 판수·0티어 규칙과 상관없이 넣는다. 시트 티어가 0(휴면)이면 1上으로, 1티어면 그 티어 그대로
 
   python3 tooling/towerdef_members.py <squad_sheet.xlsx> <people.json>
 스냅샷 받는 법:
@@ -24,6 +26,7 @@ STAGE = {"3下": 1, "3中": 2, "3上": 3, "2下": 4, "2中": 5, "2上": 6, "1下
 POS = {"탑": "top", "정글": "jg", "미드": "mid", "원딜": "ad", "서폿": "sup"}
 MIN_G90 = 10
 SPECIAL_MIN = 10
+DORMANT = {"겨울", "kbj0628", "승수", "하리도리", "daype"}   # norm 이름
 DAYS = 90
 TABS = ["CLASSIC_NORMAL", "KIWI_KIWI"]
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -88,6 +91,8 @@ def main(xlsx, people_path):
         if not r or not r[0]:
             continue
         n, t = str(r[0]).strip(), str(r[1]).strip()
+        if norm(n) in DORMANT and t == "0":
+            t = "1上"
         if t not in STAGE or t == "0" or norm(n) in dep:
             continue
         s = name2p.get(norm(n), set())
@@ -109,11 +114,14 @@ def main(xlsx, people_path):
         m = {"n": cur, "t": t, "s": STAGE[t], "p": p, "g90": g90}
         if key and key != norm(cur):
             m["key"] = key
-        if g90 >= MIN_G90 or (key and g90 >= SPECIAL_MIN):
+        if g90 >= MIN_G90 or (key and g90 >= SPECIAL_MIN) or any(norm(x) in DORMANT for x in names):
             out.append(m)
         else:
             dropped.append((g90, cur, t, str(last_d.get(pi, "-"))))
     for n, t in nop:
+        if norm(n) in DORMANT:   # 신원표에 없는 휴면 인원(Daype 등)도 시트 이름 그대로 넣는다
+            out.append({"n": n, "t": t, "s": STAGE[t], "p": pos.get(norm(n), ""), "g90": 0})
+            continue
         dropped.append((0, n, t, "-"))
     out.sort(key=lambda m: (m["s"], m["n"]))
     dst = os.path.join(ROOT, "godot", "towerdef", "data", "members.json")

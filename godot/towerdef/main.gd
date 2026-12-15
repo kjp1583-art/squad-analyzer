@@ -124,6 +124,7 @@ const SUMMON_COST := 50
 const SELL_BACK := [35, 50, 70, 100, 140, 200, 280, 400, 560, 560]
 const HP0 := 66
 const HPG := 1.178           # 1~50웨이브 완만한 체력 곡선
+const HP_X := 2.0            # 2026-12-15 사장님 「너무 쉬운데? 몬스터 체력을 2배는」 — 모든 난이도·보스·갱킹 소환까지 한꺼번에
 const ESPD := 70.0
 const KILL_GOLD := 1
 const KILL_GOLD_W := 0.22      # 웨이브당 처치 금화 증가
@@ -456,6 +457,11 @@ var tex := {}
 var members: Array = []
 var roster: Array = [[], [], [], [], [], [], [], [], [], []]
 var seed_day := ""
+# 2026-12-15 사장님 「게임 스타트유닛이 매번 똑같은 기분」 — 소환 난수·등급별 명단을 날짜 시드 하나로 묶어 두면
+# 새로고침할 때마다 같은 순서로 같은 사람이 나오고, 1下처럼 9명 넘는 등급은 하루 종일 같은 두 명이 빠졌다.
+# 이제 판마다 새 시드(지도는 그대로 날짜별). --seed 를 준 시험은 그 값 그대로라 재현된다.
+var game_seed := 0
+var fixed_seed := false
 var mirror := false
 
 # 길 — lanes[k] = {"pts", "seg", "len", "zones": [[d0, d1, "swamp"|"canyon"]]}. pts·seg_len·path_len은 0번 길(그리기·데모용)
@@ -516,7 +522,7 @@ var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-15c"
+const LOG_VER := "2026-12-15d"
 var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
@@ -1064,6 +1070,7 @@ func _ready() -> void:
 			autoplay = true
 		if a.begins_with("--seed="):
 			seed_v = int(a.substr(7))
+			fixed_seed = true
 		if a.begins_with("--diff="):
 			diff = clampi(int(a.substr(7)), 0, DIFF.size() - 1)
 		if a == "--fast":
@@ -1718,7 +1725,9 @@ func wp(w: int) -> float:
 
 
 func wave_hp(w: int) -> float:
-	return HP0 * pow(HPG, wp(w) - 1.0) * float(DIFF[diff].hp) * map_hp * econ_hp(w)
+	# 첫 관문 보스(10웨이브) 전에 판이 끝나지 않게 1웨이브 1.5배 → 10웨이브부터 2배
+	var hx: float = lerpf(1.5, HP_X, clampf(float(max(w, 1) - 1) / 9.0, 0.0, 1.0))
+	return HP0 * hx * pow(HPG, wp(w) - 1.0) * float(DIFF[diff].hp) * map_hp * econ_hp(w)
 
 
 func wave_armor(w: int) -> float:
@@ -2129,6 +2138,7 @@ func _autosave() -> void:
 		d[k] = get(k)
 	d["rng"] = rng.state
 	d["grng"] = grng.state
+	d["gseed"] = game_seed
 	var cf := ConfigFile.new()
 	cf.set_value("r", "day", seed_day)
 	cf.set_value("r", "data", d)
@@ -2158,6 +2168,8 @@ func _continue() -> bool:
 	for k in RUN_KEYS:
 		if d.has(k):
 			set(k, d[k])
+	game_seed = int(d.get("gseed", map_seed))   # 예전 저장(날짜 명단)은 날짜 시드로
+	_build_roster(game_seed)
 	rng.state = int(d.get("rng", rng.state))
 	grng.state = int(d.get("grng", grng.state))
 	# 2026-12-15 강화 상한 30 → 20 — 예전 판의 강화 단계는 새 상한까지만
@@ -2200,6 +2212,13 @@ func _tut_finish() -> void:
 
 # ── 판 흐름 ──
 func _start() -> void:
+	if fixed_seed:
+		game_seed = map_seed
+	else:
+		game_seed = int(Time.get_unix_time_from_system() * 1000.0) ^ Time.get_ticks_usec() ^ (randi() << 20)
+	rng.seed = game_seed
+	grng.seed = game_seed + 606
+	_build_roster(game_seed)
 	state = "play"
 	wave = 0
 	wave_t = 3.0
