@@ -617,6 +617,9 @@ const RT_SPEED := Rect2(558, 928, 72, 120)
 const RT_PAUSE := Rect2(636, 928, 72, 120)
 const RT_MUTE := Rect2(660, 14, 48, 44)
 const R_START := Rect2(160, 1040, 400, 110)
+# 2026-12-15 사장님 「클리어 시 다시하기만 있는데 메인 화면 돌아가기·다음 난이도 넘어가기 추가」 — 결과 화면 버튼
+const R_NEXT := Rect2(160, 948, 400, 80)    # 다음 난이도로(깼고 다음 난이도가 있을 때만)
+const R_HOME := Rect2(160, 1166, 400, 74)   # 메인 화면으로
 const R_RANK := Rect2(250, 300, 220, 50)   # 첫 화면 「🏆 순위표」(웹에서만 — 키아트 덮개를 다시 연다)
 const UP_X := 12.0
 const UP_Y := 1060.0
@@ -3146,6 +3149,17 @@ func _press(p: Vector2) -> void:
 						_save_cfg()
 						play_sfx("click")
 						return
+			if state == "over" and _has_next() and R_NEXT.has_point(p):
+				play_sfx("click")
+				diff += 1
+				_sync_best()
+				_save_cfg()
+				_start()
+				return
+			if state == "over" and R_HOME.has_point(p):
+				play_sfx("click")
+				_go_title()
+				return
 			if R_START.has_point(p):
 				play_sfx("click")
 				_start()
@@ -3304,6 +3318,12 @@ func _process(delta: float) -> void:
 				drag_from = src
 				dragging = true
 				drag_pos = Vector2(330, 500)
+		elif shot_demo == "won":   # 결과 화면 버튼 확인(클리어 · 다음 난이도 열림)
+			autoplay = false
+			won = true
+			state = "over"
+			clr_d[diff] = true
+			unlock_msg = "%s 난이도가 열렸어요!" % DIFF[diff + 1].nm
 		elif shot_demo == "lock":   # 잠긴 타워 하나를 골라 정보창의 잠금 버튼을 보인다
 			var lc := cell_at(Vector2(230, 400)) if not wmap else 10
 			var lc2 := cell_at(Vector2(590, 620)) if not wmap else 22
@@ -6555,8 +6575,26 @@ func _draw_over() -> void:
 		y += 64
 	if unlock_msg != "":
 		_text(Vector2(0, 900), unlock_msg, 34, DIFF[min(diff + 1, DIFF.size() - 1)].col, W, true)
+	if _has_next():
+		var nc: Color = DIFF[diff + 1].col
+		_btn(R_NEXT, Color(nc.darkened(0.45)), nc)
+		_text(Vector2(R_NEXT.position.x, R_NEXT.position.y + 52), "다음 난이도 · %s ▶" % DIFF[diff + 1].nm, 32, Color.WHITE, R_NEXT.size.x, true)
 	_btn(R_START, Color("#3f7d34"), GOLD)
 	_text(Vector2(R_START.position.x, R_START.position.y + 74), "다시", 50, Color.WHITE, R_START.size.x, true)
+	_btn(R_HOME, Color(0.16, 0.18, 0.24), Color(1, 1, 1, 0.55))
+	_text(Vector2(R_HOME.position.x, R_HOME.position.y + 48), "메인 화면", 30, Color.WHITE, R_HOME.size.x, true)
+
+
+# 결과 화면 「다음 난이도」 — 깼고, 다음 난이도가 있고, 열려 있을 때만(해금 저장은 _over → _save_best 에서 이미 끝났다)
+func _has_next() -> bool:
+	return state == "over" and won and diff + 1 < DIFF.size() and _unlocked(diff + 1)
+
+
+func _go_title() -> void:
+	state = "title"
+	unlock_msg = ""
+	lose_why = ""
+	_sync_best()
 
 
 # ── 시험용 자동 플레이(사람 플레이에는 안 쓰임) ──
