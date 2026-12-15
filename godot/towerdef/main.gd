@@ -472,6 +472,10 @@ var gold_acc := 0.0            # 처치 금화 소수점 모으기
 var lives := LIVES
 var diff := 0              # 난이도(DIFF 인덱스) — 첫 화면에서 고르고, 고른 값은 저장
 var best_d := [0, 0, 0, 0, 0]    # 난이도별 최고 웨이브(깨면 WAVES+1)
+# 난이도별 「깬 적 있음」 — 웨이브 수가 20→50→100 으로 바뀌어 옛 클리어(21·51)가 best_d 로는 깬 걸로 안 보였다
+# (2026-12-15 아리 제보 「이지 깼는데 보통이 안 열림」). 이제 깨면 이 표에 남고, 디스코드 로그인 기록(window.td_clr)도 합친다.
+var clr_d := [false, false, false, false, false]
+var clr_poll := ""
 var today_d := [0, 0, 0, 0, 0]   # 난이도별 오늘 최고
 var unlock_msg := ""             # 이번 판으로 새로 열린 난이도(결과 화면에 띄움)
 var summons := 0
@@ -572,7 +576,7 @@ func _diff_rect(i: int) -> Rect2:
 
 # 난이도 해금: 바로 아래 난이도를 깼거나, 이미 그 난이도로 뛴 기록이 있으면(예전부터 보통·어려움을 하던 사람) 열려 있다
 func _unlocked(d: int) -> bool:
-	return autoplay or d <= 0 or int(best_d[d]) > 0 or int(best_d[d - 1]) > WAVES
+	return autoplay or d <= 0 or int(best_d[d]) > 0 or int(best_d[d - 1]) > WAVES or bool(clr_d[d - 1])
 
 var best_wave := 0
 var best_day := ""
@@ -1959,6 +1963,10 @@ func _load_best() -> void:
 		for d in range(DIFF.size()):
 			best_d[d] = int(cf.get_value("b", _bkey("all", d), 0))
 			today_d[d] = int(cf.get_value("b", _bkey("today", d), 0)) if best_day == seed_day else 0
+			clr_d[d] = bool(cf.get_value("b", _bkey("clr", d), false))
+			# 100웨이브 이전 저장(wv 없음): 20웨이브판 클리어 21 · 50웨이브판 클리어 51 을 깬 것으로 옮긴다
+			if int(cf.get_value("b", "wv", 0)) < WAVES and (best_d[d] == 21 or best_d[d] == 51):
+				clr_d[d] = true
 	while diff > 0 and not _unlocked(diff):
 		diff -= 1
 	_sync_best()
@@ -1973,6 +1981,8 @@ func _save_best() -> void:
 	var w := wave if not won else WAVES + 1
 	var was := _unlocked(diff + 1) if diff + 1 < DIFF.size() else true
 	best_d[diff] = max(int(best_d[diff]), w)
+	if won:
+		clr_d[diff] = true
 	unlock_msg = ""
 	if not was and _unlocked(diff + 1):
 		unlock_msg = "%s 난이도가 열렸어요!" % DIFF[diff + 1].nm
@@ -1990,6 +2000,8 @@ func _save_cfg() -> void:
 	for d in range(DIFF.size()):
 		cf.set_value("b", _bkey("all", d), best_d[d])
 		cf.set_value("b", _bkey("today", d), today_d[d])
+		cf.set_value("b", _bkey("clr", d), clr_d[d])
+	cf.set_value("b", "wv", WAVES)
 	cf.set_value("b", "tut", tut_done)
 	cf.set_value("b", "auto", auto_merge)
 	cf.set_value("b", "vbgm", vol_bgm)
@@ -2202,6 +2214,26 @@ func _spd_ok() -> bool:
 	if autoplay or not OS.has_feature("web"):
 		return true
 	return bool(JavaScriptBridge.eval("!!window.td_spd", true))
+
+
+# 디스코드 로그인한 사람의 서버 클리어 기록(keyart.js 가 /td/me 의 clr 를 window.td_clr 에 둔다) — 다른 기기에서 깬 것도 연다
+func _clr_sync() -> void:
+	if autoplay or not OS.has_feature("web"):
+		return
+	var js = JavaScriptBridge.eval("JSON.stringify(window.td_clr || [])", true)
+	if typeof(js) != TYPE_STRING or String(js) == clr_poll:
+		return
+	clr_poll = String(js)
+	var arr = JSON.parse_string(clr_poll)
+	if typeof(arr) != TYPE_ARRAY:
+		return
+	var ch := false
+	for d in range(min(arr.size(), clr_d.size())):
+		if arr[d] == true and not clr_d[d]:
+			clr_d[d] = true
+			ch = true
+	if ch:
+		_save_cfg()
 
 
 func _open_rank() -> void:
@@ -3138,6 +3170,7 @@ func _process(delta: float) -> void:
 	if spd_ok_t <= 0.0:
 		spd_ok_t = 1.0
 		spd_ok_c = _spd_ok()
+		_clr_sync()
 		if not spd_ok_c and speed_x > 1:
 			speed_x = 1
 	var vs := get_viewport_rect().size

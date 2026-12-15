@@ -174,6 +174,7 @@
     var c = document.getElementById('canvas'); if (c) c.focus();
     setTimeout(function () { el.classList.add('gone'); }, 450);
   }
+  // 🔓 난이도 해금 — /td/me 의 clr(난이도별 깬 적 있음)를 window.td_clr 로 둔다(게임 main.gd _clr_sync 가 1초마다 읽어 저장).
   // ⏩ 2·3배속 해금(디스코드 맛동산 상점 「배속 해금」) — 봇 /td/me 의 spd → window.td_spd(게임 main.gd _spd_ok 가 읽는다).
   //    봇에 잠깐 못 닿으면 같은 디스코드 계정의 지난 확인값을 쓴다(산 사람이 1배속으로 묶이지 않게).
   var SPD = 'td_spd_ok';
@@ -182,7 +183,7 @@
     var u = dcUser(); window.td_spd = false;
     if (!u) return;
     try { if (localStorage.getItem(SPD) === u.id) window.td_spd = true; } catch (e) {}
-    api('/td/me', { token: u.token }).then(function (j) { if (j && j.ok) { ME = j; spdSet(u, j.spd === true); render(); } });
+    api('/td/me', { token: u.token }).then(function (j) { if (j && j.ok) { ME = j; spdSet(u, j.spd === true); if (Array.isArray(j.clr)) window.td_clr = j.clr; render(); } });
   }
   window.tdShowCover = function () {
     if (!el) return;
