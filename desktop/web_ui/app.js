@@ -54,6 +54,7 @@
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
     animation: true, sideArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
+    minimapVolume: 100, objBriefVolume: 100,
   };
 
   const S = {
@@ -98,11 +99,12 @@
   //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
                           'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset',
-                          'minimapBrief', 'minimapInterval', 'uiMode'];
+                          'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
     briefPreset: 'brief_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
+    minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
     uiMode: 'ui_mode' };
   const KEY_FIELD = Object.keys(FIELD_KEY).reduce((m, k) => { m[FIELD_KEY[k]] = k; return m; }, {});
 
@@ -126,6 +128,8 @@
       briefPreset: st.briefPreset === 'ahri' ? 'ahri' : 'normal',
       minimapBrief: !!st.minimapBrief,
       minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
+      minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
+      objBriefVolume: st.objBriefVolume == null ? 100 : Number(st.objBriefVolume),
       uiMode: st.uiMode || 'web',
     };
   }
@@ -691,6 +695,14 @@
     const mmInt = $('#setMinimapInt');
     const mmVal = st.minimapInterval == null ? 30 : Number(st.minimapInterval);
     if (mmInt && document.activeElement !== mmInt) { mmInt.value = mmVal; setText($('#minimapIntOut'), mmVal + '초'); }
+    // 🔊 [2026-12-17 아리 요청 6] 미니맵·오브젝트 브리핑 볼륨
+    const mmVol = $('#setMinimapVol'), obVol = $('#setObjVol');
+    const mmV = st.minimapVolume == null ? 100 : Number(st.minimapVolume);
+    const obV = st.objBriefVolume == null ? 100 : Number(st.objBriefVolume);
+    if (mmVol && document.activeElement !== mmVol) { mmVol.value = mmV; setText($('#minimapVolOut'), mmV + '%'); }
+    if (obVol && document.activeElement !== obVol) { obVol.value = obV; setText($('#objVolOut'), obV + '%'); }
+    // 🗺 [2026-12-17 아리 요청 7] 간격·미니맵 볼륨·오브젝트 볼륨 슬라이더는 '아리' 프리셋에서만 보인다
+    show($('#ariBriefOnly'), st.briefPreset === 'ahri');
     const tab = $('#posViewTab');
     if (tab) tab.textContent = st.posView ? '포지션별' : '전체라인';
     // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다
@@ -833,7 +845,7 @@
       setDraft({ theme: 'default', web_accent: '', web_opacity: 78, web_glow: 70, web_font_scale: 100,
                  web_animation: true, web_side_art: false, web_pos_view: true,
                  voice_pack: 'default', voice_volume: 100, brief_preset: 'normal',
-                 minimap_brief: false, minimap_interval: 30 });
+                 minimap_brief: false, minimap_interval: 30, minimap_volume: 100, obj_brief_volume: 100 });
       toast('기본값을 미리 보여 드려요 — 「설정 저장」을 누르면 저장돼요', 3200);
       return;
     }
@@ -1123,7 +1135,7 @@
     });
     const mmRange = $('#setMinimapInt');
     if (mmRange) mmRange.addEventListener('input', () => {
-      const n = Math.max(10, Math.min(60, Math.round(Number(mmRange.value) / 5) * 5));
+      const n = Math.max(5, Math.min(60, Math.round(Number(mmRange.value) / 5) * 5));
       setText($('#minimapIntOut'), n + '초');
       if (S.drawerOpen) setDraft({ minimap_interval: n }); else savePatch({ minimap_interval: n });
     });
@@ -1149,6 +1161,9 @@
     bindRange('#setGlow', 'web_glow', '#glowOut');
     bindRange('#setFont', 'web_font_scale', '#fsOut');
     bindRange('#setVoiceVol', 'voice_volume', '#voiceVolOut');
+    // 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 전용 볼륨 — 서랍 안 값이라 「설정 저장」으로만 확정된다
+    bindRange('#setMinimapVol', 'minimap_volume', '#minimapVolOut');
+    bindRange('#setObjVol', 'obj_brief_volume', '#objVolOut');
     const vvEl = $('#setVoiceVol');
     if (vvEl) vvEl.addEventListener('input', () => {
       const n = Math.max(0, Math.min(100, Number(vvEl.value)));

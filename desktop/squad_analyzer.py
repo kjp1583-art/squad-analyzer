@@ -386,6 +386,9 @@ def load_config():
                    # 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — 인게임 중 간격마다 "미니맵." 알림(기본 꺼짐 · 간격 10~60초, 5초 단위, 기본 30초)
                    "minimap_brief": False,
                    "minimap_interval": 30,
+                   # 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 보이스 팩 볼륨에 곱한다 · 기본 100 = 종전과 같음)
+                   "minimap_volume": 100,
+                   "obj_brief_volume": 100,
                    "spell_voice_pack": "ari",   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
                    "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
                    "spell_volume": 100,        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
@@ -13533,8 +13536,9 @@ def _brief_mci_play(path, vol=None):
         print(f"[brief] MCI 재생 실패(무시): {type(e).__name__} {e}", flush=True)
         return False
 
-def _speak_neural_tts(text):
-    """edge-tts 로 mp3 생성 → MCI 로 재생 → 임시파일 삭제. 실패는 조용히 False(크래시·루프 정지 금지)."""
+def _speak_neural_tts(text, vol=None):
+    """edge-tts 로 mp3 생성 → MCI 로 재생 → 임시파일 삭제. 실패는 조용히 False(크래시·루프 정지 금지).
+       vol(0~100) — 없으면 설정 brief_volume(종전 그대로). [2026-12-17] 아리 프리셋 미니맵·오브젝트 볼륨용."""
     txt = re.sub(r"\s+", " ", str(text or "")).strip()
     if not txt: return False
     if os.name != "nt":
@@ -13564,7 +13568,7 @@ def _speak_neural_tts(text):
         if not os.path.exists(tmp) or os.path.getsize(tmp) < 1024:
             print("[brief] TTS 파일이 비었습니다 — 음성 생략", flush=True)
             return False
-        return _brief_mci_play(tmp)
+        return _brief_mci_play(tmp) if vol is None else _brief_mci_play(tmp, vol)
     except Exception as e:
         print(f"[brief] TTS 실패(무시): {type(e).__name__} {str(e)[:160]}", flush=True)
         return False
@@ -13592,7 +13596,7 @@ AHRI_OBJ_ELDER_RESPAWN = 360.0     # 장로 리스폰 6분
 AHRI_OBJ_MIN_GAP = 1.5             # LCU 폴링이 1초라 HTTP 3번을 매초 보내지 않게
 AHRI_OBJ_TOL = 4.0                 # 이 시간 안에 들어와야 그 타이밍으로 읽는다(늦게 켜면 지나간 타이밍은 건너뛴다)
 _AHRI_OBJ_GUARD = threading.Lock()
-_AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set()}
+_AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set(), "recent": [], "upcoming": []}
 
 
 def _ahri_obj_events(events):
@@ -13667,6 +13671,11 @@ def _ahri_obj_next_times(events=None, live=None):
 def _ahri_obj_lines(game_time, events=None, live=None, said=None):
     """지금 읽을 오브젝트 젠 대사 — 5종 × 4타이밍(90·60·30·10초 전) 중 아직 안 읽은 것만.
        said(set) 에 발화 키 ('용', 90) 를 기록해 같은 타이밍을 두 번 읽지 않는다(게임별로 초기화)."""
+    return [text for _spawn, text in _ahri_obj_items(game_time, events, live, said)]
+
+
+def _ahri_obj_items(game_time, events=None, live=None, said=None):
+    """_ahri_obj_lines 와 같되 (젠 시각, 대사) 쌍으로 — [2026-12-17 아리 요청 5] 겹치면 젠이 빠른 것부터 읽으려고."""
     out = []
     said = said if isinstance(said, set) else set()
     try:
@@ -13688,7 +13697,7 @@ def _ahri_obj_lines(game_time, events=None, live=None, said=None):
         if (okey, lead) in said or left < lead - AHRI_OBJ_TOL:
             continue                       # 아직 그 타이밍 전 — (늦게 켜서 지나간 타이밍은 건너뛴다)
         said.add((okey, lead))
-        out.append("%s %s" % (AHRI_OBJ_NAMES.get(okey, okey), labels.get(lead, "%d초" % lead)))
+        out.append((float(spawn), "%s %s" % (AHRI_OBJ_NAMES.get(okey, okey), labels.get(lead, "%d초" % lead))))
     return out
 
 
@@ -13706,6 +13715,11 @@ AHRI_CANNON_TOL = 4.0               # LCU 폴링이 1초라 늦게 잡힌 젠도
 def _ahri_extra_lines(game_time, said=None):
     """지금 읽을 아리 프리셋 보강 대사 — 첫 바위게(4타이밍) + 대포미니언(젠 시각 10회).
        said(set) 에 ('바위게', L) · ('대포', T) 를 기록해 같은 타이밍을 두 번 읽지 않는다(게임별로 초기화)."""
+    return [text for _spawn, text in _ahri_extra_items(game_time, said)]
+
+
+def _ahri_extra_items(game_time, said=None):
+    """_ahri_extra_lines 와 같되 (젠 시각, 대사) 쌍으로 — 바위게는 첫 젠(2:55), 대포는 그 젠 시각."""
     out = []
     said = said if isinstance(said, set) else set()
     try:
@@ -13724,7 +13738,7 @@ def _ahri_extra_lines(game_time, said=None):
                     said.add((AHRI_CRAB_NAME, L))
             if (AHRI_CRAB_NAME, lead) not in said and left >= lead - AHRI_OBJ_TOL:
                 said.add((AHRI_CRAB_NAME, lead))
-                out.append("%s %s" % (AHRI_CRAB_NAME, labels.get(lead, "%d초" % lead)))
+                out.append((AHRI_CRAB_FIRST, "%s %s" % (AHRI_CRAB_NAME, labels.get(lead, "%d초" % lead))))
     # ② 대포미니언 — 젠 시각을 지나면 바로 1회, 늦게 켜서 이미 지난 젠은 건너뛴다
     for T in AHRI_CANNON_TIMES:
         k = ("대포", T)
@@ -13735,8 +13749,57 @@ def _ahri_extra_lines(game_time, said=None):
             continue
         if gt >= T:
             said.add(k)
-            out.append(AHRI_CANNON_LINE)
+            out.append((float(T), AHRI_CANNON_LINE))
     return out
+
+
+# ── 🗺 [2026-12-17 아리 요청 4·5·6] 아리 프리셋 브리핑끼리 겹치지 않게 ─────────────────
+#   5. 같은 순간 여러 오브젝트 대사가 걸리면 젠 시각이 빠른 오브젝트부터 하나씩 차례로 읽는다(동시 재생 없음).
+#   4. 오브젝트 브리핑 앞뒤 5초 안에 걸리는 미니맵 브리핑 회차는 건너뛴다 — 오브젝트 작업자가 '읽은 시각'과
+#      '앞으로 읽을 시각'을 게임 시간으로 남기고, 미니맵 작업자가 그걸 본다(HTTP 를 더 부르지 않는다).
+#   6. 볼륨: 미니맵·오브젝트 각자의 슬라이더(0~100%)를 보이스 팩 볼륨에 곱한다(기본 100% = 종전 그대로).
+#   '일반' 프리셋은 이 코드를 타지 않는다.
+AHRI_SCHEDULE_HORIZON = 120.0       # 앞으로 이만큼(초) 안의 오브젝트 대사 시각만 미리 적어 둔다
+AHRI_RECENT_KEEP = 24               # 읽은 시각은 최근 것만 남긴다
+_ARI_SPEAK_LOCK = threading.Lock()  # 아리 프리셋 오브젝트·미니맵 대사가 한꺼번에 나오지 않게 — 한 번에 한 줄
+
+
+def _ahri_brief_order(items):
+    """(젠 시각, 대사) 목록 → 젠이 빠른 순서의 대사 목록(같은 젠이면 들어온 순서 그대로)."""
+    pairs = []
+    for i, it in enumerate(items or []):
+        try:
+            t, text = float(it[0]), str(it[1] or "")
+        except Exception:
+            continue
+        if text:
+            pairs.append((t, i, text))
+    pairs.sort()
+    return [text for _t, _i, text in pairs]
+
+
+def _ahri_brief_schedule(game_time, events=None, live=None, horizon=AHRI_SCHEDULE_HORIZON):
+    """앞으로(지금−10초 ~ 지금+horizon) 아리 프리셋 오브젝트 작업자가 대사를 읽을 게임 시각 목록(오름차순).
+       오브젝트 5종·첫 바위게의 4타이밍(젠 90·60·30·10초 전) + 대포라인 젠 시각."""
+    try:
+        gt = float(game_time)
+    except Exception:
+        return []
+    lo, hi = gt - 10.0, gt + float(horizon)
+    cand = []
+    try:
+        for _okey, spawn in _ahri_obj_next_times(events, live).items():
+            cand.extend(float(spawn) - L for L, _lbl in AHRI_OBJ_LEADS)
+    except Exception:
+        pass
+    cand.extend(AHRI_CRAB_FIRST - L for L, _lbl in AHRI_OBJ_LEADS)
+    cand.extend(float(T) for T in AHRI_CANNON_TIMES)
+    return sorted(t for t in cand if lo <= t <= hi)
+
+
+def _ari_mix_vol(key):
+    """아리 프리셋 볼륨 — 보이스 팩 볼륨(brief_volume) × 항목 볼륨(minimap_volume·obj_brief_volume) / 100."""
+    return int(round(_voice_vol("brief_volume") * _voice_vol(key) / 100.0))
 
 
 def _ahri_obj_worker(game_key):
@@ -13756,11 +13819,20 @@ def _ahri_obj_worker(game_key):
             if _AHRI_OBJ_STATE.get("game") != game_key:
                 _AHRI_OBJ_STATE["game"] = game_key
                 _AHRI_OBJ_STATE["said"] = set()
-            lines = _ahri_obj_lines(gt, events, live, _AHRI_OBJ_STATE["said"])
-            lines += _ahri_extra_lines(gt, _AHRI_OBJ_STATE["said"])
-        for text in lines:
-            print(f"[brief] 아리 프리셋 젠 브리핑 · {int(gt)}초 → {text}", flush=True)
-            _speak_brief_line(text)      # 보이스 팩 음성·brief_volume 파이프라인 그대로
+                _AHRI_OBJ_STATE["recent"] = []
+            items = _ahri_obj_items(gt, events, live, _AHRI_OBJ_STATE["said"])
+            items += _ahri_extra_items(gt, _AHRI_OBJ_STATE["said"])
+            lines = _ahri_brief_order(items)            # [아리 요청 5] 젠이 빠른 오브젝트부터
+            # [아리 요청 4] 미니맵 작업자가 볼 수 있게 — 앞으로 읽을 시각 · 지금 읽는 시각
+            _AHRI_OBJ_STATE["upcoming"] = _ahri_brief_schedule(gt, events, live)
+            if lines:
+                _AHRI_OBJ_STATE["recent"] = (list(_AHRI_OBJ_STATE.get("recent") or []) + [gt])[-AHRI_RECENT_KEEP:]
+        if lines:
+            vol = _ari_mix_vol("obj_brief_volume")      # [아리 요청 6] 오브젝트 브리핑 볼륨
+            with _ARI_SPEAK_LOCK:                       # 미니맵 대사와 겹치지 않게 — 한 줄씩 차례로
+                for text in lines:
+                    print(f"[brief] 아리 프리셋 젠 브리핑 · {int(gt)}초 → {text}", flush=True)
+                    _speak_brief_line(text, vol)
     except Exception as e:
         print(f"[brief] 아리 젠 브리핑 예외(무시): {type(e).__name__} {e}", flush=True)
     finally:
@@ -13805,8 +13877,14 @@ MINIMAP_INTERVAL_MAX = 60
 MINIMAP_INTERVAL_STEP = 5
 MINIMAP_INTERVAL_DEFAULT = 30
 MINIMAP_MIN_GAP = 1.0                # LCU 폴링이 1초 — 매초 워커를 띄우지 않는다
+# 🗺 [2026-12-17 아리 요청 2·3·4] '아리' 프리셋 미니맵 — 간격 5초부터 · 인게임 0:45 부터 · 오브젝트 앞뒤 5초면 그 회차 패스
+#   (일반 프리셋은 위 10~60초 · 감지 뒤 한 간격마다 그대로)
+MINIMAP_ARI_INTERVAL_MIN = 5
+MINIMAP_ARI_START = 45.0             # 인게임 0:45 첫 회차 → 0:45 + 간격 × n
+MINIMAP_ARI_TOL = 4.0                # 회차 시각을 이만큼 넘겨 잡으면(폴링 지연) 그래도 읽고, 더 늦으면 그 회차는 버린다
+MINIMAP_OBJ_WINDOW = 5.0             # 오브젝트 브리핑 앞뒤 이 초 안이면 미니맵 회차 패스
 _MINIMAP_GUARD = threading.Lock()
-_MINIMAP_STATE = {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": ""}
+_MINIMAP_STATE = {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1}
 
 
 def _minimap_interval():
@@ -13818,6 +13896,115 @@ def _minimap_interval():
     n = max(MINIMAP_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))
     n = int(round(n / float(MINIMAP_INTERVAL_STEP))) * MINIMAP_INTERVAL_STEP
     return max(MINIMAP_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))
+
+
+def _minimap_interval_ari():
+    """'아리' 프리셋 미니맵 간격 — 5~60초로 붙잡아 5초 단위로 맞춘다(기본 30초)."""
+    try:
+        n = int(round(float(APP_CONFIG.get("minimap_interval", MINIMAP_INTERVAL_DEFAULT))))
+    except Exception:
+        n = MINIMAP_INTERVAL_DEFAULT
+    n = max(MINIMAP_ARI_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))
+    n = int(round(n / float(MINIMAP_INTERVAL_STEP))) * MINIMAP_INTERVAL_STEP
+    return max(MINIMAP_ARI_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))
+
+
+def _minimap_ari_due(game_time, interval, last_slot=-1, start=MINIMAP_ARI_START, tol=MINIMAP_ARI_TOL):
+    """게임 시간 기준 회차 판정 → (동작, 회차).
+       회차 n 의 시각 = start + interval × n (0:45, 0:45+간격, …).
+       early(0:45 전) · wait(이번 회차는 이미 처리) · late(회차 시각을 tol 넘게 지나 잡음 — 버림) · fire(지금 읽기)."""
+    try:
+        gt, iv = float(game_time), float(interval)
+    except Exception:
+        return ("early", last_slot)
+    if iv <= 0 or gt < start:
+        return ("early", last_slot)
+    slot = int((gt - start) // iv)
+    if slot <= int(last_slot):
+        return ("wait", int(last_slot))
+    if gt - (start + slot * iv) > tol:
+        return ("late", slot)
+    return ("fire", slot)
+
+
+def _minimap_near_object(game_time, times, window=MINIMAP_OBJ_WINDOW):
+    """오브젝트 브리핑 시각(times) 중 하나라도 지금 ±window 초 안이면 True."""
+    try:
+        gt = float(game_time)
+    except Exception:
+        return False
+    for t in (times or []):
+        try:
+            if abs(float(t) - gt) <= window:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _minimap_ari_worker(game_key):
+    """'아리' 프리셋 미니맵 한 번 — 게임 시간으로 회차를 보고, 오브젝트 앞뒤 5초면 패스, 아니면 "미니맵." (예외로 죽지 않는다).
+       반환값(로그·테스트용): loading · stale · early · wait · late · skip-obj · skip-busy · fired · error."""
+    try:
+        gs = _brief_live_json("gamestats") or {}
+        try:
+            gt = float(gs.get("gameTime"))
+        except Exception:
+            return "loading"                           # 아직 로딩 중(2999 응답 없음) — 다음 틱에 다시
+        if gt <= 0:
+            return "loading"
+        interval = float(_minimap_interval_ari())
+        with _MINIMAP_GUARD:
+            if _MINIMAP_STATE.get("game") != game_key:
+                return "stale"                         # 그새 판이 바뀌었다
+            act, slot = _minimap_ari_due(gt, interval, int(_MINIMAP_STATE.get("slot", -1)))
+            if act in ("fire", "late"):
+                _MINIMAP_STATE["slot"] = slot          # 이 회차는 처리 끝(읽든 버리든)
+        if act != "fire":
+            return act
+        near = []
+        with _AHRI_OBJ_GUARD:
+            if _AHRI_OBJ_STATE.get("game") == game_key:
+                near = list(_AHRI_OBJ_STATE.get("upcoming") or []) + list(_AHRI_OBJ_STATE.get("recent") or [])
+        if _minimap_near_object(gt, near):
+            print(f"[brief] 미니맵 브리핑 패스 · {int(gt)}초 — 오브젝트 브리핑 앞뒤 {int(MINIMAP_OBJ_WINDOW)}초", flush=True)
+            return "skip-obj"
+        if not _ARI_SPEAK_LOCK.acquire(False):        # 오브젝트 대사를 읽는 중 — 겹치지 않게 이 회차 패스
+            print(f"[brief] 미니맵 브리핑 패스 · {int(gt)}초 — 오브젝트 브리핑 재생 중", flush=True)
+            return "skip-busy"
+        try:
+            with _MINIMAP_GUARD:
+                _MINIMAP_STATE["last_fire"] = time.time()
+            print(f"[brief] 미니맵 브리핑(아리) · {int(gt)}초", flush=True)
+            _speak_brief_line(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"))   # [아리 요청 6] 미니맵 볼륨
+        finally:
+            _ARI_SPEAK_LOCK.release()
+        return "fired"
+    except Exception as e:
+        print(f"[brief] 미니맵 브리핑(아리) 예외(무시): {type(e).__name__} {e}", flush=True)
+        return "error"
+    finally:
+        try:
+            with _MINIMAP_GUARD: _MINIMAP_STATE["pending"] = False
+        except Exception: pass
+
+
+def _minimap_ari_tick(key):
+    """'아리' 프리셋 미니맵 틱 — 1초마다 작업자를 띄워 게임 시간으로 회차를 본다(공통 관문은 _minimap_brief_tick 이 먼저 본다)."""
+    if _voice_vol("minimap_volume") <= 0: return "off"
+    now = time.time()
+    with _MINIMAP_GUARD:
+        if _MINIMAP_STATE.get("game") != key:
+            _MINIMAP_STATE["game"] = key
+            _MINIMAP_STATE["slot"] = -1                # 새 판 — 0:45 첫 회차부터
+            _MINIMAP_STATE["pending"] = False
+            _MINIMAP_STATE["last_try"] = 0.0
+        if _MINIMAP_STATE["pending"]: return "busy"
+        if now - float(_MINIMAP_STATE.get("last_try") or 0) < MINIMAP_MIN_GAP: return "throttled"
+        _MINIMAP_STATE["last_try"] = now
+        _MINIMAP_STATE["pending"] = True
+    threading.Thread(target=_minimap_ari_worker, args=(key,), daemon=True).start()
+    return "started"
 
 
 def _minimap_brief_worker(game_key):
@@ -13854,6 +14041,8 @@ def _minimap_brief_tick(game_id=None, blue=None, red=None, game_seq=0, phase="",
         if _voice_vol("brief_volume") <= 0: return "off"
         key = _brief_game_key(game_id, blue, red, game_seq)
         if not key: return "none"
+        if _brief_preset() == "ahri":
+            return _minimap_ari_tick(key)              # 🗺 [2026-12-17 아리 요청 2·3·4] 아리 프리셋 전용 규칙
         interval = float(_minimap_interval())
         now = time.time()
         with _MINIMAP_GUARD:
@@ -13903,12 +14092,15 @@ def _ari_preset_clip_path(text):
     return ""
 
 
-def _speak_brief_line(text):
+def _speak_brief_line(text, vol=None):
     """[2026-12-16] 브리핑 한 줄 읽기 — 보이스 팩 음성(fish mp3)이 있으면 그 목소리로, 없으면 기존 뉴럴 TTS 로.
        서버가 보낸 mp3 는 임시 파일로 적었다 재생 즉시 지운다(디스크에 남기지 않음).
-       [2026-12-17] 아리 프리셋 대사(용·바위게·대포라인·미니맵…)는 앱에 동봉한 전용 아리 클립을 먼저 읽는다."""
+       [2026-12-17] 아리 프리셋 대사(용·바위게·대포라인·미니맵…)는 앱에 동봉한 전용 아리 클립을 먼저 읽는다.
+       vol(0~100) — 없으면 설정 brief_volume(종전 그대로 · 일반 프리셋은 늘 없음)."""
     txt = re.sub(r"\s+", " ", str(text or "")).strip()
     if not txt: return False
+    # vol 이 없으면(일반 프리셋 · 종전 호출) 예전과 똑같이 인자 하나로 부른다
+    _play = (lambda _p: _brief_mci_play(_p)) if vol is None else (lambda _p: _brief_mci_play(_p, vol))
     data = _brief_audio_get(txt)
     if data:
         tmp = None
@@ -13916,7 +14108,7 @@ def _speak_brief_line(text):
             fd, tmp = tempfile.mkstemp(prefix="ingame_brief_fish_", suffix=".mp3")
             os.close(fd)
             with open(tmp, "wb") as f: f.write(data)
-            if _brief_mci_play(tmp): return True
+            if _play(tmp): return True
             print("[brief] 보이스 팩 음성 재생 실패 — 뉴럴 TTS 로 대체", flush=True)
         except Exception as e:
             print(f"[brief] 보이스 팩 음성 재생 실패({type(e).__name__}) — 뉴럴 TTS 로 대체", flush=True)
@@ -13927,11 +14119,11 @@ def _speak_brief_line(text):
     clip = _ari_preset_clip_path(txt)
     if clip:
         try:
-            if _brief_mci_play(clip): return True
+            if _play(clip): return True
             print("[brief] 아리 프리셋 클립 재생 실패 — 뉴럴 TTS 로 대체", flush=True)
         except Exception as e:
             print(f"[brief] 아리 프리셋 클립 재생 실패({type(e).__name__}) — 뉴럴 TTS 로 대체", flush=True)
-    return _speak_neural_tts(txt)
+    return _speak_neural_tts(txt) if vol is None else _speak_neural_tts(txt, vol)
 
 
 def _brief_champ_by_id(cid):
@@ -16991,11 +17183,15 @@ def _web_apply_settings(patch, save=True):
             # 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 ON/OFF 토글
             APP_CONFIG["minimap_brief"] = bool(_v)
         elif _k == "minimap_interval":
-            # 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 간격 — 10~60초, 5초 단위
-            try: _mm = max(10, min(60, int(round(float(_v)))))
+            # 🗺 [2026-12-17 아리 요청 2] 미니맵 브리핑 간격 — 5~60초, 5초 단위(일반 프리셋은 읽을 때 10초로 붙잡는다)
+            try: _mm = max(5, min(60, int(round(float(_v)))))
             except Exception: _mm = 30
             _mm = int(round(_mm / 5.0)) * 5
-            APP_CONFIG["minimap_interval"] = max(10, min(60, _mm))
+            APP_CONFIG["minimap_interval"] = max(5, min(60, _mm))
+        elif _k in ("minimap_volume", "obj_brief_volume"):
+            # 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 미니맵·오브젝트 브리핑 볼륨 0~100
+            try: APP_CONFIG[_k] = max(0, min(100, int(round(float(_v)))))
+            except Exception: APP_CONFIG[_k] = 100
         elif _k == "spell_voice_pack":
             APP_CONFIG["spell_voice_pack"] = "ari"
         elif _k == "voice_volume":

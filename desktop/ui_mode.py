@@ -44,6 +44,8 @@ SETTING_KEYS = (
     "web_side_art", "web_hide_synergy", "web_hide_radar", "brief_preset", "ui_mode", "web_frameless",
     # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격(10~60초, 5초 단위, 기본 30초)
     "minimap_brief", "minimap_interval",
+    # 🔊 [2026-12-17 아리님 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 기본 100)
+    "minimap_volume", "obj_brief_volume",
 )
 # 🎨 [2026-12-16 아리 요청] 설정 서랍 「기본값으로 돌아가기」가 되돌리는 일반 모드 UI 기본값.
 #   화면 모드(ui_mode)는 앱 재시작이 필요하므로 건드리지 않는다.
@@ -62,10 +64,13 @@ RESET_SETTINGS = {
     "brief_preset": "normal",
     "minimap_brief": False,
     "minimap_interval": 30,
+    "minimap_volume": 100,
+    "obj_brief_volume": 100,
 }
 VOICE_PACKS = ("default", "ari", "hee", "winter")
-# 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 간격 — 10~60초, 5초 단위, 기본 30초
-MINIMAP_INTERVAL_MIN = 10
+# 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 간격 — 5~60초, 5초 단위, 기본 30초
+#   (7차: 최소 10초 → 5초 · 아리 프리셋에서만 조절 — 일반 프리셋은 분석기가 읽을 때 10초로 붙잡는다)
+MINIMAP_INTERVAL_MIN = 5
 MINIMAP_INTERVAL_MAX = 60
 MINIMAP_INTERVAL_STEP = 5
 MINIMAP_INTERVAL_DEFAULT = 30
@@ -207,7 +212,7 @@ def clean_settings(patch):
             out[k] = _int(v, 0, 100, 70)
         elif k == "web_font_scale":
             out[k] = _int(v, 80, 140, 100)
-        elif k == "voice_volume":
+        elif k in ("voice_volume", "minimap_volume", "obj_brief_volume"):
             out[k] = _int(v, 0, 100, 100)
         elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art",
                    "web_hide_synergy", "web_hide_radar"):
@@ -241,7 +246,7 @@ def clean_settings(patch):
             else:
                 out[k] = b
         elif k == "minimap_interval":
-            # 10~60초, 5초 단위(10·15·20 … 60) — 범위 밖은 붙잡고, 단위는 가장 가까운 5초로
+            # 5~60초, 5초 단위(5·10·15 … 60) — 범위 밖은 붙잡고, 단위는 가장 가까운 5초로
             n = _int(v, MINIMAP_INTERVAL_MIN, MINIMAP_INTERVAL_MAX, MINIMAP_INTERVAL_DEFAULT)
             n = int(round(n / float(MINIMAP_INTERVAL_STEP))) * MINIMAP_INTERVAL_STEP
             out[k] = max(MINIMAP_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))

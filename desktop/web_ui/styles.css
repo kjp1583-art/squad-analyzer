@@ -322,6 +322,8 @@ html[data-anim="off"] .side-poster{display:block}
 .x{margin-left:auto; background:transparent; border:0; color:var(--sub); font-size:15px; cursor:pointer; padding:4px 6px; border-radius:8px}
 .x:hover{background:var(--raised); color:var(--text)}
 .drawer-body{padding:14px 18px 24px; overflow:auto; display:flex; flex-direction:column; gap:18px}
+/* 🗺 [2026-12-17 아리 요청 7] 아리 프리셋 전용 슬라이더 묶음 — 서랍의 18px 간격을 그대로 잇는다 */
+.ari-only{display:flex; flex-direction:column; gap:18px; padding-left:10px; border-left:2px solid var(--accent)}
 .set-block h3{margin:0 0 6px; font-size:calc(12.5px * var(--fs)); font-weight:800; color:var(--text);
   display:flex; align-items:center; gap:8px}
 .set-block h3 output{margin-left:auto; font-size:calc(11px * var(--fs)); color:var(--accent-h); font-weight:800}

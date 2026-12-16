@@ -1241,7 +1241,7 @@ class AhriObjectBriefTest(unittest.TestCase):
                                                     for t in node.targets):
                 exec(ast.get_source_segment(self.src, node), ns)
         for fn in ("_brief_preset", "_brief_preset_off", "tnorm", "_ahri_obj_events", "_ahri_obj_team",
-                   "_ahri_obj_next_times", "_ahri_obj_lines", "_ahri_obj_tick"):
+                   "_ahri_obj_next_times", "_ahri_obj_lines", "_ahri_obj_items", "_ahri_obj_tick"):
             exec(self._fn(fn), ns)
         return ns
 
@@ -1421,8 +1421,8 @@ class MinimapBriefSettingsTest(unittest.TestCase):
         bad, dr = M.clean_settings({"minimap_brief": {"x": 1}})
         self.assertNotIn("minimap_brief", bad)
         self.assertIn("minimap_brief", dr)
-        # 범위 10~60 · 5초 단위(가장 가까운 5초)
-        for raw, want in ((10, 10), (15, 15), (60, 60), (7, 10), (63, 60), (33, 35), (32, 30),
+        # [7차] 범위 5~60 · 5초 단위(가장 가까운 5초)
+        for raw, want in ((5, 5), (10, 10), (15, 15), (60, 60), (7, 5), (3, 5), (0, 5), (63, 60), (33, 35), (32, 30),
                           ("50", 50), ("abc", 30), (None, 30)):
             self.assertEqual(M.clean_settings({"minimap_interval": raw})[0]["minimap_interval"],
                              want, raw)
@@ -1441,7 +1441,8 @@ class MinimapBriefSettingsTest(unittest.TestCase):
         s2 = U.settings_json({"minimap_brief": True, "minimap_interval": 45})
         self.assertIs(s2["minimapBrief"], True)
         self.assertEqual(s2["minimapInterval"], 45)
-        self.assertEqual(U.settings_json({"minimap_interval": 5})["minimapInterval"], 10)
+        self.assertEqual(U.settings_json({"minimap_interval": 5})["minimapInterval"], 5, "7차: 최소 5초")
+        self.assertEqual(U.settings_json({"minimap_interval": 1})["minimapInterval"], 5)
         self.assertEqual(U.settings_json({"minimap_interval": 300})["minimapInterval"], 60)
         self.assertEqual(U.settings_json({"minimap_interval": 42})["minimapInterval"], 40)
 
@@ -1449,7 +1450,7 @@ class MinimapBriefSettingsTest(unittest.TestCase):
         self.assertIn('id="setMinimap"', self.html)
         self.assertIn('id="setMinimapInt"', self.html)
         self.assertIn('id="minimapIntOut"', self.html)
-        self.assertRegex(self.html, r'<input type="range" id="setMinimapInt"[^>]*min="10"[^>]*max="60"[^>]*step="5"[^>]*value="30"')
+        self.assertRegex(self.html, r'<input type="range" id="setMinimapInt"[^>]*min="5"[^>]*max="60"[^>]*step="5"[^>]*value="30"')
         self.assertIn("미니맵 브리핑", self.html)
         fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
         self.assertIn("minimapBrief", fields, "dirty·저장·경고 원복에 포함")
@@ -1512,6 +1513,7 @@ class MinimapBriefTimerTest(unittest.TestCase):
             "_speak_brief_line": lambda text: (spoken.append(text) or True),
             "_MINIMAP_GUARD": threading.Lock(),
             "_MINIMAP_STATE": {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": ""},
+            "_brief_preset": lambda: "normal",          # 이 묶음은 일반 프리셋(6차 동작 그대로)을 본다
         }
         for node in self.tree.body:
             if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("MINIMAP_")
@@ -1587,9 +1589,12 @@ class MinimapBriefTimerTest(unittest.TestCase):
         i_mm = self.src.index("_minimap_brief_tick(session_game_id")
         self.assertLess(i_obj, i_mm, "InProgress 블록에서 아리 틱 바로 뒤")
         self.assertLess(i_mm - i_obj, 800)
-        # 미니맵은 브리핑 프리셋과 무관하게 토글(minimap_brief)로만 동작한다(기본 꺼짐 → 일반 무영향)
+        # 미니맵은 토글(minimap_brief)로 켠다(기본 꺼짐 → 일반 무영향).
+        # [7차] 아리 프리셋이면 공통 관문 뒤 아리 전용 틱으로 넘어가고, 일반은 6차 동작 그대로다.
         seg = self._fn_source("_minimap_brief_tick")
-        self.assertNotIn("_brief_preset", seg)
+        self.assertIn('if _brief_preset() == "ahri":', seg)
+        self.assertLess(seg.index('APP_CONFIG.get("minimap_brief", False)'), seg.index("_brief_preset()"))
+        self.assertLess(seg.index("_brief_preset()"), seg.index("_minimap_interval()"))
         self.assertIn('APP_CONFIG.get("minimap_brief", False)', seg)
         self.assertIn("_speak_brief_line(MINIMAP_VOICE_TEXT)", self._fn_source("_minimap_brief_worker"))
         self.assertIn('MINIMAP_VOICE_TEXT = "미니맵."', self.src)
@@ -1618,7 +1623,7 @@ class AhriExtraBriefTest(unittest.TestCase):
                                                     for t in node.targets):
                 exec(ast.get_source_segment(self.src, node), ns)
         for fn in ("_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times", "_ahri_obj_lines",
-                   "_ahri_extra_lines"):
+                   "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items"):
             exec(self._fn(fn), ns)
         return ns
 
@@ -1685,8 +1690,10 @@ class AhriExtraBriefTest(unittest.TestCase):
 
     def test_worker_includes_extra_lines_with_shared_said(self):
         seg = self._fn("_ahri_obj_worker")
-        self.assertIn('_ahri_extra_lines(gt, _AHRI_OBJ_STATE["said"])', seg)
-        self.assertIn('_ahri_obj_lines(gt, events, live, _AHRI_OBJ_STATE["said"])', seg)
+        # [7차] (젠 시각, 대사) 쌍으로 모아 젠이 빠른 순으로 읽는다 — said 는 그대로 공유
+        self.assertIn('_ahri_extra_items(gt, _AHRI_OBJ_STATE["said"])', seg)
+        self.assertIn('_ahri_obj_items(gt, events, live, _AHRI_OBJ_STATE["said"])', seg)
+        self.assertIn("_ahri_brief_order(items)", seg)
         # 일반 프리셋은 기존 그대로 — 아리 틱이 프리셋을 먼저 확인하고 off
         tick = self._fn("_ahri_obj_tick")
         self.assertIn('_brief_preset() != "ahri"', tick)
@@ -1762,7 +1769,7 @@ class AhriPresetVoiceClipsTest(unittest.TestCase):
         self.assertIn("_ari_preset_clip_path(txt)", seg)
         self.assertLess(seg.index("_ari_preset_clip_path(txt)"), seg.index("return _speak_neural_tts(txt)"),
                         "아리 클립이 있으면 먼저 재생 — 없을 때만 뉴럴 TTS")
-        self.assertIn("_brief_mci_play(clip)", seg)
+        self.assertIn("_play(clip)", seg)
 
     def test_spec_bundles_preset_clips(self):
         spec = read(SPEC_PATH)
@@ -1870,6 +1877,310 @@ def load_tests(loader, standard_tests, pattern):
     standard_tests.addTests(loader.loadTestsFromModule(GUARD_TESTS))
     return standard_tests
 
+
+
+# ════════════════════════════════════════════════════════════════
+# 🗺 [2026-12-17 아리 요청 2~7 · 7차 테스트 빌드] 아리 프리셋 미니맵·오브젝트 브리핑 개선
+#   2. 미니맵 간격 5~60초  3. 0:45 부터  4. 오브젝트 앞뒤 5초면 그 회차 패스
+#   5. 오브젝트끼리 겹치면 젠이 빠른 것부터 차례로  6. 미니맵·오브젝트 볼륨 따로  7. 슬라이더 3개는 아리 프리셋에서만
+# ════════════════════════════════════════════════════════════════
+class AriBrief7Test(unittest.TestCase):
+    LIVE = [{"riotIdGameName": "A", "summonerName": "A", "team": "ORDER"},
+            {"riotIdGameName": "B", "summonerName": "B", "team": "CHAOS"}]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    class _SyncThread:
+        def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+            self._t, self._a, self._k = target, args, kwargs or {}
+
+        def start(self):
+            self._t(*self._a, **self._k)
+
+    def _ns(self, cfg=None, preset="ahri"):
+        """아리 프리셋 브리핑 함수들을 tkinter 없이 실행할 이름 공간 — 게임 시간·이벤트는 holder 로 바꾼다."""
+        conf = {"brief_preset": preset, "ingame_tts_briefing": True, "brief_volume": 100,
+                "minimap_brief": True, "minimap_interval": 30, "minimap_volume": 100, "obj_brief_volume": 100}
+        conf.update(cfg or {})
+        holder = {"gt": 0.0, "events": [], "key": "g1", "clock": [1000.0]}
+        spoken = []
+
+        def live(name):
+            if name == "gamestats":
+                return {"gameTime": holder["gt"]} if holder["gt"] is not None else None
+            if name == "eventdata":
+                return {"Events": holder["events"]}
+            if name == "playerlist":
+                return self.LIVE
+            return None
+
+        def voice_vol(key, override=None):
+            try:
+                v = conf.get(key, 100) if override is None else override
+                return max(0, min(100, int(round(float(v)))))
+            except Exception:
+                return 100
+
+        ns = {"APP_CONFIG": conf, "BRIEF_PRESETS": ("normal", "ahri"), "INGAME_BRIEF_MAX_GAMETIME": 120,
+              "threading": types.SimpleNamespace(Lock=threading.Lock, Thread=self._SyncThread),
+              "time": types.SimpleNamespace(time=lambda: holder["clock"][0]),
+              "print": lambda *a, **k: None,
+              "_voice_vol": voice_vol,
+              "_brief_game_key": lambda *a, **k: holder["key"],
+              "_brief_live_json": live,
+              "_speak_brief_line": lambda text, vol=None: (spoken.append((holder["gt"], text, vol)) or True),
+              "_AHRI_OBJ_GUARD": threading.Lock(),
+              "_AHRI_OBJ_STATE": {"pending": False, "last_try": 0.0, "game": "", "said": set(),
+                                  "recent": [], "upcoming": []},
+              "_MINIMAP_GUARD": threading.Lock(),
+              "_MINIMAP_STATE": {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1},
+              "_ARI_SPEAK_LOCK": threading.Lock()}
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and
+                                                    (t.id.startswith("AHRI_") or t.id.startswith("MINIMAP_"))
+                                                    for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("_brief_preset", "tnorm", "_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times",
+                   "_ahri_obj_lines", "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items",
+                   "_ahri_brief_order", "_ahri_brief_schedule", "_ari_mix_vol", "_ahri_obj_worker",
+                   "_ahri_obj_tick", "_minimap_interval", "_minimap_interval_ari", "_minimap_ari_due",
+                   "_minimap_near_object", "_minimap_ari_worker", "_minimap_ari_tick",
+                   "_minimap_brief_worker", "_minimap_brief_tick"):
+            exec(self._fn(fn), ns)
+        ns["_holder"], ns["_spoken"] = holder, spoken
+        return ns
+
+    def _play(self, ns, until, step=1.0, start=0.0):
+        """게임 시간을 1초씩 흘리며 LCU 루프처럼 오브젝트 틱 → 미니맵 틱 순으로 부른다."""
+        h = ns["_holder"]
+        t = start
+        while t <= until:
+            h["gt"] = t
+            h["clock"][0] += step
+            ns["_AHRI_OBJ_STATE"]["last_try"] = 0.0       # 테스트는 1초 간격 그대로 — 스로틀만 풀어 둔다
+            ns["_ahri_obj_tick"](1, [], [], 0)
+            ns["_minimap_brief_tick"](1, [], [], 0)
+            t += step
+
+    # ── 2. 간격 5~60초 ──────────────────────────────────────────
+    def test_2_ari_interval_min_5_and_normal_unchanged(self):
+        for raw, want in ((5, 5), (3, 5), (0, 5), (7, 5), (8, 10), (10, 10), (33, 35), (60, 60), (90, 60),
+                          ("15", 15), ("x", 30), (None, 30)):
+            ns = self._ns(cfg={"minimap_interval": raw})
+            self.assertEqual(ns["_minimap_interval_ari"](), want, raw)
+            # 일반 프리셋은 6차 그대로 10~60초로 붙잡는다
+            self.assertGreaterEqual(ns["_minimap_interval"](), 10, raw)
+        self.assertEqual(M.MINIMAP_INTERVAL_MIN, 5)
+        self.assertEqual(M.clean_settings({"minimap_interval": 5})[0]["minimap_interval"], 5)
+        self.assertRegex(self.src, r'APP_CONFIG\["minimap_interval"\] = max\(5, min\(60, _mm\)\)')
+
+    # ── 3. 0:45 부터 ────────────────────────────────────────────
+    def test_3_due_slots_start_at_45(self):
+        ns = self._ns()
+        due = ns["_minimap_ari_due"]
+        self.assertEqual(due(0, 30), ("early", -1))
+        self.assertEqual(due(44.9, 30), ("early", -1))
+        self.assertEqual(due(45, 30), ("fire", 0))
+        self.assertEqual(due(46, 30, 0), ("wait", 0))
+        self.assertEqual(due(75, 30, 0), ("fire", 1))
+        self.assertEqual(due(78.5, 30, 0), ("fire", 1), "폴링 지연 4초 안이면 읽는다")
+        self.assertEqual(due(80, 30, 0), ("late", 1), "그보다 늦으면 그 회차는 버린다")
+        self.assertEqual(due(50, 5, 0), ("fire", 1))
+        self.assertEqual(due(300, 5, -1), ("fire", 51))
+
+    def test_3_play_fires_at_45_then_every_interval(self):
+        for interval in (5, 15, 30, 60):
+            ns = self._ns(cfg={"minimap_interval": interval})
+            # 오브젝트 대사가 없는 시간 구간만 본다 — 오브젝트 판정은 4번 시험이 따로 본다
+            ns["_ahri_brief_schedule"] = lambda *a, **k: []
+            ns["_ahri_obj_tick"] = lambda *a, **k: "off"
+            self._play(ns, 400)
+            got = [gt for gt, text, _v in ns["_spoken"] if text == "미니맵."]
+            want = [45.0 + interval * k for k in range(0, int((400 - 45) // interval) + 1)]
+            self.assertEqual(got, want, interval)
+
+    # ── 4. 오브젝트 앞뒤 5초면 패스 ────────────────────────────────
+    def test_4_near_object_window(self):
+        ns = self._ns()
+        near = ns["_minimap_near_object"]
+        self.assertTrue(near(100, [95.0]))
+        self.assertTrue(near(100, [105.0]))
+        self.assertFalse(near(100, [94.9, 105.1]))
+        self.assertFalse(near(100, []))
+        self.assertFalse(near("x", [100]))
+
+    def test_4_schedule_lists_object_crab_cannon_times(self):
+        ns = self._ns()
+        sch = ns["_ahri_brief_schedule"](60, [], self.LIVE)
+        for t in (85.0, 90.0, 115.0, 145.0, 165.0, 180.0, 175.0 - 10):
+            self.assertIn(t, sch, t)
+        self.assertEqual(sch, sorted(sch))
+        self.assertTrue(all(50 <= t <= 180 for t in sch))
+        self.assertIn(210.0, ns["_ahri_brief_schedule"](150, [], self.LIVE), "용 1분 30초(5:00−90초)")
+
+    def test_4_full_game_minimap_never_within_5s_of_object(self):
+        for interval in (5, 10, 30):
+            ns = self._ns(cfg={"minimap_interval": interval})
+            self._play(ns, 1300)
+            mm = [gt for gt, text, _v in ns["_spoken"] if text == "미니맵."]
+            obj = [gt for gt, text, _v in ns["_spoken"] if text != "미니맵."]
+            self.assertTrue(mm and obj, interval)
+            self.assertGreaterEqual(min(mm), 45.0)
+            for t in mm:
+                self.assertFalse(any(abs(t - o) <= 5.0 for o in obj), (interval, t))
+                self.assertEqual((t - 45.0) % interval, 0.0, (interval, t))
+            # 오브젝트와 멀리 떨어진 회차는 빠짐없이 울렸다
+            sched = ns["_ahri_brief_schedule"](0, [], self.LIVE, horizon=2000)
+            for k in range(int((1300 - 45) // interval) + 1):
+                t = 45.0 + interval * k
+                if not any(abs(t - o) <= 5.0 for o in sched + obj):
+                    self.assertIn(t, mm, (interval, t))
+            skipped = [45.0 + interval * k for k in range(int((1300 - 45) // interval) + 1)
+                       if 45.0 + interval * k not in mm]
+            self.assertTrue(skipped, "오브젝트 근처 회차는 실제로 패스됐다")
+
+    def test_4_skip_when_object_speaking(self):
+        ns = self._ns()
+        ns["_MINIMAP_STATE"]["game"] = "g1"
+        ns["_holder"]["gt"] = 45.0
+        ns["_ARI_SPEAK_LOCK"].acquire()
+        try:
+            self.assertEqual(ns["_minimap_ari_worker"]("g1"), "skip-busy", "오브젝트 대사 재생 중이면 겹치지 않게 패스")
+        finally:
+            ns["_ARI_SPEAK_LOCK"].release()
+        self.assertEqual(ns["_spoken"], [])
+        self.assertFalse(ns["_MINIMAP_STATE"]["pending"])
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "wait", "패스한 회차는 다시 울리지 않는다")
+
+    def test_4_worker_loading_and_stale(self):
+        ns = self._ns()
+        ns["_MINIMAP_STATE"]["game"] = "g1"
+        ns["_holder"]["gt"] = None
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "loading")
+        ns["_holder"]["gt"] = 45.0
+        self.assertEqual(ns["_minimap_ari_worker"]("other"), "stale")
+        self.assertEqual(ns["_spoken"], [])
+
+    # ── 5. 오브젝트끼리 겹치면 젠이 빠른 것부터 ──────────────────────
+    def test_5_order_by_spawn(self):
+        ns = self._ns()
+        order = ns["_ahri_brief_order"]
+        self.assertEqual(order([(481.0, "용 30초"), (480.0, "유충 30초")]), ["유충 30초", "용 30초"])
+        self.assertEqual(order([(300.0, "a"), (300.0, "b"), (90.0, "c")]), ["c", "a", "b"], "같은 젠이면 들어온 순서")
+        self.assertEqual(order([]), [])
+
+    def test_5_worker_reads_earlier_spawn_first_one_by_one(self):
+        # 용을 3:01 에 잡으면 다음 용 8:01 · 유충 첫 젠 8:00 — 7:32 에 둘 다 '30초' 타이밍
+        ns = self._ns(cfg={"brief_volume": 80, "obj_brief_volume": 50})
+        ns["_holder"]["events"] = [{"EventName": "DragonKill", "EventTime": 181.0, "DragonType": "Fire",
+                                    "KillerName": "A"}]
+        ns["_holder"]["gt"] = 452.0
+        # 6차까지는 키 이름(dragon < voidgrubs) 순이라 용이 먼저였다
+        self.assertEqual(ns["_ahri_obj_lines"](452.0, ns["_holder"]["events"], self.LIVE, set()),
+                         ["용 30초", "유충 30초"])
+        ns["_ahri_obj_worker"]("g1")
+        # 7:30 대포(젠 450) → 유충(480) → 용(481) — 젠이 빠른 순서로 한 줄씩
+        self.assertEqual([t for _g, t, _v in ns["_spoken"]], ["대포라인.", "유충 30초", "용 30초"])
+        self.assertEqual({v for _g, _t, v in ns["_spoken"]}, {40}, "보이스 팩 80% × 오브젝트 50%")
+        self.assertEqual(ns["_AHRI_OBJ_STATE"]["recent"], [452.0])
+        self.assertTrue(ns["_AHRI_OBJ_STATE"]["upcoming"])
+        self.assertFalse(ns["_AHRI_OBJ_STATE"]["pending"])
+        seg = self._fn("_ahri_obj_worker")
+        self.assertIn("with _ARI_SPEAK_LOCK:", seg, "한 줄씩 차례로 — 미니맵과도 동시 재생 없음")
+
+    # ── 6. 볼륨 따로 ────────────────────────────────────────────
+    def test_6_minimap_volume_mix_and_mute(self):
+        ns = self._ns(cfg={"brief_volume": 60, "minimap_volume": 50})
+        ns["_ahri_brief_schedule"] = lambda *a, **k: []
+        self._play(ns, 50)
+        mm = [v for _g, t, v in ns["_spoken"] if t == "미니맵."]
+        self.assertEqual(mm, [30])
+        ns = self._ns(cfg={"minimap_volume": 0})
+        ns["_holder"]["gt"] = 45.0
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off", "미니맵 볼륨 0% = 끔")
+        self.assertEqual(ns["_spoken"], [])
+
+    def test_6_settings_saved_reset_and_wired(self):
+        clean, dropped = M.clean_settings({"minimap_volume": 35, "obj_brief_volume": "120"})
+        self.assertEqual(dropped, [])
+        self.assertEqual(clean, {"minimap_volume": 35, "obj_brief_volume": 100})
+        self.assertEqual(M.clean_settings({"minimap_volume": -5})[0]["minimap_volume"], 0)
+        self.assertEqual(M.clean_settings({"obj_brief_volume": "x"})[0]["obj_brief_volume"], 100)
+        self.assertEqual(M.RESET_SETTINGS["minimap_volume"], 100)
+        self.assertEqual(M.RESET_SETTINGS["obj_brief_volume"], 100)
+        s = U.settings_json({})
+        self.assertEqual((s["minimapVolume"], s["objBriefVolume"]), (100, 100))
+        s = U.settings_json({"minimap_volume": 40, "obj_brief_volume": 250})
+        self.assertEqual((s["minimapVolume"], s["objBriefVolume"]), (40, 100))
+        # 분석기 기본값·서랍 적용
+        self.assertIn('"minimap_volume": 100', self.src)
+        self.assertIn('"obj_brief_volume": 100', self.src)
+        body = self._fn("_web_apply_settings")
+        self.assertIn('("minimap_volume", "obj_brief_volume")', body)
+        # 웹: 저장 필드·서버 키·기본값 되돌리기
+        fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
+        self.assertIn("minimapVolume", fields)
+        self.assertIn("objBriefVolume", fields)
+        self.assertIn("minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume'", self.js)
+        seg = self.js.split("async function resetSettings()", 1)[1].split("clearTimeout(patchTimer)", 1)[0]
+        self.assertIn("minimap_volume: 100, obj_brief_volume: 100", seg)
+        self.assertIn("bindRange('#setMinimapVol', 'minimap_volume', '#minimapVolOut');", self.js)
+        self.assertIn("bindRange('#setObjVol', 'obj_brief_volume', '#objVolOut');", self.js)
+        # bindRange 는 서랍 안에서 setDraft(미리보기)만 — 저장 버튼이 확정
+        br = self.js.split("const bindRange = ", 1)[1].split("bindRange('#setOpacity'", 1)[0]
+        self.assertIn("if (S.drawerOpen) setDraft(patch); else savePatch(patch);", br)
+
+    def test_6_speak_line_passes_volume_everywhere(self):
+        seg = self._fn("_speak_brief_line")
+        self.assertIn("def _speak_brief_line(text, vol=None):", seg)
+        self.assertIn("_play(tmp)", seg)
+        self.assertIn("_play(clip)", seg)
+        self.assertIn("(lambda _p: _brief_mci_play(_p, vol))", seg)
+        self.assertIn("_speak_neural_tts(txt, vol)", seg)
+        self.assertIn("_brief_mci_play(tmp, vol)", self._fn("_speak_neural_tts"))
+        # 실제로 실행해 확인 — vol 없으면 인자 하나(종전 그대로), 있으면 vol 까지 넘긴다
+        calls = []
+        ns = {"re": re, "tempfile": __import__("tempfile"), "os": os, "print": lambda *a, **k: None,
+              "_brief_audio_get": lambda t: None, "_ari_preset_clip_path": lambda t: "clip.mp3",
+              "_brief_mci_play": lambda *a: (calls.append(a) or True),
+              "_speak_neural_tts": lambda *a: (calls.append(("tts",) + a) or True)}
+        exec(seg, ns)
+        ns["_speak_brief_line"]("용 1분")
+        ns["_speak_brief_line"]("용 1분", 40)
+        self.assertEqual(calls, [("clip.mp3",), ("clip.mp3", 40)])
+
+    # ── 7. 슬라이더 3개는 아리 프리셋에서만 ───────────────────────────
+    def test_7_sliders_live_in_ari_only_group(self):
+        m = re.search(r'<div class="ari-only" id="ariBriefOnly" hidden>(.*?)\n      </div>', self.html, re.S)
+        self.assertTrue(m, "아리 전용 묶음은 기본 숨김")
+        grp = m.group(1)
+        for sid in ('id="setMinimapInt"', 'id="setMinimapVol"', 'id="setObjVol"'):
+            self.assertIn(sid, grp, sid)
+            self.assertEqual(self.html.count(sid), 1, sid)
+        self.assertNotIn('id="setMinimap"', grp, "ON/OFF 토글은 묶음 밖 — 숨기는 건 슬라이더 3개뿐")
+        self.assertIn("show($('#ariBriefOnly'), st.briefPreset === 'ahri');", self.js)
+        self.assertIn(".ari-only{", self.css)
+
+    # ── 일반 프리셋은 한 줄도 안 바뀐다 ──────────────────────────────
+    def test_normal_preset_path_untouched(self):
+        ns = self._ns(preset="normal", cfg={"minimap_interval": 5, "minimap_volume": 0, "obj_brief_volume": 0})
+        self.assertEqual(ns["_minimap_interval"](), 10, "일반은 최소 10초 그대로")
+        ns["_holder"]["gt"] = 20.0
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "new", "6차처럼 감지 뒤 한 간격 — 0:45 규칙 없음")
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "off")
+        ns["_holder"]["clock"][0] += 10
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "started")
+        self.assertEqual(ns["_spoken"], [(20.0, "미니맵.", None)], "일반은 볼륨 인자 없이 brief_volume 그대로")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

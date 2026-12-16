@@ -375,10 +375,10 @@ def theme_json(palette=None, cfg=None, web=None):
 
 # ── 설정 ──────────────────────────────────────────────────────────────
 def _minimap_interval_json(v):
-    """미니맵 브리핑 간격 — 10~60초로 붙잡아 5초 단위(10·15…60)로 맞춘다. 기본 30."""
-    n = int(_clamp(_num(v, 30), 10, 60))
+    """미니맵 브리핑 간격 — 5~60초로 붙잡아 5초 단위(5·10·15…60)로 맞춘다. 기본 30. (7차: 최소 10 → 5초)"""
+    n = int(_clamp(_num(v, 30), 5, 60))
     n = int(round(n / 5.0)) * 5
-    return max(10, min(60, n))
+    return max(5, min(60, n))
 
 
 def settings_json(cfg, mode="web"):
@@ -405,6 +405,9 @@ def settings_json(cfg, mode="web"):
         # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — 기본 꺼짐 · 간격 10~60초(5초 단위, 기본 30초)
         "minimapBrief": bool(cfg.get("minimap_brief", False)),
         "minimapInterval": _minimap_interval_json(cfg.get("minimap_interval", 30)),
+        # 🔊 [2026-12-17 아리님 요청 6] 아리 프리셋 전용 볼륨(0~100, 기본 100)
+        "minimapVolume": int(_clamp(_num(cfg.get("minimap_volume", 100), 100), 0, 100)),
+        "objBriefVolume": int(_clamp(_num(cfg.get("obj_brief_volume", 100), 100), 0, 100)),
         "showSynergy": bool(cfg.get("show_synergy", True)),
         "hideSynergy": bool(cfg.get("web_hide_synergy", False)),
         "hideRadar": bool(cfg.get("web_hide_radar", False)),

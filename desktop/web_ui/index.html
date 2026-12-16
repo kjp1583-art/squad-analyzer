@@ -302,11 +302,25 @@
         <p class="hint">켜면 인게임 중 설정한 간격마다 "미니맵." 하고 짚어 드려요. 기본은 꺼짐이에요.</p>
       </section>
 
-      <section class="set-block">
-        <h3>미니맵 브리핑 간격 <output id="minimapIntOut">30초</output></h3>
-        <input type="range" id="setMinimapInt" min="10" max="60" step="5" value="30">
-        <p class="hint">10~60초, 5초 단위 · 기본 30초. 바꿀 값은 「설정 저장」을 눌러야 config.json 에 저장돼요.</p>
-      </section>
+      <!-- 🗺 [2026-12-17 아리 요청 7] 아래 슬라이더 3개는 브리핑 프리셋이 '아리'일 때만 보인다 -->
+      <div class="ari-only" id="ariBriefOnly" hidden>
+        <section class="set-block">
+          <h3>미니맵 브리핑 간격 <output id="minimapIntOut">30초</output></h3>
+          <input type="range" id="setMinimapInt" min="5" max="60" step="5" value="30">
+          <p class="hint">5~60초 · 5초 단위 · 기본 30초 · 0:45부터 · 오브젝트 앞뒤 5초는 패스</p>
+        </section>
+
+        <section class="set-block">
+          <h3>미니맵 브리핑 볼륨 <output id="minimapVolOut">100%</output></h3>
+          <input type="range" id="setMinimapVol" min="0" max="100" step="5" value="100">
+        </section>
+
+        <section class="set-block">
+          <h3>오브젝트 브리핑 볼륨 <output id="objVolOut">100%</output></h3>
+          <input type="range" id="setObjVol" min="0" max="100" step="5" value="100">
+          <p class="hint">보이스 팩 볼륨 기준 · 0%는 음소거</p>
+        </section>
+      </div>
 
       <section class="set-block">
         <h3>기본값으로</h3>
