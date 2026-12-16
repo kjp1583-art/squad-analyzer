@@ -3359,7 +3359,7 @@ window.SGG_DC_BOOT=(function(){
   </div>
 </div>
 
-<script src="usage.js?v=20261216b"></script><!-- 📈🎮 이용률·방문 로그 — 게임 카드를 누를 때 mgOpen → sqUseHit (봇 /use/hit + /visit game:<키>) -->
+<script src="usage.js?v=20261216c"></script><!-- 📈🎮 이용률·방문 로그 — 게임 카드를 누를 때 mgOpen → sqUseHit (봇 /use/hit + /visit game:<키>) -->
 <script>
 /* ============== 설정 ============== */
 const SHEET_ID = "10j2QBdXiyL0_UGKLMDcndieXD7jeMGxVHqH3nj6gJnU";
@@ -8052,6 +8052,7 @@ function _bootLanding(){
    · who = 로그인한 디스코드 표시 이름(없으면 빈 값) · sid = 이 탭에서만 쓰는 임시 세션 ID
    · 화면을 막지 않는다(비동기 · keepalive · 실패는 조용히 무시) — 기록이 안 되더라도 사이트는 그대로 돈다 */
 const VISIT_API="https://hth3thmujs.apps.bot-hosting.cloud/visit";
+const WHOAMI_API="https://hth3thmujs.apps.bot-hosting.cloud/p6/whoami";   // 🏷 로그인 직후 서버 닉네임 받기
 let _sqVisitLast="";     // 마지막으로 보낸 탭 — 같은 탭 연속 전송 방지
 let _sqVisitSid="";      // sessionStorage 에 남기는 임시 세션 ID
 function _sqVisitSidGet(){
@@ -8066,8 +8067,9 @@ function sqVisit(tab){
     const t=String(tab||"home").trim().slice(0,64)||"home";
     if(t===_sqVisitLast) return;                     // 같은 탭이 연달아 오면 한 번만 센다
     _sqVisitLast=t;
-    let who=""; try{ if(dcValid()&&DISCORD_USER&&DISCORD_USER.name) who=String(DISCORD_USER.name).slice(0,64); }catch(e){}
-    fetch(VISIT_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tab:t,who:who,dev:_sqVisitDev(),sid:_sqVisitSidGet()}),keepalive:true}).catch(()=>{});
+    let who="",tok=""; try{ if(dcValid()&&DISCORD_USER){ if(DISCORD_USER.name) who=String(DISCORD_USER.name).slice(0,64); if(DISCORD_USER.token) tok=String(DISCORD_USER.token); } }catch(e){}
+    // 🏷 토큰을 같이 보내면 봇이 스쿼드 클랜 서버 닉네임으로 who 를 바꿔 적는다(토큰이 없으면 보낸 who 그대로)
+    fetch(VISIT_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tab:t,who:who,dev:_sqVisitDev(),sid:_sqVisitSidGet(),token:tok}),keepalive:true}).catch(()=>{});
   }catch(e){}
 }
 function goBack(){ if(history.state&&history.state.depth>0)history.back(); else go('home'); }
@@ -15490,7 +15492,16 @@ function dcHandleRedirect(){   // → Promise<로그인 성공 여부> · 복귀
       try{ localStorage.setItem("sgg_dc",JSON.stringify(DISCORD_USER)); }catch(e){}
       try{ localStorage.setItem("sgg_dc_auto",JSON.stringify({id:DISCORD_USER.id,name:DISCORD_USER.name,avatar:DISCORD_USER.avatar})); }catch(e){}   // 🔐 다음부터 자동 로그인
       try{ localStorage.removeItem("sgg_dc_try"); }catch(e){}   // 확인된 성공에서만 지운다
-      return true;
+      // 🏷 [2026-12-16] 스쿼드 클랜 서버 닉네임(display_name)을 봇에 물어 sgg_dc.name 에 저장 — 실패하면 디스코드 이름 그대로
+      return fetch(WHOAMI_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:token})})
+        .then(r=>r.ok?r.json():null).then(j=>{
+          if(j&&j.ok&&j.name&&String(j.id)===String(DISCORD_USER.id)){
+            DISCORD_USER.name=String(j.name);
+            try{ localStorage.setItem("sgg_dc",JSON.stringify(DISCORD_USER)); }catch(e){}
+            try{ localStorage.setItem("sgg_dc_auto",JSON.stringify({id:DISCORD_USER.id,name:DISCORD_USER.name,avatar:DISCORD_USER.avatar})); }catch(e){}
+          }
+          return true;
+        }).catch(()=>true);
     }).catch(()=>{ if(!_DC_OUT) _dcAutoOff(); return false; });   // 확인 실패도 실패로 — 다음 부팅에 또 튕기지 않게
 }
 const DC_VERIFY_P=dcHandleRedirect();
@@ -17940,7 +17951,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612161400";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612161500";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

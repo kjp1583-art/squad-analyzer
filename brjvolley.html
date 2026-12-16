@@ -312,7 +312,7 @@ async function refreshStatus(quiet){
 }
 function meCard(){
   const m=ON.me||{}, u=dcUser(), placed=nz(m.placed), plc=m.placed!=null&&placed<5;
-  return `<div class="oc"><div class="me-card">${plc?`<span class="tb big" style="--tc:#7c8aa8">❔ 배치 중 (${placed}/5)</span>`:badge(m,true)}<div><div class="nm">${esc((u&&u.name)||m.name||'나')}</div><div class="rt">${m.rating!=null?fmt(m.rating):'-'}</div></div></div>
+  return `<div class="oc"><div class="me-card">${plc?`<span class="tb big" style="--tc:#7c8aa8">❔ 배치 중 (${placed}/5)</span>`:badge(m,true)}<div><div class="nm">${esc(m.name||(u&&u.name)||'나')}</div><div class="rt">${m.rating!=null?fmt(m.rating):'-'}</div></div></div>
   <div class="stats"><span><b>${nz(m.w)}</b>승 <b>${nz(m.l)}</b>패 (${pct(m.w,m.l)})</span><span>연승 <b>${nz(m.streak)}</b></span>${m.peak?`<span>최고 <b>${fmt(m.peak)}</b></span>`:''}</div>
   ${plc?`<div class="bar"><i style="width:${Math.min(100,placed*20)}%"></i></div><p>랭크 대전을 5판 치르면 티어가 정해져요. 지금은 ${placed}/5판.</p>`:''}</div>`;
 }
@@ -411,7 +411,7 @@ function hud(){
 function enterMatch(o){
   const u=dcUser(); if(!u) return; ON.open=false; clearInterval(ON.sTimer); clearInterval(ON.wTimer); stopSearch(); $('app').classList.remove('onl'); $('app').classList.add('net');
   MYSIDE=o.side?1:0; P2=false; PRE=ON.me?Object.assign({},ON.me):null; WAITMODE='';
-  const opp=o.opp||null, myName=(u&&u.name)||(ON.me&&ON.me.name)||'나';
+  const opp=o.opp||null, myName=(ON.me&&ON.me.name)||(u&&u.name)||'나';
   NAMES[MYSIDE]=myName; NAMES[1-MYSIDE]=(opp&&opp.name)||'상대'; PEER[MYSIDE]=ON.me||null; PEER[1-MYSIDE]=opp;
   NETM=new NL.Match({token:u.token,room:o.room,side:MYSIDE,seed:o.seed,target:o.target||15,ranked:!!o.ranked,onEnd:onNetEnd,onLocalOver:()=>{}});
   NETM.meta={ranked:!!o.ranked,code:o.code||'',host:!!o.host}; G=NETM.G; MODE='net'; paused=false; parts=[]; texts=[]; trail=[]; banner=null; shake=0; flash=0; acc=0;
@@ -545,6 +545,6 @@ window.__vb={get game(){return G;},get mode(){return MODE;},start,toMenu,setPaus
 requestAnimationFrame(frame);
 })();
 </script>
-<script src="usage.js?v=20261216b" data-g="vb" async></script><!-- 📈 이용률 기록(사장님 전용 통계) -->
+<script src="usage.js?v=20261216c" data-g="vb" async></script><!-- 📈 이용률 기록(사장님 전용 통계) -->
 </body>
 </html>

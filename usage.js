@@ -15,6 +15,7 @@
   }
   function _dev(){ try{ return (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')||(window.innerWidth||9999)<=820)?'mobile':'pc'; }catch(e){ return 'pc'; } }
   function _who(){ try{ var o=JSON.parse(localStorage.getItem('sgg_dc')||'null'); return (o&&o.exp>Date.now()&&o.name)?String(o.name).slice(0,32):''; }catch(e){ return ''; } }
+  function _tok(){ try{ var o=JSON.parse(localStorage.getItem('sgg_dc')||'null'); return (o&&o.exp>Date.now()&&o.token)?String(o.token):''; }catch(e){ return ''; } }
   function hit(g){
     try{
       if(!KEYS[g]) return;
@@ -22,12 +23,12 @@
       try{ last=+localStorage.getItem(k)||0; }catch(e){}
       if(now-last<GAP&&now>=last) return;
       try{ localStorage.setItem(k,String(now)); }catch(e){}   /* 먼저 찍고, 보내기 실패하면 지운다 — 카드 누르기와 게임 화면이 겹쳐도 한 번만 */
-      var tok=null;
-      try{ var o=JSON.parse(localStorage.getItem('sgg_dc')||'null'); if(o&&o.token&&o.exp>now) tok=o.token; }catch(e){}
+      var tok=_tok()||null;
       var fail=function(){ try{ if(localStorage.getItem(k)===String(now)) localStorage.removeItem(k); }catch(e){} };
       fetch(API+'/use/hit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({g:g,token:tok}),keepalive:true,cache:'no-store'})
         .then(function(r){ if(!r.ok) fail(); }).catch(fail);
-      fetch(API+'/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tab:'game:'+g,who:_who(),dev:_dev(),sid:_sid()}),keepalive:true,cache:'no-store'}).catch(function(){});
+      /* 🏷 /visit 에도 토큰을 같이 보낸다 — 봇이 스쿼드 클랜 서버 닉네임(display_name)으로 who 를 바꿔 적는다 */
+      fetch(API+'/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tab:'game:'+g,who:_who(),dev:_dev(),sid:_sid(),token:tok||''}),keepalive:true,cache:'no-store'}).catch(function(){});
     }catch(e){}
   }
   window.sqUseHit=hit;

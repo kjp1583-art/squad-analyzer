@@ -279,16 +279,18 @@
     try { localStorage.setItem('td_uid', NET.uid); } catch (e) {}
     return NET.uid;
   }
+  function netTok() { var u = dcUser(); return u ? u.token : ''; }   // 🏷 로그인 토큰 — 봇이 이름을 스쿼드 클랜 서버 닉네임으로 바꾼다
   function netWho() {
+    if (dcUser() && ME && ME.name) return String(ME.name).slice(0, 24);   // 🏷 로그인하면 서버 닉네임(/td/me name) 우선
     if (NET.who) return NET.who;
     var n = '';
     try { n = localStorage.getItem('td_who') || ''; } catch (e) {}
     if (!n && ME && ME.name) n = String(ME.name);
     if (!n) n = '픽클' + String(Math.floor(Math.random() * 9000 + 1000));
-    NET.who = String(n).slice(0, 12);
+    NET.who = String(n).slice(0, 24);
     return NET.who;
   }
-  function netSaveWho(v) { NET.who = String(v || '').trim().slice(0, 12) || NET.who; try { localStorage.setItem('td_who', NET.who); } catch (e) {} }
+  function netSaveWho(v) { if (dcUser() && ME && ME.name) return; NET.who = String(v || '').trim().slice(0, 24) || NET.who; try { localStorage.setItem('td_who', NET.who); } catch (e) {} }
   function netSpdAuth() { return !!window.td_spd; }
   function netMyUid() { return NET.roomUid || netUid() + '-d' + NET.diff;   // 방을 만든 사람은 uid 끝에 난이도를 실어 보낸다(참가자가 읽는다)
   }
@@ -364,7 +366,7 @@
     }).join('');
     w.innerHTML = '<h4>🌐 온라인 생존 대결</h4>' +
       '<div class="hint" style="margin-bottom:8px">같은 시드로 동시에 시작해 <b>누가 더 오래 살아남나</b> 겨루는 모드 · 최대 4명</div>' +
-      '<div class="nrow"><input id="tdwho" maxlength="12" placeholder="닉네임" value="' + esc(netWho()) + '"><span class="hint">난이도</span></div>' +
+      '<div class="nrow"><input id="tdwho" maxlength="24" placeholder="닉네임" value="' + esc(netWho()) + '"' + (dcUser() ? ' disabled title="디스코드 서버 닉네임으로 표시돼요"' : '') + '><span class="hint">난이도</span></div>' +
       '<div class="dsel">' + dbtns + '</div>' +
       '<div class="nrow"><button type="button" class="mk">방 만들기</button>' +
       '<input id="tdcode" maxlength="5" placeholder="코드"><button type="button" class="jn">참가</button></div>' +
@@ -383,7 +385,7 @@
     var w = document.getElementById('tdwho'); if (w) netSaveWho(w.value);
     NET.err = '';
     var uid = netUid() + '-d' + NET.diff;
-    api('/td/room/create', { who: netWho(), uid: uid, has_speed_auth: netSpdAuth() }).then(function (j) {
+    api('/td/room/create', { who: netWho(), uid: uid, has_speed_auth: netSpdAuth(), token: netTok() }).then(function (j) {
       if (!j || !j.ok) { NET.err = netErrText(j && j.code); netRender(); return; }
       NET.room = j.room_id; NET.roomUid = uid; NET.view = j; NET.started = false; NET.err = '';
       netRender();
@@ -393,7 +395,7 @@
     if (NET.started) return;
     var w = document.getElementById('tdwho'); if (w) netSaveWho(w.value);
     NET.err = '';
-    api('/td/room/join', { room_id: String(code).toUpperCase(), who: netWho(), uid: netUid(), has_speed_auth: netSpdAuth() }).then(function (j) {
+    api('/td/room/join', { room_id: String(code).toUpperCase(), who: netWho(), uid: netUid(), has_speed_auth: netSpdAuth(), token: netTok() }).then(function (j) {
       if (!j || !j.ok) { NET.err = netErrText(j && j.code); netRender(); return; }
       NET.room = j.room_id; NET.roomUid = netUid(); NET.view = j; NET.started = false; NET.err = '';
       NET.diff = netHostDiff(j);
@@ -402,7 +404,7 @@
   }
   function netRefreshRoom(manual) {
     if (!NET.room) return;
-    api('/td/room/join', { room_id: NET.room, who: netWho(), uid: netMyUid(), has_speed_auth: netSpdAuth() }).then(function (j) {
+    api('/td/room/join', { room_id: NET.room, who: netWho(), uid: netMyUid(), has_speed_auth: netSpdAuth(), token: netTok() }).then(function (j) {
       if (!j || !j.ok) {
         if (j && (j.code === 'no_room' || j.code === 'finished')) { NET.err = netErrText(j.code); netQuiet(); netRender(); }
         else if (manual) { NET.err = netErrText(j && j.code); netRender(); }
@@ -556,4 +558,4 @@
   netBoot();
 })();
 /* 📈 이용률 기록(2026-12-15 · 사장님 전용 통계 usage_dash.html) — 게임 화면을 열면 ../usage.js 가 봇에 한 줄 보낸다. 실패해도 게임과 무관 */
-(function(){try{var s=document.createElement('script');s.src='../usage.js?v=20261216b';s.async=true;s.setAttribute('data-g','td');document.head.appendChild(s);}catch(e){}})();
+(function(){try{var s=document.createElement('script');s.src='../usage.js?v=20261216c';s.async=true;s.setAttribute('data-g','td');document.head.appendChild(s);}catch(e){}})();
