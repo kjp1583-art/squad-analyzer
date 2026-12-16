@@ -48,6 +48,8 @@ const VIEW_H := 792.0              # MAP_B - MAP_T
 const R_ZOOM := Rect2(616, 846, 92, 60)
 # 2026-12-14 사장님 「내부티어 3단계까지는 자동조합 on off 토글」 — 3下·3中·3上 같은 타워 둘을 알아서 합친다
 const RT_AUTO := Rect2(518, 846, 92, 60)
+# 2026-12-16 사장님 「자동 조기호출 토글」 — 조기호출 버튼과 자동조합 사이. 켜 두면 조건이 차는 순간 다음 웨이브를 부른다
+const RT_AECALL := Rect2(280, 846, 136, 60)
 const AUTO_MAX_ST := 3
 const AUTO_GAP := 0.35
 const SCROLL_X := 712.0            # 오른쪽 스크롤 막대(적 위치 표시)
@@ -556,20 +558,27 @@ var speed_x := 1
 var net_on := false            # 이번 판이 온라인 대결인가
 var net_room := ""             # 방 코드(5자리)
 var net_uid := ""              # 방 안에서만 쓰는 표식
+var net_who := ""              # 방 안 닉네임(정지 표시·관전 표시용)
 var net_seed := 0              # 방이 정한 공통 시드(지도·명단이 같아진다)
 var net_spd := 1.0             # 방이 정한 배속 1·1.5·2·3
 var net_diff := -1             # 방이 정한 난이도(방장이 고른 값 · -1 이면 내 저장값)
 var net_sync_t := 0.0          # 다음 생존 상태 올리기까지
 var net_alive := true          # 아직 살아 있는가(끝나면 false 로 한 번 올린다)
+var net_paused := false        # 방 전원 일시정지 상태(keyart.js window.td_room_ctl)
+var net_paused_by := ""        # 누가 정지했나
+var net_paused_by_uid := ""
+var net_lost := false           # 방 연결이 끊겼다(keyart.js window.td_room_lost) — 혼자 계속하지 않고 멈춘다
+var net_ctl_t := 0.0           # 방 상태(정지·배속) 읽는 간격
+const NET_CTL_SEC := 0.2
 var spd_acc := 0.0             # 1.5배속처럼 실수 배속을 1/60초 단위로 쌓는 그릇
 var net_auto_t := 0.0          # 로비 자동 시작 확인 간격
-const NET_SYNC_SEC := 3.0      # 생존 상태 올리는 간격(초)
+const NET_SYNC_SEC := 1.5      # 생존 상태·보드 스냅샷 올리는 간격(초) — 관전 화면이 1.5초마다 새로워진다
 const DLG_CD := 20.0           # 한 타워가 대사를 다시 하기까지(초) — 125명이 쉬지 않고 수다 떨지 않게
 var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-16b"
+const LOG_VER := "2026-12-16c"
 var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
@@ -636,6 +645,15 @@ var sel_cell := -1
 var spd_ok_c := true      # ⏩ 배속 해금 여부(1초마다 다시 읽음 — 버튼 글자용)
 var spd_ok_t := 0.0
 var paused := false        # 일시정지 버튼 — 아무 곳이나 누르면 계속
+# 👁 온라인 대결 관전(2026-12-16 사장님 「다른 참가자 화면 관전」) — keyart.js 패널의 닉네임을 누르면 window.td_watch 가 선다.
+var watch_on := false
+var watch_uid := ""
+var watch_who := ""
+var watch_snap: Dictionary = {}
+var watch_t := 0.0
+var watch_save_cam: Array = []
+var watch_save_cam_ok := false
+const WATCH_POLL_SEC := 0.35
 var sell_arm := -1         # 판매 확인 대기 중인 칸(한 번 더 눌러야 판다)
 var sell_arm_t := 0.0
 const SELL_ARM_SEC := 3.0
@@ -759,11 +777,19 @@ func r_vol() -> Rect2:
 
 
 func r_ecall() -> Rect2:
-	return Rect2(132, WR_ECALL_Y, SIDE_W - SX - 132.0, 68) if wmap else RT_ECALL
+	return Rect2(242, WR_ECALL_Y, SIDE_W - SX - 242.0, 68) if wmap else RT_ECALL
 
 
 func r_auto() -> Rect2:
-	return Rect2(SX, WR_ECALL_Y, 110, 68) if wmap else RT_AUTO
+	return Rect2(SX, WR_ECALL_Y, 96, 68) if wmap else RT_AUTO
+
+
+func r_aecall() -> Rect2:
+	return Rect2(118, WR_ECALL_Y, 116, 68) if wmap else RT_AECALL
+
+
+func r_watch_back() -> Rect2:
+	return Rect2(SX, 1010, SIDE_W - SX * 2.0, 76) if wmap else Rect2(120, 1036, 480, 104)
 
 
 func r_sell() -> Rect2:
@@ -1097,6 +1123,7 @@ func _more_rect(i: int) -> Rect2:
 	var w := (SIDE_W - SX * 2.0 - 28.0 - 10.0) * 0.5
 	return Rect2(SX + 14.0 + w + 10.0, y, w, 40)
 var auto_merge := false   # 저장: SAVE_PATH b/auto
+var auto_ecall := false   # 저장: SAVE_PATH b/auto_ecall — 자동 조기호출 토글
 var auto_t := 0.0
 var auto_merge_arg := false
 var sfx_players: Array = []
@@ -1104,6 +1131,7 @@ var sfx_streams := {}
 var sfx_last := {}
 var _sb: StyleBoxFlat
 var hit_n := 0
+var dbg_t := 0.0
 
 
 func _ready() -> void:
@@ -1168,6 +1196,8 @@ func _ready() -> void:
 			log_print = true
 		if a == "--automerge":   # 시험용: 자동조합 켠 채로
 			auto_merge_arg = true
+		if a == "--autoecall":   # 시험용: 자동 조기호출 켠 채로
+			auto_ecall = true
 		if a == "--webui":   # 화면 확인용: 웹 전용 단추(순위표)를 데스크톱에서도 그린다
 			web_ui = true
 		if a.begins_with("--camy="):
@@ -2264,6 +2294,7 @@ func _load_best() -> void:
 		tut_done = bool(cf.get_value("b", "tut", false))
 		if not autoplay:
 			auto_merge = bool(cf.get_value("b", "auto", false))
+			auto_ecall = bool(cf.get_value("b", "auto_ecall", false))
 		vol_bgm = clampf(float(cf.get_value("b", "vbgm", 0.8)), 0.0, 1.0)
 		vol_sfx = clampf(float(cf.get_value("b", "vsfx", 0.8)), 0.0, 1.0)
 		muted = bool(cf.get_value("b", "mute", false))
@@ -2314,6 +2345,7 @@ func _save_cfg() -> void:
 	cf.set_value("b", "wv", WAVES)
 	cf.set_value("b", "tut", tut_done)
 	cf.set_value("b", "auto", auto_merge)
+	cf.set_value("b", "auto_ecall", auto_ecall)
 	cf.set_value("b", "vbgm", vol_bgm)
 	cf.set_value("b", "vsfx", vol_sfx)
 	cf.set_value("b", "mute", muted)
@@ -2393,7 +2425,7 @@ func _continue() -> bool:
 func _notification(what: int) -> void:
 	# 휴대폰에서 다른 앱으로 가거나 탭을 닫으려 할 때 — 멈추고 저장
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if state == "play" and not autoplay:
+		if state == "play" and not autoplay and not net_on:   # 온라인은 혼자 멈추지 않는다 — 방 전원 정지(pause)로만
 			paused = true
 			_autosave()
 
@@ -2417,6 +2449,8 @@ func _tut_finish() -> void:
 
 # ── 판 흐름 ──
 func _start() -> void:
+	if watch_on:
+		_watch_leave()
 	_net_read()
 	if net_on:
 		# 방이 정한 공통 시드 — 지도(미러·바위·숲)와 로스터가 모두 이 시드에서 나와야 서로 같은 판이 된다
@@ -2424,14 +2458,9 @@ func _start() -> void:
 		if net_seed > 0:
 			map_seed = net_seed
 			if net_diff >= 0 and net_diff < DIFF.size():
+				# 2026-12-16 사장님 「방장이 신 난이도로 정했는데 참가자는 해금이 안 돼 있어 어려움으로 시작」
+				# 온라인 대결은 방장이 정한 난이도를 해금 조건과 무관하게 그대로 따른다(해금은 솔로에서만).
 				diff = net_diff
-				if not _unlocked(diff):
-					var top := 0
-					for i in range(DIFF.size()):
-						if _unlocked(i):
-							top = i
-					diff = top
-					_toast("방 난이도는 아직 안 열렸어요", "%s 로 대결합니다 · 내 화면에서만" % DIFF[top].nm)
 			_build_path(map_seed)
 			_fit_cam()
 		_clear_run()
@@ -2587,18 +2616,178 @@ func _net_read() -> void:
 	net_on = true
 	net_room = String(d.get("room_id", ""))
 	net_uid = String(d.get("uid", ""))
+	net_who = String(d.get("who", ""))
 	net_seed = int(d.get("seed", 0))
 	var sp := float(d.get("speed", 1.0))
 	net_spd = sp if sp > 0.0 else 1.0
 	net_diff = int(d.get("diff", -1))
 	net_alive = true
 	net_sync_t = 0.0
+	net_paused = false
+	net_paused_by = ""
+	net_paused_by_uid = ""
+	net_lost = false
+	net_ctl_t = 0.0
+	watch_t = 0.0
+
+# 관전용 경량 보드 스냅샷 — 타워 배치·유닛/성급·적 진행·웨이브·목숨·골드를 작은 배열로. 봇 /td/room/sync 가 방 참가자 전원에게 나눠 준다.
+# 점검용 — 화면에는 안 쓰고 시험에서만 읽는다: window.td_dbg (일시정지·배속·관전·자동조기호출 상태)
+func _dbg_push() -> void:
+	if not OS.has_feature("web"):
+		return
+	var d := {"paused": paused, "speed": speed_x, "net_spd": net_spd, "net_on": net_on, "net_paused": net_paused,
+		"net_paused_by": net_paused_by, "net_lost": net_lost, "state": state, "wave": wave, "lives": lives, "gold": gold,
+		"kills": kills, "diff": diff, "diff_nm": String(DIFF[diff].nm) if diff >= 0 and diff < DIFF.size() else "",
+		"towers": _tower_n(), "enemies": enemies.size(), "watch": watch_on, "watch_uid": watch_uid,
+		"watch_who": watch_who, "watch_snap": watch_snap.get("w", -1) if not watch_snap.is_empty() else -1,
+		"ecall_auto": auto_ecall, "ecall_n": ecall_n, "ecall_gold": ecall_gold}
+	JavaScriptBridge.eval("window.td_dbg = %s" % JSON.stringify(d), true)
+
+
+func _snap_data() -> Dictionary:
+	var ts: Array = []
+	for i in range(cells.size()):
+		var t = cells[i]
+		if t == null:
+			continue
+		ts.append([i, int(t.get("m", -1)), int(t.get("s", 1)), String(t.get("hd", "")), 1 if t.get("jk", false) else 0,
+			int(t.get("tm", 0)), 1 if t.get("lk", false) else 0, int(t.get("mode", 0))])
+	var es: Array = []
+	for e in enemies:
+		if es.size() >= 60:
+			break
+		var hp_pct := clampi(int(round(100.0 * float(e.hp) / max(float(e.mhp), 1.0))), 0, 100)
+		var fl := (1 if bool(e.get("gate", false)) else 0) | (2 if bool(e.get("enr", false)) else 0) | (4 if float(e.get("shield", 0.0)) > 0.0 else 0) | (8 if float(e.get("dash", 0.0)) > 0.0 else 0)
+		es.append([int(round(float(e.d))), int(e.get("ln", 0)) % 2, int(round(float(e.r))), 1 if bool(e.boss) else 0, int(e.w), hp_pct, fl])
+	var sts := "play"
+	if state == "over":
+		sts = "win" if won else "lose"
+	elif state == "reward" or state == "pick":
+		sts = String(state)
+	return {"v": 1, "st": sts, "w": wave, "wt": snappedf(wave_t, 0.1), "sl": spawn_left, "g": int(round(gold)), "l": lives, "k": kills, "d": diff, "ts": ts, "es": es}
 
 func _net_push() -> void:
+	if not net_on or net_lost or not OS.has_feature("web"):
+		return
+	var d := {"room_id": net_room, "uid": net_uid, "wave": wave, "lives": lives, "kills": kills, "alive": net_alive, "snap": _snap_data()}
+	JavaScriptBridge.eval("window.td_room_stat && window.td_room_stat(%s)" % JSON.stringify(JSON.stringify(d)), true)
+
+# 방 전원 일시정지/재개 요청 — keyart.js 가 봇 /td/room/pause 를 부르고 window.td_room_ctl 을 갱신한다
+func _net_room_req(want: bool) -> void:
+	if not net_on or net_lost or not OS.has_feature("web"):
+		return
+	JavaScriptBridge.eval("window.td_room_pause && window.td_room_pause(%s)" % ("true" if want else "false"), true)
+
+# 연결 끊김 확인 — keyart.js 가 404(방 사라짐)나 연속 실패로 끊기면 window.td_room_lost 를 세운다
+func _net_read_lost() -> void:
+	if net_lost or not OS.has_feature("web"):
+		return
+	var js = JavaScriptBridge.eval("JSON.stringify(window.td_room_lost || null)", true)
+	if typeof(js) == TYPE_STRING and String(js) != "" and String(js) != "null":
+		_on_net_lost()
+
+func _on_net_lost() -> void:
+	net_lost = true
+	paused = true
+	net_paused = false
+	net_paused_by = ""
+	net_paused_by_uid = ""
+	if watch_on:
+		_watch_leave()
+	queue_redraw()
+
+func _net_read_ctl() -> void:
+	if not net_on or net_lost or not OS.has_feature("web"):
+		return
+	var js = JavaScriptBridge.eval("JSON.stringify(window.td_room_ctl || null)", true)
+	if typeof(js) != TYPE_STRING or String(js) == "" or String(js) == "null":
+		return
+	var c = JSON.parse_string(String(js))
+	if typeof(c) != TYPE_DICTIONARY:
+		return
+	net_paused = bool(c.get("paused", false))
+	var pb = c.get("paused_by")
+	if typeof(pb) == TYPE_DICTIONARY:
+		net_paused_by = String(pb.get("who", ""))
+		net_paused_by_uid = String(pb.get("uid", ""))
+	else:
+		net_paused_by = ""
+		net_paused_by_uid = ""
+	if state == "play":
+		if net_paused and not paused:
+			spd_acc = 0.0
+		paused = net_paused
+
+# ── 👁 다른 참가자 화면 관전 ──
+func _is_watch_view() -> bool:
+	return net_on and watch_on and watch_uid != ""
+
+func _watch_enter(uid: String, who: String) -> void:
+	if not watch_on:
+		watch_save_cam = [cam_over, cam_s, cam_x, cam_y]
+		watch_save_cam_ok = true
+	watch_on = true
+	watch_uid = uid
+	watch_who = who
+	watch_snap = {}
+	drag_from = -1
+	dragging = false
+	panning = false
+	scroll_drag = false
+	sel_cell = -1
+	sell_arm = -1
+	if not wmap:
+		cam_over = true
+		cam_s = VIEW_H / world_h()
+		cam_x = 0.0
+		cam_y = 0.0
+	_sync_map_layer()
+
+func _watch_leave() -> void:
+	watch_on = false
+	watch_uid = ""
+	watch_who = ""
+	watch_snap = {}
+	if watch_save_cam_ok:
+		cam_over = bool(watch_save_cam[0])
+		cam_s = float(watch_save_cam[1])
+		cam_x = float(watch_save_cam[2])
+		cam_y = float(watch_save_cam[3])
+		watch_save_cam_ok = false
+		_cam_clamp()
+		_sync_map_layer()
+
+func _watch_back() -> void:
+	_watch_leave()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.td_watch_back && window.td_watch_back()", true)
+
+func _net_read_watch() -> void:
 	if not net_on or not OS.has_feature("web"):
 		return
-	var d := {"room_id": net_room, "uid": net_uid, "wave": wave, "lives": lives, "kills": kills, "alive": net_alive}
-	JavaScriptBridge.eval("window.td_room_stat && window.td_room_stat(%s)" % JSON.stringify(JSON.stringify(d)), true)
+	var js = JavaScriptBridge.eval("JSON.stringify(window.td_watch || null)", true)
+	var uid := ""
+	var who := ""
+	if typeof(js) == TYPE_STRING and String(js) != "" and String(js) != "null":
+		var d = JSON.parse_string(String(js))
+		if typeof(d) == TYPE_DICTIONARY:
+			uid = String(d.get("uid", ""))
+			who = String(d.get("who", ""))
+	if uid == "":
+		if watch_on:
+			_watch_leave()
+		return
+	if not watch_on or watch_uid != uid:
+		_watch_enter(uid, who)
+	else:
+		watch_who = who
+	var js2 = JavaScriptBridge.eval("JSON.stringify(window.td_watch_snap || null)", true)
+	if typeof(js2) == TYPE_STRING and String(js2) != "" and String(js2) != "null":
+		var d2 = JSON.parse_string(String(js2))
+		if typeof(d2) == TYPE_DICTIONARY and String(d2.get("uid", "")) == uid:
+			var sn = d2.get("snap")
+			if typeof(sn) == TYPE_DICTIONARY:
+				watch_snap = sn
 
 # 로비에서 「시작」을 눌러 자동으로 판을 여는 경우(keyart.js 가 window.td_room_go 를 1로) — 첫 화면에서 한 번만
 func _net_auto() -> bool:
@@ -2613,10 +2802,17 @@ func _spd_txt(v: float) -> String:
 func _net_quit() -> void:
 	if net_on and OS.has_feature("web"):
 		JavaScriptBridge.eval("window.td_room_leave && window.td_room_leave()", true)
+	if watch_on:
+		_watch_leave()
 	net_on = false
 	net_room = ""
 	net_uid = ""
+	net_who = ""
 	net_alive = true
+	net_paused = false
+	net_paused_by = ""
+	net_paused_by_uid = ""
+	net_lost = false
 
 
 # 디스코드 로그인한 사람의 서버 클리어 기록(keyart.js 가 /td/me 의 clr 를 window.td_clr 에 둔다) — 다른 기기에서 깬 것도 연다
@@ -3337,7 +3533,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		drag_pos = to_local(ev.position)
 		if not dragging and drag_pos.distance_to(press_pos) > 12.0:
 			dragging = true
-	elif ev is InputEventKey and ev.pressed and not ev.echo and state == "play" and not paused:
+	elif ev is InputEventKey and ev.pressed and not ev.echo and state == "play" and not paused and not watch_on:
 		if ev.keycode == KEY_SPACE or ev.keycode == KEY_S:
 			_summon()
 
@@ -3356,13 +3552,43 @@ func _up_rect(col: int, kind: String) -> Rect2:
 	return Rect2(x, UP_Y + 34 + (0 if kind == "atk" else 94), UP_CW, 86)
 
 
+func _press_speed() -> void:
+	if net_on:
+		_toast("온라인 대결", "배속은 방에서 정해요 · %s배속 고정" % _spd_txt(net_spd))
+		play_sfx("click")
+		return
+	if not _spd_ok():
+		speed_x = 1
+		_toast("2·3배속 잠김", "해금 · 맛동산 상점 「배속 해금」 · 디스코드 로그인")
+		play_sfx("click")
+		return
+	speed_x = 1 + speed_x % 3
+	spd_acc = 0.0
+	play_sfx("click")
+
+
 func _press(p: Vector2) -> void:
 	_bgm_start()
 	if _vol_press(p):
 		return
+	if net_lost:
+		return      # 방 연결이 끊겼다 — 로비로 돌아가기 전까지 아무 조작도 받지 않는다
+	if _is_watch_view():
+		if r_watch_back().has_point(p):
+			_watch_back()
+			play_sfx("click")
+		return
 	if state == "play":
 		if paused:
-			paused = false
+			# 일시정지 중에도 배속 버튼은 동작 — 바꾼 배속으로 재개한다(온라인은 방 고정 배속이라 안내만)
+			if r_speed().has_point(p):
+				_press_speed()
+				return
+			if net_on:
+				_net_room_req(false)      # 온라인은 방 전원 재개 요청 — 모두 같이 풀린다
+			else:
+				paused = false
+				spd_acc = 0.0
 			play_sfx("click")
 			return
 		if tut >= 0 and R_TUT.has_point(p - _mapui_o()) and not _any_pop():
@@ -3408,7 +3634,10 @@ func _press(p: Vector2) -> void:
 			play_sfx("click")
 			return
 		if r_pause().has_point(p):
-			paused = true
+			if net_on:
+				_net_room_req(true)       # 온라인은 방 전원 일시정지 요청(누가 눌렀는지 표시)
+			else:
+				paused = true
 			sel_cell = -1
 			sell_arm = -1
 			play_sfx("click")
@@ -3516,23 +3745,19 @@ func _press(p: Vector2) -> void:
 		_summon()
 		return
 	if r_speed().has_point(p):
-		if net_on:
-			_toast("온라인 대결", "배속은 방에서 정해요 · %s배속 고정" % _spd_txt(net_spd))
-			play_sfx("click")
-			return
-		if not _spd_ok():
-			speed_x = 1
-			_toast("2·3배속 잠김", "해금 · 맛동산 상점 「배속 해금」 · 디스코드 로그인")
-			play_sfx("click")
-			return
-		speed_x = 1 + speed_x % 3
-		play_sfx("click")
+		_press_speed()
 		return
 	for col in range(5):
 		for kind in ["atk", "spd"]:
 			if _up_rect(col, kind).has_point(p):
 				_upgrade(kind, POS_KEYS[col])
 				return
+	if state == "play" and r_aecall().has_point(p) and not (rec_open or mis_open or syn_open):
+		auto_ecall = not auto_ecall
+		_save_cfg()
+		_float_ui(r_aecall().get_center() + Vector2(0, -44), "자동 조기호출 ON" if auto_ecall else "자동 조기호출 OFF", GOLD if auto_ecall else Color(1, 1, 1, 0.85), 20)
+		play_sfx("click")
+		return
 	if state == "play" and r_auto().has_point(p) and not (rec_open or mis_open or syn_open):
 		auto_merge = not auto_merge
 		auto_t = 0.0
@@ -3572,6 +3797,10 @@ func _scroll_to(sy: float) -> void:
 
 
 func _release(p: Vector2) -> void:
+	if _is_watch_view():
+		drag_from = -1
+		dragging = false
+		return
 	if vol_drag >= 0:
 		vol_drag = -1
 		_save_cfg()
@@ -3632,6 +3861,10 @@ func _process(delta: float) -> void:
 		position = Vector2(max(0.0, (vs.x - W) * 0.5), max(0.0, (vs.y - H) * 0.5)).round()
 		modal_o = Vector2.ZERO
 	shot_clk += delta
+	dbg_t -= delta
+	if dbg_t <= 0.0:
+		dbg_t = 0.2
+		_dbg_push()
 	if shot_t >= 0.0 and (t_play >= shot_t or shot_clk >= shot_t + 1.0):
 		if shot_over and not cam_over:
 			_set_zoom(true)
@@ -3774,7 +4007,19 @@ func _net_poll(delta: float) -> void:
 		if _net_auto():      # 로비에서 「시작」을 눌렀다 — 방 설정을 읽어 바로 판을 연다
 			JavaScriptBridge.eval("window.td_room_go = 0", true)
 			_start()
-	if state == "play" and net_on:
+	if net_on:
+		net_ctl_t -= delta
+		if net_ctl_t <= 0.0:
+			net_ctl_t = NET_CTL_SEC
+			_net_read_lost()
+			if not net_lost:
+				_net_read_ctl()
+		if not net_lost:
+			watch_t -= delta
+			if watch_t <= 0.0:
+				watch_t = WATCH_POLL_SEC
+				_net_read_watch()
+	if state == "play" and net_on and not net_lost:
 		net_sync_t -= delta
 		if net_sync_t <= 0.0:
 			net_sync_t = NET_SYNC_SEC
@@ -3792,6 +4037,9 @@ func _tick(dt: float) -> void:
 	_step_towers(dt)
 	_step_shots(dt)
 	_step_fx(dt)
+	# ⏩ 자동 조기호출 — 켜 두면 조기호출 조건(이번 웨이브 출현 완료 · 대기 시간 남음)이 차는 순간 부른다
+	if auto_ecall and ecall_avail():
+		_early_call()
 	_check_missions()
 
 
@@ -5573,8 +5821,91 @@ func _draw_boss_banner() -> void:
 
 
 # ── 그리기 ──
+func _draw_watch_stats(x: float, y: float, w: float) -> void:
+	if watch_snap.is_empty():
+		_text(Vector2(x, y + 24.0), "화면 정보를 받는 중…", 22, Color(1, 1, 1, 0.72), w, false, HORIZONTAL_ALIGNMENT_LEFT)
+		return
+	var sw := int(watch_snap.get("w", 0))
+	var sl := int(watch_snap.get("l", 0))
+	var sg := int(watch_snap.get("g", 0))
+	var sk := int(watch_snap.get("k", 0))
+	var sts := String(watch_snap.get("st", "play"))
+	var s := "WAVE %d/%d · 목숨 %d · 금화 %d · 처치 %d" % [max(sw, 1), WAVES, sl, sg, sk]
+	_text(Vector2(x, y + 24.0), s, _fit(s, w, 24), Color.WHITE, w, false, HORIZONTAL_ALIGNMENT_LEFT)
+	if sts == "lose":
+		_text(Vector2(x, y + 54.0), "탈락 — 이 화면은 마지막으로 남긴 화면이에요", 18, BAD, w, false, HORIZONTAL_ALIGNMENT_LEFT)
+	elif sts == "win":
+		_text(Vector2(x, y + 54.0), "클리어!", 18, GOLD, w, false, HORIZONTAL_ALIGNMENT_LEFT)
+	elif sts == "reward" or sts == "pick":
+		_text(Vector2(x, y + 54.0), "보상 고르는 중…", 18, Color(1, 1, 1, 0.7), w, false, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+# 👁 다른 참가자 화면 관전 — 그 사람이 sync 로 올린 스냅샷을 같은 시드의 지도 위에 그대로 그린다(내 타워는 그리지 않고 조작도 막는다)
+func _draw_watch(vs: Vector2) -> void:
+	var tf := Transform2D(0.0, Vector2(cam_s, cam_s), 0.0, view_o() - Vector2(cam_x, cam_y) * cam_s)
+	draw_set_transform_matrix(tf)
+	if not watch_snap.is_empty():
+		var ts = watch_snap.get("ts", [])
+		if typeof(ts) == TYPE_ARRAY:
+			for it in ts:
+				if typeof(it) != TYPE_ARRAY or it.size() < 3:
+					continue
+				var ci := int(it[0])
+				if ci < 0 or ci >= n_cells():
+					continue
+				var hdk := String(it[3]) if it.size() > 3 else ""
+				if hdk != "" and not HIDDEN.has(hdk):
+					continue
+				var jk := bool(int(it[4]) == 1) if it.size() > 4 else false
+				var mi := int(it[1])
+				if hdk == "" and not jk and (mi < 0 or mi >= members.size()):
+					continue
+				var ft := {"m": mi, "s": int(it[2]), "hd": hdk, "jk": jk, "tm": int(it[5]) if it.size() > 5 else 0,
+					"lk": bool(int(it[6]) == 1) if it.size() > 6 else false, "mode": int(it[7]) if it.size() > 7 else 0,
+					"pop": 0.0, "rec": 0.0, "rd": Vector2.ZERO, "gk": 0, "bub": 0.0, "cd": 0.0, "n": 0, "grow": false}
+				_draw_tile(ft, cell_rect(ci), 1.0, -1)
+		var es = watch_snap.get("es", [])
+		if typeof(es) == TYPE_ARRAY:
+			for it in es:
+				if typeof(it) != TYPE_ARRAY or it.size() < 6:
+					continue
+				var ew := clampi(int(it[4]), 1, WAVES)
+				var bb := int(it[3]) == 1 and BOSSES.has(ew)
+				var fl := int(it[6]) if it.size() > 6 else 0
+				var fe := {"id": -1, "d": float(it[0]), "ln": int(it[1]) % 2, "r": float(it[2]), "boss": bb, "w": ew,
+					"hp": float(it[5]), "mhp": 100.0, "sp": 0.0, "armor": 0.0, "sh": 0.0, "slow": 0.0, "stun": 0.0, "charm": 0.0,
+					"bt": 0.0, "flash": 0.0, "enr": (fl & 2) != 0, "shield": 1.0 if (fl & 4) != 0 else 0.0,
+					"dash": 1.0 if (fl & 8) != 0 else 0.0, "gate": (fl & 1) != 0}
+				_draw_enemy(fe)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# 관전 HUD — 내 화면 HUD 대신 이 참가자의 웨이브·목숨·골드를 보여 준다
+	var wn := watch_who if watch_who != "" else "?"
+	if wmap:
+		draw_rect(Rect2(0, 0, SIDE_W, H), Color(0.05, 0.07, 0.06, 0.98))
+		_text(Vector2(SX, 46), "관전 중", 26, Color("#8fe0ff"), -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(SX, 92), wn, _fit(wn, SIDE_W - SX * 2.0, 36), GOLD, SIDE_W - SX * 2.0, true, HORIZONTAL_ALIGNMENT_LEFT)
+		_draw_watch_stats(SX, 126.0, SIDE_W - SX * 2.0)
+		_text(Vector2(SX, 520), "왼쪽 지도가 이 참가자의 화면이에요", 17, Color(1, 1, 1, 0.72), SIDE_W - SX * 2.0, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(SX, 552), "관전 중에는 타워를 조작할 수 없어요", 15, Color(1, 1, 1, 0.55), SIDE_W - SX * 2.0, false, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(SX, 584), "상대 닉네임을 다시 누르거나 아래 버튼으로 돌아가요", 14, Color(1, 1, 1, 0.45), SIDE_W - SX * 2.0, false, HORIZONTAL_ALIGNMENT_LEFT)
+	else:
+		draw_rect(Rect2(0, 0, W, MAP_T), Color(0.05, 0.08, 0.07, 0.97))
+		_text(Vector2(20, 48), "관전 중", 24, Color("#8fe0ff"), -1, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var wn2 := "%s 화면" % wn
+		_text(Vector2(120, 48), wn2, _fit(wn2, W - 140.0, 26), GOLD, W - 140.0, true, HORIZONTAL_ALIGNMENT_LEFT)
+		_draw_watch_stats(20.0, 68.0, W - 40.0)
+		draw_rect(Rect2(0, MAP_B, W, H - MAP_B), Color(0.05, 0.08, 0.07, 0.97))
+		_text(Vector2(0, MAP_B + 40), "관전 중에는 내 타워를 조작할 수 없어요", 22, Color(1, 1, 1, 0.65), W)
+	var br := r_watch_back()
+	_btn(br, Color(0.12, 0.22, 0.28, 0.98), Color("#8fe0ff"))
+	_text(Vector2(br.position.x, br.position.y + br.size.y * 0.5 + 11.0), "← 내 화면으로 돌아가기", 30 if br.size.y < 90 else 34, Color.WHITE, br.size.x, true)
+
+
 func _draw() -> void:
 	var vs := get_viewport_rect().size
+	if _is_watch_view():
+		_draw_watch(vs)
+		return
 	_calc_merge_marks()
 	# 바탕·지도·칸 바닥은 map_layer 가 한 번 그려 둔 것(_draw_map_layer) — 여기선 움직이는 것만
 	draw_set_transform(view_o() - Vector2(cam_x, cam_y) * cam_s, 0.0, Vector2(cam_s, cam_s))
@@ -5649,6 +5980,7 @@ func _draw() -> void:
 	elif sel_cell >= 0 and cells[sel_cell] != null and state == "play" and not pop:
 		_draw_info(sel_cell)
 	if wmap and state == "play":
+		_draw_aecall_btn()
 		_draw_auto_btn()
 	# 지도 위 가운데에 얹는 것(보스 경보·튜토리얼·알림) — 가로는 지도 한가운데 위쪽
 	draw_set_transform(_mapui_o(), 0.0, Vector2.ONE)
@@ -5683,11 +6015,24 @@ func _draw() -> void:
 	draw_set_transform(modal_o, 0.0, Vector2.ONE)
 	if state == "play" and paused:
 		_dim(0.62)
-		_text(Vector2(0, H * 0.5 - 20), "일시정지", 56, Color.WHITE, W, true)
-		var pc := Vector2(W * 0.5, H * 0.5 + 70.0)
-		draw_circle(pc, 40.0, Color(1, 1, 1, 0.14))
-		draw_arc(pc, 40.0, 0.0, TAU, 48, Color(1, 1, 1, 0.55), 3.0, true)
-		draw_colored_polygon(PackedVector2Array([pc + Vector2(-12, -18), pc + Vector2(20, 0), pc + Vector2(-12, 18)]), Color.WHITE)
+		if net_lost:
+			_text(Vector2(0, H * 0.5 - 20), "방 연결이 끊겼습니다", 52, BAD.lightened(0.25), W, true)
+			_text(Vector2(0, H * 0.5 + 62), "봇 서버가 다시 시작됐거나 방이 사라져 대결을 이어갈 수 없어요", 24, Color(1, 1, 1, 0.88), W)
+			_text(Vector2(0, H * 0.5 + 110), "로비로 돌아가기 버튼을 눌러 주세요", 28, Color("#8fe0ff"), W, true)
+		else:
+			_text(Vector2(0, H * 0.5 - 20), "일시정지", 56, Color.WHITE, W, true)
+			var pc := Vector2(W * 0.5, H * 0.5 + 70.0)
+			draw_circle(pc, 40.0, Color(1, 1, 1, 0.14))
+			draw_arc(pc, 40.0, 0.0, TAU, 48, Color(1, 1, 1, 0.55), 3.0, true)
+			draw_colored_polygon(PackedVector2Array([pc + Vector2(-12, -18), pc + Vector2(20, 0), pc + Vector2(-12, 18)]), Color.WHITE)
+			if net_on:
+				var pbw := net_paused_by if net_paused_by != "" else "참가자"
+				var ptxt := "%s 님이 일시정지 — 아무 곳이나 누르면 모두 재개" % pbw
+				_text(Vector2(0, H * 0.5 + 152), ptxt, _fit(ptxt, W - 40.0, 28), Color("#8fe0ff"), W - 40.0, true)
+				_text(Vector2(0, H * 0.5 + 192), "온라인 대결 · 방 전원 정지 중 · 배속은 방에서 정해요 (%s배속)" % _spd_txt(net_spd), 20, Color(1, 1, 1, 0.8), W)
+			else:
+				_text(Vector2(0, H * 0.5 + 152), "아무 곳이나 누르면 계속", 28, Color(1, 1, 1, 0.85), W)
+				_text(Vector2(0, H * 0.5 + 192), "배속은 정지 중에도 「속도」 버튼으로 바꿀 수 있어요 · 지금 x%d" % speed_x, 20, Color(GOLD, 0.92), W)
 	match state:
 		"title":
 			_draw_title()
@@ -5955,6 +6300,7 @@ func _draw_scroll() -> void:
 	_text(Vector2(R_ZOOM.position.x, R_ZOOM.position.y + 27), "확대" if cam_over else "전체", 21, Color.WHITE, R_ZOOM.size.x)
 	_text(Vector2(R_ZOOM.position.x, R_ZOOM.position.y + 48), "지도", 14, Color(1, 1, 1, 0.65), R_ZOOM.size.x)
 	if state == "play":
+		_draw_aecall_btn()
 		_draw_auto_btn()
 		_draw_side_btns()
 
@@ -5965,6 +6311,20 @@ func _draw_auto_btn() -> void:
 	_text(Vector2(r_auto().position.x, r_auto().position.y + 25), "자동조합", 17, GOLD if on else Color(1, 1, 1, 0.85), r_auto().size.x)
 	# 켬/끔 스위치
 	var sw := Rect2(r_auto().get_center().x - 22.0, r_auto().position.y + 35.0, 44.0, 18.0)
+	_rrect(sw, Color(GOLD, 0.85) if on else Color(1, 1, 1, 0.18), 9)
+	var kx: float = sw.end.x - 9.0 if on else sw.position.x + 9.0
+	draw_circle(Vector2(kx, sw.get_center().y), 7.0, Color.WHITE if on else Color(1, 1, 1, 0.75))
+	_text(Vector2(sw.position.x + (2.0 if on else 18.0), sw.position.y + 14.0), "ON" if on else "OFF", 11, INK if on else Color(1, 1, 1, 0.7), 24.0)
+
+
+func _draw_aecall_btn() -> void:
+	# ⏩ 자동 조기호출 토글 — 켜면 조건이 차는 순간 다음 웨이브를 부른다(조기호출 버튼 옆)
+	var on := auto_ecall
+	var r := r_aecall()
+	_btn(r, Color(0.16, 0.13, 0.04, 0.92) if on else Color(0.08, 0.1, 0.07, 0.86), GOLD if on else Color(1, 1, 1, 0.45))
+	var lab := "자동 조기호출"
+	_text(Vector2(r.position.x + 4.0, r.position.y + 26.0), lab, _fit(lab, r.size.x - 8.0, 18), GOLD if on else Color(1, 1, 1, 0.85), r.size.x - 8.0, false)
+	var sw := Rect2(r.get_center().x - 24.0, r.position.y + 34.0, 48.0, 18.0)
 	_rrect(sw, Color(GOLD, 0.85) if on else Color(1, 1, 1, 0.18), 9)
 	var kx: float = sw.end.x - 9.0 if on else sw.position.x + 9.0
 	draw_circle(Vector2(kx, sw.get_center().y), 7.0, Color.WHITE if on else Color(1, 1, 1, 0.75))
