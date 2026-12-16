@@ -208,6 +208,14 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   background:linear-gradient(180deg, color-mix(in srgb, #0d1424 96%, transparent), color-mix(in srgb, #070b14 98%, transparent));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*50px) color-mix(in srgb, var(--purple) 20%, transparent)}
 .side-art{position:absolute; inset:0; overflow:hidden}
+/* 아리 일러스트 끔(기본) — 패널은 테마 색 단색 + 은은한 빛만.
+   카드 뒤에 그림이 없으므로 애니메이션 ON/OFF 와 상관없이 같은 불투명도로 보인다. */
+.side.no-art{background:
+    radial-gradient(120% 55% at 82% -12%, color-mix(in srgb, var(--purple) 18%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, #0d1424 96%, transparent), color-mix(in srgb, #070b14 99%, transparent))}
+.side.no-art .side-stack{justify-content:space-evenly; gap:10px}
+.side.no-art .radar-card{margin-top:0}
+.side.no-art .radar{max-height:190px}
 .side-video,.side-poster{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 22%;
   -webkit-user-drag:none}
 .side-poster{display:none}
@@ -220,7 +228,7 @@ html[data-anim="off"] .side-poster{display:block}
 
 .side-stack{position:relative; height:100%; display:flex; flex-direction:column; gap:8px; padding:10px}
 .synergy{position:relative; border-radius:14px; padding:8px 11px 9px; overflow:hidden;
-  background:color-mix(in srgb, #0b1220 84%, transparent); backdrop-filter:blur(7px);
+  background:color-mix(in srgb, #0b1220 84%, transparent);
   border:1px solid color-mix(in srgb, var(--line) 90%, transparent); flex:0 0 auto}
 .synergy header{display:flex; align-items:center; gap:7px}
 .synergy h3{margin:0; font-size:calc(13px * var(--fs)); font-weight:800; letter-spacing:.1px; color:var(--text)}
@@ -256,7 +264,7 @@ html[data-anim="off"] .side-poster{display:block}
 .bubble-avatar{font-size:calc(15px * var(--fs)); filter:drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 60%, transparent))}
 
 .radar-card{margin-top:auto; border-radius:14px; padding:8px 10px 6px; flex:0 0 auto;
-  background:color-mix(in srgb, #0a111e 86%, transparent); backdrop-filter:blur(7px);
+  background:color-mix(in srgb, #0a111e 86%, transparent);
   border:1px solid color-mix(in srgb, var(--cyan) 22%, var(--line))}
 .radar-card header{display:flex; align-items:center; gap:8px}
 .radar-card h3{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--sub); letter-spacing:.3px}
@@ -336,20 +344,17 @@ input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px
   color:var(--text); font-size:calc(11.5px * var(--fs)); font-weight:700; padding:10px 16px; border-radius:999px;
   box-shadow:0 10px 30px rgba(0,0,0,.45)}
 
-/* ── 애니메이션 끄기(사양 절약) ──────────────────────────── */
+/* ── 애니메이션 끄기(사양 절약) — 움직임·글로우만 끈다.
+   우측 패널(시너지·인간상성·레이더)의 불투명도는 켜든 끈든 같다(여기서 건드리지 않는다). ── */
 html[data-anim="off"] *{animation:none !important; transition:none !important}
 html[data-anim="off"] .dot,html[data-anim="off"] .ping{box-shadow:none}
-html[data-anim="off"] .team-blue,html[data-anim="off"] .team-red,
-html[data-anim="off"] .side{box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-html[data-anim="off"] .synergy,html[data-anim="off"] .bubble,
-html[data-anim="off"] .radar-card{backdrop-filter:none}
-html[data-anim="off"] .radar-blue,html[data-anim="off"] .radar-red,html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:none}
+html[data-anim="off"] .team-blue,html[data-anim="off"] .team-red{box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:none}
 
 /* 애니메이션 켜짐 — 카드 숨쉬기·테두리 흐름 */
 html[data-anim="on"] .team-blue{animation:breatheBlue 6s ease-in-out infinite}
 html[data-anim="on"] .team-red{animation:breatheRed 6s ease-in-out infinite}
 html[data-anim="on"] .slot::before{animation:barPulse 3.4s ease-in-out infinite}
-html[data-anim="on"] .bubble{border-color:color-mix(in srgb, var(--cyan) 70%, transparent)}
 @keyframes breatheBlue{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*40px) color-mix(in srgb, var(--blue) 18%, transparent), inset 0 0 34px color-mix(in srgb, var(--blue) 7%, transparent)}
   50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 0 calc(var(--glow)*62px) color-mix(in srgb, var(--blue) 30%, transparent), inset 0 0 48px color-mix(in srgb, var(--blue) 12%, transparent)}}
 @keyframes breatheRed{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*40px) color-mix(in srgb, var(--red) 16%, transparent), inset 0 0 34px color-mix(in srgb, var(--red) 7%, transparent)}

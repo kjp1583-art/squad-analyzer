@@ -596,6 +596,7 @@
   "glow": 70,
   "fontScale": 100,
   "animation": true,
+  "sideArt": false,
   "posView": true,
   "voicePack": "default",
   "showSynergy": true,

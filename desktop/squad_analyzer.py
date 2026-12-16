@@ -389,7 +389,8 @@ def load_config():
                    #   WebView2 가 없거나 창을 못 띄우면 저사양 모드로 자동으로 내려간다(ui_mode.choose_mode).
                    "ui_mode": "web",
                    # 🎨 웹 UI 전용 디자인 값 — 웹 화면의 설정 서랍에서 바꾸면 여기 저장된다.
-                   "web_animation": True,      # 🎞 아리 일러스트 움직임·글로우 애니메이션(끄면 정지 이미지)
+                   "web_animation": True,      # 🎞 화면 효과(글로우·움직임) 애니메이션 — 불투명도와는 무관
+                   "web_side_art": False,      # 🖼 오른쪽 패널 아리 일러스트 배경(기본 꺼짐 · 설정에서 켜기)
                    "web_accent": "",           # 포인트 컬러(빈 값 = 테마 기본색)
                    "web_opacity": 78,          # 카드 투명도 30~100(%)
                    "web_glow": 70,             # 글로우 강도 0~100(%)
@@ -16535,7 +16536,7 @@ def _web_apply_settings(patch):
             except Exception:
                 pass
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
-                    "web_pos_view", "web_frameless"):
+                    "web_pos_view", "web_frameless", "web_side_art"):
             APP_CONFIG[_k] = _v
     save_config(APP_CONFIG)
     if _theme_changed:

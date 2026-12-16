@@ -105,11 +105,12 @@
       </footer>
     </section>
 
-    <aside class="side" id="side">
-      <div class="side-art" id="sideArt">
+    <aside class="side no-art" id="side">
+      <!-- 아리 일러스트 배경 — 기본은 꺼짐(설정에서 켜면 보인다). 켜졌을 때만 영상이 재생된다. -->
+      <div class="side-art" id="sideArt" hidden>
         <img class="side-poster" id="ahriPoster" src="assets/ahri_poster.jpg" alt="">
         <video class="side-video" id="ahriVideo" src="assets/ahri.mp4" poster="assets/ahri_poster.jpg"
-               autoplay loop muted playsinline preload="auto"></video>
+               loop muted playsinline preload="none"></video>
         <div class="side-veil"></div>
       </div>
 
@@ -185,11 +186,21 @@
       <section class="set-block">
         <h3>애니메이션</h3>
         <label class="switch-row">
-          <span>아리 일러스트 움직임 · 화면 효과</span>
+          <span>화면 효과 (글로우 · 움직임)</span>
           <input type="checkbox" id="setAnim" checked>
           <i class="switch"></i>
         </label>
-        <p class="hint">끄면 정지 이미지로 바꾸고 글로우·트랜지션 애니메이션도 멈춰요(사양 절약).</p>
+        <p class="hint">끄면 글로우·트랜지션 애니메이션을 멈춰요(사양 절약). 화면 두께·불투명도는 켜든 끄든 같아요.</p>
+      </section>
+
+      <section class="set-block">
+        <h3>아리 일러스트</h3>
+        <label class="switch-row">
+          <span>오른쪽 패널 아리 배경</span>
+          <input type="checkbox" id="setSideArt">
+          <i class="switch"></i>
+        </label>
+        <p class="hint">기본은 꺼짐 — 오른쪽 패널이 깔끔한 단색 배경으로 정리돼요. 켜면 아리 일러스트(움직임)가 다시 보입니다.</p>
       </section>
 
       <section class="set-block">

@@ -41,7 +41,7 @@ _WEBVIEW2_KEYS = (
 SETTING_KEYS = (
     "theme", "theme_image_dim", "web_accent", "web_opacity", "web_glow", "web_font_scale",
     "web_animation", "web_pos_view", "voice_pack", "spell_voice_pack", "show_synergy",
-    "ui_mode", "web_frameless",
+    "web_side_art", "ui_mode", "web_frameless",
 )
 VOICE_PACKS = ("default", "ari", "hee", "winter")
 HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -180,7 +180,7 @@ def clean_settings(patch):
             out[k] = _int(v, 0, 100, 70)
         elif k == "web_font_scale":
             out[k] = _int(v, 80, 140, 100)
-        elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless"):
+        elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art"):
             b = _bool(v)
             if b is None:
                 dropped.append(str(k))

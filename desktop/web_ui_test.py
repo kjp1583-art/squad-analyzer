@@ -49,6 +49,28 @@ def read(path):
         return f.read()
 
 
+# ── CSS 도우미 ─────────────────────────────────────────────────────────
+def css_rules(css):
+    """CSS 텍스트 → [(selector, declarations)]. 주석을 지우고 중괄호를 평평하게 편다."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out, stack, buf = [], [], ""
+    for ch in css:
+        if ch == "{":
+            stack.append(buf.strip())
+            buf = ""
+        elif ch == "}":
+            sel = stack.pop() if stack else ""
+            out.append((sel, buf))
+            buf = ""
+        else:
+            buf += ch
+    return out
+
+
+def css_classes(selector):
+    return set(re.findall(r"\.[A-Za-z0-9_-]+", selector))
+
+
 # ── 스냅샷 재료 ────────────────────────────────────────────────────────
 KOR2ENG = {"아리": "Ahri", "오른": "Ornn", "리신": "LeeSin"}
 CFG = {"ui_mode": "web", "theme": "default", "web_animation": True, "web_opacity": 78,
@@ -207,6 +229,11 @@ class StateTest(unittest.TestCase):
         self.assertEqual(st["voicePack"], "ari")
         self.assertEqual(st["opacity"], 90)
 
+    def test_side_art_defaults_off(self):
+        # 아리 일러스트는 기본 꺼짐 — 켠 사람만 다시 본다
+        self.assertFalse(U.settings_json({})["sideArt"])
+        self.assertTrue(U.settings_json({"web_side_art": True})["sideArt"])
+
 
 class ModeTest(unittest.TestCase):
     def setUp(self):
@@ -322,6 +349,13 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse(clean["web_animation"])
         self.assertFalse(clean["web_pos_view"])
         self.assertTrue(clean["show_synergy"])
+
+    def test_side_art_setting(self):
+        clean, _ = M.clean_settings({"web_side_art": "on"})
+        self.assertIs(clean["web_side_art"], True)
+        clean2, dropped = M.clean_settings({"web_side_art": {"x": 1}})
+        self.assertNotIn("web_side_art", clean2)
+        self.assertIn("web_side_art", dropped)
 
 
 class ApiTest(unittest.TestCase):
@@ -542,6 +576,63 @@ class AssetsTest(unittest.TestCase):
         self.assertIn(".slot", css)
         self.assertIn("radar", css)
 
+    # ── 🎨 우측 패널 불투명도는 애니메이션 ON/OFF 와 무관해야 한다(2026-12-16 아리님 요청) ──
+    SIDE_CLASSES = {".side", ".side-stack", ".synergy", ".syn-lines", ".bubble",
+                    ".radar-card", ".radar", ".radar-blue", ".radar-red"}
+
+    def test_side_panel_has_no_backdrop_filter(self):
+        """우측 패널 카드는 반투명 배경 + 블러를 쓰지 않는다.
+           블러가 있으면 애니 ON(영상 위 blur)과 OFF(정지 이미지)가 서로 다른 두께로 보인다."""
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        for sel, decl in rules:
+            if not (css_classes(sel) & {".synergy", ".radar-card", ".bubble"}):
+                continue
+            self.assertNotIn("backdrop-filter", decl, "우측 패널 블러: %s" % sel)
+
+    def test_side_panel_rules_do_not_depend_on_animation(self):
+        """`html[data-anim=...]` 규칙이 우측 패널(시너지·인간상성·레이더)을 건드리면 안 된다.
+           한 곳이라도 건드리면 애니 ON/OFF 에서 불투명도가 달라진다."""
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        bad = []
+        for sel, _decl in rules:
+            if "data-anim" in sel and (css_classes(sel) & self.SIDE_CLASSES):
+                bad.append(sel)
+        self.assertEqual(bad, [], "애니메이션 상태별 우측 패널 규칙이 남아 있음")
+
+    def test_side_panel_still_keeps_animation_off_for_teams(self):
+        # 애니 OFF 는 원래 하던 일(팀 카드 글로우·팀 문장)은 그대로 해야 한다
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        off_selectors = [sel for sel, _ in rules if "data-anim" in sel and "off" in sel]
+        self.assertTrue(any(".team-blue" in s for s in off_selectors))
+        self.assertTrue(any(".team-crest" in s for s in off_selectors))
+
+    def test_ahri_illustration_is_hidden_by_default(self):
+        """빌드 기본 화면에는 아리 일러스트가 없다 — 설정에서 켜면 다시 보인다."""
+        html = read(os.path.join(WEB, "index.html"))
+        m = re.search(r'<div class="side-art" id="sideArt"([^>]*)>', html)
+        self.assertIsNotNone(m, "sideArt 영역")
+        self.assertIn("hidden", m.group(1), "sideArt 는 기본 숨김")
+        self.assertRegex(html, r'<aside class="side no-art" id="side"')
+        self.assertIn('id="setSideArt"', html)                    # 설정 스위치
+        self.assertIn("아리 일러스트", html)
+        v = re.search(r"<video[^>]*id=\"ahriVideo\"[^>]*>", html)
+        self.assertIsNotNone(v, "ahri 영상")
+        self.assertNotIn("autoplay", v.group(0), "꺼진 일러스트가 스스로 재생되면 안 된다")
+
+    def test_js_wires_side_art_setting(self):
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn("web_side_art", js)
+        self.assertIn("setSideArt", js)
+        self.assertIn("no-art", js)
+        self.assertIn("st.sideArt", js)
+
+    def test_js_side_stack_layout_only_without_art(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        self.assertIn(".side.no-art", css)
+        rules = css_rules(css)
+        self.assertTrue(any(".side.no-art .side-stack" in sel for sel, _ in rules),
+                        "일러스트 없을 때의 배치 규칙")
+
     def test_demo_state_is_valid_snapshot(self):
         for name in ("demo_state.json", "demo_state_full.json"):
             with open(os.path.join(WEB, name), encoding="utf-8") as f:
@@ -570,8 +661,10 @@ class AnalyzerSourceTest(unittest.TestCase):
 
     def test_config_defaults(self):
         self.assertIn('"ui_mode": "web"', self.src)
-        for key in ("web_animation", "web_accent", "web_opacity", "web_glow", "web_font_scale"):
+        for key in ("web_animation", "web_accent", "web_opacity", "web_glow", "web_font_scale",
+                    "web_side_art"):
             self.assertIn('"%s"' % key, self.src, key)
+        self.assertIn('"web_side_art": False', self.src)      # 아리 일러스트 기본 꺼짐
 
     def test_main_dispatches_by_mode(self):
         self.assertIn("choose_mode(APP_CONFIG, sys.argv)", self.src)

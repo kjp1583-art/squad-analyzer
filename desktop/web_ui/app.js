@@ -51,6 +51,7 @@
     bridge: null,
     demo: false,
     anim: true,
+    sideArt: false,
     timer: 0,
     inflight: false,
     snap: null,
@@ -361,6 +362,8 @@
 
   function syncControls(st) {
     S.settings = st;
+    // 아리 일러스트 (기본 꺼짐)
+    setSideArt(!!st.sideArt, false);
     // 애니메이션
     const anim = !!st.animation;
     setAnim(anim, false);
@@ -399,12 +402,29 @@
     const btn = $('#animToggle');
     if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     setText($('#animLabel'), on ? '애니메이션' : '정지');
-    const v = $('#ahriVideo');
-    if (v) {
-      if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-      else { try { v.pause(); } catch (e) {} v.currentTime = 0; }
-    }
+    playVideo(on && S.sideArt);              // 일러스트가 꺼져 있으면 영상은 늘 멈춤
     if (persist) savePatch({ web_animation: !!on });
+  }
+
+  // 아리 일러스트 배경 — 기본은 꺼짐(오른쪽 패널이 깔끔한 단색 배경). 켜면 영상이 재생된다.
+  function setSideArt(on, persist = true) {
+    on = !!on;
+    S.sideArt = on;
+    const art = $('#sideArt');
+    const side = $('#side');
+    if (art) art.hidden = !on;
+    if (side) side.classList.toggle('no-art', !on);
+    const cb = $('#setSideArt');
+    if (cb) cb.checked = on;
+    playVideo(on && S.anim);
+    if (persist) savePatch({ web_side_art: on });
+  }
+
+  function playVideo(on) {
+    const v = $('#ahriVideo');
+    if (!v) return;
+    if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    else { try { v.pause(); v.currentTime = 0; } catch (e) {} }
   }
 
   let patchTimer = 0;
@@ -608,6 +628,7 @@
 
     $('#animToggle').addEventListener('click', () => setAnim(!S.anim, true));
     $('#setAnim').addEventListener('change', (e) => setAnim(e.target.checked, true));
+    $('#setSideArt').addEventListener('change', (e) => setSideArt(e.target.checked, true));
 
     $('#modeSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
