@@ -38,6 +38,12 @@ ok('기존 리포트(밴픽 추천 성적·내전 밸런스)는 그대로 남아
 ok('로그인 복귀 시 report 화면도 다시 그린다(_dcRefreshView)', "else if(st.route==='report') renderReport();" in SRC)
 ok('별도 HTML 페이지·공개 내비 탭을 새로 만들지 않았다', not os.path.exists(os.path.join(HERE, '..', 'visit_stats.html')) and 'visit_stats' not in SRC)
 
+# 3b) #report 딥링크 — 아리님께 안내할 주소(…/#report)로 처음 열어도 리포트 탭이 바로 열린다
+ok('#report 부팅 딥링크 상수', 'const REPORT_BOOT_HASH=(location.hash==="#report");' in SRC)
+ok('#report 부팅 착지(_bootLanding)', "if(REPORT_BOOT_HASH){ go('report'); return true; }" in SRC)
+ok('#report hashchange 라우터', "if(location.hash===\"#report\"){ if(!(history.state&&history.state.route==='report')) go('report'); return; }" in SRC)
+ok('#report 가 부팅 대기 목록(_bootRoutePending)에 포함', 'ATTEND_BOOT_HASH()||REPORT_BOOT_HASH' in SRC)
+
 # 4) UI 구성 — 미니앱과 같은 항목
 for needle, label in (
     ('오늘 조회수', '오늘 조회수'), ('오늘 순방문자', '오늘 순방문자'), ('PC : 모바일', 'PC:모바일 비율'),

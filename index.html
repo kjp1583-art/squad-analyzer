@@ -8055,6 +8055,7 @@ window.addEventListener("hashchange",async()=>{
   if(location.hash==="#games"){ if(!(history.state&&history.state.route==='games')) go('games'); return; }   // 🎮 주소창에 #games
   if(location.hash==="#deals"){ if(!(history.state&&history.state.route==='deals')) go('deals'); return; }   // 🛒 주소창에 #deals
   if(location.hash==="#attend"){ if(!(history.state&&history.state.route==='attend')) go('attend'); return; }   // ⚔️ 주소창에 #attend
+  if(location.hash==="#report"){ if(!(history.state&&history.state.route==='report')) go('report'); return; }   // 📊 주소창에 #report (아리님 안내 링크)
   { const m=_subHashOf(location.hash); if(m){ if(!(history.state&&history.state.route===m.route&&history.state.arg===m.tab)) go(m.route,m.tab); return; } }   // 🗂 #ach/<탭> · #mst/<탭>
   if(location.hash===_ROUTE_CUR) return;   // popstate 가 이미 이 화면을 그렸다(뒤로/앞으로)
   const r=_parseRouteHash(location.hash); if(!r) return;
@@ -8069,10 +8070,11 @@ window.addEventListener("hashchange",async()=>{
    BOOT_LANDING 은 첫 데이터 로딩 한 번에만 쓴다(그 뒤 카테고리를 바꿔도 딥링크로 되돌아가지 않는다). */
 let BOOT_LANDING=true;
 const ATTEND_BOOT_HASH=()=>String(location.hash||"")==="#attend";   // ⚔️ 내전출석 딥링크 — 봇 API 한 장이라 시트 로딩과 무관
-const _bootRoutePending=()=>!!(BOOT_LANDING&&(ROUTE_BOOT_HASH||NEWS_BOOT_HASH||GAMES_BOOT_HASH||IDEAL_BOOT_HASH||DEALS_BOOT_HASH||SUB_BOOT_HASH||BRJ_BOOT_HASH||ATTEND_BOOT_HASH()));   // 딥링크로 열 화면이 아직 남아 있다
+const _bootRoutePending=()=>!!(BOOT_LANDING&&(ROUTE_BOOT_HASH||NEWS_BOOT_HASH||GAMES_BOOT_HASH||IDEAL_BOOT_HASH||DEALS_BOOT_HASH||SUB_BOOT_HASH||BRJ_BOOT_HASH||ATTEND_BOOT_HASH()||REPORT_BOOT_HASH));   // 딥링크로 열 화면이 아직 남아 있다
 function _bootLanding(){
   if(!BOOT_LANDING||ROUTE_BOOT_HASH) return false;
-  if(ATTEND_BOOT_HASH()){ go('attend'); return true; }   // ⚔️ 내전출석 — 홈을 먼저 그리지 않고 바로 대기판   // #p/#g/#c — _openBootRoute 가 따로 처리
+  if(ATTEND_BOOT_HASH()){ go('attend'); return true; }   // ⚔️ 내전출석 — 봇 API 한 장이라 시트 로딩과 무관
+  if(REPORT_BOOT_HASH){ go('report'); return true; }   // 📊 #report — 리포트 탭 딥링크(아리님 안내 링크)   // ⚔️ 내전출석 — 홈을 먼저 그리지 않고 바로 대기판   // #p/#g/#c — _openBootRoute 가 따로 처리
   if(NEWS_BOOT_HASH){ go('news',NEWS_BOOT_HASH.arg); return true; }
   if(GAMES_BOOT_HASH){ go('games'); return true; }
   if(DEALS_BOOT_HASH){ go('deals'); return true; }
@@ -8528,6 +8530,7 @@ let NEWS_CUR=null;          // 뉴스 화면에서 보고 있는 호의 종료�
 let ROUTE_BOOT_HASH=(()=>{ const r=_parseRouteHash(location.hash); if(r&&!r.bad&&r.cat!=="rift"&&CATEGORIES.some(c=>c.key===r.cat)) CURRENT_CAT=r.cat; return r; })();   // 🔗 #p/#g/#c 공유 링크 — 칼바람·클래식이면 그 시트부터 받게 CURRENT_CAT 을 미리 바꾼다
 const GAMES_BOOT_HASH=(location.hash==="#games");   // 🎮 #games — 새로고침·공유 링크
 const IDEAL_BOOT_HASH=(location.hash==="#ideal");   // 💘 #ideal — go('home') 이 해시를 지우기 전에 읽어 둔다
+const REPORT_BOOT_HASH=(location.hash==="#report");   // 📊 #report — 리포트 탭 딥링크(아리님 안내 링크)
 const DEALS_BOOT_HASH=(location.hash==="#deals");   // 🛒 #deals — 부팅 중 go('home') 이 해시를 지우기 전에 읽어 둔다
 const SUB_BOOT_HASH=_subHashOf(location.hash);   // 🗂 #ach/#mst — go('home') 이 해시를 지우기 전에 읽어 둔다
 const BRJ_BOOT_HASH=(()=>{ const m=/^#brj(?:\/([a-z]+))?$/.exec(location.hash||""); return m?{tab:m[1]||"intro"}:null; })();   // 🍗 #brj/<탭> — 부팅 중 go('home') 이 해시를 지우기 전에 읽어 둔다
@@ -18054,7 +18057,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612161520";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612161540";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
