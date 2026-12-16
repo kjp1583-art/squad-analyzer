@@ -64,7 +64,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.32"
+CURRENT_VERSION = "84.33"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -11923,6 +11923,53 @@ _BRIEF_TAG = [0]                   # MCI alias 충돌 방지용 증가 번호
 _BRIEF_ENG2KOR = {}                # 라이브 영문 챔프명 → 한글명 메모
 _BRIEF_POS_KO = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"}
 _BRIEF_SIDE_KO = {"blue": "블루 팀", "red": "레드 팀"}
+# 🏷️ [v84.33] 챔피언 한국 서버 줄임말 — 프롬프트·폴백·AI 출력 후처리에 공통 적용(봇 bot.py `_CHAMP_KR_SHORT` 와 같은 표).
+#   긴 정식 이름(공백 포함·제외 표기 모두)을 한국 서버에서 주로 쓰는 줄임말로 바꾼다.
+#   예: 케이틀린→케틀, 이즈리얼→이즈, 블리츠크랭크→블츠, 말파이트→말파, 트위스티드 페이트→트페.
+_CHAMP_KR_SHORT = {
+    "갱플랭크": "갱플", "그라가스": "글가", "그레이브즈": "그브", "노틸러스": "노틸",
+    "누누와 윌럼프": "누누", "누누와윌럼프": "누누", "다리우스": "다리", "드레이븐": "드븐",
+    "레나타 글라스크": "레나타", "레나타글라스크": "레나타", "레넥톤": "레넥",
+    "리 신": "리신", "리산드라": "리산", "마스터 이": "마이", "마스터이": "마이",
+    "마오카이": "마오", "말파이트": "말파", "모데카이저": "모데", "모르가나": "몰가",
+    "문도 박사": "문도", "문도박사": "문도", "미스 포츈": "미포", "미스포츈": "미포",
+    "볼리베어": "볼베", "블라디미르": "블라디", "블리츠크랭크": "블츠", "사일러스": "사일",
+    "세주아니": "세주", "신 짜오": "신짜오", "아우렐리온 솔": "아우솔", "아우렐리온솔": "아우솔",
+    "아트록스": "아트", "아펠리오스": "아펠", "알리스타": "알리", "오리아나": "오리",
+    "이렐리아": "이렐", "이즈리얼": "이즈", "일라오이": "일라", "자르반 4세": "자르반",
+    "자르반4세": "자르반", "카시오페아": "카시", "카타리나": "카타", "칼리스타": "칼리",
+    "케이틀린": "케틀", "킨드레드": "킨드", "탐 켄치": "탐켄치", "트리스타나": "트타",
+    "트린다미어": "트린", "트위스티드 페이트": "트페", "트위스티드페이트": "트페",
+    "판테온": "판테", "피들스틱": "피들", "하이머딩거": "하딩",
+}
+_BRIEF_KR_TYPO = (("룩스", "럭스"),)
+_BRIEF_KR_RULE = (
+    "- 챔피언 이름은 한국 서버 줄임말(케틀, 이즈, 블츠, 말파, 트페, 미포 등)로 불러라. "
+    "긴 정식 이름(케이틀린·이즈리얼·블리츠크랭크·말파이트·트위스티드 페이트 등)은 쓰지 마라. "
+    "'럭스'를 '룩스'로 잘못 쓰지 마라.\n"
+)
+
+def _brief_champ_short(name):
+    """챔피언 이름 → 한국 서버 줄임말. '룩스' 같은 흔한 오타도 '럭스'로 고친다."""
+    s = str(name or "").strip()
+    if not s: return ""
+    for a, b in _BRIEF_KR_TYPO:
+        s = s.replace(a, b)
+    if s in _CHAMP_KR_SHORT: return _CHAMP_KR_SHORT[s]
+    key = re.sub(r"\s+", "", s)
+    for k, v in _CHAMP_KR_SHORT.items():
+        if re.sub(r"\s+", "", k) == key: return v
+    return s
+
+def _brief_kr_fix(txt):
+    """AI 가 쓴 문장 후처리 — '룩스'→'럭스' 교정 + 긴 챔피언 정식 이름 → 한국 서버 줄임말."""
+    t = str(txt or "")
+    if not t: return t
+    for a, b in _BRIEF_KR_TYPO:
+        t = t.replace(a, b)
+    for k, v in sorted(_CHAMP_KR_SHORT.items(), key=lambda kv: -len(kv[0])):
+        if k in t: t = t.replace(k, v)
+    return t
 
 def _brief_base_name(p):
     """음성으로 읽을 이름 — 태그(#KR1)를 떼고 앞뒤 공백만 정리한다."""
@@ -12173,7 +12220,7 @@ def _build_ingame_briefing(ctx):
     # ⑤ 플레이 방향성 — 로컬 Claude 1문장이 있으면 그것, 없으면 조합 분석 규칙.
     #    짧아도 가장 쓸모 있는 문장이라 길이 상한에서 잘리지 않게 먼저 확정하고 앞 문장을 덜어낸다.
     direction = []
-    comment = re.sub(r"\s+", " ", str(ctx.get("ai_comment") or "")).strip()
+    comment = _brief_kr_fix(re.sub(r"\s+", " ", str(ctx.get("ai_comment") or "")).strip())
     if comment:
         direction = [comment]
     elif my_side in ("blue", "red"):
@@ -12192,7 +12239,7 @@ def _build_ingame_briefing(ctx):
             rest = [s for s in out if s not in twist_lines]
             out = rest[:1] + twist_lines + rest[1:]
         out = _brief_trim(out, cap_body)
-    return [str(x).strip() for x in (out + direction) if str(x or "").strip()]
+    return [_brief_kr_fix(x).strip() for x in (out + direction) if str(x or "").strip()]
 
 # ────────────────────────────────────────────────
 # 🎙 [v83.98] 아리 브리핑 음성 42종 — 포지션 기반 분기 매칭
@@ -12559,7 +12606,7 @@ def _build_brief_clip_plan(ctx):
             _add(4, num, f"팀흐름→{num}")
 
     # ⑤ 방향성 — AI 코멘트(숫자·이름 없는 동적 문장)는 뉴럴 TTS, 없으면 조합 규칙 클립
-    comment = re.sub(r"\s+", " ", str(ctx.get("ai_comment") or "")).strip()
+    comment = _brief_kr_fix(re.sub(r"\s+", " ", str(ctx.get("ai_comment") or "")).strip())
     if comment:
         tail.append(("text", comment)); why.append("AI코멘트")
     elif ally_side:
@@ -12824,7 +12871,7 @@ def _brief_side_of(lp):
 def _brief_lane_slot(lp):
     """[v84.32] 라이브 playerlist 한 명 → 라이너 슬롯(챔프·포지션·스펠·닉)."""
     return {"name": str((lp or {}).get("riotIdGameName") or (lp or {}).get("summonerName") or "").split("#")[0].strip()[:20],
-            "champion": _brief_champ_kor((lp or {}).get("championName") or ""),
+            "champion": _brief_champ_short(_brief_champ_kor((lp or {}).get("championName") or "")),
             "position": _brief_pos_norm(_brief_live_pos(lp)),
             "spells": _brief_live_spells(lp)}
 
@@ -12936,7 +12983,7 @@ def _brief_pro_payload(ctx, event="start", objective=None):
     me_lp = _brief_my_live(live, ctx.get("my_puuid") or "")
     me_champ, me_pos, me_spells = "", "", []
     if me_lp:
-        me_champ = _brief_champ_kor((me_lp or {}).get("championName") or "")
+        me_champ = _brief_champ_short(_brief_champ_kor((me_lp or {}).get("championName") or ""))
         me_pos = _brief_pos_norm(_brief_live_pos(me_lp))
         me_spells = _brief_live_spells(me_lp)
     lane = {}
@@ -12946,7 +12993,7 @@ def _brief_pro_payload(ctx, event="start", objective=None):
             if lp is me_lp: continue
             if str((lp or {}).get("team") or "").upper() == me_team: continue
             if _brief_pos_norm(_brief_live_pos(lp)) == me_pos:
-                lc = _brief_champ_kor((lp or {}).get("championName") or "")
+                lc = _brief_champ_short(_brief_champ_kor((lp or {}).get("championName") or ""))
                 ln = str((lp or {}).get("riotIdGameName") or (lp or {}).get("summonerName") or "").split("#")[0].strip()
                 lane = {"name": ln, "champion": lc, "position": me_pos, "spells": _brief_live_spells(lp)}
                 break
@@ -12994,8 +13041,8 @@ def _brief_pro_payload(ctx, event="start", objective=None):
         "event": "objective" if str(event).lower() == "objective" else "start",
         "voice_pack": pack, "my_side": my, "blue_wr": ctx.get("blue_wr"),
         "me": {"champion": me_champ, "position": me_pos, "spells": me_spells, "lane_enemy": lane},
-        "ally_champs": [str(x) for x in (champs.get(my) or [])][:5] if my else [],
-        "enemy_champs": [str(x) for x in (champs.get(enemy) or [])][:5] if enemy else [],
+        "ally_champs": [_brief_champ_short(str(x)) for x in (champs.get(my) or [])][:5] if my else [],
+        "enemy_champs": [_brief_champ_short(str(x)) for x in (champs.get(enemy) or [])][:5] if enemy else [],
         "enemy_twist": twist, "streaks": streaks[:4], "gaps": gaps, "threats": threats,
         "game_time": ctx.get("game_time"),
     }
@@ -13031,6 +13078,7 @@ def _brief_clean_ai(txt, cap=160):
     t = re.sub(r"[\"'“”‘’「」]", "", t)
     t = re.sub(r"\s+", " ", t).strip()
     t = re.sub(r"^(?:답변|코멘트|브리핑|전략)\s*[:：]\s*", "", t)
+    t = _brief_kr_fix(t)
     cap = max(20, int(cap or 160))
     if len(t) > cap:
         cut = t[:cap]
@@ -13063,7 +13111,7 @@ def _brief_host_prompt(payload):
                   "선점·대치 포킹·정면 한타·이니시 받아치기·사이드 압박 후 교환 등.\n"
                   "- 금지: 2렙 킬각, 라인전 조심 같은 케바케·추측성 라인전 훈수.\n"
                   "- 주어진 사실만. 이름·숫자를 지어내지 마라. 이모지·마크다운·따옴표·설명 금지.\n"
-                  f"- 말투 — {style}")
+                  f"- 말투 — {style}\n" + _BRIEF_KR_RULE)
     else:
         lines.append("[이벤트] 게임 시작 브리핑")
         system = ("너는 리그 오브 레전드 내전 인게임 코치다. 게임 시작 순간 팀원에게 건네는 라인전 상성 브리핑을 만들어라.\n"
@@ -13072,22 +13120,24 @@ def _brief_host_prompt(payload):
                   "- 바텀(원딜·서폿)이면 아군 원딜·서폿 vs 상대 원딜·서폿 4개 챔피언의 2:2 상성을 모두 고려해라.\n"
                   "- 금지: 2렙 킬각, 라인전 조심 같은 케바케·추측성 라인전 훈수. 주어진 사실에 없는 내용 지어내기.\n"
                   "- 주어진 사실만. 뻔한 말 금지. 이모지·마크다운·따옴표·목록·설명 금지. 문장만.\n"
-                  f"- 말투 — {style}")
+                  f"- 말투 — {style}\n" + _BRIEF_KR_RULE)
+    me_ch = _brief_champ_short(me.get("champion") or "")
+    lane_ch = _brief_champ_short(lane.get("champion") or "")
     if me.get("champion") or me.get("position"):
-        lines.append(f"[내 챔프] {me.get('champion') or '미상'} · 포지션 {me.get('position') or '미상'} · 스펠 {'/'.join(me.get('spells') or []) or '미상'}")
+        lines.append(f"[내 챔프] {me_ch or '미상'} · 포지션 {me.get('position') or '미상'} · 스펠 {'/'.join(me.get('spells') or []) or '미상'}")
     if lane.get("champion") or lane.get("name"):
-        lines.append(f"[맞라이너] {lane.get('champion') or '미상'}"
+        lines.append(f"[맞라이너] {lane_ch or '미상'}"
                      + (f" ({lane.get('position')})" if lane.get("position") else "")
                      + f" · 스펠 {'/'.join(lane.get('spells') or []) or '미상'}"
                      + (f" · 닉 {lane.get('name')}" if lane.get("name") else ""))
     bl = p.get("bot_lane") if isinstance(p.get("bot_lane"), dict) else {}
     if bl.get("ally") or bl.get("enemy"):
         def _sl(items):
-            return " + ".join(f"{s.get('position','')} {s.get('champion') or '미상'}({'/'.join(s.get('spells') or []) or '스펠미상'})"
+            return " + ".join(f"{s.get('position','')} {_brief_champ_short(s.get('champion') or '') or '미상'}({'/'.join(s.get('spells') or []) or '스펠미상'})"
                               for s in (items or []))
         lines.append(f"[바텀 2:2] 아군 {_sl(bl.get('ally'))} vs 상대 {_sl(bl.get('enemy'))}")
-    if p.get("ally_champs"): lines.append("[우리 팀 조합] " + ", ".join(p.get("ally_champs") or []))
-    if p.get("enemy_champs"): lines.append("[상대 팀 조합] " + ", ".join(p.get("enemy_champs") or []))
+    if p.get("ally_champs"): lines.append("[우리 팀 조합] " + ", ".join(_brief_champ_short(x) for x in (p.get("ally_champs") or [])))
+    if p.get("enemy_champs"): lines.append("[상대 팀 조합] " + ", ".join(_brief_champ_short(x) for x in (p.get("enemy_champs") or [])))
     g = p.get("gold") if isinstance(p.get("gold"), dict) else {}
     if g:
         d = int(g.get("est_diff") or 0)
@@ -13113,7 +13163,7 @@ def _brief_host_prompt(payload):
             f"{'연승' if s.get('kind') == 'win' else '연패'}" for s in (p.get("streaks") or [])))
     if p.get("gaps"): lines.append("[우리 조합 결핍] " + " / ".join(p.get("gaps") or []))
     if p.get("threats"): lines.append("[상대 위협] " + " / ".join(p.get("threats") or []))
-    return system, "\n".join(lines)[:1600] or "내전 게임 시작"
+    return system, _brief_kr_fix("\n".join(lines))[:1600] or "내전 게임 시작"
 
 
 def _brief_host_ai(system, user, max_tokens=240, cap=160):

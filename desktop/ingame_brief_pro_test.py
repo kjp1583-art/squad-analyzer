@@ -133,6 +133,9 @@ class Env:
             "__file__": SRC,
             "_BRIEF_POS_KO": _const("_BRIEF_POS_KO"),
             "_BRIEF_SIDE_KO": _const("_BRIEF_SIDE_KO"),
+            "_CHAMP_KR_SHORT": _const("_CHAMP_KR_SHORT"),
+            "_BRIEF_KR_TYPO": _const("_BRIEF_KR_TYPO"),
+            "_BRIEF_KR_RULE": _const("_BRIEF_KR_RULE"),
             "_PRO_BRIEF_SPELL_KEYS": _const("_PRO_BRIEF_SPELL_KEYS"),
             "_PRO_BRIEF_SPELL_DISPLAY": _const("_PRO_BRIEF_SPELL_DISPLAY"),
             "_LCU_BF_SPELL": _const("_LCU_BF_SPELL"),
@@ -174,6 +177,7 @@ class Env:
         self.ns["_OBJ_GUARD"] = threading.Lock()
         for name in ("_brief_base_name", "_brief_sv", "_brief_pos_norm", "_brief_live_pos", "_brief_main_pos",
                      "_brief_match_live", "_brief_live_spells", "_brief_my_live", "_brief_pro_payload",
+                     "_brief_champ_short", "_brief_kr_fix",
                      "_brief_clean_ai", "_brief_host_prompt", "_pro_ingame_brief_request", "_brief_has_ai_access",
                      "_brief_pro_ai_comment", "_brief_objective_call", "_brief_objective_due", "_brief_obj_claim",
                      "_ingame_objective_worker", "_ingame_objective_tick", "_brief_ai_comment", "_brief_play_clip_plan",
@@ -292,7 +296,7 @@ class ProBriefTest(unittest.TestCase):
         self.assertEqual(pl["me"]["lane_enemy"]["champion"], "제드")
         self.assertEqual(pl["me"]["lane_enemy"]["position"], "미드")
         self.assertEqual(pl["me"]["lane_enemy"]["spells"], ["점멸", "순간이동"])
-        self.assertEqual(pl["ally_champs"], ["아리", "리 신", "제리", "럭스", "바이"])
+        self.assertEqual(pl["ally_champs"], ["아리", "리신", "제리", "럭스", "바이"])
         self.assertEqual(pl["enemy_champs"], ["제드", "제리", "럭스", "바이", "아리"])
         self.assertEqual(pl["enemy_twist"], {"name": "상대원딜", "role": "원딜", "main": "탑"})
         self.assertTrue(any(s["side"] == "enemy" and s["name"] == "제드장인" and s["n"] == 4 and s["kind"] == "win"
@@ -306,16 +310,16 @@ class ProBriefTest(unittest.TestCase):
     def test_bottom_lane_payload_has_four_champions(self):
         env = Env(voice_pack="ari")
         pl = env["_brief_pro_payload"](bottom_ctx(env), event="start")
-        self.assertEqual(pl["me"]["champion"], "케이틀린")
+        self.assertEqual(pl["me"]["champion"], "케틀", "한국 서버 줄임말로 보낸다")
         self.assertEqual(pl["me"]["position"], "원딜")
         self.assertEqual(pl["me"]["spells"], ["점멸", "회복"])
-        self.assertEqual(pl["me"]["lane_enemy"]["champion"], "이즈리얼")
+        self.assertEqual(pl["me"]["lane_enemy"]["champion"], "이즈")
         self.assertEqual(pl["me"]["lane_enemy"]["spells"], ["점멸", "보호막"])
         bl = pl.get("bot_lane") or {}
         self.assertEqual([(s["position"], s["champion"]) for s in bl.get("ally") or []],
-                         [("원딜", "케이틀린"), ("서폿", "룩스")])
+                         [("원딜", "케틀"), ("서폿", "럭스")])
         self.assertEqual([(s["position"], s["champion"]) for s in bl.get("enemy") or []],
-                         [("원딜", "이즈리얼"), ("서폿", "레오나")])
+                         [("원딜", "이즈"), ("서폿", "레오나")])
         self.assertEqual(bl["ally"][0]["spells"], ["점멸", "회복"])
         self.assertEqual(bl["enemy"][1]["spells"], ["점멸", "점화"])
         self.assertEqual(bl["enemy"][0]["position"], "원딜")
@@ -378,8 +382,13 @@ class ProBriefTest(unittest.TestCase):
         self.assertIn("2:2", sy)
         self.assertIn("2렙 킬각", sy)          # 금지 문구로 들어간다
         self.assertIn("[바텀 2:2]", usr)
-        for c in ("케이틀린", "룩스", "이즈리얼", "레오나"):
+        for c in ("케틀", "럭스", "이즈", "레오나"):
             self.assertIn(c, usr)
+        for c in ("케이틀린", "룩스", "이즈리얼"):
+            self.assertNotIn(c, usr, "긴 정식 이름·'룩스' 오타가 프롬프트에 남으면 안 된다")
+        self.assertIn("한국 서버 줄임말", sy)
+        self.assertIn("룩스", sy, "'럭스'를 '룩스'로 쓰지 말라는 규칙")
+        self.assertIn("케틀", sy)
         obj = env["_brief_pro_payload"](ctx_for(env), event="objective",
                                          objective={"type": "dragon", "label": "첫 드래곤", "seconds": 32})
         obj["gold"] = {"item_ally": 31000, "item_enemy": 27500, "item_diff": 3500, "est_diff": 4400,
@@ -668,6 +677,48 @@ class ProBriefTest(unittest.TestCase):
         self.assertEqual(len(env.mci), 1)
 
     # ── ⑩ 소스 연결·명칭 ─────────────────────────────────────────
+    # ── ⑩b [v84.33] 한국 서버 챔피언 줄임말 · 룩스→럭스 교정 ────────
+    def test_champ_kr_short_mapping(self):
+        env = Env()
+        short = env["_brief_champ_short"]
+        for long_name, want in (("케이틀린", "케틀"), ("이즈리얼", "이즈"), ("블리츠크랭크", "블츠"),
+                                ("말파이트", "말파"), ("트위스티드 페이트", "트페"), ("미스 포츈", "미포"),
+                                ("아우렐리온 솔", "아우솔"), ("누누와 윌럼프", "누누"),
+                                ("레나타 글라스크", "레나타"), ("마스터 이", "마이"), ("자르반 4세", "자르반"),
+                                ("트린다미어", "트린"), ("블라디미르", "블라디"), ("하이머딩거", "하딩"),
+                                ("볼리베어", "볼베"), ("피들스틱", "피들"), ("모데카이저", "모데"),
+                                ("카시오페아", "카시"), ("아펠리오스", "아펠"), ("레넥톤", "레넥"),
+                                ("그라가스", "글가"), ("카타리나", "카타"), ("트리스타나", "트타"),
+                                ("알리스타", "알리"), ("노틸러스", "노틸"), ("마오카이", "마오"),
+                                ("리 신", "리신"), ("신 짜오", "신짜오"), ("탐 켄치", "탐켄치")):
+            self.assertEqual(short(long_name), want, long_name)
+        self.assertEqual(short("룩스"), "럭스", "'룩스' 오타는 '럭스'로")
+        self.assertEqual(short("트위스티드페이트"), "트페", "공백 없는 표기도 변환")
+        self.assertEqual(short("미스포츈"), "미포")
+        self.assertEqual(short("자르반4세"), "자르반")
+
+    def test_kr_fix_postprocesses_ai_text(self):
+        env = Env()
+        fixed = env["_brief_kr_fix"]("우리 케이틀린·룩스가 상대 이즈리얼·블리츠크랭크·말파이트를 상대로 좋아요.")
+        for x in ("케틀", "럭스", "이즈", "블츠", "말파"):
+            self.assertIn(x, fixed)
+        for x in ("케이틀린", "룩스", "이즈리얼", "블리츠크랭크", "말파이트"):
+            self.assertNotIn(x, fixed)
+        env.requests.next_text = "바텀 2대2는 우리 케이틀린·룩스가 사거리 우위예요! 상대 이즈리얼·레오나가 들어오면 룩스 속박으로 받아치면서 먼저 밀어요!"
+        out = env["_brief_pro_ai_comment"]({"event": "start", "voice_pack": "ari"}, who="p1")
+        for x in ("케틀", "럭스", "이즈"):
+            self.assertIn(x, out, "서버 응답도 분석기 후처리로 줄임말·럭스 보정")
+        for x in ("케이틀린", "룩스", "이즈리얼"):
+            self.assertNotIn(x, out)
+
+    def test_objective_host_prompt_has_kr_rule(self):
+        env = Env(voice_pack="gyeoul")
+        pl = env["_brief_pro_payload"](ctx_for(env), event="objective",
+                                        objective={"type": "dragon", "label": "첫 드래곤", "seconds": 32})
+        sy, _usr = env["_brief_host_prompt"](pl)
+        self.assertIn("한국 서버 줄임말", sy)
+        self.assertIn("룩스", sy)
+
     def test_source_wiring_and_rename(self):
         self.assertIn("_ingame_objective_tick(session_game_id, temp_blue, temp_red, game_seq,", SRC_TEXT)
         self.assertIn("lock_spells=_brief_spells", SRC_TEXT)
@@ -705,8 +756,10 @@ class WebCopyTest(unittest.TestCase):
         self.assertNotIn("고스트밴픽왕", t)
         # [v84.32] 설명 문구·예시 음성 3종 — 시작=라인전 상성(바텀 2:2) / 오브젝트=골드·조합 전술
         for k in ("라인전 상성", "2:2", "글로벌 골드", "조합 특성", "sample_ari_briefing.mp3",
-                  "sample_hee_objective.mp3", "sample_gyeoul_objective.mp3", "케이틀린", "이즈리얼", "포킹"):
+                  "sample_hee_objective.mp3", "sample_gyeoul_objective.mp3", "케틀", "럭스", "이즈", "포킹"):
             self.assertIn(k, t, f"coach.html 에 '{k}' 설명이 있어야 한다")
+        for k in ("룩스", "케이틀린", "이즈리얼"):
+            self.assertNotIn(k, t, f"coach.html 에 긴 이름·오타 '{k}' 가 남으면 안 된다")
         self.assertNotIn("2렙 킬각", t)
         self.assertNotIn("sample_gyeoul_briefing.mp3", t)
         for fn in ("sample_ari_briefing.mp3", "sample_hee_objective.mp3", "sample_gyeoul_objective.mp3"):
