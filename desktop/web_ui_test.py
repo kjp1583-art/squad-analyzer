@@ -1504,6 +1504,8 @@ class MinimapBriefTimerTest(unittest.TestCase):
                                                        "ingame_tts_briefing": True, "brief_volume": 100},
             "threading": types.SimpleNamespace(Lock=threading.Lock, Thread=self._SyncThread),
             "time": types.SimpleNamespace(time=lambda: holder["clock"][0]),
+            # Windows CI 콘솔(cp1252)은 한글 print 에서 터진다 — 테스트에서는 로그를 삼킨다
+            "print": lambda *a, **k: None,
             "_voice_vol": lambda k, override=None: 100,
             "_brief_game_key": lambda *a, **k: holder["key"],
             "_brief_live_json": lambda name: holder["live"].get(name),
