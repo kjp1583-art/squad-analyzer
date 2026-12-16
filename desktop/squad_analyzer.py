@@ -3098,7 +3098,7 @@ def load_riot_key():
 #   설계: 내 픽 차례에만 1회 호출(밴픽 30초 제한 → 저지연 우선). 컨텍스트는 '현재 밴픽판 + 내 챔프풀'만(작음).
 #   비용: 시스템 프롬프트(코칭 규칙+클랜 챔프 메타)는 프롬프트 캐싱 → 2번째 호출부터 그 부분 1/10 가격.
 def load_claude_key():
-    """claude_key.txt에서 Anthropic API 키 로드. 없으면 None → 고스트밴픽왕 비활성(타 클랜원 무해).
+    """claude_key.txt에서 Anthropic API 키 로드. 없으면 None → 스해분PRO 비활성(타 클랜원 무해).
        [v81.75] 메모장이 붙이는 '.txt.txt', 대소문자, 흔한 설치 경로까지 폭넓게 탐색(사장님 '키 넣었는데 안 됨' 대응)."""
     base = os.path.dirname(os.path.abspath(sys.argv[0]))
     names = ["claude_key.txt", "claude_key.txt.txt", "claude_key", "CLAUDE_KEY.txt"]
@@ -3117,7 +3117,7 @@ def load_claude_key():
                     return k
                 if k:   # 파일은 있는데 내용이 키 형식이 아님 → 화면에 알림(조용한 실패 방지)
                     with gui_lock:
-                        gui_data["draft_advice"] = f"⚠️ 고스트밴픽왕: 키 파일 내용이 이상해요\n({os.path.basename(p)} — 'sk-'로 시작해야 합니다)"
+                        gui_data["draft_advice"] = f"⚠️ 스해분PRO: 키 파일 내용이 이상해요\n({os.path.basename(p)} — 'sk-'로 시작해야 합니다)"
                         gui_data["draft_advice_ts"] = time.time()
         except Exception: pass
     return None
@@ -3303,8 +3303,8 @@ _DRAFT_SEEN = set()                 # 같은 밴픽 상황 중복 호출 방지(
 _DRAFT_BUSY = [False]
 _DRAFT_POOL_CACHE = {}              # {내이름: [(챔프, 판수, 승)]} — 밴픽당 1회 계산
 
-# ===== 🧬 [2026-11-27 사장님 지시] 고스트밴픽왕 성능향상 ①②③ — 사람 단위(LINK)·최근성·포지션 확률·사전 스코어링 =====
-#   "고스트밴픽왕 성능향상안 1~5번 전체를 단계별로 테스트 포함해서 구현하고 머지해 줘."
+# ===== 🧬 [2026-11-27 사장님 지시] 스해분PRO 성능향상 ①②③ — 사람 단위(LINK)·최근성·포지션 확률·사전 스코어링 =====
+#   "스해분PRO 성능향상안 1~5번 전체를 단계별로 테스트 포함해서 구현하고 머지해 줘."
 #   ⚠️ 이 블록은 **추천 엔진의 자료 집계·점수 계산**만 맡는다 — 로비·포지션 감지(lol_lobby_scout / LCU 파싱)는
 #      손대지 않는다. 시트에서 읽은 사실을 어떻게 '한 사람'으로 묶고 어떤 숫자로 바꾸는지가 여기 전부다.
 _ROLES5 = ("탑", "정글", "미드", "원딜", "서폿")
@@ -3527,7 +3527,7 @@ def _pos_label(probs, top=3):
 
 
 # ── 🚫 노밴 챔프 × 시너지 위협 (v83.94) ────────────────────────────────────────
-#   [2026-12-01 사장님 제보] "노밴을 인식하고 게임시작해서 고스트밴픽왕도 노밴을 인지하고 있는데도
+#   [2026-12-01 사장님 제보] "노밴을 인식하고 게임시작해서 스해분PRO도 노밴을 인지하고 있는데도
 #   밴추천에 노밴이 뜨는 문제" — 원인은 금지 문장이 **프롬프트에만** 있었던 것이다. 사전 스코어링 보드에는
 #   노밴 챔프가 그대로 올라가 있었고, 보드는 "이 순서가 곧 답"이라고 지시하므로 모델은 보드를 따랐다.
 #   → ① 후보 스코어링 단계에서 아예 빼고 ② 응답 후처리에서 한 번 더 자른다.
@@ -4215,7 +4215,7 @@ def _clan_pu(pu, nm, idx):
 def _clan_line(pu, idx, limit=4, min_g=3, ep="", champs=True):
     """puuid → '- 이름(주포지션) [내전 N판]: 챔프 N판 X% · …' 한 줄. 표본 없으면 빈 문자열.
 
-    ep(이번 판 포지션)을 주면 — 2026-11-01 사장님 제보(고스트밴픽왕이 정글 Donk 를 「미드 로크 21판」이라 말함):
+    ep(이번 판 포지션)을 주면 — 2026-11-01 사장님 제보(스해분PRO가 정글 Donk 를 「미드 로크 21판」이라 말함):
     상대 줄에 주포지션 「(미드)」 와 전 포지션 합친 챔프폭을 그대로 실었더니, 이번 판 미드인 허거덩의 로크 21판이
     주포지션이 미드인 Donk 의 것으로 읽혔다(허거덩의 주포지션은 원딜이라 줄이 갈라졌다).
     ep 가 있으면 주포지션 표기를 빼고 「[이번 판 포지션:ep]」 만 쓰며, 챔프폭은 **그 포지션에서 쓴 판수만** 싣는다.
@@ -4660,7 +4660,7 @@ def _clan_meta_lines(limit=25):
     return "\n".join(f"- {c}: {g}판 {wr}%" for c, g, wr in rows[:limit]) or "(클랜 표본 없음)"
 
 # 📈 [v82.21] 현 패치 티어리스트 스크래퍼 — op.gg 챔피언 페이지(__next_f 스트림)에서 포지션별 랭킹 추출.
-#   고스트밴픽왕 시스템 프롬프트에 주입(모델이 '요즘 OP'를 모름 → 현 메타 지식 보강). 12시간 캐시(+파일 영속).
+#   스해분PRO 시스템 프롬프트에 주입(모델이 '요즘 OP'를 모름 → 현 메타 지식 보강). 12시간 캐시(+파일 영속).
 _PATCH_META = {"ts": 0.0, "text": "", "patch": "", "fetching": False}
 _PATCH_META_FILE = "patch_meta_cache.json"
 
@@ -5081,8 +5081,8 @@ def _draft_advise(ctx, my_pool):
     try:
         import anthropic
     except Exception:
-        print("[draft] anthropic 패키지 없음 — 고스트밴픽왕 비활성", flush=True)
-        return "⚠️ 고스트밴픽왕: 프로그램 구성요소 누락(재설치 필요)"
+        print("[draft] anthropic 패키지 없음 — 스해분PRO 비활성", flush=True)
+        return "⚠️ 스해분PRO: 프로그램 구성요소 누락(재설치 필요)"
     try:
         cl = anthropic.Anthropic(api_key=key, timeout=14.0, max_retries=1)
         # ⚡ [2026-08-12 사장님 제보 '추천 뜨는 게 너무 느리다'] 스트리밍으로 바꾼다.
@@ -5124,12 +5124,12 @@ def _draft_advise(ctx, my_pool):
         _m = str(e); _t = type(e).__name__
         print(f"[draft] 호출 실패: {_t} {_m[:200]}", flush=True)
         if "authentication" in _m.lower() or "401" in _m or "invalid x-api-key" in _m.lower():
-            return "⚠️ 고스트밴픽왕: API 키가 잘못됐어요\n(키를 다시 발급받아 claude_key.txt에 붙여넣어 주세요)"
+            return "⚠️ 스해분PRO: API 키가 잘못됐어요\n(키를 다시 발급받아 claude_key.txt에 붙여넣어 주세요)"
         if "credit" in _m.lower() or "billing" in _m.lower() or "quota" in _m.lower():
-            return "⚠️ 고스트밴픽왕: 크레딧이 부족해요\n(console.anthropic.com → Billing에서 충전해 주세요)"
+            return "⚠️ 스해분PRO: 크레딧이 부족해요\n(console.anthropic.com → Billing에서 충전해 주세요)"
         if "timeout" in _m.lower() or "timed out" in _m.lower():
-            return "⚠️ 고스트밴픽왕: 응답이 늦어 이번 픽은 건너뛰었어요"
-        return f"⚠️ 고스트밴픽왕 오류: {_t}\n{_m[:120]}"
+            return "⚠️ 스해분PRO: 응답이 늦어 이번 픽은 건너뛰었어요"
+        return f"⚠️ 스해분PRO 오류: {_t}\n{_m[:120]}"
 
 _COACH_PROXY_URL = "https://hth3thmujs.apps.bot-hosting.cloud/draft-coach"   # 봇 프록시(INVITE_BRIDGE와 동일 노드)
 def _coach_token():
@@ -5151,19 +5151,19 @@ def _draft_advise_via_proxy(token, system_text, user_txt, who=""):
         if j.get("text"): return str(j["text"]).strip() or None
         code = str(j.get("code") or "")
         if code == "empty":   # [2026-07-31] 서버가 빈 응답을 받은 경우 — 재시도하면 대개 나온다
-            return "⚠️ 고스트밴픽왕: 잠시 후 다시 시도해 주세요"
+            return "⚠️ 스해분PRO: 잠시 후 다시 시도해 주세요"
         if code == "quota":   # [v82.34] 사용량 한도 — 서버가 보낸 안내를 그대로 표시
-            return "⏳ 고스트밴픽왕\n" + str(j.get("error") or "사용량 한도에 도달했어요")
+            return "⏳ 스해분PRO\n" + str(j.get("error") or "사용량 한도에 도달했어요")
         if code == "shared":  # [v82.34] 토큰이 다른 계정에서 사용 중
-            return "🔐 고스트밴픽왕\n" + str(j.get("error") or "이 토큰은 다른 계정에서 쓰이고 있어요")
+            return "🔐 스해분PRO\n" + str(j.get("error") or "이 토큰은 다른 계정에서 쓰이고 있어요")
         if code in ("no_token", "expired"):
-            return "⚠️ 고스트밴픽왕 구독이 만료됐거나 토큰이 올바르지 않아요\n디스코드에서 /구독 으로 확인해 주세요"
+            return "⚠️ 스해분PRO 구독이 만료됐거나 토큰이 올바르지 않아요\n디스코드에서 /구독 으로 확인해 주세요"
         if code == "no_key":
-            return "⚠️ 고스트밴픽왕: 서버 설정이 아직 안 됐어요(맛장유 문의)"
-        return "⚠️ 고스트밴픽왕: 잠시 후 다시 시도해 주세요"
+            return "⚠️ 스해분PRO: 서버 설정이 아직 안 됐어요(맛장유 문의)"
+        return "⚠️ 스해분PRO: 잠시 후 다시 시도해 주세요"
     except Exception as e:
         print(f"[draft] 프록시 호출 실패: {e}", flush=True)
-        return "⚠️ 고스트밴픽왕: 서버 연결 실패(인터넷 확인)"
+        return "⚠️ 스해분PRO: 서버 연결 실패(인터넷 확인)"
 
 _BANS_SHOWN = [None]   # 🚫 [v81.77] 10밴 아이콘 재렌더 캐시(매초 이미지 재생성 방지)
 _DRAFT_OVL = {"win": None, "lbl": None, "shown": "", "expanded": False, "btn_more": None, "dock_rect": None,
@@ -5272,7 +5272,7 @@ def _dock_overlay(w):
         if x + ow > vx + vw: x = rect[0] - ow - 6          # 안 들어가면 클라 왼쪽에 붙인다
         w.geometry("+%d+%d" % _ovl_clamp(w, x, rect[1] + 60))   # 양쪽 다 안 되면 화면 끝에 겹친다
     except Exception: pass
-# 💝 후원 계좌 — squad.gg 고스트밴픽왕 소개 페이지(coach.html)에 이미 공개된 것과 같은 계좌.
+# 💝 후원 계좌 — squad.gg 스해분PRO 소개 페이지(coach.html)에 이미 공개된 것과 같은 계좌.
 #   바뀌면 여기 세 줄만 고치면 된다(설정 파일로 덮어쓸 수도 있게 load_config 값을 우선한다).
 DONATE_BANK, DONATE_ACCT, DONATE_NAME = "토스뱅크", "1000-2535-5662", "박상준"
 # 🔆 오버레이 시인성 — 테두리 두께·색, 글자 줄바꿈 폭
@@ -5378,7 +5378,7 @@ def _rrect(cv, x1, y1, x2, y2, r, **kw):
 _DRAFT_LINE_RE = re.compile(r"^\s*(\d+)\s*[.)]\s*(.+?)\s*(?:[—–]|(?<=\s)-)\s*(.*)$")
 
 
-# 🖼 [2026-11-16 사장님 지시 「고스트밴픽왕 팝업창에 챔피언 이름 대신 초상화로」] 추천 카드의 챔피언 이름 자리를 초상화로 그린다.
+# 🖼 [2026-11-16 사장님 지시 「스해분PRO 팝업창에 챔피언 이름 대신 초상화로」] 추천 카드의 챔피언 이름 자리를 초상화로 그린다.
 #   초상화 bytes 는 스펠 오버레이와 같은 캐시(_SPELL_IMG_RAW)·같은 내려받기(_spell_prefetch_img)를 쓴다. 아직 못 받았거나 못 받으면 예전처럼 이름 글자로 폴백.
 _DRAFT_PORT_SZ = 46
 _DRAFT_PORT_TK = {}          # 챔프 한글명 → PhotoImage (GUI 스레드에서만 생성)
@@ -5507,7 +5507,7 @@ def _draft_build_card(root):
     """카드 창을 만든다. 내용은 _render() 가 채운다."""
     C = _OVC
     w = tk.Toplevel(root)
-    w.title("고스트밴픽왕")
+    w.title("스해분PRO")
     w.overrideredirect(True)                     # 프레임리스 — OS 타이틀바 제거
     w.attributes("-topmost", True)
     rounded = True
@@ -5528,7 +5528,7 @@ def _draft_build_card(root):
     badge = tk.Label(hd, text=" 밴 ", bg=C["ban"], fg=theme.BG,
                      font=UF(10, "bold"), padx=7, pady=2)
     badge.pack(side="left")
-    title_lb = tk.Label(hd, text="고스트밴픽왕", bg=C["card"], fg=C["text"],
+    title_lb = tk.Label(hd, text="스해분PRO", bg=C["card"], fg=C["text"],
                         font=UF(13, "bold"))
     title_lb.pack(side="left", padx=(9, 0))
     sub = tk.Label(hd, text="", bg=C["card"], fg=C["dim"], font=UF(9))
@@ -5719,8 +5719,8 @@ def _draft_build_card(root):
 
 
 # 🛡️ [2026-11-27 사장님 지시] 밴픽창 내 챔피언 lol.ps 빌드 카드 — GUI 1초 틱
-#   고스트밴픽왕 카드와 다른 점: API 키·구독과 무관하게, 밴픽 중이면 항상 내 챔피언 빌드를 보여준다.
-#   자리도 클라 **왼쪽**을 기본으로 잡아 고스트밴픽왕 카드(오른쪽)와 겹치지 않는다.
+#   스해분PRO 카드와 다른 점: API 키·구독과 무관하게, 밴픽 중이면 항상 내 챔피언 빌드를 보여준다.
+#   자리도 클라 **왼쪽**을 기본으로 잡아 스해분PRO 카드(오른쪽)와 겹치지 않는다.
 _LOLPS_BOOT = [False]
 
 
@@ -5851,8 +5851,8 @@ def _coach_outcome_tick(s_json, my_cell, kor):
                 _coach_log_send(m, st.get("rec") or [], ch, st.get("who") or "")
     except Exception: pass
 
-# 🗺️ [2026-10-09 사장님 지시 "고스트밴픽왕이 소환사의협곡이 아닌 다른 맵에서 발동되지않도록"]
-#    고스트밴픽왕은 「커스텀 게임 + 소환사의 협곡(mapId 11)」에서만 작동한다. 종전엔 칼바람(12)만 막아서
+# 🗺️ [2026-10-09 사장님 지시 "스해분PRO가 소환사의협곡이 아닌 다른 맵에서 발동되지않도록"]
+#    스해분PRO는 「커스텀 게임 + 소환사의 협곡(mapId 11)」에서만 작동한다. 종전엔 칼바람(12)만 막아서
 #    칼바람 변형(14)·아레나(30) 등의 사설 게임에서도 추천 카드가 떴다.
 #    맵 번호: 11 소환사의 협곡 · 12 칼바람 나락 · 14 푸주한의 다리 · 21 넥서스 블리츠 · 22 TFT · 30 아레나
 #    (Riot 정적 데이터 https://static.developer.riotgames.com/docs/lol/maps.json 으로 확인. 스웜은 번호를 확인 못 함)
@@ -5874,7 +5874,7 @@ def _coach_map_int(v):
         return None
 
 def coach_map_ok(is_custom, *map_ids):
-    """고스트밴픽왕 작동 조건(순수 함수): 커스텀 게임이고 맵이 소환사의 협곡(11)일 때만 True.
+    """스해분PRO 작동 조건(순수 함수): 커스텀 게임이고 맵이 소환사의 협곡(11)일 때만 True.
        map_ids 는 LCU 가 준 원값들(없으면 None). 읽을 수 없는 값·0 이하는 '침묵'으로 본다."""
     if not is_custom: return False
     seen = [m for m in (_coach_map_int(x) for x in map_ids) if m is not None]
@@ -6436,7 +6436,7 @@ def _draft_coach_tick(s_json, headers, base_url):
                 #    그 판은 끝까지 재시도가 안 됐다(2페이즈 밴 무응답의 체감 증상).
                 #    만료·한도·토큰공유(⏳🔐/구독)는 재시도해도 소용없으니 제외한다.
                 _transient = (not txt) or str(txt).lstrip().startswith(
-                    ("⚠️ 고스트밴픽왕: 잠시 후", "⚠️ 고스트밴픽왕: 서버 연결", "⚠️ 고스트밴픽왕: 응답이 늦어"))
+                    ("⚠️ 스해분PRO: 잠시 후", "⚠️ 스해분PRO: 서버 연결", "⚠️ 스해분PRO: 응답이 늦어"))
                 try:
                     if txt and not _transient and not str(txt).lstrip().startswith(("⚠️", "⏳", "🔐", "✅")): _draft_prefetch_all(txt)
                 except Exception: pass
@@ -11693,7 +11693,7 @@ def _kick_sheet_connect(reason="reconnect", force=False):
 #   ⚠️ 이 블록은 LCU 폴링 루프에서 불리지만 **절대 블로킹하지 않는다**(스레드만 띄운다).
 #      edge-tts 미설치·네트워크 실패·비Windows 는 크래시 없이 로그만 남기고 끝난다.
 INGAME_BRIEF_MAX_GAMETIME = 120     # 이 인게임 시각(초)을 넘으면 브리핑하지 않는다
-INGAME_BRIEF_MAX_CHARS = 100       # 음성 길이 상한 — [v83.85] 속도를 -8%로 늦춘 만큼 줄였다(느린 TTS 약 6자/초 → 100자 ≒ 16초)
+INGAME_BRIEF_MAX_CHARS = 160       # [v84.28] AI 코멘트(160자 내외)를 포함해 160자 — 클립 총 길이는 INGAME_BRIEF_MAX_SEC 가 따로 막는다
 INGAME_BRIEF_MIN_CHAMPS = 6        # 로딩 중 챔프가 덜 찬 상태로 읽지 않는다(10명 중 이만큼 차면 시작)
 INGAME_TTS_VOICE = "ko-KR-SunHiNeural"
 # 🎙 [2026-11-29 사장님 피드백] "전화하는 톤으로 더빙해야 할 것 같고, 말속도가 지금은 너무 빨라"
@@ -12375,7 +12375,7 @@ def _build_brief_clip_plan(ctx):
     return [i for _p, i in head] + tail, " · ".join(why)
 
 def _brief_play_clip_plan(seq):
-    """[v84.07] 선택한 보이스 팩(기본·아리·Heeッ) 클립만 MCI로 재생 — 뒷부분 일반 Edge-TTS는 섞이지 않게 생략.
+    """[v84.07/v84.28] 고른 보이스 팩 클립을 MCI로 재생하고, 뒤따르는 AI 코멘트(text)는 뉴럴 TTS로 읽는다.
        (호출은 브리핑 작업 스레드 — 재생이 끝날 때까지 그 스레드가 기다린다)"""
     played = False
     for item in (seq or []):
@@ -12383,6 +12383,8 @@ def _brief_play_clip_plan(seq):
             if item[0] == "clip":
                 p = _brief_clip_file(item[1])
                 if p and _brief_mci_play(p): played = True
+            elif item[0] == "text":
+                if _speak_neural_tts(item[1]): played = True
         except Exception as e:
             print(f"[brief] 보이스 클립 한 줄 생략({type(e).__name__}): {item}", flush=True)
     return played
@@ -12457,7 +12459,249 @@ def _brief_prompt_facts(ctx):
     return "\n".join(lines)[:900] or "내전 시작"
 
 def _brief_ai_comment(ctx):
-    """로컬 Claude 키가 있으면 플레이 방향 1문장을 3초 안에 받아 온다 — 없거나 실패하면 빈 문자열(규칙 기반 폴백)."""
+    """게임 시작 전략 코멘트 — 스해분PRO 구독 토큰이면 봇 서버(방안 2), 호스트 Claude 키면 로컬 Claude.
+       권한(토큰·호스트 키)이 없으면 조용히 빈 문자열 → 기존 규칙 기반 방향 클립으로 폴백."""
+    try:
+        pl = _brief_pro_payload(ctx, event="start")
+        return _brief_pro_ai_comment(pl, who=(ctx or {}).get("my_puuid") or "")
+    except Exception as e:
+        print(f"[brief] AI 코멘트 생략({type(e).__name__}) — 규칙 기반 방향성으로 대체", flush=True)
+        return ""
+
+
+# ────────────────────────────────────────────────
+# 🧠 [v84.28] 스해분PRO 인게임 AI 브리핑 (방안 2+3)
+#   · 구독 토큰(스해분PRO 권한) → 봇 서버 POST /pro/ingame_brief (게임 시작 맞춤 전략 코멘트 + 오브젝트 콜)
+#   · 토큰 없이 호스트 Claude 키(claude_key.txt)만 있으면 같은 내용을 로컬 Claude 로 생성(개발/운영 PC)
+#   · 둘 다 없으면 조용히 비활성 — 기존 규칙 기반 클립 브리핑만 유지한다.
+INGAME_BRIEF_AI_MAX_CHARS = 160
+INGAME_OBJ_CALL_MAX_CHARS = 90
+INGAME_OBJ_LEAD_SEC = 45           # 오브젝트 스폰 N초 전에 콜
+# Patch 26.x(2026 시즌) 첫 스폰 시각(초). 시즌이 바뀌면 이 표만 고치면 된다.
+INGAME_OBJ_TIMERS = (
+    ("dragon", "dragon", 300, "첫 드래곤"),
+    ("voidgrubs", "voidgrubs", 480, "첫 공허유충"),
+    ("herald", "herald", 900, "전령"),
+    ("baron", "baron", 1200, "바론"),
+)
+_PRO_BRIEF_URL = "https://hth3thmujs.apps.bot-hosting.cloud/pro/ingame_brief"
+_PRO_BRIEF_SPELL_KEYS = (
+    ("SummonerFlash", "점멸"), ("SummonerDot", "점화"), ("SummonerTeleport", "순간이동"),
+    ("SummonerHeal", "회복"), ("SummonerBarrier", "보호막"), ("SummonerExhaust", "탈진"),
+    ("SummonerBoost", "정화"), ("SummonerSmite", "강타"), ("SummonerHaste", "유체화"),
+    ("SummonerMana", "총명함"), ("SummonerSnowball", "표창"),
+)
+_PRO_BRIEF_SPELL_DISPLAY = {"Flash": "점멸", "Ignite": "점화", "Teleport": "순간이동", "Heal": "회복",
+                            "Barrier": "보호막", "Exhaust": "탈진", "Cleanse": "정화", "Smite": "강타",
+                            "Ghost": "유체화", "Clarity": "총명함", "Mark": "표창", "Snowball": "표창"}
+_BRIEF_VOICE_STYLE_LOCAL = {
+    "ari": "아리 보이스: 밝고 장난기 있게, 친근하게 살짝 놀리는 듯한 말투(~잖아요, ~해요!).",
+    "hee": "Heeッ 보이스: 톡톡 튀고 장난스러운 말투.",
+    "gyeoul": "겨울 보이스: 시크하고 담백하게, 핵심만 툭 던지는 말투.",
+    "default": "기본(하윤) 보이스: 차분하고 다정한 코치 말투.",
+}
+_BRIEF_CTX = {}                    # 이번 판 브리핑 ctx(오브젝트 콜이 재사용)
+_OBJ_SAID = set()                  # "게임키|오브젝트" — 한 판에 오브젝트마다 딱 1번
+_OBJ_GUARD = threading.Lock()
+_OBJ_STATE = {"pending": False, "last_try": 0.0}
+
+
+def _brief_live_spells(lp):
+    """라이브 playerlist summonerSpells → 한글 스펠 이름 목록(점멸·점화… 최대 2개)."""
+    out = []
+    try:
+        sp = (lp or {}).get("summonerSpells") or {}
+        slots = []
+        if isinstance(sp, dict):
+            slots = [sp.get("summonerSpellOne") or {}, sp.get("summonerSpellTwo") or {}]
+        elif isinstance(sp, list):
+            slots = list(sp)
+        for sl in slots:
+            if isinstance(sl, dict):
+                raw = str(sl.get("rawDisplayName") or "")
+                disp = str(sl.get("displayName") or "")
+            else:
+                raw, disp = str(sl or ""), ""
+            ko = ""
+            for key, name in _PRO_BRIEF_SPELL_KEYS:
+                if key in raw:
+                    ko = name; break
+            if not ko and disp:
+                ko = _PRO_BRIEF_SPELL_DISPLAY.get(disp.split("_")[-1], "")
+            if ko and ko not in out: out.append(ko)
+    except Exception:
+        pass
+    return out[:2]
+
+
+def _brief_my_live(live, my_puuid="", my_name=""):
+    """내 라이브 항목 찾기 — puuid 우선, 없으면 activeplayer/내 롤닉."""
+    pu = str(my_puuid or "").strip().lower()
+    if pu:
+        for lp in live or []:
+            if str((lp or {}).get("puuid") or "").strip().lower() == pu:
+                return lp
+    keys = set()
+    cand = list(my_name) if isinstance(my_name, (list, tuple)) else [my_name]
+    for v in cand:
+        k = tnorm(v or "")
+        if k: keys.add(k)
+    if not keys:
+        try:
+            k = tnorm(str(_brief_live_json("activeplayername") or ""))
+            if k: keys.add(k)
+        except Exception:
+            pass
+    for lp in live or []:
+        for f in ("riotIdGameName", "summonerName", "riotId"):
+            k = tnorm((lp or {}).get(f) or "")
+            if k and k in keys: return lp
+    return None
+
+
+def _brief_pro_payload(ctx, event="start", objective=None):
+    """브리핑 ctx → 봇 /pro/ingame_brief 요청 본문(토큰 제외). 테스트 대상(순수에 가까움)."""
+    ctx = ctx or {}
+    my = str(ctx.get("my_side") or "")
+    enemy = {"blue": "red", "red": "blue"}.get(my, "")
+    champs = ctx.get("champs") or {}
+    live = list(ctx.get("live") or [])
+    me_lp = _brief_my_live(live, ctx.get("my_puuid") or "")
+    me_champ, me_pos, me_spells = "", "", []
+    if me_lp:
+        me_champ = _brief_champ_kor((me_lp or {}).get("championName") or "")
+        me_pos = _brief_pos_norm(_brief_live_pos(me_lp))
+        me_spells = _brief_live_spells(me_lp)
+    lane = {}
+    if me_lp and me_pos:
+        me_team = str((me_lp or {}).get("team") or "").upper()
+        for lp in live:
+            if lp is me_lp: continue
+            if str((lp or {}).get("team") or "").upper() == me_team: continue
+            if _brief_pos_norm(_brief_live_pos(lp)) == me_pos:
+                lc = _brief_champ_kor((lp or {}).get("championName") or "")
+                ln = str((lp or {}).get("riotIdGameName") or (lp or {}).get("summonerName") or "").split("#")[0].strip()
+                lane = {"name": ln, "champion": lc, "position": me_pos, "spells": _brief_live_spells(lp)}
+                break
+    twist = None
+    if enemy and live:
+        cidx = ctx.get("cidx") or {}
+        entries = list(ctx.get(enemy) or [])
+        for lp in live:
+            t = str((lp or {}).get("team") or "").upper()
+            side = "blue" if t == "ORDER" else ("red" if t == "CHAOS" else "")
+            if side != enemy: continue
+            hit = _brief_match_live(lp, entries)
+            if not hit: continue
+            actual = _brief_pos_norm(_brief_live_pos(lp))
+            main = _brief_pos_norm(_brief_main_pos(hit[0], cidx))
+            if actual and main and actual != main:
+                twist = {"name": _brief_base_name(hit[0]), "role": actual, "main": main}
+                break
+    streaks = []
+    for side_key, entries in (("blue", ctx.get("blue") or []), ("red", ctx.get("red") or [])):
+        who = "enemy" if side_key == enemy else "ally"
+        for p, s in (entries or []):
+            sv = _brief_sv(s)
+            if abs(sv) < 3: continue
+            nm = _brief_base_name(p)
+            if not nm: continue
+            streaks.append({"side": who, "name": nm, "n": abs(sv), "kind": "win" if sv > 0 else "lose"})
+    streaks.sort(key=lambda x: (0 if (x["side"] == "enemy" and x["kind"] == "win") else
+                                1 if (x["side"] == "ally" and x["kind"] == "lose") else 2, -x["n"]))
+    gaps, threats = [], []
+    try:
+        if my and (champs.get(my) or champs.get(enemy)):
+            rep = _comp_report(list(champs.get(my) or []), list(champs.get(enemy) or []))
+            gaps = [str(x)[:60] for x in (rep.get("gaps") or [])][:2]
+            threats = [str(x)[:60] for x in (rep.get("threats") or [])][:2]
+    except Exception:
+        pass
+    pack = "default"
+    try:
+        k = _voice_pack_key()
+        pack = "gyeoul" if k == "winter" else (k if k in ("ari", "hee") else "default")
+    except Exception:
+        pass
+    out = {
+        "event": "objective" if str(event).lower() == "objective" else "start",
+        "voice_pack": pack, "my_side": my, "blue_wr": ctx.get("blue_wr"),
+        "me": {"champion": me_champ, "position": me_pos, "spells": me_spells, "lane_enemy": lane},
+        "ally_champs": [str(x) for x in (champs.get(my) or [])][:5] if my else [],
+        "enemy_champs": [str(x) for x in (champs.get(enemy) or [])][:5] if enemy else [],
+        "enemy_twist": twist, "streaks": streaks[:4], "gaps": gaps, "threats": threats,
+        "game_time": ctx.get("game_time"),
+    }
+    if out["event"] == "objective":
+        out["objective"] = dict(objective or {})
+    return out
+
+
+def _brief_clean_ai(txt, cap=160):
+    """AI 응답 정리 — 마크다운·따옴표·줄바꿈 제거, 상한에서 문장 경계로 자른다."""
+    t = re.sub(r"```.*?```", " ", str(txt or ""), flags=re.S)
+    t = re.sub(r"[*_`#>]", "", t)
+    t = re.sub(r"[\"'“”‘’「」]", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"^(?:답변|코멘트|브리핑|전략)\s*[:：]\s*", "", t)
+    cap = max(20, int(cap or 160))
+    if len(t) > cap:
+        cut = t[:cap]
+        k = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        if k >= int(cap * 0.55): t = cut[:k + 1].strip()
+        elif cut.rstrip().endswith((".", "!", "?")): t = cut.rstrip()
+        else:
+            sp = cut.rfind(" ")
+            t = (cut[:sp] if sp >= int(cap * 0.6) else cut).strip().rstrip(",;·")
+    return t.strip()
+
+
+def _brief_host_prompt(payload):
+    """[호스트 로컬 Claude용] payload → (system, user). 봇 서버 프롬프트와 같은 규칙."""
+    p = payload or {}
+    ev = str(p.get("event") or "start")
+    style = _BRIEF_VOICE_STYLE_LOCAL.get(str(p.get("voice_pack") or "default"), _BRIEF_VOICE_STYLE_LOCAL["default"])
+    me = p.get("me") or {}
+    lane = me.get("lane_enemy") or {}
+    lines = []
+    if ev == "objective":
+        obj = p.get("objective") or {}
+        sec = obj.get("seconds")
+        lines.append(f"[이벤트] 오브젝트 콜 — 대상: {obj.get('label') or obj.get('type') or '오브젝트'}"
+                     + (f", 스폰까지 {int(sec)}초" if sec is not None else ""))
+        system = ("너는 리그 오브 레전드 내전 인게임 코치다. 곧 나올 오브젝트 직전 팀원에게 건네는 짧은 음성 콜을 만들어라.\n"
+                  "한국어 구어체 1문장, 90자 이내, 해요체. 지금 당장 할 행동(라인 정리→합류, 와드, 강타/스킬)만 구체적으로. "
+                  "이모지·마크다운·따옴표·설명 금지. 주어진 사실만.\n"
+                  f"- 말투 — {style}")
+    else:
+        lines.append("[이벤트] 게임 시작 브리핑")
+        system = ("너는 리그 오브 레전드 내전 인게임 코치다. 게임 시작 순간 팀원에게 건네는 음성 전략 브리핑을 만들어라.\n"
+                  "한국어 구어체 1~2문장, 공백 포함 160자 이내, 해요체, 쉼표 호흡. 가장 쓸모 있는 것 두 가지만: 내 챔프·맞라이너 챔프/스펠·"
+                  "상대 주라인 꼬임·조합 갭/위협·연승/연패. 주어진 사실만, 뻔한 말 금지. 이모지·마크다운·따옴표·목록·설명 금지.\n"
+                  f"- 말투 — {style}")
+    if me.get("champion") or me.get("position"):
+        lines.append(f"[내 챔프] {me.get('champion') or '미상'} · 포지션 {me.get('position') or '미상'} · 스펠 {'/'.join(me.get('spells') or []) or '미상'}")
+    if lane.get("champion") or lane.get("name"):
+        lines.append(f"[맞라이너] {lane.get('champion') or '미상'}"
+                     + (f" ({lane.get('position')})" if lane.get("position") else "")
+                     + f" · 스펠 {'/'.join(lane.get('spells') or []) or '미상'}"
+                     + (f" · 닉 {lane.get('name')}" if lane.get("name") else ""))
+    if p.get("ally_champs"): lines.append("[우리 팀 조합] " + ", ".join(p.get("ally_champs") or []))
+    if p.get("enemy_champs"): lines.append("[상대 팀 조합] " + ", ".join(p.get("enemy_champs") or []))
+    tw = p.get("enemy_twist") or {}
+    if tw and (tw.get("role") or tw.get("main")):
+        lines.append(f"[상대 라인 꼬임] 상대 {tw.get('role','')} {tw.get('name','')}님의 주라인 {tw.get('main','')} → 이번 판 {tw.get('role','')}")
+    if p.get("streaks"):
+        lines.append("[연승/연패] " + ", ".join(
+            f"{'상대' if s.get('side') == 'enemy' else '우리'} {s.get('name')} {s.get('n')}"
+            f"{'연승' if s.get('kind') == 'win' else '연패'}" for s in (p.get("streaks") or [])))
+    if p.get("gaps"): lines.append("[우리 조합 결핍] " + " / ".join(p.get("gaps") or []))
+    if p.get("threats"): lines.append("[상대 위협] " + " / ".join(p.get("threats") or []))
+    return system, "\n".join(lines)[:1200] or "내전 게임 시작"
+
+
+def _brief_host_ai(system, user, max_tokens=240, cap=160):
+    """[호스트 전용] claude_key.txt 가 있는 PC — 같은 내용을 로컬 Claude 로 만든다(구독 토큰 없이 개발/운영용)."""
     try: key = load_claude_key()
     except Exception: key = None
     if not key: return ""
@@ -12466,20 +12710,167 @@ def _brief_ai_comment(ctx):
     except Exception:
         return ""
     try:
-        cl = anthropic.Anthropic(api_key=key, timeout=3.0, max_retries=0)
-        r = cl.messages.create(
-            model=DRAFT_MODEL, max_tokens=100,
-            system=("너는 리그 오브 레전드 내전 코치다. 주어진 사실만 근거로 이번 판 플레이 방향을 "
-                    "한국어 한 문장(40자 이내)으로 말한다. 인게임 브리핑 음성으로 그대로 읽히니까, "
-                    "전화 통화로 팀원에게 귀띔하듯 부드러운 해요체로 쓰고, 쉼표를 넣어 천천히 말하기 좋게 한다. "
-                    "인사·설명·따옴표·목록 없이 문장만."),
-            messages=[{"role": "user", "content": _brief_prompt_facts(ctx)}])
+        cl = anthropic.Anthropic(api_key=key, timeout=4.0, max_retries=0)
+        r = cl.messages.create(model=DRAFT_MODEL, max_tokens=int(max_tokens),
+                               system=system, messages=[{"role": "user", "content": user}])
         t = "".join(str(getattr(b, "text", "") or "") for b in (getattr(r, "content", None) or [])).strip()
-        t = re.sub(r"^[\s\"'“”‘’\-•·]+|[\s\"'“”‘’]+$", "", t.split("\n")[0]).strip()
-        return t[:90]
+        return _brief_clean_ai(t, cap)
     except Exception as e:
-        print(f"[brief] AI 코멘트 생략({type(e).__name__}) — 규칙 기반 방향성으로 대체", flush=True)
+        print(f"[brief] 호스트 AI 코멘트 생략({type(e).__name__})", flush=True)
         return ""
+
+
+def _pro_ingame_brief_request(payload, who="", timeout=6.0):
+    """봇 서버 /pro/ingame_brief 호출 — 스해분PRO 구독 토큰이 없으면 아무것도 안 한다(조용히)."""
+    try: tok = _coach_token()
+    except Exception: tok = None
+    if not tok: return ""
+    try:
+        body = dict(payload or {}); body["token"] = tok; body["who"] = str(who or "")
+        r = requests.post(_PRO_BRIEF_URL, json=body, timeout=timeout)
+        if r.status_code != 200:
+            print(f"[brief] 스해분PRO 서버 응답 {r.status_code} — 이번 브리핑은 서버 코멘트 생략", flush=True)
+            return ""
+        j = r.json() if r.content else {}
+        return str((j or {}).get("text") or "").strip()
+    except Exception as e:
+        print(f"[brief] 스해분PRO 서버 호출 실패({type(e).__name__}) — 조용히 생략", flush=True)
+        return ""
+
+
+def _brief_has_ai_access():
+    """스해분PRO 구독 토큰 또는 호스트 Claude 키가 있는지 — 없으면 새 AI 브리핑·오브젝트 콜은 조용히 비활성."""
+    try:
+        if _coach_token(): return True
+    except Exception:
+        pass
+    try:
+        return bool(load_claude_key())
+    except Exception:
+        return False
+
+
+def _brief_pro_ai_comment(payload, who=""):
+    """스해분PRO 권한(구독 토큰)이 있으면 봇 서버, 호스트 키만 있으면 로컬 Claude. 둘 다 없으면 빈 문자열."""
+    try:
+        cap = INGAME_OBJ_CALL_MAX_CHARS if str((payload or {}).get("event") or "") == "objective" else INGAME_BRIEF_AI_MAX_CHARS
+        if _coach_token():
+            out = _brief_clean_ai(_pro_ingame_brief_request(payload, who=who), cap)
+            if out: return out
+        if load_claude_key():      # 호스트(개발/운영 PC) — 토큰이 없거나 서버가 안 될 때도 같은 내용을 로컬로
+            sy, usr = _brief_host_prompt(payload)
+            return _brief_host_ai(sy, usr, 240 if cap > 100 else 120, cap)
+        return ""
+    except Exception:
+        return ""
+
+
+def _brief_objective_call(ctx, objective, who=""):
+    """오브젝트 직전 짧은 콜 문장 — 권한 없으면 빈 문자열."""
+    try:
+        pl = _brief_pro_payload(ctx, event="objective", objective=objective)
+        return _brief_pro_ai_comment(pl, who=who)[:INGAME_OBJ_CALL_MAX_CHARS]
+    except Exception:
+        return ""
+
+
+def _brief_objective_due(gt, said=None):
+    """지금 시각(초) 기준 45초 안에 스폰하는 오브젝트 — 이미 콜한 키는 뺀다."""
+    out = []
+    try: g = float(gt)
+    except Exception:
+        return out
+    said = set(said or ())
+    for key, typ, spawn, label in INGAME_OBJ_TIMERS:
+        left = spawn - g
+        if 0 < left <= INGAME_OBJ_LEAD_SEC and key not in said:
+            out.append({"key": key, "type": typ, "label": label, "seconds": int(round(left)), "spawn": spawn})
+    return out
+
+
+def _brief_obj_claim(game_key, obj_key):
+    """한 판의 오브젝트 콜을 딱 한 번만 — game_key|obj_key 로 중복을 막는다."""
+    k = f"{game_key}|{obj_key}"
+    with _OBJ_GUARD:
+        if k in _OBJ_SAID: return False
+        _OBJ_SAID.add(k)
+        if len(_OBJ_SAID) > 300:
+            _OBJ_SAID.clear(); _OBJ_SAID.add(k)
+        return True
+
+
+def _ingame_objective_worker(game_key):
+    """인게임 중 게임 시각을 읽어, 첫 드래곤·공허유충·전령·바론 45초 전에 짧은 콜을 1회씩 읽는다."""
+    try:
+        if not _brief_has_ai_access(): return
+        gs = _brief_live_json("gamestats") or {}
+        try: gt = float(gs.get("gameTime"))
+        except Exception: gt = None
+        if gt is None: return
+        said = {k.split("|", 1)[1] for k in list(_OBJ_SAID) if k.startswith(str(game_key) + "|")}
+        due = _brief_objective_due(gt, said)
+        if not due: return
+        ctx = dict(_BRIEF_CTX) if _BRIEF_CTX else {}
+        ctx["game_time"] = gt
+        if not ctx.get("my_side") or not ctx.get("live"):
+            live = _brief_live_json("playerlist") or []
+            if isinstance(live, list) and live:
+                ctx["live"] = live
+                if not ctx.get("my_side"): ctx["my_side"] = _brief_my_side(live)
+                if not ctx.get("champs"):
+                    ch = {"blue": [], "red": []}
+                    for lp in live:
+                        sd = "blue" if str((lp or {}).get("team") or "").upper() == "ORDER" else "red"
+                        k = _brief_champ_kor((lp or {}).get("championName") or "")
+                        if k: ch[sd].append(k)
+                    ctx["champs"] = ch
+                if not ctx.get("blue") and not ctx.get("red"):
+                    try:
+                        with gui_lock:
+                            ctx["blue"] = list(gui_data.get("blue") or [])
+                            ctx["red"] = list(gui_data.get("red") or [])
+                    except Exception:
+                        pass
+        for ob in due:
+            if not _brief_obj_claim(game_key, ob["key"]): continue
+            payload_obj = {"type": ob["type"], "label": ob["label"], "seconds": ob["seconds"]}
+            try: line = _brief_objective_call(ctx, payload_obj, who=ctx.get("my_puuid") or "")
+            except Exception: line = ""
+            if not line: continue
+            print(f"[brief] 오브젝트 콜 · {ob['label']} {ob['seconds']}초 전 → {line}", flush=True)
+            _speak_neural_tts(line)
+    except Exception as e:
+        print(f"[brief] 오브젝트 콜 예외(무시): {type(e).__name__} {e}", flush=True)
+    finally:
+        try:
+            with _OBJ_GUARD: _OBJ_STATE["pending"] = False
+        except Exception: pass
+
+
+def _ingame_objective_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_puuid="", lock_champs=None):
+    """LCU 폴링 루프가 InProgress 에서 호출 — 스레드만 띄운다(절대 기다리지 않음).
+       권한(스해분PRO 토큰·호스트 키)이 없으면 스레드조차 띄우지 않고 'off'."""
+    try:
+        if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
+        if _voice_vol("brief_volume") <= 0: return "off"
+        if not _brief_has_ai_access(): return "off"
+        key = _brief_game_key(game_id, blue, red, game_seq)
+        if not key: return "none"
+        with _OBJ_GUARD:
+            if _OBJ_STATE["pending"]: return "busy"
+            now = time.time()
+            if now - float(_OBJ_STATE.get("last_try") or 0) < 4.0: return "throttled"
+            _OBJ_STATE["last_try"] = now
+            _OBJ_STATE["pending"] = True
+        threading.Thread(target=_ingame_objective_worker, args=(key,), daemon=True).start()
+        return "started"
+    except Exception as e:
+        try:
+            with _OBJ_GUARD: _OBJ_STATE["pending"] = False
+        except Exception: pass
+        print(f"[brief] 오브젝트 tick 예외(무시): {type(e).__name__} {e}", flush=True)
+        return "error"
+
 
 def _brief_mci_play(path, vol=None):
     """Windows 내장 MCI 로 mp3 직접 재생(ffmpeg 불필요). 재생이 끝날 때까지 이 스레드에서 기다린다.
@@ -12663,7 +13054,11 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
         try: cidx = _clan_index()
         except Exception: cidx = None
         ctx = {"my_side": my_side, "blue": gui_blue, "red": gui_red, "live": live,
-               "blue_wr": blue_wr, "champs": champs, "cidx": cidx, "ai_comment": ""}
+               "blue_wr": blue_wr, "champs": champs, "cidx": cidx, "ai_comment": "",
+               "my_puuid": my_puuid, "game_time": gt}
+        try:
+            _BRIEF_CTX.clear(); _BRIEF_CTX.update(ctx)      # 오브젝트 콜이 이 판 ctx 를 재사용
+        except Exception: pass
         try: ctx["ai_comment"] = _brief_ai_comment(ctx)
         except Exception: ctx["ai_comment"] = ""
         lines = _brief_trim(_build_ingame_briefing(ctx))
@@ -12758,7 +13153,7 @@ def lcu_core_backend_loop():
     global_cached_blue = []
     global_cached_red = []
     global_pos_map = {}
-    coach_lobby_map = [None]     # 로비 gameConfig.mapId 마지막 값 — 고스트밴픽왕 맵 판정의 보조 소스
+    coach_lobby_map = [None]     # 로비 gameConfig.mapId 마지막 값 — 스해분PRO 맵 판정의 보조 소스
 
     while True:
         try:
@@ -12971,7 +13366,7 @@ def lcu_core_backend_loop():
             queue_id = -1
             map_id = 11
             is_custom_game_flag = False
-            top_map_raw, gd_map_raw, gd_qmap_raw = None, None, None   # 고스트밴픽왕용 맵 원값(없으면 None) — map_id 의 기본값 11 과 구분
+            top_map_raw, gd_map_raw, gd_qmap_raw = None, None, None   # 스해분PRO용 맵 원값(없으면 None) — map_id 의 기본값 11 과 구분
             session_game_id = None            # 🎙 [2026-11-27] 브리핑 gameId(판당 1회 키)
             gf_json = {}                      # 🎙 [v83.83] 로딩창 브리핑 — 아래에서 읽은 gameflow 세션(확정 픽 소스)
 
@@ -13009,7 +13404,7 @@ def lcu_core_backend_loop():
                 if select_res.status_code == 200:
                     s_json = select_res.json() or {}
 
-                    # 🧠 [v81.74] 내 픽 차례면 고스트밴픽왕(키 없으면 즉시 return, 비동기라 폴링 지연 없음)
+                    # 🧠 [v81.74] 내 픽 차례면 스해분PRO(키 없으면 즉시 return, 비동기라 폴링 지연 없음)
                     # [v82.20 사장님 지시] 내전(커스텀·소환사의 협곡)에서만 작동 — 일반 매칭·칼바람(맵12)에선 비활성
                     # [2026-10-09 사장님 지시] 협곡(맵 11)이 아닌 모든 맵에서 비활성 — 판정은 coach_map_ok 한 곳
                     if _coach_map_gate(is_custom_game_flag, top_map_raw, gd_map_raw, gd_qmap_raw, coach_lobby_map[0]):
@@ -13142,7 +13537,7 @@ def lcu_core_backend_loop():
                         if 'queueId' in gc: queue_id = gc['queueId']
                         if gc.get('isCustom'): is_custom_game_flag = True
                         map_id = gc.get('mapId', map_id)
-                        coach_lobby_map[0] = gc.get('mapId')     # 고스트밴픽왕 맵 판정의 보조 소스(마지막 값 유지)
+                        coach_lobby_map[0] = gc.get('mapId')     # 스해분PRO 맵 판정의 보조 소스(마지막 값 유지)
                         
                         dict_text = str(gc).upper()
                         # 🧭 [2026-08-01 사장님 제보] 칼바람 매치게임 방에 있다가 커스텀 방으로 옮겨도
@@ -13326,6 +13721,9 @@ def lcu_core_backend_loop():
                     except Exception: pass
                     _ingame_briefing_tick(session_game_id, temp_blue, temp_red, game_seq,
                                           phase=current_phase, my_puuid=global_my_puuid, lock_champs=_brief_lock)
+                    if current_phase == "InProgress":
+                        _ingame_objective_tick(session_game_id, temp_blue, temp_red, game_seq,
+                                               phase=current_phase, my_puuid=global_my_puuid, lock_champs=_brief_lock)
                 except Exception: pass
             target_sheet_name = "KIWI_KIWI" if is_aram_session else "CLASSIC_NORMAL"
             # 🧭 [2026-07-30] 롤 클래식 같은 새 모드를 협곡과 구분하려면 그 모드의 식별값을 알아야 한다.
@@ -16988,7 +17386,7 @@ def create_graphic_ui():
                 frm = slot[12]
                 cell = cos.get("cell") or {}
                 nm_lbl = slot[0]
-                # 👻 [v82.34] 고스트밴픽왕 구독자 엠블렘 — 서버(봇)가 구독 검증해 내려준 값만 신뢰(로컬 위조 불가)
+                # 👻 [v82.34] 스해분PRO 구독자 엠블렘 — 서버(봇)가 구독 검증해 내려준 값만 신뢰(로컬 위조 불가)
                 _gh = " 👻" if cos.get("ghost") else ""
                 if getattr(frm, "_t1_on", False):   # [v82.3] T1 꾸미기 활성 칸은 프레임/이름 리셋 금지(매 프레임 덮어쓰기 충돌 → 프리징)
                     deco = cos.get("deco") or {}
@@ -17171,7 +17569,7 @@ def create_graphic_ui():
             _set_ro_text(neg_box, local_neg_syn)
             _set_ro_text(nemesis_box, local_nem_syn)
             
-            # 🧠 [v81.74] 고스트밴픽왕 오버레이 — 추천이 생기면 항상-위 작은 창으로 띄움(롤 클라 위에 보이게)
+            # 🧠 [v81.74] 스해분PRO 오버레이 — 추천이 생기면 항상-위 작은 창으로 띄움(롤 클라 위에 보이게)
             try: _draft_overlay_sync(root)
             except Exception: pass
             # 🛡️ [2026-11-27] 내 챔피언 lol.ps 빌드 카드 — 픽이 바뀌면(스왑 포함) 새 카드로 갈아탄다
@@ -18016,8 +18414,8 @@ class ClanSettingsWindow(tk.Toplevel):
         # 🎲 [2026-10-19 사장님 지시] 로비 안내에 간단한 클랜 정보(지난주 소식·기록·팁·방 맞춤) 한 줄 랜덤 — 끄기(기본 켬)
         self._card(g, "안내 뒤에 클랜 정보 한 줄", "지난주 소식·기록·팁 중 하나를 랜덤으로 붙입니다.", self.var_lf)
 
-        # 🧠 [v82.33] 고스트밴픽왕 구독 토큰 — 호스트(키 보유)는 비워도 됨. 구독자는 디스코드 /구독 토큰 붙여넣기.
-        _c, _r, _b = self._card(g, "🧠 고스트밴픽왕 구독 토큰", "디스코드 /구독 토큰을 넣으면 내 밴·픽 차례에 AI 추천이 뜹니다.", span=2)
+        # 🧠 [v82.33] 스해분PRO 구독 토큰 — 호스트(키 보유)는 비워도 됨. 구독자는 디스코드 /구독 토큰 붙여넣기.
+        _c, _r, _b = self._card(g, "🧠 스해분PRO 구독 토큰", "디스코드 /구독 토큰을 넣으면 내 밴·픽 차례에 AI 추천이 뜹니다.", span=2)
         self.var_coach = tk.StringVar(value=APP_CONFIG.get("coach_token", ""))
         tk.Entry(_r, textvariable=self.var_coach, font=UF(10, family="Consolas"), width=44,
                  bg=theme.BG_RAISED, fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat").pack(side="right", pady=(theme.SP_1, 0), ipady=3)
@@ -18188,9 +18586,9 @@ class GuideWindow(tk.Toplevel):
         ("🎙 인게임 AI 브리핑", "내전이 시작되면 판마다 한 번, 예상 승률·최근 연승/연패·상대 라인 꼬임·우리 조합 플레이 방향을 "
                             "10~15초 음성으로 읽어 줍니다. 설정에서 끌 수 있고, 인터넷이 없으면 조용히 넘어갑니다."),
         ("⚙ 설정 (팀초대 위 톱니바퀴)", "부팅 시 자동 실행(숨김) · 롤 켜질 때 자동 팝업 · 트레이 최소화 · 시너지 3칸 표시 · "
-                  "lol.ps 템트리 카드 표시 · 인게임 AI 브리핑 · 창 크기 · 고스트밴픽왕 구독 토큰. 바꾼 뒤 반드시 [설정 및 저장]을 눌러야 적용됩니다."),
+                  "lol.ps 템트리 카드 표시 · 인게임 AI 브리핑 · 창 크기 · 스해분PRO 구독 토큰. 바꾼 뒤 반드시 [설정 및 저장]을 눌러야 적용됩니다."),
         ("알아두면 좋은 것", None),
-        ("🧠 고스트밴픽왕", "밴·픽 차례에 AI 추천을 받는 구독 기능입니다. 구독 안 해도 나머지는 전부 무료입니다."),
+        ("🧠 스해분PRO", "밴·픽 차례에 AI 추천을 받는 구독 기능입니다. 구독 안 해도 나머지는 전부 무료입니다."),
         ("🩹 누락된 판", "아무도 분석기를 안 켠 판은 기록이 비어 있습니다. 디스코드 누락경기 채널에 "
                        "deeplol 주소를 올리면 봇이 채워 넣고 판당 포인트도 지급합니다."),
         ("🔐 계정 정보", "아이디·비밀번호는 묻지도, 알 수도 없습니다. 롤 클라이언트가 자기 PC 안에 열어 둔 "
@@ -18317,20 +18715,20 @@ if __name__ == "__main__":
     threading.Thread(target=backfill_result_engine, daemon=True).start()      # 🛠️ '결과 대기' 백필(호스트·Match-V5, 15분) [v81.62]
     threading.Thread(target=peak_missing_engine, daemon=True).start()         # 📋 PEAK_SEASONS 누락 알림(호스트·6h) [2026-07-16]
 
-    # 🧠 [v81.75] 고스트밴픽왕 키 인식 여부를 켤 때 1회 알림 — '키 넣었는데 왜 안 뜨지?'를 바로 진단(키 없으면 조용, 타 클랜원 무해)
+    # 🧠 [v81.75] 스해분PRO 키 인식 여부를 켤 때 1회 알림 — '키 넣었는데 왜 안 뜨지?'를 바로 진단(키 없으면 조용, 타 클랜원 무해)
     def _draft_key_probe():
         time.sleep(6)
         try:
             if load_claude_key():
                 with gui_lock:
-                    gui_data["draft_advice"] = "✅ 고스트밴픽왕 준비 완료\nAPI 키를 인식했어요. 내 픽 차례에 추천이 뜹니다."
+                    gui_data["draft_advice"] = "✅ 스해분PRO 준비 완료\nAPI 키를 인식했어요. 내 픽 차례에 추천이 뜹니다."
                     gui_data["draft_advice_ts"] = time.time()
-                print("[draft] 키 인식됨 — 고스트밴픽왕 활성", flush=True)
+                print("[draft] 키 인식됨 — 스해분PRO 활성", flush=True)
             elif _coach_token():   # [v82.33] 구독자 — 토큰 인식
                 with gui_lock:
-                    gui_data["draft_advice"] = "✅ 고스트밴픽왕 구독 활성\n구독 토큰을 인식했어요. 내 밴/픽 차례에 추천이 뜹니다."
+                    gui_data["draft_advice"] = "✅ 스해분PRO 구독 활성\n구독 토큰을 인식했어요. 내 밴/픽 차례에 추천이 뜹니다."
                     gui_data["draft_advice_ts"] = time.time()
-                print("[draft] 구독 토큰 인식됨 — 고스트밴픽왕 활성", flush=True)
+                print("[draft] 구독 토큰 인식됨 — 스해분PRO 활성", flush=True)
         except Exception: pass
     threading.Thread(target=_draft_key_probe, daemon=True).start()
     threading.Thread(target=lcu_core_backend_loop, daemon=True).start()

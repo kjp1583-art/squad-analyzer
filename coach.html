@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>고스트밴픽왕 — SQUAD.GG</title>
-<meta name="description" content="내 밴·픽 차례에 Claude AI가 상대 저격밴·라인 상성·조합·클랜 견제압력까지 읽고 실시간으로 추천해주는 스쿼드 내전 전용 고스트밴픽왕."/>
+<title>스해분PRO — SQUAD.GG</title>
+<meta name="description" content="내 밴·픽 차례에 Claude AI가 상대 저격밴·라인 상성·조합·클랜 견제압력까지 읽어 실시간 추천하고, 게임이 시작되면 맞라이너·스펠·조합을 짚는 인게임 AI 브리핑과 오브젝트 콜까지 해주는 스쿼드 내전 전용 스해분PRO."/>
 <style>
   :root{
     --bg:#11131a; --bg2:#171a23; --card:#1b1f2b; --card2:#212636;
@@ -155,10 +155,12 @@
 <div class="wrap">
 
   <section class="hero">
-    <div class="badge">🧠 스쿼드 내전 전용 AI 구독 서비스</div>
-    <h1><span class="ai">고스트밴픽왕</span><br>내 밴·픽 차례에 이길 수를 골라줍니다</h1>
-    <p>롤 밴픽 창이 뜨면, Claude AI가 상대 저격밴·라인 상성·조합·<b>우리 클랜의 실전 데이터</b>까지 읽고
-       내 차례에 딱 맞는 추천을 실시간으로 띄워줍니다.</p>
+    <div class="badge">🧠 밴·픽 AI 추천 + 인게임 AI 브리핑</div>
+    <h1><span class="ai">스해분PRO</span><br>밴·픽부터 인게임 한타까지, 이길 수를 골라줍니다</h1>
+    <p>롤 밴픽 창이 뜨면 Claude AI가 상대 저격밴·라인 상성·조합·<b>우리 클랜의 실전 데이터</b>까지 읽고
+       내 차례에 딱 맞는 추천을 실시간으로 띄워줍니다.<br>
+       게임이 시작되면 <b>맞라이너·스펠·조합을 짚는 인게임 AI 브리핑</b>과 <b>오브젝트 직전 콜</b>이
+       음성으로 이어집니다.</p>
   </section>
 
   <div class="grid">
@@ -202,15 +204,43 @@
       <p>내 밴/픽 차례가 오면 추천 창이 <b>롤 클라이언트 오른쪽에 자동으로 붙습니다</b>(클라를 옮기면 따라옵니다).
          토큰 한 번 붙여넣으면 끝, 이후엔 신경 쓸 게 없습니다.</p>
     </div>
+    <div class="feat hot">
+      <div class="ic">🎙</div>
+      <h3>인게임 AI 브리핑<span class="tag">신규</span></h3>
+      <p>게임이 시작되면 <b>내 챔프·포지션·맞라이너와 스펠</b>, 양 팀 조합, 상대 주라인 꼬임, 연승·연패까지 읽고
+         이 판에서 뭘 해야 하는지 <b>음성으로 1~2문장</b> 짚어 줍니다. 화면에 이미 보이는 승률 숫자 대신
+         “상대 미드 제드가 점화라 2렙 킬각 조심하세요”처럼 바로 쓸 수 있는 말을 합니다.</p>
+    </div>
+    <div class="feat hot">
+      <div class="ic">⏱️</div>
+      <h3>판 흐름 오브젝트 콜<span class="tag">신규</span></h3>
+      <p><b>첫 드래곤·공허유충·전령·바론</b>이 나오기 45초 전, “미드 먼저 밀고 합류하세요”처럼
+         지금 할 행동을 짧게 한 마디로 알려줍니다. <b>오브젝트마다 한 판에 딱 1번</b>만 읽어서 반복되지 않습니다.</p>
+    </div>
+    <div class="feat">
+      <div class="ic">🗣️</div>
+      <h3>보이스 팩 말투</h3>
+      <p>분석기에서 고른 <b>기본(하윤)·아리·Heeッ·겨울</b> 보이스 팩 종류에 맞춰 코멘트 말투가 바뀝니다.
+         같은 상황도 아리는 발랄하게, 겨울은 담백하게 — 목소리와 말투가 한 세트로 어울립니다.</p>
+    </div>
   </div>
 
   <div class="warn">
     <div class="warn-ic">⚠️</div>
     <div>
       <b>소환사의 협곡 내전(커스텀 게임) 전용 서비스입니다.</b><br>
-      솔로랭크·자유랭크·일반게임, 그리고 칼바람 등 협곡이 아닌 맵의 내전 방에서는 <b>작동하지 않습니다.</b> 고스트밴픽왕은 우리 클랜 내전 전적(챔프폭·맞대결·견제압력)을
+      솔로랭크·자유랭크·일반게임, 그리고 칼바람 등 협곡이 아닌 맵의 내전 방에서는 <b>작동하지 않습니다.</b> 스해분PRO는 우리 클랜 내전 전적(챔프폭·맞대결·견제압력)을
       근거로 판단하기 때문에, 클랜원이 아닌 사람들과 하는 게임에서는 쓸 수 있는 데이터 자체가 없습니다.
       구독 전에 이 점을 꼭 확인해 주세요.
+    </div>
+  </div>
+
+  <div class="warn" style="border-color:rgba(122,162,255,.35);background:rgba(122,162,255,.07)">
+    <div class="warn-ic" style="color:#7fa0d8">🔐</div>
+    <div>
+      <b>인게임 AI 브리핑과 오브젝트 콜은 스해분PRO 구독 권한이 있는 사람에게만 열립니다.</b><br>
+      분석기 설정에 <b>스해분PRO 구독 토큰</b>을 넣으면 게임 시작 전략 코멘트와 오브젝트 콜이 자동으로 켜집니다.
+      토큰이 없거나 만료되면 새 AI 브리핑·오브젝트 콜은 <b>조용히 꺼지고</b>, 전적검색·밴픽 추천·기본 브리핑은 그대로 동작합니다.
     </div>
   </div>
 
@@ -222,7 +252,7 @@
 
     <figure class="shot">
       <div class="ovl">
-        <div class="ovl-hd"><span class="ovl-badge">밴</span><span class="ovl-name">고스트밴픽왕</span>
+        <div class="ovl-hd"><span class="ovl-badge">밴</span><span class="ovl-name">스해분PRO</span>
           <span class="ovl-sub">1페이즈 밴 추천</span><span class="ovl-x">✕</span></div>
         <div class="ovl-rule"></div>
         <div class="ovl-bd">
@@ -243,7 +273,7 @@
 
     <figure class="shot">
       <div class="ovl pick">
-        <div class="ovl-hd"><span class="ovl-badge">픽</span><span class="ovl-name">고스트밴픽왕</span>
+        <div class="ovl-hd"><span class="ovl-badge">픽</span><span class="ovl-name">스해분PRO</span>
           <span class="ovl-sub">AI 픽 추천</span><span class="ovl-x">✕</span></div>
         <div class="ovl-rule"></div>
         <div class="ovl-bd">
@@ -264,7 +294,7 @@
 
     <figure class="shot">
       <div class="ovl">
-        <div class="ovl-hd"><span class="ovl-badge">밴</span><span class="ovl-name">고스트밴픽왕</span>
+        <div class="ovl-hd"><span class="ovl-badge">밴</span><span class="ovl-name">스해분PRO</span>
           <span class="ovl-sub">2페이즈 밴 추천</span><span class="ovl-x">✕</span></div>
         <div class="ovl-rule"></div>
         <div class="ovl-bd">
@@ -295,6 +325,33 @@
     </div>
   </div>
 
+  <h2 class="sec-title">게임이 시작되면, 이렇게 말해줍니다</h2>
+  <p class="sec-sub">밴픽이 끝나고 게임이 시작되면 내 챔프·맞라이너·스펠·조합을 읽은 맞춤 브리핑이 먼저 나오고,<br>
+     판이 흐르는 동안 핵심 오브젝트 직전에 짧은 콜이 이어집니다.</p>
+  <div class="grid">
+    <div class="feat hot">
+      <div class="ic">🎮</div>
+      <h3>① 게임 시작 브리핑</h3>
+      <p style="color:var(--txt);line-height:1.7">“상대 미드 제드가 점화라 2렙 킬각 조심하고, 3렙 전엔 사리세요.
+         상대 원딜님은 주라인이 탑이라 라인이 꼬였어요.”</p>
+      <p style="margin-top:10px">맞라이너 챔프·스펠, 상대 주라인 꼬임, 양 팀 조합의 빈 곳과 위협, 연승·연패 중
+         이 판에 꼭 필요한 두 가지를 콕 집어 <b>1~2문장(160자 내외)</b>으로 읽습니다.</p>
+    </div>
+    <div class="feat hot">
+      <div class="ic">🐉</div>
+      <h3>② 오브젝트 콜</h3>
+      <p style="color:var(--txt);line-height:1.7">“드래곤 32초 뒤예요, 미드 라인 밀고 먼저 와드 박고 합류하세요.”</p>
+      <p style="margin-top:10px">첫 드래곤(5:00)·공허유충(8:00)·전령(15:00)·바론(20:00)이 나오기 <b>45초 전</b>에
+         라인 정리·와드·합류 중 지금 할 행동을 짧게 한 마디. <b>한 판에 오브젝트마다 1번</b>만 읽습니다.</p>
+    </div>
+    <div class="feat">
+      <div class="ic">🛡️</div>
+      <h3>③ 안 될 땐 조용히</h3>
+      <p>AI 호출이 실패해도 뻔한 고정 멘트 대신 <b>맞라이너·스펠·조합의 핵심을 짚는 스마트 폴백</b>이 나갑니다.
+         구독 토큰이 없으면 서버 AI 브리핑과 오브젝트 콜은 아예 동작하지 않고 조용히 꺼집니다.</p>
+    </div>
+  </div>
+
   <h2 class="sec-title">구독하는 법</h2>
   <p class="sec-sub">입금 → 승인 → 토큰 붙여넣기. 3분이면 끝납니다.</p>
   <div class="steps">
@@ -311,8 +368,8 @@
     <div class="step">
       <div class="n">3</div>
       <h3>토큰 붙여넣기</h3>
-      <p>승인되면 봇이 <b>구독 토큰</b>을 DM으로 보내줍니다. 분석기 <code>설정 → 고스트밴픽왕 구독 토큰</code>에
-         붙여넣고 저장하면 끝!</p>
+      <p>승인되면 봇이 <b>구독 토큰</b>을 DM으로 보내줍니다. 분석기 <code>설정 → 스해분PRO 구독 토큰</code>에
+         붙여넣고 저장하면 끝! 밴픽 추천과 함께 <b>인게임 AI 브리핑·오브젝트 콜</b>도 자동으로 켜집니다.</p>
     </div>
   </div>
 
@@ -333,6 +390,8 @@
     <ul>
       <li><b>AI 추천은 한 번 뜰 때마다 실제로 돈이 나갑니다.</b> 밴·픽 차례마다 호출하니
           <b>내전 한 판에 약 60원</b> 정도입니다. 월 5,000원이면 <b>약 80판 분량</b>이에요.</li>
+      <li><b>인게임 AI 브리핑·오브젝트 콜도 같은 구독에 포함입니다.</b> 게임 시작 때 1번, 판 중에는 핵심 오브젝트 직전 몇 번만
+          호출하니 밴픽 추천과 함께 적은 비용으로 돌아갑니다.</li>
       <li><b>많이 뛰면 오히려 손해입니다.</b> 실제 기록을 보면 지난달 가장 많이 뛴 사람은 <b>141판</b>
           — 원가로 8,000원이 넘습니다. 반대로 보통은 월 16판쯤 뛰고요.
           많이 하는 사람이 덜 하는 사람 몫까지 쓰는 구조라, 그 차이는 서로 메꿔집니다.</li>
@@ -405,7 +464,7 @@
       <summary>어떻게 사용하나요?</summary>
       <p><b>한 번만 세팅하면 그 뒤론 할 게 없습니다.</b><br>
          ① 스쿼드해체분석기를 실행해 둡니다(평소처럼 켜두시면 됩니다).<br>
-         ② 분석기 <b>설정</b> → <b>🧠 고스트밴픽왕 구독 토큰</b> 칸에 디스코드 <code>/구독</code> 으로 받은 토큰을 붙여넣고 <b>저장</b>.<br>
+         ② 분석기 <b>설정</b> → <b>🧠 스해분PRO 구독 토큰</b> 칸에 디스코드 <code>/구독</code> 으로 받은 토큰을 붙여넣고 <b>저장</b>.<br>
          ③ 끝입니다. 내전 밴픽 창이 열리고 <b>내 밴/픽 차례가 되면</b> 추천 창이 롤 위에 자동으로 뜹니다.<br><br>
          내 차례가 아닐 땐 아무것도 뜨지 않고, 추천 창은 잠시 후 저절로 사라집니다.
          토큰은 한 번 넣으면 계속 유지되니 매번 입력할 필요 없습니다.</p>
@@ -416,8 +475,20 @@
          일반 롤 지식이 아니라 “이 클랜에서만 참인 사실”을 근거로 추천합니다.</p>
     </details>
     <details>
+      <summary>인게임 AI 브리핑·오브젝트 콜도 구독에 포함되나요?</summary>
+      <p><b>네. 스해분PRO 구독 토큰이 있으면 같은 구독에 포함됩니다.</b> 게임이 시작될 때 내 챔프·포지션·맞라이너·스펠·
+         양 팀 조합·상대 주라인 꼬임·연승/연패를 읽은 <b>맞춤 전략 코멘트</b>가 나오고, 첫 드래곤·공허유충·전령·바론 직전에는
+         <b>짧은 오브젝트 콜</b>이 이어집니다. 토큰이 없거나 만료되면 이 두 기능은 조용히 꺼지고 기존 기능만 동작합니다.</p>
+    </details>
+    <details>
+      <summary>인게임 브리핑은 어떤 목소리로 읽어주나요?</summary>
+      <p>분석기에서 고른 보이스 팩(<b>기본(하윤)·아리·Heeッ·겨울</b>) 종류에 맞춰 코멘트 말투가 달라집니다.
+         고정 브리핑 멘트는 고른 보이스 팩의 음성으로 읽고, 판마다 달라지는 AI 코멘트·오브젝트 콜은 내용을 그 말투에 맞춰
+         생성해 읽어 줍니다.</p>
+    </details>
+    <details>
       <summary>솔랭·일반게임에서도 쓸 수 있나요?</summary>
-      <p><b>아니요. 소환사의 협곡 내전(커스텀 게임)에서만 작동합니다.</b> 칼바람 같은 다른 맵의 내전 방에서도 뜨지 않습니다. 고스트밴픽왕은 클랜 내전 전적을 근거로 판단하는데,
+      <p><b>아니요. 소환사의 협곡 내전(커스텀 게임)에서만 작동합니다.</b> 칼바람 같은 다른 맵의 내전 방에서도 뜨지 않습니다. 스해분PRO는 클랜 내전 전적을 근거로 판단하는데,
          솔랭·일반게임 상대는 클랜원이 아니라 참고할 데이터가 없습니다. 랭크 게임 보조용으로 생각하고
          구독하시면 안 됩니다.</p>
     </details>
@@ -442,8 +513,8 @@
   </div>
 
   <footer>
-    SQUAD.GG · 스쿼드 내전 전적검색 &amp; 고스트밴픽왕<br>
-    <span style="opacity:.75">고스트밴픽왕는 클랜원 개인이 운영하는 비공식 서비스이며, 스쿼드 클랜 공식 입장과 무관합니다.</span>
+    SQUAD.GG · 스쿼드 내전 전적검색 &amp; 스해분PRO<br>
+    <span style="opacity:.75">스해분PRO는 클랜원 개인이 운영하는 비공식 서비스이며, 스쿼드 클랜 공식 입장과 무관합니다.</span>
   </footer>
 
 </div>

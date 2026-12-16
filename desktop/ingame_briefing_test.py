@@ -487,8 +487,9 @@ class BriefingTest(unittest.TestCase):
         m = re.search(r"^INGAME_BRIEF_MAX_CHARS = (\d+)", SRC_TEXT, re.M)
         self.assertIsNotNone(m)
         cap = int(m.group(1))
-        self.assertGreaterEqual(cap, 95)     # 느려진 만큼 길이도 조여야 한다
-        self.assertLessEqual(cap, 105)
+        self.assertGreaterEqual(cap, 150)    # [v84.28] AI 코멘트(160자 내외)를 담도록 개편
+        self.assertLessEqual(cap, 170)
+        self.assertIn("INGAME_BRIEF_AI_MAX_CHARS = 160", SRC_TEXT)
 
     def test_briefing_reads_in_phone_haeyo_style(self):
         # 안내문체(~입니다/~합니다/~합니다체)는 하나도 남지 않아야 한다 — 전화로 귀띔하듯 해요체만
@@ -522,8 +523,10 @@ class BriefingTest(unittest.TestCase):
                          "예상 승률은 블루 52퍼센트, 레드 48퍼센트예요.")
 
     def test_ai_comment_prompt_asks_for_phone_tone(self):
-        self.assertIn("전화 통화로 팀원에게 귀띔하듯", SRC_TEXT)
-        self.assertIn("쉼표를 넣어 천천히 말하기 좋게", SRC_TEXT)
+        self.assertIn("한국어 구어체 1~2문장", SRC_TEXT)
+        self.assertIn("공백 포함 160자 이내", SRC_TEXT)
+        self.assertIn("뻔한 말 금지", SRC_TEXT)
+        self.assertIn("해요체", SRC_TEXT)
 
     # ── 소스 연결 확인 ─────────────────────────────────────────────
     def test_trigger_wired_in_polling_loop(self):

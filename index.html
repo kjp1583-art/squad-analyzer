@@ -130,7 +130,7 @@ window.SGG_DC_BOOT=(function(){
   .tab.don.on,.tab.don:hover{color:#ffc3d6;background:#26141c;border-color:#6b3049}
   .coachlink{display:inline-flex;align-items:center;gap:6px;color:var(--gold);border:1px solid #4a3c1a;background:#1e1809;border-radius:10px;padding:10px 14px;font-weight:700;white-space:nowrap;margin:0}
   .coachlink:hover{filter:brightness(1.15)}
-  @media(max-width:680px){.dl span.t{display:none}}   /* 고스트밴픽왕은 아이콘 제거(2026-08-06) — 글자 유지 */
+  @media(max-width:680px){.dl span.t{display:none}}   /* 스해분PRO는 아이콘 제거(2026-08-06) — 글자 유지 */
   /* 카테고리(협곡/칼바람) 전환바 */
   .catbar{display:flex;gap:8px;margin:16px 0 0;flex-wrap:wrap}
   .catbar .cat{display:inline-flex;align-items:center;gap:6px;padding:9px 20px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--sub);font-weight:700;font-size:15px;cursor:pointer}
@@ -3365,7 +3365,7 @@ window.SGG_DC_BOOT=(function(){
     </div>
     <div class="hdpills" id="hdpills">
     <a class="coachlink" href="#games" onclick="go('games');return false" title="스쿼드 미니게임 — 흐접새우 서바이벌 · 스콰드 생존게임을 한곳에서 골라서 플레이" style="color:#ff9a8a;border-color:#4a2420;background:#1e0f0d"><span class="t">🎮 미니게임</span></a>
-    <a class="coachlink" href="coach.html" title="고스트밴픽왕 — 내 밴·픽 차례에 AI가 추천해주는 구독 서비스"><span class="t">고스트밴픽왕</span></a>
+    <a class="coachlink" href="coach.html" title="스해분PRO — 밴·픽 AI 추천부터 인게임 AI 브리핑·오브젝트 콜까지"><span class="t">스해분PRO</span></a>
     <a class="dl" href="https://kjp1583-art.github.io/squad-analyzer/analyzer.html" title="스쿼드해체분석기 — 기능 소개와 다운로드">🖥 <span class="t">스쿼드해체분석기</span> <span class="dlver" id="dlver"></span></a>
     </div>
   </div>
@@ -5116,7 +5116,7 @@ function pickCardHtml(name){
       ${D.rest.length?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:var(--fs-sm);font-weight:800">⏸ 잠깐 쉬어가기 (${D.rest.length})</summary><div style="margin-top:6px">${D.rest.map(cell).join('')}</div><div class="muted" style="font-size:var(--fs-xs)">요즘 이 라인에선 덜 풀렸어요 — 잠깐 쉬고 위 챔프부터 해 봐요</div></details>`:''}`;
   }
   return `<div class="card" style="margin-top:14px">${head}<div style="margin:4px 0 8px">${chips}</div>${body}
-    <div class="muted" style="font-size:11px;margin-top:10px;opacity:.8">판수가 적은 칸은 참고용이에요 · 연습할 방향은 여기서, 밴픽하는 순간의 추천은 👻 고스트밴픽왕</div></div>`;
+    <div class="muted" style="font-size:11px;margin-top:10px;opacity:.8">판수가 적은 칸은 참고용이에요 · 연습할 방향은 여기서, 밴픽 추천과 인게임 AI 브리핑은 👻 스해분PRO</div></div>`;
 }
 
 /* 🏷 [2026-08-11 사장님 지시] 지표 구간 표현 — "숫자만 있으면 감이 안 온다".
@@ -5788,7 +5788,7 @@ function mitoStatOf(name){   // 🔁 닉변·부계 추적 + [2026-07-28] 옛닉
   return hit ? {name:hit.name, wins, parts} : null;
 }
 
-// 👻 고스트밴픽왕 구독자(GHOST 탭 — 봇이 승인/해지·주기마다 갱신) → 전적페이지 이름 옆 표시
+// 👻 스해분PRO 구독자(GHOST 탭 — 봇이 승인/해지·주기마다 갱신) → 전적페이지 이름 옆 표시
 let GHOSTS=new Map();
 function loadGhosts(){
   return new Promise((resolve)=>{
@@ -12536,7 +12536,7 @@ function playerCardHtml(name){
             <span class="muted">MVP ${mvpN} · 역적 ${badN}</span>
           </div>
           ${form?`<div class="tbm-most">${form}</div>`:''}
-          ${(()=>{ // 🏅 커리어 — 대회 우승·미토·칭호·멸망전·점수전·고스트밴픽왕
+          ${(()=>{ // 🏅 커리어 — 대회 우승·미토·칭호·멸망전·점수전·스해분PRO
             let c='';
             try{
               const cs=(typeof careersOfPlayer==='function')?careersOfPlayer(a.name):[];
@@ -12549,7 +12549,7 @@ function playerCardHtml(name){
               if(mi&&(mi.wins>0||mi.parts>0))
                 c+=`<span class="tbm-car" title="주말 미니토너먼트 기록">🏟️ 미토 우승 ${mi.wins}회${mi.parts?` / 참가 ${mi.parts}회`:''}</span>`;
               if(typeof isGhost==='function'&&isGhost(a.name))
-                c+=`<span class="tbm-car" title="고스트밴픽왕 구독자">👻 고스트밴픽왕</span>`;
+                c+=`<span class="tbm-car" title="스해분PRO 구독자">👻 스해분PRO</span>`;
             }catch(e){}
             return c?`<div class="tbm-cars">${c}</div>`:'';
           })()}
@@ -15167,7 +15167,7 @@ function coachSectionHtml(){
       `<span class="rpchip" style="border-color:${col}">${champImg(c)}${esc(c)} <span style="opacity:.65;font-weight:600">${n}회</span></span>`).join("")+`</div>`:'';
   const ppl=[...per.entries()].filter(([,e])=>e.n>=CA_MIN_N).sort((a,b)=>b[1].h/b[1].n-a[1].h/a[1].n);
   return `<div class="card" style="margin-bottom:14px">
-    <h2>🔨 밴픽 추천 성적 <span class="muted" style="font-size:13px;font-weight:400">👻 고스트밴픽왕이 실제로 맞았나${st.from?` · ${esc(st.from)} ~ ${esc(st.to)}`:''}</span></h2>
+    <h2>🔨 밴픽 추천 성적 <span class="muted" style="font-size:13px;font-weight:400">👻 스해분PRO가 실제로 맞았나${st.from?` · ${esc(st.from)} ~ ${esc(st.to)}`:''}</span></h2>
     <div class="muted" style="font-size:var(--fs-sm);margin-bottom:9px">밴 추천 <b>${st.ban}건</b> 중 경기와 이어붙인 것 <b>${st.matched}건</b> · 픽 추천 <b>${st.pick}건</b>
       <span style="opacity:.7">(추천 시각 뒤 ${CA_WINDOW_H}시간 안에 시작된 그 사람의 판을 같은 판으로 봅니다)</span></div>
     <div class="cmpgrid">${cells.join("")}</div>
@@ -16794,14 +16794,14 @@ function renderPlayer(name){
   // 🏟️ 미토(미니토너먼트) 우승 — MITO 탭
   const mitoE = mitoStatOf(name);
   const _mbti = mbtiOf(name);   // 🧠 디코 MBTI 역할 매칭
-  const _ghost = isGhost(name);   // 👻 고스트밴픽왕 구독자
+  const _ghost = isGhost(name);   // 👻 스해분PRO 구독자
   const _titleChip = titleChip(name);   // 🏷️ 상점 구매 칭호
   const _myeolChip = myeolChip(name) + jumsuChip(name) + finalsMvpChip(name) + coinChip(name);   // 🧹 [2026-11-12] 디스코드 브장신 칩 제거   // ⚔️ 멸망전 · 🏅 점수전 우승 · 🏅 파이널 MVP · 🪙 코인 수집 · 🍗 브장신
   // 🏷️ [2026-08-03 사장님 제보] 칭호는 이름 옆에 붙인다 — 뱃지 줄 맨 아래에 있으면
   //    스크롤해야 보여서 '낙찰받았는데 안 보인다'가 된다. 여기 줄에서는 뺀다.
   const mitoHtml = ((mitoE&&(mitoE.wins>0||mitoE.parts>0))||_mbti||_ghost||_myeolChip)
     ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${_myeolChip}${
-        _ghost?`<span title="고스트밴픽왕 구독자 — 밴픽 때 AI 추천을 받고 있습니다" style="background:rgba(150,170,255,.12);border:1px solid rgba(150,170,255,.45);color:#c3cdff;font-size:var(--fs-sm);font-weight:800;padding:3px 10px;border-radius:9px;white-space:nowrap">👻 고스트밴픽왕</span>`:''
+        _ghost?`<span title="스해분PRO 구독자 — 밴픽 AI 추천과 인게임 AI 브리핑·오브젝트 콜을 받고 있습니다" style="background:rgba(150,170,255,.12);border:1px solid rgba(150,170,255,.45);color:#c3cdff;font-size:var(--fs-sm);font-weight:800;padding:3px 10px;border-radius:9px;white-space:nowrap">👻 스해분PRO</span>`:''
       }${
         (mitoE&&(mitoE.wins>0||mitoE.parts>0))?`<span title="주말 정규 미니토너먼트 역대 우승/참가 기록" style="background:rgba(120,220,160,.10);border:1px solid rgba(120,220,160,.4);color:#8fe3b0;font-size:var(--fs-sm);font-weight:700;padding:3px 10px;border-radius:9px;white-space:nowrap">🏟️ 미토 우승 ${mitoE.wins}회 / 참가 ${mitoE.parts}회${mitoRateTxt(mitoE)}</span>`:''
       }${
@@ -18310,7 +18310,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612161540";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612161556";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
