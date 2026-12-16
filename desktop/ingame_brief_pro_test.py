@@ -1,0 +1,426 @@
+"""🧠 스해분PRO 인게임 AI 브리핑(방안 2+3) 시험 — 2026-12-16
+
+squad_analyzer.py 는 Windows 전용 import 가 많아 통째로 import 할 수 없다.
+그래서 새 브리핑 관련 함수만 AST 로 떼어 가짜 환경(라이브 데이터·설정·요청)에서 돌린다.
+
+확인 항목
+  ① 스펠·내 라이브·맞라이너 추출 (점멸/점화/순간이동, 라이브 스펠 이름)
+  ② payload — 내 챔프·포지션·스펠, 맞라이너, 양 팀 조합, 주라인 꼬임, 연승/연패, 갭/위협, 보이스 팩(겨울→gyeoul)
+  ③ 권한 — 토큰 없으면 서버 호출·로컬 호출 모두 안 함(조용히 ""), 토큰 있으면 봇 서버 POST
+  ④ 서버 403/오류 응답이면 조용히 "" (크래시·경고 없음)
+  ⑤ 호스트 Claude 키만 있으면 로컬 Claude 경로(기존 호스트 권한 유지)
+  ⑥ 오브젝트 타이머(5:00 드래곤·8:00 공허유충·15:00 전령·20:00 바론) 45초 전 감지·1회씩 중복 방지
+  ⑦ 오브젝트 워커가 실제로 짧은 콜을 1회만 읽고, 두 번째엔 중복되지 않음
+  ⑧ 권한 없으면 오브젝트 tick 이 스레드조차 안 띄움('off')
+  ⑨ AI 코멘트(text)는 클립 재생 뒤 뉴럴 TTS 로 읽힌다
+  ⑩ 소스 연결(폴링 루프에 오브젝트 tick) · 옛 명칭 제거 · 이름/설명 갱신
+
+    python desktop/ingame_brief_pro_test.py
+"""
+import ast
+import hashlib
+import json
+import os
+import re
+import sys
+import threading
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+SRC = os.path.join(HERE, "squad_analyzer.py")
+with open(SRC, encoding="utf-8") as _f:
+    SRC_TEXT = _f.read()
+TREE = ast.parse(SRC_TEXT)
+_DEFS = {n.name: n for n in TREE.body if isinstance(n, ast.FunctionDef)}
+
+
+def _const(name, default=None):
+    for node in TREE.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == name for t in node.targets):
+            try:
+                return ast.literal_eval(node.value)
+            except Exception:
+                return default
+    return default
+
+
+def _tnorm(s):
+    return "".join(str(s or "").split("#")[0].lower().split())
+
+
+class FakeThreading:
+    def __init__(self):
+        self.started = []
+
+    def Thread(self, target=None, args=(), kwargs=None, daemon=None):
+        outer = self
+
+        class _T:
+            def __init__(self):
+                self.target = target
+                self.args = tuple(args or ())
+
+            def start(self):
+                outer.started.append(self)
+
+        return _T()
+
+    def Lock(self):
+        return threading.Lock()
+
+
+class FakeResp:
+    def __init__(self, status_code=200, data=None):
+        self.status_code = status_code
+        self._data = data if data is not None else {}
+        self.content = json.dumps(self._data).encode("utf-8") if data is not None else b""
+
+    def json(self):
+        return self._data
+
+
+class FakeRequests:
+    def __init__(self):
+        self.calls = []
+        self.mode = "ok"
+
+    def post(self, url, json=None, timeout=None):
+        self.calls.append({"url": url, "json": json, "timeout": timeout})
+        if self.mode == "403":
+            return FakeResp(403, {"ok": False, "code": "no_token"})
+        if self.mode == "boom":
+            raise OSError("network down")
+        nxt = self.next_text or "상대 미드 제드가 점화라 2렙 킬각 조심하시고, 상대 원딜님은 주라인이 탑이라 라인이 꼬였어요."
+        return FakeResp(200, {"ok": True, "text": nxt, "source": "ai"})
+
+    next_text = ""
+
+
+class Env:
+    """가짜 전역 + AST 함수 로더."""
+
+    def __init__(self, voice_pack="winter"):
+        self.token = ["tok-abc"]
+        self.host_key = [None]
+        self.requests = FakeRequests()
+        self.threading = FakeThreading()
+        self.spoken = []
+        self.mci = []
+        self.host_ai_calls = []
+        self.live_data = {}
+        self.comp = {"gaps": ["AP 딜 없음"], "threats": ["상대 포킹 강함"]}
+        self.gui = {"blue": [], "red": [], "blue_win_rate": 55, "red_win_rate": 45}
+        self.ns = {
+            "re": re, "os": os, "json": json, "time": time, "hashlib": hashlib,
+            "threading": self.threading, "print": lambda *a, **k: None,
+            "tnorm": _tnorm,
+            "__file__": SRC,
+            "_BRIEF_POS_KO": _const("_BRIEF_POS_KO"),
+            "_BRIEF_SIDE_KO": _const("_BRIEF_SIDE_KO"),
+            "_PRO_BRIEF_SPELL_KEYS": _const("_PRO_BRIEF_SPELL_KEYS"),
+            "_PRO_BRIEF_SPELL_DISPLAY": _const("_PRO_BRIEF_SPELL_DISPLAY"),
+            "_BRIEF_VOICE_STYLE_LOCAL": _const("_BRIEF_VOICE_STYLE_LOCAL"),
+            "INGAME_BRIEF_AI_MAX_CHARS": _const("INGAME_BRIEF_AI_MAX_CHARS"),
+            "INGAME_OBJ_CALL_MAX_CHARS": _const("INGAME_OBJ_CALL_MAX_CHARS"),
+            "INGAME_OBJ_LEAD_SEC": _const("INGAME_OBJ_LEAD_SEC"),
+            "INGAME_OBJ_TIMERS": _const("INGAME_OBJ_TIMERS"),
+            "_PRO_BRIEF_URL": _const("_PRO_BRIEF_URL"),
+            "_BRIEF_CTX": {},
+            "_OBJ_SAID": set(),
+            "_OBJ_STATE": {"pending": False, "last_try": 0.0},
+            "APP_CONFIG": {"ingame_tts_briefing": True, "voice_pack": voice_pack, "brief_volume": 100},
+            "gui_data": self.gui,
+            "gui_lock": threading.Lock(),
+            "MY_RIOT_NAME": [""],
+            "requests": self.requests,
+            "load_claude_key": lambda: self.host_key[0],
+            "_coach_token": lambda: self.token[0],
+            "_voice_pack_key": lambda: self.ns["APP_CONFIG"]["voice_pack"],
+            "_voice_vol": lambda k, v=None: 100,
+            "_brief_live_json": lambda path: self.live_data.get(path),
+            "_brief_my_side": lambda live: "blue",
+            "_brief_champ_kor": lambda x: {"Ahri": "아리", "Zed": "제드", "LeeSin": "리 신",
+                                            "Lux": "럭스", "Zeri": "제리", "Vi": "바이"}.get(x, x or ""),
+            "_comp_report": lambda a, e: self.comp,
+            "_brief_game_key": lambda gid, blue, red, seq=0: f"id:{gid}",
+            "_brief_clip_file": lambda n: f"/fake/clip{n}.mp3",
+            "_brief_mci_play": lambda p: (self.mci.append(p), True)[1],
+            "_speak_neural_tts": lambda t: (self.spoken.append(t), True)[1],
+            "_brief_host_ai": lambda sy, usr, mt=240, cap=160: (self.host_ai_calls.append((sy, usr, cap)), "호스트 전략 문장.")[1],
+        }
+        self.ns["_OBJ_GUARD"] = threading.Lock()
+        for name in ("_brief_base_name", "_brief_sv", "_brief_pos_norm", "_brief_live_pos", "_brief_main_pos",
+                     "_brief_match_live", "_brief_live_spells", "_brief_my_live", "_brief_pro_payload",
+                     "_brief_clean_ai", "_brief_host_prompt", "_pro_ingame_brief_request", "_brief_has_ai_access",
+                     "_brief_pro_ai_comment", "_brief_objective_call", "_brief_objective_due", "_brief_obj_claim",
+                     "_ingame_objective_worker", "_ingame_objective_tick", "_brief_ai_comment", "_brief_play_clip_plan"):
+            node = _DEFS.get(name)
+            assert node is not None, f"{name} 를 squad_analyzer.py 에서 찾지 못했습니다"
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), SRC, "exec"), self.ns)
+
+    def __getitem__(self, k):
+        return self.ns[k]
+
+
+def spell(*raw):
+    return {"summonerSpellOne": {"rawDisplayName": raw[0]} if raw else {},
+            "summonerSpellTwo": {"rawDisplayName": raw[1]} if len(raw) > 1 else {}}
+
+
+def make_live():
+    live = [
+        {"puuid": "p1", "riotIdGameName": "우리미드", "team": "ORDER", "position": "MIDDLE",
+         "championName": "Ahri", "summonerSpells": spell("GeneratedTip_SummonerSpell_SummonerFlash", "SummonerDot")},
+        {"puuid": "e1", "riotIdGameName": "제드장인", "team": "CHAOS", "position": "MIDDLE",
+         "championName": "Zed", "summonerSpells": spell("SummonerFlash", "SummonerTeleport")},
+        {"puuid": "e2", "riotIdGameName": "상대원딜", "team": "CHAOS", "position": "BOTTOM",
+         "championName": "Zeri", "summonerSpells": spell("SummonerFlash", "SummonerBarrier")},
+    ]
+    for i in range(7):
+        live.append({"puuid": f"x{i}", "riotIdGameName": f"플레이어{i}", "team": "ORDER" if i % 2 else "CHAOS",
+                     "position": "TOP", "championName": "Lux", "summonerSpells": spell("SummonerFlash")})
+    return live
+
+
+P = lambda name, puuid, pos="TOP": {"name": name, "puuid": puuid, "chosen_pos_icon": pos}
+S = lambda sv=0: {"streak_val": sv, "games": 20, "overall_wr": 0.5}
+
+
+def ctx_for(env):
+    live = make_live()
+    return {
+        "my_side": "blue", "my_puuid": "p1", "blue": [(P("우리미드#KR1", "p1", "MIDDLE"), S(3)),
+                                                       (P("우리탑#KR1", "p2"), S(0))],
+        "red": [(P("제드장인#KR1", "e1", "MIDDLE"), S(4)), (P("상대원딜#KR1", "e2", "BOTTOM"), S(0))],
+        "live": live, "blue_wr": 57, "game_time": 15,
+        "champs": {"blue": ["아리", "리 신", "제리", "럭스", "바이"], "red": ["제드", "제리", "럭스", "바이", "아리"]},
+        "cidx": {"by_pu": {"e2": {"name": "상대원딜#KR1", "pos": {"TOP": 8, "BOTTOM": 2}}}, "nm2pu": {}},
+    }
+
+
+class ProBriefTest(unittest.TestCase):
+    # ── ① 스펠 추출 ───────────────────────────────────────────────
+    def test_live_spells_korean_names(self):
+        env = Env()
+        self.assertEqual(env["_brief_live_spells"](make_live()[0]), ["점멸", "점화"])
+        self.assertEqual(env["_brief_live_spells"]({"summonerSpells": spell("SummonerTeleport")}), ["순간이동"])
+        self.assertEqual(env["_brief_live_spells"]({"summonerSpells": {
+            "summonerSpellOne": {"displayName": "Barrier"}, "summonerSpellTwo": {}}}), ["보호막"])
+        self.assertEqual(env["_brief_live_spells"]({}), [])
+
+    # ── ② payload ────────────────────────────────────────────────
+    def test_payload_has_me_lane_champs_twist_streaks(self):
+        env = Env(voice_pack="winter")
+        pl = env["_brief_pro_payload"](ctx_for(env), event="start")
+        self.assertEqual(pl["event"], "start")
+        self.assertEqual(pl["voice_pack"], "gyeoul", "겨울 팩은 서버 규격 gyeoul 로 보낸다")
+        self.assertEqual(pl["me"]["champion"], "아리")
+        self.assertEqual(pl["me"]["position"], "미드")
+        self.assertEqual(pl["me"]["spells"], ["점멸", "점화"])
+        self.assertEqual(pl["me"]["lane_enemy"]["champion"], "제드")
+        self.assertEqual(pl["me"]["lane_enemy"]["position"], "미드")
+        self.assertEqual(pl["me"]["lane_enemy"]["spells"], ["점멸", "순간이동"])
+        self.assertEqual(pl["ally_champs"], ["아리", "리 신", "제리", "럭스", "바이"])
+        self.assertEqual(pl["enemy_champs"], ["제드", "제리", "럭스", "바이", "아리"])
+        self.assertEqual(pl["enemy_twist"], {"name": "상대원딜", "role": "원딜", "main": "탑"})
+        self.assertTrue(any(s["side"] == "enemy" and s["name"] == "제드장인" and s["n"] == 4 and s["kind"] == "win"
+                            for s in pl["streaks"]))
+        self.assertIn("AP 딜 없음", pl["gaps"])
+        self.assertIn("상대 포킹 강함", pl["threats"])
+        self.assertFalse(any(k == "token" for k in pl.keys()), "토큰은 요청 직전에만 붙인다")
+        self.assertTrue(env["_PRO_BRIEF_URL"].endswith("/pro/ingame_brief"))
+
+    def test_payload_voice_pack_mapping(self):
+        for pack, want in (("ari", "ari"), ("hee", "hee"), ("winter", "gyeoul"), ("default", "default"), ("weird", "default")):
+            env = Env(voice_pack=pack)
+            self.assertEqual(env["_brief_pro_payload"](ctx_for(env), event="start")["voice_pack"], want)
+
+    # ── ③④ 서버 호출·권한 ────────────────────────────────────────
+    def test_no_token_silently_disabled(self):
+        env = Env()
+        env.token[0] = None
+        env.host_key[0] = None
+        out = env["_brief_ai_comment"](ctx_for(env))
+        self.assertEqual(out, "")
+        self.assertEqual(env.requests.calls, [], "권한 없으면 서버도 호출하지 않는다")
+        self.assertEqual(env.host_ai_calls, [], "권한 없으면 로컬 Claude 도 호출하지 않는다")
+
+    def test_token_calls_server_and_returns_text(self):
+        env = Env()
+        out = env["_brief_ai_comment"](ctx_for(env))
+        self.assertIn("제드", out)
+        self.assertEqual(len(env.requests.calls), 1)
+        call = env.requests.calls[0]
+        self.assertEqual(call["url"], env["_PRO_BRIEF_URL"])
+        self.assertEqual(call["json"]["token"], "tok-abc")
+        self.assertEqual(call["json"]["who"], "p1")
+        self.assertEqual(call["json"]["me"]["champion"], "아리")
+
+    def test_server_403_or_error_is_silent(self):
+        env = Env()
+        env.requests.mode = "403"
+        self.assertEqual(env["_brief_ai_comment"](ctx_for(env)), "")
+        env.requests.mode = "boom"
+        self.assertEqual(env["_brief_ai_comment"](ctx_for(env)), "")
+
+    def test_server_text_is_cleaned_and_capped(self):
+        env = Env()
+        env.requests.next_text = "**" + ("가" * 200) + "**"
+        out = env["_brief_pro_ai_comment"]({"event": "start"}, who="p1")
+        self.assertLessEqual(len(out), 160)
+        self.assertNotIn("*", out)
+        env.requests.next_text = "짧은 문장입니다."
+        self.assertEqual(env["_brief_pro_ai_comment"]({"event": "objective"}, who="p1"), "짧은 문장입니다.")
+
+    # ── ⑤ 호스트 경로 ────────────────────────────────────────────
+    def test_host_key_only_uses_local_claude(self):
+        env = Env()
+        env.token[0] = None
+        env.host_key[0] = "sk-host"
+        out = env["_brief_ai_comment"](ctx_for(env))
+        self.assertEqual(out, "호스트 전략 문장.")
+        self.assertEqual(env.requests.calls, [], "호스트 모드는 서버를 부르지 않는다")
+        self.assertEqual(len(env.host_ai_calls), 1)
+        sy, usr, cap = env.host_ai_calls[0]
+        self.assertEqual(cap, 160)
+        self.assertIn("160자", sy)
+        self.assertIn("아리", usr)       # 내 챔프
+        self.assertIn("제드", usr)       # 맞라이너
+        self.assertIn("점화", usr)       # 맞라이너 스펠
+        self.assertIn("상대 라인 꼬임", usr)
+        self.assertIn("겨울 보이스", sy)   # winter → gyeoul 말투
+
+    def test_host_objective_prompt_is_short_call(self):
+        env = Env()
+        pl = env["_brief_pro_payload"](ctx_for(env), event="objective",
+                                       objective={"type": "dragon", "label": "첫 드래곤", "seconds": 32})
+        sy, usr = env["_brief_host_prompt"](pl)
+        self.assertIn("90자", sy)
+        self.assertIn("첫 드래곤", usr)
+        self.assertIn("32초", usr)
+
+    # ── ⑥ 오브젝트 타이머 ────────────────────────────────────────
+    def test_objective_due_windows(self):
+        env = Env()
+        due = env["_brief_objective_due"](270)       # 드래곤 300-270=30
+        self.assertEqual([d["key"] for d in due], ["dragon"])
+        self.assertEqual(due[0]["seconds"], 30)
+        self.assertEqual(env["_brief_objective_due"](300), [])          # 이미 스폰 시각
+        self.assertEqual([d["key"] for d in env["_brief_objective_due"](440)], ["voidgrubs"])   # 480-440=40
+        self.assertEqual([d["key"] for d in env["_brief_objective_due"](860)], ["herald"])      # 900-860=40
+        self.assertEqual([d["key"] for d in env["_brief_objective_due"](1160)], ["baron"])      # 1200-1160=40
+        self.assertEqual(env["_brief_objective_due"](100), [])
+        self.assertEqual(env["_brief_objective_due"](270, {"dragon"}), [])   # 이미 콜한 건 제외
+        self.assertEqual(env["_brief_objective_due"](None), [])
+
+    def test_objective_claim_once_per_game(self):
+        env = Env()
+        self.assertTrue(env["_brief_obj_claim"]("id:1", "dragon"))
+        self.assertFalse(env["_brief_obj_claim"]("id:1", "dragon"))
+        self.assertTrue(env["_brief_obj_claim"]("id:1", "voidgrubs"))
+        self.assertTrue(env["_brief_obj_claim"]("id:2", "dragon"))
+
+    # ── ⑦⑧ 오브젝트 워커·tick ────────────────────────────────────
+    def test_objective_worker_speaks_once(self):
+        env = Env()
+        env["_BRIEF_CTX"].update(ctx_for(env))
+        env.live_data = {"gamestats": {"gameTime": 270}, "playerlist": make_live()}
+        env.requests.next_text = "드래곤 30초 뒤예요, 미드 라인 밀고 먼저 와드 박고 합류하세요."
+        env["_ingame_objective_worker"]("id:77")
+        self.assertEqual(env.spoken, ["드래곤 30초 뒤예요, 미드 라인 밀고 먼저 와드 박고 합류하세요."])
+        req = env.requests.calls[-1]["json"]
+        self.assertEqual(req["event"], "objective")
+        self.assertEqual(req["objective"]["type"], "dragon")
+        self.assertEqual(req["objective"]["seconds"], 30)
+        env["_ingame_objective_worker"]("id:77")      # 두 번째 — 같은 오브젝트는 다시 안 읽는다
+        self.assertEqual(len(env.spoken), 1)
+
+    def test_objective_worker_needs_permission(self):
+        env = Env()
+        env.token[0] = None
+        env.host_key[0] = None
+        env.live_data = {"gamestats": {"gameTime": 270}, "playerlist": make_live()}
+        env["_ingame_objective_worker"]("id:78")
+        self.assertEqual(env.spoken, [])
+        self.assertEqual(env.requests.calls, [])
+
+    def test_objective_worker_next_objective_still_works(self):
+        env = Env()
+        env["_BRIEF_CTX"].update(ctx_for(env))
+        env.live_data = {"gamestats": {"gameTime": 270}}
+        env["_ingame_objective_worker"]("id:79")
+        self.assertEqual(len(env.spoken), 1)
+        env.live_data = {"gamestats": {"gameTime": 440}}      # 같은 판, 공허유충 차례
+        env["_ingame_objective_worker"]("id:79")
+        self.assertEqual(len(env.spoken), 2)
+
+    def test_objective_tick_off_without_permission(self):
+        env = Env()
+        env.token[0] = None
+        env.host_key[0] = None
+        self.assertEqual(env["_ingame_objective_tick"](7, [], [], 1), "off")
+        self.assertEqual(env.threading.started, [], "권한 없으면 스레드도 안 띄운다")
+
+    def test_objective_tick_starts_thread_with_token(self):
+        env = Env()
+        self.assertEqual(env["_ingame_objective_tick"](7, [], [], 1), "started")
+        self.assertEqual(len(env.threading.started), 1)
+        self.assertEqual(env["_ingame_objective_tick"](7, [], [], 1), "busy")
+        env["_OBJ_STATE"]["pending"] = False
+        env["_OBJ_STATE"]["last_try"] = time.time() - 10
+        self.assertEqual(env["_ingame_objective_tick"](7, [], [], 1), "started")
+        self.assertEqual(len(env.threading.started), 2)
+
+    # ── ⑨ text 는 뉴럴 TTS ───────────────────────────────────────
+    def test_play_clip_plan_speaks_text_after_clips(self):
+        env = Env()
+        self.assertTrue(env["_brief_play_clip_plan"]([("clip", 1), ("text", "맞춤 전략 문장.")]))
+        self.assertEqual(env.mci, ["/fake/clip1.mp3"])
+        self.assertEqual(env.spoken, ["맞춤 전략 문장."])
+
+    # ── ⑩ 소스 연결·명칭 ─────────────────────────────────────────
+    def test_source_wiring_and_rename(self):
+        self.assertIn("_ingame_objective_tick(session_game_id, temp_blue, temp_red, game_seq,", SRC_TEXT)
+        self.assertIn("if current_phase == \"InProgress\":", SRC_TEXT)
+        self.assertIn("_ingame_objective_worker", SRC_TEXT)
+        self.assertIn("INGAME_BRIEF_MAX_CHARS = 160", SRC_TEXT)
+        self.assertIn("/pro/ingame_brief", SRC_TEXT)
+        self.assertNotIn("고스트밴픽왕", SRC_TEXT)
+        self.assertIn("스해분PRO", SRC_TEXT)
+        # 기본값: ingame_brief_ari 등 기존 설정은 그대로 유지
+        self.assertIn('"ingame_tts_briefing": True', SRC_TEXT)
+
+
+class WebCopyTest(unittest.TestCase):
+    def _read(self, name):
+        with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_web_pages_renamed(self):
+        for fn in ("index.html", "coach.html", "analyzer.html"):
+            t = self._read(fn)
+            self.assertNotIn("고스트밴픽왕", t, fn)
+            self.assertIn("스해분PRO", t, fn)
+
+    def test_coach_page_describes_new_ai_briefing(self):
+        t = self._read("coach.html")
+        self.assertIn("<title>스해분PRO — SQUAD.GG</title>", t)
+        for k in ("인게임 AI 브리핑", "오브젝트 콜", "맞라이너", "스펠", "공허유충", "전령", "바론",
+                  "1~2문장", "45초 전", "구독 권한", "토큰이 없거나 만료", "조용히 꺼지고",
+                  "보이스 팩", "기본(하윤)", "아리", "Heeッ", "겨울"):
+            self.assertIn(k, t, f"coach.html 에 '{k}' 설명이 있어야 한다")
+        self.assertNotIn("고스트밴픽왕", t)
+
+    def test_index_and_analyzer_point_to_new_features(self):
+        idx = self._read("index.html")
+        self.assertIn('href="coach.html"', idx)
+        self.assertIn("스해분PRO — 밴·픽 AI 추천부터 인게임 AI 브리핑·오브젝트 콜까지", idx)
+        an = self._read("analyzer.html")
+        self.assertIn("인게임 AI 브리핑", an)
+        self.assertIn("오브젝트 직전 콜", an)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
