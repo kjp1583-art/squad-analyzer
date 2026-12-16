@@ -2537,6 +2537,16 @@ window.SGG_DC_BOOT=(function(){
   .nt-open{margin-top:4px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:var(--fs-sm);font-weight:800;cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left}
   .nt-open{white-space:nowrap} .nt-open small{color:var(--mut);font-weight:600;margin-left:auto;overflow:hidden;text-overflow:ellipsis;min-width:0} .nt-open i{font-style:normal;color:var(--accent);font-size:18px} .nt-open:hover{border-color:var(--accent)}
   @media(max-width:760px){.nt{grid-template-columns:1fr}.nt-lead{min-height:190px}.nt-hl{font-size:20px}.nt-wm{font-size:90px}.nt-open small{display:none}}
+  /* ⚔️ [2026-12-16] 홈 1면 옆 내전 버튼 네 개 — 색은 내전출석 탭 버튼(att-b pri·warn·blue·gold)과 같다 */
+  .nt-acts{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px;cursor:default}
+  .nt-acts .nt-ab{flex-direction:column;gap:5px;min-height:150px;padding:14px 10px;border-radius:14px;cursor:pointer;text-align:center;transition:transform .06s ease,filter .12s ease}
+  .nt-acts .nt-ab:hover{filter:brightness(1.18)}
+  .nt-acts .nt-ab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .nt-abi{font-size:32px;line-height:1}
+  .nt-acts .nt-ab b{font-size:20px;font-weight:900;color:var(--txt);letter-spacing:-.2px}
+  .nt-acts .nt-ab small{font-size:12px;font-weight:600;opacity:.85}
+  @media(max-width:760px){.nt-acts .nt-ab{min-height:96px;padding:12px 8px}.nt-abi{font-size:28px}.nt-acts .nt-ab b{font-size:18px}}
+  @media(max-width:380px){.nt-acts{gap:8px}.nt-acts .nt-ab small{font-size:11px}}
   .mr2-head,.mr2{display:grid;grid-template-columns:78px minmax(120px,1.1fr) 110px minmax(0,2fr) 138px;gap:10px;align-items:center}
   .mr2-head{padding:8px 10px;font-size:var(--fs-xs);font-weight:700;color:var(--mut);border-bottom:1px solid var(--line);margin-top:8px}
   .mr2{padding:9px 10px;border-top:1px solid rgba(120,130,160,.12);cursor:pointer;border-left:3px solid var(--line);margin-left:-2px}
@@ -3243,6 +3253,7 @@ window.SGG_DC_BOOT=(function(){
   .att-note{font-size:var(--fs-xs);color:var(--mut);margin-top:9px;line-height:1.6}
   .att-note b{color:var(--sub)}
   .att-cols{display:grid;grid-template-columns:1fr;gap:12px;align-items:start}
+  .att-cols.att-flash>.card{box-shadow:0 0 0 2px rgba(224,164,55,.75);transition:box-shadow .3s ease}   /* 홈 「진행자보드」 버튼으로 왔을 때 잠깐 표시 */
   @media (min-width:820px){.att-cols{grid-template-columns:1fr 1fr}}
   .att-list{display:flex;flex-direction:column;gap:6px}
   .att-row{display:flex;align-items:center;gap:7px;background:var(--bg2);border:1px solid var(--line);
@@ -8777,24 +8788,14 @@ function newsTeaserHtml(){   // 홈 1면 미리보기(자동매칭 자리)
   const top=mainEv[0]||null;
   const lead=top&&top.body?top.body:(W.summary||"");
   /* 📰 [2026-11-23 사장님 「메인의 주간스쿼드도 뉴스 포털처럼 이런저런 세부내용을 살짝씩 보여 주고, 누르고 싶어지게」]
-     왼쪽 = 1면 큰 카드(제목 + 기사 앞부분 + 「이어 읽기」) · 오른쪽 = 기사·이주의 인물·알림·숙제를 한 줄씩 맛보기. 눌러서 지면으로 간다. */
+     왼쪽 = 1면 큰 카드(제목 + 기사 앞부분 + 「이어 읽기」) — 눌러서 지면으로 간다.
+     ⚔️ [2026-12-16 사장님 「빨간칠한 곳 내용 지우고 내전출석·출석취소·막판선언·진행자보드 4가지 버튼 큼지막하게」]
+     오른쪽 = 기사 맛보기 4줄·「지면 전체 보기」를 걷어 내고 내전 버튼 네 개(homeAttBtnsHtml). 지면은 1면 카드·상단 탭으로 간다. */
   // 🖼 사진 — 기사 photo(champion/player)·이주의 인물의 그 주 주챔을 라이엇 스플래시로. 없으면 이모지 칸(지면 _npPhoto 와 같은 규칙)
   const _spl=spec=>{ try{ if(!spec) return null; let ch="";
       if(spec.kind==="champion") ch=spec.key; else if(spec.kind==="player"||spec.player){ const k=_wkrvKey(spec.key||spec.player); ch=k?_npMainChamp(k,wk):""; }
       const u=_npSplash(ch); return u?{u,ch}:null; }catch(e){ return null; } };
   const cut=(t,n)=>{ t=String(t||"").replace(/[*`]/g,"").replace(/\s+/g," ").trim(); return t.length>n?t.slice(0,n).replace(/[\s,.·]+\S*$/,"")+"…":t; };
-  const KIND={"축하":"🎉","부고":"🕯","구인":"📣","속보":"⚡","광고":"📢","정정":"✏️"};
-  const items=[]; const ev=mainEv.slice(1), aw=W.awards||[], nt=W.notices||[], hw=W.homework||[], st=W.students||[];
-  const push=(tag,ic,t,sub,tone,spec)=>{ if(t) items.push({tag,ic,t:cut(t,46),sub:cut(sub,58),tone,pic:_spl(spec)}); };
-  if(ev[0]) push(ev[0].section||"기사",ev[0].emoji||"📰",ev[0].title,ev[0].body,"a",ev[0].photo);
-  if(aw[0]) push("이주의 인물","🏅",`${aw[0].title} — ${aw[0].name}`,aw[0].why,"b",{kind:"player",key:aw[0].name});
-  if(nt[0]) push(nt[0].kind||"알림",KIND[nt[0].kind]||"📌",String(nt[0].text||"").replace(/^[^—]{1,6}—\s*/,""),"","c");
-  if(ev[1]) push(ev[1].section||"기사",ev[1].emoji||"📰",ev[1].title,ev[1].body,"a",ev[1].photo);
-  if(hw[0]) push("이번 주 숙제","📝",hw[0],"","d");
-  if(aw[1]) push("이주의 인물","🏅",`${aw[1].title} — ${aw[1].name}`,aw[1].why,"b",{kind:"player",key:aw[1].name});
-  else if(st[0]) push("이번 주 인물",st[0].emoji||"🎓",st[0].name,st[0].line,"b",{kind:"player",key:st[0].name});
-  const side=items.slice(0,4).map(it=>`<div class="nt-it" role="link" tabindex="0"><span class="nt-th tone-${it.tone}${it.pic?' pic':''}"${it.pic?` style="background-image:url('${escAttr(it.pic.u)}')"`:""}>${it.pic?`<i class="nt-ei">${esc(it.ic)}</i>`:esc(it.ic)}</span><span class="nt-tx"><em>${esc(it.tag)}</em><b>${esc(it.t)}</b>${it.sub?`<small>${esc(it.sub)}</small>`:""}</span></div>`).join("");
-  const cnt=[`기사 ${mainEv.length}`,nt.length?`알림 ${nt.length}`:"",`인물 ${st.length}`,aw.length?`이주의 인물 ${aw.length}`:""].filter(Boolean).join(" · ");
   // 1면 사진 — 1면 기사 사진 → 사진 있는 다음 기사 → 이번 주 가장 많이 나온 챔피언 → 이주의 인물 주챔
   let leadPic=_spl(top&&top.photo); if(!leadPic) for(const e of mainEv){ leadPic=_spl(e.photo); if(leadPic) break; }
   if(!leadPic){ const pk=((W.stats||{}).sr||{}).picks; if(pk&&pk[0]) leadPic=_spl({kind:"champion",key:pk[0][0]}); }
@@ -8808,8 +8809,7 @@ function newsTeaserHtml(){   // 홈 1면 미리보기(자동매칭 자리)
       <div class="nt-hl np-serif">${esc(W.headline||"")}</div>
       <p class="nt-lead-t">${mdLite(cut(lead,150))}</p>${top&&top.body?`<span class="nt-more">이어 읽기 ›</span>`:""}${leadPic?`<span class="nt-credit">사진 · ${esc(leadPic.ch)} · 라이엇 게임즈</span>`:""}
     </div>
-    <div class="nt-side">${side}
-      <button type="button" class="nt-open" onclick="event.stopPropagation();go('news')">지면 전체 보기 <small>${esc(cnt)} · 💬 독자 댓글</small> <i>›</i></button></div>
+    <div class="nt-side nt-acts" role="group" aria-label="내전 바로가기" onclick="event.stopPropagation()">${homeAttBtnsHtml()}</div>
   </div>`;
 }
 function loadNewsIssue(to){   // 지난 호 — data/weekly_archive/{to}.json (없으면 false)
@@ -10602,7 +10602,7 @@ const ATT_MSG={auth:"디스코드 로그인이 풀렸어요 — 다시 로그인
    mq·mpending = 드래그(move) 전송 큐 — 화면은 먼저 그리고(낙관적 업데이트), 요청은 뒤에서 순서대로 보낸다
    base        = 서버가 마지막으로 확인해 준 상태(전송이 실패하면 여기로 되돌린다) */
 let ATT={st:null, at:0, err:"", busy:0, timer:null, seq:0, authLost:false, dragging:0, drag:null, dropPoint:null,
-         mq:[], mpending:0, base:null};
+         mq:[], mpending:0, base:null, intent:null};   // intent = 홈 내전 버튼(attend·cancel·mak·host)이 맡긴 조작
 function attMoveBusy(){ return !!(ATT.mpending||ATT.mq.length); }
 let _attToastT=null;
 function attTok(){ try{ return dcValid()?(DISCORD_USER.token||""):""; }catch(e){ return ""; } }
@@ -10639,15 +10639,16 @@ async function attLoad(){
   const my=++ATT.seq;
   const d=await attReq(attStateUrl(),null,9000);
   if(my!==ATT.seq||ATT.dragging||attMoveBusy()) return;   // 그 사이 다른 읽기·조작·드래그가 끝났으면 늦게 온 응답은 버린다
-  if(!d||d.net){ ATT.err="봇 서버에 연결하지 못했어요"; attPaint(); return; }
+  if(!d||d.net){ ATT.err="봇 서버에 연결하지 못했어요"; attPaint(); attIntentFail(); return; }
   if(d.ok===false){
     if(d.code==="auth"||d.code==="not_member") ATT.authLost=true;
-    ATT.err=ATT_MSG[d.code]||"대기판을 불러오지 못했어요"; attPaint(); return;
+    ATT.err=ATT_MSG[d.code]||"대기판을 불러오지 못했어요"; attPaint(); attIntentFail(); return;
   }
   ATT.st=d; ATT.at=Date.now(); ATT.err="";
   if(!attMoveBusy()) ATT.base=d;    // 서버가 확인해 준 상태 — 다음 드래그 전송이 실패하면 여기로 되돌린다
   ATT.authLost=!d.me&&!!attTok();   // 토큰을 보냈는데 내 상태가 안 오면 서버가 로그인을 못 읽은 것 — 다시 로그인 안내
   attPaint();
+  if(ATT.intent) attRunIntent();   // 홈 내전 버튼으로 왔으면 첫 상태를 본 뒤 그 조작을 한다
 }
 async function attAct(action,target,value,index,reason){
   if(ATT.busy) return;
@@ -10753,6 +10754,56 @@ function attDeleg(e){
   else if(a) attAct(a);
 }
 document.addEventListener("click",attDeleg);
+/* ⚔️ 홈 1면 옆 내전 버튼 네 개 [2026-12-16 사장님 「내전출석,출석취소,막판선언,진행자보드 4가지 버튼 큼지막하게」]
+   누르면 #attend 로 가서, 대기판을 처음 읽은 뒤 내 상태에 맞을 때만 그 조작을 한다(이미 출석·게임 중이면 안내만).
+   · 출석·취소·막판은 로그인이 필요하다 — 로그인 전이면 의도를 sessionStorage 에 적고 디스코드 로그인 → #attend 로 돌아와 이어서 한다
+   · 출석취소는 기존 사유 팝업(attCancelOpen)을 그대로 거친다 · 진행자보드 = 같은 화면의 호출 확정·대기자 관리 칸으로 내려간다
+   · 의도는 navPush 인자로 넘기지 않는다 — 뒤로 가기로 다시 열릴 때 조작이 또 나가면 안 된다 */
+function homeAttBtnsHtml(){
+  const B=(k,tone,ic,t,sub)=>`<button type="button" class="att-b ${tone} nt-ab" data-home-att="${k}" onclick="event.stopPropagation();homeAttGo('${k}')"><span class="nt-abi" aria-hidden="true">${ic}</span><b>${t}</b><small>${sub}</small></button>`;
+  return B("attend","pri","✅","내전출석","대기 명단에 올라가요")
+        +B("cancel","warn","❌","출석취소","사유 적고 빠지기")
+        +B("mak","blue","🔚","막판선언","이번 판이 마지막")
+        +B("host","gold","🧭","진행자보드","호출·대기 명단 관리");
+}
+function homeAttGo(k){
+  if(k!=="host"&&!attSigned()){
+    try{ sessionStorage.setItem("sgg_att_intent",JSON.stringify({k:k,at:Date.now()})); }catch(e){}
+    dcLogin('@attend'); return;
+  }
+  ATT.intent=k; go('attend');
+}
+function attTakeIntent(){   // renderAttend 가 부른다 — 로그인하고 돌아온 경우의 의도(10분 안에 적은 것만)
+  if(ATT.intent) return;
+  try{
+    const j=JSON.parse(sessionStorage.getItem("sgg_att_intent")||"null");
+    sessionStorage.removeItem("sgg_att_intent");
+    if(j&&/^(attend|cancel|mak|host)$/.test(String(j.k||""))&&Date.now()-(+j.at||0)<600000) ATT.intent=j.k;
+  }catch(e){}
+}
+function attRunIntent(){
+  const k=ATT.intent; ATT.intent=null;
+  if(!k||!attAlive()) return;
+  const me=(ATT.st&&ATT.st.me)||null, where=(me&&me.where)||"none";
+  if(k==="host"){
+    const el=document.querySelector("#attWrap .att-cols");
+    if(el){ try{ el.scrollIntoView({behavior:"smooth",block:"start"}); }catch(e){ el.scrollIntoView(); }
+      el.classList.add("att-flash"); setTimeout(()=>el.classList.remove("att-flash"),1800); }
+    if(!attSigned()) attToast("진행자 조작은 디스코드 로그인한 진행자만 할 수 있어요 — 명단은 지금도 볼 수 있어요",false);
+    else if(!(me&&me.is_host)) attToast("진행자 권한이 없어 명단 조회만 돼요",false);
+    return;
+  }
+  if(!attSigned()){ attToast("디스코드 로그인하면 출석·취소·막판을 누를 수 있어요",true); return; }
+  if(!me){ attToast("내 출석 상태를 불러오지 못했어요 — 다시 로그인해 주세요",true); return; }
+  const here={team:"지금 게임 중이에요",caller:"이미 호출 확정이에요",wait:"이미 대기 명단에 있어요"};
+  if(k==="attend"){ if(where==="none") attAct("attend"); else attToast(here[where]||"이미 출석돼 있어요",false); }
+  else if(k==="cancel"){ if(where==="wait"||where==="caller") attCancelOpen();
+    else attToast(where==="team"?"게임 중에는 출석 취소 대신 막판을 선언해 주세요":"취소할 출석이 없어요 — 지금은 미출석이에요",false); }
+  else if(k==="mak"){ if(where!=="team") attToast("막판은 게임 중일 때 선언할 수 있어요",false);
+    else if(me.mak) attToast("이미 막판 선언돼 있어요 — 해제는 「막판 취소」 버튼으로",false);
+    else attAct("mak"); }
+}
+function attIntentFail(){ if(ATT.intent&&attAlive()){ ATT.intent=null; attToast("대기판을 불러오지 못해 누른 버튼을 처리하지 못했어요 — 잠시 뒤 다시 눌러 주세요",true); } }
 /* ── 진행자 드래그 앤 드롭 — PC(HTML5 DnD) · 모바일 터치(⋮⋮ 핸들 포인터) ──────────────────
    대기자↔호출 확정 이동 · 같은 목록 안 순서 변경. 드래그 중 폴링 렌더를 잠시 멈추고(ATT.dragging),
    [2026-12-16 사장님 「드래그 반응이 너무 느린데 응답 빠르게」]
@@ -11062,6 +11113,7 @@ function attPaint(){
 }
 function renderAttend(){
   attStop(); ATT.seq++;        // 이전 화면에서 보낸 요청 결과는 버린다
+  attTakeIntent();             // 로그인하고 돌아왔으면 홈에서 누른 버튼을 이어서 한다
   ATT.mq.length=0; ATT.mpending=0; ATT.base=null; ATT.drag=null; ATT.dragging=0;   // 드래그 전송 큐도 비운다
   const dash=`<div class="att-k"><div class="att-kv">–</div><div class="att-kl">🎮 진행중</div></div>
     <div class="att-k"><div class="att-kv">–</div><div class="att-kl">🔚 막판</div></div>
