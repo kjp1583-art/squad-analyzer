@@ -103,6 +103,7 @@ async def scene_guest(pg, slow):
     out['btns'] = await pg.evaluate("()=>[...document.querySelectorAll('#attBtns button')].map(b=>b.textContent.trim())")
     out['note'] = await pg.evaluate("()=>document.getElementById('attNote').textContent.trim()")
     out['acts'] = await pg.evaluate("()=>[...document.querySelectorAll('#attCallAct button,#attWaitAct button')].map(b=>b.textContent.trim())")
+    out['drag'] = await pg.evaluate("()=>({handles:document.querySelectorAll('.att-drag').length, draggable:document.querySelectorAll('#attWrap .att-row[draggable=\"true\"]').length})")
     out['when'] = await pg.evaluate("()=>document.getElementById('attWhen').textContent.trim()")
     out['sess'] = await pg.evaluate("()=>document.getElementById('attSess').textContent.trim()")
     out['req'] = await pg.evaluate("()=>window.__attReq.slice()")
@@ -162,14 +163,34 @@ async def scene_member(pg):
     out['prioReq'] = await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action).map(r=>r.body)")
     out['afterPrio'] = await pg.evaluate("()=>document.getElementById('attState').textContent.trim()")
     out['toast'] = await pg.evaluate("()=>{const t=document.getElementById('attToast');return t?t.textContent.trim():''}")
-    # 출석취소 → action=cancel + 토큰 동봉
+    out['handles'] = await pg.evaluate("()=>document.querySelectorAll('.att-drag').length")
+    # 출석취소 → 사유 팝업(모달) → 빈칸 안내 → 사유 입력 후 확인 → action=cancel + reason
     cancel_resp = board(dict(ME, where="none"), counts={"playing": 10, "mak": 2, "callers": 2, "waiters": 4}, msg="❌ 출석을 취소했어요.",
                         waiters=[w for w in board(ME)['waiters'] if w['uid'] != '111'])
     await pg.evaluate("()=>window.__attSetup(%s)" % json.dumps(cancel_resp, ensure_ascii=False))
+    n_before = await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action==='cancel').length")
     await pg.evaluate("""()=>{const b=[...document.querySelectorAll('#attBtns button')].find(x=>x.textContent.indexOf('출석 취소')>=0); b.click();}""")
+    await pg.wait_for_timeout(250)
+    out['modalOpen'] = await pg.evaluate("()=>!!document.getElementById('attCancelPop')")
+    out['cancelReqBefore'] = (await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action==='cancel').length")) - n_before
+    # 빈칸으로 확인 → 안내만 하고 닫지 않는다(요청 없음)
+    await pg.evaluate("()=>document.getElementById('attCancelYes').click()")
+    await pg.wait_for_timeout(250)
+    out['modalErr'] = await pg.evaluate("()=>{const e=document.getElementById('attCancelErr');return e?e.textContent.trim():''}")
+    out['modalStill'] = await pg.evaluate("()=>!!document.getElementById('attCancelPop')")
+    out['cancelReqStill'] = (await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action==='cancel').length")) - n_before
+    # 사유 입력 후 확인 → cancel · reason
+    await pg.evaluate("""()=>{const ta=document.getElementById('attCancelReason'); ta.value='  급한   일이 생겨서 '; ta.dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('attCancelYes').click();}""")
     await pg.wait_for_timeout(900)
+    out['modalClosed'] = await pg.evaluate("()=>!document.getElementById('attCancelPop')")
     out['cancelReq'] = await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action).map(r=>r.body)")
     out['afterCancel'] = await pg.evaluate("()=>document.getElementById('attState').textContent.trim()")
+    # 닫기 버튼·빈칸은 취소 요청을 보내지 않는다 — 다시 열고 닫아 본다
+    await pg.evaluate("""()=>{const b=[...document.querySelectorAll('#attBtns button')].find(x=>x.textContent.indexOf('출석 취소')>=0); if(b) b.click();}""")
+    await pg.wait_for_timeout(150)
+    await pg.evaluate("()=>{const n=document.getElementById('attCancelNo'); if(n) n.click();}")
+    await pg.wait_for_timeout(150)
+    out['modalClosedByNo'] = await pg.evaluate("()=>!document.getElementById('attCancelPop')")
     return out
 
 
@@ -192,6 +213,7 @@ async def scene_host(pg):
     await pg.wait_for_function("()=>[...document.querySelectorAll('#attKpi .att-kv')].every(e=>e.textContent.trim()!=='–')", timeout=8000)
     out['meName'] = await pg.evaluate("()=>document.getElementById('attMeName').textContent.trim()")
     out['acts'] = await pg.evaluate("()=>[...document.querySelectorAll('#attCallAct button,#attWaitAct button')].map(b=>b.textContent.trim())")
+    out['drag'] = await pg.evaluate("()=>({handles:document.querySelectorAll('#attWaitList .att-drag,#attCallList .att-drag').length, draggable:document.querySelectorAll('#attWaitList .att-row[draggable=\"true\"],#attCallList .att-row[draggable=\"true\"]').length})")
     out['waitRowBtns'] = await pg.evaluate("()=>[...document.querySelectorAll('#attWaitList .att-row')][0].querySelectorAll('button').length")
     out['callRowBtns'] = await pg.evaluate("()=>[...document.querySelectorAll('#attCallList .att-row')][0].querySelectorAll('button').length")
     # 대기자 1번(지 한) 호출
@@ -202,8 +224,8 @@ async def scene_host(pg):
     await pg.evaluate("""()=>{const r=document.querySelectorAll('#attCallList .att-row')[0];
       const b=[...r.querySelectorAll('button')].find(x=>x.textContent.trim()==='제외'); b.click();}""")
     await pg.wait_for_timeout(700)
-    # @멘션 · 막판만큼 호출 · 정리
-    for label in ('🔔 @멘션', '⚡ 막판만큼 호출', '호출자 정리', '대기자 정리'):
+    # @멘션 · 막판만큼 호출 · 정리 · 명단정리
+    for label in ('🔔 @멘션', '⚡ 막판만큼 호출', '호출자 정리', '대기자 정리', '📋 명단정리'):
         await pg.evaluate("""(lb)=>{const b=[...document.querySelectorAll('#attCallAct button,#attWaitAct button')].find(x=>x.textContent.trim()===lb); if(b) b.click();}""", label)
         await pg.wait_for_timeout(450)
     out['req'] = await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action).map(r=>({a:r.body.action,t:r.body.target||null,v:r.body.value||null}))")
@@ -211,6 +233,64 @@ async def scene_host(pg):
     await pg.evaluate("""()=>{const c=[...document.querySelectorAll('#attTeams .att-chip')].find(x=>x.textContent.indexOf('프 싱')>=0); c.click();}""")
     await pg.wait_for_timeout(700)
     out['makReq'] = await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action==='mak').map(r=>r.body)")
+    # ── 드래그 앤 드롭 — PC HTML5 DnD: 같은 목록 안 순서 변경(폴링 보류·드롭 하이라이트 확인 포함) ──
+    out['dnd1'] = await pg.evaluate("""async ()=>{
+      const rows=[...document.querySelectorAll('#attWaitList .att-row')];
+      const dt=new DataTransfer();
+      const n0=window.__attReq.length;
+      rows[0].dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt}));
+      const paused=!!ATT.dragging;
+      const zoneOn=document.querySelectorAll('#attWaitList.dropzone,#attCallList.dropzone').length;
+      attTick();
+      await new Promise(r=>setTimeout(r,250));
+      const polled=window.__attReq.length-n0;
+      const tgt=rows[2].getBoundingClientRect();
+      const ev={bubbles:true,cancelable:true,dataTransfer:dt,clientX:tgt.left+tgt.width/2,clientY:tgt.bottom-2};
+      rows[2].dispatchEvent(new DragEvent('dragover',ev));
+      const marked=document.querySelectorAll('#attWaitList .att-row.drop-before,#attWaitList .att-row.drop-after').length;
+      const over=document.querySelectorAll('#attWaitList.dropover').length;
+      rows[2].dispatchEvent(new DragEvent('drop',ev));
+      await new Promise(r=>setTimeout(r,700));
+      const moves=window.__attReq.filter(r=>r.body&&r.body.action==='move').map(r=>r.body);
+      return {paused, zoneOn, polled, marked, over, dragging:!!ATT.dragging, move:moves[0]||null};
+    }""")
+    # ── 드래그 앤 드롭 — 대기자 → 호출 확정 ──
+    out['dnd2'] = await pg.evaluate("""async ()=>{
+      const rows=[...document.querySelectorAll('#attWaitList .att-row')];
+      const dt=new DataTransfer();
+      rows[0].dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt}));
+      const tgt=document.querySelector('#attCallList .att-row').getBoundingClientRect();
+      const ev={bubbles:true,cancelable:true,dataTransfer:dt,clientX:tgt.left+tgt.width/2,clientY:tgt.top+2};
+      document.querySelector('#attCallList .att-row').dispatchEvent(new DragEvent('dragover',ev));
+      document.querySelector('#attCallList .att-row').dispatchEvent(new DragEvent('drop',ev));
+      await new Promise(r=>setTimeout(r,700));
+      const moves=window.__attReq.filter(r=>r.body&&r.body.action==='move').map(r=>r.body);
+      return {move:moves[moves.length-1]||null, n:moves.length};
+    }""")
+    # ── 터치(포인터) 드래그 — 호출 확정의 ⋮⋮ 핸들을 끌어 대기 명단으로 ──
+    out['touch'] = await pg.evaluate("""async ()=>{
+      const h=document.querySelector('#attCallList .att-drag');
+      const hr=h.getBoundingClientRect();
+      const rows=[...document.querySelectorAll('#attWaitList .att-row')];
+      const tr=rows[1].getBoundingClientRect();
+      const mk=(t,x,y)=>new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:77,pointerType:'touch',isPrimary:true,clientX:x,clientY:y});
+      h.dispatchEvent(mk('pointerdown',hr.left+hr.width/2,hr.top+hr.height/2));
+      const started=!!ATT.dragging;
+      const ghost=document.querySelectorAll('.att-ghost').length;
+      document.dispatchEvent(mk('pointermove',tr.left+tr.width/2,tr.top+2));
+      document.dispatchEvent(mk('pointerup',tr.left+tr.width/2,tr.top+2));
+      await new Promise(r=>setTimeout(r,700));
+      const moves=window.__attReq.filter(r=>r.body&&r.body.action==='move').map(r=>r.body);
+      return {started, ghost, dragging:!!ATT.dragging, ghostsLeft:document.querySelectorAll('.att-ghost').length, move:moves[moves.length-1]||null, n:moves.length};
+    }""")
+    # ── 📋 명단정리 → post_summary · 토스트 ──
+    out['sum'] = await pg.evaluate("""async ()=>{
+      window.__attSetup(Object.assign({},window.__attResp,{msg:'📋 명단정리를 #인원호출 에 보냈어요.'}));
+      const b=[...document.querySelectorAll('#attCallAct button')].find(x=>x.textContent.indexOf('명단정리')>=0);
+      b.click(); await new Promise(r=>setTimeout(r,700));
+      const t=document.getElementById('attToast');
+      return {toast:t?t.textContent.trim():'', n:window.__attReq.filter(r=>r.body&&r.body.action==='post_summary').length};
+    }""")
     return out
 
 
@@ -246,11 +326,18 @@ async def main():
     ok('https://hth3thmujs.apps.bot-hosting.cloud/attend' in src, 'API 주소가 봇 /attend')
     ok('data-att="mention_callers"' in src and 'data-att="auto_promote"' in src and 'data-att="drop_caller"' in src and 'data-att="drop_wait"' in src and 'data-att="promote"' in src and 'data-att="clean_callers"' in src and 'data-att="clean_waiters"' in src,
        'F 진행자 7가지 조작이 화면에 다 있다')
-    ok("const BUILD_ID=\"202612161334\"" in src, 'BUILD_ID 갱신')
+    ok('data-att="post_summary"' in src and '📋 명단정리' in src, 'F 진행자 명단정리(디스코드 전송) 버튼')
+    ok('data-drag-zone="callers"' in src and 'data-drag-zone="waiters"' in src and 'class="att-drag"' in src and '.att-list.dropzone' in src,
+       'F 드래그 핸들(⋮⋮) · 드롭 영역 하이라이트 스타일')
+    ok('ATT.dragging' in src and 'pointerdown' in src and 'dragstart' in src and 'dragover' in src,
+       'F PC HTML5 DnD + 터치 포인터 드래그 · 드래그 중 폴링 보류')
+    ok('attCancelOpen' in src and 'id="attCancelReason"' in src and 'body.reason=String(reason)' in src,
+       'D 출석 취소는 사유를 적는 팝업(모달)을 거친다')
+    ok("const BUILD_ID=\"202612161545\"" in src, 'BUILD_ID 갱신')
     ok('디스코드 <b>#내전출석</b> 에도 봇이 <b>롤닉네임#태그</b> 로 한 줄 올려요' in src, '안내: 웹 출석은 #내전출석 에 봇 글로도 올라간다')
     notes = json.load(open(os.path.join(os.path.dirname(HERE), 'data', 'patch_notes.json'), encoding='utf-8'))['notes']
     n0 = notes[0]
-    ok(n0['id'] == '2026-12-16-웹출석-디스코드-알림' and n0['area'] == 'squad' and n0['date'] == '2026-12-16', '패치노트 area:squad 항목이 맨 앞 %s' % n0['id'])
+    ok(n0['id'] == '2026-12-16-대기판-드래그-명단정리-진행자역할' and n0['area'] == 'squad' and n0['date'] == '2026-12-16', '패치노트 area:squad 항목이 맨 앞 %s' % n0['id'])
 
     for name, vp, slow in (('PC 1440×900', (1440, 900), True), ('폰 360×800', (360, 800), False)):
         res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=vp,
@@ -271,6 +358,7 @@ async def main():
         ok(len(o['btns']) == 1 and '디스코드 로그인하고 출석하기' in o['btns'][0], 'C 비로그인 = 로그인 버튼 하나 %s' % o['btns'])
         ok('조회 전용' in o['state'] and '디스코드 로그인' in o['note'], 'C 비로그인 안내 문구 %s / %s' % (o['state'][:30], o['note'][:40]))
         ok(o['acts'] == [], 'C 진행자 버튼은 숨긴다 %s' % o['acts'])
+        ok(o['drag'] == {'handles': 0, 'draggable': 0}, 'C 비로그인은 드래그 핸들·드래그 행이 없다 %s' % (o['drag'],))
         ok(len(o['req']) >= 1 and '/attend/state' in o['req'][0]['url'] and 'token=' not in o['req'][0]['url'], 'B 비로그인은 토큰 없이 조회 %s' % o['req'][0]['url'][:80])
         ok('attend' in o['visit'], 'I 방문 로그(/visit)에 attend %s' % o['visit'])
         ok(o['req_manual'] == 1, 'H ↻ 새로고침 = 다시 읽기 %d' % o['req_manual'])
@@ -295,12 +383,16 @@ async def main():
     bm = {b['t']: b['off'] for b in o['btn']}
     ok(bm.get('✅ 내전 출석') is True and bm.get('❌ 출석 취소') is False and bm.get('💎 우선권') is False, 'D 대기 중이면 출석은 잠기고 취소·우선권이 열린다 %s' % bm)
     ok(any('token=TOK_TEST' in u for u in o['req0']), 'D 로그인하면 토큰을 같이 보낸다 %s' % o['req0'][:1])
+    ok(o['handles'] == 0, 'D 일반 클랜원은 드래그 핸들이 없다 %s' % o['handles'])
     pr = [b for b in o['prioReq'] if b['action'] == 'prio']
     ok(pr and pr[0]['value'] == 'full' and pr[0]['token'] == 'TOK_TEST_123456789012345678', 'D 우선권 = action prio · value full %s' % pr)
     ok('풀우선권' in o['afterPrio'] and '대기 1순위' in o['afterPrio'], 'D 우선권 결과가 바로 화면에 %s' % o['afterPrio'])
     ok(o['toast'] and '우선권' in o['toast'], 'D 서버 msg 를 토스트로 %s' % o['toast'])
+    ok(o['modalOpen'] is True and o['cancelReqBefore'] == 0, 'D 출석 취소를 누르면 즉시 취소하지 않고 사유 팝업을 띄운다 %s %s' % (o['modalOpen'], o['cancelReqBefore']))
+    ok('사유' in o['modalErr'] and o['modalStill'] is True and o['cancelReqStill'] == 0, 'D 빈칸으로 확인하면 입력 안내만 하고 닫지 않는다 %s %s %s' % (o['modalErr'], o['modalStill'], o['cancelReqStill']))
     cc = [b for b in o['cancelReq'] if b['action'] == 'cancel']
-    ok(cc and cc[0]['token'] == 'TOK_TEST_123456789012345678', 'D 출석취소 = action cancel %s' % cc)
+    ok(cc and cc[0]['token'] == 'TOK_TEST_123456789012345678' and cc[0].get('reason') == '급한 일이 생겨서', 'D 사유를 적고 확인 → action cancel · reason(공백 정리) %s' % cc)
+    ok(o['modalClosed'] is True and o['modalClosedByNo'] is True, 'D 확인·닫기 뒤 팝업이 닫힌다 %s %s' % (o['modalClosed'], o['modalClosedByNo']))
     ok('미출석' in o['afterCancel'], 'D 취소하면 미출석으로 %s' % o['afterCancel'])
     ok(not log['pageerror'], 'pageerror 0 %s' % log['pageerror'])
 
@@ -315,7 +407,8 @@ async def main():
     o, log = res['after'], res['meta']['log']
     print('== 진행자')
     ok('진행자' in o['meName'], 'F 진행자 배지 %s' % o['meName'])
-    ok(o['acts'] == ['🔔 @멘션', '호출자 정리', '⚡ 막판만큼 호출', '대기자 정리'], 'F 진행자 조작 4개 %s' % o['acts'])
+    ok(o['acts'] == ['🔔 @멘션', '📋 명단정리', '호출자 정리', '⚡ 막판만큼 호출', '대기자 정리'], 'F 진행자 조작 5개(명단정리 포함) %s' % o['acts'])
+    ok(o['drag'] == {'handles': 7, 'draggable': 7}, 'F 진행자 화면의 모든 행(호출 2·대기 5)에 ⋮⋮ 핸들과 draggable %s' % (o['drag'],))
     ok(o['waitRowBtns'] == 2 and o['callRowBtns'] == 1, 'F 대기자 행=호출·제외 / 호출자 행=제외 %d %d' % (o['waitRowBtns'], o['callRowBtns']))
     acts = [(r['a'], r['t']) for r in o['req']]
     ok(('promote', '931') in acts, 'F 대기자 호출 = promote · target 그 사람 %s' % acts[:1])
@@ -323,6 +416,21 @@ async def main():
     ok('mention_callers' in [a for a, _ in acts] and 'auto_promote' in [a for a, _ in acts] and 'clean_callers' in [a for a, _ in acts] and 'clean_waiters' in [a for a, _ in acts],
        'F @멘션·자동호출·정리 요청 %s' % [a for a, _ in acts])
     ok(o['makReq'] and o['makReq'][0]['target'] == '903', 'G 진행자는 남의 칩도 막판 체크(target=그 사람) %s' % o['makReq'])
+    d1 = o['dnd1']
+    ok(d1['paused'] is True and d1['polled'] == 0, 'F 드래그 중에는 15초 폴링 렌더를 보류한다 %s' % (d1,))
+    ok(d1['zoneOn'] == 2 and d1['marked'] == 1 and d1['over'] == 1, 'F 드래그 중 두 목록 드롭 영역 하이라이트 + 끼워 넣을 자리 표시 %s' % (d1,))
+    ok(d1['move'] == {'action': 'move', 'target': '931', 'value': 'waiters', 'index': 2, 'token': 'TOK_TEST_123456789012345678'},
+       'F 같은 목록 안 드래그 = move(waiters, index 2) — 지 한을 세 번째로 %s' % (d1['move'],))
+    ok(d1['dragging'] is False, 'F 드롭 뒤 드래그 상태 해제')
+    d2 = o['dnd2']
+    ok(d2['move'] == {'action': 'move', 'target': '931', 'value': 'callers', 'index': 0, 'token': 'TOK_TEST_123456789012345678'},
+       'F 대기자 → 호출 확정 드래그 = move(callers, index 0) %s' % (d2['move'],))
+    tt = o['touch']
+    ok(tt['started'] is True and tt['ghost'] == 1 and tt['dragging'] is False and tt['ghostsLeft'] == 0,
+       'F 터치 ⋮⋮ 핸들 드래그: 고스트 따라오기 · 끝나면 정리 %s' % (tt,))
+    ok(tt['move'] and tt['move']['action'] == 'move' and tt['move']['value'] == 'waiters' and tt['move']['target'] == '921' and tt['move']['index'] == 1,
+       'F 호출 확정 → 대기 명단 터치 드래그 = move(waiters, index 1) %s' % (tt['move'],))
+    ok(o['sum']['n'] == 2 and '명단정리' in o['sum']['toast'], 'F 📋 명단정리 → post_summary · 토스트 %s' % (o['sum'],))
     ok(not log['pageerror'], 'pageerror 0 %s' % log['pageerror'])
 
     res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=(1200, 900), after=scene_makself)
