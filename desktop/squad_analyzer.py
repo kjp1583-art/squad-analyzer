@@ -5263,8 +5263,7 @@ def _dock_overlay(w):
     except Exception: pass
 # 💝 후원 계좌 — squad.gg 고스트밴픽왕 소개 페이지(coach.html)에 이미 공개된 것과 같은 계좌.
 #   바뀌면 여기 세 줄만 고치면 된다(설정 파일로 덮어쓸 수도 있게 load_config 값을 우선한다).
-#   [2026-12-16] 예금주 실명은 화면·클립보드에 노출하지 않는다(기본값 빈 문자열 — 설정 donate_name 으로만 덮어쓰기).
-DONATE_BANK, DONATE_ACCT, DONATE_NAME = "토스뱅크", "1000-2535-5662", ""
+DONATE_BANK, DONATE_ACCT, DONATE_NAME = "토스뱅크", "1000-2535-5662", "박상준"
 # 🔆 오버레이 시인성 — 테두리 두께·색, 글자 줄바꿈 폭
 DRAFT_OVL_BORDER = 3
 DRAFT_OVL_EDGE = theme.GOLD       # 평소 테두리(금색)
@@ -16333,17 +16332,16 @@ def create_graphic_ui():
                  font=UF(10)).pack(anchor="w", padx=14, pady=(11, 0))
         tk.Label(box, text=_acct, bg=theme.BG_INPUT, fg=theme.TEXT,
                  font=UF(19, "bold")).pack(anchor="w", padx=14)
-        if _name:
-            tk.Label(box, text=f"예금주  {_name}", bg=theme.BG_INPUT, fg=theme.TEXT,
-                     font=UF(10)).pack(anchor="w", padx=14, pady=(1, 12))
+        tk.Label(box, text=f"예금주  {_name}", bg=theme.BG_INPUT, fg=theme.TEXT,
+                 font=UF(10)).pack(anchor="w", padx=14, pady=(1, 12))
         _msg = tk.Label(w, text="", bg=theme.BG, fg=theme.SUCCESS, font=UF(9))
         _msg.pack(anchor="w", padx=22)
         def _copy(full=False):
             try:
                 w.clipboard_clear()
-                w.clipboard_append(" ".join(x for x in (_bank, _acct, _name) if x) if full else _acct.replace("-", ""))
+                w.clipboard_append(f"{_bank} {_acct} {_name}" if full else _acct.replace("-", ""))
                 w.update()          # 창이 닫혀도 클립보드가 남게(Tk 는 소유 창이 사라지면 내용도 사라진다)
-                _msg.config(text=(("✅ 은행·계좌·예금주를 복사했어요" if _name else "✅ 은행·계좌를 복사했어요") if full else "✅ 계좌번호를 복사했어요"))
+                _msg.config(text=("✅ 은행·계좌·예금주를 복사했어요" if full else "✅ 계좌번호를 복사했어요"))
             except Exception as e:
                 _msg.config(text=f"복사 실패: {e}", fg=theme.LOSE)
         bar = tk.Frame(w, bg=theme.BG); bar.pack(fill="x", padx=22, pady=(8, 18))
