@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""📊 [2026-12-16] 리포트(#report) 탭 안의 실시간 방문자·미니게임 통계 섹션 — 박상준님·아리님 두 사람만.
+"""📊 [2026-12-16] 리포트(#report) 탭 안의 실시간 방문자·미니게임 통계 섹션 — 유미·아리 두 사람만.
 
   사용: python3 tests/web_visit_stats_report_test.py
   소스 점검만 한다(브라우저 없이): 화이트리스트·인증 호출·숨김·UI 구성·기존 리포트 유지.
@@ -53,6 +53,10 @@ for needle, label in (
     ('🕒 최근 방문 기록', '최근 방문 기록'), ('onclick="vstLoad()"', '새로고침 버튼'),
 ):
     ok('UI: ' + label, needle in SRC)
+
+# 4b) 화면·소스 어디에도 사장님 실명이 남지 않는다 (2026-12-16)
+ok('index.html 에 실명 표기가 없다', '\ubc15\uc0c1\uc900' not in SRC)
+ok('전용 표시는 유미 · 아리 전용', '유미 · 아리 전용' in SRC)
 
 # 5) 최근 방문 이름 등은 escape 해서 그린다
 ok('최근 방문 who 를 esc 로 출력', '${esc(x.who||"비로그인")}' in SRC)
