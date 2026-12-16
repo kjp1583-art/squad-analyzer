@@ -213,7 +213,10 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .side.no-art{background:
     radial-gradient(120% 55% at 82% -12%, color-mix(in srgb, var(--purple) 18%, transparent), transparent 62%),
     linear-gradient(180deg, color-mix(in srgb, #0d1424 96%, transparent), color-mix(in srgb, #070b14 99%, transparent))}
-.side.no-art .side-stack{justify-content:space-evenly; gap:10px}
+.side.no-art .side-stack{justify-content:space-evenly; gap:11px}
+.side.no-art .synergy{padding:10px 12px 11px}
+.side.no-art .syn-lines{margin-top:6px}
+.side.no-art .bubble{padding:9px 13px}
 .side.no-art .radar-card{margin-top:0}
 .side.no-art .radar{max-height:190px}
 .side-video,.side-poster{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 22%;
