@@ -1250,6 +1250,10 @@ class _TeeLog:
             except Exception: pass
 
 
+_BOOT_T0 = [time.time()]
+_LOG_FH = [None]   # 로그 파일 핸들 — 멈춤 감시(faulthandler)가 스레드 위치를 여기에 쓴다
+
+
 def _start_file_log():
     try:
         if os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > 5 * 1024 * 1024:
@@ -1257,6 +1261,7 @@ def _start_file_log():
         fh = open(LOG_PATH, "a", encoding="utf-8", errors="replace")
         fh.write(f"\n===== 시작 {time.strftime('%Y-%m-%d %H:%M:%S')} v{CURRENT_VERSION} =====\n")
         fh.flush()
+        _LOG_FH[0] = fh
         sys.stdout = _TeeLog(sys.stdout, fh)
         sys.stderr = _TeeLog(sys.stderr, fh)
     except Exception: pass
@@ -15070,6 +15075,300 @@ def _process_running(exe_name):
         return None
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# 🪟 [2026-12-16 사장님 제보 '분석기가 백그라운드에서 실행 중인데 화면이 안 뜨고 작동도 제대로 안 한다']
+#   원인: 단일 인스턴스 잠금(뮤텍스)이 '이미 실행 중'이면 두 번째 실행을 **아무 말 없이** 끝냈다.
+#   그런데 이미 떠 있는 쪽이 ① 부팅 자동실행(--stealth)으로 숨어서 롤을 기다리는 중이거나
+#   ② 화면 스레드가 멈춘(응답 없음) 상태면, 아이콘을 아무리 눌러도 창은 안 뜨고 프로세스만 남아 보인다.
+#   이제 두 번째 실행은 그냥 꺼지지 않는다:
+#     1) 먼저 떠 있는 분석기에게 '창 띄워' 신호(이벤트) → 화면 스레드가 받아 창을 앞으로 + 응답 신호.
+#     2) 응답이 없으면 그 프로세스를 직접 본다 — 보이는 창이 살아 있으면 앞으로, 막 켜지는 중(90초 이내)이면 기다림,
+#        숨었거나 멈춘 것이면 정리하고 이번 실행이 이어받는다.
+#   부팅 자동실행(--stealth) 중복은 예전처럼 조용히 끝낸다(부팅 때 창을 띄우면 안 된다).
+# ══════════════════════════════════════════════════════════════════════════════
+SI_MUTEX_NAME = "Global\\SquadAnalyzer_SingleInstance"
+SI_SHOW_EVENT = "Local\\SquadAnalyzer_ShowRequest"      # 두 번째 실행 → 기존 분석기: 창 띄워
+SI_ACK_EVENT = "Local\\SquadAnalyzer_ShowAck"           # 기존 분석기(화면 스레드) → 두 번째 실행: 띄웠다
+SI_ACK_WAIT_S = 8.0          # 기존 분석기가 응답할 때까지 기다리는 시간
+SI_YOUNG_S = 90.0            # 이보다 최근에 켜진 프로세스는 '아직 켜지는 중' — 정리하지 않는다
+SI_TITLE_PREFIX = "스쿼드해체분석기"
+SI_EXE_NAMES = ("squad_analyzer.exe",)
+_SI = {"mutex": None, "show": None, "ack": None, "k": None}
+
+
+def _si_plan(acked, frozen, stealth, others):
+    """두 번째 실행이 무엇을 할지(순수 함수 — 시험용).
+       others: [{"pid": int, "age": 초 또는 None, "win": "visible"|"hidden"|"hung"|None}]
+       반환: ("exit", 이유) | ("front", pid) | ("kill", [pid…]) | ("continue", 이유)"""
+    if stealth: return ("exit", "boot-dup")            # 부팅 자동실행 중복 — 창을 띄우지 않는다
+    if acked: return ("exit", "acked")                 # 기존 분석기가 창을 띄웠다
+    if not frozen: return ("exit", "dev")              # 개발 실행(python)은 다른 프로세스를 건드리지 않는다
+    others = [o for o in (others or []) if o and o.get("pid")]
+    if not others: return ("exit", "no-holder")        # 잠금은 있는데 프로세스를 못 찾음(다른 세션 등) — 중복 실행 방지가 우선
+    if any(o.get("win") == "visible" for o in others):
+        return ("front", next(o["pid"] for o in others if o.get("win") == "visible"))
+    if any((o.get("age") is not None and o["age"] < SI_YOUNG_S) for o in others):
+        return ("exit", "starting")                    # 막 켜지는 중 — 신호는 남아 있어 창이 뜨면 앞으로 온다
+    return ("kill", [o["pid"] for o in others])
+
+
+def _si_k32():
+    if _SI.get("k") is not None: return _SI["k"]
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateMutexW.restype = wintypes.HANDLE
+    k.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    k.CreateEventW.restype = wintypes.HANDLE
+    k.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+    k.SetEvent.argtypes = [wintypes.HANDLE]; k.ResetEvent.argtypes = [wintypes.HANDLE]
+    k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]; k.WaitForSingleObject.restype = wintypes.DWORD
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    k.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    k.GetSystemTimeAsFileTime.argtypes = [ctypes.POINTER(wintypes.FILETIME)]
+    _SI["k"] = k        # 핸들 인자형(64비트)을 지정해 둔 전용 객체 — 이벤트 확인도 이걸로 한다
+    return k
+
+
+def _si_events():
+    """창 띄우기 신호용 이벤트 두 개를 만든다(이미 있으면 연다). 자동 리셋 — 한 번 받으면 꺼진다."""
+    try:
+        k = _si_k32()
+        if not _SI.get("show"): _SI["show"] = k.CreateEventW(None, False, False, SI_SHOW_EVENT)
+        if not _SI.get("ack"): _SI["ack"] = k.CreateEventW(None, False, False, SI_ACK_EVENT)
+    except Exception as e:
+        print(f"[instance] 신호 이벤트 생성 실패: {type(e).__name__} {e}", flush=True)
+
+
+def _si_pids_by_exe(names):
+    """그 exe 이름(들)로 돌고 있는 PID 집합. 실패하면 빈 집합."""
+    out = set()
+    try:
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        class _PE(ctypes.Structure):
+            _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                        ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_void_p),
+                        ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                        ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                        ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+        k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        k.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PE)]
+        k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PE)]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        want = {str(n or "").lower() for n in names if n}
+        snap = k.CreateToolhelp32Snapshot(0x00000002, 0)
+        if not snap or int(snap) == -1: return out
+        try:
+            ent = _PE(); ent.dwSize = ctypes.sizeof(ent)
+            ok = k.Process32FirstW(snap, ctypes.byref(ent))
+            while ok:
+                if str(ent.szExeFile or "").lower() in want: out.add(int(ent.th32ProcessID))
+                ok = k.Process32NextW(snap, ctypes.byref(ent))
+        finally:
+            k.CloseHandle(snap)
+    except Exception:
+        pass
+    return out
+
+
+def _si_windows():
+    """제목이 '스쿼드해체분석기' 로 시작하는 최상위 창 → [(hwnd, pid, 보이는지)]. 숨긴(withdraw) Tk 창도 제목은 남아 있다."""
+    res = []
+    try:
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        u.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+        u.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        u.IsWindowVisible.argtypes = [wintypes.HWND]
+        PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def _cb(hwnd, _lp):
+            try:
+                n = u.GetWindowTextLengthW(hwnd)
+                if n > 0:
+                    buf = ctypes.create_unicode_buffer(n + 1); u.GetWindowTextW(hwnd, buf, n + 1)
+                    if buf.value.startswith(SI_TITLE_PREFIX):
+                        pid = wintypes.DWORD(0); u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                        res.append((hwnd, int(pid.value), bool(u.IsWindowVisible(hwnd))))
+            except Exception: pass
+            return True
+        u.EnumWindows(PROC(_cb), 0)
+    except Exception:
+        pass
+    return res
+
+
+def _si_window_alive(hwnd, timeout_ms=2000):
+    """창이 메시지를 처리하나(응답 없음이 아닌가). WM_NULL 을 시간 제한으로 보내 본다."""
+    try:
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        u.SendMessageTimeoutW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+                                          wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t)]
+        out = ctypes.c_size_t(0)
+        return bool(u.SendMessageTimeoutW(hwnd, 0x0000, 0, 0, 0x0002, int(timeout_ms), ctypes.byref(out)))   # SMTO_ABORTIFHUNG
+    except Exception:
+        return False
+
+
+def _si_proc_age(k, pid):
+    """프로세스가 켜진 지 몇 초. 모르면 None."""
+    try:
+        from ctypes import wintypes
+        h = k.OpenProcess(0x1000, False, int(pid))            # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h: return None
+        try:
+            c, e, kt, ut = (wintypes.FILETIME() for _ in range(4))
+            if not k.GetProcessTimes(h, ctypes.byref(c), ctypes.byref(e), ctypes.byref(kt), ctypes.byref(ut)): return None
+            now = wintypes.FILETIME(); k.GetSystemTimeAsFileTime(ctypes.byref(now))
+            f = lambda t: (int(t.dwHighDateTime) << 32) | int(t.dwLowDateTime)
+            return max(0.0, (f(now) - f(c)) / 10_000_000.0)
+        finally:
+            k.CloseHandle(h)
+    except Exception:
+        return None
+
+
+def _si_front(hwnd):
+    try:
+        u = ctypes.windll.user32
+        if u.IsIconic(hwnd): u.ShowWindow(hwnd, 9)            # SW_RESTORE
+        else: u.ShowWindow(hwnd, 5)                           # SW_SHOW
+        u.SetForegroundWindow(hwnd)
+    except Exception: pass
+
+
+def _si_kill(k, pids):
+    for pid in pids:
+        try:
+            h = k.OpenProcess(0x0001 | 0x00100000, False, int(pid))   # PROCESS_TERMINATE | SYNCHRONIZE
+            if not h:
+                print(f"[instance] PID {pid} 열기 실패(권한) — 정리 못 함", flush=True); continue
+            try:
+                ok = k.TerminateProcess(h, 1)
+                k.WaitForSingleObject(h, 5000)
+                print(f"[instance] 숨었거나 멈춘 분석기 PID {pid} 정리 {'완료' if ok else '실패'}", flush=True)
+            finally:
+                k.CloseHandle(h)
+        except Exception as e:
+            print(f"[instance] PID {pid} 정리 오류: {type(e).__name__} {e}", flush=True)
+
+
+def _single_instance_acquire():
+    """단일 인스턴스 잠금. 이미 떠 있으면 위 규칙대로 그 창을 불러오거나 정리한다.
+       이번 실행이 이어서 켜져야 하면 반환하고, 끝나야 하면 여기서 프로세스를 끝낸다."""
+    try:
+        k = _si_k32()
+    except Exception as e:
+        print(f"[instance] kernel32 준비 실패 — 잠금 없이 계속: {e}", flush=True); return
+    h = k.CreateMutexW(None, False, SI_MUTEX_NAME)
+    err = ctypes.get_last_error()
+    _SI["mutex"] = h                                         # 핸들을 쥐고 있어야 잠금이 유지된다
+    _si_events()
+    if not h:
+        print(f"[instance] 잠금 생성 실패(오류 {err}) — 잠금 없이 계속", flush=True); return
+    if err != 183: return                                    # ERROR_ALREADY_EXISTS 가 아니면 우리가 첫 실행
+    stealth = "--stealth" in sys.argv
+    frozen = bool(getattr(sys, "frozen", False))
+    print(f"[instance] 이미 실행 중인 분석기가 있음 (stealth={stealth})", flush=True)
+    acked = False
+    if not stealth:
+        try:
+            k.ResetEvent(_SI["ack"]); k.SetEvent(_SI["show"])
+            acked = (k.WaitForSingleObject(_SI["ack"], int(SI_ACK_WAIT_S * 1000)) == 0)
+        except Exception: acked = False
+    me = os.getpid()
+    others = []
+    if not stealth and not acked and frozen:
+        # 정리 대상은 '분석기 exe 이름'으로 도는 프로세스만 — 같은 제목의 브라우저 탭(클랜 웹) 같은 남의 프로그램은 절대 건드리지 않는다
+        pids = _si_pids_by_exe(set(SI_EXE_NAMES) | {os.path.basename(sys.executable)}) - {me}
+        wins = [w for w in _si_windows() if w[1] in pids]
+        for pid in sorted(pids):
+            mine = [w for w in wins if w[1] == pid]
+            st = None
+            if mine:
+                vis = [w for w in mine if w[2]]
+                if vis and _si_window_alive(vis[0][0]): st = "visible"
+                elif any(_si_window_alive(w[0]) for w in mine): st = "hidden"
+                else: st = "hung"
+            others.append({"pid": pid, "age": _si_proc_age(k, pid), "win": st, "hwnd": (mine[0][0] if mine else None)})
+        print("[instance] 기존 프로세스: " + ", ".join(
+            f"PID {o['pid']} 창={o['win'] or '없음'} 켜진지={'?' if o['age'] is None else int(o['age'])}초" for o in others), flush=True)
+    act, arg = _si_plan(acked, frozen, stealth, others)
+    if act == "exit":
+        print(f"[instance] 이번 실행은 끝냄 ({arg})", flush=True); os._exit(0)
+    if act == "front":
+        hw = next((o.get("hwnd") for o in others if o["pid"] == arg), None)
+        vis = [w for w in _si_windows() if w[1] == arg and w[2]]
+        if vis: hw = vis[0][0]
+        if hw: _si_front(hw)
+        print(f"[instance] 떠 있는 창(PID {arg})을 앞으로 불러오고 이번 실행은 끝냄", flush=True); os._exit(0)
+    if act == "kill":
+        print(f"[instance] 기존 분석기가 응답하지 않음 — 정리 후 이번 실행이 이어받음: {arg}", flush=True)
+        _si_kill(k, arg)
+        try: k.ResetEvent(_SI["show"])                         # 죽은 쪽에 보낸 신호가 우리 창에 남지 않게
+        except Exception: pass
+
+
+def _si_take_show_request():
+    """화면 스레드에서 부른다: '창 띄워' 신호가 와 있으면 True(그리고 응답 신호를 보낸다)."""
+    try:
+        if not _SI.get("show"): return False
+        k = _si_k32()
+        if k.WaitForSingleObject(_SI["show"], 0) != 0: return False
+        if _SI.get("ack"): k.SetEvent(_SI["ack"])
+        return True
+    except Exception:
+        return False
+
+
+def _show_root_front(root):
+    """숨김·최소화된 메인 창을 앞으로(화면 스레드 전용)."""
+    try:
+        root.deiconify()
+        if root.state() == "iconic": root.state("normal")
+        root.lift()
+        root.attributes("-topmost", True)
+        root.after(150, lambda: root.attributes("-topmost", False))
+        try: root.focus_force()
+        except Exception: pass
+        with gui_lock: gui_data["is_hidden"] = False
+    except Exception as e:
+        print(f"[instance] 창 앞으로 불러오기 실패: {e}", flush=True)
+
+
+# 🩺 화면 스레드 감시 — 멈추면 그때 모든 스레드가 어디 있었는지 로그에 남긴다(다음엔 원인을 바로 본다)
+UI_STALL_S = 60.0
+_UI_BEAT = [0.0]
+_UI_STALL = {"logged": False}
+
+
+def _ui_watchdog_loop():
+    import faulthandler
+    while True:
+        time.sleep(15)
+        try:
+            b = _UI_BEAT[0]
+            if not b: continue
+            gap = time.time() - b
+            if gap > UI_STALL_S and not _UI_STALL["logged"]:
+                _UI_STALL["logged"] = True
+                print(f"[watchdog] 화면 스레드가 {int(gap)}초째 응답 없음 — 스레드 위치 기록", flush=True)
+                fh = _LOG_FH[0]
+                if fh is not None:
+                    try: fh.flush(); faulthandler.dump_traceback(file=fh, all_threads=True); fh.flush()
+                    except Exception: pass
+            elif gap <= UI_STALL_S and _UI_STALL["logged"]:
+                _UI_STALL["logged"] = False
+                print("[watchdog] 화면 스레드 다시 응답함", flush=True)
+        except Exception:
+            pass
+
+
 # 🔍 [2026-12-15 사장님 요청 '윈도우 텍스트 배율(125%)을 분석기에는 반영하지 말고 100% 고정']
 #   ① 프로세스를 DPI 인식으로 선언 → Windows 가 창을 통째로 늘리지 않는다(늘리면 글자가 흐려짐).
 #   ② 그런데 DPI 인식 상태의 Tk 는 시작할 때 'tk scaling' 을 화면 DPI/72 로 잡는다(125% = 120/72 = 1.667).
@@ -16958,6 +17257,28 @@ def create_graphic_ui():
         root.after(700, _poll_update_exit)
     root.after(1500, _poll_update_exit)
 
+    # 🪟 [2026-12-16] 다른 실행(아이콘 다시 누름)이 보낸 '창 띄워' 신호 — 숨김(--stealth)·최소화 상태여도 창을 앞으로
+    def _poll_show_request():
+        try:
+            if _si_take_show_request():
+                print("[instance] 다시 실행 신호 받음 — 창을 앞으로 띄움", flush=True)
+                _show_root_front(root)
+        except Exception: pass
+        root.after(400, _poll_show_request)
+    root.after(200, _poll_show_request)
+
+    # 🩺 화면 스레드 심장박동(멈춤 감시용) + 시작 완료 기록
+    def _ui_beat():
+        _UI_BEAT[0] = time.time()
+        root.after(5000, _ui_beat)
+    def _ui_ready():
+        try:
+            import faulthandler; faulthandler.cancel_dump_traceback_later()
+        except Exception: pass
+        print(f"[startup] 창 준비 완료 ({time.time() - _BOOT_T0[0]:.1f}초, stealth={'--stealth' in sys.argv})", flush=True)
+        _ui_beat()
+    root.after(0, _ui_ready)
+
     root.mainloop()
 
 class ClanRankingWindow(tk.Toplevel):
@@ -17965,15 +18286,24 @@ class OnlineUsersWindow(tk.Toplevel):
 
 if __name__ == "__main__":
     _start_file_log()          # 🗒️ 실행 폴더 analyzer_log.txt 에 기록 남기기(창 모드라 콘솔이 없음)
+    _BOOT_T0[0] = time.time()
+    print(f"[startup] 실행 인자: {' '.join(sys.argv[1:]) or '(없음)'} PID {os.getpid()}", flush=True)
     # 🔥 단일 인스턴스 잠금 — 중복 실행 차단(실행횟수가 인스턴스마다 중복 누적되던 문제 해결)
+    #    [2026-12-16] 이미 떠 있으면 그냥 꺼지지 않고 그 창을 불러오거나, 숨었거나 멈춘 것이면 정리하고 이어받는다
     try:
-        import ctypes
-        _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        _k32.CreateMutexW(None, False, "Global\\SquadAnalyzer_SingleInstance")
-        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS (이미 실행 중일 때만)
-            sys.exit(0)
-    except Exception:
-        pass
+        _single_instance_acquire()
+    except SystemExit:
+        raise
+    except Exception as _sie:
+        print(f"[instance] 단일 실행 확인 오류(계속 진행): {type(_sie).__name__} {_sie}", flush=True)
+    # 🩺 시작이 2분 넘게 안 끝나면 그때 모든 스레드 위치를 로그에 남긴다 + 화면 스레드 멈춤 감시
+    try:
+        import faulthandler
+        if _LOG_FH[0] is not None:
+            faulthandler.enable(file=_LOG_FH[0], all_threads=True)
+            faulthandler.dump_traceback_later(120, repeat=False, file=_LOG_FH[0])
+    except Exception: pass
+    threading.Thread(target=_ui_watchdog_loop, daemon=True).start()
 
     if APP_CONFIG.get("windows_startup"):
         # 설치 위치를 옮기거나 재설치하면 등록된 경로가 옛 경로로 남아 조용히 실패한다 — 매 시작 시 맞춘다
@@ -18021,4 +18351,21 @@ if __name__ == "__main__":
     threading.Thread(target=_lcu_backfill_loop, daemon=True).start()        # 🕰️ LCU 전적 백필(분석기 없이 치른 커스텀 회수)
     threading.Thread(target=ad_banner_engine, daemon=True).start()
     
-    create_graphic_ui()
+    try:
+        create_graphic_ui()
+    except Exception as _ue:
+        # 창을 못 만들고 죽으면 예전엔 아무 표시 없이 사라지거나 프로세스만 남았다 — 기록하고 알리고 확실히 끝낸다
+        import traceback
+        print(f"[startup] 화면 생성 실패: {type(_ue).__name__} {_ue}\n{traceback.format_exc()}", flush=True)
+        try:
+            ctypes.windll.user32.MessageBoxW(None, f"스쿼드해체분석기 화면을 여는 중 오류가 났어요.\n\n{type(_ue).__name__}: {_ue}\n\n자세한 기록: {LOG_PATH}",
+                                             "스쿼드해체분석기", 0x10)
+        except Exception: pass
+        try: sys.stdout.flush()
+        except Exception: pass
+        os._exit(1)
+    # 창이 닫혔는데 백그라운드 작업 때문에 프로세스가 남는 일이 없게 확실히 끝낸다
+    print("[startup] 화면 종료 — 프로세스 종료", flush=True)
+    try: sys.stdout.flush()
+    except Exception: pass
+    os._exit(0)
