@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-# 📣 '호출자초대' 단위 테스트 — 봇 /called 조회 → LCU 로비 초대 — `python desktop/called_invite_test.py`
+# 📣 '호출자초대' 단위 테스트 — 봇 /attend/state(웹 내전출석 호출 확정 명단)·/called 조회 → LCU 로비 초대
+#   `python desktop/called_invite_test.py`
 #   실제 함수 소스를 잘라 exec 하고, LCU·HTTP 는 가짜로 바꿔 끼운다(롤 클라이언트 없이 돈다).
 import os, sys, json
 SRC = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "squad_analyzer.py"), encoding="utf-8").read()
-i = SRC.index("def _invite_called_members():")
+i = SRC.index("ATTEND_STATE_URL = ")
 j = SRC.index("def ping_called_at_gamestart")
 RES = []
 def check(n, c, info=""):
@@ -13,16 +14,21 @@ class _Resp:
     def __init__(s, code=200, obj=None): s.status_code = code; s.ok = code < 400; s._o = obj or {}
     def json(s): return s._o
 class _Req:
-    def __init__(s, called=None, post_code=200, get_fail=False):
+    def __init__(s, called=None, post_code=200, get_fail=False, state=None, state_fail=False):
         s.called = called or []; s.post_code = post_code; s.get_fail = get_fail; s.posts = []; s.oks = []
+        s.state = state; s.state_fail = state_fail
     def get(s, url, timeout=0, **k):
         if s.get_fail: raise RuntimeError("boom")
-        s.oks.append(url); return _Resp(200, {"called": s.called, "count": len(s.called)})
+        s.oks.append(url)
+        if "/attend/state" in url:
+            if s.state_fail: raise RuntimeError("state down")
+            if s.state is not None: return _Resp(200, s.state)
+        return _Resp(200, {"called": s.called, "count": len(s.called)})
     def post(s, url, data=None, headers=None, verify=False, timeout=0, **k):
         s.posts.append(json.loads(data)); return _Resp(s.post_code, {})
 
-def build(called=None, ids=None, me="나#KR1", lcu=True, post_code=200, get_fail=False):
-    R = _Req(called, post_code, get_fail)
+def build(called=None, ids=None, me="나#KR1", lcu=True, post_code=200, get_fail=False, state=None, state_fail=False):
+    R = _Req(called, post_code, get_fail, state, state_fail)
     ids = ids or {}
     gg = {
         "requests": R, "json": json, "print": lambda *a, **k: None,
@@ -33,7 +39,12 @@ def build(called=None, ids=None, me="나#KR1", lcu=True, post_code=200, get_fail
         "_inv_norm": lambda s_: (s_ or "").replace(" ", "").strip().lower(),
     }
     exec(SRC[i:j], gg)
+    gg["ATTEND_STATE_URL"] = "https://bot.test/attend/state"
     return gg["_invite_called_members"], R
+
+def roster(**kw):
+    f, R = build(**kw)
+    return f.__globals__["_fetch_called_roster"], R
 
 # ① 롤 클라이언트 없음
 f, _ = build(lcu=False)
@@ -84,6 +95,45 @@ f, R = build(called=[{"riot": ""}, {"name": "x"}], ids={})
 ok, msg = f()
 check("riot 비면 호출자 없음으로 처리", ok is False, msg)
 
+# ── [2026-12-16] 웹 ⚔️내전출석 '호출 확정' 명단 연동 ──────────────────────────
+st = {"ok": True, "callers": [{"name": "가렌장인", "uid": "1", "riot": "가렌장인#KR1", "note": "1팀"},
+                              {"name": "리신장인", "uid": "2", "riot": "리신장인#Teana", "note": ""}]}
+g, R = roster(state=st, called=[{"riot": "옛호출자#KR1"}])
+ok, rs, _ = g()
+check("명단 = /attend/state 호출 확정 칸(‘/called’ 아님)", ok and [r["riot"] for r in rs] == ["가렌장인#KR1", "리신장인#Teana"], rs)
+check("메모(note)도 같이 온다", rs and rs[0]["note"] == "1팀", rs)
+
+g, R = roster(state={"ok": True, "callers": []}, called=[{"riot": "옛호출자#KR1"}])
+ok, rs, _ = g()
+check("웹 명단이 비면 비어 있음(옛 /called 로 채우지 않음)", ok and rs == [], rs)
+
+g, R = roster(state_fail=True, called=[{"riot": "가렌장인#KR1", "name": "가렌장인"}])
+ok, rs, _ = g()
+check("/attend/state 를 못 읽으면 /called 로 받친다", ok and [r["riot"] for r in rs] == ["가렌장인#KR1"], rs)
+
+g, R = roster(state={"ok": True, "callers": [{"name": "가렌장인", "uid": "1"}, {"name": "새사람", "uid": "3"}]},
+              called=[{"riot": "가렌장인#KR1", "name": "가렌장인"}])
+ok, rs, _ = g()
+check("봇이 riot 을 안 주면 /called 이름으로 빌리고, 없으면 이름 그대로", ok and [r["riot"] for r in rs] == ["가렌장인#KR1", "새사람"], rs)
+
+g, R = roster(state={"ok": True, "callers": [{"name": "가", "riot": "가#1"}, {"name": "가 ", "riot": "가#1"}]})
+ok, rs, _ = g()
+check("명단 중복(같은 롤닉) 제거", ok and len(rs) == 1, rs)
+
+# 선택 초대 — 고른 사람만
+f, R = build(state=st, ids={"가렌장인#KR1": 11, "리신장인#Teana": 22})
+ok, msg = f(selected=["리신장인#Teana"])
+check("고른 1명만 초대", ok and R.posts == [[{"toSummonerId": 22}]] and "1명" in msg, (msg, R.posts))
+check("선택 초대는 명단을 다시 읽지 않는다", not any("/attend/state" in u for u in R.oks), R.oks)
+
+f, R = build(state=st, ids={"나#KR1": 9})
+ok, msg = f(selected=["나#KR1"])
+check("본인만 고르면 안내·초대 없음", ok is False and not R.posts and "골라" in msg, msg)
+
+f, R = build(state=st, ids={"가렌장인#KR1": 11, "리신장인#Teana": 22})
+ok, msg = f()
+check("selected 없으면 웹 명단 전원 초대(예전 동작)", ok and len(R.posts[0]) == 2, R.posts)
+
 print()
 print(f"{sum(RES)}/{len(RES)} 통과")
-sys.exit(0 if all(RES) and len(RES) >= 9 else 1)
+sys.exit(0 if all(RES) and len(RES) >= 19 else 1)
