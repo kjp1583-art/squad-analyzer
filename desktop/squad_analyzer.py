@@ -12958,11 +12958,14 @@ def _brief_champ_by_id(cid):
     try: return str(GLOBAL_NUMERIC_CHAMP_MAP.get(cid) or "")
     except Exception: return ""
 
-def _brief_pseudo_live(blue, red, lock_champs=None):
-    """로딩창(GameStart)엔 2999 라이브 API 가 아직 응답하지 않는다 — LCU 로스터·확정 픽으로
+def _brief_pseudo_live(blue, red, lock_champs=None, lock_spells=None):
+    """로딩창(GameStart)엔 2999 라이브 API 가 아직 응답하지 않는다 — LCU 로스터·확정 픽·스펠로
        liveclientdata/playerlist 와 같은 모양을 만들어 브리핑 로직을 그대로 태운다.
-       포지션은 밴픽에서 확정된 chosen_pos_icon(없으면 'NONE'→빈 값=라인 꼬임 판정 생략)."""
+       포지션은 밴픽에서 확정된 chosen_pos_icon(없으면 'NONE'→빈 값=라인 꼬임 판정 생략).
+       [v84.28b] lock_spells = {puuid: {spell1Id, spell2Id}} (또는 (s1,s2)) → summonerSpells 모양으로.
+       로딩창 브리핑에서도 맞라이너 스펠(점화·순간이동…)을 말하기 위해서다."""
     lock = lock_champs or {}
+    lsp = lock_spells or {}
     out = []
     for side_key, entries in (("blue", blue), ("red", red)):
         for p in entries or []:
@@ -12971,14 +12974,30 @@ def _brief_pseudo_live(blue, red, lock_champs=None):
             pu = str(p.get("puuid") or "").strip().lower()
             try: kor = _brief_champ_by_id(lock.get(pu))
             except Exception: kor = ""
+            spells = {}
+            try:
+                sp = lsp.get(pu)
+                s1 = s2 = 0
+                if isinstance(sp, dict):
+                    s1, s2 = int(sp.get("spell1Id") or 0), int(sp.get("spell2Id") or 0)
+                elif isinstance(sp, (list, tuple)) and len(sp) >= 2:
+                    s1, s2 = int(sp[0] or 0), int(sp[1] or 0)
+                if not (s1 or s2):
+                    s1, s2 = int(p.get("spell1Id") or 0), int(p.get("spell2Id") or 0)
+                k1 = _LCU_BF_SPELL.get(s1, "") if s1 else ""
+                k2 = _LCU_BF_SPELL.get(s2, "") if s2 else ""
+                if k1: spells["summonerSpellOne"] = {"rawDisplayName": k1}
+                if k2: spells["summonerSpellTwo"] = {"rawDisplayName": k2}
+            except Exception:
+                spells = {}
             out.append({"summonerName": _brief_base_name(p), "riotIdGameName": _brief_base_name(p),
                         "puuid": p.get("puuid") or "",
                         "team": "ORDER" if side_key == "blue" else "CHAOS",
                         "position": pos if pos in _BRIEF_POS_KO else "",
-                        "championName": kor})
+                        "championName": kor, "summonerSpells": spells})
     return out
 
-def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=None):
+def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=None, lock_spells=None):
     """브리핑 생성·재생(데몬 스레드).
        [v83.83] 로딩창(GameStart)에서 부른다 — 2999 라이브 API 가 없어도 LCU 로스터·확정 픽만으로 말한다.
        자료가 정말 없을 때만 스스로 물러나 다음 폴링에서 재시도한다."""
@@ -12990,11 +13009,14 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
             try: _cid = int(_v or 0)
             except Exception: _cid = 0
             if _cid > 0: lock[str(_k or "").strip().lower()] = _cid
+        lspells = {}
+        for _k, _v in (lock_spells or {}).items():
+            if _v: lspells[str(_k or "").strip().lower()] = _v
         live = _brief_live_json("playerlist")
         live = list(live) if isinstance(live, list) else []
         if not live:
-            # 🎙 [v83.83] 로딩창은 라이브 API 가 없다 — LCU 로스터로 조립해 로딩 중에 읽는다.
-            live = _brief_pseudo_live(blue, red, lock)
+            # 🎙 [v83.83] 로딩창은 라이브 API 가 없다 — LCU 로스터(확정 픽·스펠 포함)로 조립해 로딩 중에 읽는다.
+            live = _brief_pseudo_live(blue, red, lock, lspells)
             if live:
                 print(f"[brief] 라이브 API 없음({phase or '?'}) — LCU 로스터 {len(live)}명으로 브리핑 조립", flush=True)
         if not live:
@@ -13085,7 +13107,7 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
             with _BRIEF_GUARD: _BRIEF_STATE["pending"] = False
         except Exception: pass
 
-def _ingame_briefing_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_puuid="", lock_champs=None):
+def _ingame_briefing_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_puuid="", lock_champs=None, lock_spells=None):
     """LCU 폴링 루프가 인게임 중 호출 — 여기서는 스레드만 띄우고 절대 기다리지 않는다.
        [v83.83] GameStart(로딩창)에서도 부른다 — 로딩 중에 말해야 게임 시작 뒤에 늦게 들리지 않는다.
        반환값은 로그·테스트용: off/설정꺼짐 · none/키없음 · done/이미함 · busy/진행중 · throttled/방금시도 · started."""
@@ -13102,7 +13124,7 @@ def _ingame_briefing_tick(game_id=None, blue=None, red=None, game_seq=0, phase="
             _BRIEF_STATE["last_try"] = now
             _BRIEF_STATE["pending"] = True
         threading.Thread(target=_ingame_briefing_worker,
-                         args=(key, list(blue or []), list(red or []), phase, my_puuid, dict(lock_champs or {})),
+                         args=(key, list(blue or []), list(red or []), phase, my_puuid, dict(lock_champs or {}), dict(lock_spells or {})),
                          daemon=True).start()
         return "started"
     except Exception as e:
@@ -13712,15 +13734,30 @@ def lcu_core_backend_loop():
                     _brief_lock = dict(frozen_lock_champ or {})
                     try: _brief_lock.update(global_lock_champ_map or {})
                     except Exception: pass
+                    _brief_spells = {}
                     try:
                         for _sel in ((gf_json.get("gameData") or {}).get("playerChampionSelections") or []):
                             _spu = str((_sel or {}).get("puuid") or "").strip().lower()
                             try: _scid = int((_sel or {}).get("championId") or 0)
                             except Exception: _scid = 0
                             if _spu and _scid > 0: _brief_lock[_spu] = _scid
+                            try:
+                                _s1 = int((_sel or {}).get("spell1Id") or 0)
+                                _s2 = int((_sel or {}).get("spell2Id") or 0)
+                                if _spu and (_s1 or _s2):
+                                    _brief_spells[_spu] = {"spell1Id": _s1, "spell2Id": _s2}
+                            except Exception: pass
+                        for _bp in list(temp_blue or []) + list(temp_red or []):
+                            _bpu = str((_bp or {}).get("puuid") or "").strip().lower()
+                            if _bpu and _bpu not in _brief_spells and ((_bp or {}).get("spell1Id") or (_bp or {}).get("spell2Id")):
+                                try:
+                                    _brief_spells[_bpu] = {"spell1Id": int(_bp.get("spell1Id") or 0),
+                                                            "spell2Id": int(_bp.get("spell2Id") or 0)}
+                                except Exception: pass
                     except Exception: pass
                     _ingame_briefing_tick(session_game_id, temp_blue, temp_red, game_seq,
-                                          phase=current_phase, my_puuid=global_my_puuid, lock_champs=_brief_lock)
+                                          phase=current_phase, my_puuid=global_my_puuid, lock_champs=_brief_lock,
+                                          lock_spells=_brief_spells)
                     if current_phase == "InProgress":
                         _ingame_objective_tick(session_game_id, temp_blue, temp_red, game_seq,
                                                phase=current_phase, my_puuid=global_my_puuid, lock_champs=_brief_lock)

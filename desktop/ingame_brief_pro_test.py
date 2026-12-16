@@ -121,6 +121,8 @@ class Env:
             "_BRIEF_SIDE_KO": _const("_BRIEF_SIDE_KO"),
             "_PRO_BRIEF_SPELL_KEYS": _const("_PRO_BRIEF_SPELL_KEYS"),
             "_PRO_BRIEF_SPELL_DISPLAY": _const("_PRO_BRIEF_SPELL_DISPLAY"),
+            "_LCU_BF_SPELL": _const("_LCU_BF_SPELL"),
+            "_brief_champ_by_id": lambda cid: {1: "아리", 238: "제드"}.get(int(cid or 0), ""),
             "_BRIEF_VOICE_STYLE_LOCAL": _const("_BRIEF_VOICE_STYLE_LOCAL"),
             "INGAME_BRIEF_AI_MAX_CHARS": _const("INGAME_BRIEF_AI_MAX_CHARS"),
             "INGAME_OBJ_CALL_MAX_CHARS": _const("INGAME_OBJ_CALL_MAX_CHARS"),
@@ -155,7 +157,8 @@ class Env:
                      "_brief_match_live", "_brief_live_spells", "_brief_my_live", "_brief_pro_payload",
                      "_brief_clean_ai", "_brief_host_prompt", "_pro_ingame_brief_request", "_brief_has_ai_access",
                      "_brief_pro_ai_comment", "_brief_objective_call", "_brief_objective_due", "_brief_obj_claim",
-                     "_ingame_objective_worker", "_ingame_objective_tick", "_brief_ai_comment", "_brief_play_clip_plan"):
+                     "_ingame_objective_worker", "_ingame_objective_tick", "_brief_ai_comment", "_brief_play_clip_plan",
+                     "_brief_pseudo_live"):
             node = _DEFS.get(name)
             assert node is not None, f"{name} 를 squad_analyzer.py 에서 찾지 못했습니다"
             exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), SRC, "exec"), self.ns)
@@ -380,9 +383,45 @@ class ProBriefTest(unittest.TestCase):
         self.assertEqual(env.mci, ["/fake/clip1.mp3"])
         self.assertEqual(env.spoken, ["맞춤 전략 문장."])
 
+    # ── ⑨b 로딩창(GameStart) 브리핑에도 스펠이 들어간다 ───────────
+    def test_pseudo_live_gets_lcu_spells_at_loading(self):
+        env = Env()
+        blue = [P("우리미드#KR1", "p1", "MIDDLE"), P("우리탑#KR1", "p2", "TOP")]
+        red = [P("제드장인#KR1", "e1", "MIDDLE")]
+        ps = env["_brief_pseudo_live"](blue, red, {"p1": 1, "e1": 238},
+                                       {"p1": {"spell1Id": 4, "spell2Id": 14},
+                                        "e1": {"spell1Id": 4, "spell2Id": 12}})
+        self.assertEqual(env["_brief_live_spells"](ps[0]), ["점멸", "점화"])
+        self.assertEqual(env["_brief_live_spells"](ps[2]), ["점멸", "순간이동"])
+        self.assertEqual(ps[0]["championName"], "아리")
+        self.assertEqual(ps[2]["championName"], "제드")
+        # (s1, s2) 튜플 형태와 로스터의 spell1Id 필드도 받는다
+        ps2 = env["_brief_pseudo_live"]([dict(P("우리미드#KR1", "p1", "MIDDLE"), spell1Id=6, spell2Id=7)], [],
+                                        {"p1": 1}, None)
+        self.assertEqual(env["_brief_live_spells"](ps2[0]), ["유체화", "회복"])
+        ps3 = env["_brief_pseudo_live"](blue, red, {"p1": 1}, {"p1": (4, 14)})
+        self.assertEqual(env["_brief_live_spells"](ps3[0]), ["점멸", "점화"])
+        self.assertEqual(env["_brief_live_spells"](ps3[1]), [])       # 스펠 정보 없으면 빈 값
+
+    def test_loading_payload_has_lane_spells(self):
+        env = Env()
+        live = env["_brief_pseudo_live"]([P("우리미드#KR1", "p1", "MIDDLE")], [P("제드장인#KR1", "e1", "MIDDLE")],
+                                         {"p1": 1, "e1": 238},
+                                         {"p1": {"spell1Id": 4, "spell2Id": 14},
+                                          "e1": {"spell1Id": 4, "spell2Id": 12}})
+        ctx = {"my_side": "blue", "my_puuid": "p1", "blue": [], "red": [], "live": live, "game_time": 0}
+        pl = env["_brief_pro_payload"](ctx, event="start")
+        self.assertEqual(pl["me"]["champion"], "아리")
+        self.assertEqual(pl["me"]["spells"], ["점멸", "점화"])       # 소환사 주문까지 (점멸·점화 순)
+        self.assertEqual(pl["me"]["lane_enemy"]["champion"], "제드")
+        self.assertEqual(pl["me"]["lane_enemy"]["spells"], ["점멸", "순간이동"])
+
     # ── ⑩ 소스 연결·명칭 ─────────────────────────────────────────
     def test_source_wiring_and_rename(self):
         self.assertIn("_ingame_objective_tick(session_game_id, temp_blue, temp_red, game_seq,", SRC_TEXT)
+        self.assertIn("lock_spells=_brief_spells", SRC_TEXT)
+        self.assertIn('spell1Id") or 0', SRC_TEXT)
+        self.assertIn("_brief_pseudo_live(blue, red, lock, lspells)", SRC_TEXT)
         self.assertIn("if current_phase == \"InProgress\":", SRC_TEXT)
         self.assertIn("_ingame_objective_worker", SRC_TEXT)
         self.assertIn("INGAME_BRIEF_MAX_CHARS = 160", SRC_TEXT)
