@@ -231,7 +231,7 @@ class MigrateTest(unittest.TestCase):
         cfg = {"voice_pack": "ari", "spell_voice_pack": "ari"}
         self.assertTrue(ns["migrate_voice_pack"](cfg))
         self.assertEqual(cfg["voice_pack"], "default")
-        self.assertEqual(cfg["voice_pack_v"], 4)
+        self.assertEqual(cfg["voice_pack_v"], 5)
         cfg["voice_pack"] = "ari"          # 사용자가 다시 아리를 고른 뒤
         self.assertFalse(ns["migrate_voice_pack"](cfg), "두 번째 실행은 아무것도 바꾸지 않는다")
         self.assertEqual(cfg["voice_pack"], "ari")
@@ -243,7 +243,7 @@ class MigrateTest(unittest.TestCase):
         self.assertTrue(ns["migrate_voice_pack"](cfg))
         self.assertEqual(cfg["spell_voice_pack"], "ari")
         self.assertEqual(cfg["voice_pack"], "ari")
-        self.assertEqual(cfg["voice_pack_v"], 4)
+        self.assertEqual(cfg["voice_pack_v"], 5)
 
     def test_hee_choice_survives_first_migration(self):
         ns = {"print": lambda *a, **k: None}
@@ -253,6 +253,17 @@ class MigrateTest(unittest.TestCase):
         cfg["voice_pack"] = "hee"
         self.assertFalse(ns["migrate_voice_pack"](cfg))
         self.assertEqual(cfg["voice_pack"], "hee")
+
+
+    def test_v5_removed_voice_options_follow_pack(self):
+        """2026-12-16 — 스펠 음성 따로 고르기·브리핑 뉴럴 TTS 칸을 없앴다 → 남은 값을 보이스 팩 따름으로 1회."""
+        ns = {"print": lambda *a, **k: None}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[self._fn()], type_ignores=[])), SRC, "exec"), ns)
+        cfg = {"voice_pack": "winter", "voice_pack_v": 4, "spell_voice_pack": "pickle", "ingame_brief_ari": False}
+        self.assertTrue(ns["migrate_voice_pack"](cfg))
+        self.assertEqual((cfg["spell_voice_pack"], cfg["ingame_brief_ari"], cfg["voice_pack"], cfg["voice_pack_v"]),
+                         ("ari", True, "winter", 5))
+        self.assertFalse(ns["migrate_voice_pack"](cfg))
 
 
 class HeartbeatTest(unittest.TestCase):

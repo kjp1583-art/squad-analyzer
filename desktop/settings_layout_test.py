@@ -46,7 +46,7 @@ class T_SourceContract(unittest.TestCase):
 
     def test_cards_and_sections(self):
         cards = _card_calls()
-        self.assertGreaterEqual(len(cards), 14)
+        self.assertGreaterEqual(len(cards), 12)
         secs = [n for n in ast.walk(_method("create_widgets"))
                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "_section"]
         self.assertEqual([s.args[1].value for s in secs], ["실행 · 창", "화면 표시", "로비 · 밴픽", "음성"])
@@ -77,6 +77,19 @@ class T_SourceContract(unittest.TestCase):
                          if isinstance(t, ast.Attribute)}
                 self.assertNotIn("var_voice", inner)
                 self.assertNotIn("var_coach", inner)
+
+    def test_voice_only_four_packs(self):
+        """2026-12-16 — 음성은 기본(하윤)·아리·Heeッ·겨울 4개만. 스펠 음성 따로 고르기·뉴럴 TTS 전환 칸 없음."""
+        seg = ast.get_source_segment(SRC_TEXT, _method("create_widgets"))
+        radios = [n for n in ast.walk(_method("create_widgets"))
+                  if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "_radios"]
+        self.assertEqual(len(radios), 1)
+        self.assertEqual([e.elts[1].value for e in radios[0].args[2].elts], ["default", "ari", "hee", "winter"])
+        for gone in ("피클", "기본(AI)", "보이스 팩 따름", "var_bari", "var_voice"):
+            self.assertNotIn(gone, seg)
+        ap = ast.get_source_segment(SRC_TEXT, _method("apply_settings"))
+        self.assertIn('APP_CONFIG["spell_voice_pack"] = "ari"', ap)
+        self.assertIn('APP_CONFIG["ingame_brief_ari"] = True', ap)
 
     def test_old_vertical_layout_gone(self):
         seg = ast.get_source_segment(SRC_TEXT, _cls())

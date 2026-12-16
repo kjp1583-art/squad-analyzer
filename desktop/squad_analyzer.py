@@ -406,7 +406,10 @@ APP_CONFIG = load_config()
 def migrate_voice_pack(cfg):
     """🎙 [v84.03/v84.05] 보이스 팩 1회 마이그레이션.
        - v3: 표식(voice_pack_v)이 없는 config 는 'default'(하윤)로 1회 전환.
-       - v4: 옛날 '스펠 타이머 음성=tts(내장 wav)'가 남아 있으면 상단 '보이스 팩'과 연동되도록 'ari'로 1회 전환."""
+       - v4: 옛날 '스펠 타이머 음성=tts(내장 wav)'가 남아 있으면 상단 '보이스 팩'과 연동되도록 'ari'로 1회 전환.
+       - v5 [2026-12-16 사장님 지시 '음성은 기본(하윤)/아리/Heeッ/겨울 4개만 남기고 다른 설정은 제거']:
+         스펠 타이머 음성 따로 고르기·브리핑 뉴럴 TTS 전환 칸을 없앴으므로, 남아 있던 값을
+         '보이스 팩 따름'(spell_voice_pack='ari') · '브리핑도 보이스 팩'(ingame_brief_ari=True)으로 1회 맞춘다."""
     try:
         v = int(cfg.get("voice_pack_v") or 0)
         changed = False
@@ -417,6 +420,11 @@ def migrate_voice_pack(cfg):
             if (cfg.get("spell_voice_pack") or "").strip().lower() in ("", "tts"):
                 cfg["spell_voice_pack"] = "ari"
             cfg["voice_pack_v"] = 4
+            changed = True
+        if int(cfg.get("voice_pack_v") or 0) < 5:
+            cfg["spell_voice_pack"] = "ari"
+            cfg["ingame_brief_ari"] = True
+            cfg["voice_pack_v"] = 5
             changed = True
         return changed
     except Exception:
@@ -17957,13 +17965,11 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_lps = tk.BooleanVar(value=APP_CONFIG.get("show_lolps_card", True))   # 🖥 [v83.94] lol.ps 템트리 카드
         self.var_lb = tk.BooleanVar(value=APP_CONFIG.get("lobby_balance", True))   # ⚖️ [P-12] 대기실 전력차 한 줄
         self.var_itt = tk.BooleanVar(value=APP_CONFIG.get("ingame_tts_briefing", True))   # 🎙 인게임 AI 브리핑
-        self.var_bari = tk.BooleanVar(value=APP_CONFIG.get("ingame_brief_ari", True))   # 🎙 [v83.98] 브리핑을 아리 목소리로
         self.var_bvol = tk.IntVar(value=_voice_vol("brief_volume"))   # 🔊 [v84.17] 브리핑 볼륨
         self.var_svol = tk.IntVar(value=_voice_vol("spell_volume"))   # 🔊 [v84.17] 스펠체크 볼륨
         self.var_lf = tk.BooleanVar(value=APP_CONFIG.get("lobby_fun", True))   # 🎲 [2026-10-19] 안내 뒤에 클랜 정보 한 줄 랜덤
         self.var_li = tk.BooleanVar(value=APP_CONFIG.get("lobby_intro", True))   # 💬 [2026-10-17 사장님 지시] 로비 채팅 안내 멘트(스쿼드해체분석기 사용중) 켜기/끄기
         self.var_pack = tk.StringVar(value=_voice_pack_key())   # 🎙 [v84.00/v84.03] 보이스 팩(기본=하윤)
-        self.var_voice = tk.StringVar(value=APP_CONFIG.get("spell_voice_pack", "ari"))   # 🔊 [2026-08-18] 스펠 타이머 음성
         try:
             _me_nm = (MY_RIOT_NAME[0] or "").split("#")[0].replace(" ", "").lower()
             _is_owner = _me_nm in {o.lower() for o in _SPELL_OWNERS}
@@ -18016,36 +18022,29 @@ class ClanSettingsWindow(tk.Toplevel):
                  bg=theme.BG_RAISED, fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat").pack(side="right", pady=(theme.SP_1, 0), ipady=3)
 
         # ── 음성 ───────────────────────────────────────────────
+        # 🎙 [2026-12-16 사장님 지시 '보이스 관련 설정은 합칠 건 합치고, 음성은 기본(하윤)/아리/Heeッ/겨울 4개만']
+        #   예전 칸: 브리핑을 보이스 팩으로(끄면 뉴럴 TTS) · 보이스 팩 · 브리핑 볼륨 · 스펠 타이머 음성(6택) · 스펠 볼륨
+        #   → 'AI 브리핑 켜기' + '보이스 팩(4택) · 볼륨' 두 카드. 스펠 안내는 늘 보이스 팩을 따른다(저장 시 'ari' = 따름).
         g = self._section(body_frame, "음성")
         # 🎙 [2026-11-27] 인게임 AI 브리핑 — 게임 시작 시 예상 승률·연승·라인꼬임을 음성으로(판당 1회)
         self._card(g, "인게임 AI 브리핑", "게임 시작 때 예상 승률·연승·라인 꼬임을 읽어 줍니다.", self.var_itt)
-        # 🎙 [v83.98] 브리핑 목소리 — 보이스 팩 42줄 더빙 vs 기존 뉴럴 TTS
-        self._card(g, "브리핑을 보이스 팩 목소리로", "끄면 기본 AI 목소리(뉴럴 TTS)로 읽습니다.", self.var_bari)
         # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종 + 스펠 안내를 같은 목소리로. 모든 사용자에게 노출.
         _c, _r, _b = self._card(g, "보이스 팩", "브리핑과 스펠 안내를 이 목소리로 읽습니다.")
-        self._radios(_b, self.var_pack, (("기본", "default"), ("아리", "ari"), ("Heeッ", "hee"), ("겨울", "winter")))
-        # 🔊 [v84.17] 브리핑 볼륨(▶ = 고른 보이스 팩 클립 미리듣기 · 0 = 음소거)
-        #   스펠 타이머 칸이 없는 사용자는 볼륨을 옆 카드로, 있는 사용자는 각 음성 카드 안에 둔다(두 줄로 맞춤).
-        _brief_prev = lambda v, _self=self: _brief_preview(v, _self.var_pack.get())
+        self._radios(_b, self.var_pack, (("기본(하윤)", "default"), ("아리", "ari"), ("Heeッ", "hee"), ("겨울", "winter")))
+        # 🔊 [v84.17] 볼륨(▶ = 고른 보이스 팩으로 미리듣기 · 0 = 음소거)
+        _voice_vol_row(_b, "🔊 브리핑", self.var_bvol, lambda v, _self=self: _brief_preview(v, _self.var_pack.get()),
+                       bg=theme.BG_CARD, length=150, title_w=9)
+        # 🔊 스펠체크 볼륨 — 스펠 타이머를 쓰는 전용 계정에서만(목소리는 위 보이스 팩)
         if _is_owner:
-            _voice_vol_row(_b, "🔊 볼륨", self.var_bvol, _brief_prev, bg=theme.BG_CARD, length=150, title_w=7)
-        else:
-            _c, _r, _b = self._card(g, "🔊 브리핑 볼륨", "▶ 를 누르면 고른 목소리로 미리 들어 봅니다.")
-            _voice_vol_row(_b, "", self.var_bvol, _brief_prev, bg=theme.BG_CARD, length=200)
-        # 🔊 [2026-08-18 사장님 지시] 스펠 타이머 음성팩 — 전용 계정에서만 노출
-        if _is_owner:
-            _c, _r, _b = self._card(g, "스펠 타이머 음성", "'보이스 팩 따름'이면 왼쪽 보이스 팩과 같은 목소리입니다.")
-            self._radios(_b, self.var_voice, (("보이스 팩 따름", "ari"), ("기본(하윤)", "default"), ("Heeッ", "hee"),
-                                              ("겨울", "winter"), ("기본(AI)", "tts"), ("피클", "pickle")), per_row=3)
-            # 🔊 [v84.17] 스펠체크 음성 볼륨(▶ = 고른 음성팩으로 '탑 점멸' 미리듣기)
             def _spell_prev(v, _self=self):
-                _old = APP_CONFIG.get("spell_voice_pack", "ari")
+                _old = (APP_CONFIG.get("spell_voice_pack", "ari"), APP_CONFIG.get("voice_pack", "default"))
                 try:
-                    APP_CONFIG["spell_voice_pack"] = _self.var_voice.get() or _old
+                    APP_CONFIG["spell_voice_pack"] = "ari"
+                    APP_CONFIG["voice_pack"] = _self.var_pack.get() or _old[1]
                     _spell_say("탑", "noflash", v)
                 finally:
-                    APP_CONFIG["spell_voice_pack"] = _old
-            _voice_vol_row(_b, "🔊 볼륨", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=7)
+                    APP_CONFIG["spell_voice_pack"], APP_CONFIG["voice_pack"] = _old
+            _voice_vol_row(_b, "🔊 스펠", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=9)
 
     def _fit_to_content(self):
         """내용 높이에 맞춰 창 크기를 정하고 화면 가운데에 둔다. 화면보다 길면 스크롤, 아니면 스크롤바를 숨긴다."""
@@ -18086,7 +18085,7 @@ class ClanSettingsWindow(tk.Toplevel):
         APP_CONFIG["lobby_balance"] = bool(self.var_lb.get())   # ⚖️ [P-12] 대기실 전력차 한 줄
         APP_CONFIG["lobby_fun"] = bool(self.var_lf.get())   # 🎲 로비 안내 뒤 클랜 정보 한 줄
         APP_CONFIG["ingame_tts_briefing"] = bool(self.var_itt.get())   # 🎙 인게임 AI 브리핑(루프가 매번 읽는다)
-        APP_CONFIG["ingame_brief_ari"] = bool(self.var_bari.get())     # 🎙 [v83.98] 브리핑을 아리 음성으로
+        APP_CONFIG["ingame_brief_ari"] = True   # 🎙 [2026-12-16] 브리핑은 늘 보이스 팩 목소리(뉴럴 TTS 전환 칸 제거)
         APP_CONFIG["lobby_intro"] = bool(self.var_li.get())   # 💬 로비 안내 채팅 — 저장 즉시 반영(루프가 매번 이 값을 읽는다)
         try:
             if _SYNERGY_SYNC[0]: _SYNERGY_SYNC[0](APP_CONFIG["show_synergy"])   # 재시작 없이 즉시 반영
@@ -18117,8 +18116,7 @@ class ClanSettingsWindow(tk.Toplevel):
         except Exception: pass
         try: APP_CONFIG["voice_pack"] = self.var_pack.get() or "default"      # 🎙 [v84.03] 보이스 팩(브리핑+스펠)
         except Exception: pass
-        try: APP_CONFIG["spell_voice_pack"] = self.var_voice.get() or "ari"   # 🔊 스펠 음성팩(저장 즉시 적용)
-        except Exception: pass
+        APP_CONFIG["spell_voice_pack"] = "ari"   # 🔊 [2026-12-16] 스펠 안내는 늘 보이스 팩을 따른다(따로 고르기 제거)
         try:   # 🔊 [v84.17] 음성 볼륨(재생할 때마다 읽으므로 저장 즉시 적용)
             APP_CONFIG["brief_volume"] = _voice_vol("", self.var_bvol.get())
             APP_CONFIG["spell_volume"] = _voice_vol("", self.var_svol.get())
