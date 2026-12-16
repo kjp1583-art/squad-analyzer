@@ -1885,7 +1885,7 @@ window.SGG_DC_BOOT=(function(){
   .cmp-k{display:block;font-size:var(--fs-xs);color:#a7b1c4;font-weight:600}
   .cmp-v{display:block;font-size:var(--fs-base);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.3}
   .cmp-r{display:block;font-size:var(--fs-xs);color:#8b95a8}
-  /* 📊 [2026-12-16] 리포트 탭 — 실시간 방문자·미니게임 통계(박상준님·아리님 전용 섹션) */
+  /* 📊 [2026-12-16] 리포트 탭 — 실시간 방문자·미니게임 통계(유미·아리 전용 섹션) */
   .vst-card h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .vst-rbtn{margin-left:auto;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:9px;padding:5px 10px;font-size:12px;font-weight:700}
   .vst-rbtn:hover{border-color:var(--accent)}
@@ -11206,16 +11206,16 @@ function renderAchievements(tab){
 const DONATE=[
   {key:"dev", icon:"🛠", title:"스해분 운영개발비 후원",
    desc:"분석기 · squad.gg · 디스코드 봇을 클랜원 한 명이 사비로 굴리고 있어요. AI 비용과 서버비에 그대로 들어갑니다. 답례로 1천원당 🍘 맛동산 1개를 드려요.",
-   bank:"토스뱅크", acct:"1000-2535-5662", name:"박상준", accent:"#f5d47a"},
+   bank:"토스뱅크", acct:"1000-2535-5662", name:"", accent:"#f5d47a"},
   {key:"clan", icon:"⚔️", title:"스쿼드 클랜 후원",
    desc:"클랜 운영에 쓰이는 별개 계좌입니다. 위 개발비 후원과 섞이지 않아요.",
    bank:"카카오뱅크", acct:"3333-12-6154269", name:"이주찬", accent:"#8fd0ff"},
 ];
 function donCopy(key,full){
   const d=DONATE.find(x=>x.key===key); if(!d)return;
-  const txt=full?`${d.bank} ${d.acct} ${d.name}`:d.acct.replace(/-/g,"");
+  const txt=full?[d.bank,d.acct,d.name].filter(Boolean).join(" "):d.acct.replace(/-/g,"");
   const done=ok=>{ const el=document.getElementById("donmsg-"+key);
-    if(el){ el.textContent=ok?(full?"✅ 은행·계좌·예금주를 복사했어요":"✅ 계좌번호를 복사했어요"):"복사가 안 됐어요 — 길게 눌러 직접 복사해 주세요";
+    if(el){ el.textContent=ok?(full?(d.name?"✅ 은행·계좌·예금주를 복사했어요":"✅ 은행·계좌를 복사했어요"):"✅ 계좌번호를 복사했어요"):"복사가 안 됐어요 — 길게 눌러 직접 복사해 주세요";
       el.style.color=ok?"#5ad48a":"#ff8a8a"; setTimeout(()=>{el.textContent="";},4000); } };
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(()=>done(true)).catch(()=>done(false));
@@ -11232,7 +11232,7 @@ function renderDonate(){
     <div class="don-box">
       <div class="don-bank">${esc(d.bank)}</div>
       <div class="don-acct">${esc(d.acct)}</div>
-      <div class="don-name">예금주 ${esc(d.name)}</div>
+      ${d.name?`<div class="don-name">예금주 ${esc(d.name)}</div>`:""}
     </div>
     <div class="don-btns">
       <button class="don-b1" onclick="donCopy('${d.key}',false)">계좌번호 복사</button>
@@ -14974,7 +14974,7 @@ function balanceAudit(days){
 /* ── 화면 ─────────────────────────────────────────────────────────────── */
 let REPORT_RANGE=0;   // 0=통산, 30/90=최근 N일 (밸런스 섹션 전용)
 function setReportRange(d){ REPORT_RANGE=d; renderReport(); }
-/* 📊 [2026-12-16] 리포트 탭 — 실시간 방문자·미니게임 통계 섹션 (박상준님·아리님 두 사람만)
+/* 📊 [2026-12-16] 리포트 탭 — 실시간 방문자·미니게임 통계 섹션 (유미·아리 두 사람만)
    · `sgg_dc.token` 이 사장님(BOT_OWNER_ID) 또는 아리님(Orange) 계정일 때만 보인다 — 다른 방문자·비로그인에겐 섹션을 아예 그리지 않는다.
    · 봇 `POST /visit/stats_auth {token}` 이 최종 문지기다(허용된 두 사람 아니면 403). */
 const VISIT_STATS_API="https://hth3thmujs.apps.bot-hosting.cloud/visit/stats_auth";
@@ -14986,7 +14986,7 @@ function vstCanSee(){
 function vstShellHtml(){
   if(!vstCanSee()) return "";
   return `<div class="card vst-card" id="vstCard" style="margin-bottom:14px">
-    <h2>📊 실시간 방문자 현황 <span class="muted" style="font-size:13px;font-weight:400">박상준님·아리님 전용</span>
+    <h2>📊 실시간 방문자 현황 <span class="muted" style="font-size:13px;font-weight:400">유미 · 아리 전용</span>
       <button type="button" class="vst-rbtn" onclick="vstLoad()">↻ 새로고침</button></h2>
     <div id="vstBody"><div class="muted" style="font-size:13px">불러오는 중…</div></div>
   </div>`;
@@ -18229,7 +18229,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612161545";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612161605";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
