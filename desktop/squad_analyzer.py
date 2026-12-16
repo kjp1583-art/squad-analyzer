@@ -16529,6 +16529,12 @@ def _web_apply_settings(patch):
             APP_CONFIG["spell_voice_pack"] = "ari"      # 스펠 안내는 늘 보이스 팩을 따른다
         elif _k == "spell_voice_pack":
             APP_CONFIG["spell_voice_pack"] = "ari"
+        elif _k == "voice_volume":
+            # 🔊 [2026-12-16 아리 요청] 설정 서랍의 보이스 팩 볼륨 — 브리핑·스펠 음성에 함께 적용한다.
+            try: _vv = max(0, min(100, int(round(float(_v)))))
+            except Exception: _vv = 100
+            APP_CONFIG["brief_volume"] = _vv
+            APP_CONFIG["spell_volume"] = _vv
         elif _k == "show_synergy":
             APP_CONFIG["show_synergy"] = bool(_v)
             try:

@@ -599,6 +599,7 @@
   "sideArt": false,
   "posView": true,
   "voicePack": "default",
+ "voiceVolume": 100,
   "showSynergy": true,
   "frameless": false
  },

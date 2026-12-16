@@ -234,6 +234,25 @@ class StateTest(unittest.TestCase):
         self.assertFalse(U.settings_json({})["sideArt"])
         self.assertTrue(U.settings_json({"web_side_art": True})["sideArt"])
 
+    def test_voice_volume_setting(self):
+        # 🎙 [아리 요청 7] 보이스 팩 볼륨 — 기본 100, config 의 brief_volume 을 따른다
+        self.assertEqual(U.settings_json({})["voiceVolume"], 100)
+        self.assertEqual(U.settings_json({"brief_volume": 60})["voiceVolume"], 60)
+        self.assertEqual(U.settings_json({"brief_volume": 999})["voiceVolume"], 100)
+
+    def test_theme_json_light_palette(self):
+        # 🎨 [아리 요청 4] 라이트 테마 토큰이 스냅샷 theme 으로 그대로 내려온다(하드코딩 없이 변수로 따라가게)
+        pal = {"BG": "#eef1f6", "BG_BAR": "#f8f9fc", "BG_CARD": "#ffffff", "BG_RAISED": "#e2e7f0",
+               "TEXT": "#1b2232", "TEXT_SUB": "#4a5468", "TEXT_MUT": "#586276",
+               "LINE": "#d3d9e4", "LINE_STRONG": "#b4bccc", "ACCENT": "#2f63dc", "ACCENT_H": "#2550b8",
+               "PURPLE": "#8a5cd6", "INFO": "#0a7381", "SUCCESS": "#137f51"}
+        t = U.theme_json(pal, {"theme": "light"})
+        self.assertEqual(t["bg"], "#eef1f6")
+        self.assertEqual(t["card"], "#ffffff")
+        self.assertEqual(t["text"], "#1b2232")
+        self.assertEqual(t["mut"], "#586276")
+        self.assertEqual(t["purple"], "#8a5cd6")
+
 
 class ModeTest(unittest.TestCase):
     def setUp(self):
@@ -357,6 +376,30 @@ class SettingsTest(unittest.TestCase):
         self.assertNotIn("web_side_art", clean2)
         self.assertIn("web_side_art", dropped)
 
+    def test_voice_volume_clean(self):
+        # 🎙 [아리 요청 7] 보이스 팩 볼륨은 0~100 정수만
+        self.assertEqual(M.clean_settings({"voice_volume": 55})[0]["voice_volume"], 55)
+        self.assertEqual(M.clean_settings({"voice_volume": -10})[0]["voice_volume"], 0)
+        self.assertEqual(M.clean_settings({"voice_volume": 500})[0]["voice_volume"], 100)
+        self.assertEqual(M.clean_settings({"voice_volume": "abc"})[0]["voice_volume"], 100)
+        self.assertEqual(M.RESET_SETTINGS["voice_volume"], 100)
+
+    def test_reset_defaults_shape(self):
+        # 🔄 [아리 요청 2] 기본값으로 돌아가기 — UI 설정 전부, 화면 모드는 건드리지 않는다
+        clean, dropped = M.clean_settings(dict(M.RESET_SETTINGS))
+        self.assertEqual(dropped, [])
+        self.assertEqual(clean["theme"], "default")
+        self.assertEqual(clean["web_accent"], "")
+        self.assertEqual(clean["web_opacity"], 78)
+        self.assertEqual(clean["web_glow"], 70)
+        self.assertEqual(clean["web_font_scale"], 100)
+        self.assertIs(clean["web_animation"], True)
+        self.assertIs(clean["web_side_art"], False)
+        self.assertIs(clean["web_pos_view"], True)
+        self.assertEqual(clean["voice_pack"], "default")
+        self.assertEqual(clean["voice_volume"], 100)
+        self.assertNotIn("ui_mode", clean)
+
 
 class ApiTest(unittest.TestCase):
     def make(self, **kw):
@@ -425,6 +468,20 @@ class ApiTest(unittest.TestCase):
     def test_action_passthrough(self):
         api = self.make()
         self.assertEqual(api.action("donate")["note"], "n:donate")
+
+    def test_reset_settings_api(self):
+        # 🔄 [아리 요청 2] reset_settings 가 기본값 묶음을 settings_fn 으로 넘기고 새 상태를 돌려준다
+        api = self.make()
+        res = api.reset_settings()
+        self.assertTrue(res["ok"])
+        self.assertIn("state", res)
+        sent = self.got["settings"]
+        self.assertEqual(sent["theme"], "default")
+        self.assertEqual(sent["web_opacity"], 78)
+        self.assertIs(sent["web_side_art"], False)
+        self.assertEqual(sent["voice_volume"], 100)
+        self.assertNotIn("ui_mode", sent)
+        self.assertEqual(api.calls.get("reset_settings"), 1)
 
     def test_window_calls_are_guarded(self):
         api = self.make()
@@ -626,12 +683,139 @@ class AssetsTest(unittest.TestCase):
         self.assertIn("no-art", js)
         self.assertIn("st.sideArt", js)
 
-    def test_js_side_stack_layout_only_without_art(self):
+    def test_side_art_toggle_keeps_same_card_layout(self):
+        """🖼 [아리 요청 1] 일러스트 ON/OFF 시 오른쪽 카드 위치가 같아야 한다.
+           `.side.no-art` 는 배경만 바꾸고, 간격·여백·정렬(flex)을 바꾸는 규칙을 가지면 안 된다."""
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        layout_props = ("justify-content", "align-items", "flex", "gap", "padding", "margin",
+                        "max-height", "min-height", "height", "display")
+        bad = []
+        for sel, decl in rules:
+            if ".side.no-art" not in sel:
+                continue
+            for prop in layout_props:
+                if re.search(r"(?:^|;)\s*" + re.escape(prop) + r"\s*:", decl):
+                    bad.append((sel, prop))
+        self.assertEqual(bad, [], "일러스트 OFF 전용 레이아웃 규칙이 남아 있음")
+        # 기준이 되는 ON 상태의 쌓임 규칙은 그대로 있어야 한다
+        stack = [d for s, d in rules if s.strip() == ".side-stack"]
+        self.assertTrue(stack and "flex-direction:column" in stack[0].replace(" ", ""))
+        radar = [d for s, d in rules if s.strip() == ".radar-card"]
+        self.assertTrue(radar and "margin-top:auto" in radar[0].replace(" ", ""))
+
+    def test_drawer_font_scale_is_locked(self):
+        """🔤 [아리 요청 3] 설정 서랍은 글자 크기(--fs)를 따라가지 않는다 —
+           조절 중 위 칸이 커지며 페이더가 손 밑에서 밀려나지 않도록 --fs:1 고정."""
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        drawer = [d for s, d in rules if s.strip() == ".drawer"]
+        self.assertTrue(drawer, ".drawer 규칙")
+        decl = drawer[0].replace(" ", "")
+        self.assertIn("--fs:1", decl)
+        self.assertIn("var(--bg", decl)       # 설정 창도 테마 변수를 따른다
+
+    def test_light_mode_right_panel_and_drawer_use_theme_vars(self):
+        """🎨 [아리 요청 4] 라이트 모드에서 오른쪽 영역·설정 창이 하드코딩된 어두운 색으로 남지 않도록,
+           theme 변수를 쓰고 금지된 어두운 hex 를 쓰지 않는다."""
         css = read(os.path.join(WEB, "styles.css"))
-        self.assertIn(".side.no-art", css)
         rules = css_rules(css)
-        self.assertTrue(any(".side.no-art .side-stack" in sel for sel, _ in rules),
-                        "일러스트 없을 때의 배치 규칙")
+        forbidden = ("#0d1424", "#070b14", "#0b1220", "#0e2a3a", "#0a1b26", "#0a111e",
+                     "#101725", "#0a0f1a", "#0f1826", "#20293b", "#171f2d", "#d8f6ff")
+        targets = (".side", ".side.no-art", ".side-veil", ".synergy", ".bubble", ".bubble::after",
+                   ".radar-card", ".drawer", ".toast", ".coupang")
+        seen = set()
+        for sel, decl in rules:
+            s = sel.strip()
+            if s not in targets:
+                continue
+            if "background" not in decl and "color" not in decl:
+                continue          # @media 안의 크기 규칙 등은 건너뛴다
+            seen.add(s)
+            low = decl.lower()
+            for bad in forbidden:
+                self.assertNotIn(bad, low, "%s 에 하드코딩된 어두운 색 %s" % (s, bad))
+            self.assertIn("var(--", decl, "%s 가 테마 변수를 쓰지 않음" % s)
+        missing = [t for t in targets if t not in seen]
+        self.assertEqual(missing, [], "검사 대상 규칙이 사라짐")
+        # 설정 문답·드로어 배경도 변수 그라디언트여야 한다
+        drawer = [d for s, d in rules if s.strip() == ".drawer"][0]
+        self.assertIn("var(--bg-bar)", drawer)
+        self.assertIn("var(--bg)", drawer)
+
+    def test_js_switches_color_scheme_for_light_theme(self):
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn("colorScheme", js)
+        self.assertIn("data-light", js)
+        self.assertIn("applyDemoTheme", js)
+
+    # ── 🔄 [아리 요청 2] 기본값으로 돌아가기 ──
+    def test_reset_button_wired(self):
+        html = read(os.path.join(WEB, "index.html"))
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn('id="resetSettingsBtn"', html)
+        self.assertIn("기본값으로 돌아가기", html)
+        self.assertIn("reset_settings", js)
+        self.assertIn("resetSettingsBtn", js)
+        self.assertIn("resetSettings", js)
+
+    # ── 🎙 [아리 요청 6·7] 보이스 팩 미리듣기 · 볼륨 ──
+    def test_voice_preview_and_volume_ui(self):
+        html = read(os.path.join(WEB, "index.html"))
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn('id="voicePreviewBtn"', html)
+        self.assertIn("미리듣기", html)
+        self.assertIn('id="setVoiceVol"', html)
+        self.assertIn("보이스 팩 볼륨", html)
+        for key in ("playVoicePreview", "VOICE_DIRS", "VOICE_PREVIEW_FILE", "voicePreviewUrl", "brief/01_",
+                    "voicePreviewBtn", "setVoiceVol", "voice_volume", "voiceVolume"):
+            self.assertIn(key, js, key)
+        for pack in ("default", "ari", "hee", "winter"):
+            self.assertIn("voice_%s" % pack, js, pack)
+
+    def test_voice_preview_samples_exist(self):
+        # 미리듣기 파일(42줄 첫 클립) — 네 팩 모두 같은 파일명으로 번들된다
+        desktop = os.path.dirname(WEB)
+        for pack in ("default", "ari", "hee", "winter"):
+            p = os.path.join(desktop, "voice_%s" % pack, "brief", "01_우리탑_3연승.mp3")
+            self.assertTrue(os.path.isfile(p), p)
+            self.assertGreater(os.path.getsize(p), 10000, p)
+
+    # ── 🎮 [아리 요청 8] 공식 LoL 포지션 아이콘 ──
+    def test_role_icons_are_official_lol_positions(self):
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn('viewBox="0 0 34 34"', js)
+        self.assertIn("currentColor", js)
+        # CommunityDragon rcp-fe-lol-static-assets position-*.svg 원본 경로 조각
+        for frag in ("M21,14H14v7h7V14Z", "M25,3c-2.128,3.3", "M30,12.968l-4.008,4",
+                     "M13,20h7V13H13v7Z", "M26,13c3.535,0,8-4,8-4H23"):
+            self.assertIn(frag, js, frag)
+        # 예전 자작 아이콘 경로는 사라져야 한다
+        self.assertNotIn("M14.5 3.5 20.5 9.5", js)
+        # buildSlot 이 넘기는 포지션 키(POS_ORDER)와 ROLE_SVG 키가 모두 맞아야 아이콘이 빠지지 않는다
+        for key in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
+            self.assertIn('%s: \'<svg viewBox="0 0 34 34"' % key, js, key)
+        self.assertIn("NONE: '<svg", js)
+
+    def _mp4_duration(self, path):
+        data = open(path, "rb").read()
+        i = data.find(b"mvhd")
+        self.assertGreater(i, 0, "mvhd 박스 없음")
+        ver = data[i + 4]
+        if ver == 1:
+            timescale = int.from_bytes(data[i + 24:i + 28], "big")
+            dur = int.from_bytes(data[i + 28:i + 36], "big")
+        else:
+            timescale = int.from_bytes(data[i + 16:i + 20], "big")
+            dur = int.from_bytes(data[i + 20:i + 24], "big")
+        return dur / float(timescale)
+
+    def test_ahri_video_loop_is_trimmed(self):
+        # 🎞 [아리 요청 5] 끝 프레임이 프레임 0 과 이어지는 지점(288프레임=9.6초)으로 잘라
+        #   루프가 튀지 않게 했다 — 원본 299프레임(9.967초)보다 짧아야 한다.
+        p = os.path.join(WEB, "assets", "ahri.mp4")
+        dur = self._mp4_duration(p)
+        self.assertGreaterEqual(dur, 9.4)
+        self.assertLessEqual(dur, 9.7)
+        self.assertLess(os.path.getsize(p), 6 * 1024 * 1024)
 
     def test_demo_state_is_valid_snapshot(self):
         for name in ("demo_state.json", "demo_state_full.json"):
@@ -665,6 +849,19 @@ class AnalyzerSourceTest(unittest.TestCase):
                     "web_side_art"):
             self.assertIn('"%s"' % key, self.src, key)
         self.assertIn('"web_side_art": False', self.src)      # 아리 일러스트 기본 꺼짐
+        # 🔊 [아리 요청 7] 보이스 팩 볼륨은 기존 브리핑·스펠 볼륨 키에 저장된다
+        self.assertIn('"brief_volume": 100', self.src)
+        self.assertIn('"spell_volume": 100', self.src)
+
+    def test_web_apply_settings_wires_voice_volume(self):
+        # 🔊 [아리 요청 7] 웹 설정 voice_volume → 실제 재생에 쓰는 brief_volume·spell_volume 으로 저장
+        fn = next(n for n in ast.walk(self.tree)
+                  if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings")
+        body = ast.dump(fn)
+        self.assertIn("voice_volume", body)
+        self.assertIn("brief_volume", body)
+        self.assertIn("spell_volume", body)
+        self.assertIn("save_config", body)
 
     def test_main_dispatches_by_mode(self):
         self.assertIn("choose_mode(APP_CONFIG, sys.argv)", self.src)

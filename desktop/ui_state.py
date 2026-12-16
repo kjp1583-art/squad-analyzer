@@ -393,6 +393,7 @@ def settings_json(cfg, mode="web"):
         "sideArt": bool(cfg.get("web_side_art", False)),
         "posView": bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True))),
         "voicePack": pack,
+        "voiceVolume": int(_clamp(_num(cfg.get("brief_volume", cfg.get("voice_volume", 100)), 100), 0, 100)),
         "showSynergy": bool(cfg.get("show_synergy", True)),
         "frameless": bool(cfg.get("web_frameless", False)),
     }

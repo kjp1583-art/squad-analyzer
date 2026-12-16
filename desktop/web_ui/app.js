@@ -13,13 +13,15 @@
   const SITE = 'https://kjp1583-art.github.io/squad-analyzer/';
   const DRAFT_TOOL = 'https://auc-gg.up.railway.app/?tab=draft-tool';
 
+  // 🎮 [아리 요청 8] 리그 오브 레전드 공식 포지션 아이콘(CommunityDragon rcp-fe-lol-static-assets position-*.svg) —
+  //   원본 도형 그대로 두고 fill 만 currentColor 로 바꿔 팀 색(다크·라이트 테마)을 따라간다.
   const ROLE_SVG = {
-    TOP: '<svg viewBox="0 0 24 24"><path d="M14.5 3.5 20.5 9.5 9 21H3v-6L14.5 3.5z"/><path d="M12 6l6 6"/></svg>',
-    JUNGLE: '<svg viewBox="0 0 24 24"><path d="M20 4C11 4 5 9 5 16c0 2 1 4 1 4"/><path d="M20 4c1 9-4 15-11 15"/><path d="M9 13h5"/></svg>',
-    MID: '<svg viewBox="0 0 24 24"><path d="M5 19 19 5"/><path d="M13 5h6v6"/><path d="M5 19l3-1 1-3"/></svg>',
-    ADC: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 16 16 8"/><path d="M11 8h5v5"/></svg>',
-    SUPPORT: '<svg viewBox="0 0 24 24"><path d="M12 3c3 3 6 4 8 4 0 6-3 11-8 14-5-3-8-8-8-14 2 0 5-1 8-4z"/><path d="M9 12l2 2 4-4"/></svg>',
-    NONE: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/></svg>',
+    TOP: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity="0.5" fill="currentColor" fill-rule="evenodd" d="M21,14H14v7h7V14Zm5-3V26L11.014,26l-4,4H30V7.016Z"/><polygon fill="currentColor" points="4 4 4.003 28.045 9 23 9 9 23 9 28.045 4.003 4 4"/></svg>',
+    JUNGLE: '<svg viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/></svg>',
+    MIDDLE: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity="0.5" fill="currentColor" fill-rule="evenodd" d="M30,12.968l-4.008,4L26,26H17l-4,4H30ZM16.979,8L21,4H4V20.977L8,17,8,8h8.981Z"/><polygon fill="currentColor" points="25 4 4 25 4 30 9 30 30 9 30 4 25 4"/></svg>',
+    BOTTOM: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity="0.5" fill="currentColor" fill-rule="evenodd" d="M13,20h7V13H13v7ZM4,4V26.984l3.955-4L8,8,22.986,8l4-4H4Z"/><polygon fill="currentColor" points="29.997 5.955 25 11 25 25 11 25 5.955 29.997 30 30 29.997 5.955"/></svg>',
+    UTILITY: '<svg viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M26,13c3.535,0,8-4,8-4H23l-3,3,2,7,5-2-3-4h2ZM22,5L20.827,3H13.062L12,5l5,6Zm-5,9-1-1L13,28l4,3,4-3L18,13ZM11,9H0s4.465,4,8,4h2L7,17l5,2,2-7Z"/></svg>',
+    NONE: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/></svg>',
   };
   const TOOL_SVG = {
     copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15V6a2 2 0 0 1 2-2h9"/></svg>',
@@ -35,16 +37,23 @@
   // 테마 견본 — theme.py 의 THEMES 와 같은 키
   // (bg/bar/card/line 은 데모 미리보기용 근사값 — 실제 값은 파이썬 theme.py 토큰이 내려온다)
   const THEMES = [
-    { key: 'default', label: '기본', bg: '#11131a', bar: '#171a23', card: '#1b1f2b', line: '#2a3042', a: '#16243f', b: '#3a1c25' },
-    { key: 'ocean', label: '오션 블루', bg: '#0e1a2e', bar: '#13223b', card: '#172a46', line: '#27405f', a: '#173462', b: '#40203a' },
-    { key: 'purple', label: '퍼플 나이트', bg: '#141022', bar: '#1b1530', card: '#211a3a', line: '#352a52', a: '#1d2350', b: '#421c3d' },
-    { key: 'emerald', label: '에메랄드', bg: '#0c1513', bar: '#111e1b', card: '#152621', line: '#233a32', a: '#132c40', b: '#38201f' },
-    { key: 'sunset', label: '선셋 코랄', bg: '#191213', bar: '#21181a', card: '#2a1e1f', line: '#3f2d2d', a: '#1c2541', b: '#441f22' },
-    { key: 'light', label: '라이트', bg: '#eef1f6', bar: '#f8f9fc', card: '#ffffff', line: '#d3d9e4', a: '#e2ebff', b: '#ffe4e9' },
+    { key: 'default', label: '기본', bg: '#11131a', bar: '#171a23', card: '#1b1f2b', raised: '#212636', text: '#e7eaf3', sub: '#9aa3b8', mut: '#7d869c', line: '#2a3042', lineStrong: '#3a4056', accent: '#e0a437', accentH: '#f0c05a', a: '#16243f', b: '#3a1c25' },
+    { key: 'ocean', label: '오션 블루', bg: '#0e1a2e', bar: '#13223b', card: '#172a46', raised: '#1f3556', text: '#eaf2ff', sub: '#a6badb', mut: '#8ea3c6', line: '#27405f', lineStrong: '#36557e', accent: '#4da3ff', accentH: '#7bbcff', a: '#173462', b: '#40203a' },
+    { key: 'purple', label: '퍼플 나이트', bg: '#141022', bar: '#1b1530', card: '#211a3a', raised: '#2b2249', text: '#eee9fc', sub: '#ada3cf', mut: '#958bb6', line: '#352a52', lineStrong: '#4a3d6e', accent: '#b483ff', accentH: '#c9a3ff', a: '#1d2350', b: '#421c3d' },
+    { key: 'emerald', label: '에메랄드', bg: '#0c1513', bar: '#111e1b', card: '#152621', raised: '#1c322b', text: '#e6f4ee', sub: '#9bbdb0', mut: '#82a497', line: '#233a32', lineStrong: '#315246', accent: '#34d399', accentH: '#62e3b2', a: '#132c40', b: '#38201f' },
+    { key: 'sunset', label: '선셋 코랄', bg: '#191213', bar: '#21181a', card: '#2a1e1f', raised: '#362728', text: '#f8ede8', sub: '#c9b0a8', mut: '#ad958e', line: '#3f2d2d', lineStrong: '#584240', accent: '#ff7d5c', accentH: '#ff9d83', a: '#1c2541', b: '#441f22' },
+    { key: 'light', label: '라이트', bg: '#eef1f6', bar: '#f8f9fc', card: '#ffffff', raised: '#e2e7f0', text: '#1b2232', sub: '#4a5468', mut: '#586276', line: '#d3d9e4', lineStrong: '#b4bccc', accent: '#2f63dc', accentH: '#2550b8', blue: '#3a73e8', blueBg: '#e2ebff', blueFg: '#1b4cbf', blueSoft: '#f1f5ff', red: '#e84057', redBg: '#ffe4e9', redFg: '#b12238', redSoft: '#fff2f4', gold: '#a0650f', green: '#137f51', warn: '#a85d00', cyan: '#0a7381', purple: '#8a5cd6', a: '#e2ebff', b: '#ffe4e9' },
     { key: 'image', label: '내 이미지', bg: '#101725', bar: '#161f2e', card: '#182233', line: '#2a3042', a: '#182233', b: '#281a20' },
   ];
   const ACCENTS = ['#e0a437', '#3a73e8', '#39c7d6', '#2bb177', '#8a5cd6', '#e84057', '#ff8f5c', '#f0c05a'];
   const VIDEOS = { src: 'assets/ahri.mp4', poster: 'assets/ahri_poster.jpg' };
+  // 🎙 보이스 팩 → 미리듣기 폴더(desktop/voice_<팩>/brief). index.html 기준 상위(../)에 있다.
+  const VOICE_DIRS = { default: 'voice_default', ari: 'voice_ari', hee: 'voice_hee', winter: 'voice_winter' };
+  const VOICE_PREVIEW_FILE = 'brief/01_우리탑_3연승.mp3';
+  const DEMO_DEFAULTS = {
+    theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
+    animation: true, sideArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
+  };
 
   const S = {
     started: false,
@@ -57,6 +66,8 @@
     snap: null,
     sig: {},
     drawerOpen: false,
+    voiceAudio: null,
+    voicePlaying: '',
   };
 
   // ── 작은 도우미 ─────────────────────────────────────────────
@@ -91,6 +102,33 @@
     root.setProperty('--op', String((t.opacity == null ? 78 : t.opacity) / 100));
     root.setProperty('--glow', String(t.glow == null ? 0.7 : t.glow));
     root.setProperty('--fs', String(t.fontScale == null ? 1 : t.fontScale));
+    // 라이트 테마면 네이티브 컨트롤(스크롤바·입력)도 밝게 — 배경 밝기로 판단한다.
+    const light = isLightHex(t.bg);
+    document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-light', light ? '1' : '0');
+  }
+
+  function isLightHex(hex) {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
+    if (!m) return false;
+    const n = parseInt(m[1], 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 150;
+  }
+
+  function applyDemoTheme(t) {
+    if (!t) return;
+    const root = document.documentElement.style;
+    const map = { bg: '--bg', bar: '--bg-bar', card: '--card', raised: '--raised',
+      text: '--text', sub: '--sub', mut: '--mut', line: '--line', lineStrong: '--line-strong',
+      accent: '--accent', accentH: '--accent-h',
+      blue: '--blue', blueBg: '--blue-bg', blueFg: '--blue-fg', blueSoft: '--blue-soft',
+      red: '--red', redBg: '--red-bg', redFg: '--red-fg', redSoft: '--red-soft',
+      gold: '--gold', green: '--green', warn: '--warn', cyan: '--cyan', purple: '--purple' };
+    Object.keys(map).forEach((k) => { if (t[k]) root.setProperty(map[k], t[k]); });
+    const light = isLightHex(t.bg);
+    document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-light', light ? '1' : '0');
   }
 
   // ── 슬롯 뼈대(한 번만 만든다) ─────────────────────────────
@@ -336,9 +374,9 @@
       if (!S.bridge) {                        // 미리보기(브라우저) — 고른 테마 느낌만 즉시 보여 준다
         const t = THEMES.find((x) => x.key === b.dataset.theme);
         if (t) {
-          const root = document.documentElement.style;
-          root.setProperty('--bg', t.bg); root.setProperty('--bg-bar', t.bar);
-          root.setProperty('--card', t.card); root.setProperty('--line', t.line);
+          applyDemoTheme(t);
+          if (S.settings) S.settings.theme = t.key;
+          syncControls(S.settings);
         }
       }
       savePatch({ theme: b.dataset.theme });
@@ -376,13 +414,22 @@
     // 포인트 컬러
     const acc = (st.accent || '').toLowerCase();
     const inp = $('#setAccent');
-    if (inp && acc) inp.value = acc;
+    if (inp) {
+      // 빈 값(테마 기본색)이면 지금 테마의 --accent 를 보여 준다 — 기본값 복원 뒤에도 색칸이 실제와 맞게
+      const cur = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '').trim();
+      inp.value = acc || cur || '#e0a437';
+    }
     $$('#accentChips button').forEach((b) => b.classList.toggle('on', b.dataset.accent.toLowerCase() === acc));
     // 슬라이더
     const op = $('#setOpacity'), gl = $('#setGlow'), fs = $('#setFont');
     if (op && document.activeElement !== op) { op.value = st.opacity; setText($('#opOut'), st.opacity + '%'); }
     if (gl && document.activeElement !== gl) { gl.value = st.glow; setText($('#glowOut'), st.glow + '%'); }
     if (fs && document.activeElement !== fs) { fs.value = st.fontScale; setText($('#fsOut'), st.fontScale + '%'); }
+    const vv = $('#setVoiceVol');
+    let vol = st.voiceVolume != null ? st.voiceVolume : 100;
+    if (vv && document.activeElement !== vv) { vv.value = vol; setText($('#voiceVolOut'), vol + '%'); }
+    else if (vv) { vol = Number(vv.value); st.voiceVolume = vol; setText($('#voiceVolOut'), vol + '%'); }
+    if (S.voiceAudio) { S.voiceAudio.volume = Math.max(0, Math.min(1, Number(vol) / 100)); S.voiceAudio.muted = Number(vol) <= 0; }
     // 포지션 뷰 / 보이스
     mark(st.posView ? 1 : 0, '#posSeg button', 'data-pos');
     mark(st.voicePack || 'default', '#voiceSeg button', 'data-voice');
@@ -442,6 +489,11 @@
     if (patch.web_opacity != null) document.documentElement.style.setProperty('--op', patch.web_opacity / 100);
     if (patch.web_glow != null) document.documentElement.style.setProperty('--glow', patch.web_glow / 100);
     if (patch.web_font_scale != null) document.documentElement.style.setProperty('--fs', patch.web_font_scale / 100);
+    if (patch.voice_volume != null && S.voiceAudio) {
+      const v = Math.max(0, Math.min(100, Number(patch.voice_volume)));
+      S.voiceAudio.volume = v / 100;
+      S.voiceAudio.muted = v <= 0;
+    }
   }
 
   async function flushPatch() {
@@ -467,6 +519,84 @@
     const n = $('#modeNote');
     if (n) { n.textContent = text; n.hidden = false; }
     show($('#restartBtn'), true);
+  }
+
+  // ── 보이스 팩 미리듣기 · 볼륨 ─────────────────────────────────
+  function voiceVolume() {
+    const st = S.settings || {};
+    const n = Number(st.voiceVolume != null ? st.voiceVolume : 100);
+    return Math.max(0, Math.min(100, isNaN(n) ? 100 : n));
+  }
+
+  function voicePreviewUrl(pack) {
+    const dir = VOICE_DIRS[pack] || VOICE_DIRS.default;
+    return new URL('../' + dir + '/' + VOICE_PREVIEW_FILE, location.href).href;
+  }
+
+  function stopVoicePreview() {
+    S.voicePlaying = '';
+    if (S.voiceAudio) {
+      try { S.voiceAudio.pause(); S.voiceAudio.currentTime = 0; } catch (e) {}
+    }
+    const btn = $('#voicePreviewBtn');
+    if (btn) btn.textContent = '▶ 미리듣기';
+  }
+
+  function playVoicePreview(pack) {
+    const p = VOICE_DIRS[pack] ? pack : ((S.settings && S.settings.voicePack) || 'default');
+    try {
+      if (!S.voiceAudio) S.voiceAudio = new Audio();
+      const a = S.voiceAudio;
+      try { a.pause(); } catch (e) {}
+      a.preload = 'auto';
+      a.src = voicePreviewUrl(p);
+      const vol = voiceVolume();
+      a.volume = vol / 100;
+      a.muted = vol <= 0;
+      S.voicePlaying = p;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => { S.voicePlaying = ''; toast('미리듣기 음성을 재생하지 못했어요'); });
+      const btn = $('#voicePreviewBtn');
+      if (btn) btn.textContent = '▶ ' + ({ default: '기본(하윤)', ari: '아리', hee: 'Heeッ', winter: '겨울' }[p] || '미리듣기') + ' 미리듣기';
+    } catch (e) {
+      toast('미리듣기 음성을 재생하지 못했어요');
+    }
+  }
+
+  // ── 기본값으로 돌아가기 ────────────────────────────────────────
+  async function resetSettings() {
+    stopVoicePreview();
+    clearTimeout(patchTimer);
+    patchQueue = {};
+    if (S.bridge) {
+      try {
+        if (S.bridge.reset_settings) {
+          const res = await S.bridge.reset_settings();
+          if (res && res.ok) {
+            if (res.state) render(res.state);
+            toast('기본값으로 되돌렸어요');
+          } else {
+            toast('기본값으로 되돌리지 못했어요');
+          }
+          return;
+        }
+        const res = await S.bridge.apply_settings(Object.assign({}, DEMO_DEFAULTS));
+        if (res && res.ok) { if (res.state) render(res.state); toast('기본값으로 되돌렸어요'); }
+      } catch (e) {
+        toast('기본값으로 되돌리지 못했어요: ' + e);
+      }
+      return;
+    }
+    // 미리보기(브라우저) — 화면만 기본값으로
+    const t = THEMES.find((x) => x.key === 'default');
+    applyDemoTheme(t);
+    setAnim(true, false);
+    setSideArt(false, false);
+    const root = document.documentElement.style;
+    root.setProperty('--op', '0.78'); root.setProperty('--glow', '0.7'); root.setProperty('--fs', '1');
+    S.settings = Object.assign({}, S.settings || {}, DEMO_DEFAULTS);
+    syncControls(S.settings);
+    toast('기본값으로 되돌렸어요');
   }
 
   // ── 설정 서랍 열고 닫기 ─────────────────────────────────────
@@ -650,7 +780,16 @@
       if (!b) return;
       mark(b.dataset.voice, '#voiceSeg button', 'data-voice');
       savePatch({ voice_pack: b.dataset.voice, spell_voice_pack: 'ari' });
+      if (S.settings) S.settings.voicePack = b.dataset.voice;
+      playVoicePreview(b.dataset.voice);
     });
+    const vpBtn = $('#voicePreviewBtn');
+    if (vpBtn) vpBtn.addEventListener('click', () => {
+      const on = $('#voiceSeg button.on');
+      playVoicePreview((on && on.dataset.voice) || (S.settings && S.settings.voicePack) || 'default');
+    });
+    const resetBtn = $('#resetSettingsBtn');
+    if (resetBtn) resetBtn.addEventListener('click', resetSettings);
 
     const bindRange = (id, key, out) => {
       const el = $(id);
@@ -664,6 +803,13 @@
     bindRange('#setOpacity', 'web_opacity', '#opOut');
     bindRange('#setGlow', 'web_glow', '#glowOut');
     bindRange('#setFont', 'web_font_scale', '#fsOut');
+    bindRange('#setVoiceVol', 'voice_volume', '#voiceVolOut');
+    const vvEl = $('#setVoiceVol');
+    if (vvEl) vvEl.addEventListener('input', () => {
+      const n = Math.max(0, Math.min(100, Number(vvEl.value)));
+      if (S.settings) S.settings.voiceVolume = n;
+      if (S.voiceAudio) { S.voiceAudio.volume = n / 100; S.voiceAudio.muted = n <= 0; }
+    });
 
     $('#setAccent').addEventListener('input', (e) => savePatch({ web_accent: e.target.value }));
     $('#accentReset').addEventListener('click', () => savePatch({ web_accent: '' }));

@@ -248,6 +248,22 @@
           <button data-voice="hee">Heeッ</button>
           <button data-voice="winter">겨울</button>
         </div>
+        <div class="voice-preview">
+          <button class="ghost sm" id="voicePreviewBtn">▶ 미리듣기</button>
+          <span class="voice-now">보이스 팩을 고르면 짧게 들려드려요</span>
+        </div>
+      </section>
+
+      <section class="set-block">
+        <h3>보이스 팩 볼륨 <output id="voiceVolOut">100%</output></h3>
+        <input type="range" id="setVoiceVol" min="0" max="100" step="5" value="100">
+        <p class="hint">미리듣기와 인게임 브리핑·스펠 음성에 함께 적용돼요. 0%는 음소거입니다.</p>
+      </section>
+
+      <section class="set-block">
+        <h3>기본값으로</h3>
+        <button class="ghost" id="resetSettingsBtn">기본값으로 돌아가기</button>
+        <p class="hint">테마 색·글자 크기·애니메이션·아리 일러스트·보이스 팩·볼륨 등 일반 모드 설정을 처음 기본값으로 되돌려요. 화면 모드는 바뀌지 않아요.</p>
       </section>
 
       <p class="drawer-foot" id="drawerFoot">설정은 config.json 에 저장돼 다음 실행에도 그대로예요.</p>

@@ -40,9 +40,24 @@ _WEBVIEW2_KEYS = (
 # 웹 화면에서 바꿀 수 있는 설정 키 — 여기 없는 키는 무시한다(원격에서 아무 값이나 못 쓰게).
 SETTING_KEYS = (
     "theme", "theme_image_dim", "web_accent", "web_opacity", "web_glow", "web_font_scale",
-    "web_animation", "web_pos_view", "voice_pack", "spell_voice_pack", "show_synergy",
+    "web_animation", "web_pos_view", "voice_pack", "spell_voice_pack", "voice_volume", "show_synergy",
     "web_side_art", "ui_mode", "web_frameless",
 )
+# 🎨 [2026-12-16 아리 요청] 설정 서랍 「기본값으로 돌아가기」가 되돌리는 일반 모드 UI 기본값.
+#   화면 모드(ui_mode)는 앱 재시작이 필요하므로 건드리지 않는다.
+RESET_SETTINGS = {
+    "theme": "default",
+    "theme_image_dim": 40,
+    "web_accent": "",
+    "web_opacity": 78,
+    "web_glow": 70,
+    "web_font_scale": 100,
+    "web_animation": True,
+    "web_pos_view": True,
+    "web_side_art": False,
+    "voice_pack": "default",
+    "voice_volume": 100,
+}
 VOICE_PACKS = ("default", "ari", "hee", "winter")
 HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_STATE_BYTES = 512 * 1024
@@ -180,6 +195,8 @@ def clean_settings(patch):
             out[k] = _int(v, 0, 100, 70)
         elif k == "web_font_scale":
             out[k] = _int(v, 80, 140, 100)
+        elif k == "voice_volume":
+            out[k] = _int(v, 0, 100, 100)
         elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art"):
             b = _bool(v)
             if b is None:
@@ -333,6 +350,20 @@ class WebApi:
         except Exception as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
         return {"ok": True, "voicePack": s}
+
+    def reset_settings(self):
+        """설정 서랍 「기본값으로 돌아가기」 — 일반 모드 UI 설정을 기본값으로 되돌려 저장한다."""
+        self._hit("reset_settings")
+        clean, dropped = clean_settings(dict(RESET_SETTINGS))
+        result = {"ok": True, "dropped": dropped, "applied": clean}
+        if self._settings_fn:
+            try:
+                extra = self._settings_fn(clean) or {}
+                result.update(extra if isinstance(extra, dict) else {})
+            except Exception as e:
+                return {"ok": False, "error": "%s: %s" % (type(e).__name__, e), "dropped": dropped}
+        result["state"] = self._state()
+        return result
 
     # ── 편의 기능 ──
     def action(self, name=None):

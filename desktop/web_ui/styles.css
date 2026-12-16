@@ -57,7 +57,7 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   color:color-mix(in srgb, var(--accent) 78%, var(--text)); padding:7px 11px; border-radius:9px;
   transition:color .18s ease, background .18s ease, box-shadow .18s ease; white-space:nowrap}
 .tab:hover{color:var(--accent-h); background:color-mix(in srgb, var(--accent) 10%, transparent)}
-.tab.is-active{color:#eafdff;
+.tab.is-active{color:var(--text);
   background:linear-gradient(180deg, color-mix(in srgb, var(--cyan) 26%, transparent), color-mix(in srgb, var(--cyan) 8%, transparent));
   box-shadow:0 0 0 1px color-mix(in srgb, var(--cyan) 70%, transparent),
              0 0 18px color-mix(in srgb, var(--cyan) 45%, transparent),
@@ -88,14 +88,14 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   box-shadow:0 0 14px color-mix(in srgb, var(--accent) 25%, transparent)}
 
 .coupang{display:flex; align-items:stretch; gap:9px; text-decoration:none; color:inherit;
-  background:linear-gradient(180deg, #20293b, #171f2d); border:1px solid var(--line);
+  background:linear-gradient(180deg, var(--bg-bar), var(--card)); border:1px solid var(--line);
   border-radius:12px; padding:7px 10px; min-width:250px}
 .coupang:hover{border-color:var(--line-strong)}
 .coupang-logo{display:flex; align-items:center; justify-content:center; padding-right:9px; border-right:1px solid var(--line)}
 .coupang-logo span{background:#f53d2d; color:#fff; font-weight:900; font-size:calc(11px * var(--fs));
   letter-spacing:-.3px; padding:3px 6px; border-radius:4px}
 .coupang-body{display:flex; flex-direction:column; gap:1px; line-height:1.25}
-.coupang-body b{font-size:calc(11.5px * var(--fs)); color:#fff; font-weight:800}
+.coupang-body b{font-size:calc(11.5px * var(--fs)); color:var(--text); font-weight:800}
 .coupang-body small{font-size:calc(9.5px * var(--fs)); color:var(--mut)}
 .coupang-body em{font-style:normal; font-size:calc(10px * var(--fs)); color:var(--sub);
   border:1px solid var(--line); border-radius:5px; padding:1px 6px; align-self:flex-start; margin-top:2px}
@@ -160,7 +160,7 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   border:1px solid color-mix(in srgb, var(--blue) 38%, transparent); color:var(--blue-fg); flex:0 0 auto}
 .team-red .role{background:linear-gradient(180deg, color-mix(in srgb, var(--red) 26%, transparent), color-mix(in srgb, var(--red) 8%, transparent));
   border-color:color-mix(in srgb, var(--red) 38%, transparent); color:var(--red-fg)}
-.role svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.role svg{width:24px; height:24px}   /* 공식 포지션 아이콘은 면(fill=currentColor)으로, 없음 표시는 자체 stroke 로 그린다 */
 .role span{font-size:calc(9.5px * var(--fs)); font-weight:800; letter-spacing:.4px; opacity:.9}
 
 .body{min-width:0; display:flex; flex-direction:column; gap:4px}
@@ -205,20 +205,15 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 /* ── 오른쪽 패널(아리 + 시너지 + 레이더) ─────────────────── */
 .side{position:relative; min-height:0; border-radius:var(--radius); overflow:hidden;
   border:1px solid color-mix(in srgb, var(--purple) 26%, var(--line));
-  background:linear-gradient(180deg, color-mix(in srgb, #0d1424 96%, transparent), color-mix(in srgb, #070b14 98%, transparent));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, transparent), color-mix(in srgb, var(--bg) 98%, transparent));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*50px) color-mix(in srgb, var(--purple) 20%, transparent)}
 .side-art{position:absolute; inset:0; overflow:hidden}
-/* 아리 일러스트 끔(기본) — 패널은 테마 색 단색 + 은은한 빛만.
-   카드 뒤에 그림이 없으므로 애니메이션 ON/OFF 와 상관없이 같은 불투명도로 보인다. */
+/* 아리 일러스트 끔(기본) — 패널은 테마 색 + 은은한 빛만.
+   카드 배치·간격·크기는 일러스트 ON/OFF 와 완전히 같다 — 여기서는 배경색만 바꾼다.
+   (위치를 바꾸는 규칙을 넣으면 토글할 때 카드가 위아래로 흔들린다) */
 .side.no-art{background:
     radial-gradient(120% 55% at 82% -12%, color-mix(in srgb, var(--purple) 18%, transparent), transparent 62%),
-    linear-gradient(180deg, color-mix(in srgb, #0d1424 96%, transparent), color-mix(in srgb, #070b14 99%, transparent))}
-.side.no-art .side-stack{justify-content:space-evenly; gap:11px}
-.side.no-art .synergy{padding:10px 12px 11px}
-.side.no-art .syn-lines{margin-top:6px}
-.side.no-art .bubble{padding:9px 13px}
-.side.no-art .radar-card{margin-top:0}
-.side.no-art .radar{max-height:190px}
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, transparent), color-mix(in srgb, var(--bg) 99%, transparent))}
 .side-video,.side-poster{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 22%;
   -webkit-user-drag:none}
 .side-poster{display:none}
@@ -226,12 +221,12 @@ html[data-anim="off"] .side-video{display:none}
 html[data-anim="off"] .side-poster{display:block}
 .side-veil{position:absolute; inset:0; pointer-events:none;
   background:
-    linear-gradient(180deg, color-mix(in srgb, #070b14 92%, transparent) 0%, transparent 26%, transparent 52%, color-mix(in srgb, #070b14 88%, transparent) 88%),
-    linear-gradient(90deg, color-mix(in srgb, #070b14 96%, transparent) 0%, color-mix(in srgb, #070b14 45%, transparent) 26%, transparent 55%)}
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, transparent) 0%, transparent 26%, transparent 52%, color-mix(in srgb, var(--bg) 88%, transparent) 88%),
+    linear-gradient(90deg, color-mix(in srgb, var(--bg) 96%, transparent) 0%, color-mix(in srgb, var(--bg) 45%, transparent) 26%, transparent 55%)}
 
 .side-stack{position:relative; height:100%; display:flex; flex-direction:column; gap:8px; padding:10px}
 .synergy{position:relative; border-radius:14px; padding:8px 11px 9px; overflow:hidden;
-  background:color-mix(in srgb, #0b1220 84%, transparent);
+  background:color-mix(in srgb, var(--card) 88%, transparent);
   border:1px solid color-mix(in srgb, var(--line) 90%, transparent); flex:0 0 auto}
 .synergy header{display:flex; align-items:center; gap:7px}
 .synergy h3{margin:0; font-size:calc(13px * var(--fs)); font-weight:800; letter-spacing:.1px; color:var(--text)}
@@ -256,18 +251,18 @@ html[data-anim="off"] .side-poster{display:block}
 
 .bubble{position:relative; margin:2px 4px 2px auto; max-width:96%; display:flex; align-items:center; gap:8px;
   padding:8px 12px; border-radius:999px; flex:0 0 auto;
-  background:linear-gradient(180deg, color-mix(in srgb, #0e2a3a 90%, transparent), color-mix(in srgb, #0a1b26 92%, transparent));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--cyan) 15%, var(--card)), color-mix(in srgb, var(--cyan) 8%, var(--bg-bar)));
   border:1px solid color-mix(in srgb, var(--cyan) 55%, transparent);
   box-shadow:0 0 calc(var(--glow)*20px) color-mix(in srgb, var(--cyan) 30%, transparent), inset 0 0 16px color-mix(in srgb, var(--cyan) 12%, transparent)}
 .bubble::after{content:""; position:absolute; left:26px; bottom:-7px; width:12px; height:12px; transform:rotate(45deg);
-  background:color-mix(in srgb, #0a1b26 92%, transparent); border-right:1px solid color-mix(in srgb, var(--cyan) 55%, transparent);
+  background:color-mix(in srgb, var(--cyan) 8%, var(--bg-bar)); border-right:1px solid color-mix(in srgb, var(--cyan) 55%, transparent);
   border-bottom:1px solid color-mix(in srgb, var(--cyan) 55%, transparent)}
-.bubble p{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:700; color:#d8f6ff; line-height:1.4;
+.bubble p{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:700; color:var(--text); line-height:1.4;
   max-height:calc(46px * var(--fs)); overflow:auto; scrollbar-width:thin}
 .bubble-avatar{font-size:calc(15px * var(--fs)); filter:drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 60%, transparent))}
 
 .radar-card{margin-top:auto; border-radius:14px; padding:8px 10px 6px; flex:0 0 auto;
-  background:color-mix(in srgb, #0a111e 86%, transparent);
+  background:color-mix(in srgb, var(--card) 90%, transparent);
   border:1px solid color-mix(in srgb, var(--cyan) 22%, var(--line))}
 .radar-card header{display:flex; align-items:center; gap:8px}
 .radar-card h3{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--sub); letter-spacing:.3px}
@@ -288,7 +283,11 @@ html[data-anim="off"] .side-poster{display:block}
 /* ── 설정 서랍 ───────────────────────────────────────────── */
 .drawer-scrim{position:fixed; inset:0; background:rgba(3,6,12,.55); backdrop-filter:blur(2px); z-index:40}
 .drawer{position:fixed; top:0; right:0; bottom:0; width:min(420px, 92vw); z-index:41; display:flex; flex-direction:column;
-  background:linear-gradient(180deg, #101725, #0a0f1a); border-left:1px solid var(--line-strong);
+  /* 설정 서랍은 글자 크기(--fs)를 따라가지 않는다 — 슬라이더를 잡고 조절할 때 위 칸들이 커지며
+     페이더가 손가락 밑에서 밀려나지 않게 항상 같은 자리·같은 크기로 고정한다. */
+  --fs:1;
+  font-size:14px;   /* body 의 calc(14px * --fs) 를 물려받지 않고 서랍 자체 글자 크기를 고정 */
+  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border-left:1px solid var(--line-strong);
   box-shadow:-24px 0 60px rgba(0,0,0,.55); animation:slideIn .22s ease}
 @keyframes slideIn{from{transform:translateX(18px); opacity:.4} to{transform:none; opacity:1}}
 .drawer-head{display:flex; align-items:center; padding:16px 18px 12px; border-bottom:1px solid var(--line)}
@@ -306,7 +305,7 @@ html[data-anim="off"] .side-poster{display:block}
   font-family:inherit; font-size:calc(11.5px * var(--fs)); font-weight:700; padding:7px 8px; border-radius:8px; transition:.15s}
 .segmented button:hover{color:var(--text)}
 .segmented button.on{background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 10%, transparent));
-  color:#fff; box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent)}
+  color:var(--text); box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent)}
 .segmented.small button{font-size:calc(10.5px * var(--fs)); padding:6px 4px}
 .ghost{margin-top:8px; appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
   font-size:calc(11.5px * var(--fs)); color:var(--text); background:var(--raised);
@@ -338,12 +337,15 @@ input[type=color]{width:38px; height:30px; border:1px solid var(--line-strong); 
 .accent-chips button.on{border-color:#fff; box-shadow:0 0 10px rgba(255,255,255,.35)}
 input[type=range]{width:100%; appearance:none; height:4px; border-radius:99px; background:var(--line-strong); outline:none}
 input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px; border-radius:50%; background:var(--accent-h);
-  border:2px solid #0a0f1a; box-shadow:0 0 10px var(--accent); cursor:pointer}
+  border:2px solid var(--bg); box-shadow:0 0 10px var(--accent); cursor:pointer}
 .drawer-foot{margin:0; font-size:calc(10px * var(--fs)); color:var(--mut); line-height:1.5}
+.voice-preview{margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.voice-preview .ghost{margin-top:0}
+.voice-now{font-size:calc(10px * var(--fs)); color:var(--mut)}
 
 /* ── 토스트 ──────────────────────────────────────────────── */
 .toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:60;
-  background:color-mix(in srgb, #0f1826 96%, transparent); border:1px solid var(--line-strong);
+  background:color-mix(in srgb, var(--bg-bar) 96%, transparent); border:1px solid var(--line-strong);
   color:var(--text); font-size:calc(11.5px * var(--fs)); font-weight:700; padding:10px 16px; border-radius:999px;
   box-shadow:0 10px 30px rgba(0,0,0,.45)}
 
