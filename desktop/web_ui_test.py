@@ -34,6 +34,7 @@ WF_PATH = os.path.join(HERE, "..", ".github", "workflows", "analyzer-release.yml
 sys.path.insert(0, HERE)
 import ui_state as U          # noqa: E402
 import ui_mode as M           # noqa: E402
+import update_guard_test as GUARD_TESTS   # noqa: E402  🧪 테스트 빌드 자동 업데이트 차단 가드 시험
 
 
 def load(path, name):
@@ -623,6 +624,12 @@ class BuildTest(unittest.TestCase):
         if "web_ui" not in wf:
             self.skipTest("analyzer-release.yml 게이트 미반영 — 워크플로 권한 필요(패치 전달됨)")
         self.assertIn("web_ui", wf)
+
+
+def load_tests(loader, standard_tests, pattern):
+    """CI(analyzer-test-build.yml)는 이 파일 하나만 돌린다 — 자동 업데이트 가드 시험도 함께 싣는다."""
+    standard_tests.addTests(loader.loadTestsFromModule(GUARD_TESTS))
+    return standard_tests
 
 
 if __name__ == "__main__":

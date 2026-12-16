@@ -30,6 +30,10 @@ try:   # 🖥 [2026-12-16 하이브리드 2트랙] 웹 화면이 먹을 상태 �
     import ui_state
 except Exception:
     ui_state = None
+try:   # 🧪 [2026-12-16] 테스트 빌드 자동 업데이트 차단 가드(표식 testbuild.txt · --no-update)
+    import update_guard       # 표준 라이브러리만 쓰는 같은 폴더 모듈 — 실패해도 아래 폴백이 있다
+except Exception:
+    update_guard = None
 # 🛡️ [2026-11-27 사장님 지시] 밴픽창 내 챔피언 lol.ps 빌드 카드(아이템·룬·스펠).
 #   모듈이 없거나 로드에 실패해도 분석기 본체는 그대로 뜬다(카드만 안 나온다).
 try:
@@ -68,7 +72,10 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.33"
+# 🧪 [2026-12-16] version.txt(84.34)와 일치시킨다 — 테스트 빌드가 정식 릴리스와 같은 번호를 갖게 해
+#    '신버전 감지 → 다운로드 → 재시작 → 또 감지' 무한 루프의 씨앗을 없앤다.
+#    (테스트 빌드 자체는 아래 update_guard 가 자동 업데이트를 통째로 막는다 — 표식 testbuild.txt)
+CURRENT_VERSION = "84.34"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -1919,10 +1926,40 @@ def _live_gate_blocking():
 _HDR_MIG_DONE = set()  # 🧱 [v81.72] 시트별 헤더 자동생성 시도 1회 제한 — 실패 반복이 쓰기쿼터 소진하던 사고 방지.
                        #    라이브 중 신버전이 릴리스돼도 업데이터가 재시작을 연기(게임 중 재시작=종료신호 유실 방지).
 
+def _auto_update_off_reason():
+    """🧪 [2026-12-16] 자동 업데이트를 꺼야 하는 이유(테스트 빌드 표식 · --no-update · SQUAD_NO_UPDATE).
+       켜 둬도 되면 None. 정식 릴리스 zip 에는 표식이 없으므로 항상 None → 자동 업데이트 정상."""
+    if update_guard is not None:
+        try:
+            return update_guard.reason()
+        except Exception:
+            pass
+    # 가드 모듈이 번들에서 빠진 경우의 최소 폴백 — 표식 파일과 인자만 직접 본다(이 기능이 죽으면 안 되므로)
+    for _a in sys.argv[1:]:
+        try:
+            if str(_a).strip().lower() in ("--no-update", "--noupdate", "--test-build"):
+                return f"실행 인자 {_a}"
+        except Exception:
+            continue
+    try:
+        _base = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+        _bundle = getattr(sys, "_MEIPASS", "") or ""
+        for _d in [_base, os.path.join(_base, "_internal")] + ([_bundle] if _bundle else []):
+            for _n in ("testbuild.txt", ".testbuild", "TEST_BUILD"):
+                if os.path.isfile(os.path.join(_d, _n)):
+                    return f"테스트 빌드 표식 {os.path.join(_d, _n)}"
+    except Exception:
+        pass
+    return None
+
+
 def _auto_update_once():
     # [V81.28] onedir 자동 업데이트: 새 버전 zip 다운로드 → 압축해제 → 폴더(exe+_internal) 교체(백업+롤백).
     #   구 onefile(단일 exe) 업데이터는 이 함수로 대체됨. 온디렉토리는 임시추출이 없어 'python DLL 로드실패' 원천 제거.
     global _OUTDATED
+    _off = _auto_update_off_reason()
+    if _off:
+        return   # 🧪 테스트 빌드 — 신버전 확인·다운로드·킬스위치(_OUTDATED)·재시작 전부 금지
     if _live_gate_blocking() and not _OUTDATED:
         return   # 🛡️ [v81.67] 게임·기록 중엔 버전 확인/킬스위치/재시작 전부 연기(종료신호 유실 방지) — 게임 끝나면 다음 주기에 진행
     try:
@@ -1988,6 +2025,11 @@ def auto_updater_engine():
     # [v81.65] 기동 시 1회 → 10분 주기 상시 감시로 확장(원격 킬스위치) — 켜둔 채 방치된 인스턴스도
     #   패치 릴리스 즉시 발송 중단(_OUTDATED)되고 자동 업데이트·재시작됨. 실패 시 10분마다 재시도.
     if not getattr(sys, 'frozen', False): return
+    _off = _auto_update_off_reason()
+    if _off:
+        # 🧪 테스트 빌드(또는 --no-update) — 스레드는 여기서 끝난다. 시험판이 정식 릴리스로 덮어써지지 않는다.
+        print(f"[update] 자동 업데이트 꺼짐 — {_off}", flush=True)
+        return
     while True:
         try: _auto_update_once()
         except Exception: pass
