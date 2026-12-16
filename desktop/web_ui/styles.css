@@ -70,11 +70,12 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .topright{display:flex; align-items:center; gap:12px; margin-left:auto; flex:0 0 auto}
 .meta{display:flex; flex-direction:column; gap:3px; text-align:right; font-size:calc(12px * var(--fs)); color:var(--sub)}
 .credit{font-size:calc(12.5px * var(--fs))} .credit b{color:var(--text); font-weight:700}
-.lcu{display:flex; align-items:center; gap:6px; justify-content:flex-end; color:var(--cyan)}
+.lcu{display:flex; align-items:center; gap:6px; justify-content:flex-end; color:var(--cyan); max-width:300px}
+.lcu span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .dot{width:7px;height:7px;border-radius:50%; background:var(--cyan); box-shadow:0 0 9px var(--cyan)}
 .dot.idle{background:var(--mut); box-shadow:none}
 .dot.warn{background:var(--warn); box-shadow:0 0 9px var(--warn)}
-.bans{color:var(--sub)}
+.bans{color:var(--sub); max-width:300px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 
 .quick{display:flex; gap:6px}
 .chip-btn{display:flex; align-items:center; gap:6px; cursor:pointer; font-family:inherit;

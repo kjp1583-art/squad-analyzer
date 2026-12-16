@@ -33,14 +33,15 @@
   };
 
   // 테마 견본 — theme.py 의 THEMES 와 같은 키
+  // (bg/bar/card/line 은 데모 미리보기용 근사값 — 실제 값은 파이썬 theme.py 토큰이 내려온다)
   const THEMES = [
-    { key: 'default', label: '기본', bg: '#0a0f1a', bar: '#111827', a: '#3a73e8', b: '#3a1c25' },
-    { key: 'ocean', label: '오션 블루', bg: '#0e1a2e', bar: '#13223b', a: '#173462', b: '#40203a' },
-    { key: 'purple', label: '퍼플 나이트', bg: '#141022', bar: '#1b1530', a: '#1d2350', b: '#421c3d' },
-    { key: 'emerald', label: '에메랄드', bg: '#0c1513', bar: '#111e1b', a: '#132c40', b: '#38201f' },
-    { key: 'sunset', label: '선셋 코랄', bg: '#191213', bar: '#21181a', a: '#1c2541', b: '#441f22' },
-    { key: 'light', label: '라이트', bg: '#eef1f6', bar: '#f8f9fc', a: '#e2ebff', b: '#ffe4e9' },
-    { key: 'image', label: '내 이미지', bg: '#101725', bar: '#161f2e', a: '#182233', b: '#281a20' },
+    { key: 'default', label: '기본', bg: '#11131a', bar: '#171a23', card: '#1b1f2b', line: '#2a3042', a: '#16243f', b: '#3a1c25' },
+    { key: 'ocean', label: '오션 블루', bg: '#0e1a2e', bar: '#13223b', card: '#172a46', line: '#27405f', a: '#173462', b: '#40203a' },
+    { key: 'purple', label: '퍼플 나이트', bg: '#141022', bar: '#1b1530', card: '#211a3a', line: '#352a52', a: '#1d2350', b: '#421c3d' },
+    { key: 'emerald', label: '에메랄드', bg: '#0c1513', bar: '#111e1b', card: '#152621', line: '#233a32', a: '#132c40', b: '#38201f' },
+    { key: 'sunset', label: '선셋 코랄', bg: '#191213', bar: '#21181a', card: '#2a1e1f', line: '#3f2d2d', a: '#1c2541', b: '#441f22' },
+    { key: 'light', label: '라이트', bg: '#eef1f6', bar: '#f8f9fc', card: '#ffffff', line: '#d3d9e4', a: '#e2ebff', b: '#ffe4e9' },
+    { key: 'image', label: '내 이미지', bg: '#101725', bar: '#161f2e', card: '#182233', line: '#2a3042', a: '#182233', b: '#281a20' },
   ];
   const ACCENTS = ['#e0a437', '#3a73e8', '#39c7d6', '#2bb177', '#8a5cd6', '#e84057', '#ff8f5c', '#f0c05a'];
   const VIDEOS = { src: 'assets/ahri.mp4', poster: 'assets/ahri_poster.jpg' };
@@ -73,6 +74,9 @@
 
   function themeVars(t) {
     if (!t) return;
+    const sig = JSON.stringify(t);
+    if (themeVars._sig === sig) return;      // 1초 폴링마다 스타일 재계산하지 않는다
+    themeVars._sig = sig;
     const root = document.documentElement.style;
     const map = {
       '--bg': t.bg, '--bg-bar': t.bgBar, '--card': t.card, '--raised': t.raised,
@@ -327,7 +331,16 @@
     box._built = true;
     box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-theme]');
-      if (b) savePatch({ theme: b.dataset.theme });
+      if (!b) return;
+      if (!S.bridge) {                        // 미리보기(브라우저) — 고른 테마 느낌만 즉시 보여 준다
+        const t = THEMES.find((x) => x.key === b.dataset.theme);
+        if (t) {
+          const root = document.documentElement.style;
+          root.setProperty('--bg', t.bg); root.setProperty('--bg-bar', t.bar);
+          root.setProperty('--card', t.card); root.setProperty('--line', t.line);
+        }
+      }
+      savePatch({ theme: b.dataset.theme });
     });
   }
 
@@ -375,7 +388,13 @@
   }
 
   function setAnim(on, persist = true) {
-    S.anim = !!on;
+    on = !!on;
+    if (S.animReady && S.anim === on) {       // 이미 그 상태 — 영상 play/pause 를 매 초 반복하지 않는다
+      if (persist) savePatch({ web_animation: on });
+      return;
+    }
+    S.anim = on;
+    S.animReady = true;
     document.documentElement.setAttribute('data-anim', on ? 'on' : 'off');
     const btn = $('#animToggle');
     if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
