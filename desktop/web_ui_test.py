@@ -273,8 +273,20 @@ class ModeTest(unittest.TestCase):
         self.assertEqual((mode, reason), ("low", "no-webview2"))
 
     def test_import_webview_failure_is_typed(self):
-        with self.assertRaises(M.WebUnavailable) as ctx:
-            M.import_webview()
+        # pywebview 가 실제로 설치된 환경(Windows CI 등)에서도 실패 경로를 검증하도록 import 를 막는다
+        real = importlib.import_module
+
+        def fail(name, *a, **k):
+            if name == "webview":
+                raise ImportError("simulated: pywebview not installed")
+            return real(name, *a, **k)
+
+        importlib.import_module = fail
+        try:
+            with self.assertRaises(M.WebUnavailable) as ctx:
+                M.import_webview()
+        finally:
+            importlib.import_module = real
         self.assertEqual(ctx.exception.reason, "no-webview")
         self.assertEqual(M.IMPORT_LOG, [])
 
