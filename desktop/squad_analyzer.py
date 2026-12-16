@@ -10515,6 +10515,61 @@ def _draft_record_now(run):
     return ok, msg
 
 
+_MKP_SURVEY = {"busy": False}
+
+
+def _makpan_survey_button(bar, root, run=None):
+    """🔚 [2026-12-16 사장님 지시] 내전진행 창 [🔚 막판조사] — 로비 채팅에 머리줄 · 3 · 2 · 1 → '.' 집계 한 줄.
+       집계한 이름은 _MAKPAN 에 넣어 게임 시작 때 봇으로(_makpan_notify_start) → 웹 출석탭 🔚 막판 체크.
+       팀뽑이 도는 중에는 막는다('3' '2' '1' 이 지명 번호로 읽힌다)."""
+    btn = theme.make_button(bar, "🔚 막판조사", "neutral", command=lambda: _go())
+    btn.pack(side="left", padx=4)
+
+    def _set(text, state="normal"):
+        try:
+            if btn.winfo_exists():
+                btn.configure(text=text, state=state)
+        except Exception: pass
+
+    def _go():
+        if _MKP_SURVEY["busy"]:
+            return
+        try:
+            import lobby_draft as ld
+        except Exception as e:
+            messagebox.showerror("막판조사", f"모듈을 불러오지 못했습니다.\n({e})")
+            return
+        cur = ld.current_runner() or run
+        eng = getattr(cur, "engine", None) if cur is not None else None
+        if cur is not None and cur.alive() and getattr(eng, "phase", "") not in ("done", "aborted", "idle"):
+            messagebox.showwarning("막판조사", "팀뽑 진행 중 — 끝난 뒤에 눌러 주세요.")
+            return
+        _MKP_SURVEY["busy"] = True
+        _set("⏳ 3 · 2 · 1", "disabled")
+        echo = getattr(cur, "_remember_bot_text", None) if cur is not None and cur.alive() else None
+
+        def _work():
+            c = ld.LcuClient()                                     # 새로 잡는다 — 끝난 판의 채팅방 id 는 다음 로비와 다를 수 있다
+            _MAKPAN["trig"] = True; _MAKPAN["decls"] = []          # 로비 채팅 스캔(noban_tick)도 같은 조사로 본다
+            ok, names, err = ld.run_makpan_survey(c, on_send=echo)
+            if ok:
+                _MAKPAN["decls"] = list(dict.fromkeys(list(names) + [x for x in (_MAKPAN.get("decls") or []) if x]))
+                _MAKPAN["trig"] = False                            # 조사 종료(손으로 'N명' 친 것과 같다)
+                print(f"[makpan] 막판조사 버튼 — {len(_MAKPAN['decls'])}명: {', '.join(_MAKPAN['decls'])}", flush=True)
+
+            def _fin():
+                _MKP_SURVEY["busy"] = False
+                if ok:
+                    _set(f"🔚 막판 {len(_MAKPAN['decls'])}명")
+                    root.after(6000, lambda: _set("🔚 막판조사"))
+                else:
+                    _set("🔚 막판조사")
+                    messagebox.showwarning("막판조사", err or "실패")
+            root.after(0, _fin)
+        threading.Thread(target=_work, daemon=True).start()
+    return btn
+
+
 def _open_rec_popup(root):
     """📋 [2026-12-13] 로비 채팅으로 뽑은 판(내전진행 안 씀) — 명단을 보여 주고 진행자가 눌러 #내전기록에 올린다."""
     d = _rec_pending()
@@ -10533,6 +10588,7 @@ def _open_rec_popup(root):
     btn.pack(side="left", padx=4)
     theme.make_button(bar, "🎲 새 내전진행", "neutral",
                       command=lambda: (win.destroy(), _start_lobby_draft(root, dummies=[]))).pack(side="left", padx=4)
+    _makpan_survey_button(bar, root)
     theme.make_button(bar, "닫기", "neutral", command=win.destroy).pack(side="left", padx=4)
 
     def _go():
@@ -10805,6 +10861,7 @@ def open_lobby_draft_window(root, runner=None):
     btn_pick.pack(side="left", padx=4)
     btn_again = theme.make_button(bar, "🔁 다시 시작", "neutral", command=lambda: _restart())
     btn_again.pack(side="left", padx=4)
+    _makpan_survey_button(bar, root, run)
     theme.make_button(bar, "닫기", "neutral", command=win.destroy).pack(side="left", padx=4)
 
     def _stop():
