@@ -11206,16 +11206,16 @@ function renderAchievements(tab){
 const DONATE=[
   {key:"dev", icon:"🛠", title:"스해분 운영개발비 후원",
    desc:"분석기 · squad.gg · 디스코드 봇을 클랜원 한 명이 사비로 굴리고 있어요. AI 비용과 서버비에 그대로 들어갑니다. 답례로 1천원당 🍘 맛동산 1개를 드려요.",
-   bank:"토스뱅크", acct:"1000-2535-5662", name:"", accent:"#f5d47a"},
+   bank:"토스뱅크", acct:"1000-2535-5662", name:"박상준", accent:"#f5d47a"},
   {key:"clan", icon:"⚔️", title:"스쿼드 클랜 후원",
    desc:"클랜 운영에 쓰이는 별개 계좌입니다. 위 개발비 후원과 섞이지 않아요.",
    bank:"카카오뱅크", acct:"3333-12-6154269", name:"이주찬", accent:"#8fd0ff"},
 ];
 function donCopy(key,full){
   const d=DONATE.find(x=>x.key===key); if(!d)return;
-  const txt=full?[d.bank,d.acct,d.name].filter(Boolean).join(" "):d.acct.replace(/-/g,"");
+  const txt=full?`${d.bank} ${d.acct} ${d.name}`:d.acct.replace(/-/g,"");
   const done=ok=>{ const el=document.getElementById("donmsg-"+key);
-    if(el){ el.textContent=ok?(full?(d.name?"✅ 은행·계좌·예금주를 복사했어요":"✅ 은행·계좌를 복사했어요"):"✅ 계좌번호를 복사했어요"):"복사가 안 됐어요 — 길게 눌러 직접 복사해 주세요";
+    if(el){ el.textContent=ok?(full?"✅ 은행·계좌·예금주를 복사했어요":"✅ 계좌번호를 복사했어요"):"복사가 안 됐어요 — 길게 눌러 직접 복사해 주세요";
       el.style.color=ok?"#5ad48a":"#ff8a8a"; setTimeout(()=>{el.textContent="";},4000); } };
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(()=>done(true)).catch(()=>done(false));
@@ -11232,7 +11232,7 @@ function renderDonate(){
     <div class="don-box">
       <div class="don-bank">${esc(d.bank)}</div>
       <div class="don-acct">${esc(d.acct)}</div>
-      ${d.name?`<div class="don-name">예금주 ${esc(d.name)}</div>`:""}
+      <div class="don-name">예금주 ${esc(d.name)}</div>
     </div>
     <div class="don-btns">
       <button class="don-b1" onclick="donCopy('${d.key}',false)">계좌번호 복사</button>
@@ -18229,7 +18229,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612161605";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612161512";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

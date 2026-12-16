@@ -54,9 +54,14 @@ for needle, label in (
 ):
     ok('UI: ' + label, needle in SRC)
 
-# 4b) 화면·소스 어디에도 사장님 실명이 남지 않는다 (2026-12-16)
-ok('index.html 에 실명 표기가 없다', '\ubc15\uc0c1\uc900' not in SRC)
-ok('전용 표시는 유미 · 아리 전용', '유미 · 아리 전용' in SRC)
+# 4b) 리포트 탭 통계 섹션(vstShellHtml)의 전용 표시 (2026-12-16)
+#     · 후원 계좌 예금주 실명은 원래 표기(정상)이므로 index.html 전체 실명 부재는 검사하지 않는다.
+#     · 리포트 통계 섹션 안에만 '유미 · 아리 전용'이 있고, 실명은 없어야 한다.
+_m = re.search(r'function vstShellHtml\(\)\{.*?\n\}', SRC, re.S)
+_vst = _m.group(0) if _m else ''
+ok('리포트 통계 섹션(vstShellHtml)에 유미 · 아리 전용 표시', '유미 · 아리 전용' in _vst)
+ok('리포트 통계 섹션에 실명이 없다', '\ubc15\uc0c1\uc900' not in _vst)
+ok('유미 · 아리 전용 표기는 리포트 통계 섹션에만 있다', SRC.count('유미 · 아리 전용') == _vst.count('유미 · 아리 전용') == 1)
 
 # 5) 최근 방문 이름 등은 escape 해서 그린다
 ok('최근 방문 who 를 esc 로 출력', '${esc(x.who||"비로그인")}' in SRC)
