@@ -64,7 +64,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.30"
+CURRENT_VERSION = "84.31"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -12599,7 +12599,7 @@ def _brief_play_clip_plan(seq):
                 p = _brief_clip_file(item[1])
                 if p and _brief_mci_play(p): played = True
             elif item[0] == "text":
-                if _speak_neural_tts(item[1]): played = True
+                if _speak_brief_line(item[1]): played = True
         except Exception as e:
             print(f"[brief] 보이스 클립 한 줄 생략({type(e).__name__}): {item}", flush=True)
     return played
@@ -12715,6 +12715,47 @@ _BRIEF_VOICE_STYLE_LOCAL = {
     "gyeoul": "겨울 보이스: 시크하고 담백하게, 핵심만 툭 던지는 말투.",
     "default": "기본(하윤) 보이스: 차분하고 다정한 코치 말투.",
 }
+# 🎙 [2026-12-16 사장님 제보 "ai 브리핑 tts가 보이스팩을 따라가지 않고 기본 tts가 말한다"]
+#   보이스 팩(아리·Heeッ·겨울)이면 봇이 그 목소리 mp3(fish)를 audio_b64 로 함께 보낸다 → 임시 mp3 로 저장해
+#   기존 보이스 팩 재생 경로(MCI)로 그대로 읽는다. 오디오가 없으면(기본 팩·합성 실패) 기존 뉴럴 TTS 로 폴백.
+_PRO_BRIEF_TIMEOUT = 6.0             # 기본(하윤) — 문장만 받는다
+_PRO_BRIEF_TIMEOUT_AUDIO = 20.0      # 보이스 팩 — 봇이 Fish Audio 합성까지 해서 내려준다
+_PRO_BRIEF_AUDIO_MAX_BYTES = 2 * 1024 * 1024
+_BRIEF_AUDIO = {}                    # 문장 → mp3 바이트(최근 몇 줄만 — 메모리 상한)
+_BRIEF_AUDIO_MAX = 6
+
+
+def _brief_audio_key(text):
+    return re.sub(r"\s+", " ", str(text or "")).strip()
+
+
+def _brief_audio_put(text, data):
+    """서버가 실어 보낸 보이스 팩 mp3 를 문장 기준으로 기억한다(재생할 때 꺼내 씀)."""
+    k = _brief_audio_key(text)
+    if not k or not data: return
+    try:
+        _BRIEF_AUDIO.pop(k, None)
+        _BRIEF_AUDIO[k] = bytes(data)
+        while len(_BRIEF_AUDIO) > _BRIEF_AUDIO_MAX:
+            _BRIEF_AUDIO.pop(next(iter(_BRIEF_AUDIO)), None)
+    except Exception: pass
+
+
+def _brief_audio_get(text):
+    return _BRIEF_AUDIO.get(_brief_audio_key(text)) or b""
+
+
+def _brief_audio_decode(b64):
+    """응답의 audio_b64 → mp3 바이트. 깨졌거나 너무 크면 b''(→ 뉴럴 TTS 폴백)."""
+    s = str(b64 or "").strip()
+    if not s: return b""
+    try:
+        if len(s) > _PRO_BRIEF_AUDIO_MAX_BYTES * 2: return b""
+        data = base64.b64decode(s + "=" * (-len(s) % 4), validate=False)
+        if not data or len(data) > _PRO_BRIEF_AUDIO_MAX_BYTES: return b""
+        return data
+    except Exception:
+        return b""
 _BRIEF_CTX = {}                    # 이번 판 브리핑 ctx(오브젝트 콜이 재사용)
 _OBJ_SAID = set()                  # "게임키|오브젝트" — 한 판에 오브젝트마다 딱 1번
 _OBJ_GUARD = threading.Lock()
@@ -12935,22 +12976,28 @@ def _brief_host_ai(system, user, max_tokens=240, cap=160):
         return ""
 
 
-def _pro_ingame_brief_request(payload, who="", timeout=6.0):
-    """봇 서버 /pro/ingame_brief 호출 — 스해분PRO 구독 토큰이 없으면 아무것도 안 한다(조용히)."""
+def _pro_ingame_brief_request(payload, who="", timeout=None):
+    """봇 서버 /pro/ingame_brief 호출 — 구독 토큰이 없으면 조용히 빈 값.
+       반환 {"text": 문장, "audio": mp3 바이트(보이스 팩일 때만 — 없으면 b"")}."""
+    empty = {"text": "", "audio": b""}
     try: tok = _coach_token()
     except Exception: tok = None
-    if not tok: return ""
+    if not tok: return empty
     try:
         body = dict(payload or {}); body["token"] = tok; body["who"] = str(who or "")
+        if timeout is None:
+            pack = str(body.get("voice_pack") or "default").strip().lower()
+            timeout = _PRO_BRIEF_TIMEOUT if pack in ("", "default") else _PRO_BRIEF_TIMEOUT_AUDIO
         r = requests.post(_PRO_BRIEF_URL, json=body, timeout=timeout)
         if r.status_code != 200:
             print(f"[brief] 스해분PRO 서버 응답 {r.status_code} — 이번 브리핑은 서버 코멘트 생략", flush=True)
-            return ""
+            return empty
         j = r.json() if r.content else {}
-        return str((j or {}).get("text") or "").strip()
+        txt = str((j or {}).get("text") or "").strip()
+        return {"text": txt, "audio": _brief_audio_decode((j or {}).get("audio_b64"))}
     except Exception as e:
         print(f"[brief] 스해분PRO 서버 호출 실패({type(e).__name__}) — 조용히 생략", flush=True)
-        return ""
+        return empty
 
 
 def _brief_has_ai_access():
@@ -12966,12 +13013,18 @@ def _brief_has_ai_access():
 
 
 def _brief_pro_ai_comment(payload, who=""):
-    """스해분PRO 권한(구독 토큰)이 있으면 봇 서버, 호스트 키만 있으면 로컬 Claude. 둘 다 없으면 빈 문자열."""
+    """스해분PRO 권한(구독 토큰)이 있으면 봇 서버, 호스트 키만 있으면 로컬 Claude. 둘 다 없으면 빈 문자열.
+       🎙 [2026-12-16] 보이스 팩이면 서버가 그 목소리 mp3(audio_b64)를 같이 보낸다 — 문장 기준으로 기억해 두었다가
+       재생할 때 기본 TTS 대신 그 음성으로 읽는다."""
     try:
         cap = INGAME_OBJ_CALL_MAX_CHARS if str((payload or {}).get("event") or "") == "objective" else INGAME_BRIEF_AI_MAX_CHARS
         if _coach_token():
-            out = _brief_clean_ai(_pro_ingame_brief_request(payload, who=who), cap)
-            if out: return out
+            got = _pro_ingame_brief_request(payload, who=who)
+            got = got if isinstance(got, dict) else {"text": str(got or ""), "audio": b""}
+            out = _brief_clean_ai(got.get("text") or "", cap)
+            if out:
+                _brief_audio_put(out, got.get("audio") or b"")
+                return out
         if load_claude_key():      # 호스트(개발/운영 PC) — 토큰이 없거나 서버가 안 될 때도 같은 내용을 로컬로
             sy, usr = _brief_host_prompt(payload)
             return _brief_host_ai(sy, usr, 240 if cap > 100 else 120, cap)
@@ -13053,7 +13106,7 @@ def _ingame_objective_worker(game_key):
             except Exception: line = ""
             if not line: continue
             print(f"[brief] 오브젝트 콜 · {ob['label']} {ob['seconds']}초 전 → {line}", flush=True)
-            _speak_neural_tts(line)
+            _speak_brief_line(line)
     except Exception as e:
         print(f"[brief] 오브젝트 콜 예외(무시): {type(e).__name__} {e}", flush=True)
     finally:
@@ -13158,6 +13211,29 @@ def _speak_neural_tts(text):
         try:
             if tmp and os.path.exists(tmp): os.remove(tmp)
         except Exception: pass
+
+def _speak_brief_line(text):
+    """[2026-12-16] 브리핑 한 줄 읽기 — 보이스 팩 음성(fish mp3)이 있으면 그 목소리로, 없으면 기존 뉴럴 TTS 로.
+       서버가 보낸 mp3 는 임시 파일로 적었다 재생 즉시 지운다(디스크에 남기지 않음)."""
+    txt = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not txt: return False
+    data = _brief_audio_get(txt)
+    if data:
+        tmp = None
+        try:
+            fd, tmp = tempfile.mkstemp(prefix="ingame_brief_fish_", suffix=".mp3")
+            os.close(fd)
+            with open(tmp, "wb") as f: f.write(data)
+            if _brief_mci_play(tmp): return True
+            print("[brief] 보이스 팩 음성 재생 실패 — 뉴럴 TTS 로 대체", flush=True)
+        except Exception as e:
+            print(f"[brief] 보이스 팩 음성 재생 실패({type(e).__name__}) — 뉴럴 TTS 로 대체", flush=True)
+        finally:
+            try:
+                if tmp and os.path.exists(tmp): os.remove(tmp)
+            except Exception: pass
+    return _speak_neural_tts(txt)
+
 
 def _brief_champ_by_id(cid):
     """LCU 확정 championId → 한글 챔프명(공백 유지 표기 우선 · 없으면 숫자맵). 모르면 ''."""
