@@ -34,20 +34,23 @@ def read(path):
 
 class DirsTest(unittest.TestCase):
     def test_frozen_dirs_include_exe_and_internal(self):
-        dirs = G.candidate_dirs(exe="/apps/squad_analyzer/squad_analyzer.exe",
-                                bundle="/apps/squad_analyzer/_internal", frozen=True)
-        self.assertEqual(dirs[0], os.path.normpath("/apps/squad_analyzer"))
-        self.assertIn(os.path.join(os.path.normpath("/apps/squad_analyzer"), "_internal"), dirs)
+        root = os.path.join(tempfile.gettempdir(), "sqa_app")
+        dirs = G.candidate_dirs(exe=os.path.join(root, "squad_analyzer.exe"),
+                                bundle=os.path.join(root, "_internal"), frozen=True)
+        self.assertEqual(dirs[0], os.path.abspath(root))
+        self.assertIn(os.path.join(os.path.abspath(root), "_internal"), dirs)
 
     def test_frozen_bundle_duplicate_removed(self):
-        dirs = G.candidate_dirs(exe="/apps/squad_analyzer/squad_analyzer.exe",
-                                bundle="/apps/squad_analyzer/_internal", frozen=True)
+        root = os.path.join(tempfile.gettempdir(), "sqa_app")
+        dirs = G.candidate_dirs(exe=os.path.join(root, "squad_analyzer.exe"),
+                                bundle=os.path.join(root, "_internal"), frozen=True)
         self.assertEqual(len(dirs), len(set(dirs)))
 
     def test_source_dirs_when_not_frozen(self):
-        dirs = G.candidate_dirs(script="/repo/desktop/squad_analyzer.py", frozen=False)
-        self.assertEqual(dirs[0], os.path.normpath("/repo/desktop"))
-        self.assertIn(os.path.join(os.path.normpath("/repo/desktop"), "_internal"), dirs)
+        root = os.path.join(tempfile.gettempdir(), "sqa_src", "desktop")
+        dirs = G.candidate_dirs(script=os.path.join(root, "squad_analyzer.py"), frozen=False)
+        self.assertEqual(dirs[0], os.path.abspath(root))
+        self.assertIn(os.path.join(os.path.abspath(root), "_internal"), dirs)
 
 
 class MarkerTest(unittest.TestCase):
