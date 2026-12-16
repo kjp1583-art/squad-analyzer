@@ -1,0 +1,489 @@
+# -*- coding: utf-8 -*-
+"""하이브리드 2트랙 공통 상태 어댑터 — 두뇌(파이썬 코어) 하나를 화면 두 개가 함께 읽는다.
+
+왜 이 파일이 있나
+------------------
+스쿼드해체분석기의 진짜 일(롤 클라이언트 감시·전적 집계·시너지·AI 브리핑·봇 통신)은
+`squad_analyzer.py` 의 백그라운드 스레드가 `gui_data` 에 쌓아 둔다. 예전에는 화면(tkinter)이
+그 dict 를 직접 읽어 위젯을 고쳤기 때문에 '화면 = 프로그램' 이었다. 이제 화면이 두 개
+(저사양 tkinter / 일반 웹 UI)이므로, **화면이 소비할 상태를 직렬화 가능한 JSON 한 덩어리**로
+뽑아 주는 어댑터가 필요하다. 이 모듈이 그 어댑터다.
+
+규칙
+----
+- 여기서는 tkinter 도 webview 도 import 하지 않는다(순수 표준 라이브러리).
+  → 창 없이(CI·리눅스·테스트) 그대로 돌려 스냅샷을 검사할 수 있다.
+- 코어의 자료 구조를 **바꾸지 않는다**. 읽기만 하고, 모양만 웹이 쓰기 좋게 다듬는다.
+  (그래서 저사양 모드의 tkinter 화면은 예전 그대로 동작한다.)
+- 어떤 입력이 이상해도 예외를 올리지 않는다. 화면이 죽는 것보다 빈 칸이 낫다.
+
+스냅샷 계약(웹 UI `app.js` 가 소비):
+    {
+      "v": 1, "now": 1734..., "app": {...}, "teams": {"blue": {...}, "red": {...}},
+      "synergy": {"good": {...}, "bad": {...}, "nemesis": {...}},
+      "radar": {"labels": [...], "blue": [...], "red": [...]},
+      "briefing": {"text": "...", "ts": 0.0}, "achievements": [...],
+      "settings": {...}, "theme": {...css 변수...}
+    }
+"""
+
+import json
+import re
+import time
+
+SNAPSHOT_VERSION = 1
+
+# ── 포지션 ────────────────────────────────────────────────────────────
+POSITIONS = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
+POS_KEY = {"TOP": "TOP", "JUNGLE": "JUNGLE", "MIDDLE": "MID",
+           "BOTTOM": "ADC", "UTILITY": "SUPPORT", "NONE": "NONE"}
+POS_LABEL = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
+             "BOTTOM": "원딜", "UTILITY": "서폿", "NONE": "선택안함"}
+TIER_LABEL = {"IRON": "아이언", "BRONZE": "브론즈", "SILVER": "실버", "GOLD": "골드",
+              "PLATINUM": "플래티넘", "EMERALD": "에메랄드", "DIAMOND": "다이아",
+              "MASTER": "마스터", "GRANDMASTER": "그랜드마스터", "CHALLENGER": "챌린저",
+              "UNRANKED": "언랭"}
+
+WAITING_NAME = "대기 중..."
+WAITING_SUB = "소환사를 정찰하고 있습니다."
+
+# 시너지 카드 3종 — (스냅샷 키, 제목, 아이콘, 톤, 비었을 때 배지)
+SYNERGY_CARDS = (
+    ("good", "고승률 시너지", "flame", "good", "안정적"),
+    ("bad", "역시너지 경보", "warn", "warn", "평온"),
+    ("nemesis", "적팀 인간상성", "swords", "danger", "평온"),
+)
+
+_DEFAULT_PALETTE = {
+    "BG": "#0a0f1a", "BG_BAR": "#111827", "BG_CARD": "#141c2b", "BG_RAISED": "#1b2436",
+    "TEXT": "#e7eaf3", "TEXT_SUB": "#9aa3b8", "TEXT_MUT": "#7d869c", "TEXT_ON": "#0e1017",
+    "LINE": "#2a3042", "LINE_STRONG": "#3a4056", "ACCENT": "#e0a437", "ACCENT_H": "#f0c05a",
+    "TEAM_BLUE": "#3a73e8", "TEAM_BLUE_BG": "#16243f", "TEAM_BLUE_FG": "#9cc0ff", "TEAM_BLUE_SOFT": "#182233",
+    "TEAM_RED": "#e84057", "TEAM_RED_BG": "#3a1c25", "TEAM_RED_FG": "#ff9aa8", "TEAM_RED_SOFT": "#281a20",
+    "GOLD": "#e0a437", "SUCCESS": "#2bb177", "WARN": "#e8930c", "INFO": "#39c7d6", "PURPLE": "#8a5cd6",
+}
+
+HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+# ── 작은 도우미 ───────────────────────────────────────────────────────
+def _d(obj, key, default=None):
+    """dict/tuple 어떤 모양이 와도 안전하게 꺼낸다."""
+    try:
+        if isinstance(obj, dict):
+            v = obj.get(key, default)
+        else:
+            v = getattr(obj, key, default)
+        return default if v is None else v
+    except Exception:
+        return default
+
+
+def _s(v, limit=160):
+    try:
+        t = str(v if v is not None else "")
+    except Exception:
+        return ""
+    t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", t).strip()
+    return t[:limit]
+
+
+def _num(v, default=0.0):
+    try:
+        f = float(v)
+        if f != f or f in (float("inf"), float("-inf")):   # NaN/inf 는 JSON 에 못 쓴다
+            return default
+        return f
+    except Exception:
+        return default
+
+
+def _clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+def json_safe(obj):
+    """json.dumps 가 확실히 받는 모양으로 바꾼다(모르는 타입은 문자열). 테스트·브리지 공용."""
+    if obj is None or isinstance(obj, (bool, int, str)):
+        return obj
+    if isinstance(obj, float):
+        return obj if obj == obj and obj not in (float("inf"), float("-inf")) else None
+    if isinstance(obj, dict):
+        return {str(k): json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [json_safe(v) for v in obj]
+    return _s(obj, 400)
+
+
+# ── 챔피언 ────────────────────────────────────────────────────────────
+def champ_json(entry, kor_to_eng=None, ddragon=None, want_wr=False):
+    """모스트·고승률픽·밴추천 항목 → {name, eng, icon, count, wr}.
+       entry 는 {'name':..,'count':..} dict 이거나 그냥 문자열일 수 있다(코어가 둘 다 만든다)."""
+    if entry is None:
+        return None
+    if isinstance(entry, str):
+        name, count, wr = entry, None, None
+    else:
+        name = _d(entry, "name") or _d(entry, "champ") or ""
+        count = _d(entry, "count")
+        wr = _d(entry, "wr") if _d(entry, "wr") is not None else _d(entry, "winrate")
+    name = _s(name, 40)
+    if not name:
+        return None
+    eng = ""
+    try:
+        if kor_to_eng:
+            eng = kor_to_eng.get(name) or kor_to_eng.get(name.replace(" ", "")) or ""
+    except Exception:
+        eng = ""
+    eng = _s(eng, 40)
+    icon = ""
+    if eng and ddragon:
+        icon = "https://ddragon.leagueoflegends.com/cdn/%s/img/champion/%s.png" % (_s(ddragon, 20), eng)
+    out = {"name": name, "eng": eng, "icon": icon}
+    if count is not None:
+        try:
+            out["count"] = int(_num(count, 0))
+        except Exception:
+            out["count"] = 0
+    if want_wr and wr is not None:
+        out["wr"] = round(_num(wr, 0.0), 1)
+    return out
+
+
+def champ_list(entries, limit=5, kor_to_eng=None, ddragon=None, want_wr=False):
+    out = []
+    for e in list(entries or [])[:limit]:
+        c = champ_json(e, kor_to_eng=kor_to_eng, ddragon=ddragon, want_wr=want_wr)
+        if c:
+            out.append(c)
+    return out
+
+
+# ── 슬롯(선수 한 칸) ─────────────────────────────────────────────────
+def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
+              power_fn=None, lock_champ=None):
+    """gui_data 의 (p, stats) 한 쌍 → 웹 슬롯 한 칸.
+
+    p     : {'name','puuid','chosen_pos_icon','tier_icon','lp', ...}
+    stats : {'summary','most_list','op_list','most_by_pos','op_by_pos','streak_val',
+             'overall_wr','games','side_wr_str', ...}
+    빈 칸(None)은 '대기 중...' 슬롯으로 돌려준다 — 웹이 모양을 따로 만들지 않게.
+    """
+    if not row:
+        return empty_slot(side)
+    try:
+        p, s = row[0], row[1]
+    except Exception:
+        p, s = row, {}
+    if not isinstance(p, dict):
+        try:
+            p = dict(p)
+        except Exception:
+            return empty_slot(side)
+    if not isinstance(s, dict):
+        s = {}
+
+    pos = _s(_d(p, "chosen_pos_icon", "NONE"), 16).upper() or "NONE"
+    if pos not in POS_KEY:
+        pos = "NONE"
+    name = _s(_d(p, "name") or _d(p, "summonerName") or _d(p, "gameName"), 60)
+    if not name or name.startswith("Wait") or name in ("대기 중...", "알 수 없는 유저"):
+        return empty_slot(side, pos)
+
+    tier = _s(_d(p, "tier_icon", "UNRANKED"), 20).upper() or "UNRANKED"
+    if tier not in TIER_LABEL:
+        tier = "UNRANKED"
+    lp = int(_num(_d(p, "lp", 0), 0))
+
+    # 포지션 뷰(현재 자리) / 전체 뷰 — tkinter 화면과 똑같은 규칙(코어 _display_champ_lists 와 동일)
+    pkor = POS_LABEL.get(pos, "선택안함")
+    most, op, tag = s.get("most_list") or [], s.get("op_list") or [], ""
+    if pos_view:
+        mbp = s.get("most_by_pos") or {}
+        obp = s.get("op_by_pos") or {}
+        if pkor in mbp:
+            most, op, tag = mbp.get(pkor) or [], obp.get(pkor) or [], pkor
+        else:
+            tag = "전체"
+
+    # 확정 픽 — 호출자가 puuid→{'name'|'kor','eng'} 로 풀어서 넘긴다(코어의 챔프 id 맵은 이 모듈이 모른다).
+    champ = None
+    try:
+        pu = _s(_d(p, "puuid"), 80).lower()
+        got = (lock_champ or {}).get(pu) if pu else None
+        if got is None:
+            got = _d(p, "championId") if isinstance(_d(p, "championId"), (dict, str)) else None
+        if isinstance(got, dict):
+            nm = _d(got, "name") or _d(got, "kor") or ""
+            eng = _d(got, "eng") or ""
+            if nm or eng:
+                champ = champ_json({"name": nm or eng}, kor_to_eng=kor_to_eng, ddragon=ddragon)
+                if champ and eng and not champ.get("icon"):
+                    champ["eng"] = _s(eng, 40)
+                    if ddragon:
+                        champ["icon"] = ("https://ddragon.leagueoflegends.com/cdn/%s/img/champion/%s.png"
+                                         % (_s(ddragon, 20), _s(eng, 40)))
+        elif isinstance(got, str) and got and not got.isdigit():
+            champ = champ_json(got, kor_to_eng=kor_to_eng, ddragon=ddragon)
+    except Exception:
+        champ = None
+
+    power = None
+    if power_fn is not None:
+        try:
+            power = round(_num(power_fn(name, s), 0.0), 1)
+            if power <= 0:
+                power = None
+        except Exception:
+            power = None
+
+    out = {
+        "empty": False,
+        "side": side,
+        "pos": pos,
+        "posKey": POS_KEY.get(pos, "NONE"),
+        "posLabel": POS_LABEL.get(pos, ""),
+        "name": name,
+        "tier": tier,
+        "tierLabel": TIER_LABEL.get(tier, ""),
+        "lp": lp,
+        "power": power,
+        "champ": champ,
+        "records": _s(s.get("summary") or "기록 없음", 80),
+        "sideWr": _s(s.get("side_wr_str") or "", 40),
+        "streak": int(_num(s.get("streak_val", 0), 0)),
+        "games": int(_num(s.get("games", 0), 0)),
+        "wr": round(_num(s.get("overall_wr", 0.0), 0.0) * 100, 1) if s.get("overall_wr") is not None else None,
+        "most": champ_list(most, 5, kor_to_eng=kor_to_eng, ddragon=ddragon),
+        "op": champ_list(op, 5, kor_to_eng=kor_to_eng, ddragon=ddragon, want_wr=True),
+        "posTag": _s(tag, 8),
+    }
+    return out
+
+
+def empty_slot(side, pos="NONE"):
+    pos = pos if pos in POS_KEY else "NONE"
+    return {"empty": True, "side": side, "pos": pos, "posKey": POS_KEY.get(pos, "NONE"),
+            "posLabel": POS_LABEL.get(pos, ""), "name": WAITING_NAME, "sub": WAITING_SUB,
+            "tier": "UNRANKED", "tierLabel": "", "lp": 0, "power": None, "champ": None,
+            "records": "", "sideWr": "", "streak": 0, "games": 0, "wr": None,
+            "most": [], "op": [], "posTag": ""}
+
+
+def team_json(side, rows, pos_view=True, **kw):
+    """한 팀 5칸 — 모자라면 빈 칸으로 채운다(웹은 언제나 5칸을 그린다)."""
+    rows = list(rows or [])[:5]
+    slots = []
+    for i in range(5):
+        row = rows[i] if i < len(rows) else None
+        slot = slot_json(row, side, pos_view=pos_view, **kw) if row else empty_slot(side)
+        if slot.get("empty"):
+            # 자리는 비어 있어도 포지션 이름은 보여 준다(tkinter 화면과 동일한 느낌)
+            slot["pos"] = POSITIONS[i]
+            slot["posKey"] = POS_KEY[POSITIONS[i]]
+            slot["posLabel"] = POS_LABEL[POSITIONS[i]]
+        slots.append(slot)
+    return slots
+
+
+# ── 시너지 3칸 ────────────────────────────────────────────────────────
+def split_synergy(raw, limit=6):
+    """gui_data 의 시너지 문자열(줄바꿈 묶음) → 줄 목록.
+       코어는 ' - 특이사항 없음 (안정적)' 처럼 앞에 ' - ' 를 붙여 둔다 — 그 표식만 떼고 그대로 보여 준다."""
+    text = _s(raw, 1200)
+    if not text:
+        return []
+    lines = []
+    for ln in re.split(r"[\r\n]+", text):
+        ln = ln.strip()
+        ln = re.sub(r"^[-•·]\s*", "", ln).strip()
+        if ln:
+            lines.append(_s(ln, 200))
+        if len(lines) >= limit:
+            break
+    return lines
+
+
+def synergy_card(raw, title, icon, tone, empty_pill):
+    lines = split_synergy(raw)
+    quiet = (not lines) or all(("특이사항 없음" in ln) or ("상성 매칭 없음" in ln) for ln in lines)
+    pill = empty_pill if quiet else "주의"
+    if not lines:
+        lines = ["- 특이사항 없음"]
+    return {"title": title, "icon": icon, "tone": tone if not quiet else "calm",
+            "pill": pill, "lines": lines, "quiet": bool(quiet)}
+
+
+# ── 레이더(팀 5축) ────────────────────────────────────────────────────
+def radar_json(blue_slots, red_slots):
+    """5축(탑·정글·미드·원딜·서폿) = 그 자리 선수의 '1인분 전투력'(0~12).
+       전투력을 못 구한 자리는 None — 웹은 그 축을 비워 그린다(0 으로 속이지 않는다)."""
+    def axis(slots):
+        vals = []
+        for i in range(5):
+            v = slots[i].get("power") if i < len(slots) else None
+            vals.append(None if v is None else round(_clamp(_num(v, 0.0), 0.0, 12.0), 2))
+        return vals
+    b, r = axis(blue_slots), axis(red_slots)
+    has = any(v is not None for v in b + r)
+    return {"labels": ["탑", "정글", "미드", "원딜", "서폿"], "keys": list(POSITIONS),
+            "blue": b, "red": r, "max": 12.0, "has": has}
+
+
+# ── 테마 ──────────────────────────────────────────────────────────────
+def theme_json(palette=None, cfg=None, web=None):
+    """코어 팔레트(+웹 전용 설정) → 웹 CSS 변수 묶음.
+       theme.py 의 토큰을 그대로 쓰므로 tkinter 화면과 웹 화면의 색이 같은 곳에서 온다."""
+    pal = dict(_DEFAULT_PALETTE)
+    for k, v in (palette or {}).items():
+        if k in pal and isinstance(v, str) and HEX6.match(v.strip()):
+            pal[k] = v.strip()
+    cfg = cfg or {}
+    web = web or {}
+    accent = _s(web.get("accent") or cfg.get("web_accent") or "", 7)
+    if HEX6.match(accent):
+        pal["ACCENT"] = accent
+    try:
+        opacity = _clamp(int(_num(web.get("opacity", cfg.get("web_opacity", 78)), 78)), 30, 100)
+    except Exception:
+        opacity = 78
+    try:
+        glow = _clamp(int(_num(web.get("glow", cfg.get("web_glow", 70)), 70)), 0, 100)
+    except Exception:
+        glow = 70
+    try:
+        scale = _clamp(int(_num(web.get("fontScale", cfg.get("web_font_scale", 100)), 100)), 80, 140)
+    except Exception:
+        scale = 100
+    anim = bool(web.get("animation", cfg.get("web_animation", True)))
+    return {
+        "bg": pal["BG"], "bgBar": pal["BG_BAR"], "card": pal["BG_CARD"], "raised": pal["BG_RAISED"],
+        "text": pal["TEXT"], "sub": pal["TEXT_SUB"], "mut": pal["TEXT_MUT"],
+        "line": pal["LINE"], "lineStrong": pal["LINE_STRONG"],
+        "accent": pal["ACCENT"], "accentH": pal["ACCENT_H"],
+        "blue": pal["TEAM_BLUE"], "blueBg": pal["TEAM_BLUE_BG"], "blueFg": pal["TEAM_BLUE_FG"],
+        "blueSoft": pal["TEAM_BLUE_SOFT"],
+        "red": pal["TEAM_RED"], "redBg": pal["TEAM_RED_BG"], "redFg": pal["TEAM_RED_FG"],
+        "redSoft": pal["TEAM_RED_SOFT"],
+        "gold": pal["GOLD"], "green": pal["SUCCESS"], "warn": pal["WARN"],
+        "cyan": pal["INFO"], "purple": pal["PURPLE"],
+        "opacity": opacity, "glow": glow / 100.0, "fontScale": scale / 100.0,
+        "animation": anim,
+    }
+
+
+# ── 설정 ──────────────────────────────────────────────────────────────
+def settings_json(cfg, mode="web"):
+    cfg = cfg or {}
+    try:
+        pack = _s(cfg.get("voice_pack") or "default", 16) or "default"
+    except Exception:
+        pack = "default"
+    return {
+        "uiMode": _s(mode, 8) or "web",
+        "theme": _s(cfg.get("theme") or "default", 16) or "default",
+        "themeImageDim": int(_clamp(_num(cfg.get("theme_image_dim", 40), 40), 0, 90)),
+        "hasThemeImage": bool(cfg.get("theme_image")),
+        "accent": _s(cfg.get("web_accent") or "", 7),
+        "opacity": int(_clamp(_num(cfg.get("web_opacity", 78), 78), 30, 100)),
+        "glow": int(_clamp(_num(cfg.get("web_glow", 70), 70), 0, 100)),
+        "fontScale": int(_clamp(_num(cfg.get("web_font_scale", 100), 100), 80, 140)),
+        "animation": bool(cfg.get("web_animation", True)),
+        "posView": bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True))),
+        "voicePack": pack,
+        "showSynergy": bool(cfg.get("show_synergy", True)),
+        "frameless": bool(cfg.get("web_frameless", False)),
+    }
+
+
+def _phase_of(status):
+    s = _s(status, 80)
+    if "인게임" in s:
+        return "INGAME"
+    if "밴픽" in s:
+        return "CHAMPSELECT"
+    if "대기실" in s or "정찰" in s:
+        return "LOBBY"
+    if "오프라인" in s or "클라이언트를 실행" in s or "탐색" in s:
+        return "OFFLINE"
+    return "IDLE"
+
+
+def _ban_label(names):
+    names = [(_d(n, "name") if isinstance(n, dict) else str(n)) for n in (names or [])]
+    names = [_s(n, 20) for n in names if _s(n, 20)]
+    if not names:
+        return "자유 밴"
+    return " · ".join(names[:5])
+
+
+def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
+                   ddragon="", power_fn=None, user="", mode="web", lock_champ=None,
+                   now=None):
+    """코어 상태 → 웹 스냅샷. gui 는 gui_data 의 얕은 사본(dict)을 넘겨받는다(락 밖에서 만든다)."""
+    gui = gui if isinstance(gui, dict) else {}
+    cfg = cfg or {}
+    pos_view = bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True)))
+    kw = dict(kor_to_eng=kor_to_eng, ddragon=ddragon, power_fn=power_fn)
+    blue = team_json("blue", gui.get("blue"), pos_view=pos_view, lock_champ=lock_champ, **kw)
+    red = team_json("red", gui.get("red"), pos_view=pos_view, lock_champ=lock_champ, **kw)
+    status = _s(gui.get("status") or "", 120)
+
+    syn = {}
+    for key, title, icon, tone, pill in SYNERGY_CARDS:
+        raw = {"good": gui.get("pos_synergy"), "bad": gui.get("neg_synergy"),
+               "nemesis": gui.get("nemesis_synergy")}.get(key)
+        syn[key] = synergy_card(raw, title, icon, tone, pill)
+
+    try:
+        bwr = int(_clamp(_num(gui.get("blue_win_rate", 50), 50), 0, 100))
+    except Exception:
+        bwr = 50
+    try:
+        rwr = int(_clamp(_num(gui.get("red_win_rate", 100 - bwr), 100 - bwr), 0, 100))
+    except Exception:
+        rwr = 100 - bwr
+
+    brief = _s(gui.get("draft_advice") or "", 4000)
+    ts = _num(gui.get("draft_advice_ts", 0), 0)
+    achievements = []
+    for a in list(gui.get("achievements") or [])[:6]:
+        if isinstance(a, dict):
+            achievements.append({"text": _s(a.get("text") or a.get("label") or a, 120),
+                                 "tone": _s(a.get("tone") or "gold", 12)})
+        elif a:
+            achievements.append({"text": _s(a, 120), "tone": "gold"})
+
+    snap = {
+        "v": SNAPSHOT_VERSION,
+        "now": round(_num(now if now is not None else time.time(), 0), 3),
+        "app": {
+            "version": _s(version, 20),
+            "title": "스쿼드해체분석기",
+            "user": _s(user, 60),
+            "status": status,
+            "phase": _phase_of(status),
+            "bans": _s(gui.get("bans") or "", 80),
+            "queue": _s(gui.get("queue") or "", 80),
+            "mode": "web" if mode == "web" else "low",
+        },
+        "teams": {
+            "blue": {"label": "BLUE TEAM", "ban": _ban_label(gui.get("blue_ban_advice_list")),
+                     "winRate": bwr, "slots": blue},
+            "red": {"label": "RED TEAM", "ban": _ban_label(gui.get("red_ban_advice_list")),
+                    "winRate": rwr, "slots": red},
+        },
+        "synergy": syn,
+        "radar": radar_json(blue, red),
+        "briefing": {"text": brief, "ts": ts, "idle": WAITING_SUB},
+        "achievements": achievements,
+        "settings": settings_json(cfg, mode),
+        "theme": theme_json(palette, cfg),
+    }
+    return json_safe(snap)
+
+
+def dumps(snap):
+    """브리지 응답용 — pywebview 는 dict 를 그대로 JS 로 넘기지만, 값 검증 겸 쓴다."""
+    return json.dumps(snap, ensure_ascii=False, separators=(",", ":"))

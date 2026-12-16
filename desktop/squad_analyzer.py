@@ -26,6 +26,10 @@ from oauth2client.service_account import ServiceAccountCredentials
 from io import BytesIO
 import ctypes
 import theme  # [디자인 토큰] 웹 :root와 동일 팔레트 (DESIGN.md)
+try:   # 🖥 [2026-12-16 하이브리드 2트랙] 웹 화면이 먹을 상태 어댑터(순수 표준 라이브러리 — 창 필요 없음)
+    import ui_state
+except Exception:
+    ui_state = None
 # 🛡️ [2026-11-27 사장님 지시] 밴픽창 내 챔피언 lol.ps 빌드 카드(아이템·룬·스펠).
 #   모듈이 없거나 로드에 실패해도 분석기 본체는 그대로 뜬다(카드만 안 나온다).
 try:
@@ -372,7 +376,19 @@ def load_config():
                    "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ / 'winter'=겨울(브리핑+스펠 동시 적용)
                    "spell_voice_pack": "ari",   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
                    "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
-                   "spell_volume": 100}        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
+                   "spell_volume": 100,        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
+                   # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 — 두뇌는 하나, 화면만 둘.
+                   #   web = 일반 모드(pywebview + Edge WebView2 웹 UI) / low = 저사양 모드(지금의 tkinter 화면).
+                   #   WebView2 가 없거나 창을 못 띄우면 저사양 모드로 자동으로 내려간다(ui_mode.choose_mode).
+                   "ui_mode": "web",
+                   # 🎨 웹 UI 전용 디자인 값 — 웹 화면의 설정 서랍에서 바꾸면 여기 저장된다.
+                   "web_animation": True,      # 🎞 아리 일러스트 움직임·글로우 애니메이션(끄면 정지 이미지)
+                   "web_accent": "",           # 포인트 컬러(빈 값 = 테마 기본색)
+                   "web_opacity": 78,          # 카드 투명도 30~100(%)
+                   "web_glow": 70,             # 글로우 강도 0~100(%)
+                   "web_font_scale": 100,      # 글자 크기 80~140(%)
+                   "web_pos_view": True,       # 대기실 모스트: 현재 포지션(True) / 전체 라인(False)
+                   "web_frameless": False}     # 창 테두리 없이(기본 꺼짐 — 네이티브 최소화/최대화를 살린다)
     # [v82.30] lol_auto_show 기본값을 설정 UI(True)와 일치시킴
     try:
         if os.path.exists(CONFIG_FILE):
@@ -493,6 +509,8 @@ WIN_PRESETS = {"compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 
 WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 이보다 작게 줄이면 글자가 겹치고 잘린다
 WIN_PRESET_CHOICES = [("auto", "자동 (화면 맞춤)"), ("compact", "컴팩트 1280×950"), ("standard", "표준 1420×1045"),
                       ("wide", "와이드 1560×1150"), ("max", "최대화 (전체 화면)")]
+# 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 선택지(설정 창 콤보) — 값 = config.json `ui_mode`
+UIMODE_CHOICES = [("web", "일반 모드 (웹 UI)"), ("low", "저사양 모드 (tkinter)")]
 # 📰 [2026-11-27] 헤더 슬림화(136→116)에 맞춘 스폰서 배너 크기 — 헤더 높이 - 8(위아래 pady 4씩).
 #    광고 원본 비율은 ImageOps.fit 으로 가운데 크롭해 유지한다(찌그러뜨리지 않음).
 AD_BANNER_W, AD_BANNER_H = 345, 108
@@ -16386,9 +16404,197 @@ def _lock_tk_scaling_100(root):
     try: root.tk.call("tk", "scaling", UI_TK_SCALING_100)
     except Exception: pass
 
+# =========================================================================
+# 🖥 [2026-12-16 하이브리드 2트랙] 일반 모드(웹 UI) — 두뇌는 하나, 화면만 둘
+#   · 저사양 모드 = 아래 create_graphic_ui() 의 tkinter 화면 그대로(한 줄도 안 바꿨다).
+#   · 일반 모드   = 이 블록. pywebview + Windows Edge WebView2 에 desktop/web_ui/ 를 띄운다.
+#   · 웹이 상태를 읽는 곳은 오직 여기 — gui_data 를 락 잡고 복사해 ui_state 로 넘긴다.
+#     (코어 스레드는 예전과 똑같이 gui_data 만 갱신한다. 화면이 둘이라도 두뇌는 하나다.)
+#   · 웹 모드가 안 되면(모듈·런타임·창 생성 실패) 조용히 tkinter 로 내려간다 — 앱이 죽지 않는다.
+# =========================================================================
+def _web_screen_size():
+    """창 크기 계산용 화면 크기 — 웹 모드에는 Tk 루트가 없다(윈도우 API 로 읽는다)."""
+    try:
+        _u = ctypes.windll.user32
+        return int(_u.GetSystemMetrics(0) or 0) or 1920, int(_u.GetSystemMetrics(1) or 0) or 1080
+    except Exception:
+        return 1920, 1080
+
+
+def _web_power_one(name, stats):
+    """슬롯 한 칸의 '1인분 전투력' — tkinter 화면과 같은 코어 함수를 그대로 쓴다(새 산식 없음)."""
+    try:
+        return _unified_power_one(name, stats if isinstance(stats, dict) else {})
+    except Exception:
+        return None
+
+
+def _web_locked_champs():
+    """확정 픽(puuid → {'kor','eng'}) — 밴픽 화면에 챔피언 초상화를 띄우기 위해서만 쓴다."""
+    out = {}
+    try:
+        _src = dict(frozen_lock_champ or {})
+        _src.update(global_lock_champ_map or {})
+        for _pu, _cid in _src.items():
+            try:
+                _info = global_champ_map.get(int(_cid))
+            except Exception:
+                _info = None
+            if _info:
+                out[str(_pu).strip().lower()] = {"kor": _info.get("kor"), "eng": _info.get("eng")}
+    except Exception:
+        pass
+    return out
+
+
+def _web_snapshot():
+    """코어 상태 → 웹 스냅샷. 락은 복사하는 순간에만 짧게 잡는다(게임 중 렉 방지)."""
+    if ui_state is None:
+        return {"ok": False, "error": "ui_state 없음"}
+    _keys = ("status", "bans", "blue", "red", "pos_synergy", "neg_synergy", "nemesis_synergy",
+             "blue_win_rate", "red_win_rate", "blue_ban_advice_list", "red_ban_advice_list",
+             "draft_advice", "draft_advice_ts", "achievements")
+    with gui_lock:
+        _gui = {k: (list(v) if isinstance(v, list) else v) for k, v in gui_data.items() if k in _keys}
+    try:
+        _pal = {k: getattr(theme, k) for k in theme.COLORS if isinstance(getattr(theme, k), str)}
+    except Exception:
+        _pal = {}
+    return ui_state.build_snapshot(
+        _gui, cfg=APP_CONFIG, version=CURRENT_VERSION, palette=_pal,
+        kor_to_eng=CHAMP_KOR_TO_ENG, ddragon=DDRAGON_VERSION, power_fn=_web_power_one,
+        user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs())
+
+
+def _web_apply_settings(patch):
+    """웹 설정 서랍의 변경을 실제로 적용·저장한다(허용 키만 — ui_mode.clean_settings 가 걸러 준다).
+       테마·보이스 팩은 여기서 코어 함수를 그대로 불러 즉시 반영된다."""
+    patch = patch if isinstance(patch, dict) else {}
+    _theme_changed = False
+    for _k, _v in patch.items():
+        if _k == "theme":
+            APP_CONFIG["theme"] = (_v or "default")
+            _theme_changed = True
+        elif _k == "theme_image_dim":
+            try:
+                APP_CONFIG["theme_image_dim"] = max(0, min(90, int(_v)))
+                _theme_changed = True
+            except Exception:
+                pass
+        elif _k == "voice_pack":
+            APP_CONFIG["voice_pack"] = _v or "default"
+            APP_CONFIG["spell_voice_pack"] = "ari"      # 스펠 안내는 늘 보이스 팩을 따른다
+        elif _k == "spell_voice_pack":
+            APP_CONFIG["spell_voice_pack"] = "ari"
+        elif _k == "show_synergy":
+            APP_CONFIG["show_synergy"] = bool(_v)
+            try:
+                if _SYNERGY_SYNC[0]: _SYNERGY_SYNC[0](APP_CONFIG["show_synergy"])
+            except Exception:
+                pass
+        elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
+                    "web_pos_view", "web_frameless"):
+            APP_CONFIG[_k] = _v
+    save_config(APP_CONFIG)
+    if _theme_changed:
+        try:
+            _applied, _map = apply_saved_theme()
+            print(f"[web] 테마 변경: {_applied}", flush=True)
+        except Exception as _te:
+            print(f"[web] 테마 적용 실패: {_te}", flush=True)
+    if "voice_pack" in patch:
+        try: _push_versions_async(force=True)   # 🎙 보이스 팩이 바뀌면 VERSIONS 열에 바로 반영
+        except Exception: pass
+    return {"ok": True}
+
+
+def _web_save_mode(mode):
+    APP_CONFIG["ui_mode"] = (mode or "web")
+    save_config(APP_CONFIG)
+    print(f"[web] 화면 모드 저장: {APP_CONFIG['ui_mode']}", flush=True)
+    return {"ok": True}
+
+
+def _web_save_voice(pack):
+    APP_CONFIG["voice_pack"] = pack or "default"
+    APP_CONFIG["spell_voice_pack"] = "ari"
+    save_config(APP_CONFIG)
+    return {"ok": True}
+
+
+def _web_action(name):
+    """상단 메뉴 중 웹에서 바로 되는 것/안 되는 것 — 안 되는 건 숨기지 않고 이유를 알려 준다."""
+    _opened = {"squad": SITE_URL,
+               "draft": "https://auc-gg.up.railway.app/?tab=draft-tool"}
+    if name in _opened:
+        return {"ok": True, "open": _opened[name]}
+    if name == "donate":
+        return {"ok": True, "donate": {
+            "bank": APP_CONFIG.get("donate_bank") or DONATE_BANK,
+            "acct": APP_CONFIG.get("donate_acct") or DONATE_ACCT,
+            "name": APP_CONFIG.get("donate_name") or DONATE_NAME}}
+    _need_tk = {"invite": "팀초대", "called": "호출자초대", "scrim": "내전진행", "teampick": "팀뽑선정"}
+    if name in _need_tk:
+        return {"ok": False, "note": f"'{_need_tk[name]}'는 지금 저사양(tkinter) 화면에만 있어요. "
+                                        f"설정 → 화면 모드에서 바꿀 수 있습니다."}
+    return {"ok": True}
+
+
+def _web_restart():
+    """설정(화면 모드) 적용을 위해 분석기를 다시 켠다 — 3초 뒤 새 프로세스를 띄우고 이 창은 끝낸다.
+       (단일 인스턴스 잠금이 풀린 뒤라야 새 프로세스가 '이미 실행 중'으로 죽지 않는다.)"""
+    def _worker():
+        try:
+            _exe = sys.executable
+            _args = [a for a in sys.argv[1:] if a not in ("--web", "--web-ui")]
+            if getattr(sys, "frozen", False):
+                _cmd = '"%s"%s' % (_exe, (" " + " ".join('"%s"' % a for a in _args)) if _args else "")
+            else:
+                _cmd = '"%s" "%s"%s' % (_exe, os.path.abspath(__file__),
+                                         (" " + " ".join('"%s"' % a for a in _args)) if _args else "")
+            if sys.platform.startswith("win"):
+                subprocess.Popen("timeout /t 3 /nobreak >nul & " + _cmd, shell=True,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            else:
+                subprocess.Popen("sleep 3; " + _cmd, shell=True)
+        except Exception as _re:
+            print(f"[web] 다시 시작 실패: {_re}", flush=True)
+        time.sleep(0.4)
+        os._exit(0)
+    threading.Thread(target=_worker, daemon=True).start()
+    return {"ok": True}
+
+
+def run_web_ui_mode():
+    """일반 모드(웹 UI)를 띄운다. 창이 닫힐 때까지 붙잡고 있다가 True.
+       WebView2·모듈·자산 중 하나라도 없으면 False — 부르는 쪽이 tkinter 화면으로 내려간다."""
+    try:
+        import ui_mode
+    except Exception as _me:
+        print(f"[web] ui_mode 를 불러오지 못함 — 저사양 모드로: {type(_me).__name__} {_me}", flush=True)
+        return False
+    if ui_state is None:
+        print("[web] ui_state 없음 — 저사양 모드로", flush=True)
+        return False
+    _api = ui_mode.WebApi(state_fn=_web_snapshot, settings_fn=_web_apply_settings,
+                          mode_fn=_web_save_mode, voice_fn=_web_save_voice,
+                          restart_fn=_web_restart, action_fn=_web_action,
+                          log_fn=lambda m: print("[web] " + str(m), flush=True))
+    _sw, _sh = _web_screen_size()
+    try:
+        ok = ui_mode.run_web(_api, cfg=APP_CONFIG, asset_dir="",
+                             title="스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]",
+                             width=min(1720, int(_sw * 0.94)), height=min(1040, int(_sh * 0.92)))
+        return bool(ok)
+    except Exception as _ue:
+        _reason = getattr(_ue, "reason", "error")
+        _detail = getattr(_ue, "detail", "")
+        print(f"[web] 웹 화면을 못 띄움({_reason}) {_detail} — 저사양 모드로 내려갑니다", flush=True)
+        return False
+
+
 def create_graphic_ui():
     _dpi_aware_process()
-
     root = tk.Tk()
     _lock_tk_scaling_100(root)   # 위젯·폰트를 만들기 전에 — 이후 만드는 모든 창이 100% 크기
     root.title("스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]")   # 마케팅 부제만 제거·버전은 유지(사장님 요청 — 실행 버전 확인용)
@@ -19130,6 +19336,15 @@ class ClanSettingsWindow(tk.Toplevel):
         ttk.Combobox(_r, textvariable=self.var_preset, state="readonly", width=14,
                      values=[lb for _k, lb in WIN_PRESET_CHOICES], font=UF(10)).pack(side="right")
 
+        # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 — 일반(웹 UI) ↔ 저사양(tkinter)
+        #   두 화면 모두 여기서 고를 수 있어야 한다(웹에서 저사양으로 바꿔도 돌아올 길이 있어야 하므로).
+        _cur_ui = str(APP_CONFIG.get("ui_mode") or "web")
+        self.var_uimode = tk.StringVar(value=next((lb for k, lb in UIMODE_CHOICES if k == _cur_ui),
+                                                 UIMODE_CHOICES[0][1]))
+        _c, _r, _b = self._card(g, "화면 모드", "바꾸면 재시작 후 적용됩니다.", span=2)
+        ttk.Combobox(_r, textvariable=self.var_uimode, state="readonly", width=18,
+                     values=[lb for _k, lb in UIMODE_CHOICES], font=UF(10)).pack(side="right")
+
         # ── 테마 ───────────────────────────────────────────────
         # 🎨 [2026-12-16 사장님 지시 '메인색이 칙칙한 어두운색 — 설정에서 테마 색을 바꿀 수 있게'
         #     + '이미지 파일을 넣어서 쓸 수 있는 옵션도'] 색 견본을 눌러 고르고 '설정 및 저장'을 누르면 바로 바뀐다.
@@ -19358,6 +19573,13 @@ class ClanSettingsWindow(tk.Toplevel):
         _sel_label = self.var_preset.get()
         _sel_key = next((k for k, lb in WIN_PRESET_CHOICES if lb == _sel_label), "auto")
         APP_CONFIG["win_preset"] = _sel_key
+        # 🖥 [2026-12-16] 화면 모드 저장 — 실제 전환은 다음 실행부터(지금 창을 갈아치우지 않는다)
+        _uimode_before = str(APP_CONFIG.get("ui_mode") or "web")
+        try:
+            APP_CONFIG["ui_mode"] = next((k for k, lb in UIMODE_CHOICES if lb == self.var_uimode.get()), "web")
+        except Exception:
+            pass
+        _uimode_changed = (_uimode_before != str(APP_CONFIG.get("ui_mode") or "web"))
         APP_CONFIG["coach_token"] = self.var_coach.get().strip()   # 🧠 [v82.33] 구독 토큰
         # 🎯 [v82.37] 모스트 표시 기본값 — 저장 즉시 화면·버튼에 반영(재시작 기다릴 필요 없게)
         _pv = bool(self.var_posview.get())
@@ -19431,6 +19653,11 @@ class ClanSettingsWindow(tk.Toplevel):
                                 "롤을 켤 때 분석기가 저절로 뜨게 하려면 '부팅 시 자동 실행'도 함께 켜 주세요.")
         if _tray_changed:
             messagebox.showinfo("환경 설정", "트레이 최소화 설정은 프로그램을 재시작하면 적용됩니다.")
+        if _uimode_changed:
+            messagebox.showinfo("화면 모드",
+                                ("일반 모드(웹 UI)로 저장했습니다.\n\n분석기를 다시 시작하면 새 화면으로 열립니다."
+                                 if APP_CONFIG.get("ui_mode") == "web" else
+                                 "저사양 모드(tkinter)로 저장했습니다.\n\n분석기를 다시 시작하면 지금과 같은 가벼운 화면으로 열립니다."))
 
 class GuideWindow(tk.Toplevel):
     """📖 사용 안내 — [2026-08-12 정리] v81 시절 문구가 그대로 남아 실제와 어긋나 있었다.
@@ -19636,8 +19863,30 @@ if __name__ == "__main__":
     threading.Thread(target=_lcu_backfill_loop, daemon=True).start()        # 🕰️ LCU 전적 백필(분석기 없이 치른 커스텀 회수)
     threading.Thread(target=ad_banner_engine, daemon=True).start()
     
+    # 🖥 [2026-12-16 하이브리드 2트랙] 화면 고르기 — 일반(웹 UI) / 저사양(tkinter).
+    #   · 저사양: 예전 그대로 create_graphic_ui() (webview 를 import 조차 하지 않는다 — import_module 호출 없음)
+    #   · 일반  : run_web_ui_mode() → 실패하면 아래에서 곧바로 저사양 화면으로 내려간다(앱이 죽지 않는다)
+    _ui_mode, _mode_why, _mode_detail = ("low", "error", "")
     try:
-        create_graphic_ui()
+        import ui_mode as _uim
+        _ui_mode, _mode_why, _mode_detail = _uim.choose_mode(APP_CONFIG, sys.argv)
+        print(("[ui] 화면 모드: %s (%s) %s" % (_ui_mode, _mode_why, _mode_detail)).rstrip(), flush=True)
+    except Exception as _me:
+        print(f"[ui] 화면 모드 판단 실패 — 저사양으로 진행: {type(_me).__name__} {_me}", flush=True)
+    _web_done = False
+    if _ui_mode == "web":
+        try:
+            _web_done = bool(run_web_ui_mode())
+        except Exception as _we:
+            print(f"[ui] 웹 화면 오류 — 저사양으로 내려갑니다: {type(_we).__name__} {_we}", flush=True)
+            _web_done = False
+        if _web_done:
+            print("[ui] 웹 화면 종료", flush=True)
+        else:
+            print("[ui] 저사양(tkinter) 화면으로 전환", flush=True)
+    try:
+        if not _web_done:
+            create_graphic_ui()
     except Exception as _ue:
         # 창을 못 만들고 죽으면 예전엔 아무 표시 없이 사라지거나 프로세스만 남았다 — 기록하고 알리고 확실히 끝낸다
         import traceback

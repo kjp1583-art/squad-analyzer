@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko" data-anim="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>스쿼드해체분석기</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ── 제목 줄(브랜드) ───────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-emblem" src="assets/emblem.png" alt="">
+      <div class="brand-text">
+        <span class="brand-name">스쿼드해체분석기</span>
+        <span class="brand-ver" id="appVersion">v-</span>
+      </div>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="주요 기능">
+      <button class="tab" data-nav="invite">팀초대</button>
+      <span class="tab-flame" aria-hidden="true"></span>
+      <button class="tab" data-nav="called">호출자초대</button>
+      <span class="tab-flame" aria-hidden="true"></span>
+      <button class="tab" data-nav="scrim">내전진행</button>
+      <span class="tab-flame" aria-hidden="true"></span>
+      <button class="tab" data-nav="teampick">팀뽑선정</button>
+      <span class="tab-flame" aria-hidden="true"></span>
+      <button class="tab" data-nav="draft">모의밴픽</button>
+      <span class="tab-flame" aria-hidden="true"></span>
+      <button class="tab" data-nav="squad">SQUAD.GG</button>
+      <span class="tab-flame" aria-hidden="true"></span>
+      <button class="tab is-active" data-nav="positions" id="posViewTab">포지션별</button>
+      <span class="tab-flame" aria-hidden="true"></span>
+      <button class="tab" data-nav="donate">후원하기</button>
+    </nav>
+
+    <div class="topright">
+      <div class="meta">
+        <div class="credit">개발 및 기획 : <b>맛동산장인 유미#Teana</b></div>
+        <div class="lcu"><span class="dot" id="lcuDot"></span><span id="lcuStatus">LCU 시스템 탐색 중...</span></div>
+        <div class="bans" id="banLine">🚫 10밴 현황: 대기 중</div>
+      </div>
+      <div class="quick">
+        <button class="chip-btn" id="animToggle" title="애니메이션 켜기/끄기" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 18l-2 2"/><circle cx="12" cy="12" r="3.2"/></svg>
+          <span id="animLabel">애니메이션</span>
+        </button>
+        <button class="chip-btn" id="settingsBtn" title="설정">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06A2 2 0 1 1 7.03 4.13l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+          <span>설정</span>
+        </button>
+      </div>
+      <a class="coupang" href="https://link.coupang.com/a/epBR4G2abY" id="coupangCard" target="_blank" rel="noreferrer">
+        <div class="coupang-logo"><span>coupang</span></div>
+        <div class="coupang-body">
+          <b>쿠팡 공식 파트너스</b>
+          <small>스해분 운영과 개발 지원 · 구매 시 수수료를 제공받습니다</small>
+          <em>정식 파트너스로 쇼핑하기 ↗</em>
+        </div>
+      </a>
+    </div>
+  </header>
+
+  <!-- ── 본문: 두 팀 + 오른쪽 패널 ─────────────────────────────── -->
+  <main class="board">
+    <section class="team team-blue" id="teamBlue" aria-label="블루팀">
+      <header class="team-head">
+        <img class="team-crest" src="assets/team_blue.png" alt="">
+        <h2 class="team-title">BLUE TEAM</h2>
+        <span class="team-sep"></span>
+        <span class="team-ban">밴 추천: <b id="blueBan">자유 밴</b></span>
+        <button class="multi" data-multi="blue">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+          멀티서치
+        </button>
+      </header>
+      <div class="slots" id="blueSlots"></div>
+      <footer class="team-foot">
+        <span class="wr-label">예상 승률</span>
+        <div class="wr-bar"><i id="blueWrFill"></i></div>
+        <b class="wr-num" id="blueWrNum">-</b>
+      </footer>
+    </section>
+
+    <section class="team team-red" id="teamRed" aria-label="레드팀">
+      <header class="team-head">
+        <img class="team-crest" src="assets/team_red.png" alt="">
+        <h2 class="team-title">RED TEAM</h2>
+        <span class="team-sep"></span>
+        <span class="team-ban">밴 추천: <b id="redBan">자유 밴</b></span>
+        <button class="multi" data-multi="red">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+          멀티서치
+        </button>
+      </header>
+      <div class="slots" id="redSlots"></div>
+      <footer class="team-foot">
+        <span class="wr-label">예상 승률</span>
+        <div class="wr-bar"><i id="redWrFill"></i></div>
+        <b class="wr-num" id="redWrNum">-</b>
+      </footer>
+    </section>
+
+    <aside class="side" id="side">
+      <div class="side-art" id="sideArt">
+        <img class="side-poster" id="ahriPoster" src="assets/ahri_poster.jpg" alt="">
+        <video class="side-video" id="ahriVideo" src="assets/ahri.mp4" poster="assets/ahri_poster.jpg"
+               autoplay loop muted playsinline preload="auto"></video>
+        <div class="side-veil"></div>
+      </div>
+
+      <div class="side-stack">
+        <article class="synergy synergy-good" id="synGood">
+          <header>
+            <span class="syn-ico" data-ico="flame"></span>
+            <h3>고승률 시너지</h3>
+            <span class="pill" id="synGoodPill">안정적</span>
+          </header>
+          <div class="syn-lines" id="synGoodLines"><p>- 특이사항 없음 (안정적)</p></div>
+        </article>
+
+        <div class="bubble" id="bubble">
+          <span class="bubble-avatar">🦊</span>
+          <p id="bubbleText">소환사를 정찰하고 있습니다...</p>
+        </div>
+
+        <article class="synergy synergy-warn" id="synBad">
+          <header>
+            <span class="syn-ico" data-ico="warn"></span>
+            <h3>역시너지 경보</h3>
+            <span class="pill" id="synBadPill">평온</span>
+          </header>
+          <div class="syn-lines" id="synBadLines"><p>- 특이사항 없음 (평온)</p></div>
+        </article>
+
+        <article class="synergy synergy-danger" id="synNemesis">
+          <header>
+            <span class="syn-ico" data-ico="swords"></span>
+            <h3>적팀 인간상성</h3>
+            <span class="pill" id="synNemesisPill">평온</span>
+          </header>
+          <div class="syn-lines" id="synNemesisLines"><p>- 상성 매칭 없음 (평온)</p></div>
+        </article>
+
+        <article class="radar-card" id="radarCard">
+          <header>
+            <h3>라인 전투력</h3>
+            <span class="radar-legend"><i class="lg-blue"></i>블루<i class="lg-red"></i>레드</span>
+          </header>
+          <svg class="radar" id="radar" viewBox="0 0 220 190" role="img" aria-label="라인별 전투력 레이더">
+            <g class="radar-grid" id="radarGrid"></g>
+            <polygon class="radar-shape radar-blue" id="radarBlue" points=""></polygon>
+            <polygon class="radar-shape radar-red" id="radarRed" points=""></polygon>
+            <g class="radar-labels" id="radarLabels"></g>
+          </svg>
+        </article>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ── 설정 서랍 ────────────────────────────────────────────── -->
+  <div class="drawer-scrim" id="drawerScrim" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-label="설정">
+    <header class="drawer-head">
+      <h2>설정</h2>
+      <button class="x" id="drawerClose" aria-label="닫기">✕</button>
+    </header>
+    <div class="drawer-body">
+
+      <section class="set-block">
+        <h3>화면 모드</h3>
+        <p class="hint">저사양 모드는 지금의 가벼운 tkinter 화면으로 열려 브라우저 메모리를 쓰지 않아요.</p>
+        <div class="segmented" id="modeSeg">
+          <button data-mode="web">일반 모드 (웹 UI)</button>
+          <button data-mode="low">저사양 모드 (tkinter)</button>
+        </div>
+        <p class="note" id="modeNote" hidden></p>
+        <button class="ghost" id="restartBtn" hidden>지금 다시 시작</button>
+      </section>
+
+      <section class="set-block">
+        <h3>애니메이션</h3>
+        <label class="switch-row">
+          <span>아리 일러스트 움직임 · 화면 효과</span>
+          <input type="checkbox" id="setAnim" checked>
+          <i class="switch"></i>
+        </label>
+        <p class="hint">끄면 정지 이미지로 바꾸고 글로우·트랜지션 애니메이션도 멈춰요(사양 절약).</p>
+      </section>
+
+      <section class="set-block">
+        <h3>테마 색</h3>
+        <div class="swatches" id="swatches"></div>
+      </section>
+
+      <section class="set-block">
+        <h3>포인트 컬러</h3>
+        <div class="accent-row">
+          <input type="color" id="setAccent" value="#e0a437">
+          <div class="accent-chips" id="accentChips"></div>
+          <button class="ghost sm" id="accentReset">기본</button>
+        </div>
+      </section>
+
+      <section class="set-block">
+        <h3>카드 투명도 <output id="opOut">78%</output></h3>
+        <input type="range" id="setOpacity" min="30" max="100" step="1" value="78">
+      </section>
+
+      <section class="set-block">
+        <h3>글로우 강도 <output id="glowOut">70%</output></h3>
+        <input type="range" id="setGlow" min="0" max="100" step="1" value="70">
+      </section>
+
+      <section class="set-block">
+        <h3>글자 크기 <output id="fsOut">100%</output></h3>
+        <input type="range" id="setFont" min="80" max="140" step="5" value="100">
+      </section>
+
+      <section class="set-block">
+        <h3>대기실 모스트</h3>
+        <div class="segmented small" id="posSeg">
+          <button data-pos="1">현재 포지션</button>
+          <button data-pos="0">전체 라인</button>
+        </div>
+      </section>
+
+      <section class="set-block">
+        <h3>보이스 팩</h3>
+        <div class="segmented small four" id="voiceSeg">
+          <button data-voice="default">기본(하윤)</button>
+          <button data-voice="ari">아리</button>
+          <button data-voice="hee">Heeッ</button>
+          <button data-voice="winter">겨울</button>
+        </div>
+      </section>
+
+      <p class="drawer-foot" id="drawerFoot">설정은 config.json 에 저장돼 다음 실행에도 그대로예요.</p>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

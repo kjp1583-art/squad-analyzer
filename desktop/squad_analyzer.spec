@@ -10,6 +10,10 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 datas = [('credentials.json.json', '.'), ('*.png', '.'), ('icon.ico', '.')]
 datas += [('voice/*.wav', 'voice')]   # 🔊 스펠 타이머 음성(포지션×노플/플온)
+# 🖥 [2026-12-16 하이브리드 2트랙] 일반 모드(웹 UI) — index.html·styles.css·app.js·assets(아리 영상/엠블럼).
+#    디렉터리를 통째로 넣는다(글롭 'web_ui/*' 로 하면 assets 하위가 빠져 화면이 빈 채로 뜼다).
+#    빠지면 웹 모드가 '자산 없음'으로 저사양 모드에 떨어진다(크래시는 없지만 신화면이 안 나온다).
+datas += [('web_ui', 'web_ui')]
 import glob as _g
 if _g.glob('voice_dub/*.wav'):                    # 🔊 성우 더빙판 — 파일이 들어오면 자동 동봉
     datas += [('voice_dub/*.wav', 'voice_dub')]   # icon.ico: 트레이/창 아이콘이 런타임에 resource_path로 읽음
@@ -63,6 +67,18 @@ try:
 except Exception:
     hiddenimports += ['edge_tts']
 
+# 🖥 [2026-12-16 하이브리드 2트랙] pywebview(Windows 는 Edge WebView2) —
+#    함수 안에서 지연 import 하므로 정적 분석이 놓친다. 통째로 넣어 두고,
+#    설치돼 있지 않은 환경(리눅스 CI·저사양 빌드)에서는 조용히 건너뛰다(그 환경은 tkinter 로 돈다).
+try:
+    for pkg in ('webview',):
+        d, b, h = collect_all(pkg)
+        datas += d
+        binaries += b
+        hiddenimports += h
+except Exception:
+    hiddenimports += ['webview']
+
 # httplib2 는 cacerts 데이터파일을 포함(없으면 TLS 깨짐)
 datas += collect_data_files('httplib2')
 
@@ -84,6 +100,10 @@ hiddenimports += [
     'card_render',     # 🎨 v83.75 Pillow 카드·게이지·뱃지 렌더러(별도 모듈 — 같은 폴더)
     'gear_icon',       # ⚙️ v84.08 헤더 옵션 톱니바퀴 아이콘 렌더러(별도 모듈 — 같은 폴더)
     'PIL.ImageChops',  # ⚙️ v84.08 톱니바퀴 이빨 8개를 회전해 합치는 합집합 연산
+    'ui_state',        # 🖥 2026-12-16 하이브리드 2트랙 — 웹 화면이 먹는 상태 스냅샷(같은 폴더 모듈)
+    'ui_mode',         # 🖥 2026-12-16 화면 모드 판단·pywebview 실행(같은 폴더 모듈)
+    'webview.platforms.edgechromium',   # Windows WebView2 백엔드
+    'webview.platforms.winforms',
 ]
 
 hiddenimports = sorted(set(hiddenimports))

@@ -1,0 +1,634 @@
+{
+ "v": 1,
+ "now": 1797412464.537,
+ "app": {
+  "version": "84.34",
+  "title": "스쿼드해체분석기",
+  "user": "맛동산장인 유미#Teana",
+  "status": "🟢 대기실 정찰 중 (CLASSIC_NORMAL)",
+  "phase": "LOBBY",
+  "bans": "🚫 10밴 현황: 블루 자유 밴 / 레드 자유 밴",
+  "queue": "",
+  "mode": "web"
+ },
+ "teams": {
+  "blue": {
+   "label": "BLUE TEAM",
+   "ban": "아리 · 케틀 · 리신 · 노틸러스 · 신드라",
+   "winRate": 57,
+   "slots": [
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "TOP",
+     "posKey": "TOP",
+     "posLabel": "탑",
+     "name": "맛동산장인 유미#Teana",
+     "tier": "DIAMOND",
+     "tierLabel": "다이아",
+     "lp": 42,
+     "power": 7.4,
+     "champ": null,
+     "records": "52전 31승 21패 (59.6%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 52,
+     "wr": 59.6,
+     "most": [
+      {
+       "name": "오른",
+       "eng": "Ornn",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ornn.png",
+       "count": 9
+      },
+      {
+       "name": "가렌",
+       "eng": "Garen",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Garen.png",
+       "count": 5
+      },
+      {
+       "name": "사일러스",
+       "eng": "Sylas",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Sylas.png",
+       "count": 3
+      }
+     ],
+     "op": [
+      {
+       "name": "오른",
+       "eng": "Ornn",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ornn.png",
+       "wr": 61.2
+      },
+      {
+       "name": "가렌",
+       "eng": "Garen",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Garen.png",
+       "wr": 58.0
+      },
+      {
+       "name": "사일러스",
+       "eng": "Sylas",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Sylas.png",
+       "wr": 55.4
+      }
+     ],
+     "posTag": "탑"
+    },
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "JUNGLE",
+     "posKey": "JUNGLE",
+     "posLabel": "정글",
+     "name": "정글은 내꺼#KR1",
+     "tier": "EMERALD",
+     "tierLabel": "에메랄드",
+     "lp": 12,
+     "power": 6.1,
+     "champ": null,
+     "records": "48전 28승 20패 (58.3%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 48,
+     "wr": 58.3,
+     "most": [
+      {
+       "name": "리신",
+       "eng": "LeeSin",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/LeeSin.png",
+       "count": 12
+      },
+      {
+       "name": "마오카이",
+       "eng": "Maokai",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Maokai.png",
+       "count": 6
+      },
+      {
+       "name": "그레이브즈",
+       "eng": "Graves",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Graves.png",
+       "count": 4
+      }
+     ],
+     "op": [
+      {
+       "name": "리신",
+       "eng": "LeeSin",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/LeeSin.png",
+       "wr": 57.9
+      },
+      {
+       "name": "마오카이",
+       "eng": "Maokai",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Maokai.png",
+       "wr": 55.1
+      }
+     ],
+     "posTag": "정글"
+    },
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "MIDDLE",
+     "posKey": "MID",
+     "posLabel": "미드",
+     "name": "미드의 신#1111",
+     "tier": "PLATINUM",
+     "tierLabel": "플래티넘",
+     "lp": 88,
+     "power": 5.6,
+     "champ": null,
+     "records": "45전 24승 21패 (53.3%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 45,
+     "wr": 53.3,
+     "most": [
+      {
+       "name": "신드라",
+       "eng": "Syndra",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Syndra.png",
+       "count": 11
+      },
+      {
+       "name": "아칼리",
+       "eng": "Akali",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Akali.png",
+       "count": 7
+      },
+      {
+       "name": "제드",
+       "eng": "Zed",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Zed.png",
+       "count": 3
+      }
+     ],
+     "op": [
+      {
+       "name": "신드라",
+       "eng": "Syndra",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Syndra.png",
+       "wr": 56.4
+      },
+      {
+       "name": "아칼리",
+       "eng": "Akali",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Akali.png",
+       "wr": 53.8
+      }
+     ],
+     "posTag": "미드"
+    },
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "BOTTOM",
+     "posKey": "ADC",
+     "posLabel": "원딜",
+     "name": "원딜은 힘들어#ADC",
+     "tier": "GOLD",
+     "tierLabel": "골드",
+     "lp": 24,
+     "power": 4.9,
+     "champ": null,
+     "records": "40전 19승 21패 (47.5%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 40,
+     "wr": 47.5,
+     "most": [
+      {
+       "name": "카이사",
+       "eng": "Kaisa",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Kaisa.png",
+       "count": 10
+      },
+      {
+       "name": "이즈리얼",
+       "eng": "Ezreal",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ezreal.png",
+       "count": 6
+      },
+      {
+       "name": "케틀",
+       "eng": "Caitlyn",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Caitlyn.png",
+       "count": 3
+      }
+     ],
+     "op": [
+      {
+       "name": "카이사",
+       "eng": "Kaisa",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Kaisa.png",
+       "wr": 54.2
+      },
+      {
+       "name": "이즈리얼",
+       "eng": "Ezreal",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ezreal.png",
+       "wr": 52.0
+      }
+     ],
+     "posTag": "원딜"
+    },
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "UTILITY",
+     "posKey": "SUPPORT",
+     "posLabel": "서폿",
+     "name": "서폿 유미#YUUMI",
+     "tier": "MASTER",
+     "tierLabel": "마스터",
+     "lp": 210,
+     "power": 8.1,
+     "champ": null,
+     "records": "50전 35승 15패 (70.0%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 50,
+     "wr": 70.0,
+     "most": [
+      {
+       "name": "유미",
+       "eng": "Yuumi",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Yuumi.png",
+       "count": 15
+      },
+      {
+       "name": "노틸러스",
+       "eng": "Nautilus",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Nautilus.png",
+       "count": 8
+      },
+      {
+       "name": "레오나",
+       "eng": "Leona",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Leona.png",
+       "count": 5
+      }
+     ],
+     "op": [
+      {
+       "name": "유미",
+       "eng": "Yuumi",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Yuumi.png",
+       "wr": 63.5
+      },
+      {
+       "name": "노틸러스",
+       "eng": "Nautilus",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Nautilus.png",
+       "wr": 58.7
+      }
+     ],
+     "posTag": "서폿"
+    }
+   ]
+  },
+  "red": {
+   "label": "RED TEAM",
+   "ban": "유미 · 오른 · 카이사 · 마오카이 · 아칼리",
+   "winRate": 43,
+   "slots": [
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "TOP",
+     "posKey": "TOP",
+     "posLabel": "탑",
+     "name": "탑신병자#TOP1",
+     "tier": "PLATINUM",
+     "tierLabel": "플래티넘",
+     "lp": 66,
+     "power": 5.2,
+     "champ": null,
+     "records": "44전 22승 22패 (50.0%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 44,
+     "wr": 50.0,
+     "most": [
+      {
+       "name": "가렌",
+       "eng": "Garen",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Garen.png",
+       "count": 9
+      },
+      {
+       "name": "문도",
+       "eng": "DrMundo",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/DrMundo.png",
+       "count": 6
+      }
+     ],
+     "op": [
+      {
+       "name": "가렌",
+       "eng": "Garen",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Garen.png",
+       "wr": 54.1
+      }
+     ],
+     "posTag": "탑"
+    },
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "JUNGLE",
+     "posKey": "JUNGLE",
+     "posLabel": "정글",
+     "name": "정글러#JGL",
+     "tier": "DIAMOND",
+     "tierLabel": "다이아",
+     "lp": 5,
+     "power": 6.8,
+     "champ": null,
+     "records": "50전 30승 20패 (60.0%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 50,
+     "wr": 60.0,
+     "most": [
+      {
+       "name": "리신",
+       "eng": "LeeSin",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/LeeSin.png",
+       "count": 14
+      },
+      {
+       "name": "그레이브즈",
+       "eng": "Graves",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Graves.png",
+       "count": 5
+      }
+     ],
+     "op": [
+      {
+       "name": "리신",
+       "eng": "LeeSin",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/LeeSin.png",
+       "wr": 58.3
+      }
+     ],
+     "posTag": "정글"
+    },
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "MIDDLE",
+     "posKey": "MID",
+     "posLabel": "미드",
+     "name": "아리장인#AHRI",
+     "tier": "GRANDMASTER",
+     "tierLabel": "그랜드마스터",
+     "lp": 320,
+     "power": 8.9,
+     "champ": null,
+     "records": "55전 38승 17패 (69.1%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 55,
+     "wr": 69.1,
+     "most": [
+      {
+       "name": "아리",
+       "eng": "Ahri",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ahri.png",
+       "count": 18
+      },
+      {
+       "name": "럭스",
+       "eng": "Lux",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Lux.png",
+       "count": 9
+      },
+      {
+       "name": "애니비아",
+       "eng": "Anivia",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Anivia.png",
+       "count": 4
+      }
+     ],
+     "op": [
+      {
+       "name": "아리",
+       "eng": "Ahri",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ahri.png",
+       "wr": 64.8
+      },
+      {
+       "name": "럭스",
+       "eng": "Lux",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Lux.png",
+       "wr": 57.2
+      }
+     ],
+     "posTag": "미드"
+    },
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "BOTTOM",
+     "posKey": "ADC",
+     "posLabel": "원딜",
+     "name": "원딜러#AD",
+     "tier": "EMERALD",
+     "tierLabel": "에메랄드",
+     "lp": 40,
+     "power": 5.4,
+     "champ": null,
+     "records": "46전 24승 22패 (52.2%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 46,
+     "wr": 52.2,
+     "most": [
+      {
+       "name": "케틀",
+       "eng": "Caitlyn",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Caitlyn.png",
+       "count": 11
+      },
+      {
+       "name": "카이사",
+       "eng": "Kaisa",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Kaisa.png",
+       "count": 6
+      }
+     ],
+     "op": [
+      {
+       "name": "케틀",
+       "eng": "Caitlyn",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Caitlyn.png",
+       "wr": 55.9
+      }
+     ],
+     "posTag": "원딜"
+    },
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "UTILITY",
+     "posKey": "SUPPORT",
+     "posLabel": "서폿",
+     "name": "서폿#SUP",
+     "tier": "PLATINUM",
+     "tierLabel": "플래티넘",
+     "lp": 18,
+     "power": 4.6,
+     "champ": null,
+     "records": "43전 20승 23패 (46.5%)",
+     "sideWr": "",
+     "streak": 4,
+     "games": 43,
+     "wr": 46.5,
+     "most": [
+      {
+       "name": "노틸러스",
+       "eng": "Nautilus",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Nautilus.png",
+       "count": 10
+      },
+      {
+       "name": "바드",
+       "eng": "Bard",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Bard.png",
+       "count": 5
+      }
+     ],
+     "op": [
+      {
+       "name": "노틸러스",
+       "eng": "Nautilus",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Nautilus.png",
+       "wr": 53.0
+      }
+     ],
+     "posTag": "서폿"
+    }
+   ]
+  }
+ },
+ "synergy": {
+  "good": {
+   "title": "고승률 시너지",
+   "icon": "flame",
+   "tone": "good",
+   "pill": "주의",
+   "lines": [
+    "아리장인·서폿 유미 동료 승률 62.5% (내전 8판)",
+    "미드의 신·정글은 내꺼 맞라인 승률 57.1%"
+   ],
+   "quiet": false
+  },
+  "bad": {
+   "title": "역시너지 경보",
+   "icon": "warn",
+   "tone": "warn",
+   "pill": "주의",
+   "lines": [
+    "원딜은 힘들어·서폿#SUP 동료 승률 41.2% (내전 9판)"
+   ],
+   "quiet": false
+  },
+  "nemesis": {
+   "title": "적팀 인간상성",
+   "icon": "swords",
+   "tone": "danger",
+   "pill": "주의",
+   "lines": [
+    "탑신병자 → 맛동산장인 유미 맞라인 3패 (상성 주의)"
+   ],
+   "quiet": false
+  }
+ },
+ "radar": {
+  "labels": [
+   "탑",
+   "정글",
+   "미드",
+   "원딜",
+   "서폿"
+  ],
+  "keys": [
+   "TOP",
+   "JUNGLE",
+   "MIDDLE",
+   "BOTTOM",
+   "UTILITY"
+  ],
+  "blue": [
+   7.4,
+   6.1,
+   5.6,
+   4.9,
+   8.1
+  ],
+  "red": [
+   5.2,
+   6.8,
+   8.9,
+   5.4,
+   4.6
+  ],
+  "max": 12.0,
+  "has": true
+ },
+ "briefing": {
+  "text": "🔶 밴픽 1페이즈 — 상대 아리장인은 최근 18판 중 14판 아리입니다. 아리 밴을 권해요.",
+  "ts": 0.0,
+  "idle": "소환사를 정찰하고 있습니다."
+ },
+ "achievements": [],
+ "settings": {
+  "uiMode": "web",
+  "theme": "default",
+  "themeImageDim": 40,
+  "hasThemeImage": false,
+  "accent": "",
+  "opacity": 78,
+  "glow": 70,
+  "fontScale": 100,
+  "animation": true,
+  "posView": true,
+  "voicePack": "default",
+  "showSynergy": true,
+  "frameless": false
+ },
+ "theme": {
+  "bg": "#0a0f1a",
+  "bgBar": "#111827",
+  "card": "#141c2b",
+  "raised": "#1b2436",
+  "text": "#e7eaf3",
+  "sub": "#9aa3b8",
+  "mut": "#7d869c",
+  "line": "#2a3042",
+  "lineStrong": "#3a4056",
+  "accent": "#e0a437",
+  "accentH": "#f0c05a",
+  "blue": "#3a73e8",
+  "blueBg": "#16243f",
+  "blueFg": "#9cc0ff",
+  "blueSoft": "#182233",
+  "red": "#e84057",
+  "redBg": "#3a1c25",
+  "redFg": "#ff9aa8",
+  "redSoft": "#281a20",
+  "gold": "#e0a437",
+  "green": "#2bb177",
+  "warn": "#e8930c",
+  "cyan": "#39c7d6",
+  "purple": "#8a5cd6",
+  "opacity": 78,
+  "glow": 0.7,
+  "fontScale": 1.0,
+  "animation": true
+ }
+}
