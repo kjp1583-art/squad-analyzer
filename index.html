@@ -10588,12 +10588,16 @@ function renderCal(){
   window.scrollTo(0,0);
 }
 /* ⚔️ [2026-12-16 사장님 「내전 출석·대기판 미니앱 봤어! 이 느낌대로 웹(SQUAD.GG)이랑 봇에 실제 연동 진행하자」]
-   내전출석 탭 — 봇 `/attend/state` 를 15초마다 읽어 출석·대기·호출·막판·우선권을 한 화면에 그린다.
+   내전출석 탭 — 봇 `/attend/state` 를 읽어 출석·대기·호출·막판·우선권을 한 화면에 그린다.
    내전봇의 `#내전출석`·`#내전기록`·분석기 웹훅이 재료라, 여기서 누른 출석·취소·막판도 디스코드 진행판과 같은 상태를 본다.
    · 조회는 로그인 없이도 된다(내 상태 칸만 빠진다). 쓰기는 디스코드 로그인 + 클랜 서버 멤버만.
-   · 계약: GET /attend/state?token= · POST /attend/action {token,action,target?,value?} → 최신 상태 전체 + msg */
+   · 계약: GET /attend/state?token=&ver= · POST /attend/action {token,action,target?,value?} → 최신 상태 전체 + msg
+   [2026-12-16 사장님 「새로고침하지 않아도 변동사항이 생겼을때 로드되도록」]
+   · 2초마다 `GET /attend/state?ver=<현재 ver>` 로 초경량 버전만 확인한다 — 봇은 ver 가 같으면 디스코드 스캔 없이
+     `{ok:true,unchanged:true,ver}` 만 돌려준다. ver 가 바뀌었을 때(디스코드 새 글·다른 사람 웹 조작·분석기 웹훅)만
+     전체 상태를 새로 받아 새로고침 없이 2초 안에 화면에 반영한다. 브라우저 탭으로 돌아오면(visibilitychange) 즉시 확인. */
 const ATT_API="https://hth3thmujs.apps.bot-hosting.cloud/attend";
-const ATT_EVERY=15000;    // 탭을 켜 둔 동안 이 간격으로 다시 읽는다 — 디스코드 #내전출석 변동이 15초 안에 반영된다
+const ATT_EVERY=2000;     // 2초마다 초경량 ver 체크 — 변동이 생기면 2초 안에 새로고침 없이 반영된다
 const ATT_MSG={auth:"디스코드 로그인이 풀렸어요 — 다시 로그인해 주세요", not_member:"클랜 디스코드 서버 멤버만 쓸 수 있어요",
   host_only:"진행자만 할 수 있는 조작이에요", no:"진행자만 할 수 있는 조작이에요", busy:"잠시 뒤 다시 눌러 주세요",
   upstream:"디스코드 응답이 느려요 — 잠시 뒤 다시", timeout:"디스코드 응답이 느려요 — 잠시 뒤 다시",
@@ -10602,7 +10606,7 @@ const ATT_MSG={auth:"디스코드 로그인이 풀렸어요 — 다시 로그인
    mq·mpending = 드래그(move) 전송 큐 — 화면은 먼저 그리고(낙관적 업데이트), 요청은 뒤에서 순서대로 보낸다
    base        = 서버가 마지막으로 확인해 준 상태(전송이 실패하면 여기로 되돌린다) */
 let ATT={st:null, at:0, err:"", busy:0, timer:null, seq:0, authLost:false, dragging:0, drag:null, dropPoint:null,
-         mq:[], mpending:0, base:null, intent:null};   // intent = 홈 내전 버튼(attend·cancel·mak·host)이 맡긴 조작
+         mq:[], mpending:0, base:null, ver:null, verTok:null, actName:"", intent:null};   // intent = 홈 내전 버튼(attend·cancel·mak·host)이 맡긴 조작
 function attMoveBusy(){ return !!(ATT.mpending||ATT.mq.length); }
 let _attToastT=null;
 function attTok(){ try{ return dcValid()?(DISCORD_USER.token||""):""; }catch(e){ return ""; } }
@@ -10615,6 +10619,8 @@ function attTick(){
   if(document.hidden||ATT.busy||ATT.dragging||attMoveBusy()) return;   // 백그라운드·조작·드래그 중에는 쉰다(끌고 있는 행·방금 옮긴 자리가 튀지 않게)
   attLoad();
 }
+/* 브라우저 탭으로 돌아오면(다른 앱 갔다가 복귀) 2초를 기다리지 않고 바로 ver 를 확인한다. */
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&attAlive()){ try{ attTick(); }catch(e){} } });
 function attClock(ms){ const d=new Date(+ms||0), p=n=>String(n).padStart(2,"0");
   return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()); }
 function attReq(url,body,ms){
@@ -10628,27 +10634,103 @@ function attReq(url,body,ms){
     .then(d=>{ clearTimeout(tm); return d; })
     .catch(()=>{ clearTimeout(tm); return {ok:false,code:"net",net:true}; });
 }
-function attStateUrl(){
+function attStateUrl(force){
   const t=attTok(), q=[];
   if(t) q.push("token="+encodeURIComponent(t));
+  if(!force&&ATT.st&&ATT.ver!==null&&ATT.ver!==undefined&&ATT.verTok===t) q.push("ver="+encodeURIComponent(ATT.ver));
   q.push("t="+Date.now());          // 브라우저·중간 캐시를 피한다
   return ATT_API+"/state?"+q.join("&");
 }
-async function attLoad(){
-  if(ATT.dragging||attMoveBusy()) return;   // 드래그·전송 중에는 다시 그리지 않는다(놓은 뒤 액션 응답으로 갱신)
+async function attLoad(force){
+  if(ATT.busy||ATT.dragging||attMoveBusy()) return;   // 조작·드래그·전송 중에는 다시 그리지 않는다(끝난 뒤 반영)
   const my=++ATT.seq;
-  const d=await attReq(attStateUrl(),null,9000);
-  if(my!==ATT.seq||ATT.dragging||attMoveBusy()) return;   // 그 사이 다른 읽기·조작·드래그가 끝났으면 늦게 온 응답은 버린다
+  const d=await attReq(attStateUrl(!!force),null,9000);
+  if(my!==ATT.seq||ATT.busy||ATT.dragging||attMoveBusy()) return;   // 그 사이 다른 읽기·조작·드래그가 끝났으면 늦게 온 응답은 버린다
   if(!d||d.net){ ATT.err="봇 서버에 연결하지 못했어요"; attPaint(); attIntentFail(); return; }
   if(d.ok===false){
     if(d.code==="auth"||d.code==="not_member") ATT.authLost=true;
     ATT.err=ATT_MSG[d.code]||"대기판을 불러오지 못했어요"; attPaint(); attIntentFail(); return;
   }
+  if(d.unchanged){                    // ver 그대로 = 바뀐 것 없음 — 그린 화면은 그대로 두고 확인 시각만 갱신
+    ATT.err=""; ATT.at=Date.now(); if(d.ver!==undefined) ATT.ver=d.ver;
+    const w=document.getElementById("attWhen"); if(w){ w.className=""; w.textContent=attClock(ATT.at)+" 갱신"; }
+    const lv=document.getElementById("attLive"); if(lv) lv.className="att-live";
+    return;
+  }
   ATT.st=d; ATT.at=Date.now(); ATT.err="";
-  if(!attMoveBusy()) ATT.base=d;    // 서버가 확인해 준 상태 — 다음 드래그 전송이 실패하면 여기로 되돌린다
+  if(d.ver!==undefined){ ATT.ver=d.ver; ATT.verTok=attTok(); }
+  if(!attMoveBusy()) ATT.base=d;    // 서버가 확인해 준 상태 — 다음 드래그·조작 전송이 실패하면 여기로 되돌린다
   ATT.authLost=!d.me&&!!attTok();   // 토큰을 보냈는데 내 상태가 안 오면 서버가 로그인을 못 읽은 것 — 다시 로그인 안내
   attPaint();
   if(ATT.intent) attRunIntent();   // 홈 내전 버튼으로 왔으면 첫 상태를 본 뒤 그 조작을 한다
+}
+/* [2026-12-16 사장님 「출석,취소 이런 전반적인 모든 버튼들이 응답속도가 느려」]
+   모든 버튼을 누르는 순간 화면을 먼저 바꾼다(낙관적 업데이트 · 0ms) — 서버가 준 최신 상태와 같은 규칙으로
+   ATT.st 를 그 자리에서 고치고, 응답이 오면 서버 상태로 맞춘다. 실패하면 마지막 서버 확인 상태(ATT.base)로
+   되돌리고 빨간 토스트로 알린다. 전송 중에는 폴링(attTick/attLoad)이 화면을 덮어쓰지 않는다(ATT.busy). */
+function attApplyAct(st,action,target,value,index,reason){
+  if(!st) return st;
+  const out=Object.assign({},st);
+  let waiters=(st.waiters||[]).map(x=>Object.assign({},x));
+  let callers=(st.callers||[]).map(x=>Object.assign({},x));
+  let teams=(st.teams||[]).map(t=>Object.assign({},t,{members:(t.members||[]).map(m=>Object.assign({},m))}));
+  let me=st.me?Object.assign({},st.me):null;
+  const tgt=String(target||"");
+  const isMe=(x)=>!!(me&&x&&((x.uid&&me.uid&&String(x.uid)===String(me.uid))||(!x.uid&&attKeyOf(x)===attKeyOf(me))));
+  const findIdx=(arr)=>arr.findIndex(x=>tgt&&(String(x.uid||"")===tgt||String(x.name||"")===tgt||attKeyOf(x)===tgt));
+  if(action==="attend"){
+    if(me&&me.where==="none"&&!waiters.some(isMe)){ waiters.push({name:me.name||"",uid:me.uid||"",prio:""}); me.where="wait"; me.prio=""; }
+  }else if(action==="cancel"){
+    waiters=waiters.filter(x=>!isMe(x)); callers=callers.filter(x=>!isMe(x));
+    if(me){ me.where="none"; me.prio=""; }
+  }else if(action==="prio"){
+    const stage=String(value||"").trim().toLowerCase()==="late"?"late":"full";
+    const idx=waiters.findIndex(isMe);
+    if(idx>=0){
+      const row=Object.assign({},waiters[idx]); row.prio=stage; waiters.splice(idx,1);
+      let at=0;
+      if(stage==="late"){ at=waiters.findIndex(x=>x.prio!=="full"); if(at<0) at=waiters.length; }
+      waiters.splice(at,0,row);
+      if(me){ me.prio=stage; me.where="wait"; }
+    }
+  }else if(action==="mak"){
+    let done=false;
+    teams.forEach(t=>(t.members||[]).forEach(m=>{
+      if(done) return;
+      const hit=tgt?((m.uid&&String(m.uid)===tgt)||String(m.name||"")===tgt):isMe(m);
+      if(hit){ m.mak=!m.mak; done=true; if(me&&isMe(m)) me.mak=!!m.mak; }
+    }));
+  }else if(action==="promote"){
+    const i=findIdx(waiters);
+    if(i>=0){ const row=waiters.splice(i,1)[0]; callers.push({name:row.name,uid:row.uid,note:"수동 호출"});
+      if(isMe(row)&&me){ me.where="caller"; me.prio=""; } }
+  }else if(action==="drop_wait"){
+    const i=findIdx(waiters);
+    if(i>=0){ const row=waiters.splice(i,1)[0]; if(isMe(row)&&me){ me.where="none"; me.prio=""; } }
+  }else if(action==="drop_caller"){
+    const i=findIdx(callers);
+    if(i>=0){ const row=callers.splice(i,1)[0]; if(isMe(row)&&me){ me.where="none"; me.prio=""; } }
+  }else if(action==="auto_promote"){
+    const makCnt=teams.reduce((n,t)=>n+(t.members||[]).filter(m=>m.mak).length,0);
+    const need=Math.max(0,makCnt-callers.length);
+    if(need>0&&waiters.length){
+      waiters.splice(0,Math.min(need,waiters.length)).forEach(row=>{
+        callers.push({name:row.name,uid:row.uid,note:"막판 자동 충원"});
+        if(isMe(row)&&me){ me.where="caller"; me.prio=""; }
+      });
+    }
+  }else if(action==="clean_callers"){
+    callers=[]; if(me&&me.where==="caller"){ me.where="none"; me.prio=""; }
+  }else if(action==="clean_waiters"){
+    waiters=[]; if(me&&me.where==="wait"){ me.where="none"; me.prio=""; }
+  }
+  out.waiters=waiters; out.callers=callers; out.teams=teams;
+  const c=Object.assign({},st.counts||{});
+  c.callers=callers.length; c.waiters=waiters.length;
+  c.mak=teams.reduce((n,t)=>n+(t.members||[]).filter(m=>m.mak).length,0);
+  if(c.playing===undefined) c.playing=teams.reduce((n,t)=>n+(t.members||[]).length,0);
+  out.counts=c; if(me) out.me=me; out.at=Date.now();
+  return out;
 }
 async function attAct(action,target,value,index,reason){
   if(ATT.busy) return;
@@ -10658,20 +10740,32 @@ async function attAct(action,target,value,index,reason){
   if(value) body.value=String(value);
   if(index!==undefined&&index!==null&&index!=="") body.index=+index;
   if(reason) body.reason=String(reason);
-  ATT.busy=1; attBusyPaint();
+  if(!ATT.base) ATT.base=ATT.st;             // 롤백 기준 = 마지막으로 서버가 확인해 준 상태
+  const before=ATT.st;
+  ATT.st=attApplyAct(before,action,target,value,index,reason);   // ← 0ms: 누르자마자 화면부터
+  ATT.busy=1; ATT.actName=action;
+  attPaint(); attBusyPaint();
   const my=++ATT.seq;
   const d=await attReq(ATT_API+"/action",body,12000);
-  ATT.busy=0;
+  ATT.busy=0; ATT.actName="";
   if(my!==ATT.seq){ attBusyPaint(); return; }
-  if(!d||d.net){ attBusyPaint(); attToast("연결이 끊겼어요 — 잠시 뒤 다시 눌러 주세요",true); return; }
+  if(!d||d.net){                                   // 실패 → 롤백 + 빨간 토스트
+    ATT.st=ATT.base||before; ATT.at=Date.now(); attPaint(); attBusyPaint();
+    attToast("연결이 끊겼어요 — 잠시 뒤 다시 눌러 주세요",true); return;
+  }
   if(d.ok===false){
     if(d.code==="auth"||d.code==="not_member") ATT.authLost=true;
-    if(d.teams||d.counts){ ATT.st=d; ATT.at=Date.now(); }   // 실패해도 서버가 지금 상태를 같이 준다
-    attPaint(); attToast(ATT_MSG[d.code]||"처리하지 못했어요",true); return;
+    if(d.teams||d.counts){
+      ATT.st=d; ATT.at=Date.now();
+      if(d.ver!==undefined){ ATT.ver=d.ver; ATT.verTok=attTok(); }
+      if(!attMoveBusy()) ATT.base=d;
+    }else ATT.st=ATT.base||before;
+    attPaint(); attBusyPaint(); attToast(ATT_MSG[d.code]||"처리하지 못했어요",true); return;
   }
   ATT.st=d; ATT.at=Date.now(); ATT.err=""; ATT.authLost=!d.me;
+  if(d.ver!==undefined){ ATT.ver=d.ver; ATT.verTok=attTok(); }
   if(!attMoveBusy()) ATT.base=d;
-  attPaint();
+  attPaint(); attBusyPaint();
   if(d.msg) attToast(d.msg,false);
 }
 /* ❌ 출석 취소 — 사유를 적는 팝업(모달)을 띄우고 [취소 완료]를 눌러야 cancel 이 나간다. 빈칸이면 안내만 하고 닫지 않는다. */
@@ -10727,7 +10821,7 @@ function attBusyPaint(){
 function attReload(){
   const b=document.getElementById("attRf");
   if(b){ b.disabled=true; setTimeout(()=>{ b.disabled=false; },500); }
-  attLoad();
+  attLoad(true);          // ↻ 수동 새로고침은 ver 를 빼고 전체를 다시 읽는다
 }
 function attIsMe(name,uid){
   const me=(ATT.st&&ATT.st.me)||null; if(!me) return false;
@@ -10878,6 +10972,7 @@ async function attMoveDrain(){
         ATT.mpending=0; return;
       }
       ATT.base=d; ATT.at=Date.now(); ATT.err="";
+      if(d.ver!==undefined){ ATT.ver=d.ver; ATT.verTok=attTok(); }
       if(!ATT.mq.length){ ATT.st=d; attPaint(); }     // 남은 드래그가 없을 때만 서버 상태로 갈아 끼운다(연속 드래그가 튀지 않게)
     }
   } finally { ATT.mpending=0; }
@@ -10996,7 +11091,7 @@ function attPaint(){
   const live=document.getElementById("attLive");
   if(live){
     live.className="att-live"+(ATT.err?" off":"");
-    live.innerHTML=`<i></i>${ATT.err?"연결 끊김":"실시간 15초"}`;
+    live.innerHTML=`<i></i>${ATT.err?"연결 끊김":"실시간 2초"}`;
   }
   const when=document.getElementById("attWhen");
   if(when){
@@ -11066,7 +11161,7 @@ function attPaint(){
   if(callAct) callAct.innerHTML=host?`
     <button type="button" class="att-s gold" data-att="mention_callers" title="디스코드 #인원호출 에 호출자 @멘션을 보내요">🔔 @멘션</button>
     <button type="button" class="att-s" data-att="post_summary" title="호출자·팀별 막판 수·대기자 명단을 정리해 디스코드 #내전출석 으로 보내요">📋 명단정리</button>
-    <button type="button" class="att-s red" data-att="clean_callers">호출자 정리</button>`:"";
+    <button type="button" class="att-s red" data-att="clean_callers" title="호출자 명단을 모두 일괄제거해요">호출자 일괄제거</button>`:"";
   if(callList) callList.innerHTML=callers.length?callers.map((x,i)=>`
     <div class="att-row ${host?"att-draggable ":""}${attIsMe(x.name,x.uid)?"me":""}" ${host?`draggable="true" data-drag-zone="callers" data-drag-key="${escAttr(x.uid||x.name||"")}" data-drag-i="${i}"`:''}>
       ${host?'<span class="att-drag" title="끌어서 옮기기 · 순서 바꾸기" aria-label="드래그 핸들">⋮⋮</span>':""}
@@ -11083,7 +11178,7 @@ function attPaint(){
   if(waitN) waitN.textContent=waiters.length?`${waiters.length}명 · 우선권 순`:"";
   if(waitAct) waitAct.innerHTML=host?`
     <button type="button" class="att-s gold" data-att="auto_promote" title="막판 인원만큼 대기자를 자동으로 호출로 올려요">⚡ 막판만큼 호출</button>
-    <button type="button" class="att-s red" data-att="clean_waiters">대기자 정리</button>`:"";
+    <button type="button" class="att-s red" data-att="clean_waiters" title="대기자 명단을 모두 일괄제거해요">대기자 일괄제거</button>`:"";
   if(waitList) waitList.innerHTML=waiters.length?waiters.map((w,i)=>`
     <div class="att-row ${host?"att-draggable ":""}${attIsMe(w.name,w.uid)?"me":""}" ${host?`draggable="true" data-drag-zone="waiters" data-drag-key="${escAttr(w.uid||w.name||"")}" data-drag-i="${i}"`:''}>
       ${host?'<span class="att-drag" title="끌어서 옮기기 · 순서 바꾸기" aria-label="드래그 핸들">⋮⋮</span>':""}
@@ -11115,6 +11210,7 @@ function renderAttend(){
   attStop(); ATT.seq++;        // 이전 화면에서 보낸 요청 결과는 버린다
   attTakeIntent();             // 로그인하고 돌아왔으면 홈에서 누른 버튼을 이어서 한다
   ATT.mq.length=0; ATT.mpending=0; ATT.base=null; ATT.drag=null; ATT.dragging=0;   // 드래그 전송 큐도 비운다
+  ATT.ver=null; ATT.verTok=null; ATT.busy=0; ATT.actName="";
   const dash=`<div class="att-k"><div class="att-kv">–</div><div class="att-kl">🎮 진행중</div></div>
     <div class="att-k"><div class="att-kv">–</div><div class="att-kl">🔚 막판</div></div>
     <div class="att-k"><div class="att-kv">–</div><div class="att-kl">📣 호출확정</div></div>
@@ -11124,7 +11220,7 @@ function renderAttend(){
     <div class="card">
       <div class="att-head">
         <span class="att-title">⚔️ 내전출석</span>
-        <span class="att-live" id="attLive"><i></i>실시간 15초</span>
+        <span class="att-live" id="attLive"><i></i>실시간 2초</span>
         <div class="att-meta">
           <span id="attWhen">불러오는 중…</span>
           <button type="button" class="att-rf" id="attRf" onclick="attReload()" title="지금 다시 읽기">↻ 새로고침</button>
@@ -18362,7 +18458,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612161610";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612161640";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
