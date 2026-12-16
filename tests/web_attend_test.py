@@ -294,6 +294,85 @@ async def scene_host(pg):
     return out
 
 
+DRAG_BOOT = """async (fail, delay)=>{
+  const names=()=>[...document.querySelectorAll('#attWaitList .att-row .att-nm')].map(e=>e.textContent.trim());
+  const before=names();
+  const prev=window.fetch;
+  window.__mv=[];
+  window.fetch=(u,o)=>{
+    const url=String((u&&u.url)||u);
+    if(url.indexOf('/attend/action')>=0&&o&&o.method==='POST'){
+      let body=null; try{ body=JSON.parse(o.body); }catch(e){}
+      window.__mv.push(body);
+      const resp=fail?{ok:false,code:'error'}:window.__attResp;
+      return new Promise(res=>setTimeout(()=>res(new Response(JSON.stringify(resp),{status:200,headers:{'content-type':'application/json'}})),delay));
+    }
+    return prev(u,o);
+  };
+  const dragTo=(fromRow,toRow,where)=>{
+    const dt=new DataTransfer();
+    fromRow.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt}));
+    const rc=toRow.getBoundingClientRect();
+    const y=where==='after'?rc.bottom-2:rc.top+2;
+    const ev={bubbles:true,cancelable:true,dataTransfer:dt,clientX:rc.left+rc.width/2,clientY:y};
+    toRow.dispatchEvent(new DragEvent('dragover',ev));
+    toRow.dispatchEvent(new DragEvent('drop',ev));
+  };
+  return {names, before, dragTo, restore:()=>{ window.fetch=prev; }};
+}"""
+
+DRAG_FAST_JS = """async ()=>{
+  const h=await window.__dragboot(false, 900);
+  const names=h.names;
+  document.getElementById('attWaitList').scrollIntoView({block:'center'});   // 목록을 화면 안으로(좌표로 놓으니까)
+  let rows=[...document.querySelectorAll('#attWaitList .att-row')];
+  h.dragTo(rows[rows.length-1], rows[0], 'before');       // 맨 아래(맛동산장인 유미)를 맨 위로
+  const afterFirst=names();                               // ← 서버 응답(900ms) 전에 이미 바뀌어 있어야 한다
+  const busy1=attMoveBusy();
+  const s0=window.__attReq.length;
+  attTick();                                              // 전송 중 — 폴링은 쉬어야 한다
+  await new Promise(r=>setTimeout(r,260));
+  const polledDuring=window.__attReq.length-s0;
+  rows=[...document.querySelectorAll('#attWaitList .att-row')];
+  h.dragTo(rows[1], rows[2], 'after');                    // 이어서 둘째 행을 셋째 자리로(연속 드래그)
+  const afterSecond=names();
+  await new Promise(r=>setTimeout(r,2500));               // 두 요청(각 900ms)이 끝날 때까지
+  const drained=(!attMoveBusy()&&!ATT.mq.length);
+  const moves=(window.__mv||[]).map(b=>({a:b.action,t:b.target,v:b.value,i:b.index}));
+  h.restore();
+  return {before:h.before, afterFirst, afterSecond, busy1, polledDuring, drained, moves};
+}"""
+
+DRAG_ROLLBACK_JS = """async ()=>{
+  const h=await window.__dragboot(true, 120);             // 저장이 실패하는 상황
+  const names=h.names;
+  const rows=[...document.querySelectorAll('#attWaitList .att-row')];
+  h.dragTo(rows[rows.length-1], rows[0], 'before');
+  const afterDrop=names();
+  await new Promise(r=>setTimeout(r,900));
+  const afterFail=names();
+  const t=document.getElementById('attToast');
+  const toast=t?t.textContent.trim():'';
+  h.restore();
+  return {before:h.before, afterDrop, afterFail, toast};
+}"""
+
+
+async def scene_dragfast(pg):
+    """🖱 드래그 반응속도(2026-12-16 사장님 「드래그로 인원 배치이동할 때 반응이 너무 느린데」)
+       — 드롭하면 서버 응답을 기다리지 않고 화면이 먼저 바뀌고(낙관적), 저장은 뒤에서 따라간다."""
+    out = {}
+    await pg.evaluate("()=>localStorage.setItem('sgg_dc',JSON.stringify({id:'111',name:'맛동산장인 유미',token:'TOK_TEST_123456789012345678',exp:Date.now()+7200000}))")
+    await pg.evaluate(STUB, board(HOST))
+    await pg.evaluate("()=>{dcLoad(); go('attend');}")
+    await pg.wait_for_function("()=>[...document.querySelectorAll('#attKpi .att-kv')].every(e=>e.textContent.trim()!=='–')", timeout=8000)
+    await pg.evaluate("()=>{ window.__dragboot = " + DRAG_BOOT + "; }")
+    out['initial'] = await pg.evaluate("()=>[...document.querySelectorAll('#attWaitList .att-row .att-nm')].map(e=>e.textContent.trim())")
+    out['fast'] = await pg.evaluate(DRAG_FAST_JS)
+    out['rollback'] = await pg.evaluate(DRAG_ROLLBACK_JS)
+    return out
+
+
 async def scene_makself(pg):
     """게임 중인 본인 — 막판 체크됨 → 버튼이 '막판 취소' · 남의 칩은 진행자 아니면 요청하지 않는다."""
     out = {}
@@ -333,11 +412,11 @@ async def main():
        'F PC HTML5 DnD + 터치 포인터 드래그 · 드래그 중 폴링 보류')
     ok('attCancelOpen' in src and 'id="attCancelReason"' in src and 'body.reason=String(reason)' in src,
        'D 출석 취소는 사유를 적는 팝업(모달)을 거친다')
-    ok("const BUILD_ID=\"202612161545\"" in src, 'BUILD_ID 갱신')
+    ok("const BUILD_ID=\"202612161540\"" in src, 'BUILD_ID 갱신')
     ok('디스코드 <b>#내전출석</b> 에도 봇이 <b>롤닉네임#태그</b> 로 한 줄 올려요' in src, '안내: 웹 출석은 #내전출석 에 봇 글로도 올라간다')
     notes = json.load(open(os.path.join(os.path.dirname(HERE), 'data', 'patch_notes.json'), encoding='utf-8'))['notes']
     n0 = notes[0]
-    ok(n0['id'] == '2026-12-16-대기판-드래그-명단정리-진행자역할' and n0['area'] == 'squad' and n0['date'] == '2026-12-16', '패치노트 area:squad 항목이 맨 앞 %s' % n0['id'])
+    ok(n0['id'] == '2026-12-16-대기판-드래그-즉시반응-명단정리-내전출석' and n0['area'] == 'squad' and n0['date'] == '2026-12-16', '패치노트 area:squad 항목이 맨 앞 %s' % n0['id'])
 
     for name, vp, slow in (('PC 1440×900', (1440, 900), True), ('폰 360×800', (360, 800), False)):
         res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=vp,
@@ -431,6 +510,27 @@ async def main():
     ok(tt['move'] and tt['move']['action'] == 'move' and tt['move']['value'] == 'waiters' and tt['move']['target'] == '921' and tt['move']['index'] == 1,
        'F 호출 확정 → 대기 명단 터치 드래그 = move(waiters, index 1) %s' % (tt['move'],))
     ok(o['sum']['n'] == 2 and '명단정리' in o['sum']['toast'], 'F 📋 명단정리 → post_summary · 토스트 %s' % (o['sum'],))
+    ok(not log['pageerror'], 'pageerror 0 %s' % log['pageerror'])
+
+    res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=(1440, 900), after=scene_dragfast)
+    o, log = res['after'], res['meta']['log']
+    print('== 드래그 반응속도(낙관적 업데이트)')
+    ok(o['initial'] == ['지 한', '신 림', '준 재', '정희수', '맛동산장인 유미'], '드래그 전 대기 순서 %s' % (o['initial'],))
+    f = o['fast']
+    ok(f['afterFirst'][0] == '맛동산장인 유미' and f['afterFirst'][1:] == f['before'][:4],
+       '드롭 즉시(서버 응답 900ms 전) 화면이 먼저 바뀐다 %s' % (f['afterFirst'],))
+    ok(f['busy1'] is True and f['polledDuring'] == 0, '전송 중에는 15초 폴링이 화면을 덮지 않는다 %s / %s' % (f['busy1'], f['polledDuring']))
+    ok(f['afterSecond'] == ['맛동산장인 유미', '신 림', '지 한', '준 재', '정희수'],
+       '연속 드래그도 막히지 않고 그 자리에서 반영 %s' % (f['afterSecond'],))
+    ok(f['drained'] is True and len(f['moves']) == 2 and all(m['a'] == 'move' for m in f['moves']),
+       '뒤에서 두 번 다 저장된다(큐가 비면 끝) %s' % (f['moves'],))
+    ok(f['moves'] and f['moves'][0]['t'] == '111' and f['moves'][0]['v'] == 'waiters' and f['moves'][0]['i'] == 0
+       and f['moves'][-1]['t'] == '931' and f['moves'][-1]['v'] == 'waiters' and f['moves'][-1]['i'] == 2,
+       '보낸 move 의 target·목록·자리가 맞다 %s' % (f['moves'],))
+    r = o['rollback']
+    ok(r['afterDrop'] != r['before'] and r['afterFail'] == r['before'],
+       '저장이 실패하면 원래 자리로 되돌린다 %s → %s' % (r['afterDrop'], r['afterFail']))
+    ok('되돌렸' in r['toast'], '실패 안내(빨간 토스트) %s' % (r['toast'],))
     ok(not log['pageerror'], 'pageerror 0 %s' % log['pageerror'])
 
     res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=(1200, 900), after=scene_makself)
