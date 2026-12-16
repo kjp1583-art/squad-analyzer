@@ -18,6 +18,7 @@ squad_analyzer.py 는 Windows 전용 import 가 많아 통째로 import 할 수 
     python desktop/ingame_brief_pro_test.py
 """
 import ast
+import base64
 import hashlib
 import json
 import os
@@ -25,6 +26,7 @@ import re
 import sys
 import threading
 import time
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -85,6 +87,7 @@ class FakeRequests:
     def __init__(self):
         self.calls = []
         self.mode = "ok"
+        self.audio_b64 = ""
 
     def post(self, url, json=None, timeout=None):
         self.calls.append({"url": url, "json": json, "timeout": timeout})
@@ -93,7 +96,11 @@ class FakeRequests:
         if self.mode == "boom":
             raise OSError("network down")
         nxt = self.next_text or "상대 미드 제드가 점화라 2렙 킬각 조심하시고, 상대 원딜님은 주라인이 탑이라 라인이 꼬였어요."
-        return FakeResp(200, {"ok": True, "text": nxt, "source": "ai"})
+        out = {"ok": True, "text": nxt, "source": "ai"}
+        if self.audio_b64:
+            out["audio_b64"] = self.audio_b64
+            out["audio_mime"] = "audio/mpeg"
+        return FakeResp(200, out)
 
     next_text = ""
 
@@ -108,12 +115,15 @@ class Env:
         self.threading = FakeThreading()
         self.spoken = []
         self.mci = []
+        self.mci_files = []
+        self.mci_bytes = []
         self.host_ai_calls = []
         self.live_data = {}
         self.comp = {"gaps": ["AP 딜 없음"], "threats": ["상대 포킹 강함"]}
         self.gui = {"blue": [], "red": [], "blue_win_rate": 55, "red_win_rate": 45}
         self.ns = {
             "re": re, "os": os, "json": json, "time": time, "hashlib": hashlib,
+            "base64": base64, "tempfile": tempfile,
             "threading": self.threading, "print": lambda *a, **k: None,
             "tnorm": _tnorm,
             "__file__": SRC,
@@ -129,6 +139,11 @@ class Env:
             "INGAME_OBJ_LEAD_SEC": _const("INGAME_OBJ_LEAD_SEC"),
             "INGAME_OBJ_TIMERS": _const("INGAME_OBJ_TIMERS"),
             "_PRO_BRIEF_URL": _const("_PRO_BRIEF_URL"),
+            "_PRO_BRIEF_TIMEOUT": _const("_PRO_BRIEF_TIMEOUT"),
+            "_PRO_BRIEF_TIMEOUT_AUDIO": _const("_PRO_BRIEF_TIMEOUT_AUDIO"),
+            "_PRO_BRIEF_AUDIO_MAX_BYTES": 2 * 1024 * 1024,
+            "_BRIEF_AUDIO": {},
+            "_BRIEF_AUDIO_MAX": _const("_BRIEF_AUDIO_MAX"),
             "_BRIEF_CTX": {},
             "_OBJ_SAID": set(),
             "_OBJ_STATE": {"pending": False, "last_try": 0.0},
@@ -158,7 +173,8 @@ class Env:
                      "_brief_clean_ai", "_brief_host_prompt", "_pro_ingame_brief_request", "_brief_has_ai_access",
                      "_brief_pro_ai_comment", "_brief_objective_call", "_brief_objective_due", "_brief_obj_claim",
                      "_ingame_objective_worker", "_ingame_objective_tick", "_brief_ai_comment", "_brief_play_clip_plan",
-                     "_brief_pseudo_live"):
+                     "_brief_pseudo_live", "_brief_audio_key", "_brief_audio_put", "_brief_audio_get",
+                     "_brief_audio_decode", "_speak_brief_line"):
             node = _DEFS.get(name)
             assert node is not None, f"{name} 를 squad_analyzer.py 에서 찾지 못했습니다"
             exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), SRC, "exec"), self.ns)
@@ -189,6 +205,7 @@ def make_live():
 
 P = lambda name, puuid, pos="TOP": {"name": name, "puuid": puuid, "chosen_pos_icon": pos}
 S = lambda sv=0: {"streak_val": sv, "games": 20, "overall_wr": 0.5}
+MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\xff\xfb\x90\x64" + b"\x00" * 200
 
 
 def ctx_for(env):
@@ -416,6 +433,86 @@ class ProBriefTest(unittest.TestCase):
         self.assertEqual(pl["me"]["lane_enemy"]["champion"], "제드")
         self.assertEqual(pl["me"]["lane_enemy"]["spells"], ["점멸", "순간이동"])
 
+    # ── ⑨c 보이스 팩 음성(Fish mp3 · audio_b64) ──────────────────
+    def test_server_audio_is_kept_for_the_sentence(self):
+        env = Env()
+        env.requests.next_text = "상대 제드가 점화예요, 2렙 킬각만 조심해요."
+        env.requests.audio_b64 = base64.b64encode(MP3).decode("ascii")
+        out = env["_brief_pro_ai_comment"]({"event": "start", "voice_pack": "ari"}, who="p1")
+        self.assertEqual(out, env.requests.next_text)
+        self.assertEqual(env["_brief_audio_get"](out), MP3)
+
+    def test_request_timeout_is_longer_for_voice_packs(self):
+        env = Env()
+        env["_brief_pro_ai_comment"]({"event": "start", "voice_pack": "ari"}, who="p1")
+        self.assertEqual(env.requests.calls[-1]["timeout"], env["_PRO_BRIEF_TIMEOUT_AUDIO"])
+        env["_brief_pro_ai_comment"]({"event": "start", "voice_pack": "default"}, who="p1")
+        self.assertEqual(env.requests.calls[-1]["timeout"], env["_PRO_BRIEF_TIMEOUT"])
+
+    def test_speak_brief_line_plays_pack_audio(self):
+        env = Env()
+        played = []
+
+        def fake_mci(path):
+            with open(path, "rb") as f:
+                played.append((path, f.read()))
+            return True
+
+        env.ns["_brief_mci_play"] = fake_mci
+        env["_brief_audio_put"]("보이스 팩 문장입니다.", MP3)
+        self.assertTrue(env["_speak_brief_line"]("보이스 팩 문장입니다."))
+        self.assertEqual(len(played), 1)
+        self.assertEqual(played[0][1], MP3)
+        self.assertTrue(played[0][0].endswith(".mp3"))
+        self.assertEqual(env.spoken, [], "보이스 팩 음성이 있으면 뉴럴 TTS 로 읽지 않는다")
+        self.assertFalse(os.path.exists(played[0][0]), "임시 mp3 는 재생 뒤 지운다")
+
+    def test_speak_brief_line_falls_back_to_neural(self):
+        env = Env()
+        self.assertTrue(env["_speak_brief_line"]("음성 없는 문장입니다."))
+        self.assertEqual(env.spoken, ["음성 없는 문장입니다."])
+        self.assertEqual(env.mci, [])
+
+    def test_speak_brief_line_falls_back_when_play_fails(self):
+        env = Env()
+        env.ns["_brief_mci_play"] = lambda p: False
+        env["_brief_audio_put"]("재생 실패 문장입니다.", MP3)
+        self.assertTrue(env["_speak_brief_line"]("재생 실패 문장입니다."))
+        self.assertEqual(env.spoken, ["재생 실패 문장입니다."])
+
+    def test_bad_or_huge_audio_is_ignored(self):
+        env = Env()
+        env.requests.next_text = "깨진 음성 문장입니다."
+        env.requests.audio_b64 = "!!!not-base64!!!"
+        out = env["_brief_pro_ai_comment"]({"event": "start", "voice_pack": "ari"}, who="p1")
+        self.assertEqual(env["_brief_audio_get"](out), b"")
+        self.assertEqual(env["_brief_audio_decode"](base64.b64encode(b"x" * (env["_PRO_BRIEF_AUDIO_MAX_BYTES"] + 10)).decode()), b"")
+        self.assertEqual(env["_brief_audio_decode"](""), b"")
+
+    def test_audio_cache_keeps_only_recent_lines(self):
+        env = Env()
+        for i in range(env["_BRIEF_AUDIO_MAX"] + 3):
+            env["_brief_audio_put"](f"문장 {i}", MP3)
+        self.assertEqual(len(env["_BRIEF_AUDIO"]), env["_BRIEF_AUDIO_MAX"])
+        self.assertEqual(env["_brief_audio_get"]("문장 0"), b"")
+
+    def test_play_clip_plan_uses_pack_audio_for_text(self):
+        env = Env()
+        env["_brief_audio_put"]("맞춤 전략 문장.", MP3)
+        self.assertTrue(env["_brief_play_clip_plan"]([("clip", 1), ("text", "맞춤 전략 문장.")]))
+        self.assertEqual(len(env.mci), 2)          # 클립 1 + 보이스 팩 음성 1
+        self.assertEqual(env.spoken, [], "보이스 팩 음성이면 뉴럴 TTS 로 읽지 않는다")
+
+    def test_objective_worker_uses_pack_audio(self):
+        env = Env()
+        env["_BRIEF_CTX"].update(ctx_for(env))
+        env.live_data = {"gamestats": {"gameTime": 270}, "playerlist": make_live()}
+        env.requests.next_text = "드래곤 30초 뒤예요, 미드 밀고 와드 박고 합류하세요."
+        env.requests.audio_b64 = base64.b64encode(MP3).decode("ascii")
+        env["_ingame_objective_worker"]("id:88")
+        self.assertEqual(env.spoken, [])
+        self.assertEqual(len(env.mci), 1)
+
     # ── ⑩ 소스 연결·명칭 ─────────────────────────────────────────
     def test_source_wiring_and_rename(self):
         self.assertIn("_ingame_objective_tick(session_game_id, temp_blue, temp_red, game_seq,", SRC_TEXT)
@@ -444,11 +541,12 @@ class WebCopyTest(unittest.TestCase):
             self.assertIn("스해분PRO", t, fn)
 
     def test_coach_page_describes_new_ai_briefing(self):
+        """coach.html(2026-12-16 다이어트판) — AI 브리핑·오브젝트 콜·보이스 팩 안내가 남아 있는지."""
         t = self._read("coach.html")
         self.assertIn("<title>스해분PRO — SQUAD.GG</title>", t)
-        for k in ("인게임 AI 브리핑", "오브젝트 콜", "맞라이너", "스펠", "공허유충", "전령", "바론",
-                  "1~2문장", "45초 전", "구독 권한", "토큰이 없거나 만료", "조용히 꺼지고",
-                  "보이스 팩", "기본(하윤)", "아리", "Heeッ", "겨울"):
+        for k in ("인게임 AI 전략 브리핑", "오브젝트 콜", "드래곤", "전령", "바론",
+                  "맞라이너", "스펠", "보이스 팩", "기본(하윤)", "아리", "Heeッ", "겨울",
+                  "스해분PRO 구독 토큰", "AI 브리핑 예시 음성"):
             self.assertIn(k, t, f"coach.html 에 '{k}' 설명이 있어야 한다")
         self.assertNotIn("고스트밴픽왕", t)
 
@@ -458,7 +556,7 @@ class WebCopyTest(unittest.TestCase):
         self.assertIn("스해분PRO — 밴·픽 AI 추천부터 인게임 AI 브리핑·오브젝트 콜까지", idx)
         an = self._read("analyzer.html")
         self.assertIn("인게임 AI 브리핑", an)
-        self.assertIn("오브젝트 직전 콜", an)
+        self.assertIn("오브젝트 콜", an)
 
 
 if __name__ == "__main__":
