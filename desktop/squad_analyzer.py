@@ -2391,11 +2391,14 @@ def _spell_say(pos_kor, kind, vol=None):
     except Exception:
         pass
 
-def _voice_vol_row(parent, title, var, on_preview):
-    """🔊 [v84.17] 설정창 볼륨 한 줄 — [제목] [━━●━━] [75%] [▶]. 글은 최소, 슬라이더가 뜻을 전한다."""
-    row = tk.Frame(parent, bg=theme.BG); row.pack(fill="x", pady=(2, 8))
-    tk.Label(row, text=title, bg=theme.BG, fg=theme.TEXT, font=UF(11, "bold"), width=14, anchor="w").pack(side="left")
-    pct = tk.Label(row, text=f"{int(var.get())}%", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), width=5, anchor="e")
+def _voice_vol_row(parent, title, var, on_preview, bg=None, length=220, title_w=14):
+    """🔊 [v84.17] 설정창 볼륨 한 줄 — [제목] [━━●━━] [75%] [▶]. 글은 최소, 슬라이더가 뜻을 전한다.
+       [2026-12-16] 2열 카드 안에 넣을 때는 title="" (카드 제목이 대신한다) · bg=카드색."""
+    bg = bg or theme.BG
+    row = tk.Frame(parent, bg=bg); row.pack(fill="x", pady=(2, 8) if title else (theme.SP_1, 0))
+    if title:
+        tk.Label(row, text=title, bg=bg, fg=theme.TEXT, font=UF(11, "bold"), width=title_w, anchor="w").pack(side="left")
+    pct = tk.Label(row, text=f"{int(var.get())}%", bg=bg, fg=theme.TEXT_SUB, font=UF(10), width=5, anchor="e")
     def _show(_v=None):
         try:
             n = int(round(float(var.get())))
@@ -2407,9 +2410,9 @@ def _voice_vol_row(parent, title, var, on_preview):
     btn.pack(side="right", padx=(6, 6))
     pct.pack(side="right")
     sc = tk.Scale(row, from_=0, to=100, orient="horizontal", resolution=5, variable=var, showvalue=False,
-                  command=_show, bg=theme.BG, fg=theme.TEXT, troughcolor=theme.BG_RAISED,
-                  activebackground=theme.ACCENT, highlightthickness=0, bd=0, sliderlength=18, length=220)
-    sc.pack(side="right", fill="x", expand=True, padx=(8, 4))
+                  command=_show, bg=bg, fg=theme.TEXT, troughcolor=theme.BG_RAISED,
+                  activebackground=theme.ACCENT, highlightthickness=0, bd=0, sliderlength=18, length=length)
+    sc.pack(side="right", fill="x", expand=True, padx=(8 if title else 0, 4))
     _show()
     return sc
 
@@ -17839,14 +17842,76 @@ class ClanSettingsWindow(tk.Toplevel):
     def __init__(self, parent):
         super().__init__(parent)
         self.title("환경 설정")
-        self.geometry("560x720")   # [v82.37] 모스트 표시 옵션 추가로 확장
+        self.geometry(f"{self.SET_W}x760")   # [2026-12-16] 2열 카드 — 실제 높이는 _fit_to_content 가 내용에 맞춘다
         self.configure(bg=theme.BG)
         self.attributes("-topmost", True)
         self.resizable(False, False)
         self.create_widgets()
+        self._fit_to_content()
         theme.apply_dark_titlebar(self)   # 상단 흰 제목표시줄 → 다크 캡션
 
+    # 🖥 [2026-12-16 사장님 지시 '환경설정 팝업 내용 가로 두 줄로 이쁘게 정리, 설명도 간결하게']
+    #   세로 한 줄로 길게 늘어선 옵션을 '구역 제목 + 2열 카드'로 바꿨다. 기능·저장(apply_settings)은 그대로.
+    #   카드 전체를 눌러도 체크가 바뀐다. 설명 줄바꿈 폭은 카드 실제 폭을 따라간다(배율·창 크기와 무관).
+    SET_W = 940          # 창 너비(px) — DPI 100% 고정(v84.25) 기준
+    SET_COLS = 2
+
+    def _section(self, parent, title):
+        hdr = tk.Frame(parent, bg=theme.BG); hdr.pack(fill="x", pady=(theme.SP_2, 2))
+        tk.Label(hdr, text=title, bg=theme.BG, fg=theme.GOLD, font=UF(11, "bold")).pack(side="left")
+        tk.Frame(hdr, bg=theme.LINE, height=1).pack(side="left", fill="x", expand=True, padx=(theme.SP_2, 0), pady=(3, 0))
+        grid = tk.Frame(parent, bg=theme.BG); grid.pack(fill="x")
+        for c in range(self.SET_COLS):
+            grid.columnconfigure(c, weight=1, uniform="setcol")
+        self._cells[grid] = 0
+        return grid
+
+    def _card(self, grid, title, desc="", var=None, span=1):
+        """카드 한 칸. var(BooleanVar)를 주면 오른쪽에 체크박스 + 카드 어디를 눌러도 토글.
+           돌려주는 (card, right, body): right = 제목 줄 오른쪽 칸, body = 설명 아래 추가 위젯 자리."""
+        i = self._cells.get(grid, 0)
+        if span > 1 and i % self.SET_COLS:
+            i += self.SET_COLS - (i % self.SET_COLS)        # 넓은 카드는 새 줄에서 시작
+        r, c = divmod(i, self.SET_COLS)
+        self._cells[grid] = i + span
+        card = tk.Frame(grid, bg=theme.BG_CARD, highlightthickness=1, highlightbackground=theme.LINE,
+                        padx=theme.SP_3, pady=6)
+        card.grid(row=r, column=c, columnspan=span, sticky="nsew", padx=theme.SP_1, pady=3)
+        card.columnconfigure(0, weight=1)
+        ttl = tk.Label(card, text=title, bg=theme.BG_CARD, fg=theme.TEXT, font=UF(11, "bold"), anchor="w", justify="left")
+        ttl.grid(row=0, column=0, sticky="w")
+        right = tk.Frame(card, bg=theme.BG_CARD); right.grid(row=0, column=1, rowspan=2, sticky="ne", padx=(theme.SP_2, 0))
+        labels = [ttl]
+        if desc:
+            d = tk.Label(card, text=desc, bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(10), anchor="w", justify="left", wraplength=360)
+            d.grid(row=1, column=0, sticky="w", pady=(2, 0))
+            labels.append(d)
+        body = tk.Frame(card, bg=theme.BG_CARD); body.grid(row=2, column=0, columnspan=2, sticky="ew")
+
+        def _wrap(e, _ls=labels, _r=right):
+            w = max(160, e.width - 2 * theme.SP_3 - _r.winfo_reqwidth() - theme.SP_2 - 4)
+            for _l in _ls: _l.configure(wraplength=w)
+        card.bind("<Configure>", _wrap, add="+")
+
+        if var is not None:
+            ttk.Checkbutton(right, variable=var, style="TCheckbutton").pack(side="right")
+            def _toggle(_e=None, _v=var): _v.set(not _v.get())
+            for w in [card] + labels:
+                w.configure(cursor="hand2")
+                w.bind("<Button-1>", _toggle)
+        return card, right, body
+
+    def _radios(self, parent, var, items, per_row=4):
+        rf = tk.Frame(parent, bg=theme.BG_CARD); rf.pack(fill="x", pady=(theme.SP_1, 0))
+        for n, (_lbl, _val) in enumerate(items):
+            tk.Radiobutton(rf, text=_lbl, variable=var, value=_val,
+                           bg=theme.BG_CARD, fg=theme.TEXT, selectcolor=theme.BG_BAR,
+                           activebackground=theme.BG_CARD, activeforeground=theme.TEXT,
+                           highlightthickness=0, bd=0, font=UF(10)).grid(row=n // per_row, column=n % per_row, sticky="w", padx=(0, theme.SP_3))
+        return rf
+
     def create_widgets(self):
+        self._cells = {}
         top_bar = tk.Frame(self, bg=theme.BG_BAR, height=55)
         top_bar.pack(fill="x", side="top")
         tk.Label(top_bar, text="⚙ 환경 설정 (SETTINGS)", bg=theme.BG_BAR, fg=theme.GOLD, font=UF(14, "bold")).pack(side="left", padx=theme.SP_4, pady=theme.SP_3)
@@ -17872,16 +17937,18 @@ class ClanSettingsWindow(tk.Toplevel):
         _sb = ttk.Scrollbar(_scroll_wrap, orient="vertical", command=_cv.yview)
         _cv.configure(yscrollcommand=_sb.set)
         _sb.pack(side="right", fill="y"); _cv.pack(side="left", fill="both", expand=True)
+        self._set_cv, self._set_sb = _cv, _sb
         body_frame = tk.Frame(_cv, bg=theme.BG)
+        self._set_body = body_frame
         _bw = _cv.create_window(0, 0, window=body_frame, anchor="nw")
         body_frame.bind("<Configure>", lambda e: _cv.configure(scrollregion=_cv.bbox("all")))
         _cv.bind("<Configure>", lambda e: _cv.itemconfigure(_bw, width=e.width))
         self.bind("<MouseWheel>", lambda e: _cv.yview_scroll(int(-e.delta / 120), "units"))
-        body_frame.configure(padx=theme.SP_6, pady=theme.SP_4)
-        
+        body_frame.configure(padx=theme.SP_4, pady=theme.SP_2)
+
         # 🎨 ttk 위젯(체크박스·콤보)을 다크 테마로 — 스타일 함수는 theme.py 한 곳에 있다
         theme.apply_ttk_theme(self, font=UF(10))
-        
+
         self.var_startup = tk.BooleanVar(value=APP_CONFIG.get("windows_startup", True))
         self.var_lol_auto = tk.BooleanVar(value=APP_CONFIG.get("lol_auto_show", True))
         self.var_tray = tk.BooleanVar(value=APP_CONFIG.get("minimize_to_tray", False))
@@ -17895,92 +17962,81 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_svol = tk.IntVar(value=_voice_vol("spell_volume"))   # 🔊 [v84.17] 스펠체크 볼륨
         self.var_lf = tk.BooleanVar(value=APP_CONFIG.get("lobby_fun", True))   # 🎲 [2026-10-19] 안내 뒤에 클랜 정보 한 줄 랜덤
         self.var_li = tk.BooleanVar(value=APP_CONFIG.get("lobby_intro", True))   # 💬 [2026-10-17 사장님 지시] 로비 채팅 안내 멘트(스쿼드해체분석기 사용중) 켜기/끄기
-        
-        # 체크박스를 먼저(오른쪽) 배치해 공간을 확보 → 긴 설명이 밀어내지 않음. 설명은 wraplength로 줄바꿈.
-        opt_f1 = tk.Frame(body_frame, bg=theme.BG); opt_f1.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_f1, variable=self.var_startup, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_f1 = tk.Frame(opt_f1, bg=theme.BG); txt_f1.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_f1, text="컴퓨터 부팅 시 스텔스(숨김) 자동 실행", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_f1, text="백그라운드에 숨어 대기하며 리소스를 최소화합니다.", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-        # 🔎 [2026-08-12] 체크박스는 '내 의도'일 뿐이고 실제로 등록됐는지는 별개다 — 진짜 상태를 그대로 보여준다
-        _reg = startup_registered()
-        _same = (_reg == startup_cmdline())
-        tk.Label(txt_f1,
-                 text=("✅ 현재 등록됨" if _same else (f"⚠️ 등록값이 지금 실행 파일과 다릅니다 — {_reg}" if _reg else "⛔ 현재 등록 안 됨")),
-                 bg=theme.BG, fg=(theme.SUCCESS if _same else (theme.WARN if _reg else theme.LOSE)),
-                 font=UF(9), wraplength=430, justify="left").pack(anchor="w")
-
-        opt_f2 = tk.Frame(body_frame, bg=theme.BG); opt_f2.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_f2, variable=self.var_lol_auto, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_f2 = tk.Frame(opt_f2, bg=theme.BG); txt_f2.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_f2, text="롤 클라이언트 켜질 때 자동 팝업", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_f2, text="이미 실행 중인(숨겨진) 분석기를 화면에 띄웁니다. 분석기가 아예 꺼져 있으면 "
-                             "롤을 켜도 아무 일도 일어나지 않아요 — 위의 '부팅 시 자동 실행'을 함께 켜 주세요.",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        opt_f3 = tk.Frame(body_frame, bg=theme.BG); opt_f3.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_f3, variable=self.var_tray, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_f3 = tk.Frame(opt_f3, bg=theme.BG); txt_f3.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_f3, text="닫기(X) 시 트레이로 최소화", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_f3, text="끄면(기본) X로 완전 종료 · 켜면 트레이에서 백그라운드 실행 (재시작 후 적용)", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # 🧩 [2026-08-12 사장님 지시] 우측 시너지 3칸 접기 — 끄면 두 팀 칸이 그만큼 넓어진다
-        opt_sy = tk.Frame(body_frame, bg=theme.BG); opt_sy.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_sy, variable=self.var_syn, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_sy = tk.Frame(opt_sy, bg=theme.BG); txt_sy.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_sy, text="우측 시너지 3칸 표시", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_sy, text="고승률 시너지·역시너지 경보·천적 관계 칸입니다. 끄면 그 열이 사라지고 "
-                             "블루/레드 팀 칸이 넓어져 더 컴팩트하게 씁니다. (저장 즉시 적용)",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # 🖥 [v83.94 사장님 지시 "챔피언선택하고나면 lol.ps템트리 오버레이 뜨는거 끌수있는 설정옵션 추가"]
-        #   끄면 챔피언을 골라도 템트리 카드가 뜨지 않고, 떠 있던 카드도 즉시 내린다(기본 켬 = 기존 동작).
-        opt_lps = tk.Frame(body_frame, bg=theme.BG); opt_lps.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_lps, variable=self.var_lps, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_lps = tk.Frame(opt_lps, bg=theme.BG); txt_lps.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_lps, text="챔피언 선택 후 lol.ps 템트리 카드 표시", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_lps, text="밴픽창에서 내 챔피언이 정해지면 lol.ps 빌드(코어템·룬·스펠) 카드를 클라 왼쪽에 띄웁니다. "
-                              "끄면 챔피언을 골라도 뜨지 않고, 떠 있던 카드도 바로 사라집니다. (저장 즉시 적용)",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종 + 스펠 안내를 같은 목소리로(기본·아리 / Heeッ). 모든 사용자에게 노출.
-        # 🎙 [v84.03] '기본'(하윤 Hayoon) 추가 · 기본값을 '기본'으로
-        self.var_pack = tk.StringVar(value=_voice_pack_key())
-        opt_pk = tk.Frame(body_frame, bg=theme.BG); opt_pk.pack(fill="x", pady=10)
-        rb_pk = tk.Frame(opt_pk, bg=theme.BG); rb_pk.pack(side="right", padx=(8, 6))
-        for _lbl, _val in (("기본", "default"), ("아리", "ari"), ("Heeッ", "hee"), ("겨울", "winter")):
-            tk.Radiobutton(rb_pk, text=_lbl, variable=self.var_pack, value=_val,
-                           bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
-                           activebackground=theme.BG, activeforeground=theme.TEXT,
-                           font=UF(10)).pack(anchor="w")
-        txt_pk = tk.Frame(opt_pk, bg=theme.BG); txt_pk.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_pk, text="보이스 팩", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_pk, text="인게임 브리핑과 스펠 타이머 안내를 같은 목소리로 읽습니다. "
-                             "'기본'은 하윤(voice_default), '아리'는 아리 보이스(voice_ari), "
-                             "'Heeッ'는 Heeッ 보이스(voice_hee), '겨울'은 겨울 보이스(voice_winter) 팩을 씁니다. "
-                             "고른 팩 파일이 없으면 아리 음성으로 자동 대체됩니다. (저장 즉시 적용)",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # 🔊 [2026-08-18 사장님 지시] 스펠 타이머 음성팩 선택 — 기본 아리 보이스 vs 피클·성우 더빙판 (전용 계정에서만 노출)
-        self.var_voice = tk.StringVar(value=APP_CONFIG.get("spell_voice_pack", "ari"))
+        self.var_pack = tk.StringVar(value=_voice_pack_key())   # 🎙 [v84.00/v84.03] 보이스 팩(기본=하윤)
+        self.var_voice = tk.StringVar(value=APP_CONFIG.get("spell_voice_pack", "ari"))   # 🔊 [2026-08-18] 스펠 타이머 음성
         try:
             _me_nm = (MY_RIOT_NAME[0] or "").split("#")[0].replace(" ", "").lower()
             _is_owner = _me_nm in {o.lower() for o in _SPELL_OWNERS}
         except Exception:
             _is_owner = False
+
+        # ── 실행·창 ─────────────────────────────────────────────
+        g = self._section(body_frame, "실행 · 창")
+        _c, _r, _b = self._card(g, "부팅 시 숨김 자동 실행", "백그라운드에서 조용히 대기합니다.", self.var_startup)
+        # 🔎 [2026-08-12] 체크박스는 '내 의도'일 뿐이고 실제로 등록됐는지는 별개다 — 진짜 상태를 그대로 보여준다
+        _reg = startup_registered()
+        _same = (_reg == startup_cmdline())
+        tk.Label(_b,
+                 text=("✅ 현재 등록됨" if _same else (f"⚠️ 등록값이 지금 실행 파일과 다릅니다 — {_reg}" if _reg else "⛔ 현재 등록 안 됨")),
+                 bg=theme.BG_CARD, fg=(theme.SUCCESS if _same else (theme.WARN if _reg else theme.LOSE)),
+                 font=UF(9), wraplength=380, justify="left").pack(anchor="w", pady=(2, 0))
+        self._card(g, "롤 켜지면 자동으로 띄우기", "숨어 있는 분석기를 화면에 띄웁니다. 부팅 자동 실행과 함께 켜 주세요.", self.var_lol_auto)
+        self._card(g, "닫기(X) 시 트레이로", "끄면 X로 완전히 종료합니다. (재시작 후 적용)", self.var_tray)
+        # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
+        _cur_key = APP_CONFIG.get("win_preset", "auto")
+        _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), WIN_PRESET_CHOICES[0][1])
+        self.var_preset = tk.StringVar(value=_cur_label)
+        _c, _r, _b = self._card(g, "창 크기", "다음 실행에도 유지됩니다.")
+        ttk.Combobox(_r, textvariable=self.var_preset, state="readonly", width=14,
+                     values=[lb for _k, lb in WIN_PRESET_CHOICES], font=UF(10)).pack(side="right")
+
+        # ── 화면 표시 ───────────────────────────────────────────
+        g = self._section(body_frame, "화면 표시")
+        # 🧩 [2026-08-12 사장님 지시] 우측 시너지 3칸 접기 — 끄면 두 팀 칸이 그만큼 넓어진다
+        self._card(g, "우측 시너지 3칸", "끄면 그 열이 빠지고 팀 칸이 넓어집니다.", self.var_syn)
+        # 🖥 [v83.94 사장님 지시 "챔피언선택하고나면 lol.ps템트리 오버레이 뜨는거 끌수있는 설정옵션 추가"]
+        #   끄면 챔피언을 골라도 템트리 카드가 뜨지 않고, 떠 있던 카드도 즉시 내린다(기본 켬 = 기존 동작).
+        self._card(g, "lol.ps 템트리 카드", "챔피언이 정해지면 코어템·룬·스펠 카드를 띄웁니다.", self.var_lps)
+        # 🎯 [v82.37] 대기실 모스트 표시 기본값 — 켜면 '현재포지션', 끄면 '전체라인'으로 시작
+        self._card(g, "대기실 모스트: 현재 포지션 기준", "끄면 전체 라인 기준으로 보여 줍니다.", self.var_posview)
+        # ⚖️ [P-12] 대기실 전력차 한 줄 — 끄기(기본 켬)
+        self._card(g, "대기실 전력차 한 줄", "10명이 차면 양 팀 예상 승률을 보여 줍니다.", self.var_lb)
+
+        # ── 로비 · 밴픽 ─────────────────────────────────────────
+        g = self._section(body_frame, "로비 · 밴픽")
+        # 💬 [2026-10-17 사장님 지시 "해체분석기 로비에서 사용중 안내 멘트 채팅 쳐지는 거 off 할 수 있는 설정 옵션"] 로비 안내 채팅 — 끄기(기본 켬)
+        self._card(g, "분석기 사용중 안내 보내기", "방마다 한 번 로비 채팅에 소개 한 줄을 올립니다.", self.var_li)
+        # 🎲 [2026-10-19 사장님 지시] 로비 안내에 간단한 클랜 정보(지난주 소식·기록·팁·방 맞춤) 한 줄 랜덤 — 끄기(기본 켬)
+        self._card(g, "안내 뒤에 클랜 정보 한 줄", "지난주 소식·기록·팁 중 하나를 랜덤으로 붙입니다.", self.var_lf)
+
+        # 🧠 [v82.33] 고스트밴픽왕 구독 토큰 — 호스트(키 보유)는 비워도 됨. 구독자는 디스코드 /구독 토큰 붙여넣기.
+        _c, _r, _b = self._card(g, "🧠 고스트밴픽왕 구독 토큰", "디스코드 /구독 토큰을 넣으면 내 밴·픽 차례에 AI 추천이 뜹니다.", span=2)
+        self.var_coach = tk.StringVar(value=APP_CONFIG.get("coach_token", ""))
+        tk.Entry(_r, textvariable=self.var_coach, font=UF(10, family="Consolas"), width=44,
+                 bg=theme.BG_RAISED, fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat").pack(side="right", pady=(theme.SP_1, 0), ipady=3)
+
+        # ── 음성 ───────────────────────────────────────────────
+        g = self._section(body_frame, "음성")
+        # 🎙 [2026-11-27] 인게임 AI 브리핑 — 게임 시작 시 예상 승률·연승·라인꼬임을 음성으로(판당 1회)
+        self._card(g, "인게임 AI 브리핑", "게임 시작 때 예상 승률·연승·라인 꼬임을 읽어 줍니다.", self.var_itt)
+        # 🎙 [v83.98] 브리핑 목소리 — 보이스 팩 42줄 더빙 vs 기존 뉴럴 TTS
+        self._card(g, "브리핑을 보이스 팩 목소리로", "끄면 기본 AI 목소리(뉴럴 TTS)로 읽습니다.", self.var_bari)
+        # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종 + 스펠 안내를 같은 목소리로. 모든 사용자에게 노출.
+        _c, _r, _b = self._card(g, "보이스 팩", "브리핑과 스펠 안내를 이 목소리로 읽습니다.")
+        self._radios(_b, self.var_pack, (("기본", "default"), ("아리", "ari"), ("Heeッ", "hee"), ("겨울", "winter")))
+        # 🔊 [v84.17] 브리핑 볼륨(▶ = 고른 보이스 팩 클립 미리듣기 · 0 = 음소거)
+        #   스펠 타이머 칸이 없는 사용자는 볼륨을 옆 카드로, 있는 사용자는 각 음성 카드 안에 둔다(두 줄로 맞춤).
+        _brief_prev = lambda v, _self=self: _brief_preview(v, _self.var_pack.get())
         if _is_owner:
-            opt_vc = tk.Frame(body_frame, bg=theme.BG); opt_vc.pack(fill="x", pady=10)
-            rb_f = tk.Frame(opt_vc, bg=theme.BG); rb_f.pack(side="right", padx=(8, 6))
-            for _lbl, _val in (("보이스 팩 따름", "ari"), ("기본(하윤)", "default"), ("Heeッ", "hee"), ("겨울", "winter"), ("기본(AI)", "tts"), ("피클", "pickle")):
-                tk.Radiobutton(rb_f, text=_lbl, variable=self.var_voice, value=_val,
-                               bg=theme.BG, fg=theme.TEXT, selectcolor=theme.BG_BAR,
-                               activebackground=theme.BG, activeforeground=theme.TEXT,
-                               font=UF(10)).pack(anchor="w")
-            txt_vc = tk.Frame(opt_vc, bg=theme.BG); txt_vc.pack(side="left", fill="both", expand=True)
-            tk.Label(txt_vc, text="스펠 타이머 음성", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-            tk.Label(txt_vc, text="타이머 안내 목소리를 고릅니다. '보이스 팩 따름'은 위 보이스 팩(기본·아리·Heeッ·겨울)과 같은 목소리를 쓰고, "
-                                 "필요하면 기본(하윤)·Heeッ·겨울·피클(voice_pickle)·기본(AI)을 따로 지정할 수 있습니다. (저장 즉시 적용)",
-                     bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
+            _voice_vol_row(_b, "🔊 볼륨", self.var_bvol, _brief_prev, bg=theme.BG_CARD, length=150, title_w=7)
+        else:
+            _c, _r, _b = self._card(g, "🔊 브리핑 볼륨", "▶ 를 누르면 고른 목소리로 미리 들어 봅니다.")
+            _voice_vol_row(_b, "", self.var_bvol, _brief_prev, bg=theme.BG_CARD, length=200)
+        # 🔊 [2026-08-18 사장님 지시] 스펠 타이머 음성팩 — 전용 계정에서만 노출
+        if _is_owner:
+            _c, _r, _b = self._card(g, "스펠 타이머 음성", "'보이스 팩 따름'이면 왼쪽 보이스 팩과 같은 목소리입니다.")
+            self._radios(_b, self.var_voice, (("보이스 팩 따름", "ari"), ("기본(하윤)", "default"), ("Heeッ", "hee"),
+                                              ("겨울", "winter"), ("기본(AI)", "tts"), ("피클", "pickle")), per_row=3)
             # 🔊 [v84.17] 스펠체크 음성 볼륨(▶ = 고른 음성팩으로 '탑 점멸' 미리듣기)
             def _spell_prev(v, _self=self):
                 _old = APP_CONFIG.get("spell_voice_pack", "ari")
@@ -17989,81 +18045,24 @@ class ClanSettingsWindow(tk.Toplevel):
                     _spell_say("탑", "noflash", v)
                 finally:
                     APP_CONFIG["spell_voice_pack"] = _old
-            _voice_vol_row(body_frame, "🔊 스펠체크 볼륨", self.var_svol, _spell_prev)
+            _voice_vol_row(_b, "🔊 볼륨", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=7)
 
-        # 🎯 [v82.37] 대기실 모스트 표시 기본값 — 켜면 '현재포지션', 끄면 '전체라인'으로 시작
-        opt_pv = tk.Frame(body_frame, bg=theme.BG); opt_pv.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_pv, variable=self.var_posview, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_pv = tk.Frame(opt_pv, bg=theme.BG); txt_pv.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_pv, text="대기실 모스트를 '현재 포지션' 기준으로 표시", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_pv, text="켜면 각자 선택한 포지션의 모스트·고승률픽만, 끄면 전체 라인 기준으로 보여줍니다. (상단 버튼으로 언제든 전환 가능)",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # ⚖️ [P-12] 대기실 전력차 한 줄 — 끄기(기본 켬)
-        opt_lb = tk.Frame(body_frame, bg=theme.BG); opt_lb.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_lb, variable=self.var_lb, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_lb = tk.Frame(opt_lb, bg=theme.BG); txt_lb.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_lb, text="대기실 전력차 한 줄 보기", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_lb, text="10명이 차면 '예상 승률 블루 44% : 레드 56%'를 한 줄 보여주고, 많이 기울었으면 한 쌍 맞바꾸기를 안내합니다. 결과 리포트에 '시작 전 예상' 한 줄도 붙습니다. (개인 점수는 보이지 않아요)",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # 💬 [2026-10-17 사장님 지시 "해체분석기 로비에서 사용중 안내 멘트 채팅 쳐지는 거 off 할 수 있는 설정 옵션"] 로비 안내 채팅 — 끄기(기본 켬)
-        opt_li = tk.Frame(body_frame, bg=theme.BG); opt_li.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_li, variable=self.var_li, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_li = tk.Frame(opt_li, bg=theme.BG); txt_li.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_li, text="로비 채팅에 '스쿼드해체분석기 사용중' 안내 보내기", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_li, text="클랜원이 모인 사설게임 방에서 방마다 한 번, 분석기 소개 한 줄을 로비 채팅에 올립니다. 끄면 내 분석기는 로비 채팅에 아무것도 올리지 않아요. (내 기록·분석 기능은 그대로 동작합니다)",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # 🎲 [2026-10-19 사장님 지시] 로비 안내에 간단한 클랜 정보(지난주 소식·기록·팁·방 맞춤) 한 줄 랜덤 — 끄기(기본 켬)
-        opt_lf = tk.Frame(body_frame, bg=theme.BG); opt_lf.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_lf, variable=self.var_lf, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_lf = tk.Frame(opt_lf, bg=theme.BG); txt_lf.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_lf, text="로비 안내 뒤에 클랜 정보 한 줄 랜덤으로 붙이기", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_lf, text="로비 안내 채팅 끝에 지난주 클랜 소식·클랜 기록·사용법 팁·방에 있는 클랜원 한마디 중 하나를 무작위로 덧붙입니다. 끄면 안내 문장만 나갑니다.",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # 🎙 [2026-11-27] 인게임 AI 브리핑 — 게임 시작 시 예상 승률·연승·라인꼬임을 음성으로(판당 1회)
-        opt_itt = tk.Frame(body_frame, bg=theme.BG); opt_itt.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_itt, variable=self.var_itt, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_itt = tk.Frame(opt_itt, bg=theme.BG); txt_itt.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_itt, text="🎙 인게임 AI 브리핑 (게임 시작 시 예상 승률·연승·라인꼬임 음성 안내)", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_itt, text="내전이 시작되면 판마다 딱 한 번, 예상 승률·최근 연승/연패·상대 라인 꼬임·플레이 방향을 10~15초 음성으로 읽어 줍니다. "
-                             "'아리 목소리'를 켜면 아리 더빙 42줄(녹음 + Fish Audio)로 읽고, 숫자·이름이 들어가는 줄만 뉴럴 TTS로 읽습니다. "
-                             "인터넷·음성 구성요소가 없으면 조용히 넘어갑니다. (저장 즉시 적용)",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-
-        # 🎙 [v83.98] 브리핑 목소리 — 아리 음성 42종 vs 기존 뉴럴 TTS
-        opt_bari = tk.Frame(body_frame, bg=theme.BG); opt_bari.pack(fill="x", pady=10)
-        ttk.Checkbutton(opt_bari, variable=self.var_bari, style="TCheckbutton").pack(side="right", padx=(8, 6))
-        txt_bari = tk.Frame(opt_bari, bg=theme.BG); txt_bari.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_bari, text="🎙 인게임 브리핑을 고른 보이스 팩으로", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_bari, text="위에서 고른 보이스 팩(기본 / 아리 / Heeッ / 겨울)의 42줄 더빙으로 브리핑합니다. 끄면 기존 뉴럴 TTS 목소리로 돌아갑니다. (저장 즉시 적용)",
-                 bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=430, justify="left").pack(anchor="w", pady=4)
-        # 🔊 [v84.17] 브리핑 볼륨(▶ = 고른 보이스 팩 클립 미리듣기 · 0 = 음소거)
-        _voice_vol_row(body_frame, "🔊 브리핑 볼륨", self.var_bvol,
-                       lambda v, _self=self: _brief_preview(v, _self.var_pack.get()))
-
-        # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
-        opt_f4 = tk.Frame(body_frame, bg=theme.BG); opt_f4.pack(fill="x", pady=10)
-        _cur_key = APP_CONFIG.get("win_preset", "auto")
-        _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), WIN_PRESET_CHOICES[0][1])
-        self.var_preset = tk.StringVar(value=_cur_label)
-        cb_preset = ttk.Combobox(opt_f4, textvariable=self.var_preset, state="readonly", width=18,
-                                 values=[lb for _k, lb in WIN_PRESET_CHOICES], font=UF(10))
-        cb_preset.pack(side="right", padx=(8, 6))
-        txt_f4 = tk.Frame(opt_f4, bg=theme.BG); txt_f4.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_f4, text="창 크기 프리셋", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_f4, text="화면·취향에 맞는 창 크기를 고르세요. 저장 즉시 적용되며 다음 실행에도 유지됩니다.", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=380, justify="left").pack(anchor="w", pady=4)
-
-        # 🧠 [v82.33] 고스트밴픽왕 구독 토큰 — 호스트(키 보유)는 비워도 됨. 구독자는 디스코드 /구독 토큰 붙여넣기.
-        opt_f5 = tk.Frame(body_frame, bg=theme.BG); opt_f5.pack(fill="x", pady=10)
-        txt_f5 = tk.Frame(opt_f5, bg=theme.BG); txt_f5.pack(side="left", fill="both", expand=True)
-        tk.Label(txt_f5, text="🧠 고스트밴픽왕 구독 토큰", bg=theme.BG, fg=theme.TEXT, font=UF(12, "bold")).pack(anchor="w")
-        tk.Label(txt_f5, text="디스코드에서 /구독 으로 받은 토큰을 붙여넣으세요. 내 밴/픽 차례에 AI 추천이 뜹니다.", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), wraplength=500, justify="left").pack(anchor="w", pady=4)
-        self.var_coach = tk.StringVar(value=APP_CONFIG.get("coach_token", ""))
-        tk.Entry(txt_f5, textvariable=self.var_coach, font=UF(11, family="Consolas"), width=46,
-                 bg=theme.BG_RAISED, fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat").pack(anchor="w", pady=(4, 0), ipady=3)
+    def _fit_to_content(self):
+        """내용 높이에 맞춰 창 크기를 정하고 화면 가운데에 둔다. 화면보다 길면 스크롤, 아니면 스크롤바를 숨긴다."""
+        try:
+            self.update_idletasks()
+            sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+            w = min(self.SET_W, int(sw * 0.95))
+            self.geometry(f"{w}x600")
+            self.update_idletasks(); self.update_idletasks()   # 카드 폭이 정해진 뒤 설명 줄바꿈이 다시 계산된다
+            chrome = self.winfo_reqheight() - self._set_cv.winfo_reqheight()
+            need = self._set_body.winfo_reqheight() + max(0, chrome)
+            h = min(need, int(sh * 0.9))
+            if need <= h:
+                self._set_sb.pack_forget()
+            self.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(0, (sh - h) // 2 - 20)}")
+        except Exception:
+            pass
 
 
     def apply_settings(self):
