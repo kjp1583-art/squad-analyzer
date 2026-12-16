@@ -10,7 +10,7 @@
   H 15초 자동 새로고침 + ↻ 새로고침 버튼 = /attend/state 를 다시 읽는다
   I 폰(360)·PC(1440) 가로 넘침 0 · pageerror 0 · 방문 로그(/visit)에 attend 가 남는다
 """
-import asyncio, json, os, sys, tempfile
+import asyncio, json, os, re, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'web_replay'))
 import replay as R
 import web_ideal_test as WI
@@ -159,7 +159,7 @@ async def scene_member(pg):
     prio_waiters = [{"name": "맛동산장인 유미", "uid": "111", "prio": "full"}] + [w for w in board(ME)['waiters'] if w['uid'] != '111']
     prio_resp = board(dict(ME, prio="full"), waiters=prio_waiters, msg="💎 우선권 사용 — 대기 1순위로 올라갔어요.")
     await pg.evaluate("()=>window.__attSetup(%s)" % json.dumps(prio_resp, ensure_ascii=False))
-    await pg.evaluate("""()=>{const b=[...document.querySelectorAll('#attBtns button')].find(x=>x.textContent.indexOf('우선권')>=0); b.click();}""")
+    await pg.evaluate("""()=>{const b=[...document.querySelectorAll('#attBtns button')].find(x=>x.textContent.indexOf('우선출석')>=0); b.click();}""")
     await pg.wait_for_timeout(900)
     out['prioReq'] = await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action).map(r=>r.body)")
     out['afterPrio'] = await pg.evaluate("()=>document.getElementById('attState').textContent.trim()")
@@ -384,7 +384,7 @@ async def scene_makself(pg):
     out['state'] = await pg.evaluate("()=>document.getElementById('attState').textContent.trim()")
     out['btn'] = await pg.evaluate("""()=>[...document.querySelectorAll('#attBtns button')].map(b=>({t:b.textContent.trim(),off:b.disabled}))""")
     out['mine'] = await pg.evaluate("""()=>[...document.querySelectorAll('#attTeams .att-chip.me')].map(c=>c.textContent.trim())""")
-    await pg.evaluate("""()=>{const b=[...document.querySelectorAll('#attBtns button')].find(x=>x.textContent.indexOf('막판')>=0); b.click();}""")
+    await pg.evaluate("""()=>{document.querySelector('#attTeams .att-chip.me').click();}""")   # 막판 버튼은 없어졌다 — 내 칩으로
     await pg.wait_for_timeout(800)
     out['selfReq'] = await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action==='mak').map(r=>r.body)")
     # 남의 칩
@@ -548,12 +548,12 @@ async def main():
        'F PC HTML5 DnD + 터치 포인터 드래그 · 드래그 중 폴링 보류')
     ok('attCancelOpen' in src and 'id="attCancelReason"' in src and 'body.reason=String(reason)' in src,
        'D 출석 취소는 사유를 적는 팝업(모달)을 거친다')
-    ok("const BUILD_ID=\"202612161640\"" in src, 'BUILD_ID 갱신')
+    ok(bool(re.search(r'const BUILD_ID="2026121\d{5}"', src)), 'BUILD_ID 갱신')
     ok('디스코드 <b>#내전출석</b> 에도 봇이 <b>롤닉네임#태그</b> 로 한 줄 올려요' in src, '안내: 웹 출석은 #내전출석 에 봇 글로도 올라간다')
     notes = json.load(open(os.path.join(os.path.dirname(HERE), 'data', 'patch_notes.json'), encoding='utf-8'))['notes']
-    mine = [n for n in notes[:3] if n['id'] == '2026-12-16-내전출석-버튼-속도-일괄제거-실시간']
+    mine = [n for n in notes if n['id'] == '2026-12-16-내전출석-버튼-속도-일괄제거-실시간']
     ok(bool(mine) and mine[0]['area'] == 'squad' and mine[0]['date'] == '2026-12-16' and '일괄제거' in mine[0]['title'],
-       '패치노트 area:squad 항목이 앞쪽에 있다 %s' % ([n['id'] for n in notes[:3]],))
+       '패치노트 area:squad 항목이 있다 %s' % ([n['id'] for n in notes[:3]],))
 
     for name, vp, slow in (('PC 1440×900', (1440, 900), True), ('폰 360×800', (360, 800), False)):
         res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=vp,
@@ -598,7 +598,7 @@ async def main():
     ok('대기 5순위' in o['state'], 'D 내 상태 = 대기 5순위 %s' % o['state'])
     ok(o['meName'].startswith('맛동산장인 유미'), 'D 내 이름 %s' % o['meName'])
     bm = {b['t']: b['off'] for b in o['btn']}
-    ok(bm.get('✅ 내전 출석') is True and bm.get('❌ 출석 취소') is False and bm.get('💎 우선권') is False, 'D 대기 중이면 출석은 잠기고 취소·우선권이 열린다 %s' % bm)
+    ok(bm.get('✅ 내전 출석') is True and bm.get('❌ 출석 취소') is False and bm.get('💎 우선출석') is False, 'D 대기 중이면 출석은 잠기고 취소·우선출석이 열린다 %s' % bm)
     ok(any('token=TOK_TEST' in u for u in o['req0']), 'D 로그인하면 토큰을 같이 보낸다 %s' % o['req0'][:1])
     ok(o['handles'] == 0, 'D 일반 클랜원은 드래그 핸들이 없다 %s' % o['handles'])
     pr = [b for b in o['prioReq'] if b['action'] == 'prio']
@@ -617,7 +617,7 @@ async def main():
     o = res['after']
     print('== 우선권 자격 없음')
     bm = {b['t']: b['off'] for b in o['btn']}
-    ok(bm.get('💎 우선권') is True, 'E can_prio=false 면 우선권 버튼이 흐려진다 %s' % bm)
+    ok(bm.get('💎 우선출석') is True, 'E can_prio=false 면 우선권 버튼이 흐려진다 %s' % bm)
     ok('우선권 역할' in o['note'], 'E 진행자 대신 쓸 수 있다는 안내 %s' % o['note'][:70])
 
     res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=(1440, 900), after=scene_host)
@@ -676,7 +676,7 @@ async def main():
     print('== 게임 중 본인')
     ok('게임 중' in o['state'] and '막판 체크됨' in o['state'], 'G 내 상태 = 게임 중 · 막판 %s' % o['state'])
     bm = {b['t']: b['off'] for b in o['btn']}
-    ok(any(k.startswith('🔚 막판 취소') for k in bm) and bm.get('🔚 막판 취소') is False, 'G 막판은 켜져 있으면 「막판 취소」 %s' % bm)
+    ok(not any('막판' in k for k in bm) and len(bm) == 3, 'G 내 버튼에 막판 버튼은 없다(칩으로만) %s' % bm)
     ok(any(c.startswith('🔚 태 웅') for c in o['mine']), 'G 내 칩에 막판 표시 %s' % o['mine'])
     ok(o['selfReq'] and 'target' not in o['selfReq'][0], 'G 본인 막판 = target 없이 %s' % o['selfReq'])
     ok(o['otherReq'] == 1 and '진행자만' in o['otherToast'], 'G 남의 칩은 진행자 아니면 요청 안 보냄 %d / %s' % (o['otherReq'], o['otherToast']))

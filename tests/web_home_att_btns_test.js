@@ -1,5 +1,5 @@
 // ⚔️ 홈 내전 버튼 네 개 시험 — homeAttBtnsHtml ~ attIntentFail 만 잘라 돌린다. 사용: node tests/web_home_att_btns_test.js
-//  A 버튼 네 개(내전출석·출석취소·막판선언·진행보드)가 나오고, 지면으로 새지 않는다(stopPropagation)
+//  A 버튼 네 개(내전출석·출석취소·우선출석·진행보드 — 2026-12-16 막판선언 → 우선출석)가 나오고, 지면으로 새지 않는다(stopPropagation)
 //  B 출석·취소·막판은 홈에서 그대로 처리 — 페이지 이동 없음 · 진행보드만 #attend 로 간다
 //  C 대기판을 읽은 뒤 내 상태에 맞을 때만 /action 이 나간다(미출석→attend · 대기/호출→취소 팝업 · 게임 중→mak) · 끝나면 결과 토스트
 //  D 맞지 않으면 안내만(요청 0) · 로그인 전이면 의도를 적고 로그인 → 홈으로 돌아와 한 번만 이어서 · 10분 넘은 의도는 버린다
@@ -40,7 +40,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
 // A
 { const E=make({}); const h=E.F.homeAttBtnsHtml();
-  ok(['내전출석','출석취소','막판선언','진행보드'].every(t=>h.includes('<b>'+t+'</b>'))&&!h.includes('진행자보드'),'버튼 네 개 이름 — 진행자보드는 「진행보드」로');
+  ok(['내전출석','출석취소','우선출석','진행보드'].every(t=>h.includes('<b>'+t+'</b>'))&&!h.includes('진행자보드')&&!h.includes('막판선언'),'버튼 네 개 이름 — 진행자보드는 「진행보드」로');
   ok((h.match(/<button /g)||[]).length===4&&(h.match(/event\.stopPropagation\(\)/g)||[]).length===4,'버튼 넷 · 모두 지면으로 새지 않는다');
   ok(/att-b pri/.test(h)&&/att-b warn/.test(h)&&/att-b blue/.test(h)&&/att-b gold/.test(h),'내전출석 탭과 같은 색 짝(초록·빨강·파랑·금)'); }
 // B·C
@@ -55,8 +55,10 @@ const tick=()=>new Promise(r=>setImmediate(r));
   ok(E.log.cancelOpen.length===1,'호출 확정 + 출석취소 → 사유 팝업'); }
 { const E=make({signed:true}); await E.F.homeAttSend('cancel','급한 일');
   ok(E.log.posts[0].action==='cancel'&&E.log.posts[0].reason==='급한 일'&&/취소했어요/.test(E.log.toasts[0]||''),'사유 적고 보내면 cancel + 사유 · 결과 토스트'); }
+{ const E=make({signed:true,state:st('wait',{can_prio:true})}); E.F.homeAttGo('prio'); await tick(); await tick();
+  ok(E.log.posts.map(x=>x.action).join()==='prio'&&/우선출석/.test(E.log.toasts[0]||'')&&E.log.go.length===0,'대기 중 + 우선권 역할 + 우선출석 → prio · 결과 토스트 · 이동 없음'); }
 { const E=make({signed:true,state:st('team')}); E.F.homeAttGo('mak'); await tick(); await tick();
-  ok(E.log.posts.map(x=>x.action).join()==='mak'&&/막판 선언했어요/.test(E.log.toasts[0]||'')&&E.log.go.length===0,'게임 중 + 막판선언 → mak · 결과 토스트 · 이동 없음'); }
+  ok(!E.log.posts.length&&!E.log.gets,'막판 버튼은 홈에서 없어졌다 — mak 은 보내지 않는다'); }
 { const E=make({signed:false}); E.F.homeAttGo('host');
   ok(E.log.go[0]==='attend'&&E.log.login.length===0&&E.ATT.intent==='host','진행보드만 #attend 로 간다(로그인 없이)'); }
 { const E=make({signed:true,st:st('none',{is_host:true})}); E.ATT.intent='host'; E.F.attRunIntent();
@@ -67,14 +69,16 @@ const tick=()=>new Promise(r=>setImmediate(r));
   ok(!E.log.posts.length&&/대기 명단/.test(E.log.toasts[0]||''),'이미 대기 중이면 출석 안 보내고 안내'); }
 { const E=make({signed:true,state:st('none')}); E.F.homeAttGo('cancel'); await tick(); await tick();
   ok(!E.log.cancelOpen.length&&!E.log.posts.length&&/취소할 출석이 없어요/.test(E.log.toasts[0]||''),'미출석이면 취소 팝업 안 띄움'); }
-{ const E=make({signed:true,state:st('wait')}); E.F.homeAttGo('mak'); await tick(); await tick();
-  ok(!E.log.posts.length&&/게임 중일 때/.test(E.log.toasts[0]||''),'게임 중이 아니면 막판 안 보냄'); }
-{ const E=make({signed:true,state:st('team',{mak:true})}); E.F.homeAttGo('mak'); await tick(); await tick();
-  ok(!E.log.posts.length,'이미 막판이면 다시 눌러 해제되지 않게 안내만'); }
-{ const E=make({signed:false}); E.F.homeAttGo('mak');
-  ok(E.log.login[0]==='@home'&&E.log.gets===0&&/"k":"mak"/.test(E.store.sgg_home_att||''),'로그인 전 → 의도 저장 후 로그인, 홈으로 돌아온다'); }
-{ const E=make({signed:true,state:st('team'),stored:JSON.stringify({k:'mak',at:Date.now()-1000})}); E.F.homeAttResume(); await tick(); await tick();
-  ok(E.log.posts.map(x=>x.action).join()==='mak'&&E.store.sgg_home_att===undefined,'로그인하고 홈으로 돌아오면 한 번 이어서 처리');
+{ const E=make({signed:true,state:st('none',{can_prio:true})}); E.F.homeAttGo('prio'); await tick(); await tick();
+  ok(!E.log.posts.length&&/먼저 내전출석/.test(E.log.toasts[0]||''),'미출석이면 우선출석 안 보내고 출석 먼저 안내'); }
+{ const E=make({signed:true,state:st('wait',{can_prio:false})}); E.F.homeAttGo('prio'); await tick(); await tick();
+  ok(!E.log.posts.length&&/우선권 역할/.test(E.log.toasts[0]||''),'우선권 역할 없으면 안내만'); }
+{ const E=make({signed:true,state:st('wait',{can_prio:true,prio:'full'})}); E.F.homeAttGo('prio'); await tick(); await tick();
+  ok(!E.log.posts.length,'이미 우선출석이면 안내만'); }
+{ const E=make({signed:false}); E.F.homeAttGo('prio');
+  ok(E.log.login[0]==='@home'&&E.log.gets===0&&/"k":"prio"/.test(E.store.sgg_home_att||''),'로그인 전 → 의도 저장 후 로그인, 홈으로 돌아온다'); }
+{ const E=make({signed:true,state:st('wait',{can_prio:true}),stored:JSON.stringify({k:'prio',at:Date.now()-1000})}); E.F.homeAttResume(); await tick(); await tick();
+  ok(E.log.posts.map(x=>x.action).join()==='prio'&&E.store.sgg_home_att===undefined,'로그인하고 홈으로 돌아오면 한 번 이어서 처리');
   E.F.homeAttResume(); await tick(); await tick(); ok(E.log.posts.length===1,'다시 그려도 두 번 안 나간다'); }
 { const E=make({signed:false,stored:JSON.stringify({k:'attend',at:Date.now()})}); E.F.homeAttResume();
   ok(E.store.sgg_home_att!==undefined&&E.log.gets===0,'로그인 확인 전 그린 홈이면 의도를 남겨 두고 기다린다'); }
