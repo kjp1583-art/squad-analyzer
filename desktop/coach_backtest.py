@@ -463,12 +463,15 @@ def run_sheet(engine, rows, limit=None):
         open_pos = [r for r in ROLES if r not in {p["pos"] for p in players}]
         old = old_board(players, players, {}, dead)
         new, _ = new_board(engine, players, {}, open_pos or list(ROLES), dead)
+        v2, _ = v2_board(new_board.last_rows, dead)
         row = {"phase": 0}
         eo = evaluate(old, players, true_pick, dead)
         en = evaluate(new, players, true_pick, dead)
+        ev = evaluate(v2, players, true_pick, dead)
         for k, _lab in METRICS:
             row["old_" + k] = eo[k]
             row["new_" + k] = en[k]
+            row["v2_" + k] = ev[k]
         out.append(row)
     return out
 
