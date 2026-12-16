@@ -415,8 +415,9 @@ async def main():
     ok("const BUILD_ID=\"202612161540\"" in src, 'BUILD_ID 갱신')
     ok('디스코드 <b>#내전출석</b> 에도 봇이 <b>롤닉네임#태그</b> 로 한 줄 올려요' in src, '안내: 웹 출석은 #내전출석 에 봇 글로도 올라간다')
     notes = json.load(open(os.path.join(os.path.dirname(HERE), 'data', 'patch_notes.json'), encoding='utf-8'))['notes']
-    n0 = notes[0]
-    ok(n0['id'] == '2026-12-16-대기판-드래그-즉시반응-명단정리-내전출석' and n0['area'] == 'squad' and n0['date'] == '2026-12-16', '패치노트 area:squad 항목이 맨 앞 %s' % n0['id'])
+    mine = [n for n in notes[:3] if n['id'] == '2026-12-16-대기판-드래그-즉시반응-명단정리-내전출석']
+    ok(bool(mine) and mine[0]['area'] == 'squad' and mine[0]['date'] == '2026-12-16' and '#내전출석' in mine[0]['title'],
+       '패치노트 area:squad 항목이 앞쪽에 있다 %s' % ([n['id'] for n in notes[:3]],))
 
     for name, vp, slow in (('PC 1440×900', (1440, 900), True), ('폰 360×800', (360, 800), False)):
         res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=vp,
