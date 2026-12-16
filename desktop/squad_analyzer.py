@@ -20,7 +20,7 @@ import queue          # [v83.96] 초상화 다운로드 큐(백그라운드 1스
 import random
 import hashlib
 import tkinter as tk
-from tkinter import ttk, scrolledtext, messagebox
+from tkinter import ttk, scrolledtext, messagebox, filedialog
 import tkinter.font as tkfont   # 창 크기에 맞춘 UI 폰트 스케일(UF/_UI_FONTS)
 from oauth2client.service_account import ServiceAccountCredentials
 from io import BytesIO
@@ -402,6 +402,42 @@ def save_config(cfg):
     except Exception: pass
 
 APP_CONFIG = load_config()
+
+# 🎨 [2026-12-16 사장님 지시 '설정에서 테마 색을 바꿀 수 있게' + '이미지 파일을 넣어서 쓸 수 있게']
+#   저장된 테마를 '창을 만들기 전에' 적용한다 — 화면 코드는 theme.BG 처럼 그 순간의 값을 읽으므로 처음부터 새 색으로 뜬다.
+#   '내 이미지'인데 그림 파일이 없거나 못 읽으면 기본 테마로 돌아간다(theme.apply_theme 가 처리).
+THEME_IMAGE_FILE = os.path.join(CONFIG_DIR, "theme_bg.png")   # 고른 그림의 사본(원본을 옮기거나 지워도 그대로 뜨게)
+
+def apply_saved_theme(cfg=None):
+    """config 의 theme/theme_image_dim 으로 테마를 적용한다. (적용된 키, 옛 색→새 색 지도)"""
+    cfg = APP_CONFIG if cfg is None else cfg
+    key = str(cfg.get("theme") or "default")
+    img = None
+    if key == theme.THEME_IMAGE:
+        img = THEME_IMAGE_FILE if os.path.isfile(THEME_IMAGE_FILE) else None
+    return theme.apply_theme(key, image_path=img, image_dim=cfg.get("theme_image_dim", theme.IMAGE_DIM_DEFAULT))
+
+def save_theme_image(src_path):
+    """고른 그림을 설정 폴더에 사본으로 저장(긴 변 2560px 이하 PNG). 성공하면 True."""
+    try:
+        from PIL import Image
+        with Image.open(src_path) as im:
+            im = im.convert("RGB")
+            im.thumbnail((2560, 2560))
+            os.makedirs(CONFIG_DIR, exist_ok=True)
+            tmp = THEME_IMAGE_FILE + ".tmp"
+            im.save(tmp, "PNG")
+        os.replace(tmp, THEME_IMAGE_FILE)
+        return True
+    except Exception:
+        return False
+
+try:
+    _THEME_BOOT = apply_saved_theme()
+    if _THEME_BOOT[0] != "default":
+        print(f"[theme] 테마 적용: {_THEME_BOOT[0]}", flush=True)
+except Exception:
+    pass
 
 def migrate_voice_pack(cfg):
     """🎙 [v84.03/v84.05] 보이스 팩 1회 마이그레이션.
@@ -5583,6 +5619,16 @@ _OVC = {"magic": theme.CHROMA_KEY,        # 투명 처리용(둥근 모서리 �
         "card": theme.BG, "surface": theme.BG_INPUT, "line": theme.LINE,
         "text": theme.TEXT, "sub": theme.TEXT_SUB, "dim": theme.TEXT_MUT,
         "ban": theme.LOSE, "pick": theme.ACCENT, "gold": theme.GOLD, "warn": theme.WARN}
+
+
+def _theme_sync_module(_mapping=None):
+    """테마가 바뀌면 모듈 상수(밴픽 오버레이 테두리·카드 팔레트)도 새 색으로."""
+    global DRAFT_OVL_EDGE, DRAFT_OVL_FLASH
+    DRAFT_OVL_EDGE, DRAFT_OVL_FLASH = theme.GOLD, theme.LOSE
+    _OVC.update({"card": theme.BG, "surface": theme.BG_INPUT, "line": theme.LINE,
+                 "text": theme.TEXT, "sub": theme.TEXT_SUB, "dim": theme.TEXT_MUT,
+                 "ban": theme.LOSE, "pick": theme.ACCENT, "gold": theme.GOLD, "warn": theme.WARN})
+theme.on_theme_change(_theme_sync_module)
 
 def _rrect(cv, x1, y1, x2, y2, r, **kw):
     """캔버스 둥근 사각형 — Tk 에 기본 도형이 없어 직접 그린다."""
@@ -16584,6 +16630,9 @@ def create_graphic_ui():
                 _paint_job[0] = root.after(1, _paint_step)
             root.after_idle(_next)
 
+    _THEMED_HOSTS = []     # 🎨 카드·팀 띠 이미지를 깐 칸들 — 테마가 바뀌면 새 색으로 다시 그린다
+    _GAUGE_LBLS = set()    # 🎨 게이지 라벨 — 테마가 바뀌면 다음 갱신 때 새 색으로 다시 그리게
+
     def _card_photo(team, w, h, corner, fill):
         """슬롯 카드 배경 한 장 — 같은 (팀·크기·색)이면 같은 PhotoImage 를 돌려준다(10칸이 공유)."""
         if not CARD_UI: return None
@@ -16611,6 +16660,8 @@ def create_graphic_ui():
             lbl.place(x=0, y=0, relwidth=1, relheight=1)
             parent._card_lbl = lbl
             parent._card_state = None
+            parent._card_colors = [corner, fill]      # 테마가 바뀌면 _theme_relive 가 새 색으로 바꿔 끼운다
+            _THEMED_HOSTS.append(("card", parent))
 
             def _draw():
                 try:
@@ -16619,10 +16670,11 @@ def create_graphic_ui():
                     w, h = parent.winfo_width(), parent.winfo_height()
                     if w < 8 or h < 8: return
                     if (w, h) == parent._card_state: return
-                    ph = _card_photo(team, w, h, corner, fill)
+                    corner_c, fill_c = parent._card_colors
+                    ph = _card_photo(team, w, h, corner_c, fill_c)
                     if ph is None: return
                     parent._card_state = (w, h)
-                    lbl.config(image=ph, bg=corner); lbl.image = ph
+                    lbl.config(image=ph, bg=corner_c); lbl.image = ph
                 except Exception: pass
 
             def _defer(_e=None):
@@ -16633,6 +16685,7 @@ def create_graphic_ui():
                 try: parent._card_job = parent.after(_resize_wait_ms(60), lambda: (_paint_enqueue(parent, _draw)))
                 except Exception: pass
 
+            parent._theme_redraw = _defer
             parent.bind("<Configure>", _defer, add="+")
             _draw()
             return lbl
@@ -16642,14 +16695,15 @@ def create_graphic_ui():
     def _gauge_photo(kind, key_vals, w, h, bg):
         """게이지 PhotoImage — kind='wr'(예상승률) / 'pw'(전투력)."""
         if not CARD_UI: return None
-        key = (kind, int(w), int(h), str(bg), key_vals)
+        key = (kind, int(w), int(h), str(bg), key_vals, theme.TEXT, theme.GAUGE_TRACK_WR, theme.GAUGE_TRACK_PW)
         ph = _GAUGE_PH.get(key)
         if ph is not None: return ph
         try:
             if kind == "wr":
-                img = CARD.winrate_gauge(w, h, key_vals, bg=bg)
+                img = CARD.winrate_gauge(w, h, key_vals, bg=bg, text=theme.TEXT, track=theme.GAUGE_TRACK_WR)
             else:
-                img = CARD.power_gauge(w, h, key_vals, vmax=CARD_POWER_MAX, bg=bg, label="전투력")
+                img = CARD.power_gauge(w, h, key_vals, vmax=CARD_POWER_MAX, bg=bg, label="전투력",
+                                       text=theme.TEXT, track=theme.GAUGE_TRACK_PW)
             ph = ImageTk.PhotoImage(img)
         except Exception:
             return None
@@ -16667,6 +16721,7 @@ def create_graphic_ui():
                     lbl.config(image=""); lbl._ph = None
                 lbl._ph_key = None      # 다시 보일 때 같은 값이라도 새로 그리게
                 return
+            _GAUGE_LBLS.add(lbl); lbl._gauge_args = (_set_winrate_gauge, team, pct)
             v = int(round(float(pct)))
             if getattr(lbl, "_ph_key", None) == v: return
             ph = _gauge_photo("wr", v, 152, 22, bg)
@@ -16685,6 +16740,7 @@ def create_graphic_ui():
                     lbl.config(image=""); lbl._ph = None
                 lbl._ph_key = None
                 return
+            _GAUGE_LBLS.add(lbl); lbl._gauge_args = (_set_power_gauge, team, total)
             v = round(float(total), 1)
             if getattr(lbl, "_ph_key", None) == v: return
             ph = _gauge_photo("pw", v, 132, 22, bg)
@@ -16718,6 +16774,8 @@ def create_graphic_ui():
             lbl = tk.Label(parent, bd=0, highlightthickness=0, bg=bg)
             lbl.place(x=0, y=0, relwidth=1, relheight=1)
             parent._band_state = None
+            parent._band_bg = [bg]                    # 테마가 바뀌면 새 팀 워시 색으로
+            _THEMED_HOSTS.append(("band", parent))
 
             def _draw():
                 try:
@@ -16725,14 +16783,15 @@ def create_graphic_ui():
                     if _resize_busy(): return _defer()
                     w, h = parent.winfo_width(), parent.winfo_height()
                     if w < 8 or h < 4 or parent._band_state == (w, h): return
-                    key = (str(team), w, h, bg)
+                    bg_c = parent._band_bg[0]
+                    key = (str(team), w, h, bg_c)
                     ph = _BAND_PH.get(key)
                     if ph is None:
-                        ph = ImageTk.PhotoImage(CARD.team_band(w, h, team=team, bg=bg))
+                        ph = ImageTk.PhotoImage(CARD.team_band(w, h, team=team, bg=bg_c))
                         if len(_BAND_PH) > 8: _BAND_PH.clear()
                         _BAND_PH[key] = ph
                     parent._band_state = (w, h)
-                    lbl.config(image=ph, bg=bg); lbl.image = ph
+                    lbl.config(image=ph, bg=bg_c); lbl.image = ph
                 except Exception: pass
 
             def _defer(_e=None):
@@ -16743,6 +16802,7 @@ def create_graphic_ui():
                 try: parent._band_job = parent.after(_resize_wait_ms(60), lambda: (_paint_enqueue(parent, _draw)))
                 except Exception: pass
 
+            parent._theme_redraw = _defer
             parent.bind("<Configure>", _defer, add="+")
             _draw()
             return lbl
@@ -18229,6 +18289,127 @@ def create_graphic_ui():
         root.after(400, _poll_show_request)
     root.after(200, _poll_show_request)
 
+    # 🎨 [2026-12-16 사장님 지시 '설정에서 테마 색 바꾸기' + '이미지 파일 배경'] 테마 즉시 적용 + 내 이미지 배경
+    #   - 일반 위젯 색은 theme.apply_live → recolor_tree 가 옛 색→새 색으로 바꾼다.
+    #   - 그림으로 그린 것(슬롯 카드·팀 띠·게이지·톱니)은 여기서 캐시를 비우고 새 색으로 다시 그린다.
+    #   - '내 이미지': Tk 는 반투명이 없어서, 창 배경(바깥 여백)·팀 칸 사이·우측 패널 틈에 그림을 깔고,
+    #     패널 색은 그림에서 뽑은 팔레트(theme.palette_from_image)로 맞춘다. 덮는 어둡기는 설정의 '어둡게 덮기' %.
+    _BD = {"img": None, "key": None, "lbls": {}, "job": None}
+    _BD_HOSTS = (root, body, right_panel)
+
+    def _image_gutters(on):
+        """내 이미지 테마일 때만 바깥 여백·칸 사이를 넓혀 그림이 액자처럼 보이게(끄면 원래 간격)."""
+        if _BD.get("gut") == on: return
+        _BD["gut"] = on
+        try:
+            header.pack_configure(padx=(34 if on else 0), pady=((14, 6) if on else (5, 5)))
+            body.pack_configure(padx=(34 if on else 20), pady=((4, 14) if on else 5))
+            blue_card.grid_configure(padx=(10 if on else 6), pady=(8 if on else 5))
+            red_card.grid_configure(padx=(10 if on else 6), pady=(8 if on else 5))
+            right_panel.grid_configure(padx=((10, 0) if on else (6, 0)), pady=(8 if on else 5))
+        except Exception: pass
+
+    def _backdrop_paint():
+        _BD["job"] = None
+        on = theme.CURRENT[0] == theme.THEME_IMAGE and bool(theme.IMAGE.get("path"))
+        _image_gutters(on)
+        if not on:
+            for _l in _BD["lbls"].values():
+                try: _l.place_forget()
+                except Exception: pass
+            _BD["img"] = _BD["key"] = None
+            return
+        if _resize_busy():
+            _backdrop_schedule(); return
+        try:
+            root.update_idletasks()
+            rw, rh = root.winfo_width(), root.winfo_height()
+            try: _mt = os.path.getmtime(theme.IMAGE["path"])
+            except Exception: _mt = 0
+            key = (theme.IMAGE["path"], _mt, theme.IMAGE["dim"], rw, rh, theme.BG)
+            if _BD["key"] != key:
+                img = theme.backdrop_image(theme.IMAGE["path"], (rw, rh), theme.IMAGE["dim"])
+                if img is None: return
+                _BD["img"], _BD["key"] = img, key
+            img = _BD["img"]
+            rx, ry = root.winfo_rootx(), root.winfo_rooty()
+            for host in _BD_HOSTS:
+                try:
+                    if host is not root and not host.winfo_ismapped(): continue
+                    x = 0 if host is root else host.winfo_rootx() - rx
+                    y = 0 if host is root else host.winfo_rooty() - ry
+                    w, h = host.winfo_width(), host.winfo_height()
+                    if w < 4 or h < 4: continue
+                    ph = ImageTk.PhotoImage(img.crop((x, y, x + w, y + h)))
+                    lbl = _BD["lbls"].get(host)
+                    if lbl is None:
+                        lbl = tk.Label(host, bd=0, highlightthickness=0, bg=theme.BG)
+                        _BD["lbls"][host] = lbl
+                    lbl.config(image=ph); lbl.image = ph
+                    lbl.place(x=0, y=0, relwidth=1, relheight=1)
+                    lbl.lower()
+                except Exception: pass
+        except Exception: pass
+
+    def _backdrop_schedule(_e=None, delay=120):
+        if _e is not None and getattr(_e, "widget", None) not in _BD_HOSTS: return
+        if theme.CURRENT[0] != theme.THEME_IMAGE and not _BD["lbls"]: return
+        try:
+            if _BD["job"] is not None: root.after_cancel(_BD["job"])
+        except Exception: pass
+        try: _BD["job"] = root.after(_resize_wait_ms(delay), _backdrop_paint)
+        except Exception: pass
+
+    for _h in _BD_HOSTS:
+        try: _h.bind("<Configure>", _backdrop_schedule, add="+")
+        except Exception: pass
+
+    def _theme_relive(mapping):
+        """테마가 바뀐 직후(theme.apply_live 가 부른다) — 그림으로 그린 것들을 새 색으로."""
+        for _d in (_CARD_PH, _GAUGE_PH, _BADGE_PH, _BAND_PH):
+            _d.clear()
+        try: CARD.clear_cache()
+        except Exception: pass
+        m = mapping or {}
+        for kind, host in list(_THEMED_HOSTS):
+            try:
+                if not host.winfo_exists(): continue
+                if kind == "card":
+                    host._card_colors = [m.get(str(c).lower(), c) for c in host._card_colors]
+                    host._card_state = None
+                else:
+                    host._band_bg = [m.get(str(host._band_bg[0]).lower(), host._band_bg[0])]
+                    host._band_state = None
+                host._theme_redraw()
+            except Exception: pass
+        for lbl in list(_GAUGE_LBLS):
+            try:
+                if not lbl.winfo_exists(): _GAUGE_LBLS.discard(lbl); continue
+                fn, team, val = lbl._gauge_args
+                if getattr(lbl, "_ph_key", None) is None: continue
+                lbl._ph_key = None
+                fn(lbl, team, val, True)
+            except Exception: pass
+        try:
+            _gear_cache.clear()
+            if _gear_live[0]: _gear_paint()
+            else: gear_lbl.configure(fg=theme.TEXT_SUB)
+        except Exception: pass
+        for nb in list(_NAV_BTNS):
+            try:
+                if getattr(nb, "accent", None):
+                    nb.accent = m.get(str(nb.accent).lower(), nb.accent)
+                nb._paint()
+            except Exception: pass
+        try: theme.apply_dark_titlebar(root, bg_hex=theme.BG)
+        except Exception: pass
+        _backdrop_schedule(delay=10)
+
+    theme.on_theme_change(_theme_relive)
+    if theme.CURRENT[0] == theme.THEME_IMAGE:
+        _image_gutters(True)
+        root.after(300, _backdrop_paint)
+
     # 🩺 화면 스레드 심장박동(멈춤 감시용) + 시작 완료 기록
     def _ui_beat():
         _UI_BEAT[0] = time.time()
@@ -18949,6 +19130,12 @@ class ClanSettingsWindow(tk.Toplevel):
         ttk.Combobox(_r, textvariable=self.var_preset, state="readonly", width=14,
                      values=[lb for _k, lb in WIN_PRESET_CHOICES], font=UF(10)).pack(side="right")
 
+        # ── 테마 ───────────────────────────────────────────────
+        # 🎨 [2026-12-16 사장님 지시 '메인색이 칙칙한 어두운색 — 설정에서 테마 색을 바꿀 수 있게'
+        #     + '이미지 파일을 넣어서 쓸 수 있는 옵션도'] 색 견본을 눌러 고르고 '설정 및 저장'을 누르면 바로 바뀐다.
+        g = self._section(body_frame, "테마")
+        self._build_theme_card(g)
+
         # ── 화면 표시 ───────────────────────────────────────────
         g = self._section(body_frame, "화면 표시")
         # 🧩 [2026-08-12 사장님 지시] 우측 시너지 3칸 접기 — 끄면 두 팀 칸이 그만큼 넓어진다
@@ -18999,6 +19186,132 @@ class ClanSettingsWindow(tk.Toplevel):
                     APP_CONFIG["spell_voice_pack"], APP_CONFIG["voice_pack"] = _old
             _voice_vol_row(_b, "🔊 스펠", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=9)
 
+    def _build_theme_card(self, grid):
+        """테마 카드 — 색 견본 7칸(기본·오션 블루·퍼플 나이트·에메랄드·선셋 코랄·라이트·내 이미지)
+           + '내 이미지'를 고르면 [이미지 고르기…]·파일 이름·'어둡게 덮기' 슬라이더."""
+        _cur = str(APP_CONFIG.get("theme") or "default")
+        if _cur != theme.THEME_IMAGE and _cur not in theme.THEMES: _cur = "default"
+        self.var_theme = tk.StringVar(value=_cur)
+        try: _dim0 = int(APP_CONFIG.get("theme_image_dim", theme.IMAGE_DIM_DEFAULT))
+        except Exception: _dim0 = theme.IMAGE_DIM_DEFAULT
+        self.var_theme_dim = tk.IntVar(value=max(0, min(90, _dim0)))
+        self._theme_img_src = None      # 이번에 새로 고른 그림(저장 때 설정 폴더로 복사)
+        self._theme_chips = {}
+        _c, _r, _b = self._card(grid, "테마 색상", "저장하면 바로 바뀌고 다음 실행에도 유지됩니다.", span=2)
+        row = tk.Frame(_b, bg=theme.BG_CARD); row.pack(fill="x", pady=(theme.SP_2, 0))
+        keys = list(theme.THEMES) + [theme.THEME_IMAGE]
+        for k in keys:
+            self._theme_chips[k] = self._theme_chip(row, k)
+            self._theme_chips[k].pack(side="left", padx=(0, theme.SP_2))
+        # 내 이미지 줄
+        self._theme_img_row = tk.Frame(_b, bg=theme.BG_CARD)
+        theme.make_button(self._theme_img_row, "🖼 이미지 고르기…", "neutral", font=UF(10),
+                          command=self._pick_theme_image).pack(side="left")
+        _has = os.path.isfile(THEME_IMAGE_FILE)
+        _nm = (APP_CONFIG.get("theme_image_name") or "저장된 이미지") if _has else "아직 고른 이미지가 없습니다"
+        self._theme_img_lbl = tk.Label(self._theme_img_row, text=_nm,
+                                       bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(10), anchor="w")
+        self._theme_img_lbl.pack(side="left", padx=(theme.SP_2, theme.SP_4))
+        tk.Label(self._theme_img_row, text="어둡게 덮기", bg=theme.BG_CARD, fg=theme.TEXT, font=UF(10)).pack(side="left")
+        _pct = tk.Label(self._theme_img_row, text=f"{self.var_theme_dim.get()}%", bg=theme.BG_CARD, fg=theme.TEXT_SUB,
+                        font=UF(10), width=4, anchor="e")
+        tk.Scale(self._theme_img_row, from_=0, to=90, resolution=5, orient="horizontal", variable=self.var_theme_dim,
+                 showvalue=False, command=lambda _v, _l=_pct, _s=self: _l.config(text=f"{_s.var_theme_dim.get()}%"),
+                 bg=theme.BG_CARD, fg=theme.TEXT, troughcolor=theme.BG_RAISED, activebackground=theme.ACCENT,
+                 highlightthickness=0, bd=0, sliderlength=18, length=150).pack(side="left", padx=(theme.SP_2, 2))
+        _pct.pack(side="left")
+        tk.Label(self._theme_img_row, text="높을수록 그림이 차분해져요", bg=theme.BG_CARD, fg=theme.TEXT_MUT,
+                 font=UF(9)).pack(side="left", padx=(theme.SP_2, 0))
+        self._theme_select(_cur)
+
+    def _theme_chip(self, parent, key):
+        """테마 견본 한 칸 — 그 테마 색으로 그린 작은 미리보기 + 이름. 누르면 고른다."""
+        W, H = 104, 58
+        f = tk.Frame(parent, bg=theme.BG_CARD, highlightthickness=2, highlightbackground=theme.LINE, cursor="hand2")
+        cv = tk.Canvas(f, width=W, height=H, highlightthickness=0, bd=0, bg=theme.BG_CARD, cursor="hand2")
+        cv.pack()
+        if key == theme.THEME_IMAGE:
+            pal = None
+            try:
+                if os.path.isfile(THEME_IMAGE_FILE):
+                    pal = theme.palette_from_image(THEME_IMAGE_FILE)
+                    img = theme.backdrop_image(THEME_IMAGE_FILE, (W, H), 0)
+                    if img is not None:
+                        cv._ph = ImageTk.PhotoImage(img); cv.create_image(0, 0, image=cv._ph, anchor="nw")
+            except Exception: pass
+            if not getattr(cv, "_ph", None):
+                cv.create_rectangle(0, 0, W, H, fill=theme.BG_RAISED, outline="")
+                cv.create_text(W // 2, H // 2, text="🖼", fill=theme.TEXT_SUB, font=UF(18))
+            label = theme.THEME_IMAGE_LABEL
+        else:
+            pal = theme.theme_palette(key)
+            cv.create_rectangle(0, 0, W, H, fill=pal["BG"], outline="")
+            cv.create_rectangle(0, 0, W, 11, fill=pal["BG_BAR"], outline="")
+            cv.create_oval(5, 3, 10, 8, fill=pal["ACCENT"], outline="")
+            cv.create_rectangle(7, 16, 50, H - 7, fill=pal["TEAM_BLUE_BG"], outline=pal["LINE"])
+            cv.create_rectangle(54, 16, W - 7, H - 7, fill=pal["TEAM_RED_BG"], outline=pal["LINE"])
+            cv.create_text(28, 30, text="가나", fill=pal["TEXT"], font=UF(9, "bold"))
+            cv.create_text(W - 28, 30, text="Aa", fill=pal["TEXT"], font=UF(9, "bold"))
+            cv.create_rectangle(12, 40, 44, 45, fill=pal["ACCENT"], outline="")
+            cv.create_rectangle(60, 40, W - 13, 45, fill=pal["GOLD"], outline="")
+            label = theme.THEMES[key]["label"]
+        lb = tk.Label(f, text=label, bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(9), cursor="hand2")
+        lb.pack(fill="x", pady=(2, 1))
+        f._cv, f._lb = cv, lb
+        for w in (f, cv, lb):
+            w.bind("<Button-1>", lambda _e, _k=key: self._theme_select(_k))
+        return f
+
+    def _theme_select(self, key):
+        if key == theme.THEME_IMAGE and not (self._theme_img_src or os.path.isfile(THEME_IMAGE_FILE)):
+            self.var_theme.set(key)
+            self._theme_paint_chips()
+            self._pick_theme_image()
+            return
+        self.var_theme.set(key)
+        self._theme_paint_chips()
+
+    def _theme_paint_chips(self):
+        key = self.var_theme.get()
+        for k, f in self._theme_chips.items():
+            on = (k == key)
+            try:
+                f.configure(highlightbackground=(theme.ACCENT if on else theme.LINE),
+                            highlightcolor=(theme.ACCENT if on else theme.LINE))
+                f._lb.configure(fg=(theme.TEXT if on else theme.TEXT_SUB), font=UF(9, "bold") if on else UF(9))
+            except Exception: pass
+        try:
+            if key == theme.THEME_IMAGE: self._theme_img_row.pack(fill="x", pady=(theme.SP_2, 0))
+            else: self._theme_img_row.pack_forget()
+        except Exception: pass
+
+    def _pick_theme_image(self):
+        """배경 그림 고르기 — 고른 즉시 열어 보고, 못 읽는 파일이면 알려 준다(저장은 '설정 및 저장' 때)."""
+        try:
+            path = filedialog.askopenfilename(parent=self, title="배경으로 쓸 이미지 고르기",
+                                              filetypes=[("이미지", "*.png *.jpg *.jpeg *.webp *.bmp *.gif"), ("모든 파일", "*.*")])
+        except Exception:
+            path = ""
+        if not path: return
+        try:
+            from PIL import Image
+            with Image.open(path) as im: im.verify()
+        except Exception:
+            messagebox.showwarning("이미지", "이 파일은 이미지로 열 수 없습니다. 다른 파일을 골라 주세요.", parent=self)
+            return
+        self._theme_img_src = path
+        try: self._theme_img_lbl.configure(text=os.path.basename(path), fg=theme.TEXT)
+        except Exception: pass
+        try:   # 견본도 새 그림으로
+            f = self._theme_chips[theme.THEME_IMAGE]
+            img = theme.backdrop_image(path, (104, 58), 0)
+            if img is not None:
+                f._cv.delete("all"); f._cv._ph = ImageTk.PhotoImage(img)
+                f._cv.create_image(0, 0, image=f._cv._ph, anchor="nw")
+        except Exception: pass
+        self.var_theme.set(theme.THEME_IMAGE)
+        self._theme_paint_chips()
+
     def _fit_to_content(self):
         """내용 높이에 맞춰 창 크기를 정하고 화면 가운데에 둔다. 화면보다 길면 스크롤, 아니면 스크롤바를 숨긴다."""
         try:
@@ -19018,6 +19331,22 @@ class ClanSettingsWindow(tk.Toplevel):
 
 
     def apply_settings(self):
+        # 🎨 테마 — '내 이미지'인데 그림이 없으면 창을 닫지 않고 알려 준다(아무것도 저장하지 않음)
+        _tkey = self.var_theme.get() if hasattr(self, "var_theme") else str(APP_CONFIG.get("theme") or "default")
+        if _tkey == theme.THEME_IMAGE:
+            if self._theme_img_src:
+                if not save_theme_image(self._theme_img_src):
+                    messagebox.showwarning("테마", "고른 이미지를 저장하지 못했습니다. 다른 파일을 골라 주세요.", parent=self)
+                    return
+                APP_CONFIG["theme_image_name"] = os.path.basename(self._theme_img_src)
+            elif not os.path.isfile(THEME_IMAGE_FILE):
+                messagebox.showwarning("테마", "배경으로 쓸 이미지를 먼저 골라 주세요.", parent=self)
+                return
+        _theme_before = (str(APP_CONFIG.get("theme") or "default"), APP_CONFIG.get("theme_image_dim"))
+        APP_CONFIG["theme"] = _tkey
+        try: APP_CONFIG["theme_image_dim"] = max(0, min(90, int(self.var_theme_dim.get())))
+        except Exception: pass
+        _theme_changed = (_theme_before != (_tkey, APP_CONFIG.get("theme_image_dim"))) or bool(getattr(self, "_theme_img_src", None))
         val_start = self.var_startup.get()
         val_auto = self.var_lol_auto.get()
         val_tray = self.var_tray.get()
@@ -19080,7 +19409,15 @@ class ClanSettingsWindow(tk.Toplevel):
                 _push_versions_async(force=True)   # 🎙 [v84.09] 보이스팩이 바뀌면 VERSIONS D열에 바로 반영
         except Exception: pass
         _ok, _detail = toggle_windows_startup(val_start)
+        _root_for_theme = self.master
         self.destroy()
+        if _theme_changed:
+            try:   # 🎨 저장 즉시 화면 전체(메인 창·떠 있는 팝업·카드 그림)에 새 테마 적용
+                _applied, _map = apply_saved_theme()
+                theme.apply_live(_root_for_theme, _map)
+                print(f"[theme] 테마 변경: {_applied}", flush=True)
+            except Exception as _te:
+                print(f"[theme] 적용 실패: {_te}", flush=True)
         if not _ok:
             messagebox.showwarning("자동 실행 등록 실패",
                                    "부팅 시 자동 실행을 " + ("등록" if val_start else "해제") + "하지 못했습니다.\n\n"
