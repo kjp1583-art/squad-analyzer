@@ -1,12 +1,12 @@
 {
  "v": 1,
- "now": 1797412464.536,
+ "now": 1797427619.019,
  "app": {
   "version": "84.34",
   "title": "스쿼드해체분석기",
   "user": "맛동산장인 유미#Teana",
-  "status": "📡 LCU 시스템 탐색 중...",
-  "phase": "OFFLINE",
+  "status": "🟢 대기실 정찰 중 (CLASSIC_NORMAL)",
+  "phase": "LOBBY",
   "bans": "🚫 10밴 현황: 대기 중",
   "queue": "",
   "mode": "web"
@@ -14,235 +14,635 @@
  "teams": {
   "blue": {
    "label": "BLUE TEAM",
-   "ban": "자유 밴",
-   "winRate": 50,
+   "ban": "마스터이 · 트린다미어 · 티모",
+   "winRate": 52,
    "slots": [
     {
-     "empty": true,
+     "empty": false,
      "side": "blue",
      "pos": "TOP",
      "posKey": "TOP",
      "posLabel": "탑",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "레멍이#0801",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 7.4,
      "champ": null,
-     "records": "",
+     "records": "666전 327승 339패 (49.1%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": -1,
+     "games": 666,
+     "wr": 49.1,
+     "most": [
+      {
+       "name": "레넥톤",
+       "eng": "Renekton",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Renekton.png",
+       "count": 191
+      },
+      {
+       "name": "암베사",
+       "eng": "Ambessa",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ambessa.png",
+       "count": 106
+      },
+      {
+       "name": "모데카이저",
+       "eng": "Mordekaiser",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Mordekaiser.png",
+       "count": 60
+      }
+     ],
+     "op": [
+      {
+       "name": "나서스",
+       "eng": "Nasus",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Nasus.png",
+       "count": 15,
+       "wr": 80.0
+      },
+      {
+       "name": "마오카이",
+       "eng": "Maokai",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Maokai.png",
+       "count": 4,
+       "wr": 75.0
+      },
+      {
+       "name": "오른",
+       "eng": "Ornn",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ornn.png",
+       "count": 27,
+       "wr": 66.7
+      }
+     ],
+     "posTag": "탑"
     },
     {
-     "empty": true,
+     "empty": false,
      "side": "blue",
      "pos": "JUNGLE",
      "posKey": "JUNGLE",
      "posLabel": "정글",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "프 싱#1210",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 6.7,
      "champ": null,
-     "records": "",
+     "records": "539전 224승 315패 (41.6%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": -5,
+     "games": 539,
+     "wr": 41.6,
+     "most": [
+      {
+       "name": "녹턴",
+       "eng": "Nocturne",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Nocturne.png",
+       "count": 72
+      },
+      {
+       "name": "쉬바나",
+       "eng": "Shyvana",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Shyvana.png",
+       "count": 65
+      },
+      {
+       "name": "바이",
+       "eng": "Vi",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Vi.png",
+       "count": 46
+      }
+     ],
+     "op": [
+      {
+       "name": "뽀삐",
+       "eng": "Poppy",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Poppy.png",
+       "count": 15,
+       "wr": 100.0
+      },
+      {
+       "name": "볼리베어",
+       "eng": "Volibear",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Volibear.png",
+       "count": 9,
+       "wr": 88.9
+      },
+      {
+       "name": "잭스",
+       "eng": "Jax",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Jax.png",
+       "count": 6,
+       "wr": 83.3
+      }
+     ],
+     "posTag": "정글"
     },
     {
-     "empty": true,
+     "empty": false,
      "side": "blue",
      "pos": "MIDDLE",
      "posKey": "MID",
      "posLabel": "미드",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "우 거#우 거",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 7.8,
      "champ": null,
-     "records": "",
+     "records": "839전 450승 389패 (53.6%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": 1,
+     "games": 839,
+     "wr": 53.6,
+     "most": [
+      {
+       "name": "제드",
+       "eng": "Zed",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Zed.png",
+       "count": 87
+      },
+      {
+       "name": "이렐리아",
+       "eng": "Irelia",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Irelia.png",
+       "count": 50
+      },
+      {
+       "name": "요네",
+       "eng": "Yone",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Yone.png",
+       "count": 48
+      }
+     ],
+     "op": [
+      {
+       "name": "아트록스",
+       "eng": "Aatrox",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Aatrox.png",
+       "count": 11,
+       "wr": 145.5
+      },
+      {
+       "name": "르블랑",
+       "eng": "Leblanc",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Leblanc.png",
+       "count": 3,
+       "wr": 133.3
+      },
+      {
+       "name": "아지르",
+       "eng": "Azir",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Azir.png",
+       "count": 4,
+       "wr": 100.0
+      }
+     ],
+     "posTag": "미드"
     },
     {
-     "empty": true,
+     "empty": false,
      "side": "blue",
      "pos": "BOTTOM",
      "posKey": "ADC",
      "posLabel": "원딜",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "집중겜#집중겜",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 7.7,
      "champ": null,
-     "records": "",
+     "records": "514전 268승 246패 (52.1%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": -3,
+     "games": 514,
+     "wr": 52.1,
+     "most": [
+      {
+       "name": "유나라",
+       "eng": "",
+       "icon": "",
+       "count": 74
+      },
+      {
+       "name": "바루스",
+       "eng": "Varus",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Varus.png",
+       "count": 73
+      },
+      {
+       "name": "코그모",
+       "eng": "KogMaw",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/KogMaw.png",
+       "count": 63
+      }
+     ],
+     "op": [
+      {
+       "name": "직스",
+       "eng": "Ziggs",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ziggs.png",
+       "count": 24,
+       "wr": 75.0
+      },
+      {
+       "name": "애쉬",
+       "eng": "Ashe",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ashe.png",
+       "count": 46,
+       "wr": 71.7
+      },
+      {
+       "name": "시비르",
+       "eng": "Sivir",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Sivir.png",
+       "count": 10,
+       "wr": 60.0
+      }
+     ],
+     "posTag": "원딜"
     },
     {
-     "empty": true,
+     "empty": false,
      "side": "blue",
      "pos": "UTILITY",
      "posKey": "SUPPORT",
      "posLabel": "서폿",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "We are Together#빌리버",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 7.8,
      "champ": null,
-     "records": "",
+     "records": "867전 458승 409패 (52.8%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": 1,
+     "games": 867,
+     "wr": 52.8,
+     "most": [
+      {
+       "name": "노틸러스",
+       "eng": "Nautilus",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Nautilus.png",
+       "count": 125
+      },
+      {
+       "name": "렐",
+       "eng": "Rell",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Rell.png",
+       "count": 97
+      },
+      {
+       "name": "라칸",
+       "eng": "Rakan",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Rakan.png",
+       "count": 93
+      }
+     ],
+     "op": [
+      {
+       "name": "쉔",
+       "eng": "Shen",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Shen.png",
+       "count": 52,
+       "wr": 92.3
+      },
+      {
+       "name": "아무무",
+       "eng": "Amumu",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Amumu.png",
+       "count": 8,
+       "wr": 87.5
+      },
+      {
+       "name": "마오카이",
+       "eng": "Maokai",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Maokai.png",
+       "count": 7,
+       "wr": 85.7
+      }
+     ],
+     "posTag": "서폿"
     }
    ]
   },
   "red": {
    "label": "RED TEAM",
-   "ban": "자유 밴",
-   "winRate": 50,
+   "ban": "나서스 · 쉔 · 오른",
+   "winRate": 48,
    "slots": [
     {
-     "empty": true,
+     "empty": false,
      "side": "red",
      "pos": "TOP",
      "posKey": "TOP",
      "posLabel": "탑",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "탑박이#TBY",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 6.9,
      "champ": null,
-     "records": "",
+     "records": "336전 145승 191패 (43.2%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": -6,
+     "games": 336,
+     "wr": 43.1,
+     "most": [
+      {
+       "name": "트린다미어",
+       "eng": "Tryndamere",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Tryndamere.png",
+       "count": 127
+      },
+      {
+       "name": "가렌",
+       "eng": "Garen",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Garen.png",
+       "count": 38
+      },
+      {
+       "name": "마스터 이",
+       "eng": "MasterYi",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/MasterYi.png",
+       "count": 35
+      }
+     ],
+     "op": [
+      {
+       "name": "마스터이",
+       "eng": "",
+       "icon": "",
+       "count": 3,
+       "wr": 66.7
+      },
+      {
+       "name": "트린다미어",
+       "eng": "Tryndamere",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Tryndamere.png",
+       "count": 127,
+       "wr": 54.3
+      },
+      {
+       "name": "티모",
+       "eng": "Teemo",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Teemo.png",
+       "count": 8,
+       "wr": 50.0
+      }
+     ],
+     "posTag": "탑"
     },
     {
-     "empty": true,
+     "empty": false,
      "side": "red",
      "pos": "JUNGLE",
      "posKey": "JUNGLE",
      "posLabel": "정글",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "뀨잉언진#뀨잉뀨잉",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 7.8,
      "champ": null,
-     "records": "",
+     "records": "422전 223승 199패 (52.8%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": 1,
+     "games": 422,
+     "wr": 52.8,
+     "most": [
+      {
+       "name": "리 신",
+       "eng": "LeeSin",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/LeeSin.png",
+       "count": 49
+      },
+      {
+       "name": "비에고",
+       "eng": "Viego",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Viego.png",
+       "count": 29
+      },
+      {
+       "name": "바이",
+       "eng": "Vi",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Vi.png",
+       "count": 24
+      }
+     ],
+     "op": [
+      {
+       "name": "아트록스",
+       "eng": "Aatrox",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Aatrox.png",
+       "count": 13,
+       "wr": 107.7
+      },
+      {
+       "name": "암베사",
+       "eng": "Ambessa",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ambessa.png",
+       "count": 19,
+       "wr": 105.3
+      },
+      {
+       "name": "제이스",
+       "eng": "Jayce",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Jayce.png",
+       "count": 5,
+       "wr": 100.0
+      }
+     ],
+     "posTag": "정글"
     },
     {
-     "empty": true,
+     "empty": false,
      "side": "red",
      "pos": "MIDDLE",
      "posKey": "MID",
      "posLabel": "미드",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "일단즐겨#아님말고",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 7.7,
      "champ": null,
-     "records": "",
+     "records": "745전 389승 356패 (52.2%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": 2,
+     "games": 745,
+     "wr": 52.2,
+     "most": [
+      {
+       "name": "진",
+       "eng": "Jhin",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Jhin.png",
+       "count": 72
+      },
+      {
+       "name": "흐웨이",
+       "eng": "Hwei",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Hwei.png",
+       "count": 30
+      },
+      {
+       "name": "탈리야",
+       "eng": "Taliyah",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Taliyah.png",
+       "count": 30
+      }
+     ],
+     "op": [
+      {
+       "name": "이즈리얼",
+       "eng": "Ezreal",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ezreal.png",
+       "count": 8,
+       "wr": 187.5
+      },
+      {
+       "name": "케이틀린",
+       "eng": "Caitlyn",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Caitlyn.png",
+       "count": 4,
+       "wr": 150.0
+      },
+      {
+       "name": "탈리야",
+       "eng": "Taliyah",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Taliyah.png",
+       "count": 30,
+       "wr": 140.0
+      }
+     ],
+     "posTag": "미드"
     },
     {
-     "empty": true,
+     "empty": false,
      "side": "red",
      "pos": "BOTTOM",
      "posKey": "ADC",
      "posLabel": "원딜",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "Gyuse0k#KR1",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 7.8,
      "champ": null,
-     "records": "",
+     "records": "632전 339승 293패 (53.6%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": -1,
+     "games": 632,
+     "wr": 53.6,
+     "most": [
+      {
+       "name": "카이사",
+       "eng": "Kaisa",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Kaisa.png",
+       "count": 41
+      },
+      {
+       "name": "유나라",
+       "eng": "",
+       "icon": "",
+       "count": 34
+      },
+      {
+       "name": "시비르",
+       "eng": "Sivir",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Sivir.png",
+       "count": 28
+      }
+     ],
+     "op": [
+      {
+       "name": "흐웨이",
+       "eng": "Hwei",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Hwei.png",
+       "count": 4,
+       "wr": 100.0
+      },
+      {
+       "name": "세나",
+       "eng": "Senna",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Senna.png",
+       "count": 5,
+       "wr": 80.0
+      },
+      {
+       "name": "미스 포츈",
+       "eng": "MissFortune",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/MissFortune.png",
+       "count": 15,
+       "wr": 73.3
+      }
+     ],
+     "posTag": "원딜"
     },
     {
-     "empty": true,
+     "empty": false,
      "side": "red",
      "pos": "UTILITY",
      "posKey": "SUPPORT",
      "posLabel": "서폿",
-     "name": "대기 중...",
-     "sub": "소환사를 정찰하고 있습니다.",
+     "name": "맛동산장인  유미#Teana",
      "tier": "UNRANKED",
-     "tierLabel": "",
+     "tierLabel": "언랭",
      "lp": 0,
-     "power": null,
+     "power": 7.3,
      "champ": null,
-     "records": "",
+     "records": "549전 263승 286패 (47.9%)",
      "sideWr": "",
-     "streak": 0,
-     "games": 0,
-     "wr": null,
-     "most": [],
-     "op": [],
-     "posTag": ""
+     "streak": 1,
+     "games": 549,
+     "wr": 47.9,
+     "most": [
+      {
+       "name": "블리츠크랭크",
+       "eng": "Blitzcrank",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Blitzcrank.png",
+       "count": 64
+      },
+      {
+       "name": "파이크",
+       "eng": "Pyke",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Pyke.png",
+       "count": 55
+      },
+      {
+       "name": "레오나",
+       "eng": "Leona",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Leona.png",
+       "count": 54
+      }
+     ],
+     "op": [
+      {
+       "name": "아무무",
+       "eng": "Amumu",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Amumu.png",
+       "count": 3,
+       "wr": 100.0
+      },
+      {
+       "name": "밀리오",
+       "eng": "Milio",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Milio.png",
+       "count": 15,
+       "wr": 73.3
+      },
+      {
+       "name": "세라핀",
+       "eng": "Seraphine",
+       "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Seraphine.png",
+       "count": 11,
+       "wr": 72.7
+      }
+     ],
+     "posTag": "서폿"
     }
    ]
   }
@@ -251,32 +651,32 @@
   "good": {
    "title": "고승률 시너지",
    "icon": "flame",
-   "tone": "calm",
-   "pill": "안정적",
+   "tone": "good",
+   "pill": "주의",
    "lines": [
-    "특이사항 없음 (안정적)"
+    "Gyuse0k#KR1·We are Together#빌리버 동료 승률 70.4% (내전 54판)"
    ],
-   "quiet": true
+   "quiet": false
   },
   "bad": {
    "title": "역시너지 경보",
    "icon": "warn",
-   "tone": "calm",
-   "pill": "평온",
+   "tone": "warn",
+   "pill": "주의",
    "lines": [
-    "특이사항 없음 (평온)"
+    "탑박이#TBY·레멍이#0801 동료 승률 21.4% (내전 14판)"
    ],
-   "quiet": true
+   "quiet": false
   },
   "nemesis": {
    "title": "적팀 인간상성",
    "icon": "swords",
-   "tone": "calm",
-   "pill": "평온",
+   "tone": "danger",
+   "pill": "주의",
    "lines": [
-    "상성 매칭 없음 (평온)"
+    "집중겜#집중겜 → 탑박이#TBY 맞대결 5승 1패 (상성 주의)"
    ],
-   "quiet": true
+   "quiet": false
   }
  },
  "radar": {
@@ -295,24 +695,24 @@
    "UTILITY"
   ],
   "blue": [
-   null,
-   null,
-   null,
-   null,
-   null
+   7.4,
+   6.7,
+   7.8,
+   7.7,
+   7.8
   ],
   "red": [
-   null,
-   null,
-   null,
-   null,
-   null
+   6.9,
+   7.8,
+   7.7,
+   7.8,
+   7.3
   ],
   "max": 12.0,
-  "has": false
+  "has": true
  },
  "briefing": {
-  "text": "",
+  "text": "🔎 밴픽 1페이즈 — 상대 일단즐겨#아님말고 님이 최근 745판 중 93판 진. 진 밴을 권해요.",
   "ts": 0.0,
   "idle": "소환사를 정찰하고 있습니다."
  },
@@ -330,8 +730,11 @@
   "sideArt": false,
   "posView": true,
   "voicePack": "default",
- "voiceVolume": 100,
+  "voiceVolume": 100,
+  "briefPreset": "normal",
   "showSynergy": true,
+  "hideSynergy": false,
+  "hideRadar": false,
   "frameless": false
  },
  "theme": {

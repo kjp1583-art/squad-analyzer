@@ -1336,6 +1336,72 @@ class SpellOwnerTest(unittest.TestCase):
             self.assertIn(nick.split("#")[0].replace(" ", "").lower(), lower, nick)
 
 
+class DemoPreviewTest(unittest.TestCase):
+    """🧪 [2026-12-16 아리님 요청 8] 테스트 빌드 미리보기 — 가짜 이름 대신 실제 클랜원 최다 내전 10명."""
+
+    def _snap(self, name):
+        with open(os.path.join(WEB, name), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_demo_state_has_real_clan_roster(self):
+        for name in ("demo_state.json", "demo_state_full.json"):
+            snap = self._snap(name)
+            blue, red = snap["teams"]["blue"]["slots"], snap["teams"]["red"]["slots"]
+            self.assertEqual(len(blue), 5, name)
+            self.assertEqual(len(red), 5, name)
+            for slot in blue + red:
+                self.assertFalse(slot["empty"], (name, slot.get("name")))
+                self.assertIn("#", slot["name"], "롤 닉네임(게임이름#태그)만 — 실명 없음")
+                self.assertRegex(slot["records"], r"^\d+전 \d+승 \d+패", name)
+                self.assertTrue(slot["most"], (name, slot["name"]))
+            self.assertEqual([s["pos"] for s in blue], ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"])
+            self.assertEqual([s["pos"] for s in red], ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"])
+            # 예전 가짜 이름이 남아 있으면 안 된다
+            text = json.dumps(snap, ensure_ascii=False)
+            for fake in ("정글은 내꺼", "탑신병자", "미드의 신", "원딜은 힘들어", "서폿 유미"):
+                self.assertNotIn(fake, text, fake)
+
+    def test_demo_has_synergy_radar_and_icons(self):
+        snap = self._snap("demo_state_full.json")
+        self.assertTrue(snap["synergy"]["good"]["lines"])
+        self.assertFalse(snap["synergy"]["good"]["quiet"])
+        self.assertTrue(any(v is not None for v in snap["radar"]["blue"] + snap["radar"]["red"]))
+        icons = [c.get("icon") for s in snap["teams"]["blue"]["slots"] for c in s["most"]]
+        self.assertTrue(any(i and "ddragon" in i for i in icons), "챔프 초상화 주소")
+
+    def _fn(self, name):
+        src = read(SRC_PATH)
+        tree = ast.parse(src)
+        node = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(src, node)
+
+    def test_preview_gate_is_test_build_only(self):
+        class UG:
+            def __init__(self, marker):
+                self._m = marker
+
+            def marker_path(self):
+                return self._m
+
+        ns = {}
+        exec(self._fn("_web_demo_should_show"), ns)
+        fn = ns["_web_demo_should_show"]
+        empty = {"teams": {"blue": {"slots": [{"empty": True}] * 5},
+                          "red": {"slots": [{"empty": True}] * 5}}}
+        ns["update_guard"] = UG(None)
+        self.assertFalse(fn(empty), "정식 빌드(표식 없음)는 미리보기 안 함")
+        ns["update_guard"] = UG("/x/testbuild.txt")
+        self.assertTrue(fn(empty), "테스트 빌드 + 클라이언트 없음 → 미리보기")
+        filled = {"teams": {"blue": {"slots": [{"empty": False}]}, "red": {"slots": []}}}
+        self.assertFalse(fn(filled), "실제 판이 잡혀 있으면 진짜 상태를 보여 준다")
+
+    def test_snapshot_wires_preview(self):
+        src = read(SRC_PATH)
+        self.assertIn("_web_demo_should_show(snap)", src)
+        self.assertIn("_web_demo_overlay(snap)", src)
+        self.assertIn("demo_state_full.json", src)
+
+
 def load_tests(loader, standard_tests, pattern):
     """CI(analyzer-test-build.yml)는 이 파일 하나만 돌린다 — 자동 업데이트 가드 시험도 함께 싣는다."""
     standard_tests.addTests(loader.loadTestsFromModule(GUARD_TESTS))

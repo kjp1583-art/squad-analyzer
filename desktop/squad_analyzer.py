@@ -16705,6 +16705,64 @@ def _web_locked_champs():
     return out
 
 
+# 🧪 [2026-12-16 아리님 요청 8] 테스트 빌드 미리보기 — 롤 클라이언트가 없을 때 보여 줄 스냅샷 캐시
+_DEMO_PREVIEW = {"loaded": False, "data": None}
+
+
+def _web_demo_data():
+    """테스트 빌드 미리보기 데이터(web_ui/demo_state_full.json) — 한 번만 읽는다.
+       실제 클랜원 최다 내전 10명으로 만든 스냅샷이다(가짜 이름 없음). 읽지 못하면 None."""
+    try:
+        if _DEMO_PREVIEW.get("loaded"):
+            return _DEMO_PREVIEW.get("data")
+        _DEMO_PREVIEW["loaded"] = True
+        _base = os.path.dirname(os.path.abspath(__file__))
+        _p = os.path.join(_base, "web_ui", "demo_state_full.json")
+        if not os.path.exists(_p) and hasattr(sys, "_MEIPASS"):
+            _p = os.path.join(getattr(sys, "_MEIPASS"), "web_ui", "demo_state_full.json")
+        with open(_p, encoding="utf-8") as f:
+            _DEMO_PREVIEW["data"] = json.load(f)
+    except Exception as _e:
+        print(f"[web] 미리보기 데이터를 못 읽음: {type(_e).__name__}", flush=True)
+        _DEMO_PREVIEW["data"] = None
+    return _DEMO_PREVIEW.get("data")
+
+
+def _web_demo_should_show(snap):
+    """테스트 빌드(자동 업데이트 차단 표식 있음) + 롤 클라이언트가 잡혀 있지 않을 때만 True.
+       실제 판이 잡히면(빈 칸이 아니면) 진짜 상태를 그대로 보여 준다."""
+    try:
+        _ug = globals().get("update_guard")
+        if _ug is None or not _ug.marker_path():
+            return False
+    except Exception:
+        return False
+    try:
+        for _side in ("blue", "red"):
+            for _s in (((snap or {}).get("teams") or {}).get(_side) or {}).get("slots") or []:
+                if not _s.get("empty"):
+                    return False
+    except Exception:
+        return False
+    return True
+
+
+def _web_demo_overlay(snap):
+    """미리보기 스냅샷으로 팀·시너지·레이더·브리핑만 교체한다(설정·테마는 지금 것을 그대로)."""
+    demo = _web_demo_data()
+    if not demo:
+        return snap
+    out = dict(snap or {})
+    for _k in ("teams", "synergy", "radar", "briefing", "achievements"):
+        if demo.get(_k) is not None:
+            out[_k] = demo[_k]
+    _app = dict(out.get("app") or {})
+    _app["preview"] = True
+    _app["bans"] = "🧪 테스트 빌드 미리보기 — 실제 클랜원 최다 내전 10명"
+    out["app"] = _app
+    return out
+
+
 def _web_snapshot():
     """코어 상태 → 웹 스냅샷. 락은 복사하는 순간에만 짧게 잡는다(게임 중 렉 방지)."""
     if ui_state is None:
@@ -16718,10 +16776,18 @@ def _web_snapshot():
         _pal = {k: getattr(theme, k) for k in theme.COLORS if isinstance(getattr(theme, k), str)}
     except Exception:
         _pal = {}
-    return ui_state.build_snapshot(
+    snap = ui_state.build_snapshot(
         _gui, cfg=APP_CONFIG, version=CURRENT_VERSION, palette=_pal,
         kor_to_eng=CHAMP_KOR_TO_ENG, ddragon=DDRAGON_VERSION, power_fn=_web_power_one,
         user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs())
+    # 🧪 [2026-12-16 아리님 요청 8] 테스트 빌드에서 롤 클라이언트가 없을 때는 '미리보기' —
+    #   실제 클랜원 최다 내전 10명으로 만든 화면(demo_state_full.json)을 보여 준다(가짜 이름 없음).
+    try:
+        if _web_demo_should_show(snap):
+            snap = _web_demo_overlay(snap)
+    except Exception:
+        pass
+    return snap
 
 
 def _web_apply_settings(patch, save=True):
