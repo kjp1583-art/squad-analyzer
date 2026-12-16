@@ -23,7 +23,7 @@ def ok(c, m):
 # ── 봇이 실제로 주는 모양 그대로의 대기판 한 장 (2026-12-16 /attend/state 계약)
 def board(me=None, **kw):
     d = {
-        "ok": True, "sid": "s-test-1", "start": 1797365000, "at": 1797366749,
+        "ok": True, "ver": 5, "sid": "s-test-1", "start": 1797365000, "at": 1797366749,
         "teams": [
             {"name": "블루", "members": [
                 {"name": "배불배불", "uid": "901", "mak": False}, {"name": "태 웅", "uid": "902", "mak": True},
@@ -115,13 +115,14 @@ async def scene_guest(pg, slow):
     out['req_manual'] = len(await pg.evaluate("()=>window.__attReq")) - n0
     if slow:
         n1 = await pg.evaluate("()=>window.__attReq.length")
-        await pg.wait_for_timeout(15500)   # 15초 자동 새로고침
+        await pg.wait_for_timeout(2500)   # 2초 자동 ver 체크
         out['req_auto'] = (await pg.evaluate("()=>window.__attReq.length")) - n1
+        out['auto_url'] = await pg.evaluate("()=>{const r=window.__attReq;return r.length?r[r.length-1].url:''}")
         out['when2'] = await pg.evaluate("()=>document.getElementById('attWhen').textContent.trim()")
         # 다른 탭으로 가면 폴링이 멈춘다(안 보는 화면을 계속 읽지 않게)
         await pg.evaluate("()=>go('home')"); await pg.wait_for_timeout(500)
         n2 = await pg.evaluate("()=>window.__attReq.length")
-        await pg.wait_for_timeout(16000)
+        await pg.wait_for_timeout(4500)
         out['req_after_leave'] = (await pg.evaluate("()=>window.__attReq.length")) - n2
         await pg.evaluate("()=>go('attend')")
         await pg.wait_for_timeout(700)
@@ -224,8 +225,8 @@ async def scene_host(pg):
     await pg.evaluate("""()=>{const r=document.querySelectorAll('#attCallList .att-row')[0];
       const b=[...r.querySelectorAll('button')].find(x=>x.textContent.trim()==='제외'); b.click();}""")
     await pg.wait_for_timeout(700)
-    # @멘션 · 막판만큼 호출 · 정리 · 명단정리
-    for label in ('🔔 @멘션', '⚡ 막판만큼 호출', '호출자 정리', '대기자 정리', '📋 명단정리'):
+    # @멘션 · 막판만큼 호출 · 일괄제거 · 명단정리
+    for label in ('🔔 @멘션', '⚡ 막판만큼 호출', '호출자 일괄제거', '대기자 일괄제거', '📋 명단정리'):
         await pg.evaluate("""(lb)=>{const b=[...document.querySelectorAll('#attCallAct button,#attWaitAct button')].find(x=>x.textContent.trim()===lb); if(b) b.click();}""", label)
         await pg.wait_for_timeout(450)
     out['req'] = await pg.evaluate("()=>window.__attReq.filter(r=>r.body&&r.body.action).map(r=>({a:r.body.action,t:r.body.target||null,v:r.body.value||null}))")
@@ -394,6 +395,137 @@ async def scene_makself(pg):
     return out
 
 
+async def scene_realtime(pg):
+    """📡 [2026-12-16] 새로고침 없이 실시간 동기화 — 2초마다 ver 만 확인, 바뀔 때만 전체를 받아 자동 반영."""
+    out = {}
+    await pg.evaluate(STUB, board(None))
+    # 보낸 ver 가 현재 ver 와 같으면 unchanged(서버 계약과 같은 모양), 다르면 전체 상태
+    await pg.evaluate("""()=>{
+      window.__sync={ver:5, board:null};
+      window.__sync.board=window.__attResp;
+      window.__attSetup((body,url)=>{
+        const m=/[?&]ver=(\\d+)/.exec(url||"");
+        if(m && String(window.__sync.ver)===m[1]) return {ok:true,unchanged:true,ver:window.__sync.ver};
+        return Object.assign({},window.__sync.board,{ver:window.__sync.ver});
+      });
+    }""")
+    await pg.evaluate("()=>go('attend')")
+    await pg.wait_for_function("()=>[...document.querySelectorAll('#attKpi .att-kv')].every(e=>e.textContent.trim()!=='–')", timeout=8000)
+    await pg.wait_for_timeout(300)
+    out['waiters0'] = await pg.evaluate("()=>[...document.querySelectorAll('#attWaitList .att-row .att-nm')].map(e=>e.textContent.trim())")
+    n0 = await pg.evaluate("()=>window.__attReq.length")
+    await pg.wait_for_timeout(2400)
+    out['auto_reqs'] = await pg.evaluate("()=>window.__attReq.slice(%d).map(r=>r.url)" % n0)
+    out['kpi_still'] = await pg.evaluate(KPI_JS)
+    # 봇 상태가 바뀜(ver 6 + 새 대기자) → 2초 안에 새로고침 없이 반영
+    nb = board(None); nb['ver'] = 6
+    nb['waiters'] = nb['waiters'] + [{"name": "새친구", "uid": "999", "prio": ""}]
+    nb['counts'] = dict(nb['counts'], waiters=6)
+    await pg.evaluate("(b)=>{ window.__sync.ver=6; window.__sync.board=b; }", nb)
+    await pg.wait_for_function("()=>[...document.querySelectorAll('#attWaitList .att-row .att-nm')].some(e=>e.textContent.trim()==='새친구')", timeout=4500)
+    out['loaded_new'] = await pg.evaluate("()=>[...document.querySelectorAll('#attWaitList .att-row .att-nm')].map(e=>e.textContent.trim())")
+    out['kpi_new'] = await pg.evaluate(KPI_JS)
+    # 탭 복귀(visibilitychange) → 2초를 기다리지 않고 즉시 체크
+    b2 = dict(nb); b2['ver'] = 7
+    b2['waiters'] = nb['waiters'] + [{"name": "복귀친구", "uid": "998", "prio": ""}]
+    b2['counts'] = dict(nb['counts'], waiters=7)
+    await pg.evaluate("(b)=>{ window.__sync.ver=7; window.__sync.board=b; }", b2)
+    n1 = await pg.evaluate("()=>window.__attReq.length")
+    await pg.evaluate("()=>document.dispatchEvent(new Event('visibilitychange'))")
+    await pg.wait_for_function("()=>[...document.querySelectorAll('#attWaitList .att-row .att-nm')].some(e=>e.textContent.trim()==='복귀친구')", timeout=1200)
+    out['vis_reqs'] = (await pg.evaluate("()=>window.__attReq.length")) - n1
+    out['vis_loaded'] = await pg.evaluate("()=>[...document.querySelectorAll('#attWaitList .att-row .att-nm')].map(e=>e.textContent.trim())")
+    # ↻ 수동 새로고침은 ver 없이 전체를 받는다
+    n2 = await pg.evaluate("()=>window.__attReq.length")
+    await pg.click('#attRf'); await pg.wait_for_timeout(350)
+    out['manual_urls'] = await pg.evaluate("()=>window.__attReq.slice(%d).map(r=>r.url)" % n2)
+    return out
+
+
+async def scene_opt(pg):
+    """⚡ [2026-12-16] 모든 버튼을 누르는 순간 화면 먼저(낙관적) — 실패하면 롤백 + 빨간 토스트."""
+    out = {}
+    await pg.evaluate("()=>localStorage.setItem('sgg_dc',JSON.stringify({id:'111',name:'맛동산장인 유미',token:'TOK_TEST_123456789012345678',exp:Date.now()+7200000}))")
+    await pg.evaluate(STUB, board(ME))
+    await pg.evaluate("()=>{dcLoad(); go('attend');}")
+    await pg.wait_for_function("()=>[...document.querySelectorAll('#attKpi .att-kv')].every(e=>e.textContent.trim()!=='–')", timeout=8000)
+    await pg.evaluate("""()=>{
+      window.__opt={delay:700, resp:null, fail:false, reqs:[], ver:5};
+      const prev=window.fetch;
+      window.fetch=(u,o)=>{
+        const url=String((u&&u.url)||u);
+        if(url.indexOf('/attend/action')>=0){
+          let body=null; try{ body=JSON.parse(o.body); }catch(e){}
+          window.__opt.reqs.push(body);
+          const resp = window.__opt.fail ? {ok:false,code:'error'} : (window.__opt.resp || window.__attResp);
+          return new Promise(res=>setTimeout(()=>res(new Response(JSON.stringify(resp),{status:200,headers:{'content-type':'application/json'}})), window.__opt.delay));
+        }
+        if(url.indexOf('/attend/state')>=0){
+          window.__attReq.push({url:url, body:null});
+          const mm=/[?&]ver=(\\d+)/.exec(url);
+          const body=(mm && String(mm[1])===String(window.__opt.ver))
+            ? {ok:true,unchanged:true,ver:window.__opt.ver}
+            : Object.assign({},window.__opt.cur||window.__attResp,{ver:window.__opt.ver});
+          return Promise.resolve(new Response(JSON.stringify(body),{status:200,headers:{'content-type':'application/json'}}));
+        }
+        return prev(u,o);
+      };
+    }""")
+    # 1) 출석 취소 — 누르는 순간(서버 응답 700ms 전) 미출석으로 바뀐다
+    cancel_resp = board(dict(ME, where="none"), counts={"playing": 10, "mak": 2, "callers": 2, "waiters": 4},
+                        waiters=[w for w in board(ME)['waiters'] if w['uid'] != '111'], msg="❌ 출석을 취소했어요.", ver=6)
+    await pg.evaluate("(b)=>{ window.__opt.resp=b; window.__opt.cur=b; }", cancel_resp)
+    await pg.evaluate("""()=>{const b=[...document.querySelectorAll('#attBtns button')].find(x=>x.textContent.indexOf('출석 취소')>=0); b.click();}""")
+    await pg.wait_for_timeout(100)
+    await pg.evaluate("""()=>{const ta=document.getElementById('attCancelReason'); ta.value='급한 일'; ta.dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('attCancelYes').click();}""")
+    out['immCancel'] = await pg.evaluate("""()=>({state:document.getElementById('attState').textContent.trim(),
+       waiters:[...document.querySelectorAll('#attWaitList .att-row .att-nm')].map(e=>e.textContent.trim()), busy:ATT.busy})""")
+    n0 = await pg.evaluate("()=>window.__attReq.length")
+    await pg.evaluate("()=>{ attTick(); }")
+    await pg.wait_for_timeout(150)
+    out['poll_during'] = (await pg.evaluate("()=>window.__attReq.length")) - n0
+    await pg.wait_for_timeout(900)
+    out['afterCancel'] = await pg.evaluate("()=>({state:document.getElementById('attState').textContent.trim(), toast:(document.getElementById('attToast')||{}).textContent||'', busy:ATT.busy})")
+    # 2) 출석 실패 → 낙관적으로 올라갔던 화면이 원래(미출석)로 롤백 + 빨간 토스트
+    await pg.evaluate("()=>{ window.__opt.fail=true; const b=[...document.querySelectorAll('#attBtns button')].find(x=>x.textContent.indexOf('내전 출석')>=0); b.click(); }")
+    out['immAttend'] = await pg.evaluate("()=>({state:document.getElementById('attState').textContent.trim(), busy:ATT.busy})")
+    await pg.wait_for_timeout(950)
+    out['afterFail'] = await pg.evaluate("""()=>({state:document.getElementById('attState').textContent.trim(), toast:(document.getElementById('attToast')||{}).textContent||'',
+       busy:ATT.busy, waiters:[...document.querySelectorAll('#attWaitList .att-row .att-nm')].map(e=>e.textContent.trim()), toastErr:!!(document.getElementById('attToast')||{}).className.match(/err/)})""")
+    # 3) 출석 성공 → 낙관적 화면 그대로 + 응답의 서버 상태·msg 토스트
+    await pg.evaluate("(b)=>{ window.__opt.fail=false; window.__opt.resp=b; window.__opt.cur=b; }", board(ME, msg="✅ 출석 완료 — 대기 명단에 올라갔어요.", ver=7))
+    await pg.evaluate("()=>{ const b=[...document.querySelectorAll('#attBtns button')].find(x=>x.textContent.indexOf('내전 출석')>=0); b.click(); }")
+    out['immAttend2'] = await pg.evaluate("()=>document.getElementById('attState').textContent.trim()")
+    await pg.wait_for_timeout(950)
+    out['afterOk'] = await pg.evaluate("()=>({state:document.getElementById('attState').textContent.trim(), toast:(document.getElementById('attToast')||{}).textContent||''})")
+    # 4) attApplyAct 순수 함수 — 나머지 버튼 액션도 서버 규칙 그대로 자리에서 바뀐다
+    base_host = board(HOST); base_me = board(ME)
+    out['pure'] = await pg.evaluate("""(b)=>{
+      const H=JSON.parse(JSON.stringify(b.h)), M=JSON.parse(JSON.stringify(b.m)), R={};
+      let s=attApplyAct(H,'promote','931',null,null,null);
+      R.promote={callers:s.callers.map(x=>x.name), lastNote:(s.callers[s.callers.length-1]||{}).note, waiters:s.waiters.length};
+      s=attApplyAct(H,'drop_caller','921',null,null,null); R.drop_caller={callers:s.callers.map(x=>x.name)};
+      s=attApplyAct(H,'drop_wait','931',null,null,null); R.drop_wait={waiters:s.waiters.map(x=>x.name)};
+      s=attApplyAct(H,'clean_callers',null,null,null,null); R.clean_callers={callers:s.callers.length, c:s.counts.callers};
+      s=attApplyAct(H,'clean_waiters',null,null,null,null); R.clean_waiters={waiters:s.waiters.length, c:s.counts.waiters};
+      s=attApplyAct(H,'mak','903',null,null,null);
+      R.mak={m903:s.teams[0].members[2].mak, c:s.counts.mak};
+      s=attApplyAct(H,'auto_promote',null,null,null,null);
+      R.auto={callers:s.callers.length};
+      const H2=JSON.parse(JSON.stringify(H));
+      H2.teams[1].members[0].mak=true; H2.teams[1].members[1].mak=true;
+      s=attApplyAct(H2,'auto_promote',null,null,null,null);
+      R.auto2={callers:s.callers.length, third:(s.callers[2]||{}).name, note:(s.callers[2]||{}).note};
+      s=attApplyAct(M,'cancel',null,null,null,null);
+      R.cancel={where:s.me.where, waiters:s.waiters.map(x=>x.name)};
+      s=attApplyAct(M,'prio',null,'full',null,null);
+      R.prio={first:s.waiters[0].name, pr:s.waiters[0].prio, me:s.me.prio};
+      s=attApplyAct(M,'attend',null,null,null,null); R.attend={where:s.me.where, n:s.waiters.length};
+      return R;
+    }""", {'h': base_host, 'm': base_me})
+    return out
+
+
 async def main():
     tmp = tempfile.mkdtemp(prefix='attend_'); xlsx = os.path.join(tmp, 's.xlsx'); WI.build_xlsx(xlsx)
     src = open(SRC, encoding='utf-8').read()
@@ -401,7 +533,11 @@ async def main():
     ok('{k:"war",label:"내전",tabs:[["home","홈"],["attend","⚔️ 내전출석"]' in src, 'A 내전 구역 홈 바로 뒤에 「⚔️ 내전출석」 탭')
     ok("if(route==='attend'){" in src and 'renderAttend()' in src, 'A go(\'attend\') 라우트가 있다')
     ok('sqVisit(route)' in src[:src.index("if(route==='attend')")], 'A 방문 로그(sqVisit)는 go() 맨 앞에서 그대로 잡힌다')
-    ok('ATT_EVERY=15000' in src, 'H 자동 새로고침 15초')
+    ok('ATT_EVERY=2000' in src, 'H 2초 간격 초경량 자동 체크')
+    ok('visibilitychange' in src and 'attTick()' in src, 'H 브라우저 탭 복귀 시 즉시 체크')
+    ok('attApplyAct' in src and 'attApplyAct(before,action' in src, 'I 모든 버튼 낙관적 업데이트')
+    ok('호출자 일괄제거' in src and '대기자 일괄제거' in src and '호출자 정리' not in src and '대기자 정리' not in src,
+       'G 버튼 명칭 = 호출자/대기자 일괄제거')
     ok('https://hth3thmujs.apps.bot-hosting.cloud/attend' in src, 'API 주소가 봇 /attend')
     ok('data-att="mention_callers"' in src and 'data-att="auto_promote"' in src and 'data-att="drop_caller"' in src and 'data-att="drop_wait"' in src and 'data-att="promote"' in src and 'data-att="clean_callers"' in src and 'data-att="clean_waiters"' in src,
        'F 진행자 7가지 조작이 화면에 다 있다')
@@ -412,11 +548,11 @@ async def main():
        'F PC HTML5 DnD + 터치 포인터 드래그 · 드래그 중 폴링 보류')
     ok('attCancelOpen' in src and 'id="attCancelReason"' in src and 'body.reason=String(reason)' in src,
        'D 출석 취소는 사유를 적는 팝업(모달)을 거친다')
-    ok("const BUILD_ID=\"202612161540\"" in src, 'BUILD_ID 갱신')
+    ok("const BUILD_ID=\"202612161640\"" in src, 'BUILD_ID 갱신')
     ok('디스코드 <b>#내전출석</b> 에도 봇이 <b>롤닉네임#태그</b> 로 한 줄 올려요' in src, '안내: 웹 출석은 #내전출석 에 봇 글로도 올라간다')
     notes = json.load(open(os.path.join(os.path.dirname(HERE), 'data', 'patch_notes.json'), encoding='utf-8'))['notes']
-    mine = [n for n in notes[:3] if n['id'] == '2026-12-16-대기판-드래그-즉시반응-명단정리-내전출석']
-    ok(bool(mine) and mine[0]['area'] == 'squad' and mine[0]['date'] == '2026-12-16' and '#내전출석' in mine[0]['title'],
+    mine = [n for n in notes[:3] if n['id'] == '2026-12-16-내전출석-버튼-속도-일괄제거-실시간']
+    ok(bool(mine) and mine[0]['area'] == 'squad' and mine[0]['date'] == '2026-12-16' and '일괄제거' in mine[0]['title'],
        '패치노트 area:squad 항목이 앞쪽에 있다 %s' % ([n['id'] for n in notes[:3]],))
 
     for name, vp, slow in (('PC 1440×900', (1440, 900), True), ('폰 360×800', (360, 800), False)):
@@ -443,7 +579,8 @@ async def main():
         ok('attend' in o['visit'], 'I 방문 로그(/visit)에 attend %s' % o['visit'])
         ok(o['req_manual'] == 1, 'H ↻ 새로고침 = 다시 읽기 %d' % o['req_manual'])
         if slow:
-            ok(o['req_auto'] >= 1, 'H 15초 뒤 저절로 다시 읽는다 %d회' % o['req_auto'])
+            ok(o['req_auto'] >= 1, 'H 2초 뒤 저절로 다시 체크한다 %d회' % o['req_auto'])
+            ok('ver=' in (o.get('auto_url') or ''), 'H 자동 체크는 초경량 ver 쿼리를 보낸다 %s' % (o.get('auto_url') or '')[-50:])
             ok(o['when2'].endswith('갱신'), 'H 갱신 시각 표시 %s' % o['when2'])
             ok(o['req_after_leave'] == 0, 'H 다른 탭으로 가면 폴링이 멈춘다 %d회' % o['req_after_leave'])
         ok(o['ov']['sw'] <= o['ov']['cw'], 'I 가로 넘침 0 %s' % o['ov'])
@@ -487,7 +624,7 @@ async def main():
     o, log = res['after'], res['meta']['log']
     print('== 진행자')
     ok('진행자' in o['meName'], 'F 진행자 배지 %s' % o['meName'])
-    ok(o['acts'] == ['🔔 @멘션', '📋 명단정리', '호출자 정리', '⚡ 막판만큼 호출', '대기자 정리'], 'F 진행자 조작 5개(명단정리 포함) %s' % o['acts'])
+    ok(o['acts'] == ['🔔 @멘션', '📋 명단정리', '호출자 일괄제거', '⚡ 막판만큼 호출', '대기자 일괄제거'], 'F 진행자 조작 5개(명단정리·일괄제거 포함) %s' % o['acts'])
     ok(o['drag'] == {'handles': 7, 'draggable': 7}, 'F 진행자 화면의 모든 행(호출 2·대기 5)에 ⋮⋮ 핸들과 draggable %s' % (o['drag'],))
     ok(o['waitRowBtns'] == 2 and o['callRowBtns'] == 1, 'F 대기자 행=호출·제외 / 호출자 행=제외 %d %d' % (o['waitRowBtns'], o['callRowBtns']))
     acts = [(r['a'], r['t']) for r in o['req']]
@@ -543,6 +680,52 @@ async def main():
     ok(any(c.startswith('🔚 태 웅') for c in o['mine']), 'G 내 칩에 막판 표시 %s' % o['mine'])
     ok(o['selfReq'] and 'target' not in o['selfReq'][0], 'G 본인 막판 = target 없이 %s' % o['selfReq'])
     ok(o['otherReq'] == 1 and '진행자만' in o['otherToast'], 'G 남의 칩은 진행자 아니면 요청 안 보냄 %d / %s' % (o['otherReq'], o['otherToast']))
+
+    res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=(1200, 900), after=scene_realtime)
+    o, log = res['after'], res['meta']['log']
+    print('== 실시간 동기화(2초 ver 체크)')
+    ok(len(o['auto_reqs']) >= 1 and all('ver=5' in u for u in o['auto_reqs']),
+       '2초마다 ver=5 만 확인한다(unchanged 응답) %s' % [u.split('?')[-1] for u in o['auto_reqs'][:2]])
+    ok(o['kpi_still'] == ['10명', '2명', '2명', '5명'], 'unchanged 응답에서는 화면을 그대로 둔다 %s' % o['kpi_still'])
+    ok('새친구' in o['loaded_new'] and o['kpi_new'][3] == '6명',
+       '봇 ver 가 바뀌면 새로고침 없이 최신 명단을 받아 반영 %s / %s' % (o['loaded_new'][-1:], o['kpi_new']))
+    ok(o['vis_reqs'] >= 1 and '복귀친구' in o['vis_loaded'],
+       '탭 복귀(visibilitychange) → 2초 안 기다리고 즉시 체크 %d / %s' % (o['vis_reqs'], o['vis_loaded'][-1:]))
+    ok(o['manual_urls'] and any('ver=' not in u for u in o['manual_urls']),
+       '↻ 수동 새로고침은 ver 없이 전체를 다시 읽는다 %s' % [u.split('?')[-1] for u in o['manual_urls']])
+    ok(not log['pageerror'], 'pageerror 0 %s' % log['pageerror'])
+
+    res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=(1200, 900), after=scene_opt)
+    o, log = res['after'], res['meta']['log']
+    print('== 모든 버튼 낙관적 업데이트(누르자마자 반영·실패 시 롤백)')
+    ok('미출석' in o['immCancel']['state'] and '맛동산장인 유미' not in o['immCancel']['waiters'] and bool(o['immCancel']['busy']),
+       '출석 취소: 응답 700ms 전에 이미 미출석·대기에서 빠짐 %s %s %s' % (o['immCancel']['state'], o['immCancel']['waiters'], o['immCancel']['busy']))
+    ok(o['poll_during'] == 0, '전송 중에는 2초 폴링이 화면을 덮지 않는다 %s' % o['poll_during'])
+    ok('미출석' in o['afterCancel']['state'] and not o['afterCancel']['busy'],
+       '응답이 오면 서버 상태로 자리잡고 잠금이 풀린다 %s' % o['afterCancel'])
+    ok('대기' in o['immAttend']['state'] and bool(o['immAttend']['busy']),
+       '내전 출석: 누르자마자 대기 명단에 올라간다 %s' % o['immAttend'])
+    ok('미출석' in o['afterFail']['state'] and '맛동산장인 유미' not in o['afterFail']['waiters']
+       and o['afterFail']['toastErr'] is True and not o['afterFail']['busy'],
+       '실패하면 롤백 + 빨간 에러 토스트 %s' % o['afterFail'])
+    ok('대기' in o['immAttend2'], '다시 출석 누르자마자 대기로 바뀐다 %s' % o['immAttend2'])
+    ok('출석' in o['afterOk']['toast'], '성공하면 서버 msg 토스트 %s' % o['afterOk'])
+    p = o['pure']
+    ok(p['promote'] == {'callers': ['하 오', '동 동', '지 한'], 'lastNote': '수동 호출', 'waiters': 4},
+       '호출(promote): 대기에서 빠지고 호출 확정 맨 뒤로 %s' % (p['promote'],))
+    ok(p['drop_caller'] == {'callers': ['동 동']}, '호출 제외(drop_caller) 즉시 반영 %s' % (p['drop_caller'],))
+    ok('지 한' not in p['drop_wait']['waiters'] and len(p['drop_wait']['waiters']) == 4,
+       '대기 제외(drop_wait) 즉시 반영 %s' % (p['drop_wait'],))
+    ok(p['clean_callers'] == {'callers': 0, 'c': 0} and p['clean_waiters'] == {'waiters': 0, 'c': 0},
+       '호출자·대기자 일괄제거 즉시 반영 %s %s' % (p['clean_callers'], p['clean_waiters']))
+    ok(p['mak'] == {'m903': True, 'c': 3}, '막판 체크 즉시 반영 %s' % (p['mak'],))
+    ok(p['auto2'] == {'callers': 4, 'third': '지 한', 'note': '막판 자동 충원'},
+       '막판만큼 호출(auto_promote) 즉시 반영 %s' % (p['auto2'],))
+    ok(p['cancel'] == {'where': 'none', 'waiters': ['지 한', '신 림', '준 재', '정희수']},
+       '취소 즉시 내 상태·대기 명단 반영 %s' % (p['cancel'],))
+    ok(p['prio'] == {'first': '맛동산장인 유미', 'pr': 'full', 'me': 'full'},
+       '우선권 즉시 맨 앞으로 %s' % (p['prio'],))
+    ok(not log['pageerror'], 'pageerror 0 %s' % log['pageerror'])
 
     print()
     print(('전부 통과' if not fails else '실패 %d건' % len(fails)))
