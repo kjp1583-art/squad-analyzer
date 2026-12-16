@@ -2584,7 +2584,9 @@ def _acct_link_record(did, puuid, name):
 #   "가렌 17:00 리신 18:00" 형태로 클립보드에 갱신한다. Ctrl+F7=재복사, Shift 추가=우주적통찰(272초).
 #   채팅 입력은 사람이 직접(Ctrl+V) — 게임에 키 입력을 주입하지 않으므로 자동화 아님.
 #   사장님 계정(MY_RIOT_NAME)이 아닐 땐 스레드가 아무것도 하지 않는다.
-_SPELL_OWNERS = {"맛동산장인유미"}
+# 🎙 스펠체크(Ctrl+F2~F6 · Ctrl+F7 · 오버레이 · 보이스 알림)를 쓰는 계정 — 닉네임 정규화(공백 제거·소문자) 후 비교한다.
+#   [2026-12-16 유미님 결정] 아리님 계정('아리장인' / '아리 장인')도 스펠체크 사용 허용 — 테스트 빌드(feat/hybrid-web-ui)부터 적용.
+_SPELL_OWNERS = {"맛동산장인유미", "아리장인"}
 
 # 🔊 [v84.17 사장님 지시 "ai브리핑,스펠체크 보이스의 볼륨을 조절할수있게 옵션에"] 음성 볼륨 0~100.
 #   MCI(mpegvideo) 'setaudio … volume to 0~1000' 으로 그 재생에만 적용 — 윈도 전체 볼륨은 건드리지 않는다.
@@ -13568,6 +13570,179 @@ def _speak_neural_tts(text):
             if tmp and os.path.exists(tmp): os.remove(tmp)
         except Exception: pass
 
+# ── 🗣 [2026-12-16 아리님 요청 7] '아리' 프리셋 전용 오브젝트 젠 브리핑 ──────────
+#   · '일반'(normal) 프리셋은 이 코드를 전혀 타지 않는다 — 기존 스해분PRO 브리핑 그대로.
+#   · '아리'(ahri) 프리셋일 때만 기존 브리핑(시작·오브젝트 콜·AI 코치)을 끄고, 아래 5종 × 4타이밍만 읽는다.
+#   · 대사 형식은 "{오브젝트} {남은시간}" — `용 1분 30초` · `용 1분` · `용 30초` · `용 10초`.
+#   · 젠 시각은 Live Client Data(2999) gamestats.gameTime + eventdata.Events(DragonKill·HordeKill·
+#     HeraldKill·BaronKill)로 계산한다(잡힌 시각 + 리스폰) — 시즌이 바뀌면 이 표만 고치면 된다.
+AHRI_OBJ_LEADS = ((90, "1분 30초"), (60, "1분"), (30, "30초"), (10, "10초"))
+AHRI_OBJ_NAMES = {"dragon": "용", "elder": "장로", "voidgrubs": "유충", "herald": "전령", "baron": "바론"}
+AHRI_OBJ_GRUB_FIRST = 480.0        # 공허 유충 첫 젠 8:00 (한 번)
+AHRI_OBJ_HERALD_FIRST = 900.0      # 전령 첫 젠 15:00 (한 번)
+AHRI_OBJ_BARON_FIRST = 1200.0      # 바론 첫 젠 20:00
+AHRI_OBJ_BARON_RESPAWN = 360.0     # 바론 리스폰 6분
+AHRI_OBJ_DRAGON_FIRST = 300.0      # 첫 용 5:00
+AHRI_OBJ_DRAGON_RESPAWN = 300.0    # 용 리스폰 5분
+AHRI_OBJ_ELDER_FIRST = 300.0       # 영혼(한 팀 용 4킬) 뒤 첫 장로 = 마지막 용 킬 + 5분
+AHRI_OBJ_ELDER_RESPAWN = 360.0     # 장로 리스폰 6분
+AHRI_OBJ_MIN_GAP = 1.5             # LCU 폴링이 1초라 HTTP 3번을 매초 보내지 않게
+AHRI_OBJ_TOL = 4.0                 # 이 시간 안에 들어와야 그 타이밍으로 읽는다(늦게 켜면 지나간 타이밍은 건너뛴다)
+_AHRI_OBJ_GUARD = threading.Lock()
+_AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set()}
+
+
+def _ahri_obj_events(events):
+    """Live Client Data Events → (용 킬 [(시각, 종류, 킬러)], 유충 킬[], 전령 킬 수, 바론 킬[])."""
+    dragons, grubs, herald, barons = [], [], 0, []
+    for ev in (events or []):
+        if not isinstance(ev, dict):
+            continue
+        name = str(ev.get("EventName") or "")
+        try:
+            t = float(ev.get("EventTime"))
+        except Exception:
+            continue
+        if name == "DragonKill":
+            dragons.append((t, str(ev.get("DragonType") or ""), str(ev.get("KillerName") or "")))
+        elif name == "HordeKill":
+            grubs.append(t)
+        elif name == "HeraldKill":
+            herald += 1
+        elif name == "BaronKill":
+            barons.append(t)
+    return dragons, grubs, herald, barons
+
+
+def _ahri_obj_team(name, live):
+    """킬러 이름 → 진영(ORDER/CHAOS). 못 찾으면 빈 문자열(그 킬은 팀 집계에서 뺀다)."""
+    k = tnorm(name or "")
+    if not k:
+        return ""
+    for lp in (live or []):
+        if not isinstance(lp, dict):
+            continue
+        for cand in (lp.get("riotIdGameName"), lp.get("summonerName"), lp.get("riotId")):
+            if cand and tnorm(cand) == k:
+                t = str(lp.get("team") or "").upper()
+                if t in ("ORDER", "CHAOS"):
+                    return t
+                return ""
+    return ""
+
+
+def _ahri_obj_next_times(events=None, live=None):
+    """이벤트 → {오브젝트 키: 다음 젠 시각(초)} — 5종(용·장로·유충·전령·바론) 중 아직 남은 것만.
+       용과 장로는 같은 둥지라 둘 중 하나만 다음 젠이 된다(영혼 4킬 또는 장로 킬 이후 = 장로 차례)."""
+    dragons, grubs, herald, barons = _ahri_obj_events(events)
+    out = {}
+    if not grubs:
+        out["voidgrubs"] = AHRI_OBJ_GRUB_FIRST
+    if not herald:
+        out["herald"] = AHRI_OBJ_HERALD_FIRST
+    out["baron"] = (barons[-1] + AHRI_OBJ_BARON_RESPAWN) if barons else AHRI_OBJ_BARON_FIRST
+    regular = [(t, ty) for t, ty, _who in dragons if ty.strip().lower() != "elder"]
+    elders = [t for t, ty, _who in dragons if ty.strip().lower() == "elder"]
+    stacks = {}
+    for _t, ty, who in dragons:
+        if ty.strip().lower() == "elder":
+            continue
+        side = _ahri_obj_team(who, live)
+        if side:
+            stacks[side] = stacks.get(side, 0) + 1
+    soul = any(v >= 4 for v in stacks.values())     # 한 팀이 용 4킬 = 영혼 → 다음은 장로
+    if elders or soul:
+        if elders:
+            out["elder"] = elders[-1] + AHRI_OBJ_ELDER_RESPAWN
+        else:
+            out["elder"] = (regular[-1][0] if regular else 0.0) + AHRI_OBJ_ELDER_FIRST
+    else:
+        out["dragon"] = (regular[-1][0] + AHRI_OBJ_DRAGON_RESPAWN) if regular else AHRI_OBJ_DRAGON_FIRST
+    return out
+
+
+def _ahri_obj_lines(game_time, events=None, live=None, said=None):
+    """지금 읽을 오브젝트 젠 대사 — 5종 × 4타이밍(90·60·30·10초 전) 중 아직 안 읽은 것만.
+       said(set) 에 발화 키 ('용', 90) 를 기록해 같은 타이밍을 두 번 읽지 않는다(게임별로 초기화)."""
+    out = []
+    said = said if isinstance(said, set) else set()
+    try:
+        gt = float(game_time)
+    except Exception:
+        return out
+    labels = dict(AHRI_OBJ_LEADS)
+    for okey, spawn in sorted(_ahri_obj_next_times(events, live).items()):
+        left = float(spawn) - gt
+        if left <= 0:                      # 이미 지난 젠 — 다음 계산은 킬 이벤트가 갱신한다
+            continue
+        candidates = [L for L, _lbl in AHRI_OBJ_LEADS if left <= L]
+        if not candidates:
+            continue
+        lead = min(candidates)             # 가장 가까운(=방금 지나온) 타이밍 하나만
+        for L, _lbl in AHRI_OBJ_LEADS:
+            if L > lead:
+                said.add((okey, L))        # 지나간 타이밍은 다시 읽지 않는다
+        if (okey, lead) in said or left < lead - AHRI_OBJ_TOL:
+            continue                       # 아직 그 타이밍 전 — (늦게 켜서 지나간 타이밍은 건너뛴다)
+        said.add((okey, lead))
+        out.append("%s %s" % (AHRI_OBJ_NAMES.get(okey, okey), labels.get(lead, "%d초" % lead)))
+    return out
+
+
+def _ahri_obj_worker(game_key):
+    """한 번 훑기 — 게임 시간·이벤트·플레이어목록을 읽어 지금 읽을 대사만 말한다(절대 예외로 죽지 않는다)."""
+    try:
+        gs = _brief_live_json("gamestats") or {}
+        try:
+            gt = float(gs.get("gameTime"))
+        except Exception:
+            return
+        if gt > INGAME_BRIEF_MAX_GAMETIME + 600:
+            return
+        ev = _brief_live_json("eventdata") or {}
+        events = ev.get("Events") if isinstance(ev, dict) else (ev if isinstance(ev, list) else [])
+        live = _brief_live_json("playerlist") or []
+        with _AHRI_OBJ_GUARD:
+            if _AHRI_OBJ_STATE.get("game") != game_key:
+                _AHRI_OBJ_STATE["game"] = game_key
+                _AHRI_OBJ_STATE["said"] = set()
+            lines = _ahri_obj_lines(gt, events, live, _AHRI_OBJ_STATE["said"])
+        for text in lines:
+            print(f"[brief] 아리 프리셋 젠 브리핑 · {int(gt)}초 → {text}", flush=True)
+            _speak_brief_line(text)      # 보이스 팩 음성·brief_volume 파이프라인 그대로
+    except Exception as e:
+        print(f"[brief] 아리 젠 브리핑 예외(무시): {type(e).__name__} {e}", flush=True)
+    finally:
+        try:
+            with _AHRI_OBJ_GUARD: _AHRI_OBJ_STATE["pending"] = False
+        except Exception: pass
+
+
+def _ahri_obj_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_puuid=""):
+    """LCU 폴링 루프가 InProgress 에서 부른다 — '아리' 프리셋일 때만 오브젝트 젠 브리핑을 돈다.
+       반환값(로그·테스트용): off(일반 프리셋·설정 꺼짐) · none(게임 키 없음) · busy · throttled · started."""
+    try:
+        if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
+        if _brief_preset() != "ahri": return "off"      # 일반 프리셋은 기존 로직만 — 여기 안 들어온다
+        if _voice_vol("brief_volume") <= 0: return "off"
+        key = _brief_game_key(game_id, blue, red, game_seq)
+        if not key: return "none"
+        now = time.time()
+        with _AHRI_OBJ_GUARD:
+            if _AHRI_OBJ_STATE["pending"]: return "busy"
+            if now - float(_AHRI_OBJ_STATE.get("last_try") or 0) < AHRI_OBJ_MIN_GAP: return "throttled"
+            _AHRI_OBJ_STATE["last_try"] = now
+            _AHRI_OBJ_STATE["pending"] = True
+        threading.Thread(target=_ahri_obj_worker, args=(key,), daemon=True).start()
+        return "started"
+    except Exception as e:
+        try:
+            with _AHRI_OBJ_GUARD: _AHRI_OBJ_STATE["pending"] = False
+        except Exception: pass
+        print(f"[brief] 아리 젠 브리핑 tick 예외(무시): {type(e).__name__} {e}", flush=True)
+        return "error"
+
+
 def _speak_brief_line(text):
     """[2026-12-16] 브리핑 한 줄 읽기 — 보이스 팩 음성(fish mp3)이 있으면 그 목소리로, 없으면 기존 뉴럴 TTS 로.
        서버가 보낸 mp3 는 임시 파일로 적었다 재생 즉시 지운다(디스크에 남기지 않음)."""
@@ -14409,6 +14584,9 @@ def lcu_core_backend_loop():
                     if current_phase == "InProgress":
                         _ingame_objective_tick(session_game_id, temp_blue, temp_red, game_seq,
                                                phase=current_phase, my_puuid=global_my_puuid, lock_champs=_brief_lock)
+                        # 🗣 [아리 요청 7] '아리' 프리셋 전용 오브젝트 젠 브리핑(5종 × 90·60·30·10초 전)
+                        _ahri_obj_tick(session_game_id, temp_blue, temp_red, game_seq,
+                                       phase=current_phase, my_puuid=global_my_puuid)
                 except Exception: pass
             target_sheet_name = "KIWI_KIWI" if is_aram_session else "CLASSIC_NORMAL"
             # 🧭 [2026-07-30] 롤 클래식 같은 새 모드를 협곡과 구분하려면 그 모드의 식별값을 알아야 한다.

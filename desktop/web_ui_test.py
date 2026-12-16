@@ -19,6 +19,8 @@ import json
 import os
 import re
 import sys
+import threading
+import time
 import types
 import unittest
 
@@ -1207,6 +1209,131 @@ class BriefPresetTest(unittest.TestCase):
         self.assertEqual(U.settings_json({})["briefPreset"], "normal")
         self.assertEqual(U.settings_json({"brief_preset": "ahri"})["briefPreset"], "ahri")
         self.assertEqual(U.settings_json({"brief_preset": "nope"})["briefPreset"], "normal")
+
+
+class AhriObjectBriefTest(unittest.TestCase):
+    """🗣 [2026-12-16 아리님 요청 7] '아리' 프리셋 전용 오브젝트 젠 브리핑 — 5종 × 4타이밍.
+
+    squad_analyzer 는 tkinter 없이 import 할 수 없어서, 필요한 함수·상수만 AST 로 떼어내 실행한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    LIVE = [{"riotIdGameName": "A", "summonerName": "A", "team": "ORDER"},
+            {"riotIdGameName": "B", "summonerName": "B", "team": "CHAOS"}]
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def _ns(self, preset="ahri"):
+        ns = {"APP_CONFIG": {"brief_preset": preset, "ingame_tts_briefing": True, "brief_volume": 100},
+              "BRIEF_PRESETS": ("normal", "ahri"), "threading": threading, "time": time,
+              "_voice_vol": lambda key, override=None: 100,
+              "_brief_game_key": lambda *a, **k: "game-1",
+              "_AHRI_OBJ_GUARD": threading.Lock(),
+              "_AHRI_OBJ_STATE": {"pending": False, "last_try": 0.0, "game": "", "said": set()}}
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("AHRI_")
+                                                    for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("_brief_preset", "_brief_preset_off", "tnorm", "_ahri_obj_events", "_ahri_obj_team",
+                   "_ahri_obj_next_times", "_ahri_obj_lines", "_ahri_obj_tick"):
+            exec(self._fn(fn), ns)
+        return ns
+
+    @staticmethod
+    def _dragons(times, who="A", dtype="Fire"):
+        return [{"EventName": "DragonKill", "EventTime": t, "DragonType": dtype, "KillerName": who}
+                for t in times]
+
+    def test_five_objects_four_timings(self):
+        ns = self._ns()
+        lines = ns["_ahri_obj_lines"]
+        labels = {90: "1분 30초", 60: "1분", 30: "30초", 10: "10초"}
+        for name, events, spawn in (("용", [], 300.0), ("유충", [], 480.0),
+                                    ("전령", [], 900.0), ("바론", [], 1200.0)):
+            for lead, label in labels.items():
+                got = lines(spawn - lead, events, self.LIVE, set())
+                self.assertEqual(got, ["%s %s" % (name, label)], (name, lead, got))
+
+    def test_late_start_reads_only_tightest(self):
+        ns = self._ns()
+        self.assertEqual(ns["_ahri_obj_lines"](265, [], self.LIVE, set()), [], "35초 남음 — 30초 타이밍 전")
+        self.assertEqual(ns["_ahri_obj_lines"](272, [], self.LIVE, set()), ["용 30초"])
+
+    def test_each_timing_once_in_order(self):
+        ns = self._ns()
+        said, lines = set(), ns["_ahri_obj_lines"]
+        for gt, want in ((210, "용 1분 30초"), (211, None), (240, "용 1분"), (270, "용 30초"),
+                         (290, "용 10초"), (295, None)):
+            got = lines(gt, [], self.LIVE, said)
+            self.assertEqual(got, [want] if want else [], gt)
+
+    def test_elder_after_soul_and_elder_respawn(self):
+        ns = self._ns()
+        events = self._dragons([300.0, 600.0, 900.0, 1200.0])      # 한 팀(ORDER) 용 4킬 = 영혼
+        nxt = ns["_ahri_obj_next_times"](events, self.LIVE)
+        self.assertEqual(nxt["elder"], 1500.0, "마지막 용 킬 + 5분")
+        self.assertNotIn("dragon", nxt, "장로 차례면 용은 다음 젠이 없다")
+        self.assertEqual(ns["_ahri_obj_lines"](1410, events, self.LIVE, set()), ["장로 1분 30초"])
+        # 장로를 잡으면 6분 뒤 다시 장로
+        events2 = events + [{"EventName": "DragonKill", "EventTime": 1500.0,
+                             "DragonType": "Elder", "KillerName": "B"}]
+        self.assertEqual(ns["_ahri_obj_next_times"](events2, self.LIVE)["elder"], 1860.0)
+
+    def test_object_kills_move_next_spawn(self):
+        ns = self._ns()
+        nexts = ns["_ahri_obj_next_times"]
+        # 유충·전령은 한 번 잡히면 끝
+        ev = [{"EventName": "HordeKill", "EventTime": 500.0},
+              {"EventName": "HeraldKill", "EventTime": 950.0},
+              {"EventName": "BaronKill", "EventTime": 1300.0}]
+        got = nexts(ev, self.LIVE)
+        self.assertNotIn("voidgrubs", got)
+        self.assertNotIn("herald", got)
+        self.assertEqual(got["baron"], 1660.0, "바론은 6분 뒤 리스폰")
+        self.assertEqual(ns["_ahri_obj_lines"](1570, ev, self.LIVE, set()), ["바론 1분 30초"])
+
+    def test_normal_preset_never_runs(self):
+        ns = self._ns("normal")
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "off", "일반 프리셋은 이 브리핑을 타지 않는다")
+        self.assertFalse(ns["_brief_preset_off"](), "일반 프리셋은 기존 브리핑 그대로")
+        # 틱은 프리셋 확인을 HTTP/스레드보다 먼저 한다
+        seg = self._fn("_ahri_obj_tick")
+        self.assertLess(seg.index('_brief_preset() != "ahri"'), seg.index("_brief_game_key"))
+        # LCU 루프가 InProgress 에서 이 틱을 부른다
+        self.assertIn("_ahri_obj_tick(session_game_id", self.src)
+
+    def test_lines_format_only(self):
+        """대사는 '{오브젝트} {남은시간}' 형식뿐 — 다른 문장·빈 문자열이 섞이지 않는다."""
+        ns = self._ns()
+        lines = ns["_ahri_obj_lines"]
+        rooms = []
+        for gt in range(150, 1300, 7):
+            rooms.extend(lines(gt, [], self.LIVE, set()))
+        self.assertTrue(rooms)
+        for line in rooms:
+            self.assertRegex(line, r"^(용|장로|유충|전령|바론) (1분 30초|1분|30초|10초)$")
+
+
+class SpellOwnerTest(unittest.TestCase):
+    """🎙 [2026-12-16 유미님 결정] 아리님 계정('아리장인')도 스펠체크를 쓸 수 있다."""
+
+    def test_owner_set_includes_ahri_account(self):
+        tree = ast.parse(read(SRC_PATH))
+        node = next(n for n in tree.body if isinstance(n, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == "_SPELL_OWNERS" for t in n.targets))
+        owners = ast.literal_eval(node.value)
+        self.assertIn("맛동산장인유미", owners)
+        self.assertIn("아리장인", owners, "아리장인 계정도 스펠체크 허용")
+        # 실제 판정식과 같은 정규화(태그 제거·공백 제거·소문자) — '아리 장인#KR1' 도 '아리장인'
+        lower = {o.lower() for o in owners}
+        for nick in ("아리장인#KR1", "아리 장인", " 아리장인 #KR1 "):
+            self.assertIn(nick.split("#")[0].replace(" ", "").lower(), lower, nick)
 
 
 def load_tests(loader, standard_tests, pattern):
