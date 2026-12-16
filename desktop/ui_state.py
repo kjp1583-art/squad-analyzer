@@ -374,6 +374,13 @@ def theme_json(palette=None, cfg=None, web=None):
 
 
 # ── 설정 ──────────────────────────────────────────────────────────────
+def _minimap_interval_json(v):
+    """미니맵 브리핑 간격 — 10~60초로 붙잡아 5초 단위(10·15…60)로 맞춘다. 기본 30."""
+    n = int(_clamp(_num(v, 30), 10, 60))
+    n = int(round(n / 5.0)) * 5
+    return max(10, min(60, n))
+
+
 def settings_json(cfg, mode="web"):
     cfg = cfg or {}
     try:
@@ -395,6 +402,9 @@ def settings_json(cfg, mode="web"):
         "voicePack": pack,
         "voiceVolume": int(_clamp(_num(cfg.get("brief_volume", cfg.get("voice_volume", 100)), 100), 0, 100)),
         "briefPreset": ("ahri" if _s(cfg.get("brief_preset") or "", 12).lower() == "ahri" else "normal"),
+        # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — 기본 꺼짐 · 간격 10~60초(5초 단위, 기본 30초)
+        "minimapBrief": bool(cfg.get("minimap_brief", False)),
+        "minimapInterval": _minimap_interval_json(cfg.get("minimap_interval", 30)),
         "showSynergy": bool(cfg.get("show_synergy", True)),
         "hideSynergy": bool(cfg.get("web_hide_synergy", False)),
         "hideRadar": bool(cfg.get("web_hide_radar", False)),
@@ -421,6 +431,52 @@ def _ban_label(names):
     if not names:
         return "자유 밴"
     return " · ".join(names[:5])
+
+
+def ban_list(entries, enemy_slots=None, kor_to_eng=None, ddragon=None, limit=5):
+    """🖼 [2026-12-17 아리 요청] 밴 추천 목록 → 챔피언 초상화 카드 [{name, eng, icon, count?, wr?}].
+       · 코어 목록은 챔프 이름 문자열(또는 {'name':..}) — champ_json 으로 영문명·초상화 주소를 붙인다.
+       · 상대 팀 슬롯의 모스트·고승률 통계에서 같은 챔프의 판수·승률을 모아 툴팁에 보탠다(없으면 이름만)."""
+    raw = list(entries or [])
+    if not raw:
+        return []
+    agg = {}
+    for slot in list(enemy_slots or []):
+        if not isinstance(slot, dict) or slot.get("empty"):
+            continue
+        covered = set()
+        for c in (slot.get("op") or []):
+            if not isinstance(c, dict) or not c.get("name"):
+                continue
+            nm = c["name"]
+            n = int(_num(c.get("count", 0), 0))
+            wr = _num(c.get("wr", 0), 0.0)
+            a = agg.setdefault(nm, {"games": 0, "wins": 0.0, "extra": 0})
+            a["games"] += n
+            a["wins"] += wr * n / 100.0
+            covered.add(nm)
+        for c in (slot.get("most") or []):
+            if not isinstance(c, dict) or not c.get("name"):
+                continue
+            nm = c["name"]
+            if nm in covered:
+                continue
+            a = agg.setdefault(nm, {"games": 0, "wins": 0.0, "extra": 0})
+            a["extra"] += int(_num(c.get("count", 0), 0))
+    out = []
+    for e in raw[:limit]:
+        c = champ_json(e, kor_to_eng=kor_to_eng, ddragon=ddragon, want_wr=True)
+        if not c:
+            continue
+        a = agg.get(c["name"])
+        if a:
+            total = int(a["games"] + a["extra"])
+            if a["games"] > 0 and c.get("wr") is None:
+                c["wr"] = round(100.0 * a["wins"] / a["games"], 1)
+            if c.get("count") is None and total > 0:
+                c["count"] = total
+        out.append(c)
+    return out
 
 
 def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
@@ -452,6 +508,9 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
 
     brief = _s(gui.get("draft_advice") or "", 4000)
     ts = _num(gui.get("draft_advice_ts", 0), 0)
+    # 🖼 [2026-12-17 아리 요청] 밴 추천 챔피언 초상화 — 블루팀 추천은 레드팀 챔프, 레드팀 추천은 블루팀 챔프 기준
+    blue_ban_list = ban_list(gui.get("blue_ban_advice_list"), red, kor_to_eng=kor_to_eng, ddragon=ddragon)
+    red_ban_list = ban_list(gui.get("red_ban_advice_list"), blue, kor_to_eng=kor_to_eng, ddragon=ddragon)
     achievements = []
     for a in list(gui.get("achievements") or [])[:6]:
         if isinstance(a, dict):
@@ -475,8 +534,10 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
         },
         "teams": {
             "blue": {"label": "BLUE TEAM", "ban": _ban_label(gui.get("blue_ban_advice_list")),
+                     "banList": blue_ban_list,
                      "winRate": bwr, "slots": blue},
             "red": {"label": "RED TEAM", "ban": _ban_label(gui.get("red_ban_advice_list")),
+                    "banList": red_ban_list,
                     "winRate": rwr, "slots": red},
         },
         "synergy": syn,

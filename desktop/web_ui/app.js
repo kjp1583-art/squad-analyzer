@@ -53,7 +53,7 @@
   const DEMO_DEFAULTS = {
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
     animation: true, sideArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
-    briefPreset: 'normal',
+    briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
   };
 
   const S = {
@@ -97,11 +97,13 @@
   // ── 설정 미리보기 / 설정 저장 (🖥 아리 요청 1·2·3) ───────────────
   //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
-                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'uiMode'];
+                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset',
+                          'minimapBrief', 'minimapInterval', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
-    briefPreset: 'brief_preset', uiMode: 'ui_mode' };
+    briefPreset: 'brief_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
+    uiMode: 'ui_mode' };
   const KEY_FIELD = Object.keys(FIELD_KEY).reduce((m, k) => { m[FIELD_KEY[k]] = k; return m; }, {});
 
   function settingsOf() {
@@ -122,6 +124,8 @@
       voicePack: st.voicePack || 'default',
       voiceVolume: st.voiceVolume == null ? 100 : Number(st.voiceVolume),
       briefPreset: st.briefPreset === 'ahri' ? 'ahri' : 'normal',
+      minimapBrief: !!st.minimapBrief,
+      minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
       uiMode: st.uiMode || 'web',
     };
   }
@@ -441,10 +445,41 @@
     });
   }
 
+  // 🖼 [2026-12-17 아리 요청] 밴 추천 — 텍스트 대신 챔피언 초상화 아이콘(+ 이름 칩 폴백).
+  //   툴팁은 "이름 · 승률 % · 판수" (통계가 없으면 있는 것만). 로드 실패 이미지는 capture 오류 핸들러가 이름 칩으로 바꿔 준다.
+  function banTip(c) {
+    const bits = [];
+    if (c && c.wr != null) bits.push(`승률 ${c.wr}%`);
+    if (c && c.count != null) bits.push(`${c.count}판`);
+    return bits.length ? `${c.name} · ${bits.join(' · ')}` : (c && c.name) || '';
+  }
+
+  function renderBanList(side, team) {
+    const el = $(side === 'blue' ? '#blueBan' : '#redBan');
+    if (!el) return;
+    const list = Array.isArray(team.banList) ? team.banList : [];
+    const sig = JSON.stringify([list, team.ban || '']);
+    if (el._sig === sig) return;
+    el._sig = sig;
+    if (!list.length) {
+      el.classList.remove('ban-icons');
+      el.textContent = team.ban || '자유 밴';
+      return;
+    }
+    el.classList.add('ban-icons');
+    el.innerHTML = list.map((c) => {
+      const tip = banTip(c);
+      if (c.icon) {
+        return `<img class="ban-ico" src="${esc(c.icon)}" alt="${esc(c.name || '')}" data-name="${esc(c.name || '')}" title="${esc(tip)}" loading="lazy">`;
+      }
+      return `<span class="ban-chip" title="${esc(tip)}">${esc(c.name || '')}</span>`;
+    }).join('');
+  }
+
   function renderTeam(side, team) {
     const slots = ensureSlots(side);
     (team.slots || []).forEach((slot, i) => renderSlot(slots[i], slot));
-    setText($(side === 'blue' ? '#blueBan' : '#redBan'), team.ban || '자유 밴');
+    renderBanList(side, team);
     const wr = team.winRate == null ? null : team.winRate;
     const fill = $(side === 'blue' ? '#blueWrFill' : '#redWrFill');
     if (fill) fill.style.width = (wr == null ? 0 : Math.max(0, Math.min(100, wr))) + '%';
@@ -650,6 +685,12 @@
     mark(st.voicePack || 'default', '#voiceSeg button', 'data-voice');
     // 🗣 [아리 요청 5] 브리핑 프리셋 — 일반(기본 브리핑) / 아리(브리핑을 모두 비운 백지)
     mark(st.briefPreset === 'ahri' ? 'ahri' : 'normal', '#briefSeg button', 'data-brief');
+    // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격 슬라이더(10~60초, 5초 단위)
+    const mmCb = $('#setMinimap');
+    if (mmCb) mmCb.checked = !!st.minimapBrief;
+    const mmInt = $('#setMinimapInt');
+    const mmVal = st.minimapInterval == null ? 30 : Number(st.minimapInterval);
+    if (mmInt && document.activeElement !== mmInt) { mmInt.value = mmVal; setText($('#minimapIntOut'), mmVal + '초'); }
     const tab = $('#posViewTab');
     if (tab) tab.textContent = st.posView ? '포지션별' : '전체라인';
     // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다
@@ -791,7 +832,8 @@
       clearTimeout(S.previewTimer);
       setDraft({ theme: 'default', web_accent: '', web_opacity: 78, web_glow: 70, web_font_scale: 100,
                  web_animation: true, web_side_art: false, web_pos_view: true,
-                 voice_pack: 'default', voice_volume: 100, brief_preset: 'normal' });
+                 voice_pack: 'default', voice_volume: 100, brief_preset: 'normal',
+                 minimap_brief: false, minimap_interval: 30 });
       toast('기본값을 미리 보여 드려요 — 「설정 저장」을 누르면 저장돼요', 3200);
       return;
     }
@@ -1012,6 +1054,17 @@
     const showRadar = $('#radarRestore');
     if (showRadar) showRadar.addEventListener('click', () => setPanelHidden('radar', false));
 
+    // 🖼 [2026-12-17 아리 요청] 밴 추천 초상화 로드 실패(오프라인·신규 챔피언) → 이름 칩으로 폴백(error 는 버블 안 하므로 capture)
+    document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (!img || !img.classList || !img.classList.contains('ban-ico')) return;
+      const span = document.createElement('span');
+      span.className = 'ban-chip';
+      span.textContent = img.dataset.name || img.alt || '';
+      span.title = img.title || '';
+      img.replaceWith(span);
+    }, true);
+
     $('#animToggle').addEventListener('click', () => setAnim(!S.anim, true));
     $('#setAnim').addEventListener('change', (e) => {
       if (S.drawerOpen) { setDraft({ web_animation: e.target.checked }); return; }
@@ -1061,6 +1114,18 @@
       mark(b.dataset.brief, '#briefSeg button', 'data-brief');
       if (S.drawerOpen) { setDraft({ brief_preset: b.dataset.brief }); return; }
       savePatch({ brief_preset: b.dataset.brief });
+    });
+    // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — 서랍 안 값이라 저장 버튼으로만 확정된다
+    const mmToggle = $('#setMinimap');
+    if (mmToggle) mmToggle.addEventListener('change', (e) => {
+      if (S.drawerOpen) { setDraft({ minimap_brief: e.target.checked }); return; }
+      savePatch({ minimap_brief: e.target.checked });
+    });
+    const mmRange = $('#setMinimapInt');
+    if (mmRange) mmRange.addEventListener('input', () => {
+      const n = Math.max(10, Math.min(60, Math.round(Number(mmRange.value) / 5) * 5));
+      setText($('#minimapIntOut'), n + '초');
+      if (S.drawerOpen) setDraft({ minimap_interval: n }); else savePatch({ minimap_interval: n });
     });
     const vpBtn = $('#voicePreviewBtn');
     if (vpBtn) vpBtn.addEventListener('click', () => {

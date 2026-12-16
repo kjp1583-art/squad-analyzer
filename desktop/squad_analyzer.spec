@@ -22,6 +22,9 @@ if _g.glob('voice_pickle/*.wav'):                 # 🎙 피클 보이스팩 —
 # 🎙 [v83.98] 아리 보이스 — 인게임 브리핑 42종 + 스펠체크 10종(mp3). 없으면 그 기능만 조용히 기본 음성으로 떨어진다.
 if _g.glob('voice_ari/brief/*.mp3'):
     datas += [('voice_ari/brief/*.mp3', 'voice_ari/brief')]
+# 🗺 [2026-12-17 아리 요청] 아리 프리셋 전용 보이스 클립(오브젝트 5종·바위게·대포라인·미니맵)
+if _g.glob('voice_ari/preset/*.mp3'):
+    datas += [('voice_ari/preset/*.mp3', 'voice_ari/preset')]
 if _g.glob('voice_ari/spell/*.mp3'):
     datas += [('voice_ari/spell/*.mp3', 'voice_ari/spell')]
 # 🎙 [v84.00] Heeッ 보이스 — 브리핑 42종 + 스펠 10종(mp3). 설정에서 'Heeッ'를 고른 사람만 재생된다.

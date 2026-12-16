@@ -123,6 +123,13 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-sep{width:1px; height:15px; background:var(--line-strong)}
 .team-ban{font-size:calc(12.5px * var(--fs)); color:var(--sub); flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
 .team-ban b{color:var(--text); font-weight:700}
+/* 🖼 [2026-12-17 아리 요청] 밴 추천 챔피언 초상화 — 기존 champ-ico 와 같은 규칙(24px·라운드·테두리), 줄바꿈 없이 한 줄 */
+.team-ban b.ban-icons{display:inline-flex; align-items:center; gap:4px; vertical-align:middle; max-width:100%; overflow:hidden}
+.ban-ico{width:24px; height:24px; border-radius:5px; object-fit:cover; background:var(--raised); flex:0 0 auto;
+  border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)}
+.ban-chip{font-size:calc(10.5px * var(--fs)); color:var(--sub); background:var(--raised); border-radius:5px; padding:2px 6px; white-space:nowrap}
+.team-blue .ban-ico{border-color:color-mix(in srgb, var(--blue) 55%, var(--line-strong))}
+.team-red .ban-ico{border-color:color-mix(in srgb, var(--red) 55%, var(--line-strong))}
 .multi{margin-left:auto; flex:0 0 auto; white-space:nowrap; display:flex; align-items:center; gap:6px; cursor:pointer; font-family:inherit;
   font-size:calc(11.5px * var(--fs)); font-weight:800; border-radius:999px; padding:6px 12px;
   color:#eaf3ff; background:linear-gradient(180deg, color-mix(in srgb, var(--blue) 70%, #000), color-mix(in srgb, var(--blue) 45%, #000));

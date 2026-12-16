@@ -293,9 +293,25 @@
       </section>
 
       <section class="set-block">
+        <h3>미니맵 브리핑</h3>
+        <label class="switch-row">
+          <span>미니맵 브리핑 (타이머 알림)</span>
+          <input type="checkbox" id="setMinimap">
+          <i class="switch"></i>
+        </label>
+        <p class="hint">켜면 인게임 중 설정한 간격마다 "미니맵." 하고 짚어 드려요. 기본은 꺼짐이에요.</p>
+      </section>
+
+      <section class="set-block">
+        <h3>미니맵 브리핑 간격 <output id="minimapIntOut">30초</output></h3>
+        <input type="range" id="setMinimapInt" min="10" max="60" step="5" value="30">
+        <p class="hint">10~60초, 5초 단위 · 기본 30초. 바꿀 값은 「설정 저장」을 눌러야 config.json 에 저장돼요.</p>
+      </section>
+
+      <section class="set-block">
         <h3>기본값으로</h3>
         <button class="ghost" id="resetSettingsBtn">기본값으로 돌아가기</button>
-        <p class="hint">테마 색·글자 크기·애니메이션·아리 일러스트·보이스 팩·볼륨 등 일반 모드 설정을 처음 기본값으로 되돌려요. 화면 모드는 바뀌지 않아요.</p>
+        <p class="hint">테마 색·글자 크기·애니메이션·아리 일러스트·보이스 팩·볼륨·미니맵 브리핑 등 일반 모드 설정을 처음 기본값으로 되돌려요. 화면 모드는 바뀌지 않아요.</p>
       </section>
 
       <p class="drawer-foot" id="drawerFoot">바꿀 값은 화면에 먼저 미리 보여 드려요. 아래 <b>설정 저장</b> 을 눌러야 config.json 에 저장됩니다.</p>

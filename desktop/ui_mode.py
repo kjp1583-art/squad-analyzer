@@ -42,6 +42,8 @@ SETTING_KEYS = (
     "theme", "theme_image_dim", "web_accent", "web_opacity", "web_glow", "web_font_scale",
     "web_animation", "web_pos_view", "voice_pack", "spell_voice_pack", "voice_volume", "show_synergy",
     "web_side_art", "web_hide_synergy", "web_hide_radar", "brief_preset", "ui_mode", "web_frameless",
+    # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격(10~60초, 5초 단위, 기본 30초)
+    "minimap_brief", "minimap_interval",
 )
 # 🎨 [2026-12-16 아리 요청] 설정 서랍 「기본값으로 돌아가기」가 되돌리는 일반 모드 UI 기본값.
 #   화면 모드(ui_mode)는 앱 재시작이 필요하므로 건드리지 않는다.
@@ -58,8 +60,15 @@ RESET_SETTINGS = {
     "voice_pack": "default",
     "voice_volume": 100,
     "brief_preset": "normal",
+    "minimap_brief": False,
+    "minimap_interval": 30,
 }
 VOICE_PACKS = ("default", "ari", "hee", "winter")
+# 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 간격 — 10~60초, 5초 단위, 기본 30초
+MINIMAP_INTERVAL_MIN = 10
+MINIMAP_INTERVAL_MAX = 60
+MINIMAP_INTERVAL_STEP = 5
+MINIMAP_INTERVAL_DEFAULT = 30
 # [2026-12-16 아리 요청 5] 브리핑 프리셋 — 일반(normal, 기본) / 아리(ahri, 아리님 전용 커스텀 브리핑 규칙)
 BRIEF_PRESETS = ("normal", "ahri")
 HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -225,6 +234,17 @@ def clean_settings(patch):
                 out[k] = s
             else:
                 dropped.append(str(k))
+        elif k == "minimap_brief":
+            b = _bool(v)
+            if b is None:
+                dropped.append(str(k))
+            else:
+                out[k] = b
+        elif k == "minimap_interval":
+            # 10~60초, 5초 단위(10·15·20 … 60) — 범위 밖은 붙잡고, 단위는 가장 가까운 5초로
+            n = _int(v, MINIMAP_INTERVAL_MIN, MINIMAP_INTERVAL_MAX, MINIMAP_INTERVAL_DEFAULT)
+            n = int(round(n / float(MINIMAP_INTERVAL_STEP))) * MINIMAP_INTERVAL_STEP
+            out[k] = max(MINIMAP_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))
         elif k == "spell_voice_pack":
             s = str(v or "").strip().lower()
             if s in VOICE_PACKS or s in ("", "tts"):

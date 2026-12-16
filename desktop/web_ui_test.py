@@ -1402,6 +1402,467 @@ class DemoPreviewTest(unittest.TestCase):
         self.assertIn("demo_state_full.json", src)
 
 
+# ════════════════════════════════════════════════════════════════
+# 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 · 간격 슬라이더(10~60초, 5초 단위, 기본 30초)
+# ════════════════════════════════════════════════════════════════
+class MinimapBriefSettingsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+
+    def test_clean_settings_toggle_and_interval(self):
+        clean, dropped = M.clean_settings({"minimap_brief": "on", "minimap_interval": 45})
+        self.assertEqual(dropped, [])
+        self.assertIs(clean["minimap_brief"], True)
+        self.assertEqual(clean["minimap_interval"], 45)
+        self.assertIs(M.clean_settings({"minimap_brief": "off"})[0]["minimap_brief"], False)
+        bad, dr = M.clean_settings({"minimap_brief": {"x": 1}})
+        self.assertNotIn("minimap_brief", bad)
+        self.assertIn("minimap_brief", dr)
+        # 범위 10~60 · 5초 단위(가장 가까운 5초)
+        for raw, want in ((10, 10), (15, 15), (60, 60), (7, 10), (63, 60), (33, 35), (32, 30),
+                          ("50", 50), ("abc", 30), (None, 30)):
+            self.assertEqual(M.clean_settings({"minimap_interval": raw})[0]["minimap_interval"],
+                             want, raw)
+        self.assertEqual(M.RESET_SETTINGS["minimap_brief"], False)
+        self.assertEqual(M.RESET_SETTINGS["minimap_interval"], 30)
+        # 기본값 묶음도 그대로 통과한다
+        clean_all, dropped_all = M.clean_settings(dict(M.RESET_SETTINGS))
+        self.assertEqual(dropped_all, [])
+        self.assertIs(clean_all["minimap_brief"], False)
+        self.assertEqual(clean_all["minimap_interval"], 30)
+
+    def test_settings_json_defaults(self):
+        s = U.settings_json({})
+        self.assertIs(s["minimapBrief"], False, "기본은 꺼짐 — 일반 프리셋은 건드리지 않는다")
+        self.assertEqual(s["minimapInterval"], 30)
+        s2 = U.settings_json({"minimap_brief": True, "minimap_interval": 45})
+        self.assertIs(s2["minimapBrief"], True)
+        self.assertEqual(s2["minimapInterval"], 45)
+        self.assertEqual(U.settings_json({"minimap_interval": 5})["minimapInterval"], 10)
+        self.assertEqual(U.settings_json({"minimap_interval": 300})["minimapInterval"], 60)
+        self.assertEqual(U.settings_json({"minimap_interval": 42})["minimapInterval"], 40)
+
+    def test_drawer_ui_toggle_and_slider(self):
+        self.assertIn('id="setMinimap"', self.html)
+        self.assertIn('id="setMinimapInt"', self.html)
+        self.assertIn('id="minimapIntOut"', self.html)
+        self.assertRegex(self.html, r'<input type="range" id="setMinimapInt"[^>]*min="10"[^>]*max="60"[^>]*step="5"[^>]*value="30"')
+        self.assertIn("미니맵 브리핑", self.html)
+        fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
+        self.assertIn("minimapBrief", fields, "dirty·저장·경고 원복에 포함")
+        self.assertIn("minimapInterval", fields)
+        self.assertIn("minimap_brief", self.js)
+        self.assertIn("minimap_interval", self.js)
+        # 서랍 안 조작은 미리보기(setDraft)만 — 저장 버튼이 확정
+        self.assertIn("if (S.drawerOpen) { setDraft({ minimap_brief: e.target.checked }); return; }", self.js)
+        self.assertIn("if (S.drawerOpen) setDraft({ minimap_interval: n }); else savePatch({ minimap_interval: n });", self.js)
+        # 기본값 복원 초안에도 포함
+        seg = self.js.split("async function resetSettings()", 1)[1].split("clearTimeout(patchTimer)", 1)[0]
+        self.assertIn("minimap_brief: false", seg)
+        self.assertIn("minimap_interval: 30", seg)
+        self.assertIn("minimapBrief: false, minimapInterval: 30", self.js)
+
+    def test_config_and_apply_wired(self):
+        self.assertIn('"minimap_brief": False', self.src)
+        self.assertIn('"minimap_interval": 30', self.src)
+        tree = ast.parse(self.src)
+        body = ast.dump(next(n for n in ast.walk(tree)
+                             if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings"))
+        for key in ("minimap_brief", "minimap_interval"):
+            self.assertIn(key, body, key)
+
+
+class MinimapBriefTimerTest(unittest.TestCase):
+    """인게임(2999 gamestats 응답 중) 설정 간격마다 "미니맵." — 타이머·워커 검증."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    @staticmethod
+    def _fn_source(name):
+        node = next(n for n in ast.walk(MinimapBriefTimerTest.tree)
+                    if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(MinimapBriefTimerTest.src, node)
+
+    class _SyncThread:
+        def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+            self._t, self._a, self._k = target, args, kwargs or {}
+
+        def start(self):
+            self._t(*self._a, **self._k)
+
+    def _ns(self, cfg=None, live=None, clock=None, key="g1"):
+        spoken = []
+        holder = {"key": key, "live": live if live is not None else {}, "clock": clock or [1000.0]}
+        ns = {
+            "APP_CONFIG": cfg if cfg is not None else {"minimap_brief": True, "minimap_interval": 30,
+                                                       "ingame_tts_briefing": True, "brief_volume": 100},
+            "threading": types.SimpleNamespace(Lock=threading.Lock, Thread=self._SyncThread),
+            "time": types.SimpleNamespace(time=lambda: holder["clock"][0]),
+            "_voice_vol": lambda k, override=None: 100,
+            "_brief_game_key": lambda *a, **k: holder["key"],
+            "_brief_live_json": lambda name: holder["live"].get(name),
+            "_speak_brief_line": lambda text: (spoken.append(text) or True),
+            "_MINIMAP_GUARD": threading.Lock(),
+            "_MINIMAP_STATE": {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": ""},
+        }
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("MINIMAP_")
+                                                    for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("_minimap_interval", "_minimap_brief_tick", "_minimap_brief_worker"):
+            exec(self._fn_source(fn), ns)
+        ns["_holder"] = holder
+        ns["_spoken"] = spoken
+        return ns
+
+    def test_interval_clamp_and_step(self):
+        for raw, want in ((10, 10), (15, 15), (60, 60), (7, 10), (75, 60), (33, 35), (32, 30),
+                          ("45", 45), ("abc", 30), (None, 30)):
+            ns = self._ns(cfg={"minimap_brief": True, "minimap_interval": raw})
+            self.assertEqual(ns["_minimap_interval"](), want, raw)
+        ns = self._ns(cfg={"minimap_brief": True})
+        self.assertEqual(ns["_minimap_interval"](), 30, "기본 30초")
+
+    def test_off_by_default_and_gates(self):
+        # 기본(꺼짐) → 아무것도 안 함
+        ns = self._ns(cfg={"ingame_tts_briefing": True, "brief_volume": 100})
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
+        ns = self._ns(cfg={"minimap_brief": False, "ingame_tts_briefing": True, "brief_volume": 100})
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
+        ns = self._ns(cfg={"minimap_brief": True, "ingame_tts_briefing": False, "brief_volume": 100})
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
+        ns = self._ns(cfg={"minimap_brief": True, "ingame_tts_briefing": True}, key="")
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "none")
+        self.assertEqual(ns["_spoken"], [])
+
+    def test_timer_fires_every_interval_and_resets_per_game(self):
+        ns = self._ns(live={"gamestats": {"gameTime": 123.4}})
+        clock = ns["_holder"]["clock"]
+        tick = ns["_minimap_brief_tick"]
+        self.assertEqual(tick(1, [], [], 0), "new", "새 판 — 첫 알림은 한 간격 뒤")
+        self.assertEqual(tick(1, [], [], 0), "wait")
+        clock[0] = 1029.0
+        self.assertEqual(tick(1, [], [], 0), "wait")
+        self.assertEqual(ns["_spoken"], [])
+        clock[0] = 1030.0
+        self.assertEqual(tick(1, [], [], 0), "started")
+        self.assertEqual(ns["_spoken"], ["미니맵."])
+        clock[0] = 1031.0
+        self.assertEqual(tick(1, [], [], 0), "wait")
+        clock[0] = 1060.0
+        self.assertEqual(tick(1, [], [], 0), "started")
+        self.assertEqual(ns["_spoken"], ["미니맵.", "미니맵."])
+        # 판이 바뀌면 타이머를 새로 시작한다
+        ns["_holder"]["key"] = "g2"
+        self.assertEqual(tick(2, [], [], 1), "new")
+        self.assertEqual(ns["_spoken"], ["미니맵.", "미니맵."])
+
+    def test_worker_requires_live_game_and_never_speaks_loading(self):
+        ns = self._ns(live={})
+        ns["_MINIMAP_STATE"]["game"] = "g1"
+        ns["_minimap_brief_worker"]("g1")
+        self.assertEqual(ns["_spoken"], [], "2999 gamestats 응답이 없으면(로딩) 울리지 않는다")
+        self.assertEqual(ns["_MINIMAP_STATE"]["last_fire"], 0.0)
+        self.assertFalse(ns["_MINIMAP_STATE"]["pending"])
+        # 판이 바뀐 뒤 워커가 돌면 그 알림은 버린다
+        ns["_holder"]["live"] = {"gamestats": {"gameTime": 55.0}}
+        ns["_minimap_brief_worker"]("other-game")
+        self.assertEqual(ns["_spoken"], [])
+        ns["_holder"]["live"] = {"gamestats": {"gameTime": 55.0}}
+        ns["_minimap_brief_worker"]("g1")
+        self.assertEqual(ns["_spoken"], ["미니맵."])
+        self.assertEqual(ns["_MINIMAP_STATE"]["last_fire"], 1000.0)
+
+    def test_lcu_loop_wires_tick_in_progress(self):
+        self.assertIn("_minimap_brief_tick(session_game_id", self.src)
+        i_obj = self.src.index("_ahri_obj_tick(session_game_id")
+        i_mm = self.src.index("_minimap_brief_tick(session_game_id")
+        self.assertLess(i_obj, i_mm, "InProgress 블록에서 아리 틱 바로 뒤")
+        self.assertLess(i_mm - i_obj, 800)
+        # 미니맵은 브리핑 프리셋과 무관하게 토글(minimap_brief)로만 동작한다(기본 꺼짐 → 일반 무영향)
+        seg = self._fn_source("_minimap_brief_tick")
+        self.assertNotIn("_brief_preset", seg)
+        self.assertIn('APP_CONFIG.get("minimap_brief", False)', seg)
+        self.assertIn("_speak_brief_line(MINIMAP_VOICE_TEXT)", self._fn_source("_minimap_brief_worker"))
+        self.assertIn('MINIMAP_VOICE_TEXT = "미니맵."', self.src)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🦀 [2026-12-17 아리 요청] 아리 프리셋 보강 — 첫 바위게(4타이밍) · 대포미니언(젠 시각 10회)
+# ════════════════════════════════════════════════════════════════
+class AhriExtraBriefTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    LIVE = [{"riotIdGameName": "A", "summonerName": "A", "team": "ORDER"},
+            {"riotIdGameName": "B", "summonerName": "B", "team": "CHAOS"}]
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def _ns(self):
+        ns = {}
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("AHRI_")
+                                                    for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times", "_ahri_obj_lines",
+                   "_ahri_extra_lines"):
+            exec(self._fn(fn), ns)
+        return ns
+
+    def test_crab_four_timings_once(self):
+        ns = self._ns()
+        extra = ns["_ahri_extra_lines"]
+        said = set()
+        self.assertEqual(extra(84, said), [])
+        self.assertEqual(extra(85, said), ["바위게 1분 30초"])
+        self.assertEqual(extra(86, said), [], "같은 타이밍은 한 번만")
+        self.assertEqual(extra(115, said), ["바위게 1분"])
+        self.assertEqual(extra(145, said), ["바위게 30초"])
+        self.assertEqual(extra(165, said), ["바위게 10초"])
+        self.assertEqual(extra(170, said), [])
+        self.assertEqual(extra(176, said), [], "첫 바위게(2:55)가 지나면 끝")
+
+    def test_crab_late_start_skips_passed(self):
+        ns = self._ns()
+        extra = ns["_ahri_extra_lines"]
+        said = set()
+        self.assertEqual(extra(150, said), [], "30초 타이밍(145)은 이미 지났다")
+        self.assertEqual(extra(155, said), [])
+        self.assertEqual(extra(165, said), ["바위게 10초"])
+
+    def test_cannon_ten_spawn_times(self):
+        ns = self._ns()
+        self.assertEqual(ns["AHRI_CANNON_TIMES"],
+                         (90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0))
+        extra = ns["_ahri_extra_lines"]
+        said = set()
+        fired = []
+        for T in ns["AHRI_CANNON_TIMES"]:
+            self.assertNotIn("대포라인.", extra(T - 1.5, said), T)
+            got = extra(T, said)
+            self.assertEqual(got, ["대포라인."], T)
+            fired.append(T)
+            self.assertEqual(extra(T + 1.0, said), [], "젠 시각마다 1회만")
+        self.assertEqual(len(fired), 10, "15분 전 대포미니언 10회")
+        self.assertEqual(extra(915, said), [], "15:15(15분 이후)는 넣지 않는다")
+        fresh = set()
+        self.assertEqual(extra(915, fresh), [])
+
+    def test_cannon_tolerance_and_late_skip(self):
+        ns = self._ns()
+        extra = ns["_ahri_extra_lines"]
+        said = set()
+        self.assertEqual(extra(93, said), ["대포라인."], "폴링이 늦게 잡아도 4초 안이면 읽는다")
+        said2 = set()
+        self.assertEqual(extra(95, said2), [], "지나간 젠은 건너뛴다")
+        self.assertIn(("대포", 90.0), said2)
+
+    def test_sweep_format_and_no_duplicates(self):
+        ns = self._ns()
+        extra = ns["_ahri_extra_lines"]
+        said, lines = set(), []
+        for gt in range(0, 1000, 3):
+            got = extra(float(gt), said)
+            self.assertLessEqual(len(got), 1, gt)
+            lines.extend(got)
+        self.assertEqual(sum(1 for l in lines if l == "대포라인."), 10)
+        self.assertEqual(sum(1 for l in lines if l.startswith("바위게 ")), 4)
+        for line in lines:
+            self.assertRegex(line, r"^(바위게 (1분 30초|1분|30초|10초)|대포라인\.)$")
+
+    def test_worker_includes_extra_lines_with_shared_said(self):
+        seg = self._fn("_ahri_obj_worker")
+        self.assertIn('_ahri_extra_lines(gt, _AHRI_OBJ_STATE["said"])', seg)
+        self.assertIn('_ahri_obj_lines(gt, events, live, _AHRI_OBJ_STATE["said"])', seg)
+        # 일반 프리셋은 기존 그대로 — 아리 틱이 프리셋을 먼저 확인하고 off
+        tick = self._fn("_ahri_obj_tick")
+        self.assertIn('_brief_preset() != "ahri"', tick)
+
+
+class AhriPresetVoiceClipsTest(unittest.TestCase):
+    """🗺 아리 프리셋 전용 보이스 클립 — Fish Audio 아리 모델로 뽑은 26개를 앱에 동봉."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.dir = os.path.join(HERE, "voice_ari", "preset")
+        ns = {}
+        for node in cls.tree.body:
+            if not isinstance(node, ast.Assign):
+                continue
+            names = []
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    names.append(t.id)
+                elif isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name):
+                    names.append(t.value.id)      # _ARI_PRESET_CLIPS["대포라인."] = …
+            if any(n.startswith("_ARI_PRESET_") for n in names):
+                exec(ast.get_source_segment(cls.src, node), ns)
+        cls.clips = ns["_ARI_PRESET_CLIPS"]
+
+    def test_clip_map_covers_all_phrases(self):
+        self.assertEqual(len(self.clips), 26)
+        for name in ("용", "장로", "유충", "전령", "바론", "바위게"):
+            for label in ("1분 30초", "1분", "30초", "10초"):
+                self.assertIn("%s %s" % (name, label), self.clips)
+        self.assertEqual(self.clips["대포라인."], "대포라인.mp3")
+        self.assertEqual(self.clips["미니맵."], "미니맵.mp3")
+
+    def test_clip_files_exist_and_are_mp3(self):
+        self.assertTrue(os.path.isdir(self.dir), self.dir)
+        files = sorted(f for f in os.listdir(self.dir) if f.endswith(".mp3"))
+        self.assertEqual(sorted(set(self.clips.values())), files, "클립 26개가 모두 탑재돼야 한다")
+        for fn in files:
+            p = os.path.join(self.dir, fn)
+            size = os.path.getsize(p)
+            self.assertGreater(size, 2000, fn)
+            with open(p, "rb") as f:
+                head = f.read(3)
+            self.assertTrue(head.startswith(b"ID3") or (head[0] == 0xFF and (head[1] & 0xE0) == 0xE0),
+                            "%s mp3 헤더 아님: %r" % (fn, head))
+        self.assertIn("미니맵.mp3", files)
+        self.assertIn("대포라인.mp3", files)
+
+    def test_clip_path_only_for_ari_pack(self):
+        ns = {"os": os, "sys": sys, "re": re, "__file__": SRC_PATH, "resource_path": lambda rel: ""}
+        exec(self._fn("_brief_audio_key"), ns)
+        exec(self._fn("_ari_preset_clip_path"), ns)
+        ns["_ARI_PRESET_CLIPS"] = self.clips
+        ns["_voice_pack_key"] = lambda: "ari"
+        p = ns["_ari_preset_clip_path"]("용 1분 30초")
+        self.assertTrue(p.endswith(os.path.join("voice_ari", "preset", "용_1분_30초.mp3")), p)
+        self.assertTrue(os.path.exists(p))
+        self.assertTrue(ns["_ari_preset_clip_path"]("대포라인.").endswith("대포라인.mp3"))
+        self.assertTrue(ns["_ari_preset_clip_path"]("미니맵.").endswith("미니맵.mp3"))
+        ns["_voice_pack_key"] = lambda: "default"
+        self.assertEqual(ns["_ari_preset_clip_path"]("용 1분 30초"), "", "다른 보이스 팩은 기존 뉴럴 TTS")
+        ns["_voice_pack_key"] = lambda: "ari"
+        self.assertEqual(ns["_ari_preset_clip_path"]("알 수 없는 대사"), "")
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def test_speak_brief_line_prefers_preset_clip(self):
+        seg = self._fn("_speak_brief_line")
+        self.assertIn("_ari_preset_clip_path(txt)", seg)
+        self.assertLess(seg.index("_ari_preset_clip_path(txt)"), seg.index("return _speak_neural_tts(txt)"),
+                        "아리 클립이 있으면 먼저 재생 — 없을 때만 뉴럴 TTS")
+        self.assertIn("_brief_mci_play(clip)", seg)
+
+    def test_spec_bundles_preset_clips(self):
+        spec = read(SPEC_PATH)
+        self.assertIn("voice_ari/preset/*.mp3", spec)
+        self.assertIn("'voice_ari/preset'", spec)
+
+
+class BanPortraitTest(unittest.TestCase):
+    """🖼 [2026-12-17 아리 요청] 밴 추천에 텍스트 대신 챔피언 초상화 아이콘(+ 이름 칩 폴백·툴팁)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def _red_stats(self):
+        return {"summary": "10전 6승 4패 (60.0%)",
+                "most_list": [{"name": "아리", "count": 7}, {"name": "티모", "count": 3}],
+                "op_list": [{"name": "리신", "wr": 70.0, "count": 10}],
+                "most_by_pos": {}, "op_by_pos": {},
+                "streak_val": 0, "overall_wr": 0.6, "games": 10, "side_wr_str": ""}
+
+    def test_snapshot_ban_list_has_icons_and_tooltip_stats(self):
+        red_rows = [(player("적1", "TOP"), self._red_stats())]
+        s = snap(blue=[(player("나1"), stats())], red=red_rows,
+                 blue_ban_advice_list=["리신", "아리", "신규챔프", "오른"],
+                 red_ban_advice_list=["아리"])
+        bl = s["teams"]["blue"]["banList"]
+        self.assertEqual([c["name"] for c in bl], ["리신", "아리", "신규챔프", "오른"])
+        self.assertTrue(bl[0]["icon"].endswith("/champion/LeeSin.png"), bl[0])
+        self.assertEqual(bl[0]["wr"], 70.0, "상대 고승률픽 통계 → 승률 툴팁")
+        self.assertEqual(bl[0]["count"], 10)
+        self.assertTrue(bl[1]["icon"].endswith("/champion/Ahri.png"))
+        self.assertNotIn("wr", bl[1], "모스트(판수만 있는) 챔프는 승률 없이 판수만")
+        self.assertEqual(bl[1]["count"], 7)
+        self.assertEqual(bl[2]["icon"], "", "영문 매핑 없는 신규 챔프 → 이름 칩 폴백")
+        self.assertTrue(bl[3]["icon"].endswith("/champion/Ornn.png"))
+        self.assertNotIn("count", bl[3], "통계가 없으면 이름만")
+        # 기존 텍스트 표기(ban)는 호환용으로 남기고, 아이콘은 banList 로도 준다
+        self.assertEqual(s["teams"]["blue"]["ban"], "리신 · 아리 · 신규챔프 · 오른")
+        rl = s["teams"]["red"]["banList"]
+        self.assertEqual(len(rl), 1)
+        self.assertTrue(rl[0]["icon"].endswith("/champion/Ahri.png"))
+
+    def test_ban_list_empty_and_explicit_stats(self):
+        s = snap()
+        self.assertEqual(s["teams"]["blue"]["banList"], [])
+        self.assertEqual(s["teams"]["blue"]["ban"], "자유 밴")
+        # dict 항목에 승률·판수가 이미 있으면 그 값을 그대로 툴팁에 쓴다
+        s2 = snap(blue_ban_advice_list=[{"name": "리신", "wr": 55.5, "count": 20}])
+        c = s2["teams"]["blue"]["banList"][0]
+        self.assertEqual((c["wr"], c["count"]), (55.5, 20))
+        # 최대 5개 표시
+        many = ["리신", "아리", "오른", "티모", "아칼리", "쉔"]
+        self.assertEqual(len(snap(blue_ban_advice_list=many)["teams"]["blue"]["banList"]), 5)
+
+    def test_js_renders_portraits_tooltip_and_fallbacks(self):
+        self.assertIn("renderBanList(side, team)", self.js)
+        self.assertNotIn("setText($(side === 'blue' ? '#blueBan' : '#redBan'), team.ban || '자유 밴')", self.js)
+        self.assertIn("banTip(c)", self.js)
+        self.assertIn("class=\"ban-ico\"", self.js)
+        self.assertIn("class=\"ban-chip\"", self.js)
+        self.assertIn("승률 ${c.wr}%", self.js)
+        self.assertIn("${c.count}판", self.js)
+        self.assertIn("loading=\"lazy\"", self.js)
+        # 이미지 로드 실패 → 이름 칩 폴백(error 는 capture 로 받는다)
+        self.assertIn("addEventListener('error'", self.js)
+        self.assertIn("classList.contains('ban-ico')", self.js)
+        self.assertIn("span.className = 'ban-chip'", self.js)
+        # 기존 마크업 자리 그대로
+        self.assertIn('id="blueBan"', self.html)
+        self.assertIn('id="redBan"', self.html)
+
+    def test_css_matches_champion_icon_rule(self):
+        rules = css_rules(self.css)
+        ico = [d for s, d in rules if s.strip() == ".ban-ico"]
+        self.assertTrue(ico)
+        body = ico[0].replace(" ", "")
+        self.assertIn("width:24px", body)
+        self.assertIn("height:24px", body)
+        self.assertIn("border-radius:5px", body)
+        self.assertIn("object-fit:cover", body)
+        chip = [d for s, d in rules if s.strip() == ".ban-chip"]
+        self.assertTrue(chip)
+        self.assertTrue([s for s, _ in rules if "b.ban-icons" in s])
+
+    def test_demo_ban_portraits(self):
+        for name in ("demo_state.json", "demo_state_full.json"):
+            with open(os.path.join(WEB, name), encoding="utf-8") as f:
+                s = json.load(f)
+            for side in ("blue", "red"):
+                bl = s["teams"][side]["banList"]
+                self.assertTrue(bl, (name, side))
+                self.assertEqual(bl[0]["name"], "마스터이" if side == "blue" else "나서스", name)
+                for c in bl:
+                    self.assertIn("name", c)
+                    self.assertIn("icon", c)
+                self.assertTrue(any(c["icon"] for c in bl), (name, side, "초상화 있는 추천"))
+                self.assertTrue(all(("wr" in c or "count" in c) for c in bl), (name, side, "툴팁 통계"))
+
+
 def load_tests(loader, standard_tests, pattern):
     """CI(analyzer-test-build.yml)는 이 파일 하나만 돌린다 — 자동 업데이트 가드 시험도 함께 싣는다."""
     standard_tests.addTests(loader.loadTestsFromModule(GUARD_TESTS))

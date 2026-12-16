@@ -1,6 +1,6 @@
 {
  "v": 1,
- "now": 1797427619.019,
+ "now": 1797434844.576,
  "app": {
   "version": "84.34",
   "title": "스쿼드해체분석기",
@@ -15,6 +15,29 @@
   "blue": {
    "label": "BLUE TEAM",
    "ban": "마스터이 · 트린다미어 · 티모",
+   "banList": [
+    {
+     "name": "마스터이",
+     "eng": "",
+     "icon": "",
+     "wr": 66.7,
+     "count": 3
+    },
+    {
+     "name": "트린다미어",
+     "eng": "Tryndamere",
+     "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Tryndamere.png",
+     "wr": 54.3,
+     "count": 127
+    },
+    {
+     "name": "티모",
+     "eng": "Teemo",
+     "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Teemo.png",
+     "wr": 50.0,
+     "count": 8
+    }
+   ],
    "winRate": 52,
    "slots": [
     {
@@ -462,6 +485,29 @@
   "red": {
    "label": "RED TEAM",
    "ban": "나서스 · 쉔 · 오른",
+   "banList": [
+    {
+     "name": "나서스",
+     "eng": "Nasus",
+     "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Nasus.png",
+     "wr": 80.0,
+     "count": 15
+    },
+    {
+     "name": "쉔",
+     "eng": "Shen",
+     "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Shen.png",
+     "wr": 85.5,
+     "count": 69
+    },
+    {
+     "name": "오른",
+     "eng": "Ornn",
+     "icon": "https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/Ornn.png",
+     "wr": 66.7,
+     "count": 27
+    }
+   ],
    "winRate": 48,
    "slots": [
     {
@@ -992,6 +1038,8 @@
   "voicePack": "default",
   "voiceVolume": 100,
   "briefPreset": "normal",
+  "minimapBrief": false,
+  "minimapInterval": 30,
   "showSynergy": true,
   "hideSynergy": false,
   "hideRadar": false,
