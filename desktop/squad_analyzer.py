@@ -64,7 +64,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.29"
+CURRENT_VERSION = "84.30"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -1172,10 +1172,65 @@ def _invite_voice_members():
     return True, (f"🎮 '{ch}' 음성방 {len(sids)}명에게 초대를 보냈어요!"
                   + (f"\n(계정을 못 찾은 {miss}명은 빠졌어요 — 그 분들은 /연동 이 필요해요)" if miss else ""))
 
-def _invite_called_members():
-    """📣 [2026-11-27 사장님 지시] '호출자초대' — #인원호출에서 방금 부른 사람들을 지금 로비로 바로 초대.
-       봇 /called 가 '최근 90분 호출자(열외 제외)'의 롤닉#태그를 돌려준다. 초대 실행부는 팀초대와 동일한
-       LCU 경로(/lol-lobby/v2/lobby/invitations)를 그대로 쓴다. 반환: (성공여부, 사용자에게 보여줄 메시지)"""
+ATTEND_STATE_URL = "https://hth3thmujs.apps.bot-hosting.cloud/attend/state"   # 봇: 웹 ⚔️내전출석 대기판 한 장(📣 호출 확정 명단)
+
+
+def _fetch_called_roster():
+    """📣 [2026-12-16 사장님 지시] 호출자초대 명단 = 웹 ⚔️내전출석 탭의 '📣 호출 확정' 칸과 같은 명단.
+       봇 GET /attend/state(로그인 없이 조회 가능)의 callers[{name, riot, note}] 를 읽는다.
+       · 봇이 아직 riot 을 안 주는 구버전이거나 /attend/state 를 못 읽으면 예전 /called(최근 90분 호출자)로 받친다.
+       반환: (성공여부, [{"name", "riot", "note"}], 실패 안내문)"""
+    def _called_list():
+        j = requests.get(CALLED_BRIDGE_URL, timeout=8).json() or {}
+        return [x for x in (j.get("called") or []) if isinstance(x, dict)]
+
+    roster = None
+    try:
+        st = requests.get(ATTEND_STATE_URL, timeout=8).json() or {}
+        if isinstance(st, dict) and isinstance(st.get("callers"), list):
+            roster = []
+            for c in st["callers"]:
+                if not isinstance(c, dict): continue
+                nm = str(c.get("name") or "").strip()
+                rid = str(c.get("riot") or "").strip()
+                if nm or rid:
+                    roster.append({"name": nm or rid, "riot": rid, "note": str(c.get("note") or "").strip()})
+    except Exception as e:
+        print(f"[called-invite] /attend/state 조회 실패 → /called 로 대체: {e}", flush=True)
+    if roster is None:
+        try:
+            cl = _called_list()
+        except Exception as e:
+            return False, [], f"봇 조회에 실패했어요: {e}"
+        roster = [{"name": str(x.get("name") or x.get("riot") or "").strip(),
+                   "riot": str(x.get("riot") or "").strip(), "note": ""} for x in cl]
+        roster = [r for r in roster if r["riot"]]
+    elif any(not r["riot"] for r in roster):
+        # 봇이 riot 을 안 준 사람 — /called 에서 같은 이름의 롤닉#태그를 빌리고, 없으면 이름 그대로 LCU 에 묻는다
+        try: cl = _called_list()
+        except Exception: cl = []
+        by = {}
+        for x in cl:
+            rid = str(x.get("riot") or "").strip()
+            for k in (x.get("name"), rid):
+                k = _inv_norm(str(k or "").split("#")[0])
+                if k and rid: by.setdefault(k, rid)
+        for r in roster:
+            if not r["riot"]:
+                r["riot"] = by.get(_inv_norm(r["name"].split("#")[0])) or r["name"]
+    out, seen = [], set()
+    for r in roster:
+        k = _inv_norm(r["riot"])
+        if not k or k in seen: continue
+        seen.add(k); out.append(r)
+    return True, out, ""
+
+
+def _invite_called_members(selected=None):
+    """📣 [2026-11-27 사장님 지시] '호출자초대' — 호출 확정된 사람들을 지금 로비로 바로 초대.
+       [2026-12-16] 명단은 웹 ⚔️내전출석 '호출 확정' 칸(_fetch_called_roster)이고, 버튼은 선택 창을 거쳐
+       selected(고른 롤닉#태그 목록)만 초대한다. selected 가 None 이면 명단 전원(예전 동작).
+       초대 실행부는 팀초대와 동일한 LCU 경로(/lol-lobby/v2/lobby/invitations). 반환: (성공여부, 안내문)"""
     L = _inv_lcu_creds()
     if not L:
         return False, "League 클라이언트를 찾지 못했어요.\n롤을 켜고 로그인한 뒤 다시 눌러주세요."
@@ -1183,16 +1238,19 @@ def _invite_called_members():
     me = _inv_current_riot_id(base, h)
     if not me:
         return False, "현재 소환사를 읽지 못했어요.\n롤 클라이언트가 완전히 켜졌는지 확인해주세요."
-    try:
-        j = requests.get(CALLED_BRIDGE_URL, timeout=8).json() or {}
-    except Exception as e:
-        return False, f"봇 조회에 실패했어요: {e}"
-    called = [x for x in (j.get("called") or []) if isinstance(x, dict)]
-    ids = [str(x.get("riot") or "").strip() for x in called]
+    if selected is None:
+        ok, roster, err = _fetch_called_roster()
+        if not ok:
+            return False, err
+        ids = [r["riot"] for r in roster]
+    else:
+        ids = [str(x or "").strip() for x in selected]
     invitees = [r for r in dict.fromkeys(ids) if r and _inv_norm(r) != _inv_norm(me)]
     if not invitees:
+        if selected is not None:
+            return False, "초대할 사람을 골라 주세요.\n(본인은 초대 대상에서 빠집니다)"
         return False, ("지금 부를 사람이 없어요.\n"
-                       "#인원호출 에서 먼저 📣 호출을 한 뒤 눌러주세요.\n(호출 후 90분이 지난 사람은 빠집니다)")
+                       "웹 ⚔️내전출석의 📣 호출 확정 명단이 비어 있어요.\n진행자가 대기자를 호출하면 여기서 골라 초대할 수 있어요.")
     sids, miss = [], []
     for rid in invitees:
         sid = _inv_resolve_summoner_id(base, h, rid)
@@ -1232,6 +1290,163 @@ def ping_called_at_gamestart(game_id):
             except Exception: pass
         threading.Thread(target=_t, daemon=True).start()
     except Exception: pass
+
+def _quick_toast(root, text, ok=True, ms=2600):
+    """⚡ [2026-12-16 사장님 지시 「선안내 후조치」] 누르자마자 뜨는 짧은 안내 — 클릭이 필요 없는 창(ms 뒤 저절로 닫힘).
+       메인 창 위쪽 가운데에 뜬다. 누르면 바로 닫힌다. 실패해도 프로그램은 그대로."""
+    try:
+        win = tk.Toplevel(root); win.overrideredirect(True); win.attributes("-topmost", True)
+        col = theme.GOLD if ok else theme.WARN
+        fr = tk.Frame(win, bg=theme.BG_BAR, highlightbackground=col, highlightthickness=2)
+        fr.pack(fill="both", expand=True)
+        lb = tk.Label(fr, text=str(text), bg=theme.BG_BAR, fg=theme.TEXT, font=UF(11, "bold"),
+                      justify="left", wraplength=420, padx=18, pady=12)
+        lb.pack()
+        win.update_idletasks()
+        w, h = win.winfo_reqwidth(), win.winfo_reqheight()
+        try:
+            rx, ry, rw = root.winfo_rootx(), root.winfo_rooty(), root.winfo_width()
+            if rw < 50: raise ValueError
+            x, y = rx + (rw - w) // 2, ry + 60
+        except Exception:
+            x, y = (win.winfo_screenwidth() - w) // 2, 80
+        win.geometry(f"+{max(0, x)}+{max(0, y)}")
+        for _w in (win, fr, lb):
+            _w.bind("<Button-1>", lambda _e: win.destroy())
+        win.after(int(ms), lambda: win.winfo_exists() and win.destroy())
+        return win
+    except Exception as e:
+        print(f"[toast] 표시 실패: {e}", flush=True)
+        return None
+
+
+def _open_called_picker(root):
+    """📣 [2026-12-16 사장님 지시] 호출자초대 = 웹 ⚔️내전출석 '📣 호출 확정' 명단을 띄우고, 고른 사람만 초대.
+       창은 누르자마자 뜨고(명단은 뒤에서 불러옴), [초대]를 누르면 창을 닫고 안내를 먼저 띄운 뒤 초대는 뒤에서 보낸다.
+       명단을 못 불러와도 창 안에서 안내·다시 불러오기만 하고 분석기는 멈추지 않는다."""
+    win = tk.Toplevel(root)
+    win.title("호출자초대 · 초대할 사람 고르기")
+    win.attributes("-topmost", True)
+    win.configure(bg=theme.BG)
+    win.resizable(False, False)
+    tk.Label(win, text="📣 호출자초대 — 초대할 사람을 체크하세요", bg=theme.BG, fg=theme.GOLD,
+             font=UF(13, "bold")).pack(padx=20, pady=(16, 2))
+    sub = tk.Label(win, text="웹 ⚔️내전출석의 📣 호출 확정 명단이에요.", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9))
+    sub.pack(padx=20, pady=(0, 10))
+    box = tk.Frame(win, bg=theme.BG_CARD, highlightthickness=1, highlightbackground=theme.LINE_STRONG)
+    box.pack(padx=18, fill="x")
+    hint = tk.Label(win, text="", bg=theme.BG, fg=theme.TEXT_SUB, font=UF(9), wraplength=380, justify="left")
+    hint.pack(padx=20, pady=(10, 2))
+    bar = tk.Frame(win, bg=theme.BG)
+    bar.pack(pady=(2, 14))
+    st = {"rows": [], "loading": False}
+
+    def _sel():
+        return [r["riot"] for r, v, _me in st["rows"] if v.get() and not _me]
+
+    def _refresh():
+        n = len(_sel())
+        try:
+            btn_go.config(text=f"선택한 {n}명 초대" if n else "초대")
+            btn_go.config(state=("normal" if n else "disabled"))
+        except Exception: pass
+
+    def _set_all(on):
+        for _r, v, _me in st["rows"]:
+            if not _me: v.set(bool(on))
+        _refresh()
+
+    def _fill(ok, roster, err, me):
+        if not win.winfo_exists(): return
+        st["loading"] = False
+        for c in box.winfo_children(): c.destroy()
+        st["rows"] = []
+        if not ok or not roster:
+            msg = err if not ok else ("지금 📣 호출 확정 명단이 비어 있어요.\n"
+                                      "진행자가 웹 ⚔️내전출석에서 대기자를 호출하면 여기에 떠요.")
+            tk.Label(box, text=msg, bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(10), justify="left",
+                     wraplength=360, padx=12, pady=12).pack(anchor="w")
+            hint.config(text="")
+            _refresh()
+            return
+        for r in roster:
+            mine = bool(me) and _inv_norm(r["riot"]) == _inv_norm(me)
+            v = tk.BooleanVar(value=not mine)
+            st["rows"].append((r, v, mine))
+            line = tk.Frame(box, bg=theme.BG_CARD)
+            line.pack(fill="x", padx=10, pady=1)
+            label = r["name"] if (r["name"] and _inv_norm(r["name"]) == _inv_norm(r["riot"])) else (
+                f"{r['name']}  ({r['riot']})" if r["riot"] and r["riot"] != r["name"] else r["name"])
+            cb = tk.Checkbutton(line, text=label, variable=v, bg=theme.BG_CARD, fg=theme.TEXT,
+                                selectcolor=theme.BG_RAISED, activebackground=theme.BG_CARD,
+                                activeforeground=theme.TEXT, font=UF(10), anchor="w", bd=0,
+                                highlightthickness=0, cursor="hand2", command=_refresh)
+            cb.pack(side="left")
+            if mine:
+                cb.config(state="disabled")
+                tk.Label(line, text="나 · 초대 안 함", bg=theme.BG_CARD, fg=theme.TEXT_MUT, font=UF(8)).pack(side="right", padx=4)
+            elif r.get("note"):
+                tk.Label(line, text=r["note"], bg=theme.BG_CARD, fg=theme.TEXT_MUT, font=UF(8)).pack(side="right", padx=4)
+        sub.config(text=f"웹 ⚔️내전출석의 📣 호출 확정 명단이에요 · {len(roster)}명")
+        hint.config(text="체크된 사람에게 롤 로비 초대를 보내요. 사용자 지정 게임 로비를 먼저 만들어 두세요.")
+        _refresh()
+
+    def _load():
+        if st["loading"]: return
+        st["loading"] = True
+        for c in box.winfo_children(): c.destroy()
+        st["rows"] = []
+        tk.Label(box, text="명단 불러오는 중…", bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(10),
+                 padx=12, pady=12).pack(anchor="w")
+        _refresh()
+        def _work():
+            try:
+                ok, roster, err = _fetch_called_roster()
+            except Exception as e:
+                ok, roster, err = False, [], f"명단을 불러오지 못했어요: {e}"
+            me = None
+            try:
+                L = _inv_lcu_creds()
+                if L: me = _inv_current_riot_id(*L)
+            except Exception: me = None
+            try: root.after(0, lambda: _fill(ok, roster, err, me))
+            except Exception: pass
+        threading.Thread(target=_work, daemon=True).start()
+
+    def _go():
+        sel = _sel()
+        if not sel:
+            hint.config(text="초대할 사람을 한 명 이상 골라 주세요."); return
+        try: win.destroy()
+        except Exception: pass
+        _quick_toast(root, f"📣 호출자 {len(sel)}명에게 로비 초대를 보냈어요!")   # 선안내 — 실제 초대는 뒤에서
+        def _work():
+            try:
+                ok, msg = _invite_called_members(selected=sel)
+            except Exception as e:
+                ok, msg = False, f"초대 중 오류가 났어요: {e}"
+            if not ok:
+                root.after(0, lambda: messagebox.showwarning("호출자초대", msg))
+            elif "\n" in msg:      # 일부만 초대됨(계정을 못 찾은 사람 안내)
+                root.after(0, lambda: _quick_toast(root, msg, ok=False, ms=5000))
+        threading.Thread(target=_work, daemon=True).start()
+
+    btn_go = theme.make_button(bar, "초대", "primary", command=_go)
+    btn_go.pack(side="left", padx=4)
+    theme.make_button(bar, "전체 선택", "neutral", command=lambda: _set_all(True)).pack(side="left", padx=4)
+    theme.make_button(bar, "전체 해제", "neutral", command=lambda: _set_all(False)).pack(side="left", padx=4)
+    theme.make_button(bar, "다시 불러오기", "neutral", command=_load).pack(side="left", padx=4)
+    theme.make_button(bar, "닫기", "neutral", command=win.destroy).pack(side="left", padx=4)
+    win.bind("<Escape>", lambda _e: win.destroy())
+    try:
+        win.update_idletasks()
+        x = root.winfo_rootx() + max(0, (root.winfo_width() - 440) // 2)
+        y = root.winfo_rooty() + 80
+        win.geometry(f"+{max(0, x)}+{max(0, y)}")
+    except Exception: pass
+    _load()
+    return win
+
 
 # 🗒️ [2026-07-29] 콘솔 없는 창 모드로 빌드돼 print 기록이 통째로 버려지고 있었다.
 #    문제 추적이 불가능해서(사장님이 로그를 볼 방법이 없었음) 실행 폴더의 파일로 남긴다.
@@ -16475,20 +16690,33 @@ def create_graphic_ui():
     #          명예전당·사용안내는 필요해지면 다시 메뉴에 붙일 수 있게 남긴다.)
 
     # 🎮 [2026-08-13] 음성방 초대 — 디스코드 /팀초대와 같은 일을 분석기에서 바로. 로비 호스트가 누른다.
+    #    [2026-12-16 사장님 지시 「선안내 후조치」] 누르면 멈칫한 뒤 팝업이 떠서 느렸다 → 안내를 먼저 띄우고
+    #    초대는 뒤(스레드)에서 보낸다. 실패하면 그때 따로 경고, 일부만 됐으면 짧은 안내를 한 번 더.
+    _voice_inv = {"busy": False}
     def _do_voice_invite():
+        if _voice_inv["busy"]:
+            _quick_toast(root, "🎮 팀초대를 보내는 중이에요 — 잠시만요"); return
+        _voice_inv["busy"] = True
+        _quick_toast(root, "🎮 음성방 인원에게 로비 초대를 보냈어요!")
         def _work():
-            ok, msg = _invite_voice_members()
-            root.after(0, lambda: (messagebox.showinfo if ok else messagebox.showwarning)("팀초대", msg))
+            try:
+                ok, msg = _invite_voice_members()
+            except Exception as e:
+                ok, msg = False, f"초대 중 오류가 났어요: {e}"
+            finally:
+                _voice_inv["busy"] = False
+            if not ok:
+                root.after(0, lambda: messagebox.showwarning("팀초대", msg))
+            elif "\n" in msg:      # 일부만 초대됨(계정을 못 찾은 사람 안내)
+                root.after(0, lambda: _quick_toast(root, msg, ok=False, ms=5000))
         threading.Thread(target=_work, daemon=True).start()
 
     _TextNavBtn("팀초대", _do_voice_invite)   # [2026-08-18 사장님 지시] '음성초대' → 디코 명령어와 같은 이름으로
 
-    # 📣 [2026-11-27 사장님 지시] '호출자초대' — #인원호출에서 방금 부른 사람들을 지금 로비로 바로 초대
+    # 📣 [2026-11-27 사장님 지시] '호출자초대' — 호출 확정된 사람들을 지금 로비로 바로 초대
+    #    [2026-12-16] 웹 ⚔️내전출석의 📣 호출 확정 명단을 선택 창으로 띄워, 고른 사람만 초대한다.
     def _do_called_invite():
-        def _work():
-            ok, msg = _invite_called_members()
-            root.after(0, lambda: (messagebox.showinfo if ok else messagebox.showwarning)("호출자초대", msg))
-        threading.Thread(target=_work, daemon=True).start()
+        _open_called_picker(root)
 
     _TextNavBtn("호출자초대", _do_called_invite)
     # 🎲 [2026-11-27 사장님 지시] '내전진행' — 가위바위보 팀장 선정부터 1-2-2-2-1 지명 종료까지 자동 진행.

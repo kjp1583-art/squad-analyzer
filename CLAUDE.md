@@ -48,7 +48,11 @@
   h = 이름들 + 20분 버킷 → 여러 인스턴스가 같이 쏴도 봇이 1회만 표시. 결과 리포트의 `🔚 막판 선언:` 줄은 **그대로 유지**(중복 발송 없음).
 - 상단 메뉴 **호출자초대** = `_invite_called_members()` — 봇 `/called`(최근 90분 호출자 롤닉) → 팀초대와 같은 LCU 경로(`/lol-lobby/v2/lobby/invitations`).
   본인 제외·중복 제거, 못 찾은 사람은 닉으로 안내. 봇 쪽 계약은 squad-naejeon-bot 의 `CLAUDE.md` 📣 절.
-- 시험: `python3 desktop/makpan_scan_test.py` · `python3 desktop/called_invite_test.py`
+- [2026-12-16 사장님 지시] **호출자초대 = 웹 ⚔️내전출석 '📣 호출 확정' 명단에서 골라 초대** — `_open_called_picker` 가 창을 바로 띄우고
+  `_fetch_called_roster`(봇 `GET /attend/state` 의 `callers[{name, riot, note}]`, 못 읽거나 riot 이 없으면 `/called` 로 받침)를 뒤에서 채운다.
+  본인은 잠금. [초대] = 창 닫기 → 안내 먼저(`_quick_toast`) → `_invite_called_members(selected=…)` 는 스레드에서, 실패만 경고.
+- **팀초대도 선안내 후조치** — 누르면 `_quick_toast` 가 먼저 뜨고 `_invite_voice_members` 는 스레드에서. 성공 팝업(showinfo)을 다시 붙이지 말 것(멈칫의 원인).
+- 시험: `python3 desktop/makpan_scan_test.py` · `python3 desktop/called_invite_test.py` · `python3 desktop/called_picker_test.py`
 
 ## 🧪 테스트할 땐 장비를 끼워라 (2026-09-16 사고)
 > "레이드 공격이 항상 18/20 에서 멈춘다" — 원인 찾는 데 세 번 헛짚었다.
