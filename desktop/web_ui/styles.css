@@ -280,6 +280,26 @@ html[data-anim="off"] .side-poster{display:block}
   filter:drop-shadow(0 0 6px color-mix(in srgb, var(--red) 65%, transparent))}
 .radar-labels text{font-size:8.5px; fill:var(--mut); font-family:var(--ff); text-anchor:middle; dominant-baseline:middle}
 
+/* ── 패널 숨기기·펼치기 (🖥 아리 요청 4) ─────────────────────
+   설정창이 아니라 패널 자체의 작은 버튼으로 접고, 접힌 자리에는 작은 복원 칩만 남긴다. */
+.syn-group{display:flex; flex-direction:column; gap:8px; flex:0 0 auto; min-height:0}
+.mini-btn{position:absolute; right:9px; bottom:5px; display:inline-flex; align-items:center; gap:4px;
+  appearance:none; cursor:pointer; font-family:inherit; font-weight:700; font-size:calc(9.5px * var(--fs)); line-height:1;
+  color:var(--mut); background:color-mix(in srgb, var(--bg) 55%, transparent);
+  border:1px solid color-mix(in srgb, var(--line-strong) 75%, transparent); border-radius:999px; padding:3px 8px;
+  opacity:.72; transition:.15s}
+.mini-btn.inline{position:static; margin-left:2px; padding:2px 7px; opacity:.66; flex:0 0 auto}
+.mini-btn:hover{opacity:1; color:var(--text); border-color:var(--accent)}
+.mini-btn svg{width:11px; height:11px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round}
+#synNemesis{padding-bottom:23px}          /* 우측 하단 숨기기 버튼 자리 */
+.restore-chip{display:flex; align-items:center; justify-content:center; gap:6px; width:100%; flex:0 0 auto;
+  appearance:none; cursor:pointer; font-family:inherit; font-weight:800; font-size:calc(10.5px * var(--fs));
+  color:var(--sub); background:color-mix(in srgb, var(--card) 82%, transparent);
+  border:1px dashed color-mix(in srgb, var(--line-strong) 85%, transparent); border-radius:12px; padding:7px 10px; transition:.15s}
+.restore-chip.bottom{margin-top:auto}      /* 라인 전투력 자리(패널 맨 아래) */
+.restore-chip:hover{color:var(--text); border-style:solid; border-color:var(--accent)}
+.restore-chip svg{width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round}
+
 /* ── 설정 서랍 ───────────────────────────────────────────── */
 .drawer-scrim{position:fixed; inset:0; background:rgba(3,6,12,.55); backdrop-filter:blur(2px); z-index:40}
 .drawer{position:fixed; top:0; right:0; bottom:0; width:min(420px, 92vw); z-index:41; display:flex; flex-direction:column;
@@ -339,6 +359,30 @@ input[type=range]{width:100%; appearance:none; height:4px; border-radius:99px; b
 input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px; border-radius:50%; background:var(--accent-h);
   border:2px solid var(--bg); box-shadow:0 0 10px var(--accent); cursor:pointer}
 .drawer-foot{margin:0; font-size:calc(10px * var(--fs)); color:var(--mut); line-height:1.5}
+.drawer-foot b{color:var(--text)}
+/* 설정 저장 버튼 — 서랍 하단에 고정, 바뀐 게 있을 때만 강조된다 */
+.drawer-actions{display:flex; align-items:center; gap:10px; flex:0 0 auto;
+  padding:12px 18px 14px; border-top:1px solid var(--line);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--bg-bar) 60%, transparent), var(--bg-bar))}
+.dirty-note{font-size:calc(10px * var(--fs)); font-weight:800; color:var(--warn)}
+.save-btn{margin-left:auto; min-width:118px; appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(12px * var(--fs)); color:var(--text); background:var(--raised); border:1px solid var(--line-strong);
+  border-radius:10px; padding:10px 16px; transition:.15s}
+.save-btn:disabled{opacity:.45; cursor:default}
+.save-btn.is-dirty{background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 40%, transparent), color-mix(in srgb, var(--accent) 16%, transparent));
+  border-color:var(--accent); box-shadow:0 0 16px color-mix(in srgb, var(--accent) 35%, transparent)}
+.save-btn:hover:not(:disabled){border-color:var(--accent)}
+/* 저장하지 않고 닫기 경고 */
+.modal-scrim{position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding:20px;
+  background:rgba(3,6,12,.62); backdrop-filter:blur(2px)}
+.modal{width:min(430px, 94vw); --fs:1; font-size:14px; color:var(--text);
+  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border:1px solid var(--line-strong);
+  border-radius:16px; padding:20px 22px 16px; box-shadow:0 26px 70px rgba(0,0,0,.6)}
+.modal h3{margin:0 0 8px; font-size:16px; font-weight:800}
+.modal-q{margin:0 0 16px; font-size:12.5px; color:var(--sub); line-height:1.65; word-break:keep-all}
+.modal-actions{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+.modal-actions .ghost{margin-top:0}
+.modal-actions .save-btn{margin-left:0; min-width:0}
 .voice-preview{margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .voice-preview .ghost{margin-top:0}
 .voice-now{font-size:calc(10px * var(--fs)); color:var(--mut)}

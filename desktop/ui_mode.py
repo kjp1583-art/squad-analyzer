@@ -41,7 +41,7 @@ _WEBVIEW2_KEYS = (
 SETTING_KEYS = (
     "theme", "theme_image_dim", "web_accent", "web_opacity", "web_glow", "web_font_scale",
     "web_animation", "web_pos_view", "voice_pack", "spell_voice_pack", "voice_volume", "show_synergy",
-    "web_side_art", "ui_mode", "web_frameless",
+    "web_side_art", "web_hide_synergy", "web_hide_radar", "brief_preset", "ui_mode", "web_frameless",
 )
 # 🎨 [2026-12-16 아리 요청] 설정 서랍 「기본값으로 돌아가기」가 되돌리는 일반 모드 UI 기본값.
 #   화면 모드(ui_mode)는 앱 재시작이 필요하므로 건드리지 않는다.
@@ -57,8 +57,11 @@ RESET_SETTINGS = {
     "web_side_art": False,
     "voice_pack": "default",
     "voice_volume": 100,
+    "brief_preset": "normal",
 }
 VOICE_PACKS = ("default", "ari", "hee", "winter")
+# [2026-12-16 아리 요청 5] 브리핑 프리셋 — 일반(normal, 기본) / 아리(ahri, 아리님 전용 커스텀 브리핑 규칙)
+BRIEF_PRESETS = ("normal", "ahri")
 HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_STATE_BYTES = 512 * 1024
 
@@ -197,7 +200,8 @@ def clean_settings(patch):
             out[k] = _int(v, 80, 140, 100)
         elif k == "voice_volume":
             out[k] = _int(v, 0, 100, 100)
-        elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art"):
+        elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art",
+                   "web_hide_synergy", "web_hide_radar"):
             b = _bool(v)
             if b is None:
                 dropped.append(str(k))
@@ -212,6 +216,12 @@ def clean_settings(patch):
         elif k == "voice_pack":
             s = str(v or "").strip().lower()
             if s in VOICE_PACKS:
+                out[k] = s
+            else:
+                dropped.append(str(k))
+        elif k == "brief_preset":
+            s = str(v or "").strip().lower()
+            if s in BRIEF_PRESETS:
                 out[k] = s
             else:
                 dropped.append(str(k))
@@ -241,7 +251,7 @@ class WebApi:
 
     코어와 직접 엮이지 않게 콜백만 받는다:
       state_fn()            → 스냅샷 dict (코어가 락 잡고 만든다)
-      settings_fn(patch)    → 실제 저장·적용하고 결과 dict 를 돌려준다
+      settings_fn(patch, save=True) → 적용하고 결과 dict 를 돌려준다. save=False 면 저장하지 않는다(미리보기)
       mode_fn(mode)         → 모드 저장(재시작 안내 문구를 돌려준다)
       voice_fn(pack)        → 보이스 팩 저장
     """
@@ -300,25 +310,34 @@ class WebApi:
             return ""
 
     # ── 설정 ──
-    def apply_settings(self, patch=None):
+    def apply_settings(self, patch=None, save=True):
+        """웹 설정을 적용한다.
+
+        save=True  — 지금까지처럼 적용하고 config.json 에 저장한다(「설정 저장」·빠른 토글·패널 숨기기).
+        save=False — **미리보기**: 화면에만 반영하고 config.json 에는 쓰지 않는다(설정 서랍에서 조작 중).
+        """
         self._hit("apply_settings")
+        save = bool(save)
         clean, dropped = clean_settings(patch)
         if not clean:
             return {"ok": False, "error": "nothing-valid", "dropped": dropped}
         # 모드 변경은 따로 처리한다(재시작이 필요해서 안내문이 다르다)
         mode = clean.pop("ui_mode", None)
-        result = {"ok": True, "dropped": dropped, "applied": clean}
+        result = {"ok": True, "dropped": dropped, "applied": clean, "saved": save}
         if self._settings_fn:
             try:
-                extra = self._settings_fn(clean) or {}
+                extra = self._settings_fn(clean, save=save) or {}
                 result.update(extra if isinstance(extra, dict) else {})
             except Exception as e:
                 return {"ok": False, "error": "%s: %s" % (type(e).__name__, e), "dropped": dropped}
         if mode:
-            try:
-                result["mode"] = self.set_ui_mode(mode)
-            except Exception as e:
-                result["mode"] = {"ok": False, "error": str(e)}
+            if save:
+                try:
+                    result["mode"] = self.set_ui_mode(mode)
+                except Exception as e:
+                    result["mode"] = {"ok": False, "error": str(e)}
+            else:
+                result["mode"] = {"ok": True, "preview": True, "uiMode": mode}
         result["state"] = self._state()
         return result
 
@@ -358,7 +377,7 @@ class WebApi:
         result = {"ok": True, "dropped": dropped, "applied": clean}
         if self._settings_fn:
             try:
-                extra = self._settings_fn(clean) or {}
+                extra = self._settings_fn(clean, save=True) or {}
                 result.update(extra if isinstance(extra, dict) else {})
             except Exception as e:
                 return {"ok": False, "error": "%s: %s" % (type(e).__name__, e), "dropped": dropped}

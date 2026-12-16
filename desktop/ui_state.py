@@ -394,7 +394,10 @@ def settings_json(cfg, mode="web"):
         "posView": bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True))),
         "voicePack": pack,
         "voiceVolume": int(_clamp(_num(cfg.get("brief_volume", cfg.get("voice_volume", 100)), 100), 0, 100)),
+        "briefPreset": ("ahri" if _s(cfg.get("brief_preset") or "", 12).lower() == "ahri" else "normal"),
         "showSynergy": bool(cfg.get("show_synergy", True)),
+        "hideSynergy": bool(cfg.get("web_hide_synergy", False)),
+        "hideRadar": bool(cfg.get("web_hide_radar", False)),
         "frameless": bool(cfg.get("web_frameless", False)),
     }
 

@@ -406,8 +406,9 @@ class ApiTest(unittest.TestCase):
         self.got = {}
         state = {"app": {"version": "84.34"}, "teams": {}}
 
-        def settings_fn(patch):
+        def settings_fn(patch, save=True):
             self.got["settings"] = patch
+            self.got["save"] = save
             return {"ok": True}
 
         def mode_fn(m):
@@ -914,6 +915,298 @@ class BuildTest(unittest.TestCase):
         if "web_ui" not in wf:
             self.skipTest("analyzer-release.yml 게이트 미반영 — 워크플로 권한 필요(패치 전달됨)")
         self.assertIn("web_ui", wf)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🖥 [2026-12-16 아리 요청 1·2·3] 설정 = 미리보기 + 「설정 저장」 + 저장 안 하고 닫기 경고
+# ════════════════════════════════════════════════════════════════
+class SettingsSaveFlowTest(unittest.TestCase):
+    """서랍 안 조작은 화면에만(미리보기), config.json 은 「설정 저장」에서만, 닫을 땐 경고."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def test_save_button_in_drawer_footer(self):
+        drawer = self.html.split('class="drawer"', 1)[1].split("</aside>", 1)[0]
+        self.assertIn('id="saveSettingsBtn"', drawer, "설정 서랍 안에 저장 버튼")
+        self.assertRegex(drawer, r'<button class="save-btn" id="saveSettingsBtn"[^>]*>\s*설정 저장\s*</button>')
+        self.assertIn("drawer-actions", drawer, "서랍 하단 고정 푸터")
+        self.assertIn('id="dirtyNote"', drawer)
+        # 기본값 복원 버튼은 서랍 안 → 저장 버튼과 같은 규칙(아래 테스트)
+        self.assertIn('id="resetSettingsBtn"', drawer)
+
+    def test_close_warning_text_and_three_buttons(self):
+        self.assertIn("변경된 설정이 저장되지 않았습니다. 저장하지 않고 닫으시겠습니까?", self.html)
+        self.assertIn('id="closeWarn"', self.html)
+        for bid, label in (("warnCancel", "취소"), ("warnDiscard", "저장 안 하고 닫기"), ("warnSave", "저장 후 닫기")):
+            self.assertIn('id="%s"' % bid, self.html, bid)
+            self.assertIn(label, self.html, label)
+
+    def test_drawer_controls_go_through_preview(self):
+        # 서랍 안 조작은 setDraft(미리보기)만, 저장은 버튼에서
+        for frag in ("if (S.drawerOpen) { setDraft({ theme: b.dataset.theme }); return; }",
+                     "if (S.drawerOpen) { setDraft({ web_accent: b.dataset.accent }); return; }",
+                     "if (S.drawerOpen) { setDraft({ web_accent: e.target.value }); return; }",
+                     "if (S.drawerOpen) setDraft(patch); else savePatch(patch);",
+                     "if (S.drawerOpen) { setDraft({ web_animation: e.target.checked }); return; }",
+                     "if (S.drawerOpen) { setDraft({ web_side_art: e.target.checked }); return; }",
+                     "if (S.drawerOpen) { setDraft({ web_pos_view: b.dataset.pos === '1' }); return; }",
+                     "setDraft({ voice_pack: b.dataset.voice });",
+                     "if (S.drawerOpen) { setDraft({ ui_mode: b.dataset.mode }); return; }",
+                     "if (S.drawerOpen) { setDraft({ brief_preset: b.dataset.brief }); return; }"):
+            self.assertIn(frag, self.js, frag)
+        # 서랍 밖(상단 바) 빠른 토글은 지금처럼 즉시 저장
+        self.assertIn("$('#animToggle').addEventListener('click', () => setAnim(!S.anim, true));", self.js)
+
+    def test_preview_call_never_saves(self):
+        self.assertIn("S.bridge.apply_settings(patch, false)", self.js)   # 미리보기
+        self.assertIn("S.bridge.apply_settings(patch, true)", self.js)    # 설정 저장
+        self.assertIn("delete patch.ui_mode", self.js)                    # 화면 모드는 저장할 때만
+
+    def test_dirty_snapshot_close_warning_wiring(self):
+        for frag in ("savedSnapshot", "draftPatchOf", "isDirty", "updateDirtyUi", "schedulePreview",
+                     "sendPreview", "saveDraft", "discardDraft", "requestClose"):
+            self.assertIn(frag, self.js, frag)
+        # ×·백드롭·Esc 모두 같은 경고 경로
+        self.assertIn("$('#drawerClose').addEventListener('click', requestClose);", self.js)
+        self.assertIn("$('#drawerScrim').addEventListener('click', requestClose);", self.js)
+        self.assertIn("if (S.drawerOpen) requestClose();", self.js)
+        # 저장 성공 토스트
+        self.assertIn("설정이 저장되었습니다", self.js)
+        # 경고 없이 바로 닫지 않게(저장 안 한 변경이 있으면 모달)
+        self.assertIn("if (!isDirty()) { closeDrawer(); return; }", self.js)
+        self.assertIn("showWarn(true)", self.js)
+
+    def test_reset_button_is_preview_then_save(self):
+        seg = self.js.split("async function resetSettings()", 1)[1].split("clearTimeout(patchTimer)", 1)[0]
+        self.assertIn("if (S.drawerOpen)", seg)
+        self.assertIn("setDraft(", seg)
+        self.assertIn("web_side_art: false", seg)
+        self.assertIn("brief_preset: 'normal'", seg)
+
+    def test_css_for_save_button_and_warning(self):
+        rules = css_rules(self.css)
+        self.assertTrue([d for s, d in rules if s.strip() == ".drawer-actions"])
+        save = [d for s, d in rules if s.strip() == ".save-btn"]
+        self.assertTrue(save and "margin-left:auto" in save[0].replace(" ", ""))
+        self.assertTrue([s for s, _ in rules if ".save-btn.is-dirty" in s], ".save-btn.is-dirty")
+        self.assertTrue([s for s, _ in rules if s.strip() == ".modal-scrim"])
+        self.assertTrue([s for s, _ in rules if s.strip() == ".dirty-note"])
+
+
+# ════════════════════════════════════════════════════════════════
+# 🖥 [2026-12-16 아리 요청 4] 우측 패널 개별 숨기기
+# ════════════════════════════════════════════════════════════════
+class PanelHideTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def test_synergy_group_wraps_three_cards_and_bubble(self):
+        start = self.html.index('id="synGroup"')
+        end = self.html.index('class="radar-card"')
+        block = self.html[start:end]
+        for frag in ('id="synGood"', 'id="bubble"', 'id="synBad"', 'id="synNemesis"', 'id="hideSynBtn"'):
+            self.assertIn(frag, block, frag)
+
+    def test_hide_buttons_on_panels(self):
+        nem = self.html[self.html.index('id="synNemesis"'):]
+        nem = nem[:nem.index("</article>")]
+        self.assertIn('id="hideSynBtn"', nem, "적팀 인간상성 패널 안")
+        self.assertIn("숨기기", nem)
+        radar = self.html[self.html.index('class="radar-card"'):]
+        head = radar[:radar.index("</header>")]
+        self.assertIn('id="hideRadarBtn"', head, "라인 전투력 헤더(우측 상단)")
+        self.assertIn("숨기기", head)
+        # 다크/라이트 테마를 따라가는 작은 버튼
+        self.assertIn(".mini-btn", self.css)
+        self.assertIn("var(--", self.css[self.css.index(".mini-btn"):self.css.index(".mini-btn") + 400])
+
+    def test_restore_chips_hidden_until_needed(self):
+        for frag, label in (('id="synRestore"', "시너지·상성 펼치기"),
+                            ('id="radarRestore"', "라인 전투력 펼치기")):
+            self.assertIn(frag, self.html, frag)
+            self.assertIn(label, self.html, label)
+            self.assertRegex(self.html, r'id="%s"[^>]*hidden' % frag.split('"')[1])
+        self.assertIn(".restore-chip", self.css)
+
+    def test_hide_state_saved_immediately_and_separate_from_drawer(self):
+        self.assertIn("web_hide_synergy", self.js)
+        self.assertIn("web_hide_radar", self.js)
+        self.assertIn("applyPanelVisibility", self.js)
+        fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
+        self.assertNotIn("hideSynergy", fields, "패널 숨김은 설정 dirty 와 엋이지 않는다")
+        self.assertNotIn("hideRadar", fields)
+        seg = self.js.split("async function setPanelHidden", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("apply_settings(patch, true)", seg, "누르면 바로 저장")
+
+
+class HiddenPanelsStateTest(unittest.TestCase):
+    def test_clean_accepts_hide_flags(self):
+        clean, dropped = M.clean_settings({"web_hide_synergy": "on", "web_hide_radar": 0})
+        self.assertIs(clean["web_hide_synergy"], True)
+        self.assertIs(clean["web_hide_radar"], False)
+        self.assertEqual(dropped, [])
+        bad, dropped2 = M.clean_settings({"web_hide_synergy": {"x": 1}})
+        self.assertNotIn("web_hide_synergy", bad)
+        self.assertIn("web_hide_synergy", dropped2)
+
+    def test_settings_json_and_snapshot_carry_hide_flags(self):
+        s = U.settings_json({"web_hide_synergy": True, "web_hide_radar": False})
+        self.assertIs(s["hideSynergy"], True)
+        self.assertIs(s["hideRadar"], False)
+        d = U.settings_json({})
+        self.assertIs(d["hideSynergy"], False, "기본은 둘 다 보임")
+        self.assertIs(d["hideRadar"], False)
+        snap_ = U.build_snapshot(gui(), cfg={"web_hide_synergy": True, "web_hide_radar": True})
+        self.assertIs(snap_["settings"]["hideSynergy"], True)
+        self.assertIs(snap_["settings"]["hideRadar"], True)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🖥 [2026-12-16 아리 요청 1] 미리보기(save=False) vs 저장(save=True)
+# ════════════════════════════════════════════════════════════════
+class PreviewSaveTest(unittest.TestCase):
+    def make(self):
+        got = {}
+
+        def settings_fn(patch, save=True):
+            got["settings"] = patch
+            got["save"] = save
+            return {"ok": True, "saved": save}
+
+        api = M.WebApi(state_fn=lambda: {"ok": True}, settings_fn=settings_fn,
+                       mode_fn=lambda m: got.setdefault("mode", m))
+        return api, got
+
+    def test_preview_does_not_save(self):
+        api, got = self.make()
+        res = api.apply_settings({"web_opacity": 44}, False)
+        self.assertTrue(res["ok"])
+        self.assertEqual(got["settings"], {"web_opacity": 44})
+        self.assertIs(got["save"], False, "미리보기는 저장하지 않는다")
+        self.assertIs(res["saved"], False)
+        self.assertIn("state", res)
+
+    def test_save_flag_defaults_to_true(self):
+        api, got = self.make()
+        res = api.apply_settings({"web_opacity": 44})
+        self.assertIs(got["save"], True)
+        self.assertIs(res["saved"], True)
+
+    def test_preview_mode_change_does_not_switch_mode(self):
+        api, got = self.make()
+        res = api.apply_settings({"ui_mode": "low"}, False)
+        self.assertNotIn("mode", got, "재시작이 필요한 모드는 저장할 때만 바꿈")
+        self.assertTrue(res["mode"].get("preview"))
+
+
+class WebApplySettingsSourceTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    def test_save_config_is_guarded_by_save(self):
+        fn = next(n for n in ast.walk(self.tree)
+                  if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings")
+        self.assertEqual([a.arg for a in fn.args.args], ["patch", "save"])
+        guarded = False
+        for node in ast.walk(fn):
+            if isinstance(node, ast.If) and isinstance(node.test, ast.Name) and node.test.id == "save":
+                for sub in ast.walk(node):
+                    if (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+                            and sub.func.id == "save_config"):
+                        guarded = True
+        self.assertTrue(guarded, "save_config 가 'if save:' 안에 있다")
+
+    def test_new_keys_are_wired(self):
+        body = ast.dump(next(n for n in ast.walk(self.tree)
+                             if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings"))
+        for key in ("web_hide_synergy", "web_hide_radar", "brief_preset"):
+            self.assertIn(key, body, key)
+
+    def test_config_defaults(self):
+        self.assertIn('"web_hide_synergy": False', self.src)
+        self.assertIn('"web_hide_radar": False', self.src)
+        self.assertIn('"brief_preset": "normal"', self.src)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🎙 [2026-12-16 아리 요청 5] 브리핑 프리셋 — 일반 / 아리(백지)
+# ════════════════════════════════════════════════════════════════
+class BriefPresetTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.html = read(os.path.join(WEB, "index.html"))
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def _ns(self, preset):
+        ns = {"APP_CONFIG": {"brief_preset": preset}, "BRIEF_PRESETS": ("normal", "ahri")}
+        exec(self._fn("_brief_preset"), ns)
+        exec(self._fn("_brief_preset_off"), ns)
+        return ns
+
+    def test_preset_values_and_fallback(self):
+        self.assertEqual(self._ns("normal")["_brief_preset"](), "normal")
+        self.assertFalse(self._ns("normal")["_brief_preset_off"]())
+        self.assertEqual(self._ns("ahri")["_brief_preset"](), "ahri")
+        self.assertTrue(self._ns("ahri")["_brief_preset_off"]())
+        for weird in ("weird", "", "AHRI?") :
+            self.assertEqual(self._ns(weird)["_brief_preset"](), "normal", weird)
+            self.assertFalse(self._ns(weird)["_brief_preset_off"](), weird)
+
+    def test_ahri_preset_skips_briefing(self):
+        # 아리 프리셋 = 기존 브리핑 세팅을 모두 비운 백지 — 문장을 만들지 않는다
+        ns = self._ns("ahri")
+        exec(self._fn("_build_ingame_briefing"), ns)
+        self.assertEqual(ns["_build_ingame_briefing"]({"blue_wr": 70}), [])
+        ns = self._ns("ahri")
+        exec(self._fn("_brief_ai_comment"), ns)
+        self.assertEqual(ns["_brief_ai_comment"]({}), "")
+        ns = self._ns("ahri")
+        exec(self._fn("_brief_objective_call"), ns)
+        self.assertEqual(ns["_brief_objective_call"]({}, {}), "")
+
+    def test_briefing_ticks_are_gated_before_speaking(self):
+        for fn_name in ("_ingame_briefing_tick", "_ingame_objective_tick"):
+            seg = self._fn(fn_name)
+            self.assertIn("_brief_preset_off()", seg, fn_name)
+            self.assertLess(seg.index("_brief_preset_off()"), seg.index("_voice_vol"), fn_name)
+
+    def test_drawer_ui_and_dirty_fields(self):
+        self.assertIn('id="briefSeg"', self.html)
+        self.assertIn('data-brief="normal"', self.html)
+        self.assertIn('data-brief="ahri"', self.html)
+        self.assertIn("일반은 현재 기본 브리핑 세팅, 아리는 기존 브리핑을 모두 비운 아리님 전용 프리셋이에요.", self.html)
+        fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
+        self.assertIn("briefPreset", fields, "dirty·저장·경고 원복에 포함")
+        self.assertIn("brief_preset", self.js)
+
+    def test_clean_and_reset(self):
+        clean, dropped = M.clean_settings({"brief_preset": "ahri"})
+        self.assertEqual(clean["brief_preset"], "ahri")
+        self.assertEqual(dropped, [])
+        bad, dr = M.clean_settings({"brief_preset": "custom"})
+        self.assertNotIn("brief_preset", bad)
+        self.assertIn("brief_preset", dr)
+        self.assertEqual(M.RESET_SETTINGS["brief_preset"], "normal")
+
+    def test_settings_json_brief_preset(self):
+        self.assertEqual(U.settings_json({})["briefPreset"], "normal")
+        self.assertEqual(U.settings_json({"brief_preset": "ahri"})["briefPreset"], "ahri")
+        self.assertEqual(U.settings_json({"brief_preset": "nope"})["briefPreset"], "normal")
 
 
 def load_tests(loader, standard_tests, pattern):

@@ -53,6 +53,7 @@
   const DEMO_DEFAULTS = {
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
     animation: true, sideArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
+    briefPreset: 'normal',
   };
 
   const S = {
@@ -68,6 +69,15 @@
     drawerOpen: false,
     voiceAudio: null,
     voicePlaying: '',
+    // 🖥 [아리 요청 1·2·3] 설정은 '미리보기 → 설정 저장' 두 단계. 서랍을 열 때의 저장본(savedSnapshot)과
+    //   지금 서랍 안 초안(draft)을 비교해 dirty 를 판단한다.
+    savedSnapshot: null,
+    draft: null,
+    dirty: false,
+    warnOpen: false,
+    previewTimer: 0,
+    hideSynergy: false,
+    hideRadar: false,
   };
 
   // ── 작은 도우미 ─────────────────────────────────────────────
@@ -82,6 +92,202 @@
     el.hidden = false;
     clearTimeout(toast._t);
     toast._t = setTimeout(() => { el.hidden = true; }, ms);
+  }
+
+  // ── 설정 미리보기 / 설정 저장 (🖥 아리 요청 1·2·3) ───────────────
+  //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
+  const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
+                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'uiMode'];
+  const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
+    fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
+    posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
+    briefPreset: 'brief_preset', uiMode: 'ui_mode' };
+  const KEY_FIELD = Object.keys(FIELD_KEY).reduce((m, k) => { m[FIELD_KEY[k]] = k; return m; }, {});
+
+  function settingsOf() {
+    return (S.snap && S.snap.settings) || S.settings || {};
+  }
+
+  function settingsToDraft(st) {
+    st = st || {};
+    return {
+      theme: st.theme || 'default',
+      accent: String(st.accent || '').toLowerCase(),
+      opacity: st.opacity == null ? 78 : Number(st.opacity),
+      glow: st.glow == null ? 70 : Number(st.glow),
+      fontScale: st.fontScale == null ? 100 : Number(st.fontScale),
+      animation: !!st.animation,
+      sideArt: !!st.sideArt,
+      posView: st.posView !== false,
+      voicePack: st.voicePack || 'default',
+      voiceVolume: st.voiceVolume == null ? 100 : Number(st.voiceVolume),
+      briefPreset: st.briefPreset === 'ahri' ? 'ahri' : 'normal',
+      uiMode: st.uiMode || 'web',
+    };
+  }
+
+  function draftPatchOf(from, to) {        // 바뀐 값만 서버 키 이름으로 뽑는다
+    const patch = {};
+    SETTING_FIELDS.forEach((f) => {
+      if (String(from[f]) !== String(to[f])) patch[FIELD_KEY[f]] = to[f];
+    });
+    return patch;
+  }
+
+  function isDirty() {
+    if (!S.draft || !S.savedSnapshot) return false;
+    return SETTING_FIELDS.some((f) => String(S.draft[f]) !== String(S.savedSnapshot[f]));
+  }
+
+  function updateDirtyUi() {
+    S.dirty = isDirty();
+    const btn = $('#saveSettingsBtn');
+    if (btn) { btn.disabled = !S.dirty; btn.classList.toggle('is-dirty', S.dirty); }
+    show($('#dirtyNote'), S.dirty);
+  }
+
+  // 화면 즉시 반영(파이썬 왕복을 기다리지 않는다 — 슬라이더·색을 끌 때 바로 보이도록)
+  function applyLocalPreview(patch) {
+    const root = document.documentElement.style;
+    if (patch.web_accent) {
+      root.setProperty('--accent', patch.web_accent);
+      root.setProperty('--accent-h', patch.web_accent);
+    }
+    if (patch.web_opacity != null) root.setProperty('--op', patch.web_opacity / 100);
+    if (patch.web_glow != null) root.setProperty('--glow', patch.web_glow / 100);
+    if (patch.web_font_scale != null) root.setProperty('--fs', patch.web_font_scale / 100);
+    if (patch.web_animation != null) setAnim(!!patch.web_animation, false);
+    if (patch.web_side_art != null) setSideArt(!!patch.web_side_art, false);
+    if (patch.voice_volume != null && S.voiceAudio) {
+      const v = Math.max(0, Math.min(100, Number(patch.voice_volume)));
+      S.voiceAudio.volume = v / 100;
+      S.voiceAudio.muted = v <= 0;
+    }
+    if (patch.theme && !S.bridge) {          // 미리보기(브라우저)에서만 근사 색으로 보여 준다
+      const t = THEMES.find((x) => x.key === patch.theme);
+      if (t) applyDemoTheme(t);
+    }
+  }
+
+  function setDraft(patch) {
+    if (!S.draft) S.draft = settingsToDraft(settingsOf());
+    const next = {};
+    Object.keys(patch).forEach((k) => { const f = KEY_FIELD[k]; if (f) next[f] = patch[k]; });
+    Object.assign(S.draft, next);
+    applyLocalPreview(patch);
+    syncControls(S.draft);                   // 서랍 안 표시(체크·마커·숫자)를 초안에 맞춘다
+    updateDirtyUi();
+    schedulePreview();
+  }
+
+  function schedulePreview() {
+    clearTimeout(S.previewTimer);
+    S.previewTimer = setTimeout(sendPreview, 220);
+  }
+
+  // 파이썬에 '미리보기'만 청한다(apply_settings(patch, false)) — config.json 은 건드리지 않는다.
+  async function sendPreview() {
+    if (!S.bridge || !S.drawerOpen || !S.draft) return;
+    const patch = draftPatchOf(S.savedSnapshot, S.draft);
+    delete patch.ui_mode;                    // 화면 모드는 저장할 때만(재시작 안내가 따라붙는다)
+    if (!Object.keys(patch).length) return;
+    try {
+      const res = await S.bridge.apply_settings(patch, false);
+      if (res && res.ok && res.state) {
+        S.snap = res.state;
+        if (res.state.theme) themeVars(res.state.theme);
+        if (res.state.settings) { S.settings = res.state.settings; applyPanelVisibility(res.state.settings); }
+      }
+    } catch (e) { /* 미리보기 실패는 조용히 넘어간다 — 저장은 따로 한다 */ }
+  }
+
+  function showWarn(on) {
+    S.warnOpen = !!on;
+    show($('#closeWarn'), S.warnOpen);
+  }
+
+  function requestClose() {
+    if (!S.drawerOpen) return;
+    if (!isDirty()) { closeDrawer(); return; }
+    showWarn(true);
+  }
+
+  // 「설정 저장」 — 바뀐 값만 apply_settings(patch, true) 로 보내 config.json 에 쓰게 한다.
+  async function saveDraft(closeAfter) {
+    const patch = draftPatchOf(S.savedSnapshot, S.draft || S.savedSnapshot);
+    if (!Object.keys(patch).length) { updateDirtyUi(); if (closeAfter) closeDrawer(); return true; }
+    if (!S.bridge) { toast('미리보기 모드 — 설정을 저장할 수 없어요'); return false; }
+    const btn = $('#saveSettingsBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await S.bridge.apply_settings(patch, true);
+      if (res && res.ok) {
+        if (res.state) render(res.state);
+        S.savedSnapshot = settingsToDraft((res.state && res.state.settings) || S.draft);
+        S.draft = Object.assign({}, S.savedSnapshot);
+        updateDirtyUi();
+        if (res.mode && res.mode.note) showModeNote(res.mode.note);
+        toast('설정이 저장되었습니다');
+        if (closeAfter) closeDrawer();
+        return true;
+      }
+      toast('설정을 저장하지 못했어요' + (res && res.error ? ': ' + res.error : ''));
+    } catch (e) {
+      toast('설정 저장 실패: ' + e);
+    }
+    updateDirtyUi();
+    return false;
+  }
+
+  // 「저장 안 하고 닫기」 — 저장된 스냅샷으로 화면을 되돌리고 닫는다.
+  async function discardDraft() {
+    const revert = draftPatchOf(S.draft || {}, S.savedSnapshot || {});
+    showWarn(false);
+    S.draft = Object.assign({}, S.savedSnapshot || {});
+    closeDrawer();
+    if (!Object.keys(revert).length) return;
+    applyLocalPreview(revert);
+    if (S.bridge) {
+      try {
+        const res = await S.bridge.apply_settings(revert, false);
+        if (res && res.ok && res.state) render(res.state);
+      } catch (e) { /* 다음 폴링이 저장본으로 다시 그린다 */ }
+    }
+    toast('저장하지 않고 닫았어요');
+  }
+
+  // ── 우측 패널 숨기기/펼치기 (🖥 아리 요청 4) ────────────────────
+  //   설정 서랍의 dirty 와 엮지 않는다 — 누르면 바로 저장되는 별도 상태(web_hide_synergy·web_hide_radar).
+  function applyPanelVisibility(st) {
+    st = st || {};
+    // 넘어온 값만 반영한다(초안에는 없는 키라, 값이 없으면 지금 상태를 그대로 둔다)
+    if (st.hideSynergy != null) S.hideSynergy = !!st.hideSynergy;
+    if (st.hideRadar != null) S.hideRadar = !!st.hideRadar;
+    show($('#synGroup'), !S.hideSynergy);
+    show($('#synRestore'), S.hideSynergy);
+    show($('#radarCard'), !S.hideRadar);
+    show($('#radarRestore'), S.hideRadar);
+  }
+
+  async function setPanelHidden(which, hidden) {
+    hidden = !!hidden;
+    const key = which === 'radar' ? 'web_hide_radar' : 'web_hide_synergy';
+    applyPanelVisibility({ hideSynergy: which === 'radar' ? S.hideSynergy : hidden,
+                           hideRadar: which === 'radar' ? hidden : S.hideRadar });
+    if (!S.bridge) {
+      if (S.settings) S.settings[which === 'radar' ? 'hideRadar' : 'hideSynergy'] = hidden;
+      return;
+    }
+    const patch = {}; patch[key] = hidden;
+    try {
+      const res = await S.bridge.apply_settings(patch, true);   // 패널 상태는 바로 저장
+      if (res && res.ok && res.state) {
+        S.snap = res.state;
+        if (res.state.settings) { S.settings = res.state.settings; applyPanelVisibility(res.state.settings); }
+      }
+    } catch (e) {
+      toast('패널 상태를 저장하지 못했어요');
+    }
   }
 
   function themeVars(t) {
@@ -350,8 +556,14 @@
     renderSynergy('nemesis', syn.nemesis);
     renderBubble((snap.briefing && snap.briefing.text) || '');
     renderRadar(snap.radar);
-    if (snap.theme) themeVars(snap.theme);
-    if (snap.settings) syncControls(snap.settings);
+    if (S.drawerOpen) {
+      // 서랍을 열어 둔 동안의 기준은 '초안' — 1초 폴링이 미리보기를 저장본으로 되돌리지 않게 한다.
+      if (snap.settings) S.settings = snap.settings;
+      applyPanelVisibility(snap.settings);
+    } else {
+      if (snap.theme) themeVars(snap.theme);
+      if (snap.settings) syncControls(snap.settings);
+    }
   }
 
   // ── 설정 UI ─────────────────────────────────────────────────
@@ -379,6 +591,7 @@
           syncControls(S.settings);
         }
       }
+      if (S.drawerOpen) { setDraft({ theme: b.dataset.theme }); return; }
       savePatch({ theme: b.dataset.theme });
     });
   }
@@ -390,7 +603,9 @@
     box._built = true;
     box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-accent]');
-      if (b) savePatch({ web_accent: b.dataset.accent });
+      if (!b) return;
+      if (S.drawerOpen) { setDraft({ web_accent: b.dataset.accent }); return; }
+      savePatch({ web_accent: b.dataset.accent });
     });
   }
 
@@ -433,8 +648,12 @@
     // 포지션 뷰 / 보이스
     mark(st.posView ? 1 : 0, '#posSeg button', 'data-pos');
     mark(st.voicePack || 'default', '#voiceSeg button', 'data-voice');
+    // 🗣 [아리 요청 5] 브리핑 프리셋 — 일반(기본 브리핑) / 아리(브리핑을 모두 비운 백지)
+    mark(st.briefPreset === 'ahri' ? 'ahri' : 'normal', '#briefSeg button', 'data-brief');
     const tab = $('#posViewTab');
     if (tab) tab.textContent = st.posView ? '포지션별' : '전체라인';
+    // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다
+    applyPanelVisibility(st);
   }
 
   function setAnim(on, persist = true) {
@@ -566,6 +785,16 @@
   // ── 기본값으로 돌아가기 ────────────────────────────────────────
   async function resetSettings() {
     stopVoicePreview();
+    // 🖥 [아리 요청 1] 서랍 안에서는 '미리보기'로만 적용한다 — 저장은 「설정 저장」 버튼.
+    //   (기본값 복원 후 저장하지 않고 닫으려 해도 같은 경고가 뜨도록 dirty 를 그대로 쓴다)
+    if (S.drawerOpen) {
+      clearTimeout(S.previewTimer);
+      setDraft({ theme: 'default', web_accent: '', web_opacity: 78, web_glow: 70, web_font_scale: 100,
+                 web_animation: true, web_side_art: false, web_pos_view: true,
+                 voice_pack: 'default', voice_volume: 100, brief_preset: 'normal' });
+      toast('기본값을 미리 보여 드려요 — 「설정 저장」을 누르면 저장돼요', 3200);
+      return;
+    }
     clearTimeout(patchTimer);
     patchQueue = {};
     if (S.bridge) {
@@ -599,17 +828,22 @@
     toast('기본값으로 되돌렸어요');
   }
 
-  // ── 설정 서랍 열고 닫기 ─────────────────────────────────────
+  // ── 설정 서랍 열고 닫기 ─────────────────────────────────────────
   function openDrawer() {
     S.drawerOpen = true;
+    S.savedSnapshot = settingsToDraft(settingsOf());   // 서랍을 연 순간의 '저장된' 설정
+    S.draft = Object.assign({}, S.savedSnapshot);
     show($('#drawer'), true);
     show($('#drawerScrim'), true);
     buildSwatches();
     buildAccentChips();
-    if (S.settings) syncControls(S.settings);
+    syncControls(S.draft);
+    updateDirtyUi();
   }
   function closeDrawer() {
     S.drawerOpen = false;
+    clearTimeout(S.previewTimer);
+    showWarn(false);
     show($('#drawer'), false);
     show($('#drawerScrim'), false);
   }
@@ -752,18 +986,47 @@
     window.addEventListener('load', () => setTimeout(() => { if (!S.started) boot(); }, 600));
 
     $('#settingsBtn').addEventListener('click', openDrawer);
-    $('#drawerClose').addEventListener('click', closeDrawer);
-    $('#drawerScrim').addEventListener('click', closeDrawer);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.drawerOpen) closeDrawer(); });
+    // 🖥 [아리 요청 3] ×·백드롭·Esc 모두 같은 길로 — 저장 안 한 변경이 있으면 먼저 경고한다
+    $('#drawerClose').addEventListener('click', requestClose);
+    $('#drawerScrim').addEventListener('click', requestClose);
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (S.warnOpen) { showWarn(false); return; }        // 경고창만 닫기(계속 편집)
+      if (S.drawerOpen) requestClose();
+    });
+
+    // 설정 저장·경고 버튼
+    $('#saveSettingsBtn').addEventListener('click', () => saveDraft(false));
+    $('#warnCancel').addEventListener('click', () => showWarn(false));
+    $('#warnDiscard').addEventListener('click', discardDraft);
+    $('#warnSave').addEventListener('click', () => saveDraft(true));
+    $('#closeWarn').addEventListener('click', (e) => { if (e.target && e.target.id === 'closeWarn') showWarn(false); });
+
+    // 🖥 [아리 요청 4] 우측 패널 숟기기·펼치기 — 누르면 바로 저장(설정 서랍과 무관)
+    const hideSyn = $('#hideSynBtn');
+    if (hideSyn) hideSyn.addEventListener('click', () => setPanelHidden('synergy', true));
+    const showSyn = $('#synRestore');
+    if (showSyn) showSyn.addEventListener('click', () => setPanelHidden('synergy', false));
+    const hideRadar = $('#hideRadarBtn');
+    if (hideRadar) hideRadar.addEventListener('click', () => setPanelHidden('radar', true));
+    const showRadar = $('#radarRestore');
+    if (showRadar) showRadar.addEventListener('click', () => setPanelHidden('radar', false));
 
     $('#animToggle').addEventListener('click', () => setAnim(!S.anim, true));
-    $('#setAnim').addEventListener('change', (e) => setAnim(e.target.checked, true));
-    $('#setSideArt').addEventListener('change', (e) => setSideArt(e.target.checked, true));
+    $('#setAnim').addEventListener('change', (e) => {
+      if (S.drawerOpen) { setDraft({ web_animation: e.target.checked }); return; }
+      setAnim(e.target.checked, true);
+    });
+    $('#setSideArt').addEventListener('change', (e) => {
+      if (S.drawerOpen) { setDraft({ web_side_art: e.target.checked }); return; }
+      setSideArt(e.target.checked, true);
+    });
 
     $('#modeSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
       if (!b) return;
       mark(b.dataset.mode, '#modeSeg button', 'data-mode');
+      if (S.drawerOpen) { setDraft({ ui_mode: b.dataset.mode }); return; }
       savePatch({ ui_mode: b.dataset.mode });
     });
     $('#restartBtn').addEventListener('click', () => {
@@ -773,20 +1036,37 @@
 
     $('#posSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-pos]');
-      if (b) savePatch({ web_pos_view: b.dataset.pos === '1' });
+      if (!b) return;
+      if (S.drawerOpen) { setDraft({ web_pos_view: b.dataset.pos === '1' }); return; }
+      savePatch({ web_pos_view: b.dataset.pos === '1' });
     });
     $('#voiceSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-voice]');
       if (!b) return;
       mark(b.dataset.voice, '#voiceSeg button', 'data-voice');
+      if (S.drawerOpen) {
+        setDraft({ voice_pack: b.dataset.voice });      // 미리듣기는 그대로 — 초안만 바뀐다
+        playVoicePreview(b.dataset.voice);
+        return;
+      }
       savePatch({ voice_pack: b.dataset.voice, spell_voice_pack: 'ari' });
       if (S.settings) S.settings.voicePack = b.dataset.voice;
       playVoicePreview(b.dataset.voice);
     });
+    // 🗣 [아리 요청 5] 브리핑 프리셋 — 서랍 안 값이라 저장 버튼으로만 확정된다
+    const briefSeg = $('#briefSeg');
+    if (briefSeg) briefSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-brief]');
+      if (!b) return;
+      mark(b.dataset.brief, '#briefSeg button', 'data-brief');
+      if (S.drawerOpen) { setDraft({ brief_preset: b.dataset.brief }); return; }
+      savePatch({ brief_preset: b.dataset.brief });
+    });
     const vpBtn = $('#voicePreviewBtn');
     if (vpBtn) vpBtn.addEventListener('click', () => {
       const on = $('#voiceSeg button.on');
-      playVoicePreview((on && on.dataset.voice) || (S.settings && S.settings.voicePack) || 'default');
+      playVoicePreview((on && on.dataset.voice) || (S.draft && S.draft.voicePack) ||
+                       (S.settings && S.settings.voicePack) || 'default');
     });
     const resetBtn = $('#resetSettingsBtn');
     if (resetBtn) resetBtn.addEventListener('click', resetSettings);
@@ -797,7 +1077,7 @@
       el.addEventListener('input', () => {
         setText($(out), el.value + '%');
         const patch = {}; patch[key] = Number(el.value);
-        savePatch(patch);
+        if (S.drawerOpen) setDraft(patch); else savePatch(patch);
       });
     };
     bindRange('#setOpacity', 'web_opacity', '#opOut');
@@ -807,12 +1087,19 @@
     const vvEl = $('#setVoiceVol');
     if (vvEl) vvEl.addEventListener('input', () => {
       const n = Math.max(0, Math.min(100, Number(vvEl.value)));
-      if (S.settings) S.settings.voiceVolume = n;
+      if (S.drawerOpen) { if (S.draft) S.draft.voiceVolume = n; }
+      else if (S.settings) S.settings.voiceVolume = n;
       if (S.voiceAudio) { S.voiceAudio.volume = n / 100; S.voiceAudio.muted = n <= 0; }
     });
 
-    $('#setAccent').addEventListener('input', (e) => savePatch({ web_accent: e.target.value }));
-    $('#accentReset').addEventListener('click', () => savePatch({ web_accent: '' }));
+    $('#setAccent').addEventListener('input', (e) => {
+      if (S.drawerOpen) { setDraft({ web_accent: e.target.value }); return; }
+      savePatch({ web_accent: e.target.value });
+    });
+    $('#accentReset').addEventListener('click', () => {
+      if (S.drawerOpen) { setDraft({ web_accent: '' }); return; }
+      savePatch({ web_accent: '' });
+    });
 
     $('#tabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-nav]');

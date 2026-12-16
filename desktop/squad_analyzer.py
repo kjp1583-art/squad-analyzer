@@ -381,6 +381,8 @@ def load_config():
                    "ingame_tts_briefing": True,   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
                    "ingame_brief_ari": True,   # 🎙 [v83.98] 브리핑을 아리 음성 42종으로(끄면 뉴럴 TTS)
                    "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ / 'winter'=겨울(브리핑+스펠 동시 적용)
+                   # 🗣 [2026-12-16 아리 요청 5] 브리핑 프리셋 — 'normal'=지금까지의 기본 브리핑 / 'ahri'=기존 브리핑을 모두 비운 백지(발화 없음)
+                   "brief_preset": "normal",
                    "spell_voice_pack": "ari",   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
                    "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
                    "spell_volume": 100,        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
@@ -396,6 +398,9 @@ def load_config():
                    "web_glow": 70,             # 글로우 강도 0~100(%)
                    "web_font_scale": 100,      # 글자 크기 80~140(%)
                    "web_pos_view": True,       # 대기실 모스트: 현재 포지션(True) / 전체 라인(False)
+                   # 🖥 [2026-12-16 아리 요청 4] 우측 패널 개별 숨김 — 설정창이 아니라 패널의 작은 버튼으로 접는다.
+                   "web_hide_synergy": False,  # 고승률 시너지·역시너지 경보·적팀 인간상성 3패널(+말풍선) 접음
+                   "web_hide_radar": False,    # 라인 전투력 레이더 카드 접음
                    "web_frameless": False}     # 창 테두리 없이(기본 꺼짐 — 네이티브 최소화/최대화를 살린다)
     # [v82.30] lol_auto_show 기본값을 설정 UI(True)와 일치시킴
     try:
@@ -12217,6 +12222,29 @@ def _brief_trim(sentences, max_chars=None):
         out.append(s)
     return out
 
+# ────────────────────────────────────────────────
+# 🗣 [2026-12-16 아리 요청 5] 인게임 브리핑 프리셋 (설정 서랍 「브리핑 프리셋」)
+#   · normal(일반, 기본) — 지금까지의 스해분PRO 인게임 브리핑·AI 코치 세팅이 전부 동작한다.
+#   · ahri(아리)        — 기존 브리핑 세팅을 모두 비운 백지 상태: 시작 브리핑·오브젝트 콜·AI 코치 문장을
+#                         만들지도 재생하지도 않고 조용히 건너뛰다(크래시·빈 문장 출력 없음).
+#                         설정 창의 🔊 보이스 팩 미리듣기는 '브리핑'이 아니라서 그대로 동작한다.
+BRIEF_PRESETS = ("normal", "ahri")
+
+
+def _brief_preset():
+    """지금 적용된 브리핑 프리셋 — 모르는 값이나 빈 값은 기본(normal)으로 본다."""
+    try:
+        p = str(APP_CONFIG.get("brief_preset", "normal") or "normal").strip().lower()
+    except Exception:
+        p = "normal"
+    return p if p in BRIEF_PRESETS else "normal"
+
+
+def _brief_preset_off():
+    """아리 프리셋(백지)이면 True — 브리핑 생성·재생을 아예 하지 않는다."""
+    return _brief_preset() == "ahri"
+
+
 def _build_ingame_briefing(ctx):
     """브리핑 문장 목록(음성·OS 무관 — 테스트 대상).
        ctx = {"my_side": "blue"|"red"|"", "blue": [(player, stats)…], "red": [(player, stats)…],
@@ -12224,6 +12252,9 @@ def _build_ingame_briefing(ctx):
               "champs": {"blue": [한글 챔프…], "red": […]}, "cidx": _clan_index() 결과,
               "ai_comment": "한 문장"(선택 — 있으면 규칙 기반 방향성 대신 쓴다)}
        순서: 예상 승률 → 연승/연패 → 상대 라인 꼬임 → 우리 팀 흐름 → 플레이 방향성."""
+    # 🗣 [아리 요청 5] '아리' 프리셋은 모든 브리핑을 비운 백지 상태 — 문장을 만들지 않는다.
+    if _brief_preset_off():
+        return []
     ctx = ctx or {}
     blue = list(ctx.get("blue") or [])
     red = list(ctx.get("red") or [])
@@ -12830,6 +12861,8 @@ def _brief_prompt_facts(ctx):
 def _brief_ai_comment(ctx):
     """게임 시작 전략 코멘트 — 스해분PRO 구독 토큰이면 봇 서버(방안 2), 호스트 Claude 키면 로컬 Claude.
        권한(토큰·호스트 키)이 없으면 조용히 빈 문자열 → 기존 규칙 기반 방향 클립으로 폴백."""
+    if _brief_preset_off():
+        return ""                     # 🗣 [아리 요청 5] 아리 프리셋 = 브리핑 백지, AI 코멘트도 만들지 않는다
     try:
         pl = _brief_pro_payload(ctx, event="start")
         return _brief_pro_ai_comment(pl, who=(ctx or {}).get("my_puuid") or "")
@@ -13352,6 +13385,8 @@ def _brief_pro_ai_comment(payload, who=""):
 
 def _brief_objective_call(ctx, objective, who=""):
     """오브젝트 직전 짧은 콜 문장 — 권한 없으면 빈 문자열."""
+    if _brief_preset_off():
+        return ""                     # 🗣 [아리 요청 5] 아리 프리셋 = 백지 — 오브젝트 콜도 만들지 않는다
     try:
         pl = _brief_pro_payload(ctx, event="objective", objective=objective)
         return _brief_pro_ai_comment(pl, who=who)[:INGAME_OBJ_CALL_MAX_CHARS]
@@ -13440,6 +13475,7 @@ def _ingame_objective_tick(game_id=None, blue=None, red=None, game_seq=0, phase=
        권한(스해분PRO 토큰·호스트 키)이 없으면 스레드조차 띄우지 않고 'off'."""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
+        if _brief_preset_off(): return "preset-off"   # 🗣 [아리 요청 5] 아리 프리셋 = 오브젝트 콜 없음
         if _voice_vol("brief_volume") <= 0: return "off"
         if not _brief_has_ai_access(): return "off"
         key = _brief_game_key(game_id, blue, red, game_seq)
@@ -13724,6 +13760,7 @@ def _ingame_briefing_tick(game_id=None, blue=None, red=None, game_seq=0, phase="
        반환값은 로그·테스트용: off/설정꺼짐 · none/키없음 · done/이미함 · busy/진행중 · throttled/방금시도 · started."""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
+        if _brief_preset_off(): return "preset-off"   # 🗣 [아리 요청 5] 아리 프리셋 = 브리핑 발화 없음
         if _voice_vol("brief_volume") <= 0: return "off"   # 🔊 [v84.17] 볼륨 0 = 꺼짐과 같다
         key = _brief_game_key(game_id, blue, red, game_seq)
         if not key: return "none"
@@ -16509,10 +16546,15 @@ def _web_snapshot():
         user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs())
 
 
-def _web_apply_settings(patch):
-    """웹 설정 서랍의 변경을 실제로 적용·저장한다(허용 키만 — ui_mode.clean_settings 가 걸러 준다).
-       테마·보이스 팩은 여기서 코어 함수를 그대로 불러 즉시 반영된다."""
+def _web_apply_settings(patch, save=True):
+    """웹 설정 서랍의 변경을 적용한다(허용 키만 — ui_mode.clean_settings 가 걸러 준다).
+
+    save=True  — 지금까지처럼 config.json 에 저장한다.
+    save=False — **미리보기**: 화면(색·투명도·글자 크기·테마)에만 반영하고 파일은 건드리지 않는다.
+       (서랍에서 조작하는 동안 자동 저장되던 것을 없애고 「설정 저장」 버튼에서만 저장한다)
+    """
     patch = patch if isinstance(patch, dict) else {}
+    save = bool(save)
     _theme_changed = False
     for _k, _v in patch.items():
         if _k == "theme":
@@ -16527,6 +16569,9 @@ def _web_apply_settings(patch):
         elif _k == "voice_pack":
             APP_CONFIG["voice_pack"] = _v or "default"
             APP_CONFIG["spell_voice_pack"] = "ari"      # 스펠 안내는 늘 보이스 팩을 따른다
+        elif _k == "brief_preset":
+            # 🗣 [아리 요청 5] 브리핑 프리셋 — 'normal'(기본) / 'ahri'(브리핑 백지, 발화 없음)
+            APP_CONFIG["brief_preset"] = _v if _v in ("normal", "ahri") else "normal"
         elif _k == "spell_voice_pack":
             APP_CONFIG["spell_voice_pack"] = "ari"
         elif _k == "voice_volume":
@@ -16542,19 +16587,22 @@ def _web_apply_settings(patch):
             except Exception:
                 pass
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
-                    "web_pos_view", "web_frameless", "web_side_art"):
+                    "web_pos_view", "web_frameless", "web_side_art",
+                    "web_hide_synergy", "web_hide_radar"):
+            # 🖥 [아리 요청 4] 우측 패널 숨김 상태(시너지·상성 3패널 / 라인 전투력)도 config.json 에 기억한다
             APP_CONFIG[_k] = _v
-    save_config(APP_CONFIG)
+    if save:
+        save_config(APP_CONFIG)
     if _theme_changed:
         try:
             _applied, _map = apply_saved_theme()
             print(f"[web] 테마 변경: {_applied}", flush=True)
         except Exception as _te:
             print(f"[web] 테마 적용 실패: {_te}", flush=True)
-    if "voice_pack" in patch:
+    if save and "voice_pack" in patch:
         try: _push_versions_async(force=True)   # 🎙 보이스 팩이 바뀌면 VERSIONS 열에 바로 반영
         except Exception: pass
-    return {"ok": True}
+    return {"ok": True, "saved": save}
 
 
 def _web_save_mode(mode):
