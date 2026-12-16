@@ -12,12 +12,14 @@ function store(init){ const m=Object.assign({},init); return {getItem:k=>k in m?
   mk(ls,'sv'); await tick();
   ok('게임을 열면 /use/hit 로 게임 키·토큰을 보낸다',calls.length===2&&/\/use\/hit$/.test(calls[0][0])&&calls[0][1].g==='sv'&&calls[0][1].token==='TOK');
   ok('같은 순간 /visit 에 game:<키> 도 보낸다(탭 집계와 섞이지 않게)',/\/visit$/.test(calls[1][0])&&calls[1][1].tab==='game:sv'&&'sid' in calls[1][1]&&/^(pc|mobile)$/.test(calls[1][1].dev));
+  ok('🏷 /visit 에도 로그인 토큰을 같이 보낸다(봇이 서버 닉네임으로 저장)',calls[1][1].token==='TOK');
   mk(ls,'sv'); await tick(); ok('30분 안에 다시 열면 안 보낸다',calls.length===2);
   mk(ls,'td'); await tick(); ok('다른 게임은 보낸다',calls.length===4);
-  mk(store({}),'lg'); await tick(); ok('로그인 안 했으면 토큰 없이(익명)',calls.length===6&&calls[4][1].token===null);
+  mk(store({}),'lg'); await tick(); ok('로그인 안 했으면 토큰 없이(익명)',calls.length===6&&calls[4][1].token===null&&calls[5][1].token==='');
   mk(store({}),'xx'); await tick(); ok('목록에 없는 키는 안 보낸다',calls.length===6);
   const lsn=store({sgg_dc:JSON.stringify({id:'2',name:'맛동산장인유미',token:'T2',exp:Date.now()+1e6})});
   mk(lsn,'bj'); await tick(); ok('로그인 이름은 /visit 의 who 로',calls.length===8&&calls[7][1].who==='맛동산장인유미'&&calls[7][1].tab==='game:bj');
+  ok('로그인 토큰도 /visit 에 함께',calls[7][1].token==='T2');
   const ls2=store({}); const c2={localStorage:ls2,JSON,Date,String,window:{},document:{currentScript:{getAttribute:()=>'bp'}},fetch:()=>Promise.reject(new Error('net'))};
   vm.runInNewContext(U,c2); await tick(); ok('실패하면 기록 시각을 안 남겨 다음에 다시 보낸다',ls2.getItem('sgg_use_bp')===null);
   const ls3=store({}); mk(ls3,'ac'); await tick(); ok('카드 누르기와 게임 화면이 겹쳐도 30분에 한 번만',ls3.getItem('sgg_use_ac')!==null);
