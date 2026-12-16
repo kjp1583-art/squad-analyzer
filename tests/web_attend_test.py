@@ -246,10 +246,11 @@ async def main():
     ok('https://hth3thmujs.apps.bot-hosting.cloud/attend' in src, 'API 주소가 봇 /attend')
     ok('data-att="mention_callers"' in src and 'data-att="auto_promote"' in src and 'data-att="drop_caller"' in src and 'data-att="drop_wait"' in src and 'data-att="promote"' in src and 'data-att="clean_callers"' in src and 'data-att="clean_waiters"' in src,
        'F 진행자 7가지 조작이 화면에 다 있다')
-    ok("const BUILD_ID=\"202612160620\"" in src, 'BUILD_ID 갱신')
+    ok("const BUILD_ID=\"202612161334\"" in src, 'BUILD_ID 갱신')
+    ok('디스코드 <b>#내전출석</b> 에도 봇이 <b>롤닉네임#태그</b> 로 한 줄 올려요' in src, '안내: 웹 출석은 #내전출석 에 봇 글로도 올라간다')
     notes = json.load(open(os.path.join(os.path.dirname(HERE), 'data', 'patch_notes.json'), encoding='utf-8'))['notes']
     n0 = notes[0]
-    ok(n0['id'] == '2026-12-16-내전출석-웹-대기판' and n0['area'] == 'squad' and n0['date'] == '2026-12-16', '패치노트 area:squad 항목이 맨 앞 %s' % n0['id'])
+    ok(n0['id'] == '2026-12-16-웹출석-디스코드-알림' and n0['area'] == 'squad' and n0['date'] == '2026-12-16', '패치노트 area:squad 항목이 맨 앞 %s' % n0['id'])
 
     for name, vp, slow in (('PC 1440×900', (1440, 900), True), ('폰 360×800', (360, 800), False)):
         res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=vp,
