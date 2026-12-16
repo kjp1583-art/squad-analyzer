@@ -36,6 +36,14 @@ with open(SRC, encoding="utf-8") as _f:
 TREE = ast.parse(SRC_TEXT)
 
 _DEFS = {n.name: n for n in TREE.body if isinstance(n, ast.FunctionDef)}
+_CHAMP_KR_SHORT = {}
+for _node in TREE.body:
+    if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "_CHAMP_KR_SHORT" for t in _node.targets):
+        _CHAMP_KR_SHORT = ast.literal_eval(_node.value)
+_BRIEF_KR_TYPO = (("룩스", "럭스"),)
+for _node in TREE.body:
+    if isinstance(_node, ast.Assign) and any(getattr(t, "id", "") == "_BRIEF_KR_TYPO" for t in _node.targets):
+        _BRIEF_KR_TYPO = ast.literal_eval(_node.value)
 
 # 소스의 클립 표를 그대로 읽어 온다(표를 따로 적으면 실제 코드와 어긋날 수 있다)
 _CLIPS = {}
@@ -67,6 +75,7 @@ _HERE_DIR = HERE
 _fake_sys = types.SimpleNamespace(frozen=False, executable=sys.executable)
 
 BRIEF_FUNCS = (
+    "_brief_champ_short", "_brief_kr_fix",
     "_brief_base_name", "_brief_sv", "_brief_pos_norm", "_brief_ira", "_brief_live_pos", "_brief_main_pos",
     "_brief_match_live", "_brief_direction_lines", "_brief_trim", "_build_ingame_briefing",
     "_brief_clip_file", "_brief_clips", "_voice_pack_key", "_voice_pack_label", "_brief_role_kor", "_brief_direction_clip", "_build_brief_clip_plan",
@@ -119,6 +128,8 @@ def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
         "_BRIEF_POS_KO": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
                          "BOTTOM": "원딜", "UTILITY": "서폿"},
         "_BRIEF_SIDE_KO": {"blue": "블루 팀", "red": "레드 팀"},
+        "_CHAMP_KR_SHORT": _CHAMP_KR_SHORT,
+        "_BRIEF_KR_TYPO": _BRIEF_KR_TYPO,
         "_BRIEF_ENG2KOR": {},
         "_BRIEF_CLIPS": _CLIPS,
         "_BRIEF_CLIPS_HEE": _CLIPS_HEE,
@@ -339,6 +350,22 @@ class BriefingTest(unittest.TestCase):
         out = ns["_build_ingame_briefing"](ctx)
         self.assertEqual(out[-1], "초반 2레벨 갱으로 탑을 풀어주세요.")
         self.assertNotIn("앞라인이 없으니까", " ".join(out))
+
+    def test_ai_comment_fixes_champ_short_names(self):
+        """[v84.33] 로컬 폴백·클립 대사에도 긴 챔프 이름→줄임말, '룩스'→'럭스' 후처리."""
+        ns = load(make_ns())
+        ctx = {"my_side": "blue", "blue_wr": 50, "champs": {"blue": ["진"], "red": ["가렌"]},
+               "ai_comment": "바텀은 케이틀린·룩스가 이즈리얼을 상대로 좋아요."}
+        out = ns["_build_ingame_briefing"](ctx)
+        self.assertIn("케틀", out[-1])
+        self.assertIn("럭스", out[-1])
+        self.assertIn("이즈", out[-1])
+        for x in ("룩스", "케이틀린", "이즈리얼"):
+            self.assertNotIn(x, out[-1])
+        seq, _why = ns["_build_brief_clip_plan"](dict(ctx, blue=[], red=[]))
+        self.assertEqual(seq[-1][0], "text")
+        self.assertIn("케틀", seq[-1][1])
+        self.assertNotIn("룩스", seq[-1][1])
 
     # ── ⑤ 길이 상한 ────────────────────────────────────────────────
     def test_length_capped_but_direction_kept(self):
