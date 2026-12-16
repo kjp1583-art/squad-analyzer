@@ -200,15 +200,20 @@
 
 ## 🌐 타워디펜스 온라인 생존 대결 · 125명 대사 · 타이틀 보이스 (2026-12-16)
 > 사장님: "타워디펜스를 온라인모드로 하면 누가 오래살아남냐로 대결하는걸로 추가못하나?" / "배속설정권한이 있는 유저가 1명이라도 있으면 시작전에 배속선택 가능" / "대사도 한개말고 여러대사" / "3명의 tts로 … 3개중1개 랜덤재생"
-- **방 중계는 봇 API 그대로**(`GET /td/rooms` · `POST /td/room/create|join|speed|start|sync` — 봇 `CLAUDE.md` 🏰 절). 화면은 `towerdef_godot/keyart.js` 로비가 만들고/참가한다.
-- 방 API 에 **난이도 칸이 없다** → 방장 uid 끝에 난이도를 실어 보낸다(`<uid>-d<0~6>`). 참가자는 `host.uid` 에서 읽어 같은 난이도로 시작한다. uid 는 방 안에서만 쓰는 표식(저장 안 됨).
-- 시작하면 keyart.js 가 `window.td_room {room_id, uid, seed, speed, diff, auto}` + `window.td_room_go=1` → `main.gd _net_read/_net_poll` 이 `_start()` 한다. **지도까지 같은 시드로 다시 만든다**(`_build_path(map_seed)` — 미러·바위·숲이 시드에서 나온다).
-- 진행 중 `main.gd _net_push` → `window.td_room_stat` → keyart.js 가 3초마다 `/td/room/sync`. 화면 왼쪽 위 패널(`#tdnetp`)에 상대 목숨·웨이브·처치, 끝나면 우승 창(`#tdnetw`).
+- **방 중계는 봇 API**(`GET /td/rooms` · `POST /td/room/create|join|speed|start|pause|sync` · `GET /td/room/state` — 봇 `CLAUDE.md` 🏰 절). 화면은 `towerdef_godot/keyart.js` 로비가 만들고/참가한다.
+- **방 난이도**: `POST /td/room/create` 에 `diff`(0~6)를 싣고 봇이 방에 저장해 create·join·start·sync·pause·state 응답에 `diff` 로 돌려준다. 방장 uid 끝 `-d<0~6>` 도 옛 클라이언트용으로 남아 있다. `main.gd _start` 는 온라인일 때 **해금(`_unlocked`)과 무관하게 방장 난이도 `net_diff` 를 그대로 적용**한다(해금은 솔로에서만).
+- 시작하면 keyart.js 가 `window.td_room {room_id, uid, who, seed, speed, diff, auto}` + `window.td_room_go=1` → `main.gd _net_read/_net_poll` 이 `_start()` 한다. **지도까지 같은 시드로 다시 만든다**(`_build_path(map_seed)` — 미러·바위·숲이 시드에서 나온다).
+- 진행 중 `main.gd _net_push` → `window.td_room_stat` → keyart.js 가 **1.5초마다** `/td/room/sync` (생존 상태 + 경량 보드 스냅샷 `snap` — 타워 배치·유닛/성급·적·웨이브·목숨·골드) · **0.9초마다** `GET /td/room/state`. 화면 왼쪽 위 패널(`#tdnetp`)에 상대 목숨·웨이브·처치, 끝나면 우승 창(`#tdnetw`).
+- **온라인 전원 정지**: `POST /td/room/pause {room_id, uid, paused}` — 방 참가자 누구나 전원 정지/재개, `paused`·`paused_by {uid, who}` 가 모든 방 응답에 실린다. keyart.js 가 `window.td_room_ctl` 에 옭기고 `main.gd _net_read_ctl` 이 0.2초마다 읽는다. 온라인에서는 혼자 일시정지가 없다(포커스 아웃도 로컬 정지 안 함). 정지 중에는 시간·웨이브가 멈추고 화면·패널에 누가 정지했는지 표시. 완전히 끊기면 `_watch+_net_lost` 로 마무리.
+- **관전**: 패널의 다른 참가자 닉네임을 누르면 keyart.js 가 `window.td_watch {uid, who}` + 상태 조회 `snap=대상uid` → `window.td_watch_snap` 을 둔다. `main.gd _net_read_watch` 가 0.35초마다 읽어 `_draw_watch` 로 같은 시드 지도에 상대 스냅샷을 그린다(`_draw_tile`·`_draw_enemy` 재이용). 관전 중에는 `_press` 가 「← 내 화면으로 돌아가기」(`r_watch_back`) 외 모든 조작을 막고, `_watch_back()` 이 `window.td_watch_back()` 을 부른다.
+- **연결 끊김**: `/td/room/sync`·`state` 가 404(`no_room`) 를 받거나 3회 연속 실패하면 keyart.js `netDisconnect` 가 타이머를 멈추고 `window.td_room_lost` + 「방 연결이 끊겼습니다」/「로비로 돌아가기」 창(`#tdnetx`, `location.reload()`)을 띄운다. `main.gd _net_read_lost` 가 0.2초마다 읽어 `_on_net_lost()` — 즉시 `paused=true`, `net_lost=true`, 관전 해제, `_press`/`_net_push` 정지. 다시 진행하지 않는다.
+- **자동 조기호출** 토글(`RT_AECALL` — 폰은 조기호출과 DPS 사이, 가로는 조기호출 앞)·기억됨(`b/auto_ecall`). 켜면 `_tick` 에서 `auto_ecall and ecall_avail()` 순간 `_early_call()`. **일시정지 중에도 속도 버튼이 동작**(`_press_speed`) — 바꾼 `speed_x` 로 재개 즉시 진행, 온라인은 방 고정 배속 안내만(방 동기화와 충돌 없음).
 - **배속은 방이 정한다**(1·1.5·2·3). `main.gd` 는 실수 배속을 `net_spd` + `spd_acc` 로 1/60초 단위로 쌓아 맞춘다 — `speed_x`(정수 1~3)는 혼자 하기 전용 그대로 둔다. 온라인에선 속도 버튼·난이도 버튼이 잠긴다.
 - 대사: `godot/towerdef/data/dialogues.json`(키 = 이름 공백 제거 소문자 · 태그 소환/스킬/처치·MVP/웃음/잡담/위기·패배 · `c` = 한 줄 컨셉). `_load_dialogues`·`_say_member` — 한 타워가 다시 말하기까지 `DLG_CD`(20초).
 - 타이틀 보이스 3종: `towerdef_godot/audio/towerdef_title_{ari,hee,gyeoul}.mp3` (웹 전용 — PCK 밖). keyart.js 가 랜덤 1개 재생, 자동재생이 막히면 첫 클릭·터치에 1회. 🔊/↻ 버튼은 카드 안 `#kavoice`.
-- 점검용(화면에는 안 씀): `window.td_dlg_count`(대사 인원) · `window.td_voice_info()` · `window.td_net_info()`.
+- 점검용(화면에는 안 씀): `window.td_dlg_count`(대사 인원) · `window.td_voice_info()` · `window.td_net_info()` · `window.td_dbg`(일시정지·배속·관전·자동조기호출·난이도).
 - 웹을 다시 내보내면 `index.html` 끝의 `<script src="keyart.js?v=…">` 한 줄을 다시 넣는다(내보내기가 지운다).
+- 시험: `tests/web_td_patch_test.py`(계약) · 브라우저 e2e(솔로 자동호출/정지중 배속, 온라인 난이도·전원 정지·관전·연결 끊김) · 봇 `tests/attend_td_test.py` 10~12절.
 
 ## 배포
 - 두 저장소 모두 `claude/project-cloud-migration-0qtorl` 에서 작업 → main 으로 fast-forward

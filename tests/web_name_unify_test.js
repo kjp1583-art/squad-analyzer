@@ -28,7 +28,7 @@ ok('keyart: netTok() 로 dcUser().token 을 꺼낸다',/function netTok\(\)\s*\{
 ok('keyart: 방 create·join 에 token 을 보낸다',(K.match(/token: netTok\(\)/g)||[]).length>=3);
 ok('keyart: netWho() 가 로그인 시 ME.name(서버 닉네임) 우선',/function netWho\(\)\s*\{[\s\S]*?if \(dcUser\(\) && ME && ME\.name\) return String\(ME\.name\)/.test(K));
 ok('keyart: 로그인 시 닉네임 칸 비활성(서버 닉네임 표시)',/id="tdwho" maxlength="24"[\s\S]*?dcUser\(\) \? ' disabled title=/.test(K));
-ok('towerdef index.html 이 새 keyart(v=d) 를 불러온다',/keyart\.js\?v=20261216d/.test(R('towerdef_godot/index.html')));
+ok('towerdef index.html 이 새 keyart(v=e) 를 불러온다',/keyart\.js\?v=20261216e/.test(R('towerdef_godot/index.html')));
 
 // 5) 브장신 배구 — 내 이름 표시도 서버가 준 이름 우선
 const V=R('brjvolley.html');
