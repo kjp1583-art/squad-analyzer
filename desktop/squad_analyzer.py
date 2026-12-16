@@ -64,7 +64,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-CURRENT_VERSION = "84.31"
+CURRENT_VERSION = "84.32"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -12815,8 +12815,119 @@ def _brief_my_live(live, my_puuid="", my_name=""):
     return None
 
 
+def _brief_side_of(lp):
+    """라이브 playerlist 항목 → 'blue'(ORDER)/'red'(CHAOS)."""
+    t = str((lp or {}).get("team") or "").upper()
+    return "blue" if t == "ORDER" else ("red" if t == "CHAOS" else "")
+
+
+def _brief_lane_slot(lp):
+    """[v84.32] 라이브 playerlist 한 명 → 라이너 슬롯(챔프·포지션·스펠·닉)."""
+    return {"name": str((lp or {}).get("riotIdGameName") or (lp or {}).get("summonerName") or "").split("#")[0].strip()[:20],
+            "champion": _brief_champ_kor((lp or {}).get("championName") or ""),
+            "position": _brief_pos_norm(_brief_live_pos(lp)),
+            "spells": _brief_live_spells(lp)}
+
+
+def _brief_bot_lane(live, me_lp):
+    """[v84.32] 바텀 2:2 네 챔피언 — 아군 원딜·서폿 vs 상대 원딜·서폿(원딜 먼저). 내 포지션이 원딜·서폿일 때만."""
+    if not me_lp: return None
+    me_pos = _brief_pos_norm(_brief_live_pos(me_lp))
+    if me_pos not in ("원딜", "서폿"): return None
+    my_team = str((me_lp or {}).get("team") or "").upper()
+    ally, enemy = [], []
+    for lp in live or []:
+        if not isinstance(lp, dict): continue
+        pos = _brief_pos_norm(_brief_live_pos(lp))
+        if pos not in ("원딜", "서폿"): continue
+        t = str(lp.get("team") or "").upper()
+        (ally if t == my_team else enemy).append(_brief_lane_slot(lp))
+    order = {"원딜": 0, "서폿": 1}
+    ally.sort(key=lambda s: order.get(s.get("position") or "", 9))
+    enemy.sort(key=lambda s: order.get(s.get("position") or "", 9))
+    ally, enemy = ally[:2], enemy[:2]
+    if not ally and not enemy: return None
+    return {"ally": ally, "enemy": enemy}
+
+
+def _brief_item_value(lp):
+    """[v84.32] 라이브 playerlist 항목의 보유 아이템 총 가치(price × count)."""
+    total = 0
+    for it in ((lp or {}).get("items") or []):
+        if not isinstance(it, dict): continue
+        try: price = int(float(it.get("price") or 0))
+        except Exception: price = 0
+        try: count = int(it.get("count") or 1)
+        except Exception: count = 1
+        if price > 0 and count > 0: total += price * count
+    return total
+
+
+def _brief_team_gold(live, my_side):
+    """[v84.32] 아군 vs 적군 글로벌 골드 추정 — 아이템 가치 합 + 킬×300 + CS×20, 우열(leader) 포함.
+       라이브 2999 playerlist 만으로 계산한다(아이템·scores). 값이 없으면 {}."""
+    my = str(my_side or "").lower()
+    if my not in ("blue", "red"): return {}
+    side = {"blue": {"item": 0, "kills": 0, "cs": 0, "players": 0},
+            "red": {"item": 0, "kills": 0, "cs": 0, "players": 0}}
+    for lp in live or []:
+        if not isinstance(lp, dict): continue
+        sd = _brief_side_of(lp)
+        if not sd: continue
+        st = side[sd]
+        st["players"] += 1
+        st["item"] += _brief_item_value(lp)
+        sc = lp.get("scores") if isinstance(lp.get("scores"), dict) else {}
+        try: st["kills"] += int(sc.get("kills") or 0)
+        except Exception: pass
+        try: st["cs"] += int(sc.get("creepScore") or sc.get("minionsKilled") or 0)
+        except Exception: pass
+    a, e = side[my], side[("red" if my == "blue" else "blue")]
+    if not a["players"] or not e["players"]: return {}
+    item_diff = a["item"] - e["item"]
+    kill_diff = a["kills"] - e["kills"]
+    cs_diff = a["cs"] - e["cs"]
+    est_diff = item_diff + kill_diff * 300 + cs_diff * 20
+    leader = "ally" if est_diff >= 300 else ("enemy" if est_diff <= -300 else "even")
+    return {"item_ally": int(a["item"]), "item_enemy": int(e["item"]), "item_diff": int(item_diff),
+            "kill_ally": int(a["kills"]), "kill_enemy": int(e["kills"]), "kill_diff": int(kill_diff),
+            "cs_ally": int(a["cs"]), "cs_enemy": int(e["cs"]), "cs_diff": int(cs_diff),
+            "est_diff": int(est_diff), "lead": int(abs(est_diff)), "leader": leader}
+
+
+def _brief_comp_traits(counts):
+    """[v84.32] 조합 태그 집계 → 특성 이름(한타·이니시 / 포킹·대치 / 암살·픽 / 스플릿·사이드 …)."""
+    c = counts or {}
+    out = []
+    if c.get("engage", 0) >= 2 or (c.get("engage", 0) >= 1 and c.get("tank", 0) >= 1 and c.get("hardcc", 0) >= 1):
+        out.append("한타·이니시형")
+    if c.get("poke", 0) >= 2 or (c.get("poke", 0) >= 1 and c.get("ranged", 0) >= 3):
+        out.append("포킹·대치형")
+    if c.get("assassin", 0) >= 2 or (c.get("assassin", 0) >= 1 and c.get("engage", 0) >= 1):
+        out.append("암살·픽형")
+    if c.get("split", 0) >= 2 or (c.get("split", 0) >= 1 and c.get("engage", 0) == 0 and c.get("poke", 0) == 0):
+        out.append("스플릿·사이드형")
+    if c.get("scaling", 0) >= 2: out.append("후반 스케일링형")
+    if c.get("enchanter", 0) >= 1: out.append("보호·힐 조합")
+    return out[:4]
+
+
+def _brief_comp_summary(ally_champs, enemy_champs):
+    """[v84.32] 양 팀 5:5 조합 특성 요약 — 태그 집계(ally/enemy) + 특성 라벨 + 결핍/위협."""
+    try: rep = _comp_report(list(ally_champs or []), list(enemy_champs or []))
+    except Exception: rep = {}
+    if not rep: return {}
+    keys = ("ad", "ap", "tank", "engage", "hardcc", "poke", "ranged", "scaling", "enchanter", "assassin", "split")
+    a = {k: int((rep.get("ally") or {}).get(k) or 0) for k in keys}
+    e = {k: int((rep.get("enemy") or {}).get(k) or 0) for k in keys}
+    return {"ally": a, "enemy": e, "ally_traits": _brief_comp_traits(a), "enemy_traits": _brief_comp_traits(e),
+            "gaps": [str(x)[:60] for x in (rep.get("gaps") or [])][:3],
+            "threats": [str(x)[:60] for x in (rep.get("threats") or [])][:3]}
+
+
 def _brief_pro_payload(ctx, event="start", objective=None):
-    """브리핑 ctx → 봇 /pro/ingame_brief 요청 본문(토큰 제외). 테스트 대상(순수에 가까움)."""
+    """브리핑 ctx → 봇 /pro/ingame_brief 요청 본문(토큰 제외). 테스트 대상(순수에 가까움).
+       [v84.32] 시작 브리핑: 내 챔프·맞라이너(+바텀 2:2 네 챔피언 bot_lane) / 오브젝트 콜: 팀 골드(gold)·조합 특성(comp)."""
     ctx = ctx or {}
     my = str(ctx.get("my_side") or "")
     enemy = {"blue": "red", "red": "blue"}.get(my, "")
@@ -12888,6 +12999,26 @@ def _brief_pro_payload(ctx, event="start", objective=None):
         "enemy_twist": twist, "streaks": streaks[:4], "gaps": gaps, "threats": threats,
         "game_time": ctx.get("game_time"),
     }
+    # [v84.32] 시작 브리핑 — 바텀(원딜·서폿)이면 2:2 네 챔피언 전부
+    try:
+        bl = _brief_bot_lane(live, me_lp)
+        if bl: out["bot_lane"] = bl
+    except Exception:
+        pass
+    # [v84.32] 오브젝트 콜 — 글로벌 골드(아이템 가치·킬·CS) 격차 + 양 팀 조합 특성
+    try:
+        gold = _brief_team_gold(live, my)
+        if gold: out["gold"] = gold
+    except Exception:
+        pass
+    try:
+        comp = _brief_comp_summary(out["ally_champs"], out["enemy_champs"])
+        if comp:
+            out["comp"] = comp
+            if not out["gaps"]: out["gaps"] = list(comp.get("gaps") or [])[:2]
+            if not out["threats"]: out["threats"] = list(comp.get("threats") or [])[:2]
+    except Exception:
+        pass
     if out["event"] == "objective":
         out["objective"] = dict(objective or {})
     return out
@@ -12913,7 +13044,8 @@ def _brief_clean_ai(txt, cap=160):
 
 
 def _brief_host_prompt(payload):
-    """[호스트 로컬 Claude용] payload → (system, user). 봇 서버 프롬프트와 같은 규칙."""
+    """[호스트 로컬 Claude용] payload → (system, user). 봇 서버 프롬프트와 같은 규칙.
+       [v84.32] 시작: 내 챔프 vs 맞라이너(바텀은 2:2 네 챔피언) 라인전 상성 / 오브젝트: 팀 골드·조합 특성 → 전술."""
     p = payload or {}
     ev = str(p.get("event") or "start")
     style = _BRIEF_VOICE_STYLE_LOCAL.get(str(p.get("voice_pack") or "default"), _BRIEF_VOICE_STYLE_LOCAL["default"])
@@ -12925,15 +13057,21 @@ def _brief_host_prompt(payload):
         sec = obj.get("seconds")
         lines.append(f"[이벤트] 오브젝트 콜 — 대상: {obj.get('label') or obj.get('type') or '오브젝트'}"
                      + (f", 스폰까지 {int(sec)}초" if sec is not None else ""))
-        system = ("너는 리그 오브 레전드 내전 인게임 코치다. 곧 나올 오브젝트 직전 팀원에게 건네는 짧은 음성 콜을 만들어라.\n"
-                  "한국어 구어체 1문장, 90자 이내, 해요체. 지금 당장 할 행동(라인 정리→합류, 와드, 강타/스킬)만 구체적으로. "
-                  "이모지·마크다운·따옴표·설명 금지. 주어진 사실만.\n"
+        system = ("너는 리그 오브 레전드 내전 인게임 코치다. 곧 나올 오브젝트를 앞두고 팀원에게 건네는 짧은 음성 콜을 만들어라.\n"
+                  "규칙: 한국어 구어체 1~2문장, 공백 포함 90자 이내, 해요체.\n"
+                  "- 전달받은 글로벌 골드(아이템 가치) 격차와 양 팀 5:5 조합 특성 차이를 근거로, 다가오는 오브젝트 싸움에서 취할 전술 하나를 콕 집어라: "
+                  "선점·대치 포킹·정면 한타·이니시 받아치기·사이드 압박 후 교환 등.\n"
+                  "- 금지: 2렙 킬각, 라인전 조심 같은 케바케·추측성 라인전 훈수.\n"
+                  "- 주어진 사실만. 이름·숫자를 지어내지 마라. 이모지·마크다운·따옴표·설명 금지.\n"
                   f"- 말투 — {style}")
     else:
         lines.append("[이벤트] 게임 시작 브리핑")
-        system = ("너는 리그 오브 레전드 내전 인게임 코치다. 게임 시작 순간 팀원에게 건네는 음성 전략 브리핑을 만들어라.\n"
-                  "한국어 구어체 1~2문장, 공백 포함 160자 이내, 해요체, 쉼표 호흡. 가장 쓸모 있는 것 두 가지만: 내 챔프·맞라이너 챔프/스펠·"
-                  "상대 주라인 꼬임·조합 갭/위협·연승/연패. 주어진 사실만, 뻔한 말 금지. 이모지·마크다운·따옴표·목록·설명 금지.\n"
+        system = ("너는 리그 오브 레전드 내전 인게임 코치다. 게임 시작 순간 팀원에게 건네는 라인전 상성 브리핑을 만들어라.\n"
+                  "규칙: 한국어 구어체 1~2문장, 공백 포함 160자 이내, 해요체, 쉼표 호흡.\n"
+                  "- 내 챔피언과 상대 맞라이너 챔피언의 라인전 상성만 짚어라: 선푸쉬·사거리·유지력·교전 유리 타이밍 등.\n"
+                  "- 바텀(원딜·서폿)이면 아군 원딜·서폿 vs 상대 원딜·서폿 4개 챔피언의 2:2 상성을 모두 고려해라.\n"
+                  "- 금지: 2렙 킬각, 라인전 조심 같은 케바케·추측성 라인전 훈수. 주어진 사실에 없는 내용 지어내기.\n"
+                  "- 주어진 사실만. 뻔한 말 금지. 이모지·마크다운·따옴표·목록·설명 금지. 문장만.\n"
                   f"- 말투 — {style}")
     if me.get("champion") or me.get("position"):
         lines.append(f"[내 챔프] {me.get('champion') or '미상'} · 포지션 {me.get('position') or '미상'} · 스펠 {'/'.join(me.get('spells') or []) or '미상'}")
@@ -12942,8 +13080,30 @@ def _brief_host_prompt(payload):
                      + (f" ({lane.get('position')})" if lane.get("position") else "")
                      + f" · 스펠 {'/'.join(lane.get('spells') or []) or '미상'}"
                      + (f" · 닉 {lane.get('name')}" if lane.get("name") else ""))
+    bl = p.get("bot_lane") if isinstance(p.get("bot_lane"), dict) else {}
+    if bl.get("ally") or bl.get("enemy"):
+        def _sl(items):
+            return " + ".join(f"{s.get('position','')} {s.get('champion') or '미상'}({'/'.join(s.get('spells') or []) or '스펠미상'})"
+                              for s in (items or []))
+        lines.append(f"[바텀 2:2] 아군 {_sl(bl.get('ally'))} vs 상대 {_sl(bl.get('enemy'))}")
     if p.get("ally_champs"): lines.append("[우리 팀 조합] " + ", ".join(p.get("ally_champs") or []))
     if p.get("enemy_champs"): lines.append("[상대 팀 조합] " + ", ".join(p.get("enemy_champs") or []))
+    g = p.get("gold") if isinstance(p.get("gold"), dict) else {}
+    if g:
+        d = int(g.get("est_diff") or 0)
+        who = "아군 우세" if d >= 300 else ("적군 우세" if d <= -300 else "팽팽")
+        lines.append(f"[팀 골드] 아이템 가치 아군 {int(g.get('item_ally') or 0):,} vs 적군 {int(g.get('item_enemy') or 0):,}"
+                     + f" · 격차 {abs(d):,}({who}) · 킬 {int(g.get('kill_diff') or 0):+d} · CS {int(g.get('cs_diff') or 0):+d}")
+    comp = p.get("comp") if isinstance(p.get("comp"), dict) else {}
+    if comp:
+        def _tags(counts, traits):
+            keys = (("engage", "이니시"), ("poke", "포킹"), ("assassin", "암살"), ("split", "스플릿"),
+                    ("tank", "앞라인"), ("hardcc", "하드CC"), ("scaling", "스케일링"), ("enchanter", "보호/힐"))
+            parts = [f"{ko} {counts[k]}" for k, ko in keys if counts.get(k)]
+            tr = ", ".join(traits or []) or "특성 미상"
+            return f"{tr}" + (f" ({' · '.join(parts)})" if parts else "")
+        if comp.get("ally"): lines.append("[우리 조합 특성] " + _tags(comp.get("ally"), comp.get("ally_traits")))
+        if comp.get("enemy"): lines.append("[상대 조합 특성] " + _tags(comp.get("enemy"), comp.get("enemy_traits")))
     tw = p.get("enemy_twist") or {}
     if tw and (tw.get("role") or tw.get("main")):
         lines.append(f"[상대 라인 꼬임] 상대 {tw.get('role','')} {tw.get('name','')}님의 주라인 {tw.get('main','')} → 이번 판 {tw.get('role','')}")
@@ -12953,7 +13113,7 @@ def _brief_host_prompt(payload):
             f"{'연승' if s.get('kind') == 'win' else '연패'}" for s in (p.get("streaks") or [])))
     if p.get("gaps"): lines.append("[우리 조합 결핍] " + " / ".join(p.get("gaps") or []))
     if p.get("threats"): lines.append("[상대 위협] " + " / ".join(p.get("threats") or []))
-    return system, "\n".join(lines)[:1200] or "내전 게임 시작"
+    return system, "\n".join(lines)[:1600] or "내전 게임 시작"
 
 
 def _brief_host_ai(system, user, max_tokens=240, cap=160):
@@ -13080,10 +13240,13 @@ def _ingame_objective_worker(game_key):
         if not due: return
         ctx = dict(_BRIEF_CTX) if _BRIEF_CTX else {}
         ctx["game_time"] = gt
-        if not ctx.get("my_side") or not ctx.get("live"):
-            live = _brief_live_json("playerlist") or []
+        # [v84.32] 오브젝트 콜은 그 시점의 아이템·CS·킬이 필요하다 — 시작 때 캐싱한 live 를 믿지 않고 새로 읽는다.
+        fresh_live = _brief_live_json("playerlist")
+        if isinstance(fresh_live, list) and fresh_live:
+            ctx["live"] = list(fresh_live)
+        if not ctx.get("my_side") or not ctx.get("live") or not ctx.get("champs"):
+            live = ctx.get("live") or []
             if isinstance(live, list) and live:
-                ctx["live"] = live
                 if not ctx.get("my_side"): ctx["my_side"] = _brief_my_side(live)
                 if not ctx.get("champs"):
                     ch = {"blue": [], "red": []}

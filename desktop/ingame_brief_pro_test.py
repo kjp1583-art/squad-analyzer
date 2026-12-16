@@ -119,7 +119,11 @@ class Env:
         self.mci_bytes = []
         self.host_ai_calls = []
         self.live_data = {}
-        self.comp = {"gaps": ["AP 딜 없음"], "threats": ["상대 포킹 강함"]}
+        self.comp = {"ally": {"ad": 2, "ap": 1, "tank": 1, "engage": 2, "hardcc": 2, "poke": 1,
+                               "ranged": 2, "scaling": 0, "enchanter": 0, "assassin": 0, "split": 0},
+                     "enemy": {"ad": 2, "ap": 2, "tank": 1, "engage": 0, "hardcc": 1, "poke": 2,
+                               "ranged": 3, "scaling": 1, "enchanter": 0, "assassin": 0, "split": 0},
+                     "gaps": ["AP 딜 없음"], "threats": ["상대 포킹 강함"]}
         self.gui = {"blue": [], "red": [], "blue_win_rate": 55, "red_win_rate": 45}
         self.ns = {
             "re": re, "os": os, "json": json, "time": time, "hashlib": hashlib,
@@ -174,7 +178,9 @@ class Env:
                      "_brief_pro_ai_comment", "_brief_objective_call", "_brief_objective_due", "_brief_obj_claim",
                      "_ingame_objective_worker", "_ingame_objective_tick", "_brief_ai_comment", "_brief_play_clip_plan",
                      "_brief_pseudo_live", "_brief_audio_key", "_brief_audio_put", "_brief_audio_get",
-                     "_brief_audio_decode", "_speak_brief_line"):
+                     "_brief_audio_decode", "_speak_brief_line",
+                     "_brief_side_of", "_brief_lane_slot", "_brief_bot_lane", "_brief_item_value",
+                     "_brief_team_gold", "_brief_comp_traits", "_brief_comp_summary"):
             node = _DEFS.get(name)
             assert node is not None, f"{name} 를 squad_analyzer.py 에서 찾지 못했습니다"
             exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), SRC, "exec"), self.ns)
@@ -196,11 +202,55 @@ def make_live():
          "championName": "Zed", "summonerSpells": spell("SummonerFlash", "SummonerTeleport")},
         {"puuid": "e2", "riotIdGameName": "상대원딜", "team": "CHAOS", "position": "BOTTOM",
          "championName": "Zeri", "summonerSpells": spell("SummonerFlash", "SummonerBarrier")},
+        # [v84.32] 바텀 2:2 네 챔피언 — 아군 원딜·서폿 / 상대 원딜·서폿
+        {"puuid": "p3", "riotIdGameName": "우리원딜", "team": "ORDER", "position": "BOTTOM",
+         "championName": "케이틀린", "summonerSpells": spell("SummonerFlash", "SummonerHeal")},
+        {"puuid": "p4", "riotIdGameName": "우리서폿", "team": "ORDER", "position": "UTILITY",
+         "championName": "룩스", "summonerSpells": spell("SummonerFlash", "SummonerDot")},
+        {"puuid": "e3", "riotIdGameName": "적원딜", "team": "CHAOS", "position": "BOTTOM",
+         "championName": "이즈리얼", "summonerSpells": spell("SummonerFlash", "SummonerBarrier")},
+        {"puuid": "e4", "riotIdGameName": "적서폿", "team": "CHAOS", "position": "UTILITY",
+         "championName": "레오나", "summonerSpells": spell("SummonerFlash", "SummonerDot")},
     ]
     for i in range(7):
         live.append({"puuid": f"x{i}", "riotIdGameName": f"플레이어{i}", "team": "ORDER" if i % 2 else "CHAOS",
                      "position": "TOP", "championName": "Lux", "summonerSpells": spell("SummonerFlash")})
     return live
+
+
+def make_live_gold():
+    """정확히 5:5 — 팀 아이템 가치·킬·CS 가 계산되는 라이브 목록(블루 8,500 / 레드 11,900)."""
+    blue_items = [1300, 2100, 1500, 2800, 800]
+    red_items = [2500, 3000, 2000, 3200, 1200]
+    blue_kills = [1, 2, 3, 1, 0]
+    red_kills = [2, 3, 2, 4, 1]
+    blue_cs = [80, 65, 90, 75, 15]
+    red_cs = [85, 80, 95, 85, 20]
+    out = []
+    for i in range(5):
+        out.append({"puuid": f"b{i}", "riotIdGameName": f"블루{i}", "team": "ORDER", "position": "TOP",
+                    "championName": "Lux", "summonerSpells": spell("SummonerFlash"),
+                    "items": [{"itemID": 1000 + i, "price": blue_items[i], "count": 1}],
+                    "scores": {"kills": blue_kills[i], "deaths": 1, "assists": 1, "creepScore": blue_cs[i]}})
+        out.append({"puuid": f"r{i}", "riotIdGameName": f"레드{i}", "team": "CHAOS", "position": "TOP",
+                    "championName": "Lux", "summonerSpells": spell("SummonerFlash"),
+                    "items": [{"itemID": 2000 + i, "price": red_items[i], "count": 1}],
+                    "scores": {"kills": red_kills[i], "deaths": 1, "assists": 1, "creepScore": red_cs[i]}})
+    return out
+
+
+def bottom_ctx(env):
+    """바텀 원딜(p3) 시점 ctx — 상대 원딜 e3, 서폿 e4."""
+    return {
+        "my_side": "blue", "my_puuid": "p3", "blue": [(P("우리원딜#KR1", "p3", "BOTTOM"), S(0)),
+                                                       (P("우리서폿#KR1", "p4", "UTILITY"), S(0))],
+        "red": [(P("적원딜#KR1", "e3", "BOTTOM"), S(0)), (P("적서폿#KR1", "e4", "UTILITY"), S(0))],
+        "live": [lp for lp in make_live() if lp.get("puuid") != "e2"],   # 상대 바텀은 e3·e4 뿐
+        "blue_wr": 52, "game_time": 20,
+        "champs": {"blue": ["케이틀린", "룩스", "아리", "리 신", "가렌"],
+                   "red": ["이즈리얼", "레오나", "제드", "바이", "노틸러스"]},
+        "cidx": {"by_pu": {}, "nm2pu": {}},
+    }
 
 
 P = lambda name, puuid, pos="TOP": {"name": name, "puuid": puuid, "chosen_pos_icon": pos}
@@ -251,6 +301,110 @@ class ProBriefTest(unittest.TestCase):
         self.assertIn("상대 포킹 강함", pl["threats"])
         self.assertFalse(any(k == "token" for k in pl.keys()), "토큰은 요청 직전에만 붙인다")
         self.assertTrue(env["_PRO_BRIEF_URL"].endswith("/pro/ingame_brief"))
+
+    # ── ②b [v84.32] 바텀 2:2 네 챔피언 ──────────────────────────
+    def test_bottom_lane_payload_has_four_champions(self):
+        env = Env(voice_pack="ari")
+        pl = env["_brief_pro_payload"](bottom_ctx(env), event="start")
+        self.assertEqual(pl["me"]["champion"], "케이틀린")
+        self.assertEqual(pl["me"]["position"], "원딜")
+        self.assertEqual(pl["me"]["spells"], ["점멸", "회복"])
+        self.assertEqual(pl["me"]["lane_enemy"]["champion"], "이즈리얼")
+        self.assertEqual(pl["me"]["lane_enemy"]["spells"], ["점멸", "보호막"])
+        bl = pl.get("bot_lane") or {}
+        self.assertEqual([(s["position"], s["champion"]) for s in bl.get("ally") or []],
+                         [("원딜", "케이틀린"), ("서폿", "룩스")])
+        self.assertEqual([(s["position"], s["champion"]) for s in bl.get("enemy") or []],
+                         [("원딜", "이즈리얼"), ("서폿", "레오나")])
+        self.assertEqual(bl["ally"][0]["spells"], ["점멸", "회복"])
+        self.assertEqual(bl["enemy"][1]["spells"], ["점멸", "점화"])
+        self.assertEqual(bl["enemy"][0]["position"], "원딜")
+
+    def test_non_bottom_has_no_bot_lane(self):
+        env = Env()
+        pl = env["_brief_pro_payload"](ctx_for(env), event="start")
+        self.assertNotIn("bot_lane", pl)
+
+    # ── ②c [v84.32] 글로벌 골드·조합 특성 ────────────────────────
+    def test_item_value_and_team_gold(self):
+        env = Env()
+        live = make_live_gold()
+        self.assertEqual(env["_brief_item_value"](live[0]), 1300)
+        self.assertEqual(env["_brief_item_value"]({"items": [{"price": 500, "count": 2}, {"price": 0, "count": 1}]}), 1000)
+        g = env["_brief_team_gold"](live, "blue")
+        self.assertEqual(g["item_ally"], 8500)
+        self.assertEqual(g["item_enemy"], 11900)
+        self.assertEqual(g["item_diff"], -3400)
+        self.assertEqual(g["kill_diff"], -5)
+        self.assertEqual(g["cs_diff"], -40)
+        self.assertEqual(g["est_diff"], -5700)      # -3400 - 1500 - 800
+        self.assertEqual(g["leader"], "enemy")
+        self.assertEqual(g["lead"], 5700)
+        gr = env["_brief_team_gold"](live, "red")
+        self.assertEqual(gr["est_diff"], 5700)
+        self.assertEqual(gr["leader"], "ally")
+        self.assertEqual(env["_brief_team_gold"]([], "blue"), {})
+        self.assertEqual(env["_brief_team_gold"](live, ""), {})
+
+    def test_comp_traits_labels(self):
+        env = Env()
+        checks = [("한타·이니시형", {"engage": 2}), ("한타·이니시형", {"engage": 1, "tank": 1, "hardcc": 1}),
+                  ("포킹·대치형", {"poke": 2}), ("암살·픽형", {"assassin": 2}),
+                  ("스플릿·사이드형", {"split": 2}), ("후반 스케일링형", {"scaling": 2})]
+        for want, counts in checks:
+            self.assertIn(want, env["_brief_comp_traits"](counts))
+        self.assertIn("보호·힐 조합", env["_brief_comp_traits"]({"enchanter": 1}))
+        self.assertEqual(env["_brief_comp_traits"]({}), [])
+
+    def test_payload_has_gold_and_comp_for_objective(self):
+        env = Env()
+        ctx = ctx_for(env)
+        ctx["live"] = make_live_gold()
+        pl = env["_brief_pro_payload"](ctx, event="objective",
+                                       objective={"type": "dragon", "label": "첫 드래곤", "seconds": 32})
+        self.assertEqual(pl["gold"]["est_diff"], -5700)
+        self.assertEqual(pl["gold"]["leader"], "enemy")
+        self.assertEqual(pl["comp"]["ally"]["engage"], 2)
+        self.assertEqual(pl["comp"]["enemy"]["poke"], 2)
+        self.assertIn("한타·이니시형", pl["comp"]["ally_traits"])
+        self.assertIn("포킹·대치형", pl["comp"]["enemy_traits"])
+
+    def test_host_prompts_new_directions(self):
+        env = Env(voice_pack="ari")
+        pl = env["_brief_pro_payload"](bottom_ctx(env), event="start")
+        sy, usr = env["_brief_host_prompt"](pl)
+        self.assertIn("라인전 상성", sy)
+        self.assertIn("4개 챔피언", sy)
+        self.assertIn("2:2", sy)
+        self.assertIn("2렙 킬각", sy)          # 금지 문구로 들어간다
+        self.assertIn("[바텀 2:2]", usr)
+        for c in ("케이틀린", "룩스", "이즈리얼", "레오나"):
+            self.assertIn(c, usr)
+        obj = env["_brief_pro_payload"](ctx_for(env), event="objective",
+                                         objective={"type": "dragon", "label": "첫 드래곤", "seconds": 32})
+        obj["gold"] = {"item_ally": 31000, "item_enemy": 27500, "item_diff": 3500, "est_diff": 4400,
+                       "kill_diff": 3, "cs_diff": 20, "leader": "ally"}
+        obj["comp"] = {"ally": {"engage": 2, "tank": 2, "hardcc": 2}, "enemy": {"poke": 2, "ranged": 3},
+                       "ally_traits": ["한타·이니시형"], "enemy_traits": ["포킹·대치형"]}
+        sy2, usr2 = env["_brief_host_prompt"](obj)
+        self.assertIn("글로벌 골드", sy2)
+        self.assertIn("조합 특성", sy2)
+        self.assertIn("선점", sy2)
+        self.assertIn("[팀 골드]", usr2)
+        self.assertIn("31,000", usr2)
+        self.assertIn("4,400", usr2)
+        self.assertIn("한타·이니시형", usr2)
+        self.assertIn("포킹·대치형", usr2)
+
+    def test_objective_worker_refreshes_live_for_gold(self):
+        env = Env()
+        env["_BRIEF_CTX"].update(ctx_for(env))          # 시작 때 live(아이템 없음)가 캐시돼 있어도
+        env.live_data = {"gamestats": {"gameTime": 270}, "playerlist": make_live_gold()}
+        env["_ingame_objective_worker"]("id:91")
+        req = env.requests.calls[-1]["json"]
+        self.assertEqual(req["gold"]["est_diff"], -5700)    # 그 시점 live 로 새로 계산
+        self.assertEqual(req["gold"]["leader"], "enemy")
+        self.assertIn("comp", req)
 
     def test_payload_voice_pack_mapping(self):
         for pack, want in (("ari", "ari"), ("hee", "hee"), ("winter", "gyeoul"), ("default", "default"), ("weird", "default")):
@@ -545,10 +699,19 @@ class WebCopyTest(unittest.TestCase):
         t = self._read("coach.html")
         self.assertIn("<title>스해분PRO — SQUAD.GG</title>", t)
         for k in ("인게임 AI 전략 브리핑", "오브젝트 콜", "드래곤", "전령", "바론",
-                  "맞라이너", "스펠", "보이스 팩", "기본(하윤)", "아리", "Heeッ", "겨울",
+                  "맞라이너", "라인전 상성", "보이스 팩", "기본(하윤)", "아리", "Heeッ", "겨울",
                   "스해분PRO 구독 토큰", "AI 브리핑 예시 음성"):
             self.assertIn(k, t, f"coach.html 에 '{k}' 설명이 있어야 한다")
         self.assertNotIn("고스트밴픽왕", t)
+        # [v84.32] 설명 문구·예시 음성 3종 — 시작=라인전 상성(바텀 2:2) / 오브젝트=골드·조합 전술
+        for k in ("라인전 상성", "2:2", "글로벌 골드", "조합 특성", "sample_ari_briefing.mp3",
+                  "sample_hee_objective.mp3", "sample_gyeoul_objective.mp3", "케이틀린", "이즈리얼", "포킹"):
+            self.assertIn(k, t, f"coach.html 에 '{k}' 설명이 있어야 한다")
+        self.assertNotIn("2렙 킬각", t)
+        self.assertNotIn("sample_gyeoul_briefing.mp3", t)
+        for fn in ("sample_ari_briefing.mp3", "sample_hee_objective.mp3", "sample_gyeoul_objective.mp3"):
+            pth = os.path.join(ROOT, "audio", "coach", fn)
+            self.assertTrue(os.path.exists(pth) and os.path.getsize(pth) > 50000, fn)
 
     def test_index_and_analyzer_point_to_new_features(self):
         idx = self._read("index.html")
