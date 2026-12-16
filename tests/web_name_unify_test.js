@@ -10,6 +10,7 @@ ok('sqVisit POST /visit 본문에 token 을 싣는다',/JSON\.stringify\(\{tab:t
 ok('로그인 확인(/p6/whoami) 주소가 있다',/WHOAMI_API="https:\/\/hth3thmujs\.apps\.bot-hosting\.cloud\/p6\/whoami"/.test(idx));
 ok('로그인 직후 whoami 로 서버 닉네임을 받아 sgg_dc.name 에 저장',/DC_VERIFY|dcHandleRedirect/.test(idx)&&/fetch\(WHOAMI_API,[\s\S]*?DISCORD_USER\.name=String\(j\.name\)[\s\S]*?localStorage\.setItem\("sgg_dc"/.test(idx));
 ok('sgg_dc_auto 이름도 함께 갱신',/DISCORD_USER\.name=String\(j\.name\)[\s\S]*?sgg_dc_auto[\s\S]*?name:DISCORD_USER\.name/.test(idx));
+ok('whoami 지연은 2.5초에 끊고 로그인 이름 그대로 진행(AbortController)',/new AbortController\(\), _wtT=setTimeout\([\s\S]{0,160}2500[\s\S]{0,300}fetch\(WHOAMI_API[\s\S]{0,200}signal:_wt\.signal/.test(idx));
 
 // 2) usage.js — 게임 직접 진입도 /visit 에 토큰
 const U=R('usage.js');

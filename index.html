@@ -15492,16 +15492,17 @@ function dcHandleRedirect(){   // → Promise<로그인 성공 여부> · 복귀
       try{ localStorage.setItem("sgg_dc",JSON.stringify(DISCORD_USER)); }catch(e){}
       try{ localStorage.setItem("sgg_dc_auto",JSON.stringify({id:DISCORD_USER.id,name:DISCORD_USER.name,avatar:DISCORD_USER.avatar})); }catch(e){}   // 🔐 다음부터 자동 로그인
       try{ localStorage.removeItem("sgg_dc_try"); }catch(e){}   // 확인된 성공에서만 지운다
-      // 🏷 [2026-12-16] 스쿼드 클랜 서버 닉네임(display_name)을 봇에 물어 sgg_dc.name 에 저장 — 실패하면 디스코드 이름 그대로
-      return fetch(WHOAMI_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:token})})
-        .then(r=>r.ok?r.json():null).then(j=>{
+      // 🏷 [2026-12-16] 스쿼드 클랜 서버 닉네임(display_name)을 봇에 물어 sgg_dc.name 에 저장 — 실패·지연(2.5초)이면 디스코드 이름 그대로
+      const _wt=new AbortController(), _wtT=setTimeout(()=>{try{_wt.abort();}catch(e){}},2500);
+      return fetch(WHOAMI_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:token}),signal:_wt.signal})
+        .then(r=>{clearTimeout(_wtT);return r.ok?r.json():null;}).then(j=>{
           if(j&&j.ok&&j.name&&String(j.id)===String(DISCORD_USER.id)){
             DISCORD_USER.name=String(j.name);
             try{ localStorage.setItem("sgg_dc",JSON.stringify(DISCORD_USER)); }catch(e){}
             try{ localStorage.setItem("sgg_dc_auto",JSON.stringify({id:DISCORD_USER.id,name:DISCORD_USER.name,avatar:DISCORD_USER.avatar})); }catch(e){}
           }
           return true;
-        }).catch(()=>true);
+        }).catch(()=>{clearTimeout(_wtT);return true;});
     }).catch(()=>{ if(!_DC_OUT) _dcAutoOff(); return false; });   // 확인 실패도 실패로 — 다음 부팅에 또 튕기지 않게
 }
 const DC_VERIFY_P=dcHandleRedirect();
@@ -17951,7 +17952,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612161500";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612161510";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
