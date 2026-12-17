@@ -72,10 +72,10 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-# 🧪 [2026-12-16] version.txt(84.34)와 일치시킨다 — 테스트 빌드가 정식 릴리스와 같은 번호를 갖게 해
-#    '신버전 감지 → 다운로드 → 재시작 → 또 감지' 무한 루프의 씨앗을 없앤다.
-#    (테스트 빌드 자체는 아래 update_guard 가 자동 업데이트를 통째로 막는다 — 표식 testbuild.txt)
-CURRENT_VERSION = "84.34"
+# 🧪 [2026-12-17 22차 정식 릴리스] version.txt(84.37)와 항상 같은 번호를 쓴다.
+#    테스트 빌드 산출물은 update_guard 가 보는 표식(testbuild.txt 등)으로 자동 업데이트를 막고,
+#    정식 릴리스 zip 에는 표식이 없어 자동 업데이트가 정상 동작한다.
+CURRENT_VERSION = "84.37"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
