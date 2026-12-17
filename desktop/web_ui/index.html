@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>스쿼드해체분석기</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="popup.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -115,6 +116,43 @@
       </div>
 
       <div class="side-stack">
+        <!-- 🎨 [아리 요청 129] 오른쪽 패널 탭 2개 — 대기실 인원 리스트 / 시너지 정보 -->
+        <div class="side-tabs three" id="sideTabs" role="tablist" aria-label="오른쪽 패널 보기">
+          <button class="side-tab" type="button" data-view="lobby" role="tab" aria-selected="false"
+                  title="대기실 인원 리스트 · 하단 그래프가 6지표 육각형으로 바뀝니다">대기실 인원 리스트</button>
+          <button class="side-tab on" type="button" data-view="synergy" role="tab" aria-selected="true"
+                  title="고승률 시너지 · 역시너지 · 적팀 인간상성">시너지 정보</button>
+          <!-- 👻 [2026-12-17 아리 id 163] 고스트밴픽왕 — 스해분PRO 유료 탭(금색 강조) -->
+          <button class="side-tab tab-ghost" type="button" data-view="ghost" role="tab" aria-selected="false"
+                  title="고스트밴픽왕 (스해분PRO) — 밴/픽 추천 Top 3 · 확신도 · 이유 태그"><span class="tg-ghost" aria-hidden="true">👻</span> 고스트밴픽왕</button>
+        </div>
+
+        <!-- 🎨 [아리 요청 129] 대기실 인원 리스트 뷰 (+ 하단 6지표 육각형 레이더) -->
+        <div class="side-view" id="viewLobby" hidden>
+          <div class="lobby-head">
+            <b>롤 대기실</b><span id="lobbyCount">0명 접속</span><em>행을 누르면 멤버 팝업</em>
+          </div>
+          <div class="lobby-list" id="lobbyList"></div>
+          <article class="radar-card radar6" id="radar6Card">
+            <header>
+              <h3>6지표 레이더</h3>
+              <span class="radar-legend"><i class="lg-blue"></i>블루<i class="lg-red"></i>레드</span>
+              <button class="mini-btn inline" id="radar6Expand" type="button" title="그래프 크게 보기 (더블클릭)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+              </button>
+            </header>
+            <svg class="radar radar-hex" id="radar6" viewBox="0 0 320 190" role="img" aria-label="6지표 레이더"></svg>
+            <p class="radar-hint">더블클릭하면 크게 볼 수 있어요 · 아직 수집 안 된 지표는 0으로 보입니다</p>
+          </article>
+        </div>
+
+        <!-- 👻 [id 163] 고스트밴픽왕 뷰 (스해분PRO) — 1차 시안(오른쪽 패널 부착형) 베이스 -->
+        <div class="side-view" id="viewGhost" hidden>
+          <div class="ghost-panel" id="ghostPanel"></div>
+        </div>
+
+        <!-- 시너지 정보 뷰 (기존) -->
+        <div class="side-view" id="viewSynergy">
         <!-- 🖥 [아리 요청 4] 시너지·상성 3패널을 접었을 때만 보이는 복원 칩(그 자리 맨 위) -->
         <button class="restore-chip" id="synRestore" type="button" hidden title="고승률 시너지·역시너지·적팀 인간상성 패널 다시 펼치기">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
@@ -182,6 +220,8 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
           라인 전투력 펼치기
         </button>
+
+        </div>
       </div>
     </aside>
   </main>
@@ -350,8 +390,22 @@
     </div>
   </div>
 
+  <!-- 🎨 [아리 요청 130] 하단 그래프(오각형/육각형) 더블클릭 → 확대 모달 -->
+  <div class="gmodal-scrim" id="graphModal" hidden>
+    <div class="gmodal" role="dialog" aria-modal="true" aria-labelledby="graphModalTitle">
+      <header>
+        <h3 id="graphModalTitle">라인 전투력</h3>
+        <span class="gmodal-legend"><i class="rd-a"></i>블루<i class="rd-b"></i>레드</span>
+        <button class="gmodal-x" id="graphModalClose" type="button" aria-label="닫기">✕</button>
+      </header>
+      <div class="gmodal-body"><svg id="graphModalSvg" viewBox="0 0 720 600" role="img" aria-label="확대된 레이더 그래프"></svg></div>
+      <p class="gmodal-foot"><b>ESC</b> 또는 바깥 클릭으로 닫기<span>더블클릭한 그래프를 크게 보여 드려요</span></p>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 </div>
 <script src="app.js"></script>
+<script src="popup.js"></script>
 </body>
 </html>

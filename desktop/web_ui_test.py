@@ -1367,7 +1367,9 @@ class DemoPreviewTest(unittest.TestCase):
         self.assertFalse(snap["synergy"]["good"]["quiet"])
         self.assertTrue(any(v is not None for v in snap["radar"]["blue"] + snap["radar"]["red"]))
         icons = [c.get("icon") for s in snap["teams"]["blue"]["slots"] for c in s["most"]]
-        self.assertTrue(any(i and "ddragon" in i for i in icons), "챔프 초상화 주소")
+        # 🖼 [2026-12-17 아리 요청 1] 챔피언 초상화는 번들(assets/champs/<Eng>.png) 로컬 경로
+        self.assertTrue(any(i and i.startswith("assets/champs/") for i in icons), "챔프 초상화 로컬 경로")
+        self.assertTrue(all(os.path.isfile(os.path.join(WEB, i)) for i in icons if i), "초상화 파일 존재")
 
     def _fn(self, name):
         src = read(SRC_PATH)
@@ -2181,6 +2183,236 @@ class AriBrief7Test(unittest.TestCase):
         ns["_holder"]["clock"][0] += 10
         self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "started")
         self.assertEqual(ns["_spoken"], [(20.0, "미니맵.", None)], "일반은 볼륨 인자 없이 brief_volume 그대로")
+
+
+
+# ════════════════════════════════════════════════════════════════
+# 🎨 [2026-12-17 아리 id 156·157·163] 8차 테스트 빌드 —
+#   멤버 팝업 3창(좌우반전·중복 제거·내부티어·순위) · 대기실 통합 리스트 · 6지표 레이더 ·
+#   레이더 노랑+보라 통일 · 채피언 초상화 전수 · 고스트밴픽왕 탭(스해분PRO)
+# ════════════════════════════════════════════════════════════════
+class MemberPopup8Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+        main = 1  # noqa: F841
+        with open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8") as f:
+            cls.demo = json.load(f)
+        with open(os.path.join(WEB, "demo_state.json"), encoding="utf-8") as f:
+            cls.small = json.load(f)
+
+    # ── id 156 1번: 챔피언 초상화 전수 ───────────────────────────
+    def test_champ_assets_and_mapping_cover_all(self):
+        cmap = json.load(open(os.path.join(WEB, "assets", "champs.json"), encoding="utf-8"))
+        mp = cmap["map"]
+        for kor, eng in (("유나라", "Yunara"), ("신짜오", "XinZhao"), ("마스터이", "MasterYi")):
+            self.assertEqual(mp.get(kor), eng)
+            self.assertTrue(os.path.isfile(os.path.join(WEB, "assets", "champs", eng + ".png")), eng)
+        missing = [eng for eng in set(mp.values())
+                   if not os.path.isfile(os.path.join(WEB, "assets", "champs", eng + ".png"))]
+        self.assertEqual(missing, [])
+        self.assertGreaterEqual(len(set(mp.values())), 170)
+
+    def test_static_champ_map_loaded_at_startup(self):
+        self.assertIn("def _load_champ_static_map", self.src)
+        self.assertIn("_load_champ_static_map()", self.src)
+        self.assertIn('"web_ui", "assets", "champs.json"', self.src)
+        self.assertIn('champ_icon_base="assets/champs"', self.src)
+
+    def test_build_snapshot_local_icons(self):
+        gui = {"blue": [({"name": "A#1", "puuid": "p1", "chosen_pos_icon": "TOP", "tier_icon": "GOLD", "lp": 10},
+                         {"most_list": [{"name": "유나라", "count": 3}], "op_list": [], "games": 5})]}
+        s = U.build_snapshot(gui, version="84.34", kor_to_eng={"유나라": "Yunara"}, ddragon="16.24.1",
+                             champ_icon_base="assets/champs")
+        c = s["teams"]["blue"]["slots"][0]["most"][0]
+        self.assertEqual(c["eng"], "Yunara")
+        self.assertEqual(c["icon"], "assets/champs/Yunara.png")
+
+    def test_demo_icons_all_local_and_filled(self):
+        for snap in (self.demo, self.small):
+            for side in ("blue", "red"):
+                for slot in snap["teams"][side]["slots"]:
+                    for c in (slot["most"] + slot["op"]):
+                        self.assertTrue(c["icon"].startswith("assets/champs/"), c)
+                        self.assertTrue(os.path.isfile(os.path.join(WEB, c["icon"])), c["icon"])
+                for c in snap["teams"][side]["banList"]:
+                    self.assertTrue(c["icon"].startswith("assets/champs/"), c)
+            names = {c["name"] for side in ("blue", "red") for sl in snap["teams"][side]["slots"]
+                     for c in sl["most"] + sl["op"]}
+            self.assertIn("유나라", names)
+        full = json.dumps(self.demo, ensure_ascii=False)
+        self.assertNotIn('"icon": ""', full)
+
+    # ── id 156 5·6·7번: members / ranks / lobby / radar6 ───────
+    def test_demo_members_have_internal_tier_positions_metrics(self):
+        m = self.demo["members"]
+        self.assertEqual(len(m), 10)
+        for nm, d in m.items():
+            self.assertEqual(set(d["metrics"]), set(U.MEMBER_METRIC_KEYS))
+            self.assertIn(d["mainPos"], ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"), d["mainPos"])
+            self.assertIn("internalTier", d)
+            self.assertTrue(d["most"] and d["best"], nm)
+            for c in d["most"]:
+                self.assertIsNotNone(c.get("wins"))
+                self.assertIsNotNone(c.get("losses"))
+        any_d = next(iter(m.values()))
+        for k in ("kda", "dpm", "kp"):
+            self.assertIsNotNone(any_d["metrics"][k], k)
+        for k in ("kp15", "csd15", "gd15"):
+            self.assertTrue(all(d["metrics"][k] is None for d in m.values()), k)
+
+    def test_ranks_are_lobby_relative(self):
+        m = self.demo["members"]
+        for key in ("kda", "dpm", "kp"):
+            vals = sorted((d["metrics"][key] for d in m.values()), reverse=True)
+            self.assertEqual(len(vals), 10)
+            for d in m.values():
+                rk = d["ranks"][key]
+                self.assertEqual(rk["total"], 10)
+                self.assertEqual(rk["rank"], 1 + sum(1 for v in vals if v > d["metrics"][key]))
+            self.assertEqual(sum(1 for d in m.values() if d["ranks"][key]["rank"] == 1), 1)
+        for key in ("kp15", "csd15", "gd15"):
+            self.assertTrue(all(d["ranks"][key] is None for d in m.values()))
+
+    def test_lobby_is_unified_and_sorted_by_internal_tier(self):
+        lob = self.demo["lobby"]
+        self.assertEqual(len(lob), 10)
+        ranks = [U.INTERNAL_TIER_RANK.get(r["internalTier"], 99) for r in lob]
+        self.assertEqual(ranks, sorted(ranks), "내부티어 순서")
+        self.assertEqual({r["side"] for r in lob}, {"blue", "red"}, "팀 구분 없이 한 리스트")
+        self.assertTrue(all("mainPos" in r and "subPos" in r for r in lob))
+        self.assertTrue(any(r["internalTier"] for r in lob[:6]))
+        self.assertTrue(all(not r["internalTier"] for r in lob[6:]))
+
+    def test_ui_state_builds_members_ranks_and_radar6_from_detail(self):
+        stats = {"summary": "10전 5승 5패", "most_list": [{"name": "아리", "count": 4}], "op_list": [],
+                 "games": 10, "overall_wr": 0.5}
+        p1 = {"name": "A#1", "puuid": "p1", "chosen_pos_icon": "TOP", "tier_icon": "GOLD", "lp": 20}
+        p2 = {"name": "B#2", "puuid": "p2", "chosen_pos_icon": "JUNGLE", "tier_icon": "SILVER", "lp": 5}
+        detail = {
+            "A#1": {"internalTier": "1上", "mainPos": "TOP", "subPos": "JUNGLE",
+                    "mainPosLabel": "탑", "subPosLabel": "정글",
+                    "metrics": {"kda": 3.0, "dpm": 600, "kp": 60, "kp15": None, "csd15": None, "gd15": None},
+                    "most": [{"name": "아리", "eng": "Ahri", "icon": "assets/champs/Ahri.png",
+                              "games": 4, "wins": 3, "losses": 1}], "best": []},
+            "B#2": {"internalTier": "", "mainPos": "JUNGLE", "subPos": "NONE",
+                    "metrics": {"kda": 1.0, "dpm": 300, "kp": 40, "kp15": None, "csd15": None, "gd15": None}},
+        }
+        s = U.build_snapshot({"blue": [(p1, stats)], "red": [(p2, stats)]}, version="84.34",
+                             member_detail=detail)
+        self.assertEqual(len(s["members"]), 2)
+        self.assertEqual(s["members"]["A#1"]["ranks"]["kda"], {"rank": 1, "total": 2})
+        self.assertEqual(s["members"]["B#2"]["ranks"]["kda"], {"rank": 2, "total": 2})
+        self.assertIsNone(s["members"]["B#2"]["metrics"]["kp15"])
+        self.assertIsNone(s["members"]["B#2"]["ranks"]["kp15"])
+        self.assertEqual([r["name"] for r in s["lobby"]], ["A#1", "B#2"], "내부티어 1上 이 먼저")
+        self.assertTrue(s["radar6"]["has"])
+        self.assertEqual(s["radar6"]["blue"]["kda"], 3.0)
+        self.assertIsNone(s["radar6"]["blue"]["kp15"])
+        s2 = U.build_snapshot({"blue": [(p1, stats)]}, version="84.34")
+        self.assertIsNone(s2["members"]["A#1"]["metrics"]["kda"])
+        self.assertEqual(s2["members"]["A#1"]["most"][0]["games"], 4)
+
+    # ── id 156 2~4번 · 157 · 163: UI/JS/CSS 계약 ───────────────
+    def test_html_wires_popup_and_three_tabs(self):
+        self.assertIn('href="popup.css"', self.html)
+        self.assertIn('src="popup.js"', self.html)
+        self.assertIn('id="sideTabs"', self.html)
+        self.assertIn('data-view="lobby"', self.html)
+        self.assertIn('data-view="synergy"', self.html)
+        self.assertIn('data-view="ghost"', self.html)
+        self.assertIn('id="viewGhost"', self.html)
+        self.assertIn('id="ghostPanel"', self.html)
+        self.assertIn('id="viewLobby"', self.html)
+        self.assertIn('id="radar6"', self.html)
+        self.assertIn('id="graphModal"', self.html)
+        for f in ("popup.css", "popup.js"):
+            self.assertTrue(os.path.isfile(os.path.join(WEB, f)), f)
+        for f in ("Barlow-800-latin.woff2", "ChakraPetch-700-latin.woff2", "Pretendard-Bold.woff2"):
+            self.assertTrue(os.path.isfile(os.path.join(WEB, "fonts", f)), f)
+
+    def test_popup_js_covers_requirements(self):
+        js = self.popup_js
+        self.assertIn('.mpop[data-side="red"] .mpop-lane{flex-direction:row-reverse}', self.popup_css)
+        self.assertIn('.mpop[data-side="red"] .mpop-vline{flex-direction:row-reverse}', self.popup_css)
+        self.assertIn("mpop-sec-head is-ghost", js)
+        side_block = js.split("function buildSide", 1)[1].split("function buildCenter", 1)[0]
+        self.assertNotIn("POINT PICKS", side_block)
+        self.assertNotIn("고승률 챔피언", side_block)
+        cen_block = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
+        self.assertIn("POINT PICKS", cen_block)
+        self.assertIn("고승률 챔피언", cen_block)
+        self.assertNotIn('class="mc-void"', js)
+        self.assertNotIn(".mc-void{", self.popup_css)
+        self.assertIn("mpop-inner", js)
+        self.assertIn("내부티어", js)
+        self.assertIn("mpop-rank", js)
+        self.assertIn("/${rk.total}", js)
+        self.assertIn("rr-inner", js)
+        self.assertIn("function lobbyRows", js)
+        self.assertIn("dblclick", js)
+        self.assertIn("openGraphModal('hex')", js)
+        self.assertIn("openGraphModal('pent')", js)
+        self.assertIn("function renderGhost", js)
+        self.assertIn("data-gtab", js)
+        self.assertIn("확신도", js)
+        self.assertIn("gp-noban", js)
+        self.assertNotIn("gbars", js)
+
+    def test_css_uses_theme_variables_and_light_safe(self):
+        for hx in ("#0e1626", "#0a0f1b", "#070b13", "#0d1524", "#05080f"):
+            self.assertNotIn(hx, self.popup_css, hx)
+        self.assertIn("var(--text)", self.popup_css)
+        self.assertIn("var(--card)", self.popup_css)
+        self.assertIn("--radar-a:#f5b841", self.css)
+        self.assertIn("--radar-b:#a78bfa", self.css)
+        self.assertIn("stroke:var(--radar-a)", self.css)
+        self.assertIn("stroke:var(--radar-b)", self.css)
+        self.assertIn(".side-tab.tab-ghost", self.popup_css)
+        self.assertIn("var(--gold)", self.popup_css)
+
+    def test_app_js_dispatches_state_event(self):
+        self.assertIn("new CustomEvent('squad:state'", self.js)
+
+    def test_demo_ghost_node_matches_panel_shape(self):
+        for snap in (self.demo, self.small):
+            g = snap["ghost"]
+            self.assertTrue(g["ready"])
+            self.assertEqual(g["title"], "고스트밴픽왕")
+            self.assertEqual(len(g["bans"]), 3)
+            self.assertEqual(len(g["picks"]), 3)
+            for c in g["bans"] + g["picks"]:
+                self.assertIn(c["confidence"], ("상", "중", "하"))
+                self.assertTrue(c["tags"])
+                self.assertTrue(c["icon"].startswith("assets/champs/"))
+                self.assertNotIn("bars", c)
+                self.assertNotIn("score", c)
+            self.assertEqual([c["champ"] for c in g["bans"]], ["노틸러스", "제드", "렐"])
+            self.assertEqual([c["champ"] for c in g["picks"]], ["파이크", "레오나", "알리스타"])
+            self.assertEqual(g["noban"]["champ"], "파이크")
+        s = U.build_snapshot({}, version="84.34")
+        self.assertFalse(s["ghost"]["ready"])
+        self.assertIn("고스트밴픽왕", s["ghost"]["title"])
+
+    def test_ghost_json_sanitizes(self):
+        g = U.ghost_json({"ready": True,
+                          "bans": [{"champ": "아리", "confidence": "상", "tags": ["a", {"t": "b", "k": "weak"}],
+                                    "bars": {"x": 1}, "score": "0.3"}],
+                          "picks": [], "noban": {"champ": "파이크", "why": "노밴"}, "mode": "pick"})
+        self.assertEqual(g["mode"], "pick")
+        self.assertNotIn("bars", g["bans"][0])
+        self.assertNotIn("score", g["bans"][0])
+        self.assertEqual(g["bans"][0]["tags"], [{"t": "a", "k": "sig"}, {"t": "b", "k": "weak"}])
+        self.assertEqual(g["noban"]["champ"], "파이크")
+
+    def test_spell_owner_ari_125(self):
+        self.assertIn('"아리"', self.src.split("_SPELL_OWNERS = ", 1)[1].split("\n", 1)[0])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

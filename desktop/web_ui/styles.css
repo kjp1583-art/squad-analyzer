@@ -12,6 +12,8 @@
   --blue:#3a73e8; --blue-bg:#16243f; --blue-fg:#9cc0ff; --blue-soft:#182233;
   --red:#e84057; --red-bg:#3a1c25; --red-fg:#ff9aa8; --red-soft:#281a20;
   --gold:#e0a437; --green:#2bb177; --warn:#e8930c; --cyan:#39c7d6; --purple:#8a5cd6;
+  /* 🎨 [2026-12-17 아리 id 157] 하단 레이더(5각형·6각형) 색 — 라이트 포함 모든 테마에서 노랑+보라로 통일 */
+  --radar-a:#f5b841; --radar-b:#a78bfa;
   --op:.78; --glow:.7; --fs:1;
   --radius:18px; --radius-sm:12px;
   --ff:"Malgun Gothic","맑은 고딕","Segoe UI",system-ui,-apple-system,sans-serif;
@@ -275,16 +277,17 @@ html[data-anim="off"] .side-poster{display:block}
 .radar-card h3{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--sub); letter-spacing:.3px}
 .radar-legend{margin-left:auto; display:flex; align-items:center; gap:5px; font-size:calc(9.5px * var(--fs)); color:var(--mut)}
 .radar-legend i{width:7px; height:7px; border-radius:50%; display:inline-block; margin-left:4px}
-.lg-blue{background:var(--blue); box-shadow:0 0 7px var(--blue)}
-.lg-red{background:var(--red); box-shadow:0 0 7px var(--red)}
+.lg-blue{background:var(--radar-a); box-shadow:0 0 7px var(--radar-a)}
+.lg-red{background:var(--radar-b); box-shadow:0 0 7px var(--radar-b)}
 .radar{width:100%; height:auto; max-height:152px; display:block}
 .radar-grid polygon{fill:none; stroke:color-mix(in srgb, var(--line-strong) 70%, transparent); stroke-width:.7}
 .radar-grid line{stroke:color-mix(in srgb, var(--line-strong) 55%, transparent); stroke-width:.6}
 .radar-shape{stroke-width:1.6; transition:all .55s ease}
-.radar-blue{fill:color-mix(in srgb, var(--blue) 28%, transparent); stroke:var(--blue);
-  filter:drop-shadow(0 0 6px color-mix(in srgb, var(--blue) 75%, transparent))}
-.radar-red{fill:color-mix(in srgb, var(--red) 20%, transparent); stroke:var(--red);
-  filter:drop-shadow(0 0 6px color-mix(in srgb, var(--red) 65%, transparent))}
+/* id 157 — 레이더 도형은 팀 색(파랑/빨강)이 아니라 테마와 무관한 노랑+보라 */
+.radar-blue{fill:color-mix(in srgb, var(--radar-a) 26%, transparent); stroke:var(--radar-a);
+  filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-a) 75%, transparent))}
+.radar-red{fill:color-mix(in srgb, var(--radar-b) 18%, transparent); stroke:var(--radar-b);
+  filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-b) 65%, transparent))}
 .radar-labels text{font-size:8.5px; fill:var(--mut); font-family:var(--ff); text-anchor:middle; dominant-baseline:middle}
 
 /* ── 패널 숨기기·펼치기 (🖥 아리 요청 4) ─────────────────────

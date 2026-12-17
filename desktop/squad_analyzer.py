@@ -608,6 +608,37 @@ try:
         _ddragon_refresh()
 except Exception: pass
 
+
+def _load_champ_static_map():
+    """🖼 [2026-12-17 아리 요청 1] 번들 챔피언 초상화(champs.json)의 한글↔영문 맵 — 오프라인·첫 실행에도
+       유나라(Yunara)·신짜오(XinZhao)·마스터이(MasterYi) 같은 챔피언 초상화가 빠지지 않게 미리 채운다.
+       (ddragon champion.json 이 나중에 들어오면 최신 챔피언은 _apply_champ_data 가 덧붙인다.)"""
+    try:
+        _base = os.path.dirname(os.path.abspath(__file__))
+        _cands = [os.path.join(_base, "web_ui", "assets", "champs.json")]
+        if hasattr(sys, "_MEIPASS"):
+            _cands.append(os.path.join(getattr(sys, "_MEIPASS"), "web_ui", "assets", "champs.json"))
+        for _p in _cands:
+            try:
+                with open(_p, encoding="utf-8") as _f:
+                    _raw = json.load(_f)
+                _mp = _raw.get("map") if isinstance(_raw, dict) else _raw
+                if isinstance(_mp, dict):
+                    _n = 0
+                    for _kor, _eng in _mp.items():
+                        if _kor and _eng and _kor not in CHAMP_KOR_TO_ENG:
+                            CHAMP_KOR_TO_ENG[_kor] = _eng; _n += 1
+                    if _n: print(f"[champ] 정적 챔피언 맵 {_n}개 로드", flush=True)
+                    return
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+try:
+    _load_champ_static_map()
+except Exception: pass
+
 gui_data = {
     "status": "📡 LCU 시스템 탐색 중...",
     "bans": "🚫 10밴 현황: 대기 중",
@@ -2592,7 +2623,7 @@ def _acct_link_record(did, puuid, name):
 #   사장님 계정(MY_RIOT_NAME)이 아닐 땐 스레드가 아무것도 하지 않는다.
 # 🎙 스펠체크(Ctrl+F2~F6 · Ctrl+F7 · 오버레이 · 보이스 알림)를 쓰는 계정 — 닉네임 정규화(공백 제거·소문자) 후 비교한다.
 #   [2026-12-16 유미님 결정] 아리님 계정('아리장인' / '아리 장인')도 스펠체크 사용 허용 — 테스트 빌드(feat/hybrid-web-ui)부터 적용.
-_SPELL_OWNERS = {"맛동산장인유미", "아리장인"}
+_SPELL_OWNERS = {"맛동산장인유미", "아리장인", "아리"}   # 🎙 [2026-12-17 id 125] 아리 본계정 "아 리#마법사" → 공백 제거 "아리"
 
 # 🔊 [v84.17 사장님 지시 "ai브리핑,스펠체크 보이스의 볼륨을 조절할수있게 옵션에"] 음성 볼륨 0~100.
 #   MCI(mpegvideo) 'setaudio … volume to 0~1000' 으로 그 재생에만 적용 — 윈도 전체 볼륨은 건드리지 않는다.
@@ -17068,6 +17099,220 @@ def _web_locked_champs():
     return out
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# 🎨 [2026-12-17 아리 요청 5·6·7] 멤버 팝업 데이터 — 내전 시트(CLASSIC_NORMAL) 한 바퀴 스캔 → 5분 캐시
+#   · 5번: 내부티어(tier_of) · 7번: 주/부포지션(POSITION_OF, 없으면 현재 대기실 자리)
+#   · 6번: KDA((K+A)/D) · DPM(딜량/분) · KP(지표 팩 kp) — 시트에 기록된 실데이터
+#     KP@15·CSD@15·GD@15 는 시트에 기록이 없다 → None(0 으로 속이지 않고 화면은 '—' 폴백)
+#   · POINT PICKS(모스트 승/패)·고승률 챔피언은 같은 스캔의 챔피언별 [판수, 승수]
+#   스캔은 백그라운드 스레드 1개 — 웹 스냅샷(1초 폴링)을 막지 않는다.
+# ══════════════════════════════════════════════════════════════════════════
+_WEB_MEMBER_AGG = {"ts": 0.0, "data": {}, "busy": False}
+_WEB_AGG_TTL = 300.0
+_POS_KOR_TO_KEY = {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE", "원딜": "BOTTOM", "서폿": "UTILITY"}
+_POS_KEY_TO_KOR = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"}
+
+
+def _web_member_agg_build():
+    """CLASSIC_NORMAL 시트 → {puuid: {name, g, tk, td, ta, kda_n, dpm_s, dpm_n, kp_s, kp_n,
+       champs: {eng: {name, n, w}}, pos: {한글포지션: 판수}}}. 실패하면 {}."""
+    out = {}
+    try:
+        if not global_spreadsheet: return out
+        tab = get_worksheet_cached(global_spreadsheet, "CLASSIC_NORMAL")
+        if tab is None: return out
+        rows = get_sheet_data_cached(tab) or []
+        if len(rows) < 2: return out
+        h = rows[0]
+        ci = lambda n: h.index(n) if n in h else -1
+        c_pu, c_nm, c_ch, c_rs = ci("PUUID"), ci("소환사명"), ci("챔피언"), ci("결과")
+        c_kd, c_dmg, c_met, c_pos = ci("KDA"), ci("딜량"), ci("지표"), ci("포지션")
+        if min(c_pu, c_ch, c_rs) < 0: return out
+        _valid_pos = set(_POS_KOR_TO_KEY.keys())
+        for r in rows[1:]:
+            if len(r) <= max(c_pu, c_ch, c_rs): continue
+            pu = str(r[c_pu]).strip().lower()
+            if not pu: continue
+            nm = str(r[c_nm]).strip() if 0 <= c_nm < len(r) else ""
+            ent = out.get(pu)
+            if ent is None:
+                ent = {"name": nm, "g": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
+                       "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
+                       "champs": {}, "pos": {}}
+                out[pu] = ent
+            ent["g"] += 1
+            if nm: ent["name"] = nm
+            ch = str(r[c_ch]).strip() if c_ch < len(r) else ""
+            res = str(r[c_rs]).strip() if c_rs < len(r) else ""
+            if ch:
+                _ck = get_champ_eng_name(ch) or ch
+                ce = ent["champs"].get(_ck)
+                if ce is None:
+                    ce = ent["champs"][_ck] = {"name": ch, "n": 0, "w": 0}
+                ce["n"] += 1; ce["w"] += (res == "승리")
+            if 0 <= c_pos < len(r):
+                ps = str(r[c_pos]).strip()
+                if ps in _valid_pos: ent["pos"][ps] = ent["pos"].get(ps, 0) + 1
+            if 0 <= c_kd < len(r):
+                mm = re.fullmatch(r"(\d+)/(\d+)/(\d+)", str(r[c_kd]).strip())
+                if mm:
+                    ent["tk"] += int(mm.group(1)); ent["td"] += int(mm.group(2)); ent["ta"] += int(mm.group(3))
+                    ent["kda_n"] += 1
+            dmg = None
+            if 0 <= c_dmg < len(r):
+                dv = str(r[c_dmg]).replace(",", "").strip()
+                try:
+                    dmg = int(float(dv)) if dv else None
+                except Exception:
+                    dmg = None
+            if 0 <= c_met < len(r):
+                o = {}
+                for tok in str(r[c_met] or "").split("|"):
+                    mm2 = re.match(r"^([a-z]+)(-?\d+(?:\.\d+)?)$", tok.strip())
+                    if mm2: o[mm2.group(1)] = float(mm2.group(2))
+                try: _fix_pack_minutes(o)
+                except Exception: pass
+                mins = o.get("m", 0)
+                if mins >= 1:
+                    if dmg is not None:
+                        ent["dpm_s"] += dmg / mins; ent["dpm_n"] += 1
+                    if "kp" in o:
+                        ent["kp_s"] += o["kp"]; ent["kp_n"] += 1
+    except Exception:
+        pass
+    return out
+
+
+def _web_member_agg():
+    """캐시된 집계 — 없으면 백그라운드에서 한 번만 스캔(1초 폴링을 막지 않는다)."""
+    c = _WEB_MEMBER_AGG
+    now = time.time()
+    if c["data"] and (now - c["ts"]) < _WEB_AGG_TTL:
+        return c["data"]
+    if not c["busy"] and global_spreadsheet:
+        c["busy"] = True
+        def _job():
+            try:
+                d = _web_member_agg_build()
+                if d:
+                    c["data"] = d; c["ts"] = time.time()
+                else:
+                    c["ts"] = time.time() - _WEB_AGG_TTL + 30.0   # 30초 뒤 재시도
+            except Exception:
+                pass
+            finally:
+                c["busy"] = False
+        try:
+            threading.Thread(target=_job, name="web-member-agg", daemon=True).start()
+        except Exception:
+            c["busy"] = False
+    return c["data"] or {}
+
+
+def _web_champ_brief(name, icon_base="assets/champs"):
+    """챔프 이름 → {name, eng, icon} — 번들 초상화(assets/champs/<Eng>.png) 우선."""
+    eng = ""
+    try:
+        eng = get_champ_eng_name(name) or CHAMP_KOR_TO_ENG.get(name) or CHAMP_KOR_TO_ENG.get(str(name).replace(" ", "")) or ""
+    except Exception:
+        eng = ""
+    icon = ""
+    if eng and icon_base:
+        icon = "%s/%s.png" % (str(icon_base).rstrip("/"), eng)
+    return {"name": name, "eng": eng, "icon": icon}
+
+
+def _pos_key_from_kor(txt):
+    """'탑' / '정글/미드' / 'ALL' → 아이콘용 첫 포지션 키('TOP' … / 'ALL' / 'NONE')."""
+    t = str(txt or "").strip()
+    if not t: return "NONE", ""
+    if t == "ALL" or t == "전라인": return "ALL", "전라인"
+    for tok in re.split(r"[/,·\s]+", t):
+        k = _POS_KOR_TO_KEY.get(tok)
+        if k: return k, t
+    return "NONE", t
+
+
+def _web_member_details(blue_rows, red_rows, icon_base="assets/champs"):
+    """대기실 블루·레드 (p, stats) 행 → {닉네임: 멤버 팝업 상세}.
+       내부티어·주/부포지션·6지표(KDA·DPM·KP 실데이터, KP@15·CSD@15·GD@15 None)·모스트 승패·고승률."""
+    agg = _web_member_agg()
+    out = {}
+
+    def _one(row):
+        try:
+            p, s = row[0], row[1]
+        except Exception:
+            return
+        if not isinstance(p, dict): return
+        name = str(p.get("name") or "").strip()
+        if not name or name.startswith("Wait") or name == "대기 중...": return
+        pu = str(p.get("puuid") or "").strip().lower()
+        e = agg.get(pu) if pu else None
+        if e is None and agg:
+            key = tnorm(get_main_name(name))
+            for ent in agg.values():
+                if tnorm(get_main_name(ent.get("name") or "")) == key:
+                    e = ent; break
+        it = tier_of(name) or tier_of(get_main_name(name)) or ""
+        main_kor, sub_kor = "", ""
+        for key in (tnorm(name), tnorm(get_main_name(name))):
+            if key in POSITION_OF:
+                main_kor, sub_kor = POSITION_OF[key]; break
+        slot_kor = _POS_KEY_TO_KOR.get(str(p.get("chosen_pos_icon") or "").upper(), "")
+        main_pos = _POS_KOR_TO_KEY.get(main_kor) or _POS_KOR_TO_KEY.get(slot_kor) or "NONE"
+        sub_pos, sub_label = _pos_key_from_kor(sub_kor)
+        main_label = main_kor or _POS_KEY_TO_KOR.get(main_pos, "")
+
+        metrics = {"kda": None, "dpm": None, "kp": None, "kp15": None, "csd15": None, "gd15": None}
+        most, best = [], []
+        if e:
+            if e.get("kda_n"):
+                metrics["kda"] = round((e["tk"] + e["ta"]) / max(e["td"], 1), 2)
+            if e.get("dpm_n"):
+                metrics["dpm"] = round(e["dpm_s"] / e["dpm_n"])
+            if e.get("kp_n"):
+                metrics["kp"] = round(e["kp_s"] / e["kp_n"], 1)
+            champs = list((e.get("champs") or {}).values())
+            for c in sorted(champs, key=lambda c: (-c["n"], c["name"]))[:5]:
+                ent = _web_champ_brief(c["name"], icon_base)
+                ent.update({"games": int(c["n"]), "wins": int(c["w"]), "losses": int(c["n"] - c["w"])})
+                most.append(ent)
+            cand = [c for c in champs if c["n"] >= 5]
+            cand.sort(key=lambda c: (-(c["w"] / c["n"]) if c["n"] else 0, -c["n"], c["name"]))
+            for c in cand[:3]:
+                ent = _web_champ_brief(c["name"], icon_base)
+                ent.update({"games": int(c["n"]), "winRate": round(100.0 * c["w"] / c["n"], 1)})
+                best.append(ent)
+        if not most and isinstance(s, dict):
+            for c in (s.get("most_list") or [])[:5]:
+                nm = c.get("name") if isinstance(c, dict) else str(c)
+                if not nm: continue
+                ent = _web_champ_brief(nm, icon_base)
+                ent.update({"games": int(c.get("count", 0)), "wins": None, "losses": None})
+                most.append(ent)
+        if not best and isinstance(s, dict):
+            for c in (s.get("op_list") or [])[:3]:
+                if not isinstance(c, dict) or not c.get("name"): continue
+                ent = _web_champ_brief(c["name"], icon_base)
+                ent.update({"games": int(c.get("count", 0)), "winRate": round(float(c.get("wr", 0.0)), 1)})
+                best.append(ent)
+        lane_games = None
+        if e and main_kor and e.get("pos"):
+            lane_games = int(e["pos"].get(main_kor, 0)) or None
+        out[name] = {
+            "internalTier": it or "",
+            "mainPos": main_pos, "mainPosLabel": main_label,
+            "subPos": sub_pos, "subPosLabel": sub_label or "",
+            "laneGames": lane_games,
+            "metrics": metrics, "most": most[:5], "best": best[:3],
+        }
+
+    for row in list(blue_rows or []): _one(row)
+    for row in list(red_rows or []): _one(row)
+    return out
+
+
 # 🧪 [2026-12-16 아리님 요청 8] 테스트 빌드 미리보기 — 롤 클라이언트가 없을 때 보여 줄 스냅샷 캐시
 _DEMO_PREVIEW = {"loaded": False, "data": None}
 
@@ -17116,7 +17361,7 @@ def _web_demo_overlay(snap):
     if not demo:
         return snap
     out = dict(snap or {})
-    for _k in ("teams", "synergy", "radar", "briefing", "achievements"):
+    for _k in ("teams", "synergy", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
         if demo.get(_k) is not None:
             out[_k] = demo[_k]
     _app = dict(out.get("app") or {})
@@ -17139,10 +17384,15 @@ def _web_snapshot():
         _pal = {k: getattr(theme, k) for k in theme.COLORS if isinstance(getattr(theme, k), str)}
     except Exception:
         _pal = {}
+    try:
+        _member_detail = _web_member_details(_gui.get("blue"), _gui.get("red"), icon_base="assets/champs")
+    except Exception:
+        _member_detail = {}
     snap = ui_state.build_snapshot(
         _gui, cfg=APP_CONFIG, version=CURRENT_VERSION, palette=_pal,
         kor_to_eng=CHAMP_KOR_TO_ENG, ddragon=DDRAGON_VERSION, power_fn=_web_power_one,
-        user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs())
+        user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs(),
+        member_detail=_member_detail, champ_icon_base="assets/champs")
     # 🧪 [2026-12-16 아리님 요청 8] 테스트 빌드에서 롤 클라이언트가 없을 때는 '미리보기' —
     #   실제 클랜원 최다 내전 10명으로 만든 화면(demo_state_full.json)을 보여 준다(가짜 이름 없음).
     try:

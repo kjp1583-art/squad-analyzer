@@ -603,6 +603,8 @@
       if (snap.theme) themeVars(snap.theme);
       if (snap.settings) syncControls(snap.settings);
     }
+    // 🎨 [아리 요청 128~130] 멤버 팝업·대기실 탭·6지표 레이더(popup.js)가 같은 스냅샷을 쓰도록 알린다
+    try { window.dispatchEvent(new CustomEvent('squad:state', { detail: snap })); } catch (e) {}
   }
 
   // ── 설정 UI ─────────────────────────────────────────────────
