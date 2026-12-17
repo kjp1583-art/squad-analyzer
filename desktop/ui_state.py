@@ -54,6 +54,10 @@ TIER_LABEL = {"IRON": "아이언", "BRONZE": "브론즈", "SILVER": "실버", "G
               "PLATINUM": "플래티넘", "EMERALD": "에메랄드", "DIAMOND": "다이아",
               "MASTER": "마스터", "GRANDMASTER": "그랜드마스터", "CHALLENGER": "챌린저",
               "UNRANKED": "언랭"}
+# 🎯 [15차 id 229] 롤(솔로랭크) 티어 순서 — 아이언 0 … 챌린저 9, 언랭은 그 아래(-1)
+LOL_TIER_RANK = {"UNRANKED": -1, "IRON": 0, "BRONZE": 1, "SILVER": 2, "GOLD": 3,
+                 "PLATINUM": 4, "EMERALD": 5, "DIAMOND": 6, "MASTER": 7,
+                 "GRANDMASTER": 8, "CHALLENGER": 9}
 
 WAITING_NAME = "대기 중..."
 WAITING_SUB = "소환사를 정찰하고 있습니다."
@@ -648,6 +652,8 @@ def lobby_json(blue_slots, red_slots, members):
                 "subPos": m.get("subPos") or "NONE", "subPosLabel": m.get("subPosLabel") or "",
                 "tier": m.get("tier") or slot.get("tier") or "UNRANKED",
                 "tierLabel": m.get("tierLabel") or slot.get("tierLabel") or "",
+                "tierRank": LOL_TIER_RANK.get(
+                    str(m.get("tier") or slot.get("tier") or "UNRANKED").upper(), -1),
                 "lp": int(_num(m.get("lp", slot.get("lp", 0)), 0)),
                 "records": m.get("records") or slot.get("records") or "",
                 "games": int(_num(m.get("games", slot.get("games", 0)), 0)),
@@ -673,6 +679,14 @@ def radar6_json(members):
 
 
 # ── 👻 고스트밴픽왕 (스해분PRO · id 163) ─────────────────────────────
+# [15차 id 230] 고스트 카드 문구의 '내 …' → '나의 …' — 내전·안내처럼 붙은 말은 그대로 둔다.
+_NA_WORD = re.compile(r"(^|[\s(])내 (?=\S)")
+
+
+def _na_word(s):
+    return _NA_WORD.sub(lambda m: m.group(1) + "나의 ", str(s or ""))
+
+
 def ghost_json(ghost):
     """고스트밴픽왕 탭 데이터 — 오른쪽 패널 부착형 카드.
        밴/픽 탭 · 최대 10개 카드(이름·맥락·확신도·이유 태그 · pos/target) · 노밴 줄.
@@ -687,13 +701,15 @@ def ghost_json(ghost):
         tags = []
         for t in (c.get("tags") or [])[:5]:
             if isinstance(t, dict):
-                tags.append({"t": _s(t.get("t") or t.get("text") or "", 60), "k": _s(t.get("k") or t.get("kind") or "sig", 10)})
+                tags.append({"t": _s(_na_word(t.get("t") or t.get("text") or ""), 60),
+                             "k": _s(t.get("k") or t.get("kind") or "sig", 10)})
             elif t:
-                tags.append({"t": _s(t, 60), "k": "sig"})
+                tags.append({"t": _s(_na_word(t), 60), "k": "sig"})
         return {
             "rank": int(_num(c.get("rank", rank), rank)),
             "champ": _s(c.get("champ"), 30), "eng": _s(c.get("eng"), 30), "icon": _s(c.get("icon"), 200),
-            "context": _s(c.get("context"), 80), "confidence": _s(c.get("confidence") or "하", 4),
+            "context": _s(_na_word(c.get("context")), 80),
+            "confidence": _s(c.get("confidence") or "하", 4),
             "tags": [t for t in tags if t["t"]],
             "pos": _s(c.get("pos") or c.get("position") or "", 12).upper(),
             "target": _s(c.get("target") or c.get("vs") or c.get("enemy") or "", 60),
@@ -712,13 +728,13 @@ def ghost_json(ghost):
         "meta": _s(g.get("meta"), 80), "mode": "pick" if _s(g.get("mode"), 8) == "pick" else "ban",
         "remainingBans": g.get("remainingBans"),
         "objective": {
-            "ban": _s(((g.get("objective") or {}).get("ban") if isinstance(g.get("objective"), dict) else ""), 120),
-            "pick": _s(((g.get("objective") or {}).get("pick") if isinstance(g.get("objective"), dict) else ""), 120),
+            "ban": _s(_na_word(((g.get("objective") or {}).get("ban") if isinstance(g.get("objective"), dict) else "")), 120),
+            "pick": _s(_na_word(((g.get("objective") or {}).get("pick") if isinstance(g.get("objective"), dict) else "")), 120),
         },
         "logId": _s(g.get("logId"), 16), "samples": g.get("samples"),
         "bans": bans, "picks": picks, "enemies": enemies,
         "noban": ({"champ": _s(nb.get("champ"), 30), "eng": _s(nb.get("eng"), 30),
-                   "icon": _s(nb.get("icon"), 200), "why": _s(nb.get("why"), 60)} if nb and nb.get("champ") else None),
+                   "icon": _s(nb.get("icon"), 200), "why": _s(_na_word(nb.get("why")), 60)} if nb and nb.get("champ") else None),
         "backtest": (g.get("backtest") if isinstance(g.get("backtest"), dict) else None),
     }
     return out

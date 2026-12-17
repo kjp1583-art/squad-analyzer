@@ -2943,9 +2943,10 @@ class EleventhBuild11Test(unittest.TestCase):
         center = css.split(".mpop-stage .mpop-center{", 1)[1].split("}", 1)[0]
         self.assertIn("z-index:1", side, "좌우 팀 창 = 아래")
         self.assertIn("z-index:3", center, "가운데 MATCH UP 창 = 위")
-        self.assertIn("-16px 2px 28px", center, "중앙 창 왼쪽으로 그림자")
-        self.assertIn("16px 2px 28px", center, "중앙 창 오른쪽으로 그림자")
-        self.assertIn("0 26px 64px", center, "아래로 깊은 그림자")
+        self.assertIn("-10px 1px 18px -12px", center, "중앙 창 왼쪽으로 그림자")
+        self.assertIn("10px 1px 18px -12px", center, "중앙 창 오른쪽으로 그림자")
+        # [15차 id 232] 아리님 요청으로 그림자를 연하게 낮췄다(예전 0 26px 64px / 28px -10px).
+        self.assertIn("0 12px 28px rgba(0,0,0,.26)", center, "아래 그림자 — 진하지 않게")
 
 
 
@@ -2994,7 +2995,7 @@ class TwelfthBuild12Test(unittest.TestCase):
         draw = css.split(".mpop-draw{", 1)[1].split("}", 1)[0]
         self.assertIn("var(--green)", draw, "12차: 빛나는 초록 세로선")
         self.assertIn("transform-origin:center center", draw, "한가운데 점에서 위아래로")
-        self.assertIn("box-shadow:0 0 16px var(--green)", draw, "glow")
+        self.assertIn("box-shadow:0 0 16px var(--green)", draw, "glow(14차 그대로 — 15차 id 238)")
         # [14차 id 214-1] 점은 선과 분리한 별도 요소(.mpop-dot) — 선의 scaleY 에 늘어나 밖으로 삐져나오지 않는다
         self.assertIn(".mpop-dot{", css, "가운데 점")
         dot = css.split(".mpop-dot{", 1)[1].split("}", 1)[0]
@@ -3456,9 +3457,9 @@ class FourteenthBuild14Test(unittest.TestCase):
     def test_id214_3_light_glow(self):
         css = self.css
         green = css.split(".mpop-draw{", 1)[1].split("}", 1)[0]
-        self.assertIn("0 0 96px", green, "다크: 발광 3단")
+        self.assertIn("0 0 96px", green, "다크: 14차 그대로(발광 3단) — 15차 id 238로 강화 취소")
         blue = css.split(".mdp-draw{", 1)[1].split("}", 1)[0]
-        self.assertIn("0 0 96px", blue, "대기실 상세도 발광 3단")
+        self.assertIn("0 0 96px", blue, "대기실 상세도 발광 3단(14차 그대로)")
         light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
         self.assertIn("0 0 64px 18px", light, "라이트: 번짐을 넓게")
         light_dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
@@ -3578,6 +3579,187 @@ class FourteenthBuild14Test(unittest.TestCase):
         self.assertIn('aria-label="전투력 지표"', self.html)
         self.assertIn("title: '전투력 지표 · 확대'", self.js)
         self.assertNotIn("'6지표 레이더 · 확대'", self.js)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 id 229·230·231·232·237] 15차 테스트 빌드
+# ══════════════════════════════════
+class FifteenthBuild15Test(unittest.TestCase):
+    """🏗️ 15차 — 대기실 라인 탭/정렬 · 고스트 '나의' · 상세 팝업 닫힘→재열림 · 매치업 그림자 · 다크 글로우.
+
+    실제 렌더 검수는 Playwright(`work/webui-shots15/cert15.py`, 1600×900·1180×720 × 다크/라이트,
+    라인별 필터·순서, 태그 글자 눌림/잘림 실측, MDP 전환 중간 프레임, computed box-shadow)로 한다.
+    여기서는 코드 계약(탭 6개·선택 규칙·정렬 기준·문구·애니메이션 단계·그림자·글로우)만 고정한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+        cls.ui_state = read(UI_STATE_PATH)
+
+    # ── 1. id 229 대기실 하위 탭 6개 ───────────────────────────────────
+    def test_id229_1_lane_tabs_six(self):
+        html = self.html
+        box = html.split('id="lobbyLanes"', 1)[1].split("</div>", 1)[0]
+        for k, l in (("TOP", "탑"), ("JUNGLE", "정글"), ("MIDDLE", "미드"),
+                     ("BOTTOM", "원딜"), ("UTILITY", "서폿"), ("MAIN", "주라인")):
+            self.assertIn('data-lane="%s"' % k, box, k)
+            self.assertIn(">%s<" % l, box, l)
+        self.assertEqual(box.count("data-lane="), 6, "하위 탭 6개")
+        self.assertIn('class="lane-tab lane-main"', box, "주라인만 다른 색")
+        js = self.js
+        self.assertIn("const LANE_TABS = [", js)
+        self.assertIn("lane: null, laneMain: false,", js, "화면 상태에 라인 필터 보관")
+        self.assertIn("function lobbyShown()", js)
+        self.assertIn("function markLaneTabs()", js)
+        self.assertIn("const lanes = $('#lobbyLanes');", js)
+
+    # ── 2. id 229 선택 규칙 — 라인은 하나 · 주라인만 겹치기 ──────────
+    def test_id229_2_select_rules(self):
+        js = self.js
+        self.assertIn("S.lane = laneSel().lane === b.dataset.lane ? null : b.dataset.lane;", js,
+                      "같은 라인 탭 재클릭 = 해제(전체)")
+        self.assertIn("S.laneMain = !S.laneMain;", js, "주라인 탭만 겹쳐 켜기/끄기")
+        self.assertNotIn("S.lane = (S.lane === k ? null : k) + ", js)
+        shown = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
+        self.assertIn("'주라인'만 켠 경우", shown)
+        self.assertIn("LANE_TABS.some((t) => t.k === laneOf(r, 'mainPos'))", shown, "주라인만 = 주라인 지정 인원")
+
+    # ── 3. id 229 표시·나열 순서 — 주라인 → 내부티어 → 롤 티어, 다음 부라인 ──
+    def test_id229_3_main_first_then_sub(self):
+        js = self.js
+        shown = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
+        self.assertIn("const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);", shown)
+        self.assertIn("const subs = f.main ? [] : all.filter((r) => laneOf(r, 'subPos') === f.lane", shown,
+                      "주라인 탭이 함께 켜지면 부라인은 숨김")
+        self.assertIn("&& laneOf(r, 'mainPos') !== f.lane", shown, "주·부라인 중복 없음")
+        self.assertIn("return { rows: mains.concat(subs),", shown)
+        self.assertIn("'이 라인에 해당하는 인원이 없어요'", js, "해당 인원 0명 안내(나머지는 표시하지 않음)")
+        # 정렬 — 내부티어 높은 순 → 롤 티어 높은 순 → LP → 이름
+        sort = js.split("function laneSort(a, b)", 1)[1].split("function lobbyShown", 1)[0]
+        self.assertIn("(laneNum(a.internalRank, 99) - laneNum(b.internalRank, 99))", sort, "① 내부티어")
+        self.assertIn("|| (tierRankOf(b) - tierRankOf(a))", sort, "② 롤 티어")
+        self.assertIn("|| (laneNum(b.lp, 0) - laneNum(a.lp, 0))", sort, "③ LP")
+        self.assertIn("const LOL_TIER_RANK = { UNRANKED: -1, IRON: 0,", js)
+        self.assertIn("LOL_TIER_RANK[k] == null ? -1 : LOL_TIER_RANK[k]", js)
+        # 파이썬 어댑터도 같은 순서를 내보낸다
+        self.assertEqual(U.LOL_TIER_RANK["CHALLENGER"], 9)
+        self.assertEqual(U.LOL_TIER_RANK["IRON"], 0)
+        self.assertEqual(U.LOL_TIER_RANK["UNRANKED"], -1)
+
+    # ── 4. id 229 스냅샷에 롤 티어 순서가 실린다 ────────────────────────
+    def test_id229_4_lobby_json_tier_rank(self):
+        slots = [{"name": "A#1", "pos": "TOP", "posLabel": "탑", "tier": "DIAMOND", "tierLabel": "다이아", "lp": 30},
+                 {"name": "B#2", "pos": "JUNGLE", "posLabel": "정글", "tier": "UNRANKED", "tierLabel": "언랭", "lp": 0}]
+        members = {"A#1": {"name": "A#1", "internalTier": "1下", "internalRank": 3, "mainPos": "TOP",
+                           "mainPosLabel": "탑", "subPos": "NONE", "tier": "DIAMOND", "tierLabel": "다이아", "lp": 30},
+                   "B#2": {"name": "B#2", "internalTier": "2上", "internalRank": 4, "mainPos": "JUNGLE",
+                           "mainPosLabel": "정글", "subPos": "TOP", "tier": "UNRANKED", "tierLabel": "언랭", "lp": 0}}
+        lob = U.lobby_json(slots, [], members)
+        by = {r["name"]: r for r in lob}
+        self.assertEqual(by["A#1"]["tierRank"], U.LOL_TIER_RANK["DIAMOND"])
+        self.assertEqual(by["B#2"]["tierRank"], -1)
+        self.assertEqual(by["B#2"]["mainPos"], "JUNGLE")
+        self.assertEqual(by["B#2"]["subPos"], "TOP")
+
+    # ── 5. id 230 고스트 카드 '내 …' → '나의 …' ──────────────────────────
+    def test_id230_1_ghost_na_possessive(self):
+        self.assertIn("_NA_WORD = re.compile", self.ui_state)
+        g = U.ghost_json({"ready": True, "bans": [{
+            "champ": "파이크", "context": "내 1순위 · 서폿 · 상대 서폿전",
+            "tags": [{"t": "내 파이크 55판 58%"}, {"t": "최근 15판 9승 6패"}, {"t": "내전 수축승률 57%"}]}], "picks": []})
+        card = g["bans"][0]
+        self.assertEqual(card["context"], "나의 1순위 · 서폿 · 상대 서폿전")
+        self.assertEqual(card["tags"][0]["t"], "나의 파이크 55판 58%")
+        self.assertEqual(card["tags"][1]["t"], "최근 15판 9승 6패")
+        self.assertEqual(card["tags"][2]["t"], "내전 수축승률 57%", "'내전'은 붙은 말이라 그대로")
+        self.assertEqual(U._na_word("안내 문구 · 내전 3판 · 내 픽"), "안내 문구 · 내전 3판 · 나의 픽")
+        g2 = U.ghost_json({"ready": True, "objective": {"ban": "내 대체 픽 대비 기대 이득"}, "bans": [], "picks": []})
+        self.assertEqual(g2["objective"]["ban"], "나의 대체 픽 대비 기대 이득")
+        for f in ("demo_state.json", "demo_state_full.json"):
+            self.assertIn("나의 1순위", read(os.path.join(WEB, f)), f)
+
+    # ── 6. id 230 텍스트가 찌그러지지 않게 ─────────────────────────────
+    def test_id230_2_tags_not_squeezed(self):
+        css = self.css
+        tg = css.split(".tg{", 1)[1].split("}", 1)[0]
+        self.assertIn("white-space:nowrap", tg, "태그 안 글자는 줄바꿈으로 눌리지 않는다")
+        self.assertIn("flex:0 0 auto", tg, "flex 로 폭이 줄어들지 않게")
+        self.assertIn("max-width:100%", tg)
+        self.assertIn("text-overflow:ellipsis", tg)
+        self.assertIn("font-size:calc(9.8px * var(--fs))", tg, "8.6px 는 작아서 찌그러져 보였다")
+        self.assertIn("line-height:1.45", tg)
+        gt = css.split(".gtags{", 1)[1].split("}", 1)[0]
+        self.assertIn("flex-wrap:wrap", gt, "태그 단위로만 다음 줄")
+        self.assertIn("gap:4px 5px", gt)
+        name = css.split(".gname span{", 1)[1].split("}", 1)[0]
+        self.assertIn("-webkit-line-clamp:2", name, "좁으면 두 줄까지 자연스럽게")
+        self.assertIn("font-size:calc(9.6px * var(--fs))", name)
+        self.assertNotIn("white-space:nowrap", name, "한 줄 강제로 찌그러뜨리지 않는다")
+
+    # ── 7. id 231 다른 인물 선택 = 닫힘 애니메이션 끝까지 → 다시 열림 ───
+    def test_id231_mdp_close_then_reopen(self):
+        js = self.js
+        self.assertIn("pending: null", js)
+        op = js.split("function mdpOpen(name, row)", 1)[1].split("function mdpClose", 1)[0]
+        self.assertIn("const closing = !!(live && live.classList.contains('is-closing'));", op)
+        self.assertIn("MDP.pending = { name: name, row: row || null };", op)
+        self.assertIn("mdpClose();", op, "다른 인물이면 닫는 애니메이션부터")
+        self.assertIn("if (MDP.name === name) return true;", op, "같은 인물은 다시 그리지 않음")
+        close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("const pend = MDP.pending;", close)
+        self.assertIn("MDP.pending = null;", close)
+        self.assertIn("requestAnimationFrame(() => { if (MDP.name === pend.name) mdpRender(); });", close,
+                      "닫힌 뒤 새 인물로 다시 연다")
+        self.assertIn("MDP.timer = setTimeout(finish, 520);", close, "닫힘 애니메이션을 끝까지 재생한 뒤")
+        self.assertIn("mdpMarkRow(pend.row || null);", close, "새 인물을 목록에 표시")
+
+    # ── 8. id 232 매치업 팝업 그림자 연하게 ────────────────────────────
+    def test_id232_matchup_shadow_softer(self):
+        css = self.css
+        mpop = css.split("\n.mpop{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 16px 40px rgba(0,0,0,.22)", mpop, "좌우 창 아래 그림자 — 예전 .35/70px")
+        self.assertIn("0 0 38px color-mix(in srgb, var(--mp) 13%, transparent)", mpop, "번짐도 연하게")
+        self.assertNotIn("0 26px 70px", mpop)
+        center = css.split(".mpop-stage .mpop-center{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 12px 28px rgba(0,0,0,.26)", center, "가운데 창 — 예전 .5/64px")
+        self.assertIn("-10px 1px 18px -12px rgba(0,0,0,.30)", center)
+        self.assertNotIn("0 26px 64px", center)
+        self.assertNotIn("rgba(0,0,0,.5)", center)
+        # 라이트 테마는 한 단계 더 낮춘다
+        self.assertIn('html[data-light="1"] .mpop{box-shadow:', css)
+        self.assertIn('html[data-light="1"] .mpop-stage .mpop-center{box-shadow:', css)
+
+    # ── 9. id 238 다크 글로우는 14차 그대로 — 라이트만 강화 유지 ─────────
+    #   (15차 id 237 '다크도 강화' 요청은 아리님이 바로 취소: "아니 반대야 반영하지마")
+    def test_id238_dark_glow_untouched(self):
+        css = self.css
+        for sel, var in ((".mpop-draw{", "var(--green)"), (".mdp-draw{", "var(--blue)")):
+            rule = css.split(sel, 1)[1].split("}", 1)[0]
+            shadow = rule.split("box-shadow:", 1)[1].split(";", 1)[0]
+            self.assertIn("0 0 16px " + var, shadow, sel + " 다크 심 발광 = 14차 값")
+            self.assertIn("0 0 44px", shadow)
+            self.assertIn("0 0 96px", shadow, "14차의 넓은 번짐 값 유지")
+            self.assertNotIn("12px 2px", shadow, "15차 id 237 강화는 반영하지 않는다")
+        dot = css.split(".mpop-dot{", 1)[1].split("}", 1)[0]
+        dshadow = dot.split("box-shadow:", 1)[1].split(";", 1)[0]
+        self.assertIn("0 0 4px 1px var(--green)", dshadow)
+        self.assertIn("0 0 38px 14px", dshadow)
+        self.assertNotIn("0 0 6px 2px", dshadow)
+        red = css.split('.mdp-stage[data-side="red"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 96px", red, "레드 선도 14차 그대로")
+        # 라이트 테마는 14차에 넣은 3중 강화를 그대로 둔다
+        light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 64px 18px", light)
+        light_dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 46px 18px", light_dot)
+        # id 232(팝업 박스 그림자 연하게)만 적용 — 선/점 발광과는 별개
+        mpop = css.split("\n.mpop{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 16px 40px rgba(0,0,0,.22)", mpop)
+        center = css.split(".mpop-stage .mpop-center{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 12px 28px rgba(0,0,0,.26)", center)
 
 
 if __name__ == "__main__":

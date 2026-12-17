@@ -144,6 +144,7 @@
   const S = { blue: null, red: null, snap: null, stage: null, view: null, viewReady: false,
               modalKind: null, sig: '',
               gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
+              lane: null, laneMain: false,          // [15차 id 229] 대기실 라인 탭 · 주라인 탭
               collapsed: false, radarHover: null, radarPick: null };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
@@ -619,7 +620,7 @@
   //    · 왼쪽 라인별 플레이 비중 · 오른쪽 라인별 모스트픽/고승률픽 · 하단 6지표 카드
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0 };
+  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, pending: null };
 
   function mdpMember(name) {
     return name && S.snap && S.snap.members ? (S.snap.members[name] || null) : null;
@@ -850,8 +851,31 @@
     if (MDP.row) MDP.row.classList.add('is-picked');
   }
 
+  // [15차 id 231] 다른 인물을 골랐을 때는 '내용만 갈아 끼우지' 않는다 —
+  //  지금 창을 닫는 애니메이션(접힘 → 팀 색 선이 가운데로 수축)을 끝까지 재생한 뒤
+  //  새 인물의 창을 처음부터(가로선 → 펼침) 다시 연다.
+  function mdpLiveEl() {
+    return MDP.stage && !MDP.stage.hidden ? MDP.stage.querySelector('.mdp') : null;
+  }
+
   function mdpOpen(name, row) {
     if (!mdpMember(name)) return false;
+    const live = mdpLiveEl();
+    const closing = !!(live && live.classList.contains('is-closing'));
+    if (closing || MDP.pending) {
+      // 닫히는 중에 또 눌렀다 — 마지막에 고른 사람으로 다시 연다(닫힘 애니메이션은 그대로 끝까지)
+      MDP.pending = { name: name, row: row || null };
+      mdpMarkRow(row || null);
+      return true;
+    }
+    if (live && animOn()) {
+      mdpMarkRow(row || null);
+      if (MDP.name === name) return true;          // 같은 사람 — 다시 그리지 않는다
+      MDP.pending = { name: name, row: row || null };
+      mdpClose();                                  // 닫힘 애니메이션 → finish() 에서 새 인물을 연다
+      return true;
+    }
+    MDP.pending = null;
     clearTimeout(MDP.timer);
     MDP.name = name;
     mdpMarkRow(row || null);
@@ -862,7 +886,14 @@
   function mdpClose(quiet) {
     const finish = () => {
       if (MDP.stage) { MDP.stage.hidden = true; MDP.stage.innerHTML = ''; }
-      if (!quiet) window.dispatchEvent(new CustomEvent('mdp:closed'));
+      const pend = MDP.pending;                    // [15차 id 231] 닫힌 뒤 다시 열 사람
+      MDP.pending = null;
+      if (!quiet && !pend) window.dispatchEvent(new CustomEvent('mdp:closed'));
+      if (pend && mdpMember(pend.name)) {
+        MDP.name = pend.name;
+        mdpMarkRow(pend.row || null);
+        requestAnimationFrame(() => { if (MDP.name === pend.name) mdpRender(); });
+      }
     };
     const el = MDP.stage && !MDP.stage.hidden ? MDP.stage.querySelector('.mdp') : null;
     MDP.name = null;
@@ -897,18 +928,99 @@
     return rows;
   }
 
+  // ── [15차 id 229] 대기실 인원 리스트 하위 탭 — 탑 · 정글 · 미드 · 원딜 · 서폿 + 주라인 ──
+  //  · 라인 탭 5개는 하나만 고를 수 있고, 같은 탭을 다시 누르면 해제(전체 표시)된다.
+  //  · '주라인' 탭만 따로 겹쳐 켤 수 있다(라인 탭 + 주라인 동시 선택 가능).
+  //  · 라인 탭을 고르면 그 라인이 **주라인**인 사람 → 내부티어 높은 순 → 롤 티어 높은 순,
+  //    그 다음 그 라인이 **부라인**인 사람 → 내부티어 → 롤 티어 순으로 잇는다.
+  //  · '주라인' 탭을 함께 켜면 부라인 사람은 숨기고, 둘 다 아닌 사람은 표시하지 않는다.
+  const LANE_TABS = [
+    { k: 'TOP', l: '탑' }, { k: 'JUNGLE', l: '정글' }, { k: 'MIDDLE', l: '미드' },
+    { k: 'BOTTOM', l: '원딜' }, { k: 'UTILITY', l: '서폿' },
+  ];
+  const LANE_LABEL = { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서폿' };
+  // 롤(솔로랭크) 티어 순서 — 아이언 0 … 챌린저 9, 언랭은 그 아래(-1)
+  const LOL_TIER_RANK = { UNRANKED: -1, IRON: 0, BRONZE: 1, SILVER: 2, GOLD: 3, PLATINUM: 4,
+                          EMERALD: 5, DIAMOND: 6, MASTER: 7, GRANDMASTER: 8, CHALLENGER: 9 };
+
+  function laneSel() {
+    const k = String(S.lane || '').toUpperCase();
+    return { lane: LANE_TABS.some((t) => t.k === k) ? k : null, main: !!S.laneMain };
+  }
+  function laneNum(v, dflt) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : dflt;
+  }
+  function tierRankOf(r) {
+    const k = String((r && r.tier) || 'UNRANKED').toUpperCase();
+    return LOL_TIER_RANK[k] == null ? -1 : LOL_TIER_RANK[k];
+  }
+  function laneOf(r, key) {
+    return String((r && r[key]) || 'NONE').toUpperCase();
+  }
+  // ① 내부티어 높은 순 ② 롤 티어 높은 순 ③ LP 많은 순 ④ 이름
+  function laneSort(a, b) {
+    return (laneNum(a.internalRank, 99) - laneNum(b.internalRank, 99))
+      || (tierRankOf(b) - tierRankOf(a))
+      || (laneNum(b.lp, 0) - laneNum(a.lp, 0))
+      || String(a.name || '').localeCompare(String(b.name || ''));
+  }
+  function lobbyShown() {
+    const all = lobbyRows();                        // 내부티어 순(기본)
+    const f = laneSel();
+    if (!f.lane && !f.main) return { rows: all, total: all.length, mode: 'all', mains: 0, subs: 0 };
+    if (!f.lane) {                                  // '주라인'만 켠 경우 — 주라인이 정해진 사람
+      const rows = all.filter((r) => LANE_TABS.some((t) => t.k === laneOf(r, 'mainPos')));
+      return { rows: rows, total: all.length, mode: 'main', mains: rows.length, subs: 0 };
+    }
+    const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);
+    const subs = f.main ? [] : all.filter((r) => laneOf(r, 'subPos') === f.lane
+      && laneOf(r, 'mainPos') !== f.lane).sort(laneSort);
+    return { rows: mains.concat(subs), total: all.length, mode: 'lane', mains: mains.length, subs: subs.length };
+  }
+  function markLaneTabs() {
+    const f = laneSel();
+    $$('#lobbyLanes .lane-tab').forEach((b) => {
+      const on = b.dataset.lane === 'MAIN' ? f.main : (f.lane === b.dataset.lane);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
   // 🎨 id 156 7번: 팀 구분 없이 통합 리스트 · 내부티어 순 · 내부티어+주/부포지션 표기
   function buildLobby() {
     const box = $('#lobbyList');
     if (!box) return;
-    const rows = lobbyRows();
+    const shown = lobbyShown();
+    const rows = shown.rows;
+    const f = laneSel();
     const cnt = $('#lobbyCount');
-    if (cnt) cnt.textContent = rows.length + '명 접속';
-    const sig = JSON.stringify(rows);
+    const hint = $('#lobbyHint');
+    if (cnt) {
+      cnt.textContent = shown.mode === 'all'
+        ? shown.total + '명 접속'
+        : rows.length + '명 / ' + shown.total + '명';
+    }
+    if (hint) {
+      hint.textContent = shown.mode === 'all' ? '행을 누르면 멤버 팝업'
+        : (f.lane
+          ? LANE_LABEL[f.lane] + (f.main ? ' · 주라인만 ' + shown.mains + '명'
+            : ' · 주라인 ' + shown.mains + ' · 부라인 ' + shown.subs)
+          : '주라인 지정 ' + shown.mains + '명');
+    }
+    markLaneTabs();
+    const filtered = shown.mode !== 'all';
+    // 필터로 인원이 줄어도 줄 높이는 그대로 — 필터 전 10명 줄 높이를 재서 고정한다(늘어나거나 눌리지 않게)
+    if (!filtered && rows.length) {
+      const probe = box.querySelector('.lobby-row');
+      if (probe) box.style.setProperty('--lrow-h', probe.getBoundingClientRect().height.toFixed(1) + 'px');
+    }
+    box.classList.toggle('is-filtered', filtered);
+    const sig = JSON.stringify([rows, filtered, f]);
     if (box._sig === sig) return;
     box._sig = sig;
     if (!rows.length) {
-      box.innerHTML = '<div class="lobby-empty">대기실에 인원이 없어요</div>';
+      box.innerHTML = '<div class="lobby-empty">' + (filtered ? '이 라인에 해당하는 인원이 없어요' : '대기실에 인원이 없어요') + '</div>';
       return;
     }
     box.innerHTML = rows.map((r) => {
@@ -919,7 +1031,8 @@
       const mainLbl = r.mainPosLabel || POS_LABEL[mainKey] || '선택';
       const subLbl = r.subPosLabel || (subKey !== 'NONE' ? POS_LABEL[subKey] : '') || '없음';
       const tierLine = [r.tierLabel || '', r.lp != null ? (r.lp + ' LP') : ''].filter(Boolean).join(' ');
-      return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" data-name="${esc(r.name)}" role="button" tabindex="0"
+      return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" data-name="${esc(r.name)}"
+                   data-main="${esc(mainKey)}" data-sub="${esc(subKey)}" role="button" tabindex="0"
                    title="${esc(r.name)} — 눌러서 멤버 팝업 열기">
         <span class="rr-team" aria-hidden="true"></span>
         <span class="rr-inner${it ? '' : ' is-none'}" title="내부티어">${esc(it || '—')}</span>
@@ -1567,6 +1680,21 @@
       });
     }
 
+    const lanes = $('#lobbyLanes');
+    if (lanes && !lanes._bound) {
+      lanes._bound = true;
+      lanes.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-lane]');
+        if (!b) return;
+        if (b.dataset.lane === 'MAIN') {
+          S.laneMain = !S.laneMain;               // [15차 id 229] '주라인'만 겹쳐 켜기/끄기
+        } else {
+          S.lane = laneSel().lane === b.dataset.lane ? null : b.dataset.lane;   // 라인은 하나만 · 재클릭 = 해제
+        }
+        buildLobby();
+      });
+    }
+
     const list = $('#lobbyList');
     if (list && !list._bound) {
       list._bound = true;
@@ -1705,6 +1833,12 @@
     open, close, closeAll, setTab, openGraphModal, closeGraphModal, drawHex, buildLobby, applyState,
     ordinal, axisPos, metricCeil, mdpOpen,
     renderGhost, setGhostTab: (t) => { S.gtab = t === 'pick' ? 'pick' : 'ban'; renderGhost(S.snap && S.snap.ghost); },
+    setLane: (lane, main) => {                       // [15차 id 229] 검사용 — 탭 상태를 직접 세팅
+      const k = String(lane || '').toUpperCase();
+      S.lane = LANE_TABS.some((t) => t.k === k) ? k : null;
+      S.laneMain = !!main;
+      buildLobby();
+    },
     state: () => ({
       blue: S.blue && S.blue.idx,
       red: S.red && S.red.idx,
@@ -1717,6 +1851,12 @@
       modal: S.modalKind || null,
       gcat: S.gcat, gpos: S.gpos, gmem: S.gmem,
       radarSel: (S.radarHover || S.radarPick) || null,
+      lane: laneSel().lane, laneMain: laneSel().main,
+      lobby: (() => {
+        const s = lobbyShown();
+        return { n: s.rows.length, mode: s.mode, mains: s.mains, subs: s.subs,
+                 names: s.rows.map((r) => r.name), filtered: s.mode !== 'all' };
+      })(),
       radarPick: S.radarPick || null,
       detail: MDP.name,
       detailBox: MDP.stage && !MDP.stage.hidden ? (() => {

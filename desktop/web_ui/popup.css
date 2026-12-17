@@ -44,9 +44,9 @@
     radial-gradient(100% 55% at 100% 100%, color-mix(in srgb, var(--mp) 12%, transparent), transparent 62%),
     linear-gradient(180deg, color-mix(in srgb, var(--card) 94%, var(--mp) 6%) 0%, var(--card) 52%, var(--bg) 100%);
   box-shadow:
-    0 26px 70px rgba(0,0,0,.35),
-    0 0 0 1px color-mix(in srgb, var(--mp) 18%, transparent),
-    0 0 64px color-mix(in srgb, var(--mp) 22%, transparent),
+    0 16px 40px rgba(0,0,0,.22),
+    0 0 0 1px color-mix(in srgb, var(--mp) 16%, transparent),
+    0 0 38px color-mix(in srgb, var(--mp) 13%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
   animation:mpopIn .24s ease both;
 }
@@ -339,6 +339,21 @@
 .lobby-head span{color:var(--cyan); font-weight:800}
 .lobby-head em{margin-left:auto; font-style:normal; font-size:calc(9px * var(--fs)); opacity:.85}
 .lobby-list{display:flex; flex-direction:column; gap:5px; flex:1 1 auto; min-height:0}
+/* 🎯 [15차 id 229] 하위 탭 6개 — 라인 5개는 하나만, '주라인'만 겹쳐 켜기 */
+.lobby-subtabs{display:flex; gap:3px; flex:0 0 auto; padding:0 1px}
+.lane-tab{flex:1 1 0; min-width:0; appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(9.4px * var(--fs)); color:var(--sub); line-height:1; letter-spacing:-.2px;
+  background:color-mix(in srgb, var(--bg) 55%, transparent); border:1px solid var(--line);
+  border-radius:7px; padding:5px 2px; white-space:nowrap; transition:color .14s ease, background .14s ease, border-color .14s ease}
+.lane-tab:hover{color:var(--text); border-color:color-mix(in srgb, var(--cyan) 40%, var(--line))}
+.lane-tab.on{color:var(--bg); border-color:color-mix(in srgb, var(--cyan) 86%, var(--line));
+  background:var(--cyan); box-shadow:0 0 10px color-mix(in srgb, var(--cyan) 42%, transparent)}
+.lane-tab.lane-main{border-color:color-mix(in srgb, var(--gold) 32%, var(--line))}
+.lane-tab.lane-main.on{color:var(--bg); border-color:var(--gold); background:var(--gold);
+  box-shadow:0 0 10px color-mix(in srgb, var(--gold) 46%, transparent)}
+/* 필터로 인원이 줄어도 줄 높이는 필터 전 10명 높이 그대로(늘어나거나 눌리지 않게) — 넘치면 목록만 스크롤 */
+.lobby-list.is-filtered{overflow-y:auto; scrollbar-width:thin}
+.lobby-list.is-filtered .lobby-row{flex:0 0 var(--lrow-h, 46px)}
 .lobby-row{position:relative; flex:1 1 0; min-height:0; display:grid;
   grid-template-columns:auto auto auto minmax(0,1fr) auto;
   align-items:center; gap:8px; padding:0 9px; border-radius:9px; overflow:hidden; cursor:pointer;
@@ -499,15 +514,19 @@ html[data-anim="off"] .mpop{animation:none}
 .pick-icon i{font-style:normal; font-size:calc(15px * var(--fs)); font-weight:900; color:var(--gold); opacity:.7}
 .gname{min-width:0; display:flex; flex-direction:column; gap:1px; line-height:1.15; flex:1 1 auto}
 .gname b{font-size:calc(12.5px * var(--fs)); font-weight:900; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.gname span{font-size:calc(8.8px * var(--fs)); color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.gname span{font-size:calc(9.6px * var(--fs)); color:var(--mut); line-height:1.35; letter-spacing:.1px;
+  /* 좁은 패널에서 글자를 찌그러뜨리거나 단어 중간을 자르지 않는다 — 두 줄까지 자연스럽게 접는다 */
+  white-space:normal; word-break:keep-all; overflow-wrap:anywhere; overflow:hidden;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
 .conf{flex:0 0 auto; font-size:calc(8.8px * var(--fs)); font-weight:900; border-radius:999px; padding:3px 7px; white-space:nowrap;
   border:1px solid var(--line); line-height:1.1}
 .conf.high{color:var(--green); border-color:color-mix(in srgb, var(--green) 55%, var(--line)); background:color-mix(in srgb, var(--green) 12%, transparent)}
 .conf.mid{color:var(--gold); border-color:color-mix(in srgb, var(--gold) 55%, var(--line)); background:color-mix(in srgb, var(--gold) 12%, transparent)}
 .conf.low{color:var(--warn); border-color:color-mix(in srgb, var(--warn) 55%, var(--line)); background:color-mix(in srgb, var(--warn) 12%, transparent)}
-.gtags{display:flex; flex-wrap:wrap; gap:4px}
-.tg{font-size:calc(8.6px * var(--fs)); font-weight:700; color:var(--sub);
-  background:color-mix(in srgb, var(--text) 5%, transparent); border:1px solid var(--line); border-radius:6px; padding:2px 6px; line-height:1.3}
+.gtags{display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 5px}
+.tg{flex:0 0 auto; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:calc(9.8px * var(--fs)); font-weight:700; color:var(--sub); line-height:1.45;
+  background:color-mix(in srgb, var(--text) 5%, transparent); border:1px solid var(--line); border-radius:6px; padding:3px 7px}
 .tg.human{color:var(--purple); border:1px dashed color-mix(in srgb, var(--purple) 70%, var(--line)); background:color-mix(in srgb, var(--purple) 10%, transparent)}
 .tg.weak{color:var(--warn); border:1px dashed color-mix(in srgb, var(--warn) 70%, var(--line)); background:color-mix(in srgb, var(--warn) 10%, transparent)}
 .tg.fresh{color:var(--cyan); border-color:color-mix(in srgb, var(--cyan) 55%, var(--line)); background:color-mix(in srgb, var(--cyan) 10%, transparent)}
@@ -961,14 +980,28 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
    · 중앙 창 양옆으로 입체 그림자가 떨어진다
    ══════════════════════════════════════════════════════════════ */
 .mpop-stage .mpop-side{position:relative; z-index:1}
+/* 🪟 [15차 id 232] 매치업 팝업 그림자가 너무 진하다 — 가운데·좌우 창 모두 연하게 */
 .mpop-stage .mpop-center{position:relative; z-index:3;
   box-shadow:
-    0 26px 64px rgba(0,0,0,.5),
-    -16px 2px 28px -10px rgba(0,0,0,.62),
-    16px 2px 28px -10px rgba(0,0,0,.62),
-    0 0 0 1px color-mix(in srgb, var(--mp) 24%, transparent),
-    0 0 54px color-mix(in srgb, var(--mp) 26%, transparent),
+    0 12px 28px rgba(0,0,0,.26),
+    -10px 1px 18px -12px rgba(0,0,0,.30),
+    10px 1px 18px -12px rgba(0,0,0,.30),
+    0 0 0 1px color-mix(in srgb, var(--mp) 18%, transparent),
+    0 0 32px color-mix(in srgb, var(--mp) 16%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent)}
+/* 라이트 테마는 밝은 바탕이라 같은 그림자가 더 무겁게 보인다 — 한 단계 더 낮춘다 */
+html[data-light="1"] .mpop{box-shadow:
+  0 12px 30px rgba(15,23,42,.13),
+  0 0 0 1px color-mix(in srgb, var(--mp) 14%, transparent),
+  0 0 26px color-mix(in srgb, var(--mp) 10%, transparent),
+  inset 0 1px 0 color-mix(in srgb, var(--text) 40%, transparent)}
+html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
+  0 10px 22px rgba(15,23,42,.16),
+  -8px 1px 14px -12px rgba(15,23,42,.18),
+  8px 1px 14px -12px rgba(15,23,42,.18),
+  0 0 0 1px color-mix(in srgb, var(--mp) 16%, transparent),
+  0 0 22px color-mix(in srgb, var(--mp) 12%, transparent),
+  inset 0 1px 0 color-mix(in srgb, var(--text) 40%, transparent)}
 
 /* ═══════════════════════════════════════════════════════════════════
    🪟 [13차 id 212] 최소 창 크기(1180×720) 대응 — 매치업 3창 · 대기실 상세 · 확대창
