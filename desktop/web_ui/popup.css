@@ -653,11 +653,8 @@ html[data-anim="off"] .mpop{animation:none}
   filter:drop-shadow(0 0 10px color-mix(in srgb, var(--mp) 66%, transparent))}
 .mdp-team{font-family:"Squad Tech",var(--ff); font-size:calc(15px * var(--fs)); font-weight:700;
   letter-spacing:1.3px; color:var(--mp-fg); text-shadow:0 0 16px color-mix(in srgb, var(--mp) 55%, transparent); white-space:nowrap}
-.mdp-sep{width:1px; height:13px; background:var(--line-strong); flex:0 0 auto}
-.mdp-kick{font-size:calc(11.5px * var(--fs)); font-weight:800; letter-spacing:.5px; color:var(--sub); white-space:nowrap}
-.mdp-picked{display:flex; align-items:center; gap:5px; margin-left:6px;
-  font-size:calc(9px * var(--fs)); font-weight:900; letter-spacing:1.5px; color:var(--mp-fg); opacity:.92}
-.mdp-picked s{width:13px; height:1px; text-decoration:none; background:currentColor; box-shadow:0 0 8px var(--mp)}
+/* 🏗️ [23차 id 285] 아리님 — "대기실 맴버 상세 - 대기실 인원 리스트에서 선택 << 문구 제거".
+   헤더 왼쪽 문구(.mdp-sep · .mdp-kick · .mdp-picked)를 통째로 걷어냈다(팀 문양·팀명·닫기 버튼만 남김). */
 .mdp-x{margin-left:auto; width:30px; height:30px; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
   cursor:pointer; appearance:none; border-radius:9px; line-height:1; font-size:13px; font-family:inherit;
   color:var(--mut); background:color-mix(in srgb, var(--text) 5%, transparent); border:1px solid var(--line);
@@ -1168,8 +1165,6 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .mdp-head{flex-basis:88px; padding:7px 14px 6px 16px}
   .mdp-hrow{height:26px; gap:8px}
   .mdp-team{font-size:calc(13.5px * var(--fs))}
-  .mdp-kick{font-size:calc(10.5px * var(--fs))}
-  .mdp-picked{font-size:calc(9.5px * var(--fs)); white-space:nowrap}
   .mdp-idrow{height:46px; gap:9px}
   .mdp-name b{font-size:calc(22px * var(--fs))}
   .mdp-stat{padding:0 10px}

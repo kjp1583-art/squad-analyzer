@@ -799,9 +799,6 @@
         <div class="mdp-hrow">
           <img class="mdp-crest" src="assets/team_${side}.png" alt="">
           <span class="mdp-team">${side === 'blue' ? 'BLUE TEAM' : 'RED TEAM'}</span>
-          <span class="mdp-sep"></span>
-          <span class="mdp-kick">대기실 멤버 상세</span>
-          <span class="mdp-picked"><s></s>대기실 인원 리스트에서 선택</span>
           <button class="mdp-x" type="button" data-close aria-label="닫기">✕</button>
         </div>
         <div class="mdp-idrow">
