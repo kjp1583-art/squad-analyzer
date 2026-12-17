@@ -243,6 +243,15 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-red .slot .wrline i{margin-left:auto;
   background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
 
+/* ── 🏗️ [17차 id 244] 상단 헤더도 블루팀과 완벽한 좌우 대칭 ──
+   블루팀: [🦊 BLUE TEAM | 밴 추천: …] ……… [멀티서치]
+   레드팀: [멀티서치] ……… [밴 추천: … | RED TEAM 🦊]
+   (거울은 순서·정렬만 뒤집고 크기·간격은 그대로 → 양쪽이 정확히 같은 거리로 마주 본다) */
+.team-red .team-head{flex-direction:row-reverse}
+.team-red .team-head .multi{margin-left:0; margin-right:0}
+.team-red .team-head .team-ban{text-align:right}
+.team-red .team-head .ban-icons{justify-content:flex-end}
+
 /* ── 오른쪽 패널(아리 + 시너지 + 레이더) ─────────────────── */
 .side{position:relative; min-height:0; border-radius:var(--radius); overflow:hidden;
   border:1px solid color-mix(in srgb, var(--purple) 26%, var(--line));

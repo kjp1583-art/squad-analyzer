@@ -51,6 +51,11 @@ def read(path):
         return f.read()
 
 
+def px(v):
+    """`calc(15px * var(--fs))` 조각 → 15.0 (17차: 창 크기별 글씨 크기 비교용)"""
+    return float(str(v).strip().split("px")[0])
+
+
 # ── CSS 도우미 ─────────────────────────────────────────────────────────
 def css_rules(css):
     """CSS 텍스트 → [(selector, declarations)]. 주석을 지우고 중괄호를 평평하게 편다."""
@@ -2863,7 +2868,7 @@ class EleventhBuild11Test(unittest.TestCase):
         js = self.popup_js
         self.assertIn("mEl.classList.add('is-opening')", js)
         self.assertIn("el.classList.add('is-closing')", js)
-        self.assertIn("MDP.timer = setTimeout(finish, 520);", js, "닫기 역재생 뒤 숨김")
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", js, "닫기 역재생(0.62s) 뒤 숨김 — 17차 id 247")
         self.assertIn("clearTimeout(MDP.timer);", js)
         css = self.popup_css
         self.assertIn(".mdp.is-opening{", css)
@@ -3441,7 +3446,7 @@ class FourteenthBuild14Test(unittest.TestCase):
         js = self.js
         close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
         self.assertIn("line.className = 'mdp-draw is-folding';", close, "닫힐 때도 팀 색 선")
-        self.assertIn("MDP.timer = setTimeout(finish, 520);", close)
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", close, "[17차 id 247] 접힉 0.62s 를 끝까지 재생")
         css = self.css
         self.assertIn(".mdp-draw.is-folding{animation:mdpFoldLine", css)
         self.assertIn("@keyframes mdpFoldLine{", css)
@@ -3509,17 +3514,19 @@ class FourteenthBuild14Test(unittest.TestCase):
         self.assertIn(".lobby-row:hover{transform:none}", css, "1px 들뜸 없이 색·광으로만(창 크기 무관)")
 
     # ── 10. id 219 매치업 POINT PICKS · 고승률 챔피언 확대 ──────────────
+    #    (17차 id 249: 글씨 크기는 낮은 높이 블록이 아니라 맨 끝의 (max-width:1400px),(max-height:820px)
+    #     공통 컴팩트 블록이 담당한다 — 높이·타일 크기는 여기 그대로)
     def test_id219_mp_point_picks_bigger(self):
         css = self.css
         block = css.split("/* ── id 219", 1)[1]
         for frag in (".mpop{--h-top:42px; --h-hero:108px; --h-picks:108px; --h-best:124px; --h-foot:24px}",
-                     ".mpop-sec-head h4{font-size:calc(13px * var(--fs)); letter-spacing:1.2px}",
-                     ".mpop-center .mpop-sec-head h4{font-size:calc(13.5px * var(--fs))",
                      ".mpop-champ .tile{width:44px; height:44px}",
-                     ".mpop-champ .nm{font-size:calc(12px * var(--fs))}",
-                     ".mpop-best-row .tile{width:30px; height:30px}",
-                     ".mpop-best-row .val b{font-size:calc(18px * var(--fs))}"):
+                     ".mpop-best-row .tile{width:30px; height:30px}"):
             self.assertIn(frag, block, frag)
+        compact = css.split("@media (max-width:1400px), (max-height:820px){", 1)[1]
+        for frag in (".mpop-champ .nm{font-size:calc(", ".mpop-best-row .val b{font-size:calc(",
+                     ".mpop-center .mpop-sec-head h4{font-size:calc("):
+            self.assertIn(frag, compact, frag)
 
     # ── 11. id 220 카드 액션 버튼 3개를 작게 세로 1열로 ─────────────────
     def test_id220_tools_vertical_column(self):
@@ -3719,7 +3726,7 @@ class FifteenthBuild15Test(unittest.TestCase):
         self.assertIn("MDP.pending = null;", close)
         self.assertIn("requestAnimationFrame(() => { if (MDP.name === pend.name) mdpRender(); });", close,
                       "닫힌 뒤 새 인물로 다시 연다")
-        self.assertIn("MDP.timer = setTimeout(finish, 520);", close, "닫힘 애니메이션을 끝까지 재생한 뒤")
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", close, "닫힘 애니메이션(0.62s)을 끝까지 재생한 뒤")
         self.assertIn("mdpMarkRow(pend.row || null);", close, "새 인물을 목록에 표시")
 
     # ── 8. id 232 매치업 팝업 그림자 연하게 ────────────────────────────
@@ -3797,37 +3804,31 @@ class SixteenthBuild16Test(unittest.TestCase):
         self.assertAlmostEqual(0.081 / 6, (1 - 0.081) / (74 - 6), places=4)
         self.assertIn("100%{transform:scaleY(1); opacity:0}", kf, "다 그린 뒤에는 서서히 사라진다")
 
-    # ── 2. id 239-2-1 기본(넓은) 창에서 포인트 픽·고승률 글씨 한 단계 확대 ──
+    # ── 2. id 239-2-1 기본(넓은) 창에서 포인트 픽·고승률 글씨가 최소 창보다 크다 ──
+    #    (17차 id 249 에서 한 단계 더 키웠다 — 지금 값은 SeventeenthBuild17Test 가 검사한다)
     def test_id239_2_base_font_one_step_up(self):
         css = self.css
         base = css.split("\n.mpop-champ .nm{", 1)[1].split("}", 1)[0]
-        self.assertIn("font-size:calc(13px * var(--fs))", base, "11.5 → 13px")
+        self.assertGreaterEqual(px(base.split("font-size:calc(")[1].split("px")[0]), 13, "기본 창 11.5 → 13px 이상")
         rec = css.split("\n.mpop-champ .rec{", 1)[1].split("}", 1)[0]
-        self.assertIn("font-size:calc(12px * var(--fs))", rec, "10.5 → 12px")
+        self.assertGreaterEqual(px(rec.split("font-size:calc(")[1].split("px")[0]), 12, "10.5 → 12px 이상")
         n = css.split(".mpop-best-row .n{", 1)[1].split("}", 1)[0]
-        self.assertIn("font-size:calc(15.5px * var(--fs))", n, "14 → 15.5px")
+        self.assertGreaterEqual(px(n.split("font-size:calc(")[1].split("px")[0]), 15.5, "14 → 15.5px 이상")
         vb = css.split(".mpop-best-row .val b{", 1)[1].split("}", 1)[0]
-        self.assertIn("font-size:calc(21px * var(--fs))", vb, "19 → 21px")
+        self.assertGreaterEqual(px(vb.split("font-size:calc(")[1].split("px")[0]), 21, "19 → 21px 이상")
         vi = css.split(".mpop-best-row .val i{", 1)[1].split("}", 1)[0]
-        self.assertIn("font-size:calc(12px * var(--fs))", vi, "11 → 12px")
+        self.assertGreaterEqual(px(vi.split("font-size:calc(")[1].split("px")[0]), 12, "11 → 12px 이상")
 
-    # ── 3. id 239-2-2 작은 창은 키우지 않는다(15차 컴팩트 값 그대로) ──
+    # ── 3. id 239-2-2 작은 창은 키우지 않는다 — 기본 창보다 항상 작거나 같다 ──
+    #    (17차 id 249: 컴팩트 값이 파일 맨 끝 공통 블록 하나로 모였다)
     def test_id239_2_small_window_keeps_compact(self):
         css = self.css
-        wide = css.split("@media (max-width:1400px){", 1)[1].split("/* ── 낮은 높이", 1)[0]
-        self.assertIn(".mpop-champ .nm{font-size:calc(10.5px * var(--fs))}", wide, "좁은 폭: 예전 그대로")
-        self.assertIn(".mpop-champ .rec{font-size:calc(9.5px * var(--fs))}", wide)
-        self.assertIn(".mpop-best-row .n{font-size:calc(12px * var(--fs))}", wide)
-        self.assertIn(".mpop-best-row .val b{font-size:calc(16px * var(--fs))}", wide)
-        # 최소 창(1180×720) 은 낮은 높이 블록(id 219 값)이 마지막에 이긴다 — 15차와 같은 12/10.5/13.5/18/10.5
-        short = css.split("/* ── id 219:", 1)[1].split("/* ═", 1)[0]
-        self.assertIn(".mpop-champ .nm{font-size:calc(12px * var(--fs))}", short)
-        self.assertIn(".mpop-champ .rec{font-size:calc(10.5px * var(--fs))}", short)
-        self.assertIn(".mpop-best-row .n{font-size:calc(13.5px * var(--fs))}", short)
-        self.assertIn(".mpop-best-row .val b{font-size:calc(18px * var(--fs))}", short)
-        self.assertIn(".mpop-best-row .val i{font-size:calc(10.5px * var(--fs))}", short)
-        # 최소 창 블록이 기본값보다 뒤에 있어야 실제로 컴팩트 값이 적용된다
-        self.assertGreater(css.index("/* ── id 219:"), css.index("\n.mpop-champ .nm{"))
+        compact = css.split("@media (max-width:1400px), (max-height:820px){", 1)[1]
+        self.assertIn(".mpop-champ .nm{font-size:calc(", compact)
+        self.assertIn(".mpop-best-row .val b{font-size:calc(", compact)
+        # 컴팩트 블록이 기본값(.mpop-champ .nm)보다 뒤에 있어야 실제로 적용된다
+        self.assertGreater(css.index("@media (max-width:1400px), (max-height:820px){"),
+                           css.index("\n.mpop-champ .nm{"))
 
     # ── 4. id 239-3 라이트 전용 3중 글로우를 대기실 상세 수준으로 약화 ──
     def test_id239_3_light_glow_softened(self):
@@ -3860,8 +3861,8 @@ class SixteenthBuild16Test(unittest.TestCase):
     # ── 6. id 239-4-2 열릴 때 제때 사라진다 + 4-3 닫힐 때 늦게 나온다 ──
     def test_id239_4_line_timing(self):
         css = self.css
-        self.assertIn("animation:mdpDraw .52s cubic-bezier(.4,0,.2,1) .06s both", css,
-                      "펼침(mdpSpread .52s + .06 지연)과 같은 길이로 맞춘다")
+        self.assertIn("animation:mdpDraw .64s cubic-bezier(.4,0,.2,1) .06s both", css,
+                      "펼침(mdpSpread, 17차 0.64s + .06 지연)과 같은 길이로 맞춘다")
         kf = css.split("@keyframes mdpDraw{", 1)[1].split("@keyframes", 1)[0]
         self.assertIn("26%{transform:scaleX(1); opacity:1}", kf)
         self.assertIn("38%{transform:scaleX(1); opacity:0}", kf, "창이 펼쳐지기 시작할 때 이미 다 사라진다")
@@ -3936,6 +3937,120 @@ class SixteenthBuild16Test(unittest.TestCase):
         self.assertEqual(themes.count("key: '"), 6, "테마 색 칸 6개")
         # 설정 창은 이 목록으로 견본을 그린다
         self.assertIn("box.innerHTML = THEMES.map((t) =>", app)
+
+
+class SeventeenthBuild17Test(unittest.TestCase):
+    """🏗️ 17차 — 레드팀 헤더 좌우 대칭 · 레드 창 ✕ 대칭 · 매치업 팝업 '어디를 눌러도 닫힘' ·
+    대기실 상세 열림/닫힘 애니메이션 느리게 · 닫힘 선 애니메이션 정리 · 포인트픽 글씨 확대와 역전 제거.
+    (아리 `id 244`·`245`·`246`·`247`·`248`·`249`)
+
+    실제 렌더 검수는 Playwright(`work/webui-shots17/cert17.py`, 1600×900·1180×720 × 다크/라이트)
+    — 창 크기별 computed fontSize 대소 비교, 부위별 클릭 닫힘, 
+    닫힘 프레임에서 창 내용이 섞이지 않는지까지 본다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+        cls.styles = read(os.path.join(WEB, "styles.css"))
+
+    # ── 1. id 244 레드팀 상단 헤더가 블루팀과 좌우 대칭 ─────────────
+    def test_id244_red_team_head_mirror(self):
+        css = self.styles
+        self.assertIn(".team-red .team-head{flex-direction:row-reverse}", css,
+                      "[멀티서치] …… [밴 추천 | RED TEAM 🦊] 로 뒤집는다")
+        self.assertIn(".team-red .team-head .team-ban{text-align:right}", css)
+        self.assertIn(".team-red .team-head .multi{margin-left:0; margin-right:0}", css)
+        # 글이 거울처럼 뒤집히지 않도록 텍스트 방향은 그대로다
+        head = css.split(".team-red .team-head{flex-direction:row-reverse}", 1)[1].split("/*", 1)[0]
+        self.assertNotIn("direction:rtl", head)
+
+    # ── 2. id 245 레드 매치업 창 ✕ 가 맨 왼쪽 · 제목 묶음이 맨 오른쪽 ──
+    def test_id245_red_mpop_head_mirror(self):
+        css = self.css
+        self.assertIn('.mpop[data-side="red"] .mpop-top{flex-direction:row-reverse}', css)
+        self.assertIn('.mpop[data-side="red"] .mpop-x{margin-left:0; margin-right:auto}', css,
+                      "왼쪽 여백 auto → ✕ 가 맨 왼쪽 끝에 붙고 나머지는 오른쪽 끝으로")
+
+    # ── 3. id 246 매치업 팝업은 어디를 눌러도 닫힌다 ────────────────
+    def test_id246_any_click_closes_matchup(self):
+        js = self.js
+        self.assertIn("document.addEventListener('click', (e) => {", js)
+        seg = js.split("// 🏗️ [17차 id 246]", 1)[1].split("}, true);", 1)[0]
+        self.assertIn("if (!(S.blue || S.red) || MP.closing) return;", seg, "팝업이 떠 있을 때만")
+        self.assertIn("closeAll();", seg)
+        self.assertIn("MP.swallowClick = true;", seg, "그 클릭으로 창이 다시 열리지 않게 삼킨다")
+        self.assertIn("setTimeout(() => { MP.swallowClick = false; }, 0);", seg)
+        # 캐프처 단계(세 번째 인자 true)에서 먼저 닫는다 → 슬롯·대기실 행 핸들러보다 앞선다
+        self.assertGreater(js.index("}, true);"), js.index("[17차 id 246]"))
+        # 슬롯 핸들러는 삼킨 클릭을 무시한다
+        slot = js.split("box.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("if (MP.swallowClick) return;", slot)
+        # 예전 16차 방식(팝업 몸통만 닫기)도 남아 있지 않아야 한다
+        self.assertIn("const w = e.target.closest('.mpop');", js, "16차 경로는 그대로(안전망)")
+
+    # ── 4. id 247 대기실 상세 열기/닫기 애니메이션을 조금 더 천천히 ────
+    def test_id247_mdp_slower(self):
+        css = self.css
+        self.assertIn("animation:mdpSpread .64s cubic-bezier(.22,.8,.28,1) .06s both", css, "열기 0.52 → 0.64s")
+        self.assertIn("animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both", css, "닫기 0.50 → 0.62s")
+        self.assertIn("animation:mdpDraw .64s", css, "열기 가로선도 같은 길이")
+        self.assertIn(".mdp-draw.is-folding{animation:mdpFoldLine .62s", css)
+        self.assertIn(".mdp-stage .mdp-dot.is-folding{animation:mdpDotFold .62s", css)
+        js = self.js
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", js, "JS 타이머도 0.62s 에 맞춘다")
+        self.assertIn("line.remove(); dot.remove(); }, 700);", js)
+        self.assertIn("line.remove(); dot.remove(); }, 940);", js)
+
+    # ── 5. id 248 닫힐 때 선 애니메이션 — 줄이 된 뒤 내용이 비치지 않는다 ──
+    def test_id248_close_line_clean(self):
+        css = self.css
+        self.assertIn(".mdp.is-closing::after{", css, "접힌 뒤 창 속 내용을 팀 색으로 덮는 막")
+        veil = css.split(".mdp.is-closing::after{", 1)[1].split("}", 1)[0]
+        self.assertIn("background:var(--mp)", veil)
+        self.assertIn("inset:0", veil)
+        self.assertIn("z-index:6", veil, "내용 위에")
+        self.assertIn("@keyframes mdpFoldVeil{0%,54%{opacity:0} 60%,100%{opacity:1}}", css,
+                      "접히는 동안은 내용이 보이고, 가로줄이 되기 전에 팀 색으로 덮는다")
+        # 가로줄이 되는 순간(62%)에 팀 색 선이 나타난다 — 선이 두 번 보이거나 끊기지 않는다
+        fold = css.split("@keyframes mdpFold{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("62%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", fold)
+        line = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", line)
+
+    # ── 6. id 249 포인트픽·고승률 글씨: 기본 창에서 더 크고, 작은 창이 더 크지 않다 ──
+    def test_id249_pick_fonts_bigger_and_monotonic(self):
+        css = self.css
+        base = {
+            "nm": css.split("\n.mpop-champ .nm{", 1)[1].split("}", 1)[0],
+            "rec": css.split("\n.mpop-champ .rec{", 1)[1].split("}", 1)[0],
+            "n": css.split(".mpop-best-row .n{", 1)[1].split("}", 1)[0],
+            "vb": css.split(".mpop-best-row .val b{", 1)[1].split("}", 1)[0],
+            "vi": css.split(".mpop-best-row .val i{", 1)[1].split("}", 1)[0],
+        }
+        want = {"nm": 16.5, "rec": 15.0, "n": 19.0, "vb": 25.5, "vi": 13.5}
+        for k, v in want.items():
+            self.assertAlmostEqual(px(base[k].split("font-size:calc(")[1]), v, msg=k)
+        compact = css.split("@media (max-width:1400px), (max-height:820px){", 1)[1]
+        small = {
+            "nm": compact.split(".mpop-champ .nm{font-size:calc(")[1].split("px")[0],
+            "rec": compact.split(".mpop-champ .rec{font-size:calc(")[1].split("px")[0],
+            "n": compact.split(".mpop-best-row .n{font-size:calc(")[1].split("px")[0],
+            "vb": compact.split(".mpop-best-row .val b{font-size:calc(")[1].split("px")[0],
+            "vi": compact.split(".mpop-best-row .val i{font-size:calc(")[1].split("px")[0],
+        }
+        for k in want:
+            self.assertLessEqual(px(small[k]), want[k], "작은 창 %s 가 기본 창보다 크면 안 된다" % k)
+        # 낮은 높이 블록(≤820)은 이제 글씨 크기를 덮어쓰지 않는다 — 역전의 원인이었다
+        short = css.split("/* ── id 219:", 1)[1].split("/* ═", 1)[0]
+        for frag in ("mpop-champ .nm", "mpop-champ .rec", "mpop-best-row .n",
+                     "mpop-best-row .val b", "mpop-best-row .val i", "mpop-sec-head h4"):
+            self.assertNotIn(frag, short, "%s 글씨 크기는 공통 컴팩트 블록 한 곳에서만" % frag)
+        # 가운데 POINT PICKS · 고승률 챔피언 라벨도 기본 창에서 커졌다
+        center = css.split(".mpop-center .mpop-sec-head h4{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(14.5px * var(--fs))", center, "10 → 14.5px")
+        self.assertIn(".mpop-center .mpop-sec-head h4{font-size:calc(12px * var(--fs))", compact)
 
 
 if __name__ == "__main__":

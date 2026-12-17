@@ -135,8 +135,8 @@
 .mpop-sec.best{flex:0 0 var(--h-best)}
 .mpop-sec-head{flex:0 0 26px; display:flex; align-items:center; gap:8px; padding:0 2px;
   border-bottom:1px solid color-mix(in srgb, var(--text) 9%, transparent)}
-.mpop-sec-head h4{margin:0; font-size:calc(12.5px * var(--fs)); font-weight:900; letter-spacing:1.6px; color:var(--sub);
-  text-transform:uppercase; line-height:1}
+.mpop-sec-head h4{margin:0; font-size:calc(14.5px * var(--fs)); font-weight:900; letter-spacing:1.6px; color:var(--sub);
+  text-transform:uppercase; line-height:1}   /* 🏗️ [17차 id 249] 12.5 → 14.5px */
 .mpop-sec-head span{margin-left:auto; font-size:calc(10px * var(--fs)); color:var(--mut); letter-spacing:.3px; line-height:1}
 /* id 156 3-1: 양옆 창은 가운데 라벨창에 있는 제목을 또 쓰지 않는다 — 높이만 같은 빈 자리(ghost) */
 .mpop-sec-head.is-ghost{border-bottom-color:transparent}
@@ -195,12 +195,12 @@
   box-shadow:0 6px 16px rgba(0,0,0,.25)}
 .mpop-champ .tile i{font-style:normal; font-size:calc(22px * var(--fs)); font-weight:900; color:var(--mp-fg); opacity:.55}
 .mpop-champ .tile img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
-/* 🏗️ [16차 id 239-2-1] 넓은 창(기본)에서는 포인트 픽·고승률 챔피언 글씨를 한 단계 키운다.
-   좁은 창(≤1400)·낮은 창(≤820)에서는 아래 미디어쿼리의 컴팩트 값이 그대로 남아 키우지 않는다. */
-.mpop-champ .nm{font-size:calc(13px * var(--fs)); font-weight:800; color:var(--sub); max-width:100%;
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.15}
-.mpop-champ .rec{font-size:calc(12px * var(--fs)); font-weight:800; letter-spacing:.2px; color:var(--mut);
-  font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.1}
+/* 🏗️ [16차 id 239-2-1 → 17차 id 249] 넓은 창(기본)에서 포인트 픽·고승률 챔피언 글씨를 한 단계 더 키운다.
+   좁은 창(≤1400)·낮은 창(≤820)에서는 아래 미디어쿼리의 컴팩트 값이 남아 '작은 창이 더 크게' 보이는 일이 없다. */
+.mpop-champ .nm{font-size:calc(16.5px * var(--fs)); font-weight:800; color:var(--sub); max-width:100%;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.12}        /* 17차 id 249: 13 → 16.5 */
+.mpop-champ .rec{font-size:calc(15px * var(--fs)); font-weight:800; letter-spacing:.2px; color:var(--mut);
+  font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.08}              /* 17차 id 249: 12 → 15 */
 .mpop-champ .rec b{font-weight:900}
 .mpop-champ .rec b.w{color:var(--green)}
 .mpop-champ .rec b.l{color:var(--red)}
@@ -217,11 +217,11 @@
   border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)}
 .mpop-best-row .tile i{font-style:normal; font-size:calc(13px * var(--fs)); font-weight:900; color:var(--mp-fg); opacity:.6}
 .mpop-best-row .tile img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
-.mpop-best-row .n{font-size:calc(15.5px * var(--fs)); font-weight:800; color:var(--text);   /* 16차 id 239-2-1: 14 → 15.5 */
+.mpop-best-row .n{font-size:calc(19px * var(--fs)); font-weight:800; color:var(--text);   /* 16차: 15.5 → 17차 id 249: 19 */
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .mpop-best-row .val{display:flex; align-items:baseline; gap:7px; font-variant-numeric:tabular-nums}
-.mpop-best-row .val b{font-size:calc(21px * var(--fs)); font-weight:900; color:var(--mp-fg)}   /* 16차: 19 → 21 */
-.mpop-best-row .val i{font-style:normal; font-size:calc(12px * var(--fs)); color:var(--mut)}   /* 16차: 11 → 12 */
+.mpop-best-row .val b{font-size:calc(25.5px * var(--fs)); font-weight:900; color:var(--mp-fg)}   /* 16차: 21 → 17차 id 249: 25.5 */
+.mpop-best-row .val i{font-style:normal; font-size:calc(13.5px * var(--fs)); color:var(--mut)}   /* 16차: 12 → 17차 id 249: 13.5 */
 .mpop-best-row .bar{position:absolute; left:0; right:0; bottom:0; height:3px;
   background:color-mix(in srgb, var(--text) 5%, transparent)}
 .mpop-best-row .bar s{display:block; height:100%; margin-left:auto; text-decoration:none;
@@ -263,9 +263,10 @@
 .mpop-center .mpop-sec.picks,.mpop-center .mpop-sec.best{justify-content:center; align-items:center}
 .mpop-center .mpop-sec.picks .mpop-sec-head,.mpop-center .mpop-sec.best .mpop-sec-head{
   flex:0 0 auto; height:auto; min-height:0; margin-top:26px; border-bottom:0}
-.mpop-center .mpop-sec-head h4{background:var(--bg); border-radius:6px; padding:3px 9px;
+.mpop-center .mpop-sec-head h4{background:var(--bg); border-radius:6px; padding:3px 10px;
   border:1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  font-size:calc(10px * var(--fs)); letter-spacing:1.5px; color:var(--text); line-height:1}
+  /* 🏗️ [17차 id 249] 가운데 POINT PICKS·고승률 챔피언 라벨 10 → 13px (좁은 창에서는 아래 11.5px) */
+  font-size:calc(14.5px * var(--fs)); letter-spacing:1.4px; color:var(--text); line-height:1}
 .mpop-center .mpop-sec-head span{display:none}
 
 .mpop-center .mpop-metric{align-items:center; padding:0}
@@ -294,6 +295,9 @@
    id 156 2번: 레드팀 창 좌우반전 — 가운데 창을 축으로 거울처럼 대칭
    ═══════════════════════════════════════════════════════════ */
 .mpop[data-side="red"] .mpop-top{flex-direction:row-reverse}
+/* 🏗️ [17차 id 245] 레드 창 헤더도 블루와 좌우 대칭 — [✕] 가 맨 왼쪽 끝 · [멤버 상세 | RED TEAM 🦊] 가 맨 오른쪽 끝.
+   (예전엔 ✕ 의 margin-left:auto 가 거울 방향에서도 왼쪽 여백을 먹어, 헤더 전체가 오른쪽 반쪽에 몰려 있었다) */
+.mpop[data-side="red"] .mpop-x{margin-left:0; margin-right:auto}
 .mpop[data-side="red"] .mpop-body{direction:rtl}
 .mpop[data-side="red"] .mpop-body > *{direction:ltr}
 .mpop[data-side="red"] .mpop-hero{direction:rtl}
@@ -888,9 +892,10 @@ html[data-anim="off"] .mpop{animation:none}
 /* id 197 → 12차 id 206-5 → 14차 id 214-2 — 대기실 멤버 상세: 가운데 가로줄(팀 색 발광) → 위아래 펼침 / 닫기는 역재생
    [14차 id 214-2] 창을 scale 로 찌그러뜨리지 않고 clip-path 로 '가로줄'에서부터 펼친다 —
    파랑/빨강 선 색이 또렷하게 유지된 뒤 창이 열리고, 닫힐 때도 선이 살아남아 가운데로 줄어든다. */
-.mdp.is-opening{transform-origin:center center; animation:mdpSpread .52s cubic-bezier(.22,.8,.28,1) .06s both}
+.mdp.is-opening{transform-origin:center center; animation:mdpSpread .64s cubic-bezier(.22,.8,.28,1) .06s both}
 .mdp.is-closing{transform-origin:center center; pointer-events:none;
-  animation:mdpFold .50s cubic-bezier(.4,0,.6,1) both}
+  animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both}
+/* 🏗️ [17차 id 247] 열고 닫는 애니메이션을 조금 더 천천히 — 0.52/0.50s → 0.64/0.62s (약 20% 여유) */
 /* 🏗️ [16차 id 239-4-1] 가로선 끝 색이 탁해지던 원인 = 양 끝 8% 투명 그라데이션(배경이 비쳐 색이 변질).
    그라데이션을 없애고 팀 색 원색 그대로 끝까지 칠한다. */
 .mdp-draw{position:absolute; left:0; right:0; top:50%; height:2px; z-index:2; pointer-events:none;
@@ -898,7 +903,7 @@ html[data-anim="off"] .mpop{animation:none}
   background:var(--blue);
   box-shadow:0 0 16px var(--blue), 0 0 44px color-mix(in srgb, var(--blue) 72%, transparent),
              0 0 96px color-mix(in srgb, var(--blue) 34%, transparent);
-  animation:mdpDraw .52s cubic-bezier(.4,0,.2,1) .06s both}
+  animation:mdpDraw .64s cubic-bezier(.4,0,.2,1) .06s both}
 .mdp-stage[data-side="red"] .mdp-draw{
   background:var(--red);
   box-shadow:0 0 16px var(--red), 0 0 44px color-mix(in srgb, var(--red) 72%, transparent),
@@ -911,10 +916,15 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp-stage[data-side="red"] .mdp-dot{background:var(--red);
   box-shadow:0 0 4px 1px var(--red), 0 0 16px 6px color-mix(in srgb, var(--red) 78%, transparent),
              0 0 34px 12px color-mix(in srgb, var(--red) 42%, transparent)}
-.mdp-stage .mdp-dot{display:block; animation:mdpDotIn .52s cubic-bezier(.4,0,.2,1) .06s both}
-.mdp-stage .mdp-dot.is-folding{animation:mdpDotFold .50s cubic-bezier(.4,0,.6,1) both}
+.mdp-stage .mdp-dot{display:block; animation:mdpDotIn .64s cubic-bezier(.4,0,.2,1) .06s both}
+.mdp-stage .mdp-dot.is-folding{animation:mdpDotFold .62s cubic-bezier(.4,0,.6,1) both}
 /* 닫기 — 창이 접히는 동안 팀 색 선이 살아 있다가 가운데로 줄어들며 사라진다 */
-.mdp-draw.is-folding{animation:mdpFoldLine .50s cubic-bezier(.4,0,.6,1) both}
+.mdp-draw.is-folding{animation:mdpFoldLine .62s cubic-bezier(.4,0,.6,1) both}
+/* 🏗️ [17차 id 248] 가로줄이 된 뒤에는 창 속 내용(카드 테두리·글자)이 2px 띠에 비쳐 선이 끊기고
+   색이 섞여 보였습니다 — 줄이 되는 순간 창 안쪽을 팀 색으로 덮어 '깨끗한 한 줄'만 남깁니다. */
+.mdp.is-closing::after{content:""; position:absolute; inset:0; z-index:6; pointer-events:none;
+  background:var(--mp); opacity:0; animation:mdpFoldVeil .62s linear both}
+@keyframes mdpFoldVeil{0%,54%{opacity:0} 60%,100%{opacity:1}}
 @keyframes mdpDraw{
   0%{transform:scaleX(.04); opacity:0}
   10%{transform:scaleX(1); opacity:1}
@@ -1106,18 +1116,15 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .mpop-sec-head h4{font-size:calc(11px * var(--fs)); letter-spacing:1px; white-space:nowrap}
   .mpop-sec-head span{font-size:calc(9px * var(--fs)); white-space:nowrap}
 
-  /* 포인트 픽 / 고승률 챔피언 */
+  /* 포인트 픽 / 고승률 챔피언 — 좁은 창의 컴팩트 값은 파일 맨 끝의 (max-width:1400px),(max-height:820px)
+     공통 블록 하나에 모아 둔다(🏗️ 17차 id 249). 예전엔 이 블록과 낮은 높이 블록이 서로 다른 값을 갖고
+     뒤에 오는 블록이 이겨서 '창을 줄이면 글씨가 커지는' 현상이 났다. */
   .mpop-picks{gap:6px}
   .mpop-champ{padding:4px 3px; gap:2px; border-radius:10px}
   .mpop-champ .tile{width:42px; height:42px; border-radius:9px}
-  .mpop-champ .nm{font-size:calc(10.5px * var(--fs))}
-  .mpop-champ .rec{font-size:calc(9.5px * var(--fs))}
   .mpop-best-row{gap:8px; padding:0 10px; border-radius:9px}
   .mpop-best-row .tile{width:26px; height:26px}
-  .mpop-best-row .n{font-size:calc(12px * var(--fs))}
   .mpop-best-row .val{gap:5px}
-  .mpop-best-row .val b{font-size:calc(16px * var(--fs))}
-  .mpop-best-row .val i{font-size:calc(10px * var(--fs))}
   .mpop-foot{padding:0 12px; font-size:calc(9.5px * var(--fs))}
   .mpop-foot span{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
@@ -1232,15 +1239,10 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
 @media (max-height:820px){
   .mpop{--h-top:42px; --h-hero:108px; --h-picks:108px; --h-best:124px; --h-foot:24px}
   .mpop-sec-head{flex-basis:22px}
-  .mpop-sec-head h4{font-size:calc(13px * var(--fs)); letter-spacing:1.2px}
-  .mpop-center .mpop-sec-head h4{font-size:calc(13.5px * var(--fs)); letter-spacing:1.1px; padding:4px 10px}
   .mpop-champ .tile{width:44px; height:44px}
-  .mpop-champ .nm{font-size:calc(12px * var(--fs))}
-  .mpop-champ .rec{font-size:calc(10.5px * var(--fs))}
   .mpop-best-row .tile{width:30px; height:30px}
-  .mpop-best-row .n{font-size:calc(13.5px * var(--fs))}
-  .mpop-best-row .val b{font-size:calc(18px * var(--fs))}
-  .mpop-best-row .val i{font-size:calc(10.5px * var(--fs))}
+  /* 🏗️ [17차 id 249] 글씨 크기는 여기서 더 키우지 않는다 — 좁은 창(≤1400) 컴팩트 값이 그대로 쓰인다.
+     (창이 작아질수록 글씨가 커지던 원인: 이 블록이 뒤에서 12/10.5/13.5/18/10.5 로 덮어썼다) */
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -1268,4 +1270,21 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .gmodal-meta .gm-badge{font-size:calc(10px * var(--fs)); padding:1px 6px; gap:4px}
   .gmodal-meta .gm-badge i{font-size:calc(8.5px * var(--fs))}
   .gmodal-meta{gap:4px}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [17차 id 249] 매치업 포인트 픽 / 고승률 챔피언 글씨 — 창이 작을 때의 컴팩트 값(한 곳)
+   · 기본(넓고 높은) 창: 15 · 13.5 · 17.5 · 23.5 · 12.5px (라벨 13px) — 16차보다 한 단계 더 키웠다
+   · 좁은 폭(≤1400) 또는 낮은 높이(≤820): 12 · 10.5 · 13.5 · 18 · 10.5px (라벨 11.5px)
+   · 이 블록은 파일 맨 끝에 있어 어떤 미디어쿼리보다도 나중에 적용된다 → 작은 창이 기본 창보다
+     커지는 역전이 구조적으로 생길 수 없다.
+   ══════════════════════════════════════════════════════════════════ */
+@media (max-width:1400px), (max-height:820px){
+  .mpop-champ .nm{font-size:calc(13px * var(--fs))}
+  .mpop-champ .rec{font-size:calc(11.5px * var(--fs))}
+  .mpop-best-row .n{font-size:calc(15px * var(--fs))}
+  .mpop-best-row .val b{font-size:calc(19.5px * var(--fs))}
+  .mpop-best-row .val i{font-size:calc(11px * var(--fs))}
+  .mpop-center .mpop-sec-head h4{font-size:calc(12px * var(--fs)); letter-spacing:1.2px; padding:3px 9px}
+  .mpop-sec-head h4{font-size:calc(12.5px * var(--fs)); letter-spacing:1.2px}
 }

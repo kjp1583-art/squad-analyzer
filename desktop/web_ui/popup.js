@@ -217,7 +217,7 @@
   //  · 무대는 [블루 칸][가운데 칸][레드 칸] 3칸을 한 번만 만들고, 칸 안의 창만 갈아 끼운다.
   //  · 이미 열려 있는 창은 DOM 을 그대로 두어 등장 애니메이션을 다시 붙이지 않는다(깜빡임 제거).
   //  · 칸(.mpop-cell)마다 overflow/clip-path 를 걸어 레드 창이 가운데 오른쪽 경계 밖(블루 진영)으로 새지 않게 한다.
-  const MP = { dom: { blue: null, red: null, center: null }, timers: [], closing: null };
+  const MP = { dom: { blue: null, red: null, center: null }, timers: [], closing: null, swallowClick: false };
 
   function mpClearTimers() {
     MP.timers.forEach((t) => clearTimeout(t));
@@ -842,7 +842,7 @@
       dot.setAttribute('aria-hidden', 'true');
       st.appendChild(dot);
       clearTimeout(MDP.lineTimer);
-      MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 820);
+      MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 940);   // [17차 id 247] 열기 선 0.64s + 0.06s 지연
     }
     st.onclick = (e) => {
       if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }   // 팝업 몸통 클릭 → 닫힘
@@ -920,9 +920,9 @@
         dot.setAttribute('aria-hidden', 'true');
         st.appendChild(dot);
         clearTimeout(MDP.lineTimer);
-        MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 560);
+        MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 700);   // [17차 id 247] 접힉 선 0.62s
       }
-      MDP.timer = setTimeout(finish, 520);
+      MDP.timer = setTimeout(finish, 640);                                        // [17차 id 247] 접힉 0.62s + 여유
       return;
     }
     finish();
@@ -1671,6 +1671,7 @@
       box._mpopBound = true;
       box.addEventListener('click', (e) => {
         if (e.target.closest('.tool')) return;
+        if (MP.swallowClick) return;                 // [17차 id 246] 매치업 팝업을 닫은 클릭으로 다시 열지 않는다
         const slot = e.target.closest('.slot');
         if (!slot) return;
         const idx = slotsOf(side).indexOf(slot);
@@ -1820,6 +1821,18 @@
         if (S.modalKind) { closeGraphModal(); return; }
         if (S.blue || S.red) closeAll();
       });
+      // 🏗️ [17차 id 246] 매치업 팝업이 떠 있는 동안에는 **어디를 눌러도** 팝업 전체가 닫힌다.
+      //  · 16차는 팝업 몸통(.mpop)만 닫아서, 반대편 팀 슬롯·오른쪽 대기실 행·탭을 누르면 그대로 남았다
+      //    (그 클릭은 자기 일만 해서 팝업이 살아 있었다) → 캡처 단계에서 먼저 닫고, 그 클릭이
+      //    매치업 창을 새로 열거나 토글하지 않게 한 번 삼킨다.
+      //  · 대기실 상세(.mdp-stage)와 전적 그래프(#graphModal)는 그쪽 규칙에 맡긴다.
+      document.addEventListener('click', (e) => {
+        if (!(S.blue || S.red) || MP.closing) return;
+        if (e.target.closest('.mdp-stage') || e.target.closest('#graphModal')) return;
+        MP.swallowClick = true;
+        closeAll();
+        setTimeout(() => { MP.swallowClick = false; }, 0);
+      }, true);
       document.addEventListener('click', (e) => {
         if (MDP.name) {
           if (e.target.closest('.mdp-stage') || e.target.closest('.lobby-row')) return;
