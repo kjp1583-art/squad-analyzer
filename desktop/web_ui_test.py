@@ -4679,6 +4679,172 @@ class TwentiethBuild20Test(unittest.TestCase):
 
 
 
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 22차 테스트 빌드] id 275~279
+#   275 시작 시 오른쪽 화면 탭 · 276/277 팀초대·호출자초대·내전진행·팀뽑선정 ·
+#   278 대기실 상세 팝업 깜빡임 + 세로줄 글로우 · 279 VERSIONS 아리 일러스트 사용 수집
+# ════════════════════════════════════════════════════════════════
+class TwentySecondBuild22Test(unittest.TestCase):
+    """🏗️ [2026-12-17 아리 22차] 웹 UI — 시작 탭(275) · 웹 4기능(276·277) · 팝업(278) · 사용 통계(279)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.pjs = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.pcss = read(os.path.join(WEB, "popup.css"))
+        cls.mode = read(UI_MODE_PATH)
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node) or ""
+
+    # ── 275: 시작 시 오른쪽 화면 탭 ──────────────────────────────
+    def test_275_setting_key_values(self):
+        self.assertIn("web_start_tab", M.SETTING_KEYS)
+        self.assertEqual(set(M.START_TABS), {"auto", "lobby", "synergy", "ghost", "memo", "none"})
+        for v in ("lobby", "synergy", "ghost", "memo", "none"):
+            clean, dropped = M.clean_settings({"web_start_tab": v})
+            self.assertEqual(clean.get("web_start_tab"), v, v)
+            self.assertEqual(dropped, [])
+        bad, dr = M.clean_settings({"web_start_tab": "ghosty"})
+        self.assertNotIn("web_start_tab", bad)
+        self.assertIn("web_start_tab", dr)
+        self.assertEqual(M.RESET_SETTINGS["web_start_tab"], "auto")
+
+    def test_275_settings_json(self):
+        self.assertEqual(U.settings_json({})["startTab"], "auto")
+        for v in ("lobby", "synergy", "ghost", "memo", "none"):
+            self.assertEqual(U.settings_json({"web_start_tab": v})["startTab"], v)
+        self.assertEqual(U.settings_json({"web_start_tab": "???"})["startTab"], "auto")
+
+    def test_275_drawer_block_js_and_popup(self):
+        self.assertIn('id="startTabSeg"', self.html)
+        for v in ("lobby", "synergy", "ghost", "memo", "none"):
+            self.assertIn('data-start="%s"' % v, self.html)
+        self.assertIn("startTab: 'web_start_tab'", self.js)
+        for v in ("lobby", "synergy", "ghost", "memo", "none"):
+            self.assertIn("'%s'" % v, self.js)
+        self.assertIn("function serverStartTab()", self.pjs)
+        seg = self.pjs[self.pjs.index("function applyInitialTab()"):]
+        seg = seg[:seg.index("}\n  }") + 4]
+        self.assertIn("serverStartTab()", seg)
+        self.assertIn("memoWrite(MEMO_OPEN_KEY", seg, "메모/없음은 접힌 화면 + 메모 열림")
+        self.assertIn("S.collapsed = true", seg)
+
+    # ── 276·277: 웹에서 4기능 ───────────────────────────────────
+    def test_276_277_bridge_core_action(self):
+        seen = {}
+        def core(name, payload):
+            seen["name"], seen["payload"] = name, payload
+            return {"ok": True, "message": "ok"}
+        api = M.WebApi(core_fn=core)
+        self.assertTrue(api.core_action("teampick", {"kind": "split"})["ok"])
+        self.assertEqual(seen, {"name": "teampick", "payload": {"kind": "split"}})
+        api.core_action("x" * 80, [1, 2])
+        self.assertEqual(seen["name"], "x" * 40, "이름은 40자로 자른다")
+        self.assertEqual(seen["payload"], {"items": [1, 2]})
+        api.core_action("a", "nope")
+        self.assertEqual(seen["payload"], {}, "dict/list 가 아니면 빈 인자")
+        self.assertFalse(M.WebApi().core_action("a")["ok"], "코어가 없으면 실패로 답한다")
+        self.assertEqual(M.WebApi(core_fn=lambda n, p: None).core_action("a"), {"ok": False})
+        self.assertIn("core_fn=_web_core_action", self.src)
+        self.assertIn('"core_action"', self.mode)
+
+    def test_276_277_source_handlers(self):
+        fn = self._fn("_web_core_action")
+        for name in ("invite", "called_roster", "called_invite", "scrim_lobby", "scrim_status",
+                     "scrim_start", "scrim_stop", "scrim_mode", "scrim_dummy", "rec_send", "teampick"):
+            self.assertIn('"%s"' % name, fn, name)
+        self.assertIn("_invite_voice_members()", fn)
+        self.assertIn("_fetch_called_roster()", fn)
+        self.assertIn("_invite_called_members(selected=sel)", fn)
+        self.assertIn("ld.start_runner(", fn)
+        self.assertIn("_draft_record_now(run)", fn)
+        act = self._fn("_web_action")
+        self.assertIn('"panel"', act)
+        self.assertNotIn("tkinter) 화면에만 있어요", act, "이제 웹에서 그대로 동작한다")
+        pick = self._fn("_web_teampick")
+        for kind in ("captains", "split", "pos", "announce"):
+            self.assertIn('"%s"' % kind, pick, kind)
+        self.assertIn("_captain_recent_save", pick)
+        self.assertIn("_pos_recommend", pick)
+
+    def test_276_277_web_panels(self):
+        for frag in ("async function doInvite()", "async function openCalled()", "async function openScrim()",
+                     "async function openTeampick()", "function actPanel(", "function core(name, payload)",
+                     "core('invite')", "core('called_roster')", "core('called_invite'", "core('scrim_start'",
+                     "core('scrim_status')", "core('scrim_mode'", "core('rec_send')", "core('teampick'"):
+            self.assertIn(frag, self.js, frag)
+        navseg = self.js[self.js.index("async function nav(name)"):]
+        navseg = navseg[:navseg.index("function openExternal(")]
+        for n in ("invite", "called", "scrim", "teampick"):
+            self.assertIn("name === '%s'" % n, navseg, n)
+        for sel in (".act-scrim{", ".act-card{", ".act-card.is-wide{", ".act-list{", ".act-row{",
+                    ".scrim-teams{", ".tp-teams{", ".act-foot{"):
+            self.assertIn(sel, self.css, sel)
+        body = self.css.split(".act-scrim{", 1)[1].split("}", 1)[0]
+        self.assertIn("overflow:auto", body)
+        card = self.css.split(".act-card{", 1)[1].split("}", 1)[0]
+        self.assertIn("max-height:calc(100vh - 44px)", card)
+        self.assertIn("actClose()", self.js, "ESC·바깥 클릭 닫기")
+
+    # ── 278: 깜빡임 · 세로줄 글로우 ─────────────────────────────
+    def test_278_mdp_no_reopen_on_poll(self):
+        seg = self.pjs[self.pjs.index("function mdpRender()"):]
+        seg = seg[:seg.index("function mdpMarkRow")]
+        self.assertIn("MDP.sig === sig", seg, "같은 내용이면 다시 그리지 않는다")
+        self.assertIn("mdpPatchMetrics(m)", seg, "지표 숫자만 바뀌면 카드만 갱신")
+        self.assertIn("is-update", seg, "열린 창은 열림 애니메이션을 재생하지 않는다")
+        self.assertIn("MDP.forceLayout = true", seg, "보이기 전에 자리를 잡는다")
+        self.assertIn("mdpLayout();\n      MDP.forceLayout = false;\n      st.hidden = false;", seg)
+        self.assertIn("MDP.sig = null", self.pjs, "닫으면 다음에 '처음 열기'")
+        self.assertIn("function mdpPatchMetrics(m)", self.pjs)
+        self.assertIn(".mdp.is-update{animation:none}", self.pcss)
+
+    def test_278_vertical_line_glow_lowered(self):
+        row = self.pcss.split(".lobby-row::before{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:3px", row, "줄 두께는 그대로")
+        self.assertIn("0 0 6px", row, "발광 10px → 6px")
+        self.assertNotIn("0 0 10px", row)
+        red = self.pcss.split('.lobby-row[data-side="red"]::before{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 6px", red)
+        picked = self.pcss.split("#lobbyList .lobby-row.is-picked{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 9px", picked, "선택 행 발광 16px → 9px")
+        self.assertIn("0 0 5px", self.pcss.split(".mdp-sh h4::before{", 1)[1].split("}", 1)[0])
+        mdp = self.pcss.split(".mdp{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 44px", mdp, "창 큰 발광 70px → 44px")
+        self.assertNotIn("0 0 70px", mdp)
+
+    # ── 279: 아리 일러스트 사용 수집 ──────────────────────────────
+    def test_279_versions_head_and_values(self):
+        node = next(n for n in self.tree.body if isinstance(n, ast.Assign)
+                    and any(getattr(t, "id", "") == "VERSIONS_HEAD" for t in n.targets))
+        head = ast.literal_eval(node.value)
+        self.assertEqual(head[:5], ["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"], "기존 A~E 는 그대로")
+        self.assertEqual(head[5], "아리 일러스트")
+        self.assertEqual(head[6], "아리 일러스트 횟수")
+        vals = self._fn("_version_row_values")
+        self.assertIn("_ari_art_state()", vals)
+        self.assertIn('"사용" if used else "미사용"', vals)
+        self.assertIn("str(n)", vals)
+        push = self._fn("_push_versions_row")
+        self.assertNotIn("1:E1", push, "머리글도 값과 같은 끝 열까지")
+        self.assertIn("last = _A1_COLS[min(len(vals), len(_A1_COLS) - 1)]", push)
+        self.assertIn("B{row}:{last}{row}", push)
+
+    def test_279_ari_art_counter(self):
+        st = self._fn("_ari_art_state")
+        self.assertIn("web_side_art", st)
+        self.assertIn("ari_art_uses", st)
+        apply = self._fn("_web_apply_settings")
+        self.assertIn('_k == "web_side_art"', apply)
+        self.assertIn('APP_CONFIG["ari_art_uses"]', apply)
+        self.assertIn('_push_versions_async(force=True)', apply, "켜면 VERSIONS 열도 바로 갱신")
+        self.assertIn("def _ari_art_state()", self.src)
 
 
 if __name__ == "__main__":

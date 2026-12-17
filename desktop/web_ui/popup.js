@@ -640,7 +640,8 @@
   //    · 왼쪽 라인별 플레이 비중 · 오른쪽 라인별 모스트픽/고승률픽 · 하단 6지표 카드
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, pending: null };
+  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, pending: null,
+                sig: null, forceLayout: false };   // 🏗️ [22차 id 278] sig = 같은 내용 재그리기 방지
 
   function mdpMember(name) {
     return name && S.snap && S.snap.members ? (S.snap.members[name] || null) : null;
@@ -660,7 +661,9 @@
 
   function mdpLayout() {
     const st = MDP.stage; const b = $('.board');
-    if (!st || !b || st.hidden) return;
+    if (!st || !b) return;
+    // 🏗️ [22차 id 278] 처음 열 때는 '보이기 전에' 자리를 잡는다(MDP.forceLayout) — 좌상단이 한 프레임 번쩍이던 현상
+    if (st.hidden && !MDP.forceLayout) return;
     const tb = $('#teamBlue'); const tr = $('#teamRed');
     if (!tb || !tr) return;
     const br = b.getBoundingClientRect();
@@ -839,30 +842,74 @@
     </section>`;
   }
 
+  // 🏗️ [22차 id 278] 지표 숫자만 바뀐 경우 — 카드 6장만 갈아 끼운다(창·이미지·레이아웃은 그대로)
+  function mdpPatchMetrics(m) {
+    const strip = MDP.stage && !MDP.stage.hidden ? MDP.stage.querySelector('.mdp-mstrip') : null;
+    if (!strip) return false;
+    METRICS.forEach((mt) => {
+      const card = strip.querySelector('.mdp-mcard[data-metric="' + mt.k + '"]');
+      if (!card) return;
+      const html = mdpMetricCard(m, mt);
+      if (card.outerHTML !== html) card.outerHTML = html;
+    });
+    return true;
+  }
+
   function mdpRender() {
     const m = mdpMember(MDP.name);
     if (!m) { mdpClose(true); return; }
     const st = mdpEnsure();
     if (!st) return;
-    st.hidden = false;
+    const force = !!MDP.force;
+    MDP.force = false;
+    // 🏗️ [22차 id 278] 깜빡임 제거 — 예전에는 상태가 바뀰 때마다(1초 폴링) innerHTML 을 통째로 갈아 끼우고
+    //   열림 애니메이션(가로줄 → 펼침)을 다시 재생해, 팝업이 매번 다시 열리는 것처럼 깜빡였다.
+    //   · 같은 내용이면 다시 그리지 않는다(시그너처).
+    //   · 지표 숫자만 바뀌었으면 카드 6장만 갈아 끼운다(이미지 다시 읽기·레이아웃 재구성 없음).
+    //   · 정말 바뀌었으면 창은 그대로 두고 내용만 바꿔 끼운다(열림 애니메이션 재생 안 함).
+    //   · 처음 열 때는 '숨긴 채로 내용·자리를 먼저 잡고' → 보인다(빈 창이 번쩍이지 않는다).
+    const sig = JSON.stringify(m, (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
+    const prev = st.querySelector('.mdp');
+    const fresh = !prev;
+    if (!fresh && !force && MDP.sig === sig) {
+      mdpPatchMetrics(m);
+      return;
+    }
+    MDP.sig = sig;
     st.dataset.side = m.side === 'red' ? 'red' : 'blue';
-    st.innerHTML = mdpHtml(m);
-    // [11차 id 197] 열기 — 가운데 가로줄이 좌우로 생기고 → 위아래로 펼쳐지며 지표가 보인다
-    // [12차 id 206-5] 그 가로줄은 팀 색(블루=빛나는 파란 선 / 레드=빛나는 빨간 선)으로 그린다.
-    const mEl = st.querySelector('.mdp');
-    if (mEl && animOn()) {
-      mEl.classList.add('is-opening');
-      const line = document.createElement('i');
-      line.className = 'mdp-draw';
-      line.setAttribute('aria-hidden', 'true');
-      st.appendChild(line);
-      // 🏗️ [16차 id 239-4-4] 매치업처럼 가로선 가운데에 빛나는 점(선과 분리한 별도 요소 — scaleX 에 찌그러지지 않는다)
-      const dot = document.createElement('i');
-      dot.className = 'mdp-dot';
-      dot.setAttribute('aria-hidden', 'true');
-      st.appendChild(dot);
-      clearTimeout(MDP.lineTimer);
-      MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 1040);  // [18차 id 255] 열기 선 0.86s + 0.06s 지연
+    if (fresh) {
+      st.innerHTML = mdpHtml(m);
+      MDP.forceLayout = true;             // 보이기 전에 자리를 잡는다
+      mdpLayout();
+      MDP.forceLayout = false;
+      st.hidden = false;
+      // [11차 id 197] 열기 — 가운데 가로줄이 좌우로 생기고 → 위아래로 펼쳐지며 지표가 보인다
+      // [12차 id 206-5] 그 가로줄은 팀 색(블루=빛나는 파란 선 / 레드=빛나는 빨간 선)으로 그린다.
+      const mEl = st.querySelector('.mdp');
+      if (mEl && animOn()) {
+        mEl.classList.add('is-opening');
+        const line = document.createElement('i');
+        line.className = 'mdp-draw';
+        line.setAttribute('aria-hidden', 'true');
+        st.appendChild(line);
+        // 🏗️ [16차 id 239-4-4] 매치업처럼 가로선 가운데에 빛나는 점(선과 분리한 별도 요소 — scaleX 에 찌그러지지 않는다)
+        const dot = document.createElement('i');
+        dot.className = 'mdp-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        st.appendChild(dot);
+        clearTimeout(MDP.lineTimer);
+        MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 1040);  // [18차 id 255] 열기 선 0.86s + 0.06s 지연
+      }
+    } else {
+      // 이미 열린 창 — 내용만 교체하고 열림 애니메이션은 다시 재생하지 않는다(.is-update 는 mdpIn 도 끈다)
+      const hold = document.createElement('div');
+      hold.innerHTML = mdpHtml(m);
+      const next = hold.firstElementChild;
+      if (next) {
+        next.classList.add('is-update');
+        prev.replaceWith(next);
+      }
+      st.hidden = false;
     }
     st.onclick = (e) => {
       if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }   // 팝업 몸통 클릭 → 닫힘
@@ -911,6 +958,7 @@
   function mdpClose(quiet) {
     const finish = () => {
       if (MDP.stage) { MDP.stage.hidden = true; MDP.stage.innerHTML = ''; }
+      MDP.sig = null;                              // 🏗️ [22차 id 278] 다음에 열 때는 '처음 열기'로
       const pend = MDP.pending;                    // [15차 id 231] 닫힌 뒤 다시 열 사람
       MDP.pending = null;
       if (!quiet && !pend) window.dispatchEvent(new CustomEvent('mdp:closed'));
@@ -1677,11 +1725,27 @@
     if (S.modalKind) openGraphModal(S.modalKind);
   }
 
-  // [14차 id 213-2·3] 첫 스냅샷에서 오른쪽 패널 기본 탭을 정한다 — 저장된 탭 > 권한별 기본값.
+  // [14차 id 213-2·3] 첫 스냅샷에서 오른쪽 패널 기본 탭을 정한다 — 설정(시작 탭) > 저장된 탭 > 권한별 기본값.
+  // 🧭 [22차 id 275] 설정 서랍의 '시작 시 오른쪽 화면 탭'(config web_start_tab)이 가장 우선이다.
+  //   lobby/synergy/ghost = 그 탭 · memo = 접힌 빈 화면 + 메모 열림 · none = 접힌 빈 화면(닫힘) · auto = 예전처럼.
+  function serverStartTab() {
+    const st = (S.snap && S.snap.settings) || {};
+    const v = String(st.startTab || 'auto').toLowerCase();
+    return ['lobby', 'synergy', 'ghost', 'memo', 'none'].indexOf(v) >= 0 ? v : 'auto';
+  }
+
   function applyInitialTab() {
     if (S.viewReady) return;
     S.viewReady = true;
-    S.view = savedView() || defaultView();
+    const want = serverStartTab();
+    if (want === 'memo' || want === 'none') {
+      S.view = savedView() || defaultView();
+      S.collapsed = true;
+      memoWrite(MEMO_OPEN_KEY, want === 'memo' ? '1' : '0');
+      applyTabView();
+      return;
+    }
+    S.view = want === 'auto' ? (savedView() || defaultView()) : want;
     applyTabView();
   }
 

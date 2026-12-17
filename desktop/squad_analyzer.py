@@ -404,6 +404,8 @@ def load_config():
                    "web_glow": 70,             # 글로우 강도 0~100(%)
                    "web_font_scale": 100,      # 글자 크기 80~140(%)
                    "web_pos_view": True,       # 대기실 모스트: 현재 포지션(True) / 전체 라인(False)
+                   # 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto'=마지막에 보던 탭 / lobby·synergy·ghost·memo·none(닫힘)
+                   "web_start_tab": "auto",
                    # 🖥 [2026-12-16 아리 요청 4] 우측 패널 개별 숨김 — 설정창이 아니라 패널의 작은 버튼으로 접는다.
                    "web_hide_synergy": False,  # 고승률 시너지·역시너지 경보·적팀 인간상성 3패널(+말풍선) 접음
                    "web_hide_radar": False,    # 라인 전투력 레이더 카드 접음
@@ -2481,17 +2483,34 @@ def _voice_play_flush():
     except Exception: pass
 
 # 🎙 [v84.03] VERSIONS 시트 머리글 — [롤닉, 버전, 마지막 실행, 보이스팩, 재생횟수]
-VERSIONS_HEAD = ["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"]
-_A1_COLS = "ABCDEFGH"           # VERSIONS 는 A~E 만 쓴다
+#    [22차 id 279] F·G열 추가 — 누가 '아리 일러스트'를 쓰는지 시트에서 바로 보이게(사용 여부 · 켠 횟수).
+#    기존 A~E 는 그대로 두고 뒤에만 붙는다(옛 행은 빈 칸 = 미사용으로 읽힌다).
+VERSIONS_HEAD = ["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수", "아리 일러스트", "아리 일러스트 횟수"]
+_A1_COLS = "ABCDEFGH"           # VERSIONS 는 A~G 를 쓴다(머리글 순서대로)
 VERSIONS_PUSH_EVERY = 60        # 초 — 한 인스턴스가 시트에 쓰는 최소 간격(429 쿼터 보호)
 
 _VERSIONS_PUSH_LOCK = threading.Lock()
 _VERSIONS_PUSH_LAST = [0.0]     # 마지막으로 시트에 쓴 시각(time.time 기준)
 _VERSIONS_PUSH_STATE = {"busy": False, "any": False, "force": False}
 
+def _ari_art_state():
+    """🖼 [22차 id 279] 아리 일러스트 사용 여부·켠 횟수 — config.json(web_side_art · ari_art_uses)."""
+    try:
+        used = bool(APP_CONFIG.get("web_side_art"))
+    except Exception:
+        used = False
+    try:
+        n = max(0, int(APP_CONFIG.get("ari_art_uses", 0) or 0))
+    except Exception:
+        n = 0
+    return used, n
+
+
 def _version_row_values(now_s=None):
-    """한 인스턴스가 VERSIONS 에 남길 값(롤닉 제외) — B~E열."""
-    return [CURRENT_VERSION, now_s or time.strftime("%Y-%m-%d %H:%M"), _voice_pack_label(), str(_voice_play_total())]
+    """한 인스턴스가 VERSIONS 에 남길 값(롤닉 제외) — B~G열."""
+    used, n = _ari_art_state()
+    return [CURRENT_VERSION, now_s or time.strftime("%Y-%m-%d %H:%M"), _voice_pack_label(), str(_voice_play_total()),
+            "사용" if used else "미사용", str(n)]
 
 def _push_versions_row(force=False):
     """🩺 [v84.09] 내 한 줄(롤닉·버전·마지막 실행·보이스팩·재생횟수)을 VERSIONS 에 upsert — 쿨다운 60초.
@@ -2512,14 +2531,17 @@ def _push_versions_row(force=False):
             while head and not head[-1].strip(): head.pop()
             if len(head) < len(VERSIONS_HEAD):
                 start = len(head) + 1
-                ws.update(f"{_A1_COLS[start - 1]}1:E1", [VERSIONS_HEAD[start - 1:]], value_input_option="RAW")
+                last = _A1_COLS[min(len(VERSIONS_HEAD), len(_A1_COLS)) - 1]
+                ws.update(f"{_A1_COLS[start - 1]}1:{last}1", [VERSIONS_HEAD[start - 1:]], value_input_option="RAW")
             col = ws.col_values(1)
             if not col: col = ["롤닉"]
             vals = _version_row_values(time.strftime("%Y-%m-%d %H:%M"))
             row = None
             for i, v in enumerate(col[1:], 2):
                 if str(v).strip() == nm: row = i; break
-            if row: ws.update(f"B{row}:E{row}", [vals], value_input_option="USER_ENTERED")
+            # [22차 id 279] B~G — 값 개수에 맞춰 끝 열을 정한다(옛 시트에 G열이 없어도 여기서 만들어진다)
+            last = _A1_COLS[min(len(vals), len(_A1_COLS) - 1)]
+            if row: ws.update(f"B{row}:{last}{row}", [vals], value_input_option="USER_ENTERED")
             else: ws.append_row([nm] + vals, value_input_option="USER_ENTERED")
             _VERSIONS_PUSH_LAST[0] = time.time()
         except Exception:
@@ -17787,10 +17809,22 @@ def _web_apply_settings(patch, save=True):
             if _v:
                 APP_CONFIG.pop("coach_token", None)
                 print("[web] 스해분PRO 토큰 지움", flush=True)
+        elif _k == "web_start_tab":
+            # 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 다음에 켰을 때 popup.js 가 이 탭으로 열다.
+            APP_CONFIG["web_start_tab"] = _v if _v in ("auto", "lobby", "synergy", "ghost", "memo", "none") else "auto"
+        elif _k == "web_side_art":
+            # 🖼 [22차 id 279] 아리 일러스트 사용 통계 — 꺼져 있다가 켜질 때만 켠 횟수를 1 늘린다.
+            #   (미리보기에서도 센다 — 값은 설정 저장 때 config.json 에 같이 내려간다)
+            _on = bool(_v)
+            if _on and not bool(APP_CONFIG.get("web_side_art")):
+                try: APP_CONFIG["ari_art_uses"] = int(APP_CONFIG.get("ari_art_uses", 0) or 0) + 1
+                except Exception: APP_CONFIG["ari_art_uses"] = 1
+            APP_CONFIG["web_side_art"] = _on
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
-                    "web_pos_view", "web_frameless", "web_side_art",
+                    "web_pos_view", "web_frameless",
                     "web_hide_synergy", "web_hide_radar"):
             # 🖥 [아리 요청 4] 우측 패널 숨김 상태(시너지·상성 3패널 / 라인 전투력)도 config.json 에 기억한다
+            # 🖼 [22차 id 279] web_side_art 는 위에서 '켠 횟수'까지 함께 처리한다
             APP_CONFIG[_k] = _v
     if save:
         save_config(APP_CONFIG)
@@ -17806,6 +17840,9 @@ def _web_apply_settings(patch, save=True):
             print(f"[web] 테마 적용 실패: {_te}", flush=True)
     if save and "voice_pack" in patch:
         try: _push_versions_async(force=True)   # 🎙 보이스 팩이 바뀌면 VERSIONS 열에 바로 반영
+        except Exception: pass
+    if save and "web_side_art" in patch:
+        try: _push_versions_async(force=True)   # 🖼 [22차 id 279] 아리 일러스트 사용 여부·횟수도 바로 반영
         except Exception: pass
     return {"ok": True, "saved": save}
 
@@ -17854,9 +17891,225 @@ def _web_action(name):
             "name": APP_CONFIG.get("donate_name") or DONATE_NAME}}
     _need_tk = {"invite": "팀초대", "called": "호출자초대", "scrim": "내전진행", "teampick": "팀뽑선정"}
     if name in _need_tk:
-        return {"ok": False, "note": f"'{_need_tk[name]}'는 지금 저사양(tkinter) 화면에만 있어요. "
-                                        f"설정 → 화면 모드에서 바꿀 수 있습니다."}
+        # 🎮 [22차 id 276·277] 이제 웹에서도 그대로 동작한다 — 화면은 패널을 열고, 실행은 _web_core_action.
+        return {"ok": True, "panel": name, "label": _need_tk[name]}
     return {"ok": True}
+
+
+def _web_team_entries():
+    """팀뽑선정 재료 — 지금 로비의 블루·레드 전원 [(player, stats)] (gui_lock 안에서 복사만)."""
+    with gui_lock:
+        return list(gui_data.get("blue") or []) + list(gui_data.get("red") or [])
+
+
+def _web_lobby_announce(text):
+    """팀뽑선정 결과를 로비 채팅에 알린다 — Tkinter 창의 [📢 로비에 알리기]와 같은 경로."""
+    txt = str(text or "").strip()[:400]
+    if not txt:
+        return False, "보낼 내용이 없어요"
+    try:
+        port, pw = get_lcu_credentials()
+        if not port:
+            return False, "롤 클라이언트를 찾지 못했어요"
+        hd = {"Authorization": "Basic " + base64.b64encode(("riot:" + str(pw)).encode()).decode(),
+              "Accept": "application/json"}
+        send_lcu_chat_announcement(txt, hd, "https://127.0.0.1:" + str(port))
+        return True, "로비 채팅에 알렸어요"
+    except Exception as e:
+        return False, "로비에 알리지 못했어요: %s" % e
+
+
+def _web_scrim_status():
+    """🎲 [22차 id 276] 내전진행 상태 — tkinter 진행 창(open_lobby_draft_window)과 같은 값."""
+    try:
+        import lobby_draft as ld
+    except Exception as e:
+        return {"ok": False, "error": "내전진행 모듈을 불러오지 못했습니다(%s)" % e}
+    rec = _rec_pending()
+    run = ld.current_runner()
+    base = {"ok": True, "running": False, "alive": False, "done": False, "phase": "idle",
+            "phaseText": _draft_phase_text("idle"), "headline": "", "teams": {"블루": [], "레드": []},
+            "remaining": [], "dummies": [], "lines": [], "mode": "", "modes": list(getattr(ld, "GAME_MODES", ())),
+            "recPending": bool(rec), "recText": (rec or {}).get("txt") or "", "recSent": False, "error": ""}
+    if run is None:
+        return base
+    try:
+        st = run.status() or {}
+    except Exception as e:
+        out = dict(base); out["error"] = str(e); return out
+    eng = getattr(run, "engine", None)
+    done = bool(eng is not None and getattr(eng, "phase", "") == "done")
+    base.update({"running": True, "alive": bool(st.get("alive")), "done": done,
+                 "phase": str(st.get("phase") or ""), "phaseText": _draft_phase_text(st.get("phase")),
+                 "headline": str(st.get("headline") or ""),
+                 "teams": {k: list(v) for k, v in (st.get("teams") or {}).items()},
+                 "remaining": list(st.get("remaining") or []), "dummies": list(st.get("dummies") or []),
+                 "lines": list(st.get("lines") or [])[-40:], "mode": str(st.get("mode") or ""),
+                 "error": str(st.get("error") or ""), "recSent": bool(getattr(run, "rec_sent", False))})
+    return base
+
+
+def _web_teampick(payload):
+    """👑 [22차 id 277] 팀뽑선정 — tkinter '팀장 2인 뽑기 · 5:5 명단 짜기 · 포지션 추천'을 웹에서."""
+    p = payload if isinstance(payload, dict) else {}
+    kind = str(p.get("kind") or "").strip().lower()
+    if kind == "announce":
+        ok, msg = _web_lobby_announce(p.get("text"))
+        return {"ok": bool(ok), "message": msg}
+    entries = _web_team_entries()
+    try: cidx = _clan_index()
+    except Exception: cidx = None
+
+    def pack(c):
+        try: pw = round(float(c.get("pw") or 0.0), 2)
+        except Exception: pw = 0.0
+        return {"name": str(c.get("nm") or ""), "tier": str(c.get("tier") or ""),
+                "pos": str(c.get("pos") or ""), "pw": pw, "rec": str(c.get("rec") or "")}
+
+    def short(nm):
+        return str(nm or "").split("#")[0].strip()
+
+    if kind == "captains":
+        a, b, why = _captain_pick(entries, set(_captain_recent_load()), cidx)
+        if not a:
+            return {"ok": False, "message": why}
+        _captain_recent_save([a["tn"], b["tn"]])
+        return {"ok": True, "kind": "captains", "a": pack(a), "b": pack(b), "why": why,
+                "announce": "👑 팀장 자동선정: %s vs %s (%s)" % (short(a["nm"]), short(b["nm"]), why)}
+    if kind == "split":
+        A, B, why, key = _team_split(entries, cidx, str(p.get("avoid") or ""))
+        if not A:
+            return {"ok": False, "message": why}
+        try: _pos_recommend(A, B, cidx)
+        except Exception: pass
+        names = lambda team: "·".join(short(c["nm"]) + (("(" + c["rec"] + ")") if c.get("rec") else "") for c in team)
+        return {"ok": True, "kind": "split", "a": [pack(c) for c in A], "b": [pack(c) for c in B],
+                "why": why, "avoid": key,
+                "powerA": round(sum(float(c["pw"] or 0) for c in A), 2),
+                "powerB": round(sum(float(c["pw"] or 0) for c in B), 2),
+                "announce": "⚖ 자동 팀배분: [A팀] %s  ↔  [B팀] %s (%s)" % (names(A), names(B), why)}
+    if kind == "pos":
+        with gui_lock:
+            blues = list(gui_data.get("blue") or []); reds = list(gui_data.get("red") or [])
+
+        def mk(team):
+            out = []
+            for pr, st_ in team:
+                nm = str((pr or {}).get("name") or "").strip()
+                if not nm or str((pr or {}).get("puuid") or "").startswith("BOT_"):
+                    continue
+                out.append({"nm": nm, "tn": tnorm(nm), "pw": _captain_power(pr, st_),
+                            "pos": _captain_main_pos(pr, cidx), "tier": tier_of(nm) or "",
+                            "pu": str((pr or {}).get("puuid") or "")})
+            return out
+
+        A, B = mk(blues), mk(reds)
+        if len(A) != 5 or len(B) != 5:
+            return {"ok": False, "message": "지금 로비가 블루 %d명 · 레드 %d명이에요. 5:5 명단이 완성된 뒤 다시 눌러 주세요." % (len(A), len(B))}
+        try: _pos_recommend(A, B, cidx)
+        except Exception: pass
+        names = lambda team: "·".join(short(c["nm"]) + (("(" + c["rec"] + ")") if c.get("rec") else "") for c in team)
+        return {"ok": True, "kind": "pos", "a": [pack(c) for c in A], "b": [pack(c) for c in B],
+                "why": "그 라인 실측 승률 · 선언 주/부포지션 · 맞상대 전적 종합 (참고용 — 팀에서 조율해도 됩니다)",
+                "announce": "🎯 포지션 추천: [블루] %s  ↔  [레드] %s" % (names(A), names(B))}
+    return {"ok": False, "message": "알 수 없는 요청이에요"}
+
+
+def _web_core_action(name, payload=None):
+    """🎮 [22차 id 276·277] 웹 상단 메뉴의 코어 기능 — 팀초대·호출자초대·내전진행·팀뽑선정.
+
+    웹은 이름과 인자만 보내고(WebApi.core_action) 코어가 그대로 실행한다 — tkinter 창은 띄우지 않는다.
+    """
+    p = payload if isinstance(payload, dict) else {}
+    name = str(name or "").strip().lower()
+    try:
+        if name == "invite":
+            # 🎮 팀초대 = 디스코드 /팀초대와 같은 일(내가 들어가 있는 음성방 인원을 로비로 초대)
+            ok, msg = _invite_voice_members()
+            return {"ok": bool(ok), "message": msg}
+        if name == "called_roster":
+            # 📣 호출자초대 1단계 — 웹 ⚔️내전출석 '📣 호출 확정' 명단
+            ok, roster, err = _fetch_called_roster()
+            me = None
+            try:
+                L = _inv_lcu_creds()
+                if L: me = _inv_current_riot_id(*L)
+            except Exception:
+                me = None
+            return {"ok": bool(ok), "roster": roster or [], "me": me or "", "message": err or ""}
+        if name == "called_invite":
+            sel = [str(x).strip() for x in (p.get("selected") or []) if str(x or "").strip()]
+            ok, msg = _invite_called_members(selected=sel)
+            return {"ok": bool(ok), "message": msg}
+        if name == "scrim_lobby":
+            # 🎲 내전진행 1단계 — 로비 인원·관전 슬롯 읽기
+            import lobby_draft as ld
+            info = ld.probe_lobby() or {}
+            rows = info.get("rows") or []
+            return {"ok": bool(info.get("ok")), "rows": rows, "candidates": info.get("candidates") or [],
+                    "total": len(rows), "target": int(getattr(ld, "TARGET_PLAYERS", 10) or 10),
+                    "message": info.get("error") or ""}
+        if name == "scrim_start":
+            import lobby_draft as ld
+            names = [str(x).strip() for x in (p.get("names") or []) if str(x or "").strip()]
+            dummies = [str(x).strip() for x in (p.get("dummies") or []) if str(x or "").strip()]
+            total = int(p.get("total") or len(names))
+            if not ld.selection_ready(total, len(names)):
+                return {"ok": False, "message": ld.selection_hint(total, len(names))}
+            run = ld.start_runner(names=names, stats_factory=_draft_stats, on_done=_draft_record_send,
+                                  dummies=dummies or None)
+            print("[web] 내전진행 시작: %d명%s" % (len(names), (" · 늦는 인원 %d" % len(dummies)) if dummies else ""), flush=True)
+            return {"ok": True, "message": "내전진행을 시작했어요", "status": _web_scrim_status()}
+        if name == "scrim_status":
+            return _web_scrim_status()
+        if name == "scrim_dummy":
+            # 🎲 '늦는 사람' 닉네임 맞추기(tkinter 선택 창의 ➕ 늦는 사람과 같은 규칙)
+            import lobby_draft as ld
+            typed = str(p.get("name") or "").strip()
+            if not typed:
+                return {"ok": False, "message": "닉네임을 넣어 주세요"}
+            try: known = _draft_known_names()
+            except Exception: known = []
+            res = ld.match_dummy(typed, known) or {}
+            nm = str(res.get("name") or "").strip()
+            return {"ok": bool(nm), "name": nm or typed, "typed": typed, "status": str(res.get("status") or ""),
+                    "cands": list(res.get("cands") or []),
+                    "message": "" if nm else "닉네임을 찾지 못했어요 — 그대로 추가할 수 있어요"}
+        if name == "scrim_stop":
+            import lobby_draft as ld
+            run = ld.current_runner()
+            if run is None:
+                return {"ok": False, "message": "진행 중인 내전이 없어요"}
+            run.abort("웹에서 중단")
+            return {"ok": True, "message": "내전진행을 중단했어요", "status": _web_scrim_status()}
+        if name == "scrim_mode":
+            import lobby_draft as ld
+            run = ld.current_runner()
+            m = str(p.get("mode") or "").strip()
+            if run is None:
+                return {"ok": False, "message": "진행 중인 내전이 없어요"}
+            if m and m not in tuple(getattr(ld, "GAME_MODES", ())):
+                return {"ok": False, "message": "알 수 없는 게임 방식이에요"}
+            try: run.set_mode(m)
+            except Exception as e:
+                return {"ok": False, "message": str(e)}
+            return {"ok": True, "message": ("게임 방식: %s" % m) if m else "게임 방식 해제", "status": _web_scrim_status()}
+        if name == "rec_send":
+            # 📋 기록 올리기 — 내전진행으로 뽑은 판이면 그 판, 아니면 '올리기 대기' 명단
+            import lobby_draft as ld
+            run = ld.current_runner()
+            eng = getattr(run, "engine", None) if run is not None else None
+            if eng is not None and getattr(eng, "phase", "") == "done" and not getattr(run, "rec_sent", False):
+                ok, msg = _draft_record_now(run)
+            else:
+                ok, msg = _rec_send_pending()
+            return {"ok": bool(ok), "message": msg, "status": _web_scrim_status()}
+        if name == "teampick":
+            return _web_teampick(p)
+        return {"ok": False, "message": "알 수 없는 기능이에요: %s" % (name or "-")}
+    except Exception as e:
+        print("[web] 코어 기능 실패(%s): %s: %s" % (name, type(e).__name__, e), flush=True)
+        return {"ok": False, "error": "%s: %s" % (type(e).__name__, e), "message": "실행하지 못했어요: %s" % e}
 
 
 def _web_restart():
@@ -17900,7 +18153,7 @@ def run_web_ui_mode():
         return False
     _api = ui_mode.WebApi(state_fn=_web_snapshot, settings_fn=_web_apply_settings,
                           mode_fn=_web_save_mode, voice_fn=_web_save_voice,
-                          restart_fn=_web_restart, action_fn=_web_action,
+                          restart_fn=_web_restart, action_fn=_web_action, core_fn=_web_core_action,
                           log_fn=lambda m: print("[web] " + str(m), flush=True))
     _WEB_API[0] = _api                    # 🖥 창 크기 프리셋(설정 서랍)이 이 창을 바로 바꿀 수 있게
     _sw, _sh = _web_screen_size()

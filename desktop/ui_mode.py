@@ -48,7 +48,13 @@ SETTING_KEYS = (
     "minimap_volume", "obj_brief_volume",
     # 🖥 [21차 id 274-2] 창 크기 프리셋(win_preset) · 🔑 [21차 id 274-1] 스해분PRO 구독 토큰(coach_token)
     "win_preset", "coach_token", "coach_token_clear",
+    # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘)
+    "web_start_tab",
 )
+
+# 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값).
+#   config.json 에는 web_start_tab 으로 저장되고, 앱을 다시 켤 때 popup.js 가 이 값으로 첫 탭을 정한다.
+START_TABS = ("auto", "lobby", "synergy", "ghost", "memo", "none")
 
 # 🖥 [21차 id 274-2] 웹 화면에서 고르는 창 크기 — squad_analyzer.WIN_PRESETS(컴팩트·표준·와이드)와
 #   같은 값이고, 'auto' 는 웹 화면 기본 크기(1560×980), 'max' 는 최대화다.
@@ -73,6 +79,7 @@ RESET_SETTINGS = {
     "minimap_interval": 30,
     "minimap_volume": 100,
     "obj_brief_volume": 100,
+    "web_start_tab": "auto",      # 🧭 [22차 id 275] 시작 탭도 '기본값으로 돌아가기'에 포함된다
 }
 VOICE_PACKS = ("default", "ari", "hee", "winter")
 # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 간격 — 5~60초, 5초 단위, 기본 30초
@@ -265,6 +272,13 @@ def clean_settings(patch):
                 out[k] = s
             else:
                 dropped.append(str(k))
+        elif k == "web_start_tab":
+            # 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 정해 둔 값만 받는다(모르는 값은 버린다)
+            s = str(v or "").strip().lower()
+            if s in START_TABS:
+                out[k] = s
+            else:
+                dropped.append(str(k))
         elif k == "minimap_brief":
             b = _bool(v)
             if b is None:
@@ -308,12 +322,15 @@ class WebApi:
     """
 
     def __init__(self, state_fn=None, settings_fn=None, mode_fn=None, voice_fn=None,
-                 clipboard_fn=None, open_fn=None, restart_fn=None, log_fn=None, action_fn=None):
+                 clipboard_fn=None, open_fn=None, restart_fn=None, log_fn=None, action_fn=None,
+                 core_fn=None):
         self._state_fn = state_fn
         self._settings_fn = settings_fn
         self._mode_fn = mode_fn
         self._voice_fn = voice_fn
         self._action_fn = action_fn
+        # 🎮 [22차 id 276·277] 팀초대·호출자초대·내전진행·팀뽑선정 — 이름+인자로 코어 기능을 부른다
+        self._core_fn = core_fn
         self._clipboard_fn = clipboard_fn or (_clipboard_windows if sys.platform.startswith("win") else None)
         self._open_fn = open_fn or webbrowser.open
         self._restart_fn = restart_fn
@@ -476,6 +493,27 @@ class WebApi:
             return {"ok": False, "error": "no-action"}
         try:
             return self._action_fn(str(name or "")[:40]) or {"ok": False}
+        except Exception as e:
+            return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+
+    def core_action(self, name=None, payload=None):
+        """🎮 [22차 id 276·277] 코어 기능 실행 — 웹은 이름과 인자만 보내고 코어가 답한다.
+
+        팀초대(invite) · 호출자초대(called_roster/called_invite) ·
+        내전진행(scrim_lobby/scrim_status/scrim_start/scrim_stop/scrim_mode/rec_send) ·
+        팀뽑선정(teampick) 이 모두 이 한 통로를 쓴다(허용 목록은 코어 `_web_core_action`).
+        """
+        self._hit("core_action")
+        if not self._core_fn:
+            return {"ok": False, "error": "no-core"}
+        if isinstance(payload, dict):
+            p = payload
+        elif isinstance(payload, list):
+            p = {"items": payload}
+        else:
+            p = {}
+        try:
+            return self._core_fn(str(name or "")[:40], p) or {"ok": False}
         except Exception as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 

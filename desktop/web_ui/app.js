@@ -54,7 +54,7 @@
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
     animation: true, sideArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
-    minimapVolume: 100, objBriefVolume: 100,
+    minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
   };
 
   const S = {
@@ -100,14 +100,17 @@
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
                           'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
-                          'winPreset', 'uiMode'];
+                          'winPreset', 'startTab', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
     briefPreset: 'brief_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
     minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
     winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
+    startTab: 'web_start_tab',               // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭
     uiMode: 'ui_mode' };
+  // 🧭 [22차 id 275] 시작 탭 값 — 서버(ui_mode.START_TABS)와 같다. 'auto' = 마지막에 보던 탭.
+  const START_TABS = ['auto', 'lobby', 'synergy', 'ghost', 'memo', 'none'];
   const KEY_FIELD = Object.keys(FIELD_KEY).reduce((m, k) => { m[FIELD_KEY[k]] = k; return m; }, {});
 
   function settingsOf() {
@@ -133,6 +136,7 @@
       minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
       objBriefVolume: st.objBriefVolume == null ? 100 : Number(st.objBriefVolume),
       winPreset: st.winPreset || 'auto',       // 🖥 [21차 id 274-2] 창 크기 프리셋
+      startTab: START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto',   // 🧭 [22차 id 275]
       uiMode: st.uiMode || 'web',
     };
   }
@@ -748,6 +752,17 @@
     // 🖥 [21차 id 274-2] 창 크기 프리셋 (auto/compact/standard/wide/max)
     mark(['auto', 'compact', 'standard', 'wide', 'max'].includes(st.winPreset) ? st.winPreset : 'auto',
          '#winSeg button', 'data-win');
+    // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
+    const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
+    $$('#startTabSeg button').forEach((b) => b.classList.toggle('on', startTab !== 'auto' && b.dataset.start === startTab));
+    const stHint = $('#startTabHint');
+    if (stHint) {
+      stHint.textContent = startTab === 'auto'
+        ? '지금은 마지막에 보던 탭으로 열립니다 — 위에서 고르면 다음에 켤 때 그 탭으로 열려요.'
+        : (startTab === 'none'
+          ? '오른쪽 패널을 닫아 둔 채로 시작합니다(빈 화면 — 눌러서 열 수 있어요).'
+          : '다음에 분석기를 켜면 이 탭이 먼저 열립니다.');
+    }
     // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 상태 — 토큰 값 자체는 화면으로 내려오지 않는다(등록 여부·끝 4자리만)
     const pro = (st && st.pro) || (settingsOf() || {}).pro || {};   // 초안(draft)에는 토큰이 없다 — 저장된 상태에서 읽는다
     setText($('#proState'), pro.has ? ('등록됨 · ' + (pro.hint || '')) : '미입력');
@@ -1027,7 +1042,8 @@
       setDraft({ theme: 'default', web_accent: '', web_opacity: 78, web_glow: 70, web_font_scale: 100,
                  web_animation: true, web_side_art: false, web_pos_view: true,
                  voice_pack: 'default', voice_volume: 100, brief_preset: 'normal',
-                 minimap_brief: false, minimap_interval: 30, minimap_volume: 100, obj_brief_volume: 100 });
+                 minimap_brief: false, minimap_interval: 30, minimap_volume: 100, obj_brief_volume: 100,
+                 web_start_tab: 'auto' });   // 🧭 [22차 id 275] 시작 탭도 기본(마지막 탭)으로
       toast('기본값을 미리 보여 드려요 — 「설정 저장」을 누르면 저장돼요', 3200);
       return;
     }
@@ -1131,11 +1147,22 @@
     }
     if (name === 'squad') { openExternal(SITE); return; }
     if (name === 'draft') { openExternal(DRAFT_TOOL); return; }
-    if (!api) { toast('미리보기 모드에서는 열 수 없어요'); return; }
+    if (!api) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    // 🎮 [22차 id 276·277] 팀초대·호출자초대·내전진행·팀뽑선정 — 코어 기능을 웹 패널로
+    if (name === 'invite') { doInvite(); return; }
+    if (name === 'called') { openCalled(); return; }
+    if (name === 'scrim') { openScrim(); return; }
+    if (name === 'teampick') { openTeampick(); return; }
     try {
       const res = await api.action(name);
       if (res && res.open) { openExternal(res.open); return; }
       if (res && res.donate) { showDonate(res.donate); return; }
+      if (res && res.panel) {                          // 코어가 '이 패널을 열어라' 라고 답한 경우
+        if (res.panel === 'invite') { doInvite(); return; }
+        if (res.panel === 'called') { openCalled(); return; }
+        if (res.panel === 'scrim') { openScrim(); return; }
+        if (res.panel === 'teampick') { openTeampick(); return; }
+      }
       if (res && res.note) { toast(res.note, 3400); return; }
       if (res && res.ok === false && res.error) toast(res.error);
     } catch (e) { toast('실행하지 못했어요: ' + e); }
@@ -1195,6 +1222,436 @@
     });
     // 카드가 화면보다 길면 스크롤 위치를 맨 위로(가운데 정렬 상태에서 위가 잘려 보이지 않게)
     try { card.scrollTop = 0; } catch (e) { /* noop */ }
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  //  🎮 [22차 id 276·277] 상단 메뉴 — 팀초대 · 호출자초대 · 내전진행 · 팀뽑선정
+  //   · 실행은 전부 코어가 한다(pywebview api.core_action → squad_analyzer._web_core_action).
+  //     웹 UI 는 명단을 보여 주고 고르게 하고, 결과를 그린다.
+  //   · 창은 후원 모달처럼 화면 위에 뜨고 스크롤된다(.act-scrim — styles.css).
+  // ══════════════════════════════════════════════════════════════════
+  const ACT = { el: null, poll: 0, inviteBusy: false };
+
+  async function core(name, payload) {
+    const api = S.bridge;
+    if (!api || !api.core_action) return { ok: false, message: '미리보기 모드에서는 실행할 수 없어요' };
+    try {
+      return (await api.core_action(name, payload || {})) || { ok: false, message: '응답이 없어요' };
+    } catch (e) {
+      return { ok: false, message: '실행하지 못했어요: ' + e };
+    }
+  }
+
+  function actClose() {
+    clearInterval(ACT.poll);
+    ACT.poll = 0;
+    if (ACT.el) { try { ACT.el.remove(); } catch (e) {} ACT.el = null; }
+  }
+
+  // 공통 창 틀 — header/body/footer 를 돌려주고, data-act 버튼은 onAction 으로 보낸다.
+  function actPanel(opts) {
+    actClose();
+    const box = document.createElement('div');
+    box.className = 'act-scrim';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', opts.title || '기능');
+    box.innerHTML = `
+      <div class="act-card${opts.wide ? ' is-wide' : ''}" role="document">
+        <header class="act-head">
+          <h2>${esc(opts.title || '')}</h2>
+          ${opts.badge ? `<span class="act-badge">${esc(opts.badge)}</span>` : ''}
+          <button class="act-x" type="button" data-act="close" title="닫기" aria-label="닫기">✕</button>
+        </header>
+        ${opts.sub ? `<p class="act-sub">${esc(opts.sub)}</p>` : ''}
+        <div class="act-body"></div>
+        <footer class="act-foot"></footer>
+      </div>`;
+    box.addEventListener('click', (e) => {
+      if (e.target === box) { actClose(); return; }
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      if (b.dataset.act === 'close') { actClose(); return; }
+      if (opts.onAction) opts.onAction(b.dataset.act, b, e);
+    });
+    document.body.appendChild(box);
+    ACT.el = box;
+    return { box, card: box.querySelector('.act-card'),
+             body: box.querySelector('.act-body'), foot: box.querySelector('.act-foot') };
+  }
+
+  // 짧은 결과는 토스트로, 긴 안내(여러 줄)는 작은 창으로 보여 준다.
+  function actResult(title, ok, msg) {
+    const text = String(msg || (ok ? '보냈어요' : '실패했어요'));
+    if (ok && text.length <= 46 && text.indexOf('\n') < 0) { toast(text); return; }
+    const p = actPanel({ title: title, badge: ok ? '완료' : '확인 필요' });
+    p.body.innerHTML = `<div class="act-msg ${ok ? 'is-ok' : 'is-warn'}">${esc(text).replace(/\n/g, '<br>')}</div>`;
+    p.foot.innerHTML = '<button class="ghost" type="button" data-act="close">닫기</button>';
+  }
+
+  const normNm = (s) => String(s || '').replace(/\s/g, '').trim().toLowerCase();
+
+  // ── 🎮 팀초대 ─────────────────────────────────────────────
+  async function doInvite() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    if (ACT.inviteBusy) { toast('🎮 팀초대를 보내는 중이에요 — 잠시만요'); return; }
+    ACT.inviteBusy = true;
+    toast('🎮 음성방 인원에게 로비 초대를 보내는 중이에요…', 5000);
+    const r = await core('invite');
+    ACT.inviteBusy = false;
+    actResult('🎮 팀초대', !!r.ok, r.message || r.error || '');
+  }
+
+  // ── 📣 호출자초대 ────────────────────────────────────────
+  async function openCalled() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    const p = actPanel({ title: '📣 호출자초대', wide: true,
+      sub: '웹 ⚔️내전출석의 📣 호출 확정 명단이에요. 체크한 사람에게 롤 로비 초대를 보냅니다.' });
+    const state = { roster: [], me: '', picked: {} };
+    const selCount = () => Object.keys(state.picked).filter((k) => state.picked[k]).length;
+
+    const drawFoot = () => {
+      const n = selCount();
+      p.foot.innerHTML = `<button class="ghost" type="button" data-act="all">전체 선택</button>
+        <button class="ghost" type="button" data-act="none">전체 해제</button>
+        <button class="ghost" type="button" data-act="reload">다시 불러오기</button>
+        <button class="ghost act-right" type="button" data-act="close">닫기</button>
+        <button class="save-btn" type="button" data-act="go"${n ? '' : ' disabled'}>${n ? '선택한 ' + n + '명 초대' : '초대'}</button>`;
+    };
+
+    const draw = () => {
+      if (!state.roster.length) {
+        p.body.innerHTML = '<div class="act-empty">지금 📣 호출 확정 명단이 비어 있어요.<br>진행자가 웹 ⚔️내전출석에서 대기자를 호출하면 여기에 떠요.</div>';
+        drawFoot();
+        return;
+      }
+      p.body.innerHTML = `<div class="act-list">${state.roster.map((r, i) => {
+        const mine = !!state.me && normNm(r.riot) === normNm(state.me);
+        return `<label class="act-row${mine ? ' is-me' : ''}">
+          <input type="checkbox" data-i="${i}"${state.picked[i] && !mine ? ' checked' : ''}${mine ? ' disabled' : ''}>
+          <span class="act-nm">${esc(r.name || r.riot || '')}</span>
+          <span class="act-riot">${esc(r.riot || '')}${mine ? ' · 나(초대 안 함)' : ''}</span>
+          ${r.note ? `<span class="act-tag">${esc(r.note)}</span>` : ''}
+        </label>`;
+      }).join('')}</div>`;
+      p.body.querySelectorAll('input[data-i]').forEach((cb) => cb.addEventListener('change', () => {
+        state.picked[cb.dataset.i] = !!cb.checked;
+        drawFoot();
+      }));
+      drawFoot();
+    };
+
+    const load = async () => {
+      p.body.innerHTML = '<div class="act-empty">명단 불러오는 중…</div>';
+      const r = await core('called_roster');
+      state.roster = r.roster || [];
+      state.me = r.me || '';
+      state.picked = {};
+      state.roster.forEach((row, i) => { state.picked[i] = !!row.riot && normNm(row.riot) !== normNm(state.me); });
+      if (!r.ok && !state.roster.length) {
+        p.body.innerHTML = `<div class="act-empty">${esc(r.message || '명단을 불러오지 못했어요')}</div>`;
+        drawFoot();
+        return;
+      }
+      draw();
+    };
+
+    ACT.el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'close' || act === 'all' || act === 'none' || act === 'reload' || act === 'go') {
+        if (act === 'close') { actClose(); return; }
+        if (act === 'all') { Object.keys(state.picked).forEach((k) => { state.picked[k] = true; }); draw(); return; }
+        if (act === 'none') { Object.keys(state.picked).forEach((k) => { state.picked[k] = false; }); draw(); return; }
+        if (act === 'reload') { load(); return; }
+        if (act === 'go') {
+          const sel = Object.keys(state.picked).filter((k) => state.picked[k]).map((k) => state.roster[k].riot);
+          if (!sel.length) { toast('초대할 사람을 한 명 이상 골라 주세요'); return; }
+          b.disabled = true; b.textContent = '⏳ 보내는 중';
+          const r = await core('called_invite', { selected: sel });
+          actResult('📣 호출자초대', !!r.ok, r.message || r.error || '');
+        }
+      }
+    });
+    load();
+  }
+
+  // ── 🎲 내전진행 ──────────────────────────────────────────
+  const SCRIM_PHASE = { starting: '⏳ 로비 확인 중', running: '▶ 진행 중', rps: '✊ 가위바위보',
+    side: '➡️ 선/후 선택', color: '🚩 진영 선택', draft: '📋 지명 진행',
+    done: '🏁 종료', aborted: '⛔ 중단', error: '⚠️ 오류', idle: '대기' };
+
+  async function openScrim() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    const p = actPanel({ title: '🎲 내전진행', wide: true,
+      sub: '가위바위보 팀장 선정 → 선/후 → 진영 → 1-2-2-2-1 지명까지 로비 채팅으로 자동 진행합니다.' });
+    // 진행 상태 창의 버튼 — 폴링으로 내용이 바뀌어도 한 곳에서 받는다
+    p.box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b || !b.dataset.act) return;
+      const act = b.dataset.act;
+      if (act === 'mode') {
+        const m = b.dataset.mode || '';
+        const r = await core('scrim_mode', { mode: b.classList.contains('is-on') ? '' : m });
+        if (r.status) { renderScrimStatus(r.status); }
+        toast(r.message || (r.ok ? '게임 방식을 바꿨어요' : '바꾸지 못했어요'));
+        return;
+      }
+      if (act === 'stop' || act === 'rec' || act === 'pick' || act === 'again') {
+        scrimAction(act);
+      }
+    });
+    const st = await core('scrim_status');
+    if (st && st.ok && (st.running || st.done || st.recPending)) { renderScrimStatus(st); return; }
+    loadScrimPick(p);
+  }
+
+  function renderScrimStatus(st) {
+    const p = ACT.el ? { box: ACT.el, body: ACT.el.querySelector('.act-body'), foot: ACT.el.querySelector('.act-foot') } : null;
+    if (!p || !p.body) return;
+    const sig = JSON.stringify([st.phase, st.headline, st.teams, st.remaining, st.dummies, st.mode,
+                                st.error, st.done, st.recSent, st.alive, st.recPending]);
+    if (p.box._scrimSig !== sig) {
+      p.box._scrimSig = sig;
+      const teams = st.teams || {};
+      const blue = teams['블루'] || [];
+      const red = teams['레드'] || [];
+      const modes = (st.modes || []).map((m) => `<button type="button" class="gp-chip${st.mode === m ? ' is-on' : ''}" data-act="mode" data-mode="${esc(m)}">${esc(m)}</button>`).join('');
+      const canRec = !!st.done && !st.recSent;
+      const canStop = !!st.alive;
+      p.body.innerHTML = `
+        <div class="scrim-head">
+          <b class="scrim-phase">${esc(SCRIM_PHASE[st.phase] || st.phase || '')}</b>
+          <span class="scrim-line">${esc(st.headline || '')}</span>
+        </div>
+        ${st.error ? `<div class="act-msg is-warn">${esc(st.error)}</div>` : ''}
+        <div class="scrim-teams">
+          <div class="scrim-team is-blue"><h4>🔵 블루</h4><p>${blue.length ? blue.map(esc).join(' · ') : '—'}</p></div>
+          <div class="scrim-team is-red"><h4>🔴 레드</h4><p>${red.length ? red.map(esc).join(' · ') : '—'}</p></div>
+        </div>
+        ${(st.remaining || []).length ? `<p class="scrim-meta">남은 인원: ${(st.remaining || []).map(esc).join(', ')}</p>` : ''}
+        ${(st.dummies || []).length ? `<p class="scrim-meta">⏳ 아직 안 들어옴: ${(st.dummies || []).map(esc).join(', ')} — 들어오면 자동으로 맞춰요</p>` : ''}
+        <div class="scrim-modes"><span>게임 방식</span>${modes || '<em>형탐·동탐·조율</em>'}</div>
+        <pre class="scrim-log" id="scrimLog"></pre>`;
+      p.foot.innerHTML = `<button class="save-btn" type="button" data-act="rec"${canRec ? '' : ' disabled'}>${st.recSent ? '✅ 기록 올림' : '📋 기록 올리기'}</button>
+        <button class="ghost" type="button" data-act="stop"${canStop ? '' : ' disabled'}>⛔ 중단</button>
+        <button class="ghost" type="button" data-act="pick">👥 참가자 고르기</button>
+        <button class="ghost" type="button" data-act="again">🔁 다시 시작</button>
+        <button class="ghost act-right" type="button" data-act="close">닫기</button>`;
+    }
+    const log = document.getElementById('scrimLog');
+    if (log) {
+      const lines = st.lines || [];
+      if (log._n !== lines.length) { log._n = lines.length; log.textContent = lines.join('\n'); log.scrollTop = log.scrollHeight; }
+    }
+    if (!ACT.poll) {
+      ACT.poll = setInterval(async () => {
+        if (!ACT.el || ACT.el._scrimPick) { clearInterval(ACT.poll); ACT.poll = 0; return; }
+        const s = await core('scrim_status');
+        if (!s || !s.ok) return;
+        if (!s.running && !s.done && !s.recPending) return;   // 판이 끝나 기록도 없으면 그대로 둔다
+        renderScrimStatus(s);
+      }, 1200);
+    }
+  }
+
+  async function loadScrimPick(p) {
+    clearInterval(ACT.poll); ACT.poll = 0;
+    p.body.innerHTML = '<div class="act-empty">로비 인원을 읽는 중…</div>';
+    const r = await core('scrim_lobby');
+    if (!r.ok) {
+      p.body.innerHTML = `<div class="act-empty">${esc(r.message || '로비를 읽지 못했어요')}</div>`;
+      p.foot.innerHTML = '<button class="ghost" type="button" data-act="reload">다시 읽기</button><button class="ghost act-right" type="button" data-act="close">닫기</button>';
+      return;
+    }
+    const rows = r.rows || [];
+    const target = Number(r.target || 10);
+    const state = { rows: rows, picked: {}, dummies: [], busy: false };
+    rows.forEach((row, i) => { state.picked[i] = !row.spectator; });
+    const total = () => state.rows.length + state.dummies.length;
+    const chosen = () => state.rows.filter((row, i) => state.picked[i]).map((row) => row.name).concat(state.dummies);
+    const ready = () => {
+      const t = total(), s = chosen().length;
+      return t >= target ? s === target : (s === t && t > 0);
+    };
+    const hint = () => {
+      const t = total(), s = chosen().length;
+      if (t <= 0) return '로비에 아무도 없어요';
+      if (t >= target) {
+        if (s === target) return `참가 ${s}명 — 시작할 수 있어요`;
+        return s > target ? `참가 ${s}명 — ${s - target}명을 관전자로 체크해 주세요` : `참가 ${s}명 — ${target - s}명을 더 참가로 체크해 주세요`;
+      }
+      return s === t ? `참가 ${s}명 — 10명이 안 돼요. 늦는 사람을 아래에 넣어 자리를 미리 채울 수 있어요`
+                     : `참가 ${s}/${t}명 — 10명이 안 되니 이 인원으로 시작합니다`;
+    };
+    const draw = () => {
+      p.box._scrimPick = true;
+      p.body.innerHTML = `
+        <p class="act-sub">방에 ${rows.length}명 있어요. 체크된 사람이 이번 내전 참가자입니다.</p>
+        <div class="act-list">${state.rows.map((row, i) => `
+          <label class="act-row"><input type="checkbox" data-i="${i}"${state.picked[i] ? ' checked' : ''}>
+            <span class="act-nm">${esc(row.name || '')}</span>
+            ${row.spectator ? '<span class="act-tag">관전 슬롯</span>' : ''}
+          </label>`).join('')}</div>
+        <div class="act-add">
+          <span>➕ 늦는 사람</span>
+          <input type="text" id="scrimDummy" placeholder="닉네임" autocomplete="off" spellcheck="false">
+          <button class="ghost sm" type="button" data-act="dummy">추가</button>
+        </div>
+        ${state.dummies.length ? `<div class="act-list">${state.dummies.map((n, i) => `
+          <div class="act-row is-dummy"><span class="act-nm">⏳ ${esc(n)}</span>
+            <button class="ghost sm" type="button" data-act="undummy" data-i="${i}">✕</button></div>`).join('')}</div>` : ''}
+        <p class="act-hint">${esc(hint())}</p>`;
+      const inp = p.body.querySelector('#scrimDummy');
+      if (inp) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addDummy(inp.value); } });
+      p.body.querySelectorAll('input[data-i]').forEach((cb) => cb.addEventListener('change', () => {
+        state.picked[cb.dataset.i] = !!cb.checked;
+        const h = p.body.querySelector('.act-hint');
+        if (h) h.textContent = hint();
+        const go = p.foot.querySelector('[data-act="go"]');
+        if (go) go.disabled = state.busy || !ready();
+      }));
+      p.foot.innerHTML = `<span class="act-count">${chosen().length}/${total()}명</span>
+        <button class="ghost act-right" type="button" data-act="close">닫기</button>
+        <button class="save-btn" type="button" data-act="go"${ready() ? '' : ' disabled'}>시작</button>`;
+    };
+    const addDummy = async (typed) => {
+      const v = String(typed || '').trim();
+      if (!v) return;
+      const m = await core('scrim_dummy', { name: v });
+      const name = (m && m.name) || v;
+      if (state.dummies.some((d) => normNm(d) === normNm(name))) { toast('이미 추가했어요'); return; }
+      if (state.rows.some((row) => normNm(row.name) === normNm(name))) { toast(name + ' 님은 이미 방에 있어요'); return; }
+      state.dummies.push(name);
+      if (m && !m.ok) toast('클랜 기록이 없어 추천 없이 후보로만 나와요: ' + name, 3200);
+      draw();
+    };
+    p.box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'close') { actClose(); return; }
+      if (act === 'reload') { loadScrimPick(p); return; }
+      if (act === 'dummy') { const inp = p.body.querySelector('#scrimDummy'); addDummy(inp ? inp.value : ''); return; }
+      if (act === 'undummy') { state.dummies.splice(Number(b.dataset.i), 1); draw(); return; }
+      if (act === 'go') {
+        if (!ready() || state.busy) return;
+        state.busy = true; b.disabled = true; b.textContent = '⏳ 시작 중';
+        const r = await core('scrim_start', { names: chosen(), dummies: state.dummies.slice(), total: total() });
+        if (!r.ok) { state.busy = false; b.disabled = false; b.textContent = '시작'; toast(r.message || '시작하지 못했어요'); return; }
+        delete p.box._scrimPick;
+        p.box._scrimSig = null;
+        if (r.status) renderScrimStatus(r.status);
+        else { const s = await core('scrim_status'); if (s && s.ok) renderScrimStatus(s); }
+        toast(r.message || '내전진행을 시작했어요');
+        return;
+      }
+    });
+    // 진행 상태가 돌고 있으면 상태 화면으로
+    draw();
+  }
+
+  async function scrimAction(act) {
+    if (act === 'stop') {
+      const r = await core('scrim_stop');
+      if (r.status) renderScrimStatus(r.status);
+      toast(r.message || (r.ok ? '중단했어요' : '중단하지 못했어요'));
+      return;
+    }
+    if (act === 'rec') {
+      const r = await core('rec_send');
+      actResult('📋 기록 올리기', !!r.ok, r.message || r.error || '');
+      return;
+    }
+    if (act === 'pick' || act === 'again') {
+      const p = ACT.el ? { box: ACT.el, body: ACT.el.querySelector('.act-body'), foot: ACT.el.querySelector('.act-foot') } : null;
+      if (!p) return;
+      if (act === 'again') {
+        await core('scrim_stop');
+        delete p.box._scrimPick;
+        p.box._scrimSig = null;
+        const s = await core('scrim_status');
+        if (s && s.ok && (s.running)) { renderScrimStatus(s); toast('중단하는 중… 잠시 후 다시 눌러 주세요'); return; }
+      } else {
+        await core('scrim_stop');
+      }
+      delete p.box._scrimPick;
+      p.box._scrimSig = null;
+      loadScrimPick(p);
+    }
+  }
+
+  // ── 👑 팀뽑선정 ──────────────────────────────────────────
+  async function openTeampick() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    const p = actPanel({ title: '👑 팀뽑선정', wide: true,
+      sub: '방 인원으로 팀장·팀을 뽑습니다. 결과는 로비 채팅에 알릴 수 있어요.' });
+    let lastAnnounce = '';
+    let lastKind = '';
+    let lastAvoid = '';
+    const menu = () => {
+      p.body.innerHTML = `
+        <div class="act-menu">
+          <button type="button" data-act="kind" data-kind="captains"><b>👑 팀장 2인 뽑기</b><span>전투력차 1 이내에서 가장 비슷한 두 명을 팀장으로 (직전 판 팀장 회피)</span></button>
+          <button type="button" data-act="kind" data-kind="split"><b>⚖ 5:5 명단 짜기</b><span>방 전원을 전투력·주포지션 균형으로 두 팀으로 나눔</span></button>
+          <button type="button" data-act="kind" data-kind="pos"><b>🎯 포지션 추천</b><span>수동으로 짠 팀도 OK — 지금 블루/레드 명단 그대로 라인 추천</span></button>
+        </div>`;
+      p.foot.innerHTML = '<button class="ghost" type="button" data-act="close">닫기</button>';
+    };
+    const teamCol = (title, list, cls, power) => `
+      <div class="tp-team ${cls}">
+        <h4>${title}${power != null ? ` <em>전투력 ${power}</em>` : ''}</h4>
+        <ul>${(list || []).map((c) => `<li><b>${esc((c.name || '').split('#')[0])}</b>
+          ${c.tier ? `<i>${esc(c.tier)}</i>` : ''}${c.pos ? `<i>${esc(c.pos)}</i>` : ''}
+          ${c.rec ? `<u>↳ ${esc(c.rec)}</u>` : ''}<s>⚔${esc(c.pw)}</s></li>`).join('') || '<li>—</li>'}</ul>
+      </div>`;
+    const show = async (kind) => {
+      p.body.innerHTML = '<div class="act-empty">뽑는 중…</div>';
+      p.foot.innerHTML = '';
+      const r = await core('teampick', { kind: kind, avoid: kind === 'split' ? lastAvoid : '' });
+      lastKind = kind;
+      if (!r.ok) {
+        p.body.innerHTML = `<div class="act-empty">${esc(r.message || '뽑지 못했어요')}</div>`;
+        p.foot.innerHTML = '<button class="ghost" type="button" data-act="back">다시 고르기</button>';
+        return;
+      }
+      lastAnnounce = r.announce || '';
+      if (kind === 'captains') {
+        p.body.innerHTML = `<div class="tp-caps">
+          <div class="tp-cap"><i>팀장 A</i><b>${esc((r.a.name || '').split('#')[0])}</b>
+            <span>${esc(r.a.tier || '')}${r.a.tier ? ' · ' : ''}${esc(r.a.pos || '')} · ⚔${esc(r.a.pw)}</span></div>
+          <div class="tp-vs">VS</div>
+          <div class="tp-cap"><i>팀장 B</i><b>${esc((r.b.name || '').split('#')[0])}</b>
+            <span>${esc(r.b.tier || '')}${r.b.tier ? ' · ' : ''}${esc(r.b.pos || '')} · ⚔${esc(r.b.pw)}</span></div>
+        </div><p class="act-hint">${esc(r.why || '')}</p>`;
+      } else {
+        lastAvoid = r.avoid || '';
+        p.body.innerHTML = `<div class="tp-teams">${teamCol('🟦 A팀', r.a, 'is-a', r.powerA)}${teamCol('🟥 B팀', r.b, 'is-b', r.powerB)}</div>
+          <p class="act-hint">${esc(r.why || '')}</p>`;
+      }
+      p.foot.innerHTML = `<button class="ghost" type="button" data-act="back">다른 뽑기</button>
+        <button class="ghost" type="button" data-act="again">🔁 다시 뽑기</button>
+        <button class="ghost act-right" type="button" data-act="close">닫기</button>
+        <button class="save-btn" type="button" data-act="announce">📢 로비에 알리기</button>`;
+    };
+    p.box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'close') { actClose(); return; }
+      if (act === 'kind') { show(b.dataset.kind); return; }
+      if (act === 'back') { menu(); return; }
+      if (act === 'again') { show(lastKind || 'split'); return; }
+      if (act === 'announce') {
+        if (!lastAnnounce) { toast('알릴 내용이 없어요'); return; }
+        b.disabled = true;
+        const r = await core('teampick', { kind: 'announce', text: lastAnnounce });
+        b.disabled = false;
+        toast(r.message || (r.ok ? '로비에 알렸어요' : '알리지 못했어요'));
+      }
+    });
+    menu();
   }
 
   async function slotAction(name, kind, side) {
@@ -1271,6 +1728,12 @@
 
     $('#settingsBtn').addEventListener('click', openDrawer);
     // 🖥 [아리 요청 3] ×·백드롭·Esc 모두 같은 길로 — 저장 안 한 변경이 있으면 먼저 경고한다
+    // 🎮 [22차 id 276·277] 코어 기능 패널 — ESC 는 다른 창보다 먼저 닫는다
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (ACT.el) { e.stopPropagation(); actClose(); }
+    }, true);
+
     $('#drawerClose').addEventListener('click', requestClose);
     $('#drawerScrim').addEventListener('click', requestClose);
     document.addEventListener('keydown', (e) => {
@@ -1330,6 +1793,16 @@
       if (S.draft) S.draft.winPreset = key;
       updateDirtyUi();
       previewWinPreset(key);
+    });
+    // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 서랍 안 값이라 「설정 저장」으로만 확정된다
+    const startSeg = $('#startTabSeg');
+    if (startSeg) startSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-start]');
+      if (!b) return;
+      const v = b.dataset.start;
+      mark(v, '#startTabSeg button', 'data-start');
+      if (S.drawerOpen) { setDraft({ web_start_tab: v }); return; }
+      savePatch({ web_start_tab: v });
     });
     // 🔑 [21차 id 274-1] 스해분PRO 토큰 — 저장·지우기는 그 자리에서 바로(config.json)
     $('#proTokenSave').addEventListener('click', () => saveProToken());

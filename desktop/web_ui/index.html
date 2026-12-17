@@ -380,6 +380,20 @@
       </div>
       </div>
 
+      <!-- 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — config.json `web_start_tab`.
+           고르면 앱을 켜거나 이 창을 새로 열 때 오른쪽 패널이 그 탭으로 열린다(「없음」은 닫힌 빈 화면). -->
+      <section class="set-block">
+        <h3>시작 시 오른쪽 화면 탭</h3>
+        <div class="segmented small wrap" id="startTabSeg">
+          <button data-start="lobby">대기실 인원 리스트</button>
+          <button data-start="synergy">시너지 정보</button>
+          <button data-start="ghost">고스트밴픽왕</button>
+          <button data-start="memo">메모</button>
+          <button data-start="none">없음(닫힘)</button>
+        </div>
+        <p class="hint" id="startTabHint">분석기를 켤 때 오른쪽 패널에서 처음 열 탭이에요. '없음(닫힘)'은 빈 화면으로 시작해요.</p>
+      </section>
+
       <!-- 🖥 [21차 id 274-2] 창 크기 — config.json `win_preset` 과 같은 값(auto/compact/standard/wide/max).
            저장하면 지금 창에 바로 적용된다(다음 실행에도 유지). -->
       <section class="set-block">

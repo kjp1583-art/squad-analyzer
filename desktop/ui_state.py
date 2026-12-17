@@ -410,6 +410,12 @@ def _minimap_interval_json(v):
     return max(5, min(60, n))
 
 
+def _start_tab_json(v):
+    """🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 정해 둔 값만 통과, 그 밖은 'auto'(마지막 탭 기억)."""
+    s = str(v or "").strip().lower()
+    return s if s in ("auto", "lobby", "synergy", "ghost", "memo", "none") else "auto"
+
+
 def settings_json(cfg, mode="web"):
     cfg = cfg or {}
     try:
@@ -443,6 +449,9 @@ def settings_json(cfg, mode="web"):
         "frameless": bool(cfg.get("web_frameless", False)),
         # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키(win_preset)
         "winPreset": _s(cfg.get("win_preset") or "auto", 12) or "auto",
+        # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘).
+        #   'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값)이다.
+        "startTab": _start_tab_json(cfg.get("web_start_tab")),
         # 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 — 값은 내려보내지 않고 '등록 여부·끝 4자리'만(화면 노출 최소화)
         "pro": _pro_info(cfg.get("coach_token")),
     }
