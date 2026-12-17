@@ -116,7 +116,7 @@
       </div>
 
       <div class="side-stack">
-        <!-- 🎨 [아리 요청 129] 오른쪽 패널 탭 2개 — 대기실 인원 리스트 / 시너지 정보 -->
+        <!-- 🎨 [아리 요청 129] 오른쪽 패널 탭 3개 — 대기실 인원 리스트 / 시너지 정보 / 고스트밴픽왕 -->
         <div class="side-tabs three" id="sideTabs" role="tablist" aria-label="오른쪽 패널 보기">
           <button class="side-tab" type="button" data-view="lobby" role="tab" aria-selected="false"
                   title="대기실 인원 리스트 · 하단 그래프가 6지표 육각형으로 바뀝니다">대기실 인원 리스트</button>
@@ -124,7 +124,7 @@
                   title="고승률 시너지 · 역시너지 · 적팀 인간상성">시너지 정보</button>
           <!-- 👻 [2026-12-17 아리 id 163] 고스트밴픽왕 — 스해분PRO 유료 탭(금색 강조) -->
           <button class="side-tab tab-ghost" type="button" data-view="ghost" role="tab" aria-selected="false"
-                  title="고스트밴픽왕 (스해분PRO) — 밴/픽 추천 Top 3 · 확신도 · 이유 태그"><span class="tg-ghost" aria-hidden="true">👻</span> 고스트밴픽왕</button>
+                  title="고스트밴픽왕 (스해분PRO) — 밴/픽 추천 최대 10개 · 포지션별·적팀 멤버별 · 확신도"><span class="tg-ghost" aria-hidden="true">👻</span> 고스트밴픽왕</button>
         </div>
 
         <!-- 🎨 [아리 요청 129] 대기실 인원 리스트 뷰 (+ 하단 6지표 육각형 레이더) -->
@@ -136,13 +136,13 @@
           <article class="radar-card radar6" id="radar6Card">
             <header>
               <h3>6지표 레이더</h3>
-              <span class="radar-legend"><i class="lg-blue"></i>블루<i class="lg-red"></i>레드</span>
+              <span class="radar-legend"><i class="lg-blue"></i>10인 평균<i class="lg-red"></i>선택 멤버</span>
               <button class="mini-btn inline" id="radar6Expand" type="button" title="그래프 크게 보기 (더블클릭)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
               </button>
             </header>
             <svg class="radar radar-hex" id="radar6" viewBox="0 0 320 190" role="img" aria-label="6지표 레이더"></svg>
-            <p class="radar-hint">더블클릭하면 크게 볼 수 있어요 · 아직 수집 안 된 지표는 0으로 보입니다</p>
+            <p class="radar-hint" id="radar6Hint">멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균 대비</p>
           </article>
         </div>
 
@@ -153,12 +153,6 @@
 
         <!-- 시너지 정보 뷰 (기존) -->
         <div class="side-view" id="viewSynergy">
-        <!-- 🖥 [아리 요청 4] 시너지·상성 3패널을 접었을 때만 보이는 복원 칩(그 자리 맨 위) -->
-        <button class="restore-chip" id="synRestore" type="button" hidden title="고승률 시너지·역시너지·적팀 인간상성 패널 다시 펼치기">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
-          시너지·상성 펼치기
-        </button>
-
         <div class="syn-group" id="synGroup">
         <article class="synergy synergy-good" id="synGood">
           <header>
@@ -190,11 +184,6 @@
             <span class="pill" id="synNemesisPill">평온</span>
           </header>
           <div class="syn-lines" id="synNemesisLines"><p>- 상성 매칭 없음 (평온)</p></div>
-          <!-- 🖥 [아리 요청 4-1] 시너지·상성 3패널을 한 번에 접는 버튼(패널 우측 하단) -->
-          <button class="mini-btn" id="hideSynBtn" type="button" title="고승률 시너지·역시너지 경보·적팀 인간상성 패널 숨기기" aria-label="시너지·상성 패널 숨기기">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 6c6.4 0 10 6.5 10 6.5a17.6 17.6 0 0 1-3.2 3.9"/><path d="M6.2 8.3A17.4 17.4 0 0 0 2 12.5S5.6 19 12 19a9.6 9.6 0 0 0 3.9-.8"/></svg>
-            숨기기
-          </button>
         </article>
         </div>
 
@@ -202,11 +191,6 @@
           <header>
             <h3>라인 전투력</h3>
             <span class="radar-legend"><i class="lg-blue"></i>블루<i class="lg-red"></i>레드</span>
-            <!-- 🖥 [아리 요청 4-2] 라인 전투력 패널 숨기기(패널 우측 상단) -->
-            <button class="mini-btn inline" id="hideRadarBtn" type="button" title="라인 전투력 패널 숨기기" aria-label="라인 전투력 패널 숨기기">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 6c6.4 0 10 6.5 10 6.5a17.6 17.6 0 0 1-3.2 3.9"/><path d="M6.2 8.3A17.4 17.4 0 0 0 2 12.5S5.6 19 12 19a9.6 9.6 0 0 0 3.9-.8"/></svg>
-              숨기기
-            </button>
           </header>
           <svg class="radar" id="radar" viewBox="0 0 220 190" role="img" aria-label="라인별 전투력 레이더">
             <g class="radar-grid" id="radarGrid"></g>
@@ -214,12 +198,8 @@
             <polygon class="radar-shape radar-red" id="radarRed" points=""></polygon>
             <g class="radar-labels" id="radarLabels"></g>
           </svg>
+          <div class="lane-wr" id="laneWr" aria-label="라인별 승률"></div>
         </article>
-        <!-- 🖥 [아리 요청 4-2] 라인 전투력을 접었을 때 그 자리(맨 아래)에 남는 복원 칩 -->
-        <button class="restore-chip bottom" id="radarRestore" type="button" hidden title="라인 전투력 패널 다시 펼치기">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
-          라인 전투력 펼치기
-        </button>
 
         </div>
       </div>
@@ -395,7 +375,7 @@
     <div class="gmodal" role="dialog" aria-modal="true" aria-labelledby="graphModalTitle">
       <header>
         <h3 id="graphModalTitle">라인 전투력</h3>
-        <span class="gmodal-legend"><i class="rd-a"></i>블루<i class="rd-b"></i>레드</span>
+        <span class="gmodal-legend"><i class="rd-a"></i><span id="gmLegA">블루</span><i class="rd-b"></i><span id="gmLegB">레드</span></span>
         <button class="gmodal-x" id="graphModalClose" type="button" aria-label="닫기">✕</button>
       </header>
       <div class="gmodal-body"><svg id="graphModalSvg" viewBox="0 0 720 600" role="img" aria-label="확대된 레이더 그래프"></svg></div>

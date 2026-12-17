@@ -2347,6 +2347,8 @@
     "icon": "assets/champs/Nautilus.png",
     "context": "상대 서폿 최다픽 · 대체픽 라칸",
     "confidence": "상",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
     "tags": [
      {
       "t": "상대 최다픽 · 125판",
@@ -2369,6 +2371,8 @@
     "icon": "assets/champs/Zed.png",
     "context": "상대 미드 최다픽 · 대체픽 요네",
     "confidence": "중",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
     "tags": [
      {
       "t": "상대 최다픽 · 87판",
@@ -2391,6 +2395,8 @@
     "icon": "assets/champs/Rell.png",
     "context": "상대 서폿 2순위 · 대체픽 라칸",
     "confidence": "하",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
     "tags": [
      {
       "t": "상대 2순위 · 97판",
@@ -2405,6 +2411,158 @@
       "k": "fresh"
      }
     ]
+   },
+   {
+    "rank": 4,
+    "champ": "블리츠크랭크",
+    "eng": "Blitzcrank",
+    "icon": "assets/champs/Blitzcrank.png",
+    "context": "상대 서폿 3순위 · 그랩 조합 견제",
+    "confidence": "중",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "상대 3순위 · 71판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 중 9판",
+      "k": "sig"
+     },
+     {
+      "t": "아군 원딜 생존률 -12%p",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 5,
+    "champ": "리신",
+    "eng": "LeeSin",
+    "icon": "assets/champs/LeeSin.png",
+    "context": "상대 정글 최다픽 · 초반 갱 압박",
+    "confidence": "상",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 최다픽 · 108판",
+      "k": "sig"
+     },
+     {
+      "t": "3분 이내 갱 61%",
+      "k": "sig"
+     },
+     {
+      "t": "탑·미드 합류 라인 2승3패",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 6,
+    "champ": "야스오",
+    "eng": "Yasuo",
+    "icon": "assets/champs/Yasuo.png",
+    "context": "상대 미드 2순위 · 돌풍 템포",
+    "confidence": "중",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 2순위 · 64판",
+      "k": "sig"
+     },
+     {
+      "t": "내전 수축승률 54%",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 7,
+    "champ": "케이틀린",
+    "eng": "Caitlyn",
+    "icon": "assets/champs/Caitlyn.png",
+    "context": "상대 원딜 최다픽 · 사거리 견제",
+    "confidence": "상",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 최다픽 · 92판",
+      "k": "sig"
+     },
+     {
+      "t": "사거리차 -2.1%p",
+      "k": "weak"
+     },
+     {
+      "t": "바텀 2:2 3승4패",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 8,
+    "champ": "다리우스",
+    "eng": "Darius",
+    "icon": "assets/champs/Darius.png",
+    "context": "상대 탑 최다픽 · 근접 교전",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 최다픽 · 76판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 중 8판",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 9,
+    "champ": "아칼리",
+    "eng": "Akali",
+    "icon": "assets/champs/Akali.png",
+    "context": "상대 미드 3순위 · 암살 위협",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 3순위 · 41판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 10,
+    "champ": "세나",
+    "eng": "Senna",
+    "icon": "assets/champs/Senna.png",
+    "context": "상대 서폿 4순위 · 원거리 힐",
+    "confidence": "하",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "상대 4순위 · 33판",
+      "k": "sig"
+     },
+     {
+      "t": "조합 초반 약함",
+      "k": "calm"
+     }
+    ]
    }
   ],
   "picks": [
@@ -2413,8 +2571,10 @@
     "champ": "파이크",
     "eng": "Pyke",
     "icon": "assets/champs/Pyke.png",
-    "context": "내 1순위 · 서폿",
+    "context": "내 1순위 · 서폿 · 상대 서폿전",
     "confidence": "상",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
     "tags": [
      {
       "t": "내 파이크 55판 58%",
@@ -2437,6 +2597,8 @@
     "icon": "assets/champs/Leona.png",
     "context": "내 2순위 · 서폿",
     "confidence": "중",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
     "tags": [
      {
       "t": "내 레오나 54판 55%",
@@ -2459,6 +2621,8 @@
     "icon": "assets/champs/Alistar.png",
     "context": "내 3순위 · 서폿",
     "confidence": "하",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
     "tags": [
      {
       "t": "근거 약함 (표본 10판 미만)",
@@ -2471,6 +2635,150 @@
      {
       "t": "조합 앞라인 보완",
       "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 4,
+    "champ": "루시안",
+    "eng": "Lucian",
+    "icon": "assets/champs/Lucian.png",
+    "context": "원딜 대체픽 · 초반 주도권",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "내 루시안 42판 57%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 8승 7패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 5,
+    "champ": "미스포츈",
+    "eng": "MissFortune",
+    "icon": "assets/champs/MissFortune.png",
+    "context": "원딜 안정픽 · 한타 화력",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "내 미스포츈 37판 54%",
+      "k": "sig"
+     },
+     {
+      "t": "조합 원거리 카운터",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 6,
+    "champ": "진",
+    "eng": "Jhin",
+    "icon": "assets/champs/Jhin.png",
+    "context": "원딜 3순위 · 이니시 연계",
+    "confidence": "하",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "내 진 19판 52%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 7,
+    "champ": "아리",
+    "eng": "Ahri",
+    "icon": "assets/champs/Ahri.png",
+    "context": "미드 주력 · 기동 로밍",
+    "confidence": "상",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "내 아리 61판 60%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 17승 13패",
+      "k": "sig"
+     },
+     {
+      "t": "상대 미드 제드 상대 58%",
+      "k": "fresh"
+     }
+    ]
+   },
+   {
+    "rank": 8,
+    "champ": "오리아나",
+    "eng": "Orianna",
+    "icon": "assets/champs/Orianna.png",
+    "context": "미드 2순위 · 한타 궁 연계",
+    "confidence": "중",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "내 오리아나 33판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "아군 이니시 조합 시너지",
+      "k": "fresh"
+     }
+    ]
+   },
+   {
+    "rank": 9,
+    "champ": "다리우스",
+    "eng": "Darius",
+    "icon": "assets/champs/Darius.png",
+    "context": "탑 주력 · 라인전 주도권",
+    "confidence": "상",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "내 다리우스 48판 59%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 9승 6패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 10,
+    "champ": "신짜오",
+    "eng": "XinZhao",
+    "icon": "assets/champs/XinZhao.png",
+    "context": "정글 대체픽 · 초반 갱킹",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "내 신짜오 29판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "상대 정글 리신 상대 4승3패",
+      "k": "human"
      }
     ]
    }
@@ -2486,7 +2794,34 @@
    "top1_before": 48,
    "top1_after": 61,
    "conf_high": 74
-  }
+  },
+  "enemies": [
+   {
+    "name": "레멍이#0801",
+    "pos": "TOP",
+    "posLabel": "탑"
+   },
+   {
+    "name": "프 싱#1210",
+    "pos": "JUNGLE",
+    "posLabel": "정글"
+   },
+   {
+    "name": "우 거#우 거",
+    "pos": "MIDDLE",
+    "posLabel": "미드"
+   },
+   {
+    "name": "집중겜#집중겜",
+    "pos": "BOTTOM",
+    "posLabel": "원딜"
+   },
+   {
+    "name": "We are Together#빌리버",
+    "pos": "UTILITY",
+    "posLabel": "서폿"
+   }
+  ]
  },
  "briefing": {
   "text": "🔎 밴픽 1페이즈 — 상대 일단즐겨#아님말고 님이 최근 745판 중 93판 진. 진 밴을 권해요.",

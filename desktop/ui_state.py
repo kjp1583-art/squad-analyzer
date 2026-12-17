@@ -635,8 +635,8 @@ def radar6_json(members):
 
 # ── 👻 고스트밴픽왕 (스해분PRO · id 163) ─────────────────────────────
 def ghost_json(ghost):
-    """id 163 고스트밴픽왕 탭 데이터 — 1차 시안(오른쪽 패널 부착형) 베이스.
-       항목별 기여도 바·지표 수치는 뺀 깔끔한 형태: 밴/픽 탭 · Top 3 카드(이름·맥락·확신도·이유 태그) · 노밴 줄.
+    """고스트밴픽왕 탭 데이터 — 오른쪽 패널 부착형 카드.
+       밴/픽 탭 · 최대 10개 카드(이름·맥락·확신도·이유 태그 · pos/target) · 노밴 줄.
        데이터가 없으면 ready=False 안내만 보여 준다."""
     g = ghost if isinstance(ghost, dict) else {}
     ready = bool(g.get("ready", bool(g.get("bans") or g.get("picks"))))
@@ -656,10 +656,17 @@ def ghost_json(ghost):
             "champ": _s(c.get("champ"), 30), "eng": _s(c.get("eng"), 30), "icon": _s(c.get("icon"), 200),
             "context": _s(c.get("context"), 80), "confidence": _s(c.get("confidence") or "하", 4),
             "tags": [t for t in tags if t["t"]],
+            "pos": _s(c.get("pos") or c.get("position") or "", 12).upper(),
+            "target": _s(c.get("target") or c.get("vs") or c.get("enemy") or "", 60),
         }
-    bans = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("bans") or [])[:3])) if x]
-    picks = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("picks") or [])[:3])) if x]
+    bans = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("bans") or [])[:10])) if x]
+    picks = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("picks") or [])[:10])) if x]
     nb = g.get("noban") if isinstance(g.get("noban"), dict) else None
+    enemies = []
+    for e in (g.get("enemies") or [])[:5]:
+        if isinstance(e, dict) and e.get("name"):
+            enemies.append({"name": _s(e.get("name"), 60), "pos": _s(e.get("pos"), 12).upper(),
+                            "posLabel": _s(e.get("posLabel"), 12)})
     out = {
         "ready": True, "pro": True, "title": _s(g.get("title") or "고스트밴픽왕", 20),
         "meta": _s(g.get("meta"), 80), "mode": "pick" if _s(g.get("mode"), 8) == "pick" else "ban",
@@ -669,7 +676,7 @@ def ghost_json(ghost):
             "pick": _s(((g.get("objective") or {}).get("pick") if isinstance(g.get("objective"), dict) else ""), 120),
         },
         "logId": _s(g.get("logId"), 16), "samples": g.get("samples"),
-        "bans": bans, "picks": picks,
+        "bans": bans, "picks": picks, "enemies": enemies,
         "noban": ({"champ": _s(nb.get("champ"), 30), "eng": _s(nb.get("eng"), 30),
                    "icon": _s(nb.get("icon"), 200), "why": _s(nb.get("why"), 60)} if nb and nb.get("champ") else None),
         "backtest": (g.get("backtest") if isinstance(g.get("backtest"), dict) else None),

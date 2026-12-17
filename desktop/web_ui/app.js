@@ -264,38 +264,10 @@
     toast('저장하지 않고 닫았어요');
   }
 
-  // ── 우측 패널 숨기기/펼치기 (🖥 아리 요청 4) ────────────────────
-  //   설정 서랍의 dirty 와 엮지 않는다 — 누르면 바로 저장되는 별도 상태(web_hide_synergy·web_hide_radar).
-  function applyPanelVisibility(st) {
-    st = st || {};
-    // 넘어온 값만 반영한다(초안에는 없는 키라, 값이 없으면 지금 상태를 그대로 둔다)
-    if (st.hideSynergy != null) S.hideSynergy = !!st.hideSynergy;
-    if (st.hideRadar != null) S.hideRadar = !!st.hideRadar;
-    show($('#synGroup'), !S.hideSynergy);
-    show($('#synRestore'), S.hideSynergy);
-    show($('#radarCard'), !S.hideRadar);
-    show($('#radarRestore'), S.hideRadar);
-  }
-
-  async function setPanelHidden(which, hidden) {
-    hidden = !!hidden;
-    const key = which === 'radar' ? 'web_hide_radar' : 'web_hide_synergy';
-    applyPanelVisibility({ hideSynergy: which === 'radar' ? S.hideSynergy : hidden,
-                           hideRadar: which === 'radar' ? hidden : S.hideRadar });
-    if (!S.bridge) {
-      if (S.settings) S.settings[which === 'radar' ? 'hideRadar' : 'hideSynergy'] = hidden;
-      return;
-    }
-    const patch = {}; patch[key] = hidden;
-    try {
-      const res = await S.bridge.apply_settings(patch, true);   // 패널 상태는 바로 저장
-      if (res && res.ok && res.state) {
-        S.snap = res.state;
-        if (res.state.settings) { S.settings = res.state.settings; applyPanelVisibility(res.state.settings); }
-      }
-    } catch (e) {
-      toast('패널 상태를 저장하지 못했어요');
-    }
+  // ── 우측 패널 표시 (id 179: 숨기기 기능 제거 → 시너지 정보·라인 전투력 항상 펼쳐 보임) ──
+  function applyPanelVisibility() {
+    show($('#synGroup'), true);
+    show($('#radarCard'), true);
   }
 
   function themeVars(t) {
@@ -542,11 +514,40 @@
       svgGrid._built = true;
     }
     if (!labels._built && radar.labels) {
-      labels.innerHTML = radar.labels.map((name, i) => {
-        const [x, y] = pt(i, R + 15);
-        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(name)}</text>`;
-      }).join('');
       labels._built = true;
+    }
+    const names = radar.labels || ['탑', '정글', '미드', '원딜', '서폿'];
+    const bVals = radar.blue || [];
+    const rVals = radar.red || [];
+    // id 183: 각 라인별 승률(%) — 블루 전투력 / (블루+레드) 비중
+    const lanePct = names.map((_, i) => {
+      const b = bVals[i]; const r = rVals[i];
+      const bn = typeof b === 'number' && isFinite(b);
+      const rn = typeof r === 'number' && isFinite(r);
+      if (!bn && !rn) return null;
+      const bv = bn ? Math.max(0, b) : 0; const rv = rn ? Math.max(0, r) : 0;
+      const sum = bv + rv;
+      const bp = sum > 0 ? Math.round((bv / sum) * 100) : 50;
+      return { b: bp, r: 100 - bp };
+    });
+    const labSig = JSON.stringify([names, lanePct]);
+    if (labels._sig !== labSig && radar.labels) {
+      labels._sig = labSig;
+      labels.innerHTML = names.map((name, i) => {
+        const [x, y] = pt(i, R + 12);
+        const p = lanePct[i];
+        const pct = p ? `<tspan class="rd-pct" x="${x.toFixed(1)}" dy="10">${p.b}%</tspan>` : '';
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(name)}${pct}</text>`;
+      }).join('');
+    }
+    const lw = $('#laneWr');
+    if (lw && lw._sig !== labSig) {
+      lw._sig = labSig;
+      lw.innerHTML = names.map((name, i) => {
+        const p = lanePct[i];
+        return `<div class="lw" title="${esc(name)} 라인 승률"><b>${esc(name)}</b>`
+          + (p ? `<em class="b">${p.b}%</em><em class="r">${p.r}%</em>` : '<em class="b">-</em><em class="r">-</em>') + '</div>';
+      }).join('');
     }
 
     const max = radar.max || 12;
@@ -1058,16 +1059,7 @@
     $('#warnSave').addEventListener('click', () => saveDraft(true));
     $('#closeWarn').addEventListener('click', (e) => { if (e.target && e.target.id === 'closeWarn') showWarn(false); });
 
-    // 🖥 [아리 요청 4] 우측 패널 숟기기·펼치기 — 누르면 바로 저장(설정 서랍과 무관)
-    const hideSyn = $('#hideSynBtn');
-    if (hideSyn) hideSyn.addEventListener('click', () => setPanelHidden('synergy', true));
-    const showSyn = $('#synRestore');
-    if (showSyn) showSyn.addEventListener('click', () => setPanelHidden('synergy', false));
-    const hideRadar = $('#hideRadarBtn');
-    if (hideRadar) hideRadar.addEventListener('click', () => setPanelHidden('radar', true));
-    const showRadar = $('#radarRestore');
-    if (showRadar) showRadar.addEventListener('click', () => setPanelHidden('radar', false));
-
+    // id 179: 시너지 정보 숨기기 기능 제거 — 패널 숨김 버튼·복원 칩 없음
     // 🖼 [2026-12-17 아리 요청] 밴 추천 초상화 로드 실패(오프라인·신규 챔피언) → 이름 칩으로 폴백(error 는 버블 안 하므로 capture)
     document.addEventListener('error', (e) => {
       const img = e.target;

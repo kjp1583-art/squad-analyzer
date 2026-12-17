@@ -211,6 +211,24 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-red .wr-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--warn) 55%, var(--red)), var(--red)); box-shadow:0 0 12px var(--red)}
 .wr-num{color:var(--text); font-size:calc(12px * var(--fs)); font-variant-numeric:tabular-nums}
 
+/* ── id 173 [2026-12-17 아리 요청] 메인 화면 RED TEAM 5인 카드 좌우반전 ──
+   글자·숫자는 거울처럼 뒤집지 않는다 — 배치만 블루팀과 좌우 대칭:
+   포지션 배지 오른쪽 끝 · 버튼 3개 왼쪽 끝 · 이름/전적/모스트/고승률 오른쪽 정렬 */
+.team-red .slot{direction:rtl;
+  background:linear-gradient(265deg, color-mix(in srgb, var(--red) 19%, transparent), color-mix(in srgb, var(--card) calc(var(--op)*100%), transparent) 58%)}
+.team-red .slot > *{direction:ltr}
+.team-red .slot::before{left:auto; right:0; border-radius:3px 0 0 3px}
+.team-red .slot::after{right:auto; left:-14px}
+.team-red .slot .body{align-items:flex-end; text-align:right}
+.team-red .slot .name-row{flex-direction:row-reverse}
+.team-red .slot .champs{flex-direction:row-reverse}
+.team-red .slot .champs .lbl{margin-right:0; margin-left:1px}
+.team-red .slot .tools{direction:rtl}
+.team-red .slot .tools .tool{direction:ltr}
+.team-red .slot .wrline{left:120px; right:76px}
+.team-red .slot .wrline i{margin-left:auto;
+  background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
+
 /* ── 오른쪽 패널(아리 + 시너지 + 레이더) ─────────────────── */
 .side{position:relative; min-height:0; border-radius:var(--radius); overflow:hidden;
   border:1px solid color-mix(in srgb, var(--purple) 26%, var(--line));
@@ -289,6 +307,16 @@ html[data-anim="off"] .side-poster{display:block}
 .radar-red{fill:color-mix(in srgb, var(--radar-b) 18%, transparent); stroke:var(--radar-b);
   filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-b) 65%, transparent))}
 .radar-labels text{font-size:8.5px; fill:var(--mut); font-family:var(--ff); text-anchor:middle; dominant-baseline:middle}
+/* id 183: 각 라인별 승률 그래프(%) — 축 라벨 아래 승률 % + 라인별 승률표 */
+.radar-labels .rd-pct{font-size:8px; font-weight:800; fill:var(--text)}
+.lane-wr{display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:4px; margin:2px 2px 0}
+.lane-wr .lw{display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 2px 4px;
+  border-radius:7px; border:1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  background:color-mix(in srgb, var(--text) 3%, transparent); line-height:1.05}
+.lane-wr .lw b{font-size:calc(8.5px * var(--fs)); font-weight:800; color:var(--mut)}
+.lane-wr .lw em{font-style:normal; font-size:calc(8.5px * var(--fs)); font-weight:900; font-variant-numeric:tabular-nums}
+.lane-wr .lw em.b{color:var(--blue-fg)}
+.lane-wr .lw em.r{color:var(--red-fg)}
 
 /* ── 패널 숨기기·펼치기 (🖥 아리 요청 4) ─────────────────────
    설정창이 아니라 패널 자체의 작은 버튼으로 접고, 접힌 자리에는 작은 복원 칩만 남긴다. */

@@ -23,9 +23,10 @@
    ───────────────────────────────────────────────────────────── */
 .board{position:relative}
 
-/* ── 3창 무대 ─────────────────────────────────────────────── */
-.mpop-stage{position:absolute; z-index:45; display:flex; gap:2px; pointer-events:none}
-.mpop-stage>*{pointer-events:auto}
+/* ── 3창 무대 (id 174: 가운데 라벨창 경계 정중앙 고정 — 3칸 그리드) ── */
+.mpop-stage{position:absolute; z-index:45; display:grid; grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr); gap:2px; pointer-events:none}
+.mpop-stage>*{pointer-events:auto; min-width:0}
+.mpop-stage>.mpop-ghost{pointer-events:none}
 
 .mpop{
   position:relative; display:flex; flex-direction:column; min-width:0; height:100%;
@@ -371,6 +372,8 @@
   filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-a) 70%, transparent))}
 .radar-hex .radar-red{fill:color-mix(in srgb, var(--radar-b) 15%, transparent); stroke:var(--radar-b);
   stroke-dasharray:3 2.2; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-b) 65%, transparent))}
+.radar-hex .radar-red.radar-picked{stroke-dasharray:none}
+.radar-hex .radar-blue.radar-avg{stroke-dasharray:4 2}
 .radar-hint{margin:1px 0 0; text-align:center; font-size:calc(8.5px * var(--fs)); color:var(--mut); opacity:.85; letter-spacing:.1px}
 #radar6Card{cursor:zoom-in}
 
@@ -510,3 +513,31 @@ html[data-anim="off"] .mpop{animation:none}
 .gh-empty .gh-mark{font-size:22px; width:auto; height:auto}
 .gh-empty b{color:var(--gold); font-size:calc(13px * var(--fs))}
 .gh-empty p{margin:6px 0 0; line-height:1.5}
+
+/* id 182-2: 고스트밴픽왕 내부 카테고리(전체/포지션별/적팀 멤버별) + 최대 10개 스크롤 */
+.gp-cats{display:flex; gap:4px; flex:0 0 auto}
+.gp-cat{flex:1 1 0; appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(9.5px * var(--fs)); color:var(--sub); line-height:1;
+  background:color-mix(in srgb, var(--bg) 55%, transparent); border:1px solid var(--line);
+  border-radius:7px; padding:5px 4px; white-space:nowrap}
+.gp-cat.is-on{color:var(--text); border-color:color-mix(in srgb, var(--gold) 62%, var(--line));
+  background:color-mix(in srgb, var(--gold) 14%, transparent); box-shadow:0 0 10px color-mix(in srgb, var(--gold) 20%, transparent)}
+.gp-chips{display:flex; flex-wrap:wrap; gap:3px; flex:0 0 auto}
+.gp-chip{appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(8.8px * var(--fs)); color:var(--sub); line-height:1.1; white-space:nowrap;
+  background:color-mix(in srgb, var(--card) 70%, transparent); border:1px solid var(--line);
+  border-radius:999px; padding:3px 7px}
+.gp-chip.is-on{color:var(--bg); border-color:var(--gold); background:var(--gold);
+  box-shadow:0 0 10px color-mix(in srgb, var(--gold) 45%, transparent)}
+.gp-filter-note{margin:0; flex:0 0 auto; font-size:calc(8.8px * var(--fs)); color:var(--mut)}
+.gp-filter-note b{color:var(--gold)}
+.tg.cat{color:var(--gold); border-color:color-mix(in srgb, var(--gold) 55%, var(--line)); background:color-mix(in srgb, var(--gold) 10%, transparent)}
+.tg.vs{color:var(--sub); border-style:solid; border-color:color-mix(in srgb, var(--text) 14%, var(--line))}
+
+/* id 182-1: 탭을 다시 누르면 내용이 접혀 뒷배경만 — 접혔을 때 살짝 흐려진 탭 */
+.side.is-collapsed .side-tab.on{opacity:.55}
+.side.is-collapsed .side-tabs{border-color:transparent; background:transparent}
+
+/* id 177: 6지표 레이더 — 기준 평균(노랑) 위에 선택 멤버(보라) */
+.radar-hex .radar-avg{stroke-dasharray:none}
+.radar-hex .radar-picked{stroke-dasharray:none; stroke-width:1.8}

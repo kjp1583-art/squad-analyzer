@@ -1002,7 +1002,8 @@ class SettingsSaveFlowTest(unittest.TestCase):
 # ════════════════════════════════════════════════════════════════
 # 🖥 [2026-12-16 아리 요청 4] 우측 패널 개별 숨기기
 # ════════════════════════════════════════════════════════════════
-class PanelHideTest(unittest.TestCase):
+class PanelAlwaysOpenTest(unittest.TestCase):
+    """id 179 [2026-12-17 아리] 시너지 정보의 숨기기 기능 제거 — 항상 펼쳐 보인다."""
     @classmethod
     def setUpClass(cls):
         cls.html = read(os.path.join(WEB, "index.html"))
@@ -1013,39 +1014,25 @@ class PanelHideTest(unittest.TestCase):
         start = self.html.index('id="synGroup"')
         end = self.html.index('class="radar-card"')
         block = self.html[start:end]
-        for frag in ('id="synGood"', 'id="bubble"', 'id="synBad"', 'id="synNemesis"', 'id="hideSynBtn"'):
+        for frag in ('id="synGood"', 'id="bubble"', 'id="synBad"', 'id="synNemesis"'):
             self.assertIn(frag, block, frag)
 
-    def test_hide_buttons_on_panels(self):
-        nem = self.html[self.html.index('id="synNemesis"'):]
-        nem = nem[:nem.index("</article>")]
-        self.assertIn('id="hideSynBtn"', nem, "적팀 인간상성 패널 안")
-        self.assertIn("숨기기", nem)
-        radar = self.html[self.html.index('class="radar-card"'):]
-        head = radar[:radar.index("</header>")]
-        self.assertIn('id="hideRadarBtn"', head, "라인 전투력 헤더(우측 상단)")
-        self.assertIn("숨기기", head)
-        # 다크/라이트 테마를 따라가는 작은 버튼
-        self.assertIn(".mini-btn", self.css)
-        self.assertIn("var(--", self.css[self.css.index(".mini-btn"):self.css.index(".mini-btn") + 400])
+    def test_hide_buttons_removed(self):
+        for frag in ('id="hideSynBtn"', 'id="hideRadarBtn"', 'id="synRestore"', 'id="radarRestore"'):
+            self.assertNotIn(frag, self.html, frag)
+        self.assertNotIn("숨기기", self.html)
+        self.assertNotIn("setPanelHidden", self.js)
+        self.assertNotIn("hideSynBtn", self.js)
+        self.assertNotIn("hideRadarBtn", self.js)
 
-    def test_restore_chips_hidden_until_needed(self):
-        for frag, label in (('id="synRestore"', "시너지·상성 펼치기"),
-                            ('id="radarRestore"', "라인 전투력 펼치기")):
-            self.assertIn(frag, self.html, frag)
-            self.assertIn(label, self.html, label)
-            self.assertRegex(self.html, r'id="%s"[^>]*hidden' % frag.split('"')[1])
-        self.assertIn(".restore-chip", self.css)
-
-    def test_hide_state_saved_immediately_and_separate_from_drawer(self):
-        self.assertIn("web_hide_synergy", self.js)
-        self.assertIn("web_hide_radar", self.js)
-        self.assertIn("applyPanelVisibility", self.js)
-        fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
-        self.assertNotIn("hideSynergy", fields, "패널 숨김은 설정 dirty 와 엋이지 않는다")
-        self.assertNotIn("hideRadar", fields)
-        seg = self.js.split("async function setPanelHidden", 1)[1].split("\n  }", 1)[0]
-        self.assertIn("apply_settings(patch, true)", seg, "누르면 바로 저장")
+    def test_panels_always_visible(self):
+        self.assertNotIn('id="synGroup" hidden', self.html)
+        self.assertNotIn('id="radarCard" hidden', self.html)
+        seg = self.js.split("function applyPanelVisibility", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("show($('#synGroup'), true)", seg)
+        self.assertIn("show($('#radarCard'), true)", seg)
+        self.assertNotIn("hideSynergy", seg)
+        self.assertNotIn("hideRadar", seg)
 
 
 class HiddenPanelsStateTest(unittest.TestCase):
@@ -2384,16 +2371,20 @@ class MemberPopup8Test(unittest.TestCase):
             g = snap["ghost"]
             self.assertTrue(g["ready"])
             self.assertEqual(g["title"], "고스트밴픽왕")
-            self.assertEqual(len(g["bans"]), 3)
-            self.assertEqual(len(g["picks"]), 3)
+            self.assertEqual(len(g["bans"]), 10)
+            self.assertEqual(len(g["picks"]), 10)
             for c in g["bans"] + g["picks"]:
                 self.assertIn(c["confidence"], ("상", "중", "하"))
                 self.assertTrue(c["tags"])
                 self.assertTrue(c["icon"].startswith("assets/champs/"))
                 self.assertNotIn("bars", c)
                 self.assertNotIn("score", c)
-            self.assertEqual([c["champ"] for c in g["bans"]], ["노틸러스", "제드", "렐"])
-            self.assertEqual([c["champ"] for c in g["picks"]], ["파이크", "레오나", "알리스타"])
+            self.assertEqual([c["champ"] for c in g["bans"][:3]], ["노틸러스", "제드", "렐"])
+            self.assertEqual([c["champ"] for c in g["picks"][:3]], ["파이크", "레오나", "알리스타"])
+            for c in g["bans"] + g["picks"]:
+                self.assertIn(c.get("pos"), ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"))
+                self.assertTrue(c.get("target"))
+            self.assertEqual(len(g.get("enemies") or []), 5)
             self.assertEqual(g["noban"]["champ"], "파이크")
         s = U.build_snapshot({}, version="84.34")
         self.assertFalse(s["ghost"]["ready"])
@@ -2412,6 +2403,126 @@ class MemberPopup8Test(unittest.TestCase):
 
     def test_spell_owner_ari_125(self):
         self.assertIn('"아리"', self.src.split("_SPELL_OWNERS = ", 1)[1].split("\n", 1)[0])
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 id 173·174·177·178·179·182·183] 9차 테스트 빌드 — 9건
+# ════════════════════════════════════════════════════════════════
+class NinthBuild9Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.custom = json.load(open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8"))
+
+    # 1. id 173 — 메인 화면 RED TEAM 5인 카드 좌우반전(배치만, 글자 반전 없음)
+    def test_id173_red_cards_mirrored_layout(self):
+        css = self.css
+        self.assertIn(".team-red .slot{direction:rtl", css)
+        self.assertIn(".team-red .slot > *{direction:ltr}", css, "글자·숫자는 뒤집지 않는다")
+        self.assertIn(".team-red .slot::before{left:auto; right:0", css, "포지션 배지 오른쪽 끝")
+        self.assertIn(".team-red .slot .body{align-items:flex-end; text-align:right}", css)
+        self.assertIn(".team-red .slot .tools{direction:rtl}", css, "버튼 3개 왼쪽 끝")
+        self.assertIn(".team-red .slot .champs{flex-direction:row-reverse}", css)
+        self.assertIn("linear-gradient(265deg", css)
+        self.assertNotIn("transform:scaleX(-1)", css.split("/* ── id 173")[1].split("/*")[0] if "/* ── id 173" in css else "")
+
+    # 2. id 174 — MATCH UP 라벨창 경계 정중앙 고정
+    def test_id174_matchup_center_pinned(self):
+        self.assertIn("grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr)", self.popup_css)
+        seg = self.popup_js.split("function layout()", 1)[1].split("function render()", 1)[0]
+        self.assertIn("tr.right - tb.left", seg, "무대는 항상 BLUE~RED 전체 폭")
+        self.assertNotIn("else if (S.blue) { left = tb.left; width = tb.width; }", seg)
+        self.assertIn("mpop-ghost", self.popup_js, "한쪽만 열면 반대쪽 빈 자리로 정중앙 유지")
+        self.assertIn("mpop-ghost", self.popup_css)
+
+    # 3. id 177 — 6지표 레이더: 평상시 10인 평균 정육각형, hover/click 시 그 멤버
+    def test_id177_radar_avg_and_member_hover(self):
+        self.assertIn("10인 평균", self.html)
+        self.assertIn("선택 멤버", self.html)
+        self.assertIn("function allMetrics", self.popup_js)
+        self.assertIn("radar-avg", self.popup_js)
+        self.assertIn("radar-picked", self.popup_js)
+        self.assertIn("data-series=\"member\"", self.popup_js)
+        self.assertIn("mouseover", self.popup_js)
+        self.assertIn("S.radarPick", self.popup_js)
+        self.assertIn("data-name=\"${esc(r.name)}\"", self.popup_js)
+        seg = self.popup_js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
+        self.assertIn("allMetrics()", seg)
+        self.assertIn("S.radarHover || S.radarPick", seg)
+        self.assertNotIn("teamMetrics('blue')", seg)
+        self.assertIn("radar6Hint", self.html)
+
+    # 4. id 178 — 팝업 창 자체 클릭 시 닫힘
+    def test_id178_popup_body_click_closes(self):
+        seg = self.popup_js.split("stage.onclick", 1)[1].split("layout();", 1)[0]
+        self.assertIn("e.target.closest('.mpop')", seg)
+        self.assertIn("close(w.dataset.side, true)", seg)
+        self.assertIn("closeAll()", seg)
+
+    # 5. id 179 — 숨기기 기능 제거(패널 항상 표시)는 PanelAlwaysOpenTest 가 검증
+    def test_id179_no_hide_controls(self):
+        self.assertNotIn('id="hideSynBtn"', self.html)
+        self.assertNotIn('id="hideRadarBtn"', self.html)
+        self.assertNotIn("restore-chip", self.html)
+
+    # 6. id 182-1 — 우측 패널 활성 탭 2번 클릭 시 내용 접힘(뒷배경만)
+    def test_id182_1_tab_click_again_collapses(self):
+        seg = self.popup_js.split("function setTab(view)", 1)[1].split("function applyTabView", 1)[0]
+        self.assertIn("S.view === v && !S.collapsed", seg)
+        self.assertIn("S.collapsed = true", seg)
+        seg2 = self.popup_js.split("function applyTabView", 1)[1].split("function confClass", 1)[0]
+        self.assertIn("S.collapsed || S.view !== k", seg2)
+        self.assertIn("is-collapsed", seg2)
+        self.assertIn(".side.is-collapsed", self.popup_css)
+
+    # 7. id 182-2-1 — 고스트밴픽왕 추천 리스트 최대 10개
+    def test_id182_2_1_ghost_ten_items(self):
+        raw = {"ready": True, "bans": [{"champ": "챔프%d" % i, "pos": "MIDDLE", "target": "적%d" % i} for i in range(14)],
+               "picks": [{"champ": "픽%d" % i} for i in range(12)]}
+        g = U.ghost_json(raw)
+        self.assertEqual(len(g["bans"]), 10)
+        self.assertEqual(len(g["picks"]), 10)
+        self.assertEqual(g["bans"][9]["rank"], 10)
+        self.assertEqual(g["bans"][0]["pos"], "MIDDLE")
+        self.assertEqual(g["bans"][0]["target"], "적0")
+        for snapd in (self.custom,):
+            self.assertEqual(len(snapd["ghost"]["bans"]), 10)
+            self.assertEqual(len(snapd["ghost"]["picks"]), 10)
+        self.assertIn("overflow:auto", self.popup_css.split(".gp-body{", 1)[1].split("}", 1)[0])
+
+    # 8. id 182-2-2 — 포지션별 · 적팀 멤버별 카테고리
+    def test_id182_2_2_ghost_categories(self):
+        js = self.popup_js
+        for frag in ("data-gcat=\"pos\"", "data-gcat=\"member\"", "data-gpos", "data-gmem",
+                     "포지션별", "적팀 멤버별", "GP_POS", "ghostEnemies"):
+            self.assertIn(frag, js, frag)
+        for p in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
+            self.assertIn("k: '%s'" % p, js)
+        g = self.custom["ghost"]
+        self.assertEqual([e["posLabel"] for e in g["enemies"]], ["탑", "정글", "미드", "원딜", "서폿"])
+        enemies = {e["name"] for e in g["enemies"]}
+        self.assertTrue(all(c["target"] in enemies for c in g["bans"] + g["picks"]))
+        gg = U.ghost_json({"ready": True, "bans": [{"champ": "아리"}],
+                           "enemies": [{"name": "A#1", "pos": "TOP", "posLabel": "탑"}]})
+        self.assertEqual(gg["enemies"][0]["name"], "A#1")
+        self.assertIn("gp-cats", self.popup_css)
+        self.assertIn("gp-chip", self.popup_css)
+
+    # 9. id 183 — 각 라인별 승률 그래프에 % 표기
+    def test_id183_lane_winrate_percentage(self):
+        self.assertIn('id="laneWr"', self.html)
+        self.assertIn("lanePct", self.js)
+        self.assertIn("rd-pct", self.js)
+        self.assertIn("${p.b}%", self.js)
+        self.assertIn(".lane-wr", self.css)
+        seg = self.js.split("function renderRadar(radar)", 1)[1].split("// ── 상태 반영", 1)[0]
+        self.assertIn("Math.round((bv / sum) * 100)", seg)
+        self.assertIn("laneWr", seg)
+        self.assertIn("rd-pct", seg)
 
 
 if __name__ == "__main__":

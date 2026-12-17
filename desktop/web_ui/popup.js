@@ -64,7 +64,9 @@
     return m ? m.fmt(Number(v)) : String(v);
   }
 
-  const S = { blue: null, red: null, snap: null, stage: null, view: 'synergy', modalKind: null, sig: '', gtab: null };
+  const S = { blue: null, red: null, snap: null, stage: null, view: 'synergy', modalKind: null, sig: '',
+              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
+              collapsed: false, radarHover: null, radarPick: null };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -282,7 +284,8 @@
     return art;
   }
 
-  // ── 무대 배치: 블루 | 가운데 | 레드 / 한쪽이면 그 팀 + 가운데 ──
+  // ── 무대 배치 (id 174): 무대는 항상 BLUE~RED 전체 폭 — 가운데 라벨창은 경계 정중앙 고정 ──
+  //    한 팀만 열면 그 팀 쪽 칸에 창, 반대쪽 칸은 빈 자리(placeholder).
   function layout() {
     const stage = S.stage;
     if (!stage) return;
@@ -292,13 +295,9 @@
     const tb = teamOf('blue').getBoundingClientRect();
     const tr = teamOf('red').getBoundingClientRect();
     const both = !!(S.blue && S.red);
-    let left, width;
-    if (both) { left = tb.left; width = tr.right - tb.left; }
-    else if (S.blue) { left = tb.left; width = tb.width; }
-    else { left = tr.left; width = tr.width; }
-    stage.style.left = Math.round(left - br.left) + 'px';
+    stage.style.left = Math.round(tb.left - br.left) + 'px';
     stage.style.top = Math.round(tb.top - br.top) + 'px';
-    stage.style.width = Math.round(width) + 'px';
+    stage.style.width = Math.round(tr.right - tb.left) + 'px';
     stage.style.height = Math.round(tb.height) + 'px';
     stage.dataset.mode = both ? 'both' : (S.blue ? 'blue' : 'red');
   }
@@ -312,15 +311,21 @@
     if (!stage) return;
     const open = { blue: !!S.blue, red: !!S.red };
     stage.innerHTML = '';
-    if (S.blue) { const w = buildSide('blue', S.blue.idx); if (w) stage.appendChild(w); }
+    // 3칸 그리드: [블루 칸] [가운데 라벨] [레드 칸] — 한쪽만 열면 반대쪽은 빈 자리
+    { const w = S.blue ? buildSide('blue', S.blue.idx) : null;
+      if (w) stage.appendChild(w);
+      else { const g = document.createElement('div'); g.className = 'mpop-ghost'; g.setAttribute('aria-hidden', 'true'); stage.appendChild(g); } }
     stage.appendChild(buildCenter(open));
-    if (S.red) { const w = buildSide('red', S.red.idx); if (w) stage.appendChild(w); }
+    { const w = S.red ? buildSide('red', S.red.idx) : null;
+      if (w) stage.appendChild(w);
+      else { const g = document.createElement('div'); g.className = 'mpop-ghost'; g.setAttribute('aria-hidden', 'true'); stage.appendChild(g); } }
+    // id 178: 팝업 창 자체를 클릭해도 닫힌다(✕·바깥 클릭·ESC 와 동일). 가운데 창 클릭 → 전체 닫기
     stage.onclick = (e) => {
-      if (e.target.closest('[data-close]')) {
-        const w = e.target.closest('.mpop');
-        close(w && w.dataset.side, true);
-        e.stopPropagation();
-      }
+      const w = e.target.closest('.mpop');
+      if (!w) return;
+      e.stopPropagation();
+      if (w.dataset.side === 'center') closeAll();
+      else close(w.dataset.side, true);
     };
     layout();
   }
@@ -389,7 +394,7 @@
       const mainLbl = r.mainPosLabel || POS_LABEL[mainKey] || '선택';
       const subLbl = r.subPosLabel || (subKey !== 'NONE' ? POS_LABEL[subKey] : '') || '없음';
       const tierLine = [r.tierLabel || '', r.lp != null ? (r.lp + ' LP') : ''].filter(Boolean).join(' ');
-      return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" role="button" tabindex="0"
+      return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" data-name="${esc(r.name)}" role="button" tabindex="0"
                    title="${esc(r.name)} — 눌러서 멤버 팝업 열기">
         <span class="rr-team" aria-hidden="true"></span>
         <span class="rr-inner${it ? '' : ' is-none'}" title="내부티어">${esc(it || '—')}</span>
@@ -403,7 +408,7 @@
     }).join('');
   }
 
-  // 팀 평균 6지표 (레이더용 — 값이 있는 사람만 셈, 없는 지표는 null)
+  // 팀 평균 6지표 (값이 있는 사람만 셈, 없는 지표는 null)
   function teamMetrics(side) {
     const acc = {}; const cnt = {};
     lobbyRows().filter((r) => r.side === side).forEach((r) => {
@@ -421,6 +426,28 @@
     return out;
   }
 
+  // id 177: 대기실 10명 전체 평균 6지표(값이 있는 사람만) — 기준 정육각형
+  function allMetrics() {
+    const acc = {}; const cnt = {};
+    lobbyRows().forEach((r) => {
+      const m = S.snap && S.snap.members && S.snap.members[r.name] && S.snap.members[r.name].metrics;
+      if (!m) return;
+      METRICS.forEach((x) => {
+        if (hasNum(m[x.k])) {
+          acc[x.k] = (acc[x.k] || 0) + Number(m[x.k]);
+          cnt[x.k] = (cnt[x.k] || 0) + 1;
+        }
+      });
+    });
+    const out = {};
+    METRICS.forEach((x) => { out[x.k] = cnt[x.k] ? acc[x.k] / cnt[x.k] : null; });
+    return out;
+  }
+
+  function metricsTip(label, m) {
+    return label + ' — ' + RADAR6.map((ax) => ax.label + ' ' + (hasNum(m && m[ax.k]) ? fmtMetric(ax.k, m[ax.k]) : '-')).join(' · ');
+  }
+
   const HEX = { cx: 160, cy: 94, r: 68 };
   function hexPoint(i, n, r) {
     const a = (-90 + i * 360 / n) * Math.PI / 180;
@@ -434,6 +461,7 @@
     }).join(' ');
   }
 
+  // id 177: 평상시에는 10인 평균 정육각형(기준)만, 멤버 hover/클릭 시 그 멤버 폴리곤을 함께
   function drawHex() {
     const svg = $('#radar6');
     if (!svg) return null;
@@ -455,40 +483,85 @@
       g += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="var(--sub)" font-size="8.4" font-weight="700" text-anchor="${anchor}" dominant-baseline="middle" font-family="'Squad Tech','Squad Kr',sans-serif">${ax.label}</text>`;
     });
 
-    const b = teamMetrics('blue');
-    const r = teamMetrics('red');
-    // 축별 스케일 — 두 팀 중 큰 쪽이 링의 82%에 닿도록 (값이 없는 축은 최소 모양)
+    const avg = allMetrics();
+    const cand = S.radarHover || S.radarPick;
+    const sel = cand && S.snap && S.snap.members && S.snap.members[cand] ? cand : null;
+    const selM = sel ? (S.snap.members[sel].metrics || {}) : null;
+    // 축별 스케일 — 10인 평균·선택 멤버 중 큰 쪽이 링의 82%에 닿도록(값이 없는 축은 0)
     const axisMax = RADAR6.map((ax) => {
-      const m = Math.max(Math.abs(hasNum(b[ax.k]) ? b[ax.k] : 0), Math.abs(hasNum(r[ax.k]) ? r[ax.k] : 0)) * 1.22;
+      const a = hasNum(avg[ax.k]) ? Math.abs(avg[ax.k]) : 0;
+      const b = selM && hasNum(selM[ax.k]) ? Math.abs(selM[ax.k]) : 0;
+      const m = Math.max(a, b) * 1.22;
       return m || ax.max;
     });
-    const nb = RADAR6.map((ax, i) => (hasNum(b[ax.k]) ? Math.min(1, Math.abs(b[ax.k]) / axisMax[i]) : 0));
-    const nr = RADAR6.map((ax, i) => (hasNum(r[ax.k]) ? Math.min(1, Math.abs(r[ax.k]) / axisMax[i]) : 0));
-    g += `<polygon class="radar-shape radar-red rx-fill" points="${hexShape(nr)}"></polygon>`;
-    g += `<polygon class="radar-shape radar-blue rx-fill" points="${hexShape(nb)}"></polygon>`;
+    const navg = RADAR6.map((ax, i) => (hasNum(avg[ax.k]) ? Math.min(1, Math.abs(avg[ax.k]) / axisMax[i]) : 0));
+    g += `<polygon class="radar-shape radar-blue radar-avg rx-fill" data-series="avg" points="${hexShape(navg)}"><title>${esc(metricsTip('10인 평균', avg))}</title></polygon>`;
+    let nsel = null;
+    if (sel) {
+      nsel = RADAR6.map((ax, i) => (hasNum(selM[ax.k]) ? Math.min(1, Math.abs(selM[ax.k]) / axisMax[i]) : 0));
+      g += `<polygon class="radar-shape radar-red radar-picked rx-fill" data-series="member" data-name="${esc(sel)}" points="${hexShape(nsel)}"><title>${esc(metricsTip(sel, selM))}</title></polygon>`;
+    }
     svg.innerHTML = g;
-    return { blue: nb, red: nr, rawBlue: b, rawRed: r, axisMax };
+    svg.dataset.sel = sel || '';
+    const hint = $('#radar6Hint');
+    if (hint) {
+      const txt = sel
+        ? `선택: ${sel} — 노랑 10인 평균 · 보라 선택 멤버`
+        : '멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균 대비';
+      if (hint.textContent !== txt) hint.textContent = txt;
+    }
+    return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, selName: sel };
+  }
+
+  function setRadarHover(name) {
+    if (S.radarHover === name) return;
+    S.radarHover = name || null;
+    drawHex();
   }
 
   function setTab(view) {
-    S.view = view === 'lobby' ? 'lobby' : (view === 'ghost' ? 'ghost' : 'synergy');
+    const v = view === 'lobby' ? 'lobby' : (view === 'ghost' ? 'ghost' : 'synergy');
+    if (S.view === v && !S.collapsed) {
+      // id 182-1: 활성 탭을 한 번 더 클릭하면 내용을 접어 뒷배경만 보이게(토글)
+      S.collapsed = true; applyTabView(); return;
+    }
+    S.view = v;
+    S.collapsed = false;
+    applyTabView();
+  }
+
+  function applyTabView() {
     $$('#sideTabs .side-tab').forEach((b) => {
       const on = b.dataset.view === S.view;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.classList.toggle('on', on && !S.collapsed);
+      b.setAttribute('aria-selected', on && !S.collapsed ? 'true' : 'false');
     });
     const views = { lobby: $('#viewLobby'), synergy: $('#viewSynergy'), ghost: $('#viewGhost') };
-    Object.keys(views).forEach((k) => { if (views[k]) views[k].hidden = S.view !== k; });
+    Object.keys(views).forEach((k) => { if (views[k]) views[k].hidden = S.collapsed || S.view !== k; });
+    const side = $('#side');
+    if (side) side.classList.toggle('is-collapsed', !!S.collapsed);
+    if (S.collapsed) return;
     if (S.view === 'lobby') { buildLobby(); drawHex(); }
     if (S.view === 'ghost') renderGhost(S.snap && S.snap.ghost);
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  👻 고스트밴픽왕 (스해분PRO · id 163)
-  //  — 1차 시안(오른쪽 패널 부착형) 베이스. 기여도 바·지표 수치는 뺀 깔끔한 카드:
-  //    밴/픽 탭 · Top 3(초상화·이름·맥락·확신도 배지·이유 태그) · 노밴 줄
+  //  👻 고스트밴픽왕 (스해분PRO · id 163 + id 182-2)
+  //  — 밴/픽 탭 · 기준(전체/포지션별/적팀 멤버별) 필터 · 최대 10개 추천 카드
   // ═══════════════════════════════════════════════════════════
   function confClass(c) { return c === '상' ? 'high' : (c === '중' ? 'mid' : 'low'); }
+
+  const GP_POS = [
+    { k: 'ALL', l: '전체' }, { k: 'TOP', l: '탑' }, { k: 'JUNGLE', l: '정글' },
+    { k: 'MIDDLE', l: '미드' }, { k: 'BOTTOM', l: '원딜' }, { k: 'UTILITY', l: '서폿' },
+  ];
+
+  function ghostEnemies(g) {
+    if (g && Array.isArray(g.enemies) && g.enemies.length) return g.enemies;
+    const t = S.snap && S.snap.teams && S.snap.teams.red;
+    return (((t && t.slots) || []).filter((s) => s && !s.empty && s.name))
+      .map((s) => ({ name: s.name, pos: s.pos || 'NONE', posLabel: s.posLabel || POS_LABEL[s.pos] || '' }));
+  }
 
   function renderGhost(g) {
     const box = $('#ghostPanel');
@@ -503,13 +576,23 @@
       return;
     }
     const mode = S.gtab || g.mode || 'ban';
-    const sig = JSON.stringify([g, mode]);
+    const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';
+    const pos = S.gpos || 'ALL';
+    const mem = S.gmem || '';
+    const enemies = ghostEnemies(g);
+    const sig = JSON.stringify([g, mode, cat, pos, mem, enemies]);
     if (box._sig === sig) return;
     box._sig = sig;
-    const cards = mode === 'pick' ? (g.picks || []) : (g.bans || []);
+    const base = mode === 'pick' ? (g.picks || []) : (g.bans || []);
+    let cards = base;
+    if (cat === 'pos' && pos !== 'ALL') cards = base.filter((c) => String(c.pos || '').toUpperCase() === pos);
+    if (cat === 'member' && mem) cards = base.filter((c) => String(c.target || '') === mem);
     const obj = (g.objective || {})[mode] || '';
     const cardHtml = (c) => {
       const r = Number(c.rank) || 1;
+      const posLbl = POS_LABEL[String(c.pos || '').toUpperCase()] || '';
+      const catTags = (posLbl ? `<span class="tg cat">${esc(posLbl)}</span>` : '')
+        + (c.target ? `<span class="tg vs">vs ${esc(c.target)}</span>` : '');
       const tags = (c.tags || []).map((t) => `<span class="tg ${esc(t.k || 'sig')}">${esc(t.t)}</span>`).join('');
       const icon = c.icon
         ? `<img src="${esc(c.icon)}" alt="${esc(c.champ || '')}" loading="lazy" onerror="this.remove()">`
@@ -521,10 +604,18 @@
           <div class="gname"><b>${esc(c.champ || '')}</b><span>${esc(c.context || '')}</span></div>
           <span class="conf ${confClass(c.confidence)}">확신도 ${esc(c.confidence || '하')}</span>
         </div>
-        <div class="gtags">${tags}</div>
+        <div class="gtags">${catTags}${tags}</div>
       </article>`;
     };
     const nb = g.noban;
+    const posChips = GP_POS.map((p) => `<button class="gp-chip${pos === p.k ? ' is-on' : ''}" type="button" data-gpos="${p.k}">${p.l}</button>`).join('');
+    const memChips = enemies.map((e) => {
+      const lbl = (String(e.name || '').split('#')[0] || e.name || '') + (e.posLabel ? ' · ' + e.posLabel : '');
+      return `<button class="gp-chip${mem === e.name ? ' is-on' : ''}" type="button" data-gmem="${esc(e.name || '')}" title="${esc(e.name || '')}">${esc(lbl)}</button>`;
+    }).join('');
+    const filterLabel = cat === 'pos'
+      ? ('포지션별 · ' + ((GP_POS.find((p) => p.k === pos) || {}).l || '전체'))
+      : (cat === 'member' ? ('적팀 멤버별 · ' + (mem ? mem.split('#')[0] : '전체')) : '전체');
     box.innerHTML = `
       <header class="gh-head">
         <span class="gh-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.4-2-2.3 2-2.3-2-2.3 2L7.4 18 5 20z"/><circle cx="9.4" cy="10.6" r="1.15"/><circle cx="14.6" cy="10.6" r="1.15"/><path d="M10.6 14.4h2.8"/></svg></span>
@@ -537,9 +628,17 @@
         <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${(g.picks || []).length}</span></button>
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
+      <div class="gp-cats" role="group" aria-label="추천 기준">
+        <button class="gp-cat${cat === 'all' ? ' is-on' : ''}" type="button" data-gcat="all">전체</button>
+        <button class="gp-cat${cat === 'pos' ? ' is-on' : ''}" type="button" data-gcat="pos">포지션별</button>
+        <button class="gp-cat${cat === 'member' ? ' is-on' : ''}" type="button" data-gcat="member">적팀 멤버별</button>
+      </div>
+      ${cat === 'pos' ? `<div class="gp-chips" role="group" aria-label="포지션 선택">${posChips}</div>` : ''}
+      ${cat === 'member' ? `<div class="gp-chips" role="group" aria-label="적팀 멤버 선택"><button class="gp-chip${mem === '' ? ' is-on' : ''}" type="button" data-gmem="">전체</button>${memChips}</div>` : ''}
+      ${cat !== 'all' ? `<p class="gp-filter-note">${esc(filterLabel)} — 추천 <b>${cards.length}</b>개</p>` : ''}
       ${obj ? `<p class="gp-objective">${esc(obj)}</p>` : ''}
       <div class="gp-body">
-        ${cards.map(cardHtml).join('') || '<div class="gh-empty"><p>추천할 후보가 없어요</p></div>'}
+        ${cards.map(cardHtml).join('') || '<div class="gh-empty"><p>이 기준에 맞는 추천이 없어요</p></div>'}
         ${(mode === 'ban' && nb) ? `<p class="gp-noban">🚫 <b>${esc(nb.champ)}</b> — ${esc(nb.why || '')}</p>` : ''}
       </div>
       <footer class="gh-foot">
@@ -554,17 +653,20 @@
   // ═══════════════════════════════════════════════════════════
   function graphConfig(kind) {
     if (kind === 'hex') {
+      // id 177: 10인 평균(노랑) + 선택 멤버(보라) — 선택 없으면 평균만
       const hex = drawHex() || {};
-      const b = hex.rawBlue || {}, r = hex.rawRed || {};
+      const avg = hex.rawAvg || {};
+      const selM = hex.rawSel || null;
       const scale = hex.axisMax || RADAR6.map((ax) => ax.max);
-      const val = (ax, v) => (hasNum(v) ? Math.min(1, Math.abs(v) / scale[RADAR6.indexOf(ax)]) : 0);
+      const val = (i, v) => (hasNum(v) ? Math.min(1, Math.abs(v) / scale[i]) : 0);
       return {
-        title: '6지표 레이더 · 확대',
+        title: '6지표 레이더 · 확대' + (hex.selName ? ' — ' + hex.selName : ''),
         axes: RADAR6.map((ax) => ({ label: ax.label, sub: ax.sub })),
-        blue: RADAR6.map((ax) => val(ax, b[ax.k])),
-        red: RADAR6.map((ax) => val(ax, r[ax.k])),
-        blueText: RADAR6.map((ax) => fmtMetric(ax.k, b[ax.k])),
-        redText: RADAR6.map((ax) => fmtMetric(ax.k, r[ax.k])),
+        blue: RADAR6.map((ax, i) => val(i, avg[ax.k])),
+        red: RADAR6.map((ax, i) => (selM && hasNum(selM[ax.k]) ? val(i, selM[ax.k]) : 0)),
+        blueText: RADAR6.map((ax) => fmtMetric(ax.k, avg[ax.k])),
+        redText: RADAR6.map((ax) => (selM ? fmtMetric(ax.k, selM[ax.k]) : null)),
+        hasRed: !!selM,
       };
     }
     const radar = (S.snap && S.snap.radar) || {};
@@ -577,6 +679,7 @@
       red: (radar.red || []).map((v) => (v == null ? 0 : v / max)),
       blueText: (radar.blue || []).map((v) => (v == null ? '-' : Number(v).toFixed(1))),
       redText: (radar.red || []).map((v) => (v == null ? '-' : Number(v).toFixed(1))),
+      hasRed: true,
     };
   }
 
@@ -600,7 +703,7 @@
       const k = Math.max(0.06, Math.min(1, v || 0));
       return pt(i, R * k).map((x) => x.toFixed(1)).join(',');
     }).join(' ');
-    g += `<polygon class="gm-r" points="${shape(cfg.red)}"></polygon>`;
+    g += cfg.hasRed !== false ? `<polygon class="gm-r" points="${shape(cfg.red)}"></polygon>` : '';
     g += `<polygon class="gm-b" points="${shape(cfg.blue)}"></polygon>`;
     // 눈금(%)·축 라벨은 도형 위에 올려 항상 읽히게
     [0.25, 0.5, 0.75, 1].forEach((k) => {
@@ -628,6 +731,9 @@
     if (!modal) return false;
     const cfg = graphConfig(kind === 'hex' ? 'hex' : 'pent');
     $('#graphModalTitle').textContent = cfg.title;
+    const la = $('#gmLegA'); const lb = $('#gmLegB');
+    if (la) la.textContent = kind === 'hex' ? '10인 평균' : '블루';
+    if (lb) lb.textContent = kind === 'hex' ? '선택 멤버' : '레드';
     const body = $('.gmodal-body', modal);
     body.innerHTML = graphSvg(cfg) + graphTable(cfg);
     modal.hidden = false;
@@ -647,6 +753,9 @@
   function applyState(snap) {
     if (!snap || snap.ok === false) return;
     S.snap = snap;
+    const names = new Set((snap.lobby || []).map((r) => r.name));
+    if (S.radarPick && !names.has(S.radarPick)) S.radarPick = null;
+    if (S.radarHover && !names.has(S.radarHover)) S.radarHover = null;
     const sig = JSON.stringify([
       snap.members || null, snap.lobby || null, snap.radar || null, snap.ghost || null,
       (snap.teams && snap.teams.blue && snap.teams.blue.slots || []).map((s) => s && (s.name || '')),
@@ -696,12 +805,40 @@
       list._bound = true;
       list.addEventListener('click', (e) => {
         const row = e.target.closest('.lobby-row');
-        if (row) open(row.dataset.side, Number(row.dataset.idx));
+        if (!row) return;
+        // id 177: 클릭한 멤버를 레이더에 고정 표시 + 멤버 팝업 열기
+        S.radarPick = row.dataset.name || null;
+        drawHex();
+        open(row.dataset.side, Number(row.dataset.idx));
+      });
+      list.addEventListener('mouseover', (e) => {
+        const row = e.target.closest('.lobby-row');
+        if (row) setRadarHover(row.dataset.name || null);
+      });
+      list.addEventListener('mouseout', (e) => {
+        const row = e.target.closest('.lobby-row');
+        if (!row) return;
+        const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.lobby-row') : null;
+        if (to === row) return;
+        setRadarHover(null);
+      });
+      list.addEventListener('focusin', (e) => {
+        const row = e.target.closest('.lobby-row');
+        if (row) setRadarHover(row.dataset.name || null);
+      });
+      list.addEventListener('focusout', (e) => {
+        const row = e.target.closest('.lobby-row');
+        if (row) setRadarHover(null);
       });
       list.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         const row = e.target.closest('.lobby-row');
-        if (row) { e.preventDefault(); open(row.dataset.side, Number(row.dataset.idx)); }
+        if (row) {
+          e.preventDefault();
+          S.radarPick = row.dataset.name || null;
+          drawHex();
+          open(row.dataset.side, Number(row.dataset.idx));
+        }
       });
     }
 
@@ -717,10 +854,20 @@
     if (gp && !gp._bound) {
       gp._bound = true;
       gp.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-gtab]');
-        if (!b) return;
-        S.gtab = b.dataset.gtab === 'pick' ? 'pick' : 'ban';
-        renderGhost(S.snap && S.snap.ghost);
+        const gt = e.target.closest('[data-gtab]');
+        if (gt) { S.gtab = gt.dataset.gtab === 'pick' ? 'pick' : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
+        const gc = e.target.closest('[data-gcat]');
+        if (gc) {
+          S.gcat = gc.dataset.gcat === 'pos' || gc.dataset.gcat === 'member' ? gc.dataset.gcat : 'all';
+          if (S.gcat === 'pos') S.gpos = 'ALL';
+          if (S.gcat === 'member') S.gmem = '';
+          renderGhost(S.snap && S.snap.ghost);
+          return;
+        }
+        const gpo = e.target.closest('[data-gpos]');
+        if (gpo) { S.gpos = gpo.dataset.gpos || 'ALL'; renderGhost(S.snap && S.snap.ghost); return; }
+        const gm2 = e.target.closest('[data-gmem]');
+        if (gm2) { S.gmem = gm2.getAttribute('data-gmem') || ''; renderGhost(S.snap && S.snap.ghost); return; }
       });
     }
 
@@ -761,7 +908,11 @@
       mode: S.stage ? S.stage.dataset.mode : null,
       windows: S.stage ? $$('.mpop', S.stage).length : 0,
       view: S.view,
+      collapsed: !!S.collapsed,
       modal: S.modalKind || null,
+      gcat: S.gcat, gpos: S.gpos, gmem: S.gmem,
+      radarSel: (S.radarHover || S.radarPick) || null,
+      radarPick: S.radarPick || null,
     }),
   };
 
