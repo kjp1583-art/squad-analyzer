@@ -1178,7 +1178,8 @@ class BriefPresetTest(unittest.TestCase):
         self.assertIn('id="briefSeg"', self.html)
         self.assertIn('data-brief="normal"', self.html)
         self.assertIn('data-brief="ahri"', self.html)
-        self.assertIn("일반은 현재 기본 브리핑 세팅, 아리는 기존 브리핑을 모두 비운 아리님 전용 프리셋이에요.", self.html)
+        # [16차 id 243] 아리님 문구로 교체(2026-12-17 18:05 요청)
+        self.assertIn("일반은 기본 브리핑 세팅, 아리는 아리님이 제작하고 있는 다른 형태의 브리핑 프리셋이에요.", self.html)
         fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
         self.assertIn("briefPreset", fields, "dirty·저장·경고 원복에 포함")
         self.assertIn("brief_preset", self.js)
@@ -3917,6 +3918,12 @@ class SixteenthBuild16Test(unittest.TestCase):
         self.assertIn("closeAll();", seg, "어느 창을 눌러도 매치업 팝업 전체가 닫힌다")
         self.assertNotIn("close(w.dataset.side, true);", seg, "예전에는 누른 쪽 창만 닫혔다")
         self.assertNotIn("w.dataset.side === 'center'", seg)
+
+    # ── 11. id 243 브리핑 프리셋 설명 문구 ─────────────────────────
+    def test_id243_brief_preset_wording(self):
+        html = read(os.path.join(WEB, "index.html"))
+        self.assertIn("일반은 기본 브리핑 세팅, 아리는 아리님이 제작하고 있는 다른 형태의 브리핑 프리셋이에요.", html)
+        self.assertNotIn("기존 브리핑을 모두 비운 아리님 전용 프리셋", html)
 
     # ── 10. id 242 설정 테마 색에서 '내 이미지' 칸 제거 ──────────────
     def test_id242_no_image_theme(self):
