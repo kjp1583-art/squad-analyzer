@@ -54,6 +54,24 @@ TIER_LABEL = {"IRON": "아이언", "BRONZE": "브론즈", "SILVER": "실버", "G
               "PLATINUM": "플래티넘", "EMERALD": "에메랄드", "DIAMOND": "다이아",
               "MASTER": "마스터", "GRANDMASTER": "그랜드마스터", "CHALLENGER": "챌린저",
               "UNRANKED": "언랭"}
+# 🎖 [23차 id 297] 아이언~다이아몬드는 디비전 숫자까지 붙여 표시한다(플래티넘 4).
+#    마스터 이상·언랭은 디비전이 없으므로 티어명만. rank 는 LCU division / Riot rank 의
+#    로마숫자(I~IV)나 숫자(1~4) 어느 쪽이 와도 받는다.
+TIER_DIVISION_TIERS = ("IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND")
+TIER_DIVISION_NUM = {"I": "1", "II": "2", "III": "3", "IV": "4",
+                     "1": "1", "2": "2", "3": "3", "4": "4"}
+
+
+def tier_label(tier, rank=""):
+    """티어 코드 + 디비전(rank) → 표시 이름. 예: ('PLATINUM', 'IV') → '플래티넘 4'."""
+    label = TIER_LABEL.get(tier, "")
+    if tier in TIER_DIVISION_TIERS:
+        num = TIER_DIVISION_NUM.get(str(rank or "").strip().upper(), "")
+        if num:
+            return "%s %s" % (label, num)
+    return label
+
+
 # 🎯 [15차 id 229] 롤(솔로랭크) 티어 순서 — 아이언 0 … 챌린저 9, 언랭은 그 아래(-1)
 LOL_TIER_RANK = {"UNRANKED": -1, "IRON": 0, "BRONZE": 1, "SILVER": 2, "GOLD": 3,
                  "PLATINUM": 4, "EMERALD": 5, "DIAMOND": 6, "MASTER": 7,
@@ -274,7 +292,7 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
         "posLabel": POS_LABEL.get(pos, ""),
         "name": name,
         "tier": tier,
-        "tierLabel": TIER_LABEL.get(tier, ""),
+        "tierLabel": tier_label(tier, _d(p, "rank") or _d(p, "division")),
         "itier": itier,
         "lp": lp,
         "power": power,
