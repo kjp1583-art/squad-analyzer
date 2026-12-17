@@ -75,27 +75,55 @@
     return v + (s[(m - 20) % 10] || s[m] || s[0]);
   }
 
-  // 대기실 인원 전체에서 지표별 최고값(1위) — 없으면 0
-  function metricCeil(k) {
-    let m = 0;
+  // ── 11차 id 195-2·3 ────────────────────────────────────────
+  //  · 2: 세부정보 가로줄 게이지 = 10등(최솟값) 0% ~ 1등(최댓값) 100% — (v - min) / (max - min)
+  //  · 3: 레이더 = 10등(최솟값) 중심 0% · 10명 평균 50% · 1등 100%
+  //  값이 있는 대기실 인원만 세고, 한 명도 없으면 has:false (미수집 지표)
+  function metricRange(k) {
+    let mn = null, mx = null, n = 0;
     const members = (S.snap && S.snap.members) || {};
     Object.keys(members).forEach((nm) => {
       const v = members[nm] && members[nm].metrics ? members[nm].metrics[k] : null;
-      if (hasNum(v)) m = Math.max(m, Math.abs(Number(v)));
+      if (!hasNum(v)) return;
+      const x = Number(v);
+      n += 1;
+      if (mn === null || x < mn) mn = x;
+      if (mx === null || x > mx) mx = x;
     });
-    return m;
+    return { has: n > 0, min: mn === null ? 0 : mn, max: mx === null ? 0 : mx };
   }
 
-  // 0 ~ 평균 → 0% ~ 50%, 평균 ~ 1위 → 50% ~ 100% (0 나눗셈 방지, 기준이 0이면 0)
-  function axisPos(v, avgV, maxV) {
-    const a = hasNum(v) ? Math.abs(Number(v)) : 0;
-    const av = hasNum(avgV) ? Math.abs(Number(avgV)) : 0;
-    const mx = hasNum(maxV) ? Math.abs(Number(maxV)) : 0;
-    if (a <= 0 || mx <= 0) return 0;
-    if (a <= av) return av > 0 ? 0.5 * (a / av) : 0;
-    const span = mx - av;
-    if (span <= 0) return 1;
-    return Math.min(1, 0.5 + 0.5 * ((a - av) / span));
+  // 지표별 최고값(1위) — 없으면 0 (레이더 바깥 테두리 = 100%)
+  function metricCeil(k) {
+    return metricRange(k).max;
+  }
+
+  // 지표 가로줄 채움 % — 10등(최솟값) 0%, 1등(최댓값) 100% (모두 같으면 50%)
+  function metricPct(k, v) {
+    if (!hasNum(v)) return 0;
+    const r = metricRange(k);
+    if (!r.has) return 0;
+    const span = r.max - r.min;
+    if (span <= 0) return 50;                 // 10명 모두 같은 값 — 0 나눗셈 방지
+    return Math.max(0, Math.min(100, ((Number(v) - r.min) / span) * 100));
+  }
+
+  // 10등(최솟값) → 0%, 10명 평균 → 50%, 1등(최댓값) → 100% (0 나눗셈 방지)
+  function axisPos(v, minV, avgV, maxV) {
+    if (!hasNum(v) || !hasNum(minV) || !hasNum(avgV) || !hasNum(maxV)) return 0;
+    const a = Number(v);
+    const mn = Number(minV);
+    const av = Number(avgV);
+    const mx = Number(maxV);
+    if (mx - mn <= 0) return 0.5;             // 모두 같은 값 — 가운데(0 나눗셈 방지)
+    if (a <= av) {
+      const lo = av - mn;
+      if (lo <= 0) return 0.5;
+      return Math.max(0, Math.min(0.5, 0.5 * ((a - mn) / lo)));
+    }
+    const hi = mx - av;
+    if (hi <= 0) return 0.5;
+    return Math.max(0.5, Math.min(1, 0.5 + 0.5 * ((a - av) / hi)));
   }
 
   function allMetricMax() {
@@ -104,8 +132,14 @@
     return out;
   }
 
+  function allMetricMin() {
+    const out = {};
+    RADAR6.forEach((ax) => { out[ax.k] = metricRange(ax.k).min; });
+    return out;
+  }
+
   const S = { blue: null, red: null, snap: null, stage: null, view: 'synergy', modalKind: null, sig: '',
-              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
+              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '', mpopCount: 0,
               collapsed: false, radarHover: null, radarPick: null };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
@@ -185,8 +219,8 @@
     const rows = METRICS.map((m) => {
       const has = hasNum((d.metrics || {})[m.k]);
       const v = has ? Number(d.metrics[m.k]) : 0;
-      const ceil = metricCeil(m.k);           // [10차 2-2] 10명 중 1위 = 100%
-      const pct = has && ceil ? Math.max(0, Math.min(100, (Math.abs(v) / ceil) * 100)) : 0;
+      // [11차 id 195-2] 10등(최솟값) = 0%(안 참) ~ 1등 = 100%(가로줄 꽉 참)
+      const pct = has ? metricPct(m.k, v) : 0;
       const cls = has ? (v < 0 ? 'dim' : '') : 'is-nodata';
       const rk = d.ranks && d.ranks[m.k];
       let rankHtml = '';
@@ -343,9 +377,18 @@
     stage.dataset.mode = both ? 'both' : (S.blue ? 'blue' : 'red');
   }
 
+  // ── 11차 id 196: 매치업 3창 등장 애니메이션 ──────────────────
+  //  · 가운데 세로선이 위→아래로 그어지고 → 가운데 MATCH UP 창이 좌우로 펼쳐지고
+  //    → 그 뒤 옆 창(블루/레드)이 가운데에서 바깥으로 스윽- 밀려 나온다.
+  //  · [✨ 애니메이션] 토글이 꺼져 있으면(html[data-anim="off"]) 즉시 열린다.
+  function animOn() {
+    try { return document.documentElement.getAttribute('data-anim') !== 'off'; } catch (e) { return true; }
+  }
+
   function render() {
     if (!(S.blue || S.red)) {
       if (S.stage) { S.stage.remove(); S.stage = null; }
+      S.mpopCount = 0;
       return;
     }
     const stage = ensureStage();
@@ -360,6 +403,24 @@
     { const w = S.red ? buildSide('red', S.red.idx) : null;
       if (w) stage.appendChild(w);
       else { const g = document.createElement('div'); g.className = 'mpop-ghost'; g.setAttribute('aria-hidden', 'true'); stage.appendChild(g); } }
+    // [11차 id 196] 등장 애니메이션 — 처음 열면 세로선→가운데 펼침→옆 창 슬라이드,
+    //  이미 열린 상태에서 옆 창이 추가되면 그 창만 슬라이드, 같은 창의 멤버만 바뀌면 애니메이션 없음.
+    const cnt = (S.blue ? 1 : 0) + (S.red ? 1 : 0);
+    const prevCnt = S.mpopCount || 0;
+    const fresh = prevCnt === 0;
+    const grew = cnt > prevCnt;
+    S.mpopCount = cnt;
+    stage.classList.remove('is-anim-draw', 'is-anim-center', 'is-anim-side');
+    stage.style.removeProperty('--mpop-sd');
+    if (animOn() && (fresh || grew)) {
+      const draw = document.createElement('i');
+      draw.className = 'mpop-draw';
+      draw.setAttribute('aria-hidden', 'true');
+      stage.appendChild(draw);
+      stage.classList.add('is-anim-side');
+      stage.style.setProperty('--mpop-sd', fresh ? '.40s' : '0s');
+      if (fresh) stage.classList.add('is-anim-draw', 'is-anim-center');
+    }
     // id 178: 팝업 창 자체를 클릭해도 닫힌다(✕·바깥 클릭·ESC 와 동일). 가운데 창 클릭 → 전체 닫기
     stage.onclick = (e) => {
       const w = e.target.closest('.mpop');
@@ -412,7 +473,7 @@
   //    · 왼쪽 라인별 플레이 비중 · 오른쪽 라인별 모스트픽/고승률픽 · 하단 6지표 카드
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const MDP = { name: null, row: null, stage: null };
+  const MDP = { name: null, row: null, stage: null, timer: 0 };
 
   function mdpMember(name) {
     return name && S.snap && S.snap.members ? (S.snap.members[name] || null) : null;
@@ -532,8 +593,8 @@
       </div>`;
     }
     const v = Number(raw);
-    const ceil = metricCeil(mt.k);              // [10차 2-2] 1위 = 100%, 최솟값 0
-    const pct = ceil ? Math.max(0, Math.min(100, (Math.abs(v) / ceil) * 100)) : 0;
+    // [11차 id 195-2] 10등(최솟값) = 0% ~ 1등 = 100% — 대기실 상세 팝업도 같은 기준
+    const pct = metricPct(mt.k, v);
     const rk = rank && rank.rank ? ordinal(rank.rank) : '';
     return `<div class="mdp-mcard" data-metric="${mt.k}">
       <div class="mc-top"><b>${mt.label}</b>${rk ? `<span title="대기실 ${rank.total}명 중 ${rank.rank}위">${rk}</span>` : ''}</div>
@@ -618,6 +679,9 @@
     if (!st) return;
     st.hidden = false;
     st.innerHTML = mdpHtml(m);
+    // [11차 id 197] 열기 — 가운데 가로줄이 좌우로 생기고 → 위아래로 펼쳐지며 지표가 보인다
+    const mEl = st.querySelector('.mdp');
+    if (mEl && animOn()) mEl.classList.add('is-opening');
     st.onclick = (e) => {
       if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }   // 팝업 몸통 클릭 → 닫힘
     };
@@ -632,6 +696,7 @@
 
   function mdpOpen(name, row) {
     if (!mdpMember(name)) return false;
+    clearTimeout(MDP.timer);
     MDP.name = name;
     mdpMarkRow(row || null);
     mdpRender();
@@ -639,10 +704,21 @@
   }
 
   function mdpClose(quiet) {
+    const finish = () => {
+      if (MDP.stage) { MDP.stage.hidden = true; MDP.stage.innerHTML = ''; }
+      if (!quiet) window.dispatchEvent(new CustomEvent('mdp:closed'));
+    };
+    const el = MDP.stage && !MDP.stage.hidden ? MDP.stage.querySelector('.mdp') : null;
     MDP.name = null;
     mdpMarkRow(null);
-    if (MDP.stage) { MDP.stage.hidden = true; MDP.stage.innerHTML = ''; }
-    if (!quiet) window.dispatchEvent(new CustomEvent('mdp:closed'));
+    clearTimeout(MDP.timer);
+    // [11차 id 197] 닫기는 역재생 — 위아래로 접혀 가운데 가로줄로 모인 뒤 가로줄이 가운데로 수축
+    if (el && animOn() && !el.classList.contains('is-closing')) {
+      el.classList.add('is-closing');
+      MDP.timer = setTimeout(finish, 420);
+      return;
+    }
+    finish();
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -738,7 +814,7 @@
   function hexShape(vals) {
     const n = RADAR6.length;
     return vals.map((v, i) => {
-      const k = Math.max(0.09, Math.min(1, v));
+      const k = Math.max(0, Math.min(1, v));   // [11차 id 195-3] 10등(최솟값)은 중심(0%)
       return hexPoint(i, n, HEX.r * k).map((x) => x.toFixed(1)).join(',');
     }).join(' ');
   }
@@ -770,29 +846,31 @@
     const cand = S.radarHover || S.radarPick;
     const sel = cand && S.snap && S.snap.members && S.snap.members[cand] ? cand : null;
     const selM = sel ? (S.snap.members[sel].metrics || {}) : null;
-    // [10차 id 193 1-1·1-2] 축 스케일 고정 — 10인 평균 = 링 50%, 10명 중 1위 = 링 100%
+    // [11차 id 195-3] 축 스케일 — 10등(최솟값) = 중심 0%, 10명 평균 = 링 50%, 1등 = 링 100%
     //  · 아무도 값이 없는 지표(15분 지표 등)는 기준 육각형이 무너지지 않도록 50% 에 둔다(미수집 표시)
     const axisMax = allMetricMax();
-    const pending = RADAR6.map((ax) => !(axisMax[ax.k] > 0));
-    const navg = RADAR6.map((ax, i) => (pending[i] ? 0.5 : axisPos(avg[ax.k], avg[ax.k], axisMax[ax.k])));
+    const axisMin = allMetricMin();
+    const pending = RADAR6.map((ax) => !(metricRange(ax.k).has));
+    const navg = RADAR6.map((ax, i) => (pending[i] ? 0.5 : axisPos(avg[ax.k], axisMin[ax.k], avg[ax.k], axisMax[ax.k])));
     g += `<polygon class="radar-shape radar-blue radar-avg rx-fill" data-series="avg" points="${hexShape(navg)}"><title>${esc(metricsTip('10인 평균', avg))}</title></polygon>`;
     let nsel = null;
     if (sel) {
-      nsel = RADAR6.map((ax, i) => (pending[i] ? 0.5 : axisPos(selM[ax.k], avg[ax.k], axisMax[ax.k])));
+      nsel = RADAR6.map((ax, i) => (pending[i] ? 0.5 : axisPos(selM[ax.k], axisMin[ax.k], avg[ax.k], axisMax[ax.k])));
       g += `<polygon class="radar-shape radar-red radar-picked rx-fill" data-series="member" data-name="${esc(sel)}" points="${hexShape(nsel)}"><title>${esc(metricsTip(sel, selM))}</title></polygon>`;
     }
     svg.innerHTML = g;
     svg.dataset.sel = sel || '';
     svg.dataset.avg = RADAR6.map((ax) => (hasNum(avg[ax.k]) ? Number(avg[ax.k]).toFixed(2) : '')).join(',');
     svg.dataset.max = RADAR6.map((ax) => (axisMax[ax.k] ? Number(axisMax[ax.k]).toFixed(2) : '')).join(',');
+    svg.dataset.min = RADAR6.map((ax) => (metricRange(ax.k).has ? Number(axisMin[ax.k]).toFixed(2) : '')).join(',');
     const hint = $('#radar6Hint');
     if (hint) {
       const txt = sel
         ? `선택: ${sel} — 노랑 10인 평균(50%) · 보라 선택 멤버`
-        : '멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균(50%) · 바깥 테두리 10명 중 1위(100%)';
+        : '멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균(50%) · 바깥 테두리 10명 중 1위(100%) · 중심 10등(0%)';
       if (hint.textContent !== txt) hint.textContent = txt;
     }
-    return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, selName: sel };
+    return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, axisMin, selName: sel };
   }
 
   function setRadarHover(name) {
@@ -824,9 +902,60 @@
     Object.keys(views).forEach((k) => { if (views[k]) views[k].hidden = S.collapsed || S.view !== k; });
     const side = $('#side');
     if (side) side.classList.toggle('is-collapsed', !!S.collapsed);
+    applyMemo();                                   // [11차 id 201] 접힌 뒷배경 모드 = 메모
     if (S.collapsed) return;
     if (S.view === 'lobby') { buildLobby(); drawHex(); }
     if (S.view === 'ghost') renderGhost(S.snap && S.snap.ghost);
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  🗒 메모 (11차 id 201·202)
+  //  — 오른쪽 패널에서 아무 탭도 안 눌린 '뒷배경 모드'에서만 보인다.
+  //    글은 이 PC(localStorage)에 자동 저장되고, 숨기기/다시 보이기를 기억한다.
+  // ═══════════════════════════════════════════════════════════
+  const MEMO_KEY = 'squad_memo_v1';
+  const MEMO_HIDE_KEY = 'squad_memo_hidden_v1';
+  let memoTimer = 0;
+  function memoRead(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function memoWrite(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 무시 */ } }
+
+  function applyMemo() {
+    const side = $('#side');
+    const box = $('#sideMemo');
+    const btn = $('#memoShow');
+    if (!side || !box) return;
+    const collapsed = side.classList.contains('is-collapsed');
+    const hiddenByUser = memoRead(MEMO_HIDE_KEY) === '1';
+    box.hidden = !(collapsed && !hiddenByUser);
+    if (btn) btn.hidden = !(collapsed && hiddenByUser);
+  }
+
+  function bindMemo() {
+    const ta = $('#memoText');
+    if (ta && !ta._bound) {
+      ta._bound = true;
+      const saved = memoRead(MEMO_KEY);
+      if (saved != null && ta.value !== saved) ta.value = saved;
+      ta.addEventListener('input', () => {
+        const st = $('#memoState');
+        if (st) st.textContent = '저장 중…';
+        clearTimeout(memoTimer);
+        memoTimer = setTimeout(() => {
+          memoWrite(MEMO_KEY, ta.value);
+          if (st) st.textContent = '자동 저장됨';
+        }, 250);
+      });
+    }
+    const hide = $('#memoHide');
+    if (hide && !hide._bound) {
+      hide._bound = true;
+      hide.addEventListener('click', () => { memoWrite(MEMO_HIDE_KEY, '1'); applyMemo(); });
+    }
+    const showBtn = $('#memoShow');
+    if (showBtn && !showBtn._bound) {
+      showBtn._bound = true;
+      showBtn.addEventListener('click', () => { memoWrite(MEMO_HIDE_KEY, '0'); applyMemo(); });
+    }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -867,16 +996,32 @@
     const sig = JSON.stringify([g, mode, cat, pos, mem, enemies]);
     if (box._sig === sig) return;
     box._sig = sig;
-    const base = mode === 'pick' ? (g.picks || []) : (g.bans || []);
-    let cards = base;
-    if (cat === 'pos' && pos !== 'ALL') cards = base.filter((c) => String(c.pos || '').toUpperCase() === pos);
-    if (cat === 'member' && mem) cards = base.filter((c) => String(c.target || '') === mem);
+    // [11차 id 195-4] 밴·픽·포지션별·적팀 멤버별 — 어느 탭/필터를 눌러도 최소 5개는 보여 준다
+    //  · 전체 탭은 9차 계약대로 10개까지 · 필터 탭은 걸러 낸 카드가 5개보다 적으면 남은 추천으로 채운다(보조 표시)
+    const ALL_MAX = 10;
+    const MIN_CARDS = 5;
+    const cardsFor = (m) => {
+      const base = m === 'pick' ? (g.picks || []) : (g.bans || []);
+      let out;
+      if (cat === 'pos' && pos !== 'ALL') out = base.filter((c) => String(c.pos || '').toUpperCase() === pos);
+      else if (cat === 'member' && mem) out = base.filter((c) => String(c.target || '') === mem);
+      else out = base.slice(0, ALL_MAX);
+      if (cat !== 'all' && out.length < MIN_CARDS) {
+        const extra = base.filter((c) => out.indexOf(c) < 0).slice(0, MIN_CARDS - out.length)
+          .map((c) => Object.assign({}, c, { _pad: true }));
+        out = out.concat(extra);
+      }
+      return out;
+    };
+    const cards = cardsFor(mode);
+    const banN = cardsFor('ban').length, pickN = cardsFor('pick').length;
     const obj = (g.objective || {})[mode] || '';
     const cardHtml = (c) => {
       const r = Number(c.rank) || 1;
       const posLbl = POS_LABEL[String(c.pos || '').toUpperCase()] || '';
       const catTags = (posLbl ? `<span class="tg cat">${esc(posLbl)}</span>` : '')
-        + (c.target ? `<span class="tg vs">vs ${esc(c.target)}</span>` : '');
+        + (c.target ? `<span class="tg vs">vs ${esc(c.target)}</span>` : '')
+        + (c._pad ? '<span class="tg weak">보조</span>' : '');
       const tags = (c.tags || []).map((t) => `<span class="tg ${esc(t.k || 'sig')}">${esc(t.t)}</span>`).join('');
       const icon = c.icon
         ? `<img src="${esc(c.icon)}" alt="${esc(c.champ || '')}" loading="lazy" onerror="this.remove()">`
@@ -908,8 +1053,8 @@
         <span class="gh-meta">${esc(g.meta || '')}</span>
       </header>
       <div class="gp-tabs" role="tablist" aria-label="추천 종류">
-        <button class="gp-tab${mode === 'ban' ? ' is-on' : ''}" type="button" data-gtab="ban" role="tab" aria-selected="${mode === 'ban'}">밴 추천<span class="gp-n">${(g.bans || []).length}</span></button>
-        <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${(g.picks || []).length}</span></button>
+        <button class="gp-tab${mode === 'ban' ? ' is-on' : ''}" type="button" data-gtab="ban" role="tab" aria-selected="${mode === 'ban'}">밴 추천<span class="gp-n">${banN}</span></button>
+        <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${pickN}</span></button>
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
       <div class="gp-cats" role="group" aria-label="추천 기준">
@@ -922,7 +1067,7 @@
       ${cat !== 'all' ? `<p class="gp-filter-note">${esc(filterLabel)} — 추천 <b>${cards.length}</b>개</p>` : ''}
       ${obj ? `<p class="gp-objective">${esc(obj)}</p>` : ''}
       <div class="gp-body">
-        ${cards.map(cardHtml).join('') || '<div class="gh-empty"><p>이 기준에 맞는 추천이 없어요</p></div>'}
+        ${cards.map((c, i) => cardHtml(Object.assign({}, c, { rank: i + 1 }))).join('') || '<div class="gh-empty"><p>이 기준에 맞는 추천이 없어요</p></div>'}
         ${(mode === 'ban' && nb) ? `<p class="gp-noban">🚫 <b>${esc(nb.champ)}</b> — ${esc(nb.why || '')}</p>` : ''}
       </div>
       <footer class="gh-foot">
@@ -943,7 +1088,8 @@
       const avg = hex.rawAvg || {};
       const selM = hex.rawSel || null;
       const scale = hex.axisMax || {};
-      const val = (v, k) => (scale[k] > 0 ? axisPos(v, avg[k], scale[k]) : 0.5);   // 미수집 축은 50% 기준선 위에
+      const floor = hex.axisMin || {};
+      const val = (v, k) => (scale[k] > 0 ? axisPos(v, floor[k], avg[k], scale[k]) : 0.5);   // 미수집 축은 50% 기준선 위에
       return {
         title: '6지표 레이더 · 확대' + (hex.selName ? ' — ' + hex.selName : ''),
         axes: RADAR6.map((ax) => ({ label: ax.label, sub: ax.sub })),
@@ -952,7 +1098,7 @@
         blueText: RADAR6.map((ax) => fmtMetric(ax.k, avg[ax.k])),
         redText: RADAR6.map((ax) => (selM ? fmtMetric(ax.k, selM[ax.k]) : null)),
         hasRed: !!selM,
-        scaleText: RADAR6.map((ax) => ({ avg: fmtMetric(ax.k, avg[ax.k]), max: fmtMetric(ax.k, scale[ax.k]) })),
+        scaleText: RADAR6.map((ax) => ({ min: fmtMetric(ax.k, floor[ax.k]), avg: fmtMetric(ax.k, avg[ax.k]), max: fmtMetric(ax.k, scale[ax.k]) })),
       };
     }
     const radar = (S.snap && S.snap.radar) || {};
@@ -986,7 +1132,8 @@
       g += `<line class="gm-spoke" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"></line>`;
     }
     const shape = (vals) => vals.map((v, i) => {
-      const k = Math.max(0.06, Math.min(1, v || 0));
+      const k = Math.max(0, Math.min(1, v || 0));   // [11차 id 195-3] 최솟값은 중심(0%)
+
       return pt(i, R * k).map((x) => x.toFixed(1)).join(',');
     }).join(' ');
     g += cfg.hasRed !== false ? `<polygon class="gm-r" points="${shape(cfg.red)}"></polygon>` : '';
@@ -1035,9 +1182,32 @@
     modal.style.left = ''; modal.style.top = ''; modal.style.width = ''; modal.style.height = '';
   }
 
+  // [11차 id 198] 작은 카드에서 확대창으로 커지며 열리고, 닫을 때는 작아지며 사라진다.
+  //  · 확대 기준점은 누른 카드(6지표 레이더·라인 전투력)의 중심 — 그 자리에서 자라난다.
+  //  · [✨ 애니메이션] 토글 OFF 면 즉시(animOn() false).
+  const GM = { timer: 0 };
+  function playModalIn(kind) {
+    const modal = $('#graphModal');
+    const box = modal ? $('.gmodal', modal) : null;
+    if (!modal || !box || !animOn()) return;
+    const card = $(kind === 'hex' ? '#radar6Card' : '#radarCard');
+    const mr = box.getBoundingClientRect();
+    const cr = card ? card.getBoundingClientRect() : null;
+    let ox = 50, oy = 50;
+    if (cr && mr.width > 0 && mr.height > 0) {
+      ox = Math.max(0, Math.min(100, ((cr.left + cr.width / 2) - mr.left) / mr.width * 100));
+      oy = Math.max(0, Math.min(100, ((cr.top + cr.height / 2) - mr.top) / mr.height * 100));
+    }
+    box.style.transformOrigin = ox.toFixed(1) + '% ' + oy.toFixed(1) + '%';
+    box.classList.remove('is-collapsing', 'is-expanding');
+    void box.offsetWidth;                       // 애니메이션 재시작
+    box.classList.add('is-expanding');
+  }
   function openGraphModal(kind) {
     const modal = $('#graphModal');
     if (!modal) return false;
+    const wasHidden = modal.hidden;
+    clearTimeout(GM.timer);
     const cfg = graphConfig(kind === 'hex' ? 'hex' : 'pent');
     $('#graphModalTitle').textContent = cfg.title;
     const la = $('#gmLegA'); const lb = $('#gmLegB');
@@ -1048,13 +1218,24 @@
     modal.hidden = false;
     if (kind === 'hex') placeHexModal(); else resetModalPlace();
     S.modalKind = kind;
+    if (wasHidden) playModalIn(kind);            // [11차 id 198] 카드 자리에서 커지며 열림
     window.dispatchEvent(new CustomEvent('mpop:graph', { detail: { kind } }));
     return true;
   }
   function closeGraphModal() {
     const modal = $('#graphModal');
-    if (modal) { modal.hidden = true; resetModalPlace(); }
+    const box = modal ? $('.gmodal', modal) : null;
+    const done = () => { if (modal) { modal.hidden = true; resetModalPlace(); } };
+    clearTimeout(GM.timer);
     S.modalKind = null;
+    // [11차 id 198] 닫기는 역재생 — 작아지며 사라진 뒤 숨긴다
+    if (modal && box && !modal.hidden && animOn()) {
+      box.classList.remove('is-expanding');
+      box.classList.add('is-collapsing');
+      GM.timer = setTimeout(done, 240);
+      return;
+    }
+    done();
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -1088,6 +1269,7 @@
   //  이벤트
   // ═══════════════════════════════════════════════════════════
   function bind() {
+    bindMemo();                                   // [11차 id 201·202] 메모 입력·숨기기 버튼
     ['blue', 'red'].forEach((side) => {
       const box = $(side === 'blue' ? '#blueSlots' : '#redSlots');
       if (!box || box._mpopBound) return;
@@ -1120,10 +1302,13 @@
         if (!row) return;
         // id 177: 클릭한 멤버를 레이더에 고정 표시
         // id 188: 대기실 행 클릭 = 왼쪽 팀 영역 전체를 덮는 멤버 상세 팝업(기존 매치업 창과 별개)
-        S.radarPick = row.dataset.name || null;
+        const nm = row.dataset.name || '';
+        S.radarPick = nm || null;
         drawHex();
         if (S.modalKind === 'hex') { openGraphModal('hex'); return; }
-        mdpOpen(row.dataset.name || '', row);
+        // [11차 id 199] 이미 열린 같은 사람을 한 번 더 누르면 상세지표창을 닫는다(토글)
+        if (MDP.name && MDP.name === nm) { mdpClose(); return; }
+        mdpOpen(nm, row);
       });
       list.addEventListener('mouseover', (e) => {
         const row = e.target.closest('.lobby-row');
@@ -1150,20 +1335,39 @@
         const row = e.target.closest('.lobby-row');
         if (row) {
           e.preventDefault();
-          S.radarPick = row.dataset.name || null;
+          const nm = row.dataset.name || '';
+          S.radarPick = nm || null;
           drawHex();
-          mdpOpen(row.dataset.name || '', row);
+          if (MDP.name && MDP.name === nm) { mdpClose(); return; }   // [11차 id 199] 토글 닫기
+          mdpOpen(nm, row);
         }
       });
     }
 
     // 하단 그래프 더블클릭 → 확대 (요청 130)
     const r6 = $('#radar6Card');
-    if (r6 && !r6._bound) { r6._bound = true; r6.addEventListener('dblclick', () => openGraphModal('hex')); }
+    if (r6 && !r6._bound) {
+      r6._bound = true;
+      r6.addEventListener('dblclick', () => { if (S.modalKind !== 'hex') openGraphModal('hex'); });
+      // [11차 id 200] 확대창이 열려 있을 때 작은 레이더를 한 번 더 누르면 확대창이 꺼진다(토글)
+      //  · 확대 버튼(#radar6Expand)은 자기 토글이 있으니 카드 클릭에서는 뺀다(이중 토글 방지)
+      r6.addEventListener('click', (e) => {
+        if (e.target.closest('#radar6Expand')) return;
+        if (S.modalKind === 'hex') closeGraphModal();
+      });
+    }
     const r5 = $('#radarCard');
-    if (r5 && !r5._bound) { r5._bound = true; r5.addEventListener('dblclick', () => openGraphModal('pent')); }
+    if (r5 && !r5._bound) {
+      r5._bound = true;
+      r5.addEventListener('dblclick', () => { if (S.modalKind !== 'pent') openGraphModal('pent'); });
+      r5.addEventListener('click', () => { if (S.modalKind === 'pent') closeGraphModal(); });
+    }
     const exp = $('#radar6Expand');
-    if (exp && !exp._bound) { exp._bound = true; exp.addEventListener('click', () => openGraphModal('hex')); }
+    if (exp && !exp._bound) {
+      exp._bound = true;
+      // [11차 id 200] 확대 버튼도 토글 — 열려 있으면 닫는다
+      exp.addEventListener('click', () => { if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex'); });
+    }
 
     const gp = $('#ghostPanel');
     if (gp && !gp._bound) {
@@ -1190,7 +1394,10 @@
     if (gm && !gm._bound) {
       gm._bound = true;
       gm.addEventListener('click', (e) => {
-        if (e.target === gm || e.target.closest('#graphModalClose')) closeGraphModal();
+        // [11차 id 200] 확대된 창 자체나 바깥을 눌러도 닫힌다(✕·ESC 와 동일).
+        //  우측 대기실 리스트는 이 스크림 밖에 있어 hover·클릭이 그대로 살아 있다.
+        if (e.target.closest('#side') && !e.target.closest('.gmodal')) return;
+        closeGraphModal();
       });
     }
 
@@ -1244,6 +1451,7 @@
   };
 
   window.__mdp = { open: mdpOpen, close: () => mdpClose(), state: () => ({ open: !!MDP.name, name: MDP.name }) };
+  window.__memo = { apply: applyMemo, read: () => memoRead(MEMO_KEY), hidden: () => memoRead(MEMO_HIDE_KEY) };
 
   // 혹시 app.js 보다 먼저 상태가 준비돼 이벤트를 놓쳤다면, 첫 폴링을 기다리지 않고 한 번 읽어 온다.
   function lateState() {
@@ -1257,4 +1465,5 @@
   else setTimeout(lateState, 1500);
   setTimeout(buildLobby, 200);
   setTimeout(drawHex, 200);
+  setTimeout(() => { bindMemo(); applyMemo(); }, 260);   // [11차 id 201] 첫 화면부터 메모 상태 반영
 })();

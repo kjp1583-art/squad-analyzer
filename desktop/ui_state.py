@@ -698,8 +698,9 @@ def ghost_json(ghost):
             "pos": _s(c.get("pos") or c.get("position") or "", 12).upper(),
             "target": _s(c.get("target") or c.get("vs") or c.get("enemy") or "", 60),
         }
-    bans = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("bans") or [])[:10])) if x]
-    picks = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("picks") or [])[:10])) if x]
+    # [11차 id 195-4] 포지션별·적팀 멤버별 필터에서도 5개 이상 남도록 60개까지 넘긴다(전체 탭은 화면에서 10개)
+    bans = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("bans") or [])[:60])) if x]
+    picks = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("picks") or [])[:60])) if x]
     nb = g.get("noban") if isinstance(g.get("noban"), dict) else None
     enemies = []
     for e in (g.get("enemies") or [])[:5]:

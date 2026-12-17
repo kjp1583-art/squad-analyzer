@@ -115,6 +115,17 @@
         <div class="side-veil"></div>
       </div>
 
+      <!-- 🗒 [11차 id 201·202] 메모 — 오른쪽 패널에서 아무 탭도 안 눌린 '뒷배경 모드'에서만 보인다
+           (자동 저장 · 숨기면 배경만 깔끔히 보이고 '메모' 버튼으로 다시 꺼낸다) -->
+      <section class="side-memo" id="sideMemo" hidden aria-label="메모">
+        <header class="memo-head">
+          <b>메모</b><span id="memoState">자동 저장</span>
+          <button class="memo-btn" id="memoHide" type="button" title="메모 접기(배경만 보기)">접기</button>
+        </header>
+        <textarea id="memoText" spellcheck="false" placeholder="자유롭게 적어 두세요. 여기에 쓴 글은 이 PC에 자동 저장됩니다."></textarea>
+      </section>
+      <button class="memo-open" id="memoShow" type="button" hidden title="메모 다시 보기">🗒 메모</button>
+
       <div class="side-stack">
         <!-- 🎨 [아리 요청 129] 오른쪽 패널 탭 3개 — 대기실 인원 리스트 / 시너지 정보 / 고스트밴픽왕 -->
         <div class="side-tabs three" id="sideTabs" role="tablist" aria-label="오른쪽 패널 보기">
@@ -312,6 +323,8 @@
         <p class="hint">일반은 현재 기본 브리핑 세팅, 아리는 기존 브리핑을 모두 비운 아리님 전용 프리셋이에요.</p>
       </section>
 
+      <!-- 🗺 [11차 id 195-1] 미니맵 브리핑은 '아리' 프리셋 전용 — 일반 프리셋에서는 항목 자체를 숨긴다 -->
+      <div id="minimapBlock" hidden>
       <section class="set-block">
         <h3>미니맵 브리핑</h3>
         <label class="switch-row">
@@ -340,6 +353,7 @@
           <input type="range" id="setObjVol" min="0" max="100" step="5" value="100">
           <p class="hint">보이스 팩 볼륨 기준 · 0%는 음소거</p>
         </section>
+      </div>
       </div>
 
       <section class="set-block">

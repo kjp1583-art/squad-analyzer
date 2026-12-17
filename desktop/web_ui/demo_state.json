@@ -2303,6 +2303,310 @@
       "k": "calm"
      }
     ]
+   },
+   {
+    "rank": 11,
+    "champ": "아트록스",
+    "eng": "Aatrox",
+    "icon": "assets/champs/Aatrox.png",
+    "context": "상대 탑 2순위 · 라인전 주도권",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 2순위 · 61판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 중 6판",
+      "k": "sig"
+     },
+     {
+      "t": "내전 수축승률 56%",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 12,
+    "champ": "잭스",
+    "eng": "Jax",
+    "icon": "assets/champs/Jax.png",
+    "context": "상대 탑 3순위 · 후반 분열",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 3순위 · 44판",
+      "k": "sig"
+     },
+     {
+      "t": "2코어 이후 교전 승률 58%",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 13,
+    "champ": "피오라",
+    "eng": "Fiora",
+    "icon": "assets/champs/Fiora.png",
+    "context": "상대 탑 4순위 · 1:1 분열",
+    "confidence": "하",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 4순위 · 28판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 14,
+    "champ": "크산테",
+    "eng": "KSante",
+    "icon": "assets/champs/KSante.png",
+    "context": "상대 탑 5순위 · 이니시 견제",
+    "confidence": "하",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 5순위 · 22판",
+      "k": "sig"
+     },
+     {
+      "t": "패치 급상승 +1.8%p",
+      "k": "fresh"
+     }
+    ]
+   },
+   {
+    "rank": 15,
+    "champ": "비에고",
+    "eng": "Viego",
+    "icon": "assets/champs/Viego.png",
+    "context": "상대 정글 2순위 · 리셋 캐리",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 2순위 · 67판",
+      "k": "sig"
+     },
+     {
+      "t": "오브젝트 교전 3승4패",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 16,
+    "champ": "세주아니",
+    "eng": "Sejuani",
+    "icon": "assets/champs/Sejuani.png",
+    "context": "상대 정글 3순위 · 탱킹 이니시",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 3순위 · 48판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 중 11판",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 17,
+    "champ": "자르반 4세",
+    "eng": "JarvanIV",
+    "icon": "assets/champs/JarvanIV.png",
+    "context": "상대 정글 4순위 · 초반 합류",
+    "confidence": "하",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 4순위 · 31판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 18,
+    "champ": "니달리",
+    "eng": "Nidalee",
+    "icon": "assets/champs/Nidalee.png",
+    "context": "상대 정글 5순위 · 카정 압박",
+    "confidence": "하",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 5순위 · 19판",
+      "k": "sig"
+     },
+     {
+      "t": "3분 이내 카정 43%",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 19,
+    "champ": "신드라",
+    "eng": "Syndra",
+    "icon": "assets/champs/Syndra.png",
+    "context": "상대 미드 4순위 · 원거리 폭딜",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 4순위 · 34판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 20,
+    "champ": "빅토르",
+    "eng": "Viktor",
+    "icon": "assets/champs/Viktor.png",
+    "context": "상대 미드 5순위 · 후반 스케일",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 5순위 · 26판",
+      "k": "sig"
+     },
+     {
+      "t": "내전 수축승률 51%",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 21,
+    "champ": "애쉬",
+    "eng": "Ashe",
+    "icon": "assets/champs/Ashe.png",
+    "context": "상대 원딜 2순위 · 이니시 지원",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 2순위 · 58판",
+      "k": "sig"
+     },
+     {
+      "t": "바텀 2:2 2승5패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 22,
+    "champ": "카이사",
+    "eng": "Kaisa",
+    "icon": "assets/champs/Kaisa.png",
+    "context": "상대 원딜 3순위 · 후반 캐리",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 3순위 · 51판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 중 7판",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 23,
+    "champ": "이즈리얼",
+    "eng": "Ezreal",
+    "icon": "assets/champs/Ezreal.png",
+    "context": "상대 원딜 4순위 · 안전 파밍",
+    "confidence": "하",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 4순위 · 37판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 24,
+    "champ": "징크스",
+    "eng": "Jinx",
+    "icon": "assets/champs/Jinx.png",
+    "context": "상대 원딜 5순위 · 한타 화력",
+    "confidence": "하",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 5순위 · 24판",
+      "k": "sig"
+     },
+     {
+      "t": "아군 원딜 생존률 -9%p",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 25,
+    "champ": "쓰레쉬",
+    "eng": "Thresh",
+    "icon": "assets/champs/Thresh.png",
+    "context": "상대 서폿 5순위 · 랜턴 세이브",
+    "confidence": "하",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "상대 5순위 · 21판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
    }
   ],
   "picks": [
@@ -2519,6 +2823,306 @@
      {
       "t": "상대 정글 리신 상대 4승3패",
       "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 11,
+    "champ": "아트록스",
+    "eng": "Aatrox",
+    "icon": "assets/champs/Aatrox.png",
+    "context": "탑 2순위 · 라인전 주도권",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "내 아트록스 41판 57%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 8승 7패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 12,
+    "champ": "잭스",
+    "eng": "Jax",
+    "icon": "assets/champs/Jax.png",
+    "context": "탑 3순위 · 후반 분열",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "내 잭스 33판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "상대 탑 다리우스 상대 4승3패",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 13,
+    "champ": "카밀",
+    "eng": "Camille",
+    "icon": "assets/champs/Camille.png",
+    "context": "탑 4순위 · 측면 압박",
+    "confidence": "하",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "내 카밀 17판 53%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 14,
+    "champ": "말파이트",
+    "eng": "Malphite",
+    "icon": "assets/champs/Malphite.png",
+    "context": "탑 5순위 · 이니시 탱커",
+    "confidence": "하",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "내 말파이트 12판 50%",
+      "k": "sig"
+     },
+     {
+      "t": "조합 이니시 보완",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 15,
+    "champ": "비에고",
+    "eng": "Viego",
+    "icon": "assets/champs/Viego.png",
+    "context": "정글 2순위 · 리셋 캐리",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "내 비에고 38판 56%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 중 9판",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 16,
+    "champ": "세주아니",
+    "eng": "Sejuani",
+    "icon": "assets/champs/Sejuani.png",
+    "context": "정글 3순위 · 탱킹 이니시",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "내 세주아니 31판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "조합 앞라인 보완",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 17,
+    "champ": "자르반 4세",
+    "eng": "JarvanIV",
+    "icon": "assets/champs/JarvanIV.png",
+    "context": "정글 4순위 · 초반 합류",
+    "confidence": "하",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "내 자르반 19판 53%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 18,
+    "champ": "헤카림",
+    "eng": "Hecarim",
+    "icon": "assets/champs/Hecarim.png",
+    "context": "정글 5순위 · 기동 합류",
+    "confidence": "하",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "내 헤카림 11판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 19,
+    "champ": "신드라",
+    "eng": "Syndra",
+    "icon": "assets/champs/Syndra.png",
+    "context": "미드 3순위 · 원거리 폭딜",
+    "confidence": "중",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "내 신드라 27판 56%",
+      "k": "sig"
+     },
+     {
+      "t": "상대 미드 제드 상대 3승2패",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 20,
+    "champ": "빅토르",
+    "eng": "Viktor",
+    "icon": "assets/champs/Viktor.png",
+    "context": "미드 4순위 · 후반 스케일",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "내 빅토르 18판 50%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 21,
+    "champ": "아칼리",
+    "eng": "Akali",
+    "icon": "assets/champs/Akali.png",
+    "context": "미드 5순위 · 암살 각",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "내 아칼리 14판 57%",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 22,
+    "champ": "애쉬",
+    "eng": "Ashe",
+    "icon": "assets/champs/Ashe.png",
+    "context": "원딜 4순위 · 이니시 지원",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "내 애쉬 36판 56%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 7승 8패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 23,
+    "champ": "카이사",
+    "eng": "Kaisa",
+    "icon": "assets/champs/Kaisa.png",
+    "context": "원딜 5순위 · 후반 캐리",
+    "confidence": "하",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "내 카이사 22판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 24,
+    "champ": "쓰레쉬",
+    "eng": "Thresh",
+    "icon": "assets/champs/Thresh.png",
+    "context": "서폿 4순위 · 랜턴 세이브",
+    "confidence": "중",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "내 쓰레쉬 47판 57%",
+      "k": "sig"
+     },
+     {
+      "t": "상대 서폿 노틸러스 상대 5승3패",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 25,
+    "champ": "라칸",
+    "eng": "Rakan",
+    "icon": "assets/champs/Rakan.png",
+    "context": "서폿 5순위 · 이니시 연계",
+    "confidence": "중",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "내 라칸 35판 54%",
+      "k": "sig"
+     },
+     {
+      "t": "조합 이니셜 보완",
+      "k": "calm"
      }
     ]
    }

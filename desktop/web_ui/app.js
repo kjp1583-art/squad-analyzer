@@ -706,6 +706,8 @@
     if (obVol && document.activeElement !== obVol) { obVol.value = obV; setText($('#objVolOut'), obV + '%'); }
     // 🗺 [2026-12-17 아리 요청 7] 간격·미니맵 볼륨·오브젝트 볼륨 슬라이더는 '아리' 프리셋에서만 보인다
     show($('#ariBriefOnly'), st.briefPreset === 'ahri');
+    // 🗺 [11차 id 195-1] 미니맵 브리핑 항목 자체도 '아리' 프리셋에서만 보인다 — 일반 프리셋은 통째로 숨김
+    show($('#minimapBlock'), st.briefPreset === 'ahri');
     const tab = $('#posViewTab');
     if (tab) tab.textContent = st.posView ? '포지션별' : '전체라인';
     // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다

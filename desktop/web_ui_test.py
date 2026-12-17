@@ -2357,8 +2357,9 @@ class MemberPopup8Test(unittest.TestCase):
             g = snap["ghost"]
             self.assertTrue(g["ready"])
             self.assertEqual(g["title"], "고스트밴픽왕")
-            self.assertEqual(len(g["bans"]), 10)
-            self.assertEqual(len(g["picks"]), 10)
+            # [11차 id 195-4] 포지션별 5장씩 — 밴·픽 각 25장(전체 탭은 화면에서 10장만 보여 준다)
+            self.assertEqual(len(g["bans"]), 25)
+            self.assertEqual(len(g["picks"]), 25)
             for c in g["bans"] + g["picks"]:
                 self.assertIn(c["confidence"], ("상", "중", "하"))
                 self.assertTrue(c["tags"])
@@ -2465,19 +2466,20 @@ class NinthBuild9Test(unittest.TestCase):
         self.assertIn("is-collapsed", seg2)
         self.assertIn(".side.is-collapsed", self.popup_css)
 
-    # 7. id 182-2-1 — 고스트밴픽왕 추천 리스트 최대 10개
+    # 7. id 182-2-1 — 고스트밴픽왕 추천 리스트 (11차: 전체 탭 10장 · 필터 탭 5장 이상)
     def test_id182_2_1_ghost_ten_items(self):
         raw = {"ready": True, "bans": [{"champ": "챔프%d" % i, "pos": "MIDDLE", "target": "적%d" % i} for i in range(14)],
                "picks": [{"champ": "픽%d" % i} for i in range(12)]}
         g = U.ghost_json(raw)
-        self.assertEqual(len(g["bans"]), 10)
-        self.assertEqual(len(g["picks"]), 10)
+        # [11차 id 195-4] 필터(포지션별·적팀 멤버별)에서도 5장이 남도록 60장까지 넘긴다
+        self.assertEqual(len(g["bans"]), 14)
+        self.assertEqual(len(g["picks"]), 12)
         self.assertEqual(g["bans"][9]["rank"], 10)
         self.assertEqual(g["bans"][0]["pos"], "MIDDLE")
         self.assertEqual(g["bans"][0]["target"], "적0")
         for snapd in (self.custom,):
-            self.assertEqual(len(snapd["ghost"]["bans"]), 10)
-            self.assertEqual(len(snapd["ghost"]["picks"]), 10)
+            self.assertEqual(len(snapd["ghost"]["bans"]), 25)
+            self.assertEqual(len(snapd["ghost"]["picks"]), 25)
         self.assertIn("overflow:auto", self.popup_css.split(".gp-body{", 1)[1].split("}", 1)[0])
 
     # 8. id 182-2-2 — 포지션별 · 적팀 멤버별 카테고리
@@ -2561,7 +2563,9 @@ class TenthBuild10Test(unittest.TestCase):
     def test_id188_opened_from_lobby_row_not_team_card(self):
         js = self.popup_js
         seg = js.split("list.addEventListener('click'", 1)[1].split("list.addEventListener('mouseover'", 1)[0]
-        self.assertIn("mdpOpen(row.dataset.name", seg, "대기실 행 클릭 = 상세 팝업")
+        # [11차 id 199] 같은 사람을 한 번 더 누르면 닫히도록 이름을 먼저 담아 토글한다
+        self.assertIn("mdpOpen(nm, row)", seg, "대기실 행 클릭 = 상세 팝업")
+        self.assertIn("MDP.name === nm", seg, "같은 행 재클릭 = 닫기 토글")
         self.assertNotIn("open(row.dataset.side", seg, "행 클릭은 매치업 팝업을 열지 않는다")
         slot = js.split("box.addEventListener('click'", 1)[1].split("const bars = $('#sideTabs')", 1)[0]
         self.assertIn("open(side, idx)", slot, "팀 카드 클릭 = 기존 매치업 팝업 그대로")
@@ -2640,10 +2644,11 @@ class TenthBuild10Test(unittest.TestCase):
     # ── id 193 1-1·1-2: 레이더 50%/100% 스케일 ─────────────────────
     def test_id193_scale_formula(self):
         js = self.popup_js
-        seg = js.split("function axisPos(v, avgV, maxV)", 1)[1].split("function allMetricMax", 1)[0]
-        self.assertIn("0.5 * (a / av)", seg, "0 ~ 평균 → 0 ~ 50%")
-        self.assertIn("0.5 + 0.5 * ((a - av) / span)", seg, "평균 ~ 1위 → 50 ~ 100%")
-        self.assertIn("span <= 0", seg, "0 나눗셈 방지")
+        # [11차 id 195-3] 최솟값(10등) = 중심 0% 기준으로 확장 — avg 50% · 1위 100% 는 그대로
+        seg = js.split("function axisPos(v, minV, avgV, maxV)", 1)[1].split("function allMetricMax", 1)[0]
+        self.assertIn("0.5 * ((a - mn) / lo)", seg, "최솟값 ~ 평균 → 0 ~ 50%")
+        self.assertIn("0.5 + 0.5 * ((a - av) / hi)", seg, "평균 ~ 1위 → 50 ~ 100%")
+        self.assertIn("mx - mn <= 0", seg, "0 나눗셈 방지")
         self.assertIn("function allMetricMax", js)
         self.assertIn("RADAR6.forEach((ax) => { out[ax.k] = metricCeil(ax.k); });", js)
         hexseg = js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
@@ -2652,7 +2657,7 @@ class TenthBuild10Test(unittest.TestCase):
         self.assertNotIn("* 1.22", hexseg, "예전 동적 스케일 제거")
         # 확대 레이더도 같은 기준
         gc = js.split("function graphConfig(kind)", 1)[1].split("function graphSvg", 1)[0]
-        self.assertIn("axisPos(v, avg[k], scale[k])", gc)
+        self.assertIn("axisPos(v, floor[k], avg[k], scale[k])", gc, "확대 레이더도 최솟값 0% 기준")
         self.assertIn("10인 평균 (50%)", self.html)
 
     # ── id 193 1-3·1-4: 확대 레이더 — 우측 리스트 선명 + hover ───────
@@ -2686,15 +2691,234 @@ class TenthBuild10Test(unittest.TestCase):
     def test_id193_graph_ceil(self):
         js = self.popup_js
         self.assertIn("function metricCeil(k)", js)
-        self.assertIn("const ceil = metricCeil(m.k);", js, "기존 3창 팝업 지표 바")
-        self.assertIn("const ceil = metricCeil(mt.k);", js, "상세 팝업 6지표 카드")
+        self.assertIn("RADAR6.forEach((ax) => { out[ax.k] = metricCeil(ax.k); });", js, "레이더 1위 스케일은 그대로")
         side = js.split("const rows = METRICS.map((m) => {", 1)[1].split("const picks =", 1)[0]
-        self.assertIn("Math.abs(v) / ceil", side)
+        # [11차 id 195-2] 0 ~ 1위 비율 → (v - 최솟값) / (1위 - 최솟값) 으로 교체 — 10등이 0%
+        self.assertIn("metricPct(m.k, v)", side)
         self.assertNotIn("Math.abs(v) / m.max", side, "고정 최대값(max) 기준 제거")
+        self.assertNotIn("Math.abs(v) / ceil", side, "1위 기준 비율도 제거(최솟값 기준으로)")
         card = js.split("function mdpMetricCard", 1)[1].split("function mdpHtml", 1)[0]
-        self.assertIn("Math.abs(v) / ceil", card)
+        self.assertIn("metricPct(mt.k, v)", card)
         self.assertIn("최솟값 0", self.popup_css) if "최솟값 0" in self.popup_css else None
 
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 id 195·196·197·198·199·200] 11차 테스트 빌드 — 9건
+# ════════════════════════════════════════════════════════════════
+class EleventhBuild11Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+        cls.demo = json.load(open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8"))
+        cls.demo_small = json.load(open(os.path.join(WEB, "demo_state.json"), encoding="utf-8"))
+
+    # ── 1. id 195-1: 설정창에서도 미니맵 브리핑은 아리 프리셋 전용 ─────────
+    def test_id195_1_settings_minimap_hidden_for_normal_preset(self):
+        html = self.html
+        self.assertIn('id="minimapBlock"', html, "미니맵 브리핑 항목을 감싸는 블록")
+        block = html.split('id="minimapBlock"', 1)[1].split('<section class="set-block">\n        <h3>기본값으로</h3>', 1)[0]
+        self.assertIn('id="setMinimap"', block, "토글은 블록 안")
+        self.assertIn('id="ariBriefOnly"', block, "간·볼륨 슬라이더도 같은 블록 안")
+        self.assertIn('id="minimapBlock" hidden', html, "기본(일반 프리셋)에서는 숨김")
+        js = self.js
+        self.assertIn("show($('#minimapBlock'), st.briefPreset === 'ahri')", js,
+                      "설정 서랍을 그릴 때 아리 프리셋일 때만 보인다")
+        self.assertIn("show($('#ariBriefOnly'), st.briefPreset === 'ahri')", js)
+
+    # ── 2. id 195-2: 세부정보 가로줄 = 10등 0% ~ 1등 100% ─────────────
+    def test_id195_2_bar_min_max_scale(self):
+        js = self.popup_js
+        self.assertIn("function metricRange(k)", js, "10명 최솟값·최댓값 계산")
+        self.assertIn("function metricPct(k, v)", js)
+        seg = js.split("function metricPct(k, v)", 1)[1].split("function axisPos", 1)[0]
+        self.assertIn("const span = r.max - r.min;", seg)
+        self.assertIn("((Number(v) - r.min) / span) * 100", seg, "(v - 최솟값) / (1등 - 최솟값)")
+        self.assertIn("span <= 0) return 50", seg, "10명 모두 같은 값이면 50%(0 나눗셈 방지)")
+        # 두 팝업 모두 같은 함수를 쓴다 — 매치업 3창 · 대기실 상세 6지표 카드
+        side = js.split("const rows = METRICS.map((m) => {", 1)[1].split("const picks =", 1)[0]
+        self.assertIn("const pct = has ? metricPct(m.k, v) : 0;", side)
+        card = js.split("function mdpMetricCard", 1)[1].split("function mdpHtml", 1)[0]
+        self.assertIn("const pct = metricPct(mt.k, v);", card)
+        # 3창 팝업의 옛 min-width(12%)가 0% 카드를 채워 보이게 하던 문제 제거
+        bar = self.popup_css.split(".mpop-bar s{", 1)[1].split("}", 1)[0]
+        self.assertIn("min-width:0", bar)
+        self.assertNotIn("min-width:12%", self.popup_css)
+
+    # ── 3. id 195-3: 레이더 = 10등(최솟값) 중심 0% · 평균 50% · 1등 100% ──
+    def test_id195_3_radar_min_center(self):
+        js = self.popup_js
+        seg = js.split("function axisPos(v, minV, avgV, maxV)", 1)[1].split("function allMetricMax", 1)[0]
+        self.assertIn("const lo = av - mn;", seg, "최솟값~평균 구간")
+        self.assertIn("0.5 * ((a - mn) / lo)", seg, "최솟값 0% → 평균 50%")
+        self.assertIn("0.5 + 0.5 * ((a - av) / hi)", seg, "평균 50% → 1등 100%")
+        self.assertIn("if (lo <= 0) return 0.5;", seg, "0 나눗셈 방지")
+        self.assertIn("if (mx - mn <= 0) return 0.5;", seg, "모두 같은 값 안전 처리")
+        self.assertIn("function allMetricMin()", js)
+        self.assertIn("RADAR6.forEach((ax) => { out[ax.k] = metricRange(ax.k).min; });", js)
+        hexseg = js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
+        self.assertIn("const axisMin = allMetricMin();", hexseg)
+        self.assertIn("axisPos(avg[ax.k], axisMin[ax.k], avg[ax.k], axisMax[ax.k])", hexseg)
+        self.assertIn("axisPos(selM[ax.k], axisMin[ax.k], avg[ax.k], axisMax[ax.k])", hexseg)
+        self.assertIn('svg.dataset.min =', hexseg)
+        hs = js.split("function hexShape(vals)", 1)[1].split("function drawHex", 1)[0]
+        self.assertIn("Math.max(0, Math.min(1, v))", hs, "10등은 반지름 0%(중심)")
+        self.assertNotIn("0.09", hs, "예전 9% 바닥 제거")
+        gc = js.split("function graphConfig(kind)", 1)[1].split("function graphSvg", 1)[0]
+        self.assertIn("const floor = hex.axisMin || {};", gc)
+        self.assertIn("axisPos(v, floor[k], avg[k], scale[k])", gc, "확대 레이더도 같은 기준")
+        gs = js.split("function graphSvg(cfg)", 1)[1].split("function graphTable", 1)[0]
+        self.assertIn("Math.max(0, Math.min(1, v || 0))", gs)
+        self.assertNotIn("0.06", gs, "확대 레이더의 예전 6% 바닥 제거")
+
+    # ── 4. id 195-4: 고스트밴픽왕 — 어느 탭/필터든 최소 5개 ───────────
+    def _ghost_counts(self, snap):
+        g = snap["ghost"]
+        enemies = [e["name"] for e in g["enemies"]]
+        out = {}
+        for mode in ("bans", "picks"):
+            pos = {}
+            mem = {}
+            for c in g[mode]:
+                pos[c["pos"]] = pos.get(c["pos"], 0) + 1
+                mem[c["target"]] = mem.get(c["target"], 0) + 1
+            out[mode] = (pos, mem)
+        return out, enemies
+
+    def test_id195_4_ghost_min_five_each_filter(self):
+        for snap in (self.demo, self.demo_small):
+            counts, enemies = self._ghost_counts(snap)
+            for mode in ("bans", "picks"):
+                pos, mem = counts[mode]
+                for p in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
+                    self.assertGreaterEqual(pos.get(p, 0), 5, "%s %s 포지션 5개 이상" % (mode, p))
+                for nm in enemies:
+                    self.assertGreaterEqual(mem.get(nm, 0), 5, "%s %s 적팀 멤버 5개 이상" % (mode, nm))
+                self.assertGreaterEqual(len(snap["ghost"][mode]), 25)
+        js = self.popup_js
+        self.assertIn("const MIN_CARDS = 5;", js)
+        self.assertIn("const ALL_MAX = 10;", js, "전체 탭은 9차 계약대로 10개")
+        self.assertIn("out.length < MIN_CARDS", js, "모자라면 남은 추천으로 보충")
+        self.assertIn("_pad: true", js)
+        self.assertIn("cardHtml(Object.assign({}, c, { rank: i + 1 }))", js, "보이는 순서대로 1..N")
+        self.assertIn("const banN = cardsFor('ban').length, pickN = cardsFor('pick').length;", js)
+        self.assertIn('(g.get("bans") or [])[:60]', self.src + read(UI_STATE_PATH), "필터용으로 60장까지 전달")
+
+    # ── 5. id 196: 매치업 3창 등장 애니메이션 ─────────────────────────
+    def test_id196_matchup_open_animation(self):
+        js = self.popup_js
+        self.assertIn("function animOn()", js)
+        self.assertIn("const fresh = prevCnt === 0;", js, "처음 열 때만 가운데 연출")
+        self.assertIn("stage.style.setProperty('--mpop-sd', fresh ? '.40s' : '0s');", js,
+                      "가운데 창이 펼쳐진 뒤 옆 창이 나온다")
+        self.assertIn("stage.classList.add('is-anim-draw', 'is-anim-center')", js)
+        self.assertIn("draw.className = 'mpop-draw';", js)
+        self.assertIn("stage.classList.add('is-anim-side')", js)
+        css = self.popup_css
+        self.assertIn(".mpop-stage.is-anim-draw .mpop-draw{", css)
+        self.assertIn(".mpop-stage.is-anim-center .mpop-center{", css)
+        self.assertIn(".mpop-stage.is-anim-side .mpop-side{", css)
+        self.assertIn("--mpop-sd", css, "옆 창 지연/즉시")
+        self.assertIn("@keyframes mpopDraw{", css)
+        self.assertIn("0%{transform:scaleY(0); opacity:0}", css, "세로선 위→아래")
+        self.assertIn("45%{transform:scaleY(1); opacity:1}", css)
+        self.assertIn("@keyframes mpopCenterIn{from{transform:scaleX(0)", css, "좌우 펼침")
+        self.assertIn("@keyframes mpopSideInBlue{from{transform:translateX(70%)", css, "가운데→왼쪽")
+        self.assertIn("@keyframes mpopSideInRed{from{transform:translateX(-70%)", css, "가운데→오른쪽")
+
+    # ── 6. id 197: 대기실 상세 팝업 열기/닫기 애니메이션 ───────────────
+    def test_id197_detail_open_close_animation(self):
+        js = self.popup_js
+        self.assertIn("mEl.classList.add('is-opening')", js)
+        self.assertIn("el.classList.add('is-closing')", js)
+        self.assertIn("MDP.timer = setTimeout(finish, 420);", js, "닫기 역재생 뒤 숨김")
+        self.assertIn("clearTimeout(MDP.timer);", js)
+        css = self.popup_css
+        self.assertIn(".mdp.is-opening{", css)
+        self.assertIn(".mdp.is-closing{", css)
+        self.assertIn("@keyframes mdpSpread{", css)
+        self.assertIn("0%{transform:scale(0,0.008)", css, "가운데 가로줄에서 시작")
+        self.assertIn("45%{transform:scale(1,0.008)", css, "가로줄이 좌우로 먼저")
+        self.assertIn("100%{transform:scale(1,1)", css, "그 뒤 위아래로 펼침")
+        self.assertIn("@keyframes mdpFold{", css)
+        self.assertIn("55%{transform:scale(1,0.008)", css, "닫기는 위아래로 접힌 뒤")
+        self.assertIn("100%{transform:scale(0,0.008)", css, "가로줄이 가운데로 수축")
+
+    # ── 7. id 198: 확대창 애니메이션 ─────────────────────────────────
+    def test_id198_graph_modal_zoom_animation(self):
+        js = self.popup_js
+        self.assertIn("function playModalIn(kind)", js)
+        self.assertIn("box.style.transformOrigin = ox.toFixed(1) + '% ' + oy.toFixed(1) + '%';", js,
+                      "누른 카드 자리에서 자라난다")
+        self.assertIn("const wasHidden = modal.hidden;", js)
+        self.assertIn("if (wasHidden) playModalIn(kind);", js, "처음 열 때만")
+        self.assertIn("box.classList.add('is-expanding')", js)
+        self.assertIn("box.classList.add('is-collapsing')", js)
+        self.assertIn("GM.timer = setTimeout(done, 240);", js)
+        css = self.popup_css
+        self.assertIn(".gmodal.is-expanding{", css)
+        self.assertIn(".gmodal.is-collapsing{", css)
+        self.assertIn("@keyframes gmExpand{from{transform:scale(.32)", css)
+        self.assertIn("@keyframes gmCollapse{", css)
+
+    # ── 8. id 199: 대기실 인원 재클릭 = 상세 팝업 토글 닫기 ─────────────
+    def test_id199_lobby_row_toggle_close(self):
+        js = self.popup_js
+        seg = js.split("list.addEventListener('click'", 1)[1].split("list.addEventListener('mouseover'", 1)[0]
+        self.assertIn("if (MDP.name && MDP.name === nm) { mdpClose(); return; }", seg)
+        key = js.split("list.addEventListener('keydown'", 1)[1].split("// 하단 그래프", 1)[0]
+        self.assertIn("MDP.name === nm", key, "Enter/Space 로도 토글")
+
+    # ── 9. id 200: 작은 레이더·확대창 클릭 토글 닫기 ─────────────────
+    def test_id200_radar_and_modal_click_toggle(self):
+        js = self.popup_js
+        self.assertIn("if (S.modalKind === 'hex') closeGraphModal();", js, "작은 6지표 레이더 재클릭")
+        self.assertIn("if (S.modalKind === 'pent') closeGraphModal();", js, "라인 전투력 재클릭")
+        self.assertIn("if (e.target.closest('#radar6Expand')) return;", js, "확대 버튼 이중 토글 방지")
+        self.assertIn("if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex');", js)
+        gm = js.split("const gm = $('#graphModal');", 1)[1].split("if (!window._mpopKeys)", 1)[0]
+        self.assertIn("closeGraphModal();", gm, "확대된 창 자체 클릭도 닫기")
+        self.assertIn("e.target.closest('#side')", gm, "우측 대기실 조작은 방해하지 않는다")
+
+    # ── 10. id 201·202: 오른쪽 패널 메모(뒷배경 모드) + 자동 저장 + 숨기기/보이기 ──
+    def test_id201_202_side_memo(self):
+        html = self.html
+        for frag in ('id="sideMemo"', 'id="memoText"', 'id="memoHide"', 'id="memoShow"', 'id="memoState"'):
+            self.assertIn(frag, html, frag)
+        self.assertIn('id="sideMemo" hidden', html, "탭이 눌려 있는 동안은 숨김")
+        js = self.popup_js
+        self.assertIn("const MEMO_KEY = 'squad_memo_v1';", js)
+        self.assertIn("const MEMO_HIDE_KEY = 'squad_memo_hidden_v1';", js)
+        self.assertIn("window.localStorage.setItem", js, "이 PC에 자동 저장")
+        self.assertIn("applyMemo();", js)
+        tab = js.split("function applyTabView()", 1)[1].split("function renderGhost", 1)[0]
+        self.assertIn("applyMemo();", tab, "탭이 모두 풀리면(접힘) 메모가 보인다")
+        self.assertIn("side.classList.contains('is-collapsed')", js)
+        self.assertIn("box.hidden = !(collapsed && !hiddenByUser);", js)
+        self.assertIn("memoWrite(MEMO_HIDE_KEY, '1')", js, "숨기기")
+        self.assertIn("memoWrite(MEMO_HIDE_KEY, '0')", js, "다시 보이기")
+        self.assertIn("memoTimer = setTimeout(", js, "입력 멈추면 250ms 뒤 저장")
+        css = self.popup_css
+        self.assertIn(".side-memo{position:absolute;", css)
+        self.assertIn(".side-memo[hidden]{display:none !important}", css)
+        self.assertIn(".memo-open{", css)
+        self.assertIn("#memoText{", css)
+
+    # ── 11. id 203: 가운데 MATCH UP 창이 맨 위(그림자·레이어 순서) ─────────
+    def test_id203_center_on_top(self):
+        css = self.popup_css
+        side = css.split(".mpop-stage .mpop-side{", 1)[1].split("}", 1)[0]
+        center = css.split(".mpop-stage .mpop-center{", 1)[1].split("}", 1)[0]
+        self.assertIn("z-index:1", side, "좌우 팀 창 = 아래")
+        self.assertIn("z-index:3", center, "가운데 MATCH UP 창 = 위")
+        self.assertIn("-16px 2px 28px", center, "중앙 창 왼쪽으로 그림자")
+        self.assertIn("16px 2px 28px", center, "중앙 창 오른쪽으로 그림자")
+        self.assertIn("0 26px 64px", center, "아래로 깊은 그림자")
 
 
 if __name__ == "__main__":

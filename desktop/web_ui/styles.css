@@ -355,6 +355,8 @@ html[data-anim="off"] .side-poster{display:block}
 .drawer-body{padding:14px 18px 24px; overflow:auto; display:flex; flex-direction:column; gap:18px}
 /* 🗺 [2026-12-17 아리 요청 7] 아리 프리셋 전용 슬라이더 묶음 — 서랍의 18px 간격을 그대로 잇는다 */
 .ari-only{display:flex; flex-direction:column; gap:18px; padding-left:10px; border-left:2px solid var(--accent)}
+/* [11차 id 195-1] 미니맵 브리핑 묶음(토글 + 아리 전용 슬라이더) — 서랍의 18px 간격을 그대로 잇는다 */
+#minimapBlock{display:flex; flex-direction:column; gap:18px}
 .set-block h3{margin:0 0 6px; font-size:calc(12.5px * var(--fs)); font-weight:800; color:var(--text);
   display:flex; align-items:center; gap:8px}
 .set-block h3 output{margin-left:auto; font-size:calc(11px * var(--fs)); color:var(--accent-h); font-weight:800}
