@@ -1,0 +1,55 @@
+name: Spellcheck build (artifact only)
+
+# 🕒 스펠체크 단독 프로그램(desktop/spellcheck.py)을 윈도에서 시험·빌드해 '아티팩트'로만 올린다.
+# 릴리스·version.txt·디스코드 공지는 하지 않는다(분석기 analyzer-release.yml 과 별개 — 배포는 사장님 지시 때만).
+on:
+  pull_request:
+    paths:
+      - 'desktop/spellcheck*'
+      - 'desktop/theme.py'
+      - '.github/workflows/spellcheck-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.6'   # 분석기 빌드와 같은 고정 버전(Tcl/Tk 9 문제 회피 — analyzer-release.yml 주석 참고)
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests==2.34.2 urllib3==2.7.0 Pillow==12.2.0 pyinstaller==6.21.0
+
+      - name: Test
+        run: python spellcheck_test.py
+
+      - name: Build
+        run: pyinstaller --clean --noconfirm spellcheck.spec
+
+      - name: Smoke run (exe 가 5초 동안 살아 있어야 한다)
+        shell: pwsh
+        run: |
+          $n = (Get-ChildItem dist/spellcheck/_internal -Recurse -Include *.mp3,*.wav).Count
+          if ($n -ne 60) { throw "음성 파일 번들 $n/60" }
+          $p = Start-Process -FilePath dist/spellcheck/spellcheck.exe -PassThru
+          Start-Sleep -Seconds 5
+          if ($p.HasExited) { throw "spellcheck.exe 가 바로 종료됨 (exit $($p.ExitCode))" }
+          Stop-Process -Id $p.Id -Force
+          Compress-Archive -Path dist/spellcheck -DestinationPath spellcheck.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellcheck-windows
+          path: desktop/spellcheck.zip
+          retention-days: 14
