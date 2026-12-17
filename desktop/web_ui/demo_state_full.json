@@ -1,0 +1,5784 @@
+{
+ "v": 1,
+ "now": 1797465261.042,
+ "app": {
+  "version": "84.34",
+  "title": "스쿼드해체분석기",
+  "user": "맛동산장인 유미#Teana",
+  "status": "🟢 대기실 정찰 중 (CLASSIC_NORMAL)",
+  "phase": "LOBBY",
+  "bans": "🚫 10밴 현황: 대기 중",
+  "queue": "",
+  "mode": "web"
+ },
+ "teams": {
+  "blue": {
+   "label": "BLUE TEAM",
+   "ban": "마스터이 · 트린다미어 · 티모",
+   "banList": [
+    {
+     "name": "마스터이",
+     "eng": "MasterYi",
+     "icon": "assets/champs/MasterYi.png",
+     "wr": 66.7,
+     "count": 3
+    },
+    {
+     "name": "트린다미어",
+     "eng": "Tryndamere",
+     "icon": "assets/champs/Tryndamere.png",
+     "wr": 54.3,
+     "count": 127
+    },
+    {
+     "name": "티모",
+     "eng": "Teemo",
+     "icon": "assets/champs/Teemo.png",
+     "wr": 50.0,
+     "count": 8
+    }
+   ],
+   "winRate": 52,
+   "slots": [
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "TOP",
+     "posKey": "TOP",
+     "posLabel": "탑",
+     "name": "레멍이#0801",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 7.4,
+     "champ": null,
+     "records": "666전 327승 339패 (49.1%)",
+     "sideWr": "",
+     "streak": -1,
+     "games": 666,
+     "wr": 49.1,
+     "most": [
+      {
+       "name": "레넥톤",
+       "eng": "Renekton",
+       "icon": "assets/champs/Renekton.png",
+       "count": 191
+      },
+      {
+       "name": "암베사",
+       "eng": "Ambessa",
+       "icon": "assets/champs/Ambessa.png",
+       "count": 106
+      },
+      {
+       "name": "모데카이저",
+       "eng": "Mordekaiser",
+       "icon": "assets/champs/Mordekaiser.png",
+       "count": 60
+      },
+      {
+       "name": "사이온",
+       "eng": "Sion",
+       "icon": "assets/champs/Sion.png",
+       "count": 37
+      },
+      {
+       "name": "말파이트",
+       "eng": "Malphite",
+       "icon": "assets/champs/Malphite.png",
+       "count": 29
+      }
+     ],
+     "op": [
+      {
+       "name": "나서스",
+       "eng": "Nasus",
+       "icon": "assets/champs/Nasus.png",
+       "count": 15,
+       "wr": 80.0
+      },
+      {
+       "name": "마오카이",
+       "eng": "Maokai",
+       "icon": "assets/champs/Maokai.png",
+       "count": 4,
+       "wr": 75.0
+      },
+      {
+       "name": "오른",
+       "eng": "Ornn",
+       "icon": "assets/champs/Ornn.png",
+       "count": 27,
+       "wr": 66.7
+      },
+      {
+       "name": "쉔",
+       "eng": "Shen",
+       "icon": "assets/champs/Shen.png",
+       "count": 17,
+       "wr": 64.7
+      },
+      {
+       "name": "사이온",
+       "eng": "Sion",
+       "icon": "assets/champs/Sion.png",
+       "count": 37,
+       "wr": 56.8
+      }
+     ],
+     "posTag": "탑"
+    },
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "JUNGLE",
+     "posKey": "JUNGLE",
+     "posLabel": "정글",
+     "name": "프 싱#1210",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 6.7,
+     "champ": null,
+     "records": "539전 224승 315패 (41.6%)",
+     "sideWr": "",
+     "streak": -5,
+     "games": 539,
+     "wr": 41.6,
+     "most": [
+      {
+       "name": "녹턴",
+       "eng": "Nocturne",
+       "icon": "assets/champs/Nocturne.png",
+       "count": 72
+      },
+      {
+       "name": "쉬바나",
+       "eng": "Shyvana",
+       "icon": "assets/champs/Shyvana.png",
+       "count": 65
+      },
+      {
+       "name": "바이",
+       "eng": "Vi",
+       "icon": "assets/champs/Vi.png",
+       "count": 46
+      },
+      {
+       "name": "오공",
+       "eng": "MonkeyKing",
+       "icon": "assets/champs/MonkeyKing.png",
+       "count": 39
+      },
+      {
+       "name": "판테온",
+       "eng": "Pantheon",
+       "icon": "assets/champs/Pantheon.png",
+       "count": 29
+      }
+     ],
+     "op": [
+      {
+       "name": "뽀삐",
+       "eng": "Poppy",
+       "icon": "assets/champs/Poppy.png",
+       "count": 15,
+       "wr": 100.0
+      },
+      {
+       "name": "볼리베어",
+       "eng": "Volibear",
+       "icon": "assets/champs/Volibear.png",
+       "count": 9,
+       "wr": 88.9
+      },
+      {
+       "name": "잭스",
+       "eng": "Jax",
+       "icon": "assets/champs/Jax.png",
+       "count": 6,
+       "wr": 83.3
+      },
+      {
+       "name": "신짜오",
+       "eng": "XinZhao",
+       "icon": "assets/champs/XinZhao.png",
+       "count": 7,
+       "wr": 57.1
+      },
+      {
+       "name": "녹턴",
+       "eng": "Nocturne",
+       "icon": "assets/champs/Nocturne.png",
+       "count": 72,
+       "wr": 55.6
+      }
+     ],
+     "posTag": "정글"
+    },
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "MIDDLE",
+     "posKey": "MID",
+     "posLabel": "미드",
+     "name": "우 거#우 거",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 7.8,
+     "champ": null,
+     "records": "839전 450승 389패 (53.6%)",
+     "sideWr": "",
+     "streak": 1,
+     "games": 839,
+     "wr": 53.6,
+     "most": [
+      {
+       "name": "제드",
+       "eng": "Zed",
+       "icon": "assets/champs/Zed.png",
+       "count": 87
+      },
+      {
+       "name": "이렐리아",
+       "eng": "Irelia",
+       "icon": "assets/champs/Irelia.png",
+       "count": 50
+      },
+      {
+       "name": "요네",
+       "eng": "Yone",
+       "icon": "assets/champs/Yone.png",
+       "count": 48
+      },
+      {
+       "name": "제라스",
+       "eng": "Xerath",
+       "icon": "assets/champs/Xerath.png",
+       "count": 35
+      },
+      {
+       "name": "사일러스",
+       "eng": "Sylas",
+       "icon": "assets/champs/Sylas.png",
+       "count": 29
+      }
+     ],
+     "op": [
+      {
+       "name": "아트록스",
+       "eng": "Aatrox",
+       "icon": "assets/champs/Aatrox.png",
+       "count": 11,
+       "wr": 145.5
+      },
+      {
+       "name": "르블랑",
+       "eng": "Leblanc",
+       "icon": "assets/champs/Leblanc.png",
+       "count": 3,
+       "wr": 133.3
+      },
+      {
+       "name": "아지르",
+       "eng": "Azir",
+       "icon": "assets/champs/Azir.png",
+       "count": 4,
+       "wr": 100.0
+      },
+      {
+       "name": "사일러스",
+       "eng": "Sylas",
+       "icon": "assets/champs/Sylas.png",
+       "count": 29,
+       "wr": 82.8
+      },
+      {
+       "name": "요네",
+       "eng": "Yone",
+       "icon": "assets/champs/Yone.png",
+       "count": 48,
+       "wr": 75.0
+      }
+     ],
+     "posTag": "미드"
+    },
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "BOTTOM",
+     "posKey": "ADC",
+     "posLabel": "원딜",
+     "name": "집중겜#집중겜",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 7.7,
+     "champ": null,
+     "records": "514전 268승 246패 (52.1%)",
+     "sideWr": "",
+     "streak": -3,
+     "games": 514,
+     "wr": 52.1,
+     "most": [
+      {
+       "name": "유나라",
+       "eng": "Yunara",
+       "icon": "assets/champs/Yunara.png",
+       "count": 74
+      },
+      {
+       "name": "바루스",
+       "eng": "Varus",
+       "icon": "assets/champs/Varus.png",
+       "count": 73
+      },
+      {
+       "name": "코그모",
+       "eng": "KogMaw",
+       "icon": "assets/champs/KogMaw.png",
+       "count": 63
+      },
+      {
+       "name": "코르키",
+       "eng": "Corki",
+       "icon": "assets/champs/Corki.png",
+       "count": 61
+      },
+      {
+       "name": "애쉬",
+       "eng": "Ashe",
+       "icon": "assets/champs/Ashe.png",
+       "count": 46
+      }
+     ],
+     "op": [
+      {
+       "name": "직스",
+       "eng": "Ziggs",
+       "icon": "assets/champs/Ziggs.png",
+       "count": 24,
+       "wr": 75.0
+      },
+      {
+       "name": "애쉬",
+       "eng": "Ashe",
+       "icon": "assets/champs/Ashe.png",
+       "count": 46,
+       "wr": 71.7
+      },
+      {
+       "name": "시비르",
+       "eng": "Sivir",
+       "icon": "assets/champs/Sivir.png",
+       "count": 10,
+       "wr": 60.0
+      },
+      {
+       "name": "바루스",
+       "eng": "Varus",
+       "icon": "assets/champs/Varus.png",
+       "count": 73,
+       "wr": 53.4
+      },
+      {
+       "name": "트위치",
+       "eng": "Twitch",
+       "icon": "assets/champs/Twitch.png",
+       "count": 29,
+       "wr": 51.7
+      }
+     ],
+     "posTag": "원딜"
+    },
+    {
+     "empty": false,
+     "side": "blue",
+     "pos": "UTILITY",
+     "posKey": "SUPPORT",
+     "posLabel": "서폿",
+     "name": "We are Together#빌리버",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 7.8,
+     "champ": null,
+     "records": "867전 458승 409패 (52.8%)",
+     "sideWr": "",
+     "streak": 1,
+     "games": 867,
+     "wr": 52.8,
+     "most": [
+      {
+       "name": "노틸러스",
+       "eng": "Nautilus",
+       "icon": "assets/champs/Nautilus.png",
+       "count": 125
+      },
+      {
+       "name": "렐",
+       "eng": "Rell",
+       "icon": "assets/champs/Rell.png",
+       "count": 97
+      },
+      {
+       "name": "라칸",
+       "eng": "Rakan",
+       "icon": "assets/champs/Rakan.png",
+       "count": 93
+      },
+      {
+       "name": "쉔",
+       "eng": "Shen",
+       "icon": "assets/champs/Shen.png",
+       "count": 52
+      },
+      {
+       "name": "유미",
+       "eng": "Yuumi",
+       "icon": "assets/champs/Yuumi.png",
+       "count": 33
+      }
+     ],
+     "op": [
+      {
+       "name": "쉔",
+       "eng": "Shen",
+       "icon": "assets/champs/Shen.png",
+       "count": 52,
+       "wr": 92.3
+      },
+      {
+       "name": "아무무",
+       "eng": "Amumu",
+       "icon": "assets/champs/Amumu.png",
+       "count": 8,
+       "wr": 87.5
+      },
+      {
+       "name": "마오카이",
+       "eng": "Maokai",
+       "icon": "assets/champs/Maokai.png",
+       "count": 7,
+       "wr": 85.7
+      },
+      {
+       "name": "판테온",
+       "eng": "Pantheon",
+       "icon": "assets/champs/Pantheon.png",
+       "count": 6,
+       "wr": 83.3
+      },
+      {
+       "name": "밀리오",
+       "eng": "Milio",
+       "icon": "assets/champs/Milio.png",
+       "count": 30,
+       "wr": 70.0
+      }
+     ],
+     "posTag": "서폿"
+    }
+   ]
+  },
+  "red": {
+   "label": "RED TEAM",
+   "ban": "나서스 · 쉔 · 오른",
+   "banList": [
+    {
+     "name": "나서스",
+     "eng": "Nasus",
+     "icon": "assets/champs/Nasus.png",
+     "wr": 80.0,
+     "count": 15
+    },
+    {
+     "name": "쉔",
+     "eng": "Shen",
+     "icon": "assets/champs/Shen.png",
+     "wr": 85.5,
+     "count": 69
+    },
+    {
+     "name": "오른",
+     "eng": "Ornn",
+     "icon": "assets/champs/Ornn.png",
+     "wr": 66.7,
+     "count": 27
+    }
+   ],
+   "winRate": 48,
+   "slots": [
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "TOP",
+     "posKey": "TOP",
+     "posLabel": "탑",
+     "name": "탑박이#TBY",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 6.9,
+     "champ": null,
+     "records": "336전 145승 191패 (43.2%)",
+     "sideWr": "",
+     "streak": -6,
+     "games": 336,
+     "wr": 43.1,
+     "most": [
+      {
+       "name": "트린다미어",
+       "eng": "Tryndamere",
+       "icon": "assets/champs/Tryndamere.png",
+       "count": 127
+      },
+      {
+       "name": "가렌",
+       "eng": "Garen",
+       "icon": "assets/champs/Garen.png",
+       "count": 38
+      },
+      {
+       "name": "마스터 이",
+       "eng": "MasterYi",
+       "icon": "assets/champs/MasterYi.png",
+       "count": 35
+      },
+      {
+       "name": "퀸",
+       "eng": "Quinn",
+       "icon": "assets/champs/Quinn.png",
+       "count": 30
+      },
+      {
+       "name": "우디르",
+       "eng": "Udyr",
+       "icon": "assets/champs/Udyr.png",
+       "count": 18
+      }
+     ],
+     "op": [
+      {
+       "name": "마스터이",
+       "eng": "MasterYi",
+       "icon": "assets/champs/MasterYi.png",
+       "count": 3,
+       "wr": 66.7
+      },
+      {
+       "name": "트린다미어",
+       "eng": "Tryndamere",
+       "icon": "assets/champs/Tryndamere.png",
+       "count": 127,
+       "wr": 54.3
+      },
+      {
+       "name": "티모",
+       "eng": "Teemo",
+       "icon": "assets/champs/Teemo.png",
+       "count": 8,
+       "wr": 50.0
+      },
+      {
+       "name": "가렌",
+       "eng": "Garen",
+       "icon": "assets/champs/Garen.png",
+       "count": 38,
+       "wr": 44.7
+      },
+      {
+       "name": "신짜오",
+       "eng": "XinZhao",
+       "icon": "assets/champs/XinZhao.png",
+       "count": 5,
+       "wr": 40.0
+      }
+     ],
+     "posTag": "탑"
+    },
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "JUNGLE",
+     "posKey": "JUNGLE",
+     "posLabel": "정글",
+     "name": "뀨잉언진#뀨잉뀨잉",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 7.8,
+     "champ": null,
+     "records": "422전 223승 199패 (52.8%)",
+     "sideWr": "",
+     "streak": 1,
+     "games": 422,
+     "wr": 52.8,
+     "most": [
+      {
+       "name": "리 신",
+       "eng": "LeeSin",
+       "icon": "assets/champs/LeeSin.png",
+       "count": 49
+      },
+      {
+       "name": "비에고",
+       "eng": "Viego",
+       "icon": "assets/champs/Viego.png",
+       "count": 29
+      },
+      {
+       "name": "바이",
+       "eng": "Vi",
+       "icon": "assets/champs/Vi.png",
+       "count": 24
+      },
+      {
+       "name": "암베사",
+       "eng": "Ambessa",
+       "icon": "assets/champs/Ambessa.png",
+       "count": 19
+      },
+      {
+       "name": "자르반 4세",
+       "eng": "JarvanIV",
+       "icon": "assets/champs/JarvanIV.png",
+       "count": 18
+      }
+     ],
+     "op": [
+      {
+       "name": "아트록스",
+       "eng": "Aatrox",
+       "icon": "assets/champs/Aatrox.png",
+       "count": 13,
+       "wr": 107.7
+      },
+      {
+       "name": "암베사",
+       "eng": "Ambessa",
+       "icon": "assets/champs/Ambessa.png",
+       "count": 19,
+       "wr": 105.3
+      },
+      {
+       "name": "제이스",
+       "eng": "Jayce",
+       "icon": "assets/champs/Jayce.png",
+       "count": 5,
+       "wr": 100.0
+      },
+      {
+       "name": "자르반 4세",
+       "eng": "JarvanIV",
+       "icon": "assets/champs/JarvanIV.png",
+       "count": 18,
+       "wr": 72.2
+      },
+      {
+       "name": "초가스",
+       "eng": "Chogath",
+       "icon": "assets/champs/Chogath.png",
+       "count": 7,
+       "wr": 71.4
+      }
+     ],
+     "posTag": "정글"
+    },
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "MIDDLE",
+     "posKey": "MID",
+     "posLabel": "미드",
+     "name": "일단즐겨#아님말고",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 7.7,
+     "champ": null,
+     "records": "745전 389승 356패 (52.2%)",
+     "sideWr": "",
+     "streak": 2,
+     "games": 745,
+     "wr": 52.2,
+     "most": [
+      {
+       "name": "진",
+       "eng": "Jhin",
+       "icon": "assets/champs/Jhin.png",
+       "count": 72
+      },
+      {
+       "name": "흐웨이",
+       "eng": "Hwei",
+       "icon": "assets/champs/Hwei.png",
+       "count": 30
+      },
+      {
+       "name": "탈리야",
+       "eng": "Taliyah",
+       "icon": "assets/champs/Taliyah.png",
+       "count": 30
+      },
+      {
+       "name": "르블랑",
+       "eng": "Leblanc",
+       "icon": "assets/champs/Leblanc.png",
+       "count": 29
+      },
+      {
+       "name": "신드라",
+       "eng": "Syndra",
+       "icon": "assets/champs/Syndra.png",
+       "count": 28
+      }
+     ],
+     "op": [
+      {
+       "name": "이즈리얼",
+       "eng": "Ezreal",
+       "icon": "assets/champs/Ezreal.png",
+       "count": 8,
+       "wr": 187.5
+      },
+      {
+       "name": "케이틀린",
+       "eng": "Caitlyn",
+       "icon": "assets/champs/Caitlyn.png",
+       "count": 4,
+       "wr": 150.0
+      },
+      {
+       "name": "탈리야",
+       "eng": "Taliyah",
+       "icon": "assets/champs/Taliyah.png",
+       "count": 30,
+       "wr": 140.0
+      },
+      {
+       "name": "녹턴",
+       "eng": "Nocturne",
+       "icon": "assets/champs/Nocturne.png",
+       "count": 7,
+       "wr": 114.3
+      },
+      {
+       "name": "자야",
+       "eng": "Xayah",
+       "icon": "assets/champs/Xayah.png",
+       "count": 22,
+       "wr": 113.6
+      }
+     ],
+     "posTag": "미드"
+    },
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "BOTTOM",
+     "posKey": "ADC",
+     "posLabel": "원딜",
+     "name": "Gyuse0k#KR1",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 7.8,
+     "champ": null,
+     "records": "632전 339승 293패 (53.6%)",
+     "sideWr": "",
+     "streak": -1,
+     "games": 632,
+     "wr": 53.6,
+     "most": [
+      {
+       "name": "카이사",
+       "eng": "Kaisa",
+       "icon": "assets/champs/Kaisa.png",
+       "count": 41
+      },
+      {
+       "name": "유나라",
+       "eng": "Yunara",
+       "icon": "assets/champs/Yunara.png",
+       "count": 34
+      },
+      {
+       "name": "시비르",
+       "eng": "Sivir",
+       "icon": "assets/champs/Sivir.png",
+       "count": 28
+      },
+      {
+       "name": "진",
+       "eng": "Jhin",
+       "icon": "assets/champs/Jhin.png",
+       "count": 26
+      },
+      {
+       "name": "아펠리오스",
+       "eng": "Aphelios",
+       "icon": "assets/champs/Aphelios.png",
+       "count": 24
+      }
+     ],
+     "op": [
+      {
+       "name": "흐웨이",
+       "eng": "Hwei",
+       "icon": "assets/champs/Hwei.png",
+       "count": 4,
+       "wr": 100.0
+      },
+      {
+       "name": "세나",
+       "eng": "Senna",
+       "icon": "assets/champs/Senna.png",
+       "count": 5,
+       "wr": 80.0
+      },
+      {
+       "name": "미스 포츈",
+       "eng": "MissFortune",
+       "icon": "assets/champs/MissFortune.png",
+       "count": 15,
+       "wr": 73.3
+      },
+      {
+       "name": "진",
+       "eng": "Jhin",
+       "icon": "assets/champs/Jhin.png",
+       "count": 26,
+       "wr": 69.2
+      },
+      {
+       "name": "바루스",
+       "eng": "Varus",
+       "icon": "assets/champs/Varus.png",
+       "count": 3,
+       "wr": 66.7
+      }
+     ],
+     "posTag": "원딜"
+    },
+    {
+     "empty": false,
+     "side": "red",
+     "pos": "UTILITY",
+     "posKey": "SUPPORT",
+     "posLabel": "서폿",
+     "name": "맛동산장인  유미#Teana",
+     "tier": "UNRANKED",
+     "tierLabel": "언랭",
+     "lp": 0,
+     "power": 7.3,
+     "champ": null,
+     "records": "549전 263승 286패 (47.9%)",
+     "sideWr": "",
+     "streak": 1,
+     "games": 549,
+     "wr": 47.9,
+     "most": [
+      {
+       "name": "블리츠크랭크",
+       "eng": "Blitzcrank",
+       "icon": "assets/champs/Blitzcrank.png",
+       "count": 64
+      },
+      {
+       "name": "파이크",
+       "eng": "Pyke",
+       "icon": "assets/champs/Pyke.png",
+       "count": 55
+      },
+      {
+       "name": "레오나",
+       "eng": "Leona",
+       "icon": "assets/champs/Leona.png",
+       "count": 54
+      },
+      {
+       "name": "알리스타",
+       "eng": "Alistar",
+       "icon": "assets/champs/Alistar.png",
+       "count": 32
+      },
+      {
+       "name": "룰루",
+       "eng": "Lulu",
+       "icon": "assets/champs/Lulu.png",
+       "count": 29
+      }
+     ],
+     "op": [
+      {
+       "name": "아무무",
+       "eng": "Amumu",
+       "icon": "assets/champs/Amumu.png",
+       "count": 3,
+       "wr": 100.0
+      },
+      {
+       "name": "밀리오",
+       "eng": "Milio",
+       "icon": "assets/champs/Milio.png",
+       "count": 15,
+       "wr": 73.3
+      },
+      {
+       "name": "세라핀",
+       "eng": "Seraphine",
+       "icon": "assets/champs/Seraphine.png",
+       "count": 11,
+       "wr": 72.7
+      },
+      {
+       "name": "알리스타",
+       "eng": "Alistar",
+       "icon": "assets/champs/Alistar.png",
+       "count": 32,
+       "wr": 68.8
+      },
+      {
+       "name": "엘리스",
+       "eng": "Elise",
+       "icon": "assets/champs/Elise.png",
+       "count": 3,
+       "wr": 66.7
+      }
+     ],
+     "posTag": "서폿"
+    }
+   ]
+  }
+ },
+ "synergy": {
+  "good": {
+   "title": "고승률 시너지",
+   "icon": "flame",
+   "tone": "good",
+   "pill": "주의",
+   "lines": [
+    "Gyuse0k#KR1·We are Together#빌리버 동료 승률 70.4% (내전 54판)"
+   ],
+   "quiet": false
+  },
+  "bad": {
+   "title": "역시너지 경보",
+   "icon": "warn",
+   "tone": "warn",
+   "pill": "주의",
+   "lines": [
+    "탑박이#TBY·레멍이#0801 동료 승률 21.4% (내전 14판)"
+   ],
+   "quiet": false
+  },
+  "nemesis": {
+   "title": "적팀 인간상성",
+   "icon": "swords",
+   "tone": "danger",
+   "pill": "주의",
+   "lines": [
+    "집중겜#집중겜 → 탑박이#TBY 맞대결 5승 1패 (상성 주의)"
+   ],
+   "quiet": false
+  }
+ },
+ "radar": {
+  "labels": [
+   "탑",
+   "정글",
+   "미드",
+   "원딜",
+   "서폿"
+  ],
+  "keys": [
+   "TOP",
+   "JUNGLE",
+   "MIDDLE",
+   "BOTTOM",
+   "UTILITY"
+  ],
+  "blue": [
+   7.4,
+   6.7,
+   7.8,
+   7.7,
+   7.8
+  ],
+  "red": [
+   6.9,
+   7.8,
+   7.7,
+   7.8,
+   7.3
+  ],
+  "max": 12.0,
+  "has": true
+ },
+ "members": {
+  "레멍이#0801": {
+   "name": "레멍이#0801",
+   "side": "blue",
+   "pos": "TOP",
+   "posLabel": "탑",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "666전 327승 339패 (49.1%)",
+   "games": 666,
+   "internalTier": "2下",
+   "internalRank": 6,
+   "mainPos": "TOP",
+   "mainPosLabel": "탑",
+   "subPos": "UTILITY",
+   "subPosLabel": "서폿",
+   "laneGames": 560,
+   "metrics": {
+    "kda": 2.44,
+    "dpm": 600.0,
+    "kp": 40.5,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "레넥톤",
+     "eng": "Renekton",
+     "icon": "assets/champs/Renekton.png",
+     "games": 194,
+     "wins": 94,
+     "losses": 100
+    },
+    {
+     "name": "암베사",
+     "eng": "Ambessa",
+     "icon": "assets/champs/Ambessa.png",
+     "games": 109,
+     "wins": 55,
+     "losses": 54
+    },
+    {
+     "name": "모데카이저",
+     "eng": "Mordekaiser",
+     "icon": "assets/champs/Mordekaiser.png",
+     "games": 62,
+     "wins": 32,
+     "losses": 30
+    },
+    {
+     "name": "사이온",
+     "eng": "Sion",
+     "icon": "assets/champs/Sion.png",
+     "games": 39,
+     "wins": 21,
+     "losses": 18
+    },
+    {
+     "name": "노틸러스",
+     "eng": "Nautilus",
+     "icon": "assets/champs/Nautilus.png",
+     "games": 31,
+     "wins": 10,
+     "losses": 21
+    }
+   ],
+   "best": [
+    {
+     "name": "오른",
+     "eng": "Ornn",
+     "icon": "assets/champs/Ornn.png",
+     "games": 29,
+     "winRate": 62.1
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 10,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 7,
+     "total": 10
+    },
+    "kp": {
+     "rank": 9,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 559,
+     "wins": 282,
+     "wr": 50.4,
+     "kda": 2.52,
+     "dpm": 656,
+     "kp": 38.4,
+     "pct": 84.1,
+     "most": [
+      {
+       "name": "레넥톤",
+       "icon": "assets/champs/Renekton.png",
+       "games": 190,
+       "wins": 93,
+       "wr": 48.9
+      },
+      {
+       "name": "암베사",
+       "icon": "assets/champs/Ambessa.png",
+       "games": 106,
+       "wins": 54,
+       "wr": 50.9
+      },
+      {
+       "name": "모데카이저",
+       "icon": "assets/champs/Mordekaiser.png",
+       "games": 60,
+       "wins": 31,
+       "wr": 51.7
+      },
+      {
+       "name": "사이온",
+       "icon": "assets/champs/Sion.png",
+       "games": 37,
+       "wins": 20,
+       "wr": 54.1
+      }
+     ],
+     "best": [
+      {
+       "name": "오른",
+       "icon": "assets/champs/Ornn.png",
+       "games": 27,
+       "wins": 16,
+       "wr": 59.3
+      }
+     ]
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 8,
+     "wins": 2,
+     "wr": 25.0,
+     "kda": 2.07,
+     "dpm": 556,
+     "kp": 41.2,
+     "pct": 1.2,
+     "most": [
+      {
+       "name": "암베사",
+       "icon": "assets/champs/Ambessa.png",
+       "games": 3,
+       "wins": 1,
+       "wr": 33.3
+      },
+      {
+       "name": "사일러스",
+       "icon": "assets/champs/Sylas.png",
+       "games": 2,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "오공",
+       "icon": "assets/champs/MonkeyKing.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "녹턴",
+       "icon": "assets/champs/Nocturne.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 15,
+     "wins": 9,
+     "wr": 60.0,
+     "kda": 2.49,
+     "dpm": 599,
+     "kp": 41.4,
+     "pct": 2.3,
+     "most": [
+      {
+       "name": "갈리오",
+       "icon": "assets/champs/Galio.png",
+       "games": 4,
+       "wins": 3,
+       "wr": 75.0
+      },
+      {
+       "name": "레넥톤",
+       "icon": "assets/champs/Renekton.png",
+       "games": 3,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "오른",
+       "icon": "assets/champs/Ornn.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      },
+      {
+       "name": "사이온",
+       "icon": "assets/champs/Sion.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      }
+     ],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 0,
+     "wins": 0,
+     "wr": null,
+     "kda": null,
+     "dpm": null,
+     "kp": null,
+     "pct": 0.0,
+     "most": [],
+     "best": []
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 83,
+     "wins": 33,
+     "wr": 39.8,
+     "kda": 2.11,
+     "dpm": 265,
+     "kp": 54.5,
+     "pct": 12.5,
+     "most": [
+      {
+       "name": "노틸러스",
+       "icon": "assets/champs/Nautilus.png",
+       "games": 31,
+       "wins": 10,
+       "wr": 32.3
+      },
+      {
+       "name": "레오나",
+       "icon": "assets/champs/Leona.png",
+       "games": 15,
+       "wins": 8,
+       "wr": 53.3
+      },
+      {
+       "name": "탐 켄치",
+       "icon": "assets/champs/TahmKench.png",
+       "games": 9,
+       "wins": 4,
+       "wr": 44.4
+      },
+      {
+       "name": "브라움",
+       "icon": "assets/champs/Braum.png",
+       "games": 8,
+       "wins": 3,
+       "wr": 37.5
+      }
+     ],
+     "best": []
+    }
+   },
+   "laneSum": 665,
+   "recent": [
+    {
+     "win": false,
+     "champ": "레넥톤",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "레넥톤",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "모데카이저",
+     "pos": "탑"
+    },
+    {
+     "win": true,
+     "champ": "레넥톤",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "레넥톤",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "레넥톤",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "암베사",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "레넥톤",
+     "pos": "탑"
+    },
+    {
+     "win": true,
+     "champ": "사이온",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "레넥톤",
+     "pos": "탑"
+    }
+   ],
+   "recentWr": 20.0
+  },
+  "프 싱#1210": {
+   "name": "프 싱#1210",
+   "side": "blue",
+   "pos": "JUNGLE",
+   "posLabel": "정글",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "539전 224승 315패 (41.6%)",
+   "games": 539,
+   "internalTier": "1下",
+   "internalRank": 3,
+   "mainPos": "JUNGLE",
+   "mainPosLabel": "정글",
+   "subPos": "TOP",
+   "subPosLabel": "탑",
+   "laneGames": 459,
+   "metrics": {
+    "kda": 3.05,
+    "dpm": 593.0,
+    "kp": 54.7,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "녹턴",
+     "eng": "Nocturne",
+     "icon": "assets/champs/Nocturne.png",
+     "games": 72,
+     "wins": 40,
+     "losses": 32
+    },
+    {
+     "name": "쉬바나",
+     "eng": "Shyvana",
+     "icon": "assets/champs/Shyvana.png",
+     "games": 66,
+     "wins": 29,
+     "losses": 37
+    },
+    {
+     "name": "바이",
+     "eng": "Vi",
+     "icon": "assets/champs/Vi.png",
+     "games": 46,
+     "wins": 18,
+     "losses": 28
+    },
+    {
+     "name": "오공",
+     "eng": "MonkeyKing",
+     "icon": "assets/champs/MonkeyKing.png",
+     "games": 39,
+     "wins": 15,
+     "losses": 24
+    }
+   ],
+   "best": [
+    {
+     "name": "뽀삐",
+     "eng": "Poppy",
+     "icon": "assets/champs/Poppy.png",
+     "games": 21,
+     "winRate": 71.4
+    },
+    {
+     "name": "녹턴",
+     "eng": "Nocturne",
+     "icon": "assets/champs/Nocturne.png",
+     "games": 72,
+     "winRate": 55.6
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 3,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 8,
+     "total": 10
+    },
+    "kp": {
+     "rank": 7,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 60,
+     "wins": 24,
+     "wr": 40.0,
+     "kda": 2.02,
+     "dpm": 684,
+     "kp": 36.3,
+     "pct": 11.1,
+     "most": [
+      {
+       "name": "볼리베어",
+       "icon": "assets/champs/Volibear.png",
+       "games": 14,
+       "wins": 4,
+       "wr": 28.6
+      },
+      {
+       "name": "사이온",
+       "icon": "assets/champs/Sion.png",
+       "games": 9,
+       "wins": 5,
+       "wr": 55.6
+      },
+      {
+       "name": "클레드",
+       "icon": "assets/champs/Kled.png",
+       "games": 9,
+       "wins": 3,
+       "wr": 33.3
+      },
+      {
+       "name": "뽀삐",
+       "icon": "assets/champs/Poppy.png",
+       "games": 5,
+       "wins": 4,
+       "wr": 80.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 459,
+     "wins": 191,
+     "wr": 41.6,
+     "kda": 3.23,
+     "dpm": 611,
+     "kp": 57.2,
+     "pct": 85.2,
+     "most": [
+      {
+       "name": "녹턴",
+       "icon": "assets/champs/Nocturne.png",
+       "games": 72,
+       "wins": 40,
+       "wr": 55.6
+      },
+      {
+       "name": "쉬바나",
+       "icon": "assets/champs/Shyvana.png",
+       "games": 65,
+       "wins": 28,
+       "wr": 43.1
+      },
+      {
+       "name": "바이",
+       "icon": "assets/champs/Vi.png",
+       "games": 46,
+       "wins": 18,
+       "wr": 39.1
+      },
+      {
+       "name": "오공",
+       "icon": "assets/champs/MonkeyKing.png",
+       "games": 39,
+       "wins": 15,
+       "wr": 38.5
+      }
+     ],
+     "best": [
+      {
+       "name": "녹턴",
+       "icon": "assets/champs/Nocturne.png",
+       "games": 72,
+       "wins": 40,
+       "wr": 55.6
+      }
+     ]
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 4,
+     "wins": 2,
+     "wr": 50.0,
+     "kda": 2.4,
+     "dpm": 418,
+     "kp": 36.2,
+     "pct": 0.7,
+     "most": [
+      {
+       "name": "갈리오",
+       "icon": "assets/champs/Galio.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "쉬바나",
+       "icon": "assets/champs/Shyvana.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "그웬",
+       "icon": "assets/champs/Gwen.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "케일",
+       "icon": "assets/champs/Kayle.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 2,
+     "wins": 0,
+     "wr": 0.0,
+     "kda": 1.64,
+     "dpm": 686,
+     "kp": 46.5,
+     "pct": 0.4,
+     "most": [
+      {
+       "name": "애쉬",
+       "icon": "assets/champs/Ashe.png",
+       "games": 2,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 14,
+     "wins": 7,
+     "wr": 50.0,
+     "kda": 2.76,
+     "dpm": 330,
+     "kp": 57.8,
+     "pct": 2.6,
+     "most": [
+      {
+       "name": "레오나",
+       "icon": "assets/champs/Leona.png",
+       "games": 9,
+       "wins": 5,
+       "wr": 55.6
+      },
+      {
+       "name": "렐",
+       "icon": "assets/champs/Rell.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      },
+      {
+       "name": "뽀삐",
+       "icon": "assets/champs/Poppy.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "알리스타",
+       "icon": "assets/champs/Alistar.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    }
+   },
+   "laneSum": 539,
+   "recent": [
+    {
+     "win": false,
+     "champ": "클레드",
+     "pos": "탑"
+    },
+    {
+     "win": true,
+     "champ": "초가스",
+     "pos": "탑"
+    },
+    {
+     "win": true,
+     "champ": "클레드",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "렐",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "세주아니",
+     "pos": "정글"
+    },
+    {
+     "win": false,
+     "champ": "자헨",
+     "pos": "정글"
+    },
+    {
+     "win": false,
+     "champ": "그웬",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "다이애나",
+     "pos": "정글"
+    },
+    {
+     "win": false,
+     "champ": "신 짜오",
+     "pos": "정글"
+    },
+    {
+     "win": false,
+     "champ": "쉬바나",
+     "pos": "정글"
+    }
+   ],
+   "recentWr": 30.0
+  },
+  "우 거#우 거": {
+   "name": "우 거#우 거",
+   "side": "blue",
+   "pos": "MIDDLE",
+   "posLabel": "미드",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "839전 450승 389패 (53.6%)",
+   "games": 839,
+   "internalTier": "1下",
+   "internalRank": 3,
+   "mainPos": "MIDDLE",
+   "mainPosLabel": "미드",
+   "subPos": "JUNGLE",
+   "subPosLabel": "정글",
+   "laneGames": 438,
+   "metrics": {
+    "kda": 2.84,
+    "dpm": 948.0,
+    "kp": 55.2,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "제드",
+     "eng": "Zed",
+     "icon": "assets/champs/Zed.png",
+     "games": 103,
+     "wins": 64,
+     "losses": 39
+    },
+    {
+     "name": "이렐리아",
+     "eng": "Irelia",
+     "icon": "assets/champs/Irelia.png",
+     "games": 62,
+     "wins": 35,
+     "losses": 27
+    },
+    {
+     "name": "요네",
+     "eng": "Yone",
+     "icon": "assets/champs/Yone.png",
+     "games": 58,
+     "wins": 36,
+     "losses": 22
+    },
+    {
+     "name": "제라스",
+     "eng": "Xerath",
+     "icon": "assets/champs/Xerath.png",
+     "games": 44,
+     "wins": 23,
+     "losses": 21
+    },
+    {
+     "name": "사일러스",
+     "eng": "Sylas",
+     "icon": "assets/champs/Sylas.png",
+     "games": 42,
+     "wins": 24,
+     "losses": 18
+    }
+   ],
+   "best": [
+    {
+     "name": "제드",
+     "eng": "Zed",
+     "icon": "assets/champs/Zed.png",
+     "games": 103,
+     "winRate": 62.1
+    },
+    {
+     "name": "요네",
+     "eng": "Yone",
+     "icon": "assets/champs/Yone.png",
+     "games": 58,
+     "winRate": 62.1
+    },
+    {
+     "name": "사일러스",
+     "eng": "Sylas",
+     "icon": "assets/champs/Sylas.png",
+     "games": 42,
+     "winRate": 57.1
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 6,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 2,
+     "total": 10
+    },
+    "kp": {
+     "rank": 6,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 135,
+     "wins": 75,
+     "wr": 55.6,
+     "kda": 2.19,
+     "dpm": 950,
+     "kp": 43.9,
+     "pct": 16.1,
+     "most": [
+      {
+       "name": "모데카이저",
+       "icon": "assets/champs/Mordekaiser.png",
+       "games": 22,
+       "wins": 12,
+       "wr": 54.5
+      },
+      {
+       "name": "아트록스",
+       "icon": "assets/champs/Aatrox.png",
+       "games": 18,
+       "wins": 12,
+       "wr": 66.7
+      },
+      {
+       "name": "갱플랭크",
+       "icon": "assets/champs/Gangplank.png",
+       "games": 15,
+       "wins": 10,
+       "wr": 66.7
+      },
+      {
+       "name": "요네",
+       "icon": "assets/champs/Yone.png",
+       "games": 10,
+       "wins": 8,
+       "wr": 80.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 143,
+     "wins": 71,
+     "wr": 49.7,
+     "kda": 3.42,
+     "dpm": 835,
+     "kp": 61.7,
+     "pct": 17.1,
+     "most": [
+      {
+       "name": "비에고",
+       "icon": "assets/champs/Viego.png",
+       "games": 23,
+       "wins": 14,
+       "wr": 60.9
+      },
+      {
+       "name": "리 신",
+       "icon": "assets/champs/LeeSin.png",
+       "games": 21,
+       "wins": 11,
+       "wr": 52.4
+      },
+      {
+       "name": "그레이브즈",
+       "icon": "assets/champs/Graves.png",
+       "games": 12,
+       "wins": 8,
+       "wr": 66.7
+      },
+      {
+       "name": "사일러스",
+       "icon": "assets/champs/Sylas.png",
+       "games": 10,
+       "wins": 4,
+       "wr": 40.0
+      }
+     ],
+     "best": [
+      {
+       "name": "비에고",
+       "icon": "assets/champs/Viego.png",
+       "games": 23,
+       "wins": 14,
+       "wr": 60.9
+      }
+     ]
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 438,
+     "wins": 240,
+     "wr": 54.8,
+     "kda": 2.85,
+     "dpm": 1043,
+     "kp": 55.3,
+     "pct": 52.3,
+     "most": [
+      {
+       "name": "제드",
+       "icon": "assets/champs/Zed.png",
+       "games": 87,
+       "wins": 53,
+       "wr": 60.9
+      },
+      {
+       "name": "이렐리아",
+       "icon": "assets/champs/Irelia.png",
+       "games": 50,
+       "wins": 30,
+       "wr": 60.0
+      },
+      {
+       "name": "요네",
+       "icon": "assets/champs/Yone.png",
+       "games": 48,
+       "wins": 28,
+       "wr": 58.3
+      },
+      {
+       "name": "제라스",
+       "icon": "assets/champs/Xerath.png",
+       "games": 35,
+       "wins": 20,
+       "wr": 57.1
+      }
+     ],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 85,
+     "wins": 44,
+     "wr": 51.8,
+     "kda": 3.2,
+     "dpm": 1107,
+     "kp": 60.7,
+     "pct": 10.1,
+     "most": [
+      {
+       "name": "카이사",
+       "icon": "assets/champs/Kaisa.png",
+       "games": 13,
+       "wins": 7,
+       "wr": 53.8
+      },
+      {
+       "name": "진",
+       "icon": "assets/champs/Jhin.png",
+       "games": 12,
+       "wins": 3,
+       "wr": 25.0
+      },
+      {
+       "name": "제드",
+       "icon": "assets/champs/Zed.png",
+       "games": 11,
+       "wins": 9,
+       "wr": 81.8
+      },
+      {
+       "name": "제라스",
+       "icon": "assets/champs/Xerath.png",
+       "games": 9,
+       "wins": 3,
+       "wr": 33.3
+      }
+     ],
+     "best": []
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 37,
+     "wins": 20,
+     "wr": 54.1,
+     "kda": 2.56,
+     "dpm": 482,
+     "kp": 56.1,
+     "pct": 4.4,
+     "most": [
+      {
+       "name": "파이크",
+       "icon": "assets/champs/Pyke.png",
+       "games": 15,
+       "wins": 8,
+       "wr": 53.3
+      },
+      {
+       "name": "카밀",
+       "icon": "assets/champs/Camille.png",
+       "games": 3,
+       "wins": 3,
+       "wr": 100.0
+      },
+      {
+       "name": "흐웨이",
+       "icon": "assets/champs/Hwei.png",
+       "games": 3,
+       "wins": 2,
+       "wr": 66.7
+      },
+      {
+       "name": "쓰레쉬",
+       "icon": "assets/champs/Thresh.png",
+       "games": 3,
+       "wins": 1,
+       "wr": 33.3
+      }
+     ],
+     "best": []
+    }
+   },
+   "laneSum": 838,
+   "recent": [
+    {
+     "win": false,
+     "champ": "그웬",
+     "pos": "미드"
+    },
+    {
+     "win": false,
+     "champ": "제라스",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "이즈리얼",
+     "pos": "원딜"
+    },
+    {
+     "win": true,
+     "champ": "제드",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "사일러스",
+     "pos": "미드"
+    },
+    {
+     "win": true,
+     "champ": "야스오",
+     "pos": "미드"
+    },
+    {
+     "win": true,
+     "champ": "아리",
+     "pos": "미드"
+    },
+    {
+     "win": true,
+     "champ": "오리아나",
+     "pos": "미드"
+    },
+    {
+     "win": false,
+     "champ": "트리스타나",
+     "pos": "미드"
+    },
+    {
+     "win": true,
+     "champ": "로크",
+     "pos": "미드"
+    }
+   ],
+   "recentWr": 50.0
+  },
+  "집중겜#집중겜": {
+   "name": "집중겜#집중겜",
+   "side": "blue",
+   "pos": "BOTTOM",
+   "posLabel": "원딜",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "514전 268승 246패 (52.1%)",
+   "games": 514,
+   "internalTier": "2下",
+   "internalRank": 6,
+   "mainPos": "BOTTOM",
+   "mainPosLabel": "원딜",
+   "subPos": "UTILITY",
+   "subPosLabel": "서폿",
+   "laneGames": 437,
+   "metrics": {
+    "kda": 2.51,
+    "dpm": 775.0,
+    "kp": 52.6,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "유나라",
+     "eng": "Yunara",
+     "icon": "assets/champs/Yunara.png",
+     "games": 74,
+     "wins": 34,
+     "losses": 40
+    },
+    {
+     "name": "바루스",
+     "eng": "Varus",
+     "icon": "assets/champs/Varus.png",
+     "games": 73,
+     "wins": 39,
+     "losses": 34
+    },
+    {
+     "name": "코그모",
+     "eng": "KogMaw",
+     "icon": "assets/champs/KogMaw.png",
+     "games": 64,
+     "wins": 26,
+     "losses": 38
+    },
+    {
+     "name": "코르키",
+     "eng": "Corki",
+     "icon": "assets/champs/Corki.png",
+     "games": 62,
+     "wins": 30,
+     "losses": 32
+    },
+    {
+     "name": "애쉬",
+     "eng": "Ashe",
+     "icon": "assets/champs/Ashe.png",
+     "games": 46,
+     "wins": 33,
+     "losses": 13
+    }
+   ],
+   "best": [
+    {
+     "name": "직스",
+     "eng": "Ziggs",
+     "icon": "assets/champs/Ziggs.png",
+     "games": 25,
+     "winRate": 72.0
+    },
+    {
+     "name": "애쉬",
+     "eng": "Ashe",
+     "icon": "assets/champs/Ashe.png",
+     "games": 46,
+     "winRate": 71.7
+    },
+    {
+     "name": "브라움",
+     "eng": "Braum",
+     "icon": "assets/champs/Braum.png",
+     "games": 25,
+     "winRate": 68.0
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 9,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 4,
+     "total": 10
+    },
+    "kp": {
+     "rank": 8,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 4,
+     "wins": 3,
+     "wr": 75.0,
+     "kda": 1.09,
+     "dpm": 672,
+     "kp": 24.2,
+     "pct": 0.8,
+     "most": [
+      {
+       "name": "말파이트",
+       "icon": "assets/champs/Malphite.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      },
+      {
+       "name": "코르키",
+       "icon": "assets/champs/Corki.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "문도 박사",
+       "icon": "assets/champs/DrMundo.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 0,
+     "wins": 0,
+     "wr": null,
+     "kda": null,
+     "dpm": null,
+     "kp": null,
+     "pct": 0.0,
+     "most": [],
+     "best": []
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 4,
+     "wins": 2,
+     "wr": 50.0,
+     "kda": 1.7,
+     "dpm": 751,
+     "kp": 48.0,
+     "pct": 0.8,
+     "most": [
+      {
+       "name": "직스",
+       "icon": "assets/champs/Ziggs.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "말자하",
+       "icon": "assets/champs/Malzahar.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "말파이트",
+       "icon": "assets/champs/Malphite.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "코그모",
+       "icon": "assets/champs/KogMaw.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 437,
+     "wins": 221,
+     "wr": 50.6,
+     "kda": 2.62,
+     "dpm": 878,
+     "kp": 52.5,
+     "pct": 85.0,
+     "most": [
+      {
+       "name": "유나라",
+       "icon": "assets/champs/Yunara.png",
+       "games": 74,
+       "wins": 34,
+       "wr": 45.9
+      },
+      {
+       "name": "바루스",
+       "icon": "assets/champs/Varus.png",
+       "games": 73,
+       "wins": 39,
+       "wr": 53.4
+      },
+      {
+       "name": "코그모",
+       "icon": "assets/champs/KogMaw.png",
+       "games": 63,
+       "wins": 26,
+       "wr": 41.3
+      },
+      {
+       "name": "코르키",
+       "icon": "assets/champs/Corki.png",
+       "games": 61,
+       "wins": 29,
+       "wr": 47.5
+      }
+     ],
+     "best": [
+      {
+       "name": "애쉬",
+       "icon": "assets/champs/Ashe.png",
+       "games": 46,
+       "wins": 33,
+       "wr": 71.7
+      },
+      {
+       "name": "직스",
+       "icon": "assets/champs/Ziggs.png",
+       "games": 24,
+       "wins": 17,
+       "wr": 70.8
+      }
+     ]
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 69,
+     "wins": 42,
+     "wr": 60.9,
+     "kda": 2.06,
+     "dpm": 289,
+     "kp": 55.3,
+     "pct": 13.4,
+     "most": [
+      {
+       "name": "브라움",
+       "icon": "assets/champs/Braum.png",
+       "games": 25,
+       "wins": 17,
+       "wr": 68.0
+      },
+      {
+       "name": "아무무",
+       "icon": "assets/champs/Amumu.png",
+       "games": 16,
+       "wins": 9,
+       "wr": 56.2
+      },
+      {
+       "name": "마오카이",
+       "icon": "assets/champs/Maokai.png",
+       "games": 11,
+       "wins": 7,
+       "wr": 63.6
+      },
+      {
+       "name": "노틸러스",
+       "icon": "assets/champs/Nautilus.png",
+       "games": 7,
+       "wins": 2,
+       "wr": 28.6
+      }
+     ],
+     "best": [
+      {
+       "name": "브라움",
+       "icon": "assets/champs/Braum.png",
+       "games": 25,
+       "wins": 17,
+       "wr": 68.0
+      }
+     ]
+    }
+   },
+   "laneSum": 514,
+   "recent": [
+    {
+     "win": true,
+     "champ": "트위치",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "코그모",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "애쉬",
+     "pos": "원딜"
+    },
+    {
+     "win": true,
+     "champ": "트위치",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "직스",
+     "pos": "원딜"
+    },
+    {
+     "win": true,
+     "champ": "애쉬",
+     "pos": "원딜"
+    },
+    {
+     "win": true,
+     "champ": "코르키",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "트위치",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "미스 포츈",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "브라움",
+     "pos": "서폿"
+    }
+   ],
+   "recentWr": 40.0
+  },
+  "We are Together#빌리버": {
+   "name": "We are Together#빌리버",
+   "side": "blue",
+   "pos": "UTILITY",
+   "posLabel": "서폿",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "867전 458승 409패 (52.8%)",
+   "games": 867,
+   "internalTier": "",
+   "internalRank": 99,
+   "mainPos": "UTILITY",
+   "mainPosLabel": "서폿",
+   "subPos": "TOP",
+   "subPosLabel": "탑",
+   "laneGames": 623,
+   "metrics": {
+    "kda": 3.16,
+    "dpm": 425.0,
+    "kp": 58.4,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "노틸러스",
+     "eng": "Nautilus",
+     "icon": "assets/champs/Nautilus.png",
+     "games": 128,
+     "wins": 78,
+     "losses": 50
+    },
+    {
+     "name": "렐",
+     "eng": "Rell",
+     "icon": "assets/champs/Rell.png",
+     "games": 97,
+     "wins": 55,
+     "losses": 42
+    },
+    {
+     "name": "라칸",
+     "eng": "Rakan",
+     "icon": "assets/champs/Rakan.png",
+     "games": 94,
+     "wins": 45,
+     "losses": 49
+    },
+    {
+     "name": "쉔",
+     "eng": "Shen",
+     "icon": "assets/champs/Shen.png",
+     "games": 88,
+     "wins": 48,
+     "losses": 40
+    },
+    {
+     "name": "유미",
+     "eng": "Yuumi",
+     "icon": "assets/champs/Yuumi.png",
+     "games": 33,
+     "wins": 21,
+     "losses": 12
+    }
+   ],
+   "best": [
+    {
+     "name": "밀리오",
+     "eng": "Milio",
+     "icon": "assets/champs/Milio.png",
+     "games": 30,
+     "winRate": 70.0
+    },
+    {
+     "name": "유미",
+     "eng": "Yuumi",
+     "icon": "assets/champs/Yuumi.png",
+     "games": 33,
+     "winRate": 63.6
+    },
+    {
+     "name": "노틸러스",
+     "eng": "Nautilus",
+     "icon": "assets/champs/Nautilus.png",
+     "games": 128,
+     "winRate": 60.9
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 2,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 9,
+     "total": 10
+    },
+    "kp": {
+     "rank": 2,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 2,
+     "wins": 0,
+     "wr": 0.0,
+     "kda": 1.5,
+     "dpm": 726,
+     "kp": 45.5,
+     "pct": 7.4,
+     "most": [
+      {
+       "name": "사이온",
+       "icon": "assets/champs/Sion.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "쉔",
+       "icon": "assets/champs/Shen.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 2,
+     "wins": 1,
+     "wr": 50.0,
+     "kda": 3.22,
+     "dpm": 691,
+     "kp": 54.0,
+     "pct": 7.4,
+     "most": [
+      {
+       "name": "마오카이",
+       "icon": "assets/champs/Maokai.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "아무무",
+       "icon": "assets/champs/Amumu.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 1,
+     "wins": 0,
+     "wr": 0.0,
+     "kda": 0.0,
+     "dpm": 142,
+     "kp": 0.0,
+     "pct": 3.7,
+     "most": [
+      {
+       "name": "나서스",
+       "icon": "assets/champs/Nasus.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 0,
+     "wins": 0,
+     "wr": null,
+     "kda": null,
+     "dpm": null,
+     "kp": null,
+     "pct": 0.0,
+     "most": [],
+     "best": []
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 22,
+     "wins": 11,
+     "wr": 50.0,
+     "kda": 3.17,
+     "dpm": 368,
+     "kp": 65.6,
+     "pct": 81.5,
+     "most": [
+      {
+       "name": "노틸러스",
+       "icon": "assets/champs/Nautilus.png",
+       "games": 9,
+       "wins": 6,
+       "wr": 66.7
+      },
+      {
+       "name": "렐",
+       "icon": "assets/champs/Rell.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      },
+      {
+       "name": "아무무",
+       "icon": "assets/champs/Amumu.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      },
+      {
+       "name": "나미",
+       "icon": "assets/champs/Nami.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      }
+     ],
+     "best": []
+    }
+   },
+   "laneSum": 27,
+   "recent": [
+    {
+     "win": false,
+     "champ": "나미",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "라칸",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "노틸러스",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "나미",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "노틸러스",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "노틸러스",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "마오카이",
+     "pos": "정글"
+    },
+    {
+     "win": false,
+     "champ": "라칸",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "유미",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "노틸러스",
+     "pos": "서폿"
+    }
+   ],
+   "recentWr": 50.0
+  },
+  "탑박이#TBY": {
+   "name": "탑박이#TBY",
+   "side": "red",
+   "pos": "TOP",
+   "posLabel": "탑",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "336전 145승 191패 (43.2%)",
+   "games": 336,
+   "internalTier": "",
+   "internalRank": 99,
+   "mainPos": "TOP",
+   "mainPosLabel": "탑",
+   "subPos": "BOTTOM",
+   "subPosLabel": "원딜",
+   "laneGames": 313,
+   "metrics": {
+    "kda": 2.9,
+    "dpm": 800.0,
+    "kp": 39.2,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "트린다미어",
+     "eng": "Tryndamere",
+     "icon": "assets/champs/Tryndamere.png",
+     "games": 133,
+     "wins": 69,
+     "losses": 64
+    },
+    {
+     "name": "가렌",
+     "eng": "Garen",
+     "icon": "assets/champs/Garen.png",
+     "games": 38,
+     "wins": 17,
+     "losses": 21
+    },
+    {
+     "name": "마스터 이",
+     "eng": "MasterYi",
+     "icon": "assets/champs/MasterYi.png",
+     "games": 37,
+     "wins": 13,
+     "losses": 24
+    },
+    {
+     "name": "퀸",
+     "eng": "Quinn",
+     "icon": "assets/champs/Quinn.png",
+     "games": 30,
+     "wins": 11,
+     "losses": 19
+    }
+   ],
+   "best": [],
+   "ranks": {
+    "kda": {
+     "rank": 5,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 3,
+     "total": 10
+    },
+    "kp": {
+     "rank": 10,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 22,
+     "wins": 11,
+     "wr": 50.0,
+     "kda": 2.04,
+     "dpm": 880,
+     "kp": 42.8,
+     "pct": 95.7,
+     "most": [
+      {
+       "name": "트린다미어",
+       "icon": "assets/champs/Tryndamere.png",
+       "games": 11,
+       "wins": 6,
+       "wr": 54.5
+      },
+      {
+       "name": "마스터 이",
+       "icon": "assets/champs/MasterYi.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      },
+      {
+       "name": "우디르",
+       "icon": "assets/champs/Udyr.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      },
+      {
+       "name": "퀸",
+       "icon": "assets/champs/Quinn.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 0,
+     "wins": 0,
+     "wr": null,
+     "kda": null,
+     "dpm": null,
+     "kp": null,
+     "pct": 0.0,
+     "most": [],
+     "best": []
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 0,
+     "wins": 0,
+     "wr": null,
+     "kda": null,
+     "dpm": null,
+     "kp": null,
+     "pct": 0.0,
+     "most": [],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 1,
+     "wins": 1,
+     "wr": 100.0,
+     "kda": 2.33,
+     "dpm": 824,
+     "kp": 35.0,
+     "pct": 4.3,
+     "most": [
+      {
+       "name": "트린다미어",
+       "icon": "assets/champs/Tryndamere.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      }
+     ],
+     "best": []
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 0,
+     "wins": 0,
+     "wr": null,
+     "kda": null,
+     "dpm": null,
+     "kp": null,
+     "pct": 0.0,
+     "most": [],
+     "best": []
+    }
+   },
+   "laneSum": 23,
+   "recent": [
+    {
+     "win": false,
+     "champ": "트린다미어",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "말파이트",
+     "pos": "탑"
+    },
+    {
+     "win": true,
+     "champ": "트린다미어",
+     "pos": "탑"
+    },
+    {
+     "win": true,
+     "champ": "마스터 이",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "퀸",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "트린다미어",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "트린다미어",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "가렌",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "우디르",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "트린다미어",
+     "pos": "탑"
+    }
+   ],
+   "recentWr": 20.0
+  },
+  "뀨잉언진#뀨잉뀨잉": {
+   "name": "뀨잉언진#뀨잉뀨잉",
+   "side": "red",
+   "pos": "JUNGLE",
+   "posLabel": "정글",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "422전 223승 199패 (52.8%)",
+   "games": 422,
+   "internalTier": "",
+   "internalRank": 99,
+   "mainPos": "JUNGLE",
+   "mainPosLabel": "정글",
+   "subPos": "TOP",
+   "subPosLabel": "탑",
+   "laneGames": 305,
+   "metrics": {
+    "kda": 2.69,
+    "dpm": 676.0,
+    "kp": 56.2,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "리 신",
+     "eng": "LeeSin",
+     "icon": "assets/champs/LeeSin.png",
+     "games": 50,
+     "wins": 26,
+     "losses": 24
+    }
+   ],
+   "best": [
+    {
+     "name": "암베사",
+     "eng": "Ambessa",
+     "icon": "assets/champs/Ambessa.png",
+     "games": 29,
+     "winRate": 69.0
+    },
+    {
+     "name": "바이",
+     "eng": "Vi",
+     "icon": "assets/champs/Vi.png",
+     "games": 24,
+     "winRate": 66.7
+    },
+    {
+     "name": "아트록스",
+     "eng": "Aatrox",
+     "icon": "assets/champs/Aatrox.png",
+     "games": 22,
+     "winRate": 63.6
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 8,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 6,
+     "total": 10
+    },
+    "kp": {
+     "rank": 5,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 19,
+     "wins": 10,
+     "wr": 52.6,
+     "kda": 1.44,
+     "dpm": 786,
+     "kp": 37.8,
+     "pct": 10.7,
+     "most": [
+      {
+       "name": "아트록스",
+       "icon": "assets/champs/Aatrox.png",
+       "games": 3,
+       "wins": 2,
+       "wr": 66.7
+      },
+      {
+       "name": "레넥톤",
+       "icon": "assets/champs/Renekton.png",
+       "games": 3,
+       "wins": 1,
+       "wr": 33.3
+      },
+      {
+       "name": "제이스",
+       "icon": "assets/champs/Jayce.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      },
+      {
+       "name": "나르",
+       "icon": "assets/champs/Gnar.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 116,
+     "wins": 58,
+     "wr": 50.0,
+     "kda": 2.92,
+     "dpm": 661,
+     "kp": 60.1,
+     "pct": 65.2,
+     "most": [
+      {
+       "name": "리 신",
+       "icon": "assets/champs/LeeSin.png",
+       "games": 17,
+       "wins": 8,
+       "wr": 47.1
+      },
+      {
+       "name": "비에고",
+       "icon": "assets/champs/Viego.png",
+       "games": 13,
+       "wins": 8,
+       "wr": 61.5
+      },
+      {
+       "name": "자르반 4세",
+       "icon": "assets/champs/JarvanIV.png",
+       "games": 10,
+       "wins": 8,
+       "wr": 80.0
+      },
+      {
+       "name": "다이애나",
+       "icon": "assets/champs/Diana.png",
+       "games": 7,
+       "wins": 3,
+       "wr": 42.9
+      }
+     ],
+     "best": []
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 0,
+     "wins": 0,
+     "wr": null,
+     "kda": null,
+     "dpm": null,
+     "kp": null,
+     "pct": 0.0,
+     "most": [],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 29,
+     "wins": 13,
+     "wr": 44.8,
+     "kda": 2.15,
+     "dpm": 855,
+     "kp": 50.6,
+     "pct": 16.3,
+     "most": [
+      {
+       "name": "진",
+       "icon": "assets/champs/Jhin.png",
+       "games": 11,
+       "wins": 6,
+       "wr": 54.5
+      },
+      {
+       "name": "바루스",
+       "icon": "assets/champs/Varus.png",
+       "games": 5,
+       "wins": 1,
+       "wr": 20.0
+      },
+      {
+       "name": "코르키",
+       "icon": "assets/champs/Corki.png",
+       "games": 3,
+       "wins": 3,
+       "wr": 100.0
+      },
+      {
+       "name": "자야",
+       "icon": "assets/champs/Xayah.png",
+       "games": 3,
+       "wins": 1,
+       "wr": 33.3
+      }
+     ],
+     "best": []
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 14,
+     "wins": 10,
+     "wr": 71.4,
+     "kda": 2.9,
+     "dpm": 290,
+     "kp": 56.2,
+     "pct": 7.9,
+     "most": [
+      {
+       "name": "라칸",
+       "icon": "assets/champs/Rakan.png",
+       "games": 4,
+       "wins": 2,
+       "wr": 50.0
+      },
+      {
+       "name": "알리스타",
+       "icon": "assets/champs/Alistar.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      },
+      {
+       "name": "카르마",
+       "icon": "assets/champs/Karma.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      },
+      {
+       "name": "쓰레쉬",
+       "icon": "assets/champs/Thresh.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      }
+     ],
+     "best": []
+    }
+   },
+   "laneSum": 178,
+   "recent": [
+    {
+     "win": true,
+     "champ": "비에고",
+     "pos": "정글"
+    },
+    {
+     "win": true,
+     "champ": "코르키",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "녹턴",
+     "pos": "정글"
+    },
+    {
+     "win": false,
+     "champ": "잭스",
+     "pos": "탑"
+    },
+    {
+     "win": false,
+     "champ": "다이애나",
+     "pos": "정글"
+    },
+    {
+     "win": true,
+     "champ": "라칸",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "바루스",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "진",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "아트록스",
+     "pos": "탑"
+    },
+    {
+     "win": true,
+     "champ": "리 신",
+     "pos": "정글"
+    }
+   ],
+   "recentWr": 40.0
+  },
+  "일단즐겨#아님말고": {
+   "name": "일단즐겨#아님말고",
+   "side": "red",
+   "pos": "MIDDLE",
+   "posLabel": "미드",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "745전 389승 356패 (52.2%)",
+   "games": 745,
+   "internalTier": "",
+   "internalRank": 99,
+   "mainPos": "MIDDLE",
+   "mainPosLabel": "미드",
+   "subPos": "UTILITY",
+   "subPosLabel": "서폿",
+   "laneGames": 384,
+   "metrics": {
+    "kda": 2.73,
+    "dpm": 949.0,
+    "kp": 59.2,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "진",
+     "eng": "Jhin",
+     "icon": "assets/champs/Jhin.png",
+     "games": 93,
+     "wins": 49,
+     "losses": 44
+    },
+    {
+     "name": "탈리야",
+     "eng": "Taliyah",
+     "icon": "assets/champs/Taliyah.png",
+     "games": 64,
+     "wins": 42,
+     "losses": 22
+    },
+    {
+     "name": "흐웨이",
+     "eng": "Hwei",
+     "icon": "assets/champs/Hwei.png",
+     "games": 64,
+     "wins": 31,
+     "losses": 33
+    },
+    {
+     "name": "르블랑",
+     "eng": "Leblanc",
+     "icon": "assets/champs/Leblanc.png",
+     "games": 54,
+     "wins": 29,
+     "losses": 25
+    },
+    {
+     "name": "벡스",
+     "eng": "Vex",
+     "icon": "assets/champs/Vex.png",
+     "games": 40,
+     "wins": 25,
+     "losses": 15
+    }
+   ],
+   "best": [
+    {
+     "name": "탈리야",
+     "eng": "Taliyah",
+     "icon": "assets/champs/Taliyah.png",
+     "games": 64,
+     "winRate": 65.6
+    },
+    {
+     "name": "벡스",
+     "eng": "Vex",
+     "icon": "assets/champs/Vex.png",
+     "games": 40,
+     "winRate": 62.5
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 7,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 1,
+     "total": 10
+    },
+    "kp": {
+     "rank": 1,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 24,
+     "wins": 11,
+     "wr": 45.8,
+     "kda": 2.09,
+     "dpm": 1061,
+     "kp": 46.3,
+     "pct": 3.6,
+     "most": [
+      {
+       "name": "갱플랭크",
+       "icon": "assets/champs/Gangplank.png",
+       "games": 6,
+       "wins": 5,
+       "wr": 83.3
+      },
+      {
+       "name": "말파이트",
+       "icon": "assets/champs/Malphite.png",
+       "games": 3,
+       "wins": 2,
+       "wr": 66.7
+      },
+      {
+       "name": "이렐리아",
+       "icon": "assets/champs/Irelia.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      },
+      {
+       "name": "르블랑",
+       "icon": "assets/champs/Leblanc.png",
+       "games": 2,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 68,
+     "wins": 33,
+     "wr": 48.5,
+     "kda": 2.97,
+     "dpm": 799,
+     "kp": 61.5,
+     "pct": 10.1,
+     "most": [
+      {
+       "name": "다이애나",
+       "icon": "assets/champs/Diana.png",
+       "games": 9,
+       "wins": 6,
+       "wr": 66.7
+      },
+      {
+       "name": "탈리야",
+       "icon": "assets/champs/Taliyah.png",
+       "games": 8,
+       "wins": 5,
+       "wr": 62.5
+      },
+      {
+       "name": "리 신",
+       "icon": "assets/champs/LeeSin.png",
+       "games": 8,
+       "wins": 5,
+       "wr": 62.5
+      },
+      {
+       "name": "이블린",
+       "icon": "assets/champs/Evelynn.png",
+       "games": 5,
+       "wins": 1,
+       "wr": 20.0
+      }
+     ],
+     "best": []
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 325,
+     "wins": 165,
+     "wr": 50.8,
+     "kda": 2.67,
+     "dpm": 1019,
+     "kp": 56.8,
+     "pct": 48.4,
+     "most": [
+      {
+       "name": "진",
+       "icon": "assets/champs/Jhin.png",
+       "games": 69,
+       "wins": 38,
+       "wr": 55.1
+      },
+      {
+       "name": "탈리야",
+       "icon": "assets/champs/Taliyah.png",
+       "games": 29,
+       "wins": 21,
+       "wr": 72.4
+      },
+      {
+       "name": "벡스",
+       "icon": "assets/champs/Vex.png",
+       "games": 24,
+       "wins": 14,
+       "wr": 58.3
+      },
+      {
+       "name": "신드라",
+       "icon": "assets/champs/Syndra.png",
+       "games": 24,
+       "wins": 13,
+       "wr": 54.2
+      }
+     ],
+     "best": [
+      {
+       "name": "탈리야",
+       "icon": "assets/champs/Taliyah.png",
+       "games": 29,
+       "wins": 21,
+       "wr": 72.4
+      }
+     ]
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 115,
+     "wins": 71,
+     "wr": 61.7,
+     "kda": 2.96,
+     "dpm": 1196,
+     "kp": 62.5,
+     "pct": 17.1,
+     "most": [
+      {
+       "name": "진",
+       "icon": "assets/champs/Jhin.png",
+       "games": 20,
+       "wins": 9,
+       "wr": 45.0
+      },
+      {
+       "name": "징크스",
+       "icon": "assets/champs/Jinx.png",
+       "games": 17,
+       "wins": 12,
+       "wr": 70.6
+      },
+      {
+       "name": "이즈리얼",
+       "icon": "assets/champs/Ezreal.png",
+       "games": 16,
+       "wins": 13,
+       "wr": 81.2
+      },
+      {
+       "name": "자야",
+       "icon": "assets/champs/Xayah.png",
+       "games": 14,
+       "wins": 11,
+       "wr": 78.6
+      }
+     ],
+     "best": []
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 140,
+     "wins": 70,
+     "wr": 50.0,
+     "kda": 2.73,
+     "dpm": 701,
+     "kp": 63.5,
+     "pct": 20.8,
+     "most": [
+      {
+       "name": "흐웨이",
+       "icon": "assets/champs/Hwei.png",
+       "games": 32,
+       "wins": 17,
+       "wr": 53.1
+      },
+      {
+       "name": "르블랑",
+       "icon": "assets/champs/Leblanc.png",
+       "games": 23,
+       "wins": 12,
+       "wr": 52.2
+      },
+      {
+       "name": "탈리야",
+       "icon": "assets/champs/Taliyah.png",
+       "games": 22,
+       "wins": 14,
+       "wr": 63.6
+      },
+      {
+       "name": "벡스",
+       "icon": "assets/champs/Vex.png",
+       "games": 11,
+       "wins": 7,
+       "wr": 63.6
+      }
+     ],
+     "best": [
+      {
+       "name": "탈리야",
+       "icon": "assets/champs/Taliyah.png",
+       "games": 22,
+       "wins": 14,
+       "wr": 63.6
+      }
+     ]
+    }
+   },
+   "laneSum": 672,
+   "recent": [
+    {
+     "win": false,
+     "champ": "녹턴",
+     "pos": "미드"
+    },
+    {
+     "win": true,
+     "champ": "이즈리얼",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "흐웨이",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "르블랑",
+     "pos": "미드"
+    },
+    {
+     "win": true,
+     "champ": "이즈리얼",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "말파이트",
+     "pos": "정글"
+    },
+    {
+     "win": true,
+     "champ": "르블랑",
+     "pos": "미드"
+    },
+    {
+     "win": false,
+     "champ": "르블랑",
+     "pos": "미드"
+    },
+    {
+     "win": true,
+     "champ": "이즈리얼",
+     "pos": "원딜"
+    },
+    {
+     "win": true,
+     "champ": "이즈리얼",
+     "pos": "원딜"
+    }
+   ],
+   "recentWr": 60.0
+  },
+  "Gyuse0k#KR1": {
+   "name": "Gyuse0k#KR1",
+   "side": "red",
+   "pos": "BOTTOM",
+   "posLabel": "원딜",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "632전 339승 293패 (53.6%)",
+   "games": 632,
+   "internalTier": "1下",
+   "internalRank": 3,
+   "mainPos": "BOTTOM",
+   "mainPosLabel": "원딜",
+   "subPos": "UTILITY",
+   "subPosLabel": "서폿",
+   "laneGames": 349,
+   "metrics": {
+    "kda": 2.99,
+    "dpm": 708.0,
+    "kp": 57.7,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "카이사",
+     "eng": "Kaisa",
+     "icon": "assets/champs/Kaisa.png",
+     "games": 41,
+     "wins": 26,
+     "losses": 15
+    },
+    {
+     "name": "쓰레쉬",
+     "eng": "Thresh",
+     "icon": "assets/champs/Thresh.png",
+     "games": 34,
+     "wins": 22,
+     "losses": 12
+    },
+    {
+     "name": "유나라",
+     "eng": "Yunara",
+     "icon": "assets/champs/Yunara.png",
+     "games": 34,
+     "wins": 20,
+     "losses": 14
+    }
+   ],
+   "best": [
+    {
+     "name": "진",
+     "eng": "Jhin",
+     "icon": "assets/champs/Jhin.png",
+     "games": 26,
+     "winRate": 69.2
+    },
+    {
+     "name": "쓰레쉬",
+     "eng": "Thresh",
+     "icon": "assets/champs/Thresh.png",
+     "games": 34,
+     "winRate": 64.7
+    },
+    {
+     "name": "카이사",
+     "eng": "Kaisa",
+     "icon": "assets/champs/Kaisa.png",
+     "games": 41,
+     "winRate": 63.4
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 4,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 5,
+     "total": 10
+    },
+    "kp": {
+     "rank": 3,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 14,
+     "wins": 3,
+     "wr": 21.4,
+     "kda": 1.16,
+     "dpm": 553,
+     "kp": 42.4,
+     "pct": 2.2,
+     "most": [
+      {
+       "name": "사이온",
+       "icon": "assets/champs/Sion.png",
+       "games": 4,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "말파이트",
+       "icon": "assets/champs/Malphite.png",
+       "games": 3,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "타릭",
+       "icon": "assets/champs/Taric.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "블리츠크랭크",
+       "icon": "assets/champs/Blitzcrank.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 17,
+     "wins": 8,
+     "wr": 47.1,
+     "kda": 2.8,
+     "dpm": 576,
+     "kp": 57.5,
+     "pct": 2.7,
+     "most": [
+      {
+       "name": "리 신",
+       "icon": "assets/champs/LeeSin.png",
+       "games": 5,
+       "wins": 2,
+       "wr": 40.0
+      },
+      {
+       "name": "그레이브즈",
+       "icon": "assets/champs/Graves.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      },
+      {
+       "name": "쉔",
+       "icon": "assets/champs/Shen.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      },
+      {
+       "name": "세주아니",
+       "icon": "assets/champs/Sejuani.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      }
+     ],
+     "best": []
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 22,
+     "wins": 15,
+     "wr": 68.2,
+     "kda": 3.18,
+     "dpm": 857,
+     "kp": 53.2,
+     "pct": 3.5,
+     "most": [
+      {
+       "name": "흐웨이",
+       "icon": "assets/champs/Hwei.png",
+       "games": 3,
+       "wins": 3,
+       "wr": 100.0
+      },
+      {
+       "name": "제라스",
+       "icon": "assets/champs/Xerath.png",
+       "games": 3,
+       "wins": 3,
+       "wr": 100.0
+      },
+      {
+       "name": "말자하",
+       "icon": "assets/champs/Malzahar.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      },
+      {
+       "name": "신드라",
+       "icon": "assets/champs/Syndra.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      }
+     ],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 349,
+     "wins": 184,
+     "wr": 52.7,
+     "kda": 2.89,
+     "dpm": 1007,
+     "kp": 55.9,
+     "pct": 55.2,
+     "most": [
+      {
+       "name": "카이사",
+       "icon": "assets/champs/Kaisa.png",
+       "games": 41,
+       "wins": 26,
+       "wr": 63.4
+      },
+      {
+       "name": "유나라",
+       "icon": "assets/champs/Yunara.png",
+       "games": 34,
+       "wins": 20,
+       "wr": 58.8
+      },
+      {
+       "name": "시비르",
+       "icon": "assets/champs/Sivir.png",
+       "games": 28,
+       "wins": 15,
+       "wr": 53.6
+      },
+      {
+       "name": "진",
+       "icon": "assets/champs/Jhin.png",
+       "games": 26,
+       "wins": 18,
+       "wr": 69.2
+      }
+     ],
+     "best": [
+      {
+       "name": "진",
+       "icon": "assets/champs/Jhin.png",
+       "games": 26,
+       "wins": 18,
+       "wr": 69.2
+      }
+     ]
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 230,
+     "wins": 129,
+     "wr": 56.1,
+     "kda": 3.23,
+     "dpm": 329,
+     "kp": 61.8,
+     "pct": 36.4,
+     "most": [
+      {
+       "name": "쓰레쉬",
+       "icon": "assets/champs/Thresh.png",
+       "games": 34,
+       "wins": 22,
+       "wr": 64.7
+      },
+      {
+       "name": "룰루",
+       "icon": "assets/champs/Lulu.png",
+       "games": 23,
+       "wins": 11,
+       "wr": 47.8
+      },
+      {
+       "name": "노틸러스",
+       "icon": "assets/champs/Nautilus.png",
+       "games": 17,
+       "wins": 10,
+       "wr": 58.8
+      },
+      {
+       "name": "블리츠크랭크",
+       "icon": "assets/champs/Blitzcrank.png",
+       "games": 15,
+       "wins": 12,
+       "wr": 80.0
+      }
+     ],
+     "best": []
+    }
+   },
+   "laneSum": 632,
+   "recent": [
+    {
+     "win": true,
+     "champ": "뽀삐",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "나미",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "미스 포츈",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "징크스",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "유나라",
+     "pos": "원딜"
+    },
+    {
+     "win": true,
+     "champ": "진",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "카이사",
+     "pos": "원딜"
+    },
+    {
+     "win": true,
+     "champ": "루시안",
+     "pos": "원딜"
+    },
+    {
+     "win": true,
+     "champ": "케이틀린",
+     "pos": "원딜"
+    },
+    {
+     "win": false,
+     "champ": "레오나",
+     "pos": "서폿"
+    }
+   ],
+   "recentWr": 40.0
+  },
+  "맛동산장인  유미#Teana": {
+   "name": "맛동산장인  유미#Teana",
+   "side": "red",
+   "pos": "UTILITY",
+   "posLabel": "서폿",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "549전 263승 286패 (47.9%)",
+   "games": 549,
+   "internalTier": "1下",
+   "internalRank": 3,
+   "mainPos": "UTILITY",
+   "mainPosLabel": "서폿",
+   "subPos": "JUNGLE",
+   "subPosLabel": "정글",
+   "laneGames": 476,
+   "metrics": {
+    "kda": 3.81,
+    "dpm": 370.0,
+    "kp": 57.6,
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "most": [
+    {
+     "name": "블리츠크랭크",
+     "eng": "Blitzcrank",
+     "icon": "assets/champs/Blitzcrank.png",
+     "games": 64,
+     "wins": 27,
+     "losses": 37
+    },
+    {
+     "name": "파이크",
+     "eng": "Pyke",
+     "icon": "assets/champs/Pyke.png",
+     "games": 55,
+     "wins": 20,
+     "losses": 35
+    },
+    {
+     "name": "레오나",
+     "eng": "Leona",
+     "icon": "assets/champs/Leona.png",
+     "games": 54,
+     "wins": 28,
+     "losses": 26
+    },
+    {
+     "name": "알리스타",
+     "eng": "Alistar",
+     "icon": "assets/champs/Alistar.png",
+     "games": 33,
+     "wins": 22,
+     "losses": 11
+    }
+   ],
+   "best": [
+    {
+     "name": "알리스타",
+     "eng": "Alistar",
+     "icon": "assets/champs/Alistar.png",
+     "games": 33,
+     "winRate": 66.7
+    }
+   ],
+   "ranks": {
+    "kda": {
+     "rank": 1,
+     "total": 10
+    },
+    "dpm": {
+     "rank": 10,
+     "total": 10
+    },
+    "kp": {
+     "rank": 4,
+     "total": 10
+    },
+    "kp15": null,
+    "csd15": null,
+    "gd15": null
+   },
+   "lanes": {
+    "TOP": {
+     "pos": "TOP",
+     "label": "탑",
+     "games": 12,
+     "wins": 3,
+     "wr": 25.0,
+     "kda": 1.1,
+     "dpm": 691,
+     "kp": 37.7,
+     "pct": 2.2,
+     "most": [
+      {
+       "name": "사이온",
+       "icon": "assets/champs/Sion.png",
+       "games": 3,
+       "wins": 2,
+       "wr": 66.7
+      },
+      {
+       "name": "티모",
+       "icon": "assets/champs/Teemo.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      },
+      {
+       "name": "문도 박사",
+       "icon": "assets/champs/DrMundo.png",
+       "games": 2,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "말파이트",
+       "icon": "assets/champs/Malphite.png",
+       "games": 1,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "JUNGLE": {
+     "pos": "JUNGLE",
+     "label": "정글",
+     "games": 28,
+     "wins": 13,
+     "wr": 46.4,
+     "kda": 2.47,
+     "dpm": 657,
+     "kp": 55.9,
+     "pct": 5.1,
+     "most": [
+      {
+       "name": "렉사이",
+       "icon": "assets/champs/RekSai.png",
+       "games": 9,
+       "wins": 4,
+       "wr": 44.4
+      },
+      {
+       "name": "카서스",
+       "icon": "assets/champs/Karthus.png",
+       "games": 5,
+       "wins": 3,
+       "wr": 60.0
+      },
+      {
+       "name": "초가스",
+       "icon": "assets/champs/Chogath.png",
+       "games": 4,
+       "wins": 2,
+       "wr": 50.0
+      },
+      {
+       "name": "람머스",
+       "icon": "assets/champs/Rammus.png",
+       "games": 2,
+       "wins": 2,
+       "wr": 100.0
+      }
+     ],
+     "best": []
+    },
+    "MIDDLE": {
+     "pos": "MIDDLE",
+     "label": "미드",
+     "games": 9,
+     "wins": 3,
+     "wr": 33.3,
+     "kda": 1.32,
+     "dpm": 591,
+     "kp": 37.8,
+     "pct": 1.6,
+     "most": [
+      {
+       "name": "빅토르",
+       "icon": "assets/champs/Viktor.png",
+       "games": 2,
+       "wins": 1,
+       "wr": 50.0
+      },
+      {
+       "name": "아지르",
+       "icon": "assets/champs/Azir.png",
+       "games": 2,
+       "wins": 0,
+       "wr": 0.0
+      },
+      {
+       "name": "제라스",
+       "icon": "assets/champs/Xerath.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      },
+      {
+       "name": "신드라",
+       "icon": "assets/champs/Syndra.png",
+       "games": 1,
+       "wins": 1,
+       "wr": 100.0
+      }
+     ],
+     "best": []
+    },
+    "BOTTOM": {
+     "pos": "BOTTOM",
+     "label": "원딜",
+     "games": 24,
+     "wins": 11,
+     "wr": 45.8,
+     "kda": 2.4,
+     "dpm": 768,
+     "kp": 49.3,
+     "pct": 4.4,
+     "most": [
+      {
+       "name": "애쉬",
+       "icon": "assets/champs/Ashe.png",
+       "games": 6,
+       "wins": 4,
+       "wr": 66.7
+      },
+      {
+       "name": "제리",
+       "icon": "assets/champs/Zeri.png",
+       "games": 4,
+       "wins": 2,
+       "wr": 50.0
+      },
+      {
+       "name": "이즈리얼",
+       "icon": "assets/champs/Ezreal.png",
+       "games": 3,
+       "wins": 1,
+       "wr": 33.3
+      },
+      {
+       "name": "진",
+       "icon": "assets/champs/Jhin.png",
+       "games": 3,
+       "wins": 0,
+       "wr": 0.0
+      }
+     ],
+     "best": []
+    },
+    "UTILITY": {
+     "pos": "UTILITY",
+     "label": "서폿",
+     "games": 476,
+     "wins": 233,
+     "wr": 48.9,
+     "kda": 4.1,
+     "dpm": 327,
+     "kp": 59.0,
+     "pct": 86.7,
+     "most": [
+      {
+       "name": "블리츠크랭크",
+       "icon": "assets/champs/Blitzcrank.png",
+       "games": 64,
+       "wins": 27,
+       "wr": 42.2
+      },
+      {
+       "name": "파이크",
+       "icon": "assets/champs/Pyke.png",
+       "games": 55,
+       "wins": 20,
+       "wr": 36.4
+      },
+      {
+       "name": "레오나",
+       "icon": "assets/champs/Leona.png",
+       "games": 54,
+       "wins": 28,
+       "wr": 51.9
+      },
+      {
+       "name": "알리스타",
+       "icon": "assets/champs/Alistar.png",
+       "games": 32,
+       "wins": 22,
+       "wr": 68.8
+      }
+     ],
+     "best": []
+    }
+   },
+   "laneSum": 549,
+   "recent": [
+    {
+     "win": true,
+     "champ": "질리언",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "바드",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "노틸러스",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "나미",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "밀리오",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "레오나",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "뽀삐",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "블리츠크랭크",
+     "pos": "서폿"
+    },
+    {
+     "win": false,
+     "champ": "질리언",
+     "pos": "서폿"
+    },
+    {
+     "win": true,
+     "champ": "알리스타",
+     "pos": "서폿"
+    }
+   ],
+   "recentWr": 40.0
+  }
+ },
+ "lobby": [
+  {
+   "name": "프 싱#1210",
+   "side": "blue",
+   "idx": 1,
+   "pos": "JUNGLE",
+   "posKey": "JUNGLE",
+   "posLabel": "정글",
+   "internalTier": "1下",
+   "internalRank": 3,
+   "mainPos": "JUNGLE",
+   "mainPosLabel": "정글",
+   "subPos": "TOP",
+   "subPosLabel": "탑",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "539전 224승 315패 (41.6%)",
+   "games": 539
+  },
+  {
+   "name": "우 거#우 거",
+   "side": "blue",
+   "idx": 2,
+   "pos": "MIDDLE",
+   "posKey": "MID",
+   "posLabel": "미드",
+   "internalTier": "1下",
+   "internalRank": 3,
+   "mainPos": "MIDDLE",
+   "mainPosLabel": "미드",
+   "subPos": "JUNGLE",
+   "subPosLabel": "정글",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "839전 450승 389패 (53.6%)",
+   "games": 839
+  },
+  {
+   "name": "Gyuse0k#KR1",
+   "side": "red",
+   "idx": 3,
+   "pos": "BOTTOM",
+   "posKey": "ADC",
+   "posLabel": "원딜",
+   "internalTier": "1下",
+   "internalRank": 3,
+   "mainPos": "BOTTOM",
+   "mainPosLabel": "원딜",
+   "subPos": "UTILITY",
+   "subPosLabel": "서폿",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "632전 339승 293패 (53.6%)",
+   "games": 632
+  },
+  {
+   "name": "맛동산장인  유미#Teana",
+   "side": "red",
+   "idx": 4,
+   "pos": "UTILITY",
+   "posKey": "SUPPORT",
+   "posLabel": "서폿",
+   "internalTier": "1下",
+   "internalRank": 3,
+   "mainPos": "UTILITY",
+   "mainPosLabel": "서폿",
+   "subPos": "JUNGLE",
+   "subPosLabel": "정글",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "549전 263승 286패 (47.9%)",
+   "games": 549
+  },
+  {
+   "name": "레멍이#0801",
+   "side": "blue",
+   "idx": 0,
+   "pos": "TOP",
+   "posKey": "TOP",
+   "posLabel": "탑",
+   "internalTier": "2下",
+   "internalRank": 6,
+   "mainPos": "TOP",
+   "mainPosLabel": "탑",
+   "subPos": "UTILITY",
+   "subPosLabel": "서폿",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "666전 327승 339패 (49.1%)",
+   "games": 666
+  },
+  {
+   "name": "집중겜#집중겜",
+   "side": "blue",
+   "idx": 3,
+   "pos": "BOTTOM",
+   "posKey": "ADC",
+   "posLabel": "원딜",
+   "internalTier": "2下",
+   "internalRank": 6,
+   "mainPos": "BOTTOM",
+   "mainPosLabel": "원딜",
+   "subPos": "UTILITY",
+   "subPosLabel": "서폿",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "514전 268승 246패 (52.1%)",
+   "games": 514
+  },
+  {
+   "name": "We are Together#빌리버",
+   "side": "blue",
+   "idx": 4,
+   "pos": "UTILITY",
+   "posKey": "SUPPORT",
+   "posLabel": "서폿",
+   "internalTier": "",
+   "internalRank": 99,
+   "mainPos": "UTILITY",
+   "mainPosLabel": "서폿",
+   "subPos": "TOP",
+   "subPosLabel": "탑",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "867전 458승 409패 (52.8%)",
+   "games": 867
+  },
+  {
+   "name": "탑박이#TBY",
+   "side": "red",
+   "idx": 0,
+   "pos": "TOP",
+   "posKey": "TOP",
+   "posLabel": "탑",
+   "internalTier": "",
+   "internalRank": 99,
+   "mainPos": "TOP",
+   "mainPosLabel": "탑",
+   "subPos": "BOTTOM",
+   "subPosLabel": "원딜",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "336전 145승 191패 (43.2%)",
+   "games": 336
+  },
+  {
+   "name": "뀨잉언진#뀨잉뀨잉",
+   "side": "red",
+   "idx": 1,
+   "pos": "JUNGLE",
+   "posKey": "JUNGLE",
+   "posLabel": "정글",
+   "internalTier": "",
+   "internalRank": 99,
+   "mainPos": "JUNGLE",
+   "mainPosLabel": "정글",
+   "subPos": "TOP",
+   "subPosLabel": "탑",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "422전 223승 199패 (52.8%)",
+   "games": 422
+  },
+  {
+   "name": "일단즐겨#아님말고",
+   "side": "red",
+   "idx": 2,
+   "pos": "MIDDLE",
+   "posKey": "MID",
+   "posLabel": "미드",
+   "internalTier": "",
+   "internalRank": 99,
+   "mainPos": "MIDDLE",
+   "mainPosLabel": "미드",
+   "subPos": "UTILITY",
+   "subPosLabel": "서폿",
+   "tier": "UNRANKED",
+   "tierLabel": "언랭",
+   "lp": 0,
+   "records": "745전 389승 356패 (52.2%)",
+   "games": 745
+  }
+ ],
+ "radar6": {
+  "labels": [
+   "KDA",
+   "DPM",
+   "KP",
+   "KP@15",
+   "CSD@15",
+   "GD@15"
+  ],
+  "keys": [
+   "kda",
+   "dpm",
+   "kp",
+   "kp15",
+   "csd15",
+   "gd15"
+  ],
+  "blue": {
+   "kda": 2.8,
+   "dpm": 668.2,
+   "kp": 52.28,
+   "kp15": null,
+   "csd15": null,
+   "gd15": null
+  },
+  "red": {
+   "kda": 3.02,
+   "dpm": 700.6,
+   "kp": 53.98,
+   "kp15": null,
+   "csd15": null,
+   "gd15": null
+  },
+  "has": true
+ },
+ "ghost": {
+  "ready": true,
+  "pro": true,
+  "title": "고스트밴픽왕",
+  "meta": "RED 진영 · 밴 2페이즈 · 상대 5명 확정",
+  "mode": "ban",
+  "remainingBans": 2,
+  "objective": {
+   "ban": "상대 모스트를 막았을 때 2순위 대체 픽 낙폭 × 그 픽이 나올 확률",
+   "pick": "나의 대체 픽 대비 기대 이득"
+  },
+  "logId": "GB-127",
+  "samples": 1144,
+  "bans": [
+   {
+    "rank": 1,
+    "champ": "노틸러스",
+    "eng": "Nautilus",
+    "icon": "assets/champs/Nautilus.png",
+    "context": "상대 서폿 최다픽 · 대체픽 라칸",
+    "confidence": "상",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "상대 최다픽 · 125판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 중 14판",
+      "k": "sig"
+     },
+     {
+      "t": "인간상성 보조 · 우리 원딜 2승4패(6판)",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 2,
+    "champ": "제드",
+    "eng": "Zed",
+    "icon": "assets/champs/Zed.png",
+    "context": "상대 미드 최다픽 · 대체픽 요네",
+    "confidence": "중",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 최다픽 · 87판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 중 7판",
+      "k": "sig"
+     },
+     {
+      "t": "내전 수축승률 57%",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 3,
+    "champ": "렐",
+    "eng": "Rell",
+    "icon": "assets/champs/Rell.png",
+    "context": "상대 서폿 2순위 · 대체픽 라칸",
+    "confidence": "하",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "상대 2순위 · 97판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     },
+     {
+      "t": "패치 급상승 +2.4%p",
+      "k": "fresh"
+     }
+    ]
+   },
+   {
+    "rank": 4,
+    "champ": "블리츠크랭크",
+    "eng": "Blitzcrank",
+    "icon": "assets/champs/Blitzcrank.png",
+    "context": "상대 서폿 3순위 · 그랩 조합 견제",
+    "confidence": "중",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "상대 3순위 · 71판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 중 9판",
+      "k": "sig"
+     },
+     {
+      "t": "아군 원딜 생존률 -12%p",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 5,
+    "champ": "리신",
+    "eng": "LeeSin",
+    "icon": "assets/champs/LeeSin.png",
+    "context": "상대 정글 최다픽 · 초반 갱 압박",
+    "confidence": "상",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 최다픽 · 108판",
+      "k": "sig"
+     },
+     {
+      "t": "3분 이내 갱 61%",
+      "k": "sig"
+     },
+     {
+      "t": "탑·미드 합류 라인 2승3패",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 6,
+    "champ": "야스오",
+    "eng": "Yasuo",
+    "icon": "assets/champs/Yasuo.png",
+    "context": "상대 미드 2순위 · 돌풍 템포",
+    "confidence": "중",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 2순위 · 64판",
+      "k": "sig"
+     },
+     {
+      "t": "내전 수축승률 54%",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 7,
+    "champ": "케이틀린",
+    "eng": "Caitlyn",
+    "icon": "assets/champs/Caitlyn.png",
+    "context": "상대 원딜 최다픽 · 사거리 견제",
+    "confidence": "상",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 최다픽 · 92판",
+      "k": "sig"
+     },
+     {
+      "t": "사거리차 -2.1%p",
+      "k": "weak"
+     },
+     {
+      "t": "바텀 2:2 3승4패",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 8,
+    "champ": "다리우스",
+    "eng": "Darius",
+    "icon": "assets/champs/Darius.png",
+    "context": "상대 탑 최다픽 · 근접 교전",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 최다픽 · 76판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 중 8판",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 9,
+    "champ": "아칼리",
+    "eng": "Akali",
+    "icon": "assets/champs/Akali.png",
+    "context": "상대 미드 3순위 · 암살 위협",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 3순위 · 41판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 10,
+    "champ": "세나",
+    "eng": "Senna",
+    "icon": "assets/champs/Senna.png",
+    "context": "상대 서폿 4순위 · 원거리 힐",
+    "confidence": "하",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "상대 4순위 · 33판",
+      "k": "sig"
+     },
+     {
+      "t": "조합 초반 약함",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 11,
+    "champ": "아트록스",
+    "eng": "Aatrox",
+    "icon": "assets/champs/Aatrox.png",
+    "context": "상대 탑 2순위 · 라인전 주도권",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 2순위 · 61판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 중 6판",
+      "k": "sig"
+     },
+     {
+      "t": "내전 수축승률 56%",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 12,
+    "champ": "잭스",
+    "eng": "Jax",
+    "icon": "assets/champs/Jax.png",
+    "context": "상대 탑 3순위 · 후반 분열",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 3순위 · 44판",
+      "k": "sig"
+     },
+     {
+      "t": "2코어 이후 교전 승률 58%",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 13,
+    "champ": "피오라",
+    "eng": "Fiora",
+    "icon": "assets/champs/Fiora.png",
+    "context": "상대 탑 4순위 · 1:1 분열",
+    "confidence": "하",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 4순위 · 28판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 14,
+    "champ": "크산테",
+    "eng": "KSante",
+    "icon": "assets/champs/KSante.png",
+    "context": "상대 탑 5순위 · 이니시 견제",
+    "confidence": "하",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "상대 5순위 · 22판",
+      "k": "sig"
+     },
+     {
+      "t": "패치 급상승 +1.8%p",
+      "k": "fresh"
+     }
+    ]
+   },
+   {
+    "rank": 15,
+    "champ": "비에고",
+    "eng": "Viego",
+    "icon": "assets/champs/Viego.png",
+    "context": "상대 정글 2순위 · 리셋 캐리",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 2순위 · 67판",
+      "k": "sig"
+     },
+     {
+      "t": "오브젝트 교전 3승4패",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 16,
+    "champ": "세주아니",
+    "eng": "Sejuani",
+    "icon": "assets/champs/Sejuani.png",
+    "context": "상대 정글 3순위 · 탱킹 이니시",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 3순위 · 48판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 중 11판",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 17,
+    "champ": "자르반 4세",
+    "eng": "JarvanIV",
+    "icon": "assets/champs/JarvanIV.png",
+    "context": "상대 정글 4순위 · 초반 합류",
+    "confidence": "하",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 4순위 · 31판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 18,
+    "champ": "니달리",
+    "eng": "Nidalee",
+    "icon": "assets/champs/Nidalee.png",
+    "context": "상대 정글 5순위 · 카정 압박",
+    "confidence": "하",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "상대 5순위 · 19판",
+      "k": "sig"
+     },
+     {
+      "t": "3분 이내 카정 43%",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 19,
+    "champ": "신드라",
+    "eng": "Syndra",
+    "icon": "assets/champs/Syndra.png",
+    "context": "상대 미드 4순위 · 원거리 폭딜",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 4순위 · 34판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 20,
+    "champ": "빅토르",
+    "eng": "Viktor",
+    "icon": "assets/champs/Viktor.png",
+    "context": "상대 미드 5순위 · 후반 스케일",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "상대 5순위 · 26판",
+      "k": "sig"
+     },
+     {
+      "t": "내전 수축승률 51%",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 21,
+    "champ": "애쉬",
+    "eng": "Ashe",
+    "icon": "assets/champs/Ashe.png",
+    "context": "상대 원딜 2순위 · 이니시 지원",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 2순위 · 58판",
+      "k": "sig"
+     },
+     {
+      "t": "바텀 2:2 2승5패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 22,
+    "champ": "카이사",
+    "eng": "Kaisa",
+    "icon": "assets/champs/Kaisa.png",
+    "context": "상대 원딜 3순위 · 후반 캐리",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 3순위 · 51판",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 중 7판",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 23,
+    "champ": "이즈리얼",
+    "eng": "Ezreal",
+    "icon": "assets/champs/Ezreal.png",
+    "context": "상대 원딜 4순위 · 안전 파밍",
+    "confidence": "하",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 4순위 · 37판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 24,
+    "champ": "징크스",
+    "eng": "Jinx",
+    "icon": "assets/champs/Jinx.png",
+    "context": "상대 원딜 5순위 · 한타 화력",
+    "confidence": "하",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "상대 5순위 · 24판",
+      "k": "sig"
+     },
+     {
+      "t": "아군 원딜 생존률 -9%p",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 25,
+    "champ": "쓰레쉬",
+    "eng": "Thresh",
+    "icon": "assets/champs/Thresh.png",
+    "context": "상대 서폿 5순위 · 랜턴 세이브",
+    "confidence": "하",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "상대 5순위 · 21판",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   }
+  ],
+  "picks": [
+   {
+    "rank": 1,
+    "champ": "파이크",
+    "eng": "Pyke",
+    "icon": "assets/champs/Pyke.png",
+    "context": "나의 1순위 · 서폿 · 상대 서폿전",
+    "confidence": "상",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "나의 파이크 55판 58%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 9승 6패",
+      "k": "sig"
+     },
+     {
+      "t": "노밴 시너지 · 노틸러스 상대 61%",
+      "k": "fresh"
+     }
+    ]
+   },
+   {
+    "rank": 2,
+    "champ": "레오나",
+    "eng": "Leona",
+    "icon": "assets/champs/Leona.png",
+    "context": "나의 2순위 · 서폿",
+    "confidence": "중",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "나의 레오나 54판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 중 8판",
+      "k": "sig"
+     },
+     {
+      "t": "인간상성 보조 · 상대 유나라 3승1패(4판)",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 3,
+    "champ": "알리스타",
+    "eng": "Alistar",
+    "icon": "assets/champs/Alistar.png",
+    "context": "나의 3순위 · 서폿",
+    "confidence": "하",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     },
+     {
+      "t": "나의 알리스타 8판",
+      "k": "sig"
+     },
+     {
+      "t": "조합 앞라인 보완",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 4,
+    "champ": "루시안",
+    "eng": "Lucian",
+    "icon": "assets/champs/Lucian.png",
+    "context": "원딜 대체픽 · 초반 주도권",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "나의 루시안 42판 57%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 8승 7패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 5,
+    "champ": "미스포츈",
+    "eng": "MissFortune",
+    "icon": "assets/champs/MissFortune.png",
+    "context": "원딜 안정픽 · 한타 화력",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "나의 미스포츈 37판 54%",
+      "k": "sig"
+     },
+     {
+      "t": "조합 원거리 카운터",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 6,
+    "champ": "진",
+    "eng": "Jhin",
+    "icon": "assets/champs/Jhin.png",
+    "context": "원딜 3순위 · 이니시 연계",
+    "confidence": "하",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "나의 진 19판 52%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 7,
+    "champ": "아리",
+    "eng": "Ahri",
+    "icon": "assets/champs/Ahri.png",
+    "context": "미드 주력 · 기동 로밍",
+    "confidence": "상",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "나의 아리 61판 60%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 17승 13패",
+      "k": "sig"
+     },
+     {
+      "t": "상대 미드 제드 상대 58%",
+      "k": "fresh"
+     }
+    ]
+   },
+   {
+    "rank": 8,
+    "champ": "오리아나",
+    "eng": "Orianna",
+    "icon": "assets/champs/Orianna.png",
+    "context": "미드 2순위 · 한타 궁 연계",
+    "confidence": "중",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "나의 오리아나 33판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "아군 이니시 조합 시너지",
+      "k": "fresh"
+     }
+    ]
+   },
+   {
+    "rank": 9,
+    "champ": "다리우스",
+    "eng": "Darius",
+    "icon": "assets/champs/Darius.png",
+    "context": "탑 주력 · 라인전 주도권",
+    "confidence": "상",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "나의 다리우스 48판 59%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 9승 6패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 10,
+    "champ": "신짜오",
+    "eng": "XinZhao",
+    "icon": "assets/champs/XinZhao.png",
+    "context": "정글 대체픽 · 초반 갱킹",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "나의 신짜오 29판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "상대 정글 리신 상대 4승3패",
+      "k": "human"
+     }
+    ]
+   },
+   {
+    "rank": 11,
+    "champ": "아트록스",
+    "eng": "Aatrox",
+    "icon": "assets/champs/Aatrox.png",
+    "context": "탑 2순위 · 라인전 주도권",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "나의 아트록스 41판 57%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 8승 7패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 12,
+    "champ": "잭스",
+    "eng": "Jax",
+    "icon": "assets/champs/Jax.png",
+    "context": "탑 3순위 · 후반 분열",
+    "confidence": "중",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "나의 잭스 33판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "상대 탑 다리우스 상대 4승3패",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 13,
+    "champ": "카밀",
+    "eng": "Camille",
+    "icon": "assets/champs/Camille.png",
+    "context": "탑 4순위 · 측면 압박",
+    "confidence": "하",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "나의 카밀 17판 53%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 14,
+    "champ": "말파이트",
+    "eng": "Malphite",
+    "icon": "assets/champs/Malphite.png",
+    "context": "탑 5순위 · 이니시 탱커",
+    "confidence": "하",
+    "pos": "TOP",
+    "target": "레멍이#0801",
+    "tags": [
+     {
+      "t": "나의 말파이트 12판 50%",
+      "k": "sig"
+     },
+     {
+      "t": "조합 이니시 보완",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 15,
+    "champ": "비에고",
+    "eng": "Viego",
+    "icon": "assets/champs/Viego.png",
+    "context": "정글 2순위 · 리셋 캐리",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "나의 비에고 38판 56%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 30판 중 9판",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 16,
+    "champ": "세주아니",
+    "eng": "Sejuani",
+    "icon": "assets/champs/Sejuani.png",
+    "context": "정글 3순위 · 탱킹 이니시",
+    "confidence": "중",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "나의 세주아니 31판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "조합 앞라인 보완",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 17,
+    "champ": "자르반 4세",
+    "eng": "JarvanIV",
+    "icon": "assets/champs/JarvanIV.png",
+    "context": "정글 4순위 · 초반 합류",
+    "confidence": "하",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "나의 자르반 19판 53%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 18,
+    "champ": "헤카림",
+    "eng": "Hecarim",
+    "icon": "assets/champs/Hecarim.png",
+    "context": "정글 5순위 · 기동 합류",
+    "confidence": "하",
+    "pos": "JUNGLE",
+    "target": "프 싱#1210",
+    "tags": [
+     {
+      "t": "나의 헤카림 11판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 19,
+    "champ": "신드라",
+    "eng": "Syndra",
+    "icon": "assets/champs/Syndra.png",
+    "context": "미드 3순위 · 원거리 폭딜",
+    "confidence": "중",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "나의 신드라 27판 56%",
+      "k": "sig"
+     },
+     {
+      "t": "상대 미드 제드 상대 3승2패",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 20,
+    "champ": "빅토르",
+    "eng": "Viktor",
+    "icon": "assets/champs/Viktor.png",
+    "context": "미드 4순위 · 후반 스케일",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "나의 빅토르 18판 50%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 21,
+    "champ": "아칼리",
+    "eng": "Akali",
+    "icon": "assets/champs/Akali.png",
+    "context": "미드 5순위 · 암살 각",
+    "confidence": "하",
+    "pos": "MIDDLE",
+    "target": "우 거#우 거",
+    "tags": [
+     {
+      "t": "나의 아칼리 14판 57%",
+      "k": "sig"
+     },
+     {
+      "t": "근거 약함 (표본 10판 미만)",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 22,
+    "champ": "애쉬",
+    "eng": "Ashe",
+    "icon": "assets/champs/Ashe.png",
+    "context": "원딜 4순위 · 이니시 지원",
+    "confidence": "중",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "나의 애쉬 36판 56%",
+      "k": "sig"
+     },
+     {
+      "t": "최근 15판 7승 8패",
+      "k": "sig"
+     }
+    ]
+   },
+   {
+    "rank": 23,
+    "champ": "카이사",
+    "eng": "Kaisa",
+    "icon": "assets/champs/Kaisa.png",
+    "context": "원딜 5순위 · 후반 캐리",
+    "confidence": "하",
+    "pos": "BOTTOM",
+    "target": "집중겜#집중겜",
+    "tags": [
+     {
+      "t": "나의 카이사 22판 55%",
+      "k": "sig"
+     },
+     {
+      "t": "표본 보통",
+      "k": "weak"
+     }
+    ]
+   },
+   {
+    "rank": 24,
+    "champ": "쓰레쉬",
+    "eng": "Thresh",
+    "icon": "assets/champs/Thresh.png",
+    "context": "서폿 4순위 · 랜턴 세이브",
+    "confidence": "중",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "나의 쓰레쉬 47판 57%",
+      "k": "sig"
+     },
+     {
+      "t": "상대 서폿 노틸러스 상대 5승3패",
+      "k": "calm"
+     }
+    ]
+   },
+   {
+    "rank": 25,
+    "champ": "라칸",
+    "eng": "Rakan",
+    "icon": "assets/champs/Rakan.png",
+    "context": "서폿 5순위 · 이니시 연계",
+    "confidence": "중",
+    "pos": "UTILITY",
+    "target": "We are Together#빌리버",
+    "tags": [
+     {
+      "t": "나의 라칸 35판 54%",
+      "k": "sig"
+     },
+     {
+      "t": "조합 이니셜 보완",
+      "k": "calm"
+     }
+    ]
+   }
+  ],
+  "noban": {
+   "champ": "파이크",
+   "eng": "Pyke",
+   "icon": "assets/champs/Pyke.png",
+   "why": "이번 판 노밴 선언 · 1페이즈 밴 불가"
+  },
+  "backtest": {
+   "games": 240,
+   "top1_before": 48,
+   "top1_after": 61,
+   "conf_high": 74
+  },
+  "enemies": [
+   {
+    "name": "레멍이#0801",
+    "pos": "TOP",
+    "posLabel": "탑"
+   },
+   {
+    "name": "프 싱#1210",
+    "pos": "JUNGLE",
+    "posLabel": "정글"
+   },
+   {
+    "name": "우 거#우 거",
+    "pos": "MIDDLE",
+    "posLabel": "미드"
+   },
+   {
+    "name": "집중겜#집중겜",
+    "pos": "BOTTOM",
+    "posLabel": "원딜"
+   },
+   {
+    "name": "We are Together#빌리버",
+    "pos": "UTILITY",
+    "posLabel": "서폿"
+   }
+  ]
+ },
+ "briefing": {
+  "text": "🔎 밴픽 1페이즈 — 상대 일단즐겨#아님말고 님이 최근 745판 중 93판 진. 진 밴을 권해요.",
+  "ts": 0.0,
+  "idle": "소환사를 정찰하고 있습니다."
+ },
+ "achievements": [],
+ "settings": {
+  "uiMode": "web",
+  "theme": "default",
+  "themeImageDim": 40,
+  "hasThemeImage": false,
+  "accent": "",
+  "opacity": 78,
+  "glow": 70,
+  "fontScale": 100,
+  "animation": true,
+  "sideArt": false,
+  "posView": true,
+  "voicePack": "default",
+  "voiceVolume": 100,
+  "briefPreset": "normal",
+  "minimapBrief": false,
+  "minimapInterval": 30,
+  "minimapVolume": 100,
+  "objBriefVolume": 100,
+  "showSynergy": true,
+  "hideSynergy": false,
+  "hideRadar": false,
+  "frameless": false
+ },
+ "theme": {
+  "bg": "#0a0f1a",
+  "bgBar": "#111827",
+  "card": "#141c2b",
+  "raised": "#1b2436",
+  "text": "#e7eaf3",
+  "sub": "#9aa3b8",
+  "mut": "#7d869c",
+  "line": "#2a3042",
+  "lineStrong": "#3a4056",
+  "accent": "#e0a437",
+  "accentH": "#f0c05a",
+  "blue": "#3a73e8",
+  "blueBg": "#16243f",
+  "blueFg": "#9cc0ff",
+  "blueSoft": "#182233",
+  "red": "#e84057",
+  "redBg": "#3a1c25",
+  "redFg": "#ff9aa8",
+  "redSoft": "#281a20",
+  "gold": "#e0a437",
+  "green": "#2bb177",
+  "warn": "#e8930c",
+  "cyan": "#39c7d6",
+  "purple": "#8a5cd6",
+  "opacity": 78,
+  "glow": 0.7,
+  "fontScale": 1.0,
+  "animation": true
+ }
+}

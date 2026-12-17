@@ -1,0 +1,1927 @@
+/* ─────────────────────────────────────────────────────────────
+   스쿼드해체분석기 · 일반 모드(웹 UI) 스크립트
+   - 두뇌(파이썬)는 그대로. 이 파일은 상태를 받아 그리기만 한다.
+   - 상태는 1초마다 window.pywebview.api.get_state() 로 받는다(폴링 — 창이 숨으면 쉰다).
+   - pywebview 없이 브라우저로 열면 demo_state.json 으로 미리보기(디자인 확인용).
+   ───────────────────────────────────────────────────────────── */
+(() => {
+  'use strict';
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
+
+  const SITE = 'https://kjp1583-art.github.io/squad-analyzer/';
+  const DRAFT_TOOL = 'https://auc-gg.up.railway.app/?tab=draft-tool';
+
+  // 🎮 [아리 요청 8] 리그 오브 레전드 공식 포지션 아이콘(CommunityDragon rcp-fe-lol-static-assets position-*.svg) —
+  //   원본 도형 그대로 두고 fill 만 currentColor 로 바꿔 팀 색(다크·라이트 테마)을 따라간다.
+  const ROLE_SVG = {
+    TOP: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity="0.5" fill="currentColor" fill-rule="evenodd" d="M21,14H14v7h7V14Zm5-3V26L11.014,26l-4,4H30V7.016Z"/><polygon fill="currentColor" points="4 4 4.003 28.045 9 23 9 9 23 9 28.045 4.003 4 4"/></svg>',
+    JUNGLE: '<svg viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/></svg>',
+    MIDDLE: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity="0.5" fill="currentColor" fill-rule="evenodd" d="M30,12.968l-4.008,4L26,26H17l-4,4H30ZM16.979,8L21,4H4V20.977L8,17,8,8h8.981Z"/><polygon fill="currentColor" points="25 4 4 25 4 30 9 30 30 9 30 4 25 4"/></svg>',
+    BOTTOM: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity="0.5" fill="currentColor" fill-rule="evenodd" d="M13,20h7V13H13v7ZM4,4V26.984l3.955-4L8,8,22.986,8l4-4H4Z"/><polygon fill="currentColor" points="29.997 5.955 25 11 25 25 11 25 5.955 29.997 30 30 29.997 5.955"/></svg>',
+    UTILITY: '<svg viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M26,13c3.535,0,8-4,8-4H23l-3,3,2,7,5-2-3-4h2ZM22,5L20.827,3H13.062L12,5l5,6Zm-5,9-1-1L13,28l4,3,4-3L18,13ZM11,9H0s4.465,4,8,4h2L7,17l5,2,2-7Z"/></svg>',
+    NONE: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/></svg>',
+  };
+  const TOOL_SVG = {
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15V6a2 2 0 0 1 2-2h9"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>',
+    share: '<svg viewBox="0 0 24 24"><path d="M5 12h11"/><path d="M12 6l6 6-6 6"/></svg>',
+  };
+  const SYNERGY_ICO = {
+    flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3 1-6 1-8z"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".8" fill="currentColor"/></svg>',
+    swords: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l7 7M20 4l-7 7"/><path d="M4 4h3v3M20 4h-3v3"/><path d="M8 20l4-4 4 4"/><path d="M12 16v-4"/></svg>',
+  };
+
+  // 테마 견본 — theme.py 의 THEMES 와 같은 키
+  // (bg/bar/card/line 은 데모 미리보기용 근사값 — 실제 값은 파이썬 theme.py 토큰이 내려온다)
+  const THEMES = [
+    { key: 'default', label: '기본', bg: '#11131a', bar: '#171a23', card: '#1b1f2b', raised: '#212636', text: '#e7eaf3', sub: '#9aa3b8', mut: '#7d869c', line: '#2a3042', lineStrong: '#3a4056', accent: '#e0a437', accentH: '#f0c05a', a: '#16243f', b: '#3a1c25' },
+    { key: 'ocean', label: '오션 블루', bg: '#0e1a2e', bar: '#13223b', card: '#172a46', raised: '#1f3556', text: '#eaf2ff', sub: '#a6badb', mut: '#8ea3c6', line: '#27405f', lineStrong: '#36557e', accent: '#4da3ff', accentH: '#7bbcff', a: '#173462', b: '#40203a' },
+    { key: 'purple', label: '퍼플 나이트', bg: '#141022', bar: '#1b1530', card: '#211a3a', raised: '#2b2249', text: '#eee9fc', sub: '#ada3cf', mut: '#958bb6', line: '#352a52', lineStrong: '#4a3d6e', accent: '#b483ff', accentH: '#c9a3ff', a: '#1d2350', b: '#421c3d' },
+    { key: 'emerald', label: '에메랄드', bg: '#0c1513', bar: '#111e1b', card: '#152621', raised: '#1c322b', text: '#e6f4ee', sub: '#9bbdb0', mut: '#82a497', line: '#233a32', lineStrong: '#315246', accent: '#34d399', accentH: '#62e3b2', a: '#132c40', b: '#38201f' },
+    { key: 'sunset', label: '선셋 코랄', bg: '#191213', bar: '#21181a', card: '#2a1e1f', raised: '#362728', text: '#f8ede8', sub: '#c9b0a8', mut: '#ad958e', line: '#3f2d2d', lineStrong: '#584240', accent: '#ff7d5c', accentH: '#ff9d83', a: '#1c2541', b: '#441f22' },
+    { key: 'light', label: '라이트', bg: '#eef1f6', bar: '#f8f9fc', card: '#ffffff', raised: '#e2e7f0', text: '#1b2232', sub: '#4a5468', mut: '#586276', line: '#d3d9e4', lineStrong: '#b4bccc', accent: '#2f63dc', accentH: '#2550b8', blue: '#3a73e8', blueBg: '#e2ebff', blueFg: '#1b4cbf', blueSoft: '#f1f5ff', red: '#e84057', redBg: '#ffe4e9', redFg: '#b12238', redSoft: '#fff2f4', gold: '#a0650f', green: '#137f51', warn: '#a85d00', cyan: '#0a7381', purple: '#8a5cd6', a: '#e2ebff', b: '#ffe4e9' },
+    // 🏗️ [16차 id 242] '내 이미지' 테마 색 칸은 뺐다 — 웹 UI 에는 배경 이미지 테마가 없어 늘 빈 칸이었다.
+  ];
+  const ACCENTS = ['#e0a437', '#3a73e8', '#39c7d6', '#2bb177', '#8a5cd6', '#e84057', '#ff8f5c', '#f0c05a'];
+  const VIDEOS = { src: 'assets/ahri.mp4', poster: 'assets/ahri_poster.jpg' };
+  // 🎙 보이스 팩 → 미리듣기 폴더(desktop/voice_<팩>/brief). index.html 기준 상위(../)에 있다.
+  const VOICE_DIRS = { default: 'voice_default', ari: 'voice_ari', hee: 'voice_hee', winter: 'voice_winter' };
+  const VOICE_PREVIEW_FILE = 'brief/01_우리탑_3연승.mp3';
+  const DEMO_DEFAULTS = {
+    theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
+    animation: true, sideArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
+    briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
+    minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
+  };
+
+  const S = {
+    started: false,
+    bridge: null,
+    demo: false,
+    anim: true,
+    sideArt: false,
+    timer: 0,
+    inflight: false,
+    snap: null,
+    sig: {},
+    drawerOpen: false,
+    voiceAudio: null,
+    voicePlaying: '',
+    // 🖥 [아리 요청 1·2·3] 설정은 '미리보기 → 설정 저장' 두 단계. 서랍을 열 때의 저장본(savedSnapshot)과
+    //   지금 서랍 안 초안(draft)을 비교해 dirty 를 판단한다.
+    savedSnapshot: null,
+    draft: null,
+    dirty: false,
+    warnOpen: false,
+    previewTimer: 0,
+    hideSynergy: false,
+    hideRadar: false,
+  };
+
+  // ── 작은 도우미 ─────────────────────────────────────────────
+  const esc = (s) => String(s == null ? '' : s);
+  const setText = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
+  const show = (el, on) => { if (el) el.hidden = !on; };
+
+  function toast(msg, ms = 2600) {
+    const el = $('#toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.hidden = true; }, ms);
+  }
+
+  // ── 설정 미리보기 / 설정 저장 (🖥 아리 요청 1·2·3) ───────────────
+  //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
+  const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
+                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset',
+                          'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
+                          'winPreset', 'startTab', 'uiMode'];
+  const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
+    fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
+    posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
+    briefPreset: 'brief_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
+    minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
+    winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
+    startTab: 'web_start_tab',               // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭
+    uiMode: 'ui_mode' };
+  // 🧭 [22차 id 275] 시작 탭 값 — 서버(ui_mode.START_TABS)와 같다. 'auto' = 마지막에 보던 탭.
+  const START_TABS = ['auto', 'lobby', 'synergy', 'ghost', 'memo', 'none'];
+  const KEY_FIELD = Object.keys(FIELD_KEY).reduce((m, k) => { m[FIELD_KEY[k]] = k; return m; }, {});
+
+  function settingsOf() {
+    return (S.snap && S.snap.settings) || S.settings || {};
+  }
+
+  function settingsToDraft(st) {
+    st = st || {};
+    return {
+      theme: st.theme || 'default',
+      accent: String(st.accent || '').toLowerCase(),
+      opacity: st.opacity == null ? 78 : Number(st.opacity),
+      glow: st.glow == null ? 70 : Number(st.glow),
+      fontScale: st.fontScale == null ? 100 : Number(st.fontScale),
+      animation: !!st.animation,
+      sideArt: !!st.sideArt,
+      posView: st.posView !== false,
+      voicePack: st.voicePack || 'default',
+      voiceVolume: st.voiceVolume == null ? 100 : Number(st.voiceVolume),
+      briefPreset: st.briefPreset === 'ahri' ? 'ahri' : 'normal',
+      minimapBrief: !!st.minimapBrief,
+      minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
+      minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
+      objBriefVolume: st.objBriefVolume == null ? 100 : Number(st.objBriefVolume),
+      winPreset: st.winPreset || 'auto',       // 🖥 [21차 id 274-2] 창 크기 프리셋
+      startTab: START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto',   // 🧭 [22차 id 275]
+      uiMode: st.uiMode || 'web',
+    };
+  }
+
+  function draftPatchOf(from, to) {        // 바뀐 값만 서버 키 이름으로 뽑는다
+    const patch = {};
+    SETTING_FIELDS.forEach((f) => {
+      if (String(from[f]) !== String(to[f])) patch[FIELD_KEY[f]] = to[f];
+    });
+    return patch;
+  }
+
+  function isDirty() {
+    if (!S.draft || !S.savedSnapshot) return false;
+    return SETTING_FIELDS.some((f) => String(S.draft[f]) !== String(S.savedSnapshot[f]));
+  }
+
+  function updateDirtyUi() {
+    S.dirty = isDirty();
+    const btn = $('#saveSettingsBtn');
+    if (btn) { btn.disabled = !S.dirty; btn.classList.toggle('is-dirty', S.dirty); }
+    show($('#dirtyNote'), S.dirty);
+  }
+
+  // 화면 즉시 반영(파이썬 왕복을 기다리지 않는다 — 슬라이더·색을 끌 때 바로 보이도록)
+  function applyLocalPreview(patch) {
+    const root = document.documentElement.style;
+    if (patch.web_accent) {
+      root.setProperty('--accent', patch.web_accent);
+      root.setProperty('--accent-h', patch.web_accent);
+    }
+    if (patch.web_opacity != null) root.setProperty('--op', patch.web_opacity / 100);
+    if (patch.web_glow != null) root.setProperty('--glow', patch.web_glow / 100);
+    if (patch.web_font_scale != null) root.setProperty('--fs', patch.web_font_scale / 100);
+    if (patch.web_animation != null) setAnim(!!patch.web_animation, false);
+    if (patch.web_side_art != null) setSideArt(!!patch.web_side_art, false);
+    if (patch.voice_volume != null && S.voiceAudio) {
+      const v = Math.max(0, Math.min(100, Number(patch.voice_volume)));
+      S.voiceAudio.volume = v / 100;
+      S.voiceAudio.muted = v <= 0;
+    }
+    if (patch.theme && !S.bridge) {          // 미리보기(브라우저)에서만 근사 색으로 보여 준다
+      const t = THEMES.find((x) => x.key === patch.theme);
+      if (t) applyDemoTheme(t);
+    }
+  }
+
+  function setDraft(patch) {
+    if (!S.draft) S.draft = settingsToDraft(settingsOf());
+    const next = {};
+    Object.keys(patch).forEach((k) => { const f = KEY_FIELD[k]; if (f) next[f] = patch[k]; });
+    Object.assign(S.draft, next);
+    applyLocalPreview(patch);
+    syncControls(S.draft);                   // 서랍 안 표시(체크·마커·숫자)를 초안에 맞춘다
+    updateDirtyUi();
+    schedulePreview();
+  }
+
+  function schedulePreview() {
+    clearTimeout(S.previewTimer);
+    S.previewTimer = setTimeout(sendPreview, 220);
+  }
+
+  // 파이썬에 '미리보기'만 청한다(apply_settings(patch, false)) — config.json 은 건드리지 않는다.
+  async function sendPreview() {
+    if (!S.bridge || !S.drawerOpen || !S.draft) return;
+    const patch = draftPatchOf(S.savedSnapshot, S.draft);
+    delete patch.ui_mode;                    // 화면 모드는 저장할 때만(재시작 안내가 따라붙는다)
+    if (!Object.keys(patch).length) return;
+    try {
+      const res = await S.bridge.apply_settings(patch, false);
+      if (res && res.ok && res.state) {
+        S.snap = res.state;
+        if (res.state.theme) themeVars(res.state.theme);
+        if (res.state.settings) { S.settings = res.state.settings; applyPanelVisibility(res.state.settings); }
+      }
+    } catch (e) { /* 미리보기 실패는 조용히 넘어간다 — 저장은 따로 한다 */ }
+  }
+
+  function showWarn(on) {
+    S.warnOpen = !!on;
+    show($('#closeWarn'), S.warnOpen);
+  }
+
+  function requestClose() {
+    if (!S.drawerOpen) return;
+    if (!isDirty()) { closeDrawer(); return; }
+    showWarn(true);
+  }
+
+  // 「설정 저장」 — 바뀐 값만 apply_settings(patch, true) 로 보내 config.json 에 쓰게 한다.
+  async function saveDraft(closeAfter) {
+    const patch = draftPatchOf(S.savedSnapshot, S.draft || S.savedSnapshot);
+    if (!Object.keys(patch).length) { updateDirtyUi(); if (closeAfter) closeDrawer(); return true; }
+    if (!S.bridge) { toast('미리보기 모드 — 설정을 저장할 수 없어요'); return false; }
+    const btn = $('#saveSettingsBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await S.bridge.apply_settings(patch, true);
+      if (res && res.ok) {
+        if (res.state) render(res.state);
+        S.savedSnapshot = settingsToDraft((res.state && res.state.settings) || S.draft);
+        S.draft = Object.assign({}, S.savedSnapshot);
+        updateDirtyUi();
+        if (res.mode && res.mode.note) showModeNote(res.mode.note);
+        toast('설정이 저장되었습니다');
+        if (closeAfter) closeDrawer();
+        return true;
+      }
+      toast('설정을 저장하지 못했어요' + (res && res.error ? ': ' + res.error : ''));
+    } catch (e) {
+      toast('설정 저장 실패: ' + e);
+    }
+    updateDirtyUi();
+    return false;
+  }
+
+  // 「저장 안 하고 닫기」 — 저장된 스냅샷으로 화면을 되돌리고 닫는다.
+  async function discardDraft() {
+    const revert = draftPatchOf(S.draft || {}, S.savedSnapshot || {});
+    showWarn(false);
+    S.draft = Object.assign({}, S.savedSnapshot || {});
+    closeDrawer();
+    if (!Object.keys(revert).length) return;
+    applyLocalPreview(revert);
+    if (S.bridge) {
+      try {
+        const res = await S.bridge.apply_settings(revert, false);
+        if (res && res.ok && res.state) render(res.state);
+      } catch (e) { /* 다음 폴링이 저장본으로 다시 그린다 */ }
+    }
+    toast('저장하지 않고 닫았어요');
+  }
+
+  // ── 우측 패널 표시 (id 179: 숨기기 기능 제거 → 시너지 정보·라인 전투력 항상 펼쳐 보임) ──
+  function applyPanelVisibility() {
+    show($('#synGroup'), true);
+    show($('#radarCard'), true);
+  }
+
+  function themeVars(t) {
+    if (!t) return;
+    const sig = JSON.stringify(t);
+    if (themeVars._sig === sig) return;      // 1초 폴링마다 스타일 재계산하지 않는다
+    themeVars._sig = sig;
+    const root = document.documentElement.style;
+    const map = {
+      '--bg': t.bg, '--bg-bar': t.bgBar, '--card': t.card, '--raised': t.raised,
+      '--text': t.text, '--sub': t.sub, '--mut': t.mut, '--line': t.line, '--line-strong': t.lineStrong,
+      '--accent': t.accent, '--accent-h': t.accentH,
+      '--blue': t.blue, '--blue-bg': t.blueBg, '--blue-fg': t.blueFg, '--blue-soft': t.blueSoft,
+      '--red': t.red, '--red-bg': t.redBg, '--red-fg': t.redFg, '--red-soft': t.redSoft,
+      '--gold': t.gold, '--green': t.green, '--warn': t.warn, '--cyan': t.cyan, '--purple': t.purple,
+    };
+    Object.keys(map).forEach((k) => { if (map[k]) root.setProperty(k, map[k]); });
+    root.setProperty('--op', String((t.opacity == null ? 78 : t.opacity) / 100));
+    root.setProperty('--glow', String(t.glow == null ? 0.7 : t.glow));
+    root.setProperty('--fs', String(t.fontScale == null ? 1 : t.fontScale));
+    // 라이트 테마면 네이티브 컨트롤(스크롤바·입력)도 밝게 — 배경 밝기로 판단한다.
+    const light = isLightHex(t.bg);
+    document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-light', light ? '1' : '0');
+  }
+
+  function isLightHex(hex) {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
+    if (!m) return false;
+    const n = parseInt(m[1], 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 150;
+  }
+
+  function applyDemoTheme(t) {
+    if (!t) return;
+    const root = document.documentElement.style;
+    const map = { bg: '--bg', bar: '--bg-bar', card: '--card', raised: '--raised',
+      text: '--text', sub: '--sub', mut: '--mut', line: '--line', lineStrong: '--line-strong',
+      accent: '--accent', accentH: '--accent-h',
+      blue: '--blue', blueBg: '--blue-bg', blueFg: '--blue-fg', blueSoft: '--blue-soft',
+      red: '--red', redBg: '--red-bg', redFg: '--red-fg', redSoft: '--red-soft',
+      gold: '--gold', green: '--green', warn: '--warn', cyan: '--cyan', purple: '--purple' };
+    Object.keys(map).forEach((k) => { if (t[k]) root.setProperty(map[k], t[k]); });
+    const light = isLightHex(t.bg);
+    document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-light', light ? '1' : '0');
+  }
+
+  // ── 슬롯 뼈대(한 번만 만든다) ─────────────────────────────
+  function buildSlot(side, pos, idx) {
+    const el = document.createElement('div');
+    el.className = 'slot is-empty';
+    el.dataset.side = side;
+    el.dataset.pos = pos;
+    el.innerHTML = `
+      <div class="role" data-role><span data-role-label>${pos}</span></div>
+      <div class="body">
+        <div class="name-row">
+          <span class="name" data-name>대기 중...</span>
+          <!-- 🎖 [21차 id 271] 닉네임 옆 내부티어(1下) + 솔랭 티어(엠블럼 + 다이아 · 91LP / 언랭)
+               블루는 좌→우, 레드는 CSS(.team-red .name-row row-reverse)로 좌우 대칭 그대로 뒤집힌다. -->
+          <span class="itier" data-itier hidden></span>
+          <span class="stier" data-stier hidden>
+            <img class="stier-emblem" data-stier-img alt="" loading="lazy">
+            <b data-stier-label></b><i data-stier-lp></i>
+          </span>
+        </div>
+        <div class="sub" data-sub>소환사를 정찰하고 있습니다.</div>
+        <div class="champs" data-champs></div>
+      </div>
+      <div class="tools">
+        <button class="tool" data-tool="copy" title="아이디 복사" disabled>${TOOL_SVG.copy}</button>
+        <button class="tool" data-tool="search" title="전적 검색" disabled>${TOOL_SVG.search}</button>
+        <button class="tool" data-tool="share" title="상대팀 멀티서치" disabled>${TOOL_SVG.share}</button>
+      </div>
+      <div class="wrline"><i data-wr></i></div>
+      <span class="wrpct" data-wrpct aria-label="승률">—</span>`;
+    const role = $('[data-role]', el);
+    role.innerHTML = ROLE_SVG[pos] || ROLE_SVG.NONE;
+    const lbl = document.createElement('span');
+    lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '' }[pos] || '';
+    role.appendChild(lbl);
+    return el;
+  }
+
+  function posLabel(pos) {
+    return { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서폿', NONE: '선택' }[pos] || '선택';
+  }
+  const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
+
+  function ensureSlots(side) {
+    const box = side === 'blue' ? $('#blueSlots') : $('#redSlots');
+    if (!box) return [];
+    if (box.children.length !== 5) {
+      box.innerHTML = '';
+      POS_ORDER.forEach((pos) => box.appendChild(buildSlot(side, pos, 0)));
+    }
+    return Array.prototype.slice.call(box.children);
+  }
+
+  function champChips(list, kind) {
+    if (!list || !list.length) return '';
+    const items = list.slice(0, 5).map((c) => {
+      const tip = c.count != null ? `${c.name} · ${c.count}판`
+        : (c.wr != null ? `${c.name} · 승률 ${c.wr}%` : c.name);
+      if (c.icon) return `<img class="champ-ico" src="${c.icon}" alt="${esc(tip)}" title="${esc(tip)}" loading="lazy">`;
+      return `<span class="champ-txt" title="${esc(tip)}">${esc(c.name)}</span>`;
+    }).join('');
+    return `<span class="lbl">${kind}</span>${items}`;
+  }
+
+  function renderSlot(el, slot) {
+    if (!el || !slot) return;
+    const sig = JSON.stringify(slot);
+    if (el._sig === sig) return;
+    el._sig = sig;
+
+    el.classList.toggle('is-empty', !!slot.empty);
+    setText($('[data-name]', el), slot.name || '대기 중...');
+    const sub = $('[data-sub]', el);
+    if (sub) {
+      let line;
+      if (slot.empty) line = slot.sub || '소환사를 정찰하고 있습니다.';
+      else {
+        const bits = [];
+        if (slot.records) bits.push(slot.records);
+        // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
+        if (slot.power != null) bits.push(`⚔${slot.power}`);
+        if (slot.streak >= 3) bits.push(`🔥${slot.streak}연승`);
+        line = bits.join('  ·  ') || '기록 없음';
+      }
+      setText(sub, line);
+    }
+    // 🎖 [21차 id 271] 내부티어 배지 + 솔랭 티어(엠블럼 + 티어/LP · 언랭은 '언랭'만)
+    const it = $('[data-itier]', el);
+    if (it) {
+      const v = slot.empty ? '' : String(slot.itier || '').trim();
+      it.textContent = v;
+      it.hidden = !v;
+      it.dataset.tier = v;
+      it.classList.toggle('is-high', /^[01]/.test(v));       // 0·1티어는 금색으로 조금 더 눈에 띄게
+    }
+    const st = $('[data-stier]', el);
+    if (st) {
+      const tk = String((slot.empty ? 'UNRANKED' : (slot.tier || 'UNRANKED'))).toUpperCase();
+      const unranked = tk === 'UNRANKED';
+      st.hidden = !!slot.empty;
+      st.dataset.tier = tk;
+      const img = $('[data-stier-img]', st);
+      if (img) {
+        img.hidden = unranked;
+        if (!unranked) {
+          const src = `../${tk}.png`;
+          if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+        }
+      }
+      setText($('[data-stier-label]', st), slot.empty ? '' : (unranked ? '언랭' : (slot.tierLabel || '')));
+      setText($('[data-stier-lp]', st), unranked || slot.empty ? '' : `${slot.lp || 0}LP`);
+      st.title = slot.empty ? '' : (unranked ? '솔로랭크 언랭' : `솔로랭크 ${slot.tierLabel || ''} ${slot.lp || 0}LP`);
+    }
+    const champs = $('[data-champs]', el);
+    if (champs) {
+      const html = slot.empty ? '' : (champChips(slot.most, '모스트') + champChips(slot.op, '고승률'));
+      if (champs._html !== html) { champs.innerHTML = html; champs._html = html; }
+    }
+    const wr = $('[data-wr]', el);
+    const wrPct = slot.empty ? 0 : Math.max(0, Math.min(100, slot.wr == null ? 0 : slot.wr));
+    if (wr) wr.style.width = wrPct + '%';
+    // [12차 id 209-2 → 14차 id 222] 카드 하단 승률 바마다 실제 승률 % 숫자 — 비어 있는 칸은 '—'
+    //  · 숫자는 트랙 끝이 아니라 **채워진 바가 끝나는 지점**을 따라간다(--wr, styles.css)
+    const wpct = $('[data-wrpct]', el);
+    if (wpct) {
+      const w = slot.empty || slot.wr == null ? null : Number(slot.wr);
+      wpct.style.setProperty('--wr', String(wrPct));
+      wpct.textContent = w == null || !isFinite(w)
+        ? '—'
+        : (Math.abs(w - Math.round(w)) < 0.05 ? Math.round(w) + '%' : w.toFixed(1) + '%');
+      wpct.classList.toggle('is-empty', w == null || !isFinite(w));
+    }
+    $$('.tool', el).forEach((b) => {
+      const kind = b.dataset.tool;
+      b.disabled = !!slot.empty || (kind === 'share' && !slot.name);
+      b.dataset.name = slot.empty ? '' : (slot.name || '');
+    });
+  }
+
+  // 🖼 [2026-12-17 아리 요청] 밴 추천 — 텍스트 대신 챔피언 초상화 아이콘(+ 이름 칩 폴백).
+  //   툴팁은 "이름 · 승률 % · 판수" (통계가 없으면 있는 것만). 로드 실패 이미지는 capture 오류 핸들러가 이름 칩으로 바꿔 준다.
+  function banTip(c) {
+    const bits = [];
+    if (c && c.wr != null) bits.push(`승률 ${c.wr}%`);
+    if (c && c.count != null) bits.push(`${c.count}판`);
+    return bits.length ? `${c.name} · ${bits.join(' · ')}` : (c && c.name) || '';
+  }
+
+  function renderBanList(side, team) {
+    const el = $(side === 'blue' ? '#blueBan' : '#redBan');
+    if (!el) return;
+    const list = Array.isArray(team.banList) ? team.banList : [];
+    const sig = JSON.stringify([list, team.ban || '']);
+    if (el._sig === sig) return;
+    el._sig = sig;
+    if (!list.length) {
+      el.classList.remove('ban-icons');
+      el.textContent = team.ban || '자유 밴';
+      return;
+    }
+    el.classList.add('ban-icons');
+    el.innerHTML = list.map((c) => {
+      const tip = banTip(c);
+      if (c.icon) {
+        return `<img class="ban-ico" src="${esc(c.icon)}" alt="${esc(c.name || '')}" data-name="${esc(c.name || '')}" title="${esc(tip)}" loading="lazy">`;
+      }
+      return `<span class="ban-chip" title="${esc(tip)}">${esc(c.name || '')}</span>`;
+    }).join('');
+  }
+
+  function renderTeam(side, team) {
+    const slots = ensureSlots(side);
+    (team.slots || []).forEach((slot, i) => renderSlot(slots[i], slot));
+    renderBanList(side, team);
+    const wr = team.winRate == null ? null : team.winRate;
+    const fill = $(side === 'blue' ? '#blueWrFill' : '#redWrFill');
+    if (fill) fill.style.width = (wr == null ? 0 : Math.max(0, Math.min(100, wr))) + '%';
+    setText($(side === 'blue' ? '#blueWrNum' : '#redWrNum'), wr == null ? '-' : wr + '%');
+  }
+
+  function renderSynergy(key, card) {
+    const map = { good: 'synGood', bad: 'synBad', nemesis: 'synNemesis' };
+    const el = document.getElementById(map[key] || '');
+    if (!el || !card) return;
+    const pill = $('.pill', el);
+    const box = $('.syn-lines', el);
+    const sig = JSON.stringify(card);
+    if (el._sig === sig) return;
+    el._sig = sig;
+    el.classList.toggle('calm', !!card.quiet);
+    setText(pill, card.pill || (card.quiet ? '평온' : '주의'));
+    if (box) {
+      box.innerHTML = (card.lines && card.lines.length ? card.lines : ['- 특이사항 없음'])
+        .map((l) => `<p>${esc(l)}</p>`).join('');
+    }
+  }
+
+  function renderBubble(text) {
+    const p = $('#bubbleText');
+    if (!p) return;
+    const t = (text || '').trim() || '소환사를 정찰하고 있습니다...';
+    if (p.textContent !== t) {
+      p.textContent = t;
+      p.scrollTop = 0;
+    }
+  }
+
+  // ── 레이더 ─────────────────────────────────────────────────
+  function renderRadar(radar) {
+    const svgGrid = $('#radarGrid');
+    const labels = $('#radarLabels');
+    if (!svgGrid || !radar) return;
+    const cx = 110, cy = 96, R = 62;
+    const n = 5;
+    const ang = (i) => (-90 + i * 360 / n) * Math.PI / 180;
+    const pt = (i, r) => [cx + Math.cos(ang(i)) * r, cy + Math.sin(ang(i)) * r];
+
+    if (!svgGrid._built) {
+      let g = '';
+      [0.25, 0.5, 0.75, 1].forEach((k) => {
+        const pts = [];
+        for (let i = 0; i < n; i++) pts.push(pt(i, R * k).map((v) => v.toFixed(1)).join(','));
+        g += `<polygon points="${pts.join(' ')}"></polygon>`;
+      });
+      for (let i = 0; i < n; i++) {
+        const [x, y] = pt(i, R);
+        g += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"></line>`;
+      }
+      svgGrid.innerHTML = g;
+      svgGrid._built = true;
+    }
+    if (!labels._built && radar.labels) {
+      labels._built = true;
+    }
+    const names = radar.labels || ['탑', '정글', '미드', '원딜', '서폿'];
+    const bVals = radar.blue || [];
+    const rVals = radar.red || [];
+    // id 183: 각 라인별 승률(%) — 블루 전투력 / (블루+레드) 비중
+    const lanePct = names.map((_, i) => {
+      const b = bVals[i]; const r = rVals[i];
+      const bn = typeof b === 'number' && isFinite(b);
+      const rn = typeof r === 'number' && isFinite(r);
+      if (!bn && !rn) return null;
+      const bv = bn ? Math.max(0, b) : 0; const rv = rn ? Math.max(0, r) : 0;
+      const sum = bv + rv;
+      const bp = sum > 0 ? Math.round((bv / sum) * 100) : 50;
+      return { b: bp, r: 100 - bp };
+    });
+    const labSig = JSON.stringify([names, lanePct]);
+    if (labels._sig !== labSig && radar.labels) {
+      labels._sig = labSig;
+      labels.innerHTML = names.map((name, i) => {
+        const [x, y] = pt(i, R + 12);
+        const p = lanePct[i];
+        const pct = p ? `<tspan class="rd-pct" x="${x.toFixed(1)}" dy="10">${p.b}%</tspan>` : '';
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(name)}${pct}</text>`;
+      }).join('');
+    }
+    const lw = $('#laneWr');
+    if (lw && lw._sig !== labSig) {
+      lw._sig = labSig;
+      lw.innerHTML = names.map((name, i) => {
+        const p = lanePct[i];
+        return `<div class="lw" title="${esc(name)} 라인 승률"><b>${esc(name)}</b>`
+          + (p ? `<em class="b">${p.b}%</em><em class="r">${p.r}%</em>` : '<em class="b">-</em><em class="r">-</em>') + '</div>';
+      }).join('');
+    }
+
+    const max = radar.max || 12;
+    const shape = (vals) => {
+      let any = false;
+      const pts = (vals || []).map((v, i) => {
+        if (v == null) return null;
+        any = true;
+        const r = R * Math.max(0.06, Math.min(1, v / max));
+        return pt(i, r).map((x) => x.toFixed(1)).join(',');
+      });
+      if (!any) return '';
+      // 값이 없는 축은 이웃 값으로 이어 그린다(구멍 뚫린 오각형 방지)
+      const filled = pts.map((p, i) => p || pts[(i + 1) % pts.length] || pts[(i + pts.length - 1) % pts.length] || `${cx},${cy}`);
+      return filled.join(' ');
+    };
+    const b = shape(radar.blue);
+    const r = shape(radar.red);
+    const pb = $('#radarBlue');
+    const pr = $('#radarRed');
+    if (pb) { pb.setAttribute('points', b); pb.style.opacity = b ? 1 : 0; }
+    if (pr) { pr.setAttribute('points', r); pr.style.opacity = r ? 1 : 0; }
+  }
+
+  // ── 상태 반영 ───────────────────────────────────────────────
+  function render(snap) {
+    if (!snap || snap.ok === false) return;
+    S.snap = snap;
+    const app = snap.app || {};
+    setText($('#appVersion'), app.version ? 'v' + app.version : '');
+    document.title = '스쿼드해체분석기' + (app.version ? ' [v' + app.version + ']' : '');
+    setText($('#lcuStatus'), app.status || '');
+    const dot = $('#lcuDot');
+    if (dot) {
+      dot.classList.remove('idle', 'warn');
+      if (app.phase === 'OFFLINE' || app.phase === 'IDLE') dot.classList.add('idle');
+      if (app.phase === 'CHAMPSELECT') dot.classList.add('warn');
+    }
+    setText($('#banLine'), app.bans && app.bans.trim() ? app.bans : '🚫 10밴 현황: 대기 중');
+
+    renderTeam('blue', snap.teams && snap.teams.blue || {});
+    renderTeam('red', snap.teams && snap.teams.red || {});
+    const syn = snap.synergy || {};
+    renderSynergy('good', syn.good);
+    renderSynergy('bad', syn.bad);
+    renderSynergy('nemesis', syn.nemesis);
+    renderBubble((snap.briefing && snap.briefing.text) || '');
+    renderRadar(snap.radar);
+    if (S.drawerOpen) {
+      // 서랍을 열어 둔 동안의 기준은 '초안' — 1초 폴링이 미리보기를 저장본으로 되돌리지 않게 한다.
+      if (snap.settings) S.settings = snap.settings;
+      applyPanelVisibility(snap.settings);
+    } else {
+      if (snap.theme) themeVars(snap.theme);
+      if (snap.settings) syncControls(snap.settings);
+    }
+    // 🎨 [아리 요청 128~130] 멤버 팝업·대기실 탭·6지표 레이더(popup.js)가 같은 스냅샷을 쓰도록 알린다
+    try { window.dispatchEvent(new CustomEvent('squad:state', { detail: snap })); } catch (e) {}
+  }
+
+  // ── 설정 UI ─────────────────────────────────────────────────
+  function buildSwatches() {
+    const box = $('#swatches');
+    if (!box || box._built) return;
+    box.innerHTML = THEMES.map((t) => `
+      <button class="swatch" data-theme="${t.key}" title="${t.label}">
+        <span class="pv" style="background:${t.bg}">
+          <i class="bar" style="background:${t.bar}"></i>
+          <i class="a" style="background:${t.a}"></i>
+          <i class="b" style="background:${t.b}"></i>
+        </span>
+        <span class="nm">${t.label}</span>
+      </button>`).join('');
+    box._built = true;
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-theme]');
+      if (!b) return;
+      if (!S.bridge) {                        // 미리보기(브라우저) — 고른 테마 느낌만 즉시 보여 준다
+        const t = THEMES.find((x) => x.key === b.dataset.theme);
+        if (t) {
+          applyDemoTheme(t);
+          if (S.settings) S.settings.theme = t.key;
+          syncControls(S.settings);
+        }
+      }
+      if (S.drawerOpen) { setDraft({ theme: b.dataset.theme }); return; }
+      savePatch({ theme: b.dataset.theme });
+    });
+  }
+
+  function buildAccentChips() {
+    const box = $('#accentChips');
+    if (!box || box._built) return;
+    box.innerHTML = ACCENTS.map((c) => `<button data-accent="${c}" style="background:${c}" title="${c}"></button>`).join('');
+    box._built = true;
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-accent]');
+      if (!b) return;
+      if (S.drawerOpen) { setDraft({ web_accent: b.dataset.accent }); return; }
+      savePatch({ web_accent: b.dataset.accent });
+    });
+  }
+
+  function mark(on, sel, attr) {
+    $$(sel).forEach((b) => b.classList.toggle('on', b.getAttribute(attr) === String(on)));
+  }
+
+  function syncControls(st) {
+    S.settings = st;
+    // 아리 일러스트 (기본 꺼짐)
+    setSideArt(!!st.sideArt, false);
+    // 애니메이션
+    const anim = !!st.animation;
+    setAnim(anim, false);
+    const cb = $('#setAnim');
+    if (cb) cb.checked = anim;
+    // 모드
+    mark(st.uiMode || 'web', '#modeSeg button', 'data-mode');
+    // 테마
+    $$('#swatches .swatch').forEach((b) => b.classList.toggle('on', b.dataset.theme === (st.theme || 'default')));
+    // 포인트 컬러
+    const acc = (st.accent || '').toLowerCase();
+    const inp = $('#setAccent');
+    if (inp) {
+      // 빈 값(테마 기본색)이면 지금 테마의 --accent 를 보여 준다 — 기본값 복원 뒤에도 색칸이 실제와 맞게
+      const cur = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '').trim();
+      inp.value = acc || cur || '#e0a437';
+    }
+    $$('#accentChips button').forEach((b) => b.classList.toggle('on', b.dataset.accent.toLowerCase() === acc));
+    // 슬라이더
+    const op = $('#setOpacity'), gl = $('#setGlow'), fs = $('#setFont');
+    if (op && document.activeElement !== op) { op.value = st.opacity; setText($('#opOut'), st.opacity + '%'); }
+    if (gl && document.activeElement !== gl) { gl.value = st.glow; setText($('#glowOut'), st.glow + '%'); }
+    if (fs && document.activeElement !== fs) { fs.value = st.fontScale; setText($('#fsOut'), st.fontScale + '%'); }
+    const vv = $('#setVoiceVol');
+    let vol = st.voiceVolume != null ? st.voiceVolume : 100;
+    if (vv && document.activeElement !== vv) { vv.value = vol; setText($('#voiceVolOut'), vol + '%'); }
+    else if (vv) { vol = Number(vv.value); st.voiceVolume = vol; setText($('#voiceVolOut'), vol + '%'); }
+    if (S.voiceAudio) { S.voiceAudio.volume = Math.max(0, Math.min(1, Number(vol) / 100)); S.voiceAudio.muted = Number(vol) <= 0; }
+    // 포지션 뷰 / 보이스
+    mark(st.posView ? 1 : 0, '#posSeg button', 'data-pos');
+    mark(st.voicePack || 'default', '#voiceSeg button', 'data-voice');
+    // 🗣 [아리 요청 5] 브리핑 프리셋 — 일반(기본 브리핑) / 아리(브리핑을 모두 비운 백지)
+    mark(st.briefPreset === 'ahri' ? 'ahri' : 'normal', '#briefSeg button', 'data-brief');
+    // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격 슬라이더(10~60초, 5초 단위)
+    const mmCb = $('#setMinimap');
+    if (mmCb) mmCb.checked = !!st.minimapBrief;
+    const mmInt = $('#setMinimapInt');
+    const mmVal = st.minimapInterval == null ? 30 : Number(st.minimapInterval);
+    if (mmInt && document.activeElement !== mmInt) { mmInt.value = mmVal; setText($('#minimapIntOut'), mmVal + '초'); }
+    // 🔊 [2026-12-17 아리 요청 6] 미니맵·오브젝트 브리핑 볼륨
+    const mmVol = $('#setMinimapVol'), obVol = $('#setObjVol');
+    const mmV = st.minimapVolume == null ? 100 : Number(st.minimapVolume);
+    const obV = st.objBriefVolume == null ? 100 : Number(st.objBriefVolume);
+    if (mmVol && document.activeElement !== mmVol) { mmVol.value = mmV; setText($('#minimapVolOut'), mmV + '%'); }
+    if (obVol && document.activeElement !== obVol) { obVol.value = obV; setText($('#objVolOut'), obV + '%'); }
+    // 🗺 [2026-12-17 아리 요청 7] 간격·미니맵 볼륨·오브젝트 볼륨 슬라이더는 '아리' 프리셋에서만 보인다
+    show($('#ariBriefOnly'), st.briefPreset === 'ahri');
+    // 🗺 [11차 id 195-1] 미니맵 브리핑 항목 자체도 '아리' 프리셋에서만 보인다 — 일반 프리셋은 통째로 숨김
+    show($('#minimapBlock'), st.briefPreset === 'ahri');
+    // 🖥 [21차 id 274-2] 창 크기 프리셋 (auto/compact/standard/wide/max)
+    mark(['auto', 'compact', 'standard', 'wide', 'max'].includes(st.winPreset) ? st.winPreset : 'auto',
+         '#winSeg button', 'data-win');
+    // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
+    const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
+    $$('#startTabSeg button').forEach((b) => b.classList.toggle('on', startTab !== 'auto' && b.dataset.start === startTab));
+    const stHint = $('#startTabHint');
+    if (stHint) {
+      stHint.textContent = startTab === 'auto'
+        ? '지금은 마지막에 보던 탭으로 열립니다 — 위에서 고르면 다음에 켤 때 그 탭으로 열려요.'
+        : (startTab === 'none'
+          ? '오른쪽 패널을 닫아 둔 채로 시작합니다(빈 화면 — 눌러서 열 수 있어요).'
+          : '다음에 분석기를 켜면 이 탭이 먼저 열립니다.');
+    }
+    // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 상태 — 토큰 값 자체는 화면으로 내려오지 않는다(등록 여부·끝 4자리만)
+    const pro = (st && st.pro) || (settingsOf() || {}).pro || {};   // 초안(draft)에는 토큰이 없다 — 저장된 상태에서 읽는다
+    setText($('#proState'), pro.has ? ('등록됨 · ' + (pro.hint || '')) : '미입력');
+    const proOut = $('#proState');
+    if (proOut) proOut.classList.toggle('is-on', !!pro.has);
+    const tab = $('#posViewTab');
+    if (tab) tab.textContent = st.posView ? '포지션별' : '전체라인';
+    // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다
+    applyPanelVisibility(st);
+  }
+
+  function setAnim(on, persist = true) {
+    on = !!on;
+    if (S.animReady && S.anim === on) {       // 이미 그 상태 — 영상 play/pause 를 매 초 반복하지 않는다
+      if (persist) savePatch({ web_animation: on });
+      return;
+    }
+    S.anim = on;
+    S.animReady = true;
+    document.documentElement.setAttribute('data-anim', on ? 'on' : 'off');
+    const btn = $('#animToggle');
+    if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    setText($('#animLabel'), on ? '애니메이션' : '정지');
+    playVideo(on && S.sideArt);              // 일러스트가 꺼져 있으면 영상은 늘 멈춤
+    if (persist) savePatch({ web_animation: !!on });
+  }
+
+  // 아리 일러스트 배경 — 기본은 꺼짐(오른쪽 패널이 깔끔한 단색 배경). 켜면 영상이 재생된다.
+  function setSideArt(on, persist = true) {
+    on = !!on;
+    S.sideArt = on;
+    const art = $('#sideArt');
+    const side = $('#side');
+    if (art) art.hidden = !on;
+    if (side) side.classList.toggle('no-art', !on);
+    const cb = $('#setSideArt');
+    if (cb) cb.checked = on;
+    playVideo(on && S.anim);
+    bgmSetEnabled(on);                       // 🎵 [18차 id 256] 일러스트와 함께 BGM 도 켜고 끈다
+    if (persist) savePatch({ web_side_art: on });
+  }
+
+  function playVideo(on) {
+    const v = $('#ahriVideo');
+    if (!v) return;
+    if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    else { try { v.pause(); v.currentTime = 0; } catch (e) {} }
+  }
+
+  // 🎵 [18차 id 256] 아리 일러스트 BGM — 일러스트 토글이 켜져 있는 동안 반복 재생한다.
+  //  · 토글 바로 아래에 재생/멈춤 버튼 · 진행 바 · 음량 슬라이더를 보이고, 끄면 음악도 멈추고 바를 숨킨다.
+  //  · WebView2·브라우저는 첫 조작 전 자동재생을 막을 수 있다 → 막히면 그 다음 클릭·키 입력에서 한 번만 재개한다.
+  //  · [19차 id 262] 아리님 — "볼륨 초기 설정 5%로 맞춰줘 · 일시정지 버튼이 안 먹힌다".
+  //    기본 음량 60 → 5%. 일시정지가 안 먹히던 원인은 두 가지였다:
+  //     ① 재생 버튼(#bgmPlay) 핸들러가 늘 bgmStart()(= play())만 불렀다 — ❚❚ 를 눌러도 다시 재생.
+  //     ② 화면은 1초마다 스냅샷을 받아 syncControls → setSideArt → bgmSetEnabled(true) 를 타는데,
+  //        이 함수가 매번 bgmStart() 를 불러 **멈춘 음악을 곧바로 다시 틀었다**(사용자가 멈춰도 1초 뒤 부활).
+  //     → 재생 버튼은 재생/일시정지를 토글하고, bgmSetEnabled 는 '꺼짐 → 켜짐'으로 바뀔 때만 새로 튼다.
+  const BGM = { el: null, want: false, vol: 5, armed: false, auto: false };
+
+  function bgmEl() {
+    if (!BGM.el) BGM.el = $('#ahriBgm');
+    return BGM.el;
+  }
+
+  function bgmBar(on) {
+    const bar = $('#bgmBar');
+    if (bar) bar.hidden = !on;
+  }
+
+  function bgmClock(t) {
+    t = Math.max(0, Number(t) || 0);
+    const s = Math.floor(t % 60);
+    return Math.floor(t / 60) + ':' + (s < 10 ? '0' + s : s);
+  }
+
+  function bgmSync() {
+    const a = bgmEl();
+    const fill = $('#bgmFill');
+    const time = $('#bgmTime');
+    if (a && fill) {
+      const dur = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+      const pct = dur ? Math.min(100, a.currentTime / dur * 100) : 0;
+      fill.style.width = pct.toFixed(2) + '%';
+      const track = $('#bgmTrack');
+      if (track) track.setAttribute('aria-valuenow', String(Math.round(pct)));
+      if (time) time.textContent = bgmClock(a.currentTime);
+    }
+    const play = $('#bgmPlay');
+    if (play) {
+      const on = !!(a && !a.paused);
+      play.classList.toggle('on', on);
+      play.setAttribute('aria-pressed', on ? 'true' : 'false');
+      play.textContent = on ? '❚❚' : '▶';
+    }
+    const vlab = $('#bgmVlab');
+    if (vlab) vlab.textContent = Math.round(BGM.vol) + '%';
+  }
+
+  function bgmStart() {
+    const a = bgmEl();
+    if (!a) return;
+    a.loop = true;
+    a.volume = Math.max(0, Math.min(1, BGM.vol / 100));
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { bgmArmOnce(); });   // 자동재생 차단 → 첫 조작에서 재개
+    bgmSync();
+  }
+
+  function bgmPause(reset) {
+    const a = bgmEl();
+    if (!a) return;
+    try { a.pause(); if (reset) a.currentTime = 0; } catch (e) {}
+    bgmSync();
+  }
+
+  function bgmArmOnce() {
+    if (BGM.armed) return;
+    BGM.armed = true;
+    const resume = () => {
+      document.removeEventListener('pointerdown', resume, true);
+      document.removeEventListener('keydown', resume, true);
+      BGM.armed = false;
+      // [19차 id 262] 한 번 멈춘 뒤(사용자가 ❚❚)에는 재개하지 않는다 — 자동재생만 풀린 경우에 이어 튼다.
+      if (BGM.want && BGM.auto) bgmStart();
+    };
+    document.addEventListener('pointerdown', resume, true);
+    document.addEventListener('keydown', resume, true);
+  }
+
+  function bgmSetEnabled(on) {
+    on = !!on;
+    const was = BGM.want;
+    BGM.want = on;
+    bgmBar(on);
+    if (!on) {
+      if (was) bgmPause(true);            // 끄면 정지 + 처음으로
+      return;
+    }
+    // 🏗️ [19차 id 262] 이미 켜져 있던 경우에는 다시 틀지 않는다 — 1초 폴링이 일시정지를 되살리던 원인
+    if (!was) { BGM.auto = true; bgmStart(); }
+  }
+
+  function bindBgm() {
+    const a = bgmEl();
+    const bar = $('#bgmBar');
+    if (!a || !bar || bar._bgmBound) return;
+    bar._bgmBound = true;
+    a.loop = true;
+    a.volume = Math.max(0, Math.min(1, BGM.vol / 100));
+    $('#bgmPlay').addEventListener('click', () => {
+      // 🏗️ [19차 id 262] ▶ = 재생, ❚❚ = 일시정지 (예전에는 늘 play() 만 불러 일시정지가 안 먹혔다)
+      const el = bgmEl();
+      if (el && !el.paused) { BGM.want = true; BGM.auto = false; bgmPause(false); return; }
+      BGM.want = true; BGM.auto = true; bgmStart();
+    });
+    $('#bgmStop').addEventListener('click', () => { BGM.auto = false; bgmPause(true); });
+    const vol = $('#bgmVol');
+    if (vol) {
+      vol.value = String(BGM.vol);
+      vol.addEventListener('input', (e) => {
+        BGM.vol = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+        a.volume = BGM.vol / 100;
+        bgmSync();
+      });
+    }
+    const track = $('#bgmTrack');
+    if (track) {
+      track.addEventListener('click', (e) => {           // 진행 바를 누르면 그 위치로 이동
+        const r = track.getBoundingClientRect();
+        if (!r.width || !isFinite(a.duration) || !a.duration) return;
+        a.currentTime = Math.max(0, Math.min(a.duration, (e.clientX - r.left) / r.width * a.duration));
+        bgmSync();
+      });
+    }
+    ['timeupdate', 'loadedmetadata', 'durationchange', 'play', 'pause'].forEach((ev) => a.addEventListener(ev, bgmSync));
+    bar.hidden = !BGM.want;
+    bgmSync();
+  }
+
+  let patchTimer = 0;
+  let patchQueue = {};
+  function savePatch(patch) {
+    Object.assign(patchQueue, patch);
+    clearTimeout(patchTimer);
+    patchTimer = setTimeout(flushPatch, 220);
+    // 화면은 먼저 즉시 반영(체감 속도)
+    if (patch.web_animation != null) setAnim(patch.web_animation, false);
+    if (patch.web_accent) {
+      document.documentElement.style.setProperty('--accent', patch.web_accent);
+      document.documentElement.style.setProperty('--accent-h', patch.web_accent);
+    }
+    if (patch.web_opacity != null) document.documentElement.style.setProperty('--op', patch.web_opacity / 100);
+    if (patch.web_glow != null) document.documentElement.style.setProperty('--glow', patch.web_glow / 100);
+    if (patch.web_font_scale != null) document.documentElement.style.setProperty('--fs', patch.web_font_scale / 100);
+    if (patch.voice_volume != null && S.voiceAudio) {
+      const v = Math.max(0, Math.min(100, Number(patch.voice_volume)));
+      S.voiceAudio.volume = v / 100;
+      S.voiceAudio.muted = v <= 0;
+    }
+  }
+
+  async function flushPatch() {
+    const patch = patchQueue;
+    patchQueue = {};
+    if (!Object.keys(patch).length) return;
+    if (!S.bridge) { toast('미리보기 모드 — 설정이 저장되지 않아요'); return; }
+    try {
+      const res = await S.bridge.apply_settings(patch);
+      if (res && res.ok) {
+        if (res.state) render(res.state);
+        if (res.mode && res.mode.note) showModeNote(res.mode.note);
+        else toast('설정을 저장했어요');
+      } else if (res && res.error) {
+        toast('설정을 저장하지 못했어요: ' + res.error);
+      }
+    } catch (e) {
+      toast('설정 저장 실패: ' + e);
+    }
+  }
+
+  function showModeNote(text) {
+    const n = $('#modeNote');
+    if (n) { n.textContent = text; n.hidden = false; }
+    show($('#restartBtn'), true);
+  }
+
+  // ── 보이스 팩 미리듣기 · 볼륨 ─────────────────────────────────
+  function voiceVolume() {
+    const st = S.settings || {};
+    const n = Number(st.voiceVolume != null ? st.voiceVolume : 100);
+    return Math.max(0, Math.min(100, isNaN(n) ? 100 : n));
+  }
+
+  function voicePreviewUrl(pack) {
+    const dir = VOICE_DIRS[pack] || VOICE_DIRS.default;
+    return new URL('../' + dir + '/' + VOICE_PREVIEW_FILE, location.href).href;
+  }
+
+  function stopVoicePreview() {
+    S.voicePlaying = '';
+    if (S.voiceAudio) {
+      try { S.voiceAudio.pause(); S.voiceAudio.currentTime = 0; } catch (e) {}
+    }
+    const btn = $('#voicePreviewBtn');
+    if (btn) btn.textContent = '▶ 미리듣기';
+  }
+
+  function playVoicePreview(pack) {
+    const p = VOICE_DIRS[pack] ? pack : ((S.settings && S.settings.voicePack) || 'default');
+    try {
+      if (!S.voiceAudio) S.voiceAudio = new Audio();
+      const a = S.voiceAudio;
+      try { a.pause(); } catch (e) {}
+      a.preload = 'auto';
+      a.src = voicePreviewUrl(p);
+      const vol = voiceVolume();
+      a.volume = vol / 100;
+      a.muted = vol <= 0;
+      S.voicePlaying = p;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => { S.voicePlaying = ''; toast('미리듣기 음성을 재생하지 못했어요'); });
+      const btn = $('#voicePreviewBtn');
+      if (btn) btn.textContent = '▶ ' + ({ default: '기본(하윤)', ari: '아리', hee: 'Heeッ', winter: '겨울' }[p] || '미리듣기') + ' 미리듣기';
+    } catch (e) {
+      toast('미리듣기 음성을 재생하지 못했어요');
+    }
+  }
+
+  // ── 기본값으로 돌아가기 ────────────────────────────────────────
+  async function resetSettings() {
+    stopVoicePreview();
+    // 🖥 [아리 요청 1] 서랍 안에서는 '미리보기'로만 적용한다 — 저장은 「설정 저장」 버튼.
+    //   (기본값 복원 후 저장하지 않고 닫으려 해도 같은 경고가 뜨도록 dirty 를 그대로 쓴다)
+    if (S.drawerOpen) {
+      clearTimeout(S.previewTimer);
+      setDraft({ theme: 'default', web_accent: '', web_opacity: 78, web_glow: 70, web_font_scale: 100,
+                 web_animation: true, web_side_art: false, web_pos_view: true,
+                 voice_pack: 'default', voice_volume: 100, brief_preset: 'normal',
+                 minimap_brief: false, minimap_interval: 30, minimap_volume: 100, obj_brief_volume: 100,
+                 web_start_tab: 'auto' });   // 🧭 [22차 id 275] 시작 탭도 기본(마지막 탭)으로
+      toast('기본값을 미리 보여 드려요 — 「설정 저장」을 누르면 저장돼요', 3200);
+      return;
+    }
+    clearTimeout(patchTimer);
+    patchQueue = {};
+    if (S.bridge) {
+      try {
+        if (S.bridge.reset_settings) {
+          const res = await S.bridge.reset_settings();
+          if (res && res.ok) {
+            if (res.state) render(res.state);
+            toast('기본값으로 되돌렸어요');
+          } else {
+            toast('기본값으로 되돌리지 못했어요');
+          }
+          return;
+        }
+        const res = await S.bridge.apply_settings(Object.assign({}, DEMO_DEFAULTS));
+        if (res && res.ok) { if (res.state) render(res.state); toast('기본값으로 되돌렸어요'); }
+      } catch (e) {
+        toast('기본값으로 되돌리지 못했어요: ' + e);
+      }
+      return;
+    }
+    // 미리보기(브라우저) — 화면만 기본값으로
+    const t = THEMES.find((x) => x.key === 'default');
+    applyDemoTheme(t);
+    setAnim(true, false);
+    setSideArt(false, false);
+    const root = document.documentElement.style;
+    root.setProperty('--op', '0.78'); root.setProperty('--glow', '0.7'); root.setProperty('--fs', '1');
+    S.settings = Object.assign({}, S.settings || {}, DEMO_DEFAULTS);
+    syncControls(S.settings);
+    toast('기본값으로 되돌렸어요');
+  }
+
+  // 🖥 [21차 id 274-2] 창 크기 프리셋 — 화면에만 먼저 적용(미리보기), 저장하면 config.json 에도 쓴다
+  const WIN_SIZE = { auto: [1560, 980], compact: [1280, 950], standard: [1420, 1045], wide: [1560, 1150] };
+  async function previewWinPreset(key) {
+    const api = S.bridge;
+    if (!api || !api.apply_win_preset) return;
+    try { await api.apply_win_preset(key); } catch (e) { /* 미리보기 실패는 저장 때 다시 */ }
+  }
+
+  // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 저장/지우기 — 값은 서버로만 가고 화면엔 상태(등록 여부)만 남는다
+  async function saveProToken(clear = false) {
+    const api = S.bridge;
+    if (!api) { toast('미리보기 모드에서는 저장할 수 없어요'); return; }
+    const inp = $('#proTokenInput');
+    const val = inp ? String(inp.value || '').trim() : '';
+    if (!clear && !val) { toast('토큰을 입력해 주세요'); if (inp) inp.focus(); return; }
+    const patch = clear ? { coach_token_clear: true } : { coach_token: val };
+    try {
+      const res = await api.apply_settings(patch, true);
+      if (res && res.ok) {
+        if (inp) inp.value = '';
+        const st = (res.state && res.state.settings) || {};
+        const pro = st.pro || {};
+        setText($('#proState'), pro.has ? ('등록됨 · ' + (pro.hint || '')) : '미입력');
+        const po = $('#proState'); if (po) po.classList.toggle('is-on', !!pro.has);
+        toast(clear ? '저장된 토큰을 지웠어요' : (pro.has ? '스해분PRO 토큰을 저장했어요' : '저장했지만 형식이 비어 있는 것 같아요'));
+      } else {
+        toast('저장하지 못했어요');
+      }
+    } catch (e) { toast('저장하지 못했어요: ' + e); }
+  }
+
+  // ── 설정 서랍 열고 닫기 ─────────────────────────────────────────
+  function openDrawer() {
+    S.drawerOpen = true;
+    S.savedSnapshot = settingsToDraft(settingsOf());   // 서랍을 연 순간의 '저장된' 설정
+    S.draft = Object.assign({}, S.savedSnapshot);
+    // 🏗️ [19차 id 260] 아리님 — "레드, 블루팀 멤버 상세 팝업창을 연 상태로 설정창을 열면 ...
+    //  설정창 위에 얹혀버리는 현상". 설정창을 열 때 열려 있는 매치업 팝업·대기실 멤버 상세를 함께 닫는다.
+    try { window.dispatchEvent(new CustomEvent('squad:closepanels')); } catch (e) {}
+    if (window.__mpop && typeof window.__mpop.closeAllPanels === 'function') window.__mpop.closeAllPanels();
+    show($('#drawer'), true);
+    show($('#drawerScrim'), true);
+    buildSwatches();
+    buildAccentChips();
+    syncControls(S.draft);
+    updateDirtyUi();
+  }
+  function closeDrawer() {
+    S.drawerOpen = false;
+    clearTimeout(S.previewTimer);
+    showWarn(false);
+    show($('#drawer'), false);
+    show($('#drawerScrim'), false);
+  }
+
+  // ── 메뉴 동작 ───────────────────────────────────────────────
+  async function nav(name) {
+    const api = S.bridge;
+    if (name === 'positions') {
+      const next = !(S.settings && S.settings.posView);
+      savePatch({ web_pos_view: next });
+      if (S.settings) S.settings.posView = next;
+      syncControls(S.settings || {});
+      return;
+    }
+    if (name === 'squad') { openExternal(SITE); return; }
+    if (name === 'draft') { openExternal(DRAFT_TOOL); return; }
+    if (!api) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    // 🎮 [22차 id 276·277] 팀초대·호출자초대·내전진행·팀뽑선정 — 코어 기능을 웹 패널로
+    if (name === 'invite') { doInvite(); return; }
+    if (name === 'called') { openCalled(); return; }
+    if (name === 'scrim') { openScrim(); return; }
+    if (name === 'teampick') { openTeampick(); return; }
+    try {
+      const res = await api.action(name);
+      if (res && res.open) { openExternal(res.open); return; }
+      if (res && res.donate) { showDonate(res.donate); return; }
+      if (res && res.panel) {                          // 코어가 '이 패널을 열어라' 라고 답한 경우
+        if (res.panel === 'invite') { doInvite(); return; }
+        if (res.panel === 'called') { openCalled(); return; }
+        if (res.panel === 'scrim') { openScrim(); return; }
+        if (res.panel === 'teampick') { openTeampick(); return; }
+      }
+      if (res && res.note) { toast(res.note, 3400); return; }
+      if (res && res.ok === false && res.error) toast(res.error);
+    } catch (e) { toast('실행하지 못했어요: ' + e); }
+  }
+
+  function openExternal(url) {
+    if (S.bridge) { S.bridge.open_url(url); return; }
+    window.open(url, '_blank');
+  }
+
+  // 💝 후원하기 — 창 크기와 무관하게 잘리지 않는다(21차 id 270)
+  //   예전엔 인라인 스타일 카드 하나를 화면 가운데에 띄워, 창이 낮으면 위/아래가 잘렸다.
+  //   지금은 스크림이 스크롤되고 카드가 max-height 안에서 스스로 스크롤된다(작은 창·큰 글씨 모두 안전).
+  function showDonate(info) {
+    const box = document.createElement('div');
+    box.className = 'donate-scrim';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', '후원하기');
+    box.innerHTML = `
+      <div class="donate-card" role="document">
+        <div class="donate-head">
+          <h2>💝 후원하기</h2>
+          <button class="donate-x" data-copy="close" title="닫기" aria-label="닫기">✕</button>
+        </div>
+        <p class="donate-desc">분석기·SQUAD.GG·디스코드 봇은 클랜원 한 명이 사비로 굴리고 있어요.<br>AI 비용·서버비에 그대로 들어갑니다. 부담 갖지 마세요 🙏</p>
+        <div class="donate-acct">
+          <div class="dbank">${esc(info.bank || '')}</div>
+          <div class="dnum">${esc(info.acct || '')}</div>
+          <div class="dname">예금주 ${esc(info.name || '')}</div>
+        </div>
+        <div class="donate-btns">
+          <button class="ghost" data-copy="acct">계좌번호 복사</button>
+          <button class="ghost" data-copy="all">전체 복사</button>
+          <button class="ghost donate-close" data-copy="close">닫기</button>
+        </div>
+      </div>`;
+    document.body.appendChild(box);
+    const card = box.querySelector('.donate-card');
+    // 스크림·카드 어디를 눌러도 닫히되, 카드 안의 글자를 드래그하던 클릭은 무시한다
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-copy]');
+      if (!b) { if (!card.contains(e.target)) box.remove(); return; }
+      const kind = b.dataset.copy;
+      if (kind === 'close') { box.remove(); return; }
+      const text = kind === 'all'
+        ? `${info.bank || ''} ${info.acct || ''} ${info.name || ''}`
+        : String(info.acct || '').replace(/-/g, '');
+      if (S.bridge) S.bridge.copy_text(text);
+      toast('복사했어요');
+      setTimeout(() => box.remove(), 700);
+    });
+    document.addEventListener('keydown', function _esc(e) {
+      if (e.key !== 'Escape') return;
+      document.removeEventListener('keydown', _esc);
+      box.remove();
+    });
+    // 카드가 화면보다 길면 스크롤 위치를 맨 위로(가운데 정렬 상태에서 위가 잘려 보이지 않게)
+    try { card.scrollTop = 0; } catch (e) { /* noop */ }
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  //  🎮 [22차 id 276·277] 상단 메뉴 — 팀초대 · 호출자초대 · 내전진행 · 팀뽑선정
+  //   · 실행은 전부 코어가 한다(pywebview api.core_action → squad_analyzer._web_core_action).
+  //     웹 UI 는 명단을 보여 주고 고르게 하고, 결과를 그린다.
+  //   · 창은 후원 모달처럼 화면 위에 뜨고 스크롤된다(.act-scrim — styles.css).
+  // ══════════════════════════════════════════════════════════════════
+  const ACT = { el: null, poll: 0, inviteBusy: false };
+
+  async function core(name, payload) {
+    const api = S.bridge;
+    if (!api || !api.core_action) return { ok: false, message: '미리보기 모드에서는 실행할 수 없어요' };
+    try {
+      return (await api.core_action(name, payload || {})) || { ok: false, message: '응답이 없어요' };
+    } catch (e) {
+      return { ok: false, message: '실행하지 못했어요: ' + e };
+    }
+  }
+
+  function actClose() {
+    clearInterval(ACT.poll);
+    ACT.poll = 0;
+    if (ACT.el) { try { ACT.el.remove(); } catch (e) {} ACT.el = null; }
+  }
+
+  // 공통 창 틀 — header/body/footer 를 돌려주고, data-act 버튼은 onAction 으로 보낸다.
+  function actPanel(opts) {
+    actClose();
+    const box = document.createElement('div');
+    box.className = 'act-scrim';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', opts.title || '기능');
+    box.innerHTML = `
+      <div class="act-card${opts.wide ? ' is-wide' : ''}" role="document">
+        <header class="act-head">
+          <h2>${esc(opts.title || '')}</h2>
+          ${opts.badge ? `<span class="act-badge">${esc(opts.badge)}</span>` : ''}
+          <button class="act-x" type="button" data-act="close" title="닫기" aria-label="닫기">✕</button>
+        </header>
+        ${opts.sub ? `<p class="act-sub">${esc(opts.sub)}</p>` : ''}
+        <div class="act-body"></div>
+        <footer class="act-foot"></footer>
+      </div>`;
+    box.addEventListener('click', (e) => {
+      if (e.target === box) { actClose(); return; }
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      if (b.dataset.act === 'close') { actClose(); return; }
+      if (opts.onAction) opts.onAction(b.dataset.act, b, e);
+    });
+    document.body.appendChild(box);
+    ACT.el = box;
+    return { box, card: box.querySelector('.act-card'),
+             body: box.querySelector('.act-body'), foot: box.querySelector('.act-foot') };
+  }
+
+  // 짧은 결과는 토스트로, 긴 안내(여러 줄)는 작은 창으로 보여 준다.
+  function actResult(title, ok, msg) {
+    const text = String(msg || (ok ? '보냈어요' : '실패했어요'));
+    if (ok && text.length <= 46 && text.indexOf('\n') < 0) { toast(text); return; }
+    const p = actPanel({ title: title, badge: ok ? '완료' : '확인 필요' });
+    p.body.innerHTML = `<div class="act-msg ${ok ? 'is-ok' : 'is-warn'}">${esc(text).replace(/\n/g, '<br>')}</div>`;
+    p.foot.innerHTML = '<button class="ghost" type="button" data-act="close">닫기</button>';
+  }
+
+  const normNm = (s) => String(s || '').replace(/\s/g, '').trim().toLowerCase();
+
+  // ── 🎮 팀초대 ─────────────────────────────────────────────
+  async function doInvite() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    if (ACT.inviteBusy) { toast('🎮 팀초대를 보내는 중이에요 — 잠시만요'); return; }
+    ACT.inviteBusy = true;
+    toast('🎮 음성방 인원에게 로비 초대를 보내는 중이에요…', 5000);
+    const r = await core('invite');
+    ACT.inviteBusy = false;
+    actResult('🎮 팀초대', !!r.ok, r.message || r.error || '');
+  }
+
+  // ── 📣 호출자초대 ────────────────────────────────────────
+  async function openCalled() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    const p = actPanel({ title: '📣 호출자초대', wide: true,
+      sub: '웹 ⚔️내전출석의 📣 호출 확정 명단이에요. 체크한 사람에게 롤 로비 초대를 보냅니다.' });
+    const state = { roster: [], me: '', picked: {} };
+    const selCount = () => Object.keys(state.picked).filter((k) => state.picked[k]).length;
+
+    const drawFoot = () => {
+      const n = selCount();
+      p.foot.innerHTML = `<button class="ghost" type="button" data-act="all">전체 선택</button>
+        <button class="ghost" type="button" data-act="none">전체 해제</button>
+        <button class="ghost" type="button" data-act="reload">다시 불러오기</button>
+        <button class="ghost act-right" type="button" data-act="close">닫기</button>
+        <button class="save-btn" type="button" data-act="go"${n ? '' : ' disabled'}>${n ? '선택한 ' + n + '명 초대' : '초대'}</button>`;
+    };
+
+    const draw = () => {
+      if (!state.roster.length) {
+        p.body.innerHTML = '<div class="act-empty">지금 📣 호출 확정 명단이 비어 있어요.<br>진행자가 웹 ⚔️내전출석에서 대기자를 호출하면 여기에 떠요.</div>';
+        drawFoot();
+        return;
+      }
+      p.body.innerHTML = `<div class="act-list">${state.roster.map((r, i) => {
+        const mine = !!state.me && normNm(r.riot) === normNm(state.me);
+        return `<label class="act-row${mine ? ' is-me' : ''}">
+          <input type="checkbox" data-i="${i}"${state.picked[i] && !mine ? ' checked' : ''}${mine ? ' disabled' : ''}>
+          <span class="act-nm">${esc(r.name || r.riot || '')}</span>
+          <span class="act-riot">${esc(r.riot || '')}${mine ? ' · 나(초대 안 함)' : ''}</span>
+          ${r.note ? `<span class="act-tag">${esc(r.note)}</span>` : ''}
+        </label>`;
+      }).join('')}</div>`;
+      p.body.querySelectorAll('input[data-i]').forEach((cb) => cb.addEventListener('change', () => {
+        state.picked[cb.dataset.i] = !!cb.checked;
+        drawFoot();
+      }));
+      drawFoot();
+    };
+
+    const load = async () => {
+      p.body.innerHTML = '<div class="act-empty">명단 불러오는 중…</div>';
+      const r = await core('called_roster');
+      state.roster = r.roster || [];
+      state.me = r.me || '';
+      state.picked = {};
+      state.roster.forEach((row, i) => { state.picked[i] = !!row.riot && normNm(row.riot) !== normNm(state.me); });
+      if (!r.ok && !state.roster.length) {
+        p.body.innerHTML = `<div class="act-empty">${esc(r.message || '명단을 불러오지 못했어요')}</div>`;
+        drawFoot();
+        return;
+      }
+      draw();
+    };
+
+    ACT.el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'close' || act === 'all' || act === 'none' || act === 'reload' || act === 'go') {
+        if (act === 'close') { actClose(); return; }
+        if (act === 'all') { Object.keys(state.picked).forEach((k) => { state.picked[k] = true; }); draw(); return; }
+        if (act === 'none') { Object.keys(state.picked).forEach((k) => { state.picked[k] = false; }); draw(); return; }
+        if (act === 'reload') { load(); return; }
+        if (act === 'go') {
+          const sel = Object.keys(state.picked).filter((k) => state.picked[k]).map((k) => state.roster[k].riot);
+          if (!sel.length) { toast('초대할 사람을 한 명 이상 골라 주세요'); return; }
+          b.disabled = true; b.textContent = '⏳ 보내는 중';
+          const r = await core('called_invite', { selected: sel });
+          actResult('📣 호출자초대', !!r.ok, r.message || r.error || '');
+        }
+      }
+    });
+    load();
+  }
+
+  // ── 🎲 내전진행 ──────────────────────────────────────────
+  const SCRIM_PHASE = { starting: '⏳ 로비 확인 중', running: '▶ 진행 중', rps: '✊ 가위바위보',
+    side: '➡️ 선/후 선택', color: '🚩 진영 선택', draft: '📋 지명 진행',
+    done: '🏁 종료', aborted: '⛔ 중단', error: '⚠️ 오류', idle: '대기' };
+
+  async function openScrim() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    const p = actPanel({ title: '🎲 내전진행', wide: true,
+      sub: '가위바위보 팀장 선정 → 선/후 → 진영 → 1-2-2-2-1 지명까지 로비 채팅으로 자동 진행합니다.' });
+    // 진행 상태 창의 버튼 — 폴링으로 내용이 바뀌어도 한 곳에서 받는다
+    p.box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b || !b.dataset.act) return;
+      const act = b.dataset.act;
+      if (act === 'mode') {
+        const m = b.dataset.mode || '';
+        const r = await core('scrim_mode', { mode: b.classList.contains('is-on') ? '' : m });
+        if (r.status) { renderScrimStatus(r.status); }
+        toast(r.message || (r.ok ? '게임 방식을 바꿨어요' : '바꾸지 못했어요'));
+        return;
+      }
+      if (act === 'stop' || act === 'rec' || act === 'pick' || act === 'again') {
+        scrimAction(act);
+      }
+    });
+    const st = await core('scrim_status');
+    if (st && st.ok && (st.running || st.done || st.recPending)) { renderScrimStatus(st); return; }
+    loadScrimPick(p);
+  }
+
+  function renderScrimStatus(st) {
+    const p = ACT.el ? { box: ACT.el, body: ACT.el.querySelector('.act-body'), foot: ACT.el.querySelector('.act-foot') } : null;
+    if (!p || !p.body) return;
+    const sig = JSON.stringify([st.phase, st.headline, st.teams, st.remaining, st.dummies, st.mode,
+                                st.error, st.done, st.recSent, st.alive, st.recPending]);
+    if (p.box._scrimSig !== sig) {
+      p.box._scrimSig = sig;
+      const teams = st.teams || {};
+      const blue = teams['블루'] || [];
+      const red = teams['레드'] || [];
+      const modes = (st.modes || []).map((m) => `<button type="button" class="gp-chip${st.mode === m ? ' is-on' : ''}" data-act="mode" data-mode="${esc(m)}">${esc(m)}</button>`).join('');
+      const canRec = !!st.done && !st.recSent;
+      const canStop = !!st.alive;
+      p.body.innerHTML = `
+        <div class="scrim-head">
+          <b class="scrim-phase">${esc(SCRIM_PHASE[st.phase] || st.phase || '')}</b>
+          <span class="scrim-line">${esc(st.headline || '')}</span>
+        </div>
+        ${st.error ? `<div class="act-msg is-warn">${esc(st.error)}</div>` : ''}
+        <div class="scrim-teams">
+          <div class="scrim-team is-blue"><h4>🔵 블루</h4><p>${blue.length ? blue.map(esc).join(' · ') : '—'}</p></div>
+          <div class="scrim-team is-red"><h4>🔴 레드</h4><p>${red.length ? red.map(esc).join(' · ') : '—'}</p></div>
+        </div>
+        ${(st.remaining || []).length ? `<p class="scrim-meta">남은 인원: ${(st.remaining || []).map(esc).join(', ')}</p>` : ''}
+        ${(st.dummies || []).length ? `<p class="scrim-meta">⏳ 아직 안 들어옴: ${(st.dummies || []).map(esc).join(', ')} — 들어오면 자동으로 맞춰요</p>` : ''}
+        <div class="scrim-modes"><span>게임 방식</span>${modes || '<em>형탐·동탐·조율</em>'}</div>
+        <pre class="scrim-log" id="scrimLog"></pre>`;
+      p.foot.innerHTML = `<button class="save-btn" type="button" data-act="rec"${canRec ? '' : ' disabled'}>${st.recSent ? '✅ 기록 올림' : '📋 기록 올리기'}</button>
+        <button class="ghost" type="button" data-act="stop"${canStop ? '' : ' disabled'}>⛔ 중단</button>
+        <button class="ghost" type="button" data-act="pick">👥 참가자 고르기</button>
+        <button class="ghost" type="button" data-act="again">🔁 다시 시작</button>
+        <button class="ghost act-right" type="button" data-act="close">닫기</button>`;
+    }
+    const log = document.getElementById('scrimLog');
+    if (log) {
+      const lines = st.lines || [];
+      if (log._n !== lines.length) { log._n = lines.length; log.textContent = lines.join('\n'); log.scrollTop = log.scrollHeight; }
+    }
+    if (!ACT.poll) {
+      ACT.poll = setInterval(async () => {
+        if (!ACT.el || ACT.el._scrimPick) { clearInterval(ACT.poll); ACT.poll = 0; return; }
+        const s = await core('scrim_status');
+        if (!s || !s.ok) return;
+        if (!s.running && !s.done && !s.recPending) return;   // 판이 끝나 기록도 없으면 그대로 둔다
+        renderScrimStatus(s);
+      }, 1200);
+    }
+  }
+
+  async function loadScrimPick(p) {
+    clearInterval(ACT.poll); ACT.poll = 0;
+    p.body.innerHTML = '<div class="act-empty">로비 인원을 읽는 중…</div>';
+    const r = await core('scrim_lobby');
+    if (!r.ok) {
+      p.body.innerHTML = `<div class="act-empty">${esc(r.message || '로비를 읽지 못했어요')}</div>`;
+      p.foot.innerHTML = '<button class="ghost" type="button" data-act="reload">다시 읽기</button><button class="ghost act-right" type="button" data-act="close">닫기</button>';
+      return;
+    }
+    const rows = r.rows || [];
+    const target = Number(r.target || 10);
+    const state = { rows: rows, picked: {}, dummies: [], busy: false };
+    rows.forEach((row, i) => { state.picked[i] = !row.spectator; });
+    const total = () => state.rows.length + state.dummies.length;
+    const chosen = () => state.rows.filter((row, i) => state.picked[i]).map((row) => row.name).concat(state.dummies);
+    const ready = () => {
+      const t = total(), s = chosen().length;
+      return t >= target ? s === target : (s === t && t > 0);
+    };
+    const hint = () => {
+      const t = total(), s = chosen().length;
+      if (t <= 0) return '로비에 아무도 없어요';
+      if (t >= target) {
+        if (s === target) return `참가 ${s}명 — 시작할 수 있어요`;
+        return s > target ? `참가 ${s}명 — ${s - target}명을 관전자로 체크해 주세요` : `참가 ${s}명 — ${target - s}명을 더 참가로 체크해 주세요`;
+      }
+      return s === t ? `참가 ${s}명 — 10명이 안 돼요. 늦는 사람을 아래에 넣어 자리를 미리 채울 수 있어요`
+                     : `참가 ${s}/${t}명 — 10명이 안 되니 이 인원으로 시작합니다`;
+    };
+    const draw = () => {
+      p.box._scrimPick = true;
+      p.body.innerHTML = `
+        <p class="act-sub">방에 ${rows.length}명 있어요. 체크된 사람이 이번 내전 참가자입니다.</p>
+        <div class="act-list">${state.rows.map((row, i) => `
+          <label class="act-row"><input type="checkbox" data-i="${i}"${state.picked[i] ? ' checked' : ''}>
+            <span class="act-nm">${esc(row.name || '')}</span>
+            ${row.spectator ? '<span class="act-tag">관전 슬롯</span>' : ''}
+          </label>`).join('')}</div>
+        <div class="act-add">
+          <span>➕ 늦는 사람</span>
+          <input type="text" id="scrimDummy" placeholder="닉네임" autocomplete="off" spellcheck="false">
+          <button class="ghost sm" type="button" data-act="dummy">추가</button>
+        </div>
+        ${state.dummies.length ? `<div class="act-list">${state.dummies.map((n, i) => `
+          <div class="act-row is-dummy"><span class="act-nm">⏳ ${esc(n)}</span>
+            <button class="ghost sm" type="button" data-act="undummy" data-i="${i}">✕</button></div>`).join('')}</div>` : ''}
+        <p class="act-hint">${esc(hint())}</p>`;
+      const inp = p.body.querySelector('#scrimDummy');
+      if (inp) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addDummy(inp.value); } });
+      p.body.querySelectorAll('input[data-i]').forEach((cb) => cb.addEventListener('change', () => {
+        state.picked[cb.dataset.i] = !!cb.checked;
+        const h = p.body.querySelector('.act-hint');
+        if (h) h.textContent = hint();
+        const go = p.foot.querySelector('[data-act="go"]');
+        if (go) go.disabled = state.busy || !ready();
+      }));
+      p.foot.innerHTML = `<span class="act-count">${chosen().length}/${total()}명</span>
+        <button class="ghost act-right" type="button" data-act="close">닫기</button>
+        <button class="save-btn" type="button" data-act="go"${ready() ? '' : ' disabled'}>시작</button>`;
+    };
+    const addDummy = async (typed) => {
+      const v = String(typed || '').trim();
+      if (!v) return;
+      const m = await core('scrim_dummy', { name: v });
+      const name = (m && m.name) || v;
+      if (state.dummies.some((d) => normNm(d) === normNm(name))) { toast('이미 추가했어요'); return; }
+      if (state.rows.some((row) => normNm(row.name) === normNm(name))) { toast(name + ' 님은 이미 방에 있어요'); return; }
+      state.dummies.push(name);
+      if (m && !m.ok) toast('클랜 기록이 없어 추천 없이 후보로만 나와요: ' + name, 3200);
+      draw();
+    };
+    p.box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'close') { actClose(); return; }
+      if (act === 'reload') { loadScrimPick(p); return; }
+      if (act === 'dummy') { const inp = p.body.querySelector('#scrimDummy'); addDummy(inp ? inp.value : ''); return; }
+      if (act === 'undummy') { state.dummies.splice(Number(b.dataset.i), 1); draw(); return; }
+      if (act === 'go') {
+        if (!ready() || state.busy) return;
+        state.busy = true; b.disabled = true; b.textContent = '⏳ 시작 중';
+        const r = await core('scrim_start', { names: chosen(), dummies: state.dummies.slice(), total: total() });
+        if (!r.ok) { state.busy = false; b.disabled = false; b.textContent = '시작'; toast(r.message || '시작하지 못했어요'); return; }
+        delete p.box._scrimPick;
+        p.box._scrimSig = null;
+        if (r.status) renderScrimStatus(r.status);
+        else { const s = await core('scrim_status'); if (s && s.ok) renderScrimStatus(s); }
+        toast(r.message || '내전진행을 시작했어요');
+        return;
+      }
+    });
+    // 진행 상태가 돌고 있으면 상태 화면으로
+    draw();
+  }
+
+  async function scrimAction(act) {
+    if (act === 'stop') {
+      const r = await core('scrim_stop');
+      if (r.status) renderScrimStatus(r.status);
+      toast(r.message || (r.ok ? '중단했어요' : '중단하지 못했어요'));
+      return;
+    }
+    if (act === 'rec') {
+      const r = await core('rec_send');
+      actResult('📋 기록 올리기', !!r.ok, r.message || r.error || '');
+      return;
+    }
+    if (act === 'pick' || act === 'again') {
+      const p = ACT.el ? { box: ACT.el, body: ACT.el.querySelector('.act-body'), foot: ACT.el.querySelector('.act-foot') } : null;
+      if (!p) return;
+      if (act === 'again') {
+        await core('scrim_stop');
+        delete p.box._scrimPick;
+        p.box._scrimSig = null;
+        const s = await core('scrim_status');
+        if (s && s.ok && (s.running)) { renderScrimStatus(s); toast('중단하는 중… 잠시 후 다시 눌러 주세요'); return; }
+      } else {
+        await core('scrim_stop');
+      }
+      delete p.box._scrimPick;
+      p.box._scrimSig = null;
+      loadScrimPick(p);
+    }
+  }
+
+  // ── 👑 팀뽑선정 ──────────────────────────────────────────
+  async function openTeampick() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    const p = actPanel({ title: '👑 팀뽑선정', wide: true,
+      sub: '방 인원으로 팀장·팀을 뽑습니다. 결과는 로비 채팅에 알릴 수 있어요.' });
+    let lastAnnounce = '';
+    let lastKind = '';
+    let lastAvoid = '';
+    const menu = () => {
+      p.body.innerHTML = `
+        <div class="act-menu">
+          <button type="button" data-act="kind" data-kind="captains"><b>👑 팀장 2인 뽑기</b><span>전투력차 1 이내에서 가장 비슷한 두 명을 팀장으로 (직전 판 팀장 회피)</span></button>
+          <button type="button" data-act="kind" data-kind="split"><b>⚖ 5:5 명단 짜기</b><span>방 전원을 전투력·주포지션 균형으로 두 팀으로 나눔</span></button>
+          <button type="button" data-act="kind" data-kind="pos"><b>🎯 포지션 추천</b><span>수동으로 짠 팀도 OK — 지금 블루/레드 명단 그대로 라인 추천</span></button>
+        </div>`;
+      p.foot.innerHTML = '<button class="ghost" type="button" data-act="close">닫기</button>';
+    };
+    const teamCol = (title, list, cls, power) => `
+      <div class="tp-team ${cls}">
+        <h4>${title}${power != null ? ` <em>전투력 ${power}</em>` : ''}</h4>
+        <ul>${(list || []).map((c) => `<li><b>${esc((c.name || '').split('#')[0])}</b>
+          ${c.tier ? `<i>${esc(c.tier)}</i>` : ''}${c.pos ? `<i>${esc(c.pos)}</i>` : ''}
+          ${c.rec ? `<u>↳ ${esc(c.rec)}</u>` : ''}<s>⚔${esc(c.pw)}</s></li>`).join('') || '<li>—</li>'}</ul>
+      </div>`;
+    const show = async (kind) => {
+      p.body.innerHTML = '<div class="act-empty">뽑는 중…</div>';
+      p.foot.innerHTML = '';
+      const r = await core('teampick', { kind: kind, avoid: kind === 'split' ? lastAvoid : '' });
+      lastKind = kind;
+      if (!r.ok) {
+        p.body.innerHTML = `<div class="act-empty">${esc(r.message || '뽑지 못했어요')}</div>`;
+        p.foot.innerHTML = '<button class="ghost" type="button" data-act="back">다시 고르기</button>';
+        return;
+      }
+      lastAnnounce = r.announce || '';
+      if (kind === 'captains') {
+        p.body.innerHTML = `<div class="tp-caps">
+          <div class="tp-cap"><i>팀장 A</i><b>${esc((r.a.name || '').split('#')[0])}</b>
+            <span>${esc(r.a.tier || '')}${r.a.tier ? ' · ' : ''}${esc(r.a.pos || '')} · ⚔${esc(r.a.pw)}</span></div>
+          <div class="tp-vs">VS</div>
+          <div class="tp-cap"><i>팀장 B</i><b>${esc((r.b.name || '').split('#')[0])}</b>
+            <span>${esc(r.b.tier || '')}${r.b.tier ? ' · ' : ''}${esc(r.b.pos || '')} · ⚔${esc(r.b.pw)}</span></div>
+        </div><p class="act-hint">${esc(r.why || '')}</p>`;
+      } else {
+        lastAvoid = r.avoid || '';
+        p.body.innerHTML = `<div class="tp-teams">${teamCol('🟦 A팀', r.a, 'is-a', r.powerA)}${teamCol('🟥 B팀', r.b, 'is-b', r.powerB)}</div>
+          <p class="act-hint">${esc(r.why || '')}</p>`;
+      }
+      p.foot.innerHTML = `<button class="ghost" type="button" data-act="back">다른 뽑기</button>
+        <button class="ghost" type="button" data-act="again">🔁 다시 뽑기</button>
+        <button class="ghost act-right" type="button" data-act="close">닫기</button>
+        <button class="save-btn" type="button" data-act="announce">📢 로비에 알리기</button>`;
+    };
+    p.box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'close') { actClose(); return; }
+      if (act === 'kind') { show(b.dataset.kind); return; }
+      if (act === 'back') { menu(); return; }
+      if (act === 'again') { show(lastKind || 'split'); return; }
+      if (act === 'announce') {
+        if (!lastAnnounce) { toast('알릴 내용이 없어요'); return; }
+        b.disabled = true;
+        const r = await core('teampick', { kind: 'announce', text: lastAnnounce });
+        b.disabled = false;
+        toast(r.message || (r.ok ? '로비에 알렸어요' : '알리지 못했어요'));
+      }
+    });
+    menu();
+  }
+
+  async function slotAction(name, kind, side) {
+    const api = S.bridge;
+    if (!api) return;
+    if (kind === 'copy') {
+      const r = await api.copy_text(name);
+      toast(r && r.ok ? '아이디를 복사했어요' : '복사하지 못했어요');
+      return;
+    }
+    if (kind === 'search') {
+      const clean = name.replace(/^🤖\s*/, '').replace(/\s*봇$/, '');
+      const riot = clean.includes('#') ? clean.split('#')[0].trim() + '-' + clean.split('#')[1].trim() : clean;
+      openExternal('https://www.deeplol.gg/summoner/KR/' + encodeURIComponent(riot));
+      return;
+    }
+    if (kind === 'share') {
+      const team = (S.snap && S.snap.teams && S.snap.teams[side]) || {};
+      const names = (team.slots || []).filter((s) => !s.empty)
+        .map((s) => String(s.name).replace(/^🤖\s*/, '').split('#')[0].trim());
+      if (names.length) openExternal('https://www.op.gg/multisearch/kr?summoners=' + encodeURIComponent(names.join(',')));
+      else toast('정찰된 소환사가 없어요');
+    }
+  }
+
+  // ── 부팅 ───────────────────────────────────────────────────
+  async function boot() {
+    if (S.started) return;
+    S.started = true;
+    const api = (window.pywebview && window.pywebview.api) || null;
+    S.bridge = api;
+    S.demo = !api;
+    buildSwatches();
+    buildAccentChips();
+
+    if (api) {
+      try {
+        const r = await api.bootstrap();
+        if (r && r.state) render(r.state);
+      } catch (e) {
+        console.error('bootstrap', e);
+      }
+      S.timer = setInterval(poll, 1000);
+    } else {
+      try {
+        const q = new URLSearchParams(location.search);
+        const file = q.get('demo') === 'full' ? 'demo_state_full.json' : 'demo_state.json';
+        const res = await fetch(file, { cache: 'no-store' });
+        const snap = await res.json();
+        render(snap);
+      } catch (e) {
+        console.warn('demo 상태를 못 읽었어요', e);
+      }
+    }
+  }
+
+  async function poll() {
+    if (!S.bridge || S.inflight || document.hidden) return;
+    S.inflight = true;
+    try {
+      const st = await S.bridge.get_state();
+      if (st) render(st);
+    } catch (e) {
+      /* 한 번 실패는 조용히 넘어간다 — 다음 초에 다시 */
+    } finally {
+      S.inflight = false;
+    }
+  }
+
+  // ── 이벤트 연결 ─────────────────────────────────────────────
+  function wire() {
+    document.addEventListener('pywebviewready', boot);
+    window.addEventListener('load', () => setTimeout(() => { if (!S.started) boot(); }, 600));
+
+    $('#settingsBtn').addEventListener('click', openDrawer);
+    // 🖥 [아리 요청 3] ×·백드롭·Esc 모두 같은 길로 — 저장 안 한 변경이 있으면 먼저 경고한다
+    // 🎮 [22차 id 276·277] 코어 기능 패널 — ESC 는 다른 창보다 먼저 닫는다
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (ACT.el) { e.stopPropagation(); actClose(); }
+    }, true);
+
+    $('#drawerClose').addEventListener('click', requestClose);
+    $('#drawerScrim').addEventListener('click', requestClose);
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (S.warnOpen) { showWarn(false); return; }        // 경고창만 닫기(계속 편집)
+      if (S.drawerOpen) requestClose();
+    });
+
+    // 설정 저장·경고 버튼
+    $('#saveSettingsBtn').addEventListener('click', () => saveDraft(false));
+    $('#warnCancel').addEventListener('click', () => showWarn(false));
+    $('#warnDiscard').addEventListener('click', discardDraft);
+    $('#warnSave').addEventListener('click', () => saveDraft(true));
+    $('#closeWarn').addEventListener('click', (e) => { if (e.target && e.target.id === 'closeWarn') showWarn(false); });
+
+    // id 179: 시너지 정보 숨기기 기능 제거 — 패널 숨김 버튼·복원 칩 없음
+    // 🖼 [2026-12-17 아리 요청] 밴 추천 초상화 로드 실패(오프라인·신규 챔피언) → 이름 칩으로 폴백(error 는 버블 안 하므로 capture)
+    document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (!img || !img.classList || !img.classList.contains('ban-ico')) return;
+      const span = document.createElement('span');
+      span.className = 'ban-chip';
+      span.textContent = img.dataset.name || img.alt || '';
+      span.title = img.title || '';
+      img.replaceWith(span);
+    }, true);
+
+    $('#animToggle').addEventListener('click', () => setAnim(!S.anim, true));
+    $('#setAnim').addEventListener('change', (e) => {
+      if (S.drawerOpen) { setDraft({ web_animation: e.target.checked }); return; }
+      setAnim(e.target.checked, true);
+    });
+    $('#setSideArt').addEventListener('change', (e) => {
+      if (S.drawerOpen) { setDraft({ web_side_art: e.target.checked }); return; }
+      setSideArt(e.target.checked, true);
+    });
+    bindBgm();                               // 🎵 [18차 id 256] BGM 바 연결
+
+    $('#modeSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]');
+      if (!b) return;
+      mark(b.dataset.mode, '#modeSeg button', 'data-mode');
+      if (S.drawerOpen) { setDraft({ ui_mode: b.dataset.mode }); return; }
+      savePatch({ ui_mode: b.dataset.mode });
+    });
+    $('#restartBtn').addEventListener('click', () => {
+      if (S.bridge) S.bridge.restart_app();
+      toast('분석기를 다시 시작합니다...');
+    });
+
+    // 🖥 [21차 id 274-2] 창 크기 — 누르면 미리보기로 바로 적용(설정 저장에서 config.json 에도 기록)
+    $('#winSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-win]');
+      if (!b) return;
+      const key = b.dataset.win;
+      mark(key, '#winSeg button', 'data-win');
+      if (S.draft) S.draft.winPreset = key;
+      updateDirtyUi();
+      previewWinPreset(key);
+    });
+    // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 서랍 안 값이라 「설정 저장」으로만 확정된다
+    const startSeg = $('#startTabSeg');
+    if (startSeg) startSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-start]');
+      if (!b) return;
+      const v = b.dataset.start;
+      mark(v, '#startTabSeg button', 'data-start');
+      if (S.drawerOpen) { setDraft({ web_start_tab: v }); return; }
+      savePatch({ web_start_tab: v });
+    });
+    // 🔑 [21차 id 274-1] 스해분PRO 토큰 — 저장·지우기는 그 자리에서 바로(config.json)
+    $('#proTokenSave').addEventListener('click', () => saveProToken());
+    $('#proTokenClear').addEventListener('click', () => saveProToken(true));
+    $('#proTokenInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveProToken(); }
+    });
+
+    $('#posSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pos]');
+      if (!b) return;
+      if (S.drawerOpen) { setDraft({ web_pos_view: b.dataset.pos === '1' }); return; }
+      savePatch({ web_pos_view: b.dataset.pos === '1' });
+    });
+    $('#voiceSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-voice]');
+      if (!b) return;
+      mark(b.dataset.voice, '#voiceSeg button', 'data-voice');
+      if (S.drawerOpen) {
+        setDraft({ voice_pack: b.dataset.voice });      // 미리듣기는 그대로 — 초안만 바뀐다
+        playVoicePreview(b.dataset.voice);
+        return;
+      }
+      savePatch({ voice_pack: b.dataset.voice, spell_voice_pack: 'ari' });
+      if (S.settings) S.settings.voicePack = b.dataset.voice;
+      playVoicePreview(b.dataset.voice);
+    });
+    // 🗣 [아리 요청 5] 브리핑 프리셋 — 서랍 안 값이라 저장 버튼으로만 확정된다
+    const briefSeg = $('#briefSeg');
+    if (briefSeg) briefSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-brief]');
+      if (!b) return;
+      mark(b.dataset.brief, '#briefSeg button', 'data-brief');
+      if (S.drawerOpen) { setDraft({ brief_preset: b.dataset.brief }); return; }
+      savePatch({ brief_preset: b.dataset.brief });
+    });
+    // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — 서랍 안 값이라 저장 버튼으로만 확정된다
+    const mmToggle = $('#setMinimap');
+    if (mmToggle) mmToggle.addEventListener('change', (e) => {
+      if (S.drawerOpen) { setDraft({ minimap_brief: e.target.checked }); return; }
+      savePatch({ minimap_brief: e.target.checked });
+    });
+    const mmRange = $('#setMinimapInt');
+    if (mmRange) mmRange.addEventListener('input', () => {
+      const n = Math.max(5, Math.min(60, Math.round(Number(mmRange.value) / 5) * 5));
+      setText($('#minimapIntOut'), n + '초');
+      if (S.drawerOpen) setDraft({ minimap_interval: n }); else savePatch({ minimap_interval: n });
+    });
+    const vpBtn = $('#voicePreviewBtn');
+    if (vpBtn) vpBtn.addEventListener('click', () => {
+      const on = $('#voiceSeg button.on');
+      playVoicePreview((on && on.dataset.voice) || (S.draft && S.draft.voicePack) ||
+                       (S.settings && S.settings.voicePack) || 'default');
+    });
+    const resetBtn = $('#resetSettingsBtn');
+    if (resetBtn) resetBtn.addEventListener('click', resetSettings);
+
+    const bindRange = (id, key, out) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        setText($(out), el.value + '%');
+        const patch = {}; patch[key] = Number(el.value);
+        if (S.drawerOpen) setDraft(patch); else savePatch(patch);
+      });
+    };
+    bindRange('#setOpacity', 'web_opacity', '#opOut');
+    bindRange('#setGlow', 'web_glow', '#glowOut');
+    bindRange('#setFont', 'web_font_scale', '#fsOut');
+    bindRange('#setVoiceVol', 'voice_volume', '#voiceVolOut');
+    // 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 전용 볼륨 — 서랍 안 값이라 「설정 저장」으로만 확정된다
+    bindRange('#setMinimapVol', 'minimap_volume', '#minimapVolOut');
+    bindRange('#setObjVol', 'obj_brief_volume', '#objVolOut');
+    const vvEl = $('#setVoiceVol');
+    if (vvEl) vvEl.addEventListener('input', () => {
+      const n = Math.max(0, Math.min(100, Number(vvEl.value)));
+      if (S.drawerOpen) { if (S.draft) S.draft.voiceVolume = n; }
+      else if (S.settings) S.settings.voiceVolume = n;
+      if (S.voiceAudio) { S.voiceAudio.volume = n / 100; S.voiceAudio.muted = n <= 0; }
+    });
+
+    $('#setAccent').addEventListener('input', (e) => {
+      if (S.drawerOpen) { setDraft({ web_accent: e.target.value }); return; }
+      savePatch({ web_accent: e.target.value });
+    });
+    $('#accentReset').addEventListener('click', () => {
+      if (S.drawerOpen) { setDraft({ web_accent: '' }); return; }
+      savePatch({ web_accent: '' });
+    });
+
+    $('#tabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-nav]');
+      if (!b) return;
+      nav(b.dataset.nav);
+    });
+    $$('[data-multi]').forEach((b) => b.addEventListener('click', () => {
+      const side = b.dataset.multi;
+      const team = (S.snap && S.snap.teams && S.snap.teams[side]) || {};
+      const names = (team.slots || []).filter((s) => !s.empty)
+        .map((s) => String(s.name).replace(/^🤖\s*/, '').split('#')[0].trim());
+      if (names.length) openExternal('https://www.op.gg/multisearch/kr?summoners=' + encodeURIComponent(names.join(',')));
+      else toast('정찰된 소환사가 없어요');
+    }));
+
+    ['blueSlots', 'redSlots'].forEach((id) => {
+      const box = document.getElementById(id);
+      if (!box) return;
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tool]');
+        if (!b || b.disabled) return;
+        slotAction(b.dataset.name || '', b.dataset.tool, id === 'blueSlots' ? 'blue' : 'red');
+      });
+    });
+
+    $('#coupangCard').addEventListener('click', (e) => {
+      e.preventDefault();
+      openExternal('https://link.coupang.com/a/epBR4G2abY');
+    });
+  }
+
+  wire();
+})();

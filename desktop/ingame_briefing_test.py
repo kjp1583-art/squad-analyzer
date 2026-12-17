@@ -82,6 +82,9 @@ BRIEF_FUNCS = (
     "_brief_play_clip_plan",
     "_brief_game_key", "_brief_claim", "_ingame_briefing_tick", "_ingame_briefing_worker",
     "_brief_champ_by_id", "_brief_pseudo_live", "_voice_vol", "_mci_set_volume",
+    # [21차 id 269] 브리핑 프리셋(아리=백지)·비동기 AI 코멘트·재생 계획 분리
+    "_brief_preset", "_brief_preset_off", "_brief_ai_comment_async", "_brief_ai_wait",
+    "_brief_play_plan_split", "_brief_mark_done", "_brief_already_done", "_brief_roster_ids",
 )   # _brief_champ_kor·_speak_neural_tts 는 가짜로 바꿔 끼운다(load_one 으로 따로 뺀다)
 
 
@@ -115,6 +118,24 @@ class FakeThreading:
         return threading.Lock()
 
 
+def _rec(bucket):
+    """_speak_neural_tts 대역 — 말한 문장을 기록하고 True(재생 성공)를 돌려준다(실제 함수와 같은 계약)."""
+    def _f(t):
+        bucket.append(t)
+        return True
+    return _f
+
+
+def _wrap_timeout(fn):
+    """시험용 _brief_live_json 대역 — (path) 만 받는 함수도 (path, timeout) 으로 불리게 맞춰 준다."""
+    def _call(path, timeout=None):
+        try:
+            return fn(path, timeout)
+        except TypeError:
+            return fn(path)
+    return _call
+
+
 def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
             speak_recorder=None, my_side="blue", champ_kor=None, clips_ok=True):
     mci_played = []
@@ -141,7 +162,16 @@ def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
         "_brief_mci_play": lambda p: (mci_played.append(p), clips_ok)[1],
         "_BRIEFED_GAMES": set(),
         "_BRIEF_GUARD": threading.Lock(),
-        "_BRIEF_STATE": {"pending": False, "last_try": 0.0},
+        "_BRIEF_STATE": {"pending": False, "last_try": 0.0, "tries": {}, "last_done": {"ids": [], "ts": 0.0}},
+        "_BRIEF_LIVE_DOWN": [0.0],
+        "BRIEF_PRESETS": ("normal", "ahri"),
+        "INGAME_BRIEF_THROTTLE_SEC": 1.6,
+        "INGAME_BRIEF_MAX_TRIES": 3,
+        "INGAME_BRIEF_LIVE_TIMEOUT": 1.5,
+        "INGAME_BRIEF_LIVE_FAST_SEC": 0.35,
+        "INGAME_BRIEF_LIVE_DOWN_SEC": 2.0,
+        "INGAME_BRIEF_AI_WAIT_SEC": 1.2,
+        "INGAME_BRIEF_DUP_SEC": 150,
         "_BRIEF_TAG": [0],
         "INGAME_BRIEF_MAX_CHARS": 100,
         "INGAME_BRIEF_MAX_GAMETIME": 120,
@@ -153,10 +183,13 @@ def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
         "gui_lock": threading.Lock(),
         "MY_RIOT_NAME": [""],
         "_comp_report": comp_report or (lambda a, e: {}),
-        "_brief_live_json": live_json or (lambda path: None),
-        "_brief_my_side": lambda live: my_side,
+        # [21차 id 269] 라이브 읽기·진영 판정에 timeout 인자가 생겼다 — 시험용 함수는 한 인자짜리도 그대로 받게 감싼다
+        "_brief_live_json": _wrap_timeout(live_json or (lambda path: None)),
+        "_brief_my_side": lambda live, timeout=None: my_side,
         "_brief_ai_comment": lambda ctx: "",
         "_speak_neural_tts": speak_recorder or (lambda txt: True),
+        # [21차] 클립 계획의 마지막 '문장' 줄(AI 코멘트)도 같은 기록기로 — 실제 함수 대신
+        "_speak_brief_line": (lambda t, vol=None: (speak_recorder(t) if speak_recorder else True)),
         "_clan_index": lambda force=False: {},
         "_brief_champ_kor": champ_kor or (lambda eng: str(eng or "")),
         "CHAMP_KOR_TO_ENG": {},
@@ -429,7 +462,7 @@ class BriefingTest(unittest.TestCase):
             if path == "gamestats":
                 return {"gameTime": gametime}
             return None
-        ns = load(make_ns(live_json=_live_json, speak_recorder=lambda t: spoken.append(t),
+        ns = load(make_ns(live_json=_live_json, speak_recorder=_rec(spoken),
                           champ_kor=lambda eng: {"Jinx": "진", "Garen": "가렌"}.get(eng, "")))
         ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
         ns["gui_data"]["red"] = [(P("상대#KR1", "b1"), S(4, 20, 0.6))]
@@ -474,7 +507,7 @@ class BriefingTest(unittest.TestCase):
                 for _ in range(10)]
         # championName 이 비면 _brief_champ_kor 는 '' → 챔프가 덜 찬 상태로 보고 미룬다
         ns = load(make_ns(live_json=lambda p: live if p == "playerlist" else {"gameTime": 1},
-                          speak_recorder=lambda t: spoken.append(t),
+                          speak_recorder=_rec(spoken),
                           champ_kor=lambda eng: ""))
         ns["_ingame_briefing_worker"]("id:11", [], [])
         self.assertEqual(spoken, [])
@@ -647,7 +680,7 @@ class KoreanChampTest(unittest.TestCase):
         spoken = []
         live = self._korean_live()
         ns = real_champ_ns(live_json=lambda p: live if p == "playerlist" else {"gameTime": 5},
-                           speak_recorder=lambda t: spoken.append(t))
+                           speak_recorder=_rec(spoken))
         ns["_comp_report"] = _comp
         load(ns)
         ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
@@ -667,7 +700,7 @@ class KoreanChampTest(unittest.TestCase):
         live = [{"riotIdGameName": f"p{i}", "team": "ORDER" if i < 5 else "CHAOS",
                  "championName": ("아리" if i == 0 else "")} for i in range(10)]
         ns = real_champ_ns(live_json=lambda p: live if p == "playerlist" else {"gameTime": 1},
-                           speak_recorder=lambda t: spoken.append(t))
+                           speak_recorder=_rec(spoken))
         load(ns)
         ns["_ingame_briefing_worker"]("id:82", [], [])
         self.assertEqual(spoken, [])
@@ -714,7 +747,7 @@ class GameStartBriefingTest(unittest.TestCase):
             seen["a"], seen["e"] = list(a), list(e)
             return {"gaps": ["앞라인(탱커) 없음"], "threats": []}
         ns = real_champ_ns(live_json=live_json or (lambda p: None),
-                           speak_recorder=lambda t: spoken.append(t), my_side=my_side)
+                           speak_recorder=_rec(spoken), my_side=my_side)
         ns["_comp_report"] = _comp
         ns["_clan_index"] = lambda force=False: (cidx or {})
         load(ns)
@@ -815,12 +848,13 @@ class GameStartBriefingTest(unittest.TestCase):
         blue, red = self.blue(), self.red()
         st = ns["_ingame_briefing_tick"](0, blue, red, 3, phase="GameStart", my_puuid="a1", lock_champs=dict(self.LOCK))
         self.assertEqual(st, "started")
-        self.assertEqual(len(th.started), 1)
+        briefs = lambda: [t for t in th.started if t.target is ns["_ingame_briefing_worker"]]
+        self.assertEqual(len(briefs()), 1)
         th.started[0].target(*th.started[0].args)          # 스레드는 가짜 — 워커를 직접 돈다
         self.assertEqual(len(spoken), 1)
         st2 = ns["_ingame_briefing_tick"](0, blue, red, 3, phase="InProgress", my_puuid="a1", lock_champs=dict(self.LOCK))
         self.assertEqual(st2, "done")
-        self.assertEqual(len(th.started), 1)
+        self.assertEqual(len(briefs()), 1, "브리핑 작업 스레드는 판당 하나")
         self.assertEqual(len(spoken), 1)
 
     def test_tick_passes_phase_puuid_lock_to_worker(self):
@@ -997,7 +1031,7 @@ class AriClipTest(unittest.TestCase):
         spoken = []
         live = self._live([("a1", "ORDER", "TOP")])
         ns = load(make_ns(live_json=lambda path: live if path == "playerlist" else {"gameTime": 5},
-                          speak_recorder=lambda t: spoken.append(t),
+                          speak_recorder=_rec(spoken),
                           config={"ingame_tts_briefing": True, "ingame_brief_ari": True}))
         ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
         ns["gui_data"]["red"] = [(P("상대#KR1", "b1"), S(4, 20, 0.6))]
@@ -1011,7 +1045,7 @@ class AriClipTest(unittest.TestCase):
         spoken = []
         live = self._live([("a1", "ORDER", "TOP")])
         ns = load(make_ns(live_json=lambda path: live if path == "playerlist" else {"gameTime": 5},
-                          speak_recorder=lambda t: spoken.append(t), clips_ok=False,
+                          speak_recorder=_rec(spoken), clips_ok=False,
                           config={"ingame_tts_briefing": True, "ingame_brief_ari": True}))
         ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
         ns["gui_data"]["blue_win_rate"] = 58
@@ -1023,7 +1057,7 @@ class AriClipTest(unittest.TestCase):
         spoken = []
         live = self._live([("a1", "ORDER", "TOP")])
         ns = load(make_ns(live_json=lambda path: live if path == "playerlist" else {"gameTime": 5},
-                          speak_recorder=lambda t: spoken.append(t),
+                          speak_recorder=_rec(spoken),
                           config={"ingame_tts_briefing": True, "ingame_brief_ari": False}))
         ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
         ns["_ingame_briefing_worker"]("id:ari3", [], [])
@@ -1218,7 +1252,11 @@ class BriefVolumeTest(unittest.TestCase):
         ns = {"ctypes": types.SimpleNamespace(windll=types.SimpleNamespace(winmm=winmm),
                                              c_wchar_p=object, c_uint=int, c_void_p=object),
               "os": os, "_BRIEF_GUARD": _th.RLock(), "_BRIEF_TAG": [0], "APP_CONFIG": cfg,
-              "_voice_play_bump": lambda *a: None, "print": lambda *a, **k: None}
+              "_voice_play_bump": lambda *a: None, "print": lambda *a, **k: None,
+              # [21차 id 269] tick 이 프리셋·재시도 간격을 먼저 본다
+              "BRIEF_PRESETS": ("normal", "ahri"), "APP_CONFIG": dict(cfg, brief_preset="normal"),
+              "INGAME_BRIEF_THROTTLE_SEC": 1.6, "threading": _th, "time": time,
+              "_brief_preset": lambda: "normal", "_brief_preset_off": lambda: False}
         nodes = [_DEFS[n] for n in ("_brief_mci_play", "_voice_vol", "_mci_set_volume", "_ingame_briefing_tick")]
         exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), SRC, "exec"), ns)
         return ns, winmm
@@ -1245,6 +1283,170 @@ class BriefVolumeTest(unittest.TestCase):
         self.assertTrue(ns["_brief_mci_play"]("C:/a.mp3"), "0 = 재생한 셈(TTS 로 넘어가지 않게)")
         self.assertEqual(w.calls, [])
         self.assertEqual(ns["_ingame_briefing_tick"](1, [], [], 1), "off", "0 이면 브리핑 자체를 띄우지 않는다")
+
+
+class BriefRetry21Test(unittest.TestCase):
+    """🎙 [2026-12-17 아리 21차 id 269] "브리핑을 했다가 안했다가 / 2~3초 늦게" 회귀 시험.
+
+    · 예전엔 재생 전에 그 판을 잠가(_brief_claim) 버려서, 한 번 실패하면 그 판은 영영 안 나왔다
+      → 이제는 '실제로 읽었을 때'만 확정하고, 실패는 1.6초 뒤 다시 시도한다(같은 판 최대 3번).
+    · 로딩창(GameStart)에서 2999 라이브 API 를 1.5초씩 두 번 기다리던 것을 짧게만 찌르고 LCU 로스터로 조립한다.
+    · 스해분PRO AI 코멘트(서버 2~3초)를 기다리느라 앞 아리 클립이 늦던 문제 — 앞 클립 먼저, 코멘트는 뒤에.
+    · GameStart(roster 키) ↔ InProgress(id 키) 로 키가 갈려도 같은 로스터면 두 번 읽지 않는다.
+    """
+
+    def _live(self, players=None, gt=5):
+        players = players if players is not None else [
+            {"riotIdGameName": "우리#KR1", "puuid": "a1", "team": "ORDER", "position": "TOP", "championName": "가렌"},
+            {"riotIdGameName": "상대#KR1", "puuid": "b1", "team": "CHAOS", "position": "TOP", "championName": "진"},
+        ]
+        def _j(path, timeout=None):
+            if path == "playerlist": return players
+            if path == "gamestats": return {"gameTime": gt}
+            return None
+        return _j
+
+    def _ns(self, clips_ok=True, speak_ok=True, live_json=None, ari=None):
+        spoken, mci_calls = [], []
+        def _rec(t):
+            if speak_ok: spoken.append(t)      # 실제 함수와 같이 '재생 성공'일 때만 말한 것으로 본다
+            return speak_ok
+        ns = load(make_ns(live_json=live_json or self._live(), speak_recorder=_rec, clips_ok=clips_ok,
+                          config={"ingame_tts_briefing": True, "ingame_brief_ari": bool(ari)}))
+        ns["_BRIEF_MCI"] = mci_calls
+        ns["_brief_mci_play"] = lambda p, vol=None: (mci_calls.append(p), clips_ok)[1]
+        ns["gui_data"]["blue"] = [(P("우리#KR1", "a1"), S(5, 20, 0.6))]
+        ns["gui_data"]["red"] = [(P("상대#KR1", "b1"), S(4, 20, 0.6))]
+        ns["gui_data"]["blue_win_rate"] = 58
+        return ns, spoken, mci_calls
+
+    # ── 재생 실패 → 잠그지 않고 다음 폴링에서 다시 ─────────────────
+    def test_play_failure_does_not_lock_the_game(self):
+        ns, spoken, _mci = self._ns(clips_ok=False, speak_ok=False)
+        ns["_ingame_briefing_worker"]("id:90", [], [])
+        self.assertEqual(spoken, [])
+        self.assertNotIn("id:90", ns["_BRIEFED_GAMES"], "실패한 판을 '했다'로 잠그면 영영 안 나온다")
+        self.assertFalse(ns["_BRIEF_STATE"]["pending"])
+
+    def test_failed_play_is_retried_by_next_tick(self):
+        th = FakeThreading()
+        ns, spoken, _mci = self._ns(clips_ok=False, speak_ok=False)
+        ns["threading"] = th
+        self.assertEqual(ns["_ingame_briefing_tick"](91, [P("a", "p1")], [], 1), "started")
+        th.started[-1].target(*th.started[-1].args)         # 1차 — 재생 실패
+        self.assertNotIn("id:91", ns["_BRIEFED_GAMES"])
+        self.assertEqual(ns["_ingame_briefing_tick"](91, [P("a", "p1")], [], 1), "throttled")
+        ns["_BRIEF_STATE"]["last_try"] = time.time() - 2.0   # 1.6초 지나면 다시 시작
+        self.assertEqual(ns["_ingame_briefing_tick"](91, [P("a", "p1")], [], 1), "started",
+                         "실패한 판은 다음 폴링에서 다시 시도해야 한다")
+        ns["_speak_neural_tts"] = _rec_ok(spoken)
+        th.started[-1].target(*th.started[-1].args)         # 2차 — 성공
+        self.assertIn("id:91", ns["_BRIEFED_GAMES"], "읽었으면 그때 확정")
+        self.assertEqual(len(spoken), 1)
+
+    def test_gives_up_after_three_tries(self):
+        ns, spoken, _mci = self._ns(clips_ok=False, speak_ok=False)
+        for _ in range(3):
+            ns["_ingame_briefing_worker"]("id:92", [], [])
+        self.assertIn("id:92", ns["_BRIEFED_GAMES"], "음성 장치 문제로 게임 내내 반복하지 않는다")
+
+    def test_throttle_is_short_enough(self):
+        ns, _spoken, _mci = self._ns()
+        ns["_BRIEF_STATE"]["last_try"] = time.time() - 2.0
+        self.assertEqual(ns["_ingame_briefing_tick"](93, [P("a", "p1")], [], 1), "started")
+        ns["_BRIEF_STATE"]["pending"] = False
+        ns["_BRIEF_STATE"]["last_try"] = time.time() - 0.5
+        self.assertEqual(ns["_ingame_briefing_tick"](93, [P("a", "p1")], [], 1), "throttled")
+
+    # ── GameStart ↔ InProgress 키가 갈려도 두 번 읽지 않는다 ─────────
+    def test_same_roster_with_new_key_is_not_briefed_twice(self):
+        ns, _spoken, _mci = self._ns()
+        blue, red = [P("우리#KR1", "a1")], [P("상대#KR1", "b1")]
+        ns["_brief_mark_done"]("roster:abc", blue, red)          # 로딩창에서 읽었다
+        self.assertEqual(ns["_ingame_briefing_tick"](555, blue, red, 1), "done",
+                         "gameId 가 채워져 키가 id:555 로 바뀌어도 같은 판")
+
+    def test_different_roster_is_a_new_game(self):
+        ns, _spoken, _mci = self._ns()
+        ns["_brief_mark_done"]("id:1", [P("우리#KR1", "a1")], [P("상대#KR1", "b1")])
+        blue, red = [P("다른#KR1", "x1")], [P("사람#KR1", "x2")]
+        self.assertNotEqual(ns["_ingame_briefing_tick"](777, blue, red, 2), "done")
+
+    # ── 로딩창은 라이브 API 를 짧게만 본다 ──────────────────────────
+    def test_gamestart_probes_live_api_with_short_timeout(self):
+        seen = []
+        calls = []
+        def _j(path, timeout=None):
+            seen.append((path, timeout))
+            calls.append(path)
+            return self._live()(path, timeout) if path == "playerlist" else None
+        ns, spoken, _mci = self._ns(live_json=_j, ari=False)
+        ns["_ingame_briefing_worker"]("roster:z", [P("a", "a1", "TOP")], [P("b", "b1", "TOP")],
+                                      phase="GameStart", my_puuid="a1", lock_champs={"a1": 86, "b1": 222})
+        pl = [c for c in seen if c[0] == "playerlist"]
+        self.assertTrue(pl, "플레이어 목록은 한 번 본다")
+        self.assertEqual(pl[0][1], ns["INGAME_BRIEF_LIVE_FAST_SEC"], "로딩창은 0.35초만 — 1.5초 대기 금지")
+        self.assertNotIn("gamestats", calls, "로딩창엔 게임 시간이 없다 — gamestats 를 기다리지 않는다")
+        self.assertEqual(len(spoken), 1)
+
+    def test_live_json_negative_cache(self):
+        calls = []
+        class _Boom(Exception): pass
+        def _get(*a, **k):
+            calls.append(k.get("timeout"))
+            raise _Boom()
+        ns = load(make_ns())
+        load_one(ns, "_brief_live_json")          # make_ns 의 대역 대신 진짜 함수(타임아웃·음성 캐시 확인)
+        ns["requests"] = types.SimpleNamespace(get=_get)
+        ns["INGAME_BRIEF_LIVE_TIMEOUT"] = 1.5
+        ns["INGAME_BRIEF_LIVE_DOWN_SEC"] = 2.0
+        self.assertIsNone(ns["_brief_live_json"]("playerlist"))
+        self.assertIsNone(ns["_brief_live_json"]("playerlist"))
+        self.assertEqual(len(calls), 1, "한 번 실패하면 2초 동안은 다시 찔러보지 않는다(2~3초 지연 제거)")
+        self.assertEqual(calls[0], 1.5)
+
+    # ── AI 코멘트는 뒤로 — 앞 클립이 먼저 ───────────────────────────
+    def test_front_clips_play_before_ai_comment(self):
+        ns, spoken, mci = self._ns(ari=True)
+        box = {"done": False, "text": ""}
+        def _late():
+            time.sleep(0.12)
+            box["text"] = "초반에 굴리세요."
+            box["done"] = True
+        threading.Thread(target=_late, daemon=True).start()
+        seq = [("clip", 40), ("clip", 26), ("clip", 29)]
+        played = ns["_brief_play_plan_split"](seq, box)
+        self.assertTrue(played)
+        self.assertEqual(len(mci), 2, "방향성 클립(29)은 AI 코멘트 자리라 앞에서 읽지 않는다")
+        self.assertEqual(spoken, ["초반에 굴리세요."], "준비된 AI 코멘트를 방향성 대신 읽는다")
+
+    def test_direction_clip_when_ai_comment_missing(self):
+        ns, spoken, mci = self._ns(ari=True)
+        box = {"done": True, "text": ""}
+        self.assertTrue(ns["_brief_play_plan_split"]([("clip", 40), ("clip", 29)], box))
+        self.assertEqual(mci[-1].endswith(".mp3"), True)
+        self.assertEqual(len(mci), 2, "AI 코멘트가 없으면 규칙 기반 방향 클립")
+        self.assertEqual(spoken, [])
+
+    def test_ai_comment_does_not_block_worker(self):
+        """AI 코멘트가 3초 걸려도 워커는 1.2초(INGAME_BRIEF_AI_WAIT_SEC) 안에 끝난다 — 앞 클립이 먼저 나간다."""
+        ns, spoken, _mci = self._ns(ari=False)
+        def _slow_ai(ctx):
+            time.sleep(3.0)
+            return "느린 코멘트"
+        ns["_brief_ai_comment"] = _slow_ai
+        t0 = time.time()
+        ns["_ingame_briefing_worker"]("id:95", [], [])
+        took = time.time() - t0
+        self.assertEqual(len(spoken), 1)
+        self.assertLess(took, 1.6, f"AI 코멘트를 끝까지 기다렸다: {took:.2f}s")
+
+
+def _rec_ok(bucket):
+    def _f(t):
+        bucket.append(t)
+        return True
+    return _f
 
 
 if __name__ == "__main__":
