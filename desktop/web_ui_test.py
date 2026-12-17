@@ -2227,7 +2227,13 @@ class MemberPopup8Test(unittest.TestCase):
             self.assertEqual(set(d["metrics"]), set(U.MEMBER_METRIC_KEYS))
             self.assertIn(d["mainPos"], ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"), d["mainPos"])
             self.assertIn("internalTier", d)
-            self.assertTrue(d["most"] and d["best"], nm)
+            self.assertTrue(d["most"], nm)
+        # [12차 id 207] 고승률 챔피언은 20판 이상·승률 55% 이상만 — 기준을 못 넘으면 비어 있는 게 맞다
+        for c in d["best"]:
+            self.assertGreaterEqual(c["games"], 20, nm + " 고승률은 20판 이상")
+            self.assertGreaterEqual(c["winRate"], 55.0, nm + " 고승률은 승률 55% 이상")
+        for c in d["most"]:
+            self.assertGreaterEqual(c["games"], 30, nm + " 포인트 픽은 30판 이상")
             for c in d["most"]:
                 self.assertIsNotNone(c.get("wins"))
                 self.assertIsNotNone(c.get("losses"))
@@ -2579,9 +2585,10 @@ class TenthBuild10Test(unittest.TestCase):
     # ── id 188 데이터: 라인별 판수·비중·픽 ──────────────────────────
     def test_id188_lanes_builder(self):
         posx = {
-            "탑": {"n": 10, "w": 6, "tk": 30, "td": 20, "ta": 50, "kda_n": 10,
+            "탑": {"n": 28, "w": 24, "tk": 30, "td": 20, "ta": 50, "kda_n": 10,
                    "dmg_s": 60000.0, "mins_s": 100.0, "dpm_n": 10, "kp_s": 600.0, "kp_n": 10,
-                   "champs": {"Ahri": {"name": "아리", "n": 4, "w": 1}, "Garen": {"name": "가렌", "n": 6, "w": 5}}},
+                   # [12차 id 207] 고승률픽 20판 기준 — 가렌 24판 20승(83.3%)만 걸린다
+                   "champs": {"Ahri": {"name": "아리", "n": 4, "w": 1}, "Garen": {"name": "가렌", "n": 24, "w": 20}}},
             "정글": {"n": 2, "w": 0, "tk": 2, "td": 8, "ta": 6, "kda_n": 2, "dmg_s": 0.0, "mins_s": 0.0,
                      "dpm_n": 0, "kp_s": 0.0, "kp_n": 0, "champs": {}},
         }
@@ -2592,14 +2599,14 @@ class TenthBuild10Test(unittest.TestCase):
         exec(self._fn("_web_pos_champ"), ns)
         exec(self._fn("_web_member_lanes"), ns)
         lanes, total = ns["_web_member_lanes"](posx)
-        self.assertEqual(total, 12)
+        self.assertEqual(total, 30)
         self.assertEqual(list(lanes), ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"])
         top = lanes["TOP"]
-        self.assertEqual((top["games"], top["wins"], top["wr"]), (10, 6, 60.0))
+        self.assertEqual((top["games"], top["wins"], top["wr"]), (28, 24, 85.7))
         self.assertEqual(top["kda"], 4.0)
         self.assertEqual(top["dpm"], 600)
         self.assertEqual(top["kp"], 60.0)
-        self.assertEqual(round(top["pct"], 1), 83.3)
+        self.assertEqual(round(top["pct"], 1), 93.3)
         self.assertEqual(top["most"][0]["name"], "가렌", "모스트 = 많이 한 순")
         self.assertEqual(top["best"][0]["name"], "가렌", "고승률 = 승률 순")
         self.assertAlmostEqual(top["best"][0]["wr"], 83.3, places=1)
@@ -2669,7 +2676,10 @@ class TenthBuild10Test(unittest.TestCase):
         self.assertIn("$('#teamRed')", seg)
         self.assertIn("classList.add('is-board')", seg)
         self.assertIn("modal.style.width = Math.round(c.right - a.left)", seg)
-        self.assertIn(".gmodal-scrim.is-board{background:rgba(3,6,12,.42); backdrop-filter:none", self.popup_css)
+        # [12차 id 206-4-1] 검은 막은 카드 확대와 같은 시간으로 깔리고, 축소가 끝날 때 같이 걷힌다
+        self.assertIn(".gmodal-scrim.is-board{background:rgba(3,6,12,0); backdrop-filter:none", self.popup_css)
+        self.assertIn(".gmodal-scrim.is-board.is-shown{background:rgba(3,6,12,.42)}", self.popup_css)
+        self.assertIn("requestAnimationFrame(", js, "다음 프레임에 깔아 '먼저 깔림'을 없앤다")
         self.assertIn(".gmodal-scrim.is-board .gmodal{width:100%; height:100%", self.popup_css)
         hover = js.split("function setRadarHover", 1)[1].split("function setTab", 1)[0]
         self.assertIn("if (S.modalKind === 'hex') openGraphModal('hex');", hover, "확대 중 hover 실시간 반영")
@@ -2811,25 +2821,37 @@ class EleventhBuild11Test(unittest.TestCase):
 
     # ── 5. id 196: 매치업 3창 등장 애니메이션 ─────────────────────────
     def test_id196_matchup_open_animation(self):
+        # [12차 id 206-3] 3창은 칸(.mpop-cell) 안에서 DOM 을 유지하고, 처음 열 때만 세로선+펼침을 재생한다
         js = self.popup_js
         self.assertIn("function animOn()", js)
-        self.assertIn("const fresh = prevCnt === 0;", js, "처음 열 때만 가운데 연출")
-        self.assertIn("stage.style.setProperty('--mpop-sd', fresh ? '.40s' : '0s');", js,
+        self.assertIn("const fresh = !MP.dom.center;", js, "처음 열 때만 가운데 연출")
+        self.assertIn("el.style.animationDelay = fresh ? '.44s' : '0s';", js,
                       "가운데 창이 펼쳐진 뒤 옆 창이 나온다")
-        self.assertIn("stage.classList.add('is-anim-draw', 'is-anim-center')", js)
         self.assertIn("draw.className = 'mpop-draw';", js)
-        self.assertIn("stage.classList.add('is-anim-side')", js)
+        self.assertIn("stage.classList.add('is-draw');", js)
+        self.assertIn("el.classList.add('is-in-center')", js)
+        self.assertIn("el.classList.add('is-in-side')", js)
+        self.assertIn("mpop-cell", js, "칸 단위 격리")
         css = self.popup_css
-        self.assertIn(".mpop-stage.is-anim-draw .mpop-draw{", css)
-        self.assertIn(".mpop-stage.is-anim-center .mpop-center{", css)
-        self.assertIn(".mpop-stage.is-anim-side .mpop-side{", css)
+        self.assertIn(".mpop-stage.is-draw .mpop-draw{", css)
+        self.assertIn(".mpop-stage .mpop.is-in-center{", css)
+        self.assertIn(".mpop-stage .mpop.is-in-side{", css)
         self.assertIn("--mpop-sd", css, "옆 창 지연/즉시")
         self.assertIn("@keyframes mpopDraw{", css)
-        self.assertIn("0%{transform:scaleY(0); opacity:0}", css, "세로선 위→아래")
-        self.assertIn("45%{transform:scaleY(1); opacity:1}", css)
+        self.assertIn("0%{transform:scaleY(0); opacity:0}", css, "가운데 점에서 위아래로")
+        self.assertIn("70%{transform:scaleY(1); opacity:1}", css)
+        self.assertIn("var(--green)", css, "12차: 초록 세로선")
         self.assertIn("@keyframes mpopCenterIn{from{transform:scaleX(0)", css, "좌우 펼침")
         self.assertIn("@keyframes mpopSideInBlue{from{transform:translateX(70%)", css, "가운데→왼쪽")
         self.assertIn("@keyframes mpopSideInRed{from{transform:translateX(-70%)", css, "가운데→오른쪽")
+        # 3-6: 닫기는 역재생
+        self.assertIn(".mpop.is-out-side{", css)
+        self.assertIn(".mpop.is-out-center{", css)
+        self.assertIn("@keyframes mpopSideOutBlue{from{transform:translateX(0)", css)
+        self.assertIn("@keyframes mpopCenterOut{from{transform:scaleX(1)", css)
+        self.assertIn("function mpStageClose()", js)
+        self.assertIn("cur.el.classList.add('is-out-side');", js)
+        self.assertIn("center.el.classList.add('is-out-center');", js)
 
     # ── 6. id 197: 대기실 상세 팝업 열기/닫기 애니메이션 ───────────────
     def test_id197_detail_open_close_animation(self):
@@ -2855,11 +2877,11 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn("function playModalIn(kind)", js)
         self.assertIn("box.style.transformOrigin = ox.toFixed(1) + '% ' + oy.toFixed(1) + '%';", js,
                       "누른 카드 자리에서 자라난다")
-        self.assertIn("const wasHidden = modal.hidden;", js)
+        self.assertIn("const wasHidden = modal.hidden || wasCollapsing;", js)
         self.assertIn("if (wasHidden) playModalIn(kind);", js, "처음 열 때만")
         self.assertIn("box.classList.add('is-expanding')", js)
         self.assertIn("box.classList.add('is-collapsing')", js)
-        self.assertIn("GM.timer = setTimeout(done, 240);", js)
+        self.assertIn("GM.timer = setTimeout(done, 260);", js)
         css = self.popup_css
         self.assertIn(".gmodal.is-expanding{", css)
         self.assertIn(".gmodal.is-collapsing{", css)
@@ -2919,6 +2941,225 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn("-16px 2px 28px", center, "중앙 창 왼쪽으로 그림자")
         self.assertIn("16px 2px 28px", center, "중앙 창 오른쪽으로 그림자")
         self.assertIn("0 26px 64px", center, "아래로 깊은 그림자")
+
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 id 206·207·208·209] 12차 테스트 빌드
+# ════════════════════════════════════════════════════════════════
+class TwelfthBuild12Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+        cls.demo = json.load(open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8"))
+        cls.demo_small = json.load(open(os.path.join(WEB, "demo_state.json"), encoding="utf-8"))
+
+    # ── 1. id 206-1: 지표 가로 바가 카드 가로 끝까지 ─────────────────
+    def test_id206_1_metric_bar_full_width(self):
+        css = self.popup_css
+        bar = css.split(".mpop-bar{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:100%", bar, "카드 가로 끝까지(고승률 바와 같은 폭)")
+        self.assertNotIn("min(44%", bar, "예전 44% 짧은 컨테이너 제거")
+        self.assertIn("width:var(--w,0%)", css.split(".mpop-bar s{", 1)[1].split("}", 1)[0], "채움 비율은 그대로 --w")
+
+    # ── 2. id 206-2: 가운데 POINT PICKS·고승률 챔피언 라벨 정렬 ────────
+    def test_id206_2_center_labels_aligned(self):
+        css = self.popup_css
+        seg = css.split("/* [12차 id 206-2]", 1)[1].split(".mpop-center .mpop-sec-head h4{", 1)[0]
+        self.assertIn(".mpop-center .mpop-sec.picks,.mpop-center .mpop-sec.best{justify-content:center", seg)
+        self.assertIn("margin-top:26px", seg, "좌우 창의 빈 머리(26px)만큼 내려 같은 높이")
+        self.assertIn("border-bottom:0", seg)
+        self.assertIn(".mpop-center .mpop-sec-head{justify-content:center; padding:0}", css, "x축 가운데 정렬")
+        js = self.popup_js
+        self.assertIn("<h4>POINT PICKS</h4>", js)
+        self.assertIn("<h4>고승률 챔피언</h4>", js)
+
+    # ── 3. id 206-3-1·2: 초록 세로선 + 조금 느린 등장 ─────────────────
+    def test_id206_3_draw_line_and_timing(self):
+        js = self.popup_js
+        self.assertIn("function mpDrawLine(stage)", js)
+        self.assertIn("draw.className = 'mpop-draw';", js)
+        self.assertIn("stage.classList.add('is-draw');", js)
+        css = self.popup_css
+        draw = css.split(".mpop-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("var(--green)", draw, "12차: 빛나는 초록 세로선")
+        self.assertIn("transform-origin:center center", draw, "한가운데 점에서 위아래로")
+        self.assertIn("box-shadow:0 0 14px var(--green)", draw, "glow")
+        self.assertIn(".mpop-draw::before{", css, "가운데 점")
+        kf = css.split("@keyframes mpopDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{transform:scaleY(0)", kf)
+        self.assertIn("70%{transform:scaleY(1)", kf)
+        # 3-2: 세로선 0.34 + 가운데 0.28 지연 + 0.26 = 0.54 / 옆 창 0.44 지연 + 0.30 = 0.74
+        self.assertIn("animation:mpopDraw .34s", css)
+        self.assertIn("animation:mpopCenterIn .26s cubic-bezier(.2,.9,.3,1) .28s both", css)
+        self.assertIn("animation:mpopSideInBlue .30s cubic-bezier(.2,.9,.3,1) var(--mpop-sd,0s) both", css)
+        self.assertIn("el.style.animationDelay = fresh ? '.44s' : '0s';", js)
+
+    # ── 4. id 206-3-3: 옆 진영으로 새지 않는 칸 격리 ──────────────────
+    def test_id206_3_cell_clipping(self):
+        css = self.popup_css
+        cell = css.split(".mpop-cell{", 1)[1].split("}", 1)[0]
+        self.assertIn("overflow:hidden", cell)
+        self.assertIn("clip-path:inset(0)", cell)
+        self.assertIn("z-index:1", cell)
+        cen = css.split(".mpop-cell.is-center{", 1)[1].split("}", 1)[0]
+        self.assertIn("z-index:3", cen, "가운데 창은 위(그림자 유지)")
+        self.assertIn("overflow:visible", cen)
+        js = self.popup_js
+        self.assertIn("function mpShell(stage)", js)
+        self.assertIn("mpop-cell[data-side=", js)
+        self.assertIn("grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr)", css, "3칸 그리드 유지")
+
+    # ── 5. id 206-3-4·5·6: DOM 유지(깜빡임 제거)·속도·역재생 ─────────
+    def test_id206_3_no_flicker_and_reverse_close(self):
+        js = self.popup_js
+        render = js.split("function render()", 1)[1].split("function mpSyncSide", 1)[0]
+        self.assertNotIn("stage.innerHTML = ''", render, "매번 무대를 갈아엎지 않는다")
+        self.assertIn("const fresh = !MP.dom.center;", render, "처음 여는 순간에만 연출")
+        sync = js.split("function mpSyncSide", 1)[1].split("function mpStageClose", 1)[0]
+        self.assertIn("if (cur.idx === want.idx && cur.sig === sig) return;", sync, "같은 창은 그대로 둔다")
+        self.assertIn("buildSide(side, want.idx, cur.el);", sync, "이미 열린 창은 DOM 을 재사용")
+        self.assertIn("cur.el.classList.add('is-out-side');", sync)
+        self.assertIn("cur.el.style.animationDelay = '0s';", sync, "등장 지연이 닫기에 끌려가지 않게")
+        close = js.split("function mpStageClose()", 1)[1].split("function slotEl", 1)[0]
+        self.assertIn("d.el.classList.add('is-out-side');", close)
+        self.assertIn("center.el.classList.add('is-out-center');", close)
+        self.assertIn("stage.remove(); S.stage = null;", close)
+        css = self.popup_css
+        self.assertIn(".mpop.is-out-side{", css)
+        self.assertIn(".mpop.is-out-center{", css)
+        self.assertIn("@keyframes mpopSideOutBlue{from{transform:translateX(0)", css)
+        self.assertIn("@keyframes mpopCenterOut{from{transform:scaleX(1)", css)
+        # 3-5: 옆 창 0.26 → 0.30초
+        self.assertIn("animation:mpopSideOutBlue .30s", css)
+
+    # ── 6. id 206-4-1: 확대 검은 막이 카드와 함께 깔리고 걷힌다 ─────────
+    def test_id206_4_scrim_timing(self):
+        css = self.popup_css
+        self.assertIn(".gmodal-scrim.is-board{background:rgba(3,6,12,0);", css, "처음엔 투명")
+        self.assertIn(".gmodal-scrim.is-board.is-shown{background:rgba(3,6,12,.42)}", css)
+        self.assertIn("transition:background-color .30s cubic-bezier(.2,.85,.25,1)", css, "카드와 같은 곡선")
+        js = self.popup_js
+        self.assertIn("requestAnimationFrame(", js)
+        self.assertIn("modal.classList.remove('is-shown');", js, "닫을 때 같이 걷힌다")
+        self.assertIn("if (wasHidden) modal.classList.remove('is-shown');", js, "열려 있을 때는 먹을 건드리지 않는다")
+
+    # ── 7. id 206-4-2: 더블클릭 연타 가드 ─────────────────────────────
+    def test_id206_4_rapid_click_guard(self):
+        js = self.popup_js
+        self.assertIn("const GM = { timer: 0, closing: false };", js)
+        self.assertIn("const wasCollapsing = !!(box && box.classList.contains('is-collapsing'));", js)
+        self.assertIn("GM.closing = false;", js, "다시 열면 숨김 예약을 취소")
+        self.assertIn("if (GM.closing) return;", js, "이미 접히는 중이면 두 번 접지 않는다")
+        self.assertIn("GM.timer = setTimeout(done, 260);", js)
+        self.assertIn("if (box) box.classList.remove('is-collapsing');", js)
+
+    # ── 8. id 206-4-3: 축소/확대 레이더 100% 일치 ─────────────────────
+    def test_id206_4_radar_parity(self):
+        js = self.popup_js
+        hexseg = js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
+        self.assertIn("return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, axisMin, pending, selName: sel };", hexseg)
+        self.assertIn("svg.dataset.avgpos", hexseg)
+        self.assertIn("svg.dataset.selpos", hexseg)
+        gc = js.split("function graphConfig(kind)", 1)[1].split("function graphSvg", 1)[0]
+        self.assertIn("const smallBlue = Array.isArray(hex.avg) ? hex.avg", gc, "작은 레이더가 계산한 좌표를 그대로")
+        self.assertIn("const smallRed = Array.isArray(hex.sel)", gc)
+        self.assertNotIn("red: RADAR6.map((ax) => (selM && hasNum(selM[ax.k]) ? val(selM[ax.k], ax.k) : 0)),", gc,
+                         "미수집 축을 확대에서만 0(중심)으로 그리던 원인 제거")
+
+    # ── 9. id 206-5: 대기실 상세 가로선이 팀 색 ───────────────────────
+    def test_id206_5_mdp_line_team_color(self):
+        js = self.popup_js
+        self.assertIn("line.className = 'mdp-draw';", js)
+        self.assertIn("st.dataset.side = m.side === 'red' ? 'red' : 'blue';", js)
+        css = self.popup_css
+        draw = css.split(".mdp-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("var(--blue)", draw, "블루팀 = 빛나는 파란 선")
+        self.assertIn("box-shadow:0 0 14px var(--blue)", draw)
+        red = css.split('.mdp-stage[data-side="red"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("var(--red)", red, "레드팀 = 빛나는 빨간 선")
+        self.assertIn("@keyframes mdpDraw{", css)
+
+    # ── 10. id 206-6: 메모 빈 화면 클릭 복귀 + 더 투명 ─────────────────
+    def test_id206_6_memo_restore_and_opacity(self):
+        js = self.popup_js
+        seg = js.split("function bindMemo()", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("sideEl._memoTapBound", seg)
+        self.assertIn("if (memoRead(MEMO_HIDE_KEY) !== '1') return;", seg, "접어 둔 상태에서만")
+        self.assertIn("memoWrite(MEMO_HIDE_KEY, '0');", seg, "빈 화면 클릭 → 메모 복귀")
+        self.assertIn("e.target.closest('button, textarea, #sideTabs, #sideMemo, .memo-open')", seg)
+        css = self.popup_css
+        memo = css.split(".side-memo{", 1)[1].split("}", 1)[0]
+        self.assertIn("58%, transparent", memo, "12차: 더 투명하게(84% → 58%)")
+        text = css.split("#memoText{", 1)[1].split("}", 1)[0]
+        self.assertIn("46%, transparent", text)
+
+    # ── 11. id 207: 고승률 챔피언 = 20판 이상·승률 55%↑ ────────────────
+    def test_id207_best_champ_threshold(self):
+        src = self.src
+        self.assertIn("best_min=20, wr_min=55.0, pick_min=30", src, "백엔드 기본 기준")
+        fn = src.split("def _web_member_details", 1)[1].split("\n\ndef ", 1)[0]
+        self.assertIn('int(c.get("n") or 0) >= best_min', fn)
+        self.assertIn('>= wr_min', fn)
+        self.assertIn("best = best[:3]", src) if "best = best[:3]" in src else None
+        lane = src.split("def _web_member_lanes", 1)[1].split("def _web_member_details", 1)[0]
+        self.assertIn("best_min=20, wr_min=55.0", lane)
+        self.assertIn('int(c.get("n") or 0) >= best_min', lane, "라인별 고승률픽도 같은 기준")
+        # 화면 안내 문구도 같은 값
+        self.assertIn("고승률픽 = 20판 이상·승률 55%↑", self.popup_js)
+        self.assertNotIn("3판 이상·승률 55%", self.popup_js, "옛 3판 문구 제거")
+        self.assertIn("표본 부족 · 20판 이상·승률 55% 기준", self.popup_js)
+        for snap in (self.demo, self.demo_small):
+            for nm, m in snap["members"].items():
+                for c in (m.get("best") or []):
+                    self.assertGreaterEqual(c["games"], 20, nm + " 고승률 = 20판 이상")
+                    self.assertGreaterEqual(c["winRate"], 55.0, nm + " 고승률 = 승률 55% 이상")
+                for L in (m.get("lanes") or {}).values():
+                    for c in (L.get("best") or []):
+                        self.assertGreaterEqual(c["games"], 20, nm + " 라인 고승률 = 20판 이상")
+                        self.assertGreaterEqual(float(c.get("wr") or 0), 55.0, nm + " 라인 고승률 = 승률 55% 이상")
+
+    # ── 12. id 208: 포인트 픽 = 30판 이상 ─────────────────────────────
+    def test_id208_point_picks_threshold(self):
+        src = self.src
+        fn = src.split("const SRC_PATH", 1)[0] if "const SRC_PATH" in src else src
+        seg = src.split("def _web_member_details", 1)[1].split("\n\ndef ", 1)[0]
+        self.assertIn("if int(c.get(\"n\") or 0) >= pick_min][:5]", seg)
+        js = self.popup_js
+        self.assertIn("const PICK_MIN_GAMES = 30;", js)
+        self.assertIn("const BEST_MIN_GAMES = 20;", js)
+        self.assertIn("const BEST_MIN_WR = 55;", js)
+        fb = js.split("function fallbackDetail(slot)", 1)[1].split("function detailOf", 1)[0]
+        self.assertIn("Number(c.count) >= PICK_MIN_GAMES", fb, "폴백 경로도 30판 기준")
+        self.assertIn("Number(c.count) >= BEST_MIN_GAMES", fb)
+        for snap in (self.demo, self.demo_small):
+            for nm, m in snap["members"].items():
+                for c in (m.get("most") or []):
+                    self.assertGreaterEqual(c["games"], 30, nm + " 포인트 픽 = 30판 이상")
+
+    # ── 13. id 209: 카드 포지션 태그 제거 + 승률 % ────────────────────
+    def test_id209_slot_card_tag_and_pct(self):
+        js = self.js
+        slot = js.split("function buildSlot", 1)[1].split("function posLabel", 1)[0]
+        self.assertNotIn("data-tag", slot, "[탑] 태그 제거")
+        self.assertNotIn("data-ping", slot, "연결 점(•) 제거")
+        self.assertIn('data-wrpct', slot, "승률 % 자리")
+        self.assertIn("class=\"wrline\"", slot, "승률 바는 그대로")
+        rs = js.split("function renderSlot", 1)[1].split("function banTip", 1)[0]
+        self.assertIn("wpct.textContent", rs)
+        self.assertIn("w.toFixed(1) + '%'", rs)
+        self.assertIn("'%'", rs)
+        css = self.css
+        pct = css.split(".wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("right:10px", pct, "블루 = 바 오른쪽 끝")
+        self.assertIn("font-variant-numeric:tabular-nums", pct)
+        self.assertIn(".team-red .slot .wrpct{left:10px; right:auto; text-align:left}", css, "레드 = 좌우대칭")
+        self.assertIn(".wrline{position:absolute; left:76px; right:46px;", css)
 
 
 if __name__ == "__main__":

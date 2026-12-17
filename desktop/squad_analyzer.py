@@ -17224,10 +17224,10 @@ def _web_pos_champ(list_of, icon_base):
     return out
 
 
-def _web_member_lanes(posx, icon_base="assets/champs"):
+def _web_member_lanes(posx, icon_base="assets/champs", best_min=20, wr_min=55.0):
     """[10차 id 188] 포지션별 집계(posx) → 팝업 "라인별" 데이터.
        TOP·JUNGLE·MIDDLE·BOTTOM·UTILITY 5칸 — 판수·승률·KDA·DPM·KP·모스트픽(4)·고승률픽(3)·비중(%)
-       기록이 없는 라인은 games 0 으로 비우고, 픽은 3판 이상·승률 높은 순(동률은 판수)으로 고른다."""
+       기록이 없는 라인은 games 0 으로 비우고, 고승률픽은 20판 이상·승률 55%↑(12차 id 207)를 판수 순으로 고른다."""
     posx = posx if isinstance(posx, dict) else {}
     lanes, total = {}, 0
     for key in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
@@ -17241,8 +17241,9 @@ def _web_member_lanes(posx, icon_base="assets/champs"):
         total += n
         champs = list((pe.get("champs") or {}).values())
         most = _web_pos_champ(sorted(champs, key=lambda c: (-c.get("n", 0), c.get("name") or ""))[:4], icon_base)
-        best = _web_pos_champ(sorted([c for c in champs if int(c.get("n") or 0) >= 3
-                                      and (float(c.get("w") or 0) / max(int(c.get("n") or 1), 1)) >= 0.55],
+        best = _web_pos_champ(sorted([c for c in champs
+                                      if int(c.get("n") or 0) >= best_min
+                                      and (float(c.get("w") or 0) / max(int(c.get("n") or 1), 1)) * 100 >= wr_min],
                                      key=lambda c: (-(c.get("w", 0) / max(c.get("n", 1), 1)),
                                                     -c.get("n", 0), c.get("name") or ""))[:3], icon_base)
         kda = dpm = kp = None
@@ -17261,9 +17262,17 @@ def _web_member_lanes(posx, icon_base="assets/champs"):
     return lanes, total
 
 
-def _web_member_details(blue_rows, red_rows, icon_base="assets/champs"):
+# 🏷️ [12차 아리 id 207·208] 웹 멤버 팝업 표기 기준 — 화면·안내 문구와 같은 값이어야 한다.
+#   · 고승률 챔피언: 20판 이상 · 승률 55% 이상(표본이 적은 3~5판짜리 '고승률'을 걷어낸다)
+#   · 포인트 픽(POINT PICKS): 30판 이상 플레이한 챔피언만
+#   · 기준값은 아래 두 함수의 기본 인자로 들어 있다(단위 테스트가 함수만 떼어 실행하기 때문).
+
+
+def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
+                        best_min=20, wr_min=55.0, pick_min=30):
     """대기실 블루·레드 (p, stats) 행 → {닉네임: 멤버 팝업 상세}.
-       내부티어·주/부포지션·6지표(KDA·DPM·KP 실데이터, KP@15·CSD@15·GD@15 None)·모스트 승패·고승률."""
+       내부티어·주/부포지션·6지표(KDA·DPM·KP 실데이터, KP@15·CSD@15·GD@15 None)·모스트 승패·고승률.
+       [12차 아리 id 207·208] 고승률 챔피언 = 20판 이상·승률 55%↑ · 포인트 픽 = 30판 이상만."""
     agg = _web_member_agg()
     out = {}
 
@@ -17302,29 +17311,38 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs"):
             if e.get("kp_n"):
                 metrics["kp"] = round(e["kp_s"] / e["kp_n"], 1)
             champs = list((e.get("champs") or {}).values())
-            for c in sorted(champs, key=lambda c: (-c["n"], c["name"]))[:5]:
+            # [12차 id 208] 포인트 픽(POINT PICKS) = 30판 이상 플레이한 챔피언만
+            for c in [c for c in sorted(champs, key=lambda c: (-c["n"], c["name"]))
+                      if int(c.get("n") or 0) >= pick_min][:5]:
                 ent = _web_champ_brief(c["name"], icon_base)
                 ent.update({"games": int(c["n"]), "wins": int(c["w"]), "losses": int(c["n"] - c["w"])})
                 most.append(ent)
-            cand = [c for c in champs if c["n"] >= 5]
+            # [12차 id 207] 고승률 챔피언 = 20판 이상 · 승률 55% 이상
+            cand = [c for c in champs if int(c.get("n") or 0) >= best_min
+                    and (float(c.get("w") or 0) / max(int(c.get("n") or 1), 1)) * 100 >= wr_min]
             cand.sort(key=lambda c: (-(c["w"] / c["n"]) if c["n"] else 0, -c["n"], c["name"]))
             for c in cand[:3]:
                 ent = _web_champ_brief(c["name"], icon_base)
                 ent.update({"games": int(c["n"]), "winRate": round(100.0 * c["w"] / c["n"], 1)})
                 best.append(ent)
         if not most and isinstance(s, dict):
-            for c in (s.get("most_list") or [])[:5]:
+            for c in (s.get("most_list") or []):
                 nm = c.get("name") if isinstance(c, dict) else str(c)
                 if not nm: continue
+                if isinstance(c, dict) and int(c.get("count") or 0) < pick_min: continue   # [12차 id 208]
                 ent = _web_champ_brief(nm, icon_base)
                 ent.update({"games": int(c.get("count", 0)), "wins": None, "losses": None})
                 most.append(ent)
+                if len(most) >= 5: break
         if not best and isinstance(s, dict):
-            for c in (s.get("op_list") or [])[:3]:
+            for c in (s.get("op_list") or []):
                 if not isinstance(c, dict) or not c.get("name"): continue
+                if int(c.get("count") or 0) < best_min: continue                          # [12차 id 207]
+                if float(c.get("wr", 0.0)) < wr_min: continue
                 ent = _web_champ_brief(c["name"], icon_base)
                 ent.update({"games": int(c.get("count", 0)), "winRate": round(float(c.get("wr", 0.0)), 1)})
                 best.append(ent)
+                if len(best) >= 3: break
         lane_games = None
         if e and main_kor and e.get("pos"):
             lane_games = int(e["pos"].get(main_kor, 0)) or None

@@ -197,8 +197,13 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .tool:hover{color:var(--text); border-color:var(--line-strong); background:color-mix(in srgb, var(--raised) 90%, transparent)}
 .tool:disabled{opacity:.5; cursor:default; border-color:color-mix(in srgb, var(--line-strong) 70%, transparent)}
 
-.wrline{position:absolute; left:76px; right:120px; bottom:6px; height:2px; border-radius:2px; overflow:hidden;
+.wrline{position:absolute; left:76px; right:46px; bottom:6px; height:2px; border-radius:2px; overflow:hidden;
   background:color-mix(in srgb, var(--line) 80%, transparent)}
+/* [12차 id 209-2] 카드 하단 승률 바 끝에 실제 승률 % 숫자(블루=오른쪽 · 레드=왼쪽 대칭) */
+.wrpct{position:absolute; right:10px; bottom:1px; min-width:32px; text-align:right;
+  font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.1px; line-height:1;
+  color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap}
+.wrpct.is-empty{opacity:.45; font-weight:700}
 .wrline i{display:block; height:100%; width:0; background:linear-gradient(90deg, color-mix(in srgb, var(--blue) 40%, transparent), var(--blue));
   box-shadow:0 0 8px var(--blue); transition:width .5s ease}
 .team-red .wrline i{background:linear-gradient(90deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red)); box-shadow:0 0 8px var(--red)}
@@ -225,7 +230,8 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-red .slot .champs .lbl{margin-right:0; margin-left:1px}
 .team-red .slot .tools{direction:rtl}
 .team-red .slot .tools .tool{direction:ltr}
-.team-red .slot .wrline{left:120px; right:76px}
+.team-red .slot .wrline{left:46px; right:76px}
+.team-red .slot .wrpct{left:10px; right:auto; text-align:left}
 .team-red .slot .wrline i{margin-left:auto;
   background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
 

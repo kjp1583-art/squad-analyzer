@@ -139,7 +139,7 @@
   }
 
   const S = { blue: null, red: null, snap: null, stage: null, view: 'synergy', modalKind: null, sig: '',
-              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '', mpopCount: 0,
+              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
               collapsed: false, radarHover: null, radarPick: null };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
@@ -157,13 +157,24 @@
     return $(side === 'blue' ? '#teamBlue' : '#teamRed');
   }
 
+  // ── 12차 id 207·208: 고승률 챔피언 = 20판 이상·승률 55%↑ / 포인트 픽 = 30판 이상 ──
+  //  · 백엔드(_web_member_details)가 이미 걸러서 주지만, 멤버 상세가 없어 슬롯 요약으로
+  //    대신 채우는 폴백 경로도 같은 기준을 지킨다(같은 화면에서 기준이 갈리지 않게).
+  const BEST_MIN_GAMES = 20;
+  const BEST_MIN_WR = 55;
+  const PICK_MIN_GAMES = 30;
+
   function fallbackDetail(slot) {
-    const champs = ((slot && slot.most) || []).map((c) => ({
-      name: c.name, icon: c.icon, games: c.count == null ? null : c.count, wins: null, losses: null,
-    }));
-    const best = ((slot && slot.op) || []).map((c) => ({
-      name: c.name, icon: c.icon, games: c.count == null ? null : c.count, winRate: c.wr == null ? null : c.wr,
-    }));
+    const champs = ((slot && slot.most) || [])
+      .filter((c) => c.count == null || Number(c.count) >= PICK_MIN_GAMES)
+      .map((c) => ({
+        name: c.name, icon: c.icon, games: c.count == null ? null : c.count, wins: null, losses: null,
+      }));
+    const best = ((slot && slot.op) || [])
+      .filter((c) => c.count == null || Number(c.count) >= BEST_MIN_GAMES)
+      .map((c) => ({
+        name: c.name, icon: c.icon, games: c.count == null ? null : c.count, winRate: c.wr == null ? null : c.wr,
+      }));
     return {
       tier: (slot && slot.tier) || 'UNRANKED', tierLabel: (slot && slot.tierLabel) || '', lp: (slot && slot.lp) || 0,
       internalTier: '', mainPos: (slot && slot.pos) || 'NONE', mainPosLabel: (slot && slot.posLabel) || '',
@@ -197,14 +208,68 @@
     return S.stage;
   }
 
+  // ── 12차 id 206-3: 3창 DOM 유지 ────────────────────────────
+  //  · 무대는 [블루 칸][가운데 칸][레드 칸] 3칸을 한 번만 만들고, 칸 안의 창만 갈아 끼운다.
+  //  · 이미 열려 있는 창은 DOM 을 그대로 두어 등장 애니메이션을 다시 붙이지 않는다(깜빡임 제거).
+  //  · 칸(.mpop-cell)마다 overflow/clip-path 를 걸어 레드 창이 가운데 오른쪽 경계 밖(블루 진영)으로 새지 않게 한다.
+  const MP = { dom: { blue: null, red: null, center: null }, timers: [], closing: null };
+
+  function mpClearTimers() {
+    MP.timers.forEach((t) => clearTimeout(t));
+    MP.timers = [];
+  }
+
+  function mpShell(stage) {
+    let shell = stage.querySelector('.mpop-slots');
+    if (!shell) {
+      shell = document.createElement('div');
+      shell.className = 'mpop-slots';
+      ['blue', 'center', 'red'].forEach((side) => {
+        const cell = document.createElement('div');
+        cell.className = 'mpop-cell mpop-ghost' + (side === 'center' ? ' is-center' : '');
+        cell.dataset.side = side;
+        cell.setAttribute('aria-hidden', 'true');
+        shell.appendChild(cell);
+      });
+      stage.appendChild(shell);
+    }
+    return shell;
+  }
+
+  function mpCell(stage, side) {
+    return stage ? stage.querySelector('.mpop-cell[data-side="' + side + '"]') : null;
+  }
+
+  // 3-1: 가운데 점에서 위아래로 뻗는 빛나는 초록 세로선
+  function mpDrawLine(stage) {
+    const old = stage.querySelector('.mpop-draw');
+    if (old) old.remove();
+    const draw = document.createElement('i');
+    draw.className = 'mpop-draw';
+    draw.setAttribute('aria-hidden', 'true');
+    stage.appendChild(draw);
+    stage.classList.add('is-draw');
+    MP.timers.push(setTimeout(() => { draw.remove(); stage.classList.remove('is-draw'); }, 520));
+  }
+
+  function mpCenterFlags(el) {
+    if (!el) return;
+    const b = el.querySelector('[data-crest="blue"]');
+    const r = el.querySelector('[data-crest="red"]');
+    if (b) b.classList.toggle('is-off', !S.blue);
+    if (r) r.classList.toggle('is-off', !S.red);
+  }
+
   // ── 좌/우 창 본문 ──────────────────────────────────────────
-  function buildSide(side, idx) {
+  //  art 를 넘기면 그 DOM 을 그대로 채운다(이미 열린 창을 다시 그릴 때 애니메이션이 처음부터
+  //  재생되지 않도록 요소를 새로 만들지 않는다 — 12차 id 206-3-4).
+  function buildSide(side, idx, art) {
     const slot = slotOf(side, idx);
     if (!slot || slot.empty) return null;
     const name = slot.name || '';
     const d = detailOf(slot);
     const [nick, tag] = name.split('#');
-    const art = document.createElement('section');
+    art = art || document.createElement('section');
     art.className = 'mpop mpop-side';
     art.dataset.side = side;
     art.dataset.name = name;
@@ -337,9 +402,9 @@
       <div class="mpop-top"><span class="mc-kick">MATCH UP</span></div>
       <div class="mpop-body">
         <section class="mpop-hero mpop-vs">
-          <img class="mp-vs-crest${open.blue ? '' : ' is-off'}" src="assets/team_blue.png" alt="블루팀">
+          <img class="mp-vs-crest${open.blue ? '' : ' is-off'}" data-crest="blue" src="assets/team_blue.png" alt="블루팀">
           <span class="vs-badge">VS</span>
-          <img class="mp-vs-crest${open.red ? '' : ' is-off'}" src="assets/team_red.png" alt="레드팀">
+          <img class="mp-vs-crest${open.red ? '' : ' is-off'}" data-crest="red" src="assets/team_red.png" alt="레드팀">
         </section>
 
         <section class="mpop-sec metrics">
@@ -377,50 +442,37 @@
     stage.dataset.mode = both ? 'both' : (S.blue ? 'blue' : 'red');
   }
 
-  // ── 11차 id 196: 매치업 3창 등장 애니메이션 ──────────────────
-  //  · 가운데 세로선이 위→아래로 그어지고 → 가운데 MATCH UP 창이 좌우로 펼쳐지고
-  //    → 그 뒤 옆 창(블루/레드)이 가운데에서 바깥으로 스윽- 밀려 나온다.
-  //  · [✨ 애니메이션] 토글이 꺼져 있으면(html[data-anim="off"]) 즉시 열린다.
+  // ── 11차 id 196 → 12차 id 206-3: 매치업 3창 등장/닫기 애니메이션 ──
+  //  · 처음 열 때: 가운데 점에서 위아래로 빛나는 초록 세로선 → 가운데 MATCH UP 이 좌우로 펼쳐지고
+  //    → 그 뒤 옆 창(블루/레드)이 가운데 경계에서 바깥으로 스윽- 밀려 나온다(총 ~0.74초).
+  //  · 닫을 때는 역순: 옆 창이 MATCH UP 뒤로 들어가고, 모두 닫히면 MATCH UP 이 접히며 사라진다.
+  //  · [✨ 애니메이션] 토글이 꺼져 있으면(html[data-anim="off"]) 즉시 열리고 즉시 닫힌다.
   function animOn() {
     try { return document.documentElement.getAttribute('data-anim') !== 'off'; } catch (e) { return true; }
   }
 
   function render() {
-    if (!(S.blue || S.red)) {
-      if (S.stage) { S.stage.remove(); S.stage = null; }
-      S.mpopCount = 0;
-      return;
-    }
+    if (!(S.blue || S.red)) { mpStageClose(); return; }
     const stage = ensureStage();
     if (!stage) return;
-    const open = { blue: !!S.blue, red: !!S.red };
-    stage.innerHTML = '';
-    // 3칸 그리드: [블루 칸] [가운데 라벨] [레드 칸] — 한쪽만 열면 반대쪽은 빈 자리
-    { const w = S.blue ? buildSide('blue', S.blue.idx) : null;
-      if (w) stage.appendChild(w);
-      else { const g = document.createElement('div'); g.className = 'mpop-ghost'; g.setAttribute('aria-hidden', 'true'); stage.appendChild(g); } }
-    stage.appendChild(buildCenter(open));
-    { const w = S.red ? buildSide('red', S.red.idx) : null;
-      if (w) stage.appendChild(w);
-      else { const g = document.createElement('div'); g.className = 'mpop-ghost'; g.setAttribute('aria-hidden', 'true'); stage.appendChild(g); } }
-    // [11차 id 196] 등장 애니메이션 — 처음 열면 세로선→가운데 펼침→옆 창 슬라이드,
-    //  이미 열린 상태에서 옆 창이 추가되면 그 창만 슬라이드, 같은 창의 멤버만 바뀌면 애니메이션 없음.
-    const cnt = (S.blue ? 1 : 0) + (S.red ? 1 : 0);
-    const prevCnt = S.mpopCount || 0;
-    const fresh = prevCnt === 0;
-    const grew = cnt > prevCnt;
-    S.mpopCount = cnt;
-    stage.classList.remove('is-anim-draw', 'is-anim-center', 'is-anim-side');
-    stage.style.removeProperty('--mpop-sd');
-    if (animOn() && (fresh || grew)) {
-      const draw = document.createElement('i');
-      draw.className = 'mpop-draw';
-      draw.setAttribute('aria-hidden', 'true');
-      stage.appendChild(draw);
-      stage.classList.add('is-anim-side');
-      stage.style.setProperty('--mpop-sd', fresh ? '.40s' : '0s');
-      if (fresh) stage.classList.add('is-anim-draw', 'is-anim-center');
+    mpClearTimers();
+    MP.closing = null;
+    mpShell(stage);
+    // 가운데 라벨창 — 처음 여는 순간에만 세로선 + 좌우 펼침을 재생한다.
+    const fresh = !MP.dom.center;
+    if (fresh) {
+      const cell = mpCell(stage, 'center');
+      $$('.mpop', cell).forEach((e) => e.remove());
+      const el = buildCenter({ blue: !!S.blue, red: !!S.red });
+      if (animOn()) el.classList.add('is-in-center');
+      cell.appendChild(el);
+      MP.dom.center = { el };
+      if (animOn()) mpDrawLine(stage);
+    } else {
+      mpCenterFlags(MP.dom.center.el);
     }
+    mpSyncSide('blue', stage, fresh);
+    mpSyncSide('red', stage, fresh);
     // id 178: 팝업 창 자체를 클릭해도 닫힌다(✕·바깥 클릭·ESC 와 동일). 가운데 창 클릭 → 전체 닫기
     stage.onclick = (e) => {
       const w = e.target.closest('.mpop');
@@ -430,6 +482,73 @@
       else close(w.dataset.side, true);
     };
     layout();
+  }
+
+  // 한쪽 창만 상태에 맞춘다 — 없으면 만들고(새로 열린 창만 등장 애니메이션), 닫히면 역재생 후 제거.
+  function mpSyncSide(side, stage, fresh) {
+    const cell = mpCell(stage, side);
+    if (!cell) return;
+    const want = S[side];
+    const cur = MP.dom[side];
+    if (!want) {
+      cell.classList.add('mpop-ghost');
+      if (!cur) { $$('.mpop', cell).forEach((e) => e.remove()); return; }
+      MP.dom[side] = null;
+      if (!animOn()) { cur.el.remove(); return; }
+      cur.el.classList.remove('is-in-side');
+      cur.el.style.animationDelay = '0s';        // 등장 지연(.44s)이 닫기까지 끌려가지 않게
+      cur.el.classList.add('is-out-side');
+      MP.timers.push(setTimeout(() => { cur.el.remove(); layout(); }, 300));
+      return;
+    }
+    cell.classList.remove('mpop-ghost');
+    const sig = JSON.stringify(slotOf(side, want.idx) || null);
+    if (cur) {
+      // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.
+      if (cur.idx === want.idx && cur.sig === sig) return;
+      cur.el.classList.remove('is-out-side');
+      buildSide(side, want.idx, cur.el);
+      cur.idx = want.idx; cur.sig = sig;
+      return;
+    }
+    $$('.mpop', cell).forEach((e) => e.remove());       // 닫히던 창이 남아 있으면 정리
+    const el = buildSide(side, want.idx);
+    if (!el) { cell.classList.add('mpop-ghost'); return; }
+    if (animOn()) {
+      el.classList.add('is-in-side');
+      el.style.animationDelay = fresh ? '.44s' : '0s';
+    }
+    cell.appendChild(el);
+    MP.dom[side] = { el, idx: want.idx, sig };
+  }
+
+  // 모두 닫힘 — 옆 창 → MATCH UP 순서로 역재생하고 무대를 걷는다(12차 id 206-3-6).
+  function mpStageClose() {
+    const stage = S.stage;
+    if (!stage || MP.closing === stage) return;
+    const center = MP.dom.center;
+    const sides = ['blue', 'red'].map((s) => MP.dom[s]).filter(Boolean);
+    MP.dom = { blue: null, red: null, center: null };
+    mpClearTimers();
+    if ((!center && !sides.length) || !animOn()) {
+      MP.closing = null;
+      stage.remove(); S.stage = null;
+      return;
+    }
+    MP.closing = stage;
+    const wait = sides.length ? 220 : 0;
+    sides.forEach((d) => {
+      d.el.classList.remove('is-in-side');
+      d.el.style.animationDelay = '0s';           // 등장 지연(.44s)이 닫기까지 끌려가지 않게
+      d.el.classList.add('is-out-side');
+    });
+    MP.timers.push(setTimeout(() => {
+      if (center) { center.el.classList.remove('is-in-center'); center.el.classList.add('is-out-center'); }
+    }, wait));
+    MP.timers.push(setTimeout(() => {
+      MP.closing = null;
+      if (S.stage === stage) { stage.remove(); S.stage = null; }
+    }, wait + 300));
   }
 
   function slotEl(side, idx) {
@@ -473,7 +592,7 @@
   //    · 왼쪽 라인별 플레이 비중 · 오른쪽 라인별 모스트픽/고승률픽 · 하단 6지표 카드
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const MDP = { name: null, row: null, stage: null, timer: 0 };
+  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0 };
 
   function mdpMember(name) {
     return name && S.snap && S.snap.members ? (S.snap.members[name] || null) : null;
@@ -562,7 +681,7 @@
     const most = (L.most || []).slice(0, 4).map((c) => mdpChip(c, 'most')).join('')
       || '<span class="bk-empty">기록 없음</span>';
     const best = (L.best || []).slice(0, 3).map((c) => mdpChip(c, 'best')).join('')
-      || '<span class="bk-empty">표본 부족 · 3판 이상·승률 55% 기준</span>';
+      || '<span class="bk-empty">표본 부족 · 20판 이상·승률 55% 기준</span>';
     return `<div class="mdp-block${cls}${off}" data-pos="${pos}">
       <div class="bk-head">
         <span class="bk-ico">${POS_SVG[pos] || ''}</span>
@@ -658,7 +777,7 @@
           <div class="mdp-rows">${POS_ORDER.map((p) => mdpLaneRow(m, p)).join('')}</div>
         </div>
         <div class="mdp-col">
-          <div class="mdp-sh"><h4>라인별 모스트픽 · 고승률픽</h4><span>고승률픽 = 3판 이상·승률 55%↑</span></div>
+          <div class="mdp-sh"><h4>라인별 모스트픽 · 고승률픽</h4><span>모스트픽 = 라인별 최다 · 고승률픽 = 20판 이상·승률 55%↑</span></div>
           <div class="mdp-blocks">${POS_ORDER.map((p) => mdpLaneBlock(m, p)).join('')}</div>
         </div>
       </div>
@@ -678,10 +797,20 @@
     const st = mdpEnsure();
     if (!st) return;
     st.hidden = false;
+    st.dataset.side = m.side === 'red' ? 'red' : 'blue';
     st.innerHTML = mdpHtml(m);
     // [11차 id 197] 열기 — 가운데 가로줄이 좌우로 생기고 → 위아래로 펼쳐지며 지표가 보인다
+    // [12차 id 206-5] 그 가로줄은 팀 색(블루=빛나는 파란 선 / 레드=빛나는 빨간 선)으로 그린다.
     const mEl = st.querySelector('.mdp');
-    if (mEl && animOn()) mEl.classList.add('is-opening');
+    if (mEl && animOn()) {
+      mEl.classList.add('is-opening');
+      const line = document.createElement('i');
+      line.className = 'mdp-draw';
+      line.setAttribute('aria-hidden', 'true');
+      st.appendChild(line);
+      clearTimeout(MDP.lineTimer);
+      MDP.lineTimer = setTimeout(() => line.remove(), 820);
+    }
     st.onclick = (e) => {
       if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }   // 팝업 몸통 클릭 → 닫힘
     };
@@ -863,6 +992,9 @@
     svg.dataset.avg = RADAR6.map((ax) => (hasNum(avg[ax.k]) ? Number(avg[ax.k]).toFixed(2) : '')).join(',');
     svg.dataset.max = RADAR6.map((ax) => (axisMax[ax.k] ? Number(axisMax[ax.k]).toFixed(2) : '')).join(',');
     svg.dataset.min = RADAR6.map((ax) => (metricRange(ax.k).has ? Number(axisMin[ax.k]).toFixed(2) : '')).join(',');
+    // [12차 id 206-4-3] 확대 레이더가 '같은 계산'을 쓰도록 정규화된 6축 좌표를 그대로 넘긴다
+    svg.dataset.avgpos = navg.map((v) => Number(v).toFixed(4)).join(',');
+    svg.dataset.selpos = (nsel || []).map((v) => Number(v).toFixed(4)).join(',');
     const hint = $('#radar6Hint');
     if (hint) {
       const txt = sel
@@ -870,7 +1002,7 @@
         : '멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균(50%) · 바깥 테두리 10명 중 1위(100%) · 중심 10등(0%)';
       if (hint.textContent !== txt) hint.textContent = txt;
     }
-    return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, axisMin, selName: sel };
+    return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, axisMin, pending, selName: sel };
   }
 
   function setRadarHover(name) {
@@ -955,6 +1087,19 @@
     if (showBtn && !showBtn._bound) {
       showBtn._bound = true;
       showBtn.addEventListener('click', () => { memoWrite(MEMO_HIDE_KEY, '0'); applyMemo(); });
+    }
+    // [12차 id 206-6-1] 탭이 모두 풀린 뒷배경 모드에서 메모를 접어 둔 채 오른쪽 빈 화면을 누르면
+    //  메모가 다시 띄워진다(버튼을 찾지 않아도 되는 빠른 복귀).
+    const sideEl = $('#side');
+    if (sideEl && !sideEl._memoTapBound) {
+      sideEl._memoTapBound = true;
+      sideEl.addEventListener('click', (e) => {
+        if (!sideEl.classList.contains('is-collapsed')) return;
+        if (memoRead(MEMO_HIDE_KEY) !== '1') return;
+        if (e.target.closest('button, textarea, #sideTabs, #sideMemo, .memo-open')) return;
+        memoWrite(MEMO_HIDE_KEY, '0');
+        applyMemo();
+      });
     }
   }
 
@@ -1084,17 +1229,24 @@
     if (kind === 'hex') {
       // id 177: 10인 평균(노랑) + 선택 멤버(보라) — 선택 없으면 평균만
       // id 193 1-1·1-2: 확대 레이더도 같은 기준 — 평균 50%, 10명 중 1위 100%
+      // [12차 id 206-4-3] 작은 레이더와 '100% 같은 좌표' — 작은 레이더가 계산한 정규화 좌표(avg/sel)를
+      //  그대로 받아 쓴다(미수집 축 50% 처리까지 동일). 여기서 다시 계산하지 않는다.
       const hex = drawHex() || {};
       const avg = hex.rawAvg || {};
       const selM = hex.rawSel || null;
       const scale = hex.axisMax || {};
       const floor = hex.axisMin || {};
-      const val = (v, k) => (scale[k] > 0 ? axisPos(v, floor[k], avg[k], scale[k]) : 0.5);   // 미수집 축은 50% 기준선 위에
+      const n = RADAR6.length;
+      const fallback = (v, k) => (scale[k] > 0 ? axisPos(v, floor[k], avg[k], scale[k]) : 0.5);
+      const smallBlue = Array.isArray(hex.avg) ? hex.avg : RADAR6.map((ax) => fallback(avg[ax.k], ax.k));
+      const smallRed = Array.isArray(hex.sel)
+        ? hex.sel
+        : (selM ? RADAR6.map((ax) => (hasNum(selM[ax.k]) ? fallback(selM[ax.k], ax.k) : 0)) : null);
       return {
         title: '6지표 레이더 · 확대' + (hex.selName ? ' — ' + hex.selName : ''),
         axes: RADAR6.map((ax) => ({ label: ax.label, sub: ax.sub })),
-        blue: RADAR6.map((ax) => val(avg[ax.k], ax.k)),
-        red: RADAR6.map((ax) => (selM && hasNum(selM[ax.k]) ? val(selM[ax.k], ax.k) : 0)),
+        blue: RADAR6.map((ax, i) => smallBlue[i]),
+        red: smallRed ? RADAR6.map((ax, i) => smallRed[i]) : RADAR6.map(() => 0),
         blueText: RADAR6.map((ax) => fmtMetric(ax.k, avg[ax.k])),
         redText: RADAR6.map((ax) => (selM ? fmtMetric(ax.k, selM[ax.k]) : null)),
         hasRed: !!selM,
@@ -1185,7 +1337,8 @@
   // [11차 id 198] 작은 카드에서 확대창으로 커지며 열리고, 닫을 때는 작아지며 사라진다.
   //  · 확대 기준점은 누른 카드(6지표 레이더·라인 전투력)의 중심 — 그 자리에서 자라난다.
   //  · [✨ 애니메이션] 토글 OFF 면 즉시(animOn() false).
-  const GM = { timer: 0 };
+  //  · [12차 id 206-4-1] 뒤 검은 먹은 카드와 '같은 곡선·같은 시간'으로 서서히 깔리고 걷힌다.
+  const GM = { timer: 0, closing: false };
   function playModalIn(kind) {
     const modal = $('#graphModal');
     const box = modal ? $('.gmodal', modal) : null;
@@ -1206,8 +1359,12 @@
   function openGraphModal(kind) {
     const modal = $('#graphModal');
     if (!modal) return false;
-    const wasHidden = modal.hidden;
+    const box = $('.gmodal', modal);
+    // [12차 id 206-4-2] 닫히는 중에 다시 열어도 멈추지 않게 — 예약된 숨김을 취소하고 이어서 연다.
+    const wasCollapsing = !!(box && box.classList.contains('is-collapsing'));
     clearTimeout(GM.timer);
+    GM.closing = false;
+    const wasHidden = modal.hidden || wasCollapsing;
     const cfg = graphConfig(kind === 'hex' ? 'hex' : 'pent');
     $('#graphModalTitle').textContent = cfg.title;
     const la = $('#gmLegA'); const lb = $('#gmLegB');
@@ -1215,9 +1372,19 @@
     if (lb) lb.textContent = kind === 'hex' ? '선택 멤버' : '레드';
     const body = $('.gmodal-body', modal);
     body.innerHTML = graphSvg(cfg) + graphTable(cfg);
-    modal.hidden = false;
+    if (box) box.classList.remove('is-collapsing');
+    // [12차 id 206-4-1] 검은 먹은 '보이기 전에' 자리를 잡고(투명) → 다음 프레임에 옅게 켜서
+    //  카드가 커지는 것과 같은 곡선으로 깔린다(먼저 새까매지거나 늦게 걷히지 않게).
+    //  이미 열려 있는 창(대기실 hover 로 내용만 갱신)은 먹을 건드리지 않는다 — 깜빡임 방지.
+    if (wasHidden) modal.classList.remove('is-shown');
     if (kind === 'hex') placeHexModal(); else resetModalPlace();
+    modal.hidden = false;
     S.modalKind = kind;
+    if (kind === 'hex') {
+      if (!wasHidden) modal.classList.add('is-shown');
+      else if (animOn()) requestAnimationFrame(() => { if (S.modalKind === 'hex') modal.classList.add('is-shown'); });
+      else modal.classList.add('is-shown');
+    }
     if (wasHidden) playModalIn(kind);            // [11차 id 198] 카드 자리에서 커지며 열림
     window.dispatchEvent(new CustomEvent('mpop:graph', { detail: { kind } }));
     return true;
@@ -1225,14 +1392,23 @@
   function closeGraphModal() {
     const modal = $('#graphModal');
     const box = modal ? $('.gmodal', modal) : null;
-    const done = () => { if (modal) { modal.hidden = true; resetModalPlace(); } };
+    if (!modal || modal.hidden) { S.modalKind = null; GM.closing = false; return; }
+    if (GM.closing) return;                      // 이미 접히는 중 — 두 번 접지 않는다
     clearTimeout(GM.timer);
     S.modalKind = null;
+    const done = () => {
+      GM.closing = false;
+      if (modal) { modal.hidden = true; modal.classList.remove('is-shown'); resetModalPlace(); }
+      if (box) box.classList.remove('is-collapsing');
+    };
     // [11차 id 198] 닫기는 역재생 — 작아지며 사라진 뒤 숨긴다
-    if (modal && box && !modal.hidden && animOn()) {
+    // [12차 id 206-4-1] 검은 먹도 같이 걷힌다(카드 축소가 끝나는 순간 같이 사라짐)
+    if (box && animOn()) {
+      GM.closing = true;
+      modal.classList.remove('is-shown');
       box.classList.remove('is-expanding');
       box.classList.add('is-collapsing');
-      GM.timer = setTimeout(done, 240);
+      GM.timer = setTimeout(done, 260);
       return;
     }
     done();

@@ -24,9 +24,13 @@
 .board{position:relative}
 
 /* ── 3창 무대 (id 174: 가운데 라벨창 경계 정중앙 고정 — 3칸 그리드) ── */
-.mpop-stage{position:absolute; z-index:45; display:grid; grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr); gap:2px; pointer-events:none}
-.mpop-stage>*{pointer-events:auto; min-width:0}
-.mpop-stage>.mpop-ghost{pointer-events:none}
+.mpop-stage{position:absolute; z-index:45; pointer-events:none}
+/* 12차 id 206-3: 3칸 셸 — 칸마다 overflow/clip-path 로 격리해 레드 창이 가운데 오른쪽 경계 밖(블루 진영)으로 새지 않는다 */
+.mpop-slots{display:grid; grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr); gap:2px; width:100%; height:100%}
+.mpop-cell{position:relative; min-width:0; overflow:hidden; -webkit-clip-path:inset(0); clip-path:inset(0); z-index:1; pointer-events:auto}
+.mpop-cell.is-center{z-index:3; overflow:visible; clip-path:none}
+.mpop-stage>.mpop-ghost,.mpop-cell.mpop-ghost{pointer-events:none}
+.mpop-cell > .mpop{width:100%; height:100%}
 
 .mpop{
   position:relative; display:flex; flex-direction:column; min-width:0; height:100%;
@@ -169,8 +173,8 @@
 .mpop-rank.is-nodata{color:var(--mut); border-color:var(--line); background:transparent;
   font-family:"Squad Kr",var(--ff); font-size:calc(9.5px * var(--fs)); font-weight:600; padding:2px 6px}
 
-.mpop-bar{position:relative; width:min(44%, 250px); height:3px; border-radius:2px;
-  background:color-mix(in srgb, var(--text) 9%, transparent)}   /* [11차 id 195-2] 0% 도 '빈 트랙'으로 읽히게 */
+.mpop-bar{position:relative; width:100%; height:3px; border-radius:2px;
+  background:color-mix(in srgb, var(--text) 9%, transparent)}   /* [11차 id 195-2] 0% 도 '빈 트랙'으로 읽히게 · [12차 id 206-1] 카드 가로 끝까지 */
 .mpop-bar.is-nodata{background:transparent}
 .mpop-bar s{position:absolute; right:0; top:0; height:100%; width:var(--w,0%); min-width:0; text-decoration:none; border-radius:2px;
   background:linear-gradient(90deg, color-mix(in srgb, var(--mp) 30%, transparent), var(--mp) 70%, color-mix(in srgb, var(--mp) 26%, var(--text)));
@@ -252,6 +256,11 @@
   box-shadow:0 0 18px color-mix(in srgb, var(--cyan) 45%, transparent), inset 0 0 12px color-mix(in srgb, var(--cyan) 18%, transparent)}
 
 .mpop-center .mpop-sec-head{justify-content:center; padding:0}
+/* [12차 id 206-2] POINT PICKS · 고승률 챔피언 라벨을 x축 가운데로, 좌우 패널의 같은 섹션 내용 높이에 맞춰 내린다
+   · 칸 안에서 세로 가운데 + 좌우 창의 빈 머리(26px)만큼 내림 → 좌우 픽 타일/고승률 행의 중심과 같은 높이 */
+.mpop-center .mpop-sec.picks,.mpop-center .mpop-sec.best{justify-content:center; align-items:center}
+.mpop-center .mpop-sec.picks .mpop-sec-head,.mpop-center .mpop-sec.best .mpop-sec-head{
+  flex:0 0 auto; height:auto; min-height:0; margin-top:26px; border-bottom:0}
 .mpop-center .mpop-sec-head h4{background:var(--bg); border-radius:6px; padding:3px 9px;
   border:1px solid color-mix(in srgb, var(--text) 12%, transparent);
   font-size:calc(10px * var(--fs)); letter-spacing:1.5px; color:var(--text); line-height:1}
@@ -782,7 +791,9 @@ html[data-anim="off"] .mpop{animation:none}
   box-shadow:0 0 0 1px color-mix(in srgb, var(--red) 45%, transparent), 0 0 16px color-mix(in srgb, var(--red) 26%, transparent)}
 
 /* 10차 id 193 1-3: 6지표 레이더 확대는 왼쪽 팀 영역에만 — 우측 대기실 리스트는 블러 없이 그대로 */
-.gmodal-scrim.is-board{background:rgba(3,6,12,.42); backdrop-filter:none; padding:0; display:block}
+.gmodal-scrim.is-board{background:rgba(3,6,12,0); backdrop-filter:none; padding:0; display:block;
+  transition:background-color .30s cubic-bezier(.2,.85,.25,1)}
+.gmodal-scrim.is-board.is-shown{background:rgba(3,6,12,.42)}
 .gmodal-scrim.is-board .gmodal{width:100%; height:100%; max-height:none; border-radius:14px;
   border-color:color-mix(in srgb, var(--cyan) 34%, var(--line-strong))}
 .gmodal-scrim.is-board .gmodal-body svg{max-height:calc(100% - 92px)}
@@ -794,29 +805,54 @@ html[data-anim="off"] .mpop{animation:none}
      `html[data-anim="off"] *{animation:none}` 규칙이 전부 즉시 처리한다.
    ══════════════════════════════════════════════════════════════ */
 
-/* id 196 — 매치업 3창: 가운데 세로선(위→아래) → 가운데 창 좌우 펼침 → 옆 창 슬라이드 */
-.mpop-draw{display:none; position:absolute; left:calc(50% - 1px); top:0; height:100%; width:2px; z-index:3;
-  pointer-events:none; transform-origin:top center; border-radius:2px;
-  background:linear-gradient(180deg, transparent, var(--cyan) 10%, var(--cyan) 90%, transparent);
-  box-shadow:0 0 12px var(--cyan), 0 0 30px color-mix(in srgb, var(--cyan) 55%, transparent)}
-.mpop-stage.is-anim-draw .mpop-draw{display:block; animation:mpopDraw .40s cubic-bezier(.4,0,.2,1) both}
-.mpop-stage.is-anim-center .mpop-center{transform-origin:center center;
-  animation:mpopCenterIn .22s cubic-bezier(.2,.9,.3,1) .18s both}
-.mpop-stage.is-anim-side .mpop-side{animation:mpopSideInBlue .26s cubic-bezier(.2,.9,.3,1) var(--mpop-sd,0s) both}
-.mpop-stage.is-anim-side .mpop-side[data-side="red"]{animation-name:mpopSideInRed}
+/* id 196 → 12차 id 206-3 — 매치업 3창: 가운데 초록 세로선(점에서 위아래) → 가운데 좌우 펼침 → 옆 창 슬라이드 */
+.mpop-draw{display:none; position:absolute; left:calc(50% - 1px); top:0; height:100%; width:2px; z-index:4;
+  pointer-events:none; transform-origin:center center; border-radius:2px;
+  background:linear-gradient(180deg, transparent, var(--green) 12%, var(--green) 88%, transparent);
+  box-shadow:0 0 14px var(--green), 0 0 34px color-mix(in srgb, var(--green) 60%, transparent)}
+.mpop-draw::before{content:""; position:absolute; left:50%; top:50%; width:8px; height:8px; transform:translate(-50%,-50%);
+  border-radius:50%; background:var(--green);
+  box-shadow:0 0 18px var(--green), 0 0 42px color-mix(in srgb, var(--green) 70%, transparent)}
+.mpop-stage.is-draw .mpop-draw{display:block; animation:mpopDraw .34s cubic-bezier(.4,0,.2,1) both}
+.mpop-stage .mpop.is-in-center{transform-origin:center center;
+  animation:mpopCenterIn .26s cubic-bezier(.2,.9,.3,1) .28s both}
+.mpop-stage .mpop.is-in-side{animation:mpopSideInBlue .30s cubic-bezier(.2,.9,.3,1) var(--mpop-sd,0s) both}
+.mpop-stage .mpop[data-side="red"].is-in-side{animation-name:mpopSideInRed}
+/* 3-6: 닫을 때는 역순 — 옆 창이 MATCH UP 뒤로 들어가고, 모두 닫히면 MATCH UP 이 접힌다 */
+.mpop.is-out-side{pointer-events:none; animation:mpopSideOutBlue .30s cubic-bezier(.4,0,.6,1) both}
+.mpop[data-side="red"].is-out-side{animation-name:mpopSideOutRed}
+.mpop.is-out-center{pointer-events:none; transform-origin:center center;
+  animation:mpopCenterOut .30s cubic-bezier(.4,0,.6,1) both}
 @keyframes mpopDraw{
   0%{transform:scaleY(0); opacity:0}
-  45%{transform:scaleY(1); opacity:1}
+  30%{transform:scaleY(.55); opacity:1}
+  70%{transform:scaleY(1); opacity:1}
   100%{transform:scaleY(1); opacity:0}
 }
 @keyframes mpopCenterIn{from{transform:scaleX(0); opacity:.55} to{transform:scaleX(1); opacity:1}}
 @keyframes mpopSideInBlue{from{transform:translateX(70%); opacity:0} to{transform:translateX(0); opacity:1}}
 @keyframes mpopSideInRed{from{transform:translateX(-70%); opacity:0} to{transform:translateX(0); opacity:1}}
+@keyframes mpopSideOutBlue{from{transform:translateX(0); opacity:1} to{transform:translateX(70%); opacity:0}}
+@keyframes mpopSideOutRed{from{transform:translateX(0); opacity:1} to{transform:translateX(-70%); opacity:0}}
+@keyframes mpopCenterOut{from{transform:scaleX(1); opacity:1} to{transform:scaleX(0); opacity:0}}
 
-/* id 197 — 대기실 멤버 상세: 가운데 가로줄 → 위아래 펼침 / 닫기는 역재생 */
-.mdp.is-opening{transform-origin:center center; animation:mdpSpread .46s cubic-bezier(.22,.8,.28,1) both}
+/* id 197 → 12차 id 206-5 — 대기실 멤버 상세: 가운데 가로줄(팀 색 발광) → 위아래 펼침 / 닫기는 역재생 */
+.mdp.is-opening{transform-origin:center center; animation:mdpSpread .50s cubic-bezier(.22,.8,.28,1) .08s both}
 .mdp.is-closing{transform-origin:center center; pointer-events:none;
   animation:mdpFold .40s cubic-bezier(.4,0,.6,1) both}
+.mdp-draw{position:absolute; left:0; right:0; top:50%; height:2px; z-index:2; pointer-events:none;
+  transform-origin:center center; border-radius:2px;
+  background:linear-gradient(90deg, transparent, var(--blue) 12%, var(--blue) 88%, transparent);
+  box-shadow:0 0 14px var(--blue), 0 0 34px color-mix(in srgb, var(--blue) 55%, transparent);
+  animation:mdpDraw .34s cubic-bezier(.4,0,.2,1) both}
+.mdp-stage[data-side="red"] .mdp-draw{
+  background:linear-gradient(90deg, transparent, var(--red) 12%, var(--red) 88%, transparent);
+  box-shadow:0 0 14px var(--red), 0 0 34px color-mix(in srgb, var(--red) 55%, transparent)}
+@keyframes mdpDraw{
+  0%{transform:scaleX(0); opacity:0}
+  35%{opacity:1}
+  100%{transform:scaleX(1); opacity:0}
+}
 @keyframes mdpSpread{
   0%{transform:scale(0,0.008); opacity:.5}
   45%{transform:scale(1,0.008); opacity:1}
@@ -840,10 +876,10 @@ html[data-anim="off"] .mpop{animation:none}
    ══════════════════════════════════════════════════════════════ */
 .side-memo{position:absolute; left:10px; right:10px; top:54px; bottom:10px; z-index:4;
   display:flex; flex-direction:column; gap:8px; padding:10px 12px 12px; border-radius:14px;
-  background:color-mix(in srgb, var(--card) 84%, transparent);
+  background:color-mix(in srgb, var(--card) 58%, transparent);
   border:1px solid color-mix(in srgb, var(--purple) 34%, var(--line));
-  box-shadow:0 12px 34px rgba(0,0,0,.28), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
-  backdrop-filter:blur(7px)}
+  box-shadow:0 12px 34px rgba(0,0,0,.24), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
+  backdrop-filter:blur(5px)}
 .side-memo[hidden]{display:none !important}
 .memo-head{display:flex; align-items:center; gap:8px; flex:0 0 auto}
 .memo-head b{font-size:calc(12px * var(--fs)); font-weight:900; color:var(--text); letter-spacing:.4px}
@@ -854,7 +890,7 @@ html[data-anim="off"] .mpop{animation:none}
 .memo-btn:hover{color:var(--text); border-color:color-mix(in srgb, var(--cyan) 45%, var(--line))}
 #memoText{flex:1 1 auto; min-height:0; resize:none; outline:none; border-radius:10px; padding:10px 12px;
   font-family:var(--ff); font-size:calc(12px * var(--fs)); line-height:1.65; color:var(--text);
-  background:color-mix(in srgb, var(--bg) 62%, transparent); border:1px solid var(--line)}
+  background:color-mix(in srgb, var(--bg) 46%, transparent); border:1px solid var(--line)}
 #memoText::placeholder{color:var(--mut)}
 #memoText:focus{border-color:color-mix(in srgb, var(--cyan) 55%, var(--line));
   box-shadow:0 0 0 2px color-mix(in srgb, var(--cyan) 16%, transparent)}

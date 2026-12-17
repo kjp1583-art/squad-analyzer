@@ -328,8 +328,6 @@
       <div class="body">
         <div class="name-row">
           <span class="name" data-name>대기 중...</span>
-          <span class="ping off" data-ping></span>
-          <span class="tag" data-tag hidden></span>
         </div>
         <div class="sub" data-sub>소환사를 정찰하고 있습니다.</div>
         <div class="champs" data-champs></div>
@@ -339,7 +337,8 @@
         <button class="tool" data-tool="search" title="전적 검색" disabled>${TOOL_SVG.search}</button>
         <button class="tool" data-tool="share" title="상대팀 멀티서치" disabled>${TOOL_SVG.share}</button>
       </div>
-      <div class="wrline"><i data-wr></i></div>`;
+      <div class="wrline"><i data-wr></i></div>
+      <span class="wrpct" data-wrpct aria-label="승률">—</span>`;
     const role = $('[data-role]', el);
     role.innerHTML = ROLE_SVG[pos] || ROLE_SVG.NONE;
     const lbl = document.createElement('span');
@@ -382,14 +381,6 @@
 
     el.classList.toggle('is-empty', !!slot.empty);
     setText($('[data-name]', el), slot.name || '대기 중...');
-    const ping = $('[data-ping]', el);
-    if (ping) ping.classList.toggle('off', !!slot.empty);
-    const tag = $('[data-tag]', el);
-    if (tag) {
-      const t = slot.empty ? '' : (slot.posTag || '');
-      tag.textContent = t ? `[${t}]` : '';
-      tag.hidden = !t;
-    }
     const sub = $('[data-sub]', el);
     if (sub) {
       let line;
@@ -413,6 +404,15 @@
     if (wr) {
       const pct = slot.empty ? 0 : Math.max(0, Math.min(100, slot.wr == null ? 0 : slot.wr));
       wr.style.width = pct + '%';
+    }
+    // [12차 id 209-2] 카드 하단 승률 바마다 실제 승률 % 숫자 — 비어 있는 칸은 '—'
+    const wpct = $('[data-wrpct]', el);
+    if (wpct) {
+      const w = slot.empty || slot.wr == null ? null : Number(slot.wr);
+      wpct.textContent = w == null || !isFinite(w)
+        ? '—'
+        : (Math.abs(w - Math.round(w)) < 0.05 ? Math.round(w) + '%' : w.toFixed(1) + '%');
+      wpct.classList.toggle('is-empty', w == null || !isFinite(w));
     }
     $$('.tool', el).forEach((b) => {
       const kind = b.dataset.tool;
