@@ -7297,6 +7297,7 @@ function mbtiDexHtml(){
   };
   return `<h2 style="margin:26px 0 4px">MBTI 도감 <span class="muted" style="font-size:var(--fs-sm);font-weight:400">디스코드 MBTI 역할 기준 · ${total}명</span></h2>
     <div class="muted" style="font-size:var(--fs-sm);margin:0 0 10px">MBTI 역할을 단 클랜원만 표시돼요 — 역할을 달면 최대 12시간 내 자동 반영</div>
+    <div style="margin:0 0 12px"><a href="mbti.html" style="display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(190,140,255,.14);color:#cdaaff;font-size:var(--fs-sm);font-weight:700;text-decoration:none">🧠 롤 MBTI 테스트 하러 가기 (24문항 · 약 2분)</a></div>
     <div class="gpti-dexgrid">${types.map(card).join("")}</div>`;
 }
 // 🏆 [2026-08-05 사장님 지시] LCK 승부예측의 신 — LCK_PRED 탭(봇이 정산마다 갱신)
@@ -18594,7 +18595,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612180000";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612180001";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
