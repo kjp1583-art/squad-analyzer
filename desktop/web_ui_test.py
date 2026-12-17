@@ -5034,6 +5034,18 @@ class TwentyThirdBuild23Test(unittest.TestCase):
         self.assertIn("q.get('division')", self.src)
         self.assertIn("'rank': _rk.get(\"rank\", \"\")", self.src)
 
+    def test_285_mdp_head_line_removed(self):
+        """id 285 — 대기실 멤버 상세 팝업 좌측 상단 '대기실 멤버 상세 — 대기실 인원 리스트에서 선택' 문구 제거."""
+        self.assertNotIn("대기실 인원 리스트에서 선택", self.pjs, "헤더 안내 문구가 남아 있으면 안 된다")
+        for cls in ("mdp-sep", "mdp-kick", "mdp-picked"):
+            self.assertNotIn(cls, self.pjs, "헤더에서 문구·구분선을 통째로 걷어냈다")
+            self.assertNotIn(".%s{" % cls, self.pcss, "안 쓰는 스타일은 남기지 않는다")
+        head = self.pjs.split('<header class="mdp-head">', 1)[1].split("</header>", 1)[0]
+        self.assertIn("mdp-crest", head, "팀 문양·팀명·닫기 버튼은 그대로")
+        self.assertIn('class="mdp-team"', head)
+        self.assertIn('class="mdp-x"', head)
+        self.assertIn('aria-label="${esc(nick)} 멤버 상세"', self.pjs, "스크린리더용 이름은 유지")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
