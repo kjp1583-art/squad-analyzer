@@ -525,11 +525,14 @@ T1_FRAME_PAD = (13, 2, 4)    # 슬롯 안쪽 여백(좌우, 상, 하) — 프레
 #    5인 합은 이론상 60 이다. 게이지는 '60 만점에 어디준인가'를 보여준다.
 CARD_POWER_MAX = 60.0
 
-# 🖥 [v82.17] 창 크기 프리셋(설정에서 선택, config.json `win_preset` 저장). auto=화면 맞춤(기존 동작), max=최대화.
-WIN_PRESETS = {"compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 1150)}
-WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 이보다 작게 줄이면 글자가 겹치고 잘린다
-WIN_PRESET_CHOICES = [("auto", "자동 (화면 맞춤)"), ("compact", "컴팩트 1280×950"), ("standard", "표준 1420×1045"),
-                      ("wide", "와이드 1560×1150"), ("max", "최대화 (전체 화면)")]
+# 🖥 [23차 id 287] 창 크기 프리셋 5개(설정에서 선택, config.json `win_preset` 저장).
+#   최소 크기=1024×576으로 합쳐 총 5개. 'auto'는 미선택 기존 사용자용 내부 기본값(화면 맞춤)으로만 남고,
+#   예전 키(compact/standard/wide)는 가장 가까운 새 프리셋으로 읽는다(ui_mode.win_preset_key).
+WIN_PRESETS = {"min": (1024, 576), "1280x720": (1280, 720), "1600x900": (1600, 900), "1920x1080": (1920, 1080)}
+WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 저사양(tkinter) 화면 하한 — 웹 화면 하한은 1024×576(ui_mode)
+WIN_PRESET_CHOICES = [("min", "최소 크기 1024×576"), ("1280x720", "1280×720"), ("1600x900", "1600×900"),
+                      ("1920x1080", "1920×1080"), ("max", "최대 크기 (전체 화면)")]
+WIN_PRESET_LEGACY = {"compact": "1280x720", "standard": "1600x900", "wide": "1600x900"}
 # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 선택지(설정 창 콤보) — 값 = config.json `ui_mode`
 UIMODE_CHOICES = [("web", "일반 모드 (웹 UI)"), ("low", "저사양 모드 (tkinter)")]
 # 📰 [2026-11-27] 헤더 슬림화(136→116)에 맞춘 스폰서 배너 크기 — 헤더 높이 - 8(위아래 pady 4씩).
@@ -3269,15 +3272,20 @@ def load_clan_tiers(rows=None):
             ws = global_spreadsheet.worksheet("CLAN_TIERS")
             rows = ws.get_all_values()
         if not rows or len(rows) < 2: return
-        h = rows[0]
-        ni = h.index("닉네임") if "닉네임" in h else 0
-        ti = h.index("티어") if "티어" in h else 1
+        h = [str(c).strip() for c in rows[0]]
+        # 🎖 [23차 id 291] 헤더가 없거나 엉뚱한 탭 행이 오면 하드코딩 표를 지우지 않는다.
+        #    예전에는 비어 있지 않은 맵이면 무조건 교체해서, 잘못 읽힌 시트 한 번으로
+        #    10인 카드 내부티어 배지가 전원 사라질 수 있었다(폴링 재전송으로도 회복 불가).
+        if "닉네임" not in h or "티어" not in h: return
+        ni, ti = h.index("닉네임"), h.index("티어")
         new_map = {}
         for r in rows[1:]:
             if len(r) > max(ni, ti):
                 nm = str(r[ni]).strip(); t = str(r[ti]).strip()
-                if nm and t: new_map[tnorm(nm)] = t
-        if new_map:
+                if nm and t in TIER_ORDER_LIST: new_map[tnorm(nm)] = t
+        if len(new_map) >= 50:      # 클랜 규모(기존 판정 기준과 동일) 미만이면 부분/오독으로 보고 유지
+            # 닉변 별칭(TIER_NICK)은 시트에 없을 수 있어 지우지 않고 받친다(시트 값이 우선)
+            for _nm, _t in TIER_NICK.items(): new_map.setdefault(tnorm(_nm), _t)
             TIER_OF.clear(); TIER_OF.update(new_map)
     except Exception: pass
 
@@ -17881,6 +17889,26 @@ def _web_demo_overlay(snap):
     for _k in ("teams", "synergy", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
         if demo.get(_k) is not None:
             out[_k] = demo[_k]
+    # 🎖 [23차 id 291] 미리보기 슬롯에 itier가 비어 있으면 members.internalTier·tier_of로 채운다.
+    #    demo_state*.json이 itier 도입(21차) 전 스냅샷이라 전원 '언랭'만 뜨고 내부티어 배지가
+    #    통째로 빠졌던 문제 — 데이터 파일을 고쳐도 다음 재생성에서 또 빠지지 않게 여기서 받친다.
+    #    캐시된 demo 원본을 건드리지 않도록 teams/slots만 복사한다.
+    try:
+        _members = demo.get("members") or {}
+        _teams = {}
+        for _side, _team in (demo.get("teams") or {}).items():
+            _slots = []
+            for _s in (_team or {}).get("slots") or []:
+                _s = dict(_s or {})
+                if not _s.get("empty") and not str(_s.get("itier") or "").strip():
+                    _s["itier"] = ((_members.get(_s.get("name")) or {}).get("internalTier")
+                                   or tier_of(_s.get("name") or "") or "")
+                _slots.append(_s)
+            _teams[_side] = dict(_team or {}, slots=_slots)
+        if _teams:
+            out["teams"] = _teams
+    except Exception:
+        pass
     _app = dict(out.get("app") or {})
     _app["preview"] = True
     _app["bans"] = "🧪 테스트 빌드 미리보기 — 실제 클랜원 최다 내전 10명"
@@ -17985,7 +18013,8 @@ def _web_apply_settings(patch, save=True):
             except Exception:
                 pass
         elif _k == "win_preset":
-            # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키. 저장하고 지금 창에도 바로 적용.
+            # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 같은 config 키. 저장하고 지금 창에도 바로 적용.
+            _v = WIN_PRESET_LEGACY.get(str(_v or "").strip().lower(), str(_v or "").strip().lower())
             APP_CONFIG["win_preset"] = _v if (_v in ("auto", "max") or _v in WIN_PRESETS) else "auto"
             APP_CONFIG.pop("win_last", None)      # 프리셋을 고르면 '마지막 크기 기억'보다 우선
             _win_changed = True
@@ -18345,10 +18374,18 @@ def run_web_ui_mode():
                           log_fn=lambda m: print("[web] " + str(m), flush=True))
     _WEB_API[0] = _api                    # 🖥 창 크기 프리셋(설정 서랍)이 이 창을 바로 바꿀 수 있게
     _sw, _sh = _web_screen_size()
+    # 🖥 [23차 id 287] 저장된 프리셋으로 시작한다(예전에는 시작 크기가 프리셋을 무시했다).
+    #   미선택(auto) 기존 사용자는 예전 화면 맞춤 그대로, 프리셋은 화면보다 크면 화면에 맞춘다.
+    _preset = ui_mode.win_preset_key(APP_CONFIG.get("win_preset"))
+    if _preset in ui_mode.WIN_PRESET_SIZES:
+        _pw, _ph = ui_mode.WIN_PRESET_SIZES[_preset]
+        _ww, _wh = min(_pw, _sw), min(_ph, _sh)
+    else:
+        _ww, _wh = min(1720, int(_sw * 0.94)), min(1040, int(_sh * 0.92))
     try:
         ok = ui_mode.run_web(_api, cfg=APP_CONFIG, asset_dir="",
                              title="스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]",
-                             width=min(1720, int(_sw * 0.94)), height=min(1040, int(_sh * 0.92)))
+                             width=_ww, height=_wh)
         return bool(ok)
     except Exception as _ue:
         _reason = getattr(_ue, "reason", "error")
@@ -18368,7 +18405,8 @@ def create_graphic_ui():
     
     # [v82.18] 1순위: 지난 종료 시 저장된 창 크기(win_last) — 사용자가 조절한 크기를 그대로 복원
     # [v82.17] 2순위: 프리셋 / 3순위: auto(화면 맞춤)
-    _preset = APP_CONFIG.get("win_preset", "auto")
+    _preset = WIN_PRESET_LEGACY.get(str(APP_CONFIG.get("win_preset") or "auto").strip().lower(),
+                                    str(APP_CONFIG.get("win_preset") or "auto").strip().lower())
     _last = str(APP_CONFIG.get("win_last") or "")
     _mres = re.fullmatch(r"(\d{3,4})x(\d{3,4})", _last)
     if _last == "max":
@@ -21092,9 +21130,11 @@ class ClanSettingsWindow(tk.Toplevel):
                  font=UF(9), wraplength=380, justify="left").pack(anchor="w", pady=(2, 0))
         self._card(g, "롤 켜지면 자동으로 띄우기", "숨어 있는 분석기를 화면에 띄웁니다. 부팅 자동 실행과 함께 켜 주세요.", self.var_lol_auto)
         self._card(g, "닫기(X) 시 트레이로", "끄면 X로 완전히 종료합니다. (재시작 후 적용)", self.var_tray)
-        # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
-        _cur_key = APP_CONFIG.get("win_preset", "auto")
-        _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), WIN_PRESET_CHOICES[0][1])
+        # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
+        _cur_key = WIN_PRESET_LEGACY.get(str(APP_CONFIG.get("win_preset") or "auto").strip().lower(),
+                                         str(APP_CONFIG.get("win_preset") or "auto").strip().lower())
+        # 미선택(auto)은 기본 크기와 가장 가까운 1600×900으로 보여 준다(최소 크기로 오인 방지)
+        _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), "1600×900")
         self.var_preset = tk.StringVar(value=_cur_label)
         _c, _r, _b = self._card(g, "창 크기", "다음 실행에도 유지됩니다.")
         ttk.Combobox(_r, textvariable=self.var_preset, state="readonly", width=14,
@@ -21319,7 +21359,7 @@ class ClanSettingsWindow(tk.Toplevel):
         APP_CONFIG["minimize_to_tray"] = val_tray
         # 🖥 [v82.17] 창 크기 프리셋 저장 + 즉시 적용
         _sel_label = self.var_preset.get()
-        _sel_key = next((k for k, lb in WIN_PRESET_CHOICES if lb == _sel_label), "auto")
+        _sel_key = next((k for k, lb in WIN_PRESET_CHOICES if lb == _sel_label), "1600x900")
         APP_CONFIG["win_preset"] = _sel_key
         # 🖥 [2026-12-16] 화면 모드 저장 — 실제 전환은 다음 실행부터(지금 창을 갈아치우지 않는다)
         _uimode_before = str(APP_CONFIG.get("ui_mode") or "web")

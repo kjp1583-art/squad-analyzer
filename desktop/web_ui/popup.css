@@ -920,6 +920,9 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both} /* 🏗️ [18차 id 255] 0.64 → 0.86s */
 .mdp.is-closing{transform-origin:center center; pointer-events:none;
   animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both}
+/* 🏗️ [23차 id 289] 펼침·접힘 동안만 합성 레이어를 미리 잡아 clip-path 애니메이션이
+   전체 화면 재그리기로 번지지 않게 한다(평소에는 메모리 낭비를 피하려고 풀어 둔다). */
+.mdp.is-opening,.mdp.is-closing{will-change:clip-path,opacity}
 /* 🏗️ [17차 id 247] 열고 닫는 애니메이션을 조금 더 천천히 — 0.52/0.50s → 0.64/0.62s (약 20% 여유) */
 /* 🏗️ [16차 id 239-4-1] 가로선 끝 색이 탁해지던 원인 = 양 끝 8% 투명 그라데이션(배경이 비쳐 색이 변질).
    그라데이션을 없애고 팀 색 원색 그대로 끝까지 칠한다. */

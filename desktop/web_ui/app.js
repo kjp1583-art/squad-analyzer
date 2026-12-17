@@ -334,7 +334,7 @@
       <div class="role" data-role><span data-role-label>${pos}</span></div>
       <div class="body">
         <div class="name-row">
-          <span class="name" data-name>대기 중...</span>
+          <span class="name" data-name><span data-name-main>대기 중...</span><span class="name-tag" data-name-tag hidden></span></span>
           <!-- 🎖 [21차 id 271] 닉네임 옆 내부티어(1下) + 솔랭 티어(엠블럼 + 다이아 · 91LP / 언랭)
                블루는 좌→우, 레드는 CSS(.team-red .name-row row-reverse)로 좌우 대칭 그대로 뒤집힌다. -->
           <span class="itier" data-itier hidden></span>
@@ -387,6 +387,20 @@
     return `<span class="lbl">${kind}</span>${items}`;
   }
 
+  // 🏷️ [23차 id 290] 메인 10인 카드 — 닉네임 옆 #태그는 작고 은은하게(.name-tag).
+  //   이름에 #가 없거나 태그가 비면 통째로 닉네임으로 그린다. textContent로만 넣어 안전하게.
+  function setSlotName(el, name) {
+    const full = String(name || '대기 중...');
+    const cut = full.lastIndexOf('#');
+    const main = cut > 0 && cut < full.length - 1 ? full.slice(0, cut) : full;
+    const tag = cut > 0 && cut < full.length - 1 ? full.slice(cut) : '';
+    setText($('[data-name-main]', el), main);
+    const tagEl = $('[data-name-tag]', el);
+    if (tagEl) { setText(tagEl, tag); tagEl.hidden = !tag; }
+    const nameEl = $('[data-name]', el);
+    if (nameEl) nameEl.title = full;
+  }
+
   function renderSlot(el, slot) {
     if (!el || !slot) return;
     const sig = JSON.stringify(slot);
@@ -394,7 +408,7 @@
     el._sig = sig;
 
     el.classList.toggle('is-empty', !!slot.empty);
-    setText($('[data-name]', el), slot.name || '대기 중...');
+    setSlotName(el, slot.name || '대기 중...');
     const sub = $('[data-sub]', el);
     if (sub) {
       let line;
@@ -749,8 +763,8 @@
     show($('#ariBriefOnly'), st.briefPreset === 'ahri');
     // 🗺 [11차 id 195-1] 미니맵 브리핑 항목 자체도 '아리' 프리셋에서만 보인다 — 일반 프리셋은 통째로 숨김
     show($('#minimapBlock'), st.briefPreset === 'ahri');
-    // 🖥 [21차 id 274-2] 창 크기 프리셋 (auto/compact/standard/wide/max)
-    mark(['auto', 'compact', 'standard', 'wide', 'max'].includes(st.winPreset) ? st.winPreset : 'auto',
+    // 🖥 [23차 id 287] 창 크기 프리셋 5개 — 미선택(auto)이면 어느 버튼도 켜지지 않는다
+    mark(['min', '1280x720', '1600x900', '1920x1080', 'max'].includes(st.winPreset) ? st.winPreset : 'auto',
          '#winSeg button', 'data-win');
     // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
     const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
@@ -1080,8 +1094,8 @@
     toast('기본값으로 되돌렸어요');
   }
 
-  // 🖥 [21차 id 274-2] 창 크기 프리셋 — 화면에만 먼저 적용(미리보기), 저장하면 config.json 에도 쓴다
-  const WIN_SIZE = { auto: [1560, 980], compact: [1280, 950], standard: [1420, 1045], wide: [1560, 1150] };
+  // 🖥 [23차 id 287] 창 크기 프리셋 5개 — 화면에만 먼저 적용(미리보기), 저장하면 config.json 에도 쓴다
+  const WIN_SIZE = { min: [1024, 576], '1280x720': [1280, 720], '1600x900': [1600, 900], '1920x1080': [1920, 1080] };
   async function previewWinPreset(key) {
     const api = S.bridge;
     if (!api || !api.apply_win_preset) return;

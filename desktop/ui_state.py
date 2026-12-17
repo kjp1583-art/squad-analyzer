@@ -416,6 +416,16 @@ def _start_tab_json(v):
     return s if s in ("auto", "lobby", "synergy", "ghost", "memo", "none") else "auto"
 
 
+def _win_preset_json(v):
+    """🖥 [23차 id 287] 창 크기 프리셋 5개 — 예전 키는 가장 가까운 새 프리셋으로,
+    미선택·모르는 값은 'auto'(화면에 안 보이는 내부 기본값)."""
+    s = str(v or "").strip().lower()
+    legacy = {"compact": "1280x720", "standard": "1600x900", "wide": "1600x900"}
+    if s in ("min", "1280x720", "1600x900", "1920x1080", "max", "auto"):
+        return s
+    return legacy.get(s, "auto")
+
+
 def settings_json(cfg, mode="web"):
     cfg = cfg or {}
     try:
@@ -447,8 +457,8 @@ def settings_json(cfg, mode="web"):
         "hideSynergy": bool(cfg.get("web_hide_synergy", False)),
         "hideRadar": bool(cfg.get("web_hide_radar", False)),
         "frameless": bool(cfg.get("web_frameless", False)),
-        # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키(win_preset)
-        "winPreset": _s(cfg.get("win_preset") or "auto", 12) or "auto",
+        # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 같은 config 키(win_preset), 예전 키는 정규화
+        "winPreset": _win_preset_json(cfg.get("win_preset")),
         # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘).
         #   'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값)이다.
         "startTab": _start_tab_json(cfg.get("web_start_tab")),

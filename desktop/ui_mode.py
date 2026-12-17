@@ -56,10 +56,27 @@ SETTING_KEYS = (
 #   config.json 에는 web_start_tab 으로 저장되고, 앱을 다시 켤 때 popup.js 가 이 값으로 첫 탭을 정한다.
 START_TABS = ("auto", "lobby", "synergy", "ghost", "memo", "none")
 
-# 🖥 [21차 id 274-2] 웹 화면에서 고르는 창 크기 — squad_analyzer.WIN_PRESETS(컴팩트·표준·와이드)와
-#   같은 값이고, 'auto' 는 웹 화면 기본 크기(1560×980), 'max' 는 최대화다.
-WIN_PRESET_SIZES = {"auto": (1560, 980), "compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 1150)}
+# 🖥 [23차 id 287] 웹 설정 창 크기 프리셋 5개 — 최소 크기(1024×576) · 1280×720 ·
+#   1600×900 · 1920×1080 · 최대 크기(max). 요청 원문의 6줄 중 '최소 크기'와
+#   '1024x576'은 같은 항목으로 합쳤다(총 5개).
+#   'auto'(미선택·기존 사용자)는 화면에는 안 보이는 내부 기본값으로만 남긴다 —
+#   아무것도 안 고른 기존 사용자의 시작 크기가 바뀌지 않게(22차 id 275와 같은 방식).
+#   예전 키(compact/standard/wide)는 가장 가까운 새 프리셋으로 읽어 준다.
+WIN_PRESET_SIZES = {"min": (1024, 576), "1280x720": (1280, 720),
+                    "1600x900": (1600, 900), "1920x1080": (1920, 1080)}
 WIN_PRESET_KEYS = tuple(WIN_PRESET_SIZES) + ("max",)
+WIN_PRESET_LEGACY = {"compact": "1280x720", "standard": "1600x900", "wide": "1600x900"}
+WIN_MIN_SIZE = (1024, 576)   # 🖥 [23차 id 287] 최소 프리셋이 실제로 적용되도록 pywebview 하한도 같은 값
+
+
+def win_preset_key(value, default="auto"):
+    """config의 win_preset 값을 새 프리셋 키로 정규화한다(예전 키·미선택 포함)."""
+    k = str(value or "").strip().lower()
+    if k in WIN_PRESET_KEYS or k == "auto":
+        return k
+    return WIN_PRESET_LEGACY.get(k, default)
+
+
 # 🎨 [2026-12-16 아리 요청] 설정 서랍 「기본값으로 돌아가기」가 되돌리는 일반 모드 UI 기본값.
 #   화면 모드(ui_mode)는 앱 재시작이 필요하므로 건드리지 않는다.
 RESET_SETTINGS = {
@@ -242,8 +259,8 @@ def clean_settings(patch):
             else:
                 dropped.append(str(k))
         elif k == "win_preset":
-            w = str(v or "").strip().lower()
-            if w in WIN_PRESET_KEYS:
+            w = win_preset_key(v, default="")
+            if w:
                 out[k] = w
             else:
                 dropped.append(str(k))
@@ -426,12 +443,12 @@ class WebApi:
                          "일반 모드(웹 UI)로 저장했어요. 분석기를 다시 시작하면 새 화면으로 열립니다.")}
 
     def apply_win_preset(self, key=None, width=None, height=None):
-        """🖥 [21차 id 274-2] 웹 화면에서 고른 창 크기를 지금 창에 바로 적용한다.
-           auto 1560×980(코어가 '화면 맞춤' 크기를 넘겨 줄 수 있다) · compact 1280×950 ·
-           standard 1420×1045 · wide 1560×1150 · max 최대화."""
+        """🖥 [23차 id 287] 웹 화면에서 고른 창 크기를 지금 창에 바로 적용한다.
+           min 1024×576 · 1280x720 · 1600x900 · 1920x1080 · max 최대화.
+           auto(내부 기본값)는 코어가 넘겨 주는 '화면 맞춤' 크기를 쓴다."""
         self._hit("apply_win_preset")
-        k = str(key or "").strip().lower()
-        if k not in WIN_PRESET_KEYS:
+        k = win_preset_key(key, default="")
+        if k not in WIN_PRESET_KEYS and k != "auto":
             return {"ok": False, "error": "bad-preset"}
         w = self._window
         if w is None:
@@ -445,14 +462,15 @@ class WebApi:
                     w.restore()
             except Exception:
                 pass
-            tw, th = WIN_PRESET_SIZES[k]
+            tw, th = WIN_PRESET_SIZES.get(k, (1560, 980))   # auto 기본값
             try:
                 if width: tw = int(width)
                 if height: th = int(height)
             except Exception:
                 pass
-            tw = max(1180, min(3840, int(tw)))
-            th = max(720, min(2160, int(th)))
+            # 🖥 [23차 id 287] 하한이 1180×720이면 최소 프리셋(1024×576)이 막힌다
+            tw = max(WIN_MIN_SIZE[0], min(3840, int(tw)))
+            th = max(WIN_MIN_SIZE[1], min(2160, int(th)))
             w.resize(tw, th)
             return {"ok": True, "preset": k, "size": [tw, th]}
         except Exception as e:
@@ -653,18 +671,20 @@ def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", wi
     wv = import_webview()
     url = pathlib.Path(index_path).resolve().as_uri()
     kwargs = dict(title=title, url=url, js_api=api, width=int(width), height=int(height),
-                  min_size=(1180, 720), background_color="#050a14", resizable=True,
+                  min_size=WIN_MIN_SIZE, background_color="#050a14", resizable=True,
                   text_select=True, confirm_close=False, easy_drag=False)
+    if win_preset_key(cfg.get("win_preset")) == "max":
+        kwargs["maximized"] = True   # 🖥 [23차 id 287] 최대 크기 프리셋은 시작부터 최대화
     if cfg.get("web_frameless"):
         kwargs.update(frameless=True, easy_drag=False, shadow=True)
     window = None
     try:
         window = wv.create_window(**kwargs)
     except Exception as e:
-        # frameless 가 문제면 테두리 있는 창으로 한 번 더(사용자는 언제나 쓸 수 있어야 한다)
-        if kwargs.get("frameless"):
+        # frameless·maximized 가 문제면 그 옵션만 빼고 한 번 더(사용자는 언제나 쓸 수 있어야 한다)
+        if kwargs.get("frameless") or kwargs.get("maximized"):
             try:
-                kwargs.pop("frameless", None); kwargs.pop("shadow", None)
+                kwargs.pop("frameless", None); kwargs.pop("shadow", None); kwargs.pop("maximized", None)
                 window = wv.create_window(**kwargs)
             except Exception as e2:
                 raise WebUnavailable("create-failed", "%s: %s" % (type(e2).__name__, e2))
