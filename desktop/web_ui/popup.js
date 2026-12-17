@@ -739,11 +739,11 @@
         <u>${L.wr == null ? '승률 —' : '라인 승률 ' + Number(L.wr).toFixed(1) + '%'}</u>
       </div>
       <div class="bk-row most">
-        <span class="bk-lab"><b>모스트픽</b><i>많이 한</i></span>
+        <span class="bk-lab"><b>모스트픽</b></span>
         <span class="bk-chips">${most}</span>
       </div>
       <div class="bk-row best">
-        <span class="bk-lab"><b>고승률픽</b><i>승률 높은</i></span>
+        <span class="bk-lab"><b>고승률픽</b></span>
         <span class="bk-chips">${best}</span>
       </div>
     </div>`;
@@ -1057,20 +1057,25 @@
       const it = r.internalTier || '';
       const mainKey = r.mainPos && POS_SVG[r.mainPos] !== undefined ? r.mainPos : 'NONE';
       const subKey = r.subPos && POS_SVG[r.subPos] !== undefined ? r.subPos : 'NONE';
-      const mainLbl = r.mainPosLabel || POS_LABEL[mainKey] || '선택';
-      const subLbl = r.subPosLabel || (subKey !== 'NONE' ? POS_LABEL[subKey] : '') || '없음';
-      const tierLine = [r.tierLabel || '', r.lp != null ? (r.lp + ' LP') : ''].filter(Boolean).join(' ');
+      // 🏗️ [20차 id 263] 닉네임 아래 서브라인(주/부포지션 · 솔랭)은 없앴다 — 오른쪽 칸에 솔로랭크 티어를 적는다.
+      const tierKey = String(r.tier || 'UNRANKED').toUpperCase();
+      const tierLbl = r.tierLabel || (tierKey === 'UNRANKED' ? '언랭' : '');
+      const lpTxt = tierKey !== 'UNRANKED' && r.lp != null ? (r.lp + ' LP') : '';
       return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" data-name="${esc(r.name)}"
+                   data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
                    data-main="${esc(mainKey)}" data-sub="${esc(subKey)}" role="button" tabindex="0"
                    title="${esc(r.name)} — 눌러서 멤버 팝업 열기">
         <span class="rr-team" aria-hidden="true"></span>
         <span class="rr-inner${it ? '' : ' is-none'}" title="내부티어">${esc(it || '—')}</span>
         <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<i class="rr-sub${subKey !== 'NONE' ? '' : ' is-none'}">${POS_SVG[subKey] || ''}</i></span>
         <span class="rr-id">
-          <span class="rr-name">${esc(nick)}${tag ? `<span style="color:var(--mut)"> #${esc(tag)}</span>` : ''}</span>
-          <span class="rr-meta">${esc(mainLbl)} / ${esc(subLbl)}${tierLine ? ' · ' + esc(tierLine) : ''}</span>
+          <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
         </span>
-        <span class="rr-tier"><b>${esc(POS_LABEL[mainKey] || mainLbl)}</b><i>${r.games ? r.games + '판' : ''}</i></span>
+        <span class="rr-tier${tierKey === 'UNRANKED' ? ' is-unranked' : ''}"
+              title="솔로랭크 ${esc(tierLbl)}${lpTxt ? ' · ' + esc(lpTxt) : ''}">
+          <img class="rr-emblem" src="../${esc(tierKey)}.png" alt="" onerror="this.style.visibility='hidden'">
+          <span class="rr-tx"><b>${esc(tierLbl)}</b>${lpTxt ? `<i>${esc(lpTxt)}</i>` : ''}</span>
+        </span>
       </div>`;
     }).join('');
   }

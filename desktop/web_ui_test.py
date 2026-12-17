@@ -4301,6 +4301,93 @@ class NineteenthBuild19Test(unittest.TestCase):
 
 
 
+class TwentiethBuild20Test(unittest.TestCase):
+    """🏗️ 20차 — 아리 `#피클의-방` id 263 · 264
+
+    263  대기실 인원 행 — 닉네임 아래 서브라인(주/부포지션 · 솔랭) 제거 · 닉네임 확대 ·
+         오른쪽 주포지션/판수 대신 솔로랭크 티어(엠블럼 + 티어 · LP)
+    264  대기실 멤버 상세 — '모스트픽'·'고승률픽' 부제('많이 한'·'승률 높은') 제거 + 제목 확대
+    실제 렌더 검수는 Playwright(`work/webui-shots20/cert20.py`, 1600×900·1180×720 × 다크/라이트).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+
+    # ── 1. id 263 — 행 안쪽: 서브라인 없음 · 이름 확대 ──────────────────────
+    def test_id263_row_has_no_subline(self):
+        js = self.js
+        self.assertNotIn("rr-meta", js, "닉네임 아래 '정글 / 탑 · 언랭 0 LP' 서브라인이 없어야 한다")
+        row = js.split("box.innerHTML = rows.map((r) => {", 1)[1].split("}).join('');", 1)[0]
+        self.assertIn('<span class="rr-name">', row)
+        self.assertNotIn("tierLine", row, "행 안쪽에 솔랭 문장을 따로 붙이지 않는다")
+        self.assertNotIn("mainLbl", row, "주/부포지션 문장은 아이콘(포지션)만 남긴다")
+        css = self.css
+        nm = css.split(".lobby-row .rr-name{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(clamp(12.5px, calc(12.5px + (100vw - 1180px) * 0.003571), 14px) * var(--fs))",
+                      nm, "닉네임 11.5 → 12.5~14px (창 폭에 따라, 14차 id 216-1 방식)")
+        self.assertIn("text-overflow:ellipsis", nm, "넘치면 말줄임으로 끝낸다")
+        self.assertIn(".lobby-row .rr-tag{font-size:calc(10px * var(--fs))", css, "태그는 한 단계 작게")
+        rid = css.split(".lobby-row .rr-id{", 1)[1].split("}", 1)[0]
+        self.assertIn("align-items:center", rid, "한 줄이라 세로 가운데 정렬")
+        self.assertNotIn("flex-direction:column", rid)
+
+    def test_id263_compact_values_at_small_window(self):
+        css = self.css
+        tail = css[css.index("🏗️ [20차 id 263] 대기실 인원 행 — 넓고 높은 창"):]
+        self.assertIn(".lobby-row .rr-tag{font-size:calc(9px * var(--fs))}", tail, "태그는 한 단계 더 작게")
+        self.assertIn("@media (max-width:1500px){\n  .lobby-row .rr-emblem{display:none}", css,
+                      "1500 이하 폭에서 엠블럼을 감춰 이름 칸을 지킨다")
+        self.assertIn(".lobby-row .rr-tx b{font-size:calc(9.5px * var(--fs))}", tail)
+        self.assertIn(".lobby-row .rr-emblem{display:none}", tail, "좁은 폭은 엠블럼을 감춰 이름 칸을 지킨다")
+        # 낮은 창에서 줄 상자(21px 남짓)에 내용이 들어가게 — 배지·아이콘을 줄인다
+        self.assertIn(".lobby-row .rr-inner{min-width:30px; font-size:calc(9.5px * var(--fs)); padding:3px 4px}", tail)
+        self.assertIn(".lobby-row .rr-role{width:22px; height:20px}", tail)
+        self.assertIn(".lobby-row{gap:5px; padding:0 6px}", tail)
+
+    # ── 2. id 263 — 오른쪽 칸 = 솔로랭크 티어 ───────────────────────────────
+    def test_id263_right_side_is_solo_rank(self):
+        js = self.js
+        row = js.split("box.innerHTML = rows.map((r) => {", 1)[1].split("}).join('');", 1)[0]
+        self.assertNotIn("r.games ? r.games + '판'", row, "오른쪽 '정글 / 539판'을 뺀다")
+        self.assertNotIn("POS_LABEL[mainKey] || mainLbl", row)
+        self.assertIn("const tierKey = String(r.tier || 'UNRANKED').toUpperCase();", row)
+        self.assertIn("const tierLbl = r.tierLabel || (tierKey === 'UNRANKED' ? '언랭' : '');", row)
+        self.assertIn("const lpTxt = tierKey !== 'UNRANKED' && r.lp != null ? (r.lp + ' LP') : '';", row,
+                      "언랭은 '언랭'만, 랭크는 '다이아 91 LP' 처럼")
+        self.assertIn('class="rr-emblem" src="../${esc(tierKey)}.png"', row, "솔랭 엠블럼은 기존 티어 이미지")
+        self.assertIn('<span class="rr-tx"><b>${esc(tierLbl)}</b>', row)
+        self.assertIn("data-tier=\"${esc(tierKey)}\"", row, "행에 티어를 실어 검수·정렬에 쓴다")
+        css = self.css
+        self.assertIn(".lobby-row .rr-tier{display:flex; align-items:center; gap:3px; flex:0 0 auto; line-height:1.05}",
+                      css, "엠블럼 + 티어 문장 가로 정렬")
+        self.assertIn(".lobby-row .rr-tier.is-unranked .rr-emblem{display:none}", css, "언랭은 이름표만")
+        self.assertIn(".lobby-row .rr-tx i{font-style:normal; font-size:calc(8.5px * var(--fs))", css, "LP 보조 줄")
+
+    # ── 3. id 264 — 부제 제거 + 제목 확대 ─────────────────────────────────
+    def test_id264_labels_without_subtitle(self):
+        js = self.js
+        self.assertNotIn("많이 한", js, "'모스트픽' 밑 '많이 한' 제거")
+        self.assertNotIn("승률 높은", js, "'고승률픽' 밑 '승률 높은' 제거")
+        blk = js.split("function mdpLaneBlock(m, pos) {", 1)[1].split("function mdpMetricCard", 1)[0]
+        self.assertIn('<span class="bk-lab"><b>모스트픽</b></span>', blk)
+        self.assertIn('<span class="bk-lab"><b>고승률픽</b></span>', blk)
+        self.assertNotIn(".bk-lab i", self.css, "부제 스타일도 없앤다")
+        css = self.css
+        lab = css.split(".bk-lab{", 1)[1].split("}", 1)[0]
+        self.assertIn("flex:0 0 auto", lab, "글씨가 커진 만큼 칸도 글자에 맞춘다")
+        self.assertIn("min-width:44px", lab)
+        self.assertIn("align-items:center", lab, "한 줄 제목을 줄 가운데로")
+        self.assertIn("font-size:calc(12.5px * var(--fs))", css.split(".bk-lab b{", 1)[1].split("}", 1)[0],
+                      "제목 10 → 12.5px")
+        low = css.split(".bk-row{gap:5px; min-height:26px}", 1)[1][:220]
+        self.assertIn(".bk-lab{min-width:38px}", low, "최소 창 라벨 칸")
+        self.assertIn(".bk-lab b{font-size:calc(11px * var(--fs))}", low, "최소 창 11px(9.5 → 11)")
+
+
+
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

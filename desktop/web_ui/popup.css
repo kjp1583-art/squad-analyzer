@@ -394,13 +394,22 @@
   align-items:center; justify-content:center; color:var(--sub); opacity:.9}
 .lobby-row .rr-role .rr-sub svg{width:11px; height:11px}
 .lobby-row .rr-role .rr-sub.is-none{display:none}
-.lobby-row .rr-id{min-width:0; display:flex; flex-direction:column; gap:1px; line-height:1.15}
-.lobby-row .rr-name{font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--text);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.lobby-row .rr-meta{font-size:calc(9px * var(--fs)); color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.lobby-row .rr-tier{display:flex; flex-direction:column; align-items:flex-end; gap:1px; line-height:1.1; flex:0 0 auto}
-.lobby-row .rr-tier b{font-size:calc(9.5px * var(--fs)); font-weight:900; color:var(--sub); letter-spacing:.3px; white-space:nowrap}
-.lobby-row .rr-tier i{font-style:normal; font-size:calc(8.5px * var(--fs)); color:var(--mut); white-space:nowrap}
+/* 🏗️ [20차 id 263] 줄 안쪽 — 닉네임 한 줄 + 오른쪽 솔로랭크 티어(주포지션·판수는 뺐다) */
+.lobby-row .rr-id{min-width:0; display:flex; align-items:center; line-height:1.15}
+/* 창 폭에 따라 12.5px(1180, 최소 창) ~ 14px(1600, 기본 창) 사이로 자연스럽게 — 14차 id 216-1 방식 */
+.lobby-row .rr-name{font-size:calc(clamp(12.5px, calc(12.5px + (100vw - 1180px) * 0.003571), 14px) * var(--fs));
+  font-weight:800; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.lobby-row .rr-tag{font-size:calc(10px * var(--fs)); font-weight:700; color:var(--mut); letter-spacing:-.1px}
+.lobby-row .rr-tier{display:flex; align-items:center; gap:3px; flex:0 0 auto; line-height:1.05}
+.lobby-row .rr-emblem{width:19px; height:19px; object-fit:contain; flex:0 0 auto;
+  filter:drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 36%, transparent))}
+.lobby-row .rr-tier.is-unranked .rr-emblem{display:none}   /* 언랭은 이름표만 — 어두운 엠블럼이 배경에 묻혀 지저분해진다 */
+.lobby-row .rr-tx{display:flex; flex-direction:column; align-items:flex-end; gap:0; line-height:1.06}
+.lobby-row .rr-tx b{font-size:calc(10.5px * var(--fs)); font-weight:900; color:var(--text);
+  letter-spacing:-.2px; white-space:nowrap}
+.lobby-row .rr-tier.is-unranked .rr-tx b{color:var(--mut); font-weight:800}
+.lobby-row .rr-tx i{font-style:normal; font-size:calc(8.5px * var(--fs)); font-weight:700; color:var(--mut);
+  white-space:nowrap}
 .lobby-empty{color:var(--mut); font-size:calc(11px * var(--fs)); text-align:center; padding:18px 0}
 
 /* 6지표 육각형 레이더 — id 157: 라이트 포함 모든 테마에서 노랑+보라 */
@@ -769,9 +778,10 @@ html[data-anim="off"] .mpop{animation:none}
 .bk-head em.sub{color:var(--mut); border-style:dashed}
 .bk-head u{text-decoration:none; margin-left:auto; font-size:calc(9.5px * var(--fs)); font-weight:800; color:var(--mut); white-space:nowrap}
 .bk-row{display:flex; align-items:center; gap:6px; min-width:0; min-height:30px}
-.bk-lab{flex:0 0 44px; display:flex; flex-direction:column; line-height:1.02}
-.bk-lab b{font-size:calc(10px * var(--fs)); font-weight:900; color:var(--sub)}
-.bk-lab i{font-style:normal; font-size:calc(8px * var(--fs)); font-weight:700; color:var(--mut)}
+/* 🏗️ [20차 id 264] 부제('많이 한'·'승률 높은')를 빼고 제목만 — 글씨를 키운 만큼 칸도 글자에 맞춘다 */
+.bk-lab{flex:0 0 auto; min-width:44px; display:flex; align-items:center; line-height:1}
+.bk-lab b{font-size:calc(12.5px * var(--fs)); font-weight:900; color:var(--sub);
+  letter-spacing:-.3px; white-space:nowrap}
 .bk-row.best .bk-lab b{color:var(--green)}
 .bk-chips{display:flex; gap:6px; min-width:0; flex:1 1 auto; justify-content:space-between}
 .mdp .chip{display:flex; align-items:center; gap:6px; min-width:0; flex:0 1 auto; padding:2px 6px 2px 2px; border-radius:9px;
@@ -1184,8 +1194,8 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .bk-head em{font-size:calc(9px * var(--fs)); padding:0 5px}
   .bk-head u{min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:calc(9px * var(--fs))}
   .bk-row{gap:5px; min-height:26px}
-  .bk-lab{flex:0 0 38px}
-  .bk-lab b{font-size:calc(9.5px * var(--fs))}
+  .bk-lab{min-width:38px}
+  .bk-lab b{font-size:calc(11px * var(--fs))}
   .bk-chips{gap:4px; overflow:hidden}
   .mdp .chip{gap:4px; padding:1px 5px 1px 1px}
   .chip .pt{width:22px; height:22px; border-radius:6px}
@@ -1305,4 +1315,29 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .mpop-best-row .val i{font-size:calc(11px * var(--fs))}
   .mpop-center .mpop-sec-head h4{font-size:calc(12px * var(--fs)); letter-spacing:1.2px; padding:3px 9px}
   .mpop-sec-head h4{font-size:calc(12.5px * var(--fs)); letter-spacing:1.2px}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [20차 id 263] 대기실 인원 행 — 넓고 높은 창은 닉네임 14px, 좁거나 낮은 창은 12.5px
+   · 닉네임 아래 서브라인(주/부포지션 · 솔랭)을 없애 한 줄로 만들었으니, 그만큼 이름을 키운다.
+   · 1180×720(최소 창)은 줄 높이가 21px 남짓으로 눌린다 → 안쪽 요소(내부티어 배지 20px·포지션 아이콘)를
+     줄 상자 안에 꼭 맞춰 잘림을 없애고(예전엔 배지가 줄 밖으로 2px 삐져나왔다), 줄 사이 간격·좌우 여백을
+     조금 덜어 이름 칸을 벌어 준다.
+   · 좁은 폭(≤1500)에서는 티어 엠블럼을 감춰 이름 칸을 지킨다(이름표 '언랭'·'다이아'는 그대로).
+   · 이 블록은 파일 맨 끝 — 어떤 미디어쿼리보다 나중에 적용돼 작은 창이 기본 창보다 커지지 않는다.
+   ══════════════════════════════════════════════════════════════════ */
+@media (max-width:1500px){
+  .lobby-row .rr-emblem{display:none}
+}
+@media (max-width:1500px), (max-height:820px){
+  .lobby-row{gap:5px; padding:0 6px}
+  .lobby-row .rr-inner{min-width:30px; font-size:calc(9.5px * var(--fs)); padding:3px 4px}
+  .lobby-row .rr-role{width:22px; height:20px}
+  .lobby-row .rr-role svg{width:15px; height:15px}
+  .lobby-row .rr-role .rr-sub{right:-4px; bottom:-1px; width:11px; height:11px}
+  .lobby-row .rr-role .rr-sub svg{width:10px; height:10px}
+  .lobby-row .rr-tag{font-size:calc(9px * var(--fs))}
+  .lobby-row .rr-tx b{font-size:calc(9.5px * var(--fs))}
+  .lobby-row .rr-tx i{font-size:calc(8px * var(--fs))}
+  .lobby-row .rr-emblem{width:16px; height:16px}
 }
