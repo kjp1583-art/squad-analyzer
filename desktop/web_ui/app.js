@@ -755,7 +755,13 @@
   // 🎵 [18차 id 256] 아리 일러스트 BGM — 일러스트 토글이 켜져 있는 동안 반복 재생한다.
   //  · 토글 바로 아래에 재생/멈춤 버튼 · 진행 바 · 음량 슬라이더를 보이고, 끄면 음악도 멈추고 바를 숨킨다.
   //  · WebView2·브라우저는 첫 조작 전 자동재생을 막을 수 있다 → 막히면 그 다음 클릭·키 입력에서 한 번만 재개한다.
-  const BGM = { el: null, want: false, vol: 60, armed: false };
+  //  · [19차 id 262] 아리님 — "볼륨 초기 설정 5%로 맞춰줘 · 일시정지 버튼이 안 먹힌다".
+  //    기본 음량 60 → 5%. 일시정지가 안 먹히던 원인은 두 가지였다:
+  //     ① 재생 버튼(#bgmPlay) 핸들러가 늘 bgmStart()(= play())만 불렀다 — ❚❚ 를 눌러도 다시 재생.
+  //     ② 화면은 1초마다 스냅샷을 받아 syncControls → setSideArt → bgmSetEnabled(true) 를 타는데,
+  //        이 함수가 매번 bgmStart() 를 불러 **멈춘 음악을 곧바로 다시 틀었다**(사용자가 멈춰도 1초 뒤 부활).
+  //     → 재생 버튼은 재생/일시정지를 토글하고, bgmSetEnabled 는 '꺼짐 → 켜짐'으로 바뀔 때만 새로 튼다.
+  const BGM = { el: null, want: false, vol: 5, armed: false, auto: false };
 
   function bgmEl() {
     if (!BGM.el) BGM.el = $('#ahriBgm');
@@ -820,17 +826,24 @@
       document.removeEventListener('pointerdown', resume, true);
       document.removeEventListener('keydown', resume, true);
       BGM.armed = false;
-      if (BGM.want) bgmStart();
+      // [19차 id 262] 한 번 멈춘 뒤(사용자가 ❚❚)에는 재개하지 않는다 — 자동재생만 풀린 경우에 이어 튼다.
+      if (BGM.want && BGM.auto) bgmStart();
     };
     document.addEventListener('pointerdown', resume, true);
     document.addEventListener('keydown', resume, true);
   }
 
   function bgmSetEnabled(on) {
-    BGM.want = !!on;
-    bgmBar(BGM.want);
-    if (!BGM.want) { bgmPause(true); return; }
-    bgmStart();
+    on = !!on;
+    const was = BGM.want;
+    BGM.want = on;
+    bgmBar(on);
+    if (!on) {
+      if (was) bgmPause(true);            // 끄면 정지 + 처음으로
+      return;
+    }
+    // 🏗️ [19차 id 262] 이미 켜져 있던 경우에는 다시 틀지 않는다 — 1초 폴링이 일시정지를 되살리던 원인
+    if (!was) { BGM.auto = true; bgmStart(); }
   }
 
   function bindBgm() {
@@ -840,8 +853,13 @@
     bar._bgmBound = true;
     a.loop = true;
     a.volume = Math.max(0, Math.min(1, BGM.vol / 100));
-    $('#bgmPlay').addEventListener('click', () => { BGM.want = true; bgmStart(); });
-    $('#bgmStop').addEventListener('click', () => bgmPause(true));
+    $('#bgmPlay').addEventListener('click', () => {
+      // 🏗️ [19차 id 262] ▶ = 재생, ❚❚ = 일시정지 (예전에는 늘 play() 만 불러 일시정지가 안 먹혔다)
+      const el = bgmEl();
+      if (el && !el.paused) { BGM.want = true; BGM.auto = false; bgmPause(false); return; }
+      BGM.want = true; BGM.auto = true; bgmStart();
+    });
+    $('#bgmStop').addEventListener('click', () => { BGM.auto = false; bgmPause(true); });
     const vol = $('#bgmVol');
     if (vol) {
       vol.value = String(BGM.vol);
@@ -1006,6 +1024,10 @@
     S.drawerOpen = true;
     S.savedSnapshot = settingsToDraft(settingsOf());   // 서랍을 연 순간의 '저장된' 설정
     S.draft = Object.assign({}, S.savedSnapshot);
+    // 🏗️ [19차 id 260] 아리님 — "레드, 블루팀 멤버 상세 팝업창을 연 상태로 설정창을 열면 ...
+    //  설정창 위에 얹혀버리는 현상". 설정창을 열 때 열려 있는 매치업 팝업·대기실 멤버 상세를 함께 닫는다.
+    try { window.dispatchEvent(new CustomEvent('squad:closepanels')); } catch (e) {}
+    if (window.__mpop && typeof window.__mpop.closeAllPanels === 'function') window.__mpop.closeAllPanels();
     show($('#drawer'), true);
     show($('#drawerScrim'), true);
     buildSwatches();

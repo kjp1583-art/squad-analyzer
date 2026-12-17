@@ -501,6 +501,14 @@
         else closeAll();
         return;
       }
+      // 🏗️ [19차 id 258] 아리님 — "좌우 팀 멤버 상세 창 클릭 시 클릭한 그 창만 닫히는 기능 복구".
+      //  블루·레드 팀 창 안(본문·아이콘·글자 포함)을 누르면 **그 팀 창만** 접힌다. ✕ 와 같은 동작.
+      const ws = e.target.closest('.mpop[data-side="blue"], .mpop[data-side="red"]');
+      if (ws) {
+        e.stopPropagation();
+        close(ws.dataset.side, true);
+        return;
+      }
       const w = e.target.closest('.mpop-center');
       if (!w) return;
       e.stopPropagation();
@@ -1832,18 +1840,32 @@
         if (S.modalKind) { closeGraphModal(); return; }
         if (S.blue || S.red) closeAll();
       });
-      // 🏗️ [18차 id 254] 17차 id 246의 '어디를 눌러도 닫힘'(문서 캡처 단계 closeAll)을 되돌린다 —
-      //  아리님: "지금은 화면 자체 어딜 눌러도 꺼지니까 동시에 멤버 상세 페이지를 열 수가 없어".
-      //  이제 매치업 팝업은 **가운데 MATCH UP 창을 눌렀을 때만** 닫힌다(위 stage.onclick).
-      //  화면의 다른 곳(반대편 슬롯·대기실 인원·탭·바깥 배경)을 눌러도 팝업은 그대로 유지된다.
-      //  문서 단계에서는 대기실 상세(.mdp)의 '바깥 클릭 닫기'만 남긴다.
+      // 🏗️ [19차 id 261] 아리님 — "바깥 클릭해도 사라지는 기능도 빠졌어 그것도 다시 구현해줘".
+      //  18차에서 전부 지웠던 바깥 클릭 닫기를, 대기실 인원 행(id 254: 매치업 유지 + 상세 동시 열림)을
+      //  건드리지 않는 선에서 되살린다.
+      //   · 매치업 창(.mpop) 안 → 위 stage.onclick 이 판단(가운데=전체, 좌우=그 창만)
+      //   · 팀 슬롯 · 대기실 인원 리스트 · 대기실 상세(.mdp) · 지표 모달 · 설정 서랍 → 매치업 유지
+      //   · 그 밖의 화면(빈 배경·보드 여백·상단/사이드바·탭) → 매치업 닫힘
       document.addEventListener('click', (e) => {
+        const t = e.target;
+        // 대기실 상세(.mdp) 바깥 클릭 = 상세 닫기 (기존 유지)
         if (MDP.name) {
-          if (e.target.closest('.mdp-stage') || e.target.closest('.lobby-row')) return;
-          if (e.target.closest('#graphModal')) return;
-          mdpClose();
+          const keep = t.closest('.mdp-stage') || t.closest('.lobby-row') || t.closest('.lobby-list')
+            || t.closest('#graphModal') || t.closest('#drawer') || t.closest('#drawerScrim');
+          if (!keep) mdpClose();
         }
+        // 매치업 팝업 바깥 클릭 = 매치업 닫기
+        if (!S.blue && !S.red) return;
+        const keepMp = t.closest('.mpop')                    // 창 안 — stage.onclick 담당
+          || t.closest('#blueSlots') || t.closest('#redSlots')  // 팀 슬롯(반대편 창 열기/닫기)
+          || t.closest('.lobby-row') || t.closest('.lobby-list') // 대기실 인원(상세를 연다)
+          || t.closest('.mdp-stage')                          // 대기실 상세
+          || t.closest('#graphModal')                         // 지표 확대 모달
+          || t.closest('#drawer') || t.closest('#drawerScrim'); // 설정 서랍
+        if (!keepMp) closeAll();
       });
+      // 🏗️ [19차 id 260] 설정창을 열면 매치업 팝업·대기실 상세를 함께 닫는다(app.js openDrawer 가 알린다).
+      window.addEventListener('squad:closepanels', () => { closeAll(); if (MDP.name) mdpClose(); });
       window.addEventListener('resize', () => { layout(); mdpLayout(); if (S.modalKind === 'hex') placeHexModal(); });
     }
   }
@@ -1852,6 +1874,8 @@
 
   window.__mpop = {
     open, close, closeAll, setTab, openGraphModal, closeGraphModal, drawHex, buildLobby, applyState,
+    // 🏗️ [19차 id 260] 설정창을 열 때 팝업을 전부 닫는 통로(검사·다른 화면에서도 호출)
+    closeAllPanels: () => { closeAll(); if (MDP.name) mdpClose(); },
     ordinal, axisPos, metricCeil, mdpOpen,
     renderGhost, setGhostTab: (t) => { S.gtab = t === 'pick' ? 'pick' : 'ban'; renderGhost(S.snap && S.snap.ghost); },
     setLane: (lane, main) => {                       // [15차 id 229] 검사용 — 탭 상태를 직접 세팅

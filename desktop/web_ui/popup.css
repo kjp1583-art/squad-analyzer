@@ -186,9 +186,16 @@
 
 /* ── 모스트 챔피언 (POINT PICKS) ─────────────────────────── */
 .mpop-picks{flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:9px}
-.mpop-champ{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:6px 5px; border-radius:12px;
+.mpop-champ{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:4px 5px; border-radius:12px;
   min-height:0; border:1px solid color-mix(in srgb, var(--text) 6%, transparent); background:color-mix(in srgb, var(--text) 2.5%, transparent)}
-.mpop-champ .tile{position:relative; width:54px; height:54px; flex:0 0 auto; border-radius:11px; overflow:hidden;
+/* 🏗️ [19차 id 258] 아리님 — "포인트 픽 챔피언 이름 윗부분 잘림".
+   원인: 카드 높이가 내용(아이콘 54 + 이름 18.5 + 전적 16.2 + 패딩/간격)보다 작아 flex 가
+   이름 줄(.nm)을 18.5 → 11.8px 로 눌러 버렸고, 그 줄의 overflow:hidden 이 글자 위아래를 잘랐다.
+   → 이름·전적 줄은 절대 줄어들지 않게(flex:0 0 auto) 하고, 카드 안에서 아이콘 54→52 · 패딩 6→4 ·
+     줄 간격 3→2 로 이름 두 줄 자리를 만들어 카드 높이(--h-picks 128, 낮은 창 108) 안에 다 들어오게 한다.
+     실측(1600×900·1300×900·1600×720·1180×720): 이름 줄 19.8px/15.6px, scrollHeight == clientHeight. */
+.mpop-champ .nm,.mpop-champ .rec{flex:0 0 auto}
+.mpop-champ .tile{position:relative; width:52px; height:52px; flex:0 0 auto; border-radius:11px; overflow:hidden;   /* 19차 id 258: 54 → 52(이름 줄 자리) */
   display:flex; align-items:center; justify-content:center;
   background:linear-gradient(160deg, color-mix(in srgb, var(--mp) 20%, var(--raised)), var(--bg));
   border:1px solid color-mix(in srgb, var(--mp) 32%, var(--line-strong));
@@ -198,9 +205,9 @@
 /* 🏗️ [16차 id 239-2-1 → 17차 id 249] 넓은 창(기본)에서 포인트 픽·고승률 챔피언 글씨를 한 단계 더 키운다.
    좁은 창(≤1400)·낮은 창(≤820)에서는 아래 미디어쿼리의 컴팩트 값이 남아 '작은 창이 더 크게' 보이는 일이 없다. */
 .mpop-champ .nm{font-size:calc(16.5px * var(--fs)); font-weight:800; color:var(--sub); max-width:100%;
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.12}        /* 17차 id 249: 13 → 16.5 */
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.2}         /* 17차 id 249: 13 → 16.5 · 19차 id 258: 1.12 → 1.2(글자 위아래 여유) */
 .mpop-champ .rec{font-size:calc(15px * var(--fs)); font-weight:800; letter-spacing:.2px; color:var(--mut);
-  font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.08}              /* 17차 id 249: 12 → 15 */
+  font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.12}             /* 17차 id 249: 12 → 15 · 19차 id 258: 1.08 → 1.12 */
 .mpop-champ .rec b{font-weight:900}
 .mpop-champ .rec b.w{color:var(--green)}
 .mpop-champ .rec b.l{color:var(--red)}
@@ -925,6 +932,10 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp.is-closing::after{content:""; position:absolute; inset:0; z-index:6; pointer-events:none;
   background:var(--mp); opacity:0; animation:mdpFoldVeil .62s linear both}
 @keyframes mdpFoldVeil{0%,54%{opacity:0} 60%,100%{opacity:1}}
+/* 🏗️ [19차 id 259] 아리님 — "대기실 멤버 상세 팝업창 띄울 때 가로선이 살짝 늦게 사라지는 거"
+   예전에는 34%에 선이 다 자란 뒤 44%까지 그대로 남아 있다가 54%에야 사라져서, 창이 펼쳐지기
+   시작한 38% 뒤로도 가로선이 ~0.14초 남았다. 이제 32%에서 다 자란 선이 38%(창 펼침 시작)에
+   정확히 opacity 0 이 된다 — 펼쳐지는 창 위에 선이 얹히지 않는다. */
 /* 🏗️ [18차 id 255] 아리님 — "선이 중간 사이즈부터 나와서 길어지는 느낌"
    예전에는 0% scaleX(.04)에서 10%(64ms)에 걸쳐 단번에 전체 폭이 됐다 — 첫 보이는 프레임이
    이미 반쯤 자란 선이라 '중간 크기에서 튀어나와 길어진' 것처럼 보였다.
@@ -932,16 +943,15 @@ html[data-anim="off"] .mpop{animation:none}
 @keyframes mdpDraw{
   0%{transform:scaleX(0); opacity:.35}
   8%{transform:scaleX(.06); opacity:1}
-  34%{transform:scaleX(1); opacity:1}
-  44%{transform:scaleX(1); opacity:1}
-  54%{transform:scaleX(1); opacity:0}
+  32%{transform:scaleX(1); opacity:1}
+  38%{transform:scaleX(1); opacity:0}   /* 🏗️ [19차 id 259] 창이 펼쳐지기 시작하는 38%와 동시에 선이 완전히 사라진다 */
   100%{transform:scaleX(1); opacity:0}
 }
 @keyframes mdpDotIn{
   0%{transform:scale(.2); opacity:.3}
   8%{transform:scale(1); opacity:1}
-  34%{opacity:1}
-  48%{opacity:0}
+  32%{opacity:1}
+  38%{opacity:0}                        /* 🏗️ [19차 id 259] 가운데 점도 창 펼침 시작과 함께 사라진다 */
   100%{opacity:0}
 }
 @keyframes mdpSpread{
@@ -1245,6 +1255,9 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .mpop{--h-top:42px; --h-hero:108px; --h-picks:108px; --h-best:124px; --h-foot:24px}
   .mpop-sec-head{flex-basis:22px}
   .mpop-champ .tile{width:44px; height:44px}
+  /* 🏗️ [19차 id 258] 넓지만 낮은 창(예: 1600×720)에서도 카드 안에 글자가 다 들어오게 —
+     낮은 창에서는 아이콘(44)에 맞춰 패딩·간격도 좁은 창 컴팩트 값으로 내린다. */
+  .mpop-champ{padding:4px 3px; gap:2px}
   .mpop-best-row .tile{width:30px; height:30px}
   /* 🏗️ [17차 id 249] 글씨 크기는 여기서 더 키우지 않는다 — 좁은 창(≤1400) 컴팩트 값이 그대로 쓰인다.
      (창이 작아질수록 글씨가 커지던 원인: 이 블록이 뒤에서 12/10.5/13.5/18/10.5 로 덮어썼다) */

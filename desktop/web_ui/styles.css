@@ -362,8 +362,8 @@ html[data-anim="off"] .side-poster{display:block}
 .restore-chip svg{width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round}
 
 /* ── 설정 서랍 ───────────────────────────────────────────── */
-.drawer-scrim{position:fixed; inset:0; background:rgba(3,6,12,.55); backdrop-filter:blur(2px); z-index:40}
-.drawer{position:fixed; top:0; right:0; bottom:0; width:min(420px, 92vw); z-index:41; display:flex; flex-direction:column;
+.drawer-scrim{position:fixed; inset:0; background:rgba(3,6,12,.55); backdrop-filter:blur(2px); z-index:88}   /* 🏗️ [19차 id 260] 40 → 88: 매치업(45)·대기실 상세(60)보다 항상 위 */
+.drawer{position:fixed; top:0; right:0; bottom:0; width:min(420px, 92vw); z-index:89; display:flex; flex-direction:column;   /* 🏗️ [19차 id 260] 41 → 89 */
   /* 설정 서랍은 글자 크기(--fs)를 따라가지 않는다 — 슬라이더를 잡고 조절할 때 위 칸들이 커지며
      페이더가 손가락 밑에서 밀려나지 않게 항상 같은 자리·같은 크기로 고정한다. */
   --fs:1;
@@ -472,7 +472,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px
 .voice-now{font-size:calc(10px * var(--fs)); color:var(--mut)}
 
 /* ── 토스트 ──────────────────────────────────────────────── */
-.toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:60;
+.toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:96;   /* 🏗️ [19차 id 260] 설정 서랍(89) 위에 보이도록 60 → 96 */
   background:color-mix(in srgb, var(--bg-bar) 96%, transparent); border:1px solid var(--line-strong);
   color:var(--text); font-size:calc(11.5px * var(--fs)); font-weight:700; padding:10px 16px; border-radius:999px;
   box-shadow:0 10px 30px rgba(0,0,0,.45)}
