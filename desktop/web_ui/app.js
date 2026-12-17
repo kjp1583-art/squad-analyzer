@@ -401,14 +401,14 @@
       if (champs._html !== html) { champs.innerHTML = html; champs._html = html; }
     }
     const wr = $('[data-wr]', el);
-    if (wr) {
-      const pct = slot.empty ? 0 : Math.max(0, Math.min(100, slot.wr == null ? 0 : slot.wr));
-      wr.style.width = pct + '%';
-    }
-    // [12차 id 209-2] 카드 하단 승률 바마다 실제 승률 % 숫자 — 비어 있는 칸은 '—'
+    const wrPct = slot.empty ? 0 : Math.max(0, Math.min(100, slot.wr == null ? 0 : slot.wr));
+    if (wr) wr.style.width = wrPct + '%';
+    // [12차 id 209-2 → 14차 id 222] 카드 하단 승률 바마다 실제 승률 % 숫자 — 비어 있는 칸은 '—'
+    //  · 숫자는 트랙 끝이 아니라 **채워진 바가 끝나는 지점**을 따라간다(--wr, styles.css)
     const wpct = $('[data-wrpct]', el);
     if (wpct) {
       const w = slot.empty || slot.wr == null ? null : Number(slot.wr);
+      wpct.style.setProperty('--wr', String(wrPct));
       wpct.textContent = w == null || !isFinite(w)
         ? '—'
         : (Math.abs(w - Math.round(w)) < 0.05 ? Math.round(w) + '%' : w.toFixed(1) + '%');

@@ -115,8 +115,9 @@
         <div class="side-veil"></div>
       </div>
 
-      <!-- 🗒 [11차 id 201·202] 메모 — 오른쪽 패널에서 아무 탭도 안 눌린 '뒷배경 모드'에서만 보인다
-           (자동 저장 · 숨기면 배경만 깔끔히 보이고 '메모' 버튼으로 다시 꺼낸다) -->
+      <!-- 🗒 [11차 id 201·202 → 14차 id 213-1] 메모 — 오른쪽 패널에서 아무 탭도 안 눌린
+           '뒷배경 모드'의 **기본은 빈 화면**이다. '🗒 메모 열기' 버튼(또는 빈 화면 클릭)으로 열고,
+           '접기'로 닫는다(자동 저장). -->
       <section class="side-memo" id="sideMemo" hidden aria-label="메모">
         <header class="memo-head">
           <b>메모</b><span id="memoState">자동 저장</span>
@@ -124,14 +125,15 @@
         </header>
         <textarea id="memoText" spellcheck="false" placeholder="자유롭게 적어 두세요. 여기에 쓴 글은 이 PC에 자동 저장됩니다."></textarea>
       </section>
-      <button class="memo-open" id="memoShow" type="button" hidden title="메모 다시 보기">🗒 메모</button>
+      <button class="memo-open" id="memoShow" type="button" hidden title="메모 열기 (빈 화면이 기본)">🗒 메모 열기</button>
 
       <div class="side-stack">
         <!-- 🎨 [아리 요청 129] 오른쪽 패널 탭 3개 — 대기실 인원 리스트 / 시너지 정보 / 고스트밴픽왕 -->
         <div class="side-tabs three" id="sideTabs" role="tablist" aria-label="오른쪽 패널 보기">
-          <button class="side-tab" type="button" data-view="lobby" role="tab" aria-selected="false"
+          <!-- [14차 id 213-2] 첫 화면 기본 탭 = 대기실 인원 리스트(일반) / 고스트밴픽왕(스해분PRO) -->
+          <button class="side-tab on" type="button" data-view="lobby" role="tab" aria-selected="true"
                   title="대기실 인원 리스트 · 하단 그래프가 6지표 육각형으로 바뀝니다">대기실 인원 리스트</button>
-          <button class="side-tab on" type="button" data-view="synergy" role="tab" aria-selected="true"
+          <button class="side-tab" type="button" data-view="synergy" role="tab" aria-selected="false"
                   title="고승률 시너지 · 역시너지 · 적팀 인간상성">시너지 정보</button>
           <!-- 👻 [2026-12-17 아리 id 163] 고스트밴픽왕 — 스해분PRO 유료 탭(금색 강조) -->
           <button class="side-tab tab-ghost" type="button" data-view="ghost" role="tab" aria-selected="false"
@@ -139,20 +141,20 @@
         </div>
 
         <!-- 🎨 [아리 요청 129] 대기실 인원 리스트 뷰 (+ 하단 6지표 육각형 레이더) -->
-        <div class="side-view" id="viewLobby" hidden>
+        <div class="side-view" id="viewLobby">
           <div class="lobby-head">
             <b>롤 대기실</b><span id="lobbyCount">0명 접속</span><em>행을 누르면 멤버 팝업</em>
           </div>
           <div class="lobby-list" id="lobbyList"></div>
           <article class="radar-card radar6" id="radar6Card">
             <header>
-              <h3>6지표 레이더</h3>
+              <h3>전투력 지표</h3>
               <span class="radar-legend"><i class="lg-blue"></i>10인 평균 (50%)<i class="lg-red"></i>선택 멤버</span>
               <button class="mini-btn inline" id="radar6Expand" type="button" title="그래프 크게 보기 (더블클릭)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
               </button>
             </header>
-            <svg class="radar radar-hex" id="radar6" viewBox="0 0 320 190" role="img" aria-label="6지표 레이더"></svg>
+            <svg class="radar radar-hex" id="radar6" viewBox="0 0 320 190" role="img" aria-label="전투력 지표"></svg>
             <p class="radar-hint" id="radar6Hint">멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균(50%) · 바깥 테두리 10명 중 1위(100%)</p>
           </article>
         </div>
@@ -163,7 +165,7 @@
         </div>
 
         <!-- 시너지 정보 뷰 (기존) -->
-        <div class="side-view" id="viewSynergy">
+        <div class="side-view" id="viewSynergy" hidden>
         <div class="syn-group" id="synGroup">
         <article class="synergy synergy-good" id="synGood">
           <header>
@@ -384,16 +386,18 @@
     </div>
   </div>
 
-  <!-- 🎨 [아리 요청 130] 하단 그래프(오각형/육각형) 더블클릭 → 확대 모달 -->
+  <!-- 🎨 [아리 요청 130 → 14차 id 225] 하단 그래프(오각형/육각형) **한 번 클릭** → 확대 모달 -->
   <div class="gmodal-scrim" id="graphModal" hidden>
     <div class="gmodal" role="dialog" aria-modal="true" aria-labelledby="graphModalTitle">
       <header>
         <h3 id="graphModalTitle">라인 전투력</h3>
+        <!-- 👤 [14차 id 226-3] 확대한 멤버의 내부티어 · 롤티어 · 주/부라인 — 10인 평균만일 때는 숨김 -->
+        <div class="gmodal-meta" id="graphModalMeta" hidden></div>
         <span class="gmodal-legend"><i class="rd-a"></i><span id="gmLegA">블루</span><i class="rd-b"></i><span id="gmLegB">레드</span></span>
         <button class="gmodal-x" id="graphModalClose" type="button" aria-label="닫기">✕</button>
       </header>
-      <div class="gmodal-body"><svg id="graphModalSvg" viewBox="0 0 720 600" role="img" aria-label="확대된 레이더 그래프"></svg></div>
-      <p class="gmodal-foot"><b>ESC</b> 또는 바깥 클릭으로 닫기<span>더블클릭한 그래프를 크게 보여 드려요</span></p>
+      <div class="gmodal-body"><svg id="graphModalSvg" viewBox="0 0 720 600" role="img" aria-label="확대된 전투력 지표"></svg></div>
+      <p class="gmodal-foot"><b>ESC</b> 또는 바깥 클릭으로 닫기<span>클릭한 그래프를 크게 보여 드려요</span></p>
     </div>
   </div>
 

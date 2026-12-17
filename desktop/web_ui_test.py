@@ -2334,7 +2334,9 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertIn("function ordinal", js)
         self.assertIn("rr-inner", js)
         self.assertIn("function lobbyRows", js)
-        self.assertIn("dblclick", js)
+        # [14차 id 225] 더블클릭 → 한 번 클릭으로 확대
+        self.assertNotIn("dblclick", js, "더블클릭 핸들러 제거")
+        self.assertIn("if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex');", js)
         self.assertIn("openGraphModal('hex')", js)
         self.assertIn("openGraphModal('pent')", js)
         self.assertIn("function renderGhost", js)
@@ -2839,7 +2841,7 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn("--mpop-sd", css, "옆 창 지연/즉시")
         self.assertIn("@keyframes mpopDraw{", css)
         self.assertIn("0%{transform:scaleY(0); opacity:0}", css, "가운데 점에서 위아래로")
-        self.assertIn("70%{transform:scaleY(1); opacity:1}", css)
+        self.assertIn("75%{transform:scaleY(1); opacity:1}", css)
         self.assertIn("var(--green)", css, "12차: 초록 세로선")
         self.assertIn("@keyframes mpopCenterIn{from{transform:scaleX(0)", css, "좌우 펼침")
         self.assertIn("@keyframes mpopSideInBlue{from{transform:translateX(70%)", css, "가운데→왼쪽")
@@ -2858,18 +2860,19 @@ class EleventhBuild11Test(unittest.TestCase):
         js = self.popup_js
         self.assertIn("mEl.classList.add('is-opening')", js)
         self.assertIn("el.classList.add('is-closing')", js)
-        self.assertIn("MDP.timer = setTimeout(finish, 420);", js, "닫기 역재생 뒤 숨김")
+        self.assertIn("MDP.timer = setTimeout(finish, 520);", js, "닫기 역재생 뒤 숨김")
         self.assertIn("clearTimeout(MDP.timer);", js)
         css = self.popup_css
         self.assertIn(".mdp.is-opening{", css)
         self.assertIn(".mdp.is-closing{", css)
         self.assertIn("@keyframes mdpSpread{", css)
-        self.assertIn("0%{transform:scale(0,0.008)", css, "가운데 가로줄에서 시작")
-        self.assertIn("45%{transform:scale(1,0.008)", css, "가로줄이 좌우로 먼저")
-        self.assertIn("100%{transform:scale(1,1)", css, "그 뒤 위아래로 펼침")
+        # [14차 id 214-2] scale 로 찌부러뜨리지 않고 clip-path 로 '가로줄'에서 펼친다
+        self.assertIn("0%{clip-path:inset(50% 0 50% 0); opacity:0}", css, "가운데 가로줄에서 시작")
+        self.assertIn("30%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", css, "가로줄이 좌우로 먼저")
+        self.assertIn("100%{clip-path:inset(0 0 0 0); opacity:1}", css, "그 뒤 위아래로 펼침")
         self.assertIn("@keyframes mdpFold{", css)
-        self.assertIn("55%{transform:scale(1,0.008)", css, "닫기는 위아래로 접힌 뒤")
-        self.assertIn("100%{transform:scale(0,0.008)", css, "가로줄이 가운데로 수축")
+        self.assertIn("62%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", css, "닫기는 위아래로 접힌 뒤")
+        self.assertIn("100%{clip-path:inset(calc(50% - 1px) 50% calc(50% - 1px) 50%); opacity:1}", css, "가로줄이 가운데로 수축")
 
     # ── 7. id 198: 확대창 애니메이션 ─────────────────────────────────
     def test_id198_graph_modal_zoom_animation(self):
@@ -2907,7 +2910,7 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn("closeGraphModal();", gm, "확대된 창 자체 클릭도 닫기")
         self.assertIn("e.target.closest('#side')", gm, "우측 대기실 조작은 방해하지 않는다")
 
-    # ── 10. id 201·202: 오른쪽 패널 메모(뒷배경 모드) + 자동 저장 + 숨기기/보이기 ──
+    # ── 10. id 201·202 → 14차 id 213-1: 오른쪽 패널 메모(뒷배경 모드) + 자동 저장 + 열기/접기 ──
     def test_id201_202_side_memo(self):
         html = self.html
         for frag in ('id="sideMemo"', 'id="memoText"', 'id="memoHide"', 'id="memoShow"', 'id="memoState"'):
@@ -2915,15 +2918,17 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn('id="sideMemo" hidden', html, "탭이 눌려 있는 동안은 숨김")
         js = self.popup_js
         self.assertIn("const MEMO_KEY = 'squad_memo_v1';", js)
-        self.assertIn("const MEMO_HIDE_KEY = 'squad_memo_hidden_v1';", js)
+        # [14차 id 213-1] '숨김' 기억 → '열어 둠' 기억으로 바꿔 기본값을 닫힘(빈 화면)으로
+        self.assertIn("const MEMO_OPEN_KEY = 'squad_memo_open_v1';", js)
         self.assertIn("window.localStorage.setItem", js, "이 PC에 자동 저장")
         self.assertIn("applyMemo();", js)
         tab = js.split("function applyTabView()", 1)[1].split("function renderGhost", 1)[0]
-        self.assertIn("applyMemo();", tab, "탭이 모두 풀리면(접힘) 메모가 보인다")
+        self.assertIn("applyMemo();", tab, "탭이 모두 풀린 뒷배경 모드도 메모 상태를 반영")
         self.assertIn("side.classList.contains('is-collapsed')", js)
-        self.assertIn("box.hidden = !(collapsed && !hiddenByUser);", js)
-        self.assertIn("memoWrite(MEMO_HIDE_KEY, '1')", js, "숨기기")
-        self.assertIn("memoWrite(MEMO_HIDE_KEY, '0')", js, "다시 보이기")
+        self.assertIn("const opened = memoRead(MEMO_OPEN_KEY) === '1';", js)
+        self.assertIn("box.hidden = !(collapsed && opened);", js, "직접 열었을 때만 메모가 뜬다")
+        self.assertIn("memoWrite(MEMO_OPEN_KEY, '0')", js, "접기")
+        self.assertIn("memoWrite(MEMO_OPEN_KEY, '1')", js, "메모 열기")
         self.assertIn("memoTimer = setTimeout(", js, "입력 멈추면 250ms 뒤 저장")
         css = self.popup_css
         self.assertIn(".side-memo{position:absolute;", css)
@@ -2989,13 +2994,17 @@ class TwelfthBuild12Test(unittest.TestCase):
         draw = css.split(".mpop-draw{", 1)[1].split("}", 1)[0]
         self.assertIn("var(--green)", draw, "12차: 빛나는 초록 세로선")
         self.assertIn("transform-origin:center center", draw, "한가운데 점에서 위아래로")
-        self.assertIn("box-shadow:0 0 14px var(--green)", draw, "glow")
-        self.assertIn(".mpop-draw::before{", css, "가운데 점")
+        self.assertIn("box-shadow:0 0 16px var(--green)", draw, "glow")
+        # [14차 id 214-1] 점은 선과 분리한 별도 요소(.mpop-dot) — 선의 scaleY 에 늘어나 밖으로 삐져나오지 않는다
+        self.assertIn(".mpop-dot{", css, "가운데 점")
+        dot = css.split(".mpop-dot{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:2px; height:2px", dot, "점 두께 = 선 두께")
+        self.assertNotIn(".mpop-draw::before{", css, "선 안에 붙어 같이 늘어나던 점 제거")
         kf = css.split("@keyframes mpopDraw{", 1)[1].split("@keyframes", 1)[0]
         self.assertIn("0%{transform:scaleY(0)", kf)
-        self.assertIn("70%{transform:scaleY(1)", kf)
-        # 3-2: 세로선 0.34 + 가운데 0.28 지연 + 0.26 = 0.54 / 옆 창 0.44 지연 + 0.30 = 0.74
-        self.assertIn("animation:mpopDraw .34s", css)
+        self.assertIn("75%{transform:scaleY(1); opacity:1}", kf)
+        # 3-2: 세로선 0.38(+0.05 지연) + 가운데 0.28 지연 + 0.26 = 0.54 / 옆 창 0.44 지연 + 0.30 = 0.74
+        self.assertIn("animation:mpopDraw .38s", css)
         self.assertIn("animation:mpopCenterIn .26s cubic-bezier(.2,.9,.3,1) .28s both", css)
         self.assertIn("animation:mpopSideInBlue .30s cubic-bezier(.2,.9,.3,1) var(--mpop-sd,0s) both", css)
         self.assertIn("el.style.animationDelay = fresh ? '.44s' : '0s';", js)
@@ -3080,18 +3089,18 @@ class TwelfthBuild12Test(unittest.TestCase):
         css = self.popup_css
         draw = css.split(".mdp-draw{", 1)[1].split("}", 1)[0]
         self.assertIn("var(--blue)", draw, "블루팀 = 빛나는 파란 선")
-        self.assertIn("box-shadow:0 0 14px var(--blue)", draw)
+        self.assertIn("box-shadow:0 0 16px var(--blue)", draw)
         red = css.split('.mdp-stage[data-side="red"] .mdp-draw{', 1)[1].split("}", 1)[0]
         self.assertIn("var(--red)", red, "레드팀 = 빛나는 빨간 선")
         self.assertIn("@keyframes mdpDraw{", css)
 
-    # ── 10. id 206-6: 메모 빈 화면 클릭 복귀 + 더 투명 ─────────────────
+    # ── 10. id 206-6 → 14차 id 213-1: 메모 빈 화면 클릭 복귀 + 더 투명 ─────────────────
     def test_id206_6_memo_restore_and_opacity(self):
         js = self.popup_js
         seg = js.split("function bindMemo()", 1)[1].split("// ═══", 1)[0]
         self.assertIn("sideEl._memoTapBound", seg)
-        self.assertIn("if (memoRead(MEMO_HIDE_KEY) !== '1') return;", seg, "접어 둔 상태에서만")
-        self.assertIn("memoWrite(MEMO_HIDE_KEY, '0');", seg, "빈 화면 클릭 → 메모 복귀")
+        self.assertIn("if (memoRead(MEMO_OPEN_KEY) === '1') return;", seg, "메모가 닫혀 있을 때만")
+        self.assertIn("memoWrite(MEMO_OPEN_KEY, '1');", seg, "빈 화면 클릭 → 메모 열기")
         self.assertIn("e.target.closest('button, textarea, #sideTabs, #sideMemo, .memo-open')", seg)
         css = self.popup_css
         memo = css.split(".side-memo{", 1)[1].split("}", 1)[0]
@@ -3154,11 +3163,16 @@ class TwelfthBuild12Test(unittest.TestCase):
         self.assertIn("wpct.textContent", rs)
         self.assertIn("w.toFixed(1) + '%'", rs)
         self.assertIn("'%'", rs)
+        self.assertIn("wpct.style.setProperty('--wr', String(wrPct));", rs, "14차 id 222: 숫자가 바 끝점을 따라간다")
         css = self.css
         pct = css.split(".wrpct{", 1)[1].split("}", 1)[0]
-        self.assertIn("right:10px", pct, "블루 = 바 오른쪽 끝")
+        # [14차 id 222] 트랙 끝 고정 → 채워진 바가 끝나는 지점(클램핑)
+        self.assertIn("left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px))", pct,
+                      "블루 = 왼쪽에서 자라는 바의 끝점")
+        self.assertIn("transform:translateX(-50%)", pct, "끝점에 가운데 정렬")
         self.assertIn("font-variant-numeric:tabular-nums", pct)
-        self.assertIn(".team-red .slot .wrpct{left:10px; right:auto; text-align:left}", css, "레드 = 좌우대칭")
+        self.assertIn(".team-red .slot .wrpct{right:auto; text-align:center;", css, "레드 = 좌우대칭")
+        self.assertIn("calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100)", css, "레드 = 오른쪽에서 자라는 바의 끝점")
         self.assertIn(".wrline{position:absolute; left:76px; right:46px;", css)
 
 
@@ -3320,6 +3334,250 @@ class ThirteenthBuild13Test(unittest.TestCase):
         self.assertIn(".lobby-row .rr-id{overflow:hidden}", h)
         self.assertIn(".radar-hex{max-height:132px}", h)
 
+
+
+class FourteenthBuild14Test(unittest.TestCase):
+    """🏗️ 14차 id 213·214 — 오른쪽 패널 기본 탭/빈 화면 + 매치업·대기실 상세 선 애니메이션·글로우.
+
+    실제 렌더 검수는 Playwright(`work/webui-shots14/cert14.py`, 1600×900·1180×720 × 다크/라이트,
+    애니메이션 중간 프레임·라이트 글로우·빈 화면 디폴트 스크린샷)로 하고,
+    여기서는 코드 계약(기본 탭 선택 규칙·메모 기본 닫힘·선/점 분리·역재생·라이트 글로우)을 고정한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+        cls.src = read(SRC_PATH)
+        cls.ui_state = read(UI_STATE_PATH)
+
+    # ── 1. id 213-1 빈 화면이 기본 — 메모는 직접 열 때만 ───────────────
+    def test_id213_1_blank_default_and_memo_open_button(self):
+        js = self.js
+        self.assertIn("const MEMO_OPEN_KEY = 'squad_memo_open_v1';", js)
+        self.assertNotIn("MEMO_HIDE_KEY", js, "숨김 기억(11차) → 열어 둠 기억으로 교체")
+        self.assertIn("const opened = memoRead(MEMO_OPEN_KEY) === '1';", js, "기본값 = 닫힘(빈 화면)")
+        self.assertIn("box.hidden = !(collapsed && opened);", js)
+        self.assertIn("if (btn) btn.hidden = !(collapsed && !opened);", js, "빈 화면에는 '메모 열기' 버튼")
+        self.assertIn("🗒 메모 열기", self.html)
+        self.assertIn("open: () => memoRead(MEMO_OPEN_KEY) === '1'", js, "검사용 상태 노출")
+        # 빈 화면이어도 배경(아리 일러스트 자리)만 보이도록 메모 판은 기본 숨김
+        self.assertIn('id="sideMemo" hidden', self.html)
+
+    # ── 2. id 213-2 저장된 탭 → 첫 시작 기본 탭(일반 = 대기실) ──────────
+    def test_id213_2_default_tab_lobby(self):
+        js = self.js
+        self.assertIn("const SIDE_VIEW_KEY = 'squad_side_view_v1';", js)
+        self.assertIn("function savedView()", js)
+        self.assertIn("memoWrite(SIDE_VIEW_KEY, v);", js, "고른 탭을 기억")
+        self.assertIn("function applyInitialTab()", js)
+        self.assertIn("S.view = savedView() || defaultView();", js, "저장된 탭 > 권한별 기본값")
+        self.assertIn("applyInitialTab();", js.split("function applyState", 1)[1].split("function bind", 1)[0],
+                      "첫 스냅샷에서 기본 탭 결정")
+        self.assertIn("S.view = savedView() || 'lobby';", js, "첫 페인트는 대기실")
+        html = self.html
+        tab = html.split('id="sideTabs"', 1)[1].split("</div>", 1)[0]
+        i = tab.index('data-view="lobby"')
+        btn = tab[tab.rindex("<", 0, i):tab.index(">", i)]
+        self.assertIn('class="side-tab on"', btn, "대기실 탭이 기본 on")
+        self.assertIn('aria-selected="true"', btn)
+        j = tab.index('data-view="synergy"')
+        sbtn = tab[tab.rindex("<", 0, j):tab.index(">", j)]
+        self.assertIn('class="side-tab"', sbtn)
+        self.assertIn('aria-selected="false"', sbtn)
+        self.assertIn('<div class="side-view" id="viewLobby">', html)
+        self.assertIn('<div class="side-view" id="viewSynergy" hidden>', html)
+
+    # ── 3. id 213-3 스해분PRO(고스트밴픽왕) 권한자는 고스트 탭이 기본 ──
+    def test_id213_3_pro_user_defaults_to_ghost(self):
+        js = self.js
+        self.assertIn("function proUser()", js)
+        self.assertIn("return !!(a && a.pro);", js, "스냅샷 app.pro = 스해분PRO 권한")
+        self.assertIn("return proUser() ? 'ghost' : 'lobby';", js, "권한자=고스트밴픽왕 / 일반=대기실")
+        self.assertIn("data-view=\"ghost\"", self.html)
+        self.assertIn("고스트밴픽왕", self.html, "탭 라벨은 기존 그대로")
+        # 스냅샷에 권한 플래그가 실린다 — 호스트 키 또는 구독 토큰
+        self.assertIn('"pro": bool(pro),', self.ui_state)
+        self.assertIn("def _web_pro_user()", self.src)
+        self.assertIn("return bool(_brief_has_ai_access())", self.src)
+        self.assertIn("pro=_web_pro_user())", self.src, "웹 스냅샷에 권한을 넘긴다")
+        s = U.build_snapshot({}, pro=True)
+        self.assertTrue(s["app"]["pro"])
+        self.assertFalse(U.build_snapshot({})["app"]["pro"])
+        self.assertTrue(U.build_snapshot({}, cfg={"coach_token": "abc"})["app"]["pro"],
+                        "권한을 안 넘기면 구독 토큰으로 판단")
+
+    # ── 4. id 214-1 매치업 점·선 분리 + 닫기 역재생(선 → 점) ────────────
+    def test_id214_1_matchup_dot_and_reverse(self):
+        js = self.js
+        draw = js.split("function mpDrawLine(stage)", 1)[1].split("function mpCenterFlags", 1)[0]
+        self.assertIn("dot.className = 'mpop-dot';", draw, "점을 선과 분리")
+        self.assertIn("stage.appendChild(draw);", draw)
+        self.assertIn("stage.appendChild(dot);", draw)
+        close = js.split("function mpStageClose()", 1)[1].split("function slotEl", 1)[0]
+        self.assertIn("line.className = 'mpop-draw is-undraw';", close, "닫힐 때 선이 다시 그려진다")
+        self.assertIn("dot.className = 'mpop-dot is-undraw';", close)
+        self.assertIn("const foldEnd = center ? wait + 260 : wait;", close, "가로 접힘 뒤에 선→점")
+        css = self.css
+        dot = css.split(".mpop-dot{", 1)[1].split("}", 1)[0]
+        self.assertIn("left:calc(50% - 1px)", dot, "선과 같은 중심")
+        self.assertIn("width:2px; height:2px", dot, "점 두께 = 선 두께(밖으로 튀어나오지 않음)")
+        self.assertIn("border-radius:50%", dot)
+        self.assertNotIn(".mpop-draw::before{", css, "선에 붙어 scaleY 로 찌그러지던 점 제거")
+        self.assertIn(".mpop-stage .mpop-draw.is-undraw{display:block; animation:mpopUndraw", css)
+        self.assertIn(".mpop-stage .mpop-dot.is-undraw{display:block; animation:mpopDotOut", css)
+        self.assertIn("@keyframes mpopUndraw{", css)
+        self.assertIn("100%{transform:scaleY(0); opacity:1}", css, "선이 점으로 모인다")
+        self.assertIn("@keyframes mpopDotOut{", css)
+        self.assertIn("0%{transform:scale(.35); opacity:0}", css, "점은 처음부터 둥근 모양 그대로")
+
+    # ── 5. id 214-2 대기실 상세: 팀 색 선이 살아 있는 채로 펼침/접힘 ──────
+    def test_id214_2_mdp_line_color_kept(self):
+        js = self.js
+        close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("line.className = 'mdp-draw is-folding';", close, "닫힐 때도 팀 색 선")
+        self.assertIn("MDP.timer = setTimeout(finish, 520);", close)
+        css = self.css
+        self.assertIn(".mdp-draw.is-folding{animation:mdpFoldLine", css)
+        self.assertIn("@keyframes mdpFoldLine{", css)
+        self.assertIn("@keyframes mdpFold{", css)
+        fold = css.split("@keyframes mdpFold{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("clip-path:inset(0 0 0 0)", fold, "scale 찌그러짐 없이 clip 으로 접는다")
+        self.assertNotIn("transform:scale(1,1)", fold)
+        line = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", line, "접히는 동안 색이 살아 있다")
+        self.assertIn("100%{transform:scaleX(0); opacity:0}", line, "그 뒤 가운데로 줄어든다")
+        spread = css.split("@keyframes mdpSpread{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("30%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", spread,
+                      "가로선 색이 먼저 또렷하게 — 찌부러진 창이 아니다")
+
+    # ── 6. id 214-3 라이트 테마 글로우 강화 ────────────────────────────
+    def test_id214_3_light_glow(self):
+        css = self.css
+        green = css.split(".mpop-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 96px", green, "다크: 발광 3단")
+        blue = css.split(".mdp-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 96px", blue, "대기실 상세도 발광 3단")
+        light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 64px 18px", light, "라이트: 번짐을 넓게")
+        light_dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 46px 18px", light_dot)
+        light_mdp = css.split('html[data-light="1"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 64px 18px", light_mdp)
+        self.assertIn('html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{', css, "라이트 레드선도")
+
+
+    # ── 7. id 216-1 창 높이에 맞춘 큰 글씨 스케일(메인·매치업·대기실 상세) ──
+    def test_id216_1_responsive_big_text(self):
+        """900px 높이 = 13차까지의 값 그대로, 720px(최소 창) = 그때 값 그대로 — 그 사이는 연속."""
+        css = read(os.path.join(WEB, "styles.css"))
+        self.assertIn(".name{font-size:calc(clamp(18px, calc(21px - (900px - 100vh) * 0.01667), 21px) * var(--fs))}", css)
+        self.assertIn(".team-title{font-size:calc(clamp(18px, calc(21px - (900px - 100vh) * 0.01667), 21px) * var(--fs))}", css)
+        p = self.css
+        for frag in (
+            ".mpop-name b{font-size:calc(clamp(22px, calc(29px - (900px - 100vh) * 0.03889), 29px) * var(--fs))}",
+            ".mpop-v{font-size:calc(clamp(26px, calc(38px - (900px - 100vh) * 0.06667), 38px) * var(--fs))}",
+            ".mdp-name b{font-size:calc(clamp(22px, calc(29px - (900px - 100vh) * 0.03889), 29px) * var(--fs))}",
+            ".mc-val b{font-size:calc(clamp(19px, calc(23px - (900px - 100vh) * 0.02222), 23px) * var(--fs))}",
+            ".mdp .ln-pct{font-size:calc(clamp(20px, calc(24px - (900px - 100vh) * 0.02222), 24px) * var(--fs))}",
+        ):
+            self.assertIn(frag, p, frag)
+
+    # ── 8. id 216-2 최소 창에서도 모스트픽·고승률픽이 보인다 ────────────
+    def test_id216_2_most_best_visible_at_min_height(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        block = css.split("@media (max-height:840px){", 1)[1].split("@media (max-width:1280px)", 1)[0]
+        self.assertNotIn(".champs{display:none}", block, "13차까지는 최소 높이에서 통째로 숨겼다")
+        self.assertIn(".champs{display:flex; min-height:16px; gap:3px; overflow:hidden}", block)
+        self.assertIn(".champ-ico{width:16px; height:16px; border-radius:4px}", block)
+
+    # ── 9. id 218 대기실 hover 로 화면이 덜컥거리지 않는다 ───────────────
+    def test_id218_lobby_hover_layout_stable(self):
+        css = self.css
+        # 원인이던 '선택: …' 안내문 줄 수 변화 → 자리 고정
+        self.assertIn(".radar-hint{height:calc(34px * var(--fs)); min-height:calc(34px * var(--fs));", css)
+        self.assertIn("max-height:calc(34px * var(--fs)); overflow:hidden; margin:0}", css)
+        self.assertIn(".lobby-list{scrollbar-gutter:stable; overflow-anchor:none}", css)
+        self.assertIn(".lobby-row:hover{transform:none}", css, "1px 들뜸 없이 색·광으로만(창 크기 무관)")
+
+    # ── 10. id 219 매치업 POINT PICKS · 고승률 챔피언 확대 ──────────────
+    def test_id219_mp_point_picks_bigger(self):
+        css = self.css
+        block = css.split("/* ── id 219", 1)[1]
+        for frag in (".mpop{--h-top:42px; --h-hero:108px; --h-picks:108px; --h-best:124px; --h-foot:24px}",
+                     ".mpop-sec-head h4{font-size:calc(13px * var(--fs)); letter-spacing:1.2px}",
+                     ".mpop-center .mpop-sec-head h4{font-size:calc(13.5px * var(--fs))",
+                     ".mpop-champ .tile{width:44px; height:44px}",
+                     ".mpop-champ .nm{font-size:calc(12px * var(--fs))}",
+                     ".mpop-best-row .tile{width:30px; height:30px}",
+                     ".mpop-best-row .val b{font-size:calc(18px * var(--fs))}"):
+            self.assertIn(frag, block, frag)
+
+    # ── 11. id 220 카드 액션 버튼 3개를 작게 세로 1열로 ─────────────────
+    def test_id220_tools_vertical_column(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        tools = css.split(".tools{", 1)[1].split("}", 1)[0]
+        self.assertIn("flex-direction:column", tools, "가로 3개 → 세로 1열")
+        tool = css.split(".tool{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:24px; height:20px", tool, "버튼 크기 축소")
+        self.assertIn(".tool svg{width:11px;height:11px", css)
+        self.assertIn(".team-red .slot .tools{direction:rtl}", css, "레드팀은 카드 왼쪽 끝(좌우대칭)")
+
+    # ── 12. id 222 승률 % 가 채워진 바 끝점을 따라간다 ─────────────────
+    def test_id222_pct_follows_fill_end(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn("wpct.style.setProperty('--wr', String(wrPct));", js)
+        pct = css.split(".wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px))", pct)
+        self.assertIn("transform:translateX(-50%)", pct)
+        red = css.split(".team-red .slot .wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100)", red)
+        self.assertIn("right:auto", red)
+
+
+    # ── 13. id 225 우측 하단 그래프 = 한 번 클릭으로 확대 ─────────────────
+    def test_id225_single_click_expand(self):
+        js = self.js
+        self.assertNotIn("dblclick", js, "더블클릭 핸들러 제거")
+        seg = js.split("const r6 = $('#radar6Card');", 1)[1].split("const exp = $('#radar6Expand');", 1)[0]
+        self.assertIn("if (e.target.closest('#radar6Expand')) return;", seg, "확대 버튼은 자기 토글만")
+        self.assertIn("if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex');", seg)
+        self.assertIn("if (e.target.closest('button')) return;", seg, "카드 안 버튼 클릭은 방해하지 않는다")
+        self.assertIn("if (S.modalKind === 'pent') closeGraphModal(); else openGraphModal('pent');", seg)
+
+    # ── 14. id 226-2 확대 카드 모서리 검은 배경 제거 ─────────────────────
+    def test_id226_2_modal_corners_clean(self):
+        css = self.css
+        self.assertIn(".gmodal{overflow:hidden}", css, "둥근 모서리 밖으로 내용이 새지 않게")
+        self.assertIn(".gmodal-body{overflow:hidden}", css)
+        self.assertIn(".gmodal-scrim.is-board{overflow:hidden; border-radius:14px}", css,
+                      "딤드 레이어도 같은 둥근 모서리로 잘라 검은 모서리가 생기지 않게")
+        self.assertIn(".gmodal-scrim.is-board .gmodal{box-shadow:none}", css, "모서리 밖 그림자 제거")
+
+    # ── 15. id 226-3 확대 모달에 내부티어·롤티어·라인 배지 ───────────────
+    def test_id226_3_modal_member_badges(self):
+        self.assertIn('id="graphModalMeta"', self.html)
+        self.assertIn('id="graphModalMeta" hidden', self.html, "10인 평균만일 때는 미표시")
+        js = self.js
+        self.assertIn("gm-badge it", js, "내부티어 배지")
+        self.assertIn("<i>롤티어</i>", js)
+        self.assertIn("<i>라인</i>", js)
+        self.assertIn("meta.hidden = true;", js, "멤버가 없으면 숨김")
+        css = self.css
+        self.assertIn(".gmodal-meta[hidden]{display:none}", css)
+        self.assertIn(".gmodal-meta .gm-badge{", css)
+        # 정렬: 제목 옆에서 한 줄, 좁은 창에서는 작게
+        self.assertIn(".gmodal-meta .gm-badge{font-size:calc(10px * var(--fs)); padding:1px 6px; gap:4px}", css)
+
+    # ── 16. id 227 '6지표 레이더' → '전투력 지표' 명칭 변경 ───────────────
+    def test_id227_radar_renamed(self):
+        self.assertIn("<h3>전투력 지표</h3>", self.html)
+        self.assertNotIn(">6지표 레이더<", self.html)
+        self.assertIn('aria-label="전투력 지표"', self.html)
+        self.assertIn("title: '전투력 지표 · 확대'", self.js)
+        self.assertNotIn("'6지표 레이더 · 확대'", self.js)
 
 
 if __name__ == "__main__":

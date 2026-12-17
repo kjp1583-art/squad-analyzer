@@ -726,11 +726,17 @@ def ghost_json(ghost):
 
 def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
                    ddragon="", power_fn=None, user="", mode="web", lock_champ=None,
-                   now=None, member_detail=None, champ_icon_base=None, ghost=None):
+                   now=None, member_detail=None, champ_icon_base=None, ghost=None, pro=None):
     """코어 상태 → 웹 스냅샷. gui 는 gui_data 의 얕은 사본(dict)을 넘겨받는다(락 밖에서 만든다)."""
     gui = gui if isinstance(gui, dict) else {}
     cfg = cfg or {}
     pos_view = bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True)))
+    # 👻 [14차 id 213-3] 스해분PRO(고스트밴픽왕) 권한 — 넘어오지 않으면 구독 토큰 유무로 판단한다
+    if pro is None:
+        try:
+            pro = bool(str(cfg.get("coach_token") or "").strip())
+        except Exception:
+            pro = False
     kw = dict(kor_to_eng=kor_to_eng, ddragon=ddragon, power_fn=power_fn, icon_base=champ_icon_base)
     blue = team_json("blue", gui.get("blue"), pos_view=pos_view, lock_champ=lock_champ, **kw)
     red = team_json("red", gui.get("red"), pos_view=pos_view, lock_champ=lock_champ, **kw)
@@ -790,6 +796,8 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
             "bans": _s(gui.get("bans") or "", 80),
             "queue": _s(gui.get("queue") or "", 80),
             "mode": "web" if mode == "web" else "low",
+            # 👻 [14차 id 213-3] 스해분PRO(고스트밴픽왕) 권한 — 있으면 오른쪽 패널 첫 탭이 고스트밴픽왕
+            "pro": bool(pro),
         },
         "teams": {
             "blue": {"label": "BLUE TEAM", "ban": _ban_label(gui.get("blue_ban_advice_list")),

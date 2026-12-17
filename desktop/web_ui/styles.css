@@ -188,21 +188,26 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .champ-txt{font-size:calc(10.5px * var(--fs)); color:var(--sub); background:var(--raised); border-radius:5px; padding:2px 6px}
 .champs .lbl{font-size:calc(10px * var(--fs)); color:var(--mut); margin-right:1px}
 
-.tools{display:flex; gap:6px; align-items:center; flex:0 0 auto}
-.tool{width:34px; height:31px; display:flex; align-items:center; justify-content:center; cursor:pointer;
-  border-radius:8px; border:1px solid color-mix(in srgb, var(--blue) 22%, var(--line));
+.tools{display:flex; flex-direction:column; justify-content:center; gap:3px; align-items:center; flex:0 0 auto}
+.tool{width:24px; height:20px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+  border-radius:6px; border:1px solid color-mix(in srgb, var(--blue) 22%, var(--line));
   background:color-mix(in srgb, var(--bg) 55%, transparent); color:var(--sub); transition:.15s ease}
 .team-red .tool{border-color:color-mix(in srgb, var(--red) 22%, var(--line))}
-.tool svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tool:hover{color:var(--text); border-color:var(--line-strong); background:color-mix(in srgb, var(--raised) 90%, transparent)}
 .tool:disabled{opacity:.5; cursor:default; border-color:color-mix(in srgb, var(--line-strong) 70%, transparent)}
 
 .wrline{position:absolute; left:76px; right:46px; bottom:6px; height:2px; border-radius:2px; overflow:hidden;
   background:color-mix(in srgb, var(--line) 80%, transparent)}
-/* [12차 id 209-2] 카드 하단 승률 바 끝에 실제 승률 % 숫자(블루=오른쪽 · 레드=왼쪽 대칭) */
-.wrpct{position:absolute; right:10px; bottom:1px; min-width:32px; text-align:right;
+/* [12차 id 209-2 → 14차 id 222] 승률 % 는 트랙 끄트머리가 아니라 **채워진 바가 끝나는 지점**을 따라간다
+   · 블루: 왼쪽에서 자라므로 끝점 = 76px + (트랙폭 × 승률)
+   · 레드: 오른쪽에서 자라므로 끝점 = 46px + (트랙폭 × (100-승률))
+   · 양 끝(0%·100%)에서도 카드 밖으로 나가지 않게 clamp 로 가둔다 */
+.wrpct{position:absolute; bottom:1px; right:auto; min-width:0; text-align:center; transform:translateX(-50%);
+  left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px));
   font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.1px; line-height:1;
-  color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap}
+  color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap;
+  transition:left .5s ease}
 .wrpct.is-empty{opacity:.45; font-weight:700}
 .wrline i{display:block; height:100%; width:0; background:linear-gradient(90deg, color-mix(in srgb, var(--blue) 40%, transparent), var(--blue));
   box-shadow:0 0 8px var(--blue); transition:width .5s ease}
@@ -231,7 +236,8 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-red .slot .tools{direction:rtl}
 .team-red .slot .tools .tool{direction:ltr}
 .team-red .slot .wrline{left:46px; right:76px}
-.team-red .slot .wrpct{left:10px; right:auto; text-align:left}
+.team-red .slot .wrpct{right:auto; text-align:center; transform:translateX(-50%);
+  left:clamp(24px, calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100), calc(100% - 40px))}
 .team-red .slot .wrline i{margin-left:auto;
   background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
 
@@ -482,7 +488,11 @@ html[data-anim="on"] .slot::before{animation:barPulse 3.4s ease-in-out infinite}
   .team-crest{width:32px; height:32px}
 }
 @media (max-height:840px){
-  .champs{display:none}
+  /* [14차 id 216-2] 모스트픽·고승률픽을 숨기지 않는다 — 작은 칩으로 한 줄에 전부 보이게 */
+  .champs{display:flex; min-height:16px; gap:3px; overflow:hidden}
+  .champ-ico{width:16px; height:16px; border-radius:4px}
+  .champ-txt{font-size:calc(9px * var(--fs)); padding:1px 4px}
+  .champs .lbl{font-size:calc(8.5px * var(--fs))}
   .name{font-size:calc(18px * var(--fs))}
   .slot{padding:7px 11px 9px}
   .team-head{padding-bottom:6px}
@@ -545,3 +555,12 @@ html[data-anim="on"] .slot::before{animation:barPulse 3.4s ease-in-out infinite}
   .syn-lines{max-height:calc(48px * var(--fs))}
 }
 
+
+/* ═══════════════════════════════════════════════════════════════════
+   🪟 [14차 id 216-1] 큰 글씨가 창 높이에 맞춰 자연스럽게 줄어든다
+   · 900px 높이 = 지금 값 그대로(1600×900 기준), 720px(최소 창)에서 가장 작다.
+   · 그 사이는 연속으로 줄어 창을 줄일 때 '덜컥' 바뀌지 않는다.
+   · --fs(사용자 글자 크기 설정)는 그대로 곱해진다.
+   ═══════════════════════════════════════════════════════════════════ */
+.name{font-size:calc(clamp(18px, calc(21px - (900px - 100vh) * 0.01667), 21px) * var(--fs))}
+.team-title{font-size:calc(clamp(18px, calc(21px - (900px - 100vh) * 0.01667), 21px) * var(--fs))}

@@ -138,7 +138,11 @@
     return out;
   }
 
-  const S = { blue: null, red: null, snap: null, stage: null, view: 'synergy', modalKind: null, sig: '',
+  // [14차 id 213] 오른쪽 탭 기본값 — 저장된 탭이 없으면 '일반=대기실 인원 리스트 / 스해분PRO=고스트밴픽왕'.
+  //  view 는 첫 상태가 오기 전까지 null 로 두고(그동안은 index.html 의 대기실 기본 화면),
+  //  스냅샷이 오면 savedView() → defaultView() 순서로 정한다.
+  const S = { blue: null, red: null, snap: null, stage: null, view: null, viewReady: false,
+              modalKind: null, sig: '',
               gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
               collapsed: false, radarHover: null, radarPick: null };
   const $ = (s, r = document) => r.querySelector(s);
@@ -241,15 +245,22 @@
   }
 
   // 3-1: 가운데 점에서 위아래로 뻗는 빛나는 초록 세로선
+  // [14차 id 214-1] 점과 선을 따로 그린다 — 선의 scaleY 에 점이 같이 늘어나
+  //  가로로 넓적해지며 선 밖으로 삐져나오던 문제를 없앤다(점 = 선과 같은 2px 심 + 발광).
   function mpDrawLine(stage) {
-    const old = stage.querySelector('.mpop-draw');
-    if (old) old.remove();
+    $$('.mpop-draw, .mpop-dot', stage).forEach((e) => e.remove());
     const draw = document.createElement('i');
     draw.className = 'mpop-draw';
     draw.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('i');
+    dot.className = 'mpop-dot';
+    dot.setAttribute('aria-hidden', 'true');
     stage.appendChild(draw);
+    stage.appendChild(dot);
     stage.classList.add('is-draw');
-    MP.timers.push(setTimeout(() => { draw.remove(); stage.classList.remove('is-draw'); }, 520));
+    MP.timers.push(setTimeout(() => {
+      draw.remove(); dot.remove(); stage.classList.remove('is-draw');
+    }, 600));
   }
 
   function mpCenterFlags(el) {
@@ -461,6 +472,7 @@
     // 가운데 라벨창 — 처음 여는 순간에만 세로선 + 좌우 펼침을 재생한다.
     const fresh = !MP.dom.center;
     if (fresh) {
+      $$('.mpop-draw, .mpop-dot', stage).forEach((e) => e.remove());   // 닫히던 선이 남아 있으면 정리
       const cell = mpCell(stage, 'center');
       $$('.mpop', cell).forEach((e) => e.remove());
       const el = buildCenter({ blue: !!S.blue, red: !!S.red });
@@ -545,10 +557,25 @@
     MP.timers.push(setTimeout(() => {
       if (center) { center.el.classList.remove('is-in-center'); center.el.classList.add('is-out-center'); }
     }, wait));
+    // [14차 id 214-1] 가운데가 가로로 접힌 뒤 — 세로선이 가운데 점으로 모이고(선 → 점) 점이 사라진다.
+    const foldEnd = center ? wait + 260 : wait;
+    if (center) {
+      MP.timers.push(setTimeout(() => {
+        $$('.mpop-draw, .mpop-dot', stage).forEach((e) => e.remove());
+        const line = document.createElement('i');
+        line.className = 'mpop-draw is-undraw';
+        line.setAttribute('aria-hidden', 'true');
+        const dot = document.createElement('i');
+        dot.className = 'mpop-dot is-undraw';
+        dot.setAttribute('aria-hidden', 'true');
+        stage.appendChild(line);
+        stage.appendChild(dot);
+      }, foldEnd));
+    }
     MP.timers.push(setTimeout(() => {
       MP.closing = null;
       if (S.stage === stage) { stage.remove(); S.stage = null; }
-    }, wait + 300));
+    }, foldEnd + (center ? 340 : 300)));
   }
 
   function slotEl(side, idx) {
@@ -842,9 +869,20 @@
     mdpMarkRow(null);
     clearTimeout(MDP.timer);
     // [11차 id 197] 닫기는 역재생 — 위아래로 접혀 가운데 가로줄로 모인 뒤 가로줄이 가운데로 수축
+    // [14차 id 214-2] 접히는 동안에도 팀 색(파랑/빨강) 가로선이 살아 있고, 그 선이 가운데로 줄어들며 끝난다.
     if (el && animOn() && !el.classList.contains('is-closing')) {
       el.classList.add('is-closing');
-      MDP.timer = setTimeout(finish, 420);
+      const st = MDP.stage;
+      if (st) {
+        $$('.mdp-draw', st).forEach((e) => e.remove());
+        const line = document.createElement('i');
+        line.className = 'mdp-draw is-folding';
+        line.setAttribute('aria-hidden', 'true');
+        st.appendChild(line);
+        clearTimeout(MDP.lineTimer);
+        MDP.lineTimer = setTimeout(() => line.remove(), 560);
+      }
+      MDP.timer = setTimeout(finish, 520);
       return;
     }
     finish();
@@ -1013,6 +1051,24 @@
     if (S.modalKind === 'hex') openGraphModal('hex');
   }
 
+  // ── [14차 id 213-2·3] 오른쪽 패널 기본 탭 ─────────────────────
+  //  · 탭을 직접 고르면 이 PC(localStorage)에 기억한다 — 다음에 켤 때는 그 탭으로.
+  //  · 저장된 탭이 없으면(처음 시작) 스해분PRO(고스트밴픽왕) 권한자는 '고스트밴픽왕',
+  //    일반 유저는 '대기실 인원 리스트'가 기본이다(예전엔 늘 '시너지 정보'였다).
+  const SIDE_VIEW_KEY = 'squad_side_view_v1';
+  const SIDE_VIEWS = ['lobby', 'synergy', 'ghost'];
+  function savedView() {
+    const v = memoRead(SIDE_VIEW_KEY);
+    return SIDE_VIEWS.indexOf(v) >= 0 ? v : null;
+  }
+  function proUser() {
+    const a = S.snap && S.snap.app;
+    return !!(a && a.pro);
+  }
+  function defaultView() {
+    return proUser() ? 'ghost' : 'lobby';
+  }
+
   function setTab(view) {
     const v = view === 'lobby' ? 'lobby' : (view === 'ghost' ? 'ghost' : 'synergy');
     if (S.view === v && !S.collapsed) {
@@ -1020,6 +1076,7 @@
       S.collapsed = true; applyTabView(); return;
     }
     S.view = v;
+    memoWrite(SIDE_VIEW_KEY, v);                  // [14차 id 213-2] 고른 탭을 기억
     S.collapsed = false;
     applyTabView();
   }
@@ -1041,12 +1098,13 @@
   }
 
   // ═══════════════════════════════════════════════════════════
-  //  🗒 메모 (11차 id 201·202)
-  //  — 오른쪽 패널에서 아무 탭도 안 눌린 '뒷배경 모드'에서만 보인다.
-  //    글은 이 PC(localStorage)에 자동 저장되고, 숨기기/다시 보이기를 기억한다.
+  //  🗒 메모 (11차 id 201·202 → 14차 id 213-1)
+  //  — 오른쪽 패널에서 아무 탭도 안 눌린 '뒷배경 모드'에서는 **빈 화면이 기본**이다.
+  //    메모는 '🗒 메모 열기' 버튼(또는 빈 화면 클릭)으로 직접 열 때만 뜨고,
+  //    글은 이 PC(localStorage)에 자동 저장된다.
   // ═══════════════════════════════════════════════════════════
   const MEMO_KEY = 'squad_memo_v1';
-  const MEMO_HIDE_KEY = 'squad_memo_hidden_v1';
+  const MEMO_OPEN_KEY = 'squad_memo_open_v1';     // '1' = 사용자가 직접 열어 둔 상태
   let memoTimer = 0;
   function memoRead(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function memoWrite(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 무시 */ } }
@@ -1057,9 +1115,9 @@
     const btn = $('#memoShow');
     if (!side || !box) return;
     const collapsed = side.classList.contains('is-collapsed');
-    const hiddenByUser = memoRead(MEMO_HIDE_KEY) === '1';
-    box.hidden = !(collapsed && !hiddenByUser);
-    if (btn) btn.hidden = !(collapsed && hiddenByUser);
+    const opened = memoRead(MEMO_OPEN_KEY) === '1';   // 기본값 = 닫힘(빈 화면)
+    box.hidden = !(collapsed && opened);
+    if (btn) btn.hidden = !(collapsed && !opened);
   }
 
   function bindMemo() {
@@ -1081,23 +1139,27 @@
     const hide = $('#memoHide');
     if (hide && !hide._bound) {
       hide._bound = true;
-      hide.addEventListener('click', () => { memoWrite(MEMO_HIDE_KEY, '1'); applyMemo(); });
+      hide.addEventListener('click', () => { memoWrite(MEMO_OPEN_KEY, '0'); applyMemo(); });
     }
     const showBtn = $('#memoShow');
     if (showBtn && !showBtn._bound) {
       showBtn._bound = true;
-      showBtn.addEventListener('click', () => { memoWrite(MEMO_HIDE_KEY, '0'); applyMemo(); });
+      showBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        memoWrite(MEMO_OPEN_KEY, '1');
+        applyMemo();
+      });
     }
-    // [12차 id 206-6-1] 탭이 모두 풀린 뒷배경 모드에서 메모를 접어 둔 채 오른쪽 빈 화면을 누르면
-    //  메모가 다시 띄워진다(버튼을 찾지 않아도 되는 빠른 복귀).
+    // [12차 id 206-6-1 → 14차 id 213-1] 뒷배경 모드에서 오른쪽 빈 화면을 누르면 메모가 열린다
+    //  (기존 방식 유지 — 단 '탭을 전부 끈 기본 상태'는 빈 화면이고, 눌렀을 때만 메모가 뜬다)
     const sideEl = $('#side');
     if (sideEl && !sideEl._memoTapBound) {
       sideEl._memoTapBound = true;
       sideEl.addEventListener('click', (e) => {
         if (!sideEl.classList.contains('is-collapsed')) return;
-        if (memoRead(MEMO_HIDE_KEY) !== '1') return;
+        if (memoRead(MEMO_OPEN_KEY) === '1') return;
         if (e.target.closest('button, textarea, #sideTabs, #sideMemo, .memo-open')) return;
-        memoWrite(MEMO_HIDE_KEY, '0');
+        memoWrite(MEMO_OPEN_KEY, '1');
         applyMemo();
       });
     }
@@ -1243,7 +1305,16 @@
         ? hex.sel
         : (selM ? RADAR6.map((ax) => (hasNum(selM[ax.k]) ? fallback(selM[ax.k], ax.k) : 0)) : null);
       return {
-        title: '6지표 레이더 · 확대' + (hex.selName ? ' — ' + hex.selName : ''),
+        title: '전투력 지표 · 확대' + (hex.selName ? ' — ' + hex.selName : ''),
+        member: (() => {
+          // 👤 [14차 id 226-3] 확대한 멤버의 내부티어·롤티어·주/부라인 (10인 평균만일 땐 null)
+          const m = hex.selName && S.snap && S.snap.members ? S.snap.members[hex.selName] : null;
+          if (!m) return null;
+          return {name: m.name || hex.selName, internalTier: m.internalTier || '',
+                  tierLabel: m.tierLabel || '', tier: m.tier || '', lp: m.lp,
+                  mainLabel: m.mainPosLabel || '', subLabel: m.subPosLabel || '',
+                  mainPos: m.mainPos || '', subPos: m.subPos || ''};
+        })(),
         axes: RADAR6.map((ax) => ({ label: ax.label, sub: ax.sub })),
         blue: RADAR6.map((ax, i) => smallBlue[i]),
         red: smallRed ? RADAR6.map((ax, i) => smallRed[i]) : RADAR6.map(() => 0),
@@ -1258,6 +1329,7 @@
     const max = radar.max || 12;
     return {
       title: '라인 전투력 · 확대',
+      member: null,
       axes: labels.map((l) => ({ label: l, sub: '라인 전투력' })),
       blue: (radar.blue || []).map((v) => (v == null ? 0 : v / max)),
       red: (radar.red || []).map((v) => (v == null ? 0 : v / max)),
@@ -1367,6 +1439,22 @@
     const wasHidden = modal.hidden || wasCollapsing;
     const cfg = graphConfig(kind === 'hex' ? 'hex' : 'pent');
     $('#graphModalTitle').textContent = cfg.title;
+    // 👤 [14차 id 226-3] 선택 멤버의 내부티어 · 롤티어 · 주/부라인 배지 (없으면 숨김)
+    const meta = $('#graphModalMeta');
+    if (meta) {
+      const m = cfg.member;
+      if (m) {
+        const lanes = [m.mainLabel || POS_LABEL[m.mainPos] || '', m.subLabel || POS_LABEL[m.subPos] || '']
+          .filter((x, i, a) => x && x !== '없음' && a.indexOf(x) === i);
+        meta.innerHTML = (m.internalTier ? `<span class="gm-badge it"><i>내부티어</i>${esc(m.internalTier)}</span>` : '')
+          + `<span class="gm-badge tier"><i>롤티어</i>${esc(m.tierLabel || '언랭')}${m.lp != null ? ' ' + esc(m.lp) + 'LP' : ''}</span>`
+          + (lanes.length ? `<span class="gm-badge lane"><i>라인</i>${esc(lanes.join(' · '))}</span>` : '');
+        meta.hidden = false;
+      } else {
+        meta.innerHTML = '';
+        meta.hidden = true;
+      }
+    }
     const la = $('#gmLegA'); const lb = $('#gmLegB');
     if (la) la.textContent = kind === 'hex' ? '10인 평균 (50%)' : '블루';
     if (lb) lb.textContent = kind === 'hex' ? '선택 멤버' : '레드';
@@ -1420,6 +1508,7 @@
   function applyState(snap) {
     if (!snap || snap.ok === false) return;
     S.snap = snap;
+    applyInitialTab();                            // [14차 id 213-2·3] 처음 시작 기본 탭
     const names = new Set((snap.lobby || []).map((r) => r.name));
     if (S.radarPick && !names.has(S.radarPick)) S.radarPick = null;
     if (S.radarHover && !names.has(S.radarHover)) S.radarHover = null;
@@ -1439,6 +1528,14 @@
     if (MDP.name) mdpRender();
     renderGhost(S.snap && S.snap.ghost);
     if (S.modalKind) openGraphModal(S.modalKind);
+  }
+
+  // [14차 id 213-2·3] 첫 스냅샷에서 오른쪽 패널 기본 탭을 정한다 — 저장된 탭 > 권한별 기본값.
+  function applyInitialTab() {
+    if (S.viewReady) return;
+    S.viewReady = true;
+    S.view = savedView() || defaultView();
+    applyTabView();
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -1520,23 +1617,24 @@
       });
     }
 
-    // 하단 그래프 더블클릭 → 확대 (요청 130)
+    // 하단 그래프 **한 번 클릭** → 확대 (14차 id 225 — 예전 더블클릭)
     const r6 = $('#radar6Card');
     if (r6 && !r6._bound) {
       r6._bound = true;
-      r6.addEventListener('dblclick', () => { if (S.modalKind !== 'hex') openGraphModal('hex'); });
       // [11차 id 200] 확대창이 열려 있을 때 작은 레이더를 한 번 더 누르면 확대창이 꺼진다(토글)
       //  · 확대 버튼(#radar6Expand)은 자기 토글이 있으니 카드 클릭에서는 뺀다(이중 토글 방지)
       r6.addEventListener('click', (e) => {
         if (e.target.closest('#radar6Expand')) return;
-        if (S.modalKind === 'hex') closeGraphModal();
+        if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex');
       });
     }
     const r5 = $('#radarCard');
     if (r5 && !r5._bound) {
       r5._bound = true;
-      r5.addEventListener('dblclick', () => { if (S.modalKind !== 'pent') openGraphModal('pent'); });
-      r5.addEventListener('click', () => { if (S.modalKind === 'pent') closeGraphModal(); });
+      r5.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;          // 다른 버튼은 방해하지 않는다
+        if (S.modalKind === 'pent') closeGraphModal(); else openGraphModal('pent');
+      });
     }
     const exp = $('#radar6Expand');
     if (exp && !exp._bound) {
@@ -1613,6 +1711,8 @@
       mode: S.stage ? S.stage.dataset.mode : null,
       windows: S.stage ? $$('.mpop', S.stage).length : 0,
       view: S.view,
+      viewDefault: defaultView(),
+      pro: proUser(),
       collapsed: !!S.collapsed,
       modal: S.modalKind || null,
       gcat: S.gcat, gpos: S.gpos, gmem: S.gmem,
@@ -1627,7 +1727,8 @@
   };
 
   window.__mdp = { open: mdpOpen, close: () => mdpClose(), state: () => ({ open: !!MDP.name, name: MDP.name }) };
-  window.__memo = { apply: applyMemo, read: () => memoRead(MEMO_KEY), hidden: () => memoRead(MEMO_HIDE_KEY) };
+  window.__memo = { apply: applyMemo, read: () => memoRead(MEMO_KEY), open: () => memoRead(MEMO_OPEN_KEY) === '1',
+    set: (v) => { memoWrite(MEMO_OPEN_KEY, v ? '1' : '0'); applyMemo(); } };
 
   // 혹시 app.js 보다 먼저 상태가 준비돼 이벤트를 놓쳤다면, 첫 폴링을 기다리지 않고 한 번 읽어 온다.
   function lateState() {
@@ -1639,6 +1740,9 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(lateState, 1500));
   else setTimeout(lateState, 1500);
+  // [14차 id 213] 첫 화면 — 저장된 탭이 있으면 바로 그 탭, 없으면 대기실(권한자는 스냅샷이 오면 고스트로).
+  S.view = savedView() || 'lobby';
+  applyTabView();
   setTimeout(buildLobby, 200);
   setTimeout(drawHex, 200);
   setTimeout(() => { bindMemo(); applyMemo(); }, 260);   // [11차 id 201] 첫 화면부터 메모 상태 반영
