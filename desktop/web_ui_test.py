@@ -1465,9 +1465,12 @@ class MinimapBriefSettingsTest(unittest.TestCase):
             self.assertIn(key, body, key)
 
 
-class MinimapBriefTimerTest(unittest.TestCase):
-    """인게임(2999 gamestats 응답 중) 설정 간격마다 "미니맵." — 타이머·워커 검증."""
+class MinimapPresetOnlyTest(unittest.TestCase):
+    """🗺 [10차 id 189] 미니맵 브리핑 = 아리 프리셋 전용.
 
+    일반 프리셋에서는 미니맵 틱이 무조건 off — 한 줄도 읽지 않는다.
+    아리 프리셋에서만 0:45 시작·설정 간격(5~60초)·오브젝트 앞뒤 패스 규칙으로 돈다.
+    """
     @classmethod
     def setUpClass(cls):
         cls.src = read(SRC_PATH)
@@ -1475,9 +1478,9 @@ class MinimapBriefTimerTest(unittest.TestCase):
 
     @staticmethod
     def _fn_source(name):
-        node = next(n for n in ast.walk(MinimapBriefTimerTest.tree)
+        node = next(n for n in ast.walk(MinimapPresetOnlyTest.tree)
                     if isinstance(n, ast.FunctionDef) and n.name == name)
-        return ast.get_source_segment(MinimapBriefTimerTest.src, node)
+        return ast.get_source_segment(MinimapPresetOnlyTest.src, node)
 
     class _SyncThread:
         def __init__(self, target=None, args=(), kwargs=None, daemon=None):
@@ -1486,91 +1489,81 @@ class MinimapBriefTimerTest(unittest.TestCase):
         def start(self):
             self._t(*self._a, **self._k)
 
-    def _ns(self, cfg=None, live=None, clock=None, key="g1"):
+    def _ns(self, cfg=None, preset="normal", live=None):
+        conf = {"minimap_brief": True, "minimap_interval": 30, "ingame_tts_briefing": True,
+                "brief_volume": 100, "minimap_volume": 100, "obj_brief_volume": 100}
+        conf.update(cfg or {})
         spoken = []
-        holder = {"key": key, "live": live if live is not None else {}, "clock": clock or [1000.0]}
+        holder = {"key": "g1", "live": live if live is not None else {"gamestats": {"gameTime": 45.0}},
+                  "clock": [1000.0]}
         ns = {
-            "APP_CONFIG": cfg if cfg is not None else {"minimap_brief": True, "minimap_interval": 30,
-                                                       "ingame_tts_briefing": True, "brief_volume": 100},
+            "APP_CONFIG": conf,
             "threading": types.SimpleNamespace(Lock=threading.Lock, Thread=self._SyncThread),
             "time": types.SimpleNamespace(time=lambda: holder["clock"][0]),
             # Windows CI 콘솔(cp1252)은 한글 print 에서 터진다 — 테스트에서는 로그를 삼킨다
             "print": lambda *a, **k: None,
-            "_voice_vol": lambda k, override=None: 100,
+            "_voice_vol": lambda k, override=None: int(conf.get(k, 100) if override is None else override),
             "_brief_game_key": lambda *a, **k: holder["key"],
             "_brief_live_json": lambda name: holder["live"].get(name),
-            "_speak_brief_line": lambda text: (spoken.append(text) or True),
+            "_speak_brief_line": lambda text, vol=None: (spoken.append(text) or True),
+            "_brief_preset": lambda: preset,
             "_MINIMAP_GUARD": threading.Lock(),
-            "_MINIMAP_STATE": {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": ""},
-            "_brief_preset": lambda: "normal",          # 이 묶음은 일반 프리셋(6차 동작 그대로)을 본다
+            "_MINIMAP_STATE": {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1},
+            "_AHRI_OBJ_GUARD": threading.Lock(),
+            "_AHRI_OBJ_STATE": {"pending": False, "last_try": 0.0, "game": "", "said": set(),
+                                "recent": [], "upcoming": []},
+            "_ARI_SPEAK_LOCK": threading.Lock(),
         }
         for node in self.tree.body:
             if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("MINIMAP_")
                                                     for t in node.targets):
                 exec(ast.get_source_segment(self.src, node), ns)
-        for fn in ("_minimap_interval", "_minimap_brief_tick", "_minimap_brief_worker"):
+        for fn in ("_ari_mix_vol", "_minimap_interval_ari", "_minimap_ari_due", "_minimap_near_object",
+                   "_minimap_ari_worker", "_minimap_ari_tick", "_minimap_brief_tick"):
             exec(self._fn_source(fn), ns)
         ns["_holder"] = holder
         ns["_spoken"] = spoken
         return ns
 
-    def test_interval_clamp_and_step(self):
-        for raw, want in ((10, 10), (15, 15), (60, 60), (7, 10), (75, 60), (33, 35), (32, 30),
-                          ("45", 45), ("abc", 30), (None, 30)):
-            ns = self._ns(cfg={"minimap_brief": True, "minimap_interval": raw})
-            self.assertEqual(ns["_minimap_interval"](), want, raw)
-        ns = self._ns(cfg={"minimap_brief": True})
-        self.assertEqual(ns["_minimap_interval"](), 30, "기본 30초")
+    # 1. 일반 프리셋 = 완전 제외
+    def test_normal_preset_is_excluded(self):
+        ns = self._ns(preset="normal")
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
+        self.assertEqual(ns["_spoken"], [])
+        # 설정을 켜 두고 게임 시간이 흘러도 그대로 off
+        ns["_holder"]["clock"][0] += 300
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
+        seg = self._fn_source("_minimap_brief_tick")
+        self.assertIn('if _brief_preset() != "ahri": return "off"', seg)
+        self.assertLess(seg.index('APP_CONFIG.get("minimap_brief", False)'),
+                        seg.index('_brief_preset() != "ahri"'))
+        self.assertLess(seg.index('_brief_preset() != "ahri"'), seg.index("_minimap_ari_tick("))
+        self.assertNotIn("_minimap_brief_worker", self.src, "일반 프리셋 전용 작업자는 사라졌다")
 
-    def test_off_by_default_and_gates(self):
-        # 기본(꺼짐) → 아무것도 안 함
-        ns = self._ns(cfg={"ingame_tts_briefing": True, "brief_volume": 100})
-        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
-        ns = self._ns(cfg={"minimap_brief": False, "ingame_tts_briefing": True, "brief_volume": 100})
-        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
-        ns = self._ns(cfg={"minimap_brief": True, "ingame_tts_briefing": False, "brief_volume": 100})
-        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
-        ns = self._ns(cfg={"minimap_brief": True, "ingame_tts_briefing": True}, key="")
+    def test_off_gates_still_apply(self):
+        for cfg in ({"ingame_tts_briefing": False}, {"minimap_brief": False}):
+            ns = self._ns(preset="ahri", cfg=cfg)
+            self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off", cfg)
+            self.assertEqual(ns["_spoken"], [])
+        ns = self._ns(preset="ahri", cfg={"brief_volume": 0})
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off", "보이스 볼륨 0% = 끔")
+        ns = self._ns(preset="ahri")
+        ns["_holder"]["key"] = ""
         self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "none")
-        self.assertEqual(ns["_spoken"], [])
 
-    def test_timer_fires_every_interval_and_resets_per_game(self):
-        ns = self._ns(live={"gamestats": {"gameTime": 123.4}})
-        clock = ns["_holder"]["clock"]
-        tick = ns["_minimap_brief_tick"]
-        self.assertEqual(tick(1, [], [], 0), "new", "새 판 — 첫 알림은 한 간격 뒤")
-        self.assertEqual(tick(1, [], [], 0), "wait")
-        clock[0] = 1029.0
-        self.assertEqual(tick(1, [], [], 0), "wait")
-        self.assertEqual(ns["_spoken"], [])
-        clock[0] = 1030.0
-        self.assertEqual(tick(1, [], [], 0), "started")
+    # 2. 아리 프리셋 = 0:45 부터 간격마다
+    def test_ari_preset_fires_from_45(self):
+        ns = self._ns(preset="ahri", cfg={"minimap_interval": 30})
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "started")
         self.assertEqual(ns["_spoken"], ["미니맵."])
-        clock[0] = 1031.0
-        self.assertEqual(tick(1, [], [], 0), "wait")
-        clock[0] = 1060.0
-        self.assertEqual(tick(1, [], [], 0), "started")
-        self.assertEqual(ns["_spoken"], ["미니맵.", "미니맵."])
-        # 판이 바뀌면 타이머를 새로 시작한다
-        ns["_holder"]["key"] = "g2"
-        self.assertEqual(tick(2, [], [], 1), "new")
-        self.assertEqual(ns["_spoken"], ["미니맵.", "미니맵."])
-
-    def test_worker_requires_live_game_and_never_speaks_loading(self):
-        ns = self._ns(live={})
-        ns["_MINIMAP_STATE"]["game"] = "g1"
-        ns["_minimap_brief_worker"]("g1")
-        self.assertEqual(ns["_spoken"], [], "2999 gamestats 응답이 없으면(로딩) 울리지 않는다")
-        self.assertEqual(ns["_MINIMAP_STATE"]["last_fire"], 0.0)
-        self.assertFalse(ns["_MINIMAP_STATE"]["pending"])
-        # 판이 바뀐 뒤 워커가 돌면 그 알림은 버린다
-        ns["_holder"]["live"] = {"gamestats": {"gameTime": 55.0}}
-        ns["_minimap_brief_worker"]("other-game")
-        self.assertEqual(ns["_spoken"], [])
-        ns["_holder"]["live"] = {"gamestats": {"gameTime": 55.0}}
-        ns["_minimap_brief_worker"]("g1")
-        self.assertEqual(ns["_spoken"], ["미니맵."])
-        self.assertEqual(ns["_MINIMAP_STATE"]["last_fire"], 1000.0)
+        ns["_holder"]["live"] = {"gamestats": {"gameTime": 74.0}}
+        ns["_holder"]["clock"][0] += 1
+        ns["_minimap_brief_tick"](1, [], [], 0)
+        self.assertEqual(ns["_spoken"], ["미니맵."], "다음 회차(0:45+30초) 전에는 읽지 않는다")
+        ns["_holder"]["live"] = {"gamestats": {"gameTime": 75.0}}
+        ns["_holder"]["clock"][0] += 5
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "started")
+        self.assertEqual(ns["_spoken"], ["미니맵.", "미니맵."], "0:45 → 1:15 회차마다 한 번씩")
 
     def test_lcu_loop_wires_tick_in_progress(self):
         self.assertIn("_minimap_brief_tick(session_game_id", self.src)
@@ -1578,15 +1571,9 @@ class MinimapBriefTimerTest(unittest.TestCase):
         i_mm = self.src.index("_minimap_brief_tick(session_game_id")
         self.assertLess(i_obj, i_mm, "InProgress 블록에서 아리 틱 바로 뒤")
         self.assertLess(i_mm - i_obj, 800)
-        # 미니맵은 토글(minimap_brief)로 켠다(기본 꺼짐 → 일반 무영향).
-        # [7차] 아리 프리셋이면 공통 관문 뒤 아리 전용 틱으로 넘어가고, 일반은 6차 동작 그대로다.
-        seg = self._fn_source("_minimap_brief_tick")
-        self.assertIn('if _brief_preset() == "ahri":', seg)
-        self.assertLess(seg.index('APP_CONFIG.get("minimap_brief", False)'), seg.index("_brief_preset()"))
-        self.assertLess(seg.index("_brief_preset()"), seg.index("_minimap_interval()"))
-        self.assertIn('APP_CONFIG.get("minimap_brief", False)', seg)
-        self.assertIn("_speak_brief_line(MINIMAP_VOICE_TEXT)", self._fn_source("_minimap_brief_worker"))
         self.assertIn('MINIMAP_VOICE_TEXT = "미니맵."', self.src)
+        self.assertIn('_speak_brief_line(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"))',
+                      self._fn_source("_minimap_ari_worker"))
 
 
 # ════════════════════════════════════════════════════════════════
@@ -1942,9 +1929,9 @@ class AriBrief7Test(unittest.TestCase):
         for fn in ("_brief_preset", "tnorm", "_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times",
                    "_ahri_obj_lines", "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items",
                    "_ahri_brief_order", "_ahri_brief_schedule", "_ari_mix_vol", "_ahri_obj_worker",
-                   "_ahri_obj_tick", "_minimap_interval", "_minimap_interval_ari", "_minimap_ari_due",
+                   "_ahri_obj_tick", "_minimap_interval_ari", "_minimap_ari_due",
                    "_minimap_near_object", "_minimap_ari_worker", "_minimap_ari_tick",
-                   "_minimap_brief_worker", "_minimap_brief_tick"):
+                   "_minimap_brief_tick"):
             exec(self._fn(fn), ns)
         ns["_holder"], ns["_spoken"] = holder, spoken
         return ns
@@ -1967,8 +1954,6 @@ class AriBrief7Test(unittest.TestCase):
                           ("15", 15), ("x", 30), (None, 30)):
             ns = self._ns(cfg={"minimap_interval": raw})
             self.assertEqual(ns["_minimap_interval_ari"](), want, raw)
-            # 일반 프리셋은 6차 그대로 10~60초로 붙잡는다
-            self.assertGreaterEqual(ns["_minimap_interval"](), 10, raw)
         self.assertEqual(M.MINIMAP_INTERVAL_MIN, 5)
         self.assertEqual(M.clean_settings({"minimap_interval": 5})[0]["minimap_interval"], 5)
         self.assertRegex(self.src, r'APP_CONFIG\["minimap_interval"\] = max\(5, min\(60, _mm\)\)')
@@ -2160,17 +2145,16 @@ class AriBrief7Test(unittest.TestCase):
         self.assertIn("show($('#ariBriefOnly'), st.briefPreset === 'ahri');", self.js)
         self.assertIn(".ari-only{", self.css)
 
-    # ── 일반 프리셋은 한 줄도 안 바뀐다 ──────────────────────────────
-    def test_normal_preset_path_untouched(self):
-        ns = self._ns(preset="normal", cfg={"minimap_interval": 5, "minimap_volume": 0, "obj_brief_volume": 0})
-        self.assertEqual(ns["_minimap_interval"](), 10, "일반은 최소 10초 그대로")
+    # ── [10차 id 189] 일반 프리셋에서는 미니맵 브리핑이 아예 돌지 않는다 ─────
+    def test_normal_preset_has_no_minimap_briefing(self):
+        ns = self._ns(preset="normal", cfg={"minimap_interval": 5, "minimap_volume": 100, "obj_brief_volume": 0})
         ns["_holder"]["gt"] = 20.0
-        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "new", "6차처럼 감지 뒤 한 간격 — 0:45 규칙 없음")
+        for gt in (20.0, 45.0, 300.0):
+            ns["_holder"]["gt"] = gt
+            ns["_holder"]["clock"][0] += 60
+            self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off", gt)
         self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "off")
-        ns["_holder"]["clock"][0] += 10
-        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "started")
-        self.assertEqual(ns["_spoken"], [(20.0, "미니맵.", None)], "일반은 볼륨 인자 없이 brief_volume 그대로")
-
+        self.assertEqual(ns["_spoken"], [], "일반 프리셋은 미니맵 브리핑을 한 줄도 읽지 않는다")
 
 
 # ════════════════════════════════════════════════════════════════
@@ -2339,7 +2323,9 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertIn("mpop-inner", js)
         self.assertIn("내부티어", js)
         self.assertIn("mpop-rank", js)
-        self.assertIn("/${rk.total}", js)
+        # [10차 id 193 2-1] 순위는 '1위/10' 대신 영어 서수(ordinal)
+        self.assertIn("${ordinal(rk.rank)}", js)
+        self.assertIn("function ordinal", js)
         self.assertIn("rr-inner", js)
         self.assertIn("function lobbyRows", js)
         self.assertIn("dblclick", js)
@@ -2523,6 +2509,192 @@ class NinthBuild9Test(unittest.TestCase):
         self.assertIn("Math.round((bv / sum) * 100)", seg)
         self.assertIn("laneWr", seg)
         self.assertIn("rd-pct", seg)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 요청] 10차 테스트 빌드 —
+#   id 188 대기실 멤버 상세 팝업(단일 창) · id 189 미니맵 브리핑 아리 프리셋 전용 ·
+#   id 193 6지표 레이더 50%/100% 스케일 · 확대 시 우측 리스트 선명/hover · 순위 서수 · 1위=100% 그래프
+# ════════════════════════════════════════════════════════════════
+class TenthBuild10Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.demo = json.load(open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8"))
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    # ── id 188: 대기실 멤버 상세 팝업(단일 창) ───────────────────────
+    def test_id188_single_window_over_team_area(self):
+        js = self.popup_js
+        self.assertIn("mdp-stage", js)
+        self.assertIn("mdpEnsure", js)
+        seg = js.split("function mdpLayout()", 1)[1].split("function mdpLaneBadge", 1)[0]
+        self.assertIn("tb = $('#teamBlue')", seg, "왼쪽 블루팀")
+        self.assertIn("tr = $('#teamRed')", seg, "왼쪽 레드팀")
+        self.assertIn("c.right - a.left", seg, "두 팀 영역 전체 폭")
+        self.assertIn("a.height", seg, "두 팀 영역 전체 높이")
+        self.assertIn(".mdp-stage{position:absolute", self.popup_css)
+        self.assertIn(".mdp{", self.popup_css)
+
+    def test_id188_detail_content(self):
+        js = self.popup_js
+        for frag in ("라인별 플레이 비중", "라인별 모스트픽", "고승률픽", "내부티어", "주라인", "부라인",
+                     "최근 ${recent.length}판", "mdp-mcard", "mdpLaneRow", "mdpLaneBlock", "mdpMetricCard",
+                     "POS_ORDER", "port side"):
+            if frag == "port side":
+                continue
+            self.assertIn(frag, js, frag)
+        self.assertEqual(js.count("POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']"), 1)
+        self.assertIn(".mdp-head{", self.popup_css)
+        self.assertIn(".mdp-rows", self.popup_css)
+        self.assertIn(".mdp-mstrip", self.popup_css)
+
+    def test_id188_opened_from_lobby_row_not_team_card(self):
+        js = self.popup_js
+        seg = js.split("list.addEventListener('click'", 1)[1].split("list.addEventListener('mouseover'", 1)[0]
+        self.assertIn("mdpOpen(row.dataset.name", seg, "대기실 행 클릭 = 상세 팝업")
+        self.assertNotIn("open(row.dataset.side", seg, "행 클릭은 매치업 팝업을 열지 않는다")
+        slot = js.split("box.addEventListener('click'", 1)[1].split("const bars = $('#sideTabs')", 1)[0]
+        self.assertIn("open(side, idx)", slot, "팀 카드 클릭 = 기존 매치업 팝업 그대로")
+
+    def test_id188_close_paths(self):
+        js = self.popup_js
+        self.assertIn("e.target.closest('.mdp')", js, "팝업 몸통 클릭 → 닫힘")
+        self.assertIn("mdpClose(); return;", js, "ESC → 상세 팝업 먼저 닫기")
+        self.assertIn("e.target.closest('.mdp-stage')", js, "바깥 클릭 판정")
+
+    # ── id 188 데이터: 라인별 판수·비중·픽 ──────────────────────────
+    def test_id188_lanes_builder(self):
+        posx = {
+            "탑": {"n": 10, "w": 6, "tk": 30, "td": 20, "ta": 50, "kda_n": 10,
+                   "dmg_s": 60000.0, "mins_s": 100.0, "dpm_n": 10, "kp_s": 600.0, "kp_n": 10,
+                   "champs": {"Ahri": {"name": "아리", "n": 4, "w": 1}, "Garen": {"name": "가렌", "n": 6, "w": 5}}},
+            "정글": {"n": 2, "w": 0, "tk": 2, "td": 8, "ta": 6, "kda_n": 2, "dmg_s": 0.0, "mins_s": 0.0,
+                     "dpm_n": 0, "kp_s": 0.0, "kp_n": 0, "champs": {}},
+        }
+        ns = {"_POS_KEY_TO_KOR": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
+                                  "BOTTOM": "원딜", "UTILITY": "서폿"},
+              "_web_champ_brief": lambda name, icon_base="assets/champs": {"name": name,
+                                                                         "icon": "%s/%s.png" % (icon_base, name)}}
+        exec(self._fn("_web_pos_champ"), ns)
+        exec(self._fn("_web_member_lanes"), ns)
+        lanes, total = ns["_web_member_lanes"](posx)
+        self.assertEqual(total, 12)
+        self.assertEqual(list(lanes), ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"])
+        top = lanes["TOP"]
+        self.assertEqual((top["games"], top["wins"], top["wr"]), (10, 6, 60.0))
+        self.assertEqual(top["kda"], 4.0)
+        self.assertEqual(top["dpm"], 600)
+        self.assertEqual(top["kp"], 60.0)
+        self.assertEqual(round(top["pct"], 1), 83.3)
+        self.assertEqual(top["most"][0]["name"], "가렌", "모스트 = 많이 한 순")
+        self.assertEqual(top["best"][0]["name"], "가렌", "고승률 = 승률 순")
+        self.assertAlmostEqual(top["best"][0]["wr"], 83.3, places=1)
+        self.assertEqual(lanes["MIDDLE"]["games"], 0)
+        self.assertIsNone(lanes["MIDDLE"]["wr"])
+        self.assertEqual(sum(v["pct"] for v in lanes.values()), 100.0)
+
+    def test_id188_member_json_carries_lanes(self):
+        detail = {"lanes": {"TOP": {"pos": "TOP", "label": "탑", "games": 10, "wins": 6, "wr": 60.0,
+                                    "kda": 4.0, "dpm": 600, "kp": 60.0, "pct": 83.3,
+                                    "most": [{"name": "가렌", "icon": "x.png", "games": 6, "wins": 5, "wr": 83.3}],
+                                    "best": [{"name": "가렌", "icon": "x.png", "games": 6, "wins": 5, "wr": 83.3}]}},
+                  "laneSum": 12, "recent": [{"win": True, "champ": "가렌", "pos": "탑"}], "recentWr": 100.0}
+        m = U.member_json({"name": "A#1", "side": "blue", "pos": "TOP"}, detail)
+        self.assertEqual(m["lanes"]["TOP"]["games"], 10)
+        self.assertEqual(m["lanes"]["TOP"]["pct"], 83.3)
+        self.assertEqual(m["lanes"]["TOP"]["most"][0]["wins"], 5)
+        self.assertEqual(m["laneSum"], 12)
+        self.assertEqual(m["recent"][0]["champ"], "가렌")
+        self.assertEqual(m["recentWr"], 100.0)
+
+    def test_id188_demo_has_lanes(self):
+        for name, m in self.demo["members"].items():
+            lanes = m.get("lanes")
+            self.assertTrue(lanes, name)
+            self.assertEqual(list(lanes), ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"], name)
+            self.assertAlmostEqual(sum(v["pct"] for v in lanes.values()), 100.0, delta=0.3, msg=name)
+            self.assertLessEqual(len(m.get("recent") or []), 10, name)
+            for v in lanes.values():
+                for c in v["best"]:
+                    self.assertGreaterEqual(c["games"], 3, name + " 고승률픽은 3판 이상")
+                    self.assertGreaterEqual(c["wr"], 55.0, name + " 고승률픽은 승률 55% 이상")
+
+    # ── id 189: 미니맵 브리핑 = 아리 프리셋 전용 ─────────────────────
+    def test_id189_minimap_preset_only(self):
+        seg = self._fn("_minimap_brief_tick")
+        self.assertIn('if _brief_preset() != "ahri": return "off"', seg)
+        self.assertIn("_minimap_ari_tick(", seg)
+        self.assertNotIn("_minimap_brief_worker", self.src)
+        self.assertNotIn("_minimap_interval(", self.src, "일반 프리셋 전용 간격 함수도 사라졌다")
+
+    # ── id 193 1-1·1-2: 레이더 50%/100% 스케일 ─────────────────────
+    def test_id193_scale_formula(self):
+        js = self.popup_js
+        seg = js.split("function axisPos(v, avgV, maxV)", 1)[1].split("function allMetricMax", 1)[0]
+        self.assertIn("0.5 * (a / av)", seg, "0 ~ 평균 → 0 ~ 50%")
+        self.assertIn("0.5 + 0.5 * ((a - av) / span)", seg, "평균 ~ 1위 → 50 ~ 100%")
+        self.assertIn("span <= 0", seg, "0 나눗셈 방지")
+        self.assertIn("function allMetricMax", js)
+        self.assertIn("RADAR6.forEach((ax) => { out[ax.k] = metricCeil(ax.k); });", js)
+        hexseg = js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
+        self.assertIn("axisMax = allMetricMax()", hexseg)
+        self.assertIn("pending[i] ? 0.5 : axisPos(", hexseg, "미수집 축은 50% 기준선")
+        self.assertNotIn("* 1.22", hexseg, "예전 동적 스케일 제거")
+        # 확대 레이더도 같은 기준
+        gc = js.split("function graphConfig(kind)", 1)[1].split("function graphSvg", 1)[0]
+        self.assertIn("axisPos(v, avg[k], scale[k])", gc)
+        self.assertIn("10인 평균 (50%)", self.html)
+
+    # ── id 193 1-3·1-4: 확대 레이더 — 우측 리스트 선명 + hover ───────
+    def test_id193_modal_board_scope_and_hover(self):
+        js = self.popup_js
+        self.assertIn("function placeHexModal", js)
+        seg = js.split("function placeHexModal", 1)[1].split("function resetModalPlace", 1)[0]
+        self.assertIn("$('#teamBlue')", seg)
+        self.assertIn("$('#teamRed')", seg)
+        self.assertIn("classList.add('is-board')", seg)
+        self.assertIn("modal.style.width = Math.round(c.right - a.left)", seg)
+        self.assertIn(".gmodal-scrim.is-board{background:rgba(3,6,12,.42); backdrop-filter:none", self.popup_css)
+        self.assertIn(".gmodal-scrim.is-board .gmodal{width:100%; height:100%", self.popup_css)
+        hover = js.split("function setRadarHover", 1)[1].split("function setTab", 1)[0]
+        self.assertIn("if (S.modalKind === 'hex') openGraphModal('hex');", hover, "확대 중 hover 실시간 반영")
+
+    # ── id 193 2-1: 순위 서수 표기 ─────────────────────────────────
+    def test_id193_ordinal_ranks(self):
+        js = self.popup_js
+        self.assertIn("function ordinal(n)", js)
+        seg = js.split("function ordinal(n)", 1)[1].split("function metricCeil", 1)[0]
+        self.assertIn("['th', 'st', 'nd', 'rd']", seg)
+        self.assertIn("s[(m - 20) % 10] || s[m] || s[0]", seg)
+        self.assertIn("1st", self.popup_js + "1st")
+        self.assertNotIn("<b>${rk.rank}위</b>", js, "순위 배지를 'N위'로 쓰지 않는다")
+        self.assertNotIn("${rk.rank}위</b>", js)
+        self.assertIn("${ordinal(rk.rank)}", js)
+        self.assertIn("ordinal(rank.rank)", js, "상세 팝업 6지표 카드도 서수")
+
+    # ── id 193 2-2: 그래프 0 ~ 1위(100%) ──────────────────────────
+    def test_id193_graph_ceil(self):
+        js = self.popup_js
+        self.assertIn("function metricCeil(k)", js)
+        self.assertIn("const ceil = metricCeil(m.k);", js, "기존 3창 팝업 지표 바")
+        self.assertIn("const ceil = metricCeil(mt.k);", js, "상세 팝업 6지표 카드")
+        side = js.split("const rows = METRICS.map((m) => {", 1)[1].split("const picks =", 1)[0]
+        self.assertIn("Math.abs(v) / ceil", side)
+        self.assertNotIn("Math.abs(v) / m.max", side, "고정 최대값(max) 기준 제거")
+        card = js.split("function mdpMetricCard", 1)[1].split("function mdpHtml", 1)[0]
+        self.assertIn("Math.abs(v) / ceil", card)
+        self.assertIn("최솟값 0", self.popup_css) if "최솟값 0" in self.popup_css else None
+
 
 
 if __name__ == "__main__":

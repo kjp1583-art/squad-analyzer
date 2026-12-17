@@ -512,6 +512,23 @@ def _metric_num(v):
     return round(f, 2)
 
 
+def _lane_champs(entries, limit, with_wr):
+    """[10차 id 188] 라인별 모스트픽·고승률픽 카드 정리 — 이름·아이콘·판수·승·승률만 남긴다."""
+    out = []
+    for c in (entries or [])[:limit]:
+        if not isinstance(c, dict) or not c.get("name"):
+            continue
+        ent = {"name": _s(c.get("name"), 40), "icon": _s(c.get("icon") or "", 200),
+               "games": int(_num(c.get("games"), 0))}
+        if with_wr:
+            if c.get("wins") is not None:
+                ent["wins"] = int(_num(c.get("wins"), 0))
+            if c.get("wr") is not None:
+                ent["wr"] = round(_num(c.get("wr"), 0.0), 1)
+        out.append(ent)
+    return out
+
+
 def member_json(slot, detail=None):
     """대기실 한 명 → 멤버 팝업 데이터.
        slot   : team_json 이 만든 슬롯 dict
@@ -553,6 +570,26 @@ def member_json(slot, detail=None):
     internal = _s(d.get("internalTier") or "", 8)
     main_pos = (_s(d.get("mainPos") or slot.get("pos") or "NONE", 12).upper() or "NONE")
     sub_pos = (_s(d.get("subPos") or "NONE", 12).upper() or "NONE")
+    # 🎨 [10차 id 188] 라인별 상세(판수·비중·승률·KDA/DPM/KP·모스트픽·고승률픽) + 최근 10판
+    lanes = {}
+    for key, L in (d.get("lanes") or {}).items():
+        if not isinstance(L, dict):
+            continue
+        lanes[_s(key, 12)] = {
+            "pos": _s(L.get("pos") or key, 12), "label": _s(L.get("label") or "", 12),
+            "games": int(_num(L.get("games"), 0)), "wins": int(_num(L.get("wins"), 0)),
+            "wr": _metric_num(L.get("wr")), "kda": _metric_num(L.get("kda")),
+            "dpm": _metric_num(L.get("dpm")), "kp": _metric_num(L.get("kp")),
+            "pct": _metric_num(L.get("pct")) or 0.0,
+            "most": _lane_champs(L.get("most"), 4, True),
+            "best": _lane_champs(L.get("best"), 3, True),
+        }
+    recent = []
+    for r in (d.get("recent") or [])[-10:]:
+        if not isinstance(r, dict):
+            continue
+        recent.append({"win": bool(r.get("win")), "champ": _s(r.get("champ"), 40),
+                       "pos": _s(r.get("pos"), 12)})
     return {
         "name": _s(slot.get("name"), 60), "side": _s(slot.get("side"), 8),
         "pos": _s(slot.get("pos") or "NONE", 12), "posLabel": _s(slot.get("posLabel") or "", 12),
@@ -563,7 +600,9 @@ def member_json(slot, detail=None):
         "mainPos": main_pos, "mainPosLabel": _s(d.get("mainPosLabel") or slot.get("posLabel") or "", 12),
         "subPos": sub_pos, "subPosLabel": _s(d.get("subPosLabel") or "", 12),
         "laneGames": int(_num(d.get("laneGames"), 0)) if d.get("laneGames") is not None else None,
-        "metrics": metrics, "most": most[:5], "best": best[:3],
+        "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
+        "lanes": lanes, "laneSum": int(_num(d.get("laneSum"), 0)),
+        "recent": recent, "recentWr": _metric_num(d.get("recentWr")),
     }
 
 

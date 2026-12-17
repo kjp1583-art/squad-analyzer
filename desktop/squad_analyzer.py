@@ -13918,17 +13918,6 @@ _MINIMAP_GUARD = threading.Lock()
 _MINIMAP_STATE = {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1}
 
 
-def _minimap_interval():
-    """미니맵 브리핑 간격 — 10~60초로 붙잡아 5초 단위로 맞춘다(기본 30초)."""
-    try:
-        n = int(round(float(APP_CONFIG.get("minimap_interval", MINIMAP_INTERVAL_DEFAULT))))
-    except Exception:
-        n = MINIMAP_INTERVAL_DEFAULT
-    n = max(MINIMAP_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))
-    n = int(round(n / float(MINIMAP_INTERVAL_STEP))) * MINIMAP_INTERVAL_STEP
-    return max(MINIMAP_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))
-
-
 def _minimap_interval_ari():
     """'아리' 프리셋 미니맵 간격 — 5~60초로 붙잡아 5초 단위로 맞춘다(기본 30초)."""
     try:
@@ -14038,57 +14027,18 @@ def _minimap_ari_tick(key):
     return "started"
 
 
-def _minimap_brief_worker(game_key):
-    """한 번 울리기 — 2999 gamestats 가 응답할 때만(실제 인게임) "미니맵." 을 읽는다. 절대 예외로 죽지 않는다."""
-    try:
-        gs = _brief_live_json("gamestats") or {}
-        try:
-            gt = float(gs.get("gameTime"))
-        except Exception:
-            return                                     # 아직 로딩 중(2999 응답 없음) — 다음 틱에 다시
-        if gt <= 0:
-            return
-        with _MINIMAP_GUARD:
-            if _MINIMAP_STATE.get("game") != game_key:
-                return                                 # 그새 판이 바뀌었다 — 이 알림은 버린다
-            _MINIMAP_STATE["last_fire"] = time.time()
-        print(f"[brief] 미니맵 브리핑 · {int(gt)}초", flush=True)
-        _speak_brief_line(MINIMAP_VOICE_TEXT)          # 보이스 팩 클립(아리)·뉴럴 TTS · brief_volume 파이프라인 그대로
-    except Exception as e:
-        print(f"[brief] 미니맵 브리핑 예외(무시): {type(e).__name__} {e}", flush=True)
-    finally:
-        try:
-            with _MINIMAP_GUARD: _MINIMAP_STATE["pending"] = False
-        except Exception: pass
-
-
 def _minimap_brief_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_puuid=""):
-    """LCU 폴링 루프가 InProgress 에서 부른다 — 켜져 있으면 설정 간격마다 미니맵 알림을 울린다.
-       반환값(로그·테스트용): off(설정 꺼짐) · none(게임 키 없음) · new(새 판 — 첫 간격 대기) ·
-       wait(아직 간격 전) · busy · throttled · started."""
+    """LCU 폴링 루프가 InProgress 에서 부른다 — '아리' 프리셋일 때만 미니맵 알림을 울린다.
+       [10차 id 189] 미니맵 브리핑은 아리 프리셋 전용 — 일반 프리셋에서는 완전히 빠진다(off).
+       반환값(로그·테스트용): off(일반 프리셋·설정 꺼짐) · none(게임 키 없음) · busy · throttled · started."""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
         if not bool(APP_CONFIG.get("minimap_brief", False)): return "off"
         if _voice_vol("brief_volume") <= 0: return "off"
+        if _brief_preset() != "ahri": return "off"        # [id 189] 일반 프리셋은 기존 브리핑만 — 여기 안 들어온다
         key = _brief_game_key(game_id, blue, red, game_seq)
         if not key: return "none"
-        if _brief_preset() == "ahri":
-            return _minimap_ari_tick(key)              # 🗺 [2026-12-17 아리 요청 2·3·4] 아리 프리셋 전용 규칙
-        interval = float(_minimap_interval())
-        now = time.time()
-        with _MINIMAP_GUARD:
-            if _MINIMAP_STATE.get("game") != key:
-                _MINIMAP_STATE["game"] = key
-                _MINIMAP_STATE["last_fire"] = now      # 새 판 — 첫 알림은 게임 시작(감지) 뒤 한 간격 후
-                _MINIMAP_STATE["pending"] = False
-                return "new"
-            if _MINIMAP_STATE["pending"]: return "busy"
-            if now - float(_MINIMAP_STATE.get("last_try") or 0) < MINIMAP_MIN_GAP: return "throttled"
-            if now - float(_MINIMAP_STATE.get("last_fire") or 0) < interval: return "wait"
-            _MINIMAP_STATE["last_try"] = now
-            _MINIMAP_STATE["pending"] = True
-        threading.Thread(target=_minimap_brief_worker, args=(key,), daemon=True).start()
-        return "started"
+        return _minimap_ari_tick(key)                      # 🗺 아리 프리셋 전용 규칙(5초부터·0:45 시작·오브젝트 앞뒤 패스)
     except Exception as e:
         try:
             with _MINIMAP_GUARD: _MINIMAP_STATE["pending"] = False
@@ -17115,7 +17065,9 @@ _POS_KEY_TO_KOR = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM
 
 def _web_member_agg_build():
     """CLASSIC_NORMAL 시트 → {puuid: {name, g, tk, td, ta, kda_n, dpm_s, dpm_n, kp_s, kp_n,
-       champs: {eng: {name, n, w}}, pos: {한글포지션: 판수}}}. 실패하면 {}."""
+       champs: {eng: {name, n, w}}, pos: {한글포지션: 판수},
+       posx: {한글포지션: {n·w·kda·dpm·kp·champs}} (10차 id 188 라인별 상세),
+       recent: [{win, champ, pos}] 최근 12판}}. 실패하면 {}."""
     out = {}
     try:
         if not global_spreadsheet: return out
@@ -17138,26 +17090,45 @@ def _web_member_agg_build():
             if ent is None:
                 ent = {"name": nm, "g": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
                        "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
-                       "champs": {}, "pos": {}}
+                       "champs": {}, "pos": {}, "posx": {}, "recent": []}
                 out[pu] = ent
             ent["g"] += 1
             if nm: ent["name"] = nm
             ch = str(r[c_ch]).strip() if c_ch < len(r) else ""
             res = str(r[c_rs]).strip() if c_rs < len(r) else ""
+            win = (res == "승리")
+            _ck = ""
             if ch:
                 _ck = get_champ_eng_name(ch) or ch
                 ce = ent["champs"].get(_ck)
                 if ce is None:
                     ce = ent["champs"][_ck] = {"name": ch, "n": 0, "w": 0}
-                ce["n"] += 1; ce["w"] += (res == "승리")
+                ce["n"] += 1; ce["w"] += win
+            ps = ""
+            # 🎨 [10차 id 188] 라인별 상세 — 포지션 기록이 있는 행만 그 라인 집계에 넣는다
+            pe = None
             if 0 <= c_pos < len(r):
                 ps = str(r[c_pos]).strip()
-                if ps in _valid_pos: ent["pos"][ps] = ent["pos"].get(ps, 0) + 1
+                if ps in _valid_pos:
+                    ent["pos"][ps] = ent["pos"].get(ps, 0) + 1
+                    pe = ent["posx"].get(ps)
+                    if pe is None:
+                        pe = ent["posx"][ps] = {"n": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
+                                                "dmg_s": 0.0, "mins_s": 0.0, "dpm_n": 0,
+                                                "kp_s": 0.0, "kp_n": 0, "champs": {}}
+                    pe["n"] += 1; pe["w"] += win
+                    if _ck:
+                        pce = pe["champs"].get(_ck)
+                        if pce is None:
+                            pce = pe["champs"][_ck] = {"name": ch, "n": 0, "w": 0}
+                        pce["n"] += 1; pce["w"] += win
             if 0 <= c_kd < len(r):
                 mm = re.fullmatch(r"(\d+)/(\d+)/(\d+)", str(r[c_kd]).strip())
                 if mm:
-                    ent["tk"] += int(mm.group(1)); ent["td"] += int(mm.group(2)); ent["ta"] += int(mm.group(3))
-                    ent["kda_n"] += 1
+                    _k, _d, _a = int(mm.group(1)), int(mm.group(2)), int(mm.group(3))
+                    ent["tk"] += _k; ent["td"] += _d; ent["ta"] += _a; ent["kda_n"] += 1
+                    if pe is not None:
+                        pe["tk"] += _k; pe["td"] += _d; pe["ta"] += _a; pe["kda_n"] += 1
             dmg = None
             if 0 <= c_dmg < len(r):
                 dv = str(r[c_dmg]).replace(",", "").strip()
@@ -17176,8 +17147,16 @@ def _web_member_agg_build():
                 if mins >= 1:
                     if dmg is not None:
                         ent["dpm_s"] += dmg / mins; ent["dpm_n"] += 1
+                        if pe is not None:
+                            pe["dmg_s"] += dmg; pe["mins_s"] += mins; pe["dpm_n"] += 1
                     if "kp" in o:
                         ent["kp_s"] += o["kp"]; ent["kp_n"] += 1
+                        if pe is not None:
+                            pe["kp_s"] += o["kp"]; pe["kp_n"] += 1
+            if ch:
+                ent["recent"].append({"win": win, "champ": ch, "pos": ps})
+                if len(ent["recent"]) > 12:
+                    del ent["recent"][0]
     except Exception:
         pass
     return out
@@ -17231,6 +17210,55 @@ def _pos_key_from_kor(txt):
         k = _POS_KOR_TO_KEY.get(tok)
         if k: return k, t
     return "NONE", t
+
+
+def _web_pos_champ(list_of, icon_base):
+    """포지션 집계 챔피언 dict → 팝업용 카드(이름·아이콘·판수·승·승률)."""
+    out = []
+    for c in list_of:
+        ent = _web_champ_brief(c["name"], icon_base)
+        n = int(c.get("n") or 0)
+        ent.update({"games": n, "wins": int(c.get("w") or 0),
+                    "wr": round(100.0 * int(c.get("w") or 0) / n, 1) if n else 0.0})
+        out.append(ent)
+    return out
+
+
+def _web_member_lanes(posx, icon_base="assets/champs"):
+    """[10차 id 188] 포지션별 집계(posx) → 팝업 "라인별" 데이터.
+       TOP·JUNGLE·MIDDLE·BOTTOM·UTILITY 5칸 — 판수·승률·KDA·DPM·KP·모스트픽(4)·고승률픽(3)·비중(%)
+       기록이 없는 라인은 games 0 으로 비우고, 픽은 3판 이상·승률 높은 순(동률은 판수)으로 고른다."""
+    posx = posx if isinstance(posx, dict) else {}
+    lanes, total = {}, 0
+    for key in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
+        kor = _POS_KEY_TO_KOR[key]
+        pe = posx.get(kor) if isinstance(posx.get(kor), dict) else None
+        n = int(pe.get("n") or 0) if pe else 0
+        if not n:
+            lanes[key] = {"pos": key, "label": kor, "games": 0, "wins": 0, "wr": None,
+                          "kda": None, "dpm": None, "kp": None, "most": [], "best": [], "pct": 0.0}
+            continue
+        total += n
+        champs = list((pe.get("champs") or {}).values())
+        most = _web_pos_champ(sorted(champs, key=lambda c: (-c.get("n", 0), c.get("name") or ""))[:4], icon_base)
+        best = _web_pos_champ(sorted([c for c in champs if int(c.get("n") or 0) >= 3
+                                      and (float(c.get("w") or 0) / max(int(c.get("n") or 1), 1)) >= 0.55],
+                                     key=lambda c: (-(c.get("w", 0) / max(c.get("n", 1), 1)),
+                                                    -c.get("n", 0), c.get("name") or ""))[:3], icon_base)
+        kda = dpm = kp = None
+        if pe.get("kda_n"):
+            kda = round((pe["tk"] + pe["ta"]) / max(pe["td"], 1), 2)
+        if pe.get("dpm_n") and float(pe.get("mins_s") or 0) >= 1:
+            dpm = round(float(pe["dmg_s"]) / float(pe["mins_s"]))
+        if pe.get("kp_n"):
+            kp = round(pe["kp_s"] / pe["kp_n"], 1)
+        lanes[key] = {"pos": key, "label": kor, "games": n, "wins": int(pe.get("w") or 0),
+                      "wr": round(100.0 * int(pe.get("w") or 0) / n, 1),
+                      "kda": kda, "dpm": dpm, "kp": kp, "most": most, "best": best, "pct": 0.0}
+    if total:
+        for key in lanes:
+            lanes[key]["pct"] = round(100.0 * lanes[key]["games"] / total, 1)
+    return lanes, total
 
 
 def _web_member_details(blue_rows, red_rows, icon_base="assets/champs"):
@@ -17300,12 +17328,22 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs"):
         lane_games = None
         if e and main_kor and e.get("pos"):
             lane_games = int(e["pos"].get(main_kor, 0)) or None
+        lanes, lane_sum = {}, 0
+        recent, recent_wr = [], None
+        if e:
+            lanes, lane_sum = _web_member_lanes(e.get("posx"), icon_base)
+            recent = [{"win": bool(r.get("win")), "champ": str(r.get("champ") or "")[:40],
+                       "pos": str(r.get("pos") or "")[:12]}
+                      for r in (e.get("recent") or [])[-10:]]
+            if recent:
+                recent_wr = round(100.0 * sum(1 for r in recent if r["win"]) / len(recent), 1)
         out[name] = {
             "internalTier": it or "",
             "mainPos": main_pos, "mainPosLabel": main_label,
             "subPos": sub_pos, "subPosLabel": sub_label or "",
             "laneGames": lane_games,
             "metrics": metrics, "most": most[:5], "best": best[:3],
+            "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,
         }
 
     for row in list(blue_rows or []): _one(row)
