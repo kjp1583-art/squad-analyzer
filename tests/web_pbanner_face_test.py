@@ -44,9 +44,9 @@ PROBE = """() => {
       <div class="prof"><div class="profmain">
         <div class="pname"><button class="favbtn">★</button>테스트 <span class="ptag">#KR1</span></div>
         <div class="pchips pc-st"><span class="tier">마스터</span></div>
-        <button class="st-cta"><b>플레이스타일 자세히보기</b><small>세부 지표</small></button>
       </div>
-      <div class="sidecol"><div class="radarbox" style="height:220px">레이더</div><div class="ring" style="--p:50"><div class="inner"><b>50%</b><span>승률</span></div></div></div>
+      <div class="prof-bot"><button class="st-cta"><b>플레이스타일 자세히보기</b><small>세부 지표</small></button>
+      <div class="sidecol"><div class="radarbox" style="height:220px">레이더</div><div class="ring" style="--p:50"><div class="inner"><b>50%</b><span>승률</span></div></div></div></div>
       </div>
     </div>
     <div class="card pstats"><div class="cmpbox"><div class="cmpbox-h"><b>클랜 상위 29%</b></div><div class="cmpgrid"><div class="cmp"><b class="cmp-v">1</b></div></div></div></div>
@@ -104,7 +104,8 @@ with sync_playwright() as p:
     ok(m["profPadTop"] == "80px", "C 닉네임 위 여백이 압축판(80px)이다 (%s)" % m["profPadTop"])
     ok(m["name"]["top"] >= 80 and m["name"]["top"] < m["cardH"] - 100,
        "C 닉네임은 위 여백(80px) 아래·카드 하단부에 얹힌다 (y=%spx / 카드 %s)" % (m["name"]["top"], m["cardH"]))
-    ok(220 <= m["cardH"] <= 320, "C 히어로 카드가 컴팩트하다 (카드 %spx · 240~300 목표, 합성 내용이라 여유)" % m["cardH"])
+    # 📐 [2026-12-18 사장님 시안 C] 레이더·도넛이 아트 띠에 겹치지 않고 맨 아래 줄(.prof-bot)로 내려가 카드가 그만큼 길어졌다(의도) — 상한만 지킨다
+    ok(360 <= m["cardH"] <= 460, "C 히어로 카드 높이 (카드 %spx · 시안 C: 아트 띠 + 이름·칩 + 버튼·레이더·도넛 한 줄)" % m["cardH"])
     ok(m["banner"]["top"] <= 2 and m["banner"]["left"] <= 2 and abs(m["banner"]["w"] - m["cardW"]) <= 4,
        "C 배너가 카드 안쪽 모서리(테두리 1px)를 덮는다 (%s / 카드 폭 %s)" % (m["banner"], m["cardW"]))
     ok(m["chips"]["top"] > m["name"]["top"], "C 칩 줄은 닉네임 아래 (y=%spx)" % m["chips"]["top"])
