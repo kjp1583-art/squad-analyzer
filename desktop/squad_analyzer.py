@@ -2559,6 +2559,9 @@ def _push_versions_row(force=False):
         try:
             try: ws = global_spreadsheet.worksheet("VERSIONS")
             except Exception: ws = global_spreadsheet.add_worksheet(title="VERSIONS", rows="300", cols="5")
+            # [23차 id 299] 그리드 열이 머리글보다 좁으면 update 가 Exceeds grid limits 로 죽는다 — 먼저 넓힌다
+            if getattr(ws, "col_count", len(VERSIONS_HEAD)) < len(VERSIONS_HEAD):
+                ws.add_cols(len(VERSIONS_HEAD) - ws.col_count)
             head = [str(x) for x in (ws.row_values(1) or [])]
             while head and not head[-1].strip(): head.pop()
             if len(head) < len(VERSIONS_HEAD):
