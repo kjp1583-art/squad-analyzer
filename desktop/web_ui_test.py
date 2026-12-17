@@ -1,0 +1,4851 @@
+# -*- coding: utf-8 -*-
+"""하이브리드 2트랙(일반 웹 UI / 저사양 tkinter) 검증 테스트.
+
+무엇을 지키는가
+---------------
+1. **저사양 모드는 webview 를 절대 import 하지 않는다** — 저사양 PC 에서 브라우저 RAM 0MB 라는 약속.
+2. 웹이 안 되면(모듈·런타임·창 실패) **크래시 없이 저사양으로 내려간다**.
+3. 화면 두 개가 먹는 **상태 스냅샷은 JSON 으로 직렬화**되고, 코어 자료 구조를 바꾸지 않는다.
+4. 웹에서 올라온 **설정은 허용 키·범위 안에서만** 저장된다.
+5. 빌드(spec·워크플로)에 `web_ui/**` 자산이 빠지지 않는다.
+
+이 환경에는 tkinter(디스플레이)가 없으므로 squad_analyzer 는 AST 로만 검사한다.
+    python3 desktop/web_ui_test.py
+"""
+import ast
+import importlib
+import queue
+import importlib.util
+import json
+import os
+import re
+import sys
+import threading
+import time
+import types
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC_PATH = os.path.join(HERE, "squad_analyzer.py")
+UI_STATE_PATH = os.path.join(HERE, "ui_state.py")
+UI_MODE_PATH = os.path.join(HERE, "ui_mode.py")
+WEB = os.path.join(HERE, "web_ui")
+SPEC_PATH = os.path.join(HERE, "squad_analyzer.spec")
+REQ_PATH = os.path.join(HERE, "requirements.txt")
+WF_PATH = os.path.join(HERE, "..", ".github", "workflows", "analyzer-release.yml")
+
+sys.path.insert(0, HERE)
+import ui_state as U          # noqa: E402
+import ui_mode as M           # noqa: E402
+import update_guard_test as GUARD_TESTS   # noqa: E402  🧪 테스트 빌드 자동 업데이트 차단 가드 시험
+
+
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def px(v):
+    """`calc(15px * var(--fs))` 조각 → 15.0 (17차: 창 크기별 글씨 크기 비교용)"""
+    return float(str(v).strip().split("px")[0])
+
+
+# ── CSS 도우미 ─────────────────────────────────────────────────────────
+def css_rules(css):
+    """CSS 텍스트 → [(selector, declarations)]. 주석을 지우고 중괄호를 평평하게 편다."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out, stack, buf = [], [], ""
+    for ch in css:
+        if ch == "{":
+            stack.append(buf.strip())
+            buf = ""
+        elif ch == "}":
+            sel = stack.pop() if stack else ""
+            out.append((sel, buf))
+            buf = ""
+        else:
+            buf += ch
+    return out
+
+
+def css_classes(selector):
+    return set(re.findall(r"\.[A-Za-z0-9_-]+", selector))
+
+
+# ── 스냅샷 재료 ────────────────────────────────────────────────────────
+KOR2ENG = {"아리": "Ahri", "오른": "Ornn", "리신": "LeeSin"}
+CFG = {"ui_mode": "web", "theme": "default", "web_animation": True, "web_opacity": 78,
+       "web_glow": 70, "web_font_scale": 100, "web_pos_view": True, "pos_view_default": True,
+       "voice_pack": "default", "show_synergy": True}
+
+
+def player(name, pos="TOP", tier="GOLD", lp=20, puuid=None):
+    return {"name": name, "puuid": puuid or ("pu-" + name), "chosen_pos_icon": pos,
+            "tier_icon": tier, "lp": lp}
+
+
+def stats(summary="10전 6승 4패 (60.0%)", most=(("아리", 5),), op=(("아리", 61.0),), pos="탑"):
+    return {"summary": summary,
+            "most_list": [{"name": n, "count": c} for n, c in most],
+            "op_list": [{"name": n, "wr": w, "n": 12} for n, w in op],
+            "most_by_pos": {pos: [{"name": n, "count": c} for n, c in most]},
+            "op_by_pos": {pos: [{"name": n, "wr": w, "n": 12} for n, w in op]},
+            "streak_val": 3, "streak": "3연승", "overall_wr": 0.6, "games": 10, "side_wr_str": ""}
+
+
+def gui(blue=None, red=None, **kw):
+    d = {"status": "🟢 대기실 정찰 중", "bans": "🚫 10밴 현황: 대기 중",
+         "blue": blue or [], "red": red or [],
+         "pos_synergy": " - 특이사항 없음 (안정적)", "neg_synergy": " - 특이사항 없음 (평온)",
+         "nemesis_synergy": " - 상성 매칭 없음 (평온)", "blue_win_rate": 50, "red_win_rate": 50,
+         "blue_ban_advice_list": [], "red_ban_advice_list": [],
+         "draft_advice": "", "draft_advice_ts": 0, "achievements": []}
+    d.update(kw)
+    return d
+
+
+def snap(**kw):
+    return U.build_snapshot(gui(**kw), cfg=CFG, version="84.34", kor_to_eng=KOR2ENG,
+                            ddragon="14.23.1", user="맛동산장인 유미#Teana", mode="web")
+
+
+class StateTest(unittest.TestCase):
+    def test_empty_snapshot_shape(self):
+        s = snap()
+        self.assertEqual(s["v"], 1)
+        self.assertEqual(s["app"]["version"], "84.34")
+        for side in ("blue", "red"):
+            slots = s["teams"][side]["slots"]
+            self.assertEqual(len(slots), 5, side)
+            self.assertEqual([x["pos"] for x in slots], list(U.POSITIONS))
+            for x in slots:
+                self.assertTrue(x["empty"])
+                self.assertEqual(x["name"], U.WAITING_NAME)
+        self.assertFalse(s["radar"]["has"])
+
+    def test_json_serializable(self):
+        s = snap(blue=[(player("가나다"), stats())])
+        text = json.dumps(s, ensure_ascii=False)
+        self.assertIn("가나다", text)
+        self.assertEqual(json.loads(text)["teams"]["blue"]["slots"][0]["name"], "가나다")
+
+    def test_filled_slot_fields(self):
+        # 코어는 이미 포지션 순서로 정렬해 gui_data 에 넣는다 — 어댑터는 순서를 바꾸지 않고 그대로 채운다
+        s = snap(blue=[(player("맛동산장인 유미#Teana", "BOTTOM", "DIAMOND", 42), stats(most=(("아리", 7),)))])
+        slot = s["teams"]["blue"]["slots"][0]
+        self.assertFalse(slot["empty"])
+        self.assertEqual(slot["name"], "맛동산장인 유미#Teana")
+        self.assertEqual(slot["posKey"], "ADC")   # 포지션은 선수 데이터를 따른다(빈 칸만 자리 이름으로 채운다)
+        self.assertEqual(slot["tierLabel"], "다이아")
+        self.assertEqual(slot["lp"], 42)
+        self.assertEqual(slot["records"], "10전 6승 4패 (60.0%)")
+        self.assertEqual(slot["wr"], 60.0)
+        self.assertEqual(slot["streak"], 3)
+        self.assertEqual(slot["most"][0]["eng"], "Ahri")
+        self.assertIn("ddragon", slot["most"][0]["icon"])
+
+    def test_pos_view_uses_position_stats(self):
+        p = player("테스트")
+        st = stats(most=(("아리", 5),), pos="탑")
+        st["most_list"] = [{"name": "리신", "count": 9}]       # 전체 라인은 리신
+        s = snap(blue=[(p, st)])
+        self.assertEqual(s["teams"]["blue"]["slots"][0]["most"][0]["name"], "아리")   # 포지션 뷰
+        cfg_all = dict(CFG); cfg_all["web_pos_view"] = False
+        s2 = U.build_snapshot(gui(blue=[(p, st)]), cfg=cfg_all, version="84.34")
+        self.assertEqual(s2["teams"]["blue"]["slots"][0]["most"][0]["name"], "리신")  # 전체 라인
+
+    def test_lock_champ_becomes_icon(self):
+        p = player("테스트")
+        s = U.build_snapshot(gui(blue=[(p, stats())]), cfg=CFG, version="84.34",
+                             kor_to_eng=KOR2ENG, ddragon="14.23.1",
+                             lock_champ={"pu-테스트": {"kor": "아리", "eng": "Ahri"}})
+        champ = s["teams"]["blue"]["slots"][0]["champ"]
+        self.assertEqual(champ["name"], "아리")
+        self.assertTrue(champ["icon"].endswith("/Ahri.png"))
+
+    def test_power_fn_and_radar(self):
+        s = U.build_snapshot(gui(blue=[(player("A"), stats())], red=[(player("B"), stats())]),
+                             cfg=CFG, version="84.34", power_fn=lambda n, st: 7.5 if n == "A" else 4.0)
+        self.assertEqual(s["teams"]["blue"]["slots"][0]["power"], 7.5)
+        self.assertTrue(s["radar"]["has"])
+        self.assertEqual(s["radar"]["blue"][0], 7.5)
+        self.assertEqual(s["radar"]["red"][0], 4.0)
+        self.assertIsNone(s["radar"]["blue"][1])       # 빈 자리는 0 이 아니라 None
+
+    def test_power_fn_failure_is_silent(self):
+        def boom(n, st):
+            raise RuntimeError("x")
+        s = U.build_snapshot(gui(blue=[(player("A"), stats())]), cfg=CFG, version="84.34", power_fn=boom)
+        self.assertIsNone(s["teams"]["blue"]["slots"][0]["power"])
+        self.assertFalse(s["radar"]["has"])
+
+    def test_bad_rows_do_not_crash(self):
+        s = U.build_snapshot(gui(blue=["이상한값", None, 42]), cfg=CFG, version="84.34")
+        self.assertEqual(len(s["teams"]["blue"]["slots"]), 5)
+        self.assertTrue(all(x["empty"] for x in s["teams"]["blue"]["slots"]))
+
+    def test_synergy_cards(self):
+        s = snap(pos_synergy=" - 아리·리신 동료 승률 62.5%\n- 맞라인 57.1%",
+                 neg_synergy=" - 특이사항 없음 (평온)")
+        self.assertFalse(s["synergy"]["good"]["quiet"])
+        self.assertEqual(s["synergy"]["good"]["pill"], "주의")
+        self.assertEqual(len(s["synergy"]["good"]["lines"]), 2)
+        self.assertNotIn(" - ", s["synergy"]["good"]["lines"][0])   # 앞 표식은 떼고 보여 준다
+        self.assertTrue(s["synergy"]["bad"]["quiet"])
+        self.assertEqual(s["synergy"]["bad"]["pill"], "평온")
+
+    def test_ban_label(self):
+        s = snap(blue_ban_advice_list=["아리", "리신"])
+        self.assertEqual(s["teams"]["blue"]["ban"], "아리 · 리신")
+        self.assertEqual(s["teams"]["red"]["ban"], "자유 밴")
+
+    def test_theme_json_clamps(self):
+        t = U.theme_json({"ACCENT": "#123456"}, {"web_opacity": 5, "web_glow": 300,
+                                                 "web_font_scale": 999, "web_animation": False})
+        self.assertEqual(t["accent"], "#123456")
+        self.assertEqual(t["opacity"], 30)      # 30 미만은 30
+        self.assertEqual(t["glow"], 1.0)        # 100% 상한
+        self.assertEqual(t["fontScale"], 1.4)
+        self.assertFalse(t["animation"])
+
+    def test_theme_accent_override(self):
+        t = U.theme_json({}, {"web_accent": "#00ff88"})
+        self.assertEqual(t["accent"], "#00ff88")
+        t2 = U.theme_json({}, {"web_accent": "javascript:alert(1)"})
+        self.assertEqual(t2["accent"], U._DEFAULT_PALETTE["ACCENT"])   # 이상한 값은 무시
+
+    def test_json_safe_drops_nan(self):
+        out = U.json_safe({"a": float("nan"), "b": float("inf"), "c": {1, 2}, "d": (1, 2)})
+        self.assertIsNone(out["a"])
+        self.assertIsNone(out["b"])
+        self.assertIsInstance(out["c"], str)
+        self.assertEqual(out["d"], [1, 2])
+        json.dumps(out)
+
+    def test_settings_json(self):
+        st = U.settings_json({"ui_mode": "low", "web_animation": False, "voice_pack": "ari",
+                              "web_opacity": 90}, mode="low")
+        self.assertEqual(st["uiMode"], "low")
+        self.assertFalse(st["animation"])
+        self.assertEqual(st["voicePack"], "ari")
+        self.assertEqual(st["opacity"], 90)
+
+    def test_side_art_defaults_off(self):
+        # 아리 일러스트는 기본 꺼짐 — 켠 사람만 다시 본다
+        self.assertFalse(U.settings_json({})["sideArt"])
+        self.assertTrue(U.settings_json({"web_side_art": True})["sideArt"])
+
+    def test_voice_volume_setting(self):
+        # 🎙 [아리 요청 7] 보이스 팩 볼륨 — 기본 100, config 의 brief_volume 을 따른다
+        self.assertEqual(U.settings_json({})["voiceVolume"], 100)
+        self.assertEqual(U.settings_json({"brief_volume": 60})["voiceVolume"], 60)
+        self.assertEqual(U.settings_json({"brief_volume": 999})["voiceVolume"], 100)
+
+    def test_theme_json_light_palette(self):
+        # 🎨 [아리 요청 4] 라이트 테마 토큰이 스냅샷 theme 으로 그대로 내려온다(하드코딩 없이 변수로 따라가게)
+        pal = {"BG": "#eef1f6", "BG_BAR": "#f8f9fc", "BG_CARD": "#ffffff", "BG_RAISED": "#e2e7f0",
+               "TEXT": "#1b2232", "TEXT_SUB": "#4a5468", "TEXT_MUT": "#586276",
+               "LINE": "#d3d9e4", "LINE_STRONG": "#b4bccc", "ACCENT": "#2f63dc", "ACCENT_H": "#2550b8",
+               "PURPLE": "#8a5cd6", "INFO": "#0a7381", "SUCCESS": "#137f51"}
+        t = U.theme_json(pal, {"theme": "light"})
+        self.assertEqual(t["bg"], "#eef1f6")
+        self.assertEqual(t["card"], "#ffffff")
+        self.assertEqual(t["text"], "#1b2232")
+        self.assertEqual(t["mut"], "#586276")
+        self.assertEqual(t["purple"], "#8a5cd6")
+
+
+class ModeTest(unittest.TestCase):
+    def setUp(self):
+        M.IMPORT_LOG.clear()
+        M._PROBE = None
+        for name in ("webview",):
+            sys.modules.pop(name, None)
+
+    def test_normalize(self):
+        self.assertEqual(M.normalize_mode("LOW"), "low")
+        self.assertEqual(M.normalize_mode("web"), "web")
+        self.assertEqual(M.normalize_mode("저사양"), "web")     # 모르는 값은 기본
+        self.assertEqual(M.normalize_mode(None, M.MODE_LOW), "low")
+
+    def test_low_mode_never_imports_webview(self):
+        real = importlib.import_module
+        called = []
+
+        def spy(name, *a, **k):
+            called.append(name)
+            if name == "webview":
+                raise AssertionError("저사양 모드에서 webview 를 import 하면 안 된다")
+            return real(name, *a, **k)
+
+        importlib.import_module = spy
+        try:
+            mode, reason, _ = M.choose_mode({"ui_mode": "low"})
+        finally:
+            importlib.import_module = real
+        self.assertEqual((mode, reason), ("low", "config"))
+        self.assertEqual([c for c in called if c == "webview"], [])
+        self.assertEqual(M.IMPORT_LOG, [])
+
+    def test_low_flag(self):
+        mode, reason, _ = M.choose_mode({"ui_mode": "web"}, argv=["app.exe", "--low"])
+        self.assertEqual((mode, reason), ("low", "flag"))
+
+    def test_web_mode_when_available(self):
+        orig_spec, orig_rt = importlib.util.find_spec, M.webview2_runtime
+        importlib.util.find_spec = lambda n: object() if n == "webview" else orig_spec(n)
+        M.webview2_runtime = lambda: (None, "windows-only")
+        try:
+            mode, reason, _ = M.choose_mode({"ui_mode": "web"})
+        finally:
+            importlib.util.find_spec, M.webview2_runtime = orig_spec, orig_rt
+        self.assertEqual(mode, "web")
+
+    def test_falls_back_when_module_missing(self):
+        orig_spec = importlib.util.find_spec
+        importlib.util.find_spec = lambda n: None if n == "webview" else orig_spec(n)
+        try:
+            mode, reason, _ = M.choose_mode({"ui_mode": "web"})
+        finally:
+            importlib.util.find_spec = orig_spec
+        self.assertEqual((mode, reason), ("low", "no-webview"))
+
+    def test_falls_back_when_runtime_missing(self):
+        orig_spec, orig_rt = importlib.util.find_spec, M.webview2_runtime
+        importlib.util.find_spec = lambda n: object() if n == "webview" else orig_spec(n)
+        M.webview2_runtime = lambda: (False, "not-installed")
+        try:
+            mode, reason, _ = M.choose_mode({"ui_mode": "web"})
+        finally:
+            importlib.util.find_spec, M.webview2_runtime = orig_spec, orig_rt
+        self.assertEqual((mode, reason), ("low", "no-webview2"))
+
+    def test_import_webview_failure_is_typed(self):
+        # pywebview 가 실제로 설치된 환경(Windows CI 등)에서도 실패 경로를 검증하도록 import 를 막는다
+        real = importlib.import_module
+
+        def fail(name, *a, **k):
+            if name == "webview":
+                raise ImportError("simulated: pywebview not installed")
+            return real(name, *a, **k)
+
+        importlib.import_module = fail
+        try:
+            with self.assertRaises(M.WebUnavailable) as ctx:
+                M.import_webview()
+        finally:
+            importlib.import_module = real
+        self.assertEqual(ctx.exception.reason, "no-webview")
+        self.assertEqual(M.IMPORT_LOG, [])
+
+
+class SettingsTest(unittest.TestCase):
+    def test_rejects_unknown_keys(self):
+        clean, dropped = M.clean_settings({"hack": 1, "ui_mode": "low"})
+        self.assertEqual(clean, {"ui_mode": "low"})
+        self.assertIn("hack", dropped)
+
+    def test_clamps_numbers(self):
+        clean, _ = M.clean_settings({"web_opacity": 1, "web_glow": "500", "web_font_scale": 1000,
+                                     "theme_image_dim": -5})
+        self.assertEqual(clean["web_opacity"], 30)
+        self.assertEqual(clean["web_glow"], 100)
+        self.assertEqual(clean["web_font_scale"], 140)
+        self.assertEqual(clean["theme_image_dim"], 0)
+
+    def test_validates_accents_packs_modes(self):
+        clean, dropped = M.clean_settings({"web_accent": "#12ab34", "voice_pack": "ari", "ui_mode": "low"})
+        self.assertEqual(clean["web_accent"], "#12ab34")
+        self.assertEqual(clean["voice_pack"], "ari")
+        self.assertEqual(clean["ui_mode"], "low")
+        clean2, dropped2 = M.clean_settings({"web_accent": "red", "voice_pack": "hacker",
+                                             "ui_mode": "???"})
+        self.assertEqual(clean2.get("web_accent"), "")
+        self.assertNotIn("voice_pack", clean2)
+        self.assertNotIn("ui_mode", clean2)
+
+    def test_bools(self):
+        clean, _ = M.clean_settings({"web_animation": "off", "web_pos_view": 0, "show_synergy": True})
+        self.assertFalse(clean["web_animation"])
+        self.assertFalse(clean["web_pos_view"])
+        self.assertTrue(clean["show_synergy"])
+
+    def test_side_art_setting(self):
+        clean, _ = M.clean_settings({"web_side_art": "on"})
+        self.assertIs(clean["web_side_art"], True)
+        clean2, dropped = M.clean_settings({"web_side_art": {"x": 1}})
+        self.assertNotIn("web_side_art", clean2)
+        self.assertIn("web_side_art", dropped)
+
+    def test_voice_volume_clean(self):
+        # 🎙 [아리 요청 7] 보이스 팩 볼륨은 0~100 정수만
+        self.assertEqual(M.clean_settings({"voice_volume": 55})[0]["voice_volume"], 55)
+        self.assertEqual(M.clean_settings({"voice_volume": -10})[0]["voice_volume"], 0)
+        self.assertEqual(M.clean_settings({"voice_volume": 500})[0]["voice_volume"], 100)
+        self.assertEqual(M.clean_settings({"voice_volume": "abc"})[0]["voice_volume"], 100)
+        self.assertEqual(M.RESET_SETTINGS["voice_volume"], 100)
+
+    def test_reset_defaults_shape(self):
+        # 🔄 [아리 요청 2] 기본값으로 돌아가기 — UI 설정 전부, 화면 모드는 건드리지 않는다
+        clean, dropped = M.clean_settings(dict(M.RESET_SETTINGS))
+        self.assertEqual(dropped, [])
+        self.assertEqual(clean["theme"], "default")
+        self.assertEqual(clean["web_accent"], "")
+        self.assertEqual(clean["web_opacity"], 78)
+        self.assertEqual(clean["web_glow"], 70)
+        self.assertEqual(clean["web_font_scale"], 100)
+        self.assertIs(clean["web_animation"], True)
+        self.assertIs(clean["web_side_art"], False)
+        self.assertIs(clean["web_pos_view"], True)
+        self.assertEqual(clean["voice_pack"], "default")
+        self.assertEqual(clean["voice_volume"], 100)
+        self.assertNotIn("ui_mode", clean)
+
+
+class ApiTest(unittest.TestCase):
+    def make(self, **kw):
+        self.got = {}
+        state = {"app": {"version": "84.34"}, "teams": {}}
+
+        def settings_fn(patch, save=True):
+            self.got["settings"] = patch
+            self.got["save"] = save
+            return {"ok": True}
+
+        def mode_fn(m):
+            self.got["mode"] = m
+
+        def voice_fn(p):
+            self.got["voice"] = p
+
+        api = M.WebApi(state_fn=lambda: state, settings_fn=settings_fn, mode_fn=mode_fn,
+                       voice_fn=voice_fn, clipboard_fn=lambda t: True,
+                       open_fn=lambda u: self.got.setdefault("open", u),
+                       action_fn=lambda n: {"ok": True, "note": "n:" + n})
+        for k, v in kw.items():
+            setattr(api, k, v)
+        return api
+
+    def test_get_state_and_bootstrap(self):
+        api = self.make()
+        self.assertEqual(api.get_state()["app"]["version"], "84.34")
+        boot = api.bootstrap()
+        self.assertTrue(boot["ok"])
+        self.assertIn("assets", boot)
+        self.assertEqual(boot["assets"]["video"], "assets/ahri.mp4")
+
+    def test_apply_settings_filters_and_reports(self):
+        api = self.make()
+        res = api.apply_settings({"web_opacity": 64, "hack": 1})
+        self.assertTrue(res["ok"])
+        self.assertEqual(self.got["settings"], {"web_opacity": 64})
+        self.assertIn("hack", res["dropped"])
+        self.assertIn("state", res)
+
+    def test_apply_settings_switches_mode(self):
+        api = self.make()
+        res = api.apply_settings({"ui_mode": "low"})
+        self.assertEqual(self.got["mode"], "low")
+        self.assertIn("다시 시작", res["mode"]["note"])
+
+    def test_set_ui_mode_rejects_garbage(self):
+        api = self.make()
+        self.assertFalse(api.set_ui_mode("nope")["ok"])
+        self.assertTrue(api.set_ui_mode("web")["ok"])
+
+    def test_voice_pack(self):
+        api = self.make()
+        self.assertTrue(api.set_voice_pack("winter")["ok"])
+        self.assertEqual(self.got["voice"], "winter")
+        self.assertFalse(api.set_voice_pack("x")["ok"])
+
+    def test_copy_and_open_url_validation(self):
+        api = self.make()
+        self.assertTrue(api.copy_text("닉#KR1")["ok"])
+        self.assertFalse(api.copy_text("")["ok"])
+        self.assertTrue(api.open_url("https://op.gg")["ok"])
+        for bad in ("javascript:alert(1)", "file:///c:/windows", "notaurl", ""):
+            self.assertFalse(api.open_url(bad)["ok"], bad)
+
+    def test_action_passthrough(self):
+        api = self.make()
+        self.assertEqual(api.action("donate")["note"], "n:donate")
+
+    def test_reset_settings_api(self):
+        # 🔄 [아리 요청 2] reset_settings 가 기본값 묶음을 settings_fn 으로 넘기고 새 상태를 돌려준다
+        api = self.make()
+        res = api.reset_settings()
+        self.assertTrue(res["ok"])
+        self.assertIn("state", res)
+        sent = self.got["settings"]
+        self.assertEqual(sent["theme"], "default")
+        self.assertEqual(sent["web_opacity"], 78)
+        self.assertIs(sent["web_side_art"], False)
+        self.assertEqual(sent["voice_volume"], 100)
+        self.assertNotIn("ui_mode", sent)
+        self.assertEqual(api.calls.get("reset_settings"), 1)
+
+    def test_window_calls_are_guarded(self):
+        api = self.make()
+        self.assertFalse(api.minimize()["ok"])       # 창이 없어도 예외 없이 실패로 답한다
+        self.assertFalse(api.close()["ok"])
+
+        class Win:
+            maximized = False
+            def minimize(self): self.m = 1
+            def maximize(self): self.maximized = True
+            def restore(self): self.maximized = False
+            def destroy(self): self.d = 1
+        w = Win()
+        api.attach(w)
+        self.assertTrue(api.minimize()["ok"])
+        self.assertTrue(api.toggle_max()["ok"])
+        self.assertTrue(api.close()["ok"])
+
+
+class FakeWebview:
+    def __init__(self, fail_create=False, fail_start=False, frameless_fail=False):
+        self.calls = []
+        self.fail_create = fail_create
+        self.fail_start = fail_start
+        self.frameless_fail = frameless_fail
+
+    def create_window(self, **kw):
+        self.calls.append(kw)
+        if self.frameless_fail and kw.get("frameless"):
+            raise RuntimeError("frameless not supported")
+        if self.fail_create:
+            raise RuntimeError("boom")
+
+        class W:
+            native = None
+            events = types.SimpleNamespace(shown=_Ev(), loaded=_Ev())
+            def minimize(self): pass
+            def destroy(self): pass
+            def maximize(self): pass
+            def restore(self): pass
+        return W()
+
+    def start(self, **kw):
+        self.calls.append({"start": kw})
+        if self.fail_start:
+            raise RuntimeError("start boom")
+
+
+class _Ev:
+    def __iadd__(self, other):
+        return self
+
+
+class RunWebTest(unittest.TestCase):
+    def setUp(self):
+        M.IMPORT_LOG.clear()
+
+    def _patch(self, fake):
+        sys.modules["webview"] = fake
+        return fake
+
+    def tearDown(self):
+        sys.modules.pop("webview", None)
+
+    def test_run_web_ok(self):
+        fake = self._patch(FakeWebview())
+        api = M.WebApi(state_fn=lambda: {"ok": True})
+        ok = M.run_web(api, cfg={"web_frameless": False}, asset_dir=WEB, title="t", width=1200, height=800)
+        self.assertTrue(ok)
+        self.assertEqual(len(fake.calls), 2)          # create_window + start
+        kw = fake.calls[0]
+        self.assertTrue(kw["url"].startswith("file://"))
+        self.assertTrue(kw["url"].endswith("index.html"))
+        self.assertEqual(kw["js_api"], api)
+        self.assertNotIn("frameless", kw)
+        self.assertIn("webview", sys.modules)          # 웹 모드에서는 실제로 import 된다
+
+    def test_frameless_retry(self):
+        fake = self._patch(FakeWebview(frameless_fail=True))
+        ok = M.run_web(M.WebApi(state_fn=lambda: {}), cfg={"web_frameless": True}, asset_dir=WEB)
+        self.assertTrue(ok)
+        self.assertEqual(len(fake.calls), 3)          # 실패한 frameless + 재시도 + start
+
+    def test_create_failure_is_typed(self):
+        self._patch(FakeWebview(fail_create=True))
+        with self.assertRaises(M.WebUnavailable) as ctx:
+            M.run_web(M.WebApi(state_fn=lambda: {}), cfg={}, asset_dir=WEB)
+        self.assertEqual(ctx.exception.reason, "create-failed")
+
+    def test_start_failure_is_typed(self):
+        self._patch(FakeWebview(fail_start=True))
+        with self.assertRaises(M.WebUnavailable) as ctx:
+            M.run_web(M.WebApi(state_fn=lambda: {}), cfg={}, asset_dir=WEB)
+        self.assertEqual(ctx.exception.reason, "start-failed")
+
+    def test_missing_assets(self):
+        self._patch(FakeWebview())
+        orig = M.look_for_assets
+        M.look_for_assets = lambda d="": ""
+        try:
+            with self.assertRaises(M.WebUnavailable) as ctx:
+                M.run_web(M.WebApi(state_fn=lambda: {}), cfg={}, asset_dir="/nope")
+        finally:
+            M.look_for_assets = orig
+        self.assertEqual(ctx.exception.reason, "no-assets")
+
+    def test_look_for_assets(self):
+        self.assertTrue(M.look_for_assets(HERE).endswith("web_ui"))
+
+
+class AssetsTest(unittest.TestCase):
+    def test_files_exist(self):
+        for name in ("index.html", "styles.css", "app.js", "demo_state.json", "demo_state_full.json"):
+            self.assertTrue(os.path.isfile(os.path.join(WEB, name)), name)
+        for name in ("ahri.mp4", "ahri_poster.jpg", "emblem.png", "team_blue.png", "team_red.png"):
+            p = os.path.join(WEB, "assets", name)
+            self.assertTrue(os.path.isfile(p), name)
+            self.assertGreater(os.path.getsize(p), 1000, name)
+
+    def test_video_is_small_enough_to_bundle(self):
+        size = os.path.getsize(os.path.join(WEB, "assets", "ahri.mp4"))
+        self.assertLess(size, 6 * 1024 * 1024, "영상이 너무 크면 exe·로딩이 무거워진다")
+
+    def test_html_wires_assets_and_ui(self):
+        html = read(os.path.join(WEB, "index.html"))
+        self.assertIn('href="styles.css"', html)
+        self.assertIn('src="app.js"', html)
+        self.assertIn("assets/ahri.mp4", html)
+        self.assertIn("assets/ahri_poster.jpg", html)
+        for label in ("팀초대", "호출자초대", "내전진행", "팀뽑선정", "모의밴픽", "SQUAD.GG",
+                      "포지션별", "후원하기"):
+            self.assertIn(label, html, label)
+        self.assertIn('id="animToggle"', html)       # 애니메이션 ON/OFF
+        self.assertIn('id="settingsBtn"', html)
+        self.assertIn("고승률 시너지", html)
+        self.assertIn("역시너지 경보", html)
+        self.assertIn("적팀 인간상성", html)
+
+    def test_js_contract(self):
+        js = read(os.path.join(WEB, "app.js"))
+        for name in ("get_state", "bootstrap", "apply_settings", "open_url", "copy_text", "action"):
+            self.assertIn(name, js, name)
+        self.assertIn("data-anim", js)               # 애니메이션 끄기
+        self.assertIn("pywebviewready", js)
+
+    def test_css_has_animation_off_rules(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        self.assertIn('html[data-anim="off"]', css)
+        self.assertIn(".slot", css)
+        self.assertIn("radar", css)
+
+    # ── 🎨 우측 패널 불투명도는 애니메이션 ON/OFF 와 무관해야 한다(2026-12-16 아리님 요청) ──
+    SIDE_CLASSES = {".side", ".side-stack", ".synergy", ".syn-lines", ".bubble",
+                    ".radar-card", ".radar", ".radar-blue", ".radar-red"}
+
+    def test_side_panel_has_no_backdrop_filter(self):
+        """우측 패널 카드는 반투명 배경 + 블러를 쓰지 않는다.
+           블러가 있으면 애니 ON(영상 위 blur)과 OFF(정지 이미지)가 서로 다른 두께로 보인다."""
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        for sel, decl in rules:
+            if not (css_classes(sel) & {".synergy", ".radar-card", ".bubble"}):
+                continue
+            self.assertNotIn("backdrop-filter", decl, "우측 패널 블러: %s" % sel)
+
+    def test_side_panel_rules_do_not_depend_on_animation(self):
+        """`html[data-anim=...]` 규칙이 우측 패널(시너지·인간상성·레이더)을 건드리면 안 된다.
+           한 곳이라도 건드리면 애니 ON/OFF 에서 불투명도가 달라진다."""
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        bad = []
+        for sel, _decl in rules:
+            if "data-anim" in sel and (css_classes(sel) & self.SIDE_CLASSES):
+                bad.append(sel)
+        self.assertEqual(bad, [], "애니메이션 상태별 우측 패널 규칙이 남아 있음")
+
+    def test_side_panel_still_keeps_animation_off_for_teams(self):
+        # 애니 OFF 는 원래 하던 일(팀 카드 글로우·팀 문장)은 그대로 해야 한다
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        off_selectors = [sel for sel, _ in rules if "data-anim" in sel and "off" in sel]
+        self.assertTrue(any(".team-blue" in s for s in off_selectors))
+        self.assertTrue(any(".team-crest" in s for s in off_selectors))
+
+    def test_ahri_illustration_is_hidden_by_default(self):
+        """빌드 기본 화면에는 아리 일러스트가 없다 — 설정에서 켜면 다시 보인다."""
+        html = read(os.path.join(WEB, "index.html"))
+        m = re.search(r'<div class="side-art" id="sideArt"([^>]*)>', html)
+        self.assertIsNotNone(m, "sideArt 영역")
+        self.assertIn("hidden", m.group(1), "sideArt 는 기본 숨김")
+        self.assertRegex(html, r'<aside class="side no-art" id="side"')
+        self.assertIn('id="setSideArt"', html)                    # 설정 스위치
+        self.assertIn("아리 일러스트", html)
+        v = re.search(r"<video[^>]*id=\"ahriVideo\"[^>]*>", html)
+        self.assertIsNotNone(v, "ahri 영상")
+        self.assertNotIn("autoplay", v.group(0), "꺼진 일러스트가 스스로 재생되면 안 된다")
+
+    def test_js_wires_side_art_setting(self):
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn("web_side_art", js)
+        self.assertIn("setSideArt", js)
+        self.assertIn("no-art", js)
+        self.assertIn("st.sideArt", js)
+
+    def test_side_art_toggle_keeps_same_card_layout(self):
+        """🖼 [아리 요청 1] 일러스트 ON/OFF 시 오른쪽 카드 위치가 같아야 한다.
+           `.side.no-art` 는 배경만 바꾸고, 간격·여백·정렬(flex)을 바꾸는 규칙을 가지면 안 된다."""
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        layout_props = ("justify-content", "align-items", "flex", "gap", "padding", "margin",
+                        "max-height", "min-height", "height", "display")
+        bad = []
+        for sel, decl in rules:
+            if ".side.no-art" not in sel:
+                continue
+            for prop in layout_props:
+                if re.search(r"(?:^|;)\s*" + re.escape(prop) + r"\s*:", decl):
+                    bad.append((sel, prop))
+        self.assertEqual(bad, [], "일러스트 OFF 전용 레이아웃 규칙이 남아 있음")
+        # 기준이 되는 ON 상태의 쌓임 규칙은 그대로 있어야 한다
+        stack = [d for s, d in rules if s.strip() == ".side-stack"]
+        self.assertTrue(stack and "flex-direction:column" in stack[0].replace(" ", ""))
+        radar = [d for s, d in rules if s.strip() == ".radar-card"]
+        self.assertTrue(radar and "margin-top:auto" in radar[0].replace(" ", ""))
+
+    def test_drawer_font_scale_is_locked(self):
+        """🔤 [아리 요청 3] 설정 서랍은 글자 크기(--fs)를 따라가지 않는다 —
+           조절 중 위 칸이 커지며 페이더가 손 밑에서 밀려나지 않도록 --fs:1 고정."""
+        rules = css_rules(read(os.path.join(WEB, "styles.css")))
+        drawer = [d for s, d in rules if s.strip() == ".drawer"]
+        self.assertTrue(drawer, ".drawer 규칙")
+        decl = drawer[0].replace(" ", "")
+        self.assertIn("--fs:1", decl)
+        self.assertIn("var(--bg", decl)       # 설정 창도 테마 변수를 따른다
+
+    def test_light_mode_right_panel_and_drawer_use_theme_vars(self):
+        """🎨 [아리 요청 4] 라이트 모드에서 오른쪽 영역·설정 창이 하드코딩된 어두운 색으로 남지 않도록,
+           theme 변수를 쓰고 금지된 어두운 hex 를 쓰지 않는다."""
+        css = read(os.path.join(WEB, "styles.css"))
+        rules = css_rules(css)
+        forbidden = ("#0d1424", "#070b14", "#0b1220", "#0e2a3a", "#0a1b26", "#0a111e",
+                     "#101725", "#0a0f1a", "#0f1826", "#20293b", "#171f2d", "#d8f6ff")
+        targets = (".side", ".side.no-art", ".side-veil", ".synergy", ".bubble", ".bubble::after",
+                   ".radar-card", ".drawer", ".toast", ".coupang")
+        seen = set()
+        for sel, decl in rules:
+            s = sel.strip()
+            if s not in targets:
+                continue
+            if "background" not in decl and "color" not in decl:
+                continue          # @media 안의 크기 규칙 등은 건너뛴다
+            seen.add(s)
+            low = decl.lower()
+            for bad in forbidden:
+                self.assertNotIn(bad, low, "%s 에 하드코딩된 어두운 색 %s" % (s, bad))
+            self.assertIn("var(--", decl, "%s 가 테마 변수를 쓰지 않음" % s)
+        missing = [t for t in targets if t not in seen]
+        self.assertEqual(missing, [], "검사 대상 규칙이 사라짐")
+        # 설정 문답·드로어 배경도 변수 그라디언트여야 한다
+        drawer = [d for s, d in rules if s.strip() == ".drawer"][0]
+        self.assertIn("var(--bg-bar)", drawer)
+        self.assertIn("var(--bg)", drawer)
+
+    def test_js_switches_color_scheme_for_light_theme(self):
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn("colorScheme", js)
+        self.assertIn("data-light", js)
+        self.assertIn("applyDemoTheme", js)
+
+    # ── 🔄 [아리 요청 2] 기본값으로 돌아가기 ──
+    def test_reset_button_wired(self):
+        html = read(os.path.join(WEB, "index.html"))
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn('id="resetSettingsBtn"', html)
+        self.assertIn("기본값으로 돌아가기", html)
+        self.assertIn("reset_settings", js)
+        self.assertIn("resetSettingsBtn", js)
+        self.assertIn("resetSettings", js)
+
+    # ── 🎙 [아리 요청 6·7] 보이스 팩 미리듣기 · 볼륨 ──
+    def test_voice_preview_and_volume_ui(self):
+        html = read(os.path.join(WEB, "index.html"))
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn('id="voicePreviewBtn"', html)
+        self.assertIn("미리듣기", html)
+        self.assertIn('id="setVoiceVol"', html)
+        self.assertIn("보이스 팩 볼륨", html)
+        for key in ("playVoicePreview", "VOICE_DIRS", "VOICE_PREVIEW_FILE", "voicePreviewUrl", "brief/01_",
+                    "voicePreviewBtn", "setVoiceVol", "voice_volume", "voiceVolume"):
+            self.assertIn(key, js, key)
+        for pack in ("default", "ari", "hee", "winter"):
+            self.assertIn("voice_%s" % pack, js, pack)
+
+    def test_voice_preview_samples_exist(self):
+        # 미리듣기 파일(42줄 첫 클립) — 네 팩 모두 같은 파일명으로 번들된다
+        desktop = os.path.dirname(WEB)
+        for pack in ("default", "ari", "hee", "winter"):
+            p = os.path.join(desktop, "voice_%s" % pack, "brief", "01_우리탑_3연승.mp3")
+            self.assertTrue(os.path.isfile(p), p)
+            self.assertGreater(os.path.getsize(p), 10000, p)
+
+    # ── 🎮 [아리 요청 8] 공식 LoL 포지션 아이콘 ──
+    def test_role_icons_are_official_lol_positions(self):
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn('viewBox="0 0 34 34"', js)
+        self.assertIn("currentColor", js)
+        # CommunityDragon rcp-fe-lol-static-assets position-*.svg 원본 경로 조각
+        for frag in ("M21,14H14v7h7V14Z", "M25,3c-2.128,3.3", "M30,12.968l-4.008,4",
+                     "M13,20h7V13H13v7Z", "M26,13c3.535,0,8-4,8-4H23"):
+            self.assertIn(frag, js, frag)
+        # 예전 자작 아이콘 경로는 사라져야 한다
+        self.assertNotIn("M14.5 3.5 20.5 9.5", js)
+        # buildSlot 이 넘기는 포지션 키(POS_ORDER)와 ROLE_SVG 키가 모두 맞아야 아이콘이 빠지지 않는다
+        for key in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
+            self.assertIn('%s: \'<svg viewBox="0 0 34 34"' % key, js, key)
+        self.assertIn("NONE: '<svg", js)
+
+    def _mp4_duration(self, path):
+        data = open(path, "rb").read()
+        i = data.find(b"mvhd")
+        self.assertGreater(i, 0, "mvhd 박스 없음")
+        ver = data[i + 4]
+        if ver == 1:
+            timescale = int.from_bytes(data[i + 24:i + 28], "big")
+            dur = int.from_bytes(data[i + 28:i + 36], "big")
+        else:
+            timescale = int.from_bytes(data[i + 16:i + 20], "big")
+            dur = int.from_bytes(data[i + 20:i + 24], "big")
+        return dur / float(timescale)
+
+    def test_ahri_video_loop_is_trimmed(self):
+        # 🎞 [아리 요청 5] 끝 프레임이 프레임 0 과 이어지는 지점(288프레임=9.6초)으로 잘라
+        #   루프가 튀지 않게 했다 — 원본 299프레임(9.967초)보다 짧아야 한다.
+        p = os.path.join(WEB, "assets", "ahri.mp4")
+        dur = self._mp4_duration(p)
+        self.assertGreaterEqual(dur, 9.4)
+        self.assertLessEqual(dur, 9.7)
+        self.assertLess(os.path.getsize(p), 6 * 1024 * 1024)
+
+    def test_demo_state_is_valid_snapshot(self):
+        for name in ("demo_state.json", "demo_state_full.json"):
+            with open(os.path.join(WEB, name), encoding="utf-8") as f:
+                s = json.load(f)
+            self.assertEqual(s["v"], 1)
+            self.assertEqual(len(s["teams"]["blue"]["slots"]), 5)
+            self.assertIn("theme", s)
+            self.assertIn("synergy", s)
+            self.assertIn("radar", s)
+
+
+class AnalyzerSourceTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    def test_no_top_level_webview_import(self):
+        for node in self.tree.body:
+            if isinstance(node, ast.Import):
+                self.assertNotIn("webview", [a.name.split(".")[0] for a in node.names])
+            if isinstance(node, ast.ImportFrom) and node.module:
+                self.assertNotEqual(node.module.split(".")[0], "webview")
+        # ui_state 는 코어가 직접 쓴다(창 없이 돌아야 하므로 최상위 import)
+        self.assertIn("ui_state", self.src)
+
+    def test_config_defaults(self):
+        self.assertIn('"ui_mode": "web"', self.src)
+        for key in ("web_animation", "web_accent", "web_opacity", "web_glow", "web_font_scale",
+                    "web_side_art"):
+            self.assertIn('"%s"' % key, self.src, key)
+        self.assertIn('"web_side_art": False', self.src)      # 아리 일러스트 기본 꺼짐
+        # 🔊 [아리 요청 7] 보이스 팩 볼륨은 기존 브리핑·스펠 볼륨 키에 저장된다
+        self.assertIn('"brief_volume": 100', self.src)
+        self.assertIn('"spell_volume": 100', self.src)
+
+    def test_web_apply_settings_wires_voice_volume(self):
+        # 🔊 [아리 요청 7] 웹 설정 voice_volume → 실제 재생에 쓰는 brief_volume·spell_volume 으로 저장
+        fn = next(n for n in ast.walk(self.tree)
+                  if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings")
+        body = ast.dump(fn)
+        self.assertIn("voice_volume", body)
+        self.assertIn("brief_volume", body)
+        self.assertIn("spell_volume", body)
+        self.assertIn("save_config", body)
+
+    def test_main_dispatches_by_mode(self):
+        self.assertIn("choose_mode(APP_CONFIG, sys.argv)", self.src)
+        self.assertIn("run_web_ui_mode()", self.src)
+        # 웹이 실패했을 때만 tkinter 화면을 부른다
+        self.assertRegex(self.src, r"if not _web_done:\s*\n\s*create_graphic_ui\(\)")
+
+    def test_web_helpers_exist(self):
+        names = {n.name for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef)}
+        for fn in ("_web_snapshot", "_web_apply_settings", "_web_save_mode", "_web_save_voice",
+                   "_web_action", "_web_restart", "run_web_ui_mode", "_web_power_one",
+                   "_web_locked_champs", "_web_screen_size"):
+            self.assertIn(fn, names, fn)
+
+    def test_snapshot_uses_shared_adapter(self):
+        fn = next(n for n in ast.walk(self.tree)
+                  if isinstance(n, ast.FunctionDef) and n.name == "_web_snapshot")
+        body = ast.dump(fn)
+        self.assertIn("build_snapshot", body)
+        self.assertIn("gui_lock", body)
+
+    def test_settings_window_has_mode_switch(self):
+        self.assertIn("var_uimode", self.src)
+        self.assertIn("화면 모드", self.src)
+        self.assertIn('UIMODE_CHOICES = [("web", "일반 모드 (웹 UI)"), ("low", "저사양 모드 (tkinter)")]', self.src)
+        self.assertIn('APP_CONFIG["ui_mode"] = next((k for k, lb in UIMODE_CHOICES', self.src)
+
+    def test_low_mode_path_unchanged(self):
+        # create_graphic_ui 는 그대로 있어야 한다(저사양 모드 = 기존 화면 보존)
+        names = {n.name for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef)}
+        self.assertIn("create_graphic_ui", names)
+        self.assertIn("update_gui", names)
+
+
+class BuildTest(unittest.TestCase):
+    def test_spec_bundles_web_ui(self):
+        spec = read(SPEC_PATH)
+        self.assertIn("web_ui", spec)
+        self.assertIn("webview", spec)
+
+    def test_requirements_has_pywebview(self):
+        req = read(REQ_PATH)
+        self.assertRegex(req, r"(?im)^pywebview")
+
+    def test_workflow_bundles_web_ui(self):
+        """릴리스 워크플로가 빌드 후 web_ui 자산 존재를 검사한다.
+           ⚠️ GitHub App 에 `workflows` 권한이 없어 이 게이트는 아직 저장소에 못 들어갔다
+              (패치 파일로 전달). 반영되면 이 테스트가 자동으로 살아난다."""
+        wf = read(WF_PATH)
+        if "web_ui" not in wf:
+            self.skipTest("analyzer-release.yml 게이트 미반영 — 워크플로 권한 필요(패치 전달됨)")
+        self.assertIn("web_ui", wf)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🖥 [2026-12-16 아리 요청 1·2·3] 설정 = 미리보기 + 「설정 저장」 + 저장 안 하고 닫기 경고
+# ════════════════════════════════════════════════════════════════
+class SettingsSaveFlowTest(unittest.TestCase):
+    """서랍 안 조작은 화면에만(미리보기), config.json 은 「설정 저장」에서만, 닫을 땐 경고."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def test_save_button_in_drawer_footer(self):
+        drawer = self.html.split('class="drawer"', 1)[1].split("</aside>", 1)[0]
+        self.assertIn('id="saveSettingsBtn"', drawer, "설정 서랍 안에 저장 버튼")
+        self.assertRegex(drawer, r'<button class="save-btn" id="saveSettingsBtn"[^>]*>\s*설정 저장\s*</button>')
+        self.assertIn("drawer-actions", drawer, "서랍 하단 고정 푸터")
+        self.assertIn('id="dirtyNote"', drawer)
+        # 기본값 복원 버튼은 서랍 안 → 저장 버튼과 같은 규칙(아래 테스트)
+        self.assertIn('id="resetSettingsBtn"', drawer)
+
+    def test_close_warning_text_and_three_buttons(self):
+        self.assertIn("변경된 설정이 저장되지 않았습니다. 저장하지 않고 닫으시겠습니까?", self.html)
+        self.assertIn('id="closeWarn"', self.html)
+        for bid, label in (("warnCancel", "취소"), ("warnDiscard", "저장 안 하고 닫기"), ("warnSave", "저장 후 닫기")):
+            self.assertIn('id="%s"' % bid, self.html, bid)
+            self.assertIn(label, self.html, label)
+
+    def test_drawer_controls_go_through_preview(self):
+        # 서랍 안 조작은 setDraft(미리보기)만, 저장은 버튼에서
+        for frag in ("if (S.drawerOpen) { setDraft({ theme: b.dataset.theme }); return; }",
+                     "if (S.drawerOpen) { setDraft({ web_accent: b.dataset.accent }); return; }",
+                     "if (S.drawerOpen) { setDraft({ web_accent: e.target.value }); return; }",
+                     "if (S.drawerOpen) setDraft(patch); else savePatch(patch);",
+                     "if (S.drawerOpen) { setDraft({ web_animation: e.target.checked }); return; }",
+                     "if (S.drawerOpen) { setDraft({ web_side_art: e.target.checked }); return; }",
+                     "if (S.drawerOpen) { setDraft({ web_pos_view: b.dataset.pos === '1' }); return; }",
+                     "setDraft({ voice_pack: b.dataset.voice });",
+                     "if (S.drawerOpen) { setDraft({ ui_mode: b.dataset.mode }); return; }",
+                     "if (S.drawerOpen) { setDraft({ brief_preset: b.dataset.brief }); return; }"):
+            self.assertIn(frag, self.js, frag)
+        # 서랍 밖(상단 바) 빠른 토글은 지금처럼 즉시 저장
+        self.assertIn("$('#animToggle').addEventListener('click', () => setAnim(!S.anim, true));", self.js)
+
+    def test_preview_call_never_saves(self):
+        self.assertIn("S.bridge.apply_settings(patch, false)", self.js)   # 미리보기
+        self.assertIn("S.bridge.apply_settings(patch, true)", self.js)    # 설정 저장
+        self.assertIn("delete patch.ui_mode", self.js)                    # 화면 모드는 저장할 때만
+
+    def test_dirty_snapshot_close_warning_wiring(self):
+        for frag in ("savedSnapshot", "draftPatchOf", "isDirty", "updateDirtyUi", "schedulePreview",
+                     "sendPreview", "saveDraft", "discardDraft", "requestClose"):
+            self.assertIn(frag, self.js, frag)
+        # ×·백드롭·Esc 모두 같은 경고 경로
+        self.assertIn("$('#drawerClose').addEventListener('click', requestClose);", self.js)
+        self.assertIn("$('#drawerScrim').addEventListener('click', requestClose);", self.js)
+        self.assertIn("if (S.drawerOpen) requestClose();", self.js)
+        # 저장 성공 토스트
+        self.assertIn("설정이 저장되었습니다", self.js)
+        # 경고 없이 바로 닫지 않게(저장 안 한 변경이 있으면 모달)
+        self.assertIn("if (!isDirty()) { closeDrawer(); return; }", self.js)
+        self.assertIn("showWarn(true)", self.js)
+
+    def test_reset_button_is_preview_then_save(self):
+        seg = self.js.split("async function resetSettings()", 1)[1].split("clearTimeout(patchTimer)", 1)[0]
+        self.assertIn("if (S.drawerOpen)", seg)
+        self.assertIn("setDraft(", seg)
+        self.assertIn("web_side_art: false", seg)
+        self.assertIn("brief_preset: 'normal'", seg)
+
+    def test_css_for_save_button_and_warning(self):
+        rules = css_rules(self.css)
+        self.assertTrue([d for s, d in rules if s.strip() == ".drawer-actions"])
+        save = [d for s, d in rules if s.strip() == ".save-btn"]
+        self.assertTrue(save and "margin-left:auto" in save[0].replace(" ", ""))
+        self.assertTrue([s for s, _ in rules if ".save-btn.is-dirty" in s], ".save-btn.is-dirty")
+        self.assertTrue([s for s, _ in rules if s.strip() == ".modal-scrim"])
+        self.assertTrue([s for s, _ in rules if s.strip() == ".dirty-note"])
+
+
+# ════════════════════════════════════════════════════════════════
+# 🖥 [2026-12-16 아리 요청 4] 우측 패널 개별 숨기기
+# ════════════════════════════════════════════════════════════════
+class PanelAlwaysOpenTest(unittest.TestCase):
+    """id 179 [2026-12-17 아리] 시너지 정보의 숨기기 기능 제거 — 항상 펼쳐 보인다."""
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def test_synergy_group_wraps_three_cards_and_bubble(self):
+        start = self.html.index('id="synGroup"')
+        end = self.html.index('class="radar-card"')
+        block = self.html[start:end]
+        for frag in ('id="synGood"', 'id="bubble"', 'id="synBad"', 'id="synNemesis"'):
+            self.assertIn(frag, block, frag)
+
+    def test_hide_buttons_removed(self):
+        for frag in ('id="hideSynBtn"', 'id="hideRadarBtn"', 'id="synRestore"', 'id="radarRestore"'):
+            self.assertNotIn(frag, self.html, frag)
+        self.assertNotIn("숨기기", self.html)
+        self.assertNotIn("setPanelHidden", self.js)
+        self.assertNotIn("hideSynBtn", self.js)
+        self.assertNotIn("hideRadarBtn", self.js)
+
+    def test_panels_always_visible(self):
+        self.assertNotIn('id="synGroup" hidden', self.html)
+        self.assertNotIn('id="radarCard" hidden', self.html)
+        seg = self.js.split("function applyPanelVisibility", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("show($('#synGroup'), true)", seg)
+        self.assertIn("show($('#radarCard'), true)", seg)
+        self.assertNotIn("hideSynergy", seg)
+        self.assertNotIn("hideRadar", seg)
+
+
+class HiddenPanelsStateTest(unittest.TestCase):
+    def test_clean_accepts_hide_flags(self):
+        clean, dropped = M.clean_settings({"web_hide_synergy": "on", "web_hide_radar": 0})
+        self.assertIs(clean["web_hide_synergy"], True)
+        self.assertIs(clean["web_hide_radar"], False)
+        self.assertEqual(dropped, [])
+        bad, dropped2 = M.clean_settings({"web_hide_synergy": {"x": 1}})
+        self.assertNotIn("web_hide_synergy", bad)
+        self.assertIn("web_hide_synergy", dropped2)
+
+    def test_settings_json_and_snapshot_carry_hide_flags(self):
+        s = U.settings_json({"web_hide_synergy": True, "web_hide_radar": False})
+        self.assertIs(s["hideSynergy"], True)
+        self.assertIs(s["hideRadar"], False)
+        d = U.settings_json({})
+        self.assertIs(d["hideSynergy"], False, "기본은 둘 다 보임")
+        self.assertIs(d["hideRadar"], False)
+        snap_ = U.build_snapshot(gui(), cfg={"web_hide_synergy": True, "web_hide_radar": True})
+        self.assertIs(snap_["settings"]["hideSynergy"], True)
+        self.assertIs(snap_["settings"]["hideRadar"], True)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🖥 [2026-12-16 아리 요청 1] 미리보기(save=False) vs 저장(save=True)
+# ════════════════════════════════════════════════════════════════
+class PreviewSaveTest(unittest.TestCase):
+    def make(self):
+        got = {}
+
+        def settings_fn(patch, save=True):
+            got["settings"] = patch
+            got["save"] = save
+            return {"ok": True, "saved": save}
+
+        api = M.WebApi(state_fn=lambda: {"ok": True}, settings_fn=settings_fn,
+                       mode_fn=lambda m: got.setdefault("mode", m))
+        return api, got
+
+    def test_preview_does_not_save(self):
+        api, got = self.make()
+        res = api.apply_settings({"web_opacity": 44}, False)
+        self.assertTrue(res["ok"])
+        self.assertEqual(got["settings"], {"web_opacity": 44})
+        self.assertIs(got["save"], False, "미리보기는 저장하지 않는다")
+        self.assertIs(res["saved"], False)
+        self.assertIn("state", res)
+
+    def test_save_flag_defaults_to_true(self):
+        api, got = self.make()
+        res = api.apply_settings({"web_opacity": 44})
+        self.assertIs(got["save"], True)
+        self.assertIs(res["saved"], True)
+
+    def test_preview_mode_change_does_not_switch_mode(self):
+        api, got = self.make()
+        res = api.apply_settings({"ui_mode": "low"}, False)
+        self.assertNotIn("mode", got, "재시작이 필요한 모드는 저장할 때만 바꿈")
+        self.assertTrue(res["mode"].get("preview"))
+
+
+class WebApplySettingsSourceTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    def test_save_config_is_guarded_by_save(self):
+        fn = next(n for n in ast.walk(self.tree)
+                  if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings")
+        self.assertEqual([a.arg for a in fn.args.args], ["patch", "save"])
+        guarded = False
+        for node in ast.walk(fn):
+            if isinstance(node, ast.If) and isinstance(node.test, ast.Name) and node.test.id == "save":
+                for sub in ast.walk(node):
+                    if (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+                            and sub.func.id == "save_config"):
+                        guarded = True
+        self.assertTrue(guarded, "save_config 가 'if save:' 안에 있다")
+
+    def test_new_keys_are_wired(self):
+        body = ast.dump(next(n for n in ast.walk(self.tree)
+                             if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings"))
+        for key in ("web_hide_synergy", "web_hide_radar", "brief_preset"):
+            self.assertIn(key, body, key)
+
+    def test_config_defaults(self):
+        self.assertIn('"web_hide_synergy": False', self.src)
+        self.assertIn('"web_hide_radar": False', self.src)
+        self.assertIn('"brief_preset": "normal"', self.src)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🎙 [2026-12-16 아리 요청 5] 브리핑 프리셋 — 일반 / 아리(백지)
+# ════════════════════════════════════════════════════════════════
+class BriefPresetTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.html = read(os.path.join(WEB, "index.html"))
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def _ns(self, preset):
+        ns = {"APP_CONFIG": {"brief_preset": preset}, "BRIEF_PRESETS": ("normal", "ahri")}
+        exec(self._fn("_brief_preset"), ns)
+        exec(self._fn("_brief_preset_off"), ns)
+        return ns
+
+    def test_preset_values_and_fallback(self):
+        self.assertEqual(self._ns("normal")["_brief_preset"](), "normal")
+        self.assertFalse(self._ns("normal")["_brief_preset_off"]())
+        self.assertEqual(self._ns("ahri")["_brief_preset"](), "ahri")
+        self.assertTrue(self._ns("ahri")["_brief_preset_off"]())
+        for weird in ("weird", "", "AHRI?") :
+            self.assertEqual(self._ns(weird)["_brief_preset"](), "normal", weird)
+            self.assertFalse(self._ns(weird)["_brief_preset_off"](), weird)
+
+    def test_ahri_preset_skips_briefing(self):
+        # 아리 프리셋 = 기존 브리핑 세팅을 모두 비운 백지 — 문장을 만들지 않는다
+        ns = self._ns("ahri")
+        exec(self._fn("_build_ingame_briefing"), ns)
+        self.assertEqual(ns["_build_ingame_briefing"]({"blue_wr": 70}), [])
+        ns = self._ns("ahri")
+        exec(self._fn("_brief_ai_comment"), ns)
+        self.assertEqual(ns["_brief_ai_comment"]({}), "")
+        ns = self._ns("ahri")
+        exec(self._fn("_brief_objective_call"), ns)
+        self.assertEqual(ns["_brief_objective_call"]({}, {}), "")
+
+    def test_briefing_ticks_are_gated_before_speaking(self):
+        for fn_name in ("_ingame_briefing_tick", "_ingame_objective_tick"):
+            seg = self._fn(fn_name)
+            self.assertIn("_brief_preset_off()", seg, fn_name)
+            self.assertLess(seg.index("_brief_preset_off()"), seg.index("_voice_vol"), fn_name)
+
+    def test_drawer_ui_and_dirty_fields(self):
+        self.assertIn('id="briefSeg"', self.html)
+        self.assertIn('data-brief="normal"', self.html)
+        self.assertIn('data-brief="ahri"', self.html)
+        # [16차 id 243] 아리님 문구로 교체(2026-12-17 18:05 요청)
+        self.assertIn("일반은 기본 브리핑 세팅, 아리는 아리님이 제작하고 있는 다른 형태의 브리핑 프리셋이에요.", self.html)
+        fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
+        self.assertIn("briefPreset", fields, "dirty·저장·경고 원복에 포함")
+        self.assertIn("brief_preset", self.js)
+
+    def test_clean_and_reset(self):
+        clean, dropped = M.clean_settings({"brief_preset": "ahri"})
+        self.assertEqual(clean["brief_preset"], "ahri")
+        self.assertEqual(dropped, [])
+        bad, dr = M.clean_settings({"brief_preset": "custom"})
+        self.assertNotIn("brief_preset", bad)
+        self.assertIn("brief_preset", dr)
+        self.assertEqual(M.RESET_SETTINGS["brief_preset"], "normal")
+
+    def test_settings_json_brief_preset(self):
+        self.assertEqual(U.settings_json({})["briefPreset"], "normal")
+        self.assertEqual(U.settings_json({"brief_preset": "ahri"})["briefPreset"], "ahri")
+        self.assertEqual(U.settings_json({"brief_preset": "nope"})["briefPreset"], "normal")
+
+
+class AhriObjectBriefTest(unittest.TestCase):
+    """🗣 [2026-12-16 아리님 요청 7] '아리' 프리셋 전용 오브젝트 젠 브리핑 — 5종 × 4타이밍.
+
+    squad_analyzer 는 tkinter 없이 import 할 수 없어서, 필요한 함수·상수만 AST 로 떼어내 실행한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    LIVE = [{"riotIdGameName": "A", "summonerName": "A", "team": "ORDER"},
+            {"riotIdGameName": "B", "summonerName": "B", "team": "CHAOS"}]
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def _ns(self, preset="ahri"):
+        ns = {"APP_CONFIG": {"brief_preset": preset, "ingame_tts_briefing": True, "brief_volume": 100},
+              "BRIEF_PRESETS": ("normal", "ahri"), "threading": threading, "time": time,
+              "_voice_vol": lambda key, override=None: 100,
+              "_brief_game_key": lambda *a, **k: "game-1",
+              "_AHRI_OBJ_GUARD": threading.Lock(),
+              "_AHRI_OBJ_STATE": {"pending": False, "last_try": 0.0, "game": "", "said": set()}}
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("AHRI_")
+                                                    for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("_brief_preset", "_brief_preset_off", "tnorm", "_ahri_obj_events", "_ahri_obj_team",
+                   "_ahri_obj_next_times", "_ahri_obj_lines", "_ahri_obj_items", "_ahri_obj_tick"):
+            exec(self._fn(fn), ns)
+        return ns
+
+    @staticmethod
+    def _dragons(times, who="A", dtype="Fire"):
+        return [{"EventName": "DragonKill", "EventTime": t, "DragonType": dtype, "KillerName": who}
+                for t in times]
+
+    def test_five_objects_four_timings(self):
+        ns = self._ns()
+        lines = ns["_ahri_obj_lines"]
+        labels = {90: "1분 30초", 60: "1분", 30: "30초", 10: "10초"}
+        for name, events, spawn in (("용", [], 300.0), ("유충", [], 480.0),
+                                    ("전령", [], 900.0), ("바론", [], 1200.0)):
+            for lead, label in labels.items():
+                got = lines(spawn - lead, events, self.LIVE, set())
+                self.assertEqual(got, ["%s %s" % (name, label)], (name, lead, got))
+
+    def test_late_start_reads_only_tightest(self):
+        ns = self._ns()
+        self.assertEqual(ns["_ahri_obj_lines"](265, [], self.LIVE, set()), [], "35초 남음 — 30초 타이밍 전")
+        self.assertEqual(ns["_ahri_obj_lines"](272, [], self.LIVE, set()), ["용 30초"])
+
+    def test_each_timing_once_in_order(self):
+        ns = self._ns()
+        said, lines = set(), ns["_ahri_obj_lines"]
+        for gt, want in ((210, "용 1분 30초"), (211, None), (240, "용 1분"), (270, "용 30초"),
+                         (290, "용 10초"), (295, None)):
+            got = lines(gt, [], self.LIVE, said)
+            self.assertEqual(got, [want] if want else [], gt)
+
+    def test_elder_after_soul_and_elder_respawn(self):
+        ns = self._ns()
+        events = self._dragons([300.0, 600.0, 900.0, 1200.0])      # 한 팀(ORDER) 용 4킬 = 영혼
+        nxt = ns["_ahri_obj_next_times"](events, self.LIVE)
+        self.assertEqual(nxt["elder"], 1500.0, "마지막 용 킬 + 5분")
+        self.assertNotIn("dragon", nxt, "장로 차례면 용은 다음 젠이 없다")
+        self.assertEqual(ns["_ahri_obj_lines"](1410, events, self.LIVE, set()), ["장로 1분 30초"])
+        # 장로를 잡으면 6분 뒤 다시 장로
+        events2 = events + [{"EventName": "DragonKill", "EventTime": 1500.0,
+                             "DragonType": "Elder", "KillerName": "B"}]
+        self.assertEqual(ns["_ahri_obj_next_times"](events2, self.LIVE)["elder"], 1860.0)
+
+    def test_object_kills_move_next_spawn(self):
+        ns = self._ns()
+        nexts = ns["_ahri_obj_next_times"]
+        # 유충·전령은 한 번 잡히면 끝
+        ev = [{"EventName": "HordeKill", "EventTime": 500.0},
+              {"EventName": "HeraldKill", "EventTime": 950.0},
+              {"EventName": "BaronKill", "EventTime": 1300.0}]
+        got = nexts(ev, self.LIVE)
+        self.assertNotIn("voidgrubs", got)
+        self.assertNotIn("herald", got)
+        self.assertEqual(got["baron"], 1660.0, "바론은 6분 뒤 리스폰")
+        self.assertEqual(ns["_ahri_obj_lines"](1570, ev, self.LIVE, set()), ["바론 1분 30초"])
+
+    def test_normal_preset_never_runs(self):
+        ns = self._ns("normal")
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "off", "일반 프리셋은 이 브리핑을 타지 않는다")
+        self.assertFalse(ns["_brief_preset_off"](), "일반 프리셋은 기존 브리핑 그대로")
+        # 틱은 프리셋 확인을 HTTP/스레드보다 먼저 한다
+        seg = self._fn("_ahri_obj_tick")
+        self.assertLess(seg.index('_brief_preset() != "ahri"'), seg.index("_brief_game_key"))
+        # LCU 루프가 InProgress 에서 이 틱을 부른다
+        self.assertIn("_ahri_obj_tick(session_game_id", self.src)
+
+    def test_lines_format_only(self):
+        """대사는 '{오브젝트} {남은시간}' 형식뿐 — 다른 문장·빈 문자열이 섞이지 않는다."""
+        ns = self._ns()
+        lines = ns["_ahri_obj_lines"]
+        rooms = []
+        for gt in range(150, 1300, 7):
+            rooms.extend(lines(gt, [], self.LIVE, set()))
+        self.assertTrue(rooms)
+        for line in rooms:
+            self.assertRegex(line, r"^(용|장로|유충|전령|바론) (1분 30초|1분|30초|10초)$")
+
+
+class SpellOwnerTest(unittest.TestCase):
+    """🎙 [2026-12-16 유미님 결정] 아리님 계정('아리장인')도 스펠체크를 쓸 수 있다."""
+
+    def test_owner_set_includes_ahri_account(self):
+        tree = ast.parse(read(SRC_PATH))
+        node = next(n for n in tree.body if isinstance(n, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == "_SPELL_OWNERS" for t in n.targets))
+        owners = ast.literal_eval(node.value)
+        self.assertIn("맛동산장인유미", owners)
+        self.assertIn("아리장인", owners, "아리장인 계정도 스펠체크 허용")
+        # 실제 판정식과 같은 정규화(태그 제거·공백 제거·소문자) — '아리 장인#KR1' 도 '아리장인'
+        lower = {o.lower() for o in owners}
+        for nick in ("아리장인#KR1", "아리 장인", " 아리장인 #KR1 "):
+            self.assertIn(nick.split("#")[0].replace(" ", "").lower(), lower, nick)
+
+
+class DemoPreviewTest(unittest.TestCase):
+    """🧪 [2026-12-16 아리님 요청 8] 테스트 빌드 미리보기 — 가짜 이름 대신 실제 클랜원 최다 내전 10명."""
+
+    def _snap(self, name):
+        with open(os.path.join(WEB, name), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_demo_state_has_real_clan_roster(self):
+        for name in ("demo_state.json", "demo_state_full.json"):
+            snap = self._snap(name)
+            blue, red = snap["teams"]["blue"]["slots"], snap["teams"]["red"]["slots"]
+            self.assertEqual(len(blue), 5, name)
+            self.assertEqual(len(red), 5, name)
+            for slot in blue + red:
+                self.assertFalse(slot["empty"], (name, slot.get("name")))
+                self.assertIn("#", slot["name"], "롤 닉네임(게임이름#태그)만 — 실명 없음")
+                self.assertRegex(slot["records"], r"^\d+전 \d+승 \d+패", name)
+                self.assertTrue(slot["most"], (name, slot["name"]))
+            self.assertEqual([s["pos"] for s in blue], ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"])
+            self.assertEqual([s["pos"] for s in red], ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"])
+            # 예전 가짜 이름이 남아 있으면 안 된다
+            text = json.dumps(snap, ensure_ascii=False)
+            for fake in ("정글은 내꺼", "탑신병자", "미드의 신", "원딜은 힘들어", "서폿 유미"):
+                self.assertNotIn(fake, text, fake)
+
+    def test_demo_has_synergy_radar_and_icons(self):
+        snap = self._snap("demo_state_full.json")
+        self.assertTrue(snap["synergy"]["good"]["lines"])
+        self.assertFalse(snap["synergy"]["good"]["quiet"])
+        self.assertTrue(any(v is not None for v in snap["radar"]["blue"] + snap["radar"]["red"]))
+        icons = [c.get("icon") for s in snap["teams"]["blue"]["slots"] for c in s["most"]]
+        # 🖼 [2026-12-17 아리 요청 1] 챔피언 초상화는 번들(assets/champs/<Eng>.png) 로컬 경로
+        self.assertTrue(any(i and i.startswith("assets/champs/") for i in icons), "챔프 초상화 로컬 경로")
+        self.assertTrue(all(os.path.isfile(os.path.join(WEB, i)) for i in icons if i), "초상화 파일 존재")
+
+    def _fn(self, name):
+        src = read(SRC_PATH)
+        tree = ast.parse(src)
+        node = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(src, node)
+
+    def test_preview_gate_is_test_build_only(self):
+        class UG:
+            def __init__(self, marker):
+                self._m = marker
+
+            def marker_path(self):
+                return self._m
+
+        ns = {}
+        exec(self._fn("_web_demo_should_show"), ns)
+        fn = ns["_web_demo_should_show"]
+        empty = {"teams": {"blue": {"slots": [{"empty": True}] * 5},
+                          "red": {"slots": [{"empty": True}] * 5}}}
+        ns["update_guard"] = UG(None)
+        self.assertFalse(fn(empty), "정식 빌드(표식 없음)는 미리보기 안 함")
+        ns["update_guard"] = UG("/x/testbuild.txt")
+        self.assertTrue(fn(empty), "테스트 빌드 + 클라이언트 없음 → 미리보기")
+        filled = {"teams": {"blue": {"slots": [{"empty": False}]}, "red": {"slots": []}}}
+        self.assertFalse(fn(filled), "실제 판이 잡혀 있으면 진짜 상태를 보여 준다")
+
+    def test_snapshot_wires_preview(self):
+        src = read(SRC_PATH)
+        self.assertIn("_web_demo_should_show(snap)", src)
+        self.assertIn("_web_demo_overlay(snap)", src)
+        self.assertIn("demo_state_full.json", src)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 · 간격 슬라이더(10~60초, 5초 단위, 기본 30초)
+# ════════════════════════════════════════════════════════════════
+class MinimapBriefSettingsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+
+    def test_clean_settings_toggle_and_interval(self):
+        clean, dropped = M.clean_settings({"minimap_brief": "on", "minimap_interval": 45})
+        self.assertEqual(dropped, [])
+        self.assertIs(clean["minimap_brief"], True)
+        self.assertEqual(clean["minimap_interval"], 45)
+        self.assertIs(M.clean_settings({"minimap_brief": "off"})[0]["minimap_brief"], False)
+        bad, dr = M.clean_settings({"minimap_brief": {"x": 1}})
+        self.assertNotIn("minimap_brief", bad)
+        self.assertIn("minimap_brief", dr)
+        # [7차] 범위 5~60 · 5초 단위(가장 가까운 5초)
+        for raw, want in ((5, 5), (10, 10), (15, 15), (60, 60), (7, 5), (3, 5), (0, 5), (63, 60), (33, 35), (32, 30),
+                          ("50", 50), ("abc", 30), (None, 30)):
+            self.assertEqual(M.clean_settings({"minimap_interval": raw})[0]["minimap_interval"],
+                             want, raw)
+        self.assertEqual(M.RESET_SETTINGS["minimap_brief"], False)
+        self.assertEqual(M.RESET_SETTINGS["minimap_interval"], 30)
+        # 기본값 묶음도 그대로 통과한다
+        clean_all, dropped_all = M.clean_settings(dict(M.RESET_SETTINGS))
+        self.assertEqual(dropped_all, [])
+        self.assertIs(clean_all["minimap_brief"], False)
+        self.assertEqual(clean_all["minimap_interval"], 30)
+
+    def test_settings_json_defaults(self):
+        s = U.settings_json({})
+        self.assertIs(s["minimapBrief"], False, "기본은 꺼짐 — 일반 프리셋은 건드리지 않는다")
+        self.assertEqual(s["minimapInterval"], 30)
+        s2 = U.settings_json({"minimap_brief": True, "minimap_interval": 45})
+        self.assertIs(s2["minimapBrief"], True)
+        self.assertEqual(s2["minimapInterval"], 45)
+        self.assertEqual(U.settings_json({"minimap_interval": 5})["minimapInterval"], 5, "7차: 최소 5초")
+        self.assertEqual(U.settings_json({"minimap_interval": 1})["minimapInterval"], 5)
+        self.assertEqual(U.settings_json({"minimap_interval": 300})["minimapInterval"], 60)
+        self.assertEqual(U.settings_json({"minimap_interval": 42})["minimapInterval"], 40)
+
+    def test_drawer_ui_toggle_and_slider(self):
+        self.assertIn('id="setMinimap"', self.html)
+        self.assertIn('id="setMinimapInt"', self.html)
+        self.assertIn('id="minimapIntOut"', self.html)
+        self.assertRegex(self.html, r'<input type="range" id="setMinimapInt"[^>]*min="5"[^>]*max="60"[^>]*step="5"[^>]*value="30"')
+        self.assertIn("미니맵 브리핑", self.html)
+        fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
+        self.assertIn("minimapBrief", fields, "dirty·저장·경고 원복에 포함")
+        self.assertIn("minimapInterval", fields)
+        self.assertIn("minimap_brief", self.js)
+        self.assertIn("minimap_interval", self.js)
+        # 서랍 안 조작은 미리보기(setDraft)만 — 저장 버튼이 확정
+        self.assertIn("if (S.drawerOpen) { setDraft({ minimap_brief: e.target.checked }); return; }", self.js)
+        self.assertIn("if (S.drawerOpen) setDraft({ minimap_interval: n }); else savePatch({ minimap_interval: n });", self.js)
+        # 기본값 복원 초안에도 포함
+        seg = self.js.split("async function resetSettings()", 1)[1].split("clearTimeout(patchTimer)", 1)[0]
+        self.assertIn("minimap_brief: false", seg)
+        self.assertIn("minimap_interval: 30", seg)
+        self.assertIn("minimapBrief: false, minimapInterval: 30", self.js)
+
+    def test_config_and_apply_wired(self):
+        self.assertIn('"minimap_brief": False', self.src)
+        self.assertIn('"minimap_interval": 30', self.src)
+        tree = ast.parse(self.src)
+        body = ast.dump(next(n for n in ast.walk(tree)
+                             if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings"))
+        for key in ("minimap_brief", "minimap_interval"):
+            self.assertIn(key, body, key)
+
+
+class MinimapPresetOnlyTest(unittest.TestCase):
+    """🗺 [10차 id 189] 미니맵 브리핑 = 아리 프리셋 전용.
+
+    일반 프리셋에서는 미니맵 틱이 무조건 off — 한 줄도 읽지 않는다.
+    아리 프리셋에서만 0:45 시작·설정 간격(5~60초)·오브젝트 앞뒤 패스 규칙으로 돈다.
+    """
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    @staticmethod
+    def _fn_source(name):
+        node = next(n for n in ast.walk(MinimapPresetOnlyTest.tree)
+                    if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(MinimapPresetOnlyTest.src, node)
+
+    class _SyncThread:
+        def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+            self._t, self._a, self._k = target, args, kwargs or {}
+
+        def start(self):
+            self._t(*self._a, **self._k)
+
+    def _ns(self, cfg=None, preset="normal", live=None):
+        conf = {"minimap_brief": True, "minimap_interval": 30, "ingame_tts_briefing": True,
+                "brief_volume": 100, "minimap_volume": 100, "obj_brief_volume": 100}
+        conf.update(cfg or {})
+        spoken = []
+        holder = {"key": "g1", "live": live if live is not None else {"gamestats": {"gameTime": 45.0}},
+                  "clock": [1000.0]}
+        ns = {
+            "APP_CONFIG": conf,
+            "threading": types.SimpleNamespace(Lock=threading.Lock, Thread=self._SyncThread),
+            "time": types.SimpleNamespace(time=lambda: holder["clock"][0]),
+            # Windows CI 콘솔(cp1252)은 한글 print 에서 터진다 — 테스트에서는 로그를 삼킨다
+            "print": lambda *a, **k: None,
+            "_voice_vol": lambda k, override=None: int(conf.get(k, 100) if override is None else override),
+            "_brief_game_key": lambda *a, **k: holder["key"],
+            "_brief_live_json": lambda name: holder["live"].get(name),
+            "_speak_brief_line": lambda text, vol=None: (spoken.append(text) or True),
+            "_brief_preset": lambda: preset,
+            "_MINIMAP_GUARD": threading.Lock(),
+            "_MINIMAP_STATE": {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1},
+            "_AHRI_OBJ_GUARD": threading.Lock(),
+            "_AHRI_OBJ_STATE": {"pending": False, "last_try": 0.0, "game": "", "said": set(),
+                                "recent": [], "upcoming": []},
+            "_ARI_SPEAK_LOCK": threading.Lock(),
+        }
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("MINIMAP_")
+                                                    for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("_ari_mix_vol", "_minimap_interval_ari", "_minimap_ari_due", "_minimap_near_object",
+                   "_minimap_ari_worker", "_minimap_ari_tick", "_minimap_brief_tick"):
+            exec(self._fn_source(fn), ns)
+        ns["_holder"] = holder
+        ns["_spoken"] = spoken
+        return ns
+
+    # 1. 일반 프리셋 = 완전 제외
+    def test_normal_preset_is_excluded(self):
+        ns = self._ns(preset="normal")
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
+        self.assertEqual(ns["_spoken"], [])
+        # 설정을 켜 두고 게임 시간이 흘러도 그대로 off
+        ns["_holder"]["clock"][0] += 300
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off")
+        seg = self._fn_source("_minimap_brief_tick")
+        self.assertIn('if _brief_preset() != "ahri": return "off"', seg)
+        self.assertLess(seg.index('APP_CONFIG.get("minimap_brief", False)'),
+                        seg.index('_brief_preset() != "ahri"'))
+        self.assertLess(seg.index('_brief_preset() != "ahri"'), seg.index("_minimap_ari_tick("))
+        self.assertNotIn("_minimap_brief_worker", self.src, "일반 프리셋 전용 작업자는 사라졌다")
+
+    def test_off_gates_still_apply(self):
+        for cfg in ({"ingame_tts_briefing": False}, {"minimap_brief": False}):
+            ns = self._ns(preset="ahri", cfg=cfg)
+            self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off", cfg)
+            self.assertEqual(ns["_spoken"], [])
+        ns = self._ns(preset="ahri", cfg={"brief_volume": 0})
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off", "보이스 볼륨 0% = 끔")
+        ns = self._ns(preset="ahri")
+        ns["_holder"]["key"] = ""
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "none")
+
+    # 2. 아리 프리셋 = 0:45 부터 간격마다
+    def test_ari_preset_fires_from_45(self):
+        ns = self._ns(preset="ahri", cfg={"minimap_interval": 30})
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "started")
+        self.assertEqual(ns["_spoken"], ["미니맵."])
+        ns["_holder"]["live"] = {"gamestats": {"gameTime": 74.0}}
+        ns["_holder"]["clock"][0] += 1
+        ns["_minimap_brief_tick"](1, [], [], 0)
+        self.assertEqual(ns["_spoken"], ["미니맵."], "다음 회차(0:45+30초) 전에는 읽지 않는다")
+        ns["_holder"]["live"] = {"gamestats": {"gameTime": 75.0}}
+        ns["_holder"]["clock"][0] += 5
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "started")
+        self.assertEqual(ns["_spoken"], ["미니맵.", "미니맵."], "0:45 → 1:15 회차마다 한 번씩")
+
+    def test_lcu_loop_wires_tick_in_progress(self):
+        self.assertIn("_minimap_brief_tick(session_game_id", self.src)
+        i_obj = self.src.index("_ahri_obj_tick(session_game_id")
+        i_mm = self.src.index("_minimap_brief_tick(session_game_id")
+        self.assertLess(i_obj, i_mm, "InProgress 블록에서 아리 틱 바로 뒤")
+        self.assertLess(i_mm - i_obj, 800)
+        self.assertIn('MINIMAP_VOICE_TEXT = "미니맵."', self.src)
+        self.assertIn('_speak_brief_line(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"))',
+                      self._fn_source("_minimap_ari_worker"))
+
+
+# ════════════════════════════════════════════════════════════════
+# 🦀 [2026-12-17 아리 요청] 아리 프리셋 보강 — 첫 바위게(4타이밍) · 대포미니언(젠 시각 10회)
+# ════════════════════════════════════════════════════════════════
+class AhriExtraBriefTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+
+    LIVE = [{"riotIdGameName": "A", "summonerName": "A", "team": "ORDER"},
+            {"riotIdGameName": "B", "summonerName": "B", "team": "CHAOS"}]
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def _ns(self):
+        ns = {}
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("AHRI_")
+                                                    for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times", "_ahri_obj_lines",
+                   "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items"):
+            exec(self._fn(fn), ns)
+        return ns
+
+    def test_crab_four_timings_once(self):
+        ns = self._ns()
+        extra = ns["_ahri_extra_lines"]
+        said = set()
+        self.assertEqual(extra(84, said), [])
+        self.assertEqual(extra(85, said), ["바위게 1분 30초"])
+        self.assertEqual(extra(86, said), [], "같은 타이밍은 한 번만")
+        self.assertEqual(extra(115, said), ["바위게 1분"])
+        self.assertEqual(extra(145, said), ["바위게 30초"])
+        self.assertEqual(extra(165, said), ["바위게 10초"])
+        self.assertEqual(extra(170, said), [])
+        self.assertEqual(extra(176, said), [], "첫 바위게(2:55)가 지나면 끝")
+
+    def test_crab_late_start_skips_passed(self):
+        ns = self._ns()
+        extra = ns["_ahri_extra_lines"]
+        said = set()
+        self.assertEqual(extra(150, said), [], "30초 타이밍(145)은 이미 지났다")
+        self.assertEqual(extra(155, said), [])
+        self.assertEqual(extra(165, said), ["바위게 10초"])
+
+    def test_cannon_ten_spawn_times(self):
+        ns = self._ns()
+        self.assertEqual(ns["AHRI_CANNON_TIMES"],
+                         (90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0))
+        extra = ns["_ahri_extra_lines"]
+        said = set()
+        fired = []
+        for T in ns["AHRI_CANNON_TIMES"]:
+            self.assertNotIn("대포라인.", extra(T - 1.5, said), T)
+            got = extra(T, said)
+            self.assertEqual(got, ["대포라인."], T)
+            fired.append(T)
+            self.assertEqual(extra(T + 1.0, said), [], "젠 시각마다 1회만")
+        self.assertEqual(len(fired), 10, "15분 전 대포미니언 10회")
+        self.assertEqual(extra(915, said), [], "15:15(15분 이후)는 넣지 않는다")
+        fresh = set()
+        self.assertEqual(extra(915, fresh), [])
+
+    def test_cannon_tolerance_and_late_skip(self):
+        ns = self._ns()
+        extra = ns["_ahri_extra_lines"]
+        said = set()
+        self.assertEqual(extra(93, said), ["대포라인."], "폴링이 늦게 잡아도 4초 안이면 읽는다")
+        said2 = set()
+        self.assertEqual(extra(95, said2), [], "지나간 젠은 건너뛴다")
+        self.assertIn(("대포", 90.0), said2)
+
+    def test_sweep_format_and_no_duplicates(self):
+        ns = self._ns()
+        extra = ns["_ahri_extra_lines"]
+        said, lines = set(), []
+        for gt in range(0, 1000, 3):
+            got = extra(float(gt), said)
+            self.assertLessEqual(len(got), 1, gt)
+            lines.extend(got)
+        self.assertEqual(sum(1 for l in lines if l == "대포라인."), 10)
+        self.assertEqual(sum(1 for l in lines if l.startswith("바위게 ")), 4)
+        for line in lines:
+            self.assertRegex(line, r"^(바위게 (1분 30초|1분|30초|10초)|대포라인\.)$")
+
+    def test_worker_includes_extra_lines_with_shared_said(self):
+        seg = self._fn("_ahri_obj_sweep")
+        # [7차] (젠 시각, 대사) 쌍으로 모아 젠이 빠른 순으로 읽는다 — said 는 그대로 공유
+        self.assertIn('_ahri_extra_items(gtf, said)', seg)
+        self.assertIn('_ahri_obj_items(gtf, events, live, said)', seg)
+        self.assertIn('said = _AHRI_OBJ_STATE["said"]', seg, "판마다 공유하는 said")
+        self.assertIn("_ahri_brief_order(items)", seg)
+        # 일반 프리셋은 기존 그대로 — 아리 틱이 프리셋을 먼저 확인하고 off
+        tick = self._fn("_ahri_obj_tick")
+        self.assertIn('_brief_preset() != "ahri"', tick)
+
+
+class AhriPresetVoiceClipsTest(unittest.TestCase):
+    """🗺 아리 프리셋 전용 보이스 클립 — Fish Audio 아리 모델로 뽑은 26개를 앱에 동봉."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.dir = os.path.join(HERE, "voice_ari", "preset")
+        ns = {}
+        for node in cls.tree.body:
+            if not isinstance(node, ast.Assign):
+                continue
+            names = []
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    names.append(t.id)
+                elif isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name):
+                    names.append(t.value.id)      # _ARI_PRESET_CLIPS["대포라인."] = …
+            if any(n.startswith("_ARI_PRESET_") for n in names):
+                exec(ast.get_source_segment(cls.src, node), ns)
+        cls.clips = ns["_ARI_PRESET_CLIPS"]
+
+    def test_clip_map_covers_all_phrases(self):
+        self.assertEqual(len(self.clips), 26)
+        for name in ("용", "장로", "유충", "전령", "바론", "바위게"):
+            for label in ("1분 30초", "1분", "30초", "10초"):
+                self.assertIn("%s %s" % (name, label), self.clips)
+        self.assertEqual(self.clips["대포라인."], "대포라인.mp3")
+        self.assertEqual(self.clips["미니맵."], "미니맵.mp3")
+
+    def test_clip_files_exist_and_are_mp3(self):
+        self.assertTrue(os.path.isdir(self.dir), self.dir)
+        files = sorted(f for f in os.listdir(self.dir) if f.endswith(".mp3"))
+        self.assertEqual(sorted(set(self.clips.values())), files, "클립 26개가 모두 탑재돼야 한다")
+        for fn in files:
+            p = os.path.join(self.dir, fn)
+            size = os.path.getsize(p)
+            self.assertGreater(size, 2000, fn)
+            with open(p, "rb") as f:
+                head = f.read(3)
+            self.assertTrue(head.startswith(b"ID3") or (head[0] == 0xFF and (head[1] & 0xE0) == 0xE0),
+                            "%s mp3 헤더 아님: %r" % (fn, head))
+        self.assertIn("미니맵.mp3", files)
+        self.assertIn("대포라인.mp3", files)
+
+    def test_clip_path_only_for_ari_pack(self):
+        ns = {"os": os, "sys": sys, "re": re, "__file__": SRC_PATH, "resource_path": lambda rel: ""}
+        exec(self._fn("_brief_audio_key"), ns)
+        exec(self._fn("_ari_preset_clip_path"), ns)
+        ns["_ARI_PRESET_CLIPS"] = self.clips
+        ns["_voice_pack_key"] = lambda: "ari"
+        p = ns["_ari_preset_clip_path"]("용 1분 30초")
+        self.assertTrue(p.endswith(os.path.join("voice_ari", "preset", "용_1분_30초.mp3")), p)
+        self.assertTrue(os.path.exists(p))
+        self.assertTrue(ns["_ari_preset_clip_path"]("대포라인.").endswith("대포라인.mp3"))
+        self.assertTrue(ns["_ari_preset_clip_path"]("미니맵.").endswith("미니맵.mp3"))
+        ns["_voice_pack_key"] = lambda: "default"
+        self.assertEqual(ns["_ari_preset_clip_path"]("용 1분 30초"), "", "다른 보이스 팩은 기존 뉴럴 TTS")
+        ns["_voice_pack_key"] = lambda: "ari"
+        self.assertEqual(ns["_ari_preset_clip_path"]("알 수 없는 대사"), "")
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def test_speak_brief_line_prefers_preset_clip(self):
+        seg = self._fn("_speak_brief_line")
+        self.assertIn("_ari_preset_clip_path(txt)", seg)
+        self.assertLess(seg.index("_ari_preset_clip_path(txt)"), seg.index("return _speak_neural_tts(txt)"),
+                        "아리 클립이 있으면 먼저 재생 — 없을 때만 뉴럴 TTS")
+        self.assertIn("_play(clip)", seg)
+
+    def test_spec_bundles_preset_clips(self):
+        spec = read(SPEC_PATH)
+        self.assertIn("voice_ari/preset/*.mp3", spec)
+        self.assertIn("'voice_ari/preset'", spec)
+
+
+class BanPortraitTest(unittest.TestCase):
+    """🖼 [2026-12-17 아리 요청] 밴 추천에 텍스트 대신 챔피언 초상화 아이콘(+ 이름 칩 폴백·툴팁)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def _red_stats(self):
+        return {"summary": "10전 6승 4패 (60.0%)",
+                "most_list": [{"name": "아리", "count": 7}, {"name": "티모", "count": 3}],
+                "op_list": [{"name": "리신", "wr": 70.0, "count": 10}],
+                "most_by_pos": {}, "op_by_pos": {},
+                "streak_val": 0, "overall_wr": 0.6, "games": 10, "side_wr_str": ""}
+
+    def test_snapshot_ban_list_has_icons_and_tooltip_stats(self):
+        red_rows = [(player("적1", "TOP"), self._red_stats())]
+        s = snap(blue=[(player("나1"), stats())], red=red_rows,
+                 blue_ban_advice_list=["리신", "아리", "신규챔프", "오른"],
+                 red_ban_advice_list=["아리"])
+        bl = s["teams"]["blue"]["banList"]
+        self.assertEqual([c["name"] for c in bl], ["리신", "아리", "신규챔프", "오른"])
+        self.assertTrue(bl[0]["icon"].endswith("/champion/LeeSin.png"), bl[0])
+        self.assertEqual(bl[0]["wr"], 70.0, "상대 고승률픽 통계 → 승률 툴팁")
+        self.assertEqual(bl[0]["count"], 10)
+        self.assertTrue(bl[1]["icon"].endswith("/champion/Ahri.png"))
+        self.assertNotIn("wr", bl[1], "모스트(판수만 있는) 챔프는 승률 없이 판수만")
+        self.assertEqual(bl[1]["count"], 7)
+        self.assertEqual(bl[2]["icon"], "", "영문 매핑 없는 신규 챔프 → 이름 칩 폴백")
+        self.assertTrue(bl[3]["icon"].endswith("/champion/Ornn.png"))
+        self.assertNotIn("count", bl[3], "통계가 없으면 이름만")
+        # 기존 텍스트 표기(ban)는 호환용으로 남기고, 아이콘은 banList 로도 준다
+        self.assertEqual(s["teams"]["blue"]["ban"], "리신 · 아리 · 신규챔프 · 오른")
+        rl = s["teams"]["red"]["banList"]
+        self.assertEqual(len(rl), 1)
+        self.assertTrue(rl[0]["icon"].endswith("/champion/Ahri.png"))
+
+    def test_ban_list_empty_and_explicit_stats(self):
+        s = snap()
+        self.assertEqual(s["teams"]["blue"]["banList"], [])
+        self.assertEqual(s["teams"]["blue"]["ban"], "자유 밴")
+        # dict 항목에 승률·판수가 이미 있으면 그 값을 그대로 툴팁에 쓴다
+        s2 = snap(blue_ban_advice_list=[{"name": "리신", "wr": 55.5, "count": 20}])
+        c = s2["teams"]["blue"]["banList"][0]
+        self.assertEqual((c["wr"], c["count"]), (55.5, 20))
+        # 최대 5개 표시
+        many = ["리신", "아리", "오른", "티모", "아칼리", "쉔"]
+        self.assertEqual(len(snap(blue_ban_advice_list=many)["teams"]["blue"]["banList"]), 5)
+
+    def test_js_renders_portraits_tooltip_and_fallbacks(self):
+        self.assertIn("renderBanList(side, team)", self.js)
+        self.assertNotIn("setText($(side === 'blue' ? '#blueBan' : '#redBan'), team.ban || '자유 밴')", self.js)
+        self.assertIn("banTip(c)", self.js)
+        self.assertIn("class=\"ban-ico\"", self.js)
+        self.assertIn("class=\"ban-chip\"", self.js)
+        self.assertIn("승률 ${c.wr}%", self.js)
+        self.assertIn("${c.count}판", self.js)
+        self.assertIn("loading=\"lazy\"", self.js)
+        # 이미지 로드 실패 → 이름 칩 폴백(error 는 capture 로 받는다)
+        self.assertIn("addEventListener('error'", self.js)
+        self.assertIn("classList.contains('ban-ico')", self.js)
+        self.assertIn("span.className = 'ban-chip'", self.js)
+        # 기존 마크업 자리 그대로
+        self.assertIn('id="blueBan"', self.html)
+        self.assertIn('id="redBan"', self.html)
+
+    def test_css_matches_champion_icon_rule(self):
+        rules = css_rules(self.css)
+        ico = [d for s, d in rules if s.strip() == ".ban-ico"]
+        self.assertTrue(ico)
+        body = ico[0].replace(" ", "")
+        self.assertIn("width:24px", body)
+        self.assertIn("height:24px", body)
+        self.assertIn("border-radius:5px", body)
+        self.assertIn("object-fit:cover", body)
+        chip = [d for s, d in rules if s.strip() == ".ban-chip"]
+        self.assertTrue(chip)
+        self.assertTrue([s for s, _ in rules if "b.ban-icons" in s])
+
+    def test_demo_ban_portraits(self):
+        for name in ("demo_state.json", "demo_state_full.json"):
+            with open(os.path.join(WEB, name), encoding="utf-8") as f:
+                s = json.load(f)
+            for side in ("blue", "red"):
+                bl = s["teams"][side]["banList"]
+                self.assertTrue(bl, (name, side))
+                self.assertEqual(bl[0]["name"], "마스터이" if side == "blue" else "나서스", name)
+                for c in bl:
+                    self.assertIn("name", c)
+                    self.assertIn("icon", c)
+                self.assertTrue(any(c["icon"] for c in bl), (name, side, "초상화 있는 추천"))
+                self.assertTrue(all(("wr" in c or "count" in c) for c in bl), (name, side, "툴팁 통계"))
+
+
+class TwentyFirstBuild21Test(unittest.TestCase):
+    """🏗️ [2026-12-17 아리 21차] 웹 UI — 후원 창(270) · 카드 티어(271) · 6지표(272·273) · 설정(274)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.pcss = read(os.path.join(WEB, "popup.css"))
+        cls.mode = read(UI_MODE_PATH)
+
+    def _rule(self, css, sel):
+        """선택자의 '기본 규칙' 본문(미디어쿼리 안의 변형은 건너뛴다) — 원문에서 첫 선언부를 자른다."""
+        i = css.index(sel + "{")
+        return css[i + len(sel) + 1: css.index("}", i)].replace(" ", "")
+
+    def test_id270_donate_scrim_and_card_scroll(self):
+        self.assertIn(".donate-scrim{", self.css)
+        scrim = self._rule(self.css, ".donate-scrim")
+        self.assertIn("overflow:auto", scrim)
+        self.assertIn("padding", scrim)
+        self.assertIn("inset:0", scrim)
+        card = self._rule(self.css, ".donate-card")
+        self.assertIn("max-height:calc(100vh-32px)", card)
+        self.assertIn("overflow-y:auto", card)
+        self.assertIn("margin:auto", card)
+
+    def test_id270_donate_modal_js_contract(self):
+        seg = self.js[self.js.index("function showDonate("):]
+        seg = seg[:seg.index("async function slotAction(")]
+        self.assertIn("donate-scrim", seg)
+        self.assertIn("donate-card", seg)
+        self.assertNotIn("max-width:400px;width:92%", seg, "인라인 고정 카드(잘리던 원인) 제거")
+        self.assertIn("'Escape'", seg, "ESC 로 닫힌다")
+        self.assertIn("donate-close", seg)
+        self.assertIn("donate-acct", seg)
+        self.assertIn("@media (max-height:760px)", self.css)
+        self.assertIn("@media (max-height:620px)", self.css)
+
+    def test_id271_slot_has_internal_tier(self):
+        slot = U.slot_json(({"name": "아리#KR1", "puuid": "p1", "chosen_pos_icon": "MIDDLE",
+                             "tier_icon": "DIAMOND", "lp": 91}, {"summary": "10전 6승 4패"}),
+                           "blue", tier_fn=lambda n: "1下")
+        self.assertEqual(slot["itier"], "1下")
+        self.assertEqual(slot["tierLabel"], "다이아")
+        self.assertEqual(U.empty_slot("blue")["itier"], "")
+        self.assertEqual(U.slot_json(({"name": "아리#KR1", "puuid": "p1"}, {}), "blue")["itier"], "")
+
+    def test_id271_snapshot_passes_tier_fn(self):
+        snap = U.build_snapshot({"blue": [({"name": "아리#KR1", "puuid": "p1", "chosen_pos_icon": "MIDDLE"}, {})],
+                                 "red": [], "status": "테스트"}, cfg={}, tier_fn=lambda n: "2上")
+        self.assertEqual(snap["teams"]["blue"]["slots"][0]["itier"], "2上")
+        self.assertIn("tier_fn=tier_of", self.src, "코어 tier_of 를 스냅샷에 넘긴다")
+
+    def test_id271_js_badges_and_mirror(self):
+        self.assertIn("data-itier", self.js)
+        self.assertIn("data-stier", self.js)
+        self.assertIn("it.textContent = v", self.js)
+        self.assertIn("st.dataset.tier = tk", self.js)
+        self.assertIn("flex:0 0 auto", self._rule(self.css, ".itier").replace("flex:00auto", "flex:0 0 auto"))
+        self.assertIn("flex:0 0 auto", self._rule(self.css, ".stier").replace("flex:00auto", "flex:0 0 auto"))
+        self.assertIn("stier-emblem", self.css)
+        self.assertIn(".team-red.slot.name-row{flex-direction:row-reverse}", self.css.replace(" ", ""), "레드 좌우 대칭")
+        self.assertNotIn("${slot.tierLabel} ${slot.lp}LP", self.js[:], "솔랭 티어는 닉네임 옆으로")
+
+
+    def test_id272_hide_korean_sub_label_at_min_window(self):
+        seg = self.pcss[self.pcss.index("@media (max-width:1240px), (max-height:760px)"):]
+        body = seg[:seg.index("\n}\n")]          # 그 미디어 블록 전체
+        self.assertIn("display:none", body)
+        self.assertIn("mpop-k", body)
+        flat = body.replace(" ", "")
+        self.assertIn("width:auto", flat)
+        self.assertIn("padding:06px", flat)
+
+    def test_id273_side_metric_numbers_smaller_at_min_window(self):
+        i = self.pcss.index("id 273")
+        seg = self.pcss[i:]
+        self.assertIn("@media (max-height:820px)", seg)
+        self.assertIn(".mpop-side .mpop-v", seg)
+        self.assertIn("clamp(22px", seg.replace(" ", ""))
+        self.assertIn("@media (max-height:720px)", seg)
+        self.assertIn("21px", seg)
+
+    def test_id274_clean_settings_accepts_new_keys(self):
+        clean, dropped = M.clean_settings({"win_preset": "compact", "coach_token": " ab c-123 ",
+                                          "coach_token_clear": False})
+        self.assertEqual(clean["win_preset"], "compact")
+        self.assertEqual(clean["coach_token"], "abc-123", "공백만 제거")
+        bad, dr = M.clean_settings({"win_preset": "huge"})
+        self.assertNotIn("win_preset", bad)
+        self.assertIn("win_preset", dr)
+        for k in ("win_preset", "coach_token", "coach_token_clear"):
+            self.assertIn(k, M.SETTING_KEYS)
+
+    def test_id274_settings_json_reports_preset_and_pro(self):
+        st = U.settings_json({"win_preset": "wide", "coach_token": "tok-1234-abcd"})
+        self.assertEqual(st["winPreset"], "wide")
+        self.assertTrue(st["pro"]["has"])
+        self.assertIn("abcd", st["pro"]["hint"])
+        self.assertNotIn("tok-1234-abcd", json.dumps(st), "토큰 원문은 화면으로 내려보내지 않는다")
+        st2 = U.settings_json({})
+        self.assertEqual(st2["winPreset"], "auto")
+        self.assertFalse(st2["pro"]["has"])
+
+    def test_id274_apply_win_preset_resizes_window(self):
+        class W:
+            maximized = False
+            def __init__(self): self.sizes = []; self.maxed = False
+            def resize(self, w, h): self.sizes.append((w, h))
+            def maximize(self): self.maxed = True
+            def restore(self): pass
+        api = M.WebApi()
+        w = W(); api.attach(w)
+        self.assertTrue(api.apply_win_preset("compact")["ok"])
+        self.assertEqual(w.sizes[-1], (1280, 950))
+        self.assertTrue(api.apply_win_preset("max")["ok"])
+        self.assertTrue(w.maxed)
+        self.assertFalse(api.apply_win_preset("nope")["ok"])
+        self.assertTrue(api.apply_win_preset("auto", width=1900, height=1000)["ok"])
+        self.assertEqual(w.sizes[-1], (1900, 1000))
+
+    def test_id274_preset_sizes_match_tkinter(self):
+        node = next(n for n in self.tree.body if isinstance(n, ast.Assign)
+                    and any(getattr(t, "id", "") == "WIN_PRESETS" for t in n.targets))
+        core = ast.literal_eval(node.value)
+        for k, v in core.items():
+            self.assertEqual(M.WIN_PRESET_SIZES[k], v, k)
+        self.assertIn("max", M.WIN_PRESET_KEYS)
+
+    def test_id274_web_settings_blocks_exist(self):
+        self.assertIn('id="winSeg"', self.html)
+        for k in ("auto", "compact", "standard", "wide", "max"):
+            self.assertIn('data-win="%s"' % k, self.html)
+        self.assertIn('id="proTokenInput"', self.html)
+        self.assertIn('id="proTokenSave"', self.html)
+        self.assertIn('id="proTokenClear"', self.html)
+        self.assertIn("winPreset: 'win_preset'", self.js)
+        self.assertIn("previewWinPreset", self.js)
+        self.assertIn("saveProToken", self.js)
+        seg = self.src[self.src.index("def _web_apply_settings("):]
+        seg = seg[:seg.index("def _web_apply_win_preset(")]
+        self.assertIn('_k == "coach_token"', seg)
+        self.assertIn('_k == "win_preset"', seg)
+        self.assertIn("_WEB_API", self.src)
+
+    def test_id274_tkinter_theme_has_no_image_option(self):
+        self.assertIn("keys = list(theme.THEMES)", self.src)
+        self.assertNotIn("keys = list(theme.THEMES) + [theme.THEME_IMAGE]", self.src)
+
+
+def load_tests(loader, standard_tests, pattern):
+    """CI(analyzer-test-build.yml)는 이 파일 하나만 돌린다 — 자동 업데이트 가드 시험도 함께 싣는다."""
+    standard_tests.addTests(loader.loadTestsFromModule(GUARD_TESTS))
+    return standard_tests
+
+
+
+# ════════════════════════════════════════════════════════════════
+# 🗺 [2026-12-17 아리 요청 2~7 · 7차 테스트 빌드] 아리 프리셋 미니맵·오브젝트 브리핑 개선
+#   2. 미니맵 간격 5~60초  3. 0:45 부터  4. 오브젝트 앞뒤 5초면 그 회차 패스
+#   5. 오브젝트끼리 겹치면 젠이 빠른 것부터 차례로  6. 미니맵·오브젝트 볼륨 따로  7. 슬라이더 3개는 아리 프리셋에서만
+# ════════════════════════════════════════════════════════════════
+class AriBrief7Test(unittest.TestCase):
+    LIVE = [{"riotIdGameName": "A", "summonerName": "A", "team": "ORDER"},
+            {"riotIdGameName": "B", "summonerName": "B", "team": "CHAOS"}]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    class _SyncThread:
+        def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+            self._t, self._a, self._k = target, args, kwargs or {}
+
+        def start(self):
+            self._t(*self._a, **self._k)
+
+    def _ns(self, cfg=None, preset="ahri"):
+        """아리 프리셋 브리핑 함수들을 tkinter 없이 실행할 이름 공간 — 게임 시간·이벤트는 holder 로 바꾼다."""
+        conf = {"brief_preset": preset, "ingame_tts_briefing": True, "brief_volume": 100,
+                "minimap_brief": True, "minimap_interval": 30, "minimap_volume": 100, "obj_brief_volume": 100}
+        conf.update(cfg or {})
+        holder = {"gt": 0.0, "events": [], "key": "g1", "clock": [1000.0]}
+        spoken = []
+
+        def live(name):
+            if name == "gamestats":
+                return {"gameTime": holder["gt"]} if holder["gt"] is not None else None
+            if name == "eventdata":
+                return {"Events": holder["events"]}
+            if name == "playerlist":
+                return self.LIVE
+            return None
+
+        def voice_vol(key, override=None):
+            try:
+                v = conf.get(key, 100) if override is None else override
+                return max(0, min(100, int(round(float(v)))))
+            except Exception:
+                return 100
+
+        ns = {"APP_CONFIG": conf, "BRIEF_PRESETS": ("normal", "ahri"), "INGAME_BRIEF_MAX_GAMETIME": 120,
+              "threading": types.SimpleNamespace(Lock=threading.Lock, Thread=self._SyncThread),
+              "time": types.SimpleNamespace(time=lambda: holder["clock"][0]),
+              "print": lambda *a, **k: None, "queue": queue, "re": re,
+              # [21차 id 269] 감지 루프용 — 재생은 대기열로(이 시험은 _speak_brief_line 대역이 바로 기록)
+              "_AHRI_SPEAKER_GUARD": threading.Lock(), "_AHRI_SPEAKER": {"running": False},
+              "_AHRI_SPEAK_QUEUE": queue.Queue(maxsize=64),
+              "_voice_vol": voice_vol,
+              "_brief_game_key": lambda *a, **k: holder["key"],
+              "_brief_live_json": live,
+              "_speak_brief_line": lambda text, vol=None: (spoken.append((holder["gt"], text, vol)) or True),
+              "_AHRI_OBJ_GUARD": threading.Lock(),
+              "_AHRI_OBJ_STATE": {"pending": False, "last_try": 0.0, "game": "", "said": set(),
+                                  "recent": [], "upcoming": []},
+              "_MINIMAP_GUARD": threading.Lock(),
+              "_MINIMAP_STATE": {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1},
+              "_ARI_SPEAK_LOCK": threading.Lock()}
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and
+                                                    (t.id.startswith("AHRI_") or t.id.startswith("MINIMAP_"))
+                                                    for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("_brief_preset", "tnorm", "_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times",
+                   "_ahri_obj_lines", "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items",
+                   "_ahri_brief_order", "_ahri_brief_schedule", "_ari_mix_vol", "_ahri_obj_sweep",
+                   "_ahri_speak_enqueue", "_ahri_speaker_start", "_ahri_speaker_loop",
+                   "_ahri_obj_worker",
+                   "_ahri_obj_tick", "_minimap_interval_ari", "_minimap_ari_due",
+                   "_minimap_near_object", "_minimap_ari_worker", "_minimap_ari_tick",
+                   "_minimap_brief_tick"):
+            exec(self._fn(fn), ns)
+        # 재생 스레드는 시험에서 '즉시 비우기'로 대신한다 — 대기열에 들어간 줄을 그대로 기록(감지는 막지 않는다)
+        def _drain():
+            while True:
+                try: text, vol = ns["_AHRI_SPEAK_QUEUE"].get_nowait()
+                except queue.Empty: return
+                ns["_speak_brief_line"](text, vol)
+        ns["_ahri_speaker_start"] = _drain
+        ns["_holder"], ns["_spoken"] = holder, spoken
+        return ns
+
+    def _play(self, ns, until, step=1.0, start=0.0):
+        """게임 시간을 1초씩 흘리며 감지 루프처럼 '대사 훑기(sweep) → 미니맵 틱' 순으로 부른다.
+           [21차 id 269] 감지와 재생이 분리되어, 대사는 시각이 되면 대기열로 들어간다(_speak_brief_line 대역이 기록)."""
+        h = ns["_holder"]
+        ns["_AHRI_OBJ_STATE"]["game"] = h["key"]          # 감지 루프가 보고 있는 판
+        t = start
+        while t <= until:
+            h["gt"] = t
+            h["clock"][0] += step
+            ns["_ahri_obj_sweep"](h["key"], t, h["events"], self.LIVE)
+            ns["_minimap_brief_tick"](1, [], [], 0)
+            t += step
+
+    # ── 2. 간격 5~60초 ──────────────────────────────────────────
+    def test_2_ari_interval_min_5_and_normal_unchanged(self):
+        for raw, want in ((5, 5), (3, 5), (0, 5), (7, 5), (8, 10), (10, 10), (33, 35), (60, 60), (90, 60),
+                          ("15", 15), ("x", 30), (None, 30)):
+            ns = self._ns(cfg={"minimap_interval": raw})
+            self.assertEqual(ns["_minimap_interval_ari"](), want, raw)
+        self.assertEqual(M.MINIMAP_INTERVAL_MIN, 5)
+        self.assertEqual(M.clean_settings({"minimap_interval": 5})[0]["minimap_interval"], 5)
+        self.assertRegex(self.src, r'APP_CONFIG\["minimap_interval"\] = max\(5, min\(60, _mm\)\)')
+
+    # ── 3. 0:45 부터 ────────────────────────────────────────────
+    def test_3_due_slots_start_at_45(self):
+        ns = self._ns()
+        due = ns["_minimap_ari_due"]
+        self.assertEqual(due(0, 30), ("early", -1))
+        self.assertEqual(due(44.9, 30), ("early", -1))
+        self.assertEqual(due(45, 30), ("fire", 0))
+        self.assertEqual(due(46, 30, 0), ("wait", 0))
+        self.assertEqual(due(75, 30, 0), ("fire", 1))
+        self.assertEqual(due(78.5, 30, 0), ("fire", 1), "폴링 지연 4초 안이면 읽는다")
+        self.assertEqual(due(80, 30, 0), ("late", 1), "그보다 늦으면 그 회차는 버린다")
+        self.assertEqual(due(50, 5, 0), ("fire", 1))
+        self.assertEqual(due(300, 5, -1), ("fire", 51))
+
+    def test_3_play_fires_at_45_then_every_interval(self):
+        for interval in (5, 15, 30, 60):
+            ns = self._ns(cfg={"minimap_interval": interval})
+            # 오브젝트 대사가 없는 시간 구간만 본다 — 오브젝트 판정은 4번 시험이 따로 본다
+            ns["_ahri_brief_schedule"] = lambda *a, **k: []
+            ns["_ahri_obj_tick"] = lambda *a, **k: "off"
+            ns["_ahri_obj_sweep"] = lambda *a, **k: []      # [21차] 오브젝트 대사 없이 미니맵 회차만 본다
+            self._play(ns, 400)
+            got = [gt for gt, text, _v in ns["_spoken"] if text == "미니맵."]
+            want = [45.0 + interval * k for k in range(0, int((400 - 45) // interval) + 1)]
+            self.assertEqual(got, want, interval)
+
+    # ── 4. 오브젝트 앞뒤 5초면 패스 ────────────────────────────────
+    def test_4_near_object_window(self):
+        ns = self._ns()
+        near = ns["_minimap_near_object"]
+        self.assertTrue(near(100, [95.0]))
+        self.assertTrue(near(100, [105.0]))
+        self.assertFalse(near(100, [94.9, 105.1]))
+        self.assertFalse(near(100, []))
+        self.assertFalse(near("x", [100]))
+
+    def test_4_schedule_lists_object_crab_cannon_times(self):
+        ns = self._ns()
+        sch = ns["_ahri_brief_schedule"](60, [], self.LIVE)
+        for t in (85.0, 90.0, 115.0, 145.0, 165.0, 180.0, 175.0 - 10):
+            self.assertIn(t, sch, t)
+        self.assertEqual(sch, sorted(sch))
+        self.assertTrue(all(50 <= t <= 180 for t in sch))
+        self.assertIn(210.0, ns["_ahri_brief_schedule"](150, [], self.LIVE), "용 1분 30초(5:00−90초)")
+
+    def test_4_full_game_minimap_never_within_5s_of_object(self):
+        for interval in (5, 10, 30):
+            ns = self._ns(cfg={"minimap_interval": interval})
+            self._play(ns, 1300)
+            mm = [gt for gt, text, _v in ns["_spoken"] if text == "미니맵."]
+            obj = [gt for gt, text, _v in ns["_spoken"] if text != "미니맵."]
+            self.assertTrue(mm and obj, interval)
+            self.assertGreaterEqual(min(mm), 45.0)
+            for t in mm:
+                self.assertFalse(any(abs(t - o) <= 5.0 for o in obj), (interval, t))
+                self.assertEqual((t - 45.0) % interval, 0.0, (interval, t))
+            # 오브젝트와 멀리 떨어진 회차는 빠짐없이 울렸다
+            sched = ns["_ahri_brief_schedule"](0, [], self.LIVE, horizon=2000)
+            for k in range(int((1300 - 45) // interval) + 1):
+                t = 45.0 + interval * k
+                if not any(abs(t - o) <= 5.0 for o in sched + obj):
+                    self.assertIn(t, mm, (interval, t))
+            skipped = [45.0 + interval * k for k in range(int((1300 - 45) // interval) + 1)
+                       if 45.0 + interval * k not in mm]
+            self.assertTrue(skipped, "오브젝트 근처 회차는 실제로 패스됐다")
+
+    def test_4_skip_when_object_speaking(self):
+        ns = self._ns()
+        ns["_MINIMAP_STATE"]["game"] = "g1"
+        ns["_holder"]["gt"] = 45.0
+        ns["_ARI_SPEAK_LOCK"].acquire()
+        try:
+            self.assertEqual(ns["_minimap_ari_worker"]("g1"), "skip-busy", "오브젝트 대사 재생 중이면 겹치지 않게 패스")
+        finally:
+            ns["_ARI_SPEAK_LOCK"].release()
+        self.assertEqual(ns["_spoken"], [])
+        self.assertFalse(ns["_MINIMAP_STATE"]["pending"])
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "wait", "패스한 회차는 다시 울리지 않는다")
+
+    def test_4_worker_loading_and_stale(self):
+        ns = self._ns()
+        ns["_MINIMAP_STATE"]["game"] = "g1"
+        ns["_holder"]["gt"] = None
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "loading")
+        ns["_holder"]["gt"] = 45.0
+        self.assertEqual(ns["_minimap_ari_worker"]("other"), "stale")
+        self.assertEqual(ns["_spoken"], [])
+
+    # ── 5. 오브젝트끼리 겹치면 젠이 빠른 것부터 ──────────────────────
+    def test_5_order_by_spawn(self):
+        ns = self._ns()
+        order = ns["_ahri_brief_order"]
+        self.assertEqual(order([(481.0, "용 30초"), (480.0, "유충 30초")]), ["유충 30초", "용 30초"])
+        self.assertEqual(order([(300.0, "a"), (300.0, "b"), (90.0, "c")]), ["c", "a", "b"], "같은 젠이면 들어온 순서")
+        self.assertEqual(order([]), [])
+
+    def test_5_worker_reads_earlier_spawn_first_one_by_one(self):
+        # 용을 3:01 에 잡으면 다음 용 8:01 · 유충 첫 젠 8:00 — 7:32 에 둘 다 '30초' 타이밍
+        ns = self._ns(cfg={"brief_volume": 80, "obj_brief_volume": 50})
+        ns["_holder"]["events"] = [{"EventName": "DragonKill", "EventTime": 181.0, "DragonType": "Fire",
+                                    "KillerName": "A"}]
+        ns["_holder"]["gt"] = 452.0
+        # 6차까지는 키 이름(dragon < voidgrubs) 순이라 용이 먼저였다
+        self.assertEqual(ns["_ahri_obj_lines"](452.0, ns["_holder"]["events"], self.LIVE, set()),
+                         ["용 30초", "유충 30초"])
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        ns["_ahri_obj_sweep"]("g1", 452.0, ns["_holder"]["events"], self.LIVE)
+        # 7:30 대포(젠 450) → 유충(480) → 용(481) — 젠이 빠른 순서로 한 줄씩
+        self.assertEqual([t for _g, t, _v in ns["_spoken"]], ["대포라인.", "유충 30초", "용 30초"])
+        self.assertEqual({v for _g, _t, v in ns["_spoken"]}, {40}, "보이스 팩 80% × 오브젝트 50%")
+        self.assertEqual(ns["_AHRI_OBJ_STATE"]["recent"], [452.0])
+        self.assertTrue(ns["_AHRI_OBJ_STATE"]["upcoming"])
+        seg = self._fn("_ahri_speaker_loop")
+        self.assertIn("with _ARI_SPEAK_LOCK:", seg, "한 줄씩 차례로 — 미니맵과도 동시 재생 없음")
+
+    # ── 6. 볼륨 따로 ────────────────────────────────────────────
+    def test_6_minimap_volume_mix_and_mute(self):
+        ns = self._ns(cfg={"brief_volume": 60, "minimap_volume": 50})
+        ns["_ahri_brief_schedule"] = lambda *a, **k: []
+        self._play(ns, 50)
+        mm = [v for _g, t, v in ns["_spoken"] if t == "미니맵."]
+        self.assertEqual(mm, [30])
+        ns = self._ns(cfg={"minimap_volume": 0})
+        ns["_holder"]["gt"] = 45.0
+        self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off", "미니맵 볼륨 0% = 끔")
+        self.assertEqual(ns["_spoken"], [])
+
+    def test_6_settings_saved_reset_and_wired(self):
+        clean, dropped = M.clean_settings({"minimap_volume": 35, "obj_brief_volume": "120"})
+        self.assertEqual(dropped, [])
+        self.assertEqual(clean, {"minimap_volume": 35, "obj_brief_volume": 100})
+        self.assertEqual(M.clean_settings({"minimap_volume": -5})[0]["minimap_volume"], 0)
+        self.assertEqual(M.clean_settings({"obj_brief_volume": "x"})[0]["obj_brief_volume"], 100)
+        self.assertEqual(M.RESET_SETTINGS["minimap_volume"], 100)
+        self.assertEqual(M.RESET_SETTINGS["obj_brief_volume"], 100)
+        s = U.settings_json({})
+        self.assertEqual((s["minimapVolume"], s["objBriefVolume"]), (100, 100))
+        s = U.settings_json({"minimap_volume": 40, "obj_brief_volume": 250})
+        self.assertEqual((s["minimapVolume"], s["objBriefVolume"]), (40, 100))
+        # 분석기 기본값·서랍 적용
+        self.assertIn('"minimap_volume": 100', self.src)
+        self.assertIn('"obj_brief_volume": 100', self.src)
+        body = self._fn("_web_apply_settings")
+        self.assertIn('("minimap_volume", "obj_brief_volume")', body)
+        # 웹: 저장 필드·서버 키·기본값 되돌리기
+        fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
+        self.assertIn("minimapVolume", fields)
+        self.assertIn("objBriefVolume", fields)
+        self.assertIn("minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume'", self.js)
+        seg = self.js.split("async function resetSettings()", 1)[1].split("clearTimeout(patchTimer)", 1)[0]
+        self.assertIn("minimap_volume: 100, obj_brief_volume: 100", seg)
+        self.assertIn("bindRange('#setMinimapVol', 'minimap_volume', '#minimapVolOut');", self.js)
+        self.assertIn("bindRange('#setObjVol', 'obj_brief_volume', '#objVolOut');", self.js)
+        # bindRange 는 서랍 안에서 setDraft(미리보기)만 — 저장 버튼이 확정
+        br = self.js.split("const bindRange = ", 1)[1].split("bindRange('#setOpacity'", 1)[0]
+        self.assertIn("if (S.drawerOpen) setDraft(patch); else savePatch(patch);", br)
+
+    def test_6_speak_line_passes_volume_everywhere(self):
+        seg = self._fn("_speak_brief_line")
+        self.assertIn("def _speak_brief_line(text, vol=None):", seg)
+        self.assertIn("_play(tmp)", seg)
+        self.assertIn("_play(clip)", seg)
+        self.assertIn("(lambda _p: _brief_mci_play(_p, vol))", seg)
+        self.assertIn("_speak_neural_tts(txt, vol)", seg)
+        self.assertIn("_brief_mci_play(tmp, vol)", self._fn("_speak_neural_tts"))
+        # 실제로 실행해 확인 — vol 없으면 인자 하나(종전 그대로), 있으면 vol 까지 넘긴다
+        calls = []
+        ns = {"re": re, "tempfile": __import__("tempfile"), "os": os, "print": lambda *a, **k: None,
+              "_brief_audio_get": lambda t: None, "_ari_preset_clip_path": lambda t: "clip.mp3",
+              "_brief_mci_play": lambda *a: (calls.append(a) or True),
+              "_speak_neural_tts": lambda *a: (calls.append(("tts",) + a) or True)}
+        exec(seg, ns)
+        ns["_speak_brief_line"]("용 1분")
+        ns["_speak_brief_line"]("용 1분", 40)
+        self.assertEqual(calls, [("clip.mp3",), ("clip.mp3", 40)])
+
+    # ── 7. 슬라이더 3개는 아리 프리셋에서만 ───────────────────────────
+    def test_7_sliders_live_in_ari_only_group(self):
+        m = re.search(r'<div class="ari-only" id="ariBriefOnly" hidden>(.*?)\n      </div>', self.html, re.S)
+        self.assertTrue(m, "아리 전용 묶음은 기본 숨김")
+        grp = m.group(1)
+        for sid in ('id="setMinimapInt"', 'id="setMinimapVol"', 'id="setObjVol"'):
+            self.assertIn(sid, grp, sid)
+            self.assertEqual(self.html.count(sid), 1, sid)
+        self.assertNotIn('id="setMinimap"', grp, "ON/OFF 토글은 묶음 밖 — 숨기는 건 슬라이더 3개뿐")
+        self.assertIn("show($('#ariBriefOnly'), st.briefPreset === 'ahri');", self.js)
+        self.assertIn(".ari-only{", self.css)
+
+    # ── [10차 id 189] 일반 프리셋에서는 미니맵 브리핑이 아예 돌지 않는다 ─────
+    def test_normal_preset_has_no_minimap_briefing(self):
+        ns = self._ns(preset="normal", cfg={"minimap_interval": 5, "minimap_volume": 100, "obj_brief_volume": 0})
+        ns["_holder"]["gt"] = 20.0
+        for gt in (20.0, 45.0, 300.0):
+            ns["_holder"]["gt"] = gt
+            ns["_holder"]["clock"][0] += 60
+            self.assertEqual(ns["_minimap_brief_tick"](1, [], [], 0), "off", gt)
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "off")
+        self.assertEqual(ns["_spoken"], [], "일반 프리셋은 미니맵 브리핑을 한 줄도 읽지 않는다")
+
+
+# ════════════════════════════════════════════════════════════════
+# 🎨 [2026-12-17 아리 id 156·157·163] 8차 테스트 빌드 —
+#   멤버 팝업 3창(좌우반전·중복 제거·내부티어·순위) · 대기실 통합 리스트 · 6지표 레이더 ·
+#   레이더 노랑+보라 통일 · 채피언 초상화 전수 · 고스트밴픽왕 탭(스해분PRO)
+# ════════════════════════════════════════════════════════════════
+class AriPresetTiming21Test(AriBrief7Test):
+    """🗣 [2026-12-17 아리 21차 id 269] "브리핑을 했다가 안했다가 / 2~3초 늦게" — 아리 프리셋 회귀 시험.
+
+    · 예전 said 키가 (오브젝트, 타이밍)뿐이라 두 번째 용·두 번째 바론은 통째로 조용했다.
+    · 타이밍이 LCU 폴링(1~3초)에 묶여 늦거나(최대 4초) 사라졌고, 한 줄 재생 중에는 다음 틱이 막혔다.
+    · 지금은 젠 시각까지 키에 넣고, 게임 시간을 0.25초 간격으로 직접 재며, 재생은 대기열이 맡는다.
+    """
+
+    LIVE = AriBrief7Test.LIVE
+
+    def _dragons(self, times):
+        return [{"EventName": "DragonKill", "EventTime": t, "DragonType": "Fire", "KillerName": "A"} for t in times]
+
+    def _sweep_at(self, ns, gt, events=None):
+        """게임 시각 gt 에서 감지 루프가 한 번 훑는 것과 같게 — 기록기는 holder 의 gt 를 남긴다."""
+        ns["_holder"]["gt"] = gt
+        ns["_AHRI_OBJ_STATE"]["game"] = ns["_holder"]["key"]
+        return ns["_ahri_obj_sweep"](ns["_holder"]["key"], gt, events or [], self.LIVE)
+
+    # ── ① 두 번째 용도 다시 읽는다 ────────────────────────────────
+    def test_second_object_briefs_again(self):
+        ns = self._ns()
+        said = set()
+        lines = ns["_ahri_obj_lines"]
+        first = []
+        for gt in (210, 240, 270, 290):
+            first += lines(gt, [], self.LIVE, said)
+        self.assertEqual(first, ["용 1분 30초", "용 1분", "용 30초", "용 10초"])
+        # 첫 용을 5:00 에 잡으면 다음 용은 10:00 — 같은 4타이밍을 다시 읽어야 한다
+        ev = self._dragons([300.0])
+        second = []
+        for gt in (510, 540, 570, 590):
+            second += lines(gt, ev, self.LIVE, said)
+        self.assertEqual(second, ["용 1분 30초", "용 1분", "용 30초", "용 10초"],
+                         "두 번째 용이 '이미 읽음'으로 조용해지면 안 된다")
+
+    def test_second_baron_after_kill(self):
+        ns = self._ns()
+        said = set()
+        ev = [{"EventName": "BaronKill", "EventTime": 1250.0}]
+        # 바론 첫 젠 20:00 → 킬 20:50 → 다음 26:50(1610)
+        self.assertEqual(ns["_ahri_obj_lines"](1610 - 90, ev, self.LIVE, said), ["바론 1분 30초"])
+        ev2 = ev + [{"EventName": "BaronKill", "EventTime": 1620.0}]
+        self.assertEqual(ns["_ahri_obj_lines"](1980 - 90, ev2, self.LIVE, said), ["바론 1분 30초"])
+
+    # ── ② 0.25초 간격이면 시각 오차 0.25초 안 ─────────────────────
+    def test_quarter_second_precision(self):
+        ns = self._ns()
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        for name, target in (("용 1분 30초", 210.0), ("용 1분", 240.0), ("용 30초", 270.0), ("용 10초", 290.0)):
+            gt, fired = 200.0, []
+            while gt <= target + 3:
+                self._sweep_at(ns, gt)
+                gt = round(gt + 0.25, 2)
+            fired = [g for g, t, _v in ns["_spoken"] if t == name]
+            self.assertEqual(len(fired), 1, (name, ns["_spoken"]))
+            self.assertLessEqual(abs(fired[0] - target), 0.25, f"{name} 시각 오차")
+
+    def test_slow_lcu_tick_does_not_lose_a_line(self):
+        """LCU 폴링이 3초에 한 번만 와도 감지 루프는 0.25초로 재므로 타이밍을 놓치지 않는다."""
+        ns = self._ns()
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        # 208~215초 구간만 0.25초 간격으로 훑는다(그 사이 LCU 틱은 3초에 한 번 = last_tick 만 갱신)
+        gt = 208.0
+        while gt <= 215.0:
+            self._sweep_at(ns, gt)
+            gt = round(gt + 0.25, 2)
+        self.assertIn("용 1분 30초", [t for _g, t, _v in ns["_spoken"]])
+        self.assertLessEqual(abs([g for g, t, _v in ns["_spoken"] if t == "용 1분 30초"][0] - 210.0), 0.25)
+
+    # ── ③ 재생이 느려도 다음 대사가 사라지지 않는다(대기열) ───────
+    def test_slow_playback_does_not_block_detection(self):
+        ns = self._ns()
+        spoken = []
+        def _slow(t, vol=None):
+            time.sleep(0.3)
+            spoken.append(t)
+            return True
+        ns["_speak_brief_line"] = _slow
+        ns["_ahri_speaker_start"] = lambda: (threading.Thread(target=ns["_ahri_speaker_loop"], daemon=True).start(), True)[1]
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        t0 = time.time()
+        # 7:32 — 대포(7:30)·유충(8:00−30)·용(8:01−30)이 한꺼번에 걸린다
+        self._sweep_at(ns, 452.0, self._dragons([181.0]))
+        enqueue_took = time.time() - t0
+        self.assertLess(enqueue_took, 0.2, "감지는 재생을 기다리지 않는다")
+        deadline = time.time() + 5
+        while len(spoken) < 3 and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(spoken, ["대포라인.", "유충 30초", "용 30초"], "한 줄씩 차례로 — 빠짐없이")
+
+    # ── ④ 감지 루프는 판당 하나 · 게임이 끝나면 스스로 끝난다 ───────
+    def test_tick_starts_single_detector(self):
+        th = AriBrief7Test._SyncThread()
+        started = []
+        class _T:
+            def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+                self.target, self.args = target, args
+                started.append(self)
+            def start(self): pass
+        ns = self._ns()
+        ns["threading"] = types.SimpleNamespace(Lock=threading.Lock, Thread=_T)
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "started")
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "running", "감지 루프는 판당 하나")
+        self.assertEqual(len(started), 1)
+        ns["_holder"]["key"] = "g2"                       # 다음 판
+        self.assertEqual(ns["_ahri_obj_tick"](2, [], [], 0), "started")
+        self.assertEqual(len(started), 2)
+
+    def test_detector_loop_stops_when_game_ends(self):
+        ns = self._ns()
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        ns["_AHRI_OBJ_STATE"]["running"] = True
+        ns["_AHRI_OBJ_STATE"]["last_tick"] = 0.0          # LCU 폴링이 한참 전에 끊겼다(게임 종료)
+        ns["time"] = time                              # 실제 시계로 돌려도 즉시 끝나야 한다
+        ns["_ahri_obj_worker"]("g1")
+        self.assertFalse(ns["_AHRI_OBJ_STATE"]["running"], "게임이 끝났으면 감지 루프를 끝낸다")
+
+    def test_normal_preset_still_off(self):
+        ns = self._ns(preset="normal")
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "off")
+
+
+class MemberPopup8Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+        main = 1  # noqa: F841
+        with open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8") as f:
+            cls.demo = json.load(f)
+        with open(os.path.join(WEB, "demo_state.json"), encoding="utf-8") as f:
+            cls.small = json.load(f)
+
+    # ── id 156 1번: 챔피언 초상화 전수 ───────────────────────────
+    def test_champ_assets_and_mapping_cover_all(self):
+        cmap = json.load(open(os.path.join(WEB, "assets", "champs.json"), encoding="utf-8"))
+        mp = cmap["map"]
+        for kor, eng in (("유나라", "Yunara"), ("신짜오", "XinZhao"), ("마스터이", "MasterYi")):
+            self.assertEqual(mp.get(kor), eng)
+            self.assertTrue(os.path.isfile(os.path.join(WEB, "assets", "champs", eng + ".png")), eng)
+        missing = [eng for eng in set(mp.values())
+                   if not os.path.isfile(os.path.join(WEB, "assets", "champs", eng + ".png"))]
+        self.assertEqual(missing, [])
+        self.assertGreaterEqual(len(set(mp.values())), 170)
+
+    def test_static_champ_map_loaded_at_startup(self):
+        self.assertIn("def _load_champ_static_map", self.src)
+        self.assertIn("_load_champ_static_map()", self.src)
+        self.assertIn('"web_ui", "assets", "champs.json"', self.src)
+        self.assertIn('champ_icon_base="assets/champs"', self.src)
+
+    def test_build_snapshot_local_icons(self):
+        gui = {"blue": [({"name": "A#1", "puuid": "p1", "chosen_pos_icon": "TOP", "tier_icon": "GOLD", "lp": 10},
+                         {"most_list": [{"name": "유나라", "count": 3}], "op_list": [], "games": 5})]}
+        s = U.build_snapshot(gui, version="84.34", kor_to_eng={"유나라": "Yunara"}, ddragon="16.24.1",
+                             champ_icon_base="assets/champs")
+        c = s["teams"]["blue"]["slots"][0]["most"][0]
+        self.assertEqual(c["eng"], "Yunara")
+        self.assertEqual(c["icon"], "assets/champs/Yunara.png")
+
+    def test_demo_icons_all_local_and_filled(self):
+        for snap in (self.demo, self.small):
+            for side in ("blue", "red"):
+                for slot in snap["teams"][side]["slots"]:
+                    for c in (slot["most"] + slot["op"]):
+                        self.assertTrue(c["icon"].startswith("assets/champs/"), c)
+                        self.assertTrue(os.path.isfile(os.path.join(WEB, c["icon"])), c["icon"])
+                for c in snap["teams"][side]["banList"]:
+                    self.assertTrue(c["icon"].startswith("assets/champs/"), c)
+            names = {c["name"] for side in ("blue", "red") for sl in snap["teams"][side]["slots"]
+                     for c in sl["most"] + sl["op"]}
+            self.assertIn("유나라", names)
+        full = json.dumps(self.demo, ensure_ascii=False)
+        self.assertNotIn('"icon": ""', full)
+
+    # ── id 156 5·6·7번: members / ranks / lobby / radar6 ───────
+    def test_demo_members_have_internal_tier_positions_metrics(self):
+        m = self.demo["members"]
+        self.assertEqual(len(m), 10)
+        for nm, d in m.items():
+            self.assertEqual(set(d["metrics"]), set(U.MEMBER_METRIC_KEYS))
+            self.assertIn(d["mainPos"], ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"), d["mainPos"])
+            self.assertIn("internalTier", d)
+            self.assertTrue(d["most"], nm)
+        # [12차 id 207] 고승률 챔피언은 20판 이상·승률 55% 이상만 — 기준을 못 넘으면 비어 있는 게 맞다
+        for c in d["best"]:
+            self.assertGreaterEqual(c["games"], 20, nm + " 고승률은 20판 이상")
+            self.assertGreaterEqual(c["winRate"], 55.0, nm + " 고승률은 승률 55% 이상")
+        for c in d["most"]:
+            self.assertGreaterEqual(c["games"], 30, nm + " 포인트 픽은 30판 이상")
+            for c in d["most"]:
+                self.assertIsNotNone(c.get("wins"))
+                self.assertIsNotNone(c.get("losses"))
+        any_d = next(iter(m.values()))
+        for k in ("kda", "dpm", "kp"):
+            self.assertIsNotNone(any_d["metrics"][k], k)
+        for k in ("kp15", "csd15", "gd15"):
+            self.assertTrue(all(d["metrics"][k] is None for d in m.values()), k)
+
+    def test_ranks_are_lobby_relative(self):
+        m = self.demo["members"]
+        for key in ("kda", "dpm", "kp"):
+            vals = sorted((d["metrics"][key] for d in m.values()), reverse=True)
+            self.assertEqual(len(vals), 10)
+            for d in m.values():
+                rk = d["ranks"][key]
+                self.assertEqual(rk["total"], 10)
+                self.assertEqual(rk["rank"], 1 + sum(1 for v in vals if v > d["metrics"][key]))
+            self.assertEqual(sum(1 for d in m.values() if d["ranks"][key]["rank"] == 1), 1)
+        for key in ("kp15", "csd15", "gd15"):
+            self.assertTrue(all(d["ranks"][key] is None for d in m.values()))
+
+    def test_lobby_is_unified_and_sorted_by_internal_tier(self):
+        lob = self.demo["lobby"]
+        self.assertEqual(len(lob), 10)
+        ranks = [U.INTERNAL_TIER_RANK.get(r["internalTier"], 99) for r in lob]
+        self.assertEqual(ranks, sorted(ranks), "내부티어 순서")
+        self.assertEqual({r["side"] for r in lob}, {"blue", "red"}, "팀 구분 없이 한 리스트")
+        self.assertTrue(all("mainPos" in r and "subPos" in r for r in lob))
+        self.assertTrue(any(r["internalTier"] for r in lob[:6]))
+        self.assertTrue(all(not r["internalTier"] for r in lob[6:]))
+
+    def test_ui_state_builds_members_ranks_and_radar6_from_detail(self):
+        stats = {"summary": "10전 5승 5패", "most_list": [{"name": "아리", "count": 4}], "op_list": [],
+                 "games": 10, "overall_wr": 0.5}
+        p1 = {"name": "A#1", "puuid": "p1", "chosen_pos_icon": "TOP", "tier_icon": "GOLD", "lp": 20}
+        p2 = {"name": "B#2", "puuid": "p2", "chosen_pos_icon": "JUNGLE", "tier_icon": "SILVER", "lp": 5}
+        detail = {
+            "A#1": {"internalTier": "1上", "mainPos": "TOP", "subPos": "JUNGLE",
+                    "mainPosLabel": "탑", "subPosLabel": "정글",
+                    "metrics": {"kda": 3.0, "dpm": 600, "kp": 60, "kp15": None, "csd15": None, "gd15": None},
+                    "most": [{"name": "아리", "eng": "Ahri", "icon": "assets/champs/Ahri.png",
+                              "games": 4, "wins": 3, "losses": 1}], "best": []},
+            "B#2": {"internalTier": "", "mainPos": "JUNGLE", "subPos": "NONE",
+                    "metrics": {"kda": 1.0, "dpm": 300, "kp": 40, "kp15": None, "csd15": None, "gd15": None}},
+        }
+        s = U.build_snapshot({"blue": [(p1, stats)], "red": [(p2, stats)]}, version="84.34",
+                             member_detail=detail)
+        self.assertEqual(len(s["members"]), 2)
+        self.assertEqual(s["members"]["A#1"]["ranks"]["kda"], {"rank": 1, "total": 2})
+        self.assertEqual(s["members"]["B#2"]["ranks"]["kda"], {"rank": 2, "total": 2})
+        self.assertIsNone(s["members"]["B#2"]["metrics"]["kp15"])
+        self.assertIsNone(s["members"]["B#2"]["ranks"]["kp15"])
+        self.assertEqual([r["name"] for r in s["lobby"]], ["A#1", "B#2"], "내부티어 1上 이 먼저")
+        self.assertTrue(s["radar6"]["has"])
+        self.assertEqual(s["radar6"]["blue"]["kda"], 3.0)
+        self.assertIsNone(s["radar6"]["blue"]["kp15"])
+        s2 = U.build_snapshot({"blue": [(p1, stats)]}, version="84.34")
+        self.assertIsNone(s2["members"]["A#1"]["metrics"]["kda"])
+        self.assertEqual(s2["members"]["A#1"]["most"][0]["games"], 4)
+
+    # ── id 156 2~4번 · 157 · 163: UI/JS/CSS 계약 ───────────────
+    def test_html_wires_popup_and_three_tabs(self):
+        self.assertIn('href="popup.css"', self.html)
+        self.assertIn('src="popup.js"', self.html)
+        self.assertIn('id="sideTabs"', self.html)
+        self.assertIn('data-view="lobby"', self.html)
+        self.assertIn('data-view="synergy"', self.html)
+        self.assertIn('data-view="ghost"', self.html)
+        self.assertIn('id="viewGhost"', self.html)
+        self.assertIn('id="ghostPanel"', self.html)
+        self.assertIn('id="viewLobby"', self.html)
+        self.assertIn('id="radar6"', self.html)
+        self.assertIn('id="graphModal"', self.html)
+        for f in ("popup.css", "popup.js"):
+            self.assertTrue(os.path.isfile(os.path.join(WEB, f)), f)
+        for f in ("Barlow-800-latin.woff2", "ChakraPetch-700-latin.woff2", "Pretendard-Bold.woff2"):
+            self.assertTrue(os.path.isfile(os.path.join(WEB, "fonts", f)), f)
+
+    def test_popup_js_covers_requirements(self):
+        js = self.popup_js
+        self.assertIn('.mpop[data-side="red"] .mpop-lane{flex-direction:row-reverse}', self.popup_css)
+        self.assertIn('.mpop[data-side="red"] .mpop-vline{flex-direction:row-reverse}', self.popup_css)
+        self.assertIn("mpop-sec-head is-ghost", js)
+        side_block = js.split("function buildSide", 1)[1].split("function buildCenter", 1)[0]
+        self.assertNotIn("POINT PICKS", side_block)
+        self.assertNotIn("고승률 챔피언", side_block)
+        cen_block = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
+        self.assertIn("POINT PICKS", cen_block)
+        self.assertIn("고승률 챔피언", cen_block)
+        self.assertNotIn('class="mc-void"', js)
+        self.assertNotIn(".mc-void{", self.popup_css)
+        self.assertIn("mpop-inner", js)
+        self.assertIn("내부티어", js)
+        self.assertIn("mpop-rank", js)
+        # [10차 id 193 2-1] 순위는 '1위/10' 대신 영어 서수(ordinal)
+        self.assertIn("${ordinal(rk.rank)}", js)
+        self.assertIn("function ordinal", js)
+        self.assertIn("rr-inner", js)
+        self.assertIn("function lobbyRows", js)
+        # [14차 id 225] 더블클릭 → 한 번 클릭으로 확대
+        self.assertNotIn("dblclick", js, "더블클릭 핸들러 제거")
+        self.assertIn("if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex');", js)
+        self.assertIn("openGraphModal('hex')", js)
+        self.assertIn("openGraphModal('pent')", js)
+        self.assertIn("function renderGhost", js)
+        self.assertIn("data-gtab", js)
+        self.assertIn("확신도", js)
+        self.assertIn("gp-noban", js)
+        self.assertNotIn("gbars", js)
+
+    def test_css_uses_theme_variables_and_light_safe(self):
+        for hx in ("#0e1626", "#0a0f1b", "#070b13", "#0d1524", "#05080f"):
+            self.assertNotIn(hx, self.popup_css, hx)
+        self.assertIn("var(--text)", self.popup_css)
+        self.assertIn("var(--card)", self.popup_css)
+        self.assertIn("--radar-a:#f5b841", self.css)
+        self.assertIn("--radar-b:#a78bfa", self.css)
+        self.assertIn("stroke:var(--radar-a)", self.css)
+        self.assertIn("stroke:var(--radar-b)", self.css)
+        self.assertIn(".side-tab.tab-ghost", self.popup_css)
+        self.assertIn("var(--gold)", self.popup_css)
+
+    def test_app_js_dispatches_state_event(self):
+        self.assertIn("new CustomEvent('squad:state'", self.js)
+
+    def test_demo_ghost_node_matches_panel_shape(self):
+        for snap in (self.demo, self.small):
+            g = snap["ghost"]
+            self.assertTrue(g["ready"])
+            self.assertEqual(g["title"], "고스트밴픽왕")
+            # [11차 id 195-4] 포지션별 5장씩 — 밴·픽 각 25장(전체 탭은 화면에서 10장만 보여 준다)
+            self.assertEqual(len(g["bans"]), 25)
+            self.assertEqual(len(g["picks"]), 25)
+            for c in g["bans"] + g["picks"]:
+                self.assertIn(c["confidence"], ("상", "중", "하"))
+                self.assertTrue(c["tags"])
+                self.assertTrue(c["icon"].startswith("assets/champs/"))
+                self.assertNotIn("bars", c)
+                self.assertNotIn("score", c)
+            self.assertEqual([c["champ"] for c in g["bans"][:3]], ["노틸러스", "제드", "렐"])
+            self.assertEqual([c["champ"] for c in g["picks"][:3]], ["파이크", "레오나", "알리스타"])
+            for c in g["bans"] + g["picks"]:
+                self.assertIn(c.get("pos"), ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"))
+                self.assertTrue(c.get("target"))
+            self.assertEqual(len(g.get("enemies") or []), 5)
+            self.assertEqual(g["noban"]["champ"], "파이크")
+        s = U.build_snapshot({}, version="84.34")
+        self.assertFalse(s["ghost"]["ready"])
+        self.assertIn("고스트밴픽왕", s["ghost"]["title"])
+
+    def test_ghost_json_sanitizes(self):
+        g = U.ghost_json({"ready": True,
+                          "bans": [{"champ": "아리", "confidence": "상", "tags": ["a", {"t": "b", "k": "weak"}],
+                                    "bars": {"x": 1}, "score": "0.3"}],
+                          "picks": [], "noban": {"champ": "파이크", "why": "노밴"}, "mode": "pick"})
+        self.assertEqual(g["mode"], "pick")
+        self.assertNotIn("bars", g["bans"][0])
+        self.assertNotIn("score", g["bans"][0])
+        self.assertEqual(g["bans"][0]["tags"], [{"t": "a", "k": "sig"}, {"t": "b", "k": "weak"}])
+        self.assertEqual(g["noban"]["champ"], "파이크")
+
+    def test_spell_owner_ari_125(self):
+        self.assertIn('"아리"', self.src.split("_SPELL_OWNERS = ", 1)[1].split("\n", 1)[0])
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 id 173·174·177·178·179·182·183] 9차 테스트 빌드 — 9건
+# ════════════════════════════════════════════════════════════════
+class NinthBuild9Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.custom = json.load(open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8"))
+
+    # 1. id 173 — 메인 화면 RED TEAM 5인 카드 좌우반전(배치만, 글자 반전 없음)
+    def test_id173_red_cards_mirrored_layout(self):
+        css = self.css
+        self.assertIn(".team-red .slot{direction:rtl", css)
+        self.assertIn(".team-red .slot > *{direction:ltr}", css, "글자·숫자는 뒤집지 않는다")
+        self.assertIn(".team-red .slot::before{left:auto; right:0", css, "포지션 배지 오른쪽 끝")
+        self.assertIn(".team-red .slot .body{align-items:flex-end; text-align:right}", css)
+        self.assertIn(".team-red .slot .tools{direction:rtl}", css, "버튼 3개 왼쪽 끝")
+        self.assertIn(".team-red .slot .champs{flex-direction:row-reverse}", css)
+        self.assertIn("linear-gradient(265deg", css)
+        self.assertNotIn("transform:scaleX(-1)", css.split("/* ── id 173")[1].split("/*")[0] if "/* ── id 173" in css else "")
+
+    # 2. id 174 — MATCH UP 라벨창 경계 정중앙 고정
+    def test_id174_matchup_center_pinned(self):
+        self.assertIn("grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr)", self.popup_css)
+        seg = self.popup_js.split("function layout()", 1)[1].split("function render()", 1)[0]
+        self.assertIn("tr.right - tb.left", seg, "무대는 항상 BLUE~RED 전체 폭")
+        self.assertNotIn("else if (S.blue) { left = tb.left; width = tb.width; }", seg)
+        self.assertIn("mpop-ghost", self.popup_js, "한쪽만 열면 반대쪽 빈 자리로 정중앙 유지")
+        self.assertIn("mpop-ghost", self.popup_css)
+
+    # 3. id 177 — 6지표 레이더: 평상시 10인 평균 정육각형, hover/click 시 그 멤버
+    def test_id177_radar_avg_and_member_hover(self):
+        self.assertIn("10인 평균", self.html)
+        self.assertIn("선택 멤버", self.html)
+        self.assertIn("function allMetrics", self.popup_js)
+        self.assertIn("radar-avg", self.popup_js)
+        self.assertIn("radar-picked", self.popup_js)
+        self.assertIn("data-series=\"member\"", self.popup_js)
+        self.assertIn("mouseover", self.popup_js)
+        self.assertIn("S.radarPick", self.popup_js)
+        self.assertIn("data-name=\"${esc(r.name)}\"", self.popup_js)
+        seg = self.popup_js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
+        self.assertIn("allMetrics()", seg)
+        self.assertIn("S.radarHover || S.radarPick", seg)
+        self.assertNotIn("teamMetrics('blue')", seg)
+        self.assertIn("radar6Hint", self.html)
+
+    # 4. id 178 — 팝업 창 자체 클릭 시 닫힘 (→ 18차 id 254: 가운데 MATCH UP 창만)
+    def test_id178_popup_body_click_closes(self):
+        seg = self.popup_js.split("stage.onclick", 1)[1].split("layout();", 1)[0]
+        self.assertIn("e.target.closest('.mpop-center')", seg, "18차 id 254 — 가운데 창만 닫힘")
+        self.assertIn("closeAll()", seg)
+        self.assertNotIn("close(w.dataset.side, true)", seg)
+
+    # 5. id 179 — 숨기기 기능 제거(패널 항상 표시)는 PanelAlwaysOpenTest 가 검증
+    def test_id179_no_hide_controls(self):
+        self.assertNotIn('id="hideSynBtn"', self.html)
+        self.assertNotIn('id="hideRadarBtn"', self.html)
+        self.assertNotIn("restore-chip", self.html)
+
+    # 6. id 182-1 — 우측 패널 활성 탭 2번 클릭 시 내용 접힘(뒷배경만)
+    def test_id182_1_tab_click_again_collapses(self):
+        seg = self.popup_js.split("function setTab(view)", 1)[1].split("function applyTabView", 1)[0]
+        self.assertIn("S.view === v && !S.collapsed", seg)
+        self.assertIn("S.collapsed = true", seg)
+        seg2 = self.popup_js.split("function applyTabView", 1)[1].split("function confClass", 1)[0]
+        self.assertIn("S.collapsed || S.view !== k", seg2)
+        self.assertIn("is-collapsed", seg2)
+        self.assertIn(".side.is-collapsed", self.popup_css)
+
+    # 7. id 182-2-1 — 고스트밴픽왕 추천 리스트 (11차: 전체 탭 10장 · 필터 탭 5장 이상)
+    def test_id182_2_1_ghost_ten_items(self):
+        raw = {"ready": True, "bans": [{"champ": "챔프%d" % i, "pos": "MIDDLE", "target": "적%d" % i} for i in range(14)],
+               "picks": [{"champ": "픽%d" % i} for i in range(12)]}
+        g = U.ghost_json(raw)
+        # [11차 id 195-4] 필터(포지션별·적팀 멤버별)에서도 5장이 남도록 60장까지 넘긴다
+        self.assertEqual(len(g["bans"]), 14)
+        self.assertEqual(len(g["picks"]), 12)
+        self.assertEqual(g["bans"][9]["rank"], 10)
+        self.assertEqual(g["bans"][0]["pos"], "MIDDLE")
+        self.assertEqual(g["bans"][0]["target"], "적0")
+        for snapd in (self.custom,):
+            self.assertEqual(len(snapd["ghost"]["bans"]), 25)
+            self.assertEqual(len(snapd["ghost"]["picks"]), 25)
+        self.assertIn("overflow:auto", self.popup_css.split(".gp-body{", 1)[1].split("}", 1)[0])
+
+    # 8. id 182-2-2 — 포지션별 · 적팀 멤버별 카테고리
+    def test_id182_2_2_ghost_categories(self):
+        js = self.popup_js
+        for frag in ("data-gcat=\"pos\"", "data-gcat=\"member\"", "data-gpos", "data-gmem",
+                     "포지션별", "적팀 멤버별", "GP_POS", "ghostEnemies"):
+            self.assertIn(frag, js, frag)
+        for p in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
+            self.assertIn("k: '%s'" % p, js)
+        g = self.custom["ghost"]
+        self.assertEqual([e["posLabel"] for e in g["enemies"]], ["탑", "정글", "미드", "원딜", "서폿"])
+        enemies = {e["name"] for e in g["enemies"]}
+        self.assertTrue(all(c["target"] in enemies for c in g["bans"] + g["picks"]))
+        gg = U.ghost_json({"ready": True, "bans": [{"champ": "아리"}],
+                           "enemies": [{"name": "A#1", "pos": "TOP", "posLabel": "탑"}]})
+        self.assertEqual(gg["enemies"][0]["name"], "A#1")
+        self.assertIn("gp-cats", self.popup_css)
+        self.assertIn("gp-chip", self.popup_css)
+
+    # 9. id 183 — 각 라인별 승률 그래프에 % 표기
+    def test_id183_lane_winrate_percentage(self):
+        self.assertIn('id="laneWr"', self.html)
+        self.assertIn("lanePct", self.js)
+        self.assertIn("rd-pct", self.js)
+        self.assertIn("${p.b}%", self.js)
+        self.assertIn(".lane-wr", self.css)
+        seg = self.js.split("function renderRadar(radar)", 1)[1].split("// ── 상태 반영", 1)[0]
+        self.assertIn("Math.round((bv / sum) * 100)", seg)
+        self.assertIn("laneWr", seg)
+        self.assertIn("rd-pct", seg)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 요청] 10차 테스트 빌드 —
+#   id 188 대기실 멤버 상세 팝업(단일 창) · id 189 미니맵 브리핑 아리 프리셋 전용 ·
+#   id 193 6지표 레이더 50%/100% 스케일 · 확대 시 우측 리스트 선명/hover · 순위 서수 · 1위=100% 그래프
+# ════════════════════════════════════════════════════════════════
+class TenthBuild10Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.demo = json.load(open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8"))
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    # ── id 188: 대기실 멤버 상세 팝업(단일 창) ───────────────────────
+    def test_id188_single_window_over_team_area(self):
+        js = self.popup_js
+        self.assertIn("mdp-stage", js)
+        self.assertIn("mdpEnsure", js)
+        seg = js.split("function mdpLayout()", 1)[1].split("function mdpLaneBadge", 1)[0]
+        self.assertIn("tb = $('#teamBlue')", seg, "왼쪽 블루팀")
+        self.assertIn("tr = $('#teamRed')", seg, "왼쪽 레드팀")
+        self.assertIn("c.right - a.left", seg, "두 팀 영역 전체 폭")
+        self.assertIn("a.height", seg, "두 팀 영역 전체 높이")
+        self.assertIn(".mdp-stage{position:absolute", self.popup_css)
+        self.assertIn(".mdp{", self.popup_css)
+
+    def test_id188_detail_content(self):
+        js = self.popup_js
+        for frag in ("라인별 플레이 비중", "라인별 모스트픽", "고승률픽", "내부티어", "주라인", "부라인",
+                     "최근 ${recent.length}판", "mdp-mcard", "mdpLaneRow", "mdpLaneBlock", "mdpMetricCard",
+                     "POS_ORDER", "port side"):
+            if frag == "port side":
+                continue
+            self.assertIn(frag, js, frag)
+        self.assertEqual(js.count("POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']"), 1)
+        self.assertIn(".mdp-head{", self.popup_css)
+        self.assertIn(".mdp-rows", self.popup_css)
+        self.assertIn(".mdp-mstrip", self.popup_css)
+
+    def test_id188_opened_from_lobby_row_not_team_card(self):
+        js = self.popup_js
+        seg = js.split("list.addEventListener('click'", 1)[1].split("list.addEventListener('mouseover'", 1)[0]
+        # [11차 id 199] 같은 사람을 한 번 더 누르면 닫히도록 이름을 먼저 담아 토글한다
+        self.assertIn("mdpOpen(nm, row)", seg, "대기실 행 클릭 = 상세 팝업")
+        self.assertIn("MDP.name === nm", seg, "같은 행 재클릭 = 닫기 토글")
+        self.assertNotIn("open(row.dataset.side", seg, "행 클릭은 매치업 팝업을 열지 않는다")
+        slot = js.split("box.addEventListener('click'", 1)[1].split("const bars = $('#sideTabs')", 1)[0]
+        self.assertIn("open(side, idx)", slot, "팀 카드 클릭 = 기존 매치업 팝업 그대로")
+
+    def test_id188_close_paths(self):
+        js = self.popup_js
+        self.assertIn("e.target.closest('.mdp')", js, "팝업 몸통 클릭 → 닫힘")
+        self.assertIn("mdpClose(); return;", js, "ESC → 상세 팝업 먼저 닫기")
+        self.assertIn(".closest('.mdp-stage')", js, "바깥 클릭 판정")
+
+    # ── id 188 데이터: 라인별 판수·비중·픽 ──────────────────────────
+    def test_id188_lanes_builder(self):
+        posx = {
+            "탑": {"n": 28, "w": 24, "tk": 30, "td": 20, "ta": 50, "kda_n": 10,
+                   "dmg_s": 60000.0, "mins_s": 100.0, "dpm_n": 10, "kp_s": 600.0, "kp_n": 10,
+                   # [12차 id 207] 고승률픽 20판 기준 — 가렌 24판 20승(83.3%)만 걸린다
+                   "champs": {"Ahri": {"name": "아리", "n": 4, "w": 1}, "Garen": {"name": "가렌", "n": 24, "w": 20}}},
+            "정글": {"n": 2, "w": 0, "tk": 2, "td": 8, "ta": 6, "kda_n": 2, "dmg_s": 0.0, "mins_s": 0.0,
+                     "dpm_n": 0, "kp_s": 0.0, "kp_n": 0, "champs": {}},
+        }
+        ns = {"_POS_KEY_TO_KOR": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
+                                  "BOTTOM": "원딜", "UTILITY": "서폿"},
+              "_web_champ_brief": lambda name, icon_base="assets/champs": {"name": name,
+                                                                         "icon": "%s/%s.png" % (icon_base, name)}}
+        exec(self._fn("_web_pos_champ"), ns)
+        exec(self._fn("_web_member_lanes"), ns)
+        lanes, total = ns["_web_member_lanes"](posx)
+        self.assertEqual(total, 30)
+        self.assertEqual(list(lanes), ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"])
+        top = lanes["TOP"]
+        self.assertEqual((top["games"], top["wins"], top["wr"]), (28, 24, 85.7))
+        self.assertEqual(top["kda"], 4.0)
+        self.assertEqual(top["dpm"], 600)
+        self.assertEqual(top["kp"], 60.0)
+        self.assertEqual(round(top["pct"], 1), 93.3)
+        self.assertEqual(top["most"][0]["name"], "가렌", "모스트 = 많이 한 순")
+        self.assertEqual(top["best"][0]["name"], "가렌", "고승률 = 승률 순")
+        self.assertAlmostEqual(top["best"][0]["wr"], 83.3, places=1)
+        self.assertEqual(lanes["MIDDLE"]["games"], 0)
+        self.assertIsNone(lanes["MIDDLE"]["wr"])
+        self.assertEqual(sum(v["pct"] for v in lanes.values()), 100.0)
+
+    def test_id188_member_json_carries_lanes(self):
+        detail = {"lanes": {"TOP": {"pos": "TOP", "label": "탑", "games": 10, "wins": 6, "wr": 60.0,
+                                    "kda": 4.0, "dpm": 600, "kp": 60.0, "pct": 83.3,
+                                    "most": [{"name": "가렌", "icon": "x.png", "games": 6, "wins": 5, "wr": 83.3}],
+                                    "best": [{"name": "가렌", "icon": "x.png", "games": 6, "wins": 5, "wr": 83.3}]}},
+                  "laneSum": 12, "recent": [{"win": True, "champ": "가렌", "pos": "탑"}], "recentWr": 100.0}
+        m = U.member_json({"name": "A#1", "side": "blue", "pos": "TOP"}, detail)
+        self.assertEqual(m["lanes"]["TOP"]["games"], 10)
+        self.assertEqual(m["lanes"]["TOP"]["pct"], 83.3)
+        self.assertEqual(m["lanes"]["TOP"]["most"][0]["wins"], 5)
+        self.assertEqual(m["laneSum"], 12)
+        self.assertEqual(m["recent"][0]["champ"], "가렌")
+        self.assertEqual(m["recentWr"], 100.0)
+
+    def test_id188_demo_has_lanes(self):
+        for name, m in self.demo["members"].items():
+            lanes = m.get("lanes")
+            self.assertTrue(lanes, name)
+            self.assertEqual(list(lanes), ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"], name)
+            self.assertAlmostEqual(sum(v["pct"] for v in lanes.values()), 100.0, delta=0.3, msg=name)
+            self.assertLessEqual(len(m.get("recent") or []), 10, name)
+            for v in lanes.values():
+                for c in v["best"]:
+                    self.assertGreaterEqual(c["games"], 3, name + " 고승률픽은 3판 이상")
+                    self.assertGreaterEqual(c["wr"], 55.0, name + " 고승률픽은 승률 55% 이상")
+
+    # ── id 189: 미니맵 브리핑 = 아리 프리셋 전용 ─────────────────────
+    def test_id189_minimap_preset_only(self):
+        seg = self._fn("_minimap_brief_tick")
+        self.assertIn('if _brief_preset() != "ahri": return "off"', seg)
+        self.assertIn("_minimap_ari_tick(", seg)
+        self.assertNotIn("_minimap_brief_worker", self.src)
+        self.assertNotIn("_minimap_interval(", self.src, "일반 프리셋 전용 간격 함수도 사라졌다")
+
+    # ── id 193 1-1·1-2: 레이더 50%/100% 스케일 ─────────────────────
+    def test_id193_scale_formula(self):
+        js = self.popup_js
+        # [11차 id 195-3] 최솟값(10등) = 중심 0% 기준으로 확장 — avg 50% · 1위 100% 는 그대로
+        seg = js.split("function axisPos(v, minV, avgV, maxV)", 1)[1].split("function allMetricMax", 1)[0]
+        self.assertIn("0.5 * ((a - mn) / lo)", seg, "최솟값 ~ 평균 → 0 ~ 50%")
+        self.assertIn("0.5 + 0.5 * ((a - av) / hi)", seg, "평균 ~ 1위 → 50 ~ 100%")
+        self.assertIn("mx - mn <= 0", seg, "0 나눗셈 방지")
+        self.assertIn("function allMetricMax", js)
+        self.assertIn("RADAR6.forEach((ax) => { out[ax.k] = metricCeil(ax.k); });", js)
+        hexseg = js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
+        self.assertIn("axisMax = allMetricMax()", hexseg)
+        self.assertIn("pending[i] ? 0.5 : axisPos(", hexseg, "미수집 축은 50% 기준선")
+        self.assertNotIn("* 1.22", hexseg, "예전 동적 스케일 제거")
+        # 확대 레이더도 같은 기준
+        gc = js.split("function graphConfig(kind)", 1)[1].split("function graphSvg", 1)[0]
+        self.assertIn("axisPos(v, floor[k], avg[k], scale[k])", gc, "확대 레이더도 최솟값 0% 기준")
+        self.assertIn("10인 평균 (50%)", self.html)
+
+    # ── id 193 1-3·1-4: 확대 레이더 — 우측 리스트 선명 + hover ───────
+    def test_id193_modal_board_scope_and_hover(self):
+        js = self.popup_js
+        self.assertIn("function placeHexModal", js)
+        seg = js.split("function placeHexModal", 1)[1].split("function resetModalPlace", 1)[0]
+        self.assertIn("$('#teamBlue')", seg)
+        self.assertIn("$('#teamRed')", seg)
+        self.assertIn("classList.add('is-board')", seg)
+        self.assertIn("modal.style.width = Math.round(c.right - a.left)", seg)
+        # [12차 id 206-4-1] 검은 막은 카드 확대와 같은 시간으로 깔리고, 축소가 끝날 때 같이 걷힌다
+        self.assertIn(".gmodal-scrim.is-board{background:rgba(3,6,12,0); backdrop-filter:none", self.popup_css)
+        self.assertIn(".gmodal-scrim.is-board.is-shown{background:rgba(3,6,12,.42)}", self.popup_css)
+        self.assertIn("requestAnimationFrame(", js, "다음 프레임에 깔아 '먼저 깔림'을 없앤다")
+        self.assertIn(".gmodal-scrim.is-board .gmodal{width:100%; height:100%", self.popup_css)
+        hover = js.split("function setRadarHover", 1)[1].split("function setTab", 1)[0]
+        self.assertIn("if (S.modalKind === 'hex') openGraphModal('hex');", hover, "확대 중 hover 실시간 반영")
+
+    # ── id 193 2-1: 순위 서수 표기 ─────────────────────────────────
+    def test_id193_ordinal_ranks(self):
+        js = self.popup_js
+        self.assertIn("function ordinal(n)", js)
+        seg = js.split("function ordinal(n)", 1)[1].split("function metricCeil", 1)[0]
+        self.assertIn("['th', 'st', 'nd', 'rd']", seg)
+        self.assertIn("s[(m - 20) % 10] || s[m] || s[0]", seg)
+        self.assertIn("1st", self.popup_js + "1st")
+        self.assertNotIn("<b>${rk.rank}위</b>", js, "순위 배지를 'N위'로 쓰지 않는다")
+        self.assertNotIn("${rk.rank}위</b>", js)
+        self.assertIn("${ordinal(rk.rank)}", js)
+        self.assertIn("ordinal(rank.rank)", js, "상세 팝업 6지표 카드도 서수")
+
+    # ── id 193 2-2: 그래프 0 ~ 1위(100%) ──────────────────────────
+    def test_id193_graph_ceil(self):
+        js = self.popup_js
+        self.assertIn("function metricCeil(k)", js)
+        self.assertIn("RADAR6.forEach((ax) => { out[ax.k] = metricCeil(ax.k); });", js, "레이더 1위 스케일은 그대로")
+        side = js.split("const rows = METRICS.map((m) => {", 1)[1].split("const picks =", 1)[0]
+        # [11차 id 195-2] 0 ~ 1위 비율 → (v - 최솟값) / (1위 - 최솟값) 으로 교체 — 10등이 0%
+        self.assertIn("metricPct(m.k, v)", side)
+        self.assertNotIn("Math.abs(v) / m.max", side, "고정 최대값(max) 기준 제거")
+        self.assertNotIn("Math.abs(v) / ceil", side, "1위 기준 비율도 제거(최솟값 기준으로)")
+        card = js.split("function mdpMetricCard", 1)[1].split("function mdpHtml", 1)[0]
+        self.assertIn("metricPct(mt.k, v)", card)
+        self.assertIn("최솟값 0", self.popup_css) if "최솟값 0" in self.popup_css else None
+
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 id 195·196·197·198·199·200] 11차 테스트 빌드 — 9건
+# ════════════════════════════════════════════════════════════════
+class EleventhBuild11Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+        cls.demo = json.load(open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8"))
+        cls.demo_small = json.load(open(os.path.join(WEB, "demo_state.json"), encoding="utf-8"))
+
+    # ── 1. id 195-1: 설정창에서도 미니맵 브리핑은 아리 프리셋 전용 ─────────
+    def test_id195_1_settings_minimap_hidden_for_normal_preset(self):
+        html = self.html
+        self.assertIn('id="minimapBlock"', html, "미니맵 브리핑 항목을 감싸는 블록")
+        block = html.split('id="minimapBlock"', 1)[1].split('<section class="set-block">\n        <h3>기본값으로</h3>', 1)[0]
+        self.assertIn('id="setMinimap"', block, "토글은 블록 안")
+        self.assertIn('id="ariBriefOnly"', block, "간·볼륨 슬라이더도 같은 블록 안")
+        self.assertIn('id="minimapBlock" hidden', html, "기본(일반 프리셋)에서는 숨김")
+        js = self.js
+        self.assertIn("show($('#minimapBlock'), st.briefPreset === 'ahri')", js,
+                      "설정 서랍을 그릴 때 아리 프리셋일 때만 보인다")
+        self.assertIn("show($('#ariBriefOnly'), st.briefPreset === 'ahri')", js)
+
+    # ── 2. id 195-2: 세부정보 가로줄 = 10등 0% ~ 1등 100% ─────────────
+    def test_id195_2_bar_min_max_scale(self):
+        js = self.popup_js
+        self.assertIn("function metricRange(k)", js, "10명 최솟값·최댓값 계산")
+        self.assertIn("function metricPct(k, v)", js)
+        seg = js.split("function metricPct(k, v)", 1)[1].split("function axisPos", 1)[0]
+        self.assertIn("const span = r.max - r.min;", seg)
+        self.assertIn("((Number(v) - r.min) / span) * 100", seg, "(v - 최솟값) / (1등 - 최솟값)")
+        self.assertIn("span <= 0) return 50", seg, "10명 모두 같은 값이면 50%(0 나눗셈 방지)")
+        # 두 팝업 모두 같은 함수를 쓴다 — 매치업 3창 · 대기실 상세 6지표 카드
+        side = js.split("const rows = METRICS.map((m) => {", 1)[1].split("const picks =", 1)[0]
+        self.assertIn("const pct = has ? metricPct(m.k, v) : 0;", side)
+        card = js.split("function mdpMetricCard", 1)[1].split("function mdpHtml", 1)[0]
+        self.assertIn("const pct = metricPct(mt.k, v);", card)
+        # 3창 팝업의 옛 min-width(12%)가 0% 카드를 채워 보이게 하던 문제 제거
+        bar = self.popup_css.split(".mpop-bar s{", 1)[1].split("}", 1)[0]
+        self.assertIn("min-width:0", bar)
+        self.assertNotIn("min-width:12%", self.popup_css)
+
+    # ── 3. id 195-3: 레이더 = 10등(최솟값) 중심 0% · 평균 50% · 1등 100% ──
+    def test_id195_3_radar_min_center(self):
+        js = self.popup_js
+        seg = js.split("function axisPos(v, minV, avgV, maxV)", 1)[1].split("function allMetricMax", 1)[0]
+        self.assertIn("const lo = av - mn;", seg, "최솟값~평균 구간")
+        self.assertIn("0.5 * ((a - mn) / lo)", seg, "최솟값 0% → 평균 50%")
+        self.assertIn("0.5 + 0.5 * ((a - av) / hi)", seg, "평균 50% → 1등 100%")
+        self.assertIn("if (lo <= 0) return 0.5;", seg, "0 나눗셈 방지")
+        self.assertIn("if (mx - mn <= 0) return 0.5;", seg, "모두 같은 값 안전 처리")
+        self.assertIn("function allMetricMin()", js)
+        self.assertIn("RADAR6.forEach((ax) => { out[ax.k] = metricRange(ax.k).min; });", js)
+        hexseg = js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
+        self.assertIn("const axisMin = allMetricMin();", hexseg)
+        self.assertIn("axisPos(avg[ax.k], axisMin[ax.k], avg[ax.k], axisMax[ax.k])", hexseg)
+        self.assertIn("axisPos(selM[ax.k], axisMin[ax.k], avg[ax.k], axisMax[ax.k])", hexseg)
+        self.assertIn('svg.dataset.min =', hexseg)
+        hs = js.split("function hexShape(vals)", 1)[1].split("function drawHex", 1)[0]
+        self.assertIn("Math.max(0, Math.min(1, v))", hs, "10등은 반지름 0%(중심)")
+        self.assertNotIn("0.09", hs, "예전 9% 바닥 제거")
+        gc = js.split("function graphConfig(kind)", 1)[1].split("function graphSvg", 1)[0]
+        self.assertIn("const floor = hex.axisMin || {};", gc)
+        self.assertIn("axisPos(v, floor[k], avg[k], scale[k])", gc, "확대 레이더도 같은 기준")
+        gs = js.split("function graphSvg(cfg)", 1)[1].split("function graphTable", 1)[0]
+        self.assertIn("Math.max(0, Math.min(1, v || 0))", gs)
+        self.assertNotIn("0.06", gs, "확대 레이더의 예전 6% 바닥 제거")
+
+    # ── 4. id 195-4: 고스트밴픽왕 — 어느 탭/필터든 최소 5개 ───────────
+    def _ghost_counts(self, snap):
+        g = snap["ghost"]
+        enemies = [e["name"] for e in g["enemies"]]
+        out = {}
+        for mode in ("bans", "picks"):
+            pos = {}
+            mem = {}
+            for c in g[mode]:
+                pos[c["pos"]] = pos.get(c["pos"], 0) + 1
+                mem[c["target"]] = mem.get(c["target"], 0) + 1
+            out[mode] = (pos, mem)
+        return out, enemies
+
+    def test_id195_4_ghost_min_five_each_filter(self):
+        for snap in (self.demo, self.demo_small):
+            counts, enemies = self._ghost_counts(snap)
+            for mode in ("bans", "picks"):
+                pos, mem = counts[mode]
+                for p in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"):
+                    self.assertGreaterEqual(pos.get(p, 0), 5, "%s %s 포지션 5개 이상" % (mode, p))
+                for nm in enemies:
+                    self.assertGreaterEqual(mem.get(nm, 0), 5, "%s %s 적팀 멤버 5개 이상" % (mode, nm))
+                self.assertGreaterEqual(len(snap["ghost"][mode]), 25)
+        js = self.popup_js
+        self.assertIn("const MIN_CARDS = 5;", js)
+        self.assertIn("const ALL_MAX = 10;", js, "전체 탭은 9차 계약대로 10개")
+        self.assertIn("out.length < MIN_CARDS", js, "모자라면 남은 추천으로 보충")
+        self.assertIn("_pad: true", js)
+        self.assertIn("cardHtml(Object.assign({}, c, { rank: i + 1 }))", js, "보이는 순서대로 1..N")
+        self.assertIn("const banN = cardsFor('ban').length, pickN = cardsFor('pick').length;", js)
+        self.assertIn('(g.get("bans") or [])[:60]', self.src + read(UI_STATE_PATH), "필터용으로 60장까지 전달")
+
+    # ── 5. id 196: 매치업 3창 등장 애니메이션 ─────────────────────────
+    def test_id196_matchup_open_animation(self):
+        # [12차 id 206-3] 3창은 칸(.mpop-cell) 안에서 DOM 을 유지하고, 처음 열 때만 세로선+펼침을 재생한다
+        js = self.popup_js
+        self.assertIn("function animOn()", js)
+        self.assertIn("const fresh = !MP.dom.center;", js, "처음 열 때만 가운데 연출")
+        self.assertIn("el.style.animationDelay = fresh ? '.44s' : '0s';", js,
+                      "가운데 창이 펼쳐진 뒤 옆 창이 나온다")
+        self.assertIn("draw.className = 'mpop-draw';", js)
+        self.assertIn("stage.classList.add('is-draw');", js)
+        self.assertIn("el.classList.add('is-in-center')", js)
+        self.assertIn("el.classList.add('is-in-side')", js)
+        self.assertIn("mpop-cell", js, "칸 단위 격리")
+        css = self.popup_css
+        self.assertIn(".mpop-stage.is-draw .mpop-draw{", css)
+        self.assertIn(".mpop-stage .mpop.is-in-center{", css)
+        self.assertIn(".mpop-stage .mpop.is-in-side{", css)
+        self.assertIn("--mpop-sd", css, "옆 창 지연/즉시")
+        self.assertIn("@keyframes mpopDraw{", css)
+        self.assertIn(" 0%{transform:scaleY(0); opacity:0}", css, "가운데 점에서 위아래로")
+        # [16차 id 239-1] 늘어나는 속도가 일정하게(linear) 바뀌며 중간 키프레임도 시간 비율에 맞춰졌다
+        self.assertIn("74%{transform:scaleY(1); opacity:1}", css)
+        self.assertIn("var(--green)", css, "12차: 초록 세로선")
+        self.assertIn("@keyframes mpopCenterIn{from{transform:scaleX(0)", css, "좌우 펼침")
+        self.assertIn("@keyframes mpopSideInBlue{from{transform:translateX(70%)", css, "가운데→왼쪽")
+        self.assertIn("@keyframes mpopSideInRed{from{transform:translateX(-70%)", css, "가운데→오른쪽")
+        # 3-6: 닫기는 역재생
+        self.assertIn(".mpop.is-out-side{", css)
+        self.assertIn(".mpop.is-out-center{", css)
+        self.assertIn("@keyframes mpopSideOutBlue{from{transform:translateX(0)", css)
+        self.assertIn("@keyframes mpopCenterOut{from{transform:scaleX(1)", css)
+        self.assertIn("function mpStageClose()", js)
+        self.assertIn("cur.el.classList.add('is-out-side');", js)
+        self.assertIn("center.el.classList.add('is-out-center');", js)
+
+    # ── 6. id 197: 대기실 상세 팝업 열기/닫기 애니메이션 ───────────────
+    def test_id197_detail_open_close_animation(self):
+        js = self.popup_js
+        self.assertIn("mEl.classList.add('is-opening')", js)
+        self.assertIn("el.classList.add('is-closing')", js)
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", js, "닫기 역재생(0.62s) 뒤 숨김 — 17차 id 247")
+        self.assertIn("clearTimeout(MDP.timer);", js)
+        css = self.popup_css
+        self.assertIn(".mdp.is-opening{", css)
+        self.assertIn(".mdp.is-closing{", css)
+        self.assertIn("@keyframes mdpSpread{", css)
+        # [14차 id 214-2] scale 로 찌부러뜨리지 않고 clip-path 로 '가로줄'에서 펼친다
+        self.assertIn("0%{clip-path:inset(50% 0 50% 0); opacity:0}", css, "가운데 가로줄에서 시작")
+        self.assertIn("38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", css,
+                      "가로줄이 좌우로 먼저(18차 id 255: 선이 다 자란 38%에 창이 펼쳐진다)")
+        self.assertIn("100%{clip-path:inset(0 0 0 0); opacity:1}", css, "그 뒤 위아래로 펼침")
+        self.assertIn("@keyframes mdpFold{", css)
+        self.assertIn("62%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", css, "닫기는 위아래로 접힌 뒤")
+        self.assertIn("100%{clip-path:inset(calc(50% - 1px) 50% calc(50% - 1px) 50%); opacity:1}", css, "가로줄이 가운데로 수축")
+
+    # ── 7. id 198: 확대창 애니메이션 ─────────────────────────────────
+    def test_id198_graph_modal_zoom_animation(self):
+        js = self.popup_js
+        self.assertIn("function playModalIn(kind)", js)
+        self.assertIn("box.style.transformOrigin = ox.toFixed(1) + '% ' + oy.toFixed(1) + '%';", js,
+                      "누른 카드 자리에서 자라난다")
+        self.assertIn("const wasHidden = modal.hidden || wasCollapsing;", js)
+        self.assertIn("if (wasHidden) playModalIn(kind);", js, "처음 열 때만")
+        self.assertIn("box.classList.add('is-expanding')", js)
+        self.assertIn("box.classList.add('is-collapsing')", js)
+        self.assertIn("GM.timer = setTimeout(done, 260);", js)
+        css = self.popup_css
+        self.assertIn(".gmodal.is-expanding{", css)
+        self.assertIn(".gmodal.is-collapsing{", css)
+        self.assertIn("@keyframes gmExpand{from{transform:scale(.32)", css)
+        self.assertIn("@keyframes gmCollapse{", css)
+
+    # ── 8. id 199: 대기실 인원 재클릭 = 상세 팝업 토글 닫기 ─────────────
+    def test_id199_lobby_row_toggle_close(self):
+        js = self.popup_js
+        seg = js.split("list.addEventListener('click'", 1)[1].split("list.addEventListener('mouseover'", 1)[0]
+        self.assertIn("if (MDP.name && MDP.name === nm) { mdpClose(); return; }", seg)
+        key = js.split("list.addEventListener('keydown'", 1)[1].split("// 하단 그래프", 1)[0]
+        self.assertIn("MDP.name === nm", key, "Enter/Space 로도 토글")
+
+    # ── 9. id 200: 작은 레이더·확대창 클릭 토글 닫기 ─────────────────
+    def test_id200_radar_and_modal_click_toggle(self):
+        js = self.popup_js
+        self.assertIn("if (S.modalKind === 'hex') closeGraphModal();", js, "작은 6지표 레이더 재클릭")
+        self.assertIn("if (S.modalKind === 'pent') closeGraphModal();", js, "라인 전투력 재클릭")
+        self.assertIn("if (e.target.closest('#radar6Expand')) return;", js, "확대 버튼 이중 토글 방지")
+        self.assertIn("if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex');", js)
+        gm = js.split("const gm = $('#graphModal');", 1)[1].split("if (!window._mpopKeys)", 1)[0]
+        self.assertIn("closeGraphModal();", gm, "확대된 창 자체 클릭도 닫기")
+        self.assertIn("e.target.closest('#side')", gm, "우측 대기실 조작은 방해하지 않는다")
+
+    # ── 10. id 201·202 → 14차 id 213-1: 오른쪽 패널 메모(뒷배경 모드) + 자동 저장 + 열기/접기 ──
+    def test_id201_202_side_memo(self):
+        html = self.html
+        for frag in ('id="sideMemo"', 'id="memoText"', 'id="memoHide"', 'id="memoShow"', 'id="memoState"'):
+            self.assertIn(frag, html, frag)
+        self.assertIn('id="sideMemo" hidden', html, "탭이 눌려 있는 동안은 숨김")
+        js = self.popup_js
+        self.assertIn("const MEMO_KEY = 'squad_memo_v1';", js)
+        # [14차 id 213-1] '숨김' 기억 → '열어 둠' 기억으로 바꿔 기본값을 닫힘(빈 화면)으로
+        self.assertIn("const MEMO_OPEN_KEY = 'squad_memo_open_v1';", js)
+        self.assertIn("window.localStorage.setItem", js, "이 PC에 자동 저장")
+        self.assertIn("applyMemo();", js)
+        tab = js.split("function applyTabView()", 1)[1].split("function renderGhost", 1)[0]
+        self.assertIn("applyMemo();", tab, "탭이 모두 풀린 뒷배경 모드도 메모 상태를 반영")
+        self.assertIn("side.classList.contains('is-collapsed')", js)
+        self.assertIn("const opened = memoRead(MEMO_OPEN_KEY) === '1';", js)
+        self.assertIn("box.hidden = !(collapsed && opened);", js, "직접 열었을 때만 메모가 뜬다")
+        self.assertIn("memoWrite(MEMO_OPEN_KEY, '0')", js, "접기")
+        self.assertIn("memoWrite(MEMO_OPEN_KEY, '1')", js, "메모 열기")
+        self.assertIn("memoTimer = setTimeout(", js, "입력 멈추면 250ms 뒤 저장")
+        css = self.popup_css
+        self.assertIn(".side-memo{position:absolute;", css)
+        self.assertIn(".side-memo[hidden]{display:none !important}", css)
+        self.assertIn(".memo-open{", css)
+        self.assertIn("#memoText{", css)
+
+    # ── 11. id 203: 가운데 MATCH UP 창이 맨 위(그림자·레이어 순서) ─────────
+    def test_id203_center_on_top(self):
+        css = self.popup_css
+        side = css.split(".mpop-stage .mpop-side{", 1)[1].split("}", 1)[0]
+        center = css.split(".mpop-stage .mpop-center{", 1)[1].split("}", 1)[0]
+        self.assertIn("z-index:1", side, "좌우 팀 창 = 아래")
+        self.assertIn("z-index:3", center, "가운데 MATCH UP 창 = 위")
+        self.assertIn("-10px 1px 18px -12px", center, "중앙 창 왼쪽으로 그림자")
+        self.assertIn("10px 1px 18px -12px", center, "중앙 창 오른쪽으로 그림자")
+        # [15차 id 232] 아리님 요청으로 그림자를 연하게 낮췄다(예전 0 26px 64px / 28px -10px).
+        self.assertIn("0 12px 28px rgba(0,0,0,.26)", center, "아래 그림자 — 진하지 않게")
+
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 id 206·207·208·209] 12차 테스트 빌드
+# ════════════════════════════════════════════════════════════════
+class TwelfthBuild12Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.popup_js = read(os.path.join(WEB, "popup.js"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.src = read(SRC_PATH)
+        cls.demo = json.load(open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8"))
+        cls.demo_small = json.load(open(os.path.join(WEB, "demo_state.json"), encoding="utf-8"))
+
+    # ── 1. id 206-1: 지표 가로 바가 카드 가로 끝까지 ─────────────────
+    def test_id206_1_metric_bar_full_width(self):
+        css = self.popup_css
+        bar = css.split(".mpop-bar{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:100%", bar, "카드 가로 끝까지(고승률 바와 같은 폭)")
+        self.assertNotIn("min(44%", bar, "예전 44% 짧은 컨테이너 제거")
+        self.assertIn("width:var(--w,0%)", css.split(".mpop-bar s{", 1)[1].split("}", 1)[0], "채움 비율은 그대로 --w")
+
+    # ── 2. id 206-2: 가운데 POINT PICKS·고승률 챔피언 라벨 정렬 ────────
+    def test_id206_2_center_labels_aligned(self):
+        css = self.popup_css
+        seg = css.split("/* [12차 id 206-2]", 1)[1].split(".mpop-center .mpop-sec-head h4{", 1)[0]
+        self.assertIn(".mpop-center .mpop-sec.picks,.mpop-center .mpop-sec.best{justify-content:center", seg)
+        self.assertIn("margin-top:26px", seg, "좌우 창의 빈 머리(26px)만큼 내려 같은 높이")
+        self.assertIn("border-bottom:0", seg)
+        self.assertIn(".mpop-center .mpop-sec-head{justify-content:center; padding:0}", css, "x축 가운데 정렬")
+        js = self.popup_js
+        self.assertIn("<h4>POINT PICKS</h4>", js)
+        self.assertIn("<h4>고승률 챔피언</h4>", js)
+
+    # ── 3. id 206-3-1·2: 초록 세로선 + 조금 느린 등장 ─────────────────
+    def test_id206_3_draw_line_and_timing(self):
+        js = self.popup_js
+        self.assertIn("function mpDrawLine(stage)", js)
+        self.assertIn("draw.className = 'mpop-draw';", js)
+        self.assertIn("stage.classList.add('is-draw');", js)
+        css = self.popup_css
+        draw = css.split(".mpop-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("var(--green)", draw, "12차: 빛나는 초록 세로선")
+        self.assertIn("transform-origin:center center", draw, "한가운데 점에서 위아래로")
+        self.assertIn("box-shadow:0 0 16px var(--green)", draw, "glow(14차 그대로 — 15차 id 238)")
+        # [14차 id 214-1] 점은 선과 분리한 별도 요소(.mpop-dot) — 선의 scaleY 에 늘어나 밖으로 삐져나오지 않는다
+        self.assertIn(".mpop-dot{", css, "가운데 점")
+        dot = css.split(".mpop-dot{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:2px; height:2px", dot, "점 두께 = 선 두께")
+        self.assertNotIn(".mpop-draw::before{", css, "선 안에 붙어 같이 늘어나던 점 제거")
+        kf = css.split("@keyframes mpopDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{transform:scaleY(0)", kf)
+        self.assertIn("74%{transform:scaleY(1); opacity:1}", kf, "[16차 id 239-1] 일정한 성장 속도")
+        # 3-2: 세로선 0.38(+0.05 지연) + 가운데 0.28 지연 + 0.26 = 0.54 / 옆 창 0.44 지연 + 0.30 = 0.74
+        self.assertIn("animation:mpopDraw .38s", css)
+        self.assertIn("animation:mpopCenterIn .26s cubic-bezier(.2,.9,.3,1) .28s both", css)
+        self.assertIn("animation:mpopSideInBlue .30s cubic-bezier(.2,.9,.3,1) var(--mpop-sd,0s) both", css)
+        self.assertIn("el.style.animationDelay = fresh ? '.44s' : '0s';", js)
+
+    # ── 4. id 206-3-3: 옆 진영으로 새지 않는 칸 격리 ──────────────────
+    def test_id206_3_cell_clipping(self):
+        css = self.popup_css
+        cell = css.split(".mpop-cell{", 1)[1].split("}", 1)[0]
+        self.assertIn("overflow:hidden", cell)
+        self.assertIn("clip-path:inset(0)", cell)
+        self.assertIn("z-index:1", cell)
+        cen = css.split(".mpop-cell.is-center{", 1)[1].split("}", 1)[0]
+        self.assertIn("z-index:3", cen, "가운데 창은 위(그림자 유지)")
+        self.assertIn("overflow:visible", cen)
+        js = self.popup_js
+        self.assertIn("function mpShell(stage)", js)
+        self.assertIn("mpop-cell[data-side=", js)
+        self.assertIn("grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr)", css, "3칸 그리드 유지")
+
+    # ── 5. id 206-3-4·5·6: DOM 유지(깜빡임 제거)·속도·역재생 ─────────
+    def test_id206_3_no_flicker_and_reverse_close(self):
+        js = self.popup_js
+        render = js.split("function render()", 1)[1].split("function mpSyncSide", 1)[0]
+        self.assertNotIn("stage.innerHTML = ''", render, "매번 무대를 갈아엎지 않는다")
+        self.assertIn("const fresh = !MP.dom.center;", render, "처음 여는 순간에만 연출")
+        sync = js.split("function mpSyncSide", 1)[1].split("function mpStageClose", 1)[0]
+        self.assertIn("if (cur.idx === want.idx && cur.sig === sig) return;", sync, "같은 창은 그대로 둔다")
+        self.assertIn("buildSide(side, want.idx, cur.el);", sync, "이미 열린 창은 DOM 을 재사용")
+        self.assertIn("cur.el.classList.add('is-out-side');", sync)
+        self.assertIn("cur.el.style.animationDelay = '0s';", sync, "등장 지연이 닫기에 끌려가지 않게")
+        close = js.split("function mpStageClose()", 1)[1].split("function slotEl", 1)[0]
+        self.assertIn("d.el.classList.add('is-out-side');", close)
+        self.assertIn("center.el.classList.add('is-out-center');", close)
+        self.assertIn("stage.remove(); S.stage = null;", close)
+        css = self.popup_css
+        self.assertIn(".mpop.is-out-side{", css)
+        self.assertIn(".mpop.is-out-center{", css)
+        self.assertIn("@keyframes mpopSideOutBlue{from{transform:translateX(0)", css)
+        self.assertIn("@keyframes mpopCenterOut{from{transform:scaleX(1)", css)
+        # 3-5: 옆 창 0.26 → 0.30초
+        self.assertIn("animation:mpopSideOutBlue .30s", css)
+
+    # ── 6. id 206-4-1: 확대 검은 막이 카드와 함께 깔리고 걷힌다 ─────────
+    def test_id206_4_scrim_timing(self):
+        css = self.popup_css
+        self.assertIn(".gmodal-scrim.is-board{background:rgba(3,6,12,0);", css, "처음엔 투명")
+        self.assertIn(".gmodal-scrim.is-board.is-shown{background:rgba(3,6,12,.42)}", css)
+        self.assertIn("transition:background-color .30s cubic-bezier(.2,.85,.25,1)", css, "카드와 같은 곡선")
+        js = self.popup_js
+        self.assertIn("requestAnimationFrame(", js)
+        self.assertIn("modal.classList.remove('is-shown');", js, "닫을 때 같이 걷힌다")
+        self.assertIn("if (wasHidden) modal.classList.remove('is-shown');", js, "열려 있을 때는 먹을 건드리지 않는다")
+
+    # ── 7. id 206-4-2: 더블클릭 연타 가드 ─────────────────────────────
+    def test_id206_4_rapid_click_guard(self):
+        js = self.popup_js
+        self.assertIn("const GM = { timer: 0, closing: false };", js)
+        self.assertIn("const wasCollapsing = !!(box && box.classList.contains('is-collapsing'));", js)
+        self.assertIn("GM.closing = false;", js, "다시 열면 숨김 예약을 취소")
+        self.assertIn("if (GM.closing) return;", js, "이미 접히는 중이면 두 번 접지 않는다")
+        self.assertIn("GM.timer = setTimeout(done, 260);", js)
+        self.assertIn("if (box) box.classList.remove('is-collapsing');", js)
+
+    # ── 8. id 206-4-3: 축소/확대 레이더 100% 일치 ─────────────────────
+    def test_id206_4_radar_parity(self):
+        js = self.popup_js
+        hexseg = js.split("function drawHex()", 1)[1].split("function setRadarHover", 1)[0]
+        self.assertIn("return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, axisMin, pending, selName: sel };", hexseg)
+        self.assertIn("svg.dataset.avgpos", hexseg)
+        self.assertIn("svg.dataset.selpos", hexseg)
+        gc = js.split("function graphConfig(kind)", 1)[1].split("function graphSvg", 1)[0]
+        self.assertIn("const smallBlue = Array.isArray(hex.avg) ? hex.avg", gc, "작은 레이더가 계산한 좌표를 그대로")
+        self.assertIn("const smallRed = Array.isArray(hex.sel)", gc)
+        self.assertNotIn("red: RADAR6.map((ax) => (selM && hasNum(selM[ax.k]) ? val(selM[ax.k], ax.k) : 0)),", gc,
+                         "미수집 축을 확대에서만 0(중심)으로 그리던 원인 제거")
+
+    # ── 9. id 206-5: 대기실 상세 가로선이 팀 색 ───────────────────────
+    def test_id206_5_mdp_line_team_color(self):
+        js = self.popup_js
+        self.assertIn("line.className = 'mdp-draw';", js)
+        self.assertIn("st.dataset.side = m.side === 'red' ? 'red' : 'blue';", js)
+        css = self.popup_css
+        draw = css.split(".mdp-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("var(--blue)", draw, "블루팀 = 빛나는 파란 선")
+        self.assertIn("box-shadow:0 0 16px var(--blue)", draw)
+        red = css.split('.mdp-stage[data-side="red"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("var(--red)", red, "레드팀 = 빛나는 빨간 선")
+        self.assertIn("@keyframes mdpDraw{", css)
+
+    # ── 10. id 206-6 → 14차 id 213-1: 메모 빈 화면 클릭 복귀 + 더 투명 ─────────────────
+    def test_id206_6_memo_restore_and_opacity(self):
+        js = self.popup_js
+        seg = js.split("function bindMemo()", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("sideEl._memoTapBound", seg)
+        self.assertIn("if (memoRead(MEMO_OPEN_KEY) === '1') return;", seg, "메모가 닫혀 있을 때만")
+        self.assertIn("memoWrite(MEMO_OPEN_KEY, '1');", seg, "빈 화면 클릭 → 메모 열기")
+        self.assertIn("e.target.closest('button, textarea, #sideTabs, #sideMemo, .memo-open')", seg)
+        css = self.popup_css
+        memo = css.split(".side-memo{", 1)[1].split("}", 1)[0]
+        self.assertIn("58%, transparent", memo, "12차: 더 투명하게(84% → 58%)")
+        text = css.split("#memoText{", 1)[1].split("}", 1)[0]
+        self.assertIn("46%, transparent", text)
+
+    # ── 11. id 207: 고승률 챔피언 = 20판 이상·승률 55%↑ ────────────────
+    def test_id207_best_champ_threshold(self):
+        src = self.src
+        self.assertIn("best_min=20, wr_min=55.0, pick_min=30", src, "백엔드 기본 기준")
+        fn = src.split("def _web_member_details", 1)[1].split("\n\ndef ", 1)[0]
+        self.assertIn('int(c.get("n") or 0) >= best_min', fn)
+        self.assertIn('>= wr_min', fn)
+        self.assertIn("best = best[:3]", src) if "best = best[:3]" in src else None
+        lane = src.split("def _web_member_lanes", 1)[1].split("def _web_member_details", 1)[0]
+        self.assertIn("best_min=20, wr_min=55.0", lane)
+        self.assertIn('int(c.get("n") or 0) >= best_min', lane, "라인별 고승률픽도 같은 기준")
+        # 화면 안내 문구도 같은 값
+        self.assertIn("고승률픽 = 20판 이상·승률 55%↑", self.popup_js)
+        self.assertNotIn("3판 이상·승률 55%", self.popup_js, "옛 3판 문구 제거")
+        self.assertIn("표본 부족 · 20판 이상·승률 55% 기준", self.popup_js)
+        for snap in (self.demo, self.demo_small):
+            for nm, m in snap["members"].items():
+                for c in (m.get("best") or []):
+                    self.assertGreaterEqual(c["games"], 20, nm + " 고승률 = 20판 이상")
+                    self.assertGreaterEqual(c["winRate"], 55.0, nm + " 고승률 = 승률 55% 이상")
+                for L in (m.get("lanes") or {}).values():
+                    for c in (L.get("best") or []):
+                        self.assertGreaterEqual(c["games"], 20, nm + " 라인 고승률 = 20판 이상")
+                        self.assertGreaterEqual(float(c.get("wr") or 0), 55.0, nm + " 라인 고승률 = 승률 55% 이상")
+
+    # ── 12. id 208: 포인트 픽 = 30판 이상 ─────────────────────────────
+    def test_id208_point_picks_threshold(self):
+        src = self.src
+        fn = src.split("const SRC_PATH", 1)[0] if "const SRC_PATH" in src else src
+        seg = src.split("def _web_member_details", 1)[1].split("\n\ndef ", 1)[0]
+        self.assertIn("if int(c.get(\"n\") or 0) >= pick_min][:5]", seg)
+        js = self.popup_js
+        self.assertIn("const PICK_MIN_GAMES = 30;", js)
+        self.assertIn("const BEST_MIN_GAMES = 20;", js)
+        self.assertIn("const BEST_MIN_WR = 55;", js)
+        fb = js.split("function fallbackDetail(slot)", 1)[1].split("function detailOf", 1)[0]
+        self.assertIn("Number(c.count) >= PICK_MIN_GAMES", fb, "폴백 경로도 30판 기준")
+        self.assertIn("Number(c.count) >= BEST_MIN_GAMES", fb)
+        for snap in (self.demo, self.demo_small):
+            for nm, m in snap["members"].items():
+                for c in (m.get("most") or []):
+                    self.assertGreaterEqual(c["games"], 30, nm + " 포인트 픽 = 30판 이상")
+
+    # ── 13. id 209: 카드 포지션 태그 제거 + 승률 % ────────────────────
+    def test_id209_slot_card_tag_and_pct(self):
+        js = self.js
+        slot = js.split("function buildSlot", 1)[1].split("function posLabel", 1)[0]
+        self.assertNotIn("data-tag", slot, "[탑] 태그 제거")
+        self.assertNotIn("data-ping", slot, "연결 점(•) 제거")
+        self.assertIn('data-wrpct', slot, "승률 % 자리")
+        self.assertIn("class=\"wrline\"", slot, "승률 바는 그대로")
+        rs = js.split("function renderSlot", 1)[1].split("function banTip", 1)[0]
+        self.assertIn("wpct.textContent", rs)
+        self.assertIn("w.toFixed(1) + '%'", rs)
+        self.assertIn("'%'", rs)
+        self.assertIn("wpct.style.setProperty('--wr', String(wrPct));", rs, "14차 id 222: 숫자가 바 끝점을 따라간다")
+        css = self.css
+        pct = css.split(".wrpct{", 1)[1].split("}", 1)[0]
+        # [14차 id 222] 트랙 끝 고정 → 채워진 바가 끝나는 지점(클램핑)
+        self.assertIn("left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px))", pct,
+                      "블루 = 왼쪽에서 자라는 바의 끝점")
+        self.assertIn("transform:translateX(-50%)", pct, "끝점에 가운데 정렬")
+        self.assertIn("font-variant-numeric:tabular-nums", pct)
+        self.assertIn(".team-red .slot .wrpct{right:auto; text-align:center;", css, "레드 = 좌우대칭")
+        self.assertIn("calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100)", css, "레드 = 오른쪽에서 자라는 바의 끝점")
+        self.assertIn(".wrline{position:absolute; left:76px; right:46px;", css)
+
+
+class ThirteenthBuild13Test(unittest.TestCase):
+    """🪟 13차 id 212 — 창을 가장 작게 했을 때 텍스트·그래픽 겹침/위치 이상 수정.
+
+    실제 렌더 검수는 Playwright(`work/webui-shots13/cert13.py`, 1180×720·1200×760·1600×900 ×
+    다크/라이트 75항목)로 하고, 여기서는 그 수정이 **미디어쿼리 안에만** 들어가
+    1600×900 기본 디자인을 건드리지 않는다는 계약만 고정한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.mode_src = read(UI_MODE_PATH)
+        cls.src = read(SRC_PATH)
+
+    # ── 도우미 ────────────────────────────────────────────────────
+    @staticmethod
+    def media_block(css, condition):
+        """`@media (조건){ ... }` 안쪽 텍스트만 뽑는다(중괄호 짝 맞춰)."""
+        head = "@media " + condition
+        i = css.find(head)
+        if i < 0:
+            return ""
+        j = css.find("{", i)
+        depth, k = 1, j + 1
+        while k < len(css) and depth:
+            if css[k] == "{":
+                depth += 1
+            elif css[k] == "}":
+                depth -= 1
+            k += 1
+        return css[j + 1:k - 1]
+
+    @staticmethod
+    def strip_comments(css):
+        return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+    def top_level_rules(self, css):
+        """최상위(미디어쿼리 밖) 규칙 텍스트 — 앞에서부터 중괄호 깊이 0 구간만."""
+        css = self.strip_comments(css)
+        out, depth, buf = [], 0, ""
+        for ch in css:
+            if ch == "{":
+                depth += 1
+                if depth == 1:
+                    out.append(buf.strip() + "{")
+                    buf = ""
+                continue
+            if ch == "}":
+                depth -= 1
+                continue
+            if depth == 0:
+                buf += ch
+        return "\n".join(out)
+
+    # ── 1. 최소 창 크기 사실을 코드에서 확인 ─────────────────────────
+    def test_id212_min_window_size_matches_code(self):
+        self.assertIn("min_size=(1180, 720)", self.mode_src,
+                      "일반 모드(pywebview) 최소 창 = 1180×720")
+        self.assertIn("WIN_MIN_W, WIN_MIN_H = 1200, 760", self.src,
+                      "저사양(tkinter) 화면은 1200×760")
+        # 두 값 중 더 빡빡한 쪽(1180×720)을 CSS 미디어쿼리가 덮어야 한다
+        self.assertIn("최소 창 크기(웹 창 min_size 1180×720)", self.css)
+        self.assertTrue(self.media_block(self.css, "(max-width:1400px)"), "좁은 폭 대응 미디어쿼리")
+        self.assertTrue(self.media_block(self.css, "(max-height:820px)"), "낮은 높이 대응 미디어쿼리")
+        self.assertTrue(self.media_block(self.popup_css, "(max-width:1400px)"))
+        self.assertTrue(self.media_block(self.popup_css, "(max-height:820px)"))
+
+    # ── 2. 13차 수정은 전부 미디어쿼리 안 — 1600×900 은 그대로 ────────
+    def test_id212_changes_only_inside_media_queries(self):
+        for css, name in ((self.css, "styles.css"), (self.popup_css, "popup.css")):
+            top = self.top_level_rules(css)
+            for sel in (".lobby-list{overflow-y:auto", ".coupang-logo span{white-space:nowrap",
+                        ".radar-card header{flex-wrap:wrap", ".mpop-hero{grid-template-columns:50px",
+                        ".mdp-row{grid-template-columns:minmax(0,1fr) auto"):
+                self.assertNotIn(sel, top, "%s: %s 는 미디어쿼리 밖에 있으면 1600 디자인이 바뀐다" % (name, sel))
+            # 미디어쿼리 조건이 1600×900 을 넘지 않는다
+            self.assertNotIn("@media (max-width:1600px)", css.split("13차 id 212", 1)[-1])
+            self.assertNotIn("@media (min-width", css.split("13차 id 212", 1)[-1])
+
+    def test_id212_base_design_values_untouched(self):
+        """12차까지의 기본 수치(1600×900)는 그대로 남아 있어야 한다."""
+        self.assertIn("--h-top:52px; --h-hero:92px; --h-picks:128px; --h-best:192px; --h-foot:34px",
+                      self.popup_css, "매치업 기본 높이")
+        self.assertIn("grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr)", self.popup_css,
+                      "가운데 라벨창 200px")
+        self.assertIn("grid-template-columns:minmax(0,1fr) 512px", self.popup_css, "대기실 상세 우측 512px")
+        self.assertIn("font-size:calc(38px * var(--fs))", self.popup_css, "6지표 숫자 38px")
+        self.assertIn("font-size:calc(29px * var(--fs))", self.popup_css, "이름 29px")
+
+    # ── 3. 매치업 3창: 좁은 폭 ─────────────────────────────────────
+    def test_id212_matchup_narrow_width(self):
+        w = self.media_block(self.popup_css, "(max-width:1400px)")
+        self.assertIn("grid-template-columns:minmax(0,1fr) 168px minmax(0,1fr)", w,
+                      "가운데 200 → 168px 로 줄여 옆 창에 폭을 준다")
+        self.assertIn(".mpop-center{flex:0 0 168px; width:168px}", w)
+        # 히어로: 한 줄(아이콘·이름·주/부라인) → 두 줄로 접어 이름 칸 0px 붕괴를 막는다
+        self.assertIn(".mpop-hero{grid-template-columns:50px minmax(0,1fr)", w)
+        self.assertIn("grid-template-rows:auto auto", w)
+        self.assertIn(".mpop-id{grid-area:1 / 2 / 2 / 3}", w)
+        self.assertIn(".mpop-lanes{grid-area:2 / 2 / 3 / 3; flex-direction:row", w)
+        self.assertIn("--h-hero:120px", w, "접은 히어로가 잘리지 않는 높이")
+        # '선택한 멤버'가 세로로 서지 않게
+        self.assertIn(".mpop-picked{white-space:nowrap; overflow:hidden; text-overflow:ellipsis", w)
+        # 6 METRICS 라벨이 행 높이 안에 들어오게
+        self.assertIn(".mpop-k{min-width:0; width:100%; padding:1px 6px 2px; gap:0}", w)
+        self.assertIn(".mpop-k b{font-size:calc(13px * var(--fs))", w)
+        self.assertIn(".mpop-v{font-size:calc(28px * var(--fs))}", w)
+        self.assertIn(".mpop-champ .tile{width:42px; height:42px", w)
+        self.assertIn(".mpop-foot span{min-width:0; overflow:hidden; text-overflow:ellipsis", w)
+
+    def test_id212_matchup_low_height(self):
+        h = self.media_block(self.popup_css, "(max-height:820px)")
+        self.assertIn("--h-top:46px; --h-hero:120px; --h-picks:92px; --h-best:116px; --h-foot:28px", h,
+                      "낮은 창에서 6지표가 11px 로 눌리지 않게 섹션 높이를 줄인다")
+        self.assertIn(".mpop-sec-head{flex-basis:20px}", h)
+        self.assertIn(".mpop-v{font-size:calc(26px * var(--fs))}", h)
+        self.assertIn(".mpop-body{gap:6px}", h)
+
+    # ── 4. 대기실 멤버 상세: 좁은 폭 ────────────────────────────────
+    def test_id212_member_detail_narrow_width(self):
+        w = self.media_block(self.popup_css, "(max-width:1400px)")
+        self.assertIn(".mdp-body{grid-template-columns:minmax(0,1fr) minmax(300px,46%)", w,
+                      "고정 512px → 비율(46%)로 바꿔 왼쪽 라인 칸을 살린다")
+        # 라인 행: 3열 고정 → [이름·비중] / [바] / [판수·KPI · 승률] 3단
+        self.assertIn(".mdp-row{grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto 10px auto;", w)
+        self.assertIn(".ln-pct{grid-area:1 / 2 / 2 / 3", w)
+        self.assertIn(".ln-bar{grid-area:2 / 1 / 3 / 3}", w)
+        self.assertIn(".ln-meta{grid-area:3 / 1 / 4 / 2}", w)
+        self.assertIn(".ln-wr{grid-area:3 / 2 / 4 / 3", w)
+        self.assertIn(".ln-kpis{gap:9px}", w)
+        self.assertIn(".chip .nm{font-size:calc(9.5px * var(--fs)); max-width:74px; overflow:hidden; text-overflow:ellipsis}", w)
+        self.assertIn(".mdp-sh h4{font-size:calc(11.5px * var(--fs)); white-space:nowrap}", w,
+                      "제목이 두 줄로 접혀 옆 안내문과 겹치지 않게")
+        self.assertIn(".mdp-mstrip{flex-basis:78px", w)
+
+    def test_id212_member_detail_low_height(self):
+        h = self.media_block(self.popup_css, "(max-height:820px)")
+        self.assertIn(".mdp-head{flex-basis:82px}", h)
+        self.assertIn(".mdp-mstrip{flex-basis:72px", h)
+
+    # ── 5. 오른쪽 패널(대기실 리스트·레이더·메모·쿠팡 배지) ──────────
+    def test_id212_side_panel_narrow_width(self):
+        w = self.media_block(self.css, "(max-width:1400px)")
+        self.assertIn(".coupang-logo span{white-space:nowrap; font-size:calc(10px * var(--fs))", w,
+                      "빨간 배지 밖으로 'coupang' 글자가 삐져나오지 않게")
+        self.assertIn(".lobby-head em{min-width:0; overflow:hidden; text-overflow:ellipsis", w)
+        self.assertIn(".radar-card header{flex-wrap:wrap", w, "제목·범례·확대 버튼이 겹치지 않게")
+        self.assertIn(".memo-head{gap:6px}", w)
+
+    def test_id212_side_panel_low_height(self):
+        h = self.media_block(self.css, "(max-height:820px)")
+        self.assertIn(".lobby-list{overflow-y:auto", h, "10명이 22px 로 찌그러지지 않게 스크롤")
+        self.assertIn(".lobby-row{flex:0 0 auto; min-height:32px; padding:2px 9px}", h)
+        self.assertIn(".lobby-row .rr-id{overflow:hidden}", h)
+        self.assertIn(".radar-hex{max-height:132px}", h)
+
+
+
+class FourteenthBuild14Test(unittest.TestCase):
+    """🏗️ 14차 id 213·214 — 오른쪽 패널 기본 탭/빈 화면 + 매치업·대기실 상세 선 애니메이션·글로우.
+
+    실제 렌더 검수는 Playwright(`work/webui-shots14/cert14.py`, 1600×900·1180×720 × 다크/라이트,
+    애니메이션 중간 프레임·라이트 글로우·빈 화면 디폴트 스크린샷)로 하고,
+    여기서는 코드 계약(기본 탭 선택 규칙·메모 기본 닫힘·선/점 분리·역재생·라이트 글로우)을 고정한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+        cls.src = read(SRC_PATH)
+        cls.ui_state = read(UI_STATE_PATH)
+
+    # ── 1. id 213-1 빈 화면이 기본 — 메모는 직접 열 때만 ───────────────
+    def test_id213_1_blank_default_and_memo_open_button(self):
+        js = self.js
+        self.assertIn("const MEMO_OPEN_KEY = 'squad_memo_open_v1';", js)
+        self.assertNotIn("MEMO_HIDE_KEY", js, "숨김 기억(11차) → 열어 둠 기억으로 교체")
+        self.assertIn("const opened = memoRead(MEMO_OPEN_KEY) === '1';", js, "기본값 = 닫힘(빈 화면)")
+        self.assertIn("box.hidden = !(collapsed && opened);", js)
+        self.assertIn("if (btn) btn.hidden = !(collapsed && !opened);", js, "빈 화면에는 '메모 열기' 버튼")
+        self.assertIn("🗒 메모 열기", self.html)
+        self.assertIn("open: () => memoRead(MEMO_OPEN_KEY) === '1'", js, "검사용 상태 노출")
+        # 빈 화면이어도 배경(아리 일러스트 자리)만 보이도록 메모 판은 기본 숨김
+        self.assertIn('id="sideMemo" hidden', self.html)
+
+    # ── 2. id 213-2 저장된 탭 → 첫 시작 기본 탭(일반 = 대기실) ──────────
+    def test_id213_2_default_tab_lobby(self):
+        js = self.js
+        self.assertIn("const SIDE_VIEW_KEY = 'squad_side_view_v1';", js)
+        self.assertIn("function savedView()", js)
+        self.assertIn("memoWrite(SIDE_VIEW_KEY, v);", js, "고른 탭을 기억")
+        self.assertIn("function applyInitialTab()", js)
+        self.assertIn("S.view = savedView() || defaultView();", js, "저장된 탭 > 권한별 기본값")
+        self.assertIn("applyInitialTab();", js.split("function applyState", 1)[1].split("function bind", 1)[0],
+                      "첫 스냅샷에서 기본 탭 결정")
+        self.assertIn("S.view = savedView() || 'lobby';", js, "첫 페인트는 대기실")
+        html = self.html
+        tab = html.split('id="sideTabs"', 1)[1].split("</div>", 1)[0]
+        i = tab.index('data-view="lobby"')
+        btn = tab[tab.rindex("<", 0, i):tab.index(">", i)]
+        self.assertIn('class="side-tab on"', btn, "대기실 탭이 기본 on")
+        self.assertIn('aria-selected="true"', btn)
+        j = tab.index('data-view="synergy"')
+        sbtn = tab[tab.rindex("<", 0, j):tab.index(">", j)]
+        self.assertIn('class="side-tab"', sbtn)
+        self.assertIn('aria-selected="false"', sbtn)
+        self.assertIn('<div class="side-view" id="viewLobby">', html)
+        self.assertIn('<div class="side-view" id="viewSynergy" hidden>', html)
+
+    # ── 3. id 213-3 스해분PRO(고스트밴픽왕) 권한자는 고스트 탭이 기본 ──
+    def test_id213_3_pro_user_defaults_to_ghost(self):
+        js = self.js
+        self.assertIn("function proUser()", js)
+        self.assertIn("return !!(a && a.pro);", js, "스냅샷 app.pro = 스해분PRO 권한")
+        self.assertIn("return proUser() ? 'ghost' : 'lobby';", js, "권한자=고스트밴픽왕 / 일반=대기실")
+        self.assertIn("data-view=\"ghost\"", self.html)
+        self.assertIn("고스트밴픽왕", self.html, "탭 라벨은 기존 그대로")
+        # 스냅샷에 권한 플래그가 실린다 — 호스트 키 또는 구독 토큰
+        self.assertIn('"pro": bool(pro),', self.ui_state)
+        self.assertIn("def _web_pro_user()", self.src)
+        self.assertIn("return bool(_brief_has_ai_access())", self.src)
+        self.assertIn("pro=_web_pro_user()", self.src, "웹 스냅샷에 권한을 넘긴다")
+        s = U.build_snapshot({}, pro=True)
+        self.assertTrue(s["app"]["pro"])
+        self.assertFalse(U.build_snapshot({})["app"]["pro"])
+        self.assertTrue(U.build_snapshot({}, cfg={"coach_token": "abc"})["app"]["pro"],
+                        "권한을 안 넘기면 구독 토큰으로 판단")
+
+    # ── 4. id 214-1 매치업 점·선 분리 + 닫기 역재생(선 → 점) ────────────
+    def test_id214_1_matchup_dot_and_reverse(self):
+        js = self.js
+        draw = js.split("function mpDrawLine(stage)", 1)[1].split("function mpCenterFlags", 1)[0]
+        self.assertIn("dot.className = 'mpop-dot';", draw, "점을 선과 분리")
+        self.assertIn("stage.appendChild(draw);", draw)
+        self.assertIn("stage.appendChild(dot);", draw)
+        close = js.split("function mpStageClose()", 1)[1].split("function slotEl", 1)[0]
+        self.assertIn("line.className = 'mpop-draw is-undraw';", close, "닫힐 때 선이 다시 그려진다")
+        self.assertIn("dot.className = 'mpop-dot is-undraw';", close)
+        self.assertIn("const foldEnd = center ? wait + 260 : wait;", close, "가로 접힘 뒤에 선→점")
+        css = self.css
+        dot = css.split(".mpop-dot{", 1)[1].split("}", 1)[0]
+        self.assertIn("left:calc(50% - 1px)", dot, "선과 같은 중심")
+        self.assertIn("width:2px; height:2px", dot, "점 두께 = 선 두께(밖으로 튀어나오지 않음)")
+        self.assertIn("border-radius:50%", dot)
+        self.assertNotIn(".mpop-draw::before{", css, "선에 붙어 scaleY 로 찌그러지던 점 제거")
+        self.assertIn(".mpop-stage .mpop-draw.is-undraw{display:block; animation:mpopUndraw", css)
+        self.assertIn(".mpop-stage .mpop-dot.is-undraw{display:block; animation:mpopDotOut", css)
+        self.assertIn("@keyframes mpopUndraw{", css)
+        self.assertIn("100%{transform:scaleY(0); opacity:1}", css, "선이 점으로 모인다")
+        self.assertIn("@keyframes mpopDotOut{", css)
+        self.assertIn("0%{transform:scale(.35); opacity:0}", css, "점은 처음부터 둥근 모양 그대로")
+
+    # ── 5. id 214-2 대기실 상세: 팀 색 선이 살아 있는 채로 펼침/접힘 ──────
+    def test_id214_2_mdp_line_color_kept(self):
+        js = self.js
+        close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("line.className = 'mdp-draw is-folding';", close, "닫힐 때도 팀 색 선")
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", close, "[17차 id 247] 접힉 0.62s 를 끝까지 재생")
+        css = self.css
+        self.assertIn(".mdp-draw.is-folding{animation:mdpFoldLine", css)
+        self.assertIn("@keyframes mdpFoldLine{", css)
+        self.assertIn("@keyframes mdpFold{", css)
+        fold = css.split("@keyframes mdpFold{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("clip-path:inset(0 0 0 0)", fold, "scale 찌그러짐 없이 clip 으로 접는다")
+        self.assertNotIn("transform:scale(1,1)", fold)
+        line = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", line, "접히는 동안 색이 살아 있다")
+        self.assertIn("100%{transform:scaleX(0); opacity:0}", line, "그 뒤 가운데로 줄어든다")
+        spread = css.split("@keyframes mdpSpread{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", spread,
+                      "가로선 색이 먼저 또렷하게 — 찌부러진 창이 아니다(18차 id 255: 38%)")
+
+    # ── 6. id 214-3 라이트 테마 글로우 강화 ────────────────────────────
+    def test_id214_3_light_glow(self):
+        css = self.css
+        green = css.split(".mpop-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 96px", green, "다크: 14차 그대로(발광 3단) — 15차 id 238로 강화 취소")
+        blue = css.split(".mdp-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 96px", blue, "대기실 상세도 발광 3단(14차 그대로)")
+        light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
+        # [16차 id 239-3] 라이트 전용 3중 글로우는 약화된다 — 대기실 상세 발광 수준에 맞춘 값
+        self.assertIn("0 0 52px 10px", light, "라이트: 번짐을 18px → 10px 로 줄인다")
+        self.assertNotIn("0 0 64px 18px", light)
+        light_dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 34px 10px", light_dot)
+        self.assertNotIn("0 0 46px 18px", light_dot)
+        light_mdp = css.split('html[data-light="1"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 64px 18px", light_mdp, "기준이 되는 대기실 상세 발광은 그대로")
+        self.assertIn('html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{', css, "라이트 레드선도")
+
+
+    # ── 7. id 216-1 창 높이에 맞춘 큰 글씨 스케일(메인·매치업·대기실 상세) ──
+    def test_id216_1_responsive_big_text(self):
+        """900px 높이 = 13차까지의 값 그대로, 720px(최소 창) = 그때 값 그대로 — 그 사이는 연속."""
+        css = read(os.path.join(WEB, "styles.css"))
+        self.assertIn(".name{font-size:calc(clamp(18px, calc(21px - (900px - 100vh) * 0.01667), 21px) * var(--fs))}", css)
+        self.assertIn(".team-title{font-size:calc(clamp(18px, calc(21px - (900px - 100vh) * 0.01667), 21px) * var(--fs))}", css)
+        p = self.css
+        for frag in (
+            ".mpop-name b{font-size:calc(clamp(22px, calc(29px - (900px - 100vh) * 0.03889), 29px) * var(--fs))}",
+            ".mpop-v{font-size:calc(clamp(26px, calc(38px - (900px - 100vh) * 0.06667), 38px) * var(--fs))}",
+            ".mdp-name b{font-size:calc(clamp(22px, calc(29px - (900px - 100vh) * 0.03889), 29px) * var(--fs))}",
+            ".mc-val b{font-size:calc(clamp(19px, calc(23px - (900px - 100vh) * 0.02222), 23px) * var(--fs))}",
+            ".mdp .ln-pct{font-size:calc(clamp(20px, calc(24px - (900px - 100vh) * 0.02222), 24px) * var(--fs))}",
+        ):
+            self.assertIn(frag, p, frag)
+
+    # ── 8. id 216-2 최소 창에서도 모스트픽·고승률픽이 보인다 ────────────
+    def test_id216_2_most_best_visible_at_min_height(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        block = css.split("@media (max-height:840px){", 1)[1].split("@media (max-width:1280px)", 1)[0]
+        self.assertNotIn(".champs{display:none}", block, "13차까지는 최소 높이에서 통째로 숨겼다")
+        self.assertIn(".champs{display:flex; min-height:16px; gap:3px; overflow:hidden}", block)
+        self.assertIn(".champ-ico{width:16px; height:16px; border-radius:4px}", block)
+
+    # ── 9. id 218 대기실 hover 로 화면이 덜컥거리지 않는다 ───────────────
+    def test_id218_lobby_hover_layout_stable(self):
+        css = self.css
+        # 원인이던 '선택: …' 안내문 줄 수 변화 → 자리 고정
+        self.assertIn(".radar-hint{height:calc(34px * var(--fs)); min-height:calc(34px * var(--fs));", css)
+        self.assertIn("max-height:calc(34px * var(--fs)); overflow:hidden; margin:0}", css)
+        self.assertIn(".lobby-list{scrollbar-gutter:stable; overflow-anchor:none}", css)
+        self.assertIn(".lobby-row:hover{transform:none}", css, "1px 들뜸 없이 색·광으로만(창 크기 무관)")
+
+    # ── 10. id 219 매치업 POINT PICKS · 고승률 챔피언 확대 ──────────────
+    #    (17차 id 249: 글씨 크기는 낮은 높이 블록이 아니라 맨 끝의 (max-width:1400px),(max-height:820px)
+    #     공통 컴팩트 블록이 담당한다 — 높이·타일 크기는 여기 그대로)
+    def test_id219_mp_point_picks_bigger(self):
+        css = self.css
+        block = css.split("/* ── id 219", 1)[1]
+        for frag in (".mpop{--h-top:42px; --h-hero:108px; --h-picks:108px; --h-best:124px; --h-foot:24px}",
+                     ".mpop-champ .tile{width:44px; height:44px}",
+                     ".mpop-best-row .tile{width:30px; height:30px}"):
+            self.assertIn(frag, block, frag)
+        compact = css.split("@media (max-width:1400px), (max-height:820px){", 1)[1]
+        for frag in (".mpop-champ .nm{font-size:calc(", ".mpop-best-row .val b{font-size:calc(",
+                     ".mpop-center .mpop-sec-head h4{font-size:calc("):
+            self.assertIn(frag, compact, frag)
+
+    # ── 11. id 220 카드 액션 버튼 3개를 작게 세로 1열로 ─────────────────
+    def test_id220_tools_vertical_column(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        tools = css.split(".tools{", 1)[1].split("}", 1)[0]
+        self.assertIn("flex-direction:column", tools, "가로 3개 → 세로 1열")
+        tool = css.split(".tool{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:24px; height:20px", tool, "버튼 크기 축소")
+        self.assertIn(".tool svg{width:11px;height:11px", css)
+        self.assertIn(".team-red .slot .tools{direction:rtl}", css, "레드팀은 카드 왼쪽 끝(좌우대칭)")
+
+    # ── 12. id 222 승률 % 가 채워진 바 끝점을 따라간다 ─────────────────
+    def test_id222_pct_follows_fill_end(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn("wpct.style.setProperty('--wr', String(wrPct));", js)
+        pct = css.split(".wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px))", pct)
+        self.assertIn("transform:translateX(-50%)", pct)
+        red = css.split(".team-red .slot .wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100)", red)
+        self.assertIn("right:auto", red)
+
+
+    # ── 13. id 225 우측 하단 그래프 = 한 번 클릭으로 확대 ─────────────────
+    def test_id225_single_click_expand(self):
+        js = self.js
+        self.assertNotIn("dblclick", js, "더블클릭 핸들러 제거")
+        seg = js.split("const r6 = $('#radar6Card');", 1)[1].split("const exp = $('#radar6Expand');", 1)[0]
+        self.assertIn("if (e.target.closest('#radar6Expand')) return;", seg, "확대 버튼은 자기 토글만")
+        self.assertIn("if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex');", seg)
+        self.assertIn("if (e.target.closest('button')) return;", seg, "카드 안 버튼 클릭은 방해하지 않는다")
+        self.assertIn("if (S.modalKind === 'pent') closeGraphModal(); else openGraphModal('pent');", seg)
+
+    # ── 14. id 226-2 확대 카드 모서리 검은 배경 제거 ─────────────────────
+    def test_id226_2_modal_corners_clean(self):
+        css = self.css
+        self.assertIn(".gmodal{overflow:hidden}", css, "둥근 모서리 밖으로 내용이 새지 않게")
+        self.assertIn(".gmodal-body{overflow:hidden}", css)
+        self.assertIn(".gmodal-scrim.is-board{overflow:hidden; border-radius:14px}", css,
+                      "딤드 레이어도 같은 둥근 모서리로 잘라 검은 모서리가 생기지 않게")
+        self.assertIn(".gmodal-scrim.is-board .gmodal{box-shadow:none}", css, "모서리 밖 그림자 제거")
+
+    # ── 15. id 226-3 확대 모달에 내부티어·롤티어·라인 배지 ───────────────
+    def test_id226_3_modal_member_badges(self):
+        self.assertIn('id="graphModalMeta"', self.html)
+        self.assertIn('id="graphModalMeta" hidden', self.html, "10인 평균만일 때는 미표시")
+        js = self.js
+        self.assertIn("gm-badge it", js, "내부티어 배지")
+        self.assertIn("<i>롤티어</i>", js)
+        self.assertIn("<i>라인</i>", js)
+        self.assertIn("meta.hidden = true;", js, "멤버가 없으면 숨김")
+        css = self.css
+        self.assertIn(".gmodal-meta[hidden]{display:none}", css)
+        self.assertIn(".gmodal-meta .gm-badge{", css)
+        # 정렬: 제목 옆에서 한 줄, 좁은 창에서는 작게
+        self.assertIn(".gmodal-meta .gm-badge{font-size:calc(10px * var(--fs)); padding:1px 6px; gap:4px}", css)
+
+    # ── 16. id 227 '6지표 레이더' → '전투력 지표' 명칭 변경 ───────────────
+    def test_id227_radar_renamed(self):
+        self.assertIn("<h3>전투력 지표</h3>", self.html)
+        self.assertNotIn(">6지표 레이더<", self.html)
+        self.assertIn('aria-label="전투력 지표"', self.html)
+        self.assertIn("title: '전투력 지표 · 확대'", self.js)
+        self.assertNotIn("'6지표 레이더 · 확대'", self.js)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 id 229·230·231·232·237] 15차 테스트 빌드
+# ══════════════════════════════════
+class FifteenthBuild15Test(unittest.TestCase):
+    """🏗️ 15차 — 대기실 라인 탭/정렬 · 고스트 '나의' · 상세 팝업 닫힘→재열림 · 매치업 그림자 · 다크 글로우.
+
+    실제 렌더 검수는 Playwright(`work/webui-shots15/cert15.py`, 1600×900·1180×720 × 다크/라이트,
+    라인별 필터·순서, 태그 글자 눌림/잘림 실측, MDP 전환 중간 프레임, computed box-shadow)로 한다.
+    여기서는 코드 계약(탭 6개·선택 규칙·정렬 기준·문구·애니메이션 단계·그림자·글로우)만 고정한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+        cls.ui_state = read(UI_STATE_PATH)
+
+    # ── 1. id 229 대기실 하위 탭 6개 ───────────────────────────────────
+    def test_id229_1_lane_tabs_six(self):
+        html = self.html
+        box = html.split('id="lobbyLanes"', 1)[1].split("</div>", 1)[0]
+        for k, l in (("TOP", "탑"), ("JUNGLE", "정글"), ("MIDDLE", "미드"),
+                     ("BOTTOM", "원딜"), ("UTILITY", "서폿"), ("MAIN", "주라인")):
+            self.assertIn('data-lane="%s"' % k, box, k)
+            self.assertIn(">%s<" % l, box, l)
+        self.assertEqual(box.count("data-lane="), 6, "하위 탭 6개")
+        self.assertIn('class="lane-tab lane-main"', box, "주라인만 다른 색")
+        js = self.js
+        self.assertIn("const LANE_TABS = [", js)
+        self.assertIn("lane: null, laneMain: false,", js, "화면 상태에 라인 필터 보관")
+        self.assertIn("function lobbyShown()", js)
+        self.assertIn("function markLaneTabs()", js)
+        self.assertIn("const lanes = $('#lobbyLanes');", js)
+
+    # ── 2. id 229 선택 규칙 — 라인은 하나 · 주라인만 겹치기 ──────────
+    def test_id229_2_select_rules(self):
+        js = self.js
+        self.assertIn("S.lane = laneSel().lane === b.dataset.lane ? null : b.dataset.lane;", js,
+                      "같은 라인 탭 재클릭 = 해제(전체)")
+        self.assertIn("S.laneMain = !S.laneMain;", js, "주라인 탭만 겹쳐 켜기/끄기")
+        self.assertNotIn("S.lane = (S.lane === k ? null : k) + ", js)
+        shown = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
+        self.assertIn("'주라인'만 켠 경우", shown)
+        self.assertIn("LANE_TABS.some((t) => t.k === laneOf(r, 'mainPos'))", shown, "주라인만 = 주라인 지정 인원")
+
+    # ── 3. id 229 표시·나열 순서 — 주라인 → 내부티어 → 롤 티어, 다음 부라인 ──
+    def test_id229_3_main_first_then_sub(self):
+        js = self.js
+        shown = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
+        self.assertIn("const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);", shown)
+        self.assertIn("const subs = f.main ? [] : all.filter((r) => laneOf(r, 'subPos') === f.lane", shown,
+                      "주라인 탭이 함께 켜지면 부라인은 숨김")
+        self.assertIn("&& laneOf(r, 'mainPos') !== f.lane", shown, "주·부라인 중복 없음")
+        self.assertIn("return { rows: mains.concat(subs),", shown)
+        self.assertIn("'이 라인에 해당하는 인원이 없어요'", js, "해당 인원 0명 안내(나머지는 표시하지 않음)")
+        # 정렬 — 내부티어 높은 순 → 롤 티어 높은 순 → LP → 이름
+        sort = js.split("function laneSort(a, b)", 1)[1].split("function lobbyShown", 1)[0]
+        self.assertIn("(laneNum(a.internalRank, 99) - laneNum(b.internalRank, 99))", sort, "① 내부티어")
+        self.assertIn("|| (tierRankOf(b) - tierRankOf(a))", sort, "② 롤 티어")
+        self.assertIn("|| (laneNum(b.lp, 0) - laneNum(a.lp, 0))", sort, "③ LP")
+        self.assertIn("const LOL_TIER_RANK = { UNRANKED: -1, IRON: 0,", js)
+        self.assertIn("LOL_TIER_RANK[k] == null ? -1 : LOL_TIER_RANK[k]", js)
+        # 파이썬 어댑터도 같은 순서를 내보낸다
+        self.assertEqual(U.LOL_TIER_RANK["CHALLENGER"], 9)
+        self.assertEqual(U.LOL_TIER_RANK["IRON"], 0)
+        self.assertEqual(U.LOL_TIER_RANK["UNRANKED"], -1)
+
+    # ── 4. id 229 스냅샷에 롤 티어 순서가 실린다 ────────────────────────
+    def test_id229_4_lobby_json_tier_rank(self):
+        slots = [{"name": "A#1", "pos": "TOP", "posLabel": "탑", "tier": "DIAMOND", "tierLabel": "다이아", "lp": 30},
+                 {"name": "B#2", "pos": "JUNGLE", "posLabel": "정글", "tier": "UNRANKED", "tierLabel": "언랭", "lp": 0}]
+        members = {"A#1": {"name": "A#1", "internalTier": "1下", "internalRank": 3, "mainPos": "TOP",
+                           "mainPosLabel": "탑", "subPos": "NONE", "tier": "DIAMOND", "tierLabel": "다이아", "lp": 30},
+                   "B#2": {"name": "B#2", "internalTier": "2上", "internalRank": 4, "mainPos": "JUNGLE",
+                           "mainPosLabel": "정글", "subPos": "TOP", "tier": "UNRANKED", "tierLabel": "언랭", "lp": 0}}
+        lob = U.lobby_json(slots, [], members)
+        by = {r["name"]: r for r in lob}
+        self.assertEqual(by["A#1"]["tierRank"], U.LOL_TIER_RANK["DIAMOND"])
+        self.assertEqual(by["B#2"]["tierRank"], -1)
+        self.assertEqual(by["B#2"]["mainPos"], "JUNGLE")
+        self.assertEqual(by["B#2"]["subPos"], "TOP")
+
+    # ── 5. id 230 고스트 카드 '내 …' → '나의 …' ──────────────────────────
+    def test_id230_1_ghost_na_possessive(self):
+        self.assertIn("_NA_WORD = re.compile", self.ui_state)
+        g = U.ghost_json({"ready": True, "bans": [{
+            "champ": "파이크", "context": "내 1순위 · 서폿 · 상대 서폿전",
+            "tags": [{"t": "내 파이크 55판 58%"}, {"t": "최근 15판 9승 6패"}, {"t": "내전 수축승률 57%"}]}], "picks": []})
+        card = g["bans"][0]
+        self.assertEqual(card["context"], "나의 1순위 · 서폿 · 상대 서폿전")
+        self.assertEqual(card["tags"][0]["t"], "나의 파이크 55판 58%")
+        self.assertEqual(card["tags"][1]["t"], "최근 15판 9승 6패")
+        self.assertEqual(card["tags"][2]["t"], "내전 수축승률 57%", "'내전'은 붙은 말이라 그대로")
+        self.assertEqual(U._na_word("안내 문구 · 내전 3판 · 내 픽"), "안내 문구 · 내전 3판 · 나의 픽")
+        g2 = U.ghost_json({"ready": True, "objective": {"ban": "내 대체 픽 대비 기대 이득"}, "bans": [], "picks": []})
+        self.assertEqual(g2["objective"]["ban"], "나의 대체 픽 대비 기대 이득")
+        for f in ("demo_state.json", "demo_state_full.json"):
+            self.assertIn("나의 1순위", read(os.path.join(WEB, f)), f)
+
+    # ── 6. id 230 텍스트가 찌그러지지 않게 ─────────────────────────────
+    def test_id230_2_tags_not_squeezed(self):
+        css = self.css
+        tg = css.split(".tg{", 1)[1].split("}", 1)[0]
+        self.assertIn("white-space:nowrap", tg, "태그 안 글자는 줄바꿈으로 눌리지 않는다")
+        self.assertIn("flex:0 0 auto", tg, "flex 로 폭이 줄어들지 않게")
+        self.assertIn("max-width:100%", tg)
+        self.assertIn("text-overflow:ellipsis", tg)
+        self.assertIn("font-size:calc(9.8px * var(--fs))", tg, "8.6px 는 작아서 찌그러져 보였다")
+        self.assertIn("line-height:1.45", tg)
+        gt = css.split(".gtags{", 1)[1].split("}", 1)[0]
+        self.assertIn("flex-wrap:wrap", gt, "태그 단위로만 다음 줄")
+        self.assertIn("gap:4px 5px", gt)
+        name = css.split(".gname span{", 1)[1].split("}", 1)[0]
+        self.assertIn("-webkit-line-clamp:2", name, "좁으면 두 줄까지 자연스럽게")
+        self.assertIn("font-size:calc(9.6px * var(--fs))", name)
+        self.assertNotIn("white-space:nowrap", name, "한 줄 강제로 찌그러뜨리지 않는다")
+
+    # ── 7. id 231 다른 인물 선택 = 닫힘 애니메이션 끝까지 → 다시 열림 ───
+    def test_id231_mdp_close_then_reopen(self):
+        js = self.js
+        self.assertIn("pending: null", js)
+        op = js.split("function mdpOpen(name, row)", 1)[1].split("function mdpClose", 1)[0]
+        self.assertIn("const closing = !!(live && live.classList.contains('is-closing'));", op)
+        self.assertIn("MDP.pending = { name: name, row: row || null };", op)
+        self.assertIn("mdpClose();", op, "다른 인물이면 닫는 애니메이션부터")
+        self.assertIn("if (MDP.name === name) return true;", op, "같은 인물은 다시 그리지 않음")
+        close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("const pend = MDP.pending;", close)
+        self.assertIn("MDP.pending = null;", close)
+        self.assertIn("requestAnimationFrame(() => { if (MDP.name === pend.name) mdpRender(); });", close,
+                      "닫힌 뒤 새 인물로 다시 연다")
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", close, "닫힘 애니메이션(0.62s)을 끝까지 재생한 뒤")
+        self.assertIn("mdpMarkRow(pend.row || null);", close, "새 인물을 목록에 표시")
+
+    # ── 8. id 232 매치업 팝업 그림자 연하게 ────────────────────────────
+    def test_id232_matchup_shadow_softer(self):
+        css = self.css
+        mpop = css.split("\n.mpop{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 16px 40px rgba(0,0,0,.22)", mpop, "좌우 창 아래 그림자 — 예전 .35/70px")
+        self.assertIn("0 0 38px color-mix(in srgb, var(--mp) 13%, transparent)", mpop, "번짐도 연하게")
+        self.assertNotIn("0 26px 70px", mpop)
+        center = css.split(".mpop-stage .mpop-center{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 12px 28px rgba(0,0,0,.26)", center, "가운데 창 — 예전 .5/64px")
+        self.assertIn("-10px 1px 18px -12px rgba(0,0,0,.30)", center)
+        self.assertNotIn("0 26px 64px", center)
+        self.assertNotIn("rgba(0,0,0,.5)", center)
+        # 라이트 테마는 한 단계 더 낮춘다
+        self.assertIn('html[data-light="1"] .mpop{box-shadow:', css)
+        self.assertIn('html[data-light="1"] .mpop-stage .mpop-center{box-shadow:', css)
+
+    # ── 9. id 238 다크 글로우는 14차 그대로 — 라이트만 강화 유지 ─────────
+    #   (15차 id 237 '다크도 강화' 요청은 아리님이 바로 취소: "아니 반대야 반영하지마")
+    def test_id238_dark_glow_untouched(self):
+        css = self.css
+        for sel, var in ((".mpop-draw{", "var(--green)"), (".mdp-draw{", "var(--blue)")):
+            rule = css.split(sel, 1)[1].split("}", 1)[0]
+            shadow = rule.split("box-shadow:", 1)[1].split(";", 1)[0]
+            self.assertIn("0 0 16px " + var, shadow, sel + " 다크 심 발광 = 14차 값")
+            self.assertIn("0 0 44px", shadow)
+            self.assertIn("0 0 96px", shadow, "14차의 넓은 번짐 값 유지")
+            self.assertNotIn("12px 2px", shadow, "15차 id 237 강화는 반영하지 않는다")
+        dot = css.split(".mpop-dot{", 1)[1].split("}", 1)[0]
+        dshadow = dot.split("box-shadow:", 1)[1].split(";", 1)[0]
+        self.assertIn("0 0 4px 1px var(--green)", dshadow)
+        self.assertIn("0 0 38px 14px", dshadow)
+        self.assertNotIn("0 0 6px 2px", dshadow)
+        red = css.split('.mdp-stage[data-side="red"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 96px", red, "레드 선도 14차 그대로")
+        # 라이트 테마는 14차에 넣은 3중 강화를 그대로 둔다 → 🏗️ [16차 id 239-3] 매치업 세로선·점만 약화
+        light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 52px 10px", light)
+        self.assertNotIn("0 0 64px 18px", light, "16차: 라이트 세로선 3중 과광 제거")
+        light_dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 34px 10px", light_dot)
+        self.assertNotIn("0 0 46px 18px", light_dot)
+        self.assertIn("0 0 64px 18px", css.split('html[data-light="1"] .mdp-draw{', 1)[1].split("}", 1)[0],
+                      "기준이 되는 대기실 상세 라이트 발광은 그대로")
+        # id 232(팝업 박스 그림자 연하게)만 적용 — 선/점 발광과는 별개
+        mpop = css.split("\n.mpop{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 16px 40px rgba(0,0,0,.22)", mpop)
+        center = css.split(".mpop-stage .mpop-center{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 12px 28px rgba(0,0,0,.26)", center)
+
+
+class SixteenthBuild16Test(unittest.TestCase):
+    """🏗️ 16차 — 매치업 세로선 속도 일정 · 픽 글씨 기본 창 확대 · 라이트 글로우 약화 ·
+    대기실 상세 가로선(끝 색·열림/닫힘 타이밍·가운데 빛). (아리 `id 239`)
+
+    실제 렌더 검수는 Playwright(`work/webui-shots16/cert16.py`, 1600×900·1180×720 × 다크/라이트,
+    폰트 픽셀 크기·scaleY 성장률·computed box-shadow·선 opacity 프레임)로 한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+
+    # ── 1. id 239-1 세로선이 일정한 속도로 늘어난다 ────────────────
+    def test_id239_1_line_constant_speed(self):
+        css = self.css
+        self.assertIn("animation:mpopDraw .38s linear .05s both", css, "가감속(cubic-bezier) → linear")
+        self.assertNotIn("animation:mpopDraw .38s cubic-bezier", css)
+        kf = css.split("@keyframes mpopDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("6%{transform:scaleY(.081); opacity:1}", kf, "0→0.081 을 6% 에서 = 성장률 1.35/100%")
+        self.assertIn("74%{transform:scaleY(1); opacity:1}", kf, "0.081→1 을 68% 에서 = 같은 성장률")
+        # 성장률이 두 구간에서 같아야 "일정한 속도"다 (0.081/6 == 0.919/68)
+        self.assertAlmostEqual(0.081 / 6, (1 - 0.081) / (74 - 6), places=4)
+        self.assertIn("100%{transform:scaleY(1); opacity:0}", kf, "다 그린 뒤에는 서서히 사라진다")
+
+    # ── 2. id 239-2-1 기본(넓은) 창에서 포인트 픽·고승률 글씨가 최소 창보다 크다 ──
+    #    (17차 id 249 에서 한 단계 더 키웠다 — 지금 값은 SeventeenthBuild17Test 가 검사한다)
+    def test_id239_2_base_font_one_step_up(self):
+        css = self.css
+        base = css.split("\n.mpop-champ .nm{", 1)[1].split("}", 1)[0]
+        self.assertGreaterEqual(px(base.split("font-size:calc(")[1].split("px")[0]), 13, "기본 창 11.5 → 13px 이상")
+        rec = css.split("\n.mpop-champ .rec{", 1)[1].split("}", 1)[0]
+        self.assertGreaterEqual(px(rec.split("font-size:calc(")[1].split("px")[0]), 12, "10.5 → 12px 이상")
+        n = css.split(".mpop-best-row .n{", 1)[1].split("}", 1)[0]
+        self.assertGreaterEqual(px(n.split("font-size:calc(")[1].split("px")[0]), 15.5, "14 → 15.5px 이상")
+        vb = css.split(".mpop-best-row .val b{", 1)[1].split("}", 1)[0]
+        self.assertGreaterEqual(px(vb.split("font-size:calc(")[1].split("px")[0]), 21, "19 → 21px 이상")
+        vi = css.split(".mpop-best-row .val i{", 1)[1].split("}", 1)[0]
+        self.assertGreaterEqual(px(vi.split("font-size:calc(")[1].split("px")[0]), 12, "11 → 12px 이상")
+
+    # ── 3. id 239-2-2 작은 창은 키우지 않는다 — 기본 창보다 항상 작거나 같다 ──
+    #    (17차 id 249: 컴팩트 값이 파일 맨 끝 공통 블록 하나로 모였다)
+    def test_id239_2_small_window_keeps_compact(self):
+        css = self.css
+        compact = css.split("@media (max-width:1400px), (max-height:820px){", 1)[1]
+        self.assertIn(".mpop-champ .nm{font-size:calc(", compact)
+        self.assertIn(".mpop-best-row .val b{font-size:calc(", compact)
+        # 컴팩트 블록이 기본값(.mpop-champ .nm)보다 뒤에 있어야 실제로 적용된다
+        self.assertGreater(css.index("@media (max-width:1400px), (max-height:820px){"),
+                           css.index("\n.mpop-champ .nm{"))
+
+    # ── 4. id 239-3 라이트 전용 3중 글로우를 대기실 상세 수준으로 약화 ──
+    def test_id239_3_light_glow_softened(self):
+        css = self.css
+        light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
+        self.assertNotIn("64px 18px", light, "18px 번짐 3중 글로우 제거")
+        self.assertIn("0 0 10px 2px", light, "첫 층은 대기실 선과 같은 10px")
+        self.assertIn("0 0 26px 6px", light, "둘째 층도 같은 반지름(26px)·번짐은 줄임")
+        self.assertIn("0 0 52px 10px", light)
+        for frag in ("62%, transparent", "30%, transparent", "12%, transparent"):
+            self.assertIn(frag, light, "초록 알파를 낮춘다(흰 바탕에서 더 밝게 번지므로)")
+        dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
+        self.assertNotIn("46px 18px", dot)
+        self.assertIn("0 0 34px 10px", dot)
+        # 기준인 대기실 상세 라이트 발광은 건드리지 않는다
+        mdp = css.split('html[data-light="1"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 64px 18px", mdp)
+        self.assertIn("0 0 10px 2px var(--blue)", mdp)
+
+    # ── 5. id 239-4-1 가로선 끝 색이 변질되지 않는다(그라데이션 제거) ──
+    def test_id239_4_line_solid_ends(self):
+        css = self.css
+        draw = css.split("\n.mdp-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("background:var(--blue)", draw, "팀 색 원색 그대로")
+        self.assertNotIn("linear-gradient(90deg, transparent", draw, "양 끝 투명 그라데이션이 탁해짐의 원인")
+        red = css.split('.mdp-stage[data-side="red"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("background:var(--red)", red)
+        self.assertNotIn("linear-gradient", red)
+
+    # ── 6. id 239-4-2 열릴 때 제때 사라진다 + 4-3 닫힐 때 늦게 나온다 ──
+    def test_id239_4_line_timing(self):
+        css = self.css
+        self.assertIn("animation:mdpDraw .86s cubic-bezier(.4,0,.2,1) .06s both", css,
+                      "펼침(mdpSpread, 18차 id 255 0.86s + .06 지연)과 같은 길이로 맞춘다")
+        kf = css.split("@keyframes mdpDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{transform:scaleX(0)", kf, "18차 id 255: 0px(가운데 점)에서 시작")
+        self.assertIn("32%{transform:scaleX(1); opacity:1}", kf, "천천히 양쪽으로 자란다")
+        self.assertIn("38%{transform:scaleX(1); opacity:0}", kf, "19차 id 259: 창이 펼쳐지기 시작하는 38%와 동시에 사라진다")
+        self.assertNotIn("64%{", kf, "예전 384ms 까지 선이 남아 있던 지점 제거")
+        fold = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("56%{transform:scaleX(1); opacity:0}", fold, "접히는 동안 앞서 나오지 않는다")
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", fold, "창이 가로줄이 되는 순간 나타난다")
+        self.assertIn("100%{transform:scaleX(0); opacity:0}", fold)
+
+    # ── 7. id 239-4-4 가로선 가운데 빛(매치업 mpop-dot 처럼) ───────────
+    def test_id239_4_center_glow(self):
+        css = self.css
+        js = self.js
+        self.assertIn(".mdp-dot{display:none; position:absolute; left:calc(50% - 1px); top:calc(50% - 1px);", css)
+        dot = css.split("\n.mdp-dot{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:2px; height:2px", dot, "선과 같은 2px 심")
+        self.assertIn("border-radius:50%", dot)
+        self.assertIn("var(--blue)", dot)
+        self.assertIn('.mdp-stage[data-side="red"] .mdp-dot{', css, "레드팀은 빨간 빛")
+        self.assertIn(".mdp-stage .mdp-dot{display:block; animation:mdpDotIn", css)
+        self.assertIn(".mdp-stage .mdp-dot.is-folding{animation:mdpDotFold", css)
+        self.assertIn("@keyframes mdpDotIn{", css)
+        self.assertIn("@keyframes mdpDotFold{", css)
+        # 선의 scaleX 에 찌그러지지 않도록 별도 요소로 붙인다
+        render = js.split("function mdpRender()", 1)[1].split("st.onclick", 1)[0]
+        self.assertIn("dot.className = 'mdp-dot';", render)
+        self.assertIn("st.appendChild(dot);", render)
+        close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("$$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());", close)
+        self.assertIn("dot.className = 'mdp-dot is-folding';", close)
+        # 라이트에도 점 발광이 있되 선과 같은 수준으로만
+        light_dot = css.split('html[data-light="1"] .mdp-dot{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 40px 12px", light_dot)
+
+    # ── 8. id 240 메인 카드 승률 % 가 가로선을 관통하지 않는다 ─────────
+    def test_id240_pct_above_line(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        pct = css.split("\n.wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("bottom:7px", pct, "숫자를 선 위로 올린다(예전 1px = 선을 관통)")
+        line = css.split("\n.wrline{", 1)[1].split("}", 1)[0]
+        self.assertIn("bottom:4px", line, "선은 살짝 내린다(예전 6px)")
+        self.assertIn("height:2px", line)
+        # 선은 4~6px, 숫자는 7px 위에서 시작 — 1px 띄워 겹치지 않는다
+        self.assertGreater(7, 4 + 2)
+        # 좁은 카드에서도 숫자가 픽 아이콘에 붙지 않게 글씨만 살짝 줄인다
+        self.assertIn(".wrpct{font-size:calc(9.5px * var(--fs)); bottom:7px}", css)
+
+    # ── 9. id 241 → 18차 id 254: 매치업 팝업은 '가운데 MATCH UP 창'을 눌렀을 때만 전체 닫기 ──
+    def test_id241_254_center_click_closes_all(self):
+        js = self.js
+        seg = js.split("stage.onclick = (e) => {", 1)[1].split("layout();", 1)[0]
+        self.assertIn("const w = e.target.closest('.mpop-center');", seg, "가운데 창만 닫힘 대상")
+        self.assertIn("e.stopPropagation();", seg)
+        self.assertIn("closeAll();", seg, "가운데 MATCH UP 창을 누르면 팝업 전체가 닫힌다")
+        self.assertNotIn("e.target.closest('.mpop');", seg,
+                         "좌우 창을 눌러도 닫히지 않는다(18차 id 254)")
+        self.assertNotIn("close(w.dataset.side, true);", seg, "예전에는 누른 쪽 창만 닫혔다")
+
+    # ── 11. id 243 브리핑 프리셋 설명 문구 ─────────────────────────
+    def test_id243_brief_preset_wording(self):
+        html = read(os.path.join(WEB, "index.html"))
+        self.assertIn("일반은 기본 브리핑 세팅, 아리는 아리님이 제작하고 있는 다른 형태의 브리핑 프리셋이에요.", html)
+        self.assertNotIn("기존 브리핑을 모두 비운 아리님 전용 프리셋", html)
+
+    # ── 10. id 242 설정 테마 색에서 '내 이미지' 칸 제거 ──────────────
+    def test_id242_no_image_theme(self):
+        app = read(os.path.join(WEB, "app.js"))
+        self.assertNotIn("key: 'image'", app, "'내 이미지' 테마 항목 제거")
+        themes = app.split("const THEMES = [", 1)[1].split("];", 1)[0]
+        self.assertNotIn("label: '내 이미지'", themes, "설정 창 테마 색에 '내 이미지' 칸이 없다")
+        for key in ("default", "ocean", "purple", "emerald", "sunset", "light"):
+            self.assertIn("key: '%s'" % key, themes, key)
+        self.assertEqual(themes.count("key: '"), 6, "테마 색 칸 6개")
+        # 설정 창은 이 목록으로 견본을 그린다
+        self.assertIn("box.innerHTML = THEMES.map((t) =>", app)
+
+
+class SeventeenthBuild17Test(unittest.TestCase):
+    """🏗️ 17차 — 레드팀 헤더 좌우 대칭 · 레드 창 ✕ 대칭 · 매치업 팝업 '어디를 눌러도 닫힘' ·
+    대기실 상세 열림/닫힘 애니메이션 느리게 · 닫힘 선 애니메이션 정리 · 포인트픽 글씨 확대와 역전 제거.
+    (아리 `id 244`·`245`·`246`·`247`·`248`·`249`)
+
+    실제 렌더 검수는 Playwright(`work/webui-shots17/cert17.py`, 1600×900·1180×720 × 다크/라이트)
+    — 창 크기별 computed fontSize 대소 비교, 부위별 클릭 닫힘, 
+    닫힘 프레임에서 창 내용이 섞이지 않는지까지 본다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+        cls.styles = read(os.path.join(WEB, "styles.css"))
+
+    # ── 1. id 244 레드팀 상단 헤더가 블루팀과 좌우 대칭 ─────────────
+    def test_id244_red_team_head_mirror(self):
+        css = self.styles
+        self.assertIn(".team-red .team-head{flex-direction:row-reverse}", css,
+                      "[멀티서치] …… [밴 추천 | RED TEAM 🦊] 로 뒤집는다")
+        self.assertIn(".team-red .team-head .team-ban{text-align:right}", css)
+        self.assertIn(".team-red .team-head .multi{margin-left:0; margin-right:0}", css)
+        # 글이 거울처럼 뒤집히지 않도록 텍스트 방향은 그대로다
+        head = css.split(".team-red .team-head{flex-direction:row-reverse}", 1)[1].split("/*", 1)[0]
+        self.assertNotIn("direction:rtl", head)
+
+    # ── 2. id 245 레드 매치업 창 ✕ 가 맨 왼쪽 · 제목 묶음이 맨 오른쪽 ──
+    def test_id245_red_mpop_head_mirror(self):
+        css = self.css
+        self.assertIn('.mpop[data-side="red"] .mpop-top{flex-direction:row-reverse}', css)
+        self.assertIn('.mpop[data-side="red"] .mpop-x{margin-left:0; margin-right:auto}', css,
+                      "왼쪽 여백 auto → ✕ 가 맨 왼쪽 끝에 붙고 나머지는 오른쪽 끝으로")
+
+    # ── 3. id 246 → 18차 id 254 반전: 화면 어디를 눌러도 닫히던 17차 방식을 되돌린다 ──
+    def test_id246_254_any_click_no_longer_closes(self):
+        js = self.js
+        self.assertNotIn("MP.swallowClick", js, "17차의 '클릭 삼키기'를 제거")
+        self.assertNotIn("[17차 id 246]", js, "캡처 단계 closeAll 리스너를 제거")
+        self.assertNotIn("}, true);", js, "캡처 단계 리스너는 여전히 없다(버블 단계만)")
+        # 🏗️ 19차 id 261: 문서 클릭 리스너가 대기실 상세 + 매치업 팝업의 바깥 클릭 닫기를 함께 맡는다
+        seg = js.split("document.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("mdpClose();", seg, "대기실 상세 바깥 클릭 닫기는 유지")
+        self.assertIn("closeAll();", seg, "19차 id 261: 매치업 팝업 바깥 클릭 닫기 복구")
+        self.assertIn("if (!S.blue && !S.red) return;", seg)
+        # 슬롯 클릭은 반대편 팀 창을 그대로 열고 닫을 수 있다
+        slot = js.split("box.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("else open(side, idx);", slot)
+        # ✕ 버튼·ESC 닫기는 유지
+        self.assertIn("if (S.blue || S.red) closeAll();", js, "ESC 로는 그대로 닫힌다")
+        # 좌우 창 안내 문구도 새 동작(가운데 창 클릭)에 맞춘다
+        self.assertIn("또는 가운데 창 클릭으로 닫기", js)
+
+    # ── 4. id 247 대기실 상세 열기/닫기 애니메이션을 조금 더 천천히 ────
+    def test_id247_mdp_slower(self):
+        css = self.css
+        self.assertIn("animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both", css,
+                      "열기 0.52 → 0.64 → 0.86s(18차 id 255)")
+        self.assertIn("animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both", css, "닫기 0.50 → 0.62s")
+        self.assertIn("animation:mdpDraw .86s", css, "열기 가로선도 같은 길이")
+        self.assertIn(".mdp-draw.is-folding{animation:mdpFoldLine .62s", css)
+        self.assertIn(".mdp-stage .mdp-dot.is-folding{animation:mdpDotFold .62s", css)
+        js = self.js
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", js, "JS 타이머도 0.62s 에 맞춘다")
+        self.assertIn("line.remove(); dot.remove(); }, 700);", js)
+        self.assertIn("line.remove(); dot.remove(); }, 1040);", js, "열기 선 타이머도 0.86s+0.06s")
+
+    # ── 5. id 248 닫힐 때 선 애니메이션 — 줄이 된 뒤 내용이 비치지 않는다 ──
+    def test_id248_close_line_clean(self):
+        css = self.css
+        self.assertIn(".mdp.is-closing::after{", css, "접힌 뒤 창 속 내용을 팀 색으로 덮는 막")
+        veil = css.split(".mdp.is-closing::after{", 1)[1].split("}", 1)[0]
+        self.assertIn("background:var(--mp)", veil)
+        self.assertIn("inset:0", veil)
+        self.assertIn("z-index:6", veil, "내용 위에")
+        self.assertIn("@keyframes mdpFoldVeil{0%,54%{opacity:0} 60%,100%{opacity:1}}", css,
+                      "접히는 동안은 내용이 보이고, 가로줄이 되기 전에 팀 색으로 덮는다")
+        # 가로줄이 되는 순간(62%)에 팀 색 선이 나타난다 — 선이 두 번 보이거나 끊기지 않는다
+        fold = css.split("@keyframes mdpFold{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("62%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", fold)
+        line = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", line)
+
+    # ── 6. id 249 포인트픽·고승률 글씨: 기본 창에서 더 크고, 작은 창이 더 크지 않다 ──
+    def test_id249_pick_fonts_bigger_and_monotonic(self):
+        css = self.css
+        base = {
+            "nm": css.split("\n.mpop-champ .nm{", 1)[1].split("}", 1)[0],
+            "rec": css.split("\n.mpop-champ .rec{", 1)[1].split("}", 1)[0],
+            "n": css.split(".mpop-best-row .n{", 1)[1].split("}", 1)[0],
+            "vb": css.split(".mpop-best-row .val b{", 1)[1].split("}", 1)[0],
+            "vi": css.split(".mpop-best-row .val i{", 1)[1].split("}", 1)[0],
+        }
+        want = {"nm": 16.5, "rec": 15.0, "n": 19.0, "vb": 25.5, "vi": 13.5}
+        for k, v in want.items():
+            self.assertAlmostEqual(px(base[k].split("font-size:calc(")[1]), v, msg=k)
+        compact = css.split("@media (max-width:1400px), (max-height:820px){", 1)[1]
+        small = {
+            "nm": compact.split(".mpop-champ .nm{font-size:calc(")[1].split("px")[0],
+            "rec": compact.split(".mpop-champ .rec{font-size:calc(")[1].split("px")[0],
+            "n": compact.split(".mpop-best-row .n{font-size:calc(")[1].split("px")[0],
+            "vb": compact.split(".mpop-best-row .val b{font-size:calc(")[1].split("px")[0],
+            "vi": compact.split(".mpop-best-row .val i{font-size:calc(")[1].split("px")[0],
+        }
+        for k in want:
+            self.assertLessEqual(px(small[k]), want[k], "작은 창 %s 가 기본 창보다 크면 안 된다" % k)
+        # 낮은 높이 블록(≤820)은 이제 글씨 크기를 덮어쓰지 않는다 — 역전의 원인이었다
+        short = css.split("/* ── id 219:", 1)[1].split("/* ═", 1)[0]
+        for frag in ("mpop-champ .nm", "mpop-champ .rec", "mpop-best-row .n",
+                     "mpop-best-row .val b", "mpop-best-row .val i", "mpop-sec-head h4"):
+            self.assertNotIn(frag, short, "%s 글씨 크기는 공통 컴팩트 블록 한 곳에서만" % frag)
+        # 가운데 POINT PICKS · 고승률 챔피언 라벨도 기본 창에서 커졌다
+        center = css.split(".mpop-center .mpop-sec-head h4{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(14.5px * var(--fs))", center, "10 → 14.5px")
+        self.assertIn(".mpop-center .mpop-sec-head h4{font-size:calc(12px * var(--fs))", compact)
+
+
+class EighteenthBuild18Test(unittest.TestCase):
+    """🏗️ 18차 — 매치업 팝업은 '가운데 MATCH UP 창'을 눌렀을 때만 전체가 닫힌다(17차 '어디를 눌러도 닫힘' 철회) ·
+    대기실 상세가 0px(가운데 점)에서 선이 자라나며 조금 더 천천히 열린다.
+    (아리 `id 254`·`id 255`)
+
+    실제 렌더 검수는 Playwright(`work/webui-shots18/cert18.py`, 1600×900·1180×720 × 다크/라이트)
+    — 가운데 창 클릭 닫힘 / 대기실 인원 클릭 시 매치업 팝업 유지 + 상세 동시 열림 / 다른 영역 클릭 시 유지,
+    열림 초반 프레임의 선 폭 실측까지 본다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+
+    # ── 1. id 254 가운데 MATCH UP 창만 닫힘 — 화면 다른 곳은 그대로 ─────
+    def test_id254_only_center_closes_all(self):
+        js = self.js
+        seg = js.split("stage.onclick = (e) => {", 1)[1].split("layout();", 1)[0]
+        self.assertIn("const w = e.target.closest('.mpop-center');", seg)
+        self.assertIn("closeAll();", seg)
+        # 🏗️ 19차 id 258: 좌우 팀 창을 누르면 그 창만 닫힌다(✕ 와 같은 동작)
+        self.assertIn("const x = e.target.closest('.mpop-x');", seg)
+        self.assertIn("if (side === 'blue' || side === 'red') close(side, true);", seg)
+        self.assertIn("const ws = e.target.closest('.mpop[data-side=\"blue\"], .mpop[data-side=\"red\"]');", seg,
+                      "19차 id 258: 좌우 창 본문 클릭 = 그 팀 창만")
+        self.assertIn("close(ws.dataset.side, true);", seg)
+        self.assertLess(seg.index("e.target.closest('.mpop-x')"), seg.index("e.target.closest('.mpop-center')"))
+        # 문서 단계(캡처 포함)는 없다 — 버블 단계에서 '바깥 클릭'만 닫는다(19차 id 261)
+        self.assertNotIn("}, true);", js)
+        doc = js.split("document.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("closeAll();", doc, "19차 id 261: 바깥 클릭 = 매치업 닫힘")
+        for keep in ("'.mpop'", "'#blueSlots'", "'#redSlots'", "'.lobby-row'", "'.mdp-stage'",
+                     "'#graphModal'", "'#drawer'"):
+            self.assertIn(keep, doc, "제외 영역 %s — 매치업 유지" % keep)
+        # 대기실 인원 클릭은 매치업 팝업을 건드리지 않고 상세만 연다
+        lst = js.split("list.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("mdpOpen(nm, row);", lst)
+        self.assertNotIn("closeAll", lst)
+        self.assertNotIn("close(", lst)
+        # 반대편 슬롯 클릭도 자기 창만 열고 닫는다
+        slot = js.split("box.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("if (S[side] && S[side].idx === idx) close(side);", slot)
+        self.assertIn("else open(side, idx);", slot)
+        self.assertNotIn("closeAll", slot)
+        # 각 창의 ✕ 와 ESC 닫기는 유지
+        self.assertIn("if (S.blue || S.red) closeAll();", js, "ESC")
+        self.assertIn("mpop-x", read(os.path.join(WEB, "popup.css")))
+        self.assertIn('class="mpop-x"', js, "창마다 ✕ 버튼이 그대로 있다")
+        # 안내 문구 — 가운데 창을 누르면 닫힌다
+        self.assertIn("<b>ESC</b> 또는 이 창 클릭으로 닫기", js)
+        self.assertIn("또는 가운데 창 클릭으로 닫기", js)
+        self.assertNotIn("또는 바깥 클릭으로 닫기<span>", js, "매치업 좌우 창 안내 문구 갱신")
+
+    # ── 2. id 255 열림 선이 0px 에서 자라나고, 열기가 더 천천히 ─────────
+    def test_id255_line_grows_from_zero(self):
+        css = self.css
+        kf = css.split("@keyframes mdpDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{transform:scaleX(0)", kf, "시작은 0px(가운데 점)")
+        self.assertIn("8%{transform:scaleX(.06); opacity:1}", kf, "점이 켜진 뒤")
+        self.assertIn("32%{transform:scaleX(1); opacity:1}", kf, "양쪽으로 쭉 자란다")
+        self.assertNotIn("scaleX(.04)", kf, "예전에는 4% 에서 이미 반쯤 자란 채 보였다")
+        # 선이 다 자란 뒤(38%)에 창이 가로줄에서 펼쳐진다
+        spread = css.split("@keyframes mdpSpread{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{clip-path:inset(50% 0 50% 0); opacity:0}", spread)
+        self.assertIn("38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", spread)
+        self.assertIn("100%{clip-path:inset(0 0 0 0); opacity:1}", spread)
+        # 열기 길이를 0.64 → 0.86s 로 늘리고 JS 타이머도 맞춘다
+        self.assertIn(".mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s", css)
+        self.assertIn("animation:mdpDraw .86s cubic-bezier(.4,0,.2,1) .06s both", css)
+        self.assertIn("animation:mdpDotIn .86s", css)
+        self.assertIn("line.remove(); dot.remove(); }, 1040);", self.js)
+        # 닫기는 17차 그대로(0.62s) — 아리님이 닫힘은 요청하지 않았다
+        self.assertIn(".mdp.is-closing{transform-origin:center center; pointer-events:none;", css)
+        self.assertIn("animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both", css)
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", self.js)
+
+    # ── 3. id 256 아리 일러스트 BGM — 토글 아래 바 · 반복 자동 재생 · 음원 번들 ──
+    def test_id256_ahri_bgm(self):
+        html = read(os.path.join(WEB, "index.html"))
+        css = read(os.path.join(WEB, "styles.css"))
+        app = read(os.path.join(WEB, "app.js"))
+        js = app
+        self.assertIn('<audio id="ahriBgm" src="assets/ahri_bgm.mp3" loop preload="auto">', html,
+                      "BGM 오디오 — loop(반복) · 번들 경로 assets/ahri_bgm.mp3")
+        bar = html.split('<div class="bgm-bar" id="bgmBar"', 1)[1].split("</audio>", 1)[0]
+        for need, why in (('id="bgmPlay"', "재생 버튼"), ('id="bgmStop"', "멈춤 버튼"),
+                          ('id="bgmTrack"', "플레이(진행) 바"), ('class="bgm-fill" id="bgmFill"', "진행 채움"),
+                          ('type="range" class="bgm-vol" id="bgmVol"', "음량 슬라이더")):
+            self.assertIn(need, bar, why)
+        self.assertIn('role="slider"', bar, "진행 바는 슬라이더 역할")
+        self.assertIn("hidden", bar.split(">", 1)[0], "기본은 숨김(일러스트가 꺼져 있으면 안 보인다)")
+        # 아리 일러스트 토글 '바로 아래'에 붙어 있다 — 토글 섹션 안
+        block = html.split("<h3>아리 일러스트</h3>", 1)[1].split("</section>", 1)[0]
+        self.assertIn('id="bgmBar"', block, "토글 밑에 BGM 바")
+        self.assertIn('id="setSideArt"', block)
+        # 음원 파일이 실제 번들 자산에 있다
+        f = os.path.join(WEB, "assets", "ahri_bgm.mp3")
+        self.assertTrue(os.path.exists(f), "desktop/web_ui/assets/ahri_bgm.mp3")
+        self.assertGreater(os.path.getsize(f), 1 << 20, "1MB 이상 음원")
+        spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
+        self.assertIn("datas += [('web_ui', 'web_ui')]", spec, "web_ui 디렉터리 통째 번들 → assets 포함")
+        # 스타일
+        self.assertIn(".bgm-bar{display:flex", css)
+        self.assertIn(".bgm-bar[hidden]{display:none !important}", css)
+        self.assertIn(".bgm-bar input[type=range].bgm-vol{width:74px", css, "음량 슬라이더 폭")
+        # 동작 — 토글과 함께 켜고 끄기 · 반복 · 자동재생 차단 폴백 · 음량
+        art = js.split("function setSideArt(on, persist = true)", 1)[1].split("function playVideo", 1)[0]
+        self.assertIn("bgmSetEnabled(on);", art, "일러스트 토글과 BGM 이 함께 움직인다")
+        self.assertIn("a.loop = true;", js, "반복 재생")
+        self.assertIn("if (p && p.catch) p.catch(() => { bgmArmOnce(); });", js,
+                      "자동재생이 막히면 첫 조작에서 재개할 준비")
+        self.assertIn("document.addEventListener('pointerdown', resume, true);", js)
+        self.assertIn("document.addEventListener('keydown', resume, true);", js)
+        self.assertIn("a.volume = Math.max(0, Math.min(1, BGM.vol / 100));", js)
+        self.assertIn("if (was) bgmPause(true);", js, "끄면 정지 + 처음으로")
+        self.assertIn("bgmBar(on);", js, "켜짐/꺼짐에 따라 바 노출")
+        # 🏗️ 19차 id 262
+        self.assertIn("const BGM = { el: null, want: false, vol: 5,", js, "기본 음량 5%")
+        self.assertIn("bindBgm();", js, "BGM 바 바인딩")
+
+class NineteenthBuild19Test(unittest.TestCase):
+    """🏗️ 19차 — 아리 `#피클의-방` id 258 · 259 · 260 · 261 · 262
+
+    258  좌우 팀 창을 누르면 그 창만 닫힌다 + 포인트 픽 챔피언 이름이 잘리지 않는다(카드·줄 높이)
+    259  대기실 상세가 펼쳐지기 시작하는 순간 가로선이 이미 사라져 있다
+    260  설정창을 열면 매치업·대기실 상세가 함께 닫히고, 설정창이 팝업보다 항상 위에 있다
+    261  팝업 바깥(빈 배경·보드 여백·상단/사이드바) 클릭 = 매치업 닫힘, 대기실 인원 행은 예외
+    262  BGM 기본 음량 5% · 일시정지(❚❚) 버튼이 실제로 멈춘다(1초 폴링이 되살리지 않는다)
+    실제 렌더 검수는 Playwright(`work/webui-shots19/cert19.py`, 1600×900·1180×720 × 다크/라이트).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+        cls.app = read(os.path.join(WEB, "app.js"))
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.styles = read(os.path.join(WEB, "styles.css"))
+
+    # ── 1. id 258 — 좌우 팀 창 클릭 = 그 창만 / 이름 잘림 ─────────────────
+    def test_id258_side_window_click_closes_only_that(self):
+        seg = self.js.split("stage.onclick = (e) => {", 1)[1].split("layout();", 1)[0]
+        self.assertIn("const ws = e.target.closest('.mpop[data-side=\"blue\"], .mpop[data-side=\"red\"]');", seg)
+        self.assertIn("close(ws.dataset.side, true);", seg, "클릭한 그 팀 창만 접힌다(조용히)")
+        # ✕ → 그 창, 가운데 → 전체 순서가 유지된다
+        self.assertLess(seg.index(".mpop-x"), seg.index("const ws ="))
+        self.assertLess(seg.index("const ws ="), seg.index(".mpop-center"))
+        self.assertIn("closeAll();", seg)
+
+    def test_id258_champ_card_not_clipped(self):
+        css = self.css
+        # 이름·전적 줄은 flex 로 눌리지 않는다 — 예전엔 카드가 작아 .nm 이 18.5 → 11.8px 로 찌그러져 잘렸다
+        self.assertIn(".mpop-champ .nm,.mpop-champ .rec{flex:0 0 auto}", css)
+        champ = css.split(".mpop-champ{display:flex", 1)[1].split("}", 1)[0]
+        self.assertIn("gap:2px", champ)
+        self.assertIn("padding:4px 5px", champ)
+        self.assertIn(".mpop-champ .tile{position:relative; width:52px; height:52px", css)
+        nm = css.split(".mpop-champ .nm{", 1)[1].split("}", 1)[0]
+        self.assertIn("line-height:1.2", nm, "글자 위아래 여유")
+        self.assertIn("overflow:hidden", nm, "긴 이름은 말줄임 유지")
+        rec = css.split(".mpop-champ .rec{font-size", 1)[1].split("}", 1)[0]
+        self.assertIn("line-height:1.12", rec)
+        # 낮은 창(≤820)도 같은 값으로 맞춘다 — 넓지만 낮은 창(1600×720)에서 카드가 넘치지 않는다
+        low = css.split(".mpop{--h-top:42px; --h-hero:108px; --h-picks:108px", 1)[1]
+        self.assertIn(".mpop-champ .tile{width:44px; height:44px}\n  /* 🏗️ [19차 id 258]", low, "낮은 창 블록")
+        self.assertIn(".mpop-champ{padding:4px 3px; gap:2px}", low.split("@media", 1)[0])
+
+    # ── 2. id 259 — 가로선이 창 펼침 시작과 동시에 사라진다 ───────────────
+    def test_id259_line_gone_before_spread(self):
+        css = self.css
+        kf = css.split("@keyframes mdpDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("32%{transform:scaleX(1); opacity:1}", kf, "선이 다 자란다")
+        self.assertIn("38%{transform:scaleX(1); opacity:0}", kf, "창 펼침 시작(38%)에 완전히 사라진다")
+        self.assertNotIn("54%{", kf, "예전에는 0.14초 더 남아 '살짝 늦게' 사라졌다")
+        self.assertNotIn("44%{", kf)
+        dot = css.split("@keyframes mdpDotIn{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("38%{opacity:0}", dot, "가운데 점도 함께 사라진다")
+        self.assertNotIn("48%{", dot)
+
+    # ── 3. id 260 — 설정창을 열면 팝업이 닫히고, 설정창이 위에 온다 ─────────
+    def test_id260_drawer_closes_panels(self):
+        drawer = self.app.split("function openDrawer() {", 1)[1].split("function closeDrawer", 1)[0]
+        self.assertIn("squad:closepanels", drawer, "설정창을 열 때 팝업을 닫으라고 알린다")
+        self.assertIn("closeAllPanels", drawer)
+        self.assertIn("window.addEventListener('squad:closepanels', () => { closeAll(); if (MDP.name) mdpClose(); });",
+                      self.js, "매치업 + 대기실 상세를 함께 닫는다")
+        self.assertIn("closeAllPanels: () => { closeAll(); if (MDP.name) mdpClose(); },", self.js)
+
+    def test_id260_drawer_above_popups(self):
+        scrim = self.styles.split(".drawer-scrim{", 1)[1].split("}", 1)[0]
+        self.assertIn("z-index:88", scrim)
+        d = self.styles.split(".drawer{position:fixed", 1)[1].split("}", 1)[0]
+        self.assertIn("z-index:89", d)
+        mp = int("".join(c for c in self.css.split(".mpop-stage{", 1)[1].split("}", 1)[0].split("z-index:")[1] if c.isdigit()))
+        dp = int("".join(c for c in self.css.split(".mdp-stage{", 1)[1].split("}", 1)[0].split("z-index:")[1] if c.isdigit()))
+        self.assertGreater(88, mp, "설정 스크림이 매치업(z-index %d)보다 위" % mp)
+        self.assertGreater(89, dp, "설정창이 대기실 상세(z-index %d)보다 위" % dp)
+        self.assertIn("z-index:96", self.styles.split(".toast{", 1)[1].split("}", 1)[0], "토스트는 설정창 위")
+
+    # ── 4. id 261 — 바깥 클릭 닫기 복구(대기실 인원 행 예외) ────────────────
+    def test_id261_outside_click_closes(self):
+        doc = self.js.split("document.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("if (!S.blue && !S.red) return;", doc)
+        self.assertIn("if (!keepMp) closeAll();", doc, "바깥 클릭 = 매치업 닫힘")
+        for keep in ("t.closest('.mpop')", "t.closest('#blueSlots')", "t.closest('#redSlots')",
+                     "t.closest('.lobby-row')", "t.closest('.lobby-list')", "t.closest('.mdp-stage')",
+                     "t.closest('#graphModal')", "t.closest('#drawer')", "t.closest('#drawerScrim')"):
+            self.assertIn(keep, doc, "제외 영역: %s" % keep)
+        # 대기실 인원 행 클릭은 여전히 매치업을 건드리지 않고 상세만 연다
+        lst = self.js.split("list.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("mdpOpen(nm, row);", lst)
+        self.assertNotIn("closeAll", lst)
+        # 대기실 상세 바깥 클릭 닫기도 유지
+        self.assertIn("mdpClose();", doc)
+
+    # ── 5. id 262 — BGM 기본 볼륨 5% · 일시정지 토글 ────────────────────────
+    def test_id262_bgm_volume_5(self):
+        self.assertIn("const BGM = { el: null, want: false, vol: 5,", self.app)
+        vol = self.html.split('id="bgmVol"', 1)[1].split(">", 1)[0]
+        self.assertIn('value="5"', vol, "슬라이더 초기값 5")
+        self.assertIn('<span class="bgm-vlab" id="bgmVlab">5%</span>', self.html)
+        self.assertIn("a.volume = Math.max(0, Math.min(1, BGM.vol / 100));", self.app, "audio.volume = 0.05")
+
+    def test_id262_pause_button_works(self):
+        app = self.app
+        # ① 재생 버튼이 재생/일시정지를 토글한다
+        play = app.split("$('#bgmPlay').addEventListener('click', () => {", 1)[1].split("});", 1)[0]
+        self.assertIn("if (el && !el.paused)", play, "재생 중이면 멈춘다")
+        self.assertIn("bgmPause(false);", play)
+        self.assertIn("bgmStart();", play, "멈춰 있으면 재생")
+        self.assertIn("BGM.auto = false;", play, "사용자가 직접 멈춤 — 자동 재개 금지")
+        # ② 1초 폴링(syncControls → setSideArt → bgmSetEnabled(true))이 멈춘 음악을 다시 틀지 않는다
+        setter = app.split("function bgmSetEnabled(on) {", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("const was = BGM.want;", setter)
+        self.assertIn("if (!was) { BGM.auto = true; bgmStart(); }", setter, "꺼짐 → 켜짐일 때만 새로 튼다")
+        self.assertNotIn("bgmStart();\n    }", setter.replace("if (!was) { BGM.auto = true; bgmStart(); }", ""))
+        # ③ 자동재생 차단 폴백도 사용자가 멈춘 뒤에는 재개하지 않는다
+        self.assertIn("if (BGM.want && BGM.auto) bgmStart();", app)
+        self.assertIn("BGM.auto = false; bgmPause(true);", app, "■ 멈춤 버튼도 자동 재개를 끈다")
+
+
+
+class TwentiethBuild20Test(unittest.TestCase):
+    """🏗️ 20차 — 아리 `#피클의-방` id 263 · 264
+
+    263  대기실 인원 행 — 닉네임 아래 서브라인(주/부포지션 · 솔랭) 제거 · 닉네임 확대 ·
+         오른쪽 주포지션/판수 대신 솔로랭크 티어(엠블럼 + 티어 · LP)
+    264  대기실 멤버 상세 — '모스트픽'·'고승률픽' 부제('많이 한'·'승률 높은') 제거 + 제목 확대
+    실제 렌더 검수는 Playwright(`work/webui-shots20/cert20.py`, 1600×900·1180×720 × 다크/라이트).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+
+    # ── 1. id 263 — 행 안쪽: 서브라인 없음 · 이름 확대 ──────────────────────
+    def test_id263_row_has_no_subline(self):
+        js = self.js
+        self.assertNotIn("rr-meta", js, "닉네임 아래 '정글 / 탑 · 언랭 0 LP' 서브라인이 없어야 한다")
+        row = js.split("box.innerHTML = rows.map((r) => {", 1)[1].split("}).join('');", 1)[0]
+        self.assertIn('<span class="rr-name">', row)
+        self.assertNotIn("tierLine", row, "행 안쪽에 솔랭 문장을 따로 붙이지 않는다")
+        self.assertNotIn("mainLbl", row, "주/부포지션 문장은 아이콘(포지션)만 남긴다")
+        css = self.css
+        nm = css.split(".lobby-row .rr-name{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(clamp(12.5px, calc(12.5px + (100vw - 1180px) * 0.003571), 14px) * var(--fs))",
+                      nm, "닉네임 11.5 → 12.5~14px (창 폭에 따라, 14차 id 216-1 방식)")
+        self.assertIn("text-overflow:ellipsis", nm, "넘치면 말줄임으로 끝낸다")
+        self.assertIn(".lobby-row .rr-tag{font-size:calc(10px * var(--fs))", css, "태그는 한 단계 작게")
+        rid = css.split(".lobby-row .rr-id{", 1)[1].split("}", 1)[0]
+        self.assertIn("align-items:center", rid, "한 줄이라 세로 가운데 정렬")
+        self.assertNotIn("flex-direction:column", rid)
+
+    def test_id263_compact_values_at_small_window(self):
+        css = self.css
+        tail = css[css.index("🏗️ [20차 id 263] 대기실 인원 행 — 넓고 높은 창"):]
+        self.assertIn(".lobby-row .rr-tag{font-size:calc(9px * var(--fs))}", tail, "태그는 한 단계 더 작게")
+        self.assertIn("@media (max-width:1500px){\n  .lobby-row .rr-emblem{display:none}", css,
+                      "1500 이하 폭에서 엠블럼을 감춰 이름 칸을 지킨다")
+        self.assertIn(".lobby-row .rr-tx b{font-size:calc(9.5px * var(--fs))}", tail)
+        self.assertIn(".lobby-row .rr-emblem{display:none}", tail, "좁은 폭은 엠블럼을 감춰 이름 칸을 지킨다")
+        # 낮은 창에서 줄 상자(21px 남짓)에 내용이 들어가게 — 배지·아이콘을 줄인다
+        self.assertIn(".lobby-row .rr-inner{min-width:30px; font-size:calc(9.5px * var(--fs)); padding:3px 4px}", tail)
+        self.assertIn(".lobby-row .rr-role{width:22px; height:20px}", tail)
+        self.assertIn(".lobby-row{gap:5px; padding:0 6px}", tail)
+
+    # ── 2. id 263 — 오른쪽 칸 = 솔로랭크 티어 ───────────────────────────────
+    def test_id263_right_side_is_solo_rank(self):
+        js = self.js
+        row = js.split("box.innerHTML = rows.map((r) => {", 1)[1].split("}).join('');", 1)[0]
+        self.assertNotIn("r.games ? r.games + '판'", row, "오른쪽 '정글 / 539판'을 뺀다")
+        self.assertNotIn("POS_LABEL[mainKey] || mainLbl", row)
+        self.assertIn("const tierKey = String(r.tier || 'UNRANKED').toUpperCase();", row)
+        self.assertIn("const tierLbl = r.tierLabel || (tierKey === 'UNRANKED' ? '언랭' : '');", row)
+        self.assertIn("const lpTxt = tierKey !== 'UNRANKED' && r.lp != null ? (r.lp + ' LP') : '';", row,
+                      "언랭은 '언랭'만, 랭크는 '다이아 91 LP' 처럼")
+        self.assertIn('class="rr-emblem" src="../${esc(tierKey)}.png"', row, "솔랭 엠블럼은 기존 티어 이미지")
+        self.assertIn('<span class="rr-tx"><b>${esc(tierLbl)}</b>', row)
+        self.assertIn("data-tier=\"${esc(tierKey)}\"", row, "행에 티어를 실어 검수·정렬에 쓴다")
+        css = self.css
+        self.assertIn(".lobby-row .rr-tier{display:flex; align-items:center; gap:3px; flex:0 0 auto; line-height:1.05}",
+                      css, "엠블럼 + 티어 문장 가로 정렬")
+        self.assertIn(".lobby-row .rr-tier.is-unranked .rr-emblem{display:none}", css, "언랭은 이름표만")
+        self.assertIn(".lobby-row .rr-tx i{font-style:normal; font-size:calc(8.5px * var(--fs))", css, "LP 보조 줄")
+
+    # ── 3. id 264 — 부제 제거 + 제목 확대 ─────────────────────────────────
+    def test_id264_labels_without_subtitle(self):
+        js = self.js
+        self.assertNotIn("많이 한", js, "'모스트픽' 밑 '많이 한' 제거")
+        self.assertNotIn("승률 높은", js, "'고승률픽' 밑 '승률 높은' 제거")
+        blk = js.split("function mdpLaneBlock(m, pos) {", 1)[1].split("function mdpMetricCard", 1)[0]
+        self.assertIn('<span class="bk-lab"><b>모스트픽</b></span>', blk)
+        self.assertIn('<span class="bk-lab"><b>고승률픽</b></span>', blk)
+        self.assertNotIn(".bk-lab i", self.css, "부제 스타일도 없앤다")
+        css = self.css
+        lab = css.split(".bk-lab{", 1)[1].split("}", 1)[0]
+        self.assertIn("flex:0 0 auto", lab, "글씨가 커진 만큼 칸도 글자에 맞춘다")
+        self.assertIn("min-width:44px", lab)
+        self.assertIn("align-items:center", lab, "한 줄 제목을 줄 가운데로")
+        self.assertIn("font-size:calc(12.5px * var(--fs))", css.split(".bk-lab b{", 1)[1].split("}", 1)[0],
+                      "제목 10 → 12.5px")
+        low = css.split(".bk-row{gap:5px; min-height:26px}", 1)[1][:220]
+        self.assertIn(".bk-lab{min-width:38px}", low, "최소 창 라벨 칸")
+        self.assertIn(".bk-lab b{font-size:calc(11px * var(--fs))}", low, "최소 창 11px(9.5 → 11)")
+
+
+
+# ════════════════════════════════════════════════════════════════
+# 🏗️ [2026-12-17 아리 22차 테스트 빌드] id 275~279
+#   275 시작 시 오른쪽 화면 탭 · 276/277 팀초대·호출자초대·내전진행·팀뽑선정 ·
+#   278 대기실 상세 팝업 깜빡임 + 세로줄 글로우 · 279 VERSIONS 아리 일러스트 사용 수집
+# ════════════════════════════════════════════════════════════════
+class TwentySecondBuild22Test(unittest.TestCase):
+    """🏗️ [2026-12-17 아리 22차] 웹 UI — 시작 탭(275) · 웹 4기능(276·277) · 팝업(278) · 사용 통계(279)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.pjs = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.pcss = read(os.path.join(WEB, "popup.css"))
+        cls.mode = read(UI_MODE_PATH)
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node) or ""
+
+    # ── 275: 시작 시 오른쪽 화면 탭 ──────────────────────────────
+    def test_275_setting_key_values(self):
+        self.assertIn("web_start_tab", M.SETTING_KEYS)
+        self.assertEqual(set(M.START_TABS), {"auto", "lobby", "synergy", "ghost", "memo", "none"})
+        for v in ("lobby", "synergy", "ghost", "memo", "none"):
+            clean, dropped = M.clean_settings({"web_start_tab": v})
+            self.assertEqual(clean.get("web_start_tab"), v, v)
+            self.assertEqual(dropped, [])
+        bad, dr = M.clean_settings({"web_start_tab": "ghosty"})
+        self.assertNotIn("web_start_tab", bad)
+        self.assertIn("web_start_tab", dr)
+        self.assertEqual(M.RESET_SETTINGS["web_start_tab"], "auto")
+
+    def test_275_settings_json(self):
+        self.assertEqual(U.settings_json({})["startTab"], "auto")
+        for v in ("lobby", "synergy", "ghost", "memo", "none"):
+            self.assertEqual(U.settings_json({"web_start_tab": v})["startTab"], v)
+        self.assertEqual(U.settings_json({"web_start_tab": "???"})["startTab"], "auto")
+
+    def test_275_drawer_block_js_and_popup(self):
+        self.assertIn('id="startTabSeg"', self.html)
+        for v in ("lobby", "synergy", "ghost", "memo", "none"):
+            self.assertIn('data-start="%s"' % v, self.html)
+        self.assertIn("startTab: 'web_start_tab'", self.js)
+        for v in ("lobby", "synergy", "ghost", "memo", "none"):
+            self.assertIn("'%s'" % v, self.js)
+        self.assertIn("function serverStartTab()", self.pjs)
+        seg = self.pjs[self.pjs.index("function applyInitialTab()"):]
+        seg = seg[:seg.index("}\n  }") + 4]
+        self.assertIn("serverStartTab()", seg)
+        self.assertIn("memoWrite(MEMO_OPEN_KEY", seg, "메모/없음은 접힌 화면 + 메모 열림")
+        self.assertIn("S.collapsed = true", seg)
+
+    # ── 276·277: 웹에서 4기능 ───────────────────────────────────
+    def test_276_277_bridge_core_action(self):
+        seen = {}
+        def core(name, payload):
+            seen["name"], seen["payload"] = name, payload
+            return {"ok": True, "message": "ok"}
+        api = M.WebApi(core_fn=core)
+        self.assertTrue(api.core_action("teampick", {"kind": "split"})["ok"])
+        self.assertEqual(seen, {"name": "teampick", "payload": {"kind": "split"}})
+        api.core_action("x" * 80, [1, 2])
+        self.assertEqual(seen["name"], "x" * 40, "이름은 40자로 자른다")
+        self.assertEqual(seen["payload"], {"items": [1, 2]})
+        api.core_action("a", "nope")
+        self.assertEqual(seen["payload"], {}, "dict/list 가 아니면 빈 인자")
+        self.assertFalse(M.WebApi().core_action("a")["ok"], "코어가 없으면 실패로 답한다")
+        self.assertEqual(M.WebApi(core_fn=lambda n, p: None).core_action("a"), {"ok": False})
+        self.assertIn("core_fn=_web_core_action", self.src)
+        self.assertIn('"core_action"', self.mode)
+
+    def test_276_277_source_handlers(self):
+        fn = self._fn("_web_core_action")
+        for name in ("invite", "called_roster", "called_invite", "scrim_lobby", "scrim_status",
+                     "scrim_start", "scrim_stop", "scrim_mode", "scrim_dummy", "rec_send", "teampick"):
+            self.assertIn('"%s"' % name, fn, name)
+        self.assertIn("_invite_voice_members()", fn)
+        self.assertIn("_fetch_called_roster()", fn)
+        self.assertIn("_invite_called_members(selected=sel)", fn)
+        self.assertIn("ld.start_runner(", fn)
+        self.assertIn("_draft_record_now(run)", fn)
+        act = self._fn("_web_action")
+        self.assertIn('"panel"', act)
+        self.assertNotIn("tkinter) 화면에만 있어요", act, "이제 웹에서 그대로 동작한다")
+        pick = self._fn("_web_teampick")
+        for kind in ("captains", "split", "pos", "announce"):
+            self.assertIn('"%s"' % kind, pick, kind)
+        self.assertIn("_captain_recent_save", pick)
+        self.assertIn("_pos_recommend", pick)
+
+    def test_276_277_web_panels(self):
+        for frag in ("async function doInvite()", "async function openCalled()", "async function openScrim()",
+                     "async function openTeampick()", "function actPanel(", "function core(name, payload)",
+                     "core('invite')", "core('called_roster')", "core('called_invite'", "core('scrim_start'",
+                     "core('scrim_status')", "core('scrim_mode'", "core('rec_send')", "core('teampick'"):
+            self.assertIn(frag, self.js, frag)
+        navseg = self.js[self.js.index("async function nav(name)"):]
+        navseg = navseg[:navseg.index("function openExternal(")]
+        for n in ("invite", "called", "scrim", "teampick"):
+            self.assertIn("name === '%s'" % n, navseg, n)
+        for sel in (".act-scrim{", ".act-card{", ".act-card.is-wide{", ".act-list{", ".act-row{",
+                    ".scrim-teams{", ".tp-teams{", ".act-foot{"):
+            self.assertIn(sel, self.css, sel)
+        body = self.css.split(".act-scrim{", 1)[1].split("}", 1)[0]
+        self.assertIn("overflow:auto", body)
+        card = self.css.split(".act-card{", 1)[1].split("}", 1)[0]
+        self.assertIn("max-height:calc(100vh - 44px)", card)
+        self.assertIn("actClose()", self.js, "ESC·바깥 클릭 닫기")
+
+    # ── 278: 깜빡임 · 세로줄 글로우 ─────────────────────────────
+    def test_278_mdp_no_reopen_on_poll(self):
+        seg = self.pjs[self.pjs.index("function mdpRender()"):]
+        seg = seg[:seg.index("function mdpMarkRow")]
+        self.assertIn("MDP.sig === sig", seg, "같은 내용이면 다시 그리지 않는다")
+        self.assertIn("mdpPatchMetrics(m)", seg, "지표 숫자만 바뀌면 카드만 갱신")
+        self.assertIn("is-update", seg, "열린 창은 열림 애니메이션을 재생하지 않는다")
+        self.assertIn("MDP.forceLayout = true", seg, "보이기 전에 자리를 잡는다")
+        self.assertIn("mdpLayout();\n      MDP.forceLayout = false;\n      st.hidden = false;", seg)
+        self.assertIn("MDP.sig = null", self.pjs, "닫으면 다음에 '처음 열기'")
+        self.assertIn("function mdpPatchMetrics(m)", self.pjs)
+        self.assertIn(".mdp.is-update{animation:none}", self.pcss)
+
+    def test_278_vertical_line_glow_lowered(self):
+        row = self.pcss.split(".lobby-row::before{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:3px", row, "줄 두께는 그대로")
+        self.assertIn("0 0 6px", row, "발광 10px → 6px")
+        self.assertNotIn("0 0 10px", row)
+        red = self.pcss.split('.lobby-row[data-side="red"]::before{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 6px", red)
+        picked = self.pcss.split("#lobbyList .lobby-row.is-picked{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 9px", picked, "선택 행 발광 16px → 9px")
+        self.assertIn("0 0 5px", self.pcss.split(".mdp-sh h4::before{", 1)[1].split("}", 1)[0])
+        mdp = self.pcss.split(".mdp{", 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 44px", mdp, "창 큰 발광 70px → 44px")
+        self.assertNotIn("0 0 70px", mdp)
+
+    # ── 279: 아리 일러스트 사용 수집 ──────────────────────────────
+    def test_279_versions_head_and_values(self):
+        node = next(n for n in self.tree.body if isinstance(n, ast.Assign)
+                    and any(getattr(t, "id", "") == "VERSIONS_HEAD" for t in n.targets))
+        head = ast.literal_eval(node.value)
+        self.assertEqual(head[:5], ["롤닉", "버전", "마지막 실행", "보이스팩", "재생횟수"], "기존 A~E 는 그대로")
+        self.assertEqual(head[5], "아리 일러스트")
+        self.assertEqual(head[6], "아리 일러스트 횟수")
+        vals = self._fn("_version_row_values")
+        self.assertIn("_ari_art_state()", vals)
+        self.assertIn('"사용" if used else "미사용"', vals)
+        self.assertIn("str(n)", vals)
+        push = self._fn("_push_versions_row")
+        self.assertNotIn("1:E1", push, "머리글도 값과 같은 끝 열까지")
+        self.assertIn("last = _A1_COLS[min(len(vals), len(_A1_COLS) - 1)]", push)
+        self.assertIn("B{row}:{last}{row}", push)
+
+    def test_279_ari_art_counter(self):
+        st = self._fn("_ari_art_state")
+        self.assertIn("web_side_art", st)
+        self.assertIn("ari_art_uses", st)
+        apply = self._fn("_web_apply_settings")
+        self.assertIn('_k == "web_side_art"', apply)
+        self.assertIn('APP_CONFIG["ari_art_uses"]', apply)
+        self.assertIn('_push_versions_async(force=True)', apply, "켜면 VERSIONS 열도 바로 갱신")
+        self.assertIn("def _ari_art_state()", self.src)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -24,7 +24,32 @@ import statistics
 import sys
 import time
 
+# 🕰 [2026-12-17] 합성 판 날짜는 '지금' 기준 며칠 전 — 시트 날짜는 '날짜' 단위로 읽혀 시간대·시각에 따라 경계가 흔들렸다
+#    (클라우드 UTC 에선 같은 시드가 다른 수치). 늘 KST 로 돌리고, --now 로 기준 날짜도 고정할 수 있다.
+os.environ["TZ"] = "Asia/Seoul"
+try:
+    time.tzset()
+except Exception:
+    pass
+NOW = [None]          # None 이면 실제 지금
+
+
+def _now():
+    return NOW[0] if NOW[0] is not None else time.time()
+
+
+class _FixedTime:
+    """엔진(AST 추출 함수)에 넘길 time 대역 — time() 만 고정, 나머지는 진짜 time."""
+    def __getattr__(self, k):
+        return getattr(time, k)
+
+    def time(self):
+        return _now()
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import coach_v2  # noqa: E402  — 같은 폴더의 순수 함수(v2 점수·로그)
 SRC = os.path.join(HERE, "squad_analyzer.py")
 
 LOAD_FUNCS = ("tnorm", "_sheet_date", "_recency_w", "_recency_score", "_pos_prob",
@@ -48,7 +73,7 @@ def build_engine(src=SRC):
             if n.targets[0].id in LOAD_CONSTS:
                 consts[n.targets[0].id] = ast.literal_eval(n.value)
     ns = dict(consts)
-    ns.update({"time": time, "re": __import__("re"), "math": __import__("math")})
+    ns.update({"time": _FixedTime(), "re": __import__("re"), "math": __import__("math")})
     exec(compile(ast.Module(body=body, type_ignores=[]), src, "exec"), ns)
     return ns
 
@@ -67,7 +92,7 @@ ROLES = ("탑", "정글", "미드", "원딜", "서폿")
 
 
 def day_str(days):
-    return time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - days * 86400))
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(_now() - days * 86400))
 
 
 def _add(pool, ch, pos, g, days, wr):
@@ -189,11 +214,49 @@ def new_board(engine, remaining, ep_by_pu, open_pos, dead):
             wsc, n90, n14 = engine["_recency_score"]([(day_str(s["days"]), s["g"])])
             prows.append({"champ": c, "g": s["g"], "w": s["w"], "wscore": wsc, "n90": n90, "n14": n14,
                           "last": "", "posg": {s["pos"]: [s["g"], s["w"]]}, "posw": {s["pos"]: wsc}})
+        _wsc = {r["champ"]: r["wscore"] for r in prows}
+        _ng = ngame_eff(p) if V2_CFG.get("decay") == "ngame" else {}
         for r in engine["_pool_p_show"](prows, ep=ep, probs=probs.get(nm), limit=12):
             r["name"] = nm
+            r["ne"] = _wsc.get(r["champ"], r["g"])
+            if _ng.get(r["champ"]):
+                r["ng"] = _ng[r["champ"]]                  # 최근 N판 감쇠 — 유효 판·승(v2 전용, v1 입력은 그대로)
             rows_all.append(r)
     cands = engine["_ban_candidates"](rows_all, ally_champs=[], dead=dead, limit=max(10, engine.get("_BAN_LIMIT", 10)))
+    new_board.last_rows = rows_all
     return [c["champ"] for c in cands], cands
+
+
+# ── v2 (coach_v2.py) ───────────────────────────────────────────────────────
+V2_CFG = {"k": coach_v2.K_BAN, "lam": coach_v2.LAMBDA, "decay": "date", "h": coach_v2.H_GAMES}
+GAP_DAYS = 4.0        # 합성 선수의 한 챔프 판 사이 간격(일) — 'N판 감쇠'용 판 순서를 만든다
+
+
+def ngame_eff(p):
+    """합성 선수 → {챔프: (유효판, 유효승)} — 챔프마다 가장 최근 판(days)부터 GAP_DAYS 간격으로 판을 늘어놓고
+       그 사람의 전 판을 최근순으로 세워 0.5^(i/H) 를 준다. 승은 판마다 승률 비율로 나눠 싣는다."""
+    games = []
+    for c, s in p["pool"].items():
+        g = int(s["g"])
+        wr = (s["w"] / g) if g else 0.0
+        for j in range(g):
+            games.append((s["days"] + j * GAP_DAYS, c, wr))
+    games.sort()
+    out = {}
+    for i, (_d, c, wr) in enumerate(games):
+        wt = coach_v2.ngame_weight(i, V2_CFG["h"])
+        e = out.setdefault(c, [0.0, 0.0])
+        e[0] += wt
+        e[1] += wt * wr
+    return {c: (round(v[0], 3), round(v[1], 3)) for c, v in out.items()}
+
+
+def v2_board(rows_all, dead, k=None, lam=None):
+    if any(r.get("ng") for r in rows_all):
+        rows_all = [dict(r, g=r["ng"][0], w=r["ng"][1], ne=r["ng"][0]) if r.get("ng") else r for r in rows_all]
+    cands = coach_v2.ban_v2(rows_all, dead=dead, k=V2_CFG["k"] if k is None else k,
+                            lam=V2_CFG["lam"] if lam is None else lam)
+    return [c["c"] for c in cands], cands
 
 
 def evaluate(board, remaining, true_pick, dead):
@@ -235,6 +298,7 @@ def sim_trial(engine, rng, phase):
     true_pick = {p["name"]: pick_true(engine, rng, p) for p in remaining}
     old = old_board(players, remaining, ep_by_pu, dead)
     new, cands = new_board(engine, remaining, ep_by_pu, open_pos, dead)
+    v2, v2c = v2_board(new_board.last_rows, dead)
     # 🎯 등장확률의 '변별력' — 실제 픽에 준 확률이 전체 후보 평균보다 몇 배인가(lift). 1.0 이면 동전던지기.
     ps = {c["champ"]: c["p_show"] for c in cands}
     _tp = [ps[c] for c in true_pick.values() if c in ps]
@@ -242,7 +306,9 @@ def sim_trial(engine, rng, phase):
     lift = (statistics.fmean(_tp) / statistics.fmean(_ap)) if _tp and _ap and statistics.fmean(_ap) else 0.0
     return {"old": evaluate(old, remaining, true_pick, dead),
             "new": evaluate(new, remaining, true_pick, dead),
-            "lift": lift,
+            "v2": evaluate(v2, remaining, true_pick, dead),
+            "lift": lift, "v2c": v2c, "phase": phase, "dead": sorted(dead),
+            "enemy_pick": sorted(set(true_pick.values()) | dead),
             "old_board": old[:5], "new_board": new[:5], "cands": cands}
 
 
@@ -258,23 +324,52 @@ def _summ(rows, key):
 
 
 def report_table(rows):
-    lines = [f"{'지표':<18}{'기존':>10}{'개선':>10}{'차이':>10}"]
-    lines.append("-" * 48)
+    has_v2 = bool(rows) and ("v2_hit3" in rows[0])
+    lines = [f"{'지표':<18}{'기존':>10}{'개선':>10}{'차이':>10}" + (f"{'v2':>10}{'v2-개선':>10}" if has_v2 else "")]
+    lines.append("-" * (68 if has_v2 else 48))
     for k, lab in METRICS:
         om, osd = _summ(rows, "old_" + k)
         nm, nsd = _summ(rows, "new_" + k)
-        lines.append(f"{lab:<18}{om:>9.1f}{nm:>10.1f}{nm - om:>+10.1f}   (±{osd:.1f}/±{nsd:.1f})")
+        ln = f"{lab:<18}{om:>9.1f}{nm:>10.1f}{nm - om:>+10.1f}"
+        if has_v2:
+            vm, _vsd = _summ(rows, "v2_" + k)
+            ln += f"{vm:>10.1f}{vm - nm:>+10.1f}"
+        lines.append(ln + f"   (±{osd:.1f}/±{nsd:.1f})")
     return lines
 
 
-def run_synthetic(engine, trials=200, seed=11, phases=(1, 2)):
+def run_grid(engine, trials, seed, phases):
+    """v2 격자 — k × λ × 감쇠(날짜/N판 H). 같은 시드라 판이 같다. 반환 [(설정, 적중@3, 정밀도@5, 오추천@5, 적중@1)]."""
+    out = []
+    keep = dict(V2_CFG)
+    for decay, h in (("date", 0), ("ngame", 20), ("ngame", 40), ("ngame", 80)):
+        for k in (5, 10, 15, 20):
+            for lam in (0.0, 0.5, 1.0, 2.0):
+                V2_CFG.update(k=k, lam=lam, decay=decay, h=h or keep["h"])
+                rows = run_synthetic(engine, trials=trials, seed=seed, phases=phases)
+                f = lambda key: statistics.fmean(r[key] for r in rows) * 100
+                out.append(({"decay": decay, "h": h, "k": k, "lam": lam},
+                            f("v2_hit3"), f("v2_picked5"), f("v2_waste5"), f("v2_hit1"), f("new_hit3")))
+    V2_CFG.clear(); V2_CFG.update(keep)
+    out.sort(key=lambda x: (-x[1], -x[2], x[3]))
+    return out
+
+
+def run_synthetic(engine, trials=200, seed=11, phases=(1, 2), log=None):
     rng = random.Random(seed)
     rows = []
     for i in range(trials):
         ph = phases[i % len(phases)]
         r = sim_trial(engine, rng, ph)
+        if log is not None:      # 📒 스키마 v2 한 줄 = 이 판 첫 밴 추천(v2). actual = 정답 중 가장 높은 순위 후보
+            names = [c["c"] for c in r["v2c"]]
+            hit = [c for c in names if c in r["enemy_pick"]]
+            log.write(coach_v2.dumps(coach_v2.log_line(
+                "ban", r["v2c"], hit[0] if hit else "", eng="v2", ts=int(_now()), sid=f"bt:{i}",
+                phase=ph, turn=0, banned=r["dead"],
+                res={"win": None, "enemy_pick": r["enemy_pick"], "gd15": None, "csd15": None})) + "\n")
         row = {"phase": ph, "lift": r["lift"]}
-        for side in ("old", "new"):
+        for side in ("old", "new", "v2"):
             for k, _lab in METRICS:
                 row[f"{side}_{k}"] = r[side][k]
         rows.append(row)
@@ -331,7 +426,7 @@ def run_sheet(engine, rows, limit=None):
             ds = engine["_sheet_date"](r.get("날짜"))
         except Exception:
             ds = None
-        days = max(0.0, (time.time() - ds) / 86400.0) if ds else 400.0
+        days = max(0.0, (_now() - ds) / 86400.0) if ds else 400.0
         win = 1 if str(r.get("결과") or "").strip() == "승리" else 0
         pool = pool_by_pu.setdefault(pu, {})
         cur = pool.get(ch)
@@ -368,12 +463,15 @@ def run_sheet(engine, rows, limit=None):
         open_pos = [r for r in ROLES if r not in {p["pos"] for p in players}]
         old = old_board(players, players, {}, dead)
         new, _ = new_board(engine, players, {}, open_pos or list(ROLES), dead)
+        v2, _ = v2_board(new_board.last_rows, dead)
         row = {"phase": 0}
         eo = evaluate(old, players, true_pick, dead)
         en = evaluate(new, players, true_pick, dead)
+        ev = evaluate(v2, players, true_pick, dead)
         for k, _lab in METRICS:
             row["old_" + k] = eo[k]
             row["new_" + k] = en[k]
+            row["v2_" + k] = ev[k]
         out.append(row)
     return out
 
@@ -385,13 +483,32 @@ def main(argv=None):
     ap.add_argument("--phases", type=str, default="12", help="1 / 2 / 12 (기본 둘 다)")
     ap.add_argument("--xlsx", type=str, default="", help="시트 스냅샷 경로(있으면 실측 모드도 함께)")
     ap.add_argument("--out", type=str, default="", help="리포트를 쓸 markdown 경로")
+    ap.add_argument("--now", type=str, default="", help="기준 날짜 고정 YYYY-MM-DD(KST 정오) — 다른 날 돌려도 같은 수치")
+    ap.add_argument("--log", type=str, default="", help="스키마 v2 JSONL 로그를 쓸 경로(판당 1줄)")
+    ap.add_argument("--grid", action="store_true", help="v2 격자(k·λ·감쇠) 탐색 결과도 출력")
+    ap.add_argument("--k", type=float, default=None)
+    ap.add_argument("--lam", type=float, default=None)
+    ap.add_argument("--decay", type=str, default="", help="date / ngame")
+    ap.add_argument("--h", type=float, default=None, help="N판 반감기")
     args = ap.parse_args(argv)
+    if args.now:
+        NOW[0] = time.mktime(time.strptime(args.now + " 12:00", "%Y-%m-%d %H:%M"))
+    for _k, _v in (("k", args.k), ("lam", args.lam), ("h", args.h)):
+        if _v is not None:
+            V2_CFG[_k] = _v
+    if args.decay:
+        V2_CFG["decay"] = args.decay
 
     eng = build_engine()
     phases = tuple(int(x) for x in str(args.phases) if x in "12") or (1, 2)
     t0 = time.time()
-    rows = run_synthetic(eng, trials=args.trials, seed=args.seed, phases=phases)
+    _log = open(args.log, "w", encoding="utf-8") if args.log else None
+    rows = run_synthetic(eng, trials=args.trials, seed=args.seed, phases=phases, log=_log)
+    if _log:
+        _log.close()
+        print(f"[backtest] v2 로그 {len(rows)}줄 — {args.log}")
     print(f"\n=== 고스트밴픽왕 밴 추천 백테스트 · 합성 {args.trials}판 · 시드 {args.seed} · 페이즈 {phases} ===")
+    print(f"v2 설정: {V2_CFG}")
     for ln in report_table(rows):
         print(ln)
     _lifts = [r["lift"] for r in rows if r.get("lift")]
@@ -414,6 +531,13 @@ def main(argv=None):
                 print(f"\n=== 실측 모드(시트 스냅샷) · {len(sheet_rows)}판 — 챔프폭에 그 판이 포함됨(방식 비교용) ===")
                 for ln in report_table(sheet_rows):
                     print(ln)
+    grid = None
+    if args.grid:
+        grid = run_grid(eng, args.trials, args.seed, phases)
+        print("\n=== v2 격자 상위 10 (적중@3 순) ===")
+        print(f"{'설정':<44}{'적중@3':>8}{'정밀@5':>8}{'오추천@5':>9}{'적중@1':>8}  (개선 적중@3)")
+        for cfg, h3, p5, w5, h1, n3 in grid[:10]:
+            print(f"{str(cfg):<44}{h3:>8.1f}{p5:>8.1f}{w5:>9.1f}{h1:>8.1f}  ({n3:.1f})")
     print(f"\n(계산 {time.time() - t0:.1f}s)")
 
     if args.out:
@@ -433,6 +557,11 @@ def main(argv=None):
                     f.write(f"\n## {ph}페이즈 ({len(sub)}판)\n\n```\n" + "\n".join(report_table(sub)) + "\n```\n")
             if sheet_rows:
                 f.write("\n## 실측 모드(시트 스냅샷)\n\n```\n" + "\n".join(report_table(sheet_rows)) + "\n```\n")
+            if grid:
+                f.write("\n## v2 격자 상위 10 (적중@3 순)\n\n```\n")
+                for cfg, h3, p5, w5, h1, n3 in grid[:10]:
+                    f.write(f"{cfg}  적중@3 {h3:.1f} · 정밀@5 {p5:.1f} · 오추천@5 {w5:.1f} · 적중@1 {h1:.1f}  (개선 {n3:.1f})\n")
+                f.write("```\n")
         print(f"[backtest] 리포트 저장 — {args.out}")
     return 0
 

@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>롤 MBTI 테스트</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #e9eef5;
+        --surface: #ffffff;
+        --surface-2: #f2f6fb;
+        --ink: #0a1428;
+        --muted: #57687f;
+        --line: #cfdae8;
+        --gold: #b07f1e;
+        --gold-bright: #c89b3c;
+        --gold-soft: #f6ecd4;
+        --teal: #067a8a;
+        --teal-soft: #dcf2f4;
+        --navy: #0a1a33;
+        --navy-ink: #eef3fb;
+        --danger: #b23a48;
+        --shadow: 0 18px 44px rgba(10, 26, 51, .14);
+        --radius: 18px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #040c18;
+          --surface: #0a1729;
+          --surface-2: #0e1f38;
+          --ink: #e9eff8;
+          --muted: #97a9c2;
+          --line: #21344f;
+          --gold: #d9b45c;
+          --gold-bright: #c89b3c;
+          --gold-soft: #2a2110;
+          --teal: #2fd3c6;
+          --teal-soft: #0b2b31;
+          --navy: #071426;
+          --shadow: 0 18px 44px rgba(0, 0, 0, .45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(720px 420px at 85% -80px, var(--teal-soft), transparent 65%),
+          radial-gradient(640px 420px at -10% 12%, var(--gold-soft), transparent 60%),
+          var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 28px 18px 72px; }
+
+      /* ---------- hero ---------- */
+      .hero {
+        position: relative;
+        overflow: hidden;
+        background: var(--navy);
+        color: var(--navy-ink);
+        border: 1px solid var(--gold-bright);
+        border-radius: 24px;
+        padding: 40px 30px 34px;
+        box-shadow: var(--shadow);
+      }
+      .hero::before {
+        content: "";
+        position: absolute; inset: 0;
+        background:
+          linear-gradient(45deg, transparent 49.6%, rgba(200,155,60,.22) 49.6%, rgba(200,155,60,.22) 50.4%, transparent 50.4%),
+          linear-gradient(-45deg, transparent 49.6%, rgba(10,200,185,.16) 49.6%, rgba(10,200,185,.16) 50.4%, transparent 50.4%);
+        background-size: 120px 120px;
+        pointer-events: none;
+      }
+      .hero > * { position: relative; }
+      .hero .kicker {
+        display: inline-flex; align-items: center; gap: 8px;
+        font-size: .82rem; font-weight: 700; letter-spacing: .14em;
+        color: #e8cf8f; text-transform: uppercase;
+      }
+      .hero .kicker::before, .hero .kicker::after {
+        content: ""; width: 26px; height: 1px; background: var(--gold-bright);
+      }
+      .hero h1 {
+        font-family: "Black Han Sans", "Noto Sans KR", sans-serif;
+        font-weight: 400;
+        font-size: clamp(2rem, 6.4vw, 3.4rem);
+        line-height: 1.18;
+        margin: 14px 0 12px;
+        word-break: keep-all;
+      }
+      .hero h1 .gold { color: #e8cf8f; }
+      .hero p.lead { margin: 0; color: #b9c8de; max-width: 34em; word-break: keep-all; }
+      .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+      .hero-meta span {
+        font-size: .85rem; font-weight: 700;
+        border: 1px solid rgba(200,155,60,.55);
+        color: #f0dfae;
+        border-radius: 999px; padding: 5px 13px;
+        background: rgba(200,155,60,.08);
+      }
+
+      /* ---------- panels ---------- */
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 28px 26px;
+        margin-top: 22px;
+      }
+      .panel h2 { margin: 0 0 6px; font-size: 1.28rem; font-weight: 900; word-break: keep-all; }
+      .panel .sub { margin: 0 0 18px; color: var(--muted); font-size: .95rem; word-break: keep-all; }
+
+      .lanes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 4px 0 24px; }
+      .lane {
+        text-align: center; padding: 14px 4px 11px;
+        background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px;
+      }
+      .lane svg { width: 30px; height: 30px; display: block; margin: 0 auto 6px; }
+      .lane b { font-size: .88rem; }
+      .lane small { display: block; color: var(--muted); font-size: .74rem; line-height: 1.35; margin-top: 2px; word-break: keep-all; }
+
+      .btn {
+        appearance: none; border: 0; cursor: pointer;
+        font-family: inherit; font-weight: 900; font-size: 1.02rem;
+        border-radius: 14px; padding: 15px 26px;
+        transition: transform .12s ease, filter .12s ease;
+      }
+      .btn:active { transform: translateY(1px); }
+      .btn-gold {
+        background: linear-gradient(180deg, #e3c06a, var(--gold-bright));
+        color: #241a04; width: 100%;
+        box-shadow: 0 10px 24px rgba(200,155,60,.35);
+      }
+      .btn-gold:hover { filter: brightness(1.06); }
+      .btn-ghost {
+        background: var(--surface-2); color: var(--ink);
+        border: 1px solid var(--line); font-size: .95rem; padding: 12px 20px;
+      }
+      .btn-ghost:hover { border-color: var(--gold-bright); }
+      .btn:focus-visible, .option:focus-visible, .type-cell:focus-visible {
+        outline: 3px solid var(--teal); outline-offset: 2px;
+      }
+      .fineprint { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: .83rem; }
+
+      /* ---------- quiz ---------- */
+      .quiz-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+      .quiz-count { font-weight: 900; color: var(--gold); font-size: .95rem; white-space: nowrap; }
+      .quiz-axis { color: var(--muted); font-size: .85rem; font-weight: 700; }
+      .bar { height: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin: 12px 0 26px; }
+      .bar i {
+        display: block; height: 100%; width: 0;
+        background: linear-gradient(90deg, var(--teal), var(--gold-bright));
+        border-radius: 999px; transition: width .35s ease;
+      }
+      .question {
+        font-size: clamp(1.25rem, 4.4vw, 1.6rem);
+        font-weight: 900; line-height: 1.45; margin: 0 0 22px; word-break: keep-all;
+      }
+      .options { display: grid; gap: 12px; }
+      .option {
+        display: flex; align-items: center; gap: 14px; text-align: left;
+        width: 100%; cursor: pointer; font-family: inherit;
+        background: var(--surface-2); color: var(--ink);
+        border: 1.5px solid var(--line); border-radius: 16px;
+        padding: 18px 18px; font-size: 1rem; font-weight: 500; line-height: 1.55;
+        transition: border-color .12s ease, background .12s ease, transform .12s ease;
+      }
+      .option:hover { border-color: var(--gold-bright); transform: translateY(-1px); }
+      .option .badge {
+        flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%;
+        display: grid; place-items: center;
+        font-weight: 900; font-size: .95rem;
+        background: var(--navy); color: #e8cf8f; border: 1px solid var(--gold-bright);
+      }
+      .option.picked { border-color: var(--gold-bright); background: var(--gold-soft); }
+      .quiz-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; gap: 10px; }
+      .quiz-foot .hint { color: var(--muted); font-size: .83rem; }
+
+      /* ---------- result ---------- */
+      .result-hero { text-align: center; padding-top: 34px; }
+      .result-hero .you { color: var(--muted); font-weight: 700; margin: 0; }
+      .result-type {
+        font-family: "Black Han Sans", "Noto Sans KR", sans-serif;
+        font-size: clamp(3.4rem, 15vw, 6rem);
+        line-height: 1.05; margin: 6px 0 2px; letter-spacing: .04em;
+        color: var(--gold);
+      }
+      .result-nick { font-size: clamp(1.15rem, 4vw, 1.45rem); font-weight: 900; margin: 0; word-break: keep-all; }
+      .result-quote { color: var(--muted); margin: 10px auto 0; max-width: 30em; word-break: keep-all; }
+
+      .champ-card {
+        margin-top: 26px; text-align: left;
+        background: var(--navy); color: var(--navy-ink);
+        border: 1px solid var(--gold-bright); border-radius: 18px;
+        padding: 24px 24px 20px;
+        display: flex; gap: 20px; align-items: center; flex-wrap: wrap;
+      }
+      .champ-gem {
+        flex: 0 0 auto; width: 84px; height: 84px;
+        display: grid; place-items: center;
+        background: radial-gradient(circle at 35% 30%, rgba(10,200,185,.5), rgba(10,200,185,.05) 70%);
+        border: 1px solid rgba(200,155,60,.7);
+        transform: rotate(45deg); border-radius: 14px;
+      }
+      .champ-gem span {
+        transform: rotate(-45deg);
+        font-family: "Black Han Sans", sans-serif; font-size: 1.7rem; color: #e8cf8f;
+      }
+      .champ-info { flex: 1 1 220px; min-width: 0; }
+      .champ-info .label { font-size: .8rem; font-weight: 700; letter-spacing: .12em; color: #9fd8d2; margin: 0; }
+      .champ-info .name { font-size: 1.7rem; font-weight: 900; margin: 2px 0 0; line-height: 1.25; }
+      .champ-info .epithet { color: #b9c8de; margin: 2px 0 0; font-size: .93rem; }
+      .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
+      .chips span {
+        font-size: .83rem; font-weight: 700; padding: 4px 12px; border-radius: 999px;
+        border: 1px solid rgba(200,155,60,.6); color: #f0dfae; background: rgba(200,155,60,.1);
+      }
+
+      .desc { margin: 24px 0 0; font-size: 1.02rem; word-break: keep-all; }
+      .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 20px; }
+      .mini {
+        background: var(--surface-2); border: 1px solid var(--line);
+        border-radius: 14px; padding: 18px 18px 14px;
+      }
+      .mini h3 { margin: 0 0 10px; font-size: .98rem; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+      .mini h3 svg { width: 18px; height: 18px; flex: 0 0 auto; }
+      .mini ul { margin: 0; padding: 0; list-style: none; }
+      .mini li { padding: 5px 0 5px 20px; position: relative; font-size: .95rem; word-break: keep-all; }
+      .mini li::before {
+        content: ""; position: absolute; left: 2px; top: .78em;
+        width: 8px; height: 8px; transform: rotate(45deg);
+        background: var(--gold-bright);
+      }
+      .mini p { margin: 0; font-size: .95rem; word-break: keep-all; }
+      .mini .duo-type { font-weight: 900; color: var(--teal); }
+
+      .axes { margin-top: 24px; display: grid; gap: 14px; }
+      .axis-row { display: grid; grid-template-columns: 92px 1fr 92px; align-items: center; gap: 10px; }
+      .axis-label { font-size: .88rem; font-weight: 700; color: var(--muted); word-break: keep-all; }
+      .axis-label.right { text-align: right; }
+      .axis-label.win { color: var(--ink); }
+      .axis-label b { font-size: 1rem; }
+      .axis-track {
+        position: relative; height: 12px; border-radius: 999px;
+        background: var(--surface-2); border: 1px solid var(--line); overflow: hidden;
+      }
+      .axis-fill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, var(--teal), var(--gold-bright)); }
+      .axis-fill.from-left { left: 0; border-radius: 999px 0 0 999px; }
+      .axis-fill.from-right { right: 0; border-radius: 0 999px 999px 0; }
+      .axis-pct { text-align: center; font-size: .8rem; color: var(--muted); margin-top: 3px; font-weight: 700; }
+
+      .result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+      .result-actions .btn-gold { width: auto; flex: 1 1 200px; }
+      .result-actions .btn-ghost { flex: 1 1 140px; }
+      .preview-note {
+        margin: 0 0 18px; padding: 12px 16px; border-radius: 12px;
+        background: var(--teal-soft); color: var(--ink); font-size: .92rem; font-weight: 500;
+        display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      }
+      .preview-note button {
+        border: 0; background: none; cursor: pointer; font-family: inherit;
+        font-weight: 900; color: var(--teal); font-size: .92rem; padding: 6px 4px;
+      }
+
+      /* ---------- all types ---------- */
+      .type-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+      .type-cell {
+        cursor: pointer; font-family: inherit; text-align: center;
+        background: var(--surface-2); color: var(--ink);
+        border: 1.5px solid var(--line); border-radius: 14px;
+        padding: 14px 6px 11px; transition: border-color .12s ease, transform .12s ease;
+      }
+      .type-cell:hover { border-color: var(--gold-bright); transform: translateY(-1px); }
+      .type-cell .t { font-weight: 900; font-size: 1.05rem; letter-spacing: .03em; }
+      .type-cell .c { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
+      .type-cell.mine { border-color: var(--gold-bright); background: var(--gold-soft); }
+      .type-cell.mine .c { color: var(--gold); font-weight: 700; }
+
+      .toast {
+        position: fixed; left: 50%; bottom: calc(26px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+        background: var(--navy); color: var(--navy-ink);
+        border: 1px solid var(--gold-bright); border-radius: 999px;
+        padding: 11px 22px; font-weight: 700; font-size: .93rem;
+        transition: opacity .25s ease, transform .25s ease; z-index: 20;
+        max-width: calc(100vw - 36px); text-align: center; word-break: keep-all;
+      }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      .hidden { display: none !important; }
+      .fade-in { animation: fadeIn .35s ease both; }
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) {
+        .fade-in { animation: none; }
+        .bar i, .option, .type-cell, .btn, .toast { transition: none; }
+        html { scroll-behavior: auto; }
+      }
+      @media (max-width: 620px) {
+        .wrap { padding: 16px 12px 56px; }
+        .hero { padding: 30px 20px 26px; }
+        .panel { padding: 22px 17px; }
+        .lanes { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+        .lane { padding: 10px 2px 8px; }
+        .lane svg { width: 24px; height: 24px; }
+        .lane small { display: none; }
+        .grid-2 { grid-template-columns: 1fr; }
+        .type-grid { grid-template-columns: repeat(4, 1fr); gap: 7px; }
+        .type-cell .t { font-size: .92rem; }
+        .axis-row { grid-template-columns: 74px 1fr 74px; }
+        .champ-card { justify-content: center; text-align: center; }
+        .champ-info { text-align: center; }
+        .chips { justify-content: center; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <p style="margin:0 0 14px"><a href="./" style="color:var(--gold);font-weight:700;text-decoration:none;font-size:.92rem">← SQUAD.GG로 돌아가기</a></p>
+      <header class="hero">
+        <span class="kicker">Summoner&rsquo;s Rift MBTI</span>
+        <h1>협곡에서 나는<br /><span class="gold">어떤 유형</span>의 소환사일까?</h1>
+        <p class="lead">밴픽부터 한타, 패배 후 리뷰까지. 롤 플레이 습관 24가지로 내 MBTI와 찰떡 챔피언, 어울리는 라인까지 찾아보세요.</p>
+        <div class="hero-meta">
+          <span>24문항</span><span>약 2분</span><span>16가지 유형</span><span>챔피언 매칭</span>
+        </div>
+      </header>
+
+      <!-- intro -->
+      <section class="panel" id="intro">
+        <h2>시작하기 전에</h2>
+        <p class="sub">정답은 없어요. 평소 솔랭·내전에서 실제로 하는 행동에 가까운 쪽을 골라주세요.</p>
+        <div class="lanes" aria-hidden="true">
+          <div class="lane">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M6 26V10l16-4v16" stroke="var(--gold-bright)" stroke-width="2.4" stroke-linejoin="round"/><rect x="3" y="23" width="6" height="6" fill="var(--teal)"/><rect x="19" y="3" width="6" height="6" fill="var(--danger)"/></svg>
+            <b>탑</b><small>외로운 섬의 승부사</small>
+          </div>
+          <div class="lane">
+            <svg viewBox="0 0 32 32" fill="none"><circle cx="11" cy="11" r="5" stroke="var(--teal)" stroke-width="2.4"/><circle cx="21" cy="21" r="5" stroke="var(--gold-bright)" stroke-width="2.4"/><path d="M14.5 14.5l3 3" stroke="var(--muted)" stroke-width="2.4"/></svg>
+            <b>정글</b><small>맵 전체의 설계자</small>
+          </div>
+          <div class="lane">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M5 27L27 5" stroke="var(--gold-bright)" stroke-width="2.4" stroke-linecap="round"/><rect x="3" y="23" width="6" height="6" fill="var(--teal)"/><rect x="23" y="3" width="6" height="6" fill="var(--danger)"/></svg>
+            <b>미드</b><small>협곡의 중심</small>
+          </div>
+          <div class="lane">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M6 6v16l16 4" stroke="var(--gold-bright)" stroke-width="2.4" stroke-linejoin="round"/><rect x="3" y="3" width="6" height="6" fill="var(--teal)"/><rect x="23" y="23" width="6" height="6" fill="var(--danger)"/></svg>
+            <b>원딜</b><small>후반의 주인공</small>
+          </div>
+          <div class="lane">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M16 4l9 4v7c0 6-4 10-9 13C11 25 7 21 7 15V8l9-4z" stroke="var(--teal)" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 11v8M12 15h8" stroke="var(--gold-bright)" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <b>서폿</b><small>팀의 숨은 에이스</small>
+          </div>
+        </div>
+        <button class="btn btn-gold" id="startBtn" type="button">테스트 시작하기</button>
+        <p class="fineprint">재미로 보는 비공식 테스트예요. 실제 MBTI 검사와는 다를 수 있습니다.</p>
+      </section>
+
+      <!-- quiz -->
+      <section class="panel hidden" id="quiz" aria-live="polite">
+        <div class="quiz-head">
+          <span class="quiz-axis" id="quizAxis"></span>
+          <span class="quiz-count" id="quizCount"></span>
+        </div>
+        <div class="bar" role="progressbar" aria-label="진행률" aria-valuemin="0" aria-valuemax="24" id="quizBarWrap">
+          <i id="quizBar"></i>
+        </div>
+        <p class="question" id="questionText"></p>
+        <div class="options">
+          <button class="option" id="optA" type="button"><span class="badge">A</span><span id="optAText"></span></button>
+          <button class="option" id="optB" type="button"><span class="badge">B</span><span id="optBText"></span></button>
+        </div>
+        <div class="quiz-foot">
+          <button class="btn btn-ghost" id="backBtn" type="button">이전 문항</button>
+          <span class="hint">키보드 1 · 2 로도 선택할 수 있어요</span>
+        </div>
+      </section>
+
+      <!-- result -->
+      <section class="panel result-hero hidden" id="result">
+        <div class="preview-note hidden" id="previewNote">
+          <span>다른 유형을 구경 중이에요.</span>
+          <button type="button" id="backToMine">내 결과로 돌아가기</button>
+        </div>
+        <p class="you" id="resultYou">당신의 유형은</p>
+        <div class="result-type" id="resultType">ENFP</div>
+        <p class="result-nick" id="resultNick"></p>
+        <p class="result-quote" id="resultQuote"></p>
+
+        <div class="champ-card">
+          <div class="champ-gem" aria-hidden="true"><span id="champInitial"></span></div>
+          <div class="champ-info">
+            <p class="label">찰떡 챔피언</p>
+            <p class="name" id="champName"></p>
+            <p class="epithet" id="champEpithet"></p>
+            <div class="chips" id="champChips"></div>
+          </div>
+        </div>
+
+        <p class="desc" id="resultDesc" style="text-align:left"></p>
+
+        <div class="grid-2" style="text-align:left">
+          <div class="mini">
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l2.5 5.3 5.5.7-4 4 1 5.7L12 16l-5 2.7 1-5.7-4-4 5.5-.7L12 3z" stroke="var(--gold)" stroke-width="1.8" stroke-linejoin="round"/></svg>
+              협곡에서의 강점
+            </h3>
+            <ul id="strengthList"></ul>
+          </div>
+          <div class="mini">
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 4L2.5 20h19L12 4z" stroke="var(--danger)" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5" stroke="var(--danger)" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1" fill="var(--danger)"/></svg>
+              조심할 점
+            </h3>
+            <p id="cautionText"></p>
+          </div>
+          <div class="mini">
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="8.5" cy="8" r="3.2" stroke="var(--teal)" stroke-width="1.8"/><circle cx="15.5" cy="8" r="3.2" stroke="var(--gold)" stroke-width="1.8"/><path d="M3 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M10 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round"/></svg>
+              최고의 듀오
+            </h3>
+            <p id="duoText"></p>
+          </div>
+          <div class="mini">
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="var(--teal)" stroke-width="1.8"/><circle cx="12" cy="12" r="4.5" stroke="var(--gold)" stroke-width="1.8"/><circle cx="12" cy="12" r="1.2" fill="var(--gold)"/></svg>
+              추천 플레이
+            </h3>
+            <p id="playText"></p>
+          </div>
+        </div>
+
+        <div class="axes" id="axes" style="text-align:left"></div>
+
+        <div class="result-actions">
+          <button class="btn btn-gold" id="copyBtn" type="button">결과 복사하기</button>
+          <button class="btn btn-ghost" id="retryBtn" type="button">다시 하기</button>
+        </div>
+      </section>
+
+      <!-- all types -->
+      <section class="panel" id="allTypes">
+        <h2>16가지 유형 구경하기</h2>
+        <p class="sub">유형을 누르면 챔피언 매칭과 플레이 스타일을 볼 수 있어요.</p>
+        <div class="type-grid" id="typeGrid"></div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      var QUESTIONS = [
+        { axis: "EI", axisLabel: "에너지 방향", q: "게임 시작 전, 챔피언 선택창에서 나는?",
+          a: { t: "팀원들과 작전을 짜고 분위기를 띄운다", v: "E" },
+          b: { t: "조용히 내 픽과 룬 세팅에 집중한다", v: "I" } },
+        { axis: "SN", axisLabel: "정보 수집", q: "새 챔피언을 배울 때 나는?",
+          a: { t: "스킬 설명과 수치를 꼼꼼히 읽어본다", v: "S" },
+          b: { t: "일단 굴려보며 감과 큰 그림을 잡는다", v: "N" } },
+        { axis: "TF", axisLabel: "판단 기준", q: "팀원이 큰 실수를 했을 때 나는?",
+          a: { t: "무엇이 잘못됐는지 팩트로 짚어준다", v: "T" },
+          b: { t: "멘탈부터 챙기며 괜찮다고 다독인다", v: "F" } },
+        { axis: "JP", axisLabel: "생활 양식", q: "게임을 시작할 때 내 계획은?",
+          a: { t: "밴픽부터 운영 계획까지 세워둔다", v: "J" },
+          b: { t: "상황을 보면서 즉흥적으로 대응한다", v: "P" } },
+        { axis: "EI", axisLabel: "에너지 방향", q: "보이스 채팅을 켠 판에서 나는?",
+          a: { t: "꼭 필요한 콜만 짧게 하고 플레이에 집중한다", v: "I" },
+          b: { t: "잡담도 섞어가며 팀 분위기를 살린다", v: "E" } },
+        { axis: "SN", axisLabel: "정보 수집", q: "와드를 박을 위치를 정할 때 나는?",
+          a: { t: "상대가 지나갈 길목을 예측해 미리 깔아둔다", v: "N" },
+          b: { t: "강가·부쉬 같은 주요 지점에 꾸준히 박아둔다", v: "S" } },
+        { axis: "TF", axisLabel: "판단 기준", q: "불리한 판에서 서렌 투표가 올라오면?",
+          a: { t: "팀원들 의욕이 남아 있는지부터 살핀다", v: "F" },
+          b: { t: "조합 스케일링과 역전 확률을 따져 판단한다", v: "T" } },
+        { axis: "JP", axisLabel: "생활 양식", q: "내 챔피언 풀은 보통 어떤 편?",
+          a: { t: "그날 끌리는 챔프를 이것저것 잡아본다", v: "P" },
+          b: { t: "주 챔프 몇 개를 정해두고 꾸준히 판다", v: "J" } },
+        { axis: "EI", axisLabel: "에너지 방향", q: "한타를 대승한 직후, 나는?",
+          a: { t: "\u201c나이스!\u201d 채팅·핑으로 텐션을 끌어올린다", v: "E" },
+          b: { t: "속으로 만족하며 다음 오브젝트를 계산한다", v: "I" } },
+        { axis: "SN", axisLabel: "정보 수집", q: "라인전에서 교전 판단을 내릴 때 더 보는 건?",
+          a: { t: "CS, 체력, 쿨타임 같은 눈앞의 정보", v: "S" },
+          b: { t: "상대 정글 동선과 5분 뒤의 그림", v: "N" } },
+        { axis: "TF", axisLabel: "판단 기준", q: "픽을 고민할 때 결정 기준은?",
+          a: { t: "승률과 상성 데이터가 말해주는 픽", v: "T" },
+          b: { t: "내가 좋아하고 팀이 편해지는 픽", v: "F" } },
+        { axis: "JP", axisLabel: "생활 양식", q: "아이템 빌드는 주로?",
+          a: { t: "정해진 코어템 순서를 착실히 따른다", v: "J" },
+          b: { t: "그때그때 상대 조합 보고 유동적으로 바꾼다", v: "P" } },
+        { axis: "EI", axisLabel: "에너지 방향", q: "연패로 멘탈이 흔들릴 때, 기분 전환은?",
+          a: { t: "혼자 조용히 쉬면서 마음을 추스른다", v: "I" },
+          b: { t: "친구들과 떠들거나 같이 한 판 하며 털어낸다", v: "E" } },
+        { axis: "SN", axisLabel: "정보 수집", q: "처음 보는 상대 픽을 라인에서 만나면?",
+          a: { t: "조합 전체에서 그 챔프의 역할을 먼저 그려본다", v: "N" },
+          b: { t: "스킬 범위와 쿨타임을 직접 확인하며 상대한다", v: "S" } },
+        { axis: "TF", axisLabel: "판단 기준", q: "위험한 아군과 챙길 수 있는 오브젝트가 동시에 보이면?",
+          a: { t: "일단 아군을 살리러 달려간다", v: "F" },
+          b: { t: "어느 쪽 이득이 큰지 계산해 움직인다", v: "T" } },
+        { axis: "JP", axisLabel: "생활 양식", q: "밴 카드를 정할 때 나는?",
+          a: { t: "최근에 당했던 챔프나 그날 기분 따라 정한다", v: "P" },
+          b: { t: "미리 정해둔 밴 리스트대로 정한다", v: "J" } },
+        { axis: "EI", axisLabel: "에너지 방향", q: "주말에 롤 약속을 잡는다면?",
+          a: { t: "5인 풀파티 내전이 제일 재밌다", v: "E" },
+          b: { t: "솔랭이나 듀오로 내 페이스대로 즐긴다", v: "I" } },
+        { axis: "SN", axisLabel: "정보 수집", q: "패치노트를 볼 때 나는?",
+          a: { t: "내 주 챔피언의 수치 변화부터 체크한다", v: "S" },
+          b: { t: "메타가 어떻게 바뀔지 상상하며 읽는다", v: "N" } },
+        { axis: "TF", axisLabel: "판단 기준", q: "패배 후 복기를 한다면?",
+          a: { t: "데스 장면을 돌려보며 원인을 찾는다", v: "T" },
+          b: { t: "팀 분위기와 내 기분부터 추스른다", v: "F" } },
+        { axis: "JP", axisLabel: "생활 양식", q: "랭크 게임을 돌리는 방식은?",
+          a: { t: "목표 티어와 하루 판수를 정해놓고 한다", v: "J" },
+          b: { t: "끌릴 때 몰아서, 흐름 타면 계속 달린다", v: "P" } },
+        { axis: "EI", axisLabel: "에너지 방향", q: "내전에 처음 보는 사람이 섞여 있으면?",
+          a: { t: "익숙한 사람들과 주로 소통하며 천천히 친해진다", v: "I" },
+          b: { t: "먼저 말 걸고 금방 어울리며 분위기를 만든다", v: "E" } },
+        { axis: "SN", axisLabel: "정보 수집", q: "한타가 열리기 직전, 내 머릿속은?",
+          a: { t: "한타가 어떻게 흘러갈지 시나리오를 그려본다", v: "N" },
+          b: { t: "내 쿨타임과 상대 핵심 스킬을 하나씩 체크한다", v: "S" } },
+        { axis: "TF", axisLabel: "판단 기준", q: "듀오와 판을 복기할 때 더 신경 쓰는 건?",
+          a: { t: "상대 기분이 상하지 않게 말하는 것", v: "F" },
+          b: { t: "원인을 정확하게 짚어 전달하는 것", v: "T" } },
+        { axis: "JP", axisLabel: "생활 양식", q: "한타를 이긴 직후, 나는?",
+          a: { t: "흐름을 타서 보이는 이득부터 챙긴다", v: "P" },
+          b: { t: "다음 오브젝트와 라인 정리 순서를 정해 움직인다", v: "J" } }
+      ];
+
+      var TYPES = {
+        INTJ: { nick: "협곡의 전략가", champ: "스웨인", epithet: "녹서스의 대장군", lanes: ["미드", "정글"], style: "운영·설계형",
+          quote: "“한타는 시작되기 전에 이미 결정돼 있다.”",
+          desc: "맵 전체를 체스판처럼 읽는 설계자예요. 밴픽 단계부터 승리 조건을 정해두고, 상대의 다음 수를 먼저 읽어 판을 짜는 데 강합니다. 말수는 적어도 콜 하나하나에 무게가 실리는 타입이에요.",
+          strengths: ["오브젝트 타이밍과 운영 설계", "상대 동선 예측과 카운터 플레이", "흔들리지 않는 냉정한 판단"],
+          caution: "계획이 틀어지면 답답함이 커져요. 팀원이 내 그림을 못 따라올 때 설명을 한 번 더 해주면 승률이 오릅니다.",
+          duo: "ENFP", duoWhy: "예측 불가능한 변수를 만들어주는 ENFP와 만나면, 설계 위에 변수까지 얹어 판을 지배할 수 있어요.",
+          play: "시야 장악과 오브젝트 중심 운영. 스플릿과 한타 구도를 미리 정해두는 챔피언이 잘 맞아요." },
+        INTP: { nick: "협곡의 연구자", champ: "하이머딩거", epithet: "위대한 발명가", lanes: ["미드", "서포터"], style: "분석·실험형",
+          quote: "“이 빌드, 수치상으로는 말이 되는데?”",
+          desc: "챔피언 메커니즘과 아이템 시너지를 파고드는 연구자예요. 남들이 안 쓰는 픽과 빌드를 실험해 자기만의 답을 찾아내는 데서 재미를 느낍니다. 조용하지만 아는 건 누구보다 많아요.",
+          strengths: ["빌드·룬 최적화와 수치 감각", "상성 분석과 카운터 픽 발굴", "위기 상황에서의 침착한 계산"],
+          caution: "실험이 길어지면 팀 게임이 혼자 게임이 될 수 있어요. 실험은 일반 게임에서, 랭크에서는 검증된 답으로요.",
+          duo: "ENTJ", duoWhy: "연구 결과를 실전 지휘로 바꿔주는 ENTJ가 있으면 아이디어가 승리로 이어져요.",
+          play: "포지셔닝과 스킬 활용이 중요한 챔피언. 한타 구도를 머릿속으로 시뮬레이션하며 싸우세요." },
+        ENTJ: { nick: "협곡의 사령관", champ: "아지르", epithet: "사막의 황제", lanes: ["미드", "탑"], style: "지휘·주도형",
+          quote: "“내 콜대로 움직이면 이긴다.”",
+          desc: "팀의 방향을 정하고 끝까지 밀어붙이는 사령관이에요. 오브젝트 콜, 한타 개시 타이밍을 주도하며 팀 전체의 속도를 끌어올립니다. 지는 판도 어떻게든 뒤집으려는 승부욕이 강해요.",
+          strengths: ["명확한 콜과 빠른 의사결정", "오브젝트 주도권 장악", "팀 전체를 움직이는 추진력"],
+          caution: "콜이 강해질수록 팀원이 위축될 수 있어요. 지적보다 다음 플레이 지시가 팀을 더 움직입니다.",
+          duo: "INTP", duoWhy: "데이터로 콜의 근거를 채워주는 INTP와 함께하면 지휘에 설득력이 붙어요.",
+          play: "한타 개시와 운영 주도권이 있는 챔피언. 팀이 내 콜에 반응할 수 있게 핑을 아끼지 마세요." },
+        ENTP: { nick: "협곡의 변칙가", champ: "에코", epithet: "시간을 달리는 소년", lanes: ["정글", "미드"], style: "변수·창의형",
+          quote: "“안 될 것 같다고? 그럼 더 해보고 싶네.”",
+          desc: "정석을 비틀어 변수를 만드는 플레이어예요. 상대가 예상 못 한 갱킹 루트, 기습적인 이니시에이팅으로 판을 뒤흔듭니다. 지루한 운영전보다 난전 속에서 빛나는 타입이에요.",
+          strengths: ["예측 불가능한 변수 창출", "순간 판단과 임기응변", "상대 멘탈을 흔드는 플레이"],
+          caution: "변수가 실패하면 그대로 던지는 판이 돼요. 모험 전에 팀과 합을 맞추는 핑 하나가 보험이 됩니다.",
+          duo: "INFJ", duoWhy: "큰 그림을 잡아주는 INFJ가 뒤를 받쳐주면 변칙 플레이가 전략이 돼요.",
+          play: "기동성과 변수 창출이 가능한 챔피언. 상대의 허를 찌르는 타이밍을 노리세요." },
+        INFJ: { nick: "협곡의 조율자", champ: "카르마", epithet: "깨달음을 얻은 자", lanes: ["서포터", "미드"], style: "조율·통찰형",
+          quote: "“팀이 흔들리면, 내가 중심을 잡을게.”",
+          desc: "팀의 흐름과 분위기를 읽고 조용히 중심을 잡는 조율자예요. 누가 캐리할지, 언제 싸워야 할지를 직감으로 파악하고 팀원을 살리는 플레이에 능합니다. 겉은 차분해도 승부욕은 깊어요.",
+          strengths: ["팀 흐름을 읽는 통찰력", "아군을 살리는 세이브 플레이", "흔들리는 팀의 멘탈 관리"],
+          caution: "남을 챙기다 내 성장을 놓치기 쉬워요. 가끔은 내가 캐리하는 판도 만들어보세요.",
+          duo: "ENTP", duoWhy: "변수를 만드는 ENTP의 뒤를 받쳐주면 팀 전체의 그림이 완성돼요.",
+          play: "아군 강화와 한타 조율이 가능한 챔피언. 캐리 라인을 정해 집중 지원하는 운영이 맞아요." },
+        INFP: { nick: "협곡의 몽상가", champ: "룰루", epithet: "요정 마법사", lanes: ["서포터"], style: "감성·헌신형",
+          quote: "“우리 원딜, 내가 끝까지 지킬게.”",
+          desc: "좋아하는 챔피언과 팀원을 향한 애정이 플레이의 원동력이에요. 화려한 캐리보다 소중한 아군을 지키는 순간에 가장 큰 보람을 느낍니다. 분위기가 좋을 때 실력이 배로 나오는 타입이에요.",
+          strengths: ["아군 보호와 세이브 능력", "팀 분위기를 부드럽게 만드는 힘", "한 챔피언을 깊이 파는 애정"],
+          caution: "팀 분위기가 나빠지면 플레이까지 흔들려요. 채팅 차단은 부끄러운 게 아니라 전략입니다.",
+          duo: "ENFJ", duoWhy: "팀을 이끌어주는 ENFJ와 함께하면 안정감 속에서 제 실력이 나와요.",
+          play: "보호와 강화에 특화된 챔피언. 믿을 수 있는 캐리 한 명을 정해 끝까지 지키는 플레이가 어울려요." },
+        ENFJ: { nick: "협곡의 응원단장", champ: "럭스", epithet: "빛의 소녀", lanes: ["미드", "서포터"], style: "리더·격려형",
+          quote: "“할 수 있어, 우리 팀이 제일 세!”",
+          desc: "팀의 사기를 끌어올리며 함께 이기는 리더예요. 좋은 플레이에는 아낌없이 칭찬하고, 지는 판에서도 포기하지 않는 분위기를 만듭니다. 팀원이 제 실력을 내게 만드는 게 진짜 무기예요.",
+          strengths: ["팀 사기와 멘탈 관리", "아군과 합을 맞추는 연계 플레이", "끝까지 포기하지 않는 끈기"],
+          caution: "모두를 챙기다 정작 내 라인전이 밀릴 수 있어요. 내 성장도 팀을 위한 일이에요.",
+          duo: "INFP", duoWhy: "헌신적인 INFP의 보호를 받으면 마음 놓고 팀을 이끌 수 있어요.",
+          play: "연계와 아군 지원이 강한 챔피언. 팀과 함께 움직이는 로밍·합류 플레이가 빛나요." },
+        ENFP: { nick: "협곡의 폭죽", champ: "징크스", epithet: "난폭한 말괄량이", lanes: ["원딜", "미드"], style: "폭발·자유형",
+          quote: "“일단 들어가! 재미는 그 다음에 챙기자.”",
+          desc: "에너지 넘치는 플레이로 판을 뒤집는 폭죽 같은 소환사예요. 킬이 터지기 시작하면 멈출 수 없는 스노우볼을 굴리고, 팀 전체의 텐션을 끌어올립니다. 재미와 승리를 동시에 챙기는 타입이에요.",
+          strengths: ["스노우볼을 굴리는 폭발력", "팀 텐션을 올리는 에너지", "과감한 플레이로 만드는 변수"],
+          caution: "텐션이 오르면 무리한 진입도 늘어요. 들어가기 전 상대 핵심 스킬 하나만 확인하세요.",
+          duo: "INTJ", duoWhy: "판을 설계해주는 INTJ와 만나면 폭발력이 전략 안에 담겨요.",
+          play: "킬 관여로 가속이 붙는 챔피언. 초반 교전으로 흐름을 잡고 그대로 밀어붙이세요." },
+        ISTJ: { nick: "협곡의 수문장", champ: "가렌", epithet: "데마시아의 힘", lanes: ["탑"], style: "정석·안정형",
+          quote: "“내 라인은 절대 안 무너진다.”",
+          desc: "맡은 라인을 묵묵히 지키는 수문장이에요. CS, 웨이브 관리, 시야까지 기본기가 탄탄해서 어떤 상대가 와도 쉽게 무너지지 않습니다. 팀이 믿고 맡길 수 있는 가장 안정적인 카드예요.",
+          strengths: ["흔들리지 않는 라인전 기본기", "웨이브·시야 관리의 꾸준함", "실수가 적은 안정적인 플레이"],
+          caution: "정석만 고집하면 변수에 약해져요. 가끔은 로밍 타이밍을 과감히 잡아보세요.",
+          duo: "ESFP", duoWhy: "판에 활력을 불어넣는 ESFP와 함께하면 안정과 변수의 균형이 맞아요.",
+          play: "라인전과 스플릿이 안정적인 챔피언. 내 라인에서 이득을 쌓아 팀에 기여하세요." },
+        ISFJ: { nick: "협곡의 수호자", champ: "소라카", epithet: "별의 아이", lanes: ["서포터"], style: "헌신·보호형",
+          quote: "“다들 무사하면, 그걸로 됐어.”",
+          desc: "팀원의 체력바를 내 것처럼 챙기는 수호자예요. 와드, 힐, 세이브까지 보이지 않는 곳에서 팀을 지탱합니다. 화려하진 않아도 없으면 티가 확 나는, 팀의 버팀목이에요.",
+          strengths: ["꼼꼼한 시야 장악과 와드 관리", "아군 세이브와 유지력 지원", "꾸준하고 성실한 플레이"],
+          caution: "자기 희생이 과하면 같이 무너져요. 내 생존이 곧 팀의 생존입니다.",
+          duo: "ESTP", duoWhy: "과감하게 들어가는 ESTP를 뒤에서 살려주면 한타가 완성돼요.",
+          play: "힐·보호·시야에 강한 챔피언. 캐리 라인의 뒤에서 판 전체를 지탱하세요." },
+        ESTJ: { nick: "협곡의 감독관", champ: "자르반 4세", epithet: "데마시아의 모범", lanes: ["정글", "탑"], style: "통솔·실행형",
+          quote: "“용 30초 전, 다들 모여.”",
+          desc: "목표를 정하고 팀을 조직적으로 움직이는 감독관이에요. 오브젝트 타이밍, 라인 배분까지 체계적으로 관리하며 팀이 해야 할 일을 명확히 합니다. 우왕좌왕하는 팀에 질서를 만드는 타입이에요.",
+          strengths: ["오브젝트 중심의 체계적 운영", "명확한 역할 분담과 콜", "계획을 실행으로 옮기는 힘"],
+          caution: "지시가 많아지면 팀원이 지칠 수 있어요. 핵심 콜만 짧게 전달하는 게 더 효과적입니다.",
+          duo: "ISFP", duoWhy: "자유로운 ISFP의 감각을 체계 안에 담으면 예상 밖의 한 방이 나와요.",
+          play: "이니시에이팅과 운영 주도권이 있는 챔피언. 오브젝트 타이밍에 팀을 모으는 플레이가 맞아요." },
+        ESFJ: { nick: "협곡의 살림꾼", champ: "세라핀", epithet: "노래하는 별", lanes: ["서포터", "원딜"], style: "조화·지원형",
+          quote: "“다 같이 잘 되면 그게 제일 좋아.”",
+          desc: "팀 전체가 잘되도록 챙기는 살림꾼이에요. 아군 위치, 체력, 쿨타임까지 살피며 모두가 제 역할을 하게 돕습니다. 팀워크가 중요한 조합에서 진가가 드러나는 타입이에요.",
+          strengths: ["아군 상태를 살피는 세심함", "한타 연계와 아군 강화", "팀워크를 만드는 소통"],
+          caution: "모두를 만족시키려다 내 판단이 늦어질 수 있어요. 가끔은 내 콜을 믿고 밀어붙이세요.",
+          duo: "ISTP", duoWhy: "묵묵히 제 몫을 하는 ISTP와 만나면 서로의 빈틈이 채워져요.",
+          play: "아군 강화와 광역 연계가 강한 챔피언. 팀과 뭉쳐 싸우는 한타 구도가 어울려요." },
+        ISTP: { nick: "협곡의 장인", champ: "야스오", epithet: "용서받지 못한 자", lanes: ["정글", "탑"], style: "기술·몰입형",
+          quote: "“말보다 손이 먼저 나간다.”",
+          desc: "한 챔피언의 손맛을 끝까지 파는 장인이에요. 말수는 적지만 교전이 벌어지면 누구보다 정교한 컨트롤을 보여줍니다. 위기 상황에서도 침착하게 자기 플레이를 해내는 타입이에요.",
+          strengths: ["정교한 챔피언 숙련도와 컨트롤", "1대1 교전과 아웃플레이", "위기에서의 침착함"],
+          caution: "혼자 플레이에 몰입하면 팀 합류가 늦어져요. 한타 전 위치만 미리 잡아두세요.",
+          duo: "ESFJ", duoWhy: "팀 연계로 판을 깔아주는 ESFJ와 함께하면 장인의 손맛이 빛나요.",
+          play: "숙련도가 곧 실력인 챔피언. 한 챔프를 깊이 파서 아웃플레이를 노리세요." },
+        ISFP: { nick: "협곡의 예술가", champ: "아칼리", epithet: "그림자 암살자", lanes: ["탑", "미드"], style: "감각·자유형",
+          quote: "“느낌이 왔어. 지금 들어가면 돼.”",
+          desc: "감각으로 승부하는 예술가예요. 수치보다 순간의 느낌으로 교전을 열고, 그림 같은 아웃플레이를 만들어냅니다. 자유로운 플레이 스타일이라 상대가 패턴을 읽기 어려워요.",
+          strengths: ["순간 감각과 아웃플레이", "예측하기 어려운 플레이 패턴", "한타에서의 암살·진입 타이밍"],
+          caution: "느낌이 안 오는 날은 과감히 접는 것도 실력이에요. 그런 날은 운영으로 버티세요.",
+          duo: "ESTJ", duoWhy: "체계를 잡아주는 ESTJ와 만나면 감각적인 플레이가 승리로 연결돼요.",
+          play: "기동성과 순간 화력이 있는 챔피언. 상대 핵심 딜러를 노리는 진입 각을 보세요." },
+        ESTP: { nick: "협곡의 승부사", champ: "드레이븐", epithet: "화려한 사형집행인", lanes: ["원딜"], style: "공격·승부형",
+          quote: "“라인전부터 찍어 누르면 게임 끝이야.”",
+          desc: "초반부터 상대를 찍어 누르는 승부사예요. 교전을 두려워하지 않고, 이득을 보면 끝까지 굴려 게임을 끝내버립니다. 상대 라이너에게는 가장 만나기 싫은 타입이에요.",
+          strengths: ["초반 라인전 압박과 교전 능력", "이득을 굴리는 스노우볼 감각", "과감한 판단과 실행력"],
+          caution: "초반에 말리면 후반이 힘들어져요. 안 풀리는 날의 플랜 B도 준비해두세요.",
+          duo: "ISFJ", duoWhy: "뒤에서 든든히 받쳐주는 ISFJ가 있으면 마음 놓고 앞라인을 압박할 수 있어요.",
+          play: "초반 교전이 강한 챔피언. 라인전에서 이득을 보고 그대로 게임을 끝내세요." },
+        ESFP: { nick: "협곡의 주인공", champ: "아리", epithet: "구미호", lanes: ["미드", "원딜"], style: "매력·주목형",
+          quote: "“오늘의 하이라이트는 내가 만든다.”",
+          desc: "어디서든 시선을 끄는 협곡의 주인공이에요. 화려한 플레이와 밝은 에너지로 팀 분위기를 주도하고, 중요한 순간에 한 방을 만들어냅니다. 같이 게임하면 재미가 보장되는 타입이에요.",
+          strengths: ["화려한 플레이와 하이라이트 제조", "팀 분위기를 살리는 에너지", "과감한 로밍과 변수 창출"],
+          caution: "주목받는 플레이에 욕심내다 무리할 수 있어요. 화려함은 이기고 있을 때 더 빛납니다.",
+          duo: "ISTJ", duoWhy: "묵묵히 라인을 지켜주는 ISTJ가 있으면 자유롭게 맵을 누빌 수 있어요.",
+          play: "기동성과 픽오프가 가능한 챔피언. 로밍으로 맵 전체에 영향력을 뿌리세요." }
+      };
+
+      var AXES = [
+        { pair: ["E", "I"], names: { E: "외향", I: "내향" } },
+        { pair: ["S", "N"], names: { S: "감각", N: "직관" } },
+        { pair: ["T", "F"], names: { T: "사고", F: "감정" } },
+        { pair: ["J", "P"], names: { J: "판단", P: "인식" } }
+      ];
+
+      var answers = [];
+      var current = 0;
+      var myType = null;
+      var myScores = null;
+      var viewingType = null;
+
+      var $ = function (id) { return document.getElementById(id); };
+
+      function show(el) { el.classList.remove("hidden"); }
+      function hide(el) { el.classList.add("hidden"); }
+
+      function startQuiz() {
+        answers = [];
+        current = 0;
+        hide($("intro"));
+        hide($("result"));
+        show($("quiz"));
+        renderQuestion();
+        $("quiz").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function renderQuestion() {
+        var item = QUESTIONS[current];
+        $("quizAxis").textContent = item.axisLabel;
+        $("quizCount").textContent = (current + 1) + " / " + QUESTIONS.length;
+        var pct = Math.round((current / QUESTIONS.length) * 100);
+        $("quizBar").style.width = pct + "%";
+        $("quizBarWrap").setAttribute("aria-valuemax", String(QUESTIONS.length));
+        $("quizBarWrap").setAttribute("aria-valuenow", String(current));
+        $("questionText").textContent = item.q;
+        $("optAText").textContent = item.a.t;
+        $("optBText").textContent = item.b.t;
+        $("optA").classList.toggle("picked", answers[current] === item.a.v);
+        $("optB").classList.toggle("picked", answers[current] === item.b.v);
+        $("backBtn").style.visibility = current === 0 ? "hidden" : "visible";
+        var quiz = $("quiz");
+        quiz.classList.remove("fade-in");
+        void quiz.offsetWidth;
+        quiz.classList.add("fade-in");
+      }
+
+      function choose(which) {
+        var item = QUESTIONS[current];
+        answers[current] = which === "a" ? item.a.v : item.b.v;
+        if (current < QUESTIONS.length - 1) {
+          current += 1;
+          renderQuestion();
+        } else {
+          finishQuiz();
+        }
+      }
+
+      function computeResult() {
+        var scores = {};
+        answers.forEach(function (v) { scores[v] = (scores[v] || 0) + 1; });
+        var type = AXES.map(function (axis) {
+          var left = scores[axis.pair[0]] || 0;
+          var right = scores[axis.pair[1]] || 0;
+          return left >= right ? axis.pair[0] : axis.pair[1];
+        }).join("");
+        return { type: type, scores: scores };
+      }
+
+      function finishQuiz() {
+        var res = computeResult();
+        myType = res.type;
+        myScores = res.scores;
+        hide($("quiz"));
+        show($("intro"));
+        renderResult(myType, true);
+        markMyType();
+      }
+
+      function renderResult(type, isMine) {
+        var data = TYPES[type];
+        viewingType = type;
+        $("resultYou").textContent = isMine ? "당신의 유형은" : "구경 중인 유형은";
+        $("resultType").textContent = type;
+        $("resultNick").textContent = data.nick;
+        $("resultQuote").textContent = data.quote;
+        $("champInitial").textContent = data.champ.charAt(0);
+        $("champName").textContent = data.champ;
+        $("champEpithet").textContent = data.epithet;
+        $("champChips").innerHTML = "";
+        data.lanes.concat([data.style]).forEach(function (chip) {
+          var s = document.createElement("span");
+          s.textContent = (data.lanes.indexOf(chip) > -1 ? "추천 라인 · " : "") + chip;
+          $("champChips").appendChild(s);
+        });
+        $("resultDesc").textContent = data.desc;
+        $("strengthList").innerHTML = "";
+        data.strengths.forEach(function (text) {
+          var li = document.createElement("li");
+          li.textContent = text;
+          $("strengthList").appendChild(li);
+        });
+        $("cautionText").textContent = data.caution;
+        $("duoText").innerHTML = "";
+        var duoB = document.createElement("span");
+        duoB.className = "duo-type";
+        duoB.textContent = data.duo + " · " + TYPES[data.duo].nick + " (" + TYPES[data.duo].champ + ")";
+        $("duoText").appendChild(duoB);
+        $("duoText").appendChild(document.createElement("br"));
+        $("duoText").appendChild(document.createTextNode(data.duoWhy));
+        $("playText").textContent = data.play;
+
+        var axesEl = $("axes");
+        axesEl.innerHTML = "";
+        if (isMine && myScores) {
+          AXES.forEach(function (axis) {
+            var leftCount = myScores[axis.pair[0]] || 0;
+            var rightCount = myScores[axis.pair[1]] || 0;
+            var total = leftCount + rightCount || 1;
+            var leftPct = Math.round((leftCount / total) * 100);
+            var rightPct = 100 - leftPct;
+            var leftWin = leftCount >= rightCount;
+
+            var wrap = document.createElement("div");
+            var row = document.createElement("div");
+            row.className = "axis-row";
+
+            var l = document.createElement("span");
+            l.className = "axis-label" + (leftWin ? " win" : "");
+            l.innerHTML = "<b>" + axis.pair[0] + "</b> " + axis.names[axis.pair[0]];
+            var track = document.createElement("div");
+            track.className = "axis-track";
+            var fill = document.createElement("i");
+            fill.className = "axis-fill " + (leftWin ? "from-left" : "from-right");
+            fill.style.width = (leftWin ? leftPct : rightPct) + "%";
+            track.appendChild(fill);
+            var r = document.createElement("span");
+            r.className = "axis-label right" + (!leftWin ? " win" : "");
+            r.innerHTML = axis.names[axis.pair[1]] + " <b>" + axis.pair[1] + "</b>";
+
+            row.appendChild(l); row.appendChild(track); row.appendChild(r);
+            var pctLine = document.createElement("div");
+            pctLine.className = "axis-pct";
+            pctLine.textContent = axis.pair[0] + " " + leftPct + "% · " + axis.pair[1] + " " + rightPct + "%"
+              + (leftCount === rightCount ? " · 반반이에요" : "");
+            wrap.appendChild(row); wrap.appendChild(pctLine);
+            axesEl.appendChild(wrap);
+          });
+        }
+
+        if (!isMine && myType) { show($("previewNote")); } else { hide($("previewNote")); }
+        var result = $("result");
+        show(result);
+        result.classList.remove("fade-in");
+        void result.offsetWidth;
+        result.classList.add("fade-in");
+        result.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function markMyType() {
+        var cells = document.querySelectorAll(".type-cell");
+        cells.forEach(function (cell) {
+          var isMine = cell.getAttribute("data-type") === myType;
+          cell.classList.toggle("mine", isMine);
+          var sub = cell.querySelector(".c");
+          sub.textContent = isMine ? "내 유형 · " + TYPES[myType].champ : TYPES[cell.getAttribute("data-type")].champ;
+        });
+      }
+
+      function buildTypeGrid() {
+        var grid = $("typeGrid");
+        Object.keys(TYPES).forEach(function (type) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "type-cell";
+          btn.setAttribute("data-type", type);
+          var t = document.createElement("span");
+          t.className = "t";
+          t.textContent = type;
+          var c = document.createElement("span");
+          c.className = "c";
+          c.textContent = TYPES[type].champ;
+          btn.appendChild(t);
+          btn.appendChild(c);
+          btn.addEventListener("click", function () {
+            renderResult(type, type === myType);
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      var toastTimer = null;
+      function toast(msg) {
+        var el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2400);
+      }
+
+      function copyResult() {
+        var type = viewingType || myType;
+        if (!type) return;
+        var data = TYPES[type];
+        var text = "[롤 MBTI 테스트] 나는 " + type + " · " + data.nick + "\n"
+          + "찰떡 챔피언: " + data.champ + " (" + data.epithet + ")\n"
+          + "추천 라인: " + data.lanes.join(", ") + " · " + data.style + "\n"
+          + data.quote;
+        function done() { toast("결과가 복사됐어요. 친구들에게 붙여넣어 보세요."); }
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); done(); }
+          catch (e) { toast("복사에 실패했어요. 결과를 직접 캡처해 보세요."); }
+          document.body.removeChild(ta);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, fallback);
+        } else {
+          fallback();
+        }
+      }
+
+      $("startBtn").addEventListener("click", startQuiz);
+      $("optA").addEventListener("click", function () { choose("a"); });
+      $("optB").addEventListener("click", function () { choose("b"); });
+      $("backBtn").addEventListener("click", function () {
+        if (current > 0) { current -= 1; renderQuestion(); }
+      });
+      $("retryBtn").addEventListener("click", startQuiz);
+      $("copyBtn").addEventListener("click", copyResult);
+      $("backToMine").addEventListener("click", function () {
+        if (myType) renderResult(myType, true);
+      });
+      document.addEventListener("keydown", function (e) {
+        if ($("quiz").classList.contains("hidden")) return;
+        if (e.key === "1") choose("a");
+        else if (e.key === "2") choose("b");
+      });
+
+      buildTypeGrid();
+    </script>
+  </body>
+</html>

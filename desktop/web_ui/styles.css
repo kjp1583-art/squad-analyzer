@@ -1,0 +1,782 @@
+/* ─────────────────────────────────────────────────────────────
+   스쿼드해체분석기 · 일반 모드(웹 UI)
+   - 색은 전부 CSS 변수. 값은 파이썬 코어(theme.py 토큰)에서 내려온다(app.js applyTheme).
+   - tkinter 화면과 같은 팔레트를 쓰므로 테마를 바꾸면 두 화면이 함께 바뀐다.
+   - 사양을 아끼려면 html[data-anim="off"] — 영상·글로우·트랜지션을 모두 멈춘다.
+   ───────────────────────────────────────────────────────────── */
+:root{
+  --bg:#0a0f1a; --bg-bar:#111827; --card:#141c2b; --raised:#1b2436;
+  --text:#e7eaf3; --sub:#9aa3b8; --mut:#7d869c;
+  --line:#2a3042; --line-strong:#3a4056;
+  --accent:#e0a437; --accent-h:#f0c05a;
+  --blue:#3a73e8; --blue-bg:#16243f; --blue-fg:#9cc0ff; --blue-soft:#182233;
+  --red:#e84057; --red-bg:#3a1c25; --red-fg:#ff9aa8; --red-soft:#281a20;
+  --gold:#e0a437; --green:#2bb177; --warn:#e8930c; --cyan:#39c7d6; --purple:#8a5cd6;
+  /* 🎨 [2026-12-17 아리 id 157] 하단 레이더(5각형·6각형) 색 — 라이트 포함 모든 테마에서 노랑+보라로 통일 */
+  --radar-a:#f5b841; --radar-b:#a78bfa;
+  --op:.78; --glow:.7; --fs:1;
+  --radius:18px; --radius-sm:12px;
+  --ff:"Malgun Gothic","맑은 고딕","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%}
+body{
+  margin:0; font-family:var(--ff); color:var(--text); font-size:calc(14px * var(--fs));
+  background:
+    radial-gradient(1100px 620px at 8% -12%, color-mix(in srgb, var(--blue) 22%, transparent), transparent 62%),
+    radial-gradient(900px 560px at 103% -6%, color-mix(in srgb, var(--red) 16%, transparent), transparent 58%),
+    radial-gradient(760px 520px at 50% 118%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
+    var(--bg);
+  overflow:hidden; user-select:none;
+}
+body::before{                       /* 은은한 격자 — 네온 화면의 깊이 */
+  content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
+  background-image:linear-gradient(color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px),
+                   linear-gradient(90deg, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px);
+  background-size:64px 64px, 64px 64px;
+  mask-image:radial-gradient(80% 70% at 50% 40%, #000 30%, transparent 85%);
+}
+.app{position:relative; height:100vh; display:flex; flex-direction:column; padding:10px 14px 14px; gap:10px;}
+
+/* ── 상단 바 ─────────────────────────────────────────────── */
+.topbar{display:flex; align-items:center; gap:14px; flex:0 0 auto; min-height:56px}
+.brand{display:flex; align-items:center; gap:10px; flex:0 0 auto}
+.brand-emblem{width:38px; height:38px; object-fit:contain;
+  filter:drop-shadow(0 0 10px color-mix(in srgb, var(--accent) calc(var(--glow)*70%), transparent))}
+.brand-text{display:flex; flex-direction:column; line-height:1.1}
+.brand-name{font-size:calc(13.5px * var(--fs)); font-weight:800; letter-spacing:.2px; color:var(--text)}
+.brand-ver{font-size:calc(10.5px * var(--fs)); color:var(--mut); letter-spacing:.4px}
+
+.tabs{display:flex; align-items:center; gap:2px; padding:6px 10px; border-radius:14px; flex:0 1 auto; min-width:0;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--card) 92%, transparent), color-mix(in srgb, var(--bg) 80%, transparent));
+  border:1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*26px) color-mix(in srgb, var(--accent) 18%, transparent);
+  overflow:hidden}
+.tab{position:relative; appearance:none; border:0; background:transparent; cursor:pointer;
+  font-family:inherit; font-size:calc(12.5px * var(--fs)); font-weight:700; letter-spacing:.1px;
+  color:color-mix(in srgb, var(--accent) 78%, var(--text)); padding:7px 11px; border-radius:9px;
+  transition:color .18s ease, background .18s ease, box-shadow .18s ease; white-space:nowrap}
+.tab:hover{color:var(--accent-h); background:color-mix(in srgb, var(--accent) 10%, transparent)}
+.tab.is-active{color:var(--text);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--cyan) 26%, transparent), color-mix(in srgb, var(--cyan) 8%, transparent));
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--cyan) 70%, transparent),
+             0 0 18px color-mix(in srgb, var(--cyan) 45%, transparent),
+             inset 0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent)}
+.tab-flame{width:9px; height:14px; flex:0 0 auto; opacity:.5;
+  background:linear-gradient(180deg, var(--accent-h), color-mix(in srgb, var(--accent) 30%, transparent));
+  clip-path:polygon(50% 0%, 76% 38%, 66% 100%, 34% 100%, 24% 38%);
+  filter:drop-shadow(0 0 4px var(--accent))}
+
+.topright{display:flex; align-items:center; gap:12px; margin-left:auto; flex:0 0 auto}
+.meta{display:flex; flex-direction:column; gap:3px; text-align:right; font-size:calc(12px * var(--fs)); color:var(--sub)}
+.credit{font-size:calc(12.5px * var(--fs))} .credit b{color:var(--text); font-weight:700}
+.lcu{display:flex; align-items:center; gap:6px; justify-content:flex-end; color:var(--cyan); max-width:300px}
+.lcu span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dot{width:7px;height:7px;border-radius:50%; background:var(--cyan); box-shadow:0 0 9px var(--cyan)}
+.dot.idle{background:var(--mut); box-shadow:none}
+.dot.warn{background:var(--warn); box-shadow:0 0 9px var(--warn)}
+.bans{color:var(--sub); max-width:300px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+.quick{display:flex; gap:6px}
+.chip-btn{display:flex; align-items:center; gap:6px; cursor:pointer; font-family:inherit;
+  font-size:calc(11.5px * var(--fs)); font-weight:700; color:var(--sub);
+  background:color-mix(in srgb, var(--card) 85%, transparent); border:1px solid var(--line);
+  border-radius:10px; padding:7px 10px; transition:.18s ease}
+.chip-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.chip-btn:hover{color:var(--text); border-color:var(--line-strong); background:var(--raised)}
+.chip-btn[aria-pressed="true"]{color:var(--accent-h); border-color:color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow:0 0 14px color-mix(in srgb, var(--accent) 25%, transparent)}
+
+.coupang{display:flex; align-items:stretch; gap:9px; text-decoration:none; color:inherit;
+  background:linear-gradient(180deg, var(--bg-bar), var(--card)); border:1px solid var(--line);
+  border-radius:12px; padding:7px 10px; min-width:250px}
+.coupang:hover{border-color:var(--line-strong)}
+.coupang-logo{display:flex; align-items:center; justify-content:center; padding-right:9px; border-right:1px solid var(--line)}
+.coupang-logo span{background:#f53d2d; color:#fff; font-weight:900; font-size:calc(11px * var(--fs));
+  letter-spacing:-.3px; padding:3px 6px; border-radius:4px}
+.coupang-body{display:flex; flex-direction:column; gap:1px; line-height:1.25}
+.coupang-body b{font-size:calc(11.5px * var(--fs)); color:var(--text); font-weight:800}
+.coupang-body small{font-size:calc(9.5px * var(--fs)); color:var(--mut)}
+.coupang-body em{font-style:normal; font-size:calc(10px * var(--fs)); color:var(--sub);
+  border:1px solid var(--line); border-radius:5px; padding:1px 6px; align-self:flex-start; margin-top:2px}
+
+/* ── 본문 ────────────────────────────────────────────────── */
+.board{flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) clamp(280px, 20.5vw, 360px); gap:12px}
+
+.team{position:relative; display:flex; flex-direction:column; min-height:0; padding:12px 12px 10px;
+  border-radius:var(--radius); border:1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--card) calc(var(--op)*100%), transparent), color-mix(in srgb, var(--bg) 92%, transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.team-blue{border-color:color-mix(in srgb, var(--blue) 34%, var(--line));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*46px) color-mix(in srgb, var(--blue) 22%, transparent),
+             inset 0 0 40px color-mix(in srgb, var(--blue) 8%, transparent)}
+.team-red{border-color:color-mix(in srgb, var(--red) 32%, var(--line));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*46px) color-mix(in srgb, var(--red) 20%, transparent),
+             inset 0 0 40px color-mix(in srgb, var(--red) 8%, transparent)}
+.team-head{display:flex; align-items:center; gap:9px; padding:2px 4px 10px; flex:0 0 auto; white-space:nowrap; overflow:hidden}
+.team-crest{width:38px; height:38px; object-fit:contain}
+.team-blue .team-crest{filter:drop-shadow(0 0 9px color-mix(in srgb, var(--blue) 70%, transparent))}
+.team-red .team-crest{filter:drop-shadow(0 0 9px color-mix(in srgb, var(--red) 65%, transparent))}
+.team-title{margin:0; font-size:calc(21px * var(--fs)); font-weight:900; letter-spacing:1.1px; white-space:nowrap}
+.team-blue .team-title{color:var(--blue-fg); text-shadow:0 0 18px color-mix(in srgb, var(--blue) 65%, transparent)}
+.team-red .team-title{color:var(--red-fg); text-shadow:0 0 18px color-mix(in srgb, var(--red) 60%, transparent)}
+.team-sep{width:1px; height:15px; background:var(--line-strong)}
+.team-ban{font-size:calc(12.5px * var(--fs)); color:var(--sub); flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
+.team-ban b{color:var(--text); font-weight:700}
+/* 🖼 [2026-12-17 아리 요청] 밴 추천 챔피언 초상화 — 기존 champ-ico 와 같은 규칙(24px·라운드·테두리), 줄바꿈 없이 한 줄 */
+.team-ban b.ban-icons{display:inline-flex; align-items:center; gap:4px; vertical-align:middle; max-width:100%; overflow:hidden}
+.ban-ico{width:24px; height:24px; border-radius:5px; object-fit:cover; background:var(--raised); flex:0 0 auto;
+  border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)}
+.ban-chip{font-size:calc(10.5px * var(--fs)); color:var(--sub); background:var(--raised); border-radius:5px; padding:2px 6px; white-space:nowrap}
+.team-blue .ban-ico{border-color:color-mix(in srgb, var(--blue) 55%, var(--line-strong))}
+.team-red .ban-ico{border-color:color-mix(in srgb, var(--red) 55%, var(--line-strong))}
+.multi{margin-left:auto; flex:0 0 auto; white-space:nowrap; display:flex; align-items:center; gap:6px; cursor:pointer; font-family:inherit;
+  font-size:calc(11.5px * var(--fs)); font-weight:800; border-radius:999px; padding:6px 12px;
+  color:#eaf3ff; background:linear-gradient(180deg, color-mix(in srgb, var(--blue) 70%, #000), color-mix(in srgb, var(--blue) 45%, #000));
+  border:1px solid color-mix(in srgb, var(--blue) 80%, #fff 10%);
+  box-shadow:0 0 16px color-mix(in srgb, var(--blue) 45%, transparent)}
+.team-red .multi{color:#fff0f2; background:linear-gradient(180deg, color-mix(in srgb, var(--red) 70%, #000), color-mix(in srgb, var(--red) 42%, #000));
+  border-color:color-mix(in srgb, var(--red) 80%, #fff 10%); box-shadow:0 0 16px color-mix(in srgb, var(--red) 45%, transparent)}
+.multi svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.multi:hover{filter:brightness(1.12)}
+
+.slots{flex:1 1 auto; min-height:0; display:grid; grid-template-rows:repeat(5, minmax(0,1fr)); gap:9px}
+
+/* ── 슬롯 카드 ───────────────────────────────────────────── */
+.slot{position:relative; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px;
+  min-height:0; padding:9px 12px 11px; border-radius:var(--radius-sm); overflow:hidden;
+  border:1px solid color-mix(in srgb, var(--blue) 20%, var(--line));
+  background:linear-gradient(95deg, color-mix(in srgb, var(--blue) 20%, transparent), color-mix(in srgb, var(--card) calc(var(--op)*100%), transparent) 58%);
+  transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease}
+.team-red .slot{border-color:color-mix(in srgb, var(--red) 20%, var(--line));
+  background:linear-gradient(95deg, color-mix(in srgb, var(--red) 19%, transparent), color-mix(in srgb, var(--card) calc(var(--op)*100%), transparent) 58%)}
+.slot::before{content:""; position:absolute; left:0; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0;
+  background:var(--blue); box-shadow:0 0 14px var(--blue)}
+.team-red .slot::before{background:var(--red); box-shadow:0 0 14px var(--red)}
+.slot::after{content:""; position:absolute; right:-14px; top:50%; width:120px; height:120px; transform:translateY(-50%);
+  background:url("assets/team_blue.png") center/contain no-repeat; opacity:.055; pointer-events:none}
+.team-red .slot::after{background-image:url("assets/team_red.png")}
+.slot:hover{transform:translateY(-1px); border-color:color-mix(in srgb, var(--blue) 55%, var(--line));
+  box-shadow:0 6px 22px rgba(0,0,0,.35), 0 0 22px color-mix(in srgb, var(--blue) 22%, transparent)}
+.team-red .slot:hover{border-color:color-mix(in srgb, var(--red) 55%, var(--line));
+  box-shadow:0 6px 22px rgba(0,0,0,.35), 0 0 22px color-mix(in srgb, var(--red) 22%, transparent)}
+.slot.is-empty{opacity:.92}
+
+.role{width:56px; height:56px; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--blue) 26%, transparent), color-mix(in srgb, var(--blue) 8%, transparent));
+  border:1px solid color-mix(in srgb, var(--blue) 38%, transparent); color:var(--blue-fg); flex:0 0 auto}
+.team-red .role{background:linear-gradient(180deg, color-mix(in srgb, var(--red) 26%, transparent), color-mix(in srgb, var(--red) 8%, transparent));
+  border-color:color-mix(in srgb, var(--red) 38%, transparent); color:var(--red-fg)}
+.role svg{width:24px; height:24px}   /* 공식 포지션 아이콘은 면(fill=currentColor)으로, 없음 표시는 자체 stroke 로 그린다 */
+.role span{font-size:calc(9.5px * var(--fs)); font-weight:800; letter-spacing:.4px; opacity:.9}
+
+.body{min-width:0; display:flex; flex-direction:column; gap:4px}
+.name-row{display:flex; align-items:center; gap:7px; min-width:0}
+.name{font-size:calc(21px * var(--fs)); font-weight:800; letter-spacing:.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.slot.is-empty .name{color:var(--mut); font-weight:700}
+.ping{width:6px;height:6px;border-radius:50%; background:var(--blue); box-shadow:0 0 8px var(--blue); flex:0 0 auto}
+.team-red .ping{background:var(--red); box-shadow:0 0 8px var(--red)}
+.ping.off{background:var(--mut); box-shadow:none}
+.tag{white-space:nowrap; flex:0 0 auto; font-size:calc(9.5px * var(--fs)); font-weight:800; color:var(--text); background:color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius:5px; padding:1px 5px; letter-spacing:.2px}
+.sub{font-size:calc(12.8px * var(--fs)); color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.champs{display:flex; align-items:center; gap:5px; min-height:22px}
+.champ-ico{width:24px;height:24px;border-radius:5px; object-fit:cover; background:var(--raised);
+  border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)}
+.champ-txt{font-size:calc(10.5px * var(--fs)); color:var(--sub); background:var(--raised); border-radius:5px; padding:2px 6px}
+.champs .lbl{font-size:calc(10px * var(--fs)); color:var(--mut); margin-right:1px}
+
+.tools{display:flex; flex-direction:column; justify-content:center; gap:3px; align-items:center; flex:0 0 auto}
+.tool{width:24px; height:20px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+  border-radius:6px; border:1px solid color-mix(in srgb, var(--blue) 22%, var(--line));
+  background:color-mix(in srgb, var(--bg) 55%, transparent); color:var(--sub); transition:.15s ease}
+.team-red .tool{border-color:color-mix(in srgb, var(--red) 22%, var(--line))}
+.tool svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool:hover{color:var(--text); border-color:var(--line-strong); background:color-mix(in srgb, var(--raised) 90%, transparent)}
+.tool:disabled{opacity:.5; cursor:default; border-color:color-mix(in srgb, var(--line-strong) 70%, transparent)}
+
+/* 🏗️ [16차 id 240] 승률 % 글자가 가로선을 관통하지 않게 — 선을 조금 내리고(bottom 6→4px)
+   숫자는 선 바로 위(bottom 1→7px)에 올렸다. 선 위 6px, 숫자 아래 7px = 1px 띄움 */
+.wrline{position:absolute; left:76px; right:46px; bottom:4px; height:2px; border-radius:2px; overflow:hidden;
+  background:color-mix(in srgb, var(--line) 80%, transparent)}
+/* [12차 id 209-2 → 14차 id 222] 승률 % 는 트랙 끄트머리가 아니라 **채워진 바가 끝나는 지점**을 따라간다
+   · 블루: 왼쪽에서 자라므로 끝점 = 76px + (트랙폭 × 승률)
+   · 레드: 오른쪽에서 자라므로 끝점 = 46px + (트랙폭 × (100-승률))
+   · 양 끝(0%·100%)에서도 카드 밖으로 나가지 않게 clamp 로 가둔다 */
+.wrpct{position:absolute; bottom:7px; right:auto; min-width:0; text-align:center; transform:translateX(-50%);
+  left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px));
+  font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.1px; line-height:1;
+  color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap;
+  transition:left .5s ease}
+.wrpct.is-empty{opacity:.45; font-weight:700}
+.wrline i{display:block; height:100%; width:0; background:linear-gradient(90deg, color-mix(in srgb, var(--blue) 40%, transparent), var(--blue));
+  box-shadow:0 0 8px var(--blue); transition:width .5s ease}
+.team-red .wrline i{background:linear-gradient(90deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red)); box-shadow:0 0 8px var(--red)}
+
+.team-foot{display:flex; align-items:center; gap:9px; padding:9px 6px 2px; flex:0 0 auto; font-size:calc(10.5px * var(--fs)); color:var(--mut)}
+.wr-label{letter-spacing:.3px}
+.wr-bar{flex:1 1 auto; height:6px; border-radius:99px; background:color-mix(in srgb, var(--line) 70%, transparent); overflow:hidden}
+.wr-bar i{display:block; height:100%; width:0; border-radius:99px; transition:width .6s ease}
+.team-blue .wr-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--cyan) 55%, var(--blue)), var(--blue)); box-shadow:0 0 12px var(--blue)}
+.team-red .wr-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--warn) 55%, var(--red)), var(--red)); box-shadow:0 0 12px var(--red)}
+.wr-num{color:var(--text); font-size:calc(12px * var(--fs)); font-variant-numeric:tabular-nums}
+
+/* ── id 173 [2026-12-17 아리 요청] 메인 화면 RED TEAM 5인 카드 좌우반전 ──
+   글자·숫자는 거울처럼 뒤집지 않는다 — 배치만 블루팀과 좌우 대칭:
+   포지션 배지 오른쪽 끝 · 버튼 3개 왼쪽 끝 · 이름/전적/모스트/고승률 오른쪽 정렬 */
+.team-red .slot{direction:rtl;
+  background:linear-gradient(265deg, color-mix(in srgb, var(--red) 19%, transparent), color-mix(in srgb, var(--card) calc(var(--op)*100%), transparent) 58%)}
+.team-red .slot > *{direction:ltr}
+.team-red .slot::before{left:auto; right:0; border-radius:3px 0 0 3px}
+.team-red .slot::after{right:auto; left:-14px}
+.team-red .slot .body{align-items:flex-end; text-align:right}
+.team-red .slot .name-row{flex-direction:row-reverse}
+.team-red .slot .champs{flex-direction:row-reverse}
+.team-red .slot .champs .lbl{margin-right:0; margin-left:1px}
+.team-red .slot .tools{direction:rtl}
+.team-red .slot .tools .tool{direction:ltr}
+.team-red .slot .wrline{left:46px; right:76px}
+.team-red .slot .wrpct{right:auto; text-align:center; transform:translateX(-50%);
+  left:clamp(24px, calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100), calc(100% - 40px))}
+.team-red .slot .wrline i{margin-left:auto;
+  background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
+
+/* ── 🏗️ [17차 id 244] 상단 헤더도 블루팀과 완벽한 좌우 대칭 ──
+   블루팀: [🦊 BLUE TEAM | 밴 추천: …] ……… [멀티서치]
+   레드팀: [멀티서치] ……… [밴 추천: … | RED TEAM 🦊]
+   (거울은 순서·정렬만 뒤집고 크기·간격은 그대로 → 양쪽이 정확히 같은 거리로 마주 본다) */
+.team-red .team-head{flex-direction:row-reverse}
+.team-red .team-head .multi{margin-left:0; margin-right:0}
+.team-red .team-head .team-ban{text-align:right}
+.team-red .team-head .ban-icons{justify-content:flex-end}
+
+/* ── 오른쪽 패널(아리 + 시너지 + 레이더) ─────────────────── */
+.side{position:relative; min-height:0; border-radius:var(--radius); overflow:hidden;
+  border:1px solid color-mix(in srgb, var(--purple) 26%, var(--line));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, transparent), color-mix(in srgb, var(--bg) 98%, transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*50px) color-mix(in srgb, var(--purple) 20%, transparent)}
+.side-art{position:absolute; inset:0; overflow:hidden}
+/* 아리 일러스트 끔(기본) — 패널은 테마 색 + 은은한 빛만.
+   카드 배치·간격·크기는 일러스트 ON/OFF 와 완전히 같다 — 여기서는 배경색만 바꾼다.
+   (위치를 바꾸는 규칙을 넣으면 토글할 때 카드가 위아래로 흔들린다) */
+.side.no-art{background:
+    radial-gradient(120% 55% at 82% -12%, color-mix(in srgb, var(--purple) 18%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, transparent), color-mix(in srgb, var(--bg) 99%, transparent))}
+.side-video,.side-poster{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 22%;
+  -webkit-user-drag:none}
+.side-poster{display:none}
+html[data-anim="off"] .side-video{display:none}
+html[data-anim="off"] .side-poster{display:block}
+.side-veil{position:absolute; inset:0; pointer-events:none;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, transparent) 0%, transparent 26%, transparent 52%, color-mix(in srgb, var(--bg) 88%, transparent) 88%),
+    linear-gradient(90deg, color-mix(in srgb, var(--bg) 96%, transparent) 0%, color-mix(in srgb, var(--bg) 45%, transparent) 26%, transparent 55%)}
+
+.side-stack{position:relative; height:100%; display:flex; flex-direction:column; gap:8px; padding:10px}
+.synergy{position:relative; border-radius:14px; padding:8px 11px 9px; overflow:hidden;
+  background:color-mix(in srgb, var(--card) 88%, transparent);
+  border:1px solid color-mix(in srgb, var(--line) 90%, transparent); flex:0 0 auto}
+.synergy header{display:flex; align-items:center; gap:7px}
+.synergy h3{margin:0; font-size:calc(13px * var(--fs)); font-weight:800; letter-spacing:.1px; color:var(--text)}
+.syn-ico{width:18px; height:18px; flex:0 0 auto; display:inline-block}
+.pill{margin-left:auto; font-size:calc(9.5px * var(--fs)); font-weight:800; letter-spacing:.3px;
+  border-radius:999px; padding:2px 9px; border:1px solid transparent}
+.syn-lines{margin-top:5px; display:flex; flex-direction:column; gap:3px; max-height:calc(58px * var(--fs)); overflow:auto; scrollbar-width:thin}
+.syn-lines p{margin:0; font-size:calc(11.5px * var(--fs)); color:var(--sub); line-height:1.45; word-break:keep-all}
+.synergy-good{border-color:color-mix(in srgb, var(--green) 34%, var(--line));
+  box-shadow:inset 3px 0 0 color-mix(in srgb, var(--green) 80%, transparent), 0 0 calc(var(--glow)*22px) color-mix(in srgb, var(--green) 16%, transparent)}
+.synergy-good .syn-ico{color:var(--green)}
+.synergy-good .pill{color:var(--green); border-color:color-mix(in srgb, var(--green) 50%, transparent); background:color-mix(in srgb, var(--green) 14%, transparent)}
+.synergy-warn{border-color:color-mix(in srgb, var(--warn) 34%, var(--line));
+  box-shadow:inset 3px 0 0 color-mix(in srgb, var(--warn) 80%, transparent), 0 0 calc(var(--glow)*22px) color-mix(in srgb, var(--warn) 14%, transparent)}
+.synergy-warn .syn-ico{color:var(--warn)}
+.synergy-warn .pill{color:var(--warn); border-color:color-mix(in srgb, var(--warn) 50%, transparent); background:color-mix(in srgb, var(--warn) 14%, transparent)}
+.synergy-danger{border-color:color-mix(in srgb, var(--red) 34%, var(--line));
+  box-shadow:inset 3px 0 0 color-mix(in srgb, var(--red) 80%, transparent), 0 0 calc(var(--glow)*22px) color-mix(in srgb, var(--red) 16%, transparent)}
+.synergy-danger .syn-ico{color:var(--red)}
+.synergy-danger .pill{color:var(--red); border-color:color-mix(in srgb, var(--red) 50%, transparent); background:color-mix(in srgb, var(--red) 14%, transparent)}
+.synergy.calm{box-shadow:inset 3px 0 0 color-mix(in srgb, var(--line-strong) 90%, transparent)}
+
+.bubble{position:relative; margin:2px 4px 2px auto; max-width:96%; display:flex; align-items:center; gap:8px;
+  padding:8px 12px; border-radius:999px; flex:0 0 auto;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--cyan) 15%, var(--card)), color-mix(in srgb, var(--cyan) 8%, var(--bg-bar)));
+  border:1px solid color-mix(in srgb, var(--cyan) 55%, transparent);
+  box-shadow:0 0 calc(var(--glow)*20px) color-mix(in srgb, var(--cyan) 30%, transparent), inset 0 0 16px color-mix(in srgb, var(--cyan) 12%, transparent)}
+.bubble::after{content:""; position:absolute; left:26px; bottom:-7px; width:12px; height:12px; transform:rotate(45deg);
+  background:color-mix(in srgb, var(--cyan) 8%, var(--bg-bar)); border-right:1px solid color-mix(in srgb, var(--cyan) 55%, transparent);
+  border-bottom:1px solid color-mix(in srgb, var(--cyan) 55%, transparent)}
+.bubble p{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:700; color:var(--text); line-height:1.4;
+  max-height:calc(46px * var(--fs)); overflow:auto; scrollbar-width:thin}
+.bubble-avatar{font-size:calc(15px * var(--fs)); filter:drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 60%, transparent))}
+
+.radar-card{margin-top:auto; border-radius:14px; padding:8px 10px 6px; flex:0 0 auto;
+  background:color-mix(in srgb, var(--card) 90%, transparent);
+  border:1px solid color-mix(in srgb, var(--cyan) 22%, var(--line))}
+.radar-card header{display:flex; align-items:center; gap:8px}
+.radar-card h3{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--sub); letter-spacing:.3px}
+.radar-legend{margin-left:auto; display:flex; align-items:center; gap:5px; font-size:calc(9.5px * var(--fs)); color:var(--mut)}
+.radar-legend i{width:7px; height:7px; border-radius:50%; display:inline-block; margin-left:4px}
+.lg-blue{background:var(--radar-a); box-shadow:0 0 7px var(--radar-a)}
+.lg-red{background:var(--radar-b); box-shadow:0 0 7px var(--radar-b)}
+.radar{width:100%; height:auto; max-height:152px; display:block}
+.radar-grid polygon{fill:none; stroke:color-mix(in srgb, var(--line-strong) 70%, transparent); stroke-width:.7}
+.radar-grid line{stroke:color-mix(in srgb, var(--line-strong) 55%, transparent); stroke-width:.6}
+.radar-shape{stroke-width:1.6; transition:all .55s ease}
+/* id 157 — 레이더 도형은 팀 색(파랑/빨강)이 아니라 테마와 무관한 노랑+보라 */
+.radar-blue{fill:color-mix(in srgb, var(--radar-a) 26%, transparent); stroke:var(--radar-a);
+  filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-a) 75%, transparent))}
+.radar-red{fill:color-mix(in srgb, var(--radar-b) 18%, transparent); stroke:var(--radar-b);
+  filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-b) 65%, transparent))}
+.radar-labels text{font-size:8.5px; fill:var(--mut); font-family:var(--ff); text-anchor:middle; dominant-baseline:middle}
+/* id 183: 각 라인별 승률 그래프(%) — 축 라벨 아래 승률 % + 라인별 승률표 */
+.radar-labels .rd-pct{font-size:8px; font-weight:800; fill:var(--text)}
+.lane-wr{display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:4px; margin:2px 2px 0}
+.lane-wr .lw{display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 2px 4px;
+  border-radius:7px; border:1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  background:color-mix(in srgb, var(--text) 3%, transparent); line-height:1.05}
+.lane-wr .lw b{font-size:calc(8.5px * var(--fs)); font-weight:800; color:var(--mut)}
+.lane-wr .lw em{font-style:normal; font-size:calc(8.5px * var(--fs)); font-weight:900; font-variant-numeric:tabular-nums}
+.lane-wr .lw em.b{color:var(--blue-fg)}
+.lane-wr .lw em.r{color:var(--red-fg)}
+
+/* ── 패널 숨기기·펼치기 (🖥 아리 요청 4) ─────────────────────
+   설정창이 아니라 패널 자체의 작은 버튼으로 접고, 접힌 자리에는 작은 복원 칩만 남긴다. */
+.syn-group{display:flex; flex-direction:column; gap:8px; flex:0 0 auto; min-height:0}
+.mini-btn{position:absolute; right:9px; bottom:5px; display:inline-flex; align-items:center; gap:4px;
+  appearance:none; cursor:pointer; font-family:inherit; font-weight:700; font-size:calc(9.5px * var(--fs)); line-height:1;
+  color:var(--mut); background:color-mix(in srgb, var(--bg) 55%, transparent);
+  border:1px solid color-mix(in srgb, var(--line-strong) 75%, transparent); border-radius:999px; padding:3px 8px;
+  opacity:.72; transition:.15s}
+.mini-btn.inline{position:static; margin-left:2px; padding:2px 7px; opacity:.66; flex:0 0 auto}
+.mini-btn:hover{opacity:1; color:var(--text); border-color:var(--accent)}
+.mini-btn svg{width:11px; height:11px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round}
+#synNemesis{padding-bottom:23px}          /* 우측 하단 숨기기 버튼 자리 */
+.restore-chip{display:flex; align-items:center; justify-content:center; gap:6px; width:100%; flex:0 0 auto;
+  appearance:none; cursor:pointer; font-family:inherit; font-weight:800; font-size:calc(10.5px * var(--fs));
+  color:var(--sub); background:color-mix(in srgb, var(--card) 82%, transparent);
+  border:1px dashed color-mix(in srgb, var(--line-strong) 85%, transparent); border-radius:12px; padding:7px 10px; transition:.15s}
+.restore-chip.bottom{margin-top:auto}      /* 라인 전투력 자리(패널 맨 아래) */
+.restore-chip:hover{color:var(--text); border-style:solid; border-color:var(--accent)}
+.restore-chip svg{width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round}
+
+/* ── 설정 서랍 ───────────────────────────────────────────── */
+.drawer-scrim{position:fixed; inset:0; background:rgba(3,6,12,.55); backdrop-filter:blur(2px); z-index:88}   /* 🏗️ [19차 id 260] 40 → 88: 매치업(45)·대기실 상세(60)보다 항상 위 */
+.drawer{position:fixed; top:0; right:0; bottom:0; width:min(420px, 92vw); z-index:89; display:flex; flex-direction:column;   /* 🏗️ [19차 id 260] 41 → 89 */
+  /* 설정 서랍은 글자 크기(--fs)를 따라가지 않는다 — 슬라이더를 잡고 조절할 때 위 칸들이 커지며
+     페이더가 손가락 밑에서 밀려나지 않게 항상 같은 자리·같은 크기로 고정한다. */
+  --fs:1;
+  font-size:14px;   /* body 의 calc(14px * --fs) 를 물려받지 않고 서랍 자체 글자 크기를 고정 */
+  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border-left:1px solid var(--line-strong);
+  box-shadow:-24px 0 60px rgba(0,0,0,.55); animation:slideIn .22s ease}
+@keyframes slideIn{from{transform:translateX(18px); opacity:.4} to{transform:none; opacity:1}}
+.drawer-head{display:flex; align-items:center; padding:16px 18px 12px; border-bottom:1px solid var(--line)}
+.drawer-head h2{margin:0; font-size:calc(15px * var(--fs)); font-weight:800}
+.x{margin-left:auto; background:transparent; border:0; color:var(--sub); font-size:15px; cursor:pointer; padding:4px 6px; border-radius:8px}
+.x:hover{background:var(--raised); color:var(--text)}
+.drawer-body{padding:14px 18px 24px; overflow:auto; display:flex; flex-direction:column; gap:18px}
+/* 🗺 [2026-12-17 아리 요청 7] 아리 프리셋 전용 슬라이더 묶음 — 서랍의 18px 간격을 그대로 잇는다 */
+.ari-only{display:flex; flex-direction:column; gap:18px; padding-left:10px; border-left:2px solid var(--accent)}
+/* [11차 id 195-1] 미니맵 브리핑 묶음(토글 + 아리 전용 슬라이더) — 서랍의 18px 간격을 그대로 잇는다 */
+#minimapBlock{display:flex; flex-direction:column; gap:18px}
+.set-block h3{margin:0 0 6px; font-size:calc(12.5px * var(--fs)); font-weight:800; color:var(--text);
+  display:flex; align-items:center; gap:8px}
+.set-block h3 output{margin-left:auto; font-size:calc(11px * var(--fs)); color:var(--accent-h); font-weight:800}
+.hint{margin:0 0 8px; font-size:calc(10.5px * var(--fs)); color:var(--mut); line-height:1.5}
+.note{margin:8px 0 0; font-size:calc(11px * var(--fs)); color:var(--cyan); line-height:1.45}
+.segmented{display:flex; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:3px; gap:3px}
+.segmented button{flex:1 1 0; appearance:none; border:0; background:transparent; color:var(--sub); cursor:pointer;
+  font-family:inherit; font-size:calc(11.5px * var(--fs)); font-weight:700; padding:7px 8px; border-radius:8px; transition:.15s}
+.segmented button:hover{color:var(--text)}
+.segmented button.on{background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 10%, transparent));
+  color:var(--text); box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent)}
+.segmented.small button{font-size:calc(10.5px * var(--fs)); padding:6px 4px}
+/* 🧭 [22차 id 275] 시작 탭 — 이름이 길어 두 줄로 감싼다(5개: 2·2·1) */
+.segmented.wrap{flex-wrap:wrap}
+.segmented.wrap button{flex:1 1 calc(50% - 4px); min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ghost{margin-top:8px; appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(11.5px * var(--fs)); color:var(--text); background:var(--raised);
+  border:1px solid var(--line-strong); border-radius:9px; padding:8px 12px}
+.ghost.sm{padding:5px 9px; font-size:calc(10.5px * var(--fs))}
+.ghost:hover{border-color:var(--accent)}
+.switch-row{display:flex; align-items:center; gap:10px; cursor:pointer; font-size:calc(12px * var(--fs)); color:var(--text)}
+.switch-row span{flex:1 1 auto}
+.switch-row input{position:absolute; opacity:0; pointer-events:none}
+.switch{width:42px; height:23px; border-radius:99px; background:var(--bg); border:1px solid var(--line-strong); position:relative; transition:.18s}
+.switch::after{content:""; position:absolute; top:2px; left:2px; width:17px; height:17px; border-radius:50%;
+  background:var(--mut); transition:.18s}
+.switch-row input:checked + .switch{background:color-mix(in srgb, var(--accent) 32%, transparent); border-color:var(--accent)}
+.switch-row input:checked + .switch::after{left:21px; background:var(--accent-h); box-shadow:0 0 10px var(--accent)}
+/* 🎵 [18차 id 256] 아리 일러스트 BGM 컨트롤 — 토글 바로 아래(일러스트가 켜졌을 때만) */
+.bgm-bar{display:flex; align-items:center; gap:8px; margin-top:9px; padding:8px 10px;
+  background:var(--bg); border:1px solid var(--line-strong); border-radius:11px}
+.bgm-bar[hidden]{display:none !important}
+.bgm-btn{width:28px; height:28px; flex:0 0 auto; appearance:none; cursor:pointer; font-family:inherit;
+  font-size:calc(11px * var(--fs)); color:var(--text); background:var(--raised);
+  border:1px solid var(--line-strong); border-radius:8px; line-height:1}
+.bgm-btn:hover{border-color:var(--accent); color:var(--accent-h)}
+.bgm-btn.on{border-color:var(--accent); color:var(--accent-h);
+  box-shadow:0 0 10px color-mix(in srgb, var(--accent) 40%, transparent)}
+.bgm-track{flex:1 1 auto; min-width:52px; height:6px; border-radius:99px; background:var(--line-strong);
+  position:relative; cursor:pointer; overflow:hidden}
+.bgm-fill{position:absolute; left:0; top:0; bottom:0; width:0%; border-radius:99px;
+  background:linear-gradient(90deg, var(--accent), var(--accent-h))}
+.bgm-time{font-size:calc(10px * var(--fs)); color:var(--mut); font-variant-numeric:tabular-nums;
+  min-width:32px; text-align:right}
+.bgm-ico{font-size:calc(10.5px * var(--fs)); color:var(--sub)}
+.bgm-bar input[type=range].bgm-vol{width:74px; flex:0 0 auto}
+.bgm-vlab{font-size:calc(10px * var(--fs)); color:var(--mut); font-variant-numeric:tabular-nums; min-width:28px}
+.swatches{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px}
+.swatch{cursor:pointer; border-radius:10px; overflow:hidden; border:2px solid var(--line); background:var(--bg); padding:0; text-align:left}
+.swatch.on{border-color:var(--accent); box-shadow:0 0 14px color-mix(in srgb, var(--accent) 45%, transparent)}
+.swatch .pv{height:44px; position:relative}
+.swatch .pv i{position:absolute; left:6px; right:6px; border-radius:3px}
+.swatch .pv .bar{top:0; height:8px; border-radius:0}
+.swatch .pv .a{top:16px; bottom:6px; width:38%; right:auto}
+.swatch .pv .b{top:16px; bottom:6px; left:46%}
+.swatch .nm{display:block; padding:4px 6px; font-size:calc(9.5px * var(--fs)); color:var(--sub); font-weight:700}
+.swatch.on .nm{color:var(--text)}
+.accent-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+input[type=color]{width:38px; height:30px; border:1px solid var(--line-strong); border-radius:8px; background:var(--bg); padding:2px; cursor:pointer}
+.accent-chips{display:flex; gap:6px}
+.accent-chips button{width:22px; height:22px; border-radius:50%; border:2px solid transparent; cursor:pointer}
+.accent-chips button.on{border-color:#fff; box-shadow:0 0 10px rgba(255,255,255,.35)}
+input[type=range]{width:100%; appearance:none; height:4px; border-radius:99px; background:var(--line-strong); outline:none}
+input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px; border-radius:50%; background:var(--accent-h);
+  border:2px solid var(--bg); box-shadow:0 0 10px var(--accent); cursor:pointer}
+.drawer-foot{margin:0; font-size:calc(10px * var(--fs)); color:var(--mut); line-height:1.5}
+.drawer-foot b{color:var(--text)}
+/* 설정 저장 버튼 — 서랍 하단에 고정, 바뀐 게 있을 때만 강조된다 */
+.drawer-actions{display:flex; align-items:center; gap:10px; flex:0 0 auto;
+  padding:12px 18px 14px; border-top:1px solid var(--line);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--bg-bar) 60%, transparent), var(--bg-bar))}
+.dirty-note{font-size:calc(10px * var(--fs)); font-weight:800; color:var(--warn)}
+.save-btn{margin-left:auto; min-width:118px; appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(12px * var(--fs)); color:var(--text); background:var(--raised); border:1px solid var(--line-strong);
+  border-radius:10px; padding:10px 16px; transition:.15s}
+.save-btn:disabled{opacity:.45; cursor:default}
+.save-btn.is-dirty{background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 40%, transparent), color-mix(in srgb, var(--accent) 16%, transparent));
+  border-color:var(--accent); box-shadow:0 0 16px color-mix(in srgb, var(--accent) 35%, transparent)}
+.save-btn:hover:not(:disabled){border-color:var(--accent)}
+/* 저장하지 않고 닫기 경고 */
+.modal-scrim{position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding:20px;
+  background:rgba(3,6,12,.62); backdrop-filter:blur(2px)}
+.modal{width:min(430px, 94vw); --fs:1; font-size:14px; color:var(--text);
+  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border:1px solid var(--line-strong);
+  border-radius:16px; padding:20px 22px 16px; box-shadow:0 26px 70px rgba(0,0,0,.6)}
+.modal h3{margin:0 0 8px; font-size:16px; font-weight:800}
+.modal-q{margin:0 0 16px; font-size:12.5px; color:var(--sub); line-height:1.65; word-break:keep-all}
+.modal-actions{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+.modal-actions .ghost{margin-top:0}
+.modal-actions .save-btn{margin-left:0; min-width:0}
+.voice-preview{margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.voice-preview .ghost{margin-top:0}
+.voice-now{font-size:calc(10px * var(--fs)); color:var(--mut)}
+
+/* ── 토스트 ──────────────────────────────────────────────── */
+.toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:96;   /* 🏗️ [19차 id 260] 설정 서랍(89) 위에 보이도록 60 → 96 */
+  background:color-mix(in srgb, var(--bg-bar) 96%, transparent); border:1px solid var(--line-strong);
+  color:var(--text); font-size:calc(11.5px * var(--fs)); font-weight:700; padding:10px 16px; border-radius:999px;
+  box-shadow:0 10px 30px rgba(0,0,0,.45)}
+
+/* ── 애니메이션 끄기(사양 절약) — 움직임·글로우만 끈다.
+   우측 패널(시너지·인간상성·레이더)의 불투명도는 켜든 끈든 같다(여기서 건드리지 않는다). ── */
+html[data-anim="off"] *{animation:none !important; transition:none !important}
+html[data-anim="off"] .dot,html[data-anim="off"] .ping{box-shadow:none}
+html[data-anim="off"] .team-blue,html[data-anim="off"] .team-red{box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:none}
+
+/* 애니메이션 켜짐 — [2026-12-17] 늘 도는 효과는 두지 않는다.
+   팀 패널 숨쉬기(box-shadow 블러 애니메이션)·슬롯 막대 깜빡임은 화면을 안 건드려도 매 프레임 팀 패널을 다시 그려
+   GPU 그리기가 꺼진 PC·고주사율 모니터에서 CPU 를 크게 먹었다(크로미움 실측 0.6% → 243%). 글로우는 .team-blue/.team-red 의 고정값으로 남는다.
+   ON 은 등장·전환(트랜지션·팝업 애니메이션)만 켠다. 무한 반복 애니메이션을 다시 넣지 말 것. */
+
+/* ── 좁은 화면(최소 1180) 대응 ───────────────────────────── */
+@media (max-width:1600px){
+  .tabs{gap:0; padding:5px 8px}
+  .topbar{gap:10px}
+  .credit{display:none}
+  .coupang-body small{display:none}
+  .coupang{min-width:0; max-width:230px}
+  .tab{padding:6px 9px; font-size:calc(12px * var(--fs))}
+  .tab-flame{display:none}
+}
+@media (max-width:1420px){
+  .coupang{min-width:0; max-width:250px}
+  .coupang-body small{display:none}
+  .chip-btn span{display:none}
+  .chip-btn{padding:8px}
+}
+@media (max-width:1360px){
+  .credit{display:none}
+  .coupang-body small{display:none}
+  .coupang{min-width:0; padding:6px 8px}
+  .team-title{font-size:calc(18px * var(--fs)); letter-spacing:.6px}
+  .team-crest{width:32px; height:32px}
+}
+@media (max-height:840px){
+  /* [14차 id 216-2] 모스트픽·고승률픽을 숨기지 않는다 — 작은 칩으로 한 줄에 전부 보이게 */
+  .champs{display:flex; min-height:16px; gap:3px; overflow:hidden}
+  .champ-ico{width:16px; height:16px; border-radius:4px}
+  .champ-txt{font-size:calc(9px * var(--fs)); padding:1px 4px}
+  .champs .lbl{font-size:calc(8.5px * var(--fs))}
+  .name{font-size:calc(18px * var(--fs))}
+  .slot{padding:7px 11px 9px}
+  .team-head{padding-bottom:6px}
+  /* [16차 id 240] 카드가 낮아지면 글씨가 픽 아이콘에 붙으므로 그만큼만 살짝 줄인다 */
+  .wrpct{font-size:calc(9.5px * var(--fs)); bottom:7px}
+}
+@media (max-width:1280px){
+  .brand-text{display:none}
+  .name{font-size:calc(18px * var(--fs))}
+  .sub{font-size:calc(12px * var(--fs))}
+  .slots{gap:7px}
+  .meta{font-size:calc(10px * var(--fs))}
+  .tabs{padding:5px 6px}
+  .tab{padding:6px 8px; font-size:calc(11.5px * var(--fs))}
+  .tab-flame{display:none}
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   🪟 [13차 id 212] 최소 창 크기(웹 창 min_size 1180×720) 대응
+   · 아리님: "창을 가장 작게 했을 때 텍스트·그래픽이 겹치고 위치가 이상한 부분"
+   · 1600×900 기본 해상도에는 손대지 않는다 — 미디어쿼리 안에서만 줄인다.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 좁은 폭(≤1400) ───────────────────────────────────────────── */
+@media (max-width:1400px){
+  /* 쿠팡 파트너스 배지 — 좁아지면 'coupang' 글자가 빨간 배지 밖으로 삐져나온다 */
+  .coupang-logo{padding-right:7px}
+  .coupang-logo span{white-space:nowrap; font-size:calc(10px * var(--fs)); padding:3px 5px; letter-spacing:-.2px}
+  .coupang-body b{white-space:nowrap}
+  .coupang-body em{white-space:nowrap}
+
+  /* 대기실 머리 — '행을 누르면 멤버 팝업' 안내가 인원 수와 겹치지 않게 말줄임 */
+  .lobby-head{gap:5px}
+  .lobby-head em{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+  /* 레이더 카드 머리 — 제목·범례·확대 버튼이 한 줄에 안 들어가면 다음 줄로 내린다 */
+  .radar-card header{flex-wrap:wrap; row-gap:1px; column-gap:6px}
+  .radar-card h3{white-space:nowrap}
+  .radar-legend{font-size:calc(9px * var(--fs)); gap:4px; white-space:nowrap}
+  .radar-legend i{margin-left:3px}
+
+  /* 메모 머리 — '자동 저장'·'접기'가 붙어 보이지 않게 */
+  .memo-head{gap:6px}
+  .memo-head span{white-space:nowrap}
+}
+
+/* ── 낮은 높이(≤820) ──────────────────────────────────────────── */
+@media (max-height:820px){
+  /* 대기실 10명 — 높이가 모자라면 줄을 찌그러뜨리지 말고 스크롤한다(글자 잘림 방지) */
+  .lobby-list{overflow-y:auto; overflow-x:hidden; padding-right:2px; scrollbar-width:thin}
+  .lobby-row{flex:0 0 auto; min-height:32px; padding:2px 9px}
+  .lobby-row .rr-id{overflow:hidden}
+
+  /* 6지표 레이더 — 안내문은 두 줄까지만(카드가 밖으로 밀리지 않게) */
+  .radar-card{padding:6px 9px 5px}
+  .radar-hint{font-size:calc(8px * var(--fs)); line-height:1.35}
+  .radar-hex{max-height:132px}
+  .lane-wr .lw{padding:2px 2px 3px}
+
+  /* 시너지 카드 — 세로 여백만 살짝 줄인다 */
+  .synergy{padding:6px 10px 7px}
+  .syn-lines{max-height:calc(48px * var(--fs))}
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   🪟 [14차 id 216-1] 큰 글씨가 창 높이에 맞춰 자연스럽게 줄어든다
+   · 900px 높이 = 지금 값 그대로(1600×900 기준), 720px(최소 창)에서 가장 작다.
+   · 그 사이는 연속으로 줄어 창을 줄일 때 '덜컥' 바뀌지 않는다.
+   · --fs(사용자 글자 크기 설정)는 그대로 곱해진다.
+   ═══════════════════════════════════════════════════════════════════ */
+.name{font-size:calc(clamp(18px, calc(21px - (900px - 100vh) * 0.01667), 21px) * var(--fs))}
+.team-title{font-size:calc(clamp(18px, calc(21px - (900px - 100vh) * 0.01667), 21px) * var(--fs))}
+
+/* ══════════════════════════════════════════════════════════════════
+   💝 [21차 id 270] 후원하기 모달 — 창 크기(1600×900 · 1180×720 · 더 낮은 창)에서도
+   위/아래/좌/우로 잘리지 않는다.
+   · 스크림: 화면 전체 + 스크롤 가능 + 가운데 정렬은 margin:auto 로(플렉스 가운데 정렬은
+     내용이 화면보다 길면 위쪽이 잘린다 — 그게 예전 '잘림'의 원인).
+   · 카드: max-height 안에서 스스로 스크롤(overflow-y:auto) — 버튼까지 항상 닿는다.
+   ══════════════════════════════════════════════════════════════════ */
+.donate-scrim{position:fixed; inset:0; z-index:60; display:flex; overflow:auto; padding:16px;
+  background:rgba(3,6,12,.62); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px)}
+.donate-card{width:min(420px, 100%); max-height:calc(100vh - 32px); margin:auto; overflow-y:auto;
+  overscroll-behavior:contain; scrollbar-gutter:stable;
+  background:linear-gradient(180deg,#111a29,#0a0f1a); border:1px solid var(--line-strong); border-radius:16px;
+  padding:18px 20px 16px; box-shadow:0 24px 60px rgba(0,0,0,.6); color:var(--text)}
+.donate-head{display:flex; align-items:center; gap:8px; margin-bottom:8px}
+.donate-head h2{margin:0; font-family:"Squad Display",var(--ff); font-size:calc(16px * var(--fs));
+  font-weight:800; color:var(--gold); letter-spacing:.2px}
+.donate-x{margin-left:auto; flex:0 0 auto; width:26px; height:26px; display:flex; align-items:center; justify-content:center;
+  background:transparent; border:1px solid var(--line); border-radius:8px; color:var(--sub);
+  font-size:calc(12px * var(--fs)); cursor:pointer; transition:.15s}
+.donate-x:hover{background:var(--raised); color:var(--text); border-color:var(--line-strong)}
+.donate-desc{margin:0 0 12px; font-size:calc(12px * var(--fs)); color:var(--sub); line-height:1.6}
+.donate-acct{background:var(--raised); border:1px solid var(--line); border-radius:12px; padding:12px 14px}
+.donate-acct .dbank{font-size:calc(11px * var(--fs)); color:var(--sub)}
+.donate-acct .dnum{font-family:"Squad Display",var(--ff); font-size:calc(21px * var(--fs)); font-weight:800;
+  letter-spacing:.5px; line-height:1.25; word-break:break-all}
+.donate-acct .dname{font-size:calc(11px * var(--fs)); color:var(--sub)}
+.donate-btns{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+.donate-btns .donate-close{margin-left:auto}
+/* 낮은 창(≤760) — 여백·글자를 줄여 스크롤 없이도 다 보이게 */
+@media (max-height:760px){
+  .donate-scrim{padding:10px}
+  .donate-card{max-height:calc(100vh - 20px); padding:14px 16px 12px; border-radius:14px}
+  .donate-head h2{font-size:calc(15px * var(--fs))}
+  .donate-desc{margin-bottom:9px; font-size:calc(11px * var(--fs)); line-height:1.5}
+  .donate-acct{padding:9px 12px; border-radius:10px}
+  .donate-acct .dnum{font-size:calc(19px * var(--fs))}
+  .donate-btns{margin-top:11px; gap:6px}
+}
+@media (max-height:620px){
+  .donate-desc .donate-desc-br{display:none}
+  .donate-acct .dnum{font-size:calc(17px * var(--fs))}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   🎖 [21차 id 271] 메인 10인 카드 — 닉네임 옆 내부티어 배지 + 솔랭 티어
+   · 블루는 이름 오른쪽으로 [내부티어][솔랭], 레드는 .team-red .name-row 의 row-reverse 로
+     좌우가 그대로 뒤집혀 대칭이 유지된다(추가 규칙 없음).
+   · 이름(.name)만 줄어들고(flex:1 + ellipsis) 배지는 절대 찌그러지지 않는다(flex:0 0 auto).
+   ══════════════════════════════════════════════════════════════════ */
+.itier{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  font-family:"Squad Tech","Squad Display",var(--ff); font-size:calc(10px * var(--fs)); font-weight:800;
+  letter-spacing:.2px; line-height:1; padding:3px 5px; border-radius:6px; white-space:nowrap;
+  color:var(--text); background:color-mix(in srgb, var(--line) 62%, transparent);
+  border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)}
+.itier.is-high{color:#161009; background:linear-gradient(180deg, var(--gold), color-mix(in srgb, var(--gold) 72%, #000));
+  border-color:color-mix(in srgb, var(--gold) 80%, #000)}
+.itier[hidden]{display:none}
+.stier{flex:0 0 auto; display:inline-flex; align-items:center; gap:3px; white-space:nowrap;
+  font-size:calc(10.5px * var(--fs)); line-height:1; color:var(--sub)}
+.stier b{font-weight:800; color:var(--text); font-size:calc(10.5px * var(--fs))}
+.stier i{font-style:normal; font-size:calc(9px * var(--fs)); color:var(--mut); letter-spacing:.1px}
+.stier-emblem{width:14px; height:14px; object-fit:contain; flex:0 0 auto;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.stier[data-tier="UNRANKED"]{color:var(--mut)}
+.stier[data-tier="UNRANKED"] b{color:var(--mut); font-weight:700}
+.stier[hidden]{display:none}
+/* 좁거나 낮은 창(최소 창 1180×720) — 배지는 한 단계 작게, 이름 칸을 지킨다 */
+@media (max-width:1500px), (max-height:820px){
+  .itier{font-size:calc(9.5px * var(--fs)); padding:2px 4px; border-radius:5px}
+  .stier{gap:2px}
+  .stier b{font-size:calc(9.5px * var(--fs))}
+  .stier i{font-size:calc(8.5px * var(--fs))}
+  .stier-emblem{width:12px; height:12px}
+}
+/* 아주 좁은 창에서는 엠블럼을 감춰 글자 칸을 지킨다(라벨은 그대로) */
+@media (max-width:1240px){
+  .stier-emblem{display:none}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   🎮 [22차 id 276·277] 상단 메뉴 패널 — 팀초대 · 호출자초대 · 내전진행 · 팀뽑선정
+   · 후원 모달과 같은 방식: 스크림이 스크롤되고 카드는 max-height 안에서 스스로 스크롤된다
+     (최소 창 1180×720 · 큰 글씨에서도 잘리지 않는다).
+   · 목록·결과는 테마 변수만 써서 다크·라이트 모두 대응한다.
+   ══════════════════════════════════════════════════════════════════ */
+.act-scrim{position:fixed; inset:0; z-index:88; display:flex; align-items:center; justify-content:center;
+  padding:22px; overflow:auto; background:rgba(3,6,12,.66)}
+.act-card{width:min(560px, 96vw); max-height:calc(100vh - 44px); display:flex; flex-direction:column;
+  --fs:1; color:var(--text); background:linear-gradient(180deg, var(--bg-bar), var(--bg));
+  border:1px solid var(--line-strong); border-radius:16px; box-shadow:0 26px 70px rgba(0,0,0,.6)}
+.act-card.is-wide{width:min(780px, 96vw)}
+.act-head{display:flex; align-items:center; gap:9px; padding:15px 18px 2px}
+.act-head h2{margin:0; font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text)}
+.act-badge{font-size:calc(9.5px * var(--fs)); font-weight:800; letter-spacing:.4px; color:var(--sub);
+  border:1px solid var(--line-strong); border-radius:999px; padding:2px 8px}
+.act-x{margin-left:auto; width:28px; height:28px; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+  appearance:none; cursor:pointer; color:var(--sub); background:transparent; border:1px solid transparent;
+  border-radius:8px; font-size:13px}
+.act-x:hover{color:var(--text); border-color:var(--line-strong); background:var(--raised)}
+.act-sub{margin:6px 18px 0; font-size:calc(11px * var(--fs)); color:var(--sub); line-height:1.55; word-break:keep-all}
+.act-body{flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 18px 4px; display:flex;
+  flex-direction:column; gap:8px}
+.act-foot{flex:0 0 auto; display:flex; align-items:center; gap:7px; flex-wrap:wrap;
+  padding:11px 18px 14px; border-top:1px solid var(--line)}
+.act-foot .ghost{margin-top:0}
+.act-foot .act-right{margin-left:auto}
+.act-count{font-size:calc(10.5px * var(--fs)); font-weight:800; color:var(--mut)}
+.act-empty{font-size:calc(11.5px * var(--fs)); color:var(--sub); line-height:1.6; padding:14px 4px; text-align:center}
+.act-msg{font-size:calc(11.5px * var(--fs)); font-weight:700; line-height:1.6; padding:10px 12px; border-radius:10px;
+  word-break:keep-all}
+.act-msg.is-ok{color:var(--text); background:color-mix(in srgb, var(--green) 14%, transparent);
+  border:1px solid color-mix(in srgb, var(--green) 38%, var(--line))}
+.act-msg.is-warn{color:var(--text); background:color-mix(in srgb, var(--warn) 14%, transparent);
+  border:1px solid color-mix(in srgb, var(--warn) 40%, var(--line))}
+.act-hint{margin:2px 0 0; font-size:calc(10.5px * var(--fs)); color:var(--mut); line-height:1.5}
+.act-list{display:flex; flex-direction:column; gap:5px}
+.act-row{display:flex; align-items:center; gap:9px; cursor:pointer; padding:7px 10px; border-radius:9px;
+  border:1px solid color-mix(in srgb, var(--line-strong) 55%, var(--line));
+  background:color-mix(in srgb, var(--card) 80%, transparent)}
+.act-row:hover{border-color:color-mix(in srgb, var(--accent) 55%, var(--line))}
+.act-row.is-me{opacity:.72; cursor:default}
+.act-row.is-dummy{cursor:default; border-style:dashed}
+.act-row input{width:15px; height:15px; flex:0 0 auto; accent-color:var(--accent); cursor:pointer}
+.act-nm{font-size:calc(12px * var(--fs)); font-weight:800; color:var(--text); min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.act-riot{margin-left:auto; font-size:calc(10px * var(--fs)); color:var(--sub); white-space:nowrap}
+.act-tag{font-size:calc(9.5px * var(--fs)); font-weight:800; color:var(--accent-h); white-space:nowrap}
+.act-add{display:flex; align-items:center; gap:8px; margin-top:4px}
+.act-add span{font-size:calc(10.5px * var(--fs)); font-weight:800; color:var(--sub); white-space:nowrap}
+.act-add input{flex:1 1 auto; min-width:0; appearance:none; font-family:inherit; font-size:calc(11.5px * var(--fs));
+  color:var(--text); background:var(--bg); border:1px solid var(--line-strong); border-radius:9px; padding:7px 10px}
+.act-add input:focus{outline:none; border-color:var(--accent)}
+.act-menu{display:flex; flex-direction:column; gap:8px}
+.act-menu button{display:flex; flex-direction:column; gap:3px; align-items:flex-start; text-align:left;
+  appearance:none; cursor:pointer; font-family:inherit; color:var(--text); background:var(--card);
+  border:1px solid var(--line-strong); border-radius:12px; padding:12px 14px; transition:.15s}
+.act-menu button:hover{border-color:var(--accent); background:var(--raised)}
+.act-menu button b{font-size:calc(12.5px * var(--fs)); font-weight:900}
+.act-menu button span{font-size:calc(10.5px * var(--fs)); color:var(--sub); line-height:1.5; word-break:keep-all}
+/* 내전진행 — 진행 상태 */
+.scrim-head{display:flex; align-items:baseline; gap:9px; flex-wrap:wrap}
+.scrim-phase{font-size:calc(13px * var(--fs)); font-weight:900; color:var(--accent-h)}
+.scrim-line{font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--text)}
+.scrim-teams{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.scrim-team{border-radius:11px; padding:9px 11px; border:1px solid var(--line-strong); background:var(--card)}
+.scrim-team h4{margin:0 0 5px; font-size:calc(10.5px * var(--fs)); font-weight:900; letter-spacing:.3px}
+.scrim-team.is-blue h4{color:var(--blue-fg)}
+.scrim-team.is-red h4{color:var(--red-fg)}
+.scrim-team p{margin:0; font-size:calc(11.5px * var(--fs)); color:var(--text); line-height:1.55; word-break:keep-all}
+.scrim-meta{margin:0; font-size:calc(10.5px * var(--fs)); color:var(--mut); line-height:1.5}
+.scrim-modes{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px}
+.scrim-modes span{font-size:calc(10.5px * var(--fs)); font-weight:800; color:var(--sub)}
+.scrim-modes em{font-style:normal; font-size:calc(10.5px * var(--fs)); color:var(--mut)}
+.scrim-modes .gp-chip{appearance:none; cursor:pointer; font-family:inherit; font-size:calc(10.5px * var(--fs));
+  font-weight:800; color:var(--sub); background:var(--bg); border:1px solid var(--line-strong);
+  border-radius:999px; padding:4px 11px}
+.scrim-modes .gp-chip.is-on{color:var(--text); border-color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 20%, transparent)}
+.scrim-log{margin:2px 0 0; padding:9px 11px; max-height:170px; overflow:auto; white-space:pre-wrap; word-break:break-word;
+  font-family:"Squad Tech",var(--ff); font-size:calc(10px * var(--fs)); line-height:1.55; color:var(--sub);
+  background:var(--bg); border:1px solid var(--line); border-radius:10px}
+/* 팀뽑선정 — 결과 */
+.tp-caps{display:flex; align-items:center; justify-content:center; gap:14px; padding:8px 0}
+.tp-cap{display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0}
+.tp-cap i{font-style:normal; font-size:calc(9.5px * var(--fs)); font-weight:800; color:var(--mut); letter-spacing:.4px}
+.tp-cap b{font-size:calc(17px * var(--fs)); font-weight:900; color:var(--text)}
+.tp-cap span{font-size:calc(10.5px * var(--fs)); color:var(--sub)}
+.tp-vs{font-size:calc(11px * var(--fs)); font-weight:900; color:var(--accent-h)}
+.tp-teams{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+.tp-team{border-radius:12px; padding:10px 12px; border:1px solid var(--line-strong); background:var(--card)}
+.tp-team h4{margin:0 0 7px; font-size:calc(11.5px * var(--fs)); font-weight:900}
+.tp-team h4 em{font-style:normal; font-size:calc(9.5px * var(--fs)); font-weight:800; color:var(--mut); margin-left:4px}
+.tp-team.is-a h4{color:var(--blue-fg)}
+.tp-team.is-b h4{color:var(--red-fg)}
+.tp-team ul{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:3px}
+.tp-team li{display:flex; align-items:baseline; gap:5px; font-size:calc(11px * var(--fs)); color:var(--text); min-width:0}
+.tp-team li b{font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.tp-team li i{font-style:normal; font-size:calc(9.5px * var(--fs)); color:var(--sub)}
+.tp-team li u{text-decoration:none; font-size:calc(9.5px * var(--fs)); font-weight:800; color:var(--accent-h)}
+.tp-team li s{text-decoration:none; margin-left:auto; font-size:calc(9.5px * var(--fs)); color:var(--mut)}
+@media (max-height:760px){
+  .act-card{max-height:calc(100vh - 24px)}
+  .act-scrim{padding:12px}
+  .scrim-log{max-height:120px}
+}

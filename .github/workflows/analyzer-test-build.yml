@@ -1,0 +1,78 @@
+name: Analyzer test build (no release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '빌드할 브랜치/커밋 (비우면 이 워크플로가 있는 브랜치)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.6'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller==6.21.0
+
+      - name: Write secret files
+        shell: pwsh
+        env:
+          CREDENTIALS_JSON_B64: ${{ secrets.CREDENTIALS_JSON_B64 }}
+          APP_SECRETS_B64: ${{ secrets.APP_SECRETS_B64 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CREDENTIALS_JSON_B64)) { throw "CREDENTIALS_JSON_B64 secret missing" }
+          if ([string]::IsNullOrWhiteSpace($env:APP_SECRETS_B64)) { throw "APP_SECRETS_B64 secret missing" }
+          $cred = ($env:CREDENTIALS_JSON_B64 -replace '\s','')
+          $apps = ($env:APP_SECRETS_B64 -replace '\s','')
+          [IO.File]::WriteAllBytes("$PWD/credentials.json.json", [Convert]::FromBase64String($cred))
+          [IO.File]::WriteAllBytes("$PWD/app_secrets.py", [Convert]::FromBase64String($apps))
+
+      - name: Run hybrid UI tests
+        run: python web_ui_test.py
+
+      - name: Build with PyInstaller
+        run: pyinstaller --clean --noconfirm squad_analyzer.spec
+
+      - name: Verify bundle
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/squad_analyzer/squad_analyzer.exe")) { throw "squad_analyzer.exe not found" }
+          if (-not (Test-Path "dist/squad_analyzer/_internal/_tcl_data")) { throw "_tcl_data missing" }
+          if (-not (Test-Path "dist/squad_analyzer/_internal/_tk_data")) { throw "_tk_data missing" }
+          if (-not (Test-Path "dist/squad_analyzer/_internal/web_ui/index.html")) { throw "web_ui/index.html missing" }
+          if (-not (Test-Path "dist/squad_analyzer/_internal/web_ui/assets/ahri.mp4")) { throw "web_ui/assets missing" }
+          if (-not (Test-Path "dist/squad_analyzer/_internal/webview")) { Write-Host "::warning::webview 폴더가 안 보입니다 — 저사양 모드로 뜰 수 있습니다" }
+          "version.txt = " + (Get-Content ../version.txt -Raw) | Write-Host
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Compress-Archive -Path "dist/squad_analyzer" -DestinationPath "release/squad_analyzer_testbuild.zip" -Force
+          $h = (Get-FileHash "release/squad_analyzer_testbuild.zip" -Algorithm SHA256).Hash
+          $v = (Get-Content ../version.txt -Raw)
+          "테스트 빌드 (정식 릴리스 아님) · version.txt=$v`nSHA256: $h`n커밋: ${{ github.sha }}" |
+            Out-File -FilePath release/testbuild.txt -Encoding utf8
+
+      - name: Upload test build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: squad_analyzer-testbuild
+          path: |
+            desktop/release/squad_analyzer_testbuild.zip
+            desktop/release/testbuild.txt
+          retention-days: 30

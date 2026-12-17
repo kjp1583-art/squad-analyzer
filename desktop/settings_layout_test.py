@@ -49,7 +49,7 @@ class T_SourceContract(unittest.TestCase):
         self.assertGreaterEqual(len(cards), 12)
         secs = [n for n in ast.walk(_method("create_widgets"))
                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "_section"]
-        self.assertEqual([s.args[1].value for s in secs], ["실행 · 창", "화면 표시", "로비 · 밴픽", "음성"])
+        self.assertEqual([s.args[1].value for s in secs], ["실행 · 창", "테마", "화면 표시", "로비 · 밴픽", "음성"])
 
     def test_descriptions_are_short(self):
         for c in _card_calls():
@@ -63,7 +63,7 @@ class T_SourceContract(unittest.TestCase):
         used = set(re.findall(r"self\.(var_\w+)\.get\(\)", ast.get_source_segment(SRC_TEXT, _method("apply_settings"))))
         made = set()
         body = _method("create_widgets")
-        for n in ast.walk(body):
+        for n in list(ast.walk(body)) + list(ast.walk(_method("_build_theme_card"))):   # 🎨 테마 카드는 도우미에서 만든다
             if isinstance(n, ast.Assign):
                 for t in n.targets:
                     if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self":
@@ -118,7 +118,9 @@ class T_RealWindow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import tkinter as tk
-        from tkinter import ttk, messagebox
+        from tkinter import ttk, messagebox, filedialog
+        import tempfile
+        from PIL import ImageTk
         import tkinter.font as tkfont
         import threading
         import webbrowser
@@ -134,7 +136,11 @@ class T_RealWindow(unittest.TestCase):
                   _brief_preview=lambda *a: None, _spell_say=lambda *a: None,
                   save_config=lambda c: cls.saved.update(c), toggle_windows_startup=lambda v: (True, ""),
                   _SYNERGY_SYNC=[None], lolps_build=None, gui_lock=threading.Lock(), gui_data={},
-                  _posview_btn_sync=lambda v: None, _push_versions_async=lambda **k: None)
+                  _posview_btn_sync=lambda v: None, _push_versions_async=lambda **k: None,
+                  os=os, filedialog=filedialog, ImageTk=ImageTk,
+                  THEME_IMAGE_FILE=os.path.join(tempfile.mkdtemp(), "theme_bg.png"),
+                  save_theme_image=lambda p: False, apply_saved_theme=lambda cfg=None: ("default", {}))
+        cls.warned = []
         for n in TREE.body:
             if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in consts for t in n.targets):
                 exec(ast.get_source_segment(SRC_TEXT, n), ns)
@@ -142,7 +148,7 @@ class T_RealWindow(unittest.TestCase):
             if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in want:
                 exec(ast.get_source_segment(SRC_TEXT, n), ns)
         messagebox.showinfo = lambda *a, **k: None
-        messagebox.showwarning = lambda *a, **k: None
+        messagebox.showwarning = lambda *a, **k: cls.warned.append(a)
         cls.root = tk.Tk(); cls.root.tk.call("tk", "scaling", 96 / 72); cls.root.withdraw()
         cls.w = ns["ClanSettingsWindow"](cls.root)
         cls.w.update()
@@ -174,6 +180,26 @@ class T_RealWindow(unittest.TestCase):
         self.assertLessEqual(self.w.winfo_height(), int(self.w.winfo_screenheight() * 0.9) + 2)
         self.assertGreaterEqual(self.w.winfo_width(), 860)
 
+    def test_theme_chips(self):
+        """🎨 테마 견본 7칸(기본·오션·퍼플·에메랄드·선셋·라이트·내 이미지) — 누르면 고른 값이 바뀐다."""
+        import theme
+        self.assertEqual(list(self.w._theme_chips), list(theme.THEMES) + [theme.THEME_IMAGE])
+        self.assertEqual(self.w.var_theme.get(), "default")
+        self.w._theme_chips["ocean"].event_generate("<Button-1>", x=3, y=3); self.w.update()
+        self.assertEqual(self.w.var_theme.get(), "ocean")
+        self.assertFalse(self.w._theme_img_row.winfo_ismapped(), "이미지 줄은 '내 이미지'일 때만")
+
+    def test_y_image_without_file_keeps_window(self):
+        """'내 이미지'인데 고른 그림이 없으면 저장하지 않고 창을 그대로 둔다."""
+        import theme
+        self.w.var_theme.set(theme.THEME_IMAGE)
+        n = len(self.warned)
+        self.w.apply_settings()
+        self.assertTrue(self.w.winfo_exists())
+        self.assertEqual(len(self.warned), n + 1)
+        self.assertNotIn("theme", self.saved)
+        self.w.var_theme.set("ocean")
+
     def test_z_card_click_toggles_and_saves(self):   # 마지막(저장하면 창이 닫힌다)
         before = self.w.var_lps.get()
         lbl = self._find(self.w._set_body, "lol.ps 템트리 카드")
@@ -184,6 +210,7 @@ class T_RealWindow(unittest.TestCase):
         self.w.apply_settings()
         self.assertIs(self.saved["show_lolps_card"], not before)
         self.assertEqual(self.saved["coach_token"], "abc")
+        self.assertEqual(self.saved["theme"], "ocean")
 
 
 if __name__ == "__main__":
