@@ -14362,6 +14362,8 @@ def lcu_core_backend_loop():
                                                             "spell2Id": int(_bp.get("spell2Id") or 0)}
                                 except Exception: pass
                     except Exception: pass
+                    try: global_pos_spell_hint.update(_brief_spells)   # 🧭 [T8-S2] 마감 포지션 배정의 강타 근거
+                    except Exception: pass
                     _ingame_briefing_tick(session_game_id, temp_blue, temp_red, game_seq,
                                           phase=current_phase, my_puuid=global_my_puuid, lock_champs=_brief_lock,
                                           lock_spells=_brief_spells)
@@ -15489,6 +15491,92 @@ def _sides_swapped(rows, puuid_team):
         else: bad += 1
     return bad >= 3 and ok == 0
 
+# 🧭 [T8-S2 · 2026-12-17 회의 세션 15] 포지션 전역 배정 — 사람별 독립 판정(EOG teamPosition → 밴픽 인덱스 추측)이
+#   커스텀 내전에서 '회전 오기록'(11/27 22:11 알리스타 탑 제보 판, 한 판에 8명)과 같은 라벨 중복을 만들던 문제.
+#   desktop/position_assign.py 가 팀 5명 × 5라인 점수표(강타·서폿 퀘스트템·분당CS·teamPosition·아이템/스펠 실측·
+#   챔피언 prior)로 120순열 중 최고 총점을 고른다 → 팀 안에 같은 라벨이 둘일 수 없다.
+global_pos_spell_hint = {}          # puuid → {spell1Id, spell2Id} (밴픽·로딩 확정값 — EOG 에 스펠이 없을 때 쓴다)
+_POS_RAW_LOG = os.path.join(CONFIG_DIR, "position_raw_log.jsonl")
+_POS_RAW_LOG_MAX = 2 * 1024 * 1024
+
+def _pos_eog_spells(p, puuid):
+    for a, b in (("spell1Id", "spell2Id"), ("summoner1Id", "summoner2Id")):
+        for src in (p, p.get("stats") or {}):
+            try:
+                s1, s2 = int(src.get(a) or 0), int(src.get(b) or 0)
+                if s1 or s2: return f"{s1}|{s2}"
+            except Exception: pass
+    h = global_pos_spell_hint.get(str(puuid or "").strip().lower()) if puuid else None
+    if h:
+        try:
+            s1, s2 = int(h.get("spell1Id") or 0), int(h.get("spell2Id") or 0)
+            if s1 or s2: return f"{s1}|{s2}"
+        except Exception: pass
+    return None
+
+def _pos_assign_eog(participants, puuid_of, pos_map, game_duration, items_of, gid=""):
+    """EOG 참가자 → {id(p): 'TOP'|'JUNGLE'|'MIDDLE'|'BOTTOM'|'UTILITY'} (판정 못 한 팀은 빠진다).
+       판정 근거와 EOG 원본 필드(teamPosition·individualPosition·lane·role·밴픽 추측)를 로그로 남긴다 —
+       예전엔 원본이 어디에도 안 남아서 어느 경로가 틀렸는지 실측할 수 없었다(T8-S1 데이터 결함 eog_raw_not_archived)."""
+    out = {}
+    try:
+        import position_assign as _PA
+        _cp = None
+        try: _cp = _PA.champ_pos_from_clan_meta(_CLANSTAT.get("meta"))   # 네트워크 없이 이미 받아 둔 것만
+        except Exception: _cp = None
+        sig = _PA.Signals.default(_cp)
+    except Exception as e:
+        print(f"[포지션배정] 모듈 없음 — 예전 방식 유지: {type(e).__name__}", flush=True)
+        return out
+    mins = (float(game_duration or 0) / 60.0) if game_duration else 0.0
+    by_team = {}
+    for p in participants or []:
+        if isinstance(p, dict) and p.get("teamId") in (100, 200): by_team.setdefault(p.get("teamId"), []).append(p)
+    raw_lines = []
+    for t_id, ps in by_team.items():
+        feats, raws = [], []
+        for p in ps:
+            st = p.get("stats", p) if isinstance(p.get("stats", p), dict) else {}
+            pu = puuid_of(p)
+            try: cid = int(p.get("championId") or 0)
+            except Exception: cid = 0
+            kor = str((global_champ_map.get(cid) or {}).get("kor") or "")
+            cs = None
+            try:
+                cs = float(st.get("totalMinionsKilled", st.get("MINIONS_KILLED", 0)) or 0) + \
+                     float(st.get("neutralMinionsKilled", st.get("NEUTRAL_MINIONS_KILLED", 0)) or 0)
+            except Exception: cs = None
+            tl = p.get("timeline") or {}
+            raw = {"tp": str(p.get("teamPosition") or ""), "ip": str(p.get("individualPosition") or ""),
+                   "lane": str(p.get("lane") or tl.get("lane") or ""), "role": str(p.get("role") or tl.get("role") or ""),
+                   "pm": str((pos_map or {}).get(pu, "") if pu else "")}
+            feats.append({"champion": kor, "spells": _pos_eog_spells(p, pu), "items": items_of(p),
+                          "cs": cs, "minutes": mins or None, "team_pos": raw["tp"], "indiv_pos": raw["ip"],
+                          "recorded": raw["pm"] if raw["pm"] not in ("", "NONE") else ""})
+            raws.append((p, pu, cid, kor, raw))
+        res = _PA.assign_team(feats, sig) if len(ps) == 5 else {"ok": False, "reason": f"{len(ps)}명"}
+        for i, (p, pu, cid, kor, raw) in enumerate(raws):
+            got = res["final"][i] if res.get("ok") else ""
+            if got: out[id(p)] = got
+            raw_lines.append({"gid": str(gid), "t": t_id, "pu": (pu or "")[:12], "cid": cid, "ch": kor, **raw,
+                              "sp": feats[i]["spells"] or "", "cs": feats[i]["cs"], "m": round(mins, 1),
+                              "pick": got, "best": (res.get("roles") or [""] * 5)[i] if res.get("ok") else "",
+                              "conf": (res.get("conf") or [""] * 5)[i] if res.get("ok") else "",
+                              "mg": (res.get("margin") or [0] * 5)[i] if res.get("ok") else 0,
+                              "hold": bool(res.get("hold")), "why": (res.get("why") or [""] * 5)[i] if res.get("ok") else res.get("reason", "")})
+            print(f"[포지션원본] #{gid} {t_id} {kor or cid}: tp={raw['tp'] or '-'} ip={raw['ip'] or '-'} "
+                  f"lane={raw['lane'] or '-'}/{raw['role'] or '-'} 밴픽={raw['pm'] or '-'} → {got or '판정없음'}"
+                  f"{' (' + raw_lines[-1]['conf'] + ')' if raw_lines[-1]['conf'] else ''}", flush=True)
+    try:
+        if raw_lines:
+            os.makedirs(CONFIG_DIR, exist_ok=True)
+            if os.path.exists(_POS_RAW_LOG) and os.path.getsize(_POS_RAW_LOG) > _POS_RAW_LOG_MAX:
+                os.replace(_POS_RAW_LOG, _POS_RAW_LOG + ".1")
+            with open(_POS_RAW_LOG, "a", encoding="utf-8") as f:
+                for ln in raw_lines: f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), **ln}, ensure_ascii=False) + "\n")
+    except Exception: pass
+    return out
+
 def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red_players, is_aram=False):
     achievements = []
     mvp_puuid_out = ""
@@ -15573,7 +15661,22 @@ def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red
                 id_to_name[p_id] = name
                 puuid_to_name_from_identities[p_id] = str(puuid).strip().lower()
 
+        # 🧭 [T8-S2] 팀 단위 전역 배정(위 _pos_assign_eog) — 판정 못 한 팀만 예전 방식(EOG → 밴픽 추측)으로.
+        def _pa_puuid(_p):
+            _pid = _p.get('participantId', _p.get('summonerId', 0))
+            _pu = puuid_to_name_from_identities.get(_pid)
+            if not _pu:
+                _rid = f"{_p.get('riotIdGameName','')}#{_p.get('riotIdTagLine','')}".lower().strip()
+                _cn = str(_p.get('summonerName','')).replace("🤖", "").replace(" 봇", "").strip().lower()
+                _pu = global_puuid_fallback_map.get(_rid) or global_puuid_fallback_map.get(_cn)
+            return _pu.strip().lower() if _pu else None
+        _assigned = {} if is_aram else _pos_assign_eog(
+            participants, _pa_puuid, pos_map, game_duration,
+            lambda _p: [int(x) for x in (_items_join(_p) or "").split("|") if x.isdigit()],
+            gid=match_data.get('gameId') or match_data.get('reportGameId') or "")
+
         role_map = {100: {}, 200: {}}
+        role_dup = []   # 🧭 [T8-S2] 같은 라벨이 두 번 와도 덮어써서 한 명을 잃지 않는다(예전: role_map[t][role] = p)
         for p in participants:
             if isinstance(p, dict):
                 t_id = p.get('teamId')
@@ -15590,10 +15693,14 @@ def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red
                 # 🧭 [v82.31] 실제 플레이 포지션(EOG teamPosition) 우선 — 커스텀 내전은 밴픽에 포지션 배정이 없어
                 #   pos_map이 '로스터 인덱스 추측값'이라 신뢰 불가(원딜이 서폿으로 잡히던 원인). EOG 값이 없을 때만 폴백.
                 _eogp = str(p.get('teamPosition') or p.get('individualPosition') or '').upper()
-                role = _eogp if _eogp in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else (pos_map.get(puuid, "NONE") if puuid else "NONE")
+                role = _assigned.get(id(p)) or (_eogp if _eogp in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else (pos_map.get(puuid, "NONE") if puuid else "NONE"))
 
                 if t_id in role_map and role != "NONE":
-                    role_map[t_id][role] = p
+                    if role in role_map[t_id]:
+                        role_dup.append((t_id, role, p))
+                        print(f"[포지션배정] 팀 {t_id} '{role}' 중복 — 먼저 온 사람을 맞라이너 기준으로 두고 둘 다 평가에 남긴다", flush=True)
+                    else:
+                        role_map[t_id][role] = p
                     
         # 팀 총 킬 (KP% 계산용) — 기존엔 미집계라 전투민족 업적도 안 떴음
         for _p in participants:
@@ -15651,7 +15758,7 @@ def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red
             
             # 🧭 [v82.31] EOG 실제 포지션 우선(위와 동일 이유) — AI 평가의 역할별 데스 페널티도 이 값을 씀
             _eogp = str(p.get('teamPosition') or p.get('individualPosition') or '').upper()
-            role = _eogp if _eogp in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else (pos_map.get(puuid, "NONE") if puuid else "NONE")
+            role = _assigned.get(id(p)) or (_eogp if _eogp in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else (pos_map.get(puuid, "NONE") if puuid else "NONE"))
             if role != "NONE":
                 _pk = POSITION_TRANSLATE_KOR.get(role)
                 if _pk:
