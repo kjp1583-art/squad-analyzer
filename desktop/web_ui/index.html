@@ -380,6 +380,32 @@
       </div>
       </div>
 
+      <!-- 🖥 [21차 id 274-2] 창 크기 — config.json `win_preset` 과 같은 값(auto/compact/standard/wide/max).
+           저장하면 지금 창에 바로 적용된다(다음 실행에도 유지). -->
+      <section class="set-block">
+        <h3>창 크기</h3>
+        <div class="segmented small five" id="winSeg">
+          <button data-win="auto">자동</button>
+          <button data-win="compact">컴팩트</button>
+          <button data-win="standard">표준</button>
+          <button data-win="wide">와이드</button>
+          <button data-win="max">최대화</button>
+        </div>
+        <p class="hint" id="winHint">자동 1560×980 · 컴팩트 1280×950 · 표준 1420×1045 · 와이드 1560×1150 · 최대화는 전체 화면</p>
+      </section>
+
+      <!-- 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 — config.json `coach_token`(기존 설정 창과 같은 값).
+           저장은 이 자리에서 바로(설정 저장 버튼과 별개 — 토큰은 화면 미리보기 개념이 없다). -->
+      <section class="set-block">
+        <h3>스해분PRO 구독 토큰 <output id="proState">미입력</output></h3>
+        <div class="token-row">
+          <input type="password" id="proTokenInput" placeholder="구독 토큰을 붙여넣으세요" autocomplete="off" spellcheck="false">
+          <button class="ghost sm" id="proTokenSave" type="button">토큰 저장</button>
+          <button class="ghost sm" id="proTokenClear" type="button" title="저장된 토큰 지우기">지우기</button>
+        </div>
+        <p class="hint" id="proHint">디스코드 <b>/구독</b> 토큰을 넣으면 내 밴·픽 차례에 AI 추천이 떠요(호스트는 비워도 됩니다). 토큰은 이 PC의 config.json 에만 저장되고, 화면에는 등록 여부·끝 4자리만 보여요.</p>
+      </section>
+
       <section class="set-block">
         <h3>기본값으로</h3>
         <button class="ghost" id="resetSettingsBtn">기본값으로 돌아가기</button>

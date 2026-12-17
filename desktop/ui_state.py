@@ -181,7 +181,7 @@ def champ_list(entries, limit=5, kor_to_eng=None, ddragon=None, want_wr=False, i
 
 # ── 슬롯(선수 한 칸) ─────────────────────────────────────────────────
 def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
-              power_fn=None, lock_champ=None, icon_base=None):
+              power_fn=None, lock_champ=None, icon_base=None, tier_fn=None):
     """gui_data 의 (p, stats) 한 쌍 → 웹 슬롯 한 칸.
 
     p     : {'name','puuid','chosen_pos_icon','tier_icon','lp', ...}
@@ -250,6 +250,13 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
     except Exception:
         champ = None
 
+    # 🎖 [21차 id 271] 내부티어(클랜 티어표) — 코어 tier_of() 를 그대로 받아 슬롯에 싣는다.
+    #    (스냅샷 어댑터는 시트·클랜 티어표를 모르므로 창의에서 함수로 받는다. 없으면 빈 문자열)
+    itier = ""
+    if tier_fn is not None:
+        try: itier = _s(tier_fn(name) or "", 8)
+        except Exception: itier = ""
+
     power = None
     if power_fn is not None:
         try:
@@ -268,6 +275,7 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
         "name": name,
         "tier": tier,
         "tierLabel": TIER_LABEL.get(tier, ""),
+        "itier": itier,
         "lp": lp,
         "power": power,
         "champ": champ,
@@ -287,7 +295,7 @@ def empty_slot(side, pos="NONE"):
     pos = pos if pos in POS_KEY else "NONE"
     return {"empty": True, "side": side, "pos": pos, "posKey": POS_KEY.get(pos, "NONE"),
             "posLabel": POS_LABEL.get(pos, ""), "name": WAITING_NAME, "sub": WAITING_SUB,
-            "tier": "UNRANKED", "tierLabel": "", "lp": 0, "power": None, "champ": None,
+            "tier": "UNRANKED", "tierLabel": "", "itier": "", "lp": 0, "power": None, "champ": None,
             "records": "", "sideWr": "", "streak": 0, "games": 0, "wr": None,
             "most": [], "op": [], "posTag": ""}
 
@@ -433,7 +441,20 @@ def settings_json(cfg, mode="web"):
         "hideSynergy": bool(cfg.get("web_hide_synergy", False)),
         "hideRadar": bool(cfg.get("web_hide_radar", False)),
         "frameless": bool(cfg.get("web_frameless", False)),
+        # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키(win_preset)
+        "winPreset": _s(cfg.get("win_preset") or "auto", 12) or "auto",
+        # 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 — 값은 내려보내지 않고 '등록 여부·끝 4자리'만(화면 노출 최소화)
+        "pro": _pro_info(cfg.get("coach_token")),
     }
+
+
+def _pro_info(token):
+    """구독 토큰 → 화면에 보여 줄 요약 {has, hint}. 토큰 원문은 웹으로 내려보내지 않는다."""
+    t = str(token or "").strip()
+    if not t:
+        return {"has": False, "hint": ""}
+    tail = t[-4:] if len(t) > 4 else t
+    return {"has": True, "hint": "끝 " + tail}
 
 
 def _phase_of(status):
@@ -742,7 +763,8 @@ def ghost_json(ghost):
 
 def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
                    ddragon="", power_fn=None, user="", mode="web", lock_champ=None,
-                   now=None, member_detail=None, champ_icon_base=None, ghost=None, pro=None):
+                   now=None, member_detail=None, champ_icon_base=None, ghost=None, pro=None,
+                   tier_fn=None):
     """코어 상태 → 웹 스냅샷. gui 는 gui_data 의 얕은 사본(dict)을 넘겨받는다(락 밖에서 만든다)."""
     gui = gui if isinstance(gui, dict) else {}
     cfg = cfg or {}
@@ -753,7 +775,8 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
             pro = bool(str(cfg.get("coach_token") or "").strip())
         except Exception:
             pro = False
-    kw = dict(kor_to_eng=kor_to_eng, ddragon=ddragon, power_fn=power_fn, icon_base=champ_icon_base)
+    kw = dict(kor_to_eng=kor_to_eng, ddragon=ddragon, power_fn=power_fn, icon_base=champ_icon_base,
+              tier_fn=tier_fn)
     blue = team_json("blue", gui.get("blue"), pos_view=pos_view, lock_champ=lock_champ, **kw)
     red = team_json("red", gui.get("red"), pos_view=pos_view, lock_champ=lock_champ, **kw)
     status = _s(gui.get("status") or "", 120)

@@ -99,12 +99,14 @@
   //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
                           'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset',
-                          'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume', 'uiMode'];
+                          'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
+                          'winPreset', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
     briefPreset: 'brief_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
     minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
+    winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
     uiMode: 'ui_mode' };
   const KEY_FIELD = Object.keys(FIELD_KEY).reduce((m, k) => { m[FIELD_KEY[k]] = k; return m; }, {});
 
@@ -130,6 +132,7 @@
       minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
       minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
       objBriefVolume: st.objBriefVolume == null ? 100 : Number(st.objBriefVolume),
+      winPreset: st.winPreset || 'auto',       // 🖥 [21차 id 274-2] 창 크기 프리셋
       uiMode: st.uiMode || 'web',
     };
   }
@@ -328,6 +331,13 @@
       <div class="body">
         <div class="name-row">
           <span class="name" data-name>대기 중...</span>
+          <!-- 🎖 [21차 id 271] 닉네임 옆 내부티어(1下) + 솔랭 티어(엠블럼 + 다이아 · 91LP / 언랭)
+               블루는 좌→우, 레드는 CSS(.team-red .name-row row-reverse)로 좌우 대칭 그대로 뒤집힌다. -->
+          <span class="itier" data-itier hidden></span>
+          <span class="stier" data-stier hidden>
+            <img class="stier-emblem" data-stier-img alt="" loading="lazy">
+            <b data-stier-label></b><i data-stier-lp></i>
+          </span>
         </div>
         <div class="sub" data-sub>소환사를 정찰하고 있습니다.</div>
         <div class="champs" data-champs></div>
@@ -388,12 +398,39 @@
       else {
         const bits = [];
         if (slot.records) bits.push(slot.records);
-        if (slot.tierLabel && slot.tier !== 'UNRANKED') bits.push(`${slot.tierLabel} ${slot.lp}LP`);
+        // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
         if (slot.power != null) bits.push(`⚔${slot.power}`);
         if (slot.streak >= 3) bits.push(`🔥${slot.streak}연승`);
         line = bits.join('  ·  ') || '기록 없음';
       }
       setText(sub, line);
+    }
+    // 🎖 [21차 id 271] 내부티어 배지 + 솔랭 티어(엠블럼 + 티어/LP · 언랭은 '언랭'만)
+    const it = $('[data-itier]', el);
+    if (it) {
+      const v = slot.empty ? '' : String(slot.itier || '').trim();
+      it.textContent = v;
+      it.hidden = !v;
+      it.dataset.tier = v;
+      it.classList.toggle('is-high', /^[01]/.test(v));       // 0·1티어는 금색으로 조금 더 눈에 띄게
+    }
+    const st = $('[data-stier]', el);
+    if (st) {
+      const tk = String((slot.empty ? 'UNRANKED' : (slot.tier || 'UNRANKED'))).toUpperCase();
+      const unranked = tk === 'UNRANKED';
+      st.hidden = !!slot.empty;
+      st.dataset.tier = tk;
+      const img = $('[data-stier-img]', st);
+      if (img) {
+        img.hidden = unranked;
+        if (!unranked) {
+          const src = `../${tk}.png`;
+          if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+        }
+      }
+      setText($('[data-stier-label]', st), slot.empty ? '' : (unranked ? '언랭' : (slot.tierLabel || '')));
+      setText($('[data-stier-lp]', st), unranked || slot.empty ? '' : `${slot.lp || 0}LP`);
+      st.title = slot.empty ? '' : (unranked ? '솔로랭크 언랭' : `솔로랭크 ${slot.tierLabel || ''} ${slot.lp || 0}LP`);
     }
     const champs = $('[data-champs]', el);
     if (champs) {
@@ -708,6 +745,14 @@
     show($('#ariBriefOnly'), st.briefPreset === 'ahri');
     // 🗺 [11차 id 195-1] 미니맵 브리핑 항목 자체도 '아리' 프리셋에서만 보인다 — 일반 프리셋은 통째로 숨김
     show($('#minimapBlock'), st.briefPreset === 'ahri');
+    // 🖥 [21차 id 274-2] 창 크기 프리셋 (auto/compact/standard/wide/max)
+    mark(['auto', 'compact', 'standard', 'wide', 'max'].includes(st.winPreset) ? st.winPreset : 'auto',
+         '#winSeg button', 'data-win');
+    // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 상태 — 토큰 값 자체는 화면으로 내려오지 않는다(등록 여부·끝 4자리만)
+    const pro = (st && st.pro) || (settingsOf() || {}).pro || {};   // 초안(draft)에는 토큰이 없다 — 저장된 상태에서 읽는다
+    setText($('#proState'), pro.has ? ('등록됨 · ' + (pro.hint || '')) : '미입력');
+    const proOut = $('#proState');
+    if (proOut) proOut.classList.toggle('is-on', !!pro.has);
     const tab = $('#posViewTab');
     if (tab) tab.textContent = st.posView ? '포지션별' : '전체라인';
     // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다
@@ -1019,6 +1064,37 @@
     toast('기본값으로 되돌렸어요');
   }
 
+  // 🖥 [21차 id 274-2] 창 크기 프리셋 — 화면에만 먼저 적용(미리보기), 저장하면 config.json 에도 쓴다
+  const WIN_SIZE = { auto: [1560, 980], compact: [1280, 950], standard: [1420, 1045], wide: [1560, 1150] };
+  async function previewWinPreset(key) {
+    const api = S.bridge;
+    if (!api || !api.apply_win_preset) return;
+    try { await api.apply_win_preset(key); } catch (e) { /* 미리보기 실패는 저장 때 다시 */ }
+  }
+
+  // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 저장/지우기 — 값은 서버로만 가고 화면엔 상태(등록 여부)만 남는다
+  async function saveProToken(clear = false) {
+    const api = S.bridge;
+    if (!api) { toast('미리보기 모드에서는 저장할 수 없어요'); return; }
+    const inp = $('#proTokenInput');
+    const val = inp ? String(inp.value || '').trim() : '';
+    if (!clear && !val) { toast('토큰을 입력해 주세요'); if (inp) inp.focus(); return; }
+    const patch = clear ? { coach_token_clear: true } : { coach_token: val };
+    try {
+      const res = await api.apply_settings(patch, true);
+      if (res && res.ok) {
+        if (inp) inp.value = '';
+        const st = (res.state && res.state.settings) || {};
+        const pro = st.pro || {};
+        setText($('#proState'), pro.has ? ('등록됨 · ' + (pro.hint || '')) : '미입력');
+        const po = $('#proState'); if (po) po.classList.toggle('is-on', !!pro.has);
+        toast(clear ? '저장된 토큰을 지웠어요' : (pro.has ? '스해분PRO 토큰을 저장했어요' : '저장했지만 형식이 비어 있는 것 같아요'));
+      } else {
+        toast('저장하지 못했어요');
+      }
+    } catch (e) { toast('저장하지 못했어요: ' + e); }
+  }
+
   // ── 설정 서랍 열고 닫기 ─────────────────────────────────────────
   function openDrawer() {
     S.drawerOpen = true;
@@ -1070,33 +1146,39 @@
     window.open(url, '_blank');
   }
 
+  // 💝 후원하기 — 창 크기와 무관하게 잘리지 않는다(21차 id 270)
+  //   예전엔 인라인 스타일 카드 하나를 화면 가운데에 띄워, 창이 낮으면 위/아래가 잘렸다.
+  //   지금은 스크림이 스크롤되고 카드가 max-height 안에서 스스로 스크롤된다(작은 창·큰 글씨 모두 안전).
   function showDonate(info) {
     const box = document.createElement('div');
-    box.className = 'drawer-scrim';
-    box.style.display = 'flex';
-    box.style.alignItems = 'center';
-    box.style.justifyContent = 'center';
+    box.className = 'donate-scrim';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', '후원하기');
     box.innerHTML = `
-      <div style="max-width:400px;width:92%;background:linear-gradient(180deg,#111a29,#0a0f1a);
-        border:1px solid var(--line-strong);border-radius:16px;padding:20px 22px;box-shadow:0 24px 60px rgba(0,0,0,.6)">
-        <h2 style="margin:0 0 8px;font-size:16px;color:var(--gold)">💝 후원하기</h2>
-        <p style="margin:0 0 12px;font-size:12px;color:var(--sub);line-height:1.6">
-          분석기·SQUAD.GG·디스코드 봇은 클랜원 한 명이 사비로 굴리고 있어요.<br>AI 비용·서버비에 그대로 들어갑니다. 부담 갖지 마세요 🙏</p>
-        <div style="background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:12px 14px">
-          <div style="font-size:11px;color:var(--sub)">${esc(info.bank || '')}</div>
-          <div style="font-size:21px;font-weight:800;letter-spacing:.5px">${esc(info.acct || '')}</div>
-          <div style="font-size:11px;color:var(--sub)">예금주 ${esc(info.name || '')}</div>
+      <div class="donate-card" role="document">
+        <div class="donate-head">
+          <h2>💝 후원하기</h2>
+          <button class="donate-x" data-copy="close" title="닫기" aria-label="닫기">✕</button>
         </div>
-        <div style="display:flex;gap:8px;margin-top:14px">
+        <p class="donate-desc">분석기·SQUAD.GG·디스코드 봇은 클랜원 한 명이 사비로 굴리고 있어요.<br>AI 비용·서버비에 그대로 들어갑니다. 부담 갖지 마세요 🙏</p>
+        <div class="donate-acct">
+          <div class="dbank">${esc(info.bank || '')}</div>
+          <div class="dnum">${esc(info.acct || '')}</div>
+          <div class="dname">예금주 ${esc(info.name || '')}</div>
+        </div>
+        <div class="donate-btns">
           <button class="ghost" data-copy="acct">계좌번호 복사</button>
           <button class="ghost" data-copy="all">전체 복사</button>
-          <button class="ghost" data-copy="close" style="margin-left:auto">닫기</button>
+          <button class="ghost donate-close" data-copy="close">닫기</button>
         </div>
       </div>`;
     document.body.appendChild(box);
+    const card = box.querySelector('.donate-card');
+    // 스크림·카드 어디를 눌러도 닫히되, 카드 안의 글자를 드래그하던 클릭은 무시한다
     box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-copy]');
-      if (!b) { if (e.target === box) box.remove(); return; }
+      if (!b) { if (!card.contains(e.target)) box.remove(); return; }
       const kind = b.dataset.copy;
       if (kind === 'close') { box.remove(); return; }
       const text = kind === 'all'
@@ -1106,6 +1188,13 @@
       toast('복사했어요');
       setTimeout(() => box.remove(), 700);
     });
+    document.addEventListener('keydown', function _esc(e) {
+      if (e.key !== 'Escape') return;
+      document.removeEventListener('keydown', _esc);
+      box.remove();
+    });
+    // 카드가 화면보다 길면 스크롤 위치를 맨 위로(가운데 정렬 상태에서 위가 잘려 보이지 않게)
+    try { card.scrollTop = 0; } catch (e) { /* noop */ }
   }
 
   async function slotAction(name, kind, side) {
@@ -1230,6 +1319,23 @@
     $('#restartBtn').addEventListener('click', () => {
       if (S.bridge) S.bridge.restart_app();
       toast('분석기를 다시 시작합니다...');
+    });
+
+    // 🖥 [21차 id 274-2] 창 크기 — 누르면 미리보기로 바로 적용(설정 저장에서 config.json 에도 기록)
+    $('#winSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-win]');
+      if (!b) return;
+      const key = b.dataset.win;
+      mark(key, '#winSeg button', 'data-win');
+      if (S.draft) S.draft.winPreset = key;
+      updateDirtyUi();
+      previewWinPreset(key);
+    });
+    // 🔑 [21차 id 274-1] 스해분PRO 토큰 — 저장·지우기는 그 자리에서 바로(config.json)
+    $('#proTokenSave').addEventListener('click', () => saveProToken());
+    $('#proTokenClear').addEventListener('click', () => saveProToken(true));
+    $('#proTokenInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveProToken(); }
     });
 
     $('#posSeg').addEventListener('click', (e) => {

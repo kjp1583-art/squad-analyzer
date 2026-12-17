@@ -46,7 +46,14 @@ SETTING_KEYS = (
     "minimap_brief", "minimap_interval",
     # 🔊 [2026-12-17 아리님 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 기본 100)
     "minimap_volume", "obj_brief_volume",
+    # 🖥 [21차 id 274-2] 창 크기 프리셋(win_preset) · 🔑 [21차 id 274-1] 스해분PRO 구독 토큰(coach_token)
+    "win_preset", "coach_token", "coach_token_clear",
 )
+
+# 🖥 [21차 id 274-2] 웹 화면에서 고르는 창 크기 — squad_analyzer.WIN_PRESETS(컴팩트·표준·와이드)와
+#   같은 값이고, 'auto' 는 웹 화면 기본 크기(1560×980), 'max' 는 최대화다.
+WIN_PRESET_SIZES = {"auto": (1560, 980), "compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 1150)}
+WIN_PRESET_KEYS = tuple(WIN_PRESET_SIZES) + ("max",)
 # 🎨 [2026-12-16 아리 요청] 설정 서랍 「기본값으로 돌아가기」가 되돌리는 일반 모드 UI 기본값.
 #   화면 모드(ui_mode)는 앱 재시작이 필요하므로 건드리지 않는다.
 RESET_SETTINGS = {
@@ -227,6 +234,25 @@ def clean_settings(patch):
                 out[k] = m
             else:
                 dropped.append(str(k))
+        elif k == "win_preset":
+            w = str(v or "").strip().lower()
+            if w in WIN_PRESET_KEYS:
+                out[k] = w
+            else:
+                dropped.append(str(k))
+        elif k == "coach_token":
+            # 공백·줄바꿈만 지우고 그대로(토큰 형식은 서버가 판단). 너무 길면 자른다.
+            t = re.sub(r"\s+", "", str(v or ""))[:200]
+            if t:
+                out[k] = t
+            else:
+                dropped.append(str(k))
+        elif k == "coach_token_clear":
+            b = _bool(v)
+            if b is None:
+                dropped.append(str(k))
+            else:
+                out[k] = b
         elif k == "voice_pack":
             s = str(v or "").strip().lower()
             if s in VOICE_PACKS:
@@ -381,6 +407,39 @@ class WebApi:
                 "note": ("저사양 모드로 저장했어요. 분석기를 다시 시작하면 가벼운 화면으로 열립니다."
                          if m == MODE_LOW else
                          "일반 모드(웹 UI)로 저장했어요. 분석기를 다시 시작하면 새 화면으로 열립니다.")}
+
+    def apply_win_preset(self, key=None, width=None, height=None):
+        """🖥 [21차 id 274-2] 웹 화면에서 고른 창 크기를 지금 창에 바로 적용한다.
+           auto 1560×980(코어가 '화면 맞춤' 크기를 넘겨 줄 수 있다) · compact 1280×950 ·
+           standard 1420×1045 · wide 1560×1150 · max 최대화."""
+        self._hit("apply_win_preset")
+        k = str(key or "").strip().lower()
+        if k not in WIN_PRESET_KEYS:
+            return {"ok": False, "error": "bad-preset"}
+        w = self._window
+        if w is None:
+            return {"ok": False, "error": "no-window"}
+        try:
+            if k == "max":
+                w.maximize()
+                return {"ok": True, "preset": k}
+            try:
+                if getattr(w, "maximized", False):
+                    w.restore()
+            except Exception:
+                pass
+            tw, th = WIN_PRESET_SIZES[k]
+            try:
+                if width: tw = int(width)
+                if height: th = int(height)
+            except Exception:
+                pass
+            tw = max(1180, min(3840, int(tw)))
+            th = max(720, min(2160, int(th)))
+            w.resize(tw, th)
+            return {"ok": True, "preset": k, "size": [tw, th]}
+        except Exception as e:
+            return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 
     def set_voice_pack(self, pack=None):
         self._hit("set_voice_pack")

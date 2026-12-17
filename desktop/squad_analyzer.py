@@ -12061,6 +12061,14 @@ def _kick_sheet_connect(reason="reconnect", force=False):
 INGAME_BRIEF_MAX_GAMETIME = 120     # 이 인게임 시각(초)을 넘으면 브리핑하지 않는다
 INGAME_BRIEF_MAX_CHARS = 160       # [v84.28] AI 코멘트(160자 내외)를 포함해 160자 — 클립 총 길이는 INGAME_BRIEF_MAX_SEC 가 따로 막는다
 INGAME_BRIEF_MIN_CHAMPS = 6        # 로딩 중 챔프가 덜 찬 상태로 읽지 않는다(10명 중 이만큼 차면 시작)
+# 🔁 [2026-12-17 아리 21차 id 269] "브리핑을 했다가 안했다가" — 재시도·중복 판정 손질
+INGAME_BRIEF_THROTTLE_SEC = 1.6     # 다음 시도까지(기존 5초 → 폴링 1~2회) — 챔프가 늦게 차도 곧 다시 본다
+INGAME_BRIEF_MAX_TRIES = 3          # 같은 판 재생 시도 상한(음성 장치 문제로 게임 내내 반복하지 않게)
+INGAME_BRIEF_LIVE_TIMEOUT = 1.5     # 라이브 API(2999) 한 번 읽기 상한
+INGAME_BRIEF_LIVE_FAST_SEC = 0.35   # 로딩창처럼 2999 가 아직 안 뜬 구간 — 짧게만 찔러 본다
+INGAME_BRIEF_LIVE_DOWN_SEC = 2.0    # 2999 무응답을 확인한 뒤 이 시간은 다시 찔러보지 않는다(2~3초 지연 제거)
+INGAME_BRIEF_AI_WAIT_SEC = 1.2      # 앞 클립을 다 읽은 뒤 AI 코멘트를 마저 기다리는 시간(없으면 규칙 클립)
+INGAME_BRIEF_DUP_SEC = 150          # 같은 로스터면 같은 판으로 본다(GameStart roster키 ↔ InProgress id키 중복 방지)
 INGAME_TTS_VOICE = "ko-KR-SunHiNeural"
 # 🎙 [2026-11-29 사장님 피드백] "전화하는 톤으로 더빙해야 할 것 같고, 말속도가 지금은 너무 빨라"
 #    한국어 뉴럴 음성은 SunHiNeural 1종뿐이라 전화용 보이스 엔진은 못 넣는다 — 대신 속도를 낮추고
@@ -12069,7 +12077,9 @@ INGAME_TTS_RATE = "-8%"
 INGAME_TTS_PITCH = "+1Hz"
 _BRIEFED_GAMES = set()             # 브리핑을 이미 처리한 gameId(같은 판 두 번 읽기 방지)
 _BRIEF_GUARD = threading.Lock()
-_BRIEF_STATE = {"pending": False, "last_try": 0.0}   # pending=작업 스레드 진행 중, last_try=마지막 시도 시각
+# pending=작업 스레드 진행 중 · last_try=마지막 시도 시각 · tries=판별 재생 시도 수 · last_done=마지막으로 '실제로 읽은' 로스터
+_BRIEF_STATE = {"pending": False, "last_try": 0.0, "tries": {}, "last_done": {"ids": [], "ts": 0.0}}
+_BRIEF_LIVE_DOWN = [0.0]           # 2999 가 응답하지 않은 시각+INGAME_BRIEF_LIVE_DOWN_SEC 까지 재시도 금지
 _BRIEF_TAG = [0]                   # MCI alias 충돌 방지용 증가 번호
 _BRIEF_ENG2KOR = {}                # 라이브 영문 챔프명 → 한글명 메모
 _BRIEF_POS_KO = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"}
@@ -12828,6 +12838,43 @@ def _brief_play_clip_plan(seq):
             print(f"[brief] 보이스 클립 한 줄 생략({type(e).__name__}): {item}", flush=True)
     return played
 
+def _brief_play_plan_split(seq, ai_box=None, direction=(29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39)):
+    """[21차 id 269] 앞부분 클립을 먼저 재생하고, 마지막 '방향성' 자리에서 AI 코멘트를 결정한다.
+       · seq 마지막이 규칙 기반 방향 클립(29~39)이면 그 자리만 떼어 두고, 앞은 지금 바로 읽는다(2~3초 지연 제거).
+       · 앞을 다 읽은 뒤 백그라운드 AI 코멘트가 준비됐으면 그 문장을, 아니면 떼어 둔 방향 클립을 읽는다.
+       반환값: 하나라도 실제로 읽었으면 True(그 판 브리핑 확정 근거)."""
+    tail = None
+    front = list(seq or [])
+    if front and front[-1][0] == "clip" and int(front[-1][1] or 0) in tuple(direction or ()):
+        tail = front[-1]
+        front = front[:-1]
+    played = False
+    for item in front:
+        try:
+            if item[0] == "clip":
+                p = _brief_clip_file(item[1])
+                if p and _brief_mci_play(p): played = True
+            elif item[0] == "text":
+                if _speak_brief_line(item[1]): played = True
+        except Exception as e:
+            print(f"[brief] 보이스 클립 한 줄 생략({type(e).__name__}): {item}", flush=True)
+    # 앞 클립을 읽는 동안 AI 코멘트가 준비됐을 시간 — 마지막에 짧게만 확인한다
+    ai_text = _brief_ai_wait(ai_box) if ai_box is not None else ""
+    if ai_text:
+        try:
+            if _speak_brief_line(ai_text): played = True
+            print(f"[brief] AI 코멘트(백그라운드) → {ai_text}", flush=True)
+            return played
+        except Exception as e:
+            print(f"[brief] AI 코멘트 재생 실패(무시): {type(e).__name__} {e}", flush=True)
+    if tail is not None:
+        try:
+            p = _brief_clip_file(tail[1])
+            if p and _brief_mci_play(p): played = True
+        except Exception as e:
+            print(f"[brief] 방향성 클립 생략({type(e).__name__}): {tail}", flush=True)
+    return played
+
 def _brief_game_key(game_id, blue, red, game_seq=0):
     """이 판의 브리핑 키 — gameId 우선, 커스텀게임(gameId=0)은 로스터+게임카운터 해시."""
     gid = str(game_id or "").strip()
@@ -12838,27 +12885,76 @@ def _brief_game_key(game_id, blue, red, game_seq=0):
     return "roster:" + hashlib.md5(("|".join(ids) + f"#{int(game_seq or 0)}").encode()).hexdigest()[:12]
 
 def _brief_claim(key):
-    """이 판을 브리핑할 권한을 딱 한 번만 얻는다(게임당 1회 · 중복 방지)."""
+    """이 판 브리핑을 '실제로 읽었다'고 확정한다(게임당 1회).
+       ⚠️ [21차 id 269] 예전엔 재생 전에 먼저 잠가 버려서, 재생이 한 번 실패하면 그 판은 영영 안 나왔다.
+       지금은 재생에 성공했을 때만 여기로 확정한다(실패는 잠그지 않고 다음 폴링에서 다시 시도)."""
     if not key: return False
     with _BRIEF_GUARD:
         if key in _BRIEFED_GAMES: return False
         _BRIEFED_GAMES.add(key)
         if len(_BRIEFED_GAMES) > 200:      # 하루 종일 켜 둬도 메모리가 늘지 않게
             _BRIEFED_GAMES.clear(); _BRIEFED_GAMES.add(key)
+        try: _BRIEF_STATE.get("tries", {}).pop(key, None)
+        except Exception: pass
         return True
 
-def _brief_live_json(path):
-    """라이엇 로컬 API(2999) 한 번 읽기 — 실패는 None(조용히)."""
+def _brief_roster_ids(blue, red):
+    """이 판 로스터(소문자 PUUID 목록) — GameStart 와 InProgress 의 키가 달라도 같은 판인지 보려고."""
+    return sorted({str((p or {}).get("puuid") or "").strip().lower()
+                   for p in (list(blue or []) + list(red or [])) if (p or {}).get("puuid")})
+
+def _brief_mark_done(key, blue=None, red=None):
+    """브리핑을 실제로 읽은 뒤 확정 — 키를 잠그고 '이 로스터는 방금 읽었다'를 남긴다(중복 재생 방지)."""
+    ok = _brief_claim(key)
+    ids = _brief_roster_ids(blue, red)
     try:
-        r = requests.get("https://127.0.0.1:2999/liveclientdata/" + path, verify=False, timeout=1.5)
-        return r.json() if r.status_code == 200 else None
+        with _BRIEF_GUARD:
+            if ids: _BRIEF_STATE["last_done"] = {"ids": ids, "ts": time.time()}
+    except Exception: pass
+    return ok
+
+def _brief_already_done(blue=None, red=None):
+    """같은 로스터를 방금(INGAME_BRIEF_DUP_SEC 안) 읽었나 — gameId 가 0↔실제값으로 바뀌어 키가 갈려도 두 번 읽지 않는다."""
+    ids = _brief_roster_ids(blue, red)
+    if not ids: return False
+    try:
+        with _BRIEF_GUARD:
+            last = dict(_BRIEF_STATE.get("last_done") or {})
     except Exception:
+        return False
+    prev = [str(x) for x in (last.get("ids") or [])]
+    if not prev: return False
+    try:
+        if time.time() - float(last.get("ts") or 0.0) > INGAME_BRIEF_DUP_SEC: return False
+    except Exception:
+        return False
+    need = min(8, len(ids), len(prev))          # 로스터가 일부만 잡혀도 같은 판으로 본다
+    return len(set(ids) & set(prev)) >= need
+
+def _brief_live_json(path, timeout=None):
+    """라이엇 로컬 API(2999) 한 번 읽기 — 실패는 None(조용히).
+       [21차 id 269] 로딩창처럼 2999 가 아직 안 뜬 구간에서는 1.5초씩 기다리며 브리핑이 늦어졌다.
+       · timeout 을 주면 그만큼만 기다린다(GameStart 는 FAST).
+       · 한 번 실패하면 INGAME_BRIEF_LIVE_DOWN_SEC 동안은 아예 찔러보지 않는다(연속 1.5초 대기 금지)."""
+    try:
+        now = time.time()
+        if timeout != 0 and now < float(_BRIEF_LIVE_DOWN[0] or 0.0): return None
+        tmo = INGAME_BRIEF_LIVE_TIMEOUT if timeout is None else max(0.05, float(timeout))
+        r = requests.get("https://127.0.0.1:2999/liveclientdata/" + path, verify=False, timeout=tmo)
+        if r.status_code == 200:
+            try: _BRIEF_LIVE_DOWN[0] = 0.0
+            except Exception: pass
+            return r.json()
+        return None
+    except Exception:
+        try: _BRIEF_LIVE_DOWN[0] = time.time() + INGAME_BRIEF_LIVE_DOWN_SEC
+        except Exception: pass
         return None
 
-def _brief_my_side(live):
+def _brief_my_side(live, timeout=None):
     """내 진영 — activeplayer 이름을 playerlist 의 ORDER(블루)/CHAOS(레드)와 맞춘다. 모르면 빈 문자열."""
     try:
-        k = tnorm(str(_brief_live_json("activeplayername") or ""))
+        k = tnorm(str(_brief_live_json("activeplayername", timeout) or ""))
         if k:
             for lp in live or []:
                 for cand in ((lp or {}).get("riotIdGameName"), (lp or {}).get("summonerName"), (lp or {}).get("riotId")):
@@ -12896,6 +12992,32 @@ def _brief_prompt_facts(ctx):
         if cold: lines.append("우리 팀 연패: " + ", ".join(cold[:2]))
     except Exception: pass
     return "\n".join(lines)[:900] or "내전 시작"
+
+def _brief_ai_comment_async(ctx):
+    """[21차 id 269] AI 코멘트를 백그라운드로 먼저 띄운다 — 이 문장(서버 2~3초)을 기다리느라
+       앞부분 아리 클립(승률·연승·꼬임)까지 늦게 나오던 문제를 없앤다.
+       돌려주는 dict 를 워커가 읽는다: done=True 면 text(빈 문자열이면 권한 없음/실패)."""
+    box = {"done": False, "text": ""}
+    def _run():
+        try: box["text"] = _brief_ai_comment(ctx)
+        except Exception as e:
+            print(f"[brief] AI 코멘트 백그라운드 실패(무시): {type(e).__name__} {e}", flush=True)
+            box["text"] = ""
+        finally:
+            box["done"] = True
+    try:
+        threading.Thread(target=_run, daemon=True).start()
+    except Exception:
+        box["done"] = True          # 스레드를 못 띄우면 규칙 기반 클립으로 간다
+    return box
+
+def _brief_ai_wait(box, timeout=None):
+    """백그라운드 AI 코멘트가 끝날 때까지 최대 timeout 초 기다렸다가 문장을 돌려준다(없으면 '')."""
+    box = box or {"done": True, "text": ""}
+    deadline = time.time() + (INGAME_BRIEF_AI_WAIT_SEC if timeout is None else max(0.0, float(timeout)))
+    while not box.get("done") and time.time() < deadline:
+        time.sleep(0.03)
+    return str(box.get("text") or "").strip() if box.get("done") else ""
 
 def _brief_ai_comment(ctx):
     """게임 시작 전략 코멘트 — 스해분PRO 구독 토큰이면 봇 서버(방안 2), 호스트 Claude 키면 로컬 Claude.
@@ -13627,7 +13749,8 @@ AHRI_OBJ_ELDER_RESPAWN = 360.0     # 장로 리스폰 6분
 AHRI_OBJ_MIN_GAP = 1.5             # LCU 폴링이 1초라 HTTP 3번을 매초 보내지 않게
 AHRI_OBJ_TOL = 4.0                 # 이 시간 안에 들어와야 그 타이밍으로 읽는다(늦게 켜면 지나간 타이밍은 건너뛴다)
 _AHRI_OBJ_GUARD = threading.Lock()
-_AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set(), "recent": [], "upcoming": []}
+_AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set(), "recent": [], "upcoming": [],
+                   "running": False, "last_tick": 0.0}   # [21차] running=감지 루프 살아 있음 · last_tick=LCU 폴링이 마지막으로 알린 시각
 
 
 def _ahri_obj_events(events):
@@ -13706,7 +13829,9 @@ def _ahri_obj_lines(game_time, events=None, live=None, said=None):
 
 
 def _ahri_obj_items(game_time, events=None, live=None, said=None):
-    """_ahri_obj_lines 와 같되 (젠 시각, 대사) 쌍으로 — [2026-12-17 아리 요청 5] 겹치면 젠이 빠른 것부터 읽으려고."""
+    """_ahri_obj_lines 와 같되 (젠 시각, 대사) 쌍으로 — [2026-12-17 아리 요청 5] 겹치면 젠이 빠른 것부터 읽으려고.
+       [21차 id 269] said 키에 '젠 시각'을 넣었다 — 예전엔 (오브젝트, 타이밍)만 보고 있어서
+       두 번째 용·두 번째 바론처럼 젠 시각이 바뀐 뒤에도 '이미 읽은 타이밍'으로 판정돼 통째로 조용했다."""
     out = []
     said = said if isinstance(said, set) else set()
     try:
@@ -13724,10 +13849,10 @@ def _ahri_obj_items(game_time, events=None, live=None, said=None):
         lead = min(candidates)             # 가장 가까운(=방금 지나온) 타이밍 하나만
         for L, _lbl in AHRI_OBJ_LEADS:
             if L > lead:
-                said.add((okey, L))        # 지나간 타이밍은 다시 읽지 않는다
-        if (okey, lead) in said or left < lead - AHRI_OBJ_TOL:
+                said.add((okey, float(spawn), L))        # 지나간 타이밍은 다시 읽지 않는다
+        if (okey, float(spawn), lead) in said or left < lead - AHRI_OBJ_TOL:
             continue                       # 아직 그 타이밍 전 — (늦게 켜서 지나간 타이밍은 건너뛴다)
-        said.add((okey, lead))
+        said.add((okey, float(spawn), lead))
         out.append((float(spawn), "%s %s" % (AHRI_OBJ_NAMES.get(okey, okey), labels.get(lead, "%d초" % lead))))
     return out
 
@@ -13793,6 +13918,68 @@ def _ahri_extra_items(game_time, said=None):
 AHRI_SCHEDULE_HORIZON = 120.0       # 앞으로 이만큼(초) 안의 오브젝트 대사 시각만 미리 적어 둔다
 AHRI_RECENT_KEEP = 24               # 읽은 시각은 최근 것만 남긴다
 _ARI_SPEAK_LOCK = threading.Lock()  # 아리 프리셋 오브젝트·미니맵 대사가 한꺼번에 나오지 않게 — 한 번에 한 줄
+# ⏱ [21차 id 269] "브리핑을 했다가 안했다가 / 2~3초 늦게" — 감지와 재생을 분리하고 게임 시간을 직접 잰다
+#   · 예전: LCU 폴링(1~3초)이 틱을 불 때만 게임 시간을 읽었고, 한 줄을 재생하는 동안(pending) 다음 틱은
+#     'busy' 로 막혀 타이밍을 놓쳤다(최대 4초 늦거나 아예 사라짐).
+#   · 지금: 게임 시간을 0.25초 간격으로 직접 읽는 감지 루프가 대사 시각을 놓치지 않고, 재생은 대기열의
+#     별도 스레드가 맡는다(재생 중에도 감지는 계속).
+AHRI_DETECT_TICK_SEC = 0.25         # 감지 주기(대사 시각 정밀도)
+AHRI_DETECT_EVENT_SEC = 1.0         # eventdata(킬 이벤트)·playerlist 갱신 주기
+AHRI_DETECT_IDLE_STOP = 6.0         # LCU 폴링이 이만큼 안 부르면(게임 종료·로비) 감지 루프 종료
+AHRI_SPEAK_QUEUE_MAX = 4            # 발화 대기열 상한(밀리면 가장 오래된 줄을 버린다)
+AHRI_SPEAK_IDLE_STOP = 8.0          # 대기열이 이만큼 비면 재생 스레드 종료
+_AHRI_SPEAKER_GUARD = threading.Lock()
+_AHRI_SPEAKER = {"running": False}
+_AHRI_SPEAK_QUEUE = queue.Queue(maxsize=AHRI_SPEAK_QUEUE_MAX)
+
+
+def _ahri_speak_enqueue(text, vol=None):
+    """한 줄을 발화 대기열에 넣는다 — 재생이 감지(타이밍)를 막지 않게.
+       대기열이 차 있으면 가장 오래된 줄을 버리고 새 줄을 넣는다(지금 것이 더 쓸모 있다)."""
+    line = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not line: return False
+    try:
+        _AHRI_SPEAK_QUEUE.put_nowait((line, vol))
+    except queue.Full:
+        try: _AHRI_SPEAK_QUEUE.get_nowait()
+        except Exception: pass
+        try: _AHRI_SPEAK_QUEUE.put_nowait((line, vol))
+        except Exception: return False
+    _ahri_speaker_start()
+    return True
+
+
+def _ahri_speaker_start():
+    """재생 스레드가 없으면 띄운다(한 번에 하나 — 대사가 겹쳐 나오지 않는다)."""
+    try:
+        with _AHRI_SPEAKER_GUARD:
+            if _AHRI_SPEAKER.get("running"): return False
+            _AHRI_SPEAKER["running"] = True
+        threading.Thread(target=_ahri_speaker_loop, daemon=True).start()
+        return True
+    except Exception:
+        return False
+
+
+def _ahri_speaker_loop():
+    """대기열을 한 줄씩 재생 — 재생이 끝날 때까지 기다리지만 감지 루프를 막지 않는다."""
+    try:
+        while True:
+            try: text, vol = _AHRI_SPEAK_QUEUE.get(timeout=AHRI_SPEAK_IDLE_STOP)
+            except queue.Empty:
+                break
+            try:
+                with _ARI_SPEAK_LOCK:          # 미니맵 대사와도 겹치지 않게 한 줄씩
+                    _speak_brief_line(text, vol)
+            except Exception as e:
+                print(f"[brief] 아리 프리셋 재생 예외(무시): {type(e).__name__} {e}", flush=True)
+    finally:
+        try:
+            with _AHRI_SPEAKER_GUARD: _AHRI_SPEAKER["running"] = False
+        except Exception: pass
+        try:
+            if not _AHRI_SPEAK_QUEUE.empty(): _ahri_speaker_start()   # 마지막 순간에 들어온 줄
+        except Exception: pass
 
 
 def _ahri_brief_order(items):
@@ -13833,48 +14020,75 @@ def _ari_mix_vol(key):
     return int(round(_voice_vol("brief_volume") * _voice_vol(key) / 100.0))
 
 
-def _ahri_obj_worker(game_key):
-    """한 번 훑기 — 게임 시간·이벤트·플레이어목록을 읽어 지금 읽을 대사만 말한다(절대 예외로 죽지 않는다)."""
+def _ahri_obj_sweep(game_key, gt, events=None, live=None):
+    """지금 게임 시각(gt) 기준으로 읽을 대사를 골라 재생 대기열에 넣는다 — 감지 루프가 0.25초마다 부른다.
+       `said` 는 판마다 공유해 같은 타이밍을 두 번 읽지 않고, 같은 순간 여러 개면 젠이 빠른 것부터 넣는다.
+       반환값: 이번에 대기열에 넣은 대사 목록."""
     try:
-        gs = _brief_live_json("gamestats") or {}
-        try:
-            gt = float(gs.get("gameTime"))
-        except Exception:
-            return
-        if gt > INGAME_BRIEF_MAX_GAMETIME + 600:
-            return
-        ev = _brief_live_json("eventdata") or {}
-        events = ev.get("Events") if isinstance(ev, dict) else (ev if isinstance(ev, list) else [])
-        live = _brief_live_json("playerlist") or []
-        with _AHRI_OBJ_GUARD:
-            if _AHRI_OBJ_STATE.get("game") != game_key:
-                _AHRI_OBJ_STATE["game"] = game_key
-                _AHRI_OBJ_STATE["said"] = set()
-                _AHRI_OBJ_STATE["recent"] = []
-            items = _ahri_obj_items(gt, events, live, _AHRI_OBJ_STATE["said"])
-            items += _ahri_extra_items(gt, _AHRI_OBJ_STATE["said"])
-            lines = _ahri_brief_order(items)            # [아리 요청 5] 젠이 빠른 오브젝트부터
-            # [아리 요청 4] 미니맵 작업자가 볼 수 있게 — 앞으로 읽을 시각 · 지금 읽는 시각
-            _AHRI_OBJ_STATE["upcoming"] = _ahri_brief_schedule(gt, events, live)
-            if lines:
-                _AHRI_OBJ_STATE["recent"] = (list(_AHRI_OBJ_STATE.get("recent") or []) + [gt])[-AHRI_RECENT_KEEP:]
+        gtf = float(gt)
+    except Exception:
+        return []
+    if gtf > INGAME_BRIEF_MAX_GAMETIME + 900:      # 이미 한참 지난 판 — 더 볼 필요 없다
+        return []
+    with _AHRI_OBJ_GUARD:
+        if _AHRI_OBJ_STATE.get("game") != game_key: return []
+        said = _AHRI_OBJ_STATE["said"]
+        items = _ahri_obj_items(gtf, events, live, said)
+        items += _ahri_extra_items(gtf, said)
+        lines = _ahri_brief_order(items)            # [아리 요청 5] 젠이 빠른 오브젝트부터
+        # [아리 요청 4] 미니맵 작업자가 볼 수 있게 — 앞으로 읽을 시각 · 지금 읽는 시각
+        try: _AHRI_OBJ_STATE["upcoming"] = _ahri_brief_schedule(gtf, events, live)
+        except Exception: pass
         if lines:
-            vol = _ari_mix_vol("obj_brief_volume")      # [아리 요청 6] 오브젝트 브리핑 볼륨
-            with _ARI_SPEAK_LOCK:                       # 미니맵 대사와 겹치지 않게 — 한 줄씩 차례로
-                for text in lines:
-                    print(f"[brief] 아리 프리셋 젠 브리핑 · {int(gt)}초 → {text}", flush=True)
-                    _speak_brief_line(text, vol)
+            _AHRI_OBJ_STATE["recent"] = (list(_AHRI_OBJ_STATE.get("recent") or []) + [gtf])[-AHRI_RECENT_KEEP:]
+    if lines:
+        vol = _ari_mix_vol("obj_brief_volume")      # [아리 요청 6] 오브젝트 브리핑 볼륨
+        for text in lines:
+            print(f"[brief] 아리 프리셋 젠 브리핑 · {gtf:.1f}초 → {text}", flush=True)
+            _ahri_speak_enqueue(text, vol)
+    return lines
+
+
+def _ahri_obj_worker(game_key):
+    """게임 시간을 직접 재는 감지 루프 — InProgress 동안 돌면서 대사 시각이 되면 바로 대기열에 넣는다(절대 예외로 죽지 않는다).
+       [21차 id 269] 0.25초 간격 + 재생은 다른 스레드 → 예전처럼 LCU 폴링(1~3초)과 재생에 밀려
+       타이밍을 놓치거나(브리핑을 했다가 안했다가) 2~3초 늦게 나오는 일이 없다."""
+    last_ev = 0.0
+    events, live = [], []
+    try:
+        while True:
+            with _AHRI_OBJ_GUARD:
+                if _AHRI_OBJ_STATE.get("game") != game_key: break
+                last_tick = float(_AHRI_OBJ_STATE.get("last_tick") or 0.0)
+            if time.time() - last_tick > AHRI_DETECT_IDLE_STOP:
+                break                               # 게임 종료·로비 복귀 — 감지 루프 끝
+            gs = _brief_live_json("gamestats", INGAME_BRIEF_LIVE_FAST_SEC) or {}
+            try: gt = float(gs.get("gameTime"))
+            except Exception: gt = None
+            if gt is None or gt <= 0:
+                time.sleep(AHRI_DETECT_TICK_SEC); continue   # 아직 로딩(2999 미응답)
+            now = time.time()
+            if now - last_ev >= AHRI_DETECT_EVENT_SEC:
+                last_ev = now
+                ev = _brief_live_json("eventdata", INGAME_BRIEF_LIVE_FAST_SEC) or {}
+                events = ev.get("Events") if isinstance(ev, dict) else (ev if isinstance(ev, list) else [])
+                live = _brief_live_json("playerlist", INGAME_BRIEF_LIVE_FAST_SEC) or []
+            _ahri_obj_sweep(game_key, gt, events, live)
+            time.sleep(AHRI_DETECT_TICK_SEC)
     except Exception as e:
         print(f"[brief] 아리 젠 브리핑 예외(무시): {type(e).__name__} {e}", flush=True)
     finally:
         try:
-            with _AHRI_OBJ_GUARD: _AHRI_OBJ_STATE["pending"] = False
+            with _AHRI_OBJ_GUARD:
+                _AHRI_OBJ_STATE["pending"] = False
+                if _AHRI_OBJ_STATE.get("game") == game_key: _AHRI_OBJ_STATE["running"] = False
         except Exception: pass
 
 
 def _ahri_obj_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_puuid=""):
     """LCU 폴링 루프가 InProgress 에서 부른다 — '아리' 프리셋일 때만 오브젝트 젠 브리핑을 돈다.
-       반환값(로그·테스트용): off(일반 프리셋·설정 꺼짐) · none(게임 키 없음) · busy · throttled · started."""
+       감지 루프를 판당 하나만 띄우고, 매 틱마다 '아직 게임 중'임을 알린다(last_tick).
+       반환값(로그·테스트용): off(일반 프리셋·설정 꺼짐) · none(게임 키 없음) · running(감지 중) · started."""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
         if _brief_preset() != "ahri": return "off"      # 일반 프리셋은 기존 로직만 — 여기 안 들어온다
@@ -13883,15 +14097,24 @@ def _ahri_obj_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_p
         if not key: return "none"
         now = time.time()
         with _AHRI_OBJ_GUARD:
-            if _AHRI_OBJ_STATE["pending"]: return "busy"
-            if now - float(_AHRI_OBJ_STATE.get("last_try") or 0) < AHRI_OBJ_MIN_GAP: return "throttled"
+            if _AHRI_OBJ_STATE.get("game") != key:
+                _AHRI_OBJ_STATE["game"] = key
+                _AHRI_OBJ_STATE["said"] = set()
+                _AHRI_OBJ_STATE["recent"] = []
+                _AHRI_OBJ_STATE["upcoming"] = []
+                _AHRI_OBJ_STATE["running"] = False
+            _AHRI_OBJ_STATE["last_tick"] = now       # 감지 루프가 보고 '게임이 아직 살아 있나' 판단한다
             _AHRI_OBJ_STATE["last_try"] = now
+            if _AHRI_OBJ_STATE.get("running"): return "running"
+            _AHRI_OBJ_STATE["running"] = True
             _AHRI_OBJ_STATE["pending"] = True
         threading.Thread(target=_ahri_obj_worker, args=(key,), daemon=True).start()
         return "started"
     except Exception as e:
         try:
-            with _AHRI_OBJ_GUARD: _AHRI_OBJ_STATE["pending"] = False
+            with _AHRI_OBJ_GUARD:
+                _AHRI_OBJ_STATE["pending"] = False
+                _AHRI_OBJ_STATE["running"] = False
         except Exception: pass
         print(f"[brief] 아리 젠 브리핑 tick 예외(무시): {type(e).__name__} {e}", flush=True)
         return "error"
@@ -14163,9 +14386,13 @@ def _brief_pseudo_live(blue, red, lock_champs=None, lock_spells=None):
 def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=None, lock_spells=None):
     """브리핑 생성·재생(데몬 스레드).
        [v83.83] 로딩창(GameStart)에서 부른다 — 2999 라이브 API 가 없어도 LCU 로스터·확정 픽만으로 말한다.
-       자료가 정말 없을 때만 스스로 물러나 다음 폴링에서 재시도한다."""
+       자료가 정말 없을 때만 스스로 물러나 다음 폴링에서 재시도한다.
+       [21차 id 269] ① 재생에 성공해야만 그 판을 '했다'로 확정한다(실패는 다음 폴링에서 다시).
+                     ② 로딩창에서는 2999 를 짧게만 보고 LCU 로스터로 바로 조립한다(1.5초×2 대기 제거).
+                     ③ AI 코멘트는 백그라운드로 띄우고 앞부분 아리 클립을 즉시 재생한다(2~3초 지연 제거)."""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return
+        fast_live = str(phase or "") == "GameStart"      # 로딩창 — 2999 는 아직 없다(짧게만 확인)
         roster = [(p, "blue") for p in (blue or [])] + [(p, "red") for p in (red or [])]
         lock = {}
         for _k, _v in (lock_champs or {}).items():
@@ -14175,7 +14402,7 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
         lspells = {}
         for _k, _v in (lock_spells or {}).items():
             if _v: lspells[str(_k or "").strip().lower()] = _v
-        live = _brief_live_json("playerlist")
+        live = _brief_live_json("playerlist", INGAME_BRIEF_LIVE_FAST_SEC if fast_live else None)
         live = list(live) if isinstance(live, list) else []
         if not live:
             # 🎙 [v83.83] 로딩창은 라이브 API 가 없다 — LCU 로스터(확정 픽·스펠 포함)로 조립해 로딩 중에 읽는다.
@@ -14209,20 +14436,22 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
                     print(f"[brief] 챔프 {with_champ}/{len(live)}명만 인식(필요 {need_champ}) — 다음 폴링에서 재시도 · 예: {_names}", flush=True)
             except Exception: pass
             return
-        gs = _brief_live_json("gamestats") or {}
+        gs = {} if fast_live else (_brief_live_json("gamestats") or {})
         try: gt = float(gs.get("gameTime"))
         except Exception: gt = None
         if gt is not None and gt > INGAME_BRIEF_MAX_GAMETIME:
             _brief_claim(key)          # 이미 한참 지난 판 — 브리핑하지 않고 재시도만 멈춘다
             print(f"[brief] 인게임 {int(gt)}초 — 시간이 지나 생략", flush=True)
             return
-        if not _brief_claim(key): return
-        my_side = _brief_my_side(live)
-        if not my_side and my_puuid:      # 🎙 로딩창엔 activeplayer 도 없다 — LCU 내 PUUID 로 진영을 찾는다
+        if key in _BRIEFED_GAMES: return      # 다른 경로가 이미 읽었다
+        my_side = ""
+        if my_puuid:                      # 🎙 로딩창엔 activeplayer 도 없다 — LCU 내 PUUID 로 진영을 찾는다
             _mp = str(my_puuid or "").strip().lower()
             for _side, _entries in (("blue", blue), ("red", red)):
                 if any(str((p or {}).get("puuid") or "").strip().lower() == _mp for p in (_entries or [])):
                     my_side = _side; break
+        if not my_side:
+            my_side = _brief_my_side(live, 0 if fast_live else None)   # [21차] 로딩창은 HTTP 없이 로스터만(PUUID 없을 때만 포기)
         with gui_lock:
             gui_blue = list(gui_data.get("blue") or [])
             gui_red = list(gui_data.get("red") or [])
@@ -14244,14 +14473,18 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
         try:
             _BRIEF_CTX.clear(); _BRIEF_CTX.update(ctx)      # 오브젝트 콜이 이 판 ctx 를 재사용
         except Exception: pass
-        try: ctx["ai_comment"] = _brief_ai_comment(ctx)
-        except Exception: ctx["ai_comment"] = ""
+        ai_box = _brief_ai_comment_async(ctx)                # [21차] 서버 2~3초를 기다리지 않고 먼저 띄운다
         lines = _brief_trim(_build_ingame_briefing(ctx))
         if not lines:
             print("[brief] 브리핑 내용이 없어 생략", flush=True)
             return
         text = " ".join(lines)
         print(f"[brief] {key} ({'-' if gt is None else int(gt)}s / {my_side or '진영미상'}) → {text}", flush=True)
+        with _BRIEF_GUARD:
+            _tries = _BRIEF_STATE.setdefault("tries", {})
+            _tries[key] = int(_tries.get(key) or 0) + 1
+            _n_try = _tries[key]
+        played = False
         # 🎙 [v83.98] 아리 음성 42종 우선 — 파일이 없거나 전부 재생 실패하면 기존 뉴럴 TTS 로 그대로 읽는다
         if bool(APP_CONFIG.get("ingame_brief_ari", True)):
             try: seq, why = _build_brief_clip_plan(ctx)
@@ -14260,9 +14493,20 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
                 print(f"[brief] 아리 음성 선택 실패(무시): {type(e).__name__} {e}", flush=True)
             if seq:
                 print(f"[brief] 아리 음성 {len(seq)}줄 · {why}", flush=True)
-                if _brief_play_clip_plan(seq): return
-                print("[brief] 아리 음성 재생 실패 — 뉴럴 TTS 로 대체", flush=True)
-        _speak_neural_tts(text)
+                played = _brief_play_plan_split(seq, ai_box)   # [21차] 앞 클립 즉시 + AI 코멘트는 뒤에서
+        if not played:
+            ai_text = _brief_ai_wait(ai_box)
+            if ai_text:
+                ctx["ai_comment"] = ai_text
+                text = " ".join(_brief_trim(_build_ingame_briefing(ctx))) or text
+            played = _speak_neural_tts(text)
+        if played:
+            _brief_mark_done(key, blue, red)              # [21차] 실제로 읽었을 때만 확정(다음 판에 또 읽지 않게)
+            return
+        print(f"[brief] 재생 실패 {_n_try}/{INGAME_BRIEF_MAX_TRIES} — 다음 폴링에서 다시 시도", flush=True)
+        if _n_try >= INGAME_BRIEF_MAX_TRIES:
+            _brief_mark_done(key, blue, red)              # 음성 장치 문제로 게임 내내 반복하지 않는다
+            print("[brief] 재생 시도 상한 — 이 판 브리핑은 접는다", flush=True)
     except Exception as e:
         print(f"[brief] worker 예외(무시): {type(e).__name__} {e}", flush=True)
     finally:
@@ -14273,7 +14517,9 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
 def _ingame_briefing_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_puuid="", lock_champs=None, lock_spells=None):
     """LCU 폴링 루프가 인게임 중 호출 — 여기서는 스레드만 띄우고 절대 기다리지 않는다.
        [v83.83] GameStart(로딩창)에서도 부른다 — 로딩 중에 말해야 게임 시작 뒤에 늦게 들리지 않는다.
-       반환값은 로그·테스트용: off/설정꺼짐 · none/키없음 · done/이미함 · busy/진행중 · throttled/방금시도 · started."""
+       반환값은 로그·테스트용: off/설정꺼짐 · none/키없음 · done/이미함 · busy/진행중 · throttled/방금시도 · started.
+       [21차 id 269] · 같은 로스터를 방금 읽었으면 'done'(GameStart↔InProgress 키가 갈려도 두 번 읽지 않는다)
+                     · 재시도 간격 5초 → 1.6초(챔프·라이브가 늦게 차도 곧 다시 본다)"""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
         if _brief_preset_off(): return "preset-off"   # 🗣 [아리 요청 5] 아리 프리셋 = 브리핑 발화 없음
@@ -14283,8 +14529,13 @@ def _ingame_briefing_tick(game_id=None, blue=None, red=None, game_seq=0, phase="
         with _BRIEF_GUARD:
             if key in _BRIEFED_GAMES: return "done"
             if _BRIEF_STATE["pending"]: return "busy"
+        if _brief_already_done(blue, red):
+            _brief_claim(key)                     # 키만 다르고 같은 판 — 다시 읽지 않는다
+            return "done"
+        with _BRIEF_GUARD:
+            if _BRIEF_STATE["pending"]: return "busy"
             now = time.time()
-            if now - float(_BRIEF_STATE.get("last_try") or 0) < 5.0: return "throttled"
+            if now - float(_BRIEF_STATE.get("last_try") or 0) < INGAME_BRIEF_THROTTLE_SEC: return "throttled"
             _BRIEF_STATE["last_try"] = now
             _BRIEF_STATE["pending"] = True
         threading.Thread(target=_ingame_briefing_worker,
@@ -17428,8 +17679,8 @@ def _web_demo_overlay(snap):
 
 
 def _web_pro_user():
-    """👻 [14차 id 213-3] 스해분PRO(고스트밴픽왕) 권한자 인지 — 구독 토큰 또는 호스트 Claude 키.
-       웹 UI 는 이 값으로 오른쪽 패널 첫 탭을 정한다(권한자=고스트밴픽왕 / 일반=대기실 인원 리스트)."""
+    """👻 [14차 id 213-3] 스해분PRO 권한자 인지 — 구독 토큰 또는 호스트 Claude 키.
+       웹 UI 는 이 값으로 오른쪽 패널 첫 탭을 정한다(권한자=스해분PRO / 일반=대기실 인원 리스트)."""
     try:
         return bool(_brief_has_ai_access())
     except Exception:
@@ -17458,7 +17709,7 @@ def _web_snapshot():
         kor_to_eng=CHAMP_KOR_TO_ENG, ddragon=DDRAGON_VERSION, power_fn=_web_power_one,
         user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs(),
         member_detail=_member_detail, champ_icon_base="assets/champs",
-        pro=_web_pro_user())
+        pro=_web_pro_user(), tier_fn=tier_of)      # 🎖 [21차 id 271] 카드에 내부티어 표기
     # 🧪 [2026-12-16 아리님 요청 8] 테스트 빌드에서 롤 클라이언트가 없을 때는 '미리보기' —
     #   실제 클랜원 최다 내전 10명으로 만든 화면(demo_state_full.json)을 보여 준다(가짜 이름 없음).
     try:
@@ -17479,6 +17730,7 @@ def _web_apply_settings(patch, save=True):
     patch = patch if isinstance(patch, dict) else {}
     save = bool(save)
     _theme_changed = False
+    _win_changed = False
     for _k, _v in patch.items():
         if _k == "theme":
             APP_CONFIG["theme"] = (_v or "default")
@@ -17522,6 +17774,19 @@ def _web_apply_settings(patch, save=True):
                 if _SYNERGY_SYNC[0]: _SYNERGY_SYNC[0](APP_CONFIG["show_synergy"])
             except Exception:
                 pass
+        elif _k == "win_preset":
+            # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키. 저장하고 지금 창에도 바로 적용.
+            APP_CONFIG["win_preset"] = _v if (_v in ("auto", "max") or _v in WIN_PRESETS) else "auto"
+            APP_CONFIG.pop("win_last", None)      # 프리셋을 고르면 '마지막 크기 기억'보다 우선
+            _win_changed = True
+        elif _k == "coach_token":
+            # 🔑 [21차 id 274-1] 스해분PRO 구독 토큰(기존 설정 창과 같은 config 키)
+            APP_CONFIG["coach_token"] = str(_v or "").strip()[:200]
+            print("[web] 스해분PRO 토큰 저장", flush=True)
+        elif _k == "coach_token_clear":
+            if _v:
+                APP_CONFIG.pop("coach_token", None)
+                print("[web] 스해분PRO 토큰 지움", flush=True)
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
                     "web_pos_view", "web_frameless", "web_side_art",
                     "web_hide_synergy", "web_hide_radar"):
@@ -17529,6 +17794,10 @@ def _web_apply_settings(patch, save=True):
             APP_CONFIG[_k] = _v
     if save:
         save_config(APP_CONFIG)
+    if _win_changed:
+        try: _web_apply_win_preset(APP_CONFIG.get("win_preset", "auto"))
+        except Exception as _we:
+            print(f"[web] 창 크기 적용 실패: {_we}", flush=True)
     if _theme_changed:
         try:
             _applied, _map = apply_saved_theme()
@@ -17539,6 +17808,23 @@ def _web_apply_settings(patch, save=True):
         try: _push_versions_async(force=True)   # 🎙 보이스 팩이 바뀌면 VERSIONS 열에 바로 반영
         except Exception: pass
     return {"ok": True, "saved": save}
+
+
+def _web_apply_win_preset(key):
+    """🖥 [21차 id 274-2] 웹 화면 창 크기를 바로 바꾼다 — pywebview 창이 붙어 있을 때만(없으면 조용히).
+       'auto' 는 앱이 처음 띄울 때와 같은 '화면에 맞춤' 크기로 되돌린다."""
+    api = _WEB_API[0]
+    if api is None:
+        return {"ok": False, "error": "no-window"}
+    try:
+        k = str(key or "auto").strip().lower()
+        if k == "auto":
+            _sw, _sh = _web_screen_size()
+            return api.apply_win_preset("auto", width=min(1720, int(_sw * 0.94)),
+                                        height=min(1040, int(_sh * 0.92))) or {"ok": False}
+        return api.apply_win_preset(k) or {"ok": False}
+    except Exception as e:
+        return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 
 
 def _web_save_mode(mode):
@@ -17598,6 +17884,9 @@ def _web_restart():
     return {"ok": True}
 
 
+_WEB_API = [None]      # 🖥 [21차 id 274-2] 웹 화면 API — 창 크기 프리셋을 즉시 적용하려고 보관
+
+
 def run_web_ui_mode():
     """일반 모드(웹 UI)를 띄운다. 창이 닫힐 때까지 붙잡고 있다가 True.
        WebView2·모듈·자산 중 하나라도 없으면 False — 부르는 쪽이 tkinter 화면으로 내려간다."""
@@ -17613,6 +17902,7 @@ def run_web_ui_mode():
                           mode_fn=_web_save_mode, voice_fn=_web_save_voice,
                           restart_fn=_web_restart, action_fn=_web_action,
                           log_fn=lambda m: print("[web] " + str(m), flush=True))
+    _WEB_API[0] = _api                    # 🖥 창 크기 프리셋(설정 서랍)이 이 창을 바로 바꿀 수 있게
     _sw, _sh = _web_screen_size()
     try:
         ok = ui_mode.run_web(_api, cfg=APP_CONFIG, asset_dir="",
@@ -20435,10 +20725,11 @@ class ClanSettingsWindow(tk.Toplevel):
             _voice_vol_row(_b, "🔊 스펠", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=9)
 
     def _build_theme_card(self, grid):
-        """테마 카드 — 색 견본 7칸(기본·오션 블루·퍼플 나이트·에메랄드·선셋 코랄·라이트·내 이미지)
-           + '내 이미지'를 고르면 [이미지 고르기…]·파일 이름·'어둡게 덮기' 슬라이더."""
+        """테마 카드 — 색 견본 6칸(기본·오션 블루·퍼플 나이트·에메랄드·선셋 코랄·라이트).
+           🏗️ [21차 id 274-3] 웹 UI 에서 먼저 뺀 '내 이미지'를 구형(tkinter) 화면에서도 없앴다
+           (id 242 와 같은 결정). 저장된 설정이 옛 'image' 면 기본 테마로 내려온다."""
         _cur = str(APP_CONFIG.get("theme") or "default")
-        if _cur != theme.THEME_IMAGE and _cur not in theme.THEMES: _cur = "default"
+        if _cur not in theme.THEMES: _cur = "default"       # [21차 id 274-3] 옛 'image' → 기본
         self.var_theme = tk.StringVar(value=_cur)
         try: _dim0 = int(APP_CONFIG.get("theme_image_dim", theme.IMAGE_DIM_DEFAULT))
         except Exception: _dim0 = theme.IMAGE_DIM_DEFAULT
@@ -20447,29 +20738,11 @@ class ClanSettingsWindow(tk.Toplevel):
         self._theme_chips = {}
         _c, _r, _b = self._card(grid, "테마 색상", "저장하면 바로 바뀌고 다음 실행에도 유지됩니다.", span=2)
         row = tk.Frame(_b, bg=theme.BG_CARD); row.pack(fill="x", pady=(theme.SP_2, 0))
-        keys = list(theme.THEMES) + [theme.THEME_IMAGE]
+        keys = list(theme.THEMES)          # [21차 id 274-3] '내 이미지'(theme.THEME_IMAGE) 제외
         for k in keys:
             self._theme_chips[k] = self._theme_chip(row, k)
             self._theme_chips[k].pack(side="left", padx=(0, theme.SP_2))
-        # 내 이미지 줄
-        self._theme_img_row = tk.Frame(_b, bg=theme.BG_CARD)
-        theme.make_button(self._theme_img_row, "🖼 이미지 고르기…", "neutral", font=UF(10),
-                          command=self._pick_theme_image).pack(side="left")
-        _has = os.path.isfile(THEME_IMAGE_FILE)
-        _nm = (APP_CONFIG.get("theme_image_name") or "저장된 이미지") if _has else "아직 고른 이미지가 없습니다"
-        self._theme_img_lbl = tk.Label(self._theme_img_row, text=_nm,
-                                       bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(10), anchor="w")
-        self._theme_img_lbl.pack(side="left", padx=(theme.SP_2, theme.SP_4))
-        tk.Label(self._theme_img_row, text="어둡게 덮기", bg=theme.BG_CARD, fg=theme.TEXT, font=UF(10)).pack(side="left")
-        _pct = tk.Label(self._theme_img_row, text=f"{self.var_theme_dim.get()}%", bg=theme.BG_CARD, fg=theme.TEXT_SUB,
-                        font=UF(10), width=4, anchor="e")
-        tk.Scale(self._theme_img_row, from_=0, to=90, resolution=5, orient="horizontal", variable=self.var_theme_dim,
-                 showvalue=False, command=lambda _v, _l=_pct, _s=self: _l.config(text=f"{_s.var_theme_dim.get()}%"),
-                 bg=theme.BG_CARD, fg=theme.TEXT, troughcolor=theme.BG_RAISED, activebackground=theme.ACCENT,
-                 highlightthickness=0, bd=0, sliderlength=18, length=150).pack(side="left", padx=(theme.SP_2, 2))
-        _pct.pack(side="left")
-        tk.Label(self._theme_img_row, text="높을수록 그림이 차분해져요", bg=theme.BG_CARD, fg=theme.TEXT_MUT,
-                 font=UF(9)).pack(side="left", padx=(theme.SP_2, 0))
+        self._theme_img_row = None         # [21차 id 274-3] '내 이미지' 제거 — 그림 고르기 줄도 없다
         self._theme_select(_cur)
 
     def _theme_chip(self, parent, key):
@@ -20529,6 +20802,7 @@ class ClanSettingsWindow(tk.Toplevel):
                 f._lb.configure(fg=(theme.TEXT if on else theme.TEXT_SUB), font=UF(9, "bold") if on else UF(9))
             except Exception: pass
         try:
+            if getattr(self, "_theme_img_row", None) is None: return
             if key == theme.THEME_IMAGE: self._theme_img_row.pack(fill="x", pady=(theme.SP_2, 0))
             else: self._theme_img_row.pack_forget()
         except Exception: pass

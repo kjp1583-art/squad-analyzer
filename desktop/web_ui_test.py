@@ -14,6 +14,7 @@
 """
 import ast
 import importlib
+import queue
 import importlib.util
 import json
 import os
@@ -1671,10 +1672,11 @@ class AhriExtraBriefTest(unittest.TestCase):
             self.assertRegex(line, r"^(바위게 (1분 30초|1분|30초|10초)|대포라인\.)$")
 
     def test_worker_includes_extra_lines_with_shared_said(self):
-        seg = self._fn("_ahri_obj_worker")
+        seg = self._fn("_ahri_obj_sweep")
         # [7차] (젠 시각, 대사) 쌍으로 모아 젠이 빠른 순으로 읽는다 — said 는 그대로 공유
-        self.assertIn('_ahri_extra_items(gt, _AHRI_OBJ_STATE["said"])', seg)
-        self.assertIn('_ahri_obj_items(gt, events, live, _AHRI_OBJ_STATE["said"])', seg)
+        self.assertIn('_ahri_extra_items(gtf, said)', seg)
+        self.assertIn('_ahri_obj_items(gtf, events, live, said)', seg)
+        self.assertIn('said = _AHRI_OBJ_STATE["said"]', seg, "판마다 공유하는 said")
         self.assertIn("_ahri_brief_order(items)", seg)
         # 일반 프리셋은 기존 그대로 — 아리 틱이 프리셋을 먼저 확인하고 off
         tick = self._fn("_ahri_obj_tick")
@@ -1854,6 +1856,159 @@ class BanPortraitTest(unittest.TestCase):
                 self.assertTrue(all(("wr" in c or "count" in c) for c in bl), (name, side, "툴팁 통계"))
 
 
+class TwentyFirstBuild21Test(unittest.TestCase):
+    """🏗️ [2026-12-17 아리 21차] 웹 UI — 후원 창(270) · 카드 티어(271) · 6지표(272·273) · 설정(274)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.pcss = read(os.path.join(WEB, "popup.css"))
+        cls.mode = read(UI_MODE_PATH)
+
+    def _rule(self, css, sel):
+        """선택자의 '기본 규칙' 본문(미디어쿼리 안의 변형은 건너뛴다) — 원문에서 첫 선언부를 자른다."""
+        i = css.index(sel + "{")
+        return css[i + len(sel) + 1: css.index("}", i)].replace(" ", "")
+
+    def test_id270_donate_scrim_and_card_scroll(self):
+        self.assertIn(".donate-scrim{", self.css)
+        scrim = self._rule(self.css, ".donate-scrim")
+        self.assertIn("overflow:auto", scrim)
+        self.assertIn("padding", scrim)
+        self.assertIn("inset:0", scrim)
+        card = self._rule(self.css, ".donate-card")
+        self.assertIn("max-height:calc(100vh-32px)", card)
+        self.assertIn("overflow-y:auto", card)
+        self.assertIn("margin:auto", card)
+
+    def test_id270_donate_modal_js_contract(self):
+        seg = self.js[self.js.index("function showDonate("):]
+        seg = seg[:seg.index("async function slotAction(")]
+        self.assertIn("donate-scrim", seg)
+        self.assertIn("donate-card", seg)
+        self.assertNotIn("max-width:400px;width:92%", seg, "인라인 고정 카드(잘리던 원인) 제거")
+        self.assertIn("'Escape'", seg, "ESC 로 닫힌다")
+        self.assertIn("donate-close", seg)
+        self.assertIn("donate-acct", seg)
+        self.assertIn("@media (max-height:760px)", self.css)
+        self.assertIn("@media (max-height:620px)", self.css)
+
+    def test_id271_slot_has_internal_tier(self):
+        slot = U.slot_json(({"name": "아리#KR1", "puuid": "p1", "chosen_pos_icon": "MIDDLE",
+                             "tier_icon": "DIAMOND", "lp": 91}, {"summary": "10전 6승 4패"}),
+                           "blue", tier_fn=lambda n: "1下")
+        self.assertEqual(slot["itier"], "1下")
+        self.assertEqual(slot["tierLabel"], "다이아")
+        self.assertEqual(U.empty_slot("blue")["itier"], "")
+        self.assertEqual(U.slot_json(({"name": "아리#KR1", "puuid": "p1"}, {}), "blue")["itier"], "")
+
+    def test_id271_snapshot_passes_tier_fn(self):
+        snap = U.build_snapshot({"blue": [({"name": "아리#KR1", "puuid": "p1", "chosen_pos_icon": "MIDDLE"}, {})],
+                                 "red": [], "status": "테스트"}, cfg={}, tier_fn=lambda n: "2上")
+        self.assertEqual(snap["teams"]["blue"]["slots"][0]["itier"], "2上")
+        self.assertIn("tier_fn=tier_of", self.src, "코어 tier_of 를 스냅샷에 넘긴다")
+
+    def test_id271_js_badges_and_mirror(self):
+        self.assertIn("data-itier", self.js)
+        self.assertIn("data-stier", self.js)
+        self.assertIn("it.textContent = v", self.js)
+        self.assertIn("st.dataset.tier = tk", self.js)
+        self.assertIn("flex:0 0 auto", self._rule(self.css, ".itier").replace("flex:00auto", "flex:0 0 auto"))
+        self.assertIn("flex:0 0 auto", self._rule(self.css, ".stier").replace("flex:00auto", "flex:0 0 auto"))
+        self.assertIn("stier-emblem", self.css)
+        self.assertIn(".team-red.slot.name-row{flex-direction:row-reverse}", self.css.replace(" ", ""), "레드 좌우 대칭")
+        self.assertNotIn("${slot.tierLabel} ${slot.lp}LP", self.js[:], "솔랭 티어는 닉네임 옆으로")
+
+
+    def test_id272_hide_korean_sub_label_at_min_window(self):
+        seg = self.pcss[self.pcss.index("@media (max-width:1240px), (max-height:760px)"):]
+        body = seg[:seg.index("\n}\n")]          # 그 미디어 블록 전체
+        self.assertIn("display:none", body)
+        self.assertIn("mpop-k", body)
+        flat = body.replace(" ", "")
+        self.assertIn("width:auto", flat)
+        self.assertIn("padding:06px", flat)
+
+    def test_id273_side_metric_numbers_smaller_at_min_window(self):
+        i = self.pcss.index("id 273")
+        seg = self.pcss[i:]
+        self.assertIn("@media (max-height:820px)", seg)
+        self.assertIn(".mpop-side .mpop-v", seg)
+        self.assertIn("clamp(22px", seg.replace(" ", ""))
+        self.assertIn("@media (max-height:720px)", seg)
+        self.assertIn("21px", seg)
+
+    def test_id274_clean_settings_accepts_new_keys(self):
+        clean, dropped = M.clean_settings({"win_preset": "compact", "coach_token": " ab c-123 ",
+                                          "coach_token_clear": False})
+        self.assertEqual(clean["win_preset"], "compact")
+        self.assertEqual(clean["coach_token"], "abc-123", "공백만 제거")
+        bad, dr = M.clean_settings({"win_preset": "huge"})
+        self.assertNotIn("win_preset", bad)
+        self.assertIn("win_preset", dr)
+        for k in ("win_preset", "coach_token", "coach_token_clear"):
+            self.assertIn(k, M.SETTING_KEYS)
+
+    def test_id274_settings_json_reports_preset_and_pro(self):
+        st = U.settings_json({"win_preset": "wide", "coach_token": "tok-1234-abcd"})
+        self.assertEqual(st["winPreset"], "wide")
+        self.assertTrue(st["pro"]["has"])
+        self.assertIn("abcd", st["pro"]["hint"])
+        self.assertNotIn("tok-1234-abcd", json.dumps(st), "토큰 원문은 화면으로 내려보내지 않는다")
+        st2 = U.settings_json({})
+        self.assertEqual(st2["winPreset"], "auto")
+        self.assertFalse(st2["pro"]["has"])
+
+    def test_id274_apply_win_preset_resizes_window(self):
+        class W:
+            maximized = False
+            def __init__(self): self.sizes = []; self.maxed = False
+            def resize(self, w, h): self.sizes.append((w, h))
+            def maximize(self): self.maxed = True
+            def restore(self): pass
+        api = M.WebApi()
+        w = W(); api.attach(w)
+        self.assertTrue(api.apply_win_preset("compact")["ok"])
+        self.assertEqual(w.sizes[-1], (1280, 950))
+        self.assertTrue(api.apply_win_preset("max")["ok"])
+        self.assertTrue(w.maxed)
+        self.assertFalse(api.apply_win_preset("nope")["ok"])
+        self.assertTrue(api.apply_win_preset("auto", width=1900, height=1000)["ok"])
+        self.assertEqual(w.sizes[-1], (1900, 1000))
+
+    def test_id274_preset_sizes_match_tkinter(self):
+        node = next(n for n in self.tree.body if isinstance(n, ast.Assign)
+                    and any(getattr(t, "id", "") == "WIN_PRESETS" for t in n.targets))
+        core = ast.literal_eval(node.value)
+        for k, v in core.items():
+            self.assertEqual(M.WIN_PRESET_SIZES[k], v, k)
+        self.assertIn("max", M.WIN_PRESET_KEYS)
+
+    def test_id274_web_settings_blocks_exist(self):
+        self.assertIn('id="winSeg"', self.html)
+        for k in ("auto", "compact", "standard", "wide", "max"):
+            self.assertIn('data-win="%s"' % k, self.html)
+        self.assertIn('id="proTokenInput"', self.html)
+        self.assertIn('id="proTokenSave"', self.html)
+        self.assertIn('id="proTokenClear"', self.html)
+        self.assertIn("winPreset: 'win_preset'", self.js)
+        self.assertIn("previewWinPreset", self.js)
+        self.assertIn("saveProToken", self.js)
+        seg = self.src[self.src.index("def _web_apply_settings("):]
+        seg = seg[:seg.index("def _web_apply_win_preset(")]
+        self.assertIn('_k == "coach_token"', seg)
+        self.assertIn('_k == "win_preset"', seg)
+        self.assertIn("_WEB_API", self.src)
+
+    def test_id274_tkinter_theme_has_no_image_option(self):
+        self.assertIn("keys = list(theme.THEMES)", self.src)
+        self.assertNotIn("keys = list(theme.THEMES) + [theme.THEME_IMAGE]", self.src)
+
+
 def load_tests(loader, standard_tests, pattern):
     """CI(analyzer-test-build.yml)는 이 파일 하나만 돌린다 — 자동 업데이트 가드 시험도 함께 싣는다."""
     standard_tests.addTests(loader.loadTestsFromModule(GUARD_TESTS))
@@ -1916,7 +2071,10 @@ class AriBrief7Test(unittest.TestCase):
         ns = {"APP_CONFIG": conf, "BRIEF_PRESETS": ("normal", "ahri"), "INGAME_BRIEF_MAX_GAMETIME": 120,
               "threading": types.SimpleNamespace(Lock=threading.Lock, Thread=self._SyncThread),
               "time": types.SimpleNamespace(time=lambda: holder["clock"][0]),
-              "print": lambda *a, **k: None,
+              "print": lambda *a, **k: None, "queue": queue, "re": re,
+              # [21차 id 269] 감지 루프용 — 재생은 대기열로(이 시험은 _speak_brief_line 대역이 바로 기록)
+              "_AHRI_SPEAKER_GUARD": threading.Lock(), "_AHRI_SPEAKER": {"running": False},
+              "_AHRI_SPEAK_QUEUE": queue.Queue(maxsize=64),
               "_voice_vol": voice_vol,
               "_brief_game_key": lambda *a, **k: holder["key"],
               "_brief_live_json": live,
@@ -1934,23 +2092,33 @@ class AriBrief7Test(unittest.TestCase):
                 exec(ast.get_source_segment(self.src, node), ns)
         for fn in ("_brief_preset", "tnorm", "_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times",
                    "_ahri_obj_lines", "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items",
-                   "_ahri_brief_order", "_ahri_brief_schedule", "_ari_mix_vol", "_ahri_obj_worker",
+                   "_ahri_brief_order", "_ahri_brief_schedule", "_ari_mix_vol", "_ahri_obj_sweep",
+                   "_ahri_speak_enqueue", "_ahri_speaker_start", "_ahri_speaker_loop",
+                   "_ahri_obj_worker",
                    "_ahri_obj_tick", "_minimap_interval_ari", "_minimap_ari_due",
                    "_minimap_near_object", "_minimap_ari_worker", "_minimap_ari_tick",
                    "_minimap_brief_tick"):
             exec(self._fn(fn), ns)
+        # 재생 스레드는 시험에서 '즉시 비우기'로 대신한다 — 대기열에 들어간 줄을 그대로 기록(감지는 막지 않는다)
+        def _drain():
+            while True:
+                try: text, vol = ns["_AHRI_SPEAK_QUEUE"].get_nowait()
+                except queue.Empty: return
+                ns["_speak_brief_line"](text, vol)
+        ns["_ahri_speaker_start"] = _drain
         ns["_holder"], ns["_spoken"] = holder, spoken
         return ns
 
     def _play(self, ns, until, step=1.0, start=0.0):
-        """게임 시간을 1초씩 흘리며 LCU 루프처럼 오브젝트 틱 → 미니맵 틱 순으로 부른다."""
+        """게임 시간을 1초씩 흘리며 감지 루프처럼 '대사 훑기(sweep) → 미니맵 틱' 순으로 부른다.
+           [21차 id 269] 감지와 재생이 분리되어, 대사는 시각이 되면 대기열로 들어간다(_speak_brief_line 대역이 기록)."""
         h = ns["_holder"]
+        ns["_AHRI_OBJ_STATE"]["game"] = h["key"]          # 감지 루프가 보고 있는 판
         t = start
         while t <= until:
             h["gt"] = t
             h["clock"][0] += step
-            ns["_AHRI_OBJ_STATE"]["last_try"] = 0.0       # 테스트는 1초 간격 그대로 — 스로틀만 풀어 둔다
-            ns["_ahri_obj_tick"](1, [], [], 0)
+            ns["_ahri_obj_sweep"](h["key"], t, h["events"], self.LIVE)
             ns["_minimap_brief_tick"](1, [], [], 0)
             t += step
 
@@ -1984,6 +2152,7 @@ class AriBrief7Test(unittest.TestCase):
             # 오브젝트 대사가 없는 시간 구간만 본다 — 오브젝트 판정은 4번 시험이 따로 본다
             ns["_ahri_brief_schedule"] = lambda *a, **k: []
             ns["_ahri_obj_tick"] = lambda *a, **k: "off"
+            ns["_ahri_obj_sweep"] = lambda *a, **k: []      # [21차] 오브젝트 대사 없이 미니맵 회차만 본다
             self._play(ns, 400)
             got = [gt for gt, text, _v in ns["_spoken"] if text == "미니맵."]
             want = [45.0 + interval * k for k in range(0, int((400 - 45) // interval) + 1)]
@@ -2068,14 +2237,14 @@ class AriBrief7Test(unittest.TestCase):
         # 6차까지는 키 이름(dragon < voidgrubs) 순이라 용이 먼저였다
         self.assertEqual(ns["_ahri_obj_lines"](452.0, ns["_holder"]["events"], self.LIVE, set()),
                          ["용 30초", "유충 30초"])
-        ns["_ahri_obj_worker"]("g1")
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        ns["_ahri_obj_sweep"]("g1", 452.0, ns["_holder"]["events"], self.LIVE)
         # 7:30 대포(젠 450) → 유충(480) → 용(481) — 젠이 빠른 순서로 한 줄씩
         self.assertEqual([t for _g, t, _v in ns["_spoken"]], ["대포라인.", "유충 30초", "용 30초"])
         self.assertEqual({v for _g, _t, v in ns["_spoken"]}, {40}, "보이스 팩 80% × 오브젝트 50%")
         self.assertEqual(ns["_AHRI_OBJ_STATE"]["recent"], [452.0])
         self.assertTrue(ns["_AHRI_OBJ_STATE"]["upcoming"])
-        self.assertFalse(ns["_AHRI_OBJ_STATE"]["pending"])
-        seg = self._fn("_ahri_obj_worker")
+        seg = self._fn("_ahri_speaker_loop")
         self.assertIn("with _ARI_SPEAK_LOCK:", seg, "한 줄씩 차례로 — 미니맵과도 동시 재생 없음")
 
     # ── 6. 볼륨 따로 ────────────────────────────────────────────
@@ -2168,6 +2337,129 @@ class AriBrief7Test(unittest.TestCase):
 #   멤버 팝업 3창(좌우반전·중복 제거·내부티어·순위) · 대기실 통합 리스트 · 6지표 레이더 ·
 #   레이더 노랑+보라 통일 · 채피언 초상화 전수 · 고스트밴픽왕 탭(스해분PRO)
 # ════════════════════════════════════════════════════════════════
+class AriPresetTiming21Test(AriBrief7Test):
+    """🗣 [2026-12-17 아리 21차 id 269] "브리핑을 했다가 안했다가 / 2~3초 늦게" — 아리 프리셋 회귀 시험.
+
+    · 예전 said 키가 (오브젝트, 타이밍)뿐이라 두 번째 용·두 번째 바론은 통째로 조용했다.
+    · 타이밍이 LCU 폴링(1~3초)에 묶여 늦거나(최대 4초) 사라졌고, 한 줄 재생 중에는 다음 틱이 막혔다.
+    · 지금은 젠 시각까지 키에 넣고, 게임 시간을 0.25초 간격으로 직접 재며, 재생은 대기열이 맡는다.
+    """
+
+    LIVE = AriBrief7Test.LIVE
+
+    def _dragons(self, times):
+        return [{"EventName": "DragonKill", "EventTime": t, "DragonType": "Fire", "KillerName": "A"} for t in times]
+
+    def _sweep_at(self, ns, gt, events=None):
+        """게임 시각 gt 에서 감지 루프가 한 번 훑는 것과 같게 — 기록기는 holder 의 gt 를 남긴다."""
+        ns["_holder"]["gt"] = gt
+        ns["_AHRI_OBJ_STATE"]["game"] = ns["_holder"]["key"]
+        return ns["_ahri_obj_sweep"](ns["_holder"]["key"], gt, events or [], self.LIVE)
+
+    # ── ① 두 번째 용도 다시 읽는다 ────────────────────────────────
+    def test_second_object_briefs_again(self):
+        ns = self._ns()
+        said = set()
+        lines = ns["_ahri_obj_lines"]
+        first = []
+        for gt in (210, 240, 270, 290):
+            first += lines(gt, [], self.LIVE, said)
+        self.assertEqual(first, ["용 1분 30초", "용 1분", "용 30초", "용 10초"])
+        # 첫 용을 5:00 에 잡으면 다음 용은 10:00 — 같은 4타이밍을 다시 읽어야 한다
+        ev = self._dragons([300.0])
+        second = []
+        for gt in (510, 540, 570, 590):
+            second += lines(gt, ev, self.LIVE, said)
+        self.assertEqual(second, ["용 1분 30초", "용 1분", "용 30초", "용 10초"],
+                         "두 번째 용이 '이미 읽음'으로 조용해지면 안 된다")
+
+    def test_second_baron_after_kill(self):
+        ns = self._ns()
+        said = set()
+        ev = [{"EventName": "BaronKill", "EventTime": 1250.0}]
+        # 바론 첫 젠 20:00 → 킬 20:50 → 다음 26:50(1610)
+        self.assertEqual(ns["_ahri_obj_lines"](1610 - 90, ev, self.LIVE, said), ["바론 1분 30초"])
+        ev2 = ev + [{"EventName": "BaronKill", "EventTime": 1620.0}]
+        self.assertEqual(ns["_ahri_obj_lines"](1980 - 90, ev2, self.LIVE, said), ["바론 1분 30초"])
+
+    # ── ② 0.25초 간격이면 시각 오차 0.25초 안 ─────────────────────
+    def test_quarter_second_precision(self):
+        ns = self._ns()
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        for name, target in (("용 1분 30초", 210.0), ("용 1분", 240.0), ("용 30초", 270.0), ("용 10초", 290.0)):
+            gt, fired = 200.0, []
+            while gt <= target + 3:
+                self._sweep_at(ns, gt)
+                gt = round(gt + 0.25, 2)
+            fired = [g for g, t, _v in ns["_spoken"] if t == name]
+            self.assertEqual(len(fired), 1, (name, ns["_spoken"]))
+            self.assertLessEqual(abs(fired[0] - target), 0.25, f"{name} 시각 오차")
+
+    def test_slow_lcu_tick_does_not_lose_a_line(self):
+        """LCU 폴링이 3초에 한 번만 와도 감지 루프는 0.25초로 재므로 타이밍을 놓치지 않는다."""
+        ns = self._ns()
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        # 208~215초 구간만 0.25초 간격으로 훑는다(그 사이 LCU 틱은 3초에 한 번 = last_tick 만 갱신)
+        gt = 208.0
+        while gt <= 215.0:
+            self._sweep_at(ns, gt)
+            gt = round(gt + 0.25, 2)
+        self.assertIn("용 1분 30초", [t for _g, t, _v in ns["_spoken"]])
+        self.assertLessEqual(abs([g for g, t, _v in ns["_spoken"] if t == "용 1분 30초"][0] - 210.0), 0.25)
+
+    # ── ③ 재생이 느려도 다음 대사가 사라지지 않는다(대기열) ───────
+    def test_slow_playback_does_not_block_detection(self):
+        ns = self._ns()
+        spoken = []
+        def _slow(t, vol=None):
+            time.sleep(0.3)
+            spoken.append(t)
+            return True
+        ns["_speak_brief_line"] = _slow
+        ns["_ahri_speaker_start"] = lambda: (threading.Thread(target=ns["_ahri_speaker_loop"], daemon=True).start(), True)[1]
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        t0 = time.time()
+        # 7:32 — 대포(7:30)·유충(8:00−30)·용(8:01−30)이 한꺼번에 걸린다
+        self._sweep_at(ns, 452.0, self._dragons([181.0]))
+        enqueue_took = time.time() - t0
+        self.assertLess(enqueue_took, 0.2, "감지는 재생을 기다리지 않는다")
+        deadline = time.time() + 5
+        while len(spoken) < 3 and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(spoken, ["대포라인.", "유충 30초", "용 30초"], "한 줄씩 차례로 — 빠짐없이")
+
+    # ── ④ 감지 루프는 판당 하나 · 게임이 끝나면 스스로 끝난다 ───────
+    def test_tick_starts_single_detector(self):
+        th = AriBrief7Test._SyncThread()
+        started = []
+        class _T:
+            def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+                self.target, self.args = target, args
+                started.append(self)
+            def start(self): pass
+        ns = self._ns()
+        ns["threading"] = types.SimpleNamespace(Lock=threading.Lock, Thread=_T)
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "started")
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "running", "감지 루프는 판당 하나")
+        self.assertEqual(len(started), 1)
+        ns["_holder"]["key"] = "g2"                       # 다음 판
+        self.assertEqual(ns["_ahri_obj_tick"](2, [], [], 0), "started")
+        self.assertEqual(len(started), 2)
+
+    def test_detector_loop_stops_when_game_ends(self):
+        ns = self._ns()
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        ns["_AHRI_OBJ_STATE"]["running"] = True
+        ns["_AHRI_OBJ_STATE"]["last_tick"] = 0.0          # LCU 폴링이 한참 전에 끊겼다(게임 종료)
+        ns["time"] = time                              # 실제 시계로 돌려도 즉시 끝나야 한다
+        ns["_ahri_obj_worker"]("g1")
+        self.assertFalse(ns["_AHRI_OBJ_STATE"]["running"], "게임이 끝났으면 감지 루프를 끝낸다")
+
+    def test_normal_preset_still_off(self):
+        ns = self._ns(preset="normal")
+        self.assertEqual(ns["_ahri_obj_tick"](1, [], [], 0), "off")
+
+
 class MemberPopup8Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -3410,7 +3702,7 @@ class FourteenthBuild14Test(unittest.TestCase):
         self.assertIn('"pro": bool(pro),', self.ui_state)
         self.assertIn("def _web_pro_user()", self.src)
         self.assertIn("return bool(_brief_has_ai_access())", self.src)
-        self.assertIn("pro=_web_pro_user())", self.src, "웹 스냅샷에 권한을 넘긴다")
+        self.assertIn("pro=_web_pro_user()", self.src, "웹 스냅샷에 권한을 넘긴다")
         s = U.build_snapshot({}, pro=True)
         self.assertTrue(s["app"]["pro"])
         self.assertFalse(U.build_snapshot({})["app"]["pro"])

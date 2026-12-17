@@ -1341,3 +1341,32 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .lobby-row .rr-tx i{font-size:calc(8px * var(--fs))}
   .lobby-row .rr-emblem{width:16px; height:16px}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [21차 id 272] 최소 창(1180×720 등)에서 MATCH UP 가운데 창의 6 METRICS
+   · 영문 지표명 아래 한글 부제(킬·데스·어시스트 …)를 숨겨 행 높이를 지표명에 내준다.
+   · 지표명을 담는 필(.mpop-k)도 더 작고 슬림하게 — 상자 폭을 글자에 맞추고 위아래 여백을 줄인다.
+   ══════════════════════════════════════════════════════════════════ */
+@media (max-width:1240px), (max-height:760px){
+  .mpop-center .mpop-k{min-width:0; width:auto; padding:0 6px; gap:0}
+  .mpop-center .mpop-k i{display:none}
+  .mpop-center .mpop-k b{font-size:calc(12px * var(--fs)); letter-spacing:.8px; text-indent:.8px; line-height:1.15}
+  .mpop-center .mpop-metric{padding:0}
+}
+@media (max-width:1180px){
+  .mpop-center .mpop-k{padding:0 4px}
+  .mpop-center .mpop-k b{font-size:calc(11.5px * var(--fs))}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   🔢 [21차 id 273] 최소 창에서 좌우 멤버 상세(최근 내전 지표)의 6개 지표 숫자를 조금 더 작게
+   · 900px 창 = 지금 크기 그대로, 720px(최소 창)에서 한 단계 더 내려간다(부제 숨긴 가운데 행과 높이 결).
+   ══════════════════════════════════════════════════════════════════ */
+@media (max-height:820px){
+  .mpop-side .mpop-v{font-size:calc(clamp(22px, calc(38px - (900px - 100vh) * 0.0889), 30px) * var(--fs))}
+  .mpop-side .mpop-rank b{font-size:calc(9px * var(--fs))}
+}
+@media (max-height:720px){
+  .mpop-side .mpop-v{font-size:calc(21px * var(--fs))}
+  .mpop-side .mpop-metric{gap:1px}
+}
