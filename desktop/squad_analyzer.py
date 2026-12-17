@@ -811,6 +811,18 @@ def cross_game_titles(sheet_rows, this_gid):
             if str(r[c_date])[:10] != today: continue
             by_player_today.setdefault(key(r), []).append(r)
 
+        # [2026-12-17 사장님 지시] ③④(연승·스토커)는 '본인 참가판' 기준으로만 센다.
+        #   동시에 두 방 내전이 돌면 시트에는 다른 방 게임ID가 본인 판 사이에 끼어든다(예: 12-17 옴팡이 vs Widersehen
+        #   #8508245345·#8508323449·#8508407950 사이에 #8508251702·#8508353426). 시트 전체 gids를 잘라 쓰면
+        #   본인 행이 없는 판이 끼어 스토커 판정이 통째로 누락됐다 → 사람별/판별 색인을 만들어 본인 기록판만 순회.
+        rows_by_player, rows_by_gid, disp_of = {}, {}, {}
+        for r in rows:
+            _k = key(r)
+            rows_by_player.setdefault(_k, []).append(r)
+            rows_by_gid.setdefault(str(r[c_gid]).strip(), []).append(r)
+            disp_of.setdefault(_k, disp(r))
+        _gids_upto = set(gids[:gi_now + 1])   # 이번 판까지(시트 기록 순)
+
         for r in cur:
             k, nm = key(r), disp(r)
             mine = by_player_today.get(k, [])
@@ -830,34 +842,46 @@ def cross_game_titles(sheet_rows, this_gid):
                 wins_before = {str(x[c_pos]).strip() for x in played if str(x[c_res]) == "승리" and str(x[c_gid]).strip() != _gnow}
                 if _lanes <= wins_pos and not (_lanes <= wins_before):
                     out.append(f"🎭 [다재다능] 하루 안에 모든 라인에서 1승씩 달성 ({nm})")
-            # ③ 모두가 내 발아래 — 10연승(이번 판 포함, 시트 전체 기준)
+            # 본인 참가판 목록 — 이 사람이 실제로 승패(승리/패배)를 기록한 게임ID만, 시트 기록 순(=시간순), 이번 판까지
+            _gnow = str(r[c_gid]).strip()
+            _myg, _mg = [], set()
+            for x in rows_by_player.get(k, []):
+                _g = str(x[c_gid]).strip()
+                if not _g or _g in _mg or _g not in _gids_upto: continue
+                if str(x[c_res]) not in ("승리", "패배"): continue
+                _mg.add(_g); _myg.append(_g)
+            # 이번 판이 본인 기록판의 마지막 — 아니면(시트에 이번 판 행이 없음) ③④는 이번 판 기준이 될 수 없으니 건너뛴다
+            _mine = _myg[:_myg.index(_gnow) + 1] if _gnow in _myg else []
+            # ③ 모두가 내 발아래 — 10연승(이번 판 포함, 본인 참가판 기준)
             if str(r[c_res]) == "승리":
                 streak = 0
-                for g in reversed(gids[:gi_now + 1]):
-                    row = next((x for x in rows if str(x[c_gid]).strip() == g and key(x) == k
-                                and str(x[c_res]) in ("승리", "패배")), None)
+                for g in reversed(_mine):
+                    row = next((x for x in rows_by_player.get(k, [])
+                                if str(x[c_gid]).strip() == g and str(x[c_res]) in ("승리", "패배")), None)
                     if row is None: continue
                     if str(row[c_res]) == "승리": streak += 1
                     else: break
                 if streak == 10:
                     out.append(f"👑 [모두가 내 발아래] 내전 10연승 달성 ({nm})")
-            # ④ 스토커 — 최근 3게임 연속 같은 맞라이너와 붙어 전승
+            # ④ 스토커 — 최근 3게임 연속 같은 맞라이너와 붙어 전승(본인 참가판 기준)
             #    [2026-09-25] 실제 라인(탑~서폿)끼리만 맞라이너 — 칼바람·'선택안함' 행은 아무 상대나 잡혀 이긴 팀 5명이 다 받았다.
+            #    [2026-12-17] 본인 판 사이에 다른 방 내전이 끼어도 끊기지 않게 _mine(본인 기록판)으로만 최근 3판을 고른다.
             #    연속 4·5판째엔 다시 주지 않는다(딱 3판째 1회).
             def _vs(g):
-                me = next((x for x in rows if str(x[c_gid]).strip() == g and key(x) == k), None)
+                me = next((x for x in rows_by_gid.get(g, []) if key(x) == k), None)
                 if me is None or str(me[c_res]) != "승리": return None
                 if str(me[c_pos]).strip() not in {"탑", "정글", "미드", "원딜", "서폿"}: return None
-                o = next((x for x in rows if str(x[c_gid]).strip() == g
+                o = next((x for x in rows_by_gid.get(g, [])
+                          if key(x) != k
                           and str(x[c_pos]).strip() == str(me[c_pos]).strip()
                           and str(x[c_side]).strip() != str(me[c_side]).strip()), None)
                 return key(o) if o is not None else None
-            if c_pos >= 0 and c_side >= 0 and str(r[c_res]) == "승리" and gi_now >= 2:
-                opps = [_vs(g) for g in gids[gi_now - 2: gi_now + 1]]
+            if c_pos >= 0 and c_side >= 0 and str(r[c_res]) == "승리" and len(_mine) >= 3:
+                opps = [_vs(g) for g in _mine[-3:]]
                 ok = all(opps) and len(set(opps)) == 1
-                if ok and gi_now >= 3 and _vs(gids[gi_now - 3]) == opps[0]: ok = False   # 이미 3연속을 넘긴 흐름
+                if ok and len(_mine) >= 4 and _vs(_mine[-4]) == opps[0]: ok = False   # 이미 3연속을 넘긴 흐름
                 if ok and len(opps) == 3:
-                    o_nm = next((disp(x) for x in rows if key(x) == opps[0]), "상대")
+                    o_nm = disp_of.get(opps[0], "상대")
                     out.append(f"🕵 [스토커] 3판 연속 같은 맞라이너({o_nm})와 만나 전부 승리 ({nm})")
     except Exception as _e:
         print(f"[titles] 게임간 타이틀 판정 생략: {type(_e).__name__}", flush=True)
@@ -10642,6 +10666,61 @@ def _draft_record_now(run):
     return ok, msg
 
 
+_MKP_SURVEY = {"busy": False}
+
+
+def _makpan_survey_button(bar, root, run=None):
+    """🔚 [2026-12-16 사장님 지시] 내전진행 창 [🔚 막판조사] — 로비 채팅에 머리줄 · 3 · 2 · 1 → '.' 집계 한 줄.
+       집계한 이름은 _MAKPAN 에 넣어 게임 시작 때 봇으로(_makpan_notify_start) → 웹 출석탭 🔚 막판 체크.
+       팀뽑이 도는 중에는 막는다('3' '2' '1' 이 지명 번호로 읽힌다)."""
+    btn = theme.make_button(bar, "🔚 막판조사", "neutral", command=lambda: _go())
+    btn.pack(side="left", padx=4)
+
+    def _set(text, state="normal"):
+        try:
+            if btn.winfo_exists():
+                btn.configure(text=text, state=state)
+        except Exception: pass
+
+    def _go():
+        if _MKP_SURVEY["busy"]:
+            return
+        try:
+            import lobby_draft as ld
+        except Exception as e:
+            messagebox.showerror("막판조사", f"모듈을 불러오지 못했습니다.\n({e})")
+            return
+        cur = ld.current_runner() or run
+        eng = getattr(cur, "engine", None) if cur is not None else None
+        if cur is not None and cur.alive() and getattr(eng, "phase", "") not in ("done", "aborted", "idle"):
+            messagebox.showwarning("막판조사", "팀뽑 진행 중 — 끝난 뒤에 눌러 주세요.")
+            return
+        _MKP_SURVEY["busy"] = True
+        _set("⏳ 3 · 2 · 1", "disabled")
+        echo = getattr(cur, "_remember_bot_text", None) if cur is not None and cur.alive() else None
+
+        def _work():
+            c = ld.LcuClient()                                     # 새로 잡는다 — 끝난 판의 채팅방 id 는 다음 로비와 다를 수 있다
+            _MAKPAN["trig"] = True; _MAKPAN["decls"] = []          # 로비 채팅 스캔(noban_tick)도 같은 조사로 본다
+            ok, names, err = ld.run_makpan_survey(c, on_send=echo)
+            if ok:
+                _MAKPAN["decls"] = list(dict.fromkeys(list(names) + [x for x in (_MAKPAN.get("decls") or []) if x]))
+                _MAKPAN["trig"] = False                            # 조사 종료(손으로 'N명' 친 것과 같다)
+                print(f"[makpan] 막판조사 버튼 — {len(_MAKPAN['decls'])}명: {', '.join(_MAKPAN['decls'])}", flush=True)
+
+            def _fin():
+                _MKP_SURVEY["busy"] = False
+                if ok:
+                    _set(f"🔚 막판 {len(_MAKPAN['decls'])}명")
+                    root.after(6000, lambda: _set("🔚 막판조사"))
+                else:
+                    _set("🔚 막판조사")
+                    messagebox.showwarning("막판조사", err or "실패")
+            root.after(0, _fin)
+        threading.Thread(target=_work, daemon=True).start()
+    return btn
+
+
 def _open_rec_popup(root):
     """📋 [2026-12-13] 로비 채팅으로 뽑은 판(내전진행 안 씀) — 명단을 보여 주고 진행자가 눌러 #내전기록에 올린다."""
     d = _rec_pending()
@@ -10660,6 +10739,7 @@ def _open_rec_popup(root):
     btn.pack(side="left", padx=4)
     theme.make_button(bar, "🎲 새 내전진행", "neutral",
                       command=lambda: (win.destroy(), _start_lobby_draft(root, dummies=[]))).pack(side="left", padx=4)
+    _makpan_survey_button(bar, root)
     theme.make_button(bar, "닫기", "neutral", command=win.destroy).pack(side="left", padx=4)
 
     def _go():
@@ -10932,6 +11012,7 @@ def open_lobby_draft_window(root, runner=None):
     btn_pick.pack(side="left", padx=4)
     btn_again = theme.make_button(bar, "🔁 다시 시작", "neutral", command=lambda: _restart())
     btn_again.pack(side="left", padx=4)
+    _makpan_survey_button(bar, root, run)
     theme.make_button(bar, "닫기", "neutral", command=win.destroy).pack(side="left", padx=4)
 
     def _stop():
@@ -15192,6 +15273,8 @@ def lcu_core_backend_loop():
                                                             "spell2Id": int(_bp.get("spell2Id") or 0)}
                                 except Exception: pass
                     except Exception: pass
+                    try: global_pos_spell_hint.update(_brief_spells)   # 🧭 [T8-S2] 마감 포지션 배정의 강타 근거
+                    except Exception: pass
                     _ingame_briefing_tick(session_game_id, temp_blue, temp_red, game_seq,
                                           phase=current_phase, my_puuid=global_my_puuid, lock_champs=_brief_lock,
                                           lock_spells=_brief_spells)
@@ -16325,6 +16408,92 @@ def _sides_swapped(rows, puuid_team):
         else: bad += 1
     return bad >= 3 and ok == 0
 
+# 🧭 [T8-S2 · 2026-12-17 회의 세션 15] 포지션 전역 배정 — 사람별 독립 판정(EOG teamPosition → 밴픽 인덱스 추측)이
+#   커스텀 내전에서 '회전 오기록'(11/27 22:11 알리스타 탑 제보 판, 한 판에 8명)과 같은 라벨 중복을 만들던 문제.
+#   desktop/position_assign.py 가 팀 5명 × 5라인 점수표(강타·서폿 퀘스트템·분당CS·teamPosition·아이템/스펠 실측·
+#   챔피언 prior)로 120순열 중 최고 총점을 고른다 → 팀 안에 같은 라벨이 둘일 수 없다.
+global_pos_spell_hint = {}          # puuid → {spell1Id, spell2Id} (밴픽·로딩 확정값 — EOG 에 스펠이 없을 때 쓴다)
+_POS_RAW_LOG = os.path.join(CONFIG_DIR, "position_raw_log.jsonl")
+_POS_RAW_LOG_MAX = 2 * 1024 * 1024
+
+def _pos_eog_spells(p, puuid):
+    for a, b in (("spell1Id", "spell2Id"), ("summoner1Id", "summoner2Id")):
+        for src in (p, p.get("stats") or {}):
+            try:
+                s1, s2 = int(src.get(a) or 0), int(src.get(b) or 0)
+                if s1 or s2: return f"{s1}|{s2}"
+            except Exception: pass
+    h = global_pos_spell_hint.get(str(puuid or "").strip().lower()) if puuid else None
+    if h:
+        try:
+            s1, s2 = int(h.get("spell1Id") or 0), int(h.get("spell2Id") or 0)
+            if s1 or s2: return f"{s1}|{s2}"
+        except Exception: pass
+    return None
+
+def _pos_assign_eog(participants, puuid_of, pos_map, game_duration, items_of, gid=""):
+    """EOG 참가자 → {id(p): 'TOP'|'JUNGLE'|'MIDDLE'|'BOTTOM'|'UTILITY'} (판정 못 한 팀은 빠진다).
+       판정 근거와 EOG 원본 필드(teamPosition·individualPosition·lane·role·밴픽 추측)를 로그로 남긴다 —
+       예전엔 원본이 어디에도 안 남아서 어느 경로가 틀렸는지 실측할 수 없었다(T8-S1 데이터 결함 eog_raw_not_archived)."""
+    out = {}
+    try:
+        import position_assign as _PA
+        _cp = None
+        try: _cp = _PA.champ_pos_from_clan_meta(_CLANSTAT.get("meta"))   # 네트워크 없이 이미 받아 둔 것만
+        except Exception: _cp = None
+        sig = _PA.Signals.default(_cp)
+    except Exception as e:
+        print(f"[포지션배정] 모듈 없음 — 예전 방식 유지: {type(e).__name__}", flush=True)
+        return out
+    mins = (float(game_duration or 0) / 60.0) if game_duration else 0.0
+    by_team = {}
+    for p in participants or []:
+        if isinstance(p, dict) and p.get("teamId") in (100, 200): by_team.setdefault(p.get("teamId"), []).append(p)
+    raw_lines = []
+    for t_id, ps in by_team.items():
+        feats, raws = [], []
+        for p in ps:
+            st = p.get("stats", p) if isinstance(p.get("stats", p), dict) else {}
+            pu = puuid_of(p)
+            try: cid = int(p.get("championId") or 0)
+            except Exception: cid = 0
+            kor = str((global_champ_map.get(cid) or {}).get("kor") or "")
+            cs = None
+            try:
+                cs = float(st.get("totalMinionsKilled", st.get("MINIONS_KILLED", 0)) or 0) + \
+                     float(st.get("neutralMinionsKilled", st.get("NEUTRAL_MINIONS_KILLED", 0)) or 0)
+            except Exception: cs = None
+            tl = p.get("timeline") or {}
+            raw = {"tp": str(p.get("teamPosition") or ""), "ip": str(p.get("individualPosition") or ""),
+                   "lane": str(p.get("lane") or tl.get("lane") or ""), "role": str(p.get("role") or tl.get("role") or ""),
+                   "pm": str((pos_map or {}).get(pu, "") if pu else "")}
+            feats.append({"champion": kor, "spells": _pos_eog_spells(p, pu), "items": items_of(p),
+                          "cs": cs, "minutes": mins or None, "team_pos": raw["tp"], "indiv_pos": raw["ip"],
+                          "recorded": raw["pm"] if raw["pm"] not in ("", "NONE") else ""})
+            raws.append((p, pu, cid, kor, raw))
+        res = _PA.assign_team(feats, sig) if len(ps) == 5 else {"ok": False, "reason": f"{len(ps)}명"}
+        for i, (p, pu, cid, kor, raw) in enumerate(raws):
+            got = res["final"][i] if res.get("ok") else ""
+            if got: out[id(p)] = got
+            raw_lines.append({"gid": str(gid), "t": t_id, "pu": (pu or "")[:12], "cid": cid, "ch": kor, **raw,
+                              "sp": feats[i]["spells"] or "", "cs": feats[i]["cs"], "m": round(mins, 1),
+                              "pick": got, "best": (res.get("roles") or [""] * 5)[i] if res.get("ok") else "",
+                              "conf": (res.get("conf") or [""] * 5)[i] if res.get("ok") else "",
+                              "mg": (res.get("margin") or [0] * 5)[i] if res.get("ok") else 0,
+                              "hold": bool(res.get("hold")), "why": (res.get("why") or [""] * 5)[i] if res.get("ok") else res.get("reason", "")})
+            print(f"[포지션원본] #{gid} {t_id} {kor or cid}: tp={raw['tp'] or '-'} ip={raw['ip'] or '-'} "
+                  f"lane={raw['lane'] or '-'}/{raw['role'] or '-'} 밴픽={raw['pm'] or '-'} → {got or '판정없음'}"
+                  f"{' (' + raw_lines[-1]['conf'] + ')' if raw_lines[-1]['conf'] else ''}", flush=True)
+    try:
+        if raw_lines:
+            os.makedirs(CONFIG_DIR, exist_ok=True)
+            if os.path.exists(_POS_RAW_LOG) and os.path.getsize(_POS_RAW_LOG) > _POS_RAW_LOG_MAX:
+                os.replace(_POS_RAW_LOG, _POS_RAW_LOG + ".1")
+            with open(_POS_RAW_LOG, "a", encoding="utf-8") as f:
+                for ln in raw_lines: f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), **ln}, ensure_ascii=False) + "\n")
+    except Exception: pass
+    return out
+
 def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red_players, is_aram=False):
     achievements = []
     mvp_puuid_out = ""
@@ -16409,7 +16578,22 @@ def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red
                 id_to_name[p_id] = name
                 puuid_to_name_from_identities[p_id] = str(puuid).strip().lower()
 
+        # 🧭 [T8-S2] 팀 단위 전역 배정(위 _pos_assign_eog) — 판정 못 한 팀만 예전 방식(EOG → 밴픽 추측)으로.
+        def _pa_puuid(_p):
+            _pid = _p.get('participantId', _p.get('summonerId', 0))
+            _pu = puuid_to_name_from_identities.get(_pid)
+            if not _pu:
+                _rid = f"{_p.get('riotIdGameName','')}#{_p.get('riotIdTagLine','')}".lower().strip()
+                _cn = str(_p.get('summonerName','')).replace("🤖", "").replace(" 봇", "").strip().lower()
+                _pu = global_puuid_fallback_map.get(_rid) or global_puuid_fallback_map.get(_cn)
+            return _pu.strip().lower() if _pu else None
+        _assigned = {} if is_aram else _pos_assign_eog(
+            participants, _pa_puuid, pos_map, game_duration,
+            lambda _p: [int(x) for x in (_items_join(_p) or "").split("|") if x.isdigit()],
+            gid=match_data.get('gameId') or match_data.get('reportGameId') or "")
+
         role_map = {100: {}, 200: {}}
+        role_dup = []   # 🧭 [T8-S2] 같은 라벨이 두 번 와도 덮어써서 한 명을 잃지 않는다(예전: role_map[t][role] = p)
         for p in participants:
             if isinstance(p, dict):
                 t_id = p.get('teamId')
@@ -16426,10 +16610,14 @@ def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red
                 # 🧭 [v82.31] 실제 플레이 포지션(EOG teamPosition) 우선 — 커스텀 내전은 밴픽에 포지션 배정이 없어
                 #   pos_map이 '로스터 인덱스 추측값'이라 신뢰 불가(원딜이 서폿으로 잡히던 원인). EOG 값이 없을 때만 폴백.
                 _eogp = str(p.get('teamPosition') or p.get('individualPosition') or '').upper()
-                role = _eogp if _eogp in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else (pos_map.get(puuid, "NONE") if puuid else "NONE")
+                role = _assigned.get(id(p)) or (_eogp if _eogp in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else (pos_map.get(puuid, "NONE") if puuid else "NONE"))
 
                 if t_id in role_map and role != "NONE":
-                    role_map[t_id][role] = p
+                    if role in role_map[t_id]:
+                        role_dup.append((t_id, role, p))
+                        print(f"[포지션배정] 팀 {t_id} '{role}' 중복 — 먼저 온 사람을 맞라이너 기준으로 두고 둘 다 평가에 남긴다", flush=True)
+                    else:
+                        role_map[t_id][role] = p
                     
         # 팀 총 킬 (KP% 계산용) — 기존엔 미집계라 전투민족 업적도 안 떴음
         for _p in participants:
@@ -16487,7 +16675,7 @@ def parse_endgame_achievements(match_data, pos_map, champ_map, blue_players, red
             
             # 🧭 [v82.31] EOG 실제 포지션 우선(위와 동일 이유) — AI 평가의 역할별 데스 페널티도 이 값을 씀
             _eogp = str(p.get('teamPosition') or p.get('individualPosition') or '').upper()
-            role = _eogp if _eogp in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else (pos_map.get(puuid, "NONE") if puuid else "NONE")
+            role = _assigned.get(id(p)) or (_eogp if _eogp in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else (pos_map.get(puuid, "NONE") if puuid else "NONE"))
             if role != "NONE":
                 _pk = POSITION_TRANSLATE_KOR.get(role)
                 if _pk:

@@ -8,27 +8,29 @@
      봇 GET /td/stats 의 숫자만 그린다(사람 id 없음). 원본은 봇 POST /td/logs(운영자) · 저장 파일 td_logs.jsonl.
      게임 쪽은 main.gd _log_data / _submit_log, 보내는 쪽은 keyart.js td_log. 판본(LOG_VER)은 밸런스를 바꿀 때마다 올린다. -->
 <style>
-  body{margin:0;background:#120b06;color:#f3e8d4;font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-  a{color:#ffcf3f}
-  .wrap{max-width:980px;margin:0 auto;padding:18px 14px 60px}
-  h1{font-size:22px;margin:4px 0 2px;color:#ffe27a}
-  h2{font-size:17px;margin:26px 0 8px;color:#ffe27a}
-  .muted{color:#b9a98c;font-size:13px}
-  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
-  .bar button,.bar select{font:700 13px/1 system-ui,sans-serif;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#ddd;border-radius:16px;padding:8px 12px;cursor:pointer}
-  .bar button.on{background:#ffcf3f;color:#1d140b;border-color:transparent}
-  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-  .tile{background:#1d140b;border:1px solid rgba(255,207,63,.25);border-radius:12px;padding:10px 12px}
-  .tile b{display:block;font-size:22px;color:#fff;font-variant-numeric:tabular-nums}
-  .card{background:#1d140b;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;overflow-x:auto}
-  table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-  th,td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.07);text-align:right;white-space:nowrap}
+  /* [2026-12-17 T4-S5] SQUAD.GG 다크 토스 토큰 — index.html :root 와 같은 값 · 글자 12px 이상 */
+  :root{--bg:#0f1115;--card:#191c22;--card2:#20242c;--line:#272b33;--txt:#f2f4f6;--sub:#8b95a1;--mut:#6b7684;--accent:#3182f6;--accent-bg:#13233c}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  a{color:var(--accent);text-decoration:none}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:26px;line-height:35px;font-weight:700;margin:8px 0 4px;color:var(--txt)}
+  h2{font-size:20px;line-height:29px;font-weight:600;margin:32px 0 12px;color:var(--txt)}
+  .muted{color:var(--sub);font-size:13px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0}
+  .bar button,.bar select{font:600 13px/1 Pretendard,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:999px;padding:10px 14px;cursor:pointer}
+  .bar button.on{background:var(--accent);color:#fff;border-color:transparent}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .tile b{display:block;font-size:22px;color:var(--txt);font-variant-numeric:tabular-nums}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+  th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
   th:first-child,td:first-child{text-align:left}
-  th{color:#b9a98c;font-weight:700;cursor:pointer;user-select:none}
-  th.on{color:#ffe27a}
-  .hb{display:inline-block;height:8px;border-radius:4px;background:#ff9d2e;vertical-align:middle;margin-right:6px}
-  .pos{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;color:#120b06}
-  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+  th{color:var(--sub);font-size:13px;font-weight:600;cursor:pointer;user-select:none}
+  th.on{color:var(--accent)}
+  .hb{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:8px}
+  .pos{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:1px 6px;margin-left:6px;color:#0f1115}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 </style>
 </head>
 <body>

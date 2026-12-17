@@ -8,7 +8,7 @@ const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
 const a=html.indexOf('const MD_API='), b=html.indexOf('function mgFilter(f)');
 let fails=0; const ok=(c,m)=>{ console.log((c?"  ok   ":"  FAIL ")+m); if(!c) fails++; };
 ok(a>0&&b>a,"상점 코드 블록을 찾았다");
-ok(/<h2 class="mg-h2" id="mdShopH">🍘 맛동산 상점<\/h2>/.test(html)&&html.includes('${mdShopHtml()}'),"미니게임 탭에 상점 칸이 있다");
+ok(/<h2 class="mg-h2" id="mdShopH">(?:🍘 )?맛동산 상점<\/h2>/.test(html)&&html.includes('${mdShopHtml()}'),"미니게임 탭에 상점 칸이 있다");
 const el={innerHTML:""};
 const ctx={DISCORD_USER:null,calls:[],resp:{},confirmAns:true,
   document:{getElementById:id=>id==="mdShop"?el:null},

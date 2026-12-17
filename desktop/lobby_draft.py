@@ -1398,6 +1398,99 @@ class LcuClient:
                          {"body": str(text), "type": "chat"})
 
 
+# ─────────────────────────── 🔚 막판조사 ───────────────────────────
+# [2026-12-16 사장님 「분석기 내전진행에 막판조사버튼 추가해서 가위바위보 3,2,1카운트하듯이 진행」]
+#   내전진행 창 [🔚 막판조사] → 로비 채팅에 머리줄 · '3' '2' '1' 한 줄씩 → 잠깐 기다렸다가 머리줄 뒤의 '.' 를 센다
+#   → '🔚 막판 N명: 이름…' 집계 한 줄. 분석기 본체(_MAKPAN)는 같은 명단을 받아 게임 시작 때 봇에 알린다
+#   (봇이 웹 ⚔️내전출석 탭에 🔚 막판 체크를 붙인다). 머리줄에 '막판조사' 가 들어 있어야 손으로 하던 의식과 같은 판정이 된다.
+MAKPAN_HEAD = "🔚 막판조사 — 막판이면 ."
+MAKPAN_COUNT = ("3", "2", "1")
+MAKPAN_GAP = 1.0        # 카운트 줄 사이(초) — 가위바위보 카운트와 같다
+MAKPAN_WAIT = 4.0       # '1' 뒤에 '.' 를 더 기다리는 시간(초)
+_MKP_DOT = re.compile(r"[.,·]+")                       # '.' (오타 ',' 포함) — 분석기 본체 _makpan_scan 과 같은 판정
+_MKP_UNDO = ("취소", "안함", "더함", "한판더", "빼줘", "뺄게", "막판아님")
+SENDER_KEYS = ("fromId", "fromPid", "fromSummonerId", "fromSummonerPid", "fromAccountId", "fromCurrentAccountId")
+
+
+def msg_sender(m, ids):
+    """LCU 메시지 → 닉네임. fromId → fromPid → fromSummonerId → fromSummonerName 순(태그는 뗀다)."""
+    for key in SENDER_KEYS:
+        raw = m.get(key)
+        if raw is None or raw == "" or raw == 0:
+            continue
+        sid = str(raw).strip()
+        if not sid:
+            continue
+        for alias in (sid, sid.split("@")[0].strip()):
+            nm = (ids or {}).get(alias)
+            if nm:
+                return str(nm).strip()
+    nm = str(m.get("fromSummonerName") or m.get("fromName") or "").strip()
+    return nm.split("#")[0].strip()
+
+
+def makpan_tally(messages, ids, head=MAKPAN_HEAD):
+    """마지막 머리줄 뒤의 채팅만 본다 — '.' = 막판 선언 · '취소/한판더…' = 그 사람만 번복. 선언 순서대로 이름 목록."""
+    msgs = [m for m in (messages or []) if isinstance(m, dict)]
+    key = " ".join(str(head).split())
+    start = -1
+    for i, m in enumerate(msgs):
+        if " ".join(str(m.get("body") or "").split()) == key:
+            start = i
+    if start < 0:
+        return []
+    out = []
+    for m in msgs[start + 1:]:
+        nb = str(m.get("body") or "").replace(" ", "").strip()
+        if not nb:
+            continue
+        who = msg_sender(m, ids)
+        if not who:
+            continue
+        if _MKP_DOT.fullmatch(nb):
+            if who not in out:
+                out.append(who)
+        elif any(w in nb for w in _MKP_UNDO):
+            if who in out:
+                out.remove(who)
+    return out
+
+
+def makpan_summary(names):
+    names = [tight_name(n) for n in (names or []) if str(n or "").strip()]
+    return f"🔚 막판 {len(names)}명" + (": " + ", ".join(names) if names else "")
+
+
+def run_makpan_survey(client, gap=MAKPAN_GAP, wait=MAKPAN_WAIT, sleep=time.sleep, on_send=None):
+    """막판조사 한 번 — (ok, 이름 목록, 오류 문구). 네트워크는 client(LcuClient 꼴)만 쓴다."""
+    try:
+        if not getattr(client, "base", "") and not client.connect():
+            return False, [], "롤 클라이언트를 찾지 못했어요"
+        if not getattr(client, "cid", "") and not client.chat_id():
+            return False, [], "로비 채팅방을 못 찾았어요"
+
+        def say(t):
+            ok = client.send(t)
+            if on_send:
+                try:
+                    on_send(t)
+                except Exception:
+                    pass
+            return ok
+
+        if not say(MAKPAN_HEAD):
+            return False, [], "로비 채팅을 보내지 못했어요"
+        for t in MAKPAN_COUNT:
+            sleep(gap)
+            say(t)
+        sleep(wait)
+        names = makpan_tally(client.messages() or [], client.participants())
+        say(makpan_summary(names))
+        return True, names, ""
+    except Exception as e:
+        return False, [], f"{type(e).__name__}: {e}"
+
+
 # ─────────────────────────── 실행 스레드 ───────────────────────────
 class DraftRunner:
     """실제 로비에서 엔진을 돌린다 — 1.2초마다 로비 채팅을 훑어 엔진에 먹이고, 끝나면 스스로 멈춘다."""
@@ -1757,24 +1850,11 @@ class DraftRunner:
             pass
 
     # ── 채팅 한 줄의 발신자 ──
-    _SENDER_KEYS = ("fromId", "fromPid", "fromSummonerId", "fromSummonerPid",
-                    "fromAccountId", "fromCurrentAccountId")
+    _SENDER_KEYS = SENDER_KEYS
 
     def _sender(self, m, ids):
         """LCU 메시지 → 닉네임. fromId → fromPid → fromSummonerId → fromSummonerName 순."""
-        for key in self._SENDER_KEYS:
-            raw = m.get(key)
-            if raw is None or raw == "" or raw == 0:
-                continue
-            sid = str(raw).strip()
-            if not sid:
-                continue
-            for alias in (sid, sid.split("@")[0].strip()):
-                nm = ids.get(alias)
-                if nm:
-                    return str(nm).strip()
-        nm = str(m.get("fromSummonerName") or m.get("fromName") or "").strip()
-        return nm.split("#")[0].strip()          # '박민수#KR1' → '박민수' (이름 비교는 어차피 태그를 뗀다)
+        return msg_sender(m, ids)              # '박민수#KR1' → '박민수' (이름 비교는 어차피 태그를 뗀다)
 
     def _from_me(self, m):
         """내 소환사 ID·puuid 와 같은 줄인가 — 닉네임을 못 읽어도 내 채팅임을 알아본다."""

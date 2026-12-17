@@ -54,6 +54,15 @@
 - **팀초대도 선안내 후조치** — 누르면 `_quick_toast` 가 먼저 뜨고 `_invite_voice_members` 는 스레드에서. 성공 팝업(showinfo)을 다시 붙이지 말 것(멈칫의 원인).
 - 시험: `python3 desktop/makpan_scan_test.py` · `python3 desktop/called_invite_test.py` · `python3 desktop/called_picker_test.py`
 
+## 🧭 전적 포지션은 팀 단위로 한 번에 배정한다 (2026-12-17 회의 세션 15 · T8)
+> 사장님 제보 「웹 전적에 알리스타가 탑」(11/27 22:11 판 — 한 판에 8명이 돌아가 앉음)
+- 커스텀 내전은 EOG `teamPosition` 이 비거나 틀리고, 밴픽 `pos_map` 은 로스터 인덱스 추측이다. 사람별로 따로 정하면 회전 오기록·라벨 중복이 생긴다.
+- 분석기 마감(`parse_endgame_achievements` → `_pos_assign_eog`)은 `desktop/position_assign.py` 로 **팀 5명 × 5라인 점수표 → 120순열 최고 총점**을 고른다(강타·서폿 퀘스트템(GoldPer+500g 이하 — 3302 「경계」 제외)·분당CS·teamPosition·아이템/스펠 실측·챔피언 prior). 같은 라벨 둘은 불가능하다. 근거가 없는 팀(강타·서폿템·prior 전무)만 예전 방식.
+- 모호(차순위 차 <15)한 사람: 기록이 없으면 비워 두고, 기록이 이미 5라인을 갖춘 팀에서 바뀌는 사람이 전부 모호면 기록 유지(`hold`).
+- 마감 때 EOG 원본(teamPosition·individualPosition·lane·role·밴픽 추측)과 판정을 `%APPDATA%/SquadAnalyzer/position_raw_log.jsonl` + 로그 `[포지션원본]` 으로 남긴다 — 예전엔 원본이 어디에도 없어 실측이 불가능했다.
+- 신호표 `desktop/position_signals.py` 는 생성물(`tooling/position_signals_build.py --xlsx`). 과거 전적 재배정은 `tooling/position_dryrun.py --xlsx`(읽기 전용) — **실제 백필은 사장님 승인 뒤**.
+- 시험: `python3 tests/position_assign_test.py`(피클 고정 샘플 14판·140명 = `tests/fixtures/position_fix_samples.json` · `--report` 로 판별 표).
+
 ## 🧪 테스트할 땐 장비를 끼워라 (2026-09-16 사고)
 > "레이드 공격이 항상 18/20 에서 멈춘다" — 원인 찾는 데 세 번 헛짚었다.
 

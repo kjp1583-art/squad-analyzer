@@ -178,7 +178,7 @@ async def main():
         res = await R.replay(SRC, xlsx=xlsx, now=WI.NOW, cats=('rift',), shots=False, quiet=True, viewport=vp, after=scene)
         o = res['after']; log = res['meta']['log']
         print('==', name)
-        ok(o['sec'] == ['내전', '대회', '라운지', '🛒 맛장유추천템'], 'A 상단 구역 = 내전 · 대회 · 라운지 · 🛒 맛장유추천템 %s' % o['sec'])
+        ok(o['sec'] == ['내전', '대회', '라운지', '맛장유추천템'], 'A 상단 구역 = 내전 · 대회 · 라운지 · 🛒 맛장유추천템 %s' % o['sec'])
         ok(o['sec'][-1].endswith('맛장유추천템') and o['sec'][-2] == '라운지', 'A 「맛장유추천템」이 라운지 바로 옆이다')
         ok(all('특가' not in t for t in o['lounge_tabs']) and '미니게임' in o['lounge_tabs'], 'A 라운지 하위 탭엔 특가가 없다 %s' % o['lounge_tabs'])
         ok(all(32 <= r['h'] <= 46 for r in o['sec_rects']), 'I 상단 구역 버튼이 한 줄(높이 32~46) %s' % [(r['t'], r['h']) for r in o['sec_rects']])
@@ -223,11 +223,11 @@ async def main():
         ok(j.get('afterList') is True and j.get('afterDisc') is True and abs((j.get('w') or 0) - (j.get('inner') or 1)) <= 2,
            'J 버튼이 대가성 문구·목록 아래에 카드 폭 그대로 붙는다 %s' % j)
         k = o.get('mjp_cta_click') or {}
-        ok(k.get('hash') == '#deals' and k.get('hero') == '🛒 맛장유추천템' and k.get('cards') == len(items),
+        ok(k.get('hash') == '#deals' and k.get('hero') == '맛장유추천템' and k.get('cards') == len(items),
            'J 버튼을 누르면 #deals 전체 목록이 열린다 %s' % k)
         # B
         ok(o.get('hash') == '#deals' and o.get('root') == 'dl-wrap' and o.get('open_err') is None, 'B 「🛒 맛장유추천템」을 누르면 #deals 가 열린다 %s %s' % (o.get('hash'), o.get('root')))
-        ok(o.get('hero') == '🛒 맛장유추천템' and o.get('sec_on') == '🛒 맛장유추천템', 'B 화면 제목·상단 구역이 「🛒 맛장유추천템」 %s / %s' % (o.get('hero'), o.get('sec_on')))
+        ok(o.get('hero') == '맛장유추천템' and o.get('sec_on') == '맛장유추천템', 'B 화면 제목·상단 구역이 「🛒 맛장유추천템」 %s / %s' % (o.get('hero'), o.get('sec_on')))
         ok(o.get('subtab') == 0, 'B 한 칸짜리 구역이라 하위 탭 줄은 그리지 않는다 %s' % o.get('subtab'))
         ok([c['n'] for c in o['cards']] == [i['name'] for i in items], 'C·D 카드 %d장 · 상품명이 data/deals.json 과 같다' % len(items))
         ok(all(c['href'].startswith('https://link.coupang.com/a/') for c in o['cards']), 'C 링크가 모두 실제 쿠팡 파트너스 단축링크 %s' % [c['href'] for c in o['cards']][:2])
@@ -258,7 +258,7 @@ async def main():
         ok(o.get('cat_overlap') == [], 'D 카드 위 상품종류 딱지가 「⭐ 맛장유 Pick」 배지와 겹치지 않는다 %s' % o.get('cat_overlap'))
         ok(o['disc'] == [DATA['disclosure'], DATA['disclosure']], 'F 대가성 문구(「이 페이지는 …」) 위·아래 %d회 · 문구 일치' % len(o['disc']))
         ok('가격' in o['foot'], 'F 가격 변동 안내 문구 있음')
-        ok(o['deep']['hash'] == '#deals' and o['deep']['cards'] == len(items) and o['deep']['hero'] == '🛒 맛장유추천템', 'B #deals 딥링크로 바로 열린다 %s' % o['deep'])
+        ok(o['deep']['hash'] == '#deals' and o['deep']['cards'] == len(items) and o['deep']['hero'] == '맛장유추천템', 'B #deals 딥링크로 바로 열린다 %s' % o['deep'])
         ok(o['ov_pc']['sw'] <= o['ov_pc']['cw'] and o['ov_after']['sw'] <= o['ov_after']['cw'], 'I 가로 넘침 0 (%s / %s)' % (o['ov_pc'], o['ov_after']))
         ok(not log['pageerror'] and not log['console'], 'I 콘솔 오류 0 %s' % (log['pageerror'] + log['console']))
     print('ALL PASS' if not fails else 'FAIL %d' % len(fails))
