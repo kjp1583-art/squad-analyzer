@@ -1849,12 +1849,14 @@ def _lcu_riot_id(data):
 
 
 def _lcu_rank_of(data):
-    """ranked-stats 응답 → (솔로 티어, LP). 솔로 큐가 없으면 ('UNRANKED', 0) — 예전 규칙 그대로."""
-    tier, lp = "UNRANKED", 0
+    """ranked-stats 응답 → (솔로 티어, LP, 디비전). 솔로 큐가 없으면 ('UNRANKED', 0, '').
+       [23차 id 297] 디비전(division, I~IV)도 함께 실어 웹 티어 표시가 '플래티넘 4'가 되게 한다."""
+    tier, lp, rank = "UNRANKED", 0, ""
     for q in (data or {}).get('queues') or []:
         if isinstance(q, dict) and q.get('queueType') == 'RANKED_SOLO_5x5':
-            tier = str(q.get('tier', 'UNRANKED')).upper(); lp = q.get('leaguePoints', 0); break
-    return tier, lp
+            tier = str(q.get('tier', 'UNRANKED')).upper(); lp = q.get('leaguePoints', 0)
+            rank = str(q.get('division') or q.get('rank') or '').upper(); break
+    return tier, lp, rank
 
 
 def _parse_team(raw_list, base_url, headers, champ_map=None):
@@ -1886,6 +1888,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
             if e["sid"] is None: sid_jobs.append(("/lol-summoner/v1/summoners/" + str(e["s_id"]), e))
         if uid and not uid.startswith(("BOT_", "TEMP")):
             e["rank"] = _lcu_cache_get("rank:%s" % uid.lower())
+            if isinstance(e["rank"], dict) and "rank" not in e["rank"]: e["rank"] = None  # 디비전 없는 구버전 캐시
             if e["rank"] is None: rank_jobs.append(("/lol-ranked/v1/ranked-stats/" + uid, e))
     if sid_jobs or rank_jobs:
         got = _lcu_get_many(base_url, headers, [p for p, _e in sid_jobs] + [p for p, _e in rank_jobs])
@@ -1898,7 +1901,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         for path, e in rank_jobs:
             data = got.get(path)
             if not data: continue
-            e["rank"] = dict(zip(("tier", "lp"), _lcu_rank_of(data)))
+            e["rank"] = dict(zip(("tier", "lp", "rank"), _lcu_rank_of(data)))
             _lcu_cache_put("rank:%s" % str(e["puuid"]).lower(), e["rank"], _LCU_TTL_RANK)
     for e in ents:
         if e["bot"] or not e["sid"]: continue
@@ -1917,6 +1920,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
             else: name_jobs.append(("/lol-summoner/v2/summoners/puuid/" + uid, e))
         if e["rank"] is None:
             e["rank"] = _lcu_cache_get("rank:%s" % uid.lower())
+            if isinstance(e["rank"], dict) and "rank" not in e["rank"]: e["rank"] = None  # 디비전 없는 구버전 캐시
             if e["rank"] is None: rank2_jobs.append(("/lol-ranked/v1/ranked-stats/" + uid, e))
     if name_jobs or rank2_jobs:
         got2 = _lcu_get_many(base_url, headers, [p for p, _e in name_jobs] + [p for p, _e in rank2_jobs])
@@ -1930,7 +1934,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         for path, e in rank2_jobs:
             data = got2.get(path)
             if not data: continue
-            e["rank"] = dict(zip(("tier", "lp"), _lcu_rank_of(data)))
+            e["rank"] = dict(zip(("tier", "lp", "rank"), _lcu_rank_of(data)))
             _lcu_cache_put("rank:%s" % str(e["puuid"]).lower(), e["rank"], _LCU_TTL_RANK)
 
     # ── 조립: 봇 표시·이름 폴백·포지션 폴백·정렬 — 예전 규칙 그대로 ──
@@ -1957,6 +1961,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         _rk = e.get("rank") or {}
         parsed.append({'name': name, 'puuid': puuid, 'chosen_pos_icon': raw_pos,
                        'tier_icon': _rk.get("tier", "UNRANKED"), 'lp': _rk.get("lp", 0),
+                       'rank': _rk.get("rank", ""),
                        'original_idx': idx})
 
     pw = {"TOP": 0, "JUNGLE": 1, "MIDDLE": 2, "BOTTOM": 3, "UTILITY": 4, "NONE": 5}

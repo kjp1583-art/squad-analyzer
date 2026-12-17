@@ -5007,6 +5007,33 @@ class TwentyThirdBuild23Test(unittest.TestCase):
         self.assertIn("animation-play-state:paused", self.css)
         self.assertIn(".mdp.is-opening,.mdp.is-closing{will-change:clip-path,opacity}", self.pcss)
 
+    def test_297_tier_label_with_division(self):
+        # 아이언~다이아몬드: 디비전 숫자까지 (로마숫자·숫자 모두)
+        self.assertEqual(U.tier_label("PLATINUM", "IV"), "플래티넘 4")
+        self.assertEqual(U.tier_label("IRON", "I"), "아이언 1")
+        self.assertEqual(U.tier_label("DIAMOND", "2"), "다이아 2")
+        self.assertEqual(U.tier_label("EMERALD", "iii"), "에메랄드 3")
+        # 마스터 이상·언랭: 디비전 없음
+        self.assertEqual(U.tier_label("MASTER", "I"), "마스터")
+        self.assertEqual(U.tier_label("GRANDMASTER", ""), "그랜드마스터")
+        self.assertEqual(U.tier_label("CHALLENGER", "IV"), "챌린저")
+        self.assertEqual(U.tier_label("UNRANKED", "IV"), "언랭")
+        # 디비전 모르면 티어명만 (구버전 데이터 호환)
+        self.assertEqual(U.tier_label("GOLD", ""), "골드")
+        self.assertEqual(U.tier_label("GOLD", None), "골드")
+        # 슬롯 → 멤버/대기실까지 같은 tierLabel 이 흘러간다
+        slot = U.slot_json(({"name": "A#1", "puuid": "p1", "chosen_pos_icon": "TOP",
+                             "tier_icon": "PLATINUM", "lp": 12, "rank": "IV"}, {}), "blue")
+        self.assertEqual(slot["tierLabel"], "플래티넘 4")
+        slot2 = U.slot_json(({"name": "B#2", "puuid": "p2", "chosen_pos_icon": "TOP",
+                              "tier_icon": "MASTER", "lp": 300, "division": "I"}, {}), "blue")
+        self.assertEqual(slot2["tierLabel"], "마스터")
+        lobby = U.lobby_json([slot], [], {})
+        self.assertEqual(lobby[0]["tierLabel"], "플래티넘 4")
+        # LCU 경로: division 을 버리지 않는다
+        self.assertIn("q.get('division')", self.src)
+        self.assertIn("'rank': _rk.get(\"rank\", \"\")", self.src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
