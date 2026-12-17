@@ -22,14 +22,11 @@ JS_A = r"""(async()=>{BRJ_TAB='patch';go('brjang');await new Promise(r=>setTimeo
   return o;})()"""
 
 JS_B = r"""(async()=>{go('tiers');await new Promise(r=>setTimeout(r,1500));const de=document.documentElement,W=ms=>new Promise(r=>setTimeout(r,ms));
-  const vis=()=>[...document.querySelectorAll('#view>.card .card')].filter(c=>c.getBoundingClientRect().height>0).length;
-  const det=document.querySelector('details.tfun');
-  const o={h0:de.scrollHeight,vh:innerHeight,sw0:de.scrollWidth,cw:de.clientWidth,hasDet:!!det,open0:!!(det&&det.open),visCards0:vis(),
-    boards:document.querySelectorAll('.tb-league').length,titles:[...document.querySelectorAll('#view>.card h3')].map(h=>h.textContent.slice(0,6)),keep0:(typeof TFUN_OPEN!=='undefined')?TFUN_OPEN:null};
-  if(det){det.open=false;await W(300);o.closed=!det.open;o.hc=de.scrollHeight;o.visCardsC=vis();o.keepC=(typeof TFUN_OPEN!=='undefined')?TFUN_OPEN:null;
-    renderTiers();await W(200);o.closedAfterRender=!(document.querySelector('details.tfun')||{open:true}).open;
-    const d2=document.querySelector('details.tfun');d2.open=true;await W(300);o.reopen=d2.open;o.keepO=(typeof TFUN_OPEN!=='undefined')?TFUN_OPEN:null;o.sw1=de.scrollWidth;
-    renderTiers();await W(200);o.openAfterRender=!!(document.querySelector('details.tfun')||{}).open;}
+  const f=document.getElementById('tFun'), segs=f?[...f.querySelectorAll('.t-seg button')]:[];
+  const o={h0:de.scrollHeight,vh:innerHeight,sw0:de.scrollWidth,cw:de.clientWidth,hasSeg:segs.length>0,nSeg:segs.length,
+    cards:f?f.querySelectorAll('.t-card').length:0,boards:document.querySelectorAll('.tb-league').length,longText:[...document.querySelectorAll('#view *')].filter(e=>e.children.length===0&&e.getBoundingClientRect().height>0&&(e.textContent||'').trim().length>=60).length};
+  if(segs.length>1){const k=segs[1].getAttribute('onclick');eval(k);await W(200);const c=document.querySelector('#tFun .t-card');o.switched=c&&c.dataset.fun;o.cards1=document.querySelectorAll('#tFun .t-card').length;
+    openTHelp('fun:'+o.switched);await W(200);o.sheet=!!document.getElementById('tSheet');closeSheet();o.sheetClosed=!document.getElementById('tSheet');o.sw1=de.scrollWidth;}
   return o;})()"""
 
 async def measure(src, xlsx):
@@ -53,20 +50,19 @@ async def main():
         print('전(옛 코드): 패치노트 %.1f화면(%d개) · 내부티어 %.1f화면' % (A0['h0'] / A0['vh'], A0['n0'], B0['h0'] / B0['vh']))
     A, B, errs = await measure(a.src, a.xlsx)
     print('A', json.dumps(A, ensure_ascii=False)); print('B', json.dumps(B, ensure_ascii=False))
-    print('후: 패치노트 %.1f화면 → 펼치면 %.1f화면 · 내부티어(펼침) %.1f화면 → 접으면 %.1f화면' % (A['h0'] / A['vh'], A['h1'] / A['vh'], B['h0'] / B['vh'], B.get('hc', 0) / B['vh']))
+    print('후: 패치노트 %.1f화면 → 펼치면 %.1f화면 · 내부티어 %.1f화면' % (A['h0'] / A['vh'], A['h1'] / A['vh'], B['h0'] / B['vh']))
     ok(A['total'] > 8, 'A0 브장신 패치노트가 9개 이상 있다 (%d)' % A['total'])
     ok(A['n0'] == 8 and A['hasMore'], 'A1 처음엔 최근 8개만 + 「더 보기」 (%d개)' % A['n0'])
     ok(A['h0'] / A['vh'] <= 7, 'A2 첫 화면 길이 %.1f화면 ≤ 7 (옛 코드 22화면)' % (A['h0'] / A['vh']))
     ok(A['n1'] == A['total'] and not A['moreAfter'], 'A3 「더 보기」를 누르면 전부 나온다 (%d/%d) · 버튼은 사라진다' % (A['n1'], A['total']))
     ok(A['sw0'] <= A['cw'] and A['sw1'] <= A['cw'], 'A4 가로로 밀리지 않는다 (%d/%d ≤ %d)' % (A['sw0'], A['sw1'], A['cw']))
-    ok(B['hasDet'] and B['open0'] and B.get('keep0') is True, 'B1 재미 지수 묶음이 있고 처음부터 펼쳐져 있다')
-    ok(B['visCards0'] >= 3, 'B2 처음 화면에 지수 카드 %d장이 바로 보인다' % B['visCards0'])
-    ok(B['h0'] / B['vh'] <= 16, 'B2b 펼친 내부티어 평가 길이 %.1f화면 ≤ 16 (옛 코드 13화면 — 상한)' % (B['h0'] / B['vh']))
+    ok(B['hasSeg'] and B['cards'] == 1, 'B1 재미 지수는 세그먼트 %d개 + 카드 한 장 (T4-S3 토스 개편)' % B['nSeg'])
+    ok(B['h0'] / B['vh'] <= 16, 'B2 내부티어 평가 길이 %.1f화면 ≤ 16' % (B['h0'] / B['vh']))
     ok(B['boards'] >= 2, 'B3 티어표(리그 보드)는 접지 않고 그대로 보인다 (%d개)' % B['boards'])
-    ok(B.get('closed') and B['h0'] - B['hc'] >= 3000, 'B4 접으면 확 짧아진다 (높이 %d → %d)' % (B['h0'], B['hc']))
-    ok(B.get('sw1', 0) <= B['cw'] and B['sw0'] <= B['cw'], 'B5 가로로 밀리지 않는다')
-    ok(B.get('keepC') is False and B.get('closedAfterRender') is True, 'B6a 접어 두면 다시 그려도(카드 안 「전체 보기」 등) 접힌 채 유지된다')
-    ok(B.get('reopen') and B.get('keepO') is True and B.get('openAfterRender') is True, 'B6b 다시 펴면 다시 그려도 펼침이 유지된다')
+    ok(B['nSeg'] < 2 or (B.get('cards1') == 1 and B.get('switched')), 'B4 세그먼트를 누르면 그 지표 카드로 바뀐다')
+    ok(B['nSeg'] < 2 or (B.get('sheet') and B.get('sheetClosed')), 'B5 ? 를 누르면 설명 시트가 열리고 닫힌다')
+    ok(B.get('sw1', 0) <= B['cw'] and B['sw0'] <= B['cw'], 'B6 가로로 밀리지 않는다')
+    ok(B['longText'] == 0, 'B7 60자 이상 설명 글이 화면 본문에 없다 (%d)' % B['longText'])
     ok(not errs, 'C 페이지 오류 0 %s' % errs[:3])
     print('\n결과: %s (%d건 실패)' % ('통과' if not fails else '실패', len(fails)))
     return 1 if fails else 0
