@@ -497,3 +497,51 @@ html[data-anim="on"] .slot::before{animation:barPulse 3.4s ease-in-out infinite}
   .tab{padding:6px 8px; font-size:calc(11.5px * var(--fs))}
   .tab-flame{display:none}
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   🪟 [13차 id 212] 최소 창 크기(웹 창 min_size 1180×720) 대응
+   · 아리님: "창을 가장 작게 했을 때 텍스트·그래픽이 겹치고 위치가 이상한 부분"
+   · 1600×900 기본 해상도에는 손대지 않는다 — 미디어쿼리 안에서만 줄인다.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 좁은 폭(≤1400) ───────────────────────────────────────────── */
+@media (max-width:1400px){
+  /* 쿠팡 파트너스 배지 — 좁아지면 'coupang' 글자가 빨간 배지 밖으로 삐져나온다 */
+  .coupang-logo{padding-right:7px}
+  .coupang-logo span{white-space:nowrap; font-size:calc(10px * var(--fs)); padding:3px 5px; letter-spacing:-.2px}
+  .coupang-body b{white-space:nowrap}
+  .coupang-body em{white-space:nowrap}
+
+  /* 대기실 머리 — '행을 누르면 멤버 팝업' 안내가 인원 수와 겹치지 않게 말줄임 */
+  .lobby-head{gap:5px}
+  .lobby-head em{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+  /* 레이더 카드 머리 — 제목·범례·확대 버튼이 한 줄에 안 들어가면 다음 줄로 내린다 */
+  .radar-card header{flex-wrap:wrap; row-gap:1px; column-gap:6px}
+  .radar-card h3{white-space:nowrap}
+  .radar-legend{font-size:calc(9px * var(--fs)); gap:4px; white-space:nowrap}
+  .radar-legend i{margin-left:3px}
+
+  /* 메모 머리 — '자동 저장'·'접기'가 붙어 보이지 않게 */
+  .memo-head{gap:6px}
+  .memo-head span{white-space:nowrap}
+}
+
+/* ── 낮은 높이(≤820) ──────────────────────────────────────────── */
+@media (max-height:820px){
+  /* 대기실 10명 — 높이가 모자라면 줄을 찌그러뜨리지 말고 스크롤한다(글자 잘림 방지) */
+  .lobby-list{overflow-y:auto; overflow-x:hidden; padding-right:2px; scrollbar-width:thin}
+  .lobby-row{flex:0 0 auto; min-height:32px; padding:2px 9px}
+  .lobby-row .rr-id{overflow:hidden}
+
+  /* 6지표 레이더 — 안내문은 두 줄까지만(카드가 밖으로 밀리지 않게) */
+  .radar-card{padding:6px 9px 5px}
+  .radar-hint{font-size:calc(8px * var(--fs)); line-height:1.35}
+  .radar-hex{max-height:132px}
+  .lane-wr .lw{padding:2px 2px 3px}
+
+  /* 시너지 카드 — 세로 여백만 살짝 줄인다 */
+  .synergy{padding:6px 10px 7px}
+  .syn-lines{max-height:calc(48px * var(--fs))}
+}
+

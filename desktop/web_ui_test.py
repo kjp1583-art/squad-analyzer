@@ -3162,5 +3162,165 @@ class TwelfthBuild12Test(unittest.TestCase):
         self.assertIn(".wrline{position:absolute; left:76px; right:46px;", css)
 
 
+class ThirteenthBuild13Test(unittest.TestCase):
+    """🪟 13차 id 212 — 창을 가장 작게 했을 때 텍스트·그래픽 겹침/위치 이상 수정.
+
+    실제 렌더 검수는 Playwright(`work/webui-shots13/cert13.py`, 1180×720·1200×760·1600×900 ×
+    다크/라이트 75항목)로 하고, 여기서는 그 수정이 **미디어쿼리 안에만** 들어가
+    1600×900 기본 디자인을 건드리지 않는다는 계약만 고정한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.popup_css = read(os.path.join(WEB, "popup.css"))
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.mode_src = read(UI_MODE_PATH)
+        cls.src = read(SRC_PATH)
+
+    # ── 도우미 ────────────────────────────────────────────────────
+    @staticmethod
+    def media_block(css, condition):
+        """`@media (조건){ ... }` 안쪽 텍스트만 뽑는다(중괄호 짝 맞춰)."""
+        head = "@media " + condition
+        i = css.find(head)
+        if i < 0:
+            return ""
+        j = css.find("{", i)
+        depth, k = 1, j + 1
+        while k < len(css) and depth:
+            if css[k] == "{":
+                depth += 1
+            elif css[k] == "}":
+                depth -= 1
+            k += 1
+        return css[j + 1:k - 1]
+
+    @staticmethod
+    def strip_comments(css):
+        return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+    def top_level_rules(self, css):
+        """최상위(미디어쿼리 밖) 규칙 텍스트 — 앞에서부터 중괄호 깊이 0 구간만."""
+        css = self.strip_comments(css)
+        out, depth, buf = [], 0, ""
+        for ch in css:
+            if ch == "{":
+                depth += 1
+                if depth == 1:
+                    out.append(buf.strip() + "{")
+                    buf = ""
+                continue
+            if ch == "}":
+                depth -= 1
+                continue
+            if depth == 0:
+                buf += ch
+        return "\n".join(out)
+
+    # ── 1. 최소 창 크기 사실을 코드에서 확인 ─────────────────────────
+    def test_id212_min_window_size_matches_code(self):
+        self.assertIn("min_size=(1180, 720)", self.mode_src,
+                      "일반 모드(pywebview) 최소 창 = 1180×720")
+        self.assertIn("WIN_MIN_W, WIN_MIN_H = 1200, 760", self.src,
+                      "저사양(tkinter) 화면은 1200×760")
+        # 두 값 중 더 빡빡한 쪽(1180×720)을 CSS 미디어쿼리가 덮어야 한다
+        self.assertIn("최소 창 크기(웹 창 min_size 1180×720)", self.css)
+        self.assertTrue(self.media_block(self.css, "(max-width:1400px)"), "좁은 폭 대응 미디어쿼리")
+        self.assertTrue(self.media_block(self.css, "(max-height:820px)"), "낮은 높이 대응 미디어쿼리")
+        self.assertTrue(self.media_block(self.popup_css, "(max-width:1400px)"))
+        self.assertTrue(self.media_block(self.popup_css, "(max-height:820px)"))
+
+    # ── 2. 13차 수정은 전부 미디어쿼리 안 — 1600×900 은 그대로 ────────
+    def test_id212_changes_only_inside_media_queries(self):
+        for css, name in ((self.css, "styles.css"), (self.popup_css, "popup.css")):
+            top = self.top_level_rules(css)
+            for sel in (".lobby-list{overflow-y:auto", ".coupang-logo span{white-space:nowrap",
+                        ".radar-card header{flex-wrap:wrap", ".mpop-hero{grid-template-columns:50px",
+                        ".mdp-row{grid-template-columns:minmax(0,1fr) auto"):
+                self.assertNotIn(sel, top, "%s: %s 는 미디어쿼리 밖에 있으면 1600 디자인이 바뀐다" % (name, sel))
+            # 미디어쿼리 조건이 1600×900 을 넘지 않는다
+            self.assertNotIn("@media (max-width:1600px)", css.split("13차 id 212", 1)[-1])
+            self.assertNotIn("@media (min-width", css.split("13차 id 212", 1)[-1])
+
+    def test_id212_base_design_values_untouched(self):
+        """12차까지의 기본 수치(1600×900)는 그대로 남아 있어야 한다."""
+        self.assertIn("--h-top:52px; --h-hero:92px; --h-picks:128px; --h-best:192px; --h-foot:34px",
+                      self.popup_css, "매치업 기본 높이")
+        self.assertIn("grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr)", self.popup_css,
+                      "가운데 라벨창 200px")
+        self.assertIn("grid-template-columns:minmax(0,1fr) 512px", self.popup_css, "대기실 상세 우측 512px")
+        self.assertIn("font-size:calc(38px * var(--fs))", self.popup_css, "6지표 숫자 38px")
+        self.assertIn("font-size:calc(29px * var(--fs))", self.popup_css, "이름 29px")
+
+    # ── 3. 매치업 3창: 좁은 폭 ─────────────────────────────────────
+    def test_id212_matchup_narrow_width(self):
+        w = self.media_block(self.popup_css, "(max-width:1400px)")
+        self.assertIn("grid-template-columns:minmax(0,1fr) 168px minmax(0,1fr)", w,
+                      "가운데 200 → 168px 로 줄여 옆 창에 폭을 준다")
+        self.assertIn(".mpop-center{flex:0 0 168px; width:168px}", w)
+        # 히어로: 한 줄(아이콘·이름·주/부라인) → 두 줄로 접어 이름 칸 0px 붕괴를 막는다
+        self.assertIn(".mpop-hero{grid-template-columns:50px minmax(0,1fr)", w)
+        self.assertIn("grid-template-rows:auto auto", w)
+        self.assertIn(".mpop-id{grid-area:1 / 2 / 2 / 3}", w)
+        self.assertIn(".mpop-lanes{grid-area:2 / 2 / 3 / 3; flex-direction:row", w)
+        self.assertIn("--h-hero:120px", w, "접은 히어로가 잘리지 않는 높이")
+        # '선택한 멤버'가 세로로 서지 않게
+        self.assertIn(".mpop-picked{white-space:nowrap; overflow:hidden; text-overflow:ellipsis", w)
+        # 6 METRICS 라벨이 행 높이 안에 들어오게
+        self.assertIn(".mpop-k{min-width:0; width:100%; padding:1px 6px 2px; gap:0}", w)
+        self.assertIn(".mpop-k b{font-size:calc(13px * var(--fs))", w)
+        self.assertIn(".mpop-v{font-size:calc(28px * var(--fs))}", w)
+        self.assertIn(".mpop-champ .tile{width:42px; height:42px", w)
+        self.assertIn(".mpop-foot span{min-width:0; overflow:hidden; text-overflow:ellipsis", w)
+
+    def test_id212_matchup_low_height(self):
+        h = self.media_block(self.popup_css, "(max-height:820px)")
+        self.assertIn("--h-top:46px; --h-hero:120px; --h-picks:92px; --h-best:116px; --h-foot:28px", h,
+                      "낮은 창에서 6지표가 11px 로 눌리지 않게 섹션 높이를 줄인다")
+        self.assertIn(".mpop-sec-head{flex-basis:20px}", h)
+        self.assertIn(".mpop-v{font-size:calc(26px * var(--fs))}", h)
+        self.assertIn(".mpop-body{gap:6px}", h)
+
+    # ── 4. 대기실 멤버 상세: 좁은 폭 ────────────────────────────────
+    def test_id212_member_detail_narrow_width(self):
+        w = self.media_block(self.popup_css, "(max-width:1400px)")
+        self.assertIn(".mdp-body{grid-template-columns:minmax(0,1fr) minmax(300px,46%)", w,
+                      "고정 512px → 비율(46%)로 바꿔 왼쪽 라인 칸을 살린다")
+        # 라인 행: 3열 고정 → [이름·비중] / [바] / [판수·KPI · 승률] 3단
+        self.assertIn(".mdp-row{grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto 10px auto;", w)
+        self.assertIn(".ln-pct{grid-area:1 / 2 / 2 / 3", w)
+        self.assertIn(".ln-bar{grid-area:2 / 1 / 3 / 3}", w)
+        self.assertIn(".ln-meta{grid-area:3 / 1 / 4 / 2}", w)
+        self.assertIn(".ln-wr{grid-area:3 / 2 / 4 / 3", w)
+        self.assertIn(".ln-kpis{gap:9px}", w)
+        self.assertIn(".chip .nm{font-size:calc(9.5px * var(--fs)); max-width:74px; overflow:hidden; text-overflow:ellipsis}", w)
+        self.assertIn(".mdp-sh h4{font-size:calc(11.5px * var(--fs)); white-space:nowrap}", w,
+                      "제목이 두 줄로 접혀 옆 안내문과 겹치지 않게")
+        self.assertIn(".mdp-mstrip{flex-basis:78px", w)
+
+    def test_id212_member_detail_low_height(self):
+        h = self.media_block(self.popup_css, "(max-height:820px)")
+        self.assertIn(".mdp-head{flex-basis:82px}", h)
+        self.assertIn(".mdp-mstrip{flex-basis:72px", h)
+
+    # ── 5. 오른쪽 패널(대기실 리스트·레이더·메모·쿠팡 배지) ──────────
+    def test_id212_side_panel_narrow_width(self):
+        w = self.media_block(self.css, "(max-width:1400px)")
+        self.assertIn(".coupang-logo span{white-space:nowrap; font-size:calc(10px * var(--fs))", w,
+                      "빨간 배지 밖으로 'coupang' 글자가 삐져나오지 않게")
+        self.assertIn(".lobby-head em{min-width:0; overflow:hidden; text-overflow:ellipsis", w)
+        self.assertIn(".radar-card header{flex-wrap:wrap", w, "제목·범례·확대 버튼이 겹치지 않게")
+        self.assertIn(".memo-head{gap:6px}", w)
+
+    def test_id212_side_panel_low_height(self):
+        h = self.media_block(self.css, "(max-height:820px)")
+        self.assertIn(".lobby-list{overflow-y:auto", h, "10명이 22px 로 찌그러지지 않게 스크롤")
+        self.assertIn(".lobby-row{flex:0 0 auto; min-height:32px; padding:2px 9px}", h)
+        self.assertIn(".lobby-row .rr-id{overflow:hidden}", h)
+        self.assertIn(".radar-hex{max-height:132px}", h)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
