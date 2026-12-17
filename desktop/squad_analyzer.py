@@ -741,6 +741,18 @@ def cross_game_titles(sheet_rows, this_gid):
             if str(r[c_date])[:10] != today: continue
             by_player_today.setdefault(key(r), []).append(r)
 
+        # [2026-12-17 사장님 지시] ③④(연승·스토커)는 '본인 참가판' 기준으로만 센다.
+        #   동시에 두 방 내전이 돌면 시트에는 다른 방 게임ID가 본인 판 사이에 끼어든다(예: 12-17 옴팡이 vs Widersehen
+        #   #8508245345·#8508323449·#8508407950 사이에 #8508251702·#8508353426). 시트 전체 gids를 잘라 쓰면
+        #   본인 행이 없는 판이 끼어 스토커 판정이 통째로 누락됐다 → 사람별/판별 색인을 만들어 본인 기록판만 순회.
+        rows_by_player, rows_by_gid, disp_of = {}, {}, {}
+        for r in rows:
+            _k = key(r)
+            rows_by_player.setdefault(_k, []).append(r)
+            rows_by_gid.setdefault(str(r[c_gid]).strip(), []).append(r)
+            disp_of.setdefault(_k, disp(r))
+        _gids_upto = set(gids[:gi_now + 1])   # 이번 판까지(시트 기록 순)
+
         for r in cur:
             k, nm = key(r), disp(r)
             mine = by_player_today.get(k, [])
@@ -760,34 +772,46 @@ def cross_game_titles(sheet_rows, this_gid):
                 wins_before = {str(x[c_pos]).strip() for x in played if str(x[c_res]) == "승리" and str(x[c_gid]).strip() != _gnow}
                 if _lanes <= wins_pos and not (_lanes <= wins_before):
                     out.append(f"🎭 [다재다능] 하루 안에 모든 라인에서 1승씩 달성 ({nm})")
-            # ③ 모두가 내 발아래 — 10연승(이번 판 포함, 시트 전체 기준)
+            # 본인 참가판 목록 — 이 사람이 실제로 승패(승리/패배)를 기록한 게임ID만, 시트 기록 순(=시간순), 이번 판까지
+            _gnow = str(r[c_gid]).strip()
+            _myg, _mg = [], set()
+            for x in rows_by_player.get(k, []):
+                _g = str(x[c_gid]).strip()
+                if not _g or _g in _mg or _g not in _gids_upto: continue
+                if str(x[c_res]) not in ("승리", "패배"): continue
+                _mg.add(_g); _myg.append(_g)
+            # 이번 판이 본인 기록판의 마지막 — 아니면(시트에 이번 판 행이 없음) ③④는 이번 판 기준이 될 수 없으니 건너뛴다
+            _mine = _myg[:_myg.index(_gnow) + 1] if _gnow in _myg else []
+            # ③ 모두가 내 발아래 — 10연승(이번 판 포함, 본인 참가판 기준)
             if str(r[c_res]) == "승리":
                 streak = 0
-                for g in reversed(gids[:gi_now + 1]):
-                    row = next((x for x in rows if str(x[c_gid]).strip() == g and key(x) == k
-                                and str(x[c_res]) in ("승리", "패배")), None)
+                for g in reversed(_mine):
+                    row = next((x for x in rows_by_player.get(k, [])
+                                if str(x[c_gid]).strip() == g and str(x[c_res]) in ("승리", "패배")), None)
                     if row is None: continue
                     if str(row[c_res]) == "승리": streak += 1
                     else: break
                 if streak == 10:
                     out.append(f"👑 [모두가 내 발아래] 내전 10연승 달성 ({nm})")
-            # ④ 스토커 — 최근 3게임 연속 같은 맞라이너와 붙어 전승
+            # ④ 스토커 — 최근 3게임 연속 같은 맞라이너와 붙어 전승(본인 참가판 기준)
             #    [2026-09-25] 실제 라인(탑~서폿)끼리만 맞라이너 — 칼바람·'선택안함' 행은 아무 상대나 잡혀 이긴 팀 5명이 다 받았다.
+            #    [2026-12-17] 본인 판 사이에 다른 방 내전이 끼어도 끊기지 않게 _mine(본인 기록판)으로만 최근 3판을 고른다.
             #    연속 4·5판째엔 다시 주지 않는다(딱 3판째 1회).
             def _vs(g):
-                me = next((x for x in rows if str(x[c_gid]).strip() == g and key(x) == k), None)
+                me = next((x for x in rows_by_gid.get(g, []) if key(x) == k), None)
                 if me is None or str(me[c_res]) != "승리": return None
                 if str(me[c_pos]).strip() not in {"탑", "정글", "미드", "원딜", "서폿"}: return None
-                o = next((x for x in rows if str(x[c_gid]).strip() == g
+                o = next((x for x in rows_by_gid.get(g, [])
+                          if key(x) != k
                           and str(x[c_pos]).strip() == str(me[c_pos]).strip()
                           and str(x[c_side]).strip() != str(me[c_side]).strip()), None)
                 return key(o) if o is not None else None
-            if c_pos >= 0 and c_side >= 0 and str(r[c_res]) == "승리" and gi_now >= 2:
-                opps = [_vs(g) for g in gids[gi_now - 2: gi_now + 1]]
+            if c_pos >= 0 and c_side >= 0 and str(r[c_res]) == "승리" and len(_mine) >= 3:
+                opps = [_vs(g) for g in _mine[-3:]]
                 ok = all(opps) and len(set(opps)) == 1
-                if ok and gi_now >= 3 and _vs(gids[gi_now - 3]) == opps[0]: ok = False   # 이미 3연속을 넘긴 흐름
+                if ok and len(_mine) >= 4 and _vs(_mine[-4]) == opps[0]: ok = False   # 이미 3연속을 넘긴 흐름
                 if ok and len(opps) == 3:
-                    o_nm = next((disp(x) for x in rows if key(x) == opps[0]), "상대")
+                    o_nm = disp_of.get(opps[0], "상대")
                     out.append(f"🕵 [스토커] 3판 연속 같은 맞라이너({o_nm})와 만나 전부 승리 ({nm})")
     except Exception as _e:
         print(f"[titles] 게임간 타이틀 판정 생략: {type(_e).__name__}", flush=True)
