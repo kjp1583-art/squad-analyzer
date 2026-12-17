@@ -475,6 +475,45 @@ const REWARDS := {
 	"joker": {"nm": "조커 타워", "ic": "J"},
 }
 
+# ── 🎴 T5-S3 재미 고도화(2026-12-17 회의 13차 · 설계 design/towerdef-fun-v2.md) ──
+# 보상 창 10초 제한 · 안전 카드 15종 + 도박 카드 7종 · 태그 시너지 6종 · 대표 조합 컷인 · 밈 보스 기믹 3종
+const REWARD_SEC := 10.0
+const REWARD_SEC_TALL := 8.0          # 난이도 공허(5)·신(6)
+const TAG_DMG_CAP := 0.60             # 태그로 오르는 피해 합계 상한
+const CARD_SAFE := ["gold", "pick", "freesum", "life", "joker", "s6", "s7", "s8", "s9", "s10", "s11", "s12", "s13", "s14", "s15"]
+const CARD_GAMBLE := ["g1", "g2", "g3", "g4", "g5", "g6", "g7"]
+const CARD_MAX := {"s6": 3, "s7": 3, "s8": 2, "s9": 2, "s10": 3, "s11": 2, "s12": 2, "s13": 3, "s14": 2, "s15": 1, "g2": 1, "g6": 1}
+const GAMBLE_LATE := 0.40             # 50·60·70·80·90 웨이브 보상에 도박 카드가 끼는 확률
+const CUT_SEC := 2.4                  # 대표 조합 컷인 길이
+# 카드 글 — nm 이름 · ds 한 줄(안전) / gain·loss 두 줄(도박)
+const CARD_TXT := {
+	"s6": {"nm": "포지션 훈련", "ds": "피해 +15%"},
+	"s7": {"nm": "손풀기", "ds": "전 타워 공속 +8%"},
+	"s8": {"nm": "시야 확보", "ds": "전 타워 사거리 +8%"},
+	"s9": {"nm": "방어구 분쇄", "ds": "적 방어력 -8% · 2초"},
+	"s10": {"nm": "발목 잡기", "ds": "적 이동속도 -5%"},
+	"s11": {"nm": "보스 사냥꾼", "ds": "보스 피해 +18%"},
+	"s12": {"nm": "금화 손길", "ds": "처치 금화 +1"},
+	"s13": {"nm": "웨이브 보너스", "ds": "웨이브 금화 +20%"},
+	"s14": {"nm": "판매왕", "ds": "판매 환급 +20%"},
+	"s15": {"nm": "첫 타격", "ds": "웨이브 첫 적 · 체력 6% 피해"},
+	"g1": {"nm": "노밴 선언", "gain": "금화 +%d · 다음 웨이브 ×2", "loss": "최다 포지션 봉인 · 1웨이브"},
+	"g2": {"nm": "증바람", "gain": "처치 금화 ×2", "loss": "적 이동속도 +25%"},
+	"g3": {"nm": "목숨 도박", "gain": "선택권 2장 · 금화 +%d", "loss": "목숨 -2"},
+	"g4": {"nm": "강제 앵콜", "gain": "다음 웨이브 금화 ×3", "loss": "즉시 시작 · 적 1.6배"},
+	"g5": {"nm": "전부 아니면 전무", "gain": "50% · 금화 ×2", "loss": "50% · 금화 0"},
+	"g6": {"nm": "광폭화 실험", "gain": "전 타워 피해 +40%", "loss": "목숨 -3"},
+	"g7": {"nm": "보스 조기 소환", "gain": "처치 시 목숨 +3 · 금화 +%d", "loss": "놓치면 즉시 패배"},
+}
+# 밈 보스 기믹 — 이 웨이브에서는 BOSS_GK 를 대신한다
+const BOSS_MEME := {10: "room", 15: "sigh", 30: "room", 35: "sigh", 40: "concert", 55: "concert",
+	60: "room", 65: "sigh", 80: "sigh", 85: "room", 90: "concert"}
+const MEME := {
+	"room": {"nm": "진실의 방", "cd": 8.0, "dur": 1.5, "sp": 1.30},
+	"concert": {"nm": "콘서트 매혹", "cd": 12.0, "n": 2, "dur": 5.0},
+	"sigh": {"nm": "씩씩 연패", "at": 0.5},
+}
+
 const RT_REC := Rect2(486, 10, 84, 50)
 const RT_MIS := Rect2(578, 10, 74, 50)
 const PANEL_Y := 160.0
@@ -578,8 +617,8 @@ var boss_id := -1
 var lose_why := ""
 # 📊 밸런스 로그(2026-12-14 사장님 「유저들의 플레이로그를 남겨서 밸런스 패치할 수 있도록」)
 # 판이 끝나면 _submit_log 가 웹(keyart.js td_log → 봇 /td/log)으로 보낸다. 밸런스를 바꿀 때마다 LOG_VER 를 올린다 — 통계가 판본별로 갈린다.
-const LOG_VER := "2026-12-16c"
-var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것]
+const LOG_VER := "2026-12-17a"
+var lg_rw: Array = []          # 보스 보상 [웨이브, 나온 셋, 고른 것, 자동 선택, 고르기까지 걸린 초]
 var lg_leak: Dictionary = {}   # "웨이브" → 새어 나간 목숨
 var lg_sell: Array = []        # 단계별 판매 수(1~10)
 var lg_up := 0                 # 강화 횟수
@@ -588,6 +627,28 @@ var up_spd := {}
 var free_up := 0
 var free_sum := 0
 var rewards: Array = []
+var card_rng := RandomNumberGenerator.new()   # 보상 카드 후보 전용(주간 시드에서 후보가 같아야 한다)
+var rb := {}                   # 이번 판 카드 효과(중첩 수·도박 상태)
+var reward_t := 0.0            # 보상·선택권 창 남은 초
+var reward_t0 := 0.0
+var reward_w := 0              # 이번 보상 창의 보스 웨이브
+var s6_pos := "top"            # 포지션 훈련 카드가 고를 포지션(카드에 미리 보인다)
+var pick_more := 0             # 목숨 도박 — 선택권이 한 장 더 남았다
+var rw_freeze := false        # 화면 확인용(?demo=rewardg) — 제한시간을 멈춘다
+var rw_wait := false           # 시험용 --rwwait: 자동 플레이가 카드를 안 골라 제한시간 자동 선택을 시험한다
+var auto_gamble := false       # 시험용 --gamble: 자동 플레이가 도박 카드를 먼저 고른다
+var tags_d := {}               # data/tags.json
+var tag_m := {}                # norm(이름) → 클랜원 번호
+var tg: Array = []             # 칸별 태그 [피해, 공속, 사거리, 보스 피해]
+var tg_kgold := 0              # 운영진 — 처치 금화 +1
+var tg_staff3 := false         # 운영진 3명 — 웨이브 보상 +25%
+var tg_live := {}              # 지금 발동 중인 태그 → 타워 수
+var tg_sig := -1
+var tags_on := {}              # 이번 판에 한 번이라도 발동한 태그
+var combo_seen := {}           # 이번 판에 컷인을 띄운 대표 조합
+var staff3_done := false
+var cutins: Array = []         # 띄울 컷인 줄
+var lg_gamble: Array = []      # [{w, id, ok}]
 var pick_opts: Array = []
 var pick_stage := 2
 var syn_n := {}
@@ -667,7 +728,8 @@ const R_CONT := Rect2(160, 956, 400, 74)
 const RUN_KEYS := ["wave", "wave_t", "spawn_left", "spawn_t", "gold", "lives", "summons", "kills", "t_play",
 	"boss_id", "up_atk", "up_spd", "free_up", "free_sum", "buffs", "st_joker", "st_jmerge", "st_growkill",
 	"ecall_n", "ecall_gold", "merges_n", "crafted", "st_hidden", "st_t5", "mis", "mis_clear", "lg_rw", "lg_leak", "lg_sell", "lg_up",
-	"cells", "enemies", "next_eid", "speed_x", "diff", "spawn_n"]
+	"cells", "enemies", "next_eid", "speed_x", "diff", "spawn_n",
+	"rb", "tags_on", "combo_seen", "staff3_done", "lg_gamble", "s6_pos", "pick_more"]
 var run_wave := 0          # 이어할 판의 웨이브(0이면 없음)
 var run_diff := 0
 func _diff_rect(i: int) -> Rect2:
@@ -1009,12 +1071,11 @@ func _draw_hud_wide() -> void:
 			draw_texture_rect(tx, Rect2(SX, y0, 42, 42), false)
 		var bn: String = String(info.nm)
 		_text(Vector2(62, y0 + 18), bn, _fit(bn, 140.0, 17), Color.WHITE, 146.0, true, HORIZONTAL_ALIGNMENT_LEFT)
-		var g: Dictionary = BOSS_GK.get(int(b.w), {})
-		if g.size() > 0:
-			var gcol: Color = BAD if bool(b.get("enr", false)) else Color("#ffb347")
+		var gks: String = _boss_gk_nm(int(b.w))
+		if gks != "":
+			var gcol: Color = BAD if bool(b.get("enr", false)) else (Color("#c9a6ff") if BOSS_MEME.has(int(b.w)) else Color("#ffb347"))
 			var gr := Rect2(212, y0 + 1, SIDE_W - SX - 212.0, 22)
 			_rrect(gr, Color(gcol, 0.20), 7, Color(gcol, 0.70), 2)
-			var gks: String = String(g.nm)
 			_text(Vector2(gr.position.x, gr.position.y + 16), gks, _fit(gks, gr.size.x - 12.0, 13), Color(gcol.lightened(0.35), 0.98), gr.size.x)
 		_bar(Rect2(62, y0 + 28, SIDE_W - SX - 62.0, 14), b.hp / b.mhp, BAD)
 		if float(b.get("shield", 0.0)) > 0.0:
@@ -1192,6 +1253,10 @@ func _ready() -> void:
 			shot_path = sp2[1]
 		if a == "--over":
 			shot_over = true
+		if a == "--rwwait":   # 시험용: 보상 카드를 안 골라 10초 자동 선택을 시험
+			rw_wait = true
+		if a == "--gamble":   # 시험용: 도박 카드를 먼저 고른다
+			auto_gamble = true
 		if a == "--logjson":
 			log_print = true
 		if a == "--automerge":   # 시험용: 자동조합 켠 채로
@@ -1209,6 +1274,7 @@ func _ready() -> void:
 		up_spd[p] = 0
 	_load_members()
 	_load_dialogues()
+	_load_tags()
 	_build_roster(seed_v)
 	map_seed = seed_v
 	wmap = _want_wide()
@@ -1508,6 +1574,38 @@ func _demo(k: String) -> void:
 	elif k == "reward2":
 		_boss_reward()
 		rewards = ["gold", "freesum", "life"]
+	elif k == "rewardg":      # 관문 보상 — 안전 2 + 도박 1 · 제한시간 게이지
+		wave = 20
+		_boss_reward_at(20)
+		rewards = ["s7", "s6", "g1"]
+		reward_t = 6.4
+		rw_freeze = true
+	elif k == "rewardg2":
+		wave = 40
+		_boss_reward_at(40)
+		rewards = ["s11", "s15", "g7"]
+		reward_t = 2.2
+		rw_freeze = true
+	elif k == "cutin":        # 대표 조합 컷인 C1(겨울·흐접새우)
+		var c0: Dictionary = tags_d.combos[0]
+		var ma: int = int(tag_m.get(norm(String(c0.cut[0][0])), 0))
+		var mb: int = int(tag_m.get(norm(String(c0.cut[1][0])), 1))
+		cutins = [{"id": "C1", "tag": String(c0.tag), "a": {"m": ma, "s": int(members[ma].s), "ln": String(c0.cut[0][1])},
+			"b": {"m": mb, "s": int(members[mb].s), "ln": String(c0.cut[1][1])}, "t": CUT_SEC * 0.5, "hold": true}]
+	elif k == "meme":         # 진실의 방(무적) + 콘서트 매혹(타워 2기) 화면
+		enemies[enemies.size() - 1]["inv"] = 1e9
+		enemies[enemies.size() - 1].w = 10
+		enemies[enemies.size() - 1].gt = 1e9
+		for pt in [Vector2(250, 300), Vector2(420, 420)]:
+			var ci := cell_at(pt)
+			if ci >= 0 and cells[ci] != null:
+				cells[ci]["chm"] = 1e9
+		var be = enemies[enemies.size() - 1]
+		cam_y = epos(be).y - VIEW_H * 0.5
+		_cam_clamp()
+		for ci in range(cells.size()):
+			if cells[ci] != null and absf(cell_rect(ci).get_center().y - epos(be).y) < 150.0 and int(ci) % 3 == 0:
+				cells[ci]["chm"] = 1e9
 	elif k == "drag":
 		# 단계 색·드래그 점선 가이드 확인 — 1~9단계를 고루 깔고 같은 사람 셋을 흩어 둔 뒤 하나를 끄는 중
 		for i in range(cells.size()):
@@ -2375,6 +2473,7 @@ func _autosave() -> void:
 		d[k] = get(k)
 	d["rng"] = rng.state
 	d["grng"] = grng.state
+	d["crng"] = card_rng.state
 	d["gseed"] = game_seed
 	var cf := ConfigFile.new()
 	cf.set_value("r", "day", seed_day)
@@ -2409,6 +2508,8 @@ func _continue() -> bool:
 	_build_roster(game_seed)
 	rng.state = int(d.get("rng", rng.state))
 	grng.state = int(d.get("grng", grng.state))
+	card_rng.state = int(d.get("crng", card_rng.state))
+	tg_sig = -1
 	# 2026-12-15 강화 상한 30 → 20 — 예전 판의 강화 단계는 새 상한까지만
 	for p in POS_KEYS:
 		up_atk[p] = mini(int(up_atk.get(p, 0)), UP_MAX)
@@ -2474,8 +2575,21 @@ func _start() -> void:
 		game_seed = int(Time.get_unix_time_from_system() * 1000.0) ^ Time.get_ticks_usec() ^ (randi() << 20)
 	rng.seed = game_seed
 	grng.seed = game_seed + 606
+	card_rng.seed = game_seed + 909
 	_build_roster(game_seed)
 	state = "play"
+	rb = {}
+	tags_on = {}
+	combo_seen = {}
+	staff3_done = false
+	lg_gamble = []
+	cutins = []
+	tg_sig = -1
+	tg = []
+	tg_kgold = 0
+	tg_staff3 = false
+	pick_more = 0
+	reward_t = 0.0
 	wave = 0
 	wave_t = 3.0
 	spawn_left = 0
@@ -2572,7 +2686,8 @@ func _log_data() -> Dictionary:
 	return {"v": LOG_VER, "diff": diff, "wave": wave if not won else WAVES, "won": won, "why": lose_why, "t": int(t_play),
 		"kills": kills, "summons": summons, "lives": lives, "gold": gold, "up": up, "upn": lg_up, "sell": lg_sell,
 		"rw": lg_rw, "leak": lg_leak, "syn": syn, "full": syn_full, "hid": crafted.keys(), "mis": _mis_done_n(),
-		"ecall": ecall_n, "merges": merges_n, "tw": tw, "wide": wmap}
+		"ecall": ecall_n, "merges": merges_n, "tw": tw, "wide": wmap,
+		"tags": {"on": tags_on.keys(), "combos": combo_seen.keys()}, "gamble": lg_gamble}
 
 
 func _submit_log() -> void:
@@ -2873,6 +2988,12 @@ func _over(w: bool, why: String = "") -> void:
 		print("SYN %s full=%s jokers=%d grow=%d buffs=%d" % [sl, syn_full, nj, ng, buffs.size()])
 		print("STAT joker_sum=%d joker_merge=%d grow_kills=%d" % [st_joker, st_jmerge, st_growkill])
 		print("DLG said=%d people=%d" % [dlg_n, dlg.size()])
+		var rwa := 0
+		for x in lg_rw:
+			if (x as Array).size() >= 4 and bool(x[3]):
+				rwa += 1
+		print("TAGS on=%s combos=%s gamble=%s cards=%s rw=%d auto=%d" % [",".join(PackedStringArray(tags_on.keys())), ",".join(PackedStringArray(combo_seen.keys())),
+			JSON.stringify(lg_gamble), JSON.stringify(rb), lg_rw.size(), rwa])
 		print("HIDDEN n=%d merges=%d t5=%d mis=%d/%d" % [st_hidden, merges_n, st_t5, _mis_done_n(), mis.size()])
 		if fast > 1:
 			get_tree().quit()
@@ -3187,10 +3308,10 @@ func _sell(i: int) -> void:
 	var t = cells[i]
 	if t == null:
 		return
-	gold += SELL_BACK[t.s - 1]
+	gold += _sell_val(t.s)
 	if lg_sell.size() >= t.s:
 		lg_sell[t.s - 1] = int(lg_sell[t.s - 1]) + 1
-	_float_ui(r_sell().get_center() + Vector2(0, -80), "+%d" % SELL_BACK[t.s - 1], GOLD)
+	_float_ui(r_sell().get_center() + Vector2(0, -80), "+%d" % _sell_val(t.s), GOLD)
 	cells[i] = null
 	if sel_cell == i:
 		sel_cell = -1
@@ -3414,12 +3535,8 @@ func _upgrade(kind: String, p: String) -> bool:
 
 # ── 보스 보상 ──
 func _boss_reward() -> void:
-	var pool: Array = REWARDS.keys()
-	# 2026-12-15 사장님 「무료강화 삭제」 — 카드에서 뺀다(표는 이어하던 판의 보상 화면이 깨지지 않게 남긴다)
-	pool.erase("upfree")
-	_shuffle(pool, rng)
-	rewards = pool.slice(0, 3)
-	state = "reward"
+	# 2026-12-17 T5-S3 — 안전 15종 · 도박 7종(10·20·30·40 고정 1칸, 50 이후 40%) · 10초 제한
+	_boss_reward_at(wave if wave % 5 == 0 else (wave / 5) * 5)
 
 
 # 2026-12-14 사장님 「보스 보상 선택지 3개 다 밸런스가 맞게」 — 여섯 카드 모두 같은 값어치(예산)에서 나온다.
@@ -3459,9 +3576,18 @@ func _pick_stage() -> int:
 	return 1 if wp(wave) < 15.0 else (3 if wp(wave) < 30.0 else (5 if wp(wave) < 45.0 else 7))
 
 
-func _take_reward(k: String) -> void:
+func _take_reward(k: String, auto: bool = false, extra: bool = false) -> void:
 	state = "play"
-	lg_rw.append([wave, rewards.duplicate(), k])
+	if not extra:
+		lg_rw.append([wave, rewards.duplicate(), k, auto, int(round(reward_t0 - maxf(0.0, reward_t))) if not auto else int(reward_t0)])
+		if autoplay and not quiet:
+			print("REWARD w=%d set=%s pick=%s auto=%s" % [wave, ",".join(PackedStringArray(rewards)), k, str(auto)])
+	if not ["gold", "pick", "upfree", "freesum", "life", "joker"].has(k):
+		if CARD_TXT.has(k):
+			_take_card(k)
+		else:
+			gold += _reward_gold()      # 모르는 카드(옛 저장) → 금화
+		return
 	match k:
 		"gold":
 			gold += _reward_gold()
@@ -3470,7 +3596,7 @@ func _take_reward(k: String) -> void:
 			var pool: Array = (roster[pick_stage - 1] as Array).duplicate()
 			_shuffle(pool, rng)
 			pick_opts = pool.slice(0, 3)
-			state = "pick"
+			_reward_open("pick")
 		"upfree":
 			free_up += _reward_up()
 		"freesum":
@@ -3494,6 +3620,9 @@ func _take_reward(k: String) -> void:
 
 func _take_pick(mi: int) -> void:
 	state = "play"
+	if pick_more > 0:
+		pick_more -= 1
+		call_deferred("_take_reward", "pick", false, true)   # 목숨 도박 — 선택권 한 장 더
 	var empty := _empty_cells()
 	if empty.is_empty():
 		gold += _reward_gold()
@@ -3993,6 +4122,7 @@ func _process(delta: float) -> void:
 				_auto_merge_once()
 	else:
 		_step_fx(delta)
+		_step_reward_timer(delta)
 		if autoplay:
 			_auto(delta * fast * speed_x)
 	queue_redraw()
@@ -4054,10 +4184,12 @@ func _step_waves(dt: float) -> void:
 			wave += 1
 			wave_t = WAVE_SEC
 			spawn_left = 0 if is_gate(wave) else (SPAWN_N if not BOSSES.has(wave) else SPAWN_N / 2)
+			if int(rb.get("g4_w", -1)) == wave:
+				spawn_left = int(round(spawn_left * 1.6))     # 강제 앵콜 — 적 1.6배
 			spawn_t = 0.0
 			if wave > 1:
-				gold += wave_gold(wave)
-			if BOSSES.has(wave):
+				gold += _wave_gold_mod(wave_gold(wave))
+			if BOSSES.has(wave) and not rb.get("early", {}).has(str(wave)):
 				_spawn_boss(wave)
 			else:
 				play_sfx("wave")
@@ -4127,6 +4259,8 @@ func _spawn_boss(w: int) -> void:
 	var b: Dictionary = BOSSES[w]
 	var g: Dictionary = BOSS_GK.get(w, {})
 	var g0: float = 999.0 if String(g.get("k", "")) == "enrage" else 3.0
+	if BOSS_MEME.has(w):
+		g0 = 4.0
 	var gate := is_gate(w)
 	var hp := wave_hp(w) * boss_mul(w)
 	var bsp: float = (BOSS_SP_REF + min(wp(w) * 0.12, 6.0)) * (GATE_SP if gate else 1.0)
@@ -4142,6 +4276,10 @@ func _spawn_boss(w: int) -> void:
 
 # 보스 고유 기믹 — 돌진 · 부하 소환 · 보호막 · 광폭화
 func _step_boss_gk(e, dt: float) -> void:
+	var mk: String = String(BOSS_MEME.get(int(e.w), ""))
+	if mk != "":
+		_step_meme(e, mk, dt)
+		return
 	var g: Dictionary = BOSS_GK.get(int(e.w), {})
 	if g.size() == 0:
 		return
@@ -4264,7 +4402,12 @@ func _step_enemies(dt: float) -> void:
 			sf *= float(e.get("slowm", 0.52))
 		if ezone(e) == "swamp":
 			sf *= SWAMP_SLOW
+		sf *= 1.0 - 0.05 * _rbn("s10")
 		sp *= max(sf, SLOW_CAP)
+		if _rbn("g2") > 0:
+			sp *= 1.25
+		if float(e.get("inv", 0.0)) > 0.0:
+			sp *= float(MEME.room.sp)
 		if e.charm > 0.0:
 			e.charm -= dt
 			if e.charm <= 0.0:
@@ -4274,14 +4417,15 @@ func _step_enemies(dt: float) -> void:
 		e.d += sp * dt
 		if e.d >= elen(e):
 			enemies.erase(e)
-			lives -= BOSS_LEAK if e.boss else 1
-			lg_leak[str(wave)] = int(lg_leak.get(str(wave), 0)) + (BOSS_LEAK if e.boss else 1)
+			var lk: int = BOSS_LEAK if e.boss else (2 if bool(e.get("clone", false)) else 1)
+			lives -= lk
+			lg_leak[str(wave)] = int(lg_leak.get(str(wave), 0)) + lk
 			play_sfx("leak", 0.25)
 			if e.boss:
 				boss_id = -1
 				_flash("%s 통과!" % BOSSES[e.w].nm, BAD)
 			if bool(e.get("gate", false)):
-				_over(false, "관문 보스 통과")
+				_over(false, "조기 소환 보스 통과" if bool(e.get("early", false)) else "관문 보스 통과")
 				return
 			if lives <= 0:
 				lives = 0
@@ -4311,23 +4455,40 @@ func _kill(e, t) -> void:
 				wave_t = min(wave_t, 6.0)     # 관문을 넘기면 곧 다음 웨이브
 				if autoplay:
 					print("GATE w=%d reach=%.2f" % [int(e.w), float(e.d) / max(1.0, float(lanes[int(e.get("ln", 0)) % lanes.size()].len))])
-			_boss_reward()
+			if bool(e.get("early", false)):
+				lives += 3
+				gold += _reward_gold() * 2
+				_flash("조기 소환 보스 처치 · 목숨 +3", GOOD)
+			_boss_reward_at(int(e.w))
 	else:
 		var g: float = wave_kill_gold(wave)
 		if t != null:
 			var a := t_ab(t)
 			if a.has("killgold"):
 				g *= a.killgold
-			g += syn_kill_gold(tower_pos(t))
+			g += syn_kill_gold(tower_pos(t)) + tg_kgold + _rbn("s12")
 			if buff_at(cell_of(t)) == "gold":
 				g += int(BUFF_MUL["gold"])
 			if t.get("grow", false):
 				t.gk += 1
 				st_growkill += 1
-		_add_gold_f(g * GOLD_STRETCH)
+		if bool(e.get("clone", false)):
+			g += _reward_gold() * 0.25 / GOLD_STRETCH     # 씩씩 분신 처치 — 금화 +B/4
+		_add_gold_f(g * GOLD_STRETCH * _kill_gold_mul())
 
 
 func hurt(e, dmg: float, t) -> void:
+	if float(e.get("inv", 0.0)) > 0.0:
+		return      # 진실의 방 — 무적
+	if t != null:
+		if e.boss or bool(e.get("gate", false)):
+			dmg *= (1.0 + 0.18 * _rbn("s11")) * (1.0 + _tg(cell_of(t), 3))
+		if _rbn("s9") > 0:
+			e["sh"] = minf(SHRED_MAX, maxf(float(e.get("sh", 0.0)), 0.08 * _rbn("s9")))
+			e["sht"] = maxf(float(e.get("sht", 0.0)), 2.0)
+		if _rbn("s15") > 0 and int(rb.get("first_w", -1)) != wave:
+			rb["first_w"] = wave
+			dmg += e.mhp * (0.01 if e.boss else 0.06)
 	if float(e.get("shield", 0.0)) > 0.0:
 		dmg *= GK_SHIELD_RED
 	# 협곡 — 좁은 길에 몰린 적에게 범위 공격이 더 아프다
@@ -4632,6 +4793,7 @@ func tower_dmg(i: int) -> float:
 	var p := tower_pos(t)
 	var dmg: float = a.dmg * STAGE_MUL[t.s - 1] * (1.0 + UP_ATK * int(up_atk.get(p, 0))) * (1.0 + _aura(i).x)
 	dmg *= syn_dmg_mul(p)
+	dmg *= (1.0 + _tg(i, 0)) * _card_dmg(p)
 	dmg *= buff_mul(i, "atk")
 	if choke_cells.has(i):
 		dmg *= 1.12
@@ -4732,11 +4894,11 @@ func tower_cd(i: int) -> float:
 	var a := t_ab(t)
 	var p := tower_pos(t)
 	var ck: float = 1.0 + (float(t.get("cks", 0.0)) if float(t.get("ckb", 0.0)) > 0.0 else 0.0)
-	return a.cd / ((1.0 + UP_SPD * int(up_spd.get(p, 0))) * (1.0 + _aura(i).y) * syn_spd_mul(p) * buff_mul(i, "spd") * _trait_mul(i).y * ck)
+	return a.cd / ((1.0 + UP_SPD * int(up_spd.get(p, 0))) * (1.0 + _aura(i).y) * syn_spd_mul(p) * buff_mul(i, "spd") * _trait_mul(i).y * ck * (1.0 + _tg(i, 1)) * (1.0 + 0.08 * _rbn("s7")))
 
 
 func tower_rng(i: int) -> float:
-	var r: float = t_ab(cells[i]).rng * syn_rng_mul() * buff_mul(i, "rng")
+	var r: float = t_ab(cells[i]).rng * syn_rng_mul() * buff_mul(i, "rng") * (1.0 + _tg(i, 2)) * (1.0 + 0.08 * _rbn("s8"))
 	if choke_cells.has(i):
 		r *= 1.08
 	if spot_hill[i]:
@@ -4746,6 +4908,8 @@ func tower_rng(i: int) -> float:
 
 func _step_towers(dt: float) -> void:
 	_recalc_syn()
+	if _tag_sig() != tg_sig:
+		_recalc_tags()
 	var dk := exp(-dt / DPS_WIN)
 	for i in range(cells.size()):
 		var t = cells[i]
@@ -4768,6 +4932,11 @@ func _step_towers(dt: float) -> void:
 				t.mode = 1 - t.mode
 				if t.mode == 1:
 					_bubble(i, _sp_ln(SPECIAL[m.key]), false)
+		if float(t.get("chm", 0.0)) > 0.0:
+			t["chm"] = float(t.chm) - dt      # 콘서트 매혹 — 공격만 멈춘다(아군을 치지 않는다)
+			continue
+		if _sealed(t):
+			continue                          # 노밴 선언 — 봉인된 포지션
 		if tower_pos(t) == "jg" and not jk:
 			_jungle_step(i, t, dt)
 		if float(t.get("ckb", 0.0)) > 0.0:
@@ -4986,6 +5155,8 @@ func _jungle_step(i: int, t, dt: float) -> void:
 			var d: float = tower_dmg(i) * SMITE_X * (SMITE_BOSS if e.boss else 1.0)
 			if float(e.get("shield", 0.0)) > 0.0:
 				d *= GK_SHIELD_RED
+			if float(e.get("inv", 0.0)) > 0.0:
+				d = 0.0
 			var tp := epos(e)
 			rings.append({"p": tp, "r": 6.0, "max": 46.0 if e.boss else 30.0, "t": 0.3, "c": Color("#ffe27a"), "w": 5.0})
 			_spark(tp, Color("#ffe27a"), 8)
@@ -5252,6 +5423,8 @@ func _apply(i: int, e, dmg: float, a: Dictionary) -> void:
 
 # 군중 제어 반복 감소 — 이번 효과의 지속(거리)을 줄여 돌려주고 중첩을 하나 올린다
 func _cc(e, v: float, kind: String = "stun") -> float:
+	if float(e.get("inv", 0.0)) > 0.0:
+		return 0.0
 	if kind == "knock":
 		if float(e.get("kimm", 0.0)) > 0.0:
 			return 0.0
@@ -5361,6 +5534,7 @@ func _step_fx(dt: float) -> void:
 			sparks.erase(s)
 	if float(banner.get("t", 0.0)) > 0.0:
 		banner["t"] = max(0.0, float(banner.t) - dt)
+	_step_cutins(dt)
 	for tst in toasts.duplicate():
 		tst.t -= dt
 		if tst.t <= 0.0:
@@ -5469,8 +5643,47 @@ func _icon_reward(k: String, c: Vector2, s: float, col: Color) -> void:
 		"joker":
 			_star(c, s * 0.46, Color.from_hsv(0.92, 0.35, 1.0), 1.0)
 			_star(c, s * 0.26, Color.WHITE, 0.95)
+		"s6":
+			_pos_badge(s6_pos, c, s * 0.40, 1.0)
+		"s7":
+			for dx in [-0.22, 0.10]:
+				draw_colored_polygon(PackedVector2Array([c + Vector2(dx - 0.12, -0.34) * s, c + Vector2(dx + 0.20, 0) * s, c + Vector2(dx - 0.12, 0.34) * s]), col)
+		"s8":
+			draw_arc(c, s * 0.40, 0, TAU, 28, col, max(3.0, s * 0.07))
+			draw_arc(c, s * 0.22, 0, TAU, 22, col, max(3.0, s * 0.07))
+			draw_circle(c, s * 0.08, col)
+		"s9":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-0.34, -0.36) * s, c + Vector2(0.34, -0.36) * s, c + Vector2(0.30, 0.10) * s, c + Vector2(0, 0.42) * s, c + Vector2(-0.30, 0.10) * s]), col)
+			draw_line(c + Vector2(0.06, -0.40) * s, c + Vector2(-0.10, 0.0) * s, Color(0.1, 0.1, 0.1), max(3.0, s * 0.07))
+			draw_line(c + Vector2(-0.10, 0.0) * s, c + Vector2(0.08, 0.40) * s, Color(0.1, 0.1, 0.1), max(3.0, s * 0.07))
+		"s10":
+			draw_line(c + Vector2(0, -0.40) * s, c + Vector2(0, 0.28) * s, col, max(4.0, s * 0.12))
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-0.26, 0.14) * s, c + Vector2(0.26, 0.14) * s, c + Vector2(0, 0.44) * s]), col)
+		"s11":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-0.40, 0.26) * s, c + Vector2(-0.40, -0.24) * s, c + Vector2(-0.18, 0.0) * s, c + Vector2(0, -0.36) * s,
+				c + Vector2(0.18, 0.0) * s, c + Vector2(0.40, -0.24) * s, c + Vector2(0.40, 0.26) * s]), col)
+		"s12", "s13", "s14":
+			draw_circle(c + Vector2(-0.08, 0.04) * s, s * 0.30, col)
+			draw_circle(c + Vector2(-0.08, 0.04) * s, s * 0.30, Color(0.35, 0.22, 0.02, 0.55), false, max(2.0, s * 0.05))
+			var sym := "+1" if k == "s12" else ("%" if k == "s13" else "+%")
+			_text(c + Vector2(-0.38, 0.16) * s, sym, int(s * 0.30), Color(0.35, 0.22, 0.02), s * 0.6, false)
+			if k == "s13":
+				draw_circle(c + Vector2(0.22, -0.20) * s, s * 0.16, col.lightened(0.25))
+		"s15":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0.06, -0.44) * s, c + Vector2(-0.24, 0.06) * s, c + Vector2(0.0, 0.06) * s,
+				c + Vector2(-0.08, 0.44) * s, c + Vector2(0.26, -0.08) * s, c + Vector2(0.02, -0.08) * s]), col)
 		_:
-			draw_circle(c, s * 0.30, col)
+			if k.begins_with("g"):
+				# 도박 — 주사위
+				var rr := Rect2(c - Vector2(0.36, 0.36) * s, Vector2(0.72, 0.72) * s)
+				_rrect(rr, col, int(s * 0.12))
+				var pip := [[0.0, 0.0]] if k in ["g1", "g5"] else [[-0.18, -0.18], [0.18, 0.18], [0.0, 0.0]]
+				if k in ["g2", "g6"]:
+					pip = [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]
+				for q in pip:
+					draw_circle(c + Vector2(float(q[0]), float(q[1])) * s, s * 0.07, Color.WHITE)
+			else:
+				draw_circle(c, s * 0.30, col)
 func _rrect(r: Rect2, c: Color, rad: int = 8, bd: Color = Color(0, 0, 0, 0), bw: int = 0,
 		ktl: int = -1, ktr: int = -1, kbl: int = -1, kbr: int = -1) -> void:
 	# 같은 모양은 만들어 둔 상자를 다시 쓴다 — 매번 속성을 바꾸면 상자가 바뀜 알림을 쏴서 느리다(2026-12-14 끊김)
@@ -5810,9 +6023,9 @@ func _draw_boss_banner() -> void:
 	var gtag := "관문 보스 · 통과 시 패배" if bool(banner.get("gate", false)) else "WARNING · 보스 등장"
 	_text(Vector2(100, y + 48), gtag, 20, Color(1, 0.86, 0.36, al), 340, false, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(Vector2(100, y + 88), nm, _fit(nm, 480.0, 32), Color(1, 1, 1, al), 490, true, HORIZONTAL_ALIGNMENT_LEFT)
-	var bg: Dictionary = BOSS_GK.get(int(banner.get("w", 0)), {})
-	if bg.size() > 0:
-		var gs: String = "기믹 · " + String(bg.nm)
+	var bgn: String = _boss_gk_nm(int(banner.get("w", 0)))
+	if bgn != "":
+		var gs: String = "기믹 · " + bgn
 		_rrect(Rect2(448, y + 24, 180, 32), Color(1, 0.86, 0.36, 0.16 * al), 8, Color(1, 0.86, 0.36, 0.72 * al), 1)
 		_text(Vector2(448, y + 47), gs, _fit(gs, 166.0, 18), Color(1, 0.93, 0.60, al), 180)
 	var wc := Vector2(W - 54, y + h * 0.5)
@@ -5989,6 +6202,7 @@ func _draw() -> void:
 	var bk := _banner_k()   # 보스 경보·알림은 튜토리얼 위에(가로는 키워서 겹친다)
 	draw_set_transform(_mapui_o() + Vector2(W * 0.5 * (1.0 - bk), 0.0), 0.0, Vector2(bk, bk))
 	_draw_boss_banner()
+	_draw_cutin()
 	_draw_toasts()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if state == "play" and tut >= 0 and not (pop or paused):
@@ -6649,6 +6863,17 @@ func _merge_mark(r: Rect2, a: float) -> void:
 
 # 글자 없는 표시 — 성장형(주황 불꽃 점, 처치할수록 채워짐) · 버프 타일(색 점)
 func _tile_marks(t, r: Rect2, pr: Rect2, a: float, ci: int) -> void:
+	if float(t.get("chm", 0.0)) > 0.0:      # 콘서트 매혹 — 분홍 덮개 + 음표
+		_rrect(r, Color(1.0, 0.48, 0.72, 0.30 * a), 10, Color("#ff7ab8"), 3)
+		var nc := Vector2(r.get_center().x + 6.0 * sin(t_play * 5.0), r.position.y + 30.0 - 6.0 * absf(sin(t_play * 4.0)))
+		draw_circle(nc, 9.0, Color("#ff7ab8"))
+		draw_line(nc + Vector2(8, 0), nc + Vector2(8, -28), Color("#ff7ab8"), 4.0)
+		draw_line(nc + Vector2(8, -28), nc + Vector2(20, -20), Color("#ff7ab8"), 4.0)
+	elif ci >= 0 and _sealed(t):            # 노밴 선언 봉인 — 회색 덮개 + X
+		_rrect(r, Color(0.1, 0.1, 0.1, 0.55 * a), 10, Color(BAD, 0.9), 3)
+		var cc := r.get_center()
+		draw_line(cc + Vector2(-18, -18), cc + Vector2(18, 18), BAD, 5.0)
+		draw_line(cc + Vector2(18, -18), cc + Vector2(-18, 18), BAD, 5.0)
 	var x := pr.position.x + 8.0
 	var y := pr.position.y + 8.0
 	if t.get("grow", false):
@@ -6763,12 +6988,25 @@ func _draw_enemy(e) -> void:
 				var yy: float = -12.0 + float(k) * 12.0
 				var ln: float = 20.0 + 10.0 * float(k)
 				draw_line(p + Vector2(-e.r - 4.0, yy), p + Vector2(-e.r - 4.0 - ln, yy), Color(1, 0.64, 0.26, 0.72), 3.0)
+		# 진실의 방 — 보라 방 + 글자
+		if float(e.get("inv", 0.0)) > 0.0:
+			var ia: float = 0.5 + 0.5 * sin(t_play * 10.0)
+			var rr := Rect2(p - Vector2(e.r + 16, e.r + 16), Vector2(e.r + 16, e.r + 16) * 2.0)
+			draw_rect(rr, Color(0.55, 0.38, 0.95, 0.20 + 0.10 * ia))
+			draw_rect(rr, Color("#c9a6ff"), false, 3.0)
+			_text(Vector2(rr.position.x - 30, rr.position.y - 8), "진실의 방", 20, Color("#e6d6ff"), rr.size.x + 60, true)
 		# 보호막 링
 		if float(e.get("shield", 0.0)) > 0.0:
 			var sa: float = 0.5 + 0.5 * sin(t_play * 9.0)
 			draw_circle(p, e.r + 12.0, Color(0.40, 0.80, 1.0, 0.10 + 0.06 * sa))
 			draw_arc(p, e.r + 13.0, 0, TAU, 30, Color(0.55, 0.88, 1.0, 0.88), 3.0)
 			draw_arc(p, e.r + 7.0, t_play * 2.0, t_play * 2.0 + TAU, 26, Color(0.86, 0.96, 1.0, 0.50 + 0.30 * sa), 1.5)
+	elif bool(e.get("clone", false)):
+		spr_tex = tex.get(String(e.get("cimg", "")))
+		spr_rect = Rect2(p - Vector2(e.r, e.r), Vector2(e.r, e.r) * 2.0)
+		draw_arc(p, e.r + 5, 0, TAU, 22, Color(BAD, 0.55), 2.0)
+		if spr_tex:
+			draw_texture_rect(spr_tex, spr_rect, false, Color(1, 0.75, 0.75, 0.85))
 	else:
 		var key := _mob_key(e.w)
 		var tx2: Texture2D = tex.get(key)
@@ -6908,11 +7146,10 @@ func _draw_hud() -> void:
 			draw_texture_rect(tx, Rect2(16, 80, 38, 38), false)
 		var bn: String = String(info.nm)
 		_text(Vector2(62, 106), bn, _fit(bn, 142.0, 19), Color.WHITE, 148.0, true, HORIZONTAL_ALIGNMENT_LEFT)
-		var g: Dictionary = BOSS_GK.get(int(b.w), {})
-		if g.size() > 0:
-			var gcol: Color = BAD if bool(b.get("enr", false)) else Color("#ffb347")
+		var gks: String = _boss_gk_nm(int(b.w))
+		if gks != "":
+			var gcol: Color = BAD if bool(b.get("enr", false)) else (Color("#c9a6ff") if BOSS_MEME.has(int(b.w)) else Color("#ffb347"))
 			_rrect(Rect2(236, 74, 228, 24), Color(gcol, 0.20), 7, Color(gcol, 0.70), 2)
-			var gks: String = String(g.nm)
 			_text(Vector2(236, 92), gks, _fit(gks, 214.0, 14), Color(gcol.lightened(0.35), 0.98), 228)
 		_bar(Rect2(236, 101, 228, 17), b.hp / b.mhp, BAD)
 		if float(b.get("shield", 0.0)) > 0.0:
@@ -7229,7 +7466,7 @@ func _draw_bottom() -> void:
 	_btn(r_sell(), Color("#c0392b") if armed else (Color("#7a2733") if show_i >= 0 else Color("#3a1d22")), Color.WHITE if armed else BAD)
 	_text(Vector2(r_sell().position.x, r_sell().position.y + 56), "한 번 더" if armed else "판매", 30 if armed else 32, Color.WHITE, r_sell().size.x)
 	if show_i >= 0:
-		_text(Vector2(r_sell().position.x, r_sell().position.y + 100), "+%d" % SELL_BACK[cells[show_i].s - 1], 26, GOLD, r_sell().size.x)
+		_text(Vector2(r_sell().position.x, r_sell().position.y + 100), "+%d" % _sell_val(cells[show_i].s), 26, GOLD, r_sell().size.x)
 	var ok := gold >= summon_cost() and _empty_cells().size() > 0
 	_btn(r_summon(), Color("#3f7d34") if ok else Color("#33402f"), GOLD if ok else Color("#ffffff33"))
 	_text(Vector2(r_summon().position.x, r_summon().position.y + 62), "소환", 44, Color.WHITE if ok else Color(1, 1, 1, 0.45), r_summon().size.x, true)
@@ -7566,16 +7803,22 @@ func _draw_reward() -> void:
 	for i in range(rewards.size()):
 		var k: String = rewards[i]
 		var r := _card_rect(i, rewards.size())
+		var gm := _is_gamble(k)
+		var cc: Color = BAD if gm else GOLD
 		_rrect(Rect2(r.position + Vector2(0, 7), r.size), Color(0, 0, 0, 0.35), 16)
-		_rrect(r, Color(0.13, 0.18, 0.11, 0.98), 16, Color(GOLD, 0.70), 3)
-		_rrect(Rect2(r.position, Vector2(r.size.x, 6)), Color(GOLD, 0.95), 3, Color(0, 0, 0, 0), 0, 16, 16, 0, 0)
-		var ic := Vector2(r.get_center().x, r.position.y + 92)
+		_rrect(r, Color(0.20, 0.07, 0.08, 0.98) if gm else Color(0.13, 0.18, 0.11, 0.98), 16, Color(cc, 0.80), 3)
+		if gm:
+			# 도박 — 빨간 띠 + 표시
+			_rrect(Rect2(r.position, Vector2(r.size.x, 34)), Color(BAD, 0.95), 3, Color(0, 0, 0, 0), 0, 16, 16, 0, 0)
+			_text(Vector2(r.position.x, r.position.y + 25), "⚠ 도박", 20, Color.WHITE, r.size.x, true)
+		else:
+			_rrect(Rect2(r.position, Vector2(r.size.x, 6)), Color(GOLD, 0.95), 3, Color(0, 0, 0, 0), 0, 16, 16, 0, 0)
+		var ic := Vector2(r.get_center().x, r.position.y + (96 if gm else 92))
 		var pulse: float = 0.5 + 0.5 * sin(t_play * 2.0 + float(i))
-		draw_circle(ic, 52, Color(GOLD, 0.08 + 0.05 * pulse))
-		draw_arc(ic, 52, 0, TAU, 28, Color(GOLD, 0.30 + 0.15 * pulse), 2)
-		_icon_reward(k, ic, 62, GOLD)
-		var info: Dictionary = REWARDS[k]
-		var nm: String = info.nm
+		draw_circle(ic, 48 if gm else 52, Color(cc, 0.08 + 0.05 * pulse))
+		draw_arc(ic, 48 if gm else 52, 0, TAU, 28, Color(cc, 0.30 + 0.15 * pulse), 2)
+		_icon_reward(k, ic, 56 if gm else 62, cc)
+		var nm: String = _card_nm(k)
 		if k == "gold":
 			nm = "금화 +%d" % _reward_gold()
 		elif k == "pick":
@@ -7586,18 +7829,44 @@ func _draw_reward() -> void:
 			nm = "무료 강화 %d회" % _reward_up()
 		elif k == "freesum":
 			nm = "무료 소환 %d회" % _reward_sum()
-		_text(Vector2(r.position.x + 6, r.position.y + 200), nm, _fit(nm, r.size.x - 16, 26), Color.WHITE, r.size.x - 12)
-		var sub := ""
-		match k:
-			"pick": sub = "3택 1"
-			"joker": sub = "만능 합성"
-			"upfree": sub = "강화 비용 0"
-			"freesum": sub = "소환 비용 0"
-			"life": sub = "목숨 %d → %d · 금화 +%d" % [lives, lives + 5, _reward_life_gold()]
-			"gold": sub = "즉시"
-		_text(Vector2(r.position.x + 4, r.position.y + 240), sub, _fit(sub, r.size.x - 14, 20), Color(1, 1, 1, 0.6), r.size.x - 8)
-		_rrect(Rect2(r.position.x + 16, r.position.y + 262, r.size.x - 32, 26), Color(GOLD, 0.12), 8, Color(GOLD, 0.30), 1)
-		_text(Vector2(r.position.x + 16, r.position.y + 281), "선택", 17, Color(GOLD, 0.9), r.size.x - 32)
+		if gm:
+			# 얻는 것 / 잃는 것 — 같은 크기로 두 줄
+			_text(Vector2(r.position.x + 6, r.position.y + 180), nm, _fit(nm, r.size.x - 16, 26), Color.WHITE, r.size.x - 12)
+			var gs := "+ " + _card_gain(k)
+			var ls := "− " + String(CARD_TXT[k].loss)
+			_text(Vector2(r.position.x + 8, r.position.y + 214), gs, _fit(gs, r.size.x - 16, 18), GOOD.lightened(0.2), r.size.x - 16)
+			_text(Vector2(r.position.x + 8, r.position.y + 242), ls, _fit(ls, r.size.x - 16, 18), Color("#ff8a8a"), r.size.x - 16)
+		else:
+			_text(Vector2(r.position.x + 6, r.position.y + 200), nm, _fit(nm, r.size.x - 16, 26), Color.WHITE, r.size.x - 12)
+			var sub := ""
+			match k:
+				"pick": sub = "3택 1"
+				"joker": sub = "만능 합성"
+				"upfree": sub = "강화 비용 0"
+				"freesum": sub = "소환 비용 0"
+				"life": sub = "목숨 %d → %d · 금화 +%d" % [lives, lives + 5, _reward_life_gold()]
+				"gold": sub = "즉시"
+				_: sub = _card_ds(k)
+			_text(Vector2(r.position.x + 4, r.position.y + 240), sub, _fit(sub, r.size.x - 14, 20), Color(1, 1, 1, 0.72), r.size.x - 8)
+		_rrect(Rect2(r.position.x + 16, r.position.y + 262, r.size.x - 32, 26), Color(cc, 0.12), 8, Color(cc, 0.30), 1)
+		_text(Vector2(r.position.x + 16, r.position.y + 281), "선택", 17, Color(cc, 0.9), r.size.x - 32)
+	_draw_reward_timer()
+
+
+# 보상·선택권 제한시간 — 카드 아래 가로 게이지 + 남은 초
+func _draw_reward_timer() -> void:
+	if reward_t0 <= 0.0:
+		return
+	var k: float = clampf(reward_t / reward_t0, 0.0, 1.0)
+	var bw := 440.0
+	var r := Rect2((W - bw) * 0.5, 806, bw, 16)
+	var c: Color = GOOD if k > 0.5 else (GOLD if k > 0.25 else BAD)
+	_rrect(r, Color(1, 1, 1, 0.10), 8)
+	if k > 0.0:
+		_rrect(Rect2(r.position, Vector2(maxf(16.0, bw * k), r.size.y)), c, 8)
+	_text(Vector2(0, 866), "%d" % int(ceil(maxf(0.0, reward_t))), 40, c, W, true)
+	_text(Vector2(W * 0.5 + 40, 862), "0초 → 왼쪽 자동", 18, Color(1, 1, 1, 0.45), 160, false, HORIZONTAL_ALIGNMENT_LEFT)
+
 
 func _draw_pick() -> void:
 	var sc: Color = STAGE_COL[pick_stage - 1]
@@ -7622,6 +7891,7 @@ func _draw_pick() -> void:
 			_text(Vector2(pr2.position.x, pr2.position.y + 23.0), "보유중 ×%d" % own[0], 20, Color.WHITE, pw, true)
 			if own[1] > 0:
 				_text(Vector2(r.position.x, r.end.y + 30.0), "합성 가능 ×%d" % own[1], 18, GOOD.lightened(0.3), r.size.x, true)
+	_draw_reward_timer()
 
 
 # 보드 위 같은 클랜원(조커·히든 제외) 수와 그중 선택권 단계와 같은 수
@@ -7716,11 +7986,20 @@ func _go_title() -> void:
 var _auto_t := 0.0
 func _auto(dt: float) -> void:
 	if state == "reward":
-		for want in ["pick", "joker", "upfree", "freesum", "gold", "life"]:
+		if rw_wait:
+			return      # 제한시간 자동 선택 시험
+		var order: Array = ["pick", "joker", "s11", "s7", "s6", "freesum", "s12", "s13", "s9", "s8", "s15", "gold", "life", "s10", "s14", "upfree"]
+		if auto_gamble:
+			order = ["g2", "g6", "g3", "g1", "g4", "g7", "g5"] + order
+		for want in order:
 			if rewards.has(want):
 				_take_reward(want)
 				return
+		_take_reward(String(rewards[0]))
+		return
 	if state == "pick":
+		if rw_wait:
+			return
 		_take_pick(pick_opts[0])
 		return
 	if state != "play":
@@ -7792,3 +8071,558 @@ func _auto(dt: float) -> void:
 				lo = i
 		if lo >= 0 and cells[lo].s <= 1 and gold > 150:
 			_sell(lo)
+
+
+# ── 🎴 보상 카드(T5-S3) ──
+func _rbn(k: String) -> int:
+	return int(rb.get(k, 0))
+
+
+func _card_ok(k: String) -> bool:
+	if CARD_MAX.has(k) and _rbn(k) >= int(CARD_MAX[k]):
+		return false
+	match k:
+		"g1":
+			return _tower_n() >= 2
+		"g3", "g6":
+			return lives >= 4
+		"g4":
+			return wave + 1 < WAVES and not BOSSES.has(wave + 1) and not is_gate(wave + 1)
+		"g5":
+			return gold >= 50
+		"g7":
+			var nb := _next_boss_w()
+			return nb > 0 and nb < WAVES and boss_id < 0 and not rb.get("early", {}).has(str(nb))
+	return true
+
+
+func _next_boss_w() -> int:
+	var nb := (wave / 5 + 1) * 5
+	return nb if BOSSES.has(nb) else -1
+
+
+func _is_gamble(k: String) -> bool:
+	return k.begins_with("g") and k != "gold"
+
+
+func _boss_reward_at(w: int) -> void:
+	reward_w = w
+	var safe: Array = []
+	for k in CARD_SAFE:
+		if _card_ok(k):
+			safe.append(k)
+	_shuffle(safe, card_rng)
+	var gam: Array = []
+	var want_g := false
+	if w % 10 == 0 and w <= 40:
+		want_g = true
+	elif w % 10 == 0 and w >= 50:
+		want_g = card_rng.randf() < GAMBLE_LATE
+	if want_g:
+		for k in CARD_GAMBLE:
+			if _card_ok(k):
+				gam.append(k)
+		_shuffle(gam, card_rng)
+	if gam.is_empty():
+		rewards = safe.slice(0, 3)
+	else:
+		rewards = safe.slice(0, 2)
+		rewards.append(gam[0])        # 도박은 늘 오른쪽 끝 한 칸 — 자동 선택은 왼쪽 안전 카드
+	s6_pos = String(POS_KEYS[card_rng.randi() % POS_KEYS.size()])
+	_reward_open("reward")
+
+
+func _reward_open(st: String) -> void:
+	state = st
+	reward_t0 = REWARD_SEC_TALL if diff >= 5 else REWARD_SEC
+	reward_t = reward_t0
+
+
+# 보상·선택권 창의 제한시간 — 0초가 되면 안전 카드 첫 장(선택권은 첫 사람)을 고른다. 도박 카드는 절대 자동으로 고르지 않는다
+func _step_reward_timer(delta: float) -> void:
+	if state != "reward" and state != "pick":
+		return
+	if net_on and (net_paused or net_lost):
+		return
+	if rw_freeze:
+		return
+	reward_t -= delta
+	if reward_t > 0.0:
+		return
+	if state == "reward":
+		for k in rewards:
+			if not _is_gamble(String(k)):
+				_take_reward(String(k), true)
+				return
+		_take_reward(String(rewards[0]), true)
+	elif pick_opts.size() > 0:
+		_take_pick(int(pick_opts[0]))
+
+
+func _card_nm(k: String) -> String:
+	if CARD_TXT.has(k):
+		return String(CARD_TXT[k].nm)
+	return String(REWARDS.get(k, {"nm": k}).nm)
+
+
+func _card_ds(k: String) -> String:
+	if k == "s6":
+		return "%s %s" % [POS[s6_pos].nm, CARD_TXT.s6.ds]
+	var d: String = String(CARD_TXT.get(k, {}).get("ds", ""))
+	var mx := int(CARD_MAX.get(k, 0))
+	if mx > 1:
+		d += " · %d/%d" % [_rbn(k) + 1, mx]
+	return d
+
+
+func _card_gain(k: String) -> String:
+	var s: String = String(CARD_TXT[k].gain)
+	if s.find("%d") >= 0:
+		return s % (_reward_gold() * (1 if k == "g3" else 2))
+	return s
+
+
+# 가장 많은 포지션(노밴 선언 봉인 대상)
+func _most_pos() -> String:
+	var best := "top"
+	var bn := -1
+	for p in POS_KEYS:
+		if int(syn_n.get(p, 0)) > bn:
+			bn = int(syn_n.get(p, 0))
+			best = p
+	return best
+
+
+# 도박·안전 신규 카드 효과 — 기존 5종은 _take_reward 가 처리
+func _take_card(k: String) -> void:
+	var b := _reward_gold()
+	if CARD_MAX.has(k):
+		rb[k] = _rbn(k) + 1
+	match k:
+		"s6":
+			var pk := "s6_" + s6_pos
+			rb[pk] = _rbn(pk) + 1
+		"g1":
+			gold += b * 2
+			rb["g1_w"] = wave + 1
+			rb["seal_pos"] = _most_pos()
+			rb["seal_w"] = wave + 1
+			_wave_mul_set(wave + 2, 2.0)
+			_flash("%s 봉인 · 1웨이브" % POS[String(rb.seal_pos)].nm, BAD)
+		"g2":
+			pass
+		"g3":
+			lives = max(1, lives - 2)
+			gold += b
+			pick_more = 1
+			_take_reward("pick", false, true)
+		"g4":
+			rb["g4_w"] = wave + 1
+			_wave_mul_set(wave + 2, 3.0)
+			wave_t = 0.0
+			_flash("강제 앵콜!", BAD)
+		"g5":
+			var ok := rng.randf() < 0.5
+			lg_gamble.append({"w": wave, "id": k, "ok": ok})
+			if ok:
+				gold *= 2
+				_flash("금화 ×2!", GOLD)
+			else:
+				gold = 0
+				_flash("금화 0…", BAD)
+		"g6":
+			lives = max(1, lives - 3)
+		"g7":
+			var nb := _next_boss_w()
+			var ea: Dictionary = rb.get("early", {})
+			ea[str(nb)] = true
+			rb["early"] = ea
+			_spawn_boss(nb)
+			var e = enemies[enemies.size() - 1]
+			e["gate"] = true
+			e["early"] = true
+			banner["gate"] = true
+	if _is_gamble(k) and k != "g5":
+		lg_gamble.append({"w": wave, "id": k, "ok": true})
+	if autoplay and not quiet:
+		print("CARD w=%d %s" % [wave, k])
+
+
+func _wave_mul_set(w: int, m: float) -> void:
+	var wm: Dictionary = rb.get("wmul", {})
+	wm[str(w)] = float(wm.get(str(w), 1.0)) * m
+	rb["wmul"] = wm
+
+
+# 웨이브 보상 금화 — 카드·운영진 태그·도박 배수
+func _wave_gold_mod(g: int) -> int:
+	var m := 1.0 + 0.20 * _rbn("s13")
+	if tg_staff3:
+		m *= 1.25
+	m *= float(rb.get("wmul", {}).get(str(wave), 1.0))
+	return int(round(float(g) * m))
+
+
+func _kill_gold_mul() -> float:
+	var m := 1.0
+	if _rbn("g2") > 0:
+		m *= 2.0
+	if int(rb.get("g1_w", -1)) == wave:
+		m *= 2.0
+	return m
+
+
+func _card_dmg(p: String) -> float:
+	var m := 1.0 + 0.15 * _rbn("s6_" + p)
+	if _rbn("g6") > 0:
+		m *= 1.40
+	return m
+
+
+func _sealed(t) -> bool:
+	return rb.has("seal_w") and wave <= int(rb.seal_w) and tower_pos(t) == String(rb.get("seal_pos", ""))
+
+
+func _sell_val(s: int) -> int:
+	return int(round(float(SELL_BACK[s - 1]) * (1.0 + 0.20 * _rbn("s14"))))
+
+
+# ── 🏷 태그 시너지(T5-S3) — 포지션 시너지와 별개 축, 칸 단위로 곱한다 ──
+func _load_tags() -> void:
+	var f := FileAccess.open("res://data/tags.json", FileAccess.READ)
+	if f == null:
+		return
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) == TYPE_DICTIONARY:
+		tags_d = d
+	tag_m.clear()
+	for i in range(members.size()):
+		if bool(members[i].get("flex", false)):
+			continue
+		tag_m[norm(String(members[i].n))] = i
+
+
+func _tag_sig() -> int:
+	var h := 17
+	for i in range(cells.size()):
+		var t = cells[i]
+		if t != null:
+			h = (h * 31 + i * 7919 + int(t.get("m", -1)) * 131 + int(t.s) * 17 + (1 if t.get("jk", false) else 0)) & 0x7fffffff
+	return h
+
+
+func _cheb(i: int, j: int) -> int:
+	var a: Vector2i = spot_g[i]
+	var b: Vector2i = spot_g[j]
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+func _recalc_tags() -> void:
+	tg_sig = _tag_sig()
+	tg = []
+	tg.resize(cells.size())
+	var dm := {}    # 칸 → {태그: 피해}
+	var sp := {}
+	var rg := {}
+	var bs := {}
+	tg_live = {}
+	tg_kgold = 0
+	tg_staff3 = false
+	var by_m := {}
+	for i in range(cells.size()):
+		tg[i] = [0.0, 0.0, 0.0, 0.0]
+		var t = cells[i]
+		if t == null or t.get("jk", false) or is_hidden(t) or int(t.get("m", -1)) < 0:
+			continue
+		var mk := norm(String(members[t.m].n))
+		if not by_m.has(mk):
+			by_m[mk] = []
+		by_m[mk].append(i)
+	if tags_d.is_empty():
+		return
+	var put := func(tb: Dictionary, i: int, tag: String, v: float) -> void:
+		if not tb.has(i):
+			tb[i] = {}
+		tb[i][tag] = maxf(float(tb[i].get(tag, 0.0)), v)
+	var pairs: Dictionary = tags_d.get("pairs", {})
+	# 라이벌 — 둘 다 있으면 피해 +15% · 같은 행·열 3칸 이내면 공속 +10%
+	for pr in pairs.get("rival", []):
+		var ca: Array = by_m.get(norm(String(pr[0])), [])
+		var cb: Array = by_m.get(norm(String(pr[1])), [])
+		if ca.is_empty() or cb.is_empty():
+			continue
+		tg_live["rival"] = int(tg_live.get("rival", 0)) + 1
+		for pa in [[ca, cb], [cb, ca]]:
+			for i in pa[0]:
+				put.call(dm, i, "rival", 0.15)
+				for j in pa[1]:
+					var gi: Vector2i = spot_g[i]
+					var gj: Vector2i = spot_g[j]
+					if (gi.x == gj.x or gi.y == gj.y) and _cheb(i, j) <= 3:
+						put.call(sp, i, "rival", 0.10)
+	# 듀오 — 공속 +15% · 사거리 +10% · 8칸 이내에 서폿 짝이 있으면 피해 +10%
+	for pr in pairs.get("duo", []):
+		var ca: Array = by_m.get(norm(String(pr[0])), [])
+		var cb: Array = by_m.get(norm(String(pr[1])), [])
+		if ca.is_empty() or cb.is_empty():
+			continue
+		tg_live["duo"] = int(tg_live.get("duo", 0)) + 1
+		for pa in [[ca, cb], [cb, ca]]:
+			for i in pa[0]:
+				put.call(sp, i, "duo", 0.15)
+				put.call(rg, i, "duo", 0.10)
+				for j in pa[1]:
+					if _cheb(i, j) <= 8 and tower_pos(cells[j]) == "sup":
+						put.call(dm, i, "duo", 0.10)
+	# 사제 — 같은 포지션 단계 차 6 이상: 낮은 쪽 피해 +30% · 공속 +10%, 높은 쪽 피해 +12%
+	var plain: Array = []
+	for k in by_m:
+		plain.append_array(by_m[k])
+	for i in plain:
+		var p := tower_pos(cells[i])
+		var s := int(cells[i].s)
+		for j in plain:
+			if j == i or tower_pos(cells[j]) != p:
+				continue
+			var d := int(cells[j].s) - s
+			if d >= 6:
+				put.call(dm, i, "master", 0.30)
+				put.call(sp, i, "master", 0.10)
+				tg_live["master"] = 1
+			elif d <= -6:
+				put.call(dm, i, "master", 0.12)
+				tg_live["master"] = 1
+	# 챔프 장인 — 같은 챔피언 장인 2명 이상
+	var ch: Dictionary = tags_d.get("champs", {})
+	for c in ch:
+		var have: Array = []
+		for nm in ch[c]:
+			if by_m.has(norm(String(nm))):
+				have.append(norm(String(nm)))
+		if have.size() < 2:
+			continue
+		var v: float = [0.0, 0.0, 0.12, 0.18, 0.21, 0.24][mini(have.size(), 5)]
+		tg_live["champ"] = int(tg_live.get("champ", 0)) + 1
+		for k in have:
+			for i in by_m[k]:
+				put.call(dm, i, "champ", v)
+	# 운영진 — 2명 처치 금화 +1 · 3명 웨이브 보상 +25% · 목숨 +1(판에 한 번)
+	var stn := 0
+	for nm in tags_d.get("staff", []):
+		if by_m.has(norm(String(nm))):
+			stn += 1
+	if stn >= 2:
+		tg_live["staff"] = stn
+		tg_kgold = 1
+	if stn >= 3:
+		tg_staff3 = true
+		if not staff3_done:
+			staff3_done = true
+			lives += 1
+			_flash("운영진 집합 · 목숨 +1", GOOD)
+	# 상현·하현 — 상현(1上·1中)과 하현(3上·3中·3下)이 함께
+	var tr: Dictionary = tags_d.get("tier", {})
+	var top: Array = []
+	var low: Array = []
+	for nm in tr.get("top", []):
+		top.append_array(by_m.get(norm(String(nm)), []))
+	for nm in tr.get("low", []):
+		low.append_array(by_m.get(norm(String(nm)), []))
+	if top.size() > 0 and low.size() > 0:
+		tg_live["tier"] = top.size() + low.size()
+		var big := top.size() >= 3
+		for i in top:
+			put.call(dm, i, "tier", 0.12 if big else 0.08)
+			if big:
+				put.call(bs, i, "tier", 0.10)
+		for i in low:
+			put.call(sp, i, "tier", 0.12)
+	for i in range(cells.size()):
+		var sd := 0.0
+		for v in dm.get(i, {}).values():
+			sd += float(v)
+		var ss := 0.0
+		for v in sp.get(i, {}).values():
+			ss += float(v)
+		var sr := 0.0
+		for v in rg.get(i, {}).values():
+			sr += float(v)
+		var sb := 0.0
+		for v in bs.get(i, {}).values():
+			sb += float(v)
+		tg[i] = [minf(sd, TAG_DMG_CAP), ss, sr, sb]
+	for k in tg_live:
+		if not tags_on.has(k):
+			tags_on[k] = true
+			if autoplay and not quiet:
+				print("TAG on=%s w=%d" % [k, wave])
+	_check_combos(by_m)
+
+
+func _tg(i: int, k: int) -> float:
+	if i < 0 or i >= tg.size() or tg[i] == null:
+		return 0.0
+	return float(tg[i][k])
+
+
+# 대표 조합 10개 — 조건이 처음 맞는 순간 한 판에 한 번 컷인
+func _check_combos(by_m: Dictionary) -> void:
+	for c in tags_d.get("combos", []):
+		var id := String(c.id)
+		if combo_seen.has(id):
+			continue
+		var ca: Array = by_m.get(norm(String(c.a)), [])
+		var cb: Array = by_m.get(norm(String(c.b)), [])
+		if ca.is_empty() or cb.is_empty():
+			continue
+		if String(c.tag) == "duo":
+			var near := false
+			for i in ca:
+				for j in cb:
+					if _cheb(i, j) <= 8:
+						near = true
+			if not near:
+				continue
+		combo_seen[id] = true
+		var cut: Array = c.get("cut", [])
+		var side := []
+		for k in range(mini(2, cut.size())):
+			var who: Array = by_m.get(norm(String(cut[k][0])), ca if k == 0 else cb)
+			var ci: int = who[0]
+			side.append({"m": int(cells[ci].m), "s": int(cells[ci].s), "ln": String(cut[k][1])})
+		if side.size() == 2:
+			cutins.append({"id": id, "tag": String(c.tag), "a": side[0], "b": side[1], "t": CUT_SEC})
+			play_sfx("boss")
+		if autoplay and not quiet:
+			print("COMBO %s w=%d" % [id, wave])
+
+
+func _step_cutins(dt: float) -> void:
+	if cutins.is_empty():
+		return
+	if bool(cutins[0].get("hold", false)):
+		return
+	cutins[0].t = float(cutins[0].t) - dt
+	if float(cutins[0].t) <= 0.0:
+		cutins.pop_front()
+
+
+const TAG_NM := {"rival": "라이벌", "duo": "듀오", "master": "사제", "champ": "챔프 장인", "staff": "운영진", "tier": "상현·하현"}
+const TAG_COL := {"rival": Color("#ff6a5a"), "duo": Color("#ffd23f"), "champ": Color("#b45cff")}
+
+func _draw_cutin() -> void:
+	if cutins.is_empty() or state == "title" or state == "over":
+		return
+	var c: Dictionary = cutins[0]
+	var t: float = float(c.t)
+	var ik: float = clamp((CUT_SEC - t) / 0.22, 0.0, 1.0)
+	var ok2: float = clamp(t / 0.3, 0.0, 1.0)
+	var al: float = minf(ik, ok2)
+	var col: Color = TAG_COL.get(String(c.tag), GOLD)
+	var h := 156.0
+	var y := 132.0
+	var slide: float = (1.0 - pow(1.0 - ik, 3.0))
+	draw_rect(Rect2(0, y - 6, W, h + 12), Color(0, 0, 0, 0.45 * al))
+	# 왼쪽 → 가운데, 오른쪽 → 가운데로 미끄러져 들어오는 두 판
+	var lx: float = lerp(-W * 0.5, 0.0, slide)
+	var rx: float = lerp(W * 0.5, 0.0, slide)
+	_rrect(Rect2(lx + 6, y, W * 0.5 - 10, h), Color(col.darkened(0.70), 0.96 * al), 12, Color(col, al), 3)
+	_rrect(Rect2(rx + W * 0.5 + 4, y, W * 0.5 - 10, h), Color(col.darkened(0.70), 0.96 * al), 12, Color(col, al), 3)
+	var tw := 96.0
+	_draw_tile({"m": int(c.a.m), "s": int(c.a.s), "mode": 0}, Rect2(lx + 16, y + 12, tw, 132), al, -1)
+	_draw_tile({"m": int(c.b.m), "s": int(c.b.s), "mode": 0}, Rect2(rx + W - 16 - tw, y + 12, tw, 132), al, -1)
+	var bw: float = W * 0.5 - 30.0 - tw
+	_cut_line(Vector2(lx + 24 + tw, y + 14), bw, String(c.a.ln), al, HORIZONTAL_ALIGNMENT_LEFT)
+	_cut_line(Vector2(rx + W * 0.5 + 8, y + 14), bw, String(c.b.ln), al, HORIZONTAL_ALIGNMENT_RIGHT)
+	# 가운데 태그 배지
+	var bc := Vector2(W * 0.5, y + h - 4)
+	var tn: String = String(TAG_NM.get(String(c.tag), ""))
+	_rrect(Rect2(bc.x - 70, bc.y - 18, 140, 36), Color(col, al), 18, Color(1, 1, 1, 0.9 * al), 2)
+	_text(Vector2(bc.x - 70, bc.y + 9), tn, 22, Color(0.1, 0.05, 0.05, al), 140, false)
+
+
+# 컷인 대사 — 폭에 맞춰 최대 3줄
+func _cut_line(p: Vector2, w: float, s: String, al: float, align) -> void:
+	var fs := 22
+	var lines: Array = []
+	var cur := ""
+	for ch in s:
+		var nx: String = cur + ch
+		if font.get_string_size(nx, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w and cur != "":
+			lines.append(cur)
+			cur = ch
+		else:
+			cur = nx
+	if cur != "":
+		lines.append(cur)
+	if lines.size() > 4:
+		lines = lines.slice(0, 4)
+		lines[3] = String(lines[3]).substr(0, maxi(0, String(lines[3]).length() - 1)) + "…"
+	for k in range(lines.size()):
+		_text(Vector2(p.x, p.y + 26.0 + 28.0 * k), String(lines[k]), fs, Color(1, 1, 1, al), w, true, align)
+
+
+# ── 😈 밈 보스 기믹(T5-S3) — 진실의 방(또뀨) · 콘서트 매혹(배고배고) · 씩씩 연패(태웅) ──
+func _boss_gk_nm(w: int) -> String:
+	if BOSS_MEME.has(w):
+		return String(MEME[BOSS_MEME[w]].nm)
+	return String(BOSS_GK.get(w, {}).get("nm", ""))
+
+
+func _step_meme(e, mk: String, dt: float) -> void:
+	var g: Dictionary = MEME[mk]
+	if float(e.get("inv", 0.0)) > 0.0:
+		e.inv = maxf(0.0, float(e.inv) - dt)
+	if mk == "sigh":
+		if not bool(e.get("split", false)) and e.hp <= e.mhp * float(g.at):
+			e["split"] = true
+			_boss_split(e)
+		return
+	e.gt = float(e.get("gt", 3.0)) - dt
+	if e.gt > 0.0:
+		return
+	e.gt = float(g.cd)
+	var p0 := epos(e)
+	match mk:
+		"room":
+			e["inv"] = float(g.dur)
+			e.stun = 0.0
+			e.charm = 0.0
+			_float(p0 + Vector2(0, -64), "진실의 방", Color("#c9a6ff"), 32)
+			rings.append({"p": p0, "r": 10.0, "max": 110.0, "t": 0.45, "c": Color("#c9a6ff")})
+			if autoplay:
+				print("GIMMICK w=%d room t=%d" % [int(e.w), int(t_play)])
+		"concert":
+			var cand: Array = []
+			for i in range(cells.size()):
+				if cells[i] != null and float(cells[i].get("chm", 0.0)) <= 0.0:
+					cand.append(i)
+			_shuffle(cand, grng)
+			var n := 0
+			for i in cand:
+				if n >= int(g.n):
+					break
+				cells[i]["chm"] = float(g.dur)
+				_float(cell_rect(i).get_center() + Vector2(0, -60), "매혹", Color("#ff7ab8"), 24)
+				n += 1
+			_float(p0 + Vector2(0, -64), "앵콜! 앵콜!", Color("#ff7ab8"), 30)
+			rings.append({"p": p0, "r": 10.0, "max": 150.0, "t": 0.5, "c": Color("#ff7ab8")})
+			if autoplay:
+				print("GIMMICK w=%d concert n=%d t=%d" % [int(e.w), n, int(t_play)])
+
+
+func _boss_split(e) -> void:
+	var p0 := epos(e)
+	for k in range(2):
+		var hp: float = e.mhp * 0.25
+		enemies.append({"id": next_eid, "d": maxf(0.0, e.d - 30.0 - 40.0 * k), "ln": (int(e.get("ln", 0)) + k) % maxi(1, lanes.size()), "hp": hp, "mhp": hp,
+			"sp": float(e.sp) * 1.1, "armor": float(e.armor), "sh": 0.0, "sht": 0.0,
+			"slow": 0.0, "stun": 0.0, "charm": 0.0, "bleed": 0.0, "bt": 0.0, "boss": false, "clone": true, "cimg": String(BOSSES[e.w].img),
+			"r": 24.0, "w": int(e.w), "say": 0.0, "flash": 0.0})
+		next_eid += 1
+	_float(p0 + Vector2(0, -64), "씩씩... 분신!", BAD, 32)
+	_say_at(p0, "3연패다. 3연패. 씩씩.", true)
+	_spark(p0, BAD, 14)
+	rings.append({"p": p0, "r": 10.0, "max": 140.0, "t": 0.5, "c": BAD})
+	if autoplay:
+		print("GIMMICK w=%d sigh split t=%d" % [int(e.w), int(t_play)])
