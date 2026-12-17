@@ -15602,7 +15602,7 @@ function growthChart(ser,mk,showBars){
   const _gb=(typeof document!=='undefined')?document.getElementById('growthBox'):null;
   const _cw=_gb?Math.round(_gb.clientWidth):0;
   const W=_cw?Math.max(300,Math.min(880,_cw)):(NAR?430:880), H=NAR?200:230, L=NAR?36:46, R=NAR?42:52, T=16, B=30;
-  const FS=NAR?11.5:11;
+  const FS=12;   // 📏 [2026-12-17 T4-S7] 보이는 축 글자는 전부 12px 이상(폰·PC 같음)
   const pw=W-L-R, ph=H-T-B;
   // 판수 구간 모드에선 묶음 크기가 같아 막대가 전부 같은 높이 = 정보가 없다 → 선에 자리를 다 준다
   const barTop=showBars?T+ph*0.68:T+ph;
@@ -15647,7 +15647,8 @@ function growthChart(ser,mk,showBars){
   }).join("");
   const last=segs.flat().slice(-1)[0];
   const lastTxt=last?`<text x="${W-R+5}" y="${(y(last[1])+4).toFixed(1)}" font-size="${FS+1.5}" font-weight="800" fill="#7aa2ff">${M.fmt(last[1])}</text>`:'';
-  const barLbl=showBars?`<text x="${L-5}" y="${(barTop+13).toFixed(1)}" font-size="${FS-1}" fill="#5d6678" text-anchor="end">판수</text>`:'';
+  // 판수 라벨은 막대 띠 가운데 — 0% 눈금(barTop+3.5)과 12px 끼리 안 겹치게
+  const barLbl=showBars?`<text x="${L-5}" y="${((barTop+H-B)/2+4).toFixed(1)}" font-size="${FS}" fill="#5d6678" text-anchor="end">판수</text>`:'';
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
     ${grid}${refLine}${barLbl}${bars}${path}${dots}${xlab}${lastTxt}</svg>`;
 }
@@ -18593,7 +18594,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612172300";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612180000";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
