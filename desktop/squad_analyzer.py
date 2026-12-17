@@ -5560,6 +5560,10 @@ def _draft_advise_via_proxy(token, system_text, user_txt, who=""):
             return "🔐 스해분PRO\n" + str(j.get("error") or "이 토큰은 다른 계정에서 쓰이고 있어요")
         if code in ("no_token", "expired"):
             return "⚠️ 스해분PRO 구독이 만료됐거나 토큰이 올바르지 않아요\n디스코드에서 /구독 으로 확인해 주세요"
+        if code == "trial_expired":   # 🎁 [2026-12-18] 7일 체험이 끝났다 — 구독으로 이어 가라고 짚어 준다
+            _trial_expired_notice("pick")
+            return (f"🎁 스해분PRO {int(j.get('days') or PRO_TRIAL_DAYS)}일 체험판이 끝났어요\n"
+                    f"디스코드 /구독 으로 이어서 쓸 수 있어요")
         if code == "no_key":
             return "⚠️ 스해분PRO: 서버 설정이 아직 안 됐어요(맛장유 문의)"
         return "⚠️ 스해분PRO: 잠시 후 다시 시도해 주세요"
@@ -5574,6 +5578,102 @@ _DRAFT_OVL = {"win": None, "lbl": None, "shown": "", "expanded": False, "btn_mor
 _COACH_POS = {"gid": "", "pos": ""}
 _COACH_POS_LIST = ("탑", "정글", "미드", "원딜", "서폿")
 _LOLPS_POS_GID = [""]     # 🛡️ 마지막으로 본 밴픽 세션 식별자 — 수동 포지션을 판 단위로 유지
+
+
+# ===== 🎁 [2026-12-18] 스해분PRO 7일 무료 체험 =====
+#   [사장님 지시] 클랜원 한 사람당 한 번, 7일(168시간). 발급·중복 검사는 **봇이** 한다(여기선 요청만).
+#   내 계정(PUUID)을 보내면 봇이 클랜 신원(ACCOUNT_LINKS·신원표)과 1회 여부를 확인해 토큰을 돌려준다.
+#   이미 체험 중·이력 있음·클랜 계정 아님은 봇이 사유 문장을 주고, 우리는 그 문장을 그대로 보여 준다.
+_PRO_TRIAL_URL = "https://hth3thmujs.apps.bot-hosting.cloud/pro/trial"
+PRO_TRIAL_DAYS = 7
+MY_PUUID = [""]            # LCU 폴링 루프가 채우는 '지금 로그인한 계정' PUUID(체험 시작 버튼이 쓴다)
+_TRIAL_UI = {"notify": None}          # 화면이 있으면 만료 알림 함수를 등록한다(없으면 로그만)
+_TRIAL_STATE = {"expired": False, "last_notice": 0.0}
+
+
+def _pro_trial_identity():
+    """체험 시작에 보낼 내 계정 — PUUID 가 있으면 그것, 없으면 롤닉#태그(봇이 이름으로 찾는다)."""
+    try:
+        pu = str(MY_PUUID[0] or "").strip().lower()
+        if pu: return {"who": pu}
+    except Exception:
+        pass
+    try:
+        nm = str(MY_RIOT_NAME[0] or "").strip()
+        if "#" in nm and len(nm.split("#")[-1]) >= 2: return {"riot": nm}
+    except Exception:
+        pass
+    return {}
+
+
+def _pro_trial_post(body, timeout=8):
+    """봇 /pro/trial 호출 — 실패해도 예외 없이 사유만 돌려준다."""
+    try:
+        r = requests.post(_PRO_TRIAL_URL, json=dict(body or {}), timeout=timeout)
+        j = r.json() if r.content else {}
+        return j if isinstance(j, dict) else {}
+    except Exception as e:
+        print(f"[trial] 서버 연결 실패({type(e).__name__}) — 잠시 후 다시", flush=True)
+        return {"ok": False, "code": "offline", "error": "서버에 연결하지 못했어요 — 인터넷을 확인하고 다시 눌러 주세요."}
+
+
+def _pro_trial_start():
+    """설정의 🎁 체험 시작 — 내 계정으로 7일 체험 토큰을 받아온다.
+       반환 {ok, code, token, expiry, left_text, days, error}."""
+    ident = _pro_trial_identity()
+    if not ident:
+        return {"ok": False, "code": "no_account",
+                "error": "롤 클라이언트가 켜져 있을 때 눌러 주세요 — 내 계정을 확인한 뒤 시작할 수 있어요."}
+    body = {"act": "start"}
+    body.update(ident)
+    return _pro_trial_post(body)
+
+
+def _pro_trial_status(token=None):
+    """토큰 하나의 상태(설정 카드 표시용) — 유료/체험/만료를 구분한다. 토큰 값은 돌아오지 않는다."""
+    tok = str(token if token is not None else (APP_CONFIG.get("coach_token") or "")).strip()
+    if not tok: return {"ok": False, "code": "none", "kind": "none"}
+    return _pro_trial_post({"act": "status", "token": tok})
+
+
+def _pro_trial_label(st):
+    """설정 카드에 띄우는 한 줄 — 없음/체험 중/구독 중/체험 끝."""
+    st = st if isinstance(st, dict) else {}
+    kind = str(st.get("kind") or "none")
+    if not st.get("ok") or kind == "none": return "토큰이 없어요 — 체험을 시작하거나 구독 토큰을 붙여넣어 주세요."
+    left = str(st.get("left_text") or "")
+    if st.get("active"):
+        if kind == "trial": return f"🎁 {int(st.get('days') or PRO_TRIAL_DAYS)}일 체험 중 — 남은 {left}"
+        return "🧠 스해분PRO 구독 중"
+    if kind == "trial": return f"🎁 {int(st.get('days') or PRO_TRIAL_DAYS)}일 체험이 끝났어요 — 구독하면 계속 쓸 수 있어요."
+    return "⚠️ 구독이 만료됐어요 — 디스코드 /구독 으로 확인해 주세요."
+
+
+def _pro_trial_apply(res):
+    """발급된 토큰을 설정에 넣고 저장한다 — 다시 [설정 및 저장]을 누를 필요 없게."""
+    tok = str((res or {}).get("token") or "").strip()
+    if not tok: return False
+    APP_CONFIG["coach_token"] = tok
+    try:
+        save_config(APP_CONFIG)
+        return True
+    except Exception as e:
+        print(f"[trial] 설정 저장 실패: {type(e).__name__}", flush=True)
+        return False
+
+
+def _trial_expired_notice(source=""):
+    """체험 만료를 처음 한 번만 알린다 — 픽 추천·브리핑은 그대로 조용히 비활성."""
+    now = time.time()
+    _TRIAL_STATE["expired"] = True
+    if now - float(_TRIAL_STATE.get("last_notice") or 0) < 6 * 3600: return False
+    _TRIAL_STATE["last_notice"] = now
+    print(f"[trial] 체험 만료 감지({source or '?'}) — 구독 안내", flush=True)
+    cb = _TRIAL_UI.get("notify")
+    if callable(cb):
+        try: cb(f"🎁 스해분PRO {PRO_TRIAL_DAYS}일 체험판이 끝났어요 — 디스코드 /구독 으로 이어서 쓸 수 있어요.")
+        except Exception: pass
+    return True
 
 
 def _coach_manual_pos(s_json=None):
@@ -13604,6 +13704,10 @@ def _pro_ingame_brief_request(payload, who="", timeout=None):
             timeout = _PRO_BRIEF_TIMEOUT if pack in ("", "default") else _PRO_BRIEF_TIMEOUT_AUDIO
         r = requests.post(_PRO_BRIEF_URL, json=body, timeout=timeout)
         if r.status_code != 200:
+            _code = ""
+            try: _code = str((r.json() or {}).get("code") or "")
+            except Exception: _code = ""
+            if _code == "trial_expired": _trial_expired_notice("brief")   # 🎁 7일 체험 종료 — 조용히 끄되 한 번은 알린다
             print(f"[brief] 스해분PRO 서버 응답 {r.status_code} — 이번 브리핑은 서버 코멘트 생략", flush=True)
             return empty
         j = r.json() if r.content else {}
@@ -14746,6 +14850,7 @@ def lcu_core_backend_loop():
                         c_data = curr_res.json()
                         c_name = str(c_data.get('gameName', '')) + "#" + str(c_data.get('tagLine', ''))
                         global_my_puuid = c_data.get('puuid', '').strip().lower()
+                        MY_PUUID[0] = global_my_puuid   # 🎁 [2026-12-18] 설정의 '체험 시작' 버튼이 내 계정을 확인할 때 쓴다
                         if c_data.get('gameName'): MY_RIOT_NAME[0] = c_name   # 🩺 버전 하트비트용 내 계정 식별자
                         # 🏅 [v81.31 보류] 직전시즌 솔랭 앵커 반영 기능 잠정 중단.
                         # 사유: 애초 요청은 "직전시즌 최고점(맥시멈)"이었으나 LCU current-ranked-stats의
@@ -19594,6 +19699,9 @@ def create_graphic_ui():
                 body.columnconfigure(2, weight=0, uniform="")
         except Exception: pass
     _SYNERGY_SYNC[0] = _synergy_sync
+    # 🎁 [2026-12-18] 7일 체험이 끝나면 화면 위에 한 번 띄워 준다(브리핑·픽은 조용히 꾸지지만, 왜 꾸졌는지는 알려야 한다)
+    try: _TRIAL_UI["notify"] = lambda msg: _quick_toast(root, msg, ok=False, ms=5000)
+    except Exception: pass
     _synergy_sync()                      # 저장된 설정대로 시작(끈 채로 재시작해도 유지)
     # [v82.13 시안] 우측 열 = 시너지 3칸만 세로 균등 분할(광고·개발텍스트는 헤더로 복귀)
 
@@ -21139,6 +21247,13 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_coach = tk.StringVar(value=APP_CONFIG.get("coach_token", ""))
         tk.Entry(_r, textvariable=self.var_coach, font=UF(10, family="Consolas"), width=44,
                  bg=theme.BG_RAISED, fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat").pack(side="right", pady=(theme.SP_1, 0), ipady=3)
+        # 🎁 [2026-12-18] 스해분PRO 7일 무료 체험 — 클랜원 1인 1회. 누르면 봇이 발급한 토큰을 위 칸에 바로 채운다.
+        _c, _r, _b = self._card(g, "🎁 스해분PRO 7일 무료 체험", "클랜원 1인 1회 · 누르면 토큰이 자동 입력됩니다.")
+        self.btn_trial = theme.make_button(_r, "체험 시작", "gold", width=9, command=self._start_trial)
+        self.btn_trial.pack(side="right")
+        self.lbl_trial = tk.Label(_b, text="", bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(9),
+                                  anchor="w", justify="left", wraplength=380)
+        self.lbl_trial.pack(anchor="w", pady=(theme.SP_1, 0))
 
         # ── 음성 ───────────────────────────────────────────────
         # 🎙 [2026-12-16 사장님 지시 '보이스 관련 설정은 합칠 건 합치고, 음성은 기본(하윤)/아리/Heeッ/겨울 4개만']
@@ -21164,6 +21279,62 @@ class ClanSettingsWindow(tk.Toplevel):
                 finally:
                     APP_CONFIG["spell_voice_pack"], APP_CONFIG["voice_pack"] = _old
             _voice_vol_row(_b, "🔊 스펠", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=9)
+        self._trial_refresh_status()   # 🎁 지금 토큰이 체험·구독·만료 중 무엇인지 카드에 적어 둔다
+
+    def _start_trial(self):
+        """🎁 7일 체험 시작 — 봇에 내 계정을 보내 토큰을 받고, 위 칸에 채우고 저장한다."""
+        try: self.btn_trial.config(state="disabled", text="확인 중…")
+        except Exception: pass
+        self._trial_set_label("서버에 확인 중…")
+
+        def _work():
+            res = _pro_trial_start()
+            try: self.after(0, lambda: self._trial_done(res))
+            except Exception: pass
+
+        threading.Thread(target=_work, daemon=True).start()
+
+    def _trial_set_label(self, text, ok=True):
+        try: self.lbl_trial.config(text=str(text)[:140], fg=(theme.GOLD if ok else theme.WARN))
+        except Exception: pass
+
+    def _trial_done(self, res):
+        """체험 시작 응답 — 성공이면 토큰을 채우고 저장, 실패면 봇이 준 사유를 그대로 보여 준다."""
+        res = res if isinstance(res, dict) else {}
+        ok = bool(res.get("ok")) and bool(res.get("token"))
+        try: self.btn_trial.config(state="normal", text=("체험 중" if ok else "체험 시작"))
+        except Exception: pass
+        if ok:
+            _pro_trial_apply(res)
+            try: self.var_coach.set(str(res.get("token") or ""))
+            except Exception: pass
+            days = int(res.get("days") or PRO_TRIAL_DAYS)
+            left = str(res.get("left_text") or f"{days}일")
+            self._trial_set_label(f"🎁 {days}일 체험 시작 — 남은 {left} · 바로 적용됐어요", ok=True)
+            try: _quick_toast(self.master, f"🎁 스해분PRO {days}일 체험을 시작했어요 (남은 {left}).", ok=True)
+            except Exception: pass
+            return
+        msg = str(res.get("error") or "체험을 시작하지 못했어요.")
+        self._trial_set_label(msg, ok=False)
+        try: _quick_toast(self.master, msg, ok=False, ms=5000)
+        except Exception: pass
+
+    def _trial_refresh_status(self):
+        """설정을 열 때 지금 토큰 상태(체험 중·남은 기간·만료)를 카드에 적는다."""
+        try: tok = str(APP_CONFIG.get("coach_token") or "").strip()
+        except Exception: tok = ""
+        if not tok:
+            self._trial_set_label("아직 토큰이 없어요 — 7일 체험을 바로 시작할 수 있어요.", ok=True)
+            return
+        self._trial_set_label("토큰 상태 확인 중…")
+
+        def _work():
+            st = _pro_trial_status(tok)
+            txt = _pro_trial_label(st)
+            try: self.after(0, lambda: self._trial_set_label(txt, ok=bool(st.get("active"))))
+            except Exception: pass
+
+        threading.Thread(target=_work, daemon=True).start()
 
     def _build_theme_card(self, grid):
         """테마 카드 — 색 견본 6칸(기본·오션 블루·퍼플 나이트·에메랄드·선셋 코랄·라이트).
