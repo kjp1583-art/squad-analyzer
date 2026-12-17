@@ -6,9 +6,9 @@
 <link rel="icon" href="data:,">
 <title>혈압 레이스 추첨 — SQUAD.GG</title>
 <meta name="description" content="음성채널 인원을 불러와 역전이 끊이지 않는 레이스로 당첨자를 뽑는 추첨 게임. SQUAD.GG">
-<meta name="theme-color" content="#0b0f1e">
+<meta name="theme-color" content="#0f1115">
 <style>
-:root{--bg:#0b0f1e;--panel:#141a31;--line:#2a3360;--txt:#eef1ff;--sub:#aab3dd;--mut:#7480b5;--neon:#3ee8ff;--pink:#ff5d8f;--gold:#ffd23f;--green:#3ee8b5;--red:#ff5168}
+:root{--bg:#0f1115;--panel:#191c22;--line:#272b33;--txt:#f2f4f6;--sub:#8b95a1;--mut:#6b7684;--neon:#3ee8ff;--pink:#ff5d8f;--gold:#ffd23f;--green:#3ee8b5;--red:#ff5168}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
 body{min-height:100dvh;display:flex;flex-direction:column}
@@ -16,14 +16,14 @@ header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:
 header a{color:var(--sub);text-decoration:none;font-size:22px;font-weight:900;padding:0 6px}
 header h1{margin:0;font-size:18px;flex:1}
 header .who{font-size:12px;color:var(--mut)}
-#sndBtn{border:1px solid var(--line);background:#141a31;color:var(--txt);border-radius:10px;font-size:18px;width:40px;height:34px;cursor:pointer}
+#sndBtn{border:1px solid var(--line);background:#191c22;color:var(--txt);border-radius:10px;font-size:18px;width:40px;height:34px;cursor:pointer}
 #count3{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:4;pointer-events:none;font-size:clamp(80px,26vmin,220px);font-weight:900;color:#fff;text-shadow:0 0 30px var(--pink),0 8px 0 rgba(0,0,0,.5)}
 #count3.on{display:flex}#count3 span{animation:c3 .8s ease-out both}@keyframes c3{0%{transform:scale(2.2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
 main{flex:1;display:flex;flex-direction:column;min-height:0}
 .wrap{width:100%;max-width:880px;margin:0 auto;padding:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
 .card h2{margin:0 0 6px;font-size:17px}.card p{margin:4px 0;color:var(--sub);font-size:13.5px;line-height:1.6}
-textarea{width:100%;min-height:140px;resize:vertical;background:#0b0f1e;color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;line-height:1.5}
+textarea{width:100%;min-height:140px;resize:vertical;background:#15181e;color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;line-height:1.5}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn{border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;background:#27306a;color:var(--txt)}
 .btn:hover{filter:brightness(1.15)}.btn[disabled]{opacity:.45;cursor:default;filter:none}
@@ -36,7 +36,7 @@ textarea{width:100%;min-height:140px;resize:vertical;background:#0b0f1e;color:va
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;background:transparent;color:var(--sub);padding:7px 12px;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
 .seg button.on{background:var(--neon);color:#062030}
-input[type=number]{width:64px;background:#0b0f1e;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;font-size:14px}
+input[type=number]{width:64px;background:#15181e;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;font-size:14px}
 .rules{font-size:13px;color:var(--sub);line-height:1.7;margin:0;padding-left:18px}
 .rules b{color:var(--txt)}
 .msg{font-size:13px;margin-top:8px;color:var(--gold);min-height:1em}

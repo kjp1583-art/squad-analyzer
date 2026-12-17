@@ -8,10 +8,10 @@
 <meta property="og:description" content="팀장들이 실시간으로 참가자를 지명하는 스네이크 드래프트" />
 <style>
   :root{
-    --bg:#11131a; --bg2:#171a23; --card:#1b1f2b; --card2:#212636;
-    --line:#2a3042; --txt:#e7eaf3; --sub:#9aa3b8; --mut:#717a91;
-    --blue:#3a73e8; --red:#e84057; --gold:#e0a437; --green:#2bb177;
-    --accent:#5b8cff;
+    --bg:#0f1115; --bg2:#15181e; --card:#191c22; --card2:#20242c;
+    --line:#272b33; --txt:#f2f4f6; --sub:#8b95a1; --mut:#6b7684;
+    --blue:#3182f6; --red:#f04452; --gold:#e0a437; --green:#03b26c;
+    --accent:#3182f6;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--txt);
@@ -19,7 +19,7 @@
   a{color:inherit;text-decoration:none}
   button{font-family:inherit;cursor:pointer}
   .wrap{max-width:1180px;margin:0 auto;padding:0 16px 60px}
-  header{background:linear-gradient(180deg,#1a1f2e,#11131a);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  header{background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
   .hd{display:flex;align-items:center;gap:14px;padding:13px 16px;max-width:1180px;margin:0 auto;flex-wrap:wrap}
   .logo{font-weight:800;font-size:20px;letter-spacing:-.5px;cursor:pointer}
   .logo b{color:var(--accent)}
@@ -31,16 +31,16 @@
   .btn{background:var(--accent);border:0;color:#fff;border-radius:9px;padding:10px 18px;font-weight:700;font-size:15px}
   .btn.gray{background:var(--card2);border:1px solid var(--line);color:var(--sub)}
   .btn:disabled{opacity:.4;cursor:not-allowed}
-  .tier{display:inline-block;padding:1px 5px;border-radius:5px;font-size:11px;font-weight:800;margin-left:5px;vertical-align:middle;color:#fff;line-height:1.5}
-  .tier.t1{background:#e84057} .tier.t2{background:#3a73e8} .tier.t3{background:#d8a838;color:#2a2100}
+  .tier{display:inline-block;padding:1px 5px;border-radius:5px;font-size:12px;font-weight:800;margin-left:5px;vertical-align:middle;color:#fff;line-height:1.5}
+  .tier.t1{background:#f04452} .tier.t2{background:#3a73e8} .tier.t3{background:#d8a838;color:#2a2100}
   .tier.t0{background:linear-gradient(135deg,#a55eea,#fd79a8);color:#fff}
   .tier.tx{background:#3a4156;color:#cbd2e0}
   /* 상태바 */
   .statusbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:16px;position:sticky;top:62px;z-index:15}
   .turnchip{font-size:17px;font-weight:800}
   .timerwrap{flex:1;min-width:160px;height:14px;background:#0d0f15;border-radius:7px;overflow:hidden;border:1px solid var(--line)}
-  .timerbar{height:100%;background:linear-gradient(90deg,#2bb177,#5b8cff);transition:width .2s linear}
-  .timerbar.danger{background:linear-gradient(90deg,#e84057,#ff8a5c)}
+  .timerbar{height:100%;background:linear-gradient(90deg,#2bb177,#3182f6);transition:width .2s linear}
+  .timerbar.danger{background:linear-gradient(90deg,#f04452,#ff8a5c)}
   .timertxt{font-weight:800;font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
   /* 레이아웃 — 내부티어표(엑셀) 형식: 티어별 칸(세로 열)으로 나눠 전체가 한눈에 */
   .tiergrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:start}

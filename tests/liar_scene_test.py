@@ -66,10 +66,10 @@ async def main():
         # 색 대비(WCAG 4.5:1): 어두운 장면·다크 패널 / 라이트 패널
         pal = await pg.evaluate('window.__lg.palette'); worst = 99; bad = []
         for i, c in enumerate(pal):
-            for bg in ('#0e1226', '#141936', '#1b2146', '#262e5e'):
+            for bg in ('#0f1115', '#15181e', '#191c22', '#20242c'):
                 v = cr(c['d'], bg); worst = min(worst, v)
                 if v < 4.5: bad.append(('dark', i, bg, round(v, 2)))
-            for bg in ('#ffffff', '#f1f4ff', '#dfe6fb', '#eaefff'):
+            for bg in ('#ffffff', '#f9fafb', '#f2f4f6', '#ffffff'):
                 v = cr(c['l'], bg); worst = min(worst, v)
                 if v < 4.5: bad.append(('light', i, bg, round(v, 2)))
             if cr(c['d'], '#10142a') < 4.5 or cr(c['l'], '#ffffff') < 4.5: bad.append(('badge', i))
