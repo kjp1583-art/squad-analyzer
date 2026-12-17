@@ -17669,6 +17669,9 @@ def create_graphic_ui():
                 body.columnconfigure(2, weight=0, uniform="")
         except Exception: pass
     _SYNERGY_SYNC[0] = _synergy_sync
+    # 🎁 [2026-12-18] 7일 체험이 끝나면 화면 위에 한 번 띄워 준다(브리핑·픽은 조용히 꾸지지만, 왜 꾸졌는지는 알려야 한다)
+    try: _TRIAL_UI["notify"] = lambda msg: _quick_toast(root, msg, ok=False, ms=5000)
+    except Exception: pass
     _synergy_sync()                      # 저장된 설정대로 시작(끈 채로 재시작해도 유지)
     # [v82.13 시안] 우측 열 = 시너지 3칸만 세로 균등 분할(광고·개발텍스트는 헤더로 복귀)
 
