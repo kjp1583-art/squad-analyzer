@@ -217,7 +217,7 @@
   //  · 무대는 [블루 칸][가운데 칸][레드 칸] 3칸을 한 번만 만들고, 칸 안의 창만 갈아 끼운다.
   //  · 이미 열려 있는 창은 DOM 을 그대로 두어 등장 애니메이션을 다시 붙이지 않는다(깜빡임 제거).
   //  · 칸(.mpop-cell)마다 overflow/clip-path 를 걸어 레드 창이 가운데 오른쪽 경계 밖(블루 진영)으로 새지 않게 한다.
-  const MP = { dom: { blue: null, red: null, center: null }, timers: [], closing: null, swallowClick: false };
+  const MP = { dom: { blue: null, red: null, center: null }, timers: [], closing: null };
 
   function mpClearTimers() {
     MP.timers.forEach((t) => clearTimeout(t));
@@ -391,7 +391,7 @@
         </section>
       </div>
 
-      <div class="mpop-foot"><b>ESC</b> 또는 바깥 클릭으로 닫기<span>${esc(nick)} 님의 내전 기록</span></div>`;
+      <div class="mpop-foot"><b>ESC</b> 또는 가운데 창 클릭으로 닫기<span>${esc(nick)} 님의 내전 기록</span></div>`;
     return art;
   }
 
@@ -432,7 +432,7 @@
           <div class="mpop-sec-head"><h4>고승률 챔피언</h4></div>
         </section>
       </div>
-      <div class="mpop-foot"><span>SQUAD MATCHUP</span></div>`;
+      <div class="mpop-foot"><b>ESC</b> 또는 이 창 클릭으로 닫기</div>`;
     return art;
   }
 
@@ -479,6 +479,7 @@
       const el = buildCenter({ blue: !!S.blue, red: !!S.red });
       if (animOn()) el.classList.add('is-in-center');
       cell.appendChild(el);
+      cell.classList.remove('mpop-ghost');     // [18차 id 254] 가운데 창이 포인터를 받는다 — 예전엔 통과돼 클릭이 안 닿았다
       MP.dom.center = { el };
       if (animOn()) mpDrawLine(stage);
     } else {
@@ -486,10 +487,21 @@
     }
     mpSyncSide('blue', stage, fresh);
     mpSyncSide('red', stage, fresh);
-    // id 178 → 🏗️ [16차 id 241] 매치업 팝업창 자체를 클릭하면 팝업 전체가 닫힌다
-    //  (대기실 인원 상세 팝업과 같은 UX — 예전에는 누른 쪽 창만 닫혀 MATCH UP 이 남았다)
+    // id 178 → 16차 id 241 → 🏗️ [18차 id 254] 아리님 — "매치업 팝업은 MATCH UP 가운데 창을 말하는 거야.
+    //  이걸 눌렀을 때만 팝업 전부가 꺼지는 형태로" — 닫히는 곳을 **가운데 MATCH UP 창(.mpop-center) 내부**로
+    //  좁힌다. 좌우 창·반대편 슬롯·대기실 인원 리스트·탭 등 다른 곳을 눌러도 매치업 팝업은 그대로 남아,
+    //  대기실 멤버 상세(.mdp)를 동시에 열어 볼 수 있다(창별 ✕·ESC 닫기는 그대로).
     stage.onclick = (e) => {
-      const w = e.target.closest('.mpop');
+      const x = e.target.closest('.mpop-x');               // [18차 id 254] 창의 ✕ = 그 창만 닫기(그대로 유지)
+      if (x) {
+        e.stopPropagation();
+        const w = x.closest('.mpop');
+        const side = w && w.dataset.side;
+        if (side === 'blue' || side === 'red') close(side, true);
+        else closeAll();
+        return;
+      }
+      const w = e.target.closest('.mpop-center');
       if (!w) return;
       e.stopPropagation();
       closeAll();
@@ -842,7 +854,7 @@
       dot.setAttribute('aria-hidden', 'true');
       st.appendChild(dot);
       clearTimeout(MDP.lineTimer);
-      MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 940);   // [17차 id 247] 열기 선 0.64s + 0.06s 지연
+      MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 1040);  // [18차 id 255] 열기 선 0.86s + 0.06s 지연
     }
     st.onclick = (e) => {
       if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }   // 팝업 몸통 클릭 → 닫힘
@@ -1671,7 +1683,6 @@
       box._mpopBound = true;
       box.addEventListener('click', (e) => {
         if (e.target.closest('.tool')) return;
-        if (MP.swallowClick) return;                 // [17차 id 246] 매치업 팝업을 닫은 클릭으로 다시 열지 않는다
         const slot = e.target.closest('.slot');
         if (!slot) return;
         const idx = slotsOf(side).indexOf(slot);
@@ -1821,29 +1832,17 @@
         if (S.modalKind) { closeGraphModal(); return; }
         if (S.blue || S.red) closeAll();
       });
-      // 🏗️ [17차 id 246] 매치업 팝업이 떠 있는 동안에는 **어디를 눌러도** 팝업 전체가 닫힌다.
-      //  · 16차는 팝업 몸통(.mpop)만 닫아서, 반대편 팀 슬롯·오른쪽 대기실 행·탭을 누르면 그대로 남았다
-      //    (그 클릭은 자기 일만 해서 팝업이 살아 있었다) → 캡처 단계에서 먼저 닫고, 그 클릭이
-      //    매치업 창을 새로 열거나 토글하지 않게 한 번 삼킨다.
-      //  · 대기실 상세(.mdp-stage)와 전적 그래프(#graphModal)는 그쪽 규칙에 맡긴다.
-      document.addEventListener('click', (e) => {
-        if (!(S.blue || S.red) || MP.closing) return;
-        if (e.target.closest('.mdp-stage') || e.target.closest('#graphModal')) return;
-        MP.swallowClick = true;
-        closeAll();
-        setTimeout(() => { MP.swallowClick = false; }, 0);
-      }, true);
+      // 🏗️ [18차 id 254] 17차 id 246의 '어디를 눌러도 닫힘'(문서 캡처 단계 closeAll)을 되돌린다 —
+      //  아리님: "지금은 화면 자체 어딜 눌러도 꺼지니까 동시에 멤버 상세 페이지를 열 수가 없어".
+      //  이제 매치업 팝업은 **가운데 MATCH UP 창을 눌렀을 때만** 닫힌다(위 stage.onclick).
+      //  화면의 다른 곳(반대편 슬롯·대기실 인원·탭·바깥 배경)을 눌러도 팝업은 그대로 유지된다.
+      //  문서 단계에서는 대기실 상세(.mdp)의 '바깥 클릭 닫기'만 남긴다.
       document.addEventListener('click', (e) => {
         if (MDP.name) {
           if (e.target.closest('.mdp-stage') || e.target.closest('.lobby-row')) return;
           if (e.target.closest('#graphModal')) return;
           mdpClose();
         }
-        if (!(S.blue || S.red)) return;
-        if (e.target.closest('.mpop') || e.target.closest('.slot') || e.target.closest('.lobby-row')) return;
-        if (e.target.closest('#sideTabs') || e.target.closest('#viewLobby') || e.target.closest('#viewSynergy')) return;
-        if (e.target.closest('#graphModal')) return;
-        closeAll();
       });
       window.addEventListener('resize', () => { layout(); mdpLayout(); if (S.modalKind === 'hex') placeHexModal(); });
     }

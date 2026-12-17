@@ -2457,11 +2457,10 @@ class NinthBuild9Test(unittest.TestCase):
         self.assertNotIn("teamMetrics('blue')", seg)
         self.assertIn("radar6Hint", self.html)
 
-    # 4. id 178 — 팝업 창 자체 클릭 시 닫힘
+    # 4. id 178 — 팝업 창 자체 클릭 시 닫힘 (→ 18차 id 254: 가운데 MATCH UP 창만)
     def test_id178_popup_body_click_closes(self):
         seg = self.popup_js.split("stage.onclick", 1)[1].split("layout();", 1)[0]
-        self.assertIn("e.target.closest('.mpop')", seg)
-        # [16차 id 241] 예전에는 누른 쪽 창만 닫았는데, 이제 창을 누르면 팝업 전체가 닫힌다
+        self.assertIn("e.target.closest('.mpop-center')", seg, "18차 id 254 — 가운데 창만 닫힘")
         self.assertIn("closeAll()", seg)
         self.assertNotIn("close(w.dataset.side, true)", seg)
 
@@ -2876,7 +2875,8 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn("@keyframes mdpSpread{", css)
         # [14차 id 214-2] scale 로 찌부러뜨리지 않고 clip-path 로 '가로줄'에서 펼친다
         self.assertIn("0%{clip-path:inset(50% 0 50% 0); opacity:0}", css, "가운데 가로줄에서 시작")
-        self.assertIn("30%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", css, "가로줄이 좌우로 먼저")
+        self.assertIn("38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", css,
+                      "가로줄이 좌우로 먼저(18차 id 255: 선이 다 자란 38%에 창이 펼쳐진다)")
         self.assertIn("100%{clip-path:inset(0 0 0 0); opacity:1}", css, "그 뒤 위아래로 펼침")
         self.assertIn("@keyframes mdpFold{", css)
         self.assertIn("62%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", css, "닫기는 위아래로 접힌 뒤")
@@ -3458,8 +3458,8 @@ class FourteenthBuild14Test(unittest.TestCase):
         self.assertIn("62%{transform:scaleX(1); opacity:1}", line, "접히는 동안 색이 살아 있다")
         self.assertIn("100%{transform:scaleX(0); opacity:0}", line, "그 뒤 가운데로 줄어든다")
         spread = css.split("@keyframes mdpSpread{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("30%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", spread,
-                      "가로선 색이 먼저 또렷하게 — 찌부러진 창이 아니다")
+        self.assertIn("38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", spread,
+                      "가로선 색이 먼저 또렷하게 — 찌부러진 창이 아니다(18차 id 255: 38%)")
 
     # ── 6. id 214-3 라이트 테마 글로우 강화 ────────────────────────────
     def test_id214_3_light_glow(self):
@@ -3861,11 +3861,12 @@ class SixteenthBuild16Test(unittest.TestCase):
     # ── 6. id 239-4-2 열릴 때 제때 사라진다 + 4-3 닫힐 때 늦게 나온다 ──
     def test_id239_4_line_timing(self):
         css = self.css
-        self.assertIn("animation:mdpDraw .64s cubic-bezier(.4,0,.2,1) .06s both", css,
-                      "펼침(mdpSpread, 17차 0.64s + .06 지연)과 같은 길이로 맞춘다")
+        self.assertIn("animation:mdpDraw .86s cubic-bezier(.4,0,.2,1) .06s both", css,
+                      "펼침(mdpSpread, 18차 id 255 0.86s + .06 지연)과 같은 길이로 맞춘다")
         kf = css.split("@keyframes mdpDraw{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("26%{transform:scaleX(1); opacity:1}", kf)
-        self.assertIn("38%{transform:scaleX(1); opacity:0}", kf, "창이 펼쳐지기 시작할 때 이미 다 사라진다")
+        self.assertIn("0%{transform:scaleX(0)", kf, "18차 id 255: 0px(가운데 점)에서 시작")
+        self.assertIn("34%{transform:scaleX(1); opacity:1}", kf, "천천히 양쪽으로 자란다")
+        self.assertIn("54%{transform:scaleX(1); opacity:0}", kf, "창이 펼쳐지기 시작할 때 이미 다 사라진다")
         self.assertNotIn("64%{", kf, "예전 384ms 까지 선이 남아 있던 지점 제거")
         fold = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
         self.assertIn("56%{transform:scaleX(1); opacity:0}", fold, "접히는 동안 앞서 나오지 않는다")
@@ -3910,15 +3911,16 @@ class SixteenthBuild16Test(unittest.TestCase):
         # 좁은 카드에서도 숫자가 픽 아이콘에 붙지 않게 글씨만 살짝 줄인다
         self.assertIn(".wrpct{font-size:calc(9.5px * var(--fs)); bottom:7px}", css)
 
-    # ── 9. id 241 매치업 팝업창 클릭 = 팝업 전체 닫기 ────────────────
-    def test_id241_mpop_click_closes_all(self):
+    # ── 9. id 241 → 18차 id 254: 매치업 팝업은 '가운데 MATCH UP 창'을 눌렀을 때만 전체 닫기 ──
+    def test_id241_254_center_click_closes_all(self):
         js = self.js
         seg = js.split("stage.onclick = (e) => {", 1)[1].split("layout();", 1)[0]
-        self.assertIn("const w = e.target.closest('.mpop');", seg)
+        self.assertIn("const w = e.target.closest('.mpop-center');", seg, "가운데 창만 닫힘 대상")
         self.assertIn("e.stopPropagation();", seg)
-        self.assertIn("closeAll();", seg, "어느 창을 눌러도 매치업 팝업 전체가 닫힌다")
+        self.assertIn("closeAll();", seg, "가운데 MATCH UP 창을 누르면 팝업 전체가 닫힌다")
+        self.assertNotIn("e.target.closest('.mpop');", seg,
+                         "좌우 창을 눌러도 닫히지 않는다(18차 id 254)")
         self.assertNotIn("close(w.dataset.side, true);", seg, "예전에는 누른 쪽 창만 닫혔다")
-        self.assertNotIn("w.dataset.side === 'center'", seg)
 
     # ── 11. id 243 브리핑 프리셋 설명 문구 ─────────────────────────
     def test_id243_brief_preset_wording(self):
@@ -3973,35 +3975,38 @@ class SeventeenthBuild17Test(unittest.TestCase):
         self.assertIn('.mpop[data-side="red"] .mpop-x{margin-left:0; margin-right:auto}', css,
                       "왼쪽 여백 auto → ✕ 가 맨 왼쪽 끝에 붙고 나머지는 오른쪽 끝으로")
 
-    # ── 3. id 246 매치업 팝업은 어디를 눌러도 닫힌다 ────────────────
-    def test_id246_any_click_closes_matchup(self):
+    # ── 3. id 246 → 18차 id 254 반전: 화면 어디를 눌러도 닫히던 17차 방식을 되돌린다 ──
+    def test_id246_254_any_click_no_longer_closes(self):
         js = self.js
-        self.assertIn("document.addEventListener('click', (e) => {", js)
-        seg = js.split("// 🏗️ [17차 id 246]", 1)[1].split("}, true);", 1)[0]
-        self.assertIn("if (!(S.blue || S.red) || MP.closing) return;", seg, "팝업이 떠 있을 때만")
-        self.assertIn("closeAll();", seg)
-        self.assertIn("MP.swallowClick = true;", seg, "그 클릭으로 창이 다시 열리지 않게 삼킨다")
-        self.assertIn("setTimeout(() => { MP.swallowClick = false; }, 0);", seg)
-        # 캐프처 단계(세 번째 인자 true)에서 먼저 닫는다 → 슬롯·대기실 행 핸들러보다 앞선다
-        self.assertGreater(js.index("}, true);"), js.index("[17차 id 246]"))
-        # 슬롯 핸들러는 삼킨 클릭을 무시한다
+        self.assertNotIn("MP.swallowClick", js, "17차의 '클릭 삼키기'를 제거")
+        self.assertNotIn("[17차 id 246]", js, "캡처 단계 closeAll 리스너를 제거")
+        self.assertNotIn("}, true);", js, "문서 캡처 단계 리스너가 남아 있지 않다")
+        # 문서 클릭 리스너는 대기실 상세(.mdp)의 바깥 클릭 닫기만 남는다
+        seg = js.split("document.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("mdpClose();", seg, "대기실 상세 바깥 클릭 닫기는 유지")
+        self.assertNotIn("closeAll();", seg, "매치업 팝업은 문서 클릭으로 닫히지 않는다")
+        self.assertNotIn("if (!(S.blue || S.red)) return;", seg)
+        # 슬롯 클릭은 반대편 팀 창을 그대로 열고 닫을 수 있다
         slot = js.split("box.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
-        self.assertIn("if (MP.swallowClick) return;", slot)
-        # 예전 16차 방식(팝업 몸통만 닫기)도 남아 있지 않아야 한다
-        self.assertIn("const w = e.target.closest('.mpop');", js, "16차 경로는 그대로(안전망)")
+        self.assertIn("else open(side, idx);", slot)
+        # ✕ 버튼·ESC 닫기는 유지
+        self.assertIn("if (S.blue || S.red) closeAll();", js, "ESC 로는 그대로 닫힌다")
+        # 좌우 창 안내 문구도 새 동작(가운데 창 클릭)에 맞춘다
+        self.assertIn("또는 가운데 창 클릭으로 닫기", js)
 
     # ── 4. id 247 대기실 상세 열기/닫기 애니메이션을 조금 더 천천히 ────
     def test_id247_mdp_slower(self):
         css = self.css
-        self.assertIn("animation:mdpSpread .64s cubic-bezier(.22,.8,.28,1) .06s both", css, "열기 0.52 → 0.64s")
+        self.assertIn("animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both", css,
+                      "열기 0.52 → 0.64 → 0.86s(18차 id 255)")
         self.assertIn("animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both", css, "닫기 0.50 → 0.62s")
-        self.assertIn("animation:mdpDraw .64s", css, "열기 가로선도 같은 길이")
+        self.assertIn("animation:mdpDraw .86s", css, "열기 가로선도 같은 길이")
         self.assertIn(".mdp-draw.is-folding{animation:mdpFoldLine .62s", css)
         self.assertIn(".mdp-stage .mdp-dot.is-folding{animation:mdpDotFold .62s", css)
         js = self.js
         self.assertIn("MDP.timer = setTimeout(finish, 640);", js, "JS 타이머도 0.62s 에 맞춘다")
         self.assertIn("line.remove(); dot.remove(); }, 700);", js)
-        self.assertIn("line.remove(); dot.remove(); }, 940);", js)
+        self.assertIn("line.remove(); dot.remove(); }, 1040);", js, "열기 선 타이머도 0.86s+0.06s")
 
     # ── 5. id 248 닫힐 때 선 애니메이션 — 줄이 된 뒤 내용이 비치지 않는다 ──
     def test_id248_close_line_clean(self):
@@ -4051,6 +4056,121 @@ class SeventeenthBuild17Test(unittest.TestCase):
         center = css.split(".mpop-center .mpop-sec-head h4{", 1)[1].split("}", 1)[0]
         self.assertIn("font-size:calc(14.5px * var(--fs))", center, "10 → 14.5px")
         self.assertIn(".mpop-center .mpop-sec-head h4{font-size:calc(12px * var(--fs))", compact)
+
+
+class EighteenthBuild18Test(unittest.TestCase):
+    """🏗️ 18차 — 매치업 팝업은 '가운데 MATCH UP 창'을 눌렀을 때만 전체가 닫힌다(17차 '어디를 눌러도 닫힘' 철회) ·
+    대기실 상세가 0px(가운데 점)에서 선이 자라나며 조금 더 천천히 열린다.
+    (아리 `id 254`·`id 255`)
+
+    실제 렌더 검수는 Playwright(`work/webui-shots18/cert18.py`, 1600×900·1180×720 × 다크/라이트)
+    — 가운데 창 클릭 닫힘 / 대기실 인원 클릭 시 매치업 팝업 유지 + 상세 동시 열림 / 다른 영역 클릭 시 유지,
+    열림 초반 프레임의 선 폭 실측까지 본다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+
+    # ── 1. id 254 가운데 MATCH UP 창만 닫힘 — 화면 다른 곳은 그대로 ─────
+    def test_id254_only_center_closes_all(self):
+        js = self.js
+        seg = js.split("stage.onclick = (e) => {", 1)[1].split("layout();", 1)[0]
+        self.assertIn("const w = e.target.closest('.mpop-center');", seg)
+        self.assertIn("closeAll();", seg)
+        # 좌우 창 클릭으로는 닫히지 않는다 — 그 창의 ✕ 를 눌렀을 때만 그 창이 닫힌다
+        self.assertIn("const x = e.target.closest('.mpop-x');", seg)
+        self.assertIn("if (side === 'blue' || side === 'red') close(side, true);", seg)
+        self.assertLess(seg.index("e.target.closest('.mpop-x')"), seg.index("e.target.closest('.mpop-center')"))
+        # 문서 단계(캡처 포함)에서 매치업 팝업을 닫지 않는다 — '동시에 멤버 상세를 열 수 있다'
+        self.assertNotIn("}, true);", js)
+        doc = js.split("document.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertNotIn("closeAll();", doc)
+        self.assertNotIn("MP.closing", doc)
+        # 대기실 인원 클릭은 매치업 팝업을 건드리지 않고 상세만 연다
+        lst = js.split("list.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("mdpOpen(nm, row);", lst)
+        self.assertNotIn("closeAll", lst)
+        self.assertNotIn("close(", lst)
+        # 반대편 슬롯 클릭도 자기 창만 열고 닫는다
+        slot = js.split("box.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertIn("if (S[side] && S[side].idx === idx) close(side);", slot)
+        self.assertIn("else open(side, idx);", slot)
+        self.assertNotIn("closeAll", slot)
+        # 각 창의 ✕ 와 ESC 닫기는 유지
+        self.assertIn("if (S.blue || S.red) closeAll();", js, "ESC")
+        self.assertIn("mpop-x", read(os.path.join(WEB, "popup.css")))
+        self.assertIn('class="mpop-x"', js, "창마다 ✕ 버튼이 그대로 있다")
+        # 안내 문구 — 가운데 창을 누르면 닫힌다
+        self.assertIn("<b>ESC</b> 또는 이 창 클릭으로 닫기", js)
+        self.assertIn("또는 가운데 창 클릭으로 닫기", js)
+        self.assertNotIn("또는 바깥 클릭으로 닫기<span>", js, "매치업 좌우 창 안내 문구 갱신")
+
+    # ── 2. id 255 열림 선이 0px 에서 자라나고, 열기가 더 천천히 ─────────
+    def test_id255_line_grows_from_zero(self):
+        css = self.css
+        kf = css.split("@keyframes mdpDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{transform:scaleX(0)", kf, "시작은 0px(가운데 점)")
+        self.assertIn("8%{transform:scaleX(.06); opacity:1}", kf, "점이 켜진 뒤")
+        self.assertIn("34%{transform:scaleX(1); opacity:1}", kf, "양쪽으로 쭉 자란다")
+        self.assertNotIn("scaleX(.04)", kf, "예전에는 4% 에서 이미 반쯤 자란 채 보였다")
+        # 선이 다 자란 뒤(38%)에 창이 가로줄에서 펼쳐진다
+        spread = css.split("@keyframes mdpSpread{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{clip-path:inset(50% 0 50% 0); opacity:0}", spread)
+        self.assertIn("38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", spread)
+        self.assertIn("100%{clip-path:inset(0 0 0 0); opacity:1}", spread)
+        # 열기 길이를 0.64 → 0.86s 로 늘리고 JS 타이머도 맞춘다
+        self.assertIn(".mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s", css)
+        self.assertIn("animation:mdpDraw .86s cubic-bezier(.4,0,.2,1) .06s both", css)
+        self.assertIn("animation:mdpDotIn .86s", css)
+        self.assertIn("line.remove(); dot.remove(); }, 1040);", self.js)
+        # 닫기는 17차 그대로(0.62s) — 아리님이 닫힘은 요청하지 않았다
+        self.assertIn(".mdp.is-closing{transform-origin:center center; pointer-events:none;", css)
+        self.assertIn("animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both", css)
+        self.assertIn("MDP.timer = setTimeout(finish, 640);", self.js)
+
+    # ── 3. id 256 아리 일러스트 BGM — 토글 아래 바 · 반복 자동 재생 · 음원 번들 ──
+    def test_id256_ahri_bgm(self):
+        html = read(os.path.join(WEB, "index.html"))
+        css = read(os.path.join(WEB, "styles.css"))
+        app = read(os.path.join(WEB, "app.js"))
+        js = app
+        self.assertIn('<audio id="ahriBgm" src="assets/ahri_bgm.mp3" loop preload="auto">', html,
+                      "BGM 오디오 — loop(반복) · 번들 경로 assets/ahri_bgm.mp3")
+        bar = html.split('<div class="bgm-bar" id="bgmBar"', 1)[1].split("</audio>", 1)[0]
+        for need, why in (('id="bgmPlay"', "재생 버튼"), ('id="bgmStop"', "멈춤 버튼"),
+                          ('id="bgmTrack"', "플레이(진행) 바"), ('class="bgm-fill" id="bgmFill"', "진행 채움"),
+                          ('type="range" class="bgm-vol" id="bgmVol"', "음량 슬라이더")):
+            self.assertIn(need, bar, why)
+        self.assertIn('role="slider"', bar, "진행 바는 슬라이더 역할")
+        self.assertIn("hidden", bar.split(">", 1)[0], "기본은 숨김(일러스트가 꺼져 있으면 안 보인다)")
+        # 아리 일러스트 토글 '바로 아래'에 붙어 있다 — 토글 섹션 안
+        block = html.split("<h3>아리 일러스트</h3>", 1)[1].split("</section>", 1)[0]
+        self.assertIn('id="bgmBar"', block, "토글 밑에 BGM 바")
+        self.assertIn('id="setSideArt"', block)
+        # 음원 파일이 실제 번들 자산에 있다
+        f = os.path.join(WEB, "assets", "ahri_bgm.mp3")
+        self.assertTrue(os.path.exists(f), "desktop/web_ui/assets/ahri_bgm.mp3")
+        self.assertGreater(os.path.getsize(f), 1 << 20, "1MB 이상 음원")
+        spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
+        self.assertIn("datas += [('web_ui', 'web_ui')]", spec, "web_ui 디렉터리 통째 번들 → assets 포함")
+        # 스타일
+        self.assertIn(".bgm-bar{display:flex", css)
+        self.assertIn(".bgm-bar[hidden]{display:none !important}", css)
+        self.assertIn(".bgm-bar input[type=range].bgm-vol{width:74px", css, "음량 슬라이더 폭")
+        # 동작 — 토글과 함께 켜고 끄기 · 반복 · 자동재생 차단 폴백 · 음량
+        art = js.split("function setSideArt(on, persist = true)", 1)[1].split("function playVideo", 1)[0]
+        self.assertIn("bgmSetEnabled(on);", art, "일러스트 토글과 BGM 이 함께 움직인다")
+        self.assertIn("a.loop = true;", js, "반복 재생")
+        self.assertIn("if (p && p.catch) p.catch(() => { bgmArmOnce(); });", js,
+                      "자동재생이 막히면 첫 조작에서 재개할 준비")
+        self.assertIn("document.addEventListener('pointerdown', resume, true);", js)
+        self.assertIn("document.addEventListener('keydown', resume, true);", js)
+        self.assertIn("a.volume = Math.max(0, Math.min(1, BGM.vol / 100));", js)
+        self.assertIn("if (!BGM.want) { bgmPause(true); return; }", js, "끄면 정지 + 처음으로")
+        self.assertIn("bgmBar(BGM.want);", js, "켜짐/꺼짐에 따라 바 노출")
+        self.assertIn("bindBgm();", js, "BGM 바 바인딩")
 
 
 if __name__ == "__main__":

@@ -741,6 +741,7 @@
     const cb = $('#setSideArt');
     if (cb) cb.checked = on;
     playVideo(on && S.anim);
+    bgmSetEnabled(on);                       // 🎵 [18차 id 256] 일러스트와 함께 BGM 도 켜고 끈다
     if (persist) savePatch({ web_side_art: on });
   }
 
@@ -749,6 +750,119 @@
     if (!v) return;
     if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
     else { try { v.pause(); v.currentTime = 0; } catch (e) {} }
+  }
+
+  // 🎵 [18차 id 256] 아리 일러스트 BGM — 일러스트 토글이 켜져 있는 동안 반복 재생한다.
+  //  · 토글 바로 아래에 재생/멈춤 버튼 · 진행 바 · 음량 슬라이더를 보이고, 끄면 음악도 멈추고 바를 숨킨다.
+  //  · WebView2·브라우저는 첫 조작 전 자동재생을 막을 수 있다 → 막히면 그 다음 클릭·키 입력에서 한 번만 재개한다.
+  const BGM = { el: null, want: false, vol: 60, armed: false };
+
+  function bgmEl() {
+    if (!BGM.el) BGM.el = $('#ahriBgm');
+    return BGM.el;
+  }
+
+  function bgmBar(on) {
+    const bar = $('#bgmBar');
+    if (bar) bar.hidden = !on;
+  }
+
+  function bgmClock(t) {
+    t = Math.max(0, Number(t) || 0);
+    const s = Math.floor(t % 60);
+    return Math.floor(t / 60) + ':' + (s < 10 ? '0' + s : s);
+  }
+
+  function bgmSync() {
+    const a = bgmEl();
+    const fill = $('#bgmFill');
+    const time = $('#bgmTime');
+    if (a && fill) {
+      const dur = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+      const pct = dur ? Math.min(100, a.currentTime / dur * 100) : 0;
+      fill.style.width = pct.toFixed(2) + '%';
+      const track = $('#bgmTrack');
+      if (track) track.setAttribute('aria-valuenow', String(Math.round(pct)));
+      if (time) time.textContent = bgmClock(a.currentTime);
+    }
+    const play = $('#bgmPlay');
+    if (play) {
+      const on = !!(a && !a.paused);
+      play.classList.toggle('on', on);
+      play.setAttribute('aria-pressed', on ? 'true' : 'false');
+      play.textContent = on ? '❚❚' : '▶';
+    }
+    const vlab = $('#bgmVlab');
+    if (vlab) vlab.textContent = Math.round(BGM.vol) + '%';
+  }
+
+  function bgmStart() {
+    const a = bgmEl();
+    if (!a) return;
+    a.loop = true;
+    a.volume = Math.max(0, Math.min(1, BGM.vol / 100));
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { bgmArmOnce(); });   // 자동재생 차단 → 첫 조작에서 재개
+    bgmSync();
+  }
+
+  function bgmPause(reset) {
+    const a = bgmEl();
+    if (!a) return;
+    try { a.pause(); if (reset) a.currentTime = 0; } catch (e) {}
+    bgmSync();
+  }
+
+  function bgmArmOnce() {
+    if (BGM.armed) return;
+    BGM.armed = true;
+    const resume = () => {
+      document.removeEventListener('pointerdown', resume, true);
+      document.removeEventListener('keydown', resume, true);
+      BGM.armed = false;
+      if (BGM.want) bgmStart();
+    };
+    document.addEventListener('pointerdown', resume, true);
+    document.addEventListener('keydown', resume, true);
+  }
+
+  function bgmSetEnabled(on) {
+    BGM.want = !!on;
+    bgmBar(BGM.want);
+    if (!BGM.want) { bgmPause(true); return; }
+    bgmStart();
+  }
+
+  function bindBgm() {
+    const a = bgmEl();
+    const bar = $('#bgmBar');
+    if (!a || !bar || bar._bgmBound) return;
+    bar._bgmBound = true;
+    a.loop = true;
+    a.volume = Math.max(0, Math.min(1, BGM.vol / 100));
+    $('#bgmPlay').addEventListener('click', () => { BGM.want = true; bgmStart(); });
+    $('#bgmStop').addEventListener('click', () => bgmPause(true));
+    const vol = $('#bgmVol');
+    if (vol) {
+      vol.value = String(BGM.vol);
+      vol.addEventListener('input', (e) => {
+        BGM.vol = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+        a.volume = BGM.vol / 100;
+        bgmSync();
+      });
+    }
+    const track = $('#bgmTrack');
+    if (track) {
+      track.addEventListener('click', (e) => {           // 진행 바를 누르면 그 위치로 이동
+        const r = track.getBoundingClientRect();
+        if (!r.width || !isFinite(a.duration) || !a.duration) return;
+        a.currentTime = Math.max(0, Math.min(a.duration, (e.clientX - r.left) / r.width * a.duration));
+        bgmSync();
+      });
+    }
+    ['timeupdate', 'loadedmetadata', 'durationchange', 'play', 'pause'].forEach((ev) => a.addEventListener(ev, bgmSync));
+    bar.hidden = !BGM.want;
+    bgmSync();
   }
 
   let patchTimer = 0;
@@ -1082,6 +1196,7 @@
       if (S.drawerOpen) { setDraft({ web_side_art: e.target.checked }); return; }
       setSideArt(e.target.checked, true);
     });
+    bindBgm();                               // 🎵 [18차 id 256] BGM 바 연결
 
     $('#modeSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');

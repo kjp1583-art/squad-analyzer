@@ -892,7 +892,7 @@ html[data-anim="off"] .mpop{animation:none}
 /* id 197 → 12차 id 206-5 → 14차 id 214-2 — 대기실 멤버 상세: 가운데 가로줄(팀 색 발광) → 위아래 펼침 / 닫기는 역재생
    [14차 id 214-2] 창을 scale 로 찌그러뜨리지 않고 clip-path 로 '가로줄'에서부터 펼친다 —
    파랑/빨강 선 색이 또렷하게 유지된 뒤 창이 열리고, 닫힐 때도 선이 살아남아 가운데로 줄어든다. */
-.mdp.is-opening{transform-origin:center center; animation:mdpSpread .64s cubic-bezier(.22,.8,.28,1) .06s both}
+.mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both} /* 🏗️ [18차 id 255] 0.64 → 0.86s */
 .mdp.is-closing{transform-origin:center center; pointer-events:none;
   animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both}
 /* 🏗️ [17차 id 247] 열고 닫는 애니메이션을 조금 더 천천히 — 0.52/0.50s → 0.64/0.62s (약 20% 여유) */
@@ -903,7 +903,7 @@ html[data-anim="off"] .mpop{animation:none}
   background:var(--blue);
   box-shadow:0 0 16px var(--blue), 0 0 44px color-mix(in srgb, var(--blue) 72%, transparent),
              0 0 96px color-mix(in srgb, var(--blue) 34%, transparent);
-  animation:mdpDraw .64s cubic-bezier(.4,0,.2,1) .06s both}
+  animation:mdpDraw .86s cubic-bezier(.4,0,.2,1) .06s both} /* 🏗️ [18차 id 255] 0.64 → 0.86s */
 .mdp-stage[data-side="red"] .mdp-draw{
   background:var(--red);
   box-shadow:0 0 16px var(--red), 0 0 44px color-mix(in srgb, var(--red) 72%, transparent),
@@ -916,7 +916,7 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp-stage[data-side="red"] .mdp-dot{background:var(--red);
   box-shadow:0 0 4px 1px var(--red), 0 0 16px 6px color-mix(in srgb, var(--red) 78%, transparent),
              0 0 34px 12px color-mix(in srgb, var(--red) 42%, transparent)}
-.mdp-stage .mdp-dot{display:block; animation:mdpDotIn .64s cubic-bezier(.4,0,.2,1) .06s both}
+.mdp-stage .mdp-dot{display:block; animation:mdpDotIn .86s cubic-bezier(.4,0,.2,1) .06s both} /* 🏗️ [18차 id 255] 0.64 → 0.86s */
 .mdp-stage .mdp-dot.is-folding{animation:mdpDotFold .62s cubic-bezier(.4,0,.6,1) both}
 /* 닫기 — 창이 접히는 동안 팀 색 선이 살아 있다가 가운데로 줄어들며 사라진다 */
 .mdp-draw.is-folding{animation:mdpFoldLine .62s cubic-bezier(.4,0,.6,1) both}
@@ -925,23 +925,28 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp.is-closing::after{content:""; position:absolute; inset:0; z-index:6; pointer-events:none;
   background:var(--mp); opacity:0; animation:mdpFoldVeil .62s linear both}
 @keyframes mdpFoldVeil{0%,54%{opacity:0} 60%,100%{opacity:1}}
+/* 🏗️ [18차 id 255] 아리님 — "선이 중간 사이즈부터 나와서 길어지는 느낌"
+   예전에는 0% scaleX(.04)에서 10%(64ms)에 걸쳐 단번에 전체 폭이 됐다 — 첫 보이는 프레임이
+   이미 반쯤 자란 선이라 '중간 크기에서 튀어나와 길어진' 것처럼 보였다.
+   이제 0px(가운데 점)에서 시작해 약 0.22초 동안 양쪽으로 쭈욱 자라 전체 폭이 된다. */
 @keyframes mdpDraw{
-  0%{transform:scaleX(.04); opacity:0}
-  10%{transform:scaleX(1); opacity:1}
-  26%{transform:scaleX(1); opacity:1}
-  38%{transform:scaleX(1); opacity:0}
+  0%{transform:scaleX(0); opacity:.35}
+  8%{transform:scaleX(.06); opacity:1}
+  34%{transform:scaleX(1); opacity:1}
+  44%{transform:scaleX(1); opacity:1}
+  54%{transform:scaleX(1); opacity:0}
   100%{transform:scaleX(1); opacity:0}
 }
 @keyframes mdpDotIn{
-  0%{transform:scale(.35); opacity:0}
-  12%{transform:scale(1); opacity:1}
-  26%{opacity:1}
-  38%{opacity:0}
+  0%{transform:scale(.2); opacity:.3}
+  8%{transform:scale(1); opacity:1}
+  34%{opacity:1}
+  48%{opacity:0}
   100%{opacity:0}
 }
 @keyframes mdpSpread{
   0%{clip-path:inset(50% 0 50% 0); opacity:0}
-  30%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}
+  38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}
   100%{clip-path:inset(0 0 0 0); opacity:1}
 }
 @keyframes mdpFold{

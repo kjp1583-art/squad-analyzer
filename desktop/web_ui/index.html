@@ -265,7 +265,20 @@
           <input type="checkbox" id="setSideArt">
           <i class="switch"></i>
         </label>
-        <p class="hint">기본은 꺼짐 — 오른쪽 패널이 깔끔한 단색 배경으로 정리돼요. 켜면 아리 일러스트(움직임)가 다시 보입니다.</p>
+        <!-- 🎵 [18차 id 256] 아리 일러스트 BGM — 토글이 켜져 있는 동안 반복 재생(재생/멈춤·진행 바·음량) -->
+        <div class="bgm-bar" id="bgmBar" hidden>
+          <button class="bgm-btn" id="bgmPlay" type="button" aria-label="BGM 재생" aria-pressed="false" title="BGM 재생">▶</button>
+          <button class="bgm-btn" id="bgmStop" type="button" aria-label="BGM 멈춤" title="BGM 멈춤">■</button>
+          <div class="bgm-track" id="bgmTrack" role="slider" aria-label="BGM 재생 위치"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="눌러서 재생 위치 이동">
+            <i class="bgm-fill" id="bgmFill"></i>
+          </div>
+          <span class="bgm-time" id="bgmTime">0:00</span>
+          <input type="range" class="bgm-vol" id="bgmVol" min="0" max="100" step="1" value="60" aria-label="BGM 음량">
+          <span class="bgm-vlab" id="bgmVlab">60%</span>
+        </div>
+        <audio id="ahriBgm" src="assets/ahri_bgm.mp3" loop preload="auto"></audio>
+        <p class="hint">기본은 꺼짐 — 오른쪽 패널이 깔끔한 단색 배경으로 정리돼요. 켜면 아리 일러스트(움직임)가 다시 보입니다. BGM 은 일러스트가 켜져 있는 동안 반복 재생돼요.</p>
       </section>
 
       <section class="set-block">
