@@ -195,9 +195,11 @@
   box-shadow:0 6px 16px rgba(0,0,0,.25)}
 .mpop-champ .tile i{font-style:normal; font-size:calc(22px * var(--fs)); font-weight:900; color:var(--mp-fg); opacity:.55}
 .mpop-champ .tile img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
-.mpop-champ .nm{font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--sub); max-width:100%;
+/* 🏗️ [16차 id 239-2-1] 넓은 창(기본)에서는 포인트 픽·고승률 챔피언 글씨를 한 단계 키운다.
+   좁은 창(≤1400)·낮은 창(≤820)에서는 아래 미디어쿼리의 컴팩트 값이 그대로 남아 키우지 않는다. */
+.mpop-champ .nm{font-size:calc(13px * var(--fs)); font-weight:800; color:var(--sub); max-width:100%;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.15}
-.mpop-champ .rec{font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.2px; color:var(--mut);
+.mpop-champ .rec{font-size:calc(12px * var(--fs)); font-weight:800; letter-spacing:.2px; color:var(--mut);
   font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.1}
 .mpop-champ .rec b{font-weight:900}
 .mpop-champ .rec b.w{color:var(--green)}
@@ -215,11 +217,11 @@
   border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)}
 .mpop-best-row .tile i{font-style:normal; font-size:calc(13px * var(--fs)); font-weight:900; color:var(--mp-fg); opacity:.6}
 .mpop-best-row .tile img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
-.mpop-best-row .n{font-size:calc(14px * var(--fs)); font-weight:800; color:var(--text);
+.mpop-best-row .n{font-size:calc(15.5px * var(--fs)); font-weight:800; color:var(--text);   /* 16차 id 239-2-1: 14 → 15.5 */
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .mpop-best-row .val{display:flex; align-items:baseline; gap:7px; font-variant-numeric:tabular-nums}
-.mpop-best-row .val b{font-size:calc(19px * var(--fs)); font-weight:900; color:var(--mp-fg)}
-.mpop-best-row .val i{font-style:normal; font-size:calc(11px * var(--fs)); color:var(--mut)}
+.mpop-best-row .val b{font-size:calc(21px * var(--fs)); font-weight:900; color:var(--mp-fg)}   /* 16차: 19 → 21 */
+.mpop-best-row .val i{font-style:normal; font-size:calc(12px * var(--fs)); color:var(--mut)}   /* 16차: 11 → 12 */
 .mpop-best-row .bar{position:absolute; left:0; right:0; bottom:0; height:3px;
   background:color-mix(in srgb, var(--text) 5%, transparent)}
 .mpop-best-row .bar s{display:block; height:100%; margin-left:auto; text-decoration:none;
@@ -837,7 +839,9 @@ html[data-anim="off"] .mpop{animation:none}
   width:2px; height:2px; border-radius:50%; z-index:5; pointer-events:none; background:var(--green);
   box-shadow:0 0 4px 1px var(--green), 0 0 16px 6px color-mix(in srgb, var(--green) 80%, transparent),
              0 0 38px 14px color-mix(in srgb, var(--green) 46%, transparent)}
-.mpop-stage.is-draw .mpop-draw{display:block; animation:mpopDraw .38s cubic-bezier(.4,0,.2,1) .05s both}
+/* 🏗️ [16차 id 239-1] 세로선이 늘어나는 속도를 일정하게 — 가감속(cubic-bezier) 대신 linear +
+   중간 키프레임도 시간 비율에 맞춘 값(6%→0.081 · 74%→1)이라 눈에 보이는 성장 속도가 처음부터 끝까지 같다 */
+.mpop-stage.is-draw .mpop-draw{display:block; animation:mpopDraw .38s linear .05s both}
 .mpop-stage.is-draw .mpop-dot{display:block; animation:mpopDotIn .46s cubic-bezier(.4,0,.2,1) both}
 .mpop-stage .mpop.is-in-center{transform-origin:center center;
   animation:mpopCenterIn .26s cubic-bezier(.2,.9,.3,1) .28s both}
@@ -853,8 +857,8 @@ html[data-anim="off"] .mpop{animation:none}
 .mpop-stage .mpop-dot.is-undraw{display:block; animation:mpopDotOut .34s cubic-bezier(.4,0,.6,1) both}
 @keyframes mpopDraw{
   0%{transform:scaleY(0); opacity:0}
-  22%{transform:scaleY(.5); opacity:1}
-  75%{transform:scaleY(1); opacity:1}
+  6%{transform:scaleY(.081); opacity:1}   /* 0 → 0.081 : 6% (성장률 1.35/100%) */
+  74%{transform:scaleY(1); opacity:1}      /* 0.081 → 1 : 68% (같은 성장률 = 일정한 속도) */
   100%{transform:scaleY(1); opacity:0}
 }
 @keyframes mpopDotIn{
@@ -887,23 +891,43 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp.is-opening{transform-origin:center center; animation:mdpSpread .52s cubic-bezier(.22,.8,.28,1) .06s both}
 .mdp.is-closing{transform-origin:center center; pointer-events:none;
   animation:mdpFold .50s cubic-bezier(.4,0,.6,1) both}
+/* 🏗️ [16차 id 239-4-1] 가로선 끝 색이 탁해지던 원인 = 양 끝 8% 투명 그라데이션(배경이 비쳐 색이 변질).
+   그라데이션을 없애고 팀 색 원색 그대로 끝까지 칠한다. */
 .mdp-draw{position:absolute; left:0; right:0; top:50%; height:2px; z-index:2; pointer-events:none;
   transform-origin:center center; border-radius:1px;
-  background:linear-gradient(90deg, transparent, var(--blue) 8%, var(--blue) 92%, transparent);
+  background:var(--blue);
   box-shadow:0 0 16px var(--blue), 0 0 44px color-mix(in srgb, var(--blue) 72%, transparent),
              0 0 96px color-mix(in srgb, var(--blue) 34%, transparent);
-  animation:mdpDraw .60s cubic-bezier(.4,0,.2,1) both}
+  animation:mdpDraw .52s cubic-bezier(.4,0,.2,1) .06s both}
 .mdp-stage[data-side="red"] .mdp-draw{
-  background:linear-gradient(90deg, transparent, var(--red) 8%, var(--red) 92%, transparent);
+  background:var(--red);
   box-shadow:0 0 16px var(--red), 0 0 44px color-mix(in srgb, var(--red) 72%, transparent),
              0 0 96px color-mix(in srgb, var(--red) 34%, transparent)}
+/* [16차 id 239-4-4] 매치업(mpop-dot)처럼 가로선 가운데에 빛나는 점 — 선과 분리해 찌그러지지 않는다 */
+.mdp-dot{display:none; position:absolute; left:calc(50% - 1px); top:calc(50% - 1px);
+  width:2px; height:2px; border-radius:50%; z-index:3; pointer-events:none; background:var(--blue);
+  box-shadow:0 0 4px 1px var(--blue), 0 0 16px 6px color-mix(in srgb, var(--blue) 78%, transparent),
+             0 0 34px 12px color-mix(in srgb, var(--blue) 42%, transparent)}
+.mdp-stage[data-side="red"] .mdp-dot{background:var(--red);
+  box-shadow:0 0 4px 1px var(--red), 0 0 16px 6px color-mix(in srgb, var(--red) 78%, transparent),
+             0 0 34px 12px color-mix(in srgb, var(--red) 42%, transparent)}
+.mdp-stage .mdp-dot{display:block; animation:mdpDotIn .52s cubic-bezier(.4,0,.2,1) .06s both}
+.mdp-stage .mdp-dot.is-folding{animation:mdpDotFold .50s cubic-bezier(.4,0,.6,1) both}
 /* 닫기 — 창이 접히는 동안 팀 색 선이 살아 있다가 가운데로 줄어들며 사라진다 */
 .mdp-draw.is-folding{animation:mdpFoldLine .50s cubic-bezier(.4,0,.6,1) both}
 @keyframes mdpDraw{
   0%{transform:scaleX(.04); opacity:0}
-  16%{transform:scaleX(1); opacity:1}
-  64%{transform:scaleX(1); opacity:1}
+  10%{transform:scaleX(1); opacity:1}
+  26%{transform:scaleX(1); opacity:1}
+  38%{transform:scaleX(1); opacity:0}
   100%{transform:scaleX(1); opacity:0}
+}
+@keyframes mdpDotIn{
+  0%{transform:scale(.35); opacity:0}
+  12%{transform:scale(1); opacity:1}
+  26%{opacity:1}
+  38%{opacity:0}
+  100%{opacity:0}
 }
 @keyframes mdpSpread{
   0%{clip-path:inset(50% 0 50% 0); opacity:0}
@@ -915,26 +939,47 @@ html[data-anim="off"] .mpop{animation:none}
   62%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}
   100%{clip-path:inset(calc(50% - 1px) 50% calc(50% - 1px) 50%); opacity:1}
 }
+/* 🏗️ [16차 id 239-4-3] 닫힐 때 선이 먼저 튀어나오지 않는다 — 창이 가로줄로 다 접힌 62%에 맞춰 나타난다 */
 @keyframes mdpFoldLine{
   0%{transform:scaleX(1); opacity:0}
-  20%{transform:scaleX(1); opacity:1}
+  56%{transform:scaleX(1); opacity:0}
   62%{transform:scaleX(1); opacity:1}
   100%{transform:scaleX(0); opacity:0}
 }
+@keyframes mdpDotFold{
+  0%{transform:scale(1); opacity:0}
+  56%{transform:scale(1); opacity:0}
+  62%{transform:scale(1); opacity:1}
+  100%{transform:scale(.4); opacity:0}
+}
 
-/* [14차 id 214-3] 라이트 테마 글로우 — 밝은 배경에서도 선의 발광이 보이도록 한 단계 더 키운다 */
+/* [14차 id 214-3] 라이트 테마 글로우 — 밝은 배경에서도 선의 발광이 보이도록 한 단계 더 키운다
+   🏗️ [16차 id 239-3] 다만 매치업 세로선·점은 라이트에서만 과하게 3중으로 떠서 창을 덮었다 —
+   대기실 상세 가로선(.mdp-draw)의 발광과 비슷한 수준으로 자연스럽게 약화한다
+   (같은 반지름 구조를 쓰되 초록이 흰 바탕에서 더 밝게 번지는 만큼 알파·번짐을 낮춘다). */
 html[data-light="1"] .mpop-draw{
-  box-shadow:0 0 10px 2px var(--green), 0 0 26px 8px color-mix(in srgb, var(--green) 85%, transparent),
-             0 0 64px 18px color-mix(in srgb, var(--green) 52%, transparent)}
+  box-shadow:0 0 10px 2px color-mix(in srgb, var(--green) 62%, transparent),
+             0 0 26px 6px color-mix(in srgb, var(--green) 30%, transparent),
+             0 0 52px 10px color-mix(in srgb, var(--green) 12%, transparent)}
 html[data-light="1"] .mpop-dot{
-  box-shadow:0 0 5px 2px var(--green), 0 0 18px 8px color-mix(in srgb, var(--green) 88%, transparent),
-             0 0 46px 18px color-mix(in srgb, var(--green) 56%, transparent)}
+  box-shadow:0 0 6px 2px color-mix(in srgb, var(--green) 55%, transparent),
+             0 0 16px 6px color-mix(in srgb, var(--green) 26%, transparent),
+             0 0 34px 10px color-mix(in srgb, var(--green) 10%, transparent)}
 html[data-light="1"] .mdp-draw{
   box-shadow:0 0 10px 2px var(--blue), 0 0 26px 8px color-mix(in srgb, var(--blue) 85%, transparent),
              0 0 64px 18px color-mix(in srgb, var(--blue) 52%, transparent)}
 html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   box-shadow:0 0 10px 2px var(--red), 0 0 26px 8px color-mix(in srgb, var(--red) 85%, transparent),
              0 0 64px 18px color-mix(in srgb, var(--red) 52%, transparent)}
+/* [16차 id 239-4-4] 추가한 가운데 점도 라이트에서는 선과 같은 수준으로만 빛난다 */
+html[data-light="1"] .mdp-dot{
+  box-shadow:0 0 6px 2px color-mix(in srgb, var(--blue) 70%, transparent),
+             0 0 18px 6px color-mix(in srgb, var(--blue) 32%, transparent),
+             0 0 40px 12px color-mix(in srgb, var(--blue) 14%, transparent)}
+html[data-light="1"] .mdp-stage[data-side="red"] .mdp-dot{
+  box-shadow:0 0 6px 2px color-mix(in srgb, var(--red) 70%, transparent),
+             0 0 18px 6px color-mix(in srgb, var(--red) 32%, transparent),
+             0 0 40px 12px color-mix(in srgb, var(--red) 14%, transparent)}
 
 /* id 198 — 6지표 레이더·라인 전투력 확대: 카드 자리에서 커지며 열리고, 작아지며 닫힌다 */
 .gmodal.is-expanding{animation:gmExpand .30s cubic-bezier(.2,.85,.25,1) both}

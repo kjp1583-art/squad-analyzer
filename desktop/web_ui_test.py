@@ -2455,8 +2455,9 @@ class NinthBuild9Test(unittest.TestCase):
     def test_id178_popup_body_click_closes(self):
         seg = self.popup_js.split("stage.onclick", 1)[1].split("layout();", 1)[0]
         self.assertIn("e.target.closest('.mpop')", seg)
-        self.assertIn("close(w.dataset.side, true)", seg)
+        # [16차 id 241] 예전에는 누른 쪽 창만 닫았는데, 이제 창을 누르면 팝업 전체가 닫힌다
         self.assertIn("closeAll()", seg)
+        self.assertNotIn("close(w.dataset.side, true)", seg)
 
     # 5. id 179 — 숨기기 기능 제거(패널 항상 표시)는 PanelAlwaysOpenTest 가 검증
     def test_id179_no_hide_controls(self):
@@ -2840,8 +2841,9 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn(".mpop-stage .mpop.is-in-side{", css)
         self.assertIn("--mpop-sd", css, "옆 창 지연/즉시")
         self.assertIn("@keyframes mpopDraw{", css)
-        self.assertIn("0%{transform:scaleY(0); opacity:0}", css, "가운데 점에서 위아래로")
-        self.assertIn("75%{transform:scaleY(1); opacity:1}", css)
+        self.assertIn(" 0%{transform:scaleY(0); opacity:0}", css, "가운데 점에서 위아래로")
+        # [16차 id 239-1] 늘어나는 속도가 일정하게(linear) 바뀌며 중간 키프레임도 시간 비율에 맞춰졌다
+        self.assertIn("74%{transform:scaleY(1); opacity:1}", css)
         self.assertIn("var(--green)", css, "12차: 초록 세로선")
         self.assertIn("@keyframes mpopCenterIn{from{transform:scaleX(0)", css, "좌우 펼침")
         self.assertIn("@keyframes mpopSideInBlue{from{transform:translateX(70%)", css, "가운데→왼쪽")
@@ -3003,7 +3005,7 @@ class TwelfthBuild12Test(unittest.TestCase):
         self.assertNotIn(".mpop-draw::before{", css, "선 안에 붙어 같이 늘어나던 점 제거")
         kf = css.split("@keyframes mpopDraw{", 1)[1].split("@keyframes", 1)[0]
         self.assertIn("0%{transform:scaleY(0)", kf)
-        self.assertIn("75%{transform:scaleY(1); opacity:1}", kf)
+        self.assertIn("74%{transform:scaleY(1); opacity:1}", kf, "[16차 id 239-1] 일정한 성장 속도")
         # 3-2: 세로선 0.38(+0.05 지연) + 가운데 0.28 지연 + 0.26 = 0.54 / 옆 창 0.44 지연 + 0.30 = 0.74
         self.assertIn("animation:mpopDraw .38s", css)
         self.assertIn("animation:mpopCenterIn .26s cubic-bezier(.2,.9,.3,1) .28s both", css)
@@ -3461,11 +3463,14 @@ class FourteenthBuild14Test(unittest.TestCase):
         blue = css.split(".mdp-draw{", 1)[1].split("}", 1)[0]
         self.assertIn("0 0 96px", blue, "대기실 상세도 발광 3단(14차 그대로)")
         light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
-        self.assertIn("0 0 64px 18px", light, "라이트: 번짐을 넓게")
+        # [16차 id 239-3] 라이트 전용 3중 글로우는 약화된다 — 대기실 상세 발광 수준에 맞춘 값
+        self.assertIn("0 0 52px 10px", light, "라이트: 번짐을 18px → 10px 로 줄인다")
+        self.assertNotIn("0 0 64px 18px", light)
         light_dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
-        self.assertIn("0 0 46px 18px", light_dot)
+        self.assertIn("0 0 34px 10px", light_dot)
+        self.assertNotIn("0 0 46px 18px", light_dot)
         light_mdp = css.split('html[data-light="1"] .mdp-draw{', 1)[1].split("}", 1)[0]
-        self.assertIn("0 0 64px 18px", light_mdp)
+        self.assertIn("0 0 64px 18px", light_mdp, "기준이 되는 대기실 상세 발광은 그대로")
         self.assertIn('html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{', css, "라이트 레드선도")
 
 
@@ -3750,16 +3755,180 @@ class FifteenthBuild15Test(unittest.TestCase):
         self.assertNotIn("0 0 6px 2px", dshadow)
         red = css.split('.mdp-stage[data-side="red"] .mdp-draw{', 1)[1].split("}", 1)[0]
         self.assertIn("0 0 96px", red, "레드 선도 14차 그대로")
-        # 라이트 테마는 14차에 넣은 3중 강화를 그대로 둔다
+        # 라이트 테마는 14차에 넣은 3중 강화를 그대로 둔다 → 🏗️ [16차 id 239-3] 매치업 세로선·점만 약화
         light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
-        self.assertIn("0 0 64px 18px", light)
+        self.assertIn("0 0 52px 10px", light)
+        self.assertNotIn("0 0 64px 18px", light, "16차: 라이트 세로선 3중 과광 제거")
         light_dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
-        self.assertIn("0 0 46px 18px", light_dot)
+        self.assertIn("0 0 34px 10px", light_dot)
+        self.assertNotIn("0 0 46px 18px", light_dot)
+        self.assertIn("0 0 64px 18px", css.split('html[data-light="1"] .mdp-draw{', 1)[1].split("}", 1)[0],
+                      "기준이 되는 대기실 상세 라이트 발광은 그대로")
         # id 232(팝업 박스 그림자 연하게)만 적용 — 선/점 발광과는 별개
         mpop = css.split("\n.mpop{", 1)[1].split("}", 1)[0]
         self.assertIn("0 16px 40px rgba(0,0,0,.22)", mpop)
         center = css.split(".mpop-stage .mpop-center{", 1)[1].split("}", 1)[0]
         self.assertIn("0 12px 28px rgba(0,0,0,.26)", center)
+
+
+class SixteenthBuild16Test(unittest.TestCase):
+    """🏗️ 16차 — 매치업 세로선 속도 일정 · 픽 글씨 기본 창 확대 · 라이트 글로우 약화 ·
+    대기실 상세 가로선(끝 색·열림/닫힘 타이밍·가운데 빛). (아리 `id 239`)
+
+    실제 렌더 검수는 Playwright(`work/webui-shots16/cert16.py`, 1600×900·1180×720 × 다크/라이트,
+    폰트 픽셀 크기·scaleY 성장률·computed box-shadow·선 opacity 프레임)로 한다.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+
+    # ── 1. id 239-1 세로선이 일정한 속도로 늘어난다 ────────────────
+    def test_id239_1_line_constant_speed(self):
+        css = self.css
+        self.assertIn("animation:mpopDraw .38s linear .05s both", css, "가감속(cubic-bezier) → linear")
+        self.assertNotIn("animation:mpopDraw .38s cubic-bezier", css)
+        kf = css.split("@keyframes mpopDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("6%{transform:scaleY(.081); opacity:1}", kf, "0→0.081 을 6% 에서 = 성장률 1.35/100%")
+        self.assertIn("74%{transform:scaleY(1); opacity:1}", kf, "0.081→1 을 68% 에서 = 같은 성장률")
+        # 성장률이 두 구간에서 같아야 "일정한 속도"다 (0.081/6 == 0.919/68)
+        self.assertAlmostEqual(0.081 / 6, (1 - 0.081) / (74 - 6), places=4)
+        self.assertIn("100%{transform:scaleY(1); opacity:0}", kf, "다 그린 뒤에는 서서히 사라진다")
+
+    # ── 2. id 239-2-1 기본(넓은) 창에서 포인트 픽·고승률 글씨 한 단계 확대 ──
+    def test_id239_2_base_font_one_step_up(self):
+        css = self.css
+        base = css.split("\n.mpop-champ .nm{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(13px * var(--fs))", base, "11.5 → 13px")
+        rec = css.split("\n.mpop-champ .rec{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(12px * var(--fs))", rec, "10.5 → 12px")
+        n = css.split(".mpop-best-row .n{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(15.5px * var(--fs))", n, "14 → 15.5px")
+        vb = css.split(".mpop-best-row .val b{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(21px * var(--fs))", vb, "19 → 21px")
+        vi = css.split(".mpop-best-row .val i{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:calc(12px * var(--fs))", vi, "11 → 12px")
+
+    # ── 3. id 239-2-2 작은 창은 키우지 않는다(15차 컴팩트 값 그대로) ──
+    def test_id239_2_small_window_keeps_compact(self):
+        css = self.css
+        wide = css.split("@media (max-width:1400px){", 1)[1].split("/* ── 낮은 높이", 1)[0]
+        self.assertIn(".mpop-champ .nm{font-size:calc(10.5px * var(--fs))}", wide, "좁은 폭: 예전 그대로")
+        self.assertIn(".mpop-champ .rec{font-size:calc(9.5px * var(--fs))}", wide)
+        self.assertIn(".mpop-best-row .n{font-size:calc(12px * var(--fs))}", wide)
+        self.assertIn(".mpop-best-row .val b{font-size:calc(16px * var(--fs))}", wide)
+        # 최소 창(1180×720) 은 낮은 높이 블록(id 219 값)이 마지막에 이긴다 — 15차와 같은 12/10.5/13.5/18/10.5
+        short = css.split("/* ── id 219:", 1)[1].split("/* ═", 1)[0]
+        self.assertIn(".mpop-champ .nm{font-size:calc(12px * var(--fs))}", short)
+        self.assertIn(".mpop-champ .rec{font-size:calc(10.5px * var(--fs))}", short)
+        self.assertIn(".mpop-best-row .n{font-size:calc(13.5px * var(--fs))}", short)
+        self.assertIn(".mpop-best-row .val b{font-size:calc(18px * var(--fs))}", short)
+        self.assertIn(".mpop-best-row .val i{font-size:calc(10.5px * var(--fs))}", short)
+        # 최소 창 블록이 기본값보다 뒤에 있어야 실제로 컴팩트 값이 적용된다
+        self.assertGreater(css.index("/* ── id 219:"), css.index("\n.mpop-champ .nm{"))
+
+    # ── 4. id 239-3 라이트 전용 3중 글로우를 대기실 상세 수준으로 약화 ──
+    def test_id239_3_light_glow_softened(self):
+        css = self.css
+        light = css.split('html[data-light="1"] .mpop-draw{', 1)[1].split("}", 1)[0]
+        self.assertNotIn("64px 18px", light, "18px 번짐 3중 글로우 제거")
+        self.assertIn("0 0 10px 2px", light, "첫 층은 대기실 선과 같은 10px")
+        self.assertIn("0 0 26px 6px", light, "둘째 층도 같은 반지름(26px)·번짐은 줄임")
+        self.assertIn("0 0 52px 10px", light)
+        for frag in ("62%, transparent", "30%, transparent", "12%, transparent"):
+            self.assertIn(frag, light, "초록 알파를 낮춘다(흰 바탕에서 더 밝게 번지므로)")
+        dot = css.split('html[data-light="1"] .mpop-dot{', 1)[1].split("}", 1)[0]
+        self.assertNotIn("46px 18px", dot)
+        self.assertIn("0 0 34px 10px", dot)
+        # 기준인 대기실 상세 라이트 발광은 건드리지 않는다
+        mdp = css.split('html[data-light="1"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 64px 18px", mdp)
+        self.assertIn("0 0 10px 2px var(--blue)", mdp)
+
+    # ── 5. id 239-4-1 가로선 끝 색이 변질되지 않는다(그라데이션 제거) ──
+    def test_id239_4_line_solid_ends(self):
+        css = self.css
+        draw = css.split("\n.mdp-draw{", 1)[1].split("}", 1)[0]
+        self.assertIn("background:var(--blue)", draw, "팀 색 원색 그대로")
+        self.assertNotIn("linear-gradient(90deg, transparent", draw, "양 끝 투명 그라데이션이 탁해짐의 원인")
+        red = css.split('.mdp-stage[data-side="red"] .mdp-draw{', 1)[1].split("}", 1)[0]
+        self.assertIn("background:var(--red)", red)
+        self.assertNotIn("linear-gradient", red)
+
+    # ── 6. id 239-4-2 열릴 때 제때 사라진다 + 4-3 닫힐 때 늦게 나온다 ──
+    def test_id239_4_line_timing(self):
+        css = self.css
+        self.assertIn("animation:mdpDraw .52s cubic-bezier(.4,0,.2,1) .06s both", css,
+                      "펼침(mdpSpread .52s + .06 지연)과 같은 길이로 맞춘다")
+        kf = css.split("@keyframes mdpDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("26%{transform:scaleX(1); opacity:1}", kf)
+        self.assertIn("38%{transform:scaleX(1); opacity:0}", kf, "창이 펼쳐지기 시작할 때 이미 다 사라진다")
+        self.assertNotIn("64%{", kf, "예전 384ms 까지 선이 남아 있던 지점 제거")
+        fold = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("56%{transform:scaleX(1); opacity:0}", fold, "접히는 동안 앞서 나오지 않는다")
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", fold, "창이 가로줄이 되는 순간 나타난다")
+        self.assertIn("100%{transform:scaleX(0); opacity:0}", fold)
+
+    # ── 7. id 239-4-4 가로선 가운데 빛(매치업 mpop-dot 처럼) ───────────
+    def test_id239_4_center_glow(self):
+        css = self.css
+        js = self.js
+        self.assertIn(".mdp-dot{display:none; position:absolute; left:calc(50% - 1px); top:calc(50% - 1px);", css)
+        dot = css.split("\n.mdp-dot{", 1)[1].split("}", 1)[0]
+        self.assertIn("width:2px; height:2px", dot, "선과 같은 2px 심")
+        self.assertIn("border-radius:50%", dot)
+        self.assertIn("var(--blue)", dot)
+        self.assertIn('.mdp-stage[data-side="red"] .mdp-dot{', css, "레드팀은 빨간 빛")
+        self.assertIn(".mdp-stage .mdp-dot{display:block; animation:mdpDotIn", css)
+        self.assertIn(".mdp-stage .mdp-dot.is-folding{animation:mdpDotFold", css)
+        self.assertIn("@keyframes mdpDotIn{", css)
+        self.assertIn("@keyframes mdpDotFold{", css)
+        # 선의 scaleX 에 찌그러지지 않도록 별도 요소로 붙인다
+        render = js.split("function mdpRender()", 1)[1].split("st.onclick", 1)[0]
+        self.assertIn("dot.className = 'mdp-dot';", render)
+        self.assertIn("st.appendChild(dot);", render)
+        close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("$$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());", close)
+        self.assertIn("dot.className = 'mdp-dot is-folding';", close)
+        # 라이트에도 점 발광이 있되 선과 같은 수준으로만
+        light_dot = css.split('html[data-light="1"] .mdp-dot{', 1)[1].split("}", 1)[0]
+        self.assertIn("0 0 40px 12px", light_dot)
+
+    # ── 8. id 240 메인 카드 승률 % 가 가로선을 관통하지 않는다 ─────────
+    def test_id240_pct_above_line(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        pct = css.split("\n.wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("bottom:7px", pct, "숫자를 선 위로 올린다(예전 1px = 선을 관통)")
+        line = css.split("\n.wrline{", 1)[1].split("}", 1)[0]
+        self.assertIn("bottom:4px", line, "선은 살짝 내린다(예전 6px)")
+        self.assertIn("height:2px", line)
+        # 선은 4~6px, 숫자는 7px 위에서 시작 — 1px 띄워 겹치지 않는다
+        self.assertGreater(7, 4 + 2)
+        # 좁은 카드에서도 숫자가 픽 아이콘에 붙지 않게 글씨만 살짝 줄인다
+        self.assertIn(".wrpct{font-size:calc(9.5px * var(--fs)); bottom:7px}", css)
+
+    # ── 9. id 241 매치업 팝업창 클릭 = 팝업 전체 닫기 ────────────────
+    def test_id241_mpop_click_closes_all(self):
+        js = self.js
+        seg = js.split("stage.onclick = (e) => {", 1)[1].split("layout();", 1)[0]
+        self.assertIn("const w = e.target.closest('.mpop');", seg)
+        self.assertIn("e.stopPropagation();", seg)
+        self.assertIn("closeAll();", seg, "어느 창을 눌러도 매치업 팝업 전체가 닫힌다")
+        self.assertNotIn("close(w.dataset.side, true);", seg, "예전에는 누른 쪽 창만 닫혔다")
+        self.assertNotIn("w.dataset.side === 'center'", seg)
+
+    # ── 10. id 242 설정 테마 색에서 '내 이미지' 칸 제거 ──────────────
+    def test_id242_no_image_theme(self):
+        app = read(os.path.join(WEB, "app.js"))
+        self.assertNotIn("key: 'image'", app, "'내 이미지' 테마 항목 제거")
+        themes = app.split("const THEMES = [", 1)[1].split("];", 1)[0]
+        self.assertNotIn("label: '내 이미지'", themes, "설정 창 테마 색에 '내 이미지' 칸이 없다")
+        for key in ("default", "ocean", "purple", "emerald", "sunset", "light"):
+            self.assertIn("key: '%s'" % key, themes, key)
+        self.assertEqual(themes.count("key: '"), 6, "테마 색 칸 6개")
+        # 설정 창은 이 목록으로 견본을 그린다
+        self.assertIn("box.innerHTML = THEMES.map((t) =>", app)
 
 
 if __name__ == "__main__":

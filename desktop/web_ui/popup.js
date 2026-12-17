@@ -486,13 +486,13 @@
     }
     mpSyncSide('blue', stage, fresh);
     mpSyncSide('red', stage, fresh);
-    // id 178: 팝업 창 자체를 클릭해도 닫힌다(✕·바깥 클릭·ESC 와 동일). 가운데 창 클릭 → 전체 닫기
+    // id 178 → 🏗️ [16차 id 241] 매치업 팝업창 자체를 클릭하면 팝업 전체가 닫힌다
+    //  (대기실 인원 상세 팝업과 같은 UX — 예전에는 누른 쪽 창만 닫혀 MATCH UP 이 남았다)
     stage.onclick = (e) => {
       const w = e.target.closest('.mpop');
       if (!w) return;
       e.stopPropagation();
-      if (w.dataset.side === 'center') closeAll();
-      else close(w.dataset.side, true);
+      closeAll();
     };
     layout();
   }
@@ -836,8 +836,13 @@
       line.className = 'mdp-draw';
       line.setAttribute('aria-hidden', 'true');
       st.appendChild(line);
+      // 🏗️ [16차 id 239-4-4] 매치업처럼 가로선 가운데에 빛나는 점(선과 분리한 별도 요소 — scaleX 에 찌그러지지 않는다)
+      const dot = document.createElement('i');
+      dot.className = 'mdp-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      st.appendChild(dot);
       clearTimeout(MDP.lineTimer);
-      MDP.lineTimer = setTimeout(() => line.remove(), 820);
+      MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 820);
     }
     st.onclick = (e) => {
       if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }   // 팝업 몸통 클릭 → 닫힘
@@ -905,13 +910,17 @@
       el.classList.add('is-closing');
       const st = MDP.stage;
       if (st) {
-        $$('.mdp-draw', st).forEach((e) => e.remove());
+        $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
         const line = document.createElement('i');
         line.className = 'mdp-draw is-folding';
         line.setAttribute('aria-hidden', 'true');
         st.appendChild(line);
+        const dot = document.createElement('i');        // [16차 id 239-4-4] 접힐 때도 가운데 빛이 함께 사라진다
+        dot.className = 'mdp-dot is-folding';
+        dot.setAttribute('aria-hidden', 'true');
+        st.appendChild(dot);
         clearTimeout(MDP.lineTimer);
-        MDP.lineTimer = setTimeout(() => line.remove(), 560);
+        MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 560);
       }
       MDP.timer = setTimeout(finish, 520);
       return;

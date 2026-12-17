@@ -43,7 +43,7 @@
     { key: 'emerald', label: '에메랄드', bg: '#0c1513', bar: '#111e1b', card: '#152621', raised: '#1c322b', text: '#e6f4ee', sub: '#9bbdb0', mut: '#82a497', line: '#233a32', lineStrong: '#315246', accent: '#34d399', accentH: '#62e3b2', a: '#132c40', b: '#38201f' },
     { key: 'sunset', label: '선셋 코랄', bg: '#191213', bar: '#21181a', card: '#2a1e1f', raised: '#362728', text: '#f8ede8', sub: '#c9b0a8', mut: '#ad958e', line: '#3f2d2d', lineStrong: '#584240', accent: '#ff7d5c', accentH: '#ff9d83', a: '#1c2541', b: '#441f22' },
     { key: 'light', label: '라이트', bg: '#eef1f6', bar: '#f8f9fc', card: '#ffffff', raised: '#e2e7f0', text: '#1b2232', sub: '#4a5468', mut: '#586276', line: '#d3d9e4', lineStrong: '#b4bccc', accent: '#2f63dc', accentH: '#2550b8', blue: '#3a73e8', blueBg: '#e2ebff', blueFg: '#1b4cbf', blueSoft: '#f1f5ff', red: '#e84057', redBg: '#ffe4e9', redFg: '#b12238', redSoft: '#fff2f4', gold: '#a0650f', green: '#137f51', warn: '#a85d00', cyan: '#0a7381', purple: '#8a5cd6', a: '#e2ebff', b: '#ffe4e9' },
-    { key: 'image', label: '내 이미지', bg: '#101725', bar: '#161f2e', card: '#182233', line: '#2a3042', a: '#182233', b: '#281a20' },
+    // 🏗️ [16차 id 242] '내 이미지' 테마 색 칸은 뺐다 — 웹 UI 에는 배경 이미지 테마가 없어 늘 빈 칸이었다.
   ];
   const ACCENTS = ['#e0a437', '#3a73e8', '#39c7d6', '#2bb177', '#8a5cd6', '#e84057', '#ff8f5c', '#f0c05a'];
   const VIDEOS = { src: 'assets/ahri.mp4', poster: 'assets/ahri_poster.jpg' };
