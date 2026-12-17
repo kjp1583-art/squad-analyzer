@@ -4895,7 +4895,10 @@ class TwentyThirdBuild23Test(unittest.TestCase):
         self.assertIn("opacity:.55", tag)
 
     def test_291_clan_tiers_partial_sheet_keeps_hardcoded(self):
-        self.assertIn("len(new_map) >= 50", self.src, "부분 로딩 시 하드코딩 표 유지(병합)")
+        self.assertIn("len(new_map) >= 50", self.src, "부분 로딩 시 하드코딩 표 유지")
+        self.assertIn('if "닉네임" not in h or "티어" not in h: return', self.src)
+        demo = read(os.path.join(WEB, "demo_state_full.json"))
+        self.assertIn('"itier": "1下"', demo, "미리보기 슬롯 내부티어")
         self.assertIn('replace("하", "下")', self.src, "시트 티어 표기 정규화")
 
     def test_289_mdp_toggle_flicker(self):

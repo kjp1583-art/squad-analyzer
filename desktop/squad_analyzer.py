@@ -3271,24 +3271,22 @@ def load_clan_tiers(rows=None):
             ws = global_spreadsheet.worksheet("CLAN_TIERS")
             rows = ws.get_all_values()
         if not rows or len(rows) < 2: return
-        h = rows[0]
-        ni = h.index("닉네임") if "닉네임" in h else 0
-        ti = h.index("티어") if "티어" in h else 1
+        h = [str(c).strip() for c in rows[0]]
+        # 🎖 [23차 id 291] 헤더가 없거나 엉뚱한 탭 행이 오면 하드코딩 표를 지우지 않는다.
+        if "닉네임" not in h or "티어" not in h: return
+        ni, ti = h.index("닉네임"), h.index("티어")
         new_map = {}
         for r in rows[1:]:
             if len(r) > max(ni, ti):
                 nm = str(r[ni]).strip(); t = str(r[ti]).strip()
                 # [23차 id 291] 시트 티어 표기 흔들림 흡수 — "1하"/"1티어 하"/"1 下" → "1下"
                 t = t.replace("티어", "").replace(" ", "").replace("상", "上").replace("중", "中").replace("하", "下")
-                if nm and t: new_map[tnorm(nm)] = t
-        if new_map:
-            # [23차 id 291] 실기에서 내부티어 배지가 전원 누락된 원인 가드 — 시트 행이
-            #   하드코딩 표(약 150명)보다 훨씬 적으면(부분 로딩·열 어긋남 등) 통째로
-            #   교체하지 않고 병합한다. 충분한 행이 왔을 때만 시트를 정본으로 교체.
-            if len(new_map) >= 50:
-                TIER_OF.clear(); TIER_OF.update(new_map)
-            else:
-                TIER_OF.update(new_map)
+                if nm and t in TIER_ORDER_LIST: new_map[tnorm(nm)] = t
+        # [23차 id 291] 클랜 규모(50명) 미만이면 부분/오독으로 보고 기존 표 유지.
+        #   닉변 별칭(TIER_NICK)은 시트에 없을 수 있어 받친다(시트 값 우선).
+        if len(new_map) >= 50:
+            for _nm, _t in TIER_NICK.items(): new_map.setdefault(tnorm(_nm), _t)
+            TIER_OF.clear(); TIER_OF.update(new_map)
     except Exception: pass
 
 # ===== 선언 포지션(디스코드 역할 탑(주)/정글(부)… → CLAN_POSITIONS 시트, sync_positions.py가 매일 갱신) =====
@@ -17891,6 +17889,24 @@ def _web_demo_overlay(snap):
     for _k in ("teams", "synergy", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
         if demo.get(_k) is not None:
             out[_k] = demo[_k]
+    # 🎖 [23차 id 291] 미리보기 슬롯 itier가 비면 members.internalTier·tier_of로 채운다
+    #    (demo_state가 itier 도입 전 스냅샷이라 전원 언랭만 뜨던 문제의 재발 방지).
+    try:
+        _members = demo.get("members") or {}
+        _teams = {}
+        for _side, _team in (demo.get("teams") or {}).items():
+            _slots = []
+            for _s in (_team or {}).get("slots") or []:
+                _s = dict(_s or {})
+                if not _s.get("empty") and not str(_s.get("itier") or "").strip():
+                    _s["itier"] = ((_members.get(_s.get("name")) or {}).get("internalTier")
+                                   or tier_of(_s.get("name") or "") or "")
+                _slots.append(_s)
+            _teams[_side] = dict(_team or {}, slots=_slots)
+        if _teams:
+            out["teams"] = _teams
+    except Exception:
+        pass
     _app = dict(out.get("app") or {})
     _app["preview"] = True
     _app["bans"] = "🧪 테스트 빌드 미리보기 — 실제 클랜원 최다 내전 10명"
