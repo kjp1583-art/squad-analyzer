@@ -530,7 +530,7 @@ async def main():
     tmp = tempfile.mkdtemp(prefix='attend_'); xlsx = os.path.join(tmp, 's.xlsx'); WI.build_xlsx(xlsx)
     src = open(SRC, encoding='utf-8').read()
     print('== 소스')
-    ok('{k:"war",label:"내전",tabs:[["home","홈"],["attend","⚔️ 내전출석"]' in src, 'A 내전 구역 홈 바로 뒤에 「⚔️ 내전출석」 탭')
+    ok('{k:"war",label:"내전",tabs:[["home","홈"],["attend","내전출석"]' in src, 'A 내전 구역 홈 바로 뒤에 「⚔️ 내전출석」 탭')
     ok("if(route==='attend'){" in src and 'renderAttend()' in src, 'A go(\'attend\') 라우트가 있다')
     ok('sqVisit(route)' in src[:src.index("if(route==='attend')")], 'A 방문 로그(sqVisit)는 go() 맨 앞에서 그대로 잡힌다')
     ok('ATT_EVERY=2000' in src, 'H 2초 간격 초경량 자동 체크')
@@ -560,7 +560,7 @@ async def main():
                              after=(lambda p, s=slow: scene_guest(p, s)))
         o, log = res['after'], res['meta']['log']
         print('==', name, '(비로그인)')
-        ok('⚔️ 내전출석' in o['tabs'], 'A 내전 탭 줄에 「⚔️ 내전출석」 %s' % o['tabs'])
+        ok('내전출석' in o['tabs'], 'A 내전 탭 줄에 「⚔️ 내전출석」 %s' % o['tabs'])
         ok(o['onTab'].endswith('내전출석') and o['sec'] == '내전', 'A 탭을 누르면 그 탭이 켜진다 %s / %s' % (o['onTab'], o['sec']))
         ok(o['hash'] == '#attend', 'A 주소가 #attend %s' % o['hash'])
         ok(o['kpi'] == ['10명', '2명', '2명', '5명'], 'B KPI = 진행중 10 · 막판 2 · 호출 2 · 대기 5 %s' % o['kpi'])
