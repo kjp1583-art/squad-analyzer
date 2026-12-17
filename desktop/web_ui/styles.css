@@ -175,6 +175,7 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .body{min-width:0; display:flex; flex-direction:column; gap:4px}
 .name-row{display:flex; align-items:center; gap:7px; min-width:0}
 .name{font-size:calc(21px * var(--fs)); font-weight:800; letter-spacing:.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.name-tag{font-size:.62em; font-weight:700; opacity:.55; margin-left:2px}   /* [23차 id 290] #태그는 닉네임보다 작고 은은하게 */
 .slot.is-empty .name{color:var(--mut); font-weight:700}
 .ping{width:6px;height:6px;border-radius:50%; background:var(--blue); box-shadow:0 0 8px var(--blue); flex:0 0 auto}
 .team-red .ping{background:var(--red); box-shadow:0 0 8px var(--red)}
@@ -460,7 +461,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px
   border-color:var(--accent); box-shadow:0 0 16px color-mix(in srgb, var(--accent) 35%, transparent)}
 .save-btn:hover:not(:disabled){border-color:var(--accent)}
 /* 저장하지 않고 닫기 경고 */
-.modal-scrim{position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding:20px;
+.modal-scrim{position:fixed; inset:0; z-index:95;   /* [23차 id 288] 설정 서랍(89)·서랍 스크림(88)보다 위 — 미저장 경고가 블러 뒤로 깔리던 문제 */ display:flex; align-items:center; justify-content:center; padding:20px;
   background:rgba(3,6,12,.62); backdrop-filter:blur(2px)}
 .modal{width:min(430px, 94vw); --fs:1; font-size:14px; color:var(--text);
   background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border:1px solid var(--line-strong);
@@ -544,7 +545,7 @@ html[data-anim="on"] .slot::before{animation:barPulse 3.4s ease-in-out infinite}
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   🪟 [13차 id 212] 최소 창 크기(웹 창 min_size 1180×720) 대응
+   🪟 [13차 id 212] 최소 창 크기(웹 창 min_size 1024×576) 대응
    · 아리님: "창을 가장 작게 했을 때 텍스트·그래픽이 겹치고 위치가 이상한 부분"
    · 1600×900 기본 해상도에는 손대지 않는다 — 미디어쿼리 안에서만 줄인다.
    ═══════════════════════════════════════════════════════════════════ */

@@ -1945,7 +1945,7 @@ class TwentyFirstBuild21Test(unittest.TestCase):
     def test_id274_clean_settings_accepts_new_keys(self):
         clean, dropped = M.clean_settings({"win_preset": "compact", "coach_token": " ab c-123 ",
                                           "coach_token_clear": False})
-        self.assertEqual(clean["win_preset"], "compact")
+        self.assertEqual(clean["win_preset"], "p1280", "[23차 id 287] 옛 compact 는 p1280 으로 읽는다")
         self.assertEqual(clean["coach_token"], "abc-123", "공백만 제거")
         bad, dr = M.clean_settings({"win_preset": "huge"})
         self.assertNotIn("win_preset", bad)
@@ -1973,7 +1973,7 @@ class TwentyFirstBuild21Test(unittest.TestCase):
         api = M.WebApi()
         w = W(); api.attach(w)
         self.assertTrue(api.apply_win_preset("compact")["ok"])
-        self.assertEqual(w.sizes[-1], (1280, 950))
+        self.assertEqual(w.sizes[-1], (1280, 720), "[23차 id 287] compact→1280×720")
         self.assertTrue(api.apply_win_preset("max")["ok"])
         self.assertTrue(w.maxed)
         self.assertFalse(api.apply_win_preset("nope")["ok"])
@@ -1990,7 +1990,7 @@ class TwentyFirstBuild21Test(unittest.TestCase):
 
     def test_id274_web_settings_blocks_exist(self):
         self.assertIn('id="winSeg"', self.html)
-        for k in ("auto", "compact", "standard", "wide", "max"):
+        for k in ("min", "p1280", "p1600", "p1920", "max"):   # [23차 id 287] 프리셋 5개
             self.assertIn('data-win="%s"' % k, self.html)
         self.assertIn('id="proTokenInput"', self.html)
         self.assertIn('id="proTokenSave"', self.html)
@@ -3535,12 +3535,12 @@ class ThirteenthBuild13Test(unittest.TestCase):
 
     # ── 1. 최소 창 크기 사실을 코드에서 확인 ─────────────────────────
     def test_id212_min_window_size_matches_code(self):
-        self.assertIn("min_size=(1180, 720)", self.mode_src,
-                      "일반 모드(pywebview) 최소 창 = 1180×720")
+        self.assertIn("min_size=(1024, 576)", self.mode_src,
+                      "[23차 id 287] 일반 모드(pywebview) 최소 창 = 1024×576")
         self.assertIn("WIN_MIN_W, WIN_MIN_H = 1200, 760", self.src,
                       "저사양(tkinter) 화면은 1200×760")
         # 두 값 중 더 빡빡한 쪽(1180×720)을 CSS 미디어쿼리가 덮어야 한다
-        self.assertIn("최소 창 크기(웹 창 min_size 1180×720)", self.css)
+        self.assertIn("최소 창 크기(웹 창 min_size 1024×576)", self.css)   # [23차 id 287]
         self.assertTrue(self.media_block(self.css, "(max-width:1400px)"), "좁은 폭 대응 미디어쿼리")
         self.assertTrue(self.media_block(self.css, "(max-height:820px)"), "낮은 높이 대응 미디어쿼리")
         self.assertTrue(self.media_block(self.popup_css, "(max-width:1400px)"))
@@ -4845,6 +4845,66 @@ class TwentySecondBuild22Test(unittest.TestCase):
         self.assertIn('APP_CONFIG["ari_art_uses"]', apply)
         self.assertIn('_push_versions_async(force=True)', apply, "켜면 VERSIONS 열도 바로 갱신")
         self.assertIn("def _ari_art_state()", self.src)
+
+
+class TwentyThirdBuild23Test(unittest.TestCase):
+    """[2026-12-18 아리 23차 2~4번] 창 크기 프리셋 5개(287) · 미저장 경고 z-index(288) · 상세 팝업 깜빡임(289)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.pjs = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.pcss = read(os.path.join(WEB, "popup.css"))
+        cls.mode = read(UI_MODE_PATH)
+        cls.src = read(SRC_PATH)
+
+    def test_287_five_presets(self):
+        self.assertEqual(M.WIN_PRESET_SIZES,
+                         {"min": (1024, 576), "p1280": (1280, 720),
+                          "p1600": (1600, 900), "p1920": (1920, 1080)})
+        self.assertEqual(M.WIN_PRESET_KEYS, ("min", "p1280", "p1600", "p1920", "max"))
+        for label in ("최소 크기", "1280x720", "1600x900", "1920x1080", "최대 크기"):
+            self.assertIn(label, self.html)
+        for key in ("min", "p1280", "p1600", "p1920", "max"):
+            self.assertIn('data-win="%s"' % key, self.html)
+        self.assertIn("min_size=(1024, 576)", self.mode, "최소 프리셋을 min_size 가 막지 않는다")
+        self.assertIn("max(1024,", self.mode)
+        self.assertIn("max(576,", self.mode)
+
+    def test_287_legacy_aliases(self):
+        self.assertEqual(M.normalize_win_preset("auto"), "p1600")
+        self.assertEqual(M.normalize_win_preset("compact"), "p1280")
+        self.assertEqual(M.normalize_win_preset("wide"), "p1600")
+        self.assertEqual(M.normalize_win_preset("min"), "min")
+        clean, dropped = M.clean_settings({"win_preset": "compact"})
+        self.assertEqual(clean.get("win_preset"), "p1280")
+        self.assertEqual(dropped, [])
+        self.assertIn("function normWinPreset", self.js)
+        self.assertIn("WIN_PRESET_ALIASES", self.src)
+
+    def test_288_unsaved_warn_above_drawer(self):
+        modal = self.css.split(".modal-scrim{", 1)[1].split("}", 1)[0]
+        self.assertIn("z-index:95", modal, "서랍(89)·서랍 스크림(88)보다 위, 토스트(96)보다 아래")
+
+    def test_290_name_tag_smaller(self):
+        self.assertIn("name-tag", self.js)
+        tag = self.css.split(".name-tag{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:.62em", tag)
+        self.assertIn("opacity:.55", tag)
+
+    def test_291_clan_tiers_partial_sheet_keeps_hardcoded(self):
+        self.assertIn("len(new_map) >= 50", self.src, "부분 로딩 시 하드코딩 표 유지(병합)")
+        self.assertIn('replace("하", "下")', self.src, "시트 티어 표기 정규화")
+
+    def test_289_mdp_toggle_flicker(self):
+        self.assertIn("MDP.pending.name === name", self.pjs, "닫히는 중 같은 사람 재클릭 = 토글 취소")
+        opening = self.pcss.split(".mdp.is-opening{", 1)[1].split("}", 1)[0]
+        self.assertIn("box-shadow:none", opening, "애니메이션 중 큰 그림자 끔(전체 재합성 방지)")
+        self.assertIn("will-change:clip-path", opening)
+        closing = self.pcss.split(".mdp.is-closing{", 1)[1].split("}", 1)[0]
+        self.assertIn("box-shadow:none", closing)
 
 
 if __name__ == "__main__":

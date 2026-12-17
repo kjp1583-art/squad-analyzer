@@ -525,11 +525,13 @@ T1_FRAME_PAD = (13, 2, 4)    # 슬롯 안쪽 여백(좌우, 상, 하) — 프레
 #    5인 합은 이론상 60 이다. 게이지는 '60 만점에 어디준인가'를 보여준다.
 CARD_POWER_MAX = 60.0
 
-# 🖥 [v82.17] 창 크기 프리셋(설정에서 선택, config.json `win_preset` 저장). auto=화면 맞춤(기존 동작), max=최대화.
-WIN_PRESETS = {"compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 1150)}
+# 🖥 [23차 id 287] 창 크기 프리셋 5개 — 최소 크기(1024×576)·1280×720·1600×900·1920×1080·최대 크기.
+#   옛 값(auto/compact/standard/wide)은 ui_mode.normalize_win_preset 가 가까운 새 값으로 읽는다.
+WIN_PRESETS = {"min": (1024, 576), "p1280": (1280, 720), "p1600": (1600, 900), "p1920": (1920, 1080)}
+WIN_PRESET_ALIASES = {"auto": "p1600", "compact": "p1280", "standard": "p1600", "wide": "p1600"}
 WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 이보다 작게 줄이면 글자가 겹치고 잘린다
-WIN_PRESET_CHOICES = [("auto", "자동 (화면 맞춤)"), ("compact", "컴팩트 1280×950"), ("standard", "표준 1420×1045"),
-                      ("wide", "와이드 1560×1150"), ("max", "최대화 (전체 화면)")]
+WIN_PRESET_CHOICES = [("min", "최소 크기 1024×576"), ("p1280", "1280×720"), ("p1600", "1600×900"),
+                      ("p1920", "1920×1080"), ("max", "최대 크기 (전체 화면)")]
 # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 선택지(설정 창 콤보) — 값 = config.json `ui_mode`
 UIMODE_CHOICES = [("web", "일반 모드 (웹 UI)"), ("low", "저사양 모드 (tkinter)")]
 # 📰 [2026-11-27] 헤더 슬림화(136→116)에 맞춘 스폰서 배너 크기 — 헤더 높이 - 8(위아래 pady 4씩).
@@ -3276,9 +3278,17 @@ def load_clan_tiers(rows=None):
         for r in rows[1:]:
             if len(r) > max(ni, ti):
                 nm = str(r[ni]).strip(); t = str(r[ti]).strip()
+                # [23차 id 291] 시트 티어 표기 흔들림 흡수 — "1하"/"1티어 하"/"1 下" → "1下"
+                t = t.replace("티어", "").replace(" ", "").replace("상", "上").replace("중", "中").replace("하", "下")
                 if nm and t: new_map[tnorm(nm)] = t
         if new_map:
-            TIER_OF.clear(); TIER_OF.update(new_map)
+            # [23차 id 291] 실기에서 내부티어 배지가 전원 누락된 원인 가드 — 시트 행이
+            #   하드코딩 표(약 150명)보다 훨씬 적으면(부분 로딩·열 어긋남 등) 통째로
+            #   교체하지 않고 병합한다. 충분한 행이 왔을 때만 시트를 정본으로 교체.
+            if len(new_map) >= 50:
+                TIER_OF.clear(); TIER_OF.update(new_map)
+            else:
+                TIER_OF.update(new_map)
     except Exception: pass
 
 # ===== 선언 포지션(디스코드 역할 탑(주)/정글(부)… → CLAN_POSITIONS 시트, sync_positions.py가 매일 갱신) =====
@@ -17986,7 +17996,7 @@ def _web_apply_settings(patch, save=True):
                 pass
         elif _k == "win_preset":
             # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키. 저장하고 지금 창에도 바로 적용.
-            APP_CONFIG["win_preset"] = _v if (_v in ("auto", "max") or _v in WIN_PRESETS) else "auto"
+            APP_CONFIG["win_preset"] = _v if (_v == "max" or _v in WIN_PRESETS) else "p1600"
             APP_CONFIG.pop("win_last", None)      # 프리셋을 고르면 '마지막 크기 기억'보다 우선
             _win_changed = True
         elif _k == "coach_token":
@@ -18042,12 +18052,8 @@ def _web_apply_win_preset(key):
     if api is None:
         return {"ok": False, "error": "no-window"}
     try:
-        k = str(key or "auto").strip().lower()
-        if k == "auto":
-            _sw, _sh = _web_screen_size()
-            return api.apply_win_preset("auto", width=min(1720, int(_sw * 0.94)),
-                                        height=min(1040, int(_sh * 0.92))) or {"ok": False}
-        return api.apply_win_preset(k) or {"ok": False}
+        k = str(key or "p1600").strip().lower()
+        return api.apply_win_preset(k) or {"ok": False}   # 옛 값은 ui_mode 쪽에서 새 프리셋으로 읽는다
     except Exception as e:
         return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 
@@ -18368,7 +18374,7 @@ def create_graphic_ui():
     
     # [v82.18] 1순위: 지난 종료 시 저장된 창 크기(win_last) — 사용자가 조절한 크기를 그대로 복원
     # [v82.17] 2순위: 프리셋 / 3순위: auto(화면 맞춤)
-    _preset = APP_CONFIG.get("win_preset", "auto")
+    _preset = WIN_PRESET_ALIASES.get(APP_CONFIG.get("win_preset", "p1600"), APP_CONFIG.get("win_preset", "p1600"))
     _last = str(APP_CONFIG.get("win_last") or "")
     _mres = re.fullmatch(r"(\d{3,4})x(\d{3,4})", _last)
     if _last == "max":
@@ -21093,7 +21099,7 @@ class ClanSettingsWindow(tk.Toplevel):
         self._card(g, "롤 켜지면 자동으로 띄우기", "숨어 있는 분석기를 화면에 띄웁니다. 부팅 자동 실행과 함께 켜 주세요.", self.var_lol_auto)
         self._card(g, "닫기(X) 시 트레이로", "끄면 X로 완전히 종료합니다. (재시작 후 적용)", self.var_tray)
         # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
-        _cur_key = APP_CONFIG.get("win_preset", "auto")
+        _cur_key = WIN_PRESET_ALIASES.get(APP_CONFIG.get("win_preset", "p1600"), APP_CONFIG.get("win_preset", "p1600"))
         _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), WIN_PRESET_CHOICES[0][1])
         self.var_preset = tk.StringVar(value=_cur_label)
         _c, _r, _b = self._card(g, "창 크기", "다음 실행에도 유지됩니다.")

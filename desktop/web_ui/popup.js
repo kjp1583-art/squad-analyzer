@@ -935,6 +935,13 @@
     const live = mdpLiveEl();
     const closing = !!(live && live.classList.contains('is-closing'));
     if (closing || MDP.pending) {
+      // [23차 id 289] 닫히는 중에 같은 사람을 또 눌렀다 = 토글 취소 — 다시 열 예약(pending)을
+      //   지워야 한다. 안 지우면 닫힌 직후 저절로 다시 열려 계속 켰다 껐다 하는 것처럼 깜빡였다.
+      if (MDP.pending && MDP.pending.name === name) {
+        MDP.pending = null;
+        mdpMarkRow(null);
+        return true;
+      }
       // 닫히는 중에 또 눌렀다 — 마지막에 고른 사람으로 다시 연다(닫힘 애니메이션은 그대로 끝까지)
       MDP.pending = { name: name, row: row || null };
       mdpMarkRow(row || null);

@@ -917,9 +917,12 @@ html[data-anim="off"] .mpop{animation:none}
 /* id 197 → 12차 id 206-5 → 14차 id 214-2 — 대기실 멤버 상세: 가운데 가로줄(팀 색 발광) → 위아래 펼침 / 닫기는 역재생
    [14차 id 214-2] 창을 scale 로 찌그러뜨리지 않고 clip-path 로 '가로줄'에서부터 펼친다 —
    파랑/빨강 선 색이 또렷하게 유지된 뒤 창이 열리고, 닫힐 때도 선이 살아남아 가운데로 줄어든다. */
-.mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both} /* 🏗️ [18차 id 255] 0.64 → 0.86s */
+.mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both; /* 🏗️ [18차 id 255] 0.64 → 0.86s */
+  /* [23차 id 289] 열고 닫는 동안 큰 그림자(80px+발광)를 끈다 — clip-path 애니메이션과 겹치면
+     WebView2 가 창 전체를 매 프레임 다시 칠해 화면 전체가 깜빡였다. 다 열리면 그림자가 돌아온다. */
+  box-shadow:none; will-change:clip-path}
 .mdp.is-closing{transform-origin:center center; pointer-events:none;
-  animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both}
+  animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both; box-shadow:none; will-change:clip-path} /* [23차 id 289] 위와 같은 이유 */
 /* 🏗️ [17차 id 247] 열고 닫는 애니메이션을 조금 더 천천히 — 0.52/0.50s → 0.64/0.62s (약 20% 여유) */
 /* 🏗️ [16차 id 239-4-1] 가로선 끝 색이 탁해지던 원인 = 양 끝 8% 투명 그라데이션(배경이 비쳐 색이 변질).
    그라데이션을 없애고 팀 색 원색 그대로 끝까지 칠한다. */

@@ -56,10 +56,18 @@ SETTING_KEYS = (
 #   config.json 에는 web_start_tab 으로 저장되고, 앱을 다시 켤 때 popup.js 가 이 값으로 첫 탭을 정한다.
 START_TABS = ("auto", "lobby", "synergy", "ghost", "memo", "none")
 
-# 🖥 [21차 id 274-2] 웹 화면에서 고르는 창 크기 — squad_analyzer.WIN_PRESETS(컴팩트·표준·와이드)와
-#   같은 값이고, 'auto' 는 웹 화면 기본 크기(1560×980), 'max' 는 최대화다.
-WIN_PRESET_SIZES = {"auto": (1560, 980), "compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 1150)}
+# 🖥 [23차 id 287] 창 크기 프리셋 5개 — 최소 크기(1024×576) · 1280×720 · 1600×900 ·
+#   1920×1080 · 최대 크기(max). 요청 원문 6줄 중 '최소 크기'와 1024x576 을 하나로 합쳐 5개로 정돈.
+#   옛 값(auto/compact/standard/wide)은 가까운 새 프리셋으로 읽어 기존 config 가 깨지지 않게 한다.
+WIN_PRESET_SIZES = {"min": (1024, 576), "p1280": (1280, 720), "p1600": (1600, 900), "p1920": (1920, 1080)}
 WIN_PRESET_KEYS = tuple(WIN_PRESET_SIZES) + ("max",)
+WIN_PRESET_ALIASES = {"auto": "p1600", "compact": "p1280", "standard": "p1600", "wide": "p1600"}
+
+
+def normalize_win_preset(v, default="p1600"):
+    k = str(v or "").strip().lower()
+    k = WIN_PRESET_ALIASES.get(k, k)
+    return k if k in WIN_PRESET_KEYS else default
 # 🎨 [2026-12-16 아리 요청] 설정 서랍 「기본값으로 돌아가기」가 되돌리는 일반 모드 UI 기본값.
 #   화면 모드(ui_mode)는 앱 재시작이 필요하므로 건드리지 않는다.
 RESET_SETTINGS = {
@@ -242,8 +250,8 @@ def clean_settings(patch):
             else:
                 dropped.append(str(k))
         elif k == "win_preset":
-            w = str(v or "").strip().lower()
-            if w in WIN_PRESET_KEYS:
+            w = normalize_win_preset(v, "")
+            if w:
                 out[k] = w
             else:
                 dropped.append(str(k))
@@ -426,12 +434,12 @@ class WebApi:
                          "일반 모드(웹 UI)로 저장했어요. 분석기를 다시 시작하면 새 화면으로 열립니다.")}
 
     def apply_win_preset(self, key=None, width=None, height=None):
-        """🖥 [21차 id 274-2] 웹 화면에서 고른 창 크기를 지금 창에 바로 적용한다.
-           auto 1560×980(코어가 '화면 맞춤' 크기를 넘겨 줄 수 있다) · compact 1280×950 ·
-           standard 1420×1045 · wide 1560×1150 · max 최대화."""
+        """🖥 [23차 id 287] 웹 화면에서 고른 창 크기를 지금 창에 바로 적용한다.
+           min 1024×576 · p1280 1280×720 · p1600 1600×900 · p1920 1920×1080 · max 최대화.
+           옛 값(auto 등)은 가까운 새 프리셋으로 읽는다."""
         self._hit("apply_win_preset")
-        k = str(key or "").strip().lower()
-        if k not in WIN_PRESET_KEYS:
+        k = normalize_win_preset(key, "")
+        if not k:
             return {"ok": False, "error": "bad-preset"}
         w = self._window
         if w is None:
@@ -451,8 +459,8 @@ class WebApi:
                 if height: th = int(height)
             except Exception:
                 pass
-            tw = max(1180, min(3840, int(tw)))
-            th = max(720, min(2160, int(th)))
+            tw = max(1024, min(3840, int(tw)))   # [23차 id 287] 최소 프리셋 1024×576 을 막지 않게
+            th = max(576, min(2160, int(th)))
             w.resize(tw, th)
             return {"ok": True, "preset": k, "size": [tw, th]}
         except Exception as e:
@@ -653,7 +661,7 @@ def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", wi
     wv = import_webview()
     url = pathlib.Path(index_path).resolve().as_uri()
     kwargs = dict(title=title, url=url, js_api=api, width=int(width), height=int(height),
-                  min_size=(1180, 720), background_color="#050a14", resizable=True,
+                  min_size=(1024, 576), background_color="#050a14", resizable=True,   # [23차 id 287] min_size=최소 프리셋
                   text_select=True, confirm_close=False, easy_drag=False)
     if cfg.get("web_frameless"):
         kwargs.update(frameless=True, easy_drag=False, shadow=True)

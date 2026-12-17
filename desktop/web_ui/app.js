@@ -135,7 +135,7 @@
       minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
       minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
       objBriefVolume: st.objBriefVolume == null ? 100 : Number(st.objBriefVolume),
-      winPreset: st.winPreset || 'auto',       // 🖥 [21차 id 274-2] 창 크기 프리셋
+      winPreset: normWinPreset(st.winPreset),  // 🖥 [23차 id 287] 창 크기 프리셋 5개(옛 값은 가까운 새 값으로)
       startTab: START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto',   // 🧭 [22차 id 275]
       uiMode: st.uiMode || 'web',
     };
@@ -394,7 +394,21 @@
     el._sig = sig;
 
     el.classList.toggle('is-empty', !!slot.empty);
-    setText($('[data-name]', el), slot.name || '대기 중...');
+    // [23차 id 290] 닉네임 뒤 #태그는 작고 은은하게 — 이름 칸 안에서 따로 감싼다
+    const nameEl = $('[data-name]', el);
+    if (nameEl) {
+      const full = String(slot.name || '대기 중...');
+      const hash = full.indexOf('#');
+      if (hash > 0) {
+        const tagEl = document.createElement('span');
+        tagEl.className = 'name-tag';
+        tagEl.textContent = full.slice(hash);
+        nameEl.textContent = full.slice(0, hash);
+        nameEl.appendChild(tagEl);
+      } else {
+        nameEl.textContent = full;
+      }
+    }
     const sub = $('[data-sub]', el);
     if (sub) {
       let line;
@@ -749,9 +763,8 @@
     show($('#ariBriefOnly'), st.briefPreset === 'ahri');
     // 🗺 [11차 id 195-1] 미니맵 브리핑 항목 자체도 '아리' 프리셋에서만 보인다 — 일반 프리셋은 통째로 숨김
     show($('#minimapBlock'), st.briefPreset === 'ahri');
-    // 🖥 [21차 id 274-2] 창 크기 프리셋 (auto/compact/standard/wide/max)
-    mark(['auto', 'compact', 'standard', 'wide', 'max'].includes(st.winPreset) ? st.winPreset : 'auto',
-         '#winSeg button', 'data-win');
+    // 🖥 [23차 id 287] 창 크기 프리셋 5개 (min/p1280/p1600/p1920/max)
+    mark(normWinPreset(st.winPreset), '#winSeg button', 'data-win');
     // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
     const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
     $$('#startTabSeg button').forEach((b) => b.classList.toggle('on', startTab !== 'auto' && b.dataset.start === startTab));
@@ -1081,7 +1094,13 @@
   }
 
   // 🖥 [21차 id 274-2] 창 크기 프리셋 — 화면에만 먼저 적용(미리보기), 저장하면 config.json 에도 쓴다
-  const WIN_SIZE = { auto: [1560, 980], compact: [1280, 950], standard: [1420, 1045], wide: [1560, 1150] };
+  const WIN_SIZE = { min: [1024, 576], p1280: [1280, 720], p1600: [1600, 900], p1920: [1920, 1080] };
+  // [23차 id 287] 옛 프리셋 값(auto/compact/standard/wide)은 가까운 새 프리셋으로 읽는다
+  function normWinPreset(v) {
+    const alias = { auto: 'p1600', compact: 'p1280', standard: 'p1600', wide: 'p1600' };
+    const k = alias[v] || v;
+    return ['min', 'p1280', 'p1600', 'p1920', 'max'].includes(k) ? k : 'p1600';
+  }
   async function previewWinPreset(key) {
     const api = S.bridge;
     if (!api || !api.apply_win_preset) return;
