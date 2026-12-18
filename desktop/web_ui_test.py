@@ -5057,7 +5057,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.01b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.02b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5109,6 +5109,63 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         head = js.split('<div class="mpop-top">', 1)[1].split("</div>", 1)[0]
         self.assertIn("mpop-team", head, "팀명은 그대로")
         self.assertIn("mpop-x", head, "닫기 버튼은 그대로")
+
+    def test_341_point_pick_best_highlight(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn("bestNames", js)
+        self.assertIn("mpop-champ${isBest ? ' is-best' : ''}", js)
+        self.assertIn(".mpop-champ.is-best .tile{border:2px solid var(--gold)", css)
+
+    def test_341_nickname_no_truncate_small_window(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.02b id 341·344]", 1)[1]
+        self.assertIn("@media (max-width:1180px)", tail)
+        self.assertIn(".mpop-name b{font-size:calc(18px * var(--fs))", tail)
+        self.assertIn(".mpop-name span{flex:0 1 auto", tail, "태그가 먼저 줄어 닉네임 자리 확보")
+
+    def test_341_red_name_tag_format(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        # 레드(row-reverse)는 태그# 닉네임, 블루는 닉네임 #태그 그대로
+        self.assertIn("side === 'red' ? esc(tag) + '#' : '#' + esc(tag)", js)
+
+    def test_344_itier_badge_colors(self):
+        app = read(os.path.join(WEB, "app.js"))
+        styles = read(os.path.join(WEB, "styles.css"))
+        popup_js = read(os.path.join(WEB, "popup.js"))
+        popup_css = read(os.path.join(WEB, "popup.css"))
+        for n in (1, 2, 3):
+            self.assertIn(f"it.classList.toggle('it{n}'", app)
+            self.assertIn(f".itier.it{n}{{", styles)
+            self.assertIn(f".bd-inner.it{n}", popup_css)
+        self.assertIn("#e5484d", styles)   # 1티어 빨강
+        self.assertIn("#3e8ef7", styles)   # 2티어 파랑
+        self.assertIn("#ffd43b", styles)   # 3티어 노랑
+        self.assertIn("function itierCls(v)", popup_js)
+
+    def test_02b5_mdp_draw_glow_inset(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.02b #5·#6·#7]", 1)[1]
+        self.assertIn(".mdp-draw{left:34px; right:34px;", tail)
+        self.assertIn("0 0 56px", tail)
+        self.assertNotIn("0 0 96px", tail)
+
+    def test_02b6_chip_wr_games_left_aligned(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        chip = js.split("function mdpChip", 1)[1].split("function mdpLaneBlock", 1)[0]
+        self.assertNotIn('class="nm"', chip)
+        self.assertIn('class="wr"><b>${w}%</b>', chip)
+        self.assertIn('class="rec">${c.games || 0}판', chip)
+        tail = css.split("[v84.38.02b #5·#6·#7]", 1)[1]
+        self.assertIn(".bk-chips{justify-content:flex-start}", tail)
+
+    def test_02b7_matchup_footer_removed(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        self.assertNotIn("mpop-foot", js)
+        self.assertNotIn("ESC</b> 또는 가운데 창 클릭으로 닫기", js)
+        self.assertNotIn("ESC</b> 또는 이 창 클릭으로 닫기", js)
+        self.assertNotIn("님의 내전 기록", js)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

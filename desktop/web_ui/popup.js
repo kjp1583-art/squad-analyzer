@@ -58,6 +58,11 @@
   function hasNum(v) {
     return v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v)) && isFinite(Number(v));
   }
+  // [v84.38.02b id 344] 내부티어 배지 색상 — 1티어 빨강 · 2티어 파랑 · 3티어 노랑
+  function itierCls(v) {
+    const m = /^([123])/.exec(String(v || '').trim());
+    return m ? ' it' + m[1] : '';
+  }
   function fmtMetric(k, v) {
     if (!hasNum(v)) return '—';
     const m = METRICS.find((x) => x.k === k);
@@ -313,12 +318,15 @@
       </div>`;
     }).join('');
 
+    // [v84.38.02b id 341-1] 고승률 목록에도 있는 챔피언은 포인트 픽에서 테두리 강조
+    const bestNames = new Set(((d.best || []).slice(0, 3)).map((c) => String(c.name || '').trim()).filter(Boolean));
     const picks = ((d.most || []).slice(0, 5)).map((c) => {
       const rec = (c.wins != null && c.losses != null)
         ? `<b class="w">${c.wins}</b>W <b class="l">${c.losses}</b>L`
         : (c.games ? `${c.games}판` : '—');
+      const isBest = bestNames.has(String(c.name || '').trim());
       return `
-      <div class="mpop-champ">
+      <div class="mpop-champ${isBest ? ' is-best' : ''}"${isBest ? ' title="고승률 목록에도 있어요"' : ''}>
         <span class="tile"><i>${esc((c.name || '?').slice(0, 1))}</i>${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">` : ''}</span>
         <span class="nm">${esc(c.name)}</span>
         <span class="rec">${rec}</span>
@@ -351,12 +359,12 @@
           <span class="mpop-role">${POS_SVG[mainKey] || ''}<i>${esc(POS_LABEL[mainKey] || '선택')}</i></span>
           <div class="mpop-id">
             <span class="mpop-picked"><s></s>선택한 멤버</span>
-            <div class="mpop-name"><b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}</div>
+            <div class="mpop-name"><b>${esc(nick)}</b>${tag ? `<span>${side === 'red' ? esc(tag) + '#' : '#' + esc(tag)}</span>` : ''}</div>
             <div class="mpop-tierline">
               ${tierImg}
               <b>${esc(d.tierLabel || '언랭')}</b>
               <em>${d.lp} LP</em>
-              <em class="mpop-inner" title="내부티어"><i>내부티어</i>${inner}</em>
+              <em class="mpop-inner${itierCls(d.internalTier)}" title="내부티어"><i>내부티어</i>${inner}</em>
             </div>
           </div>
           <div class="mpop-lanes">
@@ -389,7 +397,7 @@
         </section>
       </div>
 
-      <div class="mpop-foot"><b>ESC</b> 또는 가운데 창 클릭으로 닫기<span>${esc(nick)} 님의 내전 기록</span></div>`;
+      `;
     return art;
   }
 
@@ -430,7 +438,7 @@
           <div class="mpop-sec-head"><h4>고승률 챔피언</h4></div>
         </section>
       </div>
-      <div class="mpop-foot"><b>ESC</b> 또는 이 창 클릭으로 닫기</div>`;
+      `;
     return art;
   }
 
@@ -717,11 +725,9 @@
       : '<span class="pt is-empty">?</span>';
     const wr = hasNum(c.wr) ? Number(c.wr) : 0;
     const w = wr.toFixed(wr % 1 === 0 ? 0 : 1);
-    const rec = kind === 'best'
-      ? `<b>${w}%</b> ${c.games || 0}판`
-      : `<b>${c.games || 0}판</b> ${w}%`;
+    // [v84.38.02b #6] 챔피언 이름 제거 — 윗줄 승률, 아랫줄 판수 (이름은 title 로만)
     return `<span class="chip" title="${esc(c.name)} · ${c.games || 0}판 · 승률 ${w}%">
-      ${pt}<span class="tx"><span class="nm">${esc(c.name)}</span><span class="rec">${rec}</span></span></span>`;
+      ${pt}<span class="tx"><span class="wr"><b>${w}%</b></span><span class="rec">${c.games || 0}판</span></span></span>`;
   }
 
   function mdpLaneBlock(m, pos) {
@@ -806,7 +812,7 @@
           <span class="mdp-badges">
             ${tierImg}
             <span class="bd bd-soft">${tierTxt}</span>
-            ${m.internalTier ? `<span class="bd bd-inner"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}
+            ${m.internalTier ? `<span class="bd bd-inner${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}
             ${mdpLaneBadge(m.mainPos, 'main')}
             ${mdpLaneBadge(m.subPos, 'sub')}
           </span>
@@ -1670,7 +1676,7 @@
       if (m) {
         const lanes = [m.mainLabel || POS_LABEL[m.mainPos] || '', m.subLabel || POS_LABEL[m.subPos] || '']
           .filter((x, i, a) => x && x !== '없음' && a.indexOf(x) === i);
-        meta.innerHTML = (m.internalTier ? `<span class="gm-badge it"><i>내부티어</i>${esc(m.internalTier)}</span>` : '')
+        meta.innerHTML = (m.internalTier ? `<span class="gm-badge it${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : '')
           + `<span class="gm-badge tier"><i>롤티어</i>${esc(m.tierLabel || '언랭')}${m.lp != null ? ' ' + esc(m.lp) + 'LP' : ''}</span>`
           + (lanes.length ? `<span class="gm-badge lane"><i>라인</i>${esc(lanes.join(' · '))}</span>` : '');
         meta.hidden = false;

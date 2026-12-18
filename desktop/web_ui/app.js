@@ -430,7 +430,11 @@
       it.textContent = v;
       it.hidden = !v;
       it.dataset.tier = v;
-      it.classList.toggle('is-high', /^[01]/.test(v));       // 0·1티어는 금색으로 조금 더 눈에 띄게
+      it.classList.toggle('is-high', /^0/.test(v));          // 0티어는 금색 유지
+      // [v84.38.02b id 344] 내부티어 배지 색상 — 1티어 빨강 · 2티어 파랑 · 3티어 노랑
+      it.classList.toggle('it1', /^1/.test(v));
+      it.classList.toggle('it2', /^2/.test(v));
+      it.classList.toggle('it3', /^3/.test(v));
     }
     const st = $('[data-stier]', el);
     if (st) {

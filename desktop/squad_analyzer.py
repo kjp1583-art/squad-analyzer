@@ -75,11 +75,11 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # 🧪 [2026-12-17 22차 정식 릴리스] version.txt와 항상 같은 번호를 쓴다.
 #    테스트 빌드 산출물은 update_guard 가 보는 표식(testbuild.txt 등)으로 자동 업데이트를 막고,
 #    정식 릴리스 zip 에는 표식이 없어 자동 업데이트가 정상 동작한다.
-# 🧪 [2026-12-18 24차 아리 규약] 테스트 빌드는 정식 번호 뒤에 .01b→.02b→.03b 를 붙인다
-#    (v84.38.01b). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
+# 🧪 [2026-12-18 아리 규약] 테스트 빌드는 정식 번호 뒤에 .01b→.02b→.03b 를 붙인다
+#    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.01b"
+CURRENT_VERSION = "84.38.02b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip

@@ -786,3 +786,8 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
   .act-scrim{padding:12px}
   .scrim-log{max-height:120px}
 }
+
+/* 🏗️ [v84.38.02b id 344] 메인 카드 내부티어 배지 색상 — 1티어 빨강 · 2티어 파랑 · 3티어 노랑 (0티어 금색 유지) */
+.itier.it1{color:#fff; border-color:#c92a2e; background:linear-gradient(180deg,#e5484d,#c92a2e)}
+.itier.it2{color:#fff; border-color:#2f6fd0; background:linear-gradient(180deg,#3e8ef7,#2f6fd0)}
+.itier.it3{color:#3a2c00; border-color:#d9a400; background:linear-gradient(180deg,#ffd43b,#f5c518)}
