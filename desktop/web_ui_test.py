@@ -5167,6 +5167,14 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertNotIn("ESC</b> 또는 이 창 클릭으로 닫기", js)
         self.assertNotIn("님의 내전 기록", js)
 
+    def test_02b8_all_position_ring_icon(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("ALL: '<svg viewBox=\"0 0 34 34\"", js)
+        seg = js.split("ALL: '<svg", 1)[1].split("</svg>", 1)[0]
+        self.assertEqual(seg.count("A13.26,13.26"), 5, "5분할 링")
+        self.assertIn('r="3.4"', seg, "중앙 코어 반지름 10%")
+        self.assertIn("currentColor", seg)
+
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
         self.assertNotIn("7일 무료 체험", self.src)

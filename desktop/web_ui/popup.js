@@ -29,6 +29,8 @@
     MIDDLE: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity=".5" fill="currentColor" fill-rule="evenodd" d="M30,12.968l-4.008,4L26,26H17l-4,4H30ZM16.979,8L21,4H4V20.977L8,17,8,8h8.981Z"/><polygon fill="currentColor" points="25 4 4 25 4 30 9 30 30 9 30 4 25 4"/></svg>',
     BOTTOM: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity=".5" fill="currentColor" fill-rule="evenodd" d="M13,20h7V13H13v7ZM4,4V26.984l3.955-4L8,8,22.986,8l4-4H4Z"/><polygon fill="currentColor" points="29.997 5.955 25 11 25 25 11 25 5.955 29.997 30 30 29.997 5.955"/></svg>',
     UTILITY: '<svg viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M26,13c3.535,0,8-4,8-4H23l-3,3,2,7,5-2-3-4h2ZM22,5L20.827,3H13.062L12,5l5,6Zm-5,9-1-1L13,28l4,3,4-3L18,13ZM11,9H0s4.465,4,8,4h2L7,17l5,2,2-7Z"/></svg>',
+    // [v84.38.02b #8] 전라인(ALL) — 5분할 서클 링(간격 14도·바깥 39%·안쪽 21%) + 중앙 코어(10%), 단색 currentColor
+    ALL: '<svg viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" d="M18.62,3.84 A13.26,13.26 0 0 1 29.02,11.40 L23.47,13.98 A7.14,7.14 0 0 0 17.87,9.91 Z M30.02,14.47 A13.26,13.26 0 0 1 26.04,26.70 L21.87,22.22 A7.14,7.14 0 0 0 24.01,15.64 Z M23.43,28.60 A13.26,13.26 0 0 1 10.57,28.60 L13.54,23.24 A7.14,7.14 0 0 0 20.46,23.24 Z M7.96,26.70 A13.26,13.26 0 0 1 3.98,14.47 L9.99,15.64 A7.14,7.14 0 0 0 12.13,22.22 Z M4.98,11.40 A13.26,13.26 0 0 1 15.38,3.84 L16.13,9.91 A7.14,7.14 0 0 0 10.53,13.98 Z"/><circle cx="17" cy="17" r="3.4" fill="currentColor"/></svg>',
     NONE: ''
   };
 
