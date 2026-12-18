@@ -5061,7 +5061,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.05b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.06b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5338,6 +5338,24 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("@media (max-width:1700px)", tail, "1600 부포지션 간격 축소")
         self.assertIn("@media (max-width:1400px) and (max-height:760px)", tail, "1280x720 부포지션 숨김")
         self.assertIn(".lobby-row .rr-role .rr-subs{display:none}", tail)
+
+    def test_06b_id414_common_and_yumi(self):
+        # [v84.38.06b id 414] 공통 8건 + 유미 프리셋 1건
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.06b id 414]", 1)[1]
+        self.assertIn(".mpop-center .mpop-k{width:96px", tail, "1600 6지표 상자 축소")
+        self.assertIn(".mpop-center .mpop-sec.picks .mpop-sec-head h4", tail, "POINT PICKS 폰트 축소")
+        self.assertIn(".mpop-champ .nm{font-size:calc(13.5px", tail, "포인트픽 이름 축소")
+        self.assertIn(".mpop-champ .rec{font-size:calc(12px", tail, "포인트픽 승패 축소")
+        self.assertIn("border-radius:999px", tail, "1280 알약 상자")
+        self.assertIn(".lobby-row{flex:0 0 auto; min-height:34px", tail, "1280 대기실 상자 확보")
+        self.assertIn("grid-template-columns:66px minmax(0,1fr) 152px", tail, "내부티어 잘림")
+        self.assertIn('.mpop[data-preset="yumi"] .mpop-best-row .n{font-size:calc(15.5px', tail, "유미 고승률 폰트 축소")
+        pjs = read(os.path.join(WEB, "popup.js"))
+        self.assertNotIn("<h4>6 METRICS</h4>", pjs, "6 METRICS 텍스트·상자 제거")
+        self.assertIn("box.clientHeight - 45", pjs, "복원 후 줄 높이 재측정")
+        self.assertIn("lb.style.removeProperty('--lrow-h')", pjs, "resize 시 줄 높이 초기화")
+
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

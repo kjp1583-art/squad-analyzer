@@ -1619,3 +1619,48 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
 @media (max-width:1400px) and (max-height:760px){
   .lobby-row .rr-role .rr-subs{display:none}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.06b id 414] 아리님 수정 9건 (공통 8 + 유미 프리셋 1)
+   1) 1600 매치업 6지표 상자 축소 2) 1600 POINT PICKS 폰트 축소
+   3) 1600 양옆 포인트픽 이름·승패 축소 4) 6 METRICS 제거(JS)
+   5) 1280 6지표 알약 상자 6) 1280 대기실 리스트 상자 확보
+   7) 1600 블루 내부티어 잘림 8) 창 복원 시 리스트 높이(JS+아래)
+   유미1) 1600 고승률 챔피언 폰트 축소
+   ══════════════════════════════════════════════════════════════════ */
+@media (max-width:1700px){
+  /* 1) 가운데 6지표 상자 — 118px 고정폭을 1600에서 줄인다 */
+  .mpop-center .mpop-k{width:96px; min-width:96px; padding:4px 6px; border-radius:8px}
+  .mpop-center .mpop-k b{font-size:calc(13px * var(--fs)); letter-spacing:1.4px; text-indent:1.4px}
+  .mpop-k i{font-size:calc(9px * var(--fs))}
+  /* 2) POINT PICKS 라벨 폰트 축소(고승률 라벨도 같은 결) */
+  .mpop-center .mpop-sec.picks .mpop-sec-head h4,
+  .mpop-center .mpop-sec.best .mpop-sec-head h4{font-size:calc(12px * var(--fs)); letter-spacing:1.1px; padding:2px 8px}
+  /* 3) 양옆 상세 팝업 포인트픽 챔피언 이름·승패 축소 */
+  .mpop-champ .nm{font-size:calc(13.5px * var(--fs))}
+  .mpop-champ .rec{font-size:calc(12px * var(--fs))}
+  /* 7) 블루(양쪽 공통) 내부티어 배지 잘림 — 라인 박스를 양쪽 같이 줄여 이름 칸을 넓히고 배지는 줄지 않게 */
+  .mpop-hero{grid-template-columns:66px minmax(0,1fr) 152px; gap:10px}
+  .mpop-tierline{gap:5px}
+  .mpop-tier{width:24px; height:24px}
+  .mpop-tierline b{font-size:calc(12.5px * var(--fs))}
+  .mpop-tierline em{font-size:calc(10.5px * var(--fs)); padding:2px 7px; flex:0 0 auto; white-space:nowrap}
+  .mpop-tierline em.mpop-inner{flex:0 0 auto}
+  /* 유미1) 고승률 챔피언 이름·승률·판수 폰트 축소 */
+  .mpop[data-preset="yumi"] .mpop-best-row .n{font-size:calc(15.5px * var(--fs))}
+  .mpop[data-preset="yumi"] .mpop-best-row .val b{font-size:calc(20px * var(--fs))}
+  .mpop[data-preset="yumi"] .mpop-best-row .val i{font-size:calc(11.5px * var(--fs))}
+}
+/* 5) 1280x720 6지표 — 기존 알약 형태 상자로 */
+@media (max-width:1400px){
+  .mpop-center .mpop-k{border-radius:999px; padding:4px 8px}
+}
+/* 6·8) 낮은 창(1280x720 포함) 대기실 — 줄을 찌그러뜨리지 말고 최소 높이를 지키며 목록만 스크롤.
+   popup.css가 styles.css 뒤에 실려 기존 flex:1 규칙이 최소 높이를 덮던 것을 여기서 되돌린다. */
+@media (max-height:820px){
+  .lobby-list{overflow-y:auto; overflow-x:hidden; padding-right:2px; scrollbar-width:thin}
+  .lobby-row{flex:0 0 auto; min-height:34px; padding:2px 7px}
+  .lobby-list.is-filtered .lobby-row{flex:0 0 var(--lrow-h, 34px); min-height:34px}
+  .lobby-row .rr-id{overflow:hidden}
+  .lobby-row .rr-role{flex:0 0 auto}
+}

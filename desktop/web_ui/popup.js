@@ -458,7 +458,7 @@
         </section>
 
         <section class="mpop-sec metrics">
-          <div class="mpop-sec-head"><h4>6 METRICS</h4></div>
+          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>  <!-- [v84.38.06b id 414-4] 6 METRICS 텍스트·상자 제거, 높이 맞춤용 빈 자리만 -->
           <div class="mpop-metrics">${rows}</div>
         </section>
 
@@ -1167,6 +1167,11 @@
     if (!filtered && rows.length) {
       const probe = box.querySelector('.lobby-row');
       if (probe) box.style.setProperty('--lrow-h', probe.getBoundingClientRect().height.toFixed(1) + 'px');
+    } else if (filtered) {
+      // [v84.38.06b id 414-8] 창 축소 때 잰 줄 높이가 복원 후에도 남아 리스트가 눌리던 문제 —
+      // 필터 상태에서도 현재 목록 높이 기준 10명분으로 다시 잰다.
+      const h = (box.clientHeight - 45) / 10;
+      if (h > 20) box.style.setProperty('--lrow-h', h.toFixed(1) + 'px');
     }
     box.classList.toggle('is-filtered', filtered);
     const sig = JSON.stringify([rows, filtered, f]);
@@ -2013,7 +2018,12 @@
       });
       // 🏗️ [19차 id 260] 설정창을 열면 매치업 팝업·대기실 상세를 함께 닫는다(app.js openDrawer 가 알린다).
       window.addEventListener('squad:closepanels', () => { closeAll(); if (MDP.name) mdpClose(); });
-      window.addEventListener('resize', () => { layout(); mdpLayout(); if (S.modalKind === 'hex') placeHexModal(); });
+      window.addEventListener('resize', () => {
+        layout(); mdpLayout(); if (S.modalKind === 'hex') placeHexModal();
+        // [v84.38.06b id 414-8] 크기 변경 후 대기실 줄 높이를 현재 창 기준으로 다시 잰다
+        const lb = $('#lobbyList');
+        if (lb) { lb.style.removeProperty('--lrow-h'); lb._sig = null; buildLobby(); }
+      });
     }
   }
 
