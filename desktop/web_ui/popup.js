@@ -466,7 +466,7 @@
           <div class="mpop-sec-head"><h4>POINT PICKS</h4></div>
         </section>
         ${displayPreset() === 'yumi' ? `<section class="mpop-sec best">
-          <div class="mpop-sec-head"><h4>고승률 챔피언</h4></div>
+          <div class="mpop-sec-head"><h4>상대 전적</h4></div>  <!-- [v84.38.07b id 417] 유미 프리셋 라벨 변경 -->
         </section>` : ''}
 
       </div>

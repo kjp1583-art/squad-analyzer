@@ -2623,7 +2623,7 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertIn("preset === 'yumi'", side_block, "[v84.38.03b] 유미 프리셋만 고승률 영역 복구")
         cen_block = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
         self.assertIn("POINT PICKS", cen_block)
-        self.assertIn("고승률 챔피언", cen_block)   # [v84.38.03b] 유미 프리셋 라벨 복구
+        self.assertIn("상대 전적", cen_block)   # [v84.38.07b id 417] 유미 프리셋 라벨 변경
         self.assertNotIn('class="mc-void"', js)
         self.assertNotIn(".mc-void{", self.popup_css)
         self.assertIn("mpop-inner", js)
@@ -3286,7 +3286,7 @@ class TwelfthBuild12Test(unittest.TestCase):
         self.assertIn(".mpop-center .mpop-sec-head{justify-content:center; padding:0}", css, "x축 가운데 정렬")
         js = self.popup_js
         self.assertIn("<h4>POINT PICKS</h4>", js)
-        self.assertIn("<h4>고승률 챔피언</h4>", js)   # [v84.38.03b] 유미 프리셋에서만 렌더
+        self.assertIn("<h4>상대 전적</h4>", js)   # [v84.38.07b id 417] 유미 프리셋에서만 렌더
 
     # ── 3. id 206-3-1·2: 초록 세로선 + 조금 느린 등장 ─────────────────
     def test_id206_3_draw_line_and_timing(self):
@@ -5061,7 +5061,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.06b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.07b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5355,6 +5355,21 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertNotIn("<h4>6 METRICS</h4>", pjs, "6 METRICS 텍스트·상자 제거")
         self.assertIn("box.clientHeight - 45", pjs, "복원 후 줄 높이 재측정")
         self.assertIn("lb.style.removeProperty('--lrow-h')", pjs, "resize 시 줄 높이 초기화")
+
+
+    def test_07b_id417_common_and_yumi(self):
+        # [v84.38.07b id 417] 공통 5건 + 유미 프리셋 1건
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.07b id 417]", 1)[1]
+        self.assertIn('.rr-subs[data-count="3"]', tail, "1920 부라인 3개 간격 축소")
+        self.assertIn("gap:0; bottom:-6px", tail)
+        self.assertIn(".mpop-k i{white-space:nowrap", tail, "KDA 부제 밀림 수정")
+        self.assertIn(".mpop-center .mpop-k{width:88px", tail, "1600 6지표 상자 축소")
+        self.assertIn(".mpop-center .mpop-k{width:80px", tail, "1280 6지표 알약 축소")
+        self.assertIn("grid-template-columns:50px minmax(0,1fr); grid-template-rows:auto auto", tail, "1280 헤더 2단 복원")
+        pjs = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("<h4>상대 전적</h4>", pjs, "유미 라벨 변경")
+        self.assertNotIn("<h4>고승률 챔피언</h4>", pjs)
 
 
     def test_24_no_pro_trial(self):
