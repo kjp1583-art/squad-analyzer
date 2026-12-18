@@ -1185,8 +1185,9 @@ class BriefPresetTest(unittest.TestCase):
         self.assertIn('id="briefSeg"', self.html)
         self.assertIn('data-brief="normal"', self.html)
         self.assertIn('data-brief="ahri"', self.html)
-        # [16차 id 243] 아리님 문구로 교체(2026-12-17 18:05 요청)
-        self.assertIn("일반은 기본 브리핑 세팅, 아리는 아리님이 제작하고 있는 다른 형태의 브리핑 프리셋이에요.", self.html)
+        # [v84.38.02b #11] '일반'→'유미', 설명 문구 제거
+        self.assertIn('<button data-brief="normal">유미</button>', self.html)
+        self.assertNotIn("일반은 기본 브리핑 세팅", self.html)
         fields = re.search(r"const SETTING_FIELDS = \[(.*?)\]", self.js, re.S).group(1)
         self.assertIn("briefPreset", fields, "dirty·저장·경고 원복에 포함")
         self.assertIn("brief_preset", self.js)
@@ -4219,8 +4220,10 @@ class SixteenthBuild16Test(unittest.TestCase):
 
     # ── 11. id 243 브리핑 프리셋 설명 문구 ─────────────────────────
     def test_id243_brief_preset_wording(self):
+        # [v84.38.02b #11] 브리핑 프리셋 '일반'→'유미', 설명 문구 제거
         html = read(os.path.join(WEB, "index.html"))
-        self.assertIn("일반은 기본 브리핑 세팅, 아리는 아리님이 제작하고 있는 다른 형태의 브리핑 프리셋이에요.", html)
+        self.assertIn('<button data-brief="normal">유미</button>', html)
+        self.assertNotIn("일반은 기본 브리핑 세팅", html)
         self.assertNotIn("기존 브리핑을 모두 비운 아리님 전용 프리셋", html)
 
     # ── 10. id 242 설정 테마 색에서 '내 이미지' 칸 제거 ──────────────
@@ -4286,8 +4289,8 @@ class SeventeenthBuild17Test(unittest.TestCase):
         self.assertIn("else open(side, idx);", slot)
         # ✕ 버튼·ESC 닫기는 유지
         self.assertIn("if (S.blue || S.red) closeAll();", js, "ESC 로는 그대로 닫힌다")
-        # 좌우 창 안내 문구도 새 동작(가운데 창 클릭)에 맞춘다
-        self.assertIn("또는 가운데 창 클릭으로 닫기", js)
+        # [v84.38.02b #7] 매치업 팝업 하단 푸터 안내 문구 전부 제거
+        self.assertNotIn("또는 가운데 창 클릭으로 닫기", js)
 
     # ── 4. id 247 대기실 상세 열기/닫기 애니메이션을 조금 더 천천히 ────
     def test_id247_mdp_slower(self):
@@ -4402,10 +4405,9 @@ class EighteenthBuild18Test(unittest.TestCase):
         self.assertIn("if (S.blue || S.red) closeAll();", js, "ESC")
         self.assertIn("mpop-x", read(os.path.join(WEB, "popup.css")))
         self.assertIn('class="mpop-x"', js, "창마다 ✕ 버튼이 그대로 있다")
-        # 안내 문구 — 가운데 창을 누르면 닫힌다
-        self.assertIn("<b>ESC</b> 또는 이 창 클릭으로 닫기", js)
-        self.assertIn("또는 가운데 창 클릭으로 닫기", js)
-        self.assertNotIn("또는 바깥 클릭으로 닫기<span>", js, "매치업 좌우 창 안내 문구 갱신")
+        # [v84.38.02b #7] 매치업 팝업 하단 푸터 안내 문구 전부 제거
+        self.assertNotIn("<b>ESC</b> 또는 이 창 클릭으로 닫기", js)
+        self.assertNotIn("또는 가운데 창 클릭으로 닫기", js)
 
     # ── 2. id 255 열림 선이 0px 에서 자라나고, 열기가 더 천천히 ─────────
     def test_id255_line_grows_from_zero(self):
