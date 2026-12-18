@@ -1945,7 +1945,7 @@ class TwentyFirstBuild21Test(unittest.TestCase):
     def test_id274_clean_settings_accepts_new_keys(self):
         clean, dropped = M.clean_settings({"win_preset": "compact", "coach_token": " ab c-123 ",
                                           "coach_token_clear": False})
-        self.assertEqual(clean["win_preset"], "compact")
+        self.assertEqual(clean["win_preset"], "1280x720", "예전 compact는 새 프리셋으로 정규화(23차 id 287)")
         self.assertEqual(clean["coach_token"], "abc-123", "공백만 제거")
         bad, dr = M.clean_settings({"win_preset": "huge"})
         self.assertNotIn("win_preset", bad)
@@ -1955,7 +1955,7 @@ class TwentyFirstBuild21Test(unittest.TestCase):
 
     def test_id274_settings_json_reports_preset_and_pro(self):
         st = U.settings_json({"win_preset": "wide", "coach_token": "tok-1234-abcd"})
-        self.assertEqual(st["winPreset"], "wide")
+        self.assertEqual(st["winPreset"], "1600x900", "예전 wide는 새 프리셋으로 정규화(23차 id 287)")
         self.assertTrue(st["pro"]["has"])
         self.assertIn("abcd", st["pro"]["hint"])
         self.assertNotIn("tok-1234-abcd", json.dumps(st), "토큰 원문은 화면으로 내려보내지 않는다")
@@ -1973,7 +1973,7 @@ class TwentyFirstBuild21Test(unittest.TestCase):
         api = M.WebApi()
         w = W(); api.attach(w)
         self.assertTrue(api.apply_win_preset("compact")["ok"])
-        self.assertEqual(w.sizes[-1], (1280, 950))
+        self.assertEqual(w.sizes[-1], (1280, 720), "예전 compact도 새 크기로(23차 id 287)")
         self.assertTrue(api.apply_win_preset("max")["ok"])
         self.assertTrue(w.maxed)
         self.assertFalse(api.apply_win_preset("nope")["ok"])
@@ -1990,7 +1990,7 @@ class TwentyFirstBuild21Test(unittest.TestCase):
 
     def test_id274_web_settings_blocks_exist(self):
         self.assertIn('id="winSeg"', self.html)
-        for k in ("auto", "compact", "standard", "wide", "max"):
+        for k in ("min", "1280x720", "1600x900", "1920x1080", "max"):
             self.assertIn('data-win="%s"' % k, self.html)
         self.assertIn('id="proTokenInput"', self.html)
         self.assertIn('id="proTokenSave"', self.html)
@@ -3535,12 +3535,14 @@ class ThirteenthBuild13Test(unittest.TestCase):
 
     # ── 1. 최소 창 크기 사실을 코드에서 확인 ─────────────────────────
     def test_id212_min_window_size_matches_code(self):
-        self.assertIn("min_size=(1180, 720)", self.mode_src,
-                      "일반 모드(pywebview) 최소 창 = 1180×720")
+        self.assertIn("min_size=WIN_MIN_SIZE", self.mode_src,
+                      "일반 모드(pywebview) 최소 창 = WIN_MIN_SIZE")
+        self.assertIn("WIN_MIN_SIZE = (1024, 576)", self.mode_src,
+                      "23차 id 287: 최소 프리셋 1024×576이 막히지 않게")
         self.assertIn("WIN_MIN_W, WIN_MIN_H = 1200, 760", self.src,
                       "저사양(tkinter) 화면은 1200×760")
-        # 두 값 중 더 빡빡한 쪽(1180×720)을 CSS 미디어쿼리가 덮어야 한다
-        self.assertIn("최소 창 크기(웹 창 min_size 1180×720)", self.css)
+        # 웹 최소 창(1024×576, 23차 id 287)을 CSS 미디어쿼리가 덮어야 한다
+        self.assertIn("최소 창 크기(웹 창 min_size 1024×576)", self.css)
         self.assertTrue(self.media_block(self.css, "(max-width:1400px)"), "좁은 폭 대응 미디어쿼리")
         self.assertTrue(self.media_block(self.css, "(max-height:820px)"), "낮은 높이 대응 미디어쿼리")
         self.assertTrue(self.media_block(self.popup_css, "(max-width:1400px)"))
@@ -4801,7 +4803,7 @@ class TwentySecondBuild22Test(unittest.TestCase):
         self.assertIn("is-update", seg, "열린 창은 열림 애니메이션을 재생하지 않는다")
         self.assertIn("MDP.forceLayout = true", seg, "보이기 전에 자리를 잡는다")
         self.assertIn("mdpLayout();\n      MDP.forceLayout = false;\n      st.hidden = false;", seg)
-        self.assertIn("MDP.sig = null", self.pjs, "닫으면 다음에 '처음 열기'")
+        self.assertIn("MDP.cachedName", self.pjs, "23차 id 289: 닫은 DOM은 재사용")
         self.assertIn("function mdpPatchMetrics(m)", self.pjs)
         self.assertIn(".mdp.is-update{animation:none}", self.pcss)
 
@@ -4845,6 +4847,268 @@ class TwentySecondBuild22Test(unittest.TestCase):
         self.assertIn('APP_CONFIG["ari_art_uses"]', apply)
         self.assertIn('_push_versions_async(force=True)', apply, "켜면 VERSIONS 열도 바로 갱신")
         self.assertIn("def _ari_art_state()", self.src)
+
+
+class AriNameTag290Test(unittest.TestCase):
+    """🏷️ [23차 id 290] 메인 10인 카드 닉네임 #태그 — 작게·은은하게."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+
+    def test_290_name_split_and_tag_span(self):
+        self.assertIn('<span data-name-main>대기 중...</span>'
+                      '<span class="name-tag" data-name-tag hidden></span>', self.js)
+        seg = self.js[self.js.index("function setSlotName(el, name)"):]
+        seg = seg[:seg.index("function renderSlot")]
+        self.assertIn("full.lastIndexOf('#')", seg, "마지막 # 기준 분리")
+        self.assertIn("cut > 0 && cut < full.length - 1", seg, "# 없거나 태그 비면 통째로")
+        self.assertIn("tagEl.hidden = !tag", seg)
+        self.assertIn("setSlotName(el, slot.name || '대기 중...')", self.js)
+
+    def test_290_tag_smaller_and_fainter(self):
+        body = self.css.split(".name-tag{", 1)[1].split("}", 1)[0]
+        self.assertIn("font-size:.62em", body, "닉네임보다 작게(상대 크기라 창·글자 설정 연동)")
+        self.assertIn("opacity:.55", body, "불투명도 낮춰 은은하게")
+        self.assertIn(".name-tag[hidden]{display:none}", self.css)
+
+
+class AriInternalTier291Test(unittest.TestCase):
+    """🎖️ [23차 id 291] 10인 카드 내부티어 배지 누락 — 데모 슬롯 itier + 시트 교체 가드."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+
+    def test_291_demo_slots_have_itier(self):
+        for fn in ("demo_state.json", "demo_state_full.json"):
+            with open(os.path.join(WEB, fn), encoding="utf-8") as f:
+                demo = json.load(f)
+            members = demo.get("members") or {}
+            filled = 0
+            for side in ("blue", "red"):
+                for slot in demo["teams"][side]["slots"]:
+                    if slot.get("empty"):
+                        continue
+                    self.assertIn("itier", slot, fn + " " + slot["name"])
+                    self.assertEqual(slot["itier"],
+                                     (members.get(slot["name"]) or {}).get("internalTier") or "",
+                                     fn + " " + slot["name"])
+                    filled += bool(slot["itier"])
+            self.assertGreaterEqual(filled, 6, fn + " 내부티어 배지가 전원 비면 안 된다")
+
+    def test_291_demo_overlay_backfills_itier(self):
+        seg = self.src[self.src.index("def _web_demo_overlay"):]
+        seg = seg[:seg.index("def _web_pro_user")]
+        self.assertIn('get("internalTier")', seg)
+        self.assertIn('tier_of(_s.get("name")', seg)
+
+    def test_291_load_clan_tiers_guard(self):
+        tree = ast.parse(self.src)
+        fn = next(n for n in tree.body
+                  if isinstance(n, ast.FunctionDef) and n.name == "load_clan_tiers")
+        ns = {"TIER_OF": {"기존": "1下"}, "TIER_NICK": {"별칭": "2上"},
+              "TIER_ORDER_LIST": ["0", "1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下"],
+              "tnorm": lambda s: str(s or "").split("#")[0].lower().replace(" ", ""),
+              "global_spreadsheet": None}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "<load_clan_tiers>", "exec"), ns)
+        load = ns["load_clan_tiers"]
+        load(rows=[["이름", "등급"], ["아무개", "1下"]])          # 헤더 불일치 → 유지
+        self.assertEqual(ns["TIER_OF"], {"기존": "1下"})
+        load(rows=[["닉네임", "티어"], ["아무개", "1下"]])        # 규모 미달(부분/오독) → 유지
+        self.assertEqual(ns["TIER_OF"], {"기존": "1下"})
+        rows = [["닉네임", "티어"]] + [["선수%d" % i, "2中"] for i in range(55)]
+        rows.append(["이상한값", "골드"])                        # 티어 형식 밖은 버린다
+        load(rows=rows)
+        self.assertEqual(ns["TIER_OF"].get("선수0"), "2中")
+        self.assertEqual(ns["TIER_OF"].get("별칭"), "2上", "닉변 별칭은 시트 교체에도 남는다")
+        self.assertNotIn("이상한값", ns["TIER_OF"])
+
+
+class TwentyThirdBuild23Test(unittest.TestCase):
+    """🏗️ [2026-12-18 아리 23차 id 287~289] 창 프리셋 5개 · 미저장 경고 · 상세 팝업 깜빡임."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.html = read(os.path.join(WEB, "index.html"))
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.pjs = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "styles.css"))
+        cls.pcss = read(os.path.join(WEB, "popup.css"))
+        cls.mode = read(UI_MODE_PATH)
+
+    # ── 287: 프리셋 5개 ─────────────────────────────────────────
+    def test_287_five_presets_exact_sizes(self):
+        self.assertEqual(M.WIN_PRESET_SIZES, {"min": (1024, 576), "1280x720": (1280, 720),
+                                              "1600x900": (1600, 900), "1920x1080": (1920, 1080)})
+        self.assertEqual(M.WIN_PRESET_KEYS, ("min", "1280x720", "1600x900", "1920x1080", "max"))
+        self.assertEqual(M.WIN_MIN_SIZE, (1024, 576), "최소 프리셋을 막는 하한 제거")
+        seg = self.html[self.html.index('id="winSeg"'):]
+        seg = seg[:seg.index("</div>")]
+        self.assertEqual(seg.count("data-win="), 5, "버튼은 정확히 5개")
+        for label in ("최소 크기", "1280×720", "1600×900", "1920×1080", "최대 크기"):
+            self.assertIn(label, seg)
+        self.assertIn("최소 크기 1024×576", self.html, "최소 크기=1024×576임을 안내에 명시")
+
+    def test_287_apply_each_preset_and_legacy(self):
+        class W:
+            maximized = False
+            def __init__(self): self.sizes = []; self.maxed = False
+            def resize(self, w, h): self.sizes.append((w, h))
+            def maximize(self): self.maxed = True
+            def restore(self): pass
+        api = M.WebApi(); w = W(); api.attach(w)
+        for key, size in (("min", (1024, 576)), ("1280x720", (1280, 720)),
+                          ("1600x900", (1600, 900)), ("1920x1080", (1920, 1080))):
+            self.assertTrue(api.apply_win_preset(key)["ok"], key)
+            self.assertEqual(w.sizes[-1], size, key)
+        self.assertTrue(api.apply_win_preset("max")["ok"]); self.assertTrue(w.maxed)
+        # 예전 키·미선택 호환
+        self.assertEqual(M.win_preset_key("compact"), "1280x720")
+        self.assertEqual(M.win_preset_key("standard"), "1600x900")
+        self.assertEqual(M.win_preset_key("wide"), "1600x900")
+        self.assertEqual(M.win_preset_key(""), "auto")
+        self.assertEqual(M.win_preset_key("huge", default=""), "")
+        clean, dropped = M.clean_settings({"win_preset": "min"})
+        self.assertEqual(clean["win_preset"], "min"); self.assertEqual(dropped, [])
+        self.assertEqual(U.settings_json({"win_preset": "min"})["winPreset"], "min")
+        self.assertEqual(U.settings_json({})["winPreset"], "auto", "미선택은 내부 기본값")
+        self.assertIn("min_size=WIN_MIN_SIZE", self.mode)
+        self.assertIn('kwargs["maximized"] = True', self.mode, "최대 크기는 시작부터 최대화")
+        self.assertIn("ui_mode.WIN_PRESET_SIZES[_preset]", self.src, "시작 크기가 저장 프리셋을 따른다")
+
+    # ── 288: 미저장 경고가 서랍 위에 ────────────────────────────
+    def test_288_warn_above_drawer(self):
+        def z(sel):
+            body = self.css.split(sel + "{", 1)[1].split("}", 1)[0]
+            return int(body.split("z-index:")[1].split(";")[0].split("}")[0].strip())
+        self.assertGreater(z(".modal-scrim"), z(".drawer"), "경고는 설정 서랍보다 위")
+        self.assertGreater(z(".modal-scrim"), z(".drawer-scrim"), "블러 배경보다 위(흐릿해지지 않음)")
+        self.assertLess(z(".modal-scrim"), z(".toast"), "토스트보다는 아래")
+        body = self.css.split(".modal-scrim{", 1)[1].split("}", 1)[0]
+        self.assertIn("pointer-events:auto", body, "버튼 클릭 가능")
+
+    # ── 289: 상세 팝업 반복 토글 깜빡임 ─────────────────────────
+    def test_289_mdp_dom_reused_on_reopen(self):
+        close = self.pjs[self.pjs.index("function mdpClose(quiet)"):]
+        close = close[:close.index("오른쪽 패널")]
+        self.assertNotIn("stage.innerHTML = ''", close, "닫을 때 DOM을 버리지 않는다")
+        self.assertIn("MDP.stage.hidden = true", close)
+        self.assertIn("MDP.cachedName = closingName", close)
+        render = self.pjs[self.pjs.index("function mdpRender()"):]
+        render = render[:render.index("function mdpMarkRow")]
+        self.assertIn("const reuse = reopen", render, "같은 사람·같은 내용이면 재사용")
+        self.assertIn("if (reuse) mdpPatchMetrics(m)", render, "재사용해도 지표는 최신")
+        self.assertIn("board.classList.add('mdp-open')", render)
+        self.assertIn("el.classList.remove('is-opening')", close, "펼치는 중 닫으면 애니메이션 겹침 방지")
+        # [24차 통합] v84.38 CPU 수정(PR #359)이 숨쉬기 무한 애니메이션 자체를 걷어내
+        # 23차의 '팝업 중 일시정지' 규칙은 더 이상 필요 없다 — 되살아나지 않는지 본다
+        self.assertNotIn("animation:breatheBlue", self.css, "무한 숨쉬기 애니메이션 금지(CPU)")
+        self.assertNotIn("animation:barPulse", self.css)
+        self.assertIn(".mdp.is-opening,.mdp.is-closing{will-change:clip-path,opacity}", self.pcss)
+
+    def test_297_tier_label_with_division(self):
+        # 아이언~다이아몬드: 디비전 숫자까지 (로마숫자·숫자 모두)
+        self.assertEqual(U.tier_label("PLATINUM", "IV"), "플래티넘 4")
+        self.assertEqual(U.tier_label("IRON", "I"), "아이언 1")
+        self.assertEqual(U.tier_label("DIAMOND", "2"), "다이아 2")
+        self.assertEqual(U.tier_label("EMERALD", "iii"), "에메랄드 3")
+        # 마스터 이상·언랭: 디비전 없음
+        self.assertEqual(U.tier_label("MASTER", "I"), "마스터")
+        self.assertEqual(U.tier_label("GRANDMASTER", ""), "그랜드마스터")
+        self.assertEqual(U.tier_label("CHALLENGER", "IV"), "챌린저")
+        self.assertEqual(U.tier_label("UNRANKED", "IV"), "언랭")
+        # 디비전 모르면 티어명만 (구버전 데이터 호환)
+        self.assertEqual(U.tier_label("GOLD", ""), "골드")
+        self.assertEqual(U.tier_label("GOLD", None), "골드")
+        # 슬롯 → 멤버/대기실까지 같은 tierLabel 이 흘러간다
+        slot = U.slot_json(({"name": "A#1", "puuid": "p1", "chosen_pos_icon": "TOP",
+                             "tier_icon": "PLATINUM", "lp": 12, "rank": "IV"}, {}), "blue")
+        self.assertEqual(slot["tierLabel"], "플래티넘 4")
+        slot2 = U.slot_json(({"name": "B#2", "puuid": "p2", "chosen_pos_icon": "TOP",
+                              "tier_icon": "MASTER", "lp": 300, "division": "I"}, {}), "blue")
+        self.assertEqual(slot2["tierLabel"], "마스터")
+        lobby = U.lobby_json([slot], [], {})
+        self.assertEqual(lobby[0]["tierLabel"], "플래티넘 4")
+        # LCU 경로: division 을 버리지 않는다
+        self.assertIn("q.get('division')", self.src)
+        self.assertIn("'rank': _rk.get(\"rank\", \"\")", self.src)
+
+    def test_285_mdp_head_line_removed(self):
+        """id 285 — 대기실 멤버 상세 팝업 좌측 상단 '대기실 멤버 상세 — 대기실 인원 리스트에서 선택' 문구 제거."""
+        self.assertNotIn("대기실 인원 리스트에서 선택", self.pjs, "헤더 안내 문구가 남아 있으면 안 된다")
+        for cls in ("mdp-sep", "mdp-kick", "mdp-picked"):
+            self.assertNotIn(cls, self.pjs, "헤더에서 문구·구분선을 통째로 걷어냈다")
+            self.assertNotIn(".%s{" % cls, self.pcss, "안 쓰는 스타일은 남기지 않는다")
+        head = self.pjs.split('<header class="mdp-head">', 1)[1].split("</header>", 1)[0]
+        self.assertIn("mdp-crest", head, "팀 문양·팀명·닫기 버튼은 그대로")
+        self.assertIn('class="mdp-team"', head)
+        self.assertIn('class="mdp-x"', head)
+        self.assertIn('aria-label="${esc(nick)} 멤버 상세"', self.pjs, "스크린리더용 이름은 유지")
+
+
+class TwentyFourthBuild24Test(unittest.TestCase):
+    """🧪 [2026-12-18 아리 24차 id 323~329] v84.38.01b 통합 빌드 세팅."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+
+    def test_24_version_label_and_marker(self):
+        self.assertIn('CURRENT_VERSION = "84.38.01b"', self.src)
+        # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
+        spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
+        self.assertIn("datas += [('testbuild.txt', '.')]", spec)
+
+    def test_24_vnum_reads_testbuild_label(self):
+        seg = self.src[self.src.index("def _vnum(v):"):]
+        seg = seg[:seg.index("if _vnum(latest_version)")]
+        ns = {"re": re}
+        exec(seg, ns)
+        self.assertEqual(ns["_vnum"]("84.38.01b"), (84, 38, 1))
+        self.assertEqual(ns["_vnum"]("v84.38"), (84, 38))
+        self.assertGreater(ns["_vnum"]("84.38.02b"), ns["_vnum"]("84.38.01b"))
+
+    def test_24_preview_is_ghost_unsubscribed(self):
+        seg = self.src[self.src.index("def _web_demo_overlay"):]
+        seg = seg[:seg.index("def _web_pro_user")]
+        self.assertIn('_app["pro"] = False', seg)
+        self.assertIn('"ready": False, "pro": False', seg)
+        self.assertIn("구독이 비활성", seg)
+
+    def test_331_line_completes_before_body_spreads(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        spread = css.split("@keyframes mdpSpread{", 1)[1].split("@keyframes", 1)[0]
+        # 가로줄이 다 그어지는 32%까지 본체는 투명, 38%에 가로줄 모양으로 이어받는다
+        self.assertIn("32%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:0}", spread)
+        self.assertIn("38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}", spread)
+        draw = css.split("@keyframes mdpDraw{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("32%{transform:scaleX(1); opacity:1}", draw, "줄 완성 시점과 본체 등장 시점이 맞는다")
+
+    def test_332_metric_subtitle_hidden_all_sizes(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        # 미디어쿼리 밖 기본 규칙에서 부제를 숨긴다(1600x900 포함 전 해상도)
+        base = css.split("@media", 1)[0]
+        self.assertIn(".mpop-k i{display:none}", base)
+        self.assertIn("min-width:0; width:auto; padding:2px 10px", base, "필도 슬림하게")
+
+    def test_333_matchup_header_no_member_detail_text(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertNotIn("mpop-kicker", js)
+        self.assertNotIn("mpop-kicker", css)
+        self.assertNotIn("mpop-topsep", js)
+        head = js.split('<div class="mpop-top">', 1)[1].split("</div>", 1)[0]
+        self.assertIn("mpop-team", head, "팀명은 그대로")
+        self.assertIn("mpop-x", head, "닫기 버튼은 그대로")
+
+    def test_24_no_pro_trial(self):
+        # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
+        self.assertNotIn("7일 무료 체험", self.src)
+        self.assertNotIn("체험 만료", self.src)
 
 
 if __name__ == "__main__":

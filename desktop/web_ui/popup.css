@@ -66,8 +66,6 @@
   filter:drop-shadow(0 0 10px color-mix(in srgb, var(--mp) 70%, transparent))}
 .mpop-team{font-size:calc(17px * var(--fs)); font-weight:900; letter-spacing:1.2px; color:var(--mp-fg);
   text-shadow:0 0 18px color-mix(in srgb, var(--mp) 60%, transparent); white-space:nowrap}
-.mpop-topsep{width:1px; height:14px; background:var(--line-strong)}
-.mpop-kicker{font-size:calc(12px * var(--fs)); font-weight:800; letter-spacing:.6px; color:var(--sub); white-space:nowrap}
 .mpop-x{margin-left:auto; width:30px; height:30px; flex:0 0 auto; display:flex; align-items:center;
   justify-content:center; cursor:pointer; appearance:none; border-radius:9px; line-height:1;
   color:var(--mut); background:color-mix(in srgb, var(--text) 5%, transparent); border:1px solid var(--line);
@@ -278,16 +276,17 @@
 
 .mpop-center .mpop-metric{align-items:center; padding:0}
 .mpop-center .mpop-metric + .mpop-metric{border-top:1px solid color-mix(in srgb, var(--text) 13%, transparent)}
-.mpop-k{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-  min-width:132px; padding:6px 10px 7px; border-radius:9px; text-align:center; line-height:1.05;
+/* 🏗️ [24차 id 332] 6지표 한글 부제는 전 해상도에서 숨기고 필을 슬림하게 —
+   21차 id 272의 최소창 규칙을 1600×900 포함 기본값으로 올렸다. */
+.mpop-k{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+  min-width:0; width:auto; padding:2px 10px; border-radius:9px; text-align:center; line-height:1.05;
   background:color-mix(in srgb, var(--bg) 62%, transparent);
   border:1px solid color-mix(in srgb, var(--text) 12%, transparent);
   box-shadow:inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent), 0 6px 18px rgba(0,0,0,.25)}
 .mpop-k b{font-family:"Squad Tech","Squad Display",var(--ff); font-size:calc(15px * var(--fs)); font-weight:700;
   letter-spacing:2px; text-indent:2px; color:var(--text); white-space:nowrap;
   text-shadow:0 0 16px color-mix(in srgb, var(--cyan) 40%, transparent)}
-.mpop-k i{font-family:"Squad Kr",var(--ff); font-style:normal; font-size:calc(10.5px * var(--fs)); font-weight:600;
-  color:var(--sub); letter-spacing:.1px; white-space:nowrap}
+.mpop-k i{display:none}   /* [24차 id 332] 한글 부제 숨김(전 해상도) */
 
 .mpop-center .mpop-foot{justify-content:center; letter-spacing:1.6px; font-size:calc(9px * var(--fs))}
 .mpop-center .mpop-foot span{display:none}
@@ -653,11 +652,8 @@ html[data-anim="off"] .mpop{animation:none}
   filter:drop-shadow(0 0 10px color-mix(in srgb, var(--mp) 66%, transparent))}
 .mdp-team{font-family:"Squad Tech",var(--ff); font-size:calc(15px * var(--fs)); font-weight:700;
   letter-spacing:1.3px; color:var(--mp-fg); text-shadow:0 0 16px color-mix(in srgb, var(--mp) 55%, transparent); white-space:nowrap}
-.mdp-sep{width:1px; height:13px; background:var(--line-strong); flex:0 0 auto}
-.mdp-kick{font-size:calc(11.5px * var(--fs)); font-weight:800; letter-spacing:.5px; color:var(--sub); white-space:nowrap}
-.mdp-picked{display:flex; align-items:center; gap:5px; margin-left:6px;
-  font-size:calc(9px * var(--fs)); font-weight:900; letter-spacing:1.5px; color:var(--mp-fg); opacity:.92}
-.mdp-picked s{width:13px; height:1px; text-decoration:none; background:currentColor; box-shadow:0 0 8px var(--mp)}
+/* 🏗️ [23차 id 285] 아리님 — "대기실 맴버 상세 - 대기실 인원 리스트에서 선택 << 문구 제거".
+   헤더 왼쪽 문구(.mdp-sep · .mdp-kick · .mdp-picked)를 통째로 걷어냈다(팀 문양·팀명·닫기 버튼만 남김). */
 .mdp-x{margin-left:auto; width:30px; height:30px; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
   cursor:pointer; appearance:none; border-radius:9px; line-height:1; font-size:13px; font-family:inherit;
   color:var(--mut); background:color-mix(in srgb, var(--text) 5%, transparent); border:1px solid var(--line);
@@ -920,6 +916,9 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both} /* 🏗️ [18차 id 255] 0.64 → 0.86s */
 .mdp.is-closing{transform-origin:center center; pointer-events:none;
   animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both}
+/* 🏗️ [23차 id 289] 펼침·접힘 동안만 합성 레이어를 미리 잡아 clip-path 애니메이션이
+   전체 화면 재그리기로 번지지 않게 한다(평소에는 메모리 낭비를 피하려고 풀어 둔다). */
+.mdp.is-opening,.mdp.is-closing{will-change:clip-path,opacity}
 /* 🏗️ [17차 id 247] 열고 닫는 애니메이션을 조금 더 천천히 — 0.52/0.50s → 0.64/0.62s (약 20% 여유) */
 /* 🏗️ [16차 id 239-4-1] 가로선 끝 색이 탁해지던 원인 = 양 끝 8% 투명 그라데이션(배경이 비쳐 색이 변질).
    그라데이션을 없애고 팀 색 원색 그대로 끝까지 칠한다. */
@@ -972,8 +971,13 @@ html[data-anim="off"] .mpop{animation:none}
   38%{opacity:0}                        /* 🏗️ [19차 id 259] 가운데 점도 창 펼침 시작과 함께 사라진다 */
   100%{opacity:0}
 }
+/* 🏗️ [24차 id 331] 가로줄이 100% 다 그어진(32%) 뒤에야 창 본체가 나타난다 —
+   예전에는 0→38% 사이 본체 투명도가 같이 올라가, 줄이 다 그어지기도 전에
+   얇은 가로줄 상태의 팝업창이 먼저 생겨 어색했다. 32→38%는 줄이 사라지는
+   자리에서 본체 가로줄이 같은 모양으로 이어받는 구간이다. */
 @keyframes mdpSpread{
   0%{clip-path:inset(50% 0 50% 0); opacity:0}
+  32%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:0}
   38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}
   100%{clip-path:inset(0 0 0 0); opacity:1}
 }
@@ -1108,7 +1112,6 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .mpop-top{gap:8px; padding:0 12px}
   .mpop-crest{width:24px; height:24px}
   .mpop-team{font-size:calc(14px * var(--fs)); letter-spacing:.8px}
-  .mpop-kicker{font-size:calc(10.5px * var(--fs))}
   .mpop-body{gap:8px; padding:0 12px}
 
   /* 히어로 — 좁으면 [아이콘 | 이름] 위, [주/부라인] 아래 2단으로 접는다.
@@ -1165,8 +1168,6 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .mdp-head{flex-basis:88px; padding:7px 14px 6px 16px}
   .mdp-hrow{height:26px; gap:8px}
   .mdp-team{font-size:calc(13.5px * var(--fs))}
-  .mdp-kick{font-size:calc(10.5px * var(--fs))}
-  .mdp-picked{font-size:calc(9.5px * var(--fs)); white-space:nowrap}
   .mdp-idrow{height:46px; gap:9px}
   .mdp-name b{font-size:calc(22px * var(--fs))}
   .mdp-stat{padding:0 10px}

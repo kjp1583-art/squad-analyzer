@@ -54,6 +54,24 @@ TIER_LABEL = {"IRON": "아이언", "BRONZE": "브론즈", "SILVER": "실버", "G
               "PLATINUM": "플래티넘", "EMERALD": "에메랄드", "DIAMOND": "다이아",
               "MASTER": "마스터", "GRANDMASTER": "그랜드마스터", "CHALLENGER": "챌린저",
               "UNRANKED": "언랭"}
+# 🎖 [23차 id 297] 아이언~다이아몬드는 디비전 숫자까지 붙여 표시한다(플래티넘 4).
+#    마스터 이상·언랭은 디비전이 없으므로 티어명만. rank 는 LCU division / Riot rank 의
+#    로마숫자(I~IV)나 숫자(1~4) 어느 쪽이 와도 받는다.
+TIER_DIVISION_TIERS = ("IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND")
+TIER_DIVISION_NUM = {"I": "1", "II": "2", "III": "3", "IV": "4",
+                     "1": "1", "2": "2", "3": "3", "4": "4"}
+
+
+def tier_label(tier, rank=""):
+    """티어 코드 + 디비전(rank) → 표시 이름. 예: ('PLATINUM', 'IV') → '플래티넘 4'."""
+    label = TIER_LABEL.get(tier, "")
+    if tier in TIER_DIVISION_TIERS:
+        num = TIER_DIVISION_NUM.get(str(rank or "").strip().upper(), "")
+        if num:
+            return "%s %s" % (label, num)
+    return label
+
+
 # 🎯 [15차 id 229] 롤(솔로랭크) 티어 순서 — 아이언 0 … 챌린저 9, 언랭은 그 아래(-1)
 LOL_TIER_RANK = {"UNRANKED": -1, "IRON": 0, "BRONZE": 1, "SILVER": 2, "GOLD": 3,
                  "PLATINUM": 4, "EMERALD": 5, "DIAMOND": 6, "MASTER": 7,
@@ -274,7 +292,7 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
         "posLabel": POS_LABEL.get(pos, ""),
         "name": name,
         "tier": tier,
-        "tierLabel": TIER_LABEL.get(tier, ""),
+        "tierLabel": tier_label(tier, _d(p, "rank") or _d(p, "division")),
         "itier": itier,
         "lp": lp,
         "power": power,
@@ -416,6 +434,16 @@ def _start_tab_json(v):
     return s if s in ("auto", "lobby", "synergy", "ghost", "memo", "none") else "auto"
 
 
+def _win_preset_json(v):
+    """🖥 [23차 id 287] 창 크기 프리셋 5개 — 예전 키는 가장 가까운 새 프리셋으로,
+    미선택·모르는 값은 'auto'(화면에 안 보이는 내부 기본값)."""
+    s = str(v or "").strip().lower()
+    legacy = {"compact": "1280x720", "standard": "1600x900", "wide": "1600x900"}
+    if s in ("min", "1280x720", "1600x900", "1920x1080", "max", "auto"):
+        return s
+    return legacy.get(s, "auto")
+
+
 def settings_json(cfg, mode="web"):
     cfg = cfg or {}
     try:
@@ -447,8 +475,8 @@ def settings_json(cfg, mode="web"):
         "hideSynergy": bool(cfg.get("web_hide_synergy", False)),
         "hideRadar": bool(cfg.get("web_hide_radar", False)),
         "frameless": bool(cfg.get("web_frameless", False)),
-        # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키(win_preset)
-        "winPreset": _s(cfg.get("win_preset") or "auto", 12) or "auto",
+        # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 같은 config 키(win_preset), 예전 키는 정규화
+        "winPreset": _win_preset_json(cfg.get("win_preset")),
         # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘).
         #   'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값)이다.
         "startTab": _start_tab_json(cfg.get("web_start_tab")),

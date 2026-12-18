@@ -72,10 +72,14 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-# 🧪 [2026-12-17 22차 정식 릴리스] version.txt(84.37)와 항상 같은 번호를 쓴다.
+# 🧪 [2026-12-17 22차 정식 릴리스] version.txt와 항상 같은 번호를 쓴다.
 #    테스트 빌드 산출물은 update_guard 가 보는 표식(testbuild.txt 등)으로 자동 업데이트를 막고,
 #    정식 릴리스 zip 에는 표식이 없어 자동 업데이트가 정상 동작한다.
-CURRENT_VERSION = "84.37"
+# 🧪 [2026-12-18 24차 아리 규약] 테스트 빌드는 정식 번호 뒤에 .01b→.02b→.03b 를 붙인다
+#    (v84.38.01b). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
+#    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
+#    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
+CURRENT_VERSION = "84.38.01b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -525,11 +529,14 @@ T1_FRAME_PAD = (13, 2, 4)    # 슬롯 안쪽 여백(좌우, 상, 하) — 프레
 #    5인 합은 이론상 60 이다. 게이지는 '60 만점에 어디준인가'를 보여준다.
 CARD_POWER_MAX = 60.0
 
-# 🖥 [v82.17] 창 크기 프리셋(설정에서 선택, config.json `win_preset` 저장). auto=화면 맞춤(기존 동작), max=최대화.
-WIN_PRESETS = {"compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 1150)}
-WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 이보다 작게 줄이면 글자가 겹치고 잘린다
-WIN_PRESET_CHOICES = [("auto", "자동 (화면 맞춤)"), ("compact", "컴팩트 1280×950"), ("standard", "표준 1420×1045"),
-                      ("wide", "와이드 1560×1150"), ("max", "최대화 (전체 화면)")]
+# 🖥 [23차 id 287] 창 크기 프리셋 5개(설정에서 선택, config.json `win_preset` 저장).
+#   최소 크기=1024×576으로 합쳐 총 5개. 'auto'는 미선택 기존 사용자용 내부 기본값(화면 맞춤)으로만 남고,
+#   예전 키(compact/standard/wide)는 가장 가까운 새 프리셋으로 읽는다(ui_mode.win_preset_key).
+WIN_PRESETS = {"min": (1024, 576), "1280x720": (1280, 720), "1600x900": (1600, 900), "1920x1080": (1920, 1080)}
+WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 저사양(tkinter) 화면 하한 — 웹 화면 하한은 1024×576(ui_mode)
+WIN_PRESET_CHOICES = [("min", "최소 크기 1024×576"), ("1280x720", "1280×720"), ("1600x900", "1600×900"),
+                      ("1920x1080", "1920×1080"), ("max", "최대 크기 (전체 화면)")]
+WIN_PRESET_LEGACY = {"compact": "1280x720", "standard": "1600x900", "wide": "1600x900"}
 # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 선택지(설정 창 콤보) — 값 = config.json `ui_mode`
 UIMODE_CHOICES = [("web", "일반 모드 (웹 UI)"), ("low", "저사양 모드 (tkinter)")]
 # 📰 [2026-11-27] 헤더 슬림화(136→116)에 맞춘 스폰서 배너 크기 — 헤더 높이 - 8(위아래 pady 4씩).
@@ -1846,12 +1853,14 @@ def _lcu_riot_id(data):
 
 
 def _lcu_rank_of(data):
-    """ranked-stats 응답 → (솔로 티어, LP). 솔로 큐가 없으면 ('UNRANKED', 0) — 예전 규칙 그대로."""
-    tier, lp = "UNRANKED", 0
+    """ranked-stats 응답 → (솔로 티어, LP, 디비전). 솔로 큐가 없으면 ('UNRANKED', 0, '').
+       [23차 id 297] 디비전(division, I~IV)도 함께 실어 웹 티어 표시가 '플래티넘 4'가 되게 한다."""
+    tier, lp, rank = "UNRANKED", 0, ""
     for q in (data or {}).get('queues') or []:
         if isinstance(q, dict) and q.get('queueType') == 'RANKED_SOLO_5x5':
-            tier = str(q.get('tier', 'UNRANKED')).upper(); lp = q.get('leaguePoints', 0); break
-    return tier, lp
+            tier = str(q.get('tier', 'UNRANKED')).upper(); lp = q.get('leaguePoints', 0)
+            rank = str(q.get('division') or q.get('rank') or '').upper(); break
+    return tier, lp, rank
 
 
 def _parse_team(raw_list, base_url, headers, champ_map=None):
@@ -1883,6 +1892,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
             if e["sid"] is None: sid_jobs.append(("/lol-summoner/v1/summoners/" + str(e["s_id"]), e))
         if uid and not uid.startswith(("BOT_", "TEMP")):
             e["rank"] = _lcu_cache_get("rank:%s" % uid.lower())
+            if isinstance(e["rank"], dict) and "rank" not in e["rank"]: e["rank"] = None  # 디비전 없는 구버전 캐시
             if e["rank"] is None: rank_jobs.append(("/lol-ranked/v1/ranked-stats/" + uid, e))
     if sid_jobs or rank_jobs:
         got = _lcu_get_many(base_url, headers, [p for p, _e in sid_jobs] + [p for p, _e in rank_jobs])
@@ -1895,7 +1905,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         for path, e in rank_jobs:
             data = got.get(path)
             if not data: continue
-            e["rank"] = dict(zip(("tier", "lp"), _lcu_rank_of(data)))
+            e["rank"] = dict(zip(("tier", "lp", "rank"), _lcu_rank_of(data)))
             _lcu_cache_put("rank:%s" % str(e["puuid"]).lower(), e["rank"], _LCU_TTL_RANK)
     for e in ents:
         if e["bot"] or not e["sid"]: continue
@@ -1914,6 +1924,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
             else: name_jobs.append(("/lol-summoner/v2/summoners/puuid/" + uid, e))
         if e["rank"] is None:
             e["rank"] = _lcu_cache_get("rank:%s" % uid.lower())
+            if isinstance(e["rank"], dict) and "rank" not in e["rank"]: e["rank"] = None  # 디비전 없는 구버전 캐시
             if e["rank"] is None: rank2_jobs.append(("/lol-ranked/v1/ranked-stats/" + uid, e))
     if name_jobs or rank2_jobs:
         got2 = _lcu_get_many(base_url, headers, [p for p, _e in name_jobs] + [p for p, _e in rank2_jobs])
@@ -1927,7 +1938,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         for path, e in rank2_jobs:
             data = got2.get(path)
             if not data: continue
-            e["rank"] = dict(zip(("tier", "lp"), _lcu_rank_of(data)))
+            e["rank"] = dict(zip(("tier", "lp", "rank"), _lcu_rank_of(data)))
             _lcu_cache_put("rank:%s" % str(e["puuid"]).lower(), e["rank"], _LCU_TTL_RANK)
 
     # ── 조립: 봇 표시·이름 폴백·포지션 폴백·정렬 — 예전 규칙 그대로 ──
@@ -1954,6 +1965,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         _rk = e.get("rank") or {}
         parsed.append({'name': name, 'puuid': puuid, 'chosen_pos_icon': raw_pos,
                        'tier_icon': _rk.get("tier", "UNRANKED"), 'lp': _rk.get("lp", 0),
+                       'rank': _rk.get("rank", ""),
                        'original_idx': idx})
 
     pw = {"TOP": 0, "JUNGLE": 1, "MIDDLE": 2, "BOTTOM": 3, "UTILITY": 4, "NONE": 5}
@@ -2036,7 +2048,13 @@ def _auto_update_once():
         if v_res.status_code != 200: return
         latest_version = v_res.text.strip()
         def _vnum(v):
-            try: return tuple(int(x) for x in str(v).strip().lstrip('vV').split('.'))
+            # [24차] '84.38.01b'처럼 뒤에 글자가 붙은 테스트 빌드 표기도 숫자로 읽는다
+            try:
+                out = []
+                for x in str(v).strip().lstrip('vV').split('.'):
+                    m = re.match(r'\d+', x.strip())
+                    out.append(int(m.group()) if m else 0)
+                return tuple(out)
             except Exception: return (0,)
         if _vnum(latest_version) <= _vnum(CURRENT_VERSION): return
         if not _OUTDATED:
@@ -2551,6 +2569,9 @@ def _push_versions_row(force=False):
         try:
             try: ws = global_spreadsheet.worksheet("VERSIONS")
             except Exception: ws = global_spreadsheet.add_worksheet(title="VERSIONS", rows="300", cols="5")
+            # [23차 id 299] 그리드 열이 머리글보다 좁으면 update 가 Exceeds grid limits 로 죽는다 — 먼저 넓힌다
+            if getattr(ws, "col_count", len(VERSIONS_HEAD)) < len(VERSIONS_HEAD):
+                ws.add_cols(len(VERSIONS_HEAD) - ws.col_count)
             head = [str(x) for x in (ws.row_values(1) or [])]
             while head and not head[-1].strip(): head.pop()
             if len(head) < len(VERSIONS_HEAD):
@@ -3269,15 +3290,20 @@ def load_clan_tiers(rows=None):
             ws = global_spreadsheet.worksheet("CLAN_TIERS")
             rows = ws.get_all_values()
         if not rows or len(rows) < 2: return
-        h = rows[0]
-        ni = h.index("닉네임") if "닉네임" in h else 0
-        ti = h.index("티어") if "티어" in h else 1
+        h = [str(c).strip() for c in rows[0]]
+        # 🎖 [23차 id 291] 헤더가 없거나 엉뚱한 탭 행이 오면 하드코딩 표를 지우지 않는다.
+        #    예전에는 비어 있지 않은 맵이면 무조건 교체해서, 잘못 읽힌 시트 한 번으로
+        #    10인 카드 내부티어 배지가 전원 사라질 수 있었다(폴링 재전송으로도 회복 불가).
+        if "닉네임" not in h or "티어" not in h: return
+        ni, ti = h.index("닉네임"), h.index("티어")
         new_map = {}
         for r in rows[1:]:
             if len(r) > max(ni, ti):
                 nm = str(r[ni]).strip(); t = str(r[ti]).strip()
-                if nm and t: new_map[tnorm(nm)] = t
-        if new_map:
+                if nm and t in TIER_ORDER_LIST: new_map[tnorm(nm)] = t
+        if len(new_map) >= 50:      # 클랜 규모(기존 판정 기준과 동일) 미만이면 부분/오독으로 보고 유지
+            # 닉변 별칭(TIER_NICK)은 시트에 없을 수 있어 지우지 않고 받친다(시트 값이 우선)
+            for _nm, _t in TIER_NICK.items(): new_map.setdefault(tnorm(_nm), _t)
             TIER_OF.clear(); TIER_OF.update(new_map)
     except Exception: pass
 
@@ -5560,10 +5586,6 @@ def _draft_advise_via_proxy(token, system_text, user_txt, who=""):
             return "🔐 스해분PRO\n" + str(j.get("error") or "이 토큰은 다른 계정에서 쓰이고 있어요")
         if code in ("no_token", "expired"):
             return "⚠️ 스해분PRO 구독이 만료됐거나 토큰이 올바르지 않아요\n디스코드에서 /구독 으로 확인해 주세요"
-        if code == "trial_expired":   # 🎁 [2026-12-18] 7일 체험이 끝났다 — 구독으로 이어 가라고 짚어 준다
-            _trial_expired_notice("pick")
-            return (f"🎁 스해분PRO {int(j.get('days') or PRO_TRIAL_DAYS)}일 체험판이 끝났어요\n"
-                    f"디스코드 /구독 으로 이어서 쓸 수 있어요")
         if code == "no_key":
             return "⚠️ 스해분PRO: 서버 설정이 아직 안 됐어요(맛장유 문의)"
         return "⚠️ 스해분PRO: 잠시 후 다시 시도해 주세요"
@@ -5578,102 +5600,6 @@ _DRAFT_OVL = {"win": None, "lbl": None, "shown": "", "expanded": False, "btn_mor
 _COACH_POS = {"gid": "", "pos": ""}
 _COACH_POS_LIST = ("탑", "정글", "미드", "원딜", "서폿")
 _LOLPS_POS_GID = [""]     # 🛡️ 마지막으로 본 밴픽 세션 식별자 — 수동 포지션을 판 단위로 유지
-
-
-# ===== 🎁 [2026-12-18] 스해분PRO 7일 무료 체험 =====
-#   [사장님 지시] 클랜원 한 사람당 한 번, 7일(168시간). 발급·중복 검사는 **봇이** 한다(여기선 요청만).
-#   내 계정(PUUID)을 보내면 봇이 클랜 신원(ACCOUNT_LINKS·신원표)과 1회 여부를 확인해 토큰을 돌려준다.
-#   이미 체험 중·이력 있음·클랜 계정 아님은 봇이 사유 문장을 주고, 우리는 그 문장을 그대로 보여 준다.
-_PRO_TRIAL_URL = "https://hth3thmujs.apps.bot-hosting.cloud/pro/trial"
-PRO_TRIAL_DAYS = 7
-MY_PUUID = [""]            # LCU 폴링 루프가 채우는 '지금 로그인한 계정' PUUID(체험 시작 버튼이 쓴다)
-_TRIAL_UI = {"notify": None}          # 화면이 있으면 만료 알림 함수를 등록한다(없으면 로그만)
-_TRIAL_STATE = {"expired": False, "last_notice": 0.0}
-
-
-def _pro_trial_identity():
-    """체험 시작에 보낼 내 계정 — PUUID 가 있으면 그것, 없으면 롤닉#태그(봇이 이름으로 찾는다)."""
-    try:
-        pu = str(MY_PUUID[0] or "").strip().lower()
-        if pu: return {"who": pu}
-    except Exception:
-        pass
-    try:
-        nm = str(MY_RIOT_NAME[0] or "").strip()
-        if "#" in nm and len(nm.split("#")[-1]) >= 2: return {"riot": nm}
-    except Exception:
-        pass
-    return {}
-
-
-def _pro_trial_post(body, timeout=8):
-    """봇 /pro/trial 호출 — 실패해도 예외 없이 사유만 돌려준다."""
-    try:
-        r = requests.post(_PRO_TRIAL_URL, json=dict(body or {}), timeout=timeout)
-        j = r.json() if r.content else {}
-        return j if isinstance(j, dict) else {}
-    except Exception as e:
-        print(f"[trial] 서버 연결 실패({type(e).__name__}) — 잠시 후 다시", flush=True)
-        return {"ok": False, "code": "offline", "error": "서버에 연결하지 못했어요 — 인터넷을 확인하고 다시 눌러 주세요."}
-
-
-def _pro_trial_start():
-    """설정의 🎁 체험 시작 — 내 계정으로 7일 체험 토큰을 받아온다.
-       반환 {ok, code, token, expiry, left_text, days, error}."""
-    ident = _pro_trial_identity()
-    if not ident:
-        return {"ok": False, "code": "no_account",
-                "error": "롤 클라이언트가 켜져 있을 때 눌러 주세요 — 내 계정을 확인한 뒤 시작할 수 있어요."}
-    body = {"act": "start"}
-    body.update(ident)
-    return _pro_trial_post(body)
-
-
-def _pro_trial_status(token=None):
-    """토큰 하나의 상태(설정 카드 표시용) — 유료/체험/만료를 구분한다. 토큰 값은 돌아오지 않는다."""
-    tok = str(token if token is not None else (APP_CONFIG.get("coach_token") or "")).strip()
-    if not tok: return {"ok": False, "code": "none", "kind": "none"}
-    return _pro_trial_post({"act": "status", "token": tok})
-
-
-def _pro_trial_label(st):
-    """설정 카드에 띄우는 한 줄 — 없음/체험 중/구독 중/체험 끝."""
-    st = st if isinstance(st, dict) else {}
-    kind = str(st.get("kind") or "none")
-    if not st.get("ok") or kind == "none": return "토큰이 없어요 — 체험을 시작하거나 구독 토큰을 붙여넣어 주세요."
-    left = str(st.get("left_text") or "")
-    if st.get("active"):
-        if kind == "trial": return f"🎁 {int(st.get('days') or PRO_TRIAL_DAYS)}일 체험 중 — 남은 {left}"
-        return "🧠 스해분PRO 구독 중"
-    if kind == "trial": return f"🎁 {int(st.get('days') or PRO_TRIAL_DAYS)}일 체험이 끝났어요 — 구독하면 계속 쓸 수 있어요."
-    return "⚠️ 구독이 만료됐어요 — 디스코드 /구독 으로 확인해 주세요."
-
-
-def _pro_trial_apply(res):
-    """발급된 토큰을 설정에 넣고 저장한다 — 다시 [설정 및 저장]을 누를 필요 없게."""
-    tok = str((res or {}).get("token") or "").strip()
-    if not tok: return False
-    APP_CONFIG["coach_token"] = tok
-    try:
-        save_config(APP_CONFIG)
-        return True
-    except Exception as e:
-        print(f"[trial] 설정 저장 실패: {type(e).__name__}", flush=True)
-        return False
-
-
-def _trial_expired_notice(source=""):
-    """체험 만료를 처음 한 번만 알린다 — 픽 추천·브리핑은 그대로 조용히 비활성."""
-    now = time.time()
-    _TRIAL_STATE["expired"] = True
-    if now - float(_TRIAL_STATE.get("last_notice") or 0) < 6 * 3600: return False
-    _TRIAL_STATE["last_notice"] = now
-    print(f"[trial] 체험 만료 감지({source or '?'}) — 구독 안내", flush=True)
-    cb = _TRIAL_UI.get("notify")
-    if callable(cb):
-        try: cb(f"🎁 스해분PRO {PRO_TRIAL_DAYS}일 체험판이 끝났어요 — 디스코드 /구독 으로 이어서 쓸 수 있어요.")
-        except Exception: pass
-    return True
 
 
 def _coach_manual_pos(s_json=None):
@@ -13704,10 +13630,6 @@ def _pro_ingame_brief_request(payload, who="", timeout=None):
             timeout = _PRO_BRIEF_TIMEOUT if pack in ("", "default") else _PRO_BRIEF_TIMEOUT_AUDIO
         r = requests.post(_PRO_BRIEF_URL, json=body, timeout=timeout)
         if r.status_code != 200:
-            _code = ""
-            try: _code = str((r.json() or {}).get("code") or "")
-            except Exception: _code = ""
-            if _code == "trial_expired": _trial_expired_notice("brief")   # 🎁 7일 체험 종료 — 조용히 끄되 한 번은 알린다
             print(f"[brief] 스해분PRO 서버 응답 {r.status_code} — 이번 브리핑은 서버 코멘트 생략", flush=True)
             return empty
         j = r.json() if r.content else {}
@@ -14850,7 +14772,6 @@ def lcu_core_backend_loop():
                         c_data = curr_res.json()
                         c_name = str(c_data.get('gameName', '')) + "#" + str(c_data.get('tagLine', ''))
                         global_my_puuid = c_data.get('puuid', '').strip().lower()
-                        MY_PUUID[0] = global_my_puuid   # 🎁 [2026-12-18] 설정의 '체험 시작' 버튼이 내 계정을 확인할 때 쓴다
                         if c_data.get('gameName'): MY_RIOT_NAME[0] = c_name   # 🩺 버전 하트비트용 내 계정 식별자
                         # 🏅 [v81.31 보류] 직전시즌 솔랭 앵커 반영 기능 잠정 중단.
                         # 사유: 애초 요청은 "직전시즌 최고점(맥시멈)"이었으나 LCU current-ranked-stats의
@@ -17986,10 +17907,37 @@ def _web_demo_overlay(snap):
     for _k in ("teams", "synergy", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
         if demo.get(_k) is not None:
             out[_k] = demo[_k]
+    # 🎖 [23차 id 291] 미리보기 슬롯에 itier가 비어 있으면 members.internalTier·tier_of로 채운다.
+    #    demo_state*.json이 itier 도입(21차) 전 스냅샷이라 전원 '언랭'만 뜨고 내부티어 배지가
+    #    통째로 빠졌던 문제 — 데이터 파일을 고쳐도 다음 재생성에서 또 빠지지 않게 여기서 받친다.
+    #    캐시된 demo 원본을 건드리지 않도록 teams/slots만 복사한다.
+    try:
+        _members = demo.get("members") or {}
+        _teams = {}
+        for _side, _team in (demo.get("teams") or {}).items():
+            _slots = []
+            for _s in (_team or {}).get("slots") or []:
+                _s = dict(_s or {})
+                if not _s.get("empty") and not str(_s.get("itier") or "").strip():
+                    _s["itier"] = ((_members.get(_s.get("name")) or {}).get("internalTier")
+                                   or tier_of(_s.get("name") or "") or "")
+                _slots.append(_s)
+            _teams[_side] = dict(_team or {}, slots=_slots)
+        if _teams:
+            out["teams"] = _teams
+    except Exception:
+        pass
     _app = dict(out.get("app") or {})
     _app["preview"] = True
     _app["bans"] = "🧪 테스트 빌드 미리보기 — 실제 클랜원 최다 내전 10명"
+    # 👻 [24차 아리 id 325~328] 미리보기는 고스트밴픽왕 구독 비활성(미구독) 유저 상태로
+    #    세팅한다 — 토큰이 등록된 PC 에서도 미구독 화면(오른쪽 첫 탭=대기실 인원 리스트,
+    #    고스트 패널 잠금 안내)을 그대로 확인할 수 있게. 실제 판이 잡히면 이 미리보기
+    #    자체가 꺼지고 진짜 구독 상태로 돌아간다(_web_demo_should_show).
+    _app["pro"] = False
     out["app"] = _app
+    out["ghost"] = {"ready": False, "pro": False, "title": "고스트밴픽왕",
+                    "note": "스해분PRO 구독이 비활성 상태예요. 구독 토큰을 등록하면 밴픽 추천이 표시됩니다."}
     return out
 
 
@@ -18090,7 +18038,8 @@ def _web_apply_settings(patch, save=True):
             except Exception:
                 pass
         elif _k == "win_preset":
-            # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키. 저장하고 지금 창에도 바로 적용.
+            # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 같은 config 키. 저장하고 지금 창에도 바로 적용.
+            _v = WIN_PRESET_LEGACY.get(str(_v or "").strip().lower(), str(_v or "").strip().lower())
             APP_CONFIG["win_preset"] = _v if (_v in ("auto", "max") or _v in WIN_PRESETS) else "auto"
             APP_CONFIG.pop("win_last", None)      # 프리셋을 고르면 '마지막 크기 기억'보다 우선
             _win_changed = True
@@ -18450,10 +18399,18 @@ def run_web_ui_mode():
                           log_fn=lambda m: print("[web] " + str(m), flush=True))
     _WEB_API[0] = _api                    # 🖥 창 크기 프리셋(설정 서랍)이 이 창을 바로 바꿀 수 있게
     _sw, _sh = _web_screen_size()
+    # 🖥 [23차 id 287] 저장된 프리셋으로 시작한다(예전에는 시작 크기가 프리셋을 무시했다).
+    #   미선택(auto) 기존 사용자는 예전 화면 맞춤 그대로, 프리셋은 화면보다 크면 화면에 맞춘다.
+    _preset = ui_mode.win_preset_key(APP_CONFIG.get("win_preset"))
+    if _preset in ui_mode.WIN_PRESET_SIZES:
+        _pw, _ph = ui_mode.WIN_PRESET_SIZES[_preset]
+        _ww, _wh = min(_pw, _sw), min(_ph, _sh)
+    else:
+        _ww, _wh = min(1720, int(_sw * 0.94)), min(1040, int(_sh * 0.92))
     try:
         ok = ui_mode.run_web(_api, cfg=APP_CONFIG, asset_dir="",
                              title="스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]",
-                             width=min(1720, int(_sw * 0.94)), height=min(1040, int(_sh * 0.92)))
+                             width=_ww, height=_wh)
         return bool(ok)
     except Exception as _ue:
         _reason = getattr(_ue, "reason", "error")
@@ -18473,7 +18430,8 @@ def create_graphic_ui():
     
     # [v82.18] 1순위: 지난 종료 시 저장된 창 크기(win_last) — 사용자가 조절한 크기를 그대로 복원
     # [v82.17] 2순위: 프리셋 / 3순위: auto(화면 맞춤)
-    _preset = APP_CONFIG.get("win_preset", "auto")
+    _preset = WIN_PRESET_LEGACY.get(str(APP_CONFIG.get("win_preset") or "auto").strip().lower(),
+                                    str(APP_CONFIG.get("win_preset") or "auto").strip().lower())
     _last = str(APP_CONFIG.get("win_last") or "")
     _mres = re.fullmatch(r"(\d{3,4})x(\d{3,4})", _last)
     if _last == "max":
@@ -19699,9 +19657,6 @@ def create_graphic_ui():
                 body.columnconfigure(2, weight=0, uniform="")
         except Exception: pass
     _SYNERGY_SYNC[0] = _synergy_sync
-    # 🎁 [2026-12-18] 7일 체험이 끝나면 화면 위에 한 번 띄워 준다(브리핑·픽은 조용히 꾸지지만, 왜 꾸졌는지는 알려야 한다)
-    try: _TRIAL_UI["notify"] = lambda msg: _quick_toast(root, msg, ok=False, ms=5000)
-    except Exception: pass
     _synergy_sync()                      # 저장된 설정대로 시작(끈 채로 재시작해도 유지)
     # [v82.13 시안] 우측 열 = 시너지 3칸만 세로 균등 분할(광고·개발텍스트는 헤더로 복귀)
 
@@ -21200,9 +21155,11 @@ class ClanSettingsWindow(tk.Toplevel):
                  font=UF(9), wraplength=380, justify="left").pack(anchor="w", pady=(2, 0))
         self._card(g, "롤 켜지면 자동으로 띄우기", "숨어 있는 분석기를 화면에 띄웁니다. 부팅 자동 실행과 함께 켜 주세요.", self.var_lol_auto)
         self._card(g, "닫기(X) 시 트레이로", "끄면 X로 완전히 종료합니다. (재시작 후 적용)", self.var_tray)
-        # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
-        _cur_key = APP_CONFIG.get("win_preset", "auto")
-        _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), WIN_PRESET_CHOICES[0][1])
+        # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
+        _cur_key = WIN_PRESET_LEGACY.get(str(APP_CONFIG.get("win_preset") or "auto").strip().lower(),
+                                         str(APP_CONFIG.get("win_preset") or "auto").strip().lower())
+        # 미선택(auto)은 기본 크기와 가장 가까운 1600×900으로 보여 준다(최소 크기로 오인 방지)
+        _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), "1600×900")
         self.var_preset = tk.StringVar(value=_cur_label)
         _c, _r, _b = self._card(g, "창 크기", "다음 실행에도 유지됩니다.")
         ttk.Combobox(_r, textvariable=self.var_preset, state="readonly", width=14,
@@ -21247,13 +21204,6 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_coach = tk.StringVar(value=APP_CONFIG.get("coach_token", ""))
         tk.Entry(_r, textvariable=self.var_coach, font=UF(10, family="Consolas"), width=44,
                  bg=theme.BG_RAISED, fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat").pack(side="right", pady=(theme.SP_1, 0), ipady=3)
-        # 🎁 [2026-12-18] 스해분PRO 7일 무료 체험 — 클랜원 1인 1회. 누르면 봇이 발급한 토큰을 위 칸에 바로 채운다.
-        _c, _r, _b = self._card(g, "🎁 스해분PRO 7일 무료 체험", "클랜원 1인 1회 · 누르면 토큰이 자동 입력됩니다.")
-        self.btn_trial = theme.make_button(_r, "체험 시작", "gold", width=9, command=self._start_trial)
-        self.btn_trial.pack(side="right")
-        self.lbl_trial = tk.Label(_b, text="", bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(9),
-                                  anchor="w", justify="left", wraplength=380)
-        self.lbl_trial.pack(anchor="w", pady=(theme.SP_1, 0))
 
         # ── 음성 ───────────────────────────────────────────────
         # 🎙 [2026-12-16 사장님 지시 '보이스 관련 설정은 합칠 건 합치고, 음성은 기본(하윤)/아리/Heeッ/겨울 4개만']
@@ -21279,62 +21229,6 @@ class ClanSettingsWindow(tk.Toplevel):
                 finally:
                     APP_CONFIG["spell_voice_pack"], APP_CONFIG["voice_pack"] = _old
             _voice_vol_row(_b, "🔊 스펠", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=9)
-        self._trial_refresh_status()   # 🎁 지금 토큰이 체험·구독·만료 중 무엇인지 카드에 적어 둔다
-
-    def _start_trial(self):
-        """🎁 7일 체험 시작 — 봇에 내 계정을 보내 토큰을 받고, 위 칸에 채우고 저장한다."""
-        try: self.btn_trial.config(state="disabled", text="확인 중…")
-        except Exception: pass
-        self._trial_set_label("서버에 확인 중…")
-
-        def _work():
-            res = _pro_trial_start()
-            try: self.after(0, lambda: self._trial_done(res))
-            except Exception: pass
-
-        threading.Thread(target=_work, daemon=True).start()
-
-    def _trial_set_label(self, text, ok=True):
-        try: self.lbl_trial.config(text=str(text)[:140], fg=(theme.GOLD if ok else theme.WARN))
-        except Exception: pass
-
-    def _trial_done(self, res):
-        """체험 시작 응답 — 성공이면 토큰을 채우고 저장, 실패면 봇이 준 사유를 그대로 보여 준다."""
-        res = res if isinstance(res, dict) else {}
-        ok = bool(res.get("ok")) and bool(res.get("token"))
-        try: self.btn_trial.config(state="normal", text=("체험 중" if ok else "체험 시작"))
-        except Exception: pass
-        if ok:
-            _pro_trial_apply(res)
-            try: self.var_coach.set(str(res.get("token") or ""))
-            except Exception: pass
-            days = int(res.get("days") or PRO_TRIAL_DAYS)
-            left = str(res.get("left_text") or f"{days}일")
-            self._trial_set_label(f"🎁 {days}일 체험 시작 — 남은 {left} · 바로 적용됐어요", ok=True)
-            try: _quick_toast(self.master, f"🎁 스해분PRO {days}일 체험을 시작했어요 (남은 {left}).", ok=True)
-            except Exception: pass
-            return
-        msg = str(res.get("error") or "체험을 시작하지 못했어요.")
-        self._trial_set_label(msg, ok=False)
-        try: _quick_toast(self.master, msg, ok=False, ms=5000)
-        except Exception: pass
-
-    def _trial_refresh_status(self):
-        """설정을 열 때 지금 토큰 상태(체험 중·남은 기간·만료)를 카드에 적는다."""
-        try: tok = str(APP_CONFIG.get("coach_token") or "").strip()
-        except Exception: tok = ""
-        if not tok:
-            self._trial_set_label("아직 토큰이 없어요 — 7일 체험을 바로 시작할 수 있어요.", ok=True)
-            return
-        self._trial_set_label("토큰 상태 확인 중…")
-
-        def _work():
-            st = _pro_trial_status(tok)
-            txt = _pro_trial_label(st)
-            try: self.after(0, lambda: self._trial_set_label(txt, ok=bool(st.get("active"))))
-            except Exception: pass
-
-        threading.Thread(target=_work, daemon=True).start()
 
     def _build_theme_card(self, grid):
         """테마 카드 — 색 견본 6칸(기본·오션 블루·퍼플 나이트·에메랄드·선셋 코랄·라이트).
@@ -21490,7 +21384,7 @@ class ClanSettingsWindow(tk.Toplevel):
         APP_CONFIG["minimize_to_tray"] = val_tray
         # 🖥 [v82.17] 창 크기 프리셋 저장 + 즉시 적용
         _sel_label = self.var_preset.get()
-        _sel_key = next((k for k, lb in WIN_PRESET_CHOICES if lb == _sel_label), "auto")
+        _sel_key = next((k for k, lb in WIN_PRESET_CHOICES if lb == _sel_label), "1600x900")
         APP_CONFIG["win_preset"] = _sel_key
         # 🖥 [2026-12-16] 화면 모드 저장 — 실제 전환은 다음 실행부터(지금 창을 갈아치우지 않는다)
         _uimode_before = str(APP_CONFIG.get("ui_mode") or "web")

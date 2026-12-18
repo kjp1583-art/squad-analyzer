@@ -343,8 +343,6 @@
       <div class="mpop-top">
         <img class="mpop-crest" src="assets/team_${side}.png" alt="">
         <span class="mpop-team">${side === 'blue' ? 'BLUE TEAM' : 'RED TEAM'}</span>
-        <span class="mpop-topsep"></span>
-        <span class="mpop-kicker">멤버 상세</span>
         <button class="mpop-x" type="button" data-close aria-label="닫기">✕</button>
       </div>
 
@@ -641,7 +639,9 @@
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
   const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, pending: null,
-                sig: null, forceLayout: false };   // 🏗️ [22차 id 278] sig = 같은 내용 재그리기 방지
+                sig: null, forceLayout: false, cachedName: null };
+  // 🏗️ [22차 id 278] sig = 같은 내용 재그리기 방지
+  // 🏗️ [23차 id 289] cachedName = 닫은 뒤에도 남겨 둔 팝업 DOM의 주인(재사용 판단)
 
   function mdpMember(name) {
     return name && S.snap && S.snap.members ? (S.snap.members[name] || null) : null;
@@ -799,9 +799,6 @@
         <div class="mdp-hrow">
           <img class="mdp-crest" src="assets/team_${side}.png" alt="">
           <span class="mdp-team">${side === 'blue' ? 'BLUE TEAM' : 'RED TEAM'}</span>
-          <span class="mdp-sep"></span>
-          <span class="mdp-kick">대기실 멤버 상세</span>
-          <span class="mdp-picked"><s></s>대기실 인원 리스트에서 선택</span>
           <button class="mdp-x" type="button" data-close aria-label="닫기">✕</button>
         </div>
         <div class="mdp-idrow">
@@ -870,19 +867,34 @@
     //   · 처음 열 때는 '숨긴 채로 내용·자리를 먼저 잡고' → 보인다(빈 창이 번쩍이지 않는다).
     const sig = JSON.stringify(m, (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
     const prev = st.querySelector('.mdp');
-    const fresh = !prev;
+    // 🏗️ [23차 id 289] 계속 켰다 껐다 하면 전체 화면이 깜빡이던 문제 — 닫을 때 DOM을
+    //   통째로 버리면 다시 열 때마다 챔피언 이미지 수십 장과 큰 팝업 레이아웃을 새로
+    //   만들고 디코딩해 WebView 전체가 다시 그려졌다. 닫은 DOM은 숨긴 채 남겨 두고,
+    //   같은 사람·같은 내용이면 그대로 재사용한다(다른 사람·바뀐 내용만 숨긴 채 교체).
+    const reopen = !!(prev && st.hidden);
+    const fresh = !prev || reopen;
+    const reuse = reopen && !force && MDP.cachedName === MDP.name && MDP.sig === sig;
     if (!fresh && !force && MDP.sig === sig) {
       mdpPatchMetrics(m);
       return;
     }
     MDP.sig = sig;
+    MDP.cachedName = MDP.name;
     st.dataset.side = m.side === 'red' ? 'red' : 'blue';
     if (fresh) {
-      st.innerHTML = mdpHtml(m);
+      if (reuse) {
+        // 남은 가로줄·접힘 상태를 숨긴 상태에서 지운다 — 보이기와 열림 애니메이션 시작이
+        // 같은 프레임이라 완성된 팝업이 한 프레임 번쩍이지 않는다.
+        $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
+        prev.classList.remove('is-closing', 'is-opening', 'is-update');
+      } else {
+        st.innerHTML = mdpHtml(m);
+      }
       MDP.forceLayout = true;             // 보이기 전에 자리를 잡는다
       mdpLayout();
       MDP.forceLayout = false;
       st.hidden = false;
+      if (reuse) mdpPatchMetrics(m);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
       // [11차 id 197] 열기 — 가운데 가로줄이 좌우로 생기고 → 위아래로 펼쳐지며 지표가 보인다
       // [12차 id 206-5] 그 가로줄은 팀 색(블루=빛나는 파란 선 / 레드=빛나는 빨간 선)으로 그린다.
       const mEl = st.querySelector('.mdp');
@@ -914,6 +926,10 @@
     st.onclick = (e) => {
       if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }   // 팝업 몸통 클릭 → 닫힘
     };
+    // 🏗️ [23차 id 289] 팝업이 덮은 팀 카드의 숨쉬기(box-shadow) 애니메이션은 보이지도
+    //   않으면서 매 프레임 전체 화면을 다시 칠하게 한다 — 열려 있는 동안만 멈춘다.
+    const board = $('.board');
+    if (board) board.classList.add('mdp-open');
     mdpLayout();
   }
 
@@ -956,11 +972,23 @@
   }
 
   function mdpClose(quiet) {
+    const closingName = MDP.name;
     const finish = () => {
-      if (MDP.stage) { MDP.stage.hidden = true; MDP.stage.innerHTML = ''; }
-      MDP.sig = null;                              // 🏗️ [22차 id 278] 다음에 열 때는 '처음 열기'로
+      // 🏗️ [23차 id 289] DOM을 버리지 않고 숨기기만 한다 — 같은 사람을 다시 열면
+      //   이미지·레이아웃을 새로 만들지 않고 그대로 재사용해 전체 화면 깜빡임을 없앤다.
+      if (MDP.stage) {
+        MDP.stage.hidden = true;
+        $$('.mdp-draw, .mdp-dot', MDP.stage).forEach((e) => e.remove());
+        const cached = MDP.stage.querySelector('.mdp');
+        if (cached) cached.classList.remove('is-closing', 'is-opening');
+      }
+      if (closingName) MDP.cachedName = closingName;
       const pend = MDP.pending;                    // [15차 id 231] 닫힌 뒤 다시 열 사람
       MDP.pending = null;
+      if (!pend) {
+        const board = $('.board');
+        if (board) board.classList.remove('mdp-open');
+      }
       if (!quiet && !pend) window.dispatchEvent(new CustomEvent('mdp:closed'));
       if (pend && mdpMember(pend.name)) {
         MDP.name = pend.name;
@@ -975,6 +1003,7 @@
     // [11차 id 197] 닫기는 역재생 — 위아래로 접혀 가운데 가로줄로 모인 뒤 가로줄이 가운데로 수축
     // [14차 id 214-2] 접히는 동안에도 팀 색(파랑/빨강) 가로선이 살아 있고, 그 선이 가운데로 줄어들며 끝난다.
     if (el && animOn() && !el.classList.contains('is-closing')) {
+      el.classList.remove('is-opening');   // 🏗️ [23차 id 289] 펼치는 중에 닫으면 두 애니메이션이 겹치지 않게
       el.classList.add('is-closing');
       const st = MDP.stage;
       if (st) {

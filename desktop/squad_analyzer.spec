@@ -14,6 +14,11 @@ datas += [('voice/*.wav', 'voice')]   # 🔊 스펠 타이머 음성(포지션×
 #    디렉터리를 통째로 넣는다(글롭 'web_ui/*' 로 하면 assets 하위가 빠져 화면이 빈 채로 뜼다).
 #    빠지면 웹 모드가 '자산 없음'으로 저사양 모드에 떨어진다(크래시는 없지만 신화면이 안 나온다).
 datas += [('web_ui', 'web_ui')]
+# 🧪 [24차] 테스트 빌드 표식 — 파일이 있을 때만 번들(_internal)에 넣어 자동 업데이트를 막는다.
+#    정식 릴리스 빌드에는 파일이 없어 표식 없이 나간다.
+import os as _os
+if _os.path.exists('testbuild.txt'):
+    datas += [('testbuild.txt', '.')]
 import glob as _g
 if _g.glob('voice_dub/*.wav'):                    # 🔊 성우 더빙판 — 파일이 들어오면 자동 동봉
     datas += [('voice_dub/*.wav', 'voice_dub')]   # icon.ico: 트레이/창 아이콘이 런타임에 resource_path로 읽음
