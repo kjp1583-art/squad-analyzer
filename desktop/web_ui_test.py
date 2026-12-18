@@ -5078,6 +5078,11 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn('_app["pro"] = False', seg)
         self.assertIn('"ready": False, "pro": False', seg)
         self.assertIn("구독이 비활성", seg)
+        # 실제 판이 잡혀도 테스트 빌드는 미구독 상태 — _web_pro_user 가 표식에서 False
+        seg2 = self.src[self.src.index("def _web_pro_user"):]
+        seg2 = seg2[:seg2.index("def _web_snapshot")]
+        self.assertIn("marker_path()", seg2)
+        self.assertIn("return False", seg2)
 
     def test_331_line_completes_before_body_spreads(self):
         css = read(os.path.join(WEB, "popup.css"))

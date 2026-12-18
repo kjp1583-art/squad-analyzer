@@ -17943,7 +17943,15 @@ def _web_demo_overlay(snap):
 
 def _web_pro_user():
     """👻 [14차 id 213-3] 스해분PRO 권한자 인지 — 구독 토큰 또는 호스트 Claude 키.
-       웹 UI 는 이 값으로 오른쪽 패널 첫 탭을 정한다(권한자=스해분PRO / 일반=대기실 인원 리스트)."""
+       웹 UI 는 이 값으로 오른쪽 패널 첫 탭을 정한다(권한자=스해분PRO / 일반=대기실 인원 리스트).
+       [24차 id 325~328] 테스트 빌드(표식 있음)에서는 토큰이 등록돼 있어도 고스트밴픽왕
+       구독 비활성(미구독) 유저 상태로 동작한다 — 잠금 UI·안내 흐름 확인용."""
+    try:
+        _ug = globals().get("update_guard")
+        if _ug is not None and _ug.marker_path():
+            return False
+    except Exception:
+        pass
     try:
         return bool(_brief_has_ai_access())
     except Exception:
