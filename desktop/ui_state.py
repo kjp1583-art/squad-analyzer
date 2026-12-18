@@ -630,6 +630,12 @@ def member_json(slot, detail=None):
                      "games": int(_num(games, 0)) if games is not None else None,
                      "winRate": round(_num(wr, 0.0), 1) if wr is not None else None})
 
+    _allowed_pos = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "ALL")
+    sub_list = []
+    for _k in (d.get("subPosList") or []):
+        _k = _s(_k, 12).upper()
+        if _k in _allowed_pos and _k not in sub_list:
+            sub_list.append(_k)
     internal = _s(d.get("internalTier") or "", 8)
     main_pos = (_s(d.get("mainPos") or slot.get("pos") or "NONE", 12).upper() or "NONE")
     sub_pos = (_s(d.get("subPos") or "NONE", 12).upper() or "NONE")
@@ -662,6 +668,7 @@ def member_json(slot, detail=None):
         "internalTier": internal, "internalRank": INTERNAL_TIER_RANK.get(internal, 99),
         "mainPos": main_pos, "mainPosLabel": _s(d.get("mainPosLabel") or slot.get("posLabel") or "", 12),
         "subPos": sub_pos, "subPosLabel": _s(d.get("subPosLabel") or "", 12),
+        "subPosList": sub_list[:5] or ([sub_pos] if sub_pos in _allowed_pos else []),
         "laneGames": int(_num(d.get("laneGames"), 0)) if d.get("laneGames") is not None else None,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "lanes": lanes, "laneSum": int(_num(d.get("laneSum"), 0)),
@@ -709,6 +716,7 @@ def lobby_json(blue_slots, red_slots, members):
                 "mainPos": m.get("mainPos") or slot.get("pos") or "NONE",
                 "mainPosLabel": m.get("mainPosLabel") or slot.get("posLabel") or "",
                 "subPos": m.get("subPos") or "NONE", "subPosLabel": m.get("subPosLabel") or "",
+                "subPosList": list(m.get("subPosList") or []),
                 "tier": m.get("tier") or slot.get("tier") or "UNRANKED",
                 "tierLabel": m.get("tierLabel") or slot.get("tierLabel") or "",
                 "tierRank": LOL_TIER_RANK.get(
@@ -753,7 +761,7 @@ def ghost_json(ghost):
     g = ghost if isinstance(ghost, dict) else {}
     ready = bool(g.get("ready", bool(g.get("bans") or g.get("picks"))))
     if not ready:
-        return {"ready": False, "pro": True, "title": "고스트밴픽왕",
+        return {"ready": False, "pro": bool(g.get("pro", True)), "title": "고스트밴픽왕",
                 "note": _s(g.get("note") or "밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.", 140)}
     def _card(c, rank):
         if not isinstance(c, dict): return None

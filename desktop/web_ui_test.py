@@ -2620,10 +2620,10 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertIn("mpop-sec-head is-ghost", js)
         side_block = js.split("function buildSide", 1)[1].split("function buildCenter", 1)[0]
         self.assertNotIn("POINT PICKS", side_block)
-        self.assertNotIn("고승률 챔피언", side_block)
+        self.assertIn("preset === 'yumi'", side_block, "[v84.38.03b] 유미 프리셋만 고승률 영역 복구")
         cen_block = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
         self.assertIn("POINT PICKS", cen_block)
-        self.assertNotIn("고승률 챔피언", cen_block)   # [v84.38.02b #14] 영역 제거
+        self.assertIn("고승률 챔피언", cen_block)   # [v84.38.03b] 유미 프리셋 라벨 복구
         self.assertNotIn('class="mc-void"', js)
         self.assertNotIn(".mc-void{", self.popup_css)
         self.assertIn("mpop-inner", js)
@@ -3126,7 +3126,7 @@ class EleventhBuild11Test(unittest.TestCase):
         # [12차 id 206-3] 3창은 칸(.mpop-cell) 안에서 DOM 을 유지하고, 처음 열 때만 세로선+펼침을 재생한다
         js = self.popup_js
         self.assertIn("function animOn()", js)
-        self.assertIn("const fresh = !MP.dom.center;", js, "처음 열 때만 가운데 연출")
+        self.assertIn("const fresh = !MP.dom.center || MP.preset !== displayPreset();", js, "처음 열 때만 가운데 연출")
         self.assertIn("el.style.animationDelay = fresh ? '.44s' : '0s';", js,
                       "가운데 창이 펼쳐진 뒤 옆 창이 나온다")
         self.assertIn("draw.className = 'mpop-draw';", js)
@@ -3285,7 +3285,7 @@ class TwelfthBuild12Test(unittest.TestCase):
         self.assertIn(".mpop-center .mpop-sec-head{justify-content:center; padding:0}", css, "x축 가운데 정렬")
         js = self.popup_js
         self.assertIn("<h4>POINT PICKS</h4>", js)
-        self.assertNotIn("<h4>고승률 챔피언</h4>", js)   # [v84.38.02b #14]
+        self.assertIn("<h4>고승률 챔피언</h4>", js)   # [v84.38.03b] 유미 프리셋에서만 렌더
 
     # ── 3. id 206-3-1·2: 초록 세로선 + 조금 느린 등장 ─────────────────
     def test_id206_3_draw_line_and_timing(self):
@@ -3332,7 +3332,7 @@ class TwelfthBuild12Test(unittest.TestCase):
         js = self.popup_js
         render = js.split("function render()", 1)[1].split("function mpSyncSide", 1)[0]
         self.assertNotIn("stage.innerHTML = ''", render, "매번 무대를 갈아엎지 않는다")
-        self.assertIn("const fresh = !MP.dom.center;", render, "처음 여는 순간에만 연출")
+        self.assertIn("const fresh = !MP.dom.center || MP.preset !== displayPreset();", render, "처음 열 때·프리셋 전환 때만 연출")
         sync = js.split("function mpSyncSide", 1)[1].split("function mpStageClose", 1)[0]
         self.assertIn("if (cur.idx === want.idx && cur.sig === sig) return;", sync, "같은 창은 그대로 둔다")
         self.assertIn("buildSide(side, want.idx, cur.el);", sync, "이미 열린 창은 DOM 을 재사용")
@@ -3584,8 +3584,8 @@ class ThirteenthBuild13Test(unittest.TestCase):
         self.assertIn(".mpop-id{grid-area:1 / 2 / 2 / 3}", w)
         self.assertIn(".mpop-lanes{grid-area:2 / 2 / 3 / 3; flex-direction:row", w)
         self.assertIn("--h-hero:120px", w, "접은 히어로가 잘리지 않는 높이")
-        # '선택한 멤버'가 세로로 서지 않게
-        self.assertIn(".mpop-picked{white-space:nowrap; overflow:hidden; text-overflow:ellipsis", w)
+        # [v84.38.03b id 143-6] '선택한 멤버' 텍스트 제거 — 스타일도 남기지 않는다
+        self.assertNotIn(".mpop-picked{", w)
         # 6 METRICS 라벨이 행 높이 안에 들어오게
         self.assertIn(".mpop-k{min-width:0; width:100%; padding:1px 6px 2px; gap:0}", w)
         self.assertIn(".mpop-k b{font-size:calc(13px * var(--fs))", w)
@@ -3941,7 +3941,7 @@ class FifteenthBuild15Test(unittest.TestCase):
         js = self.js
         shown = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
         self.assertIn("const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);", shown)
-        self.assertIn("const subs = f.main ? [] : all.filter((r) => laneOf(r, 'subPos') === f.lane", shown,
+        self.assertIn("const subs = f.main ? [] : all.filter((r) => {", shown,
                       "주라인 탭이 함께 켜지면 부라인은 숨김")
         self.assertIn("&& laneOf(r, 'mainPos') !== f.lane", shown, "주·부라인 중복 없음")
         self.assertIn("return { rows: mains.concat(subs),", shown)
@@ -5060,7 +5060,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.02b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.03b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5073,7 +5073,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         exec(seg, ns)
         self.assertEqual(ns["_vnum"]("84.38.01b"), (84, 38, 1))
         self.assertEqual(ns["_vnum"]("v84.38"), (84, 38))
-        self.assertGreater(ns["_vnum"]("84.38.02b"), ns["_vnum"]("84.38.01b"))
+        self.assertGreater(ns["_vnum"]("84.38.03b"), ns["_vnum"]("84.38.02b"))
 
     def test_24_preview_is_ghost_unsubscribed(self):
         seg = self.src[self.src.index("def _web_demo_overlay"):]
@@ -5129,8 +5129,11 @@ class TwentyFourthBuild24Test(unittest.TestCase):
 
     def test_341_red_name_tag_format(self):
         js = read(os.path.join(WEB, "popup.js"))
-        # 레드(row-reverse)는 태그# 닉네임, 블루는 닉네임 #태그 그대로
-        self.assertIn("side === 'red' ? esc(tag) + '#' : '#' + esc(tag)", js)
+        css = read(os.path.join(WEB, "popup.css"))
+        # [v84.38.03b id 143-1] 레드도 닉네임 #태그 순서(오른쪽 정렬만 유지)
+        self.assertIn("<b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}", js)
+        self.assertNotIn("esc(tag) + '#'", js)
+        self.assertIn('.mpop[data-side="red"] .mpop-name{flex-direction:row; justify-content:flex-end}', css)
 
     def test_344_itier_badge_colors(self):
         app = read(os.path.join(WEB, "app.js"))
@@ -5207,10 +5210,70 @@ class TwentyFourthBuild24Test(unittest.TestCase):
     def test_02b14_best_section_removed_name_wrap(self):
         js = read(os.path.join(WEB, "popup.js"))
         css = read(os.path.join(WEB, "popup.css"))
-        self.assertNotIn("mpop-sec best", js)
+        # [v84.38.03b] 고승률 영역은 유미 프리셋에서만 복구, 아리는 제거 유지
+        self.assertIn("preset === 'yumi' ? `<section class=\"mpop-sec best\">", js)
+        self.assertIn("function displayPreset()", js)
         self.assertIn("bestNames", js, "포인트 픽 강조 판정은 유지")
         tail = css.split("[v84.38.02b #14]", 1)[1]
         self.assertIn(".mpop-name{flex-wrap:wrap", tail)
+
+    # ── [v84.38.03b id 143] 아리님 수정 7건 + 유미 프리셋 ──────────────
+    def test_03b_sub_lane_individual_boxes(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn('class="mpop-sublanes">${subBoxes}', js)
+        self.assertIn('subList.map((k) => `<div class="mpop-lane sub" data-sub="${esc(k)}">', js)
+        self.assertIn(".mpop-sublanes{display:flex", css)
+        # 대기실 상세 배지도 개별 박스
+        self.assertIn("return keys.map((k) => `<span class=\"bd bd-lane", js)
+
+    def test_03b_lobby_sub_stack_and_lane_tab(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn("const SUB_STACK = ['UTILITY', 'BOTTOM', 'MIDDLE', 'JUNGLE', 'TOP', 'ALL']", js,
+                      "아래→위 서폿·원딜·미드·정글·탑")
+        self.assertIn('class="rr-subs"', js)
+        self.assertIn("flex-direction:column-reverse", css, "기존 부라인 자리에서 위로 쌓기")
+        self.assertIn("sl.indexOf(f.lane) >= 0 || sl.indexOf('ALL') >= 0", js, "라인 탭도 부라인 목록 판정")
+        # 실제 데이터 경로: 코어 파싱 → ui_state 통과
+        self.assertIn("def _pos_list_from_kor(txt):", self.src)
+        self.assertIn('"subPosList": _pos_list_from_kor(sub_kor)', self.src)
+        ui = read(os.path.join(os.path.dirname(WEB), "ui_state.py"))
+        self.assertIn('"subPosList": sub_list[:5]', ui)
+        self.assertIn('"subPosList": list(m.get("subPosList") or [])', ui)
+
+    def test_03b_gold_highlight_stronger(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.03b id 143]", 1)[1]
+        self.assertIn(".mpop-champ.is-best{position:relative; border:2px solid var(--gold)", tail)
+        self.assertIn('.mpop-champ.is-best::after{content:"★"', tail)
+        self.assertIn(".mpop-champ.is-best .tile{border:3px solid var(--gold)", tail)
+
+    def test_03b_hero_symmetric_1600(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.03b id 143]", 1)[1]
+        self.assertIn(".mpop-hero{grid-template-columns:66px minmax(0,1fr) 168px}", tail,
+                      "역할·라인 칸 폭 고정으로 블루/레드 이름 위치 대칭")
+        self.assertIn('.mpop[data-side="red"] .mpop-tier{margin-right:0; margin-left:-2px}', tail)
+
+    def test_03b_popup_texts_removed_moved(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertNotIn("선택한 멤버", js)
+        self.assertNotIn("내전 누적 기준", js)
+        self.assertIn("<h4>최근 내전 지표</h4></div>", js)
+        self.assertIn('.mpop[data-side="blue"] .mpop-sec.metrics .mpop-sec-head{justify-content:flex-end}', css,
+                      "블루 최근 내전 지표 오른쪽 이동")
+        self.assertIn('.mpop[data-side="red"] .mpop-sec.metrics .mpop-sec-head{justify-content:flex-start}', css)
+
+    def test_03b_ghost_unsubscribed_card(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn('class="gh-empty-card"', js)
+        tail = css.split("[v84.38.03b id 143]", 1)[1]
+        self.assertIn(".gh-empty-card{display:flex", tail)
+        self.assertIn("background:color-mix(in srgb, var(--card) 58%, transparent)", tail, "반투명 배경")
+        self.assertIn("backdrop-filter:blur(6px)", tail)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

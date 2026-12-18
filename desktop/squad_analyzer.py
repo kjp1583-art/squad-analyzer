@@ -79,7 +79,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.02b"
+CURRENT_VERSION = "84.38.03b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -17700,6 +17700,18 @@ def _pos_key_from_kor(txt):
     return "NONE", t
 
 
+def _pos_list_from_kor(txt):
+    """[v84.38.03b id 143] '탑/미드' → ['TOP','MIDDLE'] — 부라인 전체 목록(개별 박스·대기실 쌓기용)."""
+    t = str(txt or "").strip()
+    if not t: return []
+    if t == "ALL" or t == "전라인": return ["ALL"]
+    out = []
+    for tok in re.split(r"[/,·\s]+", t):
+        k = _POS_KOR_TO_KEY.get(tok)
+        if k and k not in out: out.append(k)
+    return out
+
+
 def _web_pos_champ(list_of, icon_base):
     """포지션 집계 챔피언 dict → 팝업용 카드(이름·아이콘·판수·승·승률)."""
     out = []
@@ -17847,6 +17859,7 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             "internalTier": it or "",
             "mainPos": main_pos, "mainPosLabel": main_label,
             "subPos": sub_pos, "subPosLabel": sub_label or "",
+            "subPosList": _pos_list_from_kor(sub_kor),
             "laneGames": lane_games,
             "metrics": metrics, "most": most[:5], "best": best[:3],
             "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,

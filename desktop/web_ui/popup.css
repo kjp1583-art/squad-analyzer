@@ -93,9 +93,6 @@
 .mpop-role i{font-style:normal; font-size:calc(11px * var(--fs)); font-weight:800; letter-spacing:.5px; opacity:.92}
 
 .mpop-id{min-width:0; display:flex; flex-direction:column; gap:2px}
-.mpop-picked{display:flex; align-items:center; gap:5px; font-size:calc(9.5px * var(--fs)); font-weight:900;
-  letter-spacing:1.4px; color:var(--mp-fg); opacity:.9}
-.mpop-picked s{width:14px; height:1px; text-decoration:none; background:currentColor; box-shadow:0 0 8px var(--mp)}
 .mpop-name{display:flex; align-items:baseline; gap:8px; min-width:0}
 .mpop-name b{font-size:calc(29px * var(--fs)); font-weight:900; letter-spacing:.2px; color:var(--text);
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -311,8 +308,6 @@
 .mpop[data-side="red"] .mpop-hero{padding:0 18px 0 16px}
 .mpop[data-side="red"] .mpop-hero::before{left:auto; right:0; border-radius:4px 0 0 4px}
 .mpop[data-side="red"] .mpop-id{align-items:flex-end; text-align:right}
-.mpop[data-side="red"] .mpop-picked{flex-direction:row-reverse}
-.mpop[data-side="red"] .mpop-picked s{transform:scaleX(-1)}
 .mpop[data-side="red"] .mpop-name{flex-direction:row-reverse}
 .mpop[data-side="red"] .mpop-tierline{justify-content:flex-end}
 .mpop[data-side="red"] .mpop-lane{flex-direction:row-reverse}
@@ -1129,7 +1124,6 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
   .mpop-name{gap:5px}
   .mpop-name b{font-size:calc(22px * var(--fs))}
   .mpop-name span{font-size:calc(11.5px * var(--fs))}
-  .mpop-picked{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; font-size:calc(9px * var(--fs))}
   .mpop-tierline{flex-wrap:nowrap; gap:5px; overflow:hidden}
   .mpop-tier{width:24px; height:24px}
   .mpop-tierline b{font-size:calc(12px * var(--fs))}
@@ -1468,3 +1462,66 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   .mpop-name b{font-size:calc(17px * var(--fs))}
   .mpop-lanes{width:auto}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.03b id 143] 아리님 수정
+   1) 레드팀 닉네임·태그 = 닉네임 #태그 순서(블루와 같은 읽기 순서, 오른쪽 정렬만 유지)
+   2) 부라인 개별 박스  3) 대기실 부라인 위로 쌓기  4) POINT PICKS 금색 강화
+   5) 1600x900 위치 — 히어로 3칸 폭 고정으로 블루/레드 대칭
+   6) 최근 내전 지표 블루 오른쪽 정렬  7) 고스트 미구독 반투명 박스
+   ══════════════════════════════════════════════════════════════════ */
+.mpop[data-side="red"] .mpop-name{flex-direction:row; justify-content:flex-end}
+.mpop[data-side="red"] .mpop-tier{margin-right:0; margin-left:-2px}
+/* 5) 역할 아이콘·라인 박스 폭을 고정해 이름 칸 시작/끝 위치가 양쪽 대칭이 되게 */
+.mpop-hero{grid-template-columns:66px minmax(0,1fr) 168px}
+.mpop-lanes{width:100%}
+.mpop-id{width:100%}
+.mpop-name,.mpop-tierline{width:100%}
+@media (max-width:1400px){
+  .mpop-hero{grid-template-columns:50px minmax(0,1fr)}
+}
+@media (max-width:1180px){
+  .mpop-hero{grid-template-columns:44px minmax(0,1fr)}
+}
+/* 2) 부라인 개별 박스 — 주라인 아래 한 줄에 개수만큼 나란히 */
+.mpop-sublanes{display:flex; gap:5px; min-width:0}
+.mpop-sublanes .mpop-lane{flex:1 1 0; min-width:0; padding:3px 7px; gap:5px; border-radius:9px}
+.mpop-sublanes .mpop-lane .ico{width:18px; height:18px}
+.mpop-sublanes .mpop-lane .ico svg{width:16px; height:16px}
+.mpop-sublanes .mpop-lane .tx i{font-size:calc(8px * var(--fs))}
+.mpop-sublanes .mpop-lane .tx b{font-size:calc(11.5px * var(--fs))}
+/* 6-2) 블루 최근 내전 지표는 오른쪽(안쪽), 레드는 왼쪽(안쪽) — 대칭 */
+.mpop[data-side="blue"] .mpop-sec.metrics .mpop-sec-head{justify-content:flex-end}
+.mpop[data-side="red"] .mpop-sec.metrics .mpop-sec-head{justify-content:flex-start}
+/* 유미 프리셋 고승률 영역 복구 시 픽/고승률 높이 배분 */
+.mpop[data-preset="yumi"] .mpop-sec.picks{flex:0 0 var(--h-picks)}
+.mpop[data-preset="yumi"] .mpop-sec.best{flex:1 1 auto; min-height:0}
+/* 4) POINT PICKS 고승률 챔피언 — 더 진한 금색 테두리·배경·글로우 + 별 표식 */
+.mpop-champ.is-best{position:relative; border:2px solid var(--gold);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--gold) 24%, transparent),
+    color-mix(in srgb, var(--gold) 9%, transparent));
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent),
+    0 0 22px color-mix(in srgb, var(--gold) 42%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--gold) 45%, transparent)}
+.mpop-champ.is-best::after{content:"★"; position:absolute; top:3px; right:6px; z-index:1;
+  font-size:calc(12px * var(--fs)); line-height:1; color:var(--gold);
+  text-shadow:0 0 8px color-mix(in srgb, var(--gold) 80%, transparent)}
+.mpop-champ.is-best .tile{border:3px solid var(--gold);
+  box-shadow:0 0 0 2px color-mix(in srgb, var(--gold) 45%, transparent),
+    0 0 24px color-mix(in srgb, var(--gold) 75%, transparent), 0 6px 16px rgba(0,0,0,.25)}
+.mpop-champ.is-best .nm{color:var(--gold)}
+.mpop-champ.is-best .rec{color:color-mix(in srgb, var(--gold) 72%, var(--mut))}
+/* 3) 대기실 부라인 — 기존 부라인 자리(오른쪽 아래)에서 위로 쌓는다(아래→위 서폿·원딜·미드·정글·탑) */
+.lobby-row .rr-role .rr-subs{position:absolute; right:-6px; bottom:-3px; display:flex;
+  flex-direction:column-reverse; align-items:center; gap:1px}
+.lobby-row .rr-role .rr-subs .rr-sub{position:static; right:auto; bottom:auto}
+@media (max-width:1500px), (max-height:820px){
+  .lobby-row .rr-role .rr-subs{right:-4px; bottom:-1px}
+}
+/* 7) 고스트밴픽왕 미구독 — 아이콘·텍스트 밑 반투명 배경 박스 */
+.gh-empty-card{display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:22px 20px; border-radius:16px; max-width:100%;
+  background:color-mix(in srgb, var(--card) 58%, transparent);
+  border:1px solid color-mix(in srgb, var(--gold) 34%, var(--line));
+  box-shadow:0 12px 32px rgba(0,0,0,.24), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
+  backdrop-filter:blur(6px)}

@@ -65,7 +65,18 @@
   function subListOf(m) {
     const list = (m && Array.isArray(m.subPosList) && m.subPosList.length)
       ? m.subPosList : [m && m.subPos];
-    return list.filter((k) => k && k !== 'NONE' && POS_SVG[k] !== undefined);
+    return list.filter((k, i) => k && k !== 'NONE' && POS_SVG[k] !== undefined
+      && list.indexOf(k) === i);
+  }
+  // [v84.38.03b id 143-3] 대기실 부라인 쌓기 순서 — 아래에서부터 서폿→원딜→미드→정글→탑
+  const SUB_STACK = ['UTILITY', 'BOTTOM', 'MIDDLE', 'JUNGLE', 'TOP', 'ALL'];
+  function subStackOf(m) {
+    return subListOf(m).slice().sort((a, b) => SUB_STACK.indexOf(a) - SUB_STACK.indexOf(b));
+  }
+  // [v84.38.03b id 143] 표시 데이터 프리셋 — 유미는 고승률 챔피언 영역 표시, 아리는 제거 유지
+  function displayPreset() {
+    const st = S.snap && S.snap.settings;
+    return st && st.displayPreset === 'ahri' ? 'ahri' : 'yumi';
   }
   function itierCls(v) {
     const m = /^([123])/.exec(String(v || '').trim());
@@ -341,13 +352,31 @@
       </div>`;
     }).join('');
 
-    // [v84.38.02b #14] 고승률 영역 제거 — 강조 판정(bestNames)만 남긴다
+    // [v84.38.03b id 143] 유미 프리셋은 고승률 챔피언 영역 복구, 아리 프리셋은 02b #14대로 제거 유지
+    const preset = displayPreset();
+    art.dataset.preset = preset;
+    const bestRows = ((d.best || []).slice(0, 3)).map((c) => {
+      const wr = c.winRate != null ? Number(c.winRate) : null;
+      return `<div class="mpop-best-row">
+        <span class="tile"><i>${esc((c.name || '?').slice(0, 1))}</i>${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">` : ''}</span>
+        <span class="n">${esc(c.name)}</span>
+        <span class="val"><b>${wr != null && isFinite(wr) ? wr.toFixed(wr % 1 === 0 ? 0 : 1) + '%' : '—'}</b><i>${c.games ? c.games + '판' : ''}</i></span>
+        <span class="bar" aria-hidden="true"><s style="width:${wr != null && isFinite(wr) ? Math.max(0, Math.min(100, wr)).toFixed(1) : 0}%"></s></span>
+      </div>`;
+    }).join('') || '<div class="mpop-best-row is-empty"><span class="n">표본 부족 · 20판 이상·승률 55% 기준</span></div>';
     const mainKey = d.mainPos && POS_SVG[d.mainPos] !== undefined ? d.mainPos : 'NONE';
-    const subKey = d.subPos && POS_SVG[d.subPos] !== undefined ? d.subPos : 'NONE';
     const mainLbl = d.mainPosLabel || POS_LABEL[mainKey] || '선택';
     const subList = subListOf(d);
-    const subLbl = d.subPosLabel || (subList.length ? subList.map((k) => POS_LABEL[k]).join('·') : '없음');
-    const subIco = subList.length ? subList.map((k) => POS_SVG[k]).join('') : (POS_SVG[subKey] || '');
+    // [v84.38.03b id 143-2] 부라인은 한 박스에 몰지 않고 개수만큼 개별 박스로
+    const subBoxes = subList.length
+      ? subList.map((k) => `<div class="mpop-lane sub" data-sub="${esc(k)}">
+              <span class="ico">${POS_SVG[k]}</span>
+              <span class="tx"><i>부라인</i><b>${esc(POS_LABEL[k])}</b></span>
+            </div>`).join('')
+      : `<div class="mpop-lane sub">
+              <span class="ico"></span>
+              <span class="tx"><i>부라인</i><b>없음</b></span>
+            </div>`;
     const inner = d.internalTier ? esc(d.internalTier) : '—';
 
     art.innerHTML = `
@@ -361,8 +390,7 @@
         <section class="mpop-hero">
           <span class="mpop-role">${POS_SVG[mainKey] || ''}<i>${esc(POS_LABEL[mainKey] || '선택')}</i></span>
           <div class="mpop-id">
-            <span class="mpop-picked"><s></s>선택한 멤버</span>
-            <div class="mpop-name"><b>${esc(nick)}</b>${tag ? `<span>${side === 'red' ? esc(tag) + '#' : '#' + esc(tag)}</span>` : ''}</div>
+            <div class="mpop-name"><b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}</div>
             <div class="mpop-tierline">
               ${tierImg}
               <b>${esc(d.tierLabel || '언랭')}</b>
@@ -376,15 +404,12 @@
               <span class="tx"><i>주라인</i><b>${esc(mainLbl)}</b></span>
               ${d.laneGames ? `<em class="g">${d.laneGames}판</em>` : ''}
             </div>
-            <div class="mpop-lane sub">
-              <span class="ico">${subIco}</span>
-              <span class="tx"><i>부라인</i><b>${esc(subLbl)}</b></span>
-            </div>
+            <div class="mpop-sublanes">${subBoxes}</div>
           </div>
         </section>
 
         <section class="mpop-sec metrics">
-          <div class="mpop-sec-head"><h4>최근 내전 지표</h4><span>내전 누적 기준</span></div>
+          <div class="mpop-sec-head"><h4>최근 내전 지표</h4></div>
           <div class="mpop-metrics">${rows}</div>
         </section>
 
@@ -393,6 +418,10 @@
           <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
           <div class="mpop-picks">${picks}</div>
         </section>
+        ${preset === 'yumi' ? `<section class="mpop-sec best">
+          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
+          <div class="mpop-best">${bestRows}</div>
+        </section>` : ''}
 
       </div>
 
@@ -432,6 +461,9 @@
         <section class="mpop-sec picks">
           <div class="mpop-sec-head"><h4>POINT PICKS</h4></div>
         </section>
+        ${displayPreset() === 'yumi' ? `<section class="mpop-sec best">
+          <div class="mpop-sec-head"><h4>고승률 챔피언</h4></div>
+        </section>` : ''}
 
       </div>
       `;
@@ -473,7 +505,9 @@
     MP.closing = null;
     mpShell(stage);
     // 가운데 라벨창 — 처음 여는 순간에만 세로선 + 좌우 펼침을 재생한다.
-    const fresh = !MP.dom.center;
+    const fresh = !MP.dom.center || MP.preset !== displayPreset();
+    if (fresh && MP.dom.center) { MP.dom.center.el.remove(); MP.dom.center = null; }
+    MP.preset = displayPreset();
     if (fresh) {
       $$('.mpop-draw, .mpop-dot', stage).forEach((e) => e.remove());   // 닫히던 선이 남아 있으면 정리
       const cell = mpCell(stage, 'center');
@@ -537,7 +571,7 @@
       return;
     }
     cell.classList.remove('mpop-ghost');
-    const sig = JSON.stringify(slotOf(side, want.idx) || null);
+    const sig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset()]);
     if (cur) {
       // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.
       if (cur.idx === want.idx && cur.sig === sig) return;
@@ -683,8 +717,9 @@
       ? list.filter((k) => k && k !== 'NONE' && POS_SVG[k] !== undefined)
       : (pos && pos !== 'NONE' ? [pos] : []);
     if (!keys.length) return '';
-    return `<span class="bd bd-lane${kind === 'sub' ? ' sub' : ''}">${keys.map((k) => POS_SVG[k]).join('')}
-      <i>${kind === 'sub' ? '부라인' : '주라인'}</i>${esc(keys.map((k) => POS_LABEL[k] || '선택').join('·'))}</span>`;
+    // [v84.38.03b id 143-2] 부라인이 여러 개면 배지도 개수만큼 개별 박스로
+    return keys.map((k) => `<span class="bd bd-lane${kind === 'sub' ? ' sub' : ''}"${kind === 'sub' ? ` data-sub="${esc(k)}"` : ''}>${POS_SVG[k]}
+      <i>${kind === 'sub' ? '부라인' : '주라인'}</i>${esc(POS_LABEL[k] || '선택')}</span>`).join('');
   }
 
   function mdpLaneOf(m, pos) {
@@ -693,9 +728,9 @@
 
   function mdpLaneRow(m, pos) {
     const L = mdpLaneOf(m, pos);
-    const cls = m.mainPos === pos ? ' is-main' : (m.subPos === pos ? ' is-sub' : '');
+    const cls = m.mainPos === pos ? ' is-main' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? ' is-sub' : '');
     const off = L.games ? '' : ' is-off';
-    const tag = m.mainPos === pos ? '<em>주라인</em>' : (m.subPos === pos ? '<em class="sub">부라인</em>' : '');
+    const tag = m.mainPos === pos ? '<em>주라인</em>' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? '<em class="sub">부라인</em>' : '');
     const wrCls = L.wr == null ? 'none' : (L.wr >= 55 ? 'good' : (L.wr < 45 ? 'bad' : ''));
     const pct = Math.max(0, Math.min(100, Number(L.pct) || 0));
     return `<div class="mdp-row${cls}${off}" data-pos="${pos}">
@@ -731,9 +766,9 @@
 
   function mdpLaneBlock(m, pos) {
     const L = mdpLaneOf(m, pos);
-    const cls = m.mainPos === pos ? ' is-main' : (m.subPos === pos ? ' is-sub' : '');
+    const cls = m.mainPos === pos ? ' is-main' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? ' is-sub' : '');
     const off = L.games ? '' : ' is-off';
-    const tag = m.mainPos === pos ? '<em>주라인</em>' : (m.subPos === pos ? '<em class="sub">부라인</em>' : '');
+    const tag = m.mainPos === pos ? '<em>주라인</em>' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? '<em class="sub">부라인</em>' : '');
     const most = (L.most || []).slice(0, 4).map((c) => mdpChip(c, 'most')).join('')
       || '<span class="bk-empty">기록 없음</span>';
     const best = (L.best || []).slice(0, 3).map((c) => mdpChip(c, 'best')).join('')
@@ -1085,8 +1120,11 @@
       return { rows: rows, total: all.length, mode: 'main', mains: rows.length, subs: 0 };
     }
     const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);
-    const subs = f.main ? [] : all.filter((r) => laneOf(r, 'subPos') === f.lane
-      && laneOf(r, 'mainPos') !== f.lane).sort(laneSort);
+    const subs = f.main ? [] : all.filter((r) => {
+      const sl = subListOf(r);   // [v84.38.03b id 143-3] 부라인 목록 전체로 라인 탭 판정(전라인 포함)
+      return (sl.indexOf(f.lane) >= 0 || sl.indexOf('ALL') >= 0)
+        && laneOf(r, 'mainPos') !== f.lane;
+    }).sort(laneSort);
     return { rows: mains.concat(subs), total: all.length, mode: 'lane', mains: mains.length, subs: subs.length };
   }
   function markLaneTabs() {
@@ -1138,18 +1176,19 @@
       const [nick, tag] = String(r.name || '대기 중...').split('#');
       const it = r.internalTier || '';
       const mainKey = r.mainPos && POS_SVG[r.mainPos] !== undefined ? r.mainPos : 'NONE';
-      const subKey = r.subPos && POS_SVG[r.subPos] !== undefined ? r.subPos : 'NONE';
+      const subStack = subStackOf(r);   // 아래→위: 서폿·원딜·미드·정글·탑
+      const subKey = subStack.length ? subStack[0] : 'NONE';
       // 🏗️ [20차 id 263] 닉네임 아래 서브라인(주/부포지션 · 솔랭)은 없앴다 — 오른쪽 칸에 솔로랭크 티어를 적는다.
       const tierKey = String(r.tier || 'UNRANKED').toUpperCase();
       const tierLbl = r.tierLabel || (tierKey === 'UNRANKED' ? '언랭' : '');
       const lpTxt = tierKey !== 'UNRANKED' && r.lp != null ? (r.lp + ' LP') : '';
       return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" data-name="${esc(r.name)}"
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
-                   data-main="${esc(mainKey)}" data-sub="${esc(subKey)}" role="button" tabindex="0"
+                   data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0"
                    title="${esc(r.name)} — 눌러서 멤버 팝업 열기">
         <span class="rr-team" aria-hidden="true"></span>
         <span class="rr-inner${it ? '' : ' is-none'}" title="내부티어">${esc(it || '—')}</span>
-        <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<i class="rr-sub${subKey !== 'NONE' ? '' : ' is-none'}">${POS_SVG[subKey] || ''}</i></span>
+        <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" title="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
         </span>
@@ -1420,8 +1459,9 @@
       const sig = 'none:' + txt;
       if (box._sig === sig) return;
       box._sig = sig;
-      box.innerHTML = `<div class="gh-empty"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b>`
-        + `<span class="gp-pro">스해분PRO</span><p>${esc(txt)}</p></div>`;
+      // [v84.38.03b id 143-7] 미구독 안내 아이콘·텍스트 밑에 반투명 배경 박스
+      box.innerHTML = `<div class="gh-empty"><div class="gh-empty-card"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b>`
+        + `<span class="gp-pro">스해분PRO</span><p>${esc(txt)}</p></div></div>`;
       return;
     }
     const mode = S.gtab || g.mode || 'ban';
