@@ -304,6 +304,8 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
         "wr": round(_num(s.get("overall_wr", 0.0), 0.0) * 100, 1) if s.get("overall_wr") is not None else None,
         "most": champ_list(most, 5, kor_to_eng=kor_to_eng, ddragon=ddragon, icon_base=icon_base),
         "op": champ_list(op, 5, kor_to_eng=kor_to_eng, ddragon=ddragon, want_wr=True, icon_base=icon_base),
+        # [v84.38.04b id 393] 아리 프리셋 모스트(최대 10, 승률 포함) — stats에 있으면 전달
+        "ahri": champ_list(s.get("ahri_list") or [], 10, kor_to_eng=kor_to_eng, ddragon=ddragon, want_wr=True, icon_base=icon_base),
         "posTag": _s(tag, 8),
     }
     return out
@@ -315,7 +317,7 @@ def empty_slot(side, pos="NONE"):
             "posLabel": POS_LABEL.get(pos, ""), "name": WAITING_NAME, "sub": WAITING_SUB,
             "tier": "UNRANKED", "tierLabel": "", "itier": "", "lp": 0, "power": None, "champ": None,
             "records": "", "sideWr": "", "streak": 0, "games": 0, "wr": None,
-            "most": [], "op": [], "posTag": ""}
+            "most": [], "op": [], "ahri": [], "posTag": ""}
 
 
 def team_json(side, rows, pos_view=True, **kw):
@@ -586,8 +588,11 @@ def _lane_champs(entries, limit, with_wr):
         if with_wr:
             if c.get("wins") is not None:
                 ent["wins"] = int(_num(c.get("wins"), 0))
-            if c.get("wr") is not None:
-                ent["wr"] = round(_num(c.get("wr"), 0.0), 1)
+            _wr = c.get("wr") if c.get("wr") is not None else c.get("winRate")
+            if _wr is not None:
+                ent["wr"] = round(_num(_wr, 0.0), 1)
+                ent["winRate"] = ent["wr"]
+            ent["count"] = ent["games"]
         out.append(ent)
     return out
 
@@ -671,6 +676,7 @@ def member_json(slot, detail=None):
         "subPosList": sub_list[:5] or ([sub_pos] if sub_pos in _allowed_pos else []),
         "laneGames": int(_num(d.get("laneGames"), 0)) if d.get("laneGames") is not None else None,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
+        "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
         "lanes": lanes, "laneSum": int(_num(d.get("laneSum"), 0)),
         "recent": recent, "recentWr": _metric_num(d.get("recentWr")),
     }

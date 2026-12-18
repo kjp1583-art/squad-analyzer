@@ -3049,9 +3049,10 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn("function metricRange(k)", js, "10명 최솟값·최댓값 계산")
         self.assertIn("function metricPct(k, v)", js)
         seg = js.split("function metricPct(k, v)", 1)[1].split("function axisPos", 1)[0]
-        self.assertIn("const span = r.max - r.min;", seg)
-        self.assertIn("((Number(v) - r.min) / span) * 100", seg, "(v - 최솟값) / (1등 - 최솟값)")
-        self.assertIn("span <= 0) return 50", seg, "10명 모두 같은 값이면 50%(0 나눗셈 방지)")
+        # [v84.38.04b id 395] min-max 과장 제거 — 실제 수치 비례(0 기준)
+        self.assertIn("(x / r.max) * 100", seg, "양수 지표는 값/1위값 비례")
+        self.assertIn("((x + m) / (2 * m)) * 100", seg, "음수 포함 지표는 대칭 스케일")
+        self.assertNotIn("(Number(v) - r.min) / span", seg)
         # 두 팝업 모두 같은 함수를 쓴다 — 매치업 3창 · 대기실 상세 6지표 카드
         side = js.split("const rows = METRICS.map((m) => {", 1)[1].split("const picks =", 1)[0]
         self.assertIn("const pct = has ? metricPct(m.k, v) : 0;", side)
@@ -5060,7 +5061,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.03b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.04b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5222,7 +5223,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         js = read(os.path.join(WEB, "popup.js"))
         css = read(os.path.join(WEB, "popup.css"))
         self.assertIn('class="mpop-sublanes">${subBoxes}', js)
-        self.assertIn('subList.map((k) => `<div class="mpop-lane sub" data-sub="${esc(k)}">', js)
+        self.assertIn('subList.map((k) => `<div class="mpop-lane sub" data-sub="${esc(k)}"', js)
         self.assertIn(".mpop-sublanes{display:flex", css)
         # 대기실 상세 배지도 개별 박스
         self.assertIn("return keys.map((k) => `<span class=\"bd bd-lane", js)
@@ -5274,6 +5275,45 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn(".gh-empty-card{display:flex", tail)
         self.assertIn("background:color-mix(in srgb, var(--card) 58%, transparent)", tail, "반투명 배경")
         self.assertIn("backdrop-filter:blur(6px)", tail)
+
+    # ── [v84.38.04b id 381·391~396] 아리님 수정 #1~#7 ──────────────
+    def test_04b_center_label_box_and_picks_fixed(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.04b id 381", 1)[1]
+        self.assertIn(".mpop-center .mpop-k{width:118px; min-width:118px", tail, "라벨 알약 변형 복구")
+        self.assertIn(".mpop-sec.picks{flex:0 0 var(--h-picks)}", tail, "POINT PICKS 고정 높이")
+        self.assertIn("margin-top:0", tail, "가운데 라벨 수직 정렬")
+
+    def test_04b_sub_boxes_icon_only_and_lobby_center(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        seg = js.split("const subBoxes =", 1)[1].split("const inner =", 1)[0]
+        self.assertNotIn("<i>부라인</i>", seg)
+        self.assertNotIn("POS_LABEL[k])}</b>", seg)
+        self.assertIn('data-count="${subStack.length}"', js)
+        tail = css.split("[v84.38.04b id 381", 1)[1]
+        self.assertIn(".mpop-sublanes .mpop-lane{flex:0 0 52px; width:52px; height:34px", tail)
+        self.assertIn('.rr-subs[data-count="3"]', tail)
+
+    def test_04b_preset_main_card(self):
+        app = read(os.path.join(WEB, "app.js"))
+        styles = read(os.path.join(WEB, "styles.css"))
+        self.assertIn("function ahriChamps(slot)", app)
+        self.assertIn("champChips(ahriChamps(slot), '모스트', 10)", app)
+        self.assertIn("Number(wr) > 55", app, "승률 55% 초과만 강조")
+        self.assertIn('class="champ-box"', app, "유미 사각형 박스")
+        self.assertIn(".champ-box{display:inline-flex", styles)
+        self.assertIn(".champ-ico.is-hot", styles)
+        self.assertIn('"ahri": ahri[:10]', self.src)
+        self.assertIn('[-100:]', self.src, "최근 내전 100판")
+
+    def test_04b_header_no_wrap_clip(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.04b id 381", 1)[1]
+        self.assertIn(".mpop-name{flex-wrap:nowrap", tail)
+        self.assertIn(".mpop-tierline{flex-wrap:nowrap", tail)
+        self.assertIn("@media (max-width:1700px)", tail)
+
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

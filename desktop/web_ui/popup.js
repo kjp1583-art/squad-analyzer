@@ -122,14 +122,21 @@
     return metricRange(k).max;
   }
 
-  // 지표 가로줄 채움 % — 10등(최솟값) 0%, 1등(최댓값) 100% (모두 같으면 50%)
+  // [v84.38.04b id 395] 지표 가로줄 — 실제 수치 비례(0 기준). 예전 min-max 정규화는
+  //   KDA 3.16 vs 3.81 같은 근소한 차이를 몇 배 차이처럼 과장했다.
+  //   양수 지표: 값/1위값. 음수 포함 지표(CSD·GD): 대칭 스케일 (v+|max|)/(2|max|).
   function metricPct(k, v) {
     if (!hasNum(v)) return 0;
     const r = metricRange(k);
     if (!r.has) return 0;
-    const span = r.max - r.min;
-    if (span <= 0) return 50;                 // 10명 모두 같은 값 — 0 나눗셈 방지
-    return Math.max(0, Math.min(100, ((Number(v) - r.min) / span) * 100));
+    const x = Number(v);
+    if (r.min < 0) {
+      const m = Math.max(Math.abs(r.min), Math.abs(r.max));
+      if (m <= 0) return 50;
+      return Math.max(0, Math.min(100, ((x + m) / (2 * m)) * 100));
+    }
+    if (r.max <= 0) return 50;
+    return Math.max(0, Math.min(100, (x / r.max) * 100));
   }
 
   // 10등(최솟값) → 0%, 10명 평균 → 50%, 1등(최댓값) → 100% (0 나눗셈 방지)
@@ -368,15 +375,12 @@
     const mainLbl = d.mainPosLabel || POS_LABEL[mainKey] || '선택';
     const subList = subListOf(d);
     // [v84.38.03b id 143-2] 부라인은 한 박스에 몰지 않고 개수만큼 개별 박스로
+    // [v84.38.04b id 392] 부라인 박스 통일 — 개수 무관 같은 크기, 글자 없이 아이콘만 크게
     const subBoxes = subList.length
-      ? subList.map((k) => `<div class="mpop-lane sub" data-sub="${esc(k)}">
+      ? subList.map((k) => `<div class="mpop-lane sub" data-sub="${esc(k)}" title="부라인 ${esc(POS_LABEL[k])}">
               <span class="ico">${POS_SVG[k]}</span>
-              <span class="tx"><i>부라인</i><b>${esc(POS_LABEL[k])}</b></span>
             </div>`).join('')
-      : `<div class="mpop-lane sub">
-              <span class="ico"></span>
-              <span class="tx"><i>부라인</i><b>없음</b></span>
-            </div>`;
+      : `<div class="mpop-lane sub is-none" title="부라인 없음"><span class="ico"></span></div>`;
     const inner = d.internalTier ? esc(d.internalTier) : '—';
 
     art.innerHTML = `
@@ -1188,7 +1192,7 @@
                    title="${esc(r.name)} — 눌러서 멤버 팝업 열기">
         <span class="rr-team" aria-hidden="true"></span>
         <span class="rr-inner${it ? '' : ' is-none'}" title="내부티어">${esc(it || '—')}</span>
-        <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" title="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
+        <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs" data-count="${subStack.length}">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" title="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
         </span>

@@ -791,3 +791,13 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
 .itier.it1{color:#fff; border-color:#c92a2e; background:linear-gradient(180deg,#e5484d,#c92a2e)}
 .itier.it2{color:#fff; border-color:#2f6fd0; background:linear-gradient(180deg,#3e8ef7,#2f6fd0)}
 .itier.it3{color:#3a2c00; border-color:#d9a400; background:linear-gradient(180deg,#ffd43b,#f5c518)}
+
+/* 🏗️ [v84.38.04b id 393·394] 메인 카드 프리셋 — 유미 사각형 박스 분리 / 아리 55% 초과 금색 강조 */
+.champs{flex-wrap:wrap; row-gap:4px}
+.champ-box{display:inline-flex; align-items:center; gap:4px; padding:3px 6px; border-radius:8px;
+  border:1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  background:color-mix(in srgb, var(--text) 3.5%, transparent)}
+.team-red .slot .champ-box{flex-direction:row-reverse}
+.champ-ico.is-hot,.champ-txt.is-hot{border:2px solid var(--gold, #d9a400);
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--gold, #d9a400) 55%, transparent),
+             0 0 10px color-mix(in srgb, var(--gold, #d9a400) 65%, transparent)}

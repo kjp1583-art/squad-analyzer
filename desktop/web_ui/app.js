@@ -377,15 +377,37 @@
     return Array.prototype.slice.call(box.children);
   }
 
-  function champChips(list, kind) {
+  // [v84.38.04b id 393·394] 표시 프리셋 — 유미: 모스트/고승률 사각형 박스 분리,
+  //   아리: 고승률 영역 없이 모스트 최대 10개, 승률 55% 초과만 금색 테두리 강조
+  function displayPresetOf() {
+    const st = settingsOf();
+    return st && st.displayPreset === 'ahri' ? 'ahri' : 'yumi';
+  }
+  function champChips(list, kind, limit) {
     if (!list || !list.length) return '';
-    const items = list.slice(0, 5).map((c) => {
-      const tip = c.count != null ? `${c.name} · ${c.count}판`
-        : (c.wr != null ? `${c.name} · 승률 ${c.wr}%` : c.name);
-      if (c.icon) return `<img class="champ-ico" src="${c.icon}" alt="${esc(tip)}" title="${esc(tip)}" loading="lazy">`;
-      return `<span class="champ-txt" title="${esc(tip)}">${esc(c.name)}</span>`;
+    const items = list.slice(0, limit || 5).map((c) => {
+      const wr = c.wr != null ? c.wr : c.winRate;
+      const tip = c.count != null ? `${c.name} · ${c.count}판${wr != null ? ' · 승률 ' + wr + '%' : ''}`
+        : (wr != null ? `${c.name} · 승률 ${wr}%` : c.name);
+      const hot = displayPresetOf() === 'ahri' && wr != null && Number(wr) > 55;
+      if (c.icon) return `<img class="champ-ico${hot ? ' is-hot' : ''}" src="${c.icon}" alt="${esc(tip)}" title="${esc(tip)}" loading="lazy">`;
+      return `<span class="champ-txt${hot ? ' is-hot' : ''}" title="${esc(tip)}">${esc(c.name)}</span>`;
     }).join('');
-    return `<span class="lbl">${kind}</span>${items}`;
+    return `<span class="champ-box"><span class="lbl">${kind}</span>${items}</span>`;
+  }
+  function ahriChamps(slot) {
+    if (slot.ahri && slot.ahri.length) return slot.ahri.slice(0, 10);
+    const m = S.snap && S.snap.members && slot.name ? S.snap.members[slot.name] : null;
+    if (m && m.ahri && m.ahri.length) return m.ahri.slice(0, 10);
+    const seen = {}; const out = [];
+    (slot.most || []).concat(slot.op || []).forEach((c) => {
+      if (!c || !c.name || seen[c.name]) return;
+      seen[c.name] = 1;
+      const n = c.count != null ? c.count : c.games;
+      if (n != null && Number(n) < 20) return;
+      out.push(c);
+    });
+    return out.slice(0, 10);
   }
 
   // 🏷️ [23차 id 290] 메인 10인 카드 — 닉네임 옆 #태그는 작고 은은하게(.name-tag).
@@ -404,7 +426,7 @@
 
   function renderSlot(el, slot) {
     if (!el || !slot) return;
-    const sig = JSON.stringify(slot);
+    const sig = JSON.stringify([slot, displayPresetOf()]);
     if (el._sig === sig) return;
     el._sig = sig;
 
@@ -457,7 +479,9 @@
     }
     const champs = $('[data-champs]', el);
     if (champs) {
-      const html = slot.empty ? '' : (champChips(slot.most, '모스트') + champChips(slot.op, '고승률'));
+      const html = slot.empty ? '' : (displayPresetOf() === 'ahri'
+        ? champChips(ahriChamps(slot), '모스트', 10)
+        : champChips(slot.most, '모스트') + champChips(slot.op, '고승률'));
       if (champs._html !== html) { champs.innerHTML = html; champs._html = html; }
     }
     const wr = $('[data-wr]', el);

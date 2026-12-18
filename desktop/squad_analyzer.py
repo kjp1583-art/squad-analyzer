@@ -79,7 +79,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.03b"
+CURRENT_VERSION = "84.38.04b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -17643,7 +17643,8 @@ def _web_member_agg_build():
                             pe["kp_s"] += o["kp"]; pe["kp_n"] += 1
             if ch:
                 ent["recent"].append({"win": win, "champ": ch, "pos": ps})
-                if len(ent["recent"]) > 12:
+                # [v84.38.04b id 393] 아리 프리셋 최근 내전 100판 집계용으로 100판까지 보관
+                if len(ent["recent"]) > 100:
                     del ent["recent"][0]
     except Exception:
         pass
@@ -17843,6 +17844,29 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                 ent.update({"games": int(c.get("count", 0)), "winRate": round(float(c.get("wr", 0.0)), 1)})
                 best.append(ent)
                 if len(best) >= 3: break
+        # [v84.38.04b id 393] 아리 프리셋: 최근 내전 100판(+랭크 목록이 stats에 있으면 최근 100판)
+        #   합산 20판 이상 챔피언 최대 10개, 승률 포함. 랭크 경기 이력 원천이 아직 없어
+        #   stats['ahri_rank_list']가 있을 때만 합산한다(없으면 내전 100판 기준).
+        ahri = []
+        _agg = {}
+        for r in ((e.get("recent") or [])[-100:] if e else []):
+            _nm = str(r.get("champ") or "").strip()
+            if _nm:
+                _a = _agg.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
+                _a["n"] += 1; _a["w"] += 1 if r.get("win") else 0
+        if isinstance(s, dict):
+            for c in (s.get("ahri_rank_list") or [])[-100:]:
+                if not isinstance(c, dict) or not c.get("name"): continue
+                _a = _agg.setdefault(str(c["name"]), {"name": str(c["name"]), "n": 0, "w": 0})
+                _n = int(c.get("count") or c.get("games") or 0)
+                _a["n"] += _n
+                _a["w"] += int(c.get("wins") or round(_n * float(c.get("wr") or 0) / 100.0))
+        for c in sorted([c for c in _agg.values() if c["n"] >= 20],
+                        key=lambda c: (-c["n"], -(c["w"]/c["n"]), c["name"]))[:10]:
+            ent = _web_champ_brief(c["name"], icon_base)
+            ent.update({"games": c["n"], "count": c["n"], "wins": c["w"],
+                        "wr": round(100.0*c["w"]/c["n"],1), "winRate": round(100.0*c["w"]/c["n"],1)})
+            ahri.append(ent)
         lane_games = None
         if e and main_kor and e.get("pos"):
             lane_games = int(e["pos"].get(main_kor, 0)) or None
@@ -17861,7 +17885,7 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             "subPos": sub_pos, "subPosLabel": sub_label or "",
             "subPosList": _pos_list_from_kor(sub_kor),
             "laneGames": lane_games,
-            "metrics": metrics, "most": most[:5], "best": best[:3],
+            "metrics": metrics, "most": most[:5], "best": best[:3], "ahri": ahri[:10],
             "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,
         }
 
