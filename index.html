@@ -1620,6 +1620,130 @@ window.SGG_DC_BOOT=(function(){
   @media(max-width:520px){.prow .clickname{max-width:150px}.prow>span[style*="flex:1"]{flex:1 1 8px!important}}
   .bans{padding:8px 14px;font-size:var(--fs-sm);color:var(--mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 
+  /* ===== ✨ [2026-12-19 사장님 「경기 상세 리캡 디자인 반영 · 내용은 원본 그대로」] 경기 상세 전용 리캡 스타일 =====
+     renderGame() 이 그리는 .gd-recap 안에서만 적용한다 — 다른 화면과 gameDetailHtml 의 다른 사용처(미토·스크림)는 원본 그대로. */
+  .gd-recap{--gd-blue:#3b82f6;--gd-red:#ef4444;--gd-gold:#e0a437;--gd-mint:#2dd4bf}
+  .gd-recap .gd-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+    margin-top:16px;padding:16px 18px;border-radius:18px;border:1px solid var(--line);
+    background:radial-gradient(circle at 12% 20%,rgba(59,130,246,.24),transparent 46%),
+               radial-gradient(circle at 88% 80%,rgba(239,68,68,.22),transparent 46%),var(--card)}
+  .gd-recap .gd-top-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
+  .gd-recap .gd-id{font-size:16px;font-weight:900;letter-spacing:-.2px}
+  .gd-recap .gd-sub{font-size:13px;color:var(--sub);font-weight:600}
+  .gd-recap .gd-top-btns{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+  .gd-recap .gd-pill,.gd-recap .gd-top .backbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;
+    padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);
+    color:var(--txt);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+  .gd-recap .gd-pill:hover,.gd-recap .gd-top .backbtn:hover{background:rgba(255,255,255,.08)}
+  .gd-recap .gd-top .backbtn:active{transform:scale(.97)}
+  .gd-recap .gd-motion-btn{color:var(--sub)}
+  .gd-recap .gd-motion-btn.on{color:#fde68a;border-color:rgba(224,164,55,.45);background:rgba(224,164,55,.15)}
+  .gd-recap .gd-top .sharewrap{align-items:center}
+  /* ⛔ 밴 바 */
+  .gd-recap .gd-banbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;
+    margin-top:10px;padding:11px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+  .gd-recap .gd-ban-group{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .gd-recap .gd-ban-red{margin-left:auto}
+  .gd-recap .gd-ban-lbl{font-size:12px;font-weight:800;color:#fca5a5;display:inline-flex;align-items:center;gap:6px}
+  .gd-recap .gd-banbar .champ.sm{width:28px;height:28px;border-radius:7px}
+  .gd-recap .gd-noban{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px;max-width:100%;font-size:13px}
+  .gd-recap .gd-noban b{color:#8fe3b0}
+  /* 팀 카드 — 블루/레드 상단 컬러 보더 + 은은한 글로우 */
+  .gd-recap .gd-teams{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;align-items:start}
+  @media(max-width:900px){.gd-recap .gd-teams{grid-template-columns:1fr}}
+  .gd-recap .team{margin-bottom:0;border-radius:20px;border:1px solid var(--line);overflow:hidden;background:var(--card);position:relative}
+  .gd-recap .team.blue{border-color:var(--line);border-top:2px solid var(--gd-blue);
+    background:linear-gradient(180deg,rgba(59,130,246,.10),rgba(25,28,34,0) 36%),var(--card);
+    box-shadow:0 10px 36px rgba(59,130,246,.09)}
+  .gd-recap .team.red{border-color:var(--line);border-top:2px solid var(--gd-red);
+    background:linear-gradient(180deg,rgba(239,68,68,.10),rgba(25,28,34,0) 36%),var(--card);
+    box-shadow:0 10px 36px rgba(239,68,68,.09)}
+  .gd-recap .team .thead{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;
+    font-size:15px;font-weight:900;background:rgba(255,255,255,.02);border-bottom:1px solid var(--line)}
+  .gd-recap .team.blue .thead{color:#93c5fd;background:rgba(255,255,255,.02);border-bottom:1px solid var(--line)}
+  .gd-recap .team.red .thead{color:#fca5a5;background:rgba(255,255,255,.02);border-bottom:1px solid var(--line)}
+  .gd-recap .team .thead .tsum{font-size:13px;font-weight:700;opacity:.95;margin-left:8px;color:var(--sub)}
+  .gd-recap .team .thead .tres{font-size:12px;padding:4px 11px;border-radius:999px;font-weight:800}
+  /* 선수 블록 — MVP 골드 · ACE 민트 · 역적 레드 톤 */
+  .gd-recap .gd-pl{border-top:1px solid rgba(255,255,255,.06);transition:filter .2s ease}
+  .gd-recap .team .thead+.gd-pl{border-top:0}
+  .gd-recap .gd-pl:hover{filter:brightness(1.08)}
+  .gd-recap .gd-pl.is-mvp{background:linear-gradient(90deg,rgba(224,164,55,.16),rgba(224,164,55,.03));box-shadow:inset 3px 0 0 var(--gd-gold)}
+  .gd-recap .gd-pl.is-ace{background:linear-gradient(90deg,rgba(45,212,191,.14),rgba(45,212,191,.03));box-shadow:inset 3px 0 0 var(--gd-mint)}
+  .gd-recap .gd-pl.is-troll{background:linear-gradient(90deg,rgba(239,68,68,.14),rgba(239,68,68,.02) 70%)}
+  .gd-recap .gd-pl .prow{display:grid;grid-template-columns:46px 42px minmax(60px,1fr) 118px auto;align-items:center;
+    column-gap:10px;row-gap:4px;padding:12px 14px 6px;border-top:0;flex-wrap:nowrap}
+  .gd-recap .gd-pl .prow:hover{background:transparent}
+  .gd-recap .gd-rankcol{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+  .gd-recap .gd-rankcol .rk{width:100%;min-width:0;box-sizing:border-box;font-size:11px;font-weight:900;padding:3px 4px;border-radius:6px;
+    background:var(--card2);color:var(--sub);border:1px solid var(--line);text-align:center;line-height:1.25;white-space:nowrap;flex:none}
+  .gd-recap .gd-rankcol .rk.rk1,.gd-recap .gd-rankcol .rk.rk-mvp{background:var(--gd-gold);color:#15171c;border-color:transparent}
+  .gd-recap .gd-rankcol .rk.rk-ace{background:var(--gd-mint);color:#0b1318;border-color:transparent}
+  .gd-recap .gd-rankcol .aisc{display:block;width:100%;box-sizing:border-box;text-align:center;font-size:11px;font-weight:900;
+    padding:3px 4px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid transparent!important;line-height:1.25}
+  .gd-recap .gd-rankcol .badge{font-size:11px;font-weight:800;padding:1px 5px;border-radius:5px;line-height:1.35}
+  .gd-recap .b-bad{background:rgba(239,68,68,.2);color:#fca5a5;border:1px solid rgba(239,68,68,.4)}
+  .gd-recap .gd-champ{display:flex;align-items:center;justify-content:center}
+  .gd-recap .gd-champ .champ{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card2)}
+  .gd-recap .gd-nm{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .gd-recap .gd-nm .pos{min-width:0;font-size:11px;color:var(--mut);font-weight:700;line-height:1.2}
+  .gd-recap .gd-nm-line{display:flex;align-items:center;gap:5px;min-width:0}
+  .gd-recap .gd-nm-line .picon-s{width:20px;height:20px;margin-right:0;flex:0 0 auto}
+  .gd-recap .gd-nm .clickname{flex:0 1 auto;min-width:0;max-width:100%;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 딜량 바 — 진입 시 채움 애니메이션 */
+  .gd-recap .gd-dmg{min-width:0}
+  .gd-recap .gd-dmg .dmg{display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:center;row-gap:4px;column-gap:6px;
+    width:100%;font-size:12px;color:var(--sub)}
+  .gd-recap .gd-dmg .dmg::before{content:"딜량";font-size:11px;font-weight:700;color:var(--mut)}
+  .gd-recap .gd-dmg .dmgnum{min-width:0;text-align:right;font-weight:800;color:var(--sub);font-variant-numeric:tabular-nums}
+  .gd-recap .gd-dmg .dmgtrk{grid-column:1/3;width:auto;height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+  .gd-recap .gd-dmg .dmgfill{display:block;height:100%;width:0;border-radius:999px;
+    transition:width .85s cubic-bezier(.22,1,.36,1);transition-delay:calc(min(var(--gdi,0),9)*55ms + 120ms)}
+  .gd-recap .gd-pl.in .dmgfill{width:var(--gdw)}
+  .gd-recap .team.blue .dmgfill{background:linear-gradient(90deg,#2563eb,#60a5fa)}
+  .gd-recap .team.red .dmgfill{background:linear-gradient(90deg,#dc2626,#f87171)}
+  .gd-recap .gd-kda{text-align:right;min-width:86px}
+  .gd-recap .gd-kda .kda{display:block;font-size:13px;font-weight:800;color:var(--txt);line-height:1.3;white-space:nowrap}
+  .gd-recap .gd-kda .kda .kr{display:block;font-size:12px;font-weight:900;margin-left:0;line-height:1.25}
+  /* 스펠·룬·아이템 줄 — 원본 그대로 */
+  .gd-recap .prow-build{padding:1px 14px 0 70px;margin-top:0}
+  /* 세부 지표 — 칩 */
+  .gd-recap .team .pmet{display:flex;flex-wrap:wrap;gap:5px;padding:5px 14px 11px 70px;font-size:11px;line-height:1.3;color:var(--sub)}
+  .gd-recap .team.blue .pmet,.gd-recap .team.red .pmet{color:var(--sub)}
+  .gd-recap .pmet span{white-space:nowrap;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05)}
+  .gd-recap .pmet span+span::before{content:none}
+  .gd-recap .pmet span.st-pick,.gd-recap .pmet span:has(>b){color:#fde68a;border-color:rgba(224,164,55,.25);background:rgba(224,164,55,.08);font-weight:800}
+  .gd-recap .pmet span.st-obj{color:#93c5fd;border-color:rgba(59,130,246,.25);background:rgba(59,130,246,.07)}
+  /* 하단 경기 흐름 보드 */
+  .gd-recap .gd-tl-card{margin-top:14px;padding:16px 18px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+  /* 진입 리빌 */
+  .gd-recap .gd-reveal{opacity:0;transform:translateY(14px);transition:opacity .45s ease,transform .45s ease;
+    transition-delay:calc(min(var(--gdi,0),9)*45ms)}
+  .gd-recap .gd-reveal.in{opacity:1;transform:none}
+  /* ✨ 모션 OFF (body.no-motion) — 이 경기 상세의 리캡 애니메이션만 멈춘다(다른 화면 영향 없음) */
+  body.no-motion .gd-recap,body.no-motion .gd-recap *{animation:none!important}
+  body.no-motion .gd-recap .gd-reveal{opacity:1!important;transform:none!important;transition:none!important}
+  body.no-motion .gd-recap .dmgfill{width:var(--gdw)!important;transition:none!important}
+  @media(prefers-reduced-motion:reduce){
+    .gd-recap .gd-reveal{opacity:1!important;transform:none!important;transition:none!important}
+    .gd-recap .dmgfill{width:var(--gdw)!important;transition:none!important}
+  }
+  @media(max-width:620px){
+    .gd-recap .gd-top{padding:14px;border-radius:16px}
+    .gd-recap .gd-top-btns{margin-left:0;width:100%}
+    .gd-recap .gd-pill,.gd-recap .gd-top .backbtn{flex:1 1 auto;justify-content:center;min-height:42px}
+    .gd-recap .gd-pl .prow{grid-template-columns:42px 42px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;padding:11px 12px 4px}
+    .gd-recap .gd-rankcol{grid-column:1;grid-row:1/3;align-self:center}
+    .gd-recap .gd-champ{grid-column:2;grid-row:1/3;align-self:center}
+    .gd-recap .gd-nm{grid-column:3;grid-row:1}
+    .gd-recap .gd-kda{grid-column:4;grid-row:1;align-self:center;min-width:72px}
+    .gd-recap .gd-dmg{grid-column:3/5;grid-row:2}
+    .gd-recap .prow-build{padding:2px 12px 0 60px}
+    .gd-recap .team .pmet{padding:5px 12px 10px 60px}
+    .gd-recap .team .thead{padding:12px 14px}
+    .gd-recap .gd-tl-card{padding:14px}
+  }
+
   /* ⭐ [2026-07-30] 종합 점수 스트립 — 카드에서 첫눈에 들어오는 숫자 세 개 */
   .scorestrip{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
   .ss-main{display:flex;align-items:baseline;gap:3px;padding:6px 12px;border-radius:12px;
@@ -16051,11 +16175,12 @@ function aiScoreChip(r){
   return `<span class="aisc" style="color:${col};border-color:${col}" title="AI 종합점수">${sc.toFixed(1)}</span>`;
 }
 // 딜량 막대바 (게임 내 최대 딜량 대비)
-function dmgBar(r,maxDmg){
+function dmgBar(r,maxDmg,gdRecap){
   const dv=parseFloat(r["딜량"]); if(isNaN(dv)||!maxDmg)return "";
   const w=Math.max(4,Math.round(dv/maxDmg*100));
   const disp=dv>=1000?(dv/1000).toFixed(1)+'k':String(dv);
-  return `<span class="dmg" title="가한 피해량 ${dv.toLocaleString()}"><span class="dmgnum">${disp}</span><span class="dmgtrk"><span class="dmgfill" style="width:${w}%"></span></span></span>`;
+  // ✨ 리캡(gdRecap)은 폭을 --gdw 로 넘겨 .in 이 붙을 때 0→채움 애니메이션 · 원본 호출은 인라인 width 그대로
+  return `<span class="dmg" title="가한 피해량 ${dv.toLocaleString()}"><span class="dmgnum">${disp}</span><span class="dmgtrk"><span class="dmgfill"${gdRecap?` style="--gdw:${w}%"`:` style="width:${w}%"`}></span></span></span>`;
 }
 function kdaChip(r){
   const o=parseKDA(r["KDA"]); if(!o)return "";
@@ -17359,17 +17484,18 @@ function metricsLine(p){
   const mt=parseMetrics(p); if(!mt)return "";
   const dv=parseFloat(String(p["딜량"]||"").replace(/,/g,""));
   const bits=[];
-  if(mt.pk)bits.push(`<b style="color:#ffd24a">${mt.pk}픽</b>`);
-  if(mt.kp!=null)bits.push(`킬관여 ${mt.kp}%`);
-  if(!isNaN(dv))bits.push(`DPM ${Math.round(dv/mt.m).toLocaleString()}`);
-  if(mt.g!=null)bits.push(`GPM ${Math.round(mt.g/mt.m)}`);
-  if(mt.cs!=null)bits.push(`CS ${mt.cs} (분당 ${(mt.cs/mt.m).toFixed(1)})`);
-  if(mt.vs!=null)bits.push(`시야 ${mt.vs}`);
-  if(mt.cw!=null)bits.push(`제어와드 ${mt.cw}`);
-  if(mt.sk)bits.push(`솔로킬 ${mt.sk}`);
-  {const ep=(mt.dr||0)+(mt.br||0); if(mt.dr!=null||mt.br!=null)bits.push(`오브젝트 ${ep}개${ep?`(용${mt.dr||0}·바론${mt.br||0})`:""}`);}
+  const add=(h,cls)=>bits.push(`<span${cls?` class="${cls}"`:''}>${h}</span>`);   // ✨ 리캡 칩 색 구분용 클래스(원본 CSS·내용은 그대로)
+  if(mt.pk)add(`<b style="color:#ffd24a">${mt.pk}픽</b>`,"st-pick");
+  if(mt.kp!=null)add(`킬관여 ${mt.kp}%`);
+  if(!isNaN(dv))add(`DPM ${Math.round(dv/mt.m).toLocaleString()}`);
+  if(mt.g!=null)add(`GPM ${Math.round(mt.g/mt.m)}`);
+  if(mt.cs!=null)add(`CS ${mt.cs} (분당 ${(mt.cs/mt.m).toFixed(1)})`);
+  if(mt.vs!=null)add(`시야 ${mt.vs}`);
+  if(mt.cw!=null)add(`제어와드 ${mt.cw}`);
+  if(mt.sk)add(`솔로킬 ${mt.sk}`);
+  {const ep=(mt.dr||0)+(mt.br||0); if(mt.dr!=null||mt.br!=null)add(`오브젝트 ${ep}개${ep?`(용${mt.dr||0}·바론${mt.br||0})`:""}`,"st-obj");}
   if(!bits.length)return "";
-  return `<div class="pmet">${bits.map(b=>`<span>${b}</span>`).join("")}</div>`;
+  return `<div class="pmet">${bits.join("")}</div>`;
 }
 /* 게임 상세(밴 헤더 + 양 팀 상세표) — 게임 페이지와 미토 매치업 카드가 같이 쓴다.
    [2026-08-02 사장님 지시] 미토 매치업에서도 이 상세표를 그대로 봐야 한다. */
@@ -17565,16 +17691,128 @@ function gameDetailHtml(g){
   setTimeout(()=>{ try{ tlRender(g.id, _tid); }catch(e){} }, 30);
   return `${_bnHeader}<div class="gd-teams">${teamsHtml}</div>${_tlCard}`;
 }
+/* ✨ [2026-12-19 사장님 「경기 상세 리캡 디자인 반영 — 내용물은 원본 그대로」] 리캡 스타일 경기 상세
+   renderGame() 에서만 쓴다 — 내용(밴 초상화·챔프 초상화·스펠·룬·아이템·KDA·AI점수·딜량·지표·경기 흐름 보드)은 원본 그대로,
+   카드/배지/딜량 바 애니메이션만 리캡 시안으로 입힌다. */
+function _gdRecapCtx(g){
+  const sides=teamOrder(g);
+  const allP=sides.flatMap(s=>g.teams[s]||[]);
+  const scored=allP.map(p=>({p,sc:perfScore(p)})).filter(x=>x.sc!=null).sort((a,b)=>b.sc-a.sc);
+  const rankMap=new Map(); scored.forEach((x,i)=>rankMap.set(x.p,i+1));
+  const total=scored.length;
+  const maxDmg=allP.reduce((m,p)=>{const d=parseFloat(p["딜량"]);return !isNaN(d)&&d>m?d:m;},0);
+  return {sides, rankMap, total, maxDmg};
+}
+function gameDetailRecapHtml(g){
+  const {sides,rankMap,total,maxDmg}=_gdRecapCtx(g);
+  let gdi=0;
+  const teamsHtml=sides.map(side=>{
+    const players=sortByPos(g.teams[side]);
+    const tres=players.some(p=>p["결과"]==="승리")?"승리":players.some(p=>p["결과"]==="패배")?"패배":"대기";
+    const cls=side.includes("블루")?"blue":side.includes("레드")?"red":"blue";
+    const rows=players.map(p=>{
+      const me=p["매치평가"]; const rk=rankMap.get(p);
+      const rankBadge = me==="MVP" ? `<span class="rk rk-mvp" title="이 게임 MVP${rk?` · ${total}명 중 ${rk}등`:''}">MVP</span>`
+                      : me==="ACE" ? `<span class="rk rk-ace" title="이 게임 ACE(진 팀 최고 활약)${rk?` · ${total}명 중 ${rk}등`:''}">ACE</span>`
+                      : rk ? `<span class="rk ${rk===1?'rk1':''}" title="이 게임 ${total}명 중 ${rk}등">${rk===1?'👑 ':''}${rk}등</span>` : "";
+      const badge = me==="역적" ? `<span class="badge b-bad">역적</span>` : "";
+      const bl=buildLine(p);   // 스펠 · 룬 · 아이템 (원본 그대로)
+      const plCls="gd-pl gd-reveal"+(me==="MVP"?" is-mvp":me==="ACE"?" is-ace":me==="역적"?" is-troll":"");
+      return `<div class="${plCls}" style="--gdi:${gdi++}">
+        <div class="prow">
+          <div class="gd-rankcol">${rankBadge}${aiScoreChip(p)}${badge}</div>
+          <span class="gd-champ">${champImg(p["챔피언"])}</span>
+          <div class="gd-nm"><span class="pos">${esc(posLabel(p["포지션"]))}</span><span class="gd-nm-line">${miniIcon(canonOfRow(p))}<span class="clickname" onclick="go('player','${escAttr(canonOfRow(p))}')">${esc(shortName(canonOfRow(p)))}</span></span></div>
+          <div class="gd-dmg">${dmgBar(p,maxDmg,true)}</div>
+          <div class="gd-kda">${kdaChip(p)}</div>
+        </div>
+        ${bl?`<div class="prow-build">${bl}</div>`:''}
+        ${metricsLine(p)}
+      </div>`;
+    }).join("");
+    const tk=players.reduce((a,p)=>{const o=parseKDA(p["KDA"]);return o?[a[0]+o.k,a[1]+o.d]:a;},[0,0]);
+    return `<div class="team ${cls} gd-team">
+      <div class="thead"><span class="gd-team-name">${esc(side)}${tk[0]||tk[1]?`<span class="tsum"><b data-gd-count="${tk[0]}">${tk[0]}</b>킬 · <b data-gd-count="${tk[1]}">${tk[1]}</b>데스</span>`:''}</span><span class="tres ${tres==="승리"?'w':tres==="패배"?'l':''}">${tres}</span></div>
+      ${rows}
+    </div>`;
+  }).join("");
+
+  // ⛔ 밴·노밴 헤더 (원본과 같은 내용 · 리캡 바 스타일)
+  const _sideBans=key=>{
+    const side=sides.find(s=>s.includes(key)); const bs=side?(g.bans[side]||[]):[];
+    if(!bs.length) return '';
+    return `<span style="display:inline-flex;align-items:center;gap:4px"><b style="font-size:var(--fs-sm)">${key==="레드"?"🟥":"🟦"}</b>${bs.map(b=>champImg(b,"sm")).join("")}</span>`;
+  };
+  const _banB=_sideBans("블루"), _banR=_sideBans("레드");
+  const _banStrip=_banB||_banR;
+  const _nbGame=NOBAN_BY_GAME.get(String(g.id).replace(/\D/g,""))||[];
+  const _nbStrip=_nbGame.map(cch=>`<span style="display:inline-flex;align-items:center;gap:4px">${champImg(cch,"sm")}${esc(cch)}</span>`).join(" · ");
+  const _bnRecap=(_banStrip||_nbStrip)?`
+    <div class="gd-banbar gd-reveal" style="--gdi:0">
+      ${_banStrip?`<div class="gd-ban-group"><b class="gd-ban-lbl">⛔ 밴</b>${_banB||''}</div>`:''}
+      ${_nbStrip?`<span class="gd-noban" title="로비에서 노밴으로 선언된 챔피언 (1페이즈 밴 금지 약속 — 플레이 의무는 없음)"><b>🚫 노밴</b>${_nbStrip}</span>`:''}
+      ${_banR?`<div class="gd-ban-group gd-ban-red">${_banR}</div>`:''}
+    </div>`:'';
+  // ⏱ 아래 경기 흐름 보드 — 원본 그대로 (tlRender 가 비동기로 채운다)
+  const _tid="tlBox-"+String(g.id||"").replace(/[^A-Za-z0-9_-]/g,"_");
+  const _tlCard=`<div class="card gd-tl-card gd-reveal" style="--gdi:${gdi+1}"><h2 style="margin-bottom:6px">경기 흐름</h2><div id="${_tid}"></div></div>`;
+  setTimeout(()=>{ try{ tlRender(g.id, _tid); }catch(e){} }, 30);
+  return `${_bnRecap}<div class="gd-teams">${teamsHtml}</div>${_tlCard}`;
+}
+/* ✨ 모션 ON/OFF — 이 경기 상세(.gd-recap) 전용. localStorage 에 기억하고 body.no-motion 으로 CSS 를 끄기만 한다 */
+const GD_MOTION_KEY="sgg_gd_motion_off";
+function gdMotionPrefOff(){ try{ return localStorage.getItem(GD_MOTION_KEY)==="1"; }catch(e){ return false; } }
+function gdMotionReduced(){ try{ return !!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){ return false; } }
+function gdSettingsMotion(){
+  const off=gdMotionPrefOff();
+  document.body.classList.toggle("no-motion", off);
+  const b=document.getElementById("gdMotionBtn");
+  if(b){ b.classList.toggle("on",!off); b.textContent=off?"⏸ 모션 OFF":"✨ 모션 ON"; b.setAttribute("aria-pressed",String(!off)); }
+}
+let _gdIO=null;
+function gdInitRecapMotion(){
+  const root=document.querySelector(".gd-recap"); if(!root) return;
+  const items=[...root.querySelectorAll(".gd-reveal")];
+  const showAll=()=>items.forEach(el=>el.classList.add("in"));
+  if(gdMotionPrefOff()||gdMotionReduced()||typeof IntersectionObserver==="undefined"){ showAll(); }
+  else{
+    if(_gdIO){ try{ _gdIO.disconnect(); }catch(e){} }
+    _gdIO=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); try{ _gdIO.unobserve(e.target); }catch(_){} } }); },{threshold:0.08});
+    items.forEach(el=>{ if(!el.classList.contains("in")) _gdIO.observe(el); });
+  }
+  gdCountUp();
+}
+function gdCountUp(){   // 팀 헤더 킬·데스 카운트업 (모션 OFF·애니메이션 최소화면 최종값만)
+  document.querySelectorAll(".gd-recap [data-gd-count]").forEach(el=>{
+    const target=Number(el.getAttribute("data-gd-count"))||0;
+    if(gdMotionPrefOff()||gdMotionReduced()||typeof requestAnimationFrame!=="function"){ el.textContent=String(target); return; }
+    const start=performance.now();
+    const tick=now=>{ const t=Math.min(1,(now-start)/650); el.textContent=String(Math.round(target*(1-Math.pow(1-t,3)))); if(t<1) requestAnimationFrame(tick); };
+    el.textContent="0"; requestAnimationFrame(tick);
+  });
+}
+function gdToggleMotion(){
+  const off=!gdMotionPrefOff();
+  try{ localStorage.setItem(GD_MOTION_KEY,off?"1":"0"); }catch(e){}
+  gdSettingsMotion();
+  if(!off) gdInitRecapMotion();
+}
 function renderGame(gid){
   const g=GAMES.get(gid);
   if(!g){view().innerHTML=`<div class="empty">게임 ${esc(gid)} 없음</div>`;return;}
-  view().innerHTML=`
-    <div class="card" style="margin-top:16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <div><b style="font-size:16px">${esc(g.id)}</b> <span class="muted">· ${esc(g.date)} · 패치 ${esc(g.patch)}</span></div>
-      <button class="ghost" style="background:var(--bg2);color:var(--sub);border:1px solid var(--line);padding:6px 12px;border-radius:8px" onclick="goBack()">← 뒤로</button>
-      ${shareBtn('g',gid)}
+  view().innerHTML=`<div class="gd-recap">
+    <div class="gd-top">
+      <div class="gd-top-meta"><b class="gd-id">${esc(g.id)}</b><span class="gd-sub">· ${esc(g.date)} · 패치 ${esc(g.patch)}</span></div>
+      <div class="gd-top-btns">
+        <button class="gd-pill" type="button" onclick="goBack()">← 뒤로</button>
+        ${shareBtn('g',gid)}
+        <button class="gd-pill gd-motion-btn on" id="gdMotionBtn" type="button" onclick="gdToggleMotion()" aria-pressed="true">✨ 모션 ON</button>
+      </div>
     </div>
-    ${gameDetailHtml(g)}`;
+    ${gameDetailRecapHtml(g)}
+  </div>`;
+  gdSettingsMotion();
+  gdInitRecapMotion();
 }
 
 /* ============== 패널 ============== */
@@ -18592,7 +18830,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612190317";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612190358";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
