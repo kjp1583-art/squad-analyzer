@@ -111,6 +111,7 @@ hiddenimports += [
     'ui_state',        # 🖥 2026-12-16 하이브리드 2트랙 — 웹 화면이 먹는 상태 스냅샷(같은 폴더 모듈)
     'ui_mode',         # 🖥 2026-12-16 화면 모드 판단·pywebview 실행(같은 폴더 모듈)
     'update_guard',    # 🧪 2026-12-16 테스트 빌드 자동 업데이트 차단 가드(같은 폴더 모듈 — 실패하면 폴백이 있다)
+    'ahri_rank',       # 🦊 v84.38.05b 아리 프리셋 전용 랭크 100판 수집(같은 폴더 모듈)
     'webview.platforms.edgechromium',   # Windows WebView2 백엔드
     'webview.platforms.winforms',
 ]

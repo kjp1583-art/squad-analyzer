@@ -40,6 +40,10 @@ try:
     import lolps_build
 except Exception:
     lolps_build = None
+try:   # 🦊 [v84.38.05b] 아리 프리셋 전용 랭크 최근 100판 수집(공통 계층 아님 — 사장님 지시로 분리)
+    import ahri_rank
+except Exception:
+    ahri_rank = None
 
 try:
     from PIL import Image, ImageTk, ImageOps
@@ -79,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.04b"
+CURRENT_VERSION = "84.38.05b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -7155,6 +7159,136 @@ def solo_rank_engine():
         try:
             if load_riot_key() and global_spreadsheet: update_solo_ranks()
         except Exception: pass
+        time.sleep(12 * 3600)
+
+# ===== 🦊 [v84.38.05b] 아리 프리셋 전용 랭크 최근 100판 (피클 전달 source 406) =====
+# 사장님 지시(2026-12-18): 공통 데이터 계층이 아니라 아리 프리셋으로 분리한다.
+# 수집은 백그라운드 백필+증분(AHRI_RANK100 시트), 소비는 아리 프리셋 모스트 계산뿐.
+_AHRI_RANK_CACHE = {"at": 0.0, "data": {}}
+
+def _load_ahri_rank_lists():
+    """AHRI_RANK100 시트 → {tnorm(닉네임): ahri_rank_list}. 10분 캐시, 실패 시 이전 값."""
+    if ahri_rank is None or not global_spreadsheet:
+        return {}
+    now = time.time()
+    if now - _AHRI_RANK_CACHE["at"] < 600 and _AHRI_RANK_CACHE["data"]:
+        return _AHRI_RANK_CACHE["data"]
+    try:
+        ws = global_spreadsheet.worksheet(ahri_rank.SHEET_TITLE)
+        rows = get_sheet_data_cached(ws) or []
+        data = {tnorm(nm): ahri_rank.aggregate(v.get("recent"))
+                for nm, v in ahri_rank.decode_rows(rows).items()}
+        _AHRI_RANK_CACHE.update({"at": now, "data": data})
+        return data
+    except Exception:
+        return _AHRI_RANK_CACHE["data"]
+
+def update_ahri_ranks(budget=400):
+    """내부티어 보유 클랜원의 솔랭(420)+자랭(440) 최근 100판을 증분 수집해 시트에 적재.
+
+    회차당 상세 조회 budget건 상한(429 가드) — 오래 안 갱신된 사람부터 돌려
+    몇 회차에 걸쳐 백필이 끝나고, 이후엔 새 판만 받는다. 실패한 사람은 기존 행 보존.
+    """
+    key = load_riot_key()
+    if not key or not global_spreadsheet or ahri_rank is None:
+        return
+    rid_map = {}
+    try:
+        rows0 = get_sheet_data_cached(global_spreadsheet.worksheet("CLASSIC_NORMAL"), force=True)
+        h0 = rows0[0]; ni = h0.index("소환사명"); di = h0.index("날짜") if "날짜" in h0 else -1
+        for r in rows0[1:]:
+            if len(r) > ni:
+                rid = str(r[ni]).strip()
+                if "#" in rid:
+                    k = tnorm(rid)
+                    dt = str(r[di]).strip() if 0 <= di < len(r) else ""
+                    if k and (k not in rid_map or dt >= rid_map[k][0]):
+                        rid_map[k] = (dt, rid)
+    except Exception:
+        pass
+    with gui_lock:
+        gstats = dict(gui_data.get("hof_classic", {}).get("global_stats", {}).get("전체 (ALL)", {}))
+    try:
+        try:
+            ws = global_spreadsheet.worksheet(ahri_rank.SHEET_TITLE)
+        except Exception:
+            ws = global_spreadsheet.add_worksheet(title=ahri_rank.SHEET_TITLE, rows="400", cols="4")
+        prev = ahri_rank.decode_rows(get_sheet_data_cached(ws, force=True) or [])
+    except Exception as _we:
+        print(f"[ahri-rank] 시트 접근 실패: {type(_we).__name__}", flush=True)
+        return
+    targets = []
+    for s in gstats.values():
+        nm = s.get("name", "")
+        if nm and tier_of(nm) and tnorm(nm) in rid_map:
+            targets.append(nm)
+    targets.sort(key=lambda nm: (prev.get(nm) or {}).get("updated") or "")
+    h = {"X-Riot-Token": key}
+    def _get(url):
+        return _riot_get(url, h, timeout=8)
+    out = dict(prev)
+    used_total, done = 0, 0
+    for nm in targets:
+        if used_total >= budget:
+            break
+        rid = rid_map[tnorm(nm)][1]
+        puuid = (prev.get(nm) or {}).get("puuid") or ""
+        if not puuid:
+            try:
+                gn, tl = rid.rsplit("#", 1)
+                ar = _get("https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/"
+                          f"{urllib.parse.quote(gn.strip())}/{urllib.parse.quote(tl.strip())}")
+                if ar is None or ar.status_code != 200:
+                    continue
+                puuid = ar.json().get("puuid") or ""
+            except Exception:
+                continue
+            if not puuid:
+                continue
+        existing = (prev.get(nm) or {}).get("recent") or []
+        recent, used, stopped = ahri_rank.fetch_recent(
+            _get, puuid, existing, budget - used_total, sleep=time.sleep)
+        used_total += used
+        if recent:
+            out[nm] = {"puuid": puuid, "updated": time.strftime("%Y-%m-%d %H:%M"),
+                       "recent": recent}
+            done += 1
+        if stopped:
+            break
+        time.sleep(0.3)
+    if not done:
+        return
+    rows = [ahri_rank.HEADER] + [ahri_rank.encode_row(nm, v.get("puuid"), v.get("updated"),
+                                                      v.get("recent"))
+                                 for nm, v in sorted(out.items())]
+    try:
+        if getattr(ws, "row_count", len(rows)) < len(rows):
+            ws.add_rows(len(rows) - ws.row_count + 20)
+        ws.clear(); ws.update(rows)
+        invalidate_sheet_cache(ahri_rank.SHEET_TITLE)
+        _AHRI_RANK_CACHE["at"] = 0.0
+        print(f"[ahri-rank] AHRI_RANK100 갱신 {done}명 · 상세 조회 {used_total}건", flush=True)
+    except Exception as _se:
+        print(f"[ahri-rank] 기록 실패: {type(_se).__name__}", flush=True)
+
+def ahri_rank_engine():
+    """시작 3분 후 + 12시간마다 아리 프리셋 전용 랭크 수집(키 없으면 no-op)."""
+    time.sleep(180)
+    for _ in range(60):
+        try:
+            with gui_lock:
+                _ready = bool(gui_data.get("hof_classic", {}).get("global_stats", {}).get("전체 (ALL)"))
+            if _ready:
+                break
+        except Exception:
+            pass
+        time.sleep(10)
+    while True:
+        try:
+            if load_riot_key() and global_spreadsheet:
+                update_ahri_ranks()
+        except Exception:
+            pass
         time.sleep(12 * 3600)
 
 # ===== 📋 PEAK_SEASONS 누락 알림(반자동, 호스트 전용) — [2026-07-16 사장님 지시] =====
@@ -17844,20 +17978,32 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                 ent.update({"games": int(c.get("count", 0)), "winRate": round(float(c.get("wr", 0.0)), 1)})
                 best.append(ent)
                 if len(best) >= 3: break
-        # [v84.38.04b id 393] 아리 프리셋: 최근 내전 100판(+랭크 목록이 stats에 있으면 최근 100판)
-        #   합산 20판 이상 챔피언 최대 10개, 승률 포함. 랭크 경기 이력 원천이 아직 없어
-        #   stats['ahri_rank_list']가 있을 때만 합산한다(없으면 내전 100판 기준).
+        # [v84.38.04b id 393] 아리 프리셋: 최근 내전 100판 + 최근 랭크(솔랭+자랭) 100판
+        #   합산 20판 이상 챔피언 최대 10개, 승률 포함.
+        # [v84.38.05b source 406] 랭크 목록은 아리 프리셋 전용 수집(AHRI_RANK100 시트)에서
+        #   읽는다 — 공통 계층이 아니며 유미 프리셋 모스트/고승률에는 쓰지 않는다.
         ahri = []
         _agg = {}
+        def _ahri_champ_key(raw):
+            # 내전은 한글명, 랭크(match-v5)는 영문 championName — 한글 표기로 맞춰 합산
+            kor = _brief_champ_kor(raw) or str(raw or "").strip()
+            return kor.replace(" ", "")
         for r in ((e.get("recent") or [])[-100:] if e else []):
-            _nm = str(r.get("champ") or "").strip()
+            _nm = _ahri_champ_key(r.get("champ"))
             if _nm:
                 _a = _agg.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
                 _a["n"] += 1; _a["w"] += 1 if r.get("win") else 0
-        if isinstance(s, dict):
-            for c in (s.get("ahri_rank_list") or [])[-100:]:
+        _rank_list = (s.get("ahri_rank_list") if isinstance(s, dict) else None)
+        if not _rank_list:
+            _cache = _load_ahri_rank_lists()
+            _rank_list = (_cache.get(tnorm(name)) or _cache.get(tnorm(get_main_name(name)))
+                          or [])
+        if True:
+            for c in (_rank_list or [])[-100:]:
                 if not isinstance(c, dict) or not c.get("name"): continue
-                _a = _agg.setdefault(str(c["name"]), {"name": str(c["name"]), "n": 0, "w": 0})
+                _nm = _ahri_champ_key(c["name"])
+                if not _nm: continue
+                _a = _agg.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
                 _n = int(c.get("count") or c.get("games") or 0)
                 _a["n"] += _n
                 _a["w"] += int(c.get("wins") or round(_n * float(c.get("wr") or 0) / 100.0))
@@ -21692,6 +21838,7 @@ if __name__ == "__main__":
     threading.Thread(target=auto_updater_engine, daemon=True).start()
     threading.Thread(target=announce_patch_if_updated, daemon=True).start()   # 신버전 패치노트 웹훅 알림(호스트 1회)
     threading.Thread(target=solo_rank_engine, daemon=True).start()            # 솔랭 갱신(riot_key 있을 때만, 12h)
+    threading.Thread(target=ahri_rank_engine, daemon=True).start()            # 아리 프리셋 전용 랭크 100판(12h)
     threading.Thread(target=backfill_result_engine, daemon=True).start()      # 🛠️ '결과 대기' 백필(호스트·Match-V5, 15분) [v81.62]
     threading.Thread(target=peak_missing_engine, daemon=True).start()         # 📋 PEAK_SEASONS 누락 알림(호스트·6h) [2026-07-16]
 

@@ -1580,3 +1580,42 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   .mpop-center .mpop-k{width:84px; min-width:84px}
   .mpop-center .mpop-k b{font-size:calc(11.5px * var(--fs))}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.05b id 408] 아리님 수정 5건 (유미 프리셋 3 + 공통 2)
+   1) 중앙 패널 라벨 수직 정렬 2) 고승률 영역 세로 축소
+   3) 1600·1920 한글 부제 복원 4) 1600 대기실 부포지션 3개 간격 축소
+   5) 1280x720 대기실 부포지션 숨김
+   ══════════════════════════════════════════════════════════════════ */
+/* 1·2) 유미 고승률 영역은 좌우·중앙 모두 같은 고정 높이로 맞추고(지표 행 정렬),
+   기존 192px에서 156px로 줄여 6 METRICS·POINT PICKS와 균형을 맞춘다 */
+.mpop[data-preset="yumi"] .mpop-sec.best{flex:0 0 var(--h-best)}
+ .mpop{--h-best:156px}
+@media (max-height:820px){
+  .mpop{--h-best:124px}
+}
+/* 1) 중앙 POINT PICKS·고승률 라벨을 좌우 내용(빈 머리 26px 아래) 중심 높이에 맞춘다 */
+.mpop-center .mpop-sec.picks .mpop-sec-head,
+.mpop-center .mpop-sec.best .mpop-sec-head{margin-top:26px}
+/* 3) 1600x900·1920x1080에서는 6지표 한글 부제 복원, 1280x720은 숨김 유지 */
+.mpop-k i{display:block; font-style:normal; font-size:calc(10px * var(--fs));
+  font-weight:700; letter-spacing:.5px; color:var(--mut); line-height:1.15; margin-top:1px}
+@media (max-width:1499px){
+  .mpop-k i{display:none}
+}
+/* 4) 1600x900 대기실 부포지션 3개 이상 — 아이콘 간격·크기 축소 */
+@media (max-width:1700px){
+  .lobby-row .rr-role .rr-subs[data-count="3"],
+  .lobby-row .rr-role .rr-subs[data-count="4"],
+  .lobby-row .rr-role .rr-subs[data-count="5"]{gap:0}
+  .lobby-row .rr-role .rr-subs[data-count="3"] .rr-sub,
+  .lobby-row .rr-role .rr-subs[data-count="4"] .rr-sub,
+  .lobby-row .rr-role .rr-subs[data-count="5"] .rr-sub{width:11px; height:11px}
+  .lobby-row .rr-role .rr-subs[data-count="3"] .rr-sub svg,
+  .lobby-row .rr-role .rr-subs[data-count="4"] .rr-sub svg,
+  .lobby-row .rr-role .rr-subs[data-count="5"] .rr-sub svg{width:9.5px; height:9.5px}
+}
+/* 5) 1280x720 대기실 — 부포지션 표기가 닉네임을 가리지 않게 숨긴다 */
+@media (max-width:1400px) and (max-height:760px){
+  .lobby-row .rr-role .rr-subs{display:none}
+}

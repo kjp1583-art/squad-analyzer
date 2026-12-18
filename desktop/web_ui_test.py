@@ -5061,7 +5061,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.04b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.05b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5314,6 +5314,30 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn(".mpop-tierline{flex-wrap:nowrap", tail)
         self.assertIn("@media (max-width:1700px)", tail)
 
+
+    def test_05b_ahri_rank_separated(self):
+        # [v84.38.05b source 406] 랭크 100판은 공통 계층이 아니라 아리 프리셋 전용
+        self.assertIn("import ahri_rank", self.src)
+        self.assertIn("_load_ahri_rank_lists", self.src)
+        self.assertIn("ahri_rank_engine", self.src)
+        mod = read(os.path.join(os.path.dirname(WEB), "ahri_rank.py"))
+        self.assertIn("QUEUES = (420, 440)", mod)
+        self.assertIn("AHRI_RANK100", mod)
+        spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
+        self.assertIn("'ahri_rank'", spec)
+
+    def test_05b_id408_yumi_and_common(self):
+        # [v84.38.05b id 408] 유미 3건 + 공통 2건
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.05b id 408]", 1)[1]
+        self.assertIn('.mpop[data-preset="yumi"] .mpop-sec.best{flex:0 0 var(--h-best)}', tail, "좌우·중앙 고승률 높이 일치")
+        self.assertIn(".mpop{--h-best:156px}", tail, "고승률 영역 세로 축소")
+        self.assertIn("margin-top:26px", tail, "중앙 라벨 수직 정렬")
+        self.assertIn("@media (max-width:1499px)", tail, "1280 한글 부제 숨김 유지")
+        self.assertIn(".mpop-k i{display:block", tail)
+        self.assertIn("@media (max-width:1700px)", tail, "1600 부포지션 간격 축소")
+        self.assertIn("@media (max-width:1400px) and (max-height:760px)", tail, "1280x720 부포지션 숨김")
+        self.assertIn(".lobby-row .rr-role .rr-subs{display:none}", tail)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
