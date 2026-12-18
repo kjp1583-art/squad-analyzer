@@ -801,3 +801,9 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
 .champ-ico.is-hot,.champ-txt.is-hot{border:2px solid var(--gold, #d9a400);
   box-shadow:0 0 0 1px color-mix(in srgb, var(--gold, #d9a400) 55%, transparent),
              0 0 10px color-mix(in srgb, var(--gold, #d9a400) 65%, transparent)}
+
+/* 🏗️ [v84.38.08b id 422] 1280x720 — 포지션 카드 하단 모스트/고승률 줄 아래로 삐져나오던
+   개인 승률 퍼센트(49.1% 등) 숨김. 승률 바(.wrline)는 그대로 둔다. */
+@media (max-width:1400px) and (max-height:760px){
+  .slot .wrpct{display:none}
+}

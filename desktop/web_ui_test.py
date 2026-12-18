@@ -2620,7 +2620,9 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertIn("mpop-sec-head is-ghost", js)
         side_block = js.split("function buildSide", 1)[1].split("function buildCenter", 1)[0]
         self.assertNotIn("POINT PICKS", side_block)
-        self.assertIn("preset === 'yumi'", side_block, "[v84.38.03b] 유미 프리셋만 고승률 영역 복구")
+        # [v84.38.08b id 422] 상대 전적 양 옆 데이터(판수·승률 행) 제거 — 두 프리셋 같은 디자인·위치
+        self.assertIn('<section class="mpop-sec best">', side_block, "[v84.38.08b] 상대 전적 영역 두 프리셋 공통")
+        self.assertNotIn("mpop-best-row", side_block, "[v84.38.08b] 상대 전적 양 옆 행 데이터 제거")
         cen_block = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
         self.assertIn("POINT PICKS", cen_block)
         self.assertIn("상대 전적", cen_block)   # [v84.38.07b id 417] 유미 프리셋 라벨 변경
@@ -5061,7 +5063,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.07b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.08b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5211,8 +5213,9 @@ class TwentyFourthBuild24Test(unittest.TestCase):
     def test_02b14_best_section_removed_name_wrap(self):
         js = read(os.path.join(WEB, "popup.js"))
         css = read(os.path.join(WEB, "popup.css"))
-        # [v84.38.03b] 고승률 영역은 유미 프리셋에서만 복구, 아리는 제거 유지
-        self.assertIn("preset === 'yumi' ? `<section class=\"mpop-sec best\">", js)
+        # [v84.38.03b] 고승률 영역은 유미 프리셋에서만 복구 → [v84.38.08b id 422] 양 옆 데이터 제거 후 두 프리셋 공통
+        self.assertIn('<section class="mpop-sec best">', js)
+        self.assertNotIn("mpop-best-row", js)
         self.assertIn("function displayPreset()", js)
         self.assertIn("bestNames", js, "포인트 픽 강조 판정은 유지")
         tail = css.split("[v84.38.02b #14]", 1)[1]
@@ -5371,6 +5374,35 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>상대 전적</h4>", pjs, "유미 라벨 변경")
         self.assertNotIn("<h4>고승률 챔피언</h4>", pjs)
 
+
+    def test_08b_id422_common_yumi_ahri(self):
+        # [v84.38.08b id 422] 공통 2건 + 유미 프리셋 2건 + 아리 프리셋 1건
+        css = read(os.path.join(WEB, "popup.css"))
+        styles = read(os.path.join(WEB, "styles.css"))
+        js = read(os.path.join(WEB, "popup.js"))
+        tail = css.split("[v84.38.08b id 422]", 1)[1]
+        styles_tail = styles.split("[v84.38.08b id 422]", 1)[1]
+        # 1) 1280x720 6지표 알약 추가 축소 (80→66px, 11.5→10.5px)
+        self.assertIn(".mpop-center .mpop-k{width:66px; min-width:66px; padding:2px 4px}", tail)
+        self.assertIn("font-size:calc(10.5px * var(--fs)); letter-spacing:.7px; text-indent:.7px", tail)
+        # 2) 1280x720 블루/레드 개인 승률 퍼센테이지 숨김
+        self.assertIn("@media (max-width:1400px) and (max-height:760px)", styles_tail)
+        self.assertIn(".slot .wrpct{display:none}", styles_tail)
+        # 3) 상대 전적 양 옆 데이터(판수·승률 행) 제거 — 두 프리셋 공통
+        self.assertNotIn("mpop-best-row", js)
+        self.assertIn('<section class="mpop-sec best">\n          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>\n        </section>', js)
+        cen = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
+        self.assertIn("<h4>상대 전적</h4>", cen)
+        self.assertNotIn("displayPreset() === 'yumi'", cen, "아리 프리셋도 같은 상대 전적 라벨 렌더")
+        # 4) 상대 전적 포인트 폰트 (Black Han Sans, 가독성·조화)
+        self.assertIn('@font-face{font-family:"Squad Point"', tail)
+        self.assertIn('font-family:"Squad Point","Squad Kr",var(--ff)', tail)
+        self.assertTrue(os.path.isfile(os.path.join(WEB, "fonts", "BlackHanSans-SquadPoint.woff2")))
+        self.assertTrue(os.path.isfile(os.path.join(WEB, "fonts", "BlackHanSans-OFL.txt")))
+        # 5) 아리 프리셋도 유미와 같은 디자인·위치 (같은 높이·같은 머리·같은 섹션)
+        self.assertIn('.mpop[data-preset="yumi"] .mpop-sec.best,\n.mpop[data-preset="ahri"] .mpop-sec.best{flex:0 0 var(--h-best)}', tail)
+        self.assertIn(".mpop{--h-best:72px}", tail)
+        self.assertIn("@media (max-height:820px){ .mpop{--h-best:56px} }", tail)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

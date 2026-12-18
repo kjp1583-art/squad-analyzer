@@ -359,18 +359,9 @@
       </div>`;
     }).join('');
 
-    // [v84.38.03b id 143] 유미 프리셋은 고승률 챔피언 영역 복구, 아리 프리셋은 02b #14대로 제거 유지
+    // [v84.38.03b id 143] → [v84.38.08b id 422] '상대 전적' 양 옆 데이터(판수·승률 행) 제거, 두 프리셋 같은 디자인·위치
     const preset = displayPreset();
     art.dataset.preset = preset;
-    const bestRows = ((d.best || []).slice(0, 3)).map((c) => {
-      const wr = c.winRate != null ? Number(c.winRate) : null;
-      return `<div class="mpop-best-row">
-        <span class="tile"><i>${esc((c.name || '?').slice(0, 1))}</i>${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">` : ''}</span>
-        <span class="n">${esc(c.name)}</span>
-        <span class="val"><b>${wr != null && isFinite(wr) ? wr.toFixed(wr % 1 === 0 ? 0 : 1) + '%' : '—'}</b><i>${c.games ? c.games + '판' : ''}</i></span>
-        <span class="bar" aria-hidden="true"><s style="width:${wr != null && isFinite(wr) ? Math.max(0, Math.min(100, wr)).toFixed(1) : 0}%"></s></span>
-      </div>`;
-    }).join('') || '<div class="mpop-best-row is-empty"><span class="n">표본 부족 · 20판 이상·승률 55% 기준</span></div>';
     const mainKey = d.mainPos && POS_SVG[d.mainPos] !== undefined ? d.mainPos : 'NONE';
     const mainLbl = d.mainPosLabel || POS_LABEL[mainKey] || '선택';
     const subList = subListOf(d);
@@ -422,10 +413,9 @@
           <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
           <div class="mpop-picks">${picks}</div>
         </section>
-        ${preset === 'yumi' ? `<section class="mpop-sec best">
+        <section class="mpop-sec best">
           <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
-          <div class="mpop-best">${bestRows}</div>
-        </section>` : ''}
+        </section>
 
       </div>
 
@@ -465,9 +455,9 @@
         <section class="mpop-sec picks">
           <div class="mpop-sec-head"><h4>POINT PICKS</h4></div>
         </section>
-        ${displayPreset() === 'yumi' ? `<section class="mpop-sec best">
-          <div class="mpop-sec-head"><h4>상대 전적</h4></div>  <!-- [v84.38.07b id 417] 유미 프리셋 라벨 변경 -->
-        </section>` : ''}
+        <section class="mpop-sec best">
+          <div class="mpop-sec-head"><h4>상대 전적</h4></div>  <!-- [v84.38.07b id 417] 라벨 변경 · [v84.38.08b id 422] 두 프리셋 공통 -->
+        </section>
 
       </div>
       `;

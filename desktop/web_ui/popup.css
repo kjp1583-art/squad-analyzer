@@ -1711,3 +1711,53 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   .mpop-tierline b{font-size:calc(12px * var(--fs)); white-space:nowrap}
   .mpop-tierline em{font-size:calc(10px * var(--fs)); padding:1px 5px; flex:0 0 auto; white-space:nowrap}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.08b id 422] 아리님 수정 5건 (공통 2 + 유미 프리셋 2 + 아리 프리셋 1)
+   1) 1280x720 매치업 상세지표(6지표) 알약 크기 좀 더 축소
+   2) 1280x720 블루/레드 포지션 카드 개인 승률 퍼센트 숨김 (styles.css)
+   3) 상대 전적 양 옆 데이터(판수·승률 행) 제거 (popup.js)
+   4) 상대 전적 — 색다른 포인트 폰트(Black Han Sans). 가독성·조화 유지
+   5) 상대 전적 — 유미/아리 프리셋 같은 디자인·위치 (두 프리셋 모두 같은 라벨만)
+   ══════════════════════════════════════════════════════════════════ */
+@font-face{font-family:"Squad Point"; font-style:normal; font-weight:400; font-display:swap;
+  src:url("fonts/BlackHanSans-SquadPoint.woff2") format("woff2")}
+
+/* 1) 1280x720 6지표 알약 — 80→66px, 글자 11.5→10.5px */
+@media (max-width:1400px){
+  .mpop-center .mpop-k{width:66px; min-width:66px; padding:2px 4px}
+  .mpop-center .mpop-k b{font-size:calc(10.5px * var(--fs)); letter-spacing:.7px; text-indent:.7px}
+}
+
+/* 3~5) 상대 전적 — 양 옆 행이 사라진 자리는 가운데 라벨 하나만. 두 프리셋 공통 같은 높이·위치 */
+.mpop-sec.best{flex:0 0 var(--h-best)}
+.mpop[data-preset="yumi"] .mpop-sec.best,
+.mpop[data-preset="ahri"] .mpop-sec.best{flex:0 0 var(--h-best)}
+.mpop-center .mpop-sec.best .mpop-sec-head{margin-top:0; justify-content:center}
+.mpop{--h-best:72px}
+@media (max-height:820px){ .mpop{--h-best:56px} }
+.mpop-center .mpop-sec.best .mpop-sec-head h4{
+  display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
+  font-family:"Squad Point","Squad Kr",var(--ff); font-weight:400;
+  font-size:calc(19px * var(--fs)); line-height:1; letter-spacing:2px; text-indent:2px;
+  padding:5px 10px 4px; border-radius:9px; color:var(--text);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--cyan) 15%, transparent),
+    color-mix(in srgb, var(--bg) 62%, transparent));
+  border:1px solid color-mix(in srgb, var(--cyan) 44%, var(--line));
+  text-shadow:0 0 16px color-mix(in srgb, var(--cyan) 55%, transparent), 0 1px 0 rgba(0,0,0,.35);
+  box-shadow:0 0 20px color-mix(in srgb, var(--cyan) 20%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.08)}
+.mpop-center .mpop-sec.best .mpop-sec-head h4::before,
+.mpop-center .mpop-sec.best .mpop-sec-head h4::after{
+  content:""; width:12px; height:2px; border-radius:2px; flex:0 0 auto;
+  background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--cyan) 85%, transparent));
+  box-shadow:0 0 8px color-mix(in srgb, var(--cyan) 60%, transparent)}
+.mpop-center .mpop-sec.best .mpop-sec-head h4::after{
+  background:linear-gradient(270deg, transparent, color-mix(in srgb, var(--cyan) 85%, transparent))}
+@media (max-width:1400px), (max-height:760px){
+  .mpop-center .mpop-sec.best .mpop-sec-head h4{
+    font-size:calc(16px * var(--fs)); letter-spacing:1.7px; text-indent:1.7px;
+    padding:4px 8px 3px; gap:5px}
+  .mpop-center .mpop-sec.best .mpop-sec-head h4::before,
+  .mpop-center .mpop-sec.best .mpop-sec-head h4::after{width:9px}
+}
