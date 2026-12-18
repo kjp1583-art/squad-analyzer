@@ -3903,14 +3903,14 @@ const _astd=(xs,mu)=>{xs=xs.filter(x=>x!=null);if(xs.length<2||mu==null)return n
    ⑤ 제로섬 슬롯 재배치 왜곡 완화  ⑥ 화면 신뢰도 배지(상/중/하)
    문턱·배율은 전부 여기 한 곳에 모은다 — 시험(tests/web_tier_reliability_test.py)도 이 상수를 읽는다. */
 const TD_HALF_LIFE=60, TD_MIN_W=0.25;        // ① 반감기 60일 · 아무리 오래된 판도 최소 25%는 남긴다
-const DIFF_K=6, DIFF_GAIN=0.25;              // ② 로지스틱 기울기(전투력 1 ≈ 예상승률 4%p — 기존 밸런스 산식과 같은 눈금) · 기대 대비 초과성과 1 = 승률 25%p
+// ② 매치 난이도 보정(_buildDiffExp · DIFF_K/DIFF_GAIN)은 2026-12-18 제거 — 현재 내부티어를 입력으로 쓰는 순환 참조였고 백테스트 이득도 없었다
+//    (회의 세션 18 · 사장님 승인 「웹 순환참조 보정 제거」 · design/tier-eval-v2-protocol-r18.md). 분석기 desktop/tier_eval.py 와 같은 한 벌.
 const SOLO_REL_GAMES=30, SOLO_PEAK_ONLY=0.6; // ③ 솔랭 30판이면 신뢰도 1 · 현시즌 판수 없이 피크만 있으면 0.6배
 const OFFROLE_W=0.5, POS_MIN_PLAYERS=4;      // ④ 부포지션 판 0.5배 · 포지션 기준선 최소 표본(사람 수)
 const PDEV_GRACE=0.5;                        // ⑤ 재배치 인정 범위 = pdev/STEP + 0.5등급(경계선 자리 밀림 여유)
 const REL_GOOD_G=30, REL_GOOD_SOLO=30, REL_GOOD_DAYS=14;   // ⑥ 신뢰도 '상' 문턱
 const REL_WEAK_G=15, REL_WEAK_SOLO=10, REL_WEAK_DAYS=60;   // ⑥ 신뢰도 '하' 문턱
 let _TD_REF=null, _TD_AGE=new Map();          // 기준일(데이터 마지막 기록일) · 날짜→경과일 캐시
-let _DIFF_EXP=new Map(), _DIFF_SEQ=-1;        // 판(row) → 그 판의 기대 승률(0.5 = 티어 기록 없음)
 let _MAIN_POS=new Map();                      // 대표닉 → 주 포지션(실제 최다 플레이 우선, 뛴 기록이 없으면 선언)
 function _dayMsOf(day){
   const m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(day||"")); if(!m) return null;
@@ -3950,25 +3950,6 @@ function _computeMainPos(){
     if(mp) _MAIN_POS.set(nm,mp);
   }
 }
-function _buildDiffExp(){   // ② 판마다 양 팀 참가자 평균 전투력(tierScore) 차이 → 로지스틱 기대 승률
-  _DIFF_EXP=new Map();
-  for(const [,g] of GAMES_ALL){
-    const sd={};
-    for(const r of (g.rows||[])){ const res=r["결과"]; if(res!=="승리"&&res!=="패배")continue;
-      const k=r["진영"]||"기타"; (sd[k]=sd[k]||[]).push(r); }
-    const ks=Object.keys(sd);
-    let pa=null,pb=null;
-    if(ks.length===2){
-      const mu=k=>{ let s=0,n=0; for(const r of sd[k]){ const t=tierScore(tierOf(r["소환사명"])); if(t!=null){s+=t;n++;} } return n?s/n:null; };
-      const a=mu(ks[0]), b=mu(ks[1]);
-      if(a!=null&&b!=null){ pa=1/(1+Math.exp(-(a-b)/DIFF_K)); pb=1-pa; }
-    }
-    for(const r of (g.rows||[])){ const k=r["진영"]||"기타";
-      _DIFF_EXP.set(r, ks.length===2?(k===ks[0]?pa:(k===ks[1]?pb:null)):null); }   // 상대 티어가 없는 판 = null(중립)
-  }
-  _DIFF_SEQ=DATA_SEQ;
-}
-function _ensureDiffExp(){ if(_DIFF_SEQ!==DATA_SEQ||!_DIFF_EXP.size) _buildDiffExp(); }
 /* ③ 솔랭 축은 '솔랭을 실제로 몇 판 뛰었는가'만큼만 — 줄어든 몫은 내전 지표로 자동 재분배된다(wsum 으로 나누므로). */
 function _assessTerms(z, rel){
   const t=[], sr=(rel==null?1:rel);
@@ -4005,7 +3986,7 @@ function evalGameSet(){
   }
   return s;
 }
-// 한 플레이어의 승률 / MVP율 / 역적율 / 평균 AI점수 — 🛡 2026-11-30: 시간 감쇠·부포지션 감쇠·난이도 보정을 얹었다.
+// 한 플레이어의 승률 / MVP율 / 역적율 / 평균 AI점수 — 🛡 2026-11-30: 시간 감쇠·부포지션 감쇠을 얹었다(난이도 보정은 2026-12-18 제거).
 //   ⚠️ 판수(g·evalG)는 화면 표기와 문턱(TIER_MIN_GAMES·TIER_MIN_EVAL)에 그대로 쓰려고 '실제 판수'를 유지한다.
 //      가중치는 비율(승률·MVP율·역적율·AI평균)에만 적용 — 판수가 줄어 보이는 혼선을 막는다.
 function tierMetricsOf(name, evalGids){
@@ -4013,15 +3994,13 @@ function tierMetricsOf(name, evalGids){
   let w=0,l=0,mvp=0,ace=0,troll=0,aiSum=0,aiN=0,evalW=0;   // 가중 합
   let g=0;                                                // 실제 승패 판수(문턱·표기용)
   const eg=new Set();
-  let diffSum=0,diffW=0;                                  // ② Σ가중×(실제−기대승률)
   // 🔥 [2026-07-31] 내전 활약 점수 재료 — KDA·킬관여(솔랭은 쓰지 않는다)
   let kdaSum=0,kdaN=0,kpSum=0,kpN=0;
   const mp=_MAIN_POS.get(name)||null;
   for(const r of parts){
     const res=r["결과"], isG=(res==="승리"||res==="패배");
     const wgt=_rowWeight(r,mp);
-    if(isG){ g++; if(res==="승리")w+=wgt; else l+=wgt;
-      const exp=_DIFF_EXP.get(r); if(exp!=null){ diffSum+=wgt*((res==="승리"?1:0)-exp); diffW+=wgt; } }
+    if(isG){ g++; if(res==="승리")w+=wgt; else l+=wgt; }
     const e=r["매치평가"]; if(e==="MVP")mvp+=wgt;else if(e==="ACE")ace+=wgt;else if(e==="역적")troll+=wgt;
     const gid=r["게임ID"]; if(gid&&evalGids.has(gid)){ eg.add(gid); evalW+=wgt; }
     const sv=parseFloat(r["점수"]); if(!isNaN(sv)){aiSum+=sv*wgt;aiN+=wgt;}
@@ -4044,10 +4023,9 @@ function tierMetricsOf(name, evalGids){
   //   판수 기록이 아예 없으면(0) '모름'이라 절반(0.5)만 인정, 피크만 있으면 한 번 더 축소(0.6배).
   const _soloBase=_soloG>0?Math.min(1,_soloG/SOLO_REL_GAMES):0.5;
   const soloRel=(sr&&sr.score!=null)?_soloBase*(sr.cur!=null?1:SOLO_PEAK_ONLY):null;
-  return {g,evalG,evalW,w,l,mvp,ace,troll,aiSum,aiN,diffExp:diffW?diffSum/diffW:null,
+  return {g,evalG,evalW,w,l,mvp,ace,troll,aiSum,aiN,
     avgKda:kdaN?kdaSum/kdaN:null, avgKP:kpN?kpSum/kpN:null, kdaN, kpN,
     wr:gW?w/gW*100:null,
-    wrAdj:gW?((w+DIFF_GAIN*(diffW?diffSum/diffW:0)*gW)/gW*100):null,   // ② 난이도 보정 승률(표기용)
     mvpRate:evalW?(mvp+0.5*ace)/evalW*100:null,
     trollRate:evalW?troll/evalW*100:null,
     aceRate:l?ace/l*100:null,   // ACE획득률 = ACE ÷ 패배수(진 판에서만 %)
@@ -4071,7 +4049,6 @@ function computeAssessments(){
   // 🛡 [2026-11-30] 6종 개편의 재료를 먼저 준비 — 기준일(데이터 마지막 기록일)·주 포지션·판별 기대승률.
   _TD_REF=_dayMsOf(dataLastDay()); _TD_AGE=new Map();
   _computeMainPos();
-  _ensureDiffExp();
   // 👻 [2026-08-18 사장님 지시] 동티어 평균에서 90일 무기록(유령)을 제외 — 티어표(CLAN_TIERS)는 그대로 두고
   //   통계 분모에서만 뺀다. 기준일은 '오늘'이 아니라 데이터의 마지막 기록일(수집이 며칠 멈춰도 전원 유령화 방지).
   //   유령 본인의 카드·평가는 계속 나온다 — 활동 중인 동티어와 비교될 뿐이다.
@@ -4106,15 +4083,13 @@ function computeAssessments(){
   const g_solowr=_amean(elig.filter(x=>x.m.soloWR!=null).map(x=>x.m.soloWR))??50;
   const shrunk=m=>{
     const gW=m.w+m.l;
-    // ② 난이도 보정 — 기대승률 대비 초과 성과를 승수로 환산해 승률 축에 얹는다(열세 매치 승리 +, 우세 매치 패배 −)
-    const adjW=gW?(m.w+DIFF_GAIN*(m.diffExp||0)*gW):0;
-    const wr=(adjW+SHRINK_WR*(g_wr/100))/(gW+SHRINK_WR)*100;
+    const wr=(m.w+SHRINK_WR*(g_wr/100))/(gW+SHRINK_WR)*100;   // 시간 감쇠·부포 감쇠만 얹은 가중 승수(난이도 보정 없음 — 2026-12-18)
     const ai=m.aiN>0?((m.aiSum+SHRINK_AI*g_ai)/(m.aiN+SHRINK_AI)):null;
     let mvp=null,tr=null;
     if(m.evalG>=TIER_MIN_EVAL){ mvp=((m.mvp+0.5*m.ace)+SHRINK_EVAL*(g_mvp/100))/((m.evalW||0)+SHRINK_EVAL)*100; tr=(m.troll+SHRINK_EVAL*(g_tr/100))/((m.evalW||0)+SHRINK_EVAL)*100; }
     const solo=m.soloScore;
     const solowr=m.soloWR!=null?((m.soloW+SHRINK_SOLOWR*(g_solowr/100))/(m.soloW+m.soloL+SHRINK_SOLOWR)*100):null;
-    return {wr,ai,mvp,tr,solo,solowr,wrAdj:gW?adjW/gW*100:null};
+    return {wr,ai,mvp,tr,solo,solowr,wrAdj:gW?m.w/gW*100:null};
   };
   // ⚠️ [2026-08-19 사장님 제보 '아무것도 안 나옴'] sh는 '카드가 나올 모든 인원'에 계산해야 한다 —
   //   elig에서 빠진 인원(유령·디스코드 탈퇴자)도 아래 z 루프는 도니, elig에만 계산하면 sh=undefined로
@@ -4152,7 +4127,7 @@ function computeAssessments(){
     const avg=TIER_AVG[t]||{};
     const r1=v=>v!=null?Math.round(v):null, r2=v=>v!=null?Math.round(v*10)/10:null;
     ASSESSMENTS.set(name,{tier:t,label,cls,games:m.g,rel:tierRelOf(m,x.last),soloRel:(m.soloRel==null?null:Math.round(m.soloRel*100)/100),detail:{
-      wr:r1(m.wr),wrAvg:r1(avg.wr),wrAdj:r1(sMe&&sMe.wrAdj),wrDiff:r1(m.diffExp!=null?m.diffExp*100:null),
+      wr:r1(m.wr),wrAvg:r1(avg.wr),wrAdj:r1(sMe&&sMe.wrAdj),
       ai:r2(m.aiAdj),aiRaw:r2(m.avgAI),aiAvg:r2(avg.ai),
       mvp:r1(m.mvpAdj),mvpRaw:r1(m.mvpRate),mvpAvg:r1(avg.mvp), troll:r1(m.trAdj),trollRaw:r1(m.trollRate),trollAvg:r1(avg.troll), ace:r1(m.aceRate),
       solo:r1(m.soloScore),soloAvg:r1(avg.solo),soloWR:r1(m.soloWR),
@@ -12699,7 +12674,7 @@ function playerCardHtml(name){
     if(d){
       // 이 칸은 패치 필터와 무관한 전체 통산(내부티어 산출과 같은 기준) — 위쪽 전적과 값이 달라 헷갈린다는 제보.
       cells+=box('승률 <span style="font-size:var(--fs-2xs);opacity:.7">통산</span>',`${d.wr}%`,`동티어 ${d.wrAvg}%`,cmpCls(d.wr,d.wrAvg,1),
-        (d.wrAdj!=null&&d.wr!=null)?`최근 판에 무게를 더하고(반감기 ${TD_HALF_LIFE}일) 그 판 난이도까지 보정한 승률은 ${d.wrAdj}%예요 (난이도 초과성과 ${d.wrDiff>0?'+':''}${d.wrDiff}%p). 판정에는 이 값을 씁니다.`:'');
+        (d.wrAdj!=null&&d.wr!=null)?`최근 판에 무게를 더한 승률(반감기 ${TD_HALF_LIFE}일)은 ${d.wrAdj}%예요. 판정에는 이 값을 씁니다.`:'');
       if(d.solo!=null){ const sp=soloCellParts(a.name,d,cmpCls,'opacity:.6;font-size:var(--fs-sm)'); cells+=box('🏅솔랭',sp.v,sp.ref,sp.cls,sp.tip); }   // 🏅 점수 대신 실제 티어
       if(d.ai!=null) cells+=box('AI점수',d.ai,`동티어 ${d.aiAvg}`,cmpCls(d.ai,d.aiAvg,1),
         `주 포지션 평균 대비로 보정한 값이에요${d.aiRaw!=null?` (보정 전 ${d.aiRaw})`:''} — 서폿·정글처럼 포지션마다 점수 눈금이 다른 것을 맞췄습니다.`);
@@ -12987,7 +12962,7 @@ function renderTiers(){
         ※ 평가 방식: <b>클랜원 전체</b>를 종합 실력(🏅솔랭·AI·승률·솔랭승률·MVP율·역적율을 베이지안 보정 후 전체평균 z점수 가중합)으로 <b>한 줄로 세운 뒤</b>, 실제 내부티어 분포와 <b>같은 칸 수</b>에 성적순으로 재배치합니다. 재배치된 <b>추정 티어</b>가 현재 티어보다 <b style="color:#3182f6">2등급↑ 위면 저평가(승격 후보)</b>, <b style="color:#f04452">2등급↑ 아래면 고평가</b>, <b>±1등급(약 0.5티어) 이내면 적절</b>. 다만 2등급 이상 벌어져도 <b>현재 티어 평균 실력(power)과의 차이가 작으면(0.25 미만)</b> 단순 자리 밀림으로 보고 적절로 둡니다. <b style="color:#ffd24a">긴급픽스요망</b>은 2티어(4등급) 이상 어긋나면서 실력 차이도 확실한(0.45 이상) 경우만. <b style="color:#ffd24a">🎯 클랜 상위 X%</b> = 클랜 전체에서의 종합 실력 순위. 평가엔 10판 이상 필요.<br>
         <span style="opacity:.75">· 각 지표 뒤 <b>(동티어)</b>는 <b>같은 내부티어</b> 동료들의 평균(참고용) — 판정 자체는 위의 클랜 전체 기준입니다.</span><br>
         <span style="opacity:.75">· 🛡️ <b>신뢰도 배지(상/중/하)</b> = 내전 판수(${REL_GOOD_G}판↑)·솔랭 판수(${REL_GOOD_SOLO}판↑)·최근 활동일(${REL_GOOD_DAYS}일 이내)이 모두 넉넉하면 <b style="color:#5fd39a">상</b>, 하나라도 얇으면(내전 ${REL_WEAK_G}판 미만·솔랭 ${REL_WEAK_SOLO}판 미만·${REL_WEAK_DAYS}일↑ 무기록) <b>하</b>. 배지에 마우스를 올리면 근거가 뜹니다.</span><br>
-        <span style="opacity:.75">· 🛡️ <b>최근 폼 우대(시간 감쇠)</b> = 판마다 나이에 따라 무게를 둡니다(반감기 ${TD_HALF_LIFE}일, 오래된 판도 최소 ${Math.round(TD_MIN_W*100)}%는 반영). <b>내전 난이도 보정</b> = 그 판 양 팀 평균 티어로 기대 승률을 구해, 열세에서 이긴 판은 더 세고 우세에서 진 판은 더 깎습니다. <b>솔랭 판수 신뢰도</b> = 솔랭을 ${SOLO_REL_GAMES}판 미만 뛰었으면 솔랭 비중을 그만큼 줄이고 내전 지표로 넘깁니다. <b>포지션 구분</b> = <b>가장 많이 뛴 포지션</b>을 주 포지션으로 씁니다(동률이면 최근에 뛴 쪽 · 뛴 기록이 없으면 설정된 포지션). <b>부포지션 감쇠</b> = 주 포지션이 아닌 판은 절반 무게, AI·MVP·역적율은 같은 포지션 평균 대비로 보정합니다. 판수 표기는 실제 판수 그대로예요.</span><br>
+        <span style="opacity:.75">· 🛡️ <b>최근 폼 우대(시간 감쇠)</b> = 판마다 나이에 따라 무게를 둡니다(반감기 ${TD_HALF_LIFE}일, 오래된 판도 최소 ${Math.round(TD_MIN_W*100)}%는 반영). <b>솔랭 판수 신뢰도</b> = 솔랭을 ${SOLO_REL_GAMES}판 미만 뛰었으면 솔랭 비중을 그만큼 줄이고 내전 지표로 넘깁니다. <b>포지션 구분</b> = <b>가장 많이 뛴 포지션</b>을 주 포지션으로 씁니다(동률이면 최근에 뛴 쪽 · 뛴 기록이 없으면 설정된 포지션). <b>부포지션 감쇠</b> = 주 포지션이 아닌 판은 절반 무게, AI·MVP·역적율은 같은 포지션 평균 대비로 보정합니다. 판수 표기는 실제 판수 그대로예요.</span><br>
         <span style="color:#39c7d6">ℹ MVP율 = (MVP + <b>ACE</b>×0.5) / 평가판</span> — 진 팀에서 제일 잘한 <b style="color:#39c7d6">ACE</b>도 MVP의 절반 비중으로 긍정 반영됩니다.<br>
         <span style="opacity:.75">· 🏅솔랭 = 카드에는 <b>현시즌 실제 티어</b>(예: 다이아 2 30LP)로 보여 주고, 평가 계산에는 <b>현시즌 점수와 최근 3시즌 최고 점수의 평균</b>을 씁니다(최고 기록이 없으면 연결된 계정의 최고 기록, 그것도 없으면 시트에 남은 최근 시즌 점수) — 과거 시즌은 op.gg 기준(시즌 종료 시점 티어).</span><br>
         <span style="opacity:.75">· 😴 <b>휴면</b> = 최근 90일 내전 기록이 없어 평가를 보류한 인원(티어 자리는 그대로 두고, 동티어 평균에서도 제외).</span>
@@ -18601,7 +18576,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612180030";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612181100";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

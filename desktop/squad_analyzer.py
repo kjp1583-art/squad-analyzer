@@ -7147,6 +7147,7 @@ def update_solo_ranks():
     except Exception: _prev_keep = {}
     _kept = []
     _renamed = []
+    _hist = []          # 🗓 [2026-12-18] SOLO_RANK_HISTORY 주간 스냅샷 재료 — 이번 회차에 조회한 원시 값(티어·랭크·LP·승·패·큐)
     for _pk, s in gstats.items():
         nm = s.get("name", "")
         if not tier_of(nm): continue
@@ -7171,6 +7172,9 @@ def update_solo_ranks():
             _pr = _prev_keep.get(tnorm(nm))
             if _pr:
                 out.append(list(_pr)); _kept.append(nm)
+                _t9, _r9 = (str(_pr[1]).split() + ["", ""])[:2]
+                _hist.append({"name": nm, "riot": "", "tier": _t9, "rank": _r9, "lp": _pr[2], "wins": _pr[3], "losses": _pr[4],
+                              "score": _pr[5], "source": "보존(조회 실패 · 갱신 %s)" % _pr[6]})
             time.sleep(1.3)
             continue
         if len(_cands) > 1 and tnorm(rid) != tnorm(nm): _renamed.append(f"{nm}→{rid}")
@@ -7181,10 +7185,13 @@ def update_solo_ranks():
                         rk.get("wins",0), rk.get("losses",0), rk["score"],
                         time.strftime("%Y-%m-%d %H:%M"),
                         "" if _ic is None else _ic, "" if _lv is None else _lv])
+            _hist.append({"name": nm, "riot": rid, "tier": rk["tier"], "rank": rk.get("rank", ""), "lp": rk.get("lp", 0),
+                          "wins": rk.get("wins", 0), "losses": rk.get("losses", 0), "score": rk["score"], "source": "league-v4"})
         else:
             # 🖼 [P-5] 언랭도 아이콘·레벨은 남긴다 — 점수 칸이 비어 있어 솔랭 소비처(웹·분석기·툴링)는 모두 이 행을 건너뛴다
             #    [v83.77] 실제 UNRANKED 응답이면 아이콘을 못 받았어도 행은 남긴다(이전 티어를 살리면 거짓이 된다).
             out.append([nm, "UNRANKED", "", "", "", "", time.strftime("%Y-%m-%d %H:%M"), "" if _ic is None else _ic, "" if _lv is None else _lv])
+            _hist.append({"name": nm, "riot": rid, "tier": "UNRANKED", "rank": "", "lp": "", "wins": "", "losses": "", "score": "", "source": "league-v4"})
         time.sleep(1.3)   # rate limit
     # 🛡️ [v82.48 사장님 제보 — 시트 전멸 사고 방지] 예전엔 조회 결과와 무관하게 clear+덮어쓰기라,
     #    Riot API 키 만료·네트워크 실패로 전건 조회가 실패하면 SOLO_RANK가 헤더만 남고 통째로 비워졌다.
@@ -7205,11 +7212,27 @@ def update_solo_ranks():
             print(f"[solo] SOLO_RANK 격자 확장 실패: {type(_ge).__name__}", flush=True)
         ws.clear(); ws.update(out)
         invalidate_sheet_cache("SOLO_RANK")
+        _solo_history_snapshot(_hist)   # 🗓 [2026-12-18] SOLO_RANK 를 실제로 쓴 회차에만 — 주 1회(월 06:00 KST) 덧붙임
         print(f"[solo] SOLO_RANK 갱신 {_new_n}명"
               + (f" · 조회 실패로 이전 값 유지 {len(_kept)}명: {', '.join(_kept[:8])}" if _kept else "")
               + (f" · 최근 롤닉으로 조회 {len(_renamed)}명: {', '.join(_renamed[:8])}" if _renamed else ""), flush=True)
     except Exception as _se:
         print(f"[solo] SOLO_RANK 기록 실패: {type(_se).__name__}", flush=True)
+
+def _solo_history_snapshot(entries, now_ts=None):
+    """🗓 [2026-12-18 회의 세션 18 · 사장님 승인] SOLO_RANK_HISTORY(append-only)에 이번 주 스냅샷을 1회 덧붙인다.
+       규칙은 desktop/solo_history.py(주당 멱등 · 월 06:00 KST · 놓치면 그 주 보충 · 처음이면 바로). 실패해도 SOLO_RANK 갱신엔 영향 없음."""
+    try:
+        import solo_history as _sh
+        if not global_spreadsheet: return 0
+        try: hws = global_spreadsheet.worksheet(_sh.TAB)
+        except Exception: hws = global_spreadsheet.add_worksheet(title=_sh.TAB, rows="1000", cols=str(len(_sh.HEADER)))
+        n = _sh.append_snapshot(hws, entries, _sh.now_kst(now_ts), tnorm, log=lambda m: print(m, flush=True))
+        if n: invalidate_sheet_cache(_sh.TAB)
+        return n
+    except Exception as _he:
+        print(f"[solo-hist] 스냅샷 실패(무시): {type(_he).__name__} {str(_he)[:120]}", flush=True)
+        return 0
 
 def solo_rank_engine():
     """시작 90초 후 + 12시간마다 솔랭 갱신(키 없으면 no-op).
@@ -7228,7 +7251,13 @@ def solo_rank_engine():
         try:
             if load_riot_key() and global_spreadsheet: update_solo_ranks()
         except Exception: pass
-        time.sleep(12 * 3600)
+        # 🗓 [2026-12-18] 12시간 주기 + 월요일 06:00 KST 에 한 번 더 깨어 SOLO_RANK_HISTORY 정기 스냅샷을 제시각에 찍는다
+        try:
+            import solo_history as _sh
+            _wake = min(time.time() + 12 * 3600, _sh.next_due_after(_sh.now_kst()).timestamp() + 60)
+        except Exception:
+            _wake = time.time() + 12 * 3600
+        time.sleep(max(60, _wake - time.time()))
 
 # ===== 📋 PEAK_SEASONS 누락 알림(반자동, 호스트 전용) — [2026-07-16 사장님 지시] =====
 #   과거 3시즌 최고티어(PEAK_SEASONS)는 op.gg를 보고 사람이 직접 입력하는 수동 스냅샷(자동 측정 소스 없음).
@@ -8299,7 +8328,7 @@ def _load_solo_ranks():
             except Exception: continue
             try: w, l = int(r[wi]), int(r[li])
             except Exception: w = l = 0
-            if nmk: out[nmk] = {"score": sc, "wins": w, "losses": l, "wr": (w/(w+l)*100) if (w+l) else None}
+            if nmk: out[nmk] = {"score": sc, "wins": w, "losses": l, "wr": (w/(w+l)*100) if (w+l) else None, "cur": sc}   # 🧮 [2026-12-18] cur = 현시즌 원값 — 웹 blendSoloRanks 와 같게 피크가 없어도 둔다(솔랭 신뢰도 SOLO_PEAK_ONLY 판단)
         # 🛡️ [v82.49 사장님 제보] '헤더 + 빈 행만 남은 시트'는 len(rows)>=2라 예전엔 정상 읽기로 통과했다.
         #    그 결과 solo 점수가 PEAK_SEASONS 있는 사람에게만 생겨, 십이귀월이 반쪽 명단으로 재편되고
         #    (PEAK 없는 신규 클랜원이 통째로 누락) 웹과 결과가 어긋났다. 유효 행 0건 = 실패로 간주.
@@ -8438,7 +8467,7 @@ SHRINK_AI = 10               # AI점수 shrinkage 강도
 SHRINK_EVAL = 5              # MVP/역적율 shrinkage 강도
 ASSESS_Z = 0.85              # 고/저평가 임계(동티어 대비 z-합성점수)
 # 합성 가중치 — 솔랭(객관 외부 실력) 최대, AI점수(내부 퍼포먼스) 다음. 솔랭 데이터 없으면 자동 재정규화.
-W_SOLO, W_AI, W_WR, W_SOLOWR, W_MVP, W_TROLL = 0.35, 0.20, 0.15, 0.10, 0.10, 0.10  # [V81.26] 역적이 드물어진 만큼 역적율 가중 0.05→0.10(MVP와 동급)
+W_SOLO, W_AI, W_WR, W_SOLOWR, W_MVP, W_TROLL = 0.25, 0.25, 0.20, 0.05, 0.15, 0.10  # 🧮 [2026-12-18 앱·웹 통일] 웹 index.html 과 같은 값 — 실제 계산은 desktop/tier_eval.py
 SHRINK_SOLOWR = 20           # 솔랭 승률 shrinkage(솔랭은 판수 많아 강하게 안 당겨도 됨)
 
 def _mean(xs):
@@ -8502,191 +8531,50 @@ def _sibgui_excluded(nm, m, aliases, ghost_cut, departed):
     if ghost_cut and str(m.get("last") or "") < ghost_cut: return True
     return False
 
-def compute_tier_assessment():
-    """동티어 평균 대비 고/저평가 판정 — 신뢰도 강화판.
-    (1)베이지안 shrinkage로 소표본 노이즈 억제 (2)본인 제외 leave-one-out 평균
-    (3)지표별 z-표준화로 스케일 통일 (4)AI 종합점수 평균 도입(가장 조밀한 신호).
-    반환: (assessments[list], tier_avg[dict])"""
-    with gui_lock:
-        _hofc = gui_data.get("hof_classic", {})
-        gstats = _hofc.get("global_stats", {}).get("전체 (ALL)", {})
-        aliases = _hofc.get("aliases", {})
-    solo = _load_solo_ranks()                    # {puuid: {score, wins, losses, wr}} (없으면 {})
-    # [v81.31 보류] 직전시즌 블렌드 중단 — 현재시즌 점수만 사용(v81.28 이전과 동일). 사유는 위 캡처부 주석 참고.
-    members = []  # (tier, name, metrics)
+def _tier_eval_players(hof):
+    """HOF 집계(협곡 또는 칼바람) → desktop/tier_eval.py 입력(사람 = 대표 PUUID 그룹). 티어 없는 사람은 뺀다."""
+    gstats = hof.get("global_stats", {}).get("전체 (ALL)", {})
+    aliases = hof.get("aliases", {})
+    trows = hof.get("tier_rows") or {}
+    solo = _load_solo_ranks()                    # {tnorm(닉): {score, wins, losses, wr, cur}} (없으면 {})
+    _dep = _departed_set()
+    players = []
     for _pk, s in gstats.items():
         nm = s.get("name", "")
+        als = list(aliases.get(_pk, ()))
         t = tier_of(nm)
         if not t:
-            for _al in aliases.get(_pk, ()):     # 닉변 시 과거 닉으로 티어 복원
+            for _al in als:                      # 닉변 시 과거 닉으로 티어 복원
                 t = tier_of(_al)
                 if t: break
         if not t: continue
-        m = _player_metrics_from_stat(s)
-        # 닉변 대응: 현재닉+과거닉 후보 중 '현시즌 데이터 보유'(wr 있음) 엔트리 우선
-        # (peak-only 엔트리가 현재닉에 걸려 과거닉의 실제 현시즌 기록을 가리는 것 방지 — 리뷰 확인 결함)
-        _cands = [solo.get(tnorm(nm))] + [solo.get(tnorm(_al)) for _al in aliases.get(_pk, ())]
-        _cands = [c for c in _cands if c]
-        sr = next((c for c in _cands if c.get("wr") is not None), _cands[0] if _cands else None)
-        m["soloScore"] = sr.get("score") if sr else None
-        m["soloWR"] = sr.get("wr") if sr else None
-        m["soloW"] = sr.get("wins", 0) if sr else 0
-        m["soloL"] = sr.get("losses", 0) if sr else 0
-        m["_aliases"] = list(aliases.get(_pk, ()))
-        members.append((t, nm, m))
+        decl = (POSITION_OF.get(tnorm(nm)) or ("", ""))[0]
+        if not decl:
+            for _al in als:
+                decl = (POSITION_OF.get(tnorm(_al)) or ("", ""))[0]
+                if decl: break
+        players.append({"name": nm, "tier": t, "rows": trows.get(_pk, []),
+                        # 닉변 대응: 현재닉 → 과거닉 순 후보 — 고르기(현시즌 보유 우선)는 tier_eval 이 웹과 같은 규칙으로
+                        "solo": [solo.get(tnorm(nm))] + [solo.get(tnorm(_al)) for _al in als],
+                        "departed": bool(_dep) and (tnorm(nm) in _dep or any(tnorm(_al) in _dep for _al in als)),
+                        "decl_pos": decl or None})
+    return players
 
-    # 👥👻 분모(elig) = 10판↑ 이고 탈퇴자·유령이 아닌 사람 — 웹 computeAssessments 와 동일. 카드(out)는 전원 나온다.
-    _dep = _departed_set(); _gcut = _sibgui_ghost_cut([m for _, _, m in members])
-    elig = [(t, nm, m) for (t, nm, m) in members
-            if m["games"] >= TIER_MIN_GAMES and not _sibgui_excluded(nm, m, m.get("_aliases"), _gcut, _dep)]
-    # 전체 사전평균(shrinkage prior)
-    g_wr  = _mean([m["wr"] for _, _, m in elig]) or 50.0
-    g_ai  = _mean([m["avgAI"] for _, _, m in elig if m["avgAI"] is not None]) or 0.0
-    g_mvp = _mean([m["mvpRate"] for _, _, m in elig if m["eval"] >= TIER_MIN_EVAL]) or 10.0
-    g_tr  = _mean([m["trollRate"] for _, _, m in elig if m["eval"] >= TIER_MIN_EVAL]) or 10.0
-    g_solowr = _mean([m["soloWR"] for _, _, m in elig if m["soloWR"] is not None]) or 50.0
 
-    def shrunk(m):
-        wr = (m["wins"] + SHRINK_WR * (g_wr / 100.0)) / (m["games"] + SHRINK_WR) * 100.0
-        ai = ((m["ai_sum"] + SHRINK_AI * g_ai) / (m["ai_n"] + SHRINK_AI)) if m["ai_n"] > 0 else None
-        if m["eval"] >= TIER_MIN_EVAL:
-            mvp = (m["mvp"] + 0.5 * m.get("ace", 0) + SHRINK_EVAL * (g_mvp / 100.0)) / (m["eval"] + SHRINK_EVAL) * 100.0   # [2026-09-10] ACE 0.5 — 웹·툴링과 동일
-            tr  = (m["troll"] + SHRINK_EVAL * (g_tr / 100.0)) / (m["eval"] + SHRINK_EVAL) * 100.0
-        else:
-            mvp = tr = None
-        ss = m["soloScore"]                       # 솔랭 점수는 많은 판수 기반 안정값 → 원값 사용
-        if m["soloWR"] is not None:
-            swr = (m["soloW"] + SHRINK_SOLOWR * (g_solowr / 100.0)) / (m["soloW"] + m["soloL"] + SHRINK_SOLOWR) * 100.0
-        else:
-            swr = None
-        return {"wr": wr, "ai": ai, "mvp": mvp, "tr": tr, "solo": ss, "solowr": swr}
-
-    # ⚠️ sh 는 '카드가 나올 모든 인원'(10판↑)에 계산 — elig 에서 빠진 탈퇴자·유령 카드가 KeyError 로 죽지 않게(웹 2026-08-19 장애와 같은 함정)
-    sh = {id(m): shrunk(m) for _, _, m in members if m["games"] >= TIER_MIN_GAMES}
-    by_tier = {}
-    for t, nm, m in elig:
-        by_tier.setdefault(t, []).append(m)
-    # 티어 표본 부족 시 폴백용 global std
-    def _col(k): return [sh[id(m)][k] for _, _, m in elig]
-    G_STD = {k: (_std(_col(k), _mean(_col(k))) or 1.0) for k in ("wr", "ai", "mvp", "tr", "solo", "solowr")}
-
-    tier_avg = {}
-    for t, ms in by_tier.items():
-        tier_avg[t] = {
-            "wr": _mean([sh[id(m)]["wr"] for m in ms]),
-            "ai": _mean([sh[id(m)]["ai"] for m in ms]),
-            "mvp": _mean([sh[id(m)]["mvp"] for m in ms]),
-            "troll": _mean([sh[id(m)]["tr"] for m in ms]),
-            "solo": _mean([sh[id(m)]["solo"] for m in ms]),
-            "solowr": _mean([sh[id(m)]["solowr"] for m in ms]),
-            "n": len(ms),
-        }
-
-    out = []
-    for t, nm, m in members:
-        if m["games"] < TIER_MIN_GAMES:
-            out.append({"name": nm, "tier": t, "label": "표본부족", "games": m["games"], "detail": None}); continue
-        peers = [x for x in by_tier.get(t, []) if x is not m]    # leave-one-out
-        s_me = sh[id(m)]
-        def z(metric, gkey):
-            me = s_me[metric]
-            if me is None: return None
-            vals = [sh[id(x)][metric] for x in peers if sh[id(x)][metric] is not None]
-            mu = _mean(vals)
-            if mu is None: return 0.0                # 동티어 비교군 없음 → 중립
-            sd = _std(vals, mu) or 0.0
-            sd = max(sd, 0.6 * G_STD[gkey])           # 소티어(표본 2~3명) std가 작아 z 폭주하는 것 방지(전체분포 하한)
-            return (me - mu) / sd
-        z_wr, z_ai, z_mvp, z_tr = z("wr","wr"), z("ai","ai"), z("mvp","mvp"), z("tr","tr")
-        z_solo, z_solowr = z("solo","solo"), z("solowr","solowr")
-        terms = []
-        if z_solo   is not None: terms.append((W_SOLO, z_solo))     # 솔랭 점수(객관 외부 실력) = 최대 가중
-        if z_ai     is not None: terms.append((W_AI, z_ai))
-        if z_wr     is not None: terms.append((W_WR, z_wr))
-        if z_solowr is not None: terms.append((W_SOLOWR, z_solowr))
-        if z_mvp    is not None: terms.append((W_MVP, z_mvp))
-        if z_tr     is not None: terms.append((W_TROLL, -z_tr))     # 역적율↑ = 나쁨 → 부호 반전
-        wsum = sum(w for w, _ in terms) or 1.0
-        composite = sum(w * zz for w, zz in terms) / wsum          # 가중치 재정규화된 z-합성
-        if composite >= ASSESS_Z: label = "저평가"
-        elif composite <= -ASSESS_Z: label = "고평가"
-        else: label = "적절"
-        avg = tier_avg.get(t, {})
-        out.append({"name": nm, "tier": t, "label": label, "games": m["games"], "detail": {
-            "wr": round(m["wr"]) if m["wr"] is not None else None, "wrAvg": round(avg["wr"]) if avg.get("wr") is not None else None,
-            "ai": round(m["avgAI"], 1) if m["avgAI"] is not None else None, "aiAvg": round(avg["ai"], 1) if avg.get("ai") is not None else None,
-            "mvp": round(m["mvpRate"]) if m["mvpRate"] is not None else None, "mvpAvg": round(avg["mvp"]) if avg.get("mvp") is not None else None,
-            "troll": round(m["trollRate"]) if m["trollRate"] is not None else None, "trollAvg": round(avg["troll"]) if avg.get("troll") is not None else None,
-            "ace": round(m["aceRate"]) if m.get("aceRate") is not None else None,
-            "solo": round(m["soloScore"]) if m["soloScore"] is not None else None, "soloAvg": round(avg["solo"]) if avg.get("solo") is not None else None,
-            "soloWR": round(m["soloWR"]) if m["soloWR"] is not None else None,
-            "score": round(composite, 2),
-        }})
-
-    # 🗡 상현 파워랭킹: 솔로랭크 보유 + 내전 10판↑(elig) 중 종합 파워점수(전체평균 z, 기존 가중치) top3
-    _GM = {k: _mean(_col(k)) for k in ("wr", "ai", "mvp", "tr", "solo", "solowr")}
-    def _zg(s_, k):
-        v = s_[k]
-        if v is None or _GM.get(k) is None: return None
-        return (v - _GM[k]) / (G_STD[k] or 1.0)
-    _powered = []
-    for _t, _nm, _m in elig:
-        s_ = sh[id(_m)]
-        if s_["solo"] is None: continue
-        if _m.get("recent30", 0) < 5: continue   # [v82.27 사장님 지시] 최근 30일 5판↑만 십이귀월 편성(유령 방지)
-        _tm = []
-        for _w, _zk, _neg in ((W_SOLO,"solo",1),(W_AI,"ai",1),(W_WR,"wr",1),(W_SOLOWR,"solowr",1),(W_MVP,"mvp",1),(W_TROLL,"tr",-1)):
-            _z = _zg(s_, _zk)
-            if _z is not None: _tm.append((_w, _neg * _z))
-        _ws = sum(w for w, _ in _tm) or 1.0
-        _powered.append((sum(w * zz for w, zz in _tm) / _ws, (s_["solo"] if s_["solo"] is not None else -1e9), _nm, _t))
-    # 파워 내림차순, 동점 시 솔랭↑, 그래도 같으면 이름순(웹과 동일 규칙 → 웹·앱 순위 일관)
-    _powered.sort(key=lambda x: (-x[0], -x[1], x[2]))
-    # [2026-08-07 사장님 지시 — 동서 구분 삭제] 상현 6 = 0·1티어 리그 상위 6(구 서부 상현),
-    # 하현 6 = 2·3티어 리그 상위 6(구 동부 상현 승격). 나머지 하현 폐지 — 웹 index.html과 동일 규칙.
-    def _league_of(t): return "서부" if str(t)[:1] in ("0", "1") else "동부"
-    _title_by_name = {}
-    _west = [x for x in _powered if _league_of(x[3]) == "서부"]
-    _east = [x for x in _powered if _league_of(x[3]) == "동부"]
-    for _i, (_p, _s, _nm, _t4) in enumerate(_west[:6]): _title_by_name[_nm] = "상현 " + str(_i + 1)
-    for _i, (_p, _s, _nm, _t4) in enumerate(_east[:6]): _title_by_name[_nm] = "하현 " + str(_i + 1)
-    for o in out:
-        _t = _title_by_name.get(o["name"])
-        if _t: o["title"] = _t
-
-    # 🎯 평가로직 = 클랜 전체 기준 재배치(웹 index.html과 동일). elig 전원을 전체평균 z 절대파워로 세운 뒤
-    # 실제 티어 분포와 같은 칸 수(_slots)에 성적순 재배치 → 추정 티어가 현 티어보다 위=저평가/아래=고평가/같음=적절.
-    # (전체를 한 통에 넣되 슬롯 수를 실제 분포에 맞춰 '상위티어=전원저평가' 붕괴 방지 = 사장님 '전체 한 그룹' 관점)
-    _TORD = ['0','1上','1中','1下','2上','2中','2下','3上','3中','3下']
-    _torder = [t for t in _TORD if t in by_tier] + [t for t in by_tier if t not in _TORD]
-    _slots = []
-    for _t in _torder:
-        for _ in range(len(by_tier[_t])): _slots.append(_t)
-    def _tidx(t): return _TORD.index(t) if t in _TORD else 99
-    _pa = []
-    for _t, _nm, _m in elig:
-        s_ = sh[id(_m)]
-        _tm = []
-        for _w, _zk, _neg in ((W_SOLO,"solo",1),(W_AI,"ai",1),(W_WR,"wr",1),(W_SOLOWR,"solowr",1),(W_MVP,"mvp",1),(W_TROLL,"tr",-1)):
-            _z = _zg(s_, _zk)
-            if _z is not None: _tm.append((_w, _neg * _z))
-        _ws = sum(w for w, _ in _tm) or 1.0
-        _pa.append((sum(w * zz for w, zz in _tm) / _ws, _nm, _t))
-    _pa.sort(key=lambda x: (-x[0], x[1]))
-    _N = len(_pa) or 1
-    _impl = {}
-    for _i, (_p, _nm, _t) in enumerate(_pa):
-        _it = _slots[_i] if _i < len(_slots) else _t
-        _di = _tidx(_t) - _tidx(_it)
-        # ±1등급(약 0.5티어) 이내 = 적절, 2등급 이상 벌어질 때만 저/고평가
-        _lab = "저평가" if _di >= 2 else ("고평가" if _di <= -2 else "적절")
-        _impl[_nm] = (_it, max(1, round((_i + 1) / _N * 100.0)), _lab)
-    for o in out:
-        _info = _impl.get(o["name"])
-        if _info and o.get("detail") is not None:
-            o["implTier"], o["implPct"], o["label"] = _info[0], _info[1], _info[2]
-
-    return out, tier_avg
+def compute_tier_assessment(_hof_key="hof_classic", _cat="rift"):
+    """동티어·클랜 전체 기준 고/저평가 판정 — 🧮 [2026-12-18 회의 세션 18 · 사장님 승인 「앱·웹 산식 통일」]
+    웹 index.html computeAssessments 와 같은 한 벌(desktop/tier_eval.py): 가중치 0.25/0.25/0.20/0.05/0.15/0.10 +
+    시간 감쇠·포지션 정규화·부포 감쇠·솔랭 판수 신뢰도·pdev 재배치 상한·신뢰도 배지. 매치 난이도 보정은 웹에서도 뺐다.
+    예전 분석기 전용 산식(0.35/0.20/0.15/0.10/0.10/0.10 · 판 가중 없음)은 같은 시트로 웹과 라벨이 14% 갈렸다.
+    반환: (assessments[list], tier_avg[dict]) — 예전과 같은 모양(+ title·implTier·implPct·rel·power)."""
+    import tier_eval as _te
+    with gui_lock:
+        hof = dict(gui_data.get(_hof_key, {}))
+    meta = hof.get("tier_meta") or {}
+    players = _tier_eval_players(hof)
+    all_rows = [r for rs in (hof.get("tier_rows") or {}).values() for r in rs]
+    res, tier_avg = _te.compute(players, all_rows, eval_gids=meta.get("eval_gids"), last_day=meta.get("last") or None, cat=_cat)
+    return list(res.values()), tier_avg
 
 # ===== 🩸 십이귀월(상현/하현) 로스터 계산 (디스코드 발송은 2026-10-11 제거 — 웹으로만 본다) =====
 #   [2026-09-14 사장님 지시 "변동 실시간 알림 말고 하루에 한 번 — 협곡도 칼바람도"]
@@ -8708,78 +8596,15 @@ def _sibguiwol_roster(league=""):
     return seq if any(seq) else None
 
 def _sibguiwol_aram_roster():
-    """칼바람(KIWI) 파워랭킹 top12 — 웹 index.html 칼바람 내부티어와 동일 산식(2026-07-20 사장님 결정:
-    '솔랭 고티어의 체급도 영향이 분명 존재'). 후보=내부티어 보유+솔랭 보유+칼바람 10판↑,
-    지표=칼바람 성적(wr/ai/mvp/tr) + 솔랭점수/솔랭승률, 가중치·타이브레이커 전부 협곡 _powered와 동일."""
+    """칼바람(KIWI) 십이귀월 12인 — 🧮 [2026-12-18] 웹 칼바람 내부티어와 같은 한 벌(desktop/tier_eval.py, cat='aram':
+    리그 분할 없음 · 최근 30일 게이트 없음). 상현1~6·하현1~6 순서 리스트(빈칸 가능). 없으면 None."""
     try:
         with gui_lock:
-            _hofa = gui_data.get("hof_aram", {})
-            gstats = _hofa.get("global_stats", {}).get("전체 (ALL)", {})
-            aliases = _hofa.get("aliases", {})
-        if not gstats: return None
-        solo = _load_solo_ranks()
-        ms = []
-        for _pk, s in gstats.items():
-            nm = s.get("name", "")
-            t = tier_of(nm)
-            if not t:
-                for _al in aliases.get(_pk, ()):
-                    t = tier_of(_al)
-                    if t: break
-            if not t: continue                       # 웹과 동일: 내부티어 보유자만
-            m = _player_metrics_from_stat(s)
-            if m["games"] < TIER_MIN_GAMES: continue
-            _cands = [solo.get(tnorm(nm))] + [solo.get(tnorm(_al)) for _al in aliases.get(_pk, ())]
-            _cands = [c for c in _cands if c]
-            sr = next((c for c in _cands if c.get("wr") is not None), _cands[0] if _cands else None)
-            m["soloScore"] = sr.get("score") if sr else None
-            m["soloWR"] = sr.get("wr") if sr else None
-            m["soloW"] = sr.get("wins", 0) if sr else 0
-            m["soloL"] = sr.get("losses", 0) if sr else 0
-            m["_aliases"] = list(aliases.get(_pk, ()))
-            ms.append((nm, m))
-        # 👥👻 분모 = 탈퇴자·유령 제외(웹 elig 와 동일) — 이 필터가 없어 탈퇴자가 명단에 끼어 웹과 어긋났다(2026-09-17)
-        _dep = _departed_set(); _gcut = _sibgui_ghost_cut([m for _, m in ms])
-        ms = [(nm, m) for nm, m in ms if not _sibgui_excluded(nm, m, m.get("_aliases"), _gcut, _dep)]
-        if len(ms) < 2: return None
-        g_wr  = _mean([m["wr"] for _, m in ms]) or 50.0
-        g_ai  = _mean([m["avgAI"] for _, m in ms if m["avgAI"] is not None]) or 0.0
-        g_mvp = _mean([m["mvpRate"] for _, m in ms if m["eval"] >= TIER_MIN_EVAL]) or 10.0
-        g_tr  = _mean([m["trollRate"] for _, m in ms if m["eval"] >= TIER_MIN_EVAL]) or 10.0
-        g_solowr = _mean([m["soloWR"] for _, m in ms if m["soloWR"] is not None]) or 50.0
-        sh = {}
-        for nm, m in ms:
-            wr = (m["wins"] + SHRINK_WR * (g_wr / 100.0)) / (m["games"] + SHRINK_WR) * 100.0
-            ai = ((m["ai_sum"] + SHRINK_AI * g_ai) / (m["ai_n"] + SHRINK_AI)) if m["ai_n"] > 0 else None
-            if m["eval"] >= TIER_MIN_EVAL:
-                mvp = (m["mvp"] + 0.5 * m.get("ace", 0) + SHRINK_EVAL * (g_mvp / 100.0)) / (m["eval"] + SHRINK_EVAL) * 100.0   # [2026-09-10] ACE 0.5 — 웹·툴링과 동일
-                tr  = (m["troll"] + SHRINK_EVAL * (g_tr / 100.0)) / (m["eval"] + SHRINK_EVAL) * 100.0
-            else:
-                mvp = tr = None
-            if m["soloWR"] is not None:
-                swr = (m["soloW"] + SHRINK_SOLOWR * (g_solowr / 100.0)) / (m["soloW"] + m["soloL"] + SHRINK_SOLOWR) * 100.0
-            else:
-                swr = None
-            sh[nm] = {"wr": wr, "ai": ai, "mvp": mvp, "tr": tr, "solo": m["soloScore"], "solowr": swr}
-        def _col(k): return [sh[nm][k] for nm, _ in ms]
-        GM  = {k: _mean(_col(k)) for k in ("wr", "ai", "mvp", "tr", "solo", "solowr")}
-        GSD = {k: (_std(_col(k), GM[k]) or 1.0) for k in ("wr", "ai", "mvp", "tr", "solo", "solowr")}
-        ranked = []
-        for nm, m in ms:
-            if sh[nm]["solo"] is None: continue      # 웹과 동일: 솔랭 보유자만 후보
-            # ⚔️ [2026-08-19 웹 반영 '칼바람은 통산 기준'] 최근 30일 게이트 없음 — 칼바람은 몰아서 하는 모드라
-            #    통산 65판인 사람도 최근 0판이 되어 12자리가 비었다. 유령 방지는 위의 90일 필터가 맡는다.
-            tm = []
-            for w, k, neg in ((W_SOLO, "solo", 1), (W_AI, "ai", 1), (W_WR, "wr", 1),
-                              (W_SOLOWR, "solowr", 1), (W_MVP, "mvp", 1), (W_TROLL, "tr", -1)):
-                v = sh[nm][k]
-                if v is None or GM[k] is None: continue
-                tm.append((w, neg * (v - GM[k]) / GSD[k]))
-            ws = sum(w for w, _ in tm) or 1.0
-            ranked.append((sum(w * zz for w, zz in tm) / ws, (sh[nm]["solo"] if sh[nm]["solo"] is not None else -1e9), nm))
-        ranked.sort(key=lambda x: (-x[0], -x[1], x[2]))
-        seq = [nm for _, _, nm in ranked[:12]]
-        seq += [""] * (12 - len(seq))
+            _has = bool(gui_data.get("hof_aram", {}).get("global_stats", {}).get("전체 (ALL)"))
+        if not _has: return None
+        assessments, _ = compute_tier_assessment("hof_aram", "aram")
+        by_title = {a.get("title"): str(a.get("name", "")) for a in assessments if a.get("title")}
+        seq = [by_title.get(f"상현 {i}", "") for i in range(1, 7)] + [by_title.get(f"하현 {i}", "") for i in range(1, 7)]
         return seq if any(seq) else None
     except Exception:
         return None
@@ -9022,6 +8847,10 @@ def update_hof_stats(force=False):
         c_rec, a_rec = {}, {}   # 🏅 [v82.22] 기록실 — p_key별 킬/데스/어시/딜량/AI점수 기록(단일게임 최고 + 누적)
         c_patches, a_patches = set(), set()
         c_aliases, a_aliases = {}, {}   # p_key(PUUID) -> {그 사람의 모든 닉} : 닉변 시 티어 복원용
+        # 🧮 [2026-12-18 회의 세션 18 · 앱·웹 산식 통일] 내부티어 평가(desktop/tier_eval.py)는 웹처럼 '판 단위'로 가중한다
+        #    (시간 감쇠·부포 감쇠·주포지션) — 사람별 행(판당 1개)과 탭 전체의 평가판·마지막 기록일을 따로 남긴다.
+        c_trows, a_trows = {}, {}
+        c_tmeta, a_tmeta = {"eval_gids": set(), "last": ""}, {"eval_gids": set(), "last": ""}
         
         for ws in all_ws:
             title = ws.title
@@ -9060,6 +8889,10 @@ def update_hof_stats(force=False):
             target_patches = c_patches if is_classic else a_patches
             target_aliases = c_aliases if is_classic else a_aliases
             processed_records = set()
+            target_trows = c_trows if is_classic else a_trows
+            target_tmeta = c_tmeta if is_classic else a_tmeta
+            target_tmeta["eval_gids"] |= eval_gids
+            _tier_seen = set()
             
             puuid_to_latest_name = {}
             name_to_puuid_fallback = {}
@@ -9110,6 +8943,16 @@ def update_hof_stats(force=False):
                 patch_ver = r[col_patch].strip() if col_patch != -1 and col_patch < len(r) and r[col_patch].strip() else "과거버전"
                 patch_ver = patch_ver.replace("'", "") 
                 
+                # 🧮 내부티어 평가용 판 행 — 웹 PLAYERS_ALL 처럼 결과가 승/패가 아닌 행도 남긴다(MVP·AI점수는 그 행도 센다)
+                try:
+                    _td = str(r[col_date]) if 0 <= col_date < len(r) else ""
+                    if _td[:10] > target_tmeta["last"] and re.match(r"\d{4}-\d{1,2}-\d{1,2}", _td): target_tmeta["last"] = _td[:10]
+                    if p_key and main_name and (g_id, p_key) not in _tier_seen:
+                        _tier_seen.add((g_id, p_key))
+                        target_trows.setdefault(p_key, []).append({"day": _td, "pos": raw_pos_kor, "res": res, "ev": evl, "gid": g_id,
+                                                                  "score": r[col_score] if 0 <= col_score < len(r) else None})
+                except Exception: pass
+
                 if not p_key or res not in ["승리", "패배"]: continue
                 
                 record_key = f"{g_id}_{p_key}"
@@ -9239,8 +9082,10 @@ def update_hof_stats(force=False):
                             if evl == "역적": target_data[p_ver][p_key][pos_eng]["troll"] += 1
                             
         with gui_lock:
-            gui_data["hof_classic"] = {"global_stats": c_g_data, "patches": ["전체 (ALL)"] + sorted(list(c_patches), reverse=True), "aliases": {k: list(v) for k, v in c_aliases.items()}}
-            gui_data["hof_aram"] = {"global_stats": a_g_data, "patches": ["전체 (ALL)"] + sorted(list(a_patches), reverse=True), "aliases": {k: list(v) for k, v in a_aliases.items()}}
+            gui_data["hof_classic"] = {"global_stats": c_g_data, "patches": ["전체 (ALL)"] + sorted(list(c_patches), reverse=True), "aliases": {k: list(v) for k, v in c_aliases.items()},
+                                       "tier_rows": c_trows, "tier_meta": c_tmeta}
+            gui_data["hof_aram"] = {"global_stats": a_g_data, "patches": ["전체 (ALL)"] + sorted(list(a_patches), reverse=True), "aliases": {k: list(v) for k, v in a_aliases.items()},
+                                    "tier_rows": a_trows, "tier_meta": a_tmeta}
             gui_data["hof_records"] = {"classic": c_rec, "aram": a_rec}   # 🏅 [v82.22] 기록실
     except Exception: pass
     try:
@@ -20930,8 +20775,9 @@ class TierAssessmentWindow(tk.Toplevel):
                 return
             by_tier = {}
             for a in assessments: by_tier.setdefault(a["tier"], []).append(a)
-            label_color = {"고평가": theme.LOSE, "저평가": theme.ACCENT, "적절": theme.SUCCESS, "표본부족": theme.TEXT_MUT}
-            order_label = {"고평가": 0, "저평가": 1, "적절": 2, "표본부족": 3}
+            label_color = {"고평가": theme.LOSE, "저평가": theme.ACCENT, "적절": theme.SUCCESS, "표본부족": theme.TEXT_MUT,
+                           "오염평가↓": theme.LOSE, "오염평가↑": theme.ACCENT, "휴면": theme.TEXT_MUT}   # 🧮 [2026-12-18] 웹과 같은 라벨
+            order_label = {"오염평가↓": 0, "고평가": 0, "오염평가↑": 1, "저평가": 1, "적절": 2, "휴면": 3, "표본부족": 3}
 
             tk.Label(self.inner, text="🔵저평가 = 클랜 전체 성적이 현 티어보다 2등급↑ 위(승격 후보)   🟢적절 = 티어와 비슷(±0.5티어)   🔴고평가 = 2등급↑ 아래   ·   🎯전체 상위 X% = 클랜 전체 종합실력 순위",
                      bg=theme.BG, fg=theme.TEXT_SUB, font=UF(10), anchor="w").pack(fill="x", padx=4, pady=(0, 6))
