@@ -465,6 +465,7 @@ def settings_json(cfg, mode="web"):
         "voicePack": pack,
         "voiceVolume": int(_clamp(_num(cfg.get("brief_volume", cfg.get("voice_volume", 100)), 100), 0, 100)),
         "briefPreset": ("ahri" if _s(cfg.get("brief_preset") or "", 12).lower() == "ahri" else "normal"),
+        "displayPreset": ("ahri" if _s(cfg.get("display_preset") or "", 12).lower() == "ahri" else "yumi"),   # [v84.38.02b #10]
         # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — 기본 꺼짐 · 간격 10~60초(5초 단위, 기본 30초)
         "minimapBrief": bool(cfg.get("minimap_brief", False)),
         "minimapInterval": _minimap_interval_json(cfg.get("minimap_interval", 30)),

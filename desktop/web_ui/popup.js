@@ -61,6 +61,12 @@
     return v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v)) && isFinite(Number(v));
   }
   // [v84.38.02b id 344] 내부티어 배지 색상 — 1티어 빨강 · 2티어 파랑 · 3티어 노랑
+  // [v84.38.02b #9] 부포지션 목록(더미: 프싱 탑·미드 / 우거 탑·정글·원딜 / 맛동산장인 유미 전라인)
+  function subListOf(m) {
+    const list = (m && Array.isArray(m.subPosList) && m.subPosList.length)
+      ? m.subPosList : [m && m.subPos];
+    return list.filter((k) => k && k !== 'NONE' && POS_SVG[k] !== undefined);
+  }
   function itierCls(v) {
     const m = /^([123])/.exec(String(v || '').trim());
     return m ? ' it' + m[1] : '';
@@ -346,7 +352,9 @@
     const mainKey = d.mainPos && POS_SVG[d.mainPos] !== undefined ? d.mainPos : 'NONE';
     const subKey = d.subPos && POS_SVG[d.subPos] !== undefined ? d.subPos : 'NONE';
     const mainLbl = d.mainPosLabel || POS_LABEL[mainKey] || '선택';
-    const subLbl = d.subPosLabel || POS_LABEL[subKey] || '없음';
+    const subList = subListOf(d);
+    const subLbl = d.subPosLabel || (subList.length ? subList.map((k) => POS_LABEL[k]).join('·') : '없음');
+    const subIco = subList.length ? subList.map((k) => POS_SVG[k]).join('') : (POS_SVG[subKey] || '');
     const inner = d.internalTier ? esc(d.internalTier) : '—';
 
     art.innerHTML = `
@@ -376,7 +384,7 @@
               ${d.laneGames ? `<em class="g">${d.laneGames}판</em>` : ''}
             </div>
             <div class="mpop-lane sub">
-              <span class="ico">${POS_SVG[subKey] || ''}</span>
+              <span class="ico">${subIco}</span>
               <span class="tx"><i>부라인</i><b>${esc(subLbl)}</b></span>
             </div>
           </div>
@@ -684,10 +692,13 @@
     st.style.height = Math.round(a.height) + 'px';
   }
 
-  function mdpLaneBadge(pos, kind) {
-    if (!pos || pos === 'NONE') return '';
-    return `<span class="bd bd-lane${kind === 'sub' ? ' sub' : ''}">${POS_SVG[pos] || ''}
-      <i>${kind === 'sub' ? '부라인' : '주라인'}</i>${esc(POS_LABEL[pos] || '선택')}</span>`;
+  function mdpLaneBadge(pos, kind, list) {
+    const keys = (Array.isArray(list) && list.length)
+      ? list.filter((k) => k && k !== 'NONE' && POS_SVG[k] !== undefined)
+      : (pos && pos !== 'NONE' ? [pos] : []);
+    if (!keys.length) return '';
+    return `<span class="bd bd-lane${kind === 'sub' ? ' sub' : ''}">${keys.map((k) => POS_SVG[k]).join('')}
+      <i>${kind === 'sub' ? '부라인' : '주라인'}</i>${esc(keys.map((k) => POS_LABEL[k] || '선택').join('·'))}</span>`;
   }
 
   function mdpLaneOf(m, pos) {
@@ -816,7 +827,7 @@
             <span class="bd bd-soft">${tierTxt}</span>
             ${m.internalTier ? `<span class="bd bd-inner${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}
             ${mdpLaneBadge(m.mainPos, 'main')}
-            ${mdpLaneBadge(m.subPos, 'sub')}
+            ${mdpLaneBadge(m.subPos, 'sub', m.subPosList)}
           </span>
           <span class="mdp-hstats">
             ${form}

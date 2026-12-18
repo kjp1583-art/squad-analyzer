@@ -387,6 +387,7 @@ def load_config():
                    "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ / 'winter'=겨울(브리핑+스펠 동시 적용)
                    # 🗣 [2026-12-16 아리 요청 5] 브리핑 프리셋 — 'normal'=지금까지의 기본 브리핑 / 'ahri'=기존 브리핑을 모두 비운 백지(발화 없음)
                    "brief_preset": "normal",
+                   "display_preset": "yumi",   # [v84.38.02b #10] 표시 데이터 프리셋(유미/아리)
                    # 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — 인게임 중 간격마다 "미니맵." 알림(기본 꺼짐 · 간격 10~60초, 5초 단위, 기본 30초)
                    "minimap_brief": False,
                    "minimap_interval": 30,
@@ -18018,6 +18019,9 @@ def _web_apply_settings(patch, save=True):
         elif _k == "brief_preset":
             # 🗣 [아리 요청 5] 브리핑 프리셋 — 'normal'(기본) / 'ahri'(브리핑 백지, 발화 없음)
             APP_CONFIG["brief_preset"] = _v if _v in ("normal", "ahri") else "normal"
+        elif _k == "display_preset":
+            # [v84.38.02b #10] 표시 데이터 프리셋 — 'yumi'(기본) / 'ahri'
+            APP_CONFIG["display_preset"] = _v if _v in ("yumi", "ahri") else "yumi"
         elif _k == "minimap_brief":
             # 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 ON/OFF 토글
             APP_CONFIG["minimap_brief"] = bool(_v)

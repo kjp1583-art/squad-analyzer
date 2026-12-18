@@ -1382,7 +1382,7 @@
    "mainPos": "JUNGLE",
    "mainPosLabel": "정글",
    "subPos": "TOP",
-   "subPosLabel": "탑",
+   "subPosLabel": "탑·미드",
    "laneGames": 459,
    "metrics": {
     "kda": 3.05,
@@ -1711,7 +1711,11 @@
      "pos": "정글"
     }
    ],
-   "recentWr": 30.0
+   "recentWr": 30.0,
+   "subPosList": [
+    "TOP",
+    "MIDDLE"
+   ]
   },
   "우 거#우 거": {
    "name": "우 거#우 거",
@@ -1727,8 +1731,8 @@
    "internalRank": 3,
    "mainPos": "MIDDLE",
    "mainPosLabel": "미드",
-   "subPos": "JUNGLE",
-   "subPosLabel": "정글",
+   "subPos": "TOP",
+   "subPosLabel": "탑·정글·원딜",
    "laneGames": 438,
    "metrics": {
     "kda": 2.84,
@@ -2093,7 +2097,12 @@
      "pos": "미드"
     }
    ],
-   "recentWr": 50.0
+   "recentWr": 50.0,
+   "subPosList": [
+    "TOP",
+    "JUNGLE",
+    "BOTTOM"
+   ]
   },
   "집중겜#집중겜": {
    "name": "집중겜#집중겜",
@@ -4064,8 +4073,8 @@
    "internalRank": 3,
    "mainPos": "UTILITY",
    "mainPosLabel": "서폿",
-   "subPos": "JUNGLE",
-   "subPosLabel": "정글",
+   "subPos": "ALL",
+   "subPosLabel": "전라인",
    "laneGames": 476,
    "metrics": {
     "kda": 3.81,
@@ -4400,7 +4409,10 @@
      "pos": "서폿"
     }
    ],
-   "recentWr": 40.0
+   "recentWr": 40.0,
+   "subPosList": [
+    "ALL"
+   ]
   }
  },
  "lobby": [
@@ -4416,12 +4428,16 @@
    "mainPos": "JUNGLE",
    "mainPosLabel": "정글",
    "subPos": "TOP",
-   "subPosLabel": "탑",
+   "subPosLabel": "탑·미드",
    "tier": "UNRANKED",
    "tierLabel": "언랭",
    "lp": 0,
    "records": "539전 224승 315패 (41.6%)",
-   "games": 539
+   "games": 539,
+   "subPosList": [
+    "TOP",
+    "MIDDLE"
+   ]
   },
   {
    "name": "우 거#우 거",
@@ -4434,13 +4450,18 @@
    "internalRank": 3,
    "mainPos": "MIDDLE",
    "mainPosLabel": "미드",
-   "subPos": "JUNGLE",
-   "subPosLabel": "정글",
+   "subPos": "TOP",
+   "subPosLabel": "탑·정글·원딜",
    "tier": "UNRANKED",
    "tierLabel": "언랭",
    "lp": 0,
    "records": "839전 450승 389패 (53.6%)",
-   "games": 839
+   "games": 839,
+   "subPosList": [
+    "TOP",
+    "JUNGLE",
+    "BOTTOM"
+   ]
   },
   {
    "name": "Gyuse0k#KR1",
@@ -4472,13 +4493,16 @@
    "internalRank": 3,
    "mainPos": "UTILITY",
    "mainPosLabel": "서폿",
-   "subPos": "JUNGLE",
-   "subPosLabel": "정글",
+   "subPos": "ALL",
+   "subPosLabel": "전라인",
    "tier": "UNRANKED",
    "tierLabel": "언랭",
    "lp": 0,
    "records": "549전 263승 286패 (47.9%)",
-   "games": 549
+   "games": 549,
+   "subPosList": [
+    "ALL"
+   ]
   },
   {
    "name": "레멍이#0801",

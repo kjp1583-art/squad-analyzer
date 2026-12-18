@@ -41,7 +41,7 @@ _WEBVIEW2_KEYS = (
 SETTING_KEYS = (
     "theme", "theme_image_dim", "web_accent", "web_opacity", "web_glow", "web_font_scale",
     "web_animation", "web_pos_view", "voice_pack", "spell_voice_pack", "voice_volume", "show_synergy",
-    "web_side_art", "web_hide_synergy", "web_hide_radar", "brief_preset", "ui_mode", "web_frameless",
+    "web_side_art", "web_hide_synergy", "web_hide_radar", "brief_preset", "display_preset", "ui_mode", "web_frameless",
     # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격(10~60초, 5초 단위, 기본 30초)
     "minimap_brief", "minimap_interval",
     # 🔊 [2026-12-17 아리님 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 기본 100)
@@ -92,6 +92,7 @@ RESET_SETTINGS = {
     "voice_pack": "default",
     "voice_volume": 100,
     "brief_preset": "normal",
+    "display_preset": "yumi",   # [v84.38.02b #10] 표시 데이터 프리셋
     "minimap_brief": False,
     "minimap_interval": 30,
     "minimap_volume": 100,
@@ -107,6 +108,7 @@ MINIMAP_INTERVAL_STEP = 5
 MINIMAP_INTERVAL_DEFAULT = 30
 # [2026-12-16 아리 요청 5] 브리핑 프리셋 — 일반(normal, 기본) / 아리(ahri, 아리님 전용 커스텀 브리핑 규칙)
 BRIEF_PRESETS = ("normal", "ahri")
+DISPLAY_PRESETS = ("yumi", "ahri")   # [v84.38.02b #10] 표시 데이터 프리셋
 HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_STATE_BYTES = 512 * 1024
 
@@ -286,6 +288,12 @@ def clean_settings(patch):
         elif k == "brief_preset":
             s = str(v or "").strip().lower()
             if s in BRIEF_PRESETS:
+                out[k] = s
+            else:
+                dropped.append(str(k))
+        elif k == "display_preset":
+            s = str(v or "").strip().lower()
+            if s in DISPLAY_PRESETS:
                 out[k] = s
             else:
                 dropped.append(str(k))

@@ -23,6 +23,7 @@ import sys
 import threading
 import time
 import types
+import json
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -5174,6 +5175,32 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertEqual(seg.count("A13.26,13.26"), 5, "5분할 링")
         self.assertIn('r="3.4"', seg, "중앙 코어 반지름 10%")
         self.assertIn("currentColor", seg)
+
+    def test_02b9_dummy_sub_positions(self):
+        for f in ("demo_state.json", "demo_state_full.json"):
+            d = json.loads(read(os.path.join(WEB, f)))
+            m = d["members"]
+            self.assertEqual(m["프 싱#1210"]["subPosList"], ["TOP", "MIDDLE"])
+            self.assertEqual(m["우 거#우 거"]["subPosList"], ["TOP", "JUNGLE", "BOTTOM"])
+            self.assertEqual(m["맛동산장인  유미#Teana"]["subPos"], "ALL")
+        js = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("function subListOf(m)", js)
+
+    def test_02b10_display_preset_setting(self):
+        html = read(os.path.join(WEB, "index.html"))
+        app = read(os.path.join(WEB, "app.js"))
+        self.assertIn("<h3>표시 데이터 프리셋</h3>", html)
+        self.assertIn('data-display="yumi">유미<', html)
+        self.assertIn('data-display="ahri">아리<', html)
+        self.assertIn("displayPreset: 'display_preset'", app)
+        ui_mode = read(os.path.join(os.path.dirname(WEB), "ui_mode.py"))
+        self.assertIn('DISPLAY_PRESETS = ("yumi", "ahri")', ui_mode)
+        self.assertIn('"display_preset"', ui_mode)
+
+    def test_02b11_brief_preset_yumi_no_hint(self):
+        html = read(os.path.join(WEB, "index.html"))
+        self.assertIn('data-brief="normal">유미<', html)
+        self.assertNotIn("일반은 기본 브리핑 세팅", html)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

@@ -98,13 +98,13 @@
   // ── 설정 미리보기 / 설정 저장 (🖥 아리 요청 1·2·3) ───────────────
   //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
-                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset',
+                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
                           'winPreset', 'startTab', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
-    briefPreset: 'brief_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
+    briefPreset: 'brief_preset', displayPreset: 'display_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
     minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
     winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
     startTab: 'web_start_tab',               // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭
@@ -131,6 +131,7 @@
       voicePack: st.voicePack || 'default',
       voiceVolume: st.voiceVolume == null ? 100 : Number(st.voiceVolume),
       briefPreset: st.briefPreset === 'ahri' ? 'ahri' : 'normal',
+      displayPreset: st.displayPreset === 'ahri' ? 'ahri' : 'yumi',   // [v84.38.02b #10]
       minimapBrief: !!st.minimapBrief,
       minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
       minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
@@ -751,6 +752,7 @@
     mark(st.voicePack || 'default', '#voiceSeg button', 'data-voice');
     // 🗣 [아리 요청 5] 브리핑 프리셋 — 일반(기본 브리핑) / 아리(브리핑을 모두 비운 백지)
     mark(st.briefPreset === 'ahri' ? 'ahri' : 'normal', '#briefSeg button', 'data-brief');
+    mark(st.displayPreset === 'ahri' ? 'ahri' : 'yumi', '#displaySeg button', 'data-display');   // [v84.38.02b #10]
     // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격 슬라이더(10~60초, 5초 단위)
     const mmCb = $('#setMinimap');
     if (mmCb) mmCb.checked = !!st.minimapBrief;
@@ -1856,6 +1858,15 @@
       mark(b.dataset.brief, '#briefSeg button', 'data-brief');
       if (S.drawerOpen) { setDraft({ brief_preset: b.dataset.brief }); return; }
       savePatch({ brief_preset: b.dataset.brief });
+    });
+    // 🏗️ [v84.38.02b #10] 표시 데이터 프리셋 — 서랍 안 값이라 저장 버튼으로만 확정된다
+    const displaySeg = $('#displaySeg');
+    if (displaySeg) displaySeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-display]');
+      if (!b) return;
+      mark(b.dataset.display, '#displaySeg button', 'data-display');
+      if (S.drawerOpen) { setDraft({ display_preset: b.dataset.display }); return; }
+      savePatch({ display_preset: b.dataset.display });
     });
     // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — 서랍 안 값이라 저장 버튼으로만 확정된다
     const mmToggle = $('#setMinimap');
