@@ -1457,3 +1457,14 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
 .chip .wr{font-size:calc(10.5px * var(--fs)); font-weight:800; color:var(--text); line-height:1.1; white-space:nowrap}
 .chip .wr b{font-family:"Squad Display",var(--ff); font-size:calc(11.5px * var(--fs)); font-weight:800}
 .bk-row.best .chip .wr b{color:var(--green)}
+
+/* 🏗️ [v84.38.02b #14] 고승률 챔피언 영역 제거로 포인트 픽이 남은 높이를 채우고,
+   닉네임·태그는 겹치거나 잘리지 않게 줄바꿈을 허용한다(태그는 다음 줄로). */
+.mpop-sec.picks{flex:1 1 auto; min-height:0}
+.mpop-name{flex-wrap:wrap; row-gap:0; column-gap:6px}
+.mpop-name b{max-width:100%}
+.mpop[data-side="red"] .mpop-name{justify-content:flex-end}
+@media (max-width:1180px){
+  .mpop-name b{font-size:calc(17px * var(--fs))}
+  .mpop-lanes{width:auto}
+}

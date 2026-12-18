@@ -2622,7 +2622,7 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertNotIn("고승률 챔피언", side_block)
         cen_block = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
         self.assertIn("POINT PICKS", cen_block)
-        self.assertIn("고승률 챔피언", cen_block)
+        self.assertNotIn("고승률 챔피언", cen_block)   # [v84.38.02b #14] 영역 제거
         self.assertNotIn('class="mc-void"', js)
         self.assertNotIn(".mc-void{", self.popup_css)
         self.assertIn("mpop-inner", js)
@@ -3284,7 +3284,7 @@ class TwelfthBuild12Test(unittest.TestCase):
         self.assertIn(".mpop-center .mpop-sec-head{justify-content:center; padding:0}", css, "x축 가운데 정렬")
         js = self.popup_js
         self.assertIn("<h4>POINT PICKS</h4>", js)
-        self.assertIn("<h4>고승률 챔피언</h4>", js)
+        self.assertNotIn("<h4>고승률 챔피언</h4>", js)   # [v84.38.02b #14]
 
     # ── 3. id 206-3-1·2: 초록 세로선 + 조금 느린 등장 ─────────────────
     def test_id206_3_draw_line_and_timing(self):
@@ -5201,6 +5201,14 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         html = read(os.path.join(WEB, "index.html"))
         self.assertIn('data-brief="normal">유미<', html)
         self.assertNotIn("일반은 기본 브리핑 세팅", html)
+
+    def test_02b14_best_section_removed_name_wrap(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertNotIn("mpop-sec best", js)
+        self.assertIn("bestNames", js, "포인트 픽 강조 판정은 유지")
+        tail = css.split("[v84.38.02b #14]", 1)[1]
+        self.assertIn(".mpop-name{flex-wrap:wrap", tail)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

@@ -341,14 +341,7 @@
       </div>`;
     }).join('');
 
-    const best = ((d.best || []).slice(0, 3)).map((c) => `
-      <div class="mpop-best-row">
-        <span class="tile"><i>${esc((c.name || '?').slice(0, 1))}</i>${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">` : ''}</span>
-        <b class="n">${esc(c.name)}</b>
-        <span class="val"><b>${hasNum(c.winRate) ? Number(c.winRate).toFixed(1) + '%' : '—'}</b><i>${c.games != null ? c.games + '판' : ''}</i></span>
-        <span class="bar"><s style="width:${hasNum(c.winRate) ? Math.max(0, Math.min(100, Number(c.winRate))) : 0}%"></s></span>
-      </div>`).join('');
-
+    // [v84.38.02b #14] 고승률 영역 제거 — 강조 판정(bestNames)만 남긴다
     const mainKey = d.mainPos && POS_SVG[d.mainPos] !== undefined ? d.mainPos : 'NONE';
     const subKey = d.subPos && POS_SVG[d.subPos] !== undefined ? d.subPos : 'NONE';
     const mainLbl = d.mainPosLabel || POS_LABEL[mainKey] || '선택';
@@ -401,10 +394,6 @@
           <div class="mpop-picks">${picks}</div>
         </section>
 
-        <section class="mpop-sec best">
-          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
-          <div class="mpop-best">${best || '<div class="mpop-best-row is-empty"><b class="n">표본이 부족해요</b></div>'}</div>
-        </section>
       </div>
 
       `;
@@ -425,7 +414,7 @@
         <span class="mpop-k"><b>${m.label}</b><i>${m.sub}</i></span>
       </div>`).join('');
 
-    // id 156 3-2: POINT PICKS·고승률 챔피언 밑에 있던 공백 사각형(.mc-void) 제거
+    // id 156 3-2: POINT PICKS 밑에 있던 공백 사각형(.mc-void) 제거
     art.innerHTML = `
       <div class="mpop-top"><span class="mc-kick">MATCH UP</span></div>
       <div class="mpop-body">
@@ -444,9 +433,6 @@
           <div class="mpop-sec-head"><h4>POINT PICKS</h4></div>
         </section>
 
-        <section class="mpop-sec best">
-          <div class="mpop-sec-head"><h4>고승률 챔피언</h4></div>
-        </section>
       </div>
       `;
     return art;
