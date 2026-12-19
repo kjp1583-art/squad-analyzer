@@ -12,11 +12,33 @@ AHRI_RANK100 시트에 [닉네임, PUUID, 갱신, JSON]으로 적재하고,
 순수 표준 라이브러리 — 창·네트워크 없이 단위 테스트 가능하게 get 콜러블 주입.
 """
 import json
+import time
 
 QUEUES = (420, 440)          # 솔로랭크, 자유랭크
 RECENT_LIMIT = 100           # 최근 랭크 100판 (솔랭+자랭 합산, 최신순)
 SHEET_TITLE = "AHRI_RANK100"
-HEADER = ["닉네임", "PUUID", "갱신", "최근100판JSON"]
+HEADER = ["닉네임", "PUUID", "갱신", "최근100판JSON", "작년JSON"]
+POS_OK = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
+
+
+def kst_year(ms):
+    """[v84.38.14b id 455-2] match-v5 gameCreation(ms) → KST 기준 연도."""
+    try:
+        return time.gmtime((float(ms) or 0) / 1000.0 + 9 * 3600).tm_year
+    except Exception:
+        return 0
+
+
+def current_year_kst():
+    return time.gmtime(time.time() + 9 * 3600).tm_year
+
+
+def year_range_epoch(year):
+    """연도 → (KST 그 해 1/1, 다음 해 1/1) 에폭 초."""
+    import calendar
+    a = calendar.timegm((int(year), 1, 1, 0, 0, 0)) - 9 * 3600
+    b = calendar.timegm((int(year) + 1, 1, 1, 0, 0, 0)) - 9 * 3600
+    return a, b
 
 
 def parse_participant(match_json, puuid):
@@ -34,6 +56,62 @@ def parse_participant(match_json, puuid):
     return None
 
 
+def parse_participant_detail(match_json, puuid):
+    """[v84.38.14b id 455-2] match-v5 상세 → {champ, win, pos, year} 또는 None.
+       pos = teamPosition(TOP~UTILITY) · year = gameCreation 의 KST 연도 (올해/작년 구분용)."""
+    try:
+        info = (match_json or {}).get("info", {}) or {}
+        parts = info.get("participants") or []
+    except Exception:
+        return None
+    for p in parts:
+        if isinstance(p, dict) and p.get("puuid") == puuid:
+            champ = str(p.get("championName") or "").strip()
+            if not champ:
+                return None
+            pos = str(p.get("teamPosition") or "").strip().upper()
+            if pos not in POS_OK:
+                pos = ""
+            return {"champ": champ, "win": bool(p.get("win")), "pos": pos,
+                    "year": kst_year(info.get("gameCreation"))}
+    return None
+
+
+def _fresh_row(mid, v):
+    """새로 받은 상세값(dict 또는 tuple) → 저장 행 [mid, champ, win, pos, year]."""
+    if isinstance(v, dict):
+        return [str(mid), str(v.get("champ") or ""), 1 if v.get("win") else 0,
+                str(v.get("pos") or ""), int(v.get("year") or 0)]
+    try:
+        v = list(v)
+    except Exception:
+        return None
+    if not v or not str(v[0] or "").strip():
+        return None
+    row = [str(mid), str(v[0]).strip(), 1 if (len(v) > 1 and v[1]) else 0]
+    if len(v) > 2:
+        row.append(str(v[2] or ""))
+    if len(v) > 3:
+        try: row.append(int(v[3] or 0))
+        except Exception: row.append(0)
+    return row
+
+
+def row_pos(row):
+    try:
+        p = str(row[3] or "").upper() if len(row) > 3 else ""
+    except Exception:
+        p = ""
+    return p if p in POS_OK else ""
+
+
+def row_year(row):
+    try:
+        return int(row[4]) if len(row) > 4 and row[4] else 0
+    except Exception:
+        return 0
+
+
 def merge_recent(existing, fresh_ids_in_order, fetched, limit=RECENT_LIMIT):
     """기존 [[matchId, champ, win], ...](최신순)에 새 판을 합쳐 최근 limit판만 남긴다.
 
@@ -44,7 +122,8 @@ def merge_recent(existing, fresh_ids_in_order, fetched, limit=RECENT_LIMIT):
     known = {}
     for row in existing or []:
         try:
-            known[str(row[0])] = [str(row[0]), str(row[1]), 1 if row[2] else 0]
+            # [v84.38.14b id 455-2] 4·5번째(포지션·연도)는 있으면 보존한다
+            known[str(row[0])] = [str(row[0]), str(row[1]), 1 if row[2] else 0] + list(row[3:])
         except Exception:
             continue
     out, seen = [], set()
@@ -56,8 +135,8 @@ def merge_recent(existing, fresh_ids_in_order, fetched, limit=RECENT_LIMIT):
         if mid in known:
             out.append(known[mid])
         elif mid in (fetched or {}):
-            champ, win = fetched[mid]
-            out.append([mid, str(champ), 1 if win else 0])
+            nr = _fresh_row(mid, fetched[mid])
+            if nr: out.append(nr)
         if len(out) >= limit:
             break
     # API 목록이 짧아도(큐 분리 조회 실패 등) 기존 기록은 뒤에 이어 붙여 보존한다.
@@ -96,13 +175,44 @@ def aggregate(recent):
     return out
 
 
-def encode_row(name, puuid, updated, recent):
+def aggregate_pos(recent, year=None, current_year=None):
+    """[v84.38.14b id 455-2] [{mid, champ, win, pos, year}] → {pos: [{name,count,wins,wr}]}.
+       포지션(row[3])이 기록된 행만 — year 를 주면 그 해 판만(연도 없는 옛 행은 current_year 로 간주)."""
+    agg = {}
+    for row in (recent or []):
+        try:
+            champ, win = str(row[1]).strip(), bool(row[2])
+        except Exception:
+            continue
+        pos = row_pos(row)
+        if not champ or not pos:
+            continue
+        if year is not None:
+            eff = row_year(row) or (int(current_year) if current_year else 0)
+            if eff != int(year):
+                continue
+        a = agg.setdefault(pos, {}).setdefault(champ, {"name": champ, "count": 0, "wins": 0})
+        a["count"] += 1; a["wins"] += 1 if win else 0
+    out = {}
+    for pos, d in agg.items():
+        lst = []
+        for a in sorted(d.values(), key=lambda c: (-c["count"], c["name"])):
+            e = dict(a)
+            e["wr"] = round(100.0 * e["wins"] / e["count"], 1) if e["count"] else 0.0
+            lst.append(e)
+        out[pos] = lst
+    return out
+
+
+def encode_row(name, puuid, updated, recent, last_year=None):
+    """[v84.38.14b id 455-2] 5열 — 4열(최근 100판) + 5열(작년 판). 4열만 있던 시트도 그대로 읽힌다."""
     return [str(name), str(puuid or ""), str(updated),
-            json.dumps(recent or [], ensure_ascii=False, separators=(",", ":"))]
+            json.dumps(recent or [], ensure_ascii=False, separators=(",", ":")),
+            json.dumps(last_year or [], ensure_ascii=False, separators=(",", ":"))]
 
 
 def decode_rows(rows):
-    """시트 행들 → {닉네임: {"puuid":..., "updated":..., "recent":[...]}}."""
+    """시트 행들 → {닉네임: {"puuid":..., "updated":..., "recent":[...], "last":[...]}}."""
     out = {}
     for r in (rows or [])[1:]:
         if not r or not str(r[0]).strip():
@@ -113,10 +223,19 @@ def decode_rows(rows):
             recent = []
         if not isinstance(recent, list):
             recent = []
+        last_year = []
+        try:
+            if len(r) > 4 and str(r[4]).strip():
+                _lv = json.loads(r[4])
+                if isinstance(_lv, list):
+                    last_year = _lv
+        except Exception:
+            last_year = []
         out[str(r[0]).strip()] = {
             "puuid": str(r[1]).strip() if len(r) > 1 else "",
             "updated": str(r[2]).strip() if len(r) > 2 else "",
             "recent": recent,
+            "last": last_year,
         }
     return out
 
@@ -171,10 +290,62 @@ def fetch_recent(get, puuid, existing, budget, routing="asia", sleep=lambda s: N
         if getattr(r, "status_code", 0) != 200:
             continue
         try:
-            parsed = parse_participant(r.json(), puuid)
+            parsed = parse_participant_detail(r.json(), puuid)
         except Exception:
             parsed = None
         if parsed:
             fetched[mid] = parsed
         sleep(0.05)
     return merge_recent(existing, merged_ids, fetched), used, stopped
+
+
+def fetch_year(get, puuid, existing, year, budget, routing="asia", sleep=lambda s: None):
+    """[v84.38.14b id 455-2] 지난 해(작년) 솔랭+자랭 판을 startTime/endTime 으로 받는다.
+       반환 (rows, used, stopped) — rows 는 [mid, champ, win, pos, year] 목록(최신 id 순)."""
+    existing = list(existing or [])
+    known_ids = set()
+    for row in existing:
+        try: known_ids.add(str(row[0]))
+        except Exception: pass
+    a, b = year_range_epoch(year)
+    ids_by_queue = []
+    for queue in QUEUES:
+        url = (f"https://{routing}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids"
+               f"?queue={queue}&start=0&count={RECENT_LIMIT}&startTime={a}&endTime={b}")
+        r = get(url)
+        if r is None or getattr(r, "status_code", 0) == 429:
+            return existing, 0, True
+        if getattr(r, "status_code", 0) != 200:
+            ids_by_queue.append([]); continue
+        try:
+            ids_by_queue.append([str(x) for x in (r.json() or [])])
+        except Exception:
+            ids_by_queue.append([])
+        sleep(0.05)
+    merged_ids, seen = [], set()
+    for i in range(RECENT_LIMIT):
+        for ids in ids_by_queue:
+            if i < len(ids) and ids[i] not in seen:
+                seen.add(ids[i]); merged_ids.append(ids[i])
+    fetched, used, stopped = {}, 0, False
+    for mid in merged_ids[:RECENT_LIMIT]:
+        if mid in known_ids:
+            continue
+        if used >= budget:
+            stopped = True; break
+        r = get(f"https://{routing}.api.riotgames.com/lol/match/v5/matches/{mid}")
+        used += 1
+        if r is None or getattr(r, "status_code", 0) == 429:
+            stopped = True; break
+        if getattr(r, "status_code", 0) != 200:
+            continue
+        try:
+            parsed = parse_participant_detail(r.json(), puuid)
+        except Exception:
+            parsed = None
+        if parsed:
+            parsed["year"] = int(year)
+            fetched[mid] = parsed
+        sleep(0.05)
+    merged = merge_recent(existing, merged_ids, fetched, limit=RECENT_LIMIT)
+    return merged, used, stopped

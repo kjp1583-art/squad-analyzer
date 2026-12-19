@@ -578,6 +578,19 @@
     setText($(side === 'blue' ? '#blueWrNum' : '#redWrNum'), wr == null ? '-' : wr + '%');
   }
 
+  // 🦊 [v84.38.14b id 441·450] 표시 데이터 프리셋에 따라 시너지 정보 영역을 바꾼다.
+  //   · 아리 프리셋: 여우 말풍선 숨김(CSS html[data-preset="ahri"] .bubble) · 셋째 카드 제목 '인간상성'
+  //   · 유미 프리셋: 기존 그대로(말풍선 유지 · '적팀 인간상성')
+  function applyPresetUi() {
+    const preset = displayPresetOf();
+    const root = document.documentElement;
+    if (root.getAttribute('data-preset') !== preset) root.setAttribute('data-preset', preset);
+    const h = document.querySelector('#synNemesis h3');
+    if (h) setText(h, preset === 'ahri' ? '인간상성' : '적팀 인간상성');
+    const tab = document.querySelector('#sideTabs .side-tab[data-view="synergy"]');
+    if (tab) tab.title = preset === 'ahri' ? '고승률 시너지 · 역시너지 · 인간상성' : '고승률 시너지 · 역시너지 · 적팀 인간상성';
+  }
+
   function renderSynergy(key, card) {
     const map = { good: 'synGood', bad: 'synBad', nemesis: 'synNemesis' };
     const el = document.getElementById(map[key] || '');
@@ -587,6 +600,8 @@
     const sig = JSON.stringify(card);
     if (el._sig === sig) return;
     el._sig = sig;
+    const h3 = $('h3', el);
+    if (h3 && card.title) setText(h3, card.title);
     el.classList.toggle('calm', !!card.quiet);
     setText(pill, card.pill || (card.quiet ? '평온' : '주의'));
     if (box) {
@@ -706,7 +721,10 @@
 
     renderTeam('blue', snap.teams && snap.teams.blue || {});
     renderTeam('red', snap.teams && snap.teams.red || {});
-    const syn = snap.synergy || {};
+    // 🦊 [v84.38.14b id 450·452] 아리 프리셋은 전용 기준(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)으로 계산된
+    //   synergy_ahri 를 쓴다. 유미 프리셋은 기존 synergy 그대로.
+    applyPresetUi();
+    const syn = (displayPresetOf() === 'ahri' && snap.synergy_ahri) ? snap.synergy_ahri : (snap.synergy || {});
     renderSynergy('good', syn.good);
     renderSynergy('bad', syn.bad);
     renderSynergy('nemesis', syn.nemesis);
@@ -773,6 +791,7 @@
 
   function syncControls(st) {
     S.settings = st;
+    applyPresetUi();                       // 🦊 [v84.38.14b id 441·450] 미리보기 중에도 프리셋 표시가 즉시 따라온다
     // 아리 일러스트 (기본 꺼짐)
     setSideArt(!!st.sideArt, false);
     // 애니메이션
@@ -1818,8 +1837,8 @@
       if (S.drawerOpen) requestClose();
     });
 
-    // 설정 저장·경고 버튼
-    $('#saveSettingsBtn').addEventListener('click', () => saveDraft(false));
+    // 설정 저장·경고 버튼 — [v84.38.14b id 449] 설정 저장을 누르면 저장 후 설정창을 자동으로 닫는다
+    $('#saveSettingsBtn').addEventListener('click', () => saveDraft(true));
     $('#warnCancel').addEventListener('click', () => showWarn(false));
     $('#warnDiscard').addEventListener('click', discardDraft);
     $('#warnSave').addEventListener('click', () => saveDraft(true));

@@ -666,6 +666,23 @@ def member_json(slot, detail=None):
             "most": _lane_champs(L.get("most"), 4, True),
             "best": _lane_champs(L.get("best"), 3, True),
         }
+    # 🏷 [v84.38.14b id 455-2 (id 439 적용)] 아리 프리셋 A/B/C 기준별 라인 모스트픽·고승률픽(최대 5개씩)
+    #   A 내전만 · B 내전+올해 솔·자랭 · C 내전+올해·작년 솔·자랭 — 없으면 빈 dict(유미 프리셋은 안 쓴다)
+    scopes = {}
+    _sc_src = d.get("champScopes") if isinstance(d.get("champScopes"), dict) else {}
+    for _sk in ("A", "B", "C"):
+        _per = _sc_src.get(_sk)
+        if not isinstance(_per, dict):
+            continue
+        _lane_out = {}
+        for _pk, _L in _per.items():
+            if not isinstance(_L, dict):
+                continue
+            _lane_out[_s(_pk, 12).upper()] = {
+                "most": _lane_champs(_L.get("most"), 5, True),
+                "best": _lane_champs(_L.get("best"), 5, True),
+            }
+        scopes[_sk] = _lane_out
     # ⚔️ [v84.38.10b id 424] 상대 전적 — 상대 이름별 {all: 포지션 무관, pos: 현재 포지션 기준}
     vs = {}
     for opp, rec in list((d.get("vs") or {}).items())[:5]:
@@ -700,6 +717,7 @@ def member_json(slot, detail=None):
         "laneGames": int(_num(d.get("laneGames"), 0)) if d.get("laneGames") is not None else None,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
+        "champScopes": scopes,
         "lanes": lanes, "laneSum": int(_num(d.get("laneSum"), 0)),
         "recent": recent, "recentWr": _metric_num(d.get("recentWr")), "vs": vs,
     }

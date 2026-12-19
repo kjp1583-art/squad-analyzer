@@ -627,10 +627,12 @@ html[data-anim="off"] .mpop{animation:none}
     0 0 44px color-mix(in srgb, var(--mp) 16%, transparent),   /* 🏗️ [22차 id 278] 큰 발광은 재합성 비용이 커 깜빡임을 키운다 — 한 단계 낮춤 */
     inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
   /* [v84.38.12b id 431] transform scale(mdpIn) · will-change/합성 레이어로 인한 열림 순간 흐릿함 제거 —
-     열림 효과는 아래 .is-opening(mdpSpread) 이 담당한다. */
+     열림 효과는 아래 .is-opening 이 담당한다. */
+  /* 🩹 [v84.38.14b id 447-1] 아리님 실기 재발 — 팝업 본체(.mdp)에는 clip-path·opacity·transform·filter·will-change 를
+     열림/닫힘 어느 순간에도 걸지 않는다(WebView2 가 합성 레이어로 승격해 낮은 해상도로 래스터화하면 글자가 잠깐 흐릿해진다).
+     열림/닫힘 연출은 가로선·점(.mdp-draw/.mdp-dot)만 담당한다. */
 }
 .mdp[data-side="red"]{--mp:var(--red); --mp-fg:var(--red-fg)}
-@keyframes mdpIn{from{opacity:.4; transform:scale(.994)} to{opacity:1; transform:none}}
 .mdp::before{content:""; position:absolute; left:26px; right:26px; top:0; height:2px; border-radius:2px; z-index:3;
   background:linear-gradient(90deg, transparent, var(--mp) 18%, var(--mp) 82%, transparent);
   box-shadow:0 0 11px color-mix(in srgb, var(--mp) 72%, transparent)}   /* 🏗️ [22차 id 278] 18px → 11px */
@@ -644,8 +646,7 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp-head::after{content:""; position:absolute; left:20px; bottom:-1px; width:200px; height:2px;
   background:var(--mp); box-shadow:0 0 14px var(--mp); border-radius:2px}
 .mdp-hrow{display:flex; align-items:center; gap:10px; min-width:0; height:30px}
-.mdp-crest{width:28px; height:28px; object-fit:contain; flex:0 0 auto;
-  filter:drop-shadow(0 0 10px color-mix(in srgb, var(--mp) 66%, transparent))}
+.mdp-crest{width:28px; height:28px; object-fit:contain; flex:0 0 auto}
 .mdp-team{font-family:"Squad Tech",var(--ff); font-size:calc(15px * var(--fs)); font-weight:700;
   letter-spacing:1.3px; color:var(--mp-fg); text-shadow:0 0 16px color-mix(in srgb, var(--mp) 55%, transparent); white-space:nowrap}
 /* 🏗️ [23차 id 285] 아리님 — "대기실 맴버 상세 - 대기실 인원 리스트에서 선택 << 문구 제거".
@@ -664,8 +665,7 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp-name span{font-size:calc(13px * var(--fs)); font-weight:800; color:var(--mut); flex:0 0 auto}
 
 .mdp-badges{display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:nowrap; overflow:hidden}
-.mdp-tierimg{width:25px; height:25px; object-fit:contain; flex:0 0 auto; margin-right:-2px;
-  filter:drop-shadow(0 0 9px color-mix(in srgb, var(--mp) 45%, transparent))}
+.mdp-tierimg{width:25px; height:25px; object-fit:contain; flex:0 0 auto; margin-right:-2px}
 .mdp .bd{display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; white-space:nowrap;
   border-radius:999px; padding:2px 9px; font-size:calc(11px * var(--fs)); font-weight:800;
   border:1px solid color-mix(in srgb, var(--mp) 32%, var(--line));
@@ -909,9 +909,11 @@ html[data-anim="off"] .mpop{animation:none}
 /* id 197 → 12차 id 206-5 → 14차 id 214-2 — 대기실 멤버 상세: 가운데 가로줄(팀 색 발광) → 위아래 펼침 / 닫기는 역재생
    [14차 id 214-2] 창을 scale 로 찌그러뜨리지 않고 clip-path 로 '가로줄'에서부터 펼친다 —
    파랑/빨강 선 색이 또렷하게 유지된 뒤 창이 열리고, 닫힐 때도 선이 살아남아 가운데로 줄어든다. */
-.mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both} /* 🏗️ [18차 id 255] 0.64 → 0.86s */
-.mdp.is-closing{transform-origin:center center; pointer-events:none;
-  animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both}
+/* 🩹 [v84.38.14b id 447-1] 팝업 본체(.mdp) 열림: 애니메이션 없음 — 바로 선명하게 보인다.
+   (clip-path 펼침·opacity 페이드를 없앴다. 가로선→점 연출은 .mdp-draw/.mdp-dot 만 담당) */
+.mdp.is-opening{animation:none; transform:none; clip-path:none; opacity:1; filter:none; will-change:auto}
+/* 🩹 [v84.38.14b id 447-1] 닫힘: 본체는 즉시 숨기고(클립 애니메이션 없음), 팀 색 가로선·점만 접히며 사라진다 */
+.mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}
 /* 🩹 [v84.38.12b id 431] 상세 팝업을 열 때 창이 잠깐 흐릿해지던 버그 수정 —
    will-change 로 합성 레이어를 잡으면 clip-path 펼침 동안 WebView2 가
    그 레이어를 낮은 해상도로 래스터화해 글자가 뭉개졌다. will-change 를 걸지 않는다. */
@@ -941,10 +943,8 @@ html[data-anim="off"] .mpop{animation:none}
 /* 닫기 — 창이 접히는 동안 팀 색 선이 살아 있다가 가운데로 줄어들며 사라진다 */
 .mdp-draw.is-folding{animation:mdpFoldLine .62s cubic-bezier(.4,0,.6,1) both}
 /* 🏗️ [17차 id 248] 가로줄이 된 뒤에는 창 속 내용(카드 테두리·글자)이 2px 띠에 비쳐 선이 끊기고
-   색이 섞여 보였습니다 — 줄이 되는 순간 창 안쪽을 팀 색으로 덮어 '깨끗한 한 줄'만 남깁니다. */
-.mdp.is-closing::after{content:""; position:absolute; inset:0; z-index:6; pointer-events:none;
-  background:var(--mp); opacity:0; animation:mdpFoldVeil .62s linear both}
-@keyframes mdpFoldVeil{0%,54%{opacity:0} 60%,100%{opacity:1}}
+   색이 섞여 보였습니다 — 줄이 되는 순간 창 안쪽을 팀 색으로 덮어 '깨끗한 한 줄'만 남깁니다.
+   [v84.38.14b id 447-1] 닫힘은 본체를 즉시 숨기므로 이 막은 쓰지 않는다(규칙도 제거). */
 /* 🏗️ [19차 id 259] 아리님 — "대기실 멤버 상세 팝업창 띄울 때 가로선이 살짝 늦게 사라지는 거"
    예전에는 34%에 선이 다 자란 뒤 44%까지 그대로 남아 있다가 54%에야 사라져서, 창이 펼쳐지기
    시작한 38% 뒤로도 가로선이 ~0.14초 남았다. 이제 32%에서 다 자란 선이 38%(창 펼침 시작)에
@@ -970,19 +970,10 @@ html[data-anim="off"] .mpop{animation:none}
 /* 🏗️ [24차 id 331] 가로줄이 100% 다 그어진(32%) 뒤에야 창 본체가 나타난다 —
    예전에는 0→38% 사이 본체 투명도가 같이 올라가, 줄이 다 그어지기도 전에
    얇은 가로줄 상태의 팝업창이 먼저 생겨 어색했다. 32→38%는 줄이 사라지는
-   자리에서 본체 가로줄이 같은 모양으로 이어받는 구간이다. */
-@keyframes mdpSpread{
-  0%{clip-path:inset(50% 0 50% 0); opacity:0}
-  32%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:0}
-  38%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}
-  100%{clip-path:inset(0 0 0 0); opacity:1}
-}
-@keyframes mdpFold{
-  0%{clip-path:inset(0 0 0 0); opacity:1}
-  62%{clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0); opacity:1}
-  100%{clip-path:inset(calc(50% - 1px) 50% calc(50% - 1px) 50%); opacity:1}
-}
-/* 🏗️ [16차 id 239-4-3] 닫힐 때 선이 먼저 튀어나오지 않는다 — 창이 가로줄로 다 접힌 62%에 맞춰 나타난다 */
+   자리에서 본체 가로줄이 같은 모양으로 이어받는 구간이다.
+   [v84.38.14b id 447-1] 위 mdpSpread/mdpFold(clip-path·opacity 애니메이션)는 완전히 제거했다 —
+   팝업 본체를 합성 레이어로 승격시키는 원인이었다. 가로선·점 타이밍(mdpDraw/mdpDotIn)만 유지한다. */
+/* 🏗️ [16차 id 239-4-3] 닫힐 때 선이 먼저 튀어나오지 않는다 — 선·점은 62%에 맞춰 나타난다 */
 @keyframes mdpFoldLine{
   0%{transform:scaleX(1); opacity:0}
   56%{transform:scaleX(1); opacity:0}
@@ -1810,4 +1801,121 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   .mpop-vs-row{padding:6px 10px}
   .mpop-vs-row .wl{font-size:calc(15px * var(--fs))}
   .mpop-vs-row .wr{font-size:calc(14px * var(--fs))}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.14b id 447-2] 상대 전적 — 라벨 잘림 수정 + 디자인 개선
+   · 사이드 창의 빈 상단 자리(.is-ghost)를 없애 남은 높이를 두 행이 나눠 갖는다 → 두 번째 행 잘림 제거
+   · 라벨(현재 포지션 / 포지션 무관)은 알약 칩, 승률·판수는 한 줄
+   ══════════════════════════════════════════════════════════════════ */
+.mpop-side .mpop-sec.best .mpop-sec-head.is-ghost{display:none}
+.mpop-sec.best .mpop-vs{flex:1 1 auto; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:6px; padding:6px 10px 4px}
+.mpop-vs-row{flex:0 1 auto; min-height:0; max-height:calc(52px * var(--fs)); display:flex; align-items:center; gap:8px; padding:4px 10px; border-radius:10px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--cyan) 10%, transparent),
+    color-mix(in srgb, var(--bg) 55%, transparent));
+  border:1px solid color-mix(in srgb, var(--cyan) 30%, var(--line))}
+.mpop-vs-row.is-pos{border-color:color-mix(in srgb, var(--cyan) 48%, var(--line))}
+.mpop-vs-row .k{flex:0 0 auto; display:inline-flex; align-items:center; height:calc(22px * var(--fs)); padding:0 8px; border-radius:999px;
+  font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.2px; color:var(--sub); white-space:nowrap;
+  background:color-mix(in srgb, var(--text) 6%, transparent); border:1px solid var(--line)}
+.mpop-vs-row.is-pos .k{color:var(--cyan); border-color:color-mix(in srgb, var(--cyan) 45%, var(--line)); background:color-mix(in srgb, var(--cyan) 12%, transparent)}
+.mpop-vs-row .wl{display:inline-flex; align-items:baseline; gap:2px; font-size:calc(15px * var(--fs)); font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums}
+.mpop-vs-row .wl i{font-style:normal}
+.mpop-vs-row .wl u{text-decoration:none; font-size:calc(10.5px * var(--fs)); font-weight:800; color:var(--mut); margin-right:3px}
+.mpop-vs-row .wl .w{color:var(--cyan)}
+.mpop-vs-row .wl .l{color:var(--mut)}
+.mpop-vs-row .wr{margin-left:auto; display:inline-flex; align-items:baseline; gap:5px; white-space:nowrap; font-variant-numeric:tabular-nums}
+.mpop-vs-row .wr b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text)}
+.mpop-vs-row .wr em{font-style:normal; font-size:calc(10px * var(--fs)); font-weight:700; color:var(--mut)}
+.mpop-vs-row.is-none .none{margin-left:auto; font-size:calc(12px * var(--fs)); font-weight:700; color:var(--mut)}
+.mpop-vs-none{flex:1 1 auto; display:flex; align-items:center; justify-content:center; font-size:calc(15px * var(--fs)); font-weight:800; letter-spacing:1px; color:var(--mut)}
+@media (max-height:820px){
+  .mpop-sec.best .mpop-vs{gap:5px; padding:4px 8px 2px}
+  .mpop-vs-row{padding:3px 8px}
+  .mpop-vs-row .wl{font-size:calc(13.5px * var(--fs))}
+  .mpop-vs-row .wr b{font-size:calc(13.5px * var(--fs))}
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.14b id 455-1] 대기실 상세 팝업 하단 푸터 제거 — 6지표 띠가 팝업 바닥에 자연스럽게 붙는다
+   ══════════════════════════════════════════════════════════════════ */
+.mdp-mstrip{padding-bottom:12px}
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.14b id 455-2 (id 439 적용)] 아리 프리셋 전용 —
+   라인별 모스트픽·고승률픽 우측 A/B/C 버튼 + 1초 hover 설명 툴팁
+   ══════════════════════════════════════════════════════════════════ */
+.mdp-sh .mdp-abc{margin-left:auto; display:inline-flex; align-items:center; gap:4px}
+.mdp-abc-btn{appearance:none; cursor:pointer; font-family:inherit; font-size:calc(10.5px * var(--fs)); font-weight:900; line-height:1;
+  min-width:calc(24px * var(--fs)); height:calc(22px * var(--fs)); padding:0 7px; border-radius:7px;
+  color:var(--sub); background:color-mix(in srgb, var(--text) 5%, transparent); border:1px solid var(--line); transition:.15s ease}
+.mdp-abc-btn:hover{color:var(--text); border-color:color-mix(in srgb, var(--mp) 50%, var(--line))}
+.mdp-abc-btn.on{color:var(--text); border-color:var(--mp);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--mp) 32%, transparent), color-mix(in srgb, var(--mp) 12%, transparent));
+  box-shadow:0 0 calc(var(--glow)*12px) color-mix(in srgb, var(--mp) 30%, transparent)}
+.abc-tip{position:fixed; z-index:97; max-width:min(340px, 86vw); pointer-events:none;
+  padding:8px 11px; border-radius:10px; font-size:calc(10.5px * var(--fs)); font-weight:700; line-height:1.55;
+  color:var(--text); white-space:normal; word-break:keep-all;
+  background:color-mix(in srgb, var(--bg-bar) 97%, transparent); border:1px solid var(--line-strong);
+  box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.abc-tip[hidden]{display:none !important}
+
+/* ══════════════════════════════════════════════════════════════════
+   🦊 [v84.38.14b id 451] 아리 프리셋 전용 — 시너지 3종 전용 팝업창
+   · 대기실 인원 상세 팝업(.mdp)과 같은 크기(무대 좌표 공유) · 같은 둥근 모서리
+   · 열림/닫힘에 clip-path·opacity·transform 애니메이션을 쓰지 않는다(id 447-1 원칙)
+   ══════════════════════════════════════════════════════════════════ */
+.synpop-stage{position:absolute; left:0; top:0; z-index:61}
+.synpop-stage[hidden]{display:none !important}
+.synpop{--mp:var(--green); --mp-fg:var(--green);
+  position:relative; display:flex; flex-direction:column; width:100%; height:100%; font-family:var(--ff); color:var(--text);
+  border-radius:16px; overflow:hidden;
+  border:1px solid color-mix(in srgb, var(--mp) 55%, var(--line));
+  background:
+    radial-gradient(120% 58% at 0% 0%, color-mix(in srgb, var(--mp) 16%, transparent), transparent 62%),
+    radial-gradient(90% 50% at 100% 100%, color-mix(in srgb, var(--mp) 8%, transparent), transparent 64%),
+    linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, var(--mp) 4%) 0%, var(--card) 46%, var(--bg) 100%);
+  box-shadow:0 26px 60px rgba(0,0,0,.4), 0 0 0 1px color-mix(in srgb, var(--mp) 20%, transparent), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent)}
+.synpop[data-kind="bad"]{--mp:var(--warn); --mp-fg:var(--warn)}
+.synpop[data-kind="nemesis"]{--mp:var(--red); --mp-fg:var(--red-fg)}
+.synpop::before{content:""; position:absolute; left:26px; right:26px; top:0; height:2px; border-radius:2px; z-index:3;
+  background:linear-gradient(90deg, transparent, var(--mp) 18%, var(--mp) 82%, transparent)}
+.synpop-head{flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:14px 18px 12px 20px;
+  border-bottom:1px solid color-mix(in srgb, var(--mp) 24%, var(--line));
+  background:linear-gradient(96deg, color-mix(in srgb, var(--mp) 14%, transparent), transparent 64%)}
+.synpop-ico{width:22px; height:22px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; color:var(--mp-fg)}
+.synpop-ico svg{width:20px; height:20px}
+.synpop-title{margin:0; font-size:calc(19px * var(--fs)); font-weight:900; letter-spacing:.3px; color:var(--text)}
+.synpop-crit{font-size:calc(10.5px * var(--fs)); font-weight:800; color:var(--sub); padding:2px 9px; border-radius:999px;
+  border:1px solid color-mix(in srgb, var(--mp) 40%, var(--line)); background:color-mix(in srgb, var(--mp) 10%, transparent); white-space:nowrap}
+.synpop-cnt{font-size:calc(10.5px * var(--fs)); font-weight:700; color:var(--mut); white-space:nowrap}
+.synpop-x{margin-left:auto; width:30px; height:30px; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+  cursor:pointer; appearance:none; border-radius:9px; line-height:1; font-size:13px; font-family:inherit;
+  color:var(--mut); background:color-mix(in srgb, var(--text) 5%, transparent); border:1px solid var(--line); transition:.15s ease}
+.synpop-x:hover{color:var(--text); border-color:color-mix(in srgb, var(--mp) 55%, var(--line)); background:var(--raised)}
+.synpop-body{flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 16px 14px; display:flex; flex-direction:column; gap:12px; scrollbar-width:thin}
+.synpop-team{display:flex; flex-direction:column; gap:6px}
+.synpop-team h5{margin:0 0 2px; display:flex; align-items:center; gap:6px; font-size:calc(11.5px * var(--fs)); font-weight:900; letter-spacing:.3px; color:var(--sub)}
+.synpop-team h5 i{width:8px; height:8px; border-radius:50%; display:inline-block; background:var(--blue)}
+.synpop-team.is-red h5 i{background:var(--red)}
+.synpop-row{display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; gap:10px;
+  padding:7px 12px; border-radius:10px; border:1px solid var(--line); background:color-mix(in srgb, var(--text) 3%, transparent)}
+.synpop-row .p{display:flex; align-items:baseline; gap:6px; min-width:0; font-size:calc(12.5px * var(--fs)); font-weight:800; color:var(--text)}
+.synpop-row .p b{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.synpop-row .p i{font-style:normal; color:var(--mut); font-weight:800}
+.synpop-row .g{font-size:calc(11px * var(--fs)); font-weight:800; color:var(--sub); white-space:nowrap; font-variant-numeric:tabular-nums}
+.synpop-row .wl{font-size:calc(12.5px * var(--fs)); font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums}
+.synpop-row .wl .w{color:var(--cyan)}
+.synpop-row .wl .l{color:var(--mut)}
+.synpop-row .wr{min-width:calc(96px * var(--fs)); text-align:right; font-size:calc(14px * var(--fs)); font-weight:900; color:var(--text); white-space:nowrap; font-variant-numeric:tabular-nums;
+  display:flex; align-items:center; justify-content:flex-end; gap:8px}
+.synpop-row .wr .bar{width:calc(46px * var(--fs)); height:6px; border-radius:999px; background:color-mix(in srgb, var(--text) 8%, transparent); overflow:hidden; flex:0 0 auto}
+.synpop-row .wr .bar s{display:block; height:100%; text-decoration:none; border-radius:999px; background:var(--mp)}
+.synpop-row .wr small{font-size:calc(10px * var(--fs)); font-weight:800; color:var(--mut)}
+.synpop-empty{flex:1 1 auto; display:flex; align-items:center; justify-content:center; padding:24px; font-size:calc(13px * var(--fs)); font-weight:800; color:var(--mut)}
+@media (max-height:820px){
+  .synpop-head{padding:10px 14px 9px 16px}
+  .synpop-title{font-size:calc(16px * var(--fs))}
+  .synpop-body{padding:9px 12px 10px; gap:9px}
+  .synpop-row{padding:5px 10px}
 }

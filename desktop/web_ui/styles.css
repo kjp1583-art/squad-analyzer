@@ -245,6 +245,8 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   left:clamp(24px, calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100), calc(100% - 40px))}
 .team-red .slot .wrline i{margin-left:auto;
   background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
+/* ⚔️ [v84.38.14b id 448] 레드팀 카드도 [전투력] [전적] [포지션] 순 — 블루팀 [포지션] [전적] [전투력] 과 완벽한 거울 대칭 */
+.team-red .slot .sub{flex-direction:row-reverse}
 
 /* ── 🏗️ [17차 id 244] 상단 헤더도 블루팀과 완벽한 좌우 대칭 ──
    블루팀: [🦊 BLUE TEAM | 밴 추천: …] ……… [멀티서치]
@@ -313,6 +315,8 @@ html[data-anim="off"] .side-poster{display:block}
 .bubble p{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:700; color:var(--text); line-height:1.4;
   max-height:calc(46px * var(--fs)); overflow:auto; scrollbar-width:thin}
 .bubble-avatar{font-size:calc(15px * var(--fs)); filter:drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 60%, transparent))}
+/* 🦊 [v84.38.14b id 441] 아리 프리셋에서는 중앙 '시너지 정보' 의 여우 말풍선을 숨긴다 (유미 프리셋은 그대로 유지) */
+html[data-preset="ahri"] .bubble{display:none !important}
 
 .radar-card{margin-top:auto; border-radius:14px; padding:8px 10px 6px; flex:0 0 auto;
   background:color-mix(in srgb, var(--card) 90%, transparent);
