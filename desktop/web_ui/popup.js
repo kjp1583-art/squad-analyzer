@@ -304,6 +304,28 @@
     if (r) r.classList.toggle('is-off', !S.red);
   }
 
+  // ── 상대 전적 칸 ──────────────────────────────────────────
+  //  [id 469] 반대쪽 창이 열리거나 바뀌면 이 칸만 갈아 끼운다(mpSyncSide) — 창 전체를 다시 그리지 않는다.
+  function mpVsHtml(side, d) {
+    // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
+    //    한쪽 창만 열렸으면 '정보 없음', 양쪽 열렸으면 ① 현재 포지션 기준 ② 포지션 무관.
+    //    [v84.38.14b id 447-2] 라벨은 알약 칩 · 승률·판수는 한 줄로 정리(두 행 모두 높이 안에 들어오게).
+    const oppSide = side === 'blue' ? 'red' : 'blue';
+    const oppOpen = S[oppSide];
+    const oppSlot = oppOpen ? slotOf(oppSide, oppOpen.idx) : null;
+    const vsRec = oppSlot && d.vs ? d.vs[oppSlot.name] : null;
+    // [v84.38.15b id 461] 상대 전적 퍼센트 색 — 60% 이상 파랑 · 40% 이하 빨강 · 그 사이는 중립
+    const vsWrCls = (v) => (v == null ? '' : (Number(v) >= 60 ? ' is-high' : (Number(v) <= 40 ? ' is-low' : '')));
+    const vsRow = (label, r) => r
+      ? `<div class="mpop-vs-row${label === '현재 포지션' ? ' is-pos' : ''}"><span class="k">${label}</span>`
+        + `<b class="wl"><i class="w">${r.w}</i><u>승</u> <i class="l">${r.l}</i><u>패</u></b>`
+        + `<span class="wr${vsWrCls(r.wr)}"><b>${r.wr != null ? Number(r.wr).toFixed(1) + '%' : '—'}</b><em>${r.g}판</em></span></div>`
+      : `<div class="mpop-vs-row is-none"><span class="k">${label}</span><span class="none">기록 없음</span></div>`;
+    return (oppSlot && vsRec && (vsRec.all || vsRec.pos))
+      ? `<div class="mpop-vs">${vsRow('현재 포지션', vsRec.pos)}${vsRow('포지션 무관', vsRec.all)}</div>`
+      : '<div class="mpop-vs-none">정보 없음</div>';
+  }
+
   // ── 좌/우 창 본문 ──────────────────────────────────────────
   //  art 를 넘기면 그 DOM 을 그대로 채운다(이미 열린 창을 다시 그릴 때 애니메이션이 처음부터
   //  재생되지 않도록 요소를 새로 만들지 않는다 — 12차 id 206-3-4).
@@ -313,8 +335,12 @@
     const name = slot.name || '';
     const d = detailOf(slot);
     const [nick, tag] = name.split('#');
-    art = art || document.createElement('section');
-    art.className = 'mpop mpop-side';
+    if (!art) {
+      // [id 469] 클래스는 새로 만들 때만 — 열린 창에서 is-in-side 를 지우면 기본 애니메이션(mpopIn)이
+      //  다시 재생돼 창이 반투명해졌다 돌아온다.
+      art = document.createElement('section');
+      art.className = 'mpop mpop-side';
+    }
     art.dataset.side = side;
     art.dataset.name = name;
     art.setAttribute('role', 'dialog');
@@ -375,23 +401,7 @@
       : `<div class="mpop-lane sub is-none" aria-label="부라인 없음"><span class="ico"></span></div>`;
     const inner = d.internalTier ? esc(d.internalTier) : '—';
 
-    // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
-    //    한쪽 창만 열렸으면 '정보 없음', 양쪽 열렸으면 ① 현재 포지션 기준 ② 포지션 무관.
-    //    [v84.38.14b id 447-2] 라벨은 알약 칩 · 승률·판수는 한 줄로 정리(두 행 모두 높이 안에 들어오게).
-    const oppSide = side === 'blue' ? 'red' : 'blue';
-    const oppOpen = S[oppSide];
-    const oppSlot = oppOpen ? slotOf(oppSide, oppOpen.idx) : null;
-    const vsRec = oppSlot && d.vs ? d.vs[oppSlot.name] : null;
-    // [v84.38.15b id 461] 상대 전적 퍼센트 색 — 60% 이상 파랑 · 40% 이하 빨강 · 그 사이는 중립
-    const vsWrCls = (v) => (v == null ? '' : (Number(v) >= 60 ? ' is-high' : (Number(v) <= 40 ? ' is-low' : '')));
-    const vsRow = (label, r) => r
-      ? `<div class="mpop-vs-row${label === '현재 포지션' ? ' is-pos' : ''}"><span class="k">${label}</span>`
-        + `<b class="wl"><i class="w">${r.w}</i><u>승</u> <i class="l">${r.l}</i><u>패</u></b>`
-        + `<span class="wr${vsWrCls(r.wr)}"><b>${r.wr != null ? Number(r.wr).toFixed(1) + '%' : '—'}</b><em>${r.g}판</em></span></div>`
-      : `<div class="mpop-vs-row is-none"><span class="k">${label}</span><span class="none">기록 없음</span></div>`;
-    const vsHtml = (oppSlot && vsRec && (vsRec.all || vsRec.pos))
-      ? `<div class="mpop-vs">${vsRow('현재 포지션', vsRec.pos)}${vsRow('포지션 무관', vsRec.all)}</div>`
-      : '<div class="mpop-vs-none">정보 없음</div>';
+    const vsHtml = mpVsHtml(side, d);
 
     art.innerHTML = `
       <div class="mpop-top">
@@ -585,15 +595,18 @@
       return;
     }
     cell.classList.remove('mpop-ghost');
-    const _opp = S[side === 'blue' ? 'red' : 'blue'];
-    const sig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset(),
-      _opp ? _opp.idx : null]);   // [v84.38.10b id 424] 반대쪽 창 열림/닫힘도 다시 그린다
+    const slot = slotOf(side, want.idx);
+    const live = !!(slot && !slot.empty);
+    // 상대 전적(vs)은 빼고 비교한다 — 그 칸은 mpSyncVs 가 따로 맞춘다.
+    const sig = JSON.stringify([slot || null, displayPreset(), live ? detailOf(slot) : null],
+      (k, v) => (k === 'vs' || k === 'champScopes' ? undefined : v));
     if (cur) {
       // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.
-      if (cur.idx === want.idx && cur.sig === sig) return;
+      if (cur.idx === want.idx && cur.sig === sig) { if (live) mpSyncVs(side, slot, cur); return; }
       cur.el.classList.remove('is-out-side');
       buildSide(side, want.idx, cur.el);
       cur.idx = want.idx; cur.sig = sig;
+      if (live) cur.vs = mpVsHtml(side, detailOf(slot));
       return;
     }
     $$('.mpop', cell).forEach((e) => e.remove());       // 닫히던 창이 남아 있으면 정리
@@ -604,7 +617,16 @@
       el.style.animationDelay = fresh ? '.44s' : '0s';
     }
     cell.appendChild(el);
-    MP.dom[side] = { el, idx: want.idx, sig };
+    MP.dom[side] = { el, idx: want.idx, sig, vs: mpVsHtml(side, detailOf(slot)) };
+  }
+
+  // [v84.38.10b id 424 · id 469] 반대쪽 창 열림/닫힘/전환 — 내용이 달라졌을 때 상대 전적 칸만 바꾼다.
+  function mpSyncVs(side, slot, cur) {
+    const html = mpVsHtml(side, detailOf(slot));
+    if (html === cur.vs) return;
+    const old = cur.el.querySelector('.mpop-sec.best > .mpop-vs, .mpop-sec.best > .mpop-vs-none');
+    if (old) old.outerHTML = html;
+    cur.vs = html;
   }
 
   // 모두 닫힘 — 옆 창 → MATCH UP 순서로 역재생하고 무대를 걷는다(12차 id 206-3-6).

@@ -3348,8 +3348,13 @@ class TwelfthBuild12Test(unittest.TestCase):
         self.assertNotIn("stage.innerHTML = ''", render, "매번 무대를 갈아엎지 않는다")
         self.assertIn("const fresh = !MP.dom.center || MP.preset !== displayPreset();", render, "처음 열 때·프리셋 전환 때만 연출")
         sync = js.split("function mpSyncSide", 1)[1].split("function mpStageClose", 1)[0]
-        self.assertIn("if (cur.idx === want.idx && cur.sig === sig) return;", sync, "같은 창은 그대로 둔다")
+        self.assertIn("if (cur.idx === want.idx && cur.sig === sig) { if (live) mpSyncVs(side, slot, cur); return; }",
+                      sync, "같은 창은 그대로 두고 상대 전적 칸만 맞춘다")
         self.assertIn("buildSide(side, want.idx, cur.el);", sync, "이미 열린 창은 DOM 을 재사용")
+        build = js.split("function buildSide", 1)[1].split("function buildCenter", 1)[0]
+        self.assertEqual(build.count("art.className ="), 1)
+        self.assertRegex(build, r"if \(!art\) \{[^}]*art\.className = 'mpop mpop-side';\s*\}",
+                         "[id 469] 열린 창의 is-in-side 를 지우면 mpopIn 이 다시 재생돼 흐려진다")
         self.assertIn("cur.el.classList.add('is-out-side');", sync)
         self.assertIn("cur.el.style.animationDelay = '0s';", sync, "등장 지연이 닫기에 끌려가지 않게")
         close = js.split("function mpStageClose()", 1)[1].split("function slotEl", 1)[0]
@@ -5460,7 +5465,11 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("정보 없음", js)
         self.assertIn("vsRow('현재 포지션', vsRec.pos)", js)
         self.assertIn("vsRow('포지션 무관', vsRec.all)", js)
-        self.assertIn("_opp ? _opp.idx : null", js, "반대쪽 창 열림/닫힘 시 재렌더")
+        # [id 469] 반대쪽 창 열림/닫힘/전환 → 먼저 연 창은 그대로 두고 상대 전적 칸만 갱신
+        sync = js.split("function mpSyncSide", 1)[1].split("function mpStageClose", 1)[0]
+        self.assertIn("mpSyncVs(side, slot, cur)", sync)
+        self.assertIn("old.outerHTML = html;", sync)
+        self.assertNotIn("_opp", sync, "반대쪽 창 상태로 창 전체를 다시 그리지 않는다")
         # 백엔드: 포지션 쌍 인덱스 + 멤버별 vs 계산 + ui_state 통과
         self.assertIn('"h2h_pos"', self.src)
         self.assertIn('out[_x["name"]]["vs"][_y["name"]]', self.src)
