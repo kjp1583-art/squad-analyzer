@@ -198,7 +198,7 @@ def champ_list(entries, limit=5, kor_to_eng=None, ddragon=None, want_wr=False, i
 
 
 # ── 슬롯(선수 한 칸) ─────────────────────────────────────────────────
-def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
+def slot_json(row, side, pos_view=True, ahri_lobby=False, kor_to_eng=None, ddragon=None,
               power_fn=None, lock_champ=None, icon_base=None, tier_fn=None):
     """gui_data 의 (p, stats) 한 쌍 → 웹 슬롯 한 칸.
 
@@ -221,7 +221,8 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
     if not isinstance(s, dict):
         s = {}
 
-    pos = _s(_d(p, "chosen_pos_icon", "NONE"), 16).upper() or "NONE"
+    # [v84.38.11b id 169] 아리 프리셋: 대기실 선택 포지션 그대로(미선택=NONE, 중복 허용)
+    pos = _s(_d(p, "lobby_pos" if ahri_lobby else "chosen_pos_icon", "NONE"), 16).upper() or "NONE"
     if pos not in POS_KEY:
         pos = "NONE"
     name = _s(_d(p, "name") or _d(p, "summonerName") or _d(p, "gameName"), 60)
@@ -320,14 +321,21 @@ def empty_slot(side, pos="NONE"):
             "most": [], "op": [], "ahri": [], "posTag": ""}
 
 
-def team_json(side, rows, pos_view=True, **kw):
-    """한 팀 5칸 — 모자라면 빈 칸으로 채운다(웹은 언제나 5칸을 그린다)."""
+def team_json(side, rows, pos_view=True, ahri_lobby=False, **kw):
+    """한 팀 5칸 — 모자라면 빈 칸으로 채운다(웹은 언제나 5칸을 그린다).
+    [v84.38.11b id 169] ahri_lobby 면 고정 5라인 강제 정렬 없이 대기실 배치 순서
+    (original_idx) 그대로, 포지션도 선택값 그대로(중복·미선택 포함) 보여준다."""
     rows = list(rows or [])[:5]
+    if ahri_lobby:
+        def _oi(r):
+            try: return int((r[0] if isinstance(r, (list, tuple)) else r).get("original_idx", 99))
+            except Exception: return 99
+        rows = sorted(rows, key=_oi)
     slots = []
     for i in range(5):
         row = rows[i] if i < len(rows) else None
-        slot = slot_json(row, side, pos_view=pos_view, **kw) if row else empty_slot(side)
-        if slot.get("empty"):
+        slot = slot_json(row, side, pos_view=pos_view, ahri_lobby=ahri_lobby, **kw) if row else empty_slot(side)
+        if slot.get("empty") and not ahri_lobby:
             # 자리는 비어 있어도 포지션 이름은 보여 준다(tkinter 화면과 동일한 느낌)
             slot["pos"] = POSITIONS[i]
             slot["posKey"] = POS_KEY[POSITIONS[i]]
@@ -844,8 +852,9 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
             pro = False
     kw = dict(kor_to_eng=kor_to_eng, ddragon=ddragon, power_fn=power_fn, icon_base=champ_icon_base,
               tier_fn=tier_fn)
-    blue = team_json("blue", gui.get("blue"), pos_view=pos_view, lock_champ=lock_champ, **kw)
-    red = team_json("red", gui.get("red"), pos_view=pos_view, lock_champ=lock_champ, **kw)
+    _ahri_lobby = str(cfg.get("display_preset") or "").lower() == "ahri"   # [v84.38.11b id 169]
+    blue = team_json("blue", gui.get("blue"), pos_view=pos_view, ahri_lobby=_ahri_lobby, lock_champ=lock_champ, **kw)
+    red = team_json("red", gui.get("red"), pos_view=pos_view, ahri_lobby=_ahri_lobby, lock_champ=lock_champ, **kw)
     status = _s(gui.get("status") or "", 120)
 
     syn = {}

@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.10b"
+CURRENT_VERSION = "84.38.11b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -1964,6 +1964,8 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         if not raw_pos or raw_pos in ['NONE', 'UNSELECTED', '']: raw_pos = str(p.get('firstPositionPreference', '')).upper()
         if not raw_pos or raw_pos in ['NONE', 'UNSELECTED', '']: raw_pos = str(p.get('position', '')).upper()
         if not raw_pos or raw_pos in ['NONE', 'UNSELECTED', '']: raw_pos = str(p.get('role', '')).upper()
+        # [v84.38.11b id 169] 아리 프리셋 대기실 표기 그대로 — 폴백 전 원본 포지션 보존
+        lobby_pos = raw_pos if raw_pos in fallback_pos else "NONE"
         if raw_pos not in fallback_pos:
             raw_pos = fallback_pos[idx] if idx < 5 else "NONE"
 
@@ -1971,7 +1973,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         parsed.append({'name': name, 'puuid': puuid, 'chosen_pos_icon': raw_pos,
                        'tier_icon': _rk.get("tier", "UNRANKED"), 'lp': _rk.get("lp", 0),
                        'rank': _rk.get("rank", ""),
-                       'original_idx': idx})
+                       'original_idx': idx, 'lobby_pos': lobby_pos})
 
     pw = {"TOP": 0, "JUNGLE": 1, "MIDDLE": 2, "BOTTOM": 3, "UTILITY": 4, "NONE": 5}
     parsed.sort(key=lambda x: (pw.get(x['chosen_pos_icon'], 5), x.get('original_idx', 99)))

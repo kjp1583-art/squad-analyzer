@@ -5063,7 +5063,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.11b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5416,7 +5416,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.38.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.11b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5440,7 +5440,31 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.38.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.11b"', self.src)
+
+    def test_11b_id169_ahri_lobby_order(self):
+        # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
+        self.assertIn("'lobby_pos': lobby_pos", self.src)
+        ui = read(UI_STATE_PATH)
+        self.assertIn("ahri_lobby", ui)
+        self.assertIn('cfg.get("display_preset")', ui)
+        app = read(os.path.join(WEB, "app.js"))
+        self.assertIn("[v84.38.11b id 169]", app)
+        # 동작: ahri 면 original_idx 순 + lobby_pos, yumi 면 기존 순서·chosen_pos
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ui_state_11b", UI_STATE_PATH)
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        rows = [({"name": "B#1", "chosen_pos_icon": "TOP", "lobby_pos": "MIDDLE", "original_idx": 1}, {}),
+                ({"name": "A#1", "chosen_pos_icon": "JUNGLE", "lobby_pos": "MIDDLE", "original_idx": 0}, {}),
+                ({"name": "C#1", "chosen_pos_icon": "BOTTOM", "lobby_pos": "NONE", "original_idx": 2}, {})]
+        ahri = mod.team_json("blue", rows, ahri_lobby=True)
+        self.assertEqual([x["name"] for x in ahri[:3]], ["A#1", "B#1", "C#1"])
+        self.assertEqual([x["pos"] for x in ahri[:3]], ["MIDDLE", "MIDDLE", "NONE"])
+        self.assertEqual(ahri[3]["pos"], "NONE")   # 빈 칸도 고정 라인 강제 없음
+        yumi = mod.team_json("blue", rows)
+        self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
+        self.assertEqual(yumi[3]["pos"], "BOTTOM")
+        self.assertIn('CURRENT_VERSION = "84.38.11b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

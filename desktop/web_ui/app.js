@@ -431,6 +431,19 @@
     el._sig = sig;
 
     el.classList.toggle('is-empty', !!slot.empty);
+    // [v84.38.11b id 169] 역할 아이콘·라벨은 슬롯 자리 고정이 아니라 실제 포지션 그대로
+    //   (아리 프리셋: 대기실 배치 순서·선택 포지션, 중복·미선택(NONE) 포함)
+    const _pos = String(slot.pos || 'NONE').toUpperCase();
+    if (el.dataset.pos !== _pos) {
+      el.dataset.pos = _pos;
+      const role = $('[data-role]', el);
+      if (role) {
+        role.innerHTML = ROLE_SVG[_pos] || ROLE_SVG.NONE;
+        const lbl = document.createElement('span');
+        lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '' }[_pos] || '';
+        role.appendChild(lbl);
+      }
+    }
     setSlotName(el, slot.name || '대기 중...');
     const sub = $('[data-sub]', el);
     if (sub) {
