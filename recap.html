@@ -247,6 +247,111 @@
   .sc-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
   @media (max-width:420px){ .sc-stats{grid-template-columns:repeat(2,1fr)} }
 
+  /* ── 플레이 시간 & 진영/포지션 ── */
+  .map-box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 16px 14px;margin-top:12px}
+  .map-box h4{margin:0 0 12px;font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .map-box h4 small{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--mut)}
+  .side-split{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.08);margin-bottom:8px}
+  .side-split i{display:block;height:100%;min-width:2px}
+  .side-split .blue{background:linear-gradient(90deg,#2b6fd6,#78cfff)}
+  .side-split .red{background:linear-gradient(90deg,#ff7b84,#d93b48)}
+  .side-row{display:flex;align-items:center;gap:10px;padding:7px 0}
+  .side-lbl{width:82px;flex:none;font-size:12.5px;font-weight:800;white-space:nowrap}
+  .side-lbl.blue{color:#8bb8ff} .side-lbl.red{color:#ff9aa2}
+  .side-track{flex:1;height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+  .side-fill{display:block;height:100%;border-radius:999px;width:var(--w);transition:width .8s cubic-bezier(.22,1,.36,1)}
+  .side-fill.blue{background:linear-gradient(90deg,#2b6fd6,#78cfff)}
+  .side-fill.red{background:linear-gradient(90deg,#d93b48,#ff9aa2)}
+  .side-stat{width:142px;flex:none;text-align:right;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+  .side-stat small{display:block;font-size:11px;color:var(--mut);font-weight:600}
+  .pos-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+  .pos-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 11px;min-width:0}
+  .pos-card .pi{font-size:17px;line-height:1}
+  .pos-card .pn{font-size:12.5px;font-weight:800;margin-top:5px;display:flex;align-items:baseline;gap:5px}
+  .pos-card .pn small{font-size:10.5px;color:var(--mut);font-weight:700;margin-left:auto}
+  .pos-card .pv{font-size:22px;font-weight:900;letter-spacing:-.5px;line-height:1.15;margin-top:2px;font-variant-numeric:tabular-nums}
+  .pos-card .pv small{font-size:.5em;font-weight:800;color:var(--sub);margin-left:2px;letter-spacing:0}
+  .pos-card .pw{font-size:11.5px;font-weight:800;color:var(--sub);margin-top:1px;font-variant-numeric:tabular-nums}
+  .pos-card .ptrack{height:5px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}
+  .pos-card .pfill{display:block;height:100%;border-radius:999px;width:var(--w)}
+  .pos-card.dim{opacity:.48}
+  @media (max-width:560px){
+    .pos-grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+    .side-stat{width:112px;font-size:12px} .side-lbl{width:66px;font-size:12px}
+    .side-row{gap:8px}
+  }
+
+  /* ── 챔피언 도감 & 모스트 TOP 10 ── */
+  .pool-box{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px 16px;margin-bottom:12px}
+  .pool-num{font-size:clamp(30px,7.4vw,40px);font-weight:900;letter-spacing:-1px;line-height:1;color:var(--gold2);flex:none;font-variant-numeric:tabular-nums}
+  .pool-num small{font-size:.42em;font-weight:800;color:var(--sub);letter-spacing:0;margin-left:3px}
+  .pool-txt{flex:1;min-width:0}
+  .pool-txt .pt{font-size:13.5px;font-weight:800}
+  .pool-txt .ps{font-size:12px;color:var(--sub);margin-top:2px}
+  .pool-txt .ps b{color:var(--gold2)}
+  .pool-track{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:7px}
+  .pool-fill{display:block;height:100%;border-radius:999px;width:var(--w);background:linear-gradient(90deg,var(--gold),var(--pink))}
+  .champ-box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 14px 14px}
+  .champ-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .ctab{font-size:12.5px;font-weight:800;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--sub);cursor:pointer;min-height:38px}
+  .ctab.on{background:rgba(224,164,55,.16);border-color:rgba(224,164,55,.5);color:#ffe2a3}
+  .champ-list{display:flex;flex-direction:column;gap:6px}
+  .crow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.025);position:relative;overflow:hidden;min-height:54px}
+  .crow .crank{width:20px;flex:none;text-align:center;font-size:13px;font-weight:900;color:var(--mut);font-variant-numeric:tabular-nums}
+  .crow.top1 .crank{color:var(--gold2)} .crow.top2 .crank{color:#d8dee9} .crow.top3 .crank{color:#d9a066}
+  .crow .cicon{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;border:1px solid var(--line2);background:var(--card2)}
+  .crow .cinfo{flex:1;min-width:0}
+  .crow .cname{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+  .crow .cmeta{font-size:11.5px;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .crow .cval{flex:none;text-align:right;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap}
+  .crow .cval small{font-size:10.5px;font-weight:700;color:var(--mut);margin-left:2px;letter-spacing:0}
+  .crow .cbar{position:absolute;left:0;bottom:0;height:3px;background:rgba(255,255,255,.05);width:100%}
+  .crow .cbar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--pink));border-radius:0 999px 999px 0}
+  .champ-note{margin:12px 2px 0;font-size:12px;color:var(--mut);line-height:1.55}
+  @media (max-width:420px){ .crow{gap:8px;padding:8px 8px} .crow .cicon{width:32px;height:32px} .crow .cname{font-size:13px} .crow .cval{font-size:15px} }
+
+  /* ── 경제·전투·시야·오브젝트 ── */
+  .darkbox{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 16px 14px;margin-top:12px}
+  .darkbox h4{margin:0 0 10px;font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .darkbox h4 small{margin-left:auto;font-size:11.5px;color:var(--mut);font-weight:700}
+  .mini-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .mini{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:14px;padding:11px 12px;min-width:0}
+  .mini .mk{font-size:11.5px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:4px;white-space:nowrap}
+  .mini .mv{font-size:clamp(19px,4.8vw,24px);font-weight:900;letter-spacing:-.5px;line-height:1.2;margin-top:2px;font-variant-numeric:tabular-nums}
+  .mini .ms{font-size:11px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.4}
+  .mini.green .mv{color:#4ade80} .mini.blue .mv{color:#8bb8ff} .mini.gold .mv{color:var(--gold2)} .mini.pink .mv{color:#ffb3d4} .mini.red .mv{color:#ff8a93}
+  @media (max-width:420px){ .mini-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px} .mini{padding:10px 10px} .mini .mk{font-size:11px} }
+
+  /* ── 내전 칭호 수집가 ── */
+  .title-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+  .tcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 15px 13px;position:relative;overflow:hidden}
+  .tcard.got{border-color:rgba(224,164,55,.36);background:linear-gradient(155deg,rgba(224,164,55,.11),var(--card) 62%)}
+  .tcard.got::after{content:"";position:absolute;right:-28px;top:-28px;width:96px;height:96px;border-radius:50%;background:rgba(224,164,55,.17);filter:blur(24px);pointer-events:none}
+  .tcard.locked{opacity:.78}
+  .tcard-top{display:flex;align-items:center;gap:10px;position:relative;z-index:1}
+  .ticon{width:38px;height:38px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-size:19px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+  .tcard.got .ticon{background:rgba(224,164,55,.18);border-color:rgba(224,164,55,.4)}
+  .tcard .tname{font-size:15px;font-weight:900;letter-spacing:-.2px;line-height:1.25}
+  .tcard .tcond{font-size:11.5px;color:var(--sub);margin-top:1px;line-height:1.4}
+  .tbadge{margin-left:auto;flex:none;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;white-space:nowrap;align-self:flex-start}
+  .tcard.got .tbadge{background:rgba(3,178,108,.16);color:#4ade80}
+  .tcard.locked .tbadge{background:rgba(255,255,255,.07);color:var(--sub)}
+  .tval-row{display:flex;align-items:baseline;gap:8px;margin-top:11px;position:relative;z-index:1;flex-wrap:wrap}
+  .tcard .tval{font-size:22px;font-weight:900;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.1}
+  .tcard.got .tval{color:var(--gold2)}
+  .tcard .tsub{font-size:11.5px;color:var(--sub);font-weight:700}
+  .tbar{height:5px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:9px;position:relative;z-index:1}
+  .tbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+  .tcard.locked .tbar i{background:linear-gradient(90deg,#4b5563,#98a2b3)}
+
+  /* ── 클랜 케미 요약 배지 ── */
+  .chem-badge{display:flex;align-items:center;gap:11px;background:linear-gradient(120deg,rgba(49,130,246,.14),rgba(255,126,182,.10));border:1px solid rgba(139,184,255,.28);border-radius:16px;padding:12px 15px;margin:0 0 12px}
+  .chem-badge .cb-ico{font-size:22px;flex:none;line-height:1}
+  .chem-badge .cb-t{font-size:14px;font-weight:800;line-height:1.45;word-break:keep-all;min-width:0}
+  .chem-badge .cb-t b{color:var(--gold2)}
+  .chem-badge .cb-s{display:block;font-size:12px;color:var(--sub);font-weight:700;margin-top:2px}
+  .chem-badge .cb-s b{color:var(--txt)}
+
   .foot-pad{height:calc(46px + env(safe-area-inset-bottom))}
   .footer{text-align:center;color:var(--mut);font-size:12px;padding:26px 0 10px;line-height:1.8}
   .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;
@@ -309,6 +414,14 @@ function parseKDA(s){
   if(p[0]>=1900) p[0]%=100;   // 날짜로 오염된 KDA 셀("2009/4/3") 역산
   return {k:p[0],d:p[1],a:p[2]};
 }
+/* ‘지표’ 열(S열): g10256|cs36|m28.4|kp56|vs106|cw14|wp38|wk17|op80|tk2|dt18028|hs0|dr3|br1|sk0 */
+function parseMetric(s){
+  s=String(s||'').trim();
+  if(!s||s==='기록 대기') return null;
+  const o={}, re=/([a-z]+)(-?\d+(?:\.\d+)?)/g; let m, n=0;
+  while((m=re.exec(s))!==null){ o[m[1]]=parseFloat(m[2]); n++; }
+  return n>=5?o:null;
+}
 function realBan(v){
   const s=String(v||'').trim();
   if(!s) return '';
@@ -326,6 +439,7 @@ const S={
   rows:[], people:null,
   icons:new Map(),     // norm(닉) -> {icon, level, tier, lp}
   champs:{},           // 한글 챔프명 -> 아이콘 URL
+  champTotal:0,        // 전체 챔피언 수(DataDragon)
   dateMin:'', dateMax:'', totalGames:0
 };
 let curRecap=null;      // 현재 표시 중인 리캡(스크롤 연동용)
@@ -418,8 +532,8 @@ function loadChamps(){
     .then(r=>r.ok?r.json():null)
     .then(v=>{ const ver=(v&&v[0])||'15.24.1';
       return fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/ko_KR/champion.json`,{cache:'force-cache'})
-        .then(r=>r.ok?r.json():null).then(d=>{ if(!d||!d.data) return; for(const k in d.data){ const c=d.data[k]; if(String(k).startsWith('Jade_')||Number(c.key)>=60000) continue;
-          const u=`https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${c.image.full}`; S.champs[c.name]=u; S.champs[c.name.replace(/\s/g,'')]=u; } });
+        .then(r=>r.ok?r.json():null).then(d=>{ if(!d||!d.data) return; let total=0; for(const k in d.data){ const c=d.data[k]; if(String(k).startsWith('Jade_')||Number(c.key)>=60000) continue;
+          const u=`https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${c.image.full}`; S.champs[c.name]=u; S.champs[c.name.replace(/\s/g,'')]=u; total++; } if(total) S.champTotal=total; });
     }).catch(()=>{});
 }
 function champImg(ch,cls){
@@ -494,7 +608,7 @@ function buildData(raw, soloRows){
       gid, canon, side:r['진영']||'', pos:r['포지션']||'', champ:r['챔피언']||'',
       ban:realBan(baraw), noBan:(baraw==='밴 없음'),
       result:String(r['결과']||'').trim(), ev:(ev==='MVP'||ev==='ACE'||ev==='역적')?ev:'',
-      score:isFinite(sc)?sc:null, dmg:isFinite(dm)?dm:null, kd,
+      score:isFinite(sc)?sc:null, dmg:isFinite(dm)?dm:null, kd, mt:parseMetric(r['지표']),
       date, dayKey, mon, hour, dow, idx:rows.length
     });
   }
@@ -676,6 +790,63 @@ function computeRecap(name){
   const minBy=arr=>arr.reduce((a,r)=>!a||r.score<a.score?r:a,null);
   const scenes={bestWin:maxBy(winSc), worstLoss:maxBy(lossSc), busWin:minBy(winSc), n:scored.length};
 
+  // ── ‘지표’ 열 기반: 플레이 시간·진영·포지션·경제/전투/시야/오브젝트 ──
+  const mrows=rs.filter(r=>r.mt);
+  const ms={g:0,cs:0,m:0,kp:0,vs:0,cw:0,wp:0,wk:0,tk:0,dt:0,hs:0,dr:0,br:0,sk:0};
+  let kpMax=0,cwMax=0,skMax=0,kp85=0,cw8=0,sk3=0,mMinDay='',mMaxDay='';
+  for(const r of mrows){
+    for(const k in ms){ if(r.mt[k]!=null&&isFinite(r.mt[k])) ms[k]+=r.mt[k]; }
+    if(r.mt.kp!=null&&isFinite(r.mt.kp)){ if(r.mt.kp>kpMax) kpMax=r.mt.kp; if(r.mt.kp>=85) kp85++; }
+    if(r.mt.cw!=null&&isFinite(r.mt.cw)){ if(r.mt.cw>cwMax) cwMax=r.mt.cw; if(r.mt.cw>=8) cw8++; }
+    if(r.mt.sk!=null&&isFinite(r.mt.sk)){ if(r.mt.sk>skMax) skMax=r.mt.sk; if(r.mt.sk>=3) sk3++; }
+    if(r.dayKey){ if(!mMinDay||r.dayKey<mMinDay) mMinDay=r.dayKey; if(!mMaxDay||r.dayKey>mMaxDay) mMaxDay=r.dayKey; }
+  }
+  const playMin=ms.m, playAvgMin=mrows.length?ms.m/mrows.length:0;
+  const kpAvg=mrows.length?ms.kp/mrows.length:null;
+
+  // 진영
+  const sides=[{key:'블루팀',label:'블루팀',cls:'blue',n:0,w:0},{key:'레드팀',label:'레드팀',cls:'red',n:0,w:0}];
+  for(const r of dec){ const s=sides.find(x=>x.key===r.side); if(!s) continue; s.n++; if(r.result==='승리') s.w++; }
+  sides.forEach(s=>{ s.wr=s.n?s.w/s.n*100:null; });
+
+  // 포지션
+  const posDefs=[{key:'탑',icon:'⛰️'},{key:'정글',icon:'🌿'},{key:'미드',icon:'✨'},{key:'원딜',icon:'🏹'},{key:'서폿',icon:'🛡️'}];
+  const poss=posDefs.map(p=>{ let n=0,w=0; for(const r of dec){ if(r.pos===p.key){ n++; if(r.result==='승리') w++; } } return Object.assign({},p,{n,w,wr:n?w/n*100:null}); });
+  const posWins=poss.filter(p=>p.w>0).length;
+
+  // 챔피언 도감 (승리·패배 판 기준)
+  const allChampSet=new Set(); for(const r of rs){ if(r.champ) allChampSet.add(r.champ); }
+  const champMap=new Map();
+  for(const r of dec){
+    if(!r.champ) continue;
+    let cc=champMap.get(r.champ);
+    if(!cc){ cc={name:r.champ,n:0,w:0,k:0,d:0,a:0,kdN:0,dmg:0,dmgN:0}; champMap.set(r.champ,cc); }
+    cc.n++; if(r.result==='승리') cc.w++;
+    if(r.kd){ cc.k+=r.kd.k; cc.d+=r.kd.d; cc.a+=r.kd.a; cc.kdN++; }
+    if(r.dmg!=null){ cc.dmg+=r.dmg; cc.dmgN++; }
+  }
+  const champList=[...champMap.values()].map(cc=>({
+    name:cc.name, n:cc.n, w:cc.w, wr:cc.n?cc.w/cc.n*100:0,
+    kda:cc.kdN?(cc.d>0?(cc.k+cc.a)/cc.d:(cc.k+cc.a)):null,
+    avgDmg:cc.dmgN?cc.dmg/cc.dmgN:null
+  }));
+  const champTotal=allChampSet.size;
+
+  // 최고 단일 딜량
+  let bestDmg=null; for(const r of rs){ if(r.dmg!=null&&(!bestDmg||r.dmg>bestDmg.dmg)) bestDmg={dmg:r.dmg,champ:r.champ,dayKey:r.dayKey,pos:r.pos,side:r.side}; }
+
+  // 칭호: 무결점(0데스 승리)
+  let flawless=0;
+  for(const r of rs){ if(r.result==='승리'&&r.kd&&r.kd.d===0) flawless++; }
+  // 칭호: 고독한 에이스(패배 판 ACE 또는 팀 내 딜 1위)
+  let loneAce=0;
+  for(const r of dec){
+    if(r.result!=='패배') continue;
+    let top=false;
+    if(r.dmg!=null){ const g=S.games.get(r.gid); if(g){ let mx=-1; for(const o of g.rows){ if(o.side===r.side&&o.dmg!=null&&o.dmg>mx) mx=o.dmg; } top=(mx>=0&&r.dmg>=mx); } }
+    if(r.ev==='ACE'||top) loneAce++;
+  }
+
   // 요약 문구용
   const solo=iconOf(name);
   return {name, rs, total:rs.length, decN:dec.length, wins, losses, voidN:rs.length-dec.length, wr,
@@ -684,7 +855,10 @@ function computeRecap(name){
     wd, bestDays, worstDays, months, bestMonth, worstMonth, mStrongIds:new Set(mStrong.map(m=>m.key)), mBestWr, mWorstWr,
     encList, ally:allyPick, enemy:enemyPick, enemyBest, supBest, supWorst:supPick.list[0]||null, supWorstPick:supPick,
     supBestTop:supBestPick.list[0]||null, laneBest, laneWorst:lanePick.list[0]||null, laneBestTop:laneBestPick.list[0]||null,
-    lanePick, mostBan, noBan, topChamp, scenes, solo};
+    lanePick, mostBan, noBan, topChamp, scenes, solo,
+    mrowsN:mrows.length, mMinDay, mMaxDay, playMin, playAvgMin, ms, kpAvg, kpMax, cwMax, skMax, kp85, cw8, sk3,
+    sides, poss, posWins, champList, champTotal, bestDmg, flawless, loneAce,
+    metN:encList.length, allyN:ally.size, enemyN:enemy.size, bothN:[...ally.keys()].filter(k=>enemy.has(k)).length};
 }
 
 /* ── 표기 도우미 ── */
@@ -695,6 +869,68 @@ function dmgShort(v){ if(!v) return '0'; if(v>=100000) return Math.round(v/10000
 function dmgFull(v){ return fmt(v||0); }
 function kdaStr(c){ return c.D>0?((c.K+c.A)/c.D).toFixed(2):((c.K+c.A).toFixed(2)); }
 function pctOr(v,fallback){ return v==null?(fallback||'—'):pct1(v)+'%'; }
+
+/* ── 모스트 챔피언 TOP 10 탭 ── */
+const CHAMP_TABS={
+  n:{label:'게임 수',min:1,note:'승리·패배 판에서 플레이한 판 수 순',
+     sort:(a,b)=>b.n-a.n||b.wr-a.wr||a.name.localeCompare(b.name,'ko'),
+     val:x=>`${fmt(x.n)}<small>판</small>`,bar:x=>x.n,
+     meta:x=>`승률 ${pct1(x.wr)}% · KDA ${x.kda==null?'—':x.kda.toFixed(2)}`},
+  wr:{label:'승률',min:3,note:'3판 이상 플레이한 챔피언 중 승률 순',
+     sort:(a,b)=>b.wr-a.wr||b.n-a.n||a.name.localeCompare(b.name,'ko'),
+     val:x=>`${pct1(x.wr)}<small>%</small>`,bar:x=>x.wr,
+     meta:x=>`${x.n}판 ${x.w}승 ${x.n-x.w}패`},
+  kda:{label:'KDA',min:3,note:'3판 이상 플레이한 챔피언 중 KDA 순 — (킬+어시)÷데스',
+     sort:(a,b)=>(b.kda||0)-(a.kda||0)||b.n-a.n||a.name.localeCompare(b.name,'ko'),
+     val:x=>x.kda==null?'—':x.kda.toFixed(2),bar:x=>Math.min(100,(x.kda||0)/8*100),
+     meta:x=>`${x.n}판 · 승률 ${pct1(x.wr)}%`},
+  dmg:{label:'평균 딜량',min:3,note:'3판 이상 플레이한 챔피언 중 판당 평균 딜량 순',
+     sort:(a,b)=>(b.avgDmg||0)-(a.avgDmg||0)||b.n-a.n||a.name.localeCompare(b.name,'ko'),
+     val:x=>x.avgDmg==null?'—':dmgShort(x.avgDmg),bar:x=>x.avgDmg||0,
+     meta:x=>`${x.n}판 · 승률 ${pct1(x.wr)}%`}
+};
+function champListHtml(c,key){
+  const tab=CHAMP_TABS[key]||CHAMP_TABS.n;
+  const arr=(c.champList||[]).filter(x=>x.n>=tab.min&&(key!=='kda'||x.kda!=null)&&(key!=='dmg'||x.avgDmg!=null));
+  arr.sort(tab.sort);
+  const top=arr.slice(0,10);
+  if(!top.length) return `<div class="scene-empty">${esc(tab.note)}에 해당하는 챔피언이 아직 없어요.</div>`;
+  const max=Math.max.apply(null,top.map(tab.bar).concat([0]))||1;
+  return top.map((x,i)=>{
+    const w=Math.max(2,Math.min(100,tab.bar(x)/max*100));
+    return `<div class="crow${i<3?' top'+(i+1):''}"><span class="crank">${i+1}</span>${champImg(x.name,'cicon')}<div class="cinfo"><div class="cname">${esc(x.name)}</div><div class="cmeta">${esc(tab.meta(x))}</div></div><div class="cval">${tab.val(x)}</div><div class="cbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+  }).join('');
+}
+function setChampTab(key){
+  if(!curRecap||!CHAMP_TABS[key]) return;
+  const list=document.getElementById('champList'), note=document.getElementById('champNote');
+  if(list) list.innerHTML=champListHtml(curRecap,key);
+  if(note) note.textContent='※ '+CHAMP_TABS[key].note;
+  document.querySelectorAll('#sec-champs .ctab').forEach(b=>{ const on=b.dataset.sort===key; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false'); });
+}
+
+/* ── 내전 칭호 8종 (실제 시트 기록으로 판정) ── */
+function buildTitles(c){
+  const mm=c.mrowsN, ms=c.ms, hasM=mm>0;
+  return [
+    {icon:'🛡️',name:'무결점',cond:'한 번도 안 죽고 승리',got:c.flawless>0,
+      val:`${fmt(c.flawless)}판`,sub:'노데스 승리',prog:c.flawless>0?1:0},
+    {icon:'🎯',name:'주인공',cond:'한 판 킬관여율 85% 이상',got:c.kp85>0,
+      val:`${fmt(c.kp85)}판`,sub:hasM?`최고 ${pct1(c.kpMax)}%`:'지표 기록 없음',prog:c.kp85>0?1:0},
+    {icon:'👁️',name:'와드 집착러',cond:'한 판 제어와드 8개 이상',got:c.cw8>0,
+      val:`${fmt(c.cw8)}판`,sub:hasM?`최고 ${fmt(c.cwMax)}개`:'지표 기록 없음',prog:c.cw8>0?1:0},
+    {icon:'🗡️',name:'솔로킬 머신',cond:'한 판 솔로킬 3개 이상',got:c.sk3>0,
+      val:`${fmt(c.sk3)}판`,sub:hasM?`최고 ${fmt(c.skMax)}킬`:'지표 기록 없음',prog:c.sk3>0?1:0},
+    {icon:'🦸',name:'고독한 에이스',cond:'패배 판 ACE 또는 팀 내 딜 1위',got:c.loneAce>0,
+      val:`${fmt(c.loneAce)}판`,sub:'지고도 빛난 판',prog:c.loneAce>0?1:0},
+    {icon:'🧩',name:'올라운더',cond:'5개 포지션 모두 1승 이상',got:c.posWins>=5,
+      val:`${c.posWins}/5`,sub:'포지션 승리',prog:c.posWins/5},
+    {icon:'👑',name:'챔피언 부자',cond:'서로 다른 챔피언 30종 이상',got:c.champTotal>=30,
+      val:`${fmt(c.champTotal)}종`,sub:'목표 30종',prog:Math.min(1,c.champTotal/30)},
+    {icon:'🧱',name:'미니언 학살자',cond:'누적 CS 30,000',got:ms.cs>=30000,
+      val:`${fmt(ms.cs)}`,sub:hasM?`/ 30,000 CS · ${pct1(Math.min(100,ms.cs/30000*100))}%`:'지표 기록 없음',prog:Math.min(1,ms.cs/30000)}
+  ];
+}
 
 /* ══════════════════════════════════════════════════════════════
    랜딩 (닉네임 검색)
@@ -905,6 +1141,147 @@ function renderRecap(name){
     ? `<div class="grid-2">${sceneList.join('')}</div><p class="boxnote">※ 올해의 인생 판·억울한 판·버스 탄 판은 AI 점수(‘점수’ 열)의 측정 척도가 바뀐 2026-07-27 이후 판을 기준으로 비교했어요. (${fmt(c.scenes.n)}판)</p>`
     : `<div class="scene-empty">AI 점수 기록이 있는 판이 아직 없어요. (2026-07-27 이후 기록 기준)</div>`;
 
+  // ── 새 섹션 1: 플레이 시간 & 진영/포지션 ──
+  const mm=c.mrowsN, hasM=mm>0;
+  const avgPer=v=>mm?v/mm:0;
+  const avgTxt=v=>pct1(avgPer(v));
+  const sideTot=c.sides[0].n+c.sides[1].n;
+  const sideSplit=sideTot?`<div class="side-split" aria-hidden="true">${c.sides.map(s=>`<i class="${s.cls}" style="width:${(s.n/sideTot*100).toFixed(1)}%"></i>`).join('')}</div>`:'';
+  const sideRows=c.sides.map(s=>{
+    const wr=s.wr, w=wr==null?0:Math.max(2,Math.min(100,wr));
+    const col=s.cls==='blue'?'#8bb8ff':'#ff9aa2';
+    return `<div class="side-row"><div class="side-lbl ${s.cls}">${s.cls==='blue'?'🔵':'🔴'} ${s.label}</div><div class="side-track"><div class="side-fill ${s.cls}" style="--w:${w.toFixed(1)}%"></div></div><div class="side-stat" style="color:${col}">${wr==null?'기록 없음':pct1(wr)+'%'}<small>${fmt(s.n)}판 · ${fmt(s.w)}승</small></div></div>`;
+  }).join('');
+  let sideLead='';
+  if(c.sides[0].n&&c.sides[1].n&&c.sides[0].wr!=null&&c.sides[1].wr!=null){
+    const dd=c.sides[0].wr-c.sides[1].wr;
+    sideLead=Math.abs(dd)<0.05?'블루·레드 승률이 똑같았어요.':(dd>0?`블루팀 승률이 ${pct1(Math.abs(dd))}%p 더 높았어요.`:`레드팀 승률이 ${pct1(Math.abs(dd))}%p 더 높았어요.`);
+  }
+  const posHtml=c.poss.map(p=>{
+    if(!p.n) return `<div class="pos-card dim reveal"><div class="pi">${p.icon}</div><div class="pn">${p.key}</div><div class="pv">—</div><div class="pw">기록 없음</div><div class="ptrack"><i class="pfill" style="--w:0%"></i></div></div>`;
+    const wrCol=p.wr>=55?'#4ade80':p.wr<=45?'#ff8a93':'var(--txt)';
+    const barCol=p.wr>=55?'var(--green)':p.wr<=45?'var(--red)':'var(--blue)';
+    return `<div class="pos-card reveal"><div class="pi">${p.icon}</div><div class="pn">${p.key}<small>${c.decN?(p.n/c.decN*100).toFixed(0):0}%</small></div><div class="pv">${fmt(p.n)}<small>판</small></div><div class="pw" style="color:${wrCol}">승률 ${pct1(p.wr)}%</div><div class="ptrack"><i class="pfill" style="--w:${Math.max(2,Math.min(100,p.wr)).toFixed(1)}%;background:${barCol}"></i></div></div>`;
+  }).join('');
+  const dPlayH=c.playMin/60, dPlayD=c.playMin/1440;
+  const playVal=c.playMin?`${fmt(dPlayH)}시간`:'—';
+  const playSub=c.playMin?`${fmt(Math.round(c.playMin))}분 · ${pct1(dPlayD)}일 환산`:'지표 기록 없음';
+  const playDesc=c.playMin?`지표가 기록된 ${fmt(mm)}판을 모두 합치면 협곡에서 보낸 시간이 ${fmt(dPlayH)}시간. 판당 평균 ${pct1(c.playAvgMin)}분이에요.`:'아직 ‘지표’ 기록이 없어 플레이 시간을 계산하지 못했어요.';
+  const posUsed=c.poss.filter(p=>p.n).length;
+  const mapTitle=c.playMin?`협곡에서만 ${fmt(dPlayH)}시간, ${posUsed}개 포지션 소화`:'플레이 시간 & 진영 / 포지션';
+  const secMapHtml=`
+    <section class="sec" id="sec-map">
+      <div class="reveal">
+        <div class="sec-kicker">PLAYTIME &amp; MAP</div>
+        <h2 class="sec-title">${esc(mapTitle)}</h2>
+        <p class="sec-desc">${esc(playDesc)}</p>
+      </div>
+      <div class="statgrid">
+        <div class="stat gold reveal"><div class="k">총 플레이 시간</div><div class="v">${playVal}</div><div class="s">${esc(playSub)}</div></div>
+        <div class="stat blue reveal"><div class="k">평균 게임 길이</div><div class="v">${mm?pct1(c.playAvgMin)+'분':'—'}</div><div class="s">지표 기록 ${fmt(mm)}판 기준</div></div>
+      </div>
+      <div class="map-box reveal">
+        <h4>🔵🔴 진영별 전적 <small>${esc(sideLead||'승리·패배 판 기준')}</small></h4>
+        ${sideSplit}
+        ${sideRows}
+      </div>
+      <div class="pos-grid">${posHtml}</div>
+      <p class="boxnote">※ 플레이 시간·진영·포지션 통계는 ‘지표’ 열이 기록된 ${fmt(mm)}판${c.mMinDay?` (${dateDot(c.mMinDay)} ~ ${dateDot(c.mMaxDay)})`:''} 기준이에요.${hasM?'':' 진영·포지션 전적은 승리·패배 판 기준.'}</p>
+    </section>`;
+
+  // ── 새 섹션 2: 챔피언 도감 & 모스트 TOP 10 ──
+  const ct=c.champTotal, ddN=S.champTotal;
+  const ratio=ddN?Math.min(100,ct/ddN*100):null;
+  const poolHtml=`<div class="pool-box reveal">
+      <div class="pool-num">${fmt(ct)}<small>종</small></div>
+      <div class="pool-txt">
+        <div class="pt">플레이한 서로 다른 챔피언</div>
+        <div class="ps">${ddN?`전체 ${fmt(ddN)}종 중 <b>${pct1(ratio)}%</b>를 다뤄봐요`:'승리·패배 판에서 집계했어요'}</div>
+        ${ratio!=null?`<div class="pool-track"><i class="pool-fill" style="--w:${ratio.toFixed(1)}%"></i></div>`:''}
+      </div>
+    </div>`;
+  const champTitle=ct?`서로 다른 챔피언 ${fmt(ct)}종${c.topChamp?`, 최다 픽은 ${c.topChamp.name}`:''}`:'챔피언 도감';
+  const secChampsHtml=`
+    <section class="sec" id="sec-champs">
+      <div class="reveal">
+        <div class="sec-kicker">CHAMPIONS</div>
+        <h2 class="sec-title">${esc(champTitle)}</h2>
+        <p class="sec-desc">가장 많이 뽑은 챔피언 TOP 10 — 탭을 눌러 게임 수·승률·KDA·평균 딜량 순으로 바꿔 볼 수 있어요.</p>
+      </div>
+      ${poolHtml}
+      <div class="champ-box reveal">
+        <div class="champ-tabs" id="champTabs" role="tablist" aria-label="모스트 챔피언 정렬 기준">
+          ${Object.keys(CHAMP_TABS).map((k,i)=>`<button type="button" class="ctab${i===0?' on':''}" role="tab" aria-selected="${i===0?'true':'false'}" data-sort="${k}">${esc(CHAMP_TABS[k].label)}</button>`).join('')}
+        </div>
+        <div class="champ-list" id="champList">${champListHtml(c,'n')}</div>
+        <p class="champ-note" id="champNote">※ ${esc(CHAMP_TABS.n.note)}</p>
+      </div>
+    </section>`;
+
+  // ── 새 섹션 3: 경제 · 전투 · 시야 · 오브젝트 누적 ──
+  const secStatsHtml=`
+    <section class="sec" id="sec-stats">
+      <div class="reveal">
+        <div class="sec-kicker">COMBAT, GOLD &amp; VISION</div>
+        <h2 class="sec-title">${hasM?`누적 ${dmgShort(c.ms.g)} 골드, ${dmgShort(c.ms.dt)}의 피해를 맞고도 버텼다`:'경제 · 전투 · 시야 누적'}</h2>
+        <p class="sec-desc">${hasM?`지표가 기록된 ${fmt(mm)}판에서 쌓인 골드·피해·시야·오브젝트 기록.`:'아직 ‘지표’ 기록이 없어 골드·시야·오브젝트 누적을 계산하지 못했어요.'}</p>
+      </div>
+      <div class="statgrid">
+        <div class="stat gold reveal"><div class="k">누적 골드</div><div class="v">${hasM?dmgShort(c.ms.g):'—'}</div><div class="s">${hasM?fmt(c.ms.g)+' G':'지표 기록 없음'}</div></div>
+        <div class="stat blue reveal"><div class="k">누적 CS</div><div class="v">${hasM?fmt(c.ms.cs):'—'}</div><div class="s">${hasM?`판당 ${avgTxt(c.ms.cs)}개`:'지표 기록 없음'}</div></div>
+        <div class="stat reveal"><div class="k">누적 입힌 피해량</div><div class="v">${dmgShort(c.dmg)}</div><div class="s">${dmgFull(c.dmg)}</div></div>
+        <div class="stat red reveal"><div class="k">누적 받은 피해량</div><div class="v">${hasM?dmgShort(c.ms.dt):'—'}</div><div class="s">${hasM?fmt(c.ms.dt):'지표 기록 없음'}</div></div>
+        <div class="stat green reveal"><div class="k">누적 힐·실드</div><div class="v">${hasM?dmgShort(c.ms.hs):'—'}</div><div class="s">${hasM?fmt(c.ms.hs):'지표 기록 없음'}</div></div>
+        <div class="stat reveal"><div class="k">평균 킬관여율</div><div class="v">${c.kpAvg==null?'—':pct1(c.kpAvg)+'%'}</div><div class="s">${hasM?`한 판 최고 ${pct1(c.kpMax)}%`:'지표 기록 없음'}</div></div>
+        <div class="stat wide gold reveal"><div class="k">🏆 단일 게임 최고 딜량</div><div class="v">${c.bestDmg?dmgFull(Math.round(c.bestDmg.dmg)):'—'}</div><div class="s">${c.bestDmg?`${esc(c.bestDmg.champ||'—')} · ${esc(dateDot(c.bestDmg.dayKey))}${c.bestDmg.pos?` · ${esc(c.bestDmg.pos)}`:''}`:'딜량 기록 없음'}</div></div>
+      </div>
+      ${hasM?`
+      <div class="darkbox reveal">
+        <h4>👁 시야 장악 <small>지표 기록 ${fmt(mm)}판 합계</small></h4>
+        <div class="mini-grid">
+          <div class="mini blue"><div class="mk">👁 시야점수</div><div class="mv">${fmt(c.ms.vs)}</div><div class="ms">판당 ${avgTxt(c.ms.vs)}</div></div>
+          <div class="mini green"><div class="mk">🟣 제어와드</div><div class="mv">${fmt(c.ms.cw)}</div><div class="ms">판당 ${avgTxt(c.ms.cw)}개</div></div>
+          <div class="mini gold"><div class="mk">🟡 와드 설치</div><div class="mv">${fmt(c.ms.wp)}</div><div class="ms">판당 ${avgTxt(c.ms.wp)}개</div></div>
+          <div class="mini pink"><div class="mk">🔴 와드 제거</div><div class="mv">${fmt(c.ms.wk)}</div><div class="ms">판당 ${avgTxt(c.ms.wk)}개</div></div>
+        </div>
+      </div>
+      <div class="darkbox reveal">
+        <h4>🐉 오브젝트 &amp; 솔로킬 <small>지표 기록 ${fmt(mm)}판 합계</small></h4>
+        <div class="mini-grid">
+          <div class="mini green"><div class="mk">🐉 드래곤</div><div class="mv">${fmt(c.ms.dr)}</div><div class="ms">판당 ${avgTxt(c.ms.dr)}</div></div>
+          <div class="mini green"><div class="mk">🏰 바론</div><div class="mv">${fmt(c.ms.br)}</div><div class="ms">판당 ${avgTxt(c.ms.br)}</div></div>
+          <div class="mini blue"><div class="mk">🗼 타워</div><div class="mv">${fmt(c.ms.tk)}</div><div class="ms">판당 ${avgTxt(c.ms.tk)}</div></div>
+          <div class="mini pink"><div class="mk">⚔️ 솔로킬</div><div class="mv">${fmt(c.ms.sk)}</div><div class="ms">한 판 최고 ${fmt(c.skMax)}킬</div></div>
+        </div>
+      </div>`:`<div class="scene-empty">아직 ‘지표’ 기록이 없어 시야·오브젝트 통계를 계산하지 못했어요.</div>`}
+      <p class="boxnote">${hasM?`※ 골드·CS·시야·오브젝트 수치는 ‘지표’ 열이 기록된 ${fmt(mm)}판${c.mMinDay?` (${dateDot(c.mMinDay)} ~ ${dateDot(c.mMaxDay)})`:''}의 합계예요. 누적 입힌 피해량은 ‘딜량’ 열 전체 판 기준.`:'※ 누적 입힌 피해량은 ‘딜량’ 열 전체 판 기준이에요.'}</p>
+    </section>`;
+
+  // ── 새 섹션 4: 내전 칭호 수집가 ──
+  const titles=buildTitles(c);
+  const titlesHtml=titles.map(t=>{
+    const p=Math.max(0,Math.min(100,(t.prog||0)*100));
+    return `<div class="tcard ${t.got?'got':'locked'} reveal">
+      <div class="tcard-top"><span class="ticon">${t.icon}</span><div style="min-width:0"><div class="tname">${esc(t.name)}</div><div class="tcond">${esc(t.cond)}</div></div><span class="tbadge">${t.got?'✓ 달성':'🔒 도전 중'}</span></div>
+      <div class="tval-row"><div class="tval">${esc(t.val)}</div><div class="tsub">${esc(t.sub)}</div></div>
+      <div class="tbar"><i style="width:${p.toFixed(1)}%"></i></div>
+    </div>`;
+  }).join('');
+  const gotN=titles.filter(t=>t.got).length;
+  const secTitlesHtml=`
+    <section class="sec" id="sec-titles">
+      <div class="reveal">
+        <div class="sec-kicker">TITLE COLLECTOR</div>
+        <h2 class="sec-title">내전 칭호 수집가 — ${gotN} / ${titles.length} 달성</h2>
+        <p class="sec-desc">‘지표’와 전적 기록으로 판정한 2026 칭호 8종. 달성한 칭호는 금빛으로 빛나고, 남은 칭호는 진행도가 보여요.</p>
+      </div>
+      <div class="title-grid">${titlesHtml}</div>
+      <p class="boxnote">${hasM?`※ 킬관여율·제어와드·솔로킬·누적 CS 칭호는 ‘지표’가 기록된 ${fmt(mm)}판 기준이에요.`:'※ 아직 ‘지표’ 기록이 없어 킬관여율·제어와드·솔로킬·누적 CS 칭호는 도전 중으로 표시했어요.'}</p>
+    </section>`;
+
+  // ── 클랜 케미 요약 배지 ──
+  const chemBadge=`<div class="chem-badge reveal"><span class="cb-ico" aria-hidden="true">🤝</span><div class="cb-t">총 <b>${fmt(c.metN)}명</b>의 서로 다른 클랜원과 만났어요<span class="cb-s">아군 <b>${fmt(c.allyN)}명</b> · 적군 <b>${fmt(c.enemyN)}명</b> · 양쪽 모두 <b>${fmt(c.bothN)}명</b></span></div></div>`;
+
   // 공유 카드 문구
   const scStats=[
     {v:fmt(c.total),s:'판'},
@@ -1005,12 +1382,18 @@ function renderRecap(name){
       </div>
     </section>
 
+    ${secMapHtml}
+    ${secChampsHtml}
+    ${secStatsHtml}
+    ${secTitlesHtml}
+
     <section class="sec" id="sec-chem">
       <div class="reveal">
         <div class="sec-kicker">CLAN CHEMISTRY (${c.ally.th||c.enemy.th||20}판↑)</div>
         <h2 class="sec-title">${fmt(c.total)}판이 증명한 진짜 케미와 천적</h2>
         <p class="sec-desc">적일지 아군일지 모를 10인 내전, 유독 승률이 갈린 사람들이 있어요.</p>
       </div>
+      ${chemBadge}
       <div class="grid-2">
         <div class="in-card reveal">${allyCard}</div>
         <div class="in-card reveal">${enemyCard}</div>
@@ -1087,6 +1470,10 @@ function wireRecap(c){
     const y=zone.offsetTop+total*((i+0.5)/curSlides.length);
     window.scrollTo({top:y,behavior:document.body.classList.contains('no-motion')?'auto':'smooth'});
   });
+
+  // 모스트 챔피언 탭
+  const ctabs=document.getElementById('champTabs');
+  if(ctabs) ctabs.addEventListener('click',ev=>{ const b=ev.target.closest('.ctab'); if(b&&b.dataset.sort) setChampTab(b.dataset.sort); });
 
   // 공유
   const btn=document.getElementById('btnShare');
