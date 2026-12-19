@@ -972,6 +972,22 @@ window.SGG_DC_BOOT=(function(){
   .recapad-t{font-size:30px;font-weight:900;line-height:1.02;letter-spacing:-.8px;background:linear-gradient(95deg,#ffd98a,#ff8fc0 60%,#8fd0ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
   .recapad-d{font-size:11.5px;line-height:1.5;color:#e6d9f5;font-weight:600}
   .recapad-btn{margin-top:10px;font-size:11.5px;font-weight:800;padding:8px 12px;border-radius:999px;background:#ffd98a;color:#3a1710;white-space:nowrap}
+  /* 🎁 [2026-12-19 사장님 「2) 접속 팝업만 추가」] 2026 SQUAD RECAP 접속 팝업 — 좌측 레일 배너와 한 몸(보라~주황 그라디언트 · 토스식 카드) */
+  .brjpop-box.rcp-box{width:min(460px,100%);background:#1b1330;border:1px solid rgba(255,217,138,.24);border-radius:20px}
+  .rcp-hero{position:relative;overflow:hidden;padding:34px 22px 28px;text-align:center;background:linear-gradient(168deg,#1b1330 0%,#2a1450 36%,#4a1d6b 62%,#8a3a1e 100%)}
+  .rcp-hero::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 12%,rgba(255,217,138,.35),transparent 42%),radial-gradient(circle at 85% 88%,rgba(255,126,182,.32),transparent 45%);pointer-events:none}
+  .rcp-hero::after{content:"";position:absolute;width:180px;height:180px;left:-56px;bottom:-64px;border-radius:50%;background:rgba(224,164,55,.28);filter:blur(34px);pointer-events:none}
+  .rcp-in{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .rcp-gift{font-size:54px;line-height:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4));animation:recapadBob 2.8s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.rcp-gift{animation:none}}
+  .rcp-k{font-size:13px;font-weight:800;letter-spacing:4px;color:#ffd98a}
+  .rcp-t{font-size:clamp(30px,8vw,38px);font-weight:900;line-height:1.04;letter-spacing:-.8px;background:linear-gradient(95deg,#ffd98a,#ff8fc0 60%,#8fd0ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .rcp-d{margin-top:8px;font-size:13.5px;line-height:1.6;color:#e6d9f5;font-weight:600}
+  .rcp-d b{display:inline-block;margin-bottom:2px;font-size:15px;font-weight:800;color:#fff}
+  .rcp-box .brjpop-bar{padding:12px;background:rgba(10,8,22,.55);border-top:1px solid rgba(255,255,255,.08)}
+  .rcp-box .brjpop-btn{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;border-radius:11px}
+  .rcp-box .brjpop-btn.ghost{background:transparent;color:#c9bde0}
+  .rcp-box .brjpop-btn.go{flex:1;text-align:center;background:#ffd98a;border-color:#ffd98a;color:#3a1710;font-weight:800;box-shadow:0 6px 18px rgba(255,217,138,.22)}
   /* 하단 배너 줄 (모든 화면 — 모바일 포함) */
   .adfooter{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;margin:28px 0 6px}
   .adfooter img{max-width:100%;height:auto;display:block;border-radius:8px;border:1px solid var(--line)}
@@ -3572,6 +3588,24 @@ window.SGG_DC_BOOT=(function(){
       <button class="brjpop-btn ghost" onclick="brjPopClose(true)">일주일간 보지 않기</button>
       <a class="brjpop-btn go" href="brjang.html">자세히 보기</a>
       <button class="brjpop-btn" onclick="brjPopClose(false)">닫기</button>
+    </div>
+  </div>
+</div>
+<div id="recapPop" class="brjpop" hidden role="dialog" aria-modal="true" aria-label="2026 SQUAD RECAP 안내">   <!-- 🎁 [2026-12-19 사장님 「2) 접속 팝업만 추가」] 모바일·데스크톱 공통 접속 팝업 -->
+  <div class="brjpop-bd"></div>
+  <div class="brjpop-box rcp-box">
+    <div class="rcp-hero">
+      <div class="rcp-in">
+        <span class="rcp-gift" aria-hidden="true">🎁</span>
+        <span class="rcp-k">2026</span>
+        <div class="rcp-t">SQUAD RECAP</div>
+        <div class="rcp-d"><b>한 해의 내전 기록 결산</b><br>전적검색엔 안 나오는 내 2026 숨은 기록</div>
+      </div>
+    </div>
+    <div class="brjpop-bar">
+      <button type="button" class="brjpop-btn ghost" onclick="recapPopClose(true)">일주일간 보지 않기</button>
+      <a class="brjpop-btn go" href="recap.html" onclick="recapPopClose(false)">내 2026 리캡 보기</a>
+      <button type="button" class="brjpop-btn" onclick="recapPopClose(false)">닫기</button>
     </div>
   </div>
 </div>
@@ -17827,7 +17861,7 @@ function donPopShow(){
   if(/^#(news|brj|ideal|donate|p\/|g\/|c\/)/.test(location.hash||"")) return false;
   try{ const t=parseInt(localStorage.getItem(DON_POP_KEY)||"0",10); if(t&&Date.now()-t<7*86400*1000) return false; }catch(e){ return false; }
   const el=document.getElementById("donPop"); if(!el) return false;
-  try{ sessionStorage.setItem("novelPopSeen","1"); }catch(e){}
+  try{ sessionStorage.setItem("novelPopSeen","1"); sessionStorage.setItem("recapPopSeen","1"); }catch(e){}
   // 내전 데이터가 뜬 뒤에 띄운다 — 그 전엔 ♥ 후원 탭이 '불러오는 중'에 막히고, 로딩 끝의 홈 이동이 후원 탭을 덮는다
   let n=0; (function wait(){ if(!GAMES.size){ if(++n<60) setTimeout(wait,500); return; }
     if(location.hash&&/^#(news|brj|ideal|donate|p\/|g\/|c\/)/.test(location.hash)) return;
@@ -17862,7 +17896,7 @@ function tdPopShow(){
   const el=document.getElementById("tdPop"); if(!el) return false;
   const im=el.querySelector("img[data-src]"); if(im&&!im.getAttribute("src")) im.src=im.getAttribute("data-src");
   el.hidden=false;
-  try{ localStorage.setItem(TD_POP_KEY,String(Date.now())); sessionStorage.setItem("novelPopSeen","1"); sessionStorage.setItem("brjPopSeen","1"); }catch(e){}
+  try{ localStorage.setItem(TD_POP_KEY,String(Date.now())); sessionStorage.setItem("novelPopSeen","1"); sessionStorage.setItem("brjPopSeen","1"); sessionStorage.setItem("recapPopSeen","1"); }catch(e){}
   return true;
 }
 function tdPopClose(){ const el=document.getElementById("tdPop"); if(el) el.hidden=true; }
@@ -17883,6 +17917,23 @@ function brjPopShow(){
 function brjPopClose(week){
   const el=document.getElementById("brjPop"); if(el) el.hidden=true;
   if(week){ try{ localStorage.setItem(BRJ_POP_KEY,String(Date.now()+7*86400*1000)); }catch(e){} }
+}
+/* 🎁 [2026-12-19 사장님 「2) 접속 팝업만 추가」] 2026 SQUAD RECAP 접속 팝업 — 모바일·데스크톱 공통, 방문(세션)마다 1회.
+   '일주일간 보지 않기'는 로컬 저장. 후원 팝업(주 1회)·타워디펜스 첫 방문 팝업이 뜨는 방문엔 겹쳐 띄우지 않는다. */
+const RECAP_POP_KEY="recapPromoHideUntil1";
+function recapPopShow(){
+  if(WELCOME_FIRST_VISIT) return false;
+  if(/^#(news|brj|ideal|donate|p\/|g\/|c\/)/.test(location.hash||"")) return false;
+  try{ const u=parseInt(localStorage.getItem(RECAP_POP_KEY)||"0",10); if(u&&Date.now()<u) return false; }catch(e){}
+  try{ if(sessionStorage.getItem("recapPopSeen")) return false; }catch(e){}
+  const el=document.getElementById("recapPop"); if(!el) return false;
+  el.hidden=false;
+  try{ sessionStorage.setItem("recapPopSeen","1"); sessionStorage.setItem("novelPopSeen","1"); sessionStorage.setItem("brjPopSeen","1"); }catch(e){}
+  return true;
+}
+function recapPopClose(hideWeek){
+  const el=document.getElementById("recapPop"); if(el) el.hidden=true;
+  if(hideWeek){ try{ localStorage.setItem(RECAP_POP_KEY,String(Date.now()+7*86400*1000)); }catch(e){} }
 }
 /* ============== 광고 (쿠팡 파트너스) ============== */
 function renderAds(){
@@ -18830,7 +18881,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612190358";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612191410";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
@@ -18878,7 +18929,7 @@ function _idleRun(fn,timeout){
   }
   dcLoad();                          // 저장된 디스코드 세션 복원
   $("#srcUrl").value=DEFAULT_SHEET;
-  setTimeout(()=>{ if(!tdPopShow() && !donPopShow()) novelPopShow(); },900);   // 🏰 [2026-12-14] 스쿼드 타워디펜스 첫 1회 팝업이 먼저   // 🗑 [2026-11-22] 옛 브장신 홍보 팝업(brjPopShow)은 더 띄우지 않는다   // 🍗 홍보 팝업(데이터 로드 뒤 살짝 늦게)
+  setTimeout(()=>{ if(!tdPopShow() && !donPopShow() && !recapPopShow()) novelPopShow(); },900);   // 🏰 [2026-12-14] 스쿼드 타워디펜스 첫 1회 팝업이 먼저   // 💝 [2026-12-19] 주 1회 후원 팝업 다음이 2026 SQUAD RECAP 접속 팝업   // 🗑 [2026-11-22] 옛 브장신 홍보 팝업(brjPopShow)은 더 띄우지 않는다   // 🍗 홍보 팝업(데이터 로드 뒤 살짝 늦게)
   renderCatbar();
   renderLoading();
   if(NEWS_BOOT_HASH){ try{ go('news',NEWS_BOOT_HASH.arg); }catch(e){} }   // 📰 #news 딥링크는 '지면 불러오는 중' 스켈레톤부터(홈을 거치지 않는다)
