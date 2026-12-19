@@ -681,6 +681,10 @@ def member_json(slot, detail=None):
             _lane_out[_s(_pk, 12).upper()] = {
                 "most": _lane_champs(_L.get("most"), 5, True),
                 "best": _lane_champs(_L.get("best"), 5, True),
+                # [v84.38.16b id 478] 기준별 합산 판수·승률 (B·C 블록 머리 표기용)
+                "games": int(_num(_L.get("games"), 0)),
+                "wins": int(_num(_L.get("wins"), 0)),
+                "wr": _metric_num(_L.get("wr")),
             }
         scopes[_sk] = _lane_out
     # ⚔️ [v84.38.10b id 424] 상대 전적 — 상대 이름별 {all: 포지션 무관, pos: 현재 포지션 기준}

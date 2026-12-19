@@ -616,8 +616,9 @@
       if (ahriMode && pairs.length) {
         box.innerHTML = pairs.map((p) => {
           const a = synShort(p.a), b = synShort(p.b);
+          // [v84.38.16b id 474] 인간상성 표기 통일 — 'vs' 형식 (불리한 쪽 a 가 항상 앞 — id 465)
           const nm = key === 'nemesis'
-            ? `<b class="syn-nm">${esc(a)}</b>${synGa(a)} <b class="syn-nm">${esc(b)}</b> 상대로 `
+            ? `<b class="syn-nm">${esc(a)}</b> vs <b class="syn-nm">${esc(b)}</b> `
             : `<b class="syn-nm">${esc(a)}</b>·<b class="syn-nm">${esc(b)}</b> `;
           return `<p class="syn-pair">${nm}<span class="syn-rec">${p.games || 0}판 ${p.wins || 0}승 ${p.losses == null ? 0 : p.losses}패</span> <em class="syn-wr">${p.wr == null ? '—' : p.wr}%</em></p>`;
         }).join('');

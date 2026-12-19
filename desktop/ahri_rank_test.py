@@ -59,13 +59,43 @@ class AhriRankTest(unittest.TestCase):
             if url.endswith("/new2"):
                 return FakeResp(200, {"info": {"participants": [
                     {"puuid": "p", "championName": "Lux", "win": False}]}})
+            if url.endswith("/old1"):
+                return FakeResp(200, {"info": {"gameCreation": 1790000000000, "participants": [
+                    {"puuid": "p", "championName": "Ahri", "win": False, "teamPosition": "MIDDLE"}]}})
             return FakeResp(404, {})
 
+        # [v84.38.16b id 478] pos·year 가 저장된 5열 행은 아는 판 — 상세를 다시 받지 않는다
+        detailed = [["old1", "Ahri", 0, "MIDDLE", 2026]]
         recent, used, stopped = A.fetch_recent(
-            get, "p", [["old1", "Ahri", 0]], budget=10)
+            get, "p", detailed, budget=10)
         self.assertEqual(used, 2)          # 아는 판(old1)은 상세 조회 안 함
         self.assertFalse(stopped)
         self.assertEqual([r[0] for r in recent], ["new1", "new2", "old1"])
+
+    def test_fetch_backfills_legacy_rows_with_pos_year(self):
+        # [v84.38.16b id 478] 14b 이전 3열 행(pos·year 없음)은 같은 판을 다시 받아 5열로 채운다
+        def get(url):
+            if "queue=" in url:
+                return FakeResp(200, ["old1"])
+            if url.endswith("/old1"):
+                return FakeResp(200, {"info": {"gameCreation": 1790000000000, "participants": [
+                    {"puuid": "p", "championName": "Ahri", "win": True, "teamPosition": "MIDDLE"}]}})
+            return FakeResp(404, {})
+
+        legacy = [["old1", "Ahri", 0]]          # 예전 3열 행
+        self.assertFalse(A.row_has_detail(legacy[0]))
+        recent, used, stopped = A.fetch_recent(get, "p", legacy, budget=10)
+        self.assertEqual(used, 1, "상세가 빠진 예전 행은 다시 받는다")
+        row = recent[0]
+        self.assertEqual(row[0], "old1")
+        self.assertEqual(row[1], "Ahri")
+        self.assertEqual(row[2], 1, "새로 받은 승패로 갱신")
+        self.assertEqual(row[3], "MIDDLE", "포지션이 채워진다")
+        self.assertTrue(A.row_has_detail(row), "연도·포지션까지 저장된 5열 행")
+        # 이제는 아는 판이라 다시 받지 않는다
+        recent2, used2, _ = A.fetch_recent(get, "p", recent, budget=10)
+        self.assertEqual(used2, 0)
+        self.assertEqual(len(recent2), 1)
 
     def test_fetch_429_stops_and_preserves(self):
         def get(url):

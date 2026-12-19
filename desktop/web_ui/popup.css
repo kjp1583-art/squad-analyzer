@@ -914,9 +914,11 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp.is-opening{animation:none; transform:none; clip-path:none; opacity:1; filter:none; will-change:auto}
 /* 🩹 [v84.38.14b id 447-1] 닫힘: 본체는 즉시 숨기고(클립 애니메이션 없음), 팀 색 가로선·점만 접히며 사라진다 */
 .mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}
-/* 🩹 [v84.38.15b id 459] 열기 — 가로선·점이 그어지는 동안(390ms)은 본체를 visibility 로만 숨겨 둔다
-   (opacity·transform·clip-path 애니메이션 없음 — 14b id 447-1 원칙 그대로). 선이 사라지는 순간 본체가 바로 보인다. */
-.mdp-stage.is-waiting .mdp{visibility:hidden}
+/* 🩹 [v84.38.16b id 472] 닫힐 때 자식까지 한 번에 — transition(all) 이 걸린 버튼(A/B/C 등)은 부모의
+   visibility:hidden 변화를 0.15초 transition 으로 따라가 팝업이 사라진 뒤에도 잠깐 남아 있었다. */
+.mdp.is-closing, .mdp.is-closing *{visibility:hidden !important; transition:none !important}
+/* 🩹 [v84.38.16b id 471] 열기(14b 애니메이션 복구) — 본체는 처음부터 바로 보인다.
+   선·점 그리기(.mdp-draw/.mdp-dot)는 본체 위에 겹치는 연출이다(15b 의 is-waiting 본체 숨김 제거). */
 /* 🩹 [v84.38.12b id 431] 상세 팝업을 열 때 창이 잠깐 흐릿해지던 버그 수정 —
    will-change 로 합성 레이어를 잡으면 clip-path 펼침 동안 WebView2 가
    그 레이어를 낮은 해상도로 래스터화해 글자가 뭉개졌다. will-change 를 걸지 않는다. */
@@ -1869,13 +1871,16 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
    · 대기실 인원 상세 팝업(.mdp)과 같은 크기(무대 좌표 공유) · 같은 둥근 모서리
    · 열림/닫힘에 clip-path·opacity·transform 애니메이션을 쓰지 않는다(id 447-1 원칙)
    ══════════════════════════════════════════════════════════════════ */
-.synpop-stage{position:absolute; left:0; top:0; z-index:61; --mp:var(--green)}
-.synpop-stage[data-kind="bad"]{--mp:var(--warn)}
-.synpop-stage[data-kind="nemesis"]{--mp:var(--red)}
+/* 🦊 [v84.38.16b id 475·476] 시너지 정보 창 색·애니메이션은 노란색(골드/옐로우)으로 고정 —
+   열었던 카드(고승률·역시너지·인간상성)나 테마에 따라 색이 바뀌지 않는다. */
+.synpop-stage{position:absolute; left:0; top:0; z-index:61; --mp:#ffd24a; --mp-fg:#ffd24a}
+html[data-light="1"] .synpop-stage{--mp:#c9960a; --mp-fg:#8a6400}
 .synpop-stage[hidden]{display:none !important}
-/* 🩹 [v84.38.15b id 460-1] 시너지 전용 팝업 열기/닫기 — 대기실 상세(.mdp)와 같은 가로선·점 연출 */
-.synpop-stage.is-waiting .synpop{visibility:hidden}
+/* 🩹 [v84.38.16b id 471 · 460-1] 시너지 전용 팝업 열기/닫기 — 대기실 상세(.mdp)와 같은 가로선·점 연출
+   (열기는 본체 바로 보임 + 선·점 오버레이, 닫기는 본체 즉시 숨김 + 선·점 수축) */
 .synpop.is-closing{pointer-events:none; visibility:hidden; animation:none}
+/* 🩹 [v84.38.16b id 473] 닫힐 때 상단 탭·멤버 칩 등 transition(all) 자식이 부모보다 늦게 꺼지던 잔상 제거 */
+.synpop.is-closing, .synpop.is-closing *{visibility:hidden !important; transition:none !important}
 .synpop-stage .mdp-draw{background:var(--mp);
   box-shadow:0 0 10px var(--mp), 0 0 28px color-mix(in srgb, var(--mp) 62%, transparent),
              0 0 56px color-mix(in srgb, var(--mp) 26%, transparent)}
@@ -1888,7 +1893,7 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
 html[data-light="1"] .synpop-stage .mdp-draw{
   box-shadow:0 0 8px 1px var(--mp), 0 0 18px 5px color-mix(in srgb, var(--mp) 72%, transparent),
              0 0 40px 10px color-mix(in srgb, var(--mp) 40%, transparent)}
-.synpop{--mp:var(--green); --mp-fg:var(--green);
+.synpop{--mp:#ffd24a; --mp-fg:#ffd24a;
   position:relative; display:flex; flex-direction:column; width:100%; height:100%; font-family:var(--ff); color:var(--text);
   border-radius:16px; overflow:hidden;
   border:1px solid color-mix(in srgb, var(--mp) 55%, var(--line));
@@ -1897,8 +1902,7 @@ html[data-light="1"] .synpop-stage .mdp-draw{
     radial-gradient(90% 50% at 100% 100%, color-mix(in srgb, var(--mp) 8%, transparent), transparent 64%),
     linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, var(--mp) 4%) 0%, var(--card) 46%, var(--bg) 100%);
   box-shadow:0 26px 60px rgba(0,0,0,.4), 0 0 0 1px color-mix(in srgb, var(--mp) 20%, transparent), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent)}
-.synpop[data-kind="bad"]{--mp:var(--warn); --mp-fg:var(--warn)}
-.synpop[data-kind="nemesis"]{--mp:var(--red); --mp-fg:var(--red-fg)}
+html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
 .synpop::before{content:""; position:absolute; left:26px; right:26px; top:0; height:2px; border-radius:2px; z-index:3;
   background:linear-gradient(90deg, transparent, var(--mp) 18%, var(--mp) 82%, transparent)}
 .synpop-head{flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:14px 18px 12px 20px;

@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.15b"
+CURRENT_VERSION = "84.38.16b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -7451,7 +7451,14 @@ def update_ahri_ranks(budget=400):
         nm = s.get("name", "")
         if nm and tier_of(nm) and tnorm(nm) in rid_map:
             targets.append(nm)
-    targets.sort(key=lambda nm: (prev.get(nm) or {}).get("updated") or "")
+    # [v84.38.16b id 478] 포지션·연도가 없는 예전 3열 행이 남은 사람부터 먼저 채운다 —
+    #   그래야 B(내전+올해)·C(+작년) 기준의 모스트·고승률 목록이 바로 생긴다.
+    def _legacy_rows(nm):
+        try:
+            return sum(1 for r in ((prev.get(nm) or {}).get("recent") or []) if not ahri_rank.row_has_detail(r))
+        except Exception:
+            return 0
+    targets.sort(key=lambda nm: (-_legacy_rows(nm), (prev.get(nm) or {}).get("updated") or ""))
     h = {"X-Riot-Token": key}
     def _get(url):
         return _riot_get(url, h, timeout=8)
@@ -18200,9 +18207,14 @@ def _web_member_champ_scopes(e, s, name, icon_base="assets/champs"):
                     d = merged.setdefault(eng, {"name": c.get("name") or eng, "n": 0, "w": 0})
                     d["n"] += int(c.get("n") or 0); d["w"] += int(c.get("w") or 0)
                     if str(c.get("name") or "").strip(): d["name"] = c["name"]
+            # [v84.38.16b id 478] 기준별 합산 판수·라인 승률 — 팝업 블록 머리 숫자도 선택한 기준(B·C)을 따르게 한다
+            _tn = sum(int(c.get("n") or 0) for c in merged.values())
+            _tw = sum(int(c.get("w") or 0) for c in merged.values())
             out[pk] = {
                 "most": _brief_list(merged, 5, most_min, None, False),
                 "best": _brief_list(merged, 5, best_min, 55.0, True),
+                "games": _tn, "wins": _tw,
+                "wr": round(100.0 * _tw / _tn, 1) if _tn else None,
             }
         return out
 
@@ -18641,7 +18653,8 @@ def _web_synergy_ahri(blue_rows, red_rows):
         "bad": _card("bad", "역시너지 경보", "warn", "warn", "평온", bad,
                      lambda p: f"{_sn(p['a'])}·{_sn(p['b'])} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
         "nemesis": _card("nemesis", "인간상성", "swords", "danger", "평온", nem,
-                         lambda p: f"{_sn(p['a'])}{_ga(_sn(p['a']))} {_sn(p['b'])} 상대로 {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
+                         # [v84.38.16b id 474] 인간상성 줄 표기 통일 — 'vs' 형식 (불리한 쪽 a 가 앞 — id 465)
+                         lambda p: f"{_sn(p['a'])} vs {_sn(p['b'])} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
         "personal": personal,
     }
 

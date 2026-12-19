@@ -692,12 +692,12 @@
   //    · 왼쪽 라인별 플레이 비중 · 오른쪽 라인별 모스트픽/고승률픽 · 하단 6지표 카드
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, waitTimer: 0, pending: null,
+  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, pending: null,
                 sig: null, forceLayout: false, cachedName: null };
-  // [v84.38.15b id 459·460-1] 상세(.mdp)·시너지(.synpop) 공통 가로선·점 연출 타이밍
-  //   · 열기: 가로선(0.86s+0.06s 지연)의 38%(약 0.39s)에 선·점이 사라진다 — 그 순간 본체를 바로 보여 준다
-  //   · 닫기: 본체는 즉시 숨고, 같은 자리에서 선·점이 가운데로 줄어들며 사라진다(0.62s)
-  const MDP_LINE_MS = 390;
+  // [v84.38.16b id 471] 상세(.mdp)·시너지(.synpop) 공통 가로선·점 연출 타이밍 — 14b 열기/닫기 애니메이션 복구
+  //   · 열기: 본체는 처음부터 바로 보이고, 그 위로 가로선(0.86s+0.06s 지연)과 점이 38%(약 0.39s)에 사라질 때까지 그어진다
+  //   · 닫기: 본체는 즉시 숨고, 같은 자리에서 선·점이 첫 프레임부터 가운데로 줄어들며 사라진다(0.62s)
+  const MDP_LINE_MS = 1040;   // 열기 선·점 제거 시점 — 0.86s + 0.06s 지연 + 여유(14b 와 동일)
   const MDP_CLOSE_MS = 640;
   function mdpLinePair() {
     const line = document.createElement('i');
@@ -817,11 +817,18 @@
     const L = sc && sc[pos];
     return L && typeof L === 'object' ? L : null;
   }
+  // [v84.38.16b id 478] B·C 기준의 전포지션 합산 판수 — 블록 머리 비중(%) 계산용
+  function mdpScopeTotal(m) {
+    const sc = m && m.champScopes && m.champScopes[abcScope()];
+    if (!sc) return 0;
+    let t = 0;
+    POS_ORDER.forEach((p) => { const L = sc[p]; if (L && hasNum(L.games)) t += Number(L.games) || 0; });
+    return t;
+  }
 
   function mdpLaneBlock(m, pos) {
     const L = mdpLaneOf(m, pos);
     const cls = m.mainPos === pos ? ' is-main' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? ' is-sub' : '');
-    const off = L.games ? '' : ' is-off';
     const tag = m.mainPos === pos ? '<em>주라인</em>' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? '<em class="sub">부라인</em>' : '');
     // [v84.38.14b id 455-2] 아리 프리셋은 A/B/C 스코프의 모스트·고승률 목록(최대 5개)을 쓴다.
     //   유미 프리셋은 기존 그대로(모스트 4개 · 고승률 3개).
@@ -830,6 +837,13 @@
     const bestRaw = SL ? (SL.best || []) : (L.best || []);
     const mostList = SL ? mostRaw.slice(0, 5) : mostRaw.slice(0, 4);
     const bestList = SL ? bestRaw.slice(0, 5) : bestRaw.slice(0, 3);
+    // [v84.38.16b id 478] B·C 기준이면 블록 머리의 판수·비중·라인 승률도 합산 기준으로 바꾼다
+    //   (15b 까지는 내전 수치가 남아 '원딜 0판 · 0.0%' 옆에 픽이 보이는 모순이 있었다).
+    const scopeHead = !!(SL && abcScope() !== 'A' && hasNum(SL.games) && Number(SL.games) > 0);
+    const headGames = scopeHead ? Number(SL.games) : (L.games || 0);
+    const headPct = scopeHead ? (() => { const tot = mdpScopeTotal(m); return tot > 0 ? (100 * Number(SL.games) / tot) : 0; })() : (Number(L.pct) || 0);
+    const headWr = scopeHead ? SL.wr : L.wr;
+    const off = headGames ? '' : ' is-off';
     const most = mostList.map((c) => mdpChip(c, 'most')).join('')
       || '<span class="bk-empty">기록 없음</span>';
     const bestEmpty = SL ? '기준 충족 픽 없음' : '표본 부족 · 20판 이상·승률 55% 기준';
@@ -839,9 +853,9 @@
       <div class="bk-head">
         <span class="bk-ico">${POS_SVG[pos] || ''}</span>
         <b>${esc(POS_LABEL[pos])}</b>
-        <em>${L.games || 0}판 · ${(Number(L.pct) || 0).toFixed(1)}%</em>
+        <em>${headGames}판 · ${headPct.toFixed(1)}%</em>
         ${tag}
-        <u>${L.wr == null ? '승률 —' : '라인 승률 ' + Number(L.wr).toFixed(1) + '%'}</u>
+        <u>${headWr == null ? '승률 —' : '라인 승률 ' + Number(headWr).toFixed(1) + '%'}</u>
       </div>
       <div class="bk-row most">
         <span class="bk-lab"><b>모스트픽</b></span>
@@ -991,31 +1005,22 @@
       MDP.forceLayout = true;             // 보이기 전에 자리를 잡는다
       mdpLayout();
       MDP.forceLayout = false;
-      clearTimeout(MDP.waitTimer);
       clearTimeout(MDP.lineTimer);
       $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
-      // [v84.38.15b id 459] 열기 — 선·점이 그어지는 동안 본체는 숨겨 둔다(visibility 만).
+      // [v84.38.16b id 471] 열기 애니메이션 — 14b 처럼 본체는 처음부터 바로 보인다.
       //   [v84.38.14b id 447-1] 본체(.mdp)에는 clip-path·opacity·transform·filter·will-change 를 걸지 않는다
       //   (WebView2 합성 레이어로 승격되면 글자가 잠깐 흐릿해진다).
-      //   선·점이 다 그어지고 사라지는 순간(390ms) 본체를 바로 보여 준다 — 전환 뒤 새 멤버를 열 때도
-      //   본체가 보이는 순간에는 다른 애니메이션이 하나도 없어 흐릿함이 생기지 않는다(id 458).
-      const useAnim = animOn();
-      if (useAnim) {
-        st.classList.add('is-waiting');
+      //   그 위로 팀 색 가로선·점이 가운데에서 양옆으로 그어졌다가 38%(약 0.39초)에 사라진다.
+      //   선·점은 0.86s + 0.06s 지연 뒤 제거한다(14b 와 동일).
+      st.classList.remove('is-waiting');
+      st.hidden = false;
+      if (reuse) mdpPatchMetrics(m);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
+      if (animOn()) {
         // 🏗️ [16차 id 239-4-4] 가로선 가운데에 빛나는 점(선과 분리한 별도 요소 — scaleX 에 찌그러지지 않는다)
         const pair = mdpLinePair();
         st.appendChild(pair[0]);
         st.appendChild(pair[1]);
-      } else {
-        st.classList.remove('is-waiting');
-      }
-      st.hidden = false;
-      if (reuse) mdpPatchMetrics(m);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
-      if (useAnim) {
-        MDP.waitTimer = setTimeout(() => {
-          st.classList.remove('is-waiting');
-          $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
-        }, MDP_LINE_MS);
+        MDP.lineTimer = setTimeout(() => { pair[0].remove(); pair[1].remove(); }, MDP_LINE_MS);
       }
     } else {
       // 이미 열린 창 — 내용만 교체하고 열림 애니메이션은 다시 재생하지 않는다(.is-update)
@@ -1063,11 +1068,21 @@
       mdpMarkRow(row || null);
       return true;
     }
-    if (live && animOn()) {
+    // [v84.38.16b id 469] 이미 열려 있는 상세 창에서 다른 멤버를 누르면 닫기/열기 애니메이션을 다시 재생하지
+    //   않고 내용만 즉시 바꿔 끼운다 — 14b~15b 는 닫힘 → 열림 애니메이션을 거치며 본체를 숨겼다 보여 줘
+    //   WebView2 실기에서 글자가 순간 흐릿해졌다. 전환 중에는 어떤 애니메이션·합성 클래스도 거치지 않는다.
+    if (live) {
       mdpMarkRow(row || null);
       if (MDP.name === name) return true;          // 같은 사람 — 다시 그리지 않는다
-      MDP.pending = { name: name, row: row || null };
-      mdpClose();                                  // 닫힘 애니메이션 → finish() 에서 새 인물을 연다
+      clearTimeout(MDP.timer);
+      clearTimeout(MDP.lineTimer);
+      if (MDP.stage) {
+        MDP.stage.classList.remove('is-waiting');
+        $$('.mdp-draw, .mdp-dot', MDP.stage).forEach((e) => e.remove());
+      }
+      MDP.pending = null;
+      MDP.name = name;
+      mdpRender();
       return true;
     }
     MDP.pending = null;
@@ -1079,14 +1094,13 @@
   }
 
   function mdpClose(quiet) {
+    abcTipHide();                       // [v84.38.16b id 472] A/B/C 1초 설명 툴팁도 팝업과 함께 즉시 닫는다
     const closingName = MDP.name;
     const finish = () => {
       // 🏗️ [23차 id 289] DOM을 버리지 않고 숨기기만 한다 — 같은 사람을 다시 열면
       //   이미지·레이아웃을 새로 만들지 않고 그대로 재사용해 전체 화면 깜빡임을 없앤다.
       if (MDP.stage) {
-        clearTimeout(MDP.waitTimer);
         MDP.stage.hidden = true;
-        MDP.stage.classList.remove('is-waiting');
         $$('.mdp-draw, .mdp-dot', MDP.stage).forEach((e) => e.remove());
         const cached = MDP.stage.querySelector('.mdp');
         if (cached) cached.classList.remove('is-closing', 'is-opening');
@@ -1109,8 +1123,6 @@
     MDP.name = null;
     mdpMarkRow(null);
     clearTimeout(MDP.timer);
-    clearTimeout(MDP.waitTimer);
-    if (MDP.stage) MDP.stage.classList.remove('is-waiting');
     clearTimeout(MDP.lineTimer);
     // [11차 id 197] 닫기는 역재생 — 접히며 가운데 가로줄로 모인 뒤 가로줄이 가운데로 수축
     // [14차 id 214-2] 접히는 동안에도 팀 색(파랑/빨강) 가로선이 살아 있고, 그 선이 가운데로 줄어들며 끝난다.
@@ -1141,7 +1153,7 @@
   //  · 크기는 대기실 인원 상세 팝업(.mdp)과 동일 — 같은 무대 좌표(블루~레드 팀 영역)를 덮는다
   //  · 닫기 버튼 · ESC · 바깥 클릭으로 닫힘
   // ═══════════════════════════════════════════════════════════
-  const SP = { kind: null, stage: null, timer: 0, waitTimer: 0, lineTimer: 0, pending: null, closing: false,
+  const SP = { kind: null, stage: null, timer: 0, lineTimer: 0, pending: null, closing: false,
                tab: 'all', member: null };   // [v84.38.15b id 467] 통합 탭 · 선택 멤버
   const SYN_ICO = {
     flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3 1-6 1-8z"/></svg>',
@@ -1211,8 +1223,9 @@
     const wr = Math.max(0, Math.min(100, Number(p.wr) || 0));
     const w = wr.toFixed(wr % 1 === 0 ? 0 : 1);
     const a = synShort(p.a), b = synShort(p.b);
+    // [v84.38.16b id 474] 인간상성 표기 통일 — 'vs' 형식 (불리한 쪽 a 가 항상 앞 — id 465)
     const names = kind === 'nemesis'
-      ? `<span class="pa"><b>${esc(a)}</b>${synGa(a)}</span><b>${esc(b)}</b><i>상대로</i>`
+      ? `<b>${esc(a)}</b><i>vs</i><b>${esc(b)}</b>`
       : `<b>${esc(a)}</b><i>·</i><b>${esc(b)}</b>`;
     return `<div class="synpop-row"><span class="p">${names}</span>`
       + `<span class="g">${p.games || 0}판</span>`
@@ -1326,36 +1339,28 @@
     el.innerHTML = synpopInnerHtml();
   }
 
-  // [v84.38.15b id 460-1] 시너지 전용 팝업도 대기실 상세(.mdp)와 같은 열기/닫기 애니메이션을 쓴다 —
-  //   가로선·점이 그어지는 동안 본체 숨김 → 선이 사라지는 순간 본체 표시. 닫기는 본체 즉시 숨김 + 선·점 수축.
+  // [v84.38.16b id 471 · 460-1 · 475·476] 시너지 전용 팝업도 .mdp 와 같은 14b 열기/닫기 애니메이션을 쓴다 —
+  //   열기: 본체는 바로 보이고 그 위로 노란색 가로선·점이 그어졌다가 사라진다(색은 종류·테마와 무관하게 고정).
+  //   닫기: 본체 즉시 숨김 + 선·점이 첫 프레임부터 가운데로 수축.
   function synpopRender() {
     const st = synpopEnsure();
     if (!st) return;
     const kind = SP.kind;
     if (!SYNPOP_META[kind]) return;
     st.dataset.kind = kind;
-    clearTimeout(SP.waitTimer);
     clearTimeout(SP.lineTimer);
     $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
     st.innerHTML = synpopHtml();
     const cached = st.querySelector('.synpop');
     if (cached) cached.classList.remove('is-closing');
     synpopLayout();                     // 숨긴 채 자리를 먼저 잡는다
-    const useAnim = animOn();
-    if (useAnim) {
-      st.classList.add('is-waiting');
+    st.classList.remove('is-waiting');
+    st.hidden = false;
+    if (animOn()) {
       const pair = mdpLinePair();
       st.appendChild(pair[0]);
       st.appendChild(pair[1]);
-    } else {
-      st.classList.remove('is-waiting');
-    }
-    st.hidden = false;
-    if (useAnim) {
-      SP.waitTimer = setTimeout(() => {
-        st.classList.remove('is-waiting');
-        $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
-      }, MDP_LINE_MS);
+      SP.lineTimer = setTimeout(() => { pair[0].remove(); pair[1].remove(); }, MDP_LINE_MS);
     }
   }
 
@@ -1390,10 +1395,8 @@
     if (SP.closing) return;
     const finish = () => {
       SP.closing = false;
-      clearTimeout(SP.waitTimer);
       clearTimeout(SP.lineTimer);
       st.hidden = true;
-      st.classList.remove('is-waiting');
       $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
       const cached = st.querySelector('.synpop');
       if (cached) cached.classList.remove('is-closing');
@@ -1411,8 +1414,6 @@
     if (el && animOn() && !el.classList.contains('is-closing')) {
       SP.closing = true;
       el.classList.add('is-closing');   // 본체 즉시 숨김(visibility)
-      st.classList.remove('is-waiting');
-      clearTimeout(SP.waitTimer);
       clearTimeout(SP.lineTimer);
       $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
       const pair = mdpLinePair();
@@ -2408,8 +2409,15 @@
           const keepSp = t.closest('.synpop') || t.closest('#synGood') || t.closest('#synBad') || t.closest('#synNemesis');
           if (!keepSp) synpopClose();
         }
-        // [v84.38.15b id 460-2] 대기실 상세(.mdp)는 바깥 클릭으로 닫지 않는다 — ✕ 버튼 · ESC · 대기실 행
-        //   재클릭 토글/전환만 닫는다(아리님 요청: 아무 데나 클릭 시 닫히는 기능 제거).
+        // [v84.38.16b id 470] 대기실 상세(.mdp) 바깥 클릭 = 닫기 복구 (15b id 460-2 에서 제거했던 기능).
+        //   · 팝업창(.mdp) 내부 클릭은 닫지 않는다 — ✕ 버튼만 닫는다(id 460-2 유지)
+        //   · 대기실 인원 행(.lobby-row) 클릭은 닫지 않고 그 멤버로 전환(id 469)
+        //   · 지표 확대 모달·설정 서랍은 각자 닫힘을 담당하므로 유지
+        if (MDP.name) {
+          const keep = t.closest('.mdp') || t.closest('.lobby-row') || t.closest('.lobby-list')
+            || t.closest('#graphModal') || t.closest('#drawer') || t.closest('#drawerScrim');
+          if (!keep) mdpClose();
+        }
         // 매치업 팝업 바깥 클릭 = 매치업 닫기
         if (!S.blue && !S.red) return;
         const keepMp = t.closest('.mpop')                    // 창 안 — stage.onclick 담당

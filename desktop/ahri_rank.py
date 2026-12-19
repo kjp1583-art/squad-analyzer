@@ -112,6 +112,16 @@ def row_year(row):
         return 0
 
 
+def row_has_detail(row):
+    """[v84.38.16b id 478] 포지션·연도까지 저장된 상세 행인지.
+    14b 이전에 모은 3열 행([mid, champ, win])은 pos/year 가 없어 B·C 기준 집계에서 빠졌다 —
+    fetch_recent 가 한 번 더 상세를 받아 5열로 채울 수 있도록 '아는 판'에서 잠시 뺀다."""
+    try:
+        return len(row) > 4 and bool(int(row[4] or 0))
+    except Exception:
+        return False
+
+
 def merge_recent(existing, fresh_ids_in_order, fetched, limit=RECENT_LIMIT):
     """기존 [[matchId, champ, win], ...](최신순)에 새 판을 합쳐 최근 limit판만 남긴다.
 
@@ -132,6 +142,14 @@ def merge_recent(existing, fresh_ids_in_order, fetched, limit=RECENT_LIMIT):
         if mid in seen:
             continue
         seen.add(mid)
+        # [v84.38.16b id 478] 상세(pos·year)를 새로 받아 온 판은 예전 3열 행보다 우선해 5열로 채운다
+        if mid in (fetched or {}):
+            nr = _fresh_row(mid, fetched[mid])
+            if nr and row_has_detail(nr):
+                out.append(nr)
+                if len(out) >= limit:
+                    break
+                continue
         if mid in known:
             out.append(known[mid])
         elif mid in (fetched or {}):
@@ -249,7 +267,9 @@ def fetch_recent(get, puuid, existing, budget, routing="asia", sleep=lambda s: N
     known_ids = set()
     for row in existing or []:
         try:
-            known_ids.add(str(row[0]))
+            # [v84.38.16b id 478] pos·year 가 없는 예전 행은 '아는 판'에서 빼 상세를 다시 받는다
+            if row_has_detail(row):
+                known_ids.add(str(row[0]))
         except Exception:
             pass
     ids_by_queue = []
