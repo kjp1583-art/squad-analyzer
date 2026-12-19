@@ -1,0 +1,43 @@
+name: AHRI_RANK100 sync (아리 프리셋 랭크 자동 수집)
+
+# 📊 아리 프리셋 전용 「최근 솔랭+자랭 100판 · 작년 기록」을 6시간마다 수집해
+#    Google Sheets AHRI_RANK100 탭에 적재한다 (tooling/ahri_rank_sync.py).
+#    비밀값은 GitHub Secrets에서 환경변수로만 받고, 임시 파일은 실행 후 반드시 지운다.
+on:
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: '회차당 상세 조회 예산 (기본 400)'
+        type: string
+        required: false
+        default: '400'
+  schedule:
+    - cron: '0 */6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ahri-rank-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet gspread oauth2client requests
+      - name: Sync AHRI_RANK100
+        env:
+          CREDENTIALS_JSON_B64: ${{ secrets.CREDENTIALS_JSON_B64 }}
+          APP_SECRETS_B64: ${{ secrets.APP_SECRETS_B64 }}
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+          BUDGET: ${{ inputs.budget || '400' }}
+        run: python3 tooling/ahri_rank_sync.py
+      - name: Clean up temp secret files
+        if: always()
+        run: rm -f creds.json app_secrets.py
