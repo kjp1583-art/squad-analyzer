@@ -5013,7 +5013,9 @@ class TwentyThirdBuild23Test(unittest.TestCase):
         # 23차의 '팝업 중 일시정지' 규칙은 더 이상 필요 없다 — 되살아나지 않는지 본다
         self.assertNotIn("animation:breatheBlue", self.css, "무한 숨쉬기 애니메이션 금지(CPU)")
         self.assertNotIn("animation:barPulse", self.css)
-        self.assertIn(".mdp.is-opening,.mdp.is-closing{will-change:clip-path,opacity}", self.pcss)
+        # [v84.38.12b id 431] will-change 합성 레이어가 열림 순간 흐릿함을 만들었다 — 제거 확인
+        self.assertNotIn("will-change:clip-path,opacity", self.pcss)
+        self.assertNotIn("animation:mdpIn", self.pcss)
 
     def test_297_tier_label_with_division(self):
         # 아이언~다이아몬드: 디비전 숫자까지 (로마숫자·숫자 모두)
@@ -5063,7 +5065,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.12b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5416,7 +5418,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.38.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.12b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5440,7 +5442,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.38.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.12b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5464,7 +5466,102 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.38.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.12b"', self.src)
+
+    def test_12b_id430_431_433_435(self):
+        # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
+        app = read(os.path.join(WEB, "app.js"))
+        self.assertIn("[v84.38.12b id 430]", app)
+        self.assertNotIn("lab.textContent = '전투력'", app)
+        self.assertNotIn("pill.append(ico, lab, val)", app)
+        self.assertIn("pill.append(ico, val)", app)
+        styles = read(os.path.join(WEB, "styles.css"))
+        self.assertNotIn(".power-pill em{", styles)
+        # [v84.38.12b id 431] 상세 팝업 열림 순간 흐릿해지던 원인 — will-change 합성 레이어/clip-path 잔존 제거
+        pcss = read(os.path.join(WEB, "popup.css"))
+        self.assertNotIn("will-change:clip-path,opacity", pcss)
+        self.assertNotIn("animation:mdpIn", pcss)
+        pjs = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("ev.animationName === 'mdpSpread'", pjs)
+        # [v84.38.12b id 433] 아리 프리셋 + 라이트 테마 메인 카드 고승률 테두리 = 빨간색 (다크=골드 유지)
+        self.assertIn('html[data-light="1"] .champ-ico.is-hot,html[data-light="1"] .champ-txt.is-hot{', styles)
+        seg = styles.split('html[data-light="1"] .champ-ico.is-hot', 1)[1].split("}", 1)[0]
+        self.assertIn("border-color:#dc2626", seg)
+        self.assertIn("#fff", seg, "밝은 배경에서 또렷한 흰색 분리 링")
+        dark = styles.split(".champ-ico.is-hot,.champ-txt.is-hot{", 1)[1].split("}", 1)[0]
+        self.assertIn("border:2px solid var(--gold", dark, "다크 테마 골드 유지")
+        # [v84.38.12b id 435] demo_state 더미데이터에 상대 전적(vs) 샘플 — 현재 포지션 + 포지션 무관
+        for name in ("demo_state.json", "demo_state_full.json"):
+            with open(os.path.join(WEB, name), encoding="utf-8") as f:
+                snap = json.load(f)
+            blue = [s["name"] for s in snap["teams"]["blue"]["slots"]]
+            red = [s["name"] for s in snap["teams"]["red"]["slots"]]
+            ms = snap["members"]
+            for b in blue:
+                for r in red:
+                    rec = ms[b]["vs"][r]
+                    self.assertIsNotNone(rec.get("all"), (name, b, r))
+                    self.assertEqual(rec["all"]["g"], rec["all"]["w"] + rec["all"]["l"])
+            self.assertIsNotNone(ms[blue[0]]["vs"][red[0]].get("pos"), "같은 라인 쌍은 현재 포지션 기준 기록")
+            self.assertEqual(ms[blue[0]]["vs"][red[0]]["all"]["w"] + ms[red[0]]["vs"][blue[0]]["all"]["w"],
+                             ms[blue[0]]["vs"][red[0]]["all"]["g"], "양쪽 관점 승패 합 일치")
+
+    def test_12b_id443_444_lobby_position_team_refresh(self):
+        # [v84.38.12b id 443·444] 로비에서 포지션 변경·팀 이동 즉시 반영
+        self.assertIn("def _lobby_roster_teams(", self.src)
+        self.assertIn("def _lobby_roster_fp(", self.src)
+        self.assertIn("_lobby_roster_fp(temp_blue, temp_red)", self.src)
+        self.assertIn("_lobby_roster_teams(lobby_data, gc, is_custom_game_flag)", self.src)
+        self.assertNotIn('lobby_fingerprint = "".join([str(p[\'puuid\']) for p in temp_blue + temp_red])', self.src)
+        # 동작: 헬퍼 함수만 떼어내 실행해 확인한다
+        import ast
+        tree = ast.parse(self.src)
+        want = {"_lobby_member_key", "_lobby_member_ok", "_lobby_merge_member",
+                "_lobby_roster_teams", "_lobby_roster_fp"}
+        body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in want]
+        assigns = [n for n in tree.body if isinstance(n, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id in ("_LOBBY_TEAM_BLUE", "_LOBBY_TEAM_RED") for t in n.targets)]
+        ns = {}
+        exec(compile(ast.Module(body=assigns + body, type_ignores=[]), "<12b>", "exec"), ns)
+        # customTeam 항목에는 포지션이 비고, members 에만 최신 firstPositionPreference 가 있다
+        gc = {"customTeam100": [{"puuid": "a"}, {"puuid": "b"}, {"puuid": "c"}],
+              "customTeam200": [{"puuid": "d"}, {"puuid": "e"}]}
+        members = [
+            {"puuid": "a", "teamId": 100, "firstPositionPreference": "TOP"},
+            {"puuid": "b", "teamId": 100, "firstPositionPreference": "JUNGLE"},
+            {"puuid": "c", "teamId": 100, "firstPositionPreference": "MIDDLE"},
+            {"puuid": "d", "teamId": 200, "firstPositionPreference": "TOP"},
+            {"puuid": "e", "teamId": 200, "firstPositionPreference": "MIDDLE"},
+        ]
+        lobby = {"members": members, "gameConfig": gc}
+        blue, red = ns["_lobby_roster_teams"](lobby, gc, True)
+        self.assertEqual([x["puuid"] for x in blue], ["a", "b", "c"])
+        self.assertEqual([x["puuid"] for x in red], ["d", "e"])
+        self.assertEqual([x["firstPositionPreference"] for x in blue], ["TOP", "JUNGLE", "MIDDLE"],
+                         "members 의 선택 포지션이 customTeam 자리 항목에 합쳐진다")
+        # ① 포지션 변경 (c: MIDDLE → BOTTOM) — 같은 인원·같은 순서여도 지문이 달라져야 한다
+        fp1 = ns["_lobby_roster_fp"]([dict(x, chosen_pos_icon=x["firstPositionPreference"], lobby_pos=x["firstPositionPreference"],
+                                           original_idx=i) for i, x in enumerate(blue)],
+                                     [dict(x, chosen_pos_icon=x["firstPositionPreference"], lobby_pos=x["firstPositionPreference"],
+                                           original_idx=i) for i, x in enumerate(red)])
+        members[2]["firstPositionPreference"] = "BOTTOM"
+        blue2, red2 = ns["_lobby_roster_teams"](lobby, gc, True)
+        self.assertEqual(blue2[2]["firstPositionPreference"], "BOTTOM")
+        fp2 = ns["_lobby_roster_fp"]([dict(x, chosen_pos_icon=x["firstPositionPreference"], lobby_pos=x["firstPositionPreference"],
+                                           original_idx=i) for i, x in enumerate(blue2)],
+                                     [dict(x, chosen_pos_icon=x["firstPositionPreference"], lobby_pos=x["firstPositionPreference"],
+                                           original_idx=i) for i, x in enumerate(red2)])
+        self.assertNotEqual(fp1, fp2, "포지션만 바뀌어도 지문이 달라진다")
+        # ② 팀 이동 (d: 레드 → 블루) — customTeam 배열이 옛 팀을 들고 있어도 members.teamId 로 즉시 반영
+        members[3]["teamId"] = 100
+        blue3, red3 = ns["_lobby_roster_teams"](lobby, gc, True)
+        self.assertIn("d", [x["puuid"] for x in blue3], "팀을 옮기면 블루팀으로 간다")
+        self.assertNotIn("d", [x["puuid"] for x in red3])
+        fp3 = ns["_lobby_roster_fp"]([dict(x, chosen_pos_icon=x["firstPositionPreference"], lobby_pos=x["firstPositionPreference"],
+                                           original_idx=i) for i, x in enumerate(blue3)],
+                                     [dict(x, chosen_pos_icon=x["firstPositionPreference"], lobby_pos=x["firstPositionPreference"],
+                                           original_idx=i) for i, x in enumerate(red3)])
+        self.assertNotEqual(fp2, fp3, "팀 이동도 지문이 달라진다")
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

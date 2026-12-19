@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.11b"
+CURRENT_VERSION = "84.38.12b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -1836,6 +1836,132 @@ def _lcu_cache_get(key):
     if not e: return None
     if e[1] and time.time() > e[1]: return None
     return e[2]
+
+
+_LOBBY_TEAM_BLUE = {"100", "1", "ORDER", "TEAM1", "BLUE"}
+_LOBBY_TEAM_RED = {"200", "2", "CHAOS", "TEAM2", "RED"}
+
+
+def _lobby_member_key(x):
+    """로비 멤버 항목을 puuid(없으면 소환사ID)로 식별하는 키."""
+    if not isinstance(x, dict):
+        return ""
+    pu = str(x.get('puuid') or '').strip().lower()
+    if pu:
+        return "pu:" + pu
+    sid = str(x.get('summonerId') or '').strip()
+    if sid and sid != '0':
+        return "sid:" + sid
+    return ""
+
+
+def _lobby_member_ok(x):
+    if not isinstance(x, dict):
+        return False
+    if str(x.get('isSpectator', 'False')).lower() == 'true':
+        return False
+    if str(x.get('role', '')).upper() == 'SPECTATOR':
+        return False
+    return True
+
+
+def _lobby_merge_member(x, by_pu, by_sid):
+    """customTeam100/200 자리 항목에 lobby_data['members'] 의 최신 팀·포지션을 덮어쓴다.
+       [v84.38.12b id 443·444] 대기실에서 포지션을 바꾸거나 팀을 옮기면 LCU 는
+       lobby_data['members'] 의 firstPositionPreference·teamId 를 갱신하는데,
+       gameConfig.customTeam100/200 항목은 값이 비어 있거나 옛 값일 수 있다."""
+    if not isinstance(x, dict):
+        return x
+    hit = (by_pu.get(str(x.get('puuid') or '').strip().lower())
+           or by_sid.get(str(x.get('summonerId') or '').strip()))
+    if not hit:
+        return x
+    out = dict(x)
+    for k in ('teamId', 'firstPositionPreference', 'secondPositionPreference', 'isSpectator',
+              'isBot', 'botPosition', 'summonerName', 'gameName', 'tagLine'):
+        if k in hit:
+            out[k] = hit[k]
+    return out
+
+
+def _lobby_roster_teams(lobby_data, gc, is_custom):
+    """LCU 로비 응답 → (블루팀 raw 목록, 레드팀 raw 목록).
+       [v84.38.12b id 443·444] 자리 순서는 customTeam100/200 을 기준으로 두고,
+       팀 배정과 선택 포지션은 lobby_data['members'] 의 최신 값(teamId·firstPositionPreference)을 쓴다.
+       → 대기실에서 포지션을 바꾸면 즉시, 팀을 옮기면 새 팀으로 즉시 반영된다."""
+    members = [m for m in (lobby_data.get('members') or []) if isinstance(m, dict)]
+    _lm = lobby_data.get('localMember')          # 내 정보가 members 에 빠져 있으면 함께 본다
+    if isinstance(_lm, dict):
+        _lpu = str(_lm.get('puuid') or '').strip().lower()
+        if _lpu and not any(str(m.get('puuid') or '').strip().lower() == _lpu for m in members):
+            members.append(_lm)
+    by_pu, by_sid = {}, {}
+    for m in members:
+        pu = str(m.get('puuid') or '').strip().lower()
+        sid = str(m.get('summonerId') or '').strip()
+        if pu: by_pu[pu] = m
+        if sid and sid != '0': by_sid[sid] = m
+    if is_custom:
+        r100 = [x for x in (gc.get('customTeam100') or []) if _lobby_member_ok(x)]
+        r200 = [x for x in (gc.get('customTeam200') or []) if _lobby_member_ok(x)]
+        r100 = [_lobby_merge_member(x, by_pu, by_sid) for x in r100]
+        r200 = [_lobby_merge_member(x, by_pu, by_sid) for x in r200]
+        live = [m for m in members if _lobby_member_ok(m)]
+        if live:
+            seat100, seat200 = {}, {}
+            for i, x in enumerate(r100):
+                k = _lobby_member_key(x)
+                if k: seat100.setdefault(k, i)
+            for i, x in enumerate(r200):
+                k = _lobby_member_key(x)
+                if k: seat200.setdefault(k, i)
+            n100, n200 = [], []
+            for i, m in enumerate(live):
+                k = _lobby_member_key(m)
+                tid = str(m.get('teamId', '')).strip().upper()
+                if tid in _LOBBY_TEAM_BLUE:
+                    n100.append((seat100.get(k, seat200.get(k, 100 + i)), m))
+                elif tid in _LOBBY_TEAM_RED:
+                    n200.append((seat200.get(k, seat100.get(k, 200 + i)), m))
+            if n100 or n200:
+                c100 = [m for _i, m in sorted(n100, key=lambda t: t[0])]
+                c200 = [m for _i, m in sorted(n200, key=lambda t: t[0])]
+                # members 에 teamId 가 없어 빠진 customTeam 자리는 그대로 보존한다
+                have = {_lobby_member_key(m) for m in c100 + c200} - {''}
+                for x in r100:
+                    k = _lobby_member_key(x)
+                    if k and k not in have:
+                        c100.append(x); have.add(k)
+                for x in r200:
+                    k = _lobby_member_key(x)
+                    if k and k not in have:
+                        c200.append(x); have.add(k)
+                return c100, c200
+        return r100, r200
+    c100, c200 = [], []
+    for m in members:
+        if not _lobby_member_ok(m):
+            continue
+        tid = str(m.get('teamId', '')).strip().upper()
+        if tid in _LOBBY_TEAM_BLUE: c100.append(m)
+        elif tid in _LOBBY_TEAM_RED: c200.append(m)
+    return c100, c200
+
+
+def _lobby_roster_fp(blue, red):
+    """로비 로스터 지문 — 팀 구분·자리(original_idx)·선택 포지션까지 포함한다.
+       [v84.38.12b id 443·444] 예전에는 puuid 나열만 써서, 포지션을 바꿔도 puuid 순서가
+       그대로면(또는 팀 이동이 같은 나열을 만들면) 지문이 안 바뀌어 전적 재계산(gui_data 갱신)을
+       건너뛰고 화면이 옛 배치 그대로 남았다."""
+    def _one(lst):
+        out = []
+        for p in (lst or []):
+            out.append("%s:%s:%s:%s" % (str(p.get('puuid') or p.get('name') or ''),
+                                         str(p.get('chosen_pos_icon') or ''),
+                                         str(p.get('lobby_pos') or ''),
+                                         p.get('original_idx', '')))
+        return ",".join(out)
+    return _one(blue) + "||" + _one(red)
 
 
 def _lcu_cache_put(key, val, ttl):
@@ -15264,35 +15390,9 @@ def lcu_core_backend_loop():
                                 print("[mode] 칼바람 신호가 사라짐(방 이동) — 협곡 기준으로 전환", flush=True)
                             is_aram_session = False
                             
-                        c100_temp, c200_temp = [], []
-                        
-                        if is_custom_game_flag:
-                            r100 = gc.get('customTeam100') or []
-                            r200 = gc.get('customTeam200') or []
-                            c100_temp = [x for x in r100 if str(x.get('isSpectator', 'False')).lower() != 'true']
-                            c200_temp = [x for x in r200 if str(x.get('isSpectator', 'False')).lower() != 'true']
-                            
-                            if not c100_temp and not c200_temp:
-                                for m in lobby_data.get('members', []):
-                                    if not isinstance(m, dict): continue
-                                    is_spec = str(m.get('isSpectator', 'False')).lower() == 'true'
-                                    role = str(m.get('role', '')).upper()
-                                    if is_spec or role == 'SPECTATOR': continue
-                                    
-                                    t_id = str(m.get('teamId', '')).strip().upper()
-                                    if t_id in ["100", "1"]: c100_temp.append(m)
-                                    elif t_id in ["200", "2"]: c200_temp.append(m)
-                        else:
-                            for m in lobby_data.get('members', []):
-                                if not isinstance(m, dict): continue
-                                is_spec = str(m.get('isSpectator', 'False')).lower() == 'true'
-                                role = str(m.get('role', '')).upper()
-                                if is_spec or role == 'SPECTATOR': continue
-                                
-                                t_id = str(m.get('teamId', '')).strip().upper()
-                                if t_id in ["100", "1", "ORDER", "TEAM1", "BLUE"]: c100_temp.append(m)
-                                elif t_id in ["200", "2", "CHAOS", "TEAM2", "RED"]: c200_temp.append(m)
-                                    
+                        # [v84.38.12b id 443·444] 팀·포지션 변경 즉시 반영 — customTeam 자리 순서 +
+                        #   lobby_data['members'] 최신 teamId·firstPositionPreference 병합
+                        c100_temp, c200_temp = _lobby_roster_teams(lobby_data, gc, is_custom_game_flag)
                         c100, c200 = c100_temp, c200_temp
                     else:
                         coach_lobby_map[0] = None     # 로비 밖이면 옛 방의 맵값을 버린다(남은 값이 다음 방을 막지 않게)
@@ -15411,7 +15511,8 @@ def lcu_core_backend_loop():
                 for p in temp_blue + temp_red:
                     if p.get('puuid'): global_pos_map[p['puuid'].strip().lower()] = p['chosen_pos_icon']
 
-            lobby_fingerprint = "".join([str(p['puuid']) for p in temp_blue + temp_red])
+            # [v84.38.12b id 443·444] 팀 구분·선택 포지션·자리까지 포함한 지문
+            lobby_fingerprint = _lobby_roster_fp(temp_blue, temp_red)
             # 🎙 [v83.83] 인게임 AI 브리핑 — 판당 1회, 데몬 스레드만 띄워 폴링을 막지 않는다(자체 5초 스로틀).
             #   로딩창(GameStart)에서도 부른다: 2999 라이브 API 는 로딩이 끝나야 응답하므로, GameStart 때는
             #   LCU 로스터·확정 픽(playerChampionSelections·lock_champs)만으로 브리핑을 만들어 로딩 중에 읽는다.

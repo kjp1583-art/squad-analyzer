@@ -952,6 +952,11 @@
       const mEl = st.querySelector('.mdp');
       if (mEl && animOn()) {
         mEl.classList.add('is-opening');
+        // [v84.38.12b id 431] 펼침이 끝나면 is-opening 을 떼어 clip-path 가 남지 않게 한다
+        //   (열림 순간 창이 흐릿해지던 원인 — will-change 합성 레이어/clip-path 잔존 제거)
+        mEl.addEventListener('animationend', (ev) => {
+          if (ev.target === mEl && ev.animationName === 'mdpSpread') mEl.classList.remove('is-opening');
+        }, { once: true });
         const line = document.createElement('i');
         line.className = 'mdp-draw';
         line.setAttribute('aria-hidden', 'true');
@@ -965,7 +970,7 @@
         MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 1040);  // [18차 id 255] 열기 선 0.86s + 0.06s 지연
       }
     } else {
-      // 이미 열린 창 — 내용만 교체하고 열림 애니메이션은 다시 재생하지 않는다(.is-update 는 mdpIn 도 끈다)
+      // 이미 열린 창 — 내용만 교체하고 열림 애니메이션은 다시 재생하지 않는다(.is-update)
       const hold = document.createElement('div');
       hold.innerHTML = mdpHtml(m);
       const next = hold.firstElementChild;

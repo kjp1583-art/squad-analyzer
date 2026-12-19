@@ -471,9 +471,8 @@
           ico.textContent = '⚔';
           const val = document.createElement('b');
           val.textContent = String(slot.power);
-          const lab = document.createElement('em');
-          lab.textContent = '전투력';
-          pill.append(ico, lab, val);
+          // [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 제거 — 아이콘+수치만
+          pill.append(ico, val);
           sub.appendChild(pill);
         }
         if (!sub.childNodes.length) sub.textContent = '기록 없음';

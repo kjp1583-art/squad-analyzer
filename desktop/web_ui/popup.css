@@ -626,14 +626,15 @@ html[data-anim="off"] .mpop{animation:none}
     0 0 0 1px color-mix(in srgb, var(--mp) 20%, transparent),
     0 0 44px color-mix(in srgb, var(--mp) 16%, transparent),   /* 🏗️ [22차 id 278] 큰 발광은 재합성 비용이 커 깜빡임을 키운다 — 한 단계 낮춤 */
     inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
-  animation:mdpIn .22s ease both;
+  /* [v84.38.12b id 431] transform scale(mdpIn) · will-change/합성 레이어로 인한 열림 순간 흐릿함 제거 —
+     열림 효과는 아래 .is-opening(mdpSpread) 이 담당한다. */
 }
 .mdp[data-side="red"]{--mp:var(--red); --mp-fg:var(--red-fg)}
 @keyframes mdpIn{from{opacity:.4; transform:scale(.994)} to{opacity:1; transform:none}}
 .mdp::before{content:""; position:absolute; left:26px; right:26px; top:0; height:2px; border-radius:2px; z-index:3;
   background:linear-gradient(90deg, transparent, var(--mp) 18%, var(--mp) 82%, transparent);
   box-shadow:0 0 11px color-mix(in srgb, var(--mp) 72%, transparent)}   /* 🏗️ [22차 id 278] 18px → 11px */
-/* 🏗️ [22차 id 278] 이미 열린 창의 내용만 바꿔 끼울 때(.is-update)는 열림 애니메이션(mdpIn)을 다시 재생하지 않는다 */
+/* 🏗️ [22차 id 278] 이미 열린 창의 내용만 바꿔 끼울 때(.is-update)는 열림 애니메이션을 다시 재생하지 않는다 */
 .mdp.is-update{animation:none}
 
 .mdp-head{flex:0 0 104px; display:flex; flex-direction:column; justify-content:center; gap:2px;
@@ -911,9 +912,9 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp.is-opening{transform-origin:center center; animation:mdpSpread .86s cubic-bezier(.22,.8,.28,1) .06s both} /* 🏗️ [18차 id 255] 0.64 → 0.86s */
 .mdp.is-closing{transform-origin:center center; pointer-events:none;
   animation:mdpFold .62s cubic-bezier(.4,0,.6,1) both}
-/* 🏗️ [23차 id 289] 펼침·접힘 동안만 합성 레이어를 미리 잡아 clip-path 애니메이션이
-   전체 화면 재그리기로 번지지 않게 한다(평소에는 메모리 낭비를 피하려고 풀어 둔다). */
-.mdp.is-opening,.mdp.is-closing{will-change:clip-path,opacity}
+/* 🩹 [v84.38.12b id 431] 상세 팝업을 열 때 창이 잠깐 흐릿해지던 버그 수정 —
+   will-change 로 합성 레이어를 잡으면 clip-path 펼침 동안 WebView2 가
+   그 레이어를 낮은 해상도로 래스터화해 글자가 뭉개졌다. will-change 를 걸지 않는다. */
 /* 🏗️ [17차 id 247] 열고 닫는 애니메이션을 조금 더 천천히 — 0.52/0.50s → 0.64/0.62s (약 20% 여유) */
 /* 🏗️ [16차 id 239-4-1] 가로선 끝 색이 탁해지던 원인 = 양 끝 8% 투명 그라데이션(배경이 비쳐 색이 변질).
    그라데이션을 없애고 팀 색 원색 그대로 끝까지 칠한다. */
