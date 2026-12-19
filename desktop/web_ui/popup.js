@@ -813,15 +813,13 @@
   }
   // 🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 수집 상태 안내 — B·C(랭크 합산) 기준에서만
   //   · collecting = 지금 수집 중(백그라운드 완료 시 1초 폴링으로 자동 최신화)
-  //   · missing    = 아직 미수집
+  //   · missing    = 아직 미수집 — 안내를 띄우지 않는다(사용자 요청으로 문구 삭제)
   function mdpRankNoteHtml(m) {
     if (displayPreset() !== 'ahri' || abcScope() === 'A') return '';
     const rs = String((m && m.rankState) || '');
-    if (!rs || rs === 'ready') return '';
-    const txt = rs === 'collecting'
-      ? '솔랭·자랭 전적 수집 중… 완료되면 자동으로 반영돼요'
-      : '솔랭·자랭 전적 미수집 — 수집되면 자동으로 반영돼요';
-    return `<div class="mdp-ranknote${rs === 'collecting' ? ' is-collecting' : ' is-missing'}" data-rank-state="${esc(rs)}" role="status">${txt}</div>`;
+    if (rs !== 'collecting') return '';
+    const txt = '솔랭·자랭 전적 수집 중… 완료되면 자동으로 반영돼요';
+    return `<div class="mdp-ranknote is-collecting" data-rank-state="${esc(rs)}" role="status">${txt}</div>`;
   }
   function mdpScopeLane(m, pos) {
     if (displayPreset() !== 'ahri') return null;
@@ -954,7 +952,7 @@
         </div>
         <div class="mdp-col">
           <div class="mdp-sh"><h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div> <!-- [v84.38.13b id 438] 우측 부제 제거 · [v84.38.14b id 455-2] 아리 프리셋 A/B/C -->
-          ${mdpRankNoteHtml(m)} <!-- [v84.38.16.1b] 솔랭·자랭 전적 수집 중/미수집 안내 -->
+          ${mdpRankNoteHtml(m)} <!-- [v84.38.16.1b] 솔랭·자랭 전적 수집 중 안내 -->
           <div class="mdp-blocks">${POS_ORDER.map((p) => mdpLaneBlock(m, p)).join('')}</div>
         </div>
       </div>
