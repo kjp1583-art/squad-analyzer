@@ -1419,6 +1419,20 @@ window.SGG_DC_BOOT=(function(){
   .np-todo{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 16px}
   .np-todo div{display:flex;gap:8px;align-items:flex-start;font-size:var(--fs-sm);line-height:1.55;padding:4px 0}
   .np-todo .bx{flex:none;width:15px;height:15px;border:1.5px solid var(--ink);border-radius:2px;margin-top:3px}
+  /* 📰 [2026-12-19 사장님 「새 표준안으로 바꿔줘」] 7단 표준 호 — 3줄 요약·숫자표·주인공 한마디·단신·관전 포인트. summary_lines 가 없는 옛 호는 예전 지면 그대로 */
+  .np-sum{list-style:none;margin:12px 0 0;padding:0;counter-reset:npsum}
+  .np-sum li{counter-increment:npsum;position:relative;padding:5px 0 5px 30px;font-size:16px;line-height:1.6;color:var(--ink);border-bottom:1px dotted var(--soft)}
+  .np-sum li:last-child{border-bottom:0}
+  .np-sum li::before{content:counter(npsum);position:absolute;left:0;top:6px;width:20px;height:20px;border:1.5px solid var(--acc);color:var(--acc);border-radius:50%;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center}
+  .np-num td.s{color:var(--ink3);font-size:var(--fs-xs);text-align:right;white-space:nowrap;padding-left:8px}
+  .np-num td.v{font-weight:800;padding-left:8px}
+  .np-iv .np-person{max-width:560px}
+  .np-iv .later{color:var(--ink3);font-size:var(--fs-xs);margin-left:4px}
+  .np-snack{list-style:none;margin:0;padding:0}
+  .np-snack li{font-size:var(--fs-sm);line-height:1.6;padding:4px 0 4px 14px;position:relative;border-bottom:1px dotted var(--soft)}
+  .np-snack li:last-child{border-bottom:0}
+  .np-snack li::before{content:"▪";position:absolute;left:0;color:var(--acc)}
+  .np-watch .tg{flex:none;font-size:11px;font-weight:900;border:1px solid var(--ink);padding:0 5px;border-radius:2px;margin-top:3px;letter-spacing:1px}
   .np details{margin-top:14px;font-size:var(--fs-sm);color:var(--ink2)}
   .np summary{cursor:pointer;font-weight:800;color:var(--ink)}
   .np details ul{margin:6px 0 0;padding-left:18px;line-height:1.65}
@@ -1457,7 +1471,7 @@ window.SGG_DC_BOOT=(function(){
   .np-foot{margin-top:18px;border-top:1px solid var(--rule);padding-top:8px;font-size:var(--fs-xs);color:var(--ink3);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;line-height:1.5}
   .np-empty{padding:40px 10px;text-align:center;color:var(--ink2);font-size:15px;line-height:1.7}
   @media(max-width:860px){.np-body{grid-template-columns:1fr}.np-top{grid-template-columns:1fr}.np-top .np-fig{order:-1}.np-hl{font-size:30px}}
-  @media(max-width:680px){.np{padding:14px 13px 20px}.np-name{font-size:34px;letter-spacing:8px}.np-hl{font-size:26px}.np-lead{font-size:15px}.np-ears{display:none}.np-arts{grid-template-columns:1fr}.np-art+.np-art::before{display:none}
+  @media(max-width:680px){.np{padding:14px 13px 20px}.np-name{font-size:34px;letter-spacing:8px}.np-hl{font-size:26px}.np-lead{font-size:15px}.np-sum li{font-size:15px}.np-num td.s{white-space:normal}.np-ears{display:none}.np-arts{grid-template-columns:1fr}.np-art+.np-art::before{display:none}
     .np-colm{grid-template-columns:1fr}.np-colm .who{display:flex;gap:10px;align-items:center;text-align:left}.np-colm .who .av{width:48px;height:48px;font-size:24px;margin:0}.np-stamp{font-size:24px;right:6px;top:6px}
     .np-people{grid-template-columns:1fr}.np-todo{grid-template-columns:1fr}}
   @media (prefers-reduced-motion: no-preference){.np-tease{transition:box-shadow .18s ease}}
@@ -9010,7 +9024,7 @@ function newsTeaserHtml(){   // 홈 1면 미리보기(자동매칭 자리)
   }
   const mainEv=(W.events||[]).filter(e=>!_npIsBrjEv(e));
   const top=mainEv[0]||null;
-  const lead=top&&top.body?top.body:(W.summary||"");
+  const lead=_npIsStd(W)?W.summary_lines.filter(Boolean).slice(0,3).join(" "):(top&&top.body?top.body:(W.summary||""));   // 📰 7단 호는 3줄 요약을 미리보기로
   /* 📰 [2026-11-23 사장님 「메인의 주간스쿼드도 뉴스 포털처럼 이런저런 세부내용을 살짝씩 보여 주고, 누르고 싶어지게」]
      왼쪽 = 1면 큰 카드(제목 + 기사 앞부분 + 「이어 읽기」) — 눌러서 지면으로 간다.
      ⚔️ [2026-12-16 사장님 「빨간칠한 곳 내용 지우고 내전출석·출석취소·막판선언·진행자보드 4가지 버튼 큼지막하게」]
@@ -9441,6 +9455,28 @@ function _npAfterRender(W){
   try{ const to=_npTo((W.week||{}).to); if(to&&document.getElementById("cmtList_news")) loadComments("뉴스:"+to,"_news"); if(to) _npRxLoad(to); }catch(e){}
   try{ if(BRJ_MARKET===null&&typeof loadBrjMarket==="function"&&document.getElementById("npMarket")) loadBrjMarket().then(r=>{ BRJ_MARKET=r; const el=document.getElementById("npMarket"); if(el) el.innerHTML=_npMarketInner(); }); }catch(e){}
 }
+function _npIsStd(W){ return !!(W&&Array.isArray(W.summary_lines)&&W.summary_lines.filter(Boolean).length); }   // 📰 [2026-12-19] 7단 표준 호인가(봇이 summary_lines 를 싣기 시작한 호부터)
+function _npWatchOf(W){ const w=Array.isArray(W.watch)?W.watch[0]:W.watch; return (w&&typeof w==="object")?{recall:String(w.recall||""),next:String(w.next||"")}:{recall:"",next:""}; }
+function _npStdMain(W,to){   // 📰 7단 표준 — 핵심 경기 → 숫자로 보는 주간 → 주인공 한마디 → 단신 → 다음 주 관전 포인트(표준안 §3.1 순서 고정)
+  const wk=W.week||{};
+  const ev=(W.events||[]).filter(e=>e&&(e.title||e.body)&&!_npIsBrjEv(e)).slice(0,2);
+  const key=ev.length?`<div class="np-sec"><h3 class="np-serif">핵심 경기 <span class="cnt">${ev.length}</span></h3><div class="np-arts">${ev.map((e,i)=>`<article class="np-art">${i?_npPhoto(e,W,120):""}<span class="np-kicker">${esc(e.section||"클랜")}</span><h3 class="np-serif">${esc(e.emoji||"")} ${esc(e.title||"")}</h3><p>${mdLite(e.body||"")}</p></article>`).join("")}</div></div>`:"";
+  const nums=(W.numbers||[]).filter(r=>r&&r.label&&r.value);
+  const numHtml=nums.length?`<div class="np-sec"><h3 class="np-serif">숫자로 보는 주간</h3><table class="np-stat np-num"><tr><th>항목</th><th>수치</th><th style="text-align:right">표본</th></tr>${nums.map(r=>`<tr><td>${esc(r.label)}</td><td class="v">${esc(r.value)}</td><td class="s">${esc(r.sample||"")}</td></tr>`).join("")}</table></div>`:"";
+  const iv=W.interview&&typeof W.interview==="object"?W.interview:null;
+  let ivHtml="";
+  if(iv&&iv.name&&(iv.answer||iv.fallback)){
+    const k=_wkrvKey(iv.name); const ch=k?_npMainChamp(k,wk):""; const sp=_npSplash(ch);
+    const ph=sp?`<div class="ph" style="background-image:url('${escAttr(sp)}')"></div>`:`<div class="ph">🎙️</div>`;
+    const said=iv.answered&&iv.answer?`“${mdLite(iv.answer)}”`:`${mdLite(iv.fallback)}<span class="later">(한 줄 인터뷰는 다음 호에)</span>`;
+    ivHtml=`<div class="np-sec np-iv"><h3 class="np-serif">주인공 한마디</h3><div class="np-person">${ph}<div style="min-width:0">${_npName(iv.name,"nm")}<div class="ln">${said}</div>${_npRxBar(to,"주인공",["👏","🫡"])}</div></div></div>`;
+  }
+  const sn=(W.snacks||[]).filter(Boolean).slice(0,2);
+  const snHtml=sn.length?`<div class="np-sec"><h3 class="np-serif">단신</h3><ul class="np-snack">${sn.map(x=>`<li>${mdLite(x)}</li>`).join("")}</ul></div>`:"";
+  const w=_npWatchOf(W);
+  const wHtml=(w.recall||w.next)?`<div class="np-sec np-watch"><h3 class="np-serif">다음 주 관전 포인트</h3><div class="np-todo">${w.recall?`<div><span class="tg">회수</span><span>${mdLite(w.recall)}</span></div>`:""}${w.next?`<div><span class="tg">예고</span><span>${mdLite(w.next)}</span></div>`:""}</div></div>`:"";
+  return key+numHtml+ivHtml+snHtml+wHtml;
+}
 function newsPageHtml(W,opt){
   opt=opt||{}; const wk=W.week||{}, T=W.teacher||{}, G=W.grade||{}, wt=_npWeather(G.letter);
   const issue=_npIssueNo(W), to=_npTo(wk.to), target=to?"뉴스:"+to:"";
@@ -9454,8 +9490,11 @@ function newsPageHtml(W,opt){
       <div class="np-body" style="grid-template-columns:1fr"><div class="np-side" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))"><div class="np-box"><h3>이번 주 클랜 날씨</h3><div class="np-weather"><span class="ic">${wt.ic}</span><div><div class="wt">${esc(wt.t)}</div><div class="wr">${esc(wt.d)}</div></div></div></div><div class="np-box"><h3>광고</h3><div id="npAds">${_npAdsInner()}</div></div></div></div>
       ${target?_npCommentsBox(target):""}${back}</div>`;
   }
-  const ev=(W.events||[]).filter(e=>e&&(e.title||e.body)&&!_npIsBrjEv(e)); const top=ev[0]||null, rest=ev.slice(1);
-  const topHtml=top?`<div class="np-top"><div style="min-width:0"><span class="np-kicker">1면 ${top.section?`· ${esc(top.section)}`:""}</span><h1 class="np-hl np-serif">${esc(W.headline||top.title||"")}</h1>
+  const STD=_npIsStd(W);
+  const ev=(W.events||[]).filter(e=>e&&(e.title||e.body)&&!_npIsBrjEv(e)); const top=ev[0]||null, rest=STD?[]:ev.slice(1);
+  const topHtml=STD?`<div class="np-top"${top?"":` style="grid-template-columns:1fr"`}><div style="min-width:0"><span class="np-kicker">1면${top&&top.section?` · ${esc(top.section)}`:""}</span><h1 class="np-hl np-serif">${esc(W.headline||(top&&top.title)||"")}</h1>
+      <ol class="np-sum">${W.summary_lines.filter(Boolean).slice(0,3).map(x=>`<li>${mdLite(x)}</li>`).join("")}</ol><div class="np-byline">주간스쿼드 편집국 · ${esc(wk.label||"")} ${esc(issue)}</div></div>${top?_npPhoto(top,W,200):""}</div>`
+    :top?`<div class="np-top"><div style="min-width:0"><span class="np-kicker">1면 ${top.section?`· ${esc(top.section)}`:""}</span><h1 class="np-hl np-serif">${esc(W.headline||top.title||"")}</h1>
       ${W.headline&&top.title&&top.title!==W.headline?`<div class="np-serif" style="font-size:17px;font-weight:800;margin-top:8px;color:var(--ink2)">${esc(top.emoji||"")} ${esc(top.title)}</div>`:""}
       <p class="np-lead">${mdLite(top.body||"")}</p><div class="np-byline">주간스쿼드 편집국 · ${esc(wk.label||"")} ${esc(issue)}</div></div>${_npPhoto(top,W,200)}</div>`
     :`<div class="np-top" style="grid-template-columns:1fr"><div><span class="np-kicker">1면</span><h1 class="np-hl np-serif">${esc(W.headline||"")}</h1>${W.summary?`<p class="np-lead">${mdLite(W.summary)}</p>`:""}</div></div>`;
@@ -9475,14 +9514,14 @@ function newsPageHtml(W,opt){
   const people=(W.students||[]).filter(s=>s&&s.name).map((s,pi)=>{ const key=_wkrvKey(s.name); const ch=key?_npMainChamp(key,wk):""; const sp=_npSplash(ch);
       const ph=sp?`<div class="ph" style="background-image:url('${escAttr(sp)}')"></div>`:`<div class="ph">${esc(s.emoji||"🧑‍🎓")}</div>`;
       return `<div class="np-person">${ph}<div style="min-width:0">${_npName(s.name,"nm")}<div class="ln"><span class="em">${esc(s.emoji||"")}</span>${mdLite(s.line||"")}</div>${_npRxBar(to,"인물"+pi,["👏","🫡"])}</div></div>`; }).join("");
-  const todo=(W.homework||[]).filter(Boolean).map(h=>`<div><span class="bx"></span><span>${mdLite(h)}</span></div>`).join("");
+  const todo=STD&&(_npWatchOf(W).next||_npWatchOf(W).recall)?"":(W.homework||[]).filter(Boolean).map(h=>`<div><span class="bx"></span><span>${mdLite(h)}</span></div>`).join("");   // 7단 호는 숙제 대신 관전 포인트
   const facts=(W.facts||[]).filter(Boolean);
   const readers=((W.stats||{}).readers)||{};   // 봇이 COMMENTS 시트에서 센 호별 독자 댓글 수(다음 호를 만들 때 함께 읽는다)
   const hist=(W.history||[]).filter(h=>h&&h.week).map(h=>{ const g=typeof h.grade==="string"?h.grade:((h.grade||{}).letter||""); const t=_npTo((h.week||{}).to); const rc=t?parseInt(readers[t],10)||0:0;
       return `<div class="np-arch" ${t?`onclick="go('news','${t}')" title="이 호 지면 열기"`:'style="cursor:default"'}><span class="no">${h.issue?`제${parseInt(h.issue,10)}호`:"—"}</span><span class="wk">${esc(h.week.label||"")} ${esc(h.week.from||"")}~${esc(h.week.to||"")}</span><span class="hl">${esc(h.headline||"")}</span>${rc?`<span class="wk" title="독자 댓글">💬${rc}</span>`:""}<span class="g">${esc(g)}</span></div>`; }).join("");
   const old=opt.old?`<div class="np-old"><span>📼 지난 호를 보고 있어요 — ${esc(issue)} · ${esc(wk.label||"")} (${esc(wk.from||"")} ~ ${esc(wk.to||"")})</span><button class="np-btn" onclick="go('news')">최신 호 보기</button></div>`:"";
   return `<div class="np">${mast}${old}${topHtml}
-    <div class="np-body"><div style="min-width:0">${arts?`<div class="np-arts">${arts}</div>`:""}${colm}
+    <div class="np-body"><div style="min-width:0">${STD?_npStdMain(W,to):(arts?`<div class="np-arts">${arts}</div>`:"")}${colm}
       ${people?`<div class="np-sec"><h3 class="np-serif">인물 동정 <span class="cnt">${(W.students||[]).length}명 · 이름을 누르면 프로필로</span></h3><div class="np-people">${people}</div></div>`:""}
       ${todo?`<div class="np-sec"><h3 class="np-serif">다음 주 예고 — 담임의 숙제</h3><div class="np-todo">${todo}</div></div>`:""}
       <div id="npPatch">${_npPatchInner(W)}</div></div>${side}</div>
