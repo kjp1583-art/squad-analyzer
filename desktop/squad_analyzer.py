@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.14b"
+CURRENT_VERSION = "84.38.15b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -18533,42 +18533,95 @@ def _web_synergy_ahri(blue_rows, red_rows):
     syn = idx.get("syn") or {}
     h2h = idx.get("h2h") or {}
 
+    # 🦊 [v84.38.15b id 468] 현재 팀 구분 없이 대기실 10명 중 모든 쌍을 확인한다 —
+    #   · 고승률 시너지 : 같은 팀으로 함께 뛴 기록(syn) 20판 이상 & 승률 65% 이상
+    #   · 역시너지 경보 : syn 20판 이상 & 승률 35% 이하
+    #   · 인간상성      : 맞대결(h2h) 20판 이상 & 불리한 쪽 승률 25% 이하(1:3 이상 열세) — 불리한 쪽이 기준(a)
+    _members = list(blue) + list(red)
     good, bad, nem = [], [], []
-    for team in (blue, red):
-        for i in range(len(team)):
-            for j in range(i + 1, len(team)):
-                na, ka, tname = team[i]; nb, kb, _ = team[j]
-                if ka == kb: continue
-                k = (ka, kb) if ka < kb else (kb, ka)
-                rec = syn.get(k)
-                if not rec: continue
+    for _i in range(len(_members)):
+        na, ka, sa_side = _members[_i]
+        for _j in range(_i + 1, len(_members)):
+            nb, kb, sb_side = _members[_j]
+            if ka == kb:
+                continue
+            k = (ka, kb) if ka < kb else (kb, ka)
+            rec = syn.get(k)
+            if rec:
                 g = int(rec[0] or 0); wf = int(rec[1] or 0)
-                if g < 20: continue
-                wa = wf if k[0] == ka else g - wf
-                wr = 100.0 * wa / g
-                item = {"team": tname, "a": na, "b": nb, "games": g, "wins": wa,
-                        "losses": g - wa, "wr": round(wr, 1)}
-                if wr >= 65.0: good.append(item)
-                elif wr <= 35.0: bad.append(item)
-    for nb, kb, _ in blue:
-        for nr, kr, _ in red:
-            if kb == kr: continue
-            k = (kb, kr) if kb < kr else (kr, kb)
+                if g >= 20:
+                    wa = wf if k[0] == ka else g - wf     # 같은 팀 동반 기록 — 두 사람 승패가 같다
+                    wr = 100.0 * wa / g
+                    item = {"team": sa_side, "a": na, "b": nb, "games": g, "wins": wa,
+                            "losses": g - wa, "wr": round(wr, 1)}
+                    if wr >= 65.0: good.append(item)
+                    elif wr <= 35.0: bad.append(item)
             rec = h2h.get(k)
-            if not rec: continue
-            g = int(rec[0] or 0); wf = int(rec[1] or 0)
-            if g < 20: continue
-            wb = wf if k[0] == kb else g - wf
-            wr_b = 100.0 * wb / g
-            if wr_b <= 25.0:              # 블루가 밀린다 → 레드가 우세
-                nem.append({"team": "red", "a": nr, "b": nb, "games": g, "wins": g - wb,
-                            "losses": wb, "wr": round(100.0 - wr_b, 1)})
-            elif wr_b >= 75.0:            # 레드가 밀린다 → 블루가 우세
-                nem.append({"team": "blue", "a": nb, "b": nr, "games": g, "wins": wb,
-                            "losses": g - wb, "wr": round(wr_b, 1)})
+            if rec:
+                g = int(rec[0] or 0); wf = int(rec[1] or 0)
+                if g >= 20:
+                    wa = wf if k[0] == ka else g - wf
+                    wr_a = 100.0 * wa / g
+                    # 🦊 [v84.38.15b id 465] 인간상성은 불리한 쪽(승률 25% 이하로 밀리는 사람)을 기준(a)으로 표기
+                    if wr_a <= 25.0:              # a(na)가 밀린다
+                        nem.append({"team": sa_side, "a": na, "b": nb, "games": g, "wins": wa,
+                                    "losses": g - wa, "wr": round(wr_a, 1)})
+                    elif wr_a >= 75.0:            # b(nb)가 밀린다
+                        nem.append({"team": sb_side, "a": nb, "b": na, "games": g, "wins": g - wa,
+                                    "losses": wa, "wr": round(100.0 - wr_a, 1)})
     good.sort(key=lambda x: (-x["wr"], -x["games"], x["a"], x["b"]))
     bad.sort(key=lambda x: (x["wr"], -x["games"], x["a"], x["b"]))
-    nem.sort(key=lambda x: (-x["games"], -x["wr"], x["a"], x["b"]))
+    nem.sort(key=lambda x: (-x["games"], x["wr"], x["a"], x["b"]))
+
+    # 🦊 [v84.38.15b id 467] 개인별 시너지·상대전적 — 대기실 10명 각각의 파트너별 기록(전체 클랜 = _CLAN_IDX syn/h2h)
+    #   · 한 번만 전체 syn/h2h 를 훑어 대기실 멤버가 낀 쌍만 모은다(매 폴링 비용 최소화)
+    #   · 승률 높은 순(동률이면 판수 많은 순) 정렬 · 멤버당 최대 60명
+    _bk = idx.get("by_pu") or {}
+    _gn = idx.get("grp_names") or {}
+
+    def _pname(k):
+        e = _bk.get(k) or {}
+        nm = str(e.get("name") or "").strip()
+        if nm:
+            return nm
+        try:
+            g = _gn.get(k)
+            if g:
+                return sorted(g)[0]
+        except Exception:
+            pass
+        return str(k or "")
+
+    _mem_keys = set(k for _nm, k, _sd in (blue + red))
+    _psyn, _ph2h = {}, {}
+    for _src, _bucket in ((syn, _psyn), (h2h, _ph2h)):
+        for _pair, _rec in (_src or {}).items():
+            try:
+                _ka, _kb = _pair
+            except Exception:
+                continue
+            if _ka not in _mem_keys and _kb not in _mem_keys:
+                continue
+            try:
+                _g = int(_rec[0] or 0); _wf = int(_rec[1] or 0)
+            except Exception:
+                continue
+            if _g <= 0:
+                continue
+            for _me, _ot in ((_ka, _kb), (_kb, _ka)):
+                if _me not in _mem_keys or _me == _ot:
+                    continue
+                _w = _wf if _ka == _me else _g - _wf
+                _bucket.setdefault(_me, []).append({"name": _pname(_ot), "games": _g, "wins": _w,
+                                                     "losses": _g - _w, "wr": round(100.0 * _w / _g, 1)})
+        for _k in list(_bucket):
+            _bucket[_k].sort(key=lambda x: (-x["wr"], -x["games"], x["name"]))
+            _bucket[_k] = _bucket[_k][:60]
+    personal = {
+        "members": [{"name": nm, "side": side} for nm, _k, side in (blue + red)],
+        "syn": {nm: _psyn.get(k, []) for nm, k, _side in (blue + red)},
+        "h2h": {nm: _ph2h.get(k, []) for nm, k, _side in (blue + red)},
+    }
 
     def _card(key, title, icon, tone, empty_pill, pairs, fmt):
         lines = [fmt(p) for p in pairs[:8]]
@@ -18577,13 +18630,19 @@ def _web_synergy_ahri(blue_rows, red_rows):
                 "pill": (empty_pill if quiet else "주의"), "lines": lines or ["- 특이사항 없음"],
                 "quiet": bool(quiet), "pairs": pairs}
 
+    def _sn(nm):
+        # [v84.38.15b id 468] 닉네임 옆 #태그를 표기하지 않는다 — 순수 게임명만
+        return (str(nm or "").split("#")[0]).strip() or str(nm or "")
+
+    # [v84.38.15b id 468] 줄 앞 이모지(불꽃·경고·해골) 제거 — 닉네임(순수 게임명)과 기록만
     return {
         "good": _card("good", "고승률 시너지", "flame", "good", "안정적", good,
-                      lambda p: f"🔥 {p['a']}·{p['b']} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
+                      lambda p: f"{_sn(p['a'])}·{_sn(p['b'])} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
         "bad": _card("bad", "역시너지 경보", "warn", "warn", "평온", bad,
-                     lambda p: f"⚠ {p['a']}·{p['b']} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
+                     lambda p: f"{_sn(p['a'])}·{_sn(p['b'])} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
         "nemesis": _card("nemesis", "인간상성", "swords", "danger", "평온", nem,
-                         lambda p: f"💀 {p['a']}{_ga(p['a'])} {p['b']} 상대로 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
+                         lambda p: f"{_sn(p['a'])}{_ga(_sn(p['a']))} {_sn(p['b'])} 상대로 {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
+        "personal": personal,
     }
 
 

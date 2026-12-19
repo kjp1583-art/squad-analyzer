@@ -2882,9 +2882,12 @@ class TenthBuild10Test(unittest.TestCase):
 
     def test_id188_close_paths(self):
         js = self.popup_js
-        self.assertIn("e.target.closest('.mdp')", js, "팝업 몸통 클릭 → 닫힘")
+        # [v84.38.15b id 460-2] 아무 데나 클릭 시 닫히던 기능 제거 — ✕ 버튼만 닫는다
+        self.assertIn("e.target.closest('.mdp-x')", js, "✕ 버튼 클릭 → 닫힘")
+        self.assertNotIn("if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }", js,
+                         "팝업 몸통 아무 클릭 → 닫힘 제거")
         self.assertIn("mdpClose(); return;", js, "ESC → 상세 팝업 먼저 닫기")
-        self.assertIn(".closest('.mdp-stage')", js, "바깥 클릭 판정")
+        self.assertIn(".closest('.mdp-stage')", js, "바깥 클릭 판정(매치업 제외 영역)")
 
     # ── id 188 데이터: 라인별 판수·비중·픽 ──────────────────────────
     def test_id188_lanes_builder(self):
@@ -3163,8 +3166,12 @@ class EleventhBuild11Test(unittest.TestCase):
     def test_id197_detail_open_close_animation(self):
         js = self.popup_js
         self.assertIn("el.classList.add('is-closing')", js)
-        self.assertIn("MDP.timer = setTimeout(finish, 640);", js, "닫기 선 접힘(0.62s) 뒤 숨김 — 17차 id 247")
+        # [v84.38.15b id 459] 닫기 선 접힘(0.62s) 뒤 숨김 — 타이머는 공용 상수 MDP_CLOSE_MS(640)
+        self.assertIn("const MDP_CLOSE_MS = 640;", js)
+        self.assertIn("MDP.timer = setTimeout(finish, MDP_CLOSE_MS);", js, "닫기 선 접힘(0.62s) 뒤 숨김 — 17차 id 247")
         self.assertIn("clearTimeout(MDP.timer);", js)
+        self.assertIn("const MDP_LINE_MS = 390;", js, "열기: 선·점이 그어지고 사라지는 38% 지점")
+        self.assertIn("MDP.waitTimer = setTimeout(() => {", js, "선이 사라지는 순간 본체 표시")
         css = self.popup_css
         # [v84.38.14b id 447-1] 팝업 본체(.mdp)에는 clip-path·opacity·transform 애니메이션을 걸지 않는다 —
         #   열림/닫힘 연출은 가로선·점(.mdp-draw/.mdp-dot)만 담당한다.
@@ -3741,15 +3748,18 @@ class FourteenthBuild14Test(unittest.TestCase):
     def test_id214_2_mdp_line_color_kept(self):
         js = self.js
         close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
-        self.assertIn("line.className = 'mdp-draw is-folding';", close, "닫힐 때도 팀 색 선")
-        self.assertIn("MDP.timer = setTimeout(finish, 640);", close, "[17차 id 247] 접힉 0.62s 를 끝까지 재생")
+        # [v84.38.15b id 459] 닫힘: 본체 즉시 숨김 + 선·점이 첫 프레임부터 보이며 가운데로 수축
+        self.assertIn("pair[0].classList.add('is-folding');", close, "닫힐 때도 팀 색 선")
+        self.assertIn("pair[1].classList.add('is-folding');", close, "가운데 빛도 함께")
+        self.assertIn("MDP.timer = setTimeout(finish, MDP_CLOSE_MS);", close, "[17차 id 247] 접힉 0.62s 를 끝까지 재생")
         css = self.css
         self.assertIn(".mdp-draw.is-folding{animation:mdpFoldLine", css)
         self.assertIn("@keyframes mdpFoldLine{", css)
         self.assertIn("@keyframes mdpDotFold{", css)
         line = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("62%{transform:scaleX(1); opacity:1}", line, "접히는 동안 색이 살아 있다")
+        self.assertIn("0%{transform:scaleX(1); opacity:1}", line, "15b: 첫 프레임부터 색이 살아 있다(빈 화면 뒤 튀어나오던 오류 제거)")
         self.assertIn("100%{transform:scaleX(0); opacity:0}", line, "그 뒤 가운데로 줄어든다")
+        self.assertNotIn("56%{transform:scaleX(1); opacity:0}", line, "14b 의 0~56% 숨김 구간 제거")
         # [v84.38.14b id 447-1] 본체 clip-path 펼침/접힘은 제거됐다
         self.assertNotIn("@keyframes mdpSpread{", css)
         self.assertNotIn("@keyframes mdpFold{", css)
@@ -4019,7 +4029,7 @@ class FifteenthBuild15Test(unittest.TestCase):
         self.assertIn("MDP.pending = null;", close)
         self.assertIn("requestAnimationFrame(() => { if (MDP.name === pend.name) mdpRender(); });", close,
                       "닫힌 뒤 새 인물로 다시 연다")
-        self.assertIn("MDP.timer = setTimeout(finish, 640);", close, "닫힘 애니메이션(0.62s)을 끝까지 재생한 뒤")
+        self.assertIn("MDP.timer = setTimeout(finish, MDP_CLOSE_MS);", close, "닫힘 애니메이션(0.62s)을 끝까지 재생한 뒤")
         self.assertIn("mdpMarkRow(pend.row || null);", close, "새 인물을 목록에 표시")
 
     # ── 8. id 232 매치업 팝업 그림자 연하게 ────────────────────────────
@@ -4162,9 +4172,10 @@ class SixteenthBuild16Test(unittest.TestCase):
         self.assertIn("38%{transform:scaleX(1); opacity:0}", kf, "19차 id 259: 창이 펼쳐지기 시작하는 38%와 동시에 사라진다")
         self.assertNotIn("64%{", kf, "예전 384ms 까지 선이 남아 있던 지점 제거")
         fold = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("56%{transform:scaleX(1); opacity:0}", fold, "접히는 동안 앞서 나오지 않는다")
-        self.assertIn("62%{transform:scaleX(1); opacity:1}", fold, "창이 가로줄이 되는 순간 나타난다")
+        # [v84.38.15b id 459] 본체 즉시 숨김 — 선은 첫 프레임부터 보이며 바로 가운데로 줄어든다
+        self.assertIn("0%{transform:scaleX(1); opacity:1}", fold, "15b: 첫 프레임부터 보인다")
         self.assertIn("100%{transform:scaleX(0); opacity:0}", fold)
+        self.assertNotIn("56%{transform:scaleX(1); opacity:0}", fold)
 
     # ── 7. id 239-4-4 가로선 가운데 빛(매치업 mpop-dot 처럼) ───────────
     def test_id239_4_center_glow(self):
@@ -4180,13 +4191,15 @@ class SixteenthBuild16Test(unittest.TestCase):
         self.assertIn(".mdp-stage .mdp-dot.is-folding{animation:mdpDotFold", css)
         self.assertIn("@keyframes mdpDotIn{", css)
         self.assertIn("@keyframes mdpDotFold{", css)
-        # 선의 scaleX 에 찌그러지지 않도록 별도 요소로 붙인다
+        # 선의 scaleX 에 찌그러지지 않도록 별도 요소로 붙인다 — [v84.38.15b id 459·460-1] 공용 헬퍼 mdpLinePair
+        helper = js.split("function mdpLinePair()", 1)[1].split("function mdpMember", 1)[0]
+        self.assertIn("line.className = 'mdp-draw';", helper)
+        self.assertIn("dot.className = 'mdp-dot';", helper)
         render = js.split("function mdpRender()", 1)[1].split("st.onclick", 1)[0]
-        self.assertIn("dot.className = 'mdp-dot';", render)
-        self.assertIn("st.appendChild(dot);", render)
+        self.assertIn("st.appendChild(pair[1]);", render)
         close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
         self.assertIn("$$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());", close)
-        self.assertIn("dot.className = 'mdp-dot is-folding';", close)
+        self.assertIn("pair[1].classList.add('is-folding');", close)
         # 라이트에도 점 발광이 있되 선과 같은 수준으로만
         light_dot = css.split('html[data-light="1"] .mdp-dot{', 1)[1].split("}", 1)[0]
         self.assertIn("0 0 40px 12px", light_dot)
@@ -4278,7 +4291,8 @@ class SeventeenthBuild17Test(unittest.TestCase):
         self.assertNotIn("}, true);", js, "캡처 단계 리스너는 여전히 없다(버블 단계만)")
         # 🏗️ 19차 id 261: 문서 클릭 리스너가 대기실 상세 + 매치업 팝업의 바깥 클릭 닫기를 함께 맡는다
         seg = js.split("document.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
-        self.assertIn("mdpClose();", seg, "대기실 상세 바깥 클릭 닫기는 유지")
+        # [v84.38.15b id 460-2] 대기실 상세 바깥 클릭 닫기는 제거됐다(매치업 닫기만 유지)
+        self.assertNotIn("mdpClose();", seg, "15b: 대기실 상세 바깥 클릭 닫기 제거")
         self.assertIn("closeAll();", seg, "19차 id 261: 매치업 팝업 바깥 클릭 닫기 복구")
         self.assertIn("if (!S.blue && !S.red) return;", seg)
         # 슬롯 클릭은 반대편 팀 창을 그대로 열고 닫을 수 있다
@@ -4299,9 +4313,11 @@ class SeventeenthBuild17Test(unittest.TestCase):
         self.assertIn(".mdp-draw.is-folding{animation:mdpFoldLine .62s", css)
         self.assertIn(".mdp-stage .mdp-dot.is-folding{animation:mdpDotFold .62s", css)
         js = self.js
-        self.assertIn("MDP.timer = setTimeout(finish, 640);", js, "JS 타이머도 0.62s 에 맞춘다")
-        self.assertIn("line.remove(); dot.remove(); }, 700);", js)
-        self.assertIn("line.remove(); dot.remove(); }, 1040);", js, "열기 선 타이머도 0.86s+0.06s")
+        self.assertIn("MDP.timer = setTimeout(finish, MDP_CLOSE_MS);", js, "JS 타이머도 0.62s 에 맞춘다")
+        self.assertIn("MDP_CLOSE_MS = 640;", js)
+        self.assertIn("pair[0].remove(); pair[1].remove(); }, 700);", js)
+        self.assertIn("MDP_LINE_MS = 390;", js, "열기 선·점이 사라지는 38% 지점(0.86s*0.38 + 0.06s)")
+        self.assertIn("}, MDP_LINE_MS);", js, "선이 사라지는 순간 본체를 바로 보여 준다")
 
     # ── 5. id 248 → v84.38.14b id 447-1: 닫힘은 본체를 즉시 숨긴다 ──────────
     def test_id248_close_line_clean(self):
@@ -4311,7 +4327,9 @@ class SeventeenthBuild17Test(unittest.TestCase):
         self.assertIn("animation:none", closing, "본체 접힘 애니메이션 없음")
         self.assertNotIn(".mdp.is-closing::after{", css, "접힘 덮개 막도 제거")
         line = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("62%{transform:scaleX(1); opacity:1}", line)
+        # [v84.38.15b id 459] 본체가 즉시 숨으므로 선은 첫 프레임부터 보인다(14b 의 62% 대기 제거)
+        self.assertIn("0%{transform:scaleX(1); opacity:1}", line)
+        self.assertIn("100%{transform:scaleX(0); opacity:0}", line)
 
     # ── 6. id 249 포인트픽·고승률 글씨: 기본 창에서 더 크고, 작은 창이 더 크지 않다 ──
     def test_id249_pick_fonts_bigger_and_monotonic(self):
@@ -4416,10 +4434,13 @@ class EighteenthBuild18Test(unittest.TestCase):
         self.assertIn("clip-path:none", opening)
         self.assertIn("animation:mdpDraw .86s cubic-bezier(.4,0,.2,1) .06s both", css)
         self.assertIn("animation:mdpDotIn .86s", css)
-        self.assertIn("line.remove(); dot.remove(); }, 1040);", self.js)
+        # [v84.38.15b id 459] 선·점이 사라지는 순간(390ms)까지 본체를 숨겼다가 바로 보여 준다
+        self.assertIn(".mdp-stage.is-waiting .mdp{visibility:hidden}", css)
+        self.assertIn("}, MDP_LINE_MS);", self.js)
+        self.assertIn("MDP_LINE_MS = 390;", self.js)
         # 닫힘 — 본체는 즉시 숨기고 선·점만 접힌다(0.62s)
         self.assertIn(".mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
-        self.assertIn("MDP.timer = setTimeout(finish, 640);", self.js)
+        self.assertIn("MDP.timer = setTimeout(finish, MDP_CLOSE_MS);", self.js)
 
     # ── 3. id 256 아리 일러스트 BGM — 토글 아래 바 · 반복 자동 재생 · 음원 번들 ──
     def test_id256_ahri_bgm(self):
@@ -4557,8 +4578,9 @@ class NineteenthBuild19Test(unittest.TestCase):
         lst = self.js.split("list.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
         self.assertIn("mdpOpen(nm, row);", lst)
         self.assertNotIn("closeAll", lst)
-        # 대기실 상세 바깥 클릭 닫기도 유지
-        self.assertIn("mdpClose();", doc)
+        # [v84.38.15b id 460-2] 대기실 상세는 바깥 클릭으로 닫지 않는다 — 아무 데나 클릭 시 닫힘 제거
+        self.assertNotIn("mdpClose();", doc)
+        self.assertIn("e.target.closest('.mdp-x')", self.js, "✕ 버튼으로만 닫기")
 
     # ── 5. id 262 — BGM 기본 볼륨 5% · 일시정지 토글 ────────────────────────
     def test_id262_bgm_volume_5(self):
@@ -4794,7 +4816,14 @@ class TwentySecondBuild22Test(unittest.TestCase):
         self.assertIn("mdpPatchMetrics(m)", seg, "지표 숫자만 바뀌면 카드만 갱신")
         self.assertIn("is-update", seg, "열린 창은 열림 애니메이션을 재생하지 않는다")
         self.assertIn("MDP.forceLayout = true", seg, "보이기 전에 자리를 잡는다")
-        self.assertIn("mdpLayout();\n      MDP.forceLayout = false;\n      st.hidden = false;", seg)
+        self.assertIn("MDP.forceLayout = false;", seg)
+        self.assertIn("st.hidden = false;", seg)
+        self.assertLess(seg.index("MDP.forceLayout = false;"), seg.index("st.hidden = false;"),
+                        "보이기 전에 자리를 잡는다")
+        # [v84.38.15b id 458·459] 열기: 선·점 그리는 동안 본체 숨김(is-waiting) → 선이 사라지면 표시
+        self.assertIn("st.classList.add('is-waiting');", seg)
+        self.assertLess(seg.index("st.classList.add('is-waiting');"), seg.index("st.hidden = false;"),
+                        "본체는 선이 그려진 뒤에 보인다")
         self.assertIn("MDP.cachedName", self.pjs, "23차 id 289: 닫은 DOM은 재사용")
         self.assertIn("function mdpPatchMetrics(m)", self.pjs)
         self.assertIn(".mdp.is-update{animation:none}", self.pcss)
@@ -5051,7 +5080,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.14b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.15b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5403,7 +5432,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.38.14b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.15b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5427,7 +5456,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.38.14b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.15b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5451,7 +5480,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.38.14b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.15b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5557,7 +5586,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.38.14b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.15b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -5577,8 +5606,8 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                       "아리 프리셋에서 시너지 정보 여우 말풍선 숨김")
         # 아리 프리셋은 synergy_ahri(전용 기준)를, 유미는 기존 synergy 를 쓴다
         self.assertIn("snap.synergy_ahri", app)
-        self.assertIn("renderSynergy('good', syn.good);", app)
-        self.assertIn("renderSynergy('nemesis', syn.nemesis);", app)
+        self.assertIn("renderSynergy('good', syn.good, ahriMode);", app)
+        self.assertIn("renderSynergy('nemesis', syn.nemesis, ahriMode);", app)
 
     def test_14b_id446_lobby_position_from_customteam_seat(self):
         # [v84.38.14b id 446] 대기실 포지션 변경이 반영되지 않던 원인 — members[] 가 아니라 자리표(customTeam)의
@@ -5707,18 +5736,26 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                          [("C#1", "D#1", 33.3)])
         nem = out["nemesis"]["pairs"]
         self.assertEqual(out["nemesis"]["title"], "인간상성")
+        # [v84.38.15b id 465] 인간상성은 불리한 쪽(a)이 기준 — 80% 우세한 A#1 의 상대 C#1 이 a, 5승 20패 20%
         self.assertEqual(sorted((p["a"], p["b"], p["wins"], p["losses"]) for p in nem),
-                         [("A#1", "C#1", 20, 5), ("A#1", "D#1", 15, 5)])
+                         [("C#1", "A#1", 5, 20), ("D#1", "A#1", 5, 15)])
+        for p in nem:
+            self.assertLessEqual(p["wr"], 25.0, "불리한 쪽 관점 승률 25% 이하")
+            self.assertEqual(p["wins"] + p["losses"], p["games"])
+            self.assertLess(p["wins"], p["losses"], "a(기준)는 진 쪽")
+        self.assertIn("상대로 {p['games']}판 {p['wins']}승 {p['losses']}패", self.src)
         self.assertEqual(out["good"]["title"], "고승률 시너지")
         self.assertEqual(out["bad"]["pill"], "주의")
         self.assertFalse(out["good"]["quiet"])
         seg = self.src[self.src.index("def _web_synergy_ahri"):]
         seg = seg[:seg.index("def _web_snapshot")]
-        self.assertIn("if g < 20: continue", seg)
+        # [v84.38.15b id 468] 팀 구분 없이 대기실 10명 모든 쌍 — 20판 이상만
+        self.assertIn("if g >= 20:", seg)
         self.assertIn("if wr >= 65.0: good.append(item)", seg)
         self.assertIn("elif wr <= 35.0: bad.append(item)", seg)
-        self.assertIn("if wr_b <= 25.0:", seg)
-        self.assertIn("elif wr_b >= 75.0:", seg)
+        self.assertIn("if wr_a <= 25.0:", seg)
+        self.assertIn("elif wr_a >= 75.0:", seg)
+        self.assertIn("_members = list(blue) + list(red)", seg)
 
     def test_14b_id450_demo_synergy_ahri_samples(self):
         # 더미데이터 두 파일 모두 3종 조건의 샘플이 있다
@@ -5735,16 +5772,21 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                 self.assertEqual(p["wins"] + p["losses"], p["games"])
             for p in sa["bad"]["pairs"]:
                 self.assertGreaterEqual(p["games"], 20); self.assertLessEqual(p["wr"], 35.0)
+            # [v84.38.15b id 465] 인간상성은 불리한 쪽(a) 기준 — 승률 25% 이하 · a가 진 쪽
             for p in sa["nemesis"]["pairs"]:
-                self.assertGreaterEqual(p["games"], 20); self.assertGreaterEqual(p["wr"], 75.0)
+                self.assertGreaterEqual(p["games"], 20); self.assertLessEqual(p["wr"], 25.0)
                 self.assertEqual(p["wins"] + p["losses"], p["games"])
+                self.assertLess(p["wins"], p["losses"])
             self.assertEqual(sa["nemesis"]["title"], "인간상성")
+            for ln in sa["nemesis"]["lines"]:
+                self.assertIn("판 ", ln, "판수 표기")
+                self.assertRegex(ln, r"\d+승 \d+패 \(\d+\.\d%\)$")
 
     def test_14b_id451_synergy_popup(self):
         # [v84.38.14b id 451] 아리 프리셋 — 시너지 3종 카드 클릭 → 전용 팝업(대기실 상세와 같은 크기)
         js = read(os.path.join(WEB, "popup.js"))
-        for k in ("function synpopOpen(kind)", "function synpopClose()", "function synpopLayout()",
-                  "function synpopHtml(kind, pairs)", "window.__synpop"):
+        for k in ("function synpopOpen(kind)", "function synpopClose(quiet)", "function synpopLayout()",
+                  "function synpopHtml()", "function synpopRender()", "function synpopUpdate()", "window.__synpop"):
             self.assertIn(k, js)
         self.assertIn("if (displayPreset() !== 'ahri') return false;", js)
         self.assertIn("if (SP.kind) { synpopClose(); return; }", js, "ESC 로 닫힘")
@@ -5831,6 +5873,331 @@ class TwentyFourthBuild24Test(unittest.TestCase):
             self.assertTrue(g.get("pro"), fn + " pro")
             self.assertTrue(g.get("bans") or g.get("picks"), fn + " 추천 카드 데이터")
 
+
+    # ── v84.38.15b — 아리님 요청: HTML title 속성 등 WebView2 기본 네이티브 직사각형 툴팁 전부 제거 ──
+    def test_15b_no_native_title_tooltips_in_web_ui(self):
+        # [v84.38.15b] desktop/web_ui 전체(HTML/JS/CSS)에서 hover 시 네이티브 직사각형 툴팁을
+        #   띄우는 title 속성 · JS .title 대입 · SVG <title> 을 남기지 않는다.
+        #   · 문서 제목 <title>스쿼드해체분석기</title> 와 document.title 은 문서 제목이라 유지
+        #   · SVG <title> 은 Chromium/WebView2 에서도 hover 툴팁으로 뜨므로 aria-label 로 옮겼다
+        import glob
+        files = []
+        for pat in ("*.html", "*.js", "*.css"):
+            files += sorted(glob.glob(os.path.join(WEB, pat)))
+        self.assertGreaterEqual(len(files), 5)
+        offenders = []
+        for fp in files:
+            text = open(fp, encoding="utf-8").read()
+            name = os.path.basename(fp)
+            if fp.endswith(".css"):
+                self.assertNotIn("attr(title", text, name)
+                continue
+            for m in re.finditer(r'(?<![\w.-])title\s*=\s*["\'`]', text):
+                ln = text.count("\n", 0, m.start()) + 1
+                offenders.append((name, ln, text[m.start():m.start() + 70]))
+            for m in re.finditer(r'(?<!document)\.title\s*=', text):
+                ln = text.count("\n", 0, m.start()) + 1
+                offenders.append((name, ln, text[m.start():m.start() + 70]))
+            for m in re.finditer(r"setAttribute\(\s*['\"]title['\"]", text):
+                ln = text.count("\n", 0, m.start()) + 1
+                offenders.append((name, ln, text[m.start():m.start() + 70]))
+            for m in re.finditer(r"<title>", text):
+                ln = text.count("\n", 0, m.start()) + 1
+                if name == "index.html" and m.start() < text.index("</head>"):
+                    continue   # 문서 제목 태그만 허용
+                offenders.append((name, ln, "svg <title>: " + text[m.start():m.start() + 60]))
+        self.assertEqual(offenders, [], "네이티브 title 툴팁 잔존: %r" % (offenders[:5],))
+        html = read(os.path.join(WEB, "index.html"))
+        self.assertIn("<title>스쿼드해체분석기</title>", html, "문서 제목 <title> 태그는 유지")
+        app = read(os.path.join(WEB, "app.js"))
+        self.assertIn("document.title = '스쿼드해체분석기'", app, "document.title 은 문서 제목이라 유지")
+
+    def test_15b_reported_lane_and_abc_tooltips_removed(self):
+        # [v84.38.15b] 아리님이 실기에서 보낸 2곳: ① 대기실 포지션 필터 버튼 ② 상세 팝업 A/B/C 버튼
+        html = read(os.path.join(WEB, "index.html"))
+        app = read(os.path.join(WEB, "app.js"))
+        pjs = read(os.path.join(WEB, "popup.js"))
+        pcss = read(os.path.join(WEB, "popup.css"))
+        # ① 대기실 포지션 필터(탑/정글/미드/원딜/서폿/주라인) — title 없이 버튼만
+        self.assertNotIn("주라인 먼저 · 부라인 다음", html)
+        self.assertNotIn("주라인만 보기", html)
+        for lane in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "MAIN"):
+            self.assertRegex(html, r'<button class="lane-tab[^"]*" type="button" data-lane="%s" aria-pressed="false">' % lane,
+                             "포지션 필터 버튼 title 제거(%s)" % lane)
+        # 예전 applyPresetUi 가 시너지 탭 title 을 바꿔 다는 코드도 제거
+        self.assertNotIn("tab.title", app)
+        # ② A/B/C 버튼 — title 만 제거, 커스텀 1초 hover 설명(#abcTip)은 반드시 그대로 유지
+        self.assertNotIn("1초 동안 올리면 설명이 보여요", pjs)
+        self.assertNotIn("1초 동안 올리면 설명이 보여요", html)
+        self.assertIn("el.id = 'abcTip';", pjs)
+        self.assertIn("function abcTipShow(btn)", pjs)
+        self.assertIn("function abcHoverArm(btn)", pjs)
+        self.assertIn("ABCTIP.timer = setTimeout(", pjs)
+        self.assertIn("}, 1000);", pjs, "1초 hover 유지")
+        self.assertIn("const ABC_SCOPES = {", pjs)
+        self.assertIn('data-abc="${k}"', pjs)
+        self.assertIn(".abc-tip{", pcss)
+        self.assertIn("el.id = 'abcTip';", pjs)
+        self.assertIn("abcTipEl()", pjs)
+        # 다른 곳들도 title 속성이 사라졌는지 대표 확인 (문자열 안에 ' title=' 없음)
+        for frag in ('id="settingsBtn"', 'id="animToggle"', 'data-tool="copy"',
+                     'data-gmem="${esc(e.name || \'\')}"', 'data-abc="${k}"'):
+            self.assertNotRegex(html + app + pjs, re.escape(frag) + r'[^>]{0,200}\stitle=',
+                                "title 속성 잔존: " + frag)
+
+    # ── v84.38.15b id 458·459 — 상세 팝업(.mdp) 열기/닫기 애니메이션 + 전환 시 흐릿함 제거 ──
+    def test_15b_id458_459_mdp_animation_sequence(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        js = read(os.path.join(WEB, "popup.js"))
+        # 14b id 447-1 원칙 유지 — 본체(.mdp)에는 clip-path·opacity·transform·filter·will-change 애니메이션 금지
+        self.assertNotIn("@keyframes mdpSpread{", css)
+        self.assertNotIn("@keyframes mdpFold{", css)
+        self.assertNotIn("@keyframes mdpIn{", css)
+        self.assertIn(".mdp.is-opening{animation:none; transform:none; clip-path:none; opacity:1; filter:none; will-change:auto}", css)
+        self.assertIn(".mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
+        mdp_part = css.split(".mdp-stage{", 1)[1].split("/* 대기실 행", 1)[0]
+        self.assertNotIn("filter:drop-shadow", mdp_part)
+        self.assertNotIn("backdrop-filter", mdp_part)
+        # [id 459] 열기: 선·점이 그어지는 동안은 본체를 visibility 로만 숨겨 두고(390ms) 선이 사라지면 바로 보여 준다
+        self.assertIn(".mdp-stage.is-waiting .mdp{visibility:hidden}", css)
+        self.assertIn("const MDP_LINE_MS = 390;", js)
+        self.assertIn("const MDP_CLOSE_MS = 640;", js)
+        self.assertIn("function mdpLinePair()", js)
+        render = js.split("function mdpRender()", 1)[1].split("function mdpMarkRow", 1)[0]
+        self.assertLess(render.index("st.classList.add('is-waiting');"), render.index("st.hidden = false;"),
+                        "선이 그려지는 동안 본체는 숨김 — 첫 프레임부터 선명")
+        self.assertIn("MDP.waitTimer = setTimeout(() => {", render)
+        self.assertIn("st.classList.remove('is-waiting');", render)
+        self.assertIn("}, MDP_LINE_MS);", render)
+        self.assertNotIn("1040", render, "선 제거는 본체 표시 순간(390ms)에 — 본체 위에 선이 겹치지 않는다")
+        self.assertIn("const useAnim = animOn();", render)
+        # 닫기: 본체 즉시 숨김 + 선·점이 첫 프레임부터 보이며 바로 가운데로 수축
+        fold = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{transform:scaleX(1); opacity:1}", fold)
+        self.assertIn("100%{transform:scaleX(0); opacity:0}", fold)
+        self.assertNotIn("56%{transform:scaleX(1); opacity:0}", fold, "14b 의 0~56% 빈 화면 구간 제거")
+        dotfold = css.split("@keyframes mdpDotFold{", 1)[1].split("@keyframes", 1)[0]
+        self.assertIn("0%{transform:scale(1); opacity:1}", dotfold)
+        self.assertIn("100%{transform:scale(.4); opacity:0}", dotfold)
+        close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("clearTimeout(MDP.waitTimer);", close)
+        self.assertIn("MDP.stage.classList.remove('is-waiting');", close)
+        self.assertIn("pair[0].classList.add('is-folding');", close)
+        self.assertIn("pair[1].classList.add('is-folding');", close)
+        self.assertIn("MDP.timer = setTimeout(finish, MDP_CLOSE_MS);", close)
+        # [id 458] 멤버 전환 시에도 본체가 보이는 순간 다른 애니메이션이 없도록 waiting 중 선·점 제거
+        fin = js.split("function mdpClose(quiet)", 1)[1].split("const el = MDP.stage", 1)[0]
+        self.assertIn("clearTimeout(MDP.waitTimer);", fin)
+        self.assertIn("MDP.stage.classList.remove('is-waiting');", fin)
+        self.assertIn("if (cached) cached.classList.remove('is-closing', 'is-opening');", fin)
+
+    # ── v84.38.15b id 460-1 — 시너지 전용 팝업(.synpop)도 .mdp 와 같은 애니메이션 ──
+    def test_15b_id460_1_synpop_animation_matches_mdp(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn("function synpopRender()", js)
+        self.assertIn("const SP = { kind: null, stage: null, timer: 0, waitTimer: 0, lineTimer: 0, pending: null, closing: false,", js)
+        self.assertIn("tab: 'all', member: null };", js)
+        ren = js.split("function synpopRender()", 1)[1].split("function synpopOpen(kind)", 1)[0]
+        self.assertIn("st.classList.add('is-waiting');", ren)
+        self.assertIn("const pair = mdpLinePair();", ren)
+        self.assertLess(ren.index("st.classList.add('is-waiting');"), ren.index("st.hidden = false;"))
+        self.assertIn("SP.waitTimer = setTimeout(() => {", ren)
+        self.assertIn("}, MDP_LINE_MS);", ren)
+        op = js.split("function synpopOpen(kind)", 1)[1].split("function synpopClose(quiet)", 1)[0]
+        self.assertIn("if (SP.closing || SP.pending) {", op)
+        self.assertIn("SP.pending = kind;", op)
+        self.assertIn("SP.tab = 'all';", op, "다른 카드를 눌러도 같은 통합 팝업 — 통합 탭으로")
+        self.assertIn("synpopUpdate();", op)
+        cl = js.split("function synpopClose(quiet)", 1)[1].split("// 🏷 [v84.38.14b id 455-2]", 1)[0]
+        self.assertIn("el.classList.add('is-closing');", cl)
+        self.assertIn("pair[0].classList.add('is-folding');", cl)
+        self.assertIn("SP.timer = setTimeout(finish, MDP_CLOSE_MS);", cl)
+        self.assertIn("requestAnimationFrame(() => { if (SP.kind === pend) synpopRender(); });", cl)
+        # CSS — .mdp 와 같은 가로선·점 + kind 별 색(좋음=초록 · 경보=주황 · 인간상성=빨강)
+        self.assertIn(".synpop.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
+        self.assertIn(".synpop-stage.is-waiting .synpop{visibility:hidden}", css)
+        self.assertIn(".synpop-stage{position:absolute; left:0; top:0; z-index:61; --mp:var(--green)}", css)
+        self.assertIn('.synpop-stage[data-kind="bad"]{--mp:var(--warn)}', css)
+        self.assertIn('.synpop-stage[data-kind="nemesis"]{--mp:var(--red)}', css)
+        self.assertIn(".synpop-stage .mdp-draw{background:var(--mp);", css)
+        self.assertIn(".synpop-stage .mdp-dot{display:block; background:var(--mp);", css)
+        self.assertIn("animation:mdpDotIn .86s", css.split(".synpop-stage .mdp-dot{", 1)[1].split("}", 1)[0])
+        self.assertIn(".synpop-stage .mdp-dot.is-folding{animation:mdpDotFold .62s", css)
+        self.assertIn(".synpop-stage .mdp-draw.is-folding{animation:mdpFoldLine .62s", css)
+        # 팝업 본체(.synpop) 자체에는 애니메이션·clip-path 없음
+        sp_main = css.split(".synpop{", 1)[1].split("}", 1)[0]
+        self.assertNotIn("animation:", sp_main)
+        self.assertNotIn("clip-path", sp_main)
+
+    # ── v84.38.15b id 460-2 — 대기실 상세 팝업 바깥 클릭 닫기 제거 ──
+    def test_15b_id460_2_mdp_no_outside_click_close(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        doc = js.split("document.addEventListener('click', (e) => {", 1)[1].split("});", 1)[0]
+        self.assertNotIn("mdpClose();", doc, "바깥 클릭으로 .mdp 닫지 않는다")
+        self.assertNotIn("if (MDP.name) {", doc, "15b: .mdp 바깥 클릭 판정 제거")
+        self.assertIn("closeAll();", doc, "매치업 팝업 바깥 클릭 닫기는 유지")
+        stclick = js.split("st.onclick = (e) => {", 1)[1].split("};", 1)[0]
+        self.assertIn("e.target.closest('.mdp-x')", stclick, "✕ 버튼만 닫는다")
+        self.assertNotIn("closest('.mdp')", stclick, "몸통 아무 클릭 닫기 제거")
+        self.assertIn("if (MDP.name) { mdpClose(); return; }", js, "ESC 닫기 유지")
+        self.assertIn("if (MDP.name && MDP.name === nm) { mdpClose(); return; }", js, "대기실 행 재클릭 토글 유지")
+
+    # ── v84.38.15b id 461 — 매치업 상대 전적 퍼센트 색 (60%↑ 파랑 · 40%↓ 빨강) ──
+    def test_15b_id461_matchup_vs_winrate_colors(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn("const vsWrCls = (v) => (v == null ? '' : (Number(v) >= 60 ? ' is-high' : (Number(v) <= 40 ? ' is-low' : '')));", js)
+        self.assertIn('<span class="wr${vsWrCls(r.wr)}"><b>${r.wr != null ? Number(r.wr).toFixed(1) + \'%\' : \'—\'}</b>', js)
+        self.assertIn(".mpop-vs-row .wr.is-high b{color:color-mix(in srgb, var(--blue) 80%, var(--text))}", css)
+        self.assertIn(".mpop-vs-row .wr.is-low b{color:color-mix(in srgb, var(--red) 80%, var(--text))}", css)
+        # 기본(중립)은 기존 text 색 유지
+        self.assertIn(".mpop-vs-row .wr b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text)}", css)
+
+    # ── v84.38.15b id 462·464 — .synpop 상단 기준 배지·N쌍 텍스트 전부 제거 ──
+    def test_15b_id462_464_synpop_no_crit_no_count(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertNotIn("synpop-crit", js)
+        self.assertNotIn("synpop-cnt", js)
+        self.assertNotIn("${sorted.length}쌍", js)
+        self.assertNotIn("${list.length}쌍", js)
+        self.assertNotIn("쌍</span>", js)
+        self.assertNotIn(".synpop-crit", css)
+        self.assertNotIn(".synpop-cnt", css)
+        # 세 팝업 헤더에는 아이콘·제목·닫기만 남는다
+        head = js.split('<header class="synpop-head">', 1)[1].split("</header>", 1)[0]
+        self.assertIn("synpop-title", head)
+        self.assertIn("data-synpop-close", head)
+        self.assertNotIn("쌍", head)
+        self.assertNotIn("synpop-cnt", head)
+
+    # ── v84.38.15b id 465 — 인간상성은 불리한 쪽을 기준으로 표기 ──
+    def test_15b_id465_nemesis_disadvantaged_reference(self):
+        seg = self.src[self.src.index("def _web_synergy_ahri"):]
+        seg = seg[:seg.index("def _web_snapshot")]
+        # [id 468] 팀 구분 없이 10명 모든 쌍 — a(na)가 밀리면(≤25%) a가 기준, b(nb)가 밀리면(≥75%) b가 기준
+        self.assertIn('if wr_a <= 25.0:              # a(na)가 밀린다\n'
+                      '                        nem.append({"team": sa_side, "a": na, "b": nb, "games": g, "wins": wa,\n'
+                      '                                    "losses": g - wa, "wr": round(wr_a, 1)})', seg)
+        self.assertIn('elif wr_a >= 75.0:            # b(nb)가 밀린다\n'
+                      '                        nem.append({"team": sb_side, "a": nb, "b": na, "games": g, "wins": g - wa,\n'
+                      '                                    "losses": wa, "wr": round(100.0 - wr_a, 1)})', seg)
+        self.assertIn("상대로 {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)", seg)
+        js = read(os.path.join(WEB, "popup.js"))
+        # 전용 팝업 행 — 불리한 쪽(a)이 앞에 온다
+        # [id 468] #태그 없이 순수 게임명 · 받침에 맞춘 조사 — 불리한 쪽(a)이 앞에 온다
+        self.assertIn('<span class="pa"><b>${esc(a)}</b>${synGa(a)}</span><b>${esc(b)}</b><i>상대로</i>', js)
+        self.assertIn("const a = synShort(p.a), b = synShort(p.b);", js)
+
+    # ── v84.38.15b id 467 — 시너지 3카드 → 통합 팝업 + 개인별 시너지 · 상대전적 탭 ──
+    def test_15b_id467_unified_synpop_tabs(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        # 탭 3개: 통합 시너지 / 개인별 시너지 / 상대전적
+        self.assertIn("const SP_TABS = [", js)
+        self.assertIn("{ k: 'all', label: '통합 시너지' }", js)
+        self.assertIn("{ k: 'personal', label: '개인별 시너지' }", js)
+        self.assertIn("{ k: 'h2h', label: '상대전적' }", js)
+        self.assertIn('data-syntab="${t.k}"', js)
+        # 통합 탭 = 3섹션 모두 표시
+        alltab = js.split("function synpopAllTabHtml(sa)", 1)[1].split("function synpopMemberChipsHtml", 1)[0]
+        self.assertIn("['good', 'bad', 'nemesis']", alltab)
+        self.assertIn("synpopPairRow(p, kind)", alltab)
+        # 개인별/상대전적 탭 — 대기실 10명 선택 칩 + 높은 승률 순(동률 판수 순) 정렬
+        self.assertIn("function synpopPersonalData()", js)
+        self.assertIn("function synpopMemberChipsHtml(sel)", js)
+        self.assertIn('data-synmember="${esc(m.name)}"', js)
+        self.assertIn("function synpopRowsSorted(list)", js)
+        sortseg = js.split("function synpopRowsSorted(list)", 1)[1].split("function synpopAllTabHtml", 1)[0]
+        self.assertIn("(Number(b.wr) || 0) - (Number(a.wr) || 0)", sortseg, "승률 내림차순")
+        self.assertIn("(Number(b.games) || 0) - (Number(a.games) || 0)", sortseg, "동률이면 판수 많은 순")
+        self.assertIn("synpopPartnerTabHtml('syn', '시너지', '함께한 기록이 없어요')", js)
+        self.assertIn("synpopPartnerTabHtml('h2h', '상대', '맞대결 기록이 없어요')", js)
+        # 탭·멤버 클릭 → 재열기 없이 내용만 교체
+        self.assertIn("function synpopUpdate()", js)
+        self.assertIn("el.innerHTML = synpopInnerHtml();", js)
+        self.assertIn("const stb = t.closest && t.closest('.synpop-tab');", js)
+        self.assertIn("const smb = t.closest && t.closest('[data-synmember]');", js)
+        self.assertIn("SP.tab = stb.getAttribute('data-syntab') || 'all'; synpopUpdate(); return;", js)
+        self.assertIn("SP.member = smb.getAttribute('data-synmember') || ''; synpopUpdate(); return;", js)
+        # 어느 카드를 눌러도 같은 통합 팝업 — 열려 있으면 통합 탭으로
+        op = js.split("function synpopOpen(kind)", 1)[1].split("function synpopClose(quiet)", 1)[0]
+        self.assertIn("SP.tab = 'all';", op)
+        self.assertIn("SP.member = null;", op, "기본 = 대기실 첫 번째 멤버")
+        # CSS
+        self.assertIn(".synpop-tabs{", css)
+        self.assertIn(".synpop-tab{", css)
+        self.assertIn(".synpop-tab.on{", css)
+        self.assertIn(".synpop-members{", css)
+        self.assertIn(".synpop-mchip{", css)
+        self.assertIn(".synpop-row.is-personal .p .tag{", css)
+        self.assertIn(".synpop-row .p .pa{display:inline-flex; align-items:baseline; min-width:0}", css)
+
+    def test_15b_id467_personal_backend_and_demo(self):
+        seg = self.src[self.src.index("def _web_synergy_ahri"):]
+        seg = seg[:seg.index("def _web_snapshot")]
+        self.assertIn("# 🦊 [v84.38.15b id 467] 개인별 시너지·상대전적", seg)
+        self.assertIn("_members = list(blue) + list(red)", seg)
+        self.assertIn("personal = {", seg)
+        self.assertIn('"members": [{"name": nm, "side": side} for nm, _k, side in (blue + red)]', seg)
+        self.assertIn('"syn": {nm: _psyn.get(k, []) for nm, k, _side in (blue + red)}', seg)
+        self.assertIn('"h2h": {nm: _ph2h.get(k, []) for nm, k, _side in (blue + red)}', seg)
+        self.assertIn('_bucket[_k].sort(key=lambda x: (-x["wr"], -x["games"], x["name"]))', seg,
+                      "승률 내림차순 · 동률 판수 내림차순")
+        self.assertIn('"personal": personal,', seg)
+        for fn in ("demo_state.json", "demo_state_full.json"):
+            with open(os.path.join(WEB, fn), encoding="utf-8") as f:
+                snap = json.load(f)
+            per = (snap.get("synergy_ahri") or {}).get("personal") or {}
+            self.assertEqual(len(per.get("members") or []), 10, fn + " 대기실 10명")
+            self.assertEqual([m["side"] for m in per["members"][:5]], ["blue"] * 5, fn)
+            self.assertEqual([m["side"] for m in per["members"][5:]], ["red"] * 5, fn)
+            for m in per["members"]:
+                nm = m["name"]
+                for key in ("syn", "h2h"):
+                    rows = per[key][nm]
+                    self.assertTrue(rows, fn + nm + key)
+                    wrs = [(-r["wr"], -r["games"]) for r in rows]
+                    self.assertEqual(wrs, sorted(wrs), "승률 내림차순 · 동률 판수 순")
+                    for r in rows:
+                        self.assertEqual(r["wins"] + r["losses"], r["games"])
+                        self.assertEqual(round(100.0 * r["wins"] / r["games"], 1), r["wr"])
+
+    # ── v84.38.15b id 468 — 오른쪽 시너지 정보 3카드 개편 (아리 프리셋 전용) ──
+    def test_15b_id468_right_panel_synergy_cards(self):
+        app = read(os.path.join(WEB, "app.js"))
+        css = read(os.path.join(WEB, "styles.css"))
+        js = read(os.path.join(WEB, "popup.js"))
+        # 닉네임 #태그 제거 — 순수 게임명
+        self.assertIn("function synShort(nm)", app)
+        self.assertIn("function synGa(nm)", app)
+        self.assertIn("function synShort(nm)", js)
+        self.assertIn("function synGa(nm)", js)
+        # 아리 프리셋이면 쌍(pairs)으로 직접 줄을 그린다 — 앞 이모지 없음 · 닉네임 굵게
+        self.assertIn("if (ahriMode && pairs.length) {", app)
+        self.assertIn('<b class="syn-nm">${esc(a)}</b>', app)
+        self.assertIn('<p class="syn-pair">', app)
+        synfn = app.split("function renderSynergy(key, card, ahriMode) {", 1)[1].split("function renderBubble", 1)[0]
+        for emo in ("🔥", "⚠", "💀"):
+            self.assertNotIn(emo, synfn, "쌍 줄 앞 이모지 없음")
+        # 백엔드 — 줄 앞 이모지·#태그 제거
+        seg = self.src[self.src.index("def _web_synergy_ahri"):]
+        seg = seg[:seg.index("def _web_snapshot")]
+        self.assertNotIn("🔥", seg)
+        self.assertNotIn("⚠", seg)
+        self.assertNotIn("💀", seg)
+        self.assertIn('return (str(nm or "").split("#")[0]).strip() or str(nm or "")', seg)
+        # 팀 구분 없이 10명 모든 쌍(20판↑)
+        self.assertIn("for _i in range(len(_members)):", seg)
+        self.assertIn("for _j in range(_i + 1, len(_members)):", seg)
+        # CSS — 아리 프리셋 전용: 앞 아이콘/배지 숨김 · 닉네임 굵고 진하게 · 내부 스크롤 해제
+        self.assertIn('html[data-preset="ahri"] #viewSynergy{overflow-y:auto;', css)
+        self.assertIn('html[data-preset="ahri"] .syn-lines{max-height:none; overflow:visible}', css)
+        self.assertIn('html[data-preset="ahri"] .synergy .syn-ico,\nhtml[data-preset="ahri"] .synergy .pill{display:none}', css)
+        self.assertIn('html[data-preset="ahri"] .syn-lines .syn-nm{font-weight:900; color:var(--text);', css)
+        # 통합 팝업 섹션 헤더의 점 아이콘 제거
+        self.assertIn("+ `<h5>${esc(meta.title)}</h5>${rows}</section>`;", js)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

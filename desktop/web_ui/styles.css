@@ -841,3 +841,18 @@ html[data-light="1"] .champ-ico.is-hot,html[data-light="1"] .champ-txt.is-hot{
     inset 0 1px 0 rgba(255,255,255,.14)}
 .team-red .power-pill i{color:var(--red-fg);
   text-shadow:0 0 8px color-mix(in srgb, var(--red) 80%, transparent)}
+
+
+/* ══════════════════════════════════════════════════════════════
+   🦊 [v84.38.15b id 468] 아리 프리셋 — 오른쪽 '시너지 정보' 3카드 공통 개편
+   · 닉네임 옆 #태그 없이(순수 게임명) · 닉네임 굵고 진하게 · 앞 아이콘/배지 제거
+   · 카드가 내용만큼 세로로 늘어난다(내부 스크롤 제한 해제) — 필요하면 탭 패널만 스크롤
+   ══════════════════════════════════════════════════════════════ */
+html[data-preset="ahri"] #viewSynergy{overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; min-height:0; padding-right:2px}
+html[data-preset="ahri"] .syn-lines{max-height:none; overflow:visible}
+html[data-preset="ahri"] .synergy .syn-ico,
+html[data-preset="ahri"] .synergy .pill{display:none}
+html[data-preset="ahri"] .syn-lines p{font-size:calc(11.5px * var(--fs)); color:var(--text); font-weight:700; line-height:1.5}
+html[data-preset="ahri"] .syn-lines .syn-nm{font-weight:900; color:var(--text); letter-spacing:.1px}
+html[data-preset="ahri"] .syn-lines .syn-rec{color:var(--sub); font-weight:700}
+html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; color:var(--text)}

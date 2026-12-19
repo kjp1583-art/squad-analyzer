@@ -348,9 +348,9 @@
         <div class="champs" data-champs></div>
       </div>
       <div class="tools">
-        <button class="tool" data-tool="copy" title="아이디 복사" disabled>${TOOL_SVG.copy}</button>
-        <button class="tool" data-tool="search" title="전적 검색" disabled>${TOOL_SVG.search}</button>
-        <button class="tool" data-tool="share" title="상대팀 멀티서치" disabled>${TOOL_SVG.share}</button>
+        <button class="tool" data-tool="copy" aria-label="아이디 복사" disabled>${TOOL_SVG.copy}</button>
+        <button class="tool" data-tool="search" aria-label="전적 검색" disabled>${TOOL_SVG.search}</button>
+        <button class="tool" data-tool="share" aria-label="상대팀 멀티서치" disabled>${TOOL_SVG.share}</button>
       </div>
       <div class="wrline"><i data-wr></i></div>
       <span class="wrpct" data-wrpct aria-label="승률">—</span>`;
@@ -390,8 +390,8 @@
       const tip = c.count != null ? `${c.name} · ${c.count}판${wr != null ? ' · 승률 ' + wr + '%' : ''}`
         : (wr != null ? `${c.name} · 승률 ${wr}%` : c.name);
       const hot = displayPresetOf() === 'ahri' && wr != null && Number(wr) > 55;
-      if (c.icon) return `<img class="champ-ico${hot ? ' is-hot' : ''}" src="${c.icon}" alt="${esc(tip)}" title="${esc(tip)}" loading="lazy">`;
-      return `<span class="champ-txt${hot ? ' is-hot' : ''}" title="${esc(tip)}">${esc(c.name)}</span>`;
+      if (c.icon) return `<img class="champ-ico${hot ? ' is-hot' : ''}" src="${c.icon}" alt="${esc(tip)}" loading="lazy">`;
+      return `<span class="champ-txt${hot ? ' is-hot' : ''}" aria-label="${esc(tip)}">${esc(c.name)}</span>`;
     }).join('');
     return `<span class="champ-box"><span class="lbl">${kind}</span>${items}</span>`;
   }
@@ -420,8 +420,6 @@
     setText($('[data-name-main]', el), main);
     const tagEl = $('[data-name-tag]', el);
     if (tagEl) { setText(tagEl, tag); tagEl.hidden = !tag; }
-    const nameEl = $('[data-name]', el);
-    if (nameEl) nameEl.title = full;
   }
 
   function renderSlot(el, slot) {
@@ -466,7 +464,6 @@
         if (slot.power != null) {
           const pill = document.createElement('span');
           pill.className = 'power-pill';
-          pill.title = '전투력 ' + slot.power;
           const ico = document.createElement('i');
           ico.textContent = '⚔';
           const val = document.createElement('b');
@@ -507,7 +504,6 @@
       }
       setText($('[data-stier-label]', st), slot.empty ? '' : (unranked ? '언랭' : (slot.tierLabel || '')));
       setText($('[data-stier-lp]', st), unranked || slot.empty ? '' : `${slot.lp || 0}LP`);
-      st.title = slot.empty ? '' : (unranked ? '솔로랭크 언랭' : `솔로랭크 ${slot.tierLabel || ''} ${slot.lp || 0}LP`);
     }
     const champs = $('[data-champs]', el);
     if (champs) {
@@ -562,9 +558,9 @@
     el.innerHTML = list.map((c) => {
       const tip = banTip(c);
       if (c.icon) {
-        return `<img class="ban-ico" src="${esc(c.icon)}" alt="${esc(c.name || '')}" data-name="${esc(c.name || '')}" title="${esc(tip)}" loading="lazy">`;
+        return `<img class="ban-ico" src="${esc(c.icon)}" alt="${esc(c.name || '')}" data-name="${esc(c.name || '')}" loading="lazy">`;
       }
-      return `<span class="ban-chip" title="${esc(tip)}">${esc(c.name || '')}</span>`;
+      return `<span class="ban-chip" aria-label="${esc(tip)}">${esc(c.name || '')}</span>`;
     }).join('');
   }
 
@@ -587,17 +583,27 @@
     if (root.getAttribute('data-preset') !== preset) root.setAttribute('data-preset', preset);
     const h = document.querySelector('#synNemesis h3');
     if (h) setText(h, preset === 'ahri' ? '인간상성' : '적팀 인간상성');
-    const tab = document.querySelector('#sideTabs .side-tab[data-view="synergy"]');
-    if (tab) tab.title = preset === 'ahri' ? '고승률 시너지 · 역시너지 · 인간상성' : '고승률 시너지 · 역시너지 · 적팀 인간상성';
   }
 
-  function renderSynergy(key, card) {
+  // [v84.38.15b id 468] 순수 게임명(닉네임 옆 #태그 없이) · 주격 조사
+  function synShort(nm) {
+    const s = String(nm == null ? '' : nm).trim();
+    const cut = s.indexOf('#');
+    return (cut > 0 ? s.slice(0, cut) : s).trim() || s;
+  }
+  function synGa(nm) {
+    const s = String(nm || '').trim();
+    if (!s) return '가';
+    const c = s.charCodeAt(s.length - 1);
+    return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? '이' : '가';
+  }
+  function renderSynergy(key, card, ahriMode) {
     const map = { good: 'synGood', bad: 'synBad', nemesis: 'synNemesis' };
     const el = document.getElementById(map[key] || '');
     if (!el || !card) return;
     const pill = $('.pill', el);
     const box = $('.syn-lines', el);
-    const sig = JSON.stringify(card);
+    const sig = JSON.stringify([card, !!ahriMode]);
     if (el._sig === sig) return;
     el._sig = sig;
     const h3 = $('h3', el);
@@ -605,8 +611,20 @@
     el.classList.toggle('calm', !!card.quiet);
     setText(pill, card.pill || (card.quiet ? '평온' : '주의'));
     if (box) {
-      box.innerHTML = (card.lines && card.lines.length ? card.lines : ['- 특이사항 없음'])
-        .map((l) => `<p>${esc(l)}</p>`).join('');
+      // 🦊 [v84.38.15b id 468] 아리 프리셋 — 팀 묶음·앞 이모지 없이, 닉네임(순수 게임명)을 굵고 진하게
+      const pairs = Array.isArray(card.pairs) ? card.pairs : [];
+      if (ahriMode && pairs.length) {
+        box.innerHTML = pairs.map((p) => {
+          const a = synShort(p.a), b = synShort(p.b);
+          const nm = key === 'nemesis'
+            ? `<b class="syn-nm">${esc(a)}</b>${synGa(a)} <b class="syn-nm">${esc(b)}</b> 상대로 `
+            : `<b class="syn-nm">${esc(a)}</b>·<b class="syn-nm">${esc(b)}</b> `;
+          return `<p class="syn-pair">${nm}<span class="syn-rec">${p.games || 0}판 ${p.wins || 0}승 ${p.losses == null ? 0 : p.losses}패</span> <em class="syn-wr">${p.wr == null ? '—' : p.wr}%</em></p>`;
+        }).join('');
+      } else {
+        box.innerHTML = (card.lines && card.lines.length ? card.lines : ['- 특이사항 없음'])
+          .map((l) => `<p>${esc(l)}</p>`).join('');
+      }
     }
   }
 
@@ -676,7 +694,7 @@
       lw._sig = labSig;
       lw.innerHTML = names.map((name, i) => {
         const p = lanePct[i];
-        return `<div class="lw" title="${esc(name)} 라인 승률"><b>${esc(name)}</b>`
+        return `<div class="lw"><b>${esc(name)}</b>`
           + (p ? `<em class="b">${p.b}%</em><em class="r">${p.r}%</em>` : '<em class="b">-</em><em class="r">-</em>') + '</div>';
       }).join('');
     }
@@ -724,10 +742,11 @@
     // 🦊 [v84.38.14b id 450·452] 아리 프리셋은 전용 기준(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)으로 계산된
     //   synergy_ahri 를 쓴다. 유미 프리셋은 기존 synergy 그대로.
     applyPresetUi();
-    const syn = (displayPresetOf() === 'ahri' && snap.synergy_ahri) ? snap.synergy_ahri : (snap.synergy || {});
-    renderSynergy('good', syn.good);
-    renderSynergy('bad', syn.bad);
-    renderSynergy('nemesis', syn.nemesis);
+    const ahriMode = displayPresetOf() === 'ahri';
+    const syn = (ahriMode && snap.synergy_ahri) ? snap.synergy_ahri : (snap.synergy || {});
+    renderSynergy('good', syn.good, ahriMode);
+    renderSynergy('bad', syn.bad, ahriMode);
+    renderSynergy('nemesis', syn.nemesis, ahriMode);
     renderBubble((snap.briefing && snap.briefing.text) || '');
     renderRadar(snap.radar);
     if (S.drawerOpen) {
@@ -747,7 +766,7 @@
     const box = $('#swatches');
     if (!box || box._built) return;
     box.innerHTML = THEMES.map((t) => `
-      <button class="swatch" data-theme="${t.key}" title="${t.label}">
+      <button class="swatch" data-theme="${t.key}">
         <span class="pv" style="background:${t.bg}">
           <i class="bar" style="background:${t.bar}"></i>
           <i class="a" style="background:${t.a}"></i>
@@ -775,7 +794,7 @@
   function buildAccentChips() {
     const box = $('#accentChips');
     if (!box || box._built) return;
-    box.innerHTML = ACCENTS.map((c) => `<button data-accent="${c}" style="background:${c}" title="${c}"></button>`).join('');
+    box.innerHTML = ACCENTS.map((c) => `<button data-accent="${c}" style="background:${c}" aria-label="강조색 ${c}"></button>`).join('');
     box._built = true;
     box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-accent]');
@@ -1281,7 +1300,7 @@
       <div class="donate-card" role="document">
         <div class="donate-head">
           <h2>💝 후원하기</h2>
-          <button class="donate-x" data-copy="close" title="닫기" aria-label="닫기">✕</button>
+          <button class="donate-x" data-copy="close" aria-label="닫기">✕</button>
         </div>
         <p class="donate-desc">분석기·SQUAD.GG·디스코드 봇은 클랜원 한 명이 사비로 굴리고 있어요.<br>AI 비용·서버비에 그대로 들어갑니다. 부담 갖지 마세요 🙏</p>
         <div class="donate-acct">
@@ -1356,7 +1375,7 @@
         <header class="act-head">
           <h2>${esc(opts.title || '')}</h2>
           ${opts.badge ? `<span class="act-badge">${esc(opts.badge)}</span>` : ''}
-          <button class="act-x" type="button" data-act="close" title="닫기" aria-label="닫기">✕</button>
+          <button class="act-x" type="button" data-act="close" aria-label="닫기">✕</button>
         </header>
         ${opts.sub ? `<p class="act-sub">${esc(opts.sub)}</p>` : ''}
         <div class="act-body"></div>
@@ -1852,7 +1871,6 @@
       const span = document.createElement('span');
       span.className = 'ban-chip';
       span.textContent = img.dataset.name || img.alt || '';
-      span.title = img.title || '';
       img.replaceWith(span);
     }, true);
 

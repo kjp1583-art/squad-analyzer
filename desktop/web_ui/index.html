@@ -46,11 +46,11 @@
         <div class="bans" id="banLine">🚫 10밴 현황: 대기 중</div>
       </div>
       <div class="quick">
-        <button class="chip-btn" id="animToggle" title="애니메이션 켜기/끄기" aria-pressed="true">
+        <button class="chip-btn" id="animToggle" aria-pressed="true">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 18l-2 2"/><circle cx="12" cy="12" r="3.2"/></svg>
           <span id="animLabel">애니메이션</span>
         </button>
-        <button class="chip-btn" id="settingsBtn" title="설정">
+        <button class="chip-btn" id="settingsBtn">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06A2 2 0 1 1 7.03 4.13l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
           <span>설정</span>
         </button>
@@ -121,23 +121,20 @@
       <section class="side-memo" id="sideMemo" hidden aria-label="메모">
         <header class="memo-head">
           <b>메모</b><span id="memoState">자동 저장</span>
-          <button class="memo-btn" id="memoHide" type="button" title="메모 접기(배경만 보기)">접기</button>
+          <button class="memo-btn" id="memoHide" type="button">접기</button>
         </header>
         <textarea id="memoText" spellcheck="false" placeholder="자유롭게 적어 두세요. 여기에 쓴 글은 이 PC에 자동 저장됩니다."></textarea>
       </section>
-      <button class="memo-open" id="memoShow" type="button" hidden title="메모 열기 (빈 화면이 기본)">🗒 메모 열기</button>
+      <button class="memo-open" id="memoShow" type="button" hidden>🗒 메모 열기</button>
 
       <div class="side-stack">
         <!-- 🎨 [아리 요청 129] 오른쪽 패널 탭 3개 — 대기실 인원 리스트 / 시너지 정보 / 고스트밴픽왕 -->
         <div class="side-tabs three" id="sideTabs" role="tablist" aria-label="오른쪽 패널 보기">
           <!-- [14차 id 213-2] 첫 화면 기본 탭 = 대기실 인원 리스트(일반) / 고스트밴픽왕(스해분PRO) -->
-          <button class="side-tab on" type="button" data-view="lobby" role="tab" aria-selected="true"
-                  title="대기실 인원 리스트 · 하단 그래프가 6지표 육각형으로 바뀝니다">대기실 인원 리스트</button>
-          <button class="side-tab" type="button" data-view="synergy" role="tab" aria-selected="false"
-                  title="고승률 시너지 · 역시너지 · 적팀 인간상성">시너지 정보</button>
+          <button class="side-tab on" type="button" data-view="lobby" role="tab" aria-selected="true">대기실 인원 리스트</button>
+          <button class="side-tab" type="button" data-view="synergy" role="tab" aria-selected="false">시너지 정보</button>
           <!-- 👻 [2026-12-17 아리 id 163] 고스트밴픽왕 — 스해분PRO 유료 탭(금색 강조) -->
-          <button class="side-tab tab-ghost" type="button" data-view="ghost" role="tab" aria-selected="false"
-                  title="고스트밴픽왕 (스해분PRO) — 밴/픽 추천 최대 10개 · 포지션별·적팀 멤버별 · 확신도"><span class="tg-ghost" aria-hidden="true">👻</span> 고스트밴픽왕</button>
+          <button class="side-tab tab-ghost" type="button" data-view="ghost" role="tab" aria-selected="false"><span class="tg-ghost" aria-hidden="true">👻</span> 고스트밴픽왕</button>
         </div>
 
         <!-- 🎨 [아리 요청 129] 대기실 인원 리스트 뷰 (+ 하단 6지표 육각형 레이더) -->
@@ -147,19 +144,19 @@
           </div>
           <!-- 🎯 [15차 id 229] 하위 탭 — 라인 5개(하나만 선택 · 재클릭 해제) + '주라인'(겹쳐 켜기) -->
           <div class="lobby-subtabs" id="lobbyLanes" role="group" aria-label="대기실 라인 필터">
-            <button class="lane-tab" type="button" data-lane="TOP" aria-pressed="false" title="탑 주라인 먼저 · 부라인 다음">탑</button>
-            <button class="lane-tab" type="button" data-lane="JUNGLE" aria-pressed="false" title="정글 주라인 먼저 · 부라인 다음">정글</button>
-            <button class="lane-tab" type="button" data-lane="MIDDLE" aria-pressed="false" title="미드 주라인 먼저 · 부라인 다음">미드</button>
-            <button class="lane-tab" type="button" data-lane="BOTTOM" aria-pressed="false" title="원딜 주라인 먼저 · 부라인 다음">원딜</button>
-            <button class="lane-tab" type="button" data-lane="UTILITY" aria-pressed="false" title="서폿 주라인 먼저 · 부라인 다음">서폿</button>
-            <button class="lane-tab lane-main" type="button" data-lane="MAIN" aria-pressed="false" title="주라인만 보기 — 라인 탭과 함께 켜면 부라인은 숨김">주라인</button>
+            <button class="lane-tab" type="button" data-lane="TOP" aria-pressed="false">탑</button>
+            <button class="lane-tab" type="button" data-lane="JUNGLE" aria-pressed="false">정글</button>
+            <button class="lane-tab" type="button" data-lane="MIDDLE" aria-pressed="false">미드</button>
+            <button class="lane-tab" type="button" data-lane="BOTTOM" aria-pressed="false">원딜</button>
+            <button class="lane-tab" type="button" data-lane="UTILITY" aria-pressed="false">서폿</button>
+            <button class="lane-tab lane-main" type="button" data-lane="MAIN" aria-pressed="false">주라인</button>
           </div>
           <div class="lobby-list" id="lobbyList"></div>
           <article class="radar-card radar6" id="radar6Card">
             <header>
               <h3>전투력 지표</h3>
               <span class="radar-legend"><i class="lg-blue"></i>10인 평균 (50%)<i class="lg-red"></i>선택 멤버</span>
-              <button class="mini-btn inline" id="radar6Expand" type="button" title="그래프 크게 보기 (더블클릭)">
+              <button class="mini-btn inline" id="radar6Expand" type="button" aria-label="그래프 크게 보기 (더블클릭)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
               </button>
             </header>
@@ -267,10 +264,10 @@
         </label>
         <!-- 🎵 [18차 id 256] 아리 일러스트 BGM — 토글이 켜져 있는 동안 반복 재생(재생/멈춤·진행 바·음량) -->
         <div class="bgm-bar" id="bgmBar" hidden>
-          <button class="bgm-btn" id="bgmPlay" type="button" aria-label="BGM 재생" aria-pressed="false" title="BGM 재생">▶</button>
-          <button class="bgm-btn" id="bgmStop" type="button" aria-label="BGM 멈춤" title="BGM 멈춤">■</button>
+          <button class="bgm-btn" id="bgmPlay" type="button" aria-label="BGM 재생" aria-pressed="false">▶</button>
+          <button class="bgm-btn" id="bgmStop" type="button" aria-label="BGM 멈춤">■</button>
           <div class="bgm-track" id="bgmTrack" role="slider" aria-label="BGM 재생 위치"
-               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="눌러서 재생 위치 이동">
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <i class="bgm-fill" id="bgmFill"></i>
           </div>
           <span class="bgm-time" id="bgmTime">0:00</span>
@@ -424,7 +421,7 @@
         <div class="token-row">
           <input type="password" id="proTokenInput" placeholder="구독 토큰을 붙여넣으세요" autocomplete="off" spellcheck="false">
           <button class="ghost sm" id="proTokenSave" type="button">토큰 저장</button>
-          <button class="ghost sm" id="proTokenClear" type="button" title="저장된 토큰 지우기">지우기</button>
+          <button class="ghost sm" id="proTokenClear" type="button">지우기</button>
         </div>
         <p class="hint" id="proHint">디스코드 <b>/구독</b> 토큰을 넣으면 내 밴·픽 차례에 AI 추천이 떠요(호스트는 비워도 됩니다). 토큰은 이 PC의 config.json 에만 저장되고, 화면에는 등록 여부·끝 4자리만 보여요.</p>
       </section>

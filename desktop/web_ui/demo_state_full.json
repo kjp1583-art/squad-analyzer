@@ -2,7 +2,7 @@
  "v": 1,
  "now": 1797465261.042,
  "app": {
-  "version": "84.38.14b",
+  "version": "84.38.15b",
   "title": "스쿼드해체분석기",
   "user": "맛동산장인 유미#Teana",
   "status": "🟢 대기실 정찰 중 (CLASSIC_NORMAL)",
@@ -11948,10 +11948,10 @@
    "tone": "good",
    "pill": "주의",
    "lines": [
-    "🔥 우 거#우 거·We are Together#빌리버 34판 24승 10패 (70.6%)",
-    "🔥 프 싱#1210·집중겜#집중겜 28판 19승 9패 (67.9%)",
-    "🔥 Gyuse0k#KR1·탑박이#TBY 41판 28승 13패 (68.3%)",
-    "🔥 일단즐겨#아님말고·맛동산장인  유미#Teana 23판 16승 7패 (69.6%)"
+    "우 거·We are Together 34판 24승 10패 (70.6%)",
+    "프 싱·집중겜 28판 19승 9패 (67.9%)",
+    "Gyuse0k·탑박이 41판 28승 13패 (68.3%)",
+    "일단즐겨·맛동산장인  유미 23판 16승 7패 (69.6%)"
    ],
    "quiet": false,
    "pairs": [
@@ -11999,8 +11999,8 @@
    "tone": "warn",
    "pill": "주의",
    "lines": [
-    "⚠ 레멍이#0801·우 거#우 거 25판 8승 17패 (32.0%)",
-    "⚠ 뀨잉언진#뀨잉뀨잉·일단즐겨#아님말고 22판 7승 15패 (31.8%)"
+    "레멍이·우 거 25판 8승 17패 (32.0%)",
+    "뀨잉언진·일단즐겨 22판 7승 15패 (31.8%)"
    ],
    "quiet": false,
    "pairs": [
@@ -12030,40 +12030,1668 @@
    "tone": "danger",
    "pill": "주의",
    "lines": [
-    "💀 Gyuse0k#KR1가 집중겜#집중겜 상대로 19승 6패 (76.0%)",
-    "💀 우 거#우 거가 일단즐겨#아님말고 상대로 18승 6패 (75.0%)",
-    "💀 탑박이#TBY가 레멍이#0801 상대로 17승 5패 (77.3%)"
+    "집중겜이 Gyuse0k 상대로 25판 6승 19패 (24.0%)",
+    "일단즐겨가 우 거 상대로 24판 6승 18패 (25.0%)",
+    "레멍이가 탑박이 상대로 22판 5승 17패 (22.7%)"
    ],
    "quiet": false,
    "pairs": [
     {
-     "team": "red",
-     "a": "Gyuse0k#KR1",
-     "b": "집중겜#집중겜",
+     "team": "blue",
+     "a": "집중겜#집중겜",
+     "b": "Gyuse0k#KR1",
      "games": 25,
-     "wins": 19,
-     "losses": 6,
-     "wr": 76.0
+     "wins": 6,
+     "losses": 19,
+     "wr": 24.0
+    },
+    {
+     "team": "red",
+     "a": "일단즐겨#아님말고",
+     "b": "우 거#우 거",
+     "games": 24,
+     "wins": 6,
+     "losses": 18,
+     "wr": 25.0
     },
     {
      "team": "blue",
-     "a": "우 거#우 거",
-     "b": "일단즐겨#아님말고",
-     "games": 24,
-     "wins": 18,
-     "losses": 6,
-     "wr": 75.0
-    },
-    {
-     "team": "red",
-     "a": "탑박이#TBY",
-     "b": "레멍이#0801",
+     "a": "레멍이#0801",
+     "b": "탑박이#TBY",
      "games": 22,
-     "wins": 17,
-     "losses": 5,
-     "wr": 77.3
+     "wins": 5,
+     "losses": 17,
+     "wr": 22.7
     }
    ]
+  },
+  "personal": {
+   "members": [
+    {
+     "name": "프 싱#1210",
+     "side": "blue"
+    },
+    {
+     "name": "우 거#우 거",
+     "side": "blue"
+    },
+    {
+     "name": "레멍이#0801",
+     "side": "blue"
+    },
+    {
+     "name": "집중겜#집중겜",
+     "side": "blue"
+    },
+    {
+     "name": "We are Together#빌리버",
+     "side": "blue"
+    },
+    {
+     "name": "Gyuse0k#KR1",
+     "side": "red"
+    },
+    {
+     "name": "맛동산장인  유미#Teana",
+     "side": "red"
+    },
+    {
+     "name": "탑박이#TBY",
+     "side": "red"
+    },
+    {
+     "name": "뀨잉언진#뀨잉뀨잉",
+     "side": "red"
+    },
+    {
+     "name": "일단즐겨#아님말고",
+     "side": "red"
+    }
+   ],
+   "syn": {
+    "프 싱#1210": [
+     {
+      "name": "우 거#우 거",
+      "games": 30,
+      "wins": 21,
+      "losses": 9,
+      "wr": 70.0
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 25,
+      "wins": 17,
+      "losses": 8,
+      "wr": 68.0
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 15,
+      "wins": 10,
+      "losses": 5,
+      "wr": 66.7
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 24,
+      "wins": 14,
+      "losses": 10,
+      "wr": 58.3
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 12,
+      "wins": 7,
+      "losses": 5,
+      "wr": 58.3
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 16,
+      "wins": 9,
+      "losses": 7,
+      "wr": 56.2
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 48,
+      "wins": 22,
+      "losses": 26,
+      "wr": 45.8
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 22,
+      "wins": 10,
+      "losses": 12,
+      "wr": 45.5
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 20,
+      "wins": 9,
+      "losses": 11,
+      "wr": 45.0
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 10,
+      "wins": 3,
+      "losses": 7,
+      "wr": 30.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 18,
+      "wins": 5,
+      "losses": 13,
+      "wr": 27.8
+     }
+    ],
+    "우 거#우 거": [
+     {
+      "name": "레멍이#0801",
+      "games": 22,
+      "wins": 15,
+      "losses": 7,
+      "wr": 68.2
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 48,
+      "wins": 32,
+      "losses": 16,
+      "wr": 66.7
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 20,
+      "wins": 13,
+      "losses": 7,
+      "wr": 65.0
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 18,
+      "wins": 10,
+      "losses": 8,
+      "wr": 55.6
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 35,
+      "wins": 19,
+      "losses": 16,
+      "wr": 54.3
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 10,
+      "wins": 5,
+      "losses": 5,
+      "wr": 50.0
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 30,
+      "wins": 13,
+      "losses": 17,
+      "wr": 43.3
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 25,
+      "wins": 10,
+      "losses": 15,
+      "wr": 40.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 15,
+      "wins": 6,
+      "losses": 9,
+      "wr": 40.0
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 16,
+      "wins": 4,
+      "losses": 12,
+      "wr": 25.0
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 12,
+      "wins": 3,
+      "losses": 9,
+      "wr": 25.0
+     }
+    ],
+    "레멍이#0801": [
+     {
+      "name": "지 르#KR1",
+      "games": 35,
+      "wins": 26,
+      "losses": 9,
+      "wr": 74.3
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 10,
+      "wins": 7,
+      "losses": 3,
+      "wr": 70.0
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 25,
+      "wins": 16,
+      "losses": 9,
+      "wr": 64.0
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 30,
+      "wins": 19,
+      "losses": 11,
+      "wr": 63.3
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 15,
+      "wins": 9,
+      "losses": 6,
+      "wr": 60.0
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 24,
+      "wins": 12,
+      "losses": 12,
+      "wr": 50.0
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 16,
+      "wins": 8,
+      "losses": 8,
+      "wr": 50.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 12,
+      "wins": 6,
+      "losses": 6,
+      "wr": 50.0
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 22,
+      "wins": 8,
+      "losses": 14,
+      "wr": 36.4
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 48,
+      "wins": 17,
+      "losses": 31,
+      "wr": 35.4
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 20,
+      "wins": 7,
+      "losses": 13,
+      "wr": 35.0
+     }
+    ],
+    "집중겜#집중겜": [
+     {
+      "name": "태 웅#KR1",
+      "games": 24,
+      "wins": 17,
+      "losses": 7,
+      "wr": 70.8
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 16,
+      "wins": 11,
+      "losses": 5,
+      "wr": 68.8
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 20,
+      "wins": 12,
+      "losses": 8,
+      "wr": 60.0
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 22,
+      "wins": 13,
+      "losses": 9,
+      "wr": 59.1
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 48,
+      "wins": 28,
+      "losses": 20,
+      "wr": 58.3
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 10,
+      "wins": 5,
+      "losses": 5,
+      "wr": 50.0
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 35,
+      "wins": 16,
+      "losses": 19,
+      "wr": 45.7
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 18,
+      "wins": 8,
+      "losses": 10,
+      "wr": 44.4
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 25,
+      "wins": 8,
+      "losses": 17,
+      "wr": 32.0
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 30,
+      "wins": 9,
+      "losses": 21,
+      "wr": 30.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 15,
+      "wins": 4,
+      "losses": 11,
+      "wr": 26.7
+     }
+    ],
+    "We are Together#빌리버": [
+     {
+      "name": "프 싱#1210",
+      "games": 18,
+      "wins": 12,
+      "losses": 6,
+      "wr": 66.7
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 35,
+      "wins": 23,
+      "losses": 12,
+      "wr": 65.7
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 25,
+      "wins": 14,
+      "losses": 11,
+      "wr": 56.0
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 30,
+      "wins": 16,
+      "losses": 14,
+      "wr": 53.3
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 15,
+      "wins": 8,
+      "losses": 7,
+      "wr": 53.3
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 16,
+      "wins": 7,
+      "losses": 9,
+      "wr": 43.8
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 24,
+      "wins": 10,
+      "losses": 14,
+      "wr": 41.7
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 12,
+      "wins": 5,
+      "losses": 7,
+      "wr": 41.7
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 22,
+      "wins": 6,
+      "losses": 16,
+      "wr": 27.3
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 48,
+      "wins": 13,
+      "losses": 35,
+      "wr": 27.1
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 20,
+      "wins": 5,
+      "losses": 15,
+      "wr": 25.0
+     }
+    ],
+    "Gyuse0k#KR1": [
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 30,
+      "wins": 22,
+      "losses": 8,
+      "wr": 73.3
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 15,
+      "wins": 11,
+      "losses": 4,
+      "wr": 73.3
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 25,
+      "wins": 18,
+      "losses": 7,
+      "wr": 72.0
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 12,
+      "wins": 8,
+      "losses": 4,
+      "wr": 66.7
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 24,
+      "wins": 15,
+      "losses": 9,
+      "wr": 62.5
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 48,
+      "wins": 24,
+      "losses": 24,
+      "wr": 50.0
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 22,
+      "wins": 11,
+      "losses": 11,
+      "wr": 50.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 20,
+      "wins": 10,
+      "losses": 10,
+      "wr": 50.0
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 10,
+      "wins": 4,
+      "losses": 6,
+      "wr": 40.0
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 18,
+      "wins": 7,
+      "losses": 11,
+      "wr": 38.9
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 35,
+      "wins": 13,
+      "losses": 22,
+      "wr": 37.1
+     }
+    ],
+    "맛동산장인  유미#Teana": [
+     {
+      "name": "우 거#우 거",
+      "games": 20,
+      "wins": 14,
+      "losses": 6,
+      "wr": 70.0
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 48,
+      "wins": 33,
+      "losses": 15,
+      "wr": 68.8
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 22,
+      "wins": 15,
+      "losses": 7,
+      "wr": 68.2
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 10,
+      "wins": 6,
+      "losses": 4,
+      "wr": 60.0
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 18,
+      "wins": 10,
+      "losses": 8,
+      "wr": 55.6
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 25,
+      "wins": 12,
+      "losses": 13,
+      "wr": 48.0
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 30,
+      "wins": 14,
+      "losses": 16,
+      "wr": 46.7
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 15,
+      "wins": 7,
+      "losses": 8,
+      "wr": 46.7
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 12,
+      "wins": 4,
+      "losses": 8,
+      "wr": 33.3
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 16,
+      "wins": 5,
+      "losses": 11,
+      "wr": 31.2
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 24,
+      "wins": 7,
+      "losses": 17,
+      "wr": 29.2
+     }
+    ],
+    "탑박이#TBY": [
+     {
+      "name": "레멍이#0801",
+      "games": 25,
+      "wins": 17,
+      "losses": 8,
+      "wr": 68.0
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 30,
+      "wins": 20,
+      "losses": 10,
+      "wr": 66.7
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 15,
+      "wins": 10,
+      "losses": 5,
+      "wr": 66.7
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 12,
+      "wins": 7,
+      "losses": 5,
+      "wr": 58.3
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 16,
+      "wins": 9,
+      "losses": 7,
+      "wr": 56.2
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 48,
+      "wins": 20,
+      "losses": 28,
+      "wr": 41.7
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 22,
+      "wins": 9,
+      "losses": 13,
+      "wr": 40.9
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 20,
+      "wins": 8,
+      "losses": 12,
+      "wr": 40.0
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 10,
+      "wins": 3,
+      "losses": 7,
+      "wr": 30.0
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 35,
+      "wins": 10,
+      "losses": 25,
+      "wr": 28.6
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 18,
+      "wins": 5,
+      "losses": 13,
+      "wr": 27.8
+     }
+    ],
+    "뀨잉언진#뀨잉뀨잉": [
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 24,
+      "wins": 18,
+      "losses": 6,
+      "wr": 75.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 16,
+      "wins": 12,
+      "losses": 4,
+      "wr": 75.0
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 12,
+      "wins": 9,
+      "losses": 3,
+      "wr": 75.0
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 22,
+      "wins": 14,
+      "losses": 8,
+      "wr": 63.6
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 48,
+      "wins": 30,
+      "losses": 18,
+      "wr": 62.5
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 20,
+      "wins": 12,
+      "losses": 8,
+      "wr": 60.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 35,
+      "wins": 18,
+      "losses": 17,
+      "wr": 51.4
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 10,
+      "wins": 5,
+      "losses": 5,
+      "wr": 50.0
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 30,
+      "wins": 11,
+      "losses": 19,
+      "wr": 36.7
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 25,
+      "wins": 9,
+      "losses": 16,
+      "wr": 36.0
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 15,
+      "wins": 5,
+      "losses": 10,
+      "wr": 33.3
+     }
+    ],
+    "일단즐겨#아님말고": [
+     {
+      "name": "태 웅#KR1",
+      "games": 10,
+      "wins": 7,
+      "losses": 3,
+      "wr": 70.0
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 35,
+      "wins": 24,
+      "losses": 11,
+      "wr": 68.6
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 18,
+      "wins": 12,
+      "losses": 6,
+      "wr": 66.7
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 25,
+      "wins": 15,
+      "losses": 10,
+      "wr": 60.0
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 15,
+      "wins": 9,
+      "losses": 6,
+      "wr": 60.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 30,
+      "wins": 17,
+      "losses": 13,
+      "wr": 56.7
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 24,
+      "wins": 11,
+      "losses": 13,
+      "wr": 45.8
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 16,
+      "wins": 7,
+      "losses": 9,
+      "wr": 43.8
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 22,
+      "wins": 7,
+      "losses": 15,
+      "wr": 31.8
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 20,
+      "wins": 6,
+      "losses": 14,
+      "wr": 30.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 48,
+      "wins": 14,
+      "losses": 34,
+      "wr": 29.2
+     }
+    ]
+   },
+   "h2h": {
+    "프 싱#1210": [
+     {
+      "name": "태 웅#KR1",
+      "games": 20,
+      "wins": 14,
+      "losses": 6,
+      "wr": 70.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 48,
+      "wins": 33,
+      "losses": 15,
+      "wr": 68.8
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 22,
+      "wins": 15,
+      "losses": 7,
+      "wr": 68.2
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 10,
+      "wins": 6,
+      "losses": 4,
+      "wr": 60.0
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 18,
+      "wins": 10,
+      "losses": 8,
+      "wr": 55.6
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 25,
+      "wins": 12,
+      "losses": 13,
+      "wr": 48.0
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 30,
+      "wins": 14,
+      "losses": 16,
+      "wr": 46.7
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 15,
+      "wins": 7,
+      "losses": 8,
+      "wr": 46.7
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 12,
+      "wins": 4,
+      "losses": 8,
+      "wr": 33.3
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 16,
+      "wins": 5,
+      "losses": 11,
+      "wr": 31.2
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 24,
+      "wins": 7,
+      "losses": 17,
+      "wr": 29.2
+     }
+    ],
+    "우 거#우 거": [
+     {
+      "name": "프 싱#1210",
+      "games": 25,
+      "wins": 17,
+      "losses": 8,
+      "wr": 68.0
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 30,
+      "wins": 20,
+      "losses": 10,
+      "wr": 66.7
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 15,
+      "wins": 10,
+      "losses": 5,
+      "wr": 66.7
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 12,
+      "wins": 7,
+      "losses": 5,
+      "wr": 58.3
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 16,
+      "wins": 9,
+      "losses": 7,
+      "wr": 56.2
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 48,
+      "wins": 20,
+      "losses": 28,
+      "wr": 41.7
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 22,
+      "wins": 9,
+      "losses": 13,
+      "wr": 40.9
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 20,
+      "wins": 8,
+      "losses": 12,
+      "wr": 40.0
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 10,
+      "wins": 3,
+      "losses": 7,
+      "wr": 30.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 35,
+      "wins": 10,
+      "losses": 25,
+      "wr": 28.6
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 18,
+      "wins": 5,
+      "losses": 13,
+      "wr": 27.8
+     }
+    ],
+    "레멍이#0801": [
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 24,
+      "wins": 18,
+      "losses": 6,
+      "wr": 75.0
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 16,
+      "wins": 12,
+      "losses": 4,
+      "wr": 75.0
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 12,
+      "wins": 9,
+      "losses": 3,
+      "wr": 75.0
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 22,
+      "wins": 14,
+      "losses": 8,
+      "wr": 63.6
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 48,
+      "wins": 30,
+      "losses": 18,
+      "wr": 62.5
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 20,
+      "wins": 12,
+      "losses": 8,
+      "wr": 60.0
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 35,
+      "wins": 18,
+      "losses": 17,
+      "wr": 51.4
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 10,
+      "wins": 5,
+      "losses": 5,
+      "wr": 50.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 30,
+      "wins": 11,
+      "losses": 19,
+      "wr": 36.7
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 25,
+      "wins": 9,
+      "losses": 16,
+      "wr": 36.0
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 15,
+      "wins": 5,
+      "losses": 10,
+      "wr": 33.3
+     }
+    ],
+    "집중겜#집중겜": [
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 10,
+      "wins": 7,
+      "losses": 3,
+      "wr": 70.0
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 35,
+      "wins": 24,
+      "losses": 11,
+      "wr": 68.6
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 18,
+      "wins": 12,
+      "losses": 6,
+      "wr": 66.7
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 25,
+      "wins": 15,
+      "losses": 10,
+      "wr": 60.0
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 15,
+      "wins": 9,
+      "losses": 6,
+      "wr": 60.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 30,
+      "wins": 17,
+      "losses": 13,
+      "wr": 56.7
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 24,
+      "wins": 11,
+      "losses": 13,
+      "wr": 45.8
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 16,
+      "wins": 7,
+      "losses": 9,
+      "wr": 43.8
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 22,
+      "wins": 7,
+      "losses": 15,
+      "wr": 31.8
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 20,
+      "wins": 6,
+      "losses": 14,
+      "wr": 30.0
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 48,
+      "wins": 14,
+      "losses": 34,
+      "wr": 29.2
+     }
+    ],
+    "We are Together#빌리버": [
+     {
+      "name": "지 르#KR1",
+      "games": 16,
+      "wins": 11,
+      "losses": 5,
+      "wr": 68.8
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 24,
+      "wins": 16,
+      "losses": 8,
+      "wr": 66.7
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 12,
+      "wins": 8,
+      "losses": 4,
+      "wr": 66.7
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 20,
+      "wins": 11,
+      "losses": 9,
+      "wr": 55.0
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 22,
+      "wins": 12,
+      "losses": 10,
+      "wr": 54.5
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 48,
+      "wins": 26,
+      "losses": 22,
+      "wr": 54.2
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 18,
+      "wins": 8,
+      "losses": 10,
+      "wr": 44.4
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 35,
+      "wins": 15,
+      "losses": 20,
+      "wr": 42.9
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 25,
+      "wins": 7,
+      "losses": 18,
+      "wr": 28.0
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 30,
+      "wins": 8,
+      "losses": 22,
+      "wr": 26.7
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 15,
+      "wins": 4,
+      "losses": 11,
+      "wr": 26.7
+     }
+    ],
+    "Gyuse0k#KR1": [
+     {
+      "name": "지 르#KR1",
+      "games": 48,
+      "wins": 36,
+      "losses": 12,
+      "wr": 75.0
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 20,
+      "wins": 15,
+      "losses": 5,
+      "wr": 75.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 22,
+      "wins": 16,
+      "losses": 6,
+      "wr": 72.7
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 35,
+      "wins": 22,
+      "losses": 13,
+      "wr": 62.9
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 18,
+      "wins": 11,
+      "losses": 7,
+      "wr": 61.1
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 10,
+      "wins": 6,
+      "losses": 4,
+      "wr": 60.0
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 15,
+      "wins": 8,
+      "losses": 7,
+      "wr": 53.3
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 30,
+      "wins": 15,
+      "losses": 15,
+      "wr": 50.0
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 25,
+      "wins": 12,
+      "losses": 13,
+      "wr": 48.0
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 24,
+      "wins": 9,
+      "losses": 15,
+      "wr": 37.5
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 12,
+      "wins": 4,
+      "losses": 8,
+      "wr": 33.3
+     }
+    ],
+    "맛동산장인  유미#Teana": [
+     {
+      "name": "태 웅#KR1",
+      "games": 30,
+      "wins": 21,
+      "losses": 9,
+      "wr": 70.0
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 25,
+      "wins": 17,
+      "losses": 8,
+      "wr": 68.0
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 15,
+      "wins": 10,
+      "losses": 5,
+      "wr": 66.7
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 24,
+      "wins": 14,
+      "losses": 10,
+      "wr": 58.3
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 12,
+      "wins": 7,
+      "losses": 5,
+      "wr": 58.3
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 16,
+      "wins": 9,
+      "losses": 7,
+      "wr": 56.2
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 48,
+      "wins": 22,
+      "losses": 26,
+      "wr": 45.8
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 22,
+      "wins": 10,
+      "losses": 12,
+      "wr": 45.5
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 20,
+      "wins": 9,
+      "losses": 11,
+      "wr": 45.0
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 10,
+      "wins": 3,
+      "losses": 7,
+      "wr": 30.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 18,
+      "wins": 5,
+      "losses": 13,
+      "wr": 27.8
+     }
+    ],
+    "탑박이#TBY": [
+     {
+      "name": "프 싱#1210",
+      "games": 22,
+      "wins": 15,
+      "losses": 7,
+      "wr": 68.2
+     },
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 48,
+      "wins": 32,
+      "losses": 16,
+      "wr": 66.7
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 20,
+      "wins": 13,
+      "losses": 7,
+      "wr": 65.0
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 18,
+      "wins": 10,
+      "losses": 8,
+      "wr": 55.6
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 35,
+      "wins": 19,
+      "losses": 16,
+      "wr": 54.3
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 10,
+      "wins": 5,
+      "losses": 5,
+      "wr": 50.0
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 30,
+      "wins": 13,
+      "losses": 17,
+      "wr": 43.3
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 25,
+      "wins": 10,
+      "losses": 15,
+      "wr": 40.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 15,
+      "wins": 6,
+      "losses": 9,
+      "wr": 40.0
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 16,
+      "wins": 4,
+      "losses": 12,
+      "wr": 25.0
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 12,
+      "wins": 3,
+      "losses": 9,
+      "wr": 25.0
+     }
+    ],
+    "뀨잉언진#뀨잉뀨잉": [
+     {
+      "name": "일단즐겨#아님말고",
+      "games": 35,
+      "wins": 26,
+      "losses": 9,
+      "wr": 74.3
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 10,
+      "wins": 7,
+      "losses": 3,
+      "wr": 70.0
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 25,
+      "wins": 16,
+      "losses": 9,
+      "wr": 64.0
+     },
+     {
+      "name": "지 르#KR1",
+      "games": 30,
+      "wins": 19,
+      "losses": 11,
+      "wr": 63.3
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 15,
+      "wins": 9,
+      "losses": 6,
+      "wr": 60.0
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 24,
+      "wins": 12,
+      "losses": 12,
+      "wr": 50.0
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 16,
+      "wins": 8,
+      "losses": 8,
+      "wr": 50.0
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 12,
+      "wins": 6,
+      "losses": 6,
+      "wr": 50.0
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 22,
+      "wins": 8,
+      "losses": 14,
+      "wr": 36.4
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 48,
+      "wins": 17,
+      "losses": 31,
+      "wr": 35.4
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 20,
+      "wins": 7,
+      "losses": 13,
+      "wr": 35.0
+     }
+    ],
+    "일단즐겨#아님말고": [
+     {
+      "name": "지 르#KR1",
+      "games": 24,
+      "wins": 17,
+      "losses": 7,
+      "wr": 70.8
+     },
+     {
+      "name": "Gyuse0k#KR1",
+      "games": 16,
+      "wins": 11,
+      "losses": 5,
+      "wr": 68.8
+     },
+     {
+      "name": "레멍이#0801",
+      "games": 20,
+      "wins": 12,
+      "losses": 8,
+      "wr": 60.0
+     },
+     {
+      "name": "태 웅#KR1",
+      "games": 22,
+      "wins": 13,
+      "losses": 9,
+      "wr": 59.1
+     },
+     {
+      "name": "맛동산장인  유미#Teana",
+      "games": 48,
+      "wins": 28,
+      "losses": 20,
+      "wr": 58.3
+     },
+     {
+      "name": "집중겜#집중겜",
+      "games": 10,
+      "wins": 5,
+      "losses": 5,
+      "wr": 50.0
+     },
+     {
+      "name": "탑박이#TBY",
+      "games": 35,
+      "wins": 16,
+      "losses": 19,
+      "wr": 45.7
+     },
+     {
+      "name": "프 싱#1210",
+      "games": 18,
+      "wins": 8,
+      "losses": 10,
+      "wr": 44.4
+     },
+     {
+      "name": "We are Together#빌리버",
+      "games": 25,
+      "wins": 8,
+      "losses": 17,
+      "wr": 32.0
+     },
+     {
+      "name": "뀨잉언진#뀨잉뀨잉",
+      "games": 30,
+      "wins": 9,
+      "losses": 21,
+      "wr": 30.0
+     },
+     {
+      "name": "우 거#우 거",
+      "games": 15,
+      "wins": 4,
+      "losses": 11,
+      "wr": 26.7
+     }
+    ]
+   }
   }
  }
 }
