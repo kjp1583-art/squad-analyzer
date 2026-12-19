@@ -313,8 +313,12 @@
     const name = slot.name || '';
     const d = detailOf(slot);
     const [nick, tag] = name.split('#');
+    // 🩹 [v84.38.18b id 469] 이미 열려 있는 옆 창을 다시 채울 때는 className 을 통째로 새로 쓰지 않는다 —
+    //   is-in-side(등장 애니메이션 표식)가 지워지면 기본 .mpop 의 mpopIn(투명도 35% → 100%)이 다시 재생돼
+    //   먼저 열려 있던 창이 반대쪽을 열 때마다 반투명해졌다가 돌아왔다(아리님 실기: 팀 카드 전환 흐림).
+    const _reuse = !!art;
     art = art || document.createElement('section');
-    art.className = 'mpop mpop-side';
+    if (_reuse) art.classList.add('mpop', 'mpop-side'); else art.className = 'mpop mpop-side';
     art.dataset.side = side;
     art.dataset.name = name;
     art.setAttribute('role', 'dialog');
@@ -699,6 +703,7 @@
   //   · 닫기: 본체는 즉시 숨고, 같은 자리에서 선·점이 첫 프레임부터 가운데로 줄어들며 사라진다(0.62s)
   const MDP_LINE_MS = 1040;   // 열기 선·점 제거 시점 — 0.86s + 0.06s 지연 + 여유(14b 와 동일)
   const MDP_CLOSE_MS = 640;
+  const MDP_SWAP_WAIT_MS = 160;   // [v84.38.17b id 469] 전환 시 새 창 이미지 디코딩 대기 상한
   function mdpLinePair() {
     const line = document.createElement('i');
     line.className = 'mdp-draw';
@@ -708,6 +713,94 @@
     dot.setAttribute('aria-hidden', 'true');
     return [line, dot];
   }
+  // ─────────────────────────────────────────────────────────────
+  // 🩹 [v84.38.17b id 469·471] 펼침/접힘을 CSS 애니메이션이 아니라 매 프레임 인라인 clip-path 로 그린다.
+  //   실측(CDP LayerTree): 11b 이전의 mdpSpread/mdpFold(CSS animation + will-change:clip-path,opacity + opacity)는
+  //   팝업 본체를 '애니메이션 중에만' 별도 합성 레이어로 올렸다 → WebView2(125% 배율 등 LCD 글자 모드)가
+  //   그 동안 글자를 그레이스케일·저해상도로 그렸다가 끝나면 다시 그려 '순간 흐릿 → 복구'가 생겼다.
+  //   14b~16b 는 그 원인을 피하려고 펼침 자체를 없앴다(=애니메이션 소실).
+  //   여기서는 requestAnimationFrame 으로 clip-path 값만 바꾼다 — 합성 애니메이션·will-change·opacity·transform 이
+  //   하나도 없어 본체는 열고 닫는 내내 원래 레이어에 그대로 그려진다(글자 래스터 방식이 바뀌지 않는다).
+  //   타이밍·모양은 11b(24차 id 331)와 같다: 열기 = 가로선 다 그어진 32% → 38%부터 위아래로 펼침,
+  //   닫기 = 62%까지 위아래로 접혀 가로줄 → 가로줄이 가운데로 수축.
+  function cssBezier(x1, y1, x2, y2) {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const fx = (t) => ((ax * t + bx) * t + cx) * t;
+    const fy = (t) => ((ay * t + by) * t + cy) * t;
+    const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+    return (x) => {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      let t = x;
+      for (let i = 0; i < 8; i++) {
+        const e = fx(t) - x; const d = dx(t);
+        if (Math.abs(e) < 1e-5) break;
+        if (Math.abs(d) < 1e-6) break;
+        t -= e / d;
+      }
+      if (t < 0 || t > 1) {             // 뉴턴법이 벗어나면 이분법
+        let lo = 0, hi = 1; t = x;
+        for (let i = 0; i < 24; i++) { if (fx(t) < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+      }
+      return fy(t);
+    };
+  }
+  const EASE_SPREAD = cssBezier(.22, .8, .28, 1);   // 11b mdpSpread
+  const EASE_FOLD = cssBezier(.4, 0, .6, 1);        // 11b mdpFold
+  const MDP_SPREAD_MS = 860, MDP_SPREAD_DELAY = 60, MDP_FOLD_MS = 620;
+  const CLIP_PAD = 110;                               // .mdp/.synpop 바깥 그림자 0 30px 80px 를 덮는 여유
+  function clipStop(el) {
+    if (el && el._clipRaf) { cancelAnimationFrame(el._clipRaf); el._clipRaf = 0; }
+  }
+  function clipReset(el) {
+    if (!el) return;
+    clipStop(el);
+    el.style.clipPath = '';
+    el.classList.remove('is-veil');
+  }
+  // mode 'open' | 'close' — 진행률 p(0~1)에 맞춰 clip-path 만 바꾼다. done 은 끝나면 한 번.
+  function clipRun(el, mode, done) {
+    clipStop(el);
+    const open = mode === 'open';
+    const dur = open ? MDP_SPREAD_MS : MDP_FOLD_MS;
+    const delay = open ? MDP_SPREAD_DELAY : 0;
+    const t0 = performance.now() + delay;
+    const frame = (now) => {
+      const h = el.offsetHeight || 1; const w = el.offsetWidth || 1;
+      const half = Math.max(0, h / 2 - 1);
+      const p = Math.min(1, Math.max(0, (now - t0) / dur));
+      if (open) {
+        if (p < 0.32) el.style.clipPath = 'inset(50% 0 50% 0)';                    // 선이 그어지는 동안 본체는 없다
+        else if (p < 0.38) el.style.clipPath = `inset(${half}px 0 ${half}px 0)`;   // 선 자리를 본체 가로줄이 이어받음
+        else {
+          // 펼쳐지는 동안 바깥 그림자·발광(최대 ~110px)도 같이 드러나게 가장자리만큼 넓혀 간다 — 끝에서 그림자가 툭 생기지 않게
+          const e = EASE_SPREAD((p - 0.38) / 0.62);
+          const k = half * (1 - e) - CLIP_PAD * e;
+          el.style.clipPath = `inset(${k.toFixed(2)}px -${CLIP_PAD}px ${k.toFixed(2)}px -${CLIP_PAD}px)`;
+        }
+      } else {
+        if (p < 0.62) {
+          const e = EASE_FOLD(p / 0.62);
+          const k = half * e - CLIP_PAD * (1 - e);
+          const sx = -CLIP_PAD * (1 - e);
+          el.style.clipPath = `inset(${k.toFixed(2)}px ${sx.toFixed(2)}px ${k.toFixed(2)}px ${sx.toFixed(2)}px)`;
+        } else {
+          const k = (w / 2) * EASE_FOLD((p - 0.62) / 0.38);
+          el.style.clipPath = `inset(${half}px ${k.toFixed(2)}px ${half}px ${k.toFixed(2)}px)`;
+        }
+        // 가로줄이 된 뒤 창 속 글자가 2px 띠에 비치지 않게 팀 색으로 덮는다(11b 17차 id 248 — 단, opacity 애니메이션 없이 단번에)
+        if (p >= 0.54) el.classList.add('is-veil');
+      }
+      if (p < 1) { el._clipRaf = requestAnimationFrame(frame); return; }
+      el._clipRaf = 0;
+      if (open) el.style.clipPath = '';
+      if (done) done();
+    };
+    if (open) el.style.clipPath = 'inset(50% 0 50% 0)';   // 첫 프레임부터 완성된 창이 번쩍이지 않게
+    el._clipRaf = requestAnimationFrame(frame);
+  }
+
   // 🏗️ [22차 id 278] sig = 같은 내용 재그리기 방지
   // 🏗️ [23차 id 289] cachedName = 닫은 뒤에도 남겨 둔 팝업 DOM의 주인(재사용 판단)
 
@@ -813,15 +906,12 @@
   }
   // 🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 수집 상태 안내 — B·C(랭크 합산) 기준에서만
   //   · collecting = 지금 수집 중(백그라운드 완료 시 1초 폴링으로 자동 최신화)
-  //   · missing    = 아직 미수집
+  //   · missing    = 아직 미수집 — [v84.38.18b] 아리님 지시로 안내 줄을 없앴다(빈칸도 남기지 않는다)
   function mdpRankNoteHtml(m) {
     if (displayPreset() !== 'ahri' || abcScope() === 'A') return '';
     const rs = String((m && m.rankState) || '');
-    if (!rs || rs === 'ready') return '';
-    const txt = rs === 'collecting'
-      ? '솔랭·자랭 전적 수집 중… 완료되면 자동으로 반영돼요'
-      : '솔랭·자랭 전적 미수집 — 수집되면 자동으로 반영돼요';
-    return `<div class="mdp-ranknote${rs === 'collecting' ? ' is-collecting' : ' is-missing'}" data-rank-state="${esc(rs)}" role="status">${txt}</div>`;
+    if (rs !== 'collecting') return '';
+    return `<div class="mdp-ranknote is-collecting" data-rank-state="${esc(rs)}" role="status">솔랭·자랭 전적 수집 중… 완료되면 자동으로 반영돼요</div>`;
   }
   function mdpScopeLane(m, pos) {
     if (displayPreset() !== 'ahri') return null;
@@ -1014,6 +1104,8 @@
         prev.classList.remove('is-closing', 'is-opening', 'is-update');
       } else {
         st.innerHTML = mdpHtml(m);
+        // [v84.38.17b id 471] 펼쳐지는 동안 초상화가 뒤늦게 튀어나오지 않게 — 숨긴 무대 안의 lazy 이미지는 보일 때까지 받지 않는다
+        $$('.mdp img', st).forEach((im) => { im.loading = 'eager'; });
       }
       MDP.forceLayout = true;             // 보이기 전에 자리를 잡는다
       mdpLayout();
@@ -1026,6 +1118,10 @@
       //   그 위로 팀 색 가로선·점이 가운데에서 양옆으로 그어졌다가 38%(약 0.39초)에 사라진다.
       //   선·점은 0.86s + 0.06s 지연 뒤 제거한다(14b 와 동일).
       st.classList.remove('is-waiting');
+      const body = st.querySelector('.mdp');
+      clipReset(body);
+      // [v84.38.17b id 471] 11b 펼침 복구 — 보이기 '전에' 첫 클립(완전히 접힘)을 걸어 완성된 창이 한 프레임도 번쩍이지 않게
+      if (body && animOn()) clipRun(body, 'open');
       st.hidden = false;
       if (reuse) mdpPatchMetrics(m);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
       if (animOn()) {
@@ -1043,7 +1139,27 @@
       const next = hold.firstElementChild;
       if (next) {
         next.classList.add('is-update');
-        prev.replaceWith(next);
+        // 🩹 [v84.38.17b id 469] 바꿔 끼울 새 창의 초상화·티어 이미지를 '붙이기 전에' 디코딩해 둔다 —
+        //   그냥 붙이면 WebView2 가 이미지 없이 한 번 그리고(빈 칸·뭉개진 칸) 디코딩 뒤 다시 그려 전환 순간이 흐릿해 보였다.
+        //   최대 160ms 만 기다린다(느린 이미지가 있어도 전환이 늦어지지 않게). 그 사이 또 바뀌면 마지막 것만 붙인다.
+        const tok = (MDP.swapTok = (MDP.swapTok || 0) + 1);
+        const imgs = Array.prototype.slice.call(next.querySelectorAll('img'));
+        imgs.forEach((im) => { im.loading = 'eager'; });   // loading=lazy 는 붙이기 전엔 받지도 않는다(디코딩 대기가 헛돈다)
+        const ready = Promise.all(imgs.map((im) => (im.decode ? im.decode().catch(() => null) : null)));
+        const swap = () => {
+          if (tok !== MDP.swapTok || !st.isConnected) return;
+          const cur = st.querySelector('.mdp');
+          if (!cur || cur === next) return;
+          clipReset(cur);
+          // 🩹 [v84.38.17b id 469] 창 요소(.mdp) 자체는 바꾸지 않고 속만 갈아 끼운다 — 요소를 통째로 바꾸면
+          //   WebView2 가 그 창의 그림판(합성 레이어·타일)을 새로 만들며 첫 프레임을 거칠게 그릴 수 있다.
+          //   같은 요소를 유지하면 그림판은 그대로이고 바뀐 글자만 다시 칠한다.
+          for (const a of Array.prototype.slice.call(cur.attributes)) if (!next.hasAttribute(a.name)) cur.removeAttribute(a.name);
+          for (const a of Array.prototype.slice.call(next.attributes)) if (a.name !== 'style') cur.setAttribute(a.name, a.value);
+          cur.replaceChildren.apply(cur, Array.prototype.slice.call(next.childNodes));
+        };
+        if (!imgs.length) swap();
+        else Promise.race([ready, new Promise((r) => setTimeout(r, MDP_SWAP_WAIT_MS))]).then(swap);
       }
       st.hidden = false;
     }
@@ -1116,7 +1232,7 @@
         MDP.stage.hidden = true;
         $$('.mdp-draw, .mdp-dot', MDP.stage).forEach((e) => e.remove());
         const cached = MDP.stage.querySelector('.mdp');
-        if (cached) cached.classList.remove('is-closing', 'is-opening');
+        if (cached) { cached.classList.remove('is-closing', 'is-opening'); clipReset(cached); }
       }
       if (closingName) MDP.cachedName = closingName;
       const pend = MDP.pending;                    // [15차 id 231] 닫힌 뒤 다시 열 사람
@@ -1144,6 +1260,8 @@
     if (el && animOn() && !el.classList.contains('is-closing')) {
       el.classList.remove('is-opening');   // 🏗️ [23차 id 289] 펼치는 중에 닫으면 두 애니메이션이 겹치지 않게
       el.classList.add('is-closing');
+      MDP.swapTok = (MDP.swapTok || 0) + 1;      // [v84.38.17b id 469] 대기 중인 내용 교체는 버린다
+      clipRun(el, 'close');                      // [v84.38.17b id 471] 11b 접힘 복구 — 위아래로 접혀 가로줄 → 가운데로 수축
       const st = MDP.stage;
       if (st) {
         $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
@@ -1368,6 +1486,7 @@
     if (cached) cached.classList.remove('is-closing');
     synpopLayout();                     // 숨긴 채 자리를 먼저 잡는다
     st.classList.remove('is-waiting');
+    if (cached && animOn()) clipRun(cached, 'open');   // [v84.38.17b id 471] .mdp 와 같은 펼침(합성 레이어 없음)
     st.hidden = false;
     if (animOn()) {
       const pair = mdpLinePair();
@@ -1412,7 +1531,7 @@
       st.hidden = true;
       $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
       const cached = st.querySelector('.synpop');
-      if (cached) cached.classList.remove('is-closing');
+      if (cached) { cached.classList.remove('is-closing'); clipReset(cached); }
       SP.kind = null;
       const pend = SP.pending;          // 닫힌 뒤 다시 열 카드
       SP.pending = null;
@@ -1426,7 +1545,8 @@
     const el = st.querySelector('.synpop');
     if (el && animOn() && !el.classList.contains('is-closing')) {
       SP.closing = true;
-      el.classList.add('is-closing');   // 본체 즉시 숨김(visibility)
+      el.classList.add('is-closing');   // [v84.38.17b id 471] 본체를 숨기지 않고 접는다
+      clipRun(el, 'close');
       clearTimeout(SP.lineTimer);
       $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
       const pair = mdpLinePair();

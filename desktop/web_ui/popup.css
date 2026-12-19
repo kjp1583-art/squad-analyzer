@@ -913,10 +913,13 @@ html[data-anim="off"] .mpop{animation:none}
    (clip-path 펼침·opacity 페이드를 없앴다. 가로선→점 연출은 .mdp-draw/.mdp-dot 만 담당) */
 .mdp.is-opening{animation:none; transform:none; clip-path:none; opacity:1; filter:none; will-change:auto}
 /* 🩹 [v84.38.14b id 447-1] 닫힘: 본체는 즉시 숨기고(클립 애니메이션 없음), 팀 색 가로선·점만 접히며 사라진다 */
-.mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}
+/* 🩹 [v84.38.17b id 471] 닫힘: 본체를 즉시 숨기지 않고 popup.js clipRun() 이 인라인 clip-path 로 접는다(CSS 애니메이션·opacity·will-change 없음) */
+.mdp.is-closing{pointer-events:none; animation:none}
 /* 🩹 [v84.38.16b id 472] 닫힐 때 자식까지 한 번에 — transition(all) 이 걸린 버튼(A/B/C 등)은 부모의
    visibility:hidden 변화를 0.15초 transition 으로 따라가 팝업이 사라진 뒤에도 잠깐 남아 있었다. */
-.mdp.is-closing, .mdp.is-closing *{visibility:hidden !important; transition:none !important}
+.mdp.is-closing *{transition:none !important}
+/* [v84.38.17b id 471] 가로줄이 된 뒤(54%~) 창 속 글자가 2px 띠에 비치지 않게 팀 색으로 단번에 덮는다(11b 17차 id 248 — opacity 애니메이션 없이) */
+.mdp.is-veil::after, .synpop.is-veil::after{content:""; position:absolute; inset:0; z-index:6; pointer-events:none; background:var(--mp)}
 /* 🩹 [v84.38.16b id 471] 열기(14b 애니메이션 복구) — 본체는 처음부터 바로 보인다.
    선·점 그리기(.mdp-draw/.mdp-dot)는 본체 위에 겹치는 연출이다(15b 의 is-waiting 본체 숨김 제거). */
 /* 🩹 [v84.38.12b id 431] 상세 팝업을 열 때 창이 잠깐 흐릿해지던 버그 수정 —
@@ -982,11 +985,15 @@ html[data-anim="off"] .mpop{animation:none}
    🩹 [v84.38.15b id 459] 14b 는 본체가 접히지 않고 즉시 사라져, 0~56% 동안 아무것도 없다가 62%에 선이
    튀어나오는 오류가 있었다. 이제 본체가 숨는 순간부터 선·점이 바로 보이며 가운데로 줄어든다. */
 @keyframes mdpFoldLine{
-  0%{transform:scaleX(1); opacity:1}
+  0%{transform:scaleX(1); opacity:0}
+  56%{transform:scaleX(1); opacity:0}
+  62%{transform:scaleX(1); opacity:1}
   100%{transform:scaleX(0); opacity:0}
 }
 @keyframes mdpDotFold{
-  0%{transform:scale(1); opacity:1}
+  0%{transform:scale(1); opacity:0}
+  56%{transform:scale(1); opacity:0}
+  62%{transform:scale(1); opacity:1}
   100%{transform:scale(.4); opacity:0}
 }
 
@@ -1878,9 +1885,9 @@ html[data-light="1"] .synpop-stage{--mp:#c9960a; --mp-fg:#8a6400}
 .synpop-stage[hidden]{display:none !important}
 /* 🩹 [v84.38.16b id 471 · 460-1] 시너지 전용 팝업 열기/닫기 — 대기실 상세(.mdp)와 같은 가로선·점 연출
    (열기는 본체 바로 보임 + 선·점 오버레이, 닫기는 본체 즉시 숨김 + 선·점 수축) */
-.synpop.is-closing{pointer-events:none; visibility:hidden; animation:none}
+.synpop.is-closing{pointer-events:none; animation:none}
 /* 🩹 [v84.38.16b id 473] 닫힐 때 상단 탭·멤버 칩 등 transition(all) 자식이 부모보다 늦게 꺼지던 잔상 제거 */
-.synpop.is-closing, .synpop.is-closing *{visibility:hidden !important; transition:none !important}
+.synpop.is-closing *{transition:none !important}
 .synpop-stage .mdp-draw{background:var(--mp);
   box-shadow:0 0 10px var(--mp), 0 0 28px color-mix(in srgb, var(--mp) 62%, transparent),
              0 0 56px color-mix(in srgb, var(--mp) 26%, transparent)}
