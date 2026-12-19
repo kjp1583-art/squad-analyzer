@@ -219,8 +219,19 @@ def sort_targets(targets, prev):
 
 
 # ─────────────────────────── Riot 수집 ───────────────────────────
-def riot_get(url, headers, timeout=10, sleep=time.sleep):
-    """분석기 _riot_get 과 같은 재시도 규칙 — 429 는 Retry-After 로 최대 2회, 5xx·타임아웃 1회."""
+MAX_429_RETRIES = 6            # 한 요청이 429 를 만나도 기다렸다 다시 해 보는 횟수
+MAX_429_WAIT_EACH = 90.0       # 429 Retry-After 1회 대기 상한(초)
+MAX_ROUND_429_WAIT = 900.0     # 회차당 429 대기 총합 상한(초) — 넘기면 그 회차를 멈춘다(잡 타임아웃 30분 안)
+
+
+def riot_get(url, headers, timeout=10, sleep=time.sleep, max_429=MAX_429_RETRIES, wait_state=None):
+    """분석기 _riot_get 과 같은 재시도 규칙 — 429 는 Retry-After 로 최대 2회, 5xx·타임아웃 1회.
+
+    [2026-12-20] 429 는 Retry-After(초)를 존중해 최대 max_429 회까지 기다렸다 다시 보낸다.
+    Riot 개발용 키의 '100요청/2분' 한도에 걸려도 회차 예산(budget 400)을 다 쓰도록.
+    wait_state({"left": 초, "count": n}) 를 주면 회차 총 대기(MAX_ROUND_429_WAIT)를 넘길 때는
+    기다리지 않고 429 를 그대로 돌려 그 회차를 멈춘다.
+    """
     import requests
     n429 = ntmp = 0
     while True:
@@ -232,13 +243,19 @@ def riot_get(url, headers, timeout=10, sleep=time.sleep):
             ntmp += 1
             sleep(1.0)
             continue
-        if r.status_code == 429 and n429 < 2:
-            n429 += 1
+        if r.status_code == 429 and n429 < max_429:
             try:
                 ra = float(r.headers.get("Retry-After", 3))
             except Exception:
                 ra = 3.0
-            sleep(min(max(ra, 2.0), 10.0))
+            wait = min(max(ra + 0.5, 2.0), MAX_429_WAIT_EACH)
+            if wait_state is not None:
+                if float(wait_state.get("left", 0.0)) < wait:
+                    return r
+                wait_state["left"] = float(wait_state.get("left", 0.0)) - wait
+                wait_state["count"] = int(wait_state.get("count", 0)) + 1
+            n429 += 1
+            sleep(wait)
             continue
         if 500 <= r.status_code < 600 and ntmp < 1:
             ntmp += 1
@@ -247,11 +264,14 @@ def riot_get(url, headers, timeout=10, sleep=time.sleep):
         return r
 
 
-def make_get(key, sleep=time.sleep, getter=None):
+def make_get(key, sleep=time.sleep, getter=None, wait_state=None):
     """X-Riot-Token 헤더를 붙인 get(url) — 키는 클로저에만 있다."""
     headers = {"X-Riot-Token": key}
-    g = getter or (lambda url, headers: riot_get(url, headers, sleep=sleep))
-    return lambda url: g(url, headers)
+    if getter is not None:
+        return lambda url: getter(url, headers)
+    if wait_state is None:
+        wait_state = {"left": MAX_ROUND_429_WAIT, "count": 0}
+    return lambda url: riot_get(url, headers, sleep=sleep, wait_state=wait_state)
 
 
 def run_sync(*, targets, rid_map, prev, get, budget=DEFAULT_BUDGET, sleep=time.sleep,
@@ -572,6 +592,8 @@ def main(argv=None):
             log(f"❌ {ahri_rank.SHEET_TITLE} 기록 실패: {type(e).__name__}")
             return 1
         log(f"[ahri-rank] {ahri_rank.SHEET_TITLE} 갱신 {result['done']}명 · 상세 조회 {result['used']}건 · 시트 {len(rows) - 1}행")
+        if result["stopped_rate"]:
+            log("⚠ 회차 중단(429/네트워크) — 남은 인원은 다음 회차에 이어서 수집")
         return 0
     finally:
         if not cleanup_temp_paths(temps):

@@ -415,6 +415,54 @@ class MainCleanupTest(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(td, "creds.json")))
 
 
+class RiotGet429Test(unittest.TestCase):
+    @staticmethod
+    def _resp(status, retry_after=None):
+        class R:
+            def __init__(self):
+                self.status_code = status
+                self.headers = {} if retry_after is None else {"Retry-After": str(retry_after)}
+
+            def json(self):
+                return {}
+        return R()
+
+    def test_429_waits_retry_after_then_succeeds(self):
+        seq = [self._resp(429, 12), self._resp(429, 12), self._resp(200)]
+        sleeps = []
+        with mock.patch("requests.get", side_effect=seq) as m:
+            r = S.riot_get("https://x", {}, sleep=sleeps.append)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(m.call_count, 3)
+        self.assertEqual(sleeps, [12.5, 12.5], "Retry-After 만큼 기다렸다 다시 보낸다")
+
+    def test_429_gives_up_returning_429_after_max_retries(self):
+        seq = [self._resp(429, 5) for _ in range(5)]
+        sleeps = []
+        with mock.patch("requests.get", side_effect=seq):
+            r = S.riot_get("https://x", {}, sleep=sleeps.append, max_429=2)
+        self.assertEqual(r.status_code, 429)
+        self.assertEqual(len(sleeps), 2)
+
+    def test_round_wait_budget_exhausted_returns_429(self):
+        st = {"left": 5.0, "count": 0}
+        with mock.patch("requests.get", return_value=self._resp(429, 20)):
+            r = S.riot_get("https://x", {}, sleep=lambda s: None, wait_state=st)
+        self.assertEqual(r.status_code, 429)
+        self.assertEqual(st["count"], 0, "회차 대기 한도를 넘기면 기다리지 않고 429 를 돌려준다")
+
+    def test_make_get_retries_through_429_and_keeps_key_in_header_only(self):
+        seq = [self._resp(429, 2), self._resp(200)]
+        with mock.patch("requests.get", side_effect=seq) as m:
+            get = S.make_get("RGAPI-header-only", sleep=lambda s: None)
+            r = get("https://x")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(m.call_count, 2)
+        for c in m.call_args_list:
+            self.assertEqual(c.kwargs["headers"], {"X-Riot-Token": "RGAPI-header-only"})
+            self.assertNotIn("RGAPI-header-only", c.args[0])
+
+
 class WorkflowSpecTest(unittest.TestCase):
     WF = os.path.join(ROOT, ".github", "workflows", "ahri-rank-sync.yml")
 
