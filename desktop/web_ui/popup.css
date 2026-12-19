@@ -1778,3 +1778,35 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   .mpop-v{font-size:calc(23px * var(--fs))}
   .mpop-metric{gap:1px}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
+   한쪽만 열림 = 정보 없음 / 양쪽 열림 = 현재 포지션 + 포지션 무관 2행
+   ══════════════════════════════════════════════════════════════════ */
+.mpop-sec.best{justify-content:flex-start}
+.mpop-vs{display:flex; flex-direction:column; gap:8px; padding:10px 12px 4px}
+.mpop-vs-row{display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:10px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--cyan) 10%, transparent),
+    color-mix(in srgb, var(--bg) 55%, transparent));
+  border:1px solid color-mix(in srgb, var(--cyan) 30%, var(--line))}
+.mpop-vs-row .k{font-size:calc(12px * var(--fs)); font-weight:800; letter-spacing:.4px;
+  color:var(--sub); white-space:nowrap}
+.mpop-vs-row .wl{font-size:calc(17px * var(--fs)); font-weight:900; white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.mpop-vs-row .wl i{font-style:normal}
+.mpop-vs-row .wl .w{color:var(--cyan)}
+.mpop-vs-row .wl .l{color:var(--mut)}
+.mpop-vs-row .wr{margin-left:auto; text-align:right; font-size:calc(16px * var(--fs));
+  font-weight:900; color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap}
+.mpop-vs-row .wr em{display:block; font-style:normal; font-size:calc(10.5px * var(--fs));
+  font-weight:700; color:var(--mut)}
+.mpop-vs-row.is-none .none{margin-left:auto; font-size:calc(12px * var(--fs));
+  font-weight:700; color:var(--mut)}
+.mpop-vs-none{flex:1 1 auto; display:flex; align-items:center; justify-content:center;
+  font-size:calc(15px * var(--fs)); font-weight:800; letter-spacing:1px; color:var(--mut)}
+@media (max-height:820px){
+  .mpop-vs{gap:6px; padding:6px 10px 2px}
+  .mpop-vs-row{padding:6px 10px}
+  .mpop-vs-row .wl{font-size:calc(15px * var(--fs))}
+  .mpop-vs-row .wr{font-size:calc(14px * var(--fs))}
+}

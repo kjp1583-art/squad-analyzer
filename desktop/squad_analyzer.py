@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.09b"
+CURRENT_VERSION = "84.38.10b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -4355,14 +4355,14 @@ def _comp_lines(ally_champs, enemy_champs):
 #   반면 (챔프A vs 챔프B) 라인 매치업은 3판↑이 199종뿐 = 학습 불가 → 상성 판단은 LLM 지식에 맡기고
 #   우리는 '누가 뭘 잘하나 / 누가 누구를 이겨왔나'만 사실로 제공하는 역할 분담.
 #   ⚠️ 시트는 1회만 스캔해 인덱스로 캐시(10분) — 10명 각각 스캔하면 밴픽 30초 안에 못 끝냄.
-_CLAN_IDX = {"ts": 0.0, "by_pu": {}, "h2h": {}, "syn": {}, "nm2pu": {},
+_CLAN_IDX = {"ts": 0.0, "by_pu": {}, "h2h": {}, "h2h_pos": {}, "syn": {}, "nm2pu": {},
               "pu2grp": {}, "grp": {}, "grp_names": {}}   # 🧬 사람 단위(LINK) 별칭맵 — _person_alias_map
 
 def _clan_index(force=False):
     """내전 전적 1회 스캔 → {puuid: 챔프폭·주포지션}, 맞대결(h2h), 동료(syn) 인덱스. gviz 캐시라 할당량 0."""
     now = time.time()
     if not force and _CLAN_IDX["ts"] and (now - _CLAN_IDX["ts"]) < 600: return _CLAN_IDX
-    by_pu, h2h, syn = {}, {}, {}
+    by_pu, h2h, h2h_pos, syn = {}, {}, {}, {}
     pu2grp, grp, grp_names, _grp_by_nm = {}, {}, {}, {}   # 🧬 사람 단위(LINK) 별칭맵
     mu1, mu2, mu3 = {}, {}, {}   # ⚔️ [v82.35] 라인 매치업: (내챔,상대챔) / (선수,내챔,상대챔) / (선수,상대챔)
     _lo_recs = []                # 📊 [v82.40] 저티어 오프롤 성과픽용 원자료 (pu, 포지션, 챔프, 승) — 협곡만·시간순
@@ -4517,6 +4517,12 @@ def _clan_index(force=False):
                         first_res = ra if k[0] == a else rb
                         d = (syn if ta == tb else h2h).setdefault(k, [0, 0])
                         d[0] += 1; d[1] += (first_res == "승리")
+                        # ⚔️ [v84.38.10b id 424] 현재 포지션 기준 상대 전적 — 반대 진영이고
+                        #    두 사람 모두 포지션이 기록된 판만 (정렬된 사람키 순서에 포지션 맞춤)
+                        if ta != tb and pa and pb and pa != "선택안함" and pb != "선택안함":
+                            _pk2 = (k[0], k[1], pa, pb) if k[0] == a else (k[0], k[1], pb, pa)
+                            _pd = h2h_pos.setdefault(_pk2, [0, 0])
+                            _pd[0] += 1; _pd[1] += (first_res == "승리")
                         # ⚔️ [v82.35] 라인 매치업 — 같은 포지션·다른 진영일 때만 '맞라인'으로 인정
                         if ta != tb and ca and cb and pa and pa == pb and pa != "선택안함":
                             for _me, _op, _mt, _ot in (((a, ca, ra), (b, cb), ta, tb),
@@ -4632,7 +4638,7 @@ def _clan_index(force=False):
         else:
             print("[draft] 클랜 인덱스가 비었습니다 — 다음 호출에서 재시도", flush=True)
         return _CLAN_IDX
-    _CLAN_IDX.update({"ts": now, "by_pu": by_pu, "h2h": h2h, "syn": syn, "nm2pu": nm2pu, "bp": bp,
+    _CLAN_IDX.update({"ts": now, "by_pu": by_pu, "h2h": h2h, "h2h_pos": h2h_pos, "syn": syn, "nm2pu": nm2pu, "bp": bp,
                       "mu1": mu1, "mu2": mu2, "mu3": mu3, "safe": safe,
                       "pu2grp": pu2grp, "grp": grp, "grp_names": grp_names,   # 🧬 사람 단위 별칭맵
                       "loff_good_txt": loff_good_txt, "loff_bad_txt": loff_bad_txt})
@@ -17910,8 +17916,9 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
        [12차 아리 id 207·208] 고승률 챔피언 = 20판 이상·승률 55%↑ · 포인트 픽 = 30판 이상만."""
     agg = _web_member_agg()
     out = {}
+    _vs_meta = []   # [v84.38.10b id 424] 상대 전적 쌍 계산용 (이름·puuid·진영·현재 포지션)
 
-    def _one(row):
+    def _one(row, side=""):
         try:
             p, s = row[0], row[1]
         except Exception:
@@ -18025,7 +18032,10 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                       for r in (e.get("recent") or [])[-10:]]
             if recent:
                 recent_wr = round(100.0 * sum(1 for r in recent if r["win"]) / len(recent), 1)
+        _vs_meta.append({"name": name, "pu": pu, "side": side,
+                         "pos": slot_kor or main_kor})
         out[name] = {
+            "vs": {},
             "internalTier": it or "",
             "mainPos": main_pos, "mainPosLabel": main_label,
             "subPos": sub_pos, "subPosLabel": sub_label or "",
@@ -18035,8 +18045,44 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,
         }
 
-    for row in list(blue_rows or []): _one(row)
-    for row in list(red_rows or []): _one(row)
+    for row in list(blue_rows or []): _one(row, "blue")
+    for row in list(red_rows or []): _one(row, "red")
+    # ⚔️ [v84.38.10b id 424] 상대 전적 — 블루×레드 쌍마다
+    #    ① 현재 포지션 기준(두 사람이 지금 자리 포지션으로 반대 진영에서 만난 판)
+    #    ② 포지션 무관(반대 진영으로 만난 모든 판) 승·패·승률을 양쪽 관점으로 넣는다.
+    try:
+        _idx = _clan_index()
+        def _rec(d, first_is_me):
+            if not d or not d[0]:
+                return None
+            g = int(d[0]); w = int(d[1]) if first_is_me else g - int(d[1])
+            return {"g": g, "w": w, "l": g - w, "wr": round(100.0 * w / g, 1)}
+        for _x in _vs_meta:
+            if _x["side"] != "blue":
+                continue
+            _xk = _clan_pu(_x["pu"], _x["name"], _idx)
+            if not _xk:
+                continue
+            for _y in _vs_meta:
+                if _y["side"] != "red":
+                    continue
+                _yk = _clan_pu(_y["pu"], _y["name"], _idx)
+                if not _yk or _yk == _xk:
+                    continue
+                _k = (_xk, _yk) if _xk < _yk else (_yk, _xk)
+                _first_x = _k[0] == _xk
+                _all = (_idx.get("h2h") or {}).get(_k)
+                _pk = ((_k[0], _k[1], _x["pos"], _y["pos"]) if _first_x
+                       else (_k[0], _k[1], _y["pos"], _x["pos"]))
+                _pos = (_idx.get("h2h_pos") or {}).get(_pk) if _x["pos"] and _y["pos"] else None
+                if not _all and not _pos:
+                    continue
+                out[_x["name"]]["vs"][_y["name"]] = {
+                    "all": _rec(_all, _first_x), "pos": _rec(_pos, _first_x)}
+                out[_y["name"]]["vs"][_x["name"]] = {
+                    "all": _rec(_all, not _first_x), "pos": _rec(_pos, not _first_x)}
+    except Exception:
+        pass
     return out
 
 

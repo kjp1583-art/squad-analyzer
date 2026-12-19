@@ -807,3 +807,27 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
 @media (max-width:1400px) and (max-height:760px){
   .slot .wrpct{display:none}
 }
+
+/* ⚔️ [v84.38.10b id 426] 블루/레드 각 멤버 전투력 — 알약 배지로 시인성 강화 */
+.sub{display:flex; align-items:center; gap:7px}
+.sub .sub-txt{overflow:hidden; text-overflow:ellipsis}
+.power-pill{display:inline-flex; align-items:center; gap:4px; flex:0 0 auto;
+  padding:1px 8px 2px; border-radius:999px; line-height:1.25;
+  border:1px solid color-mix(in srgb, var(--blue) 65%, var(--line));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--blue) 30%, transparent),
+    color-mix(in srgb, var(--blue) 12%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, var(--blue) 35%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14)}
+.power-pill i{font-style:normal; font-size:calc(13px * var(--fs)); line-height:1;
+  color:var(--blue-fg); text-shadow:0 0 8px color-mix(in srgb, var(--blue) 80%, transparent)}
+.power-pill em{font-style:normal; font-size:calc(10px * var(--fs)); font-weight:800;
+  letter-spacing:.6px; color:var(--sub)}
+.power-pill b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text);
+  font-variant-numeric:tabular-nums; text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.team-red .power-pill{border-color:color-mix(in srgb, var(--red) 65%, var(--line));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--red) 30%, transparent),
+    color-mix(in srgb, var(--red) 12%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, var(--red) 35%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14)}
+.team-red .power-pill i{color:var(--red-fg);
+  text-shadow:0 0 8px color-mix(in srgb, var(--red) 80%, transparent)}

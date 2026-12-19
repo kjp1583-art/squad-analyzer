@@ -374,6 +374,21 @@
       : `<div class="mpop-lane sub is-none" title="부라인 없음"><span class="ico"></span></div>`;
     const inner = d.internalTier ? esc(d.internalTier) : '—';
 
+    // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
+    //    한쪽 창만 열렸으면 '정보 없음', 양쪽 열렸으면 ① 현재 포지션 기준 ② 포지션 무관.
+    const oppSide = side === 'blue' ? 'red' : 'blue';
+    const oppOpen = S[oppSide];
+    const oppSlot = oppOpen ? slotOf(oppSide, oppOpen.idx) : null;
+    const vsRec = oppSlot && d.vs ? d.vs[oppSlot.name] : null;
+    const vsRow = (label, r) => r
+      ? `<div class="mpop-vs-row"><span class="k">${label}</span>`
+        + `<b class="wl"><i class="w">${r.w}승</i> <i class="l">${r.l}패</i></b>`
+        + `<span class="wr">${r.wr != null ? Number(r.wr).toFixed(1) + '%' : '—'}<em>${r.g}판</em></span></div>`
+      : `<div class="mpop-vs-row is-none"><span class="k">${label}</span><span class="none">기록 없음</span></div>`;
+    const vsHtml = (oppSlot && vsRec && (vsRec.all || vsRec.pos))
+      ? `<div class="mpop-vs">${vsRow('현재 포지션', vsRec.pos)}${vsRow('포지션 무관', vsRec.all)}</div>`
+      : '<div class="mpop-vs-none">정보 없음</div>';
+
     art.innerHTML = `
       <div class="mpop-top">
         <img class="mpop-crest" src="assets/team_${side}.png" alt="">
@@ -415,6 +430,7 @@
         </section>
         <section class="mpop-sec best">
           <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
+          ${vsHtml}
         </section>
 
       </div>
@@ -565,7 +581,9 @@
       return;
     }
     cell.classList.remove('mpop-ghost');
-    const sig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset()]);
+    const _opp = S[side === 'blue' ? 'red' : 'blue'];
+    const sig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset(),
+      _opp ? _opp.idx : null]);   // [v84.38.10b id 424] 반대쪽 창 열림/닫힘도 다시 그린다
     if (cur) {
       // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.
       if (cur.idx === want.idx && cur.sig === sig) return;

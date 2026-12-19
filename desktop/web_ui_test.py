@@ -5063,7 +5063,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.09b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.10b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5390,7 +5390,8 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn(".slot .wrpct{display:none}", styles_tail)
         # 3) 상대 전적 양 옆 데이터(판수·승률 행) 제거 — 두 프리셋 공통
         self.assertNotIn("mpop-best-row", js)
-        self.assertIn('<section class="mpop-sec best">\n          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>\n        </section>', js)
+        # [v84.38.10b id 424] 상대 전적 실제 데이터가 이 자리에 들어간다 (08b 공백 → 10b 표기)
+        self.assertIn('<section class="mpop-sec best">\n          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>\n          ${vsHtml}\n        </section>', js)
         cen = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
         self.assertIn("<h4>상대 전적</h4>", cen)
         self.assertNotIn("displayPreset() === 'yumi'", cen, "아리 프리셋도 같은 상대 전적 라벨 렌더")
@@ -5415,7 +5416,31 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.38.09b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.10b"', self.src)
+
+    def test_10b_id424_426_vs_record_and_power_pill(self):
+        # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
+        js = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("정보 없음", js)
+        self.assertIn("vsRow('현재 포지션', vsRec.pos)", js)
+        self.assertIn("vsRow('포지션 무관', vsRec.all)", js)
+        self.assertIn("_opp ? _opp.idx : null", js, "반대쪽 창 열림/닫힘 시 재렌더")
+        # 백엔드: 포지션 쌍 인덱스 + 멤버별 vs 계산 + ui_state 통과
+        self.assertIn('"h2h_pos"', self.src)
+        self.assertIn('out[_x["name"]]["vs"][_y["name"]]', self.src)
+        ui = read(UI_STATE_PATH)
+        self.assertIn('"vs": vs', ui)
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn(".mpop-vs-row", css)
+        self.assertIn(".mpop-vs-none", css)
+        # [v84.38.10b id 426] 전투력 알약 배지 (아이콘+라벨+숫자, 팀 색)
+        app = read(os.path.join(WEB, "app.js"))
+        self.assertIn("power-pill", app)
+        self.assertNotIn("bits.push(`⚔${slot.power}`)", app, "서브라인 글자에 묻히던 옛 표기 제거")
+        styles = read(os.path.join(WEB, "styles.css"))
+        self.assertIn(".power-pill{", styles)
+        self.assertIn(".team-red .power-pill{", styles)
+        self.assertIn('CURRENT_VERSION = "84.38.10b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다

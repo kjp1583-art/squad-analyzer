@@ -434,17 +434,37 @@
     setSlotName(el, slot.name || '대기 중...');
     const sub = $('[data-sub]', el);
     if (sub) {
-      let line;
-      if (slot.empty) line = slot.sub || '소환사를 정찰하고 있습니다.';
-      else {
+      // ⚔️ [v84.38.10b id 426] 전투력은 서브라인 글자에 묻히지 않게 알약 배지로 분리 —
+      //    아이콘·숫자를 키우고 팀 색 테두리·발광으로 한눈에 보이게 한다.
+      sub.textContent = '';
+      if (slot.empty) {
+        sub.textContent = slot.sub || '소환사를 정찰하고 있습니다.';
+      } else {
         const bits = [];
         if (slot.records) bits.push(slot.records);
-        // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
-        if (slot.power != null) bits.push(`⚔${slot.power}`);
         if (slot.streak >= 3) bits.push(`🔥${slot.streak}연승`);
-        line = bits.join('  ·  ') || '기록 없음';
+        if (bits.length) {
+          const t = document.createElement('span');
+          t.className = 'sub-txt';
+          t.textContent = bits.join('  ·  ');
+          sub.appendChild(t);
+        }
+        // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
+        if (slot.power != null) {
+          const pill = document.createElement('span');
+          pill.className = 'power-pill';
+          pill.title = '전투력 ' + slot.power;
+          const ico = document.createElement('i');
+          ico.textContent = '⚔';
+          const val = document.createElement('b');
+          val.textContent = String(slot.power);
+          const lab = document.createElement('em');
+          lab.textContent = '전투력';
+          pill.append(ico, lab, val);
+          sub.appendChild(pill);
+        }
+        if (!sub.childNodes.length) sub.textContent = '기록 없음';
       }
-      setText(sub, line);
     }
     // 🎖 [21차 id 271] 내부티어 배지 + 솔랭 티어(엠블럼 + 티어/LP · 언랭은 '언랭'만)
     const it = $('[data-itier]', el);

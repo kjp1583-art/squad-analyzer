@@ -658,6 +658,21 @@ def member_json(slot, detail=None):
             "most": _lane_champs(L.get("most"), 4, True),
             "best": _lane_champs(L.get("best"), 3, True),
         }
+    # ⚔️ [v84.38.10b id 424] 상대 전적 — 상대 이름별 {all: 포지션 무관, pos: 현재 포지션 기준}
+    vs = {}
+    for opp, rec in list((d.get("vs") or {}).items())[:5]:
+        if not isinstance(rec, dict):
+            continue
+        ent = {}
+        for kind in ("all", "pos"):
+            r = rec.get(kind)
+            if isinstance(r, dict) and int(_num(r.get("g"), 0)) > 0:
+                ent[kind] = {"g": int(_num(r.get("g"), 0)), "w": int(_num(r.get("w"), 0)),
+                             "l": int(_num(r.get("l"), 0)), "wr": _metric_num(r.get("wr"))}
+            else:
+                ent[kind] = None
+        if ent["all"] or ent["pos"]:
+            vs[_s(opp, 60)] = ent
     recent = []
     for r in (d.get("recent") or [])[-10:]:
         if not isinstance(r, dict):
@@ -678,7 +693,7 @@ def member_json(slot, detail=None):
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
         "lanes": lanes, "laneSum": int(_num(d.get("laneSum"), 0)),
-        "recent": recent, "recentWr": _metric_num(d.get("recentWr")),
+        "recent": recent, "recentWr": _metric_num(d.get("recentWr")), "vs": vs,
     }
 
 
