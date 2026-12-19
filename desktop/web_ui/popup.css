@@ -1761,3 +1761,20 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   .mpop-center .mpop-sec.best .mpop-sec-head h4::before,
   .mpop-center .mpop-sec.best .mpop-sec-head h4::after{width:9px}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.38.09b id 423] 아리님 수정 1건
+   포인트 픽(POINT PICKS) ↔ 상대 전적(공백 부분 포함) 정보 표기란 1:1 비율
+   ══════════════════════════════════════════════════════════════════ */
+/* 상대 전적 높이를 포인트 픽 높이 변수에 그대로 묶는다 — 해상도별
+   --h-picks 값(기본 128px / 낮은 창 108px)이 바뀌어도 두 영역은 항상 1:1.
+   포인트 픽 카드(아이콘·이름·승패)는 줄이지 않고, 늘어난 상대 전적 자리만큼은
+   위 6지표 영역(flex)이 나눠 갖는다. 두 프리셋(유미·아리) 공통. */
+.mpop{--h-best:var(--h-picks)}
+.mpop-sec.picks,.mpop-sec.best{flex:0 0 var(--h-picks)}
+/* 낮은 창(1280x720 포함)에서는 상대 전적이 56→108px로 늘어 6지표 행이
+   그만큼 얇아지므로, 수치 글자를 한 단계 줄여 행 안에서 잘리지 않게 한다. */
+@media (max-height:820px){
+  .mpop-v{font-size:calc(23px * var(--fs))}
+  .mpop-metric{gap:1px}
+}

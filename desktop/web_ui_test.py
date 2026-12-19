@@ -5063,7 +5063,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.08b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.09b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5403,6 +5403,19 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn('.mpop[data-preset="yumi"] .mpop-sec.best,\n.mpop[data-preset="ahri"] .mpop-sec.best{flex:0 0 var(--h-best)}', tail)
         self.assertIn(".mpop{--h-best:72px}", tail)
         self.assertIn("@media (max-height:820px){ .mpop{--h-best:56px} }", tail)
+
+    def test_09b_id423_picks_best_ratio_1to1(self):
+        # [v84.38.09b id 423] 포인트 픽 ↔ 상대 전적(공백 포함) 정보 표기란 1:1 비율
+        css = read(os.path.join(WEB, "popup.css"))
+        tail = css.split("[v84.38.09b id 423]", 1)[1]
+        # 상대 전적 높이가 포인트 픽 높이 변수에 묶여 전 해상도에서 같은 높이가 된다
+        self.assertIn(".mpop{--h-best:var(--h-picks)}", tail, "상대 전적 = 포인트 픽 높이")
+        self.assertIn(".mpop-sec.picks,.mpop-sec.best{flex:0 0 var(--h-picks)}", tail,
+                      "두 영역 같은 flex 기준 높이")
+        # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
+        self.assertIn("@media (max-height:820px)", tail)
+        self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
+        self.assertIn('CURRENT_VERSION = "84.38.09b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
