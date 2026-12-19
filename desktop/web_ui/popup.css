@@ -1979,3 +1979,20 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
   .synpop-tabs{padding:7px 12px 0}
   .synpop-tab{padding:6px 10px 7px}
 }
+
+/* ══════════════════════════════════════════════════════════════
+   🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 수집 상태 안내
+   · B·C 기준(랭크 합산)에서만 표시 · 백그라운드 수집 완료 시 자동으로 사라진다
+   ══════════════════════════════════════════════════════════════ */
+.mdp-ranknote{flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:5px 9px;
+  border-radius:8px; font-size:calc(10.5px * var(--fs)); font-weight:800; line-height:1.35;
+  color:var(--mut); background:color-mix(in srgb, var(--mut) 10%, transparent);
+  border:1px dashed color-mix(in srgb, var(--mut) 42%, transparent)}
+.mdp-ranknote::before{content:""; flex:0 0 auto; width:7px; height:7px; border-radius:50%;
+  background:currentColor; box-shadow:0 0 5px currentColor}
+.mdp-ranknote.is-collecting{color:var(--gold);
+  background:color-mix(in srgb, var(--gold) 12%, transparent);
+  border-color:color-mix(in srgb, var(--gold) 55%, transparent)}
+@media (max-height:820px){
+  .mdp-ranknote{padding:4px 8px; font-size:calc(10px * var(--fs))}
+}

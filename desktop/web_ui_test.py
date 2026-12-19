@@ -2563,8 +2563,14 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertEqual(ranks, sorted(ranks), "내부티어 순서")
         self.assertEqual({r["side"] for r in lob}, {"blue", "red"}, "팀 구분 없이 한 리스트")
         self.assertTrue(all("mainPos" in r and "subPos" in r for r in lob))
-        self.assertTrue(any(r["internalTier"] for r in lob[:6]))
-        self.assertTrue(all(not r["internalTier"] for r in lob[6:]))
+        # [v84.38.16.1b] 현재 CLAN_TIERS 실데이터 기준 — 10명 모두 내부티어 보유(빈 티어는 뒤로 정렬)
+        self.assertTrue(all(r["internalTier"] for r in lob), "10명 모두 내부티어 보유")
+        seen_blank = False
+        for r in lob:
+            if not r["internalTier"]:
+                seen_blank = True
+            else:
+                self.assertFalse(seen_blank, "내부티어 없는 사람은 뒤에만")
 
     def test_ui_state_builds_members_ranks_and_radar6_from_detail(self):
         stats = {"summary": "10전 5승 5패", "most_list": [{"name": "아리", "count": 4}], "op_list": [],
@@ -5091,7 +5097,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.16.1b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5212,12 +5218,15 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("currentColor", seg)
 
     def test_02b9_dummy_sub_positions(self):
+        # [v84.38.16.1b] 더미는 현재 CLAN_POSITIONS(선언 주/부포지션) 실데이터 기준
         for f in ("demo_state.json", "demo_state_full.json"):
             d = json.loads(read(os.path.join(WEB, f)))
             m = d["members"]
-            self.assertEqual(m["프 싱#1210"]["subPosList"], ["TOP", "MIDDLE"])
-            self.assertEqual(m["우 거#우 거"]["subPosList"], ["TOP", "JUNGLE", "BOTTOM"])
+            self.assertEqual(m["프 싱#1210"]["subPosList"], ["TOP"], "CLAN_POSITIONS 부포지션 탑")
+            self.assertEqual(m["We are Together#빌리버"]["subPosList"], ["TOP", "JUNGLE", "BOTTOM"])
+            self.assertEqual(m["일단즐겨#아님말고"]["subPosList"], ["JUNGLE", "MIDDLE", "BOTTOM"])
             self.assertEqual(m["맛동산장인  유미#Teana"]["subPos"], "ALL")
+            self.assertEqual(m["우 거#우 거"]["subPos"], "ALL")
         js = read(os.path.join(WEB, "popup.js"))
         self.assertIn("function subListOf(m)", js)
 
@@ -5443,7 +5452,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.16.1b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5467,7 +5476,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.16.1b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5491,7 +5500,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.16.1b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5597,7 +5606,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.16.1b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -5778,7 +5787,9 @@ class TwentyFourthBuild24Test(unittest.TestCase):
             self.assertEqual(set(sa.keys()) >= {"good", "bad", "nemesis"}, True, fn)
             self.assertTrue(sa["good"]["pairs"], fn + " 고승률 샘플")
             self.assertTrue(sa["bad"]["pairs"], fn + " 역시너지 샘플")
-            self.assertTrue(sa["nemesis"]["pairs"], fn + " 인간상성 샘플")
+            # [v84.38.16.1b] 실제 시트 데이터 기준 — 인간상성(20판↑·불리한 쪽 25%↓) 해당 쌍이 지금은 없어도 된다.
+            #   있으면 조건 검증, 없으면 카드는 조용한 상태(quiet · '- 특이사항 없음').
+            self.assertIn("pairs", sa["nemesis"])
             for p in sa["good"]["pairs"]:
                 self.assertGreaterEqual(p["games"], 20); self.assertGreaterEqual(p["wr"], 65.0)
                 self.assertEqual(p["wins"] + p["losses"], p["games"])
@@ -5790,9 +5801,13 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                 self.assertEqual(p["wins"] + p["losses"], p["games"])
                 self.assertLess(p["wins"], p["losses"])
             self.assertEqual(sa["nemesis"]["title"], "인간상성")
-            for ln in sa["nemesis"]["lines"]:
-                self.assertIn("판 ", ln, "판수 표기")
-                self.assertRegex(ln, r"\d+승 \d+패 \(\d+\.\d%\)$")
+            if sa["nemesis"]["pairs"]:
+                for ln in sa["nemesis"]["lines"]:
+                    self.assertIn("판 ", ln, "판수 표기")
+                    self.assertRegex(ln, r"\d+승 \d+패 \(\d+\.\d%\)$")
+            else:
+                self.assertTrue(sa["nemesis"]["quiet"])
+                self.assertEqual(sa["nemesis"]["lines"], ["- 특이사항 없음"])
 
     def test_14b_id451_synergy_popup(self):
         # [v84.38.14b id 451] 아리 프리셋 — 시너지 3종 카드 클릭 → 전용 팝업(대기실 상세와 같은 크기)
@@ -6332,9 +6347,13 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                 snap = json.load(f)
             lines = snap["synergy_ahri"]["nemesis"]["lines"]
             self.assertTrue(lines)
-            for l in lines:
-                self.assertIn(" vs ", l)
-                self.assertNotIn("상대로", l)
+            if snap["synergy_ahri"]["nemesis"]["pairs"]:
+                for l in lines:
+                    self.assertIn(" vs ", l)
+                    self.assertNotIn("상대로", l)
+            else:
+                # [v84.38.16.1b] 실데이터에 인간상성 쌍이 없으면 조용한 줄만 온다
+                self.assertEqual(lines, ["- 특이사항 없음"])
             for p in snap["synergy_ahri"]["nemesis"]["pairs"]:
                 self.assertLessEqual(p["wr"], 25.0, "불리한 쪽(a) 관점 승률 유지 — id 465")
 
@@ -6383,10 +6402,231 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                             self.assertGreater(L["games"], 0)
                         if L.get("games"):
                             self.assertEqual(round(100.0 * L["wins"] / L["games"], 1), L["wr"])
-            # 레멍이 원딜: 내전 0판이지만 B 기준에는 랭크 픽이 있다 → 합산 판수 0 이 아니다
+            # [v84.38.16.1b] 레멍이 원딜: 내전 0판 → A 기준 0판. AHRI_RANK100 시트가 아직 없어(미수집)
+            #   B 기준도 내전만 합산되므로 0판이고 rankState='missing' 이다(랭크 수집되면 B 가 채워진다).
+            #   랭크 합산 로직 자체는 test_38_16_1b_unit 에서 가짜 랭크 맵으로 검증한다.
             mm = snap["members"]["레멍이#0801"]["champScopes"]
             self.assertEqual(mm["A"]["BOTTOM"].get("games", 0), 0)
-            self.assertGreater(mm["B"]["BOTTOM"]["games"], 0)
+            self.assertEqual(mm["B"]["BOTTOM"].get("games", 0), 0)
+            self.assertEqual(snap["members"]["레멍이#0801"].get("rankState"), "missing")
+            # 같은 라인 기록은 실제 포지션대로만 들어간다 — 레멍이 탑(레넥톤)이 원딜·서폿 스코프에 뜨지 않는다
+            self.assertNotIn("레넥톤", [c["name"] for c in mm["A"]["BOTTOM"].get("most", [])])
+            self.assertNotIn("레넥톤", [c["name"] for c in mm["B"]["UTILITY"].get("most", [])])
+            self.assertIn("레넥톤", [c["name"] for c in mm["A"]["TOP"].get("most", [])])
+
+
+class Build38161bTest(unittest.TestCase):
+    """🛠️ [v84.38.16.1b] ① 더미 실데이터 재생성 ② AHRI_RANK100 즉시·우선 수집 + 수집 중 안내."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.ui = read(UI_STATE_PATH)
+        cls.js = read(os.path.join(WEB, "app.js"))
+        cls.pjs = read(os.path.join(WEB, "popup.js"))
+        cls.pcss = read(os.path.join(WEB, "popup.css"))
+        with open(os.path.join(WEB, "demo_state_full.json"), encoding="utf-8") as f:
+            cls.demo = json.load(f)
+        with open(os.path.join(WEB, "demo_state.json"), encoding="utf-8") as f:
+            cls.demo_s = json.load(f)
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
+    def test_38_16_1b_demo_version_and_real_stats(self):
+        for snap in (self.demo, self.demo_s):
+            self.assertEqual(snap["app"]["version"], "84.38.16.1b")
+        # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
+        m = self.demo["members"]["레멍이#0801"]
+        self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
+        self.assertEqual(m["champScopes"]["A"]["BOTTOM"]["most"], [])
+        self.assertNotIn("레넥톤", [c["name"] for c in m["champScopes"]["A"]["BOTTOM"]["most"]])
+        self.assertNotIn("레넥톤", [c["name"] for c in m["champScopes"]["A"]["UTILITY"]["most"]])
+        self.assertEqual(m["lanes"]["TOP"]["most"][0]["name"], "레넥톤")
+        # 모든 멤버·모든 라인: champScopes A 최다픽 1위 == 라인별(posx) 집계 1위 — 같은 실데이터에서 나온다
+        for nm, mm in self.demo["members"].items():
+            for pos, L in (mm.get("lanes") or {}).items():
+                sc = (mm.get("champScopes") or {}).get("A", {}).get(pos) or {}
+                if L.get("games") and L.get("most") and sc.get("most"):
+                    self.assertEqual(sc["most"][0]["name"], L["most"][0]["name"], (nm, pos))
+                if not L.get("games"):
+                    self.assertEqual(sc.get("games", 0), 0, (nm, pos))
+                    self.assertEqual(sc.get("most", []), [], (nm, pos))
+            a_sum = sum(int((mm["champScopes"]["A"].get(p) or {}).get("games") or 0)
+                        for p in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"))
+            self.assertEqual(a_sum, int(mm.get("laneSum") or 0), nm + " A 기준 합 = 내전 라인 판수 합")
+
+    def test_38_16_1b_demo_rank_state_and_vs(self):
+        for snap in (self.demo, self.demo_s):
+            for nm, m in snap["members"].items():
+                self.assertEqual(m.get("rankState"), "missing", nm + " AHRI_RANK100 미수집")
+            blue = [s["name"] for s in snap["teams"]["blue"]["slots"]]
+            red = [s["name"] for s in snap["teams"]["red"]["slots"]]
+            for b in blue:
+                for r in red:
+                    rec = snap["members"][b]["vs"][r]
+                    self.assertIsNotNone(rec.get("all"), (b, r))
+                    self.assertEqual(rec["all"]["g"], rec["all"]["w"] + rec["all"]["l"])
+                    self.assertEqual(snap["members"][b]["vs"][r]["all"]["w"]
+                                     + snap["members"][r]["vs"][b]["all"]["w"], rec["all"]["g"])
+
+    # ── ② AHRI_RANK100 즉시 수집(3분 대기 제거) ──────────────────────
+    def test_38_16_1b_engine_starts_immediately_without_3min_sleep(self):
+        seg = self._fn("ahri_rank_engine")
+        self.assertNotIn("time.sleep(180)", seg, "3분 고정 대기 제거")
+        self.assertNotIn("for _ in range(60)", seg, "HOF 최대 10분 대기 제거")
+        self.assertIn("_delay = 0", seg)
+        self.assertIn("update_ahri_ranks()", seg)
+        self.assertIn("time.sleep(12 * 3600)", seg)
+        # 기능: 시트·키·HOF 가 준비돼 있으면 sleep 없이 첫 회차를 바로 돌린다
+        slept, calls = [], []
+
+        class _Stop(Exception):
+            pass
+
+        def fake_sleep(s):
+            slept.append(s)
+            if len(slept) > 3:
+                raise _Stop
+
+        class _T:
+            @staticmethod
+            def sleep(s):
+                fake_sleep(s)
+
+            @staticmethod
+            def time():
+                return 0.0
+
+        ns = {"time": _T, "global_spreadsheet": object(), "load_riot_key": lambda: "k",
+              "gui_lock": threading.Lock(),
+              "gui_data": {"hof_classic": {"global_stats": {"전체 (ALL)": {"x": 1}}}},
+              "update_ahri_ranks": lambda: calls.append("update")}
+        exec(compile(seg, "<engine>", "exec"), ns)
+        with self.assertRaises(_Stop):
+            ns["ahri_rank_engine"]()
+        self.assertEqual(calls[0], "update", "기동 직후 즉시 1회 수집")
+        self.assertEqual(slept[0], 12 * 3600, "첫 회차 전에는 아무 대기도 없다")
+        self.assertNotIn(180, slept)
+        # 준비가 아직 안 됐을 때도 180초가 아니라 짧은 간격으로 확인한다
+        slept2, calls2 = [], []
+
+        def fake_sleep2(s):
+            slept2.append(s)
+            if len(slept2) > 2:
+                raise _Stop
+
+        class _T2:
+            @staticmethod
+            def sleep(s):
+                fake_sleep2(s)
+
+            @staticmethod
+            def time():
+                return 0.0
+
+        ns2 = {"time": _T2, "global_spreadsheet": None, "load_riot_key": lambda: "k",
+               "gui_lock": threading.Lock(), "gui_data": {},
+               "update_ahri_ranks": lambda: calls2.append("update")}
+        exec(compile(seg, "<engine>", "exec"), ns2)
+        with self.assertRaises(_Stop):
+            ns2["ahri_rank_engine"]()
+        self.assertEqual(slept2[:2], [10, 10], "준비 대기는 10초 간격")
+        self.assertNotIn(180, slept2)
+        self.assertEqual(calls2, [])
+
+    # ── ② 시트 갱신 직후 캐시 즉시 비움 ─────────────────────────────
+    def test_38_16_1b_cache_invalidated_immediately_after_sheet_update(self):
+        seg = self._fn("update_ahri_ranks")
+        self.assertIn("ws.clear(); ws.update(rows)", seg)
+        self.assertLess(seg.index("ws.update(rows)"), seg.index("_ahri_rank_invalidate_caches()"),
+                        "시트에 쓴 직후 캐시를 비운다")
+        inv = self._fn("_ahri_rank_invalidate_caches")
+        self.assertIn("invalidate_sheet_cache(ahri_rank.SHEET_TITLE)", inv)
+        self.assertIn('_AHRI_RANK_CACHE["at"] = 0.0', inv)
+        self.assertIn('_AHRI_RANK_SCOPE_CACHE["at"] = 0.0', inv)
+        inv_called = []
+        ns = {"ahri_rank": types.SimpleNamespace(SHEET_TITLE="AHRI_RANK100"),
+              "invalidate_sheet_cache": lambda t: inv_called.append(t),
+              "_AHRI_RANK_CACHE": {"at": 123.0, "data": {"x": 1}},
+              "_AHRI_RANK_SCOPE_CACHE": {"at": 456.0, "data": {"y": 2}}}
+        exec(compile(inv, "<inv>", "exec"), ns)
+        ns["_ahri_rank_invalidate_caches"]()
+        self.assertEqual(inv_called, ["AHRI_RANK100"])
+        self.assertEqual(ns["_AHRI_RANK_CACHE"]["at"], 0.0)
+        self.assertEqual(ns["_AHRI_RANK_SCOPE_CACHE"]["at"], 0.0)
+
+    # ── ② 대기실 접속 멤버 최우선 수집 ───────────────────────────────
+    def test_38_16_1b_lobby_members_first(self):
+        seg = self._fn("update_ahri_ranks")
+        self.assertIn("_lobby_names = set()", seg)
+        self.assertIn('gui_data.get("blue") or []', seg)
+        self.assertIn('gui_data.get("red") or []', seg)
+        self.assertIn("targets.sort(key=lambda nm: (0 if tnorm(nm) in _lobby_names else 1,", seg)
+        self.assertIn("- _legacy_rows(nm)".replace("- ", "-"), seg, "대기실 다음으로 3열 행 되채우기")
+        self.assertIn('(prev.get(nm) or {}).get("updated") or ""))', seg)
+        self.assertIn("def _legacy_rows(nm):", seg)
+        self.assertIn("if not ahri_rank.row_has_detail(r)", seg)
+        # 진행 상태 기록 — 수집 중 판정용
+        self.assertIn('_AHRI_RANK_STATUS.update({"running": True', seg)
+        self.assertIn('_AHRI_RANK_STATUS["pending"].discard(tnorm(nm))', seg)
+        self.assertIn('_AHRI_RANK_STATUS.update({"running": False', seg)
+        self.assertIn("finally:", seg, "예외가 나도 running 은 풀린다")
+
+    # ── ② 수집 상태(ready/collecting/missing) + UI 안내 + 자동 갱신 ───
+    def test_38_16_1b_rank_state_backend_and_snapshot(self):
+        self.assertIn("def _ahri_rank_state_for(name):", self.src)
+        self.assertIn("_rank_state = _ahri_rank_state_for(name)", self.src)
+        self.assertIn('"rankState": _rank_state,', self.src)
+        self.assertIn('"rankState": _s(d.get("rankState") or "", 16),', self.ui)
+        ns = {"_load_ahri_rank_scope_lanes": lambda: {},
+              "tnorm": lambda s: "".join(str(s or "").split("#")[0].lower().split()),
+              "get_main_name": lambda s: str(s or "").split("#")[0].strip(),
+              "_AHRI_RANK_STATUS": {"running": False, "pending": set()}}
+        exec(compile(self._fn("_ahri_rank_state_for"), "<st>", "exec"), ns)
+        st = ns["_ahri_rank_state_for"]
+        self.assertEqual(st("레멍이#0801"), "missing")
+        ns["_AHRI_RANK_STATUS"].update({"running": True, "pending": {"레멍이"}})
+        self.assertEqual(st("레멍이#0801"), "collecting")
+        ns["_load_ahri_rank_scope_lanes"] = lambda: {"레멍이": {
+            "this": {"TOP": [{"name": "Ahri", "count": 5, "wins": 3}]}, "last": {}}}
+        self.assertEqual(st("레멍이#0801"), "ready")
+        # 가짜 AHRI_RANK100 으로 B(올해)·C(올해+작년) 합산 확인 — 시트가 생기면 바로 반영되는 경로
+        ns2 = {"_load_ahri_rank_scope_lanes": lambda: {"레멍이": {
+            "this": {"MIDDLE": [{"name": "Ahri", "count": 60, "wins": 36}]},
+            "last": {"MIDDLE": [{"name": "Lux", "count": 50, "wins": 30}]}}},
+            "tnorm": ns["tnorm"], "get_main_name": ns["get_main_name"],
+            "_brief_champ_kor": lambda x: {"Ahri": "아리", "Lux": "럭스"}.get(x, x),
+            "get_champ_eng_name": lambda kor: {"아리": "Ahri", "럭스": "Lux"}.get(kor, kor),
+            "_web_champ_brief": lambda nm, icon_base="assets/champs": {"name": nm, "eng": nm, "icon": ""}}
+        exec(compile(self._fn("_web_member_champ_scopes"), "<sc>", "exec"), ns2)
+        e = {"posx": {"탑": {"champs": {"Renekton": {"name": "레넥톤", "n": 100, "w": 52}}}}}
+        sc = ns2["_web_member_champ_scopes"](e, {}, "레멍이#0801", "assets/champs")
+        self.assertEqual([c["name"] for c in sc["A"]["TOP"]["most"]], ["레넥톤"])
+        self.assertEqual(sc["A"]["MIDDLE"]["games"], 0)
+        self.assertEqual([c["name"] for c in sc["B"]["MIDDLE"]["most"]], ["아리"])
+        self.assertEqual(sc["B"]["MIDDLE"]["games"], 60)
+        self.assertEqual(sc["B"]["MIDDLE"]["wr"], 60.0)
+        self.assertEqual([c["name"] for c in sc["C"]["MIDDLE"]["most"]], ["아리", "럭스"])
+        self.assertEqual(sc["C"]["MIDDLE"]["games"], 110)
+        self.assertEqual(sc["C"]["MIDDLE"]["wr"], round(100.0 * 66 / 110, 1))
+
+    def test_38_16_1b_ui_rank_note_and_auto_refresh(self):
+        self.assertIn("function mdpRankNoteHtml(m)", self.pjs)
+        self.assertIn("displayPreset() !== 'ahri' || abcScope() === 'A'", self.pjs)
+        self.assertIn("솔랭·자랭 전적 수집 중", self.pjs)
+        self.assertIn("솔랭·자랭 전적 미수집", self.pjs)
+        self.assertIn("data-rank-state", self.pjs)
+        self.assertIn("${mdpRankNoteHtml(m)}", self.pjs)
+        self.assertIn("mdp-ranknote", self.pcss)
+        self.assertIn(".mdp-ranknote.is-collecting{", self.pcss)
+        # 자동 갱신 경로: 1초 폴링 → squad:state → mdpRender
+        self.assertIn("window.dispatchEvent(new CustomEvent('squad:state'", self.js)
+        self.assertIn("if (MDP.name) mdpRender();", self.pjs)
+        self.assertIn("\"champScopes\": scopes,", self.ui)
 
 
 if __name__ == "__main__":

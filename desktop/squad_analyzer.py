@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.38.16b"
+CURRENT_VERSION = "84.38.16.1b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -7387,6 +7387,38 @@ def _load_ahri_rank_lists():
 
 _AHRI_RANK_SCOPE_CACHE = {"at": 0.0, "data": {}}
 
+# 🦊 [v84.38.16.1b] AHRI_RANK100 수집 진행 상태 — UI '수집 중' 안내·자동 갱신용.
+#    running=True 인 동안 pending 에 남은 사람은 '수집 중', 랭크 기록이 생기면 'ready'.
+_AHRI_RANK_STATUS = {"running": False, "total": 0, "done": 0, "pending": set(),
+                     "started": 0.0, "finished": 0.0, "updated": ""}
+
+def _ahri_rank_invalidate_caches():
+    """🦊 [v84.38.16.1b] AHRI_RANK100 시트가 바뀐 직후 메모리 캐시를 즉시 비운다 — 다음 스냅샷 폴링부터 UI 에 반영."""
+    try: invalidate_sheet_cache(ahri_rank.SHEET_TITLE)
+    except Exception: pass
+    try: _AHRI_RANK_CACHE["at"] = 0.0
+    except Exception: pass
+    try: _AHRI_RANK_SCOPE_CACHE["at"] = 0.0
+    except Exception: pass
+
+def _ahri_rank_state_for(name):
+    """🦊 [v84.38.16.1b] 멤버 1명의 솔랭·자랭 전적(AHRI_RANK100) 수집 상태.
+       ready = 올해/작년 랭크 기록 있음 · collecting = 지금 수집 대기·진행 중 · missing = 아직 미수집."""
+    try:
+        _cache = _load_ahri_rank_scope_lanes() or {}
+        _k = tnorm(name)
+        _rr = _cache.get(_k) or _cache.get(tnorm(get_main_name(name))) or {}
+        if (_rr.get("this") or {}) or (_rr.get("last") or {}):
+            return "ready"
+    except Exception:
+        pass
+    try:
+        if _AHRI_RANK_STATUS.get("running") and tnorm(name) in (_AHRI_RANK_STATUS.get("pending") or set()):
+            return "collecting"
+    except Exception:
+        pass
+    return "missing"
+
 def _load_ahri_rank_scope_lanes():
     """🦊 [v84.38.14b id 455-2] AHRI_RANK100 시트 → {tnorm(닉): {"this": {pos:[...]}, "last": {pos:[...]}}}.
        올해(this) = 최근 100판(연도 없는 옛 행도 올해로 간주) · 작년(last) = 5열의 작년 판(연도=작년).
@@ -7415,8 +7447,9 @@ def _load_ahri_rank_scope_lanes():
 def update_ahri_ranks(budget=400):
     """내부티어 보유 클랜원의 솔랭(420)+자랭(440) 최근 100판을 증분 수집해 시트에 적재.
 
-    회차당 상세 조회 budget건 상한(429 가드) — 오래 안 갱신된 사람부터 돌려
-    몇 회차에 걸쳐 백필이 끝나고, 이후엔 새 판만 받는다. 실패한 사람은 기존 행 보존.
+    회차당 상세 조회 budget건 상한(429 가드) — [v84.38.16.1b] 현재 대기실에 접속 중인 멤버를
+    최우선으로(그 안에서 3열 행 되채우기 → 오래 안 갱신된 순), 그 다음 나머지를 돌린다.
+    실패한 사람은 기존 행 보존.
     """
     key = load_riot_key()
     if not key or not global_spreadsheet or ahri_rank is None:
@@ -7458,51 +7491,77 @@ def update_ahri_ranks(budget=400):
             return sum(1 for r in ((prev.get(nm) or {}).get("recent") or []) if not ahri_rank.row_has_detail(r))
         except Exception:
             return 0
-    targets.sort(key=lambda nm: (-_legacy_rows(nm), (prev.get(nm) or {}).get("updated") or ""))
+    # 🦊 [v84.38.16.1b] 현재 대기실에 접속 중인 멤버 최우선 — 그 안에서 3열 행 되채우기 → 오래 안 갱신된 순.
+    _lobby_names = set()
+    try:
+        with gui_lock:
+            _lrows = list(gui_data.get("blue") or []) + list(gui_data.get("red") or [])
+        for _row in _lrows:
+            try:
+                _p = _row[0] if isinstance(_row, (list, tuple)) else _row
+            except Exception:
+                _p = None
+            if isinstance(_p, dict):
+                _nm = str(_p.get("name") or "").strip()
+                if _nm and not _nm.startswith("Wait") and _nm != "대기 중...":
+                    _lobby_names.add(tnorm(_nm))
+    except Exception:
+        pass
+    targets.sort(key=lambda nm: (0 if tnorm(nm) in _lobby_names else 1,
+                                 -_legacy_rows(nm), (prev.get(nm) or {}).get("updated") or ""))
+    _AHRI_RANK_STATUS.update({"running": True, "total": len(targets), "done": 0,
+                              "pending": {tnorm(nm) for nm in targets},
+                              "started": time.time()})
     h = {"X-Riot-Token": key}
     def _get(url):
         return _riot_get(url, h, timeout=8)
     out = dict(prev)
     used_total, done = 0, 0
-    for nm in targets:
-        if used_total >= budget:
-            break
-        rid = rid_map[tnorm(nm)][1]
-        puuid = (prev.get(nm) or {}).get("puuid") or ""
-        if not puuid:
-            try:
-                gn, tl = rid.rsplit("#", 1)
-                ar = _get("https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/"
-                          f"{urllib.parse.quote(gn.strip())}/{urllib.parse.quote(tl.strip())}")
-                if ar is None or ar.status_code != 200:
-                    continue
-                puuid = ar.json().get("puuid") or ""
-            except Exception:
-                continue
+    try:
+        for nm in targets:
+            _AHRI_RANK_STATUS["pending"].discard(tnorm(nm))
+            if used_total >= budget:
+                break
+            rid = rid_map[tnorm(nm)][1]
+            puuid = (prev.get(nm) or {}).get("puuid") or ""
             if not puuid:
-                continue
-        existing = (prev.get(nm) or {}).get("recent") or []
-        recent, used, stopped = ahri_rank.fetch_recent(
-            _get, puuid, existing, budget - used_total, sleep=time.sleep)
-        used_total += used
-        # 🦊 [v84.38.14b id 455-2] 작년 솔·자랭 판도 남은 예산에서 증분 수집(사람당 최대 60건)
-        existing_last = (prev.get(nm) or {}).get("last") or []
-        last = existing_last
-        if not stopped and used_total < budget:
-            _py = ahri_rank.current_year_kst() - 1
-            _lres = ahri_rank.fetch_year(_get, puuid, existing_last, _py,
-                                          min(budget - used_total, 60), sleep=time.sleep)
-            last2, used2, stopped2 = _lres
-            used_total += used2
-            if last2: last = last2
-            if stopped2: stopped = True
-        if recent or last:
-            out[nm] = {"puuid": puuid, "updated": time.strftime("%Y-%m-%d %H:%M"),
-                       "recent": recent, "last": last}
-            done += 1
-        if stopped:
-            break
-        time.sleep(0.3)
+                try:
+                    gn, tl = rid.rsplit("#", 1)
+                    ar = _get("https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/"
+                              f"{urllib.parse.quote(gn.strip())}/{urllib.parse.quote(tl.strip())}")
+                    if ar is None or ar.status_code != 200:
+                        continue
+                    puuid = ar.json().get("puuid") or ""
+                except Exception:
+                    continue
+                if not puuid:
+                    continue
+            existing = (prev.get(nm) or {}).get("recent") or []
+            recent, used, stopped = ahri_rank.fetch_recent(
+                _get, puuid, existing, budget - used_total, sleep=time.sleep)
+            used_total += used
+            # 🦊 [v84.38.14b id 455-2] 작년 솔·자랭 판도 남은 예산에서 증분 수집(사람당 최대 60건)
+            existing_last = (prev.get(nm) or {}).get("last") or []
+            last = existing_last
+            if not stopped and used_total < budget:
+                _py = ahri_rank.current_year_kst() - 1
+                _lres = ahri_rank.fetch_year(_get, puuid, existing_last, _py,
+                                              min(budget - used_total, 60), sleep=time.sleep)
+                last2, used2, stopped2 = _lres
+                used_total += used2
+                if last2: last = last2
+                if stopped2: stopped = True
+            if recent or last:
+                out[nm] = {"puuid": puuid, "updated": time.strftime("%Y-%m-%d %H:%M"),
+                           "recent": recent, "last": last}
+                done += 1
+                _AHRI_RANK_STATUS["done"] = done
+            if stopped:
+                break
+            time.sleep(0.3)
+    finally:
+        _AHRI_RANK_STATUS.update({"running": False, "finished": time.time(),
+                                  "pending": set()})
     if not done:
         return
     rows = [ahri_rank.HEADER] + [ahri_rank.encode_row(nm, v.get("puuid"), v.get("updated"),
@@ -7517,32 +7576,43 @@ def update_ahri_ranks(budget=400):
         except Exception:
             pass
         ws.clear(); ws.update(rows)
-        invalidate_sheet_cache(ahri_rank.SHEET_TITLE)
-        _AHRI_RANK_CACHE["at"] = 0.0
-        _AHRI_RANK_SCOPE_CACHE["at"] = 0.0
+        # 🦊 [v84.38.16.1b] 시트에 쓴 직후 캐시를 즉시 비워 다음 UI 폴링(1초)부터 바로 최신 랭크가 보이게
+        _ahri_rank_invalidate_caches()
+        _AHRI_RANK_STATUS["updated"] = time.strftime("%Y-%m-%d %H:%M")
         print(f"[ahri-rank] AHRI_RANK100 갱신 {done}명 · 상세 조회 {used_total}건", flush=True)
     except Exception as _se:
         print(f"[ahri-rank] 기록 실패: {type(_se).__name__}", flush=True)
 
 def ahri_rank_engine():
-    """시작 3분 후 + 12시간마다 아리 프리셋 전용 랭크 수집(키 없으면 no-op)."""
-    time.sleep(180)
-    for _ in range(60):
+    """🦊 [v84.38.16.1b] 기동 직후 즉시 + 12시간마다 아리 프리셋 전용 랭크 수집(키 없으면 no-op).
+       예전에는 시작 후 3분(180초) + HOF 준비(최대 10분)를 기다려 첫 수집이 너무 늦었다.
+       이제는 시트·Riot 키·HOF 집계가 준비되는 즉시(최대 3분까지 10초 간격으로 확인) 첫 회차를 돌리고,
+       준비가 되자마자 바로 시작하므로 고정 3분 대기가 없다."""
+    _delay = 0          # 기동 직후 바로 확인
+    for _try in range(19):      # 0초 + 최대 18×10초 = 3분까지만 준비를 확인한다
+        if _delay:
+            time.sleep(_delay)
+        _ready = False
         try:
-            with gui_lock:
-                _ready = bool(gui_data.get("hof_classic", {}).get("global_stats", {}).get("전체 (ALL)"))
-            if _ready:
-                break
+            if global_spreadsheet and load_riot_key():
+                with gui_lock:
+                    _ready = bool(gui_data.get("hof_classic", {}).get("global_stats", {}).get("전체 (ALL)"))
         except Exception:
-            pass
-        time.sleep(10)
+            _ready = False
+        if _ready:
+            try:
+                update_ahri_ranks()
+            except Exception:
+                pass
+            break
+        _delay = 10
     while True:
+        time.sleep(12 * 3600)
         try:
             if load_riot_key() and global_spreadsheet:
                 update_ahri_ranks()
         except Exception:
             pass
-        time.sleep(12 * 3600)
 
 # ===== 📋 PEAK_SEASONS 누락 알림(반자동, 호스트 전용) — [2026-07-16 사장님 지시] =====
 #   과거 3시즌 최고티어(PEAK_SEASONS)는 op.gg를 보고 사람이 직접 입력하는 수동 스냅샷(자동 측정 소스 없음).
@@ -18356,9 +18426,15 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             _scopes = _web_member_champ_scopes(e, s, name, icon_base) if e else {}
         except Exception:
             _scopes = {}
+        # 🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 수집 상태 — ready / collecting / missing
+        try:
+            _rank_state = _ahri_rank_state_for(name)
+        except Exception:
+            _rank_state = ""
         out[name] = {
             "vs": {},
             "champScopes": _scopes,
+            "rankState": _rank_state,
             "internalTier": it or "",
             "mainPos": main_pos, "mainPosLabel": main_label,
             "subPos": sub_pos, "subPosLabel": sub_label or "",

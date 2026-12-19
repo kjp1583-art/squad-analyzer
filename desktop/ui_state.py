@@ -722,6 +722,8 @@ def member_json(slot, detail=None):
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
         "champScopes": scopes,
+        # 🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 상태 — ready / collecting / missing
+        "rankState": _s(d.get("rankState") or "", 16),
         "lanes": lanes, "laneSum": int(_num(d.get("laneSum"), 0)),
         "recent": recent, "recentWr": _metric_num(d.get("recentWr")), "vs": vs,
     }
