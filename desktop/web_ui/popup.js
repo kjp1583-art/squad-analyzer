@@ -873,11 +873,11 @@
 
       <div class="mdp-body">
         <div class="mdp-col">
-          <div class="mdp-sh"><h4>라인별 플레이 비중</h4><span>내전 ${esc(m.laneSum || games)}판 · 포지션 기록 기준</span></div>
+          <div class="mdp-sh"><h4>라인별 플레이 비중</h4></div> <!-- [v84.38.13b id 438] 우측 부제 제거 -->
           <div class="mdp-rows">${POS_ORDER.map((p) => mdpLaneRow(m, p)).join('')}</div>
         </div>
         <div class="mdp-col">
-          <div class="mdp-sh"><h4>라인별 모스트픽 · 고승률픽</h4><span>모스트픽 = 라인별 최다 · 고승률픽 = 20판 이상·승률 55%↑</span></div>
+          <div class="mdp-sh"><h4>라인별 모스트픽 · 고승률픽</h4></div> <!-- [v84.38.13b id 438] 우측 부제 제거 -->
           <div class="mdp-blocks">${POS_ORDER.map((p) => mdpLaneBlock(m, p)).join('')}</div>
         </div>
       </div>

@@ -3425,8 +3425,8 @@ class TwelfthBuild12Test(unittest.TestCase):
         lane = src.split("def _web_member_lanes", 1)[1].split("def _web_member_details", 1)[0]
         self.assertIn("best_min=20, wr_min=55.0", lane)
         self.assertIn('int(c.get("n") or 0) >= best_min', lane, "라인별 고승률픽도 같은 기준")
-        # 화면 안내 문구도 같은 값
-        self.assertIn("고승률픽 = 20판 이상·승률 55%↑", self.popup_js)
+        # [v84.38.13b id 438] 섹션 우측 부제 문구는 제거됨(기준값 자체는 백엔드 유지)
+        self.assertNotIn("고승률픽 = 20판 이상·승률 55%↑", self.popup_js)
         self.assertNotIn("3판 이상·승률 55%", self.popup_js, "옛 3판 문구 제거")
         self.assertIn("표본 부족 · 20판 이상·승률 55% 기준", self.popup_js)
         for snap in (self.demo, self.demo_small):
@@ -5065,7 +5065,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.12b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.13b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5418,7 +5418,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.38.12b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.13b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5442,7 +5442,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.38.12b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.13b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5466,7 +5466,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.38.12b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.13b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5562,6 +5562,15 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                                      [dict(x, chosen_pos_icon=x["firstPositionPreference"], lobby_pos=x["firstPositionPreference"],
                                            original_idx=i) for i, x in enumerate(red3)])
         self.assertNotEqual(fp2, fp3, "팀 이동도 지문이 달라진다")
+
+    def test_13b_id438_popup_subtitle_removed(self):
+        # [v84.38.13b id 438] 대기실 상세 팝업 두 섹션 우측 부제 제거
+        popup = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("<h4>라인별 플레이 비중</h4></div>", popup)
+        self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4></div>", popup)
+        self.assertNotIn("포지션 기록 기준", popup)
+        self.assertNotIn("모스트픽 = 라인별 최다", popup)
+        self.assertIn('CURRENT_VERSION = "84.38.13b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
