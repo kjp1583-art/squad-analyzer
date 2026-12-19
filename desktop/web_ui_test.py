@@ -3758,9 +3758,9 @@ class FourteenthBuild14Test(unittest.TestCase):
         self.assertIn("@keyframes mdpFoldLine{", css)
         self.assertIn("@keyframes mdpDotFold{", css)
         line = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("0%{transform:scaleX(1); opacity:1}", line, "15b: 첫 프레임부터 색이 살아 있다(빈 화면 뒤 튀어나오던 오류 제거)")
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", line, "17b: 본체가 가로줄로 다 접힌 62%에 선이 이어받는다(11b 타이밍 복구)")
         self.assertIn("100%{transform:scaleX(0); opacity:0}", line, "그 뒤 가운데로 줄어든다")
-        self.assertNotIn("56%{transform:scaleX(1); opacity:0}", line, "14b 의 0~56% 숨김 구간 제거")
+        self.assertIn("56%{transform:scaleX(1); opacity:0}", line, "17b: 본체가 접히는 동안 선은 숨는다")
         # [v84.38.14b id 447-1] 본체 clip-path 펼침/접힘은 제거됐다
         self.assertNotIn("@keyframes mdpSpread{", css)
         self.assertNotIn("@keyframes mdpFold{", css)
@@ -4177,9 +4177,10 @@ class SixteenthBuild16Test(unittest.TestCase):
         self.assertNotIn("64%{", kf, "예전 384ms 까지 선이 남아 있던 지점 제거")
         fold = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
         # [v84.38.15b id 459] 본체 즉시 숨김 — 선은 첫 프레임부터 보이며 바로 가운데로 줄어든다
-        self.assertIn("0%{transform:scaleX(1); opacity:1}", fold, "15b: 첫 프레임부터 보인다")
+        # [v84.38.17b id 471] 본체가 다시 접히므로(clipRun) 선은 62%에 이어받는다(11b 타이밍)
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", fold)
         self.assertIn("100%{transform:scaleX(0); opacity:0}", fold)
-        self.assertNotIn("56%{transform:scaleX(1); opacity:0}", fold)
+        self.assertIn("56%{transform:scaleX(1); opacity:0}", fold)
 
     # ── 7. id 239-4-4 가로선 가운데 빛(매치업 mpop-dot 처럼) ───────────
     def test_id239_4_center_glow(self):
@@ -4330,12 +4331,12 @@ class SeventeenthBuild17Test(unittest.TestCase):
     def test_id248_close_line_clean(self):
         css = self.css
         closing = css.split(".mdp.is-closing{", 1)[1].split("}", 1)[0]
-        self.assertIn("visibility:hidden", closing, "닫힘 순간 본체가 바로 숨는다")
-        self.assertIn("animation:none", closing, "본체 접힘 애니메이션 없음")
+        self.assertNotIn("visibility:hidden", closing, "17b: 본체를 숨기지 않고 접는다(clipRun)")
+        self.assertIn("animation:none", closing, "본체에 CSS 애니메이션은 없다(합성 레이어 방지)")
         self.assertNotIn(".mdp.is-closing::after{", css, "접힘 덮개 막도 제거")
         line = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
-        # [v84.38.15b id 459] 본체가 즉시 숨으므로 선은 첫 프레임부터 보인다(14b 의 62% 대기 제거)
-        self.assertIn("0%{transform:scaleX(1); opacity:1}", line)
+        # [v84.38.17b id 471] 본체가 접힌 뒤(62%) 선이 이어받는다(11b 타이밍 복구)
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", line)
         self.assertIn("100%{transform:scaleX(0); opacity:0}", line)
 
     # ── 6. id 249 포인트픽·고승률 글씨: 기본 창에서 더 크고, 작은 창이 더 크지 않다 ──
@@ -4447,7 +4448,7 @@ class EighteenthBuild18Test(unittest.TestCase):
         self.assertIn("}, MDP_LINE_MS);", self.js)
         self.assertIn("MDP_LINE_MS = 1040;", self.js)
         # 닫힘 — 본체는 즉시 숨기고 선·점만 접힌다(0.62s)
-        self.assertIn(".mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
+        self.assertIn(".mdp.is-closing{pointer-events:none; animation:none}", css)
         self.assertIn("MDP.timer = setTimeout(finish, MDP_CLOSE_MS);", self.js)
 
     # ── 3. id 256 아리 일러스트 BGM — 토글 아래 바 · 반복 자동 재생 · 음원 번들 ──
@@ -5091,7 +5092,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.17b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5443,7 +5444,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.17b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5467,7 +5468,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.17b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5491,7 +5492,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.17b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5597,7 +5598,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.38.16b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.38.17b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -5668,7 +5669,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertNotIn("@keyframes mdpFold{", css)
         self.assertNotIn("@keyframes mdpIn{", css)
         self.assertIn(".mdp.is-opening{animation:none; transform:none; clip-path:none; opacity:1; filter:none; will-change:auto}", css)
-        self.assertIn(".mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
+        self.assertIn(".mdp.is-closing{pointer-events:none; animation:none}", css)
         mdp_part = css.split(".mdp-stage{", 1)[1].split("/* 대기실 행", 1)[0]
         self.assertNotIn("filter:drop-shadow", mdp_part, "팝업 본체·내부 아이콘의 drop-shadow 필터 제거")
         self.assertNotIn("backdrop-filter", mdp_part)
@@ -5966,7 +5967,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertNotIn("@keyframes mdpFold{", css)
         self.assertNotIn("@keyframes mdpIn{", css)
         self.assertIn(".mdp.is-opening{animation:none; transform:none; clip-path:none; opacity:1; filter:none; will-change:auto}", css)
-        self.assertIn(".mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
+        self.assertIn(".mdp.is-closing{pointer-events:none; animation:none}", css)
         mdp_part = css.split(".mdp-stage{", 1)[1].split("/* 대기실 행", 1)[0]
         self.assertNotIn("filter:drop-shadow", mdp_part)
         self.assertNotIn("backdrop-filter", mdp_part)
@@ -5983,20 +5984,20 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                         "본체를 먼저 보여 주고 선·점은 위에 겹친다(14b)")
         self.assertIn("MDP.lineTimer = setTimeout(() => { pair[0].remove(); pair[1].remove(); }, MDP_LINE_MS);", render)
         self.assertNotIn("st.classList.add('is-waiting');", render)
-        # 닫기: 본체 즉시 숨김 + 선·점이 첫 프레임부터 보이며 바로 가운데로 수축
+        # [v84.38.17b id 471] 닫기: 본체가 위아래로 접혀(clipRun) 가로줄이 된 62%에 선·점이 이어받아 가운데로 수축
         fold = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("0%{transform:scaleX(1); opacity:1}", fold)
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", fold)
         self.assertIn("100%{transform:scaleX(0); opacity:0}", fold)
-        self.assertNotIn("56%{transform:scaleX(1); opacity:0}", fold, "14b 의 0~56% 빈 화면 구간 제거")
+        self.assertIn("56%{transform:scaleX(1); opacity:0}", fold)
         dotfold = css.split("@keyframes mdpDotFold{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("0%{transform:scale(1); opacity:1}", dotfold)
+        self.assertIn("62%{transform:scale(1); opacity:1}", dotfold)
         self.assertIn("100%{transform:scale(.4); opacity:0}", dotfold)
         close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
         self.assertIn("pair[0].classList.add('is-folding');", close)
         self.assertIn("pair[1].classList.add('is-folding');", close)
         self.assertIn("MDP.timer = setTimeout(finish, MDP_CLOSE_MS);", close)
         fin = js.split("function mdpClose(quiet)", 1)[1].split("const el = MDP.stage", 1)[0]
-        self.assertIn("if (cached) cached.classList.remove('is-closing', 'is-opening');", fin)
+        self.assertIn("if (cached) { cached.classList.remove('is-closing', 'is-opening'); clipReset(cached); }", fin)
         self.assertNotIn("waitTimer", js, "[v84.38.16b id 471] 15b 의 대기 타이머 제거")
 
     # ── v84.38.15b id 460-1 — 시너지 전용 팝업(.synpop)도 .mdp 와 같은 애니메이션 ──
@@ -6025,7 +6026,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("SP.timer = setTimeout(finish, MDP_CLOSE_MS);", cl)
         self.assertIn("requestAnimationFrame(() => { if (SP.kind === pend) synpopRender(); });", cl)
         # CSS — .mdp 와 같은 가로선·점 + [v84.38.16b id 475·476] 색은 노란색으로 고정
-        self.assertIn(".synpop.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
+        self.assertIn(".synpop.is-closing{pointer-events:none; animation:none}", css)
         self.assertNotIn(".synpop-stage.is-waiting .synpop{", css)
         self.assertIn(".synpop-stage{position:absolute; left:0; top:0; z-index:61; --mp:#ffd24a; --mp-fg:#ffd24a}", css)
         self.assertIn('.synpop-stage .mdp-draw{background:var(--mp);', css)
@@ -6235,7 +6236,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         render = js.split("function mdpRender()", 1)[1].split("function mdpMarkRow", 1)[0]
         upd = render.split("} else {", 1)[1]
         self.assertIn("next.classList.add('is-update');", upd)
-        self.assertIn("prev.replaceWith(next);", upd)
+        self.assertIn("cur.replaceChildren.apply(cur, Array.prototype.slice.call(next.childNodes));", upd, "17b: 창 요소는 유지하고 속만 교체")
         self.assertNotIn("is-opening", upd)
         # 전환 경로에서 stage 를 숨기거나 waiting 을 켜지 않는다
         self.assertNotIn("st.hidden = true", op)
@@ -6263,7 +6264,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("animation:mdpDraw .86s cubic-bezier(.4,0,.2,1) .06s both", css)
         self.assertIn("animation:mdpDotIn .86s", css)
         fold = css.split("@keyframes mdpFoldLine{", 1)[1].split("@keyframes", 1)[0]
-        self.assertIn("0%{transform:scaleX(1); opacity:1}", fold)
+        self.assertIn("62%{transform:scaleX(1); opacity:1}", fold, "17b: 본체 접힘(62%) 뒤 선이 이어받는다")
         self.assertIn("100%{transform:scaleX(0); opacity:0}", fold)
         # 닫기: .mdp · .synpop 둘 다 본체 즉시 숨김 + 선·점 수축
         close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
@@ -6277,21 +6278,69 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("function synpopUpdate()", js)
         self.assertIn("el.innerHTML = synpopInnerHtml();", js)
 
+    # ══════════════════════════════════════════════════════════════════
+    #  v84.38.17b — id 469·471 재작업 (16b 미해결)
+    # ══════════════════════════════════════════════════════════════════
+    def test_17b_id471_spread_fold_without_compositor_animation(self):
+        # 펼침/접힘을 rAF 인라인 clip-path 로 — CSS 애니메이션·will-change·opacity·transform 이 본체에 없다
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn("function clipRun(el, mode, done)", js)
+        self.assertIn("function clipReset(el)", js)
+        run = js.split("function clipRun(el, mode, done)", 1)[1].split("\n  }\n", 1)[0]
+        run = "\n".join(ln.split("//", 1)[0] for ln in run.split("\n"))   # 주석 제외
+        self.assertIn("requestAnimationFrame(frame)", run)
+        self.assertIn("el.style.clipPath", run)
+        for bad in ("opacity", "transform", "willChange", "will-change", "filter"):
+            self.assertNotIn(bad, run, "본체에 합성 유발 속성을 쓰지 않는다: " + bad)
+        self.assertIn("if (p < 0.32)", run, "선이 다 그어질 때까지(32%) 본체 없음")
+        self.assertIn("p < 0.38", run, "38%부터 펼침")
+        self.assertIn("if (p < 0.62)", run, "접힘 62% → 가로줄 수축")
+        self.assertIn("el.classList.add('is-veil')", run)
+        self.assertIn("const EASE_SPREAD = cssBezier(.22, .8, .28, 1);", js)
+        self.assertIn("const EASE_FOLD = cssBezier(.4, 0, .6, 1);", js)
+        render = js.split("function mdpRender()", 1)[1].split("function mdpMarkRow", 1)[0]
+        self.assertLess(render.index("clipRun(body, 'open')"), render.index("st.hidden = false;"), "보이기 전에 첫 클립")
+        close = js.split("function mdpClose(quiet)", 1)[1].split("// ═══", 1)[0]
+        self.assertIn("clipRun(el, 'close');", close)
+        self.assertIn("clipReset(cached);", close)
+        sren = js.split("function synpopRender()", 1)[1].split("function synpopOpen(kind)", 1)[0]
+        self.assertIn("clipRun(cached, 'open')", sren)
+        sclose = js.split("function synpopClose(quiet)", 1)[1].split("// 🏷 [v84.38.14b id 455-2]", 1)[0]
+        self.assertIn("clipRun(el, 'close');", sclose)
+        self.assertIn(".mdp.is-veil::after, .synpop.is-veil::after{", css)
+        mdp_rule = css.split("\n.mdp{", 1)[1].split("\n}", 1)[0]
+        self.assertNotIn("will-change", mdp_rule.split("/*")[0])
+        self.assertNotIn("@keyframes mdpSpread{", css, "CSS clip-path 애니메이션은 쓰지 않는다")
+
+    def test_17b_id469_switch_keeps_element_and_predecodes(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        render = js.split("function mdpRender()", 1)[1].split("function mdpMarkRow", 1)[0]
+        upd = render.split("} else {", 1)[1]
+        self.assertIn("im.loading = 'eager'", upd, "lazy 이미지는 붙이기 전엔 디코딩되지 않는다")
+        self.assertIn("im.decode()", upd)
+        self.assertIn("MDP_SWAP_WAIT_MS", upd)
+        self.assertIn("const MDP_SWAP_WAIT_MS = 160;", js)
+        self.assertIn("tok !== MDP.swapTok", upd, "연타 시 마지막 것만")
+        self.assertIn("cur.replaceChildren.apply(cur", upd)
+        self.assertNotIn("replaceWith(next)", upd, "창 요소를 통째로 바꾸지 않는다")
+
     def test_16b_id472_473_closing_children_disappear_with_popup(self):
         # [v84.38.16b id 472·473] 닫힐 때 transition(all) 이 걸린 A/B/C 버튼·상단 탭이 부모보다 0.15초 늦게 꺼지던 잔상 제거
         css = read(os.path.join(WEB, "popup.css"))
         js = read(os.path.join(WEB, "popup.js"))
-        self.assertIn(".mdp.is-closing, .mdp.is-closing *{visibility:hidden !important; transition:none !important}", css)
-        self.assertIn(".synpop.is-closing, .synpop.is-closing *{visibility:hidden !important; transition:none !important}", css)
+        # [v84.38.17b] 본체는 접히고(clip-path 가 자식까지 함께 자른다) 자식 transition 만 끈다
+        self.assertIn(".mdp.is-closing *{transition:none !important}", css)
+        self.assertIn(".synpop.is-closing *{transition:none !important}", css)
         self.assertIn(".mdp-abc-btn{", css)
         self.assertIn("transition:.15s ease", css.split(".mdp-abc-btn{", 1)[1].split("}", 1)[0], "원인: 버튼의 transition(all)")
         self.assertIn("transition:.15s ease", css.split(".synpop-tab{", 1)[1].split("}", 1)[0], "원인: 탭의 transition(all)")
         # A/B/C 1초 hover 설명 툴팁도 팝업과 함께 즉시 닫는다
         mc = js.split("function mdpClose(quiet) {", 1)[1].split("const closingName", 1)[0]
         self.assertIn("abcTipHide();", mc)
-        # 닫힘 시작 시 본체 즉시 숨김 유지
-        self.assertIn(".mdp.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
-        self.assertIn(".synpop.is-closing{pointer-events:none; visibility:hidden; animation:none}", css)
+        # 닫힘 중 클릭 차단 유지
+        self.assertIn(".mdp.is-closing{pointer-events:none; animation:none}", css)
+        self.assertIn(".synpop.is-closing{pointer-events:none; animation:none}", css)
 
     def test_16b_id475_476_synpop_color_and_animation_fixed_yellow(self):
         # [v84.38.16b id 475·476] 시너지 정보 창 색·애니메이션은 노란색으로 고정 — 종류·테마에 따라 바뀌지 않는다
