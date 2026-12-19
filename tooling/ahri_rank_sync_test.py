@@ -472,7 +472,7 @@ class WorkflowSpecTest(unittest.TestCase):
 
     def test_schedule_and_manual_dispatch(self):
         s = self._src()
-        self.assertIn("cron: '0 */6 * * *'", s)
+        self.assertIn("cron: '0 * * * *'", s)
         self.assertIn("workflow_dispatch:", s)
         self.assertIn("default: '400'", s)
 

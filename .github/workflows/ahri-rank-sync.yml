@@ -1,6 +1,6 @@
 name: AHRI_RANK100 sync (아리 프리셋 랭크 자동 수집)
 
-# 📊 아리 프리셋 전용 「최근 솔랭+자랭 100판 · 작년 기록」을 6시간마다 수집해
+# 📊 아리 프리셋 전용 「최근 솔랭+자랭 100판 · 작년 기록」을 1시간마다 수집해
 #    Google Sheets AHRI_RANK100 탭에 적재한다 (tooling/ahri_rank_sync.py).
 #    비밀값은 GitHub Secrets에서 환경변수로만 받고, 임시 파일은 실행 후 반드시 지운다.
 on:
@@ -12,7 +12,7 @@ on:
         required: false
         default: '400'
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 * * * *'
 
 permissions:
   contents: read
