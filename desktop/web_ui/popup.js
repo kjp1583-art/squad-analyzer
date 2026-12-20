@@ -78,6 +78,13 @@
     const st = S.snap && S.snap.settings;
     return st && st.displayPreset === 'ahri' ? 'ahri' : 'yumi';
   }
+  // 🎙 [v84.40.6b id 544] 브리핑 프리셋(설정 brief_preset) — 브리핑 탭 표시/숨김은 오직
+  //   이 값으로만 정한다(ahri=표시, normal=숨김). 표시 데이터 프리셋(displayPreset)이
+  //   아리여도 브리핑 탭은 뜨지 않는다. 스냅샷 settings.briefPreset 으로 내려온다.
+  function briefPreset() {
+    const st = S.snap && S.snap.settings;
+    return st && st.briefPreset === 'ahri' ? 'ahri' : 'normal';
+  }
   function itierCls(v) {
     const m = /^([123])/.exec(String(v || '').trim());
     return m ? ' it' + m[1] : '';
@@ -304,6 +311,71 @@
     if (r) r.classList.toggle('is-off', !S.red);
   }
 
+  // ⚔️ 상대 전적 상태 — 한쪽 창만 열렸으면 '정보 없음', 양쪽 열렸으면 ① 현재 포지션 ② 포지션 무관.
+  function vsStateOf(side, d) {
+    const oppSide = side === 'blue' ? 'red' : 'blue';
+    const oppOpen = S[oppSide];
+    const oppSlot = oppOpen ? slotOf(oppSide, oppOpen.idx) : null;
+    const vsRec = oppSlot && d.vs ? d.vs[oppSlot.name] : null;
+    // [v84.38.15b id 461] 상대 전적 퍼센트 색 — 60% 이상 파랑 · 40% 이하 빨강 · 그 사이는 중립
+    const vsWrCls = (v) => (v == null ? '' : (Number(v) >= 60 ? ' is-high' : (Number(v) <= 40 ? ' is-low' : '')));
+    const vsRow = (label, r) => r
+      ? `<div class="mpop-vs-row${label === '현재 포지션' ? ' is-pos' : ''}"><span class="k">${label}</span>`
+        + `<b class="wl"><i class="w">${r.w}</i><u>승</u> <i class="l">${r.l}</i><u>패</u></b>`
+        + `<span class="wr${vsWrCls(r.wr)}"><b>${r.wr != null ? Number(r.wr).toFixed(1) + '%' : '—'}</b><em>${r.g}판</em></span></div>`
+      : `<div class="mpop-vs-row is-none"><span class="k">${label}</span><span class="none">기록 없음</span></div>`;
+    const has = !!(oppSlot && vsRec && (vsRec.all || vsRec.pos));
+    //    [v84.38.14b id 447-2] 라벨은 알약 칩 · 승률·판수는 한 줄로 정리(두 행 모두 높이 안에 들어오게).
+    const html = has
+      ? `<div class="mpop-vs">${vsRow('현재 포지션', vsRec.pos)}${vsRow('포지션 무관', vsRec.all)}</div>`
+      : '<div class="mpop-vs-none">정보 없음</div>';
+    return { has, html };
+  }
+
+  // 🦊 [v84.40.3b id 512] 상대전적 '정보 없음' ↔ 전적 전환 크로스 페이드 (양방향) —
+  //    이미 열려 있던 창에서 상태가 바뀌면 옛 내용을 겹쳐 사라지게 한다.
+  //    [v84.40.6b id 531] 사라지는 중인 클론(.mpop-vs-xfade-out)은 '옛 내용'으로 다시 잡지
+  //    않는다 — 닫고 바로 다시 열면 클론을 현재 상태로 오인해 엉뚱한 페이드가 겹쳐 깜빡였다.
+  function captureVsClone(art, vsHas) {
+    const sec = art ? art.querySelector('.mpop-sec.best') : null;
+    if (!sec || !animOn()) return null;
+    $$('.mpop-vs-xfade-out', sec).forEach((e) => e.remove());   // 지난 클론 잔재 정리
+    const old = sec.querySelector('.mpop-vs:not(.mpop-vs-xfade-out), .mpop-vs-none:not(.mpop-vs-xfade-out)');
+    if (!old || old.classList.contains('mpop-vs') === vsHas) return null;
+    return old.cloneNode(true);
+  }
+  function playVsXfade(art, _oldVsClone) {
+    if (!_oldVsClone) return;
+    const sec = art.querySelector('.mpop-sec.best');
+    const cur = sec && sec.querySelector('.mpop-vs:not(.mpop-vs-xfade-out), .mpop-vs-none:not(.mpop-vs-xfade-out)');
+    if (!sec || !cur) return;
+    cur.classList.add('mpop-vs-xfade-in');
+    _oldVsClone.classList.add('mpop-vs-xfade-out');
+    _oldVsClone.setAttribute('aria-hidden', 'true');
+    // [v84.40.5b id 522-2] 위치 오류 수정 — 고정 inset(26px) 대신 새 내용과
+    //   정확히 같은 자리·크기에 겹친다(해상도·배율마다 어긋나던 문제).
+    _oldVsClone.style.left = cur.offsetLeft + 'px';
+    _oldVsClone.style.top = cur.offsetTop + 'px';
+    _oldVsClone.style.width = cur.offsetWidth + 'px';
+    _oldVsClone.style.height = cur.offsetHeight + 'px';
+    sec.appendChild(_oldVsClone);
+    setTimeout(() => _oldVsClone.remove(), 320);
+  }
+
+  // [v84.40.6b id 531] 반대쪽 창만 열리고 닫힐 때는 상대전적 칸만 갈아 끼운다 —
+  //   창 전체 innerHTML 을 다시 쓰면 티어·챔피언 이미지가 재로딩돼 기존 세부창이 깜빡였다.
+  function updateVsOnly(side, idx, art) {
+    const slot = slotOf(side, idx);
+    if (!slot || slot.empty || !art) return false;
+    const sec = art.querySelector('.mpop-sec.best');
+    if (!sec) return false;
+    const vs = vsStateOf(side, detailOf(slot));
+    const clone = captureVsClone(art, vs.has);
+    sec.innerHTML = '<div class="mpop-sec-head is-ghost" aria-hidden="true"></div>' + vs.html;
+    playVsXfade(art, clone);
+    return true;
+  }
+
   // ── 좌/우 창 본문 ──────────────────────────────────────────
   //  art 를 넘기면 그 DOM 을 그대로 채운다(이미 열린 창을 다시 그릴 때 애니메이션이 처음부터
   //  재생되지 않도록 요소를 새로 만들지 않는다 — 12차 id 206-3-4).
@@ -380,29 +452,9 @@
     const inner = d.internalTier ? esc(d.internalTier) : '—';
 
     // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
-    //    한쪽 창만 열렸으면 '정보 없음', 양쪽 열렸으면 ① 현재 포지션 기준 ② 포지션 무관.
-    //    [v84.38.14b id 447-2] 라벨은 알약 칩 · 승률·판수는 한 줄로 정리(두 행 모두 높이 안에 들어오게).
-    const oppSide = side === 'blue' ? 'red' : 'blue';
-    const oppOpen = S[oppSide];
-    const oppSlot = oppOpen ? slotOf(oppSide, oppOpen.idx) : null;
-    const vsRec = oppSlot && d.vs ? d.vs[oppSlot.name] : null;
-    // [v84.38.15b id 461] 상대 전적 퍼센트 색 — 60% 이상 파랑 · 40% 이하 빨강 · 그 사이는 중립
-    const vsWrCls = (v) => (v == null ? '' : (Number(v) >= 60 ? ' is-high' : (Number(v) <= 40 ? ' is-low' : '')));
-    const vsRow = (label, r) => r
-      ? `<div class="mpop-vs-row${label === '현재 포지션' ? ' is-pos' : ''}"><span class="k">${label}</span>`
-        + `<b class="wl"><i class="w">${r.w}</i><u>승</u> <i class="l">${r.l}</i><u>패</u></b>`
-        + `<span class="wr${vsWrCls(r.wr)}"><b>${r.wr != null ? Number(r.wr).toFixed(1) + '%' : '—'}</b><em>${r.g}판</em></span></div>`
-      : `<div class="mpop-vs-row is-none"><span class="k">${label}</span><span class="none">기록 없음</span></div>`;
-    const vsHas = !!(oppSlot && vsRec && (vsRec.all || vsRec.pos));
-    const vsHtml = vsHas
-      ? `<div class="mpop-vs">${vsRow('현재 포지션', vsRec.pos)}${vsRow('포지션 무관', vsRec.all)}</div>`
-      : '<div class="mpop-vs-none">정보 없음</div>';
-    // 🦊 [v84.40.3b id 512] 상대전적 '정보 없음' ↔ 전적 전환 크로스 페이드 (양방향) —
-    //    이미 열려 있던 창을 다시 그릴 때 상태가 바뀌면 옛 내용을 겹쳐 사라지게 한다.
-    const _oldVs = _reuse ? art.querySelector('.mpop-sec.best .mpop-vs, .mpop-sec.best .mpop-vs-none') : null;
-    const _oldVsHas = _oldVs ? _oldVs.classList.contains('mpop-vs') : null;
-    const _vsXfade = !!(_oldVs && _oldVsHas !== vsHas && animOn());
-    const _oldVsClone = _vsXfade ? _oldVs.cloneNode(true) : null;
+    const _vs = vsStateOf(side, d);
+    const vsHtml = _vs.html;
+    const _oldVsClone = _reuse ? captureVsClone(art, _vs.has) : null;
 
     art.innerHTML = `
       <div class="mpop-top">
@@ -451,23 +503,7 @@
       </div>
 
       `;
-    if (_vsXfade && _oldVsClone) {
-      const sec = art.querySelector('.mpop-sec.best');
-      const cur = sec && sec.querySelector('.mpop-vs, .mpop-vs-none');
-      if (sec && cur) {
-        cur.classList.add('mpop-vs-xfade-in');
-        _oldVsClone.classList.add('mpop-vs-xfade-out');
-        _oldVsClone.setAttribute('aria-hidden', 'true');
-        // [v84.40.5b id 522-2] 위치 오류 수정 — 고정 inset(26px) 대신 새 내용과
-        //   정확히 같은 자리·크기에 겹친다(해상도·배율마다 어긋나던 문제).
-        _oldVsClone.style.left = cur.offsetLeft + 'px';
-        _oldVsClone.style.top = cur.offsetTop + 'px';
-        _oldVsClone.style.width = cur.offsetWidth + 'px';
-        _oldVsClone.style.height = cur.offsetHeight + 'px';
-        sec.appendChild(_oldVsClone);
-        setTimeout(() => _oldVsClone.remove(), 320);
-      }
-    }
+    playVsXfade(art, _oldVsClone);
     return art;
   }
 
@@ -614,14 +650,18 @@
     }
     cell.classList.remove('mpop-ghost');
     const _opp = S[side === 'blue' ? 'red' : 'blue'];
-    const sig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset(),
-      _opp ? _opp.idx : null]);   // [v84.38.10b id 424] 반대쪽 창 열림/닫힘도 다시 그린다
+    const slotSig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset()]);
+    const sig = JSON.stringify([slotSig, _opp ? _opp.idx : null]);   // [v84.38.10b id 424] 반대쪽 창 열림/닫힘도 다시 그린다
     if (cur) {
       // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.
       if (cur.idx === want.idx && cur.sig === sig) return;
       cur.el.classList.remove('is-out-side');
-      buildSide(side, want.idx, cur.el);
-      cur.idx = want.idx; cur.sig = sig;
+      // [v84.40.6b id 531] 내 슬롯 내용은 그대로고 반대쪽 열림/닫힘만 바뀌면 상대전적
+      //   칸만 갈아 끼운다(창 전체 재렌더 = 이미지 재로딩 깜빡임 방지).
+      if (!(cur.idx === want.idx && cur.slotSig === slotSig && updateVsOnly(side, want.idx, cur.el))) {
+        buildSide(side, want.idx, cur.el);
+      }
+      cur.idx = want.idx; cur.sig = sig; cur.slotSig = slotSig;
       return;
     }
     $$('.mpop', cell).forEach((e) => e.remove());       // 닫히던 창이 남아 있으면 정리
@@ -632,7 +672,7 @@
       el.style.animationDelay = fresh ? '.44s' : '0s';
     }
     cell.appendChild(el);
-    MP.dom[side] = { el, idx: want.idx, sig };
+    MP.dom[side] = { el, idx: want.idx, sig, slotSig };
   }
 
   // 모두 닫힘 — 옆 창 → MATCH UP 순서로 역재생하고 무대를 걷는다(12차 id 206-3-6).
@@ -2102,7 +2142,11 @@
       const left = it.at - clock.sec;
       const cls = i === nextIdx ? ' is-next' : (left <= 0 && !clock.waiting ? ' is-done' : '');
       const leftTxt = clock.waiting ? '대기' : (left <= 0 ? '완료' : ('-' + briefClockText(left)));
-      const colorCls = it.cats.map((c) => ' gb-' + c).join('');
+      // 🎙 [v84.40.6b id 531] 오브젝트와 대포라인 타이밍이 겹쳐 한 줄로 합쳐지면
+      //   표시 색상은 오브젝트 색상 — 색상 클래스는 하나만 붙인다(전부 붙이면 CSS 뒤쪽
+      //   대포라인 파란색이 오브젝트 색을 덮었다). 탭 필터용 cats 는 그대로 둔다.
+      const colorCat = it.cats.find((c) => c !== 'cannon' && c !== 'minimap') || it.cats[0];
+      const colorCls = colorCat ? ' gb-' + colorCat : '';
       return `<div class="gb-row${cls}${colorCls}" data-brief-at="${it.at}">`
         + `<span class="gb-at">${briefClockText(it.at)}</span>`
         + `<b class="gb-label">${esc(it.label)}</b>`
@@ -2128,7 +2172,7 @@
     //    브리핑 하위 탭·타이머는 항상 열리고 작동한다 — 패널 전체를 빈 화면으로 막지 않는다.
     const ready = !!(g && g.ready !== false);
     if (!g) g = { ready: false, title: '고스트밴픽왕', note: '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.' };
-    const ahriPreset = displayPreset() === 'ahri';   // [id 516-1] 브리핑 탭은 아리 프리셋 전용
+    const ahriPreset = briefPreset() === 'ahri';   // [v84.40.6b id 544] 브리핑 탭은 설정 브리핑 프리셋(아리) 전용 — 데이터 프리셋 무관
     const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban')
       ? S.gtab : (ready ? (g.mode || 'ban') : (ahriPreset ? 'brief' : 'ban'));
     const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';

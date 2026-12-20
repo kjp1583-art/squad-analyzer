@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.5b"
+CURRENT_VERSION = "84.40.6b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -542,6 +542,15 @@ WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 저사양(tkinter) 화면
 WIN_PRESET_CHOICES = [("min", "최소 크기 1024×576"), ("1280x720", "1280×720"), ("1600x900", "1600×900"),
                       ("1920x1080", "1920×1080"), ("max", "최대 크기 (전체 화면)")]
 WIN_PRESET_LEGACY = {"compact": "1280x720", "standard": "1600x900", "wide": "1600x900"}
+
+
+def _win_preset_centered_geometry(x, y, w, h, tw, th):
+    """🖥 [v84.40.6b id 529] 프리셋 적용 geometry — 왼쪽 상단이 아니라 창 가운데 기준.
+       지금 창(x,y,w,h)의 중심을 유지한 채 tw×th 로 바꾸는 tkinter geometry 문자열(순수 함수).
+       웹 화면 쪽 같은 계산은 ui_mode.centered_preset_pos."""
+    nx = int(round(float(x) + (float(w) - float(tw)) / 2.0))
+    ny = int(round(float(y) + (float(h) - float(th)) / 2.0))
+    return f"{int(tw)}x{int(th)}{nx:+d}{ny:+d}"
 # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 선택지(설정 창 콤보) — 값 = config.json `ui_mode`
 UIMODE_CHOICES = [("web", "일반 모드 (웹 UI)"), ("low", "저사양 모드 (tkinter)")]
 # 📰 [2026-11-27] 헤더 슬림화(136→116)에 맞춘 스폰서 배너 크기 — 헤더 높이 - 8(위아래 pady 4씩).
@@ -14214,10 +14223,17 @@ def _brief_clock_update(state, phase, now, game_key="", game_time=None, game_tim
         gt_at = float(game_time_at or 0.0)
     except Exception:
         gt_at = 0.0
-    fresh_live = gt is not None and gt_at > 0 and (now - gt_at) <= 15.0
+    fresh_live = gt is not None and gt >= 0 and gt_at > 0 and (now - gt_at) <= 15.0
     if phase in _BRIEF_CLOCK_IN:
+        # 🎙 [v84.40.6b id 543] 인게임이 이어지는 동안 game_key 가 바뀌는 것(1인 커스텀에서
+        #   로스터가 뒤늦게 채워짐·gameId 0→실제값·game_seq 증가)은 새 판이 아니다 —
+        #   기준 시각을 리셋하면 합성 시계가 0으로 튄다(새로고침 멱등 위반). 새 판은 로비 등
+        #   OUT phase 를 거쳐 오므로 is_in_game=False 에서 잡힌다. 단 폴링이 30초 넘게 끊긴
+        #   뒤 다른 키로 돌아오면(클라이언트 재시작 등) 새 판으로 본다.
+        _gap = now - float(state.get("last_tick") or 0.0)
         new_game = (not state.get("is_in_game")
-                    or (game_key and state.get("game_key") and game_key != state.get("game_key")))
+                    or (game_key and state.get("game_key") and game_key != state.get("game_key")
+                        and _gap > 30.0))
         if new_game:
             state["started_at"] = now
             state["game_time"] = None
@@ -14235,6 +14251,7 @@ def _brief_clock_update(state, phase, now, game_key="", game_time=None, game_tim
         state["game_key"] = ""
         state["game_time"] = None
         state["game_time_at"] = 0.0
+        state["diag_key"] = ""   # [id 543] 다음 판 진입 진단 로그가 같은 키라도 다시 남게
     # GameStart(로딩)·알 수 없는 phase 는 직전 판정을 유지한다(로딩 중 타이머가 먼저 돌지 않게,
     # 재접속 로딩에서 기준 시각이 리셋되지 않게).
     state["last_tick"] = now
@@ -14265,7 +14282,11 @@ def _brief_clock_tick(phase, game_id=None, blue=None, red=None, game_seq=0,
         gt, gt_at = None, 0.0
         with _AHRI_OBJ_GUARD:
             _agt, _aat = _AHRI_OBJ_STATE.get("game_time"), float(_AHRI_OBJ_STATE.get("game_time_at") or 0.0)
-        if _agt is not None and (now - _aat) <= 15.0:
+            _agame = str(_AHRI_OBJ_STATE.get("game") or "")
+        # 🎙 [v84.40.6b id 543] 감지 루프가 기록한 시각은 같은 판 키일 때만 쓴다 — 지난 판의
+        #   신선한(15초 이내) gameTime 이 새 판 타이머를 덮는 경로 차단. 키를 모르면(로스터
+        #   미확정) 직접 2999 를 읽는 아래 경로로 떨어진다.
+        if _agt is not None and (now - _aat) <= 15.0 and key and _agame == key:
             gt, gt_at = _agt, _aat
         elif str(phase or "") in _BRIEF_CLOCK_IN:
             with _BRIEF_CLOCK_GUARD:
@@ -14290,7 +14311,8 @@ def _brief_clock_tick(phase, game_id=None, blue=None, red=None, game_seq=0,
         if log:
             print(f"[brief-clock] phase={phase} queue={queue_id} custom={bool(is_custom)} "
                   f"valid={bool(is_valid)} roster={len(blue or [])}v{len(red or [])} "
-                  f"source={snap['source'] or '-'} gameTime={snap['gameTime']}", flush=True)
+                  f"source={snap['source'] or '-'} gameTime={snap['gameTime']} "
+                  f"startedAt={snap['startedAt']:.0f}", flush=True)
         return snap
     except Exception as e:
         print(f"[brief-clock] tick 예외(무시): {type(e).__name__} {e}", flush=True)
@@ -22349,15 +22371,21 @@ class ClanSettingsWindow(tk.Toplevel):
         try:
             _root = self.master
             _sw, _sh = _root.winfo_screenwidth(), _root.winfo_screenheight()
+            # 🖥 [v84.40.6b id 529] 크기만 바꾸면 왼쪽 상단 고정이라 창이 한쪽으로 쏠린다 —
+            #   지금 창 중심을 재 두고 그 중심 기준으로 새 크기를 적용한다(max 제외).
+            _cx, _cy = _root.winfo_rootx(), _root.winfo_rooty()
+            _cw, _ch = _root.winfo_width(), _root.winfo_height()
             if _sel_key in WIN_PRESETS:
                 _pw, _ph = WIN_PRESETS[_sel_key]
                 _root.state('normal')
-                _root.geometry(f"{min(_pw, int(_sw*0.95))}x{min(_ph, int(_sh*0.95))}")
+                _root.geometry(_win_preset_centered_geometry(
+                    _cx, _cy, _cw, _ch, min(_pw, int(_sw*0.95)), min(_ph, int(_sh*0.95))))
             elif _sel_key == "max":
                 _root.state('zoomed')
             else:   # auto = 화면 맞춤(기존 동작)
                 _root.state('normal')
-                _root.geometry(f"{min(1560, int(_sw*0.95))}x{min(1150, int(_sh*0.95))}")
+                _root.geometry(_win_preset_centered_geometry(
+                    _cx, _cy, _cw, _ch, min(1560, int(_sw*0.95)), min(1150, int(_sh*0.95))))
                 if _sh <= 1080: _root.state('zoomed')
         except Exception: pass
         try: APP_CONFIG["voice_pack"] = self.var_pack.get() or "default"      # 🎙 [v84.03] 보이스 팩(브리핑+스펠)

@@ -5098,7 +5098,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.40.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5453,7 +5453,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.40.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5477,7 +5477,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.40.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5501,7 +5501,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.40.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5607,7 +5607,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.40.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6487,7 +6487,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.40.5b")
+            self.assertEqual(snap["app"]["version"], "84.40.6b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6816,6 +6816,112 @@ class Build38161bTest(unittest.TestCase):
         self.assertEqual((r["isInGame"], r["source"], r["startedAt"]), (False, "", 0.0))
         r = upd(st, "InProgress", 1300.0, "seq:2")
         self.assertEqual((r["isInGame"], r["startedAt"]), (True, 1300.0))
+
+    def test_40_6b_win_preset_centered(self):
+        # [v84.40.6b id 529] 설정 창 크기 프리셋 — 왼쪽 상단이 아니라 창 가운데 기준
+        # 웹(pywebview): 중심 유지 좌표 계산 + resize 뒤 move
+        self.assertEqual(M.centered_preset_pos(100, 100, 1600, 900, 1280, 720), (260, 190))
+        self.assertEqual(M.centered_preset_pos(260, 190, 1280, 720, 1920, 1080), (-60, 10))
+        class W:
+            maximized = False
+            x, y, width, height = 100, 100, 1600, 900
+            def __init__(self): self.sizes = []; self.moves = []
+            def resize(self, w, h): self.sizes.append((w, h)); self.width, self.height = w, h
+            def move(self, x, y): self.moves.append((x, y)); self.x, self.y = x, y
+            def maximize(self): pass
+            def restore(self): pass
+        api = M.WebApi(); w = W(); api.attach(w)
+        r = api.apply_win_preset("1280x720")
+        self.assertTrue(r["ok"]); self.assertEqual(w.sizes[-1], (1280, 720))
+        self.assertEqual(w.moves[-1], (260, 190), "중심(900,550) 유지")
+        self.assertEqual(r["pos"], [260, 190])
+        # 저사양(tkinter): 같은 중심 기준 geometry 문자열
+        ns = {}
+        exec(self._fn("_win_preset_centered_geometry"), ns)
+        self.assertEqual(ns["_win_preset_centered_geometry"](100, 100, 1600, 900, 1280, 720),
+                         "1280x720+260+190")
+        self.assertIn("_win_preset_centered_geometry(", self.src)
+        self.assertIn("winfo_rootx()", self.src)
+
+    def test_40_6b_vs_xfade_no_flicker(self):
+        # [v84.40.6b id 531] 양측 표기 후 한쪽 닫고 다시 열 때 기존 세부창 깜빡임 —
+        # 반대쪽 열림/닫힘만 바뀌면 상대전적 칸만 갱신(전체 innerHTML 재렌더 금지),
+        # 사라지는 중인 클론은 옛 내용으로 다시 잡지 않는다.
+        self.assertIn("function updateVsOnly(side, idx, art)", self.pjs)
+        self.assertIn("cur.slotSig === slotSig && updateVsOnly(side, want.idx, cur.el)", self.pjs)
+        self.assertIn(".mpop-vs:not(.mpop-vs-xfade-out)", self.pjs)
+        self.assertIn("$$('.mpop-vs-xfade-out', sec).forEach((e) => e.remove())", self.pjs)
+        self.assertNotIn("art.querySelector('.mpop-sec.best .mpop-vs, .mpop-sec.best .mpop-vs-none')",
+                         self.pjs)
+
+    def test_40_6b_brief_merged_row_object_color(self):
+        # [v84.40.6b id 531] 오브젝트+대포라인 겹침 합쳐진 줄 — 색상은 오브젝트 색상
+        self.assertIn("it.cats.find((c) => c !== 'cannon' && c !== 'minimap')", self.pjs)
+        self.assertNotIn("it.cats.map((c) => ' gb-' + c)", self.pjs)
+        # CSS 도 대포라인 색이 오브젝트 색보다 앞(겹쳐도 오브젝트가 이긴다)
+        self.assertLess(self.pcss.index(".gb-row.gb-cannon .gb-label"),
+                        self.pcss.index(".gb-row.gb-dragon .gb-label"))
+        self.assertLess(self.pcss.index(".gb-row.gb-cannon .gb-label"),
+                        self.pcss.index(".gb-row.gb-crab .gb-label"))
+
+    def test_40_6b_brief_clock_fixture(self):
+        # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
+        # ①진단로그 초기화 ②isInGame/source/startedAt·gameTimeAt ③타이머·데이터 분리
+        # ④demo 합성시계 0초 즉시시작→live 교체, 새로고침 멱등, 로비복귀 초기화
+        self.assertIn("_agame == key", self.src, "지난 판 gameTime 이 새 판을 덮지 않게")
+        ns = {"_BRIEF_CLOCK_IN": ("InProgress", "Reconnect"),
+              "_BRIEF_CLOCK_OUT": ("Lobby", "ChampSelect", "Matchmaking", "ReadyCheck",
+                                   "None", "PreEndOfGame", "WaitingForStats", "EndOfGame")}
+        exec(self._fn("_brief_clock_update"), ns)
+        upd = ns["_brief_clock_update"]
+        # (phase, now, key, game_time, game_time_at) → (isInGame, source, startedAt)
+        fixture = [
+            ("Lobby",       900.0, "",          None, 0.0,    (False, "",     0.0)),
+            ("ChampSelect", 950.0, "seq:1",     None, 0.0,    (False, "",     0.0)),
+            ("GameStart",  1000.0, "seq:1",     None, 0.0,    (False, "",     0.0)),
+            # 1인 커스텀 진입 — live 없어도 demo 합성시계 0초 즉시 시작
+            ("InProgress", 1010.0, "roster:a",  None, 0.0,    (True,  "demo", 1010.0)),
+            # 로스터가 뒤늦게 채워져 키가 바뀌어도 기준 유지(새로고침 멱등)
+            ("InProgress", 1035.0, "roster:ab", None, 0.0,    (True,  "demo", 1010.0)),
+            # gameId 확정 + live 수신 — 실게임 시각으로 교체
+            ("InProgress", 1050.0, "id:777",    95.0, 1050.0, (True,  "live", 955.0)),
+            ("Reconnect",  1060.0, "id:777",    None, 0.0,    (True,  "live", 955.0)),
+            # live 가 낡으면 demo 로 돌아가되 live 기준점 유지
+            ("InProgress", 1080.0, "id:777",    None, 0.0,    (True,  "demo", 955.0)),
+            ("Lobby",      1200.0, "",          None, 0.0,    (False, "",     0.0)),
+            ("InProgress", 1300.0, "id:888",    None, 0.0,    (True,  "demo", 1300.0)),
+        ]
+        st = {}
+        for phase, now, key, gt, gt_at, want in fixture:
+            if phase == "Lobby" and now == 1200.0:
+                st["diag_key"] = "id:777|InProgress|live"   # 진단 로그 잔재
+            r = upd(st, phase, now, key, game_time=gt, game_time_at=gt_at)
+            self.assertEqual((r["isInGame"], r["source"], r["startedAt"]), want,
+                             (phase, now, key))
+            if want[1] == "live":
+                self.assertEqual(r["gameTimeAt"], 1050.0)
+            if phase == "Lobby" and now == 1200.0:
+                self.assertEqual(st["diag_key"], "", "로비 복귀 시 진단 로그 키 초기화")
+        # 폴링이 오래 끊긴 뒤 다른 키 = 새 판(기준 리셋)
+        st2 = {}
+        upd(st2, "InProgress", 100.0, "id:1")
+        r = upd(st2, "InProgress", 200.0, "id:2")
+        self.assertEqual(r["startedAt"], 200.0)
+
+    def test_40_6b_brief_tab_brief_preset_only(self):
+        # [v84.40.6b id 544] 브리핑 탭 표시/숨김은 오직 설정 브리핑 프리셋으로만 —
+        # 데이터 프리셋(display_preset=ahri)으로 탭이 뜨는 경로 제거
+        self.assertIn("function briefPreset()", self.pjs)
+        self.assertIn("st.briefPreset === 'ahri' ? 'ahri' : 'normal'", self.pjs)
+        self.assertIn("const ahriPreset = briefPreset() === 'ahri';", self.pjs)
+        seg = self.pjs[self.pjs.index("function renderGhost(g)"):]
+        seg = seg[:seg.index("function graphConfig")]
+        self.assertNotIn("displayPreset()", seg, "브리핑 탭 판정에 데이터 프리셋 금지")
+        # 스냅샷 settings 에 brief_preset 가 실려 내려온다(데이터 프리셋과 독립)
+        st = U.settings_json({"brief_preset": "normal", "display_preset": "ahri"})
+        self.assertEqual((st["briefPreset"], st["displayPreset"]), ("normal", "ahri"))
+        st = U.settings_json({"brief_preset": "ahri", "display_preset": "yumi"})
+        self.assertEqual((st["briefPreset"], st["displayPreset"]), ("ahri", "yumi"))
 
 
 
