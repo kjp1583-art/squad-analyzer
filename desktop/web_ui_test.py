@@ -6688,5 +6688,82 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("\"champScopes\": scopes,", self.ui)
 
 
+
+# ════════════════════════════════════════════════════════════════
+# 🕒 [2026-12-20 사장님 제보] 일반 모드(웹 UI)에서 스펠체크 보이스는 나오는데 오버레이가 안 뜸
+#   원인: 오버레이 틱은 저사양 화면 create_graphic_ui() 안에서만 예약됐다(웹 모드는 그 함수를 안 탄다).
+# ════════════════════════════════════════════════════════════════
+class SpellOverlayWebModeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        tree = ast.parse(cls.src)
+        cls.fns = {n.name: ast.get_source_segment(cls.src, n) for n in tree.body
+                   if isinstance(n, ast.FunctionDef)
+                   and n.name in ("_spell_owner_now", "_spell_overlay_host_start", "run_web_ui_mode")}
+
+    def _load(self, riot_name):
+        import types
+        calls = {"tk": 0, "withdraw": 0, "mainloop": 0, "after": [], "tick": []}
+
+        class FakeRoot:
+            def __init__(self): calls["tk"] += 1
+            def withdraw(self): calls["withdraw"] += 1
+            def after(self, ms, fn): calls["after"].append(ms); fn()
+            def mainloop(self): calls["mainloop"] += 1
+
+        class SyncThread:      # 스레드를 바로 돌려 결과를 확인한다
+            def __init__(self, target=None, name=None, daemon=None): self.target = target
+            def start(self): self.target()
+
+        names = [riot_name]
+        def _sleep(_s):        # 전용 계정 대기 루프 — 두 번째 확인 때 로그인된 것으로
+            names[0] = names[0] or "아리#마법사"
+        ns = {
+            "tk": types.SimpleNamespace(Tk=FakeRoot),
+            "threading": types.SimpleNamespace(Thread=SyncThread),
+            "time": types.SimpleNamespace(sleep=_sleep),
+            "MY_RIOT_NAME": names,
+            "_SPELL_OWNERS": {"맛동산장인유미", "아리장인", "아리"},
+            "_SPELL_OVL_HOST": {"started": False, "thread": None},
+            "_lock_tk_scaling_100": lambda r: None,
+            "_spell_overlay_tick": lambda r: calls["tick"].append(r),
+            "print": lambda *a, **k: None,
+        }
+        exec(self.fns["_spell_owner_now"], ns)
+        exec(self.fns["_spell_overlay_host_start"], ns)
+        return ns, calls
+
+    def test_host_runs_tick_on_hidden_root_once(self):
+        ns, calls = self._load("아 리#마법사")
+        self.assertTrue(ns["_spell_overlay_host_start"]())
+        self.assertFalse(ns["_spell_overlay_host_start"]())     # loaded 가 다시 와도 한 번만
+        self.assertEqual(calls["tk"], 1)
+        self.assertEqual(calls["withdraw"], 1)                   # 빈 루트 창은 숨긴다
+        self.assertEqual(len(calls["tick"]), 1)                  # 오버레이 틱이 그 루트로 돈다
+        self.assertEqual(calls["mainloop"], 1)
+
+    def test_host_waits_for_owner_account(self):
+        ns, calls = self._load("")                               # 아직 롤 로그인 전
+        self.assertFalse(ns["_spell_owner_now"]())
+        ns["_spell_overlay_host_start"]()
+        self.assertTrue(ns["_spell_owner_now"]())
+        self.assertEqual(calls["tk"], 1)                         # 전용 계정이 잡힌 뒤에야 Tk 생성
+
+    def test_non_owner_never_creates_tk(self):
+        ns, _ = self._load("남의계정#KR1")
+        self.assertFalse(ns["_spell_owner_now"]())
+
+    def test_web_mode_starts_host_when_window_ready(self):
+        body = self.fns["run_web_ui_mode"]
+        self.assertIn("on_ready=lambda _w: _spell_overlay_host_start()", body)
+
+    def test_low_mode_does_not_double_draw(self):
+        i = self.src.index("def create_graphic_ui():")
+        body = self.src[i:]
+        j = body.index("lambda: _spell_overlay_tick(root)")
+        self.assertIn('if not _SPELL_OVL_HOST.get("started"):', body[j - 200:j])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

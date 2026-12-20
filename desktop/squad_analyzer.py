@@ -2918,6 +2918,9 @@ _SPELL_OVL = {}      # pos_key("TOP"...) -> {"label": 챔프명, "until": 벽시
 _SPELL_OVL_ORDER = (("TOP", "탑"), ("JUNGLE", "정글"), ("MIDDLE", "미드"),
                     ("BOTTOM", "원딜"), ("UTILITY", "서폿"))
 _SPELL_OVL_UI = {"win": None, "rows": None, "hidden": False}
+# 🕒 [2026-12-20 사장님 제보 「스펠체크 보이스는 들리는데 오버레이가 안 뜬다」] 일반 모드(웹 UI) 전용 오버레이 호스트.
+#   웹 화면에는 tkinter 루트가 없어 오버레이 틱이 한 번도 돌지 않았다 — _spell_overlay_host_start 참고.
+_SPELL_OVL_HOST = {"started": False, "thread": None}
 _SPELL_POSKOR = dict(_SPELL_OVL_ORDER)          # "TOP"→"탑" …
 _SPELL_IMG_RAW = {}   # 챔프 한글명 → png bytes (핫키 스레드가 미리 받아둠 — GUI 블로킹 방지)
 _SPELL_IMG_TK = {}    # 챔프 한글명 → PhotoImage (GUI 스레드에서만 생성)
@@ -3369,6 +3372,47 @@ def _spell_overlay_tick(root):
     finally:
         try: root.after(500, lambda: _spell_overlay_tick(root))
         except Exception: pass
+
+
+def _spell_owner_now():
+    """지금 로그인한 롤 계정이 스펠체크 전용 계정(_SPELL_OWNERS)인지 — 오버레이 틱과 같은 정규화."""
+    try:
+        nm = (MY_RIOT_NAME[0] or "").split("#")[0].replace(" ", "").lower()
+        return bool(nm) and nm in {o.lower() for o in _SPELL_OWNERS}
+    except Exception:
+        return False
+
+
+def _spell_overlay_host_start():
+    """🕒 [2026-12-20 사장님 제보 「스펠체크 보이스는 들리는데 오버레이가 안 뜬다」]
+       오버레이 틱(_spell_overlay_tick)은 저사양 화면 create_graphic_ui() 안에서만 예약된다.
+       일반 모드(웹 UI, v84.37~ 기본값)는 그 함수를 타지 않아 틱이 한 번도 돌지 않았다 —
+       단축키·음성은 별도 스레드(_spellcheck_hotkey_loop)라 '탑 노플'은 들리고 화면만 안 떴다.
+       웹 화면이 뜨면 이 함수가 오버레이 전용 숨은 Tk 루트를 별도 스레드에 하나 띄워 같은 틱을 돌린다.
+       · Tk 호출은 전부 이 스레드 안에서만 한다(웹뷰 메인 스레드와 섞지 않는다).
+       · 전용 계정이 로그인할 때까지 Tk 를 만들지 않는다(일반 사용자는 웹 모드에서 tkinter 0개 그대로).
+       · 한 번만 띄운다(웹 화면 loaded 가 여러 번 와도)."""
+    if _SPELL_OVL_HOST.get("started"):
+        return False
+    _SPELL_OVL_HOST["started"] = True
+
+    def _run():
+        while not _spell_owner_now():
+            time.sleep(2)
+        try:
+            root = tk.Tk()
+            root.withdraw()                     # 빈 루트 창은 숨긴다 — 오버레이(Toplevel)만 보인다
+            _lock_tk_scaling_100(root)
+            root.after(300, lambda: _spell_overlay_tick(root))
+            print("[spell] 일반 모드 오버레이 호스트 시작", flush=True)
+            root.mainloop()
+        except Exception as e:
+            print(f"[spell] 오버레이 호스트 오류: {type(e).__name__} {e}", flush=True)
+
+    t = threading.Thread(target=_run, name="spell-overlay-host", daemon=True)
+    _SPELL_OVL_HOST["thread"] = t
+    t.start()
+    return True
 
 
 def announce_patch_if_updated():
@@ -19051,7 +19095,10 @@ def run_web_ui_mode():
     try:
         ok = ui_mode.run_web(_api, cfg=APP_CONFIG, asset_dir="",
                              title="스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]",
-                             width=_ww, height=_wh)
+                             width=_ww, height=_wh,
+                             # 🕒 웹 화면이 실제로 뜬 뒤에만 스펠체크 오버레이 호스트를 띄운다
+                             #    (창 생성·시작 실패로 저사양에 내려가면 거기서 원래 틱이 돈다)
+                             on_ready=lambda _w: _spell_overlay_host_start())
         return bool(ok)
     except Exception as _ue:
         _reason = getattr(_ue, "reason", "error")
@@ -20868,7 +20915,8 @@ def create_graphic_ui():
         finally: root.after(1000, update_gui)
 
     root.after(1000, update_gui)
-    root.after(1500, lambda: _spell_overlay_tick(root))   # 🕒 스펠체크 오버레이(전용 계정만 표시)
+    if not _SPELL_OVL_HOST.get("started"):   # 웹 모드 호스트가 이미 돌면 두 번 그리지 않는다
+        root.after(1500, lambda: _spell_overlay_tick(root))   # 🕒 스펠체크 오버레이(전용 계정만 표시)
     root.after(200, _burn_tick)   # 🔥 불꽃 애니메이션(불타는 칸만 다시 칠함)
 
     # ===== 트레이 모드(설정에서 켤 때만): X(닫기)→트레이 최소화. 기본값 OFF = X 누르면 완전 종료. =====
