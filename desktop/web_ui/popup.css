@@ -2061,3 +2061,44 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
 .gb-row.gb-crab{border-left:3px solid #3ddc84}
 .gb-row.gb-grub,.gb-row.gb-herald,.gb-row.gb-baron{border-left:3px solid #b388ff}
 .gb-row.gb-dragon{border-left:3px solid #ff5a5a}
+
+/* ══════════════════════════════════════════════════════════════
+   🚨 [v84.40.4b 긴급 정정 id 90012] 1280×720 텍스트·UI 깨짐 최우선 수정
+   원인: 3b의 1600용 3칸 히어로 규칙(max-width:1700px)이 파일 뒤쪽이라
+   1280용 2단 배치(max-width:1400px)를 덮어 이름·티어·라인 박스가 겹쳤다.
+   이 블록을 파일 맨 끝에 둬 1280에서는 2단 배치가 최종 적용되게 한다.
+   ══════════════════════════════════════════════════════════════ */
+@media (max-width:1400px){
+  /* 상세 헤더 — [역할 아이콘|이름·티어] / [주·부라인] 2단으로 되돌린다 */
+  .mpop{--h-hero:112px}
+  .mpop-hero{grid-template-columns:46px minmax(0,1fr); grid-template-rows:auto auto;
+    align-content:center; row-gap:4px; column-gap:8px; padding:6px 10px 7px 12px}
+  .mpop[data-side="blue"] .mpop-hero{padding:6px 10px 7px 12px}
+  .mpop[data-side="red"] .mpop-hero{padding:6px 12px 7px 10px}
+  .mpop-role{grid-area:1 / 1 / 3 / 2; width:46px; height:46px}
+  .mpop-id{grid-area:1 / 2 / 2 / 3; min-width:0; overflow:hidden}
+  .mpop-name{display:flex; align-items:baseline; gap:5px; min-width:0; white-space:nowrap}
+  .mpop-name b{font-size:calc(18px * var(--fs)); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .mpop-name span{font-size:calc(10.5px * var(--fs)); flex:0 0 auto; overflow:hidden; text-overflow:ellipsis}
+  .mpop-tierline{gap:4px; flex-wrap:nowrap; overflow:hidden; width:100%; max-width:100%}
+  .mpop-tier{width:21px; height:21px; flex:0 0 auto}
+  .mpop-tierline b{font-size:calc(11px * var(--fs)); white-space:nowrap; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .mpop-tierline em{font-size:calc(9.5px * var(--fs)); padding:1px 5px; flex:0 0 auto; white-space:nowrap}
+  /* 주·부라인 박스 — 아이콘·글자·판수가 겹치지 않게 한 줄로 압축 */
+  .mpop-lanes{grid-area:2 / 2 / 3 / 3; flex-direction:row; width:auto; gap:5px; min-width:0}
+  .mpop-lane{flex:1 1 0; min-width:0; gap:5px; padding:3px 7px; border-radius:9px}
+  .mpop-lane .ico{width:18px; height:18px}
+  .mpop-lane .ico svg{width:16px; height:16px}
+  .mpop-lane .tx{flex-direction:row; align-items:baseline; gap:4px; min-width:0}
+  .mpop-lane .tx i{font-size:calc(8.5px * var(--fs)); letter-spacing:0; white-space:nowrap}
+  .mpop-lane .tx b{font-size:calc(11.5px * var(--fs))}
+  .mpop-lane .g{font-size:calc(8.5px * var(--fs))}
+  /* 오른쪽 대기실 리스트 — 티어·LP가 두 줄로 깨지거나 잘리지 않게 */
+  .lobby-row{gap:4px; padding:2px 6px}
+  .lobby-row .rr-id{min-width:0; flex:1 1 auto}
+  .lobby-row .rr-name{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .lobby-row .rr-tier{flex:0 0 auto}
+  .lobby-row .rr-tx{flex-direction:row; align-items:baseline; gap:3px}
+  .lobby-row .rr-tx b,.lobby-row .rr-tx i{white-space:nowrap}
+  .lobby-head em{display:none}
+}

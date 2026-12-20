@@ -6738,6 +6738,15 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn('@keyframes mpopVsXfadeOut', self.pcss)
         self.assertIn('@keyframes mpopVsXfadeIn', self.pcss)
 
+    def test_40_4b_1280x720_urgent_fix(self):
+        # [v84.40.4b 긴급 정정 id 90012] 1280x720 깨짐 — 1600용 3칸 규칙이
+        # 1280용 2단 배치를 덮지 않게 파일 맨 끝 블록이 최종 적용된다
+        tail = self.pcss[self.pcss.rindex("id 90012"):]
+        self.assertIn("@media (max-width:1400px)", tail)
+        self.assertIn(".mpop-hero{grid-template-columns:46px minmax(0,1fr)", tail)
+        self.assertIn(".mpop-lanes{grid-area:2 / 2 / 3 / 3", tail)
+        self.assertIn(".lobby-row .rr-tx{flex-direction:row", tail)
+
     def test_40_4b_briefing_tabs_and_dummy(self):
         # [v84.40.4b id 516] 브리핑 탭 아리 프리셋 전용·하위 탭 7개·기본 전체·45초 시작·색상
         self.assertIn("ahriPreset ? `<button", self.pjs)
