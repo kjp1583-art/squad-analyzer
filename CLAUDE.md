@@ -118,6 +118,9 @@
 - 웹 `index.html` `newsPageHtml` / `newsTeaserHtml`(#news 라우트 · 홈 1면 미리보기)
 **`roster`(이번 주 출석부 · 2026-10-21 P-27)는 모델을 거치지 않는다** — 봇 `_wk_roster_rows` 가 협곡 내전 참가자 전원의 {n 이름·g 판·w 승·t 좋은 사실 한 줄}을 숫자로만 만들고(나쁜 기록은 규칙에 없다 · LINK 그룹은 한 사람으로) `_weekly_clean` 이 파일에 싣는다. 웹 `newsPageHtml` 이 지면 아래 접힌 「📋 출석부」(`_npRoster`)로 그린다(없으면 칸을 숨긴다). 프롬프트·모델은 이 칸을 보지 않는다.
 규칙: 모델이 낸 이름·사진(`photo.key`)은 **사실 목록에 있는 것만** 통과(봇이 걸러 낸다). 웹은 모든 문자열을 `esc/mdLite`, 종료일은 `_npTo` 로 검증한 뒤에만 링크·댓글 target(`뉴스:{종료일}`) 을 만든다.
+**7단 표준 지면(2026-12-19 사장님 「새 표준안으로 바꿔줘」 · 14차 AI 회의 표준안 aichat-data `design/weekly-squad-editorial.md` §10)**: 새 칸 `summary_lines`(3) · `numbers`(3~5행 {label,value,sample}) · `interview`({name,question_id,question,answer:"",answered:false,sent:false,fallback_id,fallback,fallback_used:true}) · `snacks`(≤2) · `watch`({recall,next}) · `editorial`({standard,angle,auto_compare} — 지면에 안 찍힌다). `events` 는 핵심 경기 1~2개(`WEEKLY_STD_EVENTS`), `homework` 는 `[]`.
+봇 `_weekly_run` 이 `[지난 호 관전 포인트]`(`_weekly_prev_watch_lines`)·`[각도 후보]`(`_weekly_angle_lines` = `angles.judge` 임계값 통과만) 줄을 사실 맨 앞에 끼우고, `_weekly_clean_std` 가 7단 칸 필수 검사, `_weekly_generate` 가 `verify_numbers.verify_review` 로 지면 전체 수치·구성을 대조 — **불일치 0건일 때만 커밋**(불일치면 같은 모델에 `<fix>` 고쳐 쓰기 1회 → 대체 모델 → 보류 + 사장님 DM `_weekly_block_dm`). 대조 도구는 `_weekly_tools()` 가 매 발행 때 main 의 `tooling/weekly_editorial/` 를 GitHub API 로 받아 `.wk_tools/` 에서 읽는다(self_update 는 bot.py 만 받으므로). 인터뷰는 전달 경로 미정 — 질문을 보내지 않고 폴백 F1~F3 만.
+웹 `_npIsStd`(summary_lines 유무)로 새 호만 7단으로 그리고(`_npStdMain`), 옛 호는 예전 지면 그대로(바이트 동일 확인). 시험: 봇 `tests/weekly_review_verify_test.py`·`tests/weekly_std_flow_test.py`, 웹 `node tests/web_weekly_std_render_test.js`.
 독자 댓글은 기존 댓글 시스템(디스코드 로그인 + Apps Script + COMMENTS 시트) 그대로 — 별도 채널·스레드로 나누지 않는다(사장님 지시 "웹으로 가야 해").
 **브장신은 별도 코너(`brj` 필드)에만** (2026-09-28 사장님 지시 "브장신키우기에 관련된 뉴스는 따로 분리시키고 굳이 내전내용에 연관시키지 말아줘, 브장신키우기를 플레이하는 클랜원은 극소수야").
 레이드·브장신·모의 팀뽑·야생 사실은 봇이 `[브장신 코너 전용]` 으로 넘기고, 모델은 `brj`(0~2건)에만 쓴다. 봇 `_weekly_split_brj` 가 그 밖의 칸(헤드라인·기사·알림·인물·상·숙제·칼럼)에 섞인 것을 떼어 내고,
@@ -125,6 +128,13 @@
 이름은 **주간스쿼드**(스쿼드 일보 아님). 지면 안에서 **브장신은 브장신 키우기·레이드 문맥에서만** 등장한다 — 발행인·광고 문의·편집국·클랜 운영 자리는 **맛장유**(사장님 · 사실 표기 "맛동산장인 유미")다(2026-09-21 사장님 지시 "관련 없는 내용에 브장신 넣지 말고 내 아이디를").
 **2026-11-27 프롬프트 개편 — 「판수를 세는 신문」에서 「사건을 읽는 신문」으로**: `headline`·`events[0]` 은 **판수·요일 요약 금지**(5-1절)이고 티어 이변 → 연승연패 드라마 → 듀오·라이벌 → 챔피언 메타 → 멸망전/대회 순으로 가장 센 사건을 세운다. `events` 는 **4~5개**, 각 `body` 는 **200~260자 3~4문장**(무슨 일 → 왜/배경 → 그래서/다음 주), 전체 출력 7,500자. `summary` 는 요일별 판수 나열 대신 **메타 한 줄 진단 + 다음 주 관전 포인트**. 봇이 새로 넘기는 `[전주 대비]` `[원챔/장인]` `[라이벌 맞대결]` `[포지션/시간 메타]` `[티어 이변]` `[멸망전/대회]` 줄의 쓰임은 2-3절.
 ⚠ 본문이 길어져 웹은 홈 1면 미리보기의 **「이어 읽기 ›」를 2줄 클램프 밖으로** 뺐다(클램프 안에 있으면 긴 본문에서 통째로 잘린다) — `tests/web_weekly_body_test.py` 가 지면·미리보기 양쪽을 잰다. 봇 `_weekly_clean` 의 `body` 상한은 `WEEKLY_BODY_MAX`(300자)로 이미 올렸다(#84) — 200~260자 본문이 잘리지 않는다.
+
+## 🧮 내부티어 평가는 웹·분석기가 한 벌이다 (2026-12-18 회의 세션 18 · 사장님 승인 「앱·웹 산식 통일 + 웹 순환참조 보정 제거」)
+- 산식 = 웹 `index.html` `computeAssessments`(B0-W: 0.25/0.25/0.20/0.05/0.15/0.10 + 시간 감쇠·포지션 정규화·부포 감쇠·솔랭 판수 신뢰도·pdev 상한·신뢰도 배지) **에서 매치 난이도 보정(`_buildDiffExp`)만 뺀 것**. 분석기는 같은 계산을 `desktop/tier_eval.py` 로 한다(`compute_tier_assessment` · `_sibguiwol_aram_roster` 가 HOF 집계의 `tier_rows`(판당 1행)를 넘긴다).
+- **가중치·상수를 바꾸면 두 곳을 같은 커밋에서** — `tests/tier_eval_parity_test.py` 가 상수표를 index.html 에서 읽어 대조하고, 같은 합성 시트로 라벨·추정티어·칭호 100% 일치를 본다. 분석기 실경로는 `tests/tier_eval_app_path_test.py`(실제 시트는 `--xlsx` 로 일치율만).
+- 가중치 변경·후보 ①~⑤ 채택은 재검증 프로토콜(aichat-data `design/tier-eval-v2-protocol-r18.md`)을 통과하고 사장님 컨펌 뒤에만.
+- `SOLO_RANK_HISTORY`(append-only 14열 · 주 1회 월 06:00 KST · 주당 멱등) = `desktop/solo_history.py` — `update_solo_ranks()` 가 SOLO_RANK 를 실제로 쓴 회차에만 덧붙인다. 기존 `SOLO_RANK` 열 순서·덮어쓰기는 그대로. 시험 `tests/solo_history_test.py`.
+- ⚠ `tooling/sibguiwol.py` 는 아직 옛 산식(B0-D)이다(웹과 이미 갈려 `tests/web_replay/chain_test.py` 2건 실패 — 이번 변경 전부터).
 
 ## 🪪 이름은 공용 신원표를 거친다 — 닉변한 사람이 옛 닉으로 보이는 문제 (2026-12-10 사장님 결정 A안)
 > "모든 시스템 전반에 닉네임 변경한 유저가 닉네임변경 전 닉네임으로 표기되는 문제가 계속 반복되고있는데, 근본적인 해결방법"

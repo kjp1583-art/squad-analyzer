@@ -5098,7 +5098,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.38.18b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5453,7 +5453,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.38.18b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5477,7 +5477,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.38.18b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5501,7 +5501,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.38.18b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5607,7 +5607,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.38.18b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6487,7 +6487,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.38.18b")
+            self.assertEqual(snap["app"]["version"], "84.40")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6664,7 +6664,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertEqual(sc["C"]["MIDDLE"]["wr"], round(100.0 * 66 / 110, 1))
 
     def test_38_18b_id469_matchup_side_keeps_entrance_state(self):
-        # [v84.38.18b id 469] 반대쪽 카드를 열 때 먼저 열린 MATCH UP 옆 창이 반투명해졌다 돌아오던 원인 —
+        # [v84.40 id 469] 반대쪽 카드를 열 때 먼저 열린 MATCH UP 옆 창이 반투명해졌다 돌아오던 원인 —
         #   buildSide 가 className 을 통째로 새로 써 is-in-side 가 지워지고 기본 mpopIn(opacity .35)이 재생됨
         i = self.pjs.index("function buildSide(side, idx, art)")
         body = self.pjs[i:i + 1600]
@@ -6676,7 +6676,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("function mdpRankNoteHtml(m)", self.pjs)
         self.assertIn("displayPreset() !== 'ahri' || abcScope() === 'A'", self.pjs)
         self.assertIn("솔랭·자랭 전적 수집 중", self.pjs)
-        self.assertNotIn("솔랭·자랭 전적 미수집", self.pjs)   # [v84.38.18b] 미수집 안내 문구 삭제
+        self.assertNotIn("솔랭·자랭 전적 미수집", self.pjs)   # [v84.40] 미수집 안내 문구 삭제
         self.assertIn("if (rs !== 'collecting') return '';", self.pjs)
         self.assertIn("data-rank-state", self.pjs)
         self.assertIn("${mdpRankNoteHtml(m)}", self.pjs)

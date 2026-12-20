@@ -2,308 +2,798 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>스해분PRO — SQUAD.GG</title>
 <meta name="description" content="스해분PRO 구독으로 열리는 기능 — 실시간 AI 밴·픽 코칭, 인게임 AI 전략 브리핑, 오브젝트 콜, 보이스 팩 말투."/>
+<script>
+/* 모션 초기 상태 — JS가 없으면 아래 CSS 기본값(정적·전체 표시)으로 동작한다.
+   저장된 선택(localStorage) > prefers-reduced-motion 순으로 존중. */
+(function(){
+  var r=document.documentElement, s=null;
+  try{ s=localStorage.getItem('coachMotion'); }catch(e){}
+  var mq=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var on=(s==='on'||s==='off')?s==='on':!mq;
+  r.classList.add('js');
+  r.classList.add(on?'motion-on':'no-motion');
+})();
+</script>
 <style>
   :root{
     /* 🎨 [2026-12-17 T4-S3] 다크 토스 토큰 — index.html :root 와 같은 값 */
     --bg:#0f1115; --bg2:#15181e; --card:#191c22; --card2:#20242c;
     --line:#272b33; --txt:#f2f4f6; --sub:#8b95a1; --mut:#6b7684;
-    --gold:#e0a437; --green:#03b26c; --accent:#3182f6;
+    --gold:#e0a437; --gold2:#ffd36b; --green:#03b26c; --accent:#3182f6; --blue2:#60a5fa;
+    --ari:#ff8eb8; --hee:#78cfff; --gyeoul:#a7b8ff;
+    --ff:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --hd-h:64px;
   }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{background:var(--bg);color:var(--txt);
-    font-family:"Malgun Gothic","Apple SD Gothic Neo",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    line-height:1.65;-webkit-font-smoothing:antialiased}
-  a{color:var(--accent);text-decoration:none}
-  header{background:var(--bg);border-bottom:1px solid var(--line);
-    position:sticky;top:0;z-index:20}
-  .hd{max-width:1000px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:10px}
-  .logo{font-size:20px;font-weight:800;letter-spacing:.5px;cursor:pointer;color:var(--txt)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:var(--ff);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:clip;
+    word-break:keep-all;overflow-wrap:break-word}
+  html.motion-on{scroll-behavior:smooth}
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit}
+  section[id]{scroll-margin-top:calc(var(--hd-h, 64px) + 16px)}
+
+  /* 상단 스크롤 진행 바 + 글래스 헤더 */
+  .progress-bar{position:fixed;top:0;left:0;height:3px;width:0%;z-index:90;pointer-events:none;
+    background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .06s linear}
+  header{position:sticky;top:0;z-index:50;
+    background:rgba(15,17,21,.74);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);
+    border-bottom:1px solid var(--line)}
+  .hd{max-width:1000px;margin:0 auto;padding:11px 18px;display:flex;align-items:center;gap:8px}
+  .logo{font-size:19px;font-weight:800;letter-spacing:.2px;white-space:nowrap;cursor:pointer}
   .logo b{color:var(--gold)}
   .hd .spacer{flex:1}
-  .hd .nav{font-size:14px;color:var(--sub);border:1px solid var(--line);padding:7px 13px;border-radius:8px;white-space:nowrap}
+  .hd .navs{display:flex;align-items:center;gap:8px}
+  .hd .nav{font-size:13.5px;color:var(--sub);border:1px solid var(--line);padding:7px 12px;border-radius:10px;white-space:nowrap;
+    transition:border-color .16s,color .16s,background .16s}
   .hd .nav:hover{border-color:var(--accent);color:var(--txt)}
-  .hd .nav.on{border-color:#4a3c1a;color:var(--gold);background:#221b0d}
-  /* [2026-12-17 T4-S5] 390px 가로 넘침 — 로고 한 줄, 메뉴는 다음 줄로 접는다 */
-  @media(max-width:600px){.hd{flex-wrap:wrap;padding:12px 16px;gap:8px}.hd .spacer{flex-basis:100%;height:0}.hd .nav{font-size:13px;padding:6px 10px;flex:1 1 auto;text-align:center}}
-  .wrap{max-width:1000px;margin:0 auto;padding:0 20px 70px}
+  .hd .nav.on{border-color:#4a3c1a;color:var(--gold);background:rgba(224,164,55,.08)}
+  .motion-toggle{font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:999px;
+    border:1px solid var(--line);background:var(--card);color:var(--sub);cursor:pointer;min-height:34px;white-space:nowrap;margin-left:4px;
+    transition:color .16s,border-color .16s,background .16s}
+  .motion-toggle.on{color:#dbeafe;border-color:rgba(49,130,246,.45);background:rgba(49,130,246,.16)}
+  .motion-toggle:focus-visible,.hd .nav:focus-visible,.logo:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+  /* [2026-12-17 T4-S5] 390px 가로 넘침 — 로고·모션 토글 한 줄, 메뉴는 다음 줄로 접는다 */
+  @media(max-width:640px){
+    .hd{flex-wrap:wrap;padding:10px 16px;gap:8px}
+    .hd .spacer{display:none}
+    .logo{order:0;font-size:18px}
+    .motion-toggle{order:1;margin-left:auto}
+    .hd .navs{order:2;flex:1 1 100%}
+    .hd .nav{font-size:13px;padding:6px 8px;flex:1 1 0;text-align:center}
+  }
 
-  .hero{text-align:center;padding:60px 16px 38px}
-  .hero .badge{display:inline-block;font-size:13px;font-weight:700;color:var(--gold);
-    border:1px solid #4a3c1a;background:#221b0d;padding:6px 14px;border-radius:20px;margin-bottom:20px}
-  .hero h1{font-size:44px;line-height:1.15;margin:0 0 14px;font-weight:800;letter-spacing:-.5px}
-  .hero h1 .ai{background:linear-gradient(90deg,var(--accent),var(--gold));
+  /* Hero — 패럴랙스 글로우 오브 */
+  .hero{position:relative;min-height:clamp(540px,84vh,760px);display:flex;flex-direction:column;
+    justify-content:center;align-items:center;text-align:center;padding:56px 20px 40px;overflow:hidden}
+  .orb{position:absolute;border-radius:50%;filter:blur(72px);pointer-events:none;opacity:.55;will-change:translate}
+  .orb-1{width:min(340px,80vw);height:min(340px,80vw);background:rgba(49,130,246,.36);top:-70px;left:-90px}
+  .orb-2{width:min(300px,70vw);height:min(300px,70vw);background:rgba(224,164,55,.26);bottom:10px;right:-80px}
+  html.motion-on .orb-1{animation:floatA 8s ease-in-out infinite}
+  html.motion-on .orb-2{animation:floatB 9s ease-in-out infinite}
+  @keyframes floatA{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(28px,24px) scale(1.08)}}
+  @keyframes floatB{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-26px,-20px) scale(1.06)}}
+
+  .hero-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;
+    background:rgba(224,164,55,.12);border:1px solid rgba(224,164,55,.35);color:#ffd584;
+    font-size:12.5px;font-weight:700;margin-bottom:20px;position:relative;z-index:2}
+  .hero h1{margin:0;font-size:clamp(42px,9vw,66px);font-weight:800;letter-spacing:-1.6px;line-height:1.08;position:relative;z-index:2}
+  .hero h1 .grad{background:linear-gradient(95deg,#fff 10%,var(--blue2) 55%,var(--gold) 95%);
     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-  .hero p{font-size:17px;color:var(--sub);max-width:560px;margin:0 auto}
-  .hero .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:26px}
-  .btn{padding:13px 24px;border-radius:10px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px}
-  .btn.gold{background:var(--gold);color:#241a04}
-  .btn.gold:hover{filter:brightness(1.08)}
-  .btn.ghost{border:1px solid var(--line);color:var(--txt)}
-  .btn.ghost:hover{border-color:var(--accent)}
-  @media(max-width:600px){.hero h1{font-size:32px}.hero{padding:42px 8px 28px}.hero p{font-size:15.5px}}
+  .hero-sub{margin:16px auto 0;max-width:560px;font-size:clamp(15.5px,4vw,18px);color:var(--sub);position:relative;z-index:2}
+  .hero-sub b{color:var(--txt);font-weight:700}
+  .hero-cta{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:28px;position:relative;z-index:2}
+  .btn{min-height:48px;padding:0 22px;border-radius:14px;font-size:15px;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:0;
+    transition:transform .16s cubic-bezier(.22,1,.36,1),filter .16s,border-color .16s}
+  .btn:active{transform:scale(.96)}
+  .btn-gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#201604;box-shadow:0 10px 24px rgba(224,164,55,.25)}
+  .btn-primary{background:var(--accent);color:#fff;box-shadow:0 10px 28px rgba(49,130,246,.32)}
+  .btn-ghost{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--txt)}
+  .btn-ghost:hover{border-color:var(--accent)}
+  .scroll-cue{margin-top:40px;font-size:12.5px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;z-index:2}
+  .scroll-cue span{display:inline-block}
+  html.motion-on .scroll-cue span{animation:bounce 1.6s infinite}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
 
-  .sec-title{font-size:23px;font-weight:800;margin:52px 0 6px;text-align:center}
-  .sec-sub{text-align:center;color:var(--sub);font-size:14.5px;margin:0 0 24px}
+  /* 공통 레이아웃 + Reveal */
+  .wrap{max-width:1000px;margin:0 auto;padding:0 18px 60px}
+  .sec{padding:64px 0 8px}
+  .sec-kicker{font-size:12.5px;font-weight:800;color:var(--blue2);letter-spacing:.4px;margin-bottom:8px}
+  .sec-title{font-size:clamp(26px,5.6vw,38px);font-weight:800;letter-spacing:-.8px;line-height:1.22;margin:0 0 12px}
+  .sec-desc{font-size:15.5px;color:var(--sub);margin:0 0 26px;max-width:620px;line-height:1.62}
+  .sec-desc b{color:var(--txt)}
+  .sec-desc code,.step code,.step-item code,.faq code{background:var(--bg2);border:1px solid var(--line);
+    border-radius:5px;padding:0 5px;font-size:12.5px;color:var(--gold)}
+  .sec-head{display:flex;flex-direction:column;align-items:center;text-align:center}
+  .sec-head .sec-desc{margin-left:auto;margin-right:auto}
 
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-  .feat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
-  .feat .ic{font-size:24px;margin-bottom:8px}
-  .feat h3{margin:0 0 6px;font-size:16.5px;font-weight:800}
-  .feat p{margin:0;font-size:14px;color:var(--sub)}
-  .feat.hot{border-color:#4a3c1a;background:linear-gradient(180deg,#211a0d,var(--card))}
+  .reveal{opacity:1;transform:none}
+  html.js.motion-on .reveal{opacity:0;transform:translateY(30px) scale(.985);
+    transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1);
+    transition-delay:var(--rd,0s)}
+  html.js.motion-on .reveal.in{opacity:1;transform:none}
 
-  /* 🎧 예시 음성 샘플 */
-  .samples{display:grid;gap:12px;max-width:760px;margin:0 auto}
-  .sample{display:flex;align-items:flex-start;gap:14px;background:var(--card);border:1px solid var(--line);
-    border-radius:14px;padding:16px 18px}
-  .sample.playing{border-color:var(--gold);box-shadow:0 0 0 1px rgba(224,164,55,.25)}
-  .play{flex:0 0 44px;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;
-    background:var(--gold);color:#241a04;font-size:16px;font-weight:900;line-height:1;
-    display:flex;align-items:center;justify-content:center;transition:filter .12s}
-  .play:hover{filter:brightness(1.1)}
-  .play:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .s-main{flex:1;min-width:0}
-  .s-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}
-  .s-voice{font-weight:800;font-size:12px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--txt)}
-  .s-voice.v-ari{color:#ff9dc4;border-color:#5b2b45;background:#2a1723}
-  .s-voice.v-hee{color:#8fd6ff;border-color:#274b63;background:#14212b}
-  .s-voice.v-gyeoul{color:#b9c6ff;border-color:#34406b;background:#18203a}
-  .s-kind{color:var(--sub);font-weight:700}
-  .s-time{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums;font-size:12px}
-  .s-line{margin:7px 0 10px;font-size:14.5px;color:var(--txt);line-height:1.55}
-  .bar{height:5px;border-radius:3px;background:#262c3c;cursor:pointer;overflow:hidden}
-  .bar .fill{height:100%;width:0;background:var(--gold);border-radius:3px}
-  .audio-note{text-align:center;color:var(--mut);font-size:12.5px;margin:14px 0 0}
-  @media(max-width:520px){.sample{padding:14px}.s-line{font-size:14px}}
+  /* Sticky 4단계 스크롤 스토리텔링 (motion ON 일 때만) — motion OFF/JS 없음에서는 4단계가 모두 펼쳐 보인다 */
+  .story-zone{position:relative;margin:0 0 12px;padding-top:8px}
+  .story-sticky{padding:16px 0 8px;display:flex;flex-direction:column;justify-content:center}
+  html.motion-on .story-zone{height:300vh}
+  html.motion-on .story-sticky{position:sticky;top:calc(var(--hd-h, 64px) + 6px);
+    min-height:calc(100vh - var(--hd-h, 64px) - 12px)}
+  .story-head{margin-bottom:18px}
+  .story-head .sec-title{margin-bottom:0}
+  .story-box{background:linear-gradient(160deg,var(--card2),var(--card));
+    border:1px solid rgba(255,255,255,.09);border-radius:24px;padding:24px 22px;
+    box-shadow:0 24px 60px rgba(0,0,0,.42);position:relative;overflow:hidden}
+  .story-dots{display:none;gap:8px;margin-bottom:18px}
+  .story-dot{height:5px;flex:1;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+  .story-dot i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:999px;transition:width .25s}
+  .story-dot.active i{width:100%}
+  .story-slides{display:flex;flex-direction:column;gap:22px}
+  .story-slide{display:flex;flex-direction:column;gap:2px;padding:4px 0}
+  .story-slide + .story-slide{border-top:1px solid var(--line);padding-top:22px}
+  html.motion-on .story-slides{gap:0;min-height:212px;justify-content:center}
+  html.motion-on .story-slide{display:none;padding:0;border:0}
+  html.motion-on .story-slide.active{display:flex;animation:slideIn .34s cubic-bezier(.22,1,.36,1)}
+  @keyframes slideIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  .story-ic{font-size:40px;line-height:1;margin-bottom:12px}
+  .story-tag{display:inline-block;width:fit-content;font-size:12px;font-weight:800;
+    padding:4px 10px;border-radius:999px;background:rgba(49,130,246,.16);color:#93c5fd;margin-bottom:10px;
+    border:1px solid rgba(49,130,246,.28)}
+  .story-slide h3{margin:0 0 8px;font-size:clamp(22px,5vw,30px);font-weight:800;letter-spacing:-.6px}
+  .story-slide p{margin:0;font-size:15.5px;color:var(--sub);line-height:1.62;max-width:640px}
+  .story-nav{display:none;gap:8px;margin-top:18px;flex-wrap:wrap}
+  .story-pill{font-size:12.5px;font-weight:700;padding:8px 12px;border-radius:10px;
+    border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--sub);cursor:pointer;min-height:38px;
+    transition:background .16s,border-color .16s,color .16s}
+  .story-pill.on{background:rgba(49,130,246,.2);border-color:rgba(49,130,246,.5);color:#fff}
+  .story-pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  html.motion-on .story-dots{display:flex}
+  html.motion-on .story-nav{display:flex}
+
+  /* 🎧 보이스 팩 카드 — 재생버튼을 크고 눈에 띄게 */
+  .voice-list{display:grid;gap:14px;margin-top:26px}
+  .voice-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 18px 16px;cursor:pointer;
+    transition:border-color .2s,box-shadow .2s,transform .2s}
+  .voice-card:hover{border-color:#3a4150}
+  .voice-card.playing{border-color:var(--gold);box-shadow:0 0 0 1px rgba(224,164,55,.3),0 16px 36px rgba(0,0,0,.35)}
+  .v-top{display:flex;align-items:center;gap:14px}
+  .play{flex:0 0 60px;width:60px;height:60px;border-radius:50%;border:0;cursor:pointer;position:relative;
+    background:linear-gradient(135deg,#ffe08a 0%,#f0b63f 45%,var(--gold) 100%);color:#201604;
+    font-size:21px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 0 5px rgba(224,164,55,.18),0 10px 24px rgba(224,164,55,.36),inset 0 1px 0 rgba(255,255,255,.5);
+    transition:transform .16s,box-shadow .16s,background .16s}
+  .play:hover{transform:scale(1.05)}
+  .play:active{transform:scale(.95)}
+  .play:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+  .play::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:1px solid rgba(224,164,55,.30);pointer-events:none}
+  html.motion-on .voice-card:not(.playing) .play::after{animation:ringPulse 2.6s ease-out infinite}
+  @keyframes ringPulse{0%{transform:scale(.9);opacity:.75}70%{transform:scale(1.2);opacity:0}100%{transform:scale(1.2);opacity:0}}
+  .voice-card.playing .play{background:linear-gradient(135deg,#7db8ff,#3182f6);color:#fff;
+    box-shadow:0 0 0 6px rgba(49,130,246,.24),0 10px 26px rgba(49,130,246,.46),inset 0 1px 0 rgba(255,255,255,.35)}
+  html.motion-on .voice-card.playing .play{animation:pulsePlay 1.4s ease-in-out infinite}
+  @keyframes pulsePlay{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+  .v-id{flex:1;min-width:0}
+  .v-idline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .v-play-lbl{font-size:12px;font-weight:800;color:#ffd584;padding:4px 11px;border-radius:999px;
+    background:rgba(224,164,55,.14);border:1px solid rgba(224,164,55,.36);white-space:nowrap;
+    transition:color .16s,background .16s,border-color .16s}
+  .voice-card.playing .v-play-lbl{color:#93c5fd;background:rgba(49,130,246,.16);border-color:rgba(49,130,246,.42)}
+  .v-badge{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+  .v-ari{background:rgba(255,142,184,.14);color:var(--ari);border-color:rgba(255,142,184,.3)}
+  .v-hee{background:rgba(120,207,255,.14);color:var(--hee);border-color:rgba(120,207,255,.3)}
+  .v-gyeoul{background:rgba(167,184,255,.14);color:var(--gyeoul);border-color:rgba(167,184,255,.3)}
+  .v-kind{font-size:13px;color:var(--sub);font-weight:600;margin-top:5px;line-height:1.45}
+  .v-wave{margin-left:auto;padding-left:4px;display:flex;align-items:flex-end;gap:3px;height:20px;flex:0 0 auto}
+  .v-wave b{width:3px;height:5px;border-radius:2px;background:var(--mut);transition:height .15s}
+  .voice-card.playing .v-wave b{background:var(--gold)}
+  html.motion-on .voice-card.playing .v-wave b{animation:eq .7s ease-in-out infinite alternate}
+  html.motion-on .voice-card.playing .v-wave b:nth-child(2){animation-delay:.15s}
+  html.motion-on .voice-card.playing .v-wave b:nth-child(3){animation-delay:.3s}
+  html.motion-on .voice-card.playing .v-wave b:nth-child(4){animation-delay:.1s}
+  html.motion-on .voice-card.playing .v-wave b:nth-child(5){animation-delay:.22s}
+  @keyframes eq{0%{height:4px}100%{height:20px}}
+  .s-line{margin:14px 0 12px;font-size:15px;color:var(--txt);line-height:1.6}
+  .v-foot{display:flex;align-items:center;gap:12px}
+  .bar{flex:1;height:8px;border-radius:999px;background:#262c3c;cursor:pointer;position:relative}
+  .bar::before{content:"";position:absolute;inset:-12px 0}
+  .bar:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+  .bar .fill{height:100%;width:0;background:linear-gradient(90deg,var(--gold2),var(--gold));border-radius:999px;pointer-events:none}
+  .s-time{font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:78px;text-align:right}
+  .audio-note{text-align:center;color:var(--mut);font-size:12.5px;margin:16px 0 0}
+
+  /* 숫자 카운트업 + 7일 무료 체험 */
+  .stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
+  .stat-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 12px;text-align:center}
+  .stat-num{font-size:clamp(24px,5.4vw,34px);font-weight:800;letter-spacing:-.8px;color:#fff;line-height:1.15;font-variant-numeric:tabular-nums}
+  .stat-num em{font-style:normal;color:var(--gold);font-size:.5em;margin-left:2px;vertical-align:middle}
+  .stat-lab{font-size:12.5px;color:var(--sub);margin-top:6px;line-height:1.45}
+  .trial-card{background:linear-gradient(155deg,#18233a,#141a26);border:1px solid rgba(49,130,246,.30);border-radius:22px;padding:12px 20px}
+  .step-item{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .step-item:last-child{border-bottom:0}
+  .step-n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:800;
+    display:flex;align-items:center;justify-content:center}
+  .step-item h3{margin:1px 0 3px;font-size:15px;font-weight:800}
+  .step-item p{margin:0;font-size:13.5px;color:var(--sub);line-height:1.55}
+  .step-item p b{color:var(--txt)}
 
   /* 구독 */
-  .price{max-width:420px;margin:0 auto;background:linear-gradient(180deg,var(--card2),var(--card));
-    border:1px solid #3a4260;border-radius:18px;padding:26px 24px;text-align:center}
-  .price .amt{font-size:40px;font-weight:800;line-height:1.1}
-  .price .amt small{font-size:17px;color:var(--sub);font-weight:600}
-  .price .acct{margin-top:16px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14.5px}
-  .price .acct .lab{font-size:12px;color:var(--mut);display:block;margin-bottom:2px}
-  .price .acct b{font-size:16px;letter-spacing:.2px}
-
-  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;max-width:820px;margin:16px auto 0}
-  .step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;gap:12px;align-items:flex-start}
+  .price-box{max-width:440px;margin:0 auto;background:linear-gradient(180deg,#1d2536,#151a26);
+    border:1px solid rgba(224,164,55,.34);border-radius:24px;padding:30px 22px 24px;text-align:center;
+    box-shadow:0 20px 50px rgba(0,0,0,.32)}
+  .price-amt{font-size:clamp(40px,9vw,48px);font-weight:800;letter-spacing:-1px;line-height:1.1}
+  .price-amt small{font-size:16px;color:var(--sub);font-weight:600}
+  .price-note{margin:8px 0 0;font-size:13.5px;color:var(--sub)}
+  .acct{margin:18px auto 0;width:100%;max-width:340px;padding:13px 16px;border-radius:14px;
+    background:rgba(15,17,21,.72);border:1px solid var(--line);color:var(--txt);cursor:pointer;
+    display:flex;flex-direction:column;gap:3px;align-items:center;
+    user-select:text;-webkit-user-select:text;transition:border-color .16s,background .16s}
+  .acct:hover{border-color:rgba(224,164,55,.5);background:rgba(15,17,21,.92)}
+  .acct:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .acct .lab{font-size:12px;color:var(--mut)}
+  .acct b{font-size:16px;letter-spacing:.2px;font-variant-numeric:tabular-nums}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;max-width:860px;margin:16px auto 0}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;gap:12px;align-items:flex-start}
   .step .n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;
     display:flex;align-items:center;justify-content:center;font-size:13px}
   .step h3{margin:1px 0 3px;font-size:14.5px;font-weight:800}
-  .step p{margin:0;font-size:13.5px;color:var(--sub)}
-  .step code{background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12.5px;color:var(--gold)}
-
-  .fine{max-width:760px;margin:16px auto 0;text-align:center;color:var(--mut);font-size:13px;line-height:1.7}
-  .fine b{color:var(--sub)}
-  .warnbox{max-width:760px;margin:22px auto 0;background:#2a1d0d;border:1px solid #6b4a18;border-left:4px solid var(--gold);
-    border-radius:12px;padding:13px 18px;font-size:13.5px;color:#f0e3cc;text-align:center}
+  .step p{margin:0;font-size:13.5px;color:var(--sub);line-height:1.55}
+  .step p b{color:var(--txt)}
+  .fine{max-width:760px;margin:16px auto 0;text-align:center;color:var(--sub);font-size:13px;line-height:1.7}
+  .fine b{color:var(--txt)}
+  .warnbox{max-width:760px;margin:22px auto 0;background:rgba(224,164,55,.09);border:1px solid #6b4a18;border-left:4px solid var(--gold);
+    border-radius:12px;padding:13px 18px;font-size:13.5px;color:#f0e3cc;text-align:center;line-height:1.6}
   .warnbox b{color:#ffd98a}
 
-  .faq{max-width:720px;margin:0 auto}
-  .faq details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 18px;margin-bottom:9px}
-  .faq summary{cursor:pointer;font-weight:700;font-size:15px;padding:13px 0;list-style:none}
+  /* FAQ */
+  .faq{max-width:760px;margin:0 auto}
+  .faq details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:2px 18px;margin-bottom:10px;transition:border-color .16s}
+  .faq details[open]{border-color:rgba(49,130,246,.4)}
+  .faq summary{cursor:pointer;font-weight:700;font-size:15px;padding:14px 0;list-style:none;display:flex;align-items:center;gap:10px}
   .faq summary::-webkit-details-marker{display:none}
-  .faq summary::before{content:"＋";color:var(--accent);font-weight:800;margin-right:10px}
+  .faq summary::before{content:"＋";color:var(--accent);font-weight:800;flex:0 0 auto}
   .faq details[open] summary::before{content:"－"}
-  .faq p{margin:0 0 14px;font-size:14px;color:var(--sub)}
+  .faq p{margin:0 0 14px;font-size:14px;color:var(--sub);line-height:1.62}
+  .faq p b{color:var(--txt)}
 
-  footer{text-align:center;color:var(--mut);font-size:13px;margin-top:52px;padding-top:22px;border-top:1px solid var(--line)}
+  footer{text-align:center;color:var(--mut);font-size:13px;margin-top:56px;padding-top:22px;border-top:1px solid var(--line);line-height:1.7}
+  footer span{opacity:.75}
+
+  .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,18px);
+    background:#222a3a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:100;border:1px solid var(--line);
+    max-width:calc(100vw - 32px);text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media(max-width:560px){
+    .sec{padding:52px 0 8px}
+    .play{flex-basis:56px;width:56px;height:56px;font-size:20px}
+    .v-top{gap:12px}
+    .voice-card{padding:16px 14px 14px}
+    .s-line{font-size:14.5px}
+    .stat-card{padding:16px 8px}
+    .trial-card{padding:10px 16px}
+    .price-box{padding:26px 18px 20px}
+  }
+
+  /* 모션 OFF — 모든 전환·애니메이션을 끄고 콘텐츠를 바로 표시 */
+  html.no-motion *,html.no-motion *::before,html.no-motion *::after{
+    animation:none !important;transition:none !important}
+  html.no-motion .reveal{opacity:1 !important;transform:none !important}
 </style>
 </head>
 <body>
+<div class="progress-bar" id="pbar" aria-hidden="true"></div>
+
 <header>
   <div class="hd">
-    <div class="logo" onclick="location.href='index.html'">SQUAD<b>.GG</b></div>
+    <a class="logo" href="index.html" aria-label="SQUAD.GG 홈">SQUAD<b>.GG</b></a>
     <div class="spacer"></div>
-    <a class="nav on" href="coach.html">스해분PRO</a>
-    <a class="nav" href="analyzer.html">분석기 다운로드</a>
-    <a class="nav" href="index.html">← 전적검색</a>
+    <nav class="navs" aria-label="주 메뉴">
+      <a class="nav on" href="coach.html" aria-current="page">스해분PRO</a>
+      <a class="nav" href="analyzer.html">분석기 다운로드</a>
+      <a class="nav" href="index.html">← 전적검색</a>
+    </nav>
+    <button class="motion-toggle" id="motionBtn" type="button" aria-pressed="true">✨ 모션 ON</button>
   </div>
 </header>
 
+<section class="hero" id="hero">
+  <div class="orb orb-1" id="orb1" aria-hidden="true"></div>
+  <div class="orb orb-2" id="orb2" aria-hidden="true"></div>
+  <div class="hero-badge">🧠 스쿼드 내전 전용 · 구독 기능</div>
+  <h1><span class="grad">스해분PRO</span></h1>
+  <p class="hero-sub">밴픽부터 인게임까지, 클랜 내전을 위한 <b>AI 코치</b>.</p>
+  <div class="hero-cta">
+    <a class="btn btn-gold" href="#subscribe">구독하기</a>
+    <a class="btn btn-primary" href="#trial">🎁 7일 무료 체험</a>
+    <a class="btn btn-ghost" href="analyzer.html">스해분 다운로드 →</a>
+  </div>
+  <a class="scroll-cue" href="#story">스크롤하면 장면이 휙휙 넘어가요 <span aria-hidden="true">↓</span></a>
+</section>
+
 <div class="wrap">
 
-  <section class="hero">
-    <div class="badge">🧠 스쿼드 내전 전용 · 구독 기능</div>
-    <h1><span class="ai">스해분PRO</span></h1>
-    <p>밴픽부터 인게임까지, 클랜 내전을 위한 AI 코치.</p>
-    <div class="cta">
-      <a class="btn gold" href="#subscribe">구독하기</a>
-      <a class="btn ghost" href="analyzer.html">스해분 다운로드 →</a>
+  <!-- Sticky 4단계 스크롤 스토리텔링 -->
+  <section class="story-zone" id="story" aria-label="PRO로 열리는 기능">
+    <div class="story-sticky">
+      <div class="story-head reveal">
+        <div class="sec-kicker">PRO로 열리는 기능</div>
+        <h2 class="sec-title">스크롤에 맞춰<br>기능이 하나씩 열립니다</h2>
+      </div>
+      <div class="story-box reveal" style="--rd:.06s">
+        <div class="story-dots" id="sdots" aria-hidden="true">
+          <div class="story-dot active"><i></i></div>
+          <div class="story-dot"><i></i></div>
+          <div class="story-dot"><i></i></div>
+          <div class="story-dot"><i></i></div>
+        </div>
+        <div class="story-slides" id="sslides">
+          <article class="story-slide active" data-i="0">
+            <div class="story-ic" aria-hidden="true">🎯</div>
+            <div class="story-tag">STEP 01 · 밴픽</div>
+            <h3>실시간 AI 밴·픽 코칭</h3>
+            <p>밴·픽 차례마다 클랜 내전 기록을 읽은 추천을 롤 화면에 바로 띄웁니다.</p>
+          </article>
+          <article class="story-slide" data-i="1">
+            <div class="story-ic" aria-hidden="true">🎙</div>
+            <div class="story-tag">STEP 02 · 인게임</div>
+            <h3>인게임 AI 전략 브리핑</h3>
+            <p>게임 시작, 내 챔피언과 맞라이너의 라인전 상성(바텀은 2:2 네 챔피언)을 읽고 음성으로 짚어줍니다.</p>
+          </article>
+          <article class="story-slide" data-i="2">
+            <div class="story-ic" aria-hidden="true">⏱</div>
+            <div class="story-tag">STEP 03 · 판 흐름</div>
+            <h3>판 흐름 오브젝트 콜</h3>
+            <p>글로벌 골드 격차와 양 팀 조합 특성을 감지해, 드래곤·유충·전령·바론 교전 전술을 한 마디로 알려줍니다.</p>
+          </article>
+          <article class="story-slide" data-i="3">
+            <div class="story-ic" aria-hidden="true">🗣</div>
+            <div class="story-tag">STEP 04 · 보이스 팩</div>
+            <h3>보이스 팩 말투 적용</h3>
+            <p>기본(하윤)·아리·Heeッ·겨울 — 고른 보이스에 맞춰 말투까지 바뀝니다.</p>
+          </article>
+        </div>
+        <div class="story-nav" id="snav">
+          <button class="story-pill on" type="button" data-i="0">🎯 밴·픽</button>
+          <button class="story-pill" type="button" data-i="1">🎙 전략 브리핑</button>
+          <button class="story-pill" type="button" data-i="2">⏱ 오브젝트 콜</button>
+          <button class="story-pill" type="button" data-i="3">🗣 보이스 팩</button>
+        </div>
+      </div>
     </div>
   </section>
 
-  <h2 class="sec-title">PRO로 열리는 기능</h2>
-  <div class="grid">
-    <div class="feat hot">
-      <div class="ic">🎯</div>
-      <h3>실시간 AI 밴·픽 코칭</h3>
-      <p>밴·픽 차례마다 클랜 내전 기록을 읽은 추천을 롤 화면에 바로 띄웁니다.</p>
+  <!-- AI 브리핑 예시 음성 -->
+  <section class="sec" id="voices">
+    <div class="sec-head reveal">
+      <div class="sec-kicker">VOICE PACK</div>
+      <h2 class="sec-title">AI 브리핑 예시 음성</h2>
+      <p class="sec-desc">실제 보이스 팩으로 만든 예시입니다. 큰 재생 버튼을 눌러 들어보세요.</p>
     </div>
-    <div class="feat hot">
-      <div class="ic">🎙</div>
-      <h3>인게임 AI 전략 브리핑</h3>
-      <p>게임 시작, 내 챔피언과 맞라이너의 라인전 상성(바텀은 2:2 네 챔피언)을 읽고 음성으로 짚어줍니다.</p>
-    </div>
-    <div class="feat hot">
-      <div class="ic">⏱</div>
-      <h3>판 흐름 오브젝트 콜</h3>
-      <p>글로벌 골드 격차와 양 팀 조합 특성을 감지해, 드래곤·유충·전령·바론 교전 전술을 한 마디로 알려줍니다.</p>
-    </div>
-    <div class="feat">
-      <div class="ic">🗣</div>
-      <h3>보이스 팩 말투 적용</h3>
-      <p>기본(하윤)·아리·Heeッ·겨울 — 고른 보이스에 맞춰 말투가 바뀝니다.</p>
-    </div>
-  </div>
+    <div class="voice-list">
 
-  <h2 class="sec-title">AI 브리핑 예시 음성</h2>
-  <p class="sec-sub">실제 보이스 팩으로 만든 예시입니다. 버튼을 눌러 들어보세요.</p>
-  <div class="samples">
-
-    <div class="sample" data-src="audio/coach/sample_ari_briefing.mp3">
-      <button class="play" type="button" aria-label="아리 게임 시작 브리핑 재생" aria-pressed="false">▶</button>
-      <div class="s-main">
-        <div class="s-head">
-          <span class="s-voice v-ari">아리</span>
-          <span class="s-kind">게임 시작 · 바텀 2:2 라인전 상성</span>
-          <span class="s-time">0:00</span>
+      <div class="voice-card reveal" data-src="audio/coach/sample_ari_briefing.mp3">
+        <div class="v-top">
+          <button class="play" type="button" aria-label="아리 게임 시작 브리핑 재생" aria-pressed="false">▶</button>
+          <div class="v-id">
+            <div class="v-idline">
+              <span class="v-badge v-ari">아리</span>
+              <span class="v-play-lbl">눌러서 듣기</span>
+            </div>
+            <div class="v-kind">게임 시작 · 바텀 2:2 라인전 상성</div>
+          </div>
+          <div class="v-wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
         </div>
         <p class="s-line">“바텀 2대2는 우리 케틀·럭스가 사거리 우위예요! 상대 이즈·레오나가 들어오면 럭스 속박으로 받아치면서 먼저 밀어요!”</p>
-        <div class="bar" role="slider" aria-label="재생 위치"><div class="fill"></div></div>
+        <div class="v-foot">
+          <div class="bar" role="slider" tabindex="0" aria-label="아리 재생 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill"></div></div>
+          <span class="s-time">0:00 / 0:00</span>
+        </div>
+        <audio preload="metadata" src="audio/coach/sample_ari_briefing.mp3"></audio>
       </div>
-      <audio preload="metadata" src="audio/coach/sample_ari_briefing.mp3"></audio>
-    </div>
 
-    <div class="sample" data-src="audio/coach/sample_hee_objective.mp3">
-      <button class="play" type="button" aria-label="Heeッ 오브젝트 콜 재생" aria-pressed="false">▶</button>
-      <div class="s-main">
-        <div class="s-head">
-          <span class="s-voice v-hee">Heeッ</span>
-          <span class="s-kind">오브젝트 콜 · 골드·조합 전술</span>
-          <span class="s-time">0:00</span>
+      <div class="voice-card reveal" style="--rd:.08s" data-src="audio/coach/sample_hee_objective.mp3">
+        <div class="v-top">
+          <button class="play" type="button" aria-label="Heeッ 오브젝트 콜 재생" aria-pressed="false">▶</button>
+          <div class="v-id">
+            <div class="v-idline">
+              <span class="v-badge v-hee">Heeッ</span>
+              <span class="v-play-lbl">눌러서 듣기</span>
+            </div>
+            <div class="v-kind">오브젝트 콜 · 골드·조합 전술</div>
+          </div>
+          <div class="v-wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
         </div>
         <p class="s-line">“드래곤 32초 뒤예요! 우리가 2천 골드 앞서고 한타 조합이니까, 미드 먼저 밀고 시야 잡아서 정면 한타로 열어요!”</p>
-        <div class="bar" role="slider" aria-label="재생 위치"><div class="fill"></div></div>
+        <div class="v-foot">
+          <div class="bar" role="slider" tabindex="0" aria-label="Heeッ 재생 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill"></div></div>
+          <span class="s-time">0:00 / 0:00</span>
+        </div>
+        <audio preload="metadata" src="audio/coach/sample_hee_objective.mp3"></audio>
       </div>
-      <audio preload="metadata" src="audio/coach/sample_hee_objective.mp3"></audio>
-    </div>
 
-    <div class="sample" data-src="audio/coach/sample_gyeoul_objective.mp3">
-      <button class="play" type="button" aria-label="겨울 오브젝트 콜 재생" aria-pressed="false">▶</button>
-      <div class="s-main">
-        <div class="s-head">
-          <span class="s-voice v-gyeoul">겨울</span>
-          <span class="s-kind">오브젝트 콜 · 골드·조합 전술</span>
-          <span class="s-time">0:00</span>
+      <div class="voice-card reveal" style="--rd:.16s" data-src="audio/coach/sample_gyeoul_objective.mp3">
+        <div class="v-top">
+          <button class="play" type="button" aria-label="겨울 오브젝트 콜 재생" aria-pressed="false">▶</button>
+          <div class="v-id">
+            <div class="v-idline">
+              <span class="v-badge v-gyeoul">겨울</span>
+              <span class="v-play-lbl">눌러서 듣기</span>
+            </div>
+            <div class="v-kind">오브젝트 콜 · 골드·조합 전술</div>
+          </div>
+          <div class="v-wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
         </div>
         <p class="s-line">“바론 25초 뒤예요! 우리가 2천 골드 앞서고 포킹 조합이에요. 바로 치지 말고, 포킹으로 체력부터 깎으면서 사이드를 압박해요.”</p>
-        <div class="bar" role="slider" aria-label="재생 위치"><div class="fill"></div></div>
+        <div class="v-foot">
+          <div class="bar" role="slider" tabindex="0" aria-label="겨울 재생 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill"></div></div>
+          <span class="s-time">0:00 / 0:00</span>
+        </div>
+        <audio preload="metadata" src="audio/coach/sample_gyeoul_objective.mp3"></audio>
       </div>
-      <audio preload="metadata" src="audio/coach/sample_gyeoul_objective.mp3"></audio>
-    </div>
 
-  </div>
-  <p class="audio-note">보이스 팩 말투에 맞춰 AI가 내용을 만들고, 고른 목소리로 읽어줍니다.</p>
+    </div>
+    <p class="audio-note">보이스 팩 말투에 맞춰 AI가 내용을 만들고, 고른 목소리로 읽어줍니다.</p>
+  </section>
 
-  <h2 class="sec-title" id="subscribe">구독</h2>
-  <p class="sec-sub">입금 → 승인 → 토큰 등록. 3분이면 끝납니다.</p>
-  <div class="price">
-    <div class="amt">5,000<small>원 / 월</small></div>
-    <div class="acct">
-      <span class="lab">입금 계좌</span>
-      <b>토스뱅크 1000-2535-5662 박상준</b>
+  <!-- 🎁 7일 무료 체험 -->
+  <section class="sec" id="trial">
+    <div class="sec-head reveal">
+      <div class="sec-kicker">7-DAY FREE TRIAL</div>
+      <h2 class="sec-title">🎁 7일 무료 체험</h2>
+      <p class="sec-desc">클랜원이면 누구나 <b>한 번</b> — 디스코드 <code>/체험</code> 또는 분석기 설정의 <b>체험 시작</b> 버튼.</p>
     </div>
-  </div>
-  <div class="steps">
-    <div class="step">
-      <div class="n">1</div>
-      <div><h3>입금</h3><p>디스코드 닉과 같은 입금자명으로 월 5,000원을 보냅니다.</p></div>
+    <div class="stat-row reveal">
+      <div class="stat-card">
+        <div class="stat-num" data-count="7">7<em>일</em></div>
+        <div class="stat-lab">클랜원 1인 1회 무료 체험 (168시간)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" data-count="60">60<em>원</em></div>
+        <div class="stat-lab">내전 한 판당 AI 호출 비용</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" data-count="5000">5,000<em>원</em></div>
+        <div class="stat-lab">부담 없는 월 구독료</div>
+      </div>
     </div>
-    <div class="step">
-      <div class="n">2</div>
-      <div><h3>승인 요청</h3><p>디스코드 또는 카톡 <b>(맛동산장인 유미)</b>에게 입금자명과 함께 알립니다.</p></div>
+    <div class="trial-card reveal">
+      <div class="step-item">
+        <div class="step-n">1</div>
+        <div><h3>디스코드 /체험</h3><p>클랜 서버에서 <code>/체험</code> 을 치고 <b>7일 체험 시작</b> 버튼을 누르면 토큰이 DM으로 옵니다.</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-n">2</div>
+        <div><h3>분석기에서는 원클릭</h3><p>롤이 켜져 있을 때 <b>설정 → 🎁 스해분PRO 7일 무료 체험 → 체험 시작</b> — 토큰이 자동으로 들어갑니다.</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-n">3</div>
+        <div><h3>7일 뒤</h3><p>체험은 <b>7일(168시간)</b> 뒤 자동으로 끝나고, 그 사이 구독하면 <b>같은 토큰</b>으로 그대로 이어집니다.</p></div>
+      </div>
     </div>
-    <div class="step">
-      <div class="n">3</div>
-      <div><h3>토큰 등록</h3><p>받은 <b>스해분PRO 구독 토큰</b>을 분석기 <code>설정</code>에 붙여넣으면 끝.</p></div>
-    </div>
-  </div>
-  <p class="fine">월 5,000원은 AI 호출 비용에 쓰입니다(내전 한 판 약 60원). 해지·환불 문의는 <b>(맛동산장인 유미)</b>에게.</p>
-  <div class="warnbox">⚠️ <b>소환사의 협곡 내전(커스텀 게임) 전용입니다.</b> 솔로랭크·일반게임·칼바람에서는 동작하지 않습니다.</div>
+    <p class="fine reveal">체험은 <b>한 사람당 한 번</b>이에요 — 부계·옛 닉까지 같은 사람으로 확인하고, 유료 구독 이력이 있으면 체험 대상이 아닙니다.</p>
+  </section>
 
-  <h2 class="sec-title">자주 묻는 것</h2>
-  <div class="faq">
-    <details>
-      <summary>어떻게 사용하나요?</summary>
-      <p>스쿼드해체분석기를 실행하고 <b>설정 → 스해분PRO 구독 토큰</b>에 토큰을 붙여넣으면 밴·픽 추천과 인게임 AI 브리핑·오브젝트 콜이 자동으로 켜집니다. 한 번만 넣으면 계속 유지됩니다.</p>
-    </details>
-    <details>
-      <summary>토큰은 어떻게 받나요?</summary>
-      <p>입금 후 <b>(맛동산장인 유미)</b>에게 알리면 디스코드로 보내줍니다. 디스코드에서 <code>/구독</code>으로 만료일과 토큰을 다시 확인할 수 있습니다.</p>
-    </details>
-    <details>
-      <summary>구독하지 않아도 쓸 수 있나요?</summary>
-      <p>네. 전적검색·저격밴 기록·전적 자동 기록 등 기본 기능은 구독 없이 무료입니다. 스해분PRO는 밴·픽 AI 추천과 인게임 AI 브리핑에 해당합니다.</p>
-    </details>
-    <details>
-      <summary>토큰을 다른 사람과 같이 쓸 수 있나요?</summary>
-      <p>아니요. 구독 토큰은 본인 라이엇 계정에 묶여 있습니다(부계 포함 2개까지). 다른 사람에게 넘기면 작동하지 않습니다.</p>
-    </details>
-  </div>
+  <!-- 구독 -->
+  <section class="sec" id="subscribe">
+    <div class="sec-head reveal">
+      <div class="sec-kicker">SUBSCRIBE</div>
+      <h2 class="sec-title">구독</h2>
+      <p class="sec-desc">입금 → 승인 → 토큰 등록. 3분이면 끝납니다.</p>
+    </div>
+    <div class="price-box reveal">
+      <div class="price-amt">5,000<small>원 / 월</small></div>
+      <p class="price-note">입금 → 디스코드·카톡 알림 → 토큰 붙여넣기면 3분 끝</p>
+      <div class="acct" id="acct" role="button" tabindex="0" aria-label="입금 계좌번호 복사: 토스뱅크 1000-2535-5662 박상준">
+        <span class="lab">입금 계좌 · 눌러서 복사 (드래그 선택도 돼요)</span>
+        <b>토스뱅크 1000-2535-5662 박상준</b>
+      </div>
+    </div>
+    <div class="steps reveal">
+      <div class="step">
+        <div class="n">1</div>
+        <div><h3>입금</h3><p>디스코드 닉과 같은 입금자명으로 월 5,000원을 보냅니다.</p></div>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <div><h3>승인 요청</h3><p>디스코드 또는 카톡 <b>(맛동산장인 유미)</b>에게 입금자명과 함께 알립니다.</p></div>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <div><h3>토큰 등록</h3><p>받은 <b>스해분PRO 구독 토큰</b>을 분석기 <code>설정</code>에 붙여넣으면 끝.</p></div>
+      </div>
+    </div>
+    <p class="fine reveal">월 5,000원은 AI 호출 비용에 쓰입니다(내전 한 판 약 60원). 해지·환불 문의는 <b>(맛동산장인 유미)</b>에게.</p>
+    <div class="warnbox reveal">⚠️ <b>소환사의 협곡 내전(커스텀 게임) 전용입니다.</b> 솔로랭크·일반게임·칼바람에서는 동작하지 않습니다.</div>
+  </section>
+
+  <!-- 자주 묻는 것 -->
+  <section class="sec" id="faq">
+    <div class="sec-head reveal">
+      <div class="sec-kicker">FAQ</div>
+      <h2 class="sec-title">자주 묻는 것</h2>
+    </div>
+    <div class="faq">
+      <details class="reveal">
+        <summary>어떻게 사용하나요?</summary>
+        <p>스쿼드해체분석기를 실행하고 <b>설정 → 스해분PRO 구독 토큰</b>에 토큰을 붙여넣으면 밴·픽 추천과 인게임 AI 브리핑·오브젝트 콜이 자동으로 켜집니다. 한 번만 넣으면 계속 유지됩니다.</p>
+      </details>
+      <details class="reveal" style="--rd:.05s">
+        <summary>토큰은 어떻게 받나요?</summary>
+        <p>입금 후 <b>(맛동산장인 유미)</b>에게 알리면 디스코드로 보내줍니다. 디스코드에서 <code>/구독</code>으로 만료일과 토큰을 다시 확인할 수 있습니다.</p>
+      </details>
+      <details class="reveal" style="--rd:.1s">
+        <summary>무료로 먼저 써볼 수 있나요?</summary>
+        <p>네. 클랜원은 <b>7일 무료 체험</b>을 한 번 쓸 수 있어요 — 디스코드 <code>/체험</code> 또는 분석기 설정의 <b>🎁 스해분PRO 7일 무료 체험 → 체험 시작</b>. 7일 뒤 자동으로 끝나고, 그 사이 구독하면 같은 토큰으로 이어집니다.</p>
+      </details>
+      <details class="reveal" style="--rd:.15s">
+        <summary>구독하지 않아도 쓸 수 있나요?</summary>
+        <p>네. 전적검색·저격밴 기록·전적 자동 기록 등 기본 기능은 구독 없이 무료입니다. 스해분PRO는 밴·픽 AI 추천과 인게임 AI 브리핑에 해당합니다.</p>
+      </details>
+      <details class="reveal" style="--rd:.2s">
+        <summary>토큰을 다른 사람과 같이 쓸 수 있나요?</summary>
+        <p>아니요. 구독 토큰은 본인 라이엇 계정에 묶여 있습니다(부계 포함 2개까지). 다른 사람에게 넘기면 작동하지 않습니다.</p>
+      </details>
+    </div>
+  </section>
 
   <footer>
     SQUAD.GG · 스해분PRO<br>
-    <span style="opacity:.75">클랜원 개인(맛동산장인 유미)이 운영하는 비공식 서비스이며, 스쿼드 클랜 공식 입장과 무관합니다.</span>
+    <span>클랜원 개인(맛동산장인 유미)이 운영하는 비공식 서비스이며, 스쿼드 클랜 공식 입장과 무관합니다.</span>
   </footer>
 
 </div>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 (function(){
-  var cards = Array.prototype.slice.call(document.querySelectorAll('.sample'));
-  function fmt(s){ if(!isFinite(s) || s < 0) s = 0; var m = Math.floor(s/60), r = Math.floor(s%60); return m + ':' + (r<10?'0':'') + r; }
+  var root = document.documentElement;
+  var motionBtn = document.getElementById('motionBtn');
+  var header = document.querySelector('header');
+  var pbar = document.getElementById('pbar');
+  var orb1 = document.getElementById('orb1'), orb2 = document.getElementById('orb2');
+  var story = document.getElementById('story');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.story-slide'));
+  var dots = Array.prototype.slice.call(document.querySelectorAll('#sdots .story-dot'));
+  var pills = Array.prototype.slice.call(document.querySelectorAll('#snav .story-pill'));
+  var cur = 0;
+
+  function isMotionOn(){ return root.classList.contains('motion-on'); }
+  function setHeaderVar(){
+    if(!header) return;
+    root.style.setProperty('--hd-h', Math.round(header.getBoundingClientRect().height) + 'px');
+  }
+  setHeaderVar();
+  window.addEventListener('load', setHeaderVar);
+  window.addEventListener('resize', function(){ setHeaderVar(); requestScroll(); });
+  if(window.ResizeObserver && header){ try{ new ResizeObserver(setHeaderVar).observe(header); }catch(e){} }
+
+  /* ── Sticky 4단계 스크롤 스토리텔링 ── */
+  function setSlide(idx){
+    idx = Math.max(0, Math.min(slides.length - 1, idx));
+    if(idx === cur) return;
+    cur = idx;
+    slides.forEach(function(s, i){ s.classList.toggle('active', i === idx); });
+    dots.forEach(function(d, i){ d.classList.toggle('active', i <= idx); });
+    pills.forEach(function(p, i){ p.classList.toggle('on', i === idx); });
+  }
+  pills.forEach(function(p){
+    p.addEventListener('click', function(){
+      if(!isMotionOn() || !story) return;
+      var i = Number(p.getAttribute('data-i')) || 0;
+      var top = story.getBoundingClientRect().top + window.scrollY;
+      var total = story.offsetHeight - window.innerHeight;
+      if(total > 0){
+        window.scrollTo({ top: Math.max(0, top + total * ((i + 0.5) / slides.length)), behavior: 'smooth' });
+      }
+    });
+  });
+
+  /* ── 상단 진행바 · 오브 패럴랙스 ── */
+  function onScroll(){
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var pct = max > 0 ? Math.min(100, Math.max(0, window.scrollY / max * 100)) : 0;
+    if(pbar) pbar.style.width = pct + '%';
+    if(!isMotionOn()) return;
+    var y = window.scrollY;
+    if(orb1) orb1.style.translate = '0 ' + (y * 0.14) + 'px';
+    if(orb2) orb2.style.translate = '0 ' + (-y * 0.1) + 'px';
+    if(story && slides.length){
+      var r = story.getBoundingClientRect();
+      var total = story.offsetHeight - window.innerHeight;
+      if(total > 0){
+        var prog = Math.min(0.9999, Math.max(0, -r.top / total));
+        setSlide(Math.floor(prog * slides.length));
+      }
+    }
+  }
+  var ticking = false;
+  function requestScroll(){
+    if(ticking) return;
+    ticking = true;
+    requestAnimationFrame(function(){ ticking = false; onScroll(); });
+  }
+  window.addEventListener('scroll', requestScroll, {passive:true});
+  onScroll();
+
+  /* ── Staggered Reveal + 숫자 카운트업 ── */
+  function finishNum(el){
+    var target = Number(el.getAttribute('data-count')) || 0;
+    var em = el.querySelector('em');
+    el.innerHTML = target.toLocaleString() + (em ? em.outerHTML : '');
+    el.dataset.done = '1';
+  }
+  function animateNum(el){
+    if(el.dataset.done) return;
+    el.dataset.done = '1';
+    if(!isMotionOn()){ finishNum(el); return; }
+    var target = Number(el.getAttribute('data-count')) || 0;
+    var em = el.querySelector('em');
+    var suffix = em ? em.outerHTML : '';
+    var start = performance.now();
+    function tick(now){
+      if(!isMotionOn()){ el.innerHTML = target.toLocaleString() + suffix; return; }
+      var t = Math.min(1, (now - start) / 900);
+      var eased = 1 - Math.pow(1 - t, 3);
+      el.innerHTML = Math.round(target * eased).toLocaleString() + suffix;
+      if(t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  var reveals = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  if('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){
+          e.target.classList.add('in');
+          Array.prototype.forEach.call(e.target.querySelectorAll('[data-count]'), animateNum);
+          io.unobserve(e.target);
+        }
+      });
+    }, {threshold:0.12, rootMargin:'0px 0px -6% 0px'});
+    reveals.forEach(function(el){ io.observe(el); });
+  } else {
+    reveals.forEach(function(el){ el.classList.add('in'); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-count]'), animateNum);
+  }
+
+  /* ── 모션 ON/OFF 토글 ── */
+  function applyMotion(on){
+    root.classList.toggle('motion-on', on);
+    root.classList.toggle('no-motion', !on);
+    motionBtn.classList.toggle('on', on);
+    motionBtn.textContent = on ? '✨ 모션 ON' : '⏸ 모션 OFF';
+    motionBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if(!on){
+      Array.prototype.forEach.call(document.querySelectorAll('[data-count]'), finishNum);
+      reveals.forEach(function(el){ el.classList.add('in'); });
+      if(orb1) orb1.style.translate = '';
+      if(orb2) orb2.style.translate = '';
+    }
+    requestScroll();
+  }
+  applyMotion(isMotionOn());
+  motionBtn.addEventListener('click', function(){
+    var on = !isMotionOn();
+    applyMotion(on);
+    try{ localStorage.setItem('coachMotion', on ? 'on' : 'off'); }catch(e){}
+  });
+
+  /* ── 보이스 팩 플레이어 (실제 <audio> 재생) ── */
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.voice-card'));
+  function fmt(s){ if(!isFinite(s) || s < 0) s = 0; var m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + (r < 10 ? '0' : '') + r; }
   var players = cards.map(function(card){
     var audio = card.querySelector('audio');
     var btn = card.querySelector('.play');
     var fill = card.querySelector('.fill');
     var time = card.querySelector('.s-time');
     var bar = card.querySelector('.bar');
+    var lbl = card.querySelector('.v-play-lbl');
     function setBtn(playing){
       btn.textContent = playing ? '❚❚' : '▶';
       btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
       card.classList.toggle('playing', playing);
+      if(lbl) lbl.textContent = playing ? '재생 중' : '눌러서 듣기';
     }
-    btn.addEventListener('click', function(){
-      if (audio.paused) {
-        players.forEach(function(p){ if (p !== api) p.audio.pause(); });
+    function showTime(){
+      var d = audio.duration || 0;
+      time.textContent = fmt(audio.currentTime) + ' / ' + fmt(d);
+      var ratio = d ? (audio.currentTime / d) : 0;
+      fill.style.width = (ratio * 100) + '%';
+      bar.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+    }
+    function toggle(){
+      if(audio.paused){
+        players.forEach(function(p){ if(p !== api && !p.audio.paused) p.audio.pause(); });
         var pr = audio.play();
-        if (pr && pr.catch) pr.catch(function(){ setBtn(false); });
+        if(pr && pr.catch) pr.catch(function(){ setBtn(false); });
       } else {
         audio.pause();
       }
+    }
+    btn.addEventListener('click', function(e){ e.stopPropagation(); toggle(); });
+    card.addEventListener('click', function(e){
+      if(e.target && e.target.closest && e.target.closest('.bar')) return;
+      var sel = ''; try{ sel = window.getSelection ? String(window.getSelection()) : ''; }catch(err){}
+      if(sel) return; /* 문장 드래그 선택 중에는 재생을 건드리지 않는다 */
+      toggle();
     });
     audio.addEventListener('play', function(){ setBtn(true); });
     audio.addEventListener('pause', function(){ setBtn(false); });
-    audio.addEventListener('ended', function(){ setBtn(false); audio.currentTime = 0; fill.style.width = '0%'; time.textContent = '0:00'; });
-    audio.addEventListener('loadedmetadata', function(){ time.textContent = '0:00 / ' + fmt(audio.duration); });
-    audio.addEventListener('timeupdate', function(){
-      var d = audio.duration || 0;
-      fill.style.width = (d ? (audio.currentTime / d * 100) : 0) + '%';
-      time.textContent = fmt(audio.currentTime) + ' / ' + fmt(d);
+    audio.addEventListener('ended', function(){
+      setBtn(false); audio.currentTime = 0;
+      fill.style.width = '0%';
+      time.textContent = '0:00 / ' + fmt(audio.duration);
+      bar.setAttribute('aria-valuenow', '0');
     });
+    audio.addEventListener('loadedmetadata', function(){ showTime(); });
+    audio.addEventListener('durationchange', function(){ if(audio.paused) showTime(); });
+    audio.addEventListener('timeupdate', showTime);
     bar.addEventListener('click', function(e){
-      var d = audio.duration || 0; if (!d) return;
+      e.stopPropagation();
+      var d = audio.duration || 0; if(!d) return;
       var rect = bar.getBoundingClientRect();
-      audio.currentTime = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * d;
+      var ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      audio.currentTime = ratio * d;
+      showTime();
     });
+    bar.addEventListener('keydown', function(e){
+      var d = audio.duration || 0; if(!d) return;
+      if(e.key === 'ArrowRight'){ e.preventDefault(); audio.currentTime = Math.min(d, audio.currentTime + 5); showTime(); }
+      else if(e.key === 'ArrowLeft'){ e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 5); showTime(); }
+      else if(e.key === 'Home'){ e.preventDefault(); audio.currentTime = 0; showTime(); }
+      else if(e.key === 'End'){ e.preventDefault(); audio.currentTime = d; showTime(); }
+    });
+    if(audio.readyState >= 1 && isFinite(audio.duration)) showTime();
     var api = { audio: audio, btn: btn };
     return api;
   });
+
+  /* ── 입금 계좌: 클릭 복사 + 일반 텍스트 선택 모두 지원 ── */
+  var acct = document.getElementById('acct');
+  var toast = document.getElementById('toast');
+  var toastTimer = null;
+  function showToast(msg){
+    if(!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 1900);
+  }
+  function fallbackCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try{ ok = document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copyAcct(){
+    var text = '토스뱅크 1000-2535-5662 박상준';
+    function done(ok){ showToast(ok ? '계좌번호를 복사했어요!' : '복사가 안 됐어요 — 길게 눌러 선택해 주세요'); }
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(fallbackCopy(text)); });
+    } else {
+      done(fallbackCopy(text));
+    }
+  }
+  if(acct){
+    acct.addEventListener('click', function(){
+      var sel = ''; try{ sel = window.getSelection ? String(window.getSelection()) : ''; }catch(e){}
+      if(sel) return; /* 드래그 선택은 그대로 선택 상태로 둔다 */
+      copyAcct();
+    });
+    acct.addEventListener('keydown', function(e){
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); copyAcct(); }
+    });
+  }
 })();
 </script>
 </body>

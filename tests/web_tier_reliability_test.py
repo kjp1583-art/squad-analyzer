@@ -4,8 +4,8 @@
 합성 시트(가짜 닉네임·PUUID)만 쓴다 — 실제 클랜원 닉네임은 넣지 않는다.
 
   ① 시간 감쇠 — 반감기 60일·최소 25% 하한. 같은 성적이면 최근 판이 평가에 더 세게 반영된다.
-  ② 매치 난이도 보정 — 판마다 양 팀 평균 티어로 기대승률(로지스틱)을 만들고, 열세 승리 가산·우세 패배 감산.
-     티어 기록이 없는 판은 0.5(중립).
+  ② 매치 난이도 보정 — 2026-12-18 제거(회의 세션 18 · 사장님 승인). 현재 내부티어를 입력으로 쓰는 순환 참조라
+     없어졌는지를 본다: _buildDiffExp·DIFF_GAIN 이 없고, 열세 팀 승리/우세 팀 패배가 승률을 따로 움직이지 않는다.
   ③ 솔랭 판수 신뢰도 — 솔랭 30판에서 1, 그 미만은 그만큼만. 솔랭 축 가중치가 같이 줄고 내전 지표가 비중을 가져간다.
   ④ 포지션 정규화·부포지션 감쇠 — 주 포지션은 '가장 많이 뛴 포지션'(설정 포지션이 아니다 · 뛴 기록이 없을 때만 설정 값).
      부포 판은 0.5배, AI점수는 주포지션 평균 대비로 보정.
@@ -203,7 +203,7 @@ PROBE = r"""(() => {
   try{ renderTiers(); }catch(e){}
   const P=n=>{ const a=ASSESSMENTS.get(n); if(!a) return null;
     return {label:a.label,tier:a.tier,games:a.games,score:a.detail?a.detail.score:null,
-      wr:a.detail?a.detail.wr:null,wrAdj:a.detail?a.detail.wrAdj:null,wrDiff:a.detail?a.detail.wrDiff:null,
+      wr:a.detail?a.detail.wr:null,wrAdj:a.detail?a.detail.wrAdj:null,wrDiff:a.detail?(a.detail.wrDiff===undefined?'none':a.detail.wrDiff):null,
       ai:a.detail?a.detail.ai:null,aiRaw:a.detail?a.detail.aiRaw:null,
       gap:a.implGap,diEff:a.diEff,dev:a.powerDev,soloRel:a.soloRel,rel:a.rel?a.rel.grade:null,
       relTitle:a.rel?a.rel.title:null,power:a.power==null?null:a.power}; };
@@ -219,21 +219,10 @@ PROBE = r"""(() => {
            w:OFFROLE_W, main:_MAIN_POS.get('부포#T')||null, declOnly:_MAIN_POS.get('선언만#T')||null};
   out.terms={full:_assessTerms({solo:1,ai:1,wr:1,solowr:1,mvp:1,tr:1},1).map(x=>x[0]),
              low:_assessTerms({solo:1,ai:1,wr:1,solowr:1,mvp:1,tr:1},0.2).map(x=>x[0])};
-  out.W={solo:W_SOLO,ai:W_AI,wr:W_WR,solowr:W_SOLOWR,mvp:W_MVP,troll:W_TROLL,border:TIER_POW_BORDER,urgent:TIER_POW_URGENT,gain:DIFF_GAIN,k:DIFF_K,grace:PDEV_GRACE};
+  out.W={solo:W_SOLO,ai:W_AI,wr:W_WR,solowr:W_SOLOWR,mvp:W_MVP,troll:W_TROLL,border:TIER_POW_BORDER,urgent:TIER_POW_URGENT,grace:PDEV_GRACE};
+  out.diffGone=(typeof _buildDiffExp==='undefined')&&(typeof DIFF_GAIN==='undefined')&&(typeof _DIFF_EXP==='undefined');
   out.players={};
   for(const n of ['최근이','옛날이','언더독','강자','저솔','고솔','부포','서폿에이','선언만']) out.players[n]=P(n+'#T');
-  let neutral=null;
-  for(const [,g] of GAMES_ALL){ if((g.rows||[]).some(r=>String(r['소환사명']||'').indexOf('무명')===0)){
-    neutral=(g.rows||[]).map(r=>{ const e=_DIFF_EXP.get(r); return e===undefined?'undefined':e; }); break; } }
-  out.neutral=neutral;
-  let pairs=0,bad=0;
-  for(const [,g] of GAMES_ALL){
-    const sd={};
-    for(const r of (g.rows||[])){ const e=_DIFF_EXP.get(r); if(e==null) continue; (sd[r['진영']]||(sd[r['진영']]=[])).push(e); }
-    const ks=Object.keys(sd); if(ks.length!==2) continue; pairs++;
-    if(Math.abs(sd[ks[0]][0]+sd[ks[1]][0]-1)>1e-9) bad++;
-  }
-  out.diff={pairs,bad};
   let capBad=0, relCount={상:0,중:0,하:0}, nRel=0, urgentBad=0, negGap=0, relNoTitle=0, sumRel=0;
   for(const [n,a] of ASSESSMENTS){
     if(a.detail&&a.diEff!=null&&a.powDevRaw!=null&&a.powStep){
@@ -285,15 +274,13 @@ def check(S):
     ok(rec and old and rec['score'] is not None and old['score'] is not None and rec['score'] > old['score'] + 0.1,
        '① 성적이 같아도 최근 판이 더 세게 반영(종합 z 최근이 %s > 옛날이 %s)' % (rec and rec['score'], old and old['score']))
 
-    # ② 난이도 보정
-    ok(S['diff']['pairs'] > 10 and S['diff']['bad'] == 0,
-       '② 기대승률은 양 팀 합이 1 (검사 %d판 · 어긋남 %d)' % (S['diff']['pairs'], S['diff']['bad']))
-    ok(S['neutral'] and all(v is None for v in S['neutral']), '② 티어 기록이 없는 판은 중립(null) %s' % (S['neutral'],))
+    # ② 난이도 보정 — 제거됨(2026-12-18)
+    ok(S['diffGone'], '② 난이도 보정(_buildDiffExp·DIFF_GAIN·_DIFF_EXP)이 웹에서 빠졌다')
     un, st = S['players']['언더독'], S['players']['강자']
-    ok(un and un['wrAdj'] is not None and un['wr'] is not None and un['wrAdj'] > un['wr'] + 5,
-       '② 열세 팀에서 이긴 사람은 난이도 보정 승률이 올라간다 (%s → %s)' % (un and un['wr'], un and un['wrAdj']))
-    ok(st and st['wrAdj'] is not None and st['wr'] is not None and st['wrAdj'] < st['wr'] - 5,
-       '② 우세 팀에서 진 사람은 내려간다 (%s → %s)' % (st and st['wr'], st and st['wrAdj']))
+    for nm, p in (('언더독', un), ('강자', st)):
+        ok(p and p['wrDiff'] == 'none', '② %s 카드에 난이도 초과성과(wrDiff) 칸이 없다 (%s)' % (nm, p and p['wrDiff']))
+        ok(p and p['wrAdj'] is not None and p['wr'] is not None and abs(p['wrAdj'] - p['wr']) <= 1,
+           '② %s 판정 승률 = 시간 가중 승률(난이도로 따로 안 움직임) (%s vs %s)' % (nm, p and p['wr'], p and p['wrAdj']))
 
     # ③ 솔랭 판수 신뢰도
     lo, hi = S['players']['저솔'], S['players']['고솔']
@@ -355,7 +342,6 @@ async def main():
         src = open(a.src, encoding='utf-8').read()
         MUT = [
             ('시간 감쇠 끄기', 'const TD_HALF_LIFE=60, TD_MIN_W=0.25;', 'const TD_HALF_LIFE=1e9, TD_MIN_W=1;'),
-            ('난이도 보정 끄기', 'const DIFF_K=6, DIFF_GAIN=0.25;', 'const DIFF_K=6, DIFF_GAIN=0;'),
             ('솔랭 신뢰도 끄기', 'const SOLO_REL_GAMES=30, SOLO_PEAK_ONLY=0.6;', 'const SOLO_REL_GAMES=0.0001, SOLO_PEAK_ONLY=1;'),
             ('부포지션 감쇠 끄기', 'const OFFROLE_W=0.5, POS_MIN_PLAYERS=4;', 'const OFFROLE_W=1, POS_MIN_PLAYERS=4;'),
             ('재배치 상한(pdev) 끄기', 'const PDEV_GRACE=0.5;', 'const PDEV_GRACE=99;'),
