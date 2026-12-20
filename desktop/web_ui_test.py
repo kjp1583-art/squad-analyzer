@@ -5098,7 +5098,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.1b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5453,7 +5453,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.1b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5477,7 +5477,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.1b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5501,7 +5501,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.1b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5607,7 +5607,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.1b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6487,7 +6487,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.40")
+            self.assertEqual(snap["app"]["version"], "84.40.1b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6686,6 +6686,20 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("window.dispatchEvent(new CustomEvent('squad:state'", self.js)
         self.assertIn("if (MDP.name) mdpRender();", self.pjs)
         self.assertIn("\"champScopes\": scopes,", self.ui)
+
+    def test_40_1b_ghost_briefing_tab_timer(self):
+        # [v84.40.1b 아리님 지시] 고스트밴픽왕 하위 탭 '브리핑' + 다음 브리핑 타이머
+        self.assertIn('data-gtab="brief"', self.pjs)
+        self.assertIn('>브리핑</button>', self.pjs)
+        self.assertIn("function briefSchedule()", self.pjs)
+        self.assertIn("function briefBodyHtml()", self.pjs)
+        self.assertIn("다음 브리핑", self.pjs)
+        self.assertIn("BRIEF_SPAWNS", self.pjs)
+        self.assertIn(".gb-row.is-next{", self.pcss)
+        # 코어 게임 시각 → 스냅샷 ghost.briefing
+        self.assertIn('_AHRI_OBJ_STATE["game_time"] = gtf', self.src)
+        self.assertIn('snap["ghost"]["briefing"]', self.src)
+        self.assertIn('"briefing": _briefing', self.ui)
 
 
 if __name__ == "__main__":

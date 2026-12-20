@@ -813,8 +813,12 @@ def ghost_json(ghost):
        데이터가 없으면 ready=False 안내만 보여 준다."""
     g = ghost if isinstance(ghost, dict) else {}
     ready = bool(g.get("ready", bool(g.get("bans") or g.get("picks"))))
+    _bf = g.get("briefing") if isinstance(g.get("briefing"), dict) else {}
+    _briefing = {"gameTime": _num(_bf.get("gameTime"), 0) if _bf.get("gameTime") is not None else None,
+                 "gameTimeAt": _num(_bf.get("gameTimeAt"), 0)}
     if not ready:
         return {"ready": False, "pro": bool(g.get("pro", True)), "title": "고스트밴픽왕",
+                "briefing": _briefing,
                 "note": _s(g.get("note") or "밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.", 140)}
     def _card(c, rank):
         if not isinstance(c, dict): return None
@@ -856,6 +860,7 @@ def ghost_json(ghost):
         "noban": ({"champ": _s(nb.get("champ"), 30), "eng": _s(nb.get("eng"), 30),
                    "icon": _s(nb.get("icon"), 200), "why": _s(_na_word(nb.get("why")), 60)} if nb and nb.get("champ") else None),
         "backtest": (g.get("backtest") if isinstance(g.get("backtest"), dict) else None),
+        "briefing": _briefing,
     }
     return out
 

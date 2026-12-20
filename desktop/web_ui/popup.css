@@ -2003,3 +2003,19 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
 @media (max-height:820px){
   .mdp-ranknote{padding:4px 8px; font-size:calc(10px * var(--fs))}
 }
+
+/* 🎙 [v84.40.1b] 고스트밴픽왕 '브리핑' 하위 탭 — 다음 브리핑 타이머 목록 */
+.gb-head{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.gb-clock{margin-left:auto; font-weight:900; color:var(--gold); white-space:nowrap}
+.gb-body{gap:4px}
+.gb-row{display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:8px;
+  border:1px solid var(--line); background:color-mix(in srgb, var(--card) 70%, transparent);
+  font-size:calc(10px * var(--fs)); color:var(--sub)}
+.gb-row .gb-at{font-weight:900; color:var(--mut); min-width:34px; text-align:right}
+.gb-row .gb-label{flex:1 1 auto; color:var(--text); font-weight:800}
+.gb-row .gb-left{font-weight:900; color:var(--gold); white-space:nowrap}
+.gb-row.is-next{border-color:color-mix(in srgb, var(--gold) 62%, var(--line));
+  background:linear-gradient(95deg, color-mix(in srgb, var(--gold) 14%, transparent), color-mix(in srgb, var(--card) 82%, transparent) 62%);
+  box-shadow:0 0 14px color-mix(in srgb, var(--gold) 18%, transparent)}
+.gb-row.is-done{opacity:.45}
+.gb-row.is-done .gb-left{color:var(--mut)}

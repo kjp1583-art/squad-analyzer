@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40"
+CURRENT_VERSION = "84.40.1b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -14471,6 +14471,9 @@ def _ahri_obj_sweep(game_key, gt, events=None, live=None):
         # [아리 요청 4] 미니맵 작업자가 볼 수 있게 — 앞으로 읽을 시각 · 지금 읽는 시각
         try: _AHRI_OBJ_STATE["upcoming"] = _ahri_brief_schedule(gtf, events, live)
         except Exception: pass
+        # 🎙 [v84.40.1b] 브리핑 탭 타이머 — 마지막 게임 시각을 스냅샷이 읽어 간다
+        _AHRI_OBJ_STATE["game_time"] = gtf
+        _AHRI_OBJ_STATE["game_time_at"] = time.time()
         if lines:
             _AHRI_OBJ_STATE["recent"] = (list(_AHRI_OBJ_STATE.get("recent") or []) + [gtf])[-AHRI_RECENT_KEEP:]
     if lines:
@@ -18603,6 +18606,14 @@ def _web_snapshot():
         user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs(),
         member_detail=_member_detail, champ_icon_base="assets/champs",
         pro=_web_pro_user(), tier_fn=tier_of)      # 🎖 [21차 id 271] 카드에 내부티어 표기
+    # 🎙 [v84.40.1b] 브리핑 탭 타이머 기준 게임 시각 (아리 프리셋 감지 루프가 기록)
+    try:
+        _gt = _AHRI_OBJ_STATE.get("game_time")
+        if _gt is not None and isinstance(snap.get("ghost"), dict):
+            snap["ghost"]["briefing"] = {"gameTime": float(_gt),
+                                         "gameTimeAt": float(_AHRI_OBJ_STATE.get("game_time_at") or 0)}
+    except Exception:
+        pass
     # 🦊 [v84.38.14b id 450·452] 아리 프리셋 전용 시너지 3종(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)
     try:
         snap["synergy_ahri"] = _web_synergy_ahri(_gui.get("blue"), _gui.get("red"))

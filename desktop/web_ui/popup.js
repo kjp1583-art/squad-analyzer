@@ -1994,6 +1994,74 @@
       .map((s) => ({ name: s.name, pos: s.pos || 'NONE', posLabel: s.posLabel || POS_LABEL[s.pos] || '' }));
   }
 
+
+  // 🎙 [v84.40.1b 아리님 지시] 고스트밴픽왕 하위 탭 '브리핑' — 인게임 시작부터
+  //    어떤 브리핑이 언제 나올지 타이머로 표시한다. 시각 표는 코어 아리 프리셋
+  //    젠 브리핑 상수(AHRI_OBJ_*·AHRI_CRAB_FIRST·AHRI_CANNON_TIMES)와 같은 값이다.
+  const BRIEF_LEADS = [[90, '1분 30초'], [60, '1분'], [30, '30초'], [10, '10초']];
+  const BRIEF_SPAWNS = [
+    ['바위게', 175], ['용', 300], ['유충', 480], ['전령', 900], ['바론', 1200],
+  ];
+  const BRIEF_CANNON = [90, 180, 270, 360, 450, 540, 630, 720, 810, 865];
+  let briefClockBase = null;   // {gameSec, wallMs, live} — 인게임/미리보기 타이머 기준점
+
+  function briefSchedule() {
+    const items = [];
+    BRIEF_SPAWNS.forEach(([name, spawn]) => {
+      BRIEF_LEADS.forEach(([lead, lbl]) => {
+        items.push({ at: spawn - lead, label: name + ' ' + lbl, kind: 'obj', spawn });
+      });
+    });
+    BRIEF_CANNON.forEach((t) => items.push({ at: t, label: '대포라인', kind: 'cannon', spawn: t }));
+    const st = (S.snap && S.snap.settings) || {};
+    if (st.minimapBrief) {
+      const iv = Math.max(5, Math.min(60, Number(st.minimapInterval) || 30));
+      for (let t = iv; t <= 1200; t += iv) items.push({ at: t, label: '미니맵', kind: 'minimap', spawn: t });
+    }
+    return items.sort((a, b) => a.at - b.at || a.spawn - b.spawn);
+  }
+
+  function briefGameSec() {
+    const g = (S.snap && S.snap.ghost) || {};
+    const bf = g.briefing || {};
+    const now = Date.now();
+    if (Number.isFinite(Number(bf.gameTime)) && bf.gameTime != null) {
+      const at = Number(bf.gameTimeAt) || 0;
+      return { sec: Math.max(0, Number(bf.gameTime) + (at ? (now / 1000 - at) : 0)), live: true };
+    }
+    const phase = String(((S.snap && S.snap.app) || {}).phase || '');
+    if (!briefClockBase || briefClockBase.phase !== phase) {
+      briefClockBase = { gameSec: 0, wallMs: now, phase };
+    }
+    return { sec: briefClockBase.gameSec + (now - briefClockBase.wallMs) / 1000, live: phase === 'INGAME' };
+  }
+
+  function briefClockText(sec) {
+    const t = Math.max(0, Math.round(sec));
+    return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  }
+
+  function briefBodyHtml() {
+    const clock = briefGameSec();
+    const items = briefSchedule();
+    const nextIdx = items.findIndex((it) => it.at > clock.sec);
+    const rows = items.map((it, i) => {
+      const left = it.at - clock.sec;
+      const cls = i === nextIdx ? ' is-next' : (left <= 0 ? ' is-done' : '');
+      const leftTxt = left <= 0 ? '완료' : ('-' + briefClockText(left));
+      return `<div class="gb-row${cls}" data-brief-at="${it.at}">`
+        + `<span class="gb-at">${briefClockText(it.at)}</span>`
+        + `<b class="gb-label">${esc(it.label)}</b>`
+        + `<span class="gb-left">${leftTxt}</span></div>`;
+    }).join('');
+    const next = nextIdx >= 0 ? items[nextIdx] : null;
+    const head = next
+      ? `다음 브리핑 <b>${esc(next.label)}</b> · 게임 ${briefClockText(next.at)} · <b>-${briefClockText(next.at - clock.sec)}</b>`
+      : '예정된 브리핑을 모두 지났어요';
+    return `<p class="gp-objective gb-head">${head}<span class="gb-clock">${clock.live ? '인게임' : '미리보기'} ${briefClockText(clock.sec)}</span></p>`
+      + `<div class="gp-body gb-body">${rows}</div>`;
+  }
+
   function renderGhost(g) {
     const box = $('#ghostPanel');
     if (!box) return;
@@ -2007,12 +2075,12 @@
         + `<span class="gp-pro">스해분PRO</span><p>${esc(txt)}</p></div></div>`;
       return;
     }
-    const mode = S.gtab || g.mode || 'ban';
+    const mode = (S.gtab === 'brief' || S.gtab === 'pick' || S.gtab === 'ban') ? S.gtab : (g.mode || 'ban');
     const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';
     const pos = S.gpos || 'ALL';
     const mem = S.gmem || '';
     const enemies = ghostEnemies(g);
-    const sig = JSON.stringify([g, mode, cat, pos, mem, enemies]);
+    const sig = JSON.stringify([g, mode, cat, pos, mem, enemies, mode === 'brief' ? Math.floor(briefGameSec().sec) : 0]);
     if (box._sig === sig) return;
     box._sig = sig;
     // [11차 id 195-4] 밴·픽·포지션별·적팀 멤버별 — 어느 탭/필터를 눌러도 최소 5개는 보여 준다
@@ -2074,8 +2142,10 @@
       <div class="gp-tabs" role="tablist" aria-label="추천 종류">
         <button class="gp-tab${mode === 'ban' ? ' is-on' : ''}" type="button" data-gtab="ban" role="tab" aria-selected="${mode === 'ban'}">밴 추천<span class="gp-n">${banN}</span></button>
         <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${pickN}</span></button>
+        <button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
+      ${mode === 'brief' ? briefBodyHtml() : `
       <div class="gp-cats" role="group" aria-label="추천 기준">
         <button class="gp-cat${cat === 'all' ? ' is-on' : ''}" type="button" data-gcat="all">전체</button>
         <button class="gp-cat${cat === 'pos' ? ' is-on' : ''}" type="button" data-gcat="pos">포지션별</button>
@@ -2088,7 +2158,7 @@
       <div class="gp-body">
         ${cards.map((c, i) => cardHtml(Object.assign({}, c, { rank: i + 1 }))).join('') || '<div class="gh-empty"><p>이 기준에 맞는 추천이 없어요</p></div>'}
         ${(mode === 'ban' && nb) ? `<p class="gp-noban">🚫 <b>${esc(nb.champ)}</b> — ${esc(nb.why || '')}</p>` : ''}
-      </div>
+      </div>`}
       <footer class="gh-foot">
         <span class="conf high">상</span><span class="conf mid">중</span><span class="conf low">하</span>
         <em>확신도 = 표본 수 · Top1 격차 · 근거 일치도</em>
@@ -2493,7 +2563,7 @@
       gp._bound = true;
       gp.addEventListener('click', (e) => {
         const gt = e.target.closest('[data-gtab]');
-        if (gt) { S.gtab = gt.dataset.gtab === 'pick' ? 'pick' : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
+        if (gt) { S.gtab = ['pick', 'brief'].indexOf(gt.dataset.gtab) >= 0 ? gt.dataset.gtab : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
         const gc = e.target.closest('[data-gcat]');
         if (gc) {
           S.gcat = gc.dataset.gcat === 'pos' || gc.dataset.gcat === 'member' ? gc.dataset.gcat : 'all';
@@ -2614,13 +2684,17 @@
   }
 
   window.addEventListener('squad:state', (e) => applyState(e && e.detail));
+  // 🎙 [v84.40.1b] 브리핑 탭 카운트다운 — 1초마다 다시 그린다(탭이 열려 있을 때만)
+  setInterval(() => {
+    if (S.view === 'ghost' && S.gtab === 'brief' && !S.collapsed) renderGhost(S.snap && S.snap.ghost);
+  }, 1000);
 
   window.__mpop = {
     open, close, closeAll, setTab, openGraphModal, closeGraphModal, drawHex, buildLobby, applyState,
     // 🏗️ [19차 id 260] 설정창을 열 때 팝업을 전부 닫는 통로(검사·다른 화면에서도 호출)
     closeAllPanels: () => { closeAll(); if (MDP.name) mdpClose(); },
     ordinal, axisPos, metricCeil, mdpOpen,
-    renderGhost, setGhostTab: (t) => { S.gtab = t === 'pick' ? 'pick' : 'ban'; renderGhost(S.snap && S.snap.ghost); },
+    renderGhost, briefSchedule, setGhostTab: (t) => { S.gtab = ['pick', 'brief'].indexOf(t) >= 0 ? t : 'ban'; renderGhost(S.snap && S.snap.ghost); },
     setLane: (lane, main) => {                       // [15차 id 229] 검사용 — 탭 상태를 직접 세팅
       const k = String(lane || '').toUpperCase();
       S.lane = LANE_TABS.some((t) => t.k === k) ? k : null;
