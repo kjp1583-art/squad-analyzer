@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.3b"
+CURRENT_VERSION = "84.40.4b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -18450,13 +18450,80 @@ def _web_demo_overlay(snap):
     for _k in ("teams", "synergy", "synergy_ahri", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
         if demo.get(_k) is not None:
             out[_k] = demo[_k]
-    # 🧪 [v84.40.2b id 508] 더미 멤버 순서를 구성 규칙(솔랭 보유·티어 높은 순)으로 정렬
+    # 🧪 [v84.40.2b id 508 → v84.40.4b id 517] 더미 구성 규칙을 대기실 슬롯까지 적용.
+    #    종전에는 members 순서만 바꿔 슬롯(솔랭 티어 표기)이 그대로였다 — 규칙이
+    #    화면에 적용되지 않은 원인. 뽑힌 멤버로 양 팀 슬롯을 다시 만들고,
+    #    시너지도 대기실 10명 안의 쌍만 남긴다(대기실 외 인원 제외).
+    _picked = []
     try:
         _picked = _web_demo_pick_members(demo.get("members") or {})
         if _picked:
             out["members"] = {m["name"]: m for m, _lane in _picked}
     except Exception:
-        pass
+        _picked = []
+    if _picked:
+        try:
+            _slot_by_name = {}
+            for _team in (demo.get("teams") or {}).values():
+                for _sl in (_team or {}).get("slots") or []:
+                    if _sl.get("name"):
+                        _slot_by_name[_sl["name"]] = _sl
+            _pos_label = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
+                          "BOTTOM": "원딜", "UTILITY": "서폿"}
+            _teams = {}
+            for _side, _chunk in (("blue", _picked[:5]), ("red", _picked[5:10])):
+                _slots = []
+                for _m, _lane in _chunk:
+                    _sl = dict(_slot_by_name.get(_m["name"]) or {})
+                    _sl.update({
+                        "empty": False, "side": _side, "name": _m["name"],
+                        "pos": _lane, "posKey": _lane,
+                        "posLabel": _pos_label.get(_lane, _m.get("posLabel") or ""),
+                        "posTag": _pos_label.get(_lane, ""),
+                        "tier": _m.get("tier") or _sl.get("tier") or "UNRANKED",
+                        "tierLabel": _m.get("tierLabel") or _sl.get("tierLabel") or "언랭",
+                        "lp": _m.get("lp") or 0,
+                        "itier": _m.get("internalTier") or _sl.get("itier") or "",
+                        "games": _m.get("games") or _sl.get("games") or 0,
+                        "records": _m.get("records") or _sl.get("records") or "",
+                    })
+                    _slots.append(_sl)
+                _base = dict((demo.get("teams") or {}).get(_side) or {})
+                _base["slots"] = _slots
+                _teams[_side] = _base
+            out["teams"] = _teams
+        except Exception:
+            pass
+        try:
+            _names = {m["name"] for m, _l in _picked}
+            _short = {str(n).split("#")[0].strip() for n in _names}
+            def _inside(nm):
+                nm = str(nm or "")
+                return nm in _names or nm.split("#")[0].strip() in _short
+            _sa = out.get("synergy_ahri")
+            if isinstance(_sa, dict):
+                _sa = dict(_sa)
+                for _k in ("good", "bad", "nemesis"):
+                    _card = dict(_sa.get(_k) or {})
+                    _pairs = [q for q in (_card.get("pairs") or [])
+                              if _inside(q.get("a")) and _inside(q.get("b"))]
+                    _card["pairs"] = _pairs
+                    _card["lines"] = [ln for ln in (_card.get("lines") or [])
+                                      if ln.startswith("-") or any(
+                                          str(q.get("a", "")).split("#")[0].strip() in ln
+                                          and str(q.get("b", "")).split("#")[0].strip() in ln
+                                          for q in _pairs)] or ["- 특이사항 없음"]
+                    _card["quiet"] = not _pairs
+                    _sa[_k] = _card
+                _per = dict(_sa.get("personal") or {})
+                for _k in ("syn", "h2h"):
+                    _per[_k] = {nm: [q for q in (lst or []) if _inside(q.get("name"))]
+                                for nm, lst in (_per.get(_k) or {}).items() if _inside(nm)}
+                _per["members"] = [q for q in (_per.get("members") or []) if _inside(q.get("name"))]
+                _sa["personal"] = _per
+                out["synergy_ahri"] = _sa
+        except Exception:
+            pass
     # 🎖 [23차 id 291] 미리보기 슬롯에 itier가 비어 있으면 members.internalTier·tier_of로 채운다.
     #    demo_state*.json이 itier 도입(21차) 전 스냅샷이라 전원 '언랭'만 뜨고 내부티어 배지가
     #    통째로 빠졌던 문제 — 데이터 파일을 고쳐도 다음 재생성에서 또 빠지지 않게 여기서 받친다.
@@ -18626,10 +18693,15 @@ def _web_synergy_ahri(blue_rows, red_rows):
         for _k in list(_bucket):
             _bucket[_k].sort(key=lambda x: (-x["wr"], -x["games"], x["name"]))
             _bucket[_k] = _bucket[_k][:60]
+    # 🦊 [v84.40.4b id 517] 시너지에 대기실 외 인원이 뜨던 문제 — 파트너도 대기실 10명만.
+    _wait_short = {str(nm).split("#")[0].strip() for nm, _k, _sd in (blue + red)}
+    def _wait_only(lst):
+        return [q for q in (lst or [])
+                if str(q.get("name") or "").split("#")[0].strip() in _wait_short]
     personal = {
         "members": [{"name": nm, "side": side} for nm, _k, side in (blue + red)],
-        "syn": {nm: _psyn.get(k, []) for nm, k, _side in (blue + red)},
-        "h2h": {nm: _ph2h.get(k, []) for nm, k, _side in (blue + red)},
+        "syn": {nm: _wait_only(_psyn.get(k, [])) for nm, k, _side in (blue + red)},
+        "h2h": {nm: _wait_only(_ph2h.get(k, [])) for nm, k, _side in (blue + red)},
     }
 
     def _card(key, title, icon, tone, empty_pill, pairs, fmt):

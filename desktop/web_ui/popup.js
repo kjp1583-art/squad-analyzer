@@ -2018,25 +2018,49 @@
   //    젠 브리핑 상수(AHRI_OBJ_*·AHRI_CRAB_FIRST·AHRI_CANNON_TIMES)와 같은 값이다.
   const BRIEF_LEADS = [[90, '1분 30초'], [60, '1분'], [30, '30초'], [10, '10초']];
   const BRIEF_SPAWNS = [
-    ['바위게', 175], ['용', 300], ['유충', 480], ['전령', 900], ['바론', 1200],
+    ['바위게', 175, 'crab'], ['용', 300, 'dragon'], ['유충', 480, 'grub'],
+    ['전령', 900, 'herald'], ['바론', 1200, 'baron'],
   ];
   const BRIEF_CANNON = [90, 180, 270, 360, 450, 540, 630, 720, 810, 865];
-  let briefClockBase = null;   // {gameSec, wallMs, live} — 인게임/미리보기 타이머 기준점
+  // 🎙 [v84.40.4b id 516] 브리핑 하위 탭 7개 · 기본 '전체'
+  const BRIEF_TABS = [
+    ['all', '전체'], ['minimap', '미니맵'], ['crab', '바위게'], ['grub', '유충'],
+    ['herald', '전령'], ['baron', '바론'], ['dragon', '용'],
+  ];
+  const BRIEF_START = 45;   // [id 516-3] 아리 프리셋 브리핑은 게임 45초부터
+  let briefClockBase = null;   // {gameSec, wallMs, phase} — 인게임 타이머 기준점
 
   function briefSchedule() {
     const items = [];
-    BRIEF_SPAWNS.forEach(([name, spawn]) => {
+    BRIEF_SPAWNS.forEach(([name, spawn, cat]) => {
       BRIEF_LEADS.forEach(([lead, lbl]) => {
-        items.push({ at: spawn - lead, label: name + ' ' + lbl, kind: 'obj', spawn });
+        items.push({ at: spawn - lead, label: name + ' ' + lbl, kind: 'obj', cat, cats: [cat], spawn });
       });
     });
-    BRIEF_CANNON.forEach((t) => items.push({ at: t, label: '대포라인', kind: 'cannon', spawn: t }));
+    BRIEF_CANNON.forEach((t) => items.push({ at: t, label: '대포라인', kind: 'cannon', cat: 'cannon', cats: ['cannon'], spawn: t }));
     const st = (S.snap && S.snap.settings) || {};
     if (st.minimapBrief) {
       const iv = Math.max(5, Math.min(60, Number(st.minimapInterval) || 30));
-      for (let t = iv; t <= 1200; t += iv) items.push({ at: t, label: '미니맵', kind: 'minimap', spawn: t });
+      for (let t = BRIEF_START; t <= 1200; t += iv) {
+        items.push({ at: t, label: '미니맵', kind: 'minimap', cat: 'minimap', cats: ['minimap'], spawn: t });
+      }
     }
-    return items.sort((a, b) => a.at - b.at || a.spawn - b.spawn);
+    // [id 516-8] 중복 제외 재작성 — 45초 전 제외, 오브젝트·대포 앞뒤 5초 미니맵 제외
+    //   (코어 규칙과 동일), 같은 시각은 한 줄로 합쳐 중복 재생하지 않는다.
+    const prio = { obj: 0, cannon: 1, minimap: 2 };
+    const kept = items.filter((it) => it.at >= BRIEF_START).filter((it) => {
+      if (it.kind !== 'minimap') return true;
+      return !items.some((o) => o.kind !== 'minimap' && Math.abs(o.at - it.at) <= 5);
+    }).sort((a, b) => a.at - b.at || prio[a.kind] - prio[b.kind] || a.spawn - b.spawn);
+    const out = [];
+    kept.forEach((it) => {
+      const prev = out[out.length - 1];
+      if (prev && prev.at === it.at) {
+        if (prev.label.indexOf(it.label) < 0) prev.label += ' · ' + it.label;
+        it.cats.forEach((c) => { if (prev.cats.indexOf(c) < 0) prev.cats.push(c); });
+      } else out.push(it);
+    });
+    return out;
   }
 
   function briefGameSec() {
@@ -2048,10 +2072,12 @@
       return { sec: Math.max(0, Number(bf.gameTime) + (at ? (now / 1000 - at) : 0)), live: true };
     }
     const phase = String(((S.snap && S.snap.app) || {}).phase || '');
+    // [id 516-2] 대기실에 들어가자마자 타이머가 도는 버그 수정 — 인게임 전에는 멈춰 있는다.
+    if (phase !== 'INGAME') { briefClockBase = null; return { sec: 0, live: false, waiting: true }; }
     if (!briefClockBase || briefClockBase.phase !== phase) {
       briefClockBase = { gameSec: 0, wallMs: now, phase };
     }
-    return { sec: briefClockBase.gameSec + (now - briefClockBase.wallMs) / 1000, live: phase === 'INGAME' };
+    return { sec: briefClockBase.gameSec + (now - briefClockBase.wallMs) / 1000, live: true };
   }
 
   function briefClockText(sec) {
@@ -2061,23 +2087,31 @@
 
   function briefBodyHtml() {
     const clock = briefGameSec();
-    const items = briefSchedule();
+    const tab = BRIEF_TABS.some(([k]) => k === S.gbrief) ? S.gbrief : 'all';
+    const all = briefSchedule();
+    const items = tab === 'all' ? all : all.filter((it) => it.cats.indexOf(tab) >= 0);
     const nextIdx = items.findIndex((it) => it.at > clock.sec);
     const rows = items.map((it, i) => {
       const left = it.at - clock.sec;
-      const cls = i === nextIdx ? ' is-next' : (left <= 0 ? ' is-done' : '');
-      const leftTxt = left <= 0 ? '완료' : ('-' + briefClockText(left));
-      return `<div class="gb-row${cls}" data-brief-at="${it.at}">`
+      const cls = i === nextIdx ? ' is-next' : (left <= 0 && !clock.waiting ? ' is-done' : '');
+      const leftTxt = clock.waiting ? '대기' : (left <= 0 ? '완료' : ('-' + briefClockText(left)));
+      const colorCls = it.cats.map((c) => ' gb-' + c).join('');
+      return `<div class="gb-row${cls}${colorCls}" data-brief-at="${it.at}">`
         + `<span class="gb-at">${briefClockText(it.at)}</span>`
         + `<b class="gb-label">${esc(it.label)}</b>`
         + `<span class="gb-left">${leftTxt}</span></div>`;
     }).join('');
     const next = nextIdx >= 0 ? items[nextIdx] : null;
-    const head = next
-      ? `다음 브리핑 <b>${esc(next.label)}</b> · 게임 ${briefClockText(next.at)} · <b>-${briefClockText(next.at - clock.sec)}</b>`
-      : '예정된 브리핑을 모두 지났어요';
-    return `<p class="gp-objective gb-head">${head}<span class="gb-clock">${clock.live ? '인게임' : '미리보기'} ${briefClockText(clock.sec)}</span></p>`
-      + `<div class="gp-body gb-body">${rows}</div>`;
+    const head = clock.waiting
+      ? `게임 시작 전 — 브리핑은 게임 ${briefClockText(BRIEF_START)}부터 나와요`
+      : (next
+        ? `다음 브리핑 <b>${esc(next.label)}</b> · 게임 ${briefClockText(next.at)} · <b>-${briefClockText(next.at - clock.sec)}</b>`
+        : '예정된 브리핑을 모두 지났어요');
+    const subTabs = BRIEF_TABS.map(([k, l]) =>
+      `<button class="gp-chip${tab === k ? ' is-on' : ''}" type="button" data-gbrief="${k}" role="tab" aria-selected="${tab === k}">${l}</button>`).join('');
+    return `<div class="gp-chips gb-tabs" role="tablist" aria-label="브리핑 종류">${subTabs}</div>`
+      + `<p class="gp-objective gb-head">${head}<span class="gb-clock">${clock.live ? '인게임' : '대기 중'} ${briefClockText(clock.sec)}</span></p>`
+      + `<div class="gp-body gb-body">${rows || '<div class="gh-empty"><p>이 종류의 브리핑이 없어요</p></div>'}</div>`;
   }
 
   function renderGhost(g) {
@@ -2087,13 +2121,14 @@
     //    브리핑 하위 탭·타이머는 항상 열리고 작동한다 — 패널 전체를 빈 화면으로 막지 않는다.
     const ready = !!(g && g.ready !== false);
     if (!g) g = { ready: false, title: '고스트밴픽왕', note: '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.' };
-    const mode = (S.gtab === 'brief' || S.gtab === 'pick' || S.gtab === 'ban')
-      ? S.gtab : (ready ? (g.mode || 'ban') : 'brief');
+    const ahriPreset = displayPreset() === 'ahri';   // [id 516-1] 브리핑 탭은 아리 프리셋 전용
+    const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban')
+      ? S.gtab : (ready ? (g.mode || 'ban') : (ahriPreset ? 'brief' : 'ban'));
     const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';
     const pos = S.gpos || 'ALL';
     const mem = S.gmem || '';
     const enemies = ghostEnemies(g);
-    const sig = JSON.stringify([g, mode, cat, pos, mem, enemies, mode === 'brief' ? Math.floor(briefGameSec().sec) : 0]);
+    const sig = JSON.stringify([g, mode, cat, pos, mem, enemies, S.gbrief || 'all', ahriPreset, mode === 'brief' ? Math.floor(briefGameSec().sec) : 0]);
     if (box._sig === sig) return;
     box._sig = sig;
     // [11차 id 195-4] 밴·픽·포지션별·적팀 멤버별 — 어느 탭/필터를 눌러도 최소 5개는 보여 준다
@@ -2155,7 +2190,7 @@
       <div class="gp-tabs" role="tablist" aria-label="추천 종류">
         <button class="gp-tab${mode === 'ban' ? ' is-on' : ''}" type="button" data-gtab="ban" role="tab" aria-selected="${mode === 'ban'}">밴 추천<span class="gp-n">${banN}</span></button>
         <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${pickN}</span></button>
-        <button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>
+        ${ahriPreset ? `<button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>` : ''}
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
       ${mode === 'brief' ? briefBodyHtml() : (!ready
@@ -2179,6 +2214,15 @@
         <em>확신도 = 표본 수 · Top1 격차 · 근거 일치도</em>
         ${g.logId ? `<span class="gh-log">로그 #${esc(g.logId)}</span>` : ''}
       </footer>`;
+    // [id 516-4] 브리핑이 재생되면 목록이 다음 브리핑으로 자동 이동
+    if (mode === 'brief') {
+      const nx = box.querySelector('.gb-row.is-next');
+      const key = nx ? nx.getAttribute('data-brief-at') : '';
+      if (nx && box._briefNext !== key) {
+        box._briefNext = key;
+        if (nx.scrollIntoView) nx.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    } else box._briefNext = '';
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -2577,6 +2621,8 @@
     if (gp && !gp._bound) {
       gp._bound = true;
       gp.addEventListener('click', (e) => {
+        const gb = e.target.closest('[data-gbrief]');
+        if (gb) { S.gbrief = gb.dataset.gbrief || 'all'; renderGhost(S.snap && S.snap.ghost); return; }
         const gt = e.target.closest('[data-gtab]');
         if (gt) { S.gtab = ['pick', 'brief'].indexOf(gt.dataset.gtab) >= 0 ? gt.dataset.gtab : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
         const gc = e.target.closest('[data-gcat]');

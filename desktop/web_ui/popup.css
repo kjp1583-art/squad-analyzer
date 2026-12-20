@@ -2052,3 +2052,12 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
 @keyframes mpopVsXfadeOut{from{opacity:1} to{opacity:0}}
 @keyframes mpopVsXfadeIn{from{opacity:0} to{opacity:1}}
 html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in{animation:none}
+
+/* 🎙 [v84.40.4b id 516] 브리핑 하위 탭·색상 — 바위게 초록 / 유충·전령·바론 보라 / 용 빨강 */
+.gb-tabs{flex-wrap:wrap}
+.gb-row.gb-crab .gb-label{color:#3ddc84}
+.gb-row.gb-grub .gb-label,.gb-row.gb-herald .gb-label,.gb-row.gb-baron .gb-label{color:#b388ff}
+.gb-row.gb-dragon .gb-label{color:#ff5a5a}
+.gb-row.gb-crab{border-left:3px solid #3ddc84}
+.gb-row.gb-grub,.gb-row.gb-herald,.gb-row.gb-baron{border-left:3px solid #b388ff}
+.gb-row.gb-dragon{border-left:3px solid #ff5a5a}
