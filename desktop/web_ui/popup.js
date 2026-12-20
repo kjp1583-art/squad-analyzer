@@ -2035,7 +2035,6 @@
     ['grub', '유충'], ['herald', '전령'], ['baron', '바론'], ['dragon', '용'],
   ];
   const BRIEF_START = 45;   // [id 516-3] 아리 프리셋 브리핑은 게임 45초부터
-  let briefClockBase = null;   // {gameSec, wallMs, phase} — 인게임 타이머 기준점
 
   function briefSchedule() {
     const items = [];
@@ -2071,27 +2070,21 @@
   }
 
   function briefGameSec() {
+    // [회의 id 212] 타이머 판정은 백엔드 단일 출처(ghost.briefing.isInGame/source/startedAt)만 읽는다.
+    //   상태 문구·phase 정규식 추측은 쓰지 않는다(1인 설정·매칭 게임에서 문구가 달라 멈추던 원인).
+    //   source=live 면 실게임 시각, source=demo 면 진입 시각(startedAt) 기준 합성 시계.
     const g = (S.snap && S.snap.ghost) || {};
     const bf = g.briefing || {};
     const now = Date.now();
-    // [v84.40.5b id 522-4] 인게임 시작 시 타이머 미작동 수정 —
-    //   ① 지난 판의 낡은 gameTime(15초 이상 지난 기록)은 버린다(새 판에서 멈춘 값으로 고정되던 문제).
-    //   ② 매칭 게임은 상태 문구가 '매칭 게임'이라 phase 가 INGAME 이 아니어서 영원히 '대기 중'이었다
-    //      → 상태 문구로도 인게임을 판정한다.
+    if (!bf.isInGame) return { sec: 0, live: false, waiting: true };
     const _at = Number(bf.gameTimeAt) || 0;
-    if (bf.gameTime != null && Number.isFinite(Number(bf.gameTime)) && _at && (now / 1000 - _at) <= 15) {
+    if (bf.source === 'live' && bf.gameTime != null && Number.isFinite(Number(bf.gameTime))
+        && _at && (now / 1000 - _at) <= 15) {
       return { sec: Math.max(0, Number(bf.gameTime) + (now / 1000 - _at)), live: true };
     }
-    const _app = (S.snap && S.snap.app) || {};
-    const phase = String(_app.phase || '');
-    const _status = String(_app.status || '');
-    const inGame = phase === 'INGAME' || /인게임|매칭 게임|기록 중/.test(_status);
-    // [id 516-2] 대기실에 들어가자마자 타이머가 도는 버그 수정 — 인게임 전에는 멈춰 있는다.
-    if (!inGame) { briefClockBase = null; return { sec: 0, live: false, waiting: true }; }
-    if (!briefClockBase || briefClockBase.phase !== phase) {
-      briefClockBase = { gameSec: 0, wallMs: now, phase };
-    }
-    return { sec: briefClockBase.gameSec + (now - briefClockBase.wallMs) / 1000, live: true };
+    const started = Number(bf.startedAt) || 0;
+    if (started) return { sec: Math.max(0, now / 1000 - started), live: true };
+    return { sec: 0, live: true };
   }
 
   function briefClockText(sec) {

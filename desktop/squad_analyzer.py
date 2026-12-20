@@ -14184,6 +14184,131 @@ _AHRI_OBJ_GUARD = threading.Lock()
 _AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set(), "recent": [], "upcoming": [],
                    "running": False, "last_tick": 0.0}   # [21차] running=감지 루프 살아 있음 · last_tick=LCU 폴링이 마지막으로 알린 시각
 
+# 🎙 [회의 id 212] 브리핑 타이머 판정은 백엔드 단일 출처 — 프론트는 상태 문구/phase 를 추측하지 않는다.
+#   · 1인 사용자 설정·매칭 게임·로스터 미확정에서도 인게임(InProgress/Reconnect)이면 타이머는 돈다.
+#     (종전에는 is_valid_game·로스터 게이트에 걸려 _ahri_obj_tick 자체가 안 불렸고, 프론트 정규식이
+#      상태 문구를 못 맞히면 영원히 '대기 중'이었다 — 5b 수정이 실기에서 안 먹은 경로)
+#   · 실게임 시각(2999 gameTime, 15초 이내 신선)이 있으면 source=live, 없으면 진입 시각 기준
+#     합성 시계(source=demo)로 즉시 시작하고 live 가 들어오면 그 값으로 교체한다.
+#   · 재진입/새로고침은 기준 시각을 리셋하지 않고(같은 판 키), 로비·대기실 복귀에서만 초기화한다.
+_BRIEF_CLOCK_GUARD = threading.Lock()
+_BRIEF_CLOCK_STATE = {"is_in_game": False, "source": "", "started_at": 0.0, "game_key": "",
+                      "game_time": None, "game_time_at": 0.0, "last_tick": 0.0,
+                      "last_live_try": 0.0, "diag_key": ""}
+_BRIEF_CLOCK_IN = ("InProgress", "Reconnect")
+_BRIEF_CLOCK_OUT = ("Lobby", "ChampSelect", "Matchmaking", "ReadyCheck", "None",
+                    "PreEndOfGame", "WaitingForStats", "EndOfGame")
+
+
+def _brief_clock_update(state, phase, now, game_key="", game_time=None, game_time_at=0.0):
+    """브리핑 타이머 상태 전이(순수 함수 — 테스트가 그대로 실행한다) → 스냅샷용 dict.
+       state 는 제자리에서 갱신한다. 반환: {isInGame, source, startedAt, gameTime, gameTimeAt}."""
+    phase = str(phase or "")
+    now = float(now or 0.0)
+    game_key = str(game_key or "")
+    try:
+        gt = float(game_time) if game_time is not None else None
+    except Exception:
+        gt = None
+    try:
+        gt_at = float(game_time_at or 0.0)
+    except Exception:
+        gt_at = 0.0
+    fresh_live = gt is not None and gt_at > 0 and (now - gt_at) <= 15.0
+    if phase in _BRIEF_CLOCK_IN:
+        new_game = (not state.get("is_in_game")
+                    or (game_key and state.get("game_key") and game_key != state.get("game_key")))
+        if new_game:
+            state["started_at"] = now
+            state["game_time"] = None
+            state["game_time_at"] = 0.0
+        state["is_in_game"] = True
+        if game_key:
+            state["game_key"] = game_key
+        if fresh_live:
+            state["game_time"] = gt
+            state["game_time_at"] = gt_at
+            state["started_at"] = gt_at - gt   # 합성 시계 기준점도 실게임 시각으로 맞춘다
+    elif phase in _BRIEF_CLOCK_OUT:
+        state["is_in_game"] = False
+        state["started_at"] = 0.0
+        state["game_key"] = ""
+        state["game_time"] = None
+        state["game_time_at"] = 0.0
+    # GameStart(로딩)·알 수 없는 phase 는 직전 판정을 유지한다(로딩 중 타이머가 먼저 돌지 않게,
+    # 재접속 로딩에서 기준 시각이 리셋되지 않게).
+    state["last_tick"] = now
+    live_gt, live_at = state.get("game_time"), float(state.get("game_time_at") or 0.0)
+    if live_gt is None or (now - live_at) > 15.0:
+        live_gt, live_at = None, 0.0
+    is_in = bool(state.get("is_in_game"))
+    source = ("live" if live_gt is not None else "demo") if is_in else ""
+    state["source"] = source
+    started = float(state.get("started_at") or 0.0)
+    if is_in and live_gt is not None:
+        started = live_at - float(live_gt)   # 실게임 시각이 합성 시계를 덮는다(역방향 금지)
+    return {"isInGame": is_in, "source": source,
+            "startedAt": started if is_in else 0.0,
+            "gameTime": float(live_gt) if live_gt is not None else None,
+            "gameTimeAt": live_at}
+
+
+def _brief_clock_tick(phase, game_id=None, blue=None, red=None, game_seq=0,
+                      queue_id=-1, is_custom=False, is_valid=False):
+    """LCU 폴링 루프가 매 틱 부른다 — 유효 게임/로스터 게이트와 무관하게 타이머 판정만 갱신한다.
+       아리 TTS 감지 루프가 이미 기록한 gameTime 이 신선하면 그걸 쓰고, 아니면(1인 설정·매칭 게임 등
+       감지 루프가 안 도는 경우) 여기서 2999 gamestats 를 직접 읽는다(2초 간격·짧은 타임아웃).
+       진단 로그는 판·phase·source 가 바뀔 때 한 줄만 남긴다."""
+    try:
+        now = time.time()
+        key = _brief_game_key(game_id, blue, red, game_seq) or (f"seq:{int(game_seq or 0)}" if game_seq else "")
+        gt, gt_at = None, 0.0
+        with _AHRI_OBJ_GUARD:
+            _agt, _aat = _AHRI_OBJ_STATE.get("game_time"), float(_AHRI_OBJ_STATE.get("game_time_at") or 0.0)
+        if _agt is not None and (now - _aat) <= 15.0:
+            gt, gt_at = _agt, _aat
+        elif str(phase or "") in _BRIEF_CLOCK_IN:
+            with _BRIEF_CLOCK_GUARD:
+                _try_due = now - float(_BRIEF_CLOCK_STATE.get("last_live_try") or 0.0) >= 2.0
+                if _try_due:
+                    _BRIEF_CLOCK_STATE["last_live_try"] = now
+            if _try_due:
+                gs = _brief_live_json("gamestats", INGAME_BRIEF_LIVE_FAST_SEC) or {}
+                try:
+                    gt, gt_at = float(gs.get("gameTime")), now
+                except Exception:
+                    gt, gt_at = None, 0.0
+        with _BRIEF_CLOCK_GUARD:
+            if gt is None and _BRIEF_CLOCK_STATE.get("game_time") is not None:
+                gt = _BRIEF_CLOCK_STATE.get("game_time")
+                gt_at = float(_BRIEF_CLOCK_STATE.get("game_time_at") or 0.0)
+            snap = _brief_clock_update(_BRIEF_CLOCK_STATE, phase, now, key, gt, gt_at)
+            diag = f"{key}|{phase}|{snap['source']}"
+            log = diag != _BRIEF_CLOCK_STATE.get("diag_key") and str(phase or "") in _BRIEF_CLOCK_IN
+            if log:
+                _BRIEF_CLOCK_STATE["diag_key"] = diag
+        if log:
+            print(f"[brief-clock] phase={phase} queue={queue_id} custom={bool(is_custom)} "
+                  f"valid={bool(is_valid)} roster={len(blue or [])}v{len(red or [])} "
+                  f"source={snap['source'] or '-'} gameTime={snap['gameTime']}", flush=True)
+        return snap
+    except Exception as e:
+        print(f"[brief-clock] tick 예외(무시): {type(e).__name__} {e}", flush=True)
+        return None
+
+
+def _brief_clock_briefing(now=None):
+    """스냅샷에 실을 브리핑 타이머 판정 — 폴링이 15초 넘게 끊기면(클라이언트 종료 등) 대기 중으로 본다."""
+    now = float(now if now is not None else time.time())
+    with _BRIEF_CLOCK_GUARD:
+        st = dict(_BRIEF_CLOCK_STATE)
+    if now - float(st.get("last_tick") or 0.0) > 15.0:
+        return {"isInGame": False, "source": "", "startedAt": 0.0,
+                "gameTime": None, "gameTimeAt": 0.0}
+    return _brief_clock_update(st, "InProgress" if st.get("is_in_game") else "Lobby",
+                               now, st.get("game_key") or "",
+                               st.get("game_time"), st.get("game_time_at") or 0.0)
+
 
 def _ahri_obj_events(events):
     """Live Client Data Events → (용 킬 [(시각, 종류, 킬러)], 유충 킬[], 전령 킬 수, 바론 킬[])."""
@@ -15552,6 +15677,11 @@ def lcu_core_backend_loop():
 
             # [v84.38.12b id 443·444] 팀 구분·선택 포지션·자리까지 포함한 지문
             lobby_fingerprint = _lobby_roster_fp(temp_blue, temp_red)
+            # 🎙 [회의 id 212] 브리핑 타이머 판정은 유효 게임/로스터 게이트 밖에서 매 틱 갱신한다
+            #   (1인 사용자 설정·매칭 게임·상대 미확정에서도 인게임이면 타이머가 돈다).
+            _brief_clock_tick(current_phase, session_game_id, temp_blue, temp_red, game_seq,
+                              queue_id=queue_id, is_custom=is_custom_game_flag,
+                              is_valid=is_valid_game)
             # 🎙 [v83.83] 인게임 AI 브리핑 — 판당 1회, 데몬 스레드만 띄워 폴링을 막지 않는다(자체 5초 스로틀).
             #   로딩창(GameStart)에서도 부른다: 2999 라이브 API 는 로딩이 끝나야 응답하므로, GameStart 때는
             #   LCU 로스터·확정 픽(playerChampionSelections·lock_champs)만으로 브리핑을 만들어 로딩 중에 읽는다.
@@ -18753,17 +18883,6 @@ def _web_snapshot():
         user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs(),
         member_detail=_member_detail, champ_icon_base="assets/champs",
         pro=_web_pro_user(), tier_fn=tier_of)      # 🎖 [21차 id 271] 카드에 내부티어 표기
-    # 🎙 [v84.40.2b] 브리핑 탭 타이머 기준 게임 시각 (아리 프리셋 감지 루프가 기록)
-    try:
-        _gt = _AHRI_OBJ_STATE.get("game_time")
-        # [v84.40.5b id 522-4] 지난 판의 낡은 게임 시각은 내려보내지 않는다(타이머 고정 방지)
-        if _gt is not None and (time.time() - float(_AHRI_OBJ_STATE.get("game_time_at") or 0)) > 15:
-            _gt = None
-        if _gt is not None and isinstance(snap.get("ghost"), dict):
-            snap["ghost"]["briefing"] = {"gameTime": float(_gt),
-                                         "gameTimeAt": float(_AHRI_OBJ_STATE.get("game_time_at") or 0)}
-    except Exception:
-        pass
     # 🦊 [v84.38.14b id 450·452] 아리 프리셋 전용 시너지 3종(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)
     try:
         snap["synergy_ahri"] = _web_synergy_ahri(_gui.get("blue"), _gui.get("red"))
@@ -18777,6 +18896,13 @@ def _web_snapshot():
     try:
         if _web_demo_should_show(snap):
             snap = _web_demo_overlay(snap)
+    except Exception:
+        pass
+    # 🎙 [회의 id 212] 브리핑 타이머 판정(isInGame/source/startedAt)은 백엔드가 확정해 내려준다.
+    #   미리보기(demo overlay)가 ghost 를 통째로 교체한 뒤에 실어야 실제 인게임 판정이 덮이지 않는다.
+    try:
+        if isinstance(snap.get("ghost"), dict):
+            snap["ghost"] = dict(snap["ghost"], briefing=_brief_clock_briefing())
     except Exception:
         pass
     return snap

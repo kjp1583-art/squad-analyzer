@@ -6698,7 +6698,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn(".gb-row.is-next{", self.pcss)
         # 코어 게임 시각 → 스냅샷 ghost.briefing
         self.assertIn('_AHRI_OBJ_STATE["game_time"] = gtf', self.src)
-        self.assertIn('snap["ghost"]["briefing"]', self.src)
+        self.assertIn('briefing=_brief_clock_briefing()', self.src)  # [회의 id 212]
         self.assertIn('"briefing": _briefing', self.ui)
 
     def test_40_2b_briefing_always_ready_and_dummy_rules(self):
@@ -6758,7 +6758,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn(".gb-row.gb-dragon .gb-label{color:#ff5a5a}", self.pcss)
         self.assertIn("#b388ff", self.pcss)
         # 대기실 타이머 버그: 인게임 전에는 멈춤
-        self.assertIn("phase === 'INGAME'", self.pjs)  # [5b] 상태 문구 판정 추가
+        self.assertIn("bf.isInGame", self.pjs)  # [회의 id 212] 백엔드 판정만 읽는다
         # 다음 브리핑 자동 이동
         self.assertIn("scrollIntoView", self.pjs)
         # [id 517] 더미 슬롯 재구성 + 시너지 대기실 외 인원 제외
@@ -6778,11 +6778,45 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("inset:26px", self.pcss)
         self.assertIn("_oldVsClone.style.top = cur.offsetTop", self.pjs)
         self.assertIn("_oldVsClone.style.left = cur.offsetLeft", self.pjs)
-        # 타이머: 낡은 gameTime 무시 + 매칭 게임 상태 판정 + 기본 표시 갱신
+        # 타이머: 낡은 gameTime 무시 + 기본 표시 갱신 (판정은 회의 id 212 백엔드 단일 출처로 이동)
         self.assertIn("(now / 1000 - _at) <= 15", self.pjs)
-        self.assertIn("매칭 게임", self.pjs)
         self.assertIn("document.querySelector('.gb-body')", self.pjs)
-        self.assertIn("지난 판의 낡은 게임 시각은 내려보내지 않는다", self.src)
+
+    def test_brief_clock_backend_single_source(self):
+        # [회의 id 212] 데모버전 1인 사용자 설정 인게임 진입 시 브리핑 타이머 미작동 —
+        # 판정은 백엔드(isInGame/source/startedAt) 단일 출처, 프론트 문구 추측 금지.
+        self.assertIn("_brief_clock_tick(current_phase", self.src)  # 유효 게임 게이트 밖 매 틱
+        self.assertIn("briefing=_brief_clock_briefing()", self.src)  # demo overlay 뒤에 주입
+        self.assertIn('"isInGame": bool(_bf.get("isInGame"))', self.ui)
+        self.assertIn("bf.isInGame", self.pjs)
+        self.assertNotIn("briefClockBase", self.pjs)
+        ns = {"_BRIEF_CLOCK_IN": ("InProgress", "Reconnect"),
+              "_BRIEF_CLOCK_OUT": ("Lobby", "ChampSelect", "Matchmaking", "ReadyCheck",
+                                   "None", "PreEndOfGame", "WaitingForStats", "EndOfGame")}
+        exec(self._fn("_brief_clock_update"), ns)
+        upd = ns["_brief_clock_update"]
+        st = {}
+        # 로딩(GameStart)에서는 아직 안 돈다
+        r = upd(st, "GameStart", 1000.0, "seq:1")
+        self.assertFalse(r["isInGame"])
+        # 1인 설정 인게임 진입 — live 시각이 없어도 합성 시계(demo)로 즉시 시작
+        r = upd(st, "InProgress", 1010.0, "seq:1")
+        self.assertEqual((r["isInGame"], r["source"], r["startedAt"]), (True, "demo", 1010.0))
+        # 재진입/새로고침 — 같은 판이면 기준 시각 유지(멱등)
+        r = upd(st, "InProgress", 1040.0, "seq:1")
+        self.assertEqual(r["startedAt"], 1010.0)
+        # live gameTime 수신 — 실게임 시각으로 교체
+        r = upd(st, "InProgress", 1050.0, "seq:1", game_time=95.0, game_time_at=1050.0)
+        self.assertEqual((r["source"], r["gameTime"], r["startedAt"]), ("live", 95.0, 955.0))
+        # live 가 낡으면(15초 초과) 합성 시계로 돌아가되 기준은 live 기준점 유지
+        r = upd(st, "InProgress", 1070.0, "seq:1")
+        self.assertEqual((r["source"], r["startedAt"]), ("demo", 955.0))
+        # 로비 복귀 — 초기화, 다음 판은 새 기준
+        r = upd(st, "Lobby", 1200.0)
+        self.assertEqual((r["isInGame"], r["source"], r["startedAt"]), (False, "", 0.0))
+        r = upd(st, "InProgress", 1300.0, "seq:2")
+        self.assertEqual((r["isInGame"], r["startedAt"]), (True, 1300.0))
+
 
 
 if __name__ == "__main__":

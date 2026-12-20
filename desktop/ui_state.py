@@ -814,7 +814,11 @@ def ghost_json(ghost):
     g = ghost if isinstance(ghost, dict) else {}
     ready = bool(g.get("ready", bool(g.get("bans") or g.get("picks"))))
     _bf = g.get("briefing") if isinstance(g.get("briefing"), dict) else {}
-    _briefing = {"gameTime": _num(_bf.get("gameTime"), 0) if _bf.get("gameTime") is not None else None,
+    # 🎙 [회의 id 212] 타이머 판정은 백엔드 단일 출처 — isInGame/source/startedAt 을 그대로 통과시킨다
+    _briefing = {"isInGame": bool(_bf.get("isInGame")),
+                 "source": _s(_bf.get("source"), 10) if _bf.get("source") in ("live", "demo") else "",
+                 "startedAt": _num(_bf.get("startedAt"), 0),
+                 "gameTime": _num(_bf.get("gameTime"), 0) if _bf.get("gameTime") is not None else None,
                  "gameTimeAt": _num(_bf.get("gameTimeAt"), 0)}
     if not ready:
         return {"ready": False, "pro": bool(g.get("pro", True)), "title": "고스트밴픽왕",
