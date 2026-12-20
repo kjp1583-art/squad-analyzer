@@ -2019,3 +2019,36 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
   box-shadow:0 0 14px color-mix(in srgb, var(--gold) 18%, transparent)}
 .gb-row.is-done{opacity:.45}
 .gb-row.is-done .gb-left{color:var(--mut)}
+
+/* ══════════════════════════════════════════════════════════════
+   🦊 [v84.40.3b id 511·512] 아리님 UI 수정 3건
+   1) 1600×900 레드팀 내부티어 잘림 2) VS 양쪽 여우 위치
+   3) 상대전적 '정보 없음' ↔ 전적 크로스 페이드
+   ══════════════════════════════════════════════════════════════ */
+/* 2) 가운데 MATCH UP 히어로는 상대전적 상자(.mpop-vs 세로 배치)와 클래스 이름이 겹쳐
+   여우가 VS 위아래로 쌓이던 것을 가로 배치로 되돌린다 — 블루 여우 왼쪽 · VS · 레드 여우 오른쪽 */
+.mpop-center .mpop-hero.mpop-vs{flex-direction:row; align-items:center; justify-content:center; gap:8px; padding:0}
+.mpop-center .mp-vs-crest{flex:0 0 auto}
+.mpop-center .vs-badge{flex:0 0 auto}
+/* 1) 레드 창은 거울 배치라 티어 줄이 오른쪽 끝에서 잘렸다 — 줄 폭을 칸 안에 가두고,
+   내부티어 배지는 절대 줄지 않으며 티어 라벨·LP만 줄어들게 한다 */
+.mpop-tierline{max-width:100%}
+.mpop[data-side="red"] .mpop-tierline{width:100%; max-width:100%}
+.mpop-tierline em.mpop-inner{flex:0 0 auto}
+.mpop-tierline b{flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
+@media (max-width:1700px){
+  /* 1600×900 — 라인 박스 칸을 줄여 이름·티어 칸을 넓히고 배지 여백을 확보 */
+  .mpop-hero{grid-template-columns:62px minmax(0,1fr) 136px; gap:8px}
+  .mpop-tierline{gap:4px}
+  .mpop-tierline em{padding:2px 6px}
+  .mpop[data-side="red"] .mpop-hero{padding:0 14px 0 12px}
+}
+/* 3) 상대전적 크로스 페이드 — 옛 내용이 겹쳐 사라지고 새 내용이 나타난다 (양방향) */
+.mpop-sec.best{position:relative}
+.mpop-vs-xfade-out{position:absolute; inset:26px 0 0; z-index:2; pointer-events:none;
+  display:flex; flex-direction:column; justify-content:center;
+  animation:mpopVsXfadeOut .28s ease forwards}
+.mpop-vs-xfade-in{animation:mpopVsXfadeIn .28s ease}
+@keyframes mpopVsXfadeOut{from{opacity:1} to{opacity:0}}
+@keyframes mpopVsXfadeIn{from{opacity:0} to{opacity:1}}
+html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in{animation:none}

@@ -393,9 +393,16 @@
         + `<b class="wl"><i class="w">${r.w}</i><u>승</u> <i class="l">${r.l}</i><u>패</u></b>`
         + `<span class="wr${vsWrCls(r.wr)}"><b>${r.wr != null ? Number(r.wr).toFixed(1) + '%' : '—'}</b><em>${r.g}판</em></span></div>`
       : `<div class="mpop-vs-row is-none"><span class="k">${label}</span><span class="none">기록 없음</span></div>`;
-    const vsHtml = (oppSlot && vsRec && (vsRec.all || vsRec.pos))
+    const vsHas = !!(oppSlot && vsRec && (vsRec.all || vsRec.pos));
+    const vsHtml = vsHas
       ? `<div class="mpop-vs">${vsRow('현재 포지션', vsRec.pos)}${vsRow('포지션 무관', vsRec.all)}</div>`
       : '<div class="mpop-vs-none">정보 없음</div>';
+    // 🦊 [v84.40.3b id 512] 상대전적 '정보 없음' ↔ 전적 전환 크로스 페이드 (양방향) —
+    //    이미 열려 있던 창을 다시 그릴 때 상태가 바뀌면 옛 내용을 겹쳐 사라지게 한다.
+    const _oldVs = _reuse ? art.querySelector('.mpop-sec.best .mpop-vs, .mpop-sec.best .mpop-vs-none') : null;
+    const _oldVsHas = _oldVs ? _oldVs.classList.contains('mpop-vs') : null;
+    const _vsXfade = !!(_oldVs && _oldVsHas !== vsHas && animOn());
+    const _oldVsClone = _vsXfade ? _oldVs.cloneNode(true) : null;
 
     art.innerHTML = `
       <div class="mpop-top">
@@ -444,6 +451,17 @@
       </div>
 
       `;
+    if (_vsXfade && _oldVsClone) {
+      const sec = art.querySelector('.mpop-sec.best');
+      const cur = sec && sec.querySelector('.mpop-vs, .mpop-vs-none');
+      if (sec && cur) {
+        cur.classList.add('mpop-vs-xfade-in');
+        _oldVsClone.classList.add('mpop-vs-xfade-out');
+        _oldVsClone.setAttribute('aria-hidden', 'true');
+        sec.appendChild(_oldVsClone);
+        setTimeout(() => _oldVsClone.remove(), 320);
+      }
+    }
     return art;
   }
 
