@@ -127,7 +127,7 @@ def make_ns(lcu):
     return ns
 
 
-GOLD = {"queues": [{"queueType": "RANKED_SOLO_5x5", "tier": "gold", "leaguePoints": 30}]}
+GOLD = {"queues": [{"queueType": "RANKED_SOLO_5x5", "tier": "gold", "division": "II", "leaguePoints": 30}]}
 
 
 def roster(n=10, prefix="pu"):
@@ -150,7 +150,7 @@ def test_parallel_and_cache(ns, lcu):
     ok(dt < 1.2, "20회 조회를 병렬로 — %.2fs (직렬이면 20×0.15=3.0s)" % dt)
     names = sorted(p["name"] for p in out)
     ok(names[0] == "선수0#KR1", "닉네임 표기 '게임이름#태그' 유지 (%s)" % names[0])
-    ok(all(p["tier_icon"] == "GOLD" and p["lp"] == 30 for p in out), "솔로 티어·LP 유지 (GOLD 30)")
+    ok(all(p["tier_icon"] == "GOLD" and p["lp"] == 30 and p["rank"] == "II" for p in out), "솔로 티어·LP·디비전 유지 (GOLD II 30)")
 
     print("\n[2] 같은 방 재파싱 — LCU 재조회 0회")
     lcu.reset()

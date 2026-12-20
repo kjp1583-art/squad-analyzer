@@ -29,6 +29,8 @@
     MIDDLE: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity=".5" fill="currentColor" fill-rule="evenodd" d="M30,12.968l-4.008,4L26,26H17l-4,4H30ZM16.979,8L21,4H4V20.977L8,17,8,8h8.981Z"/><polygon fill="currentColor" points="25 4 4 25 4 30 9 30 30 9 30 4 25 4"/></svg>',
     BOTTOM: '<svg viewBox="0 0 34 34" aria-hidden="true"><path opacity=".5" fill="currentColor" fill-rule="evenodd" d="M13,20h7V13H13v7ZM4,4V26.984l3.955-4L8,8,22.986,8l4-4H4Z"/><polygon fill="currentColor" points="29.997 5.955 25 11 25 25 11 25 5.955 29.997 30 30 29.997 5.955"/></svg>',
     UTILITY: '<svg viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M26,13c3.535,0,8-4,8-4H23l-3,3,2,7,5-2-3-4h2ZM22,5L20.827,3H13.062L12,5l5,6Zm-5,9-1-1L13,28l4,3,4-3L18,13ZM11,9H0s4.465,4,8,4h2L7,17l5,2,2-7Z"/></svg>',
+    // [v84.38.02b #8] 전라인(ALL) — 5분할 서클 링(간격 14도·바깥 39%·안쪽 21%) + 중앙 코어(10%), 단색 currentColor
+    ALL: '<svg viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" d="M18.62,3.84 A13.26,13.26 0 0 1 29.02,11.40 L23.47,13.98 A7.14,7.14 0 0 0 17.87,9.91 Z M30.02,14.47 A13.26,13.26 0 0 1 26.04,26.70 L21.87,22.22 A7.14,7.14 0 0 0 24.01,15.64 Z M23.43,28.60 A13.26,13.26 0 0 1 10.57,28.60 L13.54,23.24 A7.14,7.14 0 0 0 20.46,23.24 Z M7.96,26.70 A13.26,13.26 0 0 1 3.98,14.47 L9.99,15.64 A7.14,7.14 0 0 0 12.13,22.22 Z M4.98,11.40 A13.26,13.26 0 0 1 15.38,3.84 L16.13,9.91 A7.14,7.14 0 0 0 10.53,13.98 Z"/><circle cx="17" cy="17" r="3.4" fill="currentColor"/></svg>',
     NONE: ''
   };
 
@@ -57,6 +59,28 @@
   }
   function hasNum(v) {
     return v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v)) && isFinite(Number(v));
+  }
+  // [v84.38.02b id 344] 내부티어 배지 색상 — 1티어 빨강 · 2티어 파랑 · 3티어 노랑
+  // [v84.38.02b #9] 부포지션 목록(더미: 프싱 탑·미드 / 우거 탑·정글·원딜 / 맛동산장인 유미 전라인)
+  function subListOf(m) {
+    const list = (m && Array.isArray(m.subPosList) && m.subPosList.length)
+      ? m.subPosList : [m && m.subPos];
+    return list.filter((k, i) => k && k !== 'NONE' && POS_SVG[k] !== undefined
+      && list.indexOf(k) === i);
+  }
+  // [v84.38.03b id 143-3] 대기실 부라인 쌓기 순서 — 아래에서부터 서폿→원딜→미드→정글→탑
+  const SUB_STACK = ['UTILITY', 'BOTTOM', 'MIDDLE', 'JUNGLE', 'TOP', 'ALL'];
+  function subStackOf(m) {
+    return subListOf(m).slice().sort((a, b) => SUB_STACK.indexOf(a) - SUB_STACK.indexOf(b));
+  }
+  // [v84.38.03b id 143] 표시 데이터 프리셋 — 유미는 고승률 챔피언 영역 표시, 아리는 제거 유지
+  function displayPreset() {
+    const st = S.snap && S.snap.settings;
+    return st && st.displayPreset === 'ahri' ? 'ahri' : 'yumi';
+  }
+  function itierCls(v) {
+    const m = /^([123])/.exec(String(v || '').trim());
+    return m ? ' it' + m[1] : '';
   }
   function fmtMetric(k, v) {
     if (!hasNum(v)) return '—';
@@ -98,14 +122,21 @@
     return metricRange(k).max;
   }
 
-  // 지표 가로줄 채움 % — 10등(최솟값) 0%, 1등(최댓값) 100% (모두 같으면 50%)
+  // [v84.38.04b id 395] 지표 가로줄 — 실제 수치 비례(0 기준). 예전 min-max 정규화는
+  //   KDA 3.16 vs 3.81 같은 근소한 차이를 몇 배 차이처럼 과장했다.
+  //   양수 지표: 값/1위값. 음수 포함 지표(CSD·GD): 대칭 스케일 (v+|max|)/(2|max|).
   function metricPct(k, v) {
     if (!hasNum(v)) return 0;
     const r = metricRange(k);
     if (!r.has) return 0;
-    const span = r.max - r.min;
-    if (span <= 0) return 50;                 // 10명 모두 같은 값 — 0 나눗셈 방지
-    return Math.max(0, Math.min(100, ((Number(v) - r.min) / span) * 100));
+    const x = Number(v);
+    if (r.min < 0) {
+      const m = Math.max(Math.abs(r.min), Math.abs(r.max));
+      if (m <= 0) return 50;
+      return Math.max(0, Math.min(100, ((x + m) / (2 * m)) * 100));
+    }
+    if (r.max <= 0) return 50;
+    return Math.max(0, Math.min(100, (x / r.max) * 100));
   }
 
   // 10등(최솟값) → 0%, 10명 평균 → 50%, 1등(최댓값) → 100% (0 나눗셈 방지)
@@ -145,6 +176,7 @@
               modalKind: null, sig: '',
               gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
               lane: null, laneMain: false,          // [15차 id 229] 대기실 라인 탭 · 주라인 탭
+              abcScope: 'A',                        // [v84.38.14b id 455-2] 아리 프리셋 A/B/C 기준
               collapsed: false, radarHover: null, radarPick: null };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
@@ -281,8 +313,12 @@
     const name = slot.name || '';
     const d = detailOf(slot);
     const [nick, tag] = name.split('#');
+    // 🩹 [v84.38.18b id 469] 이미 열려 있는 옆 창을 다시 채울 때는 className 을 통째로 새로 쓰지 않는다 —
+    //   is-in-side(등장 애니메이션 표식)가 지워지면 기본 .mpop 의 mpopIn(투명도 35% → 100%)이 다시 재생돼
+    //   먼저 열려 있던 창이 반대쪽을 열 때마다 반투명해졌다가 돌아왔다(아리님 실기: 팀 카드 전환 흐림).
+    const _reuse = !!art;
     art = art || document.createElement('section');
-    art.className = 'mpop mpop-side';
+    if (_reuse) art.classList.add('mpop', 'mpop-side'); else art.className = 'mpop mpop-side';
     art.dataset.side = side;
     art.dataset.name = name;
     art.setAttribute('role', 'dialog');
@@ -302,10 +338,10 @@
       const rk = d.ranks && d.ranks[m.k];
       let rankHtml = '';
       if (has && rk && rk.rank) {
-        rankHtml = `<em class="mpop-rank${rk.rank === 1 ? ' is-first' : ''}" title="대기실 ${rk.total}명 중 ${rk.rank}위">`
+        rankHtml = `<em class="mpop-rank${rk.rank === 1 ? ' is-first' : ''}" aria-label="대기실 ${rk.total}명 중 ${rk.rank}위">`
           + `<b>${ordinal(rk.rank)}</b></em>`;
       } else if (!has) {
-        rankHtml = '<em class="mpop-rank is-nodata" title="아직 수집되지 않는 지표">표본 없음</em>';
+        rankHtml = '<em class="mpop-rank is-nodata">표본 없음</em>';
       }
       return `<div class="mpop-metric">
         <span class="mpop-vline">${rankHtml}<span class="mpop-v ${cls}">${has ? m.fmt(v) : '—'}</span></span>
@@ -313,38 +349,58 @@
       </div>`;
     }).join('');
 
+    // [v84.38.02b id 341-1] 고승률 목록에도 있는 챔피언은 포인트 픽에서 테두리 강조
+    const bestNames = new Set(((d.best || []).slice(0, 3)).map((c) => String(c.name || '').trim()).filter(Boolean));
     const picks = ((d.most || []).slice(0, 5)).map((c) => {
       const rec = (c.wins != null && c.losses != null)
         ? `<b class="w">${c.wins}</b>W <b class="l">${c.losses}</b>L`
         : (c.games ? `${c.games}판` : '—');
+      const isBest = bestNames.has(String(c.name || '').trim());
       return `
-      <div class="mpop-champ">
+      <div class="mpop-champ${isBest ? ' is-best' : ''}">
         <span class="tile"><i>${esc((c.name || '?').slice(0, 1))}</i>${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">` : ''}</span>
         <span class="nm">${esc(c.name)}</span>
         <span class="rec">${rec}</span>
       </div>`;
     }).join('');
 
-    const best = ((d.best || []).slice(0, 3)).map((c) => `
-      <div class="mpop-best-row">
-        <span class="tile"><i>${esc((c.name || '?').slice(0, 1))}</i>${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">` : ''}</span>
-        <b class="n">${esc(c.name)}</b>
-        <span class="val"><b>${hasNum(c.winRate) ? Number(c.winRate).toFixed(1) + '%' : '—'}</b><i>${c.games != null ? c.games + '판' : ''}</i></span>
-        <span class="bar"><s style="width:${hasNum(c.winRate) ? Math.max(0, Math.min(100, Number(c.winRate))) : 0}%"></s></span>
-      </div>`).join('');
-
+    // [v84.38.03b id 143] → [v84.38.08b id 422] '상대 전적' 양 옆 데이터(판수·승률 행) 제거, 두 프리셋 같은 디자인·위치
+    const preset = displayPreset();
+    art.dataset.preset = preset;
     const mainKey = d.mainPos && POS_SVG[d.mainPos] !== undefined ? d.mainPos : 'NONE';
-    const subKey = d.subPos && POS_SVG[d.subPos] !== undefined ? d.subPos : 'NONE';
     const mainLbl = d.mainPosLabel || POS_LABEL[mainKey] || '선택';
-    const subLbl = d.subPosLabel || POS_LABEL[subKey] || '없음';
+    const subList = subListOf(d);
+    // [v84.38.03b id 143-2] 부라인은 한 박스에 몰지 않고 개수만큼 개별 박스로
+    // [v84.38.04b id 392] 부라인 박스 통일 — 개수 무관 같은 크기, 글자 없이 아이콘만 크게
+    const subBoxes = subList.length
+      ? subList.map((k) => `<div class="mpop-lane sub" data-sub="${esc(k)}" aria-label="부라인 ${esc(POS_LABEL[k])}">
+              <span class="ico">${POS_SVG[k]}</span>
+            </div>`).join('')
+      : `<div class="mpop-lane sub is-none" aria-label="부라인 없음"><span class="ico"></span></div>`;
     const inner = d.internalTier ? esc(d.internalTier) : '—';
+
+    // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
+    //    한쪽 창만 열렸으면 '정보 없음', 양쪽 열렸으면 ① 현재 포지션 기준 ② 포지션 무관.
+    //    [v84.38.14b id 447-2] 라벨은 알약 칩 · 승률·판수는 한 줄로 정리(두 행 모두 높이 안에 들어오게).
+    const oppSide = side === 'blue' ? 'red' : 'blue';
+    const oppOpen = S[oppSide];
+    const oppSlot = oppOpen ? slotOf(oppSide, oppOpen.idx) : null;
+    const vsRec = oppSlot && d.vs ? d.vs[oppSlot.name] : null;
+    // [v84.38.15b id 461] 상대 전적 퍼센트 색 — 60% 이상 파랑 · 40% 이하 빨강 · 그 사이는 중립
+    const vsWrCls = (v) => (v == null ? '' : (Number(v) >= 60 ? ' is-high' : (Number(v) <= 40 ? ' is-low' : '')));
+    const vsRow = (label, r) => r
+      ? `<div class="mpop-vs-row${label === '현재 포지션' ? ' is-pos' : ''}"><span class="k">${label}</span>`
+        + `<b class="wl"><i class="w">${r.w}</i><u>승</u> <i class="l">${r.l}</i><u>패</u></b>`
+        + `<span class="wr${vsWrCls(r.wr)}"><b>${r.wr != null ? Number(r.wr).toFixed(1) + '%' : '—'}</b><em>${r.g}판</em></span></div>`
+      : `<div class="mpop-vs-row is-none"><span class="k">${label}</span><span class="none">기록 없음</span></div>`;
+    const vsHtml = (oppSlot && vsRec && (vsRec.all || vsRec.pos))
+      ? `<div class="mpop-vs">${vsRow('현재 포지션', vsRec.pos)}${vsRow('포지션 무관', vsRec.all)}</div>`
+      : '<div class="mpop-vs-none">정보 없음</div>';
 
     art.innerHTML = `
       <div class="mpop-top">
         <img class="mpop-crest" src="assets/team_${side}.png" alt="">
         <span class="mpop-team">${side === 'blue' ? 'BLUE TEAM' : 'RED TEAM'}</span>
-        <span class="mpop-topsep"></span>
-        <span class="mpop-kicker">멤버 상세</span>
         <button class="mpop-x" type="button" data-close aria-label="닫기">✕</button>
       </div>
 
@@ -352,13 +408,12 @@
         <section class="mpop-hero">
           <span class="mpop-role">${POS_SVG[mainKey] || ''}<i>${esc(POS_LABEL[mainKey] || '선택')}</i></span>
           <div class="mpop-id">
-            <span class="mpop-picked"><s></s>선택한 멤버</span>
             <div class="mpop-name"><b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}</div>
             <div class="mpop-tierline">
               ${tierImg}
               <b>${esc(d.tierLabel || '언랭')}</b>
               <em>${d.lp} LP</em>
-              <em class="mpop-inner" title="내부티어"><i>내부티어</i>${inner}</em>
+              <em class="mpop-inner${itierCls(d.internalTier)}"><i>내부티어</i>${inner}</em>
             </div>
           </div>
           <div class="mpop-lanes">
@@ -367,15 +422,12 @@
               <span class="tx"><i>주라인</i><b>${esc(mainLbl)}</b></span>
               ${d.laneGames ? `<em class="g">${d.laneGames}판</em>` : ''}
             </div>
-            <div class="mpop-lane sub">
-              <span class="ico">${POS_SVG[subKey] || ''}</span>
-              <span class="tx"><i>부라인</i><b>${esc(subLbl)}</b></span>
-            </div>
+            <div class="mpop-sublanes">${subBoxes}</div>
           </div>
         </section>
 
         <section class="mpop-sec metrics">
-          <div class="mpop-sec-head"><h4>최근 내전 지표</h4><span>내전 누적 기준</span></div>
+          <div class="mpop-sec-head"><h4>최근 내전 지표</h4></div>
           <div class="mpop-metrics">${rows}</div>
         </section>
 
@@ -384,14 +436,14 @@
           <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
           <div class="mpop-picks">${picks}</div>
         </section>
-
         <section class="mpop-sec best">
           <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
-          <div class="mpop-best">${best || '<div class="mpop-best-row is-empty"><b class="n">표본이 부족해요</b></div>'}</div>
+          ${vsHtml}
         </section>
+
       </div>
 
-      <div class="mpop-foot"><b>ESC</b> 또는 가운데 창 클릭으로 닫기<span>${esc(nick)} 님의 내전 기록</span></div>`;
+      `;
     return art;
   }
 
@@ -409,7 +461,7 @@
         <span class="mpop-k"><b>${m.label}</b><i>${m.sub}</i></span>
       </div>`).join('');
 
-    // id 156 3-2: POINT PICKS·고승률 챔피언 밑에 있던 공백 사각형(.mc-void) 제거
+    // id 156 3-2: POINT PICKS 밑에 있던 공백 사각형(.mc-void) 제거
     art.innerHTML = `
       <div class="mpop-top"><span class="mc-kick">MATCH UP</span></div>
       <div class="mpop-body">
@@ -420,19 +472,19 @@
         </section>
 
         <section class="mpop-sec metrics">
-          <div class="mpop-sec-head"><h4>6 METRICS</h4></div>
+          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>  <!-- [v84.38.06b id 414-4] 6 METRICS 텍스트·상자 제거, 높이 맞춤용 빈 자리만 -->
           <div class="mpop-metrics">${rows}</div>
         </section>
 
         <section class="mpop-sec picks">
           <div class="mpop-sec-head"><h4>POINT PICKS</h4></div>
         </section>
-
         <section class="mpop-sec best">
-          <div class="mpop-sec-head"><h4>고승률 챔피언</h4></div>
+          <div class="mpop-sec-head"><h4>상대 전적</h4></div>  <!-- [v84.38.07b id 417] 라벨 변경 · [v84.38.08b id 422] 두 프리셋 공통 -->
         </section>
+
       </div>
-      <div class="mpop-foot"><b>ESC</b> 또는 이 창 클릭으로 닫기</div>`;
+      `;
     return art;
   }
 
@@ -471,7 +523,9 @@
     MP.closing = null;
     mpShell(stage);
     // 가운데 라벨창 — 처음 여는 순간에만 세로선 + 좌우 펼침을 재생한다.
-    const fresh = !MP.dom.center;
+    const fresh = !MP.dom.center || MP.preset !== displayPreset();
+    if (fresh && MP.dom.center) { MP.dom.center.el.remove(); MP.dom.center = null; }
+    MP.preset = displayPreset();
     if (fresh) {
       $$('.mpop-draw, .mpop-dot', stage).forEach((e) => e.remove());   // 닫히던 선이 남아 있으면 정리
       const cell = mpCell(stage, 'center');
@@ -535,7 +589,9 @@
       return;
     }
     cell.classList.remove('mpop-ghost');
-    const sig = JSON.stringify(slotOf(side, want.idx) || null);
+    const _opp = S[side === 'blue' ? 'red' : 'blue'];
+    const sig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset(),
+      _opp ? _opp.idx : null]);   // [v84.38.10b id 424] 반대쪽 창 열림/닫힘도 다시 그린다
     if (cur) {
       // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.
       if (cur.idx === want.idx && cur.sig === sig) return;
@@ -641,7 +697,112 @@
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
   const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, pending: null,
-                sig: null, forceLayout: false };   // 🏗️ [22차 id 278] sig = 같은 내용 재그리기 방지
+                sig: null, forceLayout: false, cachedName: null };
+  // [v84.38.16b id 471] 상세(.mdp)·시너지(.synpop) 공통 가로선·점 연출 타이밍 — 14b 열기/닫기 애니메이션 복구
+  //   · 열기: 본체는 처음부터 바로 보이고, 그 위로 가로선(0.86s+0.06s 지연)과 점이 38%(약 0.39s)에 사라질 때까지 그어진다
+  //   · 닫기: 본체는 즉시 숨고, 같은 자리에서 선·점이 첫 프레임부터 가운데로 줄어들며 사라진다(0.62s)
+  const MDP_LINE_MS = 1040;   // 열기 선·점 제거 시점 — 0.86s + 0.06s 지연 + 여유(14b 와 동일)
+  const MDP_CLOSE_MS = 640;
+  const MDP_SWAP_WAIT_MS = 160;   // [v84.38.17b id 469] 전환 시 새 창 이미지 디코딩 대기 상한
+  function mdpLinePair() {
+    const line = document.createElement('i');
+    line.className = 'mdp-draw';
+    line.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('i');
+    dot.className = 'mdp-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    return [line, dot];
+  }
+  // ─────────────────────────────────────────────────────────────
+  // 🩹 [v84.38.17b id 469·471] 펼침/접힘을 CSS 애니메이션이 아니라 매 프레임 인라인 clip-path 로 그린다.
+  //   실측(CDP LayerTree): 11b 이전의 mdpSpread/mdpFold(CSS animation + will-change:clip-path,opacity + opacity)는
+  //   팝업 본체를 '애니메이션 중에만' 별도 합성 레이어로 올렸다 → WebView2(125% 배율 등 LCD 글자 모드)가
+  //   그 동안 글자를 그레이스케일·저해상도로 그렸다가 끝나면 다시 그려 '순간 흐릿 → 복구'가 생겼다.
+  //   14b~16b 는 그 원인을 피하려고 펼침 자체를 없앴다(=애니메이션 소실).
+  //   여기서는 requestAnimationFrame 으로 clip-path 값만 바꾼다 — 합성 애니메이션·will-change·opacity·transform 이
+  //   하나도 없어 본체는 열고 닫는 내내 원래 레이어에 그대로 그려진다(글자 래스터 방식이 바뀌지 않는다).
+  //   타이밍·모양은 11b(24차 id 331)와 같다: 열기 = 가로선 다 그어진 32% → 38%부터 위아래로 펼침,
+  //   닫기 = 62%까지 위아래로 접혀 가로줄 → 가로줄이 가운데로 수축.
+  function cssBezier(x1, y1, x2, y2) {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const fx = (t) => ((ax * t + bx) * t + cx) * t;
+    const fy = (t) => ((ay * t + by) * t + cy) * t;
+    const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+    return (x) => {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      let t = x;
+      for (let i = 0; i < 8; i++) {
+        const e = fx(t) - x; const d = dx(t);
+        if (Math.abs(e) < 1e-5) break;
+        if (Math.abs(d) < 1e-6) break;
+        t -= e / d;
+      }
+      if (t < 0 || t > 1) {             // 뉴턴법이 벗어나면 이분법
+        let lo = 0, hi = 1; t = x;
+        for (let i = 0; i < 24; i++) { if (fx(t) < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+      }
+      return fy(t);
+    };
+  }
+  const EASE_SPREAD = cssBezier(.22, .8, .28, 1);   // 11b mdpSpread
+  const EASE_FOLD = cssBezier(.4, 0, .6, 1);        // 11b mdpFold
+  const MDP_SPREAD_MS = 860, MDP_SPREAD_DELAY = 60, MDP_FOLD_MS = 620;
+  const CLIP_PAD = 110;                               // .mdp/.synpop 바깥 그림자 0 30px 80px 를 덮는 여유
+  function clipStop(el) {
+    if (el && el._clipRaf) { cancelAnimationFrame(el._clipRaf); el._clipRaf = 0; }
+  }
+  function clipReset(el) {
+    if (!el) return;
+    clipStop(el);
+    el.style.clipPath = '';
+    el.classList.remove('is-veil');
+  }
+  // mode 'open' | 'close' — 진행률 p(0~1)에 맞춰 clip-path 만 바꾼다. done 은 끝나면 한 번.
+  function clipRun(el, mode, done) {
+    clipStop(el);
+    const open = mode === 'open';
+    const dur = open ? MDP_SPREAD_MS : MDP_FOLD_MS;
+    const delay = open ? MDP_SPREAD_DELAY : 0;
+    const t0 = performance.now() + delay;
+    const frame = (now) => {
+      const h = el.offsetHeight || 1; const w = el.offsetWidth || 1;
+      const half = Math.max(0, h / 2 - 1);
+      const p = Math.min(1, Math.max(0, (now - t0) / dur));
+      if (open) {
+        if (p < 0.32) el.style.clipPath = 'inset(50% 0 50% 0)';                    // 선이 그어지는 동안 본체는 없다
+        else if (p < 0.38) el.style.clipPath = `inset(${half}px 0 ${half}px 0)`;   // 선 자리를 본체 가로줄이 이어받음
+        else {
+          // 펼쳐지는 동안 바깥 그림자·발광(최대 ~110px)도 같이 드러나게 가장자리만큼 넓혀 간다 — 끝에서 그림자가 툭 생기지 않게
+          const e = EASE_SPREAD((p - 0.38) / 0.62);
+          const k = half * (1 - e) - CLIP_PAD * e;
+          el.style.clipPath = `inset(${k.toFixed(2)}px -${CLIP_PAD}px ${k.toFixed(2)}px -${CLIP_PAD}px)`;
+        }
+      } else {
+        if (p < 0.62) {
+          const e = EASE_FOLD(p / 0.62);
+          const k = half * e - CLIP_PAD * (1 - e);
+          const sx = -CLIP_PAD * (1 - e);
+          el.style.clipPath = `inset(${k.toFixed(2)}px ${sx.toFixed(2)}px ${k.toFixed(2)}px ${sx.toFixed(2)}px)`;
+        } else {
+          const k = (w / 2) * EASE_FOLD((p - 0.62) / 0.38);
+          el.style.clipPath = `inset(${half}px ${k.toFixed(2)}px ${half}px ${k.toFixed(2)}px)`;
+        }
+        // 가로줄이 된 뒤 창 속 글자가 2px 띠에 비치지 않게 팀 색으로 덮는다(11b 17차 id 248 — 단, opacity 애니메이션 없이 단번에)
+        if (p >= 0.54) el.classList.add('is-veil');
+      }
+      if (p < 1) { el._clipRaf = requestAnimationFrame(frame); return; }
+      el._clipRaf = 0;
+      if (open) el.style.clipPath = '';
+      if (done) done();
+    };
+    if (open) el.style.clipPath = 'inset(50% 0 50% 0)';   // 첫 프레임부터 완성된 창이 번쩍이지 않게
+    el._clipRaf = requestAnimationFrame(frame);
+  }
+
+  // 🏗️ [22차 id 278] sig = 같은 내용 재그리기 방지
+  // 🏗️ [23차 id 289] cachedName = 닫은 뒤에도 남겨 둔 팝업 DOM의 주인(재사용 판단)
 
   function mdpMember(name) {
     return name && S.snap && S.snap.members ? (S.snap.members[name] || null) : null;
@@ -674,10 +835,14 @@
     st.style.height = Math.round(a.height) + 'px';
   }
 
-  function mdpLaneBadge(pos, kind) {
-    if (!pos || pos === 'NONE') return '';
-    return `<span class="bd bd-lane${kind === 'sub' ? ' sub' : ''}">${POS_SVG[pos] || ''}
-      <i>${kind === 'sub' ? '부라인' : '주라인'}</i>${esc(POS_LABEL[pos] || '선택')}</span>`;
+  function mdpLaneBadge(pos, kind, list) {
+    const keys = (Array.isArray(list) && list.length)
+      ? list.filter((k) => k && k !== 'NONE' && POS_SVG[k] !== undefined)
+      : (pos && pos !== 'NONE' ? [pos] : []);
+    if (!keys.length) return '';
+    // [v84.38.03b id 143-2] 부라인이 여러 개면 배지도 개수만큼 개별 박스로
+    return keys.map((k) => `<span class="bd bd-lane${kind === 'sub' ? ' sub' : ''}"${kind === 'sub' ? ` data-sub="${esc(k)}"` : ''}>${POS_SVG[k]}
+      <i>${kind === 'sub' ? '부라인' : '주라인'}</i>${esc(POS_LABEL[k] || '선택')}</span>`).join('');
   }
 
   function mdpLaneOf(m, pos) {
@@ -686,9 +851,9 @@
 
   function mdpLaneRow(m, pos) {
     const L = mdpLaneOf(m, pos);
-    const cls = m.mainPos === pos ? ' is-main' : (m.subPos === pos ? ' is-sub' : '');
+    const cls = m.mainPos === pos ? ' is-main' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? ' is-sub' : '');
     const off = L.games ? '' : ' is-off';
-    const tag = m.mainPos === pos ? '<em>주라인</em>' : (m.subPos === pos ? '<em class="sub">부라인</em>' : '');
+    const tag = m.mainPos === pos ? '<em>주라인</em>' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? '<em class="sub">부라인</em>' : '');
     const wrCls = L.wr == null ? 'none' : (L.wr >= 55 ? 'good' : (L.wr < 45 ? 'bad' : ''));
     const pct = Math.max(0, Math.min(100, Number(L.pct) || 0));
     return `<div class="mdp-row${cls}${off}" data-pos="${pos}">
@@ -717,29 +882,82 @@
       : '<span class="pt is-empty">?</span>';
     const wr = hasNum(c.wr) ? Number(c.wr) : 0;
     const w = wr.toFixed(wr % 1 === 0 ? 0 : 1);
-    const rec = kind === 'best'
-      ? `<b>${w}%</b> ${c.games || 0}판`
-      : `<b>${c.games || 0}판</b> ${w}%`;
-    return `<span class="chip" title="${esc(c.name)} · ${c.games || 0}판 · 승률 ${w}%">
-      ${pt}<span class="tx"><span class="nm">${esc(c.name)}</span><span class="rec">${rec}</span></span></span>`;
+    // [v84.38.02b #6] 챔피언 이름 제거 — 윗줄 승률, 아랫줄 판수 (이름은 aria-label 로만)
+    return `<span class="chip" aria-label="${esc(c.name)} · ${c.games || 0}판 · 승률 ${w}%">
+      ${pt}<span class="tx"><span class="wr"><b>${w}%</b></span><span class="rec">${c.games || 0}판</span></span></span>`;
+  }
+
+  // 🏷 [v84.38.14b id 455-2 (id 439 적용)] 아리 프리셋 전용 — 라인별 모스트픽·고승률픽 A/B/C 기준
+  //   A 내전만 · B 내전+올해 솔·자랭 · C 내전+올해·작년 솔·자랭 (각각 최대 5개)
+  const ABC_SCOPES = {
+    A: '내전 기록만 기준으로 모스트픽·고승률픽을 표시합니다. (최대 5개)',
+    B: '내전 + 올해 솔·자랭 기록을 합산해 표시합니다. (모스트 20판↑ · 고승률 40판↑ 승률 55%↑, 최대 5개)',
+    C: '내전 + 올해·작년 솔·자랭 기록을 합산해 표시합니다. (모스트 40판↑ · 고승률 40판↑ 승률 55%↑, 최대 5개)',
+  };
+  function abcScope() {
+    return ['A', 'B', 'C'].indexOf(S.abcScope) >= 0 ? S.abcScope : 'A';
+  }
+  function mdpAbcHtml() {
+    if (displayPreset() !== 'ahri') return '';       // 유미 프리셋에는 노출하지 않는다
+    const cur = abcScope();
+    return '<div class="mdp-abc" role="group" aria-label="모스트픽·고승률픽 데이터 기준">'
+      + ['A', 'B', 'C'].map((k) => `<button class="mdp-abc-btn${k === cur ? ' on' : ''}" type="button" data-abc="${k}" aria-pressed="${k === cur}">${k}</button>`).join('')
+      + '</div>';
+  }
+  // 🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 수집 상태 안내 — B·C(랭크 합산) 기준에서만
+  //   · collecting = 지금 수집 중(백그라운드 완료 시 1초 폴링으로 자동 최신화)
+  //   · missing    = 아직 미수집 — [v84.38.18b] 아리님 지시로 안내 줄을 없앴다(빈칸도 남기지 않는다)
+  function mdpRankNoteHtml(m) {
+    if (displayPreset() !== 'ahri' || abcScope() === 'A') return '';
+    const rs = String((m && m.rankState) || '');
+    if (rs !== 'collecting') return '';
+    return `<div class="mdp-ranknote is-collecting" data-rank-state="${esc(rs)}" role="status">솔랭·자랭 전적 수집 중… 완료되면 자동으로 반영돼요</div>`;
+  }
+  function mdpScopeLane(m, pos) {
+    if (displayPreset() !== 'ahri') return null;
+    const sc = m && m.champScopes && m.champScopes[abcScope()];
+    const L = sc && sc[pos];
+    return L && typeof L === 'object' ? L : null;
+  }
+  // [v84.38.16b id 478] B·C 기준의 전포지션 합산 판수 — 블록 머리 비중(%) 계산용
+  function mdpScopeTotal(m) {
+    const sc = m && m.champScopes && m.champScopes[abcScope()];
+    if (!sc) return 0;
+    let t = 0;
+    POS_ORDER.forEach((p) => { const L = sc[p]; if (L && hasNum(L.games)) t += Number(L.games) || 0; });
+    return t;
   }
 
   function mdpLaneBlock(m, pos) {
     const L = mdpLaneOf(m, pos);
-    const cls = m.mainPos === pos ? ' is-main' : (m.subPos === pos ? ' is-sub' : '');
-    const off = L.games ? '' : ' is-off';
-    const tag = m.mainPos === pos ? '<em>주라인</em>' : (m.subPos === pos ? '<em class="sub">부라인</em>' : '');
-    const most = (L.most || []).slice(0, 4).map((c) => mdpChip(c, 'most')).join('')
+    const cls = m.mainPos === pos ? ' is-main' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? ' is-sub' : '');
+    const tag = m.mainPos === pos ? '<em>주라인</em>' : ((subListOf(m).indexOf(pos) >= 0 || subListOf(m).indexOf('ALL') >= 0) ? '<em class="sub">부라인</em>' : '');
+    // [v84.38.14b id 455-2] 아리 프리셋은 A/B/C 스코프의 모스트·고승률 목록(최대 5개)을 쓴다.
+    //   유미 프리셋은 기존 그대로(모스트 4개 · 고승률 3개).
+    const SL = mdpScopeLane(m, pos);
+    const mostRaw = SL ? (SL.most || []) : (L.most || []);
+    const bestRaw = SL ? (SL.best || []) : (L.best || []);
+    const mostList = SL ? mostRaw.slice(0, 5) : mostRaw.slice(0, 4);
+    const bestList = SL ? bestRaw.slice(0, 5) : bestRaw.slice(0, 3);
+    // [v84.38.16b id 478] B·C 기준이면 블록 머리의 판수·비중·라인 승률도 합산 기준으로 바꾼다
+    //   (15b 까지는 내전 수치가 남아 '원딜 0판 · 0.0%' 옆에 픽이 보이는 모순이 있었다).
+    const scopeHead = !!(SL && abcScope() !== 'A' && hasNum(SL.games) && Number(SL.games) > 0);
+    const headGames = scopeHead ? Number(SL.games) : (L.games || 0);
+    const headPct = scopeHead ? (() => { const tot = mdpScopeTotal(m); return tot > 0 ? (100 * Number(SL.games) / tot) : 0; })() : (Number(L.pct) || 0);
+    const headWr = scopeHead ? SL.wr : L.wr;
+    const off = headGames ? '' : ' is-off';
+    const most = mostList.map((c) => mdpChip(c, 'most')).join('')
       || '<span class="bk-empty">기록 없음</span>';
-    const best = (L.best || []).slice(0, 3).map((c) => mdpChip(c, 'best')).join('')
-      || '<span class="bk-empty">표본 부족 · 20판 이상·승률 55% 기준</span>';
+    const bestEmpty = SL ? '기준 충족 픽 없음' : '표본 부족 · 20판 이상·승률 55% 기준';
+    const best = bestList.map((c) => mdpChip(c, 'best')).join('')
+      || `<span class="bk-empty">${bestEmpty}</span>`;
     return `<div class="mdp-block${cls}${off}" data-pos="${pos}">
       <div class="bk-head">
         <span class="bk-ico">${POS_SVG[pos] || ''}</span>
         <b>${esc(POS_LABEL[pos])}</b>
-        <em>${L.games || 0}판 · ${(Number(L.pct) || 0).toFixed(1)}%</em>
+        <em>${headGames}판 · ${headPct.toFixed(1)}%</em>
         ${tag}
-        <u>${L.wr == null ? '승률 —' : '라인 승률 ' + Number(L.wr).toFixed(1) + '%'}</u>
+        <u>${headWr == null ? '승률 —' : '라인 승률 ' + Number(headWr).toFixed(1) + '%'}</u>
       </div>
       <div class="bk-row most">
         <span class="bk-lab"><b>모스트픽</b></span>
@@ -767,7 +985,7 @@
     const pct = metricPct(mt.k, v);
     const rk = rank && rank.rank ? ordinal(rank.rank) : '';
     return `<div class="mdp-mcard" data-metric="${mt.k}">
-      <div class="mc-top"><b>${mt.label}</b>${rk ? `<span title="대기실 ${rank.total}명 중 ${rank.rank}위">${rk}</span>` : ''}</div>
+      <div class="mc-top"><b>${mt.label}</b>${rk ? `<span aria-label="대기실 ${rank.total}명 중 ${rank.rank}위">${rk}</span>` : ''}</div>
       <div class="mc-val"><b>${mt.fmt(v)}</b><i>${mt.sub}</i></div>
       <div class="mc-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div>
     </div>`;
@@ -787,9 +1005,9 @@
     const kda = hasNum((m.metrics || {}).kda) ? Number(m.metrics.kda).toFixed(2) : '—';
     const recent = Array.isArray(m.recent) ? m.recent : [];
     const rw = recent.filter((r) => r.win).length;
-    const form = recent.length ? `<span class="mdp-form" title="최근 ${recent.length}판 ${rw}승 ${recent.length - rw}패">
+    const form = recent.length ? `<span class="mdp-form" aria-label="최근 ${recent.length}판 ${rw}승 ${recent.length - rw}패">
             <i>최근 ${recent.length}판</i>
-            <span class="dots">${recent.map((r) => `<s class="${r.win ? 'w' : 'l'}" title="${esc(r.champ)} · ${r.win ? '승리' : '패배'}${r.pos ? ' · ' + esc(r.pos) : ''}"></s>`).join('')}</span>
+            <span class="dots">${recent.map((r) => `<s class="${r.win ? 'w' : 'l'}" aria-label="${esc(r.champ)} · ${r.win ? '승리' : '패배'}${r.pos ? ' · ' + esc(r.pos) : ''}"></s>`).join('')}</span>
             <em>${rw}승 ${recent.length - rw}패</em>
           </span>` : '';
 
@@ -799,9 +1017,6 @@
         <div class="mdp-hrow">
           <img class="mdp-crest" src="assets/team_${side}.png" alt="">
           <span class="mdp-team">${side === 'blue' ? 'BLUE TEAM' : 'RED TEAM'}</span>
-          <span class="mdp-sep"></span>
-          <span class="mdp-kick">대기실 멤버 상세</span>
-          <span class="mdp-picked"><s></s>대기실 인원 리스트에서 선택</span>
           <button class="mdp-x" type="button" data-close aria-label="닫기">✕</button>
         </div>
         <div class="mdp-idrow">
@@ -809,9 +1024,9 @@
           <span class="mdp-badges">
             ${tierImg}
             <span class="bd bd-soft">${tierTxt}</span>
-            ${m.internalTier ? `<span class="bd bd-inner"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}
+            ${m.internalTier ? `<span class="bd bd-inner${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}
             ${mdpLaneBadge(m.mainPos, 'main')}
-            ${mdpLaneBadge(m.subPos, 'sub')}
+            ${mdpLaneBadge(m.subPos, 'sub', m.subPosList)}
           </span>
           <span class="mdp-hstats">
             ${form}
@@ -824,21 +1039,18 @@
 
       <div class="mdp-body">
         <div class="mdp-col">
-          <div class="mdp-sh"><h4>라인별 플레이 비중</h4><span>내전 ${esc(m.laneSum || games)}판 · 포지션 기록 기준</span></div>
+          <div class="mdp-sh"><h4>라인별 플레이 비중</h4></div> <!-- [v84.38.13b id 438] 우측 부제 제거 -->
           <div class="mdp-rows">${POS_ORDER.map((p) => mdpLaneRow(m, p)).join('')}</div>
         </div>
         <div class="mdp-col">
-          <div class="mdp-sh"><h4>라인별 모스트픽 · 고승률픽</h4><span>모스트픽 = 라인별 최다 · 고승률픽 = 20판 이상·승률 55%↑</span></div>
+          <div class="mdp-sh"><h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div> <!-- [v84.38.13b id 438] 우측 부제 제거 · [v84.38.14b id 455-2] 아리 프리셋 A/B/C -->
+          ${mdpRankNoteHtml(m)} <!-- [v84.38.16.1b] 솔랭·자랭 전적 수집 중/미수집 안내 -->
           <div class="mdp-blocks">${POS_ORDER.map((p) => mdpLaneBlock(m, p)).join('')}</div>
         </div>
       </div>
 
       <div class="mdp-mstrip">${METRICS.map((mt) => mdpMetricCard(m, mt)).join('')}</div>
-
-      <footer class="mdp-foot">
-        <b>ESC</b> 또는 바깥 클릭으로 닫기
-        <span>라인 판수·승률·픽은 SQUAD.GG 협곡 시트 내전 기록 · 6지표는 대기실 10명 중 1위 = 100% 기준 · 15분 지표는 수집 전</span>
-      </footer>
+      <!-- [v84.38.14b id 455-1] 하단 안내 푸터 영역 통째로 제거 -->
     </section>`;
   }
 
@@ -868,52 +1080,97 @@
     //   · 지표 숫자만 바뀌었으면 카드 6장만 갈아 끼운다(이미지 다시 읽기·레이아웃 재구성 없음).
     //   · 정말 바뀌었으면 창은 그대로 두고 내용만 바꿔 끼운다(열림 애니메이션 재생 안 함).
     //   · 처음 열 때는 '숨긴 채로 내용·자리를 먼저 잡고' → 보인다(빈 창이 번쩍이지 않는다).
-    const sig = JSON.stringify(m, (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
+    const sig = JSON.stringify([m, displayPreset(), abcScope()], (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
     const prev = st.querySelector('.mdp');
-    const fresh = !prev;
+    // 🏗️ [23차 id 289] 계속 켰다 껐다 하면 전체 화면이 깜빡이던 문제 — 닫을 때 DOM을
+    //   통째로 버리면 다시 열 때마다 챔피언 이미지 수십 장과 큰 팝업 레이아웃을 새로
+    //   만들고 디코딩해 WebView 전체가 다시 그려졌다. 닫은 DOM은 숨긴 채 남겨 두고,
+    //   같은 사람·같은 내용이면 그대로 재사용한다(다른 사람·바뀐 내용만 숨긴 채 교체).
+    const reopen = !!(prev && st.hidden);
+    const fresh = !prev || reopen;
+    const reuse = reopen && !force && MDP.cachedName === MDP.name && MDP.sig === sig;
     if (!fresh && !force && MDP.sig === sig) {
       mdpPatchMetrics(m);
       return;
     }
     MDP.sig = sig;
+    MDP.cachedName = MDP.name;
     st.dataset.side = m.side === 'red' ? 'red' : 'blue';
     if (fresh) {
-      st.innerHTML = mdpHtml(m);
+      if (reuse) {
+        // 남은 가로줄·접힘 상태를 숨긴 상태에서 지운다 — 보이기와 열림 애니메이션 시작이
+        // 같은 프레임이라 완성된 팝업이 한 프레임 번쩍이지 않는다.
+        $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
+        prev.classList.remove('is-closing', 'is-opening', 'is-update');
+      } else {
+        st.innerHTML = mdpHtml(m);
+        // [v84.38.17b id 471] 펼쳐지는 동안 초상화가 뒤늦게 튀어나오지 않게 — 숨긴 무대 안의 lazy 이미지는 보일 때까지 받지 않는다
+        $$('.mdp img', st).forEach((im) => { im.loading = 'eager'; });
+      }
       MDP.forceLayout = true;             // 보이기 전에 자리를 잡는다
       mdpLayout();
       MDP.forceLayout = false;
+      clearTimeout(MDP.lineTimer);
+      $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
+      // [v84.38.16b id 471] 열기 애니메이션 — 14b 처럼 본체는 처음부터 바로 보인다.
+      //   [v84.38.14b id 447-1] 본체(.mdp)에는 clip-path·opacity·transform·filter·will-change 를 걸지 않는다
+      //   (WebView2 합성 레이어로 승격되면 글자가 잠깐 흐릿해진다).
+      //   그 위로 팀 색 가로선·점이 가운데에서 양옆으로 그어졌다가 38%(약 0.39초)에 사라진다.
+      //   선·점은 0.86s + 0.06s 지연 뒤 제거한다(14b 와 동일).
+      st.classList.remove('is-waiting');
+      const body = st.querySelector('.mdp');
+      clipReset(body);
+      // [v84.38.17b id 471] 11b 펼침 복구 — 보이기 '전에' 첫 클립(완전히 접힘)을 걸어 완성된 창이 한 프레임도 번쩍이지 않게
+      if (body && animOn()) clipRun(body, 'open');
       st.hidden = false;
-      // [11차 id 197] 열기 — 가운데 가로줄이 좌우로 생기고 → 위아래로 펼쳐지며 지표가 보인다
-      // [12차 id 206-5] 그 가로줄은 팀 색(블루=빛나는 파란 선 / 레드=빛나는 빨간 선)으로 그린다.
-      const mEl = st.querySelector('.mdp');
-      if (mEl && animOn()) {
-        mEl.classList.add('is-opening');
-        const line = document.createElement('i');
-        line.className = 'mdp-draw';
-        line.setAttribute('aria-hidden', 'true');
-        st.appendChild(line);
-        // 🏗️ [16차 id 239-4-4] 매치업처럼 가로선 가운데에 빛나는 점(선과 분리한 별도 요소 — scaleX 에 찌그러지지 않는다)
-        const dot = document.createElement('i');
-        dot.className = 'mdp-dot';
-        dot.setAttribute('aria-hidden', 'true');
-        st.appendChild(dot);
-        clearTimeout(MDP.lineTimer);
-        MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 1040);  // [18차 id 255] 열기 선 0.86s + 0.06s 지연
+      if (reuse) mdpPatchMetrics(m);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
+      if (animOn()) {
+        // 🏗️ [16차 id 239-4-4] 가로선 가운데에 빛나는 점(선과 분리한 별도 요소 — scaleX 에 찌그러지지 않는다)
+        const pair = mdpLinePair();
+        st.appendChild(pair[0]);
+        st.appendChild(pair[1]);
+        MDP.lineTimer = setTimeout(() => { pair[0].remove(); pair[1].remove(); }, MDP_LINE_MS);
       }
     } else {
-      // 이미 열린 창 — 내용만 교체하고 열림 애니메이션은 다시 재생하지 않는다(.is-update 는 mdpIn 도 끈다)
+      // 이미 열린 창 — 내용만 교체하고 열림 애니메이션은 다시 재생하지 않는다(.is-update)
+      //   열림 대기(is-waiting) 중이면 그 상태는 stage 클래스라 그대로 유지된다.
       const hold = document.createElement('div');
       hold.innerHTML = mdpHtml(m);
       const next = hold.firstElementChild;
       if (next) {
         next.classList.add('is-update');
-        prev.replaceWith(next);
+        // 🩹 [v84.38.17b id 469] 바꿔 끼울 새 창의 초상화·티어 이미지를 '붙이기 전에' 디코딩해 둔다 —
+        //   그냥 붙이면 WebView2 가 이미지 없이 한 번 그리고(빈 칸·뭉개진 칸) 디코딩 뒤 다시 그려 전환 순간이 흐릿해 보였다.
+        //   최대 160ms 만 기다린다(느린 이미지가 있어도 전환이 늦어지지 않게). 그 사이 또 바뀌면 마지막 것만 붙인다.
+        const tok = (MDP.swapTok = (MDP.swapTok || 0) + 1);
+        const imgs = Array.prototype.slice.call(next.querySelectorAll('img'));
+        imgs.forEach((im) => { im.loading = 'eager'; });   // loading=lazy 는 붙이기 전엔 받지도 않는다(디코딩 대기가 헛돈다)
+        const ready = Promise.all(imgs.map((im) => (im.decode ? im.decode().catch(() => null) : null)));
+        const swap = () => {
+          if (tok !== MDP.swapTok || !st.isConnected) return;
+          const cur = st.querySelector('.mdp');
+          if (!cur || cur === next) return;
+          clipReset(cur);
+          // 🩹 [v84.38.17b id 469] 창 요소(.mdp) 자체는 바꾸지 않고 속만 갈아 끼운다 — 요소를 통째로 바꾸면
+          //   WebView2 가 그 창의 그림판(합성 레이어·타일)을 새로 만들며 첫 프레임을 거칠게 그릴 수 있다.
+          //   같은 요소를 유지하면 그림판은 그대로이고 바뀐 글자만 다시 칠한다.
+          for (const a of Array.prototype.slice.call(cur.attributes)) if (!next.hasAttribute(a.name)) cur.removeAttribute(a.name);
+          for (const a of Array.prototype.slice.call(next.attributes)) if (a.name !== 'style') cur.setAttribute(a.name, a.value);
+          cur.replaceChildren.apply(cur, Array.prototype.slice.call(next.childNodes));
+        };
+        if (!imgs.length) swap();
+        else Promise.race([ready, new Promise((r) => setTimeout(r, MDP_SWAP_WAIT_MS))]).then(swap);
       }
       st.hidden = false;
     }
     st.onclick = (e) => {
-      if (e.target.closest('.mdp')) { e.stopPropagation(); mdpClose(); }   // 팝업 몸통 클릭 → 닫힘
+      // [v84.38.15b id 460-2] 아무 데나 클릭 시 닫히던 기능 제거 — ✕ 버튼만 닫는다(ESC·행 재클릭은 기존 유지)
+      if (e.target.closest('.mdp-x')) { e.stopPropagation(); mdpClose(); }
     };
+    // 🏗️ [23차 id 289] 팝업이 덮은 팀 카드의 숨쉬기(box-shadow) 애니메이션은 보이지도
+    //   않으면서 매 프레임 전체 화면을 다시 칠하게 한다 — 열려 있는 동안만 멈춘다.
+    const board = $('.board');
+    if (board) board.classList.add('mdp-open');
     mdpLayout();
   }
 
@@ -940,11 +1197,21 @@
       mdpMarkRow(row || null);
       return true;
     }
-    if (live && animOn()) {
+    // [v84.38.16b id 469] 이미 열려 있는 상세 창에서 다른 멤버를 누르면 닫기/열기 애니메이션을 다시 재생하지
+    //   않고 내용만 즉시 바꿔 끼운다 — 14b~15b 는 닫힘 → 열림 애니메이션을 거치며 본체를 숨겼다 보여 줘
+    //   WebView2 실기에서 글자가 순간 흐릿해졌다. 전환 중에는 어떤 애니메이션·합성 클래스도 거치지 않는다.
+    if (live) {
       mdpMarkRow(row || null);
       if (MDP.name === name) return true;          // 같은 사람 — 다시 그리지 않는다
-      MDP.pending = { name: name, row: row || null };
-      mdpClose();                                  // 닫힘 애니메이션 → finish() 에서 새 인물을 연다
+      clearTimeout(MDP.timer);
+      clearTimeout(MDP.lineTimer);
+      if (MDP.stage) {
+        MDP.stage.classList.remove('is-waiting');
+        $$('.mdp-draw, .mdp-dot', MDP.stage).forEach((e) => e.remove());
+      }
+      MDP.pending = null;
+      MDP.name = name;
+      mdpRender();
       return true;
     }
     MDP.pending = null;
@@ -956,11 +1223,24 @@
   }
 
   function mdpClose(quiet) {
+    abcTipHide();                       // [v84.38.16b id 472] A/B/C 1초 설명 툴팁도 팝업과 함께 즉시 닫는다
+    const closingName = MDP.name;
     const finish = () => {
-      if (MDP.stage) { MDP.stage.hidden = true; MDP.stage.innerHTML = ''; }
-      MDP.sig = null;                              // 🏗️ [22차 id 278] 다음에 열 때는 '처음 열기'로
+      // 🏗️ [23차 id 289] DOM을 버리지 않고 숨기기만 한다 — 같은 사람을 다시 열면
+      //   이미지·레이아웃을 새로 만들지 않고 그대로 재사용해 전체 화면 깜빡임을 없앤다.
+      if (MDP.stage) {
+        MDP.stage.hidden = true;
+        $$('.mdp-draw, .mdp-dot', MDP.stage).forEach((e) => e.remove());
+        const cached = MDP.stage.querySelector('.mdp');
+        if (cached) { cached.classList.remove('is-closing', 'is-opening'); clipReset(cached); }
+      }
+      if (closingName) MDP.cachedName = closingName;
       const pend = MDP.pending;                    // [15차 id 231] 닫힌 뒤 다시 열 사람
       MDP.pending = null;
+      if (!pend) {
+        const board = $('.board');
+        if (board) board.classList.remove('mdp-open');
+      }
       if (!quiet && !pend) window.dispatchEvent(new CustomEvent('mdp:closed'));
       if (pend && mdpMember(pend.name)) {
         MDP.name = pend.name;
@@ -972,28 +1252,356 @@
     MDP.name = null;
     mdpMarkRow(null);
     clearTimeout(MDP.timer);
-    // [11차 id 197] 닫기는 역재생 — 위아래로 접혀 가운데 가로줄로 모인 뒤 가로줄이 가운데로 수축
+    clearTimeout(MDP.lineTimer);
+    // [11차 id 197] 닫기는 역재생 — 접히며 가운데 가로줄로 모인 뒤 가로줄이 가운데로 수축
     // [14차 id 214-2] 접히는 동안에도 팀 색(파랑/빨강) 가로선이 살아 있고, 그 선이 가운데로 줄어들며 끝난다.
+    // [v84.38.15b id 459] 본체는 즉시 숨기고(14b id 447-1), 가로선·점은 첫 프레임부터 보이며 바로
+    //   가운데로 줄어든다 — 14b 처럼 0.35초 동안 빈 화면 뒤에 선이 튀어나오던 오류를 없앴다.
     if (el && animOn() && !el.classList.contains('is-closing')) {
+      el.classList.remove('is-opening');   // 🏗️ [23차 id 289] 펼치는 중에 닫으면 두 애니메이션이 겹치지 않게
       el.classList.add('is-closing');
+      MDP.swapTok = (MDP.swapTok || 0) + 1;      // [v84.38.17b id 469] 대기 중인 내용 교체는 버린다
+      clipRun(el, 'close');                      // [v84.38.17b id 471] 11b 접힘 복구 — 위아래로 접혀 가로줄 → 가운데로 수축
       const st = MDP.stage;
       if (st) {
         $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
-        const line = document.createElement('i');
-        line.className = 'mdp-draw is-folding';
-        line.setAttribute('aria-hidden', 'true');
-        st.appendChild(line);
-        const dot = document.createElement('i');        // [16차 id 239-4-4] 접힐 때도 가운데 빛이 함께 사라진다
-        dot.className = 'mdp-dot is-folding';
-        dot.setAttribute('aria-hidden', 'true');
-        st.appendChild(dot);
-        clearTimeout(MDP.lineTimer);
-        MDP.lineTimer = setTimeout(() => { line.remove(); dot.remove(); }, 700);   // [17차 id 247] 접힉 선 0.62s
+        const pair = mdpLinePair();
+        pair[0].classList.add('is-folding');
+        pair[1].classList.add('is-folding');       // [16차 id 239-4-4] 접힐 때도 가운데 빛이 함께 사라진다
+        st.appendChild(pair[0]);
+        st.appendChild(pair[1]);
+        MDP.lineTimer = setTimeout(() => { pair[0].remove(); pair[1].remove(); }, 700);   // [17차 id 247] 접힉 선 0.62s
       }
-      MDP.timer = setTimeout(finish, 640);                                        // [17차 id 247] 접힉 0.62s + 여유
+      MDP.timer = setTimeout(finish, MDP_CLOSE_MS);                                // [17차 id 247] 접힉 0.62s + 여유
       return;
     }
     finish();
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  🦊 [v84.38.14b id 451] 아리 프리셋 전용 — 시너지 3종 전용 팝업창
+  //  · 고승률 시너지 · 역시너지 경보 · 인간상성 카드를 누르면 열린다
+  //  · 크기는 대기실 인원 상세 팝업(.mdp)과 동일 — 같은 무대 좌표(블루~레드 팀 영역)를 덮는다
+  //  · 닫기 버튼 · ESC · 바깥 클릭으로 닫힘
+  // ═══════════════════════════════════════════════════════════
+  const SP = { kind: null, stage: null, timer: 0, lineTimer: 0, pending: null, closing: false,
+               tab: 'all', member: null };   // [v84.38.15b id 467] 통합 탭 · 선택 멤버
+  const SYN_ICO = {
+    flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3 1-6 1-8z"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".8" fill="currentColor"/></svg>',
+    swords: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l7 7M20 4l-7 7"/><path d="M4 4h3v3M20 4h-3v3"/><path d="M8 20l4-4 4 4"/><path d="M12 16v-4"/></svg>',
+  };
+  const SYNPOP_META = {
+    good: { title: '고승률 시너지', crit: '같은 팀 · 20판 이상 · 승률 65% 이상', icon: SYN_ICO.flame },
+    bad: { title: '역시너지 경보', crit: '같은 팀 · 20판 이상 · 승률 35% 이하', icon: SYN_ICO.warn },
+    nemesis: { title: '인간상성', crit: '다른 팀 · 20판 이상 · 밀리는 쪽 승률 25% 이하 (1:3 이상 열세)', icon: SYN_ICO.swords },
+  };
+
+  function synpopEnsure() {
+    const board = $('.board');
+    if (!board) return null;
+    if (!SP.stage || !board.contains(SP.stage)) {
+      SP.stage = document.createElement('div');
+      SP.stage.className = 'synpop-stage';
+      SP.stage.hidden = true;
+      board.appendChild(SP.stage);
+    }
+    return SP.stage;
+  }
+
+  function synpopLayout() {
+    const st = SP.stage; const b = $('.board');
+    if (!st || !b) return;
+    const tb = $('#teamBlue'); const tr = $('#teamRed');
+    if (!tb || !tr) return;
+    const br = b.getBoundingClientRect();
+    const a = tb.getBoundingClientRect(); const c = tr.getBoundingClientRect();
+    st.style.left = Math.round(a.left - br.left) + 'px';
+    st.style.top = Math.round(a.top - br.top) + 'px';
+    st.style.width = Math.round(c.right - a.left) + 'px';
+    st.style.height = Math.round(a.height) + 'px';
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  🦊 [v84.38.14b id 451 → v84.38.15b id 467] 시너지 통합 팝업 (아리 프리셋 전용)
+  //  · 고승률 시너지 · 역시너지 경보 · 인간상성 — 어느 카드를 눌러도 하나의 통합 팝업이 열린다
+  //  · 탭: 통합 시너지(3섹션 모두) · 개인별 시너지 · 상대전적
+  //  · 개인별 시너지·상대전적 탭: 대기실 10명 선택 칩 → 파트너별 기록(승률 내림차순 · 동률 판수 순)
+  // ═══════════════════════════════════════════════════════════
+  const SP_TABS = [
+    { k: 'all', label: '통합 시너지' },
+    { k: 'personal', label: '개인별 시너지' },
+    { k: 'h2h', label: '상대전적' },
+  ];
+  function synpopTab() {
+    return SP_TABS.some((t) => t.k === SP.tab) ? SP.tab : 'all';
+  }
+
+  // [v84.38.15b id 468] 닉네임 옆 #태그는 표기하지 않는다 — 순수 게임명만
+  function synShort(nm) {
+    const s = String(nm == null ? '' : nm).trim();
+    const cut = s.indexOf('#');
+    return (cut > 0 ? s.slice(0, cut) : s).trim() || s;
+  }
+  function synGa(nm) {
+    const s = String(nm || '').trim();
+    if (!s) return '가';
+    const c = s.charCodeAt(s.length - 1);
+    return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? '이' : '가';
+  }
+
+  function synpopPairRow(p, kind) {
+    const wr = Math.max(0, Math.min(100, Number(p.wr) || 0));
+    const w = wr.toFixed(wr % 1 === 0 ? 0 : 1);
+    const a = synShort(p.a), b = synShort(p.b);
+    // [v84.38.16b id 474] 인간상성 표기 통일 — 'vs' 형식 (불리한 쪽 a 가 항상 앞 — id 465)
+    const names = kind === 'nemesis'
+      ? `<b>${esc(a)}</b><i>vs</i><b>${esc(b)}</b>`
+      : `<b>${esc(a)}</b><i>·</i><b>${esc(b)}</b>`;
+    return `<div class="synpop-row"><span class="p">${names}</span>`
+      + `<span class="g">${p.games || 0}판</span>`
+      + `<span class="wl"><b class="w">${p.wins || 0}</b>승 <b class="l">${p.losses == null ? 0 : p.losses}</b>패</span>`
+      + `<span class="wr"><span class="bar"><s style="width:${wr.toFixed(1)}%"></s></span>${w}%</span></div>`;
+  }
+
+  // [id 467] 개인별 시너지 · 상대전적 행 — 파트너 한 명과의 기록
+  function synpopPartnerRow(r, label) {
+    const wr = Math.max(0, Math.min(100, Number(r.wr) || 0));
+    const w = wr.toFixed(wr % 1 === 0 ? 0 : 1);
+    return `<div class="synpop-row is-personal"><span class="p"><i class="tag">${esc(label)}</i><b>${esc(synShort(r.name || ''))}</b></span>`
+      + `<span class="g">${r.games || 0}판</span>`
+      + `<span class="wl"><b class="w">${r.wins || 0}</b>승 <b class="l">${r.losses == null ? 0 : r.losses}</b>패</span>`
+      + `<span class="wr"><span class="bar"><s style="width:${wr.toFixed(1)}%"></s></span>${w}%</span></div>`;
+  }
+
+  function synpopPersonalData() {
+    const sa = (S.snap && S.snap.synergy_ahri) || {};
+    const per = sa.personal || {};
+    let members = Array.isArray(per.members) ? per.members.slice() : [];
+    if (!members.length) {
+      // 폴백 — 스냅샷에 personal 이 없으면 대기실 10명(블루 5 → 레드 5)
+      const lob = ((S.snap && S.snap.lobby) || []).map((r) => ({ name: r.name, side: r.side }));
+      members = lob.filter((m) => m.side === 'blue').concat(lob.filter((m) => m.side !== 'blue'));
+    }
+    return { members: members, syn: per.syn || {}, h2h: per.h2h || {} };
+  }
+
+  function synpopMember() {
+    const per = synpopPersonalData();
+    const names = per.members.map((m) => m.name);
+    if (SP.member && names.indexOf(SP.member) >= 0) return SP.member;
+    return names[0] || '';
+  }
+
+  // 승률 내림차순 — 동률이면 판수 많은 순 — 그다음 이름
+  function synpopRowsSorted(list) {
+    return (Array.isArray(list) ? list.slice() : []).sort((a, b) =>
+      (Number(b.wr) || 0) - (Number(a.wr) || 0)
+      || (Number(b.games) || 0) - (Number(a.games) || 0)
+      || String(a.name || '').localeCompare(String(b.name || '')));
+  }
+
+  function synpopAllTabHtml(sa) {
+    return ['good', 'bad', 'nemesis'].map((kind) => {
+      const meta = SYNPOP_META[kind];
+      const pairs = (sa[kind] && Array.isArray(sa[kind].pairs)) ? sa[kind].pairs : [];
+      const sorted = pairs.slice().sort((x, y) => (Number(y.games) || 0) - (Number(x.games) || 0)
+        || String(x.a || '').localeCompare(String(y.a || '')) || String(x.b || '').localeCompare(String(y.b || '')));
+      const rows = sorted.length
+        ? sorted.map((p) => synpopPairRow(p, kind)).join('')
+        : `<div class="synpop-empty-line">해당 기준에 맞는 ${kind === 'nemesis' ? '상성' : '시너지'}가 없어요</div>`;
+      // [v84.38.15b id 468] 앞에 붙던 점 아이콘(<i>) 제거
+      return `<section class="synpop-team synpop-sec is-${kind}" data-sec="${kind}">`
+        + `<h5>${esc(meta.title)}</h5>${rows}</section>`;
+    }).join('');
+  }
+
+  function synpopMemberChipsHtml(sel) {
+    const per = synpopPersonalData();
+    return `<div class="synpop-members" role="group" aria-label="대기실 인원 선택">`
+      + per.members.map((m) => {
+          const short = String(m.name || '').split('#')[0] || m.name || '';
+          const side = m.side === 'red' ? 'red' : 'blue';
+          return `<button class="synpop-mchip is-${side}${m.name === sel ? ' on' : ''}" type="button" data-synmember="${esc(m.name)}" aria-pressed="${m.name === sel}">${esc(short)}</button>`;
+        }).join('')
+      + `</div>`;
+  }
+
+  function synpopPartnerTabHtml(key, label, emptyTxt) {
+    const per = synpopPersonalData();
+    const sel = synpopMember();
+    const rows = synpopRowsSorted(per[key][sel]);
+    const body = rows.length
+      ? rows.map((r) => synpopPartnerRow(r, label)).join('')
+      : `<div class="synpop-empty-line">${emptyTxt}</div>`;
+    return synpopMemberChipsHtml(sel) + `<div class="synpop-list">${body}</div>`;
+  }
+
+  function synpopInnerHtml() {
+    const kind = SYNPOP_META[SP.kind] ? SP.kind : 'good';
+    const sa = (S.snap && S.snap.synergy_ahri) || {};
+    const tab = synpopTab();
+    const tabs = `<div class="synpop-tabs" role="tablist" aria-label="시너지 보기">`
+      + SP_TABS.map((t) => `<button class="synpop-tab${t.k === tab ? ' on' : ''}" type="button" role="tab" aria-selected="${t.k === tab}" data-syntab="${t.k}">${t.label}</button>`).join('')
+      + `</div>`;
+    let body;
+    if (tab === 'personal') body = synpopPartnerTabHtml('syn', '시너지', '함께한 기록이 없어요');
+    else if (tab === 'h2h') body = synpopPartnerTabHtml('h2h', '상대', '맞대결 기록이 없어요');
+    else body = synpopAllTabHtml(sa);
+    // [v84.38.15b id 462·464] 아리님 요청 — 상단 기준 알약과 'N쌍' 텍스트 전부 제거
+    return `<header class="synpop-head">
+        <span class="synpop-ico">${SYN_ICO.swords}</span>
+        <h3 class="synpop-title">시너지 정보</h3>
+        <button class="synpop-x" type="button" data-synpop-close aria-label="닫기">✕</button>
+      </header>${tabs}<div class="synpop-body">${body}</div>`;
+  }
+
+  function synpopHtml() {
+    const kind = SYNPOP_META[SP.kind] ? SP.kind : 'good';
+    return `<section class="synpop" data-kind="${kind}" role="dialog" aria-modal="false" aria-label="시너지 정보 전체 목록">${synpopInnerHtml()}</section>`;
+  }
+
+  // 탭·멤버 전환 — 팝업을 다시 열지 않고 내용만 바꾼다(열기 애니메이션 없음)
+  function synpopUpdate() {
+    const st = SP.stage;
+    const el = st && !st.hidden ? st.querySelector('.synpop') : null;
+    if (!el || el.classList.contains('is-closing')) return;
+    if (SYNPOP_META[SP.kind]) el.dataset.kind = SP.kind;
+    el.innerHTML = synpopInnerHtml();
+  }
+
+  // [v84.38.16b id 471 · 460-1 · 475·476] 시너지 전용 팝업도 .mdp 와 같은 14b 열기/닫기 애니메이션을 쓴다 —
+  //   열기: 본체는 바로 보이고 그 위로 노란색 가로선·점이 그어졌다가 사라진다(색은 종류·테마와 무관하게 고정).
+  //   닫기: 본체 즉시 숨김 + 선·점이 첫 프레임부터 가운데로 수축.
+  function synpopRender() {
+    const st = synpopEnsure();
+    if (!st) return;
+    const kind = SP.kind;
+    if (!SYNPOP_META[kind]) return;
+    st.dataset.kind = kind;
+    clearTimeout(SP.lineTimer);
+    $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
+    st.innerHTML = synpopHtml();
+    const cached = st.querySelector('.synpop');
+    if (cached) cached.classList.remove('is-closing');
+    synpopLayout();                     // 숨긴 채 자리를 먼저 잡는다
+    st.classList.remove('is-waiting');
+    if (cached && animOn()) clipRun(cached, 'open');   // [v84.38.17b id 471] .mdp 와 같은 펼침(합성 레이어 없음)
+    st.hidden = false;
+    if (animOn()) {
+      const pair = mdpLinePair();
+      st.appendChild(pair[0]);
+      st.appendChild(pair[1]);
+      SP.lineTimer = setTimeout(() => { pair[0].remove(); pair[1].remove(); }, MDP_LINE_MS);
+    }
+  }
+
+  function synpopOpen(kind) {
+    if (displayPreset() !== 'ahri') return false;
+    if (!SYNPOP_META[kind]) return false;
+    const st = synpopEnsure();
+    if (!st) return false;
+    if (SP.closing || SP.pending) {
+      SP.pending = kind;                // 닫히는 중에 카드를 눌렀다 — 닫힘 뒤 그 카드로 연다
+      return true;
+    }
+    const live = !st.hidden ? st.querySelector('.synpop') : null;
+    if (live && !live.classList.contains('is-closing')) {
+      // [id 467] 이미 통합 팝업이 열려 있음 — 다른 카드를 눌러도 같은 팝업, 통합 탭으로 전환
+      SP.kind = kind;
+      SP.tab = 'all';
+      synpopUpdate();
+      return true;
+    }
+    clearTimeout(SP.timer);
+    SP.kind = kind;
+    SP.tab = 'all';
+    SP.member = null;                   // 기본 = 대기실 첫 번째 멤버
+    synpopRender();
+    return true;
+  }
+
+  function synpopClose(quiet) {
+    const st = SP.stage;
+    if (!st || st.hidden) { SP.kind = null; SP.pending = null; SP.closing = false; return; }
+    if (SP.closing) return;
+    const finish = () => {
+      SP.closing = false;
+      clearTimeout(SP.lineTimer);
+      st.hidden = true;
+      $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
+      const cached = st.querySelector('.synpop');
+      if (cached) { cached.classList.remove('is-closing'); clipReset(cached); }
+      SP.kind = null;
+      const pend = SP.pending;          // 닫힌 뒤 다시 열 카드
+      SP.pending = null;
+      if (pend && SYNPOP_META[pend] && displayPreset() === 'ahri') {
+        SP.kind = pend;
+        SP.tab = 'all';
+        SP.member = null;
+        requestAnimationFrame(() => { if (SP.kind === pend) synpopRender(); });
+      }
+    };
+    const el = st.querySelector('.synpop');
+    if (el && animOn() && !el.classList.contains('is-closing')) {
+      SP.closing = true;
+      el.classList.add('is-closing');   // [v84.38.17b id 471] 본체를 숨기지 않고 접는다
+      clipRun(el, 'close');
+      clearTimeout(SP.lineTimer);
+      $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
+      const pair = mdpLinePair();
+      pair[0].classList.add('is-folding');
+      pair[1].classList.add('is-folding');
+      st.appendChild(pair[0]);
+      st.appendChild(pair[1]);
+      SP.lineTimer = setTimeout(() => { pair[0].remove(); pair[1].remove(); }, 700);
+      SP.timer = setTimeout(finish, MDP_CLOSE_MS);
+      return;
+    }
+    finish();
+  }
+
+  // 🏷 [v84.38.14b id 455-2] A/B/C 버튼 1초 hover 설명 툴팁
+  const ABCTIP = { el: null, timer: 0, btn: null };
+  function abcTipEl() {
+    if (ABCTIP.el && document.body.contains(ABCTIP.el)) return ABCTIP.el;
+    const el = document.createElement('div');
+    el.className = 'abc-tip';
+    el.id = 'abcTip';
+    el.hidden = true;
+    document.body.appendChild(el);
+    ABCTIP.el = el;
+    return el;
+  }
+  function abcTipHide() {
+    clearTimeout(ABCTIP.timer);
+    ABCTIP.timer = 0;
+    ABCTIP.btn = null;
+    if (ABCTIP.el) ABCTIP.el.hidden = true;
+  }
+  function abcTipShow(btn) {
+    const k = btn && btn.dataset ? btn.dataset.abc : '';
+    const msg = ABC_SCOPES[k];
+    if (!msg) return;
+    const el = abcTipEl();
+    el.textContent = msg;
+    el.hidden = false;
+    const r = btn.getBoundingClientRect();
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let left = r.left + r.width / 2 - w / 2;
+    left = Math.max(8, Math.min((window.innerWidth || 1200) - w - 8, left));
+    let top = r.bottom + 10;
+    if (top + h > (window.innerHeight || 800) - 8) top = Math.max(8, r.top - h - 10);
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+  }
+  function abcHoverArm(btn) {
+    if (!btn || !ABC_SCOPES[btn.dataset.abc]) return;
+    abcTipHide();
+    ABCTIP.btn = btn;
+    ABCTIP.timer = setTimeout(() => {
+      if (ABCTIP.btn === btn && document.body.contains(btn)) abcTipShow(btn);
+    }, 1000);
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -1051,8 +1659,11 @@
       return { rows: rows, total: all.length, mode: 'main', mains: rows.length, subs: 0 };
     }
     const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);
-    const subs = f.main ? [] : all.filter((r) => laneOf(r, 'subPos') === f.lane
-      && laneOf(r, 'mainPos') !== f.lane).sort(laneSort);
+    const subs = f.main ? [] : all.filter((r) => {
+      const sl = subListOf(r);   // [v84.38.03b id 143-3] 부라인 목록 전체로 라인 탭 판정(전라인 포함)
+      return (sl.indexOf(f.lane) >= 0 || sl.indexOf('ALL') >= 0)
+        && laneOf(r, 'mainPos') !== f.lane;
+    }).sort(laneSort);
     return { rows: mains.concat(subs), total: all.length, mode: 'lane', mains: mains.length, subs: subs.length };
   }
   function markLaneTabs() {
@@ -1091,6 +1702,11 @@
     if (!filtered && rows.length) {
       const probe = box.querySelector('.lobby-row');
       if (probe) box.style.setProperty('--lrow-h', probe.getBoundingClientRect().height.toFixed(1) + 'px');
+    } else if (filtered) {
+      // [v84.38.06b id 414-8] 창 축소 때 잰 줄 높이가 복원 후에도 남아 리스트가 눌리던 문제 —
+      // 필터 상태에서도 현재 목록 높이 기준 10명분으로 다시 잰다.
+      const h = (box.clientHeight - 45) / 10;
+      if (h > 20) box.style.setProperty('--lrow-h', h.toFixed(1) + 'px');
     }
     box.classList.toggle('is-filtered', filtered);
     const sig = JSON.stringify([rows, filtered, f]);
@@ -1104,23 +1720,23 @@
       const [nick, tag] = String(r.name || '대기 중...').split('#');
       const it = r.internalTier || '';
       const mainKey = r.mainPos && POS_SVG[r.mainPos] !== undefined ? r.mainPos : 'NONE';
-      const subKey = r.subPos && POS_SVG[r.subPos] !== undefined ? r.subPos : 'NONE';
+      const subStack = subStackOf(r);   // 아래→위: 서폿·원딜·미드·정글·탑
+      const subKey = subStack.length ? subStack[0] : 'NONE';
       // 🏗️ [20차 id 263] 닉네임 아래 서브라인(주/부포지션 · 솔랭)은 없앴다 — 오른쪽 칸에 솔로랭크 티어를 적는다.
       const tierKey = String(r.tier || 'UNRANKED').toUpperCase();
       const tierLbl = r.tierLabel || (tierKey === 'UNRANKED' ? '언랭' : '');
       const lpTxt = tierKey !== 'UNRANKED' && r.lp != null ? (r.lp + ' LP') : '';
       return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" data-name="${esc(r.name)}"
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
-                   data-main="${esc(mainKey)}" data-sub="${esc(subKey)}" role="button" tabindex="0"
-                   title="${esc(r.name)} — 눌러서 멤버 팝업 열기">
+                   data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0">
         <span class="rr-team" aria-hidden="true"></span>
-        <span class="rr-inner${it ? '' : ' is-none'}" title="내부티어">${esc(it || '—')}</span>
-        <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<i class="rr-sub${subKey !== 'NONE' ? '' : ' is-none'}">${POS_SVG[subKey] || ''}</i></span>
+        <span class="rr-inner${it ? '' : ' is-none'}">${esc(it || '—')}</span>
+        <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs" data-count="${subStack.length}">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" aria-label="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
         </span>
         <span class="rr-tier${tierKey === 'UNRANKED' ? ' is-unranked' : ''}"
-              title="솔로랭크 ${esc(tierLbl)}${lpTxt ? ' · ' + esc(lpTxt) : ''}">
+              aria-label="솔로랭크 ${esc(tierLbl)}${lpTxt ? ' · ' + esc(lpTxt) : ''}">
           <img class="rr-emblem" src="../${esc(tierKey)}.png" alt="" onerror="this.style.visibility='hidden'">
           <span class="rr-tx"><b>${esc(tierLbl)}</b>${lpTxt ? `<i>${esc(lpTxt)}</i>` : ''}</span>
         </span>
@@ -1201,7 +1817,7 @@
     RADAR6.forEach((ax, i) => {
       const [x, y] = hexPoint(i, n, HEX.r + 17);
       const anchor = Math.abs(x - HEX.cx) < 8 ? 'middle' : (x > HEX.cx ? 'start' : 'end');
-      g += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="var(--sub)" font-size="8.4" font-weight="700" text-anchor="${anchor}" dominant-baseline="middle" font-family="'Squad Tech','Squad Kr',sans-serif"${pend[i] ? ' opacity=".42"' : ''}>${ax.label}${pend[i] ? `<title>${esc(ax.label)} — 아직 수집되지 않는 지표</title>` : ''}</text>`;
+      g += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="var(--sub)" font-size="8.4" font-weight="700" text-anchor="${anchor}" dominant-baseline="middle" font-family="'Squad Tech','Squad Kr',sans-serif"${pend[i] ? ' opacity=".42"' : ''}${pend[i] ? ` aria-label="${esc(ax.label)} — 아직 수집되지 않는 지표"` : ''}>${ax.label}</text>`;
     });
 
     const avg = allMetrics();
@@ -1214,11 +1830,11 @@
     const axisMin = allMetricMin();
     const pending = RADAR6.map((ax) => !(metricRange(ax.k).has));
     const navg = RADAR6.map((ax, i) => (pending[i] ? 0.5 : axisPos(avg[ax.k], axisMin[ax.k], avg[ax.k], axisMax[ax.k])));
-    g += `<polygon class="radar-shape radar-blue radar-avg rx-fill" data-series="avg" points="${hexShape(navg)}"><title>${esc(metricsTip('10인 평균', avg))}</title></polygon>`;
+    g += `<polygon class="radar-shape radar-blue radar-avg rx-fill" data-series="avg" points="${hexShape(navg)}" aria-label="${esc(metricsTip('10인 평균', avg))}"></polygon>`;
     let nsel = null;
     if (sel) {
       nsel = RADAR6.map((ax, i) => (pending[i] ? 0.5 : axisPos(selM[ax.k], axisMin[ax.k], avg[ax.k], axisMax[ax.k])));
-      g += `<polygon class="radar-shape radar-red radar-picked rx-fill" data-series="member" data-name="${esc(sel)}" points="${hexShape(nsel)}"><title>${esc(metricsTip(sel, selM))}</title></polygon>`;
+      g += `<polygon class="radar-shape radar-red radar-picked rx-fill" data-series="member" data-name="${esc(sel)}" points="${hexShape(nsel)}" aria-label="${esc(metricsTip(sel, selM))}"></polygon>`;
     }
     svg.innerHTML = g;
     svg.dataset.sel = sel || '';
@@ -1386,8 +2002,9 @@
       const sig = 'none:' + txt;
       if (box._sig === sig) return;
       box._sig = sig;
-      box.innerHTML = `<div class="gh-empty"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b>`
-        + `<span class="gp-pro">스해분PRO</span><p>${esc(txt)}</p></div>`;
+      // [v84.38.03b id 143-7] 미구독 안내 아이콘·텍스트 밑에 반투명 배경 박스
+      box.innerHTML = `<div class="gh-empty"><div class="gh-empty-card"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b>`
+        + `<span class="gp-pro">스해분PRO</span><p>${esc(txt)}</p></div></div>`;
       return;
     }
     const mode = S.gtab || g.mode || 'ban';
@@ -1442,7 +2059,7 @@
     const posChips = GP_POS.map((p) => `<button class="gp-chip${pos === p.k ? ' is-on' : ''}" type="button" data-gpos="${p.k}">${p.l}</button>`).join('');
     const memChips = enemies.map((e) => {
       const lbl = (String(e.name || '').split('#')[0] || e.name || '') + (e.posLabel ? ' · ' + e.posLabel : '');
-      return `<button class="gp-chip${mem === e.name ? ' is-on' : ''}" type="button" data-gmem="${esc(e.name || '')}" title="${esc(e.name || '')}">${esc(lbl)}</button>`;
+      return `<button class="gp-chip${mem === e.name ? ' is-on' : ''}" type="button" data-gmem="${esc(e.name || '')}">${esc(lbl)}</button>`;
     }).join('');
     const filterLabel = cat === 'pos'
       ? ('포지션별 · ' + ((GP_POS.find((p) => p.k === pos) || {}).l || '전체'))
@@ -1641,7 +2258,7 @@
       if (m) {
         const lanes = [m.mainLabel || POS_LABEL[m.mainPos] || '', m.subLabel || POS_LABEL[m.subPos] || '']
           .filter((x, i, a) => x && x !== '없음' && a.indexOf(x) === i);
-        meta.innerHTML = (m.internalTier ? `<span class="gm-badge it"><i>내부티어</i>${esc(m.internalTier)}</span>` : '')
+        meta.innerHTML = (m.internalTier ? `<span class="gm-badge it${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : '')
           + `<span class="gm-badge tier"><i>롤티어</i>${esc(m.tierLabel || '언랭')}${m.lp != null ? ' ' + esc(m.lp) + 'LP' : ''}</span>`
           + (lanes.length ? `<span class="gm-badge lane"><i>라인</i>${esc(lanes.join(' · '))}</span>` : '');
         meta.hidden = false;
@@ -1712,6 +2329,7 @@
       snap.members || null, snap.lobby || null, snap.radar || null, snap.ghost || null,
       (snap.teams && snap.teams.blue && snap.teams.blue.slots || []).map((s) => s && (s.name || '')),
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
+      displayPreset(), abcScope(),
     ]);
     const changed = sig !== S.sig;
     S.sig = sig;
@@ -1721,6 +2339,7 @@
     buildLobby();
     drawHex();
     if (MDP.name) mdpRender();
+    if (SP.kind && !SP.closing) synpopUpdate();   // [v84.38.15b id 467] 탭·멤버 선택 유지한 채 내용만 갱신
     renderGhost(S.snap && S.snap.ghost);
     if (S.modalKind) openGraphModal(S.modalKind);
   }
@@ -1905,6 +2524,7 @@
       window._mpopKeys = true;
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
+        if (SP.kind) { synpopClose(); return; }             // 🦊 [v84.38.14b id 451] 시너지 전용 팝업 먼저 닫기
         if (MDP.name) { mdpClose(); return; }
         if (S.modalKind) { closeGraphModal(); return; }
         if (S.blue || S.red) closeAll();
@@ -1917,9 +2537,17 @@
       //   · 그 밖의 화면(빈 배경·보드 여백·상단/사이드바·탭) → 매치업 닫힘
       document.addEventListener('click', (e) => {
         const t = e.target;
-        // 대기실 상세(.mdp) 바깥 클릭 = 상세 닫기 (기존 유지)
+        // 🦊 [v84.38.14b id 451] 시너지 전용 팝업 바깥 클릭 = 닫기 (같은 카드 재클릭은 카드 핸들러가 토글)
+        if (SP.kind) {
+          const keepSp = t.closest('.synpop') || t.closest('#synGood') || t.closest('#synBad') || t.closest('#synNemesis');
+          if (!keepSp) synpopClose();
+        }
+        // [v84.38.16b id 470] 대기실 상세(.mdp) 바깥 클릭 = 닫기 복구 (15b id 460-2 에서 제거했던 기능).
+        //   · 팝업창(.mdp) 내부 클릭은 닫지 않는다 — ✕ 버튼만 닫는다(id 460-2 유지)
+        //   · 대기실 인원 행(.lobby-row) 클릭은 닫지 않고 그 멤버로 전환(id 469)
+        //   · 지표 확대 모달·설정 서랍은 각자 닫힘을 담당하므로 유지
         if (MDP.name) {
-          const keep = t.closest('.mdp-stage') || t.closest('.lobby-row') || t.closest('.lobby-list')
+          const keep = t.closest('.mdp') || t.closest('.lobby-row') || t.closest('.lobby-list')
             || t.closest('#graphModal') || t.closest('#drawer') || t.closest('#drawerScrim');
           if (!keep) mdpClose();
         }
@@ -1934,8 +2562,54 @@
         if (!keepMp) closeAll();
       });
       // 🏗️ [19차 id 260] 설정창을 열면 매치업 팝업·대기실 상세를 함께 닫는다(app.js openDrawer 가 알린다).
-      window.addEventListener('squad:closepanels', () => { closeAll(); if (MDP.name) mdpClose(); });
-      window.addEventListener('resize', () => { layout(); mdpLayout(); if (S.modalKind === 'hex') placeHexModal(); });
+      window.addEventListener('squad:closepanels', () => { closeAll(); if (MDP.name) mdpClose(); synpopClose(); abcTipHide(); });
+      window.addEventListener('resize', () => {
+        layout(); mdpLayout(); if (SP.kind) synpopLayout(); abcTipHide(); if (S.modalKind === 'hex') placeHexModal();
+        // [v84.38.06b id 414-8] 크기 변경 후 대기실 줄 높이를 현재 창 기준으로 다시 잰다
+        const lb = $('#lobbyList');
+        if (lb) { lb.style.removeProperty('--lrow-h'); lb._sig = null; buildLobby(); }
+      });
+    }
+
+    // 🦊 [v84.38.14b id 451·455-2] 시너지 카드 클릭(아리 프리셋 전용 팝업) · A/B/C 전환 · 1초 hover 툴팁
+    if (!window._synpopKeys) {
+      window._synpopKeys = true;
+      const synGroup = $('#synGroup');
+      if (synGroup) {
+        synGroup.addEventListener('click', (e) => {
+          if (displayPreset() !== 'ahri') return;       // 유미 프리셋은 기존 그대로(클릭 없음)
+          const card = e.target.closest('#synGood, #synBad, #synNemesis');
+          if (!card) return;
+          const kind = card.id === 'synGood' ? 'good' : (card.id === 'synBad' ? 'bad' : 'nemesis');
+          if (SP.kind === kind) { synpopClose(); return; }   // 같은 카드를 다시 누르면 닫기
+          synpopOpen(kind);
+        });
+      }
+      document.addEventListener('click', (e) => {
+        const t = e.target;
+        const ab = t.closest && t.closest('.mdp-abc-btn');
+        if (ab) {
+          S.abcScope = (ab.dataset.abc === 'B' || ab.dataset.abc === 'C') ? ab.dataset.abc : 'A';
+          abcTipHide();
+          if (MDP.name) mdpRender();
+          return;
+        }
+        if (t.closest && t.closest('[data-synpop-close]')) synpopClose();
+        // [v84.38.15b id 467] 통합 팝업 탭 전환 · 개인별 시너지/상대전적 멤버 선택
+        const stb = t.closest && t.closest('.synpop-tab');
+        if (stb) { SP.tab = stb.getAttribute('data-syntab') || 'all'; synpopUpdate(); return; }
+        const smb = t.closest && t.closest('[data-synmember]');
+        if (smb) { SP.member = smb.getAttribute('data-synmember') || ''; synpopUpdate(); return; }
+      });
+      document.addEventListener('mouseover', (e) => {
+        const ab = e.target.closest && e.target.closest('.mdp-abc-btn');
+        if (ab) abcHoverArm(ab);
+      });
+      document.addEventListener('mouseout', (e) => {
+        const ab = e.target.closest && e.target.closest('.mdp-abc-btn');
+        if (ab && ABCTIP.btn === ab) abcTipHide();
+      });
+      document.addEventListener('mouseleave', () => abcTipHide());
     }
   }
 
@@ -1980,7 +2654,9 @@
     }),
   };
 
-  window.__mdp = { open: mdpOpen, close: () => mdpClose(), state: () => ({ open: !!MDP.name, name: MDP.name }) };
+  window.__mdp = { open: mdpOpen, close: () => mdpClose(), state: () => ({ open: !!MDP.name, name: MDP.name }),
+    setAbc: (k) => { S.abcScope = (k === 'B' || k === 'C') ? k : 'A'; if (MDP.name) mdpRender(); return S.abcScope; } };
+  window.__synpop = { open: synpopOpen, close: synpopClose, state: () => ({ kind: SP.kind, open: !!(SP.stage && !SP.stage.hidden) }) };
   window.__memo = { apply: applyMemo, read: () => memoRead(MEMO_KEY), open: () => memoRead(MEMO_OPEN_KEY) === '1',
     set: (v) => { memoWrite(MEMO_OPEN_KEY, v ? '1' : '0'); applyMemo(); } };
 

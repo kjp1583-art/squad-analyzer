@@ -175,6 +175,9 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .body{min-width:0; display:flex; flex-direction:column; gap:4px}
 .name-row{display:flex; align-items:center; gap:7px; min-width:0}
 .name{font-size:calc(21px * var(--fs)); font-weight:800; letter-spacing:.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+/* 🏷️ [23차 id 290] #태그는 닉네임의 0.62배 크기 + 투명도 .55 — 창 크기·글자 크기 설정을 그대로 따라간다 */
+.name-tag{font-size:.62em; font-weight:700; letter-spacing:0; opacity:.55; margin-left:2px}
+.name-tag[hidden]{display:none}
 .slot.is-empty .name{color:var(--mut); font-weight:700}
 .ping{width:6px;height:6px;border-radius:50%; background:var(--blue); box-shadow:0 0 8px var(--blue); flex:0 0 auto}
 .team-red .ping{background:var(--red); box-shadow:0 0 8px var(--red)}
@@ -242,6 +245,8 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   left:clamp(24px, calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100), calc(100% - 40px))}
 .team-red .slot .wrline i{margin-left:auto;
   background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
+/* ⚔️ [v84.38.14b id 448] 레드팀 카드도 [전투력] [전적] [포지션] 순 — 블루팀 [포지션] [전적] [전투력] 과 완벽한 거울 대칭 */
+.team-red .slot .sub{flex-direction:row-reverse}
 
 /* ── 🏗️ [17차 id 244] 상단 헤더도 블루팀과 완벽한 좌우 대칭 ──
    블루팀: [🦊 BLUE TEAM | 밴 추천: …] ……… [멀티서치]
@@ -310,6 +315,8 @@ html[data-anim="off"] .side-poster{display:block}
 .bubble p{margin:0; font-size:calc(11.5px * var(--fs)); font-weight:700; color:var(--text); line-height:1.4;
   max-height:calc(46px * var(--fs)); overflow:auto; scrollbar-width:thin}
 .bubble-avatar{font-size:calc(15px * var(--fs)); filter:drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 60%, transparent))}
+/* 🦊 [v84.38.14b id 441] 아리 프리셋에서는 중앙 '시너지 정보' 의 여우 말풍선을 숨긴다 (유미 프리셋은 그대로 유지) */
+html[data-preset="ahri"] .bubble{display:none !important}
 
 .radar-card{margin-top:auto; border-radius:14px; padding:8px 10px 6px; flex:0 0 auto;
   background:color-mix(in srgb, var(--card) 90%, transparent);
@@ -459,9 +466,10 @@ input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px
 .save-btn.is-dirty{background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 40%, transparent), color-mix(in srgb, var(--accent) 16%, transparent));
   border-color:var(--accent); box-shadow:0 0 16px color-mix(in srgb, var(--accent) 35%, transparent)}
 .save-btn:hover:not(:disabled){border-color:var(--accent)}
-/* 저장하지 않고 닫기 경고 */
-.modal-scrim{position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center; padding:20px;
-  background:rgba(3,6,12,.62); backdrop-filter:blur(2px)}
+/* 저장하지 않고 닫기 경고 — 🏗️ [23차 id 288] z-index 70이면 설정 서랍 블러(88)·서랍(89) 뒤에
+   깔려 흐릿하게 보이고 버튼이 눌리지 않았다. 서랍 위·토스트(96) 아래인 95로 올린다. */
+.modal-scrim{position:fixed; inset:0; z-index:95; display:flex; align-items:center; justify-content:center; padding:20px;
+  background:rgba(3,6,12,.62); backdrop-filter:blur(2px); pointer-events:auto}
 .modal{width:min(430px, 94vw); --fs:1; font-size:14px; color:var(--text);
   background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border:1px solid var(--line-strong);
   border-radius:16px; padding:20px 22px 16px; box-shadow:0 26px 70px rgba(0,0,0,.6)}
@@ -490,7 +498,9 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
 /* 애니메이션 켜짐 — [2026-12-17] 늘 도는 효과는 두지 않는다.
    팀 패널 숨쉬기(box-shadow 블러 애니메이션)·슬롯 막대 깜빡임은 화면을 안 건드려도 매 프레임 팀 패널을 다시 그려
    GPU 그리기가 꺼진 PC·고주사율 모니터에서 CPU 를 크게 먹었다(크로미움 실측 0.6% → 243%). 글로우는 .team-blue/.team-red 의 고정값으로 남는다.
-   ON 은 등장·전환(트랜지션·팝업 애니메이션)만 켠다. 무한 반복 애니메이션을 다시 넣지 말 것. */
+   ON 은 등장·전환(트랜지션·팝업 애니메이션)만 켠다. 무한 반복 애니메이션을 다시 넣지 말 것.
+   [24차 통합] 23차 id 289의 팝업 중 뒤 카드 애니메이션 정지 규칙은, 위 CPU 수정으로
+   숨쉬기 애니메이션 자체가 사라져 함께 걷어냈다(팝업 깜빡임 수정 본체는 popup.css에 있음). */
 
 /* ── 좁은 화면(최소 1180) 대응 ───────────────────────────── */
 @media (max-width:1600px){
@@ -539,7 +549,7 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   🪟 [13차 id 212] 최소 창 크기(웹 창 min_size 1180×720) 대응
+   🪟 [13차 id 212 → 23차 id 287] 최소 창 크기(웹 창 min_size 1024×576) 대응
    · 아리님: "창을 가장 작게 했을 때 텍스트·그래픽이 겹치고 위치가 이상한 부분"
    · 1600×900 기본 해상도에는 손대지 않는다 — 미디어쿼리 안에서만 줄인다.
    ═══════════════════════════════════════════════════════════════════ */
@@ -780,3 +790,69 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
   .act-scrim{padding:12px}
   .scrim-log{max-height:120px}
 }
+
+/* 🏗️ [v84.38.02b id 344] 메인 카드 내부티어 배지 색상 — 1티어 빨강 · 2티어 파랑 · 3티어 노랑 (0티어 금색 유지) */
+.itier.it1{color:#fff; border-color:#c92a2e; background:linear-gradient(180deg,#e5484d,#c92a2e)}
+.itier.it2{color:#fff; border-color:#2f6fd0; background:linear-gradient(180deg,#3e8ef7,#2f6fd0)}
+.itier.it3{color:#3a2c00; border-color:#d9a400; background:linear-gradient(180deg,#ffd43b,#f5c518)}
+
+/* 🏗️ [v84.38.04b id 393·394] 메인 카드 프리셋 — 유미 사각형 박스 분리 / 아리 55% 초과 금색 강조 */
+.champs{flex-wrap:wrap; row-gap:4px}
+.champ-box{display:inline-flex; align-items:center; gap:4px; padding:3px 6px; border-radius:8px;
+  border:1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  background:color-mix(in srgb, var(--text) 3.5%, transparent)}
+.team-red .slot .champ-box{flex-direction:row-reverse}
+.champ-ico.is-hot,.champ-txt.is-hot{border:2px solid var(--gold, #d9a400);
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--gold, #d9a400) 55%, transparent),
+             0 0 10px color-mix(in srgb, var(--gold, #d9a400) 65%, transparent)}
+/* 🎨 [v84.38.12b id 433] 아리 프리셋 · 라이트 테마 · 메인 카드(세부창 아님) 모스트 고승률 테두리 = 빨간색
+   (다크 테마는 위 기존 골드 유지. 밝은 배경에서도 또렷하게 보이도록 아이콘 쪽에 얇은 흰색 분리 링을 둔다) */
+html[data-light="1"] .champ-ico.is-hot,html[data-light="1"] .champ-txt.is-hot{
+  border-color:#dc2626;
+  box-shadow:inset 0 0 0 1px #fff, 0 0 0 1px rgba(255,255,255,.9),
+             0 0 0 2px color-mix(in srgb, #ef4444 72%, transparent),
+             0 0 10px rgba(220,38,38,.40)}
+
+/* 🏗️ [v84.38.08b id 422] 1280x720 — 포지션 카드 하단 모스트/고승률 줄 아래로 삐져나오던
+   개인 승률 퍼센트(49.1% 등) 숨김. 승률 바(.wrline)는 그대로 둔다. */
+@media (max-width:1400px) and (max-height:760px){
+  .slot .wrpct{display:none}
+}
+
+/* ⚔️ [v84.38.10b id 426] 블루/레드 각 멤버 전투력 — 알약 배지로 시인성 강화 */
+.sub{display:flex; align-items:center; gap:7px}
+.sub .sub-txt{overflow:hidden; text-overflow:ellipsis}
+.power-pill{display:inline-flex; align-items:center; gap:4px; flex:0 0 auto;
+  padding:1px 8px 2px; border-radius:999px; line-height:1.25;
+  border:1px solid color-mix(in srgb, var(--blue) 65%, var(--line));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--blue) 30%, transparent),
+    color-mix(in srgb, var(--blue) 12%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, var(--blue) 35%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14)}
+.power-pill i{font-style:normal; font-size:calc(13px * var(--fs)); line-height:1;
+  color:var(--blue-fg); text-shadow:0 0 8px color-mix(in srgb, var(--blue) 80%, transparent)}
+/* [v84.38.12b id 430] '전투력' 텍스트 라벨 제거 — 아이콘+수치만 표시 */
+.power-pill b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text);
+  font-variant-numeric:tabular-nums; text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.team-red .power-pill{border-color:color-mix(in srgb, var(--red) 65%, var(--line));
+  background:linear-gradient(180deg, color-mix(in srgb, var(--red) 30%, transparent),
+    color-mix(in srgb, var(--red) 12%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, var(--red) 35%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14)}
+.team-red .power-pill i{color:var(--red-fg);
+  text-shadow:0 0 8px color-mix(in srgb, var(--red) 80%, transparent)}
+
+
+/* ══════════════════════════════════════════════════════════════
+   🦊 [v84.38.15b id 468] 아리 프리셋 — 오른쪽 '시너지 정보' 3카드 공통 개편
+   · 닉네임 옆 #태그 없이(순수 게임명) · 닉네임 굵고 진하게 · 앞 아이콘/배지 제거
+   · 카드가 내용만큼 세로로 늘어난다(내부 스크롤 제한 해제) — 필요하면 탭 패널만 스크롤
+   ══════════════════════════════════════════════════════════════ */
+html[data-preset="ahri"] #viewSynergy{overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; min-height:0; padding-right:2px}
+html[data-preset="ahri"] .syn-lines{max-height:none; overflow:visible}
+html[data-preset="ahri"] .synergy .syn-ico,
+html[data-preset="ahri"] .synergy .pill{display:none}
+html[data-preset="ahri"] .syn-lines p{font-size:calc(11.5px * var(--fs)); color:var(--text); font-weight:700; line-height:1.5}
+html[data-preset="ahri"] .syn-lines .syn-nm{font-weight:900; color:var(--text); letter-spacing:.1px}
+html[data-preset="ahri"] .syn-lines .syn-rec{color:var(--sub); font-weight:700}
+html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; color:var(--text)}

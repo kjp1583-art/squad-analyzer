@@ -40,6 +40,10 @@ try:
     import lolps_build
 except Exception:
     lolps_build = None
+try:   # 🦊 [v84.38.05b] 아리 프리셋 전용 랭크 최근 100판 수집(공통 계층 아님 — 사장님 지시로 분리)
+    import ahri_rank
+except Exception:
+    ahri_rank = None
 
 try:
     from PIL import Image, ImageTk, ImageOps
@@ -72,10 +76,14 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # =========================================================================
 # 📡 [스쿼드 해체 분석기 V80.9 마스터 빌드 - AI 밸런스 패치 및 버전 오류 수정]
 # =========================================================================
-# 🧪 [2026-12-17 22차 정식 릴리스] version.txt(84.37)와 항상 같은 번호를 쓴다.
+# 🧪 [2026-12-17 22차 정식 릴리스] version.txt와 항상 같은 번호를 쓴다.
 #    테스트 빌드 산출물은 update_guard 가 보는 표식(testbuild.txt 등)으로 자동 업데이트를 막고,
 #    정식 릴리스 zip 에는 표식이 없어 자동 업데이트가 정상 동작한다.
-CURRENT_VERSION = "84.37"
+# 🧪 [2026-12-18 아리 규약] 테스트 빌드는 정식 번호 뒤에 .01b→.02b→.03b 를 붙인다
+#    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
+#    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
+#    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
+CURRENT_VERSION = "84.40"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -383,6 +391,7 @@ def load_config():
                    "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ / 'winter'=겨울(브리핑+스펠 동시 적용)
                    # 🗣 [2026-12-16 아리 요청 5] 브리핑 프리셋 — 'normal'=지금까지의 기본 브리핑 / 'ahri'=기존 브리핑을 모두 비운 백지(발화 없음)
                    "brief_preset": "normal",
+                   "display_preset": "yumi",   # [v84.38.02b #10] 표시 데이터 프리셋(유미/아리)
                    # 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — 인게임 중 간격마다 "미니맵." 알림(기본 꺼짐 · 간격 10~60초, 5초 단위, 기본 30초)
                    "minimap_brief": False,
                    "minimap_interval": 30,
@@ -525,11 +534,14 @@ T1_FRAME_PAD = (13, 2, 4)    # 슬롯 안쪽 여백(좌우, 상, 하) — 프레
 #    5인 합은 이론상 60 이다. 게이지는 '60 만점에 어디준인가'를 보여준다.
 CARD_POWER_MAX = 60.0
 
-# 🖥 [v82.17] 창 크기 프리셋(설정에서 선택, config.json `win_preset` 저장). auto=화면 맞춤(기존 동작), max=최대화.
-WIN_PRESETS = {"compact": (1280, 950), "standard": (1420, 1045), "wide": (1560, 1150)}
-WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 이보다 작게 줄이면 글자가 겹치고 잘린다
-WIN_PRESET_CHOICES = [("auto", "자동 (화면 맞춤)"), ("compact", "컴팩트 1280×950"), ("standard", "표준 1420×1045"),
-                      ("wide", "와이드 1560×1150"), ("max", "최대화 (전체 화면)")]
+# 🖥 [23차 id 287] 창 크기 프리셋 5개(설정에서 선택, config.json `win_preset` 저장).
+#   최소 크기=1024×576으로 합쳐 총 5개. 'auto'는 미선택 기존 사용자용 내부 기본값(화면 맞춤)으로만 남고,
+#   예전 키(compact/standard/wide)는 가장 가까운 새 프리셋으로 읽는다(ui_mode.win_preset_key).
+WIN_PRESETS = {"min": (1024, 576), "1280x720": (1280, 720), "1600x900": (1600, 900), "1920x1080": (1920, 1080)}
+WIN_MIN_W, WIN_MIN_H = 1200, 760   # 📐 [2026-12-05] 저사양(tkinter) 화면 하한 — 웹 화면 하한은 1024×576(ui_mode)
+WIN_PRESET_CHOICES = [("min", "최소 크기 1024×576"), ("1280x720", "1280×720"), ("1600x900", "1600×900"),
+                      ("1920x1080", "1920×1080"), ("max", "최대 크기 (전체 화면)")]
+WIN_PRESET_LEGACY = {"compact": "1280x720", "standard": "1600x900", "wide": "1600x900"}
 # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 선택지(설정 창 콤보) — 값 = config.json `ui_mode`
 UIMODE_CHOICES = [("web", "일반 모드 (웹 UI)"), ("low", "저사양 모드 (tkinter)")]
 # 📰 [2026-11-27] 헤더 슬림화(136→116)에 맞춘 스폰서 배너 크기 — 헤더 높이 - 8(위아래 pady 4씩).
@@ -1826,6 +1838,200 @@ def _lcu_cache_get(key):
     return e[2]
 
 
+_LOBBY_TEAM_BLUE = {"100", "1", "ORDER", "TEAM1", "BLUE"}
+_LOBBY_TEAM_RED = {"200", "2", "CHAOS", "TEAM2", "RED"}
+
+
+def _lobby_member_key(x):
+    """로비 멤버 항목을 puuid(없으면 소환사ID)로 식별하는 키."""
+    if not isinstance(x, dict):
+        return ""
+    pu = str(x.get('puuid') or '').strip().lower()
+    if pu:
+        return "pu:" + pu
+    sid = str(x.get('summonerId') or '').strip()
+    if sid and sid != '0':
+        return "sid:" + sid
+    return ""
+
+
+def _lobby_member_ok(x):
+    if not isinstance(x, dict):
+        return False
+    if str(x.get('isSpectator', 'False')).lower() == 'true':
+        return False
+    if str(x.get('role', '')).upper() == 'SPECTATOR':
+        return False
+    return True
+
+
+def _lobby_merge_member(x, by_pu, by_sid):
+    """customTeam100/200 자리 항목에 lobby_data['members'] 의 최신 팀·포지션을 덮어쓴다.
+       [v84.38.12b id 443·444] 대기실에서 포지션을 바꾸거나 팀을 옮기면 LCU 는
+       lobby_data['members'] 의 firstPositionPreference·teamId 를 갱신하는데,
+       gameConfig.customTeam100/200 항목은 값이 비어 있거나 옛 값일 수 있다."""
+    if not isinstance(x, dict):
+        return x
+    hit = (by_pu.get(str(x.get('puuid') or '').strip().lower())
+           or by_sid.get(str(x.get('summonerId') or '').strip()))
+    if not hit:
+        return x
+    out = dict(x)
+    for k in ('teamId', 'firstPositionPreference', 'secondPositionPreference', 'isSpectator',
+              'isBot', 'botPosition', 'summonerName', 'gameName', 'tagLine'):
+        if k in hit:
+            out[k] = hit[k]
+    return out
+
+
+def _lobby_pos_norm(v):
+    """대기실 LCU 포지션 문자열 → 표준 키(TOP~UTILITY) 또는 '' — 그 밖의 값(FILL·UNSELECTED 등)은 미선택."""
+    s = str(v or "").strip().upper()
+    return s if s in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY") else ""
+
+
+def _lobby_live_entry(m, seat=None, local=None):
+    """대기실 members[] 항목 + 게임설정 자리표(customTeam100/200) + localMember → 지금 실제 선택 포지션이 실린 항목.
+    [v84.38.14b id 446] 12b 는 members[] 의 firstPositionPreference 만 자리표에 덮어썼다가, 그 값이 빈·옛 값이면
+    포지션이 NONE(회색 !)으로 굳었다. 커스텀 대기실의 포지션 선택은 자리표(customTeam) 항목의
+    firstPositionPreference 에 최신값이 들어온다(현장 정찰 도구 lol_lobby_scout 도 이 필드를 읽는다).
+    → localMember → 자리표(seat) → members[] 순으로 유효한 값을 고르고, _parse_team 이 먼저 읽는
+    옛 assignedPosition 은 비워 firstPositionPreference 가 그대로 쓰이게 한다."""
+    out = dict(m) if isinstance(m, dict) else {}
+    seat = seat if isinstance(seat, dict) else {}
+    loc = local if isinstance(local, dict) else {}
+    if loc:
+        if loc.get('teamId') not in (None, ''):
+            out['teamId'] = loc.get('teamId')
+        for _k in ('summonerName', 'gameName', 'tagLine'):
+            if loc.get(_k): out.setdefault(_k, loc.get(_k))
+    pos = ''
+    for _e in (loc, seat, out):
+        pos = _lobby_pos_norm(_e.get('firstPositionPreference'))
+        if pos: break
+    if not pos:
+        for _e in (loc, seat, out):
+            for _k in ('position', 'assignedPosition', 'role'):
+                pos = _lobby_pos_norm(_e.get(_k))
+                if pos: break
+            if pos: break
+    pos2 = ''
+    for _e in (loc, seat, out):
+        pos2 = _lobby_pos_norm(_e.get('secondPositionPreference'))
+        if pos2: break
+    out['firstPositionPreference'] = pos
+    out['secondPositionPreference'] = pos2
+    # _parse_team 은 assignedPosition → firstPositionPreference 순으로 읽는다 — 대기실에선 위에서 고른 값만 쓴다.
+    out['assignedPosition'] = ''
+    for _k in ('position', 'role'):
+        if _k in out: out[_k] = ''
+    return out
+
+
+def _lobby_roster_teams(lobby_data, gc, is_custom):
+    """LCU 로비 응답 → (블루팀 raw 목록, 레드팀 raw 목록).
+       [v84.38.12b id 443·444 → v84.38.14b id 446] 자리 순서는 customTeam100/200 을 기준으로 두고,
+       팀 배정은 lobby_data['members'](localMember 포함) 의 최신 teamId,
+       선택 포지션은 localMember → 자리표(customTeam) firstPositionPreference → members[] 순으로 고른다.
+       → 대기실에서 포지션을 바꾸면 즉시, 팀을 옮기면 새 팀으로 즉시 반영된다."""
+    members = [m for m in (lobby_data.get('members') or []) if isinstance(m, dict)]
+    _lm = lobby_data.get('localMember')          # 내 정보가 members 에 빠져 있으면 함께 본다
+    local = _lm if isinstance(_lm, dict) else None
+    _lpu = str((local or {}).get('puuid') or '').strip().lower()
+    _lsid = str((local or {}).get('summonerId') or '').strip()
+    if local is not None and _lpu and not any(str(m.get('puuid') or '').strip().lower() == _lpu for m in members):
+        members.append(local)
+    by_pu, by_sid = {}, {}
+    for m in members:
+        pu = str(m.get('puuid') or '').strip().lower()
+        sid = str(m.get('summonerId') or '').strip()
+        if pu: by_pu[pu] = m
+        if sid and sid != '0': by_sid[sid] = m
+
+    def _local_for(m):
+        if not local: return None
+        mp = str(m.get('puuid') or '').strip().lower()
+        ms = str(m.get('summonerId') or '').strip()
+        if _lpu and mp == _lpu: return local
+        if _lsid and _lsid != '0' and ms and ms == _lsid: return local
+        return None
+
+    def _tid_of(m, loc):
+        v = (loc or {}).get('teamId') if (loc or {}).get('teamId') not in (None, '') else m.get('teamId', '')
+        return str(v if v is not None else '').strip().upper()
+
+    if is_custom:
+        raw100 = [x for x in (gc.get('customTeam100') or []) if isinstance(x, dict)]
+        raw200 = [x for x in (gc.get('customTeam200') or []) if isinstance(x, dict)]
+        r100 = [x for x in raw100 if _lobby_member_ok(x)]
+        r200 = [x for x in raw200 if _lobby_member_ok(x)]
+        seat = {}
+        for x in raw100 + raw200:                 # 자리표(customTeam) 항목 — 최신 선택 포지션의 원천
+            k = _lobby_member_key(x)
+            if k and k not in seat: seat[k] = x
+        live = [m for m in members if _lobby_member_ok(m)]
+        if live:
+            seat100, seat200 = {}, {}
+            for i, x in enumerate(r100):
+                k = _lobby_member_key(x)
+                if k: seat100.setdefault(k, i)
+            for i, x in enumerate(r200):
+                k = _lobby_member_key(x)
+                if k: seat200.setdefault(k, i)
+            n100, n200 = [], []
+            for i, m in enumerate(live):
+                k = _lobby_member_key(m)
+                loc = _local_for(m)
+                tid = _tid_of(m, loc)
+                ent = _lobby_live_entry(m, seat.get(k) or {}, loc)
+                if tid in _LOBBY_TEAM_BLUE:
+                    n100.append((seat100.get(k, seat200.get(k, 100 + i)), ent))
+                elif tid in _LOBBY_TEAM_RED:
+                    n200.append((seat200.get(k, seat100.get(k, 200 + i)), ent))
+            if n100 or n200:
+                c100 = [m for _i, m in sorted(n100, key=lambda t: t[0])]
+                c200 = [m for _i, m in sorted(n200, key=lambda t: t[0])]
+                # members 에 teamId 가 없어 빠진 customTeam 자리는 그대로 보존한다
+                have = {_lobby_member_key(m) for m in c100 + c200} - {''}
+                for x in r100:
+                    k = _lobby_member_key(x)
+                    if k and k not in have:
+                        c100.append(_lobby_live_entry(x, x, None)); have.add(k)
+                for x in r200:
+                    k = _lobby_member_key(x)
+                    if k and k not in have:
+                        c200.append(_lobby_live_entry(x, x, None)); have.add(k)
+                return c100, c200
+        return ([_lobby_live_entry(x, x, None) for x in r100],
+                [_lobby_live_entry(x, x, None) for x in r200])
+    c100, c200 = [], []
+    for m in members:
+        if not _lobby_member_ok(m):
+            continue
+        loc = _local_for(m)
+        tid = _tid_of(m, loc)
+        ent = _lobby_live_entry(m, by_pu.get(str(m.get('puuid') or '').strip().lower()) or {}, loc)
+        if tid in _LOBBY_TEAM_BLUE: c100.append(ent)
+        elif tid in _LOBBY_TEAM_RED: c200.append(ent)
+    return c100, c200
+
+
+def _lobby_roster_fp(blue, red):
+    """로비 로스터 지문 — 팀 구분·자리(original_idx)·선택 포지션까지 포함한다.
+       [v84.38.12b id 443·444] 예전에는 puuid 나열만 써서, 포지션을 바꿔도 puuid 순서가
+       그대로면(또는 팀 이동이 같은 나열을 만들면) 지문이 안 바뀌어 전적 재계산(gui_data 갱신)을
+       건너뛰고 화면이 옛 배치 그대로 남았다."""
+    def _one(lst):
+        out = []
+        for p in (lst or []):
+            out.append("%s:%s:%s:%s" % (str(p.get('puuid') or p.get('name') or ''),
+                                         str(p.get('chosen_pos_icon') or ''),
+                                         str(p.get('lobby_pos') or ''),
+                                         p.get('original_idx', '')))
+        return ",".join(out)
+    return _one(blue) + "||" + _one(red)
+
+
 def _lcu_cache_put(key, val, ttl):
     """TTL 캐시 저장 — 상한을 넘으면 오래된 절반을 버린다."""
     if not key: return
@@ -1846,12 +2052,14 @@ def _lcu_riot_id(data):
 
 
 def _lcu_rank_of(data):
-    """ranked-stats 응답 → (솔로 티어, LP). 솔로 큐가 없으면 ('UNRANKED', 0) — 예전 규칙 그대로."""
-    tier, lp = "UNRANKED", 0
+    """ranked-stats 응답 → (솔로 티어, LP, 디비전). 솔로 큐가 없으면 ('UNRANKED', 0, '').
+       [23차 id 297] 디비전(division, I~IV)도 함께 실어 웹 티어 표시가 '플래티넘 4'가 되게 한다."""
+    tier, lp, rank = "UNRANKED", 0, ""
     for q in (data or {}).get('queues') or []:
         if isinstance(q, dict) and q.get('queueType') == 'RANKED_SOLO_5x5':
-            tier = str(q.get('tier', 'UNRANKED')).upper(); lp = q.get('leaguePoints', 0); break
-    return tier, lp
+            tier = str(q.get('tier', 'UNRANKED')).upper(); lp = q.get('leaguePoints', 0)
+            rank = str(q.get('division') or q.get('rank') or '').upper(); break
+    return tier, lp, rank
 
 
 def _parse_team(raw_list, base_url, headers, champ_map=None):
@@ -1883,6 +2091,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
             if e["sid"] is None: sid_jobs.append(("/lol-summoner/v1/summoners/" + str(e["s_id"]), e))
         if uid and not uid.startswith(("BOT_", "TEMP")):
             e["rank"] = _lcu_cache_get("rank:%s" % uid.lower())
+            if isinstance(e["rank"], dict) and "rank" not in e["rank"]: e["rank"] = None  # 디비전 없는 구버전 캐시
             if e["rank"] is None: rank_jobs.append(("/lol-ranked/v1/ranked-stats/" + uid, e))
     if sid_jobs or rank_jobs:
         got = _lcu_get_many(base_url, headers, [p for p, _e in sid_jobs] + [p for p, _e in rank_jobs])
@@ -1895,7 +2104,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         for path, e in rank_jobs:
             data = got.get(path)
             if not data: continue
-            e["rank"] = dict(zip(("tier", "lp"), _lcu_rank_of(data)))
+            e["rank"] = dict(zip(("tier", "lp", "rank"), _lcu_rank_of(data)))
             _lcu_cache_put("rank:%s" % str(e["puuid"]).lower(), e["rank"], _LCU_TTL_RANK)
     for e in ents:
         if e["bot"] or not e["sid"]: continue
@@ -1914,6 +2123,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
             else: name_jobs.append(("/lol-summoner/v2/summoners/puuid/" + uid, e))
         if e["rank"] is None:
             e["rank"] = _lcu_cache_get("rank:%s" % uid.lower())
+            if isinstance(e["rank"], dict) and "rank" not in e["rank"]: e["rank"] = None  # 디비전 없는 구버전 캐시
             if e["rank"] is None: rank2_jobs.append(("/lol-ranked/v1/ranked-stats/" + uid, e))
     if name_jobs or rank2_jobs:
         got2 = _lcu_get_many(base_url, headers, [p for p, _e in name_jobs] + [p for p, _e in rank2_jobs])
@@ -1927,7 +2137,7 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         for path, e in rank2_jobs:
             data = got2.get(path)
             if not data: continue
-            e["rank"] = dict(zip(("tier", "lp"), _lcu_rank_of(data)))
+            e["rank"] = dict(zip(("tier", "lp", "rank"), _lcu_rank_of(data)))
             _lcu_cache_put("rank:%s" % str(e["puuid"]).lower(), e["rank"], _LCU_TTL_RANK)
 
     # ── 조립: 봇 표시·이름 폴백·포지션 폴백·정렬 — 예전 규칙 그대로 ──
@@ -1948,13 +2158,16 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         if not raw_pos or raw_pos in ['NONE', 'UNSELECTED', '']: raw_pos = str(p.get('firstPositionPreference', '')).upper()
         if not raw_pos or raw_pos in ['NONE', 'UNSELECTED', '']: raw_pos = str(p.get('position', '')).upper()
         if not raw_pos or raw_pos in ['NONE', 'UNSELECTED', '']: raw_pos = str(p.get('role', '')).upper()
+        # [v84.38.11b id 169] 아리 프리셋 대기실 표기 그대로 — 폴백 전 원본 포지션 보존
+        lobby_pos = raw_pos if raw_pos in fallback_pos else "NONE"
         if raw_pos not in fallback_pos:
             raw_pos = fallback_pos[idx] if idx < 5 else "NONE"
 
         _rk = e.get("rank") or {}
         parsed.append({'name': name, 'puuid': puuid, 'chosen_pos_icon': raw_pos,
                        'tier_icon': _rk.get("tier", "UNRANKED"), 'lp': _rk.get("lp", 0),
-                       'original_idx': idx})
+                       'rank': _rk.get("rank", ""),
+                       'original_idx': idx, 'lobby_pos': lobby_pos})
 
     pw = {"TOP": 0, "JUNGLE": 1, "MIDDLE": 2, "BOTTOM": 3, "UTILITY": 4, "NONE": 5}
     parsed.sort(key=lambda x: (pw.get(x['chosen_pos_icon'], 5), x.get('original_idx', 99)))
@@ -2036,7 +2249,13 @@ def _auto_update_once():
         if v_res.status_code != 200: return
         latest_version = v_res.text.strip()
         def _vnum(v):
-            try: return tuple(int(x) for x in str(v).strip().lstrip('vV').split('.'))
+            # [24차] '84.38.01b'처럼 뒤에 글자가 붙은 테스트 빌드 표기도 숫자로 읽는다
+            try:
+                out = []
+                for x in str(v).strip().lstrip('vV').split('.'):
+                    m = re.match(r'\d+', x.strip())
+                    out.append(int(m.group()) if m else 0)
+                return tuple(out)
             except Exception: return (0,)
         if _vnum(latest_version) <= _vnum(CURRENT_VERSION): return
         if not _OUTDATED:
@@ -2551,6 +2770,9 @@ def _push_versions_row(force=False):
         try:
             try: ws = global_spreadsheet.worksheet("VERSIONS")
             except Exception: ws = global_spreadsheet.add_worksheet(title="VERSIONS", rows="300", cols="5")
+            # [23차 id 299] 그리드 열이 머리글보다 좁으면 update 가 Exceeds grid limits 로 죽는다 — 먼저 넓힌다
+            if getattr(ws, "col_count", len(VERSIONS_HEAD)) < len(VERSIONS_HEAD):
+                ws.add_cols(len(VERSIONS_HEAD) - ws.col_count)
             head = [str(x) for x in (ws.row_values(1) or [])]
             while head and not head[-1].strip(): head.pop()
             if len(head) < len(VERSIONS_HEAD):
@@ -3269,15 +3491,20 @@ def load_clan_tiers(rows=None):
             ws = global_spreadsheet.worksheet("CLAN_TIERS")
             rows = ws.get_all_values()
         if not rows or len(rows) < 2: return
-        h = rows[0]
-        ni = h.index("닉네임") if "닉네임" in h else 0
-        ti = h.index("티어") if "티어" in h else 1
+        h = [str(c).strip() for c in rows[0]]
+        # 🎖 [23차 id 291] 헤더가 없거나 엉뚱한 탭 행이 오면 하드코딩 표를 지우지 않는다.
+        #    예전에는 비어 있지 않은 맵이면 무조건 교체해서, 잘못 읽힌 시트 한 번으로
+        #    10인 카드 내부티어 배지가 전원 사라질 수 있었다(폴링 재전송으로도 회복 불가).
+        if "닉네임" not in h or "티어" not in h: return
+        ni, ti = h.index("닉네임"), h.index("티어")
         new_map = {}
         for r in rows[1:]:
             if len(r) > max(ni, ti):
                 nm = str(r[ni]).strip(); t = str(r[ti]).strip()
-                if nm and t: new_map[tnorm(nm)] = t
-        if new_map:
+                if nm and t in TIER_ORDER_LIST: new_map[tnorm(nm)] = t
+        if len(new_map) >= 50:      # 클랜 규모(기존 판정 기준과 동일) 미만이면 부분/오독으로 보고 유지
+            # 닉변 별칭(TIER_NICK)은 시트에 없을 수 있어 지우지 않고 받친다(시트 값이 우선)
+            for _nm, _t in TIER_NICK.items(): new_map.setdefault(tnorm(_nm), _t)
             TIER_OF.clear(); TIER_OF.update(new_map)
     except Exception: pass
 
@@ -4324,14 +4551,14 @@ def _comp_lines(ally_champs, enemy_champs):
 #   반면 (챔프A vs 챔프B) 라인 매치업은 3판↑이 199종뿐 = 학습 불가 → 상성 판단은 LLM 지식에 맡기고
 #   우리는 '누가 뭘 잘하나 / 누가 누구를 이겨왔나'만 사실로 제공하는 역할 분담.
 #   ⚠️ 시트는 1회만 스캔해 인덱스로 캐시(10분) — 10명 각각 스캔하면 밴픽 30초 안에 못 끝냄.
-_CLAN_IDX = {"ts": 0.0, "by_pu": {}, "h2h": {}, "syn": {}, "nm2pu": {},
+_CLAN_IDX = {"ts": 0.0, "by_pu": {}, "h2h": {}, "h2h_pos": {}, "syn": {}, "nm2pu": {},
               "pu2grp": {}, "grp": {}, "grp_names": {}}   # 🧬 사람 단위(LINK) 별칭맵 — _person_alias_map
 
 def _clan_index(force=False):
     """내전 전적 1회 스캔 → {puuid: 챔프폭·주포지션}, 맞대결(h2h), 동료(syn) 인덱스. gviz 캐시라 할당량 0."""
     now = time.time()
     if not force and _CLAN_IDX["ts"] and (now - _CLAN_IDX["ts"]) < 600: return _CLAN_IDX
-    by_pu, h2h, syn = {}, {}, {}
+    by_pu, h2h, h2h_pos, syn = {}, {}, {}, {}
     pu2grp, grp, grp_names, _grp_by_nm = {}, {}, {}, {}   # 🧬 사람 단위(LINK) 별칭맵
     mu1, mu2, mu3 = {}, {}, {}   # ⚔️ [v82.35] 라인 매치업: (내챔,상대챔) / (선수,내챔,상대챔) / (선수,상대챔)
     _lo_recs = []                # 📊 [v82.40] 저티어 오프롤 성과픽용 원자료 (pu, 포지션, 챔프, 승) — 협곡만·시간순
@@ -4486,6 +4713,12 @@ def _clan_index(force=False):
                         first_res = ra if k[0] == a else rb
                         d = (syn if ta == tb else h2h).setdefault(k, [0, 0])
                         d[0] += 1; d[1] += (first_res == "승리")
+                        # ⚔️ [v84.38.10b id 424] 현재 포지션 기준 상대 전적 — 반대 진영이고
+                        #    두 사람 모두 포지션이 기록된 판만 (정렬된 사람키 순서에 포지션 맞춤)
+                        if ta != tb and pa and pb and pa != "선택안함" and pb != "선택안함":
+                            _pk2 = (k[0], k[1], pa, pb) if k[0] == a else (k[0], k[1], pb, pa)
+                            _pd = h2h_pos.setdefault(_pk2, [0, 0])
+                            _pd[0] += 1; _pd[1] += (first_res == "승리")
                         # ⚔️ [v82.35] 라인 매치업 — 같은 포지션·다른 진영일 때만 '맞라인'으로 인정
                         if ta != tb and ca and cb and pa and pa == pb and pa != "선택안함":
                             for _me, _op, _mt, _ot in (((a, ca, ra), (b, cb), ta, tb),
@@ -4601,7 +4834,7 @@ def _clan_index(force=False):
         else:
             print("[draft] 클랜 인덱스가 비었습니다 — 다음 호출에서 재시도", flush=True)
         return _CLAN_IDX
-    _CLAN_IDX.update({"ts": now, "by_pu": by_pu, "h2h": h2h, "syn": syn, "nm2pu": nm2pu, "bp": bp,
+    _CLAN_IDX.update({"ts": now, "by_pu": by_pu, "h2h": h2h, "h2h_pos": h2h_pos, "syn": syn, "nm2pu": nm2pu, "bp": bp,
                       "mu1": mu1, "mu2": mu2, "mu3": mu3, "safe": safe,
                       "pu2grp": pu2grp, "grp": grp, "grp_names": grp_names,   # 🧬 사람 단위 별칭맵
                       "loff_good_txt": loff_good_txt, "loff_bad_txt": loff_bad_txt})
@@ -5560,10 +5793,6 @@ def _draft_advise_via_proxy(token, system_text, user_txt, who=""):
             return "🔐 스해분PRO\n" + str(j.get("error") or "이 토큰은 다른 계정에서 쓰이고 있어요")
         if code in ("no_token", "expired"):
             return "⚠️ 스해분PRO 구독이 만료됐거나 토큰이 올바르지 않아요\n디스코드에서 /구독 으로 확인해 주세요"
-        if code == "trial_expired":   # 🎁 [2026-12-18] 7일 체험이 끝났다 — 구독으로 이어 가라고 짚어 준다
-            _trial_expired_notice("pick")
-            return (f"🎁 스해분PRO {int(j.get('days') or PRO_TRIAL_DAYS)}일 체험판이 끝났어요\n"
-                    f"디스코드 /구독 으로 이어서 쓸 수 있어요")
         if code == "no_key":
             return "⚠️ 스해분PRO: 서버 설정이 아직 안 됐어요(맛장유 문의)"
         return "⚠️ 스해분PRO: 잠시 후 다시 시도해 주세요"
@@ -5578,102 +5807,6 @@ _DRAFT_OVL = {"win": None, "lbl": None, "shown": "", "expanded": False, "btn_mor
 _COACH_POS = {"gid": "", "pos": ""}
 _COACH_POS_LIST = ("탑", "정글", "미드", "원딜", "서폿")
 _LOLPS_POS_GID = [""]     # 🛡️ 마지막으로 본 밴픽 세션 식별자 — 수동 포지션을 판 단위로 유지
-
-
-# ===== 🎁 [2026-12-18] 스해분PRO 7일 무료 체험 =====
-#   [사장님 지시] 클랜원 한 사람당 한 번, 7일(168시간). 발급·중복 검사는 **봇이** 한다(여기선 요청만).
-#   내 계정(PUUID)을 보내면 봇이 클랜 신원(ACCOUNT_LINKS·신원표)과 1회 여부를 확인해 토큰을 돌려준다.
-#   이미 체험 중·이력 있음·클랜 계정 아님은 봇이 사유 문장을 주고, 우리는 그 문장을 그대로 보여 준다.
-_PRO_TRIAL_URL = "https://hth3thmujs.apps.bot-hosting.cloud/pro/trial"
-PRO_TRIAL_DAYS = 7
-MY_PUUID = [""]            # LCU 폴링 루프가 채우는 '지금 로그인한 계정' PUUID(체험 시작 버튼이 쓴다)
-_TRIAL_UI = {"notify": None}          # 화면이 있으면 만료 알림 함수를 등록한다(없으면 로그만)
-_TRIAL_STATE = {"expired": False, "last_notice": 0.0}
-
-
-def _pro_trial_identity():
-    """체험 시작에 보낼 내 계정 — PUUID 가 있으면 그것, 없으면 롤닉#태그(봇이 이름으로 찾는다)."""
-    try:
-        pu = str(MY_PUUID[0] or "").strip().lower()
-        if pu: return {"who": pu}
-    except Exception:
-        pass
-    try:
-        nm = str(MY_RIOT_NAME[0] or "").strip()
-        if "#" in nm and len(nm.split("#")[-1]) >= 2: return {"riot": nm}
-    except Exception:
-        pass
-    return {}
-
-
-def _pro_trial_post(body, timeout=8):
-    """봇 /pro/trial 호출 — 실패해도 예외 없이 사유만 돌려준다."""
-    try:
-        r = requests.post(_PRO_TRIAL_URL, json=dict(body or {}), timeout=timeout)
-        j = r.json() if r.content else {}
-        return j if isinstance(j, dict) else {}
-    except Exception as e:
-        print(f"[trial] 서버 연결 실패({type(e).__name__}) — 잠시 후 다시", flush=True)
-        return {"ok": False, "code": "offline", "error": "서버에 연결하지 못했어요 — 인터넷을 확인하고 다시 눌러 주세요."}
-
-
-def _pro_trial_start():
-    """설정의 🎁 체험 시작 — 내 계정으로 7일 체험 토큰을 받아온다.
-       반환 {ok, code, token, expiry, left_text, days, error}."""
-    ident = _pro_trial_identity()
-    if not ident:
-        return {"ok": False, "code": "no_account",
-                "error": "롤 클라이언트가 켜져 있을 때 눌러 주세요 — 내 계정을 확인한 뒤 시작할 수 있어요."}
-    body = {"act": "start"}
-    body.update(ident)
-    return _pro_trial_post(body)
-
-
-def _pro_trial_status(token=None):
-    """토큰 하나의 상태(설정 카드 표시용) — 유료/체험/만료를 구분한다. 토큰 값은 돌아오지 않는다."""
-    tok = str(token if token is not None else (APP_CONFIG.get("coach_token") or "")).strip()
-    if not tok: return {"ok": False, "code": "none", "kind": "none"}
-    return _pro_trial_post({"act": "status", "token": tok})
-
-
-def _pro_trial_label(st):
-    """설정 카드에 띄우는 한 줄 — 없음/체험 중/구독 중/체험 끝."""
-    st = st if isinstance(st, dict) else {}
-    kind = str(st.get("kind") or "none")
-    if not st.get("ok") or kind == "none": return "토큰이 없어요 — 체험을 시작하거나 구독 토큰을 붙여넣어 주세요."
-    left = str(st.get("left_text") or "")
-    if st.get("active"):
-        if kind == "trial": return f"🎁 {int(st.get('days') or PRO_TRIAL_DAYS)}일 체험 중 — 남은 {left}"
-        return "🧠 스해분PRO 구독 중"
-    if kind == "trial": return f"🎁 {int(st.get('days') or PRO_TRIAL_DAYS)}일 체험이 끝났어요 — 구독하면 계속 쓸 수 있어요."
-    return "⚠️ 구독이 만료됐어요 — 디스코드 /구독 으로 확인해 주세요."
-
-
-def _pro_trial_apply(res):
-    """발급된 토큰을 설정에 넣고 저장한다 — 다시 [설정 및 저장]을 누를 필요 없게."""
-    tok = str((res or {}).get("token") or "").strip()
-    if not tok: return False
-    APP_CONFIG["coach_token"] = tok
-    try:
-        save_config(APP_CONFIG)
-        return True
-    except Exception as e:
-        print(f"[trial] 설정 저장 실패: {type(e).__name__}", flush=True)
-        return False
-
-
-def _trial_expired_notice(source=""):
-    """체험 만료를 처음 한 번만 알린다 — 픽 추천·브리핑은 그대로 조용히 비활성."""
-    now = time.time()
-    _TRIAL_STATE["expired"] = True
-    if now - float(_TRIAL_STATE.get("last_notice") or 0) < 6 * 3600: return False
-    _TRIAL_STATE["last_notice"] = now
-    print(f"[trial] 체험 만료 감지({source or '?'}) — 구독 안내", flush=True)
-    cb = _TRIAL_UI.get("notify")
-    if callable(cb):
-        try: cb(f"🎁 스해분PRO {PRO_TRIAL_DAYS}일 체험판이 끝났어요 — 디스코드 /구독 으로 이어서 쓸 수 있어요.")
-        except Exception: pass
-    return True
 
 
 def _coach_manual_pos(s_json=None):
@@ -7258,6 +7391,257 @@ def solo_rank_engine():
         except Exception:
             _wake = time.time() + 12 * 3600
         time.sleep(max(60, _wake - time.time()))
+
+# ===== 🦊 [v84.38.05b] 아리 프리셋 전용 랭크 최근 100판 (피클 전달 source 406) =====
+# 사장님 지시(2026-12-18): 공통 데이터 계층이 아니라 아리 프리셋으로 분리한다.
+# 수집은 백그라운드 백필+증분(AHRI_RANK100 시트), 소비는 아리 프리셋 모스트 계산뿐.
+_AHRI_RANK_CACHE = {"at": 0.0, "data": {}}
+
+def _load_ahri_rank_lists():
+    """AHRI_RANK100 시트 → {tnorm(닉네임): ahri_rank_list}. 10분 캐시, 실패 시 이전 값."""
+    if ahri_rank is None or not global_spreadsheet:
+        return {}
+    now = time.time()
+    if now - _AHRI_RANK_CACHE["at"] < 600 and _AHRI_RANK_CACHE["data"]:
+        return _AHRI_RANK_CACHE["data"]
+    try:
+        ws = global_spreadsheet.worksheet(ahri_rank.SHEET_TITLE)
+        rows = get_sheet_data_cached(ws) or []
+        data = {tnorm(nm): ahri_rank.aggregate(v.get("recent"))
+                for nm, v in ahri_rank.decode_rows(rows).items()}
+        _AHRI_RANK_CACHE.update({"at": now, "data": data})
+        return data
+    except Exception:
+        return _AHRI_RANK_CACHE["data"]
+
+_AHRI_RANK_SCOPE_CACHE = {"at": 0.0, "data": {}}
+
+# 🦊 [v84.38.16.1b] AHRI_RANK100 수집 진행 상태 — UI '수집 중' 안내·자동 갱신용.
+#    running=True 인 동안 pending 에 남은 사람은 '수집 중', 랭크 기록이 생기면 'ready'.
+_AHRI_RANK_STATUS = {"running": False, "total": 0, "done": 0, "pending": set(),
+                     "started": 0.0, "finished": 0.0, "updated": ""}
+
+def _ahri_rank_invalidate_caches():
+    """🦊 [v84.38.16.1b] AHRI_RANK100 시트가 바뀐 직후 메모리 캐시를 즉시 비운다 — 다음 스냅샷 폴링부터 UI 에 반영."""
+    try: invalidate_sheet_cache(ahri_rank.SHEET_TITLE)
+    except Exception: pass
+    try: _AHRI_RANK_CACHE["at"] = 0.0
+    except Exception: pass
+    try: _AHRI_RANK_SCOPE_CACHE["at"] = 0.0
+    except Exception: pass
+
+def _ahri_rank_state_for(name):
+    """🦊 [v84.38.16.1b] 멤버 1명의 솔랭·자랭 전적(AHRI_RANK100) 수집 상태.
+       ready = 올해/작년 랭크 기록 있음 · collecting = 지금 수집 대기·진행 중 · missing = 아직 미수집."""
+    try:
+        _cache = _load_ahri_rank_scope_lanes() or {}
+        _k = tnorm(name)
+        _rr = _cache.get(_k) or _cache.get(tnorm(get_main_name(name))) or {}
+        if (_rr.get("this") or {}) or (_rr.get("last") or {}):
+            return "ready"
+    except Exception:
+        pass
+    try:
+        if _AHRI_RANK_STATUS.get("running") and tnorm(name) in (_AHRI_RANK_STATUS.get("pending") or set()):
+            return "collecting"
+    except Exception:
+        pass
+    return "missing"
+
+def _load_ahri_rank_scope_lanes():
+    """🦊 [v84.38.14b id 455-2] AHRI_RANK100 시트 → {tnorm(닉): {"this": {pos:[...]}, "last": {pos:[...]}}}.
+       올해(this) = 최근 100판(연도 없는 옛 행도 올해로 간주) · 작년(last) = 5열의 작년 판(연도=작년).
+       10분 캐시, 실패 시 이전 값."""
+    if ahri_rank is None or not global_spreadsheet:
+        return {}
+    now = time.time()
+    if now - _AHRI_RANK_SCOPE_CACHE["at"] < 600 and _AHRI_RANK_SCOPE_CACHE["data"]:
+        return _AHRI_RANK_SCOPE_CACHE["data"]
+    try:
+        ws = global_spreadsheet.worksheet(ahri_rank.SHEET_TITLE)
+        rows = get_sheet_data_cached(ws) or []
+        cur_y = ahri_rank.current_year_kst()
+        prev_y = cur_y - 1
+        data = {}
+        for nm, v in ahri_rank.decode_rows(rows).items():
+            data[tnorm(nm)] = {
+                "this": ahri_rank.aggregate_pos(v.get("recent") or [], year=cur_y, current_year=cur_y),
+                "last": ahri_rank.aggregate_pos(v.get("last") or [], year=prev_y, current_year=prev_y),
+            }
+        _AHRI_RANK_SCOPE_CACHE.update({"at": now, "data": data})
+        return data
+    except Exception:
+        return _AHRI_RANK_SCOPE_CACHE["data"]
+
+def update_ahri_ranks(budget=400):
+    """내부티어 보유 클랜원의 솔랭(420)+자랭(440) 최근 100판을 증분 수집해 시트에 적재.
+
+    회차당 상세 조회 budget건 상한(429 가드) — [v84.38.16.1b] 현재 대기실에 접속 중인 멤버를
+    최우선으로(그 안에서 3열 행 되채우기 → 오래 안 갱신된 순), 그 다음 나머지를 돌린다.
+    실패한 사람은 기존 행 보존.
+    """
+    key = load_riot_key()
+    if not key or not global_spreadsheet or ahri_rank is None:
+        return
+    rid_map = {}
+    try:
+        rows0 = get_sheet_data_cached(global_spreadsheet.worksheet("CLASSIC_NORMAL"), force=True)
+        h0 = rows0[0]; ni = h0.index("소환사명"); di = h0.index("날짜") if "날짜" in h0 else -1
+        for r in rows0[1:]:
+            if len(r) > ni:
+                rid = str(r[ni]).strip()
+                if "#" in rid:
+                    k = tnorm(rid)
+                    dt = str(r[di]).strip() if 0 <= di < len(r) else ""
+                    if k and (k not in rid_map or dt >= rid_map[k][0]):
+                        rid_map[k] = (dt, rid)
+    except Exception:
+        pass
+    with gui_lock:
+        gstats = dict(gui_data.get("hof_classic", {}).get("global_stats", {}).get("전체 (ALL)", {}))
+    try:
+        try:
+            ws = global_spreadsheet.worksheet(ahri_rank.SHEET_TITLE)
+        except Exception:
+            ws = global_spreadsheet.add_worksheet(title=ahri_rank.SHEET_TITLE, rows="400", cols="4")
+        prev = ahri_rank.decode_rows(get_sheet_data_cached(ws, force=True) or [])
+    except Exception as _we:
+        print(f"[ahri-rank] 시트 접근 실패: {type(_we).__name__}", flush=True)
+        return
+    targets = []
+    for s in gstats.values():
+        nm = s.get("name", "")
+        if nm and tier_of(nm) and tnorm(nm) in rid_map:
+            targets.append(nm)
+    # [v84.38.16b id 478] 포지션·연도가 없는 예전 3열 행이 남은 사람부터 먼저 채운다 —
+    #   그래야 B(내전+올해)·C(+작년) 기준의 모스트·고승률 목록이 바로 생긴다.
+    def _legacy_rows(nm):
+        try:
+            return sum(1 for r in ((prev.get(nm) or {}).get("recent") or []) if not ahri_rank.row_has_detail(r))
+        except Exception:
+            return 0
+    # 🦊 [v84.38.16.1b] 현재 대기실에 접속 중인 멤버 최우선 — 그 안에서 3열 행 되채우기 → 오래 안 갱신된 순.
+    _lobby_names = set()
+    try:
+        with gui_lock:
+            _lrows = list(gui_data.get("blue") or []) + list(gui_data.get("red") or [])
+        for _row in _lrows:
+            try:
+                _p = _row[0] if isinstance(_row, (list, tuple)) else _row
+            except Exception:
+                _p = None
+            if isinstance(_p, dict):
+                _nm = str(_p.get("name") or "").strip()
+                if _nm and not _nm.startswith("Wait") and _nm != "대기 중...":
+                    _lobby_names.add(tnorm(_nm))
+    except Exception:
+        pass
+    targets.sort(key=lambda nm: (0 if tnorm(nm) in _lobby_names else 1,
+                                 -_legacy_rows(nm), (prev.get(nm) or {}).get("updated") or ""))
+    _AHRI_RANK_STATUS.update({"running": True, "total": len(targets), "done": 0,
+                              "pending": {tnorm(nm) for nm in targets},
+                              "started": time.time()})
+    h = {"X-Riot-Token": key}
+    def _get(url):
+        return _riot_get(url, h, timeout=8)
+    out = dict(prev)
+    used_total, done = 0, 0
+    try:
+        for nm in targets:
+            _AHRI_RANK_STATUS["pending"].discard(tnorm(nm))
+            if used_total >= budget:
+                break
+            rid = rid_map[tnorm(nm)][1]
+            puuid = (prev.get(nm) or {}).get("puuid") or ""
+            if not puuid:
+                try:
+                    gn, tl = rid.rsplit("#", 1)
+                    ar = _get("https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/"
+                              f"{urllib.parse.quote(gn.strip())}/{urllib.parse.quote(tl.strip())}")
+                    if ar is None or ar.status_code != 200:
+                        continue
+                    puuid = ar.json().get("puuid") or ""
+                except Exception:
+                    continue
+                if not puuid:
+                    continue
+            existing = (prev.get(nm) or {}).get("recent") or []
+            recent, used, stopped = ahri_rank.fetch_recent(
+                _get, puuid, existing, budget - used_total, sleep=time.sleep)
+            used_total += used
+            # 🦊 [v84.38.14b id 455-2] 작년 솔·자랭 판도 남은 예산에서 증분 수집(사람당 최대 60건)
+            existing_last = (prev.get(nm) or {}).get("last") or []
+            last = existing_last
+            if not stopped and used_total < budget:
+                _py = ahri_rank.current_year_kst() - 1
+                _lres = ahri_rank.fetch_year(_get, puuid, existing_last, _py,
+                                              min(budget - used_total, 60), sleep=time.sleep)
+                last2, used2, stopped2 = _lres
+                used_total += used2
+                if last2: last = last2
+                if stopped2: stopped = True
+            if recent or last:
+                out[nm] = {"puuid": puuid, "updated": time.strftime("%Y-%m-%d %H:%M"),
+                           "recent": recent, "last": last}
+                done += 1
+                _AHRI_RANK_STATUS["done"] = done
+            if stopped:
+                break
+            time.sleep(0.3)
+    finally:
+        _AHRI_RANK_STATUS.update({"running": False, "finished": time.time(),
+                                  "pending": set()})
+    if not done:
+        return
+    rows = [ahri_rank.HEADER] + [ahri_rank.encode_row(nm, v.get("puuid"), v.get("updated"),
+                                                      v.get("recent"), v.get("last"))
+                                 for nm, v in sorted(out.items())]
+    try:
+        if getattr(ws, "row_count", len(rows)) < len(rows):
+            ws.add_rows(len(rows) - ws.row_count + 20)
+        try:
+            if getattr(ws, "col_count", 5) < 5:
+                ws.add_cols(5 - ws.col_count)
+        except Exception:
+            pass
+        ws.clear(); ws.update(rows)
+        # 🦊 [v84.38.16.1b] 시트에 쓴 직후 캐시를 즉시 비워 다음 UI 폴링(1초)부터 바로 최신 랭크가 보이게
+        _ahri_rank_invalidate_caches()
+        _AHRI_RANK_STATUS["updated"] = time.strftime("%Y-%m-%d %H:%M")
+        print(f"[ahri-rank] AHRI_RANK100 갱신 {done}명 · 상세 조회 {used_total}건", flush=True)
+    except Exception as _se:
+        print(f"[ahri-rank] 기록 실패: {type(_se).__name__}", flush=True)
+
+def ahri_rank_engine():
+    """🦊 [v84.38.16.1b] 기동 직후 즉시 + 12시간마다 아리 프리셋 전용 랭크 수집(키 없으면 no-op).
+       예전에는 시작 후 3분(180초) + HOF 준비(최대 10분)를 기다려 첫 수집이 너무 늦었다.
+       이제는 시트·Riot 키·HOF 집계가 준비되는 즉시(최대 3분까지 10초 간격으로 확인) 첫 회차를 돌리고,
+       준비가 되자마자 바로 시작하므로 고정 3분 대기가 없다."""
+    _delay = 0          # 기동 직후 바로 확인
+    for _try in range(19):      # 0초 + 최대 18×10초 = 3분까지만 준비를 확인한다
+        if _delay:
+            time.sleep(_delay)
+        _ready = False
+        try:
+            if global_spreadsheet and load_riot_key():
+                with gui_lock:
+                    _ready = bool(gui_data.get("hof_classic", {}).get("global_stats", {}).get("전체 (ALL)"))
+        except Exception:
+            _ready = False
+        if _ready:
+            try:
+                update_ahri_ranks()
+            except Exception:
+                pass
+            break
+        _delay = 10
+    while True:
+        time.sleep(12 * 3600)
+        try:
+            if load_riot_key() and global_spreadsheet:
+                update_ahri_ranks()
+        except Exception:
+            pass
 
 # ===== 📋 PEAK_SEASONS 누락 알림(반자동, 호스트 전용) — [2026-07-16 사장님 지시] =====
 #   과거 3시즌 최고티어(PEAK_SEASONS)는 op.gg를 보고 사람이 직접 입력하는 수동 스냅샷(자동 측정 소스 없음).
@@ -13549,10 +13933,6 @@ def _pro_ingame_brief_request(payload, who="", timeout=None):
             timeout = _PRO_BRIEF_TIMEOUT if pack in ("", "default") else _PRO_BRIEF_TIMEOUT_AUDIO
         r = requests.post(_PRO_BRIEF_URL, json=body, timeout=timeout)
         if r.status_code != 200:
-            _code = ""
-            try: _code = str((r.json() or {}).get("code") or "")
-            except Exception: _code = ""
-            if _code == "trial_expired": _trial_expired_notice("brief")   # 🎁 7일 체험 종료 — 조용히 끄되 한 번은 알린다
             print(f"[brief] 스해분PRO 서버 응답 {r.status_code} — 이번 브리핑은 서버 코멘트 생략", flush=True)
             return empty
         j = r.json() if r.content else {}
@@ -14695,7 +15075,6 @@ def lcu_core_backend_loop():
                         c_data = curr_res.json()
                         c_name = str(c_data.get('gameName', '')) + "#" + str(c_data.get('tagLine', ''))
                         global_my_puuid = c_data.get('puuid', '').strip().lower()
-                        MY_PUUID[0] = global_my_puuid   # 🎁 [2026-12-18] 설정의 '체험 시작' 버튼이 내 계정을 확인할 때 쓴다
                         if c_data.get('gameName'): MY_RIOT_NAME[0] = c_name   # 🩺 버전 하트비트용 내 계정 식별자
                         # 🏅 [v81.31 보류] 직전시즌 솔랭 앵커 반영 기능 잠정 중단.
                         # 사유: 애초 요청은 "직전시즌 최고점(맥시멈)"이었으나 LCU current-ranked-stats의
@@ -15045,35 +15424,9 @@ def lcu_core_backend_loop():
                                 print("[mode] 칼바람 신호가 사라짐(방 이동) — 협곡 기준으로 전환", flush=True)
                             is_aram_session = False
                             
-                        c100_temp, c200_temp = [], []
-                        
-                        if is_custom_game_flag:
-                            r100 = gc.get('customTeam100') or []
-                            r200 = gc.get('customTeam200') or []
-                            c100_temp = [x for x in r100 if str(x.get('isSpectator', 'False')).lower() != 'true']
-                            c200_temp = [x for x in r200 if str(x.get('isSpectator', 'False')).lower() != 'true']
-                            
-                            if not c100_temp and not c200_temp:
-                                for m in lobby_data.get('members', []):
-                                    if not isinstance(m, dict): continue
-                                    is_spec = str(m.get('isSpectator', 'False')).lower() == 'true'
-                                    role = str(m.get('role', '')).upper()
-                                    if is_spec or role == 'SPECTATOR': continue
-                                    
-                                    t_id = str(m.get('teamId', '')).strip().upper()
-                                    if t_id in ["100", "1"]: c100_temp.append(m)
-                                    elif t_id in ["200", "2"]: c200_temp.append(m)
-                        else:
-                            for m in lobby_data.get('members', []):
-                                if not isinstance(m, dict): continue
-                                is_spec = str(m.get('isSpectator', 'False')).lower() == 'true'
-                                role = str(m.get('role', '')).upper()
-                                if is_spec or role == 'SPECTATOR': continue
-                                
-                                t_id = str(m.get('teamId', '')).strip().upper()
-                                if t_id in ["100", "1", "ORDER", "TEAM1", "BLUE"]: c100_temp.append(m)
-                                elif t_id in ["200", "2", "CHAOS", "TEAM2", "RED"]: c200_temp.append(m)
-                                    
+                        # [v84.38.12b id 443·444] 팀·포지션 변경 즉시 반영 — customTeam 자리 순서 +
+                        #   lobby_data['members'] 최신 teamId·firstPositionPreference 병합
+                        c100_temp, c200_temp = _lobby_roster_teams(lobby_data, gc, is_custom_game_flag)
                         c100, c200 = c100_temp, c200_temp
                     else:
                         coach_lobby_map[0] = None     # 로비 밖이면 옛 방의 맵값을 버린다(남은 값이 다음 방을 막지 않게)
@@ -15192,7 +15545,8 @@ def lcu_core_backend_loop():
                 for p in temp_blue + temp_red:
                     if p.get('puuid'): global_pos_map[p['puuid'].strip().lower()] = p['chosen_pos_icon']
 
-            lobby_fingerprint = "".join([str(p['puuid']) for p in temp_blue + temp_red])
+            # [v84.38.12b id 443·444] 팀 구분·선택 포지션·자리까지 포함한 지문
+            lobby_fingerprint = _lobby_roster_fp(temp_blue, temp_red)
             # 🎙 [v83.83] 인게임 AI 브리핑 — 판당 1회, 데몬 스레드만 띄워 폴링을 막지 않는다(자체 5초 스로틀).
             #   로딩창(GameStart)에서도 부른다: 2999 라이브 API 는 로딩이 끝나야 응답하므로, GameStart 때는
             #   LCU 로스터·확정 픽(playerChampionSelections·lock_champs)만으로 브리핑을 만들어 로딩 중에 읽는다.
@@ -17566,7 +17920,8 @@ def _web_member_agg_build():
                             pe["kp_s"] += o["kp"]; pe["kp_n"] += 1
             if ch:
                 ent["recent"].append({"win": win, "champ": ch, "pos": ps})
-                if len(ent["recent"]) > 12:
+                # [v84.38.04b id 393] 아리 프리셋 최근 내전 100판 집계용으로 100판까지 보관
+                if len(ent["recent"]) > 100:
                     del ent["recent"][0]
     except Exception:
         pass
@@ -17621,6 +17976,18 @@ def _pos_key_from_kor(txt):
         k = _POS_KOR_TO_KEY.get(tok)
         if k: return k, t
     return "NONE", t
+
+
+def _pos_list_from_kor(txt):
+    """[v84.38.03b id 143] '탑/미드' → ['TOP','MIDDLE'] — 부라인 전체 목록(개별 박스·대기실 쌓기용)."""
+    t = str(txt or "").strip()
+    if not t: return []
+    if t == "ALL" or t == "전라인": return ["ALL"]
+    out = []
+    for tok in re.split(r"[/,·\s]+", t):
+        k = _POS_KOR_TO_KEY.get(tok)
+        if k and k not in out: out.append(k)
+    return out
 
 
 def _web_pos_champ(list_of, icon_base):
@@ -17679,6 +18046,102 @@ def _web_member_lanes(posx, icon_base="assets/champs", best_min=20, wr_min=55.0)
 #   · 기준값은 아래 두 함수의 기본 인자로 들어 있다(단위 테스트가 함수만 떼어 실행하기 때문).
 
 
+def _web_member_champ_scopes(e, s, name, icon_base="assets/champs"):
+    """🦊 [v84.38.14b id 455-2 (id 439 적용)] 아리 프리셋 A/B/C 기준별 라인 모스트픽·고승률픽.
+       A 내전만                   : 모스트 최다(최대 5) · 고승률 20판↑ 55%↑ (최대 5)
+       B 내전 + 올해 솔·자랭      : 합산 모스트 20판↑ · 고승률 40판↑ 55%↑ (최대 5)
+       C 내전 + 올해·작년 솔·자랭 : 합산 모스트 40판↑ · 고승률 40판↑ 55%↑ (최대 5)
+       내전 = e['posx'](한글 라인) 의 champs{eng:{name,n,w}} · 랭크 = AHRI_RANK100 의 teamPosition 집계."""
+    POS_KOR = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"}
+    posx = (e or {}).get("posx") or {}
+    own = {}
+    for pk, kor in POS_KOR.items():
+        pe = posx.get(kor) if isinstance(posx.get(kor), dict) else {}
+        own[pk] = {}
+        for k, c in ((pe.get("champs") or {}) if isinstance(pe, dict) else {}).items():
+            if not isinstance(c, dict): continue
+            eng = str(k or "").strip()
+            if not eng: continue
+            own[pk][eng] = {"name": str(c.get("name") or eng),
+                            "n": int(c.get("n") or 0), "w": int(c.get("w") or 0)}
+
+    rk_this, rk_last = {}, {}
+    try:
+        _cache = _load_ahri_rank_scope_lanes()
+        _rr = _cache.get(tnorm(name)) or _cache.get(tnorm(get_main_name(name))) or {}
+        rk_this = _rr.get("this") or {}
+        rk_last = _rr.get("last") or {}
+    except Exception:
+        pass
+
+    def _rank_maps(src):
+        """{pos: [{name(eng), count, wins}]} → {pos: {eng: {name(kor), n, w}}}"""
+        out = {}
+        for pk in POS_KOR:
+            for c in (src.get(pk) or []):
+                eng = str(c.get("name") or "").strip()
+                if not eng: continue
+                kor = ""
+                try: kor = _brief_champ_kor(eng) or eng
+                except Exception: kor = eng
+                key = ""
+                try: key = get_champ_eng_name(kor) or eng
+                except Exception: key = eng
+                d = out.setdefault(pk, {}).setdefault(key, {"name": kor, "n": 0, "w": 0})
+                d["n"] += int(c.get("count") or 0); d["w"] += int(c.get("wins") or 0)
+        return out
+
+    def _brief_list(chmap, limit=5, min_n=0, wr_min=None, by_wr=False):
+        items = []
+        for eng, c in (chmap or {}).items():
+            n = int(c.get("n") or 0); w = int(c.get("w") or 0)
+            if n <= 0 or n < min_n: continue
+            wr = 100.0 * w / n
+            if wr_min is not None and wr < wr_min: continue
+            items.append((eng, str(c.get("name") or eng), n, w, wr))
+        if by_wr:
+            items.sort(key=lambda t: (-t[4], -t[2], t[1]))
+        else:
+            items.sort(key=lambda t: (-t[2], t[1]))
+        out = []
+        for eng, nm, n, w, wr in items[:limit]:
+            ent = _web_champ_brief(nm, icon_base)
+            if not ent.get("eng"): ent["eng"] = eng
+            if not ent.get("icon") and eng:
+                ent["icon"] = "%s/%s.png" % (str(icon_base).rstrip("/"), eng)
+            ent.update({"games": n, "wins": w, "wr": round(wr, 1)})
+            out.append(ent)
+        return out
+
+    def _lanes_for(mid, last, most_min, best_min):
+        out = {}
+        for pk in POS_KOR:
+            merged = {}
+            for src in (own.get(pk) or {}, (mid or {}).get(pk) or {}, (last or {}).get(pk) or {}):
+                for eng, c in src.items():
+                    d = merged.setdefault(eng, {"name": c.get("name") or eng, "n": 0, "w": 0})
+                    d["n"] += int(c.get("n") or 0); d["w"] += int(c.get("w") or 0)
+                    if str(c.get("name") or "").strip(): d["name"] = c["name"]
+            # [v84.38.16b id 478] 기준별 합산 판수·라인 승률 — 팝업 블록 머리 숫자도 선택한 기준(B·C)을 따르게 한다
+            _tn = sum(int(c.get("n") or 0) for c in merged.values())
+            _tw = sum(int(c.get("w") or 0) for c in merged.values())
+            out[pk] = {
+                "most": _brief_list(merged, 5, most_min, None, False),
+                "best": _brief_list(merged, 5, best_min, 55.0, True),
+                "games": _tn, "wins": _tw,
+                "wr": round(100.0 * _tw / _tn, 1) if _tn else None,
+            }
+        return out
+
+    _this = _rank_maps(rk_this)
+    _last = _rank_maps(rk_last)
+    return {
+        "A": _lanes_for({}, {}, 0, 20),
+        "B": _lanes_for(_this, {}, 20, 40),
+        "C": _lanes_for(_this, _last, 40, 40),
+    }
+
+
 def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                         best_min=20, wr_min=55.0, pick_min=30):
     """대기실 블루·레드 (p, stats) 행 → {닉네임: 멤버 팝업 상세}.
@@ -17686,8 +18149,9 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
        [12차 아리 id 207·208] 고승률 챔피언 = 20판 이상·승률 55%↑ · 포인트 픽 = 30판 이상만."""
     agg = _web_member_agg()
     out = {}
+    _vs_meta = []   # [v84.38.10b id 424] 상대 전적 쌍 계산용 (이름·puuid·진영·현재 포지션)
 
-    def _one(row):
+    def _one(row, side=""):
         try:
             p, s = row[0], row[1]
         except Exception:
@@ -17754,6 +18218,41 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                 ent.update({"games": int(c.get("count", 0)), "winRate": round(float(c.get("wr", 0.0)), 1)})
                 best.append(ent)
                 if len(best) >= 3: break
+        # [v84.38.04b id 393] 아리 프리셋: 최근 내전 100판 + 최근 랭크(솔랭+자랭) 100판
+        #   합산 20판 이상 챔피언 최대 10개, 승률 포함.
+        # [v84.38.05b source 406] 랭크 목록은 아리 프리셋 전용 수집(AHRI_RANK100 시트)에서
+        #   읽는다 — 공통 계층이 아니며 유미 프리셋 모스트/고승률에는 쓰지 않는다.
+        ahri = []
+        _agg = {}
+        def _ahri_champ_key(raw):
+            # 내전은 한글명, 랭크(match-v5)는 영문 championName — 한글 표기로 맞춰 합산
+            kor = _brief_champ_kor(raw) or str(raw or "").strip()
+            return kor.replace(" ", "")
+        for r in ((e.get("recent") or [])[-100:] if e else []):
+            _nm = _ahri_champ_key(r.get("champ"))
+            if _nm:
+                _a = _agg.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
+                _a["n"] += 1; _a["w"] += 1 if r.get("win") else 0
+        _rank_list = (s.get("ahri_rank_list") if isinstance(s, dict) else None)
+        if not _rank_list:
+            _cache = _load_ahri_rank_lists()
+            _rank_list = (_cache.get(tnorm(name)) or _cache.get(tnorm(get_main_name(name)))
+                          or [])
+        if True:
+            for c in (_rank_list or [])[-100:]:
+                if not isinstance(c, dict) or not c.get("name"): continue
+                _nm = _ahri_champ_key(c["name"])
+                if not _nm: continue
+                _a = _agg.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
+                _n = int(c.get("count") or c.get("games") or 0)
+                _a["n"] += _n
+                _a["w"] += int(c.get("wins") or round(_n * float(c.get("wr") or 0) / 100.0))
+        for c in sorted([c for c in _agg.values() if c["n"] >= 20],
+                        key=lambda c: (-c["n"], -(c["w"]/c["n"]), c["name"]))[:10]:
+            ent = _web_champ_brief(c["name"], icon_base)
+            ent.update({"games": c["n"], "count": c["n"], "wins": c["w"],
+                        "wr": round(100.0*c["w"]/c["n"],1), "winRate": round(100.0*c["w"]/c["n"],1)})
+            ahri.append(ent)
         lane_games = None
         if e and main_kor and e.get("pos"):
             lane_games = int(e["pos"].get(main_kor, 0)) or None
@@ -17766,17 +18265,68 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                       for r in (e.get("recent") or [])[-10:]]
             if recent:
                 recent_wr = round(100.0 * sum(1 for r in recent if r["win"]) / len(recent), 1)
+        _vs_meta.append({"name": name, "pu": pu, "side": side,
+                         "pos": slot_kor or main_kor})
+        try:
+            _scopes = _web_member_champ_scopes(e, s, name, icon_base) if e else {}
+        except Exception:
+            _scopes = {}
+        # 🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 수집 상태 — ready / collecting / missing
+        try:
+            _rank_state = _ahri_rank_state_for(name)
+        except Exception:
+            _rank_state = ""
         out[name] = {
+            "vs": {},
+            "champScopes": _scopes,
+            "rankState": _rank_state,
             "internalTier": it or "",
             "mainPos": main_pos, "mainPosLabel": main_label,
             "subPos": sub_pos, "subPosLabel": sub_label or "",
+            "subPosList": _pos_list_from_kor(sub_kor),
             "laneGames": lane_games,
-            "metrics": metrics, "most": most[:5], "best": best[:3],
+            "metrics": metrics, "most": most[:5], "best": best[:3], "ahri": ahri[:10],
             "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,
         }
 
-    for row in list(blue_rows or []): _one(row)
-    for row in list(red_rows or []): _one(row)
+    for row in list(blue_rows or []): _one(row, "blue")
+    for row in list(red_rows or []): _one(row, "red")
+    # ⚔️ [v84.38.10b id 424] 상대 전적 — 블루×레드 쌍마다
+    #    ① 현재 포지션 기준(두 사람이 지금 자리 포지션으로 반대 진영에서 만난 판)
+    #    ② 포지션 무관(반대 진영으로 만난 모든 판) 승·패·승률을 양쪽 관점으로 넣는다.
+    try:
+        _idx = _clan_index()
+        def _rec(d, first_is_me):
+            if not d or not d[0]:
+                return None
+            g = int(d[0]); w = int(d[1]) if first_is_me else g - int(d[1])
+            return {"g": g, "w": w, "l": g - w, "wr": round(100.0 * w / g, 1)}
+        for _x in _vs_meta:
+            if _x["side"] != "blue":
+                continue
+            _xk = _clan_pu(_x["pu"], _x["name"], _idx)
+            if not _xk:
+                continue
+            for _y in _vs_meta:
+                if _y["side"] != "red":
+                    continue
+                _yk = _clan_pu(_y["pu"], _y["name"], _idx)
+                if not _yk or _yk == _xk:
+                    continue
+                _k = (_xk, _yk) if _xk < _yk else (_yk, _xk)
+                _first_x = _k[0] == _xk
+                _all = (_idx.get("h2h") or {}).get(_k)
+                _pk = ((_k[0], _k[1], _x["pos"], _y["pos"]) if _first_x
+                       else (_k[0], _k[1], _y["pos"], _x["pos"]))
+                _pos = (_idx.get("h2h_pos") or {}).get(_pk) if _x["pos"] and _y["pos"] else None
+                if not _all and not _pos:
+                    continue
+                out[_x["name"]]["vs"][_y["name"]] = {
+                    "all": _rec(_all, _first_x), "pos": _rec(_pos, _first_x)}
+                out[_y["name"]]["vs"][_x["name"]] = {
+                    "all": _rec(_all, not _first_x), "pos": _rec(_pos, not _first_x)}
+    except Exception:
+        pass
     return out
 
 
@@ -17828,23 +18378,206 @@ def _web_demo_overlay(snap):
     if not demo:
         return snap
     out = dict(snap or {})
-    for _k in ("teams", "synergy", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
+    for _k in ("teams", "synergy", "synergy_ahri", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
         if demo.get(_k) is not None:
             out[_k] = demo[_k]
+    # 🎖 [23차 id 291] 미리보기 슬롯에 itier가 비어 있으면 members.internalTier·tier_of로 채운다.
+    #    demo_state*.json이 itier 도입(21차) 전 스냅샷이라 전원 '언랭'만 뜨고 내부티어 배지가
+    #    통째로 빠졌던 문제 — 데이터 파일을 고쳐도 다음 재생성에서 또 빠지지 않게 여기서 받친다.
+    #    캐시된 demo 원본을 건드리지 않도록 teams/slots만 복사한다.
+    try:
+        _members = demo.get("members") or {}
+        _teams = {}
+        for _side, _team in (demo.get("teams") or {}).items():
+            _slots = []
+            for _s in (_team or {}).get("slots") or []:
+                _s = dict(_s or {})
+                if not _s.get("empty") and not str(_s.get("itier") or "").strip():
+                    _s["itier"] = ((_members.get(_s.get("name")) or {}).get("internalTier")
+                                   or tier_of(_s.get("name") or "") or "")
+                _slots.append(_s)
+            _teams[_side] = dict(_team or {}, slots=_slots)
+        if _teams:
+            out["teams"] = _teams
+    except Exception:
+        pass
     _app = dict(out.get("app") or {})
     _app["preview"] = True
     _app["bans"] = "🧪 테스트 빌드 미리보기 — 실제 클랜원 최다 내전 10명"
+    # 👻 [v84.38.14b id 456] 테스트 빌드 미리보기에서도 고스트밴픽왕을 활성 상태로 보여 준다.
+    #    (24차 id 325~328 의 '미구독 잠금 상태로 강제' 를 걷어냈다 — demo_state 의 ghost 데이터를 그대로 쓴다)
+    _app["pro"] = True
     out["app"] = _app
+    if not out.get("ghost"):
+        out["ghost"] = {"ready": True, "pro": True, "title": "고스트밴픽왕",
+                        "note": "", "mode": "ban", "bans": [], "picks": [], "enemies": []}
     return out
 
 
 def _web_pro_user():
     """👻 [14차 id 213-3] 스해분PRO 권한자 인지 — 구독 토큰 또는 호스트 Claude 키.
-       웹 UI 는 이 값으로 오른쪽 패널 첫 탭을 정한다(권한자=스해분PRO / 일반=대기실 인원 리스트)."""
+       웹 UI 는 이 값으로 오른쪽 패널 첫 탭을 정한다(권한자=스해분PRO / 일반=대기실 인원 리스트).
+       [v84.38.14b id 456] 테스트 빌드에서도 고스트밴픽왕을 잠그지 않는다 — 표식 때문에 False 로
+       덮어쓰던 예전(24차 id 325~328) 제한을 걷어냈다."""
     try:
         return bool(_brief_has_ai_access())
     except Exception:
         return False
+
+
+def _web_synergy_ahri(blue_rows, red_rows):
+    """🦊 [v84.38.14b id 450·452] 아리 프리셋 전용 시너지 3종 — _CLAN_IDX 원시 [판수, 승수] 직접 조회.
+       · 고승률 시너지 : 같은 팀 플레이 20판 이상 + 승률 65% 이상
+       · 역시너지 경보 : 같은 팀 플레이 20판 이상 + 승률 35% 이하
+       · 인간상성      : 다른 팀 플레이 20판 이상 + 밀리는 쪽 승률 25% 이하(승:패 1:3 이상 열세)
+       부캐·옛 닉 통합은 _clan_pu(= _CLAN_IDX pu2grp 우선)로 맞춘다.
+       반환값은 스냅샷의 synergy 카드 모양과 같고, 카드 클릭 전용 팝업(id 451)을 위해 pairs 전체 목록도 담는다."""
+    try:
+        idx = _clan_index() or {}
+    except Exception:
+        idx = {}
+
+    def _plist(rows, side):
+        out, seen = [], set()
+        for row in list(rows or []):
+            try:
+                p = row[0] if isinstance(row, (list, tuple)) else row
+            except Exception:
+                continue
+            if not isinstance(p, dict): continue
+            nm = str(p.get("name") or "").strip()
+            if not nm or nm.startswith("Wait") or nm == "대기 중...": continue
+            pu = str(p.get("puuid") or "").strip().lower()
+            try:
+                k = _clan_pu(pu, nm, idx)
+            except Exception:
+                k = ""
+            if not k: continue
+            # 🧬 부계·옛 계정 → 사람키(그룹) — syn/h2h 인덱스는 사람키로 묶여 있다
+            _g = idx.get("pu2grp") or {}
+            if _g: k = _g.get(k, k)
+            if k in seen: continue
+            seen.add(k)
+            out.append((nm, k, side))
+        return out
+
+    blue = _plist(blue_rows, "blue")
+    red = _plist(red_rows, "red")
+    syn = idx.get("syn") or {}
+    h2h = idx.get("h2h") or {}
+
+    # 🦊 [v84.38.15b id 468] 현재 팀 구분 없이 대기실 10명 중 모든 쌍을 확인한다 —
+    #   · 고승률 시너지 : 같은 팀으로 함께 뛴 기록(syn) 20판 이상 & 승률 65% 이상
+    #   · 역시너지 경보 : syn 20판 이상 & 승률 35% 이하
+    #   · 인간상성      : 맞대결(h2h) 20판 이상 & 불리한 쪽 승률 25% 이하(1:3 이상 열세) — 불리한 쪽이 기준(a)
+    _members = list(blue) + list(red)
+    good, bad, nem = [], [], []
+    for _i in range(len(_members)):
+        na, ka, sa_side = _members[_i]
+        for _j in range(_i + 1, len(_members)):
+            nb, kb, sb_side = _members[_j]
+            if ka == kb:
+                continue
+            k = (ka, kb) if ka < kb else (kb, ka)
+            rec = syn.get(k)
+            if rec:
+                g = int(rec[0] or 0); wf = int(rec[1] or 0)
+                if g >= 20:
+                    wa = wf if k[0] == ka else g - wf     # 같은 팀 동반 기록 — 두 사람 승패가 같다
+                    wr = 100.0 * wa / g
+                    item = {"team": sa_side, "a": na, "b": nb, "games": g, "wins": wa,
+                            "losses": g - wa, "wr": round(wr, 1)}
+                    if wr >= 65.0: good.append(item)
+                    elif wr <= 35.0: bad.append(item)
+            rec = h2h.get(k)
+            if rec:
+                g = int(rec[0] or 0); wf = int(rec[1] or 0)
+                if g >= 20:
+                    wa = wf if k[0] == ka else g - wf
+                    wr_a = 100.0 * wa / g
+                    # 🦊 [v84.38.15b id 465] 인간상성은 불리한 쪽(승률 25% 이하로 밀리는 사람)을 기준(a)으로 표기
+                    if wr_a <= 25.0:              # a(na)가 밀린다
+                        nem.append({"team": sa_side, "a": na, "b": nb, "games": g, "wins": wa,
+                                    "losses": g - wa, "wr": round(wr_a, 1)})
+                    elif wr_a >= 75.0:            # b(nb)가 밀린다
+                        nem.append({"team": sb_side, "a": nb, "b": na, "games": g, "wins": g - wa,
+                                    "losses": wa, "wr": round(100.0 - wr_a, 1)})
+    good.sort(key=lambda x: (-x["wr"], -x["games"], x["a"], x["b"]))
+    bad.sort(key=lambda x: (x["wr"], -x["games"], x["a"], x["b"]))
+    nem.sort(key=lambda x: (-x["games"], x["wr"], x["a"], x["b"]))
+
+    # 🦊 [v84.38.15b id 467] 개인별 시너지·상대전적 — 대기실 10명 각각의 파트너별 기록(전체 클랜 = _CLAN_IDX syn/h2h)
+    #   · 한 번만 전체 syn/h2h 를 훑어 대기실 멤버가 낀 쌍만 모은다(매 폴링 비용 최소화)
+    #   · 승률 높은 순(동률이면 판수 많은 순) 정렬 · 멤버당 최대 60명
+    _bk = idx.get("by_pu") or {}
+    _gn = idx.get("grp_names") or {}
+
+    def _pname(k):
+        e = _bk.get(k) or {}
+        nm = str(e.get("name") or "").strip()
+        if nm:
+            return nm
+        try:
+            g = _gn.get(k)
+            if g:
+                return sorted(g)[0]
+        except Exception:
+            pass
+        return str(k or "")
+
+    _mem_keys = set(k for _nm, k, _sd in (blue + red))
+    _psyn, _ph2h = {}, {}
+    for _src, _bucket in ((syn, _psyn), (h2h, _ph2h)):
+        for _pair, _rec in (_src or {}).items():
+            try:
+                _ka, _kb = _pair
+            except Exception:
+                continue
+            if _ka not in _mem_keys and _kb not in _mem_keys:
+                continue
+            try:
+                _g = int(_rec[0] or 0); _wf = int(_rec[1] or 0)
+            except Exception:
+                continue
+            if _g <= 0:
+                continue
+            for _me, _ot in ((_ka, _kb), (_kb, _ka)):
+                if _me not in _mem_keys or _me == _ot:
+                    continue
+                _w = _wf if _ka == _me else _g - _wf
+                _bucket.setdefault(_me, []).append({"name": _pname(_ot), "games": _g, "wins": _w,
+                                                     "losses": _g - _w, "wr": round(100.0 * _w / _g, 1)})
+        for _k in list(_bucket):
+            _bucket[_k].sort(key=lambda x: (-x["wr"], -x["games"], x["name"]))
+            _bucket[_k] = _bucket[_k][:60]
+    personal = {
+        "members": [{"name": nm, "side": side} for nm, _k, side in (blue + red)],
+        "syn": {nm: _psyn.get(k, []) for nm, k, _side in (blue + red)},
+        "h2h": {nm: _ph2h.get(k, []) for nm, k, _side in (blue + red)},
+    }
+
+    def _card(key, title, icon, tone, empty_pill, pairs, fmt):
+        lines = [fmt(p) for p in pairs[:8]]
+        quiet = not pairs
+        return {"title": title, "icon": icon, "tone": (tone if not quiet else "calm"),
+                "pill": (empty_pill if quiet else "주의"), "lines": lines or ["- 특이사항 없음"],
+                "quiet": bool(quiet), "pairs": pairs}
+
+    def _sn(nm):
+        # [v84.38.15b id 468] 닉네임 옆 #태그를 표기하지 않는다 — 순수 게임명만
+        return (str(nm or "").split("#")[0]).strip() or str(nm or "")
+
+    # [v84.38.15b id 468] 줄 앞 이모지(불꽃·경고·해골) 제거 — 닉네임(순수 게임명)과 기록만
+    return {
+        "good": _card("good", "고승률 시너지", "flame", "good", "안정적", good,
+                      lambda p: f"{_sn(p['a'])}·{_sn(p['b'])} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
+        "bad": _card("bad", "역시너지 경보", "warn", "warn", "평온", bad,
+                     lambda p: f"{_sn(p['a'])}·{_sn(p['b'])} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
+        "nemesis": _card("nemesis", "인간상성", "swords", "danger", "평온", nem,
+                         # [v84.38.16b id 474] 인간상성 줄 표기 통일 — 'vs' 형식 (불리한 쪽 a 가 앞 — id 465)
+                         lambda p: f"{_sn(p['a'])} vs {_sn(p['b'])} {p['games']}판 {p['wins']}승 {p['losses']}패 ({p['wr']}%)"),
+        "personal": personal,
+    }
 
 
 def _web_snapshot():
@@ -17870,6 +18603,14 @@ def _web_snapshot():
         user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs(),
         member_detail=_member_detail, champ_icon_base="assets/champs",
         pro=_web_pro_user(), tier_fn=tier_of)      # 🎖 [21차 id 271] 카드에 내부티어 표기
+    # 🦊 [v84.38.14b id 450·452] 아리 프리셋 전용 시너지 3종(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)
+    try:
+        snap["synergy_ahri"] = _web_synergy_ahri(_gui.get("blue"), _gui.get("red"))
+    except Exception:
+        try:
+            snap["synergy_ahri"] = _web_synergy_ahri([], [])
+        except Exception:
+            pass
     # 🧪 [2026-12-16 아리님 요청 8] 테스트 빌드에서 롤 클라이언트가 없을 때는 '미리보기' —
     #   실제 클랜원 최다 내전 10명으로 만든 화면(demo_state_full.json)을 보여 준다(가짜 이름 없음).
     try:
@@ -17907,6 +18648,9 @@ def _web_apply_settings(patch, save=True):
         elif _k == "brief_preset":
             # 🗣 [아리 요청 5] 브리핑 프리셋 — 'normal'(기본) / 'ahri'(브리핑 백지, 발화 없음)
             APP_CONFIG["brief_preset"] = _v if _v in ("normal", "ahri") else "normal"
+        elif _k == "display_preset":
+            # [v84.38.02b #10] 표시 데이터 프리셋 — 'yumi'(기본) / 'ahri'
+            APP_CONFIG["display_preset"] = _v if _v in ("yumi", "ahri") else "yumi"
         elif _k == "minimap_brief":
             # 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 ON/OFF 토글
             APP_CONFIG["minimap_brief"] = bool(_v)
@@ -17935,7 +18679,8 @@ def _web_apply_settings(patch, save=True):
             except Exception:
                 pass
         elif _k == "win_preset":
-            # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키. 저장하고 지금 창에도 바로 적용.
+            # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 같은 config 키. 저장하고 지금 창에도 바로 적용.
+            _v = WIN_PRESET_LEGACY.get(str(_v or "").strip().lower(), str(_v or "").strip().lower())
             APP_CONFIG["win_preset"] = _v if (_v in ("auto", "max") or _v in WIN_PRESETS) else "auto"
             APP_CONFIG.pop("win_last", None)      # 프리셋을 고르면 '마지막 크기 기억'보다 우선
             _win_changed = True
@@ -18295,10 +19040,18 @@ def run_web_ui_mode():
                           log_fn=lambda m: print("[web] " + str(m), flush=True))
     _WEB_API[0] = _api                    # 🖥 창 크기 프리셋(설정 서랍)이 이 창을 바로 바꿀 수 있게
     _sw, _sh = _web_screen_size()
+    # 🖥 [23차 id 287] 저장된 프리셋으로 시작한다(예전에는 시작 크기가 프리셋을 무시했다).
+    #   미선택(auto) 기존 사용자는 예전 화면 맞춤 그대로, 프리셋은 화면보다 크면 화면에 맞춘다.
+    _preset = ui_mode.win_preset_key(APP_CONFIG.get("win_preset"))
+    if _preset in ui_mode.WIN_PRESET_SIZES:
+        _pw, _ph = ui_mode.WIN_PRESET_SIZES[_preset]
+        _ww, _wh = min(_pw, _sw), min(_ph, _sh)
+    else:
+        _ww, _wh = min(1720, int(_sw * 0.94)), min(1040, int(_sh * 0.92))
     try:
         ok = ui_mode.run_web(_api, cfg=APP_CONFIG, asset_dir="",
                              title="스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]",
-                             width=min(1720, int(_sw * 0.94)), height=min(1040, int(_sh * 0.92)))
+                             width=_ww, height=_wh)
         return bool(ok)
     except Exception as _ue:
         _reason = getattr(_ue, "reason", "error")
@@ -18318,7 +19071,8 @@ def create_graphic_ui():
     
     # [v82.18] 1순위: 지난 종료 시 저장된 창 크기(win_last) — 사용자가 조절한 크기를 그대로 복원
     # [v82.17] 2순위: 프리셋 / 3순위: auto(화면 맞춤)
-    _preset = APP_CONFIG.get("win_preset", "auto")
+    _preset = WIN_PRESET_LEGACY.get(str(APP_CONFIG.get("win_preset") or "auto").strip().lower(),
+                                    str(APP_CONFIG.get("win_preset") or "auto").strip().lower())
     _last = str(APP_CONFIG.get("win_last") or "")
     _mres = re.fullmatch(r"(\d{3,4})x(\d{3,4})", _last)
     if _last == "max":
@@ -19544,9 +20298,6 @@ def create_graphic_ui():
                 body.columnconfigure(2, weight=0, uniform="")
         except Exception: pass
     _SYNERGY_SYNC[0] = _synergy_sync
-    # 🎁 [2026-12-18] 7일 체험이 끝나면 화면 위에 한 번 띄워 준다(브리핑·픽은 조용히 꾸지지만, 왜 꾸졌는지는 알려야 한다)
-    try: _TRIAL_UI["notify"] = lambda msg: _quick_toast(root, msg, ok=False, ms=5000)
-    except Exception: pass
     _synergy_sync()                      # 저장된 설정대로 시작(끈 채로 재시작해도 유지)
     # [v82.13 시안] 우측 열 = 시너지 3칸만 세로 균등 분할(광고·개발텍스트는 헤더로 복귀)
 
@@ -21046,9 +21797,11 @@ class ClanSettingsWindow(tk.Toplevel):
                  font=UF(9), wraplength=380, justify="left").pack(anchor="w", pady=(2, 0))
         self._card(g, "롤 켜지면 자동으로 띄우기", "숨어 있는 분석기를 화면에 띄웁니다. 부팅 자동 실행과 함께 켜 주세요.", self.var_lol_auto)
         self._card(g, "닫기(X) 시 트레이로", "끄면 X로 완전히 종료합니다. (재시작 후 적용)", self.var_tray)
-        # 🖥 [v82.17] 창 크기 프리셋 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
-        _cur_key = APP_CONFIG.get("win_preset", "auto")
-        _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), WIN_PRESET_CHOICES[0][1])
+        # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
+        _cur_key = WIN_PRESET_LEGACY.get(str(APP_CONFIG.get("win_preset") or "auto").strip().lower(),
+                                         str(APP_CONFIG.get("win_preset") or "auto").strip().lower())
+        # 미선택(auto)은 기본 크기와 가장 가까운 1600×900으로 보여 준다(최소 크기로 오인 방지)
+        _cur_label = next((lb for k, lb in WIN_PRESET_CHOICES if k == _cur_key), "1600×900")
         self.var_preset = tk.StringVar(value=_cur_label)
         _c, _r, _b = self._card(g, "창 크기", "다음 실행에도 유지됩니다.")
         ttk.Combobox(_r, textvariable=self.var_preset, state="readonly", width=14,
@@ -21093,13 +21846,6 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_coach = tk.StringVar(value=APP_CONFIG.get("coach_token", ""))
         tk.Entry(_r, textvariable=self.var_coach, font=UF(10, family="Consolas"), width=44,
                  bg=theme.BG_RAISED, fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat").pack(side="right", pady=(theme.SP_1, 0), ipady=3)
-        # 🎁 [2026-12-18] 스해분PRO 7일 무료 체험 — 클랜원 1인 1회. 누르면 봇이 발급한 토큰을 위 칸에 바로 채운다.
-        _c, _r, _b = self._card(g, "🎁 스해분PRO 7일 무료 체험", "클랜원 1인 1회 · 누르면 토큰이 자동 입력됩니다.")
-        self.btn_trial = theme.make_button(_r, "체험 시작", "gold", width=9, command=self._start_trial)
-        self.btn_trial.pack(side="right")
-        self.lbl_trial = tk.Label(_b, text="", bg=theme.BG_CARD, fg=theme.TEXT_SUB, font=UF(9),
-                                  anchor="w", justify="left", wraplength=380)
-        self.lbl_trial.pack(anchor="w", pady=(theme.SP_1, 0))
 
         # ── 음성 ───────────────────────────────────────────────
         # 🎙 [2026-12-16 사장님 지시 '보이스 관련 설정은 합칠 건 합치고, 음성은 기본(하윤)/아리/Heeッ/겨울 4개만']
@@ -21125,62 +21871,6 @@ class ClanSettingsWindow(tk.Toplevel):
                 finally:
                     APP_CONFIG["spell_voice_pack"], APP_CONFIG["voice_pack"] = _old
             _voice_vol_row(_b, "🔊 스펠", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=9)
-        self._trial_refresh_status()   # 🎁 지금 토큰이 체험·구독·만료 중 무엇인지 카드에 적어 둔다
-
-    def _start_trial(self):
-        """🎁 7일 체험 시작 — 봇에 내 계정을 보내 토큰을 받고, 위 칸에 채우고 저장한다."""
-        try: self.btn_trial.config(state="disabled", text="확인 중…")
-        except Exception: pass
-        self._trial_set_label("서버에 확인 중…")
-
-        def _work():
-            res = _pro_trial_start()
-            try: self.after(0, lambda: self._trial_done(res))
-            except Exception: pass
-
-        threading.Thread(target=_work, daemon=True).start()
-
-    def _trial_set_label(self, text, ok=True):
-        try: self.lbl_trial.config(text=str(text)[:140], fg=(theme.GOLD if ok else theme.WARN))
-        except Exception: pass
-
-    def _trial_done(self, res):
-        """체험 시작 응답 — 성공이면 토큰을 채우고 저장, 실패면 봇이 준 사유를 그대로 보여 준다."""
-        res = res if isinstance(res, dict) else {}
-        ok = bool(res.get("ok")) and bool(res.get("token"))
-        try: self.btn_trial.config(state="normal", text=("체험 중" if ok else "체험 시작"))
-        except Exception: pass
-        if ok:
-            _pro_trial_apply(res)
-            try: self.var_coach.set(str(res.get("token") or ""))
-            except Exception: pass
-            days = int(res.get("days") or PRO_TRIAL_DAYS)
-            left = str(res.get("left_text") or f"{days}일")
-            self._trial_set_label(f"🎁 {days}일 체험 시작 — 남은 {left} · 바로 적용됐어요", ok=True)
-            try: _quick_toast(self.master, f"🎁 스해분PRO {days}일 체험을 시작했어요 (남은 {left}).", ok=True)
-            except Exception: pass
-            return
-        msg = str(res.get("error") or "체험을 시작하지 못했어요.")
-        self._trial_set_label(msg, ok=False)
-        try: _quick_toast(self.master, msg, ok=False, ms=5000)
-        except Exception: pass
-
-    def _trial_refresh_status(self):
-        """설정을 열 때 지금 토큰 상태(체험 중·남은 기간·만료)를 카드에 적는다."""
-        try: tok = str(APP_CONFIG.get("coach_token") or "").strip()
-        except Exception: tok = ""
-        if not tok:
-            self._trial_set_label("아직 토큰이 없어요 — 7일 체험을 바로 시작할 수 있어요.", ok=True)
-            return
-        self._trial_set_label("토큰 상태 확인 중…")
-
-        def _work():
-            st = _pro_trial_status(tok)
-            txt = _pro_trial_label(st)
-            try: self.after(0, lambda: self._trial_set_label(txt, ok=bool(st.get("active"))))
-            except Exception: pass
-
-        threading.Thread(target=_work, daemon=True).start()
 
     def _build_theme_card(self, grid):
         """테마 카드 — 색 견본 6칸(기본·오션 블루·퍼플 나이트·에메랄드·선셋 코랄·라이트).
@@ -21336,7 +22026,7 @@ class ClanSettingsWindow(tk.Toplevel):
         APP_CONFIG["minimize_to_tray"] = val_tray
         # 🖥 [v82.17] 창 크기 프리셋 저장 + 즉시 적용
         _sel_label = self.var_preset.get()
-        _sel_key = next((k for k, lb in WIN_PRESET_CHOICES if lb == _sel_label), "auto")
+        _sel_key = next((k for k, lb in WIN_PRESET_CHOICES if lb == _sel_label), "1600x900")
         APP_CONFIG["win_preset"] = _sel_key
         # 🖥 [2026-12-16] 화면 모드 저장 — 실제 전환은 다음 실행부터(지금 창을 갈아치우지 않는다)
         _uimode_before = str(APP_CONFIG.get("ui_mode") or "web")
@@ -21595,6 +22285,7 @@ if __name__ == "__main__":
     threading.Thread(target=auto_updater_engine, daemon=True).start()
     threading.Thread(target=announce_patch_if_updated, daemon=True).start()   # 신버전 패치노트 웹훅 알림(호스트 1회)
     threading.Thread(target=solo_rank_engine, daemon=True).start()            # 솔랭 갱신(riot_key 있을 때만, 12h)
+    threading.Thread(target=ahri_rank_engine, daemon=True).start()            # 아리 프리셋 전용 랭크 100판(12h)
     threading.Thread(target=backfill_result_engine, daemon=True).start()      # 🛠️ '결과 대기' 백필(호스트·Match-V5, 15분) [v81.62]
     threading.Thread(target=peak_missing_engine, daemon=True).start()         # 📋 PEAK_SEASONS 누락 알림(호스트·6h) [2026-07-16]
 

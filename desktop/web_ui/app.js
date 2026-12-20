@@ -98,13 +98,13 @@
   // ── 설정 미리보기 / 설정 저장 (🖥 아리 요청 1·2·3) ───────────────
   //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
-                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset',
+                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
                           'winPreset', 'startTab', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
-    briefPreset: 'brief_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
+    briefPreset: 'brief_preset', displayPreset: 'display_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
     minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
     winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
     startTab: 'web_start_tab',               // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭
@@ -131,6 +131,7 @@
       voicePack: st.voicePack || 'default',
       voiceVolume: st.voiceVolume == null ? 100 : Number(st.voiceVolume),
       briefPreset: st.briefPreset === 'ahri' ? 'ahri' : 'normal',
+      displayPreset: st.displayPreset === 'ahri' ? 'ahri' : 'yumi',   // [v84.38.02b #10]
       minimapBrief: !!st.minimapBrief,
       minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
       minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
@@ -334,7 +335,7 @@
       <div class="role" data-role><span data-role-label>${pos}</span></div>
       <div class="body">
         <div class="name-row">
-          <span class="name" data-name>대기 중...</span>
+          <span class="name" data-name><span data-name-main>대기 중...</span><span class="name-tag" data-name-tag hidden></span></span>
           <!-- 🎖 [21차 id 271] 닉네임 옆 내부티어(1下) + 솔랭 티어(엠블럼 + 다이아 · 91LP / 언랭)
                블루는 좌→우, 레드는 CSS(.team-red .name-row row-reverse)로 좌우 대칭 그대로 뒤집힌다. -->
           <span class="itier" data-itier hidden></span>
@@ -347,9 +348,9 @@
         <div class="champs" data-champs></div>
       </div>
       <div class="tools">
-        <button class="tool" data-tool="copy" title="아이디 복사" disabled>${TOOL_SVG.copy}</button>
-        <button class="tool" data-tool="search" title="전적 검색" disabled>${TOOL_SVG.search}</button>
-        <button class="tool" data-tool="share" title="상대팀 멀티서치" disabled>${TOOL_SVG.share}</button>
+        <button class="tool" data-tool="copy" aria-label="아이디 복사" disabled>${TOOL_SVG.copy}</button>
+        <button class="tool" data-tool="search" aria-label="전적 검색" disabled>${TOOL_SVG.search}</button>
+        <button class="tool" data-tool="share" aria-label="상대팀 멀티서치" disabled>${TOOL_SVG.share}</button>
       </div>
       <div class="wrline"><i data-wr></i></div>
       <span class="wrpct" data-wrpct aria-label="승률">—</span>`;
@@ -376,38 +377,103 @@
     return Array.prototype.slice.call(box.children);
   }
 
-  function champChips(list, kind) {
+  // [v84.38.04b id 393·394] 표시 프리셋 — 유미: 모스트/고승률 사각형 박스 분리,
+  //   아리: 고승률 영역 없이 모스트 최대 10개, 승률 55% 초과만 금색 테두리 강조
+  function displayPresetOf() {
+    const st = settingsOf();
+    return st && st.displayPreset === 'ahri' ? 'ahri' : 'yumi';
+  }
+  function champChips(list, kind, limit) {
     if (!list || !list.length) return '';
-    const items = list.slice(0, 5).map((c) => {
-      const tip = c.count != null ? `${c.name} · ${c.count}판`
-        : (c.wr != null ? `${c.name} · 승률 ${c.wr}%` : c.name);
-      if (c.icon) return `<img class="champ-ico" src="${c.icon}" alt="${esc(tip)}" title="${esc(tip)}" loading="lazy">`;
-      return `<span class="champ-txt" title="${esc(tip)}">${esc(c.name)}</span>`;
+    const items = list.slice(0, limit || 5).map((c) => {
+      const wr = c.wr != null ? c.wr : c.winRate;
+      const tip = c.count != null ? `${c.name} · ${c.count}판${wr != null ? ' · 승률 ' + wr + '%' : ''}`
+        : (wr != null ? `${c.name} · 승률 ${wr}%` : c.name);
+      const hot = displayPresetOf() === 'ahri' && wr != null && Number(wr) > 55;
+      if (c.icon) return `<img class="champ-ico${hot ? ' is-hot' : ''}" src="${c.icon}" alt="${esc(tip)}" loading="lazy">`;
+      return `<span class="champ-txt${hot ? ' is-hot' : ''}" aria-label="${esc(tip)}">${esc(c.name)}</span>`;
     }).join('');
-    return `<span class="lbl">${kind}</span>${items}`;
+    return `<span class="champ-box"><span class="lbl">${kind}</span>${items}</span>`;
+  }
+  function ahriChamps(slot) {
+    if (slot.ahri && slot.ahri.length) return slot.ahri.slice(0, 10);
+    const m = S.snap && S.snap.members && slot.name ? S.snap.members[slot.name] : null;
+    if (m && m.ahri && m.ahri.length) return m.ahri.slice(0, 10);
+    const seen = {}; const out = [];
+    (slot.most || []).concat(slot.op || []).forEach((c) => {
+      if (!c || !c.name || seen[c.name]) return;
+      seen[c.name] = 1;
+      const n = c.count != null ? c.count : c.games;
+      if (n != null && Number(n) < 20) return;
+      out.push(c);
+    });
+    return out.slice(0, 10);
+  }
+
+  // 🏷️ [23차 id 290] 메인 10인 카드 — 닉네임 옆 #태그는 작고 은은하게(.name-tag).
+  //   이름에 #가 없거나 태그가 비면 통째로 닉네임으로 그린다. textContent로만 넣어 안전하게.
+  function setSlotName(el, name) {
+    const full = String(name || '대기 중...');
+    const cut = full.lastIndexOf('#');
+    const main = cut > 0 && cut < full.length - 1 ? full.slice(0, cut) : full;
+    const tag = cut > 0 && cut < full.length - 1 ? full.slice(cut) : '';
+    setText($('[data-name-main]', el), main);
+    const tagEl = $('[data-name-tag]', el);
+    if (tagEl) { setText(tagEl, tag); tagEl.hidden = !tag; }
   }
 
   function renderSlot(el, slot) {
     if (!el || !slot) return;
-    const sig = JSON.stringify(slot);
+    const sig = JSON.stringify([slot, displayPresetOf()]);
     if (el._sig === sig) return;
     el._sig = sig;
 
     el.classList.toggle('is-empty', !!slot.empty);
-    setText($('[data-name]', el), slot.name || '대기 중...');
+    // [v84.38.11b id 169] 역할 아이콘·라벨은 슬롯 자리 고정이 아니라 실제 포지션 그대로
+    //   (아리 프리셋: 대기실 배치 순서·선택 포지션, 중복·미선택(NONE) 포함)
+    const _pos = String(slot.pos || 'NONE').toUpperCase();
+    if (el.dataset.pos !== _pos) {
+      el.dataset.pos = _pos;
+      const role = $('[data-role]', el);
+      if (role) {
+        role.innerHTML = ROLE_SVG[_pos] || ROLE_SVG.NONE;
+        const lbl = document.createElement('span');
+        lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '' }[_pos] || '';
+        role.appendChild(lbl);
+      }
+    }
+    setSlotName(el, slot.name || '대기 중...');
     const sub = $('[data-sub]', el);
     if (sub) {
-      let line;
-      if (slot.empty) line = slot.sub || '소환사를 정찰하고 있습니다.';
-      else {
+      // ⚔️ [v84.38.10b id 426] 전투력은 서브라인 글자에 묻히지 않게 알약 배지로 분리 —
+      //    아이콘·숫자를 키우고 팀 색 테두리·발광으로 한눈에 보이게 한다.
+      sub.textContent = '';
+      if (slot.empty) {
+        sub.textContent = slot.sub || '소환사를 정찰하고 있습니다.';
+      } else {
         const bits = [];
         if (slot.records) bits.push(slot.records);
-        // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
-        if (slot.power != null) bits.push(`⚔${slot.power}`);
         if (slot.streak >= 3) bits.push(`🔥${slot.streak}연승`);
-        line = bits.join('  ·  ') || '기록 없음';
+        if (bits.length) {
+          const t = document.createElement('span');
+          t.className = 'sub-txt';
+          t.textContent = bits.join('  ·  ');
+          sub.appendChild(t);
+        }
+        // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
+        if (slot.power != null) {
+          const pill = document.createElement('span');
+          pill.className = 'power-pill';
+          const ico = document.createElement('i');
+          ico.textContent = '⚔';
+          const val = document.createElement('b');
+          val.textContent = String(slot.power);
+          // [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 제거 — 아이콘+수치만
+          pill.append(ico, val);
+          sub.appendChild(pill);
+        }
+        if (!sub.childNodes.length) sub.textContent = '기록 없음';
       }
-      setText(sub, line);
     }
     // 🎖 [21차 id 271] 내부티어 배지 + 솔랭 티어(엠블럼 + 티어/LP · 언랭은 '언랭'만)
     const it = $('[data-itier]', el);
@@ -416,7 +482,11 @@
       it.textContent = v;
       it.hidden = !v;
       it.dataset.tier = v;
-      it.classList.toggle('is-high', /^[01]/.test(v));       // 0·1티어는 금색으로 조금 더 눈에 띄게
+      it.classList.toggle('is-high', /^0/.test(v));          // 0티어는 금색 유지
+      // [v84.38.02b id 344] 내부티어 배지 색상 — 1티어 빨강 · 2티어 파랑 · 3티어 노랑
+      it.classList.toggle('it1', /^1/.test(v));
+      it.classList.toggle('it2', /^2/.test(v));
+      it.classList.toggle('it3', /^3/.test(v));
     }
     const st = $('[data-stier]', el);
     if (st) {
@@ -434,11 +504,12 @@
       }
       setText($('[data-stier-label]', st), slot.empty ? '' : (unranked ? '언랭' : (slot.tierLabel || '')));
       setText($('[data-stier-lp]', st), unranked || slot.empty ? '' : `${slot.lp || 0}LP`);
-      st.title = slot.empty ? '' : (unranked ? '솔로랭크 언랭' : `솔로랭크 ${slot.tierLabel || ''} ${slot.lp || 0}LP`);
     }
     const champs = $('[data-champs]', el);
     if (champs) {
-      const html = slot.empty ? '' : (champChips(slot.most, '모스트') + champChips(slot.op, '고승률'));
+      const html = slot.empty ? '' : (displayPresetOf() === 'ahri'
+        ? champChips(ahriChamps(slot), '모스트', 10)
+        : champChips(slot.most, '모스트') + champChips(slot.op, '고승률'));
       if (champs._html !== html) { champs.innerHTML = html; champs._html = html; }
     }
     const wr = $('[data-wr]', el);
@@ -487,9 +558,9 @@
     el.innerHTML = list.map((c) => {
       const tip = banTip(c);
       if (c.icon) {
-        return `<img class="ban-ico" src="${esc(c.icon)}" alt="${esc(c.name || '')}" data-name="${esc(c.name || '')}" title="${esc(tip)}" loading="lazy">`;
+        return `<img class="ban-ico" src="${esc(c.icon)}" alt="${esc(c.name || '')}" data-name="${esc(c.name || '')}" loading="lazy">`;
       }
-      return `<span class="ban-chip" title="${esc(tip)}">${esc(c.name || '')}</span>`;
+      return `<span class="ban-chip" aria-label="${esc(tip)}">${esc(c.name || '')}</span>`;
     }).join('');
   }
 
@@ -503,20 +574,58 @@
     setText($(side === 'blue' ? '#blueWrNum' : '#redWrNum'), wr == null ? '-' : wr + '%');
   }
 
-  function renderSynergy(key, card) {
+  // 🦊 [v84.38.14b id 441·450] 표시 데이터 프리셋에 따라 시너지 정보 영역을 바꾼다.
+  //   · 아리 프리셋: 여우 말풍선 숨김(CSS html[data-preset="ahri"] .bubble) · 셋째 카드 제목 '인간상성'
+  //   · 유미 프리셋: 기존 그대로(말풍선 유지 · '적팀 인간상성')
+  function applyPresetUi() {
+    const preset = displayPresetOf();
+    const root = document.documentElement;
+    if (root.getAttribute('data-preset') !== preset) root.setAttribute('data-preset', preset);
+    const h = document.querySelector('#synNemesis h3');
+    if (h) setText(h, preset === 'ahri' ? '인간상성' : '적팀 인간상성');
+  }
+
+  // [v84.38.15b id 468] 순수 게임명(닉네임 옆 #태그 없이) · 주격 조사
+  function synShort(nm) {
+    const s = String(nm == null ? '' : nm).trim();
+    const cut = s.indexOf('#');
+    return (cut > 0 ? s.slice(0, cut) : s).trim() || s;
+  }
+  function synGa(nm) {
+    const s = String(nm || '').trim();
+    if (!s) return '가';
+    const c = s.charCodeAt(s.length - 1);
+    return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? '이' : '가';
+  }
+  function renderSynergy(key, card, ahriMode) {
     const map = { good: 'synGood', bad: 'synBad', nemesis: 'synNemesis' };
     const el = document.getElementById(map[key] || '');
     if (!el || !card) return;
     const pill = $('.pill', el);
     const box = $('.syn-lines', el);
-    const sig = JSON.stringify(card);
+    const sig = JSON.stringify([card, !!ahriMode]);
     if (el._sig === sig) return;
     el._sig = sig;
+    const h3 = $('h3', el);
+    if (h3 && card.title) setText(h3, card.title);
     el.classList.toggle('calm', !!card.quiet);
     setText(pill, card.pill || (card.quiet ? '평온' : '주의'));
     if (box) {
-      box.innerHTML = (card.lines && card.lines.length ? card.lines : ['- 특이사항 없음'])
-        .map((l) => `<p>${esc(l)}</p>`).join('');
+      // 🦊 [v84.38.15b id 468] 아리 프리셋 — 팀 묶음·앞 이모지 없이, 닉네임(순수 게임명)을 굵고 진하게
+      const pairs = Array.isArray(card.pairs) ? card.pairs : [];
+      if (ahriMode && pairs.length) {
+        box.innerHTML = pairs.map((p) => {
+          const a = synShort(p.a), b = synShort(p.b);
+          // [v84.38.16b id 474] 인간상성 표기 통일 — 'vs' 형식 (불리한 쪽 a 가 항상 앞 — id 465)
+          const nm = key === 'nemesis'
+            ? `<b class="syn-nm">${esc(a)}</b> vs <b class="syn-nm">${esc(b)}</b> `
+            : `<b class="syn-nm">${esc(a)}</b>·<b class="syn-nm">${esc(b)}</b> `;
+          return `<p class="syn-pair">${nm}<span class="syn-rec">${p.games || 0}판 ${p.wins || 0}승 ${p.losses == null ? 0 : p.losses}패</span> <em class="syn-wr">${p.wr == null ? '—' : p.wr}%</em></p>`;
+        }).join('');
+      } else {
+        box.innerHTML = (card.lines && card.lines.length ? card.lines : ['- 특이사항 없음'])
+          .map((l) => `<p>${esc(l)}</p>`).join('');
+      }
     }
   }
 
@@ -586,7 +695,7 @@
       lw._sig = labSig;
       lw.innerHTML = names.map((name, i) => {
         const p = lanePct[i];
-        return `<div class="lw" title="${esc(name)} 라인 승률"><b>${esc(name)}</b>`
+        return `<div class="lw"><b>${esc(name)}</b>`
           + (p ? `<em class="b">${p.b}%</em><em class="r">${p.r}%</em>` : '<em class="b">-</em><em class="r">-</em>') + '</div>';
       }).join('');
     }
@@ -631,10 +740,14 @@
 
     renderTeam('blue', snap.teams && snap.teams.blue || {});
     renderTeam('red', snap.teams && snap.teams.red || {});
-    const syn = snap.synergy || {};
-    renderSynergy('good', syn.good);
-    renderSynergy('bad', syn.bad);
-    renderSynergy('nemesis', syn.nemesis);
+    // 🦊 [v84.38.14b id 450·452] 아리 프리셋은 전용 기준(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)으로 계산된
+    //   synergy_ahri 를 쓴다. 유미 프리셋은 기존 synergy 그대로.
+    applyPresetUi();
+    const ahriMode = displayPresetOf() === 'ahri';
+    const syn = (ahriMode && snap.synergy_ahri) ? snap.synergy_ahri : (snap.synergy || {});
+    renderSynergy('good', syn.good, ahriMode);
+    renderSynergy('bad', syn.bad, ahriMode);
+    renderSynergy('nemesis', syn.nemesis, ahriMode);
     renderBubble((snap.briefing && snap.briefing.text) || '');
     renderRadar(snap.radar);
     if (S.drawerOpen) {
@@ -654,7 +767,7 @@
     const box = $('#swatches');
     if (!box || box._built) return;
     box.innerHTML = THEMES.map((t) => `
-      <button class="swatch" data-theme="${t.key}" title="${t.label}">
+      <button class="swatch" data-theme="${t.key}">
         <span class="pv" style="background:${t.bg}">
           <i class="bar" style="background:${t.bar}"></i>
           <i class="a" style="background:${t.a}"></i>
@@ -682,7 +795,7 @@
   function buildAccentChips() {
     const box = $('#accentChips');
     if (!box || box._built) return;
-    box.innerHTML = ACCENTS.map((c) => `<button data-accent="${c}" style="background:${c}" title="${c}"></button>`).join('');
+    box.innerHTML = ACCENTS.map((c) => `<button data-accent="${c}" style="background:${c}" aria-label="강조색 ${c}"></button>`).join('');
     box._built = true;
     box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-accent]');
@@ -698,6 +811,7 @@
 
   function syncControls(st) {
     S.settings = st;
+    applyPresetUi();                       // 🦊 [v84.38.14b id 441·450] 미리보기 중에도 프리셋 표시가 즉시 따라온다
     // 아리 일러스트 (기본 꺼짐)
     setSideArt(!!st.sideArt, false);
     // 애니메이션
@@ -733,6 +847,7 @@
     mark(st.voicePack || 'default', '#voiceSeg button', 'data-voice');
     // 🗣 [아리 요청 5] 브리핑 프리셋 — 일반(기본 브리핑) / 아리(브리핑을 모두 비운 백지)
     mark(st.briefPreset === 'ahri' ? 'ahri' : 'normal', '#briefSeg button', 'data-brief');
+    mark(st.displayPreset === 'ahri' ? 'ahri' : 'yumi', '#displaySeg button', 'data-display');   // [v84.38.02b #10]
     // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격 슬라이더(10~60초, 5초 단위)
     const mmCb = $('#setMinimap');
     if (mmCb) mmCb.checked = !!st.minimapBrief;
@@ -749,8 +864,8 @@
     show($('#ariBriefOnly'), st.briefPreset === 'ahri');
     // 🗺 [11차 id 195-1] 미니맵 브리핑 항목 자체도 '아리' 프리셋에서만 보인다 — 일반 프리셋은 통째로 숨김
     show($('#minimapBlock'), st.briefPreset === 'ahri');
-    // 🖥 [21차 id 274-2] 창 크기 프리셋 (auto/compact/standard/wide/max)
-    mark(['auto', 'compact', 'standard', 'wide', 'max'].includes(st.winPreset) ? st.winPreset : 'auto',
+    // 🖥 [23차 id 287] 창 크기 프리셋 5개 — 미선택(auto)이면 어느 버튼도 켜지지 않는다
+    mark(['min', '1280x720', '1600x900', '1920x1080', 'max'].includes(st.winPreset) ? st.winPreset : 'auto',
          '#winSeg button', 'data-win');
     // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
     const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
@@ -1080,8 +1195,8 @@
     toast('기본값으로 되돌렸어요');
   }
 
-  // 🖥 [21차 id 274-2] 창 크기 프리셋 — 화면에만 먼저 적용(미리보기), 저장하면 config.json 에도 쓴다
-  const WIN_SIZE = { auto: [1560, 980], compact: [1280, 950], standard: [1420, 1045], wide: [1560, 1150] };
+  // 🖥 [23차 id 287] 창 크기 프리셋 5개 — 화면에만 먼저 적용(미리보기), 저장하면 config.json 에도 쓴다
+  const WIN_SIZE = { min: [1024, 576], '1280x720': [1280, 720], '1600x900': [1600, 900], '1920x1080': [1920, 1080] };
   async function previewWinPreset(key) {
     const api = S.bridge;
     if (!api || !api.apply_win_preset) return;
@@ -1186,7 +1301,7 @@
       <div class="donate-card" role="document">
         <div class="donate-head">
           <h2>💝 후원하기</h2>
-          <button class="donate-x" data-copy="close" title="닫기" aria-label="닫기">✕</button>
+          <button class="donate-x" data-copy="close" aria-label="닫기">✕</button>
         </div>
         <p class="donate-desc">분석기·SQUAD.GG·디스코드 봇은 클랜원 한 명이 사비로 굴리고 있어요.<br>AI 비용·서버비에 그대로 들어갑니다. 부담 갖지 마세요 🙏</p>
         <div class="donate-acct">
@@ -1261,7 +1376,7 @@
         <header class="act-head">
           <h2>${esc(opts.title || '')}</h2>
           ${opts.badge ? `<span class="act-badge">${esc(opts.badge)}</span>` : ''}
-          <button class="act-x" type="button" data-act="close" title="닫기" aria-label="닫기">✕</button>
+          <button class="act-x" type="button" data-act="close" aria-label="닫기">✕</button>
         </header>
         ${opts.sub ? `<p class="act-sub">${esc(opts.sub)}</p>` : ''}
         <div class="act-body"></div>
@@ -1742,8 +1857,8 @@
       if (S.drawerOpen) requestClose();
     });
 
-    // 설정 저장·경고 버튼
-    $('#saveSettingsBtn').addEventListener('click', () => saveDraft(false));
+    // 설정 저장·경고 버튼 — [v84.38.14b id 449] 설정 저장을 누르면 저장 후 설정창을 자동으로 닫는다
+    $('#saveSettingsBtn').addEventListener('click', () => saveDraft(true));
     $('#warnCancel').addEventListener('click', () => showWarn(false));
     $('#warnDiscard').addEventListener('click', discardDraft);
     $('#warnSave').addEventListener('click', () => saveDraft(true));
@@ -1757,7 +1872,6 @@
       const span = document.createElement('span');
       span.className = 'ban-chip';
       span.textContent = img.dataset.name || img.alt || '';
-      span.title = img.title || '';
       img.replaceWith(span);
     }, true);
 
@@ -1838,6 +1952,15 @@
       mark(b.dataset.brief, '#briefSeg button', 'data-brief');
       if (S.drawerOpen) { setDraft({ brief_preset: b.dataset.brief }); return; }
       savePatch({ brief_preset: b.dataset.brief });
+    });
+    // 🏗️ [v84.38.02b #10] 표시 데이터 프리셋 — 서랍 안 값이라 저장 버튼으로만 확정된다
+    const displaySeg = $('#displaySeg');
+    if (displaySeg) displaySeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-display]');
+      if (!b) return;
+      mark(b.dataset.display, '#displaySeg button', 'data-display');
+      if (S.drawerOpen) { setDraft({ display_preset: b.dataset.display }); return; }
+      savePatch({ display_preset: b.dataset.display });
     });
     // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — 서랍 안 값이라 저장 버튼으로만 확정된다
     const mmToggle = $('#setMinimap');

@@ -54,6 +54,24 @@ TIER_LABEL = {"IRON": "아이언", "BRONZE": "브론즈", "SILVER": "실버", "G
               "PLATINUM": "플래티넘", "EMERALD": "에메랄드", "DIAMOND": "다이아",
               "MASTER": "마스터", "GRANDMASTER": "그랜드마스터", "CHALLENGER": "챌린저",
               "UNRANKED": "언랭"}
+# 🎖 [23차 id 297] 아이언~다이아몬드는 디비전 숫자까지 붙여 표시한다(플래티넘 4).
+#    마스터 이상·언랭은 디비전이 없으므로 티어명만. rank 는 LCU division / Riot rank 의
+#    로마숫자(I~IV)나 숫자(1~4) 어느 쪽이 와도 받는다.
+TIER_DIVISION_TIERS = ("IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND")
+TIER_DIVISION_NUM = {"I": "1", "II": "2", "III": "3", "IV": "4",
+                     "1": "1", "2": "2", "3": "3", "4": "4"}
+
+
+def tier_label(tier, rank=""):
+    """티어 코드 + 디비전(rank) → 표시 이름. 예: ('PLATINUM', 'IV') → '플래티넘 4'."""
+    label = TIER_LABEL.get(tier, "")
+    if tier in TIER_DIVISION_TIERS:
+        num = TIER_DIVISION_NUM.get(str(rank or "").strip().upper(), "")
+        if num:
+            return "%s %s" % (label, num)
+    return label
+
+
 # 🎯 [15차 id 229] 롤(솔로랭크) 티어 순서 — 아이언 0 … 챌린저 9, 언랭은 그 아래(-1)
 LOL_TIER_RANK = {"UNRANKED": -1, "IRON": 0, "BRONZE": 1, "SILVER": 2, "GOLD": 3,
                  "PLATINUM": 4, "EMERALD": 5, "DIAMOND": 6, "MASTER": 7,
@@ -180,7 +198,7 @@ def champ_list(entries, limit=5, kor_to_eng=None, ddragon=None, want_wr=False, i
 
 
 # ── 슬롯(선수 한 칸) ─────────────────────────────────────────────────
-def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
+def slot_json(row, side, pos_view=True, ahri_lobby=False, kor_to_eng=None, ddragon=None,
               power_fn=None, lock_champ=None, icon_base=None, tier_fn=None):
     """gui_data 의 (p, stats) 한 쌍 → 웹 슬롯 한 칸.
 
@@ -203,7 +221,8 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
     if not isinstance(s, dict):
         s = {}
 
-    pos = _s(_d(p, "chosen_pos_icon", "NONE"), 16).upper() or "NONE"
+    # [v84.38.11b id 169] 아리 프리셋: 대기실 선택 포지션 그대로(미선택=NONE, 중복 허용)
+    pos = _s(_d(p, "lobby_pos" if ahri_lobby else "chosen_pos_icon", "NONE"), 16).upper() or "NONE"
     if pos not in POS_KEY:
         pos = "NONE"
     name = _s(_d(p, "name") or _d(p, "summonerName") or _d(p, "gameName"), 60)
@@ -274,7 +293,7 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
         "posLabel": POS_LABEL.get(pos, ""),
         "name": name,
         "tier": tier,
-        "tierLabel": TIER_LABEL.get(tier, ""),
+        "tierLabel": tier_label(tier, _d(p, "rank") or _d(p, "division")),
         "itier": itier,
         "lp": lp,
         "power": power,
@@ -286,6 +305,8 @@ def slot_json(row, side, pos_view=True, kor_to_eng=None, ddragon=None,
         "wr": round(_num(s.get("overall_wr", 0.0), 0.0) * 100, 1) if s.get("overall_wr") is not None else None,
         "most": champ_list(most, 5, kor_to_eng=kor_to_eng, ddragon=ddragon, icon_base=icon_base),
         "op": champ_list(op, 5, kor_to_eng=kor_to_eng, ddragon=ddragon, want_wr=True, icon_base=icon_base),
+        # [v84.38.04b id 393] 아리 프리셋 모스트(최대 10, 승률 포함) — stats에 있으면 전달
+        "ahri": champ_list(s.get("ahri_list") or [], 10, kor_to_eng=kor_to_eng, ddragon=ddragon, want_wr=True, icon_base=icon_base),
         "posTag": _s(tag, 8),
     }
     return out
@@ -297,17 +318,24 @@ def empty_slot(side, pos="NONE"):
             "posLabel": POS_LABEL.get(pos, ""), "name": WAITING_NAME, "sub": WAITING_SUB,
             "tier": "UNRANKED", "tierLabel": "", "itier": "", "lp": 0, "power": None, "champ": None,
             "records": "", "sideWr": "", "streak": 0, "games": 0, "wr": None,
-            "most": [], "op": [], "posTag": ""}
+            "most": [], "op": [], "ahri": [], "posTag": ""}
 
 
-def team_json(side, rows, pos_view=True, **kw):
-    """한 팀 5칸 — 모자라면 빈 칸으로 채운다(웹은 언제나 5칸을 그린다)."""
+def team_json(side, rows, pos_view=True, ahri_lobby=False, **kw):
+    """한 팀 5칸 — 모자라면 빈 칸으로 채운다(웹은 언제나 5칸을 그린다).
+    [v84.38.11b id 169] ahri_lobby 면 고정 5라인 강제 정렬 없이 대기실 배치 순서
+    (original_idx) 그대로, 포지션도 선택값 그대로(중복·미선택 포함) 보여준다."""
     rows = list(rows or [])[:5]
+    if ahri_lobby:
+        def _oi(r):
+            try: return int((r[0] if isinstance(r, (list, tuple)) else r).get("original_idx", 99))
+            except Exception: return 99
+        rows = sorted(rows, key=_oi)
     slots = []
     for i in range(5):
         row = rows[i] if i < len(rows) else None
-        slot = slot_json(row, side, pos_view=pos_view, **kw) if row else empty_slot(side)
-        if slot.get("empty"):
+        slot = slot_json(row, side, pos_view=pos_view, ahri_lobby=ahri_lobby, **kw) if row else empty_slot(side)
+        if slot.get("empty") and not ahri_lobby:
             # 자리는 비어 있어도 포지션 이름은 보여 준다(tkinter 화면과 동일한 느낌)
             slot["pos"] = POSITIONS[i]
             slot["posKey"] = POS_KEY[POSITIONS[i]]
@@ -416,6 +444,16 @@ def _start_tab_json(v):
     return s if s in ("auto", "lobby", "synergy", "ghost", "memo", "none") else "auto"
 
 
+def _win_preset_json(v):
+    """🖥 [23차 id 287] 창 크기 프리셋 5개 — 예전 키는 가장 가까운 새 프리셋으로,
+    미선택·모르는 값은 'auto'(화면에 안 보이는 내부 기본값)."""
+    s = str(v or "").strip().lower()
+    legacy = {"compact": "1280x720", "standard": "1600x900", "wide": "1600x900"}
+    if s in ("min", "1280x720", "1600x900", "1920x1080", "max", "auto"):
+        return s
+    return legacy.get(s, "auto")
+
+
 def settings_json(cfg, mode="web"):
     cfg = cfg or {}
     try:
@@ -437,6 +475,7 @@ def settings_json(cfg, mode="web"):
         "voicePack": pack,
         "voiceVolume": int(_clamp(_num(cfg.get("brief_volume", cfg.get("voice_volume", 100)), 100), 0, 100)),
         "briefPreset": ("ahri" if _s(cfg.get("brief_preset") or "", 12).lower() == "ahri" else "normal"),
+        "displayPreset": ("ahri" if _s(cfg.get("display_preset") or "", 12).lower() == "ahri" else "yumi"),   # [v84.38.02b #10]
         # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — 기본 꺼짐 · 간격 10~60초(5초 단위, 기본 30초)
         "minimapBrief": bool(cfg.get("minimap_brief", False)),
         "minimapInterval": _minimap_interval_json(cfg.get("minimap_interval", 30)),
@@ -447,8 +486,8 @@ def settings_json(cfg, mode="web"):
         "hideSynergy": bool(cfg.get("web_hide_synergy", False)),
         "hideRadar": bool(cfg.get("web_hide_radar", False)),
         "frameless": bool(cfg.get("web_frameless", False)),
-        # 🖥 [21차 id 274-2] 창 크기 프리셋 — tkinter 설정과 같은 config 키(win_preset)
-        "winPreset": _s(cfg.get("win_preset") or "auto", 12) or "auto",
+        # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 같은 config 키(win_preset), 예전 키는 정규화
+        "winPreset": _win_preset_json(cfg.get("win_preset")),
         # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘).
         #   'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값)이다.
         "startTab": _start_tab_json(cfg.get("web_start_tab")),
@@ -557,8 +596,11 @@ def _lane_champs(entries, limit, with_wr):
         if with_wr:
             if c.get("wins") is not None:
                 ent["wins"] = int(_num(c.get("wins"), 0))
-            if c.get("wr") is not None:
-                ent["wr"] = round(_num(c.get("wr"), 0.0), 1)
+            _wr = c.get("wr") if c.get("wr") is not None else c.get("winRate")
+            if _wr is not None:
+                ent["wr"] = round(_num(_wr, 0.0), 1)
+                ent["winRate"] = ent["wr"]
+            ent["count"] = ent["games"]
         out.append(ent)
     return out
 
@@ -601,6 +643,12 @@ def member_json(slot, detail=None):
                      "games": int(_num(games, 0)) if games is not None else None,
                      "winRate": round(_num(wr, 0.0), 1) if wr is not None else None})
 
+    _allowed_pos = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "ALL")
+    sub_list = []
+    for _k in (d.get("subPosList") or []):
+        _k = _s(_k, 12).upper()
+        if _k in _allowed_pos and _k not in sub_list:
+            sub_list.append(_k)
     internal = _s(d.get("internalTier") or "", 8)
     main_pos = (_s(d.get("mainPos") or slot.get("pos") or "NONE", 12).upper() or "NONE")
     sub_pos = (_s(d.get("subPos") or "NONE", 12).upper() or "NONE")
@@ -618,6 +666,42 @@ def member_json(slot, detail=None):
             "most": _lane_champs(L.get("most"), 4, True),
             "best": _lane_champs(L.get("best"), 3, True),
         }
+    # 🏷 [v84.38.14b id 455-2 (id 439 적용)] 아리 프리셋 A/B/C 기준별 라인 모스트픽·고승률픽(최대 5개씩)
+    #   A 내전만 · B 내전+올해 솔·자랭 · C 내전+올해·작년 솔·자랭 — 없으면 빈 dict(유미 프리셋은 안 쓴다)
+    scopes = {}
+    _sc_src = d.get("champScopes") if isinstance(d.get("champScopes"), dict) else {}
+    for _sk in ("A", "B", "C"):
+        _per = _sc_src.get(_sk)
+        if not isinstance(_per, dict):
+            continue
+        _lane_out = {}
+        for _pk, _L in _per.items():
+            if not isinstance(_L, dict):
+                continue
+            _lane_out[_s(_pk, 12).upper()] = {
+                "most": _lane_champs(_L.get("most"), 5, True),
+                "best": _lane_champs(_L.get("best"), 5, True),
+                # [v84.38.16b id 478] 기준별 합산 판수·승률 (B·C 블록 머리 표기용)
+                "games": int(_num(_L.get("games"), 0)),
+                "wins": int(_num(_L.get("wins"), 0)),
+                "wr": _metric_num(_L.get("wr")),
+            }
+        scopes[_sk] = _lane_out
+    # ⚔️ [v84.38.10b id 424] 상대 전적 — 상대 이름별 {all: 포지션 무관, pos: 현재 포지션 기준}
+    vs = {}
+    for opp, rec in list((d.get("vs") or {}).items())[:5]:
+        if not isinstance(rec, dict):
+            continue
+        ent = {}
+        for kind in ("all", "pos"):
+            r = rec.get(kind)
+            if isinstance(r, dict) and int(_num(r.get("g"), 0)) > 0:
+                ent[kind] = {"g": int(_num(r.get("g"), 0)), "w": int(_num(r.get("w"), 0)),
+                             "l": int(_num(r.get("l"), 0)), "wr": _metric_num(r.get("wr"))}
+            else:
+                ent[kind] = None
+        if ent["all"] or ent["pos"]:
+            vs[_s(opp, 60)] = ent
     recent = []
     for r in (d.get("recent") or [])[-10:]:
         if not isinstance(r, dict):
@@ -633,10 +717,15 @@ def member_json(slot, detail=None):
         "internalTier": internal, "internalRank": INTERNAL_TIER_RANK.get(internal, 99),
         "mainPos": main_pos, "mainPosLabel": _s(d.get("mainPosLabel") or slot.get("posLabel") or "", 12),
         "subPos": sub_pos, "subPosLabel": _s(d.get("subPosLabel") or "", 12),
+        "subPosList": sub_list[:5] or ([sub_pos] if sub_pos in _allowed_pos else []),
         "laneGames": int(_num(d.get("laneGames"), 0)) if d.get("laneGames") is not None else None,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
+        "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
+        "champScopes": scopes,
+        # 🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 상태 — ready / collecting / missing
+        "rankState": _s(d.get("rankState") or "", 16),
         "lanes": lanes, "laneSum": int(_num(d.get("laneSum"), 0)),
-        "recent": recent, "recentWr": _metric_num(d.get("recentWr")),
+        "recent": recent, "recentWr": _metric_num(d.get("recentWr")), "vs": vs,
     }
 
 
@@ -680,6 +769,7 @@ def lobby_json(blue_slots, red_slots, members):
                 "mainPos": m.get("mainPos") or slot.get("pos") or "NONE",
                 "mainPosLabel": m.get("mainPosLabel") or slot.get("posLabel") or "",
                 "subPos": m.get("subPos") or "NONE", "subPosLabel": m.get("subPosLabel") or "",
+                "subPosList": list(m.get("subPosList") or []),
                 "tier": m.get("tier") or slot.get("tier") or "UNRANKED",
                 "tierLabel": m.get("tierLabel") or slot.get("tierLabel") or "",
                 "tierRank": LOL_TIER_RANK.get(
@@ -724,7 +814,7 @@ def ghost_json(ghost):
     g = ghost if isinstance(ghost, dict) else {}
     ready = bool(g.get("ready", bool(g.get("bans") or g.get("picks"))))
     if not ready:
-        return {"ready": False, "pro": True, "title": "고스트밴픽왕",
+        return {"ready": False, "pro": bool(g.get("pro", True)), "title": "고스트밴픽왕",
                 "note": _s(g.get("note") or "밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.", 140)}
     def _card(c, rank):
         if not isinstance(c, dict): return None
@@ -786,8 +876,9 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
             pro = False
     kw = dict(kor_to_eng=kor_to_eng, ddragon=ddragon, power_fn=power_fn, icon_base=champ_icon_base,
               tier_fn=tier_fn)
-    blue = team_json("blue", gui.get("blue"), pos_view=pos_view, lock_champ=lock_champ, **kw)
-    red = team_json("red", gui.get("red"), pos_view=pos_view, lock_champ=lock_champ, **kw)
+    _ahri_lobby = str(cfg.get("display_preset") or "").lower() == "ahri"   # [v84.38.11b id 169]
+    blue = team_json("blue", gui.get("blue"), pos_view=pos_view, ahri_lobby=_ahri_lobby, lock_champ=lock_champ, **kw)
+    red = team_json("red", gui.get("red"), pos_view=pos_view, ahri_lobby=_ahri_lobby, lock_champ=lock_champ, **kw)
     status = _s(gui.get("status") or "", 120)
 
     syn = {}
