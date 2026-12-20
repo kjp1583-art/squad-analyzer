@@ -6723,8 +6723,11 @@ class Build38161bTest(unittest.TestCase):
 
 
     def test_40_3b_ui_fixes(self):
-        # [v84.40.3b id 511] 1600x900 레드 내부티어 잘림 — 배지는 줄지 않고 티어 라벨만 줄어든다
-        self.assertIn('.mpop[data-side="red"] .mpop-tierline{width:100%; max-width:100%}', self.pcss)
+        # [v84.40.3b id 511·515] 1600x900 내부티어 잘림 — 블루 기준 우선, 레드도 함께.
+        # 양쪽 티어줄 폭 통일 + 거울 여백, 배지는 줄지 않고 티어 라벨만 줄어든다
+        self.assertIn('.mpop-tierline{width:100%; max-width:100%}', self.pcss)
+        self.assertIn('.mpop[data-side="blue"] .mpop-hero{padding:0 12px 0 14px}', self.pcss)
+        self.assertIn('.mpop[data-side="red"] .mpop-hero{padding:0 14px 0 12px}', self.pcss)
         self.assertIn('.mpop-tierline em.mpop-inner{flex:0 0 auto}', self.pcss)
         # [v84.40.3b id 511] VS 양쪽 여우 — 가운데 창은 가로 배치(블루 왼쪽·레드 오른쪽)
         self.assertIn('.mpop-center .mpop-hero.mpop-vs{flex-direction:row;', self.pcss)

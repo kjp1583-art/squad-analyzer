@@ -2030,10 +2030,9 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
 .mpop-center .mpop-hero.mpop-vs{flex-direction:row; align-items:center; justify-content:center; gap:8px; padding:0}
 .mpop-center .mp-vs-crest{flex:0 0 auto}
 .mpop-center .vs-badge{flex:0 0 auto}
-/* 1) 레드 창은 거울 배치라 티어 줄이 오른쪽 끝에서 잘렸다 — 줄 폭을 칸 안에 가두고,
-   내부티어 배지는 절대 줄지 않으며 티어 라벨·LP만 줄어들게 한다 */
-.mpop-tierline{max-width:100%}
-.mpop[data-side="red"] .mpop-tierline{width:100%; max-width:100%}
+/* 1) 1600×900 내부티어 잘림 — 블루팀 기준 우선(id 515 정정), 레드도 함께 확인.
+   양쪽 모두 줄 폭을 칸 안에 가두고, 내부티어 배지는 절대 줄지 않으며 티어 라벨·LP만 줄어들게 한다 */
+.mpop-tierline{width:100%; max-width:100%}
 .mpop-tierline em.mpop-inner{flex:0 0 auto}
 .mpop-tierline b{flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
 @media (max-width:1700px){
@@ -2041,6 +2040,7 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
   .mpop-hero{grid-template-columns:62px minmax(0,1fr) 136px; gap:8px}
   .mpop-tierline{gap:4px}
   .mpop-tierline em{padding:2px 6px}
+  .mpop[data-side="blue"] .mpop-hero{padding:0 12px 0 14px}
   .mpop[data-side="red"] .mpop-hero{padding:0 14px 0 12px}
 }
 /* 3) 상대전적 크로스 페이드 — 옛 내용이 겹쳐 사라지고 새 내용이 나타난다 (양방향) */
