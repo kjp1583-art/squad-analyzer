@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.4b"
+CURRENT_VERSION = "84.40.5b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -14537,6 +14537,8 @@ def _ahri_obj_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_p
                 _AHRI_OBJ_STATE["said"] = set()
                 _AHRI_OBJ_STATE["recent"] = []
                 _AHRI_OBJ_STATE["upcoming"] = []
+                _AHRI_OBJ_STATE["game_time"] = None      # [v84.40.5b id 522-4] 새 판 — 지난 판 시각 초기화
+                _AHRI_OBJ_STATE["game_time_at"] = 0.0
                 _AHRI_OBJ_STATE["running"] = False
             _AHRI_OBJ_STATE["last_tick"] = now       # 감지 루프가 보고 '게임이 아직 살아 있나' 판단한다
             _AHRI_OBJ_STATE["last_try"] = now
@@ -18754,6 +18756,9 @@ def _web_snapshot():
     # 🎙 [v84.40.2b] 브리핑 탭 타이머 기준 게임 시각 (아리 프리셋 감지 루프가 기록)
     try:
         _gt = _AHRI_OBJ_STATE.get("game_time")
+        # [v84.40.5b id 522-4] 지난 판의 낡은 게임 시각은 내려보내지 않는다(타이머 고정 방지)
+        if _gt is not None and (time.time() - float(_AHRI_OBJ_STATE.get("game_time_at") or 0)) > 15:
+            _gt = None
         if _gt is not None and isinstance(snap.get("ghost"), dict):
             snap["ghost"]["briefing"] = {"gameTime": float(_gt),
                                          "gameTimeAt": float(_AHRI_OBJ_STATE.get("game_time_at") or 0)}

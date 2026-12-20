@@ -458,6 +458,12 @@
         cur.classList.add('mpop-vs-xfade-in');
         _oldVsClone.classList.add('mpop-vs-xfade-out');
         _oldVsClone.setAttribute('aria-hidden', 'true');
+        // [v84.40.5b id 522-2] 위치 오류 수정 — 고정 inset(26px) 대신 새 내용과
+        //   정확히 같은 자리·크기에 겹친다(해상도·배율마다 어긋나던 문제).
+        _oldVsClone.style.left = cur.offsetLeft + 'px';
+        _oldVsClone.style.top = cur.offsetTop + 'px';
+        _oldVsClone.style.width = cur.offsetWidth + 'px';
+        _oldVsClone.style.height = cur.offsetHeight + 'px';
         sec.appendChild(_oldVsClone);
         setTimeout(() => _oldVsClone.remove(), 320);
       }
@@ -2022,10 +2028,11 @@
     ['전령', 900, 'herald'], ['바론', 1200, 'baron'],
   ];
   const BRIEF_CANNON = [90, 180, 270, 360, 450, 540, 630, 720, 810, 865];
-  // 🎙 [v84.40.4b id 516] 브리핑 하위 탭 7개 · 기본 '전체'
+  // 🎙 [v84.40.4b id 516] 브리핑 하위 탭 · 기본 '전체'
+  // 🎙 [v84.40.5b id 522-1] '대포라인' 탭 추가 — 미니맵과 바위게 사이, 파란색
   const BRIEF_TABS = [
-    ['all', '전체'], ['minimap', '미니맵'], ['crab', '바위게'], ['grub', '유충'],
-    ['herald', '전령'], ['baron', '바론'], ['dragon', '용'],
+    ['all', '전체'], ['minimap', '미니맵'], ['cannon', '대포라인'], ['crab', '바위게'],
+    ['grub', '유충'], ['herald', '전령'], ['baron', '바론'], ['dragon', '용'],
   ];
   const BRIEF_START = 45;   // [id 516-3] 아리 프리셋 브리핑은 게임 45초부터
   let briefClockBase = null;   // {gameSec, wallMs, phase} — 인게임 타이머 기준점
@@ -2067,13 +2074,20 @@
     const g = (S.snap && S.snap.ghost) || {};
     const bf = g.briefing || {};
     const now = Date.now();
-    if (Number.isFinite(Number(bf.gameTime)) && bf.gameTime != null) {
-      const at = Number(bf.gameTimeAt) || 0;
-      return { sec: Math.max(0, Number(bf.gameTime) + (at ? (now / 1000 - at) : 0)), live: true };
+    // [v84.40.5b id 522-4] 인게임 시작 시 타이머 미작동 수정 —
+    //   ① 지난 판의 낡은 gameTime(15초 이상 지난 기록)은 버린다(새 판에서 멈춘 값으로 고정되던 문제).
+    //   ② 매칭 게임은 상태 문구가 '매칭 게임'이라 phase 가 INGAME 이 아니어서 영원히 '대기 중'이었다
+    //      → 상태 문구로도 인게임을 판정한다.
+    const _at = Number(bf.gameTimeAt) || 0;
+    if (bf.gameTime != null && Number.isFinite(Number(bf.gameTime)) && _at && (now / 1000 - _at) <= 15) {
+      return { sec: Math.max(0, Number(bf.gameTime) + (now / 1000 - _at)), live: true };
     }
-    const phase = String(((S.snap && S.snap.app) || {}).phase || '');
+    const _app = (S.snap && S.snap.app) || {};
+    const phase = String(_app.phase || '');
+    const _status = String(_app.status || '');
+    const inGame = phase === 'INGAME' || /인게임|매칭 게임|기록 중/.test(_status);
     // [id 516-2] 대기실에 들어가자마자 타이머가 도는 버그 수정 — 인게임 전에는 멈춰 있는다.
-    if (phase !== 'INGAME') { briefClockBase = null; return { sec: 0, live: false, waiting: true }; }
+    if (!inGame) { briefClockBase = null; return { sec: 0, live: false, waiting: true }; }
     if (!briefClockBase || briefClockBase.phase !== phase) {
       briefClockBase = { gameSec: 0, wallMs: now, phase };
     }
@@ -2747,7 +2761,7 @@
   window.addEventListener('squad:state', (e) => applyState(e && e.detail));
   // 🎙 [v84.40.1b] 브리핑 탭 카운트다운 — 1초마다 다시 그린다(탭이 열려 있을 때만)
   setInterval(() => {
-    if (S.view === 'ghost' && S.gtab === 'brief' && !S.collapsed) renderGhost(S.snap && S.snap.ghost);
+    if (S.view === 'ghost' && !S.collapsed && (S.gtab === 'brief' || document.querySelector('.gb-body'))) renderGhost(S.snap && S.snap.ghost);  // [v84.40.5b id 522-4] 기본 표시(미확정) 때도 1초 갱신
   }, 1000);
 
   window.__mpop = {
