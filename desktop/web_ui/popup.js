@@ -2065,17 +2065,12 @@
   function renderGhost(g) {
     const box = $('#ghostPanel');
     if (!box) return;
-    if (!g || g.ready === false) {
-      const txt = (g && g.note) || '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.';
-      const sig = 'none:' + txt;
-      if (box._sig === sig) return;
-      box._sig = sig;
-      // [v84.38.03b id 143-7] 미구독 안내 아이콘·텍스트 밑에 반투명 배경 박스
-      box.innerHTML = `<div class="gh-empty"><div class="gh-empty-card"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b>`
-        + `<span class="gp-pro">스해분PRO</span><p>${esc(txt)}</p></div></div>`;
-      return;
-    }
-    const mode = (S.gtab === 'brief' || S.gtab === 'pick' || S.gtab === 'ban') ? S.gtab : (g.mode || 'ban');
+    // 🎙 [v84.40.2b id 510 아리님 긴급 지시] 상대 5명 미확정(ready=False·1인 설정 게임 포함)에도
+    //    브리핑 하위 탭·타이머는 항상 열리고 작동한다 — 패널 전체를 빈 화면으로 막지 않는다.
+    const ready = !!(g && g.ready !== false);
+    if (!g) g = { ready: false, title: '고스트밴픽왕', note: '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.' };
+    const mode = (S.gtab === 'brief' || S.gtab === 'pick' || S.gtab === 'ban')
+      ? S.gtab : (ready ? (g.mode || 'ban') : 'brief');
     const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';
     const pos = S.gpos || 'ALL';
     const mem = S.gmem || '';
@@ -2145,7 +2140,9 @@
         <button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
-      ${mode === 'brief' ? briefBodyHtml() : `
+      ${mode === 'brief' ? briefBodyHtml() : (!ready
+        ? `<div class="gh-empty"><div class="gh-empty-card"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b><span class="gp-pro">스해분PRO</span><p>${esc(g.note || '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.')}</p></div></div>`
+        : `
       <div class="gp-cats" role="group" aria-label="추천 기준">
         <button class="gp-cat${cat === 'all' ? ' is-on' : ''}" type="button" data-gcat="all">전체</button>
         <button class="gp-cat${cat === 'pos' ? ' is-on' : ''}" type="button" data-gcat="pos">포지션별</button>
@@ -2158,7 +2155,7 @@
       <div class="gp-body">
         ${cards.map((c, i) => cardHtml(Object.assign({}, c, { rank: i + 1 }))).join('') || '<div class="gh-empty"><p>이 기준에 맞는 추천이 없어요</p></div>'}
         ${(mode === 'ban' && nb) ? `<p class="gp-noban">🚫 <b>${esc(nb.champ)}</b> — ${esc(nb.why || '')}</p>` : ''}
-      </div>`}
+      </div>`)}
       <footer class="gh-foot">
         <span class="conf high">상</span><span class="conf mid">중</span><span class="conf low">하</span>
         <em>확신도 = 표본 수 · Top1 격차 · 근거 일치도</em>

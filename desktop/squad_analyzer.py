@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.1b"
+CURRENT_VERSION = "84.40.2b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -14471,7 +14471,7 @@ def _ahri_obj_sweep(game_key, gt, events=None, live=None):
         # [아리 요청 4] 미니맵 작업자가 볼 수 있게 — 앞으로 읽을 시각 · 지금 읽는 시각
         try: _AHRI_OBJ_STATE["upcoming"] = _ahri_brief_schedule(gtf, events, live)
         except Exception: pass
-        # 🎙 [v84.40.1b] 브리핑 탭 타이머 — 마지막 게임 시각을 스냅샷이 읽어 간다
+        # 🎙 [v84.40.2b] 브리핑 탭 타이머 — 마지막 게임 시각을 스냅샷이 읽어 간다
         _AHRI_OBJ_STATE["game_time"] = gtf
         _AHRI_OBJ_STATE["game_time_at"] = time.time()
         if lines:
@@ -18337,6 +18337,72 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
 _DEMO_PREVIEW = {"loaded": False, "data": None}
 
 
+def _web_demo_pick_members(pool, size=10):
+    """🧪 [v84.40.2b id 508 아리님 지시] 더미데이터 구성 규칙.
+       (1) 솔랭 데이터 있는 멤버부터 (2) 솔랭 티어 높은 순
+       (3) 포지션(주라인→부라인)이 겹치지 않도록 배치
+       (4) 모자란 자리는 내전 기록(games) 가장 많은 멤버로 채운다.
+       pool: 멤버 dict 목록/딕셔너리. 반환: [(멤버, 배치 포지션), ...]"""
+    _score = {"CHALLENGER": 90, "GRANDMASTER": 80, "MASTER": 70, "DIAMOND": 60,
+              "EMERALD": 50, "PLATINUM": 40, "GOLD": 30, "SILVER": 20,
+              "BRONZE": 10, "IRON": 5}
+    items = list(pool.values()) if isinstance(pool, dict) else list(pool or [])
+    items = [m for m in items if isinstance(m, dict) and m.get("name")]
+    lanes = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
+
+    def _tier(m):
+        t = str(m.get("tier") or "").upper()
+        return _score.get(t, 0)
+
+    def _solo(m):
+        return _tier(m) > 0 or bool(m.get("ahri"))
+
+    def _lanes_of(m):
+        out = []
+        for k in ("mainPos", "subPos", "pos"):
+            v = str(m.get(k) or "").upper()
+            if v in lanes and v not in out:
+                out.append(v)
+        for v in (m.get("subPosList") or []):
+            v = str(v or "").upper()
+            if v in lanes and v not in out:
+                out.append(v)
+        return out
+
+    ranked = sorted((m for m in items if _solo(m)),
+                    key=lambda m: (-_tier(m), -int(m.get("lp") or 0), -int(m.get("games") or 0)))
+    rest = sorted((m for m in items if not _solo(m)),
+                  key=lambda m: -int(m.get("games") or 0))
+    picked, used = [], set()
+    # 팀당 라인 겹침 방지: size=10이면 블루/레드 각 5라인씩 따로 센다
+    per_team = max(1, size // 2) if size >= 2 else size
+    lane_used = [set(), set()]
+    for m in ranked + rest:
+        if len(picked) >= size:
+            break
+        team = 0 if len(picked) < per_team else 1
+        lane = next((ln for ln in _lanes_of(m) if ln not in lane_used[team]), None)
+        if lane is None and _solo(m) and len(ranked) > size:
+            continue  # 겹치는 솔랭 멤버는 건너뛰고 다음 후보로
+        if lane is None:
+            lane = next((ln for ln in lanes if ln not in lane_used[team]), "NONE")
+        lane_used[team].add(lane)
+        picked.append((m, lane))
+        used.add(m.get("name"))
+    if len(picked) < size:  # 그래도 모자라면 내전 최다 순으로 채운다
+        for m in sorted(items, key=lambda x: -int(x.get("games") or 0)):
+            if len(picked) >= size:
+                break
+            if m.get("name") in used:
+                continue
+            team = 0 if len(picked) < per_team else 1
+            lane = next((ln for ln in lanes if ln not in lane_used[team]), "NONE")
+            lane_used[team].add(lane)
+            picked.append((m, lane))
+            used.add(m.get("name"))
+    return picked
+
+
 def _web_demo_data():
     """테스트 빌드 미리보기 데이터(web_ui/demo_state_full.json) — 한 번만 읽는다.
        실제 클랜원 최다 내전 10명으로 만든 스냅샷이다(가짜 이름 없음). 읽지 못하면 None."""
@@ -18384,6 +18450,13 @@ def _web_demo_overlay(snap):
     for _k in ("teams", "synergy", "synergy_ahri", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
         if demo.get(_k) is not None:
             out[_k] = demo[_k]
+    # 🧪 [v84.40.2b id 508] 더미 멤버 순서를 구성 규칙(솔랭 보유·티어 높은 순)으로 정렬
+    try:
+        _picked = _web_demo_pick_members(demo.get("members") or {})
+        if _picked:
+            out["members"] = {m["name"]: m for m, _lane in _picked}
+    except Exception:
+        pass
     # 🎖 [23차 id 291] 미리보기 슬롯에 itier가 비어 있으면 members.internalTier·tier_of로 채운다.
     #    demo_state*.json이 itier 도입(21차) 전 스냅샷이라 전원 '언랭'만 뜨고 내부티어 배지가
     #    통째로 빠졌던 문제 — 데이터 파일을 고쳐도 다음 재생성에서 또 빠지지 않게 여기서 받친다.
@@ -18606,7 +18679,7 @@ def _web_snapshot():
         user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs(),
         member_detail=_member_detail, champ_icon_base="assets/champs",
         pro=_web_pro_user(), tier_fn=tier_of)      # 🎖 [21차 id 271] 카드에 내부티어 표기
-    # 🎙 [v84.40.1b] 브리핑 탭 타이머 기준 게임 시각 (아리 프리셋 감지 루프가 기록)
+    # 🎙 [v84.40.2b] 브리핑 탭 타이머 기준 게임 시각 (아리 프리셋 감지 루프가 기록)
     try:
         _gt = _AHRI_OBJ_STATE.get("game_time")
         if _gt is not None and isinstance(snap.get("ghost"), dict):
