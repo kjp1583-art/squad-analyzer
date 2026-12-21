@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.11b"
+CURRENT_VERSION = "84.40.12b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -3539,9 +3539,17 @@ def load_clan_positions(rows=None):
             POSITION_OF.clear(); POSITION_OF.update(new_map)
     except Exception: pass
 
+def _declared_pos(name):
+    """[v84.40.12b FixCode-0031③] 선언 주/부포지션 확정 한 곳 —
+       닉 직접 → 본계(get_main_name) 폴백. 부계·닉변으로 조회해도 같은 값이 나온다."""
+    for cand in (name, get_main_name(name) if name else ""):
+        if cand and tnorm(cand) in POSITION_OF:
+            return POSITION_OF[tnorm(cand)]
+    return ("", "")
+
 def position_label(name):
     """'탑(주)·정글/미드(부)' 형태 라벨. 선언 포지션 없으면 빈 문자열."""
-    mp, sp = POSITION_OF.get(tnorm(name), ("", ""))
+    mp, sp = _declared_pos(name)
     parts = []
     if mp: parts.append(f"{mp}(주)")
     if sp: parts.append(("전라인" if sp == "ALL" else sp) + "(부)")
@@ -8941,10 +8949,10 @@ def _tier_eval_players(hof):
                 t = tier_of(_al)
                 if t: break
         if not t: continue
-        decl = (POSITION_OF.get(tnorm(nm)) or ("", ""))[0]
+        decl = _declared_pos(nm)[0]      # [FixCode-0031③] 본계 폴백 포함
         if not decl:
             for _al in als:
-                decl = (POSITION_OF.get(tnorm(_al)) or ("", ""))[0]
+                decl = _declared_pos(_al)[0]
                 if decl: break
         players.append({"name": nm, "tier": t, "rows": trows.get(_pk, []),
                         # 닉변 대응: 현재닉 → 과거닉 순 후보 — 고르기(현시즌 보유 우선)는 tier_eval 이 웹과 같은 규칙으로
@@ -11710,7 +11718,7 @@ def _pos_recommend(A, B, idx):
             n = (e.get("pos") or {}).get(q, 0)
             w = (e.get("posw") or {}).get(q, 0)
             sc = (((w + 4.0) / (n + 8.0)) - 0.5) * 100 * min(1.0, n / 10.0) if n else 0.0
-            mp, sp = POSITION_OF.get(tnorm(get_main_name(c['nm']) or c['nm']), ("", ""))
+            mp, sp = _declared_pos(c['nm'])   # [FixCode-0031③] 직접 → 본계 폴백
             if q == mp: sc += 6.0                              # 선언 주포지션
             elif sp and (sp == "ALL" or q in str(sp).split("/")): sc += 3.0   # 선언 부포지션
             if c.get('pos') == q: sc += 2.0                    # 실측 최다 포지션
@@ -18466,23 +18474,101 @@ def _ahri_preset_load():
     return _AHRI_PRESET_CACHE
 
 
-def _ahri_preset_of(name):
-    """닉네임 → {"tier": 아리전용내부티어, "power": 아리전용전투력} 또는 None(외부인)."""
-    if not name:
+def _ahri_preset_of(name, puuid=""):
+    """닉네임 → {"tier": 아리전용내부티어, "power": 아리전용전투력} 또는 None(외부인).
+       [v84.40.12b FixCode-0031①] 부계·닉변 키 매칭 강화 —
+       ① #태그 포함 ② 태그 없는 유일 이름 ③ 본계 사슬(get_main_name 반복)
+       ④ _CLAN_IDX pu2grp 사람 그룹의 모든 닉(grp_names·그룹 puuid 대표닉)
+       ⑤ LINK 역방향(본계 → 부계 닉). 그룹에서 서로 다른 프리셋 항목이
+       둘 이상 걸리면 동명이인 규칙과 같이 추측하지 않고 None(프리셋 없음)."""
+    if not name and not puuid:
         return None
     c = _ahri_preset_load()
-    ent = c["full"].get(_ahri_preset_key(name))
-    if ent:
-        return ent
-    ent = c["tagless"].get(_ahri_preset_key(name, tag=False))
-    if ent:
-        return ent
+    if name:
+        ent = c["full"].get(_ahri_preset_key(name))
+        if ent:
+            return ent
+        ent = c["tagless"].get(_ahri_preset_key(name, tag=False))
+        if ent:
+            return ent
+    # ③ 본계 사슬 — 부계 → 본계 → (또 부계로 등록된) 본계의 본계까지
+    _seen, _cur = set(), str(name or "").split("#")[0].strip()
+    for _ in range(4):
+        try:
+            _main = get_main_name(_cur) if _cur else ""
+        except Exception:
+            _main = ""
+        if not _main or _main == _cur or _main.lower() in _seen:
+            break
+        _seen.add(_main.lower())
+        ent = c["tagless"].get(_ahri_preset_key(_main, tag=False))
+        if ent:
+            return ent
+        _cur = _main
+    # ④ pu2grp 사람 그룹 — 같은 사람의 다른 닉으로 프리셋에 등록된 경우
     try:
-        main = get_main_name(name)              # 부계정 → 본계정 이름으로 한 번 더
+        _ci = globals().get("_clan_index")
+        _tn = globals().get("tnorm")
+        idx = _ci() if _ci else {}
     except Exception:
-        main = ""
-    if main and main != str(name).split("#")[0].strip():
-        return c["tagless"].get(_ahri_preset_key(main, tag=False))
+        idx, _tn = {}, None
+    if idx and _tn:
+        try:
+            _pu2grp = idx.get("pu2grp") or {}
+            _nm2pu = idx.get("nm2pu") or {}
+            _gid = ""
+            _pu = str(puuid or "").strip().lower()
+            if _pu:
+                _gid = _pu2grp.get(_pu, _pu if _pu in (idx.get("by_pu") or {}) else "")
+            if not _gid and name:
+                for _cand in (name, _cur):
+                    _k = _nm2pu.get(_tn(_cand)) if _cand else ""
+                    if _k:
+                        _gid = _pu2grp.get(_k, _k)
+                        break
+            if _gid:
+                _cands = set()
+                for _gn in ((idx.get("grp_names") or {}).get(_gid) or ()):
+                    _cands.add(str(_gn))
+                _by = idx.get("by_pu") or {}
+                for _gp in list((idx.get("grp") or {}).get(_gid) or ()) + [_gid]:
+                    _nm = str((_by.get(_gp) or {}).get("name") or "").strip()
+                    if _nm:
+                        _cands.add(_nm)
+                _found = {}
+                for _cand in _cands:
+                    _e = (c["full"].get(_ahri_preset_key(_cand))
+                          or c["tagless"].get(_ahri_preset_key(_cand, tag=False)))
+                    if _e:
+                        _found[(_e.get("tier"), _e.get("power"))] = _e
+                if len(_found) == 1:
+                    return next(iter(_found.values()))
+                if len(_found) > 1:
+                    return None          # 서로 다른 항목 충돌 — 지어내지 않는다
+        except Exception:
+            pass
+    # ⑤ LINK 역방향 — 본계 닉으로 들어왔는데 프리셋엔 부계 닉으로 등록된 경우
+    #   (역방향 맵은 캐시 — 스냅샷 폴링마다 전체를 다시 훑지 않는다)
+    try:
+        _alt = globals().get("global_alt_map") or {}
+        _rev_cache = globals().setdefault("_AHRI_ALT_REV", {"key": None, "map": {}})
+        _rev_key = (id(_alt), len(_alt))
+        if _rev_cache.get("key") != _rev_key:
+            _rev = {}
+            for _sub, _main in _alt.items():
+                _rev.setdefault(str(_main or "").split("#")[0].strip().lower(),
+                                []).append(_sub)
+            _rev_cache.update({"key": _rev_key, "map": _rev})
+        _found = {}
+        for _target in {str(name or "").split("#")[0].strip().lower(), _cur.lower()}:
+            for _sub in _rev_cache["map"].get(_target, ()):
+                _e = c["tagless"].get(_ahri_preset_key(_sub, tag=False))
+                if _e:
+                    _found[(_e.get("tier"), _e.get("power"))] = _e
+        if len(_found) == 1:
+            return next(iter(_found.values()))
+    except Exception:
+        pass
     return None
 
 
@@ -18494,9 +18580,15 @@ def _ahri_preset_annotate(snap):
     def _put(obj, name):
         if not isinstance(obj, dict):
             return
-        ent = None if obj.get("empty") else _ahri_preset_of(name)
+        ent = None if obj.get("empty") else _ahri_preset_of(
+            name, obj.get("puuid") or "")     # [FixCode-0031①] pu2grp 매칭용
         obj["ahriTier"] = ent["tier"] if ent else ""
         obj["ahriPower"] = ent["power"] if ent else None
+        # [FixCode-0031①] 비프리셋은 티어를 지어내지 않고 '프리셋 없음'으로 표시한다.
+        #   프리셋 데이터 자체를 못 읽은 경우(count 0)는 전원 없음으로 오표시하지 않는다.
+        obj["ahriPresetMissing"] = bool(
+            not ent and not obj.get("empty") and name
+            and _ahri_preset_load().get("count"))
     try:
         for _side in ("blue", "red"):
             for _s in (((snap.get("teams") or {}).get(_side) or {}).get("slots") or []):
@@ -18537,10 +18629,9 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                 if tnorm(get_main_name(ent.get("name") or "")) == key:
                     e = ent; break
         it = tier_of(name) or tier_of(get_main_name(name)) or ""
-        main_kor, sub_kor = "", ""
-        for key in (tnorm(name), tnorm(get_main_name(name))):
-            if key in POSITION_OF:
-                main_kor, sub_kor = POSITION_OF[key]; break
+        # [v84.40.12b FixCode-0031③] 주/부 확정 한 곳(_declared_pos: 직접 → 본계 폴백)
+        _dp = globals().get("_declared_pos")
+        main_kor, sub_kor = _dp(name) if _dp else ("", "")
         slot_kor = _POS_KEY_TO_KOR.get(str(p.get("chosen_pos_icon") or "").upper(), "")
         main_pos = _POS_KOR_TO_KEY.get(main_kor) or _POS_KOR_TO_KEY.get(slot_kor) or "NONE"
         sub_pos, sub_label = _pos_key_from_kor(sub_kor)
@@ -18706,8 +18797,11 @@ _DEMO_PREVIEW = {"loaded": False, "data": None}
 
 def _web_demo_pick_members(pool, size=10):
     """🧪 [v84.40.2b id 508 아리님 지시] 더미데이터 구성 규칙.
+       (0) [v84.40.12b FixCode-0031①] 아리 프리셋 보유자 우선
        (1) 솔랭 데이터 있는 멤버부터 (2) 솔랭 티어 높은 순
-       (3) 포지션(주라인→부라인)이 겹치지 않도록 배치
+       (3) [FixCode-0031③] 주/부포지션 일치 우선 배치 — 주·부가 모두 찬 후보는
+           여유 후보가 있으면 뒤로 미뤄 그 라인이 주/부인 후보가 먼저 들어간다
+           (미뤄진 프리셋 보유자의 자리는 비프리셋이 빼앗지 않는다)
        (4) 모자란 자리는 내전 기록(games) 가장 많은 멤버로 채운다.
        pool: 멤버 dict 목록/딕셔너리. 반환: [(멤버, 배치 포지션), ...]"""
     _score = {"CHALLENGER": 90, "GRANDMASTER": 80, "MASTER": 70, "DIAMOND": 60,
@@ -18724,49 +18818,80 @@ def _web_demo_pick_members(pool, size=10):
     def _solo(m):
         return _tier(m) > 0 or bool(m.get("ahri"))
 
+    _preset_cache = {}
+    def _preset(m):
+        # [FixCode-0031①] 풀에서 확정한 플래그 우선, 없으면(정적 폴백) 직접 매칭
+        if m.get("ahriPreset") or m.get("ahriTier"):
+            return True
+        if "ahriPreset" in m or "ahriPresetMissing" in m:
+            return False
+        nm = m.get("name")
+        if nm not in _preset_cache:
+            _fn = globals().get("_ahri_preset_of")
+            try:
+                _preset_cache[nm] = bool(_fn and _fn(nm, m.get("puuid") or ""))
+            except Exception:
+                _preset_cache[nm] = False
+        return _preset_cache[nm]
+
     def _lanes_of(m):
         out = []
-        for k in ("mainPos", "subPos", "pos"):
+        for k in ("mainPos", "subPos"):
             v = str(m.get(k) or "").upper()
             if v in lanes and v not in out:
                 out.append(v)
         for v in (m.get("subPosList") or []):
             v = str(v or "").upper()
-            if v in lanes and v not in out:
+            if v == "ALL":                    # 전라인 부포지션 — 어느 라인이든 부 일치
+                for ln in lanes:
+                    if ln not in out:
+                        out.append(ln)
+            elif v in lanes and v not in out:
                 out.append(v)
+        v = str(m.get("pos") or "").upper()   # 현재 자리는 주/부 다음 순위
+        if v in lanes and v not in out:
+            out.append(v)
         return out
 
-    ranked = sorted((m for m in items if _solo(m)),
-                    key=lambda m: (-_tier(m), -int(m.get("lp") or 0), -int(m.get("games") or 0)))
-    rest = sorted((m for m in items if not _solo(m)),
-                  key=lambda m: -int(m.get("games") or 0))
-    picked, used = [], set()
+    ordered = sorted(items, key=lambda m: (
+        0 if _preset(m) else 1,               # 프리셋 보유자 우선
+        0 if _solo(m) else 1,                 # 그다음 솔랭 보유
+        -_tier(m), -int(m.get("lp") or 0), -int(m.get("games") or 0)))
+    picked, used, deferred = [], set(), []
     # 팀당 라인 겹침 방지: size=10이면 블루/레드 각 5라인씩 따로 센다
     per_team = max(1, size // 2) if size >= 2 else size
     lane_used = [set(), set()]
-    for m in ranked + rest:
-        if len(picked) >= size:
-            break
+
+    def _take(m):
         team = 0 if len(picked) < per_team else 1
         lane = next((ln for ln in _lanes_of(m) if ln not in lane_used[team]), None)
-        if lane is None and _solo(m) and len(ranked) > size:
-            continue  # 겹치는 솔랭 멤버는 건너뛰고 다음 후보로
         if lane is None:
             lane = next((ln for ln in lanes if ln not in lane_used[team]), "NONE")
         lane_used[team].add(lane)
         picked.append((m, lane))
         used.add(m.get("name"))
-    if len(picked) < size:  # 그래도 모자라면 내전 최다 순으로 채운다
-        for m in sorted(items, key=lambda x: -int(x.get("games") or 0)):
-            if len(picked) >= size:
-                break
-            if m.get("name") in used:
-                continue
-            team = 0 if len(picked) < per_team else 1
-            lane = next((ln for ln in lanes if ln not in lane_used[team]), "NONE")
-            lane_used[team].add(lane)
-            picked.append((m, lane))
-            used.add(m.get("name"))
+
+    for _i, m in enumerate(ordered):
+        if len(picked) >= size:
+            break
+        team = 0 if len(picked) < per_team else 1
+        lane = next((ln for ln in _lanes_of(m) if ln not in lane_used[team]), None)
+        # 주/부 모두 찬 후보는 여유 후보가 있을 때 뒤로 — 그 라인이 주/부인 후보 우선
+        if lane is None and (len(ordered) - _i - 1) > (size - len(picked) - 1):
+            deferred.append(m)
+            continue
+        # 미뤄진 프리셋 보유자 몫의 자리는 비프리셋이 먼저 차지하지 않는다
+        if not _preset(m) and sum(1 for d in deferred if _preset(d)) >= size - len(picked):
+            deferred.append(m)
+            continue
+        _take(m)
+    # 미뤄진 후보(프리셋 먼저) → 아직 안 본 후보 순으로 남은 자리를 채운다
+    for m in sorted(deferred, key=lambda x: 0 if _preset(x) else 1) + ordered:
+        if len(picked) >= size:
+            break
+        if m.get("name") in used:
+            continue
+        _take(m)
     return picked
 
 
@@ -18856,27 +18981,45 @@ def _web_demo_dynamic_pool(idx=None, ahri=None, solo=None):
         _tier, _div, _lp = _web_demo_tier_from_score(_solo.get("cur", _solo.get("score")))
         if not _has_ahri:
             _tier, _div, _lp = "UNRANKED", "", 0
-        _main_kor, _sub_kor = POSITION_OF.get(_key, ("", ""))
+        # [v84.40.12b FixCode-0031③] 선언 주/부는 _declared_pos 한 곳(본계 폴백 포함)에서 확정.
+        #   주 = 선언 주 → 실측 최다, 부 = 선언 부 → 실측 나머지 순으로 한 번만 정한다.
+        _dp = globals().get("_declared_pos")
+        _main_kor, _sub_kor = _dp(_name) if _dp else POSITION_OF.get(_key, ("", ""))
         _pos_counts = _e.get("pos") or {}
+        _played = [_POS_KOR_TO_KEY.get(str(k or ""))
+                   for k, _v in sorted(_pos_counts.items(), key=lambda kv: -int(kv[1] or 0))]
         _lanes = []
-        for _kor in [_main_kor] + [k for k, _v in sorted(_pos_counts.items(), key=lambda kv: -int(kv[1] or 0))]:
-            _lk = _POS_KOR_TO_KEY.get(str(_kor or ""))
+        for _lk in ([_POS_KOR_TO_KEY.get(_main_kor)] if _main_kor else _played[:1]):
             if _lk and _lk not in _lanes:
                 _lanes.append(_lk)
         for _lk in _pos_list_from_kor(_sub_kor):
-            if _lk in _POS_KEY_TO_KOR and _lk not in _lanes:
+            if (_lk in _POS_KEY_TO_KOR or _lk == "ALL") and _lk not in _lanes:
                 _lanes.append(_lk)
+        for _lk in _played:
+            if _lk and _lk not in _lanes:
+                _lanes.append(_lk)
+        # [FixCode-0031①] 프리셋 보유 여부를 풀 단계에서 확정 — 선발 우선 + '프리셋 없음' 표시 근거
+        _pfn = globals().get("_ahri_preset_of")
+        try:
+            _preset = _pfn(_name, str(_pu)) if _pfn else None
+        except Exception:
+            _preset = None
         _w = int(_e.get("w") or 0)
         pool.append({
             "name": _name, "puuid": str(_pu), "games": _g, "wins": _w,
             "ahri": [1] if _has_ahri else [],
+            "ahriPreset": bool(_preset),
+            "ahriTier": (_preset or {}).get("tier") or "",
+            "ahriPower": (_preset or {}).get("power"),
+            "ahriPresetMissing": not _preset,
             "tier": _tier, "lp": _lp,
             "tierLabel": (_tier_kor.get(_tier, "언랭") + ((" " + _div_kor[_div]) if _div else "")) if _tier != "UNRANKED" else "언랭",
             "internalTier": tier_of(_name) or "",
             "mainPos": _lanes[0] if _lanes else "NONE",
             "mainPosLabel": _POS_KEY_TO_KOR.get(_lanes[0], "") if _lanes else "",
             "subPos": _lanes[1] if len(_lanes) > 1 else "",
-            "subPosLabel": "/".join(_POS_KEY_TO_KOR.get(x, "") for x in _lanes[1:]),
+            "subPosLabel": "/".join("전라인" if x == "ALL" else _POS_KEY_TO_KOR.get(x, "")
+                                    for x in _lanes[1:] if x == "ALL" or _POS_KEY_TO_KOR.get(x)),
             "subPosList": _lanes[1:],
             "records": "%d전 %d승 %d패 (%.1f%%)" % (_g, _w, _g - _w, 100.0 * _w / _g if _g else 0),
         })
@@ -18893,6 +19036,13 @@ def _web_demo_dynamic_overlay(out, demo):
     picked = _web_demo_pick_members(pool)
     if len(picked) < 10:
         return None
+    # [v84.40.12b FixCode-0031②] 팀 소속은 유지한 채 팀별로 라인순서(탑→정글→미드→원딜→서폿)
+    #   정렬한 뒤 _rows/_slots 를 구성한다. 동라인은 원래 선발 순서 유지(안정 정렬).
+    _lane_order = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
+    def _by_lane(chunk):
+        return sorted(chunk, key=lambda ml: _lane_order.index(ml[1])
+                      if ml[1] in _lane_order else len(_lane_order))
+    picked = _by_lane(picked[:5]) + _by_lane(picked[5:10])
     _pos_label = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"}
     _rows = {"blue": [], "red": []}
     for _i, (_m, _lane) in enumerate(picked):
@@ -18911,6 +19061,13 @@ def _web_demo_dynamic_overlay(out, demo):
                      "tier": _m.get("tier"), "tierLabel": _m.get("tierLabel"),
                      "lp": _m.get("lp") or 0, "games": _m.get("games") or 0,
                      "records": _m.get("records") or "",
+                     # [FixCode-0031③] 주/부는 풀에서 확정한 값 하나로 통일 —
+                     #   대기실·메인·상세 팝업이 같은 주/부를 본다(상세의 자리 폴백과 갈리지 않게)
+                     "mainPos": _m.get("mainPos") or _d.get("mainPos") or "NONE",
+                     "mainPosLabel": _m.get("mainPosLabel") or _d.get("mainPosLabel") or "",
+                     "subPos": _m.get("subPos") or _d.get("subPos") or "",
+                     "subPosLabel": _m.get("subPosLabel") or _d.get("subPosLabel") or "",
+                     "subPosList": _m.get("subPosList") or _d.get("subPosList") or [],
                      "internalTier": _m.get("internalTier") or _d.get("internalTier") or ""})
         _members[_m["name"]] = _mem
     # 6지표 순위(10명 안) 재계산
@@ -18929,7 +19086,8 @@ def _web_demo_dynamic_overlay(out, demo):
             _slots.append({
                 "empty": False, "side": _side, "pos": _lane, "posKey": _lane,
                 "posLabel": _pos_label.get(_lane, ""), "posTag": _pos_label.get(_lane, ""),
-                "name": _m["name"], "tier": _m.get("tier") or "UNRANKED",
+                "name": _m["name"], "puuid": _m.get("puuid") or "",
+                "tier": _m.get("tier") or "UNRANKED",
                 "tierLabel": _m.get("tierLabel") or "언랭", "lp": _m.get("lp") or 0,
                 "itier": _mem.get("internalTier") or "",
                 "power": round(_web_power_one(_m["name"], {"games": _g, "overall_wr": _wr / 100.0}), 1),  # [FixCode-0019]
@@ -18943,7 +19101,6 @@ def _web_demo_dynamic_overlay(out, demo):
     out["synergy_ahri"] = _web_synergy_ahri(_rows["blue"], _rows["red"])
     _sa = out["synergy_ahri"]
     out["synergy"] = {k: _sa.get(k) for k in ("good", "bad", "nemesis")}
-    _lane_order = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
     def _lane_power(side):
         _by_lane = {s["pos"]: (s.get("power") or 0) for s in _teams[side]["slots"]}
         return [round(float(_by_lane.get(k) or 0), 1) for k in _lane_order]
@@ -18961,13 +19118,17 @@ def _web_demo_dynamic_overlay(out, demo):
     out["radar6"] = {"labels": ["KDA", "DPM", "KP", "KP@15", "CSD@15", "GD@15"],
                      "keys": ["kda", "dpm", "kp", "kp15", "csd15", "gd15"],
                      "blue": _avg_metrics("blue"), "red": _avg_metrics("red"), "has": True}
-    out["lobby"] = [{"name": _m["name"], "side": "blue" if _i < 5 else "red",
+    # [FixCode-0031③] 대기실 주/부·내부티어는 members(상세 팝업)와 같은 확정값을 쓴다
+    out["lobby"] = [{"name": _m["name"], "puuid": _m.get("puuid") or "",
+                     "side": "blue" if _i < 5 else "red",
                      "idx": _i % 5, "pos": _lane, "posKey": _lane,
                      "posLabel": _pos_label.get(_lane, ""),
                      "internalTier": _members[_m["name"]].get("internalTier") or "",
-                     "mainPos": _m.get("mainPos"), "mainPosLabel": _m.get("mainPosLabel"),
-                     "subPos": _m.get("subPos"), "subPosLabel": _m.get("subPosLabel"),
-                     "subPosList": _m.get("subPosList") or [],
+                     "mainPos": _members[_m["name"]].get("mainPos"),
+                     "mainPosLabel": _members[_m["name"]].get("mainPosLabel"),
+                     "subPos": _members[_m["name"]].get("subPos"),
+                     "subPosLabel": _members[_m["name"]].get("subPosLabel"),
+                     "subPosList": _members[_m["name"]].get("subPosList") or [],
                      "tier": _m.get("tier"), "tierLabel": _m.get("tierLabel"),
                      "lp": _m.get("lp") or 0, "records": _m.get("records") or "",
                      "games": _m.get("games") or 0}
@@ -19031,7 +19192,36 @@ def _web_demo_overlay(snap):
     _picked = []
     try:
         _picked = _web_demo_pick_members(demo.get("members") or {})
-        if _picked:
+        if len(_picked) >= 10:
+            # [v84.40.12b FixCode-0031②③] 정적 폴백도 동적과 같은 기준 —
+            #   팀 소속 유지 + 팀별 라인순서 정렬, members·대기실이 같은 팀/자리/주부를 본다
+            _lo = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
+            _by_lane = lambda chunk: sorted(
+                chunk, key=lambda ml: _lo.index(ml[1]) if ml[1] in _lo else len(_lo))
+            _picked = _by_lane(_picked[:5]) + _by_lane(_picked[5:10])
+            _pl = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
+                   "BOTTOM": "원딜", "UTILITY": "서폿"}
+            _members = {}
+            for _i, (_m, _lane) in enumerate(_picked):
+                _mm = dict(_m)                # demo 캐시 원본을 건드리지 않는다
+                _mm.update({"side": "blue" if _i < 5 else "red", "pos": _lane,
+                            "posLabel": _pl.get(_lane, "")})
+                _members[_m["name"]] = _mm
+            out["members"] = _members
+            _lobby_base = {r.get("name"): r for r in (demo.get("lobby") or [])
+                           if isinstance(r, dict)}
+            out["lobby"] = [dict(_lobby_base.get(_m["name"]) or {},
+                                 name=_m["name"], side="blue" if _i < 5 else "red",
+                                 idx=_i % 5, pos=_lane, posKey=_lane,
+                                 posLabel=_pl.get(_lane, ""),
+                                 internalTier=_members[_m["name"]].get("internalTier") or "",
+                                 mainPos=_members[_m["name"]].get("mainPos"),
+                                 mainPosLabel=_members[_m["name"]].get("mainPosLabel"),
+                                 subPos=_members[_m["name"]].get("subPos"),
+                                 subPosLabel=_members[_m["name"]].get("subPosLabel"),
+                                 subPosList=_members[_m["name"]].get("subPosList") or [])
+                            for _i, (_m, _lane) in enumerate(_picked)]
+        elif _picked:
             out["members"] = {m["name"]: m for m, _lane in _picked}
     except Exception:
         _picked = []
@@ -19200,7 +19390,9 @@ def _web_synergy_ahri(blue_rows, red_rows):
             if rec:
                 g = int(rec[0] or 0); wf = int(rec[1] or 0)
                 if g >= 20:
-                    wa = wf if k[0] == ka else g - wf     # 같은 팀 동반 기록 — 두 사람 승패가 같다
+                    # [v84.40.12b FixCode-0031④] 같은 팀 동반 기록은 두 사람 승패가 같다 —
+                    #   wf(정렬 첫 키의 승수)가 곧 양쪽 승수다. g-wf 로 뒤집으면 역전된다.
+                    wa = wf
                     wr = 100.0 * wa / g
                     item = {"team": sa_side, "a": na, "b": nb, "games": g, "wins": wa,
                             "losses": g - wa, "wr": round(wr, 1)}
@@ -19243,8 +19435,18 @@ def _web_synergy_ahri(blue_rows, red_rows):
         return str(k or "")
 
     _mem_keys = set(k for _nm, k, _sd in (blue + red))
+    # 🦊 [v84.40.4b id 517 → v84.40.12b FixCode-0031④] 파트너도 대기실 10명만 —
+    #   [:60] 슬라이스 **전에** _wait_only 를 적용해야 대기실 파트너가 잘려 나가지 않는다.
+    #   판정은 이름이 아니라 사람키(_pk)로 한다(닉변·부계 대표닉이 달라도 누락 없음).
+    _wait_short = {str(nm).split("#")[0].strip() for nm, _k, _sd in (blue + red)}
+    _wait_name = {k: nm for nm, k, _sd in (blue + red)}   # 파트너 표기는 대기실 이름 그대로
+    def _wait_only(lst):
+        return [q for q in (lst or [])
+                if q.get("_pk") in _mem_keys
+                or (not q.get("_pk")
+                    and str(q.get("name") or "").split("#")[0].strip() in _wait_short)]
     _psyn, _ph2h = {}, {}
-    for _src, _bucket in ((syn, _psyn), (h2h, _ph2h)):
+    for _src, _bucket, _is_syn in ((syn, _psyn, True), (h2h, _ph2h, False)):
         for _pair, _rec in (_src or {}).items():
             try:
                 _ka, _kb = _pair
@@ -19261,22 +19463,26 @@ def _web_synergy_ahri(blue_rows, red_rows):
             for _me, _ot in ((_ka, _kb), (_kb, _ka)):
                 if _me not in _mem_keys or _me == _ot:
                     continue
-                _w = _wf if _ka == _me else _g - _wf
-                _bucket.setdefault(_me, []).append({"name": _pname(_ot), "games": _g, "wins": _w,
-                                                     "losses": _g - _w, "wr": round(100.0 * _w / _g, 1)})
+                # [FixCode-0031④] syn(같은 팀)은 양쪽 승수가 같아 _wf 그대로,
+                #   h2h(맞대결)만 _ka==_me 분기로 상대 승수를 뒤집는다
+                _w = _wf if (_is_syn or _ka == _me) else _g - _wf
+                _bucket.setdefault(_me, []).append(
+                    {"name": _wait_name.get(_ot) or _pname(_ot),
+                     "games": _g, "wins": _w, "_pk": _ot,
+                     "losses": _g - _w, "wr": round(100.0 * _w / _g, 1)})
         for _k in list(_bucket):
+            _bucket[_k] = _wait_only(_bucket[_k])   # 슬라이스 전에 대기실만 남긴다
             _bucket[_k].sort(key=lambda x: (-x["wr"], -x["games"], x["name"]))
             _bucket[_k] = _bucket[_k][:60]
-    # 🦊 [v84.40.4b id 517] 시너지에 대기실 외 인원이 뜨던 문제 — 파트너도 대기실 10명만.
-    _wait_short = {str(nm).split("#")[0].strip() for nm, _k, _sd in (blue + red)}
-    def _wait_only(lst):
-        return [q for q in (lst or [])
-                if str(q.get("name") or "").split("#")[0].strip() in _wait_short]
     personal = {
         "members": [{"name": nm, "side": side} for nm, _k, side in (blue + red)],
         "syn": {nm: _wait_only(_psyn.get(k, [])) for nm, k, _side in (blue + red)},
         "h2h": {nm: _wait_only(_ph2h.get(k, [])) for nm, k, _side in (blue + red)},
     }
+    for _bucket in (_psyn, _ph2h):                  # 판정용 사람키는 화면에 내보내지 않는다
+        for _lst in _bucket.values():
+            for _q in _lst:
+                _q.pop("_pk", None)
 
     def _card(key, title, icon, tone, empty_pill, pairs, fmt):
         lines = [fmt(p) for p in pairs[:8]]
@@ -19581,6 +19787,7 @@ def _web_teampick(payload):
         _ahri = _ahri_preset_of(c.get("nm"))   # [FixCode-0026] 팀뽑선정 내부티어 교체용
         return {"name": str(c.get("nm") or ""), "tier": str(c.get("tier") or ""),
                 "ahriTier": (_ahri or {}).get("tier") or "",
+                "ahriPresetMissing": bool(not _ahri and _ahri_preset_load().get("count")),
                 "pos": str(c.get("pos") or ""), "pw": pw, "rec": str(c.get("rec") or "")}
 
     def short(nm):

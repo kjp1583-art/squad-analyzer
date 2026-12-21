@@ -2120,23 +2120,35 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
 }
 
 /* ══════════════════════════════════════════════════════════════
-   🦊 [v84.40.11b FixCode-0023~0026] 아리전용내부티어 배지 —
-   기존 내부티어 배지와 크기·모양 동일, 디자인(보라→핑크)만 다르게.
+   🦊 [v84.40.11b FixCode-0023~0026 → v84.40.12b FixCode-0029] 아리티어 배지 —
+   매치업(.ahri-tier-badge)·상세(.bd-ahri)·그래프 모달(.gm-badge.ahri)은 메인 카드와
+   같은 투명·테두리형 + 티어 글자색(0 보라·1 빨강·2 파랑·3 노랑·4 초록).
+   대기실 인원 리스트(.rr-inner.ahri)만 기존 채움 디자인 유지(hover 시 원래 내부티어).
    표시 조건(구독+아리 프리셋)·값 판정은 JS, 여기서는 색만 바꾼다.
    ══════════════════════════════════════════════════════════════ */
 .ahri-tier-badge{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
   font-size:calc(10px * var(--fs)); font-weight:800; letter-spacing:.2px; line-height:1;
-  padding:3px 5px; border-radius:6px; white-space:nowrap; color:#fff;
-  border:1px solid #9333ea; background:linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777);
-  box-shadow:0 0 8px color-mix(in srgb, #a855f7 45%, transparent)}
+  padding:3px 5px; border-radius:6px; white-space:nowrap; background:transparent;
+  border:1px solid color-mix(in srgb, currentColor 70%, transparent)}
 .mpop-name .ahri-tier-badge{align-self:center}
 .lobby-row .rr-inner.ahri{color:#fff; border-color:#9333ea;
   background:linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)}
+.lobby-row .rr-inner.ahri.is-nopreset{color:var(--mut); font-weight:700;
+  font-size:calc(8.5px * var(--fs)); letter-spacing:0; background:transparent;
+  border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
 .mdp .bd-stack{display:inline-flex; flex-direction:column; align-items:stretch; gap:2px; flex:0 0 auto}
-.mdp .bd-ahri{color:#fff; border-color:#9333ea; letter-spacing:.3px;
-  background:linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)}
-.mdp .bd-ahri i{font-style:normal; font-weight:700; color:rgba(255,255,255,.82);
+.mdp .bd-ahri{background:transparent; letter-spacing:.3px;
+  border-color:color-mix(in srgb, currentColor 70%, transparent)}
+.mdp .bd-ahri i{font-style:normal; font-weight:700; color:inherit; opacity:.78;
   font-size:calc(9.5px * var(--fs)); letter-spacing:.2px}
-.gmodal-meta .gm-badge.ahri{color:#fff; border-color:#9333ea;
-  background:linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)}
-.gmodal-meta .gm-badge.ahri i{color:rgba(255,255,255,.82)}
+.gmodal-meta .gm-badge.ahri{background:transparent;
+  border-color:color-mix(in srgb, currentColor 70%, transparent)}
+.gmodal-meta .gm-badge.ahri i{color:inherit; opacity:.78}
+.ahri-tier-badge.ahri-t0,.mdp .bd-ahri.ahri-t0,.gmodal-meta .gm-badge.ahri.ahri-t0{color:#a259e6}
+.ahri-tier-badge.ahri-t1,.mdp .bd-ahri.ahri-t1,.gmodal-meta .gm-badge.ahri.ahri-t1{color:#f04452}
+.ahri-tier-badge.ahri-t2,.mdp .bd-ahri.ahri-t2,.gmodal-meta .gm-badge.ahri.ahri-t2{color:#3e8ef7}
+.ahri-tier-badge.ahri-t3,.mdp .bd-ahri.ahri-t3,.gmodal-meta .gm-badge.ahri.ahri-t3{color:#d9a400}
+.ahri-tier-badge.ahri-t4,.mdp .bd-ahri.ahri-t4,.gmodal-meta .gm-badge.ahri.ahri-t4{color:#22a06b}
+.ahri-tier-badge.is-nopreset,.mdp .bd-ahri.is-nopreset,
+.gmodal-meta .gm-badge.ahri.is-nopreset{color:var(--mut); font-weight:700;
+  border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}

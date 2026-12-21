@@ -339,7 +339,7 @@
           <!-- 🎖 [21차 id 271] 닉네임 옆 내부티어(1下) + 솔랭 티어(엠블럼 + 다이아 · 91LP / 언랭)
                블루는 좌→우, 레드는 CSS(.team-red .name-row row-reverse)로 좌우 대칭 그대로 뒤집힌다. -->
           <span class="itier" data-itier hidden></span>
-          <span class="itier ahri" data-ahri-itier hidden aria-label="아리전용내부티어"></span>
+          <span class="itier ahri" data-ahri-itier hidden aria-label="아리티어"></span>
           <span class="stier" data-stier hidden>
             <img class="stier-emblem" data-stier-img alt="" loading="lazy">
             <b data-stier-label></b><i data-stier-lp></i>
@@ -389,6 +389,15 @@
   //   (백엔드 번들 스냅샷 매칭, 외부인은 빈 값이라 배지 자체가 안 뜬다).
   function ahriPresetOn() {
     return displayPresetOf() === 'ahri' && !!(S.snap && S.snap.app && S.snap.app.pro);
+  }
+  // 🦊 [v84.40.12b FixCode-0029] 아리티어 배지 티어색 클래스 — 0 보라·1 빨강·2 파랑·3 노랑·4 초록
+  function ahriTierCls(v) {
+    const m = /^([0-4])/.exec(String(v || '').trim());
+    return m ? ' ahri-t' + m[1] : '';
+  }
+  // [FixCode-0031①] 비프리셋은 빈칸이 아니라 '프리셋 없음'으로 표시한다(백엔드 판정 플래그)
+  function ahriMissingOf(obj) {
+    return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
   }
   function champChips(list, kind, limit) {
     if (!list || !list.length) return '';
@@ -480,6 +489,7 @@
           sub.appendChild(pill);
         }
         // 🦊 [v84.40.11b FixCode-0023] 아리전용전투력 — 기존 전투력 알약과 같은 크기·모양, 색만 다르게.
+        //   (0029 투명·티어색은 내부티어 배지만 — 전투력 알약 디자인은 유지)
         //   블루는 전투력 오른쪽, 레드는 .sub row-reverse 로 전투력 왼쪽(대칭). 소수점 1자리(FixCode-0019 동일).
         if (ahriPresetOn() && slot.ahriPower != null) {
           const apill = document.createElement('span');
@@ -508,14 +518,17 @@
       it.classList.toggle('it2', /^2/.test(v));
       it.classList.toggle('it3', /^3/.test(v));
     }
-    // 🦊 [v84.40.11b FixCode-0023] 아리전용내부티어 — 내부티어와 솔랭티어 사이(레드는 대칭 위치).
-    //   기존 배지와 크기·모양 동일, 디자인(보라-핑크)만 다르게. 조건·값 없으면 숨김.
+    // 🦊 [v84.40.11b FixCode-0023 → v84.40.12b FixCode-0029] 아리티어 — 내부티어와 솔랭티어 사이
+    //   (레드는 대칭 위치). 박스 안은 빈 색(투명·테두리형), 글자색만 티어별(0 보라~4 초록).
+    //   [FixCode-0031①] 비프리셋은 '프리셋 없음'으로 표시한다.
     const ait = $('[data-ahri-itier]', el);
     if (ait) {
       const av = (!slot.empty && ahriPresetOn()) ? String(slot.ahriTier || '').trim() : '';
-      ait.textContent = av;
-      ait.hidden = !av;
+      const missing = !slot.empty && ahriMissingOf(slot);
+      ait.textContent = av || (missing ? '프리셋 없음' : '');
+      ait.hidden = !av && !missing;
       ait.dataset.tier = av;
+      ait.className = 'itier ahri' + ahriTierCls(av) + (missing ? ' is-nopreset' : '');
     }
     const st = $('[data-stier]', el);
     if (st) {
@@ -1743,10 +1756,13 @@
         </div>`;
       p.foot.innerHTML = '<button class="ghost" type="button" data-act="close">닫기</button>';
     };
-    // 🦊 [v84.40.11b FixCode-0026] 팀뽑선정 명단의 내부티어 — 조건이면 아리전용 값·디자인으로 교체
+    // 🦊 [v84.40.11b FixCode-0026 → v84.40.12b FixCode-0029·0031①] 팀뽑선정 명단의 내부티어 —
+    //   조건이면 아리티어(투명·티어색)로 교체, 비프리셋은 '프리셋 없음'
     const tpTier = (c) => (ahriPresetOn() && c && c.ahriTier)
-      ? `<i class="tp-ahri" aria-label="아리전용내부티어">${esc(c.ahriTier)}</i>`
-      : (c && c.tier ? `<i>${esc(c.tier)}</i>` : '');
+      ? `<i class="tp-ahri${ahriTierCls(c.ahriTier)}" aria-label="아리티어">${esc(c.ahriTier)}</i>`
+      : (ahriMissingOf(c)
+        ? '<i class="tp-ahri is-nopreset" aria-label="아리티어 프리셋 없음">프리셋 없음</i>'
+        : (c && c.tier ? `<i>${esc(c.tier)}</i>` : ''));
     const teamCol = (title, list, cls, power) => `
       <div class="tp-team ${cls}">
         <h4>${title}${power != null ? ` <em>전투력 ${Number(power).toFixed(1)}</em>` : ''}</h4>
@@ -1768,10 +1784,10 @@
       if (kind === 'captains') {
         p.body.innerHTML = `<div class="tp-caps">
           <div class="tp-cap"><i>팀장 A</i><b>${esc((r.a.name || '').split('#')[0])}</b>
-            <span>${tpTier(r.a)}${(r.a.tier || (ahriPresetOn() && r.a.ahriTier)) ? ' · ' : ''}${esc(r.a.pos || '')} · ⚔${esc(r.a.pw)}</span></div>
+            <span>${tpTier(r.a)}${(r.a.tier || (ahriPresetOn() && (r.a.ahriTier || r.a.ahriPresetMissing))) ? ' · ' : ''}${esc(r.a.pos || '')} · ⚔${esc(r.a.pw)}</span></div>
           <div class="tp-vs">VS</div>
           <div class="tp-cap"><i>팀장 B</i><b>${esc((r.b.name || '').split('#')[0])}</b>
-            <span>${tpTier(r.b)}${(r.b.tier || (ahriPresetOn() && r.b.ahriTier)) ? ' · ' : ''}${esc(r.b.pos || '')} · ⚔${esc(r.b.pw)}</span></div>
+            <span>${tpTier(r.b)}${(r.b.tier || (ahriPresetOn() && (r.b.ahriTier || r.b.ahriPresetMissing))) ? ' · ' : ''}${esc(r.b.pos || '')} · ⚔${esc(r.b.pw)}</span></div>
         </div><p class="act-hint">${esc(r.why || '')}</p>`;
       } else {
         lastAvoid = r.avoid || '';

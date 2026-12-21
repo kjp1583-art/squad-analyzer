@@ -87,6 +87,15 @@
   function ahriTierOf(obj) {
     return (ahriPresetOn() && obj && obj.ahriTier) ? String(obj.ahriTier) : '';
   }
+  // 🦊 [v84.40.12b FixCode-0029] 아리티어 배지 티어색 클래스 — 0 보라·1 빨강·2 파랑·3 노랑·4 초록
+  function ahriTierCls(v) {
+    const m = /^([0-4])/.exec(String(v || '').trim());
+    return m ? ' ahri-t' + m[1] : '';
+  }
+  // [FixCode-0031①] 비프리셋은 빈칸이 아니라 '프리셋 없음'으로 표시한다(백엔드 판정 플래그)
+  function ahriMissingOf(obj) {
+    return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
+  }
   // 🎙 [v84.40.6b id 544] 브리핑 프리셋(설정 brief_preset) — 브리핑 탭 표시/숨김은 오직
   //   이 값으로만 정한다(ahri=표시, normal=숨김). 표시 데이터 프리셋(displayPreset)이
   //   아리여도 브리핑 탭은 뜨지 않는다. 스냅샷 settings.briefPreset 으로 내려온다.
@@ -230,7 +239,9 @@
       }));
     return {
       tier: (slot && slot.tier) || 'UNRANKED', tierLabel: (slot && slot.tierLabel) || '', lp: (slot && slot.lp) || 0,
-      internalTier: '', ahriTier: (slot && slot.ahriTier) || '', mainPos: (slot && slot.pos) || 'NONE', mainPosLabel: (slot && slot.posLabel) || '',
+      internalTier: '', ahriTier: (slot && slot.ahriTier) || '',
+      ahriPresetMissing: !!(slot && slot.ahriPresetMissing),
+      mainPos: (slot && slot.pos) || 'NONE', mainPosLabel: (slot && slot.posLabel) || '',
       subPos: 'NONE', subPosLabel: '', laneGames: null,
       metrics: { kda: null, dpm: null, kp: null, kp15: null, csd15: null, gd15: null },
       ranks: {}, most: champs.slice(0, 5), best: best.slice(0, 3),
@@ -487,11 +498,14 @@
             </div>`).join('')
       : `<div class="mpop-lane sub is-none" aria-label="부라인 없음"><span class="ico"></span></div>`;
     const inner = d.internalTier ? esc(d.internalTier) : '—';
-    // 🦊 [v84.40.11b FixCode-0024] 아리전용내부티어 — BLUE 닉네임 #태그 오른쪽 /
-    //   RED 닉네임 왼쪽. 0023 팀 카드 배지와 같은 디자인(.ahri-tier-badge).
+    // 🦊 [v84.40.11b FixCode-0024 → v84.40.12b FixCode-0029·0031①] 아리티어 — BLUE 닉네임
+    //   #태그 오른쪽 / RED 닉네임 왼쪽. 팀 카드와 같은 투명·티어색 배지(.ahri-tier-badge),
+    //   비프리셋은 '프리셋 없음'.
     const _ahriT = ahriTierOf(d);
     const ahriBadge = _ahriT
-      ? `<span class="ahri-tier-badge" aria-label="아리전용내부티어">${esc(_ahriT)}</span>` : '';
+      ? `<span class="ahri-tier-badge${ahriTierCls(_ahriT)}" aria-label="아리티어">${esc(_ahriT)}</span>`
+      : (ahriMissingOf(d)
+        ? '<span class="ahri-tier-badge is-nopreset" aria-label="아리티어 프리셋 없음">프리셋 없음</span>' : '');
 
     // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
     const _vs = vsStateOf(side, d);
@@ -1135,7 +1149,7 @@
           <span class="mdp-badges">
             ${tierImg}
             <span class="bd bd-soft">${tierTxt}</span>
-            ${(ahriTierOf(m) || m.internalTier) ? `<span class="bd-stack">${ahriTierOf(m) ? `<span class="bd bd-ahri" aria-label="아리전용내부티어"><i>아리전용</i>${esc(ahriTierOf(m))}</span>` : ''}${m.internalTier ? `<span class="bd bd-inner${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}</span>` : ''}
+            ${(ahriTierOf(m) || ahriMissingOf(m) || m.internalTier) ? `<span class="bd-stack">${ahriTierOf(m) ? `<span class="bd bd-ahri${ahriTierCls(ahriTierOf(m))}" aria-label="아리티어"><i>아리티어</i>${esc(ahriTierOf(m))}</span>` : (ahriMissingOf(m) ? '<span class="bd bd-ahri is-nopreset" aria-label="아리티어 프리셋 없음"><i>아리티어</i>프리셋 없음</span>' : '')}${m.internalTier ? `<span class="bd bd-inner${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}</span>` : ''}
             ${mdpLaneBadge(m.mainPos, 'main')}
             ${mdpLaneBadge(m.subPos, 'sub', m.subPosList)}
           </span>
@@ -1839,8 +1853,9 @@
     }
     box.innerHTML = rows.map((r) => {
       const [nick, tag] = String(r.name || '대기 중...').split('#');
-      const _ahriIt = ahriTierOf(r);   // [FixCode-0026] 조건이면 아리전용 값·디자인으로 교체(외부인은 기존 유지)
-      const it = _ahriIt || r.internalTier || '';
+      const _ahriIt = ahriTierOf(r);   // [FixCode-0026] 조건이면 아리티어 값·디자인으로 교체
+      const _missing = ahriMissingOf(r);   // [FixCode-0031①] 비프리셋은 '프리셋 없음'
+      const it = _ahriIt || (_missing ? '프리셋 없음' : (r.internalTier || ''));
       const mainKey = r.mainPos && POS_SVG[r.mainPos] !== undefined ? r.mainPos : 'NONE';
       const subStack = subStackOf(r);   // 아래→위: 서폿·원딜·미드·정글·탑
       const subKey = subStack.length ? subStack[0] : 'NONE';
@@ -1852,7 +1867,7 @@
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
                    data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0">
         <span class="rr-team" aria-hidden="true"></span>
-        <span class="rr-inner${it ? '' : ' is-none'}${_ahriIt ? ' ahri' : ''}"${_ahriIt ? ' aria-label="아리전용내부티어"' : ''}>${esc(it || '—')}</span>
+        <span class="rr-inner${it ? '' : ' is-none'}${(_ahriIt || _missing) ? ' ahri' : ''}${_missing ? ' is-nopreset' : ''}"${(_ahriIt || _missing) ? ` aria-label="아리티어${_missing ? ' 프리셋 없음' : ''}" data-ahri-tier="${esc(it)}" data-orig-tier="${esc(r.internalTier || '')}"` : ''}>${esc(it || '—')}</span>
         <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs" data-count="${subStack.length}">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" aria-label="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
@@ -1864,6 +1879,24 @@
         </span>
       </div>`;
     }).join('');
+    // 🦊 [v84.40.12b FixCode-0029] 대기실 아리티어 배지는 디자인 유지 —
+    //   hover 하면 즉시 원래 내부티어로 바뀌고, mouseleave 하면 아리티어로 복원된다.
+    box.querySelectorAll('.rr-inner.ahri[data-orig-tier]').forEach((badge) => {
+      badge.addEventListener('mouseenter', () => {
+        badge.textContent = badge.dataset.origTier || '—';
+        badge.classList.remove('ahri', 'is-nopreset');
+        badge.classList.toggle('is-none', !badge.dataset.origTier);
+        badge.setAttribute('aria-label', '내부티어');
+      });
+      badge.addEventListener('mouseleave', () => {
+        badge.textContent = badge.dataset.ahriTier || '—';
+        badge.classList.add('ahri');
+        badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
+        badge.classList.remove('is-none');
+        badge.setAttribute('aria-label',
+          badge.dataset.ahriTier === '프리셋 없음' ? '아리티어 프리셋 없음' : '아리티어');
+      });
+    });
   }
 
   // 팀 평균 6지표 (값이 있는 사람만 셈, 없는 지표는 null)
@@ -2459,7 +2492,7 @@
           const m = hex.selName && S.snap && S.snap.members ? S.snap.members[hex.selName] : null;
           if (!m) return null;
           return {name: m.name || hex.selName, internalTier: m.internalTier || '',
-                  ahriTier: m.ahriTier || '',
+                  ahriTier: m.ahriTier || '', ahriPresetMissing: !!m.ahriPresetMissing,
                   tierLabel: m.tierLabel || '', tier: m.tier || '', lp: m.lp,
                   mainLabel: m.mainPosLabel || '', subLabel: m.subPosLabel || '',
                   mainPos: m.mainPos || '', subPos: m.subPos || ''};
@@ -2595,9 +2628,10 @@
       if (m) {
         const lanes = [m.mainLabel || POS_LABEL[m.mainPos] || '', m.subLabel || POS_LABEL[m.subPos] || '']
           .filter((x, i, a) => x && x !== '없음' && a.indexOf(x) === i);
-        const _gmAhri = ahriTierOf(m);   // [FixCode-0026] 조건이면 아리전용 값·디자인으로 교체
-        meta.innerHTML = (_gmAhri ? `<span class="gm-badge ahri" aria-label="아리전용내부티어"><i>아리전용</i>${esc(_gmAhri)}</span>`
-          : (m.internalTier ? `<span class="gm-badge it${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''))
+        const _gmAhri = ahriTierOf(m);   // [FixCode-0026→0029] 조건이면 아리티어(투명·티어색)로 교체
+        meta.innerHTML = (_gmAhri ? `<span class="gm-badge ahri${ahriTierCls(_gmAhri)}" aria-label="아리티어"><i>아리티어</i>${esc(_gmAhri)}</span>`
+          : (ahriMissingOf(m) ? '<span class="gm-badge ahri is-nopreset" aria-label="아리티어 프리셋 없음"><i>아리티어</i>프리셋 없음</span>'
+            : (m.internalTier ? `<span class="gm-badge it${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : '')))
           + `<span class="gm-badge tier"><i>롤티어</i>${esc(m.tierLabel || '언랭')}${m.lp != null ? ' ' + esc(m.lp) + 'LP' : ''}</span>`
           + (lanes.length ? `<span class="gm-badge lane"><i>라인</i>${esc(lanes.join(' · '))}</span>` : '');
         meta.hidden = false;

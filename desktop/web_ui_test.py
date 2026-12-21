@@ -5109,7 +5109,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.12b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5464,7 +5464,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.12b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5488,7 +5488,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.12b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5512,7 +5512,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.12b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5618,7 +5618,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.12b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6495,7 +6495,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.40.11b")
+            self.assertEqual(snap["app"]["version"], "84.40.12b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6929,7 +6929,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.12b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7043,7 +7043,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.12b"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7103,7 +7103,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertLess(self.pjs.index("bd bd-ahri"), self.pjs.index("bd bd-inner"))
         self.assertIn(".mdp .bd-ahri{", self.pcss)
         # 0026 교체 표면 전수: 대기실 리스트 · 그래프 확대 모달 · 팀뽑선정
-        self.assertIn("rr-inner${it ? '' : ' is-none'}${_ahriIt ? ' ahri' : ''}", self.pjs)
+        self.assertIn("rr-inner${it ? '' : ' is-none'}${(_ahriIt || _missing) ? ' ahri' : ''}", self.pjs)
         self.assertIn(".lobby-row .rr-inner.ahri{", self.pcss)
         self.assertIn("gm-badge ahri", self.pjs)
         self.assertIn("ahriTier: m.ahriTier", self.pjs)
@@ -7163,6 +7163,236 @@ class Build38161bTest(unittest.TestCase):
         self.assertEqual(g["briefing"]["dynTimers"][0]["spawn"], None)
         self.assertTrue(g["briefing"]["dynTimers"][0]["unknown"])
 
+    # ── v84.40.12b FixCode-0029·0030 배지 디자인·아리티어 표기 ──────────
+    def test_40_12b_fixcode_0029_0030_badge_design(self):
+        app = read(os.path.join(WEB, "app.js"))
+        css = read(os.path.join(WEB, "styles.css"))
+        # 0029 메인 카드·팀뽑선정: 투명·테두리형 + 티어 글자색 0 보라~4 초록
+        self.assertIn(".itier.ahri{background:transparent", css)
+        self.assertNotIn(".itier.ahri{color:#fff", css)
+        for cls, color in (("ahri-t0", "#a259e6"), ("ahri-t1", "#f04452"),
+                           ("ahri-t2", "#3e8ef7"), ("ahri-t3", "#d9a400"),
+                           ("ahri-t4", "#22a06b")):
+            self.assertIn(".itier.ahri.%s{color:%s}" % (cls, color), css, cls)
+            self.assertIn(".tp-ahri.%s{color:%s}" % (cls, color), css, cls)
+            self.assertIn(".ahri-tier-badge.%s" % cls, self.pcss, cls)
+            self.assertIn(".mdp .bd-ahri.%s" % cls, self.pcss, cls)
+            self.assertIn(".gm-badge.ahri.%s" % cls, self.pcss, cls)
+        self.assertIn("background:transparent", self.pcss.split(".ahri-tier-badge{")[1][:300])
+        self.assertIn(".mdp .bd-ahri{background:transparent", self.pcss)
+        self.assertIn(".gmodal-meta .gm-badge.ahri{background:transparent", self.pcss)
+        # 대기실 인원 리스트만 기존 채움 디자인 유지 + hover 원래 내부티어/mouseleave 복원
+        self.assertIn(".lobby-row .rr-inner.ahri{color:#fff", self.pcss)
+        self.assertIn("linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)}",
+                      self.pcss.split(".lobby-row .rr-inner.ahri{")[1][:200])
+        self.assertIn("data-orig-tier", self.pjs)
+        self.assertIn("badge.addEventListener('mouseenter'", self.pjs)
+        self.assertIn("badge.addEventListener('mouseleave'", self.pjs)
+        self.assertIn("badge.textContent = badge.dataset.origTier", self.pjs)
+        self.assertIn("badge.textContent = badge.dataset.ahriTier", self.pjs)
+        # 0030 상세 팝업 텍스트 아리전용 → 아리티어 (예: 아리티어 1中)
+        self.assertIn("<i>아리티어</i>${esc(ahriTierOf(m))}", self.pjs)
+        self.assertNotIn("<i>아리전용</i>", self.pjs)
+        # 0031① 비프리셋 '프리셋 없음' 표면(메인·대기실·상세·매치업·팀뽑·그래프)
+        for txt in ("프리셋 없음", "ahriMissingOf", "is-nopreset"):
+            self.assertIn(txt, app, txt)
+            self.assertIn(txt, self.pjs, txt)
+        self.assertIn("ahriPresetMissing", self.src)
+
+    # ── v84.40.12b FixCode-0031① pu2grp 매칭·프리셋 우선·프리셋 없음 ────
+    def test_40_12b_fixcode_0031_preset_matching_and_pick(self):
+        ns = {"os": os, "sys": sys, "json": json, "__file__": SRC_PATH,
+              "global_alt_map": {"부계닉": "본계닉"},
+              "_AHRI_PRESET_CACHE": {"loaded": False, "full": {}, "tagless": {},
+                                     "as_of": "", "count": 0},
+              "_clan_index": lambda: {
+                  "pu2grp": {"pu-alt": "g1", "pu-main": "g1", "g1": "g1"},
+                  "grp": {"g1": {"pu-alt", "pu-main"}},
+                  "grp_names": {"g1": {"옛닉", "맛동산장인유미"}},
+                  "by_pu": {"g1": {"name": "맛동산장인 유미#Teana"}},
+                  "nm2pu": {"옛닉": "g1", "맛동산장인유미": "g1"}}}
+        for fn in ("tnorm", "get_main_name", "resource_path", "_ahri_preset_key",
+                   "_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
+            exec(self._fn(fn), ns)
+        of = ns["_ahri_preset_of"]
+        self.assertEqual(of("옛닉#KR1")["tier"], "1中", "pu2grp 그룹 닉으로 매칭")
+        self.assertEqual(of("아무닉#KR1", "pu-alt")["tier"], "1中", "puuid→pu2grp 매칭")
+        self.assertIsNone(of("Kaiser#KR0"), "비프리셋은 지어내지 않는다")
+        snap = {"teams": {"blue": {"slots": [{"name": "맛동산장인 유미#Teana"},
+                                             {"name": "Kaiser#KR0"},
+                                             {"name": "대기 중...", "empty": True}]},
+                          "red": {"slots": []}},
+                "members": {"Kaiser#KR0": {"name": "Kaiser#KR0"}},
+                "lobby": [{"name": "Kaiser#KR0"}]}
+        ns["_ahri_preset_annotate"](snap)
+        self.assertFalse(snap["teams"]["blue"]["slots"][0]["ahriPresetMissing"])
+        self.assertTrue(snap["teams"]["blue"]["slots"][1]["ahriPresetMissing"])
+        self.assertFalse(snap["teams"]["blue"]["slots"][2]["ahriPresetMissing"])
+        self.assertTrue(snap["members"]["Kaiser#KR0"]["ahriPresetMissing"])
+        self.assertTrue(snap["lobby"][0]["ahriPresetMissing"])
+        # 더미 선발: 프리셋 보유자 우선(솔랭 마스터 비프리셋보다 앞) + 주/부 일치·자리 예약
+        ns2 = {}
+        exec(self._fn("_web_demo_pick_members"), ns2)
+        pool = [{"name": "np-master", "tier": "MASTER", "lp": 900, "games": 900,
+                 "mainPos": "TOP", "ahriPreset": False},
+                {"name": "np-dia", "tier": "DIAMOND", "lp": 90, "games": 900,
+                 "mainPos": "JUNGLE", "ahriPreset": False}] + [
+                {"name": "preset%d" % i, "tier": "IRON", "lp": 0, "games": 10,
+                 "mainPos": ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"][i % 5],
+                 "ahriPreset": True} for i in range(10)]
+        picked = ns2["_web_demo_pick_members"](pool)
+        self.assertEqual(len(picked), 10)
+        self.assertTrue(all(m["ahriPreset"] for m, _l in picked),
+                        "프리셋 보유 10명이면 비프리셋은 뽑히지 않는다")
+        small = [
+            {"name": "m1", "tier": "MASTER", "games": 10, "mainPos": "TOP", "ahriPreset": True},
+            {"name": "m2", "tier": "DIAMOND", "games": 10, "mainPos": "TOP", "ahriPreset": True},
+            {"name": "m3", "tier": "EMERALD", "games": 10, "mainPos": "JUNGLE", "ahriPreset": True},
+            {"name": "m4", "tier": "MASTER", "games": 10, "mainPos": "MIDDLE", "ahriPreset": False},
+            {"name": "m5", "tier": "DIAMOND", "games": 10, "mainPos": "BOTTOM", "ahriPreset": False},
+        ]
+        got = ns2["_web_demo_pick_members"](small, size=4)
+        self.assertEqual([(m["name"], lane) for m, lane in got],
+                         [("m1", "TOP"), ("m3", "JUNGLE"), ("m4", "MIDDLE"), ("m2", "TOP")],
+                         "주라인 겹친 프리셋은 미뤄졌다가 주라인 자리로, 비프리셋이 자리를 뺏지 않는다")
+
+    # ── v84.40.12b FixCode-0031②③ 라인순서·주부/티어 단일 확정 ─────────
+    def test_40_12b_fixcode_0031_overlay_consistency(self):
+        # _declared_pos: 직접 → 본계 폴백
+        ns = {"POSITION_OF": {"본계닉": ("미드", "정글")},
+              "get_main_name": lambda n: "본계닉" if "부계" in str(n) else str(n).split("#")[0]}
+        exec(self._fn("tnorm"), ns)
+        exec(self._fn("_declared_pos"), ns)
+        self.assertEqual(ns["_declared_pos"]("부계닉#KR1"), ("미드", "정글"))
+        self.assertEqual(ns["_declared_pos"]("없는닉"), ("", ""))
+        # 동적 풀: 본계 선언 주/부 우선(실측 최다보다 앞) + 프리셋 플래그 확정
+        ns_pool = {"tnorm": ns["tnorm"], "get_main_name": ns["get_main_name"],
+                   "POSITION_OF": ns["POSITION_OF"], "_declared_pos": ns["_declared_pos"],
+                   "_POS_KOR_TO_KEY": {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE",
+                                       "원딜": "BOTTOM", "서폿": "UTILITY"},
+                   "_POS_KEY_TO_KOR": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
+                                       "BOTTOM": "원딜", "UTILITY": "서폿"},
+                   "_pos_list_from_kor": lambda t: [{"정글": "JUNGLE"}.get(t)] if t else [],
+                   "tier_of": lambda n: "2中",
+                   "_ahri_preset_of": lambda n, pu="": {"tier": "1中", "power": 7.69}}
+        exec(self._fn("_web_demo_tier_from_score"), ns_pool)
+        exec(self._fn("_web_demo_dynamic_pool"), ns_pool)
+        pool = ns_pool["_web_demo_dynamic_pool"](
+            {"by_pu": {"pu1": {"name": "부계닉#KR1", "g": 100, "w": 50,
+                               "pos": {"탑": 90, "미드": 10}}}},
+            {"부계닉": [1]}, {"부계닉": {"cur": 2000}})
+        self.assertEqual((pool[0]["mainPos"], pool[0]["subPos"]), ("MIDDLE", "JUNGLE"),
+                         "선언 주(본계 폴백)·선언 부가 실측 최다보다 우선")
+        self.assertTrue(pool[0]["ahriPreset"])
+        self.assertEqual(pool[0]["ahriTier"], "1中")
+        # 오버레이: 같은 10명 — 양팀 라인순서, 대기실·메인·상세 티어/주부 동일
+        lanes = ["UTILITY", "TOP", "MIDDLE", "JUNGLE", "BOTTOM",
+                 "BOTTOM", "UTILITY", "TOP", "MIDDLE", "JUNGLE"]
+        members_pool = []
+        for i, lane in enumerate(lanes):
+            members_pool.append({
+                "name": "맛동산장인 유미#Teana" if i == 0 else "멤버%d#KR%d" % (i, i),
+                "puuid": "pu%d" % i, "games": 100, "wins": 55, "ahri": [1],
+                "ahriPreset": i == 0, "ahriTier": "1中" if i == 0 else "",
+                "ahriPresetMissing": i != 0,
+                "tier": "DIAMOND", "lp": 100 - i, "tierLabel": "다이아몬드 2",
+                "internalTier": "2中", "mainPos": lane, "mainPosLabel": lane,
+                "subPos": "TOP" if lane != "TOP" else "JUNGLE",
+                "subPosLabel": "", "subPosList": ["TOP" if lane != "TOP" else "JUNGLE"],
+                "records": "100전 55승 45패 (55.0%)"})
+        ns_ov = {"_web_demo_dynamic_pool": lambda: members_pool,
+                 "_web_member_details": lambda b, r, icon_base="": {
+                     row[0]["name"]: {"internalTier": "3下", "mainPos": row[0]["chosen_pos_icon"],
+                                      "mainPosLabel": "", "subPos": "", "subPosLabel": "",
+                                      "subPosList": [], "metrics": {}, "most": [], "best": []}
+                     for row in list(b) + list(r)},
+                 "_web_synergy_ahri": lambda b, r: {"good": {}, "bad": {}, "nemesis": {},
+                                                    "personal": {"members": []}},
+                 "_web_power_one": lambda n, s: 5.0}
+        exec(self._fn("_web_demo_pick_members"), ns_ov)
+        exec(self._fn("_web_demo_dynamic_overlay"), ns_ov)
+        out = {"teams": {}, "ghost": {}}
+        dump = ns_ov["_web_demo_dynamic_overlay"](out, {"teams": {"blue": {}, "red": {}}})
+        self.assertIsNotNone(dump)
+        order = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
+        for side in ("blue", "red"):
+            self.assertEqual([s["pos"] for s in out["teams"][side]["slots"]], order,
+                             side + " 라인순서 탑→정글→미드→원딜→서폿")
+        blue_names = {s["name"] for s in out["teams"]["blue"]["slots"]}
+        self.assertEqual(blue_names, {m["name"] for m in members_pool[:5]},
+                         "정렬해도 팀 소속 유지")
+        lobby = {r["name"]: r for r in out["lobby"]}
+        for side in ("blue", "red"):
+            for s in out["teams"][side]["slots"]:
+                m, r = out["members"][s["name"]], lobby[s["name"]]
+                self.assertEqual(s["itier"], m["internalTier"])
+                self.assertEqual(r["internalTier"], m["internalTier"])
+                self.assertEqual((r["mainPos"], r["subPos"], r["subPosList"]),
+                                 (m["mainPos"], m["subPos"], m["subPosList"]),
+                                 "대기실 주/부 = 상세 주/부")
+                self.assertEqual(m["mainPos"], next(p["mainPos"] for p in members_pool
+                                                    if p["name"] == s["name"]),
+                                 "주포지션은 풀 확정값(자리 폴백 아님)")
+        # 프리셋 보유자는 세 표면 같은 아리티어, 비프리셋은 프리셋 없음 플래그
+        ns_ann = {"os": os, "sys": sys, "json": json, "__file__": SRC_PATH,
+                  "global_alt_map": {},
+                  "_AHRI_PRESET_CACHE": {"loaded": False, "full": {}, "tagless": {},
+                                         "as_of": "", "count": 0},
+                  "_clan_index": lambda: {}}
+        for fn in ("tnorm", "get_main_name", "resource_path", "_ahri_preset_key",
+                   "_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
+            exec(self._fn(fn), ns_ann)
+        ns_ann["_ahri_preset_annotate"](out)
+        yumi = "맛동산장인 유미#Teana"
+        self.assertEqual(out["members"][yumi]["ahriTier"], "1中")
+        self.assertEqual(lobby[yumi]["ahriTier"], "1中")
+        self.assertEqual([s for s in out["teams"]["blue"]["slots"]
+                          if s["name"] == yumi][0]["ahriTier"], "1中")
+        self.assertFalse(out["members"][yumi]["ahriPresetMissing"])
+        for nm, m in out["members"].items():
+            if nm != yumi:
+                self.assertEqual(m["ahriTier"], "", nm)
+                self.assertTrue(m["ahriPresetMissing"], nm + " 프리셋 없음")
+                self.assertTrue(lobby[nm]["ahriPresetMissing"], nm)
+
+    # ── v84.40.12b FixCode-0031④ 시너지/인간상성 역전·누락 ─────────────
+    def test_40_12b_fixcode_0031_synergy_not_inverted(self):
+        syn = {("a", "z"): [30, 21]}          # 같은 팀 30판 21승 — 양쪽 다 21승
+        for i in range(70):                    # 대기실 밖 파트너 70명(고승률)
+            syn[("m", "x%02d" % i)] = [30, 29]
+        syn[("m", "z2")] = [30, 10]            # 대기실 파트너(저승률) — 슬라이스에 잘리면 안 됨
+        idx = {"by_pu": {k: {"name": k.upper()} for k in
+                         ["a", "z", "m", "z2"] + ["x%02d" % i for i in range(70)]},
+               "pu2grp": {k: k for k in ["a", "z", "m", "z2"]},
+               "grp_names": {}, "syn": syn, "h2h": {("a", "z"): [25, 20]}}
+        ns = {"_clan_index": lambda: idx,
+              "_clan_pu": lambda pu, nm, ix: str(pu or "").lower()}
+        exec(self._fn("_web_synergy_ahri"), ns)
+        # 정렬 첫 키(a)가 뒤에 오는 순서로 배치 — 옛 코드는 여기서 승수를 뒤집었다
+        blue = [({"name": "Zed#1", "puuid": "z"}, {}), ({"name": "Mid#1", "puuid": "m"}, {})]
+        red = [({"name": "Alpha#1", "puuid": "a"}, {}), ({"name": "Ztwo#1", "puuid": "z2"}, {})]
+        out = ns["_web_synergy_ahri"](blue, red)
+        self.assertEqual([(p["a"], p["b"], p["wins"], p["wr"]) for p in out["good"]["pairs"]],
+                         [("Zed#1", "Alpha#1", 21, 70.0)], "같은 팀 승수 역전 없음")
+        self.assertEqual([(p["a"], p["b"], p["wins"]) for p in out["bad"]["pairs"]],
+                         [("Mid#1", "Ztwo#1", 10)], "역시너지도 승수 역전 없음")
+        nem = out["nemesis"]["pairs"]
+        self.assertEqual([(p["a"], p["b"], p["wins"], p["losses"]) for p in nem],
+                         [("Zed#1", "Alpha#1", 5, 20)], "인간상성은 불리한 쪽 기준 유지")
+        per = out["personal"]
+        zed_syn = {r["name"]: r for r in per["syn"]["Zed#1"]}
+        alpha_syn = {r["name"]: r for r in per["syn"]["Alpha#1"]}
+        self.assertEqual(zed_syn["Alpha#1"]["wins"], 21)
+        self.assertEqual(alpha_syn["Zed#1"]["wins"], 21, "개인별 시너지도 양쪽 같은 승수")
+        zed_h2h = {r["name"]: r for r in per["h2h"]["Zed#1"]}
+        alpha_h2h = {r["name"]: r for r in per["h2h"]["Alpha#1"]}
+        self.assertEqual((zed_h2h["Alpha#1"]["wins"], alpha_h2h["Zed#1"]["wins"]), (5, 20))
+        mid_syn = per["syn"]["Mid#1"]
+        self.assertEqual([r["name"] for r in mid_syn], ["Ztwo#1"],
+                         "[:60] 전에 대기실만 남겨 대기실 파트너가 잘리지 않는다")
+        self.assertEqual(mid_syn[0]["wins"], 10)
+        self.assertEqual(per["syn"]["Ztwo#1"][0]["name"], "Mid#1")
+        self.assertEqual(per["h2h"]["Mid#1"], [], "진짜 없을 때만 빈 목록(데이터 없음)")
 
 
 if __name__ == "__main__":
