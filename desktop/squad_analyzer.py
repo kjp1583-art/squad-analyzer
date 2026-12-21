@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.12b"
+CURRENT_VERSION = "84.41.1b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -4434,6 +4434,185 @@ def _ban_board_lines(cands, quiz=None, bp=None, limit=_BAN_LIMIT):
         lines.append(f"{i}. {c['champ']}" + (f" ← {who}" if who else "") + " — " + " · ".join(bits))
     return lines
 
+
+# ── 👻 고스트밴픽왕 — 코치 결과 → 웹 UI 탭 payload (v84.41 긴급 핫픽스) ─────────
+#   [배경] v84.37~v84.40 정식 릴리스는 _web_snapshot() 이 build_snapshot(..., ghost=) 를
+#   넘기지 않아 고스트밴픽왕 탭이 항상 빈 안내 카드였다. 여기서 코치(밴 스코어링·픽 추천)가
+#   만든 **실데이터**를 ui_state.ghost_json() 계약 모양으로 싣는다.
+#   계약: ready, mode('ban'|'pick'), bans[], picks[], enemies[], remainingBans,
+#         objective{ban,pick}, noban{champ,eng,icon,why}, meta
+_GHOST_OBJ = {
+    "ban": "상대 모스트를 막았을 때 2순위 대체 픽 낙폭 × 그 픽이 나올 확률",
+    "pick": "나의 대체 픽 대비 기대 이득",
+}
+
+
+def _ghost_conf(top, second, ne):
+    """고스트 카드 확신도 '상|중|하' — 1·2위 점수 격차와 표본(판수). coach_v2.conf_grade 와 같은 기준."""
+    try:
+        top, second, ne = float(top or 0), float(second or 0), float(ne or 0)
+    except Exception:
+        return "하"
+    if ne < 5:
+        return "하"
+    span = abs(top) or 0.0
+    gap = ((top - second) / span) if span else 0.0
+    if gap < 0.08:
+        return "하"
+    if gap >= 0.25 and ne >= 10:
+        return "상"
+    return "중"
+
+
+def _ghost_card(champ, rank, *, context="", confidence="하", tags=None, pos="", target=""):
+    """고스트 카드 1장 — ui_state.ghost_json 의 _card() 가 읽는 필드 그대로."""
+    name = str(champ or "").strip()
+    brief = {}
+    try:
+        brief = _web_champ_brief(name) if name else {}
+    except Exception:
+        brief = {}
+    return {"rank": int(rank or 1), "champ": name,
+            "eng": str((brief or {}).get("eng") or ""),
+            "icon": str((brief or {}).get("icon") or ""),
+            "context": str(context or "")[:80],
+            "confidence": confidence if confidence in ("상", "중", "하") else "하",
+            "tags": [t for t in (tags or []) if isinstance(t, dict) and t.get("t")][:5],
+            "pos": str(pos or "").upper(),
+            "target": str(target or "")}
+
+
+def _ghost_ban_cards(ban_score, score_rows=None, enemy_names=None):
+    """_ban_candidates() 랭킹(등장확률×위협도) → 고스트 밴 카드.
+       pos/target 은 그 챔프에 가장 크게 기여한 상대(행)에서 뽑는다 — 적팀 멤버별 필터가 맞게 걸린다."""
+    enemy_names = enemy_names if isinstance(enemy_names, dict) else {}
+    rows = [r for r in (score_rows or []) if isinstance(r, dict)]
+    scores = [c for c in (ban_score or []) if isinstance(c, dict) and c.get("champ")]
+    out = []
+    for i, c in enumerate(scores[:10]):
+        ch = str(c.get("champ") or "").strip()
+        if not ch:
+            continue
+        mine = [r for r in rows if tnorm(r.get("champ")) == tnorm(ch)]
+        top = max(mine, key=lambda r: float(r.get("p_show") or 0)) if mine else None
+        who, pos = "", ""
+        if top:
+            pu = str(top.get("pu") or "").strip().lower()
+            who = str(enemy_names.get(pu) or top.get("name") or "").strip()
+            pos = _POS_KOR_TO_KEY.get(str(top.get("pos") or "").strip(), "")
+            if not pos:
+                try:
+                    pg = top.get("posg") or {}
+                    if pg:
+                        pk = max(pg.items(), key=lambda x: (x[1][0] if isinstance(x[1], (list, tuple)) else x[1]))[0]
+                        pos = _POS_KOR_TO_KEY.get(str(pk).strip(), "")
+                except Exception:
+                    pos = ""
+        try:
+            p_show = float(c.get("p_show") or 0)
+        except Exception:
+            p_show = 0.0
+        try:
+            threat = float(c.get("threat") or 0)
+        except Exception:
+            threat = 0.0
+        try:
+            g = int(c.get("g") or 0)
+        except Exception:
+            g = 0
+        try:
+            wr = int(c.get("wr") or 0)
+        except Exception:
+            wr = 0
+        players = [str(x) for x in (c.get("players") or []) if str(x or "").strip()]
+        who_short = who.split("#")[0] if who else ""
+        pos_lbl = _POS_KEY_TO_KOR.get(pos, "") if pos else ""
+        ctx_bits = []
+        if who_short:
+            ctx_bits.append(f"상대 {who_short}" + (f" {pos_lbl}" if pos_lbl else "") + " 주력")
+        ctx_bits.append(f"등장 {round(p_show * 100)}%")
+        tags = [{"t": f"등장확률 {round(p_show * 100)}%", "k": "sig"},
+                {"t": f"위협도 {threat:.2f}", "k": "calm"}]
+        if g:
+            tags.append({"t": f"{g}판 {wr}%", "k": "sig"})
+        if len(players) > 1:
+            tags.append({"t": f"상대 {len(players)}명 챔프폭", "k": "sig"})
+        sy = c.get("syn") if isinstance(c.get("syn"), dict) else None
+        if sy and sy.get("with"):
+            try:
+                sywr = round(float(sy.get("wr") or 0) * 100)
+            except Exception:
+                sywr = 0
+            tags.append({"t": f"{sy.get('with')} 시너지 {sywr}%", "k": "fresh"})
+        try:
+            nxt = float(scores[i + 1].get("score") or 0) if i + 1 < len(scores) else 0.0
+        except Exception:
+            nxt = 0.0
+        conf = _ghost_conf(c.get("score"), nxt, g)
+        out.append(_ghost_card(ch, i + 1, context=" · ".join(ctx_bits), confidence=conf,
+                               tags=tags, pos=pos, target=who))
+    return out
+
+
+def _ghost_pick_cards(rec, my_pool=None, my_pos="", lane_target=""):
+    """픽 추천 순서(rec — _parse_rec_champs) → 고스트 픽 카드. 내 챔프폭 판수·승률을 태그로 붙인다."""
+    pool = {}
+    for row in (my_pool or []):
+        try:
+            nm = str(row[0] or "").strip()
+            g = int(row[1] or 0)
+            w = int(row[2] or 0)
+        except Exception:
+            continue
+        if nm:
+            pool[tnorm(nm)] = (nm, g, w)
+    pos_key = _POS_KOR_TO_KEY.get(str(my_pos or "").strip(), "")
+    pos_lbl = _POS_KEY_TO_KOR.get(pos_key, "")
+    out, seen = [], set()
+    for ch in list(rec or [])[:10]:
+        ch = str(ch or "").strip()
+        if not ch or tnorm(ch) in seen:
+            continue
+        seen.add(tnorm(ch))
+        rank = len(out) + 1
+        st = pool.get(tnorm(ch))
+        tags = [{"t": f"AI 추천 {rank}순위", "k": "calm"}]
+        if st and st[1]:
+            tags.insert(0, {"t": f"나의 {st[0]} {st[1]}판 {round(st[2] / st[1] * 100)}%", "k": "sig"})
+        if lane_target:
+            tags.append({"t": f"상대 {str(lane_target).split('#')[0]}전", "k": "human"})
+        conf = "상" if rank == 1 else ("중" if rank <= 3 else "하")
+        ctx = f"나의 {rank}순위" + (f" · {pos_lbl}" if pos_lbl else " · 포지션 미확정")
+        out.append(_ghost_card(ch, rank, context=ctx, confidence=conf, tags=tags,
+                               pos=pos_key, target=lane_target))
+    return out
+
+
+def _ghost_store(sid, mode, *, bans=None, picks=None, enemies=None, remaining_bans=None,
+                 noban=None, meta=""):
+    """gui_data['ghost'] 갱신 — 같은 판(sid)의 밴·픽 추천을 합쳐 보관한다.
+       _web_snapshot() 은 1초 폴링이라 여기(코치 결과 시점)에서만 만들고 스냅샷은 읽기만 한다."""
+    try:
+        with gui_lock:
+            prev = gui_data.get("ghost") if isinstance(gui_data.get("ghost"), dict) else {}
+            same = str(prev.get("sid") or "") == str(sid or "")
+            _bans = list(bans) if bans is not None else (list(prev.get("bans") or []) if same else [])
+            _picks = list(picks) if picks is not None else (list(prev.get("picks") or []) if same else [])
+            if not _bans and not _picks:
+                return
+            _enemies = list(enemies) if enemies is not None else (list(prev.get("enemies") or []) if same else [])
+            _noban = noban if noban is not None else (prev.get("noban") if same else None)
+            gui_data["ghost"] = {
+                "ready": True, "pro": True, "title": "고스트밴픽왕",
+                "sid": str(sid or ""), "mode": "pick" if mode == "pick" else "ban",
+                "bans": _bans, "picks": _picks, "enemies": _enemies,
+                "remainingBans": remaining_bans if mode == "ban" else None,
+                "objective": dict(_GHOST_OBJ), "noban": _noban, "meta": str(meta or ""),
+            }
+    except Exception:
+        pass
+
+
 # ── ④ 조합 결핍 정량화 (챔프 역할·특성 태그) ───────────────────────────────────
 #   [2026-11-27 지시 4️⃣] "AP 딜 부재·하드CC 부족·앞라인 부재"를 모델의 눈대중이 아니라 파이썬이 세어 준다.
 #   표에 없는 챔프는 **중립**(빈 집합) 처리 — 모르는 챔프를 '없음'으로 단정해 결핍을 지어내지 않는다.
@@ -6557,6 +6736,7 @@ def _coach_map_gate(is_custom, top_map=None, gd_map=None, queue_map=None, lobby_
                 try:
                     with gui_lock:
                         gui_data["draft_advice"] = ""; gui_data["draft_advice_ts"] = 0
+                        gui_data["ghost"] = None      # 👻 협곡 내전이 아니면 고스트밴픽왕 추천도 내린다
                 except Exception: pass
     return ok
 
@@ -6688,6 +6868,8 @@ def _draft_coach_tick(s_json, headers, base_url):
         #   (gui_data blue/red: chosen_pos_icon)로 이미 알고 있다 — 세션 값이 비면 이걸로 폴백해
         #   ep·my_pos·lane_enemy 판정에 실제 배정 포지션을 쓴다(AI가 서폿 후보를 추리할 필요 제거).
         _gpos = {}
+        _gname = {}        # 👻 [v84.41] 정규화 puuid → 대기실 로스터 표시 이름(#태그 포함)
+        _blue_pus, _red_pus = set(), set()
         try:
             with gui_lock:
                 for _sd0 in ("blue", "red"):
@@ -6695,6 +6877,11 @@ def _draft_coach_tick(s_json, headers, base_url):
                         _pu0 = str(_p0.get("puuid") or "").strip().lower()
                         _k0 = POSITION_TRANSLATE_KOR.get(str(_p0.get("chosen_pos_icon") or "").upper(), "")
                         if _pu0 and _k0 and _k0 != "선택안함": _gpos[_pu0] = _k0
+                        _key0 = str(_rpu(_p0) or "").strip().lower()
+                        _nm0 = str(_p0.get("name") or "").strip()
+                        if _key0 and _nm0: _gname[_key0] = _nm0
+                        if _key0:
+                            (_blue_pus if _sd0 == "blue" else _red_pus).add(_key0)
         except Exception: pass
         _pos_raw = _pos
         def _pos(p):
@@ -7055,13 +7242,93 @@ def _draft_coach_tick(s_json, headers, base_url):
         _DRAFT_SEEN.add(sig); _DRAFT_TRY_TS[sig] = time.time()
         if len(_DRAFT_SEEN) > 200: _DRAFT_SEEN.clear(); _DRAFT_TRY_TS.clear()
 
+        # 👻 [v84.41 긴급 핫픽스] 코치 결과 → 고스트밴픽왕 payload 재료(적팀 5명·남은 밴·노밴·진영)
+        _my_side = "BLUE" if my_pu and my_pu in _blue_pus else ("RED" if my_pu and my_pu in _red_pus else "")
+        _gh_enemies = []
+        try:
+            for _ep9 in (s_json.get("theirTeam", []) or []):
+                if not isinstance(_ep9, dict): continue
+                _k9 = str(_rpu(_ep9) or "").strip().lower()
+                _nm9 = _gname.get(_k9, "")
+                if not _nm9 and _cidx:
+                    _nm9 = str((_idx_ent(_cidx, _k9) or {}).get("name") or "").strip()
+                if not _nm9:
+                    _nm9 = str(_ep9.get("gameName") or _ep9.get("summonerName") or _ep9.get("riotIdGameName") or "").strip()
+                if not _nm9: _nm9 = f"상대 {len(_gh_enemies) + 1}"
+                _epl = _pos(_ep9) or ""
+                if _epl == "선택안함": _epl = ""
+                _gh_enemies.append({"name": _nm9, "pos": _POS_KOR_TO_KEY.get(_epl, "NONE"),
+                                    "posLabel": _epl or "없음"})
+        except Exception:
+            _gh_enemies = []
+        _gh_enemies = _gh_enemies[:5]
+        _enemy_disp = {}
+        try:
+            for _pu9 in enemy_pus:
+                _k9 = str(_pu9 or "").strip().lower()
+                if not _k9: continue
+                _enemy_disp[_k9] = (_gname.get(_k9)
+                                    or str((_idx_ent(_cidx, _k9) or {}).get("name") or "").strip() or _k9)
+        except Exception:
+            pass
+        _rem_bans = None
+        try:
+            _my_cells = {p.get("cellId") for p in (s_json.get("myTeam") or []) if isinstance(p, dict)}
+            _rem_bans = 0
+            for _al9 in (s_json.get("actions", []) or []):
+                for _ac9 in (_al9 if isinstance(_al9, list) else []):
+                    if (isinstance(_ac9, dict) and _ac9.get("type") == "ban"
+                            and not _ac9.get("completed") and _ac9.get("actorCellId") in _my_cells):
+                        _rem_bans += 1
+        except Exception:
+            _rem_bans = None
+        _gh_noban = None
+        try:
+            if _nb_list:
+                _nch = str(_nb_list[0] or "").strip()
+                if _nch:
+                    _nb_brief = _web_champ_brief(_nch)
+                    _gh_noban = {"champ": _nch, "eng": _nb_brief.get("eng") or "",
+                                 "icon": _nb_brief.get("icon") or "",
+                                 "why": "이번 판 노밴 선언" + (" · 1페이즈 밴 불가" if _nb_hard else "")}
+        except Exception:
+            _gh_noban = None
+        _gh_side = (f"{_my_side} 진영 · " if _my_side else "")
+        _gh_n_enemy = len(_gh_enemies) or len(enemy_pus)
+        _gh_meta_ban = f"{_gh_side}밴 {ban_phase}페이즈 · 상대 {_gh_n_enemy}명"
+        _gh_meta_pick = (f"{_gh_side}픽 차례"
+                         + (f" · {my_pos}" if my_pos and my_pos != "선택안함" else "")
+                         + f" · 상대 {_gh_n_enemy}명")
+        _lane_target = ""
+        try:
+            _lp = str(lane_enemy_pu or "").strip().lower()
+            _lane_target = _enemy_disp.get(_lp, "") if _lp else ""
+            if not _lane_target and my_pos and my_pos != "선택안함":
+                _pk9 = _POS_KOR_TO_KEY.get(my_pos, "")
+                for _ge in _gh_enemies:
+                    if _pk9 and _ge.get("pos") == _pk9:
+                        _lane_target = _ge.get("name") or ""
+                        break
+        except Exception:
+            _lane_target = ""
+
         def _work():
             _DRAFT_BUSY[0] = True
             try:
+                # 👻 [v84.41 긴급 핫픽스] 밴 추천 — LLM 문장을 기다리지 않고 구조화 스코어(ban_score)로 바로 올린다.
+                #    (고스트밴픽왕 탭이 "분석 중" 동안에도 비어 보이지 않게 · 스냅샷 1초 폴링은 읽기만)
+                if mode == "ban" and ban_score:
+                    try:
+                        _gcards = _ghost_ban_cards(ban_score, _score_rows, _enemy_disp)
+                        if _gcards:
+                            _ghost_store(_sid, "ban", bans=_gcards, enemies=_gh_enemies,
+                                         remaining_bans=_rem_bans, noban=_gh_noban, meta=_gh_meta_ban)
+                    except Exception: pass
                 with gui_lock:
                     gui_data["draft_advice"] = "🚫 밴 분석 중…" if mode == "ban" else "🧠 픽 분석 중…"
                     gui_data["draft_advice_ts"] = time.time()
-                txt = _draft_advise(ctx, _my_champ_pool(MY_RIOT_NAME[0], pos=(ctx.get("pos") if ctx.get("pos_known") else "")))
+                _pool_rows = _my_champ_pool(MY_RIOT_NAME[0], pos=(ctx.get("pos") if ctx.get("pos_known") else ""))
+                txt = _draft_advise(ctx, _pool_rows)
                 # 🧭 [2026-09-09] 픽 추천인데 내 포지션을 못 잡았으면 카드 첫 줄에 안내(칩을 눌러 지정)
                 try:
                     if mode == "pick" and txt and not ctx.get("pos_known") and not str(txt).lstrip().startswith(("⚠️", "⏳", "🔐", "✅")):
@@ -7093,6 +7360,12 @@ def _draft_coach_tick(s_json, headers, base_url):
                         _rc = _parse_rec_champs(_split_reason(txt)[0])   # 근거 줄의 번호를 챔프로 오인하지 않게 요약부만
                         if _rc: _COACH_LAST[mode] = {"rec": _rc, "ts": time.time(),
                                                      "sent": False, "who": ctx.get("me") or ""}
+                        # 👻 [v84.41 긴급 핫픽스] 픽 추천 → 고스트밴픽왕 픽 카드(순서·내 챔프폭 판수/승률 태그)
+                        if _rc and mode == "pick":
+                            _gcards = _ghost_pick_cards(_rc, _pool_rows, my_pos, _lane_target)
+                            if _gcards:
+                                _ghost_store(_sid, "pick", picks=_gcards, enemies=_gh_enemies,
+                                             meta=_gh_meta_pick)
                 except Exception: pass
                 # 🔁 [2026-07-31] '잠시 후 다시 시도' 문구도 정상 답변으로 취급해 서명을 안 지우던 탓에
                 #    그 판은 끝까지 재시도가 안 됐다(2페이즈 밴 무응답의 체감 증상).
@@ -15491,9 +15764,15 @@ def lcu_core_backend_loop():
                 try:
                     with gui_lock:
                         gui_data["draft_advice"] = ""; gui_data["draft_advice_ts"] = 0
+                        gui_data["ghost"] = None      # 👻 [v84.41] 게임 진입 = 밴픽 끝 → 고스트 추천 정리
                 except Exception: pass
             was_in_prog = _in_prog_now
             if current_phase != "ChampSelect": _COACH_MAP_GATE[0] = None   # 다음 챔프셀렉트에서 맵 판정 로그를 다시 한 번 남긴다
+            # 👻 [v84.41] 밴픽을 벗어나면(닷지·로비) 고스트밴픽왕 추천도 내린다 — 지난 판 카드가 남지 않게
+            if current_phase != "ChampSelect" and gui_data.get("ghost"):
+                try:
+                    with gui_lock: gui_data["ghost"] = None
+                except Exception: pass
             # 🛡️ [v81.67] 자동 업데이트 재시작 게이트용 미러 — 게임/기록 중이면 업데이터가 재시작을 연기.
             _now_live = bool(_in_prog_now or active_recording_id or current_phase == "ChampSelect")
             if _now_live and not _LIVE_GAME[0]: _LIVE_SINCE[0] = time.time(); _LIVE_STUCK_LOGGED[0] = False   # 라이브 시작 시각
@@ -19514,7 +19793,8 @@ def _web_snapshot():
         return {"ok": False, "error": "ui_state 없음"}
     _keys = ("status", "bans", "blue", "red", "pos_synergy", "neg_synergy", "nemesis_synergy",
              "blue_win_rate", "red_win_rate", "blue_ban_advice_list", "red_ban_advice_list",
-             "draft_advice", "draft_advice_ts", "achievements")
+             "draft_advice", "draft_advice_ts", "achievements",
+             "ghost")      # 👻 [v84.41 긴급 핫픽스] 코치가 만든 고스트밴픽왕 payload(읽기만 — 계산 없음)
     with gui_lock:
         _gui = {k: (list(v) if isinstance(v, list) else v) for k, v in gui_data.items() if k in _keys}
     try:
@@ -19530,6 +19810,7 @@ def _web_snapshot():
         kor_to_eng=CHAMP_KOR_TO_ENG, ddragon=DDRAGON_VERSION, power_fn=_web_power_one,
         user=(MY_RIOT_NAME[0] or ""), mode="web", lock_champ=_web_locked_champs(),
         member_detail=_member_detail, champ_icon_base="assets/champs",
+        ghost=_gui.get("ghost"),                    # 👻 [v84.41] 고스트밴픽왕 실데이터 배선(핫픽스 전 누락)
         pro=_web_pro_user(), tier_fn=tier_of)      # 🎖 [21차 id 271] 카드에 내부티어 표기
     # 🦊 [v84.38.14b id 450·452] 아리 프리셋 전용 시너지 3종(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)
     try:

@@ -2032,7 +2032,10 @@
     return !!(a && a.pro);
   }
   function defaultView() {
-    return proUser() ? 'ghost' : 'lobby';
+    // 👻 [v84.41 긴급 핫픽스] 스해분PRO 라도 고스트밴픽왕 데이터가 준비 전(ready=false)이면
+    //    빈 탭 대신 대기실로 연다 — 추천이 실려 오면 그때 고스트 탭으로 넘어갈 수 있다.
+    const sn = S.snap;
+    return proUser() && sn && sn.ghost && sn.ghost.ready ? 'ghost' : 'lobby';
   }
 
   function setTab(view) {
