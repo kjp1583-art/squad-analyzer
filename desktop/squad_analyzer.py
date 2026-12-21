@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.2b"
+CURRENT_VERSION = "84.41.3b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -18382,11 +18382,59 @@ _POS_KOR_TO_KEY = {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE", "원딜
 _POS_KEY_TO_KOR = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"}
 
 
+def _merge_member_agg(ents):
+    """[v84.41.3b FixCode-0034] 계정별로 쪼개진 멤버 집계들을 한 사람으로 합산한다.
+       상세 팝업이 부계 1판만 잡던 문제 — 전적·모스트·라인·지표 전부 같은 사람 기준으로."""
+    ents = [e for e in (ents or []) if isinstance(e, dict)]
+    if not ents:
+        return None
+    if len(ents) == 1:
+        return ents[0]
+    out = {"name": "", "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
+           "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
+           "champs": {}, "pos": {}, "posx": {}, "recent": [], "pus": set(), "names": set()}
+    _best_g = -1
+    for e in ents:
+        if int(e.get("g") or 0) > _best_g:
+            _best_g = int(e.get("g") or 0); out["name"] = e.get("name") or ""
+        for _k in ("g", "w", "tk", "td", "ta", "kda_n", "dpm_n", "kp_n"):
+            out[_k] += int(e.get(_k) or 0)
+        for _k in ("dpm_s", "kp_s"):
+            out[_k] += float(e.get(_k) or 0.0)
+        out["pus"] |= set(e.get("pus") or ())
+        out["names"] |= set(e.get("names") or ())
+        if e.get("name"):
+            out["names"].add(tnorm(e["name"]))
+        for _ck, _c in (e.get("champs") or {}).items():
+            _t = out["champs"].setdefault(_ck, {"name": _c.get("name") or _ck, "n": 0, "w": 0})
+            _t["n"] += int(_c.get("n") or 0); _t["w"] += int(_c.get("w") or 0)
+        for _ps, _n in (e.get("pos") or {}).items():
+            out["pos"][_ps] = out["pos"].get(_ps, 0) + int(_n or 0)
+        for _ps, _pe in (e.get("posx") or {}).items():
+            _t = out["posx"].setdefault(_ps, {"n": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
+                                              "dmg_s": 0.0, "mins_s": 0.0, "dpm_n": 0,
+                                              "kp_s": 0.0, "kp_n": 0, "champs": {}})
+            for _k in ("n", "w", "tk", "td", "ta", "kda_n", "dpm_n", "kp_n"):
+                _t[_k] += int(_pe.get(_k) or 0)
+            for _k in ("dmg_s", "mins_s", "kp_s"):
+                _t[_k] += float(_pe.get(_k) or 0.0)
+            for _ck, _c in (_pe.get("champs") or {}).items():
+                _tc = _t["champs"].setdefault(_ck, {"name": _c.get("name") or _ck, "n": 0, "w": 0})
+                _tc["n"] += int(_c.get("n") or 0); _tc["w"] += int(_c.get("w") or 0)
+        out["recent"].extend(e.get("recent") or [])
+    out["recent"] = out["recent"][-100:]
+    return out
+
+
 def _web_member_agg_build():
-    """CLASSIC_NORMAL 시트 → {puuid: {name, g, tk, td, ta, kda_n, dpm_s, dpm_n, kp_s, kp_n,
+    """CLASSIC_NORMAL 시트 → {사람키/계정 puuid: {name, g, w, tk, td, ta, kda_n, dpm_s, dpm_n, kp_s, kp_n,
        champs: {eng: {name, n, w}}, pos: {한글포지션: 판수},
        posx: {한글포지션: {n·w·kda·dpm·kp·champs}} (10차 id 188 라인별 상세),
-       recent: [{win, champ, pos}] 최근 12판}}. 실패하면 {}."""
+       recent: [{win, champ, pos}] 최근 100판, pus, names}}.
+       [v84.41.3b FixCode-0034] 집계 키는 계정 puuid가 아니라 사람 단위 그룹키 —
+       본계·부계·닉변 사슬(LINK_ACCOUNT 연결 요소)을 한 사람으로 합산해 팀 카드 전적과 맞춘다.
+       결과 미확정(승/패 아님) 행 제외 + 같은 판 같은 사람 중복행 1회만 (팀 카드 집계와 동일 규칙).
+       실패하면 {}."""
     out = {}
     try:
         if not global_spreadsheet: return out
@@ -18398,23 +18446,57 @@ def _web_member_agg_build():
         ci = lambda n: h.index(n) if n in h else -1
         c_pu, c_nm, c_ch, c_rs = ci("PUUID"), ci("소환사명"), ci("챔피언"), ci("결과")
         c_kd, c_dmg, c_met, c_pos = ci("KDA"), ci("딜량"), ci("지표"), ci("포지션")
+        c_gid = ci("게임ID")
         if min(c_pu, c_ch, c_rs) < 0: return out
         _valid_pos = set(_POS_KOR_TO_KEY.keys())
+        # 1회전: (puuid, 닉)만 훑어 사람키를 만든다 (_clan_index와 같은 방식)
+        _nm_by_pu = {}
+        for _r1 in rows[1:]:
+            if len(_r1) <= c_pu: continue
+            _pu1 = str(_r1[c_pu]).strip().lower()
+            _nm1 = str(_r1[c_nm]).strip() if 0 <= c_nm < len(_r1) else ""
+            if _pu1 and _nm1: _nm_by_pu[_pu1] = _nm1
+        try:
+            _link_rows = []
+            try:
+                _ltab = global_spreadsheet.worksheet("LINK_ACCOUNT")
+                _link_rows = (get_sheet_data_cached(_ltab) or [])[1:]
+            except Exception: pass
+            _grp_by_nm = _dep_link_groups(global_alt_map, _link_rows)
+        except Exception:
+            _grp_by_nm = {}
+        _pu2grp, _grp_pus, _grp_names = _person_alias_map(_nm_by_pu, _grp_by_nm)
+        _seen_game_person = set()
         for r in rows[1:]:
             if len(r) <= max(c_pu, c_ch, c_rs): continue
             pu = str(r[c_pu]).strip().lower()
             if not pu: continue
-            nm = str(r[c_nm]).strip() if 0 <= c_nm < len(r) else ""
-            ent = out.get(pu)
-            if ent is None:
-                ent = {"name": nm, "g": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
-                       "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
-                       "champs": {}, "pos": {}, "posx": {}, "recent": []}
-                out[pu] = ent
-            ent["g"] += 1
-            if nm: ent["name"] = nm
-            ch = str(r[c_ch]).strip() if c_ch < len(r) else ""
             res = str(r[c_rs]).strip() if c_rs < len(r) else ""
+            if res not in ("승리", "패배"): continue   # 무효·미확정 행 제외 (팀 카드와 동일)
+            _pk = _pu2grp.get(pu, pu)                  # 부계·옛 계정 → 같은 사람 키
+            _gid = str(r[c_gid]).strip() if 0 <= c_gid < len(r) else ""
+            if _gid:
+                if (_gid, _pk) in _seen_game_person: continue
+                _seen_game_person.add((_gid, _pk))
+            nm = str(r[c_nm]).strip() if 0 <= c_nm < len(r) else ""
+            ent = out.get(_pk)
+            if ent is None:
+                ent = {"name": nm, "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
+                       "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
+                       "champs": {}, "pos": {}, "posx": {}, "recent": [],
+                       "pus": set(_grp_pus.get(_pk) or {pu}),
+                       "names": set(_grp_names.get(_pk) or ()), "_nmg": {}}
+                out[_pk] = ent
+                for _alias_pu in ent["pus"]:           # 어느 계정 puuid로 물어도 같은 사람
+                    out.setdefault(_alias_pu, ent)
+            out.setdefault(pu, ent)
+            ent["pus"].add(pu)
+            if nm: ent["names"].add(tnorm(nm))
+            ent["g"] += 1
+            ent["w"] += (res == "승리")
+            if nm:
+                ent["_nmg"][nm] = ent["_nmg"].get(nm, 0) + 1
+            ch = str(r[c_ch]).strip() if c_ch < len(r) else ""
             win = (res == "승리")
             _ck = ""
             if ch:
@@ -18477,6 +18559,10 @@ def _web_member_agg_build():
                 # [v84.38.04b id 393] 아리 프리셋 최근 내전 100판 집계용으로 100판까지 보관
                 if len(ent["recent"]) > 100:
                     del ent["recent"][0]
+        for _ent in {id(_e): _e for _e in out.values()}.values():
+            _nmg = _ent.pop("_nmg", {})
+            if _nmg:
+                _ent["name"] = max(_nmg.items(), key=lambda kv: kv[1])[0]   # 대표닉 = 가장 많이 뛴 닉
     except Exception:
         pass
     return out
@@ -18931,10 +19017,27 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
         pu = str(p.get("puuid") or "").strip().lower()
         e = agg.get(pu) if pu else None
         if e is None and agg:
-            key = tnorm(get_main_name(name))
+            # [v84.41.3b FixCode-0034] 이름 폴백도 첫 항목만 잡지 않는다 — LINK 그룹 닉이
+            # 하나라도 겹치는 집계를 전부 모아 한 사람으로 합산한다 (부계 1판만 보이던 문제).
+            try:
+                _link_grp = _dep_link_groups(global_alt_map, ())
+            except Exception:
+                _link_grp = {}
+            _keys = {tnorm(name), tnorm(get_main_name(name))}
+            for _k in list(_keys):
+                _keys |= _link_grp.get(_k, set())
+            _keys.discard("")
+            _hits, _hit_ids = [], set()
             for ent in agg.values():
-                if tnorm(get_main_name(ent.get("name") or "")) == key:
-                    e = ent; break
+                if id(ent) in _hit_ids:
+                    continue
+                _ent_keys = set(ent.get("names") or ())
+                if ent.get("name"):
+                    _ent_keys.add(tnorm(ent["name"]))
+                    _ent_keys.add(tnorm(get_main_name(ent["name"])))
+                if _ent_keys & _keys:
+                    _hits.append(ent); _hit_ids.add(id(ent))
+            e = _merge_member_agg(_hits)
         it = tier_of(name) or tier_of(get_main_name(name)) or ""
         # [v84.40.12b FixCode-0031③] 주/부 확정 한 곳(_declared_pos: 직접 → 본계 폴백)
         _dp = globals().get("_declared_pos")
@@ -19062,6 +19165,9 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             "subPos": sub_pos, "subPosLabel": sub_label or "",
             "subPosList": _sub_list,
             "laneGames": lane_games,
+            "games": int(e.get("g") or 0) if e else 0,
+            "wins": int(e.get("w") or 0) if e else 0,
+            "losses": (int(e.get("g") or 0) - int(e.get("w") or 0)) if e else 0,
             "metrics": metrics, "most": most[:5], "best": best[:3], "ahri": ahri[:10],
             "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,
         }

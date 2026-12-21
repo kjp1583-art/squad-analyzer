@@ -5111,7 +5111,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5466,7 +5466,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5490,7 +5490,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5514,7 +5514,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5620,7 +5620,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6497,7 +6497,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.41.2b")
+            self.assertEqual(snap["app"]["version"], "84.41.3b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6931,7 +6931,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7046,7 +7046,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7730,7 +7730,87 @@ class FixCode0033SubLaneAllTest(unittest.TestCase):
         tail = self.css.split("[v84.41.2b FixCode-0033]", 1)[1]
         self.assertIn(".mpop-sublanes{min-width:0; max-width:100%}", tail)
         self.assertIn(".mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}", tail)
-        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+
+class FixCode0034PersonGroupAggTest(unittest.TestCase):
+    """[v84.41.3b FixCode-0034] 상세 팝업 집계 사람 단위 그룹키 합산.
+       본계 549전 + 부계 1전 = 상세 550전 (팀 카드와 일치), 모스트도 본계 기준."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+
+    def _fn(self, name):
+        tree = ast.parse(self.src)
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name == name:
+                return ast.get_source_segment(self.src, node)
+        raise AssertionError(name)
+
+    def _ns(self, rows, link_rows):
+        class _Tab:
+            pass
+        class _Sheet:
+            def worksheet(self, name):
+                assert name == "LINK_ACCOUNT"
+                return _Tab()
+        def _data(tab):
+            return rows if tab is rows_tab else link_rows
+        rows_tab = _Tab()
+        ns = {"re": re, "time": __import__("time"), "threading": __import__("threading"),
+              "global_spreadsheet": _Sheet(), "global_alt_map": {},
+              "_POS_KOR_TO_KEY": {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE",
+                                  "원딜": "BOTTOM", "서폿": "UTILITY"},
+              "get_worksheet_cached": lambda ss, name: rows_tab,
+              "get_sheet_data_cached": _data,
+              "get_champ_eng_name": lambda ch: {"카르마": "Karma", "유미": "Yuumi"}.get(ch, ch),
+              "_fix_pack_minutes": lambda o: None,
+              "tnorm": lambda x: str(x or "").split("#")[0].replace(" ", "").strip().lower()}
+        for fn in ("_dep_link_groups", "_person_alias_map", "_merge_member_agg", "_web_member_agg_build"):
+            exec(self._fn(fn), ns)
+        return ns
+
+    def test_person_group_550(self):
+        head = ["게임ID", "소환사명", "PUUID", "챔피언", "결과", "KDA", "딜량", "지표", "포지션"]
+        rows = [head]
+        for i in range(549):   # 본계 549전 (263승 가정 중 앞 262승)
+            rows.append([f"g{i}", "맛동산장인유미#KR1", "pu-main", "유미",
+                         "승리" if i < 262 else "패배", "1/1/10", "10000", "m30|kp50", "서폿"])
+        rows.append(["g-alt", "부계유미#KR1", "pu-alt", "카르마", "패배", "0/5/2", "3000", "m30|kp20", "서폿"])
+        # 무효 3판 + 같은 판 중복행은 제외돼야 550이 된다
+        for i in range(3):
+            rows.append([f"g-bad{i}", "맛동산장인유미#KR1", "pu-main", "유미", "결과 대기", "", "", "", "서폿"])
+        rows.append(["g0", "부계유미#KR1", "pu-alt", "카르마", "승리", "", "", "", "서폿"])
+        link = [["본계정", "부계정"], ["맛동산장인유미#KR1", "부계유미#KR1"]]
+        agg = self._ns(rows, link)["_web_member_agg_build"]()
+        e_main, e_alt = agg["pu-main"], agg["pu-alt"]
+        self.assertIs(e_main, e_alt, "어느 계정으로 물어도 같은 사람 집계")
+        self.assertEqual((e_main["g"], e_main["w"]), (550, 262))
+        self.assertEqual(e_main["champs"]["Yuumi"]["n"], 549)
+        self.assertEqual(e_main["champs"]["Karma"]["n"], 1)
+        self.assertEqual(e_main["pos"]["서폿"], 550)
+        self.assertEqual(e_main["name"], "맛동산장인유미#KR1")
+
+    def test_merge_split_ents(self):
+        ns = {"tnorm": lambda x: str(x or "").split("#")[0].strip().lower()}
+        exec(self._fn("_merge_member_agg"), ns)
+        a = {"name": "본계#1", "g": 549, "w": 262, "champs": {"Yuumi": {"name": "유미", "n": 549, "w": 262}},
+             "pos": {"서폿": 549}, "posx": {}, "recent": [{"win": True, "champ": "유미", "pos": "서폿"}]}
+        b = {"name": "부계#1", "g": 1, "w": 0, "champs": {"Karma": {"name": "카르마", "n": 1, "w": 0}},
+             "pos": {"서폿": 1}, "posx": {}, "recent": [{"win": False, "champ": "카르마", "pos": "서폿"}]}
+        m = ns["_merge_member_agg"]([a, b])
+        self.assertEqual((m["g"], m["w"], m["pos"]["서폿"]), (550, 262, 550))
+        self.assertEqual(m["champs"]["Yuumi"]["n"], 549)
+
+    def test_wiring(self):
+        build = self._fn("_web_member_agg_build")
+        self.assertIn("_person_alias_map(_nm_by_pu, _grp_by_nm)", build)
+        self.assertIn('res not in ("승리", "패배")', build)
+        details = self._fn("_web_member_details")
+        self.assertIn("_merge_member_agg(_hits)", details)
+        self.assertIn('"games": int(e.get("g")', details)
+        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
