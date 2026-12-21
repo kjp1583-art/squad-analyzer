@@ -819,7 +819,13 @@ def ghost_json(ghost):
                  "source": _s(_bf.get("source"), 10) if _bf.get("source") in ("live", "demo") else "",
                  "startedAt": _num(_bf.get("startedAt"), 0),
                  "gameTime": _num(_bf.get("gameTime"), 0) if _bf.get("gameTime") is not None else None,
-                 "gameTimeAt": _num(_bf.get("gameTimeAt"), 0)}
+                 "gameTimeAt": _num(_bf.get("gameTimeAt"), 0),
+                 # [v84.40.11b FixCode-0028] 처치 확정 타이머(용·바론) — spawn None=타입 미상
+                 "dynTimers": [{"cat": _s(d.get("cat"), 10), "label": _s(d.get("label"), 10),
+                                "spawn": (_num(d.get("spawn"), 0) if d.get("spawn") is not None else None),
+                                "killAt": _num(d.get("killAt"), 0),
+                                "unknown": bool(d.get("unknown"))}
+                               for d in (_bf.get("dynTimers") or [])[:4] if isinstance(d, dict)]}
     if not ready:
         return {"ready": False, "pro": bool(g.get("pro", True)), "title": "고스트밴픽왕",
                 "briefing": _briefing,

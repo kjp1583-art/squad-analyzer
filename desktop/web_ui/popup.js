@@ -78,6 +78,15 @@
     const st = S.snap && S.snap.settings;
     return st && st.displayPreset === 'ahri' ? 'ahri' : 'yumi';
   }
+  // 🦊 [v84.40.11b FixCode-0023~0026] 아리전용내부티어 표시 조건 —
+  //   고스트밴픽왕 구독(app.pro) + 아리 데이터 프리셋일 때만. 값은 스냅샷 ahriTier
+  //   (백엔드 번들 매칭, 외부인은 빈 값). proUser 는 아래쪽 함수 선언이라 호이스팅된다.
+  function ahriPresetOn() {
+    return displayPreset() === 'ahri' && proUser();
+  }
+  function ahriTierOf(obj) {
+    return (ahriPresetOn() && obj && obj.ahriTier) ? String(obj.ahriTier) : '';
+  }
   // 🎙 [v84.40.6b id 544] 브리핑 프리셋(설정 brief_preset) — 브리핑 탭 표시/숨김은 오직
   //   이 값으로만 정한다(ahri=표시, normal=숨김). 표시 데이터 프리셋(displayPreset)이
   //   아리여도 브리핑 탭은 뜨지 않는다. 스냅샷 settings.briefPreset 으로 내려온다.
@@ -221,7 +230,7 @@
       }));
     return {
       tier: (slot && slot.tier) || 'UNRANKED', tierLabel: (slot && slot.tierLabel) || '', lp: (slot && slot.lp) || 0,
-      internalTier: '', mainPos: (slot && slot.pos) || 'NONE', mainPosLabel: (slot && slot.posLabel) || '',
+      internalTier: '', ahriTier: (slot && slot.ahriTier) || '', mainPos: (slot && slot.pos) || 'NONE', mainPosLabel: (slot && slot.posLabel) || '',
       subPos: 'NONE', subPosLabel: '', laneGames: null,
       metrics: { kda: null, dpm: null, kp: null, kp15: null, csd15: null, gd15: null },
       ranks: {}, most: champs.slice(0, 5), best: best.slice(0, 3),
@@ -478,6 +487,11 @@
             </div>`).join('')
       : `<div class="mpop-lane sub is-none" aria-label="부라인 없음"><span class="ico"></span></div>`;
     const inner = d.internalTier ? esc(d.internalTier) : '—';
+    // 🦊 [v84.40.11b FixCode-0024] 아리전용내부티어 — BLUE 닉네임 #태그 오른쪽 /
+    //   RED 닉네임 왼쪽. 0023 팀 카드 배지와 같은 디자인(.ahri-tier-badge).
+    const _ahriT = ahriTierOf(d);
+    const ahriBadge = _ahriT
+      ? `<span class="ahri-tier-badge" aria-label="아리전용내부티어">${esc(_ahriT)}</span>` : '';
 
     // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
     const _vs = vsStateOf(side, d);
@@ -499,7 +513,7 @@
         <section class="mpop-hero">
           <span class="mpop-role">${POS_SVG[mainKey] || ''}<i>${esc(POS_LABEL[mainKey] || '선택')}</i></span>
           <div class="mpop-id">
-            <div class="mpop-name"><b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}</div>
+            <div class="mpop-name">${side === 'red' ? ahriBadge : ''}<b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}${side === 'blue' ? ahriBadge : ''}</div>
             <div class="mpop-tierline">
               ${tierImg}
               <b>${esc(d.tierLabel || '언랭')}</b>
@@ -686,7 +700,7 @@
     }
     cell.classList.remove('mpop-ghost');
     const _opp = S[side === 'blue' ? 'red' : 'blue'];
-    const slotSig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset()]);
+    const slotSig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset(), ahriPresetOn()]);
     const sig = JSON.stringify([slotSig, _opp ? _opp.idx : null]);   // [v84.38.10b id 424] 반대쪽 창 열림/닫힘도 다시 그린다
     if (cur) {
       // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.
@@ -1121,7 +1135,7 @@
           <span class="mdp-badges">
             ${tierImg}
             <span class="bd bd-soft">${tierTxt}</span>
-            ${m.internalTier ? `<span class="bd bd-inner${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}
+            ${(ahriTierOf(m) || m.internalTier) ? `<span class="bd-stack">${ahriTierOf(m) ? `<span class="bd bd-ahri" aria-label="아리전용내부티어"><i>아리전용</i>${esc(ahriTierOf(m))}</span>` : ''}${m.internalTier ? `<span class="bd bd-inner${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}</span>` : ''}
             ${mdpLaneBadge(m.mainPos, 'main')}
             ${mdpLaneBadge(m.subPos, 'sub', m.subPosList)}
           </span>
@@ -1177,7 +1191,7 @@
     //   · 지표 숫자만 바뀌었으면 카드 6장만 갈아 끼운다(이미지 다시 읽기·레이아웃 재구성 없음).
     //   · 정말 바뀌었으면 창은 그대로 두고 내용만 바꿔 끼운다(열림 애니메이션 재생 안 함).
     //   · 처음 열 때는 '숨긴 채로 내용·자리를 먼저 잡고' → 보인다(빈 창이 번쩍이지 않는다).
-    const sig = JSON.stringify([m, displayPreset(), abcScope()], (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
+    const sig = JSON.stringify([m, displayPreset(), abcScope(), ahriPresetOn()], (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
     const prev = st.querySelector('.mdp');
     // 🏗️ [23차 id 289] 계속 켰다 껐다 하면 전체 화면이 깜빡이던 문제 — 닫을 때 DOM을
     //   통째로 버리면 다시 열 때마다 챔피언 이미지 수십 장과 큰 팝업 레이아웃을 새로
@@ -1816,7 +1830,7 @@
       if (h > 20) box.style.setProperty('--lrow-h', h.toFixed(1) + 'px');
     }
     box.classList.toggle('is-filtered', filtered);
-    const sig = JSON.stringify([rows, filtered, f]);
+    const sig = JSON.stringify([rows, filtered, f, ahriPresetOn()]);
     if (box._sig === sig) return;
     box._sig = sig;
     if (!rows.length) {
@@ -1825,7 +1839,8 @@
     }
     box.innerHTML = rows.map((r) => {
       const [nick, tag] = String(r.name || '대기 중...').split('#');
-      const it = r.internalTier || '';
+      const _ahriIt = ahriTierOf(r);   // [FixCode-0026] 조건이면 아리전용 값·디자인으로 교체(외부인은 기존 유지)
+      const it = _ahriIt || r.internalTier || '';
       const mainKey = r.mainPos && POS_SVG[r.mainPos] !== undefined ? r.mainPos : 'NONE';
       const subStack = subStackOf(r);   // 아래→위: 서폿·원딜·미드·정글·탑
       const subKey = subStack.length ? subStack[0] : 'NONE';
@@ -1837,7 +1852,7 @@
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
                    data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0">
         <span class="rr-team" aria-hidden="true"></span>
-        <span class="rr-inner${it ? '' : ' is-none'}">${esc(it || '—')}</span>
+        <span class="rr-inner${it ? '' : ' is-none'}${_ahriIt ? ' ahri' : ''}"${_ahriIt ? ' aria-label="아리전용내부티어"' : ''}>${esc(it || '—')}</span>
         <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs" data-count="${subStack.length}">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" aria-label="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
@@ -2122,15 +2137,31 @@
 
   function briefSchedule() {
     const items = [];
-    // [v84.40.10b FixCode-0021 · 원 FixCode-0005] 용(5분)·바론(6분)은 60분까지 반복 젠, 나머지는 첫 젠만
-    const REPEAT = { dragon: 300, baron: 360 };
+    // [v84.40.11b FixCode-0028] 사전 일정은 고정 첫 젠만(바위게 2:55·첫 용 5:00·유충 8:00·
+    //   전령 15:00·첫 바론 20:00) — 두 번째 용·바론 이후는 처치 이벤트로 확정된
+    //   타이머(ghost.briefing.dynTimers)만 카운트다운을 만든다. 하드코딩 반복 젠 제거.
     BRIEF_SPAWNS.forEach(([name, spawn, cat]) => {
-      for (let sp = spawn; sp - 90 <= BRIEF_END; sp += (REPEAT[cat] || Infinity)) {
-        BRIEF_LEADS.forEach(([lead, lbl]) => {
-          if (sp - lead <= BRIEF_END) items.push({ at: sp - lead, label: name + ' ' + lbl, kind: 'obj', cat, cats: [cat], spawn: sp, parts: [{ label: name + ' ' + lbl, cat }] });
-        });
-        if (!REPEAT[cat]) break;
+      BRIEF_LEADS.forEach(([lead, lbl]) => {
+        if (spawn - lead <= BRIEF_END) items.push({ at: spawn - lead, label: name + ' ' + lbl, kind: 'obj', cat, cats: [cat], spawn, parts: [{ label: name + ' ' + lbl, cat }] });
+      });
+    });
+    const dyn = ((S.snap && S.snap.ghost && S.snap.ghost.briefing
+                  && S.snap.ghost.briefing.dynTimers) || []);
+    dyn.forEach((d) => {
+      if (!d || !d.cat || !d.label) return;
+      if (d.spawn == null) {
+        // 타입 미상 용 처치 — '용'만 표기하고 리젠 카운트다운은 만들지 않는다
+        const at = Number(d.killAt);
+        if (isFinite(at) && at >= BRIEF_START && at <= BRIEF_END) {
+          items.push({ at, label: d.label + ' 처치', kind: 'obj', cat: d.cat, cats: [d.cat], spawn: at, parts: [{ label: d.label + ' 처치', cat: d.cat }] });
+        }
+        return;
       }
+      const sp = Number(d.spawn);
+      if (!isFinite(sp)) return;
+      BRIEF_LEADS.forEach(([lead, lbl]) => {
+        if (sp - lead <= BRIEF_END) items.push({ at: sp - lead, label: d.label + ' ' + lbl, kind: 'obj', cat: d.cat, cats: [d.cat], spawn: sp, parts: [{ label: d.label + ' ' + lbl, cat: d.cat }] });
+      });
     });
     // 대포라인: 기존 10회 뒤 15~25분 60초 간격, 25분 이후 30초 간격으로 60분까지
     const cannonTimes = BRIEF_CANNON.slice();
@@ -2144,22 +2175,21 @@
         items.push({ at: t, label: '미니맵', kind: 'minimap', cat: 'minimap', cats: ['minimap'], spawn: t, parts: [{ label: '미니맵', cat: 'minimap' }] });
       }
     }
-    // [id 516-8] 중복 제외 재작성 — 45초 전 제외, 오브젝트·대포 앞뒤 5초 미니맵 제외
-    //   (코어 규칙과 동일), 같은 시각은 한 줄로 합쳐 중복 재생하지 않는다.
+    // [id 516-8] 45초 전 제외, 오브젝트·대포 앞뒤 5초 미니맵 제외(코어 규칙과 동일).
+    // [v84.40.11b FixCode-0027] 같은 시각 항목은 '·'로 한 줄 병합하지 않고 각각 개별 줄로
+    //   분리 표기한다(대포라인·확정 타이머가 겹쳐도 마찬가지). 완전히 같은 항목만 중복 제거.
     const prio = { obj: 0, cannon: 1, minimap: 2 };
     const kept = items.filter((it) => it.at >= BRIEF_START).filter((it) => {
       if (it.kind !== 'minimap') return true;
       return !items.some((o) => o.kind !== 'minimap' && Math.abs(o.at - it.at) <= 5);
     }).sort((a, b) => a.at - b.at || prio[a.kind] - prio[b.kind] || a.spawn - b.spawn);
-    const out = [];
-    kept.forEach((it) => {
-      const prev = out[out.length - 1];
-      if (prev && prev.at === it.at) {
-        if (prev.label.indexOf(it.label) < 0) { prev.label += ' · ' + it.label; prev.parts = (prev.parts || []).concat(it.parts || []); }
-        it.cats.forEach((c) => { if (prev.cats.indexOf(c) < 0) prev.cats.push(c); });
-      } else out.push(it);
+    const seen = new Set();
+    return kept.filter((it) => {
+      const k = it.at + '|' + it.label;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
     });
-    return out;
   }
 
   function briefGameSec() {
@@ -2290,7 +2320,11 @@
     // [v84.40.10b FixCode-0021 · 원 FixCode-0003·0004·0006] 구조 서명에는 초 단위 시각을 넣지 않는다.
     //   브리핑 모드에서는 briefing 휘발 필드도 빼서 1초마다 innerHTML을 다시 만들지 않고,
     //   미니맵 간격·ON/OFF는 넣어 설정 저장 즉시 목록이 다시 그려지게 한다.
-    const gSig = mode === 'brief' ? Object.assign({}, g, { briefing: null }) : g;
+    // [FixCode-0028] briefing 휘발 필드(시계)는 빼되 확정 타이머(dynTimers)는 서명에 남겨
+    //   처치가 확정되는 순간 일정이 다시 그려지게 한다.
+    const gSig = mode === 'brief'
+      ? Object.assign({}, g, { briefing: { dynTimers: (g.briefing && g.briefing.dynTimers) || [] } })
+      : g;
     const sig = JSON.stringify([gSig, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30]);
     if (box._sig === sig) {
       if (mode === 'brief') briefTickUpdate(box);
@@ -2425,6 +2459,7 @@
           const m = hex.selName && S.snap && S.snap.members ? S.snap.members[hex.selName] : null;
           if (!m) return null;
           return {name: m.name || hex.selName, internalTier: m.internalTier || '',
+                  ahriTier: m.ahriTier || '',
                   tierLabel: m.tierLabel || '', tier: m.tier || '', lp: m.lp,
                   mainLabel: m.mainPosLabel || '', subLabel: m.subPosLabel || '',
                   mainPos: m.mainPos || '', subPos: m.subPos || ''};
@@ -2560,7 +2595,9 @@
       if (m) {
         const lanes = [m.mainLabel || POS_LABEL[m.mainPos] || '', m.subLabel || POS_LABEL[m.subPos] || '']
           .filter((x, i, a) => x && x !== '없음' && a.indexOf(x) === i);
-        meta.innerHTML = (m.internalTier ? `<span class="gm-badge it${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : '')
+        const _gmAhri = ahriTierOf(m);   // [FixCode-0026] 조건이면 아리전용 값·디자인으로 교체
+        meta.innerHTML = (_gmAhri ? `<span class="gm-badge ahri" aria-label="아리전용내부티어"><i>아리전용</i>${esc(_gmAhri)}</span>`
+          : (m.internalTier ? `<span class="gm-badge it${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''))
           + `<span class="gm-badge tier"><i>롤티어</i>${esc(m.tierLabel || '언랭')}${m.lp != null ? ' ' + esc(m.lp) + 'LP' : ''}</span>`
           + (lanes.length ? `<span class="gm-badge lane"><i>라인</i>${esc(lanes.join(' · '))}</span>` : '');
         meta.hidden = false;
@@ -2631,7 +2668,7 @@
       snap.members || null, snap.lobby || null, snap.radar || null, snap.ghost || null,
       (snap.teams && snap.teams.blue && snap.teams.blue.slots || []).map((s) => s && (s.name || '')),
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
-      displayPreset(), abcScope(),
+      displayPreset(), abcScope(), !!(snap.app && snap.app.pro),
       // [v84.40.10b FixCode-0021 · 원 FixCode-0006] 설정 저장만으로 스냅샷이 와도 브리핑 탭이 즉시 다시 그려지게
       snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval] : null,
     ]);

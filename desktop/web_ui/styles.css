@@ -856,3 +856,27 @@ html[data-preset="ahri"] .syn-lines p{font-size:calc(11.5px * var(--fs)); color:
 html[data-preset="ahri"] .syn-lines .syn-nm{font-weight:900; color:var(--text); letter-spacing:.1px}
 html[data-preset="ahri"] .syn-lines .syn-rec{color:var(--sub); font-weight:700}
 html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; color:var(--text)}
+
+/* ══════════════════════════════════════════════════════════════
+   🦊 [v84.40.11b FixCode-0023·0026] 아리전용내부티어·아리전용전투력 —
+   기존 배지(.itier/.power-pill)와 크기·모양 동일, 디자인(보라→핑크)만 다르게.
+   배지가 하나 더 붙어도 이름만 줄어들게(.name flex shrink) 칸을 지킨다.
+   ══════════════════════════════════════════════════════════════ */
+.name{min-width:0; flex:0 1 auto}
+.itier.ahri{color:#fff; border-color:#9333ea;
+  background:linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777);
+  box-shadow:0 0 8px color-mix(in srgb, #a855f7 45%, transparent)}
+.power-pill.ahri{border-color:#9333ea;
+  background:linear-gradient(180deg, color-mix(in srgb, #a855f7 38%, transparent),
+    color-mix(in srgb, #db2777 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #a855f7 40%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14)}
+.power-pill.ahri i{color:#e9d5ff; text-shadow:0 0 8px color-mix(in srgb, #a855f7 80%, transparent)}
+.team-red .power-pill.ahri{border-color:#9333ea;
+  background:linear-gradient(180deg, color-mix(in srgb, #a855f7 38%, transparent),
+    color-mix(in srgb, #db2777 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #a855f7 40%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14)}
+.team-red .power-pill.ahri i{color:#e9d5ff}
+.tp-team li i.tp-ahri,.tp-cap .tp-ahri{color:#fff; font-weight:800; border-radius:5px;
+  padding:1px 5px; background:linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)}

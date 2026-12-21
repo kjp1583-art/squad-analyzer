@@ -1237,6 +1237,7 @@ class AhriObjectBriefTest(unittest.TestCase):
                                                     for t in node.targets):
                 exec(ast.get_source_segment(self.src, node), ns)
         for fn in ("_brief_preset", "_brief_preset_off", "tnorm", "_ahri_obj_events", "_ahri_obj_team",
+                   "_ahri_obj_dyn_state", "_brief_dyn_timers",
                    "_ahri_obj_next_times", "_ahri_obj_lines", "_ahri_obj_items", "_ahri_obj_tick"):
             exec(self._fn(fn), ns)
         return ns
@@ -1607,7 +1608,8 @@ class AhriExtraBriefTest(unittest.TestCase):
             if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("AHRI_")
                                                     for t in node.targets):
                 exec(ast.get_source_segment(self.src, node), ns)
-        for fn in ("_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times", "_ahri_obj_lines",
+        for fn in ("_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_dyn_state", "_brief_dyn_timers",
+                   "_ahri_obj_next_times", "_ahri_obj_lines",
                    "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items"):
             exec(self._fn(fn), ns)
         return ns
@@ -2096,7 +2098,8 @@ class AriBrief7Test(unittest.TestCase):
                                                     (t.id.startswith("AHRI_") or t.id.startswith("MINIMAP_"))
                                                     for t in node.targets):
                 exec(ast.get_source_segment(self.src, node), ns)
-        for fn in ("_brief_preset", "tnorm", "_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_next_times",
+        for fn in ("_brief_preset", "tnorm", "_ahri_obj_events", "_ahri_obj_team",
+                   "_ahri_obj_dyn_state", "_brief_dyn_timers", "_ahri_obj_next_times",
                    "_ahri_obj_lines", "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items",
                    "_ahri_brief_order", "_ahri_brief_schedule", "_ari_mix_vol", "_ahri_obj_sweep",
                    "_ahri_speak_enqueue", "_ahri_speaker_start", "_ahri_speaker_loop",
@@ -2235,20 +2238,21 @@ class AriBrief7Test(unittest.TestCase):
         self.assertEqual(order([]), [])
 
     def test_5_worker_reads_earlier_spawn_first_one_by_one(self):
-        # 용을 3:01 에 잡으면 다음 용 8:01 · 유충 첫 젠 8:00 — 7:32 에 둘 다 '30초' 타이밍
+        # [v84.40.11b FixCode-0028] 확정 젠 이전 처치는 잔재로 무시되므로 현실적인 시각으로:
+        # 용을 10:01(601)에 잡으면 다음 용 15:01(901) · 전령 첫 젠 15:00(900) — 14:31(871)에 둘 다 '30초'
         ns = self._ns(cfg={"brief_volume": 80, "obj_brief_volume": 50})
-        ns["_holder"]["events"] = [{"EventName": "DragonKill", "EventTime": 181.0, "DragonType": "Fire",
+        ns["_holder"]["events"] = [{"EventName": "DragonKill", "EventTime": 601.0, "DragonType": "Fire",
                                     "KillerName": "A"}]
-        ns["_holder"]["gt"] = 452.0
-        # 6차까지는 키 이름(dragon < voidgrubs) 순이라 용이 먼저였다
-        self.assertEqual(ns["_ahri_obj_lines"](452.0, ns["_holder"]["events"], self.LIVE, set()),
-                         ["용 30초", "유충 30초"])
+        ns["_holder"]["gt"] = 871.0
+        # 키 이름(dragon < herald) 순이라 lines 는 용이 먼저였다
+        self.assertEqual(ns["_ahri_obj_lines"](871.0, ns["_holder"]["events"], self.LIVE, set()),
+                         ["용 30초", "전령 30초"])
         ns["_AHRI_OBJ_STATE"]["game"] = "g1"
-        ns["_ahri_obj_sweep"]("g1", 452.0, ns["_holder"]["events"], self.LIVE)
-        # 7:30 대포(젠 450) → 유충(480) → 용(481) — 젠이 빠른 순서로 한 줄씩
-        self.assertEqual([t for _g, t, _v in ns["_spoken"]], ["대포라인.", "유충 30초", "용 30초"])
+        ns["_ahri_obj_sweep"]("g1", 871.0, ns["_holder"]["events"], self.LIVE)
+        # 전령(900) → 용(901) — 젠이 빠른 순서로 한 줄씩
+        self.assertEqual([t for _g, t, _v in ns["_spoken"]], ["전령 30초", "용 30초"])
         self.assertEqual({v for _g, _t, v in ns["_spoken"]}, {40}, "보이스 팩 80% × 오브젝트 50%")
-        self.assertEqual(ns["_AHRI_OBJ_STATE"]["recent"], [452.0])
+        self.assertEqual(ns["_AHRI_OBJ_STATE"]["recent"], [871.0])
         self.assertTrue(ns["_AHRI_OBJ_STATE"]["upcoming"])
         seg = self._fn("_ahri_speaker_loop")
         self.assertIn("with _ARI_SPEAK_LOCK:", seg, "한 줄씩 차례로 — 미니맵과도 동시 재생 없음")
@@ -2428,14 +2432,14 @@ class AriPresetTiming21Test(AriBrief7Test):
         ns["_ahri_speaker_start"] = lambda: (threading.Thread(target=ns["_ahri_speaker_loop"], daemon=True).start(), True)[1]
         ns["_AHRI_OBJ_STATE"]["game"] = "g1"
         t0 = time.time()
-        # 7:32 — 대포(7:30)·유충(8:00−30)·용(8:01−30)이 한꺼번에 걸린다
-        self._sweep_at(ns, 452.0, self._dragons([181.0]))
+        # [FixCode-0028] 확정 젠 이전 처치는 무시 — 14:31(871)에 전령(900−29)·용(901−30)이 한꺼번에 걸린다
+        self._sweep_at(ns, 871.0, self._dragons([601.0]))
         enqueue_took = time.time() - t0
         self.assertLess(enqueue_took, 0.2, "감지는 재생을 기다리지 않는다")
         deadline = time.time() + 5
-        while len(spoken) < 3 and time.time() < deadline:
+        while len(spoken) < 2 and time.time() < deadline:
             time.sleep(0.02)
-        self.assertEqual(spoken, ["대포라인.", "유충 30초", "용 30초"], "한 줄씩 차례로 — 빠짐없이")
+        self.assertEqual(spoken, ["전령 30초", "용 30초"], "한 줄씩 차례로 — 빠짐없이")
 
     # ── ④ 감지 루프는 판당 하나 · 게임이 끝나면 스스로 끝난다 ───────
     def test_tick_starts_single_detector(self):
@@ -5105,7 +5109,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5460,7 +5464,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5484,7 +5488,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5508,7 +5512,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5614,7 +5618,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6491,7 +6495,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.40.10b")
+            self.assertEqual(snap["app"]["version"], "84.40.11b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6900,7 +6904,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("gb-head-main", self.pjs)
         # 0021·원0005 일정·백엔드 60분까지
         self.assertIn("BRIEF_END = 3600", self.pjs)
-        self.assertIn("REPEAT = { dragon: 300, baron: 360 }", self.pjs)
+        self.assertNotIn("REPEAT = { dragon: 300, baron: 360 }", self.pjs)  # [FixCode-0028] 반복 젠 하드코딩 제거
         self.assertIn("AHRI_BRIEF_END = 3600.0", self.src)
         self.assertIn("if gtf > AHRI_BRIEF_END:", self.src)
         # 0021·원0006 미니맵 간격 저장 즉시 반영 — 두 서명 모두 설정값 포함
@@ -6924,8 +6928,8 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("Number(power).toFixed(1)", app)
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
-        self.assertIn(".mpop-vs-row .wr.is-high-soft b{color:#3b82f6}", self.pcss)
-        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
+        self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
+        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7039,7 +7043,125 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.11b"', self.src)
+
+    def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
+        # 0022 중간색 근거 주석 + 식
+        self.assertIn("#294683", self.pcss)
+        self.assertIn("#3264bd", self.pcss)
+        self.assertIn("color-mix(in srgb, var(--blue) 45%, var(--text))", self.pcss)
+        # 번들 데이터 152명 + spec datas + 로더/매칭/주석 경로
+        doc = json.loads(read(os.path.join(HERE, "ahri_preset.json")))
+        self.assertEqual(len(doc["members"]), 152)
+        self.assertEqual(doc["as_of_date"], "2026-12-21")
+        spec = read(SPEC_PATH)
+        self.assertIn("('ahri_preset.json', '.')", spec)
+        for fn in ("_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
+            self.assertIn("def " + fn, self.src)
+        self.assertIn("snap = _ahri_preset_annotate(snap)", self.src)
+        # 매칭 실행: 태그 포함 우선 · 태그 없음 유일 · 동명이인 제외 · 외부인 None
+        ns = {"os": os, "sys": sys, "json": json, "__file__": SRC_PATH,
+              "global_alt_map": {}, "_AHRI_PRESET_CACHE":
+              {"loaded": False, "full": {}, "tagless": {}, "as_of": "", "count": 0}}
+        for fn in ("get_main_name", "resource_path", "_ahri_preset_key",
+                   "_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
+            exec(self._fn(fn), ns)
+        of = ns["_ahri_preset_of"]
+        self.assertEqual(of("맛동산장인 유미#Teana"), {"tier": "1中", "power": 7.69})
+        self.assertEqual(of("맛동산장인유미")["tier"], "1中")
+        self.assertIsNone(of("Kaiser#KR0"))          # 외부인 — 표시 안 함
+        self.assertIsNone(of("허거덩"))               # 태그 없는 동명이인 — 매칭 제외
+        snap = {"teams": {"blue": {"slots": [{"name": "맛동산장인 유미#Teana"},
+                                             {"name": "Kaiser#KR0"}]},
+                          "red": {"slots": []}},
+                "members": {"Kaiser#KR0": {"name": "Kaiser#KR0"}},
+                "lobby": [{"name": "맛동산장인 유미#Teana"}]}
+        ns["_ahri_preset_annotate"](snap)
+        self.assertEqual(snap["teams"]["blue"]["slots"][0]["ahriTier"], "1中")
+        self.assertEqual(snap["teams"]["blue"]["slots"][1]["ahriTier"], "")
+        self.assertIsNone(snap["members"]["Kaiser#KR0"]["ahriPower"])
+        self.assertEqual(snap["ahriPreset"], {"asOf": "2026-12-21", "count": 152})
+        # 0023 팀 카드: 조건(구독+아리 프리셋) · 내부/솔랭 사이 · 전투력 옆 · 소수점 1자리
+        app = read(os.path.join(WEB, "app.js"))
+        css = read(os.path.join(WEB, "styles.css"))
+        self.assertIn("function ahriPresetOn()", app)
+        self.assertIn("S.snap.app.pro", app)
+        self.assertLess(app.index("data-itier"), app.index("data-ahri-itier"))
+        self.assertLess(app.index("data-ahri-itier"), app.index("data-stier"))
+        self.assertIn("power-pill ahri", app)
+        self.assertIn("Number(slot.ahriPower).toFixed(1)", app)
+        self.assertIn(".itier.ahri{", css)
+        self.assertIn(".power-pill.ahri{", css)
+        # 0024 매치업: BLUE 태그 오른쪽 / RED 닉네임 왼쪽
+        self.assertIn("ahri-tier-badge", self.pjs)
+        self.assertIn("side === 'red' ? ahriBadge : ''", self.pjs)
+        self.assertIn("side === 'blue' ? ahriBadge : ''", self.pjs)
+        self.assertIn(".ahri-tier-badge{", self.pcss)
+        # 0025 개인 상세: 기존 내부티어 위쪽 스택
+        self.assertIn("bd-stack", self.pjs)
+        self.assertIn("bd bd-ahri", self.pjs)
+        self.assertLess(self.pjs.index("bd bd-ahri"), self.pjs.index("bd bd-inner"))
+        self.assertIn(".mdp .bd-ahri{", self.pcss)
+        # 0026 교체 표면 전수: 대기실 리스트 · 그래프 확대 모달 · 팀뽑선정
+        self.assertIn("rr-inner${it ? '' : ' is-none'}${_ahriIt ? ' ahri' : ''}", self.pjs)
+        self.assertIn(".lobby-row .rr-inner.ahri{", self.pcss)
+        self.assertIn("gm-badge ahri", self.pjs)
+        self.assertIn("ahriTier: m.ahriTier", self.pjs)
+        self.assertIn("tpTier", app)
+        self.assertIn('"ahriTier": (_ahri or {}).get("tier")', self.src)
+        # 조건 판정은 두 파일 모두 구독+프리셋
+        self.assertIn("displayPreset() === 'ahri' && proUser()", self.pjs)
+
+    def test_40_11b_fixcode_0027_0028_brief_dyn_timers(self):
+        # 0027 병합 제거 · 0028 반복 젠 제거 + 확정 타이머만
+        self.assertNotIn("prev.label += ' · '", self.pjs)
+        self.assertNotIn("const REPEAT", self.pjs)
+        self.assertIn("dynTimers", self.pjs)
+        self.assertIn("briefing: { dynTimers:", self.pjs)   # 서명에 확정 타이머 포함
+        self.assertIn('"dynTimers"', self.src)
+        self.assertIn("_brief_dyn_timers(events, live)", self.src)
+        # 상태기계 실행
+        ns = {}
+        for node in self.tree.body:
+            if isinstance(node, ast.Assign) and any(
+                    isinstance(t, ast.Name) and t.id.startswith("AHRI_") for t in node.targets):
+                exec(ast.get_source_segment(self.src, node), ns)
+        for fn in ("tnorm", "_ahri_obj_events", "_ahri_obj_team",
+                   "_ahri_obj_dyn_state", "_brief_dyn_timers", "_ahri_obj_next_times"):
+            exec(self._fn(fn), ns)
+        live = [{"riotIdGameName": "A", "team": "ORDER"},
+                {"riotIdGameName": "B", "team": "CHAOS"}]
+        def D(t, ty="Fire", who="A"):
+            return {"EventName": "DragonKill", "EventTime": t,
+                    "DragonType": ty, "KillerName": who}
+        def B(t):
+            return {"EventName": "BaronKill", "EventTime": t}
+        dyn = ns["_brief_dyn_timers"]
+        self.assertEqual(dyn([], live), [])                       # 처치 전엔 확정 없음
+        self.assertEqual(dyn([D(400)], live)[0]["spawn"], 700.0)  # 일반용 +300
+        # 중복(처치시각)·잔재(확정 젠 이전) 이벤트 제거
+        got = dyn([D(400), D(400), D(100), B(1300), B(1300), B(500)], live)
+        self.assertEqual([(g["cat"], g["spawn"]) for g in got],
+                         [("dragon", 700.0), ("baron", 1660.0)])  # 바론 +360
+        # 영혼(한 팀 4킬) → 장로 첫 젠 +300, 장로 처치 → +360
+        soul = [D(300), D(600), D(900), D(1200)]
+        self.assertEqual(dyn(soul, live)[0],
+                         {"cat": "dragon", "label": "장로", "spawn": 1500.0,
+                          "killAt": 1200.0, "unknown": False})
+        self.assertEqual(dyn(soul + [D(1600, "Elder", "B")], live)[0]["spawn"], 1960.0)
+        # 타입 미상 — '용'만, 리젠 계산 없음
+        unk = dyn([D(400, "")], live)
+        self.assertEqual((unk[0]["label"], unk[0]["spawn"], unk[0]["unknown"]),
+                         ("용", None, True))
+        self.assertNotIn("dragon", ns["_ahri_obj_next_times"]([D(400, "")], live))
+        # ui_state 통과: dynTimers 정규화(spawn None 유지)
+        g = U.ghost_json({"ready": False, "briefing": {
+            "isInGame": True, "source": "live", "startedAt": 1, "gameTime": 700,
+            "gameTimeAt": 2, "dynTimers": [
+                {"cat": "dragon", "label": "용", "spawn": None, "killAt": 700,
+                 "unknown": True}]}})
+        self.assertEqual(g["briefing"]["dynTimers"][0]["spawn"], None)
+        self.assertTrue(g["briefing"]["dynTimers"][0]["unknown"])
 
 
 

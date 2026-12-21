@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.10b"
+CURRENT_VERSION = "84.40.11b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -14329,10 +14329,20 @@ def _brief_clock_briefing(now=None):
         st = dict(_BRIEF_CLOCK_STATE)
     if now - float(st.get("last_tick") or 0.0) > 15.0:
         return {"isInGame": False, "source": "", "startedAt": 0.0,
-                "gameTime": None, "gameTimeAt": 0.0}
-    return _brief_clock_update(st, "InProgress" if st.get("is_in_game") else "Lobby",
-                               now, st.get("game_key") or "",
-                               st.get("game_time"), st.get("game_time_at") or 0.0)
+                "gameTime": None, "gameTimeAt": 0.0, "dynTimers": []}
+    out = _brief_clock_update(st, "InProgress" if st.get("is_in_game") else "Lobby",
+                              now, st.get("game_key") or "",
+                              st.get("game_time"), st.get("game_time_at") or 0.0)
+    # [v84.40.11b FixCode-0028] 확정 타이머는 감지 루프가 같은 판에서 계산한 것만 싣는다
+    dyn = []
+    try:
+        with _AHRI_OBJ_GUARD:
+            if out["isInGame"] and str(_AHRI_OBJ_STATE.get("game") or "") == str(st.get("game_key") or ""):
+                dyn = list(_AHRI_OBJ_STATE.get("dyn_timers") or [])
+    except Exception:
+        dyn = []
+    out["dynTimers"] = dyn
+    return out
 
 
 def _ahri_obj_events(events):
@@ -14374,33 +14384,101 @@ def _ahri_obj_team(name, live):
     return ""
 
 
+# [v84.40.11b FixCode-0028] 용 종류 — Live Client Data DragonType 값(옛 이름도 함께 받는다).
+#   이 목록에 없는 타입(빈 값·미상)은 리젠을 계산하지 않는다(거짓 타이머 방지).
+AHRI_DRAGON_TYPES = frozenset(("fire", "infernal", "earth", "mountain", "water", "ocean",
+                               "air", "cloud", "hextech", "chemtech"))
+AHRI_OBJ_STALE_TOL = 1.0   # 확정 젠보다 이만큼 넘게 이른 처치 이벤트는 지난 판 잔재로 보고 무시
+
+
+def _ahri_obj_dyn_state(events=None, live=None):
+    """[v84.40.11b FixCode-0028] DragonKill/BaronKill 이벤트 → 확정 타이머 상태(순수 함수).
+
+    반환: {"dragon": {"mode": "dragon"|"elder", "spawn": 다음 젠|None, "killAt": 마지막 처치|None,
+                       "unknown": 타입 미상 처치가 최신인가},
+           "baron": {"spawn": 다음 젠, "killAt": 마지막 처치|None},
+           "grubs": 유충 킬 수, "herald": 전령 킬 수}
+    규칙: 처치시각 기준 중복 제거 · 시각순 정렬(늦게 도착한 옛 이벤트가 최신을 덮지 않음) ·
+    이미 확정된 젠보다 이른 처치는 무시 · 일반용 리젠 300 · 영혼 뒤 첫 장로 = 마지막 용+300 ·
+    장로 리젠 360 · 바론 리젠 360 · 타입 미상이면 spawn=None(표기는 '용'만, 리젠 계산 없음) ·
+    장로 전환은 팀 드래곤 스택(한 팀 4킬) 상태 전이로 판정한다(킬러 팀을 모르면
+    일반용 총 7킬 시점에는 어느 팀이든 4킬이 확정되므로 그때 전환)."""
+    dragons, grubs, herald, barons = _ahri_obj_events(events)
+    # 용 둥지 상태기계
+    mode, spawn, kill_at, unknown = "dragon", AHRI_OBJ_DRAGON_FIRST, None, False
+    stacks, regular_kills = {}, 0
+    seen_t = set()
+    for t, ty, who in sorted(dragons, key=lambda x: x[0]):
+        key = round(float(t), 1)
+        if key in seen_t:                       # 처치시각 기준 중복 이벤트 제거
+            continue
+        seen_t.add(key)
+        if spawn is not None and t < spawn - AHRI_OBJ_STALE_TOL:
+            continue                            # 확정 젠보다 이른 이벤트 = 잔재, 무시
+        kind = str(ty or "").strip().lower()
+        if kind == "elder":
+            mode, spawn, kill_at, unknown = "elder", t + AHRI_OBJ_ELDER_RESPAWN, t, False
+        elif kind in AHRI_DRAGON_TYPES:
+            regular_kills += 1
+            side = _ahri_obj_team(who, live)
+            if side:
+                stacks[side] = stacks.get(side, 0) + 1
+            soul = any(v >= 4 for v in stacks.values()) or regular_kills >= 7
+            if soul:                            # 영혼 확정 → 다음은 장로(마지막 용 + 5분)
+                mode, spawn = "elder", t + AHRI_OBJ_ELDER_FIRST
+            else:
+                mode, spawn = "dragon", t + AHRI_OBJ_DRAGON_RESPAWN
+            kill_at, unknown = t, False
+        else:                                   # 타입 미상 — '용' 표기만, 리젠 계산 안 함
+            spawn, kill_at, unknown = None, t, True
+    # 바론 상태기계
+    b_spawn, b_kill, b_seen = AHRI_OBJ_BARON_FIRST, None, set()
+    for t in sorted(barons):
+        key = round(float(t), 1)
+        if key in b_seen:
+            continue
+        b_seen.add(key)
+        if t < b_spawn - AHRI_OBJ_STALE_TOL:
+            continue
+        b_spawn, b_kill = t + AHRI_OBJ_BARON_RESPAWN, t
+    return {"dragon": {"mode": mode, "spawn": spawn, "killAt": kill_at, "unknown": unknown},
+            "baron": {"spawn": b_spawn, "killAt": b_kill},
+            "grubs": len(grubs), "herald": herald}
+
+
+def _brief_dyn_timers(events=None, live=None):
+    """[v84.40.11b FixCode-0028] 스냅샷용 확정 타이머 목록 — 처치가 확인된 것만 싣는다.
+       첫 젠(고정)은 프론트 사전 일정이 갖고 있으므로 여기서는 처치 기반 확정값만 보낸다.
+       타입 미상 용은 spawn=None 으로 보내 프론트가 '용'만 표기하고 카운트다운을 만들지 않는다."""
+    st = _ahri_obj_dyn_state(events, live)
+    out = []
+    d = st["dragon"]
+    if d["killAt"] is not None:
+        out.append({"cat": "dragon",
+                    "label": "장로" if (d["mode"] == "elder" and not d["unknown"]) else "용",
+                    "spawn": d["spawn"], "killAt": d["killAt"], "unknown": bool(d["unknown"])})
+    b = st["baron"]
+    if b["killAt"] is not None:
+        out.append({"cat": "baron", "label": "바론", "spawn": b["spawn"],
+                    "killAt": b["killAt"], "unknown": False})
+    return out
+
+
 def _ahri_obj_next_times(events=None, live=None):
     """이벤트 → {오브젝트 키: 다음 젠 시각(초)} — 5종(용·장로·유충·전령·바론) 중 아직 남은 것만.
-       용과 장로는 같은 둥지라 둘 중 하나만 다음 젠이 된다(영혼 4킬 또는 장로 킬 이후 = 장로 차례)."""
-    dragons, grubs, herald, barons = _ahri_obj_events(events)
+       용과 장로는 같은 둥지라 둘 중 하나만 다음 젠이 된다(영혼 4킬 또는 장로 킬 이후 = 장로 차례).
+       [v84.40.11b FixCode-0028] 중복·잔재 이벤트 제거와 타입 미상 무계산은
+       _ahri_obj_dyn_state 상태기계가 맡는다(음성·화면 타이머 같은 판정)."""
+    st = _ahri_obj_dyn_state(events, live)
     out = {}
-    if not grubs:
+    if not st["grubs"]:
         out["voidgrubs"] = AHRI_OBJ_GRUB_FIRST
-    if not herald:
+    if not st["herald"]:
         out["herald"] = AHRI_OBJ_HERALD_FIRST
-    out["baron"] = (barons[-1] + AHRI_OBJ_BARON_RESPAWN) if barons else AHRI_OBJ_BARON_FIRST
-    regular = [(t, ty) for t, ty, _who in dragons if ty.strip().lower() != "elder"]
-    elders = [t for t, ty, _who in dragons if ty.strip().lower() == "elder"]
-    stacks = {}
-    for _t, ty, who in dragons:
-        if ty.strip().lower() == "elder":
-            continue
-        side = _ahri_obj_team(who, live)
-        if side:
-            stacks[side] = stacks.get(side, 0) + 1
-    soul = any(v >= 4 for v in stacks.values())     # 한 팀이 용 4킬 = 영혼 → 다음은 장로
-    if elders or soul:
-        if elders:
-            out["elder"] = elders[-1] + AHRI_OBJ_ELDER_RESPAWN
-        else:
-            out["elder"] = (regular[-1][0] if regular else 0.0) + AHRI_OBJ_ELDER_FIRST
-    else:
-        out["dragon"] = (regular[-1][0] + AHRI_OBJ_DRAGON_RESPAWN) if regular else AHRI_OBJ_DRAGON_FIRST
+    out["baron"] = st["baron"]["spawn"]
+    d = st["dragon"]
+    if d["spawn"] is not None:                  # 타입 미상이면 다음 젠을 지어내지 않는다
+        out["elder" if d["mode"] == "elder" else "dragon"] = d["spawn"]
     return out
 
 
@@ -14632,6 +14710,9 @@ def _ahri_obj_sweep(game_key, gt, events=None, live=None):
         # [아리 요청 4] 미니맵 작업자가 볼 수 있게 — 앞으로 읽을 시각 · 지금 읽는 시각
         try: _AHRI_OBJ_STATE["upcoming"] = _ahri_brief_schedule(gtf, events, live)
         except Exception: pass
+        # [v84.40.11b FixCode-0028] 확정 타이머(용·바론 처치 기반) — 스냅샷이 읽어 화면에 반영
+        try: _AHRI_OBJ_STATE["dyn_timers"] = _brief_dyn_timers(events, live)
+        except Exception: pass
         # 🎙 [v84.40.2b] 브리핑 탭 타이머 — 마지막 게임 시각을 스냅샷이 읽어 간다
         _AHRI_OBJ_STATE["game_time"] = gtf
         _AHRI_OBJ_STATE["game_time_at"] = time.time()
@@ -14701,6 +14782,7 @@ def _ahri_obj_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_p
                 _AHRI_OBJ_STATE["game_time"] = None      # [v84.40.5b id 522-4] 새 판 — 지난 판 시각 초기화
                 _AHRI_OBJ_STATE["game_time_at"] = 0.0
                 _AHRI_OBJ_STATE["start_done"] = False
+                _AHRI_OBJ_STATE["dyn_timers"] = []   # [FixCode-0028] 새 판 — 지난 판 확정 타이머 제거
                 _AHRI_OBJ_STATE["running"] = False
             _AHRI_OBJ_STATE["last_tick"] = now       # 감지 루프가 보고 '게임이 아직 살아 있나' 판단한다
             _AHRI_OBJ_STATE["last_try"] = now
@@ -18327,6 +18409,109 @@ def _web_member_champ_scopes(e, s, name, icon_base="assets/champs"):
     }
 
 
+# ── 🦊 [v84.40.11b FixCode-0023~0026] 아리 데이터 프리셋 전용 내부티어·전투력 ──
+#   데이터는 desktop/ahri_preset.json 번들 스냅샷(152명, as_of 2026-12-21)을 읽는다.
+#   원본(shared/ahri-preset/ahri_preset.json)은 비공개 저장소라 앱이 매일 갱신본을
+#   직접 받을 수 없어, 빌드에 동봉한 스냅샷이 기준이다(갱신은 다음 빌드에서 교체).
+#   매칭 규칙(SPEC participant_resolution): ① #태그 포함 정규화(kfull) 우선
+#   ② 태그 없는 이름은 유일할 때만. 외부인(프리셋에 없음)은 값을 붙이지 않는다.
+_AHRI_PRESET_CACHE = {"loaded": False, "full": {}, "tagless": {}, "as_of": "", "count": 0}
+
+
+def _ahri_preset_key(name, tag=True):
+    s = str(name or "").strip().lower()
+    if not tag:
+        s = s.split("#")[0]
+    return "".join(s.split())
+
+
+def _ahri_preset_load():
+    if _AHRI_PRESET_CACHE["loaded"]:
+        return _AHRI_PRESET_CACHE
+    _AHRI_PRESET_CACHE["loaded"] = True
+    try:
+        _base = os.path.dirname(os.path.abspath(__file__))
+        _paths = [os.path.join(_base, "ahri_preset.json")]
+        try:
+            _paths.append(resource_path("ahri_preset.json"))
+        except Exception:
+            pass
+        if hasattr(sys, "_MEIPASS"):
+            _paths.append(os.path.join(getattr(sys, "_MEIPASS"), "ahri_preset.json"))
+        doc = None
+        for _p in _paths:
+            if _p and os.path.exists(_p):
+                with open(_p, encoding="utf-8") as f:
+                    doc = json.load(f)
+                break
+        members = (doc or {}).get("members") or []
+        full, tagless_count, tagless = {}, {}, {}
+        for m in members:
+            if not isinstance(m, dict) or not m.get("nick"):
+                continue
+            ent = {"tier": str(m.get("ahri_internal_tier") or ""),
+                   "power": m.get("ahri_power")}
+            full[_ahri_preset_key(m["nick"])] = ent
+            tk = _ahri_preset_key(m["nick"], tag=False)
+            tagless_count[tk] = tagless_count.get(tk, 0) + 1
+            tagless[tk] = ent
+        _AHRI_PRESET_CACHE["full"] = full
+        # 태그 없는 이름이 겹치면(동명이인) 그 키는 매칭에서 뺀다 — SPEC 규칙
+        _AHRI_PRESET_CACHE["tagless"] = {k: v for k, v in tagless.items()
+                                        if tagless_count.get(k) == 1}
+        _AHRI_PRESET_CACHE["as_of"] = str((doc or {}).get("as_of_date") or "")
+        _AHRI_PRESET_CACHE["count"] = len(full)
+    except Exception as e:
+        print(f"[ahri-preset] 데이터 로드 실패(표시만 생략): {type(e).__name__}", flush=True)
+    return _AHRI_PRESET_CACHE
+
+
+def _ahri_preset_of(name):
+    """닉네임 → {"tier": 아리전용내부티어, "power": 아리전용전투력} 또는 None(외부인)."""
+    if not name:
+        return None
+    c = _ahri_preset_load()
+    ent = c["full"].get(_ahri_preset_key(name))
+    if ent:
+        return ent
+    ent = c["tagless"].get(_ahri_preset_key(name, tag=False))
+    if ent:
+        return ent
+    try:
+        main = get_main_name(name)              # 부계정 → 본계정 이름으로 한 번 더
+    except Exception:
+        main = ""
+    if main and main != str(name).split("#")[0].strip():
+        return c["tagless"].get(_ahri_preset_key(main, tag=False))
+    return None
+
+
+def _ahri_preset_annotate(snap):
+    """스냅샷의 팀 슬롯·멤버·대기실 행에 ahriTier/ahriPower 를 붙인다(외부인은 빈 값).
+       표시 조건(고스트밴픽왕 구독 + 아리 데이터 프리셋)은 프론트가 판정한다."""
+    if not isinstance(snap, dict):
+        return snap
+    def _put(obj, name):
+        if not isinstance(obj, dict):
+            return
+        ent = None if obj.get("empty") else _ahri_preset_of(name)
+        obj["ahriTier"] = ent["tier"] if ent else ""
+        obj["ahriPower"] = ent["power"] if ent else None
+    try:
+        for _side in ("blue", "red"):
+            for _s in (((snap.get("teams") or {}).get(_side) or {}).get("slots") or []):
+                _put(_s, (_s or {}).get("name"))
+        for _nm, _m in (snap.get("members") or {}).items():
+            _put(_m, (_m or {}).get("name") or _nm)
+        for _r in (snap.get("lobby") or []):
+            _put(_r, (_r or {}).get("name"))
+        c = _ahri_preset_load()
+        snap["ahriPreset"] = {"asOf": c["as_of"], "count": c["count"]}
+    except Exception:
+        pass
+    return snap
+
+
 def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                         best_min=20, wr_min=55.0, pick_min=30):
     """대기실 블루·레드 (p, stats) 행 → {닉네임: 멤버 팝업 상세}.
@@ -19162,6 +19347,9 @@ def _web_snapshot():
             snap["ghost"] = dict(snap["ghost"], briefing=_brief_clock_briefing())
     except Exception:
         pass
+    # 🦊 [v84.40.11b FixCode-0023~0026] 아리전용내부티어·전투력 — demo overlay 뒤에 붙여
+    #    미리보기 10명에게도 같은 값이 실린다.
+    snap = _ahri_preset_annotate(snap)
     return snap
 
 
@@ -19390,7 +19578,9 @@ def _web_teampick(payload):
     def pack(c):
         try: pw = round(float(c.get("pw") or 0.0), 2)
         except Exception: pw = 0.0
+        _ahri = _ahri_preset_of(c.get("nm"))   # [FixCode-0026] 팀뽑선정 내부티어 교체용
         return {"name": str(c.get("nm") or ""), "tier": str(c.get("tier") or ""),
+                "ahriTier": (_ahri or {}).get("tier") or "",
                 "pos": str(c.get("pos") or ""), "pw": pw, "rec": str(c.get("rec") or "")}
 
     def short(nm):
