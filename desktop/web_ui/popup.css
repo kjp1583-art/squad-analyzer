@@ -1943,6 +1943,8 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
 .synpop-row .p .pa{display:inline-flex; align-items:baseline; min-width:0}
 .synpop-row .p b{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .synpop-row .p i{font-style:normal; color:var(--mut); font-weight:800}
+.synpop-row.is-zero{opacity:.55}
+.synpop-row.is-zero .wr{color:var(--mut)}
 .synpop-row .g{font-size:calc(11px * var(--fs)); font-weight:800; color:var(--sub); white-space:nowrap; font-variant-numeric:tabular-nums}
 .synpop-row .wl{font-size:calc(12.5px * var(--fs)); font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums}
 .synpop-row .wl .w{color:var(--cyan)}

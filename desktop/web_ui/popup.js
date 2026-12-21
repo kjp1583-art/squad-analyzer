@@ -1505,7 +1505,9 @@
   function synpopPartnerRow(r, label) {
     const wr = Math.max(0, Math.min(100, Number(r.wr) || 0));
     const w = wr.toFixed(wr % 1 === 0 ? 0 : 1);
-    return `<div class="synpop-row is-personal"><span class="p"><i class="tag">${esc(label)}</i><b>${esc(synShort(r.name || ''))}</b></span>`
+    // [v84.41.4b FixCode-0035] 0판 행은 중립 스타일 — 실제 1판 0승 1패 0%와 구분
+    const zeroCls = (Number(r.games) || 0) === 0 ? ' is-zero' : '';
+    return `<div class="synpop-row is-personal${zeroCls}"><span class="p"><i class="tag">${esc(label)}</i><b>${esc(synShort(r.name || ''))}</b></span>`
       + `<span class="g">${r.games || 0}판</span>`
       + `<span class="wl"><b class="w">${r.wins || 0}</b>승 <b class="l">${r.losses == null ? 0 : r.losses}</b>패</span>`
       + `<span class="wr"><span class="bar"><s style="width:${wr.toFixed(1)}%"></s></span>${w}%</span></div>`;
@@ -1567,7 +1569,14 @@
   function synpopPartnerTabHtml(key, label, emptyTxt) {
     const per = synpopPersonalData();
     const sel = synpopMember();
-    const rows = synpopRowsSorted(per[key][sel]);
+    // [v84.41.4b FixCode-0035] 이중 방어 — 백엔드가 빠뜨려도 대기실 나머지 전원을 0판으로 채운다
+    const have = new Set((per[key][sel] || []).map((r) => synShort(r.name || '')));
+    const filled = (per[key][sel] || []).slice();
+    per.members.forEach((m) => {
+      if (m.name === sel || have.has(synShort(m.name || ''))) return;
+      filled.push({ name: m.name, games: 0, wins: 0, losses: 0, wr: 0 });
+    });
+    const rows = synpopRowsSorted(filled);
     const body = rows.length
       ? rows.map((r) => synpopPartnerRow(r, label)).join('')
       : `<div class="synpop-empty-line">${emptyTxt}</div>`;

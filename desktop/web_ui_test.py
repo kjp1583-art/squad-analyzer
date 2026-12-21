@@ -5111,7 +5111,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5466,7 +5466,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5490,7 +5490,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5514,7 +5514,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5620,7 +5620,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6182,8 +6182,8 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("_members = list(blue) + list(red)", seg)
         self.assertIn("personal = {", seg)
         self.assertIn('"members": [{"name": nm, "side": side} for nm, _k, side in (blue + red)]', seg)
-        self.assertIn('"syn": {nm: _wait_only(_psyn.get(k, [])) for nm, k, _side in (blue + red)}', seg)  # [v84.40.4b id 517]
-        self.assertIn('"h2h": {nm: _wait_only(_ph2h.get(k, [])) for nm, k, _side in (blue + red)}', seg)  # [v84.40.4b id 517]
+        self.assertIn('"syn": {nm: _fill_zero(_psyn, k) for nm, k, _side in (blue + red)}', seg)  # [v84.41.4b FixCode-0035]
+        self.assertIn('"h2h": {nm: _fill_zero(_ph2h, k) for nm, k, _side in (blue + red)}', seg)  # [v84.41.4b FixCode-0035]
         self.assertIn('_bucket[_k].sort(key=lambda x: (-x["wr"], -x["games"], x["name"]))', seg,
                       "승률 내림차순 · 동률 판수 내림차순")
         self.assertIn('"personal": personal,', seg)
@@ -6497,7 +6497,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.41.3b")
+            self.assertEqual(snap["app"]["version"], "84.41.4b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6931,7 +6931,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7046,7 +7046,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7393,11 +7393,13 @@ class Build38161bTest(unittest.TestCase):
         alpha_h2h = {r["name"]: r for r in per["h2h"]["Alpha#1"]}
         self.assertEqual((zed_h2h["Alpha#1"]["wins"], alpha_h2h["Zed#1"]["wins"]), (5, 20))
         mid_syn = per["syn"]["Mid#1"]
-        self.assertEqual([r["name"] for r in mid_syn], ["Ztwo#1"],
-                         "[:60] 전에 대기실만 남겨 대기실 파트너가 잘리지 않는다")
+        self.assertEqual([r["name"] for r in mid_syn], ["Ztwo#1", "Alpha#1", "Zed#1"],
+                         "[:60] 전에 대기실만 남기고 나머지는 0판으로 채운다(FixCode-0035)")
         self.assertEqual(mid_syn[0]["wins"], 10)
         self.assertEqual(per["syn"]["Ztwo#1"][0]["name"], "Mid#1")
-        self.assertEqual(per["h2h"]["Mid#1"], [], "진짜 없을 때만 빈 목록(데이터 없음)")
+        self.assertEqual([(r["name"], r["games"]) for r in per["h2h"]["Mid#1"]],
+                         [("Alpha#1", 0), ("Zed#1", 0), ("Ztwo#1", 0)],
+                         "기록 없어도 대기실 전원 0판 표시(FixCode-0035)")
 
 
 # ════════════════════════════════════════════════════════════════
@@ -7730,7 +7732,7 @@ class FixCode0033SubLaneAllTest(unittest.TestCase):
         tail = self.css.split("[v84.41.2b FixCode-0033]", 1)[1]
         self.assertIn(".mpop-sublanes{min-width:0; max-width:100%}", tail)
         self.assertIn(".mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}", tail)
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
 
 class FixCode0034PersonGroupAggTest(unittest.TestCase):
     """[v84.41.3b FixCode-0034] 상세 팝업 집계 사람 단위 그룹키 합산.
@@ -7809,7 +7811,64 @@ class FixCode0034PersonGroupAggTest(unittest.TestCase):
         details = self._fn("_web_member_details")
         self.assertIn("_merge_member_agg(_hits)", details)
         self.assertIn('"games": int(e.get("g")', details)
-        self.assertIn('CURRENT_VERSION = "84.41.3b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
+
+
+class FixCode0035PersonalZeroFillTest(unittest.TestCase):
+    """[v84.41.4b FixCode-0035] 개인별 시너지·상대전적 대기실 전원·0판 표시."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+
+    def _run(self):
+        tree = ast.parse(self.src)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_web_synergy_ahri")
+        def fake_index():
+            return {
+                "by_pu": {"ga": {"name": "A#1"}, "gb": {"name": "B#1"}},
+                "pu2grp": {"pa": "ga", "pb": "gb", "ga": "ga", "gb": "gb"},
+                "nm2pu": {"a": "ga", "b": "gb"},
+                "syn": {("ga", "gb"): [1, 1]},
+                "h2h": {("ga", "gb"): [2, 1]},
+            }
+        def clan_pu(pu, nm, idx):
+            k = str(pu or "").lower()
+            if k in idx["by_pu"]:
+                return k
+            return idx["nm2pu"].get(str(nm or "").split("#")[0].strip().lower(), "")
+        ns = {"_clan_index": fake_index, "_clan_pu": clan_pu,
+              "tnorm": lambda x: "".join(str(x or "").split("#")[0].lower().split())}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "<syn35>", "exec"), ns)
+        blue = [({"name": "A#1", "puuid": "pa"}, {}), ({"name": "신규#1", "puuid": "pnew"}, {})]
+        red = [({"name": "B#1", "puuid": "pb"}, {}), ({"name": "무기록#1", "puuid": ""}, {})]
+        return ns["_web_synergy_ahri"](blue, red)
+
+    def test_all_members_and_zero_fill(self):
+        out = self._run()
+        per = out["personal"]
+        self.assertEqual([m["name"] for m in per["members"]], ["A#1", "신규#1", "B#1", "무기록#1"],
+                         "매칭 실패·신규 멤버도 대기실 전원 유지")
+        for sec in ("syn", "h2h"):
+            for nm, rows in per[sec].items():
+                self.assertEqual(len(rows), 3, sec + " " + nm + " 본인 제외 전원")
+                self.assertNotIn("_pk", rows[0])
+        a_syn = {r["name"]: r for r in per["syn"]["A#1"]}
+        self.assertEqual((a_syn["B#1"]["games"], a_syn["B#1"]["wins"]), (1, 1))
+        for nm in ("신규#1", "무기록#1"):
+            r = a_syn[nm]
+            self.assertEqual((r["games"], r["wins"], r["losses"], r["wr"]), (0, 0, 0, 0))
+        # 전체 카드에는 0판이 섞이지 않는다(20판 기준 그대로)
+        for kind in ("good", "bad", "nemesis"):
+            self.assertTrue(all(p["games"] >= 20 for p in out[kind]["pairs"]))
+
+    def test_js_zero_defense(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("is-zero", js)
+        self.assertIn("filled.push({ name: m.name, games: 0, wins: 0, losses: 0, wr: 0 })", js)
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn(".synpop-row.is-zero", css)
+        self.assertIn('CURRENT_VERSION = "84.41.4b"', self.src)
 
 
 if __name__ == "__main__":

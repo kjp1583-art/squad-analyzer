@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.3b"
+CURRENT_VERSION = "84.41.4b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19799,11 +19799,16 @@ def _web_synergy_ahri(blue_rows, red_rows):
                 k = _clan_pu(pu, nm, idx)
             except Exception:
                 k = ""
-            if not k: continue
             # 🧬 부계·옛 계정 → 사람키(그룹) — syn/h2h 인덱스는 사람키로 묶여 있다
             _g = idx.get("pu2grp") or {}
-            if _g: k = _g.get(k, k)
-            if k in seen: continue
+            if not k and pu in _g: k = pu          # by_pu에 없어도 그룹에 묶인 부계 puuid
+            if k and _g: k = _g.get(k, k)
+            # [v84.41.4b FixCode-0035] 매칭 실패·신규 멤버도 버리지 않는다 — 대기실 전원 유지.
+            #   fallback 키는 실제 사람 그룹키와 절대 겹치지 않게 격리해 전적이 섞이지 않는다.
+            if not k or k in seen:
+                _base = pu or tnorm(nm) or nm
+                k = "__nomatch__%s_%s_%d" % (side, _base, len(out))
+                while k in seen: k += "_"
             seen.add(k)
             out.append((nm, k, side))
         return out
@@ -19914,13 +19919,23 @@ def _web_synergy_ahri(blue_rows, red_rows):
             _bucket[_k] = _wait_only(_bucket[_k])   # 슬라이스 전에 대기실만 남긴다
             _bucket[_k].sort(key=lambda x: (-x["wr"], -x["games"], x["name"]))
             _bucket[_k] = _bucket[_k][:60]
+    # [v84.41.4b FixCode-0035] 개인별 탭은 본인 제외 대기실 전원(9명)을 보여준다 —
+    #   기록 없는 상대는 0판 0승 0패 0%로 채운다. 전체 카드(good/bad/nemesis)에는 섞지 않는다.
+    def _fill_zero(bucket, me_k):
+        rows = _wait_only(bucket.get(me_k, []))
+        have = {q.get("_pk") for q in rows}
+        for _nm2, _k2, _sd2 in (blue + red):
+            if _k2 == me_k or _k2 in have: continue
+            rows.append({"name": _nm2, "games": 0, "wins": 0, "losses": 0, "wr": 0, "_pk": _k2})
+        rows.sort(key=lambda x: (-x["wr"], -x["games"], x["name"]))
+        return rows
     personal = {
         "members": [{"name": nm, "side": side} for nm, _k, side in (blue + red)],
-        "syn": {nm: _wait_only(_psyn.get(k, [])) for nm, k, _side in (blue + red)},
-        "h2h": {nm: _wait_only(_ph2h.get(k, [])) for nm, k, _side in (blue + red)},
+        "syn": {nm: _fill_zero(_psyn, k) for nm, k, _side in (blue + red)},
+        "h2h": {nm: _fill_zero(_ph2h, k) for nm, k, _side in (blue + red)},
     }
-    for _bucket in (_psyn, _ph2h):                  # 판정용 사람키는 화면에 내보내지 않는다
-        for _lst in _bucket.values():
+    for _sec in ("syn", "h2h"):                     # 판정용 사람키는 화면에 내보내지 않는다
+        for _lst in personal[_sec].values():
             for _q in _lst:
                 _q.pop("_pk", None)
 
