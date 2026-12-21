@@ -40,8 +40,8 @@ MEMBER_METRIC_LABELS = {
     "kp": ("KP", "킬 관여율"), "kp15": ("KP@15", "15분 킬 관여율"),
     "csd15": ("CSD@15", "15분 CS 차이"), "gd15": ("GD@15", "15분 골드 차이"),
 }
-# 🎖 내부티어 정렬 순서 — TIER_ORDER_LIST(0 · 1上 … 3下)와 같다. 없는 사람은 맨 뒤.
-INTERNAL_TIER_ORDER = ("0", "1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下")
+# 🎖 내부티어 정렬 순서 — TIER_ORDER_LIST(1上 … 3下 · 휴면)와 같다. 0티어는 폐지. 없는 사람은 맨 뒤.
+INTERNAL_TIER_ORDER = ("1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下", "휴면")
 INTERNAL_TIER_RANK = {t: i for i, t in enumerate(INTERNAL_TIER_ORDER)}
 
 # ── 포지션 ────────────────────────────────────────────────────────────
@@ -650,6 +650,7 @@ def member_json(slot, detail=None):
         if _k in _allowed_pos and _k not in sub_list:
             sub_list.append(_k)
     internal = _s(d.get("internalTier") or "", 8)
+    if internal == "0": internal = "휴면"      # 0티어 폐지 — 옛 값은 휴면으로 본다
     main_pos = (_s(d.get("mainPos") or slot.get("pos") or "NONE", 12).upper() or "NONE")
     sub_pos = (_s(d.get("subPos") or "NONE", 12).upper() or "NONE")
     # 🎨 [10차 id 188] 라인별 상세(판수·비중·승률·KDA/DPM/KP·모스트픽·고승률픽) + 최근 10판

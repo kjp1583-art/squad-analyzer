@@ -37,7 +37,7 @@ GHOST_DAYS = 90
 POS_LIST = ["탑", "정글", "미드", "원딜", "서폿"]
 POS_ORDER = {"탑": 0, "탑솔": 0, "top": 0, "정글": 1, "정굴": 1, "jungle": 1, "미드": 2, "mid": 2,
              "원딜": 3, "바텀": 3, "adc": 3, "서폿": 4, "서포터": 4, "support": 4}
-TORD = ['0', '1上', '1中', '1下', '2上', '2中', '2下', '3上', '3中', '3下']
+TORD = ['1上', '1中', '1下', '2上', '2中', '2下', '3上', '3中', '3下']   # 0티어는 폐지 — 휴면은 티어가 아니라 평가·분포에서 뺀다
 _DAY_RE = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})")
 _DAY_ANY = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
 _NUM_RE = re.compile(r"^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)")
@@ -254,12 +254,14 @@ def compute(players, all_rows=None, *, eval_gids=None, last_day=None, now_ts=Non
 
     members = []
     for p in players:
-        if not p.get("tier"): continue
+        tier = p.get("tier")
+        if not tier: continue
+        if tier == "0": tier = "휴면"          # 옛 0티어 값은 휴면과 같게 본다
         mp = main_pos_of(p.get("rows"), p.get("decl_pos"))
         last = data_last_day(p.get("rows") or ())
-        members.append({"name": p["name"], "t": p["tier"], "last": last, "mp": mp, "p": p,
+        members.append({"name": p["name"], "t": tier, "last": last, "mp": mp, "p": p,
                         "m": tier_metrics(p, eval_gids, ctx, mp), "act": last >= gcut, "dep": bool(p.get("departed"))})
-    elig = [x for x in members if x["m"]["g"] >= TIER_MIN_GAMES and x["act"] and not x["dep"]]
+    elig = [x for x in members if x["m"]["g"] >= TIER_MIN_GAMES and x["act"] and not x["dep"] and x["t"] != "휴면"]
 
     # ④ 포지션 정규화
     pos_ms = {}
@@ -337,7 +339,7 @@ def compute(players, all_rows=None, *, eval_gids=None, last_day=None, now_ts=Non
         wsum = sum(w for w, _ in terms) or 1
         composite = sum(w * v for w, v in terms) / wsum
         label = "적절"
-        if not x["act"]: label = "휴면"
+        if not x["act"] or t == "휴면": label = "휴면"
         elif composite >= ASSESS_Z: label = "저평가"
         elif composite <= -ASSESS_Z: label = "고평가"
         avg = tier_avg.get(t, {})
@@ -372,8 +374,8 @@ def compute(players, all_rows=None, *, eval_gids=None, last_day=None, now_ts=Non
         for i, q in enumerate(powered[:6]): out[q[2]]["title"] = "상현 %d" % (i + 1)
         for i, q in enumerate(powered[6:12]): out[q[2]]["title"] = "하현 %d" % (i + 1)
     else:
-        west = [q for q in powered if str(out[q[2]]["tier"])[:1] in ("0", "1")]
-        east = [q for q in powered if str(out[q[2]]["tier"])[:1] not in ("0", "1")]
+        west = [q for q in powered if str(out[q[2]]["tier"])[:1] == "1"]
+        east = [q for q in powered if str(out[q[2]]["tier"])[:1] != "1"]
         for i, q in enumerate(west[:6]): out[q[2]]["title"] = "상현 %d" % (i + 1)
         for i, q in enumerate(east[:6]): out[q[2]]["title"] = "하현 %d" % (i + 1)
 

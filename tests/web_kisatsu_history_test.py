@@ -78,7 +78,7 @@ def build_xlsx(path):
             game(first + dt.timedelta(days=i), cand, group, lane)
     for i in range(12):                            # 지금 상현(CUR)은 최근 30일 5판·내전 10판↑ 조건을 채워야 상현으로 뽑힌다
         spar(dt.date(2026, 11, 2) + dt.timedelta(days=i), CUR)
-    tiers = [[n.split('#')[0], '0' if n in CUR else '3下' if n in FILLERS else '2中'] for n in CUR + OLD + MID + [c[0] for c in (X, Y, Z, W)]]
+    tiers = [[n.split('#')[0], '1上' if n in CUR else '3下' if n in FILLERS else '2中'] for n in CUR + OLD + MID + [c[0] for c in (X, Y, Z, W)]]
     tiers += [[n.split('#')[0], '3下'] for n in FILLERS]
     solo = [[n, 'MASTER I', 300 - i * 10, 20, 20, 2600, '2026-11-15 13:00', 1000 + i, 100] for i, n in enumerate(CUR)]
     for name, rows in (('CLAN_TIERS', [['닉네임', '티어']] + tiers),

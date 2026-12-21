@@ -26,7 +26,7 @@ sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from sibguiwol import (TIER_MIN_GAMES, build_identity, compute, link_components, load, mean, norm,  # noqa: E402
                        read_tab, tnorm)
 
-TIER_ORDER = ["0", "1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下"]
+TIER_ORDER = ["1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下"]   # 0티어 폐지 · 휴면(및 옛 "0")은 티어가 아니라 대전 상대 분류에서 뺸다
 TIER_RANK = {t: i for i, t in enumerate(TIER_ORDER)}
 MIN_LANE_GAMES = 10      # 맞라인 표본 최소치
 MIN_DUELS = 25           # 억울지수 최소 맞라인 대결수
