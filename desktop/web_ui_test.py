@@ -7059,20 +7059,30 @@ class Build38161bTest(unittest.TestCase):
         self.assertEqual(doc["as_of_date"], "2026-12-21")
         spec = read(SPEC_PATH)
         self.assertIn("('ahri_preset.json', '.')", spec)
-        for fn in ("_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
+        for fn in ("_ahri_preset_cache_path", "_ahri_preset_doc_ok",
+                   "_ahri_preset_refresh_async", "_ahri_preset_apply_doc",
+                   "_ahri_preset_consume_pending", "_ahri_preset_load",
+                   "_ahri_preset_of", "_ahri_preset_annotate"):
             self.assertIn("def " + fn, self.src)
         self.assertIn("snap = _ahri_preset_annotate(snap)", self.src)
         # 매칭 실행: 태그 포함 우선 · 태그 없음 유일 · 동명이인 제외 · 외부인 None
         ns = {"os": os, "sys": sys, "json": json, "__file__": SRC_PATH,
               "global_alt_map": {}, "_AHRI_PRESET_CACHE":
-              {"loaded": False, "full": {}, "tagless": {}, "as_of": "", "count": 0}}
+              {"loaded": False, "full": {}, "tagless": {}, "as_of": "", "count": 0,
+                                     "source": "bundled", "ambiguous": set()},
+              "_AHRI_PRESET_PENDING": {"doc": None},
+              "_AHRI_POS_NORM": {"MID": "MIDDLE", "SUPPORT": "UTILITY", "ADC": "BOTTOM"},
+              "_AHRI_PRESET_REMOTE_URL": "https://example.invalid/ahri_preset.json"}
         for fn in ("get_main_name", "resource_path", "_ahri_preset_key",
-                   "_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
+                   "_ahri_preset_cache_path", "_ahri_preset_doc_ok",
+                   "_ahri_preset_refresh_async", "_ahri_preset_apply_doc",
+                   "_ahri_preset_consume_pending", "_ahri_preset_load",
+                   "_ahri_preset_of", "_ahri_preset_annotate"):
             exec(self._fn(fn), ns)
         of = ns["_ahri_preset_of"]
         self.assertEqual(of("맛동산장인 유미#Teana")["tier"], "1下")
         self.assertEqual(of("맛동산장인 유미#Teana")["power"], 6.9)
-        self.assertIn("SUPPORT", of("맛동산장인 유미#Teana")["lineTiers"])
+        self.assertIn("UTILITY", of("맛동산장인 유미#Teana")["lineTiers"])  # SUPPORT->UTILITY 정규화
         self.assertEqual(of("맛동산장인유미")["tier"], "1下")
         self.assertIsNone(of("Kaiser#KR0"))          # 외부인 — 표시 안 함
         self.assertIsNone(of("허거덩"))               # 태그 없는 동명이인 — 매칭 제외
@@ -7210,7 +7220,11 @@ class Build38161bTest(unittest.TestCase):
         ns = {"os": os, "sys": sys, "json": json, "__file__": SRC_PATH,
               "global_alt_map": {"부계닉": "본계닉"},
               "_AHRI_PRESET_CACHE": {"loaded": False, "full": {}, "tagless": {},
-                                     "as_of": "", "count": 0},
+                                     "as_of": "", "count": 0, "source": "bundled",
+                                     "ambiguous": set()},
+              "_AHRI_PRESET_PENDING": {"doc": None},
+              "_AHRI_POS_NORM": {"MID": "MIDDLE", "SUPPORT": "UTILITY", "ADC": "BOTTOM"},
+              "_AHRI_PRESET_REMOTE_URL": "https://example.invalid/ahri_preset.json",
               "_clan_index": lambda: {
                   "pu2grp": {"pu-alt": "g1", "pu-main": "g1", "g1": "g1"},
                   "grp": {"g1": {"pu-alt", "pu-main"}},
@@ -7218,7 +7232,10 @@ class Build38161bTest(unittest.TestCase):
                   "by_pu": {"g1": {"name": "맛동산장인 유미#Teana"}},
                   "nm2pu": {"옛닉": "g1", "맛동산장인유미": "g1"}}}
         for fn in ("tnorm", "get_main_name", "resource_path", "_ahri_preset_key",
-                   "_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
+                   "_ahri_preset_cache_path", "_ahri_preset_doc_ok",
+                   "_ahri_preset_refresh_async", "_ahri_preset_apply_doc",
+                   "_ahri_preset_consume_pending", "_ahri_preset_load",
+                   "_ahri_preset_of", "_ahri_preset_annotate"):
             exec(self._fn(fn), ns)
         of = ns["_ahri_preset_of"]
         self.assertEqual(of("옛닉#KR1")["tier"], "1下", "pu2grp 그룹 닉으로 매칭")
@@ -7345,10 +7362,17 @@ class Build38161bTest(unittest.TestCase):
         ns_ann = {"os": os, "sys": sys, "json": json, "__file__": SRC_PATH,
                   "global_alt_map": {},
                   "_AHRI_PRESET_CACHE": {"loaded": False, "full": {}, "tagless": {},
-                                         "as_of": "", "count": 0},
+                                         "as_of": "", "count": 0, "source": "bundled",
+                                         "ambiguous": set()},
+                  "_AHRI_PRESET_PENDING": {"doc": None},
+                  "_AHRI_POS_NORM": {"MID": "MIDDLE", "SUPPORT": "UTILITY", "ADC": "BOTTOM"},
+                  "_AHRI_PRESET_REMOTE_URL": "https://example.invalid/ahri_preset.json",
                   "_clan_index": lambda: {}}
         for fn in ("tnorm", "get_main_name", "resource_path", "_ahri_preset_key",
-                   "_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
+                   "_ahri_preset_cache_path", "_ahri_preset_doc_ok",
+                   "_ahri_preset_refresh_async", "_ahri_preset_apply_doc",
+                   "_ahri_preset_consume_pending", "_ahri_preset_load",
+                   "_ahri_preset_of", "_ahri_preset_annotate"):
             exec(self._fn(fn), ns_ann)
         ns_ann["_ahri_preset_annotate"](out)
         yumi = "맛동산장인 유미#Teana"
@@ -7955,6 +7979,7 @@ class FixCode0037Session31Test(unittest.TestCase):
             if n.startswith("in") else None)
         ns["_ahri_preset_load"] = lambda: {"count": 1, "as_of": "2026-12-21",
                                            "source": "bundled", "ambiguous": {"dup"}}
+        ns["_ahri_preset_consume_pending"] = lambda snap: False
         ann = _extract("_ahri_preset_annotate")
         snap = {"teams": {"blue": {"slots": [{"name": "in1"}, {"name": "out1"}]},
                           "red": {"slots": [{"name": "out2"}, {"name": "out3"}]}},
@@ -7968,6 +7993,51 @@ class FixCode0037Session31Test(unittest.TestCase):
                  "members": {}, "lobby": []}
         ann(snap2)
         self.assertIsNone(snap2["ahriExpectedWinRate"])
+
+    def test_line_tier_key_normalization_and_pending_consume(self):
+        # 반려 보완: MID->MIDDLE, SUPPORT->UTILITY 정규화 + pending 소비(매치 잠금)
+        self.assertIn('_AHRI_POS_NORM = {"MID": "MIDDLE", "SUPPORT": "UTILITY"', self.src)
+        self.assertIn("def _ahri_preset_apply_doc(doc, source):", self.src)
+        self.assertIn("def _ahri_preset_consume_pending(snap):", self.src)
+        self.assertIn("_ahri_preset_consume_pending(snap)", self.src)
+        ns = {"_AHRI_PRESET_CACHE": {"loaded": False, "full": {}, "tagless": {},
+                                     "as_of": "", "count": 0, "source": "bundled",
+                                     "ambiguous": set()},
+              "_AHRI_PRESET_PENDING": {"doc": None}}
+        tree = ast.parse(self.src)
+        for name in ("_ahri_preset_key", "_ahri_preset_doc_ok",
+                     "_ahri_preset_apply_doc", "_ahri_preset_consume_pending"):
+            node = next(n for n in ast.walk(tree)
+                        if isinstance(n, ast.FunctionDef) and n.name == name)
+            exec(ast.get_source_segment(self.src, node), ns)
+        # 모듈 상수 _AHRI_POS_NORM 도 추출
+        for n in tree.body:
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "_AHRI_POS_NORM":
+                exec(ast.get_source_segment(self.src, n), ns)
+        doc = {"schema_version": 1, "as_of_date": "2026-12-22", "members": [
+            {"nick": "테스터#KR1", "ahri_internal_tier": "1中", "ahri_power": 6.0,
+             "main_line": "MID",
+             "line_tiers": {"MID": {"tier": "1上", "power": 6.5},
+                            "SUPPORT": {"tier": "2中", "power": 5.0}}}]}
+        ns["_ahri_preset_apply_doc"](doc, "remote")
+        ent = ns["_AHRI_PRESET_CACHE"]["full"][ns["_ahri_preset_key"]("테스터#KR1")]
+        self.assertEqual(set(ent["lineTiers"]), {"MIDDLE", "UTILITY"})
+        self.assertEqual(ent["mainLine"], "MIDDLE")
+        # pending: 진행 중 매치(슬롯 찬 상태)에서는 보류, 빈 대기실에서는 소비
+        ns["_AHRI_PRESET_PENDING"]["doc"] = doc
+        busy = {"teams": {"blue": {"slots": [{"name": "x"}]}, "red": {"slots": []}}}
+        self.assertFalse(ns["_ahri_preset_consume_pending"](busy))
+        self.assertIsNotNone(ns["_AHRI_PRESET_PENDING"]["doc"])
+        idle = {"teams": {"blue": {"slots": [{"empty": True}]}, "red": {"slots": []}}}
+        self.assertTrue(ns["_ahri_preset_consume_pending"](idle))
+        self.assertIsNone(ns["_AHRI_PRESET_PENDING"]["doc"])
+        self.assertEqual(ns["_AHRI_PRESET_CACHE"]["source"], "remote")
+
+    def test_ahri_expected_and_asof_ui(self):
+        ajs = read(os.path.join(HERE, "web_ui", "app.js"))
+        self.assertIn("snap.ahriExpectedWinRate", ajs)
+        self.assertIn("snap.ahriPreset.asOf", ajs)
+        self.assertIn("아리 ' + snap.ahriPreset.asOf + ' 기준", ajs)
 
 
 if __name__ == "__main__":

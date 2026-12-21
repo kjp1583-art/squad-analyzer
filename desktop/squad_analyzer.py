@@ -18880,6 +18880,60 @@ def _ahri_preset_key(name, tag=True):
     return "".join(s.split())
 
 
+_AHRI_POS_NORM = {"MID": "MIDDLE", "SUPPORT": "UTILITY", "ADC": "BOTTOM"}
+
+
+def _ahri_preset_apply_doc(doc, source):
+    """프리셋 문서 → 캐시 반영. line_tiers 키(MID/SUPPORT 등)를 앱 표준 키
+       (MIDDLE/UTILITY)로 정규화한다 — 팝업 pos(MIDDLE/UTILITY) 조회와 맞추기 위함."""
+    members = (doc or {}).get("members") or []
+    full, tagless_count, tagless = {}, {}, {}
+    for m in members:
+        if not isinstance(m, dict) or not m.get("nick"):
+            continue
+        _lt = {}
+        for _pos, _lv in (m.get("line_tiers") or {}).items():
+            if isinstance(_lv, dict):
+                _k = _AHRI_POS_NORM.get(str(_pos).upper(), str(_pos).upper())
+                _lt[_k] = {"tier": str(_lv.get("tier") or ""),
+                           "power": _lv.get("power")}
+        _ml = str(m.get("main_line") or "").upper()
+        ent = {"tier": str(m.get("ahri_internal_tier") or ""),
+               "power": m.get("ahri_power"),
+               "lineTiers": _lt,
+               "mainLine": _AHRI_POS_NORM.get(_ml, _ml)}
+        full[_ahri_preset_key(m["nick"])] = ent
+        tk = _ahri_preset_key(m["nick"], tag=False)
+        tagless_count[tk] = tagless_count.get(tk, 0) + 1
+        tagless[tk] = ent
+    _AHRI_PRESET_CACHE["full"] = full
+    # 태그 없는 이름이 겹치면(동명이인) 그 키는 매칭에서 뺀다 — SPEC 규칙
+    _AHRI_PRESET_CACHE["tagless"] = {k: v for k, v in tagless.items()
+                                    if tagless_count.get(k) == 1}
+    # [세션31] 동명이인(태그 없는 이름 중복)은 외부인이 아니라 매칭 불가로 구분
+    _AHRI_PRESET_CACHE["ambiguous"] = {k for k, v in tagless_count.items() if v > 1}
+    _AHRI_PRESET_CACHE["as_of"] = str((doc or {}).get("as_of_date") or "")
+    _AHRI_PRESET_CACHE["count"] = len(full)
+    _AHRI_PRESET_CACHE["source"] = source
+    _AHRI_PRESET_CACHE["loaded"] = True
+
+
+def _ahri_preset_consume_pending(snap):
+    """[세션31] 원격 최신본(pending) 소비 — 매치 단위 잠금: 양 팀 슬롯이 비어
+       있을 때(다음 대기실 진입 전)만 적용하고, 진행 중 매치에서는 보류한다."""
+    doc = _AHRI_PRESET_PENDING.get("doc")
+    if not doc or not _ahri_preset_doc_ok(doc):
+        return False
+    _busy = any(isinstance(_s, dict) and not _s.get("empty") and _s.get("name")
+                for _side in ("blue", "red")
+                for _s in (((snap.get("teams") or {}).get(_side) or {}).get("slots") or []))
+    if _busy:
+        return False
+    _AHRI_PRESET_PENDING["doc"] = None
+    _ahri_preset_apply_doc(doc, "remote")
+    return True
+
+
 def _ahri_preset_load():
     if _AHRI_PRESET_CACHE["loaded"]:
         return _AHRI_PRESET_CACHE
@@ -18915,32 +18969,7 @@ def _ahri_preset_load():
             _ahri_preset_refresh_async()
         except Exception:
             pass
-        members = (doc or {}).get("members") or []
-        full, tagless_count, tagless = {}, {}, {}
-        for m in members:
-            if not isinstance(m, dict) or not m.get("nick"):
-                continue
-            _lt = {}
-            for _pos, _lv in (m.get("line_tiers") or {}).items():
-                if isinstance(_lv, dict):
-                    _lt[str(_pos)] = {"tier": str(_lv.get("tier") or ""),
-                                      "power": _lv.get("power")}
-            ent = {"tier": str(m.get("ahri_internal_tier") or ""),
-                   "power": m.get("ahri_power"),
-                   "lineTiers": _lt,
-                   "mainLine": str(m.get("main_line") or "")}
-            full[_ahri_preset_key(m["nick"])] = ent
-            tk = _ahri_preset_key(m["nick"], tag=False)
-            tagless_count[tk] = tagless_count.get(tk, 0) + 1
-            tagless[tk] = ent
-        _AHRI_PRESET_CACHE["full"] = full
-        # 태그 없는 이름이 겹치면(동명이인) 그 키는 매칭에서 뺀다 — SPEC 규칙
-        _AHRI_PRESET_CACHE["tagless"] = {k: v for k, v in tagless.items()
-                                        if tagless_count.get(k) == 1}
-        # [세션31] 동명이인(태그 없는 이름 중복)은 외부인이 아니라 매칭 불가로 구분
-        _AHRI_PRESET_CACHE["ambiguous"] = {k for k, v in tagless_count.items() if v > 1}
-        _AHRI_PRESET_CACHE["as_of"] = str((doc or {}).get("as_of_date") or "")
-        _AHRI_PRESET_CACHE["count"] = len(full)
+        _ahri_preset_apply_doc(doc, _AHRI_PRESET_CACHE.get("source") or "bundled")
     except Exception as e:
         print(f"[ahri-preset] 데이터 로드 실패(표시만 생략): {type(e).__name__}", flush=True)
     return _AHRI_PRESET_CACHE
@@ -19067,6 +19096,8 @@ def _ahri_preset_annotate(snap):
             not ent and not obj.get("empty") and name
             and _ahri_preset_load().get("count"))
     try:
+        _ahri_preset_load()
+        _ahri_preset_consume_pending(snap)
         for _side in ("blue", "red"):
             for _s in (((snap.get("teams") or {}).get(_side) or {}).get("slots") or []):
                 _put(_s, (_s or {}).get("name"))

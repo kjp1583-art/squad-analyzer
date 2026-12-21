@@ -610,7 +610,10 @@
     const slots = ensureSlots(side);
     (team.slots || []).forEach((slot, i) => renderSlot(slots[i], slot));
     renderBanList(side, team);
-    const wr = team.winRate == null ? null : team.winRate;
+    // [세션31] 아리 프리셋이면 아리전용 예상승률(ahriExpectedWinRate)을 게이지에 쓴다
+    const _ahriWr = (ahriPresetOn() && S.snap && S.snap.ahriExpectedWinRate)
+      ? S.snap.ahriExpectedWinRate[side] : null;
+    const wr = _ahriWr != null ? _ahriWr : (team.winRate == null ? null : team.winRate);
     const fill = $(side === 'blue' ? '#blueWrFill' : '#redWrFill');
     if (fill) fill.style.width = (wr == null ? 0 : Math.max(0, Math.min(100, wr))) + '%';
     setText($(side === 'blue' ? '#blueWrNum' : '#redWrNum'), wr == null ? '-' : wr + '%');
@@ -769,7 +772,10 @@
     if (!snap || snap.ok === false) return;
     S.snap = snap;
     const app = snap.app || {};
-    setText($('#appVersion'), app.version ? 'v' + app.version : '');
+    // [세션31] 아리 프리셋 기준일(asOf) 표시 — 데이터가 언제 기준인지 보이게
+    const _ahriAsOf = (displayPresetOf() === 'ahri' && snap.ahriPreset && snap.ahriPreset.asOf)
+      ? ' · 아리 ' + snap.ahriPreset.asOf + ' 기준' : '';
+    setText($('#appVersion'), (app.version ? 'v' + app.version : '') + _ahriAsOf);
     document.title = '스쿼드해체분석기' + (app.version ? ' [v' + app.version + ']' : '');
     setText($('#lcuStatus'), app.status || '');
     const dot = $('#lcuDot');
