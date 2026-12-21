@@ -1635,8 +1635,10 @@ class AhriExtraBriefTest(unittest.TestCase):
 
     def test_cannon_ten_spawn_times(self):
         ns = self._ns()
-        self.assertEqual(ns["AHRI_CANNON_TIMES"],
+        # [v84.40.10b FixCode-0021] 15분 전 10회 + 15~25분 60초 + 25~60분 30초
+        self.assertEqual(ns["AHRI_CANNON_TIMES"][:10],
                          (90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0))
+        self.assertEqual(ns["AHRI_CANNON_TIMES"][-1], 3600.0)
         extra = ns["_ahri_extra_lines"]
         said = set()
         fired = []
@@ -1646,10 +1648,10 @@ class AhriExtraBriefTest(unittest.TestCase):
             self.assertEqual(got, ["대포라인."], T)
             fired.append(T)
             self.assertEqual(extra(T + 1.0, said), [], "젠 시각마다 1회만")
-        self.assertEqual(len(fired), 10, "15분 전 대포미니언 10회")
-        self.assertEqual(extra(915, said), [], "15:15(15분 이후)는 넣지 않는다")
+        self.assertEqual(len(fired), len(ns["AHRI_CANNON_TIMES"]), "60분까지 젠 시각마다 1회")
+        self.assertEqual(extra(915, said), [], "15:15는 젠 시각이 아니다")
         fresh = set()
-        self.assertEqual(extra(915, fresh), [])
+        self.assertEqual(extra(960, fresh), ["대포라인."], "16:00 젠도 읽는다")
 
     def test_cannon_tolerance_and_late_skip(self):
         ns = self._ns()
@@ -1668,7 +1670,7 @@ class AhriExtraBriefTest(unittest.TestCase):
             got = extra(float(gt), said)
             self.assertLessEqual(len(got), 1, gt)
             lines.extend(got)
-        self.assertEqual(sum(1 for l in lines if l == "대포라인."), 10)
+        self.assertEqual(sum(1 for l in lines if l == "대포라인."), 12)  # 0~1000초: 15분 전 10회 + 15:00·16:00
         self.assertEqual(sum(1 for l in lines if l.startswith("바위게 ")), 4)
         for line in lines:
             self.assertRegex(line, r"^(바위게 (1분 30초|1분|30초|10초)|대포라인\.)$")
@@ -1718,7 +1720,9 @@ class AhriPresetVoiceClipsTest(unittest.TestCase):
     def test_clip_files_exist_and_are_mp3(self):
         self.assertTrue(os.path.isdir(self.dir), self.dir)
         files = sorted(f for f in os.listdir(self.dir) if f.endswith(".mp3"))
-        self.assertEqual(sorted(set(self.clips.values())), files, "클립 26개가 모두 탑재돼야 한다")
+        # [FixCode-0018] 시작 음성 briefing_start.mp3는 팩별 별도 경로라 대사 맵 26개 + 1개
+        self.assertEqual(sorted(set(self.clips.values()) | {"briefing_start.mp3"}), files,
+                         "클립 26개 + 시작 음성이 모두 탑재돼야 한다")
         for fn in files:
             p = os.path.join(self.dir, fn)
             size = os.path.getsize(p)
@@ -2303,12 +2307,15 @@ class AriBrief7Test(unittest.TestCase):
         calls = []
         ns = {"re": re, "tempfile": __import__("tempfile"), "os": os, "print": lambda *a, **k: None,
               "_brief_audio_get": lambda t: None, "_ari_preset_clip_path": lambda t: "clip.mp3",
+              "AHRI_BRIEF_START_LINE": "아리 브리핑 시작합니다!",
+              "_brief_start_clip_path": lambda: "start.mp3",
               "_brief_mci_play": lambda *a: (calls.append(a) or True),
               "_speak_neural_tts": lambda *a: (calls.append(("tts",) + a) or True)}
         exec(seg, ns)
         ns["_speak_brief_line"]("용 1분")
         ns["_speak_brief_line"]("용 1분", 40)
-        self.assertEqual(calls, [("clip.mp3",), ("clip.mp3", 40)])
+        ns["_speak_brief_line"]("아리 브리핑 시작합니다!", 40)
+        self.assertEqual(calls, [("clip.mp3",), ("clip.mp3", 40), ("start.mp3", 40)])
 
     # ── 7. 슬라이더 3개는 아리 프리셋에서만 ───────────────────────────
     def test_7_sliders_live_in_ari_only_group(self):
@@ -5098,7 +5105,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5453,7 +5460,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5477,7 +5484,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5501,7 +5508,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5607,7 +5614,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6484,7 +6491,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.40.8b")
+            self.assertEqual(snap["app"]["version"], "84.40.10b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6757,7 +6764,7 @@ class Build38161bTest(unittest.TestCase):
         # 대기실 타이머 버그: 인게임 전에는 멈춤
         self.assertIn("bf.isInGame", self.pjs)  # [회의 id 212] 백엔드 판정만 읽는다
         # 다음 브리핑 자동 이동
-        self.assertIn("scrollIntoView", self.pjs)
+        self.assertIn("body.scrollTop", self.pjs)  # [9b] scrollIntoView 대신 목록 내부 스크롤
         # [id 517] 더미 슬롯 재구성 + 시너지 대기실 외 인원 제외
         self.assertIn("대기실 슬롯까지 적용", self.src)
         self.assertIn("_wait_only", self.src)
@@ -6879,6 +6886,47 @@ class Build38161bTest(unittest.TestCase):
         self.assertLess(self.pcss.index(".gb-row.gb-cannon .gb-label"),
                         self.pcss.index(".gb-row.gb-crab .gb-label"))
 
+    def test_40_10b_fixcode_0018_0019_0020_0021(self):
+        # [v84.40.10b id 90024] 9b 폐기·합본 — FixCode-0018~0021
+        # 0021·원0001 합쳐진 줄은 대포라인 글자만 파랑
+        self.assertIn("gb-cannon-text", self.pjs)
+        self.assertIn(".gb-cannon-text{color:#4da3ff}", self.pcss)
+        self.assertIn("briefLabelHtml(it)", self.pjs)
+        # 0021·원0003·0004 1초 부분 갱신 — 구조 서명에 초 없음, tick은 클래스·시간만 갱신
+        self.assertIn("function briefTickUpdate(box)", self.pjs)
+        self.assertIn("briefTickUpdate(box)", self.pjs)
+        self.assertNotIn("Math.floor(briefGameSec().sec)", self.pjs)
+        self.assertIn("nextRow.offsetTop - (body.clientHeight - nextRow.offsetHeight) / 2", self.pjs)
+        self.assertIn("gb-head-main", self.pjs)
+        # 0021·원0005 일정·백엔드 60분까지
+        self.assertIn("BRIEF_END = 3600", self.pjs)
+        self.assertIn("REPEAT = { dragon: 300, baron: 360 }", self.pjs)
+        self.assertIn("AHRI_BRIEF_END = 3600.0", self.src)
+        self.assertIn("if gtf > AHRI_BRIEF_END:", self.src)
+        # 0021·원0006 미니맵 간격 저장 즉시 반영 — 두 서명 모두 설정값 포함
+        self.assertIn("_st.minimapInterval", self.pjs)
+        self.assertIn("snap.settings.minimapInterval", self.pjs)
+        # 0018 보이스 팩별 시작 음성 4종 동봉·번들·판당 1회
+        for pack, size in (("voice_winter", 26792), ("voice_hee", 25120),
+                           ("voice_default", 25538), ("voice_ari", 30136)):
+            fp = os.path.join(os.path.dirname(WEB), pack, "preset", "briefing_start.mp3")
+            self.assertTrue(os.path.exists(fp), fp)
+            self.assertEqual(os.path.getsize(fp), size, fp)
+        spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
+        for pack in ("voice_winter", "voice_hee", "voice_default", "voice_ari"):
+            self.assertIn(f"'{pack}/preset/*.mp3'", spec)
+        self.assertIn("AHRI_BRIEF_START_LINE", self.src)
+        self.assertIn("_brief_start_clip_path", self.src)
+        self.assertIn('"start_done"', self.src)
+        # 0019 전투력 소수점 1자리 (멤버 카드·팀 합계·더미 데이터)
+        app = read(os.path.join(WEB, "app.js"))
+        self.assertIn("Number(slot.power).toFixed(1)", app)
+        self.assertIn("Number(power).toFixed(1)", app)
+        self.assertNotIn("String(slot.power)", app)
+        # 0020 55~59.9% 파랑 강화
+        self.assertIn(".mpop-vs-row .wr.is-high-soft b{color:#3b82f6}", self.pcss)
+        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
+
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
         # ①진단로그 초기화 ②isInGame/source/startedAt·gameTimeAt ③타이머·데이터 분리
@@ -6991,7 +7039,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.10b"', self.src)
 
 
 

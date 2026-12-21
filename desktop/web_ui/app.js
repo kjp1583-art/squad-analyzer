@@ -467,7 +467,7 @@
           const ico = document.createElement('i');
           ico.textContent = '⚔';
           const val = document.createElement('b');
-          val.textContent = String(slot.power);
+          val.textContent = Number(slot.power).toFixed(1);  // [v84.40.10b FixCode-0019] 전투력 소수점 1자리
           // [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 제거 — 아이콘+수치만
           pill.append(ico, val);
           sub.appendChild(pill);
@@ -1716,7 +1716,7 @@
     };
     const teamCol = (title, list, cls, power) => `
       <div class="tp-team ${cls}">
-        <h4>${title}${power != null ? ` <em>전투력 ${power}</em>` : ''}</h4>
+        <h4>${title}${power != null ? ` <em>전투력 ${Number(power).toFixed(1)}</em>` : ''}</h4>
         <ul>${(list || []).map((c) => `<li><b>${esc((c.name || '').split('#')[0])}</b>
           ${c.tier ? `<i>${esc(c.tier)}</i>` : ''}${c.pos ? `<i>${esc(c.pos)}</i>` : ''}
           ${c.rec ? `<u>↳ ${esc(c.rec)}</u>` : ''}<s>⚔${esc(c.pw)}</s></li>`).join('') || '<li>—</li>'}</ul>

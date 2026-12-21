@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.8b"
+CURRENT_VERSION = "84.40.10b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -14194,7 +14194,7 @@ AHRI_OBJ_MIN_GAP = 1.5             # LCU 폴링이 1초라 HTTP 3번을 매초 �
 AHRI_OBJ_TOL = 4.0                 # 이 시간 안에 들어와야 그 타이밍으로 읽는다(늦게 켜면 지나간 타이밍은 건너뛴다)
 _AHRI_OBJ_GUARD = threading.Lock()
 _AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set(), "recent": [], "upcoming": [],
-                   "running": False, "last_tick": 0.0}   # [21차] running=감지 루프 살아 있음 · last_tick=LCU 폴링이 마지막으로 알린 시각
+                   "running": False, "last_tick": 0.0, "start_done": False}   # [21차] running=감지 루프 살아 있음 · last_tick=LCU 폴링이 마지막으로 알린 시각
 
 # 🎙 [회의 id 212] 브리핑 타이머 판정은 백엔드 단일 출처 — 프론트는 상태 문구/phase 를 추측하지 않는다.
 #   · 1인 사용자 설정·매칭 게임·로스터 미확정에서도 인게임(InProgress/Reconnect)이면 타이머는 돈다.
@@ -14441,17 +14441,22 @@ def _ahri_obj_items(game_time, events=None, live=None, said=None):
 
 # ── 🗺 [2026-12-17 아리 요청] 아리 프리셋 확정 보강: 첫 바위게 + 대포미니언 ─────────────
 #   · 첫 바위게(2026 시즌 첫 젠 2:55) — 오브젝트 5종과 같은 4타이밍(90·60·30·10초 전) "바위게 {남은시간}" 4번 모두.
-#   · 대포미니언 — 15분 전 10회 젠 타임(01:30, 03:00, 04:30, 06:00, 07:30, 09:00, 10:30, 12:00, 13:30, 14:25)에 "대포라인."
+#   · 대포미니언 — 01:30부터 60분까지 젠 타임(15분 전 10회 → 15~25분 60초 → 25분 이후 30초)에 "대포라인."
 #   · '일반' 프리셋은 이 코드를 전혀 타지 않는다(작업자는 아리 프리셋일 때만 돈다).
 AHRI_CRAB_FIRST = 175.0            # 첫 바위게 2:55 (한 번)
 AHRI_CRAB_NAME = "바위게"
-AHRI_CANNON_TIMES = (90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0)  # 01:30 … 14:25
+AHRI_BRIEF_END = 3600.0            # [v84.40.10b FixCode-0021] 아리 프리셋 브리핑 활성 상한 60분
+AHRI_BRIEF_START_LINE = "아리 브리핑 시작합니다!"   # [FixCode-0018] 인게임 시작 음성 대사
+AHRI_BRIEF_START_MAX_GT = 90.0     # 이 시각 안에 처음 본 판만 시작 음성(중간 합류·재접속은 생략)
+AHRI_CANNON_TIMES = ((90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0)
+                     + tuple(float(t) for t in range(900, 1501, 60))
+                     + tuple(float(t) for t in range(1530, 3601, 30)))  # 01:30 … 60:00
 AHRI_CANNON_LINE = "대포라인."       # 확정 톤(어미 낮춤) · 전용 클립 voice_ari/preset/대포라인.mp3
 AHRI_CANNON_TOL = 4.0               # LCU 폴링이 1초라 늦게 잡힌 젠도 이 안이면 읽는다(지나간 대포는 건너뜀)
 
 
 def _ahri_extra_lines(game_time, said=None):
-    """지금 읽을 아리 프리셋 보강 대사 — 첫 바위게(4타이밍) + 대포미니언(젠 시각 10회).
+    """지금 읽을 아리 프리셋 보강 대사 — 첫 바위게(4타이밍) + 대포미니언(60분까지 젠 시각).
        said(set) 에 ('바위게', L) · ('대포', T) 를 기록해 같은 타이밍을 두 번 읽지 않는다(게임별로 초기화)."""
     return [text for _spawn, text in _ahri_extra_items(game_time, said)]
 
@@ -14610,14 +14615,20 @@ def _ahri_obj_sweep(game_key, gt, events=None, live=None):
         gtf = float(gt)
     except Exception:
         return []
-    if gtf > INGAME_BRIEF_MAX_GAMETIME + 900:      # 이미 한참 지난 판 — 더 볼 필요 없다
+    if gtf > AHRI_BRIEF_END:      # [FixCode-0021] 브리핑 활성 상한 60분
         return []
     with _AHRI_OBJ_GUARD:
         if _AHRI_OBJ_STATE.get("game") != game_key: return []
         said = _AHRI_OBJ_STATE["said"]
+        # [v84.40.10b FixCode-0018] 인게임 시작 음성 — 판당 1회, 시작 구간에서 처음 본 경우만
+        start_line = ""
+        if not _AHRI_OBJ_STATE.get("start_done"):
+            _AHRI_OBJ_STATE["start_done"] = True
+            if gtf <= AHRI_BRIEF_START_MAX_GT:
+                start_line = AHRI_BRIEF_START_LINE
         items = _ahri_obj_items(gtf, events, live, said)
         items += _ahri_extra_items(gtf, said)
-        lines = _ahri_brief_order(items)            # [아리 요청 5] 젠이 빠른 오브젝트부터
+        lines = ([start_line] if start_line else []) + _ahri_brief_order(items)  # 시작 음성 먼저, 그다음 젠 순
         # [아리 요청 4] 미니맵 작업자가 볼 수 있게 — 앞으로 읽을 시각 · 지금 읽는 시각
         try: _AHRI_OBJ_STATE["upcoming"] = _ahri_brief_schedule(gtf, events, live)
         except Exception: pass
@@ -14689,6 +14700,7 @@ def _ahri_obj_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_p
                 _AHRI_OBJ_STATE["upcoming"] = []
                 _AHRI_OBJ_STATE["game_time"] = None      # [v84.40.5b id 522-4] 새 판 — 지난 판 시각 초기화
                 _AHRI_OBJ_STATE["game_time_at"] = 0.0
+                _AHRI_OBJ_STATE["start_done"] = False
                 _AHRI_OBJ_STATE["running"] = False
             _AHRI_OBJ_STATE["last_tick"] = now       # 감지 루프가 보고 '게임이 아직 살아 있나' 판단한다
             _AHRI_OBJ_STATE["last_try"] = now
@@ -14883,6 +14895,19 @@ def _ari_preset_clip_path(text):
     return ""
 
 
+def _brief_start_clip_path():
+    """[v84.40.10b FixCode-0018] 브리핑 시작 음성 — 선택한 보이스 팩의 preset/briefing_start.mp3.
+       겨울=겨울_03_물결표 · 희=희_02_마침표 · 하윤(default)=하윤_02_마침표 · 아리=아리_03_물결표."""
+    try:
+        _dir = {"default": "voice_default", "hee": "voice_hee", "winter": "voice_winter"}.get(_voice_pack_key(), "voice_ari")
+        rel = os.path.join(_dir, "preset", "briefing_start.mp3")
+        _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+        for p in (resource_path(rel), os.path.join(_appdir, rel)):
+            if p and os.path.exists(p): return p
+    except Exception: pass
+    return ""
+
+
 def _speak_brief_line(text, vol=None):
     """[2026-12-16] 브리핑 한 줄 읽기 — 보이스 팩 음성(fish mp3)이 있으면 그 목소리로, 없으면 기존 뉴럴 TTS 로.
        서버가 보낸 mp3 는 임시 파일로 적었다 재생 즉시 지운다(디스크에 남기지 않음).
@@ -14907,7 +14932,7 @@ def _speak_brief_line(text, vol=None):
             try:
                 if tmp and os.path.exists(tmp): os.remove(tmp)
             except Exception: pass
-    clip = _ari_preset_clip_path(txt)
+    clip = _brief_start_clip_path() if txt == AHRI_BRIEF_START_LINE else _ari_preset_clip_path(txt)
     if clip:
         try:
             if _play(clip): return True
@@ -18722,7 +18747,7 @@ def _web_demo_dynamic_overlay(out, demo):
                 "name": _m["name"], "tier": _m.get("tier") or "UNRANKED",
                 "tierLabel": _m.get("tierLabel") or "언랭", "lp": _m.get("lp") or 0,
                 "itier": _mem.get("internalTier") or "",
-                "power": _web_power_one(_m["name"], {"games": _g, "overall_wr": _wr / 100.0}),
+                "power": round(_web_power_one(_m["name"], {"games": _g, "overall_wr": _wr / 100.0}), 1),  # [FixCode-0019]
                 "champ": None, "records": _m.get("records") or "", "sideWr": "",
                 "streak": 0, "games": _g, "wr": round(_wr, 1),
                 "most": _mem.get("most") or [], "op": _mem.get("best") or [],

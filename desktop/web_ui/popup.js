@@ -2118,20 +2118,30 @@
     ['grub', '유충'], ['herald', '전령'], ['baron', '바론'], ['dragon', '용'],
   ];
   const BRIEF_START = 45;   // [id 516-3] 아리 프리셋 브리핑은 게임 45초부터
+  const BRIEF_END = 3600;   // [v84.40.10b FixCode-0021 · 원 FixCode-0005] 브리핑 일정은 게임 60분까지
 
   function briefSchedule() {
     const items = [];
+    // [v84.40.10b FixCode-0021 · 원 FixCode-0005] 용(5분)·바론(6분)은 60분까지 반복 젠, 나머지는 첫 젠만
+    const REPEAT = { dragon: 300, baron: 360 };
     BRIEF_SPAWNS.forEach(([name, spawn, cat]) => {
-      BRIEF_LEADS.forEach(([lead, lbl]) => {
-        items.push({ at: spawn - lead, label: name + ' ' + lbl, kind: 'obj', cat, cats: [cat], spawn });
-      });
+      for (let sp = spawn; sp - 90 <= BRIEF_END; sp += (REPEAT[cat] || Infinity)) {
+        BRIEF_LEADS.forEach(([lead, lbl]) => {
+          if (sp - lead <= BRIEF_END) items.push({ at: sp - lead, label: name + ' ' + lbl, kind: 'obj', cat, cats: [cat], spawn: sp, parts: [{ label: name + ' ' + lbl, cat }] });
+        });
+        if (!REPEAT[cat]) break;
+      }
     });
-    BRIEF_CANNON.forEach((t) => items.push({ at: t, label: '대포라인', kind: 'cannon', cat: 'cannon', cats: ['cannon'], spawn: t }));
+    // 대포라인: 기존 10회 뒤 15~25분 60초 간격, 25분 이후 30초 간격으로 60분까지
+    const cannonTimes = BRIEF_CANNON.slice();
+    for (let t = 900; t <= 1500; t += 60) cannonTimes.push(t);
+    for (let t = 1530; t <= BRIEF_END; t += 30) cannonTimes.push(t);
+    cannonTimes.forEach((t) => items.push({ at: t, label: '대포라인', kind: 'cannon', cat: 'cannon', cats: ['cannon'], spawn: t, parts: [{ label: '대포라인', cat: 'cannon' }] }));
     const st = (S.snap && S.snap.settings) || {};
     if (st.minimapBrief) {
       const iv = Math.max(5, Math.min(60, Number(st.minimapInterval) || 30));
-      for (let t = BRIEF_START; t <= 1200; t += iv) {
-        items.push({ at: t, label: '미니맵', kind: 'minimap', cat: 'minimap', cats: ['minimap'], spawn: t });
+      for (let t = BRIEF_START; t <= BRIEF_END; t += iv) {
+        items.push({ at: t, label: '미니맵', kind: 'minimap', cat: 'minimap', cats: ['minimap'], spawn: t, parts: [{ label: '미니맵', cat: 'minimap' }] });
       }
     }
     // [id 516-8] 중복 제외 재작성 — 45초 전 제외, 오브젝트·대포 앞뒤 5초 미니맵 제외
@@ -2145,7 +2155,7 @@
     kept.forEach((it) => {
       const prev = out[out.length - 1];
       if (prev && prev.at === it.at) {
-        if (prev.label.indexOf(it.label) < 0) prev.label += ' · ' + it.label;
+        if (prev.label.indexOf(it.label) < 0) { prev.label += ' · ' + it.label; prev.parts = (prev.parts || []).concat(it.parts || []); }
         it.cats.forEach((c) => { if (prev.cats.indexOf(c) < 0) prev.cats.push(c); });
       } else out.push(it);
     });
@@ -2180,13 +2190,64 @@
     return cur.length ? cur : ['all'];
   }
 
+  // [v84.40.10b FixCode-0021 · 원 FixCode-0001] 합쳐진 줄은 대포라인 글자만 파란색, 나머지는 오브젝트 색 유지
+  function briefLabelHtml(it) {
+    const parts = (it && it.parts && it.parts.length) ? it.parts : [{ label: (it && it.label) || '', cat: it && it.cat }];
+    return parts.map((pt) => pt.cat === 'cannon'
+      ? `<span class="gb-cannon-text">${esc(pt.label)}</span>` : esc(pt.label)).join(' · ');
+  }
+
+  function briefItems() {
+    const sel = briefSel();
+    const all = briefSchedule();
+    return sel.indexOf('all') >= 0 ? all
+      : all.filter((it) => it.cats.some((c) => sel.indexOf(c) >= 0));
+  }
+
+  function briefHeadHtml(clock, next) {
+    return clock.waiting
+      ? `게임 시작 전 — 브리핑은 게임 ${briefClockText(BRIEF_START)}부터 나와요`
+      : (next
+        ? `다음 브리핑 <b>${briefLabelHtml(next)}</b> · 게임 ${briefClockText(next.at)} · <b>-${briefClockText(next.at - clock.sec)}</b>`
+        : '예정된 브리핑을 모두 지났어요');
+  }
+
+  // [v84.40.10b FixCode-0021 · 원 FixCode-0003·0004] 1초 갱신은 DOM을 다시 만들지 않는다 —
+  //   머리말·시계·남은 시간·is-next/is-done만 바꾸고, 다음 브리핑이 바뀔 때만 가운데로 이동한다.
+  function briefTickUpdate(box) {
+    const body = box.querySelector('.gb-body');
+    const head = box.querySelector('.gb-head-main');
+    const clockEl = box.querySelector('.gb-clock');
+    if (!body || !head || !clockEl) return false;
+    const clock = briefGameSec();
+    const items = briefItems();
+    const next = items.find((it) => it.at > clock.sec) || null;
+    head.innerHTML = briefHeadHtml(clock, next);
+    clockEl.textContent = (clock.live ? '인게임' : '대기 중') + ' ' + briefClockText(clock.sec);
+    let nextRow = null;
+    body.querySelectorAll('.gb-row').forEach((row) => {
+      const at = Number(row.getAttribute('data-brief-at'));
+      const left = at - clock.sec;
+      const isNext = !!next && at === next.at;
+      row.classList.toggle('is-next', isNext);
+      row.classList.toggle('is-done', !isNext && left <= 0 && !clock.waiting);
+      const leftEl = row.querySelector('.gb-left');
+      if (leftEl) leftEl.textContent = clock.waiting ? '대기' : (left <= 0 ? '완료' : ('-' + briefClockText(left)));
+      if (isNext) nextRow = row;
+    });
+    const key = next ? String(next.at) : '';
+    if (nextRow && box._briefNext !== key) {
+      box._briefNext = key;
+      body.scrollTop = Math.max(0, nextRow.offsetTop - (body.clientHeight - nextRow.offsetHeight) / 2);
+    } else if (!next) box._briefNext = '';
+    return true;
+  }
+
   function briefBodyHtml() {
     const clock = briefGameSec();
     // [v84.40.8b FixCode-0010] 하위 탭 다중 선택 — '전체'만 단독, 나머지는 토글로 합산 표시
     const sel = briefSel();
-    const all = briefSchedule();
-    const items = sel.indexOf('all') >= 0 ? all
-      : all.filter((it) => it.cats.some((c) => sel.indexOf(c) >= 0));
+    const items = briefItems();
     const nextIdx = items.findIndex((it) => it.at > clock.sec);
     const rows = items.map((it, i) => {
       const left = it.at - clock.sec;
@@ -2199,19 +2260,15 @@
       const colorCls = colorCat ? ' gb-' + colorCat : '';
       return `<div class="gb-row${cls}${colorCls}" data-brief-at="${it.at}">`
         + `<span class="gb-at">${briefClockText(it.at)}</span>`
-        + `<b class="gb-label">${esc(it.label)}</b>`
+        + `<b class="gb-label">${briefLabelHtml(it)}</b>`
         + `<span class="gb-left">${leftTxt}</span></div>`;
     }).join('');
     const next = nextIdx >= 0 ? items[nextIdx] : null;
-    const head = clock.waiting
-      ? `게임 시작 전 — 브리핑은 게임 ${briefClockText(BRIEF_START)}부터 나와요`
-      : (next
-        ? `다음 브리핑 <b>${esc(next.label)}</b> · 게임 ${briefClockText(next.at)} · <b>-${briefClockText(next.at - clock.sec)}</b>`
-        : '예정된 브리핑을 모두 지났어요');
+    const head = briefHeadHtml(clock, next);
     const subTabs = BRIEF_TABS.map(([k, l]) =>
       `<button class="gp-chip${sel.indexOf(k) >= 0 ? ' is-on' : ''}" type="button" data-gbrief="${k}" aria-pressed="${sel.indexOf(k) >= 0}">${l}</button>`).join('');
     return `<div class="gp-chips gb-tabs" role="tablist" aria-label="브리핑 종류">${subTabs}</div>`
-      + `<p class="gp-objective gb-head">${head}<span class="gb-clock">${clock.live ? '인게임' : '대기 중'} ${briefClockText(clock.sec)}</span></p>`
+      + `<p class="gp-objective gb-head"><span class="gb-head-main">${head}</span><span class="gb-clock">${clock.live ? '인게임' : '대기 중'} ${briefClockText(clock.sec)}</span></p>`
       + `<div class="gp-body gb-body">${rows || '<div class="gh-empty"><p>이 종류의 브리핑이 없어요</p></div>'}</div>`;
   }
 
@@ -2229,8 +2286,16 @@
     const pos = S.gpos || 'ALL';
     const mem = S.gmem || '';
     const enemies = ghostEnemies(g);
-    const sig = JSON.stringify([g, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, mode === 'brief' ? Math.floor(briefGameSec().sec) : 0]);
-    if (box._sig === sig) return;
+    const _st = (S.snap && S.snap.settings) || {};
+    // [v84.40.10b FixCode-0021 · 원 FixCode-0003·0004·0006] 구조 서명에는 초 단위 시각을 넣지 않는다.
+    //   브리핑 모드에서는 briefing 휘발 필드도 빼서 1초마다 innerHTML을 다시 만들지 않고,
+    //   미니맵 간격·ON/OFF는 넣어 설정 저장 즉시 목록이 다시 그려지게 한다.
+    const gSig = mode === 'brief' ? Object.assign({}, g, { briefing: null }) : g;
+    const sig = JSON.stringify([gSig, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30]);
+    if (box._sig === sig) {
+      if (mode === 'brief') briefTickUpdate(box);
+      return;
+    }
     box._sig = sig;
     // [11차 id 195-4] 밴·픽·포지션별·적팀 멤버별 — 어느 탭/필터를 눌러도 최소 5개는 보여 준다
     //  · 전체 탭은 9차 계약대로 10개까지 · 필터 탭은 걸러 낸 카드가 5개보다 적으면 남은 추천으로 채운다(보조 표시)
@@ -2281,6 +2346,10 @@
     const filterLabel = cat === 'pos'
       ? ('포지션별 · ' + ((GP_POS.find((p) => p.k === pos) || {}).l || '전체'))
       : (cat === 'member' ? ('적팀 멤버별 · ' + (mem ? mem.split('#')[0] : '전체')) : '전체');
+    // [v84.40.10b FixCode-0021 · 원 FixCode-0003·0004] 1초 재렌더가 스크롤을 맨 위로 되돌리던 문제 —
+    //   이전 스크롤 위치를 잡아 두고, 다음 브리핑이 바뀔 때만 가운데로 이동한다.
+    const _prevBody = box.querySelector('.gb-body');
+    const _prevScroll = _prevBody ? _prevBody.scrollTop : null;
     box.innerHTML = `
       <header class="gh-head">
         <span class="gh-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.4-2-2.3 2-2.3-2-2.3 2L7.4 18 5 20z"/><circle cx="9.4" cy="10.6" r="1.15"/><circle cx="14.6" cy="10.6" r="1.15"/><path d="M10.6 14.4h2.8"/></svg></span>
@@ -2314,13 +2383,17 @@
         <span class="conf high">상</span><span class="conf mid">중</span><span class="conf low">하</span>
         ${g.logId ? `<span class="gh-log">로그 #${esc(g.logId)}</span>` : ''}
       </footer>`;
-    // [id 516-4] 브리핑이 재생되면 목록이 다음 브리핑으로 자동 이동
+    // [id 516-4 + v84.40.10b FixCode-0021 · 원 FixCode-0003·0004] 다음 브리핑을 가운데로 자동 스크롤하되,
+    //   같은 브리핑이 이어지는 동안은 재렌더 후에도 스크롤 위치를 그대로 복원한다(맨 위 고정 방지).
     if (mode === 'brief') {
+      const body = box.querySelector('.gb-body');
       const nx = box.querySelector('.gb-row.is-next');
       const key = nx ? nx.getAttribute('data-brief-at') : '';
-      if (nx && box._briefNext !== key) {
+      if (body && nx && box._briefNext !== key) {
         box._briefNext = key;
-        if (nx.scrollIntoView) nx.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        body.scrollTop = Math.max(0, nx.offsetTop - (body.clientHeight - nx.offsetHeight) / 2);
+      } else if (body && _prevScroll != null) {
+        body.scrollTop = _prevScroll;
       }
     } else box._briefNext = '';
   }
@@ -2559,6 +2632,8 @@
       (snap.teams && snap.teams.blue && snap.teams.blue.slots || []).map((s) => s && (s.name || '')),
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
       displayPreset(), abcScope(),
+      // [v84.40.10b FixCode-0021 · 원 FixCode-0006] 설정 저장만으로 스냅샷이 와도 브리핑 탭이 즉시 다시 그려지게
+      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval] : null,
     ]);
     const changed = sig !== S.sig;
     S.sig = sig;
