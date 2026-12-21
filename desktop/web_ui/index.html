@@ -114,6 +114,12 @@
                loop muted playsinline preload="none"></video>
         <div class="side-veil"></div>
       </div>
+      <!-- [v84.41.7b FixCode-0038] 유미 일러스트 배경 — 기본 꺼짐, 아리 일러스트와 상호배타. 영상은 확대(scale) 적용. -->
+      <div class="side-art" id="yuumiArt" hidden>
+        <video class="side-video yuumi-video" id="yuumiVideo" src="assets/lol-yuumi-v2-loop.mp4"
+               loop muted playsinline preload="none"></video>
+        <div class="side-veil"></div>
+      </div>
 
       <!-- 🗒 [11차 id 201·202 → 14차 id 213-1] 메모 — 오른쪽 패널에서 아무 탭도 안 눌린
            '뒷배경 모드'의 **기본은 빈 화면**이다. '🗒 메모 열기' 버튼(또는 빈 화면 클릭)으로 열고,
@@ -276,6 +282,29 @@
         </div>
         <audio id="ahriBgm" src="assets/ahri_bgm.mp3" loop preload="auto"></audio>
         <p class="hint">기본은 꺼짐 — 오른쪽 패널이 깔끔한 단색 배경으로 정리돼요. 켜면 아리 일러스트(움직임)가 다시 보입니다. BGM 은 일러스트가 켜져 있는 동안 반복 재생돼요.</p>
+      </section>
+
+      <section class="set-block">
+        <h3>유미 일러스트</h3>
+        <label class="switch-row">
+          <span>오른쪽 패널 유미 배경</span>
+          <input type="checkbox" id="setYuumiArt">
+          <i class="switch"></i>
+        </label>
+        <!-- [v84.41.7b FixCode-0038] 유미 일러스트 BGM — 토글이 켜져 있는 동안 반복 재생 -->
+        <div class="bgm-bar" id="yuumiBgmBar" hidden>
+          <button class="bgm-btn" id="yuumiBgmPlay" type="button" aria-label="유미 BGM 재생" aria-pressed="false">▶</button>
+          <button class="bgm-btn" id="yuumiBgmStop" type="button" aria-label="유미 BGM 멈춤">■</button>
+          <div class="bgm-track" id="yuumiBgmTrack" role="slider" aria-label="유미 BGM 재생 위치"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <i class="bgm-fill" id="yuumiBgmFill"></i>
+          </div>
+          <span class="bgm-time" id="yuumiBgmTime">0:00</span>
+          <input type="range" class="bgm-vol" id="yuumiBgmVol" min="0" max="100" step="1" value="5" aria-label="유미 BGM 음량">
+          <span class="bgm-vlab" id="yuumiBgmVlab">5%</span>
+        </div>
+        <audio id="yuumiBgm" src="assets/An_Eternal_Breath_Instrumental_MapleStory_Symphony_in_Budapest___-_NECORD_MUSIC.mp3" loop preload="auto"></audio>
+        <p class="hint">기본은 꺼짐 — 켜면 유미 일러스트(확대된 영상)가 오른쪽 패널에 보이고 노래가 반복 재생돼요. 아리 일러스트와 동시에 켜지지 않아요.</p>
       </section>
 
       <section class="set-block">

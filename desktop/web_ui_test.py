@@ -13,6 +13,7 @@
     python3 desktop/web_ui_test.py
 """
 import ast
+import hashlib
 import importlib
 import queue
 import importlib.util
@@ -5111,7 +5112,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5466,7 +5467,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5490,7 +5491,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5514,7 +5515,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5620,7 +5621,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6497,7 +6498,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.41.6b")
+            self.assertEqual(snap["app"]["version"], "84.41.7b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6931,7 +6932,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7046,7 +7047,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7759,7 +7760,7 @@ class FixCode0033SubLaneAllTest(unittest.TestCase):
         tail = self.css.split("[v84.41.2b FixCode-0033]", 1)[1]
         self.assertIn(".mpop-sublanes{min-width:0; max-width:100%}", tail)
         self.assertIn(".mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}", tail)
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
 class FixCode0034PersonGroupAggTest(unittest.TestCase):
     """[v84.41.3b FixCode-0034] 상세 팝업 집계 사람 단위 그룹키 합산.
@@ -7838,7 +7839,7 @@ class FixCode0034PersonGroupAggTest(unittest.TestCase):
         details = self._fn("_web_member_details")
         self.assertIn("_merge_member_agg(_hits)", details)
         self.assertIn('"games": int(e.get("g")', details)
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
 
 class FixCode0035PersonalZeroFillTest(unittest.TestCase):
@@ -7895,7 +7896,7 @@ class FixCode0035PersonalZeroFillTest(unittest.TestCase):
         self.assertIn("filled.push({ name: m.name, games: 0, wins: 0, losses: 0, wr: 0 })", js)
         css = read(os.path.join(WEB, "popup.css"))
         self.assertIn(".synpop-row.is-zero", css)
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
 
 
 class FixCode0036AssignedPosPopupTest(unittest.TestCase):
@@ -7928,7 +7929,7 @@ class FixCode0036AssignedPosPopupTest(unittest.TestCase):
         self.assertIn("<i>배정 라인</i>", js)
         src = read(SRC_PATH)
         self.assertIn("_lane_kor = slot_kor or main_kor", src)
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', src)
 
 
 class FixCode0037Session31Test(unittest.TestCase):
@@ -7940,7 +7941,7 @@ class FixCode0037Session31Test(unittest.TestCase):
         cls.pcss = read(os.path.join(HERE, "web_ui", "popup.css"))
 
     def test_version_and_bundle_line_tiers(self):
-        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.7b"', self.src)
         doc = json.loads(read(os.path.join(HERE, "ahri_preset.json")))
         self.assertEqual(len(doc["members"]), 152)
         self.assertTrue(all("line_tiers" in m for m in doc["members"]))
@@ -8038,6 +8039,51 @@ class FixCode0037Session31Test(unittest.TestCase):
         self.assertIn("snap.ahriExpectedWinRate", ajs)
         self.assertIn("snap.ahriPreset.asOf", ajs)
         self.assertIn("아리 ' + snap.ahriPreset.asOf + ' 기준", ajs)
+
+
+class FixCode0038YuumiArtTest(unittest.TestCase):
+    """[v84.41.7b FixCode-0038] 설정 유미 일러스트 추가·영상 확대·노래 적용."""
+
+    def test_assets_bundled_with_sha(self):
+        expect = {
+            "lol-yuumi-v2-loop.mp4": (809949, "90f38d2f9b62324f753eb4efc3a1994610de752c3211ce97fc0caec877d3689e"),
+            "An_Eternal_Breath_Instrumental_MapleStory_Symphony_in_Budapest___-_NECORD_MUSIC.mp3":
+                (5296511, "5964a087411ef0b51a4a0cb9ea9fa9fe970383d09a687b77e977e1b62a9d8383"),
+        }
+        for name, (size, sha) in expect.items():
+            f = os.path.join(WEB, "assets", name)
+            self.assertTrue(os.path.exists(f), name)
+            self.assertEqual(os.path.getsize(f), size, name)
+            with open(f, "rb") as fh:
+                self.assertEqual(hashlib.sha256(fh.read()).hexdigest(), sha, name)
+
+    def test_yuumi_markup_and_zoom(self):
+        html = read(os.path.join(WEB, "index.html"))
+        self.assertIn('<div class="side-art" id="yuumiArt" hidden>', html)
+        self.assertIn('id="yuumiVideo" src="assets/lol-yuumi-v2-loop.mp4"', html)
+        self.assertIn('id="setYuumiArt"', html)
+        self.assertIn('<audio id="yuumiBgm" src="assets/An_Eternal_Breath_', html)
+        self.assertIn('id="yuumiBgmBar"', html)
+        # 기존 아리 일러스트·BGM 유지
+        self.assertIn('id="ahriVideo" src="assets/ahri.mp4"', html)
+        self.assertIn('<audio id="ahriBgm" src="assets/ahri_bgm.mp3" loop preload="auto">', html)
+        css = read(os.path.join(WEB, "styles.css"))
+        self.assertIn(".yuumi-video{transform:scale(1.35)", css)
+
+    def test_yuumi_setting_wiring(self):
+        js = read(os.path.join(WEB, "app.js"))
+        for token in ("web_yuumi_art", "setYuumiArt", "playYuumiVideo", "yuumiBgmSetEnabled",
+                      "bindYuumiBgm", "st.yuumiArt"):
+            self.assertIn(token, js)
+        self.assertFalse(U.settings_json({})["yuumiArt"])
+        self.assertTrue(U.settings_json({"web_yuumi_art": True})["yuumiArt"])
+        clean, _ = M.clean_settings({"web_yuumi_art": "on"})
+        self.assertIs(clean["web_yuumi_art"], True)
+        self.assertIn("web_yuumi_art", M.SETTING_KEYS)
+        self.assertIs(M.RESET_SETTINGS["web_yuumi_art"], False)
+        src = read(SRC_PATH)
+        self.assertIn('"web_yuumi_art": False', src)
+        self.assertIn('_k == "web_yuumi_art"', src)
 
 
 if __name__ == "__main__":

@@ -272,6 +272,8 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .side-video,.side-poster{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 22%;
   -webkit-user-drag:none}
 .side-poster{display:none}
+/* [v84.41.7b FixCode-0038] 유미 영상은 좀 더 확대해서 적용 */
+.yuumi-video{transform:scale(1.35); object-position:50% 38%}
 html[data-anim="off"] .side-video{display:none}
 html[data-anim="off"] .side-poster{display:block}
 .side-veil{position:absolute; inset:0; pointer-events:none;

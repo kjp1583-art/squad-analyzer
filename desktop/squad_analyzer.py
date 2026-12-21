@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.6b"
+CURRENT_VERSION = "84.41.7b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -408,6 +408,7 @@ def load_config():
                    # 🎨 웹 UI 전용 디자인 값 — 웹 화면의 설정 서랍에서 바꾸면 여기 저장된다.
                    "web_animation": True,      # 🎞 화면 효과(글로우·움직임) 애니메이션 — 불투명도와는 무관
                    "web_side_art": False,      # 🖼 오른쪽 패널 아리 일러스트 배경(기본 꺼짐 · 설정에서 켜기)
+                   "web_yuumi_art": False,     # [v84.41.7b FixCode-0038] 오른쪽 패널 유미 일러스트 배경(기본 꺼짐)
                    "web_accent": "",           # 포인트 컬러(빈 값 = 테마 기본색)
                    "web_opacity": 78,          # 카드 투명도 30~100(%)
                    "web_glow": 70,             # 글로우 강도 0~100(%)
@@ -20241,6 +20242,9 @@ def _web_apply_settings(patch, save=True):
                 try: APP_CONFIG["ari_art_uses"] = int(APP_CONFIG.get("ari_art_uses", 0) or 0) + 1
                 except Exception: APP_CONFIG["ari_art_uses"] = 1
             APP_CONFIG["web_side_art"] = _on
+        elif _k == "web_yuumi_art":
+            # [v84.41.7b FixCode-0038] 유미 일러스트 토글 저장
+            APP_CONFIG["web_yuumi_art"] = bool(_v)
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
                     "web_pos_view", "web_frameless",
                     "web_hide_synergy", "web_hide_radar"):

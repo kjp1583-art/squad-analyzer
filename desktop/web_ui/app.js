@@ -52,7 +52,7 @@
   const VOICE_PREVIEW_FILE = 'brief/01_우리탑_3연승.mp3';
   const DEMO_DEFAULTS = {
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
-    animation: true, sideArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
+    animation: true, sideArt: false, yuumiArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
     minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
   };
@@ -63,6 +63,7 @@
     demo: false,
     anim: true,
     sideArt: false,
+    yuumiArt: false,
     timer: 0,
     inflight: false,
     snap: null,
@@ -98,11 +99,11 @@
   // ── 설정 미리보기 / 설정 저장 (🖥 아리 요청 1·2·3) ───────────────
   //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
-                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
+                          'sideArt', 'yuumiArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
                           'winPreset', 'startTab', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
-    fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
+    fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art', yuumiArt: 'web_yuumi_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
     briefPreset: 'brief_preset', displayPreset: 'display_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
     minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
@@ -127,6 +128,7 @@
       fontScale: st.fontScale == null ? 100 : Number(st.fontScale),
       animation: !!st.animation,
       sideArt: !!st.sideArt,
+      yuumiArt: !!st.yuumiArt,
       posView: st.posView !== false,
       voicePack: st.voicePack || 'default',
       voiceVolume: st.voiceVolume == null ? 100 : Number(st.voiceVolume),
@@ -174,6 +176,7 @@
     if (patch.web_font_scale != null) root.setProperty('--fs', patch.web_font_scale / 100);
     if (patch.web_animation != null) setAnim(!!patch.web_animation, false);
     if (patch.web_side_art != null) setSideArt(!!patch.web_side_art, false);
+    if (patch.web_yuumi_art != null) setYuumiArt(!!patch.web_yuumi_art, false);
     if (patch.voice_volume != null && S.voiceAudio) {
       const v = Math.max(0, Math.min(100, Number(patch.voice_volume)));
       S.voiceAudio.volume = v / 100;
@@ -862,6 +865,7 @@
     applyPresetUi();                       // 🦊 [v84.38.14b id 441·450] 미리보기 중에도 프리셋 표시가 즉시 따라온다
     // 아리 일러스트 (기본 꺼짐)
     setSideArt(!!st.sideArt, false);
+    setYuumiArt(!!st.yuumiArt, false);
     // 애니메이션
     const anim = !!st.animation;
     setAnim(anim, false);
@@ -950,12 +954,14 @@
     if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     setText($('#animLabel'), on ? '애니메이션' : '정지');
     playVideo(on && S.sideArt);              // 일러스트가 꺼져 있으면 영상은 늘 멈춤
+    playYuumiVideo(on && S.yuumiArt);
     if (persist) savePatch({ web_animation: !!on });
   }
 
   // 아리 일러스트 배경 — 기본은 꺼짐(오른쪽 패널이 깔끔한 단색 배경). 켜면 영상이 재생된다.
   function setSideArt(on, persist = true) {
     on = !!on;
+    if (on && S.yuumiArt) setYuumiArt(false, persist);   // [v84.41.7b] 아리·유미 상호배타
     S.sideArt = on;
     const art = $('#sideArt');
     const side = $('#side');
@@ -973,6 +979,113 @@
     if (!v) return;
     if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
     else { try { v.pause(); v.currentTime = 0; } catch (e) {} }
+  }
+
+  // [v84.41.7b FixCode-0038] 유미 일러스트 배경 — 아리와 상호배타, 영상 확대는 CSS(.yuumi-video scale).
+  function setYuumiArt(on, persist = true) {
+    on = !!on;
+    if (on && S.sideArt) setSideArt(false, persist);
+    S.yuumiArt = on;
+    const art = $('#yuumiArt');
+    const side = $('#side');
+    if (art) art.hidden = !on;
+    if (side) side.classList.toggle('no-art', !(on || S.sideArt));
+    const cb = $('#setYuumiArt');
+    if (cb) cb.checked = on;
+    playYuumiVideo(on && S.anim);
+    yuumiBgmSetEnabled(on);
+    if (persist) savePatch({ web_yuumi_art: on });
+  }
+
+  function playYuumiVideo(on) {
+    const v = $('#yuumiVideo');
+    if (!v) return;
+    if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    else { try { v.pause(); v.currentTime = 0; } catch (e) {} }
+  }
+
+  // [v84.41.7b FixCode-0038] 유미 BGM — 아리 BGM과 같은 방식(재생/멈춤·진행 바·음량, 반복).
+  const YBGM = { el: null, want: false, vol: 5, armed: false, auto: false };
+  function yuumiBgmEl() { if (!YBGM.el) YBGM.el = $('#yuumiBgm'); return YBGM.el; }
+  function yuumiBgmSync() {
+    const a = yuumiBgmEl(); const fill = $('#yuumiBgmFill'); const time = $('#yuumiBgmTime');
+    if (a && fill) {
+      const dur = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+      const pct = dur ? Math.min(100, a.currentTime / dur * 100) : 0;
+      fill.style.width = pct.toFixed(2) + '%';
+      const track = $('#yuumiBgmTrack');
+      if (track) track.setAttribute('aria-valuenow', String(Math.round(pct)));
+      if (time) time.textContent = bgmClock(a.currentTime);
+    }
+    const play = $('#yuumiBgmPlay');
+    if (play) {
+      const on = !!(a && !a.paused);
+      play.classList.toggle('on', on);
+      play.setAttribute('aria-pressed', on ? 'true' : 'false');
+      play.textContent = on ? '❚❚' : '▶';
+    }
+    const vlab = $('#yuumiBgmVlab');
+    if (vlab) vlab.textContent = Math.round(YBGM.vol) + '%';
+  }
+  function yuumiBgmStart() {
+    const a = yuumiBgmEl(); if (!a) return;
+    a.loop = true; a.volume = Math.max(0, Math.min(1, YBGM.vol / 100));
+    const p = a.play(); if (p && p.catch) p.catch(() => { yuumiBgmArmOnce(); });
+    yuumiBgmSync();
+  }
+  function yuumiBgmPause(reset) {
+    const a = yuumiBgmEl(); if (!a) return;
+    try { a.pause(); if (reset) a.currentTime = 0; } catch (e) {}
+    yuumiBgmSync();
+  }
+  function yuumiBgmArmOnce() {
+    if (YBGM.armed) return; YBGM.armed = true;
+    const resume = () => {
+      document.removeEventListener('pointerdown', resume, true);
+      document.removeEventListener('keydown', resume, true);
+      YBGM.armed = false;
+      if (YBGM.want && YBGM.auto) yuumiBgmStart();
+    };
+    document.addEventListener('pointerdown', resume, true);
+    document.addEventListener('keydown', resume, true);
+  }
+  function yuumiBgmSetEnabled(on) {
+    on = !!on; const was = YBGM.want; YBGM.want = on;
+    const bar = $('#yuumiBgmBar'); if (bar) bar.hidden = !on;
+    if (!on) { if (was) yuumiBgmPause(true); return; }
+    if (!was) { YBGM.auto = true; yuumiBgmStart(); }
+  }
+  function bindYuumiBgm() {
+    const a = yuumiBgmEl(); const bar = $('#yuumiBgmBar');
+    if (!a || !bar || bar._bgmBound) return;
+    bar._bgmBound = true;
+    a.loop = true; a.volume = Math.max(0, Math.min(1, YBGM.vol / 100));
+    $('#yuumiBgmPlay').addEventListener('click', () => {
+      const el = yuumiBgmEl();
+      if (el && !el.paused) { YBGM.want = true; YBGM.auto = false; yuumiBgmPause(false); return; }
+      YBGM.want = true; YBGM.auto = true; yuumiBgmStart();
+    });
+    $('#yuumiBgmStop').addEventListener('click', () => { YBGM.auto = false; yuumiBgmPause(true); });
+    const vol = $('#yuumiBgmVol');
+    if (vol) {
+      vol.value = String(YBGM.vol);
+      vol.addEventListener('input', (e) => {
+        YBGM.vol = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+        a.volume = YBGM.vol / 100; yuumiBgmSync();
+      });
+    }
+    const track = $('#yuumiBgmTrack');
+    if (track) {
+      track.addEventListener('click', (e) => {
+        const r = track.getBoundingClientRect();
+        if (!r.width || !isFinite(a.duration) || !a.duration) return;
+        a.currentTime = Math.max(0, Math.min(a.duration, (e.clientX - r.left) / r.width * a.duration));
+        yuumiBgmSync();
+      });
+    }
+    ['timeupdate', 'loadedmetadata', 'durationchange', 'play', 'pause'].forEach((ev) => a.addEventListener(ev, yuumiBgmSync));
+    bar.hidden = !YBGM.want;
+    yuumiBgmSync();
   }
 
   // 🎵 [18차 id 256] 아리 일러스트 BGM — 일러스트 토글이 켜져 있는 동안 반복 재생한다.
@@ -1203,7 +1316,7 @@
     if (S.drawerOpen) {
       clearTimeout(S.previewTimer);
       setDraft({ theme: 'default', web_accent: '', web_opacity: 78, web_glow: 70, web_font_scale: 100,
-                 web_animation: true, web_side_art: false, web_pos_view: true,
+                 web_animation: true, web_side_art: false, web_yuumi_art: false, web_pos_view: true,
                  voice_pack: 'default', voice_volume: 100, brief_preset: 'normal',
                  minimap_brief: false, minimap_interval: 30, minimap_volume: 100, obj_brief_volume: 100,
                  web_start_tab: 'auto' });   // 🧭 [22차 id 275] 시작 탭도 기본(마지막 탭)으로
@@ -1236,6 +1349,7 @@
     applyDemoTheme(t);
     setAnim(true, false);
     setSideArt(false, false);
+    setYuumiArt(false, false);
     const root = document.documentElement.style;
     root.setProperty('--op', '0.78'); root.setProperty('--glow', '0.7'); root.setProperty('--fs', '1');
     S.settings = Object.assign({}, S.settings || {}, DEMO_DEFAULTS);
@@ -1939,7 +2053,13 @@
       if (S.drawerOpen) { setDraft({ web_side_art: e.target.checked }); return; }
       setSideArt(e.target.checked, true);
     });
+    const yuumiCb = $('#setYuumiArt');
+    if (yuumiCb) yuumiCb.addEventListener('change', (e) => {
+      if (S.drawerOpen) { setDraft({ web_yuumi_art: e.target.checked }); return; }
+      setYuumiArt(e.target.checked, true);
+    });
     bindBgm();                               // 🎵 [18차 id 256] BGM 바 연결
+    bindYuumiBgm();                          // [v84.41.7b FixCode-0038] 유미 BGM 바 연결
 
     $('#modeSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
