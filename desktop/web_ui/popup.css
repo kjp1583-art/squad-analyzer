@@ -544,7 +544,8 @@ html[data-anim="off"] .mpop{animation:none}
   border:1px solid var(--line); line-height:1.1}
 .conf.high{color:var(--green); border-color:color-mix(in srgb, var(--green) 55%, var(--line)); background:color-mix(in srgb, var(--green) 12%, transparent)}
 .conf.mid{color:var(--gold); border-color:color-mix(in srgb, var(--gold) 55%, var(--line)); background:color-mix(in srgb, var(--gold) 12%, transparent)}
-.conf.low{color:var(--warn); border-color:color-mix(in srgb, var(--warn) 55%, var(--line)); background:color-mix(in srgb, var(--warn) 12%, transparent)}
+/* [v84.40.8b FixCode-0012] '하' 배지 — 더 선명한 빨간색 */
+.conf.low{color:#ff2b2b; border-color:#ff2b2b; background:rgba(255,43,43,.16)}
 .gtags{display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 5px}
 .tg{flex:0 0 auto; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   font-size:calc(9.8px * var(--fs)); font-weight:700; color:var(--sub); line-height:1.45;
@@ -1837,7 +1838,10 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
 .mpop-vs-row .wr{margin-left:auto; display:inline-flex; align-items:baseline; gap:5px; white-space:nowrap; font-variant-numeric:tabular-nums}
 .mpop-vs-row .wr b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text)}
 /* [v84.38.15b id 461] 상대 전적 퍼센트 색 — 60% 이상 파랑 · 40% 이하 빨강 (다크/라이트 모두 선명하게 text 와 20% 섞음) */
-.mpop-vs-row .wr.is-high b{color:color-mix(in srgb, var(--blue) 80%, var(--text))}
+/* [v84.40.8b FixCode-0015·0016] 60%↑ 진한 파랑 · 55~59.9% 연한 파랑 · 40.1~45% 연한 빨강 · 40%↓ 빨강 */
+.mpop-vs-row .wr.is-high b{color:#1d6fff}
+.mpop-vs-row .wr.is-high-soft b{color:color-mix(in srgb, var(--blue) 45%, var(--text))}
+.mpop-vs-row .wr.is-low-soft b{color:color-mix(in srgb, var(--red) 45%, var(--text))}
 .mpop-vs-row .wr.is-low b{color:color-mix(in srgb, var(--red) 80%, var(--text))}
 .mpop-vs-row .wr em{font-style:normal; font-size:calc(10px * var(--fs)); font-weight:700; color:var(--mut)}
 .mpop-vs-row.is-none .none{margin-left:auto; font-size:calc(12px * var(--fs)); font-weight:700; color:var(--mut)}
@@ -1871,6 +1875,8 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   color:var(--text); white-space:normal; word-break:keep-all;
   background:color-mix(in srgb, var(--bg-bar) 97%, transparent); border:1px solid var(--line-strong);
   box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.abc-tip{opacity:0; transform:translateY(3px); transition:opacity .18s ease, transform .18s ease} /* [FixCode-0014] 페이드 인/아웃 */
+.abc-tip.is-on{opacity:1; transform:none}
 .abc-tip[hidden]{display:none !important}
 
 /* ══════════════════════════════════════════════════════════════════

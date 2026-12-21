@@ -318,7 +318,12 @@
     const oppSlot = oppOpen ? slotOf(oppSide, oppOpen.idx) : null;
     const vsRec = oppSlot && d.vs ? d.vs[oppSlot.name] : null;
     // [v84.38.15b id 461] 상대 전적 퍼센트 색 — 60% 이상 파랑 · 40% 이하 빨강 · 그 사이는 중립
-    const vsWrCls = (v) => (v == null ? '' : (Number(v) >= 60 ? ' is-high' : (Number(v) <= 40 ? ' is-low' : '')));
+    // [v84.40.8b FixCode-0015·0016] 60%↑ 진한 파랑 · 55~59.9% 연한 파랑 · 40.1~45% 연한 빨강 · 40%↓ 빨강
+    const vsWrCls = (v) => {
+      if (v == null) return '';
+      const n = Number(v);
+      return n >= 60 ? ' is-high' : (n >= 55 ? ' is-high-soft' : (n <= 40 ? ' is-low' : (n <= 45 ? ' is-low-soft' : '')));
+    };
     const vsRow = (label, r) => r
       ? `<div class="mpop-vs-row${label === '현재 포지션' ? ' is-pos' : ''}"><span class="k">${label}</span>`
         + `<b class="wl"><i class="w">${r.w}</i><u>승</u> <i class="l">${r.l}</i><u>패</u></b>`
@@ -984,11 +989,8 @@
 
   // 🏷 [v84.38.14b id 455-2 (id 439 적용)] 아리 프리셋 전용 — 라인별 모스트픽·고승률픽 A/B/C 기준
   //   A 내전만 · B 내전+올해 솔·자랭 · C 내전+올해·작년 솔·자랭 (각각 최대 5개)
-  const ABC_SCOPES = {
-    A: '내전 기록만 기준으로 모스트픽·고승률픽을 표시합니다. (최대 5개)',
-    B: '내전 + 올해 솔·자랭 기록을 합산해 표시합니다. (모스트 20판↑ · 고승률 40판↑ 승률 55%↑, 최대 5개)',
-    C: '내전 + 올해·작년 솔·자랭 기록을 합산해 표시합니다. (모스트 40판↑ · 고승률 40판↑ 승률 55%↑, 최대 5개)',
-  };
+  // [v84.40.8b FixCode-0013] hover 툴팁 문구 — A 내전 · B 내전+올해 솔랭 · C 내전+올해 솔랭+작년 솔랭
+  const ABC_SCOPES = { A: '내전', B: '내전+올해 솔랭', C: '내전+올해 솔랭+작년 솔랭' };
   function abcScope() {
     return ['A', 'B', 'C'].indexOf(S.abcScope) >= 0 ? S.abcScope : 'A';
   }
@@ -1672,7 +1674,13 @@
     clearTimeout(ABCTIP.timer);
     ABCTIP.timer = 0;
     ABCTIP.btn = null;
-    if (ABCTIP.el) ABCTIP.el.hidden = true;
+    // [v84.40.8b FixCode-0014] 사라질 때도 페이드 아웃 후 숨긴다
+    if (ABCTIP.el && !ABCTIP.el.hidden) {
+      const el = ABCTIP.el;
+      el.classList.remove('is-on');
+      clearTimeout(ABCTIP.hideTimer);
+      ABCTIP.hideTimer = setTimeout(() => { if (!el.classList.contains('is-on')) el.hidden = true; }, 190);
+    }
   }
   function abcTipShow(btn) {
     const k = btn && btn.dataset ? btn.dataset.abc : '';
@@ -1680,7 +1688,11 @@
     if (!msg) return;
     const el = abcTipEl();
     el.textContent = msg;
+    clearTimeout(ABCTIP.hideTimer);
     el.hidden = false;
+    el.classList.remove('is-on');
+    void el.offsetWidth;   // [FixCode-0014] 페이드 인 재시작
+    el.classList.add('is-on');
     const r = btn.getBoundingClientRect();
     const w = el.offsetWidth, h = el.offsetHeight;
     let left = r.left + r.width / 2 - w / 2;
@@ -2163,11 +2175,18 @@
     return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
   }
 
+  function briefSel() {
+    const cur = Array.isArray(S.gbrief) ? S.gbrief.filter((k) => BRIEF_TABS.some(([t]) => t === k)) : [];
+    return cur.length ? cur : ['all'];
+  }
+
   function briefBodyHtml() {
     const clock = briefGameSec();
-    const tab = BRIEF_TABS.some(([k]) => k === S.gbrief) ? S.gbrief : 'all';
+    // [v84.40.8b FixCode-0010] 하위 탭 다중 선택 — '전체'만 단독, 나머지는 토글로 합산 표시
+    const sel = briefSel();
     const all = briefSchedule();
-    const items = tab === 'all' ? all : all.filter((it) => it.cats.indexOf(tab) >= 0);
+    const items = sel.indexOf('all') >= 0 ? all
+      : all.filter((it) => it.cats.some((c) => sel.indexOf(c) >= 0));
     const nextIdx = items.findIndex((it) => it.at > clock.sec);
     const rows = items.map((it, i) => {
       const left = it.at - clock.sec;
@@ -2190,7 +2209,7 @@
         ? `다음 브리핑 <b>${esc(next.label)}</b> · 게임 ${briefClockText(next.at)} · <b>-${briefClockText(next.at - clock.sec)}</b>`
         : '예정된 브리핑을 모두 지났어요');
     const subTabs = BRIEF_TABS.map(([k, l]) =>
-      `<button class="gp-chip${tab === k ? ' is-on' : ''}" type="button" data-gbrief="${k}" role="tab" aria-selected="${tab === k}">${l}</button>`).join('');
+      `<button class="gp-chip${sel.indexOf(k) >= 0 ? ' is-on' : ''}" type="button" data-gbrief="${k}" aria-pressed="${sel.indexOf(k) >= 0}">${l}</button>`).join('');
     return `<div class="gp-chips gb-tabs" role="tablist" aria-label="브리핑 종류">${subTabs}</div>`
       + `<p class="gp-objective gb-head">${head}<span class="gb-clock">${clock.live ? '인게임' : '대기 중'} ${briefClockText(clock.sec)}</span></p>`
       + `<div class="gp-body gb-body">${rows || '<div class="gh-empty"><p>이 종류의 브리핑이 없어요</p></div>'}</div>`;
@@ -2210,7 +2229,7 @@
     const pos = S.gpos || 'ALL';
     const mem = S.gmem || '';
     const enemies = ghostEnemies(g);
-    const sig = JSON.stringify([g, mode, cat, pos, mem, enemies, S.gbrief || 'all', ahriPreset, mode === 'brief' ? Math.floor(briefGameSec().sec) : 0]);
+    const sig = JSON.stringify([g, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, mode === 'brief' ? Math.floor(briefGameSec().sec) : 0]);
     if (box._sig === sig) return;
     box._sig = sig;
     // [11차 id 195-4] 밴·픽·포지션별·적팀 멤버별 — 어느 탭/필터를 눌러도 최소 5개는 보여 준다
@@ -2293,7 +2312,6 @@
       </div>`)}
       <footer class="gh-foot">
         <span class="conf high">상</span><span class="conf mid">중</span><span class="conf low">하</span>
-        <em>확신도 = 표본 수 · Top1 격차 · 근거 일치도</em>
         ${g.logId ? `<span class="gh-log">로그 #${esc(g.logId)}</span>` : ''}
       </footer>`;
     // [id 516-4] 브리핑이 재생되면 목록이 다음 브리핑으로 자동 이동
@@ -2704,7 +2722,17 @@
       gp._bound = true;
       gp.addEventListener('click', (e) => {
         const gb = e.target.closest('[data-gbrief]');
-        if (gb) { S.gbrief = gb.dataset.gbrief || 'all'; renderGhost(S.snap && S.snap.ghost); return; }
+        if (gb) {
+          // [FixCode-0010] '전체'는 단독 선택, 그 외 탭은 다중 토글(전부 끄면 전체로 복귀)
+          const k = gb.dataset.gbrief || 'all';
+          if (k === 'all') S.gbrief = ['all'];
+          else {
+            const cur = briefSel().filter((x) => x !== 'all');
+            S.gbrief = cur.indexOf(k) >= 0 ? cur.filter((x) => x !== k) : cur.concat(k);
+            if (!S.gbrief.length) S.gbrief = ['all'];
+          }
+          renderGhost(S.snap && S.snap.ghost); return;
+        }
         const gt = e.target.closest('[data-gtab]');
         if (gt) { S.gtab = ['pick', 'brief'].indexOf(gt.dataset.gtab) >= 0 ? gt.dataset.gtab : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
         const gc = e.target.closest('[data-gcat]');

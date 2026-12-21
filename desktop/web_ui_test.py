@@ -5098,7 +5098,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5453,7 +5453,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5477,7 +5477,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5501,7 +5501,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5607,7 +5607,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -5848,10 +5848,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
     def test_14b_id455_2_abc_buttons_and_scopes(self):
         # [v84.38.14b id 455-2 (id 439 적용)] 아리 프리셋 전용 A/B/C 버튼 + 1초 hover 설명 + 기준별 데이터
         js = read(os.path.join(WEB, "popup.js"))
-        self.assertIn("const ABC_SCOPES = {", js)
-        self.assertIn("A: '내전 기록만 기준으로 모스트픽·고승률픽을 표시합니다. (최대 5개)'", js)
-        self.assertIn("B: '내전 + 올해 솔·자랭 기록을 합산해 표시합니다. (모스트 20판↑ · 고승률 40판↑ 승률 55%↑, 최대 5개)'", js)
-        self.assertIn("C: '내전 + 올해·작년 솔·자랭 기록을 합산해 표시합니다. (모스트 40판↑ · 고승률 40판↑ 승률 55%↑, 최대 5개)'", js)
+        self.assertIn("const ABC_SCOPES = { A: '내전', B: '내전+올해 솔랭', C: '내전+올해 솔랭+작년 솔랭' };", js)  # [8b FixCode-0013]
         self.assertIn("if (displayPreset() !== 'ahri') return '';", js, "유미 프리셋에는 노출하지 않는다")
         self.assertIn('data-abc="${k}"', js)
         self.assertIn("ABCTIP.timer = setTimeout(", js)
@@ -6073,9 +6070,9 @@ class TwentyFourthBuild24Test(unittest.TestCase):
     def test_15b_id461_matchup_vs_winrate_colors(self):
         js = read(os.path.join(WEB, "popup.js"))
         css = read(os.path.join(WEB, "popup.css"))
-        self.assertIn("const vsWrCls = (v) => (v == null ? '' : (Number(v) >= 60 ? ' is-high' : (Number(v) <= 40 ? ' is-low' : '')));", js)
+        self.assertIn("n >= 60 ? ' is-high' : (n >= 55 ? ' is-high-soft'", js)  # [8b FixCode-0015·0016]
         self.assertIn('<span class="wr${vsWrCls(r.wr)}"><b>${r.wr != null ? Number(r.wr).toFixed(1) + \'%\' : \'—\'}</b>', js)
-        self.assertIn(".mpop-vs-row .wr.is-high b{color:color-mix(in srgb, var(--blue) 80%, var(--text))}", css)
+        self.assertIn(".mpop-vs-row .wr.is-high b{color:#1d6fff}", css)  # [8b FixCode-0015] 더 진한 파랑
         self.assertIn(".mpop-vs-row .wr.is-low b{color:color-mix(in srgb, var(--red) 80%, var(--text))}", css)
         # 기본(중립)은 기존 text 색 유지
         self.assertIn(".mpop-vs-row .wr b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text)}", css)
@@ -6487,7 +6484,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.40.7b")
+            self.assertEqual(snap["app"]["version"], "84.40.8b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6940,6 +6937,61 @@ class Build38161bTest(unittest.TestCase):
         self.assertEqual((st["briefPreset"], st["displayPreset"]), ("normal", "ahri"))
         st = U.settings_json({"brief_preset": "ahri", "display_preset": "yumi"})
         self.assertEqual((st["briefPreset"], st["displayPreset"]), ("ahri", "yumi"))
+
+    def test_40_8b_fixcode_0009_0017(self):
+        # FixCode-0009 유미(일반) 프리셋 오브젝트 콜 제외
+        self.assertIn('if _brief_preset() == "normal": return "preset-normal-off"', self.src)
+        # FixCode-0010 브리핑 하위 탭 다중 선택('전체' 단독)
+        self.assertIn("function briefSel()", self.pjs)
+        self.assertIn("cur.concat(k)", self.pjs)
+        self.assertIn("aria-pressed", self.pjs)
+        # FixCode-0011 안내 문구 제거 · 0012 '하' 선명한 빨강
+        self.assertNotIn("확신도 = 표본 수", self.pjs)
+        self.assertIn(".conf.low{color:#ff2b2b", self.pcss)
+        # FixCode-0013 툴팁 문구 · 0014 페이드
+        self.assertIn("{ A: '내전', B: '내전+올해 솔랭', C: '내전+올해 솔랭+작년 솔랭' }", self.pjs)
+        self.assertIn(".abc-tip.is-on{opacity:1", self.pcss)
+        # FixCode-0015·0016 상대전적 승률 구간 색
+        for cls in ("is-high-soft", "is-low-soft"):
+            self.assertIn(cls, self.pjs); self.assertIn(cls, self.pcss)
+        self.assertIn(".mpop-vs-row .wr.is-high b{color:#1d6fff}", self.pcss)
+        # FixCode-0017 동적 풀: 전체 클랜에서 규칙대로 선발 + 4지점 덤프 일치
+        ns = {"tnorm": lambda x: str(x or "").split("#")[0].strip().lower(),
+              "get_main_name": lambda x: x, "POSITION_OF": {},
+              "_POS_KOR_TO_KEY": {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE", "원딜": "BOTTOM", "서폿": "UTILITY"},
+              "_POS_KEY_TO_KOR": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"},
+              "_pos_list_from_kor": lambda t: [], "tier_of": lambda n: "2中"}
+        exec(self._fn("_web_demo_tier_from_score"), ns)
+        exec(self._fn("_web_demo_dynamic_pool"), ns)
+        exec(self._fn("_web_demo_pick_members"), ns)
+        lanes = ["탑", "정글", "미드", "원딜", "서폿"]
+        by_pu, ahri, solo = {}, {}, {}
+        # 솔랭 보유 12명(마스터 2 + 다이아 10) + 미보유 내전 최다 1명 — 정적 10 밖 멤버가 들어와야 한다
+        for i in range(12):
+            nm = "solo%02d" % i
+            by_pu["pu%d" % i] = {"name": nm, "g": 100 - i, "w": 50, "pos": {lanes[i % 5]: 50}}
+            ahri[nm] = [1]
+            solo[nm] = {"cur": 3200 - i * 10 if i < 2 else 2700 - i * 10}
+        by_pu["puX"] = {"name": "clanonly", "g": 999, "w": 500, "pos": {"탑": 900}}
+        pool = ns["_web_demo_dynamic_pool"]({"by_pu": by_pu}, ahri, solo)
+        self.assertEqual(len(pool), 13)
+        picked = ns["_web_demo_pick_members"](pool)
+        self.assertEqual([m["name"] for m, _ in picked[:2]], ["solo00", "solo01"])
+        self.assertNotIn("clanonly", [m["name"] for m, _ in picked],
+                         "솔랭 보유가 충분하면 내전 최다 미보유자는 밀린다")
+        for chunk in (picked[:5], picked[5:]):
+            self.assertEqual(len({lane for _m, lane in chunk}), 5, "팀 내 라인 겹침 없음")
+        # 캐시 없으면 폴백(None)
+        self.assertIsNone(ns["_web_demo_dynamic_pool"]({"by_pu": by_pu}, {}, solo))
+        # 파생 재계산 한 흐름 + 덤프 구조가 코드에 있다
+        seg = self.src[self.src.index("def _web_demo_dynamic_overlay"):]
+        seg = seg[:seg.index("def _web_demo_overlay")]
+        for k in ('out["teams"]', 'out["members"]', 'out["synergy_ahri"]', 'out["radar"]',
+                  'out["radar6"]', 'out["lobby"]', '_ghost["enemies"]', '"pool"', '"picked"',
+                  '"render"', '"derived"'):
+            self.assertIn(k, seg)
+        self.assertIn('{"source": "static-fallback"}', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.8b"', self.src)
 
 
 

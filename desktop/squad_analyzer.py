@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.40.7b"
+CURRENT_VERSION = "84.40.8b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -13987,6 +13987,8 @@ def _brief_pro_ai_comment(payload, who=""):
 
 def _brief_objective_call(ctx, objective, who=""):
     """오브젝트 직전 짧은 콜 문장 — 권한 없으면 빈 문자열."""
+    if _brief_preset() == "normal":
+        return ""                     # 🎙 [v84.40.8b FixCode-0009] 유미(일반) 프리셋 — 인게임 오브젝트 콜 제외
     if _brief_preset_off():
         return ""                     # 🗣 [아리 요청 5] 아리 프리셋 = 백지 — 오브젝트 콜도 만들지 않는다
     try:
@@ -14077,6 +14079,7 @@ def _ingame_objective_tick(game_id=None, blue=None, red=None, game_seq=0, phase=
        권한(스해분PRO 토큰·호스트 키)이 없으면 스레드조차 띄우지 않고 'off'."""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
+        if _brief_preset() == "normal": return "preset-normal-off"   # 🎙 [FixCode-0009] 유미 프리셋 오브젝트 콜 제외
         if _brief_preset_off(): return "preset-off"   # 🗣 [아리 요청 5] 아리 프리셋 = 오브젝트 콜 없음
         if _voice_vol("brief_volume") <= 0: return "off"
         if not _brief_has_ai_access(): return "off"
@@ -18595,6 +18598,194 @@ def _web_demo_should_show(snap):
     return True
 
 
+
+def _web_demo_tier_from_score(score):
+    """[v84.40.8b FixCode-0017] 솔랭 점수(_rank_score 사다리) → (티어, 디비전, LP)."""
+    try:
+        sc = float(score)
+    except Exception:
+        return "UNRANKED", "", 0
+    if sc >= 2800:
+        return "MASTER", "", int(sc - 2800)
+    for _t, _base in (("DIAMOND", 2400), ("EMERALD", 2000), ("PLATINUM", 1600),
+                      ("GOLD", 1200), ("SILVER", 800), ("BRONZE", 400), ("IRON", 0)):
+        if sc >= _base:
+            _rem = int(sc - _base)
+            _div = ("IV", "III", "II", "I")[min(3, _rem // 100)]
+            return _t, _div, _rem % 100
+    return "UNRANKED", "", 0
+
+
+def _web_demo_dynamic_pool(idx=None, ahri=None, solo=None):
+    """[v84.40.8b FixCode-0017] 전체 클랜 후보 풀 — _clan_index + AHRI_RANK100 캐시.
+       캐시가 없으면 None(정적 스냅샷 폴백). 솔랭 보유 = AHRI_RANK100 수집 멤버."""
+    try:
+        idx = _clan_index() if idx is None else idx
+        ahri = _load_ahri_rank_lists() if ahri is None else ahri
+        solo = _load_solo_ranks() if solo is None else solo
+    except Exception:
+        return None
+    by_pu = (idx or {}).get("by_pu") or {}
+    if not by_pu or not ahri:
+        return None
+    _tier_kor = {"MASTER": "마스터", "DIAMOND": "다이아몬드", "EMERALD": "에메랄드",
+                 "PLATINUM": "플래티넘", "GOLD": "골드", "SILVER": "실버",
+                 "BRONZE": "브론즈", "IRON": "아이언"}
+    _div_kor = {"I": "1", "II": "2", "III": "3", "IV": "4"}
+    pool = []
+    for _pu, _e in by_pu.items():
+        if not isinstance(_e, dict):
+            continue
+        _name = str(_e.get("name") or "").strip()
+        _g = int(_e.get("g") or 0)
+        if not _name or _g <= 0:
+            continue
+        _key = tnorm(_name)
+        _has_ahri = _key in ahri or tnorm(get_main_name(_name)) in ahri
+        _solo = (solo or {}).get(_key) or (solo or {}).get(tnorm(get_main_name(_name))) or {}
+        _tier, _div, _lp = _web_demo_tier_from_score(_solo.get("cur", _solo.get("score")))
+        if not _has_ahri:
+            _tier, _div, _lp = "UNRANKED", "", 0
+        _main_kor, _sub_kor = POSITION_OF.get(_key, ("", ""))
+        _pos_counts = _e.get("pos") or {}
+        _lanes = []
+        for _kor in [_main_kor] + [k for k, _v in sorted(_pos_counts.items(), key=lambda kv: -int(kv[1] or 0))]:
+            _lk = _POS_KOR_TO_KEY.get(str(_kor or ""))
+            if _lk and _lk not in _lanes:
+                _lanes.append(_lk)
+        for _lk in _pos_list_from_kor(_sub_kor):
+            if _lk in _POS_KEY_TO_KOR and _lk not in _lanes:
+                _lanes.append(_lk)
+        _w = int(_e.get("w") or 0)
+        pool.append({
+            "name": _name, "puuid": str(_pu), "games": _g, "wins": _w,
+            "ahri": [1] if _has_ahri else [],
+            "tier": _tier, "lp": _lp,
+            "tierLabel": (_tier_kor.get(_tier, "언랭") + ((" " + _div_kor[_div]) if _div else "")) if _tier != "UNRANKED" else "언랭",
+            "internalTier": tier_of(_name) or "",
+            "mainPos": _lanes[0] if _lanes else "NONE",
+            "mainPosLabel": _POS_KEY_TO_KOR.get(_lanes[0], "") if _lanes else "",
+            "subPos": _lanes[1] if len(_lanes) > 1 else "",
+            "subPosLabel": "/".join(_POS_KEY_TO_KOR.get(x, "") for x in _lanes[1:]),
+            "subPosList": _lanes[1:],
+            "records": "%d전 %d승 %d패 (%.1f%%)" % (_g, _w, _g - _w, 100.0 * _w / _g if _g else 0),
+        })
+    return pool or None
+
+
+def _web_demo_dynamic_overlay(out, demo):
+    """[v84.40.8b FixCode-0017] 동적 선발 10명으로 파생 데이터를 한 흐름에서 재계산.
+       teams.slots·members·vs·synergy/synergy_ahri·ghost·radar·radar6·lobby 전부 같은 10명 기준.
+       성공 시 4지점 덤프 dict, 캐시 없으면 None(정적 폴백)."""
+    pool = _web_demo_dynamic_pool()
+    if not pool:
+        return None
+    picked = _web_demo_pick_members(pool)
+    if len(picked) < 10:
+        return None
+    _pos_label = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"}
+    _rows = {"blue": [], "red": []}
+    for _i, (_m, _lane) in enumerate(picked):
+        _side = "blue" if _i < 5 else "red"
+        _rows[_side].append(({"name": _m["name"], "puuid": _m.get("puuid") or "",
+                              "chosen_pos_icon": _lane}, {}))
+    _detail = _web_member_details(_rows["blue"], _rows["red"], icon_base="assets/champs")
+    _members = {}
+    for _i, (_m, _lane) in enumerate(picked):
+        _side = "blue" if _i < 5 else "red"
+        _d = dict(_detail.get(_m["name"]) or {})
+        _mem = dict(_m)
+        _mem.update(_d)
+        _mem.update({"name": _m["name"], "side": _side, "pos": _lane,
+                     "posLabel": _pos_label.get(_lane, ""),
+                     "tier": _m.get("tier"), "tierLabel": _m.get("tierLabel"),
+                     "lp": _m.get("lp") or 0, "games": _m.get("games") or 0,
+                     "records": _m.get("records") or "",
+                     "internalTier": _m.get("internalTier") or _d.get("internalTier") or ""})
+        _members[_m["name"]] = _mem
+    # 6지표 순위(10명 안) 재계산
+    for _k in ("kda", "dpm", "kp", "kp15", "csd15", "gd15"):
+        _vals = sorted(((_members[n].get("metrics") or {}).get(_k), n) for n in _members
+                       if (_members[n].get("metrics") or {}).get(_k) is not None)
+        for _rank, (_v, _n) in enumerate(reversed(_vals), 1):
+            _members[_n].setdefault("ranks", {})[_k] = {"rank": _rank, "total": len(_vals)}
+    _teams = {}
+    for _side, _chunk in (("blue", picked[:5]), ("red", picked[5:10])):
+        _slots = []
+        for _m, _lane in _chunk:
+            _mem = _members[_m["name"]]
+            _g = int(_m.get("games") or 0)
+            _wr = (100.0 * int(_m.get("wins") or 0) / _g) if _g else 0
+            _slots.append({
+                "empty": False, "side": _side, "pos": _lane, "posKey": _lane,
+                "posLabel": _pos_label.get(_lane, ""), "posTag": _pos_label.get(_lane, ""),
+                "name": _m["name"], "tier": _m.get("tier") or "UNRANKED",
+                "tierLabel": _m.get("tierLabel") or "언랭", "lp": _m.get("lp") or 0,
+                "itier": _mem.get("internalTier") or "",
+                "power": _web_power_one(_m["name"], {"games": _g, "overall_wr": _wr / 100.0}),
+                "champ": None, "records": _m.get("records") or "", "sideWr": "",
+                "streak": 0, "games": _g, "wr": round(_wr, 1),
+                "most": _mem.get("most") or [], "op": _mem.get("best") or [],
+            })
+        _teams[_side] = dict((demo.get("teams") or {}).get(_side) or {}, slots=_slots)
+    out["teams"] = _teams
+    out["members"] = _members
+    out["synergy_ahri"] = _web_synergy_ahri(_rows["blue"], _rows["red"])
+    _sa = out["synergy_ahri"]
+    out["synergy"] = {k: _sa.get(k) for k in ("good", "bad", "nemesis")}
+    _lane_order = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
+    def _lane_power(side):
+        _by_lane = {s["pos"]: (s.get("power") or 0) for s in _teams[side]["slots"]}
+        return [round(float(_by_lane.get(k) or 0), 1) for k in _lane_order]
+    out["radar"] = {"labels": [_pos_label[k] for k in _lane_order], "keys": _lane_order,
+                    "blue": _lane_power("blue"), "red": _lane_power("red"),
+                    "max": 12.0, "has": True}
+    def _avg_metrics(side):
+        _out = {}
+        for _k in ("kda", "dpm", "kp", "kp15", "csd15", "gd15"):
+            _vals = [(_members[s["name"]].get("metrics") or {}).get(_k)
+                     for s in _teams[side]["slots"]]
+            _vals = [v for v in _vals if v is not None]
+            _out[_k] = round(sum(_vals) / len(_vals), 2) if _vals else None
+        return _out
+    out["radar6"] = {"labels": ["KDA", "DPM", "KP", "KP@15", "CSD@15", "GD@15"],
+                     "keys": ["kda", "dpm", "kp", "kp15", "csd15", "gd15"],
+                     "blue": _avg_metrics("blue"), "red": _avg_metrics("red"), "has": True}
+    out["lobby"] = [{"name": _m["name"], "side": "blue" if _i < 5 else "red",
+                     "idx": _i % 5, "pos": _lane, "posKey": _lane,
+                     "posLabel": _pos_label.get(_lane, ""),
+                     "internalTier": _members[_m["name"]].get("internalTier") or "",
+                     "mainPos": _m.get("mainPos"), "mainPosLabel": _m.get("mainPosLabel"),
+                     "subPos": _m.get("subPos"), "subPosLabel": _m.get("subPosLabel"),
+                     "subPosList": _m.get("subPosList") or [],
+                     "tier": _m.get("tier"), "tierLabel": _m.get("tierLabel"),
+                     "lp": _m.get("lp") or 0, "records": _m.get("records") or "",
+                     "games": _m.get("games") or 0}
+                    for _i, (_m, _lane) in enumerate(picked)]
+    _ghost = dict(out.get("ghost") or {})
+    _red_names = {m["name"] for m, _l in picked[5:10]}
+    _ghost["enemies"] = [{"name": _m["name"], "pos": _lane,
+                          "posLabel": _pos_label.get(_lane, "")} for _m, _lane in picked[5:10]]
+    for _k in ("bans", "picks"):
+        _ghost[_k] = [dict(c, target=(c.get("target") if c.get("target") in _red_names else ""))
+                      if isinstance(c, dict) else c for c in (_ghost.get(_k) or [])]
+    out["ghost"] = _ghost
+    # 4지점 덤프 — (가) 후보 풀 (나) 슬롯 재구성 직후 (다) 렌더 직전 (라) 파생 결과
+    return {
+        "source": "dynamic",
+        "pool": [m["name"] for m in pool],
+        "picked": [[m["name"], lane] for m, lane in picked],
+        "render": [s["name"] for side in ("blue", "red") for s in _teams[side]["slots"]],
+        "derived": {
+            "members": sorted(_members.keys()),
+            "synergyMembers": [q.get("name") for q in ((_sa.get("personal") or {}).get("members") or [])],
+            "vsPairs": sum(len(v.get("vs") or {}) for v in _members.values()),
+            "ghostEnemies": [e["name"] for e in _ghost["enemies"]],
+            "radarBlue": out["radar"]["blue"], "radarRed": out["radar"]["red"],
+        },
+    }
+
+
 def _web_demo_overlay(snap):
     """미리보기 스냅샷으로 팀·시너지·레이더·브리핑만 교체한다(설정·테마는 지금 것을 그대로)."""
     demo = _web_demo_data()
@@ -18604,6 +18795,25 @@ def _web_demo_overlay(snap):
     for _k in ("teams", "synergy", "synergy_ahri", "radar", "briefing", "achievements", "members", "lobby", "radar6", "ghost"):
         if demo.get(_k) is not None:
             out[_k] = demo[_k]
+    # 🧪 [v84.40.8b FixCode-0017] 동적 선발이 기본 — 캐시 없을 때만 정적 스냅샷 폴백(표시·로그)
+    _dump = None
+    try:
+        _dump = _web_demo_dynamic_overlay(out, demo)
+    except Exception as _e:
+        print(f"[web] 더미 동적 선발 실패, 정적 폴백: {type(_e).__name__}", flush=True)
+        _dump = None
+    out["_demoDump"] = _dump or {"source": "static-fallback"}
+    if _dump:
+        _app0 = dict(out.get("app") or {})
+        _app0["preview"] = True
+        _app0["bans"] = "🧪 테스트 빌드 미리보기 — 전체 클랜 동적 선발 10명"
+        _app0["pro"] = True
+        out["app"] = _app0
+        if not out.get("ghost"):
+            out["ghost"] = {"ready": True, "pro": True, "title": "고스트밴픽왕",
+                            "note": "", "mode": "ban", "bans": [], "picks": [], "enemies": []}
+        return out
+    print("[web] 더미 캐시 없음 — 정적 스냅샷 폴백", flush=True)
     # 🧪 [v84.40.2b id 508 → v84.40.4b id 517] 더미 구성 규칙을 대기실 슬롯까지 적용.
     #    종전에는 members 순서만 바꿔 슬롯(솔랭 티어 표기)이 그대로였다 — 규칙이
     #    화면에 적용되지 않은 원인. 뽑힌 멤버로 양 팀 슬롯을 다시 만들고,
@@ -18683,9 +18893,9 @@ def _web_demo_overlay(snap):
     #    통째로 빠졌던 문제 — 데이터 파일을 고쳐도 다음 재생성에서 또 빠지지 않게 여기서 받친다.
     #    캐시된 demo 원본을 건드리지 않도록 teams/slots만 복사한다.
     try:
-        _members = demo.get("members") or {}
+        _members = out.get("members") or demo.get("members") or {}
         _teams = {}
-        for _side, _team in (demo.get("teams") or {}).items():
+        for _side, _team in (out.get("teams") or {}).items():
             _slots = []
             for _s in (_team or {}).get("slots") or []:
                 _s = dict(_s or {})
@@ -18700,7 +18910,7 @@ def _web_demo_overlay(snap):
         pass
     _app = dict(out.get("app") or {})
     _app["preview"] = True
-    _app["bans"] = "🧪 테스트 빌드 미리보기 — 실제 클랜원 최다 내전 10명"
+    _app["bans"] = "🧪 테스트 빌드 미리보기 — 정적 스냅샷 폴백(캐시 없음)"
     # 👻 [v84.38.14b id 456] 테스트 빌드 미리보기에서도 고스트밴픽왕을 활성 상태로 보여 준다.
     #    (24차 id 325~328 의 '미구독 잠금 상태로 강제' 를 걷어냈다 — demo_state 의 ghost 데이터를 그대로 쓴다)
     _app["pro"] = True
