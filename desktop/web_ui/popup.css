@@ -2146,6 +2146,8 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
 .gmodal-meta .gm-badge.ahri{background:transparent;
   border-color:color-mix(in srgb, currentColor 70%, transparent)}
 .gmodal-meta .gm-badge.ahri i{color:inherit; opacity:.78}
+.ahri-lane-tier{margin-left:4px; padding:0 5px; border:1px solid color-mix(in srgb, currentColor 70%, transparent); border-radius:999px; background:transparent; font-size:calc(10px * var(--fs,1)); font-weight:800; line-height:1.5; vertical-align:1px}
+.ahri-lane-tier.ahri-t0{color:#a259e6}.ahri-lane-tier.ahri-t1{color:#f04452}.ahri-lane-tier.ahri-t2{color:#3e8ef7}.ahri-lane-tier.ahri-t3{color:#d9a400}.ahri-lane-tier.ahri-t4{color:#22a06b}
 .ahri-tier-badge.ahri-t0,.mdp .bd-ahri.ahri-t0,.gmodal-meta .gm-badge.ahri.ahri-t0{color:#a259e6}
 .ahri-tier-badge.ahri-t1,.mdp .bd-ahri.ahri-t1,.gmodal-meta .gm-badge.ahri.ahri-t1{color:#f04452}
 .ahri-tier-badge.ahri-t2,.mdp .bd-ahri.ahri-t2,.gmodal-meta .gm-badge.ahri.ahri-t2{color:#3e8ef7}

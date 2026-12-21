@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.5b"
+CURRENT_VERSION = "84.41.6b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -18816,7 +18816,61 @@ def _web_member_champ_scopes(e, s, name, icon_base="assets/champs"):
 #   직접 받을 수 없어, 빌드에 동봉한 스냅샷이 기준이다(갱신은 다음 빌드에서 교체).
 #   매칭 규칙(SPEC participant_resolution): ① #태그 포함 정규화(kfull) 우선
 #   ② 태그 없는 이름은 유일할 때만. 외부인(프리셋에 없음)은 값을 붙이지 않는다.
-_AHRI_PRESET_CACHE = {"loaded": False, "full": {}, "tagless": {}, "as_of": "", "count": 0}
+_AHRI_PRESET_CACHE = {"loaded": False, "full": {}, "tagless": {}, "as_of": "", "count": 0,
+                      "source": "bundled", "ambiguous": set()}
+_AHRI_PRESET_PENDING = {"doc": None}   # [세션31] 원격 최신본 — 다음 대기실부터 적용(매치 단위 잠금)
+_AHRI_PRESET_REMOTE_URL = ("https://raw.githubusercontent.com/OrangeSonJin/"
+                           "Squad-Analyzer/main/shared/ahri-preset/ahri_preset.json")
+
+
+def _ahri_preset_cache_path():
+    try:
+        _base = os.path.dirname(os.path.abspath(__file__))
+    except Exception:
+        _base = "."
+    return os.path.join(_base, "ahri_preset_cache.json")
+
+
+def _ahri_preset_doc_ok(doc, max_age_days=None):
+    """[세션31] 스키마·as_of 검증 — 깨진/오래된 캐시는 쓰지 않는다."""
+    try:
+        if not isinstance(doc, dict) or doc.get("schema_version") != 1:
+            return False
+        if not isinstance(doc.get("members"), list) or not doc["members"]:
+            return False
+        if max_age_days is not None:
+            import datetime as _dt
+            _asof = _dt.date.fromisoformat(str(doc.get("as_of_date") or ""))
+            if (_dt.date.today() - _asof).days > max_age_days:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def _ahri_preset_refresh_async():
+    """[세션31] 원격 최신본을 비동기로 받아 캐시에 저장하고 pending 으로 둔다.
+       실패하면 조용히 캐시/번들 폴백을 유지한다(표시만 생략, 앱 동작 무영향)."""
+    def _run():
+        try:
+            import urllib.request as _ur
+            with _ur.urlopen(_AHRI_PRESET_REMOTE_URL, timeout=8) as _r:
+                doc = json.loads(_r.read().decode("utf-8"))
+            if not _ahri_preset_doc_ok(doc):
+                return
+            _AHRI_PRESET_PENDING["doc"] = doc
+            try:
+                with open(_ahri_preset_cache_path(), "w", encoding="utf-8") as _f:
+                    json.dump(doc, _f, ensure_ascii=False)
+            except Exception:
+                pass
+        except Exception:
+            pass
+    try:
+        import threading as _th
+        _th.Thread(target=_run, daemon=True).start()
+    except Exception:
+        pass
 
 
 def _ahri_preset_key(name, tag=True):
@@ -18840,18 +18894,41 @@ def _ahri_preset_load():
         if hasattr(sys, "_MEIPASS"):
             _paths.append(os.path.join(getattr(sys, "_MEIPASS"), "ahri_preset.json"))
         doc = None
-        for _p in _paths:
-            if _p and os.path.exists(_p):
-                with open(_p, encoding="utf-8") as f:
-                    doc = json.load(f)
-                break
+        # [세션31] 3단 폴백: 원격 최신(pending, 다음 대기실 적용) → 로컬 캐시(7일 이내) → 번들
+        try:
+            _cp = _ahri_preset_cache_path()
+            if os.path.exists(_cp):
+                with open(_cp, encoding="utf-8") as f:
+                    _cdoc = json.load(f)
+                if _ahri_preset_doc_ok(_cdoc, max_age_days=7):
+                    doc = _cdoc
+                    _AHRI_PRESET_CACHE["source"] = "cache"
+        except Exception:
+            doc = None
+        if doc is None:
+            for _p in _paths:
+                if _p and os.path.exists(_p):
+                    with open(_p, encoding="utf-8") as f:
+                        doc = json.load(f)
+                    break
+        try:
+            _ahri_preset_refresh_async()
+        except Exception:
+            pass
         members = (doc or {}).get("members") or []
         full, tagless_count, tagless = {}, {}, {}
         for m in members:
             if not isinstance(m, dict) or not m.get("nick"):
                 continue
+            _lt = {}
+            for _pos, _lv in (m.get("line_tiers") or {}).items():
+                if isinstance(_lv, dict):
+                    _lt[str(_pos)] = {"tier": str(_lv.get("tier") or ""),
+                                      "power": _lv.get("power")}
             ent = {"tier": str(m.get("ahri_internal_tier") or ""),
-                   "power": m.get("ahri_power")}
+                   "power": m.get("ahri_power"),
+                   "lineTiers": _lt,
+                   "mainLine": str(m.get("main_line") or "")}
             full[_ahri_preset_key(m["nick"])] = ent
             tk = _ahri_preset_key(m["nick"], tag=False)
             tagless_count[tk] = tagless_count.get(tk, 0) + 1
@@ -18860,6 +18937,8 @@ def _ahri_preset_load():
         # 태그 없는 이름이 겹치면(동명이인) 그 키는 매칭에서 뺀다 — SPEC 규칙
         _AHRI_PRESET_CACHE["tagless"] = {k: v for k, v in tagless.items()
                                         if tagless_count.get(k) == 1}
+        # [세션31] 동명이인(태그 없는 이름 중복)은 외부인이 아니라 매칭 불가로 구분
+        _AHRI_PRESET_CACHE["ambiguous"] = {k for k, v in tagless_count.items() if v > 1}
         _AHRI_PRESET_CACHE["as_of"] = str((doc or {}).get("as_of_date") or "")
         _AHRI_PRESET_CACHE["count"] = len(full)
     except Exception as e:
@@ -18977,6 +19056,11 @@ def _ahri_preset_annotate(snap):
             name, obj.get("puuid") or "")     # [FixCode-0031①] pu2grp 매칭용
         obj["ahriTier"] = ent["tier"] if ent else ""
         obj["ahriPower"] = ent["power"] if ent else None
+        # [v84.41.6b FixCode-0037] 라인별 아리 내부티어(개인 상세 팝업 표기용)
+        obj["ahriLineTiers"] = (ent.get("lineTiers") or {}) if ent else {}
+        obj["ahriPresetAmbiguous"] = bool(
+            not ent and name and _ahri_preset_key(name, tag=False)
+            in (_ahri_preset_load().get("ambiguous") or set()))
         # [FixCode-0031①] 비프리셋은 티어를 지어내지 않고 '프리셋 없음'으로 표시한다.
         #   프리셋 데이터 자체를 못 읽은 경우(count 0)는 전원 없음으로 오표시하지 않는다.
         obj["ahriPresetMissing"] = bool(
@@ -18991,7 +19075,32 @@ def _ahri_preset_annotate(snap):
         for _r in (snap.get("lobby") or []):
             _put(_r, (_r or {}).get("name"))
         c = _ahri_preset_load()
-        snap["ahriPreset"] = {"asOf": c["as_of"], "count": c["count"]}
+        snap["ahriPreset"] = {"asOf": c["as_of"], "count": c["count"],
+                              "source": c.get("source") or "bundled"}
+        # [세션31] 아리전용 예상승률 = 50 + (블루 ahri_power 합 - 레드 합), 0~100 클램프.
+        #   외부인은 같은 팀 비외부인 평균(전원 외부인이면 5.0)으로 내부 보정만 하고 UI에 노출하지 않는다.
+        #   동명이인 매칭 불가가 있으면 계산 불가(None)로 보류한다.
+        def _team_sum(slots):
+            _vals, _outs = [], 0
+            for _s in slots or []:
+                if not isinstance(_s, dict) or _s.get("empty") or not _s.get("name"):
+                    continue
+                if _s.get("ahriPresetAmbiguous"):
+                    return None
+                if isinstance(_s.get("ahriPower"), (int, float)):
+                    _vals.append(float(_s["ahriPower"]))
+                else:
+                    _outs += 1
+            if not _vals and not _outs:
+                return None
+            _avg = (sum(_vals) / len(_vals)) if _vals else 5.0
+            return sum(_vals) + _avg * _outs
+        _bs = _team_sum(((snap.get("teams") or {}).get("blue") or {}).get("slots"))
+        _rs = _team_sum(((snap.get("teams") or {}).get("red") or {}).get("slots"))
+        snap["ahriExpectedWinRate"] = (
+            {"blue": round(max(0.0, min(100.0, 50.0 + (_bs - _rs))), 1),
+             "red": round(max(0.0, min(100.0, 50.0 - (_bs - _rs))), 1)}
+            if _bs is not None and _rs is not None else None)
     except Exception:
         pass
     return snap

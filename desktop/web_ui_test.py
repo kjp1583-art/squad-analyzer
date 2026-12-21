@@ -5111,7 +5111,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5466,7 +5466,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5490,7 +5490,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5514,7 +5514,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5620,7 +5620,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6497,7 +6497,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.41.5b")
+            self.assertEqual(snap["app"]["version"], "84.41.6b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6931,7 +6931,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7046,7 +7046,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7070,8 +7070,10 @@ class Build38161bTest(unittest.TestCase):
                    "_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
             exec(self._fn(fn), ns)
         of = ns["_ahri_preset_of"]
-        self.assertEqual(of("맛동산장인 유미#Teana"), {"tier": "1中", "power": 7.69})
-        self.assertEqual(of("맛동산장인유미")["tier"], "1中")
+        self.assertEqual(of("맛동산장인 유미#Teana")["tier"], "1下")
+        self.assertEqual(of("맛동산장인 유미#Teana")["power"], 6.9)
+        self.assertIn("SUPPORT", of("맛동산장인 유미#Teana")["lineTiers"])
+        self.assertEqual(of("맛동산장인유미")["tier"], "1下")
         self.assertIsNone(of("Kaiser#KR0"))          # 외부인 — 표시 안 함
         self.assertIsNone(of("허거덩"))               # 태그 없는 동명이인 — 매칭 제외
         snap = {"teams": {"blue": {"slots": [{"name": "맛동산장인 유미#Teana"},
@@ -7080,10 +7082,11 @@ class Build38161bTest(unittest.TestCase):
                 "members": {"Kaiser#KR0": {"name": "Kaiser#KR0"}},
                 "lobby": [{"name": "맛동산장인 유미#Teana"}]}
         ns["_ahri_preset_annotate"](snap)
-        self.assertEqual(snap["teams"]["blue"]["slots"][0]["ahriTier"], "1中")
+        self.assertEqual(snap["teams"]["blue"]["slots"][0]["ahriTier"], "1下")
         self.assertEqual(snap["teams"]["blue"]["slots"][1]["ahriTier"], "")
         self.assertIsNone(snap["members"]["Kaiser#KR0"]["ahriPower"])
-        self.assertEqual(snap["ahriPreset"], {"asOf": "2026-12-21", "count": 152})
+        self.assertEqual(snap["ahriPreset"]["asOf"], "2026-12-21")
+        self.assertEqual(snap["ahriPreset"]["count"], 152)
         # 0023 팀 카드: 조건(구독+아리 프리셋) · 내부/솔랭 사이 · 전투력 옆 · 소수점 1자리
         app = read(os.path.join(WEB, "app.js"))
         css = read(os.path.join(WEB, "styles.css"))
@@ -7218,8 +7221,8 @@ class Build38161bTest(unittest.TestCase):
                    "_ahri_preset_load", "_ahri_preset_of", "_ahri_preset_annotate"):
             exec(self._fn(fn), ns)
         of = ns["_ahri_preset_of"]
-        self.assertEqual(of("옛닉#KR1")["tier"], "1中", "pu2grp 그룹 닉으로 매칭")
-        self.assertEqual(of("아무닉#KR1", "pu-alt")["tier"], "1中", "puuid→pu2grp 매칭")
+        self.assertEqual(of("옛닉#KR1")["tier"], "1下", "pu2grp 그룹 닉으로 매칭")
+        self.assertEqual(of("아무닉#KR1", "pu-alt")["tier"], "1下", "puuid→pu2grp 매칭")
         self.assertIsNone(of("Kaiser#KR0"), "비프리셋은 지어내지 않는다")
         snap = {"teams": {"blue": {"slots": [{"name": "맛동산장인 유미#Teana"},
                                              {"name": "Kaiser#KR0"},
@@ -7349,10 +7352,10 @@ class Build38161bTest(unittest.TestCase):
             exec(self._fn(fn), ns_ann)
         ns_ann["_ahri_preset_annotate"](out)
         yumi = "맛동산장인 유미#Teana"
-        self.assertEqual(out["members"][yumi]["ahriTier"], "1中")
-        self.assertEqual(lobby[yumi]["ahriTier"], "1中")
+        self.assertEqual(out["members"][yumi]["ahriTier"], "1下")
+        self.assertEqual(lobby[yumi]["ahriTier"], "1下")
         self.assertEqual([s for s in out["teams"]["blue"]["slots"]
-                          if s["name"] == yumi][0]["ahriTier"], "1中")
+                          if s["name"] == yumi][0]["ahriTier"], "1下")
         self.assertFalse(out["members"][yumi]["ahriPresetMissing"])
         for nm, m in out["members"].items():
             if nm != yumi:
@@ -7732,7 +7735,7 @@ class FixCode0033SubLaneAllTest(unittest.TestCase):
         tail = self.css.split("[v84.41.2b FixCode-0033]", 1)[1]
         self.assertIn(".mpop-sublanes{min-width:0; max-width:100%}", tail)
         self.assertIn(".mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}", tail)
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
 class FixCode0034PersonGroupAggTest(unittest.TestCase):
     """[v84.41.3b FixCode-0034] 상세 팝업 집계 사람 단위 그룹키 합산.
@@ -7811,7 +7814,7 @@ class FixCode0034PersonGroupAggTest(unittest.TestCase):
         details = self._fn("_web_member_details")
         self.assertIn("_merge_member_agg(_hits)", details)
         self.assertIn('"games": int(e.get("g")', details)
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
 
 class FixCode0035PersonalZeroFillTest(unittest.TestCase):
@@ -7868,11 +7871,11 @@ class FixCode0035PersonalZeroFillTest(unittest.TestCase):
         self.assertIn("filled.push({ name: m.name, games: 0, wins: 0, losses: 0, wr: 0 })", js)
         css = read(os.path.join(WEB, "popup.css"))
         self.assertIn(".synpop-row.is-zero", css)
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
 
 
 class FixCode0036AssignedPosPopupTest(unittest.TestCase):
-    """[v84.41.5b FixCode-0036] 매치업 팝업 표시 라인 = 배정 포지션(slot.pos) 통일."""
+    """[v84.41.6b FixCode-0036] 매치업 팝업 표시 라인 = 배정 포지션(slot.pos) 통일."""
 
     def test_member_json_lane_games_assigned_not_declared(self):
         # 선언 주라인 서폿(2판)인데 정글로 배정된 경우 — 판수는 정글 기준이어야 한다.
@@ -7901,7 +7904,70 @@ class FixCode0036AssignedPosPopupTest(unittest.TestCase):
         self.assertIn("<i>배정 라인</i>", js)
         src = read(SRC_PATH)
         self.assertIn("_lane_kor = slot_kor or main_kor", src)
-        self.assertIn('CURRENT_VERSION = "84.41.5b"', src)
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', src)
+
+
+class FixCode0037Session31Test(unittest.TestCase):
+    """[v84.41.6b FixCode-0037 + 세션31] 라인별 아리티어·예상승률·폴백 검증 고정."""
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(os.path.join(HERE, "squad_analyzer.py"))
+        cls.pjs = read(os.path.join(HERE, "web_ui", "popup.js"))
+        cls.pcss = read(os.path.join(HERE, "web_ui", "popup.css"))
+
+    def test_version_and_bundle_line_tiers(self):
+        self.assertIn('CURRENT_VERSION = "84.41.6b"', self.src)
+        doc = json.loads(read(os.path.join(HERE, "ahri_preset.json")))
+        self.assertEqual(len(doc["members"]), 152)
+        self.assertTrue(all("line_tiers" in m for m in doc["members"]))
+        self.assertTrue(all(set(m["line_tiers"]) == {"TOP","JUNGLE","MID","BOTTOM","SUPPORT"}
+                            for m in doc["members"]))
+
+    def test_lane_tier_popup_conditional(self):
+        self.assertIn("function ahriLaneTierHtml(m, pos)", self.pjs)
+        self.assertIn("if (!ahriPresetOn()", self.pjs)
+        self.assertIn("${tag}${ahriLaneTierHtml(m, pos)}", self.pjs)
+        self.assertIn(".ahri-lane-tier.ahri-t0", self.pcss)
+        self.assertIn('obj["ahriLineTiers"]', self.src)
+
+    def test_session31_fallback_and_expected(self):
+        for fn in ("_ahri_preset_doc_ok", "_ahri_preset_refresh_async",
+                   "_ahri_preset_cache_path"):
+            self.assertIn(fn, self.src)
+        self.assertIn("max_age_days=7", self.src)
+        self.assertIn('snap["ahriExpectedWinRate"]', self.src)
+        self.assertIn("50.0 + (_bs - _rs)", self.src)
+        self.assertIn("ahriPresetAmbiguous", self.src)
+
+    def test_expected_winrate_outsider_average(self):
+        ns = {}
+        tree = ast.parse(self.src)
+        def _extract(name):
+            node = next(n for n in ast.walk(tree)
+                        if isinstance(n, ast.FunctionDef) and n.name == name)
+            exec(ast.get_source_segment(self.src, node), ns)
+            return ns[name]
+        _extract("_ahri_preset_key")
+        # annotate 를 직접 추출해 외부인 평균·전원 외부인 5.0·동명이인 보류를 고정
+        src = self.src
+        ns["_ahri_preset_of"] = lambda n, pu="": (
+            {"tier": "1中", "power": 6.0, "lineTiers": {"TOP": {"tier": "1上", "power": 6.5}}}
+            if n.startswith("in") else None)
+        ns["_ahri_preset_load"] = lambda: {"count": 1, "as_of": "2026-12-21",
+                                           "source": "bundled", "ambiguous": {"dup"}}
+        ann = _extract("_ahri_preset_annotate")
+        snap = {"teams": {"blue": {"slots": [{"name": "in1"}, {"name": "out1"}]},
+                          "red": {"slots": [{"name": "out2"}, {"name": "out3"}]}},
+                "members": {}, "lobby": []}
+        ann(snap)
+        # blue=6+6(평균)=12, red=5+5=10 → 52.0
+        self.assertEqual(snap["ahriExpectedWinRate"], {"blue": 52.0, "red": 48.0})
+        self.assertEqual(snap["teams"]["blue"]["slots"][0]["ahriLineTiers"]["TOP"]["tier"], "1上")
+        snap2 = {"teams": {"blue": {"slots": [{"name": "dup"}]},
+                           "red": {"slots": [{"name": "in1"}]}},
+                 "members": {}, "lobby": []}
+        ann(snap2)
+        self.assertIsNone(snap2["ahriExpectedWinRate"])
 
 
 if __name__ == "__main__":

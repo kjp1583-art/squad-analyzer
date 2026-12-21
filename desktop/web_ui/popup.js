@@ -102,6 +102,13 @@
     return m ? ' ahri-t' + m[1] : '';
   }
   // [FixCode-0031①] 비프리셋은 빈칸이 아니라 '프리셋 없음'으로 표시한다(백엔드 판정 플래그)
+  // [v84.41.6b FixCode-0037] 라인별 아리 내부티어 — ahriPresetOn()일 때만 주/부라인 태그 옆 표기
+  function ahriLaneTierHtml(m, pos) {
+    if (!ahriPresetOn() || !m || !m.ahriLineTiers) return '';
+    const lt = m.ahriLineTiers[pos];
+    const v = lt && lt.tier ? String(lt.tier) : '';
+    return v ? `<span class="ahri-lane-tier${ahriTierCls(v)}" aria-label="라인 아리티어">${esc(v)}</span>` : '';
+  }
   function ahriMissingOf(obj) {
     return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
   }
@@ -1012,7 +1019,7 @@
     return `<div class="mdp-row${cls}${off}" data-pos="${pos}">
       <div class="ln-id">
         <span class="ln-ico">${POS_SVG[pos] || ''}</span>
-        <span class="ln-tx"><b>${esc(POS_LABEL[pos])}</b>${tag}</span>
+        <span class="ln-tx"><b>${esc(POS_LABEL[pos])}</b>${tag}${ahriLaneTierHtml(m, pos)}</span>
       </div>
       <span class="ln-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>
       <span class="ln-pct">${L.games ? pct.toFixed(1) : '0.0'}<s>%</s></span>
@@ -1106,7 +1113,7 @@
         <span class="bk-ico">${POS_SVG[pos] || ''}</span>
         <b>${esc(POS_LABEL[pos])}</b>
         <em>${headGames}판 · ${headPct.toFixed(1)}%</em>
-        ${tag}
+        ${tag}${ahriLaneTierHtml(m, pos)}
         <u>${headWr == null ? '승률 —' : '라인 승률 ' + Number(headWr).toFixed(1) + '%'}</u>
       </div>
       <div class="bk-row most">
