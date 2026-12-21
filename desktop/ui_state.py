@@ -807,14 +807,17 @@ def _na_word(s):
     return _NA_WORD.sub(lambda m: m.group(1) + "나의 ", str(s or ""))
 
 
-def ghost_json(ghost):
+def ghost_json(ghost, pro=None):
     """고스트밴픽왕 탭 데이터 — 오른쪽 패널 부착형 카드.
        밴/픽 탭 · 최대 10개 카드(이름·맥락·확신도·이유 태그 · pos/target) · 노밴 줄.
-       데이터가 없으면 ready=False 안내만 보여 준다."""
+       데이터가 없으면 ready=False 안내만 보여 준다.
+       👻 [v84.41 긴급 핫픽스] pro: 스냅샷의 스해분PRO 권한(app.pro)을 그대로 받는다 —
+          넘기지 않으면 payload 의 pro(없으면 False)로 판단한다(데이터 없을 때 True 로 지어내지 않는다)."""
     g = ghost if isinstance(ghost, dict) else {}
+    _pro = bool(pro) if pro is not None else bool(g.get("pro", False))
     ready = bool(g.get("ready", bool(g.get("bans") or g.get("picks"))))
     if not ready:
-        return {"ready": False, "pro": bool(g.get("pro", True)), "title": "고스트밴픽왕",
+        return {"ready": False, "pro": _pro, "title": "고스트밴픽왕",
                 "note": _s(g.get("note") or "밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.", 140)}
     def _card(c, rank):
         if not isinstance(c, dict): return None
@@ -844,7 +847,7 @@ def ghost_json(ghost):
             enemies.append({"name": _s(e.get("name"), 60), "pos": _s(e.get("pos"), 12).upper(),
                             "posLabel": _s(e.get("posLabel"), 12)})
     out = {
-        "ready": True, "pro": True, "title": _s(g.get("title") or "고스트밴픽왕", 20),
+        "ready": True, "pro": _pro, "title": _s(g.get("title") or "고스트밴픽왕", 20),
         "meta": _s(g.get("meta"), 80), "mode": "pick" if _s(g.get("mode"), 8) == "pick" else "ban",
         "remainingBans": g.get("remainingBans"),
         "objective": {
@@ -951,7 +954,7 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
         "members": members,
         "lobby": lobby,
         "radar6": radar6,
-        "ghost": ghost_json(ghost),
+        "ghost": ghost_json(ghost, pro=bool(pro)),
         "briefing": {"text": brief, "ts": ts, "idle": WAITING_SUB},
         "achievements": achievements,
         "settings": settings_json(cfg, mode),

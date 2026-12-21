@@ -3713,7 +3713,9 @@ class FourteenthBuild14Test(unittest.TestCase):
         js = self.js
         self.assertIn("function proUser()", js)
         self.assertIn("return !!(a && a.pro);", js, "스냅샷 app.pro = 스해분PRO 권한")
-        self.assertIn("return proUser() ? 'ghost' : 'lobby';", js, "권한자=고스트밴픽왕 / 일반=대기실")
+        # 👻 [v84.41 긴급 핫픽스] 권한자라도 고스트 추천이 ready 전이면 빈 탭 대신 대기실로 연다
+        self.assertIn("return proUser() && sn && sn.ghost && sn.ghost.ready ? 'ghost' : 'lobby';", js,
+                      "권한자 + 고스트 데이터 준비 완료일 때만 고스트밴픽왕 / 아니면 대기실")
         self.assertIn("data-view=\"ghost\"", self.html)
         self.assertIn("고스트밴픽왕", self.html, "탭 라벨은 기존 그대로")
         # 스냅샷에 권한 플래그가 실린다 — 호스트 키 또는 구독 토큰
@@ -5098,7 +5100,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5453,7 +5455,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5477,7 +5479,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5501,7 +5503,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5607,7 +5609,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.40"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6686,6 +6688,220 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("window.dispatchEvent(new CustomEvent('squad:state'", self.js)
         self.assertIn("if (MDP.name) mdpRender();", self.pjs)
         self.assertIn("\"champScopes\": scopes,", self.ui)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🚑 [v84.41 긴급 핫픽스] 고스트밴픽왕 실데이터 배선 — 정식 릴리스(v84.40)는 build_snapshot 에
+#    ghost= 를 넘기지 않아 탭이 항상 빈 안내 카드였다. 코치 결과 → payload → 스냅샷 경로 회귀 검증.
+# ════════════════════════════════════════════════════════════════
+class GhostHotfix8441Test(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.tree = ast.parse(cls.src)
+        cls.pjs = read(os.path.join(WEB, "popup.js"))
+        cls.html = read(os.path.join(WEB, "index.html"))
+
+    def _fn(self, name):
+        node = next(n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+        return ast.get_source_segment(self.src, node)
+
+    def _ghost_ns(self):
+        import re as _re
+
+        def _tnorm(x):
+            return _re.sub(r"\s+", "", str(x or "")).lower()
+
+        eng_map = {"노틸러스": "Nautilus", "제드": "Zed", "렐": "Rell", "파이크": "Pyke", "아리": "Ahri"}
+
+        def _brief(nm, icon_base="assets/champs"):
+            e = eng_map.get(nm, "")
+            return {"name": nm, "eng": e, "icon": ("assets/champs/%s.png" % e) if e else ""}
+
+        ns = {"_web_champ_brief": _brief, "tnorm": _tnorm,
+              "_POS_KOR_TO_KEY": {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE", "원딜": "BOTTOM", "서폿": "UTILITY"},
+              "_POS_KEY_TO_KOR": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"},
+              "_GHOST_OBJ": {"ban": "밴 목표", "pick": "픽 목표"}}
+        for fn in ("_ghost_conf", "_ghost_card", "_ghost_ban_cards", "_ghost_pick_cards", "_ghost_store"):
+            exec(compile(self._fn(fn), "<ghost:" + fn + ">", "exec"), ns)
+        return ns
+
+    def _sample(self, ns):
+        ban_score = [
+            {"champ": "노틸러스", "p_show": 0.82, "p_player": 0.4, "threat": 1.9, "score": 1.56,
+             "g": 125, "w": 68, "wr": 54, "syn": None, "players": ["레멍이", "프 싱"]},
+            {"champ": "제드", "p_show": 0.61, "p_player": 0.35, "threat": 1.4, "score": 0.86,
+             "g": 87, "w": 45, "wr": 52, "syn": {"with": "노틸러스", "wr": 0.61}, "players": ["우 거"]},
+            {"champ": "렐", "p_show": 0.3, "p_player": 0.2, "threat": 1.1, "score": 0.33,
+             "g": 20, "w": 10, "wr": 50, "syn": None, "players": ["레멍이"]},
+        ]
+        score_rows = [
+            {"pu": "pu1", "name": "레멍이", "champ": "노틸러스", "p_show": 0.4, "g": 70, "w": 40, "wr": 57,
+             "pos": "서폿", "posg": {"서폿": [70, 40]}},
+            {"pu": "pu2", "name": "프 싱", "champ": "노틸러스", "p_show": 0.3, "g": 55, "w": 28, "wr": 51,
+             "pos": "", "posg": {"정글": [55, 28]}},
+            {"pu": "pu3", "name": "우 거", "champ": "제드", "p_show": 0.35, "g": 87, "w": 45, "wr": 52,
+             "pos": "미드", "posg": {"미드": [87, 45]}},
+            {"pu": "pu1", "name": "레멍이", "champ": "렐", "p_show": 0.2, "g": 20, "w": 10, "wr": 50,
+             "pos": "서폿", "posg": {"서폿": [20, 10]}},
+        ]
+        enemy_names = {"pu1": "레멍이#0801", "pu2": "프 싱#1210", "pu3": "우 거#우 거"}
+        enemies = [{"name": "레멍이#0801", "pos": "TOP", "posLabel": "탑"},
+                   {"name": "프 싱#1210", "pos": "JUNGLE", "posLabel": "정글"},
+                   {"name": "우 거#우 거", "pos": "MIDDLE", "posLabel": "미드"},
+                   {"name": "집중겜#집중겜", "pos": "BOTTOM", "posLabel": "원딜"},
+                   {"name": "We are Together#빌리버", "pos": "UTILITY", "posLabel": "서폿"}]
+        bans = ns["_ghost_ban_cards"](ban_score, score_rows, enemy_names)
+        picks = ns["_ghost_pick_cards"](["파이크", "레오나", "아리"],
+                                        [["파이크", 55, 32, 12], ["레오나", 30, 15, 8]], "서폿", "레멍이#0801")
+        return bans, picks, enemies
+
+    def test_8441_ban_pick_cards_use_real_coach_data(self):
+        ns = self._ghost_ns()
+        bans, picks, enemies = self._sample(ns)
+        self.assertEqual([c["champ"] for c in bans], ["노틸러스", "제드", "렐"])
+        b0 = bans[0]
+        self.assertEqual(b0["icon"], "assets/champs/Nautilus.png")
+        self.assertEqual(b0["pos"], "UTILITY", "기여 1위 상대의 포지션")
+        self.assertEqual(b0["target"], "레멍이#0801", "적팀 멤버별 필터가 맞게 걸리도록 표시 이름 그대로")
+        self.assertEqual(b0["confidence"], "상")
+        self.assertIn(b0["confidence"], ("상", "중", "하"))
+        self.assertTrue(b0["tags"] and all(set(t) == {"t", "k"} for t in b0["tags"]))
+        self.assertTrue(any("등장확률 82%" in t["t"] for t in b0["tags"]))
+        self.assertTrue(any("125판 54%" in t["t"] for t in b0["tags"]))
+        # pos 가 빈 행은 posg(포지션별 판수)에서 뽑는다 / 시너지 태그
+        b1 = bans[1]
+        self.assertEqual(b1["pos"], "MIDDLE")
+        self.assertTrue(any("노틸러스 시너지 61%" in t["t"] for t in b1["tags"]))
+        # 픽 카드 — AI 추천 순위 + 내 챔프폭 판수/승률
+        self.assertEqual([c["champ"] for c in picks], ["파이크", "레오나", "아리"])
+        self.assertEqual(picks[0]["pos"], "UTILITY")
+        self.assertEqual(picks[0]["target"], "레멍이#0801")
+        self.assertEqual(picks[0]["confidence"], "상")
+        self.assertTrue(any("55판 58%" in t["t"] for t in picks[0]["tags"]))
+        self.assertEqual(picks[2]["confidence"], "중")
+        self.assertEqual(len(enemies), 5)
+
+    def test_8441_ghost_store_merges_same_game_and_resets_next_game(self):
+        ns = self._ghost_ns()
+        bans, picks, enemies = self._sample(ns)
+        import threading
+        ns["gui_lock"] = threading.RLock()
+        ns["gui_data"] = {}
+        store = ns["_ghost_store"]
+        store("g1", "ban", bans=bans, enemies=enemies, remaining_bans=2,
+              noban={"champ": "파이크", "eng": "Pyke", "icon": "assets/champs/Pyke.png", "why": "이번 판 노밴 선언"},
+              meta="RED 진영 · 밴 2페이즈 · 상대 5명")
+        g = ns["gui_data"]["ghost"]
+        self.assertTrue(g["ready"])
+        self.assertEqual(g["mode"], "ban")
+        self.assertEqual(len(g["bans"]), 3)
+        self.assertEqual(g["remainingBans"], 2)
+        self.assertEqual(g["noban"]["champ"], "파이크")
+        self.assertEqual(g["objective"], {"ban": "밴 목표", "pick": "픽 목표"})
+        # 같은 판: 픽 추천이 오면 밴 추천은 유지하고 픽만 채운다
+        store("g1", "pick", picks=picks, enemies=enemies, meta="RED 진영 · 픽 차례 · 상대 5명")
+        g2 = ns["gui_data"]["ghost"]
+        self.assertEqual(g2["mode"], "pick")
+        self.assertEqual(len(g2["picks"]), 3)
+        self.assertEqual(len(g2["bans"]), 3, "같은 판의 밴 추천 보존")
+        self.assertIsNone(g2["remainingBans"])
+        # 다음 판(새 sid): 지난 판 추천은 섞이지 않는다
+        store("g2", "ban", bans=bans[:1], enemies=enemies, remaining_bans=3, meta="BLUE 진영 · 밴 1페이즈 · 상대 5명")
+        g3 = ns["gui_data"]["ghost"]
+        self.assertEqual(len(g3["bans"]), 1)
+        self.assertEqual(g3["picks"], [], "새 판이면 지난 판 픽 제거")
+
+    def test_8441_snapshot_ready_with_real_roster_no_marker(self):
+        """테스트 빌드 마커 없는 정식 릴리스 경로 — 실제 로스터 + 코치 payload 일 때 ready=True."""
+        ns = self._ghost_ns()
+        bans, picks, enemies = self._sample(ns)
+        payload = {"ready": True, "pro": True, "title": "고스트밴픽왕", "mode": "ban",
+                   "bans": bans, "picks": picks, "enemies": enemies, "remainingBans": 2,
+                   "objective": {"ban": "밴 목표", "pick": "픽 목표"},
+                   "noban": {"champ": "파이크", "eng": "Pyke", "icon": "assets/champs/Pyke.png",
+                             "why": "이번 판 노밴 선언 · 1페이즈 밴 불가"},
+                   "meta": "RED 진영 · 밴 2페이즈 · 상대 5명"}
+        g = gui(blue=[(player("가나다"), stats())], red=[(player("레멍이#0801"), stats())])
+        snap = U.build_snapshot(g, cfg=CFG, version="84.41", kor_to_eng=KOR2ENG, ddragon="14.23.1",
+                                user="맛동산장인 유미#Teana", mode="web", ghost=payload, pro=True)
+        # 실제 로스터가 잡혀 있으므로 미리보기(demo)가 아니다 — 그대로 코치 데이터가 실린다
+        self.assertFalse(snap["teams"]["blue"]["slots"][0]["empty"])
+        self.assertIs(snap["ghost"]["ready"], True)
+        self.assertEqual(snap["ghost"]["mode"], "ban")
+        self.assertEqual(snap["ghost"]["bans"][0]["champ"], "노틸러스")
+        self.assertEqual(snap["ghost"]["picks"][0]["champ"], "파이크")
+        self.assertEqual(len(snap["ghost"]["enemies"]), 5)
+        self.assertEqual(snap["ghost"]["noban"]["champ"], "파이크")
+        self.assertIs(snap["ghost"]["pro"], True)
+        self.assertIs(snap["app"]["pro"], True)
+        # 소스 배선 확인 — _web_snapshot 이 ghost 를 읽어 build_snapshot 에 넘긴다
+        seg = self._fn("_web_snapshot")
+        self.assertIn('"ghost"', seg)
+        self.assertIn('ghost=_gui.get("ghost")', seg)
+
+    def test_8441_web_snapshot_path_delivers_ghost(self):
+        """_web_snapshot() 경로(1초 폴링)에서도 gui_data['ghost'] 가 스냅샷으로 그대로 전달된다."""
+        import threading
+        ns = self._ghost_ns()
+        bans, picks, enemies = self._sample(ns)
+        payload = {"ready": True, "pro": True, "title": "고스트밴픽왕", "mode": "pick",
+                   "bans": bans, "picks": picks, "enemies": enemies, "remainingBans": None,
+                   "objective": {"ban": "밴 목표", "pick": "픽 목표"}, "noban": None,
+                   "meta": "BLUE 진영 · 픽 차례 · 상대 5명"}
+        gui_data = {
+            "status": "🟢 밴픽 진행 중", "bans": "", "blue": [(player("나#KR1"), stats())],
+            "red": [(player("레멍이#0801"), stats())], "pos_synergy": "", "neg_synergy": "",
+            "nemesis_synergy": "", "blue_win_rate": 50, "red_win_rate": 50,
+            "blue_ban_advice_list": [], "red_ban_advice_list": [],
+            "draft_advice": "🧠 AI 픽 추천\\n1. 파이크 — 상대 서폿전", "draft_advice_ts": 123.0,
+            "achievements": [], "ghost": payload,
+        }
+        web_ns = {
+            "ui_state": U, "gui_lock": threading.RLock(), "gui_data": gui_data,
+            "theme": types.SimpleNamespace(COLORS={}),
+            "_web_member_details": lambda *a, **k: {},
+            "APP_CONFIG": dict(CFG), "CURRENT_VERSION": "84.41",
+            "CHAMP_KOR_TO_ENG": KOR2ENG, "DDRAGON_VERSION": "14.23.1",
+            "_web_power_one": lambda *a, **k: 0, "MY_RIOT_NAME": ("나#KR1",),
+            "_web_locked_champs": lambda: set(), "_web_pro_user": lambda: True,
+            "tier_of": lambda *a, **k: "", "_web_synergy_ahri": lambda *a, **k: {},
+            "_web_demo_should_show": lambda snap: False, "_web_demo_overlay": lambda snap: snap,
+        }
+        exec(compile(self._fn("_web_snapshot"), "<web_snapshot>", "exec"), web_ns)
+        snap = web_ns["_web_snapshot"]()
+        self.assertIs(snap["ghost"]["ready"], True)
+        self.assertEqual(snap["ghost"]["mode"], "pick")
+        self.assertEqual(snap["ghost"]["picks"][0]["champ"], "파이크")
+        self.assertEqual(len(snap["ghost"]["bans"]), 3)
+        self.assertIs(snap["ghost"]["pro"], True)
+        # ghost 가 비면 예전처럼 안내 카드(ready=False)로 안전하게 떨어진다
+        gui_data["ghost"] = None
+        snap2 = web_ns["_web_snapshot"]()
+        self.assertIs(snap2["ghost"]["ready"], False)
+        self.assertIn("고스트밴픽왕", snap2["ghost"]["title"])
+        self.assertIs(snap2["ghost"]["pro"], True, "app.pro 는 실제 권한, ghost 데이터가 없다고 지어내지 않되 권한은 따름")
+
+    def test_8441_ghost_pro_defaults_and_popup_default_view(self):
+        # ghost 데이터가 없을 때 build_snapshot(pro=None) 은 pro 를 지어내지 않는다
+        self.assertIs(U.build_snapshot({})["ghost"]["pro"], False)
+        self.assertIs(U.build_snapshot({}, pro=True)["ghost"]["pro"], True)
+        self.assertIs(U.build_snapshot({}, pro=False)["ghost"]["pro"], False)
+        g = U.ghost_json({"ready": True, "bans": [{"champ": "아리"}], "pro": True})
+        self.assertIs(g["pro"], True)
+        # popup 기본 탭 — PRO + ghost.ready 일 때만 고스트밴픽왕, 준비 전엔 대기실
+        self.assertIn("function defaultView()", self.pjs)
+        seg = self.pjs[self.pjs.index("function defaultView()"):]
+        seg = seg[:seg.index("function setTab(view)")]
+        self.assertIn("sn.ghost && sn.ghost.ready ? 'ghost' : 'lobby'", seg)
+        self.assertIn("proUser()", seg)
+        # 코치 tick 이 실데이터 payload 를 만드는지(소스 배선)
+        tick = self._fn("_draft_coach_tick")
+        self.assertIn("_ghost_ban_cards(ban_score", tick)
+        self.assertIn("_ghost_pick_cards(_rc", tick)
+        self.assertIn("_ghost_store(_sid", tick)
+        # 테스트 빌드 표식 없음(정식 소스)
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
 
 
 if __name__ == "__main__":
