@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.4b"
+CURRENT_VERSION = "84.41.5b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19133,9 +19133,12 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             ent.update({"games": c["n"], "count": c["n"], "wins": c["w"],
                         "wr": round(100.0*c["w"]/c["n"],1), "winRate": round(100.0*c["w"]/c["n"],1)})
             ahri.append(ent)
+        # [v84.41.5b FixCode-0036] 판수는 선언 주라인(main_kor)이 아니라 배정
+        #   포지션(slot_kor = chosen_pos_icon) 기준 — 팀 카드와 팝업 라인 통일.
         lane_games = None
-        if e and main_kor and e.get("pos"):
-            lane_games = int(e["pos"].get(main_kor, 0)) or None
+        _lane_kor = slot_kor or main_kor
+        if e and _lane_kor and e.get("pos"):
+            lane_games = int(e["pos"].get(_lane_kor, 0)) or None
         lanes, lane_sum = {}, 0
         recent, recent_wr = [], None
         if e:

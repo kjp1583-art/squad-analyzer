@@ -728,6 +728,16 @@ def member_json(slot, detail=None):
                 ent[kind] = None
         if ent["all"] or ent["pos"]:
             vs[_s(opp, 60)] = ent
+    # [v84.41.5b FixCode-0036] laneGames 는 선언 주라인이 아니라 배정 포지션(slot.pos)
+    #   기준 판수 — 매치업 팝업이 팀 카드와 같은 라인을 보여주게 한다.
+    _assigned_pos = _s(slot.get("pos") or "NONE", 12).upper() or "NONE"
+    _assigned_lane = lanes.get(_assigned_pos) if isinstance(lanes, dict) else None
+    if isinstance(_assigned_lane, dict):
+        _assigned_lane_games = int(_num(_assigned_lane.get("games"), 0)) or None
+    elif _assigned_pos == main_pos and d.get("laneGames") is not None:
+        _assigned_lane_games = int(_num(d.get("laneGames"), 0)) or None
+    else:
+        _assigned_lane_games = None
     recent = []
     for r in (d.get("recent") or [])[-10:]:
         if not isinstance(r, dict):
@@ -744,7 +754,7 @@ def member_json(slot, detail=None):
         "mainPos": main_pos, "mainPosLabel": _s(d.get("mainPosLabel") or slot.get("posLabel") or "", 12),
         "subPos": sub_pos, "subPosLabel": sub_label,
         "subPosList": sub_list,
-        "laneGames": int(_num(d.get("laneGames"), 0)) if d.get("laneGames") is not None else None,
+        "laneGames": _assigned_lane_games,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
         "champScopes": scopes,

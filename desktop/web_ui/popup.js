@@ -260,11 +260,24 @@
   function detailOf(slot) {
     const nm = slot && slot.name;
     const m = S.snap && S.snap.members && nm ? S.snap.members[nm] : null;
-    if (m) {
-      const base = fallbackDetail(slot);
-      return Object.assign(base, m, { metrics: Object.assign({}, base.metrics, m.metrics || {}) });
+    if (!m) return fallbackDetail(slot);
+    const base = fallbackDetail(slot);
+    const d = Object.assign(base, m, { metrics: Object.assign({}, base.metrics, m.metrics || {}) });
+    // [v84.41.5b FixCode-0036] 매치업 세부정보 팝업은 팀 카드와 같은 배정 포지션(slot.pos)
+    //   기준으로 표시한다 — 선언 주라인(m.mainPos)이 배정 라인을 덮어쓰지 않게 하고,
+    //   판수도 배정 라인의 lanes[assigned].games 로 맞춘다(없으면 잘못된 주라인 판수 숨김).
+    const assigned = String((slot && slot.pos) || '').toUpperCase();
+    if (assigned && POS_LABEL[assigned] !== undefined) {
+      const lane = (m.lanes && m.lanes[assigned]) || null;
+      d.declaredMainPos = m.mainPos || 'NONE';
+      d.mainPos = assigned;
+      d.mainPosLabel = (slot && slot.posLabel) || POS_LABEL[assigned] || '';
+      d.pos = assigned;
+      d.posLabel = d.mainPosLabel;
+      d.laneGames = lane && Number(lane.games) > 0 ? Number(lane.games)
+        : (assigned === m.mainPos && m.laneGames ? m.laneGames : null);
     }
-    return fallbackDetail(slot);
+    return d;
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -547,7 +560,7 @@
           <div class="mpop-lanes">
             <div class="mpop-lane">
               <span class="ico">${POS_SVG[mainKey] || ''}</span>
-              <span class="tx"><i>주라인</i><b>${esc(mainLbl)}</b></span>
+              <span class="tx"><i>배정 라인</i><b>${esc(mainLbl)}</b></span>
               ${d.laneGames ? `<em class="g">${d.laneGames}판</em>` : ''}
             </div>
             <div class="mpop-sublanes">${subBoxes}</div>
