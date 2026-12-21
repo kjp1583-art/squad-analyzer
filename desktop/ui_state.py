@@ -50,6 +50,28 @@ POS_KEY = {"TOP": "TOP", "JUNGLE": "JUNGLE", "MIDDLE": "MID",
            "BOTTOM": "ADC", "UTILITY": "SUPPORT", "NONE": "NONE"}
 POS_LABEL = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
              "BOTTOM": "원딜", "UTILITY": "서폿", "NONE": "선택안함"}
+
+
+def normalize_sub_pos_list(subs, main_pos=None):
+    """[v84.41.2b FixCode-0033] 부라인 표시 정규화 — squad_analyzer 정본과 동일 순서.
+       ① 주라인 제거 → ② 중복 제거 → ③ ALL 포함 시 ['ALL'] → ④ 고유 4개 이상이면 ['ALL']."""
+    main = str(main_pos or "").strip().upper()
+    out = []
+    for _k in (subs or []):
+        k = str(_k or "").strip().upper()
+        if k == "전라인":
+            k = "ALL"
+        if k not in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "ALL"):
+            continue
+        if k == main:
+            continue
+        if k not in out:
+            out.append(k)
+    if "ALL" in out or len(out) >= 4:
+        return ["ALL"]
+    return out
+
+
 TIER_LABEL = {"IRON": "아이언", "BRONZE": "브론즈", "SILVER": "실버", "GOLD": "골드",
               "PLATINUM": "플래티넘", "EMERALD": "에메랄드", "DIAMOND": "다이아",
               "MASTER": "마스터", "GRANDMASTER": "그랜드마스터", "CHALLENGER": "챌린저",
@@ -644,14 +666,18 @@ def member_json(slot, detail=None):
                      "winRate": round(_num(wr, 0.0), 1) if wr is not None else None})
 
     _allowed_pos = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "ALL")
-    sub_list = []
-    for _k in (d.get("subPosList") or []):
-        _k = _s(_k, 12).upper()
-        if _k in _allowed_pos and _k not in sub_list:
-            sub_list.append(_k)
     internal = _s(d.get("internalTier") or "", 8)
     main_pos = (_s(d.get("mainPos") or slot.get("pos") or "NONE", 12).upper() or "NONE")
     sub_pos = (_s(d.get("subPos") or "NONE", 12).upper() or "NONE")
+    # [FixCode-0033] 주라인 제거·ALL/4개 축약 — 목록이 비면 subPos 폴백도 같은 규칙
+    sub_list = normalize_sub_pos_list(d.get("subPosList") or [], main_pos)
+    if not sub_list and sub_pos in _allowed_pos:
+        sub_list = normalize_sub_pos_list([sub_pos], main_pos)
+    sub_label = _s(d.get("subPosLabel") or "", 12)
+    if sub_list == ["ALL"]:
+        sub_pos, sub_label = "ALL", "전라인"
+    elif sub_list:
+        sub_pos = sub_list[0]
     # 🎨 [10차 id 188] 라인별 상세(판수·비중·승률·KDA/DPM/KP·모스트픽·고승률픽) + 최근 10판
     lanes = {}
     for key, L in (d.get("lanes") or {}).items():
@@ -716,8 +742,8 @@ def member_json(slot, detail=None):
         "records": _s(slot.get("records") or "", 80), "games": int(_num(slot.get("games"), 0)),
         "internalTier": internal, "internalRank": INTERNAL_TIER_RANK.get(internal, 99),
         "mainPos": main_pos, "mainPosLabel": _s(d.get("mainPosLabel") or slot.get("posLabel") or "", 12),
-        "subPos": sub_pos, "subPosLabel": _s(d.get("subPosLabel") or "", 12),
-        "subPosList": sub_list[:5] or ([sub_pos] if sub_pos in _allowed_pos else []),
+        "subPos": sub_pos, "subPosLabel": sub_label,
+        "subPosList": sub_list,
         "laneGames": int(_num(d.get("laneGames"), 0)) if d.get("laneGames") is not None else None,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
@@ -759,6 +785,9 @@ def lobby_json(blue_slots, red_slots, members):
             if not isinstance(slot, dict) or slot.get("empty"):
                 continue
             m = (members or {}).get(slot.get("name")) or {}
+            _main = m.get("mainPos") or slot.get("pos") or "NONE"
+            _subs = normalize_sub_pos_list(
+                m.get("subPosList") or ([m.get("subPos")] if m.get("subPos") else []), _main)
             out.append({
                 "name": m.get("name") or _s(slot.get("name"), 60), "side": side, "idx": i,
                 "pos": m.get("pos") or slot.get("pos") or "NONE",
@@ -766,10 +795,11 @@ def lobby_json(blue_slots, red_slots, members):
                 "posLabel": m.get("posLabel") or slot.get("posLabel") or "",
                 "internalTier": m.get("internalTier") or "",
                 "internalRank": m.get("internalRank", 99),
-                "mainPos": m.get("mainPos") or slot.get("pos") or "NONE",
+                "mainPos": _main,
                 "mainPosLabel": m.get("mainPosLabel") or slot.get("posLabel") or "",
-                "subPos": m.get("subPos") or "NONE", "subPosLabel": m.get("subPosLabel") or "",
-                "subPosList": list(m.get("subPosList") or []),
+                "subPos": _subs[0] if _subs else "NONE",
+                "subPosLabel": "전라인" if _subs == ["ALL"] else (m.get("subPosLabel") or ""),
+                "subPosList": _subs,
                 "tier": m.get("tier") or slot.get("tier") or "UNRANKED",
                 "tierLabel": m.get("tierLabel") or slot.get("tierLabel") or "",
                 "tierRank": LOL_TIER_RANK.get(

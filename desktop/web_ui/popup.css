@@ -2152,3 +2152,16 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
 .ahri-tier-badge.is-nopreset,.mdp .bd-ahri.is-nopreset,
 .gmodal-meta .gm-badge.ahri.is-nopreset{color:var(--mut); font-weight:700;
   border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.41.2b FixCode-0033] 부라인 박스 잘림 수정
+   부라인은 정규화로 최대 3개(4개·ALL은 전라인 1개)지만, 컨테이너가
+   카드 폭을 넘지 않게 풀고 박스가 유연하게 줄어들게 해 1600×900·
+   1920×1080 블루·레드 양끝에서도 경계 잘림이 없게 한다.
+   ══════════════════════════════════════════════════════════════════ */
+.mpop-lanes{min-width:0; max-width:100%}
+.mpop-sublanes{min-width:0; max-width:100%}
+.mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}
+@media (max-width:1400px){
+  .mpop-sublanes .mpop-lane{flex-basis:44px; width:44px; max-width:44px}
+}

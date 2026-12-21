@@ -5111,7 +5111,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.41.1b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5290,11 +5290,11 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("flex-direction:column-reverse", css, "기존 부라인 자리에서 위로 쌓기")
         self.assertIn("sl.indexOf(f.lane) >= 0 || sl.indexOf('ALL') >= 0", js, "라인 탭도 부라인 목록 판정")
         # 실제 데이터 경로: 코어 파싱 → ui_state 통과
-        self.assertIn("def _pos_list_from_kor(txt):", self.src)
-        self.assertIn('"subPosList": _pos_list_from_kor(sub_kor)', self.src)
+        self.assertIn("def _pos_list_from_kor(txt, main_pos=None):", self.src)
+        self.assertIn('"subPosList": _sub_list', self.src)
         ui = read(os.path.join(os.path.dirname(WEB), "ui_state.py"))
-        self.assertIn('"subPosList": sub_list[:5]', ui)
-        self.assertIn('"subPosList": list(m.get("subPosList") or [])', ui)
+        self.assertIn('"subPosList": sub_list,', ui)
+        self.assertIn('"subPosList": _subs,', ui)
 
     def test_03b_gold_highlight_stronger(self):
         css = read(os.path.join(WEB, "popup.css"))
@@ -5466,7 +5466,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.41.1b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5490,7 +5490,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.41.1b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5514,7 +5514,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.41.1b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5620,7 +5620,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.41.1b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6497,7 +6497,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.41.1b")
+            self.assertEqual(snap["app"]["version"], "84.41.2b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6931,7 +6931,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.41.1b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7015,6 +7015,7 @@ class Build38161bTest(unittest.TestCase):
               "_POS_KOR_TO_KEY": {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE", "원딜": "BOTTOM", "서폿": "UTILITY"},
               "_POS_KEY_TO_KOR": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"},
               "_pos_list_from_kor": lambda t: [], "tier_of": lambda n: "2中"}
+        exec(self._fn("_normalize_sub_pos_list"), ns)
         exec(self._fn("_web_demo_tier_from_score"), ns)
         exec(self._fn("_web_demo_dynamic_pool"), ns)
         exec(self._fn("_web_demo_pick_members"), ns)
@@ -7045,7 +7046,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.41.1b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7277,6 +7278,7 @@ class Build38161bTest(unittest.TestCase):
                    "_pos_list_from_kor": lambda t: [{"정글": "JUNGLE"}.get(t)] if t else [],
                    "tier_of": lambda n: "2中",
                    "_ahri_preset_of": lambda n, pu="": {"tier": "1中", "power": 7.69}}
+        exec(self._fn("_normalize_sub_pos_list"), ns_pool)
         exec(self._fn("_web_demo_tier_from_score"), ns_pool)
         exec(self._fn("_web_demo_dynamic_pool"), ns_pool)
         pool = ns_pool["_web_demo_dynamic_pool"](
@@ -7311,6 +7313,7 @@ class Build38161bTest(unittest.TestCase):
                  "_web_synergy_ahri": lambda b, r: {"good": {}, "bad": {}, "nemesis": {},
                                                     "personal": {"members": []}},
                  "_web_power_one": lambda n, s: 5.0}
+        exec(self._fn("_normalize_sub_pos_list"), ns_ov)
         exec(self._fn("_web_demo_pick_members"), ns_ov)
         exec(self._fn("_web_demo_dynamic_overlay"), ns_ov)
         out = {"teams": {}, "ghost": {}}
@@ -7611,6 +7614,123 @@ class GhostHotfix8441Test(unittest.TestCase):
         # 테스트 빌드 표식 없음(정식 소스)
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
 
+
+
+class FixCode0033SubLaneAllTest(unittest.TestCase):
+    """[v84.41.2b FixCode-0033] 부라인 4개·ALL → 전라인 축약 + 박스 잘림 방지."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(SRC_PATH)
+        cls.js = read(os.path.join(WEB, "popup.js"))
+        cls.css = read(os.path.join(WEB, "popup.css"))
+        cls.ui = read(UI_STATE_PATH)
+
+    def _fn(self, name):
+        tree = ast.parse(self.src)
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name == name:
+                return ast.get_source_segment(self.src, node)
+        raise AssertionError(name)
+
+    def _ns(self):
+        ns = {"re": re,
+              "_POS_KOR_TO_KEY": {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE",
+                                  "원딜": "BOTTOM", "서폿": "UTILITY"},
+              "_POS_KEY_TO_KOR": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
+                                  "BOTTOM": "원딜", "UTILITY": "서폿"}}
+        exec(self._fn("_normalize_sub_pos_list"), ns)
+        exec(self._fn("_pos_list_from_kor"), ns)
+        return ns
+
+    def test_normalize_order_and_boundaries(self):
+        n = self._ns()["_normalize_sub_pos_list"]
+        # 부라인 4개(주라인 제외 나머지 전부) → ALL
+        self.assertEqual(n(["JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"], "TOP"), ["ALL"])
+        # ALL + 4개 → ALL 하나
+        self.assertEqual(n(["ALL", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"], "TOP"), ["ALL"])
+        # ALL 혼합(2개)도 ALL 하나
+        self.assertEqual(n(["ALL", "JUNGLE"], "TOP"), ["ALL"])
+        # 부라인 3개는 그대로(개별 박스 유지)
+        self.assertEqual(n(["JUNGLE", "MIDDLE", "BOTTOM"], "TOP"),
+                         ["JUNGLE", "MIDDLE", "BOTTOM"])
+        # 주라인 포함 4개 → 주라인 제거 후 3개라 축약 안 함
+        self.assertEqual(n(["TOP", "JUNGLE", "MIDDLE", "BOTTOM"], "TOP"),
+                         ["JUNGLE", "MIDDLE", "BOTTOM"])
+        # 주라인 + 나머지 4개 → ALL
+        self.assertEqual(n(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"], "TOP"), ["ALL"])
+        # 중복 제거가 4개 판정보다 먼저: 중복 포함 4개 → 고유 3개 유지
+        self.assertEqual(n(["JUNGLE", "JUNGLE", "MIDDLE", "BOTTOM"], "TOP"),
+                         ["JUNGLE", "MIDDLE", "BOTTOM"])
+        # 무효·빈 값 제거, 전라인 표기 수용
+        self.assertEqual(n(["NONE", "", None, "전라인"], "TOP"), ["ALL"])
+        self.assertEqual(n([], "TOP"), [])
+        self.assertEqual(n(["TOP"], "TOP"), [])
+
+    def test_pos_list_from_kor(self):
+        f = self._ns()["_pos_list_from_kor"]
+        self.assertEqual(f("정글/미드/원딜/서폿", "TOP"), ["ALL"])
+        self.assertEqual(f("ALL/정글/미드/원딜/서폿", "TOP"), ["ALL"])
+        self.assertEqual(f("전라인/정글", "TOP"), ["ALL"])
+        self.assertEqual(f("정글/미드/원딜", "TOP"), ["JUNGLE", "MIDDLE", "BOTTOM"])
+        self.assertEqual(f("탑/정글/미드/원딜", "TOP"), ["JUNGLE", "MIDDLE", "BOTTOM"])
+        self.assertEqual(f("ALL"), ["ALL"])
+        self.assertEqual(f(""), [])
+
+    def test_ui_state_member_and_lobby(self):
+        self.assertEqual(U.normalize_sub_pos_list(
+            ["JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"], "TOP"), ["ALL"])
+        slot = {"name": "가#1", "side": "blue", "pos": "TOP", "posLabel": "탑"}
+        detail = {"mainPos": "TOP", "mainPosLabel": "탑", "subPos": "JUNGLE",
+                  "subPosLabel": "정글/미드/원딜/서폿",
+                  "subPosList": ["JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]}
+        m = U.member_json(slot, detail)
+        self.assertEqual(m["subPosList"], ["ALL"])
+        self.assertEqual((m["subPos"], m["subPosLabel"]), ("ALL", "전라인"))
+        # 3개는 유지
+        detail["subPosList"] = ["JUNGLE", "MIDDLE", "BOTTOM"]
+        m3 = U.member_json(slot, detail)
+        self.assertEqual(m3["subPosList"], ["JUNGLE", "MIDDLE", "BOTTOM"])
+        # 직접 주입된 members도 lobby에서 정규화
+        members = {"가#1": {"name": "가#1", "mainPos": "TOP", "subPos": "ALL",
+                            "subPosList": ["ALL", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]}}
+        lob = U.lobby_json([dict(slot, empty=False)], [], members)
+        self.assertEqual(lob[0]["subPosList"], ["ALL"])
+        self.assertEqual(lob[0]["subPos"], "ALL")
+
+    def test_dynamic_pool_all_lanes_collapse(self):
+        ns = {"re": re, "tnorm": lambda x: str(x or "").split("#")[0].strip().lower(),
+              "get_main_name": lambda x: x, "POSITION_OF": {},
+              "_declared_pos": lambda n: ("탑", "ALL"),
+              "_POS_KOR_TO_KEY": {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE",
+                                  "원딜": "BOTTOM", "서폿": "UTILITY"},
+              "_POS_KEY_TO_KOR": {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
+                                  "BOTTOM": "원딜", "UTILITY": "서폿"},
+              "tier_of": lambda n: "2中", "_ahri_preset_of": lambda n, pu="": None}
+        exec(self._fn("_normalize_sub_pos_list"), ns)
+        exec(self._fn("_pos_list_from_kor"), ns)
+        exec(self._fn("_web_demo_tier_from_score"), ns)
+        exec(self._fn("_web_demo_dynamic_pool"), ns)
+        pool = ns["_web_demo_dynamic_pool"](
+            {"by_pu": {"pu1": {"name": "전라인맨#KR1", "g": 100, "w": 50,
+                               "pos": {"탑": 30, "정글": 20, "미드": 20, "원딜": 15, "서폿": 15}}}},
+            {"전라인맨": [1]}, {"전라인맨": {"cur": 2000}})
+        self.assertEqual(pool[0]["mainPos"], "TOP")
+        self.assertEqual(pool[0]["subPosList"], ["ALL"], "ALL+실측 4라인 → 전라인 하나")
+        self.assertEqual((pool[0]["subPos"], pool[0]["subPosLabel"]), ("ALL", "전라인"))
+
+    def test_frontend_defense_and_css(self):
+        seg = self.js.split("function subListOf(m)", 1)[1].split("const SUB_STACK", 1)[0]
+        self.assertIn("if (k === main) return;", seg)
+        self.assertIn("out.indexOf('ALL') >= 0 || out.length >= 4", seg)
+        self.assertIn("return ['ALL'];", seg)
+        badge = self.js.split("function mdpLaneBadge", 1)[1].split("function mdpLaneOf", 1)[0]
+        self.assertIn("keys.length >= 4", badge)
+        self.assertIn("${mdpLaneBadge(m.subPos, 'sub', subListOf(m))}", self.js)
+        tail = self.css.split("[v84.41.2b FixCode-0033]", 1)[1]
+        self.assertIn(".mpop-sublanes{min-width:0; max-width:100%}", tail)
+        self.assertIn(".mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}", tail)
+        self.assertIn('CURRENT_VERSION = "84.41.2b"', self.src)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

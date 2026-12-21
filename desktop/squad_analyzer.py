@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.1b"
+CURRENT_VERSION = "84.41.2b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -18532,16 +18532,44 @@ def _pos_key_from_kor(txt):
     return "NONE", t
 
 
-def _pos_list_from_kor(txt):
-    """[v84.38.03b id 143] '탑/미드' → ['TOP','MIDDLE'] — 부라인 전체 목록(개별 박스·대기실 쌓기용)."""
+def _normalize_sub_pos_list(subs, main_pos=None):
+    """[v84.41.2b FixCode-0033] 부라인 표시 정규화 — 백엔드 정본.
+       순서: ① 주라인 제거 → ② 중복 제거 → ③ ALL 포함 시 ['ALL'] 단일화
+             → ④ 고유 부라인 4개 이상(주라인 제외 나머지 전부)이면 ['ALL'] 단일화.
+       부라인 2~3개는 개별 박스 유지. 유효 키(TOP/JUNGLE/MIDDLE/BOTTOM/UTILITY/ALL)만 남긴다."""
+    main = str(main_pos or "").strip().upper()
+    out = []
+    for _k in (subs or []):
+        k = str(_k or "").strip().upper()
+        if k in ("전라인",):
+            k = "ALL"
+        if k not in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "ALL"):
+            continue
+        if k == main:            # ① 주라인 제거
+            continue
+        if k not in out:         # ② 중복 제거
+            out.append(k)
+    if "ALL" in out:             # ③ ALL 선언이면 전라인 하나로
+        return ["ALL"]
+    if len(out) >= 4:            # ④ 부라인 4개 = 나머지 전라인
+        return ["ALL"]
+    return out
+
+
+def _pos_list_from_kor(txt, main_pos=None):
+    """[v84.38.03b id 143 → v84.41.2b FixCode-0033] '탑/미드' → ['TOP','MIDDLE'].
+       'ALL'/'전라인'이 섞여 있어도, 부라인이 4개여도 ['ALL'] 하나로 축약한다."""
     t = str(txt or "").strip()
     if not t: return []
-    if t == "ALL" or t == "전라인": return ["ALL"]
     out = []
     for tok in re.split(r"[/,·\s]+", t):
-        k = _POS_KOR_TO_KEY.get(tok)
-        if k and k not in out: out.append(k)
-    return out
+        if tok in ("ALL", "전라인"):
+            out.append("ALL")
+            continue
+        k = _POS_KOR_TO_KEY.get(tok) or (tok.upper() if tok.upper() in _POS_KEY_TO_KOR else None)
+        if k:
+            out.append(k)
+    return _normalize_sub_pos_list(out, main_pos)
 
 
 def _web_pos_champ(list_of, icon_base):
@@ -18915,6 +18943,15 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
         main_pos = _POS_KOR_TO_KEY.get(main_kor) or _POS_KOR_TO_KEY.get(slot_kor) or "NONE"
         sub_pos, sub_label = _pos_key_from_kor(sub_kor)
         main_label = main_kor or _POS_KEY_TO_KOR.get(main_pos, "")
+        # [FixCode-0033] 부라인 4개·ALL 선언 → 전라인 하나로 (주라인 제외 판정)
+        _sub_list = _pos_list_from_kor(sub_kor, main_pos)
+        if _sub_list == ["ALL"]:
+            sub_pos, sub_label = "ALL", "전라인"
+        elif _sub_list:
+            sub_pos = _sub_list[0]
+            sub_label = "/".join(_POS_KEY_TO_KOR.get(x, "") for x in _sub_list)
+        else:
+            sub_pos, sub_label = "NONE", ""
 
         metrics = {"kda": None, "dpm": None, "kp": None, "kp15": None, "csd15": None, "gd15": None}
         most, best = [], []
@@ -19023,7 +19060,7 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             "internalTier": it or "",
             "mainPos": main_pos, "mainPosLabel": main_label,
             "subPos": sub_pos, "subPosLabel": sub_label or "",
-            "subPosList": _pos_list_from_kor(sub_kor),
+            "subPosList": _sub_list,
             "laneGames": lane_games,
             "metrics": metrics, "most": most[:5], "best": best[:3], "ahri": ahri[:10],
             "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,
@@ -19284,6 +19321,9 @@ def _web_demo_dynamic_pool(idx=None, ahri=None, solo=None):
         except Exception:
             _preset = None
         _w = int(_e.get("w") or 0)
+        # [FixCode-0033] 선언+실측 부라인이 4개(ALL 포함 시 5개)까지 쌓이지 않게 전라인 축약
+        _main_pos = _lanes[0] if _lanes else "NONE"
+        _sub_list = _normalize_sub_pos_list(_lanes[1:], _main_pos)
         pool.append({
             "name": _name, "puuid": str(_pu), "games": _g, "wins": _w,
             "ahri": [1] if _has_ahri else [],
@@ -19294,12 +19334,12 @@ def _web_demo_dynamic_pool(idx=None, ahri=None, solo=None):
             "tier": _tier, "lp": _lp,
             "tierLabel": (_tier_kor.get(_tier, "언랭") + ((" " + _div_kor[_div]) if _div else "")) if _tier != "UNRANKED" else "언랭",
             "internalTier": tier_of(_name) or "",
-            "mainPos": _lanes[0] if _lanes else "NONE",
+            "mainPos": _main_pos,
             "mainPosLabel": _POS_KEY_TO_KOR.get(_lanes[0], "") if _lanes else "",
-            "subPos": _lanes[1] if len(_lanes) > 1 else "",
+            "subPos": _sub_list[0] if _sub_list else "",
             "subPosLabel": "/".join("전라인" if x == "ALL" else _POS_KEY_TO_KOR.get(x, "")
-                                    for x in _lanes[1:] if x == "ALL" or _POS_KEY_TO_KOR.get(x)),
-            "subPosList": _lanes[1:],
+                                    for x in _sub_list),
+            "subPosList": _sub_list,
             "records": "%d전 %d승 %d패 (%.1f%%)" % (_g, _w, _g - _w, 100.0 * _w / _g if _g else 0),
         })
     return pool or None
@@ -19344,9 +19384,16 @@ def _web_demo_dynamic_overlay(out, demo):
                      #   대기실·메인·상세 팝업이 같은 주/부를 본다(상세의 자리 폴백과 갈리지 않게)
                      "mainPos": _m.get("mainPos") or _d.get("mainPos") or "NONE",
                      "mainPosLabel": _m.get("mainPosLabel") or _d.get("mainPosLabel") or "",
-                     "subPos": _m.get("subPos") or _d.get("subPos") or "",
-                     "subPosLabel": _m.get("subPosLabel") or _d.get("subPosLabel") or "",
-                     "subPosList": _m.get("subPosList") or _d.get("subPosList") or [],
+                     "subPos": (_normalize_sub_pos_list(
+                         _m.get("subPosList") or _d.get("subPosList") or [],
+                         _m.get("mainPos") or _d.get("mainPos")) or [""])[0],
+                     "subPosLabel": ("전라인" if _normalize_sub_pos_list(
+                         _m.get("subPosList") or _d.get("subPosList") or [],
+                         _m.get("mainPos") or _d.get("mainPos")) == ["ALL"]
+                         else (_m.get("subPosLabel") or _d.get("subPosLabel") or "")),
+                     "subPosList": _normalize_sub_pos_list(
+                         _m.get("subPosList") or _d.get("subPosList") or [],
+                         _m.get("mainPos") or _d.get("mainPos")),
                      "internalTier": _m.get("internalTier") or _d.get("internalTier") or ""})
         _members[_m["name"]] = _mem
     # 6지표 순위(10명 안) 재계산
@@ -19485,6 +19532,14 @@ def _web_demo_overlay(snap):
                 _mm = dict(_m)                # demo 캐시 원본을 건드리지 않는다
                 _mm.update({"side": "blue" if _i < 5 else "red", "pos": _lane,
                             "posLabel": _pl.get(_lane, "")})
+                # [FixCode-0033] 정적 더미도 같은 정규화(부라인 4개·ALL → 전라인)
+                _mm["subPosList"] = _normalize_sub_pos_list(
+                    _mm.get("subPosList") or ([_mm.get("subPos")] if _mm.get("subPos") else []),
+                    _mm.get("mainPos"))
+                if _mm["subPosList"] == ["ALL"]:
+                    _mm["subPos"], _mm["subPosLabel"] = "ALL", "전라인"
+                elif _mm["subPosList"]:
+                    _mm["subPos"] = _mm["subPosList"][0]
                 _members[_m["name"]] = _mm
             out["members"] = _members
             _lobby_base = {r.get("name"): r for r in (demo.get("lobby") or [])

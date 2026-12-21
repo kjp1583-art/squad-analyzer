@@ -63,10 +63,19 @@
   // [v84.38.02b id 344] 내부티어 배지 색상 — 1티어 빨강 · 2티어 파랑 · 3티어 노랑
   // [v84.38.02b #9] 부포지션 목록(더미: 프싱 탑·미드 / 우거 탑·정글·원딜 / 맛동산장인 유미 전라인)
   function subListOf(m) {
+    // [v84.41.2b FixCode-0033] 백엔드 정규화와 동일 순서로 프론트 방어:
+    // ① 주라인 제거 → ② 중복 제거 → ③ ALL 포함 시 ['ALL'] → ④ 고유 4개 이상이면 ['ALL']
     const list = (m && Array.isArray(m.subPosList) && m.subPosList.length)
       ? m.subPosList : [m && m.subPos];
-    return list.filter((k, i) => k && k !== 'NONE' && POS_SVG[k] !== undefined
-      && list.indexOf(k) === i);
+    const main = m && m.mainPos;
+    const out = [];
+    list.forEach((k) => {
+      if (!k || k === 'NONE' || POS_SVG[k] === undefined) return;
+      if (k === main) return;
+      if (out.indexOf(k) < 0) out.push(k);
+    });
+    if (out.indexOf('ALL') >= 0 || out.length >= 4) return ['ALL'];
+    return out;
   }
   // [v84.38.03b id 143-3] 대기실 부라인 쌓기 순서 — 아래에서부터 서폿→원딜→미드→정글→탑
   const SUB_STACK = ['UTILITY', 'BOTTOM', 'MIDDLE', 'JUNGLE', 'TOP', 'ALL'];
@@ -964,9 +973,12 @@
   }
 
   function mdpLaneBadge(pos, kind, list) {
-    const keys = (Array.isArray(list) && list.length)
-      ? list.filter((k) => k && k !== 'NONE' && POS_SVG[k] !== undefined)
+    let keys = (Array.isArray(list) && list.length)
+      ? list.filter((k, i) => k && k !== 'NONE' && POS_SVG[k] !== undefined
+          && list.indexOf(k) === i)
       : (pos && pos !== 'NONE' ? [pos] : []);
+    // [FixCode-0033] 상세 팝업 배지도 ALL/4개 축약(주라인 제거는 호출부 subListOf)
+    if (kind === 'sub' && (keys.indexOf('ALL') >= 0 || keys.length >= 4)) keys = ['ALL'];
     if (!keys.length) return '';
     // [v84.38.03b id 143-2] 부라인이 여러 개면 배지도 개수만큼 개별 박스로
     return keys.map((k) => `<span class="bd bd-lane${kind === 'sub' ? ' sub' : ''}"${kind === 'sub' ? ` data-sub="${esc(k)}"` : ''}>${POS_SVG[k]}
@@ -1151,7 +1163,7 @@
             <span class="bd bd-soft">${tierTxt}</span>
             ${(ahriTierOf(m) || ahriMissingOf(m) || m.internalTier) ? `<span class="bd-stack">${ahriTierOf(m) ? `<span class="bd bd-ahri${ahriTierCls(ahriTierOf(m))}" aria-label="아리티어"><i>아리티어</i>${esc(ahriTierOf(m))}</span>` : (ahriMissingOf(m) ? '<span class="bd bd-ahri is-nopreset" aria-label="아리티어 프리셋 없음"><i>아리티어</i>프리셋 없음</span>' : '')}${m.internalTier ? `<span class="bd bd-inner${itierCls(m.internalTier)}"><i>내부티어</i>${esc(m.internalTier)}</span>` : ''}</span>` : ''}
             ${mdpLaneBadge(m.mainPos, 'main')}
-            ${mdpLaneBadge(m.subPos, 'sub', m.subPosList)}
+            ${mdpLaneBadge(m.subPos, 'sub', subListOf(m))}
           </span>
           <span class="mdp-hstats">
             ${form}
