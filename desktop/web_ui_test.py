@@ -8085,6 +8085,24 @@ class FixCode0038YuumiArtTest(unittest.TestCase):
         self.assertIn('"web_yuumi_art": False', src)
         self.assertIn('_k == "web_yuumi_art"', src)
 
+    def test_art_mutual_exclusion_in_draft_and_state(self):
+        # [v84.41.7b 반려 보완] 서랍 토글 시 초안에서 반대 키를 함께 꺼야
+        # 둘 다 true 로 저장돼 영상·BGM 이 매초 0초로 리셋되지 않는다.
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn("if (patch.web_yuumi_art) patch.web_side_art = false;", js)
+        self.assertIn("else if (patch.web_side_art) patch.web_yuumi_art = false;", js)
+        self.assertIn("setSideArt(!!st.sideArt && !st.yuumiArt, false);", js)
+        # 옛 저장값이 둘 다 true 여도 상태 표시는 한쪽만(유미 우선)
+        both = U.settings_json({"web_side_art": True, "web_yuumi_art": True})
+        self.assertTrue(both["yuumiArt"])
+        self.assertFalse(both["sideArt"])
+        # 저장 단계에서도 상호배타 강제
+        src = read(SRC_PATH)
+        self.assertIn('patch["web_side_art"] = False', src)
+        self.assertIn('APP_CONFIG["web_yuumi_art"] = False', src)
+        self.assertIn('APP_CONFIG["web_side_art"] = False', src)
+
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

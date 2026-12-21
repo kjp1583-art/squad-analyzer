@@ -189,6 +189,11 @@
   }
 
   function setDraft(patch) {
+    // [v84.41.7b 반려 보완] 아리·유미 일러스트 상호배타 — 초안에서도 반대 키를 함께 끈다.
+    //   안 끄면 둘 다 true 로 저장돼 syncControls 가 매번 서로를 꺼 영상·BGM 이 0초로 리셋된다.
+    patch = Object.assign({}, patch);
+    if (patch.web_yuumi_art) patch.web_side_art = false;
+    else if (patch.web_side_art) patch.web_yuumi_art = false;
     if (!S.draft) S.draft = settingsToDraft(settingsOf());
     const next = {};
     Object.keys(patch).forEach((k) => { const f = KEY_FIELD[k]; if (f) next[f] = patch[k]; });
@@ -863,8 +868,8 @@
   function syncControls(st) {
     S.settings = st;
     applyPresetUi();                       // 🦊 [v84.38.14b id 441·450] 미리보기 중에도 프리셋 표시가 즉시 따라온다
-    // 아리 일러스트 (기본 꺼짐)
-    setSideArt(!!st.sideArt, false);
+    // 아리·유미 일러스트 (기본 꺼짐, 상호배타 — 둘 다 true 인 옛 저장값은 유미 우선으로 한쪽만)
+    setSideArt(!!st.sideArt && !st.yuumiArt, false);
     setYuumiArt(!!st.yuumiArt, false);
     // 애니메이션
     const anim = !!st.animation;

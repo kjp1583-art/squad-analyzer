@@ -20167,7 +20167,10 @@ def _web_apply_settings(patch, save=True):
     save=False — **미리보기**: 화면(색·투명도·글자 크기·테마)에만 반영하고 파일은 건드리지 않는다.
        (서랍에서 조작하는 동안 자동 저장되던 것을 없애고 「설정 저장」 버튼에서만 저장한다)
     """
-    patch = patch if isinstance(patch, dict) else {}
+    patch = dict(patch) if isinstance(patch, dict) else {}
+    # [v84.41.7b 반려 보완] 아리·유미 일러스트 상호배타를 저장 단계에서도 강제한다.
+    if patch.get("web_yuumi_art") and patch.get("web_side_art"):
+        patch["web_side_art"] = False
     save = bool(save)
     _theme_changed = False
     _win_changed = False
@@ -20242,9 +20245,13 @@ def _web_apply_settings(patch, save=True):
                 try: APP_CONFIG["ari_art_uses"] = int(APP_CONFIG.get("ari_art_uses", 0) or 0) + 1
                 except Exception: APP_CONFIG["ari_art_uses"] = 1
             APP_CONFIG["web_side_art"] = _on
+            if _on:
+                APP_CONFIG["web_yuumi_art"] = False
         elif _k == "web_yuumi_art":
             # [v84.41.7b FixCode-0038] 유미 일러스트 토글 저장
             APP_CONFIG["web_yuumi_art"] = bool(_v)
+            if APP_CONFIG["web_yuumi_art"]:
+                APP_CONFIG["web_side_art"] = False
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
                     "web_pos_view", "web_frameless",
                     "web_hide_synergy", "web_hide_radar"):

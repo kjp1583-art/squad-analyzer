@@ -492,7 +492,7 @@ def settings_json(cfg, mode="web"):
         "glow": int(_clamp(_num(cfg.get("web_glow", 70), 70), 0, 100)),
         "fontScale": int(_clamp(_num(cfg.get("web_font_scale", 100), 100), 80, 140)),
         "animation": bool(cfg.get("web_animation", True)),
-        "sideArt": bool(cfg.get("web_side_art", False)),
+        "sideArt": bool(cfg.get("web_side_art", False)) and not bool(cfg.get("web_yuumi_art", False)),  # 상호배타(둘 다 true 인 옛 값은 유미 우선)
         "yuumiArt": bool(cfg.get("web_yuumi_art", False)),   # [v84.41.7b FixCode-0038]
         "posView": bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True))),
         "voicePack": pack,
