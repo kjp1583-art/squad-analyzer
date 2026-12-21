@@ -262,7 +262,9 @@ def compute(path, today=None):
     # 👥👻 분모 = 10판↑ · 탈퇴자 제외 · 유령(마지막 기록일−90일 이전) 제외 — 웹 elig 와 동일
     max_last = max((m["last"] for m in members if m["last"]), default=None)
     ghost_cut = (max_last - datetime.timedelta(days=GHOST_DAYS)) if max_last else None
+    # 😴 휴면(마스터 차트 휴면 열 · 옛 0티어)은 티어가 아니라 평가·분포에서 뺸다 — 웹 computeAssessments 와 동일
     elig = [m for m in members if m["g"] >= TIER_MIN_GAMES and not m["departed"]
+            and m["tier"] not in ("휴면", "0")
             and not (ghost_cut and (m["last"] is None or m["last"] < ghost_cut))]
     if not elig: return []
     g_wr = mean([m["wr"] for m in elig]) or 50
@@ -303,10 +305,10 @@ def compute(path, today=None):
                         "solo": m["sh"]["solo"] if m["sh"]["solo"] is not None else -1e9})
     powered.sort(key=lambda p: (-p["power"], -p["solo"], p["name"]))
 
-    # [2026-08-07 사장님 지시 — 동서 구분 삭제] 상현 6 = 0·1티어 상위 6 · 하현 6 = 2·3티어 상위 6
+    # [2026-08-07 사장님 지시 — 동서 구분 삭제] 상현 6 = 1티어 상위 6 · 하현 6 = 2·3티어 상위 6 (0티어는 폐지)
     out = []
-    west = [p for p in powered if str(p["tier"])[:1] in ("0", "1")]
-    east = [p for p in powered if str(p["tier"])[:1] not in ("0", "1")]
+    west = [p for p in powered if str(p["tier"])[:1] == "1"]
+    east = [p for p in powered if str(p["tier"])[:1] != "1"]
     for i, p in enumerate(west[:6]): out.append({**p, "rank": "상현", "title": f"상현 {i+1}"})
     for i, p in enumerate(east[:6]): out.append({**p, "rank": "하현", "title": f"하현 {i+1}"})
     return out

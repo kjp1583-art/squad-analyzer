@@ -37,7 +37,7 @@ CAST = {
                 "peak": {"체인피크현#Now": 2700, "체인피크중#Mid": 2700, "체인피크옛#Old": 3000}},
 }
 PLAIN_N = 24
-TIERS = ["0", "1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下"]
+TIERS = ["1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下"]   # 0티어는 폐지
 SOLO_TIERS = [("MASTER I", 400), ("MASTER I", 120), ("DIAMOND I", 60), ("DIAMOND II", 20), ("DIAMOND IV", 70),
               ("EMERALD II", 40), ("EMERALD IV", 10), ("PLATINUM I", 80), ("PLATINUM III", 30), ("GOLD II", 55)]
 

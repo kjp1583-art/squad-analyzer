@@ -105,7 +105,7 @@ def build_xlsx(path, cast, extras=()):
         for i in range(8):
             game(2 + i * 2, MIXED[0], '미드', True, mode='other')
 
-    tiers = [[n.split('#')[0], '0' if n in SANGHYUN else '3下' if n in FILLERS else '2中']
+    tiers = [[n.split('#')[0], '1上' if n in SANGHYUN else '3下' if n in FILLERS else '2中']
              for n in SANGHYUN + DEPARTED + [c['n'] for c in cast] + [GHOST[0], SHORT3[0], CROSS[0], MIXED[0]]]
     tiers += [[n.split('#')[0], '3下'] for n in FILLERS]
     solo = [['상현%02d#T' % i, 'MASTER I', 400 - i * 20, 40, 30, 2800 + (6 - i) * 10, '2026-11-26 13:00', 1000 + i, 100 + i] for i in range(1, 7)]

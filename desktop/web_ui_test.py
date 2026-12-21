@@ -4950,7 +4950,7 @@ class AriInternalTier291Test(unittest.TestCase):
         fn = next(n for n in tree.body
                   if isinstance(n, ast.FunctionDef) and n.name == "load_clan_tiers")
         ns = {"TIER_OF": {"기존": "1下"}, "TIER_NICK": {"별칭": "2上"},
-              "TIER_ORDER_LIST": ["0", "1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下"],
+              "TIER_ORDER_LIST": ["1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下", "휴면"],   # 0티어 폐지 · 휴면 수용
               "tnorm": lambda s: str(s or "").split("#")[0].lower().replace(" ", ""),
               "global_spreadsheet": None}
         exec(compile(ast.Module(body=[fn], type_ignores=[]), "<load_clan_tiers>", "exec"), ns)
@@ -4961,10 +4961,14 @@ class AriInternalTier291Test(unittest.TestCase):
         self.assertEqual(ns["TIER_OF"], {"기존": "1下"})
         rows = [["닉네임", "티어"]] + [["선수%d" % i, "2中"] for i in range(55)]
         rows.append(["이상한값", "골드"])                        # 티어 형식 밖은 버린다
+        rows.append(["옛제로", "0"])                            # 옛 0티어 값은 휴면으로 읽는다
+        rows.append(["휴면이", "휴면"])                          # 휴면은 별도 상태로 수용
         load(rows=rows)
         self.assertEqual(ns["TIER_OF"].get("선수0"), "2中")
         self.assertEqual(ns["TIER_OF"].get("별칭"), "2上", "닉변 별칭은 시트 교체에도 남는다")
         self.assertNotIn("이상한값", ns["TIER_OF"])
+        self.assertEqual(ns["TIER_OF"].get("옛제로"), "휴면", "0티어 폐지 — 시트의 옛 0은 휴면")
+        self.assertEqual(ns["TIER_OF"].get("휴면이"), "휴면")
 
 
 class TwentyThirdBuild23Test(unittest.TestCase):

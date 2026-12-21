@@ -24,7 +24,7 @@ import replay as R
 COLS = ['게임ID', '날짜', '소환사명', 'PUUID', '진영', '포지션', '챔피언', '밴', '결과', '매치평가', '패치버전', 'KDA', '점수', '딜량', '아이템', '주룬', '보조룬', '스펠', '지표']
 CHAMPS = ['가렌', '아리', '이즈리얼', '쓰레쉬', '리신', '제드']
 POS = ['탑', '정글', '미드', '원딜', '서폿']
-TIERS = ['0', '1上', '1中', '1下', '2上', '2中', '2下', '3上', '3中', '3下']
+TIERS = ['1上', '1中', '1下', '2上', '2中', '2下', '3上', '3中', '3下']   # 0티어는 폐지
 LAST = dt.date(2026, 11, 26)                      # 데이터의 마지막 기록일 — 웹의 90일 기준일(2026-08-28)
 PER_TIER = 4
 N_GAMES = 56                                      # 10인 한 판 × 56
@@ -228,7 +228,7 @@ async def main():
              'const W_SOLO=0.35, W_AI=0.20, W_WR=0.15, W_SOLOWR=0.10, W_MVP=0.10, W_TROLL=0.10;'),
             ('경계선 컷을 0으로', 'const TIER_POW_BORDER=0.25, TIER_POW_URGENT=0.45;',
              'const TIER_POW_BORDER=0, TIER_POW_URGENT=0.45;'),
-            ('휴면 라벨을 끄기', 'if(!x.act){ label="휴면"; cls="a-na"; }', 'if(false){ label="휴면"; cls="a-na"; }'),
+            ('휴면 라벨을 끄기', "if(!x.act||t==='휴면'){ label=\"휴면\"; cls=\"a-na\"; }", 'if(false){ label="휴면"; cls="a-na"; }'),
             ('긴급픽스 power 컷을 빼기', 'const urgent = Math.abs(di)>=4 && (pdev==null || pdev>=TIER_POW_URGENT);',
              'const urgent = Math.abs(di)>=4;'),
         ]

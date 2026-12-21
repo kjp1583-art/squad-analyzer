@@ -467,6 +467,7 @@ window.SGG_DC_BOOT=(function(){
   .tier.t2{background:#3a73e8}
   .tier.t3{background:#d8a838;color:#2a2100}
   .tier.t0{background:linear-gradient(135deg,#a55eea,#fd79a8);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.15) inset}
+  .tier.tz{background:#4b5160;color:#dfe3ea}
   /* 🎖 [2026-07-31] 내부티어 '티어표' — 실제 클랜 티어표를 그대로 옮긴 형식(서부/동부, 0·I·II·III × 上中下) */
   .tb-league{margin:14px 0 6px}
   .tb-lhead{display:flex;align-items:baseline;gap:10px;margin:0 0 7px;font-size:15px;cursor:pointer;list-style:none}
@@ -3904,9 +3905,9 @@ function tierTimeline(name){
   else if(cur&&pts.length)pts[pts.length-1].now=true;   // 마지막 기록이 곧 현재 티어 — 날짜는 보존
   return pts;
 }
-function tierDelta(a,b){   // 티어 변화 방향: 1上 > 1中 > ... > 3下 (숫자 작을수록 상위)
+function tierDelta(a,b){   // 티어 변화 방향: 1上 > 1中 > ... > 3下 (숫자 작을수록 상위) · 휴면·미보유는 null
   const RK={"上":0,"中":1,"下":2};
-  const v=t=>t?parseInt(t[0],10)*3+(RK[t[1]]??1):null;
+  const v=t=>(t&&/^[1-3]/.test(t))?parseInt(t[0],10)*3+(RK[t[1]]??1):null;
   const x=v(a),y=v(b);
   if(x==null||y==null)return 0;
   return x===y?0:(y<x?1:-1);   // 1=승격, -1=강등
@@ -3914,8 +3915,8 @@ function tierDelta(a,b){   // 티어 변화 방향: 1上 > 1中 > ... > 3下 (�
 // === 내부티어 SSOT: CLAN_TIERS 시트 탭에서 읽어 TIER_OF 재구성 (위 하드코딩은 폴백) ===
 const CLAN_TIERS_GID="354094721";
 /* ★ 마스터 내부티어표(사장님이 직접 편집하는 시각적 티어 차트) 직접 연동 — 표를 고치면 웹에 즉시 자동 반영(항상 연동 유지).
-   격자 구조: 그룹행(0티어/I 티어/II 티어/III 티어) + 등급행(上등급/中등급/下등급) + 닉네임행 + 이름들, 하단 legend에서 중단.
-   열 위치는 등급행을 기준으로 동적 탐색(열이 밀려도 안전). */
+   격자 구조: 그룹행(I 티어/II 티어/III 티어) + 등급행(上등급/中등급/下등급/휴면) + 닉네임행 + 이름들, 하단 legend에서 중단.
+   열 위치는 등급행을 기준으로 동적 탐색(열이 밀려도 안전). 0티어는 폐지 — 등급행이 '휴면'인 열은 "휴면"으로 읽는다("0"이 아님). */
 const MASTER_TIER_SHEET_ID="1UFuAYsXZGMquChIZY-HGsEbE5fmzk4apgWEwthvpQ44";
 const MASTER_TIER_GID="0";
 function parseMasterTierChart(resp){
@@ -3925,22 +3926,24 @@ function parseMasterTierChart(resp){
     let gr=-1;
     for(let i=0;i<rows.length;i++){ if(rows[i].some(v=>v==="上등급")&&rows[i].some(v=>v==="下등급")){gr=i;break;} }
     if(gr<1)return null;
-    const grpRow=rows[gr-1];   // 바로 윗행 = 그룹(0티어/I/II/III)
-    const GRP={"0티어":"0","I티어":"1","II티어":"2","III티어":"3"};
+    const grpRow=rows[gr-1];   // 바로 윗행 = 그룹(I/II/III)
+    const GRP={"I티어":"1","II티어":"2","III티어":"3"};
     const colTier={}; let cur=null;
     const width=Math.max(grpRow.length,rows[gr].length);
     for(let c=0;c<width;c++){
-      const g=GRP[(grpRow[c]||"").replace(/\s+/g,"")];
+      const gRaw=(grpRow[c]||"").replace(/\s+/g,"");
+      const g=GRP[gRaw];
       if(g!==undefined)cur=g;
-      if(cur==="0"&&(grpRow[c]||"").replace(/\s+/g,"")==="0티어"){colTier[c]="0";continue;}
       const gd=(rows[gr][c]||"").trim();
-      if(cur&&cur!=="0"&&/^[上中下]/.test(gd))colTier[c]=cur+gd[0];
+      if(/^휴면/.test(gd.replace(/\s+/g,""))){colTier[c]="휴면";continue;}   // 😴 휴면 열 — 0티어(폐지)가 아니라 휴면 상태
+      if(gRaw==="0티어"){colTier[c]="휴면";continue;}                      // 시트에 옛 0티어 열이 남아 있으면 휴면과 같이 취급
+      if(cur&&/^[上中下]/.test(gd))colTier[c]=cur+gd[0];
     }
     if(Object.keys(colTier).length<7)return null;   // 열 매핑이 절반도 안 잡히면 구조 변경으로 보고 중단
     const out=[];
     for(let i=gr+2;i<rows.length;i++){   // gr+1=닉네임 헤더행 → 그 다음부터
       const r=rows[i];
-      if(/^\d?티어/.test((r[1]||"").trim()))break;   // 하단 legend('0티어'/'1티어 상'…) 도달 시 중단
+      if(/^\d?티어/.test((r[1]||"").trim()))break;   // 하단 legend('1티어 상'…) 도달 시 중단
       for(const c in colTier){
         const nm=(r[c]||"").trim();
         if(!nm||nm==="-")continue;
@@ -3977,7 +3980,7 @@ async function loadClanTiers(){
       const rows=parseClanTiers(cRes.value);
       if(rows.length){
         for(const k in TIER_OF)delete TIER_OF[k];   // 시트가 단일 소스
-        for(const r of rows)TIER_OF[tnorm(r[0])]=r[1];
+        for(const r of rows)TIER_OF[tnorm(r[0])]=(r[1]==="0"?"휴면":r[1]);   // 0티어 폐지 — 시트에 남은 옛 "0" 은 휴면으로 읽는다
       }
     }
   }catch(e){/* 실패 시 하드코딩 폴백 유지 */}
@@ -4056,7 +4059,7 @@ function pchipsToggle(){
   const el=document.getElementById("pcTitles"), bt=document.getElementById("pcMore"); if(!el||!bt) return;
   const open=el.classList.toggle("open"); bt.textContent=open?"접기":"＋"+(bt.dataset.n||"")+" 더보기";
 }
-function tierGroupCls(t){return !t?"":t[0]==="0"?"t0":t[0]==="1"?"t1":t[0]==="2"?"t2":"t3";}
+function tierGroupCls(t){return !t?"":(t==="휴면"||t[0]==="0")?"tz":t[0]==="1"?"t1":t[0]==="2"?"t2":"t3";}
 function tierBadge(name){const t=tierOf(name);return t?`<span class="tier ${tierGroupCls(t)}">${t}</span>`:"";}
 
 /* 내부티어 평가 — 신뢰도 강화(데스크톱과 동일): 베이지안 shrinkage + leave-one-out + z표준화 + AI점수 평균 */
@@ -4247,7 +4250,7 @@ function computeAssessments(){
     { const cn=canonOfName(name); if(cn&&cn!==name&&PLAYERS_ALL.has(cn)&&tierOf(cn)) continue; }
     const _last=_lastOf(PLAYERS_ALL.get(name));
     members.push({name,t,last:_last,m:tierMetricsOf(name,TIER_EVAL_GIDS),act:_last>=_gcut}); }   // 전체 데이터 기준
-  const elig=members.filter(x=>x.m.g>=TIER_MIN_GAMES&&x.act&&!isDeparted(x.name));   // 👥 탈퇴자 분모 제외 — [2026-09-17] 대표닉 한 개(tnorm(x.name))만 보던 것을 isDeparted(현재닉·과거닉·별칭)로. 대표닉 문자열은 탭(협곡/칼바람)마다 달라 같은 사람을 다르게 판정했고, 닉변 뒤 탈퇴한 사람은 놓쳤다. 분석기 _sibgui_excluded·툴링과 같은 규칙
+  const elig=members.filter(x=>x.m.g>=TIER_MIN_GAMES&&x.act&&!isDeparted(x.name)&&x.t!=='휴면');   // 👥 탈퇴자·휴면 분모 제외 — [2026-09-17] 대표닉 한 개(tnorm(x.name))만 보던 것을 isDeparted(현재닉·과거닉·별칭)로. 대표닉 문자열은 탭(협곡/칼바람)마다 달라 같은 사람을 다르게 판정했고, 닉변 뒤 탈퇴한 사람은 놓쳤다. 분석기 _sibgui_excluded·툴링과 같은 규칙. 😴 휴면(마스터 차트 휴면 열)=티어가 아니라 평가·분포에서 뺸다
   // ④ 포지션 정규화 — 주포지션별 평균을 기준선으로 빼고 전체 평균을 더한다(서폿 AI가 낮은 식의 편향 완화).
   //   표본이 얇은 포지션(POS_MIN_PLAYERS 미만)은 전체 평균 폴백 = 보정 없음.
   const _posMs={};
@@ -4308,7 +4311,7 @@ function computeAssessments(){
     let label="적절",cls="a-ok";
     // 😴 [2026-11-27 사장님 승인] 90일 무기록(휴면)은 재배치 대상이 아니다 — 초기값 '적절'로 단정하지 않고 '휴면'으로 남긴다.
     //   (아래 _powerAll 재배치는 elig=활동 중 인원만 돌기 때문에, 이 표시가 없으면 성적과 무관하게 '적절'로 굳었다)
-    if(!x.act){ label="휴면"; cls="a-na"; }
+    if(!x.act||t==='휴면'){ label="휴면"; cls="a-na"; }
     else if(composite>=ASSESS_Z){label="저평가";cls="a-under";}
     else if(composite<=-ASSESS_Z){label="고평가";cls="a-over";}
     const avg=TIER_AVG[t]||{};
@@ -4347,9 +4350,9 @@ function computeAssessments(){
     return {name:x.name, power:_mixPower(tm), solo:(x.sh.solo??-1e9)};
   });
   _powered.sort((a,b)=> (b.power-a.power) || (b.solo-a.solo) || (a.name<b.name?-1:a.name>b.name?1:0));   // 동점 시 솔랭↑, 그래도 같으면 이름순(웹·앱 일관)
-  // [2026-12-12 사장님 지시] 0티어 폐지 — 상현 = 1티어 上中下 · 하현 = 2·3티어 전부. 시트에 '0' 이 남아 있어도 상현 쪽(1티어 위)으로 본다.
-  // [2026-07-21 사장님 지시] 서부/동부 리그 분할 — 내부티어 0·1티어=서부 십이귀월, 2·3티어=동부 십이귀월 (각 상현6+하현6 = 총 24인)
-  const _leagueOf=t=>{const c=String(t||"")[0]; return (c==="0"||c==="1")?"서부":"동부";};
+  // [2026-12-12 사장님 지시] 0티어 폐지 — 상현 = 1티어 上中下 · 하현 = 2·3티어 전부.
+  // [2026-07-21 사장님 지시] 서부/동부 리그 분할 — 내부티어 1티어=서부 십이귀월, 2·3티어=동부 십이귀월 (각 상현6+하현6 = 총 24인)
+  const _leagueOf=t=>{const c=String(t||"")[0]; return c==="1"?"서부":"동부";};
   if(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT!=="rift"){   // 칼바람·클래식은 리그 분할 없이 단일 12인
     _powered.slice(0,6).forEach((p,i)=>{ const a=ASSESSMENTS.get(p.name); if(a) a.title="상현 "+(i+1); });
     _powered.slice(6,12).forEach((p,i)=>{ const a=ASSESSMENTS.get(p.name); if(a) a.title="하현 "+(i+1); });
@@ -4443,7 +4446,7 @@ function computeAssessments(){
   const _tierPowMu={};
   { const _acc={}; for(const p of _powerAll){ (_acc[p.t]||(_acc[p.t]=[])).push(p.power); }
     for(const t in _acc) _tierPowMu[t]=_acc[t].reduce((a,b)=>a+b,0)/_acc[t].length; }
-  const _TORD=['0','1上','1中','1下','2上','2中','2下','3上','3中','3下'];
+  const _TORD=['1上','1中','1下','2上','2中','2下','3上','3中','3下'];   // 0티어 폐지
   const _torder=[..._TORD.filter(t=>byTier[t]), ...Object.keys(byTier).filter(t=>!_TORD.includes(t))];
   const _slots=[]; for(const t of _torder){ for(let i=0;i<byTier[t].length;i++)_slots.push(t); }   // 실제 티어 분포 = 슬롯(길이 = elig 인원)
   const _tIdx=t=>{ const i=_TORD.indexOf(t); return i<0?99:i; };
@@ -12776,18 +12779,17 @@ function generationHtml(){
   return funIndexCard({key:'gen',title:'세대대결',body:`${best?`<div class="t-hero"><strong class="t-t1 up">${esc(best.label)}</strong><p class="t-t6">평균 전투력 1위 · ${(best.pw/best.pwn).toFixed(1)}</p></div>`:''}<div class="t-tiles">${agg.filter(x=>x.n>=3).map(cell).join('')}</div>${vs}`});
 }
 /* 🎖 [2026-07-31 사장님 지시] 내부티어 페이지를 '티어표' 형식으로 재구성.
-   실제 클랜 티어표(0/I/II/III × 上中下)를 그대로 옮기고, 서부(0·1티어)·동부(2·3티어)로 나눈다.
+   실제 클랜 티어표(I/II/III × 上中下)를 그대로 옮기고, 서부(1티어)·동부(2·3티어)로 나눈다. (0티어는 폐지)
    칸에는 닉네임 + 평가 딱지(고평가/저평가/적절)만. 세부 지표는 이름을 누르면 아래 패널에 펼친다. */
-const TIER_ORDER=['0','1上','1中','1下','2上','2中','2下','3上','3中','3下'];
+const TIER_ORDER=['1上','1中','1下','2上','2中','2下','3上','3中','3下'];
 const LEAGUES=[
-  {key:'west', name:'서부 리그', sub:'0 · I 티어',
-   groups:[{g:'0',  label:'0티어',   cls:'t0', cols:['0']},
-           {g:'1',  label:'I 티어',  cls:'t1', cols:['1上','1中','1下']}]},
+  {key:'west', name:'서부 리그', sub:'I 티어',
+   groups:[{g:'1',  label:'I 티어',  cls:'t1', cols:['1上','1中','1下']}]},
   {key:'east', name:'동부 리그', sub:'II · III 티어',
    groups:[{g:'2',  label:'II 티어', cls:'t2', cols:['2上','2中','2下']},
            {g:'3',  label:'III 티어',cls:'t3', cols:['3上','3中','3下']}]},
 ];
-const SUBLABEL={'':'국가권력급실력','上':'上등급','中':'中등급','下':'下등급'};   // '' = 0티어(등급 없음) · 2026-11-30 사장님 지시
+const SUBLABEL={'上':'上등급','中':'中등급','下':'下등급'};   // 0티어(등급 없음)는 폐지
 // 🏅 [2026-09-28] 🏅솔랭 칸 내용 — 값은 현시즌 실제 티어(+솔랭 승률), 비교는 동티어 현시즌 평균(티어 라벨).
 //   평가에 쓰는 블렌드 점수(3시즌 최고 반영)는 숫자로 보이지 않고 툴팁에서 티어 라벨로만 설명한다.
 //   → {v, ref, cls, tip}. v·ref 는 HTML(esc 완료), tip 은 평문(부르는 쪽이 escAttr). cmpCls = 부르는 쪽의 5% 비교 함수
@@ -13106,7 +13108,7 @@ function renderTiers(){
   let cDep=0;   // 🚪 탈퇴자라서 표에서 뺀 인원(안내 문구용) — 예전에는 칸에 그대로 서 있었다
   // 💤 [2026-12-07 사장님 「0티어는 없앤 것 같다 — 지금 0티어 사람들은 휴면으로」] 0티어 칸은 없애고, 0티어·휴면 판정자를 한 칸('Z' = 휴면)에 모은다.
   //   (클랜 휴면 = 당분간 못 뛰는 사람이 디스코드 닉을 '(휴)하리도리' 로 바꾸는 제도 — 0티어 셋이 그 상태였다.) 이름 앞 네모 색이 원래 티어다.
-  for(const [name,a] of ASSESSMENTS){ if(isDeparted(name)){ cDep++; continue; } const k=(a.label==='휴면'||String(a.tier)==='0')?'Z':a.tier; (byTier[k]||(byTier[k]=[])).push(Object.assign({name},a)); }
+  for(const [name,a] of ASSESSMENTS){ if(isDeparted(name)){ cDep++; continue; } const k=(a.label==='휴면'||a.tier==='휴면'||String(a.tier)==='0')?'Z':a.tier; (byTier[k]||(byTier[k]=[])).push(Object.assign({name},a)); }
   let cU=0,cOk=0,cOv=0,cNa=0,cDorm=0;
   let cUr=0;
   let cRelHi=0,cRelMid=0,cRelLo=0;   // 🛡 ⑥ 신뢰도 배지 분포(탈퇴자 제외)
@@ -13142,7 +13144,7 @@ function renderTiers(){
 
 
   const _tbPhone = !!(window.matchMedia && matchMedia("(max-width:760px)").matches);   // ✂️ [2026-11-03 P-37] 폰에서는 첫 리그만 펼치고 나머지는 제목 줄로 접어 둔다(PC 는 그대로 모두 펼침)
-  const _phLeagues = LEAGUES.map(L=>Object.assign({},L,{sub:L.sub.replace(/^0 · /,''),groups:L.groups.filter(g=>g.g!=='0')}))
+  const _phLeagues = LEAGUES
     .concat([{key:'dorm',name:'휴면',sub:'💤',groups:[{g:'z',label:'휴면',cls:'tz',cols:['Z']}]}]);
   const boards = !_tbPhone ? tierGlanceHtml(byTier) : _phLeagues.map((L,li)=>{
     const total = L.groups.reduce((n,g)=>n+g.cols.reduce((m,c)=>m+((byTier[c]||[]).length),0),0);
@@ -15466,9 +15468,9 @@ function coachAudit(rows){
 
 /* ── ② 내전 밸런스 사후 평가 ──────────────────────────────────────────── */
 const TIER_RK={"上":0,"中":1,"下":2};
-function tierScore(t){   // 높을수록 강함. 0티어 11 / 1上 9 … 3下 1 (tierDelta 와 같은 순서 체계)
+function tierScore(t){   // 높을수록 강함. 1上 9 … 3下 1 (tierDelta 와 같은 순서 체계) · 휴면·폐지된 옛 0티어·미보유는 null(전력에서 제외)
   t=String(t||"").trim();
-  if(!t||!/^\d/.test(t))return null;
+  if(!t||!/^[1-3]/.test(t))return null;
   return 12-(parseInt(t[0],10)*3+(TIER_RK[t[1]]??1));
 }
 function balanceAudit(days){
@@ -17336,7 +17338,7 @@ function renderPlayer(name){
       <div class="thist">
         ${tl.map((p,i)=>{
           const d = i>0 ? tierDelta(tl[i-1].tier, p.tier) : 0;
-          const arrow = d>0?`<span class="tup">▲ 승격</span>`:d<0?`<span class="tdn">▼ 강등</span>`:(i>0?`<span class="tsame">유지</span>`:`<span class="tsame">${esc(p.note||'')}</span>`);
+          const arrow = p.tier==='휴면'?`<span class="tsame">😴 휴면</span>`:d>0?`<span class="tup">▲ 승격</span>`:d<0?`<span class="tdn">▼ 강등</span>`:(i>0?`<span class="tsame">유지</span>`:`<span class="tsame">${esc(p.note||'')}</span>`);
           return `<div class="thist-row${p.now?' now':''}">
             <span class="thist-date">${esc(p.date)}${p.now&&p.date!=='현재'?' <span class="thist-cur">현재</span>':''}</span>
             <span class="tier ${tierGroupCls(p.tier)}">${esc(p.tier)}</span>

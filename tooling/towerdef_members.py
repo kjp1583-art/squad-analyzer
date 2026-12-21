@@ -12,7 +12,7 @@
   - 티어는 지금 이름 줄(없으면 그 사람 줄 중 가장 높은 것), 포지션은 CLAN_POSITIONS(지금 이름 줄 우선)
   - 탈퇴자(DEPARTED)는 뺀다
   - 2026-12-15 사장님 「1티어 유닛이 너무 부족하니까 휴면에 있는 겨울, kbj06238(=KBJ0628), 승수, 하리도리, daype 추가」:
-    DORMANT 의 사람은 판수·0티어 규칙과 상관없이 넣는다. 시트 티어가 0(휴면)이면 1上으로, 1티어면 그 티어 그대로
+    DORMANT 의 사람은 판수·휴면 규칙과 상관없이 넣는다. 시트 티어가 휴면(또는 옛 "0")이면 1上으로, 1티어면 그 티어 그대로
 
   python3 tooling/towerdef_members.py <squad_sheet.xlsx> <people.json>
 스냅샷 받는 법:
@@ -91,9 +91,9 @@ def main(xlsx, people_path):
         if not r or not r[0]:
             continue
         n, t = str(r[0]).strip(), str(r[1]).strip()
-        if norm(n) in DORMANT and t == "0":
+        if norm(n) in DORMANT and t in ("0", "휴면"):   # 0티어 폐지 — 시트에 "휴면"(또는 옛 "0")으로 남는다
             t = "1上"
-        if t not in STAGE or t == "0" or norm(n) in dep:
+        if t not in STAGE or t in ("0", "휴면") or norm(n) in dep:
             continue
         s = name2p.get(norm(n), set())
         if not s:

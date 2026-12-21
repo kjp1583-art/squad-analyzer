@@ -34,6 +34,7 @@
   .tier{display:inline-block;padding:1px 5px;border-radius:5px;font-size:12px;font-weight:800;margin-left:5px;vertical-align:middle;color:#fff;line-height:1.5}
   .tier.t1{background:#f04452} .tier.t2{background:#3a73e8} .tier.t3{background:#d8a838;color:#2a2100}
   .tier.t0{background:linear-gradient(135deg,#a55eea,#fd79a8);color:#fff}
+  .tier.tz{background:#4b5160;color:#dfe3ea}
   .tier.tx{background:#3a4156;color:#cbd2e0}
   /* 상태바 */
   .statusbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:16px;position:sticky;top:62px;z-index:15}
@@ -92,8 +93,8 @@ function tnorm(s){return (s||"").toLowerCase().replace(/\s+/g,"");}
 function shortName(n){return String(n||"").split("#")[0].trim();}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function escAttr(s){return esc(s).replace(/`/g,"&#96;");}
-function tierGroupCls(t){return !t?"tx":t[0]==="0"?"t0":t[0]==="1"?"t1":t[0]==="2"?"t2":"t3";}
-const TIER_RANK={"0":0,"1上":1,"1中":2,"1下":3,"2上":4,"2中":5,"2下":6,"3上":7,"3中":8,"3下":9};
+function tierGroupCls(t){return !t?"tx":(t==="휴면"||t[0]==="0")?"tz":t[0]==="1"?"t1":t[0]==="2"?"t2":"t3";}
+const TIER_RANK={"1上":1,"1中":2,"1下":3,"2上":4,"2中":5,"2下":6,"3上":7,"3中":8,"3下":9,"휴면":10};   // 0티어 폐지
 function tierRank(t){return t in TIER_RANK?TIER_RANK[t]:99;}
 let TIER_OF={};
 function tierOf(name){return TIER_OF[tnorm(name)]||TIER_OF[tnorm(shortName(name))]||null;}
@@ -118,7 +119,7 @@ async function loadTiers(){
     const r=await loadSheetJsonp(SHEET_ID,CLAN_TIERS_GID);
     const cols=(r.table.cols||[]).map(c=>(c.label||"").trim());
     const ni=cols.indexOf("닉네임"),ti=cols.indexOf("티어");
-    for(const row of r.table.rows||[]){const nm=gvCell(row.c,ni),t=gvCell(row.c,ti);if(nm&&t)TIER_OF[tnorm(nm)]=t;}
+    for(const row of r.table.rows||[]){const nm=gvCell(row.c,ni),t=gvCell(row.c,ti);if(nm&&t)TIER_OF[tnorm(nm)]=(t==="0"?"휴면":t);}   // 0티어 폐지 — 옛 "0" 은 휴면으로
   }catch(e){}
   try{
     const r=await loadSheetJsonp(MASTER_TIER_SHEET_ID,"0");
@@ -126,14 +127,15 @@ async function loadTiers(){
     let gr=-1;
     for(let i=0;i<rows.length;i++){if(rows[i].some(v=>v==="上등급")&&rows[i].some(v=>v==="下등급")){gr=i;break;}}
     if(gr>=1){
-      const grp=rows[gr-1],GRP={"0티어":"0","I티어":"1","II티어":"2","III티어":"3"};
+      const grp=rows[gr-1],GRP={"I티어":"1","II티어":"2","III티어":"3"};
       const colTier={};let cur=null;
       for(let c=0;c<Math.max(grp.length,rows[gr].length);c++){
-        const g=(grp[c]||"").replace(/\s+/g,"");
-        if(GRP[g]!==undefined)cur=GRP[g];
-        if(g==="0티어"){colTier[c]="0";continue;}
+        const gRaw=(grp[c]||"").replace(/\s+/g,"");
+        if(GRP[gRaw]!==undefined)cur=GRP[gRaw];
         const gd=(rows[gr][c]||"").trim();
-        if(cur&&cur!=="0"&&/^[上中下]/.test(gd))colTier[c]=cur+gd[0];
+        if(/^휴면/.test(gd.replace(/\s+/g,""))){colTier[c]="휴면";continue;}   // 😴 휴면 열 — 0티어(폐지)가 아니라 휴면 상태
+        if(gRaw==="0티어"){colTier[c]="휴면";continue;}                      // 시트에 옛 0티어 열이 남아 있으면 휴면과 같이 취급
+        if(cur&&/^[上中下]/.test(gd))colTier[c]=cur+gd[0];
       }
       const out=[];
       for(let i=gr+2;i<rows.length;i++){
@@ -301,7 +303,7 @@ function renderDraft(){
       <span class="timertxt" id="ttxt">--</span>`;
   }
 
-  // 내부티어표(엑셀) 형식: 티어별 칸으로 그룹핑 (0티어 → 1上 → … → 3下 → 무티어)
+  // 내부티어표(엑셀) 형식: 티어별 칸으로 그룹핑 (1上 → … → 3下 → 휴면 → 무티어)   // 0티어는 폐지
   const clickable=myTurn&&!st.done;
   const chip=p=>`<div class="pl ${clickable?"pickable":""}" ${clickable?`onclick="doPick('${escAttr(p)}')"`:""}>
       <span class="nm">${esc(shortName(p))}</span></div>`;

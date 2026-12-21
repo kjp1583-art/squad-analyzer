@@ -3433,7 +3433,7 @@ TIER_NICK = {
     "우거":"1下","카페":"3中","나만":"3中","ascass":"2上","커리크랩칠리크림":"2上",
     "레알티슈도둑":"2中","듀우쿠우":"2中","새벽문앞":"1上","맨헤라공원팬티도둑":"2中","뵤뵤":"1下",
 }
-TIER_ORDER_LIST = ["0","1上","1中","1下","2上","2中","2下","3上","3中","3下"]  # "0"=0티어(최상위, 上/中/下 없음)
+TIER_ORDER_LIST = ["1上","1中","1下","2上","2中","2下","3上","3中","3下","휴면"]  # 0티어는 폐지 — "휴면"은 별도 휴면 상태(티어 아님)
 def tnorm(s):
     memo = getattr(tnorm, "_memo", None)      # 함수 자기 사본 — 이 함수만 떼어 쓰는 테스트·백테스트에서도 동작
     if memo is None:
@@ -3468,9 +3468,10 @@ def tier_of(name):
 #    팀 예상승률 = 50 + 전력차×4 (15~85). 솔랭 아이콘·연승 가중은 제거(웹이 볼 수 없는 값이라 기준이 갈린다).
 _UT_RK = {"上": 0, "中": 1, "下": 2}
 def _unified_tier_score(tv):
-    """내부티어 → 점수(웹 tierScore와 동일: 0티어 11 · 1上 9 … 3下 1). 미보유는 6(중립)."""
+    """내부티어 → 점수(웹 tierScore와 동일: 1上 9 · 1中 8 … 3下 1). 미보유·휴면·폐지된 옛 0티어는 6(중립)."""
     tv = str(tv or "").strip()
-    if not tv or not tv[0].isdigit(): return 6
+    if tv in ("휴면", "0"): return 6           # 휴면·옛 0티어는 최상위(11)로 잡히면 안 된다
+    if not tv or tv[0] not in "123": return 6
     return 12 - (int(tv[0]) * 3 + _UT_RK.get(tv[1] if len(tv) > 1 else "", 1))
 
 def _unified_power_one(name, s_data):
@@ -3501,6 +3502,7 @@ def load_clan_tiers(rows=None):
         for r in rows[1:]:
             if len(r) > max(ni, ti):
                 nm = str(r[ni]).strip(); t = str(r[ti]).strip()
+                if t == "0": t = "휴면"            # 0티어 폐지 — 시트에 남은 옛 "0" 은 휴면으로 읽는다
                 if nm and t in TIER_ORDER_LIST: new_map[tnorm(nm)] = t
         if len(new_map) >= 50:      # 클랜 규모(기존 판정 기준과 동일) 미만이면 부분/오독으로 보고 유지
             # 닉변 별칭(TIER_NICK)은 시트에 없을 수 있어 지우지 않고 받친다(시트 값이 우선)
@@ -3612,7 +3614,8 @@ def _fetch_public_csv(doc_id, gid=None, sheet=None, headers=None, timeout=20):
         return r.read().decode("utf-8")
 
 def _parse_master_tier_chart(csv_text):
-    """시각적 격자 차트 → [(닉,티어)]. 등급행(上/中/下) 기준 열 동적 매핑(열 이동에도 안전). 실패·규모미달 시 None."""
+    """시각적 격자 차트 → [(닉,티어)]. 등급행(上/中/下·휴면) 기준 열 동적 매핑(열 이동에도 안전). 실패·규모미달 시 None.
+    0티어는 폐지 — 등급행이 '휴면'인 열은 "휴면"으로 읽는다("0"이 아님)."""
     import csv as _csv, io as _io
     rows = list(_csv.reader(_io.StringIO(csv_text)))
     gr = -1
@@ -3621,23 +3624,25 @@ def _parse_master_tier_chart(csv_text):
         if "上등급" in vals and "下등급" in vals:
             gr = i; break
     if gr < 1: return None
-    grp_row = rows[gr - 1]                       # 바로 윗행 = 그룹(0티어/I/II/III)
-    GRP = {"0티어": "0", "I티어": "1", "II티어": "2", "III티어": "3"}
+    grp_row = rows[gr - 1]                       # 바로 윗행 = 그룹(I/II/III)
+    GRP = {"I티어": "1", "II티어": "2", "III티어": "3"}
     col_tier = {}; cur = None
     width = max(len(grp_row), len(rows[gr]))
     for c in range(width):
         g_raw = (grp_row[c] if c < len(grp_row) else "").replace(" ", "").strip()
         if g_raw in GRP: cur = GRP[g_raw]
-        if g_raw == "0티어":
-            col_tier[c] = "0"; continue
         gd = (rows[gr][c] if c < len(rows[gr]) else "").strip()
-        if cur and cur != "0" and gd[:1] in ("上", "中", "下"):
+        if gd.replace(" ", "").startswith("휴면"):   # 😴 휴면 열 — 0티어(폐지)가 아니라 휴면 상태
+            col_tier[c] = "휴면"; continue
+        if g_raw == "0티어":                         # 시트에 옛 0티어 열이 남아 있으면 휴면과 같이 취급
+            col_tier[c] = "휴면"; continue
+        if cur and gd[:1] in ("上", "中", "下"):
             col_tier[c] = cur + gd[0]
     if len(col_tier) < 7: return None            # 열 매핑 절반 미만=구조 변경 → 스킵
     out = []
     for r in rows[gr + 2:]:                      # gr+1=닉네임 헤더행 → 그 다음부터
         c1 = (r[1] if len(r) > 1 else "").strip()
-        if re.match(r"^\d?티어", c1): break      # 하단 legend('0티어'/'1티어 상'…) 도달 시 중단
+        if re.match(r"^\d?티어", c1): break      # 하단 legend('1티어 상'…) 도달 시 중단
         for c, tier in col_tier.items():
             nm = (r[c] if len(r) > c else "").strip()
             if not nm or nm == "-": continue
@@ -4875,7 +4880,7 @@ def _clan_index(force=False):
             for gid, mem in per_game.items():
                 items = list(mem.items())
                 # ⚖️ [v82.35] 그 판의 '팀 평균 내부티어차' — 매치업 승률의 최대 교란요인(실측 1티어당 ±15%p).
-                #    0티어가 최상위이므로, (내 팀 평균 − 상대 평균)이 양수면 우리 팀이 더 약했다는 뜻.
+                #    숫자가 작을수록 상위(1티어가 최상위 — 0티어는 폐지)이므로, (내 팀 평균 − 상대 평균)이 양수면 우리 팀이 더 약했다는 뜻.
                 _tsum, _tcnt = {}, {}
                 for _p, (_t, _r, _c, _s) in mem.items():
                     _tv = tier_of((by_pu.get(_p) or {}).get("name") or "")
@@ -11846,9 +11851,9 @@ def _team_split(entries, cidx, avoid_key=""):
         for c in team:
             if c['pos']: seen[c['pos']] = seen.get(c['pos'], 0) + 1
         return sum(v - 1 for v in seen.values() if v > 1)
-    # 👑 [2026-08-18 사장님 지시] 최상위권(0티어·1티어 上中下) 반반 강제 — 짝수면 정확히 반,
-    #    홀수면 ±1까지만. '최상위 2+최하위 3 vs 중위 5' 같은 전력합만 맞춘 기형 매치업 차단.
-    _TOPT = {"0", "1上", "1中", "1下"}
+    # 👑 [2026-08-18 사장님 지시] 최상위권(1티어 上中下) 반반 강제 — 짝수면 정확히 반,
+    #    홀수면 ±1까지만. '최상위 2+최하위 3 vs 중위 5' 같은 전력합만 맞춘 기형 매치업 차단. (0티어는 폐지)
+    _TOPT = {"1上", "1中", "1下"}
     top_n = sum(1 for c in cand if c['tier'] in _TOPT)
     _top_ok = ({top_n // 2} if top_n % 2 == 0 else {top_n // 2, top_n // 2 + 1})
     scored = []
@@ -17608,7 +17613,7 @@ class TierAdminWindow(tk.Toplevel):
         tk.Entry(form, textvariable=self.name_var, bg=theme.BG_INPUT, fg=theme.TEXT, insertbackground=theme.TEXT,
                  font=UF(12), **theme.hairline()).grid(row=0, column=1, padx=theme.SP_2, pady=theme.SP_1, sticky="we")
         tk.Label(form, text="티어", bg=theme.BG, fg=theme.TEXT, font=UF(11)).grid(row=1, column=0, sticky="w", pady=4)
-        self.tier_var = tk.StringVar(value="1上")   # 신규 부여 기본값(0티어 오지정 방지). 목록 클릭 시 자동 대체
+        self.tier_var = tk.StringVar(value="1上")   # 신규 부여 기본값(최상위 1上). 목록 클릭 시 자동 대체
         ttk.Combobox(form, textvariable=self.tier_var, values=TIER_ORDER_LIST, state="readonly",
                      width=10, font=UF(12)).grid(row=1, column=1, padx=theme.SP_2, pady=theme.SP_1, sticky="w")
         form.columnconfigure(1, weight=1)
@@ -21744,7 +21749,7 @@ class ClanRankingWindow(tk.Toplevel):
         except Exception as e: pass
 
 class TierAssessmentWindow(tk.Toplevel):
-    TIER_ORDER = ["0","1上","1中","1下","2上","2中","2下","3上","3中","3下"]
+    TIER_ORDER = ["1上","1中","1下","2上","2中","2下","3上","3中","3下","휴면"]
     def __init__(self, parent):
         super().__init__(parent)
         self.title("내부티어 평가 (동티어 평균 대비 승률·MVP율·역적율)")
