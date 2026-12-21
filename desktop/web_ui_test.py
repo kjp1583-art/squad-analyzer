@@ -2627,7 +2627,7 @@ class MemberPopup8Test(unittest.TestCase):
         side_block = js.split("function buildSide", 1)[1].split("function buildCenter", 1)[0]
         self.assertNotIn("POINT PICKS", side_block)
         # [v84.38.08b id 422] 상대 전적 양 옆 데이터(판수·승률 행) 제거 — 두 프리셋 같은 디자인·위치
-        self.assertIn('<section class="mpop-sec best">', side_block, "[v84.38.08b] 상대 전적 영역 두 프리셋 공통")
+        self.assertIn('<section class="mpop-sec best" data-vs-key=', side_block, "[v84.38.08b] 상대 전적 영역 두 프리셋 공통")
         self.assertNotIn("mpop-best-row", side_block, "[v84.38.08b] 상대 전적 양 옆 행 데이터 제거")
         cen_block = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
         self.assertIn("POINT PICKS", cen_block)
@@ -5098,7 +5098,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
         # 표식은 커밋하지 않는다(패키징 때만 넣음) — spec 이 있을 때만 번들에 싣는다
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(WEB), "testbuild.txt")))
         spec = read(os.path.join(os.path.dirname(WEB), "squad_analyzer.spec"))
@@ -5428,7 +5428,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 3) 상대 전적 양 옆 데이터(판수·승률 행) 제거 — 두 프리셋 공통
         self.assertNotIn("mpop-best-row", js)
         # [v84.38.10b id 424] 상대 전적 실제 데이터가 이 자리에 들어간다 (08b 공백 → 10b 표기)
-        self.assertIn('<section class="mpop-sec best">\n          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>\n          ${vsHtml}\n        </section>', js)
+        self.assertIn('<section class="mpop-sec best" data-vs-key="${esc(_vs.key)}">\n          <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>\n          ${vsHtml}\n        </section>', js)
         cen = js.split("function buildCenter", 1)[1].split("function layout", 1)[0]
         self.assertIn("<h4>상대 전적</h4>", cen)
         self.assertNotIn("displayPreset() === 'yumi'", cen, "아리 프리셋도 같은 상대 전적 라벨 렌더")
@@ -5453,7 +5453,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5477,7 +5477,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5501,7 +5501,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5607,7 +5607,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.40.6b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.40.7b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6487,7 +6487,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.40.6b")
+            self.assertEqual(snap["app"]["version"], "84.40.7b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6853,6 +6853,24 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("$$('.mpop-vs-xfade-out', sec).forEach((e) => e.remove())", self.pjs)
         self.assertNotIn("art.querySelector('.mpop-sec.best .mpop-vs, .mpop-sec.best .mpop-vs-none')",
                          self.pjs)
+
+    def test_vs_xfade_vskey_fixed_dom_meeting228(self):
+        # [회의 id 228] 양쪽 열기 → 한쪽 닫기 → 재오픈 시 기존 창 깜빡임 —
+        # vsKey(상대 멤버+전적 서명)가 바뀔 때만 크로스페이드 1회, 같으면 DOM 유지.
+        self.assertIn("const key = has ? `${oppSlot.name}|${recSig(vsRec.pos)}|${recSig(vsRec.all)}` : 'none'",
+                      self.pjs)
+        self.assertIn("sec.dataset.vsKey === vs.key", self.pjs)
+        self.assertIn("sec.dataset.vsKey = vs.key", self.pjs)
+        self.assertIn('data-vs-key="${esc(_vs.key)}"', self.pjs)
+        # 창 전체 재렌더에서도 vsKey 같으면 상대전적 칸 노드를 그대로 살린다(고정 DOM)
+        self.assertIn("_oldSec.dataset.vsKey === _vs.key", self.pjs)
+        self.assertIn("_newSec.replaceWith(_keepSec)", self.pjs)
+        # 사라지는 클론이 나타나는 애니메이션(xfade-in)을 복사해 재생하지 않는다
+        self.assertIn("clone.classList.remove('mpop-vs-xfade-in')", self.pjs)
+        self.assertIn("_oldVsClone.classList.remove('mpop-vs-xfade-in')", self.pjs)
+        # 타이머는 창(팀)별 격리 — 연속 토글 시 이전 타이머 취소
+        self.assertIn("if (art._vsXfadeTimer) clearTimeout(art._vsXfadeTimer)", self.pjs)
+        self.assertIn("art._vsXfadeTimer = setTimeout(", self.pjs)
 
     def test_40_6b_brief_merged_row_object_color(self):
         # [v84.40.6b id 531] 오브젝트+대포라인 겹침 합쳐진 줄 — 색상은 오브젝트 색상

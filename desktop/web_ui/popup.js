@@ -329,27 +329,42 @@
     const html = has
       ? `<div class="mpop-vs">${vsRow('현재 포지션', vsRec.pos)}${vsRow('포지션 무관', vsRec.all)}</div>`
       : '<div class="mpop-vs-none">정보 없음</div>';
-    return { has, html };
+    // [회의 id 228] vsKey = 상대 멤버 + 전적 데이터 서명. 이 값이 실제로
+    //   바뀔 때만 상대전적 칸을 갈아 끼우고 크로스페이드를 1회 실행한다.
+    //   '정보 없음'은 상대가 닫혔든 기록이 없든 같은 내용이라 키도 하나로 둔다.
+    const recSig = (r) => (r ? `${r.w}-${r.l}-${r.wr}-${r.g}` : '-');
+    const key = has ? `${oppSlot.name}|${recSig(vsRec.pos)}|${recSig(vsRec.all)}` : 'none';
+    return { has, html, key };
   }
 
   // 🦊 [v84.40.3b id 512] 상대전적 '정보 없음' ↔ 전적 전환 크로스 페이드 (양방향) —
   //    이미 열려 있던 창에서 상태가 바뀌면 옛 내용을 겹쳐 사라지게 한다.
   //    [v84.40.6b id 531] 사라지는 중인 클론(.mpop-vs-xfade-out)은 '옛 내용'으로 다시 잡지
   //    않는다 — 닫고 바로 다시 열면 클론을 현재 상태로 오인해 엉뚱한 페이드가 겹쳐 깜빡였다.
-  function captureVsClone(art, vsHas) {
+  function captureVsClone(art, vs) {
     const sec = art ? art.querySelector('.mpop-sec.best') : null;
     if (!sec || !animOn()) return null;
     $$('.mpop-vs-xfade-out', sec).forEach((e) => e.remove());   // 지난 클론 잔재 정리
     const old = sec.querySelector('.mpop-vs:not(.mpop-vs-xfade-out), .mpop-vs-none:not(.mpop-vs-xfade-out)');
-    if (!old || old.classList.contains('mpop-vs') === vsHas) return null;
-    return old.cloneNode(true);
+    // [회의 id 228] vsKey 가 같으면 페이드 없음. 전적↔전적(상대 교체)도
+    //   키가 다르면 크로스페이드한다 — 예전 has 비교는 이 경우를 놓쳤다.
+    if (!old || sec.dataset.vsKey === vs.key) return null;
+    const clone = old.cloneNode(true);
+    // [회의 id 228] 옛 내용이 아직 나타나는 중(xfade-in)이었다면 클론이 그
+    //   클래스를 복사해 사라지는 대신 다시 나타나는 애니메이션을 재생했다(CSS 에서
+    //   xfade-in 규칙이 뒤에 있어 이긴다) — 닫고 바로 다시 열 때 깜빡임의 원인.
+    clone.classList.remove('mpop-vs-xfade-in');
+    return clone;
   }
   function playVsXfade(art, _oldVsClone) {
     if (!_oldVsClone) return;
     const sec = art.querySelector('.mpop-sec.best');
     const cur = sec && sec.querySelector('.mpop-vs:not(.mpop-vs-xfade-out), .mpop-vs-none:not(.mpop-vs-xfade-out)');
     if (!sec || !cur) return;
+    cur.classList.remove('mpop-vs-xfade-in');
+    void cur.offsetWidth;   // 애니메이션 재시작을 확실히 한다
     cur.classList.add('mpop-vs-xfade-in');
+    _oldVsClone.classList.remove('mpop-vs-xfade-in');
     _oldVsClone.classList.add('mpop-vs-xfade-out');
     _oldVsClone.setAttribute('aria-hidden', 'true');
     // [v84.40.5b id 522-2] 위치 오류 수정 — 고정 inset(26px) 대신 새 내용과
@@ -359,7 +374,10 @@
     _oldVsClone.style.width = cur.offsetWidth + 'px';
     _oldVsClone.style.height = cur.offsetHeight + 'px';
     sec.appendChild(_oldVsClone);
-    setTimeout(() => _oldVsClone.remove(), 320);
+    // [회의 id 228] 타이머는 창(팀)별로 격리한다 — 연속 토글 시 이전
+    //   타이머를 취소해 새 클론이 옛 타이머에 지워지지 않게 한다.
+    if (art._vsXfadeTimer) clearTimeout(art._vsXfadeTimer);
+    art._vsXfadeTimer = setTimeout(() => { _oldVsClone.remove(); art._vsXfadeTimer = null; }, 340);
   }
 
   // [v84.40.6b id 531] 반대쪽 창만 열리고 닫힐 때는 상대전적 칸만 갈아 끼운다 —
@@ -370,8 +388,13 @@
     const sec = art.querySelector('.mpop-sec.best');
     if (!sec) return false;
     const vs = vsStateOf(side, detailOf(slot));
-    const clone = captureVsClone(art, vs.has);
+    // [회의 id 228] vsKey 가 같으면 상대전적 DOM 을 아예 건드리지 않는다 —
+    //   반대쪽 창 토글·폴링 재렌더로 같은 내용이 재생성돼 깜빡이는 것을 막는다.
+    if (sec.dataset.vsKey === vs.key
+        && sec.querySelector('.mpop-vs:not(.mpop-vs-xfade-out), .mpop-vs-none:not(.mpop-vs-xfade-out)')) return true;
+    const clone = captureVsClone(art, vs);
     sec.innerHTML = '<div class="mpop-sec-head is-ghost" aria-hidden="true"></div>' + vs.html;
+    sec.dataset.vsKey = vs.key;
     playVsXfade(art, clone);
     return true;
   }
@@ -454,7 +477,11 @@
     // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
     const _vs = vsStateOf(side, d);
     const vsHtml = _vs.html;
-    const _oldVsClone = _reuse ? captureVsClone(art, _vs.has) : null;
+    // [회의 id 228] 창 전체를 다시 그려도 vsKey 가 같으면 상대전적 칸
+    //   DOM 노드를 그대로 살려 둔다(고정 DOM) — 재생성으로 인한 깜빡임 차단.
+    const _oldSec = _reuse ? art.querySelector('.mpop-sec.best') : null;
+    const _keepSec = (_oldSec && _oldSec.dataset.vsKey === _vs.key) ? _oldSec : null;
+    const _oldVsClone = (_reuse && !_keepSec) ? captureVsClone(art, _vs) : null;
 
     art.innerHTML = `
       <div class="mpop-top">
@@ -495,7 +522,7 @@
           <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
           <div class="mpop-picks">${picks}</div>
         </section>
-        <section class="mpop-sec best">
+        <section class="mpop-sec best" data-vs-key="${esc(_vs.key)}">
           <div class="mpop-sec-head is-ghost" aria-hidden="true"></div>
           ${vsHtml}
         </section>
@@ -503,6 +530,10 @@
       </div>
 
       `;
+    if (_keepSec) {
+      const _newSec = art.querySelector('.mpop-sec.best');
+      if (_newSec && _newSec !== _keepSec) _newSec.replaceWith(_keepSec);
+    }
     playVsXfade(art, _oldVsClone);
     return art;
   }
