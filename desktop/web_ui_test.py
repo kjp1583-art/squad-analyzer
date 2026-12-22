@@ -8106,7 +8106,7 @@ class FixCode0038YuumiArtTest(unittest.TestCase):
         self.assertIn('<audio id="ahriBgm" src="assets/ahri_bgm.mp3" loop preload="auto">', html)
         css = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".yuumi-video{transform:scale(1.35)", css)
-        self.assertIn(".yuumi-video{transform:scale(1.35); object-position:40% 38%}", css)  # FixCode-0044 얼굴 중앙
+        self.assertIn(".yuumi-video{transform:scale(1.35); object-position:5% 38%}", css)  # FixCode-0044 얼굴 중앙
 
     def test_yuumi_setting_wiring(self):
         js = read(os.path.join(WEB, "app.js"))

@@ -273,7 +273,7 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   -webkit-user-drag:none}
 .side-poster{display:none}
 /* [v84.41.7b FixCode-0038] 유미 영상 확대 · [v84.41.13b FixCode-0044] 얼굴이 가운데 오도록 오른쪽 이동(object-position X 하향) */
-.yuumi-video{transform:scale(1.35); object-position:40% 38%}
+.yuumi-video{transform:scale(1.35); object-position:5% 38%}
 html[data-anim="off"] .side-video{display:none}
 html[data-anim="off"] .side-poster{display:block}
 .side-veil{position:absolute; inset:0; pointer-events:none;
