@@ -497,6 +497,8 @@ def settings_json(cfg, mode="web"):
         "yuumiArt": bool(cfg.get("web_yuumi_art", False)),   # [v84.41.7b FixCode-0038]
         "ahriBgmPaused": bool(cfg.get("web_ahri_bgm_paused", False)),   # [v84.41.15b FixCode-0046]
         "yuumiBgmPaused": bool(cfg.get("web_yuumi_bgm_paused", False)), # [v84.41.15b FixCode-0046]
+        "memoText": str(cfg.get("web_memo_text") or "")[:20000],  # [v84.41.17b FixCode-0048]
+        "memoOpen": bool(cfg.get("web_memo_open", False)),        # [v84.41.17b FixCode-0048]
         "posView": bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True))),
         "voicePack": pack,
         "voiceVolume": int(_clamp(_num(cfg.get("brief_volume", cfg.get("voice_volume", 100)), 100), 0, 100)),

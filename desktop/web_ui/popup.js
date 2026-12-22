@@ -2154,8 +2154,49 @@
   const MEMO_KEY = 'squad_memo_v1';
   const MEMO_OPEN_KEY = 'squad_memo_open_v1';     // '1' = 사용자가 직접 열어 둔 상태
   let memoTimer = 0;
+  let memoRestored = false;   // [v84.41.17b FixCode-0048] config 복원은 첫 스냅샷에서 한 번만
+  let memoDirty = false;
   function memoRead(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function memoWrite(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 무시 */ } }
+  // [v84.41.17b FixCode-0048] 메모는 config.json(web_memo_text/web_memo_open)에 영속 저장한다.
+  //   localStorage 만으로는 WebView 프로필이 바뀌면 사라져 껐다 켜면 메모가 없어졌다.
+  function memoSaveConfig(patch) {
+    const api = window.pywebview && window.pywebview.api;
+    if (api && api.apply_settings) {
+      try { const r = api.apply_settings(patch); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 폴백은 localStorage */ }
+    }
+  }
+  function memoFlush() {
+    const ta = $('#memoText');
+    if (!ta || !memoDirty) return;
+    clearTimeout(memoTimer);
+    memoWrite(MEMO_KEY, ta.value);
+    memoSaveConfig({ web_memo_text: ta.value });
+    memoDirty = false;
+    const st = $('#memoState');
+    if (st) st.textContent = '자동 저장됨';
+  }
+  function memoSetOpen(open) {
+    memoWrite(MEMO_OPEN_KEY, open ? '1' : '0');
+    memoSaveConfig({ web_memo_open: !!open });
+    applyMemo();
+  }
+  // 첫 스냅샷 settings 에서 메모 복원 — config 가 비어 있고 옛 localStorage 메모가 있으면 이관한다.
+  function memoRestoreFromSettings() {
+    if (memoRestored) return;
+    const st = (S.snap && S.snap.settings) || null;
+    if (!st) return;
+    memoRestored = true;
+    const ta = $('#memoText');
+    const cfgText = typeof st.memoText === 'string' ? st.memoText : '';
+    const localText = memoRead(MEMO_KEY) || '';
+    if (ta && !memoDirty) {
+      if (cfgText) { if (ta.value !== cfgText) ta.value = cfgText; memoWrite(MEMO_KEY, cfgText); }
+      else if (localText) { ta.value = localText; memoSaveConfig({ web_memo_text: localText }); }
+    }
+    if (st.memoOpen && String(st.startTab || 'auto').toLowerCase() !== 'none') memoWrite(MEMO_OPEN_KEY, '1');
+    applyMemo();
+  }
 
   function applyMemo() {
     const side = $('#side');
@@ -2175,27 +2216,28 @@
       const saved = memoRead(MEMO_KEY);
       if (saved != null && ta.value !== saved) ta.value = saved;
       ta.addEventListener('input', () => {
+        memoDirty = true;
         const st = $('#memoState');
         if (st) st.textContent = '저장 중…';
         clearTimeout(memoTimer);
-        memoTimer = setTimeout(() => {
-          memoWrite(MEMO_KEY, ta.value);
-          if (st) st.textContent = '자동 저장됨';
-        }, 250);
+        memoTimer = setTimeout(memoFlush, 250);
       });
+      // [v84.41.17b FixCode-0048] 종료 직전 플러시 — debounce 대기 중 꺼도 마지막 입력이 남는다
+      window.addEventListener('beforeunload', memoFlush);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) memoFlush(); });
     }
+    memoRestoreFromSettings();
     const hide = $('#memoHide');
     if (hide && !hide._bound) {
       hide._bound = true;
-      hide.addEventListener('click', () => { memoWrite(MEMO_OPEN_KEY, '0'); applyMemo(); });
+      hide.addEventListener('click', () => { memoFlush(); memoSetOpen(false); });
     }
     const showBtn = $('#memoShow');
     if (showBtn && !showBtn._bound) {
       showBtn._bound = true;
       showBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        memoWrite(MEMO_OPEN_KEY, '1');
-        applyMemo();
+        memoSetOpen(true);
       });
     }
     // [12차 id 206-6-1 → 14차 id 213-1] 뒷배경 모드에서 오른쪽 빈 화면을 누르면 메모가 열린다
@@ -2207,8 +2249,7 @@
         if (!sideEl.classList.contains('is-collapsed')) return;
         if (memoRead(MEMO_OPEN_KEY) === '1') return;
         if (e.target.closest('button, textarea, #sideTabs, #sideMemo, .memo-open')) return;
-        memoWrite(MEMO_OPEN_KEY, '1');
-        applyMemo();
+        memoSetOpen(true);
       });
     }
   }
@@ -2817,7 +2858,7 @@
     if (want === 'memo' || want === 'none') {
       S.view = savedView() || defaultView();
       S.collapsed = true;
-      memoWrite(MEMO_OPEN_KEY, want === 'memo' ? '1' : '0');
+      memoWrite(MEMO_OPEN_KEY, want === 'memo' ? '1' : '0'); memoSaveConfig({ web_memo_open: want === 'memo' });
       applyTabView();
       return;
     }
