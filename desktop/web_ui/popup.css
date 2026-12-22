@@ -344,7 +344,12 @@
   font-size:calc(10px * var(--fs)); color:var(--mut)}
 .lobby-head b{color:var(--text); font-size:calc(12px * var(--fs)); font-weight:800}
 .lobby-head span{color:var(--cyan); font-weight:800}
-.lobby-head em{margin-left:auto; font-style:normal; font-size:calc(9px * var(--fs)); opacity:.85}
+.lobby-tier-toggle{margin-left:auto; appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(9.5px * var(--fs)); color:#fff; line-height:1; padding:4px 8px; border-radius:999px;
+  border:1px solid #9333ea; background:linear-gradient(180deg,#a855f7,#7e22ce)}
+.lobby-tier-toggle[aria-pressed="true"]{color:var(--text); border-color:var(--line);
+  background:color-mix(in srgb, var(--cyan) 18%, transparent)}
+.lobby-tier-toggle[hidden]{display:none}
 .lobby-list{display:flex; flex-direction:column; gap:5px; flex:1 1 auto; min-height:0}
 /* 🎯 [15차 id 229] 하위 탭 6개 — 라인 5개는 하나만, '주라인'만 겹쳐 켜기 */
 .lobby-subtabs{display:flex; gap:3px; flex:0 0 auto; padding:0 1px}
@@ -422,6 +427,11 @@
   stroke-dasharray:3 2.2; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-b) 65%, transparent))}
 .radar-hex .radar-red.radar-picked{stroke-dasharray:none}
 .radar-hex .radar-blue.radar-avg{stroke-dasharray:4 2}
+.radar-tabs{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.radar-tabs[hidden]{display:none}
+.radar-tab{border:1px solid var(--line);background:transparent;color:var(--sub);border-radius:999px;padding:3px 10px;font-size:calc(10px * var(--fs));font-weight:700;cursor:pointer}
+.radar-tab.is-on{color:var(--radar-a);border-color:color-mix(in srgb, var(--radar-a) 70%, var(--line));background:color-mix(in srgb, var(--radar-a) 14%, transparent)}
+.radar-line{overflow:visible}
 .radar-hint{margin:1px 0 0; text-align:center; font-size:calc(8.5px * var(--fs)); color:var(--mut); opacity:.85; letter-spacing:.1px}
 #radar6Card{cursor:zoom-in}
 
@@ -544,7 +554,8 @@ html[data-anim="off"] .mpop{animation:none}
   border:1px solid var(--line); line-height:1.1}
 .conf.high{color:var(--green); border-color:color-mix(in srgb, var(--green) 55%, var(--line)); background:color-mix(in srgb, var(--green) 12%, transparent)}
 .conf.mid{color:var(--gold); border-color:color-mix(in srgb, var(--gold) 55%, var(--line)); background:color-mix(in srgb, var(--gold) 12%, transparent)}
-.conf.low{color:var(--warn); border-color:color-mix(in srgb, var(--warn) 55%, var(--line)); background:color-mix(in srgb, var(--warn) 12%, transparent)}
+/* [v84.40.8b FixCode-0012] '하' 배지 — 더 선명한 빨간색 */
+.conf.low{color:#ff2b2b; border-color:#ff2b2b; background:rgba(255,43,43,.16)}
 .gtags{display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 5px}
 .tg{flex:0 0 auto; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   font-size:calc(9.8px * var(--fs)); font-weight:700; color:var(--sub); line-height:1.45;
@@ -617,8 +628,9 @@ html[data-anim="off"] .mpop{animation:none}
   font-family:var(--ff); color:var(--text);
   border-radius:16px; overflow:hidden;
   border:1px solid color-mix(in srgb, var(--mp) 55%, var(--line));
+  /* [v84.41.18b FixCode-0049] 상단 그라데이션은 헤더(.mdp-head) 안으로만 가둔다 — 본체 배경에 두면
+     라인별 플레이 비중·모스트픽 블록까지 번져 침범해 보인다. */
   background:
-    radial-gradient(120% 58% at 0% 0%, color-mix(in srgb, var(--mp) 20%, transparent), transparent 62%),
     radial-gradient(90% 50% at 100% 100%, color-mix(in srgb, var(--mp) 10%, transparent), transparent 64%),
     linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, var(--mp) 4%) 0%, var(--card) 46%, var(--bg) 100%);
   box-shadow:
@@ -640,10 +652,13 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp.is-update{animation:none}
 
 .mdp-head{flex:0 0 104px; display:flex; flex-direction:column; justify-content:center; gap:2px;
-  padding:9px 18px 8px 20px; position:relative;
+  padding:9px 18px 8px 20px; position:relative; overflow:hidden;
   border-bottom:1px solid color-mix(in srgb, var(--mp) 24%, var(--line));
-  background:linear-gradient(96deg, color-mix(in srgb, var(--mp) 16%, transparent), transparent 64%)}
-.mdp-head::after{content:""; position:absolute; left:20px; bottom:-1px; width:200px; height:2px;
+  background:
+    radial-gradient(72% 150% at 100% 0%, color-mix(in srgb, var(--mp) 20%, transparent), transparent 62%),
+    radial-gradient(90% 150% at 0% 0%, color-mix(in srgb, var(--mp) 16%, transparent), transparent 62%),
+    linear-gradient(96deg, color-mix(in srgb, var(--mp) 16%, transparent), transparent 64%)}
+.mdp-head::after{content:""; position:absolute; left:20px; bottom:0; width:200px; height:2px;
   background:var(--mp); box-shadow:0 0 14px var(--mp); border-radius:2px}
 .mdp-hrow{display:flex; align-items:center; gap:10px; min-width:0; height:30px}
 .mdp-crest{width:28px; height:28px; object-fit:contain; flex:0 0 auto}
@@ -708,7 +723,7 @@ html[data-anim="off"] .mpop{animation:none}
 
 .mdp-rows,.mdp-blocks{flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:7px}
 .mdp-row{flex:1 1 0; min-height:0; display:grid; align-content:center;
-  grid-template-columns:138px minmax(0,1fr) 104px;
+  grid-template-columns:158px minmax(0,1fr) 104px;
   grid-template-rows:auto auto auto; column-gap:16px; row-gap:8px;
   padding:0 15px; border-radius:12px;
   border:1px solid var(--line); background:color-mix(in srgb, var(--text) 3%, transparent)}
@@ -720,13 +735,15 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp-row.is-main{border-color:color-mix(in srgb, var(--mp) 52%, var(--line));
   background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 16%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 72%);
   box-shadow:inset 0 0 22px color-mix(in srgb, var(--mp) 9%, transparent)}
-.mdp-row.is-sub{border-color:color-mix(in srgb, var(--mp) 26%, var(--line))}
+.mdp-row.is-sub{border-color:color-mix(in srgb, var(--mp) 26%, var(--line));
+  /* [v84.41.18b FixCode-0049] 부라인은 주라인(16%)보다 약한 팀색 틴트 */
+  background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 7%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 72%)}
 .mdp-row.is-off{opacity:.5}
 .mdp .ln-id{display:flex; align-items:center; gap:9px; min-width:0}
 .ln-ico{width:28px; height:28px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:var(--sub)}
 .mdp-row.is-main .ln-ico{color:var(--mp-fg)}
 .ln-ico svg{width:26px; height:26px}
-.ln-tx{display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap}
+.ln-tx{display:flex; align-items:center; gap:5px; min-width:0; flex-wrap:nowrap; white-space:nowrap} /* [v84.41.10b FixCode-0041] 5라인 모두 [라인명][주/부라인][아리티어] 한 줄 */
 .ln-tx b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text); white-space:nowrap}
 .ln-tx em{font-style:normal; font-size:calc(8.5px * var(--fs)); font-weight:900; letter-spacing:.3px; padding:1px 5px;
   border-radius:5px; white-space:nowrap; color:var(--mp-fg);
@@ -766,7 +783,8 @@ html[data-anim="off"] .mpop{animation:none}
   background:color-mix(in srgb, var(--text) 3%, transparent)}
 .mdp-block.is-main{border-color:color-mix(in srgb, var(--mp) 48%, var(--line));
   background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 14%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 76%)}
-.mdp-block.is-sub{border-color:color-mix(in srgb, var(--mp) 24%, var(--line))}
+.mdp-block.is-sub{border-color:color-mix(in srgb, var(--mp) 24%, var(--line));
+  background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 6%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 76%)}
 .mdp-block.is-off{opacity:.5}
 .bk-head{display:flex; align-items:center; gap:6px; min-width:0}
 .bk-ico{width:16px; height:16px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:var(--sub)}
@@ -1837,7 +1855,14 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
 .mpop-vs-row .wr{margin-left:auto; display:inline-flex; align-items:baseline; gap:5px; white-space:nowrap; font-variant-numeric:tabular-nums}
 .mpop-vs-row .wr b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text)}
 /* [v84.38.15b id 461] 상대 전적 퍼센트 색 — 60% 이상 파랑 · 40% 이하 빨강 (다크/라이트 모두 선명하게 text 와 20% 섞음) */
-.mpop-vs-row .wr.is-high b{color:color-mix(in srgb, var(--blue) 80%, var(--text))}
+/* [v84.40.8b FixCode-0015·0016] 60%↑ 진한 파랑 · 55~59.9% 연한 파랑 · 40.1~45% 연한 빨강 · 40%↓ 빨강 */
+.mpop-vs-row .wr.is-high b{color:#1d6fff}
+/* [v84.40.11b FixCode-0022] 55~59.9% 파랑 — 이전 버전(color-mix(var(--blue) 45%, var(--text)))과
+   v84.40.10b(#3b82f6)의 중간값. 라이트: 이전 #294683 ↔ 10b #3b82f6 → 중간 #3264bd,
+   다크: 이전 #99b4ee ↔ #3b82f6 → 중간 #6a9bf2. 테마 변수를 그대로 써 두 테마 모두 중간이 된다. */
+.mpop-vs-row .wr.is-high-soft b{color:#3264bd;
+  color:color-mix(in srgb, #3b82f6 50%, color-mix(in srgb, var(--blue) 45%, var(--text)))}
+.mpop-vs-row .wr.is-low-soft b{color:color-mix(in srgb, var(--red) 45%, var(--text))}
 .mpop-vs-row .wr.is-low b{color:color-mix(in srgb, var(--red) 80%, var(--text))}
 .mpop-vs-row .wr em{font-style:normal; font-size:calc(10px * var(--fs)); font-weight:700; color:var(--mut)}
 .mpop-vs-row.is-none .none{margin-left:auto; font-size:calc(12px * var(--fs)); font-weight:700; color:var(--mut)}
@@ -1871,6 +1896,8 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
   color:var(--text); white-space:normal; word-break:keep-all;
   background:color-mix(in srgb, var(--bg-bar) 97%, transparent); border:1px solid var(--line-strong);
   box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.abc-tip{opacity:0; transform:translateY(3px); transition:opacity .18s ease, transform .18s ease} /* [FixCode-0014] 페이드 인/아웃 */
+.abc-tip.is-on{opacity:1; transform:none}
 .abc-tip[hidden]{display:none !important}
 
 /* ══════════════════════════════════════════════════════════════════
@@ -1933,6 +1960,8 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
 .synpop-row .p .pa{display:inline-flex; align-items:baseline; min-width:0}
 .synpop-row .p b{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .synpop-row .p i{font-style:normal; color:var(--mut); font-weight:800}
+.synpop-row.is-zero{opacity:.55}
+.synpop-row.is-zero .wr{color:var(--mut)}
 .synpop-row .g{font-size:calc(11px * var(--fs)); font-weight:800; color:var(--sub); white-space:nowrap; font-variant-numeric:tabular-nums}
 .synpop-row .wl{font-size:calc(12.5px * var(--fs)); font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums}
 .synpop-row .wl .w{color:var(--cyan)}
@@ -1969,6 +1998,16 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
 .synpop-sec.is-bad .wr .bar s{background:var(--warn)}
 .synpop-sec.is-nemesis .wr .bar s{background:var(--red)}
 .synpop-empty-line{padding:8px 4px; font-size:calc(11.5px * var(--fs)); font-weight:700; color:var(--mut)}
+/* [v84.41.11b FixCode-0042] 멤버 선택 줄 우측 정렬 컨트롤(판수/승률) */
+.synpop-memberrow{display:flex; align-items:flex-start; gap:8px}
+.synpop-memberrow .synpop-members{flex:1 1 auto; min-width:0}
+.synpop-sort{display:flex; flex:0 0 auto; gap:3px; margin-left:auto; padding:1px 0 3px}
+.synpop-sortbtn{appearance:none; cursor:pointer; font-family:inherit; font-size:calc(10.5px * var(--fs)); font-weight:800;
+  padding:5px 10px; border-radius:999px; color:var(--sub); white-space:nowrap;
+  background:color-mix(in srgb, var(--text) 4%, transparent); border:1px solid var(--line); transition:.15s ease}
+.synpop-sortbtn:hover{color:var(--text)}
+.synpop-sortbtn.on{color:var(--text); background:color-mix(in srgb, var(--mp) 20%, var(--card)); border-color:var(--mp);
+  box-shadow:0 0 calc(var(--glow)*10px) color-mix(in srgb, var(--mp) 26%, transparent)}
 .synpop-members{display:flex; flex-wrap:wrap; gap:5px; padding:1px 0 3px}
 .synpop-mchip{appearance:none; cursor:pointer; font-family:inherit; font-size:calc(10.5px * var(--fs)); font-weight:800;
   padding:5px 9px; border-radius:999px; color:var(--sub); white-space:nowrap;
@@ -2002,4 +2041,159 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
   border-color:color-mix(in srgb, var(--gold) 55%, transparent)}
 @media (max-height:820px){
   .mdp-ranknote{padding:4px 8px; font-size:calc(10px * var(--fs))}
+}
+
+/* 🎙 [v84.40.1b] 고스트밴픽왕 '브리핑' 하위 탭 — 다음 브리핑 타이머 목록 */
+.gb-head{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.gb-clock{margin-left:auto; font-weight:900; color:var(--gold); white-space:nowrap}
+.gb-body{gap:4px}
+.gb-row{display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:8px;
+  border:1px solid var(--line); background:color-mix(in srgb, var(--card) 70%, transparent);
+  font-size:calc(10px * var(--fs)); color:var(--sub)}
+.gb-row .gb-at{font-weight:900; color:var(--mut); min-width:34px; text-align:right}
+.gb-row .gb-label{flex:1 1 auto; color:var(--text); font-weight:800}
+.gb-row .gb-left{font-weight:900; color:var(--gold); white-space:nowrap}
+.gb-row.is-next{border-color:color-mix(in srgb, var(--gold) 62%, var(--line));
+  background:linear-gradient(95deg, color-mix(in srgb, var(--gold) 14%, transparent), color-mix(in srgb, var(--card) 82%, transparent) 62%);
+  box-shadow:0 0 14px color-mix(in srgb, var(--gold) 18%, transparent)}
+.gb-row.is-done{opacity:.45}
+.gb-row.is-done .gb-left{color:var(--mut)}
+
+/* ══════════════════════════════════════════════════════════════
+   🦊 [v84.40.3b id 511·512] 아리님 UI 수정 3건
+   1) 1600×900 레드팀 내부티어 잘림 2) VS 양쪽 여우 위치
+   3) 상대전적 '정보 없음' ↔ 전적 크로스 페이드
+   ══════════════════════════════════════════════════════════════ */
+/* 2) 가운데 MATCH UP 히어로는 상대전적 상자(.mpop-vs 세로 배치)와 클래스 이름이 겹쳐
+   여우가 VS 위아래로 쌓이던 것을 가로 배치로 되돌린다 — 블루 여우 왼쪽 · VS · 레드 여우 오른쪽 */
+.mpop-center .mpop-hero.mpop-vs{flex-direction:row; align-items:center; justify-content:center; gap:8px; padding:0}
+.mpop-center .mp-vs-crest{flex:0 0 auto}
+.mpop-center .vs-badge{flex:0 0 auto}
+/* 1) 1600×900 내부티어 잘림 — 블루팀 기준 우선(id 515 정정), 레드도 함께 확인.
+   양쪽 모두 줄 폭을 칸 안에 가두고, 내부티어 배지는 절대 줄지 않으며 티어 라벨·LP만 줄어들게 한다 */
+.mpop-tierline{width:100%; max-width:100%}
+.mpop-tierline em.mpop-inner{flex:0 0 auto}
+.mpop-tierline b{flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
+@media (max-width:1700px){
+  /* 1600×900 — 라인 박스 칸을 줄여 이름·티어 칸을 넓히고 배지 여백을 확보 */
+  .mpop-hero{grid-template-columns:62px minmax(0,1fr) 136px; gap:8px}
+  .mpop-tierline{gap:4px}
+  .mpop-tierline em{padding:2px 6px}
+  .mpop[data-side="blue"] .mpop-hero{padding:0 12px 0 14px}
+  .mpop[data-side="red"] .mpop-hero{padding:0 14px 0 12px}
+}
+/* 3) 상대전적 크로스 페이드 — 옛 내용이 겹쳐 사라지고 새 내용이 나타난다 (양방향) */
+.mpop-sec.best{position:relative}
+/* [v84.40.5b id 522-2] 위치는 JS 가 새 내용과 같은 자리·크기로 지정한다.
+   옛 내용의 원래 배치(flex 정렬 등)를 덮지 않아 '정보 없음' 글자가 어긋나지 않는다. */
+.mpop-vs-xfade-out{position:absolute; z-index:2; pointer-events:none; margin:0;
+  animation:mpopVsXfadeOut .28s ease forwards}
+.mpop-vs-xfade-in{animation:mpopVsXfadeIn .28s ease}
+@keyframes mpopVsXfadeOut{from{opacity:1} to{opacity:0}}
+@keyframes mpopVsXfadeIn{from{opacity:0} to{opacity:1}}
+html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in{animation:none}
+
+/* 🎙 [v84.40.4b id 516] 브리핑 하위 탭·색상 — 바위게 초록 / 유충·전령·바론 보라 / 용 빨강 */
+.gb-tabs{flex-wrap:wrap}
+/* [v84.40.6b id 531] 대포라인 색을 오브젝트 색보다 앞에 둔다 — 합쳐진 줄(오브젝트+대포)은
+   오브젝트 색상이 이긴다(JS 도 색상 클래스를 오브젝트 하나로만 붙인다) */
+.gb-row.gb-cannon .gb-label{color:#4da3ff}
+.gb-cannon-text{color:#4da3ff}  /* [v84.40.10b FixCode-0021 · 원 FixCode-0001] 합쳐진 줄에서 대포라인 글자만 파랑 */  /* [v84.40.5b id 522-1] 대포라인 파란색 */
+.gb-row.gb-cannon{border-left:3px solid #4da3ff}
+.gb-row.gb-crab .gb-label{color:#00a651}  /* [v84.40.5b id 522-3] 더 진한 초록 */
+.gb-row.gb-grub .gb-label,.gb-row.gb-herald .gb-label,.gb-row.gb-baron .gb-label{color:#b388ff}
+.gb-row.gb-dragon .gb-label{color:#ff5a5a}
+.gb-row.gb-crab{border-left:3px solid #00a651}
+.gb-row.gb-grub,.gb-row.gb-herald,.gb-row.gb-baron{border-left:3px solid #b388ff}
+.gb-row.gb-dragon{border-left:3px solid #ff5a5a}
+
+/* ══════════════════════════════════════════════════════════════
+   🚨 [v84.40.4b 긴급 정정 id 90012] 1280×720 텍스트·UI 깨짐 최우선 수정
+   원인: 3b의 1600용 3칸 히어로 규칙(max-width:1700px)이 파일 뒤쪽이라
+   1280용 2단 배치(max-width:1400px)를 덮어 이름·티어·라인 박스가 겹쳤다.
+   이 블록을 파일 맨 끝에 둬 1280에서는 2단 배치가 최종 적용되게 한다.
+   ══════════════════════════════════════════════════════════════ */
+@media (max-width:1400px){
+  /* 상세 헤더 — [역할 아이콘|이름·티어] / [주·부라인] 2단으로 되돌린다 */
+  .mpop{--h-hero:112px}
+  .mpop-hero{grid-template-columns:46px minmax(0,1fr); grid-template-rows:auto auto;
+    align-content:center; row-gap:4px; column-gap:8px; padding:6px 10px 7px 12px}
+  .mpop[data-side="blue"] .mpop-hero{padding:6px 10px 7px 12px}
+  .mpop[data-side="red"] .mpop-hero{padding:6px 12px 7px 10px}
+  .mpop-role{grid-area:1 / 1 / 3 / 2; width:46px; height:46px}
+  .mpop-id{grid-area:1 / 2 / 2 / 3; min-width:0; overflow:hidden}
+  .mpop-name{display:flex; align-items:baseline; gap:5px; min-width:0; white-space:nowrap}
+  .mpop-name b{font-size:calc(18px * var(--fs)); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .mpop-name span{font-size:calc(10.5px * var(--fs)); flex:0 0 auto; overflow:hidden; text-overflow:ellipsis}
+  .mpop-tierline{gap:4px; flex-wrap:nowrap; overflow:hidden; width:100%; max-width:100%}
+  .mpop-tier{width:21px; height:21px; flex:0 0 auto}
+  .mpop-tierline b{font-size:calc(11px * var(--fs)); white-space:nowrap; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .mpop-tierline em{font-size:calc(9.5px * var(--fs)); padding:1px 5px; flex:0 0 auto; white-space:nowrap}
+  /* 주·부라인 박스 — 아이콘·글자·판수가 겹치지 않게 한 줄로 압축 */
+  .mpop-lanes{grid-area:2 / 2 / 3 / 3; flex-direction:row; width:auto; gap:5px; min-width:0}
+  .mpop-lane{flex:1 1 0; min-width:0; gap:5px; padding:3px 7px; border-radius:9px}
+  .mpop-lane .ico{width:18px; height:18px}
+  .mpop-lane .ico svg{width:16px; height:16px}
+  .mpop-lane .tx{flex-direction:row; align-items:baseline; gap:4px; min-width:0}
+  .mpop-lane .tx i{font-size:calc(8.5px * var(--fs)); letter-spacing:0; white-space:nowrap}
+  .mpop-lane .tx b{font-size:calc(11.5px * var(--fs))}
+  .mpop-lane .g{font-size:calc(8.5px * var(--fs))}
+  /* 오른쪽 대기실 리스트 — 티어·LP가 두 줄로 깨지거나 잘리지 않게 */
+  .lobby-row{gap:4px; padding:2px 6px}
+  .lobby-row .rr-id{min-width:0; flex:1 1 auto}
+  .lobby-row .rr-name{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .lobby-row .rr-tier{flex:0 0 auto}
+  .lobby-row .rr-tx{flex-direction:row; align-items:baseline; gap:3px}
+  .lobby-row .rr-tx b,.lobby-row .rr-tx i{white-space:nowrap}
+}
+
+/* ══════════════════════════════════════════════════════════════
+   🦊 [v84.40.11b FixCode-0023~0026 → v84.40.12b FixCode-0029] 아리티어 배지 —
+   매치업(.ahri-tier-badge)·상세(.bd-ahri)·그래프 모달(.gm-badge.ahri)은 메인 카드와
+   같은 투명·테두리형 + 티어 글자색(0 보라·1 빨강·2 파랑·3 노랑·4 초록).
+   대기실 인원 리스트(.rr-inner.ahri)만 기존 채움 디자인 유지(hover 시 원래 내부티어).
+   표시 조건(구독+아리 프리셋)·값 판정은 JS, 여기서는 색만 바꾼다.
+   ══════════════════════════════════════════════════════════════ */
+.ahri-tier-badge{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  font-size:calc(10px * var(--fs)); font-weight:800; letter-spacing:.2px; line-height:1;
+  padding:3px 5px; border-radius:6px; white-space:nowrap; background:transparent;
+  border:1px solid color-mix(in srgb, currentColor 70%, transparent)}
+.mpop-name .ahri-tier-badge{align-self:center}
+.lobby-row .rr-inner.ahri{color:#fff; border-color:#9333ea;
+  background:linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)}
+.lobby-row .rr-inner.ahri.is-nopreset{color:var(--mut); font-weight:700;
+  font-size:calc(8.5px * var(--fs)); letter-spacing:0; background:transparent;
+  border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
+.mdp .bd-stack{display:inline-flex; flex-direction:column; align-items:stretch; gap:2px; flex:0 0 auto}
+.mdp .bd-ahri{background:transparent; letter-spacing:.3px;
+  border-color:color-mix(in srgb, currentColor 70%, transparent)}
+.mpop-tierline em.mpop-inner.ahri{background:transparent; border-color:color-mix(in srgb, currentColor 70%, transparent)}
+.mpop-tierline em.mpop-inner.ahri i{color:inherit; opacity:.78}
+.mdp .bd-ahri i{font-style:normal; font-weight:700; color:inherit; opacity:.78;
+  font-size:calc(9.5px * var(--fs)); letter-spacing:.2px}
+.gmodal-meta .gm-badge.ahri{background:transparent;
+  border-color:color-mix(in srgb, currentColor 70%, transparent)}
+.gmodal-meta .gm-badge.ahri i{color:inherit; opacity:.78}
+.ahri-lane-tier{flex:0 0 auto; white-space:nowrap; margin-left:0; padding:0 5px; border:1px solid color-mix(in srgb, currentColor 70%, transparent); border-radius:999px; background:transparent; font-size:calc(10px * var(--fs,1)); font-weight:800; line-height:1.5; vertical-align:1px}
+.ahri-lane-tier.ahri-t0{color:#a259e6}.ahri-lane-tier.ahri-t1{color:#f04452}.ahri-lane-tier.ahri-t2{color:#3e8ef7}.ahri-lane-tier.ahri-t3{color:#d9a400}.ahri-lane-tier.ahri-t4{color:#22a06b}
+.ahri-tier-badge.ahri-t0,.mdp .bd-ahri.ahri-t0,.mpop-tierline em.mpop-inner.ahri.ahri-t0,.gmodal-meta .gm-badge.ahri.ahri-t0{color:#a259e6}
+.ahri-tier-badge.ahri-t1,.mdp .bd-ahri.ahri-t1,.mpop-tierline em.mpop-inner.ahri.ahri-t1,.gmodal-meta .gm-badge.ahri.ahri-t1{color:#f04452}
+.ahri-tier-badge.ahri-t2,.mdp .bd-ahri.ahri-t2,.mpop-tierline em.mpop-inner.ahri.ahri-t2,.gmodal-meta .gm-badge.ahri.ahri-t2{color:#3e8ef7}
+.ahri-tier-badge.ahri-t3,.mdp .bd-ahri.ahri-t3,.mpop-tierline em.mpop-inner.ahri.ahri-t3,.gmodal-meta .gm-badge.ahri.ahri-t3{color:#d9a400}
+.ahri-tier-badge.ahri-t4,.mdp .bd-ahri.ahri-t4,.mpop-tierline em.mpop-inner.ahri.ahri-t4,.gmodal-meta .gm-badge.ahri.ahri-t4{color:#22a06b}
+.ahri-tier-badge.is-nopreset,.mdp .bd-ahri.is-nopreset,.mpop-tierline em.mpop-inner.ahri.is-nopreset,
+.gmodal-meta .gm-badge.ahri.is-nopreset{color:var(--mut); font-weight:700;
+  border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
+
+/* ══════════════════════════════════════════════════════════════════
+   🏗️ [v84.41.2b FixCode-0033] 부라인 박스 잘림 수정
+   부라인은 정규화로 최대 3개(4개·ALL은 전라인 1개)지만, 컨테이너가
+   카드 폭을 넘지 않게 풀고 박스가 유연하게 줄어들게 해 1600×900·
+   1920×1080 블루·레드 양끝에서도 경계 잘림이 없게 한다.
+   ══════════════════════════════════════════════════════════════════ */
+.mpop-lanes{min-width:0; max-width:100%}
+.mpop-sublanes{min-width:0; max-width:100%}
+.mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}
+@media (max-width:1400px){
+  .mpop-sublanes .mpop-lane{flex-basis:44px; width:44px; max-width:44px}
 }

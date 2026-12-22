@@ -225,6 +225,16 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-blue .wr-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--cyan) 55%, var(--blue)), var(--blue)); box-shadow:0 0 12px var(--blue)}
 .team-red .wr-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--warn) 55%, var(--red)), var(--red)); box-shadow:0 0 12px var(--red)}
 .wr-num{color:var(--text); font-size:calc(12px * var(--fs)); font-variant-numeric:tabular-nums}
+/* [v84.41.25b FixCode-0056] 아리전용 전투력 점·% — .wr-bar(overflow:hidden) 바깥 래퍼에 얹는다 */
+.wr-track-wrap{position:relative; flex:1 1 auto; overflow:visible; min-width:0}
+.wr-track-wrap .wr-bar{flex:none; width:100%}
+.wr-track-wrap.has-ahri-dot{margin-bottom:calc(15px * var(--fs))}
+.ahri-dot{position:absolute; top:50%; width:11px; height:11px; border-radius:50%;
+  background:#a855f7; border:2px solid #facc15; box-sizing:border-box; z-index:5;
+  transform:translate(-50%,-50%); pointer-events:none; box-shadow:0 0 6px rgba(168,85,247,.8)}
+.ahri-dot-num{position:absolute; top:calc(100% + 4px); z-index:5; transform:translateX(-50%);
+  font-size:calc(10px * var(--fs)); line-height:1.2; font-weight:800; color:#c084fc;
+  font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none}
 
 /* ── id 173 [2026-12-17 아리 요청] 메인 화면 RED TEAM 5인 카드 좌우반전 ──
    글자·숫자는 거울처럼 뒤집지 않는다 — 배치만 블루팀과 좌우 대칭:
@@ -272,6 +282,8 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .side-video,.side-poster{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 22%;
   -webkit-user-drag:none}
 .side-poster{display:none}
+/* [v84.41.7b FixCode-0038] 유미 영상 확대 · [v84.41.13b FixCode-0044] 얼굴이 가운데 오도록 오른쪽 이동(object-position X 하향) */
+.yuumi-video{transform:scale(1.35); object-position:5% 38%}
 html[data-anim="off"] .side-video{display:none}
 html[data-anim="off"] .side-poster{display:block}
 .side-veil{position:absolute; inset:0; pointer-events:none;
@@ -370,19 +382,29 @@ html[data-preset="ahri"] .bubble{display:none !important}
 
 /* ── 설정 서랍 ───────────────────────────────────────────── */
 .drawer-scrim{position:fixed; inset:0; background:rgba(3,6,12,.55); backdrop-filter:blur(2px); z-index:88}   /* 🏗️ [19차 id 260] 40 → 88: 매치업(45)·대기실 상세(60)보다 항상 위 */
-.drawer{position:fixed; top:0; right:0; bottom:0; width:min(420px, 92vw); z-index:89; display:flex; flex-direction:column;   /* 🏗️ [19차 id 260] 41 → 89 */
+.drawer{position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:min(920px, 94vw); height:min(780px, 92vh); z-index:89; display:flex; flex-direction:column; border-radius:16px; overflow:hidden;   /* 🏗️ [19차 id 260] 41 → 89 */
   /* 설정 서랍은 글자 크기(--fs)를 따라가지 않는다 — 슬라이더를 잡고 조절할 때 위 칸들이 커지며
      페이더가 손가락 밑에서 밀려나지 않게 항상 같은 자리·같은 크기로 고정한다. */
   --fs:1;
   font-size:14px;   /* body 의 calc(14px * --fs) 를 물려받지 않고 서랍 자체 글자 크기를 고정 */
-  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border-left:1px solid var(--line-strong);
-  box-shadow:-24px 0 60px rgba(0,0,0,.55); animation:slideIn .22s ease}
-@keyframes slideIn{from{transform:translateX(18px); opacity:.4} to{transform:none; opacity:1}}
+  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border:1px solid var(--line-strong);
+  box-shadow:0 24px 60px rgba(0,0,0,.55); animation:slideIn .22s ease}
+@keyframes slideIn{from{transform:translate(-50%,calc(-50% + 10px)); opacity:.4} to{transform:translate(-50%,-50%); opacity:1}}
 .drawer-head{display:flex; align-items:center; padding:16px 18px 12px; border-bottom:1px solid var(--line)}
 .drawer-head h2{margin:0; font-size:calc(15px * var(--fs)); font-weight:800}
 .x{margin-left:auto; background:transparent; border:0; color:var(--sub); font-size:15px; cursor:pointer; padding:4px 6px; border-radius:8px}
 .x:hover{background:var(--raised); color:var(--text)}
-.drawer-body{padding:14px 18px 24px; overflow:auto; display:flex; flex-direction:column; gap:18px}
+.drawer-main{display:flex; flex:1 1 auto; min-height:0}
+.set-tabs{flex:0 0 168px; display:flex; flex-direction:column; gap:4px; padding:14px 10px; border-right:1px solid var(--line); overflow:auto}
+.set-tab{display:flex; align-items:center; gap:8px; appearance:none; cursor:pointer; font-family:inherit; text-align:left;
+  font-size:12px; font-weight:700; color:var(--sub); background:transparent; border:1px solid transparent; border-radius:10px; padding:10px}
+.set-tab i{font-style:normal; flex:0 0 auto; width:16px; text-align:center}
+.set-tab:hover{color:var(--text); background:var(--raised)}
+.set-tab.on{color:var(--text); background:color-mix(in srgb, var(--accent) 18%, transparent); border-color:color-mix(in srgb, var(--accent) 45%, transparent)}
+.set-dot{margin-left:auto; width:7px; height:7px; border-radius:50%; background:var(--warn); flex:0 0 auto}
+.drawer-body{flex:1 1 auto; min-width:0; padding:14px 18px 24px; overflow:auto; display:flex; flex-direction:column; gap:18px}
+.set-block[data-set-tab]:not(.tab-on), #minimapBlock[data-set-tab]:not(.tab-on){display:none !important}
+@media (max-width:560px){ .set-tabs{flex-basis:56px; padding:14px 6px} .set-tab{justify-content:center; padding:10px 4px} .set-tab span{display:none} .set-dot{position:absolute; margin:0 0 18px 18px} }
 /* 🗺 [2026-12-17 아리 요청 7] 아리 프리셋 전용 슬라이더 묶음 — 서랍의 18px 간격을 그대로 잇는다 */
 .ari-only{display:flex; flex-direction:column; gap:18px; padding-left:10px; border-left:2px solid var(--accent)}
 /* [11차 id 195-1] 미니맵 브리핑 묶음(토글 + 아리 전용 슬라이더) — 서랍의 18px 간격을 그대로 잇는다 */
@@ -562,9 +584,7 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
   .coupang-body b{white-space:nowrap}
   .coupang-body em{white-space:nowrap}
 
-  /* 대기실 머리 — '행을 누르면 멤버 팝업' 안내가 인원 수와 겹치지 않게 말줄임 */
   .lobby-head{gap:5px}
-  .lobby-head em{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
   /* 레이더 카드 머리 — 제목·범례·확대 버튼이 한 줄에 안 들어가면 다음 줄로 내린다 */
   .radar-card header{flex-wrap:wrap; row-gap:1px; column-gap:6px}
@@ -856,3 +876,42 @@ html[data-preset="ahri"] .syn-lines p{font-size:calc(11.5px * var(--fs)); color:
 html[data-preset="ahri"] .syn-lines .syn-nm{font-weight:900; color:var(--text); letter-spacing:.1px}
 html[data-preset="ahri"] .syn-lines .syn-rec{color:var(--sub); font-weight:700}
 html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; color:var(--text)}
+
+/* ══════════════════════════════════════════════════════════════
+   🦊 [v84.40.11b FixCode-0023·0026 → v84.40.12b FixCode-0029] 아리티어·아리전용전투력 —
+   메인 카드(블루/레드) 및 동일 배지 스타일 적용처의 아리티어는 박스 안 빈 색
+   (투명·테두리형) + 티어 글자색(0 보라·1 빨강·2 파랑·3 노랑·4 초록).
+   대기실 인원 리스트(.rr-inner.ahri, popup.css)는 기존 채움 디자인 유지.
+   배지가 하나 더 붙어도 이름만 줄어들게(.name flex shrink) 칸을 지킨다.
+   ══════════════════════════════════════════════════════════════ */
+.name{min-width:0; flex:0 1 auto}
+.itier.ahri{background:transparent; box-shadow:none;
+  border-color:color-mix(in srgb, currentColor 70%, transparent)}
+.itier.ahri.ahri-t0{color:#a259e6}
+.itier.ahri.ahri-t1{color:#f04452}
+.itier.ahri.ahri-t2{color:#3e8ef7}
+.itier.ahri.ahri-t3{color:#d9a400}
+.itier.ahri.ahri-t4{color:#22a06b}
+.itier.ahri.is-nopreset{color:var(--mut); font-weight:700;
+  border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
+.power-pill.ahri{border-color:#9333ea;
+  background:linear-gradient(180deg, color-mix(in srgb, #a855f7 38%, transparent),
+    color-mix(in srgb, #db2777 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #a855f7 40%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14)}
+.power-pill.ahri i{color:#e9d5ff; text-shadow:0 0 8px color-mix(in srgb, #a855f7 80%, transparent)}
+.team-red .power-pill.ahri{border-color:#9333ea;
+  background:linear-gradient(180deg, color-mix(in srgb, #a855f7 38%, transparent),
+    color-mix(in srgb, #db2777 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #a855f7 40%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14)}
+.team-red .power-pill.ahri i{color:#e9d5ff}
+.tp-team li i.tp-ahri,.tp-cap .tp-ahri{font-weight:800; border-radius:5px;
+  padding:1px 5px; background:transparent;
+  border:1px solid color-mix(in srgb, currentColor 70%, transparent)}
+.tp-ahri.ahri-t0{color:#a259e6}
+.tp-ahri.ahri-t1{color:#f04452}
+.tp-ahri.ahri-t2{color:#3e8ef7}
+.tp-ahri.ahri-t3{color:#d9a400}
+.tp-ahri.ahri-t4{color:#22a06b}
+.tp-ahri.is-nopreset{color:var(--mut); font-weight:700; border-style:dashed}

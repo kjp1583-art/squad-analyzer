@@ -14,6 +14,10 @@ datas += [('voice/*.wav', 'voice')]   # 🔊 스펠 타이머 음성(포지션×
 #    디렉터리를 통째로 넣는다(글롭 'web_ui/*' 로 하면 assets 하위가 빠져 화면이 빈 채로 뜼다).
 #    빠지면 웹 모드가 '자산 없음'으로 저사양 모드에 떨어진다(크래시는 없지만 신화면이 안 나온다).
 datas += [('web_ui', 'web_ui')]
+# 🦊 [v84.40.11b FixCode-0023~0026] 아리 데이터 프리셋 번들 스냅샷(152명) — 빠지면 아리전용 배지가 통째로 안 뜬다
+datas += [('ahri_preset.json', '.')]
+# [v84.41.24b FixCode-0055] 예상 승률 음원 50% 초기 시딩 4종
+datas += [('winrate_audio/*.mp3', 'winrate_audio')]
 # 🧪 [24차] 테스트 빌드 표식 — 파일이 있을 때만 번들(_internal)에 넣어 자동 업데이트를 막는다.
 #    정식 릴리스 빌드에는 파일이 없어 표식 없이 나간다.
 import os as _os
@@ -35,17 +39,23 @@ if _g.glob('voice_ari/spell/*.mp3'):
 # 🎙 [v84.00] Heeッ 보이스 — 브리핑 42종 + 스펠 10종(mp3). 설정에서 'Heeッ'를 고른 사람만 재생된다.
 if _g.glob('voice_hee/brief/*.mp3'):
     datas += [('voice_hee/brief/*.mp3', 'voice_hee/brief')]
+if _g.glob('voice_hee/preset/*.mp3'):
+    datas += [('voice_hee/preset/*.mp3', 'voice_hee/preset')]
 if _g.glob('voice_hee/spell/*.mp3'):
     datas += [('voice_hee/spell/*.mp3', 'voice_hee/spell')]
 # 🎙 [v84.20] 겨울 보이스 — 브리핑 42종 + 스펠 10종(mp3). 설정에서 '겨울'을 고른 사람만 재생된다.
 if _g.glob('voice_winter/brief/*.mp3'):
     datas += [('voice_winter/brief/*.mp3', 'voice_winter/brief')]
+if _g.glob('voice_winter/preset/*.mp3'):
+    datas += [('voice_winter/preset/*.mp3', 'voice_winter/preset')]
 if _g.glob('voice_winter/spell/*.mp3'):
     datas += [('voice_winter/spell/*.mp3', 'voice_winter/spell')]
 # 🎙 [v84.03] 기본 보이스 팩(하윤 Hayoon) — 브리핑 42종 + 스펠 10종(mp3). 설정 기본값이 이 팩이다.
 #    빠지면 exe 에서 브리핑이 조용히 아리 음성(또는 무음)으로 떨어진다. 빌드 후 zip 안 52개를 확인할 것.
 if _g.glob('voice_default/brief/*.mp3'):
     datas += [('voice_default/brief/*.mp3', 'voice_default/brief')]
+if _g.glob('voice_default/preset/*.mp3'):
+    datas += [('voice_default/preset/*.mp3', 'voice_default/preset')]
 if _g.glob('voice_default/spell/*.mp3'):
     datas += [('voice_default/spell/*.mp3', 'voice_default/spell')]
 # 🚦 [v84.03] 기본 팩은 반드시 52개(42+10)가 번들돼야 한다 — 모자라면 '성공'으로 릴리스되면서

@@ -41,7 +41,7 @@ _WEBVIEW2_KEYS = (
 SETTING_KEYS = (
     "theme", "theme_image_dim", "web_accent", "web_opacity", "web_glow", "web_font_scale",
     "web_animation", "web_pos_view", "voice_pack", "spell_voice_pack", "voice_volume", "show_synergy",
-    "web_side_art", "web_hide_synergy", "web_hide_radar", "brief_preset", "display_preset", "ui_mode", "web_frameless",
+    "web_side_art", "web_yuumi_art", "web_ahri_bgm_paused", "web_yuumi_bgm_paused", "web_memo_text", "web_memo_open", "web_hide_synergy", "web_hide_radar", "brief_preset", "display_preset", "ui_mode", "web_frameless",
     # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격(10~60초, 5초 단위, 기본 30초)
     "minimap_brief", "minimap_interval",
     # 🔊 [2026-12-17 아리님 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 기본 100)
@@ -77,6 +77,13 @@ def win_preset_key(value, default="auto"):
     return WIN_PRESET_LEGACY.get(k, default)
 
 
+def centered_preset_pos(x, y, w, h, tw, th):
+    """🖥 [v84.40.6b id 529] 프리셋 적용 시 왼쪽 상단이 아니라 창 가운데를 기준으로 크기를 바꾼다.
+       지금 창(x,y,w,h)의 중심이 그대로 유지되는 새 왼쪽 상단 좌표를 돌려준다(순수 함수)."""
+    return (int(round(float(x) + (float(w) - float(tw)) / 2.0)),
+            int(round(float(y) + (float(h) - float(th)) / 2.0)))
+
+
 # 🎨 [2026-12-16 아리 요청] 설정 서랍 「기본값으로 돌아가기」가 되돌리는 일반 모드 UI 기본값.
 #   화면 모드(ui_mode)는 앱 재시작이 필요하므로 건드리지 않는다.
 RESET_SETTINGS = {
@@ -89,6 +96,9 @@ RESET_SETTINGS = {
     "web_animation": True,
     "web_pos_view": True,
     "web_side_art": False,
+    "web_yuumi_art": False,   # [v84.41.7b FixCode-0038] 유미 일러스트
+    "web_ahri_bgm_paused": False,   # [v84.41.15b FixCode-0046] 아리 BGM 일시정지 기억
+    "web_yuumi_bgm_paused": False,  # [v84.41.15b FixCode-0046] 유미 BGM 일시정지 기억
     "voice_pack": "default",
     "voice_volume": 100,
     "brief_preset": "normal",
@@ -247,7 +257,11 @@ def clean_settings(patch):
             out[k] = _int(v, 80, 140, 100)
         elif k in ("voice_volume", "minimap_volume", "obj_brief_volume"):
             out[k] = _int(v, 0, 100, 100)
-        elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art",
+        elif k == "web_memo_text":
+            # [v84.41.17b FixCode-0048] 메모장 영속 저장 — config.json 에 그대로 보관(상한 20000자)
+            out[k] = str(v or "")[:20000]
+        elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art", "web_yuumi_art",
+                   "web_ahri_bgm_paused", "web_yuumi_bgm_paused", "web_memo_open",
                    "web_hide_synergy", "web_hide_radar"):
             b = _bool(v)
             if b is None:
@@ -479,8 +493,22 @@ class WebApi:
             # 🖥 [23차 id 287] 하한이 1180×720이면 최소 프리셋(1024×576)이 막힌다
             tw = max(WIN_MIN_SIZE[0], min(3840, int(tw)))
             th = max(WIN_MIN_SIZE[1], min(2160, int(th)))
+            # 🖥 [v84.40.6b id 529] 왼쪽 상단 고정이 아니라 창 가운데 기준으로 크기 변경 —
+            #   resize 전에 지금 중심을 재고, resize 뒤 그 중심에 맞춰 move 한다.
+            #   위치를 못 읽는 창(테스트 가짜 창 등)은 종전처럼 resize 만 한다.
+            _pos = None
+            try:
+                _pos = centered_preset_pos(w.x, w.y, w.width, w.height, tw, th)
+            except Exception:
+                _pos = None
             w.resize(tw, th)
-            return {"ok": True, "preset": k, "size": [tw, th]}
+            if _pos is not None:
+                try:
+                    w.move(_pos[0], _pos[1])
+                except Exception:
+                    _pos = None
+            return {"ok": True, "preset": k, "size": [tw, th],
+                    "pos": list(_pos) if _pos is not None else None}
         except Exception as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 

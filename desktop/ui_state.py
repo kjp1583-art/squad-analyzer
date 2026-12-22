@@ -50,11 +50,34 @@ POS_KEY = {"TOP": "TOP", "JUNGLE": "JUNGLE", "MIDDLE": "MID",
            "BOTTOM": "ADC", "UTILITY": "SUPPORT", "NONE": "NONE"}
 POS_LABEL = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
              "BOTTOM": "원딜", "UTILITY": "서폿", "NONE": "선택안함"}
-TIER_LABEL = {"IRON": "아이언", "BRONZE": "브론즈", "SILVER": "실버", "GOLD": "골드",
-              "PLATINUM": "플래티넘", "EMERALD": "에메랄드", "DIAMOND": "다이아",
-              "MASTER": "마스터", "GRANDMASTER": "그랜드마스터", "CHALLENGER": "챌린저",
+
+
+def normalize_sub_pos_list(subs, main_pos=None):
+    """[v84.41.2b FixCode-0033] 부라인 표시 정규화 — squad_analyzer 정본과 동일 순서.
+       ① 주라인 제거 → ② 중복 제거 → ③ ALL 포함 시 ['ALL'] → ④ 고유 4개 이상이면 ['ALL']."""
+    main = str(main_pos or "").strip().upper()
+    out = []
+    for _k in (subs or []):
+        k = str(_k or "").strip().upper()
+        if k == "전라인":
+            k = "ALL"
+        if k not in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "ALL"):
+            continue
+        if k == main:
+            continue
+        if k not in out:
+            out.append(k)
+    if "ALL" in out or len(out) >= 4:
+        return ["ALL"]
+    return out
+
+
+# [v84.41.12b FixCode-0043] 솔랭 티어 표시는 영문 약어로 통일한다(에메랄드=E 포함).
+TIER_LABEL = {"IRON": "I", "BRONZE": "B", "SILVER": "S", "GOLD": "G",
+              "PLATINUM": "P", "EMERALD": "E", "DIAMOND": "D",
+              "MASTER": "M", "GRANDMASTER": "GM", "CHALLENGER": "C",
               "UNRANKED": "언랭"}
-# 🎖 [23차 id 297] 아이언~다이아몬드는 디비전 숫자까지 붙여 표시한다(플래티넘 4).
+# 🎖 [23차 id 297] 아이언~다이아몬드는 디비전 숫자까지 붙여 표시한다(P 4).
 #    마스터 이상·언랭은 디비전이 없으므로 티어명만. rank 는 LCU division / Riot rank 의
 #    로마숫자(I~IV)나 숫자(1~4) 어느 쪽이 와도 받는다.
 TIER_DIVISION_TIERS = ("IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND")
@@ -63,7 +86,7 @@ TIER_DIVISION_NUM = {"I": "1", "II": "2", "III": "3", "IV": "4",
 
 
 def tier_label(tier, rank=""):
-    """티어 코드 + 디비전(rank) → 표시 이름. 예: ('PLATINUM', 'IV') → '플래티넘 4'."""
+    """티어 코드 + 디비전(rank) → 표시 이름. 예: ('PLATINUM', 'IV') → 'P 4'."""
     label = TIER_LABEL.get(tier, "")
     if tier in TIER_DIVISION_TIERS:
         num = TIER_DIVISION_NUM.get(str(rank or "").strip().upper(), "")
@@ -470,7 +493,12 @@ def settings_json(cfg, mode="web"):
         "glow": int(_clamp(_num(cfg.get("web_glow", 70), 70), 0, 100)),
         "fontScale": int(_clamp(_num(cfg.get("web_font_scale", 100), 100), 80, 140)),
         "animation": bool(cfg.get("web_animation", True)),
-        "sideArt": bool(cfg.get("web_side_art", False)),
+        "sideArt": bool(cfg.get("web_side_art", False)) and not bool(cfg.get("web_yuumi_art", False)),  # 상호배타(둘 다 true 인 옛 값은 유미 우선)
+        "yuumiArt": bool(cfg.get("web_yuumi_art", False)),   # [v84.41.7b FixCode-0038]
+        "ahriBgmPaused": bool(cfg.get("web_ahri_bgm_paused", False)),   # [v84.41.15b FixCode-0046]
+        "yuumiBgmPaused": bool(cfg.get("web_yuumi_bgm_paused", False)), # [v84.41.15b FixCode-0046]
+        "memoText": str(cfg.get("web_memo_text") or "")[:20000],  # [v84.41.17b FixCode-0048]
+        "memoOpen": bool(cfg.get("web_memo_open", False)),        # [v84.41.17b FixCode-0048]
         "posView": bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True))),
         "voicePack": pack,
         "voiceVolume": int(_clamp(_num(cfg.get("brief_volume", cfg.get("voice_volume", 100)), 100), 0, 100)),
@@ -644,15 +672,19 @@ def member_json(slot, detail=None):
                      "winRate": round(_num(wr, 0.0), 1) if wr is not None else None})
 
     _allowed_pos = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY", "ALL")
-    sub_list = []
-    for _k in (d.get("subPosList") or []):
-        _k = _s(_k, 12).upper()
-        if _k in _allowed_pos and _k not in sub_list:
-            sub_list.append(_k)
     internal = _s(d.get("internalTier") or "", 8)
     if internal == "0": internal = "휴면"      # 0티어 폐지 — 옛 값은 휴면으로 본다
     main_pos = (_s(d.get("mainPos") or slot.get("pos") or "NONE", 12).upper() or "NONE")
     sub_pos = (_s(d.get("subPos") or "NONE", 12).upper() or "NONE")
+    # [FixCode-0033] 주라인 제거·ALL/4개 축약 — 목록이 비면 subPos 폴백도 같은 규칙
+    sub_list = normalize_sub_pos_list(d.get("subPosList") or [], main_pos)
+    if not sub_list and sub_pos in _allowed_pos:
+        sub_list = normalize_sub_pos_list([sub_pos], main_pos)
+    sub_label = _s(d.get("subPosLabel") or "", 12)
+    if sub_list == ["ALL"]:
+        sub_pos, sub_label = "ALL", "전라인"
+    elif sub_list:
+        sub_pos = sub_list[0]
     # 🎨 [10차 id 188] 라인별 상세(판수·비중·승률·KDA/DPM/KP·모스트픽·고승률픽) + 최근 10판
     lanes = {}
     for key, L in (d.get("lanes") or {}).items():
@@ -703,6 +735,16 @@ def member_json(slot, detail=None):
                 ent[kind] = None
         if ent["all"] or ent["pos"]:
             vs[_s(opp, 60)] = ent
+    # [v84.41.8b FixCode-0039] laneGames 는 작은 배지(주라인) 기준 판수 —
+    #   선언 주라인(main_pos)의 lanes 판수, 없으면 코어가 준 주라인 판수.
+    #   큰 아이콘(배정 라인)은 pos/posLabel 이 따로 담당한다.
+    _main_lane = lanes.get(main_pos) if isinstance(lanes, dict) else None
+    if isinstance(_main_lane, dict) and int(_num(_main_lane.get("games"), 0)) > 0:
+        _main_lane_games = int(_num(_main_lane.get("games"), 0))
+    elif d.get("laneGames") is not None:
+        _main_lane_games = int(_num(d.get("laneGames"), 0)) or None
+    else:
+        _main_lane_games = None
     recent = []
     for r in (d.get("recent") or [])[-10:]:
         if not isinstance(r, dict):
@@ -717,9 +759,9 @@ def member_json(slot, detail=None):
         "records": _s(slot.get("records") or "", 80), "games": int(_num(slot.get("games"), 0)),
         "internalTier": internal, "internalRank": INTERNAL_TIER_RANK.get(internal, 99),
         "mainPos": main_pos, "mainPosLabel": _s(d.get("mainPosLabel") or slot.get("posLabel") or "", 12),
-        "subPos": sub_pos, "subPosLabel": _s(d.get("subPosLabel") or "", 12),
-        "subPosList": sub_list[:5] or ([sub_pos] if sub_pos in _allowed_pos else []),
-        "laneGames": int(_num(d.get("laneGames"), 0)) if d.get("laneGames") is not None else None,
+        "subPos": sub_pos, "subPosLabel": sub_label,
+        "subPosList": sub_list,
+        "laneGames": _main_lane_games,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
         "champScopes": scopes,
@@ -760,17 +802,25 @@ def lobby_json(blue_slots, red_slots, members):
             if not isinstance(slot, dict) or slot.get("empty"):
                 continue
             m = (members or {}).get(slot.get("name")) or {}
+            _main = {"MID": "MIDDLE", "ADC": "BOTTOM", "SUPPORT": "UTILITY"}.get(
+                str(m.get("mainPos") or slot.get("pos") or "NONE").upper(),
+                str(m.get("mainPos") or slot.get("pos") or "NONE").upper())
+            _subs = normalize_sub_pos_list(
+                m.get("subPosList") or ([m.get("subPos")] if m.get("subPos") else []), _main)
             out.append({
                 "name": m.get("name") or _s(slot.get("name"), 60), "side": side, "idx": i,
                 "pos": m.get("pos") or slot.get("pos") or "NONE",
                 "posKey": slot.get("posKey") or "NONE",
                 "posLabel": m.get("posLabel") or slot.get("posLabel") or "",
                 "internalTier": m.get("internalTier") or "",
-                "internalRank": m.get("internalRank", 99),
-                "mainPos": m.get("mainPos") or slot.get("pos") or "NONE",
+                # [v84.41.21b FixCode-0052] rank 결측 시 티어 문자열에서 복원
+                "internalRank": (m.get("internalRank") if isinstance(m.get("internalRank"), (int, float))
+                                 else INTERNAL_TIER_RANK.get(str(m.get("internalTier") or "").strip(), 99)),
+                "mainPos": _main,
                 "mainPosLabel": m.get("mainPosLabel") or slot.get("posLabel") or "",
-                "subPos": m.get("subPos") or "NONE", "subPosLabel": m.get("subPosLabel") or "",
-                "subPosList": list(m.get("subPosList") or []),
+                "subPos": _subs[0] if _subs else "NONE",
+                "subPosLabel": "전라인" if _subs == ["ALL"] else (m.get("subPosLabel") or ""),
+                "subPosList": _subs,
                 "tier": m.get("tier") or slot.get("tier") or "UNRANKED",
                 "tierLabel": m.get("tierLabel") or slot.get("tierLabel") or "",
                 "tierRank": LOL_TIER_RANK.get(
@@ -817,8 +867,22 @@ def ghost_json(ghost, pro=None):
     g = ghost if isinstance(ghost, dict) else {}
     _pro = bool(pro) if pro is not None else bool(g.get("pro", False))
     ready = bool(g.get("ready", bool(g.get("bans") or g.get("picks"))))
+    _bf = g.get("briefing") if isinstance(g.get("briefing"), dict) else {}
+    # 🎙 [회의 id 212] 타이머 판정은 백엔드 단일 출처 — isInGame/source/startedAt 을 그대로 통과시킨다
+    _briefing = {"isInGame": bool(_bf.get("isInGame")),
+                 "source": _s(_bf.get("source"), 10) if _bf.get("source") in ("live", "demo") else "",
+                 "startedAt": _num(_bf.get("startedAt"), 0),
+                 "gameTime": _num(_bf.get("gameTime"), 0) if _bf.get("gameTime") is not None else None,
+                 "gameTimeAt": _num(_bf.get("gameTimeAt"), 0),
+                 # [v84.40.11b FixCode-0028] 처치 확정 타이머(용·바론) — spawn None=타입 미상
+                 "dynTimers": [{"cat": _s(d.get("cat"), 10), "label": _s(d.get("label"), 10),
+                                "spawn": (_num(d.get("spawn"), 0) if d.get("spawn") is not None else None),
+                                "killAt": _num(d.get("killAt"), 0),
+                                "unknown": bool(d.get("unknown"))}
+                               for d in (_bf.get("dynTimers") or [])[:4] if isinstance(d, dict)]}
     if not ready:
         return {"ready": False, "pro": _pro, "title": "고스트밴픽왕",
+                "briefing": _briefing,
                 "note": _s(g.get("note") or "밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.", 140)}
     def _card(c, rank):
         if not isinstance(c, dict): return None
@@ -860,6 +924,7 @@ def ghost_json(ghost, pro=None):
         "noban": ({"champ": _s(nb.get("champ"), 30), "eng": _s(nb.get("eng"), 30),
                    "icon": _s(nb.get("icon"), 200), "why": _s(_na_word(nb.get("why")), 60)} if nb and nb.get("champ") else None),
         "backtest": (g.get("backtest") if isinstance(g.get("backtest"), dict) else None),
+        "briefing": _briefing,
     }
     return out
 

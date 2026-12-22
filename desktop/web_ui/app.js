@@ -52,7 +52,7 @@
   const VOICE_PREVIEW_FILE = 'brief/01_우리탑_3연승.mp3';
   const DEMO_DEFAULTS = {
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
-    animation: true, sideArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
+    animation: true, sideArt: false, yuumiArt: false, ahriBgmPaused: false, yuumiBgmPaused: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
     minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
   };
@@ -63,6 +63,7 @@
     demo: false,
     anim: true,
     sideArt: false,
+    yuumiArt: false,
     timer: 0,
     inflight: false,
     snap: null,
@@ -98,11 +99,11 @@
   // ── 설정 미리보기 / 설정 저장 (🖥 아리 요청 1·2·3) ───────────────
   //   서랍 안에서 바꾼 값은 화면에만 먼저 반영하고(미리보기), 「설정 저장」을 눌러야 config.json 에 쓴다.
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
-                          'sideArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
+                          'sideArt', 'yuumiArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
                           'winPreset', 'startTab', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
-    fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art',
+    fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art', yuumiArt: 'web_yuumi_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
     briefPreset: 'brief_preset', displayPreset: 'display_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
     minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
@@ -112,6 +113,26 @@
   // 🧭 [22차 id 275] 시작 탭 값 — 서버(ui_mode.START_TABS)와 같다. 'auto' = 마지막에 보던 탭.
   const START_TABS = ['auto', 'lobby', 'synergy', 'ghost', 'memo', 'none'];
   const KEY_FIELD = Object.keys(FIELD_KEY).reduce((m, k) => { m[FIELD_KEY[k]] = k; return m; }, {});
+
+  // [v84.41.16b FixCode-0047] 설정창 5탭 — 필드별 소속 탭(미저장 점 표시용)
+  const SET_TABS = ['screen', 'bgm', 'voice', 'display', 'advanced'];
+  const FIELD_TAB = { theme: 'screen', accent: 'screen', opacity: 'screen', glow: 'screen', fontScale: 'screen',
+    animation: 'screen', winPreset: 'screen', uiMode: 'screen', sideArt: 'bgm', yuumiArt: 'bgm',
+    voicePack: 'voice', voiceVolume: 'voice', briefPreset: 'voice', minimapBrief: 'voice',
+    minimapInterval: 'voice', minimapVolume: 'voice', objBriefVolume: 'voice',
+    posView: 'display', displayPreset: 'display', startTab: 'display' };
+  function selectSetTab(name) {
+    if (SET_TABS.indexOf(name) < 0) name = 'screen';
+    S.setTab = name;
+    try { localStorage.setItem('sa-set-tab', name); } catch (e) {}
+    document.querySelectorAll('[data-set-tab-btn]').forEach((b) => {
+      const on = b.dataset.setTabBtn === name;
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-set-tab]').forEach((el) => {
+      el.classList.toggle('tab-on', el.dataset.setTab === name);
+    });
+  }
 
   function settingsOf() {
     return (S.snap && S.snap.settings) || S.settings || {};
@@ -127,6 +148,7 @@
       fontScale: st.fontScale == null ? 100 : Number(st.fontScale),
       animation: !!st.animation,
       sideArt: !!st.sideArt,
+      yuumiArt: !!st.yuumiArt,
       posView: st.posView !== false,
       voicePack: st.voicePack || 'default',
       voiceVolume: st.voiceVolume == null ? 100 : Number(st.voiceVolume),
@@ -160,6 +182,13 @@
     const btn = $('#saveSettingsBtn');
     if (btn) { btn.disabled = !S.dirty; btn.classList.toggle('is-dirty', S.dirty); }
     show($('#dirtyNote'), S.dirty);
+    document.querySelectorAll('[data-set-tab-btn]').forEach((b) => {
+      const dot = b.querySelector('.set-dot');
+      if (!dot) return;
+      const dirty = !!(S.draft && S.savedSnapshot && SETTING_FIELDS.some((f) =>
+        FIELD_TAB[f] === b.dataset.setTabBtn && String(S.draft[f]) !== String(S.savedSnapshot[f])));
+      dot.hidden = !dirty;
+    });
   }
 
   // 화면 즉시 반영(파이썬 왕복을 기다리지 않는다 — 슬라이더·색을 끌 때 바로 보이도록)
@@ -174,6 +203,7 @@
     if (patch.web_font_scale != null) root.setProperty('--fs', patch.web_font_scale / 100);
     if (patch.web_animation != null) setAnim(!!patch.web_animation, false);
     if (patch.web_side_art != null) setSideArt(!!patch.web_side_art, false);
+    if (patch.web_yuumi_art != null) setYuumiArt(!!patch.web_yuumi_art, false);
     if (patch.voice_volume != null && S.voiceAudio) {
       const v = Math.max(0, Math.min(100, Number(patch.voice_volume)));
       S.voiceAudio.volume = v / 100;
@@ -186,6 +216,11 @@
   }
 
   function setDraft(patch) {
+    // [v84.41.7b 반려 보완] 아리·유미 일러스트 상호배타 — 초안에서도 반대 키를 함께 끈다.
+    //   안 끄면 둘 다 true 로 저장돼 syncControls 가 매번 서로를 꺼 영상·BGM 이 0초로 리셋된다.
+    patch = Object.assign({}, patch);
+    if (patch.web_yuumi_art) patch.web_side_art = false;
+    else if (patch.web_side_art) patch.web_yuumi_art = false;
     if (!S.draft) S.draft = settingsToDraft(settingsOf());
     const next = {};
     Object.keys(patch).forEach((k) => { const f = KEY_FIELD[k]; if (f) next[f] = patch[k]; });
@@ -339,6 +374,7 @@
           <!-- 🎖 [21차 id 271] 닉네임 옆 내부티어(1下) + 솔랭 티어(엠블럼 + 다이아 · 91LP / 언랭)
                블루는 좌→우, 레드는 CSS(.team-red .name-row row-reverse)로 좌우 대칭 그대로 뒤집힌다. -->
           <span class="itier" data-itier hidden></span>
+          <span class="itier ahri" data-ahri-itier hidden aria-label="아리티어"></span>
           <span class="stier" data-stier hidden>
             <img class="stier-emblem" data-stier-img alt="" loading="lazy">
             <b data-stier-label></b><i data-stier-lp></i>
@@ -383,6 +419,21 @@
     const st = settingsOf();
     return st && st.displayPreset === 'ahri' ? 'ahri' : 'yumi';
   }
+  // 🦊 [v84.40.11b FixCode-0023~0026] 아리전용내부티어·전투력 표시 조건 —
+  //   고스트밴픽왕 구독(app.pro) + 아리 데이터 프리셋일 때만. 값은 스냅샷 ahriTier/ahriPower
+  //   (백엔드 번들 스냅샷 매칭, 외부인은 빈 값이라 배지 자체가 안 뜬다).
+  function ahriPresetOn() {
+    return displayPresetOf() === 'ahri' && !!(S.snap && S.snap.app && S.snap.app.pro);
+  }
+  // 🦊 [v84.40.12b FixCode-0029] 아리티어 배지 티어색 클래스 — 0 보라·1 빨강·2 파랑·3 노랑·4 초록
+  function ahriTierCls(v) {
+    const m = /^([0-4])/.exec(String(v || '').trim());
+    return m ? ' ahri-t' + m[1] : '';
+  }
+  // [FixCode-0031①] 비프리셋은 빈칸이 아니라 '프리셋 없음'으로 표시한다(백엔드 판정 플래그)
+  function ahriMissingOf(obj) {
+    return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
+  }
   function champChips(list, kind, limit) {
     if (!list || !list.length) return '';
     const items = list.slice(0, limit || 5).map((c) => {
@@ -424,7 +475,7 @@
 
   function renderSlot(el, slot) {
     if (!el || !slot) return;
-    const sig = JSON.stringify([slot, displayPresetOf()]);
+    const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn()]);
     if (el._sig === sig) return;
     el._sig = sig;
 
@@ -467,10 +518,24 @@
           const ico = document.createElement('i');
           ico.textContent = '⚔';
           const val = document.createElement('b');
-          val.textContent = String(slot.power);
+          val.textContent = Number(slot.power).toFixed(1);  // [v84.40.10b FixCode-0019] 전투력 소수점 1자리
           // [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 제거 — 아이콘+수치만
           pill.append(ico, val);
           sub.appendChild(pill);
+        }
+        // 🦊 [v84.40.11b FixCode-0023] 아리전용전투력 — 기존 전투력 알약과 같은 크기·모양, 색만 다르게.
+        //   (0029 투명·티어색은 내부티어 배지만 — 전투력 알약 디자인은 유지)
+        //   블루는 전투력 오른쪽, 레드는 .sub row-reverse 로 전투력 왼쪽(대칭). 소수점 1자리(FixCode-0019 동일).
+        if (ahriPresetOn() && slot.ahriPower != null) {
+          const apill = document.createElement('span');
+          apill.className = 'power-pill ahri';
+          apill.setAttribute('aria-label', '아리전용전투력');
+          const aico = document.createElement('i');
+          aico.textContent = '⚔';
+          const aval = document.createElement('b');
+          aval.textContent = Number(slot.ahriPower).toFixed(1);
+          apill.append(aico, aval);
+          sub.appendChild(apill);
         }
         if (!sub.childNodes.length) sub.textContent = '기록 없음';
       }
@@ -486,6 +551,18 @@
       it.classList.toggle('it1', /^1/.test(v));
       it.classList.toggle('it2', /^2/.test(v));
       it.classList.toggle('it3', /^3/.test(v));
+    }
+    // 🦊 [v84.40.11b FixCode-0023 → v84.40.12b FixCode-0029] 아리티어 — 내부티어와 솔랭티어 사이
+    //   (레드는 대칭 위치). 박스 안은 빈 색(투명·테두리형), 글자색만 티어별(0 보라~4 초록).
+    //   [FixCode-0031①] 비프리셋은 '프리셋 없음'으로 표시한다.
+    const ait = $('[data-ahri-itier]', el);
+    if (ait) {
+      const av = (!slot.empty && ahriPresetOn()) ? String(slot.ahriTier || '').trim() : '';
+      const missing = !slot.empty && ahriMissingOf(slot);
+      ait.textContent = av || (missing ? '프리셋 없음' : '');
+      ait.hidden = !av && !missing;
+      ait.dataset.tier = av;
+      ait.className = 'itier ahri' + ahriTierCls(av) + (missing ? ' is-nopreset' : '');
     }
     const st = $('[data-stier]', el);
     if (st) {
@@ -567,10 +644,38 @@
     const slots = ensureSlots(side);
     (team.slots || []).forEach((slot, i) => renderSlot(slots[i], slot));
     renderBanList(side, team);
-    const wr = team.winRate == null ? null : team.winRate;
+    // [세션31] 아리 프리셋이면 아리전용 예상승률(ahriExpectedWinRate)을 게이지에 쓴다
+    const _ahriWr = (ahriPresetOn() && S.snap && S.snap.ahriExpectedWinRate)
+      ? S.snap.ahriExpectedWinRate[side] : null;
+    const wr = _ahriWr != null ? _ahriWr : (team.winRate == null ? null : team.winRate);
     const fill = $(side === 'blue' ? '#blueWrFill' : '#redWrFill');
     if (fill) fill.style.width = (wr == null ? 0 : Math.max(0, Math.min(100, wr))) + '%';
     setText($(side === 'blue' ? '#blueWrNum' : '#redWrNum'), wr == null ? '-' : wr + '%');
+    // [v84.41.25b FixCode-0056 세션38] 아리전용 전투력 점·% — 값·표시 조건·기준은 백엔드 판정
+    //   (ahriDotBlue/ahriDotRed/ahriDotBasis). 프론트는 재계산·모드 추측 없이 null이면 숨긴다.
+    //   점·라벨 위치만 양끝 클램프하고 표시 수치는 그대로 소수 1자리로 보여준다.
+    const _dotV = S.snap ? (side === 'blue' ? S.snap.ahriDotBlue : S.snap.ahriDotRed) : null;
+    const _dot = $(side === 'blue' ? '#blueAhriDot' : '#redAhriDot');
+    const _dotNum = $(side === 'blue' ? '#blueAhriDotNum' : '#redAhriDotNum');
+    const _wrap = $(side === 'blue' ? '#blueWrWrap' : '#redWrWrap');
+    const _showDot = _dotV != null && isFinite(Number(_dotV));
+    if (_wrap) _wrap.classList.toggle('has-ahri-dot', !!_showDot);
+    if (_dot) _dot.hidden = !_showDot;
+    if (_dotNum) _dotNum.hidden = !_showDot;
+    if (_showDot) {
+      const _v = Math.max(0, Math.min(100, Number(_dotV)));
+      const _basisTxt = S.snap.ahriDotBasis === 'lane' ? '라인 적용' : '평균 티어';
+      const _label = '아리전용 전투력 예상 승률 ' + _v.toFixed(1) + '% (' + _basisTxt + ' 기준)';
+      if (_dot) {
+        _dot.style.left = 'clamp(6px, ' + _v + '%, calc(100% - 6px))';
+        _dot.setAttribute('aria-label', _label);
+      }
+      if (_dotNum) {
+        _dotNum.style.left = 'clamp(20px, ' + _v + '%, calc(100% - 20px))';
+        _dotNum.textContent = _v.toFixed(1) + '%';
+        _dotNum.setAttribute('aria-label', _label);
+      }
+    }
   }
 
   // 🦊 [v84.38.14b id 441·450] 표시 데이터 프리셋에 따라 시너지 정보 영역을 바꾼다.
@@ -726,7 +831,10 @@
     if (!snap || snap.ok === false) return;
     S.snap = snap;
     const app = snap.app || {};
-    setText($('#appVersion'), app.version ? 'v' + app.version : '');
+    // [세션31] 아리 프리셋 기준일(asOf) 표시 — 데이터가 언제 기준인지 보이게
+    const _ahriAsOf = (displayPresetOf() === 'ahri' && snap.ahriPreset && snap.ahriPreset.asOf)
+      ? ' · 아리 ' + snap.ahriPreset.asOf + ' 기준' : '';
+    setText($('#appVersion'), (app.version ? 'v' + app.version : '') + _ahriAsOf);
     document.title = '스쿼드해체분석기' + (app.version ? ' [v' + app.version + ']' : '');
     setText($('#lcuStatus'), app.status || '');
     const dot = $('#lcuDot');
@@ -811,8 +919,12 @@
   function syncControls(st) {
     S.settings = st;
     applyPresetUi();                       // 🦊 [v84.38.14b id 441·450] 미리보기 중에도 프리셋 표시가 즉시 따라온다
-    // 아리 일러스트 (기본 꺼짐)
-    setSideArt(!!st.sideArt, false);
+    // [v84.41.15b FixCode-0046] BGM 일시정지 기억을 일러스트 켜기 전에 반영 — 재실행 시 자동재생 방지
+    BGM.paused = !!st.ahriBgmPaused;
+    YBGM.paused = !!st.yuumiBgmPaused;
+    // 아리·유미 일러스트 (기본 꺼짐, 상호배타 — 둘 다 true 인 옛 저장값은 유미 우선으로 한쪽만)
+    setSideArt(!!st.sideArt && !st.yuumiArt, false);
+    setYuumiArt(!!st.yuumiArt, false);
     // 애니메이션
     const anim = !!st.animation;
     setAnim(anim, false);
@@ -901,12 +1013,14 @@
     if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     setText($('#animLabel'), on ? '애니메이션' : '정지');
     playVideo(on && S.sideArt);              // 일러스트가 꺼져 있으면 영상은 늘 멈춤
+    playYuumiVideo(on && S.yuumiArt);
     if (persist) savePatch({ web_animation: !!on });
   }
 
   // 아리 일러스트 배경 — 기본은 꺼짐(오른쪽 패널이 깔끔한 단색 배경). 켜면 영상이 재생된다.
   function setSideArt(on, persist = true) {
     on = !!on;
+    if (on && S.yuumiArt) setYuumiArt(false, persist);   // [v84.41.7b] 아리·유미 상호배타
     S.sideArt = on;
     const art = $('#sideArt');
     const side = $('#side');
@@ -926,6 +1040,115 @@
     else { try { v.pause(); v.currentTime = 0; } catch (e) {} }
   }
 
+  // [v84.41.7b FixCode-0038] 유미 일러스트 배경 — 아리와 상호배타, 영상 확대는 CSS(.yuumi-video scale).
+  function setYuumiArt(on, persist = true) {
+    on = !!on;
+    if (on && S.sideArt) setSideArt(false, persist);
+    S.yuumiArt = on;
+    const art = $('#yuumiArt');
+    const side = $('#side');
+    if (art) art.hidden = !on;
+    if (side) side.classList.toggle('no-art', !(on || S.sideArt));
+    const cb = $('#setYuumiArt');
+    if (cb) cb.checked = on;
+    playYuumiVideo(on && S.anim);
+    yuumiBgmSetEnabled(on);
+    if (persist) savePatch({ web_yuumi_art: on });
+  }
+
+  function playYuumiVideo(on) {
+    const v = $('#yuumiVideo');
+    if (!v) return;
+    if (on) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    else { try { v.pause(); v.currentTime = 0; } catch (e) {} }
+  }
+
+  // [v84.41.7b FixCode-0038] 유미 BGM — 아리 BGM과 같은 방식(재생/멈춤·진행 바·음량, 반복).
+  const YBGM = { el: null, want: false, vol: 5, armed: false, auto: false, paused: false };
+  function yuumiBgmEl() { if (!YBGM.el) YBGM.el = $('#yuumiBgm'); return YBGM.el; }
+  function yuumiBgmSync() {
+    const a = yuumiBgmEl(); const fill = $('#yuumiBgmFill'); const time = $('#yuumiBgmTime');
+    if (a && fill) {
+      const dur = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+      const pct = dur ? Math.min(100, a.currentTime / dur * 100) : 0;
+      fill.style.width = pct.toFixed(2) + '%';
+      const track = $('#yuumiBgmTrack');
+      if (track) track.setAttribute('aria-valuenow', String(Math.round(pct)));
+      if (time) time.textContent = bgmClock(a.currentTime);
+    }
+    const play = $('#yuumiBgmPlay');
+    if (play) {
+      const on = !!(a && !a.paused);
+      play.classList.toggle('on', on);
+      play.setAttribute('aria-pressed', on ? 'true' : 'false');
+      play.textContent = on ? '❚❚' : '▶';
+    }
+    const vlab = $('#yuumiBgmVlab');
+    if (vlab) vlab.textContent = Math.round(YBGM.vol) + '%';
+  }
+  function yuumiBgmStart() {
+    const a = yuumiBgmEl(); if (!a) return;
+    a.loop = true; a.volume = Math.max(0, Math.min(1, YBGM.vol / 100));
+    const p = a.play(); if (p && p.catch) p.catch(() => { yuumiBgmArmOnce(); });
+    yuumiBgmSync();
+  }
+  function yuumiBgmPause(reset) {
+    const a = yuumiBgmEl(); if (!a) return;
+    try { a.pause(); if (reset) a.currentTime = 0; } catch (e) {}
+    yuumiBgmSync();
+  }
+  function yuumiBgmArmOnce() {
+    if (YBGM.armed) return; YBGM.armed = true;
+    const resume = () => {
+      document.removeEventListener('pointerdown', resume, true);
+      document.removeEventListener('keydown', resume, true);
+      YBGM.armed = false;
+      if (YBGM.want && YBGM.auto) yuumiBgmStart();
+    };
+    document.addEventListener('pointerdown', resume, true);
+    document.addEventListener('keydown', resume, true);
+  }
+  function yuumiBgmSetEnabled(on) {
+    on = !!on; const was = YBGM.want; YBGM.want = on;
+    const bar = $('#yuumiBgmBar'); if (bar) bar.hidden = !on;
+    if (!on) { if (was) yuumiBgmPause(true); return; }
+    // [v84.41.15b FixCode-0046] 일시정지를 기억한 상태면 켜져도 자동재생하지 않는다(재생 버튼으로만 해제)
+    if (!was && !YBGM.paused) { YBGM.auto = true; yuumiBgmStart(); }
+    else if (!was) { YBGM.auto = false; yuumiBgmSync(); }
+  }
+  function bindYuumiBgm() {
+    const a = yuumiBgmEl(); const bar = $('#yuumiBgmBar');
+    if (!a || !bar || bar._bgmBound) return;
+    bar._bgmBound = true;
+    a.loop = true; a.volume = Math.max(0, Math.min(1, YBGM.vol / 100));
+    $('#yuumiBgmPlay').addEventListener('click', () => {
+      const el = yuumiBgmEl();
+      if (el && !el.paused) { YBGM.want = true; YBGM.auto = false; YBGM.paused = true; savePatch({ web_yuumi_bgm_paused: true }); yuumiBgmPause(false); return; }
+      YBGM.want = true; YBGM.auto = true; YBGM.paused = false; savePatch({ web_yuumi_bgm_paused: false }); yuumiBgmStart();
+    });
+    $('#yuumiBgmStop').addEventListener('click', () => { YBGM.auto = false; YBGM.paused = true; savePatch({ web_yuumi_bgm_paused: true }); yuumiBgmPause(true); });
+    const vol = $('#yuumiBgmVol');
+    if (vol) {
+      vol.value = String(YBGM.vol);
+      vol.addEventListener('input', (e) => {
+        YBGM.vol = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+        a.volume = YBGM.vol / 100; yuumiBgmSync();
+      });
+    }
+    const track = $('#yuumiBgmTrack');
+    if (track) {
+      track.addEventListener('click', (e) => {
+        const r = track.getBoundingClientRect();
+        if (!r.width || !isFinite(a.duration) || !a.duration) return;
+        a.currentTime = Math.max(0, Math.min(a.duration, (e.clientX - r.left) / r.width * a.duration));
+        yuumiBgmSync();
+      });
+    }
+    ['timeupdate', 'loadedmetadata', 'durationchange', 'play', 'pause'].forEach((ev) => a.addEventListener(ev, yuumiBgmSync));
+    bar.hidden = !YBGM.want;
+    yuumiBgmSync();
+  }
+
   // 🎵 [18차 id 256] 아리 일러스트 BGM — 일러스트 토글이 켜져 있는 동안 반복 재생한다.
   //  · 토글 바로 아래에 재생/멈춤 버튼 · 진행 바 · 음량 슬라이더를 보이고, 끄면 음악도 멈추고 바를 숨킨다.
   //  · WebView2·브라우저는 첫 조작 전 자동재생을 막을 수 있다 → 막히면 그 다음 클릭·키 입력에서 한 번만 재개한다.
@@ -935,7 +1158,7 @@
   //     ② 화면은 1초마다 스냅샷을 받아 syncControls → setSideArt → bgmSetEnabled(true) 를 타는데,
   //        이 함수가 매번 bgmStart() 를 불러 **멈춘 음악을 곧바로 다시 틀었다**(사용자가 멈춰도 1초 뒤 부활).
   //     → 재생 버튼은 재생/일시정지를 토글하고, bgmSetEnabled 는 '꺼짐 → 켜짐'으로 바뀔 때만 새로 튼다.
-  const BGM = { el: null, want: false, vol: 5, armed: false, auto: false };
+  const BGM = { el: null, want: false, vol: 5, armed: false, auto: false, paused: false };
 
   function bgmEl() {
     if (!BGM.el) BGM.el = $('#ahriBgm');
@@ -1017,7 +1240,9 @@
       return;
     }
     // 🏗️ [19차 id 262] 이미 켜져 있던 경우에는 다시 틀지 않는다 — 1초 폴링이 일시정지를 되살리던 원인
-    if (!was) { BGM.auto = true; bgmStart(); }
+    // [v84.41.15b FixCode-0046] 일시정지를 기억한 상태면 켜져도 자동재생하지 않는다(재생 버튼으로만 해제)
+    if (!was && !BGM.paused) { BGM.auto = true; bgmStart(); }
+    else if (!was) { BGM.auto = false; bgmSync(); }
   }
 
   function bindBgm() {
@@ -1030,10 +1255,10 @@
     $('#bgmPlay').addEventListener('click', () => {
       // 🏗️ [19차 id 262] ▶ = 재생, ❚❚ = 일시정지 (예전에는 늘 play() 만 불러 일시정지가 안 먹혔다)
       const el = bgmEl();
-      if (el && !el.paused) { BGM.want = true; BGM.auto = false; bgmPause(false); return; }
-      BGM.want = true; BGM.auto = true; bgmStart();
+      if (el && !el.paused) { BGM.want = true; BGM.auto = false; BGM.paused = true; savePatch({ web_ahri_bgm_paused: true }); bgmPause(false); return; }
+      BGM.want = true; BGM.auto = true; BGM.paused = false; savePatch({ web_ahri_bgm_paused: false }); bgmStart();
     });
-    $('#bgmStop').addEventListener('click', () => { BGM.auto = false; bgmPause(true); });
+    $('#bgmStop').addEventListener('click', () => { BGM.auto = false; BGM.paused = true; savePatch({ web_ahri_bgm_paused: true }); bgmPause(true); });
     const vol = $('#bgmVol');
     if (vol) {
       vol.value = String(BGM.vol);
@@ -1154,7 +1379,7 @@
     if (S.drawerOpen) {
       clearTimeout(S.previewTimer);
       setDraft({ theme: 'default', web_accent: '', web_opacity: 78, web_glow: 70, web_font_scale: 100,
-                 web_animation: true, web_side_art: false, web_pos_view: true,
+                 web_animation: true, web_side_art: false, web_yuumi_art: false, web_pos_view: true,
                  voice_pack: 'default', voice_volume: 100, brief_preset: 'normal',
                  minimap_brief: false, minimap_interval: 30, minimap_volume: 100, obj_brief_volume: 100,
                  web_start_tab: 'auto' });   // 🧭 [22차 id 275] 시작 탭도 기본(마지막 탭)으로
@@ -1187,6 +1412,7 @@
     applyDemoTheme(t);
     setAnim(true, false);
     setSideArt(false, false);
+    setYuumiArt(false, false);
     const root = document.documentElement.style;
     root.setProperty('--op', '0.78'); root.setProperty('--glow', '0.7'); root.setProperty('--fs', '1');
     S.settings = Object.assign({}, S.settings || {}, DEMO_DEFAULTS);
@@ -1236,6 +1462,9 @@
     if (window.__mpop && typeof window.__mpop.closeAllPanels === 'function') window.__mpop.closeAllPanels();
     show($('#drawer'), true);
     show($('#drawerScrim'), true);
+    let lastTab = 'screen';
+    try { lastTab = localStorage.getItem('sa-set-tab') || 'screen'; } catch (e) {}
+    selectSetTab(lastTab);
     buildSwatches();
     buildAccentChips();
     syncControls(S.draft);
@@ -1713,11 +1942,18 @@
         </div>`;
       p.foot.innerHTML = '<button class="ghost" type="button" data-act="close">닫기</button>';
     };
+    // 🦊 [v84.40.11b FixCode-0026 → v84.40.12b FixCode-0029·0031①] 팀뽑선정 명단의 내부티어 —
+    //   조건이면 아리티어(투명·티어색)로 교체, 비프리셋은 '프리셋 없음'
+    const tpTier = (c) => (ahriPresetOn() && c && c.ahriTier)
+      ? `<i class="tp-ahri${ahriTierCls(c.ahriTier)}" aria-label="아리티어">${esc(c.ahriTier)}</i>`
+      : (ahriMissingOf(c)
+        ? '<i class="tp-ahri is-nopreset" aria-label="아리티어 프리셋 없음">프리셋 없음</i>'
+        : (c && c.tier ? `<i>${esc(c.tier)}</i>` : ''));
     const teamCol = (title, list, cls, power) => `
       <div class="tp-team ${cls}">
-        <h4>${title}${power != null ? ` <em>전투력 ${power}</em>` : ''}</h4>
+        <h4>${title}${power != null ? ` <em>전투력 ${Number(power).toFixed(1)}</em>` : ''}</h4>
         <ul>${(list || []).map((c) => `<li><b>${esc((c.name || '').split('#')[0])}</b>
-          ${c.tier ? `<i>${esc(c.tier)}</i>` : ''}${c.pos ? `<i>${esc(c.pos)}</i>` : ''}
+          ${tpTier(c)}${c.pos ? `<i>${esc(c.pos)}</i>` : ''}
           ${c.rec ? `<u>↳ ${esc(c.rec)}</u>` : ''}<s>⚔${esc(c.pw)}</s></li>`).join('') || '<li>—</li>'}</ul>
       </div>`;
     const show = async (kind) => {
@@ -1734,10 +1970,10 @@
       if (kind === 'captains') {
         p.body.innerHTML = `<div class="tp-caps">
           <div class="tp-cap"><i>팀장 A</i><b>${esc((r.a.name || '').split('#')[0])}</b>
-            <span>${esc(r.a.tier || '')}${r.a.tier ? ' · ' : ''}${esc(r.a.pos || '')} · ⚔${esc(r.a.pw)}</span></div>
+            <span>${tpTier(r.a)}${(r.a.tier || (ahriPresetOn() && (r.a.ahriTier || r.a.ahriPresetMissing))) ? ' · ' : ''}${esc(r.a.pos || '')} · ⚔${esc(r.a.pw)}</span></div>
           <div class="tp-vs">VS</div>
           <div class="tp-cap"><i>팀장 B</i><b>${esc((r.b.name || '').split('#')[0])}</b>
-            <span>${esc(r.b.tier || '')}${r.b.tier ? ' · ' : ''}${esc(r.b.pos || '')} · ⚔${esc(r.b.pw)}</span></div>
+            <span>${tpTier(r.b)}${(r.b.tier || (ahriPresetOn() && (r.b.ahriTier || r.b.ahriPresetMissing))) ? ' · ' : ''}${esc(r.b.pos || '')} · ⚔${esc(r.b.pw)}</span></div>
         </div><p class="act-hint">${esc(r.why || '')}</p>`;
       } else {
         lastAvoid = r.avoid || '';
@@ -1849,6 +2085,9 @@
     }, true);
 
     $('#drawerClose').addEventListener('click', requestClose);
+    document.querySelectorAll('[data-set-tab-btn]').forEach((b) => {
+      b.addEventListener('click', () => selectSetTab(b.dataset.setTabBtn));
+    });
     $('#drawerScrim').addEventListener('click', requestClose);
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
@@ -1883,7 +2122,13 @@
       if (S.drawerOpen) { setDraft({ web_side_art: e.target.checked }); return; }
       setSideArt(e.target.checked, true);
     });
+    const yuumiCb = $('#setYuumiArt');
+    if (yuumiCb) yuumiCb.addEventListener('change', (e) => {
+      if (S.drawerOpen) { setDraft({ web_yuumi_art: e.target.checked }); return; }
+      setYuumiArt(e.target.checked, true);
+    });
     bindBgm();                               // 🎵 [18차 id 256] BGM 바 연결
+    bindYuumiBgm();                          // [v84.41.7b FixCode-0038] 유미 BGM 바 연결
 
     $('#modeSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
