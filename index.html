@@ -18391,7 +18391,7 @@ function bpRankOf(k){   // 견제 압력 클랜 순위(z>1.5 유효 대상 중)
 function parseMetrics(r){
   const s=r&&r["지표"]; if(!s||s==="기록 대기")return null;
   const o={};
-  for(const t of String(s).split("|")){ const m=/^([a-z]+)(-?\d+(?:\.\d+)?)$/.exec(t.trim()); if(m)o[m[1]]=parseFloat(m[2]); }
+  for(const t of String(s).split("|")){ const m=/^(kp15|csd15|gd15)=(-?\d+(?:\.\d+)?)$/.exec(t.trim())||/^([a-z]+)(-?\d+(?:\.\d+)?)$/.exec(t.trim()); if(m)o[m[1]]=parseFloat(m[2]); }   // FixCode-0058 15분 지표 토큰
   // ⚠️ [2026-09-08] 여기서 m 을 재계산하지 말 것. 2026-09-07 에 "vs 가 없는 행은 m 칸에 분당CS가 들어갔다"고
   //    보고 m=cs/m 으로 되돌리는 코드를 넣었다가 멀쩡한 140행을 망가뜨렸다(26.5분 → 6.2분).
   //    실제로는 2026-08 구버전 기록기가 vs·op·tk·hs·dr·br·sk 를 아예 안 쓰고 kp 를 '킬관여 %'(실수)로
@@ -18920,7 +18920,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612191612";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612222032";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;

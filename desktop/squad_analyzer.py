@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42.01b"
+CURRENT_VERSION = "84.42.02b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -8582,6 +8582,100 @@ def _bf_metrics_pack(p, team_kills=0, team_obj=0, mins=0.0):
     return "|".join(parts)
 
 
+# 📊 [v84.42.02b FixCode-0058] 15분 지표(KP@15·CSD@15·GD@15) — CLASSIC_NORMAL 전용.
+#   저장: 기존 '지표' 팩에 kp15=<int>|csd15=<int>|gd15=<int> 토큰 추가(시트 헤더 불변).
+#   '=' 를 쓰는 이유: kp1512 처럼 붙이면 옛 파서([a-z]+숫자)가 kp=1512 로 오독해
+#   킬관여 평균이 오염된다. '=' 토큰은 옛 파서가 그냥 무시하므로 하위 호환이 안전하다.
+#   수집: Match-V5 /timeline (participantFrames 15분 프레임 + 15분 전 킬 이벤트).
+#   라이브 EOG 에는 타임라인이 없어 신규 판도 백필 엔진이 다음 주기에 채운다.
+_BF_MET15_PER_CYCLE = 30   # 회차당 timeline 호출 예산 — 초과분은 다음 주기에 이어서
+_bf_met15_done = set()     # 이번 실행에서 처리/실패 확정 게임ID — 매 주기 재조회 방지
+
+
+def _met15_tokens(met):
+    """{kp15,csd15,gd15} → 'kp15=62|csd15=-12|gd15=340' (없는 키는 뺀다)."""
+    out = []
+    for _k in ("kp15", "csd15", "gd15"):
+        if isinstance(met, dict) and met.get(_k) is not None:
+            try: out.append(f"{_k}={int(round(float(met[_k])))}")
+            except Exception: pass
+    return "|".join(out)
+
+
+def _met15_from_pack(s):
+    """'지표' 팩 → {kp15,csd15,gd15} (기록 없으면 {})."""
+    out = {}
+    for tok in str(s or "").split("|"):
+        m2 = re.match(r"^(kp15|csd15|gd15)=(-?\d+(?:\.\d+)?)$", tok.strip())
+        if m2: out[m2.group(1)] = float(m2.group(2))
+    return out
+
+
+def _timeline15_metrics(tl_info, participants):
+    """Match-V5 timeline info + match participants → {participantId: {kp15,csd15,gd15}}.
+       15분 프레임이 없으면(15분 미만 종료 등) {}. 상대는 같은 teamPosition 반대 팀."""
+    frames = (tl_info or {}).get("frames") or []
+    frame15 = None
+    for fr in frames:
+        try: ts = float(fr.get("timestamp") or 0)
+        except Exception: continue
+        if ts <= 900000 and (frame15 is None or ts > float(frame15.get("timestamp") or 0)):
+            frame15 = fr
+    if frame15 is None or float(frame15.get("timestamp") or 0) < 840000:
+        return {}   # 14분 프레임조차 없으면 15분 지표로 쓸 수 없다
+    pf = frame15.get("participantFrames") or {}
+    team_of, pos_of = {}, {}
+    for q in participants or []:
+        try: pid = int(q.get("participantId"))
+        except Exception: continue
+        team_of[pid] = 100 if q.get("teamId") == 100 else 200
+        pos_of[pid] = str(q.get("teamPosition") or "").upper()
+    def _cs(pid):
+        f = pf.get(str(pid)) or {}
+        try: return int(f.get("minionsKilled") or 0) + int(f.get("jungleMinionsKilled") or 0)
+        except Exception: return 0
+    def _gold(pid):
+        f = pf.get(str(pid)) or {}
+        try: return int(f.get("totalGold") or 0)
+        except Exception: return 0
+    # 15분 전 킬 이벤트 — 팀 킬 수와 개인 관여(킬+어시)
+    team_kills = {100: 0, 200: 0}
+    involved = {}
+    for fr in frames:
+        try:
+            if float(fr.get("timestamp") or 0) > 900000: continue
+        except Exception: continue
+        for ev in fr.get("events") or []:
+            if ev.get("type") != "CHAMPION_KILL": continue
+            try:
+                if float(ev.get("timestamp") or 0) > 900000: continue
+                killer = int(ev.get("killerId") or 0)
+            except Exception: continue
+            if killer in team_of:
+                team_kills[team_of[killer]] += 1
+                involved[killer] = involved.get(killer, 0) + 1
+            for _a in ev.get("assistingParticipantIds") or []:
+                try: _a = int(_a)
+                except Exception: continue
+                if _a in team_of: involved[_a] = involved.get(_a, 0) + 1
+    out = {}
+    for pid in team_of:
+        if str(pid) not in pf: continue
+        met = {}
+        tk = team_kills.get(team_of[pid], 0)
+        met["kp15"] = round(min(1.0, involved.get(pid, 0) / tk) * 100) if tk else 0
+        opp = None
+        if pos_of.get(pid):
+            for qid in team_of:
+                if team_of[qid] != team_of[pid] and pos_of.get(qid) == pos_of[pid]:
+                    opp = qid; break
+        if opp is not None and str(opp) in pf:
+            met["csd15"] = _cs(pid) - _cs(opp)
+            met["gd15"] = _gold(pid) - _gold(opp)
+        out[pid] = met
+    return out
+
+
 def _bf_detail_gaps(row, cols):
     """이 행에서 비어 있는 상세 열 번호 목록(아이템·주룬·보조룬·스펠·지표)."""
     out = []
@@ -8629,6 +8723,8 @@ def backfill_pending_results():
                         _eval_done_gids.add(str(r[c_gid]).strip())
                 except Exception: continue
         pend = []
+        _met15_gids = set()    # 📊 [v84.42.02b FixCode-0058] 15분 지표만 비어 있는 CLASSIC 게임
+        _met15_order = []      # 최신순 후보(시트 역순) — 예산 안에서 신규 판부터 채운다
         _detail_gids = set()   # 🩹 [2026-12-02] 상세 칸만 비어 있는 게임 — 결과는 그대로 두고 상세만 메운다
         _pend_meta = {}   # gid -> (가장 이른 날짜문자열, [시트행번호…]) — 오래된 미보관 판 마감용
         _res_by_gid = {}; _gid_date = {}; _rmk_suspects = set()   # 🔁 [v83.31] 전원 패배 게임 = 리메이크 의심 재검용
@@ -8660,6 +8756,27 @@ def backfill_pending_results():
                 _m = _pend_meta.setdefault(gid, [str(r[c_date]).strip(), []])
                 if _res_v == "결과 대기": _m[1].append(_ri)
             except Exception: continue
+        # 📊 [v84.42.02b FixCode-0058] 15분 지표 소급 대상 — CLASSIC_NORMAL, 결과 확정,
+        #    지표 팩에 kp15= 토큰이 없는 판(신규 판 포함). 팩의 m<15(15분 미만 종료)는 제외.
+        _met15_only = []
+        if tab == "CLASSIC_NORMAL" and c_met >= 0:
+            for r in reversed(rows[1:]):
+                try:
+                    if len(r) <= max(c_gid, c_res): continue
+                    if str(r[c_res]).strip() not in ("승리", "패배"): continue
+                    gid = str(r[c_gid]).strip()
+                    if not re.fullmatch(r"#\d+", gid): continue
+                    if gid in _bf_skip_gids or gid in _bf_met15_done or gid in _met15_gids: continue
+                    _pack = str(r[c_met]).strip() if len(r) > c_met else ""
+                    if "kp15=" in _pack: continue
+                    _mm = re.search(r"(?:^|\|)m(\d+(?:\.\d+)?)(?:\||$)", _pack)
+                    if _mm and float(_mm.group(1)) < 15.0: continue
+                    _stamp = _bf_parse_stamp(r[c_date] if (c_date >= 0 and len(r) > c_date) else "")
+                    if _stamp is None or (now - _stamp) < 1800: continue
+                    _met15_gids.add(gid); _met15_order.append(gid)
+                except Exception: continue
+            _met15_only = [g for g in _met15_order if g not in pend]
+            pend.extend(_met15_only)   # 예산 상한은 fetch 루프에서 timeline 호출 수로 건다
         # 🔁 [v83.31] '전원 패배' 게임 = 리메이크 의심 — 정상 판은 승리 진영이 반드시 있다. 구버전 인스턴스가
         #   리메이크를 양팀 패배로 마감해 둔 판(예: 8/23 #8352648286 유형)을 리엇 기록으로 재검해 자가치유.
         #   MVP가 배정돼 _eval_done_gids로 재큐잉이 막힌 판도 이 규칙으로는 잡힌다. 승리팀이 확인되면
@@ -8674,8 +8791,11 @@ def backfill_pending_results():
                 if now - _st < 1800: continue
                 pend.append(_sg); _rmk_suspects.add(_sg)
             except Exception: continue
+        _met15_calls = 0   # 📊 이번 주기 timeline 호출 수(예산)
         for gid in pend:
             try:
+                if gid in _met15_only and _met15_calls >= _BF_MET15_PER_CYCLE:
+                    continue   # 예산 초과 — 다음 주기에 이어서(신규 판 우선 최신순)
                 resp = requests.get("https://asia.api.riotgames.com/lol/match/v5/matches/KR_" + gid.lstrip("#"),
                                     headers=hdrs, timeout=10)
                 if resp.status_code == 404:
@@ -8782,6 +8902,34 @@ def backfill_pending_results():
                         kda_by_pos[(_sd, _ps)] = _k
                         ext_by_pos[(_sd, _ps)] = _ext
                         met_by_pos[(_sd, _ps)] = _met
+                # 📊 [v84.42.02b FixCode-0058] 15분 지표 — timeline 추가 호출(예산·429 중단)
+                met15_by_name, met15_by_pos = {}, {}
+                _met15_tried = False
+                if gid in _met15_gids and _met15_calls < _BF_MET15_PER_CYCLE:
+                    _met15_calls += 1; _met15_tried = True
+                    _tl_resp = requests.get(
+                        "https://asia.api.riotgames.com/lol/match/v5/matches/KR_" + gid.lstrip("#") + "/timeline",
+                        headers=hdrs, timeout=15)
+                    if _tl_resp.status_code == 429:
+                        try: time.sleep(min(int(_tl_resp.headers.get("Retry-After", "10") or 10), 120))
+                        except Exception: time.sleep(10)
+                        return   # 429 — 이번 주기 전체 중단, 다음 주기에 이어서
+                    if _tl_resp.status_code == 200:
+                        _tl_info = ((_tl_resp.json() or {}).get("info") or {})
+                        _m15 = _timeline15_metrics(_tl_info, info.get("participants", []))
+                        for p in info.get("participants", []):
+                            try: _pid = int(p.get("participantId"))
+                            except Exception: continue
+                            _tok = _met15_tokens(_m15.get(_pid) or {})
+                            if not _tok: continue
+                            _rn = str(p.get("riotIdGameName") or "").strip()
+                            _rt = str(p.get("riotIdTagline") or "").strip()
+                            if _rn: met15_by_name[tnorm(_rn + ("#" + _rt if _rt else ""))] = _tok
+                            _sd = "블루팀" if p.get("teamId") == 100 else "레드팀"
+                            _ps = _BF_POS_KOR.get(str(p.get("teamPosition") or "").upper())
+                            if _ps: met15_by_pos[(_sd, _ps)] = _tok
+                    if not met15_by_name and not met15_by_pos:
+                        _bf_met15_done.add(gid)   # 15분 프레임 없음/조회 실패 — 이번 실행 재조회 방지
                 # 🏅 [v82.48] 매치평가(MVP/ACE/역적) 소급 계산 — 실패해도 무해(빈 dict)
                 _bf_evals = _bf_compute_evals(info, is_aram=(tab == "KIWI_KIWI"))
                 # ② 쓰기 직전 서비스계정 재독(행번호 정확성 — gviz 스캔 뒤 행 추가/수동편집 대비)
@@ -8803,14 +8951,16 @@ def backfill_pending_results():
                     _res_final = _lres in ("승리", "패배")
                     _eval_only = _res_final and (_leval == "평가 없음")   # 🏅 평가만 소급하는 행
                     _detail_row = _res_final and (gid in _detail_gids)   # 🩹 상세만 메우는 행 — 결과·평가는 그대로 둔다
-                    if _lres != "결과 대기" and not _eval_only and not _detail_row: continue
+                    _met15_row = _res_final and (gid in _met15_gids)     # 📊 15분 지표만 메우는 행
+                    _met15_only_row = _met15_row and not _eval_only and not _detail_row
+                    if _lres != "결과 대기" and not _eval_only and not _detail_row and not _met15_row: continue
                     side = str(lr[c_side]).strip()
                     tid = 100 if side == "블루팀" else (200 if side == "레드팀" else None)
                     if tid is None: continue
                     if _sw_bf:                                            # 🔄 라벨 뒤바뀐 판 — 실제 팀으로 되돌리고 진영 칸도 바로잡는다
                         tid = 300 - tid; side = "블루팀" if tid == 100 else "레드팀"
                         cells.append(gspread.Cell(row=r_i, col=c_side + 1, value=side))
-                    if not _eval_only and not _detail_row:
+                    if not _eval_only and not _detail_row and not _met15_only_row:
                         cells.append(gspread.Cell(row=r_i, col=c_res + 1, value="승리" if win_by_team.get(tid) else "패배"))
                     if c_kda >= 0 and len(lr) > c_kda and str(lr[c_kda]).strip() == "기록 대기":
                         _k = kda_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None
@@ -8830,7 +8980,7 @@ def backfill_pending_results():
                     # 🛒 [v81.70] 아이템·룬 소급(열이 있고 미기록일 때만)
                     _ex = (ext_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
                           or (ext_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
-                    if _ex:
+                    if _ex and not _met15_only_row:
                         if c_item >= 0 and (len(lr) <= c_item or str(lr[c_item]).strip() in ("", "기록 대기")):
                             cells.append(gspread.Cell(row=r_i, col=c_item + 1, value=_ex[0]))
                         if c_rune1 >= 0 and _ex[1] and (len(lr) <= c_rune1 or not str(lr[c_rune1]).strip()):
@@ -8840,12 +8990,25 @@ def backfill_pending_results():
                         if c_spell >= 0 and len(_ex) > 3 and _ex[3] and (len(lr) <= c_spell or not str(lr[c_spell]).strip()):
                             cells.append(gspread.Cell(row=r_i, col=c_spell + 1, value=_ex[3]))
                         # 📊 [2026-12-02] 지표 팩도 비어 있으면 메운다(라이브와 같은 형식 · Match-V5 값)
-                        if c_met >= 0 and (len(lr) <= c_met or not str(lr[c_met]).strip()):
+                        if c_met >= 0 and not _met15_row and (len(lr) <= c_met or not str(lr[c_met]).strip()):   # 📊 met15 행은 아래에서 토큰까지 한 번에
                             _mp = (met_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
                                   or (met_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
                             if _mp: cells.append(gspread.Cell(row=r_i, col=c_met + 1, value=_mp))
+                    # 📊 [v84.42.02b FixCode-0058] 15분 지표 토큰을 기존 팩 뒤에 붙인다(팩 비면 새 팩+토큰)
+                    if _met15_row and c_met >= 0:
+                        _tok = (met15_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
+                               or (met15_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
+                        _cur_pack = str(lr[c_met]).strip() if len(lr) > c_met else ""
+                        if _tok and "kp15=" not in _cur_pack:
+                            if _cur_pack:
+                                cells.append(gspread.Cell(row=r_i, col=c_met + 1, value=_cur_pack + "|" + _tok))
+                            else:
+                                _mp = (met_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
+                                      or (met_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
+                                cells.append(gspread.Cell(row=r_i, col=c_met + 1,
+                                                          value=(_mp + "|" + _tok) if _mp else _tok))
                     # 🕒 [2026-12-02] 날짜만 적힌 행(시각 없음)은 리엇 기록의 시작시각으로 메운다
-                    if c_date >= 0 and _bf_date_only(lr[c_date] if len(lr) > c_date else ""):
+                    if c_date >= 0 and not _met15_only_row and _bf_date_only(lr[c_date] if len(lr) > c_date else ""):
                         _start_ms = info.get("gameStartTimestamp") or info.get("gameCreation")
                         if _start_ms:
                             try:
@@ -8860,7 +9023,7 @@ def backfill_pending_results():
                     #    '매치 결과 리포트')는 금지 — 다음 판이 이미 진행 중일 때 뒷북 종료처리로 진행판이 꼬임.
                     #    🩹 [2026-12-02] 상세만 메운 판(gid in _detail_gids)은 "종료신호 유실 복구"가 아니므로 보내지 않는다.
                     try:
-                        if gid not in _detail_gids:
+                        if gid not in _detail_gids and gid not in _met15_only:
                             _bw = win_by_team.get(100)
                             _bl, _rl, _dt = [], [], ""
                             for lr in live[1:]:
@@ -8878,6 +9041,10 @@ def backfill_pending_results():
                             broadcast_plain_webhook(_msg)
                     except Exception as _re:
                         print(f"[backfill] 리포트 발송 실패(무시): {_re}", flush=True)
+                if gid in _met15_gids and _met15_tried:
+                    _bf_met15_done.add(gid)
+                    if gid in _met15_only:
+                        print(f"[backfill] 📊 {tab} {gid} 15분 지표 소급 — {len(cells) if cells else 0}셀 기록", flush=True)
                 if gid in _detail_gids:
                     _bf_detail_done.add(gid)
                     print(f"[backfill] 🩹 {tab} {gid} 전적 상세 자가복구 — {len(cells) if cells else 0}셀 기록", flush=True)
@@ -9557,7 +9724,8 @@ def update_hof_stats(force=False):
             out = {}
             try:
                 for tok in str(s or "").split("|"):
-                    m2 = re.match(r"([a-z]+)(-?[\d.]+)$", tok.strip())
+                    m2 = re.match(r"^(kp15|csd15|gd15)=(-?[\d.]+)$", tok.strip())   # 📊 FixCode-0058
+                    if not m2: m2 = re.match(r"([a-z]+)(-?[\d.]+)$", tok.strip())
                     if m2: out[m2.group(1)] = float(m2.group(2))
             except Exception: return {}
             return _fix_pack_minutes(out)   # 🩹 m 이 분당 CS 로 들어간 행 되돌림(2026-10-10)
@@ -18641,7 +18809,8 @@ def _web_locked_champs():
 # 🎨 [2026-12-17 아리 요청 5·6·7] 멤버 팝업 데이터 — 내전 시트(CLASSIC_NORMAL) 한 바퀴 스캔 → 5분 캐시
 #   · 5번: 내부티어(tier_of) · 7번: 주/부포지션(POSITION_OF, 없으면 현재 대기실 자리)
 #   · 6번: KDA((K+A)/D) · DPM(딜량/분) · KP(지표 팩 kp) — 시트에 기록된 실데이터
-#     KP@15·CSD@15·GD@15 는 시트에 기록이 없다 → None(0 으로 속이지 않고 화면은 '—' 폴백)
+#     KP@15·CSD@15·GD@15 는 [v84.42.02b FixCode-0058] 지표 팩 kp15=/csd15=/gd15= 토큰 평균
+#     (기록 없는 판은 표본 제외, 전부 없으면 None — 0 으로 속이지 않고 화면은 '—' 폴백)
 #   · POINT PICKS(모스트 승/패)·고승률 챔피언은 같은 스캔의 챔피언별 [판수, 승수]
 #   스캔은 백그라운드 스레드 1개 — 웹 스냅샷(1초 폴링)을 막지 않는다.
 # ══════════════════════════════════════════════════════════════════════════
@@ -18661,14 +18830,16 @@ def _merge_member_agg(ents):
         return ents[0]
     out = {"name": "", "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
            "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
+           "kp15_s": 0.0, "kp15_n": 0, "csd15_s": 0.0, "csd15_n": 0, "gd15_s": 0.0, "gd15_n": 0,
            "champs": {}, "pos": {}, "posx": {}, "recent": [], "pus": set(), "names": set()}
     _best_g = -1
     for e in ents:
         if int(e.get("g") or 0) > _best_g:
             _best_g = int(e.get("g") or 0); out["name"] = e.get("name") or ""
-        for _k in ("g", "w", "tk", "td", "ta", "kda_n", "dpm_n", "kp_n"):
+        for _k in ("g", "w", "tk", "td", "ta", "kda_n", "dpm_n", "kp_n",
+                   "kp15_n", "csd15_n", "gd15_n"):
             out[_k] += int(e.get(_k) or 0)
-        for _k in ("dpm_s", "kp_s"):
+        for _k in ("dpm_s", "kp_s", "kp15_s", "csd15_s", "gd15_s"):
             out[_k] += float(e.get(_k) or 0.0)
         out["pus"] |= set(e.get("pus") or ())
         out["names"] |= set(e.get("names") or ())
@@ -18752,6 +18923,8 @@ def _web_member_agg_build():
             if ent is None:
                 ent = {"name": nm, "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
                        "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
+                       "kp15_s": 0.0, "kp15_n": 0, "csd15_s": 0.0, "csd15_n": 0,
+                       "gd15_s": 0.0, "gd15_n": 0,
                        "champs": {}, "pos": {}, "posx": {}, "recent": [],
                        "pus": set(_grp_pus.get(_pk) or {pu}),
                        "names": set(_grp_names.get(_pk) or ()), "_nmg": {}}
@@ -18809,8 +18982,12 @@ def _web_member_agg_build():
             if 0 <= c_met < len(r):
                 o = {}
                 for tok in str(r[c_met] or "").split("|"):
-                    mm2 = re.match(r"^([a-z]+)(-?\d+(?:\.\d+)?)$", tok.strip())
+                    mm2 = re.match(r"^(kp15|csd15|gd15)=(-?\d+(?:\.\d+)?)$", tok.strip())   # 📊 FixCode-0058
+                    if not mm2: mm2 = re.match(r"^([a-z]+)(-?\d+(?:\.\d+)?)$", tok.strip())
                     if mm2: o[mm2.group(1)] = float(mm2.group(2))
+                for _mk in ("kp15", "csd15", "gd15"):   # 📊 15분 지표 평균(기록된 판만)
+                    if _mk in o:
+                        ent[_mk + "_s"] += o[_mk]; ent[_mk + "_n"] += 1
                 try: _fix_pack_minutes(o)
                 except Exception: pass
                 mins = o.get("m", 0)
@@ -19453,7 +19630,7 @@ def _ahri_preset_annotate(snap):
 def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                         best_min=20, wr_min=55.0, pick_min=30):
     """대기실 블루·레드 (p, stats) 행 → {닉네임: 멤버 팝업 상세}.
-       내부티어·주/부포지션·6지표(KDA·DPM·KP 실데이터, KP@15·CSD@15·GD@15 None)·모스트 승패·고승률.
+       내부티어·주/부포지션·6지표(KDA·DPM·KP·KP@15·CSD@15·GD@15 실데이터 평균)·모스트 승패·고승률.
        [12차 아리 id 207·208] 고승률 챔피언 = 20판 이상·승률 55%↑ · 포인트 픽 = 30판 이상만."""
     agg = _web_member_agg()
     out = {}
@@ -19518,6 +19695,9 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                 metrics["dpm"] = round(e["dpm_s"] / e["dpm_n"])
             if e.get("kp_n"):
                 metrics["kp"] = round(e["kp_s"] / e["kp_n"], 1)
+            for _mk, _nd in (("kp15", 1), ("csd15", 1), ("gd15", 0)):   # 📊 FixCode-0058
+                if e.get(_mk + "_n"):
+                    metrics[_mk] = round(e[_mk + "_s"] / e[_mk + "_n"], _nd)
             champs = list((e.get("champs") or {}).values())
             # [12차 id 208] 포인트 픽(POINT PICKS) = 30판 이상 플레이한 챔피언만
             for c in [c for c in sorted(champs, key=lambda c: (-c["n"], c["name"]))
