@@ -432,7 +432,6 @@
 .radar-tab{border:1px solid var(--line);background:transparent;color:var(--sub);border-radius:999px;padding:3px 10px;font-size:calc(10px * var(--fs));font-weight:700;cursor:pointer}
 .radar-tab.is-on{color:var(--radar-a);border-color:color-mix(in srgb, var(--radar-a) 70%, var(--line));background:color-mix(in srgb, var(--radar-a) 14%, transparent)}
 .radar-line{overflow:visible}
-.radar-hint{margin:1px 0 0; text-align:center; font-size:calc(8.5px * var(--fs)); color:var(--mut); opacity:.85; letter-spacing:.1px}
 #radar6Card{cursor:zoom-in}
 
 /* ═══════════════════════════════════════════════════════════
@@ -1271,9 +1270,6 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
 /* ── id 218: 대기실 인원 리스트 hover 로 화면이 덜컥거리지 않게 ──
    원인: hover 하면 레이더 안내문이 '선택: …' 로 짧아져 카드 높이가 줄고 → 리스트가 커지고
          → 줄 높이·스크롤이 바뀌며 오른쪽 패널 전체가 밀렸다. 안내문 자리를 고정한다. */
-/* 안내문 자리는 높이와 무관하게 고정 — hover 로 문장이 짧아져도 카드가 줄지 않는다 */
-.radar-hint{height:calc(34px * var(--fs)); min-height:calc(34px * var(--fs));
-  max-height:calc(34px * var(--fs)); overflow:hidden; margin:0}
 @media (max-height:820px){
   .radar-card{flex:0 0 auto}
   .lobby-list{scrollbar-gutter:stable; overflow-anchor:none}

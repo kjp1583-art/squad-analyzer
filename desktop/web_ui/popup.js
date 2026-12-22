@@ -2151,13 +2151,6 @@
     svg.dataset.avg = RADAR_LINE.map((ax) => (rawAvg[ax.k] == null ? '' : rawAvg[ax.k].toFixed(2))).join(',');
     svg.dataset.avgpos = navg.map((v) => Number(v).toFixed(4)).join(',');
     svg.dataset.selpos = (nsel || []).map((v) => Number(v).toFixed(4)).join(',');
-    const hint = $('#radar6Hint');
-    if (hint) {
-      const txt = sel
-        ? `선택: ${sel} — 노랑 10인 평균 · 보라 선택 멤버 · 중심 0 · 외곽 10`
-        : '노랑 10인 평균 · 중심 전투력 0 · 외곽 10 · 10 이상은 비율대로 돌출';
-      if (hint.textContent !== txt) hint.textContent = txt;
-    }
     return { avg: navg, sel: nsel, rawAvg, rawSel, selName: sel, line: true };
   }
 
@@ -2210,13 +2203,6 @@
     // [12차 id 206-4-3] 확대 레이더가 '같은 계산'을 쓰도록 정규화된 6축 좌표를 그대로 넘긴다
     svg.dataset.avgpos = navg.map((v) => Number(v).toFixed(4)).join(',');
     svg.dataset.selpos = (nsel || []).map((v) => Number(v).toFixed(4)).join(',');
-    const hint = $('#radar6Hint');
-    if (hint) {
-      const txt = sel
-        ? `선택: ${sel} — 노랑 10인 평균(50%) · 보라 선택 멤버`
-        : '멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균(50%) · 바깥 테두리 10명 중 1위(100%) · 중심 10등(0%)';
-      if (hint.textContent !== txt) hint.textContent = txt;
-    }
     return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, axisMin, pending, selName: sel };
   }
 

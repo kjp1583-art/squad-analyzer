@@ -619,9 +619,8 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
   .lobby-row{flex:0 0 auto; min-height:32px; padding:2px 9px}
   .lobby-row .rr-id{overflow:hidden}
 
-  /* 6지표 레이더 — 안내문은 두 줄까지만(카드가 밖으로 밀리지 않게) */
+  /* 6지표 레이더 */
   .radar-card{padding:6px 9px 5px}
-  .radar-hint{font-size:calc(8px * var(--fs)); line-height:1.35}
   .radar-hex{max-height:132px}
   .lane-wr .lw{padding:2px 2px 3px}
 
