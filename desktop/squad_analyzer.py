@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.24b"
+CURRENT_VERSION = "84.41.25b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19363,6 +19363,50 @@ def _ahri_preset_annotate(snap):
             {"blue": round(max(0.0, min(100.0, 50.0 + (_bs - _rs))), 1),
              "red": round(max(0.0, min(100.0, 50.0 - (_bs - _rs))), 1)}
             if _bs is not None and _rs is not None else None)
+        # [v84.41.25b FixCode-0056 세션38] 예상 승률 바 위 아리전용 전투력 점·% 표기.
+        #   같은 50+(blueSum-redSum) 식 재사용, 입력만 분기: 대기실 avg=ahriPower 합산,
+        #   밴픽 창 lane=슬롯 라인 ahriLineTiers[pos].power 합산(결측 시 ahriPower 폴백).
+        #   표시 조건(아리 프리셋+고스트밴픽왕 구독+값 존재)은 백엔드가 판정해
+        #   ahriDotBlue/ahriDotRed(number|null)·ahriDotBasis(avg|lane)만 내려준다.
+        #   프론트는 재계산·모드 추측 없이 null인 팀 점만 숨긴다. 합은 100.0 고정.
+        _phase = str(((snap.get("app") or {}).get("phase")) or "")
+        _basis = "lane" if _phase in ("CHAMPSELECT", "INGAME") else "avg"
+        snap["ahriDotBasis"] = _basis
+        snap["ahriDotBlue"] = None
+        snap["ahriDotRed"] = None
+        _show = (str(((snap.get("settings") or {}).get("displayPreset")) or "") == "ahri"
+                 and bool((snap.get("app") or {}).get("pro")))
+        if _show:
+            def _dot_sum(slots):
+                _vals, _outs = [], 0
+                for _s in slots or []:
+                    if not isinstance(_s, dict) or _s.get("empty") or not _s.get("name"):
+                        continue
+                    if _s.get("ahriPresetAmbiguous"):
+                        return None
+                    _v = None
+                    if _basis == "lane":
+                        _pos = str(_s.get("pos") or "").upper()
+                        _pos = _AHRI_POS_NORM.get(_pos, _pos)
+                        _lt = ((_s.get("ahriLineTiers") or {}).get(_pos) or {})
+                        if isinstance(_lt.get("power"), (int, float)):
+                            _v = float(_lt["power"])
+                    if _v is None and isinstance(_s.get("ahriPower"), (int, float)):
+                        _v = float(_s["ahriPower"])
+                    if _v is None:
+                        _outs += 1
+                    else:
+                        _vals.append(_v)
+                if not _vals and not _outs:
+                    return None
+                _avg = (sum(_vals) / len(_vals)) if _vals else 5.0
+                return sum(_vals) + _avg * _outs
+            _dbs = _dot_sum(((snap.get("teams") or {}).get("blue") or {}).get("slots"))
+            _drs = _dot_sum(((snap.get("teams") or {}).get("red") or {}).get("slots"))
+            if _dbs is not None and _drs is not None:
+                _blue = round(max(0.0, min(100.0, 50.0 + (_dbs - _drs))), 1)
+                snap["ahriDotBlue"] = _blue
+                snap["ahriDotRed"] = round(100.0 - _blue, 1)
     except Exception:
         pass
     return snap

@@ -652,6 +652,31 @@
     const fill = $(side === 'blue' ? '#blueWrFill' : '#redWrFill');
     if (fill) fill.style.width = (wr == null ? 0 : Math.max(0, Math.min(100, wr))) + '%';
     setText($(side === 'blue' ? '#blueWrNum' : '#redWrNum'), wr == null ? '-' : wr + '%');
+    // [v84.41.25b FixCode-0056 세션38] 아리전용 전투력 점·% — 값·표시 조건·기준은 백엔드 판정
+    //   (ahriDotBlue/ahriDotRed/ahriDotBasis). 프론트는 재계산·모드 추측 없이 null이면 숨긴다.
+    //   점·라벨 위치만 양끝 클램프하고 표시 수치는 그대로 소수 1자리로 보여준다.
+    const _dotV = S.snap ? (side === 'blue' ? S.snap.ahriDotBlue : S.snap.ahriDotRed) : null;
+    const _dot = $(side === 'blue' ? '#blueAhriDot' : '#redAhriDot');
+    const _dotNum = $(side === 'blue' ? '#blueAhriDotNum' : '#redAhriDotNum');
+    const _wrap = $(side === 'blue' ? '#blueWrWrap' : '#redWrWrap');
+    const _showDot = _dotV != null && isFinite(Number(_dotV));
+    if (_wrap) _wrap.classList.toggle('has-ahri-dot', !!_showDot);
+    if (_dot) _dot.hidden = !_showDot;
+    if (_dotNum) _dotNum.hidden = !_showDot;
+    if (_showDot) {
+      const _v = Math.max(0, Math.min(100, Number(_dotV)));
+      const _basisTxt = S.snap.ahriDotBasis === 'lane' ? '라인 적용' : '평균 티어';
+      const _label = '아리전용 전투력 예상 승률 ' + _v.toFixed(1) + '% (' + _basisTxt + ' 기준)';
+      if (_dot) {
+        _dot.style.left = 'clamp(6px, ' + _v + '%, calc(100% - 6px))';
+        _dot.setAttribute('aria-label', _label);
+      }
+      if (_dotNum) {
+        _dotNum.style.left = 'clamp(20px, ' + _v + '%, calc(100% - 20px))';
+        _dotNum.textContent = _v.toFixed(1) + '%';
+        _dotNum.setAttribute('aria-label', _label);
+      }
+    }
   }
 
   // 🦊 [v84.38.14b id 441·450] 표시 데이터 프리셋에 따라 시너지 정보 영역을 바꾼다.

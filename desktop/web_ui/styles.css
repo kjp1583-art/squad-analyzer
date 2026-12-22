@@ -225,6 +225,16 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-blue .wr-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--cyan) 55%, var(--blue)), var(--blue)); box-shadow:0 0 12px var(--blue)}
 .team-red .wr-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--warn) 55%, var(--red)), var(--red)); box-shadow:0 0 12px var(--red)}
 .wr-num{color:var(--text); font-size:calc(12px * var(--fs)); font-variant-numeric:tabular-nums}
+/* [v84.41.25b FixCode-0056] 아리전용 전투력 점·% — .wr-bar(overflow:hidden) 바깥 래퍼에 얹는다 */
+.wr-track-wrap{position:relative; flex:1 1 auto; overflow:visible; min-width:0}
+.wr-track-wrap .wr-bar{flex:none; width:100%}
+.wr-track-wrap.has-ahri-dot{margin-bottom:calc(15px * var(--fs))}
+.ahri-dot{position:absolute; top:50%; width:11px; height:11px; border-radius:50%;
+  background:#a855f7; border:2px solid #facc15; box-sizing:border-box; z-index:5;
+  transform:translate(-50%,-50%); pointer-events:none; box-shadow:0 0 6px rgba(168,85,247,.8)}
+.ahri-dot-num{position:absolute; top:calc(100% + 4px); z-index:5; transform:translateX(-50%);
+  font-size:calc(10px * var(--fs)); line-height:1.2; font-weight:800; color:#c084fc;
+  font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none}
 
 /* ── id 173 [2026-12-17 아리 요청] 메인 화면 RED TEAM 5인 카드 좌우반전 ──
    글자·숫자는 거울처럼 뒤집지 않는다 — 배치만 블루팀과 좌우 대칭:
