@@ -9020,6 +9020,9 @@ class FixCode0066BriefChipObjectColorTest(unittest.TestCase):
         self.assertIn('.gb-tabs .gp-chip[class*="gb-chip-"].is-on{color:var(--bg); border-color:var(--gb-chip); background:var(--gb-chip)', css)
         # 공용 .gp-chip 금색 선택 규칙은 그대로(포지션/멤버·전체·미니맵 영향 없음)
         self.assertIn(".gp-chip.is-on{color:var(--bg); border-color:var(--gold); background:var(--gold);", css)
+        # 줄 앞 stray 따옴표가 .gb-tabs와 cannon 규칙을 삼키지 않도록 정확히 확인
+        self.assertIn("\n.gb-tabs{flex-wrap:wrap}\n", css)
+        self.assertNotIn('\n".gb-tabs', css)
 
 
 if __name__ == "__main__":
