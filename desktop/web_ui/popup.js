@@ -1944,22 +1944,37 @@
       </div>`;
     }).join('');
     // 🦊 [v84.40.12b FixCode-0029] 대기실 아리티어 배지는 디자인 유지 —
-    //   hover 하면 즉시 원래 내부티어로 바뀌고, mouseleave 하면 아리티어로 복원된다.
+    //   hover 하면 즉시 원래 내부티어로 바뀌고, 벗어나면 아리티어로 복원된다.
+    // [v84.41.14b FixCode-0045] 배지 정확히 위에 올리지 않아도 근처(좌우 30px·행 높이
+    //   전체)에 마우스가 오면 내부티어가 보이도록 호버 범위를 넓힌다. 행 클릭 팝업은 그대로.
     box.querySelectorAll('.rr-inner.ahri[data-orig-tier]').forEach((badge) => {
-      badge.addEventListener('mouseenter', () => {
+      const row = badge.closest('.lobby-row');
+      if (!row) return;
+      let shown = false;
+      const showOrig = () => {
+        if (shown) return;
+        shown = true;
         badge.textContent = badge.dataset.origTier || '—';
         badge.classList.remove('ahri', 'is-nopreset');
         badge.classList.toggle('is-none', !badge.dataset.origTier);
         badge.setAttribute('aria-label', '내부티어');
-      });
-      badge.addEventListener('mouseleave', () => {
+      };
+      const showAhri = () => {
+        if (!shown) return;
+        shown = false;
         badge.textContent = badge.dataset.ahriTier || '—';
         badge.classList.add('ahri');
         badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
         badge.classList.remove('is-none');
         badge.setAttribute('aria-label',
           badge.dataset.ahriTier === '프리셋 없음' ? '아리티어 프리셋 없음' : '아리티어');
+      };
+      row.addEventListener('mousemove', (e) => {
+        const r = badge.getBoundingClientRect();
+        const near = e.clientX >= r.left - 30 && e.clientX <= r.right + 30;
+        if (near) showOrig(); else showAhri();
       });
+      row.addEventListener('mouseleave', showAhri);
     });
   }
 
