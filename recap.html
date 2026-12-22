@@ -354,6 +354,7 @@
 
   .foot-pad{height:calc(46px + env(safe-area-inset-bottom))}
   .footer{text-align:center;color:var(--mut);font-size:12px;padding:26px 0 10px;line-height:1.8}
+  .footer .riot-legal{display:block;margin-top:8px;font-size:11px;line-height:1.55;opacity:.75;color:var(--mut)}
   .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;
     background:#fff;color:#111;font-weight:800;font-size:13.5px;padding:11px 18px;border-radius:999px;z-index:100;transition:opacity .25s,transform .25s;box-shadow:0 12px 30px rgba(0,0,0,.45);white-space:nowrap}
   .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -1436,7 +1437,7 @@ function renderRecap(name){
           </div>
         </div>
       </div>
-      <div class="footer">🎁 2026 SQUAD RECAP · 데이터: 클랜 협곡 내전 기록 (${esc(S.dateMin?dateDot(S.dateMin)+' ~ '+dateDot(S.dateMax):'')})<br>전적검색에선 안 보이는 2026년의 다른 얼굴</div>
+      <div class="footer">🎁 2026 SQUAD RECAP · 데이터: 클랜 협곡 내전 기록 (${esc(S.dateMin?dateDot(S.dateMin)+' ~ '+dateDot(S.dateMax):'')})<br>전적검색에선 안 보이는 2026년의 다른 얼굴<span class="riot-legal">SQUAD.GG isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</span></div>
     </section>
     <div class="foot-pad"></div>
   </div>`;

@@ -952,6 +952,34 @@ window.SGG_DC_BOOT=(function(){
   .dnp-go{display:block;width:100%;padding:13px;border:0;border-radius:11px;background:var(--gold);color:#151515;font-weight:800;font-size:16px;cursor:pointer}
   .dnp-go:hover{filter:brightness(1.08)}
   .dnp-x{display:block;margin:6px 0 0 auto;background:none;border:0;color:var(--mut);font-size:13px;padding:6px 8px;cursor:pointer}
+  /* 🛡️ [2026-12-22 사장님 지시] 라이엇 정책 안전 체크리스트 모달 — 좌측 레일 배너에서 열린다 */
+  .sf-box{width:min(680px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column}
+  .sf-hd{display:flex;align-items:center;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+  .sf-ico{width:42px;height:42px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.35)}
+  .sf-ttl{flex:1;min-width:0}
+  .sf-ttl h3{margin:0;font-size:17px;font-weight:800;color:var(--txt);letter-spacing:-.2px}
+  .sf-sub{margin-top:3px;font-size:var(--fs-sm);color:var(--mut);line-height:1.45}
+  .sf-x{flex:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--bg2);color:var(--sub);font-size:14px;cursor:pointer;line-height:1}
+  .sf-x:hover{color:var(--txt);filter:brightness(1.15)}
+  .sf-body{padding:14px 18px 16px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+  .sf-sec{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg2)}
+  .sf-sec h4{margin:0 0 8px;font-size:var(--fs-base);font-weight:800}
+  .sf-sec.sf-ok{border-color:rgba(43,177,119,.42);background:rgba(43,177,119,.07)}
+  .sf-sec.sf-ok h4{color:#7ee2b8}
+  .sf-sec.sf-fix{border-color:rgba(224,164,55,.38);background:rgba(224,164,55,.06)}
+  .sf-sec.sf-fix h4{color:#f0c05a}
+  .sf-sec.sf-del{border-color:rgba(232,64,87,.35);background:rgba(232,64,87,.06)}
+  .sf-sec.sf-del h4{color:#ff9aa8}
+  .sf-sec.sf-wait{border-color:rgba(139,149,161,.35);background:rgba(139,149,161,.06)}
+  .sf-sec.sf-wait h4{color:var(--sub)}
+  .sf-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .sf-list li{position:relative;padding-left:16px;font-size:var(--fs-sm);line-height:1.55;color:var(--txt)}
+  .sf-list li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
+  .sf-list li del{color:var(--mut);text-decoration:line-through;text-decoration-color:rgba(232,64,87,.85);text-decoration-thickness:1.5px}
+  .sf-bdg{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:var(--fs-2xs);font-weight:800;vertical-align:middle;white-space:nowrap}
+  .sf-bdg.bad{color:#ffb3bd;background:rgba(232,64,87,.16);border:1px solid rgba(232,64,87,.45)}
+  .sf-bdg.new{color:#ffd98a;background:rgba(224,164,55,.16);border:1px solid rgba(224,164,55,.45)}
+  .sf-note{margin:0;font-size:var(--fs-2xs);color:var(--mut);line-height:1.55}
   .adrail{display:none;position:fixed;top:84px;width:160px;z-index:5}
   .adrail.left{left:calc(50% - 716px)}
   .adrail.right{left:calc(50% + 556px)}
@@ -1013,6 +1041,17 @@ window.SGG_DC_BOOT=(function(){
   .adrail .storead{display:block;margin-top:12px}
   .adrail .store{width:100%}
   .adrail .store .scta,.adrail .store .sinq{white-space:normal;text-overflow:clip}
+  /* 🛡️ [2026-12-22 사장님 지시] 좌측 레일 후원 카드 바로 아래 — 라이엇 정책 안전 체크리스트 배너 (누르면 상세 모달) */
+  .adrail .safetywrap{display:block;margin-top:10px}
+  .adrail .safetyad{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;cursor:pointer;font-family:inherit;
+    background:linear-gradient(135deg,#10221c 0%,#173a2d 58%,#1f4a35 100%);color:#eafff4;
+    border:1px solid rgba(110,231,183,.35);border-radius:14px;padding:12px 12px 11px;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .12s ease,box-shadow .12s ease}
+  .adrail .safetyad:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(0,0,0,.55)}
+  .adrail .safetyad .sa-ico{font-size:22px;line-height:1;margin-bottom:3px}
+  .adrail .safetyad .sa-t{font-size:12.5px;font-weight:800;line-height:1.3;letter-spacing:-.1px}
+  .adrail .safetyad .sa-d{font-size:10.5px;font-weight:600;line-height:1.45;color:#b9f5da;margin-top:3px}
+  .adrail .safetyad .sa-go{font-size:10.5px;font-weight:800;color:#8ff0c4;margin-top:2px}
   /* 댓글 */
   .cmt-form{margin-bottom:14px}
   .cmt-ta{width:100%;min-height:56px;background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 11px;font-size:var(--fs-base);resize:vertical;font-family:inherit;box-sizing:border-box}
@@ -1058,6 +1097,7 @@ window.SGG_DC_BOOT=(function(){
   .welcome .btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
   .welcome .who{margin-left:auto;font-size:var(--fs-sm);color:var(--sub)}
   .ftr{margin:18px 0 28px;padding-top:18px;border-top:1px solid var(--line);color:var(--sub);font-size:var(--fs-sm);text-align:center}
+  .ftr .riot-legal{margin-top:10px;color:var(--mut);font-size:calc(var(--fs-sm) - 1px);line-height:1.5;opacity:.9}
 
   /* Settings panel */
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
@@ -3507,6 +3547,61 @@ window.SGG_DC_BOOT=(function(){
     </div>
   </div>
 </div>
+<div id="safetyPop" class="brjpop" hidden role="dialog" aria-modal="true" aria-labelledby="safetyTitle">   <!-- 🛡️ [2026-12-22 사장님 지시] 좌측 레일 '라이엇 정책 안전 체크리스트' 배너 → 상세 모달 -->
+  <div class="brjpop-bd" onclick="safetyClose()"></div>
+  <div class="brjpop-box sf-box">
+    <header class="sf-hd">
+      <div class="sf-ico" aria-hidden="true">🛡️</div>
+      <div class="sf-ttl">
+        <h3 id="safetyTitle">라이엇 정책 안전 체크리스트</h3>
+        <div class="sf-sub">스쿼드해체분석기 · SQUAD.GG — 클라이언트 변조 0건 · 코드 정적 점검 (2026-12-22)</div>
+      </div>
+      <button class="sf-x" type="button" onclick="safetyClose()" aria-label="닫기">✕</button>
+    </header>
+    <div class="sf-body">
+      <section class="sf-sec sf-ok">
+        <h4>✅ 없음 확인 — Vanguard · 치트성 위험 0건</h4>
+        <ul class="sf-list">
+          <li>메모리 읽기 · 쓰기</li>
+          <li>DLL 인젝션 · 후킹</li>
+          <li>패킷 스니핑</li>
+          <li>게임 화면 캡처</li>
+          <li>키보드 · 마우스 자동 입력</li>
+          <li>자동 수락 · 자동 밴/픽 · 룬 · 스킨 변경</li>
+          <li>클라이언트 파일 변조</li>
+        </ul>
+      </section>
+      <section class="sf-sec sf-del">
+        <h4>🧹 삭제 · 폐기 흔적 — 이번 패치 반영 대상 (코드 정리 PR)</h4>
+        <ul class="sf-list">
+          <li><del>적 점멸 쿨다운 추적(스펠체크) — 오버레이 · 음성 · 클립보드</del><span class="sf-bdg bad">폐기 · 코드 제거 (반영 중)</span></li>
+          <li><del>자동 로비 광고 채팅(분석기 받기 · 디스코드 홍보 문구 자동 게시)</del><span class="sf-bdg bad">폐기 · 기본 OFF (반영 중)</span></li>
+          <li><del>비커스텀 게임(솔랭 · 일반) 브리핑 탭 UI 타이머 노출</del><span class="sf-bdg bad">비활성화 · 사설 전용 (반영 중)</span></li>
+          <li><del>시작 브리핑 직접 행동 지시 문구("받아치는 싸움을 하세요" 등)</del><span class="sf-bdg bad">폐기 · 사실 전달형 전환 (반영 중)</span></li>
+        </ul>
+      </section>
+      <section class="sf-sec sf-fix">
+        <h4>✅ 이번 패치 반영 대상 — 라이엇 고지 · 안내 문구</h4>
+        <ul class="sf-list">
+          <li>라이엇 법적 고지 문구 게시<span class="sf-bdg new">반영</span></li>
+          <li>웹사이트 하단 전적 안내 문구 사실화 (제외 요청 시 즉시 비공개)<span class="sf-bdg new">반영</span></li>
+        </ul>
+      </section>
+      <section class="sf-sec sf-wait">
+        <h4>🟡 검토 · 진행 중</h4>
+        <ul class="sf-list">
+          <li><b>토너먼트 드래프트 익명 상대 복원 폴백(고스트 밴픽왕)</b> — 별도 검토 · 정리 예정</li>
+          <li><b>커스텀 내전 전적 공개</b> — 제외 요청(opt-out) 시 비공개 처리, 시트 PUUID 열 분리 검토 중</li>
+          <li><b>Riot Developer Portal 앱 등록 · 상태(Approved / Acknowledged)</b> 확인 중</li>
+        </ul>
+      </section>
+      <p class="sf-note">※ SQUAD.GG · 스쿼드해체분석기는 라이엇 게임즈의 공식 승인 · 후원을 받지 않은 비공식 팬 서비스입니다. 위 목록은 코드 정적 점검 · 코드 정리 PR 반영 기준이며, 시점에 따라 일부 항목은 반영 중일 수 있습니다. Riot Developer Portal 등록 상태는 확인 중입니다.</p>
+    </div>
+    <div class="brjpop-bar">
+      <button type="button" class="brjpop-btn go" onclick="safetyClose()">확인</button>
+    </div>
+  </div>
+</div>
 <aside class="adrail left" id="adL"></aside>
 <aside class="adrail right" id="adR"></aside>
 <header>
@@ -3562,12 +3657,13 @@ window.SGG_DC_BOOT=(function(){
       이 사이트는 쿠팡 파트너스 제휴 배너를 게재하며, 구매 발생 시 일정액의 수수료를 받을 수 있습니다.
       <a href="#" onclick="togglePrivacy();return false;" style="color:var(--accent)">개인정보처리방침</a>
     </div>
+    <div class="riot-legal">SQUAD.GG isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</div>
   </footer>
   <div class="panel hidden" id="privacy" style="margin-bottom:24px">
     <h3>개인정보처리방침 / 광고 안내</h3>
     <div class="hint" style="font-size:var(--fs-sm);line-height:1.7">
-      • 본 사이트는 스쿼드 내전 전적을 보여주는 비공식 팬 사이트입니다.<br>
-      • 전적 데이터는 공개된 구글시트에서 읽어오며, 별도의 개인정보를 수집·저장하지 않습니다.<br>
+      • 본 사이트는 스쿼드 내전 전적을 보여주는 비공식 팬 사이트이며, 라이엇 게임즈의 승인·후원을 받지 않습니다.<br>
+      • 전적 데이터는 클랜 공개 구글시트에서 읽어오며, 화면에는 내전 전적 표시 목적의 소환사명·전적만 표시합니다. 공개를 원하지 않으시면 제외 요청 시 즉시 비공개 처리합니다.<br>
       • 본 사이트는 쿠팡 파트너스 제휴 배너를 게재하며, 사용자가 배너를 통해 상품을 구매할 경우
         운영자가 쿠팡으로부터 일정액의 수수료를 받을 수 있습니다. (구매자에게 추가 비용은 없습니다)<br>
       • 배너 클릭 시 쿠팡 및 제휴 파트너가 쿠키를 사용할 수 있습니다.
@@ -3627,6 +3723,15 @@ function railDonateHtml(){
     +`<span class="spic donpic" aria-hidden="true">💝<small>맛장유 밥 주기</small></span>`
     +`<span class="stxt"><span class="stag">SQUAD.GG 응원</span><span class="snm">후원하기</span><span class="scta">💳 후원 계좌 보기 →</span><span class="sinq">🍘 1천원당 맛동산 1개</span></span>`
     +`<span class="sgo">›</span></a></div>`;
+}
+/* 🛡️ [2026-12-22 사장님 지시] 좌측 레일 후원 카드 바로 아래 — 라이엇 정책 안전 체크리스트 배너. 누르면 상세 모달(#safetyPop). */
+function railSafetyHtml(){
+  return `<div class="safetywrap"><button type="button" class="safetyad" onclick="safetyOpen()" aria-haspopup="dialog" aria-controls="safetyPop" title="🛡️ 라이엇 정책 안전 체크리스트 — 자세히 보기">`
+    +`<span class="sa-ico" aria-hidden="true">🛡️</span>`
+    +`<span class="sa-t">라이엇 정책<br>안전 체크리스트</span>`
+    +`<span class="sa-d">클라이언트 변조 0건<br>반영 현황 보기</span>`
+    +`<span class="sa-go">자세히 보기 →</span>`
+    +`</button></div>`;
 }
 const POS_ORDER = {"탑":0,"탑솔":0,"top":0,"정글":1,"정굴":1,"jungle":1,"미드":2,"mid":2,"원딜":3,"바텀":3,"adc":3,"서폿":4,"서포터":4,"support":4};
 const POS_LIST = ["탑","정글","미드","원딜","서폿"];
@@ -17155,6 +17260,16 @@ function recapPopClose(hideWeek){
   const el=document.getElementById("recapPop"); if(el) el.hidden=true;
   if(hideWeek){ try{ localStorage.setItem(RECAP_POP_KEY,String(Date.now()+7*86400*1000)); }catch(e){} }
 }
+/* 🛡️ [2026-12-22 사장님 지시] 라이엇 정책 안전 체크리스트 모달 — 좌측 레일 배너에서 열리고 닫기 버튼 · ESC · 바깥 클릭으로 닫는다 */
+function safetyOpen(){
+  const el=document.getElementById("safetyPop"); if(!el) return;
+  el.hidden=false;
+  const x=el.querySelector(".sf-x"); try{ x&&x.focus({preventScroll:true}); }catch(e){}
+}
+function safetyClose(){
+  const el=document.getElementById("safetyPop"); if(el) el.hidden=true;
+}
+document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ const el=document.getElementById("safetyPop"); if(el && !el.hidden) safetyClose(); } });
 /* ============== 광고 (쿠팡 파트너스) ============== */
 function renderAds(){
   const inner = COUPANG.verticalEmbed
@@ -17171,7 +17286,7 @@ function renderAds(){
   // ☕ [2026-12-06 사장님 「스콰드생존게임 배너 자리에 아리카페 배너」] 좌측 레일 = 아리카페. 모두에게 보인다.
   // 🎁 [2026-12-19 사장님 「웹 좌측 아리카페챌린지 배너 지우고 그 자리에 이 리캡 배너 만들어서 띄워줘」] 아리카페 배너를 빼고 2026 SQUAD RECAP 배너로 교체.
   const recap = `<a class="brjad recapad" href="recap.html" title="🎁 2026 SQUAD RECAP — 내 2026 내전 리포트 보기"><span class="recapad-in"><span class="recapad-gift" aria-hidden="true">🎁</span><span class="recapad-k">2026</span><span class="recapad-t">SQUAD<br>RECAP</span><span class="recapad-d">전적검색엔 안 나오는<br>내 2026 숨은 기록</span><span class="recapad-btn">내 리캡 보기 →</span></span></a>`;
-  const elL=$("#adL"); if(elL) elL.innerHTML = recap + railDonateHtml();   // 💝 [2026-12-11 사장님] 리캡 배너 아래 후원하기 카드(우측 아카보시와 짝)
+  const elL=$("#adL"); if(elL) elL.innerHTML = recap + railDonateHtml() + railSafetyHtml();   // 💝 [2026-12-11 사장님] 리캡 배너 아래 후원하기 카드(우측 아카보시와 짝) · 🛡️ [2026-12-22] 그 아래 라이엇 정책 안전 체크리스트 배너
   // 🏰 [2026-12-14 사장님 「웹 메인화면 우측 브장신키우기 배너 제거하고 그 자리에 스쿼드타워디펜스 광고배너」] 우측 레일 = 스쿼드 타워디펜스 + 클랜원 가게 (brjHunt 는 더 안 쓴다)
   const td = `<a class="brjad" href="towerdef_godot/" title="스쿼드 타워디펜스 — 웹 미니게임 바로 하기"><img src="img/towerdef_promo_tall.webp?v=1" width="320" height="1200" alt="스쿼드 타워디펜스 — 클랜원을 소환해 길목을 지켜라, 100웨이브 · 관문 보스"></a>`;
   const elR=$("#adR"); if(elR) elR.innerHTML = td + (STORES.length ? railStoreHtml(STORES[0]) : "");  // 우측: 스쿼드 타워디펜스 + 클랜원 가게
