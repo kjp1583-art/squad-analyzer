@@ -1,0 +1,109 @@
+# squad-analyzer index.html — 내전출석 게시판 CSS (2026-12-16 도입, commit 3e32141b 시점 lines 3390-3496)
+# 내려받은 파일: web/index.html
+  /* ⚔️ [2026-12-16 사장님 「내전 출석·대기판 미니앱 봤어! 이 느낌대로 웹(SQUAD.GG)이랑 봇에 실제 연동 진행하자」]
+     내전출석 탭 — 미니앱에서 승인한 구성을 SQUAD.GG 다크 테마 토큰(DESIGN.md)으로 옮겼다.
+     KPI 4칸 · 내 상태 바 · 호출 확정 · 대기자 명단 · 진행중 팀. 색은 전부 :root 변수만 쓴다. */
+  .att-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .att-title{font-size:var(--fs-lg);font-weight:800;letter-spacing:-.2px;white-space:nowrap}
+  .att-live{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-2xs);font-weight:800;white-space:nowrap;
+    padding:3px 9px;border-radius:999px;border:1px solid rgba(43,177,119,.45);background:rgba(43,177,119,.13);color:#8ce8b8}
+  .att-live i{width:6px;height:6px;border-radius:50%;background:var(--green);animation:att-pulse 1.8s ease-in-out infinite}
+  .att-live.off{border-color:rgba(232,64,87,.45);background:rgba(232,64,87,.12);color:#ffa4ae}
+  .att-live.off i{background:var(--lose);animation:none}
+  @keyframes att-pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){.att-live i{animation:none}}
+  .att-meta{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--mut);min-width:0}
+  .att-meta .err{color:#ff9aa8}
+  .att-rf{flex:none;border:1px solid var(--line);background:var(--bg2);color:var(--sub);border-radius:9px;
+    padding:6px 11px;font-size:var(--fs-xs);font-weight:700}
+  .att-rf:hover{color:var(--txt);border-color:rgba(255,255,255,.22)}
+  .att-rf:disabled{opacity:.5}
+  .att-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .att-k{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:9px 4px;text-align:center;min-width:0}
+  .att-kv{font-size:var(--fs-xl);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+  .att-kl{font-size:var(--fs-2xs);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .att-sess{margin-top:8px;font-size:var(--fs-xs);color:var(--mut)}
+  .att-sess b{color:var(--sub)}
+  .att-me{border-color:rgba(49,130,246,.42);background:linear-gradient(180deg,rgba(49,130,246,.09),var(--card))}
+  .att-chd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+  .att-chd h2{margin:0}
+  .att-n{font-size:var(--fs-xs);color:var(--sub);font-weight:700}
+  .att-acts{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+  .att-s{flex:none;border:1px solid var(--line);background:var(--bg2);color:var(--sub);border-radius:8px;
+    padding:5px 9px;font-size:var(--fs-2xs);font-weight:800}
+  .att-s:hover{color:var(--txt)}
+  .att-s:disabled{opacity:.45}
+  .att-s.gold{color:#f0c878;border-color:rgba(224,164,55,.42);background:rgba(224,164,55,.1)}
+  .att-s.red{color:#ffa4ae;border-color:rgba(232,64,87,.4);background:rgba(232,64,87,.1)}
+  .att-state{font-size:var(--fs-base);color:var(--sub);margin-bottom:10px}
+  .att-state b{color:var(--txt)}
+  .att-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .att-b{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:10px;padding:11px 8px;
+    font-size:var(--fs-sm);font-weight:800;display:flex;align-items:center;justify-content:center;gap:5px;
+    min-width:0;transition:transform .06s ease}
+  .att-b:active{transform:scale(.98)}
+  .att-b:disabled{opacity:.38;cursor:not-allowed}
+  .att-b.pri{border-color:rgba(43,177,119,.5);background:rgba(43,177,119,.14);color:#8ce8b8}
+  .att-b.gold{border-color:rgba(224,164,55,.5);background:rgba(224,164,55,.14);color:#f0c878}
+  .att-b.warn{border-color:rgba(232,64,87,.45);background:rgba(232,64,87,.13);color:#ff9aa8}
+  .att-b.blue{border-color:rgba(49,130,246,.5);background:rgba(49,130,246,.15);color:#a9c6ff}
+  .att-note{font-size:var(--fs-xs);color:var(--mut);margin-top:9px;line-height:1.6}
+  .att-note b{color:var(--sub)}
+  .att-cols{display:grid;grid-template-columns:1fr;gap:12px;align-items:start}
+  .att-cols.att-flash>.card{box-shadow:0 0 0 2px rgba(224,164,55,.75);transition:box-shadow .3s ease}   /* 홈 「진행보드」 버튼으로 왔을 때 잠깐 표시 */
+  @media (min-width:820px){.att-cols{grid-template-columns:1fr 1fr}}
+  .att-list{display:flex;flex-direction:column;gap:6px}
+  .att-row{display:flex;align-items:center;gap:7px;background:var(--bg2);border:1px solid var(--line);
+    border-radius:9px;padding:8px 10px;min-width:0}
+  .att-row.me{border-color:rgba(49,130,246,.6);background:rgba(49,130,246,.09)}
+  /* 🖱 진행자 드래그 앤 드롭(2026-12-16) — PC 는 행 전체(HTML5 DnD), 터치는 ⋮⋮ 핸들(포인터). 드롭 자리는 위/아래 선으로 표시 */
+  .att-row.att-draggable{cursor:grab}
+  .att-row.att-draggable:active{cursor:grabbing}
+  .att-drag{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:18px;padding:2px 1px;
+    color:var(--mut);font-size:var(--fs-sm);font-weight:800;letter-spacing:-2px;line-height:1;cursor:grab;
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .att-drag:hover{color:var(--txt)}
+  .att-row.dragging{opacity:.42}
+  .att-list.dropzone{outline:1px dashed rgba(49,130,246,.35);outline-offset:4px;border-radius:10px}
+  .att-list.dropover{outline:1px dashed var(--accent);outline-offset:4px;background:rgba(49,130,246,.05)}
+  .att-row.drop-before{box-shadow:0 -3px 0 0 var(--accent)}
+  .att-row.drop-after{box-shadow:0 3px 0 0 var(--accent)}
+  .att-list.drop-empty{min-height:44px}
+  .att-ghost{position:fixed;z-index:70;pointer-events:none;opacity:.92;background:var(--bg2);border:1px solid var(--accent);
+    border-radius:9px;padding:8px 10px;display:flex;align-items:center;gap:7px;box-shadow:0 8px 22px rgba(0,0,0,.5);max-width:calc(100vw - 24px)}
+  .att-num{flex:none;min-width:21px;height:21px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--sub);
+    font-size:var(--fs-2xs);font-weight:800;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+  .att-nm{font-size:var(--fs-sm);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .att-tag{flex:none;font-size:var(--fs-2xs);font-weight:800;padding:2px 7px;border-radius:999px;white-space:nowrap}
+  .att-t-full{background:rgba(138,92,214,.2);color:#c9a9ff;border:1px solid rgba(138,92,214,.45)}
+  .att-t-late{background:rgba(58,115,232,.2);color:#9cc0ff;border:1px solid rgba(58,115,232,.45)}
+  .att-t-call{background:rgba(224,164,55,.18);color:#f0c878;border:1px solid rgba(224,164,55,.45)}
+  .att-t-mak{background:rgba(232,64,87,.16);color:#ffa4ae;border:1px solid rgba(232,64,87,.42)}
+  .att-t-me{background:rgba(43,177,119,.18);color:#8ce8b8;border:1px solid rgba(43,177,119,.42)}
+  .att-sub{font-size:var(--fs-2xs);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .att-ract{flex:none;display:flex;gap:4px;margin-left:auto}
+  .att-empty{font-size:var(--fs-sm);color:var(--mut);padding:3px 2px}
+  .att-teams{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:700px){.att-teams{grid-template-columns:1fr 1fr}}
+  .att-tbox{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:10px;min-width:0}
+  .att-thd{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);font-weight:800;margin-bottom:8px;flex-wrap:wrap}
+  .att-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .att-chip{display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:8px;background:var(--card);
+    border:1px solid var(--line);font-size:var(--fs-xs);font-weight:700;color:var(--txt);min-width:0;max-width:100%}
+  .att-chip:hover{border-color:rgba(255,255,255,.28)}
+  .att-chip.mak{border-color:rgba(232,64,87,.55);background:rgba(232,64,87,.11);color:#ffb3bc}
+  .att-chip.me{border-color:rgba(49,130,246,.75)}
+  .att-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;
+    background:var(--card2);border:1px solid var(--accent);color:var(--txt);padding:10px 16px;border-radius:999px;
+    font-size:var(--fs-sm);font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:calc(100% - 32px);text-align:center}
+  .att-toast.err{border-color:var(--lose);color:#ffb3bc}
+  /* ❌ 출석 취소 — 사유 입력 팝업(2026-12-16) */
+  .att-modal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+  .att-modal-bx{width:min(100%,420px);background:var(--card2);border:1px solid var(--accent);border-radius:14px;padding:16px;box-shadow:0 12px 36px rgba(0,0,0,.55)}
+  .att-modal-hd{font-size:var(--fs-md);font-weight:800;margin-bottom:6px}
+  .att-modal-sub{font-size:var(--fs-xs);color:var(--mut);line-height:1.55;margin-bottom:10px}
+  .att-modal-ta{width:100%;box-sizing:border-box;min-height:78px;resize:vertical;border:1px solid var(--line);background:var(--bg2);color:var(--txt);border-radius:10px;padding:10px;font:inherit;font-size:var(--fs-sm);outline:none}
+  .att-modal-ta:focus{border-color:var(--accent)}
+  .att-modal-err{min-height:18px;margin:5px 0 2px;font-size:var(--fs-xs);color:#ff9aa8;font-weight:700}
+  .att-modal-btns{display:flex;gap:8px}
+  .att-modal-btns .att-b{flex:1}

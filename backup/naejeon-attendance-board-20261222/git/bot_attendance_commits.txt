@@ -1,0 +1,116 @@
+# squad-naejeon-bot — 내전출석 웹 API·연동 관련 커밋 (2026-12-16 ~ 2026-12-17)
+# 기준: origin/main = 7be0a4bedcae8ba1ff2b375256b7866a7e499c99 (백업 시점 2026-12-22 21:51 KST)
+
+commit 60d9db8fc0154c1196ddf6ba547c8af5a11af7b5
+AuthorDate: 2026-12-16T05:19:47+09:00
+Subject: 📣 내전 출석·대기판 웹 API(/attend/state·/attend/action) · 🏰 타워디펜스 생존 대결 방 중계(/td/rooms·/td/room/*) (#119)
+
+     CLAUDE.md               |  28 ++
+     bot.py                  | 913 ++++++++++++++++++++++++++++++++++++++++++++++--
+     tests/attend_td_test.py | 317 +++++++++++++++++
+     3 files changed, 1232 insertions(+), 26 deletions(-)
+
+commit 9c51683a433142539010eef0ca6dc2aeadad9ec9
+AuthorDate: 2026-12-16T13:33:14+09:00
+Subject: ⚔️ 웹 내전출석 → #내전출석 봇 알림(닉네임#태그) · 파서 충돌 방지 (#121)
+
+     CLAUDE.md                 |   6 +++
+     bot.py                    | 117 ++++++++++++++++++++++++++++++++++++++++++++--
+     tests/attend_td_test.py   |  75 ++++++++++++++++++++++++++++-
+     tests/call_assist_test.py |  47 +++++++++++++++++++
+     4 files changed, 239 insertions(+), 6 deletions(-)
+
+commit 6a35ec9db4a937ef4443e53e2e79df1ace65c977
+AuthorDate: 2026-12-16T14:41:30+09:00
+Subject: ✏️ 웹 내전출석 취소 — 새 글 대신 기존 봇 출석 글을 (취소)로 수정 (#125)
+
+     CLAUDE.md                 |   5 ++-
+     bot.py                    |  66 ++++++++++++++++++++++-----
+     tests/attend_td_test.py   | 111 +++++++++++++++++++++++++++++++++++++++-------
+     tests/call_assist_test.py |  73 +++++++++++++++++++++++++++++-
+     4 files changed, 226 insertions(+), 29 deletions(-)
+
+commit b85b9b0b654988acf86192018df71c0ea9ab6a55
+AuthorDate: 2026-12-16T15:00:34+09:00
+Subject: ⚔️ 내전출석 진행자 역할 확대(스탭·운영진·내전도우미·엔지니어) · 드래그 이동/순서 · 📋 명단정리 · 취소 사유 (#129)
+
+     CLAUDE.md               |  10 +--
+     bot.py                  | 204 ++++++++++++++++++++++++++++++++++++++++++------
+     tests/attend_td_test.py | 121 +++++++++++++++++++++++++++-
+     3 files changed, 303 insertions(+), 32 deletions(-)
+
+commit 8c73086330d34886554684f9b387d6fb6f3bbb5f
+AuthorDate: 2026-12-16T15:09:31+09:00
+Subject: ⚔️ 우선권 출석 글 '대기 N번 (우선권)' · 진행자 제외 '출석취소 (진행자 제외처리)' (#131)
+
+     CLAUDE.md               |   2 +-
+     bot.py                  | 104 ++++++++++++++++++++++++++++++++++++++++++------
+     tests/attend_td_test.py |  49 +++++++++++++++++++++++
+     3 files changed, 141 insertions(+), 14 deletions(-)
+
+commit 80f219dd4a4dfaabd1e82e055b0109152ec897f6
+AuthorDate: 2026-12-16T15:45:01+09:00
+Subject: ⚡ 내전출석 드래그 즉시 반응 — move·reorder 는 디스코드 재수집 없이 · 📋 명단정리는 #내전출석 으로 (#133)
+
+     CLAUDE.md                 |  5 ++--
+     bot.py                    | 67 +++++++++++++++++++++++++++++++-------------
+     tests/attend_td_test.py   | 71 +++++++++++++++++++++++++++++++++++++++++++----
+     tests/call_assist_test.py | 16 +++++++++++
+     4 files changed, 132 insertions(+), 27 deletions(-)
+
+commit ec03fcc3a7168fe3868b1a921a86a6780b38ccf0
+AuthorDate: 2026-12-16T16:24:00+09:00
+Subject: ⚡ 내전출석 버튼 속도개선 · 일괄제거 명칭 · 2초 ver 실시간 동기화 (#137)
+
+     CLAUDE.md                 |  11 +--
+     bot.py                    | 190 +++++++++++++++++++++++++++++++++++-----------
+     tests/attend_td_test.py   | 123 +++++++++++++++++++++++++++---
+     tests/call_assist_test.py |  10 +--
+     4 files changed, 271 insertions(+), 63 deletions(-)
+
+commit 83ecd84432e4ee996fbe4b044c80a810565f3890
+AuthorDate: 2026-12-16T16:40:56+09:00
+Subject: 📋 명단정리 자동 갱신 — 직전 글 제자리 수정·1.5초 디바운스 · 디스코드 수동 출석/취소 반영 (#139)
+
+     bot.py                  | 251 +++++++++++++++++++++++++++++-------
+     tests/attend_td_test.py | 330 ++++++++++++++++++++++++++++++++++++------------
+     2 files changed, 452 insertions(+), 129 deletions(-)
+
+commit 3272dbc7ea16f29701bfbced205daaf7323f01dc
+AuthorDate: 2026-12-16T20:20:55+09:00
+Subject: 🏷 내전출석 명단 오파싱 — '대기자 :' 꼬리표가 이름이 되고 별칭 표기가 두 번 들어가던 문제 (#142)
+
+     CLAUDE.md                 |  17 ++++
+     bot.py                    | 207 ++++++++++++++++++++++++++++++++++++++++++----
+     tests/attend_td_test.py   |  69 ++++++++++++++++
+     tests/call_assist_test.py | 104 ++++++++++++++++++++++-
+     4 files changed, 379 insertions(+), 18 deletions(-)
+
+commit 4e813af20a8d0899e03a25ef21987024508b8a39
+AuthorDate: 2026-12-16T21:05:08+09:00
+Subject: 🏷 내전출석 — 명단정리 꼬리표·진행자 조작 로그 제거 · 명단정리는 태그 없이 (클랜원 Yirang 건의) (#143)
+
+     CLAUDE.md                 |  11 ++--
+     bot.py                    | 144 ++++++++++++++++++++++++++--------------------
+     tests/attend_td_test.py   |  91 ++++++++++++++++++-----------
+     tests/call_assist_test.py |  73 ++++++++++++++++-------
+     4 files changed, 197 insertions(+), 122 deletions(-)
+
+commit e7bdcf364b1891225d76ef5178cc9a8b637a2a13
+AuthorDate: 2026-12-17T02:24:25+09:00
+Subject: 🔚 막판 감지 → #인원호출 카드 대신 웹 출석탭 막판 체크로 반영 (#144)
+
+     CLAUDE.md                 |  2 +-
+     bot.py                    | 59 +++++++++++++++++++++++++++++++----------------
+     tests/call_assist_test.py | 18 +++++++++++++++
+     3 files changed, 58 insertions(+), 21 deletions(-)
+
+commit 2ae1ccc9e41d3cc19a1a8c74bdb7581ebfe5afb0
+AuthorDate: 2026-12-18T00:54:31+09:00
+Subject: 대기판·호출자초대 응답 빠르게: 동시 스냅샷 읽기 합치기 · 지난 스냅샷으로 먼저 답하기 · 버전 폴링 IP 간격 제외 (#151)
+
+     CLAUDE.md               |  6 +++-
+     bot.py                  | 82 ++++++++++++++++++++++++++++++++++++++----
+     tests/attend_td_test.py | 96 +++++++++++++++++++++++++++++++++++++++++++++++++
+     3 files changed, 177 insertions(+), 7 deletions(-)
+

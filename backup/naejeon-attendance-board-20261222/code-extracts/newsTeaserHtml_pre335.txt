@@ -1,0 +1,50 @@
+function newsTeaserHtml(){   // 홈 1면 미리보기(자동매칭 자리)
+  const W=WEEKLY_REVIEW;
+  if(W===false) return "";
+  if(W===null) return `<div class="np-tease ph"><div class="np-tmast"><span class="np-tname np-serif">주간스쿼드</span><span class="np-tmeta">지면 불러오는 중…</span></div></div>`;
+  const wk=W.week||{}, G=W.grade||{}, wt=_npWeather(G.letter);
+  const meta=`<span class="np-tmeta"><span>${esc(_npIssueNo(W))}</span><span>${esc(wk.label||"")}</span>${(wk.from||wk.to)?`<span>${esc(wk.from||"")} ~ ${esc(wk.to||"")}</span>`:""}</span>`;
+  if(W.placeholder){
+    return `<div class="np-tease ph" onclick="go('news')" title="주간스쿼드 창간 준비 중"><div class="np-tmast"><span class="np-tname np-serif">주간스쿼드</span>${meta}</div>
+      <div class="np-tbody" style="grid-template-columns:1fr"><div><div class="np-thl np-serif">📰 ${esc(W.headline||"주간스쿼드 창간 준비 중")}</div><div class="np-tlead">${W.summary?mdLite(W.summary):"편집국(AI 선생님)이 첫 호를 준비하고 있어요."}</div></div></div>
+      <div class="np-tfoot"><span>매주 월요일 아침 9시 발행 · 독자 댓글 받습니다</span><button class="np-topen" onclick="event.stopPropagation();go('news')">창간 예고 보기</button></div></div>`;
+  }
+  const mainEv=(W.events||[]).filter(e=>!_npIsBrjEv(e));
+  const top=mainEv[0]||null;
+  const lead=top&&top.body?top.body:(W.summary||"");
+  /* 📰 [2026-11-23 사장님 「메인의 주간스쿼드도 뉴스 포털처럼 이런저런 세부내용을 살짝씩 보여 주고, 누르고 싶어지게」]
+     왼쪽 = 1면 큰 카드(제목 + 기사 앞부분 + 「이어 읽기」) · 오른쪽 = 기사·이주의 인물·알림·숙제를 한 줄씩 맛보기. 눌러서 지면으로 간다. */
+  // 🖼 사진 — 기사 photo(champion/player)·이주의 인물의 그 주 주챔을 라이엇 스플래시로. 없으면 이모지 칸(지면 _npPhoto 와 같은 규칙)
+  const _spl=spec=>{ try{ if(!spec) return null; let ch="";
+      if(spec.kind==="champion") ch=spec.key; else if(spec.kind==="player"||spec.player){ const k=_wkrvKey(spec.key||spec.player); ch=k?_npMainChamp(k,wk):""; }
+      const u=_npSplash(ch); return u?{u,ch}:null; }catch(e){ return null; } };
+  const cut=(t,n)=>{ t=String(t||"").replace(/[*`]/g,"").replace(/\s+/g," ").trim(); return t.length>n?t.slice(0,n).replace(/[\s,.·]+\S*$/,"")+"…":t; };
+  const KIND={"축하":"🎉","부고":"🕯","구인":"📣","속보":"⚡","광고":"📢","정정":"✏️"};
+  const items=[]; const ev=mainEv.slice(1), aw=W.awards||[], nt=W.notices||[], hw=W.homework||[], st=W.students||[];
+  const push=(tag,ic,t,sub,tone,spec)=>{ if(t) items.push({tag,ic,t:cut(t,46),sub:cut(sub,58),tone,pic:_spl(spec)}); };
+  if(ev[0]) push(ev[0].section||"기사",ev[0].emoji||"📰",ev[0].title,ev[0].body,"a",ev[0].photo);
+  if(aw[0]) push("이주의 인물","🏅",`${aw[0].title} — ${aw[0].name}`,aw[0].why,"b",{kind:"player",key:aw[0].name});
+  if(nt[0]) push(nt[0].kind||"알림",KIND[nt[0].kind]||"📌",String(nt[0].text||"").replace(/^[^—]{1,6}—\s*/,""),"","c");
+  if(ev[1]) push(ev[1].section||"기사",ev[1].emoji||"📰",ev[1].title,ev[1].body,"a",ev[1].photo);
+  if(hw[0]) push("이번 주 숙제","📝",hw[0],"","d");
+  if(aw[1]) push("이주의 인물","🏅",`${aw[1].title} — ${aw[1].name}`,aw[1].why,"b",{kind:"player",key:aw[1].name});
+  else if(st[0]) push("이번 주 인물",st[0].emoji||"🎓",st[0].name,st[0].line,"b",{kind:"player",key:st[0].name});
+  const side=items.slice(0,4).map(it=>`<div class="nt-it" role="link" tabindex="0"><span class="nt-th tone-${it.tone}${it.pic?' pic':''}"${it.pic?` style="background-image:url('${escAttr(it.pic.u)}')"`:""}>${it.pic?`<i class="nt-ei">${esc(it.ic)}</i>`:esc(it.ic)}</span><span class="nt-tx"><em>${esc(it.tag)}</em><b>${esc(it.t)}</b>${it.sub?`<small>${esc(it.sub)}</small>`:""}</span></div>`).join("");
+  const cnt=[`기사 ${mainEv.length}`,nt.length?`알림 ${nt.length}`:"",`인물 ${st.length}`,aw.length?`이주의 인물 ${aw.length}`:""].filter(Boolean).join(" · ");
+  // 1면 사진 — 1면 기사 사진 → 사진 있는 다음 기사 → 이번 주 가장 많이 나온 챔피언 → 이주의 인물 주챔
+  let leadPic=_spl(top&&top.photo); if(!leadPic) for(const e of mainEv){ leadPic=_spl(e.photo); if(leadPic) break; }
+  if(!leadPic){ const pk=((W.stats||{}).sr||{}).picks; if(pk&&pk[0]) leadPic=_spl({kind:"champion",key:pk[0][0]}); }
+  if(!leadPic&&aw[0]) leadPic=_spl({kind:"player",key:aw[0].name});
+  const gen=String(W.generated_at||"").replace(/^\d{4}-(\d{2})-(\d{2}) (\d{2}:\d{2}).*$/,(m,mo,d,t)=>`${+mo}.${+d} ${t} 발행`);
+  return `<div class="hsec-k">📰 이번 주 클랜 한눈에 <span>${esc(_npIssueNo(W))}</span></div><div class="nt" onclick="go('news')" title="지면 펼치기">
+    <div class="nt-lead${leadPic?' pic':''}" role="link" tabindex="0"${leadPic?` style="background-image:linear-gradient(180deg,rgba(8,12,24,.15) 0%,rgba(8,12,24,.55) 48%,rgba(8,12,24,.94) 100%),url('${escAttr(leadPic.u)}')"`:""}>
+      ${leadPic?"":`<span class="nt-wm">${esc((top&&top.emoji)||"📰")}</span>`}
+      <div class="nt-lmeta"><span class="nt-brand np-serif">주간스쿼드</span><span>${esc(wk.label||"")}${gen?` · ${esc(gen)}`:""}</span>${G.letter?`<span class="nt-wx" title="이번 주 클랜 날씨 = 등급">${wt.ic} ${esc(wt.t)} <b>${esc(G.letter)}</b></span>`:""}</div>
+      <span class="nt-chip">1면${top&&top.section?` · ${esc(top.section)}`:""}</span>
+      <div class="nt-hl np-serif">${esc(W.headline||"")}</div>
+      <p class="nt-lead-t">${mdLite(cut(lead,150))}</p>${top&&top.body?`<span class="nt-more">이어 읽기 ›</span>`:""}${leadPic?`<span class="nt-credit">사진 · ${esc(leadPic.ch)} · 라이엇 게임즈</span>`:""}
+    </div>
+    <div class="nt-side">${side}
+      <button type="button" class="nt-open" onclick="event.stopPropagation();go('news')">지면 전체 보기 <small>${esc(cnt)} · 💬 독자 댓글</small> <i>›</i></button></div>
+  </div>`;
+}

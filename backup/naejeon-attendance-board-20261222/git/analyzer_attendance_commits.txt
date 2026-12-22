@@ -1,0 +1,105 @@
+# squad-analyzer — 내전출석 게시판·메인 버튼 4개 관련 커밋 (2026-12-16)
+# 기준: origin/main = 3e32141b4e1c3e62d415fdb5cbc655c4354b722e (백업 시점 2026-12-22 21:51 KST)
+
+commit fba1ee22269a816c37cbfbc825f178da2eab42a0
+AuthorDate: 2026-12-16T05:49:14+09:00
+Subject: ⚔️ 내전출석 탭 — 봇 /attend 실시간 연동(출석·대기·호출·막판·우선권) (#316)
+
+     data/patch_notes.json    |   1 +
+     index.html               | 393 ++++++++++++++++++++++++++++++++++++++++++++++-
+     tests/web_attend_test.py | 344 +++++++++++++++++++++++++++++++++++++++++
+     3 files changed, 732 insertions(+), 6 deletions(-)
+
+commit 9e0ab2d9ff8b81d1053191eb82e0a9fb682d1dd8
+AuthorDate: 2026-12-16T13:34:51+09:00
+Subject: ⚔️ 내전출석 — 웹 출석은 디스코드 #내전출석 에도 봇 글로 올라간다 (안내·패치노트) (#319)
+
+     data/patch_notes.json    | 1 +
+     index.html               | 4 ++--
+     tests/web_attend_test.py | 5 +++--
+     3 files changed, 6 insertions(+), 4 deletions(-)
+
+commit b896431f0a1ee8bc88c1f9da4894da1ca929b41f
+AuthorDate: 2026-12-16T15:00:38+09:00
+Subject: ⚔️ 내전출석 대기판 — 진행자 드래그 이동·명단정리 버튼·취소 사유 팝업 (#326)
+
+     data/patch_notes.json    |   1 +
+     index.html               | 194 ++++++++++++++++++++++++++++++++++++++++++++---
+     tests/web_attend_test.py | 122 +++++++++++++++++++++++++++--
+     3 files changed, 299 insertions(+), 18 deletions(-)
+
+commit 893262df7231e11d058d68147f51f6740e3665a3
+AuthorDate: 2026-12-16T15:45:07+09:00
+Subject: ⚡ 내전출석 드래그 즉시 반응(낙관적 업데이트) · 📋 명단정리 안내 #내전출석 (#329)
+
+     data/patch_notes.json    |   1 +
+     index.html               |  99 ++++++++++++++++++++++++++++++++++++++++----
+     tests/web_attend_test.py | 104 ++++++++++++++++++++++++++++++++++++++++++++++-
+     3 files changed, 193 insertions(+), 11 deletions(-)
+
+commit b4fd116aa5a7588a4d15f6204efb35b4bd93ca91
+AuthorDate: 2026-12-16T15:54:37+09:00
+Subject: 🧩 패치노트 JSON 깨짐 복구(충돌 표시 제거) · 패치노트 검사 시험 추가 (#330)
+
+     tests/web_attend_test.py      |  5 +++--
+     tests/web_patch_notes_test.py | 47 +++++++++++++++++++++++++++++++++++++++++++
+     2 files changed, 50 insertions(+), 2 deletions(-)
+
+commit 50a07aeddf15384efeecdfe427ad81a4d3bc13f0
+AuthorDate: 2026-12-16T16:18:13+09:00
+Subject: 📣 호출자초대 — 웹 내전출석 명단에서 골라 초대 · ⚡ 팀초대 선안내 (v84.30) (#334)
+
+     CLAUDE.md                     |   6 +-
+     data/patch_notes.json         |   1 +
+     desktop/called_invite_test.py |  64 ++++++++--
+     desktop/called_picker_test.py | 168 ++++++++++++++++++++++++++
+     desktop/squad_analyzer.py     | 266 +++++++++++++++++++++++++++++++++++++++---
+     5 files changed, 478 insertions(+), 27 deletions(-)
+
+commit 9e8d4ade76243c3a2b567517fc33832d176e9a8d
+AuthorDate: 2026-12-16T16:25:37+09:00
+Subject: ⚡ 내전출석 버튼 즉시 반응 · 일괄제거 명칭 · 2초 ver 실시간 동기화 (#337)
+
+     data/patch_notes.json    |   1 +
+     index.html               | 140 +++++++++++++++++++++++++++-----
+     tests/web_attend_test.py | 205 ++++++++++++++++++++++++++++++++++++++++++++---
+     3 files changed, 313 insertions(+), 33 deletions(-)
+
+commit fb8b6d9d12d17929a70c0147efd42112bb2f602b
+AuthorDate: 2026-12-16T16:28:06+09:00
+Subject: ⚔️ 웹 메인 오른쪽 칸을 내전 버튼 네 개로 (#335)
+
+     data/patch_notes.json           |  1 +
+     index.html                      | 88 ++++++++++++++++++++++++++++++++---------
+     tests/web_home_att_btns_test.js | 64 ++++++++++++++++++++++++++++++
+     3 files changed, 135 insertions(+), 18 deletions(-)
+
+commit 9d565e3e77cb5e17085697651c68009cbb539e15
+AuthorDate: 2026-12-16T16:55:15+09:00
+Subject: ⚔️ 메인 내전 버튼 — 그 자리에서 처리 · 진행보드 (#340)
+
+     data/patch_notes.json           |   1 +
+     index.html                      | 116 +++++++++++++++++++++++++-------------
+     tests/web_home_att_btns_test.js | 120 ++++++++++++++++++++++++++--------------
+     3 files changed, 156 insertions(+), 81 deletions(-)
+
+commit 3ff22d4dadd6772fb9f46e111af50bb8bd70e1ca
+AuthorDate: 2026-12-17T02:24:28+09:00
+Subject: ⚔️ 웹 막판선언 버튼 → 💎 우선출석 (홈·출석보드) · 막판은 분석기 감지로 자동 체크 (#344)
+
+     data/patch_notes.json           |  1 +
+     index.html                      | 33 +++++++++++++++++----------------
+     tests/web_attend_test.py        | 18 +++++++++---------
+     tests/web_home_att_btns_test.js | 26 +++++++++++++++-----------
+     4 files changed, 42 insertions(+), 36 deletions(-)
+
+commit bc0d3a40f2403c52236f0eef9e0d2116d8c67c08
+AuthorDate: 2026-12-18T00:54:57+09:00
+Subject: 개선 루프 기록: 대기판 지연 줄이기(봇 #151) (#361)
+
+     tooling/improve/log.md | 1 +
+     1 file changed, 1 insertion(+)
+
+## 도입 직전(뉴스짜투리) 커밋
+855629fdacbb92e563d8d34b9982ead437c9d864 2026-12-15T20:25:23Z 타워디펜스: 가로 화면 보상·선택권 창과 보스 경고·알림 크게
+9e8d4ade76243c3a2b567517fc33832d176e9a8d 2026-12-16T16:25:37+09:00 ⚡ 내전출석 버튼 즉시 반응 · 일괄제거 명칭 · 2초 ver 실시간 동기화 (#337)
