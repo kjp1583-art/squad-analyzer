@@ -52,7 +52,7 @@
   const VOICE_PREVIEW_FILE = 'brief/01_우리탑_3연승.mp3';
   const DEMO_DEFAULTS = {
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
-    animation: true, sideArt: false, yuumiArt: false, posView: true, voicePack: 'default', voiceVolume: 100,
+    animation: true, sideArt: false, yuumiArt: false, ahriBgmPaused: false, yuumiBgmPaused: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
     minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
   };
@@ -868,6 +868,9 @@
   function syncControls(st) {
     S.settings = st;
     applyPresetUi();                       // 🦊 [v84.38.14b id 441·450] 미리보기 중에도 프리셋 표시가 즉시 따라온다
+    // [v84.41.15b FixCode-0046] BGM 일시정지 기억을 일러스트 켜기 전에 반영 — 재실행 시 자동재생 방지
+    BGM.paused = !!st.ahriBgmPaused;
+    YBGM.paused = !!st.yuumiBgmPaused;
     // 아리·유미 일러스트 (기본 꺼짐, 상호배타 — 둘 다 true 인 옛 저장값은 유미 우선으로 한쪽만)
     setSideArt(!!st.sideArt && !st.yuumiArt, false);
     setYuumiArt(!!st.yuumiArt, false);
@@ -1010,7 +1013,7 @@
   }
 
   // [v84.41.7b FixCode-0038] 유미 BGM — 아리 BGM과 같은 방식(재생/멈춤·진행 바·음량, 반복).
-  const YBGM = { el: null, want: false, vol: 5, armed: false, auto: false };
+  const YBGM = { el: null, want: false, vol: 5, armed: false, auto: false, paused: false };
   function yuumiBgmEl() { if (!YBGM.el) YBGM.el = $('#yuumiBgm'); return YBGM.el; }
   function yuumiBgmSync() {
     const a = yuumiBgmEl(); const fill = $('#yuumiBgmFill'); const time = $('#yuumiBgmTime');
@@ -1058,7 +1061,9 @@
     on = !!on; const was = YBGM.want; YBGM.want = on;
     const bar = $('#yuumiBgmBar'); if (bar) bar.hidden = !on;
     if (!on) { if (was) yuumiBgmPause(true); return; }
-    if (!was) { YBGM.auto = true; yuumiBgmStart(); }
+    // [v84.41.15b FixCode-0046] 일시정지를 기억한 상태면 켜져도 자동재생하지 않는다(재생 버튼으로만 해제)
+    if (!was && !YBGM.paused) { YBGM.auto = true; yuumiBgmStart(); }
+    else if (!was) { YBGM.auto = false; yuumiBgmSync(); }
   }
   function bindYuumiBgm() {
     const a = yuumiBgmEl(); const bar = $('#yuumiBgmBar');
@@ -1067,10 +1072,10 @@
     a.loop = true; a.volume = Math.max(0, Math.min(1, YBGM.vol / 100));
     $('#yuumiBgmPlay').addEventListener('click', () => {
       const el = yuumiBgmEl();
-      if (el && !el.paused) { YBGM.want = true; YBGM.auto = false; yuumiBgmPause(false); return; }
-      YBGM.want = true; YBGM.auto = true; yuumiBgmStart();
+      if (el && !el.paused) { YBGM.want = true; YBGM.auto = false; YBGM.paused = true; savePatch({ web_yuumi_bgm_paused: true }); yuumiBgmPause(false); return; }
+      YBGM.want = true; YBGM.auto = true; YBGM.paused = false; savePatch({ web_yuumi_bgm_paused: false }); yuumiBgmStart();
     });
-    $('#yuumiBgmStop').addEventListener('click', () => { YBGM.auto = false; yuumiBgmPause(true); });
+    $('#yuumiBgmStop').addEventListener('click', () => { YBGM.auto = false; YBGM.paused = true; savePatch({ web_yuumi_bgm_paused: true }); yuumiBgmPause(true); });
     const vol = $('#yuumiBgmVol');
     if (vol) {
       vol.value = String(YBGM.vol);
@@ -1102,7 +1107,7 @@
   //     ② 화면은 1초마다 스냅샷을 받아 syncControls → setSideArt → bgmSetEnabled(true) 를 타는데,
   //        이 함수가 매번 bgmStart() 를 불러 **멈춘 음악을 곧바로 다시 틀었다**(사용자가 멈춰도 1초 뒤 부활).
   //     → 재생 버튼은 재생/일시정지를 토글하고, bgmSetEnabled 는 '꺼짐 → 켜짐'으로 바뀔 때만 새로 튼다.
-  const BGM = { el: null, want: false, vol: 5, armed: false, auto: false };
+  const BGM = { el: null, want: false, vol: 5, armed: false, auto: false, paused: false };
 
   function bgmEl() {
     if (!BGM.el) BGM.el = $('#ahriBgm');
@@ -1184,7 +1189,9 @@
       return;
     }
     // 🏗️ [19차 id 262] 이미 켜져 있던 경우에는 다시 틀지 않는다 — 1초 폴링이 일시정지를 되살리던 원인
-    if (!was) { BGM.auto = true; bgmStart(); }
+    // [v84.41.15b FixCode-0046] 일시정지를 기억한 상태면 켜져도 자동재생하지 않는다(재생 버튼으로만 해제)
+    if (!was && !BGM.paused) { BGM.auto = true; bgmStart(); }
+    else if (!was) { BGM.auto = false; bgmSync(); }
   }
 
   function bindBgm() {
@@ -1197,10 +1204,10 @@
     $('#bgmPlay').addEventListener('click', () => {
       // 🏗️ [19차 id 262] ▶ = 재생, ❚❚ = 일시정지 (예전에는 늘 play() 만 불러 일시정지가 안 먹혔다)
       const el = bgmEl();
-      if (el && !el.paused) { BGM.want = true; BGM.auto = false; bgmPause(false); return; }
-      BGM.want = true; BGM.auto = true; bgmStart();
+      if (el && !el.paused) { BGM.want = true; BGM.auto = false; BGM.paused = true; savePatch({ web_ahri_bgm_paused: true }); bgmPause(false); return; }
+      BGM.want = true; BGM.auto = true; BGM.paused = false; savePatch({ web_ahri_bgm_paused: false }); bgmStart();
     });
-    $('#bgmStop').addEventListener('click', () => { BGM.auto = false; bgmPause(true); });
+    $('#bgmStop').addEventListener('click', () => { BGM.auto = false; BGM.paused = true; savePatch({ web_ahri_bgm_paused: true }); bgmPause(true); });
     const vol = $('#bgmVol');
     if (vol) {
       vol.value = String(BGM.vol);

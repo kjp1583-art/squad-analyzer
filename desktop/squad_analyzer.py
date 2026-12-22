@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.14b"
+CURRENT_VERSION = "84.41.15b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -409,6 +409,8 @@ def load_config():
                    "web_animation": True,      # 🎞 화면 효과(글로우·움직임) 애니메이션 — 불투명도와는 무관
                    "web_side_art": False,      # 🖼 오른쪽 패널 아리 일러스트 배경(기본 꺼짐 · 설정에서 켜기)
                    "web_yuumi_art": False,     # [v84.41.7b FixCode-0038] 오른쪽 패널 유미 일러스트 배경(기본 꺼짐)
+                   "web_ahri_bgm_paused": False,   # [v84.41.15b FixCode-0046] 아리 BGM 일시정지 기억(재실행 유지)
+                   "web_yuumi_bgm_paused": False,  # [v84.41.15b FixCode-0046] 유미 BGM 일시정지 기억(재실행 유지)
                    "web_accent": "",           # 포인트 컬러(빈 값 = 테마 기본색)
                    "web_opacity": 78,          # 카드 투명도 30~100(%)
                    "web_glow": 70,             # 글로우 강도 0~100(%)
@@ -20261,7 +20263,7 @@ def _web_apply_settings(patch, save=True):
             if APP_CONFIG["web_yuumi_art"]:
                 APP_CONFIG["web_side_art"] = False
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
-                    "web_pos_view", "web_frameless",
+                    "web_pos_view", "web_frameless", "web_ahri_bgm_paused", "web_yuumi_bgm_paused",
                     "web_hide_synergy", "web_hide_radar"):
             # 🖥 [아리 요청 4] 우측 패널 숨김 상태(시너지·상성 3패널 / 라인 전투력)도 config.json 에 기억한다
             # 🖼 [22차 id 279] web_side_art 는 위에서 '켠 횟수'까지 함께 처리한다

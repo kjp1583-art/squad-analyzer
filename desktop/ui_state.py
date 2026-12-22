@@ -495,6 +495,8 @@ def settings_json(cfg, mode="web"):
         "animation": bool(cfg.get("web_animation", True)),
         "sideArt": bool(cfg.get("web_side_art", False)) and not bool(cfg.get("web_yuumi_art", False)),  # 상호배타(둘 다 true 인 옛 값은 유미 우선)
         "yuumiArt": bool(cfg.get("web_yuumi_art", False)),   # [v84.41.7b FixCode-0038]
+        "ahriBgmPaused": bool(cfg.get("web_ahri_bgm_paused", False)),   # [v84.41.15b FixCode-0046]
+        "yuumiBgmPaused": bool(cfg.get("web_yuumi_bgm_paused", False)), # [v84.41.15b FixCode-0046]
         "posView": bool(cfg.get("web_pos_view", cfg.get("pos_view_default", True))),
         "voicePack": pack,
         "voiceVolume": int(_clamp(_num(cfg.get("brief_volume", cfg.get("voice_volume", 100)), 100), 0, 100)),
