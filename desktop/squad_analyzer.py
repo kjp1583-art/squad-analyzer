@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.22b"
+CURRENT_VERSION = "84.41.23b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -14805,22 +14805,22 @@ def _ahri_obj_items(game_time, events=None, live=None, said=None):
 
 # ── 🗺 [2026-12-17 아리 요청] 아리 프리셋 확정 보강: 첫 바위게 + 대포미니언 ─────────────
 #   · 첫 바위게(2026 시즌 첫 젠 2:55) — 오브젝트 5종과 같은 4타이밍(90·60·30·10초 전) "바위게 {남은시간}" 4번 모두.
-#   · 대포미니언 — 01:30부터 60분까지 젠 타임(15분 전 10회 → 15~25분 60초 → 25분 이후 30초)에 "대포라인."
+#   · 대포미니언 — [v84.41.23b FixCode-0054] 15분 전 10회(01:30~14:25)만 "대포라인."
+#     15분 이후(>=900초) 대포라인 브리핑은 제거한다.
 #   · '일반' 프리셋은 이 코드를 전혀 타지 않는다(작업자는 아리 프리셋일 때만 돈다).
 AHRI_CRAB_FIRST = 175.0            # 첫 바위게 2:55 (한 번)
 AHRI_CRAB_NAME = "바위게"
 AHRI_BRIEF_END = 3600.0            # [v84.40.10b FixCode-0021] 아리 프리셋 브리핑 활성 상한 60분
 AHRI_BRIEF_START_LINE = "아리 브리핑 시작합니다!"   # [FixCode-0018] 인게임 시작 음성 대사
 AHRI_BRIEF_START_MAX_GT = 90.0     # 이 시각 안에 처음 본 판만 시작 음성(중간 합류·재접속은 생략)
-AHRI_CANNON_TIMES = ((90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0)
-                     + tuple(float(t) for t in range(900, 1501, 60))
-                     + tuple(float(t) for t in range(1530, 3601, 30)))  # 01:30 … 60:00
+AHRI_CANNON_TIMES = (90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0)
+# [v84.41.23b FixCode-0054] 15분 이후(>=900초) 대포라인 제거 — 15분 전 10회만 유지
 AHRI_CANNON_LINE = "대포라인."       # 확정 톤(어미 낮춤) · 전용 클립 voice_ari/preset/대포라인.mp3
 AHRI_CANNON_TOL = 4.0               # LCU 폴링이 1초라 늦게 잡힌 젠도 이 안이면 읽는다(지나간 대포는 건너뜀)
 
 
 def _ahri_extra_lines(game_time, said=None):
-    """지금 읽을 아리 프리셋 보강 대사 — 첫 바위게(4타이밍) + 대포미니언(60분까지 젠 시각).
+    """지금 읽을 아리 프리셋 보강 대사 — 첫 바위게(4타이밍) + 대포미니언(15분 전 10회).
        said(set) 에 ('바위게', L) · ('대포', T) 를 기록해 같은 타이밍을 두 번 읽지 않는다(게임별로 초기화)."""
     return [text for _spawn, text in _ahri_extra_items(game_time, said)]
 

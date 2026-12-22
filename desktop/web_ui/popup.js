@@ -2442,10 +2442,8 @@
         if (sp - lead <= BRIEF_END) items.push({ at: sp - lead, label: d.label + ' ' + lbl, kind: 'obj', cat: d.cat, cats: [d.cat], spawn: sp, parts: [{ label: d.label + ' ' + lbl, cat: d.cat }] });
       });
     });
-    // 대포라인: 기존 10회 뒤 15~25분 60초 간격, 25분 이후 30초 간격으로 60분까지
+    // [v84.41.23b FixCode-0054] 대포라인: 15분 전 10회만 — 15분 이후(>=900초) 제거
     const cannonTimes = BRIEF_CANNON.slice();
-    for (let t = 900; t <= 1500; t += 60) cannonTimes.push(t);
-    for (let t = 1530; t <= BRIEF_END; t += 30) cannonTimes.push(t);
     cannonTimes.forEach((t) => items.push({ at: t, label: '대포라인', kind: 'cannon', cat: 'cannon', cats: ['cannon'], spawn: t, parts: [{ label: '대포라인', cat: 'cannon' }] }));
     const st = (S.snap && S.snap.settings) || {};
     if (st.minimapBrief) {
