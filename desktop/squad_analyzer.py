@@ -12438,28 +12438,28 @@ def _brief_champ_kor(eng):
     return kor
 
 def _brief_direction_lines(rep):
-    """_comp_report 결과 → 플레이 방향성 1~2문장(규칙 기반 · AI 코멘트가 없을 때의 폴백).
-       [v83.85] 안내문이 아니라 전화로 귀띔하듯 — 해요체 + 쉼표 호흡으로 말한다."""
+    """_comp_report 결과 → 조합 사실 한 줄(규칙 기반 · AI 코멘트가 없을 때의 폴백).
+       [2026-12-22 정책 안전 조치] 직접 지시문("~하세요") 대신 사실 전달형으로만 간결하게 말한다."""
     rep = rep or {}
     out = []
     for g in (rep.get("gaps") or []):
         g = str(g)
-        if "앞라인" in g: out.append("앞라인이 없으니까, 받아치는 싸움을 하세요.")
-        elif "AP 딜" in g: out.append("AP가 없으니까, 초반부터 굴리세요.")
-        elif "AD 딜" in g: out.append("AD가 없으니까, 초반 교전으로 풀어가세요.")
-        elif "하드CC" in g: out.append("하드CC가 없으니까, 먼저 물지는 마세요.")
-        elif "이니시" in g: out.append("이니시나 포킹이 없으니까, 시야 싸움과 스플릿으로 풀어가세요.")
+        if "앞라인" in g: out.append("우리 팀 앞라인 없음.")
+        elif "AP 딜" in g: out.append("우리 팀 AP 없음.")
+        elif "AD 딜" in g: out.append("우리 팀 AD 없음.")
+        elif "하드CC" in g: out.append("우리 팀 하드CC 없음.")
+        elif "이니시" in g: out.append("우리 팀 이니시·포킹 없음.")
         if len(out) >= 2: break
     if not out:
         for t in (rep.get("threats") or []):
             t = str(t)
-            if "스케일링" in t: out.append("상대 스케일링이 좋으니까, 초반에 굴리세요."); break
-            if "포킹" in t: out.append("상대 포킹이 강하니까, 사이드에 혼자 서지는 마세요."); break
-            if "이니시" in t: out.append("상대 이니시가 강하니까, 앞라인 뒤에서 붙으세요."); break
-            if "암살" in t: out.append("상대 암살자를 조심해서, 혼자 다니지는 마세요."); break
-            if "앞라인" in t: out.append("상대 앞라인이 두꺼우니까, 포킹과 스플릿으로 풀어가세요."); break
+            if "스케일링" in t: out.append("상대 스케일링 좋음."); break
+            if "포킹" in t: out.append("상대 포킹 강함."); break
+            if "이니시" in t: out.append("상대 이니시 강함."); break
+            if "암살" in t: out.append("상대 암살자 있음."); break
+            if "앞라인" in t: out.append("상대 앞라인 두꺼움."); break
     if not out:
-        out.append("조합은 무난하니까, 시야랑 오브젝트에 집중하세요.")
+        out.append("조합 특이사항 없음.")
     return out[:2]
 
 def _brief_trim(sentences, max_chars=None):
@@ -12604,7 +12604,7 @@ def _build_ingame_briefing(ctx):
         elif ups >= 2 and downs == 0:
             out.append("우리 팀 최근 흐름, 괜찮아요.")
         elif downs >= 2:
-            out.append("우리 팀 연패가 많으니까, 무리한 교전은 피하세요.")
+            out.append("우리 팀 연패 많음.")
 
     # ⑤ 플레이 방향성 — 로컬 Claude 1문장이 있으면 그것, 없으면 조합 분석 규칙.
     #    짧아도 가장 쓸모 있는 문장이라 길이 상한에서 잘리지 않게 먼저 확정하고 앞 문장을 덜어낸다.

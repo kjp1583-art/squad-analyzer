@@ -363,18 +363,18 @@ class BriefingTest(unittest.TestCase):
     def test_direction_from_comp_gap(self):
         ns = load(make_ns(comp_report=lambda a, e: {"gaps": ["앞라인(탱커) 없음"], "threats": []}))
         ctx = {"my_side": "blue", "blue_wr": 50, "champs": {"blue": ["진"], "red": ["가렌"]}}
-        self.assertIn("앞라인이 없으니까, 받아치는 싸움을 하세요.",
+        self.assertIn("우리 팀 앞라인 없음.",
                       ns["_build_ingame_briefing"](ctx)[-1])
 
     def test_direction_from_threat_when_no_gap(self):
         ns = load(make_ns(comp_report=lambda a, e: {"gaps": [], "threats": ["스케일링 2+ — …"]}))
         ctx = {"my_side": "blue", "blue_wr": 50, "champs": {"blue": ["진"], "red": ["가렌"]}}
-        self.assertIn("상대 스케일링이 좋으니까, 초반에 굴리세요.", ns["_build_ingame_briefing"](ctx)[-1])
+        self.assertIn("상대 스케일링 좋음.", ns["_build_ingame_briefing"](ctx)[-1])
 
     def test_direction_neutral_when_comp_unknown(self):
         ns = load(make_ns(comp_report=lambda a, e: {"gaps": [], "threats": []}))
         ctx = {"my_side": "blue", "blue_wr": 50, "champs": {"blue": ["진"], "red": ["가렌"]}}
-        self.assertIn("조합은 무난하니까", ns["_build_ingame_briefing"](ctx)[-1])
+        self.assertIn("조합 특이사항 없음.", ns["_build_ingame_briefing"](ctx)[-1])
 
     def test_ai_comment_replaces_rule_direction(self):
         ns = load(make_ns(comp_report=lambda a, e: {"gaps": ["앞라인(탱커) 없음"], "threats": []}))
@@ -382,7 +382,7 @@ class BriefingTest(unittest.TestCase):
                "ai_comment": "초반 2레벨 갱으로 탑을 풀어주세요."}
         out = ns["_build_ingame_briefing"](ctx)
         self.assertEqual(out[-1], "초반 2레벨 갱으로 탑을 풀어주세요.")
-        self.assertNotIn("앞라인이 없으니까", " ".join(out))
+        self.assertNotIn("우리 팀 앞라인 없음", " ".join(out))
 
     def test_ai_comment_fixes_champ_short_names(self):
         """[v84.33] 로컬 폴백·클립 대사에도 긴 챔프 이름→줄임말, '룩스'→'럭스' 후처리."""
@@ -410,7 +410,7 @@ class BriefingTest(unittest.TestCase):
         out = ns["_build_ingame_briefing"](ctx)
         text = " ".join(out)
         self.assertLessEqual(len(text), ns["INGAME_BRIEF_MAX_CHARS"])
-        self.assertIn("받아치는", text)                      # 방향성은 잘리지 않는다
+        self.assertIn("우리 팀 앞라인 없음", text)             # 방향성은 잘리지 않는다
 
     # ── ⑥ gameId당 1회 · 설정 OFF ────────────────────────────────
     def test_game_key_uses_game_id(self):
@@ -692,7 +692,7 @@ class KoreanChampTest(unittest.TestCase):
         # 한글 챔프가 조합 분석까지 전달돼야 방향성 문장이 나온다
         self.assertEqual(seen.get("ally"), ["아리", "리 신", "가렌", "진", "미스 포츈"])
         self.assertIn("누누와 윌럼프", seen.get("enemy") or [])
-        self.assertIn("앞라인이 없으니까", spoken[0])
+        self.assertIn("우리 팀 앞라인 없음", spoken[0])
 
     def test_worker_waits_when_korean_unknown_champs_missing(self):
         # 챔프가 아직 안 뜨는 로딩 상태(championName='')는 계속 미룬다
@@ -765,7 +765,7 @@ class GameStartBriefingTest(unittest.TestCase):
         self.assertIn("예상 승률", spoken[0])
         self.assertIn("58", spoken[0])                      # my_puuid 로 우리 진영(블루)을 찾아 58%
         self.assertIn("상대 레드0님 5연승", spoken[0])       # 로스터 연승은 밴픽 캐시로 이미 알고 있다
-        self.assertIn("앞라인이 없으니까", spoken[0])           # 확정 픽 → 조합 분석까지 로딩창에서
+        self.assertIn("우리 팀 앞라인 없음", spoken[0])           # 확정 픽 → 조합 분석까지 로딩창에서
         self.assertEqual(seen["a"], ["아리", "리 신", "가렌", "진", "미스 포츈"])
         self.assertEqual(seen["e"], ["카이사", "누누와 윌럼프", "진", "아리", "가렌"])
         self.assertIn("roster:x", ns["_BRIEFED_GAMES"])
