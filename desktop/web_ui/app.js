@@ -55,6 +55,7 @@
     animation: true, sideArt: false, yuumiArt: false, ahriBgmPaused: false, yuumiBgmPaused: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
     minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
+    briefCannon: true, briefCrab: true, briefGrub: true, briefHerald: true, briefBaron: true, briefDragon: true,
   };
 
   const S = {
@@ -101,12 +102,15 @@
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
                           'sideArt', 'yuumiArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
+                          'briefCannon', 'briefCrab', 'briefGrub', 'briefHerald', 'briefBaron', 'briefDragon',
                           'winPreset', 'startTab', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art', yuumiArt: 'web_yuumi_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
     briefPreset: 'brief_preset', displayPreset: 'display_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
     minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
+    briefCannon: 'brief_cannon', briefCrab: 'brief_crab', briefGrub: 'brief_grub',
+    briefHerald: 'brief_herald', briefBaron: 'brief_baron', briefDragon: 'brief_dragon',
     winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
     startTab: 'web_start_tab',               // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭
     uiMode: 'ui_mode' };
@@ -120,6 +124,8 @@
     animation: 'screen', winPreset: 'screen', uiMode: 'screen', sideArt: 'bgm', yuumiArt: 'bgm',
     voicePack: 'voice', voiceVolume: 'voice', briefPreset: 'voice', minimapBrief: 'voice',
     minimapInterval: 'voice', minimapVolume: 'voice', objBriefVolume: 'voice',
+    briefCannon: 'voice', briefCrab: 'voice', briefGrub: 'voice',
+    briefHerald: 'voice', briefBaron: 'voice', briefDragon: 'voice',
     posView: 'display', displayPreset: 'display', startTab: 'display' };
   function selectSetTab(name) {
     if (SET_TABS.indexOf(name) < 0) name = 'screen';
@@ -158,6 +164,9 @@
       minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
       minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
       objBriefVolume: st.objBriefVolume == null ? 100 : Number(st.objBriefVolume),
+      briefCannon: st.briefCannon !== false, briefCrab: st.briefCrab !== false,
+      briefGrub: st.briefGrub !== false, briefHerald: st.briefHerald !== false,
+      briefBaron: st.briefBaron !== false, briefDragon: st.briefDragon !== false,
       winPreset: st.winPreset || 'auto',       // 🖥 [21차 id 274-2] 창 크기 프리셋
       startTab: START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto',   // 🧭 [22차 id 275]
       uiMode: st.uiMode || 'web',
@@ -957,6 +966,10 @@
     // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격 슬라이더(10~60초, 5초 단위)
     const mmCb = $('#setMinimap');
     if (mmCb) mmCb.checked = !!st.minimapBrief;
+    // 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 토글(기본 켬)
+    [['#setBriefCannon', 'briefCannon'], ['#setBriefCrab', 'briefCrab'], ['#setBriefGrub', 'briefGrub'],
+     ['#setBriefHerald', 'briefHerald'], ['#setBriefBaron', 'briefBaron'], ['#setBriefDragon', 'briefDragon']]
+      .forEach(([id, f]) => { const el = $(id); if (el) el.checked = st[f] !== false; });
     const mmInt = $('#setMinimapInt');
     const mmVal = st.minimapInterval == null ? 30 : Number(st.minimapInterval);
     if (mmInt && document.activeElement !== mmInt) { mmInt.value = mmVal; setText($('#minimapIntOut'), mmVal + '초'); }
@@ -1389,6 +1402,8 @@
                  web_animation: true, web_side_art: false, web_yuumi_art: false, web_pos_view: true,
                  voice_pack: 'default', voice_volume: 100, brief_preset: 'normal',
                  minimap_brief: false, minimap_interval: 30, minimap_volume: 100, obj_brief_volume: 100,
+                 brief_cannon: true, brief_crab: true, brief_grub: true,
+                 brief_herald: true, brief_baron: true, brief_dragon: true,
                  web_start_tab: 'auto' });   // 🧭 [22차 id 275] 시작 탭도 기본(마지막 탭)으로
       toast('기본값을 미리 보여 드려요 — 「설정 저장」을 누르면 저장돼요', 3200);
       return;
@@ -2230,6 +2245,12 @@
       if (S.drawerOpen) { setDraft({ minimap_brief: e.target.checked }); return; }
       savePatch({ minimap_brief: e.target.checked });
     });
+    // 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 토글 — 서랍 안 값이라 저장 버튼으로만 확정
+    $$('[data-brief-item]').forEach((el) => el.addEventListener('change', (e) => {
+      const patch = {}; patch[e.target.dataset.briefItem] = e.target.checked;
+      if (S.drawerOpen) { setDraft(patch); return; }
+      savePatch(patch);
+    }));
     const mmRange = $('#setMinimapInt');
     if (mmRange) mmRange.addEventListener('input', () => {
       const n = Math.max(5, Math.min(60, Math.round(Number(mmRange.value) / 5) * 5));

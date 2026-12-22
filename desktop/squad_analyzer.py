@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42.08b"
+CURRENT_VERSION = "84.42.09b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -398,6 +398,9 @@ def load_config():
                    # 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 보이스 팩 볼륨에 곱한다 · 기본 100 = 종전과 같음)
                    "minimap_volume": 100,
                    "obj_brief_volume": 100,
+                   # 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF(기본 켬 = 기존 동작)
+                   "brief_cannon": True, "brief_crab": True, "brief_grub": True,
+                   "brief_herald": True, "brief_baron": True, "brief_dragon": True,
                    "spell_voice_pack": "ari",   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
                    "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
                    "spell_volume": 100,        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
@@ -14980,6 +14983,13 @@ def _ahri_obj_lines(game_time, events=None, live=None, said=None):
     return [text for _spawn, text in _ahri_obj_items(game_time, events, live, said)]
 
 
+# 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF — 설정 키 brief_<항목>(기본 켬).
+#   오브젝트 키 매핑: voidgrubs→grub(유충) · elder→dragon(용 토글에 함께 묶음).
+AHRI_BRIEF_ITEM_KEYS = {"cannon": "brief_cannon", "crab": "brief_crab", "grub": "brief_grub",
+                         "voidgrubs": "brief_grub", "herald": "brief_herald",
+                         "baron": "brief_baron", "dragon": "brief_dragon", "elder": "brief_dragon"}
+
+
 def _ahri_obj_items(game_time, events=None, live=None, said=None):
     """_ahri_obj_lines 와 같되 (젠 시각, 대사) 쌍으로 — [2026-12-17 아리 요청 5] 겹치면 젠이 빠른 것부터 읽으려고.
        [21차 id 269] said 키에 '젠 시각'을 넣었다 — 예전엔 (오브젝트, 타이밍)만 보고 있어서
@@ -15002,6 +15012,9 @@ def _ahri_obj_items(game_time, events=None, live=None, said=None):
         for L, _lbl in AHRI_OBJ_LEADS:
             if L > lead:
                 said.add((okey, float(spawn), L))        # 지나간 타이밍은 다시 읽지 않는다
+        if not (globals().get("APP_CONFIG") or {}).get(AHRI_BRIEF_ITEM_KEYS.get(okey, ""), True):  # [FixCode-0065] 꺼진 항목은 기록만 하고 건너뜀
+            said.add((okey, float(spawn), lead))
+            continue
         if (okey, float(spawn), lead) in said or left < lead - AHRI_OBJ_TOL:
             continue                       # 아직 그 타이밍 전 — (늦게 켜서 지나간 타이밍은 건너뛴다)
         said.add((okey, float(spawn), lead))
@@ -15261,7 +15274,8 @@ def _ahri_extra_items(game_time, said=None):
                     said.add((AHRI_CRAB_NAME, L))
             if (AHRI_CRAB_NAME, lead) not in said and left >= lead - AHRI_OBJ_TOL:
                 said.add((AHRI_CRAB_NAME, lead))
-                out.append((AHRI_CRAB_FIRST, "%s %s" % (AHRI_CRAB_NAME, labels.get(lead, "%d초" % lead))))
+                if (globals().get("APP_CONFIG") or {}).get("brief_crab", True):   # [FixCode-0065] 꺼지면 기록만
+                    out.append((AHRI_CRAB_FIRST, "%s %s" % (AHRI_CRAB_NAME, labels.get(lead, "%d초" % lead))))
     # ② 대포미니언 — 젠 시각을 지나면 바로 1회, 늦게 켜서 이미 지난 젠은 건너뛴다
     for T in AHRI_CANNON_TIMES:
         k = ("대포", T)
@@ -15272,7 +15286,8 @@ def _ahri_extra_items(game_time, said=None):
             continue
         if gt >= T:
             said.add(k)
-            out.append((float(T), AHRI_CANNON_LINE))
+            if (globals().get("APP_CONFIG") or {}).get("brief_cannon", True):   # [FixCode-0065] 꺼지면 기록만
+                out.append((float(T), AHRI_CANNON_LINE))
     return out
 
 
@@ -15374,11 +15389,14 @@ def _ahri_brief_schedule(game_time, events=None, live=None, horizon=AHRI_SCHEDUL
     cand = []
     try:
         for _okey, spawn in _ahri_obj_next_times(events, live).items():
-            cand.extend(float(spawn) - L for L, _lbl in AHRI_OBJ_LEADS)
+            if (globals().get("APP_CONFIG") or {}).get(AHRI_BRIEF_ITEM_KEYS.get(_okey, ""), True):   # [FixCode-0065] 꺼진 항목은 일정에서 제외
+                cand.extend(float(spawn) - L for L, _lbl in AHRI_OBJ_LEADS)
     except Exception:
         pass
-    cand.extend(AHRI_CRAB_FIRST - L for L, _lbl in AHRI_OBJ_LEADS)
-    cand.extend(float(T) for T in AHRI_CANNON_TIMES)
+    if (globals().get("APP_CONFIG") or {}).get("brief_crab", True):
+        cand.extend(AHRI_CRAB_FIRST - L for L, _lbl in AHRI_OBJ_LEADS)
+    if (globals().get("APP_CONFIG") or {}).get("brief_cannon", True):
+        cand.extend(float(T) for T in AHRI_CANNON_TIMES)
     return sorted(t for t in cand if lo <= t <= hi)
 
 
@@ -20774,6 +20792,10 @@ def _web_apply_settings(patch, save=True):
             except Exception: _mm = 30
             _mm = int(round(_mm / 5.0)) * 5
             APP_CONFIG["minimap_interval"] = max(5, min(60, _mm))
+        elif _k in ("brief_cannon", "brief_crab", "brief_grub",
+                    "brief_herald", "brief_baron", "brief_dragon"):
+            # 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF
+            APP_CONFIG[_k] = bool(_v)
         elif _k in ("minimap_volume", "obj_brief_volume"):
             # 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 미니맵·오브젝트 브리핑 볼륨 0~100
             try: APP_CONFIG[_k] = max(0, min(100, int(round(float(_v)))))

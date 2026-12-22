@@ -2411,10 +2411,15 @@
 
   function briefSchedule() {
     const items = [];
+    // 🎙 [v84.42.09b FixCode-0065] 꺼진 브리핑 항목은 일정에서 제외(기본 켬)
+    const _bst = (S.snap && S.snap.settings) || {};
+    const briefOn = (cat) => _bst[{ cannon: 'briefCannon', crab: 'briefCrab', grub: 'briefGrub',
+      herald: 'briefHerald', baron: 'briefBaron', dragon: 'briefDragon' }[cat]] !== false;
     // [v84.40.11b FixCode-0028] 사전 일정은 고정 첫 젠만(바위게 2:55·첫 용 5:00·유충 8:00·
     //   전령 15:00·첫 바론 20:00) — 두 번째 용·바론 이후는 처치 이벤트로 확정된
     //   타이머(ghost.briefing.dynTimers)만 카운트다운을 만든다. 하드코딩 반복 젠 제거.
     BRIEF_SPAWNS.forEach(([name, spawn, cat]) => {
+      if (!briefOn(cat)) return;
       BRIEF_LEADS.forEach(([lead, lbl]) => {
         if (spawn - lead <= BRIEF_END) items.push({ at: spawn - lead, label: name + ' ' + lbl, kind: 'obj', cat, cats: [cat], spawn, parts: [{ label: name + ' ' + lbl, cat }] });
       });
@@ -2423,6 +2428,7 @@
                   && S.snap.ghost.briefing.dynTimers) || []);
     dyn.forEach((d) => {
       if (!d || !d.cat || !d.label) return;
+      if (!briefOn(d.cat)) return;
       if (d.spawn == null) {
         // 타입 미상 용 처치 — '용'만 표기하고 리젠 카운트다운은 만들지 않는다
         const at = Number(d.killAt);
@@ -2438,7 +2444,7 @@
       });
     });
     // [v84.41.23b FixCode-0054] 대포라인: 15분 전 10회만 — 15분 이후(>=900초) 제거
-    const cannonTimes = BRIEF_CANNON.slice();
+    const cannonTimes = briefOn('cannon') ? BRIEF_CANNON.slice() : [];
     cannonTimes.forEach((t) => items.push({ at: t, label: '대포라인', kind: 'cannon', cat: 'cannon', cats: ['cannon'], spawn: t, parts: [{ label: '대포라인', cat: 'cannon' }] }));
     const st = (S.snap && S.snap.settings) || {};
     if (st.minimapBrief) {
@@ -2600,7 +2606,7 @@
     const gSig = mode === 'brief'
       ? Object.assign({}, g, { briefing: { dynTimers: (g.briefing && g.briefing.dynTimers) || [] } })
       : g;
-    const sig = JSON.stringify([gSig, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30]);
+    const sig = JSON.stringify([gSig, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30, _st.briefCannon, _st.briefCrab, _st.briefGrub, _st.briefHerald, _st.briefBaron, _st.briefDragon]);
     if (box._sig === sig) {
       if (mode === 'brief') briefTickUpdate(box);
       return;
@@ -2960,7 +2966,7 @@
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
       displayPreset(), abcScope(), !!(snap.app && snap.app.pro),
       // [v84.40.10b FixCode-0021 · 원 FixCode-0006] 설정 저장만으로 스냅샷이 와도 브리핑 탭이 즉시 다시 그려지게
-      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval] : null,
+      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon] : null,
     ]);
     const changed = sig !== S.sig;
     S.sig = sig;

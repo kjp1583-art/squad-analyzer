@@ -510,6 +510,13 @@ def settings_json(cfg, mode="web"):
         # 🔊 [2026-12-17 아리님 요청 6] 아리 프리셋 전용 볼륨(0~100, 기본 100)
         "minimapVolume": int(_clamp(_num(cfg.get("minimap_volume", 100), 100), 0, 100)),
         "objBriefVolume": int(_clamp(_num(cfg.get("obj_brief_volume", 100), 100), 0, 100)),
+        # 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF(기본 켬)
+        "briefCannon": bool(cfg.get("brief_cannon", True)),
+        "briefCrab": bool(cfg.get("brief_crab", True)),
+        "briefGrub": bool(cfg.get("brief_grub", True)),
+        "briefHerald": bool(cfg.get("brief_herald", True)),
+        "briefBaron": bool(cfg.get("brief_baron", True)),
+        "briefDragon": bool(cfg.get("brief_dragon", True)),
         "showSynergy": bool(cfg.get("show_synergy", True)),
         "hideSynergy": bool(cfg.get("web_hide_synergy", False)),
         "hideRadar": bool(cfg.get("web_hide_radar", False)),

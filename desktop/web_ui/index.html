@@ -418,6 +418,42 @@
 
       <!-- 🗺 [2026-12-17 아리 요청 7] 아래 슬라이더 3개는 브리핑 프리셋이 '아리'일 때만 보인다 -->
       <div class="ari-only" id="ariBriefOnly" hidden>
+        <!-- 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF(기본 켬) -->
+        <section class="set-block" data-set-tab="voice">
+        <h3>브리핑 항목</h3>
+          <label class="switch-row">
+            <span>대포라인 브리핑</span>
+            <input type="checkbox" id="setBriefCannon" data-brief-item="brief_cannon" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>바위게 브리핑</span>
+            <input type="checkbox" id="setBriefCrab" data-brief-item="brief_crab" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>유충 브리핑</span>
+            <input type="checkbox" id="setBriefGrub" data-brief-item="brief_grub" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>전령 브리핑</span>
+            <input type="checkbox" id="setBriefHerald" data-brief-item="brief_herald" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>바론 브리핑</span>
+            <input type="checkbox" id="setBriefBaron" data-brief-item="brief_baron" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>용 브리핑</span>
+            <input type="checkbox" id="setBriefDragon" data-brief-item="brief_dragon" checked>
+            <i class="switch"></i>
+          </label>
+          <p class="hint">끄면 그 항목 브리핑만 나오지 않아요. 기본은 모두 켬이에요.</p>
+        </section>
+
         <section class="set-block" data-set-tab="voice">
         <h3>미니맵 브리핑 간격 <output id="minimapIntOut">30초</output></h3>
           <input type="range" id="setMinimapInt" min="5" max="60" step="5" value="30">
