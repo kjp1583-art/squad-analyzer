@@ -160,7 +160,7 @@
           <div class="lobby-list" id="lobbyList"></div>
           <article class="radar-card radar6" id="radar6Card">
             <header>
-              <h3>전투력 지표</h3>
+              <h3 id="radar6Title">전투력 지표</h3>
               <span class="radar-legend"><i class="lg-blue"></i>10인 평균 (50%)<i class="lg-red"></i>선택 멤버</span>
               <button class="mini-btn inline" id="radar6Expand" type="button" aria-label="그래프 크게 보기 (더블클릭)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
@@ -168,6 +168,10 @@
             </header>
             <svg class="radar radar-hex" id="radar6" viewBox="0 0 320 190" role="img" aria-label="전투력 지표"></svg>
             <p class="radar-hint" id="radar6Hint">멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균(50%) · 바깥 테두리 10명 중 1위(100%)</p>
+            <div class="radar-tabs" id="radar6Tabs" role="tablist" aria-label="전투력 지표 전환" hidden>
+              <button class="radar-tab is-on" type="button" role="tab" aria-selected="true" data-radar-tab="hex">전투력 지표</button>
+              <button class="radar-tab" type="button" role="tab" aria-selected="false" data-radar-tab="line">라인별 전투력 지표</button>
+            </div>
           </article>
         </div>
 

@@ -422,6 +422,11 @@
   stroke-dasharray:3 2.2; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--radar-b) 65%, transparent))}
 .radar-hex .radar-red.radar-picked{stroke-dasharray:none}
 .radar-hex .radar-blue.radar-avg{stroke-dasharray:4 2}
+.radar-tabs{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.radar-tabs[hidden]{display:none}
+.radar-tab{border:1px solid var(--line);background:transparent;color:var(--sub);border-radius:999px;padding:3px 10px;font-size:calc(10px * var(--fs));font-weight:700;cursor:pointer}
+.radar-tab.is-on{color:var(--radar-a);border-color:color-mix(in srgb, var(--radar-a) 70%, var(--line));background:color-mix(in srgb, var(--radar-a) 14%, transparent)}
+.radar-line{overflow:visible}
 .radar-hint{margin:1px 0 0; text-align:center; font-size:calc(8.5px * var(--fs)); color:var(--mut); opacity:.85; letter-spacing:.1px}
 #radar6Card{cursor:zoom-in}
 

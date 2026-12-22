@@ -2031,10 +2031,93 @@
     }).join(' ');
   }
 
+
+  // [v84.41.19b FixCode-0050] 라인별 전투력 지표 — 아리 프리셋+고스트 구독 시 하단 2탭
+  const RADAR_LINE = [
+    { k: 'TOP', label: '탑' }, { k: 'JUNGLE', label: '정글' }, { k: 'MIDDLE', label: '미드' },
+    { k: 'BOTTOM', label: '원딜' }, { k: 'UTILITY', label: '서폿' },
+  ];
+  function radarTab() {
+    return (ahriPresetOn() && S.radarTab === 'line') ? 'line' : 'hex';
+  }
+  function syncRadarTabs() {
+    const tabs = $('#radar6Tabs');
+    const on = ahriPresetOn();
+    if (tabs) {
+      tabs.hidden = !on;
+      tabs.querySelectorAll('[data-radar-tab]').forEach((b) => {
+        const sel = b.dataset.radarTab === radarTab();
+        b.classList.toggle('is-on', sel);
+        b.setAttribute('aria-selected', sel ? 'true' : 'false');
+      });
+    }
+    const title = $('#radar6Title');
+    if (title) title.textContent = radarTab() === 'line' ? '라인별 전투력 지표' : '전투력 지표';
+  }
+  function linePowerOf(obj, k) {
+    const lt = obj && obj.ahriLineTiers && obj.ahriLineTiers[k];
+    const v = lt ? Number(lt.power) : NaN;
+    return Number.isFinite(v) ? Math.max(0, v) : null;  // 음수는 0 표기, 10 이상은 그대로 돌출
+  }
+  function drawLineRadar(svg) {
+    const n = RADAR_LINE.length;
+    let g = '';
+    [0.25, 0.5, 0.75, 1].forEach((k) => {
+      const pts = [];
+      for (let i = 0; i < n; i++) pts.push(hexPoint(i, n, HEX.r * k).map((v) => v.toFixed(1)).join(','));
+      g += `<polygon class="gm-ring-stub" points="${pts.join(' ')}" fill="none" stroke="color-mix(in srgb, var(--line-strong) 70%, transparent)" stroke-width=".7"></polygon>`;
+    });
+    for (let i = 0; i < n; i++) {
+      const [x, y] = hexPoint(i, n, HEX.r);
+      g += `<line x1="${HEX.cx}" y1="${HEX.cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="color-mix(in srgb, var(--line-strong) 55%, transparent)" stroke-width=".6"></line>`;
+    }
+    RADAR_LINE.forEach((ax, i) => {
+      const [x, y] = hexPoint(i, n, HEX.r + 17);
+      const anchor = Math.abs(x - HEX.cx) < 8 ? 'middle' : (x > HEX.cx ? 'start' : 'end');
+      g += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="var(--sub)" font-size="8.4" font-weight="700" text-anchor="${anchor}" dominant-baseline="middle" font-family="'Squad Tech','Squad Kr',sans-serif">${ax.label}</text>`;
+    });
+    // 대기실 10명(프리셋 보유자) 각 라인 전투력 평균 — 노란색
+    const rows = lobbyRows();
+    const rawAvg = {};
+    RADAR_LINE.forEach((ax) => {
+      const vals = rows.map((r) => linePowerOf(r, ax.k)).filter((v) => v != null);
+      rawAvg[ax.k] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    });
+    const shape = (vals) => vals.map((v, i) => hexPoint(i, n, HEX.r * Math.max(0, v || 0)).map((x) => x.toFixed(1)).join(',')).join(' ');
+    const navg = RADAR_LINE.map((ax) => (rawAvg[ax.k] == null ? 0 : rawAvg[ax.k] / 10));
+    const tip = (label, obj) => label + ' — ' + RADAR_LINE.map((ax) => ax.label + ' ' + (obj[ax.k] == null ? '-' : Number(obj[ax.k]).toFixed(1))).join(' · ');
+    g += `<polygon class="radar-shape radar-blue radar-avg rx-fill" data-series="avg" points="${shape(navg)}" aria-label="${esc(tip('10인 평균', rawAvg))}"></polygon>`;
+    const cand = S.radarHover || S.radarPick;
+    const selM = cand && S.snap && S.snap.members ? S.snap.members[cand] : null;
+    const sel = selM ? cand : null;
+    let rawSel = null; let nsel = null;
+    if (sel) {
+      rawSel = {};
+      RADAR_LINE.forEach((ax) => { rawSel[ax.k] = linePowerOf(selM, ax.k); });
+      nsel = RADAR_LINE.map((ax) => (rawSel[ax.k] == null ? 0 : rawSel[ax.k] / 10));
+      g += `<polygon class="radar-shape radar-red radar-picked rx-fill" data-series="member" data-name="${esc(sel)}" points="${shape(nsel)}" aria-label="${esc(tip(sel, rawSel))}"></polygon>`;
+    }
+    svg.innerHTML = g;
+    svg.dataset.sel = sel || '';
+    svg.dataset.avg = RADAR_LINE.map((ax) => (rawAvg[ax.k] == null ? '' : rawAvg[ax.k].toFixed(2))).join(',');
+    svg.dataset.avgpos = navg.map((v) => Number(v).toFixed(4)).join(',');
+    svg.dataset.selpos = (nsel || []).map((v) => Number(v).toFixed(4)).join(',');
+    const hint = $('#radar6Hint');
+    if (hint) {
+      const txt = sel
+        ? `선택: ${sel} — 노랑 10인 평균 · 보라 선택 멤버 · 중심 0 · 외곽 10`
+        : '노랑 10인 평균 · 중심 전투력 0 · 외곽 10 · 10 이상은 비율대로 돌출';
+      if (hint.textContent !== txt) hint.textContent = txt;
+    }
+    return { avg: navg, sel: nsel, rawAvg, rawSel, selName: sel, line: true };
+  }
+
   // id 177: 평상시에는 10인 평균 정육각형(기준)만, 멤버 hover/클릭 시 그 멤버 폴리곤을 함께
   function drawHex() {
     const svg = $('#radar6');
     if (!svg) return null;
+    syncRadarTabs();
+    if (radarTab() === 'line') return drawLineRadar(svg);
     const n = RADAR6.length;
     let g = '';
     [0.25, 0.5, 0.75, 1].forEach((k) => {
@@ -2592,6 +2675,19 @@
   //  그래프 확대 모달 (더블클릭)
   // ═══════════════════════════════════════════════════════════
   function graphConfig(kind) {
+    if (kind === 'hex' && radarTab() === 'line') {
+      const line = drawHex() || {};
+      return {
+        title: '라인별 전투력 지표 · 확대' + (line.selName ? ' — ' + line.selName : ''),
+        member: null,
+        axes: RADAR_LINE.map((ax) => ({ label: ax.label, sub: '라인 전투력' })),
+        blue: line.avg || RADAR_LINE.map(() => 0),
+        red: line.sel || RADAR_LINE.map(() => 0),
+        blueText: RADAR_LINE.map((ax) => (line.rawAvg && line.rawAvg[ax.k] != null ? Number(line.rawAvg[ax.k]).toFixed(1) : '-')),
+        redText: RADAR_LINE.map((ax) => (line.rawSel && line.rawSel[ax.k] != null ? Number(line.rawSel[ax.k]).toFixed(1) : null)),
+        hasRed: !!line.sel,
+      };
+    }
     if (kind === 'hex') {
       // id 177: 10인 평균(노랑) + 선택 멤버(보라) — 선택 없으면 평균만
       // id 193 1-1·1-2: 확대 레이더도 같은 기준 — 평균 50%, 10명 중 1위 100%
@@ -2661,7 +2757,7 @@
       g += `<line class="gm-spoke" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"></line>`;
     }
     const shape = (vals) => vals.map((v, i) => {
-      const k = Math.max(0, Math.min(1, v || 0));   // [11차 id 195-3] 최솟값은 중심(0%)
+      const k = Math.max(0, v || 0);   // [11차 id 195-3] 최솟값은 중심(0%) · FixCode-0050 10 이상 돌출 허용
 
       return pt(i, R * k).map((x) => x.toFixed(1)).join(',');
     }).join(' ');
@@ -2968,6 +3064,7 @@
       //  · 확대 버튼(#radar6Expand)은 자기 토글이 있으니 카드 클릭에서는 뺀다(이중 토글 방지)
       r6.addEventListener('click', (e) => {
         if (e.target.closest('#radar6Expand')) return;
+        if (e.target.closest('#radar6Tabs')) return;
         if (S.modalKind === 'hex') closeGraphModal(); else openGraphModal('hex');
       });
     }
@@ -2977,6 +3074,17 @@
       r5.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;          // 다른 버튼은 방해하지 않는다
         if (S.modalKind === 'pent') closeGraphModal(); else openGraphModal('pent');
+      });
+    }
+    const rtabs = $('#radar6Tabs');
+    if (rtabs && !rtabs._bound) {
+      rtabs._bound = true;
+      rtabs.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-radar-tab]');
+        if (!b) return;
+        S.radarTab = b.dataset.radarTab === 'line' ? 'line' : 'hex';
+        drawHex();
+        if (S.modalKind === 'hex') openGraphModal('hex');
       });
     }
     const exp = $('#radar6Expand');
