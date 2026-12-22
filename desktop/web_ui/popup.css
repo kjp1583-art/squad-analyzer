@@ -735,8 +735,8 @@ html[data-anim="off"] .mpop{animation:none}
   background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 16%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 72%);
   box-shadow:inset 0 0 22px color-mix(in srgb, var(--mp) 9%, transparent)}
 .mdp-row.is-sub{border-color:color-mix(in srgb, var(--mp) 26%, var(--line));
-  /* [v84.41.18b FixCode-0049] 부라인은 주라인(16%)보다 약한 팀색 틴트 */
-  background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 7%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 72%)}
+  /* [v84.42.06b FixCode-0062] 부라인 배경을 더 진하게 — 주라인(16%)보다는 연하게 */
+  background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 11%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 72%)}
 .mdp-row.is-off{opacity:.5}
 .mdp .ln-id{display:flex; align-items:center; gap:9px; min-width:0}
 .ln-ico{width:28px; height:28px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:var(--sub)}
@@ -753,6 +753,9 @@ html[data-anim="off"] .mpop{animation:none}
 .ln-bar i{position:absolute; left:0; top:0; bottom:0; border-radius:999px;
   background:linear-gradient(90deg, color-mix(in srgb, var(--mp) 55%, transparent), var(--mp));
   box-shadow:0 0 12px color-mix(in srgb, var(--mp) 40%, transparent)}
+/* [v84.42.06b FixCode-0062] 부라인 막대는 주라인보다 연하게 */
+.mdp-row.is-sub .ln-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--mp) 28%, transparent), color-mix(in srgb, var(--mp) 58%, transparent));
+  box-shadow:0 0 8px color-mix(in srgb, var(--mp) 22%, transparent)}
 .mdp-row:not(.is-main):not(.is-sub) .ln-bar i{background:color-mix(in srgb, var(--mut) 78%, transparent); box-shadow:none}
 .mdp .ln-pct{text-align:right; font-family:"Squad Display",var(--ff); font-size:calc(24px * var(--fs)); font-weight:800;
   color:var(--text); letter-spacing:.2px; line-height:1; white-space:nowrap}
@@ -783,7 +786,8 @@ html[data-anim="off"] .mpop{animation:none}
 .mdp-block.is-main{border-color:color-mix(in srgb, var(--mp) 48%, var(--line));
   background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 14%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 76%)}
 .mdp-block.is-sub{border-color:color-mix(in srgb, var(--mp) 24%, var(--line));
-  background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 6%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 76%)}
+  /* [v84.42.06b FixCode-0062] 부라인 상자 배경도 행과 똑같이 더 진하게 — 주라인(14%)보다는 연하게 */
+  background:linear-gradient(92deg, color-mix(in srgb, var(--mp) 11%, transparent), color-mix(in srgb, var(--text) 2%, transparent) 76%)}
 .mdp-block.is-off{opacity:.5}
 .bk-head{display:flex; align-items:center; gap:6px; min-width:0}
 .bk-ico{width:16px; height:16px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:var(--sub)}
