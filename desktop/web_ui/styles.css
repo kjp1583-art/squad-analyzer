@@ -204,17 +204,17 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
    숫자는 선 바로 위(bottom 1→7px)에 올렸다. 선 위 6px, 숫자 아래 7px = 1px 띄움 */
 .wrline{position:absolute; left:76px; right:46px; bottom:4px; height:2px; border-radius:2px; overflow:hidden;
   background:color-mix(in srgb, var(--line) 80%, transparent)}
-/* [12차 id 209-2 → 14차 id 222] 승률 % 는 트랙 끄트머리가 아니라 **채워진 바가 끝나는 지점**을 따라간다
-   · 블루: 왼쪽에서 자라므로 끝점 = 76px + (트랙폭 × 승률)
-   · 레드: 오른쪽에서 자라므로 끝점 = 46px + (트랙폭 × (100-승률))
+/* [12차 id 209-2 → 14차 id 222 → v84.42.11b FixCode-0068] 승률 % 는 **채워진 바가 끝나는 지점**을 따라간다
+   · 블루: 오른쪽(중앙) 기준 오른쪽→왼쪽으로 자라므로 끝점 = 76px + (트랙폭 × (100-승률))
+   · 레드: 왼쪽(중앙) 기준 왼쪽→오른쪽으로 자라므로 끝점 = 46px + (트랙폭 × 승률)
    · 양 끝(0%·100%)에서도 카드 밖으로 나가지 않게 clamp 로 가둔다 */
 .wrpct{position:absolute; bottom:7px; right:auto; min-width:0; text-align:center; transform:translateX(-50%);
-  left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px));
+  left:clamp(24px, calc(76px + (100% - 122px) * (100 - var(--wr, 0)) / 100), calc(100% - 40px));
   font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.1px; line-height:1;
   color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap;
   transition:left .5s ease}
 .wrpct.is-empty{opacity:.45; font-weight:700}
-.wrline i{display:block; height:100%; width:0; background:linear-gradient(90deg, color-mix(in srgb, var(--blue) 40%, transparent), var(--blue));
+.wrline i{display:block; height:100%; width:0; margin-left:auto; background:linear-gradient(270deg, color-mix(in srgb, var(--blue) 40%, transparent), var(--blue));
   box-shadow:0 0 8px var(--blue); transition:width .5s ease}
 .team-red .wrline i{background:linear-gradient(90deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red)); box-shadow:0 0 8px var(--red)}
 
@@ -252,9 +252,9 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-red .slot .tools .tool{direction:ltr}
 .team-red .slot .wrline{left:46px; right:76px}
 .team-red .slot .wrpct{right:auto; text-align:center; transform:translateX(-50%);
-  left:clamp(24px, calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100), calc(100% - 40px))}
-.team-red .slot .wrline i{margin-left:auto;
-  background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
+  left:clamp(24px, calc(46px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px))}
+.team-red .slot .wrline i{margin-left:0;
+  background:linear-gradient(90deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
 /* ⚔️ [v84.38.14b id 448] 레드팀 카드도 [전투력] [전적] [포지션] 순 — 블루팀 [포지션] [전적] [전투력] 과 완벽한 거울 대칭 */
 .team-red .slot .sub{flex-direction:row-reverse}
 
