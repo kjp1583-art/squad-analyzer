@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.20b"
+CURRENT_VERSION = "84.41.21b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19712,6 +19712,8 @@ def _web_demo_dynamic_overlay(out, demo):
                      "idx": _i % 5, "pos": _lane, "posKey": _lane,
                      "posLabel": _pos_label.get(_lane, ""),
                      "internalTier": _members[_m["name"]].get("internalTier") or "",
+                     # [v84.41.21b FixCode-0052] 정렬 키 internalRank 동봉(누락 시 전체·라인 탭 순서 붕괴)
+                     "internalRank": _members[_m["name"]].get("internalRank", 99),
                      "mainPos": _members[_m["name"]].get("mainPos"),
                      "mainPosLabel": _members[_m["name"]].get("mainPosLabel"),
                      "subPos": _members[_m["name"]].get("subPos"),
@@ -19811,6 +19813,7 @@ def _web_demo_overlay(snap):
                                  idx=_i % 5, pos=_lane, posKey=_lane,
                                  posLabel=_pl.get(_lane, ""),
                                  internalTier=_members[_m["name"]].get("internalTier") or "",
+                                 internalRank=_members[_m["name"]].get("internalRank", 99),
                                  mainPos=_members[_m["name"]].get("mainPos"),
                                  mainPosLabel=_members[_m["name"]].get("mainPosLabel"),
                                  subPos=_members[_m["name"]].get("subPos"),

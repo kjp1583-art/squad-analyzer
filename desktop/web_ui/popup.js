@@ -67,9 +67,10 @@
     // ① 주라인 제거 → ② 중복 제거 → ③ ALL 포함 시 ['ALL'] → ④ 고유 4개 이상이면 ['ALL']
     const list = (m && Array.isArray(m.subPosList) && m.subPosList.length)
       ? m.subPosList : [m && m.subPos];
-    const main = m && m.mainPos;
+    const main = m && ({ MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' }[String(m.mainPos || '').toUpperCase()] || m.mainPos);
     const out = [];
-    list.forEach((k) => {
+    list.forEach((raw) => {
+      const k = ({ MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' }[String(raw || '').toUpperCase()] || raw);
       if (!k || k === 'NONE' || POS_SVG[k] === undefined) return;
       if (k === main) return;
       if (out.indexOf(k) < 0) out.push(k);
@@ -1823,9 +1824,20 @@
   // ═══════════════════════════════════════════════════════════
   //  오른쪽 패널 — 탭 · 대기실 인원 · 6지표 육각형
   // ═══════════════════════════════════════════════════════════
+  // [v84.41.21b FixCode-0052] 전체 탭 = 기존 내전 티어(내부티어) 높은 순.
+  //  internalRank 가 빠진 행(동적 더미 등)은 internalTier 문자열에서 순서를 복원하고,
+  //  그래도 없으면 맨 뒤(99). 아리 프리셋 표시값(ahriTier)은 정렬에 쓰지 않는다.
+  const INTERNAL_TIER_RANK = { '0': 0, '1上': 1, '1中': 2, '1下': 3, '2上': 4, '2中': 5,
+                               '2下': 6, '3上': 7, '3中': 8, '3下': 9 };
+  function internalRankOf(r) {
+    const n = Number(r && r.internalRank);
+    if (r && r.internalRank != null && r.internalRank !== '' && Number.isFinite(n)) return n;
+    const k = String((r && r.internalTier) || '').trim();
+    return INTERNAL_TIER_RANK[k] == null ? 99 : INTERNAL_TIER_RANK[k];
+  }
   function lobbyRows() {
     const rows = (S.snap && Array.isArray(S.snap.lobby)) ? S.snap.lobby.slice() : [];
-    rows.sort((a, b) => ((a.internalRank == null ? 99 : a.internalRank) - (b.internalRank == null ? 99 : b.internalRank)));
+    rows.sort((a, b) => internalRankOf(a) - internalRankOf(b));
     return rows;
   }
 
@@ -1856,12 +1868,19 @@
     const k = String((r && r.tier) || 'UNRANKED').toUpperCase();
     return LOL_TIER_RANK[k] == null ? -1 : LOL_TIER_RANK[k];
   }
+  // [v84.41.21b FixCode-0052] 라인 키 별칭(MID/ADC/SUPPORT)도 탭 키로 정규화해
+  //  주·부라인 판정이 표기 차이로 탈락하지 않게 한다.
+  const LANE_ALIAS = { MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' };
+  function laneKeyOf(v) {
+    const k = String(v || 'NONE').toUpperCase();
+    return LANE_ALIAS[k] || k;
+  }
   function laneOf(r, key) {
-    return String((r && r[key]) || 'NONE').toUpperCase();
+    return laneKeyOf(r && r[key]);
   }
   // ① 내부티어 높은 순 ② 롤 티어 높은 순 ③ LP 많은 순 ④ 이름
   function laneSort(a, b) {
-    return (laneNum(a.internalRank, 99) - laneNum(b.internalRank, 99))
+    return (internalRankOf(a) - internalRankOf(b))
       || (tierRankOf(b) - tierRankOf(a))
       || (laneNum(b.lp, 0) - laneNum(a.lp, 0))
       || String(a.name || '').localeCompare(String(b.name || ''));

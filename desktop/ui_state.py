@@ -801,7 +801,9 @@ def lobby_json(blue_slots, red_slots, members):
             if not isinstance(slot, dict) or slot.get("empty"):
                 continue
             m = (members or {}).get(slot.get("name")) or {}
-            _main = m.get("mainPos") or slot.get("pos") or "NONE"
+            _main = {"MID": "MIDDLE", "ADC": "BOTTOM", "SUPPORT": "UTILITY"}.get(
+                str(m.get("mainPos") or slot.get("pos") or "NONE").upper(),
+                str(m.get("mainPos") or slot.get("pos") or "NONE").upper())
             _subs = normalize_sub_pos_list(
                 m.get("subPosList") or ([m.get("subPos")] if m.get("subPos") else []), _main)
             out.append({
@@ -810,7 +812,9 @@ def lobby_json(blue_slots, red_slots, members):
                 "posKey": slot.get("posKey") or "NONE",
                 "posLabel": m.get("posLabel") or slot.get("posLabel") or "",
                 "internalTier": m.get("internalTier") or "",
-                "internalRank": m.get("internalRank", 99),
+                # [v84.41.21b FixCode-0052] rank 결측 시 티어 문자열에서 복원
+                "internalRank": (m.get("internalRank") if isinstance(m.get("internalRank"), (int, float))
+                                 else INTERNAL_TIER_RANK.get(str(m.get("internalTier") or "").strip(), 99)),
                 "mainPos": _main,
                 "mainPosLabel": m.get("mainPosLabel") or slot.get("posLabel") or "",
                 "subPos": _subs[0] if _subs else "NONE",
