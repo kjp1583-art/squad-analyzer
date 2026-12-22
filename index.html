@@ -3574,10 +3574,10 @@ window.SGG_DC_BOOT=(function(){
       <section class="sf-sec sf-del">
         <h4>🧹 삭제 · 폐기 흔적 — 이번 패치 반영 대상 (코드 정리 PR)</h4>
         <ul class="sf-list">
-          <li><del>적 점멸 쿨다운 추적(스펠체크) — 오버레이 · 음성 · 클립보드</del><span class="sf-bdg bad">폐기 · 코드 제거 (반영 중)</span></li>
-          <li><del>자동 로비 광고 채팅(분석기 받기 · 디스코드 홍보 문구 자동 게시)</del><span class="sf-bdg bad">폐기 · 기본 OFF (반영 중)</span></li>
-          <li><del>비커스텀 게임(솔랭 · 일반) 브리핑 탭 UI 타이머 노출</del><span class="sf-bdg bad">비활성화 · 사설 전용 (반영 중)</span></li>
-          <li><del>시작 브리핑 직접 행동 지시 문구("받아치는 싸움을 하세요" 등)</del><span class="sf-bdg bad">폐기 · 사실 전달형 전환 (반영 중)</span></li>
+          <li><del>적 점멸 쿨다운 추적(스펠체크) — 오버레이 · 음성 · 클립보드</del><span class="sf-bdg bad">폐기 · 코드 제거</span></li>
+          <li><del>자동 로비 광고 채팅(분석기 받기 · 디스코드 홍보 문구 자동 게시)</del><span class="sf-bdg bad">폐기 · 기본 OFF</span></li>
+          <li><del>비커스텀 게임(솔랭 · 일반) 브리핑 탭 UI 타이머 노출</del><span class="sf-bdg bad">비활성화 · 사설 전용</span></li>
+          <li><del>시작 브리핑 직접 행동 지시 문구("받아치는 싸움을 하세요" 등)</del><span class="sf-bdg bad">폐기 · 사실 전달형 전환</span></li>
         </ul>
       </section>
       <section class="sf-sec sf-fix">
@@ -3595,7 +3595,7 @@ window.SGG_DC_BOOT=(function(){
           <li><b>Riot Developer Portal 앱 등록 · 상태(Approved / Acknowledged)</b> 확인 중</li>
         </ul>
       </section>
-      <p class="sf-note">※ SQUAD.GG · 스쿼드해체분석기는 라이엇 게임즈의 공식 승인 · 후원을 받지 않은 비공식 팬 서비스입니다. 위 목록은 코드 정적 점검 · 코드 정리 PR 반영 기준이며, 시점에 따라 일부 항목은 반영 중일 수 있습니다. Riot Developer Portal 등록 상태는 확인 중입니다.</p>
+      <p class="sf-note">※ SQUAD.GG · 스쿼드해체분석기는 라이엇 게임즈의 공식 승인 · 후원을 받지 않은 비공식 팬 서비스입니다. 위 목록은 코드 정적 점검 · 2026-12-22 코드 반영(머지) 기준이며, 데스크톱 분석기에는 다음 정식 릴리스부터 적용됩니다. Riot Developer Portal 등록 상태는 확인 중입니다.</p>
     </div>
     <div class="brjpop-bar">
       <button type="button" class="brjpop-btn go" onclick="safetyClose()">확인</button>
@@ -18187,7 +18187,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612222155";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612222311";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
