@@ -270,19 +270,22 @@
     if (!m) return fallbackDetail(slot);
     const base = fallbackDetail(slot);
     const d = Object.assign(base, m, { metrics: Object.assign({}, base.metrics, m.metrics || {}) });
-    // [v84.41.5b FixCode-0036] 매치업 세부정보 팝업은 팀 카드와 같은 배정 포지션(slot.pos)
-    //   기준으로 표시한다 — 선언 주라인(m.mainPos)이 배정 라인을 덮어쓰지 않게 하고,
-    //   판수도 배정 라인의 lanes[assigned].games 로 맞춘다(없으면 잘못된 주라인 판수 숨김).
+    // [v84.41.8b FixCode-0039] 큰 아이콘(.mpop-role)만 배정 포지션(slot.pos,
+    //   롤 클라이언트 대기실 포지션) 기준이고, 작은 배지(.mpop-lane)는 선언
+    //   주라인(m.mainPos/mainPosLabel)과 그 판수(lanes[declared].games)로 되돌린다.
     const assigned = String((slot && slot.pos) || '').toUpperCase();
+    const declared = String(m.mainPos || '').toUpperCase();
+    d.declaredMainPos = declared || 'NONE';
     if (assigned && POS_LABEL[assigned] !== undefined) {
-      const lane = (m.lanes && m.lanes[assigned]) || null;
-      d.declaredMainPos = m.mainPos || 'NONE';
-      d.mainPos = assigned;
-      d.mainPosLabel = (slot && slot.posLabel) || POS_LABEL[assigned] || '';
       d.pos = assigned;
-      d.posLabel = d.mainPosLabel;
+      d.posLabel = (slot && slot.posLabel) || POS_LABEL[assigned] || '';
+    }
+    if (declared && POS_LABEL[declared] !== undefined) {
+      const lane = (m.lanes && m.lanes[declared]) || null;
+      d.mainPos = declared;
+      d.mainPosLabel = m.mainPosLabel || POS_LABEL[declared] || '';
       d.laneGames = lane && Number(lane.games) > 0 ? Number(lane.games)
-        : (assigned === m.mainPos && m.laneGames ? m.laneGames : null);
+        : (m.laneGames ? m.laneGames : null);
     }
     return d;
   }
@@ -516,6 +519,9 @@
     // [v84.38.03b id 143] → [v84.38.08b id 422] '상대 전적' 양 옆 데이터(판수·승률 행) 제거, 두 프리셋 같은 디자인·위치
     const preset = displayPreset();
     art.dataset.preset = preset;
+    // [v84.41.8b FixCode-0039] 큰 아이콘은 배정 라인(d.pos), 작은 배지는 주라인(d.mainPos)
+    const roleKey = d.pos && POS_SVG[d.pos] !== undefined ? d.pos
+      : (d.mainPos && POS_SVG[d.mainPos] !== undefined ? d.mainPos : 'NONE');
     const mainKey = d.mainPos && POS_SVG[d.mainPos] !== undefined ? d.mainPos : 'NONE';
     const mainLbl = d.mainPosLabel || POS_LABEL[mainKey] || '선택';
     const subList = subListOf(d);
@@ -554,7 +560,7 @@
 
       <div class="mpop-body">
         <section class="mpop-hero">
-          <span class="mpop-role">${POS_SVG[mainKey] || ''}<i>${esc(POS_LABEL[mainKey] || '선택')}</i></span>
+          <span class="mpop-role">${POS_SVG[roleKey] || ''}<i>${esc(POS_LABEL[roleKey] || '선택')}</i></span>
           <div class="mpop-id">
             <div class="mpop-name">${side === 'red' ? ahriBadge : ''}<b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}${side === 'blue' ? ahriBadge : ''}</div>
             <div class="mpop-tierline">
@@ -567,7 +573,7 @@
           <div class="mpop-lanes">
             <div class="mpop-lane">
               <span class="ico">${POS_SVG[mainKey] || ''}</span>
-              <span class="tx"><i>배정 라인</i><b>${esc(mainLbl)}</b></span>
+              <span class="tx"><i>주라인</i><b>${esc(mainLbl)}</b></span>
               ${d.laneGames ? `<em class="g">${d.laneGames}판</em>` : ''}
             </div>
             <div class="mpop-sublanes">${subBoxes}</div>

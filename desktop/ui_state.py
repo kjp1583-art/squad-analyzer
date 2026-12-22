@@ -729,16 +729,16 @@ def member_json(slot, detail=None):
                 ent[kind] = None
         if ent["all"] or ent["pos"]:
             vs[_s(opp, 60)] = ent
-    # [v84.41.5b FixCode-0036] laneGames 는 선언 주라인이 아니라 배정 포지션(slot.pos)
-    #   기준 판수 — 매치업 팝업이 팀 카드와 같은 라인을 보여주게 한다.
-    _assigned_pos = _s(slot.get("pos") or "NONE", 12).upper() or "NONE"
-    _assigned_lane = lanes.get(_assigned_pos) if isinstance(lanes, dict) else None
-    if isinstance(_assigned_lane, dict):
-        _assigned_lane_games = int(_num(_assigned_lane.get("games"), 0)) or None
-    elif _assigned_pos == main_pos and d.get("laneGames") is not None:
-        _assigned_lane_games = int(_num(d.get("laneGames"), 0)) or None
+    # [v84.41.8b FixCode-0039] laneGames 는 작은 배지(주라인) 기준 판수 —
+    #   선언 주라인(main_pos)의 lanes 판수, 없으면 코어가 준 주라인 판수.
+    #   큰 아이콘(배정 라인)은 pos/posLabel 이 따로 담당한다.
+    _main_lane = lanes.get(main_pos) if isinstance(lanes, dict) else None
+    if isinstance(_main_lane, dict) and int(_num(_main_lane.get("games"), 0)) > 0:
+        _main_lane_games = int(_num(_main_lane.get("games"), 0))
+    elif d.get("laneGames") is not None:
+        _main_lane_games = int(_num(d.get("laneGames"), 0)) or None
     else:
-        _assigned_lane_games = None
+        _main_lane_games = None
     recent = []
     for r in (d.get("recent") or [])[-10:]:
         if not isinstance(r, dict):
@@ -755,7 +755,7 @@ def member_json(slot, detail=None):
         "mainPos": main_pos, "mainPosLabel": _s(d.get("mainPosLabel") or slot.get("posLabel") or "", 12),
         "subPos": sub_pos, "subPosLabel": sub_label,
         "subPosList": sub_list,
-        "laneGames": _assigned_lane_games,
+        "laneGames": _main_lane_games,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
         "champScopes": scopes,
