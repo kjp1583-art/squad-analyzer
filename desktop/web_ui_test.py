@@ -860,18 +860,16 @@ class AnalyzerSourceTest(unittest.TestCase):
                     "web_side_art"):
             self.assertIn('"%s"' % key, self.src, key)
         self.assertIn('"web_side_art": False', self.src)      # 아리 일러스트 기본 꺼짐
-        # 🔊 [아리 요청 7] 보이스 팩 볼륨은 기존 브리핑·스펠 볼륨 키에 저장된다
+        # 🔊 [아리 요청 7] 보이스 팩 볼륨은 브리핑 볼륨 키에 저장된다
         self.assertIn('"brief_volume": 100', self.src)
-        self.assertIn('"spell_volume": 100', self.src)
 
     def test_web_apply_settings_wires_voice_volume(self):
-        # 🔊 [아리 요청 7] 웹 설정 voice_volume → 실제 재생에 쓰는 brief_volume·spell_volume 으로 저장
+        # 🔊 [아리 요청 7] 웹 설정 voice_volume → 실제 재생에 쓰는 brief_volume 으로 저장
         fn = next(n for n in ast.walk(self.tree)
                   if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings")
         body = ast.dump(fn)
         self.assertIn("voice_volume", body)
         self.assertIn("brief_volume", body)
-        self.assertIn("spell_volume", body)
         self.assertIn("save_config", body)
 
     def test_main_dispatches_by_mode(self):
@@ -1316,22 +1314,6 @@ class AhriObjectBriefTest(unittest.TestCase):
         self.assertTrue(rooms)
         for line in rooms:
             self.assertRegex(line, r"^(용|장로|유충|전령|바론) (1분 30초|1분|30초|10초)$")
-
-
-class SpellOwnerTest(unittest.TestCase):
-    """🎙 [2026-12-16 유미님 결정] 아리님 계정('아리장인')도 스펠체크를 쓸 수 있다."""
-
-    def test_owner_set_includes_ahri_account(self):
-        tree = ast.parse(read(SRC_PATH))
-        node = next(n for n in tree.body if isinstance(n, ast.Assign)
-                    and any(isinstance(t, ast.Name) and t.id == "_SPELL_OWNERS" for t in n.targets))
-        owners = ast.literal_eval(node.value)
-        self.assertIn("맛동산장인유미", owners)
-        self.assertIn("아리장인", owners, "아리장인 계정도 스펠체크 허용")
-        # 실제 판정식과 같은 정규화(태그 제거·공백 제거·소문자) — '아리 장인#KR1' 도 '아리장인'
-        lower = {o.lower() for o in owners}
-        for nick in ("아리장인#KR1", "아리 장인", " 아리장인 #KR1 "):
-            self.assertIn(nick.split("#")[0].replace(" ", "").lower(), lower, nick)
 
 
 class DemoPreviewTest(unittest.TestCase):
@@ -2720,10 +2702,6 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertNotIn("score", g["bans"][0])
         self.assertEqual(g["bans"][0]["tags"], [{"t": "a", "k": "sig"}, {"t": "b", "k": "weak"}])
         self.assertEqual(g["noban"]["champ"], "파이크")
-
-    def test_spell_owner_ari_125(self):
-        self.assertIn('"아리"', self.src.split("_SPELL_OWNERS = ", 1)[1].split("\n", 1)[0])
-
 
 # ════════════════════════════════════════════════════════════════
 # 🏗️ [2026-12-17 아리 id 173·174·177·178·179·182·183] 9차 테스트 빌드 — 9건
@@ -6846,6 +6824,40 @@ class Build38161bTest(unittest.TestCase):
         r = upd(st, "InProgress", 1300.0, "seq:2")
         self.assertEqual((r["isInGame"], r["startedAt"]), (True, 1300.0))
 
+    def test_20261222_brief_hidden_on_noncustom_game(self):
+        # 🛡 [2026-12-22 정책 안전 조치] 비커스텀(솔랭·일반 등) 인게임에서는 브리핑 탭·타이머 숨김 —
+        # 커스텀(내전)·로비·미리보기(validGame 없음)는 기존처럼 보인다.
+        self.assertIn("function briefAllowed()", self.pjs)
+        self.assertIn("bf.isInGame && bf.validGame === false", self.pjs)
+        self.assertIn("briefPreset() === 'ahri' && briefAllowed()", self.pjs)
+        self.assertIn("briefAllowed() && (S.gtab === 'brief'", self.pjs)
+        self.assertIn('"validGame": bool(_bf.get("validGame", True))', self.ui)
+        self.assertIn('out["validGame"] = bool(st.get("valid_game", True))', self.src)
+        self.assertIn('_BRIEF_CLOCK_STATE["valid_game"] = bool(is_valid or is_custom)', self.src)
+        # ui_state 통과: validGame 없으면 True(허용), False 는 그대로 내려간다
+        g1 = U.ghost_json({"ready": False, "briefing": {"isInGame": True, "source": "live"}})
+        self.assertTrue(g1["briefing"]["validGame"])
+        g2 = U.ghost_json({"ready": False, "briefing": {"isInGame": True, "source": "live", "validGame": False}})
+        self.assertFalse(g2["briefing"]["validGame"])
+        # 백엔드: _brief_clock_briefing 이 valid_game 을 실어 내려준다(인게임 여부와 함께 프론트가 판단)
+        ns = {"time": time, "_BRIEF_CLOCK_GUARD": threading.Lock(),
+              "_AHRI_OBJ_GUARD": threading.Lock(), "_AHRI_OBJ_STATE": {},
+              "_BRIEF_CLOCK_IN": ("InProgress", "Reconnect"),
+              "_BRIEF_CLOCK_OUT": ("Lobby", "ChampSelect", "Matchmaking", "ReadyCheck",
+                                   "None", "PreEndOfGame", "WaitingForStats", "EndOfGame"),
+              "_BRIEF_CLOCK_STATE": {"is_in_game": True, "source": "live", "started_at": 0.0,
+                                     "game_key": "seq:1", "game_time": 100.0, "game_time_at": 500.0,
+                                     "last_tick": 500.0, "last_live_try": 0.0, "diag_key": "",
+                                     "valid_game": False}}
+        nodes = [n for n in self.tree.body if isinstance(n, ast.FunctionDef)
+                 and n.name in ("_brief_clock_update", "_brief_clock_briefing")]
+        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), SRC_PATH, "exec"), ns)
+        out = ns["_brief_clock_briefing"](now=501.0)
+        self.assertTrue(out["isInGame"])
+        self.assertFalse(out["validGame"], "비커스텀 인게임이면 validGame=False")
+        ns["_BRIEF_CLOCK_STATE"]["valid_game"] = True
+        self.assertTrue(ns["_brief_clock_briefing"](now=501.0)["validGame"])
+
     def test_40_6b_win_preset_centered(self):
         # [v84.40.6b id 529] 설정 창 크기 프리셋 — 왼쪽 상단이 아니라 창 가운데 기준
         # 웹(pywebview): 중심 유지 좌표 계산 + resize 뒤 move
@@ -7001,7 +7013,7 @@ class Build38161bTest(unittest.TestCase):
         # 데이터 프리셋(display_preset=ahri)으로 탭이 뜨는 경로 제거
         self.assertIn("function briefPreset()", self.pjs)
         self.assertIn("st.briefPreset === 'ahri' ? 'ahri' : 'normal'", self.pjs)
-        self.assertIn("const ahriPreset = briefPreset() === 'ahri';", self.pjs)
+        self.assertIn("const ahriPreset = briefPreset() === 'ahri' && briefAllowed();", self.pjs)  # + 비커스텀 인게임 숨김 게이트
         seg = self.pjs[self.pjs.index("function renderGhost(g)"):]
         seg = seg[:seg.index("function graphConfig")]
         self.assertNotIn("displayPreset()", seg, "브리핑 탭 판정에 데이터 프리셋 금지")

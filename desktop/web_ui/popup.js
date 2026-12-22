@@ -2469,6 +2469,15 @@
     });
   }
 
+  function briefAllowed() {
+    // 🛡 [2026-12-22 정책 안전 조치] 브리핑 탭·타이머는 커스텀(내전) 게임에서만 —
+    //   솔랭·일반 등 비커스텀 게임 진행 중에는 탭과 타이머를 숨긴다(백엔드 is_valid_game 판정 = briefing.validGame).
+    //   validGame 이 없으면(구버전 스냅샷·미리보기) 기존처럼 허용하고, 로비/비인게임 상태도 기존 그대로 둔다.
+    const g = (S.snap && S.snap.ghost) || {};
+    const bf = g.briefing || {};
+    return !(bf.isInGame && bf.validGame === false);
+  }
+
   function briefGameSec() {
     // [회의 id 212] 타이머 판정은 백엔드 단일 출처(ghost.briefing.isInGame/source/startedAt)만 읽는다.
     //   상태 문구·phase 정규식 추측은 쓰지 않는다(1인 설정·매칭 게임에서 문구가 달라 멈추던 원인).
@@ -2586,7 +2595,7 @@
     //    브리핑 하위 탭·타이머는 항상 열리고 작동한다 — 패널 전체를 빈 화면으로 막지 않는다.
     const ready = !!(g && g.ready !== false);
     if (!g) g = { ready: false, title: '고스트밴픽왕', note: '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.' };
-    const ahriPreset = briefPreset() === 'ahri';   // [v84.40.6b id 544] 브리핑 탭은 설정 브리핑 프리셋(아리) 전용 — 데이터 프리셋 무관
+    const ahriPreset = briefPreset() === 'ahri' && briefAllowed();   // [v84.40.6b id 544] 브리핑 탭은 설정 브리핑 프리셋(아리) 전용 — 데이터 프리셋 무관 · 비커스텀 인게임은 숨김
     const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban')
       ? S.gtab : (ready ? (g.mode || 'ban') : (ahriPreset ? 'brief' : 'ban'));
     const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';
@@ -3283,7 +3292,7 @@
   window.addEventListener('squad:state', (e) => applyState(e && e.detail));
   // 🎙 [v84.40.1b] 브리핑 탭 카운트다운 — 1초마다 다시 그린다(탭이 열려 있을 때만)
   setInterval(() => {
-    if (S.view === 'ghost' && !S.collapsed && (S.gtab === 'brief' || document.querySelector('.gb-body'))) renderGhost(S.snap && S.snap.ghost);  // [v84.40.5b id 522-4] 기본 표시(미확정) 때도 1초 갱신
+    if (S.view === 'ghost' && !S.collapsed && briefAllowed() && (S.gtab === 'brief' || document.querySelector('.gb-body'))) renderGhost(S.snap && S.snap.ghost);  // [v84.40.5b id 522-4] 기본 표시(미확정) 때도 1초 갱신
   }, 1000);
 
   window.__mpop = {

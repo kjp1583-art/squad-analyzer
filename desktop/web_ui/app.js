@@ -2184,7 +2184,7 @@
         playVoicePreview(b.dataset.voice);
         return;
       }
-      savePatch({ voice_pack: b.dataset.voice, spell_voice_pack: 'ari' });
+      savePatch({ voice_pack: b.dataset.voice });
       if (S.settings) S.settings.voicePack = b.dataset.voice;
       playVoicePreview(b.dataset.voice);
     });

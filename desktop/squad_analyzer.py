@@ -388,7 +388,7 @@ def load_config():
                    "show_lolps_card": True,    # 🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드(기본 켬 = 기존 동작)
                    "ingame_tts_briefing": True,   # 🎙 [2026-11-27] 인게임 AI 브리핑(판당 1회 음성, 기본 켬)
                    "ingame_brief_ari": True,   # 🎙 [v83.98] 브리핑을 아리 음성 42종으로(끄면 뉴럴 TTS)
-                   "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ / 'winter'=겨울(브리핑+스펠 동시 적용)
+                   "voice_pack": "default",    # 🎙 [v84.03] 보이스 팩: 'default'=기본(하윤) / 'ari'=아리 / 'hee'=Heeッ / 'winter'=겨울(인게임 브리핑)
                    # 🗣 [2026-12-16 아리 요청 5] 브리핑 프리셋 — 'normal'=지금까지의 기본 브리핑 / 'ahri'=기존 브리핑을 모두 비운 백지(발화 없음)
                    "brief_preset": "normal",
                    "display_preset": "yumi",   # [v84.38.02b #10] 표시 데이터 프리셋(유미/아리)
@@ -398,9 +398,7 @@ def load_config():
                    # 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 보이스 팩 볼륨에 곱한다 · 기본 100 = 종전과 같음)
                    "minimap_volume": 100,
                    "obj_brief_volume": 100,
-                   "spell_voice_pack": "ari",   # 🔊 [v83.98] 스펠 음성 기본 = 아리 보이스
                    "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
-                   "spell_volume": 100,        # 🔊 [v84.17] 스펠체크 음성 볼륨 0~100(0=음소거)
                    # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 — 두뇌는 하나, 화면만 둘.
                    #   web = 일반 모드(pywebview + Edge WebView2 웹 UI) / low = 저사양 모드(지금의 tkinter 화면).
                    #   WebView2 가 없거나 창을 못 띄우면 저사양 모드로 자동으로 내려간다(ui_mode.choose_mode).
@@ -493,10 +491,10 @@ except Exception:
 def migrate_voice_pack(cfg):
     """🎙 [v84.03/v84.05] 보이스 팩 1회 마이그레이션.
        - v3: 표식(voice_pack_v)이 없는 config 는 'default'(하윤)로 1회 전환.
-       - v4: 옛날 '스펠 타이머 음성=tts(내장 wav)'가 남아 있으면 상단 '보이스 팩'과 연동되도록 'ari'로 1회 전환.
+       - v4: 옛 '스펠 타이머 음성' 설정은 스펠체크 기능과 함께 없앴다 — 표식만 올린다.
        - v5 [2026-12-16 사장님 지시 '음성은 기본(하윤)/아리/Heeッ/겨울 4개만 남기고 다른 설정은 제거']:
-         스펠 타이머 음성 따로 고르기·브리핑 뉴럴 TTS 전환 칸을 없앴으므로, 남아 있던 값을
-         '보이스 팩 따름'(spell_voice_pack='ari') · '브리핑도 보이스 팩'(ingame_brief_ari=True)으로 1회 맞춘다."""
+         브리핑 뉴럴 TTS 전환 칸을 없앴으므로, 남아 있던 값을 보이스 팩(ingame_brief_ari=True)으로 1회 맞춘다.
+       - 스펠체크 기능과 함께 없어진 설정 키(spell_voice_pack·spell_volume)는 남아 있으면 지운다."""
     try:
         v = int(cfg.get("voice_pack_v") or 0)
         changed = False
@@ -504,15 +502,16 @@ def migrate_voice_pack(cfg):
             cfg["voice_pack"] = "default"
             changed = True
         if v < 4:
-            if (cfg.get("spell_voice_pack") or "").strip().lower() in ("", "tts"):
-                cfg["spell_voice_pack"] = "ari"
             cfg["voice_pack_v"] = 4
             changed = True
         if int(cfg.get("voice_pack_v") or 0) < 5:
-            cfg["spell_voice_pack"] = "ari"
             cfg["ingame_brief_ari"] = True
             cfg["voice_pack_v"] = 5
             changed = True
+        for _gone in ("spell_voice_pack", "spell_volume"):
+            if _gone in cfg:
+                cfg.pop(_gone, None)
+                changed = True
         return changed
     except Exception:
         return False
@@ -2703,14 +2702,14 @@ def _position_sync_loop():
 
 MY_RIOT_NAME = [""]   # 🩺 LCU 로그인 계정 롤닉#태그(폴링 루프가 채움)
 
-# 🎙 [v84.03/v84.09] 보이스 팩 재생횟수 — 브리핑 클립·스펠 안내가 실제로 재생된 횟수.
+# 🎙 [v84.03/v84.09] 보이스 팩 재생횟수 — 브리핑 클립이 실제로 재생된 횟수.
 #    [v84.09] 센 즉시 config(voice_play_total)에 내려 쓴다. 예전엔 60분 하트비트에서만 저장해서
 #    그 전에 분석기를 끄면 누적이 통째로 날아가 0 으로 보였다. 시트(VERSIONS)도 60분을 기다리지 않고 반영한다.
 _VOICE_PLAY = [0]
 try: _VOICE_PLAY[0] = max(0, int(APP_CONFIG.get("voice_play_total", 0) or 0))
 except Exception: _VOICE_PLAY[0] = 0
 _VOICE_PLAY_DIRTY = [False]
-_VOICE_PLAY_LOCK = threading.RLock()   # 브리핑·스펠 재생 스레드와 하트비트가 같이 만진다
+_VOICE_PLAY_LOCK = threading.RLock()   # 브리핑 재생 스레드와 하트비트가 같이 만진다
 
 def _voice_play_total():
     return int(_VOICE_PLAY[0] or 0)
@@ -2897,17 +2896,7 @@ def _acct_link_record(did, puuid, name):
 
 
 # ─────────────────────────────────────────────────────────────
-# 🕵️ [2026-08-07 사장님 전용 · 비공개 기능 — 패치노트에도 싣지 않는다] 스펠체크 헬퍼
-#   상대 점멸을 보고 Ctrl+F2~F6(탑/정글/미드/원딜/서폿)을 누르면 라이엇 공식 로컬 API(2999)에서
-#   인게임 시각을 읽어 [상대 챔피언명 +5:00]을 계산, '아직 안 지난' 타이머 전부를
-#   "가렌 17:00 리신 18:00" 형태로 클립보드에 갱신한다. Ctrl+F7=재복사, Shift 추가=우주적통찰(272초).
-#   채팅 입력은 사람이 직접(Ctrl+V) — 게임에 키 입력을 주입하지 않으므로 자동화 아님.
-#   사장님 계정(MY_RIOT_NAME)이 아닐 땐 스레드가 아무것도 하지 않는다.
-# 🎙 스펠체크(Ctrl+F2~F6 · Ctrl+F7 · 오버레이 · 보이스 알림)를 쓰는 계정 — 닉네임 정규화(공백 제거·소문자) 후 비교한다.
-#   [2026-12-16 유미님 결정] 아리님 계정('아리장인' / '아리 장인')도 스펠체크 사용 허용 — 테스트 빌드(feat/hybrid-web-ui)부터 적용.
-_SPELL_OWNERS = {"맛동산장인유미", "아리장인", "아리"}   # 🎙 [2026-12-17 id 125] 아리 본계정 "아 리#마법사" → 공백 제거 "아리"
-
-# 🔊 [v84.17 사장님 지시 "ai브리핑,스펠체크 보이스의 볼륨을 조절할수있게 옵션에"] 음성 볼륨 0~100.
+# 🔊 [v84.17] 음성 볼륨 0~100 — 브리핑 재생과 설정 미리듣기가 같이 쓴다.
 #   MCI(mpegvideo) 'setaudio … volume to 0~1000' 으로 그 재생에만 적용 — 윈도 전체 볼륨은 건드리지 않는다.
 def _voice_vol(key, override=None):
     """설정 볼륨(0~100 정수). 잘못된 값은 100(종전 동작)."""
@@ -2925,117 +2914,8 @@ def _mci_set_volume(cmd, alias, pct):
             cmd(f"setaudio {alias} volume to {pct * 10}")
     except Exception:
         pass
-_SPELL_TIMERS = {}   # 표기명 -> 만료 인게임초
-# 🕒 [2026-08-18 사장님 지시] 클립보드 붙여넣기가 게임에서 막히는 환경 대비 — 화면 위 상시 오버레이.
-#   포지션별 벽시계 만료를 따로 들고, GUI 쪽 오버레이 틱이 이걸 읽어 카운트다운을 그린다.
-_SPELL_OVL = {}      # pos_key("TOP"...) -> {"label": 챔프명, "until": 벽시계 만료}
-_SPELL_OVL_ORDER = (("TOP", "탑"), ("JUNGLE", "정글"), ("MIDDLE", "미드"),
-                    ("BOTTOM", "원딜"), ("UTILITY", "서폿"))
-_SPELL_OVL_UI = {"win": None, "rows": None, "hidden": False}
-_SPELL_POSKOR = dict(_SPELL_OVL_ORDER)          # "TOP"→"탑" …
-_SPELL_IMG_RAW = {}   # 챔프 한글명 → png bytes (핫키 스레드가 미리 받아둠 — GUI 블로킹 방지)
-_SPELL_IMG_TK = {}    # 챔프 한글명 → PhotoImage (GUI 스레드에서만 생성)
-_SPELL_MCI = {"alias": "", "tag": 0}   # 🔊 [v83.98] 아리 스펠 음성 mp3 재생용 MCI 별칭
 
-def _spell_mci_play(path, vol=None):
-    """🔊 [v83.98/v84.05] MCI 로 mp3 재생 — 핫키 스레드를 막지 않으면서 단일 워커 스레드에서 open→play wait→close 수행.
-       [v84.17] vol(0~100, 없으면 설정 spell_volume) 적용."""
-    try:
-        if os.name != "nt":
-            return False
-        _pct = _voice_vol("spell_volume", vol)
-        def _worker():
-            alias = None
-            try:
-                winmm = ctypes.windll.winmm
-                winmm.mciSendStringW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p]
-                winmm.mciSendStringW.restype = ctypes.c_uint
-                def cmd(t): return winmm.mciSendStringW(t, None, 0, None)
-                prev = _SPELL_MCI.get("alias") or ""
-                if prev: cmd(f"close {prev}")
-                _SPELL_MCI["tag"] = int(_SPELL_MCI.get("tag") or 0) + 1
-                alias = f"sv{_SPELL_MCI['tag'] % 10000}"
-                if cmd(f'open "{path}" type mpegvideo alias {alias}'):
-                    if cmd(f'open "{path}" alias {alias}'):
-                        return
-                _SPELL_MCI["alias"] = alias
-                _mci_set_volume(cmd, alias, _pct)
-                if cmd(f"play {alias} wait"):
-                    return
-                try: _voice_play_bump()
-                except Exception: pass
-            except Exception:
-                pass
-            finally:
-                if alias:
-                    try:
-                        ctypes.windll.winmm.mciSendStringW(f"close {alias}", None, 0, None)
-                    except Exception:
-                        pass
-                    if (_SPELL_MCI.get("alias") or "") == alias:
-                        _SPELL_MCI["alias"] = ""
-        threading.Thread(target=_worker, daemon=True).start()
-        return True
-    except Exception:
-        return False
-
-def _spell_mci_release(alias, wait=4.0):
-    """재생이 끝나면 MCI 핸들을 닫는다(열린 채로 두면 다음에 다시 열 때 노는 자원)."""
-    try:
-        time.sleep(wait)
-        if (_SPELL_MCI.get("alias") or "") == alias:
-            ctypes.windll.winmm.mciSendStringW(f"close {alias}", None, 0, None)
-            _SPELL_MCI["alias"] = ""
-    except Exception:
-        pass
-
-def _spell_say(pos_kor, kind, vol=None):
-    """🔊 [2026-08-18 사장님 지시] 비프음 대신 음성 — kind: 'noflash'(점멸 사용) / 'flashon'(쿨 회복).
-       [v83.98] 기본 팩 'ari' = 아리 목소리 mp3(voice_ari/spell, 10종) → 없으면 내장 AI wav → 비프음.
-       클랜원 더빙 교체용 voice/·voice_pickle·voice_dub 는 종전대로 쓸 수 있다."""
-    try:
-        _vol = _voice_vol("spell_volume", vol)
-        if _vol <= 0: return                 # 🔊 [v84.17] 볼륨 0 = 음소거(비프음도 내지 않는다)
-        import winsound
-        _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
-        # 🎙 팩 선택(환경 설정): 'ari'=아리 보이스(mp3), 'pickle'=피클 보이스팩, 'dub'=성우 더빙판, 'tts'=내장 AI
-        _pack = APP_CONFIG.get("spell_voice_pack", "ari")
-        _pack_dir = {"default": "voice_default", "hee": "voice_hee", "winter": "voice_winter"}
-        if _pack in _pack_dir:
-            # 🎙 [v84.20] 스펠 음성을 팩 하나로 따로 지정(기본·Heeッ·겨울) → 그 팩 mp3 → 아리 → 내장 wav.
-            _dirs = ((_pack_dir[_pack] + "/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
-        elif _pack == "ari":
-            # 🎙 [v84.00] 보이스 팩이 'Heeッ'면 Heeッ 스펠 mp3 먼저 → 없으면 아리 → 내장 wav 순으로 떨어진다.
-            # 🎙 [v84.03] 보이스 팩 'default'=하윤 스펠 mp3 먼저 → 없으면 아리 → 내장 wav.
-            try: _pk = _voice_pack_key()
-            except Exception: _pk = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
-            if _pk == "hee":
-                _dirs = (("voice_hee/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
-            elif _pk == "winter":   # 🎙 [v84.20] 겨울 보이스 팩
-                _dirs = (("voice_winter/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
-            elif _pk == "default":
-                _dirs = (("voice_default/spell", ".mp3"), ("voice_ari/spell", ".mp3"), ("voice", ".wav"))
-            else:
-                _dirs = (("voice_ari/spell", ".mp3"), ("voice", ".wav"))
-        elif _pack == "pickle":
-            _dirs = (("voice_pickle", ".wav"), ("voice", ".wav"))
-        elif _pack == "dub":
-            _dirs = (("voice_dub", ".wav"), ("voice", ".wav"))
-        else:
-            _dirs = (("voice", ".wav"),)
-        for _d, _ext in _dirs:
-            fn = f"{pos_kor}_{kind}{_ext}"
-            for p in (os.path.join(_appdir, _d, fn), resource_path(os.path.join(_d, fn))):
-                if not (p and os.path.exists(p)): continue
-                if _ext == ".mp3":
-                    if _spell_mci_play(p, _vol): return
-                    continue                       # mp3 재생 실패 → 다음 팩(wav)·비프음으로
-                if _vol < 100 and _spell_mci_play(p, _vol): return   # 🔊 [v84.17] wav 도 볼륨을 먹이려면 MCI 로
-                winsound.PlaySound(p, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
-                return
-        winsound.MessageBeep(0x40)
-    except Exception:
-        pass
+_DRAFT_IMG_RAW = {}   # 챔프 한글명 → png bytes (밴픽 추천 카드 초상화 캐시)
 
 def _voice_vol_row(parent, title, var, on_preview, bg=None, length=220, title_w=14):
     """🔊 [v84.17] 설정창 볼륨 한 줄 — [제목] [━━●━━] [75%] [▶]. 글은 최소, 슬라이더가 뜻을 전한다.
@@ -3081,308 +2961,6 @@ def _brief_preview(vol, pack=None):
         except Exception as e:
             print(f"[brief] 미리듣기 실패(무시): {type(e).__name__} {e}", flush=True)
     threading.Thread(target=_run, daemon=True).start()
-
-def _spell_prefetch_img(kor):
-    """챔프 초상화 bytes 를 백그라운드에서 받아둔다(핫키 스레드) — PhotoImage 는 GUI 틱이 만든다."""
-    if not kor or kor in _SPELL_IMG_RAW: return
-    def _dl():
-        urls = []
-        _cid = _champ_id_of(kor)
-        if _cid:
-            urls.append("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/"
-                        f"default/v1/champion-icons/{_cid}.png")
-        _eng = get_champ_eng_name(kor)
-        if _eng:
-            urls.append(f"https://ddragon.leagueoflegends.com/cdn/{DDRAGON_VERSION}/img/champion/{_eng}.png")
-        for u in urls:
-            try:
-                r = requests.get(u, timeout=3)
-                if r.status_code == 200 and r.content: return r.content
-            except Exception: pass
-        return None
-    try:
-        _SPELL_IMG_RAW[kor] = _icon_disk_fetch(kor, _dl)   # None = 실패 기록 — 재시도 폭주 방지
-    except Exception:
-        pass
-def _spell_set_clipboard(text):
-    """[2026-08-12 사장님 제보 '아무리 눌러도 아무 텍스트도 복사가 안돼'] 64비트 핸들 절단 버그 수정.
-       ctypes 의 기본 restype 은 c_int(32비트)라, GlobalAlloc 이 돌려주는 64비트 HGLOBAL 이 잘려서
-       들어왔다. 잘린 핸들로 GlobalLock 을 부르면 NULL 이 나오고 memmove(NULL,...) 에서 접근 위반이
-       터지는데, 그 예외를 호출부 루프의 except 가 통째로 삼켜 아무 일도 없는 것처럼 보였다.
-       restype/argtypes 를 명시해 절단을 없애고, 실패하면 조용히 넘기지 말고 원인을 찍는다."""
-    import ctypes
-    from ctypes import wintypes
-    u = ctypes.windll.user32; k = ctypes.windll.kernel32
-    u.OpenClipboard.argtypes = [wintypes.HWND]; u.OpenClipboard.restype = wintypes.BOOL
-    u.EmptyClipboard.restype = wintypes.BOOL
-    u.CloseClipboard.restype = wintypes.BOOL
-    u.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
-    u.SetClipboardData.restype = wintypes.HANDLE
-    k.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]; k.GlobalAlloc.restype = wintypes.HGLOBAL
-    k.GlobalLock.argtypes = [wintypes.HGLOBAL]; k.GlobalLock.restype = ctypes.c_void_p
-    k.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
-    k.GlobalFree.argtypes = [wintypes.HGLOBAL]; k.GlobalFree.restype = wintypes.HGLOBAL
-    opened = False
-    for _ in range(10):        # 다른 앱이 클립보드를 쥐고 있으면 잠깐 뒤 재시도
-        if u.OpenClipboard(None): opened = True; break
-        time.sleep(0.05)
-    if not opened:
-        print("[spell] 클립보드를 다른 프로그램이 점유 중 — 복사 실패", flush=True); return False
-    h = None
-    try:
-        u.EmptyClipboard()
-        data = text.encode("utf-16-le") + b"\x00\x00"
-        h = k.GlobalAlloc(0x2002, len(data))          # GMEM_DDESHARE|GMEM_MOVEABLE
-        if not h:
-            print("[spell] GlobalAlloc 실패 — 복사 실패", flush=True); return False
-        ptr = k.GlobalLock(h)
-        if not ptr:
-            print("[spell] GlobalLock 실패 — 복사 실패", flush=True); return False
-        ctypes.memmove(ptr, data, len(data)); k.GlobalUnlock(h)
-        if not u.SetClipboardData(13, h):             # CF_UNICODETEXT
-            print(f"[spell] SetClipboardData 실패 (err {ctypes.get_last_error()})", flush=True); return False
-        h = None                                      # 성공 시 소유권은 OS로 넘어간다 — 우리가 free 하면 안 됨
-        return True
-    except Exception as e:
-        print(f"[spell] 클립보드 쓰기 예외: {type(e).__name__} {e}", flush=True); return False
-    finally:
-        if h: k.GlobalFree(h)                         # 실패 경로에서만 회수(누수 방지)
-        u.CloseClipboard()
-def _spell_live(path):
-    r = requests.get("https://127.0.0.1:2999/liveclientdata/" + path, verify=False, timeout=1.5)
-    return r.json() if r.status_code == 200 else None
-def _spell_enemy_champ(pos_key):
-    try:
-        me = str(_spell_live("activeplayername") or "").strip()
-        pl = _spell_live("playerlist") or []
-        my_team = next((p.get("team") for p in pl
-                        if str(p.get("riotId") or p.get("summonerName") or "") == me), None)
-        if not my_team: return None
-        for p in pl:
-            if p.get("team") != my_team and str(p.get("position") or "").upper() == pos_key:
-                return str(p.get("championName") or "").replace(" ", "") or None
-    except Exception: pass
-    return None
-def _spellcheck_hotkey_loop():
-    """[2026-08-12 사장님 재제보 '전혀 안 되더라, 이 방법으론 안 되나봐']
-
-    원인을 못 짚은 채 같은 구조를 고치는 건 세 번째다. 이번엔 구조에서 의심스러운 것을 걷어내고,
-    무엇보다 **어디서 막혔는지 눈에 보이게** 만든다.
-
-    ① 조합키(Ctrl)를 뺀 새 기본키 — F6~F10. F2~F5 는 롤에서 '아군 시점 전환'이라 조합키를 붙일
-       수밖에 없었는데, 조합키가 끼면 롤이 먼저 먹거나 사용자가 Ctrl 을 놓친다.
-       롤 기본 키설정은 F1~F5(자신·아군 시점)까지만 쓰고 F6 이상은 비어 있어 단독으로 잡을 수 있다.
-       (처음엔 숫자패드로 잡았는데 사장님 키보드가 텐키리스라 못 쓴다 — 2026-08-12 제보)
-    ② 키가 눌린 건 잡았는데 뒤 관문에서 걸러진 경우를 전부 로그로 남긴다 — 소유자 불일치·인게임
-       미연결·클립보드 실패가 지금까지 조용히 넘어갔다.
-    ③ 상태를 gui_data['spell_diag'] 에 실어 분석기 화면에서 바로 확인할 수 있게 한다.
-    """
-    import ctypes, winsound
-    u = ctypes.windll.user32
-    u.GetAsyncKeyState.argtypes = [ctypes.c_int]; u.GetAsyncKeyState.restype = ctypes.c_short
-    # F6~F10(단독) — 롤은 F1~F5(자신·아군 시점)까지만 쓰고 그 위는 비어 있다
-    SOLO = {0x75: ("TOP", "top"), 0x76: ("JUNGLE", "jg"), 0x77: ("MIDDLE", "mid"),
-            0x78: ("BOTTOM", "bot"), 0x79: ("UTILITY", "sup")}          # F6 F7 F8 F9 F10
-    VK_RECOPY = 0x7A                                                     # F11 — 다시 복사
-    # 숫자패드 1~5 도 그대로 받는다(텐키 있는 PC에서 더 편한 사람용)
-    NUMPAD = {0x61: ("TOP", "top"), 0x62: ("JUNGLE", "jg"), 0x63: ("MIDDLE", "mid"),
-              0x64: ("BOTTOM", "bot"), 0x65: ("UTILITY", "sup")}
-    VK_SHIFT, VK_CTRL, VK_NUM0 = 0x10, 0x11, 0x60
-    # 🔑 [2026-08-12] 눌림 판정을 최하위 비트(&1)에서 '직접 추적하는 눌림→뗌 전환'으로 교체.
-    #   MSDN 명시: &1('마지막 조회 이후 눌림')은 다른 프로세스가 먼저 GetAsyncKeyState 를 부르면
-    #   그쪽이 가져가 버린다. 롤 클라이언트처럼 입력을 상시 폴링하는 프로그램과 같이 돌면 키가 씹힌다.
-    #   최상위 비트(0x8000, 현재 눌림 상태)는 공유 자원이 아니므로 우리가 에지를 만들면 안 씹힌다.
-    _down = {}
-    def _pressed(vk):
-        cur = bool(u.GetAsyncKeyState(vk) & 0x8000)
-        was = _down.get(vk, False)
-        _down[vk] = cur
-        return cur and not was
-    def owner_ok():
-        nm = (MY_RIOT_NAME[0] or "").split("#")[0].replace(" ", "").lower()
-        return nm in {o.lower() for o in _SPELL_OWNERS}
-    def game_time():
-        gs = _spell_live("gamestats") or {}
-        t = gs.get("gameTime")
-        return int(float(t)) if t is not None else None
-    def push_clip(now, diag=None, beep=True):
-        live = sorted(((n, x) for n, x in _SPELL_TIMERS.items() if x > now), key=lambda e: e[1])
-        for n in [n for n, x in _SPELL_TIMERS.items() if x <= now]: _SPELL_TIMERS.pop(n, None)
-        if not live:
-            if diag: diag("복사할 타이머가 없어요(전부 만료)")
-            return
-        txt = " ".join(f"{n} {x//60}:{x%60:02d}" for n, x in live)
-        ok = _spell_set_clipboard(txt)
-        if diag: diag(("복사됨: " + txt) if ok else ("클립보드 쓰기 실패 — " + txt))
-        if ok and beep: winsound.MessageBeep(0x40)   # 🔊 위치키는 음성이 대신 — 재복사(F11)만 비프
-    def _diag(msg):
-        try:
-            with gui_lock:
-                gui_data["spell_diag"] = msg; gui_data["spell_diag_at"] = time.time()
-        except Exception: pass
-        print(f"[spell] {msg}", flush=True)
-    print("[spell] 헬퍼 시작 — F6/F7/F8/F9/F10 = 탑/정글/미드/원딜/서폿 · F11 = 다시 복사 "
-          "(Shift 함께 누르면 신발 272초) · 숫자패드 1~5,0 도 동일", flush=True)
-    last_gt = [0]
-    while True:
-        time.sleep(0.05)
-        try:
-            hit = None; recopy = False
-            for vk in SOLO:                         # F6~F10 — 조합키 없이 바로
-                if _pressed(vk): hit = SOLO[vk]
-            for vk in NUMPAD:                       # 숫자패드도 동일하게 받는다
-                if _pressed(vk): hit = NUMPAD[vk]
-            if _pressed(VK_RECOPY) or _pressed(VK_NUM0): recopy = True
-            if not (hit or recopy): continue
-            if not owner_ok():
-                _diag(f"전용 계정이 아니라 무시 — 현재 계정 '{MY_RIOT_NAME[0] or '미확인'}'"); continue
-            now = game_time()
-            if now is None:
-                _diag("인게임 시각을 못 읽음(포트 2999 무응답) — 게임 중에만 동작"); continue
-            if now < last_gt[0] - 60: _SPELL_TIMERS.clear(); _SPELL_OVL.clear()   # 새 게임(시각 역행) — 이전 판 타이머 파기
-            last_gt[0] = now
-            if hit:
-                pos_key, fallback = hit
-                cd = 272 if (u.GetAsyncKeyState(VK_SHIFT) & 0x8000) else 300
-                label = _spell_enemy_champ(pos_key) or fallback
-                _SPELL_TIMERS[label] = now + cd
-                _SPELL_OVL[pos_key] = {"label": label, "until": time.time() + cd}   # 🕒 오버레이 갱신
-                _SPELL_OVL_UI["hidden"] = False                                     # 숨겨놨어도 다시 표시
-                _spell_say(_SPELL_POSKOR.get(pos_key, ""), "noflash")               # 🔊 "탑 노플!"
-                _spell_prefetch_img(label)                                          # 🖼 초상화 미리 받기
-            push_clip(now, _diag, beep=(hit is None))
-        except Exception:
-            time.sleep(1)
-
-def _spell_overlay_tick(root):
-    """🕒 [2026-08-18 사장님 지시] 스펠체크 오버레이 — 탑/정글/미드/원딜/서폿 5줄 상시 표시.
-       단축키(F6~F10·숫자패드 1~5)를 누르면 해당 줄의 점멸 타이머가 돌기 시작한다.
-       게임 화면 위 '별도 최상위 창'일 뿐 게임 프로세스에는 손대지 않는다(입력 주입·메모리 접근 없음).
-       전용 계정(_SPELL_OWNERS)에서만 나타난다. 드래그로 이동(위치 저장) · 우클릭 = 숨김(다음 단축키에 복귀) · 휠 = 크기조절(배율 저장)."""
-    try:
-        nm = (MY_RIOT_NAME[0] or "").split("#")[0].replace(" ", "").lower()
-        U = _SPELL_OVL_UI
-        if nm not in {o.lower() for o in _SPELL_OWNERS} or U["hidden"]:
-            if U["win"] is not None and U.get("vis"):
-                try: U["win"].withdraw()
-                except Exception: pass
-                U["vis"] = False     # ⚡ [v83.96] 숨김 상태에서 매 틱 withdraw 를 다시 부르지 않는다
-            return
-        if U["win"] is None:
-            w = tk.Toplevel(root)
-            w.overrideredirect(True); w.attributes("-topmost", True)
-            try: w.attributes("-alpha", 0.85)
-            except Exception: pass
-            w.configure(bg=theme.BG)
-            frame = tk.Frame(w, padx=7, pady=5, **theme.hairline(theme.BG)); frame.pack()
-            rows = {}
-            for _pk, _kor in _SPELL_OVL_ORDER:
-                r = tk.Label(frame, text=f"{_kor}  —", bg=theme.BG, fg=theme.TEXT_MUT, anchor="w")
-                r.pack(fill="x", pady=1); rows[_pk] = r
-            def _apply_scale(sc):
-                # ⚠️ 이미지가 붙은 Label 은 width 단위가 '글자 수'가 아니라 '픽셀'로 바뀐다(v83.20 아이콘 기둥 버그).
-                #    항상 투명 자리끼(blank)를 깔아 단위를 픽셀로 고정하고, 폭은 폰트 실측으로 잡는다.
-                try: sc = float(sc or 1.0)
-                except Exception: sc = 1.0        # config 값 오염 시 1.0 — 여기서 죽으면 틱마다 창 껍데기가 쌓인다
-                U["scale"] = min(2.2, max(0.6, sc))
-                fs = max(7, int(round(11 * U["scale"])))
-                U["isz"] = max(12, int(round(18 * U["scale"])))
-                if U.get("font") is None:
-                    # UF() 공용 폰트는 메인 창 배율(ui_scale_apply)이 건드려 픽셀 고정폭과 어긋난다 — 전용 폰트 사용
-                    try: U["font"] = tkfont.Font(family="Malgun Gothic", size=fs, weight="bold")
-                    except Exception: U["font"] = UF(fs, "bold")
-                else:
-                    try: U["font"].configure(size=fs)
-                    except Exception: pass
-                _SPELL_IMG_TK.clear()                                   # 초상화는 새 크기로 재생성
-                U["blank"] = tk.PhotoImage(width=U["isz"], height=U["isz"])
-                try: _tw = U["font"].measure(" 원딜 가나다라마바 00:00 ")   # 초상화 실패 폴백 = 이름 6자 — 최악 폭 기준
-                except Exception: _tw = int(190 * U["scale"])
-                U["wpx"] = _tw + U["isz"] + 8
-                for _lb in rows.values():
-                    _lb.config(font=U["font"], width=U["wpx"], image=U["blank"], compound="left")
-            drag = {"x": 0, "y": 0}
-            def _dn(e): drag["x"], drag["y"] = e.x_root - w.winfo_x(), e.y_root - w.winfo_y()
-            def _mv(e): w.geometry(f"+{e.x_root - drag['x']}+{e.y_root - drag['y']}")
-            def _up(e):
-                APP_CONFIG["spell_ovl_pos"] = [w.winfo_x(), w.winfo_y()]; save_config(APP_CONFIG)
-            def _hide(e): U["hidden"] = True
-            def _whl(e):                                                # 🖱 Ctrl+휠 = 크기조절(한 노치 10%)
-                # Ctrl 없는 맨 휠은 무시 — Win10/11 호버 스크롤이 게임 카메라 줌 휠을 여기로 라우팅해 오발동한다.
-                # Ctrl 판정은 포커스와 무관한 GetAsyncKeyState 우선(게임이 포커스를 쥐면 e.state 가 굳는다).
-                try:
-                    import ctypes as _ct
-                    _ctrl = bool(_ct.windll.user32.GetAsyncKeyState(0x11) & 0x8000)
-                except Exception:
-                    _ctrl = bool(getattr(e, "state", 0) & 0x4)
-                if not _ctrl or (getattr(e, "state", 0) & 0x1): return  # Shift 는 가로휠 표식 — 제외
-                _sig = (getattr(e, "serial", 0), getattr(e, "time", 0))
-                if U.get("_wser") == _sig: return                       # bindtags 중복 전달 방지(같은 이벤트 2회 발동)
-                U["_wser"] = _sig
-                _d = getattr(e, "delta", 0)
-                _stp = max(1, abs(int(_d)) // 120)                      # 빠른 연사는 한 이벤트에 240/360 으로 합쳐 온다
-                s1 = round(min(2.2, max(0.6, U.get("scale", 1.0) * ((1.1 if _d > 0 else 1 / 1.1) ** _stp))), 2)
-                if abs(s1 - U.get("scale", 1.0)) < 0.005: return
-                _apply_scale(s1)
-                APP_CONFIG["spell_ovl_scale"] = U["scale"]
-                try:                                                    # 저장은 700ms 디바운스 — 노치마다 디스크 쓰기 방지
-                    if U.get("_wsav"): w.after_cancel(U["_wsav"])
-                    U["_wsav"] = w.after(700, lambda: (U.__setitem__("_wsav", None), save_config(APP_CONFIG)))
-                except Exception:
-                    save_config(APP_CONFIG)
-            for wd in (w, frame, *rows.values()):
-                wd.bind("<ButtonPress-1>", _dn); wd.bind("<B1-Motion>", _mv)
-                wd.bind("<ButtonRelease-1>", _up); wd.bind("<Button-3>", _hide)
-            w.bind("<MouseWheel>", _whl)   # 휠은 톱레벨 한 곳만 — 자식 이벤트는 bindtags 로 올라온다(중복 발동 방지)
-            U["_wser"] = U["_wsav"] = None  # 이전 창의 이벤트 서명·저장 예약 잔재 무효화
-            _apply_scale(APP_CONFIG.get("spell_ovl_scale"))
-            p = APP_CONFIG.get("spell_ovl_pos")
-            try: w.geometry(f"+{int(p[0])}+{int(p[1])}")
-            except Exception: w.geometry(f"+12+{max(0, w.winfo_screenheight() // 2 - 90)}")
-            U["win"], U["rows"] = w, rows
-        w, rows = U["win"], U["rows"]
-        # ⚡ [v83.96] 예전엔 500ms 틱마다 deiconify + topmost(SetWindowPos) 를 걸었다 — 창이 이미 떠 있는데도
-        #    매번 Z순서를 다시 잡아 게임 화면 위에서 깜박임·입력 지연을 만들었다. 상태가 바뀔 때만 하고,
-        #    다른 창이 순서를 바꿔먹는 경우를 대비해 5초에 한 번만 다시 확인한다.
-        _vis_now = time.time()
-        if (not U.get("vis")) or (_vis_now - float(U.get("vis_ts") or 0) > 5.0):
-            try:
-                if not U.get("vis"): w.deiconify()
-                w.attributes("-topmost", True)
-                U["vis"] = True; U["vis_ts"] = _vis_now
-            except Exception: pass
-        _now = time.time()
-        for _pk, _kor in _SPELL_OVL_ORDER:
-            t = _SPELL_OVL.get(_pk); lb = rows[_pk]
-            if not t:
-                lb.config(text=f"{_kor}  —", fg=theme.TEXT_MUT, image=U["blank"]); continue
-            left = int(t["until"] - _now)
-            name = str(t.get("label") or "")[:6]
-            # 🖼 챔프 초상화 — 프리페치된 bytes 로 GUI 스레드에서만 PhotoImage 생성(이름 텍스트 대체)
-            _img = _SPELL_IMG_TK.get(t.get("label"))
-            if _img is None and _SPELL_IMG_RAW.get(t.get("label")) and PILLOW_INSTALLED:
-                try:
-                    _im = Image.open(BytesIO(_SPELL_IMG_RAW[t["label"]])).convert("RGBA").resize((U["isz"], U["isz"]), Image.Resampling.LANCZOS)
-                    _img = ImageTk.PhotoImage(_im); _SPELL_IMG_TK[t["label"]] = _img
-                except Exception: _SPELL_IMG_TK[t["label"]] = None; _img = None
-            _shown = "" if _img else f" {name}"
-            lb.config(image=(_img if _img is not None else U["blank"]))
-            if left > 0:
-                lb.config(text=f"{_kor}{_shown} {left // 60}:{left % 60:02d}",
-                          fg=(theme.LOSE if left <= 30 else theme.GOLD))
-            elif left > -12:                                    # 만료 직후 12초 'UP!' 강조
-                if not t.get("said_up"):
-                    t["said_up"] = True
-                    _spell_say(_kor, "flashon")                  # 🔊 "탑 플 온!"
-                lb.config(text=f"{_kor}{_shown} UP!", fg=theme.SUCCESS_SOFT)
-            else:
-                _SPELL_OVL.pop(_pk, None)
-                lb.config(text=f"{_kor}  —", fg=theme.TEXT_MUT, image=U["blank"])
-    except Exception:
-        pass
-    finally:
-        try: root.after(500, lambda: _spell_overlay_tick(root))
-        except Exception: pass
 
 
 def announce_patch_if_updated():
@@ -6230,7 +5808,7 @@ _DRAFT_LINE_RE = re.compile(r"^\s*(\d+)\s*[.)]\s*(.+?)\s*(?:[—–]|(?<=\s)-)\s
 
 
 # 🖼 [2026-11-16 사장님 지시 「스해분PRO 팝업창에 챔피언 이름 대신 초상화로」] 추천 카드의 챔피언 이름 자리를 초상화로 그린다.
-#   초상화 bytes 는 스펠 오버레이와 같은 캐시(_SPELL_IMG_RAW)·같은 내려받기(_spell_prefetch_img)를 쓴다. 아직 못 받았거나 못 받으면 예전처럼 이름 글자로 폴백.
+#   받아 둔 초상화 bytes 는 _DRAFT_IMG_RAW 에 두고(_draft_fetch_icon → PC 저장본), 아직 못 받았거나 못 받으면 예전처럼 이름 글자로 폴백.
 _DRAFT_PORT_SZ = 46
 _DRAFT_PORT_TK = {}          # 챔프 한글명 → PhotoImage (GUI 스레드에서만 생성)
 _DRAFT_PORT_FETCHING = set()
@@ -6280,24 +5858,24 @@ def _draft_portrait(kor):
     kor = _draft_champ_key(kor)
     if not kor or not PILLOW_INSTALLED: return None
     if kor in _DRAFT_PORT_TK and _DRAFT_PORT_TK[kor] is not None: return _DRAFT_PORT_TK[kor]
-    raw = _SPELL_IMG_RAW.get(kor)
+    raw = _DRAFT_IMG_RAW.get(kor)
     if raw:
         try:
             _im = Image.open(BytesIO(raw)).convert("RGBA").resize((_DRAFT_PORT_SZ, _DRAFT_PORT_SZ), Image.Resampling.LANCZOS)
             _DRAFT_PORT_TK[kor] = ImageTk.PhotoImage(_im)
         except Exception:
             _DRAFT_PORT_TK[kor] = None
-            _SPELL_IMG_RAW.pop(kor, None)
+            _DRAFT_IMG_RAW.pop(kor, None)
         return _DRAFT_PORT_TK[kor]
     if kor in _DRAFT_PORT_FETCHING: return None                    # 이미 받는 중
     _f = _DRAFT_PORT_FAIL.get(kor)
     if _f and (_f[0] >= _DRAFT_PORT_MAX_TRY or time.time() - _f[1] < _DRAFT_PORT_RETRY_SEC): return None   # 실패 직후엔 쉰다(다시 그릴 때마다 두드리지 않게)
-    _SPELL_IMG_RAW.pop(kor, None)                                  # 예전 실패 기록(None)이 있으면 지우고 다시
+    _DRAFT_IMG_RAW.pop(kor, None)                                  # 예전 실패 기록(None)이 있으면 지우고 다시
     _DRAFT_PORT_FETCHING.add(kor)
     def _bg():
         try:
             _b = _draft_fetch_icon(kor)
-            if _b: _SPELL_IMG_RAW[kor] = _b; _DRAFT_PORT_FAIL.pop(kor, None)
+            if _b: _DRAFT_IMG_RAW[kor] = _b; _DRAFT_PORT_FAIL.pop(kor, None)
             else:
                 _n = (_DRAFT_PORT_FAIL.get(kor) or [0, 0])[0] + 1
                 _DRAFT_PORT_FAIL[kor] = [_n, time.time()]
@@ -6305,7 +5883,7 @@ def _draft_portrait(kor):
         except Exception: pass
         finally:
             _DRAFT_PORT_FETCHING.discard(kor)
-            if _SPELL_IMG_RAW.get(kor): _DRAFT_OVL["shown"] = ""      # 받았다 → 다음 GUI 틱이 카드를 다시 그린다(새 추천 깜빡임 아님)
+            if _DRAFT_IMG_RAW.get(kor): _DRAFT_OVL["shown"] = ""      # 받았다 → 다음 GUI 틱이 카드를 다시 그린다(새 추천 깜빡임 아님)
             elif (_DRAFT_PORT_FAIL.get(kor) or [0])[0] < _DRAFT_PORT_MAX_TRY:
                 try: threading.Timer(_DRAFT_PORT_RETRY_SEC + 1, lambda: _DRAFT_OVL.__setitem__("shown", "")).start()   # 쉬었다가 다시 그려 재시도
                 except Exception: pass
@@ -6318,12 +5896,12 @@ def _draft_prefetch_all(txt):
     try:
         for _n in _parse_rec_champs(_split_reason(txt)[0]):
             _k = _draft_champ_key(_n)
-            if _k and _k not in _SPELL_IMG_RAW and _k not in _DRAFT_PORT_FETCHING and not _DRAFT_PORT_FAIL.get(_k):
+            if _k and _k not in _DRAFT_IMG_RAW and _k not in _DRAFT_PORT_FETCHING and not _DRAFT_PORT_FAIL.get(_k):
                 _DRAFT_PORT_FETCHING.add(_k)
                 def _one(k=_k):
                     try:
                         b = _draft_fetch_icon(k)
-                        if b: _SPELL_IMG_RAW[k] = b
+                        if b: _DRAFT_IMG_RAW[k] = b
                         else: _DRAFT_PORT_FAIL[k] = [1, time.time()]
                     except Exception: pass
                     finally: _DRAFT_PORT_FETCHING.discard(k)
@@ -9815,7 +9393,7 @@ def _champ_id_of(kor_name):
 
 
 def _icon_disk_fetch(kor_name, downloader, eng_name=None):
-    """🖼 [2026-12-07] 초상화 세 경로(밴픽 카드·스펠 타이머·일반 초상화)가 같이 쓰는 PC 저장본.
+    """🖼 [2026-12-07] 초상화 경로(밴픽 카드·일반 초상화)가 같이 쓰는 PC 저장본.
        디스크에 있으면 인터넷을 안 탄다 · 없으면 downloader() 로 받아 저장 · 받기 실패면 30일 지난 옛 파일이라도 쓴다."""
     _eng = eng_name or get_champ_eng_name(kor_name) or (str(_champ_id_of(kor_name) or "") and "id%s" % _champ_id_of(kor_name))
     if not (_ICON_DISK and _eng):
@@ -10899,10 +10477,10 @@ def build_translation_map(port, password):
     if not champ_map: champ_map = global_champ_map.copy()
     return champ_map
 
-# 🖥 [2026-09-28 사장님 지시] 로비 소개 — "신규 클랜원이 이 시스템도, 누가 만들었는지도 모른 채 지낸다 / 분석기 킨 채로 사설게임에
-#   입장하면 '스해분 xx.xx 사용중 · 링크' 를 띄우면 내전하는 사람은 무조건 알 수밖에". 그리고 "로비 메시지가 안 떠 지금은" —
-#   예전 '로딩 완료' 줄은 로비 정보의 multiplayerGameId 가 바뀔 때만 나갔는데, 요즘 로비 정보에 그 값이 비어 있어 조건이 안 켜졌다
-#   (실패해도 흔적이 없어 몰랐다). 이제 로비 채팅방 ID(multiUserChatId)로 방을 알아보고, 사설게임 방에서만, 방마다 한 번만 올린다.
+# 🖥 [2026-09-28 사장님 지시] 로비 소개 — 사설게임 방 채팅에 "분석기 사용중" 안내 한 줄을 방마다 한 번 올린다.
+#   [2026-12-22 정책 안전 조치] 기본은 꺼짐(lobby_intro=False) — 설정에서 명시적으로 켰을 때만 올린다.
+#   문구는 광고·홍보 링크·개발자 이름 없이 단순 안내만 남긴다(롤 정책: 로비 채팅 광고 금지).
+#   · 로비 채팅방 ID(multiUserChatId)로 방을 알아보고, 사설게임 방에서만, 방마다 한 번만 올린다.
 #   · 방이 어느 정도 찼을 때(8명↑, 또는 4명↑로 3분) 올린다 — 텅 빈 방에 올리면 나중에 들어온 사람은 못 본다.
 #   · 클랜원(티어표에 있는 이름)이 2명↑인 방만 — 클랜 밖 친구들끼리 하는 사설게임엔 올리지 않는다.
 #   · 분석기를 켠 사람이 여럿이면 로비 인원 PUUID 순번대로 시차를 둬서 첫 사람만 올리고, 나머지는 채팅에 이미 있으면 멈춘다.
@@ -10914,117 +10492,9 @@ _INTRO_DONE, _INTRO_BUSY, _INTRO_TRIES = set(), set(), {}   # 방 → 끝남 / �
 _INTRO_SEEN = {}                                             # 방 → 처음 본 시각(4명↑ 3분 조건용)
 _INTRO_WHY = {}                                              # 방 → 마지막으로 로그에 남긴 보류 이유
 
-# 🖥 [2026-09-29 사장님 지시] 롤 채팅창은 어떤 주소도 눌리게 만들지 않는다 — 주소 대신 링크가 눌리는 디스코드 채널로 안내한다.
 def _lobby_intro_text(extra=""):
-    base = f"[{LOBBY_INTRO_MARK} v{CURRENT_VERSION}] 이 방 내전은 자동으로 기록돼요 · 전적 보기·분석기 받기: 디스코드 #squad_gg · 개발자: 맛동산장인 유미"
+    base = f"[{LOBBY_INTRO_MARK} v{CURRENT_VERSION}] 이 방 내전은 자동으로 기록돼요"
     return base + (f" · {extra}" if extra else "")
-
-# 🎲 [2026-10-19 사장님 지시 「로비 채팅 메시지에 간단한 클랜 정보를 랜덤하게 — 이번 주가 아니라 지난 주(첫날엔 깡통 데이터) · 1234 전부 포함해서 랜덤」]
-#   안내 문장 뒤에 한 줄을 덧붙인다(별도 메시지 아님 · 방마다 한 번). 네 갈래에서 갈래부터 무작위로 고른 뒤 그 안에서 하나:
-#   ① 지난주 클랜 소식(최다 출전·MVP·최장 연승·인기 픽·바쁜 요일…)  ② 클랜 기록(누적 판수·가장 많이 나온 챔피언)  ③ 사용법 한 줄 팁
-#   ④ 지금 방에 있는 클랜원 맞춤(그 사람이 지난주 판수 상위에 있으면 칭찬 한 줄). 출처 = data/weekly_review.json(웹 저장소, 월요일 아침 갱신) · clan_meta.json.
-#   못 받아 오면 ②③ 만으로 — 한 줄이 비어도 안내 문장은 그대로 나간다. 설정 lobby_fun=false 로 끈다.
-_WEEKLY_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/data/weekly_review.json"
-_WEEKLY = {"d": None, "at": 0.0}
-LOBBY_FUN_MAX = 70
-import re as _re_lf
-_LOBBY_FUN_BAN = _re_lf.compile(r"브장신|브키|브장|레이드|사료|가챠|장터|엘리트")   # 브장신 키우기 관련 말 — 대기실 랜덤 한 줄에서 뺀다
-LOBBY_TIPS = [
-    "💡 웹 squad_gg 에서 내 전적·티어·전투력을 볼 수 있어요",
-    "💡 디스코드 #squad_gg 에서 오늘의 밴픽퀴즈에 참여해 보세요",
-    "💡 웹의 이상형월드컵 탭에서 전투력이 비슷한 클랜원끼리 골라 볼 수 있어요",
-    "💡 웹 흐접새우 서바이벌에서 내 기록을 순위표에 올려 보세요",
-    "💡 매주 월요일 아침 웹 주간스쿼드에 지난주 클랜 소식이 올라와요",
-    "💡 분석기가 밴픽 때 클랜 내전 통계로 픽 추천을 해 줘요",
-    "💡 내전이 끝나면 결과 리포트가 자동으로 기록돼요",
-]
-def _weekly_data():
-    """지난주 주간스쿼드 JSON(1시간 캐시) — 못 받으면 None."""
-    now = time.time()
-    if _WEEKLY["d"] is not None and now - _WEEKLY["at"] < 3600: return _WEEKLY["d"]
-    if now - _WEEKLY["at"] < 300: return _WEEKLY["d"]
-    _WEEKLY["at"] = now
-    try:
-        rr = requests.get(_WEEKLY_URL, timeout=4)
-        if rr.status_code == 200:
-            d = rr.json()
-            if isinstance(d, dict) and not d.get("placeholder") and isinstance(d.get("stats"), dict): _WEEKLY["d"] = d
-    except Exception as e:
-        print(f"[lobby-fun] 주간 데이터 로드 실패(무시): {type(e).__name__}", flush=True)
-    return _WEEKLY["d"]
-
-def _lf_first(txt):
-    return str(txt or "").split(" / ")[0].strip()
-
-def _lobby_fun_week_lines(d):
-    """① 지난주 클랜 소식 후보들."""
-    out = []
-    st = (d or {}).get("stats") or {}
-    sr = st.get("sr") or {}
-    try:
-        if sr.get("games") and sr.get("players"): out.append(f"📅 지난주 협곡 내전 {int(sr['games'])}판 · {int(sr['players'])}명이 뛰었어요")
-        days = sr.get("days") or []
-        if len(days) == 7 and max(days) > 0:
-            dn = "월화수목금토일"[days.index(max(days))]; out.append(f"📅 지난주 협곡은 {dn}요일에 {max(days)}판으로 제일 붐볐어요")
-        if sr.get("top"): n, g, w = sr["top"][0][:3]; out.append(f"🏅 지난주 협곡 출석왕: {n} ({g}판 {w}승)")
-        if sr.get("picks"): out.append(f"🎯 지난주 협곡 인기 픽: {sr['picks'][0][0]} ({sr['picks'][0][1]}번)")
-        if sr.get("bans"): out.append(f"🚫 지난주 협곡 단골 밴: {sr['bans'][0][0]} ({sr['bans'][0][1]}번)")
-        al = st.get("aram") or {}
-        if al.get("top"): n, g, w = al["top"][0][:3]; out.append(f"❄️ 지난주 칼바람 출석왕: {n} ({g}판)")
-    except Exception: pass
-    for f in (d or {}).get("facts") or []:
-        f = str(f)
-        for key, fmt in (("협곡 내전 MVP 최다:", "🌟 지난주 협곡 MVP 최다: {}"), ("협곡 내전 이번 주 최장 연승:", "🔥 지난주 협곡 최장 연승: {}")):
-            if f.startswith(key): out.append(fmt.format(_lf_first(f[len(key):])))
-    for a in (d or {}).get("awards") or []:
-        try:
-            t = str(a['title'])
-            # 「이주의 챔피언」 은 사람(미토 우승팀 멤버)에게 주는 상인데 로비 한 줄에서는 롤 챔피언으로 읽힌다 — 우승으로 풀어 쓴다
-            if "챔피언" in t: t = "미토 우승"
-            out.append(f"🏆 지난주 {t}: {a['name']}")
-        except Exception: pass
-    return [x for x in out if x and len(x) <= LOBBY_FUN_MAX]
-
-def _lobby_fun_clan_lines():
-    """② 클랜 기록 후보들(clan_meta.json — 누적)."""
-    out = []
-    try:
-        M = _clanstat_meta()
-        if M:
-            if M.get("n_games"): out.append(f"📚 지금까지 클랜 내전 {int(M['n_games']):,}판이 기록됐어요")
-            ch = [c for c in (M.get("champions") or []) if c.get("n")]
-            if ch:
-                top = max(ch, key=lambda c: c["n"]); out.append(f"📚 클랜 내전 최다 등장 챔피언: {top['name']} ({int(top['n'])}판)")
-    except Exception: pass
-    return [x for x in out if len(x) <= LOBBY_FUN_MAX]
-
-def _lobby_fun_member_lines(d, names):
-    """④ 지금 방에 있는 클랜원 중 지난주 판수 상위인 사람 칭찬 한 줄."""
-    out = []
-    try:
-        here = {str(n).split("#")[0].replace(" ", "").lower() for n in (names or []) if n}
-        sr = ((d or {}).get("stats") or {}).get("sr") or {}
-        for n, g, w in (sr.get("top") or []):
-            if str(n).replace(" ", "").lower() in here: out.append(f"👋 {n}님, 지난주 협곡 {int(g)}판 {int(w)}승 — 열심히 하셨어요")
-        al = ((d or {}).get("stats") or {}).get("aram") or {}
-        for n, g, w in (al.get("top") or []):
-            if str(n).replace(" ", "").lower() in here: out.append(f"👋 {n}님, 지난주 칼바람 {int(g)}판 — 부지런하셨어요")
-    except Exception: pass
-    return [x for x in out if len(x) <= LOBBY_FUN_MAX]
-
-def _lobby_fun_line(names=None, rnd=None):
-    """안내 문장 뒤에 붙일 한 줄 — ①~④ 중 갈래를 무작위로(비어 있으면 다른 갈래), 못 만들면 ''."""
-    rnd = rnd or random
-    try:
-        d = _weekly_data()
-        pools = [("소식", _lobby_fun_week_lines(d)), ("기록", _lobby_fun_clan_lines()), ("팁", list(LOBBY_TIPS)), ("맞춤", _lobby_fun_member_lines(d, names))]
-        pools = [(k, [x for x in v if not _LOBBY_FUN_BAN.search(str(x))]) for k, v in pools]   # 🚫 브장신 키우기 얘기는 로비에 안 올린다(2026-11-02 사장님 지시)
-        pools = [p for p in pools if p[1]]
-        if not pools: return ""
-        return str(rnd.choice(rnd.choice(pools)[1]))[:LOBBY_FUN_MAX + 6]
-    except Exception as e:
-        print(f"[lobby-fun] 한 줄 만들기 실패(생략): {type(e).__name__}", flush=True)
-        return ""
 
 def _lobby_intro_ready(lobby_key, members, gc):
     """지금 이 방에 소개를 올릴 때인가 — (올릴까, 이유). members 는 관전자 뺀 로비 인원."""
@@ -11062,7 +10532,7 @@ def _lobby_chat_conv(headers, base_url, lobby_key, allow_type=True):
         if c.get("type") in ("customGame", "lobby"): return c, [c.get("type") for c in convs]
     return None, [c.get("type") for c in convs]
 
-def _lobby_intro(headers, base_url, lobby_key, rank=0, names=None):
+def _lobby_intro(headers, base_url, lobby_key, rank=0):
     done = False
     n_try, _t = _INTRO_TRIES.get(lobby_key, (0, 0.0))
     _INTRO_TRIES[lobby_key] = (n_try + 1, time.time())
@@ -11090,7 +10560,7 @@ def _lobby_intro(headers, base_url, lobby_key, rank=0, names=None):
             except Exception: return None
         if _has_intro(log=True):
             print("[lobby-intro] 이 방엔 이미 소개가 있음 — 생략", flush=True); done = True; return
-        r = requests.post(url, headers=headers, json={"body": _lobby_intro_text(_lobby_fun_line(names) if APP_CONFIG.get("lobby_fun", True) else ""), "type": "chat"}, verify=False, timeout=3)
+        r = requests.post(url, headers=headers, json={"body": _lobby_intro_text(), "type": "chat"}, verify=False, timeout=3)
         print(f"[lobby-intro] 소개 보냄 → HTTP {r.status_code}"
               + (f" {str(r.text)[:120]}" if r.status_code >= 400 else "") + f" · 대화 종류 {conv.get('type')}", flush=True)
         if r.status_code >= 400: return                 # 거절·롤 쪽 일시 문제 — 다음 시도로(방마다 최대 3번)
@@ -12968,28 +12438,28 @@ def _brief_champ_kor(eng):
     return kor
 
 def _brief_direction_lines(rep):
-    """_comp_report 결과 → 플레이 방향성 1~2문장(규칙 기반 · AI 코멘트가 없을 때의 폴백).
-       [v83.85] 안내문이 아니라 전화로 귀띔하듯 — 해요체 + 쉼표 호흡으로 말한다."""
+    """_comp_report 결과 → 조합 사실 한 줄(규칙 기반 · AI 코멘트가 없을 때의 폴백).
+       [2026-12-22 정책 안전 조치] 직접 지시문("~하세요") 대신 사실 전달형으로만 간결하게 말한다."""
     rep = rep or {}
     out = []
     for g in (rep.get("gaps") or []):
         g = str(g)
-        if "앞라인" in g: out.append("앞라인이 없으니까, 받아치는 싸움을 하세요.")
-        elif "AP 딜" in g: out.append("AP가 없으니까, 초반부터 굴리세요.")
-        elif "AD 딜" in g: out.append("AD가 없으니까, 초반 교전으로 풀어가세요.")
-        elif "하드CC" in g: out.append("하드CC가 없으니까, 먼저 물지는 마세요.")
-        elif "이니시" in g: out.append("이니시나 포킹이 없으니까, 시야 싸움과 스플릿으로 풀어가세요.")
+        if "앞라인" in g: out.append("우리 팀 앞라인 없음.")
+        elif "AP 딜" in g: out.append("우리 팀 AP 없음.")
+        elif "AD 딜" in g: out.append("우리 팀 AD 없음.")
+        elif "하드CC" in g: out.append("우리 팀 하드CC 없음.")
+        elif "이니시" in g: out.append("우리 팀 이니시·포킹 없음.")
         if len(out) >= 2: break
     if not out:
         for t in (rep.get("threats") or []):
             t = str(t)
-            if "스케일링" in t: out.append("상대 스케일링이 좋으니까, 초반에 굴리세요."); break
-            if "포킹" in t: out.append("상대 포킹이 강하니까, 사이드에 혼자 서지는 마세요."); break
-            if "이니시" in t: out.append("상대 이니시가 강하니까, 앞라인 뒤에서 붙으세요."); break
-            if "암살" in t: out.append("상대 암살자를 조심해서, 혼자 다니지는 마세요."); break
-            if "앞라인" in t: out.append("상대 앞라인이 두꺼우니까, 포킹과 스플릿으로 풀어가세요."); break
+            if "스케일링" in t: out.append("상대 스케일링 좋음."); break
+            if "포킹" in t: out.append("상대 포킹 강함."); break
+            if "이니시" in t: out.append("상대 이니시 강함."); break
+            if "암살" in t: out.append("상대 암살자 있음."); break
+            if "앞라인" in t: out.append("상대 앞라인 두꺼움."); break
     if not out:
-        out.append("조합은 무난하니까, 시야랑 오브젝트에 집중하세요.")
+        out.append("조합 특이사항 없음.")
     return out[:2]
 
 def _brief_trim(sentences, max_chars=None):
@@ -13134,7 +12604,7 @@ def _build_ingame_briefing(ctx):
         elif ups >= 2 and downs == 0:
             out.append("우리 팀 최근 흐름, 괜찮아요.")
         elif downs >= 2:
-            out.append("우리 팀 연패가 많으니까, 무리한 교전은 피하세요.")
+            out.append("우리 팀 연패 많음.")
 
     # ⑤ 플레이 방향성 — 로컬 Claude 1문장이 있으면 그것, 없으면 조합 분석 규칙.
     #    짧아도 가장 쓸모 있는 문장이라 길이 상한에서 잘리지 않게 먼저 확정하고 앞 문장을 덜어낸다.
@@ -14497,7 +13967,11 @@ _AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set(),
 _BRIEF_CLOCK_GUARD = threading.Lock()
 _BRIEF_CLOCK_STATE = {"is_in_game": False, "source": "", "started_at": 0.0, "game_key": "",
                       "game_time": None, "game_time_at": 0.0, "last_tick": 0.0,
-                      "last_live_try": 0.0, "diag_key": ""}
+                      "last_live_try": 0.0, "diag_key": "",
+                      # 🛡 [2026-12-22 정책 안전 조치] 지금 판이 커스텀(내전) 게임인가 —
+                      #   is_valid_game(내전/커스텀) 판정을 그대로 싣는다. 화면은 비커스텀 인게임일 때
+                      #   브리핑 탭·타이머를 숨긴다(음성 브리핑과 같은 게이트).
+                      "valid_game": True}
 _BRIEF_CLOCK_IN = ("InProgress", "Reconnect")
 _BRIEF_CLOCK_OUT = ("Lobby", "ChampSelect", "Matchmaking", "ReadyCheck", "None",
                     "PreEndOfGame", "WaitingForStats", "EndOfGame")
@@ -14597,6 +14071,7 @@ def _brief_clock_tick(phase, game_id=None, blue=None, red=None, game_seq=0,
             if gt is None and _BRIEF_CLOCK_STATE.get("game_time") is not None:
                 gt = _BRIEF_CLOCK_STATE.get("game_time")
                 gt_at = float(_BRIEF_CLOCK_STATE.get("game_time_at") or 0.0)
+            _BRIEF_CLOCK_STATE["valid_game"] = bool(is_valid or is_custom)   # 🛡 커스텀(내전) 판정 — 화면 게이트용
             snap = _brief_clock_update(_BRIEF_CLOCK_STATE, phase, now, key, gt, gt_at)
             diag = f"{key}|{phase}|{snap['source']}"
             log = diag != _BRIEF_CLOCK_STATE.get("diag_key") and str(phase or "") in _BRIEF_CLOCK_IN
@@ -14620,7 +14095,7 @@ def _brief_clock_briefing(now=None):
         st = dict(_BRIEF_CLOCK_STATE)
     if now - float(st.get("last_tick") or 0.0) > 15.0:
         return {"isInGame": False, "source": "", "startedAt": 0.0,
-                "gameTime": None, "gameTimeAt": 0.0, "dynTimers": []}
+                "gameTime": None, "gameTimeAt": 0.0, "dynTimers": [], "validGame": True}
     out = _brief_clock_update(st, "InProgress" if st.get("is_in_game") else "Lobby",
                               now, st.get("game_key") or "",
                               st.get("game_time"), st.get("game_time_at") or 0.0)
@@ -14633,6 +14108,7 @@ def _brief_clock_briefing(now=None):
     except Exception:
         dyn = []
     out["dynTimers"] = dyn
+    out["validGame"] = bool(st.get("valid_game", True))   # 🛡 False = 비커스텀(솔랭·일반 등) 게임 — 화면이 브리핑 탭·타이머를 숨긴다
     return out
 
 
@@ -16238,8 +15714,8 @@ def lcu_core_backend_loop():
                 last_lobby_fingerprint = ""
                 last_chat_game_id = multi_id   # (예전 '로딩 완료' 채팅은 아래 로비 소개로 바뀜)
 
-            # 🖥 [2026-09-28] 로비 소개 — 사설게임 방이 찼을 때 방마다 한 번(이미 누가 올렸으면 생략). 설정 lobby_intro=false 로 끈다.
-            if lobby_key and lobby_custom and current_phase == "Lobby" and APP_CONFIG.get("lobby_intro", True):
+            # 🖥 [2026-09-28] 로비 소개 — 사설게임 방이 찼을 때 방마다 한 번(이미 누가 올렸으면 생략). 기본 꺼짐 — 설정 lobby_intro=true 로 켠다.
+            if lobby_key and lobby_custom and current_phase == "Lobby" and APP_CONFIG.get("lobby_intro", False):
                 _ok, _why = _lobby_intro_ready(lobby_key, c100 + c200, gc)
                 if not _ok and _why != "이미 함" and _INTRO_WHY.get(lobby_key) != _why:
                     _INTRO_WHY[lobby_key] = _why                # 보류 이유는 바뀔 때만 한 줄(조용한 보류 금지)
@@ -16251,7 +15727,7 @@ def lcu_core_backend_loop():
                         _irank = _pus.index(global_my_puuid) if global_my_puuid in _pus else 10 + (int(hashlib.md5(str(global_my_puuid or 'x').encode()).hexdigest(), 16) % 3)
                     except Exception: _irank = 10
                     print(f"[lobby-intro] 올릴 때 — {_why} · 순번 {_irank}", flush=True)
-                    threading.Thread(target=_lobby_intro, args=(headers, base_url, lobby_key, _irank, [str((x or {}).get('gameName') or (x or {}).get('summonerName') or '') for x in (c100 + c200) if isinstance(x, dict)]), daemon=True).start()
+                    threading.Thread(target=_lobby_intro, args=(headers, base_url, lobby_key, _irank), daemon=True).start()
 
             if current_phase in ["Lobby", "Matchmaking"] and not active_recording_id:
                 global_captured_bans.clear()
@@ -20476,7 +19952,6 @@ def _web_apply_settings(patch, save=True):
                 pass
         elif _k == "voice_pack":
             APP_CONFIG["voice_pack"] = _v or "default"
-            APP_CONFIG["spell_voice_pack"] = "ari"      # 스펠 안내는 늘 보이스 팩을 따른다
         elif _k == "brief_preset":
             # 🗣 [아리 요청 5] 브리핑 프리셋 — 'normal'(기본) / 'ahri'(브리핑 백지, 발화 없음)
             APP_CONFIG["brief_preset"] = _v if _v in ("normal", "ahri") else "normal"
@@ -20496,14 +19971,11 @@ def _web_apply_settings(patch, save=True):
             # 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 미니맵·오브젝트 브리핑 볼륨 0~100
             try: APP_CONFIG[_k] = max(0, min(100, int(round(float(_v)))))
             except Exception: APP_CONFIG[_k] = 100
-        elif _k == "spell_voice_pack":
-            APP_CONFIG["spell_voice_pack"] = "ari"
         elif _k == "voice_volume":
-            # 🔊 [2026-12-16 아리 요청] 설정 서랍의 보이스 팩 볼륨 — 브리핑·스펠 음성에 함께 적용한다.
+            # 🔊 [2026-12-16 아리 요청] 설정 서랍의 보이스 팩 볼륨 — 브리핑 음성에 적용한다.
             try: _vv = max(0, min(100, int(round(float(_v)))))
             except Exception: _vv = 100
             APP_CONFIG["brief_volume"] = _vv
-            APP_CONFIG["spell_volume"] = _vv
         elif _k == "show_synergy":
             APP_CONFIG["show_synergy"] = bool(_v)
             try:
@@ -20597,7 +20069,6 @@ def _web_save_mode(mode):
 
 def _web_save_voice(pack):
     APP_CONFIG["voice_pack"] = pack or "default"
-    APP_CONFIG["spell_voice_pack"] = "ari"
     save_config(APP_CONFIG)
     return {"ok": True}
 
@@ -22423,10 +21894,6 @@ def create_graphic_ui():
                     gui_data["achievements"] = []
                     
                 local_status = gui_data.get("status", "")
-                # 🕵️ 스펠체크 헬퍼 상태 — 왜 안 되는지 콘솔을 안 봐도 보이게(사장님 전용 기능이라 값이 있을 때만)
-                _sd = gui_data.get("spell_diag", "")
-                if _sd and time.time() - gui_data.get("spell_diag_at", 0) < 20:
-                    local_status = f"🕵️ {_sd}"
                 local_bans = gui_data.get("bans", "")
                 local_b_wr = gui_data.get("blue_win_rate", 50)
                 local_r_wr = gui_data.get("red_win_rate", 50)
@@ -22712,7 +22179,6 @@ def create_graphic_ui():
         finally: root.after(1000, update_gui)
 
     root.after(1000, update_gui)
-    root.after(1500, lambda: _spell_overlay_tick(root))   # 🕒 스펠체크 오버레이(전용 계정만 표시)
     root.after(200, _burn_tick)   # 🔥 불꽃 애니메이션(불타는 칸만 다시 칠함)
 
     # ===== 트레이 모드(설정에서 켤 때만): X(닫기)→트레이 최소화. 기본값 OFF = X 누르면 완전 종료. =====
@@ -23619,15 +23085,8 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_lb = tk.BooleanVar(value=APP_CONFIG.get("lobby_balance", True))   # ⚖️ [P-12] 대기실 전력차 한 줄
         self.var_itt = tk.BooleanVar(value=APP_CONFIG.get("ingame_tts_briefing", True))   # 🎙 인게임 AI 브리핑
         self.var_bvol = tk.IntVar(value=_voice_vol("brief_volume"))   # 🔊 [v84.17] 브리핑 볼륨
-        self.var_svol = tk.IntVar(value=_voice_vol("spell_volume"))   # 🔊 [v84.17] 스펠체크 볼륨
-        self.var_lf = tk.BooleanVar(value=APP_CONFIG.get("lobby_fun", True))   # 🎲 [2026-10-19] 안내 뒤에 클랜 정보 한 줄 랜덤
-        self.var_li = tk.BooleanVar(value=APP_CONFIG.get("lobby_intro", True))   # 💬 [2026-10-17 사장님 지시] 로비 채팅 안내 멘트(스쿼드해체분석기 사용중) 켜기/끄기
+        self.var_li = tk.BooleanVar(value=APP_CONFIG.get("lobby_intro", False))   # 💬 로비 채팅 안내 멘트(스쿼드해체분석기 사용중) 켜기/끄기 — 기본 꺼짐
         self.var_pack = tk.StringVar(value=_voice_pack_key())   # 🎙 [v84.00/v84.03] 보이스 팩(기본=하윤)
-        try:
-            _me_nm = (MY_RIOT_NAME[0] or "").split("#")[0].replace(" ", "").lower()
-            _is_owner = _me_nm in {o.lower() for o in _SPELL_OWNERS}
-        except Exception:
-            _is_owner = False
 
         # ── 실행·창 ─────────────────────────────────────────────
         g = self._section(body_frame, "실행 · 창")
@@ -23680,10 +23139,8 @@ class ClanSettingsWindow(tk.Toplevel):
 
         # ── 로비 · 밴픽 ─────────────────────────────────────────
         g = self._section(body_frame, "로비 · 밴픽")
-        # 💬 [2026-10-17 사장님 지시 "해체분석기 로비에서 사용중 안내 멘트 채팅 쳐지는 거 off 할 수 있는 설정 옵션"] 로비 안내 채팅 — 끄기(기본 켬)
+        # 💬 [2026-10-17 사장님 지시] 로비 안내 채팅 — 기본 꺼짐(2026-12-22 정책 안전 조치). 켜면 단순 안내 한 줄만 올린다.
         self._card(g, "분석기 사용중 안내 보내기", "방마다 한 번 로비 채팅에 소개 한 줄을 올립니다.", self.var_li)
-        # 🎲 [2026-10-19 사장님 지시] 로비 안내에 간단한 클랜 정보(지난주 소식·기록·팁·방 맞춤) 한 줄 랜덤 — 끄기(기본 켬)
-        self._card(g, "안내 뒤에 클랜 정보 한 줄", "지난주 소식·기록·팁 중 하나를 랜덤으로 붙입니다.", self.var_lf)
 
         # 🧠 [v82.33] 스해분PRO 구독 토큰 — 호스트(키 보유)는 비워도 됨. 구독자는 디스코드 /구독 토큰 붙여넣기.
         _c, _r, _b = self._card(g, "🧠 스해분PRO 구독 토큰", "디스코드 /구독 토큰을 넣으면 내 밴·픽 차례에 AI 추천이 뜹니다.", span=2)
@@ -23694,27 +23151,16 @@ class ClanSettingsWindow(tk.Toplevel):
         # ── 음성 ───────────────────────────────────────────────
         # 🎙 [2026-12-16 사장님 지시 '보이스 관련 설정은 합칠 건 합치고, 음성은 기본(하윤)/아리/Heeッ/겨울 4개만']
         #   예전 칸: 브리핑을 보이스 팩으로(끄면 뉴럴 TTS) · 보이스 팩 · 브리핑 볼륨 · 스펠 타이머 음성(6택) · 스펠 볼륨
-        #   → 'AI 브리핑 켜기' + '보이스 팩(4택) · 볼륨' 두 카드. 스펠 안내는 늘 보이스 팩을 따른다(저장 시 'ari' = 따름).
+        #   → 'AI 브리핑 켜기' + '보이스 팩(4택) · 볼륨' 두 카드.
         g = self._section(body_frame, "음성")
         # 🎙 [2026-11-27] 인게임 AI 브리핑 — 게임 시작 시 예상 승률·연승·라인꼬임을 음성으로(판당 1회)
         self._card(g, "인게임 AI 브리핑", "게임 시작 때 예상 승률·연승·라인 꼬임을 읽어 줍니다.", self.var_itt)
-        # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종 + 스펠 안내를 같은 목소리로. 모든 사용자에게 노출.
-        _c, _r, _b = self._card(g, "보이스 팩", "브리핑과 스펠 안내를 이 목소리로 읽습니다.")
+        # 🎙 [v84.00] 보이스 팩 — 인게임 브리핑 42종을 이 목소리로. 모든 사용자에게 노출.
+        _c, _r, _b = self._card(g, "보이스 팩", "브리핑을 이 목소리로 읽습니다.")
         self._radios(_b, self.var_pack, (("기본(하윤)", "default"), ("아리", "ari"), ("Heeッ", "hee"), ("겨울", "winter")))
         # 🔊 [v84.17] 볼륨(▶ = 고른 보이스 팩으로 미리듣기 · 0 = 음소거)
         _voice_vol_row(_b, "🔊 브리핑", self.var_bvol, lambda v, _self=self: _brief_preview(v, _self.var_pack.get()),
                        bg=theme.BG_CARD, length=150, title_w=9)
-        # 🔊 스펠체크 볼륨 — 스펠 타이머를 쓰는 전용 계정에서만(목소리는 위 보이스 팩)
-        if _is_owner:
-            def _spell_prev(v, _self=self):
-                _old = (APP_CONFIG.get("spell_voice_pack", "ari"), APP_CONFIG.get("voice_pack", "default"))
-                try:
-                    APP_CONFIG["spell_voice_pack"] = "ari"
-                    APP_CONFIG["voice_pack"] = _self.var_pack.get() or _old[1]
-                    _spell_say("탑", "noflash", v)
-                finally:
-                    APP_CONFIG["spell_voice_pack"], APP_CONFIG["voice_pack"] = _old
-            _voice_vol_row(_b, "🔊 스펠", self.var_svol, _spell_prev, bg=theme.BG_CARD, length=150, title_w=9)
 
     def _build_theme_card(self, grid):
         """테마 카드 — 색 견본 6칸(기본·오션 블루·퍼플 나이트·에메랄드·선셋 코랄·라이트).
@@ -23886,7 +23332,6 @@ class ClanSettingsWindow(tk.Toplevel):
         APP_CONFIG["show_synergy"] = bool(self.var_syn.get())   # 🧩 우측 시너지 3칸
         APP_CONFIG["show_lolps_card"] = bool(self.var_lps.get())   # 🖥 [v83.94] lol.ps 템트리 카드 표시
         APP_CONFIG["lobby_balance"] = bool(self.var_lb.get())   # ⚖️ [P-12] 대기실 전력차 한 줄
-        APP_CONFIG["lobby_fun"] = bool(self.var_lf.get())   # 🎲 로비 안내 뒤 클랜 정보 한 줄
         APP_CONFIG["ingame_tts_briefing"] = bool(self.var_itt.get())   # 🎙 인게임 AI 브리핑(루프가 매번 읽는다)
         APP_CONFIG["ingame_brief_ari"] = True   # 🎙 [2026-12-16] 브리핑은 늘 보이스 팩 목소리(뉴럴 TTS 전환 칸 제거)
         APP_CONFIG["lobby_intro"] = bool(self.var_li.get())   # 💬 로비 안내 채팅 — 저장 즉시 반영(루프가 매번 이 값을 읽는다)
@@ -23923,12 +23368,10 @@ class ClanSettingsWindow(tk.Toplevel):
                     _cx, _cy, _cw, _ch, min(1560, int(_sw*0.95)), min(1150, int(_sh*0.95))))
                 if _sh <= 1080: _root.state('zoomed')
         except Exception: pass
-        try: APP_CONFIG["voice_pack"] = self.var_pack.get() or "default"      # 🎙 [v84.03] 보이스 팩(브리핑+스펠)
+        try: APP_CONFIG["voice_pack"] = self.var_pack.get() or "default"      # 🎙 [v84.03] 보이스 팩(브리핑)
         except Exception: pass
-        APP_CONFIG["spell_voice_pack"] = "ari"   # 🔊 [2026-12-16] 스펠 안내는 늘 보이스 팩을 따른다(따로 고르기 제거)
         try:   # 🔊 [v84.17] 음성 볼륨(재생할 때마다 읽으므로 저장 즉시 적용)
             APP_CONFIG["brief_volume"] = _voice_vol("", self.var_bvol.get())
-            APP_CONFIG["spell_volume"] = _voice_vol("", self.var_svol.get())
         except Exception: pass
         save_config(APP_CONFIG)
         try:
@@ -24165,7 +23608,6 @@ if __name__ == "__main__":
     threading.Thread(target=_departed_sync_loop, daemon=True).start()         # 👥 디스코드 탈퇴자 → DEPARTED 탭(호스트만, 30분)
     threading.Thread(target=_cosmetics_loop, daemon=True).start()             # 🖼️ 상점 장식(모든 PC) → 밴픽 '내 칸' 꾸미기
     threading.Thread(target=_joined_loop, daemon=True).start()                # 🌱 클랜 서버 가입 시각(모든 PC) → 가입 7일 이내 새싹
-    threading.Thread(target=_spellcheck_hotkey_loop, daemon=True).start()    # 🕵️ 스펠체크 헬퍼(사장님 계정 전용·비공개)
     threading.Thread(target=_lcu_backfill_loop, daemon=True).start()        # 🕰️ LCU 전적 백필(분석기 없이 치른 커스텀 회수)
     threading.Thread(target=ad_banner_engine, daemon=True).start()
     
