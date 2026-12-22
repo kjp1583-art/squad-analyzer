@@ -10477,10 +10477,10 @@ def build_translation_map(port, password):
     if not champ_map: champ_map = global_champ_map.copy()
     return champ_map
 
-# 🖥 [2026-09-28 사장님 지시] 로비 소개 — "신규 클랜원이 이 시스템도, 누가 만들었는지도 모른 채 지낸다 / 분석기 킨 채로 사설게임에
-#   입장하면 '스해분 xx.xx 사용중 · 링크' 를 띄우면 내전하는 사람은 무조건 알 수밖에". 그리고 "로비 메시지가 안 떠 지금은" —
-#   예전 '로딩 완료' 줄은 로비 정보의 multiplayerGameId 가 바뀔 때만 나갔는데, 요즘 로비 정보에 그 값이 비어 있어 조건이 안 켜졌다
-#   (실패해도 흔적이 없어 몰랐다). 이제 로비 채팅방 ID(multiUserChatId)로 방을 알아보고, 사설게임 방에서만, 방마다 한 번만 올린다.
+# 🖥 [2026-09-28 사장님 지시] 로비 소개 — 사설게임 방 채팅에 "분석기 사용중" 안내 한 줄을 방마다 한 번 올린다.
+#   [2026-12-22 정책 안전 조치] 기본은 꺼짐(lobby_intro=False) — 설정에서 명시적으로 켰을 때만 올린다.
+#   문구는 광고·홍보 링크·개발자 이름 없이 단순 안내만 남긴다(롤 정책: 로비 채팅 광고 금지).
+#   · 로비 채팅방 ID(multiUserChatId)로 방을 알아보고, 사설게임 방에서만, 방마다 한 번만 올린다.
 #   · 방이 어느 정도 찼을 때(8명↑, 또는 4명↑로 3분) 올린다 — 텅 빈 방에 올리면 나중에 들어온 사람은 못 본다.
 #   · 클랜원(티어표에 있는 이름)이 2명↑인 방만 — 클랜 밖 친구들끼리 하는 사설게임엔 올리지 않는다.
 #   · 분석기를 켠 사람이 여럿이면 로비 인원 PUUID 순번대로 시차를 둬서 첫 사람만 올리고, 나머지는 채팅에 이미 있으면 멈춘다.
@@ -10492,117 +10492,9 @@ _INTRO_DONE, _INTRO_BUSY, _INTRO_TRIES = set(), set(), {}   # 방 → 끝남 / �
 _INTRO_SEEN = {}                                             # 방 → 처음 본 시각(4명↑ 3분 조건용)
 _INTRO_WHY = {}                                              # 방 → 마지막으로 로그에 남긴 보류 이유
 
-# 🖥 [2026-09-29 사장님 지시] 롤 채팅창은 어떤 주소도 눌리게 만들지 않는다 — 주소 대신 링크가 눌리는 디스코드 채널로 안내한다.
 def _lobby_intro_text(extra=""):
-    base = f"[{LOBBY_INTRO_MARK} v{CURRENT_VERSION}] 이 방 내전은 자동으로 기록돼요 · 전적 보기·분석기 받기: 디스코드 #squad_gg · 개발자: 맛동산장인 유미"
+    base = f"[{LOBBY_INTRO_MARK} v{CURRENT_VERSION}] 이 방 내전은 자동으로 기록돼요"
     return base + (f" · {extra}" if extra else "")
-
-# 🎲 [2026-10-19 사장님 지시 「로비 채팅 메시지에 간단한 클랜 정보를 랜덤하게 — 이번 주가 아니라 지난 주(첫날엔 깡통 데이터) · 1234 전부 포함해서 랜덤」]
-#   안내 문장 뒤에 한 줄을 덧붙인다(별도 메시지 아님 · 방마다 한 번). 네 갈래에서 갈래부터 무작위로 고른 뒤 그 안에서 하나:
-#   ① 지난주 클랜 소식(최다 출전·MVP·최장 연승·인기 픽·바쁜 요일…)  ② 클랜 기록(누적 판수·가장 많이 나온 챔피언)  ③ 사용법 한 줄 팁
-#   ④ 지금 방에 있는 클랜원 맞춤(그 사람이 지난주 판수 상위에 있으면 칭찬 한 줄). 출처 = data/weekly_review.json(웹 저장소, 월요일 아침 갱신) · clan_meta.json.
-#   못 받아 오면 ②③ 만으로 — 한 줄이 비어도 안내 문장은 그대로 나간다. 설정 lobby_fun=false 로 끈다.
-_WEEKLY_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/data/weekly_review.json"
-_WEEKLY = {"d": None, "at": 0.0}
-LOBBY_FUN_MAX = 70
-import re as _re_lf
-_LOBBY_FUN_BAN = _re_lf.compile(r"브장신|브키|브장|레이드|사료|가챠|장터|엘리트")   # 브장신 키우기 관련 말 — 대기실 랜덤 한 줄에서 뺀다
-LOBBY_TIPS = [
-    "💡 웹 squad_gg 에서 내 전적·티어·전투력을 볼 수 있어요",
-    "💡 디스코드 #squad_gg 에서 오늘의 밴픽퀴즈에 참여해 보세요",
-    "💡 웹의 이상형월드컵 탭에서 전투력이 비슷한 클랜원끼리 골라 볼 수 있어요",
-    "💡 웹 흐접새우 서바이벌에서 내 기록을 순위표에 올려 보세요",
-    "💡 매주 월요일 아침 웹 주간스쿼드에 지난주 클랜 소식이 올라와요",
-    "💡 분석기가 밴픽 때 클랜 내전 통계로 픽 추천을 해 줘요",
-    "💡 내전이 끝나면 결과 리포트가 자동으로 기록돼요",
-]
-def _weekly_data():
-    """지난주 주간스쿼드 JSON(1시간 캐시) — 못 받으면 None."""
-    now = time.time()
-    if _WEEKLY["d"] is not None and now - _WEEKLY["at"] < 3600: return _WEEKLY["d"]
-    if now - _WEEKLY["at"] < 300: return _WEEKLY["d"]
-    _WEEKLY["at"] = now
-    try:
-        rr = requests.get(_WEEKLY_URL, timeout=4)
-        if rr.status_code == 200:
-            d = rr.json()
-            if isinstance(d, dict) and not d.get("placeholder") and isinstance(d.get("stats"), dict): _WEEKLY["d"] = d
-    except Exception as e:
-        print(f"[lobby-fun] 주간 데이터 로드 실패(무시): {type(e).__name__}", flush=True)
-    return _WEEKLY["d"]
-
-def _lf_first(txt):
-    return str(txt or "").split(" / ")[0].strip()
-
-def _lobby_fun_week_lines(d):
-    """① 지난주 클랜 소식 후보들."""
-    out = []
-    st = (d or {}).get("stats") or {}
-    sr = st.get("sr") or {}
-    try:
-        if sr.get("games") and sr.get("players"): out.append(f"📅 지난주 협곡 내전 {int(sr['games'])}판 · {int(sr['players'])}명이 뛰었어요")
-        days = sr.get("days") or []
-        if len(days) == 7 and max(days) > 0:
-            dn = "월화수목금토일"[days.index(max(days))]; out.append(f"📅 지난주 협곡은 {dn}요일에 {max(days)}판으로 제일 붐볐어요")
-        if sr.get("top"): n, g, w = sr["top"][0][:3]; out.append(f"🏅 지난주 협곡 출석왕: {n} ({g}판 {w}승)")
-        if sr.get("picks"): out.append(f"🎯 지난주 협곡 인기 픽: {sr['picks'][0][0]} ({sr['picks'][0][1]}번)")
-        if sr.get("bans"): out.append(f"🚫 지난주 협곡 단골 밴: {sr['bans'][0][0]} ({sr['bans'][0][1]}번)")
-        al = st.get("aram") or {}
-        if al.get("top"): n, g, w = al["top"][0][:3]; out.append(f"❄️ 지난주 칼바람 출석왕: {n} ({g}판)")
-    except Exception: pass
-    for f in (d or {}).get("facts") or []:
-        f = str(f)
-        for key, fmt in (("협곡 내전 MVP 최다:", "🌟 지난주 협곡 MVP 최다: {}"), ("협곡 내전 이번 주 최장 연승:", "🔥 지난주 협곡 최장 연승: {}")):
-            if f.startswith(key): out.append(fmt.format(_lf_first(f[len(key):])))
-    for a in (d or {}).get("awards") or []:
-        try:
-            t = str(a['title'])
-            # 「이주의 챔피언」 은 사람(미토 우승팀 멤버)에게 주는 상인데 로비 한 줄에서는 롤 챔피언으로 읽힌다 — 우승으로 풀어 쓴다
-            if "챔피언" in t: t = "미토 우승"
-            out.append(f"🏆 지난주 {t}: {a['name']}")
-        except Exception: pass
-    return [x for x in out if x and len(x) <= LOBBY_FUN_MAX]
-
-def _lobby_fun_clan_lines():
-    """② 클랜 기록 후보들(clan_meta.json — 누적)."""
-    out = []
-    try:
-        M = _clanstat_meta()
-        if M:
-            if M.get("n_games"): out.append(f"📚 지금까지 클랜 내전 {int(M['n_games']):,}판이 기록됐어요")
-            ch = [c for c in (M.get("champions") or []) if c.get("n")]
-            if ch:
-                top = max(ch, key=lambda c: c["n"]); out.append(f"📚 클랜 내전 최다 등장 챔피언: {top['name']} ({int(top['n'])}판)")
-    except Exception: pass
-    return [x for x in out if len(x) <= LOBBY_FUN_MAX]
-
-def _lobby_fun_member_lines(d, names):
-    """④ 지금 방에 있는 클랜원 중 지난주 판수 상위인 사람 칭찬 한 줄."""
-    out = []
-    try:
-        here = {str(n).split("#")[0].replace(" ", "").lower() for n in (names or []) if n}
-        sr = ((d or {}).get("stats") or {}).get("sr") or {}
-        for n, g, w in (sr.get("top") or []):
-            if str(n).replace(" ", "").lower() in here: out.append(f"👋 {n}님, 지난주 협곡 {int(g)}판 {int(w)}승 — 열심히 하셨어요")
-        al = ((d or {}).get("stats") or {}).get("aram") or {}
-        for n, g, w in (al.get("top") or []):
-            if str(n).replace(" ", "").lower() in here: out.append(f"👋 {n}님, 지난주 칼바람 {int(g)}판 — 부지런하셨어요")
-    except Exception: pass
-    return [x for x in out if len(x) <= LOBBY_FUN_MAX]
-
-def _lobby_fun_line(names=None, rnd=None):
-    """안내 문장 뒤에 붙일 한 줄 — ①~④ 중 갈래를 무작위로(비어 있으면 다른 갈래), 못 만들면 ''."""
-    rnd = rnd or random
-    try:
-        d = _weekly_data()
-        pools = [("소식", _lobby_fun_week_lines(d)), ("기록", _lobby_fun_clan_lines()), ("팁", list(LOBBY_TIPS)), ("맞춤", _lobby_fun_member_lines(d, names))]
-        pools = [(k, [x for x in v if not _LOBBY_FUN_BAN.search(str(x))]) for k, v in pools]   # 🚫 브장신 키우기 얘기는 로비에 안 올린다(2026-11-02 사장님 지시)
-        pools = [p for p in pools if p[1]]
-        if not pools: return ""
-        return str(rnd.choice(rnd.choice(pools)[1]))[:LOBBY_FUN_MAX + 6]
-    except Exception as e:
-        print(f"[lobby-fun] 한 줄 만들기 실패(생략): {type(e).__name__}", flush=True)
-        return ""
 
 def _lobby_intro_ready(lobby_key, members, gc):
     """지금 이 방에 소개를 올릴 때인가 — (올릴까, 이유). members 는 관전자 뺀 로비 인원."""
@@ -10640,7 +10532,7 @@ def _lobby_chat_conv(headers, base_url, lobby_key, allow_type=True):
         if c.get("type") in ("customGame", "lobby"): return c, [c.get("type") for c in convs]
     return None, [c.get("type") for c in convs]
 
-def _lobby_intro(headers, base_url, lobby_key, rank=0, names=None):
+def _lobby_intro(headers, base_url, lobby_key, rank=0):
     done = False
     n_try, _t = _INTRO_TRIES.get(lobby_key, (0, 0.0))
     _INTRO_TRIES[lobby_key] = (n_try + 1, time.time())
@@ -10668,7 +10560,7 @@ def _lobby_intro(headers, base_url, lobby_key, rank=0, names=None):
             except Exception: return None
         if _has_intro(log=True):
             print("[lobby-intro] 이 방엔 이미 소개가 있음 — 생략", flush=True); done = True; return
-        r = requests.post(url, headers=headers, json={"body": _lobby_intro_text(_lobby_fun_line(names) if APP_CONFIG.get("lobby_fun", True) else ""), "type": "chat"}, verify=False, timeout=3)
+        r = requests.post(url, headers=headers, json={"body": _lobby_intro_text(), "type": "chat"}, verify=False, timeout=3)
         print(f"[lobby-intro] 소개 보냄 → HTTP {r.status_code}"
               + (f" {str(r.text)[:120]}" if r.status_code >= 400 else "") + f" · 대화 종류 {conv.get('type')}", flush=True)
         if r.status_code >= 400: return                 # 거절·롤 쪽 일시 문제 — 다음 시도로(방마다 최대 3번)
@@ -15816,8 +15708,8 @@ def lcu_core_backend_loop():
                 last_lobby_fingerprint = ""
                 last_chat_game_id = multi_id   # (예전 '로딩 완료' 채팅은 아래 로비 소개로 바뀜)
 
-            # 🖥 [2026-09-28] 로비 소개 — 사설게임 방이 찼을 때 방마다 한 번(이미 누가 올렸으면 생략). 설정 lobby_intro=false 로 끈다.
-            if lobby_key and lobby_custom and current_phase == "Lobby" and APP_CONFIG.get("lobby_intro", True):
+            # 🖥 [2026-09-28] 로비 소개 — 사설게임 방이 찼을 때 방마다 한 번(이미 누가 올렸으면 생략). 기본 꺼짐 — 설정 lobby_intro=true 로 켠다.
+            if lobby_key and lobby_custom and current_phase == "Lobby" and APP_CONFIG.get("lobby_intro", False):
                 _ok, _why = _lobby_intro_ready(lobby_key, c100 + c200, gc)
                 if not _ok and _why != "이미 함" and _INTRO_WHY.get(lobby_key) != _why:
                     _INTRO_WHY[lobby_key] = _why                # 보류 이유는 바뀔 때만 한 줄(조용한 보류 금지)
@@ -15829,7 +15721,7 @@ def lcu_core_backend_loop():
                         _irank = _pus.index(global_my_puuid) if global_my_puuid in _pus else 10 + (int(hashlib.md5(str(global_my_puuid or 'x').encode()).hexdigest(), 16) % 3)
                     except Exception: _irank = 10
                     print(f"[lobby-intro] 올릴 때 — {_why} · 순번 {_irank}", flush=True)
-                    threading.Thread(target=_lobby_intro, args=(headers, base_url, lobby_key, _irank, [str((x or {}).get('gameName') or (x or {}).get('summonerName') or '') for x in (c100 + c200) if isinstance(x, dict)]), daemon=True).start()
+                    threading.Thread(target=_lobby_intro, args=(headers, base_url, lobby_key, _irank), daemon=True).start()
 
             if current_phase in ["Lobby", "Matchmaking"] and not active_recording_id:
                 global_captured_bans.clear()
@@ -23187,8 +23079,7 @@ class ClanSettingsWindow(tk.Toplevel):
         self.var_lb = tk.BooleanVar(value=APP_CONFIG.get("lobby_balance", True))   # ⚖️ [P-12] 대기실 전력차 한 줄
         self.var_itt = tk.BooleanVar(value=APP_CONFIG.get("ingame_tts_briefing", True))   # 🎙 인게임 AI 브리핑
         self.var_bvol = tk.IntVar(value=_voice_vol("brief_volume"))   # 🔊 [v84.17] 브리핑 볼륨
-        self.var_lf = tk.BooleanVar(value=APP_CONFIG.get("lobby_fun", True))   # 🎲 [2026-10-19] 안내 뒤에 클랜 정보 한 줄 랜덤
-        self.var_li = tk.BooleanVar(value=APP_CONFIG.get("lobby_intro", True))   # 💬 [2026-10-17 사장님 지시] 로비 채팅 안내 멘트(스쿼드해체분석기 사용중) 켜기/끄기
+        self.var_li = tk.BooleanVar(value=APP_CONFIG.get("lobby_intro", False))   # 💬 로비 채팅 안내 멘트(스쿼드해체분석기 사용중) 켜기/끄기 — 기본 꺼짐
         self.var_pack = tk.StringVar(value=_voice_pack_key())   # 🎙 [v84.00/v84.03] 보이스 팩(기본=하윤)
 
         # ── 실행·창 ─────────────────────────────────────────────
@@ -23242,10 +23133,8 @@ class ClanSettingsWindow(tk.Toplevel):
 
         # ── 로비 · 밴픽 ─────────────────────────────────────────
         g = self._section(body_frame, "로비 · 밴픽")
-        # 💬 [2026-10-17 사장님 지시 "해체분석기 로비에서 사용중 안내 멘트 채팅 쳐지는 거 off 할 수 있는 설정 옵션"] 로비 안내 채팅 — 끄기(기본 켬)
+        # 💬 [2026-10-17 사장님 지시] 로비 안내 채팅 — 기본 꺼짐(2026-12-22 정책 안전 조치). 켜면 단순 안내 한 줄만 올린다.
         self._card(g, "분석기 사용중 안내 보내기", "방마다 한 번 로비 채팅에 소개 한 줄을 올립니다.", self.var_li)
-        # 🎲 [2026-10-19 사장님 지시] 로비 안내에 간단한 클랜 정보(지난주 소식·기록·팁·방 맞춤) 한 줄 랜덤 — 끄기(기본 켬)
-        self._card(g, "안내 뒤에 클랜 정보 한 줄", "지난주 소식·기록·팁 중 하나를 랜덤으로 붙입니다.", self.var_lf)
 
         # 🧠 [v82.33] 스해분PRO 구독 토큰 — 호스트(키 보유)는 비워도 됨. 구독자는 디스코드 /구독 토큰 붙여넣기.
         _c, _r, _b = self._card(g, "🧠 스해분PRO 구독 토큰", "디스코드 /구독 토큰을 넣으면 내 밴·픽 차례에 AI 추천이 뜹니다.", span=2)
@@ -23437,7 +23326,6 @@ class ClanSettingsWindow(tk.Toplevel):
         APP_CONFIG["show_synergy"] = bool(self.var_syn.get())   # 🧩 우측 시너지 3칸
         APP_CONFIG["show_lolps_card"] = bool(self.var_lps.get())   # 🖥 [v83.94] lol.ps 템트리 카드 표시
         APP_CONFIG["lobby_balance"] = bool(self.var_lb.get())   # ⚖️ [P-12] 대기실 전력차 한 줄
-        APP_CONFIG["lobby_fun"] = bool(self.var_lf.get())   # 🎲 로비 안내 뒤 클랜 정보 한 줄
         APP_CONFIG["ingame_tts_briefing"] = bool(self.var_itt.get())   # 🎙 인게임 AI 브리핑(루프가 매번 읽는다)
         APP_CONFIG["ingame_brief_ari"] = True   # 🎙 [2026-12-16] 브리핑은 늘 보이스 팩 목소리(뉴럴 TTS 전환 칸 제거)
         APP_CONFIG["lobby_intro"] = bool(self.var_li.get())   # 💬 로비 안내 채팅 — 저장 즉시 반영(루프가 매번 이 값을 읽는다)
