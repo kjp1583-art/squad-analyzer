@@ -13967,7 +13967,11 @@ _AHRI_OBJ_STATE = {"pending": False, "last_try": 0.0, "game": "", "said": set(),
 _BRIEF_CLOCK_GUARD = threading.Lock()
 _BRIEF_CLOCK_STATE = {"is_in_game": False, "source": "", "started_at": 0.0, "game_key": "",
                       "game_time": None, "game_time_at": 0.0, "last_tick": 0.0,
-                      "last_live_try": 0.0, "diag_key": ""}
+                      "last_live_try": 0.0, "diag_key": "",
+                      # 🛡 [2026-12-22 정책 안전 조치] 지금 판이 커스텀(내전) 게임인가 —
+                      #   is_valid_game(내전/커스텀) 판정을 그대로 싣는다. 화면은 비커스텀 인게임일 때
+                      #   브리핑 탭·타이머를 숨긴다(음성 브리핑과 같은 게이트).
+                      "valid_game": True}
 _BRIEF_CLOCK_IN = ("InProgress", "Reconnect")
 _BRIEF_CLOCK_OUT = ("Lobby", "ChampSelect", "Matchmaking", "ReadyCheck", "None",
                     "PreEndOfGame", "WaitingForStats", "EndOfGame")
@@ -14067,6 +14071,7 @@ def _brief_clock_tick(phase, game_id=None, blue=None, red=None, game_seq=0,
             if gt is None and _BRIEF_CLOCK_STATE.get("game_time") is not None:
                 gt = _BRIEF_CLOCK_STATE.get("game_time")
                 gt_at = float(_BRIEF_CLOCK_STATE.get("game_time_at") or 0.0)
+            _BRIEF_CLOCK_STATE["valid_game"] = bool(is_valid or is_custom)   # 🛡 커스텀(내전) 판정 — 화면 게이트용
             snap = _brief_clock_update(_BRIEF_CLOCK_STATE, phase, now, key, gt, gt_at)
             diag = f"{key}|{phase}|{snap['source']}"
             log = diag != _BRIEF_CLOCK_STATE.get("diag_key") and str(phase or "") in _BRIEF_CLOCK_IN
@@ -14090,7 +14095,7 @@ def _brief_clock_briefing(now=None):
         st = dict(_BRIEF_CLOCK_STATE)
     if now - float(st.get("last_tick") or 0.0) > 15.0:
         return {"isInGame": False, "source": "", "startedAt": 0.0,
-                "gameTime": None, "gameTimeAt": 0.0, "dynTimers": []}
+                "gameTime": None, "gameTimeAt": 0.0, "dynTimers": [], "validGame": True}
     out = _brief_clock_update(st, "InProgress" if st.get("is_in_game") else "Lobby",
                               now, st.get("game_key") or "",
                               st.get("game_time"), st.get("game_time_at") or 0.0)
@@ -14103,6 +14108,7 @@ def _brief_clock_briefing(now=None):
     except Exception:
         dyn = []
     out["dynTimers"] = dyn
+    out["validGame"] = bool(st.get("valid_game", True))   # 🛡 False = 비커스텀(솔랭·일반 등) 게임 — 화면이 브리핑 탭·타이머를 숨긴다
     return out
 
 
