@@ -1002,7 +1002,17 @@
     const proOut = $('#proState');
     if (proOut) proOut.classList.toggle('is-on', !!pro.has);
     const tab = $('#posViewTab');
-    if (tab) tab.textContent = st.posView ? '포지션별' : '전체라인';
+    if (tab) {
+      // 🦊 [v84.42.13b FixCode-0070] 아리 프리셋+고스트밴픽왕이면 상단 토글을
+      //   기본 '아리티어'(보라) ↔ 클릭 '내부티어'(노랑)로 표시. 그 외는 기존 문구 그대로.
+      const ahriTab = !!(S.snap && S.snap.app && S.snap.app.pro)
+        && ((st && st.displayPreset) || (settingsOf() || {}).displayPreset) === 'ahri';
+      tab.textContent = ahriTab
+        ? (st.posView ? '아리티어' : '내부티어')
+        : (st.posView ? '포지션별' : '전체라인');
+      tab.classList.toggle('is-ahri-tier', ahriTab && !!st.posView);
+      tab.classList.toggle('is-inner-tier', ahriTab && !st.posView);
+    }
     // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다
     applyPanelVisibility(st);
   }
