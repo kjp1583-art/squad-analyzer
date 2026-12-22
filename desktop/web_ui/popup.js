@@ -533,14 +533,15 @@
             </div>`).join('')
       : `<div class="mpop-lane sub is-none" aria-label="부라인 없음"><span class="ico"></span></div>`;
     const inner = d.internalTier ? esc(d.internalTier) : '—';
-    // 🦊 [v84.40.11b FixCode-0024 → v84.40.12b FixCode-0029·0031①] 아리티어 — BLUE 닉네임
-    //   #태그 오른쪽 / RED 닉네임 왼쪽. 팀 카드와 같은 투명·티어색 배지(.ahri-tier-badge),
-    //   비프리셋은 '프리셋 없음'.
+    // 🦊 [v84.41.20b FixCode-0051] 아리 프리셋+구독 시 닉네임 옆 아리티어 배지는 제거하고,
+    //   하단 내부티어 자리를 아리티어(투명 배경·티어색 글자·테두리만)로 교체한다.
+    //   호버하면 기존 내부티어 정보·디자인으로 바뀌고, 벗어나면 아리티어로 복원된다.
     const _ahriT = ahriTierOf(d);
-    const ahriBadge = _ahriT
-      ? `<span class="ahri-tier-badge${ahriTierCls(_ahriT)}" aria-label="아리티어">${esc(_ahriT)}</span>`
-      : (ahriMissingOf(d)
-        ? '<span class="ahri-tier-badge is-nopreset" aria-label="아리티어 프리셋 없음">프리셋 없음</span>' : '');
+    const _ahriMissing = ahriMissingOf(d);
+    const _ahriVal = _ahriT || (_ahriMissing ? '프리셋 없음' : '—');
+    const tierBadge = ahriPresetOn()
+      ? `<em class="mpop-inner ahri${ahriTierCls(_ahriT)}${_ahriMissing ? ' is-nopreset' : ''}" aria-label="아리티어" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(d.internalTier || '')}"><i>아리티어</i>${esc(_ahriVal)}</em>`
+      : `<em class="mpop-inner${itierCls(d.internalTier)}"><i>내부티어</i>${inner}</em>`;
 
     // ⚔️ [v84.38.10b id 424] 상대 전적 실제 데이터 표기
     const _vs = vsStateOf(side, d);
@@ -562,12 +563,12 @@
         <section class="mpop-hero">
           <span class="mpop-role">${POS_SVG[roleKey] || ''}<i>${esc(POS_LABEL[roleKey] || '선택')}</i></span>
           <div class="mpop-id">
-            <div class="mpop-name">${side === 'red' ? ahriBadge : ''}<b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}${side === 'blue' ? ahriBadge : ''}</div>
+            <div class="mpop-name"><b>${esc(nick)}</b>${tag ? `<span>#${esc(tag)}</span>` : ''}</div>
             <div class="mpop-tierline">
               ${tierImg}
               <b>${esc(d.tierLabel || '언랭')}</b>
               <em>${d.lp} LP</em>
-              <em class="mpop-inner${itierCls(d.internalTier)}"><i>내부티어</i>${inner}</em>
+              ${tierBadge}
             </div>
           </div>
           <div class="mpop-lanes">
@@ -603,6 +604,22 @@
       if (_newSec && _newSec !== _keepSec) _newSec.replaceWith(_keepSec);
     }
     playVsXfade(art, _oldVsClone);
+    // 🦊 [v84.41.20b FixCode-0051] 아리티어 호버 -> 기존 내부티어 정보·디자인, 벗어나면 복원
+    const _tierEl = art.querySelector('.mpop-inner.ahri[data-orig-tier]');
+    if (_tierEl) {
+      const _ahriCls = _tierEl.className;
+      const _ahriHtml = _tierEl.innerHTML;
+      _tierEl.addEventListener('mouseenter', () => {
+        _tierEl.className = 'mpop-inner' + itierCls(_tierEl.dataset.origTier);
+        _tierEl.innerHTML = '<i>내부티어</i>' + esc(_tierEl.dataset.origTier || '—');
+        _tierEl.setAttribute('aria-label', '내부티어');
+      });
+      _tierEl.addEventListener('mouseleave', () => {
+        _tierEl.className = _ahriCls;
+        _tierEl.innerHTML = _ahriHtml;
+        _tierEl.setAttribute('aria-label', '아리티어');
+      });
+    }
     return art;
   }
 
