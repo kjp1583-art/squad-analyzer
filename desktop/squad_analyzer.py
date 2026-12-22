@@ -6233,6 +6233,7 @@ def _draft_flash(w, n=6):
 #   ⚠️ 절대 코치 동작을 방해하지 않는다(전부 예외 무시).
 _COACH_TRIG_LAST = [""]   # [v83.13] 트리거 판단 로그 — 상태 변화 감지용
 _FB_LOG_LAST = [""]       # [2026-08-18] 챔프선택 폴백 로스터 진단 — 매초 반복 출력이던 것을 상태 변화 시 1줄로
+_GHOST_FB_SKIP_LAST = [""]  # [라이엇 정책] 동결 로비 로스터 폴백 차단 로그 — 같은 판에서 매초 반복 출력 금지
 _DRAFT_TRY_TS = {}        # [v83.13] sig -> 마지막 시도 시각 — 죽은 시도 부활 판정용
 _COACH_LOG_URL = "https://hth3thmujs.apps.bot-hosting.cloud/coach-log"
 _COACH_LAST = {}     # mode -> {"rec":[챔프...], "ts":epoch, "sent":False}
@@ -6521,29 +6522,39 @@ def _draft_coach_tick(s_json, headers, base_url):
         #    상대 명단이 통째로 비어 "상대 전적 없음" 티어리스트 밴만 나가던 문제 — UI가 동결해 둔
         #    로비 로스터(gui_data blue/red: 퍼uid + 이번 판 포지션)로 폴백. RayB 정글인데 서폿 밴 추천
         #    같은 포지션 무시 추천도 같은 뿌리(포지션 미전달)라 여기서 함께 해결된다.
+        # 🛡️ [라이엇 정책] 사설 내전 로비 한정 허용 · 매칭/솔랭 차단. 판정 신호는 챔프선택 세션
+        #    LCU 최상위 isCustomGame(boolean) — 명시적 True 일 때만 폴백을 허용하고,
+        #    False · 키 누락(None) · 비불리언(불명)은 전부 fail-closed 로 건너뛴다(익명 상대 복원 금지).
+        _is_custom_ghost = (s_json.get("isCustomGame") is True)
         if not enemy_pus and my_pu:
-            try:
-                with gui_lock:
-                    _fb_b = [dict(p) for p, _s in (gui_data.get("blue") or [])]
-                    _fb_r = [dict(p) for p, _s in (gui_data.get("red") or [])]
-                _pus_b = [str(p.get("puuid") or "").strip().lower() for p in _fb_b]
-                _pus_r = [str(p.get("puuid") or "").strip().lower() for p in _fb_r]
-                _en_fb = _fb_r if my_pu in _pus_b else _fb_b if my_pu in _pus_r else []
-                for _p5 in _en_fb:
-                    _pu = str(_p5.get("puuid") or "").strip().lower()
-                    if not _pu or _pu.startswith(("bot_", "temp")): continue
-                    _ep5 = POSITION_TRANSLATE_KOR.get(str(_p5.get("chosen_pos_icon") or "").upper(), "")
-                    enemy_pus.append(_pu)
-                    if _ep5 and _ep5 != "선택안함": _ep_by_pu[_pu] = _ep5
-                    if _ep5 and my_pos != "선택안함" and _ep5 == my_pos and not lane_enemy_pu:
-                        lane_enemy_pu = _pu
-                    if mode == "ban":
-                        _pending_pool.append((_pu, _ep5))
-                if enemy_pus:
-                    print(f"[ghost] 세션 상대정보 없음 → 동결 로비 로스터 폴백({len(enemy_pus)}명)", flush=True)
-                else:
-                    print(f"[ghost] 상대 판별 실패 — 로비 로스터도 비었음(blue {len(_fb_b)} / red {len(_fb_r)}, 내 puuid 매칭 실패)", flush=True)
-            except Exception: pass
+            if not _is_custom_ghost:
+                _fb_skip_key = f"{s_json.get('gameId') or ''}|{s_json.get('isCustomGame')!r}"
+                if _fb_skip_key != _GHOST_FB_SKIP_LAST[0]:
+                    _GHOST_FB_SKIP_LAST[0] = _fb_skip_key
+                    print(f"[ghost] 비내전(isCustomGame={s_json.get('isCustomGame')!r}) → 동결 로비 로스터 폴백 차단", flush=True)
+            else:
+                try:
+                    with gui_lock:
+                        _fb_b = [dict(p) for p, _s in (gui_data.get("blue") or [])]
+                        _fb_r = [dict(p) for p, _s in (gui_data.get("red") or [])]
+                    _pus_b = [str(p.get("puuid") or "").strip().lower() for p in _fb_b]
+                    _pus_r = [str(p.get("puuid") or "").strip().lower() for p in _fb_r]
+                    _en_fb = _fb_r if my_pu in _pus_b else _fb_b if my_pu in _pus_r else []
+                    for _p5 in _en_fb:
+                        _pu = str(_p5.get("puuid") or "").strip().lower()
+                        if not _pu or _pu.startswith(("bot_", "temp")): continue
+                        _ep5 = POSITION_TRANSLATE_KOR.get(str(_p5.get("chosen_pos_icon") or "").upper(), "")
+                        enemy_pus.append(_pu)
+                        if _ep5 and _ep5 != "선택안함": _ep_by_pu[_pu] = _ep5
+                        if _ep5 and my_pos != "선택안함" and _ep5 == my_pos and not lane_enemy_pu:
+                            lane_enemy_pu = _pu
+                        if mode == "ban":
+                            _pending_pool.append((_pu, _ep5))
+                    if enemy_pus:
+                        print(f"[ghost] 세션 상대정보 없음 → 동결 로비 로스터 폴백({len(enemy_pus)}명)", flush=True)
+                    else:
+                        print(f"[ghost] 상대 판별 실패 — 로비 로스터도 비었음(blue {len(_fb_b)} / red {len(_fb_r)}, 내 puuid 매칭 실패)", flush=True)
+                except Exception: pass
         # 🧬 [2026-11-27 지시 2️⃣] 미확정 포지션 확률 추론 — 이미 채워진 자리(_e_filled)를 뺀 빈자리(_e_open)와
         #   미확정 상대들의 pos 판수 분포를 맞춰 '누가 어느 자리일 확률'을 계산한다. 그 확률을 챔프폭·밴 스코어링에
         #   넣으면, 아직 자리가 안 정해진 판에서도 '이번 판에 나올 픽'만 후보로 남는다(예전엔 5명 전부의 전 챔프폭이
