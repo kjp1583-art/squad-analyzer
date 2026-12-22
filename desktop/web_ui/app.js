@@ -404,6 +404,13 @@
     const lbl = document.createElement('span');
     lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '' }[pos] || '';
     role.appendChild(lbl);
+    // 🦊 [v84.42.16b FixCode-0073] 티어 배지 호버 — 반대쪽 티어로 교체, 벗어나면 복원.
+    //   배지 요소 하나에서 글자·클래스만 바꿔 숨김/표시 교체로 인한 깜빡임을 피한다.
+    const tierBadge = $('[data-ahri-itier]', el);
+    if (tierBadge) {
+      tierBadge.addEventListener('mouseenter', () => showTierHover(el, true));
+      tierBadge.addEventListener('mouseleave', () => showTierHover(el, false));
+    }
     return el;
   }
 
@@ -443,6 +450,38 @@
   function ahriMissingOf(obj) {
     return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
   }
+  // 🦊 [v84.42.16b FixCode-0073] 상단 토글(FixCode-0070) 연동 — 아리 프리셋+구독에서
+  //   posView true(기본)='아리티어' 모드: 아리 전투력·아리티어 표시(호버 시 기존 내부티어),
+  //   posView false='내부티어' 모드: 기존 전투력·내부티어 표시(호버 시 아리티어).
+  //   FixCode-0071·0072의 '기존 제거'는 '아리티어' 모드 한정이 된다.
+  function ahriTierModeOn() {
+    return ahriPresetOn() && settingsOf().posView !== false;
+  }
+  // 티어 배지 한 요소에 아리/기존 어느 쪽이든 그린다(호버 교체용).
+  function applyTierBadge(badge, side, innerV, ahriV, missing) {
+    if (side === 'ahri') {
+      badge.textContent = ahriV || (missing ? '프리셋 없음' : '');
+      badge.className = 'itier ahri' + ahriTierCls(ahriV) + (missing && !ahriV ? ' is-nopreset' : '');
+      badge.setAttribute('aria-label', '아리티어');
+      badge.dataset.tier = ahriV || '';
+    } else {
+      badge.textContent = innerV || '';
+      badge.className = 'itier' + (/^0/.test(innerV) ? ' is-high' : '')
+        + (/^1/.test(innerV) ? ' it1' : '') + (/^2/.test(innerV) ? ' it2' : '')
+        + (/^3/.test(innerV) ? ' it3' : '');
+      badge.setAttribute('aria-label', '내부티어');
+      badge.dataset.tier = innerV || '';
+    }
+    badge.hidden = !badge.textContent;
+  }
+  function showTierHover(el, hover) {
+    const badge = $('[data-ahri-itier]', el);
+    if (!badge || badge.dataset.hoverable !== '1') return;
+    const primary = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
+    applyTierBadge(badge, hover ? (primary === 'ahri' ? 'inner' : 'ahri') : primary,
+      badge.dataset.innerTier || '', badge.dataset.ahriTier || '',
+      badge.dataset.ahriMissing === '1');
+  }
   function champChips(list, kind, limit) {
     if (!list || !list.length) return '';
     const items = list.slice(0, limit || 5).map((c) => {
@@ -478,7 +517,7 @@
 
   function renderSlot(el, slot) {
     if (!el || !slot) return;
-    const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn()]);
+    const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn(), ahriTierModeOn()]);
     if (el._sig === sig) return;
     el._sig = sig;
 
@@ -515,10 +554,11 @@
           sub.appendChild(t);
         }
         // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
-        // 🦊 [v84.42.14b FixCode-0071] 아리 프리셋+고스트 밴픽왕이면 기존 전투력 제거 —
+        // 🦊 [v84.42.14b FixCode-0071 → v84.42.16b FixCode-0073] '아리티어' 모드면 기존 전투력 제거 —
         //   뒤이어 그려지는 아리전용 알약(.power-pill.ahri 보라)이 그 자리(첫 알약)로 올라온다.
-        //   ahriPower null이면 알약 없음(폴백 없음). 유미/비구독은 기존 그대로.
-        if (!ahriPresetOn() && slot.power != null) {
+        //   '내부티어' 모드면 기존 전투력 표시. ahriPower/power null이면 알약 없음(폴백 없음).
+        //   유미/비구독은 기존 그대로.
+        if (!ahriTierModeOn() && slot.power != null) {
           const pill = document.createElement('span');
           pill.className = 'power-pill';
           const ico = document.createElement('i');
@@ -532,7 +572,7 @@
         // 🦊 [v84.40.11b FixCode-0023] 아리전용전투력 — 기존 전투력 알약과 같은 크기·모양, 색만 다르게.
         //   (0029 투명·티어색은 내부티어 배지만 — 전투력 알약 디자인은 유지)
         //   블루는 전투력 오른쪽, 레드는 .sub row-reverse 로 전투력 왼쪽(대칭). 소수점 1자리(FixCode-0019 동일).
-        if (ahriPresetOn() && slot.ahriPower != null) {
+        if (ahriTierModeOn() && slot.ahriPower != null) {
           const apill = document.createElement('span');
           apill.className = 'power-pill ahri';
           apill.setAttribute('aria-label', '아리전용전투력');
@@ -547,12 +587,13 @@
       }
     }
     // 🎖 [21차 id 271] 내부티어 배지 + 솔랭 티어(엠블럼 + 티어/LP · 언랭은 '언랭'만)
+    const innerV = slot.empty ? '' : String(slot.itier || '').trim();
     const it = $('[data-itier]', el);
     if (it) {
-      // 🦊 [v84.42.15b FixCode-0072] 아리 프리셋+고스트 밴픽왕이면 기존 내부티어 제거 —
-      //   뒤의 아리전용 내부티어([data-ahri-itier])가 그 자리(이름 바로 옆)로 올라온다.
-      //   아리티어 미보유면 '프리셋 없음' 배지가 그 자리에 표시. 유미/비구독은 기존 그대로.
-      const v = (slot.empty || ahriPresetOn()) ? '' : String(slot.itier || '').trim();
+      // 🦊 [v84.42.15b FixCode-0072 → v84.42.16b FixCode-0073] 아리 프리셋+구독이면
+      //   티어는 아래 [data-ahri-itier] 한 요소가 모드·호버에 따라 아리/기존을 오가며 그린다.
+      //   유미/비구독은 기존 내부티어 그대로.
+      const v = ahriPresetOn() ? '' : innerV;
       it.textContent = v;
       it.hidden = !v;
       it.dataset.tier = v;
@@ -562,17 +603,27 @@
       it.classList.toggle('it2', /^2/.test(v));
       it.classList.toggle('it3', /^3/.test(v));
     }
-    // 🦊 [v84.40.11b FixCode-0023 → v84.40.12b FixCode-0029] 아리티어 — 내부티어와 솔랭티어 사이
-    //   (레드는 대칭 위치). 박스 안은 빈 색(투명·테두리형), 글자색만 티어별(0 보라~4 초록).
-    //   [FixCode-0031①] 비프리셋은 '프리셋 없음'으로 표시한다.
+    // 🦊 [v84.40.11b FixCode-0023 → v84.42.16b FixCode-0073] 티어 배지 — 이름 바로 옆 자리.
+    //   '아리티어' 모드: 아리티어(투명·테두리형, 미보유면 '프리셋 없음') 표시, 호버 시 기존 내부티어.
+    //   '내부티어' 모드: 기존 내부티어(채움) 표시, 호버 시 아리티어. 한쪽 값이 없으면 호버 없음.
     const ait = $('[data-ahri-itier]', el);
     if (ait) {
       const av = (!slot.empty && ahriPresetOn()) ? String(slot.ahriTier || '').trim() : '';
       const missing = !slot.empty && ahriMissingOf(slot);
-      ait.textContent = av || (missing ? '프리셋 없음' : '');
-      ait.hidden = !av && !missing;
-      ait.dataset.tier = av;
-      ait.className = 'itier ahri' + ahriTierCls(av) + (missing ? ' is-nopreset' : '');
+      ait.dataset.innerTier = ahriPresetOn() ? innerV : '';
+      ait.dataset.ahriTier = av;
+      ait.dataset.ahriMissing = missing ? '1' : '';
+      ait.dataset.tierMode = ahriTierModeOn() ? 'ahri' : 'inner';
+      ait.dataset.hoverable = (ahriPresetOn() && innerV && (av || missing)) ? '1' : '';
+      if (ahriPresetOn()) {
+        applyTierBadge(ait, ahriTierModeOn() ? 'ahri' : 'inner', innerV, av, missing);
+      } else {
+        ait.textContent = '';
+        ait.hidden = true;
+        ait.dataset.tier = '';
+        ait.className = 'itier ahri';
+        ait.setAttribute('aria-label', '아리티어');
+      }
     }
     const st = $('[data-stier]', el);
     if (st) {
@@ -1523,6 +1574,12 @@
       savePatch({ web_pos_view: next });
       if (S.settings) S.settings.posView = next;
       syncControls(S.settings || {});
+      // 🦊 [v84.42.16b FixCode-0073] 카드 배지도 다음 스냅샷을 기다리지 않고 즉시 전환
+      if (S.snap && S.snap.settings) S.snap.settings.posView = next;
+      if (S.snap && S.snap.teams) {
+        renderTeam('blue', S.snap.teams.blue || {});
+        renderTeam('red', S.snap.teams.red || {});
+      }
       return;
     }
     if (name === 'squad') { openExternal(SITE); return; }
