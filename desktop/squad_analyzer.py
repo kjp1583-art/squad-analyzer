@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.8b"
+CURRENT_VERSION = "84.41.9b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19558,12 +19558,19 @@ def _web_demo_dynamic_pool(idx=None, ahri=None, solo=None):
         for _lk in ([_POS_KOR_TO_KEY.get(_main_kor)] if _main_kor else _played[:1]):
             if _lk and _lk not in _lanes:
                 _lanes.append(_lk)
-        for _lk in _pos_list_from_kor(_sub_kor):
-            if (_lk in _POS_KEY_TO_KOR or _lk == "ALL") and _lk not in _lanes:
+        _declared_subs = [x for x in _pos_list_from_kor(_sub_kor)
+                          if x in _POS_KEY_TO_KOR or x == "ALL"]
+        for _lk in _declared_subs:
+            if _lk not in _lanes:
                 _lanes.append(_lk)
-        for _lk in _played:
-            if _lk and _lk not in _lanes:
-                _lanes.append(_lk)
+        # [v84.41.9b FixCode-0040] 선언 부라인이 있으면 실측 라인을 부라인에 섞지 않는다.
+        #   실측 전 라인을 붙이면 대부분 4개 이상이 돼 전라인(ALL)으로 축약됐다.
+        #   선언 부라인이 없을 때만 실측 최다 1개를 부라인 폴백으로 쓴다.
+        if not _declared_subs:
+            for _lk in _played:
+                if _lk and _lk not in _lanes:
+                    _lanes.append(_lk)
+                    break
         # [FixCode-0031①] 프리셋 보유 여부를 풀 단계에서 확정 — 선발 우선 + '프리셋 없음' 표시 근거
         _pfn = globals().get("_ahri_preset_of")
         try:
@@ -19571,7 +19578,7 @@ def _web_demo_dynamic_pool(idx=None, ahri=None, solo=None):
         except Exception:
             _preset = None
         _w = int(_e.get("w") or 0)
-        # [FixCode-0033] 선언+실측 부라인이 4개(ALL 포함 시 5개)까지 쌓이지 않게 전라인 축약
+        # [FixCode-0033/0040] 선언 부라인만 정규화 — 선언이 전라인일 때만 ALL
         _main_pos = _lanes[0] if _lanes else "NONE"
         _sub_list = _normalize_sub_pos_list(_lanes[1:], _main_pos)
         pool.append({
