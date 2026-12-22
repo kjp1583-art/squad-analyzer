@@ -1981,6 +1981,16 @@ html[data-light="1"] .synpop{--mp:#c9960a; --mp-fg:#8a6400}
 .synpop-sec.is-bad .wr .bar s{background:var(--warn)}
 .synpop-sec.is-nemesis .wr .bar s{background:var(--red)}
 .synpop-empty-line{padding:8px 4px; font-size:calc(11.5px * var(--fs)); font-weight:700; color:var(--mut)}
+/* [v84.41.11b FixCode-0042] 멤버 선택 줄 우측 정렬 컨트롤(판수/승률) */
+.synpop-memberrow{display:flex; align-items:flex-start; gap:8px}
+.synpop-memberrow .synpop-members{flex:1 1 auto; min-width:0}
+.synpop-sort{display:flex; flex:0 0 auto; gap:3px; margin-left:auto; padding:1px 0 3px}
+.synpop-sortbtn{appearance:none; cursor:pointer; font-family:inherit; font-size:calc(10.5px * var(--fs)); font-weight:800;
+  padding:5px 10px; border-radius:999px; color:var(--sub); white-space:nowrap;
+  background:color-mix(in srgb, var(--text) 4%, transparent); border:1px solid var(--line); transition:.15s ease}
+.synpop-sortbtn:hover{color:var(--text)}
+.synpop-sortbtn.on{color:var(--text); background:color-mix(in srgb, var(--mp) 20%, var(--card)); border-color:var(--mp);
+  box-shadow:0 0 calc(var(--glow)*10px) color-mix(in srgb, var(--mp) 26%, transparent)}
 .synpop-members{display:flex; flex-wrap:wrap; gap:5px; padding:1px 0 3px}
 .synpop-mchip{appearance:none; cursor:pointer; font-family:inherit; font-size:calc(10.5px * var(--fs)); font-weight:800;
   padding:5px 9px; border-radius:999px; color:var(--sub); white-space:nowrap;

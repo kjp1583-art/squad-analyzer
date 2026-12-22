@@ -1448,7 +1448,7 @@
   //  · 닫기 버튼 · ESC · 바깥 클릭으로 닫힘
   // ═══════════════════════════════════════════════════════════
   const SP = { kind: null, stage: null, timer: 0, lineTimer: 0, pending: null, closing: false,
-               tab: 'all', member: null };   // [v84.38.15b id 467] 통합 탭 · 선택 멤버
+               tab: 'all', member: null, sort: 'wr' };   // [v84.38.15b id 467] 통합 탭 · 선택 멤버 · [FixCode-0042] 정렬(판수/승률)
   const SYN_ICO = {
     flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3 1-6 1-8z"/></svg>',
     warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".8" fill="currentColor"/></svg>',
@@ -1558,12 +1558,29 @@
     return names[0] || '';
   }
 
-  // 승률 내림차순 — 동률이면 판수 많은 순 — 그다음 이름
+  // [v84.41.11b FixCode-0042] 개인별 시너지·상대전적 정렬 — 판수순/승률순, 0판은 항상 하단
+  function synpopSort() {
+    return SP.sort === 'games' ? 'games' : 'wr';
+  }
   function synpopRowsSorted(list) {
-    return (Array.isArray(list) ? list.slice() : []).sort((a, b) =>
-      (Number(b.wr) || 0) - (Number(a.wr) || 0)
-      || (Number(b.games) || 0) - (Number(a.games) || 0)
-      || String(a.name || '').localeCompare(String(b.name || '')));
+    const byGames = synpopSort() === 'games';
+    return (Array.isArray(list) ? list.slice() : []).sort((a, b) => {
+      const ga = Number(a.games) || 0, gb = Number(b.games) || 0;
+      if ((ga === 0) !== (gb === 0)) return ga === 0 ? 1 : -1;   // 0판 하단
+      if (byGames) {
+        return gb - ga
+          || (Number(b.wr) || 0) - (Number(a.wr) || 0)
+          || String(a.name || '').localeCompare(String(b.name || ''));
+      }
+      return (Number(b.wr) || 0) - (Number(a.wr) || 0)
+        || gb - ga
+        || String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }
+  function synpopSortHtml() {
+    const cur = synpopSort();
+    const btn = (k, label) => `<button class="synpop-sortbtn${cur === k ? ' on' : ''}" type="button" data-synsort="${k}" aria-pressed="${cur === k}">${label}</button>`;
+    return `<div class="synpop-sort" role="group" aria-label="정렬순">${btn('games', '판수')}${btn('wr', '승률')}</div>`;
   }
 
   function synpopAllTabHtml(sa) {
@@ -1606,7 +1623,7 @@
     const body = rows.length
       ? rows.map((r) => synpopPartnerRow(r, label)).join('')
       : `<div class="synpop-empty-line">${emptyTxt}</div>`;
-    return synpopMemberChipsHtml(sel) + `<div class="synpop-list">${body}</div>`;
+    return `<div class="synpop-memberrow">${synpopMemberChipsHtml(sel)}${synpopSortHtml()}</div><div class="synpop-list">${body}</div>`;
   }
 
   function synpopInnerHtml() {
@@ -3035,6 +3052,8 @@
         // [v84.38.15b id 467] 통합 팝업 탭 전환 · 개인별 시너지/상대전적 멤버 선택
         const stb = t.closest && t.closest('.synpop-tab');
         if (stb) { SP.tab = stb.getAttribute('data-syntab') || 'all'; synpopUpdate(); return; }
+        const ssb = t.closest && t.closest('[data-synsort]');
+        if (ssb) { SP.sort = ssb.getAttribute('data-synsort') === 'games' ? 'games' : 'wr'; synpopUpdate(); return; }
         const smb = t.closest && t.closest('[data-synmember]');
         if (smb) { SP.member = smb.getAttribute('data-synmember') || ''; synpopUpdate(); return; }
       });
