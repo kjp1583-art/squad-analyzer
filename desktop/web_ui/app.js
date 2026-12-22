@@ -648,10 +648,9 @@
     const slots = ensureSlots(side);
     (team.slots || []).forEach((slot, i) => renderSlot(slots[i], slot));
     renderBanList(side, team);
-    // [세션31] 아리 프리셋이면 아리전용 예상승률(ahriExpectedWinRate)을 게이지에 쓴다
-    const _ahriWr = (ahriPresetOn() && S.snap && S.snap.ahriExpectedWinRate)
-      ? S.snap.ahriExpectedWinRate[side] : null;
-    const wr = _ahriWr != null ? _ahriWr : (team.winRate == null ? null : team.winRate);
+    // [v84.42.10b FixCode-0067] 가로줄·숫자는 프리셋과 무관하게 유미 계산식(team.winRate).
+    //   아리전용 점(●)·%는 아래 FixCode-0056 블록에서 그대로 유지한다.
+    const wr = team.winRate == null ? null : team.winRate;
     const fill = $(side === 'blue' ? '#blueWrFill' : '#redWrFill');
     if (fill) fill.style.width = (wr == null ? 0 : Math.max(0, Math.min(100, wr))) + '%';
     setText($(side === 'blue' ? '#blueWrNum' : '#redWrNum'), wr == null ? '-' : wr + '%');
