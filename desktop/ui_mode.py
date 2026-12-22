@@ -40,7 +40,7 @@ _WEBVIEW2_KEYS = (
 # 웹 화면에서 바꿀 수 있는 설정 키 — 여기 없는 키는 무시한다(원격에서 아무 값이나 못 쓰게).
 SETTING_KEYS = (
     "theme", "theme_image_dim", "web_accent", "web_opacity", "web_glow", "web_font_scale",
-    "web_animation", "web_pos_view", "voice_pack", "spell_voice_pack", "voice_volume", "show_synergy",
+    "web_animation", "web_pos_view", "voice_pack", "voice_volume", "show_synergy",
     "web_side_art", "web_yuumi_art", "web_ahri_bgm_paused", "web_yuumi_bgm_paused", "web_memo_text", "web_memo_open", "web_hide_synergy", "web_hide_radar", "brief_preset", "display_preset", "ui_mode", "web_frameless",
     # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격(10~60초, 5초 단위, 기본 30초)
     "minimap_brief", "minimap_interval",
@@ -329,12 +329,6 @@ def clean_settings(patch):
             n = _int(v, MINIMAP_INTERVAL_MIN, MINIMAP_INTERVAL_MAX, MINIMAP_INTERVAL_DEFAULT)
             n = int(round(n / float(MINIMAP_INTERVAL_STEP))) * MINIMAP_INTERVAL_STEP
             out[k] = max(MINIMAP_INTERVAL_MIN, min(MINIMAP_INTERVAL_MAX, n))
-        elif k == "spell_voice_pack":
-            s = str(v or "").strip().lower()
-            if s in VOICE_PACKS or s in ("", "tts"):
-                out[k] = s
-            else:
-                dropped.append(str(k))
     return out, dropped
 
 

@@ -228,7 +228,7 @@ class MigrateTest(unittest.TestCase):
     def test_old_ari_moves_to_default_once(self):
         ns = {"print": lambda *a, **k: None}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[self._fn()], type_ignores=[])), SRC, "exec"), ns)
-        cfg = {"voice_pack": "ari", "spell_voice_pack": "ari"}
+        cfg = {"voice_pack": "ari"}
         self.assertTrue(ns["migrate_voice_pack"](cfg))
         self.assertEqual(cfg["voice_pack"], "default")
         self.assertEqual(cfg["voice_pack_v"], 5)
@@ -236,14 +236,16 @@ class MigrateTest(unittest.TestCase):
         self.assertFalse(ns["migrate_voice_pack"](cfg), "두 번째 실행은 아무것도 바꾸지 않는다")
         self.assertEqual(cfg["voice_pack"], "ari")
 
-    def test_old_spell_tts_moves_to_ari_link(self):
+    def test_old_spell_keys_are_removed(self):
+        """스펠체크 기능과 함께 없어진 설정 키는 남아 있으면 지운다(다른 값은 그대로)."""
         ns = {"print": lambda *a, **k: None}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[self._fn()], type_ignores=[])), SRC, "exec"), ns)
-        cfg = {"voice_pack": "ari", "voice_pack_v": 3, "spell_voice_pack": "tts"}
+        cfg = {"voice_pack": "ari", "voice_pack_v": 5, "spell_voice_pack": "tts", "spell_volume": 40}
         self.assertTrue(ns["migrate_voice_pack"](cfg))
-        self.assertEqual(cfg["spell_voice_pack"], "ari")
+        self.assertNotIn("spell_voice_pack", cfg)
+        self.assertNotIn("spell_volume", cfg)
         self.assertEqual(cfg["voice_pack"], "ari")
-        self.assertEqual(cfg["voice_pack_v"], 5)
+        self.assertFalse(ns["migrate_voice_pack"](cfg), "한 번 지우면 다음 실행은 아무것도 바꾸지 않는다")
 
     def test_hee_choice_survives_first_migration(self):
         ns = {"print": lambda *a, **k: None}
@@ -256,13 +258,13 @@ class MigrateTest(unittest.TestCase):
 
 
     def test_v5_removed_voice_options_follow_pack(self):
-        """2026-12-16 — 스펠 음성 따로 고르기·브리핑 뉴럴 TTS 칸을 없앴다 → 남은 값을 보이스 팩 따름으로 1회."""
+        """2026-12-16 — 브리핑 뉴럴 TTS 칸을 없앴다 → 남은 값을 보이스 팩(ingame_brief_ari=True)으로 1회."""
         ns = {"print": lambda *a, **k: None}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[self._fn()], type_ignores=[])), SRC, "exec"), ns)
         cfg = {"voice_pack": "winter", "voice_pack_v": 4, "spell_voice_pack": "pickle", "ingame_brief_ari": False}
         self.assertTrue(ns["migrate_voice_pack"](cfg))
-        self.assertEqual((cfg["spell_voice_pack"], cfg["ingame_brief_ari"], cfg["voice_pack"], cfg["voice_pack_v"]),
-                         ("ari", True, "winter", 5))
+        self.assertEqual((cfg.get("spell_voice_pack"), cfg["ingame_brief_ari"], cfg["voice_pack"], cfg["voice_pack_v"]),
+                         (None, True, "winter", 5))
         self.assertFalse(ns["migrate_voice_pack"](cfg))
 
 

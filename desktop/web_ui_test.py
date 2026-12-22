@@ -860,18 +860,16 @@ class AnalyzerSourceTest(unittest.TestCase):
                     "web_side_art"):
             self.assertIn('"%s"' % key, self.src, key)
         self.assertIn('"web_side_art": False', self.src)      # 아리 일러스트 기본 꺼짐
-        # 🔊 [아리 요청 7] 보이스 팩 볼륨은 기존 브리핑·스펠 볼륨 키에 저장된다
+        # 🔊 [아리 요청 7] 보이스 팩 볼륨은 브리핑 볼륨 키에 저장된다
         self.assertIn('"brief_volume": 100', self.src)
-        self.assertIn('"spell_volume": 100', self.src)
 
     def test_web_apply_settings_wires_voice_volume(self):
-        # 🔊 [아리 요청 7] 웹 설정 voice_volume → 실제 재생에 쓰는 brief_volume·spell_volume 으로 저장
+        # 🔊 [아리 요청 7] 웹 설정 voice_volume → 실제 재생에 쓰는 brief_volume 으로 저장
         fn = next(n for n in ast.walk(self.tree)
                   if isinstance(n, ast.FunctionDef) and n.name == "_web_apply_settings")
         body = ast.dump(fn)
         self.assertIn("voice_volume", body)
         self.assertIn("brief_volume", body)
-        self.assertIn("spell_volume", body)
         self.assertIn("save_config", body)
 
     def test_main_dispatches_by_mode(self):
@@ -1316,22 +1314,6 @@ class AhriObjectBriefTest(unittest.TestCase):
         self.assertTrue(rooms)
         for line in rooms:
             self.assertRegex(line, r"^(용|장로|유충|전령|바론) (1분 30초|1분|30초|10초)$")
-
-
-class SpellOwnerTest(unittest.TestCase):
-    """🎙 [2026-12-16 유미님 결정] 아리님 계정('아리장인')도 스펠체크를 쓸 수 있다."""
-
-    def test_owner_set_includes_ahri_account(self):
-        tree = ast.parse(read(SRC_PATH))
-        node = next(n for n in tree.body if isinstance(n, ast.Assign)
-                    and any(isinstance(t, ast.Name) and t.id == "_SPELL_OWNERS" for t in n.targets))
-        owners = ast.literal_eval(node.value)
-        self.assertIn("맛동산장인유미", owners)
-        self.assertIn("아리장인", owners, "아리장인 계정도 스펠체크 허용")
-        # 실제 판정식과 같은 정규화(태그 제거·공백 제거·소문자) — '아리 장인#KR1' 도 '아리장인'
-        lower = {o.lower() for o in owners}
-        for nick in ("아리장인#KR1", "아리 장인", " 아리장인 #KR1 "):
-            self.assertIn(nick.split("#")[0].replace(" ", "").lower(), lower, nick)
 
 
 class DemoPreviewTest(unittest.TestCase):
@@ -2720,10 +2702,6 @@ class MemberPopup8Test(unittest.TestCase):
         self.assertNotIn("score", g["bans"][0])
         self.assertEqual(g["bans"][0]["tags"], [{"t": "a", "k": "sig"}, {"t": "b", "k": "weak"}])
         self.assertEqual(g["noban"]["champ"], "파이크")
-
-    def test_spell_owner_ari_125(self):
-        self.assertIn('"아리"', self.src.split("_SPELL_OWNERS = ", 1)[1].split("\n", 1)[0])
-
 
 # ════════════════════════════════════════════════════════════════
 # 🏗️ [2026-12-17 아리 id 173·174·177·178·179·182·183] 9차 테스트 빌드 — 9건

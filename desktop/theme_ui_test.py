@@ -49,8 +49,6 @@ CORE_SIGNATURES = {
     "_clan_index": ["force"],
     "save_clan_tier": ["name", "tier"],
     "update_hof_stats": ["force"],
-    "_spell_overlay_tick": ["root"],
-    "_spellcheck_hotkey_loop": [],
     "ad_banner_engine": [],
     "update_gui": [],
 }
@@ -527,7 +525,7 @@ class AnalyzerUiContract(unittest.TestCase):
         self.assertEqual(left, [], f"UI 코드에 남은 hex 리터럴: {left[:10]}")
 
     def test_gui_entry_and_key_renderers_exist(self):
-        for name in ("create_graphic_ui", "update_gui", "_spell_overlay_tick", "_draft_overlay_sync"):
+        for name in ("create_graphic_ui", "update_gui", "_draft_overlay_sync"):
             self.assertIsNotNone(self.find_func(name), name)
         self.assertIsNotNone(self.find_class("_TextNavBtn"), "헤더 메뉴는 텍스트 버튼(_TextNavBtn)")
         self.assertIsNone(self.find_class("_HTile"), "아이콘 타일(_HTile)은 상단에서 사라져야 함")

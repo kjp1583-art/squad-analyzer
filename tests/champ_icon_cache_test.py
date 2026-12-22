@@ -3,7 +3,7 @@
 
 확인:
   1) 저장 모듈 — 저장/읽기 · 깨진 데이터 거부 · 30일 지난 건 새로 받되 실패하면 옛 파일 · 원자적 저장
-  2) 분석기 — '다시 켠 것'(메모리 캐시 비움)처럼 해도 인터넷을 안 탄다 · 세 경로(일반·밴픽·스펠)가 저장본 하나를 같이 쓴다
+  2) 분석기 — '다시 켠 것'(메모리 캐시 비움)처럼 해도 인터넷을 안 탄다 · 두 경로(일반·밴픽)가 저장본 하나를 같이 쓴다
   3) 챔프 목록 — 같은 버전이면 champion.json 을 다시 안 받는다 · 새 버전이면 받아 저장하고 맵을 채운다
 
     python3 tests/champ_icon_cache_test.py
@@ -122,7 +122,7 @@ class T_Analyzer(unittest.TestCase):
         S.global_champ_map[99901] = {"kor": "시험챔", "eng": "TestChamp"}
         with S._CHAMP_IMG_LOCK:
             S._CHAMP_IMG_BYTES.pop("TestChamp", None); S._CHAMP_IMG_FAIL.pop("TestChamp", None); S._CHAMP_IMG_PENDING.discard("TestChamp")
-        S._SPELL_IMG_RAW.pop("시험챔", None)
+        S._DRAFT_IMG_RAW.pop("시험챔", None)
         S.champion_image_cache.clear()
         self._lcu = S.get_lcu_credentials
         S.get_lcu_credentials = lambda: (None, None)   # 롤 클라이언트 없음
@@ -151,13 +151,11 @@ class T_Analyzer(unittest.TestCase):
         with S._CHAMP_IMG_LOCK: self.assertEqual(S._CHAMP_IMG_BYTES.get("TestChamp"), PNG)
         self.assertEqual(len(_Net.calls), 1, "다시 켜도 인터넷을 안 탄다")
 
-    def test_three_paths_share_disk(self):
+    def test_two_paths_share_disk(self):
         S = self.S
         S._champ_img_request("시험챔", "TestChamp"); self._wait_bytes("TestChamp")
         n = len(_Net.calls)
         self.assertEqual(S._draft_fetch_icon("시험챔"), PNG, "밴픽 카드도 저장본을 쓴다")
-        S._spell_prefetch_img("시험챔")
-        self.assertEqual(S._SPELL_IMG_RAW.get("시험챔"), PNG, "스펠 타이머도 저장본을 쓴다")
         self.assertEqual(len(_Net.calls), n, "같은 챔프를 다시 받지 않는다")
 
     def test_draft_path_saves(self):

@@ -401,11 +401,6 @@ class T_BackgroundLoops(unittest.TestCase):
         self.assertIn("_process_running(", ui)
         self.assertIn("_process_running", S.__dict__)
 
-    def test_spell_overlay_topmost_only_on_change(self):
-        src = _node_src(_func("_spell_overlay_tick"))
-        self.assertIn('U.get("vis")', src, "매 틱 deiconify/topmost 를 다시 걸면 안 된다")
-        self.assertNotIn('try: w.deiconify(); w.attributes("-topmost", True)', src)
-
     def test_champ_eng_name_is_memoized(self):
         class _NoIter(dict):
             def items(self):

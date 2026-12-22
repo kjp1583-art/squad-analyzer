@@ -88,7 +88,6 @@ class T_SourceContract(unittest.TestCase):
         for gone in ("피클", "기본(AI)", "보이스 팩 따름", "var_bari", "var_voice"):
             self.assertNotIn(gone, seg)
         ap = ast.get_source_segment(SRC_TEXT, _method("apply_settings"))
-        self.assertIn('APP_CONFIG["spell_voice_pack"] = "ari"', ap)
         self.assertIn('APP_CONFIG["ingame_brief_ari"] = True', ap)
 
     def test_old_vertical_layout_gone(self):
@@ -127,13 +126,13 @@ class T_RealWindow(unittest.TestCase):
         sys.path.insert(0, HERE)
         import theme
         want = {"UF", "_voice_vol_row", "ClanSettingsWindow"}
-        consts = {"WIN_PRESET_CHOICES", "WIN_PRESETS", "SITE_URL", "SITE_SHORT", "_SPELL_OWNERS"}
+        consts = {"WIN_PRESET_CHOICES", "WIN_PRESETS", "SITE_URL", "SITE_SHORT"}
         cls.saved = {}
         ns = dict(tk=tk, ttk=ttk, tkfont=tkfont, messagebox=messagebox, webbrowser=webbrowser, theme=theme,
                   _UI_FONTS={}, _UI_SCALE=[1.0], APP_CONFIG={},
                   _voice_vol=lambda k, v=None: 75 if v is None else v, _voice_pack_key=lambda: "default",
                   MY_RIOT_NAME=["맛동산장인 유미#KR1"], startup_registered=lambda: "a", startup_cmdline=lambda: "a",
-                  _brief_preview=lambda *a: None, _spell_say=lambda *a: None,
+                  _brief_preview=lambda *a: None,
                   save_config=lambda c: cls.saved.update(c), toggle_windows_startup=lambda v: (True, ""),
                   _SYNERGY_SYNC=[None], lolps_build=None, gui_lock=threading.Lock(), gui_data={},
                   _posview_btn_sync=lambda v: None, _push_versions_async=lambda **k: None,

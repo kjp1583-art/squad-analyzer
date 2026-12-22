@@ -1079,7 +1079,7 @@ class AriClipTest(unittest.TestCase):
                       "기본(아리) 동작은 그대로 voice_ari/brief")
 
     def test_default_pack_is_hayoon_and_has_files(self):
-        """🎙 v84.03 — 설정이 비면 보이스 팩은 '기본'(하윤). 파일도 42+10개가 저장소에 있어야 한다."""
+        """🎙 v84.03 — 설정이 비면 보이스 팩은 '기본'(하윤). 브리핑 파일 42개가 저장소에 있어야 한다."""
         ns = load(make_ns(config={}))
         self.assertEqual(ns["_voice_pack_key"](), "default", "보이스 팩 기본값은 '기본'")
         self.assertEqual(ns["_voice_pack_label"](), "기본")
@@ -1088,9 +1088,7 @@ class AriClipTest(unittest.TestCase):
         self.assertIn(os.path.join("voice_default", "brief"), p, "기본 팩이면 voice_default/brief 를 읽는다")
         self.assertTrue(os.path.exists(p), p)
         brief = sorted(f for f in os.listdir(os.path.join(HERE, "voice_default", "brief")) if f.endswith(".mp3"))
-        spell = sorted(f for f in os.listdir(os.path.join(HERE, "voice_default", "spell")) if f.endswith(".mp3"))
         self.assertEqual(len(brief), 42, f"기본 팩 브리핑 42개 필요({len(brief)})")
-        self.assertEqual(len(spell), 10, f"기본 팩 스펠 10개 필요({len(spell)})")
         self.assertEqual([f[3:-4] for f in brief], [_CLIPS[k][0] for k in sorted(_CLIPS)],
                          "파일명 규격이 아리·Heeッ와 같아야 한다")
 
@@ -1112,41 +1110,33 @@ class AriClipTest(unittest.TestCase):
         self.assertIn(os.path.join("voice_winter", "brief"), p, "겨울 팩이면 voice_winter/brief 를 읽는다")
         self.assertTrue(os.path.exists(p), p)
         brief = sorted(f for f in os.listdir(os.path.join(HERE, "voice_winter", "brief")) if f.endswith(".mp3"))
-        spell = sorted(f for f in os.listdir(os.path.join(HERE, "voice_winter", "spell")) if f.endswith(".mp3"))
         self.assertEqual([f[3:-4] for f in brief], [_CLIPS[k][0] for k in sorted(_CLIPS)], "겨울 브리핑 42개·파일명 규격")
-        self.assertEqual(len(spell), 10, f"겨울 스펠 10개 필요({len(spell)})")
         for f in brief:
             self.assertGreater(os.path.getsize(os.path.join(HERE, "voice_winter", "brief", f)), 5000, f)
 
 
 class BundleTest(unittest.TestCase):
-    """exe 번들 — spec 이 52개 mp3 를 싣고, frozen 에서 경로가 풀리는지."""
+    """exe 번들 — spec 이 브리핑 mp3 42종을 싣고, frozen 에서 경로가 풀리는지."""
 
     def test_spec_includes_default_pack(self):
-        """🎙 v84.03 — spec 이 기본 팩(voice_default) 52개를 번들하고, 모자라면 빌드를 세운다."""
+        """🎙 v84.03 — spec 이 기본 팩(voice_default) 브리핑 42개를 번들하고, 모자라면 빌드를 세운다."""
         spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
         self.assertIn("voice_default/brief/*.mp3", spec, "spec 에 기본 팩 브리핑 42종이 빠졌습니다")
-        self.assertIn("voice_default/spell/*.mp3", spec, "spec 에 기본 팩 스펠 10종이 빠졌습니다")
-        self.assertIn("_n_def != 52", spec, "기본 팩 52개 미만이면 빌드가 실패해야 합니다")
+        self.assertIn("_n_def != 42", spec, "기본 팩 42개 미만이면 빌드가 실패해야 합니다")
 
     def test_spec_includes_ari_assets(self):
         spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
         self.assertIn("voice_ari/brief/*.mp3", spec, "spec 에 브리핑 42종이 빠졌습니다")
-        self.assertIn("voice_ari/spell/*.mp3", spec, "spec 에 스펠 10종이 빠졌습니다")
         self.assertIn("'voice_ari/brief'", spec)
-        self.assertIn("'voice_ari/spell'", spec)
 
     def test_spec_includes_hee_assets(self):
         spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
         self.assertIn("voice_hee/brief/*.mp3", spec, "spec 에 Heeッ 브리핑 42종이 빠졌습니다")
-        self.assertIn("voice_hee/spell/*.mp3", spec, "spec 에 Heeッ 스펠 10종이 빠졌습니다")
         self.assertIn("'voice_hee/brief'", spec)
-        self.assertIn("'voice_hee/spell'", spec)
 
     def test_spec_includes_winter_assets(self):
         spec = open(os.path.join(HERE, "squad_analyzer.spec"), encoding="utf-8").read()
         self.assertIn("'voice_winter/brief'", spec, "spec 에 겨울 브리핑 42종이 빠졌습니다")
-        self.assertIn("'voice_winter/spell'", spec, "spec 에 겨울 스펠 10종이 빠졌습니다")
 
     def test_clip_path_resolves_under_meipass(self):
         real = {"sys": types.SimpleNamespace(_MEIPASS=HERE, frozen=True, executable="C:/app/x.exe"), "os": os}
@@ -1192,56 +1182,6 @@ class FakeWinmm:
         self.fail_play = fail_play
         self.mciSendStringW = _MciFn(self)
 
-
-class SpellMciTest(unittest.TestCase):
-    """아리 mp3 재생기 — 이전 앨리어스를 닫고 비동기로 틀고, 실패는 False."""
-
-    def _load(self, **kw):
-        winmm = FakeWinmm(**kw)
-        ns = {"ctypes": types.SimpleNamespace(windll=types.SimpleNamespace(winmm=winmm),
-                                             c_wchar_p=object, c_uint=int, c_void_p=object),
-              "_SPELL_MCI": {"alias": "", "tag": 0}, "os": types.SimpleNamespace(name="nt"),
-              "APP_CONFIG": {}, "_voice_play_bump": lambda *a: None,
-              "threading": FakeThreading(), "time": time, "print": lambda *a, **k: None}
-        nodes = [_DEFS["_spell_mci_play"], _DEFS["_spell_mci_release"], _DEFS["_voice_vol"], _DEFS["_mci_set_volume"]]   # 재생 + 정리 스레드 둘 다
-        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), SRC, "exec"), ns)
-        return ns, winmm
-
-    def _run(self, ns, path):
-        """[v84.05] 재생은 워커 스레드 — 띄운 스레드를 여기서 직접 돌린다."""
-        th = ns["threading"]
-        n0 = len(th.started)
-        ok = ns["_spell_mci_play"](path)
-        for t in th.started[n0:]:
-            t.target(*t.args)
-        return ok
-
-    def test_plays_and_closes(self):
-        ns, winmm = self._load()
-        self.assertTrue(self._run(ns, "C:/a.mp3"))
-        self.assertIn('open "C:/a.mp3" type mpegvideo alias sv1', winmm.calls)
-        self.assertIn("play sv1 wait", winmm.calls)
-        self.assertIn("close sv1", winmm.calls, "다 읽으면 별칭을 닫는다")
-        self.assertEqual(ns["_SPELL_MCI"]["alias"], "")
-        self.assertFalse([c for c in winmm.calls if c.startswith("setaudio")], "100% 면 볼륨 명령 생략")
-
-    def test_open_failure_never_plays(self):
-        ns, winmm = self._load(fail_open=True)
-        self._run(ns, "C:/a.mp3")
-        self.assertFalse([c for c in winmm.calls if c.startswith("play")])
-        self.assertEqual(ns["_SPELL_MCI"]["alias"], "")
-
-    def test_play_failure_closes_alias(self):
-        ns, winmm = self._load(fail_play=True)
-        self._run(ns, "C:/a.mp3")
-        self.assertIn("close sv1", winmm.calls)
-
-    def test_spell_volume_applied_before_play(self):
-        ns, winmm = self._load()
-        ns["APP_CONFIG"]["spell_volume"] = 30
-        self._run(ns, "C:/a.mp3")
-        self.assertIn("setaudio sv1 volume to 300", winmm.calls)
-        self.assertLess(winmm.calls.index("setaudio sv1 volume to 300"), winmm.calls.index("play sv1 wait"))
 
 class BriefVolumeTest(unittest.TestCase):
     """[v84.17] 브리핑 볼륨 — MCI setaudio 로 그 재생에만 적용, 100 은 명령 생략, 0 은 열지도 않음."""
