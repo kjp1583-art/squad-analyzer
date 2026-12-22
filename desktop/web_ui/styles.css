@@ -372,19 +372,29 @@ html[data-preset="ahri"] .bubble{display:none !important}
 
 /* ── 설정 서랍 ───────────────────────────────────────────── */
 .drawer-scrim{position:fixed; inset:0; background:rgba(3,6,12,.55); backdrop-filter:blur(2px); z-index:88}   /* 🏗️ [19차 id 260] 40 → 88: 매치업(45)·대기실 상세(60)보다 항상 위 */
-.drawer{position:fixed; top:0; right:0; bottom:0; width:min(420px, 92vw); z-index:89; display:flex; flex-direction:column;   /* 🏗️ [19차 id 260] 41 → 89 */
+.drawer{position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:min(920px, 94vw); height:min(780px, 92vh); z-index:89; display:flex; flex-direction:column; border-radius:16px; overflow:hidden;   /* 🏗️ [19차 id 260] 41 → 89 */
   /* 설정 서랍은 글자 크기(--fs)를 따라가지 않는다 — 슬라이더를 잡고 조절할 때 위 칸들이 커지며
      페이더가 손가락 밑에서 밀려나지 않게 항상 같은 자리·같은 크기로 고정한다. */
   --fs:1;
   font-size:14px;   /* body 의 calc(14px * --fs) 를 물려받지 않고 서랍 자체 글자 크기를 고정 */
-  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border-left:1px solid var(--line-strong);
-  box-shadow:-24px 0 60px rgba(0,0,0,.55); animation:slideIn .22s ease}
-@keyframes slideIn{from{transform:translateX(18px); opacity:.4} to{transform:none; opacity:1}}
+  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border:1px solid var(--line-strong);
+  box-shadow:0 24px 60px rgba(0,0,0,.55); animation:slideIn .22s ease}
+@keyframes slideIn{from{transform:translate(-50%,calc(-50% + 10px)); opacity:.4} to{transform:translate(-50%,-50%); opacity:1}}
 .drawer-head{display:flex; align-items:center; padding:16px 18px 12px; border-bottom:1px solid var(--line)}
 .drawer-head h2{margin:0; font-size:calc(15px * var(--fs)); font-weight:800}
 .x{margin-left:auto; background:transparent; border:0; color:var(--sub); font-size:15px; cursor:pointer; padding:4px 6px; border-radius:8px}
 .x:hover{background:var(--raised); color:var(--text)}
-.drawer-body{padding:14px 18px 24px; overflow:auto; display:flex; flex-direction:column; gap:18px}
+.drawer-main{display:flex; flex:1 1 auto; min-height:0}
+.set-tabs{flex:0 0 168px; display:flex; flex-direction:column; gap:4px; padding:14px 10px; border-right:1px solid var(--line); overflow:auto}
+.set-tab{display:flex; align-items:center; gap:8px; appearance:none; cursor:pointer; font-family:inherit; text-align:left;
+  font-size:12px; font-weight:700; color:var(--sub); background:transparent; border:1px solid transparent; border-radius:10px; padding:10px}
+.set-tab i{font-style:normal; flex:0 0 auto; width:16px; text-align:center}
+.set-tab:hover{color:var(--text); background:var(--raised)}
+.set-tab.on{color:var(--text); background:color-mix(in srgb, var(--accent) 18%, transparent); border-color:color-mix(in srgb, var(--accent) 45%, transparent)}
+.set-dot{margin-left:auto; width:7px; height:7px; border-radius:50%; background:var(--warn); flex:0 0 auto}
+.drawer-body{flex:1 1 auto; min-width:0; padding:14px 18px 24px; overflow:auto; display:flex; flex-direction:column; gap:18px}
+.set-block[data-set-tab]:not(.tab-on), #minimapBlock[data-set-tab]:not(.tab-on){display:none !important}
+@media (max-width:560px){ .set-tabs{flex-basis:56px; padding:14px 6px} .set-tab{justify-content:center; padding:10px 4px} .set-tab span{display:none} .set-dot{position:absolute; margin:0 0 18px 18px} }
 /* 🗺 [2026-12-17 아리 요청 7] 아리 프리셋 전용 슬라이더 묶음 — 서랍의 18px 간격을 그대로 잇는다 */
 .ari-only{display:flex; flex-direction:column; gap:18px; padding-left:10px; border-left:2px solid var(--accent)}
 /* [11차 id 195-1] 미니맵 브리핑 묶음(토글 + 아리 전용 슬라이더) — 서랍의 18px 간격을 그대로 잇는다 */

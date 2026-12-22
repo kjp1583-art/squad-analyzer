@@ -114,6 +114,26 @@
   const START_TABS = ['auto', 'lobby', 'synergy', 'ghost', 'memo', 'none'];
   const KEY_FIELD = Object.keys(FIELD_KEY).reduce((m, k) => { m[FIELD_KEY[k]] = k; return m; }, {});
 
+  // [v84.41.16b FixCode-0047] 설정창 5탭 — 필드별 소속 탭(미저장 점 표시용)
+  const SET_TABS = ['screen', 'bgm', 'voice', 'display', 'advanced'];
+  const FIELD_TAB = { theme: 'screen', accent: 'screen', opacity: 'screen', glow: 'screen', fontScale: 'screen',
+    animation: 'screen', winPreset: 'screen', uiMode: 'screen', sideArt: 'bgm', yuumiArt: 'bgm',
+    voicePack: 'voice', voiceVolume: 'voice', briefPreset: 'voice', minimapBrief: 'voice',
+    minimapInterval: 'voice', minimapVolume: 'voice', objBriefVolume: 'voice',
+    posView: 'display', displayPreset: 'display', startTab: 'display' };
+  function selectSetTab(name) {
+    if (SET_TABS.indexOf(name) < 0) name = 'screen';
+    S.setTab = name;
+    try { localStorage.setItem('sa-set-tab', name); } catch (e) {}
+    document.querySelectorAll('[data-set-tab-btn]').forEach((b) => {
+      const on = b.dataset.setTabBtn === name;
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-set-tab]').forEach((el) => {
+      el.classList.toggle('tab-on', el.dataset.setTab === name);
+    });
+  }
+
   function settingsOf() {
     return (S.snap && S.snap.settings) || S.settings || {};
   }
@@ -162,6 +182,13 @@
     const btn = $('#saveSettingsBtn');
     if (btn) { btn.disabled = !S.dirty; btn.classList.toggle('is-dirty', S.dirty); }
     show($('#dirtyNote'), S.dirty);
+    document.querySelectorAll('[data-set-tab-btn]').forEach((b) => {
+      const dot = b.querySelector('.set-dot');
+      if (!dot) return;
+      const dirty = !!(S.draft && S.savedSnapshot && SETTING_FIELDS.some((f) =>
+        FIELD_TAB[f] === b.dataset.setTabBtn && String(S.draft[f]) !== String(S.savedSnapshot[f])));
+      dot.hidden = !dirty;
+    });
   }
 
   // 화면 즉시 반영(파이썬 왕복을 기다리지 않는다 — 슬라이더·색을 끌 때 바로 보이도록)
@@ -1411,6 +1438,9 @@
     if (window.__mpop && typeof window.__mpop.closeAllPanels === 'function') window.__mpop.closeAllPanels();
     show($('#drawer'), true);
     show($('#drawerScrim'), true);
+    let lastTab = 'screen';
+    try { lastTab = localStorage.getItem('sa-set-tab') || 'screen'; } catch (e) {}
+    selectSetTab(lastTab);
     buildSwatches();
     buildAccentChips();
     syncControls(S.draft);
@@ -2031,6 +2061,9 @@
     }, true);
 
     $('#drawerClose').addEventListener('click', requestClose);
+    document.querySelectorAll('[data-set-tab-btn]').forEach((b) => {
+      b.addEventListener('click', () => selectSetTab(b.dataset.setTabBtn));
+    });
     $('#drawerScrim').addEventListener('click', requestClose);
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
