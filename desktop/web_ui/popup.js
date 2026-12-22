@@ -113,6 +113,9 @@
   function ahriMissingOf(obj) {
     return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
   }
+  // [v84.41.22b FixCode-0053] 대기실 리스트 티어 토글 — 기본 아리티어,
+  //  클릭하면 내부티어 표시로 전환(호버는 반대쪽을 보여 주는 상호 반전).
+  function lobbyTierInner() { return ahriPresetOn() && S.lobbyTierMode === 'inner'; }
   // 🎙 [v84.40.6b id 544] 브리핑 프리셋(설정 brief_preset) — 브리핑 탭 표시/숨김은 오직
   //   이 값으로만 정한다(ahri=표시, normal=숨김). 표시 데이터 프리셋(displayPreset)이
   //   아리여도 브리핑 탭은 뜨지 않는다. 스냅샷 settings.briefPreset 으로 내려온다.
@@ -1918,18 +1921,17 @@
     const rows = shown.rows;
     const f = laneSel();
     const cnt = $('#lobbyCount');
-    const hint = $('#lobbyHint');
     if (cnt) {
       cnt.textContent = shown.mode === 'all'
         ? shown.total + '명 접속'
         : rows.length + '명 / ' + shown.total + '명';
     }
-    if (hint) {
-      hint.textContent = shown.mode === 'all' ? '행을 누르면 멤버 팝업'
-        : (f.lane
-          ? LANE_LABEL[f.lane] + (f.main ? ' · 주라인만 ' + shown.mains + '명'
-            : ' · 주라인 ' + shown.mains + ' · 부라인 ' + shown.subs)
-          : '주라인 지정 ' + shown.mains + '명');
+    // [FixCode-0053] 힌트 텍스트 제거 — 아리 프리셋+구독일 때만 그 자리에 토글 버튼
+    const tierBtn = $('#lobbyTierToggle');
+    if (tierBtn) {
+      tierBtn.hidden = !ahriPresetOn();
+      tierBtn.textContent = lobbyTierInner() ? '내부티어' : '아리티어';
+      tierBtn.setAttribute('aria-pressed', lobbyTierInner() ? 'true' : 'false');
     }
     markLaneTabs();
     const filtered = shown.mode !== 'all';
@@ -1944,7 +1946,7 @@
       if (h > 20) box.style.setProperty('--lrow-h', h.toFixed(1) + 'px');
     }
     box.classList.toggle('is-filtered', filtered);
-    const sig = JSON.stringify([rows, filtered, f, ahriPresetOn()]);
+    const sig = JSON.stringify([rows, filtered, f, ahriPresetOn(), lobbyTierInner()]);
     if (box._sig === sig) return;
     box._sig = sig;
     if (!rows.length) {
@@ -1955,7 +1957,9 @@
       const [nick, tag] = String(r.name || '대기 중...').split('#');
       const _ahriIt = ahriTierOf(r);   // [FixCode-0026] 조건이면 아리티어 값·디자인으로 교체
       const _missing = ahriMissingOf(r);   // [FixCode-0031①] 비프리셋은 '프리셋 없음'
-      const it = _ahriIt || (_missing ? '프리셋 없음' : (r.internalTier || ''));
+      const _ahriVal = _ahriIt || (_missing ? '프리셋 없음' : '');
+      const _innerMode = lobbyTierInner() && !!_ahriVal;
+      const it = _innerMode ? (r.internalTier || '') : (_ahriVal || (r.internalTier || ''));
       const mainKey = r.mainPos && POS_SVG[r.mainPos] !== undefined ? r.mainPos : 'NONE';
       const subStack = subStackOf(r);   // 아래→위: 서폿·원딜·미드·정글·탑
       const subKey = subStack.length ? subStack[0] : 'NONE';
@@ -1967,7 +1971,7 @@
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
                    data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0">
         <span class="rr-team" aria-hidden="true"></span>
-        <span class="rr-inner${it ? '' : ' is-none'}${(_ahriIt || _missing) ? ' ahri' : ''}${_missing ? ' is-nopreset' : ''}"${(_ahriIt || _missing) ? ` aria-label="아리티어${_missing ? ' 프리셋 없음' : ''}" data-ahri-tier="${esc(it)}" data-orig-tier="${esc(r.internalTier || '')}"` : ''}>${esc(it || '—')}</span>
+        <span class="rr-inner${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(r.internalTier || '')}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>
         <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs" data-count="${subStack.length}">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" aria-label="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
@@ -1983,34 +1987,34 @@
     //   hover 하면 즉시 원래 내부티어로 바뀌고, 벗어나면 아리티어로 복원된다.
     // [v84.41.14b FixCode-0045] 배지 정확히 위에 올리지 않아도 근처(좌우 30px·행 높이
     //   전체)에 마우스가 오면 내부티어가 보이도록 호버 범위를 넓힌다. 행 클릭 팝업은 그대로.
-    box.querySelectorAll('.rr-inner.ahri[data-orig-tier]').forEach((badge) => {
+    box.querySelectorAll('.rr-inner[data-orig-tier][data-ahri-tier]').forEach((badge) => {
       const row = badge.closest('.lobby-row');
       if (!row) return;
       let shown = false;
-      const showOrig = () => {
-        if (shown) return;
-        shown = true;
-        badge.textContent = badge.dataset.origTier || '—';
-        badge.classList.remove('ahri', 'is-nopreset');
-        badge.classList.toggle('is-none', !badge.dataset.origTier);
-        badge.setAttribute('aria-label', '내부티어');
+      const showSide = (side) => {
+        if (side === 'inner') {
+          badge.textContent = badge.dataset.origTier || '—';
+          badge.classList.remove('ahri', 'is-nopreset');
+          badge.classList.toggle('is-none', !badge.dataset.origTier);
+          badge.setAttribute('aria-label', '내부티어');
+        } else {
+          badge.textContent = badge.dataset.ahriTier || '—';
+          badge.classList.add('ahri');
+          badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
+          badge.classList.remove('is-none');
+          badge.setAttribute('aria-label',
+            badge.dataset.ahriTier === '프리셋 없음' ? '아리티어 프리셋 없음' : '아리티어');
+        }
       };
-      const showAhri = () => {
-        if (!shown) return;
-        shown = false;
-        badge.textContent = badge.dataset.ahriTier || '—';
-        badge.classList.add('ahri');
-        badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
-        badge.classList.remove('is-none');
-        badge.setAttribute('aria-label',
-          badge.dataset.ahriTier === '프리셋 없음' ? '아리티어 프리셋 없음' : '아리티어');
-      };
+      const base = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
+      const hover = base === 'inner' ? 'ahri' : 'inner';   // 상호 반전
       row.addEventListener('mousemove', (e) => {
         const r = badge.getBoundingClientRect();
         const near = e.clientX >= r.left - 30 && e.clientX <= r.right + 30;
-        if (near) showOrig(); else showAhri();
+        if (near && !shown) { shown = true; showSide(hover); }
+        else if (!near && shown) { shown = false; showSide(base); }
       });
-      row.addEventListener('mouseleave', showAhri);
+      row.addEventListener('mouseleave', () => { if (shown) { shown = false; showSide(base); } });
     });
   }
 
@@ -3038,6 +3042,15 @@
         } else {
           S.lane = laneSel().lane === b.dataset.lane ? null : b.dataset.lane;   // 라인은 하나만 · 재클릭 = 해제
         }
+        buildLobby();
+      });
+    }
+
+    const tierToggle = $('#lobbyTierToggle');
+    if (tierToggle && !tierToggle._bound) {
+      tierToggle._bound = true;
+      tierToggle.addEventListener('click', () => {
+        S.lobbyTierMode = lobbyTierInner() ? 'ahri' : 'inner';
         buildLobby();
       });
     }
