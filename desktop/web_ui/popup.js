@@ -2719,6 +2719,7 @@
         blueText: RADAR_LINE.map((ax) => (line.rawAvg && line.rawAvg[ax.k] != null ? Number(line.rawAvg[ax.k]).toFixed(1) : '-')),
         redText: RADAR_LINE.map((ax) => (line.rawSel && line.rawSel[ax.k] != null ? Number(line.rawSel[ax.k]).toFixed(1) : null)),
         hasRed: !!line.sel,
+        hidePercent: true,   // FixCode-0063: 라인별 지표(0~10)는 % 눈금·범례 표기 제거
       };
     }
     if (kind === 'hex') {
@@ -2796,8 +2797,8 @@
     }).join(' ');
     g += cfg.hasRed !== false ? `<polygon class="gm-r" points="${shape(cfg.red)}"></polygon>` : '';
     g += `<polygon class="gm-b" points="${shape(cfg.blue)}"></polygon>`;
-    // 눈금(%)·축 라벨은 도형 위에 올려 항상 읽히게
-    [0.25, 0.5, 0.75, 1].forEach((k) => {
+    // 눈금(%)·축 라벨은 도형 위에 올려 항상 읽히게 (FixCode-0063: 라인별 지표는 % 눈금 제거)
+    if (!cfg.hidePercent) [0.25, 0.5, 0.75, 1].forEach((k) => {
       g += `<text class="gm-scale" x="${cx + 7}" y="${(cy - R * k + 11).toFixed(1)}">${Math.round(k * 100)}%</text>`;
     });
     cfg.axes.forEach((ax, i) => {
@@ -2893,7 +2894,7 @@
       }
     }
     const la = $('#gmLegA'); const lb = $('#gmLegB');
-    if (la) la.textContent = kind === 'hex' ? '10인 평균 (50%)' : '블루';
+    if (la) la.textContent = kind === 'hex' ? (radarTab() === 'line' ? '10인 평균' : '10인 평균 (50%)') : '블루';   // FixCode-0063
     if (lb) lb.textContent = kind === 'hex' ? '선택 멤버' : '레드';
     const body = $('.gmodal-body', modal);
     body.innerHTML = graphSvg(cfg) + graphTable(cfg);
@@ -3059,7 +3060,9 @@
         const nm = row.dataset.name || '';
         S.radarPick = nm || null;
         drawHex();
-        if (S.modalKind === 'hex') { openGraphModal('hex'); return; }
+        // FixCode-0063: 라인별 지표 확대 중 멤버 클릭 = 확대 닫고 상세 팝업(.mdp) 바로 열기
+        if (S.modalKind === 'hex' && radarTab() === 'line') closeGraphModal();
+        else if (S.modalKind === 'hex') { openGraphModal('hex'); return; }
         // [11차 id 199] 이미 열린 같은 사람을 한 번 더 누르면 상세지표창을 닫는다(토글)
         if (MDP.name && MDP.name === nm) { mdpClose(); return; }
         mdpOpen(nm, row);
@@ -3092,6 +3095,7 @@
           const nm = row.dataset.name || '';
           S.radarPick = nm || null;
           drawHex();
+          if (S.modalKind === 'hex' && radarTab() === 'line') closeGraphModal();   // FixCode-0063
           if (MDP.name && MDP.name === nm) { mdpClose(); return; }   // [11차 id 199] 토글 닫기
           mdpOpen(nm, row);
         }
