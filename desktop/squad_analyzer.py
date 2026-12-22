@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.23b"
+CURRENT_VERSION = "84.41.24b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -14819,6 +14819,216 @@ AHRI_CANNON_LINE = "대포라인."       # 확정 톤(어미 낮춤) · 전용 �
 AHRI_CANNON_TOL = 4.0               # LCU 폴링이 1초라 늦게 잡힌 젠도 이 안이면 읽는다(지나간 대포는 건너뜀)
 
 
+# ── 🦊 [v84.41.24b FixCode-0055] 예상 승률 브리핑 음원(Win Rate) ─────────────────
+#   아리 데이터 프리셋 + 고스트밴픽왕 구독 + 브리핑 사용 시, 시작 음성 직후
+#   "예상 승률은 약 {퍼센트}%입니다{부호}" 통문장 mp3를 재생한다.
+#   흐름: 로컬 캐시/동봉 50% 시딩 → 봇 서버 영구 저장소 → s2.1-pro-free 생성·재사용.
+#   실패하면 브리핑을 막지 않고 이 음원만 건너뛴다(다른 목소리 TTS로 대체하지 않음).
+_WINRATE_AUDIO_URL = "https://hth3thmujs.apps.bot-hosting.cloud/pro/winrate_audio"
+_WINRATE_VOICES = {"default": "Hayoon", "ari": "Ahri", "hee": "Hee", "winter": "Gyeoul"}
+_WINRATE_PUNCT = {"Ahri": "!", "Hayoon": "!", "Gyeoul": ".", "Hee": "."}
+_WINRATE_LOCKS = {}
+_WINRATE_LOCKS_GUARD = threading.Lock()
+
+
+def _winrate_pct_text(pct):
+    """퍼센트 정규화 공용 규칙 — 소수 1자리 반올림(.05 올림), 0~100 클램프, .0 생략."""
+    from decimal import Decimal, ROUND_HALF_UP
+    try:
+        v = Decimal(str(float(pct)))
+    except Exception:
+        return ""
+    if v.is_nan() or v.is_infinite():
+        return ""
+    v = max(Decimal("0"), min(Decimal("100"), v))
+    v = v.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    t = format(v, "f")
+    return t[:-2] if t.endswith(".0") else t
+
+
+def _winrate_audio_name(voice, pct):
+    name = _WINRATE_VOICES.get(str(voice or "").strip().lower(), "")
+    t = _winrate_pct_text(pct)
+    return f"{name}_{t}.mp3" if name and t else ""
+
+
+def _winrate_audio_line(voice, pct):
+    name = _WINRATE_VOICES.get(str(voice or "").strip().lower(), "")
+    t = _winrate_pct_text(pct)
+    if not name or not t:
+        return ""
+    return f"예상 승률은 약 {t}%입니다{_WINRATE_PUNCT[name]}"
+
+
+def _winrate_audio_cache_dir():
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "SquadAnalyzer", "winrate_audio")
+
+
+def _winrate_audio_lock(filename):
+    with _WINRATE_LOCKS_GUARD:
+        return _WINRATE_LOCKS.setdefault(filename, threading.Lock())
+
+
+def _winrate_audio_valid(data):
+    return bool(data) and len(data) > 1000 and (data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"))
+
+
+def _winrate_audio_store(filename, data, model="s2.1-pro-free"):
+    """로컬 캐시에 임시 파일→os.replace 원자적 저장 + manifest.json(sha256·bytes·model·created_at)."""
+    import hashlib
+    if not _winrate_audio_valid(data):
+        return ""
+    d = _winrate_audio_cache_dir()
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, filename)
+    fd, tmp = tempfile.mkstemp(prefix=".winrate_", suffix=".tmp", dir=d)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+    mpath = os.path.join(d, "manifest.json")
+    with _winrate_audio_lock("__manifest__"):
+        try:
+            man = json.load(open(mpath, encoding="utf-8")) if os.path.exists(mpath) else {}
+            if not isinstance(man, dict):
+                man = {}
+        except Exception:
+            man = {}
+        man[filename] = {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data),
+                         "model": model, "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+        fd, tmp = tempfile.mkstemp(prefix=".manifest_", suffix=".tmp", dir=d)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(man, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, mpath)
+        finally:
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except Exception:
+                pass
+    return path
+
+
+def _winrate_audio_local(filename):
+    """로컬 캐시(manifest 해시 검증) → 동봉 시딩(winrate_audio/) 순으로 찾는다."""
+    import hashlib
+    d = _winrate_audio_cache_dir()
+    path = os.path.join(d, filename)
+    try:
+        if os.path.exists(path):
+            data = open(path, "rb").read()
+            man = {}
+            try:
+                man = json.load(open(os.path.join(d, "manifest.json"), encoding="utf-8"))
+            except Exception:
+                pass
+            ent = man.get(filename) if isinstance(man, dict) else None
+            if _winrate_audio_valid(data) and (not ent or (
+                    ent.get("bytes") == len(data)
+                    and ent.get("sha256") == hashlib.sha256(data).hexdigest())):
+                return path
+    except Exception:
+        pass
+    rel = os.path.join("winrate_audio", filename)
+    appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+    for p in (resource_path(rel), os.path.join(appdir, rel)):
+        if p and os.path.exists(p):
+            return p
+    return ""
+
+
+def _winrate_audio_fetch(voice, pct, timeout=20.0):
+    """로컬 → 봇 서버(영구 저장소/신규 생성) 순으로 mp3 경로를 확보한다. 실패하면 ''."""
+    filename = _winrate_audio_name(voice, pct)
+    if not filename:
+        return ""
+    with _winrate_audio_lock(filename):
+        got = _winrate_audio_local(filename)
+        if got:
+            return got
+        try:
+            tok = _coach_token()
+        except Exception:
+            tok = None
+        if not tok:
+            return ""
+        try:
+            r = requests.post(_WINRATE_AUDIO_URL,
+                              json={"token": tok, "voice": voice, "pct": float(_winrate_pct_text(pct))},
+                              timeout=timeout)
+            if r.status_code != 200:
+                print(f"[brief] 예상 승률 음원 서버 응답 {r.status_code} — 이번 판 생략", flush=True)
+                return ""
+            j = r.json() if r.content else {}
+            if not (j or {}).get("ok") or (j or {}).get("filename") != filename:
+                print("[brief] 예상 승률 음원 서버 응답 불일치 — 이번 판 생략", flush=True)
+                return ""
+            data = _brief_audio_decode((j or {}).get("audio_b64"))
+            return _winrate_audio_store(filename, data)
+        except Exception as e:
+            print(f"[brief] 예상 승률 음원 확보 실패({type(e).__name__}) — 이번 판 생략", flush=True)
+            return ""
+
+
+def _winrate_audio_enabled():
+    try:
+        return bool(APP_CONFIG.get("ingame_tts_briefing", True)
+                    and str(APP_CONFIG.get("display_preset", "yumi")).lower() == "ahri"
+                    and _brief_preset() == "ahri"
+                    and _web_pro_user())
+    except Exception:
+        return False
+
+
+def _winrate_expected_pct(blue, red, my_puuid=""):
+    """내 진영 아리전용 예상 승률 — 스냅샷 ahriExpectedWinRate와 같은 식(외부인 팀 평균 보정)."""
+    mp = str(my_puuid or "").strip().lower()
+    side = ""
+    for name, rows in (("blue", blue), ("red", red)):
+        if mp and any(str((p or {}).get("puuid") or "").strip().lower() == mp for p in (rows or [])):
+            side = name
+            break
+    if not side:
+        return None
+
+    def team_sum(rows):
+        vals, outs = [], 0
+        amb = (_ahri_preset_load().get("ambiguous") or set())
+        for p in rows or []:
+            if not isinstance(p, dict) or not p.get("name"):
+                continue
+            ent = _ahri_preset_of(p.get("name"), p.get("puuid") or "")
+            if not ent and _ahri_preset_key(p.get("name"), tag=False) in amb:
+                return None
+            if ent and isinstance(ent.get("power"), (int, float)):
+                vals.append(float(ent["power"]))
+            else:
+                outs += 1
+        if not vals and not outs:
+            return None
+        avg = (sum(vals) / len(vals)) if vals else 5.0
+        return sum(vals) + avg * outs
+
+    bs, rs = team_sum(blue), team_sum(red)
+    if bs is None or rs is None:
+        return None
+    diff = (bs - rs) if side == "blue" else (rs - bs)
+    return round(max(0.0, min(100.0, 50.0 + diff)), 1)
+
+
+def _winrate_audio_prefetch(voice, pct):
+    threading.Thread(target=_winrate_audio_fetch, args=(voice, pct), daemon=True).start()
+
+
+
 def _ahri_extra_lines(game_time, said=None):
     """지금 읽을 아리 프리셋 보강 대사 — 첫 바위게(4타이밍) + 대포미니언(15분 전 10회).
        said(set) 에 ('바위게', L) · ('대포', T) 를 기록해 같은 타이밍을 두 번 읽지 않는다(게임별로 초기화)."""
@@ -14993,6 +15203,8 @@ def _ahri_obj_sweep(game_key, gt, events=None, live=None):
         items = _ahri_obj_items(gtf, events, live, said)
         items += _ahri_extra_items(gtf, said)
         lines = ([start_line] if start_line else []) + _ahri_brief_order(items)  # 시작 음성 먼저, 그다음 젠 순
+        if start_line and _AHRI_OBJ_STATE.get("winrate_line"):
+            lines.insert(1, _AHRI_OBJ_STATE["winrate_line"])  # [FixCode-0055] 시작 음성 직후 예상 승률
         # [아리 요청 4] 미니맵 작업자가 볼 수 있게 — 앞으로 읽을 시각 · 지금 읽는 시각
         try: _AHRI_OBJ_STATE["upcoming"] = _ahri_brief_schedule(gtf, events, live)
         except Exception: pass
@@ -15069,6 +15281,12 @@ def _ahri_obj_tick(game_id=None, blue=None, red=None, game_seq=0, phase="", my_p
                 _AHRI_OBJ_STATE["game_time_at"] = 0.0
                 _AHRI_OBJ_STATE["start_done"] = False
                 _AHRI_OBJ_STATE["dyn_timers"] = []   # [FixCode-0028] 새 판 — 지난 판 확정 타이머 제거
+                _AHRI_OBJ_STATE["winrate_line"] = ""
+                if _winrate_audio_enabled():
+                    _wpct = _winrate_expected_pct(blue, red, my_puuid)
+                    if _wpct is not None:
+                        _AHRI_OBJ_STATE["winrate_line"] = _winrate_audio_line(_voice_pack_key(), _wpct)
+                        _winrate_audio_prefetch(_voice_pack_key(), _wpct)  # GameStart/InProgress 프리페치
                 _AHRI_OBJ_STATE["running"] = False
             _AHRI_OBJ_STATE["last_tick"] = now       # 감지 루프가 보고 '게임이 아직 살아 있나' 판단한다
             _AHRI_OBJ_STATE["last_try"] = now
@@ -15307,6 +15525,14 @@ def _speak_brief_line(text, vol=None):
             print("[brief] 아리 프리셋 클립 재생 실패 — 뉴럴 TTS 로 대체", flush=True)
         except Exception as e:
             print(f"[brief] 아리 프리셋 클립 재생 실패({type(e).__name__}) — 뉴럴 TTS 로 대체", flush=True)
+    if txt.startswith("예상 승률은 약 ") and txt.endswith(("%입니다!", "%입니다.")):
+        # [FixCode-0055] 통문장 음원만 재생 — 확보 실패 시 다른 목소리로 대체하지 않고 생략
+        try:
+            _wpct = float(txt.split("약 ", 1)[1].split("%", 1)[0])
+        except Exception:
+            return False
+        _wpath = _winrate_audio_fetch(_voice_pack_key(), _wpct, timeout=6.0)
+        return bool(_wpath and _play(_wpath))
     return _speak_neural_tts(txt) if vol is None else _speak_neural_tts(txt, vol)
 
 

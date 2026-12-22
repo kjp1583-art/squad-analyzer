@@ -16,6 +16,8 @@ datas += [('voice/*.wav', 'voice')]   # 🔊 스펠 타이머 음성(포지션×
 datas += [('web_ui', 'web_ui')]
 # 🦊 [v84.40.11b FixCode-0023~0026] 아리 데이터 프리셋 번들 스냅샷(152명) — 빠지면 아리전용 배지가 통째로 안 뜬다
 datas += [('ahri_preset.json', '.')]
+# [v84.41.24b FixCode-0055] 예상 승률 음원 50% 초기 시딩 4종
+datas += [('winrate_audio/*.mp3', 'winrate_audio')]
 # 🧪 [24차] 테스트 빌드 표식 — 파일이 있을 때만 번들(_internal)에 넣어 자동 업데이트를 막는다.
 #    정식 릴리스 빌드에는 파일이 없어 표식 없이 나간다.
 import os as _os
