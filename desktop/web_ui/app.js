@@ -515,7 +515,10 @@
           sub.appendChild(t);
         }
         // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
-        if (slot.power != null) {
+        // 🦊 [v84.42.14b FixCode-0071] 아리 프리셋+고스트 밴픽왕이면 기존 전투력 제거 —
+        //   뒤이어 그려지는 아리전용 알약(.power-pill.ahri 보라)이 그 자리(첫 알약)로 올라온다.
+        //   ahriPower null이면 알약 없음(폴백 없음). 유미/비구독은 기존 그대로.
+        if (!ahriPresetOn() && slot.power != null) {
           const pill = document.createElement('span');
           pill.className = 'power-pill';
           const ico = document.createElement('i');
