@@ -344,12 +344,40 @@ def empty_slot(side, pos="NONE"):
             "most": [], "op": [], "ahri": [], "posTag": ""}
 
 
-def team_json(side, rows, pos_view=True, ahri_lobby=False, **kw):
+_POS_ALIAS = {"MID": "MIDDLE", "ADC": "BOTTOM", "SUPPORT": "UTILITY"}
+
+
+def _champ_select_key(row):
+    """[v84.42.12b FixCode-0069] 밴픽 정렬 키 — lobby_pos 우선, 없으면 chosen_pos_icon.
+    유효 포지션은 탑→서폿 순, 미배정(NONE)·중복은 original_idx 순으로 뒤에 붙는다."""
+    try:
+        p = row[0] if isinstance(row, (list, tuple)) else row
+        if not isinstance(p, dict):
+            return (len(POSITIONS), 99)
+        try:
+            oi = int(p.get("original_idx", 99))
+        except Exception:
+            oi = 99
+        for key in ("lobby_pos", "chosen_pos_icon"):
+            pos = _s(p.get(key) or "", 16).upper()
+            pos = _POS_ALIAS.get(pos, pos)
+            if pos in POSITIONS:
+                return (POSITIONS.index(pos), oi)
+        return (len(POSITIONS), oi)
+    except Exception:
+        return (len(POSITIONS), 99)
+
+
+def team_json(side, rows, pos_view=True, ahri_lobby=False, champ_select=False, **kw):
     """한 팀 5칸 — 모자라면 빈 칸으로 채운다(웹은 언제나 5칸을 그린다).
     [v84.38.11b id 169] ahri_lobby 면 고정 5라인 강제 정렬 없이 대기실 배치 순서
-    (original_idx) 그대로, 포지션도 선택값 그대로(중복·미선택 포함) 보여준다."""
+    (original_idx) 그대로, 포지션도 선택값 그대로(중복·미선택 포함) 보여준다.
+    [v84.42.12b FixCode-0069] 단, 밴픽창(champ_select) 돌입 시에는 프리셋과 무관하게
+    양 팀 모두 탑·정글·미드·원딜·서폿 순으로 정렬한다."""
     rows = list(rows or [])[:5]
-    if ahri_lobby:
+    if champ_select:
+        rows = sorted(rows, key=_champ_select_key)
+    elif ahri_lobby:
         def _oi(r):
             try: return int((r[0] if isinstance(r, (list, tuple)) else r).get("original_idx", 99))
             except Exception: return 99
@@ -358,7 +386,7 @@ def team_json(side, rows, pos_view=True, ahri_lobby=False, **kw):
     for i in range(5):
         row = rows[i] if i < len(rows) else None
         slot = slot_json(row, side, pos_view=pos_view, ahri_lobby=ahri_lobby, **kw) if row else empty_slot(side)
-        if slot.get("empty") and not ahri_lobby:
+        if slot.get("empty") and (champ_select or not ahri_lobby):
             # 자리는 비어 있어도 포지션 이름은 보여 준다(tkinter 화면과 동일한 느낌)
             slot["pos"] = POSITIONS[i]
             slot["posKey"] = POS_KEY[POSITIONS[i]]
@@ -974,9 +1002,14 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
     kw = dict(kor_to_eng=kor_to_eng, ddragon=ddragon, power_fn=power_fn, icon_base=champ_icon_base,
               tier_fn=tier_fn)
     _ahri_lobby = str(cfg.get("display_preset") or "").lower() == "ahri"   # [v84.38.11b id 169]
-    blue = team_json("blue", gui.get("blue"), pos_view=pos_view, ahri_lobby=_ahri_lobby, lock_champ=lock_champ, **kw)
-    red = team_json("red", gui.get("red"), pos_view=pos_view, ahri_lobby=_ahri_lobby, lock_champ=lock_champ, **kw)
     status = _s(gui.get("status") or "", 120)
+    phase = _phase_of(status)
+    # [v84.42.12b FixCode-0069] 밴픽창에서는 아리 프리셋도 포지션 순 정렬
+    _champ_select = phase == "CHAMPSELECT"
+    blue = team_json("blue", gui.get("blue"), pos_view=pos_view, ahri_lobby=_ahri_lobby,
+                     champ_select=_champ_select, lock_champ=lock_champ, **kw)
+    red = team_json("red", gui.get("red"), pos_view=pos_view, ahri_lobby=_ahri_lobby,
+                    champ_select=_champ_select, lock_champ=lock_champ, **kw)
 
     syn = {}
     for key, title, icon, tone, pill in SYNERGY_CARDS:
@@ -1028,7 +1061,7 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
             "title": "스쿼드해체분석기",
             "user": _s(user, 60),
             "status": status,
-            "phase": _phase_of(status),
+            "phase": phase,
             "bans": _s(gui.get("bans") or "", 80),
             "queue": _s(gui.get("queue") or "", 80),
             "mode": "web" if mode == "web" else "low",
