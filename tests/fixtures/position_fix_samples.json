@@ -1,5 +1,6 @@
 {
  "schema": "position-fix-samples/v1",
+ "puuid_redacted": "2026-12-22 공개 저장소 PUUID 노출 정리 — players[].puuid 실제 값을 합성 UUID로 치환(시험은 동일인 매칭 키로만 사용).",
  "purpose": "분석기 전적 포지션 오기록 버그(5×5 점수표 전역 최적화) 회귀 시험용 고정 샘플. T8-S1(피클) 산출물 — T8-S2 구현·T8-S3 검증이 이 파일을 정답 기준으로 쓴다.",
  "source": {
   "spreadsheet": "스쿼드 내전 비밀노트",
@@ -80,7 +81,7 @@
       {
        "sheet_row": 27468,
        "name": "태 양#맑 음",
-       "puuid": "bca1f7cc-4819-538b-a4d9-9bbcd8a42c51",
+       "puuid": "10000000-0000-4000-8000-000000000001",
        "champion": "암베사",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -171,7 +172,7 @@
       {
        "sheet_row": 27469,
        "name": "프 싱#1210",
-       "puuid": "571b9bb0-8cd9-5b9e-81e6-814b49141ad4",
+       "puuid": "10000000-0000-4000-8000-000000000002",
        "champion": "신짜오",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -249,7 +250,7 @@
       {
        "sheet_row": 27470,
        "name": "Donk#3576",
-       "puuid": "1ca46e38-4ea8-5d52-a406-efd999379d3f",
+       "puuid": "10000000-0000-4000-8000-000000000003",
        "champion": "로크",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -333,7 +334,7 @@
       {
        "sheet_row": 27471,
        "name": "뎁뚜처럼#DeFT",
-       "puuid": "4aa66eba-e75c-5e2e-8981-3451f6f89d18",
+       "puuid": "10000000-0000-4000-8000-000000000004",
        "champion": "유나라",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -422,7 +423,7 @@
       {
        "sheet_row": 27472,
        "name": "맛동산장인  유미#Teana",
-       "puuid": "cac75d28-bc8f-535a-9cba-80d88502dbd1",
+       "puuid": "10000000-0000-4000-8000-000000000005",
        "champion": "알리스타",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -525,7 +526,7 @@
       {
        "sheet_row": 27473,
        "name": "JESTER#QWER",
-       "puuid": "77bb09d0-2c95-596d-885a-3be23112cc76",
+       "puuid": "10000000-0000-4000-8000-000000000006",
        "champion": "오른",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -609,7 +610,7 @@
       {
        "sheet_row": 27474,
        "name": "태 웅#태 웅",
-       "puuid": "fa6d5ea3-c57a-500a-9f4d-c2c1e9265684",
+       "puuid": "10000000-0000-4000-8000-000000000007",
        "champion": "킨드레드",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -698,7 +699,7 @@
       {
        "sheet_row": 27475,
        "name": "지 르#8209",
-       "puuid": "79079bf7-8099-53bc-93f8-ea308ffd9170",
+       "puuid": "10000000-0000-4000-8000-000000000008",
        "champion": "신드라",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -778,7 +779,7 @@
       {
        "sheet_row": 27476,
        "name": "영유아기담당일찐#KR1",
-       "puuid": "d28db0cc-0da2-50f7-86e5-b03378eb4640",
+       "puuid": "10000000-0000-4000-8000-000000000009",
        "champion": "직스",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -864,7 +865,7 @@
       {
        "sheet_row": 27477,
        "name": "건 빡#3004",
-       "puuid": "898843b8-3f65-555f-9dcb-d566ebcd206e",
+       "puuid": "10000000-0000-4000-8000-00000000000a",
        "champion": "뽀삐",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -976,7 +977,7 @@
       {
        "sheet_row": 27338,
        "name": "카페라떼한잔#pppp",
-       "puuid": "c4c8cdc0-24db-5def-9120-c0eae39625cb",
+       "puuid": "10000000-0000-4000-8000-00000000000b",
        "champion": "올라프",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -1068,7 +1069,7 @@
       {
        "sheet_row": 27339,
        "name": "천쇄참월#天鎖斬月1",
-       "puuid": "f691451d-87d3-5db5-94cf-22971436cf70",
+       "puuid": "10000000-0000-4000-8000-00000000000c",
        "champion": "그웬",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -1157,7 +1158,7 @@
       {
        "sheet_row": 27340,
        "name": "택 스#tax",
-       "puuid": "4f8efa45-702e-52f6-88b5-e6c3859449ef",
+       "puuid": "10000000-0000-4000-8000-00000000000d",
        "champion": "오른",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -1246,7 +1247,7 @@
       {
        "sheet_row": 27341,
        "name": "아 라#궁댕이",
-       "puuid": "1197e8f5-daec-5145-854e-a6f73237afc8",
+       "puuid": "10000000-0000-4000-8000-00000000000e",
        "champion": "진",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -1336,7 +1337,7 @@
       {
        "sheet_row": 27342,
        "name": "옴팡이#옴팡지게",
-       "puuid": "1ab95dd3-4e87-5d96-97c8-929b4cc0a7ae",
+       "puuid": "10000000-0000-4000-8000-00000000000f",
        "champion": "스웨인",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -1438,7 +1439,7 @@
       {
        "sheet_row": 27343,
        "name": "덤벼라세상아내겐오직탑라인뿐이다#담께탑탑탑",
-       "puuid": "31e88dc8-bc4a-5b0e-b7f0-9d47bec34024",
+       "puuid": "10000000-0000-4000-8000-000000000010",
        "champion": "트런들",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -1529,7 +1530,7 @@
       {
        "sheet_row": 27344,
        "name": "해 원#해 원",
-       "puuid": "94923fe7-4521-52ed-b143-ee509e386b2b",
+       "puuid": "10000000-0000-4000-8000-000000000011",
        "champion": "피들스틱",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -1612,7 +1613,7 @@
       {
        "sheet_row": 27345,
        "name": "앵무새#키 움",
-       "puuid": "fd30acf7-dfb6-55e3-8ee1-8463244a92d5",
+       "puuid": "10000000-0000-4000-8000-000000000012",
        "champion": "암베사",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -1698,7 +1699,7 @@
       {
        "sheet_row": 27346,
        "name": "한 입#쏘 옥",
-       "puuid": "72e917d7-9f4e-52b2-82ad-8c7d8741ad78",
+       "puuid": "10000000-0000-4000-8000-000000000013",
        "champion": "카이사",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -1788,7 +1789,7 @@
       {
        "sheet_row": 27347,
        "name": "달 비#비 달",
-       "puuid": "9045a0a5-c836-5c5e-baeb-a879ec639cf4",
+       "puuid": "10000000-0000-4000-8000-000000000014",
        "champion": "렐",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -1912,7 +1913,7 @@
       {
        "sheet_row": 28658,
        "name": "탑박이#TBY",
-       "puuid": "31e88dc8-bc4a-5b0e-b7f0-9d47bec34024",
+       "puuid": "10000000-0000-4000-8000-000000000010",
        "champion": "트린다미어",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -1991,7 +1992,7 @@
       {
        "sheet_row": 28659,
        "name": "뀨잉언진#뀨잉뀨잉",
-       "puuid": "c9456c44-7c1e-5fd7-8907-737737772014",
+       "puuid": "10000000-0000-4000-8000-000000000015",
        "champion": "리 신",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -2073,7 +2074,7 @@
       {
        "sheet_row": 28660,
        "name": "삼겹살맛있더라#KR1",
-       "puuid": "78b31098-ad76-51b0-afac-616c7086f958",
+       "puuid": "10000000-0000-4000-8000-000000000016",
        "champion": "오리아나",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -2163,7 +2164,7 @@
       {
        "sheet_row": 28661,
        "name": "옴팡이#옴팡지게",
-       "puuid": "1ab95dd3-4e87-5d96-97c8-929b4cc0a7ae",
+       "puuid": "10000000-0000-4000-8000-00000000000f",
        "champion": "세나",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -2241,7 +2242,7 @@
       {
        "sheet_row": 28662,
        "name": "Apieu0#부러져요",
-       "puuid": "88b9f221-d8c1-5594-a2f8-820fe8a4050c",
+       "puuid": "10000000-0000-4000-8000-000000000017",
        "champion": "알리스타",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -2331,7 +2332,7 @@
       {
        "sheet_row": 28663,
        "name": "프 싱#1210",
-       "puuid": "571b9bb0-8cd9-5b9e-81e6-814b49141ad4",
+       "puuid": "10000000-0000-4000-8000-000000000002",
        "champion": "볼리베어",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -2421,7 +2422,7 @@
       {
        "sheet_row": 28664,
        "name": "태 웅#태 웅",
-       "puuid": "fa6d5ea3-c57a-500a-9f4d-c2c1e9265684",
+       "puuid": "10000000-0000-4000-8000-000000000007",
        "champion": "탈론",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -2504,7 +2505,7 @@
       {
        "sheet_row": 28665,
        "name": "CCP OUT#멸공의횃불",
-       "puuid": "010b41ee-bb6c-5740-a846-ca801e388942",
+       "puuid": "10000000-0000-4000-8000-000000000018",
        "champion": "사일러스",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -2593,7 +2594,7 @@
       {
        "sheet_row": 28666,
        "name": "Gyuse0k#KR1",
-       "puuid": "1d7539b5-5566-57d4-b9cd-5158923a589d",
+       "puuid": "10000000-0000-4000-8000-000000000019",
        "champion": "스몰더",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -2682,7 +2683,7 @@
       {
        "sheet_row": 28667,
        "name": "그냥해#1230",
-       "puuid": "aa91628d-1def-593d-862a-968b8287a439",
+       "puuid": "10000000-0000-4000-8000-00000000001a",
        "champion": "질리언",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -2799,7 +2800,7 @@
       {
        "sheet_row": 27828,
        "name": "수화은연#2001",
-       "puuid": "702dbc2f-105c-5ec9-b414-b980ad393153",
+       "puuid": "10000000-0000-4000-8000-00000000001b",
        "champion": "나르",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -2883,7 +2884,7 @@
       {
        "sheet_row": 27829,
        "name": "조선제일하리보#개조심",
-       "puuid": "ce01c0d8-8ebf-57c1-b433-88aa89739103",
+       "puuid": "10000000-0000-4000-8000-00000000001c",
        "champion": "자크",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -2971,7 +2972,7 @@
       {
        "sheet_row": 27830,
        "name": "수직낙하 하는중#KR1",
-       "puuid": "d4ed9d18-939c-549c-92bc-c2accb63a5f0",
+       "puuid": "10000000-0000-4000-8000-00000000001d",
        "champion": "르블랑",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -3060,7 +3061,7 @@
       {
        "sheet_row": 27831,
        "name": "The First Snow#KR1",
-       "puuid": "9698fdaf-6098-5b6c-80f4-e1b06071009c",
+       "puuid": "10000000-0000-4000-8000-00000000001e",
        "champion": "애쉬",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -3149,7 +3150,7 @@
       {
        "sheet_row": 27832,
        "name": "Gyuse0k#KR1",
-       "puuid": "1d7539b5-5566-57d4-b9cd-5158923a589d",
+       "puuid": "10000000-0000-4000-8000-000000000019",
        "champion": "파이크",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -3250,7 +3251,7 @@
       {
        "sheet_row": 27833,
        "name": "악 진#KR1",
-       "puuid": "015afc84-5281-50ca-bbd0-3773fe9d3b2f",
+       "puuid": "10000000-0000-4000-8000-00000000001f",
        "champion": "암베사",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -3339,7 +3340,7 @@
       {
        "sheet_row": 27834,
        "name": "Siah K#KR1",
-       "puuid": "b5380629-d74b-5796-8e72-98a060d864de",
+       "puuid": "10000000-0000-4000-8000-000000000020",
        "champion": "키아나",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -3428,7 +3429,7 @@
       {
        "sheet_row": 27835,
        "name": "브론즈장인신지드#KR1",
-       "puuid": "6a4f5512-0b22-5bd1-ae85-8d8c07d751ab",
+       "puuid": "10000000-0000-4000-8000-000000000021",
        "champion": "흐웨이",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -3517,7 +3518,7 @@
       {
        "sheet_row": 27836,
        "name": "집중겜#집중겜",
-       "puuid": "48a9676c-6f4a-5dfb-9a36-fca24b95153a",
+       "puuid": "10000000-0000-4000-8000-000000000022",
        "champion": "직스",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -3608,7 +3609,7 @@
       {
        "sheet_row": 27837,
        "name": "RayB#별이된기억",
-       "puuid": "bc7d9161-a7d7-559a-9a9f-ac3c63c6e84d",
+       "puuid": "10000000-0000-4000-8000-000000000023",
        "champion": "라칸",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -3731,7 +3732,7 @@
       {
        "sheet_row": 28008,
        "name": "Widersehen#KR1",
-       "puuid": "8b943eb7-ef9c-5069-975e-974d9d05f771",
+       "puuid": "10000000-0000-4000-8000-000000000024",
        "champion": "나피리",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -3806,7 +3807,7 @@
       {
        "sheet_row": 28009,
        "name": "악 진#KR1",
-       "puuid": "015afc84-5281-50ca-bbd0-3773fe9d3b2f",
+       "puuid": "10000000-0000-4000-8000-00000000001f",
        "champion": "암베사",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -3879,7 +3880,7 @@
       {
        "sheet_row": 28010,
        "name": "CCP OUT#멸공의횃불",
-       "puuid": "010b41ee-bb6c-5740-a846-ca801e388942",
+       "puuid": "10000000-0000-4000-8000-000000000018",
        "champion": "노틸러스",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -3961,7 +3962,7 @@
       {
        "sheet_row": 28011,
        "name": "허거덩#최대4강",
-       "puuid": "33d4446b-a1b9-5b44-ae8a-2009b77218d4",
+       "puuid": "10000000-0000-4000-8000-000000000025",
        "champion": "자야",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -4040,7 +4041,7 @@
       {
        "sheet_row": 28012,
        "name": "RayB#별이된기억",
-       "puuid": "bc7d9161-a7d7-559a-9a9f-ac3c63c6e84d",
+       "puuid": "10000000-0000-4000-8000-000000000023",
        "champion": "라칸",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -4132,7 +4133,7 @@
       {
        "sheet_row": 28013,
        "name": "프 싱#1210",
-       "puuid": "571b9bb0-8cd9-5b9e-81e6-814b49141ad4",
+       "puuid": "10000000-0000-4000-8000-000000000002",
        "champion": "볼리베어",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -4214,7 +4215,7 @@
       {
        "sheet_row": 28014,
        "name": "Carter#III",
-       "puuid": "108ad62e-8642-5e2e-88b4-f0cc8b19efa4",
+       "puuid": "10000000-0000-4000-8000-000000000026",
        "champion": "바이",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -4296,7 +4297,7 @@
       {
        "sheet_row": 28015,
        "name": "앵무새#키 움",
-       "puuid": "fd30acf7-dfb6-55e3-8ee1-8463244a92d5",
+       "puuid": "10000000-0000-4000-8000-000000000012",
        "champion": "요네",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -4375,7 +4376,7 @@
       {
        "sheet_row": 28016,
        "name": "옴팡이#옴팡지게",
-       "puuid": "1ab95dd3-4e87-5d96-97c8-929b4cc0a7ae",
+       "puuid": "10000000-0000-4000-8000-00000000000f",
        "champion": "세나",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -4455,7 +4456,7 @@
       {
        "sheet_row": 28017,
        "name": "해 원#해 원",
-       "puuid": "94923fe7-4521-52ed-b143-ee509e386b2b",
+       "puuid": "10000000-0000-4000-8000-000000000011",
        "champion": "레오나",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -4561,7 +4562,7 @@
       {
        "sheet_row": 27198,
        "name": "백호 크왕크왕#KR2",
-       "puuid": "e8ca3729-58ac-556f-901e-ce87a1c4eb70",
+       "puuid": "10000000-0000-4000-8000-000000000027",
        "champion": "문도 박사",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -4632,7 +4633,7 @@
       {
        "sheet_row": 27199,
        "name": "데이비드 마르티네즈#사이버펑크",
-       "puuid": "a50c5771-ebec-5181-816f-48216369c1fd",
+       "puuid": "10000000-0000-4000-8000-000000000028",
        "champion": "나피리",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -4720,7 +4721,7 @@
       {
        "sheet_row": 27200,
        "name": "재현본인#itsme",
-       "puuid": "22a8909d-7f13-5a78-8ea3-a969ea03286f",
+       "puuid": "10000000-0000-4000-8000-000000000029",
        "champion": "아리",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -4803,7 +4804,7 @@
       {
        "sheet_row": 27201,
        "name": "시식코너에서훔쳐먹다가걸린엄준식#6974",
-       "puuid": "bea1feda-8c6f-517f-9c55-eecd4caa5ed4",
+       "puuid": "10000000-0000-4000-8000-00000000002a",
        "champion": "제리",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -4873,7 +4874,7 @@
       {
        "sheet_row": 27202,
        "name": "조이롱#KR1",
-       "puuid": "70ace3e8-9c62-5b2c-8be9-dabde3cf6727",
+       "puuid": "10000000-0000-4000-8000-00000000002b",
        "champion": "라칸",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -4956,7 +4957,7 @@
       {
        "sheet_row": 27203,
        "name": "모근이#KR1",
-       "puuid": "5e13fc05-ff0c-5435-80dd-63bbd252f467",
+       "puuid": "10000000-0000-4000-8000-00000000002c",
        "champion": "레넥톤",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -5039,7 +5040,7 @@
       {
        "sheet_row": 27204,
        "name": "난 오늘만 살아# e2",
-       "puuid": "e25a31d2-835a-56f0-9cce-fd4438f88124",
+       "puuid": "10000000-0000-4000-8000-00000000002d",
        "champion": "릴리아",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -5122,7 +5123,7 @@
       {
        "sheet_row": 27205,
        "name": "우 거#우 거",
-       "puuid": "7e2bfe82-2409-5da9-968b-246723d3b167",
+       "puuid": "10000000-0000-4000-8000-00000000002e",
        "champion": "요네",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -5211,7 +5212,7 @@
       {
        "sheet_row": 27206,
        "name": "piacerd amor#KR1",
-       "puuid": "7a8ba539-7e36-5ebc-8c84-affc83acb409",
+       "puuid": "10000000-0000-4000-8000-00000000002f",
        "champion": "스몰더",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -5290,7 +5291,7 @@
       {
        "sheet_row": 27207,
        "name": "김야옹#냥냥냥냥",
-       "puuid": "1f538f56-a518-52c5-bb47-38b1b42846d6",
+       "puuid": "10000000-0000-4000-8000-000000000030",
        "champion": "바드",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -5406,7 +5407,7 @@
       {
        "sheet_row": 27038,
        "name": "카페라떼한잔#pppp",
-       "puuid": "c4c8cdc0-24db-5def-9120-c0eae39625cb",
+       "puuid": "10000000-0000-4000-8000-00000000000b",
        "champion": "올라프",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -5484,7 +5485,7 @@
       {
        "sheet_row": 27039,
        "name": "천쇄참월#天鎖斬月1",
-       "puuid": "f691451d-87d3-5db5-94cf-22971436cf70",
+       "puuid": "10000000-0000-4000-8000-00000000000c",
        "champion": "판테온",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -5560,7 +5561,7 @@
       {
        "sheet_row": 27040,
        "name": "옴팡이#옴팡지게",
-       "puuid": "1ab95dd3-4e87-5d96-97c8-929b4cc0a7ae",
+       "puuid": "10000000-0000-4000-8000-00000000000f",
        "champion": "빅토르",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -5643,7 +5644,7 @@
       {
        "sheet_row": 27041,
        "name": "아 라#궁댕이",
-       "puuid": "1197e8f5-daec-5145-854e-a6f73237afc8",
+       "puuid": "10000000-0000-4000-8000-00000000000e",
        "champion": "이즈리얼",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -5732,7 +5733,7 @@
       {
        "sheet_row": 27042,
        "name": "택 스#tax",
-       "puuid": "4f8efa45-702e-52f6-88b5-e6c3859449ef",
+       "puuid": "10000000-0000-4000-8000-00000000000d",
        "champion": "브라움",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -5821,7 +5822,7 @@
       {
        "sheet_row": 27043,
        "name": "朴可濫#520",
-       "puuid": "ce685c59-9437-57f2-b939-e58f742df2f2",
+       "puuid": "10000000-0000-4000-8000-000000000031",
        "champion": "암베사",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -5905,7 +5906,7 @@
       {
        "sheet_row": 27044,
        "name": "짜요짜요3개#복숭아2개",
-       "puuid": "5708129d-dd4f-57dc-9a14-afdb8e35b2ba",
+       "puuid": "10000000-0000-4000-8000-000000000032",
        "champion": "키아나",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -5988,7 +5989,7 @@
       {
        "sheet_row": 27045,
        "name": "chan#00428",
-       "puuid": "c018a7f1-f5a5-57df-abdc-52c239db62b4",
+       "puuid": "10000000-0000-4000-8000-000000000033",
        "champion": "로크",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -6071,7 +6072,7 @@
       {
        "sheet_row": 27046,
        "name": "아지타마고#730",
-       "puuid": "ebd79b62-2c9c-5a47-ba88-c2f89c38fbda",
+       "puuid": "10000000-0000-4000-8000-000000000034",
        "champion": "칼리스타",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -6160,7 +6161,7 @@
       {
        "sheet_row": 27047,
        "name": "응애아가#희희희",
-       "puuid": "88825134-da1d-54e5-9521-f932da330d33",
+       "puuid": "10000000-0000-4000-8000-000000000035",
        "champion": "레나타 글라스크",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -6276,7 +6277,7 @@
       {
        "sheet_row": 27188,
        "name": "모근이#KR1",
-       "puuid": "5e13fc05-ff0c-5435-80dd-63bbd252f467",
+       "puuid": "10000000-0000-4000-8000-00000000002c",
        "champion": "사이온",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -6367,7 +6368,7 @@
       {
        "sheet_row": 27189,
        "name": "난 오늘만 살아# e2",
-       "puuid": "e25a31d2-835a-56f0-9cce-fd4438f88124",
+       "puuid": "10000000-0000-4000-8000-00000000002d",
        "champion": "리 신",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -6455,7 +6456,7 @@
       {
        "sheet_row": 27190,
        "name": "우 거#우 거",
-       "puuid": "7e2bfe82-2409-5da9-968b-246723d3b167",
+       "puuid": "10000000-0000-4000-8000-00000000002e",
        "champion": "카사딘",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -6544,7 +6545,7 @@
       {
        "sheet_row": 27191,
        "name": "piacerd amor#KR1",
-       "puuid": "7a8ba539-7e36-5ebc-8c84-affc83acb409",
+       "puuid": "10000000-0000-4000-8000-00000000002f",
        "champion": "신드라",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -6624,7 +6625,7 @@
       {
        "sheet_row": 27192,
        "name": "김야옹#냥냥냥냥",
-       "puuid": "1f538f56-a518-52c5-bb47-38b1b42846d6",
+       "puuid": "10000000-0000-4000-8000-000000000030",
        "champion": "피들스틱",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -6725,7 +6726,7 @@
       {
        "sheet_row": 27193,
        "name": "재현본인#itsme",
-       "puuid": "22a8909d-7f13-5a78-8ea3-a969ea03286f",
+       "puuid": "10000000-0000-4000-8000-000000000029",
        "champion": "모데카이저",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -6815,7 +6816,7 @@
       {
        "sheet_row": 27194,
        "name": "데이비드 마르티네즈#사이버펑크",
-       "puuid": "a50c5771-ebec-5181-816f-48216369c1fd",
+       "puuid": "10000000-0000-4000-8000-000000000028",
        "champion": "오공",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -6897,7 +6898,7 @@
       {
        "sheet_row": 27195,
        "name": "백호 크왕크왕#KR2",
-       "puuid": "e8ca3729-58ac-556f-901e-ce87a1c4eb70",
+       "puuid": "10000000-0000-4000-8000-000000000027",
        "champion": "카타리나",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -6986,7 +6987,7 @@
       {
        "sheet_row": 27196,
        "name": "시식코너에서훔쳐먹다가걸린엄준식#6974",
-       "puuid": "bea1feda-8c6f-517f-9c55-eecd4caa5ed4",
+       "puuid": "10000000-0000-4000-8000-00000000002a",
        "champion": "카이사",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -7075,7 +7076,7 @@
       {
        "sheet_row": 27197,
        "name": "조이롱#KR1",
-       "puuid": "70ace3e8-9c62-5b2c-8be9-dabde3cf6727",
+       "puuid": "10000000-0000-4000-8000-00000000002b",
        "champion": "쓰레쉬",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -7196,7 +7197,7 @@
       {
        "sheet_row": 27838,
        "name": "수화은연#2001",
-       "puuid": "702dbc2f-105c-5ec9-b414-b980ad393153",
+       "puuid": "10000000-0000-4000-8000-00000000001b",
        "champion": "제이스",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -7280,7 +7281,7 @@
       {
        "sheet_row": 27839,
        "name": "조선제일하리보#개조심",
-       "puuid": "ce01c0d8-8ebf-57c1-b433-88aa89739103",
+       "puuid": "10000000-0000-4000-8000-00000000001c",
        "champion": "람머스",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -7362,7 +7363,7 @@
       {
        "sheet_row": 27840,
        "name": "수직낙하 하는중#KR1",
-       "puuid": "d4ed9d18-939c-549c-92bc-c2accb63a5f0",
+       "puuid": "10000000-0000-4000-8000-00000000001d",
        "champion": "빅토르",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -7451,7 +7452,7 @@
       {
        "sheet_row": 27841,
        "name": "Gyuse0k#KR1",
-       "puuid": "1d7539b5-5566-57d4-b9cd-5158923a589d",
+       "puuid": "10000000-0000-4000-8000-000000000019",
        "champion": "카이사",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -7540,7 +7541,7 @@
       {
        "sheet_row": 27842,
        "name": "The First Snow#KR1",
-       "puuid": "9698fdaf-6098-5b6c-80f4-e1b06071009c",
+       "puuid": "10000000-0000-4000-8000-00000000001e",
        "champion": "레오나",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -7641,7 +7642,7 @@
       {
        "sheet_row": 27843,
        "name": "악 진#KR1",
-       "puuid": "015afc84-5281-50ca-bbd0-3773fe9d3b2f",
+       "puuid": "10000000-0000-4000-8000-00000000001f",
        "champion": "라이즈",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -7725,7 +7726,7 @@
       {
        "sheet_row": 27844,
        "name": "Siah K#KR1",
-       "puuid": "b5380629-d74b-5796-8e72-98a060d864de",
+       "puuid": "10000000-0000-4000-8000-000000000020",
        "champion": "리 신",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -7807,7 +7808,7 @@
       {
        "sheet_row": 27845,
        "name": "브론즈장인신지드#KR1",
-       "puuid": "6a4f5512-0b22-5bd1-ae85-8d8c07d751ab",
+       "puuid": "10000000-0000-4000-8000-000000000021",
        "champion": "질리언",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -7896,7 +7897,7 @@
       {
        "sheet_row": 27846,
        "name": "집중겜#집중겜",
-       "puuid": "48a9676c-6f4a-5dfb-9a36-fca24b95153a",
+       "puuid": "10000000-0000-4000-8000-000000000022",
        "champion": "유나라",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -7985,7 +7986,7 @@
       {
        "sheet_row": 27847,
        "name": "RayB#별이된기억",
-       "puuid": "bc7d9161-a7d7-559a-9a9f-ac3c63c6e84d",
+       "puuid": "10000000-0000-4000-8000-000000000023",
        "champion": "노틸러스",
        "recorded_position": "UNKNOWN",
        "recorded_position_raw": "선택안함",
@@ -8101,7 +8102,7 @@
       {
        "sheet_row": 27398,
        "name": "수화은연#2001",
-       "puuid": "702dbc2f-105c-5ec9-b414-b980ad393153",
+       "puuid": "10000000-0000-4000-8000-00000000001b",
        "champion": "제이스",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -8191,7 +8192,7 @@
       {
        "sheet_row": 27399,
        "name": "조선제일하리보#개조심",
-       "puuid": "ce01c0d8-8ebf-57c1-b433-88aa89739103",
+       "puuid": "10000000-0000-4000-8000-00000000001c",
        "champion": "람머스",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -8279,7 +8280,7 @@
       {
        "sheet_row": 27400,
        "name": "수직낙하 하는중#KR1",
-       "puuid": "d4ed9d18-939c-549c-92bc-c2accb63a5f0",
+       "puuid": "10000000-0000-4000-8000-00000000001d",
        "champion": "빅토르",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -8368,7 +8369,7 @@
       {
        "sheet_row": 27401,
        "name": "The First Snow#KR1",
-       "puuid": "9698fdaf-6098-5b6c-80f4-e1b06071009c",
+       "puuid": "10000000-0000-4000-8000-00000000001e",
        "champion": "미스 포츈",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -8457,7 +8458,7 @@
       {
        "sheet_row": 27402,
        "name": "Gyuse0k#KR1",
-       "puuid": "1d7539b5-5566-57d4-b9cd-5158923a589d",
+       "puuid": "10000000-0000-4000-8000-000000000019",
        "champion": "탐 켄치",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -8552,7 +8553,7 @@
       {
        "sheet_row": 27403,
        "name": "영구의행복한세상#1417",
-       "puuid": "3db5aa62-fe0a-57b0-89a7-acb3792b5ce8",
+       "puuid": "10000000-0000-4000-8000-000000000036",
        "champion": "사이온",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -8630,7 +8631,7 @@
       {
        "sheet_row": 27404,
        "name": "단단묵직#디펜더",
-       "puuid": "3e583936-ec9b-5f86-a923-77adcd637241",
+       "puuid": "10000000-0000-4000-8000-000000000037",
        "champion": "릴리아",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -8718,7 +8719,7 @@
       {
        "sheet_row": 27405,
        "name": "착 부#KR1",
-       "puuid": "454320a7-8c33-58cc-a8ce-300dd2f3c4b9",
+       "puuid": "10000000-0000-4000-8000-000000000038",
        "champion": "라이즈",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -8807,7 +8808,7 @@
       {
        "sheet_row": 27406,
        "name": "wei ha#KR33",
-       "puuid": "5b3bf88d-076a-5339-9317-e6e1ba821cad",
+       "puuid": "10000000-0000-4000-8000-000000000039",
        "champion": "카이사",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -8890,7 +8891,7 @@
       {
        "sheet_row": 27407,
        "name": "앙앵모르딱#앵모딱",
-       "puuid": "9cf20ad8-ea37-5c6b-a6f7-3b5d69dce526",
+       "puuid": "10000000-0000-4000-8000-00000000003a",
        "champion": "쓰레쉬",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -9005,7 +9006,7 @@
       {
        "sheet_row": 29948,
        "name": "마루호두#0820",
-       "puuid": "1a8e5dce-14bb-58af-8748-1a4e1b44e5d7",
+       "puuid": "10000000-0000-4000-8000-00000000003b",
        "champion": "진",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -9094,7 +9095,7 @@
       {
        "sheet_row": 29949,
        "name": "병장고양이#냐 옹",
-       "puuid": "789f64d5-d86e-57d8-9f4c-3fcb1b920007",
+       "puuid": "10000000-0000-4000-8000-00000000003c",
        "champion": "말파이트",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -9183,7 +9184,7 @@
       {
        "sheet_row": 29950,
        "name": "맨헤라공원팬티도둑#123",
-       "puuid": "a7fe1bb4-32ca-51b2-9048-183e2cb1cce7",
+       "puuid": "10000000-0000-4000-8000-00000000003d",
        "champion": "누누와 윌럼프",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -9265,7 +9266,7 @@
       {
        "sheet_row": 29951,
        "name": "옴팡이#옴팡지게",
-       "puuid": "1ab95dd3-4e87-5d96-97c8-929b4cc0a7ae",
+       "puuid": "10000000-0000-4000-8000-00000000000f",
        "champion": "야스오",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -9354,7 +9355,7 @@
       {
        "sheet_row": 29952,
        "name": "Hide on bush#K R1",
-       "puuid": "64592427-a02c-5c50-b685-b08fe90244cb",
+       "puuid": "10000000-0000-4000-8000-00000000003e",
        "champion": "럭스",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -9450,7 +9451,7 @@
       {
        "sheet_row": 29953,
        "name": "정글위치생각해요#4028",
-       "puuid": "b374355f-b65d-52fe-990b-5e6accd3ae9c",
+       "puuid": "10000000-0000-4000-8000-00000000003f",
        "champion": "그라가스",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -9527,7 +9528,7 @@
       {
        "sheet_row": 29954,
        "name": "뀨잉언진#뀨잉뀨잉",
-       "puuid": "c9456c44-7c1e-5fd7-8907-737737772014",
+       "puuid": "10000000-0000-4000-8000-000000000015",
        "champion": "리 신",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -9597,7 +9598,7 @@
       {
        "sheet_row": 29955,
        "name": "Widersehen#KR1",
-       "puuid": "8b943eb7-ef9c-5069-975e-974d9d05f771",
+       "puuid": "10000000-0000-4000-8000-000000000024",
        "champion": "다이애나",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -9680,7 +9681,7 @@
       {
        "sheet_row": 29956,
        "name": "아 라#궁댕이",
-       "puuid": "1197e8f5-daec-5145-854e-a6f73237afc8",
+       "puuid": "10000000-0000-4000-8000-00000000000e",
        "champion": "케이틀린",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -9757,7 +9758,7 @@
       {
        "sheet_row": 29957,
        "name": "We are Together#빌리버",
-       "puuid": "bc7d9161-a7d7-559a-9a9f-ac3c63c6e84d",
+       "puuid": "10000000-0000-4000-8000-000000000023",
        "champion": "아무무",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -9872,7 +9873,7 @@
       {
        "sheet_row": 29958,
        "name": "발목에모기물림#KR1",
-       "puuid": "aa89211b-8e58-50dd-96a7-e9821eddcaae",
+       "puuid": "10000000-0000-4000-8000-000000000040",
        "champion": "블라디미르",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -9955,7 +9956,7 @@
       {
        "sheet_row": 29959,
        "name": "쭌 생#kr2",
-       "puuid": "3712c3ab-a24a-5bf1-85c1-b92c4d68e907",
+       "puuid": "10000000-0000-4000-8000-000000000041",
        "champion": "판테온",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -10043,7 +10044,7 @@
       {
        "sheet_row": 29960,
        "name": "일단즐겨#아님말고",
-       "puuid": "a2cff7d6-9172-5eb9-aa2d-56c3f2b0182f",
+       "puuid": "10000000-0000-4000-8000-000000000042",
        "champion": "벡스",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -10126,7 +10127,7 @@
       {
        "sheet_row": 29961,
        "name": "하투물범#8939",
-       "puuid": "396f0299-e710-5df9-b7d9-6e16fe69b0e9",
+       "puuid": "10000000-0000-4000-8000-000000000043",
        "champion": "케이틀린",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -10209,7 +10210,7 @@
       {
        "sheet_row": 29962,
        "name": "박로로#KR2",
-       "puuid": "5c8dbe32-103b-5674-85ef-7b44c9325441",
+       "puuid": "10000000-0000-4000-8000-000000000044",
        "champion": "뽀삐",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -10298,7 +10299,7 @@
       {
        "sheet_row": 29963,
        "name": "아빠차뽑았다#널데리러가",
-       "puuid": "5adc0014-50cc-56fc-aa5a-7efaef973394",
+       "puuid": "10000000-0000-4000-8000-000000000045",
        "champion": "문도 박사",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -10387,7 +10388,7 @@
       {
        "sheet_row": 29964,
        "name": "돌가누#KR1",
-       "puuid": "bb469b51-a893-53a7-a878-11bc16214a2e",
+       "puuid": "10000000-0000-4000-8000-000000000046",
        "champion": "사일러스",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -10475,7 +10476,7 @@
       {
        "sheet_row": 29965,
        "name": "탑박이#TBY",
-       "puuid": "31e88dc8-bc4a-5b0e-b7f0-9d47bec34024",
+       "puuid": "10000000-0000-4000-8000-000000000010",
        "champion": "트린다미어",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -10560,7 +10561,7 @@
       {
        "sheet_row": 29966,
        "name": "JESTER#QWER",
-       "puuid": "77bb09d0-2c95-596d-885a-3be23112cc76",
+       "puuid": "10000000-0000-4000-8000-000000000006",
        "champion": "루시안",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -10643,7 +10644,7 @@
       {
        "sheet_row": 29967,
        "name": "메가 동인#KR1",
-       "puuid": "8daa88f2-5078-56cb-ae16-3da35dfa6ab4",
+       "puuid": "10000000-0000-4000-8000-000000000047",
        "champion": "나미",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -10765,7 +10766,7 @@
       {
        "sheet_row": 29888,
        "name": "마루호두#0820",
-       "puuid": "1a8e5dce-14bb-58af-8748-1a4e1b44e5d7",
+       "puuid": "10000000-0000-4000-8000-00000000003b",
        "champion": "릴리아",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -10854,7 +10855,7 @@
       {
        "sheet_row": 29889,
        "name": "발목에모기물림#KR1",
-       "puuid": "aa89211b-8e58-50dd-96a7-e9821eddcaae",
+       "puuid": "10000000-0000-4000-8000-000000000040",
        "champion": "블라디미르",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -10937,7 +10938,7 @@
       {
        "sheet_row": 29890,
        "name": "일단즐겨#아님말고",
-       "puuid": "a2cff7d6-9172-5eb9-aa2d-56c3f2b0182f",
+       "puuid": "10000000-0000-4000-8000-000000000042",
        "champion": "녹턴",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -11026,7 +11027,7 @@
       {
        "sheet_row": 29891,
        "name": "맨헤라공원팬티도둑#123",
-       "puuid": "a7fe1bb4-32ca-51b2-9048-183e2cb1cce7",
+       "puuid": "10000000-0000-4000-8000-00000000003d",
        "champion": "코르키",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -11115,7 +11116,7 @@
       {
        "sheet_row": 29892,
        "name": "We are Together#빌리버",
-       "puuid": "bc7d9161-a7d7-559a-9a9f-ac3c63c6e84d",
+       "puuid": "10000000-0000-4000-8000-000000000023",
        "champion": "렐",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -11217,7 +11218,7 @@
       {
        "sheet_row": 29893,
        "name": "허거덩#최대4강",
-       "puuid": "33d4446b-a1b9-5b44-ae8a-2009b77218d4",
+       "puuid": "10000000-0000-4000-8000-000000000025",
        "champion": "잭스",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -11300,7 +11301,7 @@
       {
        "sheet_row": 29894,
        "name": "Siah K#KR1",
-       "puuid": "b5380629-d74b-5796-8e72-98a060d864de",
+       "puuid": "10000000-0000-4000-8000-000000000020",
        "champion": "사일러스",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -11388,7 +11389,7 @@
       {
        "sheet_row": 29895,
        "name": "asdfasa#KR1",
-       "puuid": "b48f25d6-61a5-562c-b1c0-9ce7ba9d8b0e",
+       "puuid": "10000000-0000-4000-8000-000000000048",
        "champion": "요네",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -11471,7 +11472,7 @@
       {
        "sheet_row": 29896,
        "name": "배불배불#꼬르륵",
-       "puuid": "04bae512-786a-57b8-9080-f818034e533f",
+       "puuid": "10000000-0000-4000-8000-000000000049",
        "champion": "진",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -11560,7 +11561,7 @@
       {
        "sheet_row": 29897,
        "name": "아 라#궁댕이",
-       "puuid": "1197e8f5-daec-5145-854e-a6f73237afc8",
+       "puuid": "10000000-0000-4000-8000-00000000000e",
        "champion": "니코",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -11683,7 +11684,7 @@
       {
        "sheet_row": 23949,
        "name": "스트레스 많이 받을거야#생각난다",
-       "puuid": "8220c91a-b6e7-5fdb-98de-27a41dbee0a8",
+       "puuid": "10000000-0000-4000-8000-00000000004a",
        "champion": "제드",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -11773,7 +11774,7 @@
       {
        "sheet_row": 23950,
        "name": "맨헤라공원팬티도둑#123",
-       "puuid": "a7fe1bb4-32ca-51b2-9048-183e2cb1cce7",
+       "puuid": "10000000-0000-4000-8000-00000000003d",
        "champion": "리 신",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -11861,7 +11862,7 @@
       {
        "sheet_row": 23951,
        "name": "허거덩#최대4강",
-       "puuid": "33d4446b-a1b9-5b44-ae8a-2009b77218d4",
+       "puuid": "10000000-0000-4000-8000-000000000025",
        "champion": "제라스",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -11950,7 +11951,7 @@
       {
        "sheet_row": 23952,
        "name": "신 림#0609",
-       "puuid": "26583f10-50a4-5f03-b49b-8c3d8acfac5d",
+       "puuid": "10000000-0000-4000-8000-00000000004b",
        "champion": "진",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -12027,7 +12028,7 @@
       {
        "sheet_row": 23953,
        "name": "많이 도움 된다#수영이",
-       "puuid": "e3c597ca-0783-59c7-8de1-0090ad64a6de",
+       "puuid": "10000000-0000-4000-8000-00000000004c",
        "champion": "스웨인",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",
@@ -12128,7 +12129,7 @@
       {
        "sheet_row": 23948,
        "name": "지천명#붉은머플러",
-       "puuid": "0a7b4119-42e6-502f-afa3-80e33dde1025",
+       "puuid": "10000000-0000-4000-8000-00000000004d",
        "champion": "시비르",
        "recorded_position": "ADC",
        "recorded_position_raw": "원딜",
@@ -12217,7 +12218,7 @@
       {
        "sheet_row": 23954,
        "name": "흰머리챔만한다#KR2",
-       "puuid": "f908bfd8-9fbd-550c-adc8-438846fc3219",
+       "puuid": "10000000-0000-4000-8000-00000000004e",
        "champion": "리븐",
        "recorded_position": "TOP",
        "recorded_position_raw": "탑",
@@ -12300,7 +12301,7 @@
       {
        "sheet_row": 23955,
        "name": "단단묵직#디펜더",
-       "puuid": "3e583936-ec9b-5f86-a923-77adcd637241",
+       "puuid": "10000000-0000-4000-8000-000000000037",
        "champion": "초가스",
        "recorded_position": "JUNGLE",
        "recorded_position_raw": "정글",
@@ -12388,7 +12389,7 @@
       {
        "sheet_row": 23956,
        "name": "태 희#태 희",
-       "puuid": "d18ec7c7-d61a-58b8-98d9-ee36e9b5ce58",
+       "puuid": "10000000-0000-4000-8000-00000000004f",
        "champion": "키아나",
        "recorded_position": "MID",
        "recorded_position_raw": "미드",
@@ -12477,7 +12478,7 @@
       {
        "sheet_row": 23957,
        "name": "Gyuse0k#KR1",
-       "puuid": "1d7539b5-5566-57d4-b9cd-5158923a589d",
+       "puuid": "10000000-0000-4000-8000-000000000019",
        "champion": "르블랑",
        "recorded_position": "SUPPORT",
        "recorded_position_raw": "서폿",

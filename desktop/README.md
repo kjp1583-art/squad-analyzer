@@ -49,3 +49,7 @@ GitHub 저장소 Secrets 에서 값을 주입해 빌드합니다. 로컬 빌드�
 
 - Discord 내전 큐봇은 별도의 비공개 저장소에 있습니다.
 - op.gg 스타일 전적검색 사이트(`index.html`)는 이 저장소의 GitHub Pages 로 제공됩니다.
+
+## 법적 고지
+
+SQUAD.GG isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
