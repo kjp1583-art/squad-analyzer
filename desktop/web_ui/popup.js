@@ -2567,8 +2567,11 @@
     }).join('');
     const next = nextIdx >= 0 ? items[nextIdx] : null;
     const head = briefHeadHtml(clock, next);
-    const subTabs = BRIEF_TABS.map(([k, l]) =>
-      `<button class="gp-chip${sel.indexOf(k) >= 0 ? ' is-on' : ''}" type="button" data-gbrief="${k}" aria-pressed="${sel.indexOf(k) >= 0}">${l}</button>`).join('');
+    // [v84.42.08b FixCode-0066] 오브젝트 6종 칩에만 카테고리 클래스 — 전체·미니맵은 기존 금색 유지
+    const subTabs = BRIEF_TABS.map(([k, l]) => {
+      const chipCls = ['cannon', 'crab', 'grub', 'herald', 'baron', 'dragon'].indexOf(k) >= 0 ? ' gb-chip-' + k : '';
+      return `<button class="gp-chip${chipCls}${sel.indexOf(k) >= 0 ? ' is-on' : ''}" type="button" data-gbrief="${k}" aria-pressed="${sel.indexOf(k) >= 0}">${l}</button>`;
+    }).join('');
     return `<div class="gp-chips gb-tabs" role="tablist" aria-label="브리핑 종류">${subTabs}</div>`
       + `<p class="gp-objective gb-head"><span class="gb-head-main">${head}</span><span class="gb-clock">${clock.live ? '인게임' : '대기 중'} ${briefClockText(clock.sec)}</span></p>`
       + `<div class="gp-body gb-body">${rows || '<div class="gh-empty"><p>이 종류의 브리핑이 없어요</p></div>'}</div>`;
