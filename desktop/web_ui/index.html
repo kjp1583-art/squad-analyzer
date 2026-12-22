@@ -273,7 +273,12 @@
         <p class="hint">끄면 글로우·트랜지션 애니메이션을 멈춰요(사양 절약). 화면 두께·불투명도는 켜든 끄든 같아요.</p>
       </section>
 
-      <section class="set-block" data-set-tab="bgm">
+      <section class="set-block art-card" data-set-tab="bgm" data-art-card="ahri">
+        <button type="button" class="art-thumb" id="ahriArtThumb" aria-pressed="false" aria-label="아리 일러스트 선택">
+          <img src="assets/ahri_poster.jpg" alt="아리 일러스트 미리보기">
+          <span class="art-thumb-badge">선택됨</span>
+        </button>
+        <div class="art-card-main">
         <h3>아리 일러스트</h3>
         <label class="switch-row">
           <span>오른쪽 패널 아리 배경</span>
@@ -294,9 +299,15 @@
         </div>
         <audio id="ahriBgm" src="assets/ahri_bgm.mp3" loop preload="auto"></audio>
         <p class="hint">기본은 꺼짐 — 오른쪽 패널이 깔끔한 단색 배경으로 정리돼요. 켜면 아리 일러스트(움직임)가 다시 보입니다. BGM 은 일러스트가 켜져 있는 동안 반복 재생돼요.</p>
+        </div>
       </section>
 
-      <section class="set-block" data-set-tab="bgm">
+      <section class="set-block art-card" data-set-tab="bgm" data-art-card="yuumi">
+        <button type="button" class="art-thumb" id="yuumiArtThumb" aria-pressed="false" aria-label="유미 일러스트 선택">
+          <video src="assets/lol-yuumi-v2-loop.mp4" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1"></video>
+          <span class="art-thumb-badge">선택됨</span>
+        </button>
+        <div class="art-card-main">
         <h3>유미 일러스트</h3>
         <label class="switch-row">
           <span>오른쪽 패널 유미 배경</span>
@@ -317,6 +328,7 @@
         </div>
         <audio id="yuumiBgm" src="assets/An_Eternal_Breath_Instrumental_MapleStory_Symphony_in_Budapest___-_NECORD_MUSIC.mp3" loop preload="auto"></audio>
         <p class="hint">기본은 꺼짐 — 켜면 유미 일러스트(확대된 영상)가 오른쪽 패널에 보이고 노래가 반복 재생돼요. 아리 일러스트와 동시에 켜지지 않아요.</p>
+        </div>
       </section>
 
       <section class="set-block" data-set-tab="screen">

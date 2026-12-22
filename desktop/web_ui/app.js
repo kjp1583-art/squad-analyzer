@@ -1012,6 +1012,16 @@
     if (persist) savePatch({ web_animation: !!on });
   }
 
+  // [v84.42.04b FixCode-0060] 배경·BGM 탭 썸네일 카드 선택 상태 표시(상호배타는 기존 토글이 담당)
+  function syncArtPreview() {
+    [['ahri', S.sideArt], ['yuumi', S.yuumiArt]].forEach(([key, on]) => {
+      const card = document.querySelector(`[data-art-card="${key}"]`);
+      if (card) card.classList.toggle('is-on', !!on);
+      const thumb = $(key === 'ahri' ? '#ahriArtThumb' : '#yuumiArtThumb');
+      if (thumb) thumb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
   // 아리 일러스트 배경 — 기본은 꺼짐(오른쪽 패널이 깔끔한 단색 배경). 켜면 영상이 재생된다.
   function setSideArt(on, persist = true) {
     on = !!on;
@@ -1024,6 +1034,7 @@
     const cb = $('#setSideArt');
     if (cb) cb.checked = on;
     playVideo(on && S.anim);
+    syncArtPreview();
     bgmSetEnabled(on);                       // 🎵 [18차 id 256] 일러스트와 함께 BGM 도 켜고 끈다
     if (persist) savePatch({ web_side_art: on });
   }
@@ -1047,6 +1058,7 @@
     const cb = $('#setYuumiArt');
     if (cb) cb.checked = on;
     playYuumiVideo(on && S.anim);
+    syncArtPreview();
     yuumiBgmSetEnabled(on);
     if (persist) savePatch({ web_yuumi_art: on });
   }
@@ -2121,6 +2133,17 @@
     if (yuumiCb) yuumiCb.addEventListener('change', (e) => {
       if (S.drawerOpen) { setDraft({ web_yuumi_art: e.target.checked }); return; }
       setYuumiArt(e.target.checked, true);
+    });
+    // [v84.42.04b FixCode-0060] 썸네일 클릭도 같은 토글 경로(초안·상호배타·일시정지 기억 유지)
+    [['#ahriArtThumb', '#setSideArt'], ['#yuumiArtThumb', '#setYuumiArt']].forEach(([thumbSel, cbSel]) => {
+      const thumb = $(thumbSel);
+      if (!thumb) return;
+      thumb.addEventListener('click', () => {
+        const cb = $(cbSel);
+        if (!cb) return;
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change', { bubbles: true }));
+      });
     });
     bindBgm();                               // 🎵 [18차 id 256] BGM 바 연결
     bindYuumiBgm();                          // [v84.41.7b FixCode-0038] 유미 BGM 바 연결

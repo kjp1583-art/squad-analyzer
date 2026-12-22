@@ -456,6 +456,21 @@ html[data-preset="ahri"] .bubble{display:none !important}
 .bgm-ico{font-size:calc(10.5px * var(--fs)); color:var(--sub)}
 .bgm-bar input[type=range].bgm-vol{width:74px; flex:0 0 auto}
 .bgm-vlab{font-size:calc(10px * var(--fs)); color:var(--mut); font-variant-numeric:tabular-nums; min-width:28px}
+/* [v84.42.04b FixCode-0060] 배경·BGM 탭 일러스트 썸네일 미리보기 카드 — 미리보기 영역만 */
+.art-card{display:flex; gap:12px; align-items:stretch; padding:12px; border:1px solid var(--line);
+  border-radius:14px; background:color-mix(in srgb, var(--card) 55%, transparent); transition:.15s}
+.art-card.is-on{border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 22%, transparent)}
+.art-thumb{position:relative; flex:0 0 84px; width:84px; min-height:118px; padding:0; overflow:hidden;
+  appearance:none; cursor:pointer; font-family:inherit; border:1px solid var(--line-strong); border-radius:11px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, var(--bg)), var(--bg))}
+.art-thumb img, .art-thumb video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none}
+.art-thumb:hover{border-color:var(--accent)}
+.art-thumb:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.art-thumb-badge{position:absolute; top:6px; right:6px; display:none; padding:2px 7px; border-radius:999px;
+  font-size:9.5px; font-weight:800; color:var(--text); background:color-mix(in srgb, var(--accent) 72%, transparent)}
+.art-card.is-on .art-thumb-badge{display:block}
+.art-card-main{flex:1 1 auto; min-width:0}
+@media (max-width:560px){ .art-thumb{flex-basis:64px; width:64px; min-height:96px} }
 .swatches{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px}
 .swatch{cursor:pointer; border-radius:10px; overflow:hidden; border:2px solid var(--line); background:var(--bg); padding:0; text-align:left}
 .swatch.on{border-color:var(--accent); box-shadow:0 0 14px color-mix(in srgb, var(--accent) 45%, transparent)}
