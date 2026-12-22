@@ -156,7 +156,7 @@ async def main():
 
     n = o['none']
     ok(n['ok'] and 'kz-up' in n['cls'] and 'ge-prof' not in n['cls'], 'B 이펙트가 없으면 상현 그대로 %s' % n['cls'])
-    ok(n['kzp'] and not n['fx'] and n['kzKj'] == '上弦', 'B 연출은 kzp-fx 하나 %r' % n['kzKj'])
+    ok(n['kzp'] and not n['fx'] and n['kzKj'] == 'WEST', 'B 연출은 kzp-fx 하나 %r' % n['kzKj'])
     ok(n['particles'] == 0, 'B 이펙트 입자는 0개 (%s)' % n['particles'])
 
     bi, bo = o['back_in'], o['back_out']

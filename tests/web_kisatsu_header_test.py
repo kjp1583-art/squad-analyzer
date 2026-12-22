@@ -16,7 +16,7 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'web_replay'))
 import replay as R
 from web_kisatsu_recent_test import build_xlsx, CAST_A
 
-SUB_WANT = '상현을 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼들'
+SUB_WANT = '서부리그를 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼들'
 
 MEASURE_JS = r"""(()=>{
   const t=document.querySelector('.kz-corps-t'), k=document.querySelector('.kz-corps-hd .kanji');
@@ -60,10 +60,10 @@ async def main():
         ok(m['has'], 'A 귀살대 제목·한자·설명이 그려졌다')
         if not m['has']:
             continue
-        ok(m['txt'] == '⚔ 귀살대', 'A 제목 글자 %r' % m['txt'])
+        ok(m['txt'] == '⚔ 서부 킬러', 'A 제목 글자 %r' % m['txt'])
         ok(m['ws'] == 'nowrap' and m['shrink'] == '0', 'A 제목에 white-space:nowrap · flex-shrink:0 (%s %s)' % (m['ws'], m['shrink']))
         ok(m['lines'] == 1 and m['height'] <= m['lh'] * 1.5, 'A 제목이 한 줄 (줄 수 %d · 높이 %.0f / 줄높이 %.0f)' % (m['lines'], m['height'], m['lh']))
-        ok(m['sameLine'] is True, 'A 한자 鬼殺隊가 제목과 같은 줄 %s' % m['krects'][:1])
+        ok(m['sameLine'] is True, 'A 영문 KILLER가 제목과 같은 줄 %s' % m['krects'][:1])
         ok(m['over'] == 0, 'B 카드 밖으로 넘치는 요소 없음 %s' % m['over'])
         ok(m['sw'] <= m['cw'] + 1, 'B 가로 넘침 없음 %s' % {'sw': m['sw'], 'cw': m['cw']})
         ok(m['subTxt'] == SUB_WANT, 'C 설명은 한 문장 %r' % m['subTxt'])

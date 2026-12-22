@@ -374,11 +374,11 @@ window.SGG_DC_BOOT=(function(){
   /* 🩸 십이귀월 홀더 엠블럼 (프로필 우상단) */
   /* [2026-07-30] 배너 위 가운데로 — 우상단은 레이더 자리와 겹쳐서, 보유자만 카드가 늘어나는 문제가 있었다 */
   .kizuki-emblem{position:absolute;top:10px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;z-index:2}
-  .kizuki-emblem svg{filter:drop-shadow(0 0 10px rgba(224,65,63,.55))}
-  .kizuki-emblem.low svg{filter:drop-shadow(0 0 10px rgba(154,107,255,.55))}
-  .kizuki-emblem.kis svg{filter:drop-shadow(0 0 10px rgba(40,200,160,.6))}   /* ⚔ [2026-11-27] 귀살대 — 청록 */
+  .kizuki-emblem svg{filter:drop-shadow(0 0 10px rgba(255,110,55,.55))}
+  .kizuki-emblem.low svg{filter:drop-shadow(0 0 10px rgba(110,150,255,.6))}
+  .kizuki-emblem.kis svg{filter:drop-shadow(0 0 10px rgba(40,200,160,.6))}   /* ⚔ [2026-12-22] 서부 킬러 — 청록 */
   .kz-cap{font-size:12px;font-weight:800;margin-top:2px;letter-spacing:.3px;color:#ffb3b0}
-  .kizuki-emblem.low .kz-cap{color:#d3bcff}
+  .kizuki-emblem.low .kz-cap{color:#bfd6ff}
   .kizuki-emblem.kis .kz-cap{color:#9df3dd}
   /* ⚔ 귀살대 칩 — 상현/하현 배지와 나란히 쓰는 작은 표식 */
   .kisatsu-chip{display:inline-block;background:rgba(30,120,100,.32);color:#8cf7dc;border:1px solid rgba(96,235,190,.55);
@@ -700,7 +700,7 @@ window.SGG_DC_BOOT=(function(){
   .kzc-seal{width:46px;height:46px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-weight:900;border:2px solid;box-shadow:0 0 16px rgba(0,0,0,.6)}
   .kzc.up .kzc-seal{background:radial-gradient(circle at 50% 38%,#ff5a46,#a01418 62%,#2a0305);border-color:#e6b654;color:#fff4cf}
   .kzc.low .kzc-seal{background:radial-gradient(circle at 50% 38%,#7f8db5,#2b3450 62%,#0b0e16);border-color:#aab6cc;color:#eaf0fb}
-  .kzc-seal .r{font-size:var(--fs-2xs);letter-spacing:.5px;opacity:.9} .kzc-seal .n{font-size:19px;margin-top:1px}
+  .kzc-seal .r{font-size:8px;letter-spacing:.3px;line-height:1;opacity:.95} .kzc-seal .n{font-size:19px;margin-top:1px}
   .kzc-tier{margin-left:auto;font-size:var(--fs-sm);font-weight:900;padding:3px 9px;border-radius:8px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.22);color:#fff}
   .kzc-name{margin-top:auto;font-size:25px;font-weight:900;letter-spacing:-.02em;line-height:1.1;text-shadow:0 2px 10px rgba(0,0,0,.95);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .kzc.up .kzc-name{color:#ffe3a0} .kzc.low .kzc-name{color:#e6eeff}
@@ -720,7 +720,7 @@ window.SGG_DC_BOOT=(function(){
   .kzc.up .kzc-em i{background:#ff9a3c;box-shadow:0 0 8px 2px rgba(255,120,40,.8)} .kzc.low .kzc-em i{background:#cfe0ff;box-shadow:0 0 8px 2px rgba(140,180,255,.8)}
   .kzc-em i:nth-child(1){left:8%;animation-delay:0s}.kzc-em i:nth-child(2){left:22%;animation-delay:1.3s;animation-duration:3.4s}.kzc-em i:nth-child(3){left:38%;animation-delay:.6s}
   .kzc-em i:nth-child(4){left:54%;animation-delay:2.2s;animation-duration:3.6s}.kzc-em i:nth-child(5){left:68%;animation-delay:.3s}.kzc-em i:nth-child(6){left:82%;animation-delay:1.7s;animation-duration:4.4s}.kzc-em i:nth-child(7){left:93%;animation-delay:2.8s}
-  .kzc-rib{position:absolute;left:12px;top:-1px;z-index:4;padding:2px 10px 3px;font-size:12px;font-weight:900;letter-spacing:2px;border-radius:0 0 8px 8px;color:#1a0c04}
+  .kzc-rib{position:absolute;left:12px;top:-1px;z-index:4;padding:2px 10px 3px;font-size:12px;font-weight:900;letter-spacing:1.2px;border-radius:0 0 8px 8px;color:#1a0c04}
   .kzc.up .kzc-rib{background:linear-gradient(180deg,#ffd36a,#e0a437)} .kzc.low .kzc-rib{background:linear-gradient(180deg,#e4ecff,#9fb4e8)}
   @keyframes kzcspin{to{transform:rotate(360deg)}}
   @keyframes kzcflipin{0%,38%{opacity:0;transform:rotateY(-95deg) scale(.96)}39%{opacity:1}100%{opacity:1;transform:rotateY(0) scale(1)}}
@@ -806,7 +806,7 @@ window.SGG_DC_BOOT=(function(){
     .kzc-wrap{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
     .kzc{min-height:236px;border-radius:14px}
     .kzc-s{padding:24px 9px 26px}
-    .kzc-seal{width:38px;height:38px} .kzc-seal .n{font-size:16px} .kzc-seal .r{font-size:12px}
+    .kzc-seal{width:38px;height:38px} .kzc-seal .n{font-size:16px} .kzc-seal .r{font-size:7px}
     .kzc-tier{font-size:var(--fs-xs);padding:2px 7px}
     .kzc-name{font-size:19px}
     .kzc-solo{font-size:12px;line-height:1.3}
@@ -849,7 +849,7 @@ window.SGG_DC_BOOT=(function(){
     border-color:#e6b654;color:#fff4cf}
   .kzrow.low .kz-seal{background:radial-gradient(circle at 50% 38%,#7f8db5,#2b3450 62%,#0b0e16);
     border-color:#aab6cc;color:#eaf0fb}
-  .kz-seal .r{font-size:12px;letter-spacing:.5px;opacity:.9}
+  .kz-seal .r{font-size:7.5px;letter-spacing:.2px;line-height:1;opacity:.95}
   .kz-seal .n{font-size:15px;margin-top:1px}
   .kz-body{min-width:0;flex:1}
   .kz-name{font-size:var(--fs-base);font-weight:800;color:#F5D47A;text-shadow:0 1px 3px rgba(0,0,0,.9);
@@ -4527,7 +4527,8 @@ function mentalLabel(sc){
 }
 function computeTierAvg(){ computeAssessments(); return TIER_AVG; }   // 데이터 로드 시 1회 호출(호환)
 function assessPlayer(name){ return ASSESSMENTS.get(name)||null; }
-function titleBadge(t){ if(!t) return ''; const up=t.includes('상현'); return `<span class="${up?'sanghyun':'haha'}">${up?'🗡':'🌙'} ${t}</span>`; }
+function titleDisplay(t){ return String(t||'').replace('상현','서부').replace('하현','동부'); }
+function titleBadge(t){ if(!t) return ''; const up=String(t).includes('상현'); return `<span class="${up?'sanghyun':'haha'}">${up?'🗡':'🌙'} ${esc(titleDisplay(t))}</span>`; }
 // 🩸 십이귀월 홀더 엠블럼 — '악귀의 눈 각인' 모티프(생성형 SVG, 上弦/下弦+숫자 한자). 저작권 캐릭터 이미지 대신 테마 오마주.
 const KIZUKI_NUM={1:"壱",2:"弐",3:"参",4:"肆",5:"伍",6:"陸"};
 /* 🎨 [2026-11-30 사장님 「십이귀월 엠블렘이미지를 조금더 고급화해서 다시만들어줘」]
@@ -4575,171 +4576,141 @@ function kzKanji(txt,x,y,size,inkId,deep,KF,sw){
 }
 
 const KZ_THEME={
-  up :{ruby:"#ff8a6e", mid:"#c0161f", deep:"#570310", edge:"#170006", glow:"rgba(255,120,60,.28)", enamel:"#26020a", light:"#ffd9c4",
-       s0:"#2e0710", s1:"#16030b", s2:"#060103", vein:"#8a0c1c", vein2:"#460710"},
-  low:{ruby:"#dcbcff", mid:"#7428cc", deep:"#2e0755", edge:"#0c0016", glow:"rgba(150,110,255,.28)", enamel:"#0e0122", light:"#e3ccff",
-       s0:"#1c0730", s1:"#0d0318", s2:"#040108", vein:"#5a1aa8", vein2:"#2e0a58"},
-  kis:{ruby:"#7df3cf", mid:"#0f8f70", deep:"#04463c", edge:"#01120f", glow:"rgba(40,200,160,.26)", enamel:"#02201a", light:"#d6fff2",
-       s0:"#07251e", s1:"#031410", s2:"#010605", vein:"#0f8f70", vein2:"#07463a"}
+  up :{m:["#fffdf2","#ffe9ac","#e5bc5c","#8b5c14","#4a2a05"], f0:"#6a0f16", f1:"#3a060d", f2:"#170105",
+       acc:"#ffd36a", acc2:"#ff6b4a", glow:"rgba(255,90,40,.30)", orb:["#ffe0bd","#e22f22","#3c0409"],
+       plate:"#ffe6a4", deep:"#1a0602", stroke:"#2b1a05", num:"#fff6d8", numSt:"#3a0a04"},
+  low:{m:["#ffffff","#e6f0ff","#b6c9e6","#5a7298","#26344f"], f0:"#17356e", f1:"#081a42", f2:"#020817",
+       acc:"#bfd6ff", acc2:"#5f9bff", glow:"rgba(70,120,255,.30)", orb:["#d9ecff","#3f7bff","#081536"],
+       plate:"#dbe8ff", deep:"#050c1c", stroke:"#0f1a2e", num:"#eef5ff", numSt:"#0a1b3a"},
+  kis:{m:["#f2fffb","#aef8e4","#2fc9a8","#0b6c5d","#032b25"], f0:"#0b3a32", f1:"#041612", f2:"#010605",
+       acc:"#7df3cf", acc2:"#11b894", glow:"rgba(30,210,170,.30)", orb:["#d6fff2","#12b894","#02211b"],
+       plate:"#c7fbe9", deep:"#01100d", stroke:"#03251f", num:"#dcfff4", numSt:"#02211b"}
 };
-/* side: 'up' | 'low' | 'kis' — 엠블럼 SVG 한 벌 */
+/* 🏆 [2026-12-22] 파워랭킹 12 / 서부리그(WEST) · 동부리그(EAST) · 서부 킬러(KILLER) e스포츠 방패형 엠블럼.
+   · 서부 = 붉은 금박 방패 + 왕관 / 동부 = 푸른 은박 방패 + 날개 크레스트 / 서부 킬러 = 청록 흑요석 방패 + 조준경·교차 칼날
+   · 가운데 큰 숫자 = 1~6위, 아래 이름패 = WEST / EAST / KILLER. 좌표계 0 0 140 128 그대로(레이아웃·모바일 크기 유지). */
 function kzEmblemSvg(side,n,rankLabel,w,h){
   const T=KZ_THEME[side]||KZ_THEME.up;
-  const numk=KIZUKI_NUM[n]||n;
   const uid=side+Math.floor(Math.random()*1e6);
-  const g=`g${uid}`, mg=`mg${uid}`, scl=`sc${uid}`, orb=`or${uid}`;
-  const KF="font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+  const g=`g${uid}`, f=`f${uid}`, o=`o${uid}`, ng=`n${uid}`, fr=`fr${uid}`, cs=`cs${uid}`, dg=`d${uid}`;
+  const lbl=String(rankLabel||(side==='kis'?'KILLER':(side==='up'?'WEST':'EAST'))).toUpperCase();
+  const num=String(n||1);
   const tier = side==='kis' ? 1 : (n<=2?3 : n<=4?2 : 1);   // 1=가장 수수, 3=가장 화려
-
-  /* ── 팁 장식 — 창끝 모양 금 고정판 + 카보숑 ────────────── */
-  const wing=`
-    <path d="M21 55.6 Q12.4 59.4 8.6 64 Q12.4 68.6 21 72.4 Q18.4 64 21 55.6 Z" fill="url(#${g})" stroke="#241503" stroke-width=".45"/>
-    <path d="M19.6 57.8 Q13.4 60.6 11.4 64" fill="none" stroke="#fff8dd" stroke-width=".45" opacity=".38"/>
-    <circle cx="15.4" cy="64" r="2.5" fill="url(#${orb})" stroke="#f0cf86" stroke-width=".8"/>
-    <circle cx="14.6" cy="63.1" r=".8" fill="#fff" opacity=".8"/>`;
-
-  /* ── 왕관/뿔 ─────────────────────────────────────────── */
-  const spike=(tipx,tipy,bx1,bx2,by,facet)=>{
-    const mx=(bx1+bx2)/2;
-    return `<path d="M${tipx} ${tipy} L${bx2} ${by} L${mx} ${by-1.3} L${bx1} ${by} Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
-            <path d="M${tipx} ${tipy} L${mx} ${by-1.3} L${bx1} ${by} Z" fill="#fff6d6" opacity="${facet}"/>
-            <path d="M${tipx} ${tipy} L${bx2} ${by} L${mx} ${by-1.3} Z" fill="#3a2408" opacity=".18"/>`;
-  };
-  const plinth=`<path d="M46 46 Q70 32 94 46 Q70 38.6 46 46 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
-                <path d="M46 46 Q70 32 94 46 Q70 41 46 46 Z" fill="#2a1804" opacity=".20"/>
-                <path d="M48.6 44.6 Q70 34.4 91.4 44.6" fill="none" stroke="#fff8dd" stroke-width=".45" opacity=".35"/>`;
-  let crown='';
-  if(tier>=3){
-    crown=`<g>
-      ${spike(70,6,64.2,75.8,37,.22)}
-      ${spike(54,15,49.4,58.6,40,.17)}
-      ${spike(86,15,81.4,90.6,40,.17)}
-      ${spike(42,25,38.2,46.4,43,.12)}
-      ${spike(98,25,93.6,101.8,43,.12)}
-      ${plinth}
-      <circle cx="70" cy="34.4" r="3.5" fill="url(#${orb})" stroke="#f6d78c" stroke-width=".9"/>
-      <circle cx="68.9" cy="33.2" r="1.1" fill="#fff" opacity=".8"/>
-      <circle cx="60" cy="39.6" r="1.3" fill="url(#${orb})" stroke="#f2d089" stroke-width=".5"/>
-      <circle cx="80" cy="39.6" r="1.3" fill="url(#${orb})" stroke="#f2d089" stroke-width=".5"/>
-    </g>`;
-  } else if(tier>=2){
-    crown=`<g>
-      <path d="M61 41 C53 27 47 18 40 21 C49 25 56 33 58 43 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
-      <path d="M61 41 C53 27 47 18 40 21 C47 29 52 35 53 43 Z" fill="#2a1804" opacity=".20"/>
-      <path d="M79 41 C87 27 93 18 100 21 C91 25 84 33 82 43 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
-      <path d="M79 41 C87 27 93 18 100 21 C93 29 88 35 87 43 Z" fill="#2a1804" opacity=".20"/>
-      ${spike(70,16,65,74,39,.18)}
-      ${plinth}
-      <circle cx="70" cy="35.4" r="2.6" fill="url(#${orb})" stroke="#f6d78c" stroke-width=".8"/>
-    </g>`;
-  } else if(tier>=1){
-    crown=`<g>
-      <path d="M63 43 C58 33 54 26 48 28 C55 31 59 36 60 44 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
-      <path d="M77 43 C82 33 86 26 92 28 C85 31 81 36 80 44 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
-      ${spike(70,24,66.4,73.6,41,.16)}
-      <path d="M51 45 Q70 35 89 45 Q70 40 51 45 Z" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
-    </g>`;
+  const MF="font-family:'Arial Black','Segoe UI Black','Helvetica Neue',Arial,sans-serif";
+  const SH="M70 26 L113 37 L110 68 C108 84 93 98 70 109 C47 98 32 84 30 68 L27 37 Z";
+  const SHI="M70 33 L105 42 L102.7 66 C101 78 89 89 70 98.5 C51 89 39 78 37.3 66 L35 42 Z";
+  const orb=`
+    <radialGradient id="${o}" cx="36%" cy="28%" r="80%">
+      <stop offset="0" stop-color="${T.orb[0]}"/><stop offset=".35" stop-color="${T.orb[1]}"/><stop offset="1" stop-color="${T.orb[2]}"/>
+    </radialGradient>`;
+  const wing=`<path d="M27 45 L8 34 L14 52 L29 60 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width=".9" stroke-linejoin="round"/>
+    <path d="M28 64 L13 58 L19 71 L31 77 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width=".9" stroke-linejoin="round"/>
+    <path d="M26 47 L11 37.5" fill="none" stroke="#fff" stroke-width=".8" opacity=".55"/>`;
+  const fin=`<path d="M27 44 L9 31 L17 50 L30 59 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width=".9" stroke-linejoin="round"/>
+    <path d="M28 63 L12 57 L20 72 L31 78 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width=".9" stroke-linejoin="round"/>
+    <path d="M26 46.5 L12 35.5" fill="none" stroke="#fff" stroke-width=".8" opacity=".65"/>`;
+  let crest='';
+  if(side==='up'){
+    crest=`
+      <path d="M38 34 L40 12 L54 24 L70 4 L86 24 L100 12 L102 34 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M41 31 L42.5 16 L55 27 L70 9.5 L85 27 L97.5 16 L99 31 Z" fill="${T.f0}" opacity=".32"/>
+      <circle cx="40" cy="12" r="3.1" fill="url(#${o})" stroke="#ffe9a8" stroke-width=".9"/>
+      <circle cx="70" cy="4.6" r="3.6" fill="url(#${o})" stroke="#ffe9a8" stroke-width="1"/>
+      <circle cx="100" cy="12" r="3.1" fill="url(#${o})" stroke="#ffe9a8" stroke-width=".9"/>
+      <circle cx="69" cy="3.4" r="1" fill="#fff" opacity=".85"/>
+      <rect x="38" y="30" width="64" height="5.2" rx="2.6" fill="url(#${g})" stroke="${T.stroke}" stroke-width=".7"/>
+      <circle cx="70" cy="32.6" r="1.6" fill="url(#${o})"/>
+    `;
+  } else if(side==='low'){
+    crest=`
+      <path d="M40 34 L49 10 L58 23 L44 38 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M100 34 L91 10 L82 23 L96 38 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M70 3 L79 16 L70 29 L61 16 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width="1.1" stroke-linejoin="round"/>
+      <path d="M70 8 L75 16 L70 23 L65 16 Z" fill="url(#${o})"/>
+      <path d="M44 31 L50 15" fill="none" stroke="#fff" stroke-width=".9" opacity=".7"/>
+      <path d="M96 31 L90 15" fill="none" stroke="#fff" stroke-width=".9" opacity=".7"/>
+    `;
+  } else {
+    crest=`
+      <path d="M42 33 L51 11 L59 23 L46 38 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M98 33 L89 11 L81 23 L94 38 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M70 4 L77 15 L91 11 L80 24 L70 21 L60 24 L49 11 L63 15 Z" fill="url(#${g})" stroke="${T.stroke}" stroke-width="1.1" stroke-linejoin="round"/>
+      <circle cx="70" cy="15" r="3" fill="url(#${o})" stroke="#d6fff2" stroke-width=".8"/>
+      <circle cx="69.2" cy="14.2" r=".9" fill="#fff" opacity=".85"/>
+    `;
   }
-
-  const OUT="M20 64 C37 26 103 26 120 64 C103 102 37 102 20 64 Z";
-  const IN ="M25.6 64 C40.6 33 99.4 33 114.4 64 C99.4 95 40.6 95 25.6 64 Z";
-  const RING=`${OUT} ${IN}`;
-  const cx=70, cy=64, RI=20.6, RB=22.9;
-  const blades = side==='kis'
-    ? `<path d="M30 92 L108 34 L114 40 Z" fill="url(#${g})" opacity=".22"/>
-       <path d="M110 92 L32 34 L26 40 Z" fill="url(#${g})" opacity=".14"/>` : '';
-
+  const blades = side==='kis' ? `
+    <path d="M24 101 L110 21 L117 29 L31 109 Z" fill="url(#${g})" opacity=".9" stroke="${T.stroke}" stroke-width=".6"/>
+    <path d="M116 101 L30 21 L23 29 L109 109 Z" fill="url(#${g})" opacity=".9" stroke="${T.stroke}" stroke-width=".6"/>
+    <path d="M29 101 L111 24" stroke="#fff" stroke-width=".8" opacity=".55"/>
+    <path d="M111 101 L29 24" stroke="#fff" stroke-width=".8" opacity=".55"/>
+  ` : '';
+  const center = side==='kis' ? `
+    <circle cx="70" cy="67" r="27" fill="none" stroke="${T.acc}" stroke-width="1.2" opacity=".38"/>
+    <circle cx="70" cy="67" r="21.5" fill="none" stroke="${T.acc}" stroke-width="2" opacity=".85"/>
+    <circle cx="70" cy="67" r="16.2" fill="rgba(0,0,0,.28)" stroke="${T.acc2}" stroke-width="1"/>
+    <path d="M70 35 V48 M70 86 V101 M38 67 H51 M89 67 H102" stroke="${T.acc}" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
+  ` : `
+    <path d="M51 49 L70 41 L89 49 L89 80 L70 96 L51 80 Z" fill="rgba(0,0,0,.22)" stroke="${T.acc}" stroke-width="1.1" opacity=".55"/>
+    <path d="M47 56 L54 62 L61 56 M79 56 L86 62 L93 56" fill="none" stroke="${T.acc}" stroke-width="1.3" opacity=".5" transform="translate(0,32)"/>
+  `;
+  const pips = Array.from({length:tier},(_,i)=>`<path d="M${70+(i-(tier-1)/2)*7} 46.5 l2.2 2.2 l-2.2 2.2 l-2.2 -2.2 Z" fill="${T.plate}" opacity=".9"/>`).join('');
+  const lblSize = lbl.length>5?9.1:(lbl.length>4?9.8:11.2);
+  const lblLs = lbl.length>5?.7:(lbl.length>4?.9:1.5);
   return `<svg viewBox="0 0 140 128" width="${w}" height="${h}" aria-hidden="true">
     <defs>
-      <linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="24" y1="2" x2="104" y2="120">
-        <stop offset="0" stop-color="#fffdf0"/><stop offset=".07" stop-color="#ffeeb8"/><stop offset=".15" stop-color="#edcb78"/>
-        <stop offset=".24" stop-color="#b98a30"/><stop offset=".31" stop-color="#7d5510"/><stop offset=".38" stop-color="#d9b25c"/>
-        <stop offset=".47" stop-color="#fdefbf"/><stop offset=".56" stop-color="#e2bb63"/><stop offset=".66" stop-color="#a87a24"/>
-        <stop offset=".75" stop-color="#6f4a0c"/><stop offset=".84" stop-color="#c3963c"/><stop offset=".93" stop-color="#7a5211"/>
-        <stop offset="1" stop-color="#402905"/>
+      <linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="24" y1="4" x2="112" y2="120">
+        <stop offset="0" stop-color="${T.m[0]}"/><stop offset=".14" stop-color="${T.m[1]}"/><stop offset=".28" stop-color="${T.m[2]}"/>
+        <stop offset=".42" stop-color="${T.m[3]}"/><stop offset=".5" stop-color="${T.m[1]}"/><stop offset=".64" stop-color="${T.m[2]}"/>
+        <stop offset=".78" stop-color="${T.m[3]}"/><stop offset=".9" stop-color="${T.m[1]}"/><stop offset="1" stop-color="${T.m[4]}"/>
       </linearGradient>
-      <linearGradient id="ikn${uid}" gradientUnits="userSpaceOnUse" x1="58" y1="52" x2="82" y2="80">
-        <stop offset="0" stop-color="#fffaea"/><stop offset=".16" stop-color="#ffe9a6"/><stop offset=".34" stop-color="#f4cb6e"/>
-        <stop offset=".55" stop-color="#d3a03a"/><stop offset=".74" stop-color="#a06f1d"/><stop offset="1" stop-color="#6d480d"/>
-      </linearGradient>
-      <linearGradient id="ikp${uid}" gradientUnits="userSpaceOnUse" x1="58" y1="98" x2="82" y2="108">
-        <stop offset="0" stop-color="#fffaea"/><stop offset=".30" stop-color="#ffe6a0"/><stop offset=".62" stop-color="#d8a642"/>
-        <stop offset="1" stop-color="#8a5e14"/>
-      </linearGradient>
-      <linearGradient id="${mg}" gradientUnits="userSpaceOnUse" x1="0" y1="38" x2="0" y2="92">
-        <stop offset="0" stop-color="#fffbe8"/><stop offset=".45" stop-color="#ecc87c"/><stop offset="1" stop-color="#8a5c18"/>
-      </linearGradient>
-      <radialGradient id="${orb}" cx="38%" cy="28%" r="78%">
-        <stop offset="0" stop-color="${T.ruby}"/><stop offset=".16" stop-color="${T.mid}"/>
-        <stop offset=".52" stop-color="${T.deep}"/><stop offset="1" stop-color="${T.edge}"/>
+      <radialGradient id="${f}" cx="50%" cy="38%" r="76%">
+        <stop offset="0" stop-color="${T.f0}"/><stop offset=".52" stop-color="${T.f1}"/><stop offset="1" stop-color="${T.f2}"/>
       </radialGradient>
-      <radialGradient id="${scl}" cx="50%" cy="44%" r="66%">
-        <stop offset="0" stop-color="${T.s0}"/><stop offset=".5" stop-color="${T.s1}"/><stop offset="1" stop-color="${T.s2}"/>
-      </radialGradient>
-      <linearGradient id="insh${uid}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset=".55" stop-color="#000" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+      <linearGradient id="${ng}" gradientUnits="userSpaceOnUse" x1="50" y1="48" x2="88" y2="90">
+        <stop offset="0" stop-color="#fff"/><stop offset=".34" stop-color="${T.num}"/><stop offset=".72" stop-color="${T.acc}"/><stop offset="1" stop-color="${T.m[3]}"/>
       </linearGradient>
-      <clipPath id="ci${uid}"><circle cx="${cx}" cy="${cy}" r="${RI}"/></clipPath>
-      <clipPath id="cs${uid}"><path d="${IN}"/></clipPath>
+      <linearGradient id="${fr}" gradientUnits="userSpaceOnUse" x1="40" y1="96" x2="100" y2="118">
+        <stop offset="0" stop-color="${T.m[0]}"/><stop offset=".3" stop-color="${T.m[1]}"/><stop offset=".55" stop-color="${T.m[2]}"/><stop offset=".8" stop-color="${T.m[3]}"/><stop offset="1" stop-color="${T.m[1]}"/>
+      </linearGradient>
+      ${orb}
+      <clipPath id="${cs}"><path d="${SHI}"/></clipPath>
+      <filter id="${dg}" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.4" flood-color="#000" flood-opacity=".65"/></filter>
     </defs>
-
-    <ellipse cx="70" cy="64" rx="58" ry="38" fill="${T.glow}" opacity=".55"/>
+    <ellipse cx="70" cy="64" rx="61" ry="42" fill="${T.glow}" opacity=".65"/>
     ${blades}
-
-    ${wing}<g transform="translate(140,0) scale(-1,1)">${wing}</g>
-
-    <path d="${OUT}" fill="#0b0407" stroke="#26150a" stroke-width="7.4" opacity=".95"/>
-    <path d="${RING}" fill-rule="evenodd" fill="url(#${g})"/>
-    ${kzMilgrain(uid,70,64,47.4,23.4,54,0.62)}
-    <path d="${OUT}" fill="none" stroke="#2a1804" stroke-width=".6" opacity=".9"/>
-    <path d="${IN}" fill="none" stroke="#fff4cd" stroke-width=".7" opacity=".45"/>
-
-    <path d="${IN}" fill="url(#${scl})"/>
-    <g clip-path="url(#cs${uid})">
-      ${kzRays(70,64,6,64,72,0.4,T.vein,.14,0)}
-      ${kzRays(70,64,12,60,48,0.55,T.vein2,.26,0)}
-      <ellipse cx="70" cy="47" rx="30" ry="7" fill="${T.vein2}" opacity=".16"/>
-      <ellipse cx="70" cy="82" rx="26" ry="5" fill="${T.vein}" opacity=".10"/>
-      ${blades}
-      <rect x="14" y="30" width="112" height="26" fill="url(#insh${uid})" opacity=".9"/>
+    ${side==='kis'?`<g transform="translate(140,0) scale(-1,1)">${fin}</g>${fin}`:side==='low'?`<g transform="translate(140,0) scale(-1,1)">${fin}</g>${fin}`:`<g transform="translate(140,0) scale(-1,1)">${wing}</g>${wing}`}
+    ${crest}
+    <path d="${SH}" fill="#070506" stroke="${T.stroke}" stroke-width="7" stroke-linejoin="round" opacity=".98"/>
+    <path fill-rule="evenodd" d="${SH} ${SHI}" fill="url(#${g})" filter="url(#${dg})"/>
+    <path d="${SH}" fill="none" stroke="${T.stroke}" stroke-width=".8" opacity=".9"/>
+    <path d="${SHI}" fill="none" stroke="#fff" stroke-width=".9" opacity=".55"/>
+    <path d="${SHI}" fill="url(#${f})"/>
+    <g clip-path="url(#${cs})">
+      ${kzRays(70,64,8,86,40,.4,T.acc,.09,0)}
+      ${kzRays(70,64,16,82,24,.7,T.acc2,.10,0)}
+      <rect x="20" y="26" width="100" height="24" fill="#000" opacity=".28"/>
+      ${side==='kis'?`<path d="M26 88 L88 26 L97 35 L35 97 Z" fill="${T.acc2}" opacity=".14"/><path d="M114 88 L52 26 L43 35 L105 97 Z" fill="${T.acc2}" opacity=".10"/>`:''}
+      <path d="M34 44 L70 33 L106 44" fill="none" stroke="#fff" stroke-width=".8" opacity=".25"/>
     </g>
-
-    ${crown}
-
-    <circle cx="${cx}" cy="${cy}" r="${RB}" fill="url(#${g})"/>
-    <circle cx="${cx}" cy="${cy}" r="${RB}" fill="none" stroke="#2b1a05" stroke-width=".5"/>
-    <circle cx="${cx}" cy="${cy}" r="${RI+0.35}" fill="none" stroke="#180610" stroke-width="1" opacity=".95"/>
-    <circle cx="${cx}" cy="${cy}" r="${RI}" fill="url(#${orb})"/>
-    <g clip-path="url(#ci${uid})">
-      ${kzRays(cx,cy,5,RI,48,0.4,"#000",.10,0)}
-      <circle cx="${cx}" cy="${cy}" r="${RI-1.2}" fill="none" stroke="#3a0510" stroke-width="3.4" opacity=".55"/>
-      <ellipse cx="${cx}" cy="${cy+11}" rx="14" ry="6" fill="${T.light}" opacity=".08"/>
-    </g>
-    ${kzTicks(cx,cy,RI+0.55,RI+1.8,24,0.38,"#2a0a10",.55)}
-    <circle cx="${cx}" cy="${cy}" r="${RI-3.4}" fill="none" stroke="#ffe9c0" stroke-width=".3" opacity=".14"/>
-
-    <path d="M56.5 56 C59 49.4 65 45.4 72 45.6 C66.4 48.6 60.6 52.4 58.4 57.6 Z" fill="#fff" opacity=".14"/>
-    <ellipse cx="62.4" cy="52.6" rx="3.1" ry="1.7" transform="rotate(-32 62.4 52.6)" fill="#fff" opacity=".5"/>
-    <ellipse cx="60.8" cy="50.9" rx="1.3" ry=".85" transform="rotate(-32 60.8 50.9)" fill="#fff" opacity=".85"/>
-    <path d="M85.5 72.5 C84 80 78.8 84 71.5 84.8" fill="none" stroke="${T.light}" stroke-width=".9" opacity=".2" stroke-linecap="round"/>
-
-    ${kzKanji(numk,70,73.5,25,"ikn"+uid,"#2a0704",KF,1.0)}
-
-    <rect x="48" y="95.6" width="44" height="15" rx="3.8" fill="url(#${g})" stroke="#2b1a05" stroke-width=".5"/>
-    <rect x="51.4" y="98.5" width="37.2" height="9.2" rx="2.2" fill="${T.enamel}"/>
-    <rect x="51.4" y="98.5" width="37.2" height="9.2" rx="2.2" fill="none" stroke="#000" stroke-width=".5" opacity=".55"/>
-    <circle cx="50.6" cy="103.1" r="1.05" fill="url(#${orb})" stroke="#f2d089" stroke-width=".45"/>
-    <circle cx="89.4" cy="103.1" r="1.05" fill="url(#${orb})" stroke="#f2d089" stroke-width=".45"/>
-    ${kzKanji(rankLabel,70,106.4,rankLabel.length>2?7.6:9.2,"ikp"+uid,"#1d0104",KF,.42)}
+    ${center}
+    ${pips}
+    <text x="70" y="84.5" text-anchor="middle" font-size="48" font-weight="900" font-style="italic" fill="url(#${ng})" stroke="${T.numSt}" stroke-width="2.8" stroke-linejoin="round" paint-order="stroke" style="${MF}">${num}</text>
+    <path d="M35 96.5 L105 96.5 L100.5 117.5 L39.5 117.5 Z" fill="#070506" stroke="${T.stroke}" stroke-width="3.4" stroke-linejoin="round"/>
+    <path d="M36.5 97.8 L103.5 97.8 L99.4 116.2 L40.6 116.2 Z" fill="url(#${fr})" stroke="${T.stroke}" stroke-width=".7" stroke-linejoin="round"/>
+    <path d="M40.5 100 L99.5 100 L96.7 113.8 L43.3 113.8 Z" fill="${T.deep}" stroke="#000" stroke-width=".5" opacity=".97"/>
+    <circle cx="39.2" cy="107" r="1.25" fill="url(#${o})" stroke="${T.plate}" stroke-width=".5"/>
+    <circle cx="100.8" cy="107" r="1.25" fill="url(#${o})" stroke="${T.plate}" stroke-width=".5"/>
+    <text x="70" y="110.6" text-anchor="middle" font-size="${lblSize}" font-weight="900" letter-spacing="${lblLs}" fill="${T.plate}" stroke="${T.numSt}" stroke-width=".5" paint-order="stroke" style="${MF}">${lbl}</text>
   </svg>`;
 }
 function kizukiEmblem(name){
   const a=ASSESSMENTS.get(name); if(!a||!a.title)return "";
   const up=a.title.includes("상현"); const n=parseInt(String(a.title).replace(/[^0-9]/g,""))||1;
-  const rankk=up?"上弦":"下弦", numk=KIZUKI_NUM[n]||n;
-  return `<div class="kizuki-emblem ${up?'up':'low'}" title="십이귀월 · ${rankk}の${numk} (${esc(a.title)})">
+  const rankk=up?"WEST":"EAST", disp=titleDisplay(a.title);
+  return `<div class="kizuki-emblem ${up?'up':'low'}" title="파워랭킹 12 · ${rankk} ${n} (${esc(disp)})">
     ${kzEmblemSvg(up?'up':'low',n,rankk,132,121)}
-    <div class="kz-cap">🩸 십이귀월 · ${esc(a.title)}</div>
+    <div class="kz-cap">🏆 파워랭킹 12 · ${esc(disp)}</div>
   </div>`;
 }
 /* ⚔ [2026-11-27 사장님 「귀살대도 상현하헌처럼 전적카드에 이펙트 추가해줘」]
@@ -4756,14 +4727,14 @@ function kisatsuRankOf(name){
 /* 귀살대 칩 — 상현/하현 배지 옆에 나란히(병기) 붙는 작은 표식 */
 function kisatsuChip(name){
   const n=kisatsuRankOf(name); if(!n) return "";
-  return `<span class="kisatsu-chip" title="이번 달 상현을 맞라이너로 만나 가장 잘 이기는 6인 · 최근 90일 기준">⚔ 귀살대 ${n}위</span>`;
+  return `<span class="kisatsu-chip" title="이번 달 서부리그를 맞라이너로 만나 가장 잘 이기는 6인 · 최근 90일 기준">⚔ 서부 킬러 ${n}위</span>`;
 }
 /* 귀살대 엠블럼 — 십이귀월과 같은 금세공 틀에 청록 보석 + 엇갈린 일륜도 + 鬼殺隊 / 순위 */
 function kisatsuEmblem(name){
   const n=kisatsuRankOf(name); if(!n) return "";
-  return `<div class="kizuki-emblem kis" title="귀살대 · ${n}위 — 상현을 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼">
-    ${kzEmblemSvg('kis',n,"鬼殺隊",132,121)}
-    <div class="kz-cap">⚔ 귀살대 · ${n}위</div>
+  return `<div class="kizuki-emblem kis" title="서부 킬러 · ${n}위 — 서부리그를 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼">
+    ${kzEmblemSvg('kis',n,"KILLER",132,121)}
+    <div class="kz-cap">⚔ 서부 킬러 · ${n}위</div>
   </div>`;
 }
 /* ⭐ [2026-11-30 사장님 「개인전적 프로필카드에 십이귀월 마크생기는곳 옆에 멸망전·점수전 우승횟수만큼 고급스러운 황금색 별」
@@ -4888,7 +4859,7 @@ function playerBadges(name, useAll){
   // 뱃지는 '현시즌' 원값(cur)으로 판정 — 블렌드 점수로 다이아 뱃지가 생기거나 사라지는 왜곡 방지
   let solo=null; const sr=aliasLookup(SOLO_RANKS, name); if(sr&&sr.cur!=null) solo=sr.cur; else if(sr&&sr.cur===undefined&&sr.score!=null) solo=sr.score;
   const b=[];
-  if(asmt&&asmt.title) b.push({k:'sib',i:asmt.title.includes('상현')?'🗡':'🌙',t:asmt.title,d:'십이귀월 — 순수 실력 파워랭킹 최상위 12인'});
+  if(asmt&&asmt.title) b.push({k:'sib',i:asmt.title.includes('상현')?'🗡':'🌙',t:titleDisplay(asmt.title),d:'파워랭킹 12 — 순수 실력 파워랭킹 최상위 12인'});
   { const _cn=(typeof coinCountOf==='function')?coinCountOf(name):0, _ct=_cn?coinTierOf(_cn):null;   // 🪙 스쿼드코인 수집 시리즈
     if(_ct) b.push({k:'coin',i:_ct.i,t:_ct.t,d:`${_ct.d} (${_cn}개)`}); }
   if(asmt&&(asmt.label==='저평가'||(asmt.urgent&&asmt.implRel==='up'))) b.push({k:'rise',i:'🌱',t:'떡상',d:'자기 내부티어보다 잘함 — 승격 후보, 상승세!'});
@@ -4916,7 +4887,7 @@ function playerBadges(name, useAll){
 }
 // 업적 도감 카탈로그(쇼케이스 표시 순서·이름)
 const BADGE_CATALOG=[
-  {k:'sib',i:'🗡🌙',name:'십이귀월',d:'순수 실력 파워랭킹 최상위 12인(상현6·하현6)'},
+  {k:'sib',i:'🗡🌙',name:'파워랭킹 12',d:'순수 실력 파워랭킹 최상위 12인(서부 6·동부 6)'},
   {k:'mito',i:'🏟️',name:'미토 우승',d:'주말 미니토너먼트 우승 3회 이상 (10회+ = 미토의 지배자)'},
   {k:'coin',i:'🪙',name:'스쿼드코인 수집',d:'유니크 스쿼드코인 보유 개수 — 1개 홀더 · 2개 수집가 · 3개 부자 · 5개 재벌 · 10개 코인의 용 (경매·거래소에서 모은다)'},
   {k:'rise',i:'🌱',name:'떡상',d:'자기 내부티어보다 잘하는 승격 후보'},
@@ -9632,15 +9603,15 @@ function kzcCardHtml(up,members,KN){   // members: [{n,title,a,d,sp}] 순위순(
     const a=m.a||{}, d=m.d||{}, short=d.soloTxt?String(d.soloTxt).replace(/ \d+LP$/,""):"";
     const solo=d.solo!=null?(d.soloTxt||"언랭"):"";
     const st=[["승률",d.wr!=null?d.wr+"%":"–",d.wr!=null?nBar(d.wr,100,"kz"):""],["판수",a.games?a.games+"판":"–",""],["MVP율",d.mvp!=null?d.mvp+"%":"–",""]];
-    return `<div class="kzc-s${k===0?" on":""}" onclick="openPlayerCard(${JSON.stringify(m.n).replace(/"/g,"&quot;")})" title="${escAttr(m.n+" — "+m.title)}">
-      ${m.sp?`<div class="kzc-bg" data-skinbg="1" style="background-image:url('${escAttr(m.sp)}')"></div>`:""}<div class="kzc-kj">${KN[m.no]||m.no}</div>
-      <div class="kzc-top"><span class="kzc-seal"><span class="r">${up?"上弦":"下弦"}</span><span class="n">${KN[m.no]||m.no}</span></span>${a.tier?`<span class="kzc-tier">${esc(a.tier)}</span>`:""}</div>
+    return `<div class="kzc-s${k===0?" on":""}" onclick="openPlayerCard(${JSON.stringify(m.n).replace(/"/g,"&quot;")})" title="${escAttr(m.n+" — "+titleDisplay(m.title))}">
+      ${m.sp?`<div class="kzc-bg" data-skinbg="1" style="background-image:url('${escAttr(m.sp)}')"></div>`:""}<div class="kzc-kj">${up?"W":"E"}${m.no}</div>
+      <div class="kzc-top"><span class="kzc-seal"><span class="r">${up?"WEST":"EAST"}</span><span class="n">${KN[m.no]||m.no}</span></span>${a.tier?`<span class="kzc-tier">${esc(a.tier)}</span>`:""}</div>
       <div class="kzc-name">${esc(shortName(m.n))}</div>
       <div class="kzc-solo">${solo?"🏅 솔랭 "+esc(solo):"&nbsp;"}</div>
       <div class="kzc-st">${st.map(([k,v,bar])=>`<div><em>${k}</em><b>${esc(v)}</b>${bar||""}</div>`).join("")}</div></div>`;
   }).join("");
   const dots=members.map((m,k)=>`<i class="${k===0?"on":""}" onclick="event.stopPropagation();kzcGo(this.closest('.kzc'),${k})"></i>`).join("");
-  return `<div class="kzc ${up?"up":"low"}" data-i="0" data-next="${Date.now()+(up?4200:6300)}"><span class="kzc-rib">${up?"上弦":"下弦"}</span>
+  return `<div class="kzc ${up?"up":"low"}" data-i="0" data-next="${Date.now()+(up?4200:6300)}"><span class="kzc-rib">${up?"WEST":"EAST"}</span>
     <div class="kzc-in">${slides}<div class="kzc-em"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kzc-fx"></div><div class="kzc-dots">${dots}</div></div></div>`;
 }
 /* ⚔ [2026-11-27 사장님 「가로형 스플래쉬로 하되, 양옆으로 2명이 그려져있는 형태지만 한장으로 쳐서 한장이 빙글빙글 돌아서 3그룹이 번갈아도는걸로」]
@@ -9683,7 +9654,7 @@ function ksdHalfHtml(e,rank,side){
   const open=`openPlayerCard(${JSON.stringify(e.name).replace(/"/g,'&quot;')})`;
   const wr=Math.round(e.wr), rec=`${e.w}승${e.g-e.w}패`;
   const hot=(e.f30g>=KISATSU_FORM_MIN&&e.f30g>0)?Math.round(e.f30w/e.f30g*100):null;
-  const tip=`귀살대 ${rank}위 ${shortName(e.name)} — 최근 ${KISATSU_DAYS}일 상현 맞라이너 ${e.g}판 ${rec} · 승률 ${wr}%`
+  const tip=`서부 킬러 ${rank}위 ${shortName(e.name)} — 최근 ${KISATSU_DAYS}일 서부리그 맞라이너 ${e.g}판 ${rec} · 승률 ${wr}%`
     +(hot!=null?` · 최근 ${KISATSU_FORM_DAYS}일 ${e.f30g}판 ${e.f30w}승 ${hot}%`:"")+" — 눌러서 전적 보기";
   return `<div class="ksd-half ${side}" role="button" tabindex="0" aria-label="${escAttr(tip)}" title="${escAttr(tip)}"
       onclick="event.stopPropagation();${open}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${open}}">
@@ -9717,7 +9688,7 @@ function ksdSplashHtml(list){
   return `<div class="ksd" data-i="0" data-next="${Date.now()+KSD_MS}"><div class="ksd-in">${slides}<div class="ksd-fx"></div>${dots}</div></div>`;
 }
 function kizukiBoard(){
-  const KN={1:"壱",2:"弐",3:"参",4:"肆",5:"伍",6:"陸"};
+  const KN={1:"1",2:"2",3:"3",4:"4",5:"5",6:"6"};
   const seen=new Map();   // "서부 상현 1" → 이름
   for(const [nm,a] of ASSESSMENTS){ if(a&&a.title) seen.set(a.title,nm); }
   if(!seen.size) return "";
@@ -9726,7 +9697,7 @@ function kizukiBoard(){
     ? ["서부","동부"] : [""];
   const row=(title,rankUp,n)=>{
     const nm=seen.get(title)||"";
-    const seal=`<div class="kz-seal"><span class="r">${rankUp?"上弦":"下弦"}</span><span class="n">${KN[n]||n}</span></div>`;
+    const seal=`<div class="kz-seal"><span class="r">${rankUp?"WEST":"EAST"}</span><span class="n">${KN[n]||n}</span></div>`;
     if(!nm) return `<div class="kzrow ${rankUp?'up':'low'} empty">${seal}<div class="kz-body"><div class="kz-name" style="color:var(--mut)">공석</div><div class="kz-sub">아직 자리를 채운 사람이 없다</div></div></div>`;
     const a=ASSESSMENTS.get(nm)||{}, d=a.detail||{};
     const sp=(typeof mainSplashOf==='function')?mainSplashOf(nm):"";
@@ -9748,7 +9719,7 @@ function kizukiBoard(){
     const sub=bits.map(([c,t,f],i)=>{ const sep=i?" · ":"", txt=sep+t;
       const fa=(f&&f!==t)?` data-full="${escAttr(sep+f)}" data-short="${escAttr(txt)}"`:'';
       return c?`<span class="${c}"${fa}>${esc(txt)}</span>`:esc(txt); }).join("")||"기록 없음";
-    return `<div class="kzrow ${rankUp?'up':'low'}" onclick="openPlayerCard(${JSON.stringify(nm).replace(/"/g,'&quot;')})" title="${escAttr(nm+' — '+title+soloTip)}">
+    return `<div class="kzrow ${rankUp?'up':'low'}" onclick="openPlayerCard(${JSON.stringify(nm).replace(/"/g,'&quot;')})" title="${escAttr(nm+' — '+titleDisplay(title)+soloTip)}">
       ${bg}${seal}
       <div class="kz-body"><div class="kz-name">${esc(shortName(nm))}</div>
         <div class="kz-sub">${sub}</div></div>
@@ -9763,23 +9734,23 @@ function kizukiBoard(){
   };
   const pane=lg=>{
     const pre=lg?lg+" ":"";
-    const nm=lg?`${lg} 십이귀월`:"십이귀월";
+    const nm=lg?`${lg} TOP 12`:"TOP 12";
     // 좁은 화면에서 두 줄로 넘어가지 않게, 없어도 뜻이 통하는 말은 접을 수 있게 감싼다
     const scope=lg==="서부"?'<span class="kzsub-m">내부티어 </span>1티어'
               :lg==="동부"?'<span class="kzsub-m">내부티어 </span>2·3티어'
               :(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT==="rift")
-                ?'상현=<span class="kzsub-m">내부티어 </span>1티어 · 하현=2·3티어 <span class="kzsub-m">각 상위 6인</span>':"전체";
+                ?'서부리그=<span class="kzsub-m">내부티어 </span>1티어 · 동부리그=2·3티어 <span class="kzsub-m">각 상위 6인</span>':"전체";
     return `<div class="kzleague">
       <div class="kzhd"><h2>${(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT==="rift")?"이번 달 최강 12인":"최강 12인"}</h2><span class="kanji">${nm}</span></div>
       <div class="kzsub" title="파워랭킹 상위 12인 — 솔랭·AI점수·승률·MVP·역적을 합친 실력 점수 순 · ${(typeof CURRENT_CAT!=="undefined"&&CURRENT_CAT!=="rift")?"통산 10판 이상(90일 내 기록)":"최근 30일 5판 이상만"} 편성 · 실시간 변동">${scope==="전체"?"전체 상위 12인":scope}</div>
       <div class="kzrule"></div>
       ${kzcWrap(pre)}
-      ${KZ_LIST_SHOW?`<div class="kzlegend"><span class="up">🗡 상현 ( 上弦 )</span><span class="low">🌙 하현 ( 下弦 )</span></div>
+      ${KZ_LIST_SHOW?`<div class="kzlegend"><span class="up">🗡 서부리그 ( WEST )</span><span class="low">🌙 동부리그 ( EAST )</span></div>
       <div class="kzlist">${[1,2,3,4,5,6].map(i=>row(`${pre}상현 ${i}`,true,i)).join("")}${
         [1,2,3,4,5,6].map(i=>row(`${pre}하현 ${i}`,false,i)).join("")}</div>`:""}
       ${(!lg&&KISATSU.length)?`<div class="kz-corps">
-        <div class="kz-corps-hd"><span class="kz-corps-t">⚔ 귀살대</span> <span class="kanji" style="font-size:12px">鬼殺隊</span>
-          <span class="kz-corps-sub">상현을 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼들</span></div>
+        <div class="kz-corps-hd"><span class="kz-corps-t">⚔ 서부 킬러</span> <span class="kanji" style="font-size:12px">KILLER</span>
+          <span class="kz-corps-sub">서부리그를 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼들</span></div>
         ${ksdSplashHtml(KISATSU)}
       </div>`:''}
       <div class="cta-row"><button class="cta" type="button" onclick="go('tiers')">내부티어 전체 보기 →</button></div>
@@ -12099,7 +12070,7 @@ function playerCardHtml(name){
     const nameJs=JSON.stringify(a.name).replace(/"/g,'&quot;');
     const kzK=/상현/.test(a.title||"")?"up":(/하현/.test(a.title||"")?"low":(kisatsuRankOf(a.name)?"kis":""));
     const kzN=parseInt(String(a.title||"").replace(/[^0-9]/g,""))||kisatsuRankOf(a.name)||0;
-    const kzKj=kzK==="kis"?"鬼殺隊":(kzK==="up"?"上弦":"下弦")+(({1:"壱",2:"弐",3:"参",4:"肆",5:"伍",6:"陸"})[kzN]||"");
+    const kzKj=kzK==="kis"?"KILLER":(kzK==="up"?"WEST ":"EAST ")+(kzN||"");
     const kzFx=kzK?`<div class="tbm-fx"><span class="tbm-kj">${kzKj}</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="tbm-flash"></div>`:"";
     return `<div class="tbm-back" onclick="closePlayerCard(event)">
       <div class="tbm-card${kzK?" kz-"+kzK:""}" onclick="event.stopPropagation()">
@@ -12348,8 +12319,8 @@ function renderTiers(){
         <span class="muted">😴 휴면 <b>${cDorm}명</b> <span style="opacity:.8">(최근 90일 무기록 — 평가 보류)</span></span>
         <span class="muted">🛡️ 신뢰 <b style="color:#5fd39a">상 ${cRelHi}명</b> · <b style="color:#ffd24a">중 ${cRelMid}명</b> · <b>하 ${cRelLo}명</b></span>
       </div>
-</div><div class="sheet-blk"><h4>십이귀월</h4>
-      <div style="font-size:13px;margin:14px 0 6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span class="sanghyun">🗡 상현</span><span class="haha">🌙 하현</span><span class="muted">= 솔로랭크·AI·내전성적 종합 파워랭킹 (십이귀월 — <b style="color:#ffd24a">상현 = 1티어 상위 6인 · 하현 = 2·3티어 상위 6인 = 총 12인</b>, 솔랭 보유+10판↑+최근 30일 5판↑ 대상)</span></div>
+</div><div class="sheet-blk"><h4>파워랭킹 12</h4>
+      <div style="font-size:13px;margin:14px 0 6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span class="sanghyun">🗡 서부리그</span><span class="haha">🌙 동부리그</span><span class="muted">= 솔로랭크·AI·내전성적 종합 파워랭킹 (파워랭킹 12 — <b style="color:#ffd24a">서부리그 = 1티어 상위 6인 · 동부리그 = 2·3티어 상위 6인 = 총 12인</b>, 솔랭 보유+10판↑+최근 30일 5판↑ 대상)</span></div>
 </div><div class="sheet-blk"><h4>평가 방식</h4>
       <div class="muted" style="font-size:12px;margin-top:14px;line-height:1.6">
         ※ 평가 방식: <b>클랜원 전체</b>를 종합 실력(🏅솔랭·AI·승률·솔랭승률·MVP율·역적율을 베이지안 보정 후 전체평균 z점수 가중합)으로 <b>한 줄로 세운 뒤</b>, 실제 내부티어 분포와 <b>같은 칸 수</b>에 성적순으로 재배치합니다. 재배치된 <b>추정 티어</b>가 현재 티어보다 <b style="color:#3182f6">2등급↑ 위면 저평가(승격 후보)</b>, <b style="color:#f04452">2등급↑ 아래면 고평가</b>, <b>±1등급(약 0.5티어) 이내면 적절</b>. 다만 2등급 이상 벌어져도 <b>현재 티어 평균 실력(power)과의 차이가 작으면(0.25 미만)</b> 단순 자리 밀림으로 보고 적절로 둡니다. <b style="color:#ffd24a">긴급픽스요망</b>은 2티어(4등급) 이상 어긋나면서 실력 차이도 확실한(0.45 이상) 경우만. <b style="color:#ffd24a">🎯 클랜 상위 X%</b> = 클랜 전체에서의 종합 실력 순위. 평가엔 10판 이상 필요.<br>
@@ -16138,7 +16109,7 @@ function gachaPaint() {
       rows.push(`<div class="gcm-grid">`);
       if (hb.length) rows.push(`<button type="button" class="gpv${(st.equip || {}).border ? " own" : ""}" style="cursor:pointer" onclick="gachaEquip('border','')" title="장착 해제"><span class="pp"></span><span class="nm">🖼️ 테두리 끄기</span><span class="tg">장착 안 함</span></button>`);
       if (ht.length) rows.push(`<button type="button" class="gpv${(st.equip || {}).title ? " own" : ""}" style="cursor:pointer" onclick="gachaEquip('title','')" title="장착 해제"><span class="pp pvt"><i class="gtt-일반">🏷️</i></span><span class="nm">🏷️ 칭호 끄기</span><span class="tg">장착 안 함</span></button>`);
-      if (he.length) rows.push(`<button type="button" class="gpv${(st.equip || {}).effect ? " own" : ""}" style="cursor:pointer" onclick="gachaEquip('effect','')" title="이펙트 해제 — 십이귀월·귀살대는 원래 연출로 돌아간다"><span class="pp pfx pf-none"><i>—</i></span><span class="nm">✨ 이펙트 끄기</span><span class="tg">장착 안 함</span></button>`);
+      if (he.length) rows.push(`<button type="button" class="gpv${(st.equip || {}).effect ? " own" : ""}" style="cursor:pointer" onclick="gachaEquip('effect','')" title="이펙트 해제 — 파워랭킹 12·서부 킬러는 원래 연출로 돌아간다"><span class="pp pfx pf-none"><i>—</i></span><span class="nm">✨ 이펙트 끄기</span><span class="tg">장착 안 함</span></button>`);
       for (const k of hb) {
         const b = GACHA_BD.get(k); if (!b) continue;
         const onnow = (st.equip || {}).border === k;
@@ -16545,7 +16516,7 @@ function renderPlayer(name){
   const _geKey=(typeof gachaEffectOf === "function")?gachaEffectOf(name):"";
   const _geCls=_geKey?"ge-"+_geKey.slice(3):"";
   const _geEf=_geKey?GACHA_EF.get(_geKey):null;
-  const _kzFx=(_kzK&&!_geCls)?`<div class="kzp-fx"><div class="kzp-rays"></div><span class="kzp-kj">${_kzK==="up"?"上弦":(_kzK==="low"?"下弦":"鬼殺隊")}</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kzp-flash"></div>`:"";
+  const _kzFx=(_kzK&&!_geCls)?`<div class="kzp-fx"><div class="kzp-rays"></div><span class="kzp-kj">${_kzK==="up"?"WEST":(_kzK==="low"?"EAST":"KILLER")}</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kzp-flash"></div>`:"";
   const _geFx=_geCls?`<div class="ge-fx"><div class="ge-halo"></div><div class="ge-rays"></div><span class="ge-kj">${esc((_geEf||{}).kj||"")}</span>${"<i></i>".repeat(12)}</div><div class="ge-flash"></div>`:"";
   // 📱 [P-23] 폰: 머리 카드는 이름·뱃지만 남기고, 승률 링·지표 칸·플레이스타일·밤 카드는 탭 줄 밑 「요약」 카드로 옮긴다(같은 조각을 PC 는 머리 카드에, 폰은 요약에).
   const _ph=profPhone();
