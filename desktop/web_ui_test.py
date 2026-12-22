@@ -3730,16 +3730,16 @@ class FourteenthBuild14Test(unittest.TestCase):
                       "권한자 + 고스트 데이터 준비 완료일 때만 고스트밴픽왕 / 아니면 대기실")
         self.assertIn("data-view=\"ghost\"", self.html)
         self.assertIn("고스트밴픽왕", self.html, "탭 라벨은 기존 그대로")
-        # 스냅샷에 권한 플래그가 실린다 — 호스트 키 또는 구독 토큰
-        self.assertIn('"pro": bool(pro),', self.ui_state)
+        # 스냅샷에 권한 플래그가 실린다 — [v84.41.20-2b FixCode-0064] 미구독 상태 테스트 빌드는 항상 False
+        self.assertIn('"pro": False,', self.ui_state)
         self.assertIn("def _web_pro_user()", self.src)
         self.assertIn("return bool(_brief_has_ai_access())", self.src)
         self.assertIn("pro=_web_pro_user()", self.src, "웹 스냅샷에 권한을 넘긴다")
         s = U.build_snapshot({}, pro=True)
-        self.assertTrue(s["app"]["pro"])
+        self.assertFalse(s["app"]["pro"], "[v84.41.20-2b FixCode-0064] 미구독 상태 고정")
         self.assertFalse(U.build_snapshot({})["app"]["pro"])
-        self.assertTrue(U.build_snapshot({}, cfg={"coach_token": "abc"})["app"]["pro"],
-                        "권한을 안 넘기면 구독 토큰으로 판단")
+        self.assertFalse(U.build_snapshot({}, cfg={"coach_token": "abc"})["app"]["pro"],
+                         "[v84.41.20-2b FixCode-0064] 구독 토큰이 있어도 미구독 상태 고정")
 
     # ── 4. id 214-1 매치업 점·선 분리 + 닫기 역재생(선 → 점) ────────────
     def test_id214_1_matchup_dot_and_reverse(self):
@@ -5112,7 +5112,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
     def test_lane_tier_badge_single_line(self):
         # [v84.41.10b FixCode-0041] 라인별 플레이 비중: 2글자 라인명도
@@ -5137,11 +5137,11 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertGreater(ns["_vnum"]("84.38.03b"), ns["_vnum"]("84.38.02b"))
 
     def test_24_preview_is_ghost_unsubscribed(self):
-        # [v84.38.14b id 456] 테스트 빌드에서도 고스트밴픽왕을 잠그지 않는다 — 미리보기·실제 판 모두 활성
+        # [v84.41.20-2b FixCode-0064] 미구독 UI·게이트 테스트 빌드 — 미리보기에서도 고스트밴픽왕을 비구독 상태로 고정
         seg = self.src[self.src.index("def _web_demo_overlay"):]
         seg = seg[:seg.index("def _web_pro_user")]
-        self.assertIn('_app["pro"] = True', seg)
-        self.assertNotIn('_app["pro"] = False', seg, "미리보기에서 구독 비활성으로 강제하지 않는다")
+        self.assertIn('_app["pro"] = False', seg)
+        self.assertNotIn('_app["pro"] = True', seg, "[v84.41.20-2b FixCode-0064] 미리보기를 구독 활성으로 되돌리지 않는다")
         self.assertNotIn("구독이 비활성", seg)
         seg2 = self.src[self.src.index("def _web_pro_user"):]
         seg2 = seg2[:seg2.index("def _web_snapshot")]
@@ -5476,7 +5476,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5500,7 +5500,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5524,7 +5524,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5630,7 +5630,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -5906,9 +5906,9 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                     self.assertLessEqual(len(sc[k]["TOP"].get("best", [])), 5)
 
     def test_14b_id456_ghost_active_in_testbuild(self):
-        # [v84.38.14b id 456] 테스트 빌드에서도 고스트밴픽왕 활성 — 잠금(미구독 강제) 제거
-        self.assertIn('_app["pro"] = True', self.src)
-        self.assertNotIn('_app["pro"] = False', self.src)
+        # [v84.41.20-2b FixCode-0064] 미구독 UI·게이트 테스트 빌드 — 고스트밴픽왕 데이터는 활성이되 pro 는 False 고정
+        self.assertIn('_app["pro"] = False', self.src)
+        self.assertNotIn('_app["pro"] = True', self.src)
         self.assertNotIn("구독이 비활성 상태예요", self.src)
         seg2 = self.src[self.src.index("def _web_pro_user"):]
         seg2 = seg2[:seg2.index("def _web_snapshot")]
@@ -5918,7 +5918,8 @@ class TwentyFourthBuild24Test(unittest.TestCase):
                 snap = json.load(f)
             g = snap.get("ghost") or {}
             self.assertTrue(g.get("ready"), fn + " 고스트 데이터 활성")
-            self.assertTrue(g.get("pro"), fn + " pro")
+            self.assertFalse(g.get("pro"), fn + " pro (FixCode-0064 미구독 고정)")
+            self.assertFalse((snap.get("app") or {}).get("pro"), fn + " app.pro (FixCode-0064 미구독 고정)")
             self.assertTrue(g.get("bans") or g.get("picks"), fn + " 추천 카드 데이터")
 
 
@@ -6507,7 +6508,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.41.20b")
+            self.assertEqual(snap["app"]["version"], "84.41.20-2b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6941,7 +6942,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7056,7 +7057,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7582,8 +7583,8 @@ class GhostHotfix8441Test(unittest.TestCase):
         self.assertEqual(snap["ghost"]["picks"][0]["champ"], "파이크")
         self.assertEqual(len(snap["ghost"]["enemies"]), 5)
         self.assertEqual(snap["ghost"]["noban"]["champ"], "파이크")
-        self.assertIs(snap["ghost"]["pro"], True)
-        self.assertIs(snap["app"]["pro"], True)
+        self.assertIs(snap["ghost"]["pro"], False, "[v84.41.20-2b FixCode-0064] 미구독 상태 고정")
+        self.assertIs(snap["app"]["pro"], False, "[v84.41.20-2b FixCode-0064] 미구독 상태 고정")
         # 소스 배선 확인 — _web_snapshot 이 ghost 를 읽어 build_snapshot 에 넘긴다
         seg = self._fn("_web_snapshot")
         self.assertIn('"ghost"', seg)
@@ -7624,21 +7625,22 @@ class GhostHotfix8441Test(unittest.TestCase):
         self.assertEqual(snap["ghost"]["mode"], "pick")
         self.assertEqual(snap["ghost"]["picks"][0]["champ"], "파이크")
         self.assertEqual(len(snap["ghost"]["bans"]), 3)
-        self.assertIs(snap["ghost"]["pro"], True)
+        self.assertIs(snap["ghost"]["pro"], False, "[v84.41.20-2b FixCode-0064] 미구독 상태 고정")
         # ghost 가 비면 예전처럼 안내 카드(ready=False)로 안전하게 떨어진다
         gui_data["ghost"] = None
         snap2 = web_ns["_web_snapshot"]()
         self.assertIs(snap2["ghost"]["ready"], False)
         self.assertIn("고스트밴픽왕", snap2["ghost"]["title"])
-        self.assertIs(snap2["ghost"]["pro"], True, "app.pro 는 실제 권한, ghost 데이터가 없다고 지어내지 않되 권한은 따름")
+        self.assertIs(snap2["ghost"]["pro"], False,
+                      "[v84.41.20-2b FixCode-0064] ghost 데이터가 없어도 미구독 상태 고정")
 
     def test_8441_ghost_pro_defaults_and_popup_default_view(self):
-        # ghost 데이터가 없을 때 build_snapshot(pro=None) 은 pro 를 지어내지 않는다
+        # [v84.41.20-2b FixCode-0064] 미구독 상태 테스트 빌드 — 권한 인자·payload 와 무관하게 pro 는 항상 False
         self.assertIs(U.build_snapshot({})["ghost"]["pro"], False)
-        self.assertIs(U.build_snapshot({}, pro=True)["ghost"]["pro"], True)
+        self.assertIs(U.build_snapshot({}, pro=True)["ghost"]["pro"], False)
         self.assertIs(U.build_snapshot({}, pro=False)["ghost"]["pro"], False)
         g = U.ghost_json({"ready": True, "bans": [{"champ": "아리"}], "pro": True})
-        self.assertIs(g["pro"], True)
+        self.assertIs(g["pro"], False)
         # popup 기본 탭 — PRO + ghost.ready 일 때만 고스트밴픽왕, 준비 전엔 대기실
         self.assertIn("function defaultView()", self.pjs)
         seg = self.pjs[self.pjs.index("function defaultView()"):]
@@ -7792,7 +7794,7 @@ class FixCode0033SubLaneAllTest(unittest.TestCase):
         tail = self.css.split("[v84.41.2b FixCode-0033]", 1)[1]
         self.assertIn(".mpop-sublanes{min-width:0; max-width:100%}", tail)
         self.assertIn(".mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}", tail)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
 class FixCode0034PersonGroupAggTest(unittest.TestCase):
     """[v84.41.3b FixCode-0034] 상세 팝업 집계 사람 단위 그룹키 합산.
@@ -7871,7 +7873,7 @@ class FixCode0034PersonGroupAggTest(unittest.TestCase):
         details = self._fn("_web_member_details")
         self.assertIn("_merge_member_agg(_hits)", details)
         self.assertIn('"games": int(e.get("g")', details)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
 
 class FixCode0035PersonalZeroFillTest(unittest.TestCase):
@@ -7928,7 +7930,7 @@ class FixCode0035PersonalZeroFillTest(unittest.TestCase):
         self.assertIn("filled.push({ name: m.name, games: 0, wins: 0, losses: 0, wr: 0 })", js)
         css = read(os.path.join(WEB, "popup.css"))
         self.assertIn(".synpop-row.is-zero", css)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
 
 
 class FixCode0039RoleVsMainLaneTest(unittest.TestCase):
@@ -7966,7 +7968,7 @@ class FixCode0039RoleVsMainLaneTest(unittest.TestCase):
         self.assertNotIn("<i>배정 라인</i>", js)
         src = read(SRC_PATH)
         self.assertIn("_lane_kor = main_kor or slot_kor", src)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', src)
 
 
 class FixCode0037Session31Test(unittest.TestCase):
@@ -7978,7 +7980,7 @@ class FixCode0037Session31Test(unittest.TestCase):
         cls.pcss = read(os.path.join(HERE, "web_ui", "popup.css"))
 
     def test_version_and_bundle_line_tiers(self):
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', self.src)
         doc = json.loads(read(os.path.join(HERE, "ahri_preset.json")))
         self.assertEqual(len(doc["members"]), 152)
         self.assertTrue(all("line_tiers" in m for m in doc["members"]))
@@ -8220,7 +8222,7 @@ class FixCode0043TierAbbrTest(unittest.TestCase):
                         '"에메랄드"', '"다이아"', '"다이아몬드"', '"마스터"',
                         '"그랜드마스터"', '"챌린저"'):
                 self.assertNotIn(kor, src, "%s 에 %s 잔존" % (path, kor))
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', read(SRC_PATH))
 
 
 class FixCode0045AhriBadgeHoverRangeTest(unittest.TestCase):
@@ -8238,7 +8240,7 @@ class FixCode0045AhriBadgeHoverRangeTest(unittest.TestCase):
         self.assertNotIn("badge.addEventListener('mouseenter'", js)
         self.assertIn("badge.textContent = badge.dataset.origTier", js)
         self.assertIn("badge.textContent = badge.dataset.ahriTier", js)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', read(SRC_PATH))
 
 
 class FixCode0047SettingsTabsTest(unittest.TestCase):
@@ -8269,7 +8271,7 @@ class FixCode0047SettingsTabsTest(unittest.TestCase):
         self.assertIn("localStorage.setItem('sa-set-tab', name)", js)
         self.assertIn("localStorage.getItem('sa-set-tab')", js)
         self.assertIn("FIELD_TAB[f] === b.dataset.setTabBtn", js)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', read(SRC_PATH))
 
 
 class FixCode0048MemoPersistTest(unittest.TestCase):
@@ -8283,7 +8285,7 @@ class FixCode0048MemoPersistTest(unittest.TestCase):
         self.assertIn("window.addEventListener('beforeunload', memoFlush)", popup)
         self.assertIn("memoRestoreFromSettings", popup)
         self.assertIn("st.memoText", popup)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', read(SRC_PATH))
 
     def test_memo_backend_allowlist_and_state(self):
         ui_mode = read(UI_MODE_PATH)
@@ -8310,7 +8312,7 @@ class FixCode0049MdpGradientSubTintTest(unittest.TestCase):
         # 부라인 틴트: 행 7% / 블록 6% (주라인 16%/14%보다 약하게)
         self.assertIn("color-mix(in srgb, var(--mp) 7%, transparent)", css)
         self.assertIn("color-mix(in srgb, var(--mp) 6%, transparent)", css)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', read(SRC_PATH))
 
 
 class FixCode0050LineRadarTabTest(unittest.TestCase):
@@ -8334,7 +8336,7 @@ class FixCode0050LineRadarTabTest(unittest.TestCase):
         self.assertIn("HEX.r * Math.max(0, v || 0)", js)
         # 대기실 행 ahriLineTiers 평균 + 노란 avg 시리즈
         self.assertIn("rows.map((r) => linePowerOf(r, ax.k))", js)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', read(SRC_PATH))
 
 
 class FixCode0051MpopAhriTierTest(unittest.TestCase):
@@ -8356,7 +8358,7 @@ class FixCode0051MpopAhriTierTest(unittest.TestCase):
         # 투명 배경·테두리만·티어색 글자
         self.assertIn(".mpop-tierline em.mpop-inner.ahri{background:transparent;", css)
         self.assertIn(".mpop-tierline em.mpop-inner.ahri.ahri-t0,.gmodal-meta .gm-badge.ahri.ahri-t0{color:#a259e6}", css)
-        self.assertIn('CURRENT_VERSION = "84.41.20b"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.41.20-2b"', read(SRC_PATH))
 
 
 if __name__ == "__main__":
