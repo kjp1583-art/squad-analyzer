@@ -167,21 +167,17 @@
     return metricRange(k).max;
   }
 
-  // [v84.38.04b id 395] 지표 가로줄 — 실제 수치 비례(0 기준). 예전 min-max 정규화는
-  //   KDA 3.16 vs 3.81 같은 근소한 차이를 몇 배 차이처럼 과장했다.
-  //   양수 지표: 값/1위값. 음수 포함 지표(CSD·GD): 대칭 스케일 (v+|max|)/(2|max|).
+  // [v84.42.03b FixCode-0059] 지표 가로줄 — 예전 11차 id 195-2 min-max 정규화로 원복.
+  //   10등(최솟값) = 0% ~ 1등(최댓값) = 100%, (v - min) / (max - min).
+  //   음수 지표(CSD@15·GD@15) 포함 6지표 동일 적용. 표본 없음 0%,
+  //   전원 동일 값(max - min <= 0)은 0 나눗셈 방지로 가운데 50% (axisPos와 동일).
   function metricPct(k, v) {
     if (!hasNum(v)) return 0;
     const r = metricRange(k);
     if (!r.has) return 0;
-    const x = Number(v);
-    if (r.min < 0) {
-      const m = Math.max(Math.abs(r.min), Math.abs(r.max));
-      if (m <= 0) return 50;
-      return Math.max(0, Math.min(100, ((x + m) / (2 * m)) * 100));
-    }
-    if (r.max <= 0) return 50;
-    return Math.max(0, Math.min(100, (x / r.max) * 100));
+    const span = r.max - r.min;
+    if (span <= 0) return 50;
+    return Math.max(0, Math.min(100, ((Number(v) - r.min) / span) * 100));
   }
 
   // 10등(최솟값) → 0%, 10명 평균 → 50%, 1등(최댓값) → 100% (0 나눗셈 방지)
