@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.11b"
+CURRENT_VERSION = "84.41.12b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19529,9 +19529,10 @@ def _web_demo_dynamic_pool(idx=None, ahri=None, solo=None):
     by_pu = (idx or {}).get("by_pu") or {}
     if not by_pu or not ahri:
         return None
-    _tier_kor = {"MASTER": "마스터", "DIAMOND": "다이아몬드", "EMERALD": "에메랄드",
-                 "PLATINUM": "플래티넘", "GOLD": "골드", "SILVER": "실버",
-                 "BRONZE": "브론즈", "IRON": "아이언"}
+    # [v84.41.12b FixCode-0043] 솔랭 티어 표시는 영문 약어로 통일한다.
+    _tier_abbr = {"CHALLENGER": "C", "GRANDMASTER": "GM", "MASTER": "M",
+                  "DIAMOND": "D", "EMERALD": "E", "PLATINUM": "P", "GOLD": "G",
+                  "SILVER": "S", "BRONZE": "B", "IRON": "I"}
     _div_kor = {"I": "1", "II": "2", "III": "3", "IV": "4"}
     pool = []
     for _pu, _e in by_pu.items():
@@ -19589,7 +19590,7 @@ def _web_demo_dynamic_pool(idx=None, ahri=None, solo=None):
             "ahriPower": (_preset or {}).get("power"),
             "ahriPresetMissing": not _preset,
             "tier": _tier, "lp": _lp,
-            "tierLabel": (_tier_kor.get(_tier, "언랭") + ((" " + _div_kor[_div]) if _div else "")) if _tier != "UNRANKED" else "언랭",
+            "tierLabel": (_tier_abbr.get(_tier, "언랭") + ((" " + _div_kor[_div]) if _div else "")) if _tier != "UNRANKED" else "언랭",
             "internalTier": tier_of(_name) or "",
             "mainPos": _main_pos,
             "mainPosLabel": _POS_KEY_TO_KOR.get(_lanes[0], "") if _lanes else "",

@@ -145,7 +145,7 @@ class StateTest(unittest.TestCase):
         self.assertFalse(slot["empty"])
         self.assertEqual(slot["name"], "맛동산장인 유미#Teana")
         self.assertEqual(slot["posKey"], "ADC")   # 포지션은 선수 데이터를 따른다(빈 칸만 자리 이름으로 채운다)
-        self.assertEqual(slot["tierLabel"], "다이아")
+        self.assertEqual(slot["tierLabel"], "D")
         self.assertEqual(slot["lp"], 42)
         self.assertEqual(slot["records"], "10전 6승 4패 (60.0%)")
         self.assertEqual(slot["wr"], 60.0)
@@ -1911,7 +1911,7 @@ class TwentyFirstBuild21Test(unittest.TestCase):
                              "tier_icon": "DIAMOND", "lp": 91}, {"summary": "10전 6승 4패"}),
                            "blue", tier_fn=lambda n: "1下")
         self.assertEqual(slot["itier"], "1下")
-        self.assertEqual(slot["tierLabel"], "다이아")
+        self.assertEqual(slot["tierLabel"], "D")
         self.assertEqual(U.empty_slot("blue")["itier"], "")
         self.assertEqual(U.slot_json(({"name": "아리#KR1", "puuid": "p1"}, {}), "blue")["itier"], "")
 
@@ -3988,10 +3988,10 @@ class FifteenthBuild15Test(unittest.TestCase):
 
     # ── 4. id 229 스냅샷에 롤 티어 순서가 실린다 ────────────────────────
     def test_id229_4_lobby_json_tier_rank(self):
-        slots = [{"name": "A#1", "pos": "TOP", "posLabel": "탑", "tier": "DIAMOND", "tierLabel": "다이아", "lp": 30},
+        slots = [{"name": "A#1", "pos": "TOP", "posLabel": "탑", "tier": "DIAMOND", "tierLabel": "D", "lp": 30},
                  {"name": "B#2", "pos": "JUNGLE", "posLabel": "정글", "tier": "UNRANKED", "tierLabel": "언랭", "lp": 0}]
         members = {"A#1": {"name": "A#1", "internalTier": "1下", "internalRank": 3, "mainPos": "TOP",
-                           "mainPosLabel": "탑", "subPos": "NONE", "tier": "DIAMOND", "tierLabel": "다이아", "lp": 30},
+                           "mainPosLabel": "탑", "subPos": "NONE", "tier": "DIAMOND", "tierLabel": "D", "lp": 30},
                    "B#2": {"name": "B#2", "internalTier": "2上", "internalRank": 4, "mainPos": "JUNGLE",
                            "mainPosLabel": "정글", "subPos": "TOP", "tier": "UNRANKED", "tierLabel": "언랭", "lp": 0}}
         lob = U.lobby_json(slots, [], members)
@@ -5066,27 +5066,27 @@ class TwentyThirdBuild23Test(unittest.TestCase):
 
     def test_297_tier_label_with_division(self):
         # 아이언~다이아몬드: 디비전 숫자까지 (로마숫자·숫자 모두)
-        self.assertEqual(U.tier_label("PLATINUM", "IV"), "플래티넘 4")
-        self.assertEqual(U.tier_label("IRON", "I"), "아이언 1")
-        self.assertEqual(U.tier_label("DIAMOND", "2"), "다이아 2")
-        self.assertEqual(U.tier_label("EMERALD", "iii"), "에메랄드 3")
+        self.assertEqual(U.tier_label("PLATINUM", "IV"), "P 4")
+        self.assertEqual(U.tier_label("IRON", "I"), "I 1")
+        self.assertEqual(U.tier_label("DIAMOND", "2"), "D 2")
+        self.assertEqual(U.tier_label("EMERALD", "iii"), "E 3")
         # 마스터 이상·언랭: 디비전 없음
-        self.assertEqual(U.tier_label("MASTER", "I"), "마스터")
-        self.assertEqual(U.tier_label("GRANDMASTER", ""), "그랜드마스터")
-        self.assertEqual(U.tier_label("CHALLENGER", "IV"), "챌린저")
+        self.assertEqual(U.tier_label("MASTER", "I"), "M")
+        self.assertEqual(U.tier_label("GRANDMASTER", ""), "GM")
+        self.assertEqual(U.tier_label("CHALLENGER", "IV"), "C")
         self.assertEqual(U.tier_label("UNRANKED", "IV"), "언랭")
         # 디비전 모르면 티어명만 (구버전 데이터 호환)
-        self.assertEqual(U.tier_label("GOLD", ""), "골드")
-        self.assertEqual(U.tier_label("GOLD", None), "골드")
+        self.assertEqual(U.tier_label("GOLD", ""), "G")
+        self.assertEqual(U.tier_label("GOLD", None), "G")
         # 슬롯 → 멤버/대기실까지 같은 tierLabel 이 흘러간다
         slot = U.slot_json(({"name": "A#1", "puuid": "p1", "chosen_pos_icon": "TOP",
                              "tier_icon": "PLATINUM", "lp": 12, "rank": "IV"}, {}), "blue")
-        self.assertEqual(slot["tierLabel"], "플래티넘 4")
+        self.assertEqual(slot["tierLabel"], "P 4")
         slot2 = U.slot_json(({"name": "B#2", "puuid": "p2", "chosen_pos_icon": "TOP",
                               "tier_icon": "MASTER", "lp": 300, "division": "I"}, {}), "blue")
-        self.assertEqual(slot2["tierLabel"], "마스터")
+        self.assertEqual(slot2["tierLabel"], "M")
         lobby = U.lobby_json([slot], [], {})
-        self.assertEqual(lobby[0]["tierLabel"], "플래티넘 4")
+        self.assertEqual(lobby[0]["tierLabel"], "P 4")
         # LCU 경로: division 을 버리지 않는다
         self.assertIn("q.get('division')", self.src)
         self.assertIn("'rank': _rk.get(\"rank\", \"\")", self.src)
@@ -5112,7 +5112,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
     def test_lane_tier_badge_single_line(self):
         # [v84.41.10b FixCode-0041] 라인별 플레이 비중: 2글자 라인명도
@@ -5476,7 +5476,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5500,7 +5500,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5524,7 +5524,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5630,7 +5630,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -6507,7 +6507,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.41.11b")
+            self.assertEqual(snap["app"]["version"], "84.41.12b")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6941,7 +6941,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7056,7 +7056,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7329,7 +7329,7 @@ class Build38161bTest(unittest.TestCase):
                 "puuid": "pu%d" % i, "games": 100, "wins": 55, "ahri": [1],
                 "ahriPreset": i == 0, "ahriTier": "1中" if i == 0 else "",
                 "ahriPresetMissing": i != 0,
-                "tier": "DIAMOND", "lp": 100 - i, "tierLabel": "다이아몬드 2",
+                "tier": "DIAMOND", "lp": 100 - i, "tierLabel": "D 2",
                 "internalTier": "2中", "mainPos": lane, "mainPosLabel": lane,
                 "subPos": "TOP" if lane != "TOP" else "JUNGLE",
                 "subPosLabel": "", "subPosList": ["TOP" if lane != "TOP" else "JUNGLE"],
@@ -7792,7 +7792,7 @@ class FixCode0033SubLaneAllTest(unittest.TestCase):
         tail = self.css.split("[v84.41.2b FixCode-0033]", 1)[1]
         self.assertIn(".mpop-sublanes{min-width:0; max-width:100%}", tail)
         self.assertIn(".mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}", tail)
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
 class FixCode0034PersonGroupAggTest(unittest.TestCase):
     """[v84.41.3b FixCode-0034] 상세 팝업 집계 사람 단위 그룹키 합산.
@@ -7871,7 +7871,7 @@ class FixCode0034PersonGroupAggTest(unittest.TestCase):
         details = self._fn("_web_member_details")
         self.assertIn("_merge_member_agg(_hits)", details)
         self.assertIn('"games": int(e.get("g")', details)
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
 
 class FixCode0035PersonalZeroFillTest(unittest.TestCase):
@@ -7928,7 +7928,7 @@ class FixCode0035PersonalZeroFillTest(unittest.TestCase):
         self.assertIn("filled.push({ name: m.name, games: 0, wins: 0, losses: 0, wr: 0 })", js)
         css = read(os.path.join(WEB, "popup.css"))
         self.assertIn(".synpop-row.is-zero", css)
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
 
 
 class FixCode0039RoleVsMainLaneTest(unittest.TestCase):
@@ -7966,7 +7966,7 @@ class FixCode0039RoleVsMainLaneTest(unittest.TestCase):
         self.assertNotIn("<i>배정 라인</i>", js)
         src = read(SRC_PATH)
         self.assertIn("_lane_kor = main_kor or slot_kor", src)
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', src)
 
 
 class FixCode0037Session31Test(unittest.TestCase):
@@ -7978,7 +7978,7 @@ class FixCode0037Session31Test(unittest.TestCase):
         cls.pcss = read(os.path.join(HERE, "web_ui", "popup.css"))
 
     def test_version_and_bundle_line_tiers(self):
-        self.assertIn('CURRENT_VERSION = "84.41.11b"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', self.src)
         doc = json.loads(read(os.path.join(HERE, "ahri_preset.json")))
         self.assertEqual(len(doc["members"]), 152)
         self.assertTrue(all("line_tiers" in m for m in doc["members"]))
@@ -8163,6 +8163,34 @@ class FixCode0042SynpopSortTest(unittest.TestCase):
         # 클릭 핸들러
         self.assertIn("t.closest('[data-synsort]')", js)
         self.assertIn("SP.sort = ssb.getAttribute('data-synsort') === 'games' ? 'games' : 'wr';", js)
+
+
+class FixCode0043TierAbbrTest(unittest.TestCase):
+    """[v84.41.12b FixCode-0043] 솔랭 티어 텍스트 영문 약어 통일."""
+
+    def test_all_solo_tiers_abbreviated(self):
+        expect = {"IRON": "I", "BRONZE": "B", "SILVER": "S", "GOLD": "G",
+                  "PLATINUM": "P", "EMERALD": "E", "DIAMOND": "D",
+                  "MASTER": "M", "GRANDMASTER": "GM", "CHALLENGER": "C"}
+        for tier, abbr in expect.items():
+            self.assertEqual(U.TIER_LABEL[tier], abbr)
+        self.assertEqual(U.TIER_LABEL["UNRANKED"], "언랭")
+        # 디비전 숫자 유지, 마스터 이상은 약어만
+        self.assertEqual(U.tier_label("BRONZE", "II"), "B 2")
+        self.assertEqual(U.tier_label("GRANDMASTER", "I"), "GM")
+
+    def test_no_korean_tier_label_producers(self):
+        # 표시 생산 지점(ui_state·데모 풀·데모 스냅샷)에 한글 티어명이 남지 않는다.
+        # 백엔드/시트 파싱용 티어 코드(IRON 등)는 그대로 둔다.
+        for path in (os.path.join(HERE, "ui_state.py"), SRC_PATH,
+                     os.path.join(WEB, "demo_state.json"),
+                     os.path.join(WEB, "demo_state_full.json")):
+            src = read(path)
+            for kor in ('"아이언"', '"브론즈"', '"실버"', '"골드"', '"플래티넘"',
+                        '"에메랄드"', '"다이아"', '"다이아몬드"', '"마스터"',
+                        '"그랜드마스터"', '"챌린저"'):
+                self.assertNotIn(kor, src, "%s 에 %s 잔존" % (path, kor))
+        self.assertIn('CURRENT_VERSION = "84.41.12b"', read(SRC_PATH))
 
 
 if __name__ == "__main__":

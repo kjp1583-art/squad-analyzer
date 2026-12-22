@@ -72,11 +72,12 @@ def normalize_sub_pos_list(subs, main_pos=None):
     return out
 
 
-TIER_LABEL = {"IRON": "아이언", "BRONZE": "브론즈", "SILVER": "실버", "GOLD": "골드",
-              "PLATINUM": "플래티넘", "EMERALD": "에메랄드", "DIAMOND": "다이아",
-              "MASTER": "마스터", "GRANDMASTER": "그랜드마스터", "CHALLENGER": "챌린저",
+# [v84.41.12b FixCode-0043] 솔랭 티어 표시는 영문 약어로 통일한다(에메랄드=E 포함).
+TIER_LABEL = {"IRON": "I", "BRONZE": "B", "SILVER": "S", "GOLD": "G",
+              "PLATINUM": "P", "EMERALD": "E", "DIAMOND": "D",
+              "MASTER": "M", "GRANDMASTER": "GM", "CHALLENGER": "C",
               "UNRANKED": "언랭"}
-# 🎖 [23차 id 297] 아이언~다이아몬드는 디비전 숫자까지 붙여 표시한다(플래티넘 4).
+# 🎖 [23차 id 297] 아이언~다이아몬드는 디비전 숫자까지 붙여 표시한다(P 4).
 #    마스터 이상·언랭은 디비전이 없으므로 티어명만. rank 는 LCU division / Riot rank 의
 #    로마숫자(I~IV)나 숫자(1~4) 어느 쪽이 와도 받는다.
 TIER_DIVISION_TIERS = ("IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND")
@@ -85,7 +86,7 @@ TIER_DIVISION_NUM = {"I": "1", "II": "2", "III": "3", "IV": "4",
 
 
 def tier_label(tier, rank=""):
-    """티어 코드 + 디비전(rank) → 표시 이름. 예: ('PLATINUM', 'IV') → '플래티넘 4'."""
+    """티어 코드 + 디비전(rank) → 표시 이름. 예: ('PLATINUM', 'IV') → 'P 4'."""
     label = TIER_LABEL.get(tier, "")
     if tier in TIER_DIVISION_TIERS:
         num = TIER_DIVISION_NUM.get(str(rank or "").strip().upper(), "")
