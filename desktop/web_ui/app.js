@@ -549,7 +549,10 @@
     // 🎖 [21차 id 271] 내부티어 배지 + 솔랭 티어(엠블럼 + 티어/LP · 언랭은 '언랭'만)
     const it = $('[data-itier]', el);
     if (it) {
-      const v = slot.empty ? '' : String(slot.itier || '').trim();
+      // 🦊 [v84.42.15b FixCode-0072] 아리 프리셋+고스트 밴픽왕이면 기존 내부티어 제거 —
+      //   뒤의 아리전용 내부티어([data-ahri-itier])가 그 자리(이름 바로 옆)로 올라온다.
+      //   아리티어 미보유면 '프리셋 없음' 배지가 그 자리에 표시. 유미/비구독은 기존 그대로.
+      const v = (slot.empty || ahriPresetOn()) ? '' : String(slot.itier || '').trim();
       it.textContent = v;
       it.hidden = !v;
       it.dataset.tier = v;
