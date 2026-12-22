@@ -8436,8 +8436,6 @@ class FixCode0054CannonAfter15Test(unittest.TestCase):
         self.assertIn('CURRENT_VERSION = "84.41.25b"', src)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
 
 
 class WinrateAudio24bTest(unittest.TestCase):
@@ -8576,3 +8574,7 @@ class AhriWrDot25bTest(unittest.TestCase):
         self.assertIn('CURRENT_VERSION = "84.41.25b"', src)
         self.assertIn('snap["ahriDotBlue"]', src)
         self.assertIn('snap["ahriDotBasis"]', src)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
