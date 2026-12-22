@@ -446,19 +446,13 @@
     }).join('');
     return `<span class="champ-box"><span class="lbl">${kind}</span>${items}</span>`;
   }
+  // [v84.42.01b FixCode-0057] 3순위 예비 경로(slot.most+slot.op, 20판 미만 컷) 제거 —
+  //   slot.ahri → members[name].ahri → 없으면 [] (모스트 박스 자체가 사라진다)
   function ahriChamps(slot) {
     if (slot.ahri && slot.ahri.length) return slot.ahri.slice(0, 10);
     const m = S.snap && S.snap.members && slot.name ? S.snap.members[slot.name] : null;
     if (m && m.ahri && m.ahri.length) return m.ahri.slice(0, 10);
-    const seen = {}; const out = [];
-    (slot.most || []).concat(slot.op || []).forEach((c) => {
-      if (!c || !c.name || seen[c.name]) return;
-      seen[c.name] = 1;
-      const n = c.count != null ? c.count : c.games;
-      if (n != null && Number(n) < 20) return;
-      out.push(c);
-    });
-    return out.slice(0, 10);
+    return [];
   }
 
   // 🏷️ [23차 id 290] 메인 10인 카드 — 닉네임 옆 #태그는 작고 은은하게(.name-tag).

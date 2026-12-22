@@ -505,23 +505,31 @@
       </div>`;
     }).join('');
 
+    // [v84.38.03b id 143] → [v84.38.08b id 422] '상대 전적' 양 옆 데이터(판수·승률 행) 제거, 두 프리셋 같은 디자인·위치
+    const preset = displayPreset();
     // [v84.38.02b id 341-1] 고승률 목록에도 있는 챔피언은 포인트 픽에서 테두리 강조
     const bestNames = new Set(((d.best || []).slice(0, 3)).map((c) => String(c.name || '').trim()).filter(Boolean));
-    const picks = ((d.most || []).slice(0, 5)).map((c) => {
+    // [v84.42.01b FixCode-0057] 아리 프리셋 포인트 픽 개편 — 백엔드가 계산한
+    //   ahriPicks(맨 앞 초록 원챔 → 노란 고승률 → 일반, 최대 5칸)를 그대로 표시한다.
+    //   유미 프리셋은 기존 most + bestNames 강조 그대로. ahriPicks 필드가 아예 없는
+    //   옛 스냅샷(정적 미리보기 등)만 기존 most 로 폴백한다.
+    const useAhriPicks = preset === 'ahri' && Array.isArray(d.ahriPicks);
+    const pickList = useAhriPicks ? d.ahriPicks.slice(0, 5) : (d.most || []).slice(0, 5);
+    const picks = pickList.map((c) => {
       const rec = (c.wins != null && c.losses != null)
         ? `<b class="w">${c.wins}</b>W <b class="l">${c.losses}</b>L`
         : (c.games ? `${c.games}판` : '—');
-      const isBest = bestNames.has(String(c.name || '').trim());
+      const isBest = useAhriPicks ? c.group === 'yellow'
+        : bestNames.has(String(c.name || '').trim());
+      const isOtp = useAhriPicks && c.group === 'green';
       return `
-      <div class="mpop-champ${isBest ? ' is-best' : ''}">
+      <div class="mpop-champ${isBest ? ' is-best' : ''}${isOtp ? ' is-otp' : ''}">
         <span class="tile"><i>${esc((c.name || '?').slice(0, 1))}</i>${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">` : ''}</span>
         <span class="nm">${esc(c.name)}</span>
         <span class="rec">${rec}</span>
       </div>`;
     }).join('');
 
-    // [v84.38.03b id 143] → [v84.38.08b id 422] '상대 전적' 양 옆 데이터(판수·승률 행) 제거, 두 프리셋 같은 디자인·위치
-    const preset = displayPreset();
     art.dataset.preset = preset;
     // [v84.41.8b FixCode-0039] 큰 아이콘은 배정 라인(d.pos), 작은 배지는 주라인(d.mainPos)
     const roleKey = d.pos && POS_SVG[d.pos] !== undefined ? d.pos
@@ -770,7 +778,12 @@
     }
     cell.classList.remove('mpop-ghost');
     const _opp = S[side === 'blue' ? 'red' : 'blue'];
-    const slotSig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset(), ahriPresetOn()]);
+    // [v84.42.01b FixCode-0057] 멤버 상세의 ahriPicks 변경도 재렌더 대상에 넣는다
+    const _slot0 = slotOf(side, want.idx) || null;
+    const _mem0 = (S.snap && S.snap.members && _slot0 && _slot0.name)
+      ? S.snap.members[_slot0.name] : null;
+    const slotSig = JSON.stringify([_slot0, displayPreset(), ahriPresetOn(),
+      (_mem0 && _mem0.ahriPicks) || null]);
     const sig = JSON.stringify([slotSig, _opp ? _opp.idx : null]);   // [v84.38.10b id 424] 반대쪽 창 열림/닫힘도 다시 그린다
     if (cur) {
       // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.

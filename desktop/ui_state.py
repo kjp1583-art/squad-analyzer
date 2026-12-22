@@ -633,6 +633,26 @@ def _lane_champs(entries, limit, with_wr):
     return out
 
 
+def _ahri_picks(entries):
+    """[v84.42.01b FixCode-0057] 아리 프리셋 POINT PICKS 최대 5칸 정리 —
+       이름·아이콘·판수·승·패·승률·그룹(green/yellow/normal)만 남긴다."""
+    out = []
+    for c in (entries or [])[:5]:
+        if not isinstance(c, dict) or not c.get("name"):
+            continue
+        games = int(_num(c.get("games") if c.get("games") is not None
+                         else c.get("count"), 0))
+        wins = int(_num(c.get("wins"), 0))
+        wr = c.get("wr") if c.get("wr") is not None else c.get("winRate")
+        group = _s(c.get("group") or "normal", 12)
+        out.append({"name": _s(c.get("name"), 40), "icon": _s(c.get("icon") or "", 200),
+                    "games": games, "count": games, "wins": wins,
+                    "losses": int(_num(c.get("losses"), max(0, games - wins))),
+                    "wr": round(_num(wr, 0.0), 1), "winRate": round(_num(wr, 0.0), 1),
+                    "group": group if group in ("green", "yellow", "normal") else "normal"})
+    return out
+
+
 def member_json(slot, detail=None):
     """대기실 한 명 → 멤버 팝업 데이터.
        slot   : team_json 이 만든 슬롯 dict
@@ -763,6 +783,8 @@ def member_json(slot, detail=None):
         "laneGames": _main_lane_games,
         "metrics": metrics, "ranks": {}, "most": most[:5], "best": best[:3],
         "ahri": _lane_champs(d.get("ahri") or slot.get("ahri") or [], 10, True),
+        # [v84.42.01b FixCode-0057] 아리 프리셋 POINT PICKS(초록/노란/일반 최대 5칸)
+        "ahriPicks": _ahri_picks(d.get("ahriPicks") or []),
         "champScopes": scopes,
         # 🦊 [v84.38.16.1b] 솔랭·자랭 전적(AHRI_RANK100) 상태 — ready / collecting / missing
         "rankState": _s(d.get("rankState") or "", 16),

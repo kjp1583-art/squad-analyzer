@@ -123,15 +123,24 @@ class TargetPickTest(unittest.TestCase):
 
     def test_sort_targets_legacy_then_oldest(self):
         prev = {
-            "새사람": {"updated": "2026-12-19 10:00", "recent": [["m1", "Ahri", 1, "MIDDLE", 2026]]},
+            "새사람": {"updated": "2026-12-19 10:00", "recent": [["m1", "Ahri", 1, "MIDDLE", 2026, 1790000000000]]},
             "옛사람": {"updated": "2026-12-18 10:00", "recent": [["m1", "Ahri", 1]]},   # 3열(legacy)
-            "중간": {"updated": "2026-12-19 09:00", "recent": [["m1", "Ahri", 1, "MIDDLE", 2026]]},
+            "중간": {"updated": "2026-12-19 09:00", "recent": [["m1", "Ahri", 1, "MIDDLE", 2026, 1790000000000]]},
             "미수집": {},
         }
         order = S.sort_targets(["새사람", "옛사람", "중간", "미수집"], prev)
         self.assertEqual(order[0], "옛사람")          # 예전 3열 행 되채우기 최우선
         self.assertEqual(order[1], "미수집")          # updated "" 가 가장 오래된 것
         self.assertEqual(order[2:], ["중간", "새사람"])
+        # [v84.42.01b FixCode-0057] ts 없는 5열 행이 많은 사람도 백필 우선순위에 든다
+        prev2 = {
+            "완료": {"updated": "2026-12-18 10:00",
+                     "recent": [["m1", "Ahri", 1, "MIDDLE", 2026, 1790000000000]]},
+            "백필대상": {"updated": "2026-12-19 10:00",
+                         "recent": [["m1", "Ahri", 1, "MIDDLE", 2026],
+                                    ["m2", "Lux", 0, "UTILITY", 2026]]},
+        }
+        self.assertEqual(S.sort_targets(["완료", "백필대상"], prev2)[0], "백필대상")
 
 
 class RunSyncTest(unittest.TestCase):
@@ -179,6 +188,8 @@ class RunSyncTest(unittest.TestCase):
         self.assertEqual(len(row["recent"]), 5)
         self.assertEqual(len(row["last"]), 3)
         self.assertTrue(all(A.row_has_detail(r) for r in row["recent"]))
+        self.assertTrue(all(A.row_has_ts(r) for r in row["recent"]),
+                        "[FixCode-0057] 신규 수집분은 gameCreation 6열 저장")
         self.assertEqual(row["last"][0][4], 2025)        # 작년 연도
         rows = res["rows"]
         self.assertEqual(rows[0], A.HEADER)

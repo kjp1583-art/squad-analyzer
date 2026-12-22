@@ -1531,6 +1531,22 @@ html[data-light="1"] .mdp-stage[data-side="red"] .mdp-draw{
     0 0 24px color-mix(in srgb, var(--gold) 75%, transparent), 0 6px 16px rgba(0,0,0,.25)}
 .mpop-champ.is-best .nm{color:var(--gold)}
 .mpop-champ.is-best .rec{color:color-mix(in srgb, var(--gold) 72%, var(--mut))}
+/* [v84.42.01b FixCode-0057] 아리 프리셋 POINT PICKS 맨 앞 초록 박스(원챔) —
+   기본 초록 var(--green)=#2bb177, 노란 is-best 와 같은 문법·표식은 ◆ 로 구분 */
+.mpop-champ.is-otp{position:relative; border:2px solid var(--green);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--green) 24%, transparent),
+    color-mix(in srgb, var(--green) 9%, transparent));
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--green) 55%, transparent),
+    0 0 22px color-mix(in srgb, var(--green) 42%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--green) 45%, transparent)}
+.mpop-champ.is-otp::after{content:"◆"; position:absolute; top:3px; right:6px; z-index:1;
+  font-size:calc(12px * var(--fs)); line-height:1; color:var(--green);
+  text-shadow:0 0 8px color-mix(in srgb, var(--green) 80%, transparent)}
+.mpop-champ.is-otp .tile{border:3px solid var(--green);
+  box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 45%, transparent),
+    0 0 24px color-mix(in srgb, var(--green) 75%, transparent), 0 6px 16px rgba(0,0,0,.25)}
+.mpop-champ.is-otp .nm{color:var(--green)}
+.mpop-champ.is-otp .rec{color:color-mix(in srgb, var(--green) 72%, var(--mut))}
 /* 3) 대기실 부라인 — 기존 부라인 자리(오른쪽 아래)에서 위로 쌓는다(아래→위 서폿·원딜·미드·정글·탑) */
 .lobby-row .rr-role .rr-subs{position:absolute; right:-6px; bottom:-3px; display:flex;
   flex-direction:column-reverse; align-items:center; gap:1px}

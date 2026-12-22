@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.41.25b"
+CURRENT_VERSION = "84.42.01b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -7709,6 +7709,40 @@ def _load_ahri_rank_lists():
     except Exception:
         return _AHRI_RANK_CACHE["data"]
 
+_AHRI_RANK_RECENT_CACHE = {"at": 0.0, "data": {}}
+
+def _load_ahri_rank_recent10():
+    """[v84.42.01b FixCode-0057] AHRI_RANK100 시트 → {tnorm(닉네임): 최근 랭크 10판}.
+       솔랭+자랭 합산 목록을 gameCreation 내림차순(레거시 5열은 KR_ 숫자
+       내림차순 보조 정렬)으로 정렬해 상위 10개만 {name, win, pos, year, ts}로
+       내려준다. 아리 프리셋 POINT PICKS 초록(원챔) 판정 전용. 10분 캐시."""
+    if ahri_rank is None or not global_spreadsheet:
+        return {}
+    now = time.time()
+    if now - _AHRI_RANK_RECENT_CACHE["at"] < 600 and _AHRI_RANK_RECENT_CACHE["data"]:
+        return _AHRI_RANK_RECENT_CACHE["data"]
+    try:
+        ws = global_spreadsheet.worksheet(ahri_rank.SHEET_TITLE)
+        rows = get_sheet_data_cached(ws) or []
+        data = {}
+        for nm, v in ahri_rank.decode_rows(rows).items():
+            top = []
+            for r in ahri_rank.sorted_recent(v.get("recent") or [], 10):
+                try:
+                    champ = str(r[1]).strip()
+                except Exception:
+                    continue
+                if not champ:
+                    continue
+                top.append({"name": champ, "win": bool(r[2]) if len(r) > 2 else False,
+                            "pos": ahri_rank.row_pos(r), "year": ahri_rank.row_year(r),
+                            "ts": ahri_rank.row_ts(r)})
+            data[tnorm(nm)] = top
+        _AHRI_RANK_RECENT_CACHE.update({"at": now, "data": data})
+        return data
+    except Exception:
+        return _AHRI_RANK_RECENT_CACHE["data"]
+
 _AHRI_RANK_SCOPE_CACHE = {"at": 0.0, "data": {}}
 
 # 🦊 [v84.38.16.1b] AHRI_RANK100 수집 진행 상태 — UI '수집 중' 안내·자동 갱신용.
@@ -7721,6 +7755,8 @@ def _ahri_rank_invalidate_caches():
     try: invalidate_sheet_cache(ahri_rank.SHEET_TITLE)
     except Exception: pass
     try: _AHRI_RANK_CACHE["at"] = 0.0
+    except Exception: pass
+    try: _AHRI_RANK_RECENT_CACHE["at"] = 0.0
     except Exception: pass
     try: _AHRI_RANK_SCOPE_CACHE["at"] = 0.0
     except Exception: pass
@@ -7810,9 +7846,11 @@ def update_ahri_ranks(budget=400):
             targets.append(nm)
     # [v84.38.16b id 478] 포지션·연도가 없는 예전 3열 행이 남은 사람부터 먼저 채운다 —
     #   그래야 B(내전+올해)·C(+작년) 기준의 모스트·고승률 목록이 바로 생긴다.
+    # [v84.42.01b FixCode-0057] gameCreation(ts) 없는 5열 행도 백필 대상이라 함께 센다.
     def _legacy_rows(nm):
         try:
-            return sum(1 for r in ((prev.get(nm) or {}).get("recent") or []) if not ahri_rank.row_has_detail(r))
+            return sum(1 for r in ((prev.get(nm) or {}).get("recent") or [])
+                       if not ahri_rank.row_has_detail(r) or not ahri_rank.row_has_ts(r))
         except Exception:
             return 0
     # 🦊 [v84.38.16.1b] 현재 대기실에 접속 중인 멤버 최우선 — 그 안에서 3열 행 되채우기 → 오래 안 갱신된 순.
@@ -19548,6 +19586,71 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             ent.update({"games": c["n"], "count": c["n"], "wins": c["w"],
                         "wr": round(100.0*c["w"]/c["n"],1), "winRate": round(100.0*c["w"]/c["n"],1)})
             ahri.append(ent)
+        # 🦊 [v84.42.01b FixCode-0057] 아리 프리셋 매치업 팝업 POINT PICKS 개편(최대 5칸).
+        #   맨 앞 초록(원챔) = 최근 내전 10판 + 최근 랭크 10판 합산에서 동일 챔프
+        #   비율 > 51% (분모 = 실제 있는 판수 합산, 최소 표본 제한 없음, 20판 미만도
+        #   포함, 노란 조건과 겹치면 초록 우선) → 노란 = 100+100 합산 20판↑·
+        #   원시 승률 55%↑ 판수순→승률순 → 일반 = 20판↑ 나머지 같은 정렬.
+        #   초록이 없으면 노란→일반으로 앞에서부터 5칸을 채운다. 유미 프리셋은
+        #   기존 most/best 그대로라 이 배열을 쓰지 않는다.
+        _rank_recent10 = (s.get("ahri_rank_recent10") if isinstance(s, dict) else None)
+        if _rank_recent10 is None:
+            try:
+                _rcache = _load_ahri_rank_recent10()
+            except Exception:
+                _rcache = {}
+            _rank_recent10 = (_rcache.get(tnorm(name))
+                              or _rcache.get(tnorm(get_main_name(name))) or [])
+        _recent_cnt = {}
+        _recent_total = 0
+        for r in ((e.get("recent") or [])[-10:] if e else []):
+            _nm = _ahri_champ_key(r.get("champ")) if isinstance(r, dict) else ""
+            if not _nm:
+                continue
+            _recent_total += 1
+            _a = _recent_cnt.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
+            _a["n"] += 1; _a["w"] += 1 if r.get("win") else 0
+        for r in (_rank_recent10 or [])[:10]:
+            if isinstance(r, dict):
+                _raw, _win = r.get("name") or r.get("champ"), r.get("win")
+            elif isinstance(r, (list, tuple)) and len(r) > 2:
+                _raw, _win = r[1], r[2]
+            else:
+                continue
+            _nm = _ahri_champ_key(_raw)
+            if not _nm:
+                continue
+            _recent_total += 1
+            _a = _recent_cnt.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
+            _a["n"] += 1; _a["w"] += 1 if _win else 0
+        _green_key = ""
+        if _recent_total > 0:
+            for _nm, _a in _recent_cnt.items():
+                if _a["n"] * 100 > 51 * _recent_total:
+                    _green_key = _nm
+                    break
+        def _pick_ent(c, group):
+            ent = _web_champ_brief(c["name"], icon_base)
+            ent.update({"games": int(c["n"]), "count": int(c["n"]),
+                        "wins": int(c["w"]), "losses": int(c["n"]) - int(c["w"]),
+                        "wr": round(100.0 * c["w"] / c["n"], 1) if c["n"] else 0.0,
+                        "winRate": round(100.0 * c["w"] / c["n"], 1) if c["n"] else 0.0,
+                        "group": group})
+            return ent
+        ahri_picks = []
+        if _green_key:
+            # 표시 수치는 100+100 원본(_agg, 20판 필터 전)에서, 없으면 최근 10+10 합산으로
+            ahri_picks.append(_pick_ent(_agg.get(_green_key) or _recent_cnt[_green_key],
+                                        "green"))
+        _cand20 = sorted([c for c in _agg.values()
+                          if c["n"] >= 20 and c["name"] != _green_key],
+                         key=lambda c: (-c["n"], -(c["w"] / c["n"]), c["name"]))
+        _yellow = [c for c in _cand20 if c["w"] * 100 >= 55 * c["n"]]
+        _yellow_keys = {c["name"] for c in _yellow}
+        _normal = [c for c in _cand20 if c["name"] not in _yellow_keys]
+        ahri_picks += [_pick_ent(c, "yellow") for c in _yellow]
+        ahri_picks += [_pick_ent(c, "normal") for c in _normal]
+        ahri_picks = ahri_picks[:5]
         # [v84.41.8b FixCode-0039] 판수는 작은 배지(주라인) 기준 — 선언 주라인
         #   (main_kor) 우선, 선언이 없을 때만 배정 포지션(slot_kor) 폴백.
         lane_games = None
@@ -19587,6 +19690,7 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             "wins": int(e.get("w") or 0) if e else 0,
             "losses": (int(e.get("g") or 0) - int(e.get("w") or 0)) if e else 0,
             "metrics": metrics, "most": most[:5], "best": best[:3], "ahri": ahri[:10],
+            "ahriPicks": ahri_picks,
             "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,
         }
 
@@ -19952,6 +20056,9 @@ def _web_demo_dynamic_overlay(out, demo):
                 "champ": None, "records": _m.get("records") or "", "sideWr": "",
                 "streak": 0, "games": _g, "wr": round(_wr, 1),
                 "most": _mem.get("most") or [], "op": _mem.get("best") or [],
+                # [v84.42.01b FixCode-0057] 동적 미리보기 슬롯 ahri 누락 수정 —
+                #   _mem 은 _web_member_details 의 ahri 목록으로 덮어쓴 값이다
+                "ahri": _mem.get("ahri") or [],
             })
         _teams[_side] = dict((demo.get("teams") or {}).get(_side) or {}, slots=_slots)
     out["teams"] = _teams
