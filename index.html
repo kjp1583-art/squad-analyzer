@@ -980,6 +980,35 @@ window.SGG_DC_BOOT=(function(){
   .sf-bdg.bad{color:#ffb3bd;background:rgba(232,64,87,.16);border:1px solid rgba(232,64,87,.45)}
   .sf-bdg.new{color:#ffd98a;background:rgba(224,164,55,.16);border:1px solid rgba(224,164,55,.45)}
   .sf-note{margin:0;font-size:var(--fs-2xs);color:var(--mut);line-height:1.55}
+  /* 📊 [2026-12-22 사장님 지시] 최종 위험지수 게이지 — 안전 체크리스트 모달 상단 (제목 아래 · 항목 섹션 위) */
+  .sf-risk{border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:14px 16px 12px;background:linear-gradient(180deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.012) 100%),var(--bg2);display:flex;flex-direction:column;gap:8px}
+  .sf-risk-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .sf-risk-ttl{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .sf-risk-k{font-size:var(--fs-base);font-weight:800;color:var(--txt);letter-spacing:-.1px}
+  .sf-risk-k::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:7px;vertical-align:middle;box-shadow:0 0 8px rgba(34,197,94,.8)}
+  .sf-risk-sub{font-size:var(--fs-2xs);color:var(--mut);line-height:1.4}
+  .sf-risk-score{display:flex;align-items:baseline;gap:5px;flex:none}
+  .sf-risk-num{font-size:34px;font-weight:900;line-height:1;color:#f4fff9;letter-spacing:-1px;text-shadow:0 0 18px rgba(34,197,94,.45)}
+  .sf-risk-max{font-size:var(--fs-sm);font-weight:700;color:var(--sub)}
+  .sf-risk-badge{align-self:center;margin-left:8px;display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:var(--fs-2xs);font-weight:800;letter-spacing:.2px;color:#86efac;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.5);white-space:nowrap}
+  .sf-risk-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:#22c55e;box-shadow:0 0 6px rgba(34,197,94,.9)}
+  .sf-gauge{position:relative;height:16px;margin:6px 10px 0;border-radius:999px;background:linear-gradient(90deg,#22c55e 0%,#4ade80 24%,#eab308 32%,#facc15 48%,#f97316 56%,#fb923c 72%,#ef4444 81%,#ef4444 100%);box-shadow:inset 0 1px 3px rgba(0,0,0,.45),0 0 18px rgba(34,197,94,.14);border:1px solid rgba(255,255,255,.16)}
+  .sf-gauge::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 48%,rgba(0,0,0,.22) 100%);pointer-events:none}
+  .sf-gauge-knob{position:absolute;top:50%;left:var(--v,20%);width:22px;height:22px;transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:3px solid #22c55e;box-shadow:0 0 0 3px rgba(255,255,255,.22),0 0 16px 4px rgba(255,255,255,.65),0 2px 8px rgba(0,0,0,.65);pointer-events:none}
+  .sf-gauge-knob::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#22c55e;transform:translate(-50%,-50%)}
+  .sf-gauge-lbl{display:grid;grid-template-columns:30fr 25fr 25fr 20fr;margin:-2px 4px 0;font-size:var(--fs-2xs);color:var(--mut);font-weight:600;text-align:center;line-height:1.3}
+  .sf-gauge-lbl span:first-child{text-align:left}
+  .sf-gauge-lbl span:last-child{text-align:right}
+  .sf-gauge-lbl .on{color:#86efac;font-weight:800}
+  .sf-risk-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .sf-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:8px;font-size:var(--fs-2xs);font-weight:700;line-height:1.4;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--sub)}
+  .sf-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .sf-chip.ok{color:#7ee2b8;border-color:rgba(43,177,119,.4);background:rgba(43,177,119,.08)}
+  .sf-chip.fix{color:#f0c05a;border-color:rgba(224,164,55,.38);background:rgba(224,164,55,.07)}
+  .sf-chip.wait{color:#fdba74;border-color:rgba(249,115,22,.4);background:rgba(249,115,22,.09)}
+  .sf-risk-basis{margin:0;font-size:var(--fs-2xs);color:var(--sub);line-height:1.55}
+  .sf-risk-basis b{color:var(--txt);font-weight:800}
+  .sf-risk-foot{margin:0;padding-top:7px;border-top:1px dashed var(--line);font-size:var(--fs-2xs);color:var(--mut);line-height:1.5}
   .adrail{display:none;position:fixed;top:84px;width:160px;z-index:5}
   .adrail.left{left:calc(50% - 716px)}
   .adrail.right{left:calc(50% + 556px)}
@@ -3559,6 +3588,31 @@ window.SGG_DC_BOOT=(function(){
       <button class="sf-x" type="button" onclick="safetyClose()" aria-label="닫기">✕</button>
     </header>
     <div class="sf-body">
+      <section class="sf-risk" role="group" aria-label="최종 위험지수">
+        <div class="sf-risk-top">
+          <div class="sf-risk-ttl">
+            <span class="sf-risk-k">최종 위험지수</span>
+            <span class="sf-risk-sub">자체 코드 정적 점검 기준 · 2026-12-22 머지 반영</span>
+          </div>
+          <div class="sf-risk-score">
+            <span class="sf-risk-num">20</span><span class="sf-risk-max">/ 100</span>
+            <span class="sf-risk-badge">낮음 · Low</span>
+          </div>
+        </div>
+        <div class="sf-gauge" role="meter" aria-label="최종 위험지수" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20" aria-valuetext="100점 만점에 20점, 낮음">
+          <span class="sf-gauge-knob" style="--v:20%"></span>
+        </div>
+        <div class="sf-gauge-lbl" aria-hidden="true">
+          <span class="on">낮음</span><span>보통</span><span>높음</span><span>매우 높음</span>
+        </div>
+        <div class="sf-risk-chips">
+          <span class="sf-chip ok">치트성 · Vanguard 7항목 0건</span>
+          <span class="sf-chip fix">코드 정리 완료 4건</span>
+          <span class="sf-chip wait">남은 검토 3건</span>
+        </div>
+        <p class="sf-risk-basis"><b>산출:</b> 고위험 7항목 0건(0점) + 남은 검토 3건 — 익명 상대 복원 폴백 10 · PUUID 열 분리 6 · Developer Portal 확인 4 = <b>20점</b></p>
+        <p class="sf-risk-foot">※ 자체 코드 정적 점검 기준 참고 지수이며, 라이엇 게임즈의 공식 평가가 아닙니다.</p>
+      </section>
       <section class="sf-sec sf-ok">
         <h4>✅ 없음 확인 — Vanguard · 치트성 위험 0건</h4>
         <ul class="sf-list">
