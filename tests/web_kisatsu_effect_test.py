@@ -101,36 +101,36 @@ async def main():
     ok(m['ok'] and 'kz-kis' in m['cls'], 'A 팝업이 kz-kis 테마 %s' % (m['ok'] and m['cls']))
     ok('kzpcK' in m['anim'] and 'rgba(96, 235, 190' in m['border'], 'A 청록 테두리가 숨 쉰다 anim=%s border=%s' % (m['anim'], m['border']))
     ok(m['fx'] and '120, 220' in m['fxBg'].replace(' ', '') or (m['fx'] and 'rgba(40, 220, 170' in m['fxBg']), 'A 팝업 후광 레이어 %s' % m['fxBg'][:70])
-    ok(m['kj'] == '鬼殺隊' and m['kjColor'] not in ('', 'rgb(255, 255, 255)'), 'A 鬼殺隊 워터마크 %r %s' % (m['kj'], m['kjColor']))
-    ok('귀살대 1위' in m['chip'], 'A ⚔ 귀살대 1위 칩 %r' % m['chip'][:40])
+    ok(m['kj'] == 'KILLER' and m['kjColor'] not in ('', 'rgb(255, 255, 255)'), 'A KILLER 워터마크 %r %s' % (m['kj'], m['kjColor']))
+    ok('서부 킬러 1위' in m['chip'], 'A ⚔ 서부 킬러 1위 칩 %r' % m['chip'][:40])
     ok(m['firstShadow'] not in ('', 'none'), 'A 칩이 빛난다 %s' % m['firstShadow'])
 
     u = o['m_up']
     ok(u['ok'] and 'kz-up' in u['cls'] and 'kz-kis' not in u['cls'], 'B 상현은 기존 kz-up 테마 그대로 %s' % u['cls'])
-    ok(u['kj'].startswith('上弦') and 'kzpcU' in u['anim'], 'B 상현 워터마크·테두리 %r %s' % (u['kj'], u['anim']))
-    ok('귀살대' not in u['chip'], 'B 상현 팝업엔 귀살대 칩을 겹치지 않는다(상현은 후보에서 제외) %r' % u['chip'][:40])
+    ok(u['kj'].startswith('WEST') and 'kzpcU' in u['anim'], 'B 서부 워터마크·테두리 %r %s' % (u['kj'], u['anim']))
+    ok('서부 킬러' not in u['chip'], 'B 서부리그 팝업엔 서부 킬러 칩을 겹치지 않는다(서부리그는 후보에서 제외) %r' % u['chip'][:40])
     ov = o['m_ov']
     ok(ov['ok'] and 'kz-low' in ov['cls'] and 'kz-kis' not in ov['cls'], 'B 하현과 겹치면 하현 테마가 우선 %s' % ov['cls'])
-    ok(ov['kj'].startswith('下弦') and '귀살대 2위' in ov['chip'], 'B 테마는 하현, 칩은 귀살대를 병기 %r / %r' % (ov['kj'], ov['chip'][:40]))
+    ok(ov['kj'].startswith('EAST') and '서부 킬러 2위' in ov['chip'], 'B 테마는 동부리그, 칩은 서부 킬러를 병기 %r / %r' % (ov['kj'], ov['chip'][:40]))
 
     p = o['p_kis']
     ok(p['ok'] and 'kz-prof' in p['cls'] and 'kz-kis' in p['cls'], 'C 개인 페이지가 kz-prof kz-kis %s' % p['cls'])
     ok('kzpcK' in p['anim'], 'C 테두리 맥동 %s' % p['anim'])
     ok(p['emCls'] == 'kizuki-emblem kis' and p['emSvg'], 'C 귀살대 엠블럼 %s' % p['emCls'])
-    ok(p['cap'] == '⚔ 귀살대 · 1위', 'C 엠블럼 캡션 %r' % p['cap'])
-    ok(p['kj'] == '鬼殺隊', 'C 鬼殺隊 워터마크 %r' % p['kj'])
+    ok(p['cap'] == '⚔ 서부 킬러 · 1위', 'C 엠블럼 캡션 %r' % p['cap'])
+    ok(p['kj'] == 'KILLER', 'C KILLER 워터마크 %r' % p['kj'])
     ok(p['fx'] and p['rays'] and '220,170' in p['fxBg'].replace(' ', ''), 'C 후광·빛살 %s' % p['fxBg'][:70])
     ok(p['nameShadow'] not in ('', 'none'), 'C 이름 글로우 %s' % p['nameShadow'])
     ok(p['overflow']['sw'] <= p['overflow']['cw'] + 1, 'C 가로 넘침 0 %s' % p['overflow'])
 
     po = o['p_ov']
     ok(po['ok'] and 'kz-low' in po['cls'] and po['emCls'] == 'kizuki-emblem low', 'D 하현 겹침 프로필도 하현 그대로 %s %s' % (po['cls'], po['emCls']))
-    ok('귀살대 2위' in (po.get('chips') or ''), 'D 하현 겹침 프로필 이름 밑에 귀살대 칩 병기 %r' % (po.get('chips') or '')[:40])
+    ok('서부 킬러 2위' in (po.get('chips') or ''), 'D 동부리그 겹침 프로필 이름 밑에 서부 킬러 칩 병기 %r' % (po.get('chips') or '')[:40])
 
     pu = o['p_up']
     ok(pu['ok'] and 'kz-up' in pu['cls'] and 'kz-kis' not in pu['cls'], 'D 상현 페이지는 kz-up %s' % pu['cls'])
-    ok(pu['emCls'] == 'kizuki-emblem up' and pu['cap'].startswith('🩸 십이귀월 · 상현 1'), 'D 상현 엠블럼 그대로 %r' % pu['cap'])
-    ok(pu['kj'] == '上弦', 'D 상현 워터마크 %r' % pu['kj'])
+    ok(pu['emCls'] == 'kizuki-emblem up' and pu['cap'].startswith('🏆 파워랭킹 12 · 서부 1'), 'D 서부리그 엠블럼 그대로 %r' % pu['cap'])
+    ok(pu['kj'] == 'WEST', 'D 서부 워터마크 %r' % pu['kj'])
 
     rm, rmm = o['rm'], o['rmM']
     ok(rm['ok'] and rm['anim'] in ('none', ''), 'E 동작 줄이기면 테두리 맥동 끔 %s' % rm['anim'])

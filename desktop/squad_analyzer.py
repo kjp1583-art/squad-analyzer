@@ -22869,9 +22869,10 @@ class TierAssessmentWindow(tk.Toplevel):
                     if _pos:
                         tk.Label(row, text=f" {_pos} ", bg=theme.BG_RAISED, fg=theme.TEAM_BLUE_FG,
                                  font=UF(9, "bold")).pack(side="left", padx=(0, 4))
-                    if a.get("title"):   # 🗡 상현(1~3위) / 🌙 하현(4~6위) 십이귀월 정예 타이틀
+                    if a.get("title"):   # 🗡 서부리그(1~6위) / 🌙 동부리그(1~6위) 파워랭킹 12 타이틀 — 저장 키는 예전 그대로 두고 화면에만 새 이름으로
                         _isup = "상현" in str(a["title"])
-                        tk.Label(row, text=f" {'🗡' if _isup else '🌙'} {a['title']} ",
+                        _disp = str(a["title"]).replace("상현", "서부").replace("하현", "동부")
+                        tk.Label(row, text=f" {'🗡' if _isup else '🌙'} {_disp} ",
                                  bg=(theme.TEAM_RED_BG if _isup else theme.BG_RAISED), fg=(theme.GOLD if _isup else theme.TEXT),
                                  font=UF(10, "bold")).pack(side="left", padx=(0, 4))
                     tk.Label(row, text=f" {a['label']} ", bg=theme.BG, fg=label_color.get(a["label"], theme.TEXT), font=UF(10, "bold")).pack(side="left", padx=4)

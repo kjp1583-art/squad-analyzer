@@ -26,7 +26,7 @@ SANGHYUN = ['상현%02d#T' % i for i in range(1, 7)]
 SH_LANE = {SANGHYUN[i]: POS[i % 5] for i in range(6)}          # 상현01~05 가 5개 라인 전부, 상현06 = 탑
 SH_ON = {l: next(n for n in SANGHYUN if SH_LANE[n] == l) for l in POS}
 DEPARTED = ['탈퇴자#T']
-SUB_WANT = '상현을 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼들'
+SUB_WANT = '서부리그를 맞라이너로 만났을 때 가장 잘 이기는 사냥꾼들'
 # (닉, 판수, 승수, 마지막 판이 며칠 전인지, 판 간격(일), 라인)
 CAST_A = [                            # 5판↑ 6명 — 이 6명이 칸을 채운다(모든 판이 맞라이너)
     {'n': '최근강자#T', 'g': 8, 'w': 7, 'last': 0, 'step': 1.5, 'lane': '탑'},     # 87.5%
