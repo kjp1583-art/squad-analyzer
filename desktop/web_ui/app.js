@@ -932,6 +932,8 @@
       if (snap.settings) syncControls(snap.settings);
     }
     // 🎨 [아리 요청 128~130] 멤버 팝업·대기실 탭·6지표 레이더(popup.js)가 같은 스냅샷을 쓰도록 알린다
+    // [v84.42.29b FixCode-0088] 세션 토글 값을 스냅샷에 실어 리스트 연동 유지(저장값은 불변)
+    if (S.ahriTierSession != null && snap.settings) snap.settings.posView = S.ahriTierSession;
     try { window.dispatchEvent(new CustomEvent('squad:state', { detail: snap })); } catch (e) {}
   }
 
@@ -1574,7 +1576,10 @@
       //   세션 값으로만 전환한다. 유미 프리셋·비구독의 포지션별/전체라인 저장은 기존 유지.
       if (ahriPresetOn()) {
         S.ahriTierSession = !ahriTierPosView();
+        // [v84.42.29b FixCode-0088] 대기실 인원 리스트도 상단 토글과 즉시 연동
+        if (S.snap && S.snap.settings) S.snap.settings.posView = S.ahriTierSession;
         syncControls(S.settings || {});
+        if (S.snap) { try { window.dispatchEvent(new CustomEvent('squad:state', { detail: S.snap })); } catch (e) {} }
         if (S.snap && S.snap.teams) {
           renderTeam('blue', S.snap.teams.blue || {});
           renderTeam('red', S.snap.teams.red || {});

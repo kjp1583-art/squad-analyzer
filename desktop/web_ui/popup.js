@@ -113,9 +113,12 @@
   function ahriMissingOf(obj) {
     return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
   }
-  // [v84.41.22b FixCode-0053] 대기실 리스트 티어 토글 — 기본 아리티어,
-  //  클릭하면 내부티어 표시로 전환(호버는 반대쪽을 보여 주는 상호 반전).
-  function lobbyTierInner() { return ahriPresetOn() && S.lobbyTierMode === 'inner'; }
+  // [v84.42.29b FixCode-0088] 대기실 리스트 전용 토글 제거 — 상단 아리티어 토글
+  //  (#posViewTab, 스냅샷 settings.posView)과 연동한다. posView false면 내부티어 표시.
+  function lobbyTierInner() {
+    const st = S.snap && S.snap.settings;
+    return ahriPresetOn() && !!st && st.posView === false;
+  }
   // 🎙 [v84.40.6b id 544] 브리핑 프리셋(설정 brief_preset) — 브리핑 탭 표시/숨김은 오직
   //   이 값으로만 정한다(ahri=표시, normal=숨김). 표시 데이터 프리셋(displayPreset)이
   //   아리여도 브리핑 탭은 뜨지 않는다. 스냅샷 settings.briefPreset 으로 내려온다.
@@ -1939,13 +1942,6 @@
         ? shown.total + '명 접속'
         : rows.length + '명 / ' + shown.total + '명';
     }
-    // [FixCode-0053] 힌트 텍스트 제거 — 아리 프리셋+구독일 때만 그 자리에 토글 버튼
-    const tierBtn = $('#lobbyTierToggle');
-    if (tierBtn) {
-      tierBtn.hidden = !ahriPresetOn();
-      tierBtn.textContent = lobbyTierInner() ? '내부티어' : '아리티어';
-      tierBtn.setAttribute('aria-pressed', lobbyTierInner() ? 'true' : 'false');
-    }
     markLaneTabs();
     const filtered = shown.mode !== 'all';
     // 필터로 인원이 줄어도 줄 높이는 그대로 — 필터 전 10명 줄 높이를 재서 고정한다(늘어나거나 눌리지 않게)
@@ -2982,7 +2978,7 @@
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
       displayPreset(), abcScope(), !!(snap.app && snap.app.pro),
       // [v84.40.10b FixCode-0021 · 원 FixCode-0006] 설정 저장만으로 스냅샷이 와도 브리핑 탭이 즉시 다시 그려지게
-      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon] : null,
+      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon, snap.settings.posView] : null,
     ]);
     const changed = sig !== S.sig;
     S.sig = sig;
@@ -3061,15 +3057,6 @@
         } else {
           S.lane = laneSel().lane === b.dataset.lane ? null : b.dataset.lane;   // 라인은 하나만 · 재클릭 = 해제
         }
-        buildLobby();
-      });
-    }
-
-    const tierToggle = $('#lobbyTierToggle');
-    if (tierToggle && !tierToggle._bound) {
-      tierToggle._bound = true;
-      tierToggle.addEventListener('click', () => {
-        S.lobbyTierMode = lobbyTierInner() ? 'ahri' : 'inner';
         buildLobby();
       });
     }

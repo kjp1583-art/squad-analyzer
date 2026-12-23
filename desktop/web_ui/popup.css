@@ -344,12 +344,6 @@
   font-size:calc(10px * var(--fs)); color:var(--mut)}
 .lobby-head b{color:var(--text); font-size:calc(12px * var(--fs)); font-weight:800}
 .lobby-head span{color:var(--cyan); font-weight:800}
-.lobby-tier-toggle{margin-left:auto; appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
-  font-size:calc(9.5px * var(--fs)); color:#fff; line-height:1; padding:4px 8px; border-radius:999px;
-  border:1px solid #9333ea; background:linear-gradient(180deg,#a855f7,#7e22ce)}
-.lobby-tier-toggle[aria-pressed="true"]{color:var(--text); border-color:var(--line);
-  background:color-mix(in srgb, var(--cyan) 18%, transparent)}
-.lobby-tier-toggle[hidden]{display:none}
 .lobby-list{display:flex; flex-direction:column; gap:5px; flex:1 1 auto; min-height:0}
 /* 🎯 [15차 id 229] 하위 탭 6개 — 라인 5개는 하나만, '주라인'만 겹쳐 켜기 */
 .lobby-subtabs{display:flex; gap:3px; flex:0 0 auto; padding:0 1px}
