@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42.20b"
+CURRENT_VERSION = "84.42.21b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -20010,13 +20010,13 @@ _DEMO_PREVIEW = {"loaded": False, "data": None}
 
 
 def _web_demo_pick_members(pool, size=10):
-    """🧪 [v84.40.2b id 508 아리님 지시] 더미데이터 구성 규칙.
-       (0) [v84.40.12b FixCode-0031①] 아리 프리셋 보유자 우선
-       (1) 솔랭 데이터 있는 멤버부터 (2) 솔랭 티어 높은 순
-       (3) [FixCode-0031③] 주/부포지션 일치 우선 배치 — 주·부가 모두 찬 후보는
-           여유 후보가 있으면 뒤로 미뤄 그 라인이 주/부인 후보가 먼저 들어간다
-           (미뤄진 프리셋 보유자의 자리는 비프리셋이 빼앗지 않는다)
-       (4) 모자란 자리는 내전 기록(games) 가장 많은 멤버로 채운다.
+    """🧪 [v84.42.21b FixCode-0078 아리님 지시] 더미데이터 구성 규칙.
+       (0) 내전 판수(games) 많은 순 상위 size명을 그대로 선발한다
+           (프리셋·솔랭 보유 여부로 상위 판수 멤버가 밀려나지 않는다).
+           판수 동률이면 아리 프리셋 보유 → 솔랭 보유 → 솔랭 티어·LP 높은 순.
+       (1) 선발된 멤버 안에서만 주/부포지션 일치 우선 배치 — 주·부가 모두 찬
+           멤버는 뒤로 미뤄 그 라인이 주/부인 멤버가 먼저 배치된다
+           (배치 순서만 바뀌고 선발 멤버 자체는 바뀌지 않는다).
        pool: 멤버 dict 목록/딕셔너리. 반환: [(멤버, 배치 포지션), ...]"""
     _score = {"CHALLENGER": 90, "GRANDMASTER": 80, "MASTER": 70, "DIAMOND": 60,
               "EMERALD": 50, "PLATINUM": 40, "GOLD": 30, "SILVER": 20,
@@ -20068,9 +20068,11 @@ def _web_demo_pick_members(pool, size=10):
         return out
 
     ordered = sorted(items, key=lambda m: (
-        0 if _preset(m) else 1,               # 프리셋 보유자 우선
+        -int(m.get("games") or 0),            # 내전 판수 많은 순이 1순위
+        0 if _preset(m) else 1,               # 동률이면 프리셋 보유자 우선
         0 if _solo(m) else 1,                 # 그다음 솔랭 보유
-        -_tier(m), -int(m.get("lp") or 0), -int(m.get("games") or 0)))
+        -_tier(m), -int(m.get("lp") or 0)))
+    ordered = ordered[:size]                  # 상위 size명만 선발(배치는 이 안에서)
     picked, used, deferred = [], set(), []
     # 팀당 라인 겹침 방지: size=10이면 블루/레드 각 5라인씩 따로 센다
     per_team = max(1, size // 2) if size >= 2 else size
