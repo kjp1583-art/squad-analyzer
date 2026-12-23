@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42.16b"
+CURRENT_VERSION = "84.42.17b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -15032,6 +15032,7 @@ AHRI_CRAB_NAME = "바위게"
 AHRI_BRIEF_END = 3600.0            # [v84.40.10b FixCode-0021] 아리 프리셋 브리핑 활성 상한 60분
 AHRI_BRIEF_START_LINE = "아리 브리핑 시작합니다!"   # [FixCode-0018] 인게임 시작 음성 대사
 AHRI_BRIEF_START_MAX_GT = 90.0     # 이 시각 안에 처음 본 판만 시작 음성(중간 합류·재접속은 생략)
+AHRI_BRIEF_START_GAP = 1.0         # [v84.42.17b FixCode-0074] 시작 음성→예상 승률 음성 사이 간격(초)
 AHRI_CANNON_TIMES = (90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0)
 # [v84.41.23b FixCode-0054] 15분 이후(>=900초) 대포라인 제거 — 15분 전 10회만 유지
 AHRI_CANNON_LINE = "대포라인."       # 확정 톤(어미 낮춤) · 전용 클립 voice_ari/preset/대포라인.mp3
@@ -15343,8 +15344,16 @@ def _ahri_speaker_start():
         return False
 
 
+def _ahri_brief_start_gap(prev_text, text):
+    """[v84.42.17b FixCode-0074] 시작 음성 직후 예상 승률 음성일 때만 간격(초), 아니면 0."""
+    if prev_text == AHRI_BRIEF_START_LINE and str(text or "").startswith("예상 승률은 약 "):
+        return AHRI_BRIEF_START_GAP
+    return 0.0
+
+
 def _ahri_speaker_loop():
     """대기열을 한 줄씩 재생 — 재생이 끝날 때까지 기다리지만 감지 루프를 막지 않는다."""
+    prev_text = ""
     try:
         while True:
             try: text, vol = _AHRI_SPEAK_QUEUE.get(timeout=AHRI_SPEAK_IDLE_STOP)
@@ -15352,7 +15361,10 @@ def _ahri_speaker_loop():
                 break
             try:
                 with _ARI_SPEAK_LOCK:          # 미니맵 대사와도 겹치지 않게 한 줄씩
+                    gap = _ahri_brief_start_gap(prev_text, text)
+                    if gap: time.sleep(gap)    # [FixCode-0074] 시작 음성→승률 사이 간격
                     _speak_brief_line(text, vol)
+                prev_text = text
             except Exception as e:
                 print(f"[brief] 아리 프리셋 재생 예외(무시): {type(e).__name__} {e}", flush=True)
     finally:
