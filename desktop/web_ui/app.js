@@ -402,7 +402,7 @@
     const role = $('[data-role]', el);
     role.innerHTML = ROLE_SVG[pos] || ROLE_SVG.NONE;
     const lbl = document.createElement('span');
-    lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '' }[pos] || '';
+    lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '없음' }[pos] || '';
     role.appendChild(lbl);
     // 🦊 [v84.42.16b FixCode-0073] 티어 배지 호버 — 반대쪽 티어로 교체, 벗어나면 복원.
     //   배지 요소 하나에서 글자·클래스만 바꿔 숨김/표시 교체로 인한 깜빡임을 피한다.
@@ -415,7 +415,7 @@
   }
 
   function posLabel(pos) {
-    return { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서폿', NONE: '선택' }[pos] || '선택';
+    return { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서폿', NONE: '없음' }[pos] || '선택';
   }
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
 
@@ -531,7 +531,7 @@
       if (role) {
         role.innerHTML = ROLE_SVG[_pos] || ROLE_SVG.NONE;
         const lbl = document.createElement('span');
-        lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '' }[_pos] || '';
+        lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '없음' }[_pos] || '';
         role.appendChild(lbl);
       }
     }

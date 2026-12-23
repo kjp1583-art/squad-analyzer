@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42.17b"
+CURRENT_VERSION = "84.42.18b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -1882,6 +1882,56 @@ def _lobby_member_ok(x):
     return True
 
 
+def _lobby_is_spectator(x):
+    """[v84.42.18b FixCode-0075] 관전 슬롯 판정 — isSpectator/role/teamId(-1·SPECTATOR)."""
+    if not isinstance(x, dict):
+        return False
+    if str(x.get('isSpectator', 'False')).lower() == 'true':
+        return True
+    if str(x.get('role', '')).upper() == 'SPECTATOR':
+        return True
+    return str(x.get('teamId', '')).strip().upper() in ('-1', 'SPECTATOR')
+
+
+def _lobby_spectator_entry(x, by_pu, by_sid):
+    """관전자 항목 → 카드 표기용 항목(포지션 없음 고정, members 최신 이름 병합)."""
+    if isinstance(x, str):
+        x = {'summonerName': x.strip()}
+    if not isinstance(x, dict):
+        return None
+    out = _lobby_merge_member(x, by_pu, by_sid)
+    out = dict(out) if isinstance(out, dict) else dict(x)
+    if not (out.get('summonerName') or out.get('gameName') or out.get('puuid') or out.get('summonerId')):
+        return None
+    out['is_spectator'] = True
+    out['isSpectator'] = True
+    for _k in ('firstPositionPreference', 'secondPositionPreference', 'assignedPosition', 'position', 'role'):
+        out[_k] = ''
+    return out
+
+
+def _lobby_place_spectators(c100, c200, spectators):
+    """[v84.42.18b FixCode-0075] 관전자를 블루/레드 빈 슬롯(각 5칸)에 번갈아 채운다.
+    빈 칸이 많은 팀부터, 동률이면 블루부터. 양 팀이 가득 차면 남은 관전자는 표기하지 않는다."""
+    c100, c200 = list(c100 or []), list(c200 or [])
+    have = {_lobby_member_key(m) for m in c100 + c200} - {''}
+    seen = set()
+    for sp in spectators or []:
+        if not isinstance(sp, dict):
+            continue
+        k = _lobby_member_key(sp) or ('name:' + str(sp.get('gameName') or sp.get('summonerName') or '').strip().lower())
+        if not k or k in have or k in seen:
+            continue
+        seen.add(k)
+        if len(c100) >= 5 and len(c200) >= 5:
+            break
+        if len(c200) >= 5 or (len(c100) < 5 and len(c100) <= len(c200)):
+            c100.append(sp)
+        else:
+            c200.append(sp)
+    return c100, c200
+
+
 def _lobby_merge_member(x, by_pu, by_sid):
     """customTeam100/200 자리 항목에 lobby_data['members'] 의 최신 팀·포지션을 덮어쓴다.
        [v84.38.12b id 443·444] 대기실에서 포지션을 바꾸거나 팀을 옮기면 LCU 는
@@ -1977,11 +2027,15 @@ def _lobby_roster_teams(lobby_data, gc, is_custom):
         v = (loc or {}).get('teamId') if (loc or {}).get('teamId') not in (None, '') else m.get('teamId', '')
         return str(v if v is not None else '').strip().upper()
 
+    _spec_src = list((gc or {}).get('customSpectators') or []) + [m for m in members if _lobby_is_spectator(m)]
+    _spectators = [e for e in (_lobby_spectator_entry(x, by_pu, by_sid) for x in _spec_src) if e]
     if is_custom:
         raw100 = [x for x in (gc.get('customTeam100') or []) if isinstance(x, dict)]
         raw200 = [x for x in (gc.get('customTeam200') or []) if isinstance(x, dict)]
         r100 = [x for x in raw100 if _lobby_member_ok(x)]
         r200 = [x for x in raw200 if _lobby_member_ok(x)]
+        _spectators += [e for e in (_lobby_spectator_entry(x, by_pu, by_sid)
+                                    for x in raw100 + raw200 if _lobby_is_spectator(x)) if e]
         seat = {}
         for x in raw100 + raw200:                 # 자리표(customTeam) 항목 — 최신 선택 포지션의 원천
             k = _lobby_member_key(x)
@@ -2018,9 +2072,9 @@ def _lobby_roster_teams(lobby_data, gc, is_custom):
                     k = _lobby_member_key(x)
                     if k and k not in have:
                         c200.append(_lobby_live_entry(x, x, None)); have.add(k)
-                return c100, c200
-        return ([_lobby_live_entry(x, x, None) for x in r100],
-                [_lobby_live_entry(x, x, None) for x in r200])
+                return _lobby_place_spectators(c100, c200, _spectators)
+        return _lobby_place_spectators([_lobby_live_entry(x, x, None) for x in r100],
+                                       [_lobby_live_entry(x, x, None) for x in r200], _spectators)
     c100, c200 = [], []
     for m in members:
         if not _lobby_member_ok(m):
@@ -2030,7 +2084,7 @@ def _lobby_roster_teams(lobby_data, gc, is_custom):
         ent = _lobby_live_entry(m, by_pu.get(str(m.get('puuid') or '').strip().lower()) or {}, loc)
         if tid in _LOBBY_TEAM_BLUE: c100.append(ent)
         elif tid in _LOBBY_TEAM_RED: c200.append(ent)
-    return c100, c200
+    return _lobby_place_spectators(c100, c200, _spectators)
 
 
 def _lobby_roster_fp(blue, red):
@@ -2179,12 +2233,16 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         lobby_pos = raw_pos if raw_pos in fallback_pos else "NONE"
         if raw_pos not in fallback_pos:
             raw_pos = fallback_pos[idx] if idx < 5 else "NONE"
+        # [v84.42.18b FixCode-0075] 관전자는 폴백 포지션을 붙이지 않고 '없음'(NONE) 고정
+        _is_spec = bool(p.get('is_spectator')) or _lobby_is_spectator(p)
+        if _is_spec:
+            lobby_pos = raw_pos = "NONE"
 
         _rk = e.get("rank") or {}
         parsed.append({'name': name, 'puuid': puuid, 'chosen_pos_icon': raw_pos,
                        'tier_icon': _rk.get("tier", "UNRANKED"), 'lp': _rk.get("lp", 0),
                        'rank': _rk.get("rank", ""),
-                       'original_idx': idx, 'lobby_pos': lobby_pos})
+                       'original_idx': idx, 'lobby_pos': lobby_pos, 'is_spectator': _is_spec})
 
     pw = {"TOP": 0, "JUNGLE": 1, "MIDDLE": 2, "BOTTOM": 3, "UTILITY": 4, "NONE": 5}
     parsed.sort(key=lambda x: (pw.get(x['chosen_pos_icon'], 5), x.get('original_idx', 99)))
@@ -10676,7 +10734,7 @@ def _crunch_from_aggregate(blue_players, red_players):
 
     def calculate_hybrid_power(players_list):
         # ⚖️ [2026-08-18 사장님 지시] 웹 '내전 밸런스 사후 평가'와 같은 공용 기준(내부티어+내전 통산승률).
-        return sum(_unified_power_one(p.get('name'), stats_dashboard.get(_key_of(p), {})) for p in players_list)
+        return sum(_unified_power_one(p.get('name'), stats_dashboard.get(_key_of(p), {})) for p in players_list if not p.get('is_spectator'))
 
     blue_power, red_power = calculate_hybrid_power(blue_players), calculate_hybrid_power(red_players)
     with gui_lock:
@@ -11008,6 +11066,7 @@ def crunch_sheet_statistics(blue_players, red_players, sheet):
         # ⚖️ [2026-08-18 사장님 지시] 웹 '내전 밸런스 사후 평가'와 같은 공용 기준(내부티어+내전 통산승률).
         power_sum = 0
         for p in players_list:
+            if p.get('is_spectator'): continue  # [v84.42.18b] 관전자는 예상 승률 전력에서 제외
             p_uid = str(p.get('puuid', '')).strip().lower()
             p_nam = get_main_name(p.get('name', ''))
             p_key = p_uid if p_uid else name_to_puuid_fallback.get(p_nam, p_nam)
@@ -16471,18 +16530,19 @@ def lcu_core_backend_loop():
 
             # 🖥 [2026-09-28] 로비 소개 — 사설게임 방이 찼을 때 방마다 한 번(이미 누가 올렸으면 생략). 설정 lobby_intro=false 로 끈다.
             if lobby_key and lobby_custom and current_phase == "Lobby" and APP_CONFIG.get("lobby_intro", True):
-                _ok, _why = _lobby_intro_ready(lobby_key, c100 + c200, gc)
+                _players = [x for x in c100 + c200 if not (isinstance(x, dict) and x.get('is_spectator'))]
+                _ok, _why = _lobby_intro_ready(lobby_key, _players, gc)
                 if not _ok and _why != "이미 함" and _INTRO_WHY.get(lobby_key) != _why:
                     _INTRO_WHY[lobby_key] = _why                # 보류 이유는 바뀔 때만 한 줄(조용한 보류 금지)
                     print(f"[lobby-intro] 아직 안 올림 — {_why}", flush=True)
                 if _ok:
                     _INTRO_BUSY.add(lobby_key)
                     try:
-                        _pus = sorted({str(x.get('puuid') or '').strip().lower() for x in (c100 + c200) if isinstance(x, dict) and x.get('puuid')})
+                        _pus = sorted({str(x.get('puuid') or '').strip().lower() for x in _players if isinstance(x, dict) and x.get('puuid')})
                         _irank = _pus.index(global_my_puuid) if global_my_puuid in _pus else 10 + (int(hashlib.md5(str(global_my_puuid or 'x').encode()).hexdigest(), 16) % 3)
                     except Exception: _irank = 10
                     print(f"[lobby-intro] 올릴 때 — {_why} · 순번 {_irank}", flush=True)
-                    threading.Thread(target=_lobby_intro, args=(headers, base_url, lobby_key, _irank, [str((x or {}).get('gameName') or (x or {}).get('summonerName') or '') for x in (c100 + c200) if isinstance(x, dict)]), daemon=True).start()
+                    threading.Thread(target=_lobby_intro, args=(headers, base_url, lobby_key, _irank, [str((x or {}).get('gameName') or (x or {}).get('summonerName') or '') for x in _players if isinstance(x, dict)]), daemon=True).start()
 
             if current_phase in ["Lobby", "Matchmaking"] and not active_recording_id:
                 global_captured_bans.clear()
@@ -16559,7 +16619,7 @@ def lcu_core_backend_loop():
             if temp_blue or temp_red:
                 global_pos_map.clear()
                 for p in temp_blue + temp_red:
-                    if p.get('puuid'): global_pos_map[p['puuid'].strip().lower()] = p['chosen_pos_icon']
+                    if p.get('puuid') and not p.get('is_spectator'): global_pos_map[p['puuid'].strip().lower()] = p['chosen_pos_icon']
 
             # [v84.38.12b id 443·444] 팀 구분·선택 포지션·자리까지 포함한 지문
             lobby_fingerprint = _lobby_roster_fp(temp_blue, temp_red)
@@ -19557,7 +19617,7 @@ def _ahri_preset_annotate(snap):
     def _put(obj, name):
         if not isinstance(obj, dict):
             return
-        ent = None if obj.get("empty") else _ahri_preset_of(
+        ent = None if (obj.get("empty") or obj.get("spectator")) else _ahri_preset_of(  # [v84.42.18b] 관전자 제외
             name, obj.get("puuid") or "")     # [FixCode-0031①] pu2grp 매칭용
         obj["ahriTier"] = ent["tier"] if ent else ""
         obj["ahriPower"] = ent["power"] if ent else None
@@ -19569,7 +19629,7 @@ def _ahri_preset_annotate(snap):
         # [FixCode-0031①] 비프리셋은 티어를 지어내지 않고 '프리셋 없음'으로 표시한다.
         #   프리셋 데이터 자체를 못 읽은 경우(count 0)는 전원 없음으로 오표시하지 않는다.
         obj["ahriPresetMissing"] = bool(
-            not ent and not obj.get("empty") and name
+            not ent and not obj.get("empty") and not obj.get("spectator") and name
             and _ahri_preset_load().get("count"))
     try:
         _ahri_preset_load()
@@ -19590,7 +19650,7 @@ def _ahri_preset_annotate(snap):
         def _team_sum(slots):
             _vals, _outs = [], 0
             for _s in slots or []:
-                if not isinstance(_s, dict) or _s.get("empty") or not _s.get("name"):
+                if not isinstance(_s, dict) or _s.get("empty") or _s.get("spectator") or not _s.get("name"):
                     continue
                 if _s.get("ahriPresetAmbiguous"):
                     return None
@@ -19625,7 +19685,7 @@ def _ahri_preset_annotate(snap):
             def _dot_sum(slots):
                 _vals, _outs = [], 0
                 for _s in slots or []:
-                    if not isinstance(_s, dict) or _s.get("empty") or not _s.get("name"):
+                    if not isinstance(_s, dict) or _s.get("empty") or _s.get("spectator") or not _s.get("name"):
                         continue
                     if _s.get("ahriPresetAmbiguous"):
                         return None

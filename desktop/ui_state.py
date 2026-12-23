@@ -49,7 +49,7 @@ POSITIONS = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
 POS_KEY = {"TOP": "TOP", "JUNGLE": "JUNGLE", "MIDDLE": "MID",
            "BOTTOM": "ADC", "UTILITY": "SUPPORT", "NONE": "NONE"}
 POS_LABEL = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드",
-             "BOTTOM": "원딜", "UTILITY": "서폿", "NONE": "선택안함"}
+             "BOTTOM": "원딜", "UTILITY": "서폿", "NONE": "없음"}  # [v84.42.18b FixCode-0075] 관전·미선택 표기 통일
 
 
 def normalize_sub_pos_list(subs, main_pos=None):
@@ -258,7 +258,7 @@ def slot_json(row, side, pos_view=True, ahri_lobby=False, kor_to_eng=None, ddrag
     lp = int(_num(_d(p, "lp", 0), 0))
 
     # 포지션 뷰(현재 자리) / 전체 뷰 — tkinter 화면과 똑같은 규칙(코어 _display_champ_lists 와 동일)
-    pkor = POS_LABEL.get(pos, "선택안함")
+    pkor = POS_LABEL.get(pos, "없음")
     most, op, tag = s.get("most_list") or [], s.get("op_list") or [], ""
     if pos_view:
         mbp = s.get("most_by_pos") or {}
@@ -299,8 +299,9 @@ def slot_json(row, side, pos_view=True, ahri_lobby=False, kor_to_eng=None, ddrag
         try: itier = _s(tier_fn(name) or "", 8)
         except Exception: itier = ""
 
+    _spec = bool(_d(p, "is_spectator"))
     power = None
-    if power_fn is not None:
+    if power_fn is not None and not _spec:  # [v84.42.18b] 관전자는 전투력·레이더·승률에서 제외
         try:
             power = round(_num(power_fn(name, s), 0.0), 1)
             if power <= 0:
@@ -331,6 +332,7 @@ def slot_json(row, side, pos_view=True, ahri_lobby=False, kor_to_eng=None, ddrag
         # [v84.38.04b id 393] 아리 프리셋 모스트(최대 10, 승률 포함) — stats에 있으면 전달
         "ahri": champ_list(s.get("ahri_list") or [], 10, kor_to_eng=kor_to_eng, ddragon=ddragon, want_wr=True, icon_base=icon_base),
         "posTag": _s(tag, 8),
+        "spectator": _spec,
     }
     return out
 
@@ -341,7 +343,7 @@ def empty_slot(side, pos="NONE"):
             "posLabel": POS_LABEL.get(pos, ""), "name": WAITING_NAME, "sub": WAITING_SUB,
             "tier": "UNRANKED", "tierLabel": "", "itier": "", "lp": 0, "power": None, "champ": None,
             "records": "", "sideWr": "", "streak": 0, "games": 0, "wr": None,
-            "most": [], "op": [], "ahri": [], "posTag": ""}
+            "most": [], "op": [], "ahri": [], "posTag": "", "spectator": False}
 
 
 _POS_ALIAS = {"MID": "MIDDLE", "ADC": "BOTTOM", "SUPPORT": "UTILITY"}
