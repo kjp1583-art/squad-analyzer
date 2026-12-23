@@ -852,7 +852,7 @@ def assign_member_ranks(members):
     return members
 
 
-def lobby_json(blue_slots, red_slots, members):
+def lobby_json(blue_slots, red_slots, members, spectator_slots=None):
     """🎨 [아리 요청 7] 대기실 인원 리스트 — 팀 구분 없이 한 줄, 내부티어 순서(동률은 팀·자리 순)."""
     out = []
     for side, slots in (("blue", blue_slots), ("red", red_slots)):
@@ -887,7 +887,27 @@ def lobby_json(blue_slots, red_slots, members):
                 "records": m.get("records") or slot.get("records") or "",
                 "games": int(_num(m.get("games", slot.get("games", 0)), 0)),
             })
-    out.sort(key=lambda r: (r.get("internalRank", 99), 0 if r.get("side") == "blue" else 1, r.get("idx", 0)))
+    # [v84.42.36b FixCode-0095] 관전자 행 — 카드 미표기, 인원 리스트 맨 밑(티어 무관)·회색, 최대 4명, 관전끼리 티어 높은 순
+    for i, slot in enumerate(list(spectator_slots or [])[:4]):
+        if not isinstance(slot, dict) or slot.get("empty"):
+            continue
+        m = (members or {}).get(slot.get("name")) or {}
+        out.append({
+            "name": m.get("name") or _s(slot.get("name"), 60), "side": "spec", "idx": i,
+            "spectator": True,
+            "pos": "NONE", "posKey": "NONE", "posLabel": "",
+            "internalTier": m.get("internalTier") or slot.get("itier") or "",
+            "internalRank": (m.get("internalRank") if isinstance(m.get("internalRank"), (int, float))
+                             else INTERNAL_TIER_RANK.get(str(m.get("internalTier") or slot.get("itier") or "").strip(), 99)),
+            "mainPos": "NONE", "mainPosLabel": "", "subPos": "NONE", "subPosLabel": "", "subPosList": [],
+            "tier": m.get("tier") or slot.get("tier") or "UNRANKED",
+            "tierLabel": m.get("tierLabel") or slot.get("tierLabel") or "",
+            "tierRank": LOL_TIER_RANK.get(str(m.get("tier") or slot.get("tier") or "UNRANKED").upper(), -1),
+            "lp": int(_num(m.get("lp", slot.get("lp", 0)), 0)),
+            "records": m.get("records") or "", "games": int(_num(m.get("games", 0), 0)),
+        })
+    out.sort(key=lambda r: (1 if r.get("spectator") else 0, r.get("internalRank", 99),
+                            0 if r.get("side") == "blue" else 1, r.get("idx", 0)))
     return out
 
 
@@ -1036,8 +1056,15 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
                 continue
             _nm = _slot.get("name") or ""
             members[_nm] = member_json(_slot, detail_map.get(_nm))
+    # [v84.42.36b FixCode-0095] 관전자 슬롯(카드 미표기) — 멤버 상세·인원 리스트 전용
+    _spec_slots = []
+    for _row in list(gui.get("spectators") or [])[:4]:
+        _slot = slot_json(_row, "spec", pos_view=pos_view, ahri_lobby=_ahri_lobby, **kw)
+        if not _slot.get("empty"):
+            _spec_slots.append(_slot)
+            members.setdefault(_slot.get("name") or "", member_json(_slot, detail_map.get(_slot.get("name"))))
     assign_member_ranks(members)
-    lobby = lobby_json(blue, red, members)
+    lobby = lobby_json(blue, red, members, _spec_slots)
     radar6 = radar6_json(members)
 
     brief = _s(gui.get("draft_advice") or "", 4000)

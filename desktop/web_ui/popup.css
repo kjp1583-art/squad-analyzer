@@ -378,6 +378,9 @@
   box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .lobby-row .rr-team{width:9px; height:9px; border-radius:50%; flex:0 0 auto; margin-left:3px;
   background:var(--blue); box-shadow:0 0 5px color-mix(in srgb, var(--blue) 60%, transparent)}
+.lobby-row[data-side="spec"]::before{background:#8a8f98; box-shadow:0 0 6px rgba(138,143,152,.5)}
+.lobby-row[data-side="spec"] .rr-team{background:#8a8f98; box-shadow:0 0 5px rgba(138,143,152,.55)}
+.lobby-row[data-side="spec"] .rr-role{color:#8a8f98}
 .lobby-row[data-side="red"] .rr-team{background:var(--red);
   box-shadow:0 0 5px color-mix(in srgb, var(--red) 60%, transparent)}
 /* [v84.42.26b FixCode-0085] 대기실 리스트 내부티어 = 플레이어 카드 .itier 와 동일 디자인 */

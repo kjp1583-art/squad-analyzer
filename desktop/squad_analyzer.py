@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42.35b"
+CURRENT_VERSION = "84.42.36b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -673,7 +673,7 @@ except Exception: pass
 gui_data = {
     "status": "📡 LCU 시스템 탐색 중...",
     "bans": "🚫 10밴 현황: 대기 중",
-    "blue": [], "red": [],
+    "blue": [], "red": [], "spectators": [],
     "pos_synergy": " - 특이사항 없음 (안정적)",
     "neg_synergy": " - 특이사항 없음 (평온)",
     "nemesis_synergy": " - 상성 매칭 없음 (평온)",
@@ -1910,12 +1910,17 @@ def _lobby_spectator_entry(x, by_pu, by_sid):
     return out
 
 
+_LOBBY_SPECTATORS = []   # [v84.42.36b FixCode-0095] 관전자 원본 목록(카드 미표기·인원 리스트 전용, 최대 4명)
+
+
 def _lobby_place_spectators(c100, c200, spectators):
-    """[v84.42.18b FixCode-0075] 관전자를 블루/레드 빈 슬롯(각 5칸)에 번갈아 채운다.
-    빈 칸이 많은 팀부터, 동률이면 블루부터. 양 팀이 가득 차면 남은 관전자는 표기하지 않는다."""
+    """[v84.42.36b FixCode-0095] 관전자는 대기실 플레이어 카드에 표기하지 않는다.
+    FixCode-0075의 빈 슬롯 채움을 중단하고, 중복 제거·최대 4명만 _LOBBY_SPECTATORS에
+    모아 대기실 인원 리스트(snap.lobby 맨 밑·회색) 표기에만 쓴다.
+    전력·레이더·예상 승률 계산에서는 계속 제외된다(팀 목록에 들어가지 않음)."""
     c100, c200 = list(c100 or []), list(c200 or [])
     have = {_lobby_member_key(m) for m in c100 + c200} - {''}
-    seen = set()
+    seen, out = set(), []
     for sp in spectators or []:
         if not isinstance(sp, dict):
             continue
@@ -1923,14 +1928,11 @@ def _lobby_place_spectators(c100, c200, spectators):
         if not k or k in have or k in seen:
             continue
         seen.add(k)
-        if len(c100) >= 5 and len(c200) >= 5:
+        out.append(sp)
+        if len(out) >= 4:
             break
-        if len(c200) >= 5 or (len(c100) < 5 and len(c100) <= len(c200)):
-            c100.append(sp)
-        else:
-            c200.append(sp)
+    _LOBBY_SPECTATORS[:] = out
     return c100, c200
-
 
 def _lobby_merge_member(x, by_pu, by_sid):
     """customTeam100/200 자리 항목에 lobby_data['members'] 의 최신 팀·포지션을 덮어쓴다.
@@ -16744,7 +16746,7 @@ def lcu_core_backend_loop():
                     if p.get('puuid') and not p.get('is_spectator'): global_pos_map[p['puuid'].strip().lower()] = p['chosen_pos_icon']
 
             # [v84.38.12b id 443·444] 팀 구분·선택 포지션·자리까지 포함한 지문
-            lobby_fingerprint = _lobby_roster_fp(temp_blue, temp_red)
+            lobby_fingerprint = _lobby_roster_fp(temp_blue, temp_red) + "|spec:" + ",".join(sorted(_lobby_member_key(s) for s in _LOBBY_SPECTATORS))  # [FixCode-0095] 관전자 변경도 갱신
             # 🎙 [회의 id 212] 브리핑 타이머 판정은 유효 게임/로스터 게이트 밖에서 매 틱 갱신한다
             #   (1인 사용자 설정·매칭 게임·상대 미확정에서도 인게임이면 타이머가 돈다).
             _brief_clock_tick(current_phase, session_game_id, temp_blue, temp_red, game_seq,
@@ -16847,6 +16849,7 @@ def lcu_core_backend_loop():
                     with gui_lock:
                         gui_data["blue"] = final_blue
                         gui_data["red"] = final_red
+                        gui_data["spectators"] = [(p, {}) for p in _parse_team(list(_LOBBY_SPECTATORS), base_url, headers, champ_map)]  # [FixCode-0095] 카드 미표기·리스트 전용
                         gui_data["pos_synergy"] = "\n".join(cached_pos) if cached_pos else " - 특이사항 없음 (안정적)"
                         gui_data["neg_synergy"] = "\n".join(cached_neg) if cached_neg else " - 특이사항 없음 (평온)"
                         gui_data["nemesis_synergy"] = "\n".join(cached_nem) if cached_nem else " - 상성 매칭 없음 (평온)"
@@ -20897,7 +20900,7 @@ def _web_snapshot():
     """코어 상태 → 웹 스냅샷. 락은 복사하는 순간에만 짧게 잡는다(게임 중 렉 방지)."""
     if ui_state is None:
         return {"ok": False, "error": "ui_state 없음"}
-    _keys = ("status", "bans", "blue", "red", "pos_synergy", "neg_synergy", "nemesis_synergy",
+    _keys = ("status", "bans", "blue", "red", "spectators", "pos_synergy", "neg_synergy", "nemesis_synergy",
              "blue_win_rate", "red_win_rate", "blue_ban_advice_list", "red_ban_advice_list",
              "draft_advice", "draft_advice_ts", "achievements",
              "ghost")      # 👻 [v84.41 긴급 핫픽스] 코치가 만든 고스트밴픽왕 payload(읽기만 — 계산 없음)
@@ -20909,6 +20912,8 @@ def _web_snapshot():
         _pal = {}
     try:
         _member_detail = _web_member_details(_gui.get("blue"), _gui.get("red"), icon_base="assets/champs")
+        for _nm, _dt in _web_member_details([], _gui.get("spectators") or [], icon_base="assets/champs").items():  # [FixCode-0095] 관전자 상세(티어 정렬용)
+            _member_detail.setdefault(_nm, _dt)
     except Exception:
         _member_detail = {}
     snap = ui_state.build_snapshot(

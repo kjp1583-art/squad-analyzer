@@ -1854,7 +1854,9 @@
     const rows = (S.snap && Array.isArray(S.snap.lobby)) ? S.snap.lobby.slice() : [];
     // [v84.42.25b FixCode-0084] 표시 모드(아리/내부)와 무관하게 기존 내부티어 순서로 정렬.
     //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
-    rows.sort((a, b) => (internalRankOf(a) - internalRankOf(b))
+    // [v84.42.36b FixCode-0095] 관전자는 티어와 관계없이 맨 밑, 관전끼리는 티어 높은 순
+    rows.sort((a, b) => ((a.spectator ? 1 : 0) - (b.spectator ? 1 : 0))
+      || (internalRankOf(a) - internalRankOf(b))
       || ((a.side === 'blue' ? 0 : 1) - (b.side === 'blue' ? 0 : 1))
       || ((Number(a.idx) || 0) - (Number(b.idx) || 0)));
     return rows;
