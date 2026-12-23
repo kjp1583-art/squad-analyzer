@@ -2,7 +2,7 @@
  "v": 1,
  "now": 1797698101.064,
  "app": {
-  "version": "84.42.22b",
+  "version": "84.42.22-2b",
   "title": "스쿼드해체분석기",
   "user": "맛동산장인 유미#Teana",
   "status": "🟢 대기실 정찰 중 (CLASSIC_NORMAL)",
@@ -10,7 +10,7 @@
   "bans": "🚫 10밴 현황: 대기 중",
   "queue": "",
   "mode": "web",
-  "pro": true
+  "pro": false
  },
  "teams": {
   "blue": {
@@ -10665,7 +10665,7 @@
    "gameTime": 0,
    "gameTimeAt": 0
   },
-  "pro": true,
+  "pro": false,
   "title": "고스트밴픽왕",
   "meta": "RED 진영 · 밴 2페이즈 · 상대 5명 확정",
   "mode": "ban",

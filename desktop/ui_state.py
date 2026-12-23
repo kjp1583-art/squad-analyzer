@@ -921,9 +921,10 @@ def ghost_json(ghost, pro=None):
        밴/픽 탭 · 최대 10개 카드(이름·맥락·확신도·이유 태그 · pos/target) · 노밴 줄.
        데이터가 없으면 ready=False 안내만 보여 준다.
        👻 [v84.41 긴급 핫픽스] pro: 스냅샷의 스해분PRO 권한(app.pro)을 그대로 받는다 —
-          넘기지 않으면 payload 의 pro(없으면 False)로 판단한다(데이터 없을 때 True 로 지어내지 않는다)."""
+          넘기지 않으면 payload 의 pro(없으면 False)로 판단한다(데이터 없을 때 True 로 지어내지 않는다).
+       👻 [v84.42.22-2b FixCode-0081] 고스트밴픽왕 구독 해제 테스트 빌드 — 권한과 무관하게 pro=False 로 고정한다."""
     g = ghost if isinstance(ghost, dict) else {}
-    _pro = bool(pro) if pro is not None else bool(g.get("pro", False))
+    _pro = False   # 👻 [v84.42.22-2b FixCode-0081] 고스트밴픽왕 구독 해제 테스트 빌드 — 항상 False(pro 인자·payload 무시)
     ready = bool(g.get("ready", bool(g.get("bans") or g.get("picks"))))
     _bf = g.get("briefing") if isinstance(g.get("briefing"), dict) else {}
     # 🎙 [회의 id 212] 타이머 판정은 백엔드 단일 출처 — isInGame/source/startedAt 을 그대로 통과시킨다
@@ -1068,7 +1069,8 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
             "queue": _s(gui.get("queue") or "", 80),
             "mode": "web" if mode == "web" else "low",
             # 👻 [14차 id 213-3] 스해분PRO(고스트밴픽왕) 권한 — 있으면 오른쪽 패널 첫 탭이 고스트밴픽왕
-            "pro": bool(pro),
+            # 👻 [v84.42.22-2b FixCode-0081] 고스트밴픽왕 구독 해제 테스트 빌드 — 권한과 무관하게 app.pro=false 고정
+            "pro": False,
         },
         "teams": {
             "blue": {"label": "BLUE TEAM", "ban": _ban_label(gui.get("blue_ban_advice_list")),
@@ -1083,7 +1085,7 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
         "members": members,
         "lobby": lobby,
         "radar6": radar6,
-        "ghost": ghost_json(ghost, pro=bool(pro)),
+        "ghost": ghost_json(ghost, pro=False),   # [v84.42.22-2b FixCode-0081] 고스트밴픽왕 구독 해제 고정
         "briefing": {"text": brief, "ts": ts, "idle": WAITING_SUB},
         "achievements": achievements,
         "settings": settings_json(cfg, mode),
