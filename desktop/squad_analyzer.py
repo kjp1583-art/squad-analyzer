@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42.21b"
+CURRENT_VERSION = "84.42.22b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -15368,25 +15368,78 @@ _ARI_SPEAK_LOCK = threading.Lock()  # 아리 프리셋 오브젝트·미니맵 �
 AHRI_DETECT_TICK_SEC = 0.25         # 감지 주기(대사 시각 정밀도)
 AHRI_DETECT_EVENT_SEC = 1.0         # eventdata(킬 이벤트)·playerlist 갱신 주기
 AHRI_DETECT_IDLE_STOP = 6.0         # LCU 폴링이 이만큼 안 부르면(게임 종료·로비) 감지 루프 종료
-AHRI_SPEAK_QUEUE_MAX = 4            # 발화 대기열 상한(밀리면 가장 오래된 줄을 버린다)
+AHRI_SPEAK_QUEUE_MAX = 16           # [v84.42.22b FixCode-0079] 발화 대기열 상한 — 오브젝트 경고는 젠 시각까지 보존
+AHRI_SPEAK_OBJ_GRACE_SEC = 15.0     # 오브젝트 대사는 젠 시각(리드 만료) 뒤 이만큼까지만 늦게 재생
 AHRI_SPEAK_IDLE_STOP = 8.0          # 대기열이 이만큼 비면 재생 스레드 종료
 _AHRI_SPEAKER_GUARD = threading.Lock()
 _AHRI_SPEAKER = {"running": False}
-_AHRI_SPEAK_QUEUE = queue.Queue(maxsize=AHRI_SPEAK_QUEUE_MAX)
+# [v84.42.22b FixCode-0079] 종류별 큐 정책 — 미니맵은 최신 1건 병합+짧은 만료,
+# 오브젝트·바위게·대포라인은 버리지 않고 보존+우선 재생. 항목마다 생성→등록→재생 시작→완료/폐기 로그.
+_AHRI_SPEAK_COND = threading.Condition()
+_AHRI_SPEAK_ITEMS = []              # [{text, vol, kind, slot, gt, interval, created, expires_at, seq}]
+_AHRI_SPEAK_SEQ = [0]
 
 
-def _ahri_speak_enqueue(text, vol=None):
-    """한 줄을 발화 대기열에 넣는다 — 재생이 감지(타이밍)를 막지 않게.
-       대기열이 차 있으면 가장 오래된 줄을 버리고 새 줄을 넣는다(지금 것이 더 쓸모 있다)."""
+def _brief_queue_log(stage, kind, text, slot=None, gt=None, interval=None, reason=""):
+    """[FixCode-0079] 브리핑 항목 생애주기 로그 — 생성/등록/보류/재생시작/완료/폐기 + 사유·시각·플래그."""
+    try:
+        preset = _brief_preset()
+    except Exception:
+        preset = "?"
+    try:
+        pro_fn = globals().get("_web_pro_user")
+        pro = bool(pro_fn()) if callable(pro_fn) else "?"
+    except Exception:
+        pro = "?"
+    print(f"[brief] 큐 {stage} · kind={kind} slot={slot} gt={gt} interval={interval} "
+          f"preset={preset} pro={pro} ts={time.time():.3f} reason={reason or '-'} text={text}", flush=True)
+
+
+def _ahri_line_lead_sec(text):
+    """오브젝트 대사 리드(젠까지 남은 초) — '1분 30초'=90 · '1분'=60 · '30초'=30 · '10초'=10 · 그 외(대포라인 등)=0."""
+    t = str(text or "")
+    if "1분 30초" in t: return 90.0
+    if "1분" in t: return 60.0
+    if "30초" in t: return 30.0
+    if "10초" in t: return 10.0
+    return 0.0
+
+
+def _ahri_speak_enqueue(text, vol=None, kind="object", slot=None, gt=None, interval=None):
+    """한 줄을 발화 대기열에 넣는다 — 재생이 감지(타이밍)를 막지 않게. [FixCode-0079]
+       kind='minimap': 대기 중 미니맵은 최신 1건으로 병합(이전 건 폐기 로그) + 간격만큼 짧은 만료.
+       kind='object'(오브젝트·바위게·대포라인·시작/승률): 젠 시각+유예까지 보존, 미니맵보다 우선 재생.
+       대기열이 차면 미니맵부터 버리고, 오브젝트는 상한까지 보존한다."""
     line = re.sub(r"\s+", " ", str(text or "")).strip()
     if not line: return False
-    try:
-        _AHRI_SPEAK_QUEUE.put_nowait((line, vol))
-    except queue.Full:
-        try: _AHRI_SPEAK_QUEUE.get_nowait()
-        except Exception: pass
-        try: _AHRI_SPEAK_QUEUE.put_nowait((line, vol))
-        except Exception: return False
+    _brief_queue_log("생성", kind, line, slot=slot, gt=gt, interval=interval)
+    now = time.time()
+    if kind == "minimap":
+        expires_at = now + float(interval or MINIMAP_INTERVAL_DEFAULT)
+    else:
+        expires_at = now + _ahri_line_lead_sec(line) + AHRI_SPEAK_OBJ_GRACE_SEC
+    with _AHRI_SPEAK_COND:
+        if kind == "minimap":
+            for old in [it for it in _AHRI_SPEAK_ITEMS if it["kind"] == "minimap"]:
+                _AHRI_SPEAK_ITEMS.remove(old)
+                _brief_queue_log("폐기", "minimap", old["text"], slot=old.get("slot"), gt=old.get("gt"),
+                                 interval=old.get("interval"), reason="merged-latest")
+        while len(_AHRI_SPEAK_ITEMS) >= AHRI_SPEAK_QUEUE_MAX:
+            victim = next((it for it in _AHRI_SPEAK_ITEMS if it["kind"] == "minimap"), None)
+            if victim is None and kind == "minimap":
+                _brief_queue_log("폐기", kind, line, slot=slot, gt=gt, interval=interval, reason="queue-full")
+                return False
+            if victim is None:
+                victim = _AHRI_SPEAK_ITEMS[0]
+            _AHRI_SPEAK_ITEMS.remove(victim)
+            _brief_queue_log("폐기", victim["kind"], victim["text"], slot=victim.get("slot"),
+                             gt=victim.get("gt"), interval=victim.get("interval"), reason="queue-full")
+        _AHRI_SPEAK_SEQ[0] += 1
+        _AHRI_SPEAK_ITEMS.append({"text": line, "vol": vol, "kind": kind, "slot": slot, "gt": gt,
+                                  "interval": interval, "created": now, "expires_at": expires_at,
+                                  "seq": _AHRI_SPEAK_SEQ[0]})
+        _AHRI_SPEAK_COND.notify()
+    _brief_queue_log("등록", kind, line, slot=slot, gt=gt, interval=interval)
     _ahri_speaker_start()
     return True
 
@@ -15410,28 +15463,63 @@ def _ahri_brief_start_gap(prev_text, text):
     return 0.0
 
 
+def _ahri_speak_pop():
+    """다음 재생 항목 — 오브젝트(보존·우선) 먼저, 미니맵은 그다음. 만료 건은 폐기 로그 후 건너뛴다.
+       대기열이 비면 None. [FixCode-0079]"""
+    with _AHRI_SPEAK_COND:
+        while _AHRI_SPEAK_ITEMS:
+            objs = [it for it in _AHRI_SPEAK_ITEMS if it["kind"] != "minimap"]
+            item = min(objs or _AHRI_SPEAK_ITEMS, key=lambda it: it["seq"])
+            _AHRI_SPEAK_ITEMS.remove(item)
+            if time.time() > float(item.get("expires_at") or 0):
+                _brief_queue_log("폐기", item["kind"], item["text"], slot=item.get("slot"),
+                                 gt=item.get("gt"), interval=item.get("interval"), reason="expired")
+                continue
+            return item
+    return None
+
+
 def _ahri_speaker_loop():
-    """대기열을 한 줄씩 재생 — 재생이 끝날 때까지 기다리지만 감지 루프를 막지 않는다."""
+    """대기열을 한 줄씩 재생 — 재생이 끝날 때까지 기다리지만 감지 루프를 막지 않는다. [FixCode-0079]"""
     prev_text = ""
     try:
         while True:
-            try: text, vol = _AHRI_SPEAK_QUEUE.get(timeout=AHRI_SPEAK_IDLE_STOP)
-            except queue.Empty:
-                break
+            with _AHRI_SPEAK_COND:
+                if not _AHRI_SPEAK_ITEMS:
+                    _AHRI_SPEAK_COND.wait(timeout=AHRI_SPEAK_IDLE_STOP)
+                if not _AHRI_SPEAK_ITEMS:
+                    break
+            item = _ahri_speak_pop()
+            if item is None:
+                continue
+            text, vol = item["text"], item.get("vol")
+            _brief_queue_log("재생시작", item["kind"], text, slot=item.get("slot"),
+                             gt=item.get("gt"), interval=item.get("interval"))
             try:
                 with _ARI_SPEAK_LOCK:          # 미니맵 대사와도 겹치지 않게 한 줄씩
                     gap = _ahri_brief_start_gap(prev_text, text)
                     if gap: time.sleep(gap)    # [FixCode-0074] 시작 음성→승률 사이 간격
-                    _speak_brief_line(text, vol)
+                    ok = _speak_brief_line(text, vol)
                 prev_text = text
+                if ok:
+                    _brief_queue_log("완료", item["kind"], text, slot=item.get("slot"),
+                                     gt=item.get("gt"), interval=item.get("interval"))
+                else:
+                    _brief_queue_log("폐기", item["kind"], text, slot=item.get("slot"),
+                                     gt=item.get("gt"), interval=item.get("interval"), reason="play-failed")
             except Exception as e:
-                print(f"[brief] 아리 프리셋 재생 예외(무시): {type(e).__name__} {e}", flush=True)
+                print(f"[brief] 아리 프리셋 재생 예외: {type(e).__name__} {e}", flush=True)
+                _brief_queue_log("폐기", item["kind"], text, slot=item.get("slot"),
+                                 gt=item.get("gt"), interval=item.get("interval"),
+                                 reason=f"play-error:{type(e).__name__}:{e}")
     finally:
         try:
             with _AHRI_SPEAKER_GUARD: _AHRI_SPEAKER["running"] = False
         except Exception: pass
         try:
-            if not _AHRI_SPEAK_QUEUE.empty(): _ahri_speaker_start()   # 마지막 순간에 들어온 줄
+            with _AHRI_SPEAK_COND:
+                pending = bool(_AHRI_SPEAK_ITEMS)
+            if pending: _ahri_speaker_start()   # 마지막 순간에 들어온 줄
         except Exception: pass
 
 
@@ -15515,7 +15603,7 @@ def _ahri_obj_sweep(game_key, gt, events=None, live=None):
         vol = _ari_mix_vol("obj_brief_volume")      # [아리 요청 6] 오브젝트 브리핑 볼륨
         for text in lines:
             print(f"[brief] 아리 프리셋 젠 브리핑 · {gtf:.1f}초 → {text}", flush=True)
-            _ahri_speak_enqueue(text, vol)
+            _ahri_speak_enqueue(text, vol, kind="object", gt=round(gtf, 1))   # [FixCode-0079] 보존·우선 재생
     return lines
 
 
@@ -15618,7 +15706,8 @@ MINIMAP_ARI_START = 45.0             # 인게임 0:45 첫 회차 → 0:45 + 간�
 MINIMAP_ARI_TOL = 4.0                # 회차 시각을 이만큼 넘겨 잡으면(폴링 지연) 그래도 읽고, 더 늦으면 그 회차는 버린다
 MINIMAP_OBJ_WINDOW = 5.0             # 오브젝트 브리핑 앞뒤 이 초 안이면 미니맵 회차 패스
 _MINIMAP_GUARD = threading.Lock()
-_MINIMAP_STATE = {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1}
+_MINIMAP_STATE = {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1,
+                  "deferred_slot": -1, "deferred_gt": 0.0}   # [FixCode-0079] 오브젝트 근처 보류 회차
 
 
 def _minimap_interval_ari():
@@ -15666,8 +15755,11 @@ def _minimap_near_object(game_time, times, window=MINIMAP_OBJ_WINDOW):
 
 
 def _minimap_ari_worker(game_key):
-    """'아리' 프리셋 미니맵 한 번 — 게임 시간으로 회차를 보고, 오브젝트 앞뒤 5초면 패스, 아니면 "미니맵." (예외로 죽지 않는다).
-       반환값(로그·테스트용): loading · stale · early · wait · late · skip-obj · skip-busy · fired · error."""
+    """'아리' 프리셋 미니맵 한 번 — 게임 시간으로 회차를 본다. [v84.42.22b FixCode-0079]
+       오브젝트 앞뒤 5초면 회차를 소모하지 않고 보류했다가 창을 벗어난 직후 한 번만 늦게 등록하고,
+       다음 회차가 오면 보류 건은 병합·만료로 폐기한다. 재생 중이어도 패스하지 않고 발화 대기열에
+       넣어 오브젝트 대사 뒤에 읽는다(미니맵 최신 1건 병합·짧은 만료는 큐 정책).
+       반환값(로그·테스트용): loading · stale · early · wait · late · defer-obj · queued · error."""
     try:
         gs = _brief_live_json("gamestats") or {}
         try:
@@ -15680,31 +15772,60 @@ def _minimap_ari_worker(game_key):
         with _MINIMAP_GUARD:
             if _MINIMAP_STATE.get("game") != game_key:
                 return "stale"                         # 그새 판이 바뀌었다
-            act, slot = _minimap_ari_due(gt, interval, int(_MINIMAP_STATE.get("slot", -1)))
-            if act in ("fire", "late"):
-                _MINIMAP_STATE["slot"] = slot          # 이 회차는 처리 끝(읽든 버리든)
-        if act != "fire":
-            return act
+            last_slot = int(_MINIMAP_STATE.get("slot", -1))
+            deferred = int(_MINIMAP_STATE.get("deferred_slot", -1))
+            act, slot = _minimap_ari_due(gt, interval, last_slot)
         near = []
         with _AHRI_OBJ_GUARD:
             if _AHRI_OBJ_STATE.get("game") == game_key:
                 near = list(_AHRI_OBJ_STATE.get("upcoming") or []) + list(_AHRI_OBJ_STATE.get("recent") or [])
-        if _minimap_near_object(gt, near):
-            print(f"[brief] 미니맵 브리핑 패스 · {int(gt)}초 — 오브젝트 브리핑 앞뒤 {int(MINIMAP_OBJ_WINDOW)}초", flush=True)
-            return "skip-obj"
-        if not _ARI_SPEAK_LOCK.acquire(False):        # 오브젝트 대사를 읽는 중 — 겹치지 않게 이 회차 패스
-            print(f"[brief] 미니맵 브리핑 패스 · {int(gt)}초 — 오브젝트 브리핑 재생 중", flush=True)
-            return "skip-busy"
-        try:
+        near_obj = _minimap_near_object(gt, near)
+        # 보류 회차 처리 — 다음 회차가 왔으면 병합·만료, 창을 벗어났으면 늦게 한 번 등록
+        if deferred >= 0 and deferred > last_slot:
+            if slot > deferred and act in ("fire", "late"):
+                with _MINIMAP_GUARD:
+                    _MINIMAP_STATE["deferred_slot"] = -1
+                    _MINIMAP_STATE["slot"] = deferred   # 보류 회차는 다음 회차로 병합돼 소모
+                _brief_queue_log("폐기", "minimap", MINIMAP_VOICE_TEXT, slot=deferred, gt=round(gt, 1),
+                                 interval=interval, reason="merged-next-slot")
+                deferred = -1
+                act, slot = _minimap_ari_due(gt, interval, int(_MINIMAP_STATE.get("slot", -1)))
+            elif near_obj:
+                return "defer-obj"                     # 아직 오브젝트 창 안 — 보류 유지(회차 미소모)
+            else:
+                with _MINIMAP_GUARD:
+                    _MINIMAP_STATE["deferred_slot"] = -1
+                    _MINIMAP_STATE["slot"] = deferred
+                    _MINIMAP_STATE["last_fire"] = time.time()
+                _ahri_speak_enqueue(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"),
+                                    kind="minimap", slot=deferred, gt=round(gt, 1), interval=interval)
+                return "queued"
+        if act == "late":
             with _MINIMAP_GUARD:
-                _MINIMAP_STATE["last_fire"] = time.time()
-            print(f"[brief] 미니맵 브리핑(아리) · {int(gt)}초", flush=True)
-            _speak_brief_line(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"))   # [아리 요청 6] 미니맵 볼륨
-        finally:
-            _ARI_SPEAK_LOCK.release()
-        return "fired"
+                _MINIMAP_STATE["slot"] = slot          # 폐기 판정 뒤에야 회차 소모
+            _brief_queue_log("생성", "minimap", MINIMAP_VOICE_TEXT, slot=slot, gt=round(gt, 1), interval=interval)
+            _brief_queue_log("폐기", "minimap", MINIMAP_VOICE_TEXT, slot=slot, gt=round(gt, 1),
+                             interval=interval, reason="late")
+            return "late"
+        if act != "fire":
+            return act
+        if near_obj:
+            with _MINIMAP_GUARD:
+                _MINIMAP_STATE["deferred_slot"] = slot  # 회차 소모 없이 보류 — 창 벗어나면 늦게 1회
+                _MINIMAP_STATE["deferred_gt"] = gt
+            _brief_queue_log("생성", "minimap", MINIMAP_VOICE_TEXT, slot=slot, gt=round(gt, 1), interval=interval)
+            _brief_queue_log("보류", "minimap", MINIMAP_VOICE_TEXT, slot=slot, gt=round(gt, 1),
+                             interval=interval, reason=f"near-object-window-{int(MINIMAP_OBJ_WINDOW)}s")
+            return "defer-obj"
+        with _MINIMAP_GUARD:
+            _MINIMAP_STATE["slot"] = slot              # 큐 등록 판정 뒤에야 회차 소모
+            _MINIMAP_STATE["last_fire"] = time.time()
+        _ahri_speak_enqueue(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"),
+                            kind="minimap", slot=slot, gt=round(gt, 1), interval=interval)
+        return "queued"
     except Exception as e:
-        print(f"[brief] 미니맵 브리핑(아리) 예외(무시): {type(e).__name__} {e}", flush=True)
+        print(f"[brief] 미니맵 브리핑(아리) 예외: {type(e).__name__} {e}", flush=True)
+        _brief_queue_log("폐기", "minimap", MINIMAP_VOICE_TEXT, reason=f"error:{type(e).__name__}:{e}")
         return "error"
     finally:
         try:
@@ -15720,6 +15841,7 @@ def _minimap_ari_tick(key):
         if _MINIMAP_STATE.get("game") != key:
             _MINIMAP_STATE["game"] = key
             _MINIMAP_STATE["slot"] = -1                # 새 판 — 0:45 첫 회차부터
+            _MINIMAP_STATE["deferred_slot"] = -1       # [FixCode-0079] 보류 회차도 초기화
             _MINIMAP_STATE["pending"] = False
             _MINIMAP_STATE["last_try"] = 0.0
         if _MINIMAP_STATE["pending"]: return "busy"
@@ -20010,7 +20132,7 @@ _DEMO_PREVIEW = {"loaded": False, "data": None}
 
 
 def _web_demo_pick_members(pool, size=10):
-    """🧪 [v84.42.21b FixCode-0078 아리님 지시] 더미데이터 구성 규칙.
+    """🧪 [v84.42.22b FixCode-0078 아리님 지시] 더미데이터 구성 규칙.
        (0) 내전 판수(games) 많은 순 상위 size명을 그대로 선발한다
            (프리셋·솔랭 보유 여부로 상위 판수 멤버가 밀려나지 않는다).
            판수 동률이면 아리 프리셋 보유 → 솔랭 보유 → 솔랭 티어·LP 높은 순.
