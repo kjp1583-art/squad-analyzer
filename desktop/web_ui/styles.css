@@ -918,18 +918,18 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .itier.ahri.ahri-t4{color:#22a06b}
 .itier.ahri.is-nopreset{color:var(--mut); font-weight:700;
   border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
-.power-pill.ahri{border-color:#9333ea;
-  background:linear-gradient(180deg, color-mix(in srgb, #a855f7 38%, transparent),
-    color-mix(in srgb, #db2777 20%, transparent));
-  box-shadow:0 0 10px color-mix(in srgb, #a855f7 40%, transparent),
+.power-pill.ahri{border-color:#ea580c; /* [v84.42.25b FixCode-0084] 아리티어 활성 전투력 상자 주황색 */
+  background:linear-gradient(180deg, color-mix(in srgb, #f97316 38%, transparent),
+    color-mix(in srgb, #f59e0b 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #f97316 40%, transparent),
     inset 0 1px 0 rgba(255,255,255,.14)}
-.power-pill.ahri i{color:#e9d5ff; text-shadow:0 0 8px color-mix(in srgb, #a855f7 80%, transparent)}
-.team-red .power-pill.ahri{border-color:#9333ea;
-  background:linear-gradient(180deg, color-mix(in srgb, #a855f7 38%, transparent),
-    color-mix(in srgb, #db2777 20%, transparent));
-  box-shadow:0 0 10px color-mix(in srgb, #a855f7 40%, transparent),
+.power-pill.ahri i{color:#fb923c; text-shadow:0 0 8px color-mix(in srgb, #f97316 80%, transparent)}
+.team-red .power-pill.ahri{border-color:#ea580c; /* [v84.42.25b FixCode-0084] 아리티어 활성 전투력 상자 주황색 */
+  background:linear-gradient(180deg, color-mix(in srgb, #f97316 38%, transparent),
+    color-mix(in srgb, #f59e0b 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #f97316 40%, transparent),
     inset 0 1px 0 rgba(255,255,255,.14)}
-.team-red .power-pill.ahri i{color:#e9d5ff}
+.team-red .power-pill.ahri i{color:#fb923c}
 .tp-team li i.tp-ahri,.tp-cap .tp-ahri{font-weight:800; border-radius:5px;
   padding:1px 5px; background:transparent;
   border:1px solid color-mix(in srgb, currentColor 70%, transparent)}
