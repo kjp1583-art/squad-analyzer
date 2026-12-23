@@ -405,13 +405,10 @@
     const lbl = document.createElement('span');
     lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '없음' }[pos] || '';
     role.appendChild(lbl);
-    // 🦊 [v84.42.16b FixCode-0073] 티어 배지 호버 — 반대쪽 티어로 교체, 벗어나면 복원.
-    //   배지 요소 하나에서 글자·클래스만 바꿔 숨김/표시 교체로 인한 깜빡임을 피한다.
-    const tierBadge = $('[data-ahri-itier]', el);
-    if (tierBadge) {
-      tierBadge.addEventListener('mouseenter', () => showTierHover(el, true));
-      tierBadge.addEventListener('mouseleave', () => showTierHover(el, false));
-    }
+    // 🦊 [v84.42.30b FixCode-0089] 카드(.slot) 자체 호버 — 전투력·티어를 반대쪽으로 교체, 벗어나면 복원.
+    //   티어 배지 위 호버(FixCode-0073)는 제거. 솔랭 티어(.stier)는 바꾸지 않는다.
+    el.addEventListener('mouseenter', () => showTierHover(el, true));
+    el.addEventListener('mouseleave', () => showTierHover(el, false));
     return el;
   }
 
@@ -480,13 +477,27 @@
     }
     badge.hidden = !badge.textContent;
   }
+  // 🦊 [v84.42.30b FixCode-0089] 전투력 알약 한 요소에 아리/기존 어느 쪽이든 그린다(카드 호버 교체용).
+  function applyPowerPill(el, side) {
+    const pill = $('[data-power-pill]', el);
+    if (!pill) return;
+    const v = side === 'ahri' ? el.dataset.ahriPower : el.dataset.innerPower;
+    pill.hidden = v === '' || v == null;
+    if (pill.hidden) return;
+    pill.className = side === 'ahri' ? 'power-pill ahri' : 'power-pill';
+    pill.setAttribute('aria-label', side === 'ahri' ? '아리전용전투력' : '전투력');
+    const val = $('b', pill);
+    if (val) val.textContent = Number(v).toFixed(1);
+  }
   function showTierHover(el, hover) {
     const badge = $('[data-ahri-itier]', el);
     if (!badge || badge.dataset.hoverable !== '1') return;
     const primary = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
-    applyTierBadge(badge, hover ? (primary === 'ahri' ? 'inner' : 'ahri') : primary,
+    const side = hover ? (primary === 'ahri' ? 'inner' : 'ahri') : primary;
+    applyTierBadge(badge, side,
       badge.dataset.innerTier || '', badge.dataset.ahriTier || '',
       badge.dataset.ahriMissing === '1');
+    applyPowerPill(el, side);
   }
   function champChips(list, kind, limit) {
     if (!list || !list.length) return '';
@@ -564,30 +575,20 @@
         //   뒤이어 그려지는 아리전용 알약(.power-pill.ahri 보라)이 그 자리(첫 알약)로 올라온다.
         //   '내부티어' 모드면 기존 전투력 표시. ahriPower/power null이면 알약 없음(폴백 없음).
         //   유미/비구독은 기존 그대로.
-        if (!ahriTierModeOn() && slot.power != null) {
+        // [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 제거 — 아이콘+수치만
+        // 🦊 [v84.42.30b FixCode-0089] 전투력 알약은 한 요소로 두고 카드 호버 시 반대쪽 값으로 교체한다.
+        //   기본 표시는 모드 쪽(아리티어 모드=아리전용, 내부티어 모드=기존), 값 없으면 숨김(폴백 없음).
+        el.dataset.innerPower = slot.power != null ? slot.power : '';
+        el.dataset.ahriPower = slot.ahriPower != null ? slot.ahriPower : '';
+        if (slot.power != null || slot.ahriPower != null) {
           const pill = document.createElement('span');
-          pill.className = 'power-pill';
+          pill.dataset.powerPill = '1';
           const ico = document.createElement('i');
           ico.textContent = '⚔';
           const val = document.createElement('b');
-          val.textContent = Number(slot.power).toFixed(1);  // [v84.40.10b FixCode-0019] 전투력 소수점 1자리
-          // [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 제거 — 아이콘+수치만
           pill.append(ico, val);
           sub.appendChild(pill);
-        }
-        // 🦊 [v84.40.11b FixCode-0023] 아리전용전투력 — 기존 전투력 알약과 같은 크기·모양, 색만 다르게.
-        //   (0029 투명·티어색은 내부티어 배지만 — 전투력 알약 디자인은 유지)
-        //   블루는 전투력 오른쪽, 레드는 .sub row-reverse 로 전투력 왼쪽(대칭). 소수점 1자리(FixCode-0019 동일).
-        if (ahriTierModeOn() && slot.ahriPower != null) {
-          const apill = document.createElement('span');
-          apill.className = 'power-pill ahri';
-          apill.setAttribute('aria-label', '아리전용전투력');
-          const aico = document.createElement('i');
-          aico.textContent = '⚔';
-          const aval = document.createElement('b');
-          aval.textContent = Number(slot.ahriPower).toFixed(1);
-          apill.append(aico, aval);
-          sub.appendChild(apill);
+          applyPowerPill(el, ahriTierModeOn() ? 'ahri' : 'inner');
         }
         if (!sub.childNodes.length) sub.textContent = '기록 없음';
       }
