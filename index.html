@@ -3583,7 +3583,7 @@ window.SGG_DC_BOOT=(function(){
       <div class="sf-ico" aria-hidden="true">🛡️</div>
       <div class="sf-ttl">
         <h3 id="safetyTitle">라이엇 정책 안전 체크리스트</h3>
-        <div class="sf-sub">스쿼드해체분석기 · SQUAD.GG — 클라이언트 변조 0건 · 코드 정적 점검 (2026-12-22)</div>
+        <div class="sf-sub">스쿼드해체분석기 · SQUAD.GG — 클라이언트 변조 0건 · 코드 정적 점검 (2026-12-23)</div>
       </div>
       <button class="sf-x" type="button" onclick="safetyClose()" aria-label="닫기">✕</button>
     </header>
@@ -3592,25 +3592,25 @@ window.SGG_DC_BOOT=(function(){
         <div class="sf-risk-top">
           <div class="sf-risk-ttl">
             <span class="sf-risk-k">최종 위험지수</span>
-            <span class="sf-risk-sub">자체 코드 정적 점검 기준 · 2026-12-22 머지 반영</span>
+            <span class="sf-risk-sub">자체 코드 정적 점검 기준 · 2026-12-23 머지 반영</span>
           </div>
           <div class="sf-risk-score">
-            <span class="sf-risk-num">20</span><span class="sf-risk-max">/ 100</span>
+            <span class="sf-risk-num">6</span><span class="sf-risk-max">/ 100</span>
             <span class="sf-risk-badge">낮음 · Low</span>
           </div>
         </div>
-        <div class="sf-gauge" role="meter" aria-label="최종 위험지수" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20" aria-valuetext="100점 만점에 20점, 낮음">
-          <span class="sf-gauge-knob" style="--v:20%"></span>
+        <div class="sf-gauge" role="meter" aria-label="최종 위험지수" aria-valuemin="0" aria-valuemax="100" aria-valuenow="6" aria-valuetext="100점 만점에 6점, 낮음">
+          <span class="sf-gauge-knob" style="--v:6%"></span>
         </div>
         <div class="sf-gauge-lbl" aria-hidden="true">
           <span class="on">낮음</span><span>보통</span><span>높음</span><span>매우 높음</span>
         </div>
         <div class="sf-risk-chips">
           <span class="sf-chip ok">치트성 · Vanguard 7항목 0건</span>
-          <span class="sf-chip fix">코드 정리 완료 4건</span>
-          <span class="sf-chip wait">남은 검토 3건</span>
+          <span class="sf-chip fix">코드 정리 · 가드 · 승인 확인 7건</span>
+          <span class="sf-chip wait">남은 검토 1건</span>
         </div>
-        <p class="sf-risk-basis"><b>산출:</b> 고위험 7항목 0건(0점) + 남은 검토 3건 — 익명 상대 복원 폴백 10 · PUUID 열 분리 6 · Developer Portal 확인 4 = <b>20점</b></p>
+        <p class="sf-risk-basis"><b>산출:</b> 고위험 7항목 0건(0점) + 남은 검토 1건 — PUUID 열 분리 2단계 · opt-out 6 = <b>6점</b> · 익명 상대 복원 폴백(사설 내전 전용 가드) · Developer Portal(Approved, App ID 855336) 해소(0점)</p>
         <p class="sf-risk-foot">※ 자체 코드 정적 점검 기준 참고 지수이며, 라이엇 게임즈의 공식 평가가 아닙니다.</p>
       </section>
       <section class="sf-sec sf-ok">
@@ -3641,15 +3641,21 @@ window.SGG_DC_BOOT=(function(){
           <li>웹사이트 하단 전적 안내 문구 사실화 (제외 요청 시 즉시 비공개)<span class="sf-bdg new">반영</span></li>
         </ul>
       </section>
+      <section class="sf-sec sf-fix">
+        <h4>✅ 2026-12-23 머지 반영 — 코드 가드 · PUUID 호환 1단계 · Developer Portal 승인</h4>
+        <ul class="sf-list">
+          <li><b>토너먼트 드래프트 익명 상대 복원 폴백(고스트 밴픽왕)</b> — 사설 내전(isCustomGame=true) 전용 가드 적용 · 매칭·솔랭 차단<span class="sf-bdg new">반영</span></li>
+          <li><b>커스텀 내전 PUUID 열 분리 1단계</b> — 분석기 · 웹 · 봇 PUUID 선택화 (PUUID 열이 없어도 이름 폴백 · 자동 재생성 방지)<span class="sf-bdg new">반영</span></li>
+          <li><b>Riot Developer Portal 앱 등록·승인 확인</b> — 스쿼드해체분석기(App ID 855336) Status: Approved 확인<span class="sf-bdg new">완료</span></li>
+        </ul>
+      </section>
       <section class="sf-sec sf-wait">
         <h4>🟡 검토 · 진행 중</h4>
         <ul class="sf-list">
-          <li><b>토너먼트 드래프트 익명 상대 복원 폴백(고스트 밴픽왕)</b> — 별도 검토 · 정리 예정</li>
-          <li><b>커스텀 내전 전적 공개</b> — 제외 요청(opt-out) 시 비공개 처리, 시트 PUUID 열 분리 검토 중</li>
-          <li><b>Riot Developer Portal 앱 등록 · 상태(Approved / Acknowledged)</b> 확인 중</li>
+          <li><b>커스텀 내전 전적 공개</b> — 시트 PUUID 열 분리 2단계(실제 시트 PUUID 열 분리) · 제외 요청(opt-out) 처리 아직 미진행</li>
         </ul>
       </section>
-      <p class="sf-note">※ SQUAD.GG · 스쿼드해체분석기는 라이엇 게임즈의 공식 승인 · 후원을 받지 않은 비공식 팬 서비스입니다. 위 목록은 코드 정적 점검 · 2026-12-22 코드 반영(머지) 기준이며, 데스크톱 분석기에는 다음 정식 릴리스부터 적용됩니다. Riot Developer Portal 등록 상태는 확인 중입니다.</p>
+      <p class="sf-note">※ SQUAD.GG · 스쿼드해체분석기는 라이엇 게임즈의 공식 승인 · 후원을 받지 않은 비공식 팬 서비스입니다. 위 목록은 코드 정적 점검 · 2026-12-22 ~ 12-23 코드 반영(머지) 기준이며, 데스크톱 분석기에는 다음 정식 릴리스부터 적용됩니다. Riot Developer Portal 등록 상태는 Approved(App ID 855336) 확인 완료입니다.</p>
     </div>
     <div class="brjpop-bar">
       <button type="button" class="brjpop-btn go" onclick="safetyClose()">확인</button>
@@ -18255,7 +18261,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612222311";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612232117";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
