@@ -1028,6 +1028,8 @@
     // 🗣 [아리 요청 5] 브리핑 프리셋 — 일반(기본 브리핑) / 아리(브리핑을 모두 비운 백지)
     mark(st.briefPreset === 'ahri' ? 'ahri' : 'normal', '#briefSeg button', 'data-brief');
     mark(st.displayPreset === 'ahri' ? 'ahri' : 'yumi', '#displaySeg button', 'data-display');   // [v84.38.02b #10]
+    // [v84.42.33b FixCode-0092] 아리 데이터 프리셋에서는 대기실 모스트 선택 섹션 숨김 (web_pos_view 저장값은 변경 없음)
+    show($('#mostBlock'), st.displayPreset !== 'ahri');
     // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격 슬라이더(10~60초, 5초 단위)
     const mmCb = $('#setMinimap');
     if (mmCb) mmCb.checked = !!st.minimapBrief;

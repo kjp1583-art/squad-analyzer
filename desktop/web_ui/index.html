@@ -477,9 +477,8 @@
       </section>
 
       <!-- [v84.42.19b FixCode-0076] '표시·데이터' 순서: 표시 데이터 프리셋 → 시작 시 오른쪽 화면 탭 → 대기실 모스트.
-           3·4번째 문장(맨 마지막 배치·아리 프리셋 시 숨김·비적용)은 원문에 '표시 데이터 프리셋'이 두 번 적혀
-           '대기실 모스트' 오타로 추정, 아리님 확인 대기 — 확인 전 숨김·비적용은 구현하지 않음(순서는 ①② 배치의 결과). -->
-      <section class="set-block" data-set-tab="display">
+           [v84.42.33b FixCode-0092] 아리 데이터 프리셋 선택 시 대기실 모스트 섹션 숨김(아리 지시 id 785 확인 완료). -->
+      <section class="set-block" data-set-tab="display" id="mostBlock">
         <h3>대기실 모스트</h3>
         <div class="segmented small" id="posSeg">
           <button data-pos="1">현재 포지션</button>
