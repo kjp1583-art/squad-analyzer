@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42.16b"
+CURRENT_VERSION = "84.42.16-2b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -4610,8 +4610,9 @@ def _ghost_store(sid, mode, *, bans=None, picks=None, enemies=None, remaining_ba
                 return
             _enemies = list(enemies) if enemies is not None else (list(prev.get("enemies") or []) if same else [])
             _noban = noban if noban is not None else (prev.get("noban") if same else None)
+            # 👻 [v84.42.16-2b FixCode-0080] 고스트밴픽왕 비활성화 테스트 빌드 — 구독 권한(pro) False 고정
             gui_data["ghost"] = {
-                "ready": True, "pro": True, "title": "고스트밴픽왕",
+                "ready": True, "pro": False, "title": "고스트밴픽왕",
                 "sid": str(sid or ""), "mode": "pick" if mode == "pick" else "ban",
                 "bans": _bans, "picks": _picks, "enemies": _enemies,
                 "remainingBans": remaining_bans if mode == "ban" else None,
@@ -20343,10 +20344,11 @@ def _web_demo_overlay(snap):
         _app0 = dict(out.get("app") or {})
         _app0["preview"] = True
         _app0["bans"] = "🧪 테스트 빌드 미리보기 — 전체 클랜 동적 선발 10명"
-        _app0["pro"] = True
+        # 👻 [v84.42.16-2b FixCode-0080] 고스트밴픽왕 비활성화 테스트 빌드 — app.pro / ghost.pro 모두 False 고정
+        _app0["pro"] = False
         out["app"] = _app0
         if not out.get("ghost"):
-            out["ghost"] = {"ready": True, "pro": True, "title": "고스트밴픽왕",
+            out["ghost"] = {"ready": True, "pro": False, "title": "고스트밴픽왕",
                             "note": "", "mode": "ban", "bans": [], "picks": [], "enemies": []}
         return out
     print("[web] 더미 캐시 없음 — 정적 스냅샷 폴백", flush=True)
@@ -20487,10 +20489,11 @@ def _web_demo_overlay(snap):
     _app["bans"] = "🧪 테스트 빌드 미리보기 — 정적 스냅샷 폴백(캐시 없음)"
     # 👻 [v84.38.14b id 456] 테스트 빌드 미리보기에서도 고스트밴픽왕을 활성 상태로 보여 준다.
     #    (24차 id 325~328 의 '미구독 잠금 상태로 강제' 를 걷어냈다 — demo_state 의 ghost 데이터를 그대로 쓴다)
-    _app["pro"] = True
+    # 👻 [v84.42.16-2b FixCode-0080] 고스트밴픽왕 비활성화 테스트 빌드 — app.pro / ghost.pro 모두 False 고정
+    _app["pro"] = False
     out["app"] = _app
     if not out.get("ghost"):
-        out["ghost"] = {"ready": True, "pro": True, "title": "고스트밴픽왕",
+        out["ghost"] = {"ready": True, "pro": False, "title": "고스트밴픽왕",
                         "note": "", "mode": "ban", "bans": [], "picks": [], "enemies": []}
     return out
 
@@ -20499,11 +20502,10 @@ def _web_pro_user():
     """👻 [14차 id 213-3] 스해분PRO 권한자 인지 — 구독 토큰 또는 호스트 Claude 키.
        웹 UI 는 이 값으로 오른쪽 패널 첫 탭을 정한다(권한자=스해분PRO / 일반=대기실 인원 리스트).
        [v84.38.14b id 456] 테스트 빌드에서도 고스트밴픽왕을 잠그지 않는다 — 표식 때문에 False 로
-       덮어쓰던 예전(24차 id 325~328) 제한을 걷어냈다."""
-    try:
-        return bool(_brief_has_ai_access())
-    except Exception:
-        return False
+       덮어쓰던 예전(24차 id 325~328) 제한을 걷어냈다.
+       👻 [v84.42.16-2b FixCode-0080] 고스트밴픽왕 비활성화 테스트 빌드 — 구독 토큰·호스트 키와
+       무관하게 권한 False 고정(아리 프리셋+고스트밴픽왕 게이트가 꺼진 상태를 확인하는 용도)."""
+    return False   # 👻 [v84.42.16-2b FixCode-0080] 고스트밴픽왕 비활성화 고정(권한 판정 무시)
 
 
 def _web_synergy_ahri(blue_rows, red_rows):
