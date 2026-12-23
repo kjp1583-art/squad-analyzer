@@ -4372,7 +4372,10 @@ def _clan_index(force=False):
                     aa = pp.split(".")
                     return int(aa[0]) * 1000 + int(aa[1])
                 except Exception: return -1
-            if min(c_g, c_pu, c_ch, c_rs) < 0: continue
+            # 🔒 [PUUID 분리 1단계] PUUID 열이 없으면 소환사명(tnorm) 기반 사람키("nm:닉")로 집계한다 — 있으면 예전과 100% 동일.
+            if min(c_g, c_ch, c_rs) < 0: continue
+            if c_pu < 0 and c_nm < 0: continue
+            _nmkey = (lambda _nm: "nm:" + tnorm(_nm)) if c_pu < 0 else None
             # 🧬 [2026-11-27] 사람 단위 통합 1단계 — (puuid, 닉)만 먼저 훑어 LINK_ACCOUNT **연결 요소**로 사람키를 만든다.
             #   본계↔부계·닉변 사슬 전체가 한 사람이어야 챔프폭·견제압력·맞대결이 '사람' 기준이 된다.
             _nm_by_pu = {}
@@ -4381,9 +4384,11 @@ def _clan_index(force=False):
                     _pv0 = str(_r1[c_pt] or "").strip().lstrip("vV")
                     if _pv0: _pset.add(_pv0)
                 if len(_r1) <= max(c_pu, c_nm): continue
-                _pu1 = str(_r1[c_pu]).strip().lower()
-                _nm1 = str(_r1[c_nm]).strip() if c_nm >= 0 else ""
-                if _pu1 and _nm1: _nm_by_pu[_pu1] = _nm1   # 같은 puuid 행의 최신 닉
+                _pu1 = str(_r1[c_pu]).strip().lower() if 0 <= c_pu < len(_r1) else ""
+                _nm1 = str(_r1[c_nm]).strip() if 0 <= c_nm < len(_r1) else ""
+                if not _nm1: continue
+                if _pu1: _nm_by_pu[_pu1] = _nm1   # 같은 puuid 행의 최신 닉
+                elif _nmkey: _nm_by_pu[_nmkey(_nm1)] = _nm1   # PUUID 열 없음 — 소환사명 키
             _latest_patch = max(_pset, key=_pnum) if _pset else ""
             try:
                 _link_rows = []
@@ -4399,16 +4404,18 @@ def _clan_index(force=False):
             per_game = {}
             _NOW_TS = time.time()   # 🪶 행마다 time.time() 을 부르지 않는다(최근성 가중 기준 시각)
             for r in rows[1:]:
-                if len(r) <= max(c_g, c_pu, c_ch, c_rs): continue
+                if len(r) <= max(c_g, c_ch, c_rs): continue
                 res = str(r[c_rs]).strip()
                 if res not in ("승리", "패배"): continue
-                pu = str(r[c_pu]).strip().lower()
-                if not pu: continue
+                pu = str(r[c_pu]).strip().lower() if 0 <= c_pu < len(r) else ""
+                nm = str(r[c_nm]).strip() if 0 <= c_nm < len(r) else ""
+                if not pu:
+                    if _nmkey is None or not nm: continue
+                    pu = _nmkey(nm)
                 _pk = pu2grp.get(pu, pu)   # 🧬 부계·옛 계정 → 같은 사람 키 (LINK 연결 요소)
                 gid = str(r[c_g]).strip()
                 if gid in per_game and _pk in per_game[gid]: continue   # 중복행 방어(같은 사람이 한 판에 두 행이면 1회만)
                 ch = str(r[c_ch]).strip()
-                nm = str(r[c_nm]).strip() if 0 <= c_nm < len(r) else ""
                 ps = str(r[c_ps]).strip() if 0 <= c_ps < len(r) else ""
                 tm = str(r[c_tm]).strip() if 0 <= c_tm < len(r) else ""
                 e = by_pu.setdefault(_pk, {"name": nm, "champs": {}, "pos": {}, "g": 0, "w": 0})
@@ -4756,14 +4763,15 @@ _POOLROWS_CACHE = {"ts": {}, "data": {}}   # {(사람키|포지션): (ts, rows)}
 _BU_PU_CACHE = {}   # (시트제목, 캐시시각, PUUID열) → {puuid: [그 사람 행…]} — 27,000행 재스캔 방지
 
 
-def _rows_by_puuid(title, rows, c_pu):
+def _rows_by_puuid(title, rows, c_pu, c_nm=-1):
     """시트 행을 PUUID 별로 한 번 묶어 둔다 — `_pool_rows` 가 사람마다 27,000행을 다시 훑던 것을 줄인다.
 
     ⚠️ 시트 캐시가 갈리면(제목·캐시시각이 바뀌면) 그 키는 다시 쓰지 않는다 — 인덱스는 행 객체를 '참조'만 하므로
        원본이 교체되면 저절로 같이 버려진다(복사본을 들고 있지 않다).
+    🔒 [PUUID 분리 1단계] c_pu < 0(PUUID 열 없음)이면 c_nm 소환사명을 "nm:닉" 키로 묶는다.
     """
     try:
-        key = (str(title), round(float(global_cache_time.get(title, 0)), 3), int(c_pu))
+        key = (str(title), round(float(global_cache_time.get(title, 0)), 3), int(c_pu), int(c_nm))
     except Exception:
         return None
     hit = _BU_PU_CACHE.get(key)
@@ -4771,8 +4779,13 @@ def _rows_by_puuid(title, rows, c_pu):
         return hit
     m = {}
     for r in rows[1:]:
-        if len(r) <= c_pu: continue
-        _pu = str(r[c_pu]).strip().lower()
+        if c_pu >= 0:
+            if len(r) <= c_pu: continue
+            _pu = str(r[c_pu]).strip().lower()
+        else:
+            if c_nm < 0 or len(r) <= c_nm: continue
+            _nm = str(r[c_nm]).strip()
+            _pu = ("nm:" + tnorm(_nm)) if _nm else ""
         if _pu:
             m.setdefault(_pu, []).append(r)
     if len(_BU_PU_CACHE) > 4: _BU_PU_CACHE.clear()      # 시트가 자주 갈려도 메모리가 늘지 않게
@@ -4808,22 +4821,27 @@ def _pool_rows(puuid, pos="", limit=0):
     h = rows[0]
     ci = lambda n: h.index(n) if n in h else -1
     c_pu, c_ch, c_rs = ci("PUUID"), ci("챔피언"), ci("결과")
-    c_ps, c_dt = ci("포지션"), ci("날짜")
-    if min(c_pu, c_ch) < 0: return []
+    c_ps, c_dt, c_nm = ci("포지션"), ci("날짜"), ci("소환사명")
+    # 🔒 [PUUID 분리 1단계] PUUID 열이 없으면 소환사명("nm:닉") 기준으로 집계한다.
+    if c_ch < 0 or (c_pu < 0 and c_nm < 0): return []
+    _nmkey = (lambda _nm: "nm:" + tnorm(_nm)) if c_pu < 0 else None
     now = time.time()
     agg = {}
     # 🪶 [v83.75] 사람 단위로 묶은 행만 돌린다 — 예전엔 사람(키) 마다 27,000행을 통째로 훑었다(밴픽 1회 = 최대 10회).
-    _by = _rows_by_puuid("CLASSIC_NORMAL", rows, c_pu)
+    _by = _rows_by_puuid("CLASSIC_NORMAL", rows, c_pu, c_nm)
     if _by is not None:
         cand = []
         for _m in members:
+            if _nmkey is not None and not str(_m).startswith("nm:"): continue
             cand.extend(_by.get(str(_m).strip().lower(), ()))
         _scan, _filter = cand, False
     else:
         _scan, _filter = rows[1:], True
     for r in _scan:
-        if len(r) <= max(c_pu, c_ch): continue
-        if _filter and str(r[c_pu]).strip().lower() not in members: continue
+        if len(r) <= max(c_pu, c_ch, c_nm if c_pu < 0 else -1): continue
+        if _filter:
+            _rk = str(r[c_pu]).strip().lower() if c_pu >= 0 else (_nmkey(str(r[c_nm]).strip()) if 0 <= c_nm < len(r) and str(r[c_nm]).strip() else "")
+            if _rk not in members: continue
         ps = str(r[c_ps]).strip() if 0 <= c_ps < len(r) else ""
         if pos and ps != pos: continue
         ch = str(r[c_ch]).strip()
@@ -7745,15 +7763,26 @@ def last_skin_entries_for_game(rows, headers, game_id, skins=None, now=None):
     if not src: return []
     now = time.time() if now is None else now
     try:
-        i_gid = headers.index("게임ID"); i_pu = headers.index("PUUID")
-        i_ch = headers.index("챔피언"); i_nm = headers.index("소환사명") if "소환사명" in headers else -1
+        i_gid = headers.index("게임ID"); i_ch = headers.index("챔피언")
+        i_pu = headers.index("PUUID") if "PUUID" in headers else -1     # 🔒 [PUUID 분리 1단계] 열이 없으면 소환사명으로 찾는다
+        i_nm = headers.index("소환사명") if "소환사명" in headers else -1
     except ValueError:
         return []
+    if i_pu < 0 and i_nm < 0: return []
+    by_nm = None
+    if i_pu < 0:
+        by_nm = {}
+        for _k0, _v0 in src.items():
+            _nk0 = tnorm((_v0 or {}).get("name") or "")
+            if _nk0: by_nm.setdefault(_nk0, _k0)
     out, seen = [], set()
     for r in rows[1:]:
-        if len(r) <= max(i_gid, i_pu, i_ch): continue
+        if len(r) <= max(i_gid, i_ch, i_pu): continue
         if str(r[i_gid]).strip() != str(game_id).strip(): continue
-        pu = str(r[i_pu]).strip().lower()
+        if i_pu >= 0:
+            pu = str(r[i_pu]).strip().lower()
+        else:
+            pu = by_nm.get(tnorm(str(r[i_nm]).strip()), "") if 0 <= i_nm < len(r) else ""
         ch = str(r[i_ch]).replace(" ", "").strip()
         if not pu or not ch or (pu, ch) in seen: continue
         s = src.get(pu)
@@ -16016,18 +16045,21 @@ def lcu_core_backend_loop():
                                 #   사례: 건빡이 밴픽 때 관전이라 lcu_puuid_map 누락 → PUUID 빈칸 기록됐으나 과거 62행에 PUUID 존재 → 폴백으로 복구.
                                 sheet_puuid_fallback = {}
                                 try:
-                                    _sn_i = headers_row.index("소환사명"); _pu_i = headers_row.index("PUUID")
-                                    for _hr in (sheet_data_fresh[1:] if sheet_data_fresh else []):
-                                        if len(_hr) <= max(_sn_i, _pu_i): continue
-                                        _pv = str(_hr[_pu_i]).strip().lower(); _nm = str(_hr[_sn_i]).strip().lower()
-                                        if _pv and _nm:
-                                            sheet_puuid_fallback[_nm] = _pv                        # 풀 소환사명(태그포함) 키
-                                            _nk = re.sub(r"#.*$", "", _nm).replace(" ", "")        # 태그·공백 제거 키
-                                            if _nk: sheet_puuid_fallback.setdefault(_nk, _pv)
+                                    # 🔒 [PUUID 분리 1단계] PUUID 열이 없는 시트에서도 돈다 — 없으면 폴백맵 없이(빈 채로) 진행.
+                                    if "소환사명" in headers_row and "PUUID" in headers_row:
+                                        _sn_i = headers_row.index("소환사명"); _pu_i = headers_row.index("PUUID")
+                                        for _hr in (sheet_data_fresh[1:] if sheet_data_fresh else []):
+                                            if len(_hr) <= max(_sn_i, _pu_i): continue
+                                            _pv = str(_hr[_pu_i]).strip().lower(); _nm = str(_hr[_sn_i]).strip().lower()
+                                            if _pv and _nm:
+                                                sheet_puuid_fallback[_nm] = _pv                        # 풀 소환사명(태그포함) 키
+                                                _nk = re.sub(r"#.*$", "", _nm).replace(" ", "")        # 태그·공백 제거 키
+                                                if _nk: sheet_puuid_fallback.setdefault(_nk, _pv)
                                 except Exception: pass
 
                                 missing_headers = []
-                                if "PUUID" not in headers_row: missing_headers.append("PUUID")
+                                # 🔒 [PUUID 분리 1단계] 'PUUID' 를 자동 치유 목록에서 뺐다 — 공개 시트에서 PUUID 열을 분리해도
+                                #   분석기 기록이 이 열을 다시 만들어 버리지 않게. (열이 이미 있으면 그 칸에 쓰는 동작은 그대로)
                                 if "밴" not in headers_row: missing_headers.append("밴")
                                 if "결과" not in headers_row: missing_headers.append("결과")
                                 if "KDA" not in headers_row: missing_headers.append("KDA")
@@ -16097,18 +16129,32 @@ def lcu_core_backend_loop():
                                 #    그게 이 판이다 → 내 합성 ID 기록은 중복이므로 '이미 기록됨'으로 처리.
                                 if existing_rows_count == 0 and "CUSTOM" in str(fetched_game_id):
                                     try:
-                                        _pu_i = headers_row.index("PUUID"); _dt_i = headers_row.index("날짜")
-                                        _mine = {u for u in human_puuids if u}
-                                        if len(_mine) >= 8:
+                                        # 🔒 [PUUID 분리 1단계] PUUID 열이 있으면 PUUID 로, 없으면 소환사명(tnorm) 8명 이상 일치로 같은 판을 판정한다.
+                                        _dt_i = headers_row.index("날짜") if "날짜" in headers_row else -1
+                                        _sn_i0 = headers_row.index("소환사명") if "소환사명" in headers_row else -1
+                                        if _dt_i >= 0 and "PUUID" in headers_row:
+                                            _pu_i = headers_row.index("PUUID"); _ck_i = _pu_i
+                                            _mine = {u for u in human_puuids if u}
+                                            _rowkey = lambda _r: str(_r[_pu_i]).strip().lower()
+                                        elif _dt_i >= 0 and _sn_i0 >= 0:
+                                            _ck_i = _sn_i0
+                                            _mine = {tnorm(str(_p0.get('name') or '')) for _p0 in (temp_blue + temp_red)
+                                                     if str(_p0.get('name') or '').strip()
+                                                     and not str(_p0.get('puuid') or '').lower().startswith(('bot_', 'temp_'))}
+                                            _mine.discard("")
+                                            _rowkey = lambda _r: tnorm(str(_r[_sn_i0]))
+                                        else:
+                                            _ck_i = -1; _mine = set(); _rowkey = None
+                                        if _rowkey is not None and len(_mine) >= 8:
                                             _now_t = time.time(); _byg = {}
                                             for row in (sheet_data_fresh[1:] if sheet_data_fresh else []):
-                                                if len(row) <= max(_pu_i, _dt_i, gid_idx): continue
+                                                if len(row) <= max(_ck_i, _dt_i, gid_idx): continue
                                                 _g = str(row[gid_idx]).strip()
                                                 if not _g or _g == game_id_str: continue
                                                 try: _t = time.mktime(time.strptime(str(row[_dt_i])[:16], "%Y-%m-%d %H:%M"))
                                                 except Exception: continue
                                                 if _now_t - _t > 1800: continue
-                                                _byg.setdefault(_g, set()).add(str(row[_pu_i]).strip().lower())
+                                                _byg.setdefault(_g, set()).add(_rowkey(row))
                                             for _g, _pus in _byg.items():
                                                 if len(_mine & _pus) >= 8:
                                                     existing_rows_count = 99
@@ -18159,15 +18205,20 @@ def _web_member_agg_build():
         c_pu, c_nm, c_ch, c_rs = ci("PUUID"), ci("소환사명"), ci("챔피언"), ci("결과")
         c_kd, c_dmg, c_met, c_pos = ci("KDA"), ci("딜량"), ci("지표"), ci("포지션")
         c_gid = ci("게임ID")
-        if min(c_pu, c_ch, c_rs) < 0: return out
+        if min(c_ch, c_rs) < 0: return out
+        # 🔒 [PUUID 분리 1단계] PUUID 열이 없으면 소환사명(tnorm) 기반 사람키("nm:닉")로 집계한다 — 있으면 예전과 100% 동일.
+        if c_pu < 0 and c_nm < 0: return out
+        _nmkey = (lambda _nm: "nm:" + tnorm(_nm)) if c_pu < 0 else None
         _valid_pos = set(_POS_KOR_TO_KEY.keys())
         # 1회전: (puuid, 닉)만 훑어 사람키를 만든다 (_clan_index와 같은 방식)
         _nm_by_pu = {}
         for _r1 in rows[1:]:
-            if len(_r1) <= c_pu: continue
-            _pu1 = str(_r1[c_pu]).strip().lower()
+            if len(_r1) <= max(c_pu, c_nm): continue
+            _pu1 = str(_r1[c_pu]).strip().lower() if 0 <= c_pu < len(_r1) else ""
             _nm1 = str(_r1[c_nm]).strip() if 0 <= c_nm < len(_r1) else ""
-            if _pu1 and _nm1: _nm_by_pu[_pu1] = _nm1
+            if not _nm1: continue
+            if _pu1: _nm_by_pu[_pu1] = _nm1
+            elif _nmkey: _nm_by_pu[_nmkey(_nm1)] = _nm1
         try:
             _link_rows = []
             try:
@@ -18180,9 +18231,12 @@ def _web_member_agg_build():
         _pu2grp, _grp_pus, _grp_names = _person_alias_map(_nm_by_pu, _grp_by_nm)
         _seen_game_person = set()
         for r in rows[1:]:
-            if len(r) <= max(c_pu, c_ch, c_rs): continue
-            pu = str(r[c_pu]).strip().lower()
-            if not pu: continue
+            if len(r) <= max(c_ch, c_rs): continue
+            pu = str(r[c_pu]).strip().lower() if 0 <= c_pu < len(r) else ""
+            nm = str(r[c_nm]).strip() if 0 <= c_nm < len(r) else ""
+            if not pu:
+                if _nmkey is None or not nm: continue
+                pu = _nmkey(nm)
             res = str(r[c_rs]).strip() if c_rs < len(r) else ""
             if res not in ("승리", "패배"): continue   # 무효·미확정 행 제외 (팀 카드와 동일)
             _pk = _pu2grp.get(pu, pu)                  # 부계·옛 계정 → 같은 사람 키
@@ -18190,7 +18244,6 @@ def _web_member_agg_build():
             if _gid:
                 if (_gid, _pk) in _seen_game_person: continue
                 _seen_game_person.add((_gid, _pk))
-            nm = str(r[c_nm]).strip() if 0 <= c_nm < len(r) else ""
             ent = out.get(_pk)
             if ent is None:
                 ent = {"name": nm, "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
