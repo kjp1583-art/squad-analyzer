@@ -1045,14 +1045,7 @@
     // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
     const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
     $$('#startTabSeg button').forEach((b) => b.classList.toggle('on', startTab !== 'auto' && b.dataset.start === startTab));
-    const stHint = $('#startTabHint');
-    if (stHint) {
-      stHint.textContent = startTab === 'auto'
-        ? '지금은 마지막에 보던 탭으로 열립니다 — 위에서 고르면 다음에 켤 때 그 탭으로 열려요.'
-        : (startTab === 'none'
-          ? '오른쪽 패널을 닫아 둔 채로 시작합니다(빈 화면 — 눌러서 열 수 있어요).'
-          : '다음에 분석기를 켜면 이 탭이 먼저 열립니다.');
-    }
+    // [v84.42.19b FixCode-0076] 시작 탭 아래 작은 문구(#startTabHint) 제거
     // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 상태 — 토큰 값 자체는 화면으로 내려오지 않는다(등록 여부·끝 4자리만)
     const pro = (st && st.pro) || (settingsOf() || {}).pro || {};   // 초안(draft)에는 토큰이 없다 — 저장된 상태에서 읽는다
     setText($('#proState'), pro.has ? ('등록됨 · ' + (pro.hint || '')) : '미입력');
