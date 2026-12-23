@@ -1870,25 +1870,29 @@
     if (info.top) return notInCard ? 0 : 1;   // 카드 없는 인원(관전자 포함) 맨 위
     return (r && r.spectator) ? 1 : 0;        // [36b FixCode-0095] 관전자 맨 밑
   }
-  function lobbyRows() {
-    const rows = (S.snap && Array.isArray(S.snap.lobby)) ? S.snap.lobby.slice() : [];
-    // [v84.42.25b FixCode-0084] 표시 모드(아리/내부)와 무관하게 기존 내부티어 순서로 정렬.
-    //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
-    // [v84.42.36b FixCode-0095] 관전자는 티어와 관계없이 맨 밑, 관전끼리는 티어 높은 순
-    // [v84.42.39b FixCode-0098] 구독+카드 10명 미만이면 카드 없는 인원 맨 위(내부티어순)
-    const info = lobbyCardInfo();
-    rows.sort((a, b) => (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
+  // [v84.42.40b FixCode-0099] 대기실 인원 리스트 정렬은 내부티어 순서가 기본이다.
+  //  예외는 36b(관전자 맨 밑)·39b(구독+카드 10명 미만이면 카드 없는 인원 맨 위)
+  //  그룹 규칙뿐이고, 그룹 안에서는 내부티어 높은 순으로만 정렬한다.
+  //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
+  //  표시 모드(아리/내부)와 무관하게 내부티어 기준이다(FixCode-0084 유지).
+  function lobbySort(a, b, info) {
+    return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
       || (internalRankOf(a) - internalRankOf(b))
       || ((a.side === 'blue' ? 0 : 1) - (b.side === 'blue' ? 0 : 1))
-      || ((Number(a.idx) || 0) - (Number(b.idx) || 0)));
+      || ((Number(a.idx) || 0) - (Number(b.idx) || 0));
+  }
+  function lobbyRows() {
+    const rows = (S.snap && Array.isArray(S.snap.lobby)) ? S.snap.lobby.slice() : [];
+    const info = lobbyCardInfo();
+    rows.sort((a, b) => lobbySort(a, b, info));
     return rows;
   }
 
   // ── [15차 id 229] 대기실 인원 리스트 하위 탭 — 탑 · 정글 · 미드 · 원딜 · 서폿 + 주라인 ──
   //  · 라인 탭 5개는 하나만 고를 수 있고, 같은 탭을 다시 누르면 해제(전체 표시)된다.
   //  · '주라인' 탭만 따로 겹쳐 켤 수 있다(라인 탭 + 주라인 동시 선택 가능).
-  //  · 라인 탭을 고르면 그 라인이 **주라인**인 사람 → 내부티어 높은 순 → 롤 티어 높은 순,
-  //    그 다음 그 라인이 **부라인**인 사람 → 내부티어 → 롤 티어 순으로 잇는다.
+  //  · 라인 탭을 고르면 그 라인이 주라인·부라인인 사람을 모아 내부티어 높은 순으로
+  //    정렬한다([v84.42.40b FixCode-0099] 주라인→부라인 이어붙이기 없음).
   //  · '주라인' 탭을 함께 켜면 부라인 사람은 숨기고, 둘 다 아닌 사람은 표시하지 않는다.
   const LANE_TABS = [
     { k: 'TOP', l: '탑' }, { k: 'JUNGLE', l: '정글' }, { k: 'MIDDLE', l: '미드' },
@@ -1903,14 +1907,6 @@
     const k = String(S.lane || '').toUpperCase();
     return { lane: LANE_TABS.some((t) => t.k === k) ? k : null, main: !!S.laneMain };
   }
-  function laneNum(v, dflt) {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : dflt;
-  }
-  function tierRankOf(r) {
-    const k = String((r && r.tier) || 'UNRANKED').toUpperCase();
-    return LOL_TIER_RANK[k] == null ? -1 : LOL_TIER_RANK[k];
-  }
   // [v84.41.21b FixCode-0052] 라인 키 별칭(MID/ADC/SUPPORT)도 탭 키로 정규화해
   //  주·부라인 판정이 표기 차이로 탈락하지 않게 한다.
   const LANE_ALIAS = { MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' };
@@ -1921,16 +1917,7 @@
   function laneOf(r, key) {
     return laneKeyOf(r && r[key]);
   }
-  // ① 내부티어 높은 순 ② 롤 티어 높은 순 ③ LP 많은 순 ④ 이름
-  function laneSort(a, b) {
-    // [v84.42.39b FixCode-0098] 라인 탭에서도 카드 없는 인원 맨 위 그룹 유지
-    const info = lobbyCardInfo();
-    return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
-      || (internalRankOf(a) - internalRankOf(b))
-      || (tierRankOf(b) - tierRankOf(a))
-      || (laneNum(b.lp, 0) - laneNum(a.lp, 0))
-      || String(a.name || '').localeCompare(String(b.name || ''));
-  }
+
   function lobbyShown() {
     const all = lobbyRows();                        // 내부티어 순(기본)
     const f = laneSel();
@@ -1939,13 +1926,16 @@
       const rows = all.filter((r) => LANE_TABS.some((t) => t.k === laneOf(r, 'mainPos')));
       return { rows: rows, total: all.length, mode: 'main', mains: rows.length, subs: 0 };
     }
-    const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);
+    const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane);
     const subs = f.main ? [] : all.filter((r) => {
       const sl = subListOf(r);   // [v84.38.03b id 143-3] 부라인 목록 전체로 라인 탭 판정(전라인 포함)
       return (sl.indexOf(f.lane) >= 0 || sl.indexOf('ALL') >= 0)
         && laneOf(r, 'mainPos') !== f.lane;
-    }).sort(laneSort);
-    return { rows: mains.concat(subs), total: all.length, mode: 'lane', mains: mains.length, subs: subs.length };
+    });
+    // [v84.42.40b FixCode-0099] 주·부라인을 합쳐 내부티어순으로 정렬(36b/39b 그룹 유지)
+    const info = lobbyCardInfo();
+    const rows = mains.concat(subs).sort((a, b) => lobbySort(a, b, info));
+    return { rows: rows, total: all.length, mode: 'lane', mains: mains.length, subs: subs.length };
   }
   function markLaneTabs() {
     const f = laneSel();
