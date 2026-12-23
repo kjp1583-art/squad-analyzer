@@ -460,6 +460,21 @@
   function ahriTierModeOn() {
     return ahriPresetOn() && ahriTierPosView();
   }
+  // 🦊 [v84.42.38b FixCode-0097] 플레이어 카드 아리티어·아리 전투력 값 —
+  //   아리 프리셋+구독에서 밴픽창(CHAMPSELECT·INGAME)이면 해당 슬롯 포지션의
+  //   라인별 값(ahriLineTiers[pos].tier/.power), 대기실 등 그 외 phase는 기존
+  //   5라인 평균값(ahriTier/ahriPower). 라인 값 결측 시 평균값으로 폴백한다.
+  function ahriCardVals(slot) {
+    const avg = { tier: String((slot && slot.ahriTier) || '').trim(),
+                  power: slot && slot.ahriPower != null ? slot.ahriPower : null };
+    const phase = String((S.snap && S.snap.app && S.snap.app.phase) || '').toUpperCase();
+    if (!ahriPresetOn() || (phase !== 'CHAMPSELECT' && phase !== 'INGAME')) return avg;
+    const rawPos = String((slot && slot.pos) || '').toUpperCase();
+    const pos = { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[rawPos] || rawPos;
+    const lt = ((slot && slot.ahriLineTiers) || {})[pos] || {};
+    return { tier: String(lt.tier || '').trim() || avg.tier,
+             power: (typeof lt.power === 'number' && isFinite(lt.power)) ? lt.power : avg.power };
+  }
   // 티어 배지 한 요소에 아리/기존 어느 쪽이든 그린다(호버 교체용).
   function applyTierBadge(badge, side, innerV, ahriV, missing) {
     if (side === 'ahri') {
@@ -534,7 +549,8 @@
 
   function renderSlot(el, slot) {
     if (!el || !slot) return;
-    const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn(), ahriTierModeOn()]);
+    const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn(), ahriTierModeOn(),
+      String((S.snap && S.snap.app && S.snap.app.phase) || '')]); // [FixCode-0097] phase 전환 시 카드 값 재계산
     if (el._sig === sig) return;
     el._sig = sig;
 
@@ -579,8 +595,9 @@
         // 🦊 [v84.42.30b FixCode-0089] 전투력 알약은 한 요소로 두고 카드 호버 시 반대쪽 값으로 교체한다.
         //   기본 표시는 모드 쪽(아리티어 모드=아리전용, 내부티어 모드=기존), 값 없으면 숨김(폴백 없음).
         el.dataset.innerPower = slot.power != null ? slot.power : '';
-        el.dataset.ahriPower = slot.ahriPower != null ? slot.ahriPower : '';
-        if (slot.power != null || slot.ahriPower != null) {
+        const ahriVals = ahriCardVals(slot); // [FixCode-0097] 밴픽창 라인 값·대기실 평균값
+        el.dataset.ahriPower = ahriVals.power != null ? ahriVals.power : '';
+        if (slot.power != null || ahriVals.power != null) {
           const pill = document.createElement('span');
           pill.dataset.powerPill = '1';
           const ico = document.createElement('i');
@@ -615,7 +632,7 @@
     //   '내부티어' 모드: 기존 내부티어(채움) 표시, 호버 시 아리티어. 한쪽 값이 없으면 호버 없음.
     const ait = $('[data-ahri-itier]', el);
     if (ait) {
-      const av = (!slot.empty && ahriPresetOn()) ? String(slot.ahriTier || '').trim() : '';
+      const av = (!slot.empty && ahriPresetOn()) ? ahriCardVals(slot).tier : ''; // [FixCode-0097]
       const missing = !slot.empty && ahriMissingOf(slot);
       ait.dataset.innerTier = ahriPresetOn() ? innerV : '';
       ait.dataset.ahriTier = av;
