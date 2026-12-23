@@ -7762,9 +7762,16 @@ function resolveAlt(nm){
 }
 // 행 → 대표(최신) 닉네임
 function canonOfRow(r){
+  return canonFromRowMap(r, CANON_BY_PUUID);
+}
+/* 🔒 [PUUID 분리 1단계] 행의 사람 이름 — PUUID 가 있으면 PUUID 기준 그대로, PUUID 열이 아예 없는 데이터
+   (map 이 비었고 행에 PUUID 도 없음)면 신원표·닉변표(NAME_TO_CANON)로 옛 닉을 지금 닉으로 잇는다. */
+function canonFromRowMap(r, map){
   const pu=r&&r["PUUID"];
-  if(pu && CANON_BY_PUUID.has(pu)) return resolveAlt(CANON_BY_PUUID.get(pu));
-  return resolveAlt((r&&r["소환사명"])||"");
+  if(pu && map && map.has(pu)) return resolveAlt(map.get(pu));
+  const nm=(r&&r["소환사명"])||"";
+  if(!pu && (!map || !map.size) && nm){ const c=NAME_TO_CANON.get(norm(nm)) || peopleName(nm); if(c) return resolveAlt(c); }
+  return resolveAlt(nm);
 }
 // 임의의 닉(과거/현재) → 대표(최신) 닉네임
 function canonOfName(name){
@@ -7806,11 +7813,14 @@ function build(){
      ID가 달라 중복 게이트를 둘 다 통과한다(실측 3건 — 7/17·7/31·8/15, 챔프·KDA 10/10 일치).
      같은 PUUID 10명 + 같은 챔프 구성 + 30분 이내면 같은 판 — 합성 ID 쪽을 버린다(실번호가 원본). */
   const _DUP_DROP=(()=>{
+    const _noPuCol = RAW.length>0 && !RAW.some(r=>Object.prototype.hasOwnProperty.call(r,"PUUID"));   // 🔒 PUUID 열이 아예 없나
     const gm=new Map();   // gid -> {pu:Set, ch:[], d:Date|null, day:"YYYY-MM-DD"}
     for(const r of RAW){
       const gid=r["게임ID"]; if(!gid)continue;
       let e=gm.get(gid); if(!e){e={pu:new Set(),ch:[],d:null,day:""};gm.set(gid,e);}
-      const pu=String(r["PUUID"]||"").trim().toLowerCase(); if(pu)e.pu.add(pu);
+      const pu=String(r["PUUID"]||"").trim().toLowerCase();
+      const _id = pu || (_noPuCol ? ("nm:"+norm(r["소환사명"]||"")) : "");   // PUUID 열 없으면 소환사명으로 같은 로스터를 본다
+      if(_id)e.pu.add(_id);
       if(r["챔피언"])e.ch.push(String(r["챔피언"]).replace(/\s+/g,""));
       const m=String(r["날짜"]||"").match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/);
       if(m){ const d=m[4]!=null?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]):null;
@@ -8510,8 +8520,12 @@ function acctAltSearchMap(SRC){
   for(const L of AL.byDid.values()){
     let best=null, bn=-1;
     for(const a of L){
-      const raw=CANON_BY_PUUID.get(a.pu); if(!raw) continue;
-      const c=resolveAlt(canonOfName(raw)); const n=(SRC.get(c)||[]).length;
+      const raw=CANON_BY_PUUID.get(a.pu);
+      // 🔒 [PUUID 분리 1단계] PUUID 열이 없는 데이터에선 닉으로 이 사람을 찾는다(닉변표·신원표).
+      const c = raw ? resolveAlt(canonOfName(raw))
+                    : ((!CANON_BY_PUUID.size && a.nick) ? resolveAlt(canonOfName(a.nick)) : null);
+      if(!c) continue;
+      const n=(SRC.get(c)||[]).length;
       if(n>bn){ bn=n; best=c; }
     }
     if(!best||bn<=0) continue;
@@ -17569,7 +17583,7 @@ function computeHOF(rows){
   for(const r of rows){const e=r["매치평가"];if(e==="MVP"||e==="역적"||e==="ACE"){const g=r["게임ID"];if(g)evalGids.add(g);}}
   // 닉네임 변경 통합: 이 데이터셋(rows) 안에서 PUUID별 최신 닉을 대표로 (+🎭 LINK_ACCOUNT 부계→본계)
   const canonMap=puuidLatestFromRows(rows);
-  const canonName=r=>{const pu=r["PUUID"];return resolveAlt((pu&&canonMap.has(pu))?canonMap.get(pu):r["소환사명"]);};
+  const canonName=r=>canonFromRowMap(r, canonMap);
   const data={},patches=new Set(),seen=new Set();
   const mk=()=>({total:0,wins:0,mvp:0,ace:0,troll:0,evalTotal:0});
   function ensure(pv,name){
@@ -17728,7 +17742,7 @@ function parseMetrics(r){
 }
 function computeHofRecords(rows, nameOf){   // nameOf: 사람 키 함수(없으면 rows 안 PUUID 최신 닉) — 🏅 내 기록실은 canonOfRow
   const canonMap=nameOf?null:puuidLatestFromRows(rows);
-  const canonName=nameOf||(r=>{const pu=r["PUUID"];return resolveAlt((pu&&canonMap.has(pu))?canonMap.get(pu):r["소환사명"]);});
+  const canonName=nameOf||(r=>canonFromRowMap(r, canonMap));
   const rec={},seen=new Set();
   const _mpMemo={}, mpOf=n=>{ if(!(n in _mpMemo)) _mpMemo[n]=mainPosOf(n)||null; return _mpMemo[n]; };   // 🧭 주 포지션 1회 계산·캐시
   for(const r of rows){
