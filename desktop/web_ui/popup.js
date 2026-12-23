@@ -1850,12 +1850,34 @@
     const k = String((r && r.internalTier) || '').trim();
     return INTERNAL_TIER_RANK[k] == null ? 99 : INTERNAL_TIER_RANK[k];
   }
+  // [v84.42.39b FixCode-0098] 고스트밴픽왕 구독(proUser) + 대기실 플레이어 카드
+  //  (블루/레드 슬롯) 10명 미만이면, 인원 리스트에서 카드에 없는 인원(기존 관전자
+  //  포함)을 맨 위에 배치한다. 카드가 10명 다 차면 기존 36b 규칙(관전자 맨 밑) 유지.
+  function lobbyCardInfo() {
+    const teams = (S.snap && S.snap.teams) || {};
+    const names = new Set();
+    let count = 0;
+    ['blue', 'red'].forEach((side) => {
+      const slots = (teams[side] && teams[side].slots) || [];
+      slots.forEach((s) => {
+        if (s && !s.empty && s.name) { names.add(s.name); count += 1; }
+      });
+    });
+    return { names: names, count: count, top: proUser() && count < 10 };
+  }
+  function lobbyGroupOf(r, info) {
+    const notInCard = !!(r && (r.spectator || !info.names.has(r.name)));
+    if (info.top) return notInCard ? 0 : 1;   // 카드 없는 인원(관전자 포함) 맨 위
+    return (r && r.spectator) ? 1 : 0;        // [36b FixCode-0095] 관전자 맨 밑
+  }
   function lobbyRows() {
     const rows = (S.snap && Array.isArray(S.snap.lobby)) ? S.snap.lobby.slice() : [];
     // [v84.42.25b FixCode-0084] 표시 모드(아리/내부)와 무관하게 기존 내부티어 순서로 정렬.
     //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
     // [v84.42.36b FixCode-0095] 관전자는 티어와 관계없이 맨 밑, 관전끼리는 티어 높은 순
-    rows.sort((a, b) => ((a.spectator ? 1 : 0) - (b.spectator ? 1 : 0))
+    // [v84.42.39b FixCode-0098] 구독+카드 10명 미만이면 카드 없는 인원 맨 위(내부티어순)
+    const info = lobbyCardInfo();
+    rows.sort((a, b) => (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
       || (internalRankOf(a) - internalRankOf(b))
       || ((a.side === 'blue' ? 0 : 1) - (b.side === 'blue' ? 0 : 1))
       || ((Number(a.idx) || 0) - (Number(b.idx) || 0)));
@@ -1901,7 +1923,10 @@
   }
   // ① 내부티어 높은 순 ② 롤 티어 높은 순 ③ LP 많은 순 ④ 이름
   function laneSort(a, b) {
-    return (internalRankOf(a) - internalRankOf(b))
+    // [v84.42.39b FixCode-0098] 라인 탭에서도 카드 없는 인원 맨 위 그룹 유지
+    const info = lobbyCardInfo();
+    return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
+      || (internalRankOf(a) - internalRankOf(b))
       || (tierRankOf(b) - tierRankOf(a))
       || (laneNum(b.lp, 0) - laneNum(a.lp, 0))
       || String(a.name || '').localeCompare(String(b.name || ''));
