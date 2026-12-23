@@ -905,7 +905,7 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
    🦊 [v84.40.11b FixCode-0023·0026 → v84.40.12b FixCode-0029] 아리티어·아리전용전투력 —
    메인 카드(블루/레드) 및 동일 배지 스타일 적용처의 아리티어는 박스 안 빈 색
    (투명·테두리형) + 티어 글자색(0 보라·1 빨강·2 파랑·3 노랑·4 초록).
-   대기실 인원 리스트(.rr-inner.ahri, popup.css)는 기존 채움 디자인 유지.
+   [v84.42.28b FixCode-0087] 대기실 인원 리스트(.rr-inner.ahri, popup.css)도 동일 디자인.
    배지가 하나 더 붙어도 이름만 줄어들게(.name flex shrink) 칸을 지킨다.
    ══════════════════════════════════════════════════════════════ */
 .name{min-width:0; flex:0 1 auto}

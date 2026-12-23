@@ -1987,7 +1987,7 @@
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
                    data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0">
         <span class="rr-team" aria-hidden="true"></span>
-        <span class="rr-inner${_itCls}${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(r.internalTier || '')}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>
+        <span class="rr-inner${_itCls}${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' + ahriTierCls(_ahriIt) : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(r.internalTier || '')}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>
         <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs" data-count="${subStack.length}">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" aria-label="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
@@ -1999,7 +1999,7 @@
         </span>
       </div>`;
     }).join('');
-    // 🦊 [v84.40.12b FixCode-0029] 대기실 아리티어 배지는 디자인 유지 —
+    // 🦊 [v84.40.12b FixCode-0029 → v84.42.28b FixCode-0087] 대기실 아리티어 배지는 카드와 동일 디자인 —
     //   hover 하면 즉시 원래 내부티어로 바뀌고, 벗어나면 아리티어로 복원된다.
     // [v84.41.14b FixCode-0045] 배지 정확히 위에 올리지 않아도 근처(좌우 30px·행 높이
     //   전체)에 마우스가 오면 내부티어가 보이도록 호버 범위를 넓힌다. 행 클릭 팝업은 그대로.
@@ -2010,7 +2010,7 @@
       const showSide = (side) => {
         if (side === 'inner') {
           badge.textContent = badge.dataset.origTier || '—';
-          badge.classList.remove('ahri', 'is-nopreset');
+          badge.classList.remove('ahri', 'is-nopreset', 'ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
           const _ov = badge.dataset.origTier || '';
           badge.classList.toggle('is-high', /^0/.test(_ov));
           badge.classList.toggle('it1', /^1/.test(_ov));
@@ -2021,6 +2021,9 @@
         } else {
           badge.textContent = badge.dataset.ahriTier || '—';
           badge.classList.add('ahri');
+          badge.classList.remove('ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
+          const _tc = ahriTierCls(badge.dataset.ahriTier).trim();
+          if (_tc) badge.classList.add(_tc);
           badge.classList.remove('is-high', 'it1', 'it2', 'it3');
           badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
           badge.classList.remove('is-none');
