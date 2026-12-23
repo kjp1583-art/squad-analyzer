@@ -64,12 +64,12 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   box-shadow:0 0 0 1px color-mix(in srgb, var(--cyan) 70%, transparent),
              0 0 18px color-mix(in srgb, var(--cyan) 45%, transparent),
              inset 0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent)}
-/* 🦊 [v84.42.13b FixCode-0070] 상단 토글 아리티어=보라 / 내부티어=초록 (아리 프리셋+PRO) */
+/* 🦊 [v84.42.37b FixCode-0096] 상단 토글 아리티어=노란기 섞은 주황(#f59e0b, 전투력 알약과 동일) / 내부티어=초록 (아리 프리셋+PRO) */
 .tab.is-active.is-ahri-tier{
-  background:linear-gradient(180deg, color-mix(in srgb, var(--purple) 34%, transparent), color-mix(in srgb, var(--purple) 12%, transparent));
-  box-shadow:0 0 0 1px color-mix(in srgb, var(--purple) 78%, transparent),
-             0 0 18px color-mix(in srgb, var(--purple) 50%, transparent),
-             inset 0 0 14px color-mix(in srgb, var(--purple) 28%, transparent)}
+  background:linear-gradient(180deg, color-mix(in srgb, #f59e0b 34%, transparent), color-mix(in srgb, #f59e0b 12%, transparent));
+  box-shadow:0 0 0 1px color-mix(in srgb, #f59e0b 78%, transparent),
+             0 0 18px color-mix(in srgb, #f59e0b 50%, transparent),
+             inset 0 0 14px color-mix(in srgb, #f59e0b 28%, transparent)}
 .tab.is-active.is-inner-tier{
   background:linear-gradient(180deg, color-mix(in srgb, #22c55e 30%, transparent), color-mix(in srgb, #22c55e 10%, transparent));
   box-shadow:0 0 0 1px color-mix(in srgb, #22c55e 74%, transparent),
@@ -919,18 +919,18 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .itier.ahri.ahri-t4{color:#22a06b}
 .itier.ahri.is-nopreset{color:var(--mut); font-weight:700;
   border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
-.power-pill.ahri{border-color:#ea580c; /* [v84.42.25b FixCode-0084] 아리티어 활성 전투력 상자 주황색 */
-  background:linear-gradient(180deg, color-mix(in srgb, #f97316 38%, transparent),
-    color-mix(in srgb, #f59e0b 20%, transparent));
-  box-shadow:0 0 10px color-mix(in srgb, #f97316 40%, transparent),
+.power-pill.ahri{border-color:#d97706; /* [v84.42.37b FixCode-0096] 아리티어 활성 전투력 상자 노란기 섞은 주황색 */
+  background:linear-gradient(180deg, color-mix(in srgb, #f59e0b 38%, transparent),
+    color-mix(in srgb, #fbbf24 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #f59e0b 40%, transparent),
     inset 0 1px 0 rgba(255,255,255,.14)}
-.power-pill.ahri i{color:#fb923c; text-shadow:0 0 8px color-mix(in srgb, #f97316 80%, transparent)}
-.team-red .power-pill.ahri{border-color:#ea580c; /* [v84.42.25b FixCode-0084] 아리티어 활성 전투력 상자 주황색 */
-  background:linear-gradient(180deg, color-mix(in srgb, #f97316 38%, transparent),
-    color-mix(in srgb, #f59e0b 20%, transparent));
-  box-shadow:0 0 10px color-mix(in srgb, #f97316 40%, transparent),
+.power-pill.ahri i{color:#fbbf24; text-shadow:0 0 8px color-mix(in srgb, #f59e0b 80%, transparent)}
+.team-red .power-pill.ahri{border-color:#d97706; /* [v84.42.37b FixCode-0096] 아리티어 활성 전투력 상자 노란기 섞은 주황색 */
+  background:linear-gradient(180deg, color-mix(in srgb, #f59e0b 38%, transparent),
+    color-mix(in srgb, #fbbf24 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #f59e0b 40%, transparent),
     inset 0 1px 0 rgba(255,255,255,.14)}
-.team-red .power-pill.ahri i{color:#fb923c}
+.team-red .power-pill.ahri i{color:#fbbf24}
 .tp-team li i.tp-ahri,.tp-cap .tp-ahri{font-weight:800; border-radius:5px;
   padding:1px 5px; background:transparent;
   border:1px solid color-mix(in srgb, currentColor 70%, transparent)}
