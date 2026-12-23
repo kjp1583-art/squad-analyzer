@@ -1973,6 +1973,9 @@
       const _ahriVal = _ahriIt || (_missing ? '프리셋 없음' : '');
       const _innerMode = lobbyTierInner() && !!_ahriVal;
       const it = _innerMode ? (r.internalTier || '') : (_ahriVal || (r.internalTier || ''));
+      // [v84.42.26b FixCode-0085] 내부티어 표시 시 카드 .itier 와 같은 티어별 클래스
+      const _itV = String(r.internalTier || '');
+      const _itCls = (_ahriVal && !_innerMode) ? '' : ((/^0/.test(_itV) ? ' is-high' : '') + (/^1/.test(_itV) ? ' it1' : '') + (/^2/.test(_itV) ? ' it2' : '') + (/^3/.test(_itV) ? ' it3' : ''));
       const mainKey = r.mainPos && POS_SVG[r.mainPos] !== undefined ? r.mainPos : 'NONE';
       const subStack = subStackOf(r);   // 아래→위: 서폿·원딜·미드·정글·탑
       const subKey = subStack.length ? subStack[0] : 'NONE';
@@ -1984,7 +1987,7 @@
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
                    data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0">
         <span class="rr-team" aria-hidden="true"></span>
-        <span class="rr-inner${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(r.internalTier || '')}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>
+        <span class="rr-inner${_itCls}${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(r.internalTier || '')}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>
         <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs" data-count="${subStack.length}">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" aria-label="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
@@ -2008,11 +2011,17 @@
         if (side === 'inner') {
           badge.textContent = badge.dataset.origTier || '—';
           badge.classList.remove('ahri', 'is-nopreset');
+          const _ov = badge.dataset.origTier || '';
+          badge.classList.toggle('is-high', /^0/.test(_ov));
+          badge.classList.toggle('it1', /^1/.test(_ov));
+          badge.classList.toggle('it2', /^2/.test(_ov));
+          badge.classList.toggle('it3', /^3/.test(_ov));
           badge.classList.toggle('is-none', !badge.dataset.origTier);
           badge.setAttribute('aria-label', '내부티어');
         } else {
           badge.textContent = badge.dataset.ahriTier || '—';
           badge.classList.add('ahri');
+          badge.classList.remove('is-high', 'it1', 'it2', 'it3');
           badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
           badge.classList.remove('is-none');
           badge.setAttribute('aria-label',

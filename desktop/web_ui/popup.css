@@ -386,10 +386,17 @@
   background:var(--blue); box-shadow:0 0 5px color-mix(in srgb, var(--blue) 60%, transparent)}
 .lobby-row[data-side="red"] .rr-team{background:var(--red);
   box-shadow:0 0 5px color-mix(in srgb, var(--red) 60%, transparent)}
-.lobby-row .rr-inner{flex:0 0 auto; min-width:34px; text-align:center; font-size:calc(10px * var(--fs)); font-weight:900;
-  letter-spacing:.2px; color:var(--text); border-radius:7px; padding:4px 5px; line-height:1;
-  border:1px solid color-mix(in srgb, var(--accent) 46%, var(--line));
-  background:color-mix(in srgb, var(--accent) 13%, transparent)}
+/* [v84.42.26b FixCode-0085] 대기실 리스트 내부티어 = 플레이어 카드 .itier 와 동일 디자인 */
+.lobby-row .rr-inner{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  font-family:"Squad Tech","Squad Display",var(--ff); font-size:calc(10px * var(--fs)); font-weight:800;
+  letter-spacing:.2px; line-height:1; padding:3px 5px; border-radius:6px; white-space:nowrap;
+  color:var(--text); background:color-mix(in srgb, var(--line) 62%, transparent);
+  border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)}
+.lobby-row .rr-inner.is-high{color:#161009; background:linear-gradient(180deg, var(--gold), color-mix(in srgb, var(--gold) 72%, #000));
+  border-color:color-mix(in srgb, var(--gold) 80%, #000)}
+.lobby-row .rr-inner.it1{color:#fff; border-color:#c92a2e; background:linear-gradient(180deg,#e5484d,#c92a2e)}
+.lobby-row .rr-inner.it2{color:#fff; border-color:#2f6fd0; background:linear-gradient(180deg,#3e8ef7,#2f6fd0)}
+.lobby-row .rr-inner.it3{color:#3a2c00; border-color:#d9a400; background:linear-gradient(180deg,#ffd43b,#f5c518)}
 .lobby-row .rr-inner.is-none{color:var(--mut); font-weight:700; border-color:var(--line); background:transparent}
 .lobby-row .rr-role{position:relative; width:26px; height:24px; display:flex; align-items:center; justify-content:center;
   color:var(--blue-fg); flex:0 0 auto}
@@ -1354,7 +1361,7 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
 }
 @media (max-width:1500px), (max-height:820px){
   .lobby-row{gap:5px; padding:0 6px}
-  .lobby-row .rr-inner{min-width:30px; font-size:calc(9.5px * var(--fs)); padding:3px 4px}
+  .lobby-row .rr-inner{font-size:calc(9.5px * var(--fs)); padding:2px 4px; border-radius:5px}
   .lobby-row .rr-role{width:22px; height:20px}
   .lobby-row .rr-role svg{width:15px; height:15px}
   .lobby-row .rr-role .rr-sub{right:-4px; bottom:-1px; width:11px; height:11px}
