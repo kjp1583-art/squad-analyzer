@@ -81,6 +81,7 @@
     previewTimer: 0,
     hideSynergy: false,
     hideRadar: false,
+    ahriTierSession: null,   // [v84.42.24b FixCode-0083] 아리 모드 상단 토글은 저장 없이 이번 실행에서만 유지
   };
 
   // ── 작은 도우미 ─────────────────────────────────────────────
@@ -454,8 +455,13 @@
   //   posView true(기본)='아리티어' 모드: 아리 전투력·아리티어 표시(호버 시 기존 내부티어),
   //   posView false='내부티어' 모드: 기존 전투력·내부티어 표시(호버 시 아리티어).
   //   FixCode-0071·0072의 '기존 제거'는 '아리티어' 모드 한정이 된다.
+  // [v84.42.24b FixCode-0083] 아리 프리셋+구독 상단 토글은 클릭해도 저장하지 않는다.
+  //   이번 실행 동안만 세션 값(S.ahriTierSession)으로 전환하고, 재시작하면 저장값으로 돌아간다.
+  function ahriTierPosView() {
+    return S.ahriTierSession != null ? !!S.ahriTierSession : settingsOf().posView !== false;
+  }
   function ahriTierModeOn() {
-    return ahriPresetOn() && settingsOf().posView !== false;
+    return ahriPresetOn() && ahriTierPosView();
   }
   // 티어 배지 한 요소에 아리/기존 어느 쪽이든 그린다(호버 교체용).
   function applyTierBadge(badge, side, innerV, ahriV, missing) {
@@ -1054,14 +1060,15 @@
     const tab = $('#posViewTab');
     if (tab) {
       // 🦊 [v84.42.13b FixCode-0070] 아리 프리셋+고스트밴픽왕이면 상단 토글을
-      //   기본 '아리티어'(보라) ↔ 클릭 '내부티어'(노랑)로 표시. 그 외는 기존 문구 그대로.
+      //   기본 '아리티어'(보라) ↔ 클릭 '내부티어'(초록)로 표시. 그 외는 기존 문구 그대로.
       const ahriTab = !!(S.snap && S.snap.app && S.snap.app.pro)
         && ((st && st.displayPreset) || (settingsOf() || {}).displayPreset) === 'ahri';
+      const tierPosView = ahriTab && S.ahriTierSession != null ? !!S.ahriTierSession : !!st.posView;
       tab.textContent = ahriTab
-        ? (st.posView ? '아리티어' : '내부티어')
+        ? (tierPosView ? '아리티어' : '내부티어')
         : (st.posView ? '포지션별' : '전체라인');
-      tab.classList.toggle('is-ahri-tier', ahriTab && !!st.posView);
-      tab.classList.toggle('is-inner-tier', ahriTab && !st.posView);
+      tab.classList.toggle('is-ahri-tier', ahriTab && tierPosView);
+      tab.classList.toggle('is-inner-tier', ahriTab && !tierPosView);
     }
     // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다
     applyPanelVisibility(st);
@@ -1563,6 +1570,17 @@
   async function nav(name) {
     const api = S.bridge;
     if (name === 'positions') {
+      // [v84.42.24b FixCode-0083] 아리 프리셋+구독이면 상단 토글 클릭을 저장하지 않고
+      //   세션 값으로만 전환한다. 유미 프리셋·비구독의 포지션별/전체라인 저장은 기존 유지.
+      if (ahriPresetOn()) {
+        S.ahriTierSession = !ahriTierPosView();
+        syncControls(S.settings || {});
+        if (S.snap && S.snap.teams) {
+          renderTeam('blue', S.snap.teams.blue || {});
+          renderTeam('red', S.snap.teams.red || {});
+        }
+        return;
+      }
       const next = !(S.settings && S.settings.posView);
       savePatch({ web_pos_view: next });
       if (S.settings) S.settings.posView = next;
@@ -2270,6 +2288,7 @@
     $('#posSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-pos]');
       if (!b) return;
+      S.ahriTierSession = null;   // [FixCode-0083] 설정 서랍에서 명시 변경하면 세션 토글 해제
       if (S.drawerOpen) { setDraft({ web_pos_view: b.dataset.pos === '1' }); return; }
       savePatch({ web_pos_view: b.dataset.pos === '1' });
     });

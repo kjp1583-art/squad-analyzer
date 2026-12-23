@@ -64,17 +64,17 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   box-shadow:0 0 0 1px color-mix(in srgb, var(--cyan) 70%, transparent),
              0 0 18px color-mix(in srgb, var(--cyan) 45%, transparent),
              inset 0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent)}
-/* 🦊 [v84.42.13b FixCode-0070] 상단 토글 아리티어=보라 / 내부티어=노랑 (아리 프리셋+PRO) */
+/* 🦊 [v84.42.13b FixCode-0070] 상단 토글 아리티어=보라 / 내부티어=초록 (아리 프리셋+PRO) */
 .tab.is-active.is-ahri-tier{
   background:linear-gradient(180deg, color-mix(in srgb, var(--purple) 34%, transparent), color-mix(in srgb, var(--purple) 12%, transparent));
   box-shadow:0 0 0 1px color-mix(in srgb, var(--purple) 78%, transparent),
              0 0 18px color-mix(in srgb, var(--purple) 50%, transparent),
              inset 0 0 14px color-mix(in srgb, var(--purple) 28%, transparent)}
 .tab.is-active.is-inner-tier{
-  background:linear-gradient(180deg, color-mix(in srgb, #facc15 30%, transparent), color-mix(in srgb, #facc15 10%, transparent));
-  box-shadow:0 0 0 1px color-mix(in srgb, #facc15 74%, transparent),
-             0 0 18px color-mix(in srgb, #facc15 46%, transparent),
-             inset 0 0 14px color-mix(in srgb, #facc15 26%, transparent)}
+  background:linear-gradient(180deg, color-mix(in srgb, #22c55e 30%, transparent), color-mix(in srgb, #22c55e 10%, transparent));
+  box-shadow:0 0 0 1px color-mix(in srgb, #22c55e 74%, transparent),
+             0 0 18px color-mix(in srgb, #22c55e 46%, transparent),
+             inset 0 0 14px color-mix(in srgb, #22c55e 26%, transparent)}
 .tab-flame{width:9px; height:14px; flex:0 0 auto; opacity:.5;
   background:linear-gradient(180deg, var(--accent-h), color-mix(in srgb, var(--accent) 30%, transparent));
   clip-path:polygon(50% 0%, 76% 38%, 66% 100%, 34% 100%, 24% 38%);
