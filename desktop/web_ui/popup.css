@@ -362,7 +362,7 @@
 .lobby-list.is-filtered .lobby-row{flex:0 0 var(--lrow-h, 46px)}
 .lobby-row{position:relative; flex:1 1 0; min-height:0; display:grid;
   grid-template-columns:auto auto auto minmax(0,1fr) auto;
-  align-items:center; gap:8px; padding:0 9px; border-radius:9px; overflow:hidden; cursor:pointer;
+  align-items:center; gap:8px; padding:0 9px; border-radius:9px; overflow:visible; cursor:pointer;
   border:1px solid color-mix(in srgb, var(--line-strong) 60%, var(--line));
   background:color-mix(in srgb, var(--card) 76%, transparent);
   transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease}
@@ -374,6 +374,12 @@
   background:var(--blue); box-shadow:0 0 6px color-mix(in srgb, var(--blue) 62%, transparent)}
 .lobby-row[data-side="red"]::before{background:var(--red);
   box-shadow:0 0 6px color-mix(in srgb, var(--red) 62%, transparent)}
+/* [v84.43.05b FixCode-0106] 행 사이 빈 공간(gap 5px)까지 호버 히트 영역 연결 —
+   투명 ::after가 위아래 3px씩 넓혀 gap을 채운다(시각 간격 유지, 개별 행 단위).
+   레이더 호버(setRadarHover)·배지 반전(FixCode-0103)·행 hover 스타일이 빈 공간에서도 끊기지 않는다. */
+.lobby-row::after{content:""; position:absolute; left:0; right:0; top:-3px; bottom:-3px}
+.lobby-row:first-child::after{top:0}
+.lobby-row:last-child::after{bottom:0}
 .lobby-row:hover{border-color:color-mix(in srgb, var(--accent) 60%, var(--line)); transform:translateY(-1px);
   box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .lobby-row .rr-team{width:9px; height:9px; border-radius:50%; flex:0 0 auto; margin-left:3px;
