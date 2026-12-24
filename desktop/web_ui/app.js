@@ -82,6 +82,8 @@
     hideSynergy: false,
     hideRadar: false,
     ahriTierSession: null,   // [v84.42.24b FixCode-0083] 아리 모드 상단 토글은 저장 없이 이번 실행에서만 유지
+    // [v84.43.03b FixCode-0104] 수동 포지션 변경 레이어(세션 42·43 A안 동결)
+    lastLcuSnapshot: null, manualDirty: false, manualPosByKey: {}, manualSlots: null, frozenTeams: null,
   };
 
   // ── 작은 도우미 ─────────────────────────────────────────────
@@ -370,6 +372,141 @@
     document.documentElement.setAttribute('data-light', light ? '1' : '0');
   }
 
+
+  // ── [v84.43.03b FixCode-0104] 대기실 카드 포지션 수동 변경(세션 42·43 합의 A안) ──
+  //   카드 포지션 클릭 → 6종 세로 메뉴(탑·정글·미드·원딜·서폿·없음) → 선택 포지션으로 변경.
+  //   수동 변경하면 LCU 대기실 정보·위치 동기화 중지(동결): 원본은 lastLcuSnapshot에 계속
+  //   수신·보관하고 게임 시작/종료/방 해산 감지는 유지하되, 화면 카드 표기·위치는 동결본
+  //   (frozenTeams + manualPosByKey 오버라이드)만 그린다. '후원하기' 옆 '초기화'는
+  //   manualDirty일 때만 나타나고, 누르면 오버라이드 해제 + 최신 LCU 즉시 재렌더 후 사라진다.
+  const POS_MENU = [['TOP', '탑'], ['JUNGLE', '정글'], ['MIDDLE', '미드'],
+                    ['BOTTOM', '원딜'], ['UTILITY', '서폿'], ['NONE', '없음']];
+  function normPos(pos) {
+    const p = String(pos || 'NONE').toUpperCase();
+    return { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[p] || p;
+  }
+  // 선수 고유 키 — PUUID 우선, 없으면 공백·태그 정규화 Riot ID(슬롯 인덱스·표시 이름 단독 금지)
+  function manualKeyOf(slot) {
+    if (!slot || slot.empty) return '';
+    const id = slot.puuid || slot.key || slot.summonerId || '';
+    if (id) return String(id).toLowerCase();
+    return String(slot.name || '').replace(/\s+/g, '').toLowerCase();
+  }
+  function effectivePos(slot) {
+    const k = manualKeyOf(slot);
+    if (k && Object.prototype.hasOwnProperty.call(S.manualPosByKey, k)) return S.manualPosByKey[k];
+    return normPos(slot && slot.pos);
+  }
+  function cloneTeams(teams) {
+    return JSON.parse(JSON.stringify(teams || {}));
+  }
+  function manualResetBtnSync() {
+    const btn = $('#manualResetBtn');
+    if (btn) btn.hidden = !S.manualDirty;
+  }
+  function renderManualTeams() {
+    const teams = S.manualDirty && S.frozenTeams ? S.frozenTeams
+      : (S.lastLcuSnapshot && S.lastLcuSnapshot.teams) || {};
+    renderTeam('blue', teams.blue || {});
+    renderTeam('red', teams.red || {});
+    manualResetBtnSync();
+  }
+  // 수동 포지션 적용 — 동일 포지션 재선택은 no-op, 같은 팀 기존 점유자와는 맞바꾸기(swap),
+  // '없음'은 중복 허용. 반환값: 실제 변경 여부.
+  function applyManualPosition(side, key, newPos) {
+    if (!key) return false;
+    const teams = S.manualDirty && S.frozenTeams ? S.frozenTeams
+      : (S.lastLcuSnapshot && S.lastLcuSnapshot.teams) || {};
+    const slots = ((teams[side] || {}).slots || []).filter((s) => s && !s.empty);
+    const mine = slots.find((s) => manualKeyOf(s) === key);
+    if (!mine) return false;
+    const oldPos = effectivePos(mine);
+    const target = normPos(newPos);
+    if (oldPos === target) return false;   // no-op — manualDirty로 전환하지 않는다
+    if (!S.manualDirty) {
+      S.frozenTeams = cloneTeams(teams);   // 동결 시작 — 이후 LCU 갱신은 카드에 덮어쓰지 않는다
+      S.manualSlots = {
+        blue: (((teams.blue || {}).slots) || []).map(manualKeyOf),
+        red: (((teams.red || {}).slots) || []).map(manualKeyOf),
+      };
+    }
+    if (target !== 'NONE') {
+      const other = slots.find((s) => manualKeyOf(s) !== key && effectivePos(s) === target);
+      if (other) S.manualPosByKey[manualKeyOf(other)] = oldPos;   // 맞바꾸기(swap)
+    }
+    S.manualPosByKey[key] = target;
+    S.manualDirty = true;
+    renderManualTeams();
+    return true;
+  }
+  function resetManual() {
+    S.manualDirty = false;
+    S.manualPosByKey = {};
+    S.manualSlots = null;
+    S.frozenTeams = null;
+    closePosMenu();
+    renderManualTeams();   // 최신 LCU(lastLcuSnapshot) 즉시 재렌더 + 초기화 버튼 숨김
+  }
+  // 동결 중에도 원본 감지는 유지 — 게임 시작(INGAME)/방 해산·종료(OFFLINE·IDLE) 시 자동 초기화,
+  // 퇴장한 선수의 오버라이드는 제거하고, 남은 수동 변경이 없으면 동기화를 재개한다.
+  function manualSyncCheck(snap) {
+    S.lastLcuSnapshot = snap;
+    if (!S.manualDirty) return;
+    const phase = String((snap.app && snap.app.phase) || '').toUpperCase();
+    if (phase === 'INGAME' || phase === 'OFFLINE' || phase === 'IDLE') { resetManual(); return; }
+    const alive = new Set();
+    ['blue', 'red'].forEach((side) => {
+      (((snap.teams || {})[side] || {}).slots || []).forEach((s) => {
+        const k = manualKeyOf(s); if (k) alive.add(k);
+      });
+    });
+    let removed = false;
+    Object.keys(S.manualPosByKey).forEach((k) => {
+      if (!alive.has(k)) { delete S.manualPosByKey[k]; removed = true; }
+    });
+    if (removed && !Object.keys(S.manualPosByKey).length) resetManual();
+  }
+  // 포지션 선택 메뉴 — 단일 열림, 바깥 클릭/ESC 닫기, 현재 포지션 표시, 화면 밖 잘림 방지
+  let posMenuEl = null;
+  function closePosMenu() {
+    if (posMenuEl) { posMenuEl.remove(); posMenuEl = null; }
+  }
+  function openPosMenu(slotEl) {
+    closePosMenu();
+    const key = slotEl.dataset.manualKey || '';
+    const side = slotEl.dataset.side || 'blue';
+    if (!key) return;
+    const current = slotEl.dataset.pos || 'NONE';
+    const menu = document.createElement('div');
+    menu.className = 'pos-menu';
+    menu.setAttribute('role', 'menu');
+    POS_MENU.forEach(([pos, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.pos = pos;
+      if (pos === current) b.className = 'is-current';
+      b.innerHTML = (ROLE_SVG[pos] || ROLE_SVG.NONE) + '<span>' + label + '</span>';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closePosMenu();
+        applyManualPosition(side, key, pos);
+      });
+      menu.appendChild(b);
+    });
+    document.body.appendChild(menu);
+    posMenuEl = menu;
+    const r = slotEl.getBoundingClientRect();
+    const mw = menu.offsetWidth, mh = menu.offsetHeight;
+    menu.style.left = Math.max(6, Math.min(r.left, window.innerWidth - mw - 6)) + 'px';
+    menu.style.top = Math.max(6, Math.min(r.top, window.innerHeight - mh - 6)) + 'px';
+  }
+  document.addEventListener('click', (e) => {
+    if (posMenuEl && !e.target.closest('.pos-menu')) closePosMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePosMenu();
+  });
+
   // ── 슬롯 뼈대(한 번만 만든다) ─────────────────────────────
   function buildSlot(side, pos, idx) {
     const el = document.createElement('div');
@@ -407,6 +544,13 @@
     role.appendChild(lbl);
     // 🦊 [v84.42.30b FixCode-0089] 카드(.slot) 자체 호버 — 전투력·티어를 반대쪽으로 교체, 벗어나면 복원.
     //   티어 배지 위 호버(FixCode-0073)는 제거. 솔랭 티어(.stier)는 바꾸지 않는다.
+    // [v84.43.03b FixCode-0104] 포지션 영역 클릭 → 6종 세로 선택 메뉴(빈 슬롯은 열지 않는다)
+    const roleEl = $('[data-role]', el);
+    if (roleEl) roleEl.addEventListener('click', (e) => {
+      if (el.classList.contains('is-empty') || !el.dataset.manualKey) return;
+      e.stopPropagation();
+      openPosMenu(el);
+    });
     el.addEventListener('mouseenter', () => showTierHover(el, true));
     el.addEventListener('mouseleave', () => showTierHover(el, false));
     return el;
@@ -557,7 +701,8 @@
     el.classList.toggle('is-empty', !!slot.empty);
     // [v84.38.11b id 169] 역할 아이콘·라벨은 슬롯 자리 고정이 아니라 실제 포지션 그대로
     //   (아리 프리셋: 대기실 배치 순서·선택 포지션, 중복·미선택(NONE) 포함)
-    const _pos = String(slot.pos || 'NONE').toUpperCase();
+    const _pos = effectivePos(slot);   // [FixCode-0104] 수동 오버라이드 우선
+    el.dataset.manualKey = manualKeyOf(slot);
     if (el.dataset.pos !== _pos) {
       el.dataset.pos = _pos;
       const role = $('[data-role]', el);
@@ -727,7 +872,8 @@
 
   function renderTeam(side, team) {
     const slots = ensureSlots(side);
-    (team.slots || []).forEach((slot, i) => renderSlot(slots[i], slot));
+    (team.slots || []).forEach((slot, i) => renderSlot(slots[i],
+      slot && !slot.empty ? Object.assign({}, slot, { pos: effectivePos(slot) }) : slot));
     renderBanList(side, team);
     // [v84.42.10b FixCode-0067] 가로줄·숫자는 프리셋과 무관하게 유미 계산식(team.winRate).
     //   아리전용 점(●)·%는 아래 FixCode-0056 블록에서 그대로 유지한다.
@@ -929,8 +1075,15 @@
     }
     setText($('#banLine'), app.bans && app.bans.trim() ? app.bans : '🚫 10밴 현황: 대기 중');
 
-    renderTeam('blue', snap.teams && snap.teams.blue || {});
-    renderTeam('red', snap.teams && snap.teams.red || {});
+    manualSyncCheck(snap);   // [FixCode-0104] 원본 보관 + 동결 중 감지(게임 시작/방 해산/퇴장)
+    if (S.manualDirty && S.frozenTeams) {
+      renderTeam('blue', S.frozenTeams.blue || {});
+      renderTeam('red', S.frozenTeams.red || {});
+    } else {
+      renderTeam('blue', snap.teams && snap.teams.blue || {});
+      renderTeam('red', snap.teams && snap.teams.red || {});
+    }
+    manualResetBtnSync();
     // 🦊 [v84.38.14b id 450·452] 아리 프리셋은 전용 기준(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)으로 계산된
     //   synergy_ahri 를 쓴다. 유미 프리셋은 기존 synergy 그대로.
     applyPresetUi();
@@ -952,7 +1105,17 @@
     // 🎨 [아리 요청 128~130] 멤버 팝업·대기실 탭·6지표 레이더(popup.js)가 같은 스냅샷을 쓰도록 알린다
     // [v84.42.29b FixCode-0088] 세션 토글 값을 스냅샷에 실어 리스트 연동 유지(저장값은 불변)
     if (S.ahriTierSession != null && snap.settings) snap.settings.posView = S.ahriTierSession;
-    try { window.dispatchEvent(new CustomEvent('squad:state', { detail: snap })); } catch (e) {}
+    // [FixCode-0104] 팝업(.mpop-role 등)도 유효 포지션/동결본을 보도록 팀 정보만 교체해 알린다
+    const outSnap = (S.manualDirty && S.frozenTeams)
+      ? Object.assign({}, snap, { teams: cloneTeams(S.frozenTeams) }) : snap;
+    if (outSnap !== snap) {
+      ['blue', 'red'].forEach((side) => {
+        const t = outSnap.teams[side];
+        if (t && t.slots) t.slots = t.slots.map((s) => (s && !s.empty
+          ? Object.assign({}, s, { pos: effectivePos(s) }) : s));
+      });
+    }
+    try { window.dispatchEvent(new CustomEvent('squad:state', { detail: outSnap })); } catch (e) {}
   }
 
   // ── 설정 UI ─────────────────────────────────────────────────
@@ -2244,6 +2407,9 @@
     }, true);
 
     $('#animToggle').addEventListener('click', () => setAnim(!S.anim, true));
+    // [v84.43.03b FixCode-0104] '초기화' — 수동 변경 해제 + 최신 LCU 동기화 재개
+    const _manualReset = $('#manualResetBtn');
+    if (_manualReset) _manualReset.addEventListener('click', resetManual);
     $('#setAnim').addEventListener('change', (e) => {
       if (S.drawerOpen) { setDraft({ web_animation: e.target.checked }); return; }
       setAnim(e.target.checked, true);

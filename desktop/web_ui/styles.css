@@ -945,3 +945,18 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .tp-ahri.ahri-t3{color:#d9a400}
 .tp-ahri.ahri-t4{color:#22a06b}
 .tp-ahri.is-nopreset{color:var(--mut); font-weight:700; border-style:dashed}
+
+/* [v84.43.03b FixCode-0104] 수동 포지션 변경 — 초기화 버튼·포지션 선택 메뉴 */
+.tab.manual-reset{color:var(--accent-h); font-weight:800}
+.tab.manual-reset[hidden]{display:none}
+.slot .role{cursor:pointer}
+.slot.is-empty .role{cursor:default}
+.pos-menu{position:fixed; z-index:120; display:flex; flex-direction:column; gap:2px; padding:6px;
+  border-radius:12px; background:var(--card); border:1px solid var(--line-strong);
+  box-shadow:0 14px 36px rgba(0,0,0,.42)}
+.pos-menu button{appearance:none; border:0; background:transparent; color:var(--text); cursor:pointer;
+  display:flex; align-items:center; gap:8px; padding:7px 12px; border-radius:8px;
+  font-size:calc(13px * var(--fs)); font-weight:700; text-align:left; white-space:nowrap}
+.pos-menu button:hover{background:color-mix(in srgb, var(--accent) 14%, transparent)}
+.pos-menu button.is-current{color:var(--accent-h); background:color-mix(in srgb, var(--accent) 18%, transparent)}
+.pos-menu button svg{width:18px; height:18px; flex:0 0 auto}
