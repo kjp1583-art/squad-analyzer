@@ -70,6 +70,7 @@
     snap: null,
     sig: {},
     drawerOpen: false,
+    helpOpen: false,  // [v84.43.11b FixCode-0112] 도움말 모달
     voiceAudio: null,
     voicePlaying: '',
     // 🖥 [아리 요청 1·2·3] 설정은 '미리보기 → 설정 저장' 두 단계. 서랍을 열 때의 저장본(savedSnapshot)과
@@ -1892,6 +1893,7 @@
 
   // ── 설정 서랍 열고 닫기 ─────────────────────────────────────────
   function openDrawer() {
+    if (S.helpOpen) closeHelp();   // [v84.43.11b FixCode-0112] 설정·도움말 동시 열림 방지
     S.drawerOpen = true;
     S.savedSnapshot = settingsToDraft(settingsOf());   // 서랍을 연 순간의 '저장된' 설정
     S.draft = Object.assign({}, S.savedSnapshot);
@@ -1915,6 +1917,22 @@
     showWarn(false);
     show($('#drawer'), false);
     show($('#drawerScrim'), false);
+  }
+
+  // [v84.43.11b FixCode-0112] 도움말 모달 — 전 사용자, 저장 없음, 설정과 동시 열림 방지
+  function openHelp() {
+    if (S.drawerOpen) {
+      if (isDirty()) { showWarn(true); return; }   // 저장 안 한 변경: 경고 후 도움말 미열림
+      closeDrawer();
+    }
+    try { window.dispatchEvent(new CustomEvent('squad:closepanels')); } catch (e) {}
+    if (window.__mpop && typeof window.__mpop.closeAllPanels === 'function') window.__mpop.closeAllPanels();
+    S.helpOpen = true;
+    show($('#helpModal'), true);
+  }
+  function closeHelp() {
+    S.helpOpen = false;
+    show($('#helpModal'), false);
   }
 
   // ── 메뉴 동작 ───────────────────────────────────────────────
@@ -2536,6 +2554,10 @@
     window.addEventListener('load', () => setTimeout(() => { if (!S.started) boot(); }, 600));
 
     $('#settingsBtn').addEventListener('click', openDrawer);
+    $('#helpBtn').addEventListener('click', openHelp);
+    $('#helpCloseX').addEventListener('click', closeHelp);
+    $('#helpCloseBtn').addEventListener('click', closeHelp);
+    $('#helpModal').addEventListener('click', (e) => { if (e.target && e.target.id === 'helpModal') closeHelp(); });
     // 🖥 [아리 요청 3] ×·백드롭·Esc 모두 같은 길로 — 저장 안 한 변경이 있으면 먼저 경고한다
     // 🎮 [22차 id 276·277] 코어 기능 패널 — ESC 는 다른 창보다 먼저 닫는다
     document.addEventListener('keydown', (e) => {
@@ -2551,6 +2573,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (S.warnOpen) { showWarn(false); return; }        // 경고창만 닫기(계속 편집)
+      if (S.helpOpen) { closeHelp(); return; }            // [v84.43.11b FixCode-0112] 도움말 닫기
       if (S.drawerOpen) requestClose();
     });
 

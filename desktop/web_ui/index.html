@@ -55,6 +55,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06A2 2 0 1 1 7.03 4.13l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
           <span>설정</span>
         </button>
+        <button class="chip-btn" id="helpBtn" type="button" aria-label="도움말">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.4 2.5c-.7.3-.9.7-.9 1.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+          <span>도움말</span>
+        </button>
       </div>
       <a class="coupang" href="https://link.coupang.com/a/epBR4G2abY" id="coupangCard" target="_blank" rel="noreferrer">
         <div class="coupang-logo"><span>coupang</span></div>
@@ -545,6 +549,20 @@
       </header>
       <div class="gmodal-body"><svg id="graphModalSvg" viewBox="0 0 720 600" role="img" aria-label="확대된 전투력 지표"></svg></div>
       <p class="gmodal-foot"><b>ESC</b> 또는 바깥 클릭으로 닫기<span>클릭한 그래프를 크게 보여 드려요</span></p>
+    </div>
+  </div>
+
+  <!-- [v84.43.11b FixCode-0112] 도움말 모달 — 설정 팝업보다 크게, 준비중 안내 -->
+  <div class="help-scrim" id="helpModal" hidden>
+    <div class="help-modal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+      <header class="help-head">
+        <h2 id="helpModalTitle">도움말</h2>
+        <button class="x" id="helpCloseX" type="button" aria-label="닫기">✕</button>
+      </header>
+      <div class="help-body"><p class="help-soon">준비중이에요!</p></div>
+      <footer class="help-foot">
+        <button class="ghost" id="helpCloseBtn" type="button">닫기</button>
+      </footer>
     </div>
   </div>
 
