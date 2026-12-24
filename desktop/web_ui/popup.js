@@ -1854,20 +1854,29 @@
   //  구독 여부와 무관하게, 인원 리스트에서 카드에 없는 인원(기존 관전자 포함)을
   //  맨 위에 배치한다(FixCode-0098 규칙을 미구독 시에도 적용). 카드가 10명 다
   //  차면 기존 36b 규칙(관전자 맨 밑) 유지.
+  // [v84.43.06b FixCode-0107] 단일 매칭 키 — 백엔드 matchKey(PUUID 우선,
+  //  없으면 공백·태그 정규화 Riot ID)를 그대로 쓰고, 없을 때만 같은 규칙으로 폴백.
+  function lobbyKeyOf(x) {
+    if (!x) return '';
+    if (x.matchKey) return String(x.matchKey);
+    if (x.puuid) return 'puuid:' + String(x.puuid).trim().toLowerCase();
+    const nm = String(x.name || '').replace(/\s+/g, '').toLowerCase();
+    return nm ? 'name:' + nm : '';
+  }
   function lobbyCardInfo() {
     const teams = (S.snap && S.snap.teams) || {};
-    const names = new Set();
+    const keys = new Set();
     let count = 0;
     ['blue', 'red'].forEach((side) => {
       const slots = (teams[side] && teams[side].slots) || [];
       slots.forEach((s) => {
-        if (s && !s.empty && s.name) { names.add(s.name); count += 1; }
+        if (s && !s.empty && s.name) { keys.add(lobbyKeyOf(s)); count += 1; }
       });
     });
-    return { names: names, count: count, top: count < 10 };
+    return { keys: keys, count: count, top: count < 10 };
   }
   function lobbyGroupOf(r, info) {
-    const notInCard = !!(r && (r.spectator || !info.names.has(r.name)));
+    const notInCard = !!(r && (r.spectator || !info.keys.has(lobbyKeyOf(r))));
     if (info.top) return notInCard ? 0 : 1;   // 카드 없는 인원(관전자 포함) 맨 위
     return (r && r.spectator) ? 1 : 0;        // [36b FixCode-0095] 관전자 맨 밑
   }
