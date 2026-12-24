@@ -951,6 +951,10 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .tab.manual-reset[hidden]{display:none}
 .slot .role{cursor:pointer}
 .slot.is-empty .role{cursor:default}
+/* [v84.43.04b FixCode-0105] 카드 Drag&Drop — 드래그 중 카드·드롭 대상 표시 */
+.slot{touch-action:none}
+.slot.is-dragging{opacity:.92; box-shadow:0 18px 40px rgba(0,0,0,.5); transition:none; cursor:grabbing}
+.slot.is-drop-target{border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent)}
 .pos-menu{position:fixed; z-index:120; display:flex; flex-direction:column; gap:2px; padding:6px;
   border-radius:12px; background:var(--card); border:1px solid var(--line-strong);
   box-shadow:0 14px 36px rgba(0,0,0,.42)}

@@ -439,6 +439,109 @@
     renderManualTeams();
     return true;
   }
+  // [v84.43.04b FixCode-0105] 카드 Drag&Drop — 03b 공용 수동 레이어 재사용.
+  //   카드 스왑/빈 슬롯 이동은 frozenTeams 슬롯 순서와 manualSlots 키 배열만 갱신하고,
+  //   포지션은 선수 따라가기(manualPosByKey 유지). 동일 슬롯·무효 드롭은 no-op이라
+  //   manualDirty로 전환하지 않는다. 전 사용자 허용(proUser 가드 없음).
+  function manualPadSlots(teams) {
+    ['blue', 'red'].forEach((side) => {
+      if (!teams[side]) teams[side] = {};
+      const slots = teams[side].slots || (teams[side].slots = []);
+      while (slots.length < 5) slots.push({ empty: true, pos: 'NONE' });
+    });
+    return teams;
+  }
+  function applyManualDrag(fromSide, fromIdx, toSide, toIdx) {
+    if (fromSide === toSide && fromIdx === toIdx) return false;   // 동일 슬롯 no-op
+    const teams = S.manualDirty && S.frozenTeams ? S.frozenTeams
+      : (S.lastLcuSnapshot && S.lastLcuSnapshot.teams) || {};
+    const src = ((teams[fromSide] || {}).slots || [])[fromIdx];
+    if (!src || src.empty || !manualKeyOf(src)) return false;     // 무효 드롭 no-op
+    if (!S.manualDirty) {
+      S.frozenTeams = manualPadSlots(cloneTeams(teams));          // 동결 시작(03b와 동일)
+      S.manualSlots = {
+        blue: (((teams.blue || {}).slots) || []).map(manualKeyOf),
+        red: (((teams.red || {}).slots) || []).map(manualKeyOf),
+      };
+      while (S.manualSlots.blue.length < 5) S.manualSlots.blue.push('');
+      while (S.manualSlots.red.length < 5) S.manualSlots.red.push('');
+    }
+    const fromSlots = S.frozenTeams[fromSide].slots;
+    const toSlots = S.frozenTeams[toSide].slots;
+    const tmp = fromSlots[fromIdx];
+    fromSlots[fromIdx] = toSlots[toIdx] || { empty: true, pos: 'NONE' };
+    toSlots[toIdx] = tmp;                                          // 스왑/빈 슬롯 이동
+    const kTmp = S.manualSlots[fromSide][fromIdx] || '';
+    S.manualSlots[fromSide][fromIdx] = S.manualSlots[toSide][toIdx] || '';
+    S.manualSlots[toSide][toIdx] = kTmp;
+    S.manualDirty = true;
+    renderManualTeams();
+    return true;
+  }
+  // Pointer Events + 6px 이동 임계값 — <6px pointerup은 포지션 메뉴 클릭(03b),
+  // >=6px은 드래그. HTML5 DnD 대신 써서 WebView2 충돌을 피한다.
+  const DRAG_THRESHOLD_PX = 6;
+  let dragState = null;
+  let suppressRoleClickUntil = 0;
+  function dragCleanup() {
+    if (!dragState) return;
+    dragState.el.classList.remove('is-dragging');
+    dragState.el.style.transform = '';
+    dragState.el.style.zIndex = '';
+    document.querySelectorAll('.slot.is-drop-target')
+      .forEach((s) => s.classList.remove('is-drop-target'));
+    dragState = null;
+  }
+  function bindSlotDrag(el) {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button != null && e.button !== 0) return;
+      if (el.classList.contains('is-empty') || !el.dataset.manualKey) return;
+      if (e.target.closest('.tool')) return;   // 도구 버튼 클릭은 드래그 아님
+      dragState = { el, side: el.dataset.side, idx: Number(el.dataset.idx || 0),
+                    x0: e.clientX, y0: e.clientY, active: false, target: null };
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!dragState || dragState.el !== el) return;
+      const dx = e.clientX - dragState.x0, dy = e.clientY - dragState.y0;
+      if (!dragState.active && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      if (!dragState.active) {
+        dragState.active = true;
+        closePosMenu();
+        el.classList.add('is-dragging');
+        el.style.zIndex = '60';
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      el.style.pointerEvents = 'none';
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      el.style.pointerEvents = '';
+      const target = under && under.closest ? under.closest('.slot') : null;
+      if (dragState.target !== target) {
+        document.querySelectorAll('.slot.is-drop-target')
+          .forEach((s) => s.classList.remove('is-drop-target'));
+        dragState.target = target && target !== el ? target : null;
+        if (dragState.target) dragState.target.classList.add('is-drop-target');
+      }
+    });
+    const finish = (e, cancelled) => {
+      if (!dragState || dragState.el !== el) return;
+      const st = dragState;
+      dragCleanup();
+      if (!st.active) return;                  // <6px — 클릭(포지션 메뉴) 그대로
+      suppressRoleClickUntil = Date.now() + 300;   // 드래그 뒤 click으로 메뉴 열리는 것 방지
+      if (cancelled || !st.target) return;     // ESC 취소·무효 드롭 no-op
+      applyManualDrag(st.side, st.idx, st.target.dataset.side,
+                      Number(st.target.dataset.idx || 0));
+    };
+    el.addEventListener('pointerup', (e) => finish(e, false));
+    el.addEventListener('pointercancel', (e) => finish(e, true));
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dragState && dragState.active) {
+      suppressRoleClickUntil = Date.now() + 300;
+      dragCleanup();                           // ESC 취소 — manualDirty 미전환
+    }
+  });
   function resetManual() {
     S.manualDirty = false;
     S.manualPosByKey = {};
@@ -464,7 +567,22 @@
     Object.keys(S.manualPosByKey).forEach((k) => {
       if (!alive.has(k)) { delete S.manualPosByKey[k]; removed = true; }
     });
-    if (removed && !Object.keys(S.manualPosByKey).length) resetManual();
+    // [FixCode-0105] 드래그만으로 동결된 경우도 퇴장 카드는 빈 슬롯으로 비운다
+    if (S.frozenTeams) {
+      ['blue', 'red'].forEach((side) => {
+        (((S.frozenTeams[side] || {}).slots) || []).forEach((s, i) => {
+          const k = manualKeyOf(s);
+          if (k && !alive.has(k)) {
+            S.frozenTeams[side].slots[i] = { empty: true, pos: 'NONE' };
+            if (S.manualSlots && S.manualSlots[side]) S.manualSlots[side][i] = '';
+            removed = true;
+          }
+        });
+      });
+    }
+    const anyCard = S.frozenTeams && ['blue', 'red'].some((side) =>
+      (((S.frozenTeams[side] || {}).slots) || []).some((s) => manualKeyOf(s)));
+    if (removed && !Object.keys(S.manualPosByKey).length && !anyCard) resetManual();
   }
   // 포지션 선택 메뉴 — 단일 열림, 바깥 클릭/ESC 닫기, 현재 포지션 표시, 화면 밖 잘림 방지
   let posMenuEl = null;
@@ -512,6 +630,7 @@
     const el = document.createElement('div');
     el.className = 'slot is-empty';
     el.dataset.side = side;
+    el.dataset.idx = idx;
     el.dataset.pos = pos;
     el.innerHTML = `
       <div class="role" data-role><span data-role-label>${pos}</span></div>
@@ -547,10 +666,12 @@
     // [v84.43.03b FixCode-0104] 포지션 영역 클릭 → 6종 세로 선택 메뉴(빈 슬롯은 열지 않는다)
     const roleEl = $('[data-role]', el);
     if (roleEl) roleEl.addEventListener('click', (e) => {
+      if (Date.now() < suppressRoleClickUntil) return;   // [FixCode-0105] 드래그 직후 클릭 무시
       if (el.classList.contains('is-empty') || !el.dataset.manualKey) return;
       e.stopPropagation();
       openPosMenu(el);
     });
+    bindSlotDrag(el);   // [v84.43.04b FixCode-0105] 카드 Drag&Drop(전 사용자 허용)
     el.addEventListener('mouseenter', () => showTierHover(el, true));
     el.addEventListener('mouseleave', () => showTierHover(el, false));
     return el;
@@ -566,7 +687,7 @@
     if (!box) return [];
     if (box.children.length !== 5) {
       box.innerHTML = '';
-      POS_ORDER.forEach((pos) => box.appendChild(buildSlot(side, pos, 0)));
+      POS_ORDER.forEach((pos, i) => box.appendChild(buildSlot(side, pos, i)));
     }
     return Array.prototype.slice.call(box.children);
   }
