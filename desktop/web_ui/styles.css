@@ -467,11 +467,11 @@ html[data-preset="ahri"] .bubble{display:none !important}
 .bgm-bar input[type=range].bgm-vol{width:74px; flex:0 0 auto}
 .bgm-vlab{font-size:calc(10px * var(--fs)); color:var(--mut); font-variant-numeric:tabular-nums; min-width:28px}
 /* [v84.42.04b FixCode-0060] 배경·BGM 탭 일러스트 썸네일 미리보기 카드 — 미리보기 영역만 */
-/* [v84.42.32b FixCode-0091] 아리·유미 일러스트 카드 세로 정렬(미리보기 위·본문 아래)·미리보기 확대 */
-.art-card{display:flex; flex-direction:column; gap:12px; align-items:stretch; padding:12px; border:1px solid var(--line);
+/* [v84.42.41b FixCode-0100] 아리·유미 일러스트 카드 세로 정렬(1열 상하 스택) + 첨부 이미지 형태 미리보기(왼쪽 세로형 썸네일·오른쪽 본문) */
+.art-card{display:flex; flex-direction:row; gap:14px; align-items:stretch; padding:12px; border:1px solid var(--line);
   border-radius:14px; background:color-mix(in srgb, var(--card) 55%, transparent); transition:.15s}
 .art-card.is-on{border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 22%, transparent)}
-.art-thumb{position:relative; flex:0 0 auto; width:100%; min-height:180px; aspect-ratio:16/9; padding:0; overflow:hidden;
+.art-thumb{position:relative; flex:0 0 96px; width:96px; min-height:144px; aspect-ratio:2/3; padding:0; overflow:hidden;
   appearance:none; cursor:pointer; font-family:inherit; border:1px solid var(--line-strong); border-radius:11px;
   background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, var(--bg)), var(--bg))}
 .art-thumb img, .art-thumb video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none}
@@ -481,7 +481,12 @@ html[data-preset="ahri"] .bubble{display:none !important}
   font-size:9.5px; font-weight:800; color:var(--text); background:color-mix(in srgb, var(--accent) 72%, transparent)}
 .art-card.is-on .art-thumb-badge{display:block}
 .art-card-main{flex:1 1 auto; min-width:0}
-@media (max-width:560px){ .art-thumb{width:100%; min-height:140px} }
+.art-card-main h3{display:flex; align-items:center; gap:7px}
+.art-card-main h3::before{content:""; flex:0 0 auto; width:13px; height:13px; border-radius:50%;
+  border:2px solid var(--mut); box-sizing:border-box}
+.art-card.is-on .art-card-main h3::before{border-color:var(--accent);
+  background:radial-gradient(circle, var(--accent-h) 0 4px, transparent 5px)}
+@media (max-width:560px){ .art-thumb{flex-basis:72px; width:72px; min-height:108px} }
 .swatches{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px}
 .swatch{cursor:pointer; border-radius:10px; overflow:hidden; border:2px solid var(--line); background:var(--bg); padding:0; text-align:left}
 .swatch.on{border-color:var(--accent); box-shadow:0 0 14px color-mix(in srgb, var(--accent) 45%, transparent)}
