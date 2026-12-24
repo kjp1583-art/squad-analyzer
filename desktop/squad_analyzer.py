@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.42"
+CURRENT_VERSION = "84.43"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -398,6 +398,9 @@ def load_config():
                    # 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 보이스 팩 볼륨에 곱한다 · 기본 100 = 종전과 같음)
                    "minimap_volume": 100,
                    "obj_brief_volume": 100,
+                   # 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF(기본 켬 = 기존 동작)
+                   "brief_cannon": True, "brief_crab": True, "brief_grub": True,
+                   "brief_herald": True, "brief_baron": True, "brief_dragon": True,
                    "brief_volume": 100,        # 🔊 [v84.17] 브리핑 음성 볼륨 0~100(0=음소거)
                    # 🖥 [2026-12-16 하이브리드 2트랙] 화면 모드 — 두뇌는 하나, 화면만 둘.
                    #   web = 일반 모드(pywebview + Edge WebView2 웹 UI) / low = 저사양 모드(지금의 tkinter 화면).
@@ -669,7 +672,7 @@ except Exception: pass
 gui_data = {
     "status": "📡 LCU 시스템 탐색 중...",
     "bans": "🚫 10밴 현황: 대기 중",
-    "blue": [], "red": [],
+    "blue": [], "red": [], "spectators": [],
     "pos_synergy": " - 특이사항 없음 (안정적)",
     "neg_synergy": " - 특이사항 없음 (평온)",
     "nemesis_synergy": " - 상성 매칭 없음 (평온)",
@@ -1878,6 +1881,58 @@ def _lobby_member_ok(x):
     return True
 
 
+def _lobby_is_spectator(x):
+    """[v84.42.18b FixCode-0075] 관전 슬롯 판정 — isSpectator/role/teamId(-1·SPECTATOR)."""
+    if not isinstance(x, dict):
+        return False
+    if str(x.get('isSpectator', 'False')).lower() == 'true':
+        return True
+    if str(x.get('role', '')).upper() == 'SPECTATOR':
+        return True
+    return str(x.get('teamId', '')).strip().upper() in ('-1', 'SPECTATOR')
+
+
+def _lobby_spectator_entry(x, by_pu, by_sid):
+    """관전자 항목 → 카드 표기용 항목(포지션 없음 고정, members 최신 이름 병합)."""
+    if isinstance(x, str):
+        x = {'summonerName': x.strip()}
+    if not isinstance(x, dict):
+        return None
+    out = _lobby_merge_member(x, by_pu, by_sid)
+    out = dict(out) if isinstance(out, dict) else dict(x)
+    if not (out.get('summonerName') or out.get('gameName') or out.get('puuid') or out.get('summonerId')):
+        return None
+    out['is_spectator'] = True
+    out['isSpectator'] = True
+    for _k in ('firstPositionPreference', 'secondPositionPreference', 'assignedPosition', 'position', 'role'):
+        out[_k] = ''
+    return out
+
+
+_LOBBY_SPECTATORS = []   # [v84.42.36b FixCode-0095] 관전자 원본 목록(카드 미표기·인원 리스트 전용, 최대 4명)
+
+
+def _lobby_place_spectators(c100, c200, spectators):
+    """[v84.42.36b FixCode-0095] 관전자는 대기실 플레이어 카드에 표기하지 않는다.
+    FixCode-0075의 빈 슬롯 채움을 중단하고, 중복 제거·최대 4명만 _LOBBY_SPECTATORS에
+    모아 대기실 인원 리스트(snap.lobby 맨 밑·회색) 표기에만 쓴다.
+    전력·레이더·예상 승률 계산에서는 계속 제외된다(팀 목록에 들어가지 않음)."""
+    c100, c200 = list(c100 or []), list(c200 or [])
+    have = {_lobby_member_key(m) for m in c100 + c200} - {''}
+    seen, out = set(), []
+    for sp in spectators or []:
+        if not isinstance(sp, dict):
+            continue
+        k = _lobby_member_key(sp) or ('name:' + str(sp.get('gameName') or sp.get('summonerName') or '').strip().lower())
+        if not k or k in have or k in seen:
+            continue
+        seen.add(k)
+        out.append(sp)
+        if len(out) >= 4:
+            break
+    _LOBBY_SPECTATORS[:] = out
+    return c100, c200
+
 def _lobby_merge_member(x, by_pu, by_sid):
     """customTeam100/200 자리 항목에 lobby_data['members'] 의 최신 팀·포지션을 덮어쓴다.
        [v84.38.12b id 443·444] 대기실에서 포지션을 바꾸거나 팀을 옮기면 LCU 는
@@ -1973,11 +2028,15 @@ def _lobby_roster_teams(lobby_data, gc, is_custom):
         v = (loc or {}).get('teamId') if (loc or {}).get('teamId') not in (None, '') else m.get('teamId', '')
         return str(v if v is not None else '').strip().upper()
 
+    _spec_src = list((gc or {}).get('customSpectators') or []) + [m for m in members if _lobby_is_spectator(m)]
+    _spectators = [e for e in (_lobby_spectator_entry(x, by_pu, by_sid) for x in _spec_src) if e]
     if is_custom:
         raw100 = [x for x in (gc.get('customTeam100') or []) if isinstance(x, dict)]
         raw200 = [x for x in (gc.get('customTeam200') or []) if isinstance(x, dict)]
         r100 = [x for x in raw100 if _lobby_member_ok(x)]
         r200 = [x for x in raw200 if _lobby_member_ok(x)]
+        _spectators += [e for e in (_lobby_spectator_entry(x, by_pu, by_sid)
+                                    for x in raw100 + raw200 if _lobby_is_spectator(x)) if e]
         seat = {}
         for x in raw100 + raw200:                 # 자리표(customTeam) 항목 — 최신 선택 포지션의 원천
             k = _lobby_member_key(x)
@@ -2014,9 +2073,9 @@ def _lobby_roster_teams(lobby_data, gc, is_custom):
                     k = _lobby_member_key(x)
                     if k and k not in have:
                         c200.append(_lobby_live_entry(x, x, None)); have.add(k)
-                return c100, c200
-        return ([_lobby_live_entry(x, x, None) for x in r100],
-                [_lobby_live_entry(x, x, None) for x in r200])
+                return _lobby_place_spectators(c100, c200, _spectators)
+        return _lobby_place_spectators([_lobby_live_entry(x, x, None) for x in r100],
+                                       [_lobby_live_entry(x, x, None) for x in r200], _spectators)
     c100, c200 = [], []
     for m in members:
         if not _lobby_member_ok(m):
@@ -2026,7 +2085,7 @@ def _lobby_roster_teams(lobby_data, gc, is_custom):
         ent = _lobby_live_entry(m, by_pu.get(str(m.get('puuid') or '').strip().lower()) or {}, loc)
         if tid in _LOBBY_TEAM_BLUE: c100.append(ent)
         elif tid in _LOBBY_TEAM_RED: c200.append(ent)
-    return c100, c200
+    return _lobby_place_spectators(c100, c200, _spectators)
 
 
 def _lobby_roster_fp(blue, red):
@@ -2175,12 +2234,16 @@ def _parse_team(raw_list, base_url, headers, champ_map=None):
         lobby_pos = raw_pos if raw_pos in fallback_pos else "NONE"
         if raw_pos not in fallback_pos:
             raw_pos = fallback_pos[idx] if idx < 5 else "NONE"
+        # [v84.42.18b FixCode-0075] 관전자는 폴백 포지션을 붙이지 않고 '없음'(NONE) 고정
+        _is_spec = bool(p.get('is_spectator')) or _lobby_is_spectator(p)
+        if _is_spec:
+            lobby_pos = raw_pos = "NONE"
 
         _rk = e.get("rank") or {}
         parsed.append({'name': name, 'puuid': puuid, 'chosen_pos_icon': raw_pos,
                        'tier_icon': _rk.get("tier", "UNRANKED"), 'lp': _rk.get("lp", 0),
                        'rank': _rk.get("rank", ""),
-                       'original_idx': idx, 'lobby_pos': lobby_pos})
+                       'original_idx': idx, 'lobby_pos': lobby_pos, 'is_spectator': _is_spec})
 
     pw = {"TOP": 0, "JUNGLE": 1, "MIDDLE": 2, "BOTTOM": 3, "UTILITY": 4, "NONE": 5}
     parsed.sort(key=lambda x: (pw.get(x['chosen_pos_icon'], 5), x.get('original_idx', 99)))
@@ -7321,6 +7384,40 @@ def _load_ahri_rank_lists():
     except Exception:
         return _AHRI_RANK_CACHE["data"]
 
+_AHRI_RANK_RECENT_CACHE = {"at": 0.0, "data": {}}
+
+def _load_ahri_rank_recent10():
+    """[v84.42.01b FixCode-0057] AHRI_RANK100 시트 → {tnorm(닉네임): 최근 랭크 10판}.
+       솔랭+자랭 합산 목록을 gameCreation 내림차순(레거시 5열은 KR_ 숫자
+       내림차순 보조 정렬)으로 정렬해 상위 10개만 {name, win, pos, year, ts}로
+       내려준다. 아리 프리셋 POINT PICKS 초록(원챔) 판정 전용. 10분 캐시."""
+    if ahri_rank is None or not global_spreadsheet:
+        return {}
+    now = time.time()
+    if now - _AHRI_RANK_RECENT_CACHE["at"] < 600 and _AHRI_RANK_RECENT_CACHE["data"]:
+        return _AHRI_RANK_RECENT_CACHE["data"]
+    try:
+        ws = global_spreadsheet.worksheet(ahri_rank.SHEET_TITLE)
+        rows = get_sheet_data_cached(ws) or []
+        data = {}
+        for nm, v in ahri_rank.decode_rows(rows).items():
+            top = []
+            for r in ahri_rank.sorted_recent(v.get("recent") or [], 10):
+                try:
+                    champ = str(r[1]).strip()
+                except Exception:
+                    continue
+                if not champ:
+                    continue
+                top.append({"name": champ, "win": bool(r[2]) if len(r) > 2 else False,
+                            "pos": ahri_rank.row_pos(r), "year": ahri_rank.row_year(r),
+                            "ts": ahri_rank.row_ts(r)})
+            data[tnorm(nm)] = top
+        _AHRI_RANK_RECENT_CACHE.update({"at": now, "data": data})
+        return data
+    except Exception:
+        return _AHRI_RANK_RECENT_CACHE["data"]
+
 _AHRI_RANK_SCOPE_CACHE = {"at": 0.0, "data": {}}
 
 # 🦊 [v84.38.16.1b] AHRI_RANK100 수집 진행 상태 — UI '수집 중' 안내·자동 갱신용.
@@ -7333,6 +7430,8 @@ def _ahri_rank_invalidate_caches():
     try: invalidate_sheet_cache(ahri_rank.SHEET_TITLE)
     except Exception: pass
     try: _AHRI_RANK_CACHE["at"] = 0.0
+    except Exception: pass
+    try: _AHRI_RANK_RECENT_CACHE["at"] = 0.0
     except Exception: pass
     try: _AHRI_RANK_SCOPE_CACHE["at"] = 0.0
     except Exception: pass
@@ -7422,9 +7521,11 @@ def update_ahri_ranks(budget=400):
             targets.append(nm)
     # [v84.38.16b id 478] 포지션·연도가 없는 예전 3열 행이 남은 사람부터 먼저 채운다 —
     #   그래야 B(내전+올해)·C(+작년) 기준의 모스트·고승률 목록이 바로 생긴다.
+    # [v84.42.01b FixCode-0057] gameCreation(ts) 없는 5열 행도 백필 대상이라 함께 센다.
     def _legacy_rows(nm):
         try:
-            return sum(1 for r in ((prev.get(nm) or {}).get("recent") or []) if not ahri_rank.row_has_detail(r))
+            return sum(1 for r in ((prev.get(nm) or {}).get("recent") or [])
+                       if not ahri_rank.row_has_detail(r) or not ahri_rank.row_has_ts(r))
         except Exception:
             return 0
     # 🦊 [v84.38.16.1b] 현재 대기실에 접속 중인 멤버 최우선 — 그 안에서 3열 행 되채우기 → 오래 안 갱신된 순.
@@ -8167,6 +8268,100 @@ def _bf_metrics_pack(p, team_kills=0, team_obj=0, mins=0.0):
     return "|".join(parts)
 
 
+# 📊 [v84.42.02b FixCode-0058] 15분 지표(KP@15·CSD@15·GD@15) — CLASSIC_NORMAL 전용.
+#   저장: 기존 '지표' 팩에 kp15=<int>|csd15=<int>|gd15=<int> 토큰 추가(시트 헤더 불변).
+#   '=' 를 쓰는 이유: kp1512 처럼 붙이면 옛 파서([a-z]+숫자)가 kp=1512 로 오독해
+#   킬관여 평균이 오염된다. '=' 토큰은 옛 파서가 그냥 무시하므로 하위 호환이 안전하다.
+#   수집: Match-V5 /timeline (participantFrames 15분 프레임 + 15분 전 킬 이벤트).
+#   라이브 EOG 에는 타임라인이 없어 신규 판도 백필 엔진이 다음 주기에 채운다.
+_BF_MET15_PER_CYCLE = 30   # 회차당 timeline 호출 예산 — 초과분은 다음 주기에 이어서
+_bf_met15_done = set()     # 이번 실행에서 처리/실패 확정 게임ID — 매 주기 재조회 방지
+
+
+def _met15_tokens(met):
+    """{kp15,csd15,gd15} → 'kp15=62|csd15=-12|gd15=340' (없는 키는 뺀다)."""
+    out = []
+    for _k in ("kp15", "csd15", "gd15"):
+        if isinstance(met, dict) and met.get(_k) is not None:
+            try: out.append(f"{_k}={int(round(float(met[_k])))}")
+            except Exception: pass
+    return "|".join(out)
+
+
+def _met15_from_pack(s):
+    """'지표' 팩 → {kp15,csd15,gd15} (기록 없으면 {})."""
+    out = {}
+    for tok in str(s or "").split("|"):
+        m2 = re.match(r"^(kp15|csd15|gd15)=(-?\d+(?:\.\d+)?)$", tok.strip())
+        if m2: out[m2.group(1)] = float(m2.group(2))
+    return out
+
+
+def _timeline15_metrics(tl_info, participants):
+    """Match-V5 timeline info + match participants → {participantId: {kp15,csd15,gd15}}.
+       15분 프레임이 없으면(15분 미만 종료 등) {}. 상대는 같은 teamPosition 반대 팀."""
+    frames = (tl_info or {}).get("frames") or []
+    frame15 = None
+    for fr in frames:
+        try: ts = float(fr.get("timestamp") or 0)
+        except Exception: continue
+        if ts <= 900000 and (frame15 is None or ts > float(frame15.get("timestamp") or 0)):
+            frame15 = fr
+    if frame15 is None or float(frame15.get("timestamp") or 0) < 840000:
+        return {}   # 14분 프레임조차 없으면 15분 지표로 쓸 수 없다
+    pf = frame15.get("participantFrames") or {}
+    team_of, pos_of = {}, {}
+    for q in participants or []:
+        try: pid = int(q.get("participantId"))
+        except Exception: continue
+        team_of[pid] = 100 if q.get("teamId") == 100 else 200
+        pos_of[pid] = str(q.get("teamPosition") or "").upper()
+    def _cs(pid):
+        f = pf.get(str(pid)) or {}
+        try: return int(f.get("minionsKilled") or 0) + int(f.get("jungleMinionsKilled") or 0)
+        except Exception: return 0
+    def _gold(pid):
+        f = pf.get(str(pid)) or {}
+        try: return int(f.get("totalGold") or 0)
+        except Exception: return 0
+    # 15분 전 킬 이벤트 — 팀 킬 수와 개인 관여(킬+어시)
+    team_kills = {100: 0, 200: 0}
+    involved = {}
+    for fr in frames:
+        try:
+            if float(fr.get("timestamp") or 0) > 900000: continue
+        except Exception: continue
+        for ev in fr.get("events") or []:
+            if ev.get("type") != "CHAMPION_KILL": continue
+            try:
+                if float(ev.get("timestamp") or 0) > 900000: continue
+                killer = int(ev.get("killerId") or 0)
+            except Exception: continue
+            if killer in team_of:
+                team_kills[team_of[killer]] += 1
+                involved[killer] = involved.get(killer, 0) + 1
+            for _a in ev.get("assistingParticipantIds") or []:
+                try: _a = int(_a)
+                except Exception: continue
+                if _a in team_of: involved[_a] = involved.get(_a, 0) + 1
+    out = {}
+    for pid in team_of:
+        if str(pid) not in pf: continue
+        met = {}
+        tk = team_kills.get(team_of[pid], 0)
+        met["kp15"] = round(min(1.0, involved.get(pid, 0) / tk) * 100) if tk else 0
+        opp = None
+        if pos_of.get(pid):
+            for qid in team_of:
+                if team_of[qid] != team_of[pid] and pos_of.get(qid) == pos_of[pid]:
+                    opp = qid; break
+        if opp is not None and str(opp) in pf:
+            met["csd15"] = _cs(pid) - _cs(opp)
+            met["gd15"] = _gold(pid) - _gold(opp)
+        out[pid] = met
+    return out
+
+
 def _bf_detail_gaps(row, cols):
     """이 행에서 비어 있는 상세 열 번호 목록(아이템·주룬·보조룬·스펠·지표)."""
     out = []
@@ -8214,6 +8409,8 @@ def backfill_pending_results():
                         _eval_done_gids.add(str(r[c_gid]).strip())
                 except Exception: continue
         pend = []
+        _met15_gids = set()    # 📊 [v84.42.02b FixCode-0058] 15분 지표만 비어 있는 CLASSIC 게임
+        _met15_order = []      # 최신순 후보(시트 역순) — 예산 안에서 신규 판부터 채운다
         _detail_gids = set()   # 🩹 [2026-12-02] 상세 칸만 비어 있는 게임 — 결과는 그대로 두고 상세만 메운다
         _pend_meta = {}   # gid -> (가장 이른 날짜문자열, [시트행번호…]) — 오래된 미보관 판 마감용
         _res_by_gid = {}; _gid_date = {}; _rmk_suspects = set()   # 🔁 [v83.31] 전원 패배 게임 = 리메이크 의심 재검용
@@ -8245,6 +8442,27 @@ def backfill_pending_results():
                 _m = _pend_meta.setdefault(gid, [str(r[c_date]).strip(), []])
                 if _res_v == "결과 대기": _m[1].append(_ri)
             except Exception: continue
+        # 📊 [v84.42.02b FixCode-0058] 15분 지표 소급 대상 — CLASSIC_NORMAL, 결과 확정,
+        #    지표 팩에 kp15= 토큰이 없는 판(신규 판 포함). 팩의 m<15(15분 미만 종료)는 제외.
+        _met15_only = []
+        if tab == "CLASSIC_NORMAL" and c_met >= 0:
+            for r in reversed(rows[1:]):
+                try:
+                    if len(r) <= max(c_gid, c_res): continue
+                    if str(r[c_res]).strip() not in ("승리", "패배"): continue
+                    gid = str(r[c_gid]).strip()
+                    if not re.fullmatch(r"#\d+", gid): continue
+                    if gid in _bf_skip_gids or gid in _bf_met15_done or gid in _met15_gids: continue
+                    _pack = str(r[c_met]).strip() if len(r) > c_met else ""
+                    if "kp15=" in _pack: continue
+                    _mm = re.search(r"(?:^|\|)m(\d+(?:\.\d+)?)(?:\||$)", _pack)
+                    if _mm and float(_mm.group(1)) < 15.0: continue
+                    _stamp = _bf_parse_stamp(r[c_date] if (c_date >= 0 and len(r) > c_date) else "")
+                    if _stamp is None or (now - _stamp) < 1800: continue
+                    _met15_gids.add(gid); _met15_order.append(gid)
+                except Exception: continue
+            _met15_only = [g for g in _met15_order if g not in pend]
+            pend.extend(_met15_only)   # 예산 상한은 fetch 루프에서 timeline 호출 수로 건다
         # 🔁 [v83.31] '전원 패배' 게임 = 리메이크 의심 — 정상 판은 승리 진영이 반드시 있다. 구버전 인스턴스가
         #   리메이크를 양팀 패배로 마감해 둔 판(예: 8/23 #8352648286 유형)을 리엇 기록으로 재검해 자가치유.
         #   MVP가 배정돼 _eval_done_gids로 재큐잉이 막힌 판도 이 규칙으로는 잡힌다. 승리팀이 확인되면
@@ -8259,8 +8477,11 @@ def backfill_pending_results():
                 if now - _st < 1800: continue
                 pend.append(_sg); _rmk_suspects.add(_sg)
             except Exception: continue
+        _met15_calls = 0   # 📊 이번 주기 timeline 호출 수(예산)
         for gid in pend:
             try:
+                if gid in _met15_only and _met15_calls >= _BF_MET15_PER_CYCLE:
+                    continue   # 예산 초과 — 다음 주기에 이어서(신규 판 우선 최신순)
                 resp = requests.get("https://asia.api.riotgames.com/lol/match/v5/matches/KR_" + gid.lstrip("#"),
                                     headers=hdrs, timeout=10)
                 if resp.status_code == 404:
@@ -8367,6 +8588,34 @@ def backfill_pending_results():
                         kda_by_pos[(_sd, _ps)] = _k
                         ext_by_pos[(_sd, _ps)] = _ext
                         met_by_pos[(_sd, _ps)] = _met
+                # 📊 [v84.42.02b FixCode-0058] 15분 지표 — timeline 추가 호출(예산·429 중단)
+                met15_by_name, met15_by_pos = {}, {}
+                _met15_tried = False
+                if gid in _met15_gids and _met15_calls < _BF_MET15_PER_CYCLE:
+                    _met15_calls += 1; _met15_tried = True
+                    _tl_resp = requests.get(
+                        "https://asia.api.riotgames.com/lol/match/v5/matches/KR_" + gid.lstrip("#") + "/timeline",
+                        headers=hdrs, timeout=15)
+                    if _tl_resp.status_code == 429:
+                        try: time.sleep(min(int(_tl_resp.headers.get("Retry-After", "10") or 10), 120))
+                        except Exception: time.sleep(10)
+                        return   # 429 — 이번 주기 전체 중단, 다음 주기에 이어서
+                    if _tl_resp.status_code == 200:
+                        _tl_info = ((_tl_resp.json() or {}).get("info") or {})
+                        _m15 = _timeline15_metrics(_tl_info, info.get("participants", []))
+                        for p in info.get("participants", []):
+                            try: _pid = int(p.get("participantId"))
+                            except Exception: continue
+                            _tok = _met15_tokens(_m15.get(_pid) or {})
+                            if not _tok: continue
+                            _rn = str(p.get("riotIdGameName") or "").strip()
+                            _rt = str(p.get("riotIdTagline") or "").strip()
+                            if _rn: met15_by_name[tnorm(_rn + ("#" + _rt if _rt else ""))] = _tok
+                            _sd = "블루팀" if p.get("teamId") == 100 else "레드팀"
+                            _ps = _BF_POS_KOR.get(str(p.get("teamPosition") or "").upper())
+                            if _ps: met15_by_pos[(_sd, _ps)] = _tok
+                    if not met15_by_name and not met15_by_pos:
+                        _bf_met15_done.add(gid)   # 15분 프레임 없음/조회 실패 — 이번 실행 재조회 방지
                 # 🏅 [v82.48] 매치평가(MVP/ACE/역적) 소급 계산 — 실패해도 무해(빈 dict)
                 _bf_evals = _bf_compute_evals(info, is_aram=(tab == "KIWI_KIWI"))
                 # ② 쓰기 직전 서비스계정 재독(행번호 정확성 — gviz 스캔 뒤 행 추가/수동편집 대비)
@@ -8388,14 +8637,16 @@ def backfill_pending_results():
                     _res_final = _lres in ("승리", "패배")
                     _eval_only = _res_final and (_leval == "평가 없음")   # 🏅 평가만 소급하는 행
                     _detail_row = _res_final and (gid in _detail_gids)   # 🩹 상세만 메우는 행 — 결과·평가는 그대로 둔다
-                    if _lres != "결과 대기" and not _eval_only and not _detail_row: continue
+                    _met15_row = _res_final and (gid in _met15_gids)     # 📊 15분 지표만 메우는 행
+                    _met15_only_row = _met15_row and not _eval_only and not _detail_row
+                    if _lres != "결과 대기" and not _eval_only and not _detail_row and not _met15_row: continue
                     side = str(lr[c_side]).strip()
                     tid = 100 if side == "블루팀" else (200 if side == "레드팀" else None)
                     if tid is None: continue
                     if _sw_bf:                                            # 🔄 라벨 뒤바뀐 판 — 실제 팀으로 되돌리고 진영 칸도 바로잡는다
                         tid = 300 - tid; side = "블루팀" if tid == 100 else "레드팀"
                         cells.append(gspread.Cell(row=r_i, col=c_side + 1, value=side))
-                    if not _eval_only and not _detail_row:
+                    if not _eval_only and not _detail_row and not _met15_only_row:
                         cells.append(gspread.Cell(row=r_i, col=c_res + 1, value="승리" if win_by_team.get(tid) else "패배"))
                     if c_kda >= 0 and len(lr) > c_kda and str(lr[c_kda]).strip() == "기록 대기":
                         _k = kda_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None
@@ -8415,7 +8666,7 @@ def backfill_pending_results():
                     # 🛒 [v81.70] 아이템·룬 소급(열이 있고 미기록일 때만)
                     _ex = (ext_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
                           or (ext_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
-                    if _ex:
+                    if _ex and not _met15_only_row:
                         if c_item >= 0 and (len(lr) <= c_item or str(lr[c_item]).strip() in ("", "기록 대기")):
                             cells.append(gspread.Cell(row=r_i, col=c_item + 1, value=_ex[0]))
                         if c_rune1 >= 0 and _ex[1] and (len(lr) <= c_rune1 or not str(lr[c_rune1]).strip()):
@@ -8425,12 +8676,25 @@ def backfill_pending_results():
                         if c_spell >= 0 and len(_ex) > 3 and _ex[3] and (len(lr) <= c_spell or not str(lr[c_spell]).strip()):
                             cells.append(gspread.Cell(row=r_i, col=c_spell + 1, value=_ex[3]))
                         # 📊 [2026-12-02] 지표 팩도 비어 있으면 메운다(라이브와 같은 형식 · Match-V5 값)
-                        if c_met >= 0 and (len(lr) <= c_met or not str(lr[c_met]).strip()):
+                        if c_met >= 0 and not _met15_row and (len(lr) <= c_met or not str(lr[c_met]).strip()):   # 📊 met15 행은 아래에서 토큰까지 한 번에
                             _mp = (met_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
                                   or (met_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
                             if _mp: cells.append(gspread.Cell(row=r_i, col=c_met + 1, value=_mp))
+                    # 📊 [v84.42.02b FixCode-0058] 15분 지표 토큰을 기존 팩 뒤에 붙인다(팩 비면 새 팩+토큰)
+                    if _met15_row and c_met >= 0:
+                        _tok = (met15_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
+                               or (met15_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
+                        _cur_pack = str(lr[c_met]).strip() if len(lr) > c_met else ""
+                        if _tok and "kp15=" not in _cur_pack:
+                            if _cur_pack:
+                                cells.append(gspread.Cell(row=r_i, col=c_met + 1, value=_cur_pack + "|" + _tok))
+                            else:
+                                _mp = (met_by_name.get(tnorm(str(lr[c_name]).strip())) if (c_name >= 0 and len(lr) > c_name) else None) \
+                                      or (met_by_pos.get((side, str(lr[c_pos]).strip())) if (c_pos >= 0 and len(lr) > c_pos) else None)
+                                cells.append(gspread.Cell(row=r_i, col=c_met + 1,
+                                                          value=(_mp + "|" + _tok) if _mp else _tok))
                     # 🕒 [2026-12-02] 날짜만 적힌 행(시각 없음)은 리엇 기록의 시작시각으로 메운다
-                    if c_date >= 0 and _bf_date_only(lr[c_date] if len(lr) > c_date else ""):
+                    if c_date >= 0 and not _met15_only_row and _bf_date_only(lr[c_date] if len(lr) > c_date else ""):
                         _start_ms = info.get("gameStartTimestamp") or info.get("gameCreation")
                         if _start_ms:
                             try:
@@ -8445,7 +8709,7 @@ def backfill_pending_results():
                     #    '매치 결과 리포트')는 금지 — 다음 판이 이미 진행 중일 때 뒷북 종료처리로 진행판이 꼬임.
                     #    🩹 [2026-12-02] 상세만 메운 판(gid in _detail_gids)은 "종료신호 유실 복구"가 아니므로 보내지 않는다.
                     try:
-                        if gid not in _detail_gids:
+                        if gid not in _detail_gids and gid not in _met15_only:
                             _bw = win_by_team.get(100)
                             _bl, _rl, _dt = [], [], ""
                             for lr in live[1:]:
@@ -8463,6 +8727,10 @@ def backfill_pending_results():
                             broadcast_plain_webhook(_msg)
                     except Exception as _re:
                         print(f"[backfill] 리포트 발송 실패(무시): {_re}", flush=True)
+                if gid in _met15_gids and _met15_tried:
+                    _bf_met15_done.add(gid)
+                    if gid in _met15_only:
+                        print(f"[backfill] 📊 {tab} {gid} 15분 지표 소급 — {len(cells) if cells else 0}셀 기록", flush=True)
                 if gid in _detail_gids:
                     _bf_detail_done.add(gid)
                     print(f"[backfill] 🩹 {tab} {gid} 전적 상세 자가복구 — {len(cells) if cells else 0}셀 기록", flush=True)
@@ -9142,7 +9410,8 @@ def update_hof_stats(force=False):
             out = {}
             try:
                 for tok in str(s or "").split("|"):
-                    m2 = re.match(r"([a-z]+)(-?[\d.]+)$", tok.strip())
+                    m2 = re.match(r"^(kp15|csd15|gd15)=(-?[\d.]+)$", tok.strip())   # 📊 FixCode-0058
+                    if not m2: m2 = re.match(r"([a-z]+)(-?[\d.]+)$", tok.strip())
                     if m2: out[m2.group(1)] = float(m2.group(2))
             except Exception: return {}
             return _fix_pack_minutes(out)   # 🩹 m 이 분당 CS 로 들어간 행 되돌림(2026-10-10)
@@ -10090,7 +10359,7 @@ def _crunch_from_aggregate(blue_players, red_players):
 
     def calculate_hybrid_power(players_list):
         # ⚖️ [2026-08-18 사장님 지시] 웹 '내전 밸런스 사후 평가'와 같은 공용 기준(내부티어+내전 통산승률).
-        return sum(_unified_power_one(p.get('name'), stats_dashboard.get(_key_of(p), {})) for p in players_list)
+        return sum(_unified_power_one(p.get('name'), stats_dashboard.get(_key_of(p), {})) for p in players_list if not p.get('is_spectator'))
 
     blue_power, red_power = calculate_hybrid_power(blue_players), calculate_hybrid_power(red_players)
     with gui_lock:
@@ -10422,6 +10691,7 @@ def crunch_sheet_statistics(blue_players, red_players, sheet):
         # ⚖️ [2026-08-18 사장님 지시] 웹 '내전 밸런스 사후 평가'와 같은 공용 기준(내부티어+내전 통산승률).
         power_sum = 0
         for p in players_list:
+            if p.get('is_spectator'): continue  # [v84.42.18b] 관전자는 예상 승률 전력에서 제외
             p_uid = str(p.get('puuid', '')).strip().lower()
             p_nam = get_main_name(p.get('name', ''))
             p_key = p_uid if p_uid else name_to_puuid_fallback.get(p_nam, p_nam)
@@ -14295,6 +14565,13 @@ def _ahri_obj_lines(game_time, events=None, live=None, said=None):
     return [text for _spawn, text in _ahri_obj_items(game_time, events, live, said)]
 
 
+# 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF — 설정 키 brief_<항목>(기본 켬).
+#   오브젝트 키 매핑: voidgrubs→grub(유충) · elder→dragon(용 토글에 함께 묶음).
+AHRI_BRIEF_ITEM_KEYS = {"cannon": "brief_cannon", "crab": "brief_crab", "grub": "brief_grub",
+                         "voidgrubs": "brief_grub", "herald": "brief_herald",
+                         "baron": "brief_baron", "dragon": "brief_dragon", "elder": "brief_dragon"}
+
+
 def _ahri_obj_items(game_time, events=None, live=None, said=None):
     """_ahri_obj_lines 와 같되 (젠 시각, 대사) 쌍으로 — [2026-12-17 아리 요청 5] 겹치면 젠이 빠른 것부터 읽으려고.
        [21차 id 269] said 키에 '젠 시각'을 넣었다 — 예전엔 (오브젝트, 타이밍)만 보고 있어서
@@ -14317,6 +14594,9 @@ def _ahri_obj_items(game_time, events=None, live=None, said=None):
         for L, _lbl in AHRI_OBJ_LEADS:
             if L > lead:
                 said.add((okey, float(spawn), L))        # 지나간 타이밍은 다시 읽지 않는다
+        if not (globals().get("APP_CONFIG") or {}).get(AHRI_BRIEF_ITEM_KEYS.get(okey, ""), True):  # [FixCode-0065] 꺼진 항목은 기록만 하고 건너뜀
+            said.add((okey, float(spawn), lead))
+            continue
         if (okey, float(spawn), lead) in said or left < lead - AHRI_OBJ_TOL:
             continue                       # 아직 그 타이밍 전 — (늦게 켜서 지나간 타이밍은 건너뛴다)
         said.add((okey, float(spawn), lead))
@@ -14334,6 +14614,7 @@ AHRI_CRAB_NAME = "바위게"
 AHRI_BRIEF_END = 3600.0            # [v84.40.10b FixCode-0021] 아리 프리셋 브리핑 활성 상한 60분
 AHRI_BRIEF_START_LINE = "아리 브리핑 시작합니다!"   # [FixCode-0018] 인게임 시작 음성 대사
 AHRI_BRIEF_START_MAX_GT = 90.0     # 이 시각 안에 처음 본 판만 시작 음성(중간 합류·재접속은 생략)
+AHRI_BRIEF_START_GAP = 1.0         # [v84.42.17b FixCode-0074] 시작 음성→예상 승률 음성 사이 간격(초)
 AHRI_CANNON_TIMES = (90.0, 180.0, 270.0, 360.0, 450.0, 540.0, 630.0, 720.0, 810.0, 865.0)
 # [v84.41.23b FixCode-0054] 15분 이후(>=900초) 대포라인 제거 — 15분 전 10회만 유지
 AHRI_CANNON_LINE = "대포라인."       # 확정 톤(어미 낮춤) · 전용 클립 voice_ari/preset/대포라인.mp3
@@ -14576,7 +14857,8 @@ def _ahri_extra_items(game_time, said=None):
                     said.add((AHRI_CRAB_NAME, L))
             if (AHRI_CRAB_NAME, lead) not in said and left >= lead - AHRI_OBJ_TOL:
                 said.add((AHRI_CRAB_NAME, lead))
-                out.append((AHRI_CRAB_FIRST, "%s %s" % (AHRI_CRAB_NAME, labels.get(lead, "%d초" % lead))))
+                if (globals().get("APP_CONFIG") or {}).get("brief_crab", True):   # [FixCode-0065] 꺼지면 기록만
+                    out.append((AHRI_CRAB_FIRST, "%s %s" % (AHRI_CRAB_NAME, labels.get(lead, "%d초" % lead))))
     # ② 대포미니언 — 젠 시각을 지나면 바로 1회, 늦게 켜서 이미 지난 젠은 건너뛴다
     for T in AHRI_CANNON_TIMES:
         k = ("대포", T)
@@ -14587,7 +14869,8 @@ def _ahri_extra_items(game_time, said=None):
             continue
         if gt >= T:
             said.add(k)
-            out.append((float(T), AHRI_CANNON_LINE))
+            if (globals().get("APP_CONFIG") or {}).get("brief_cannon", True):   # [FixCode-0065] 꺼지면 기록만
+                out.append((float(T), AHRI_CANNON_LINE))
     return out
 
 
@@ -14608,25 +14891,78 @@ _ARI_SPEAK_LOCK = threading.Lock()  # 아리 프리셋 오브젝트·미니맵 �
 AHRI_DETECT_TICK_SEC = 0.25         # 감지 주기(대사 시각 정밀도)
 AHRI_DETECT_EVENT_SEC = 1.0         # eventdata(킬 이벤트)·playerlist 갱신 주기
 AHRI_DETECT_IDLE_STOP = 6.0         # LCU 폴링이 이만큼 안 부르면(게임 종료·로비) 감지 루프 종료
-AHRI_SPEAK_QUEUE_MAX = 4            # 발화 대기열 상한(밀리면 가장 오래된 줄을 버린다)
+AHRI_SPEAK_QUEUE_MAX = 16           # [v84.42.22b FixCode-0079] 발화 대기열 상한 — 오브젝트 경고는 젠 시각까지 보존
+AHRI_SPEAK_OBJ_GRACE_SEC = 15.0     # 오브젝트 대사는 젠 시각(리드 만료) 뒤 이만큼까지만 늦게 재생
 AHRI_SPEAK_IDLE_STOP = 8.0          # 대기열이 이만큼 비면 재생 스레드 종료
 _AHRI_SPEAKER_GUARD = threading.Lock()
 _AHRI_SPEAKER = {"running": False}
-_AHRI_SPEAK_QUEUE = queue.Queue(maxsize=AHRI_SPEAK_QUEUE_MAX)
+# [v84.42.22b FixCode-0079] 종류별 큐 정책 — 미니맵은 최신 1건 병합+짧은 만료,
+# 오브젝트·바위게·대포라인은 버리지 않고 보존+우선 재생. 항목마다 생성→등록→재생 시작→완료/폐기 로그.
+_AHRI_SPEAK_COND = threading.Condition()
+_AHRI_SPEAK_ITEMS = []              # [{text, vol, kind, slot, gt, interval, created, expires_at, seq}]
+_AHRI_SPEAK_SEQ = [0]
 
 
-def _ahri_speak_enqueue(text, vol=None):
-    """한 줄을 발화 대기열에 넣는다 — 재생이 감지(타이밍)를 막지 않게.
-       대기열이 차 있으면 가장 오래된 줄을 버리고 새 줄을 넣는다(지금 것이 더 쓸모 있다)."""
+def _brief_queue_log(stage, kind, text, slot=None, gt=None, interval=None, reason=""):
+    """[FixCode-0079] 브리핑 항목 생애주기 로그 — 생성/등록/보류/재생시작/완료/폐기 + 사유·시각·플래그."""
+    try:
+        preset = _brief_preset()
+    except Exception:
+        preset = "?"
+    try:
+        pro_fn = globals().get("_web_pro_user")
+        pro = bool(pro_fn()) if callable(pro_fn) else "?"
+    except Exception:
+        pro = "?"
+    print(f"[brief] 큐 {stage} · kind={kind} slot={slot} gt={gt} interval={interval} "
+          f"preset={preset} pro={pro} ts={time.time():.3f} reason={reason or '-'} text={text}", flush=True)
+
+
+def _ahri_line_lead_sec(text):
+    """오브젝트 대사 리드(젠까지 남은 초) — '1분 30초'=90 · '1분'=60 · '30초'=30 · '10초'=10 · 그 외(대포라인 등)=0."""
+    t = str(text or "")
+    if "1분 30초" in t: return 90.0
+    if "1분" in t: return 60.0
+    if "30초" in t: return 30.0
+    if "10초" in t: return 10.0
+    return 0.0
+
+
+def _ahri_speak_enqueue(text, vol=None, kind="object", slot=None, gt=None, interval=None):
+    """한 줄을 발화 대기열에 넣는다 — 재생이 감지(타이밍)를 막지 않게. [FixCode-0079]
+       kind='minimap': 대기 중 미니맵은 최신 1건으로 병합(이전 건 폐기 로그) + 간격만큼 짧은 만료.
+       kind='object'(오브젝트·바위게·대포라인·시작/승률): 젠 시각+유예까지 보존, 미니맵보다 우선 재생.
+       대기열이 차면 미니맵부터 버리고, 오브젝트는 상한까지 보존한다."""
     line = re.sub(r"\s+", " ", str(text or "")).strip()
     if not line: return False
-    try:
-        _AHRI_SPEAK_QUEUE.put_nowait((line, vol))
-    except queue.Full:
-        try: _AHRI_SPEAK_QUEUE.get_nowait()
-        except Exception: pass
-        try: _AHRI_SPEAK_QUEUE.put_nowait((line, vol))
-        except Exception: return False
+    _brief_queue_log("생성", kind, line, slot=slot, gt=gt, interval=interval)
+    now = time.time()
+    if kind == "minimap":
+        expires_at = now + float(interval or MINIMAP_INTERVAL_DEFAULT)
+    else:
+        expires_at = now + _ahri_line_lead_sec(line) + AHRI_SPEAK_OBJ_GRACE_SEC
+    with _AHRI_SPEAK_COND:
+        if kind == "minimap":
+            for old in [it for it in _AHRI_SPEAK_ITEMS if it["kind"] == "minimap"]:
+                _AHRI_SPEAK_ITEMS.remove(old)
+                _brief_queue_log("폐기", "minimap", old["text"], slot=old.get("slot"), gt=old.get("gt"),
+                                 interval=old.get("interval"), reason="merged-latest")
+        while len(_AHRI_SPEAK_ITEMS) >= AHRI_SPEAK_QUEUE_MAX:
+            victim = next((it for it in _AHRI_SPEAK_ITEMS if it["kind"] == "minimap"), None)
+            if victim is None and kind == "minimap":
+                _brief_queue_log("폐기", kind, line, slot=slot, gt=gt, interval=interval, reason="queue-full")
+                return False
+            if victim is None:
+                victim = _AHRI_SPEAK_ITEMS[0]
+            _AHRI_SPEAK_ITEMS.remove(victim)
+            _brief_queue_log("폐기", victim["kind"], victim["text"], slot=victim.get("slot"),
+                             gt=victim.get("gt"), interval=victim.get("interval"), reason="queue-full")
+        _AHRI_SPEAK_SEQ[0] += 1
+        _AHRI_SPEAK_ITEMS.append({"text": line, "vol": vol, "kind": kind, "slot": slot, "gt": gt,
+                                  "interval": interval, "created": now, "expires_at": expires_at,
+                                  "seq": _AHRI_SPEAK_SEQ[0]})
+        _AHRI_SPEAK_COND.notify()
+    _brief_queue_log("등록", kind, line, slot=slot, gt=gt, interval=interval)
     _ahri_speaker_start()
     return True
 
@@ -14643,24 +14979,70 @@ def _ahri_speaker_start():
         return False
 
 
+def _ahri_brief_start_gap(prev_text, text):
+    """[v84.42.17b FixCode-0074] 시작 음성 직후 예상 승률 음성일 때만 간격(초), 아니면 0."""
+    if prev_text == AHRI_BRIEF_START_LINE and str(text or "").startswith("예상 승률은 약 "):
+        return AHRI_BRIEF_START_GAP
+    return 0.0
+
+
+def _ahri_speak_pop():
+    """다음 재생 항목 — 오브젝트(보존·우선) 먼저, 미니맵은 그다음. 만료 건은 폐기 로그 후 건너뛴다.
+       대기열이 비면 None. [FixCode-0079]"""
+    with _AHRI_SPEAK_COND:
+        while _AHRI_SPEAK_ITEMS:
+            objs = [it for it in _AHRI_SPEAK_ITEMS if it["kind"] != "minimap"]
+            item = min(objs or _AHRI_SPEAK_ITEMS, key=lambda it: it["seq"])
+            _AHRI_SPEAK_ITEMS.remove(item)
+            if time.time() > float(item.get("expires_at") or 0):
+                _brief_queue_log("폐기", item["kind"], item["text"], slot=item.get("slot"),
+                                 gt=item.get("gt"), interval=item.get("interval"), reason="expired")
+                continue
+            return item
+    return None
+
+
 def _ahri_speaker_loop():
-    """대기열을 한 줄씩 재생 — 재생이 끝날 때까지 기다리지만 감지 루프를 막지 않는다."""
+    """대기열을 한 줄씩 재생 — 재생이 끝날 때까지 기다리지만 감지 루프를 막지 않는다. [FixCode-0079]"""
+    prev_text = ""
     try:
         while True:
-            try: text, vol = _AHRI_SPEAK_QUEUE.get(timeout=AHRI_SPEAK_IDLE_STOP)
-            except queue.Empty:
-                break
+            with _AHRI_SPEAK_COND:
+                if not _AHRI_SPEAK_ITEMS:
+                    _AHRI_SPEAK_COND.wait(timeout=AHRI_SPEAK_IDLE_STOP)
+                if not _AHRI_SPEAK_ITEMS:
+                    break
+            item = _ahri_speak_pop()
+            if item is None:
+                continue
+            text, vol = item["text"], item.get("vol")
+            _brief_queue_log("재생시작", item["kind"], text, slot=item.get("slot"),
+                             gt=item.get("gt"), interval=item.get("interval"))
             try:
                 with _ARI_SPEAK_LOCK:          # 미니맵 대사와도 겹치지 않게 한 줄씩
-                    _speak_brief_line(text, vol)
+                    gap = _ahri_brief_start_gap(prev_text, text)
+                    if gap: time.sleep(gap)    # [FixCode-0074] 시작 음성→승률 사이 간격
+                    ok = _speak_brief_line(text, vol)
+                prev_text = text
+                if ok:
+                    _brief_queue_log("완료", item["kind"], text, slot=item.get("slot"),
+                                     gt=item.get("gt"), interval=item.get("interval"))
+                else:
+                    _brief_queue_log("폐기", item["kind"], text, slot=item.get("slot"),
+                                     gt=item.get("gt"), interval=item.get("interval"), reason="play-failed")
             except Exception as e:
-                print(f"[brief] 아리 프리셋 재생 예외(무시): {type(e).__name__} {e}", flush=True)
+                print(f"[brief] 아리 프리셋 재생 예외: {type(e).__name__} {e}", flush=True)
+                _brief_queue_log("폐기", item["kind"], text, slot=item.get("slot"),
+                                 gt=item.get("gt"), interval=item.get("interval"),
+                                 reason=f"play-error:{type(e).__name__}:{e}")
     finally:
         try:
             with _AHRI_SPEAKER_GUARD: _AHRI_SPEAKER["running"] = False
         except Exception: pass
         try:
-            if not _AHRI_SPEAK_QUEUE.empty(): _ahri_speaker_start()   # 마지막 순간에 들어온 줄
+            with _AHRI_SPEAK_COND:
+                pending = bool(_AHRI_SPEAK_ITEMS)
+            if pending: _ahri_speaker_start()   # 마지막 순간에 들어온 줄
         except Exception: pass
 
 
@@ -14689,11 +15071,14 @@ def _ahri_brief_schedule(game_time, events=None, live=None, horizon=AHRI_SCHEDUL
     cand = []
     try:
         for _okey, spawn in _ahri_obj_next_times(events, live).items():
-            cand.extend(float(spawn) - L for L, _lbl in AHRI_OBJ_LEADS)
+            if (globals().get("APP_CONFIG") or {}).get(AHRI_BRIEF_ITEM_KEYS.get(_okey, ""), True):   # [FixCode-0065] 꺼진 항목은 일정에서 제외
+                cand.extend(float(spawn) - L for L, _lbl in AHRI_OBJ_LEADS)
     except Exception:
         pass
-    cand.extend(AHRI_CRAB_FIRST - L for L, _lbl in AHRI_OBJ_LEADS)
-    cand.extend(float(T) for T in AHRI_CANNON_TIMES)
+    if (globals().get("APP_CONFIG") or {}).get("brief_crab", True):
+        cand.extend(AHRI_CRAB_FIRST - L for L, _lbl in AHRI_OBJ_LEADS)
+    if (globals().get("APP_CONFIG") or {}).get("brief_cannon", True):
+        cand.extend(float(T) for T in AHRI_CANNON_TIMES)
     return sorted(t for t in cand if lo <= t <= hi)
 
 
@@ -14741,7 +15126,7 @@ def _ahri_obj_sweep(game_key, gt, events=None, live=None):
         vol = _ari_mix_vol("obj_brief_volume")      # [아리 요청 6] 오브젝트 브리핑 볼륨
         for text in lines:
             print(f"[brief] 아리 프리셋 젠 브리핑 · {gtf:.1f}초 → {text}", flush=True)
-            _ahri_speak_enqueue(text, vol)
+            _ahri_speak_enqueue(text, vol, kind="object", gt=round(gtf, 1))   # [FixCode-0079] 보존·우선 재생
     return lines
 
 
@@ -14844,7 +15229,8 @@ MINIMAP_ARI_START = 45.0             # 인게임 0:45 첫 회차 → 0:45 + 간�
 MINIMAP_ARI_TOL = 4.0                # 회차 시각을 이만큼 넘겨 잡으면(폴링 지연) 그래도 읽고, 더 늦으면 그 회차는 버린다
 MINIMAP_OBJ_WINDOW = 5.0             # 오브젝트 브리핑 앞뒤 이 초 안이면 미니맵 회차 패스
 _MINIMAP_GUARD = threading.Lock()
-_MINIMAP_STATE = {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1}
+_MINIMAP_STATE = {"pending": False, "last_fire": 0.0, "last_try": 0.0, "game": "", "slot": -1,
+                  "deferred_slot": -1, "deferred_gt": 0.0}   # [FixCode-0079] 오브젝트 근처 보류 회차
 
 
 def _minimap_interval_ari():
@@ -14892,8 +15278,11 @@ def _minimap_near_object(game_time, times, window=MINIMAP_OBJ_WINDOW):
 
 
 def _minimap_ari_worker(game_key):
-    """'아리' 프리셋 미니맵 한 번 — 게임 시간으로 회차를 보고, 오브젝트 앞뒤 5초면 패스, 아니면 "미니맵." (예외로 죽지 않는다).
-       반환값(로그·테스트용): loading · stale · early · wait · late · skip-obj · skip-busy · fired · error."""
+    """'아리' 프리셋 미니맵 한 번 — 게임 시간으로 회차를 본다. [v84.42.22b FixCode-0079]
+       오브젝트 앞뒤 5초면 회차를 소모하지 않고 보류했다가 창을 벗어난 직후 한 번만 늦게 등록하고,
+       다음 회차가 오면 보류 건은 병합·만료로 폐기한다. 재생 중이어도 패스하지 않고 발화 대기열에
+       넣어 오브젝트 대사 뒤에 읽는다(미니맵 최신 1건 병합·짧은 만료는 큐 정책).
+       반환값(로그·테스트용): loading · stale · early · wait · late · defer-obj · queued · error."""
     try:
         gs = _brief_live_json("gamestats") or {}
         try:
@@ -14906,31 +15295,60 @@ def _minimap_ari_worker(game_key):
         with _MINIMAP_GUARD:
             if _MINIMAP_STATE.get("game") != game_key:
                 return "stale"                         # 그새 판이 바뀌었다
-            act, slot = _minimap_ari_due(gt, interval, int(_MINIMAP_STATE.get("slot", -1)))
-            if act in ("fire", "late"):
-                _MINIMAP_STATE["slot"] = slot          # 이 회차는 처리 끝(읽든 버리든)
-        if act != "fire":
-            return act
+            last_slot = int(_MINIMAP_STATE.get("slot", -1))
+            deferred = int(_MINIMAP_STATE.get("deferred_slot", -1))
+            act, slot = _minimap_ari_due(gt, interval, last_slot)
         near = []
         with _AHRI_OBJ_GUARD:
             if _AHRI_OBJ_STATE.get("game") == game_key:
                 near = list(_AHRI_OBJ_STATE.get("upcoming") or []) + list(_AHRI_OBJ_STATE.get("recent") or [])
-        if _minimap_near_object(gt, near):
-            print(f"[brief] 미니맵 브리핑 패스 · {int(gt)}초 — 오브젝트 브리핑 앞뒤 {int(MINIMAP_OBJ_WINDOW)}초", flush=True)
-            return "skip-obj"
-        if not _ARI_SPEAK_LOCK.acquire(False):        # 오브젝트 대사를 읽는 중 — 겹치지 않게 이 회차 패스
-            print(f"[brief] 미니맵 브리핑 패스 · {int(gt)}초 — 오브젝트 브리핑 재생 중", flush=True)
-            return "skip-busy"
-        try:
+        near_obj = _minimap_near_object(gt, near)
+        # 보류 회차 처리 — 다음 회차가 왔으면 병합·만료, 창을 벗어났으면 늦게 한 번 등록
+        if deferred >= 0 and deferred > last_slot:
+            if slot > deferred and act in ("fire", "late"):
+                with _MINIMAP_GUARD:
+                    _MINIMAP_STATE["deferred_slot"] = -1
+                    _MINIMAP_STATE["slot"] = deferred   # 보류 회차는 다음 회차로 병합돼 소모
+                _brief_queue_log("폐기", "minimap", MINIMAP_VOICE_TEXT, slot=deferred, gt=round(gt, 1),
+                                 interval=interval, reason="merged-next-slot")
+                deferred = -1
+                act, slot = _minimap_ari_due(gt, interval, int(_MINIMAP_STATE.get("slot", -1)))
+            elif near_obj:
+                return "defer-obj"                     # 아직 오브젝트 창 안 — 보류 유지(회차 미소모)
+            else:
+                with _MINIMAP_GUARD:
+                    _MINIMAP_STATE["deferred_slot"] = -1
+                    _MINIMAP_STATE["slot"] = deferred
+                    _MINIMAP_STATE["last_fire"] = time.time()
+                _ahri_speak_enqueue(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"),
+                                    kind="minimap", slot=deferred, gt=round(gt, 1), interval=interval)
+                return "queued"
+        if act == "late":
             with _MINIMAP_GUARD:
-                _MINIMAP_STATE["last_fire"] = time.time()
-            print(f"[brief] 미니맵 브리핑(아리) · {int(gt)}초", flush=True)
-            _speak_brief_line(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"))   # [아리 요청 6] 미니맵 볼륨
-        finally:
-            _ARI_SPEAK_LOCK.release()
-        return "fired"
+                _MINIMAP_STATE["slot"] = slot          # 폐기 판정 뒤에야 회차 소모
+            _brief_queue_log("생성", "minimap", MINIMAP_VOICE_TEXT, slot=slot, gt=round(gt, 1), interval=interval)
+            _brief_queue_log("폐기", "minimap", MINIMAP_VOICE_TEXT, slot=slot, gt=round(gt, 1),
+                             interval=interval, reason="late")
+            return "late"
+        if act != "fire":
+            return act
+        if near_obj:
+            with _MINIMAP_GUARD:
+                _MINIMAP_STATE["deferred_slot"] = slot  # 회차 소모 없이 보류 — 창 벗어나면 늦게 1회
+                _MINIMAP_STATE["deferred_gt"] = gt
+            _brief_queue_log("생성", "minimap", MINIMAP_VOICE_TEXT, slot=slot, gt=round(gt, 1), interval=interval)
+            _brief_queue_log("보류", "minimap", MINIMAP_VOICE_TEXT, slot=slot, gt=round(gt, 1),
+                             interval=interval, reason=f"near-object-window-{int(MINIMAP_OBJ_WINDOW)}s")
+            return "defer-obj"
+        with _MINIMAP_GUARD:
+            _MINIMAP_STATE["slot"] = slot              # 큐 등록 판정 뒤에야 회차 소모
+            _MINIMAP_STATE["last_fire"] = time.time()
+        _ahri_speak_enqueue(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"),
+                            kind="minimap", slot=slot, gt=round(gt, 1), interval=interval)
+        return "queued"
     except Exception as e:
-        print(f"[brief] 미니맵 브리핑(아리) 예외(무시): {type(e).__name__} {e}", flush=True)
+        print(f"[brief] 미니맵 브리핑(아리) 예외: {type(e).__name__} {e}", flush=True)
+        _brief_queue_log("폐기", "minimap", MINIMAP_VOICE_TEXT, reason=f"error:{type(e).__name__}:{e}")
         return "error"
     finally:
         try:
@@ -14946,6 +15364,7 @@ def _minimap_ari_tick(key):
         if _MINIMAP_STATE.get("game") != key:
             _MINIMAP_STATE["game"] = key
             _MINIMAP_STATE["slot"] = -1                # 새 판 — 0:45 첫 회차부터
+            _MINIMAP_STATE["deferred_slot"] = -1       # [FixCode-0079] 보류 회차도 초기화
             _MINIMAP_STATE["pending"] = False
             _MINIMAP_STATE["last_try"] = 0.0
         if _MINIMAP_STATE["pending"]: return "busy"
@@ -15756,14 +16175,15 @@ def lcu_core_backend_loop():
 
             # 🖥 [2026-09-28] 로비 소개 — 사설게임 방이 찼을 때 방마다 한 번(이미 누가 올렸으면 생략). 기본 꺼짐 — 설정 lobby_intro=true 로 켠다.
             if lobby_key and lobby_custom and current_phase == "Lobby" and APP_CONFIG.get("lobby_intro", False):
-                _ok, _why = _lobby_intro_ready(lobby_key, c100 + c200, gc)
+                _players = [x for x in c100 + c200 if not (isinstance(x, dict) and x.get('is_spectator'))]
+                _ok, _why = _lobby_intro_ready(lobby_key, _players, gc)
                 if not _ok and _why != "이미 함" and _INTRO_WHY.get(lobby_key) != _why:
                     _INTRO_WHY[lobby_key] = _why                # 보류 이유는 바뀔 때만 한 줄(조용한 보류 금지)
                     print(f"[lobby-intro] 아직 안 올림 — {_why}", flush=True)
                 if _ok:
                     _INTRO_BUSY.add(lobby_key)
                     try:
-                        _pus = sorted({str(x.get('puuid') or '').strip().lower() for x in (c100 + c200) if isinstance(x, dict) and x.get('puuid')})
+                        _pus = sorted({str(x.get('puuid') or '').strip().lower() for x in _players if isinstance(x, dict) and x.get('puuid')})
                         _irank = _pus.index(global_my_puuid) if global_my_puuid in _pus else 10 + (int(hashlib.md5(str(global_my_puuid or 'x').encode()).hexdigest(), 16) % 3)
                     except Exception: _irank = 10
                     print(f"[lobby-intro] 올릴 때 — {_why} · 순번 {_irank}", flush=True)
@@ -15844,10 +16264,10 @@ def lcu_core_backend_loop():
             if temp_blue or temp_red:
                 global_pos_map.clear()
                 for p in temp_blue + temp_red:
-                    if p.get('puuid'): global_pos_map[p['puuid'].strip().lower()] = p['chosen_pos_icon']
+                    if p.get('puuid') and not p.get('is_spectator'): global_pos_map[p['puuid'].strip().lower()] = p['chosen_pos_icon']
 
             # [v84.38.12b id 443·444] 팀 구분·선택 포지션·자리까지 포함한 지문
-            lobby_fingerprint = _lobby_roster_fp(temp_blue, temp_red)
+            lobby_fingerprint = _lobby_roster_fp(temp_blue, temp_red) + "|spec:" + ",".join(sorted(_lobby_member_key(s) for s in _LOBBY_SPECTATORS))  # [FixCode-0095] 관전자 변경도 갱신
             # 🎙 [회의 id 212] 브리핑 타이머 판정은 유효 게임/로스터 게이트 밖에서 매 틱 갱신한다
             #   (1인 사용자 설정·매칭 게임·상대 미확정에서도 인게임이면 타이머가 돈다).
             _brief_clock_tick(current_phase, session_game_id, temp_blue, temp_red, game_seq,
@@ -15950,6 +16370,7 @@ def lcu_core_backend_loop():
                     with gui_lock:
                         gui_data["blue"] = final_blue
                         gui_data["red"] = final_red
+                        gui_data["spectators"] = [(p, {}) for p in _parse_team(list(_LOBBY_SPECTATORS), base_url, headers, champ_map)]  # [FixCode-0095] 카드 미표기·리스트 전용
                         gui_data["pos_synergy"] = "\n".join(cached_pos) if cached_pos else " - 특이사항 없음 (안정적)"
                         gui_data["neg_synergy"] = "\n".join(cached_neg) if cached_neg else " - 특이사항 없음 (평온)"
                         gui_data["nemesis_synergy"] = "\n".join(cached_nem) if cached_nem else " - 상성 매칭 없음 (평온)"
@@ -18141,7 +18562,8 @@ def _web_locked_champs():
 # 🎨 [2026-12-17 아리 요청 5·6·7] 멤버 팝업 데이터 — 내전 시트(CLASSIC_NORMAL) 한 바퀴 스캔 → 5분 캐시
 #   · 5번: 내부티어(tier_of) · 7번: 주/부포지션(POSITION_OF, 없으면 현재 대기실 자리)
 #   · 6번: KDA((K+A)/D) · DPM(딜량/분) · KP(지표 팩 kp) — 시트에 기록된 실데이터
-#     KP@15·CSD@15·GD@15 는 시트에 기록이 없다 → None(0 으로 속이지 않고 화면은 '—' 폴백)
+#     KP@15·CSD@15·GD@15 는 [v84.42.02b FixCode-0058] 지표 팩 kp15=/csd15=/gd15= 토큰 평균
+#     (기록 없는 판은 표본 제외, 전부 없으면 None — 0 으로 속이지 않고 화면은 '—' 폴백)
 #   · POINT PICKS(모스트 승/패)·고승률 챔피언은 같은 스캔의 챔피언별 [판수, 승수]
 #   스캔은 백그라운드 스레드 1개 — 웹 스냅샷(1초 폴링)을 막지 않는다.
 # ══════════════════════════════════════════════════════════════════════════
@@ -18161,14 +18583,16 @@ def _merge_member_agg(ents):
         return ents[0]
     out = {"name": "", "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
            "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
+           "kp15_s": 0.0, "kp15_n": 0, "csd15_s": 0.0, "csd15_n": 0, "gd15_s": 0.0, "gd15_n": 0,
            "champs": {}, "pos": {}, "posx": {}, "recent": [], "pus": set(), "names": set()}
     _best_g = -1
     for e in ents:
         if int(e.get("g") or 0) > _best_g:
             _best_g = int(e.get("g") or 0); out["name"] = e.get("name") or ""
-        for _k in ("g", "w", "tk", "td", "ta", "kda_n", "dpm_n", "kp_n"):
+        for _k in ("g", "w", "tk", "td", "ta", "kda_n", "dpm_n", "kp_n",
+                   "kp15_n", "csd15_n", "gd15_n"):
             out[_k] += int(e.get(_k) or 0)
-        for _k in ("dpm_s", "kp_s"):
+        for _k in ("dpm_s", "kp_s", "kp15_s", "csd15_s", "gd15_s"):
             out[_k] += float(e.get(_k) or 0.0)
         out["pus"] |= set(e.get("pus") or ())
         out["names"] |= set(e.get("names") or ())
@@ -18259,6 +18683,8 @@ def _web_member_agg_build():
             if ent is None:
                 ent = {"name": nm, "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
                        "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
+                       "kp15_s": 0.0, "kp15_n": 0, "csd15_s": 0.0, "csd15_n": 0,
+                       "gd15_s": 0.0, "gd15_n": 0,
                        "champs": {}, "pos": {}, "posx": {}, "recent": [],
                        "pus": set(_grp_pus.get(_pk) or {pu}),
                        "names": set(_grp_names.get(_pk) or ()), "_nmg": {}}
@@ -18316,8 +18742,12 @@ def _web_member_agg_build():
             if 0 <= c_met < len(r):
                 o = {}
                 for tok in str(r[c_met] or "").split("|"):
-                    mm2 = re.match(r"^([a-z]+)(-?\d+(?:\.\d+)?)$", tok.strip())
+                    mm2 = re.match(r"^(kp15|csd15|gd15)=(-?\d+(?:\.\d+)?)$", tok.strip())   # 📊 FixCode-0058
+                    if not mm2: mm2 = re.match(r"^([a-z]+)(-?\d+(?:\.\d+)?)$", tok.strip())
                     if mm2: o[mm2.group(1)] = float(mm2.group(2))
+                for _mk in ("kp15", "csd15", "gd15"):   # 📊 15분 지표 평균(기록된 판만)
+                    if _mk in o:
+                        ent[_mk + "_s"] += o[_mk]; ent[_mk + "_n"] += 1
                 try: _fix_pack_minutes(o)
                 except Exception: pass
                 mins = o.get("m", 0)
@@ -18857,7 +19287,7 @@ def _ahri_preset_annotate(snap):
     def _put(obj, name):
         if not isinstance(obj, dict):
             return
-        ent = None if obj.get("empty") else _ahri_preset_of(
+        ent = None if (obj.get("empty") or obj.get("spectator")) else _ahri_preset_of(  # [v84.42.18b] 관전자 제외
             name, obj.get("puuid") or "")     # [FixCode-0031①] pu2grp 매칭용
         obj["ahriTier"] = ent["tier"] if ent else ""
         obj["ahriPower"] = ent["power"] if ent else None
@@ -18869,7 +19299,7 @@ def _ahri_preset_annotate(snap):
         # [FixCode-0031①] 비프리셋은 티어를 지어내지 않고 '프리셋 없음'으로 표시한다.
         #   프리셋 데이터 자체를 못 읽은 경우(count 0)는 전원 없음으로 오표시하지 않는다.
         obj["ahriPresetMissing"] = bool(
-            not ent and not obj.get("empty") and name
+            not ent and not obj.get("empty") and not obj.get("spectator") and name
             and _ahri_preset_load().get("count"))
     try:
         _ahri_preset_load()
@@ -18890,7 +19320,7 @@ def _ahri_preset_annotate(snap):
         def _team_sum(slots):
             _vals, _outs = [], 0
             for _s in slots or []:
-                if not isinstance(_s, dict) or _s.get("empty") or not _s.get("name"):
+                if not isinstance(_s, dict) or _s.get("empty") or _s.get("spectator") or not _s.get("name"):
                     continue
                 if _s.get("ahriPresetAmbiguous"):
                     return None
@@ -18925,7 +19355,7 @@ def _ahri_preset_annotate(snap):
             def _dot_sum(slots):
                 _vals, _outs = [], 0
                 for _s in slots or []:
-                    if not isinstance(_s, dict) or _s.get("empty") or not _s.get("name"):
+                    if not isinstance(_s, dict) or _s.get("empty") or _s.get("spectator") or not _s.get("name"):
                         continue
                     if _s.get("ahriPresetAmbiguous"):
                         return None
@@ -18960,7 +19390,7 @@ def _ahri_preset_annotate(snap):
 def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                         best_min=20, wr_min=55.0, pick_min=30):
     """대기실 블루·레드 (p, stats) 행 → {닉네임: 멤버 팝업 상세}.
-       내부티어·주/부포지션·6지표(KDA·DPM·KP 실데이터, KP@15·CSD@15·GD@15 None)·모스트 승패·고승률.
+       내부티어·주/부포지션·6지표(KDA·DPM·KP·KP@15·CSD@15·GD@15 실데이터 평균)·모스트 승패·고승률.
        [12차 아리 id 207·208] 고승률 챔피언 = 20판 이상·승률 55%↑ · 포인트 픽 = 30판 이상만."""
     agg = _web_member_agg()
     out = {}
@@ -19025,6 +19455,9 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                 metrics["dpm"] = round(e["dpm_s"] / e["dpm_n"])
             if e.get("kp_n"):
                 metrics["kp"] = round(e["kp_s"] / e["kp_n"], 1)
+            for _mk, _nd in (("kp15", 1), ("csd15", 1), ("gd15", 0)):   # 📊 FixCode-0058
+                if e.get(_mk + "_n"):
+                    metrics[_mk] = round(e[_mk + "_s"] / e[_mk + "_n"], _nd)
             champs = list((e.get("champs") or {}).values())
             # [12차 id 208] 포인트 픽(POINT PICKS) = 30판 이상 플레이한 챔피언만
             for c in [c for c in sorted(champs, key=lambda c: (-c["n"], c["name"]))
@@ -19093,6 +19526,71 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             ent.update({"games": c["n"], "count": c["n"], "wins": c["w"],
                         "wr": round(100.0*c["w"]/c["n"],1), "winRate": round(100.0*c["w"]/c["n"],1)})
             ahri.append(ent)
+        # 🦊 [v84.42.01b FixCode-0057] 아리 프리셋 매치업 팝업 POINT PICKS 개편(최대 5칸).
+        #   맨 앞 초록(원챔) = 최근 내전 10판 + 최근 랭크 10판 합산에서 동일 챔프
+        #   비율 > 51% (분모 = 실제 있는 판수 합산, 최소 표본 제한 없음, 20판 미만도
+        #   포함, 노란 조건과 겹치면 초록 우선) → 노란 = 100+100 합산 20판↑·
+        #   원시 승률 55%↑ 판수순→승률순 → 일반 = 20판↑ 나머지 같은 정렬.
+        #   초록이 없으면 노란→일반으로 앞에서부터 5칸을 채운다. 유미 프리셋은
+        #   기존 most/best 그대로라 이 배열을 쓰지 않는다.
+        _rank_recent10 = (s.get("ahri_rank_recent10") if isinstance(s, dict) else None)
+        if _rank_recent10 is None:
+            try:
+                _rcache = _load_ahri_rank_recent10()
+            except Exception:
+                _rcache = {}
+            _rank_recent10 = (_rcache.get(tnorm(name))
+                              or _rcache.get(tnorm(get_main_name(name))) or [])
+        _recent_cnt = {}
+        _recent_total = 0
+        for r in ((e.get("recent") or [])[-10:] if e else []):
+            _nm = _ahri_champ_key(r.get("champ")) if isinstance(r, dict) else ""
+            if not _nm:
+                continue
+            _recent_total += 1
+            _a = _recent_cnt.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
+            _a["n"] += 1; _a["w"] += 1 if r.get("win") else 0
+        for r in (_rank_recent10 or [])[:10]:
+            if isinstance(r, dict):
+                _raw, _win = r.get("name") or r.get("champ"), r.get("win")
+            elif isinstance(r, (list, tuple)) and len(r) > 2:
+                _raw, _win = r[1], r[2]
+            else:
+                continue
+            _nm = _ahri_champ_key(_raw)
+            if not _nm:
+                continue
+            _recent_total += 1
+            _a = _recent_cnt.setdefault(_nm, {"name": _nm, "n": 0, "w": 0})
+            _a["n"] += 1; _a["w"] += 1 if _win else 0
+        _green_key = ""
+        if _recent_total > 0:
+            for _nm, _a in _recent_cnt.items():
+                if _a["n"] * 100 > 51 * _recent_total:
+                    _green_key = _nm
+                    break
+        def _pick_ent(c, group):
+            ent = _web_champ_brief(c["name"], icon_base)
+            ent.update({"games": int(c["n"]), "count": int(c["n"]),
+                        "wins": int(c["w"]), "losses": int(c["n"]) - int(c["w"]),
+                        "wr": round(100.0 * c["w"] / c["n"], 1) if c["n"] else 0.0,
+                        "winRate": round(100.0 * c["w"] / c["n"], 1) if c["n"] else 0.0,
+                        "group": group})
+            return ent
+        ahri_picks = []
+        if _green_key:
+            # 표시 수치는 100+100 원본(_agg, 20판 필터 전)에서, 없으면 최근 10+10 합산으로
+            ahri_picks.append(_pick_ent(_agg.get(_green_key) or _recent_cnt[_green_key],
+                                        "green"))
+        _cand20 = sorted([c for c in _agg.values()
+                          if c["n"] >= 20 and c["name"] != _green_key],
+                         key=lambda c: (-c["n"], -(c["w"] / c["n"]), c["name"]))
+        _yellow = [c for c in _cand20 if c["w"] * 100 >= 55 * c["n"]]
+        _yellow_keys = {c["name"] for c in _yellow}
+        _normal = [c for c in _cand20 if c["name"] not in _yellow_keys]
+        ahri_picks += [_pick_ent(c, "yellow") for c in _yellow]
+        ahri_picks += [_pick_ent(c, "normal") for c in _normal]
+        ahri_picks = ahri_picks[:5]
         # [v84.41.8b FixCode-0039] 판수는 작은 배지(주라인) 기준 — 선언 주라인
         #   (main_kor) 우선, 선언이 없을 때만 배정 포지션(slot_kor) 폴백.
         lane_games = None
@@ -19132,6 +19630,7 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             "wins": int(e.get("w") or 0) if e else 0,
             "losses": (int(e.get("g") or 0) - int(e.get("w") or 0)) if e else 0,
             "metrics": metrics, "most": most[:5], "best": best[:3], "ahri": ahri[:10],
+            "ahriPicks": ahri_picks,
             "lanes": lanes, "laneSum": lane_sum, "recent": recent, "recentWr": recent_wr,
         }
 
@@ -19181,13 +19680,13 @@ _DEMO_PREVIEW = {"loaded": False, "data": None}
 
 
 def _web_demo_pick_members(pool, size=10):
-    """🧪 [v84.40.2b id 508 아리님 지시] 더미데이터 구성 규칙.
-       (0) [v84.40.12b FixCode-0031①] 아리 프리셋 보유자 우선
-       (1) 솔랭 데이터 있는 멤버부터 (2) 솔랭 티어 높은 순
-       (3) [FixCode-0031③] 주/부포지션 일치 우선 배치 — 주·부가 모두 찬 후보는
-           여유 후보가 있으면 뒤로 미뤄 그 라인이 주/부인 후보가 먼저 들어간다
-           (미뤄진 프리셋 보유자의 자리는 비프리셋이 빼앗지 않는다)
-       (4) 모자란 자리는 내전 기록(games) 가장 많은 멤버로 채운다.
+    """🧪 [v84.42.22b FixCode-0078 아리님 지시] 더미데이터 구성 규칙.
+       (0) 내전 판수(games) 많은 순 상위 size명을 그대로 선발한다
+           (프리셋·솔랭 보유 여부로 상위 판수 멤버가 밀려나지 않는다).
+           판수 동률이면 아리 프리셋 보유 → 솔랭 보유 → 솔랭 티어·LP 높은 순.
+       (1) 선발된 멤버 안에서만 주/부포지션 일치 우선 배치 — 주·부가 모두 찬
+           멤버는 뒤로 미뤄 그 라인이 주/부인 멤버가 먼저 배치된다
+           (배치 순서만 바뀌고 선발 멤버 자체는 바뀌지 않는다).
        pool: 멤버 dict 목록/딕셔너리. 반환: [(멤버, 배치 포지션), ...]"""
     _score = {"CHALLENGER": 90, "GRANDMASTER": 80, "MASTER": 70, "DIAMOND": 60,
               "EMERALD": 50, "PLATINUM": 40, "GOLD": 30, "SILVER": 20,
@@ -19239,9 +19738,11 @@ def _web_demo_pick_members(pool, size=10):
         return out
 
     ordered = sorted(items, key=lambda m: (
-        0 if _preset(m) else 1,               # 프리셋 보유자 우선
+        -int(m.get("games") or 0),            # 내전 판수 많은 순이 1순위
+        0 if _preset(m) else 1,               # 동률이면 프리셋 보유자 우선
         0 if _solo(m) else 1,                 # 그다음 솔랭 보유
-        -_tier(m), -int(m.get("lp") or 0), -int(m.get("games") or 0)))
+        -_tier(m), -int(m.get("lp") or 0)))
+    ordered = ordered[:size]                  # 상위 size명만 선발(배치는 이 안에서)
     picked, used, deferred = [], set(), []
     # 팀당 라인 겹침 방지: size=10이면 블루/레드 각 5라인씩 따로 센다
     per_team = max(1, size // 2) if size >= 2 else size
@@ -19497,6 +19998,9 @@ def _web_demo_dynamic_overlay(out, demo):
                 "champ": None, "records": _m.get("records") or "", "sideWr": "",
                 "streak": 0, "games": _g, "wr": round(_wr, 1),
                 "most": _mem.get("most") or [], "op": _mem.get("best") or [],
+                # [v84.42.01b FixCode-0057] 동적 미리보기 슬롯 ahri 누락 수정 —
+                #   _mem 은 _web_member_details 의 ahri 목록으로 덮어쓴 값이다
+                "ahri": _mem.get("ahri") or [],
             })
         _teams[_side] = dict((demo.get("teams") or {}).get(_side) or {}, slots=_slots)
     out["teams"] = _teams
@@ -19941,7 +20445,7 @@ def _web_snapshot():
     """코어 상태 → 웹 스냅샷. 락은 복사하는 순간에만 짧게 잡는다(게임 중 렉 방지)."""
     if ui_state is None:
         return {"ok": False, "error": "ui_state 없음"}
-    _keys = ("status", "bans", "blue", "red", "pos_synergy", "neg_synergy", "nemesis_synergy",
+    _keys = ("status", "bans", "blue", "red", "spectators", "pos_synergy", "neg_synergy", "nemesis_synergy",
              "blue_win_rate", "red_win_rate", "blue_ban_advice_list", "red_ban_advice_list",
              "draft_advice", "draft_advice_ts", "achievements",
              "ghost")      # 👻 [v84.41 긴급 핫픽스] 코치가 만든 고스트밴픽왕 payload(읽기만 — 계산 없음)
@@ -19953,6 +20457,8 @@ def _web_snapshot():
         _pal = {}
     try:
         _member_detail = _web_member_details(_gui.get("blue"), _gui.get("red"), icon_base="assets/champs")
+        for _nm, _dt in _web_member_details([], _gui.get("spectators") or [], icon_base="assets/champs").items():  # [FixCode-0095] 관전자 상세(티어 정렬용)
+            _member_detail.setdefault(_nm, _dt)
     except Exception:
         _member_detail = {}
     snap = ui_state.build_snapshot(
@@ -20031,6 +20537,10 @@ def _web_apply_settings(patch, save=True):
             except Exception: _mm = 30
             _mm = int(round(_mm / 5.0)) * 5
             APP_CONFIG["minimap_interval"] = max(5, min(60, _mm))
+        elif _k in ("brief_cannon", "brief_crab", "brief_grub",
+                    "brief_herald", "brief_baron", "brief_dragon"):
+            # 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF
+            APP_CONFIG[_k] = bool(_v)
         elif _k in ("minimap_volume", "obj_brief_volume"):
             # 🔊 [2026-12-17 아리 요청 6] 아리 프리셋 미니맵·오브젝트 브리핑 볼륨 0~100
             try: APP_CONFIG[_k] = max(0, min(100, int(round(float(_v)))))

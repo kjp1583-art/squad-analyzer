@@ -146,7 +146,7 @@
         <!-- 🎨 [아리 요청 129] 대기실 인원 리스트 뷰 (+ 하단 6지표 육각형 레이더) -->
         <div class="side-view" id="viewLobby">
           <div class="lobby-head">
-            <b>롤 대기실</b><span id="lobbyCount">0명 접속</span><button class="lobby-tier-toggle" id="lobbyTierToggle" type="button" aria-pressed="false" hidden>아리티어</button>
+            <b>롤 대기실</b><span id="lobbyCount">0명 접속</span>
           </div>
           <!-- 🎯 [15차 id 229] 하위 탭 — 라인 5개(하나만 선택 · 재클릭 해제) + '주라인'(겹쳐 켜기) -->
           <div class="lobby-subtabs" id="lobbyLanes" role="group" aria-label="대기실 라인 필터">
@@ -167,7 +167,6 @@
               </button>
             </header>
             <svg class="radar radar-hex" id="radar6" viewBox="0 0 320 190" role="img" aria-label="전투력 지표"></svg>
-            <p class="radar-hint" id="radar6Hint">멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균(50%) · 바깥 테두리 10명 중 1위(100%)</p>
             <div class="radar-tabs" id="radar6Tabs" role="tablist" aria-label="전투력 지표 전환" hidden>
               <button class="radar-tab is-on" type="button" role="tab" aria-selected="true" data-radar-tab="hex">전투력 지표</button>
               <button class="radar-tab" type="button" role="tab" aria-selected="false" data-radar-tab="line">라인별 전투력 지표</button>
@@ -254,7 +253,6 @@
 
       <section class="set-block" data-set-tab="screen">
         <h3>화면 모드</h3>
-        <p class="hint">저사양 모드는 지금의 가벼운 tkinter 화면으로 열려 브라우저 메모리를 쓰지 않아요.</p>
         <div class="segmented" id="modeSeg">
           <button data-mode="web">일반 모드 (웹 UI)</button>
           <button data-mode="low">저사양 모드 (tkinter)</button>
@@ -270,10 +268,14 @@
           <input type="checkbox" id="setAnim" checked>
           <i class="switch"></i>
         </label>
-        <p class="hint">끄면 글로우·트랜지션 애니메이션을 멈춰요(사양 절약). 화면 두께·불투명도는 켜든 끄든 같아요.</p>
       </section>
 
-      <section class="set-block" data-set-tab="bgm">
+      <section class="set-block art-card" data-set-tab="bgm" data-art-card="ahri">
+        <button type="button" class="art-thumb" id="ahriArtThumb" aria-pressed="false" aria-label="아리 일러스트 선택">
+          <img src="assets/ahri_poster.jpg" alt="아리 일러스트 미리보기">
+          <span class="art-thumb-badge">선택됨</span>
+        </button>
+        <div class="art-card-main">
         <h3>아리 일러스트</h3>
         <label class="switch-row">
           <span>오른쪽 패널 아리 배경</span>
@@ -294,9 +296,15 @@
         </div>
         <audio id="ahriBgm" src="assets/ahri_bgm.mp3" loop preload="auto"></audio>
         <p class="hint">기본은 꺼짐 — 오른쪽 패널이 깔끔한 단색 배경으로 정리돼요. 켜면 아리 일러스트(움직임)가 다시 보입니다. BGM 은 일러스트가 켜져 있는 동안 반복 재생돼요.</p>
+        </div>
       </section>
 
-      <section class="set-block" data-set-tab="bgm">
+      <section class="set-block art-card" data-set-tab="bgm" data-art-card="yuumi">
+        <button type="button" class="art-thumb" id="yuumiArtThumb" aria-pressed="false" aria-label="유미 일러스트 선택">
+          <video src="assets/lol-yuumi-v2-loop.mp4" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1"></video>
+          <span class="art-thumb-badge">선택됨</span>
+        </button>
+        <div class="art-card-main">
         <h3>유미 일러스트</h3>
         <label class="switch-row">
           <span>오른쪽 패널 유미 배경</span>
@@ -317,6 +325,7 @@
         </div>
         <audio id="yuumiBgm" src="assets/An_Eternal_Breath_Instrumental_MapleStory_Symphony_in_Budapest___-_NECORD_MUSIC.mp3" loop preload="auto"></audio>
         <p class="hint">기본은 꺼짐 — 켜면 유미 일러스트(확대된 영상)가 오른쪽 패널에 보이고 노래가 반복 재생돼요. 아리 일러스트와 동시에 켜지지 않아요.</p>
+        </div>
       </section>
 
       <section class="set-block" data-set-tab="screen">
@@ -348,14 +357,6 @@
         <input type="range" id="setFont" min="80" max="140" step="5" value="100">
       </section>
 
-      <section class="set-block" data-set-tab="display">
-        <h3>대기실 모스트</h3>
-        <div class="segmented small" id="posSeg">
-          <button data-pos="1">현재 포지션</button>
-          <button data-pos="0">전체 라인</button>
-        </div>
-      </section>
-
       <section class="set-block" data-set-tab="voice">
         <h3>보이스 팩</h3>
         <div class="segmented small four" id="voiceSeg">
@@ -366,14 +367,12 @@
         </div>
         <div class="voice-preview">
           <button class="ghost sm" id="voicePreviewBtn">▶ 미리듣기</button>
-          <span class="voice-now">보이스 팩을 고르면 짧게 들려드려요</span>
         </div>
       </section>
 
       <section class="set-block" data-set-tab="voice">
         <h3>보이스 팩 볼륨 <output id="voiceVolOut">100%</output></h3>
         <input type="range" id="setVoiceVol" min="0" max="100" step="5" value="100">
-        <p class="hint">미리듣기와 인게임 브리핑 음성에 함께 적용돼요. 0%는 음소거입니다.</p>
       </section>
 
       <section class="set-block" data-set-tab="voice">
@@ -402,15 +401,48 @@
           <input type="checkbox" id="setMinimap">
           <i class="switch"></i>
         </label>
-        <p class="hint">켜면 인게임 중 설정한 간격마다 "미니맵." 하고 짚어 드려요. 기본은 꺼짐이에요.</p>
       </section>
 
       <!-- 🗺 [2026-12-17 아리 요청 7] 아래 슬라이더 3개는 브리핑 프리셋이 '아리'일 때만 보인다 -->
       <div class="ari-only" id="ariBriefOnly" hidden>
+        <!-- 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF(기본 켬) -->
+        <section class="set-block" data-set-tab="voice">
+        <h3>브리핑 항목</h3>
+          <label class="switch-row">
+            <span>대포라인 브리핑</span>
+            <input type="checkbox" id="setBriefCannon" data-brief-item="brief_cannon" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>바위게 브리핑</span>
+            <input type="checkbox" id="setBriefCrab" data-brief-item="brief_crab" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>유충 브리핑</span>
+            <input type="checkbox" id="setBriefGrub" data-brief-item="brief_grub" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>전령 브리핑</span>
+            <input type="checkbox" id="setBriefHerald" data-brief-item="brief_herald" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>바론 브리핑</span>
+            <input type="checkbox" id="setBriefBaron" data-brief-item="brief_baron" checked>
+            <i class="switch"></i>
+          </label>
+          <label class="switch-row">
+            <span>용 브리핑</span>
+            <input type="checkbox" id="setBriefDragon" data-brief-item="brief_dragon" checked>
+            <i class="switch"></i>
+          </label>
+        </section>
+
         <section class="set-block" data-set-tab="voice">
         <h3>미니맵 브리핑 간격 <output id="minimapIntOut">30초</output></h3>
           <input type="range" id="setMinimapInt" min="5" max="60" step="5" value="30">
-          <p class="hint">5~60초 · 5초 단위 · 기본 30초 · 0:45부터 · 오브젝트 앞뒤 5초는 패스</p>
         </section>
 
         <section class="set-block" data-set-tab="voice">
@@ -421,7 +453,6 @@
         <section class="set-block" data-set-tab="voice">
         <h3>오브젝트 브리핑 볼륨 <output id="objVolOut">100%</output></h3>
           <input type="range" id="setObjVol" min="0" max="100" step="5" value="100">
-          <p class="hint">보이스 팩 볼륨 기준 · 0%는 음소거</p>
         </section>
       </div>
       </div>
@@ -437,7 +468,16 @@
           <button data-start="memo">메모</button>
           <button data-start="none">없음(닫힘)</button>
         </div>
-        <p class="hint" id="startTabHint">분석기를 켤 때 오른쪽 패널에서 처음 열 탭이에요. '없음(닫힘)'은 빈 화면으로 시작해요.</p>
+      </section>
+
+      <!-- [v84.42.19b FixCode-0076] '표시·데이터' 순서: 표시 데이터 프리셋 → 시작 시 오른쪽 화면 탭 → 대기실 모스트.
+           [v84.42.33b FixCode-0092] 아리 데이터 프리셋 선택 시 대기실 모스트 섹션 숨김(아리 지시 id 785 확인 완료). -->
+      <section class="set-block" data-set-tab="display" id="mostBlock">
+        <h3>대기실 모스트</h3>
+        <div class="segmented small" id="posSeg">
+          <button data-pos="1">현재 포지션</button>
+          <button data-pos="0">전체 라인</button>
+        </div>
       </section>
 
       <!-- 🖥 [23차 id 287] 창 크기 프리셋 5개 — 최소 크기(1024×576) · 1280×720 · 1600×900 ·
@@ -452,7 +492,6 @@
           <button data-win="1920x1080">1920×1080</button>
           <button data-win="max">최대 크기</button>
         </div>
-        <p class="hint" id="winHint">최소 크기 1024×576 · 1280×720 · 1600×900 · 1920×1080 · 최대 크기는 전체 화면</p>
       </section>
 
       <!-- 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 — config.json `coach_token`(기존 설정 창과 같은 값).
@@ -464,16 +503,13 @@
           <button class="ghost sm" id="proTokenSave" type="button">토큰 저장</button>
           <button class="ghost sm" id="proTokenClear" type="button">지우기</button>
         </div>
-        <p class="hint" id="proHint">디스코드 <b>/구독</b> 토큰을 넣으면 내 밴·픽 차례에 AI 추천이 떠요(호스트는 비워도 됩니다). 토큰은 이 PC의 config.json 에만 저장되고, 화면에는 등록 여부·끝 4자리만 보여요.</p>
       </section>
 
       <section class="set-block" data-set-tab="advanced">
         <h3>기본값으로</h3>
         <button class="ghost" id="resetSettingsBtn">기본값으로 돌아가기</button>
-        <p class="hint">테마 색·글자 크기·애니메이션·아리 일러스트·보이스 팩·볼륨·미니맵 브리핑 등 일반 모드 설정을 처음 기본값으로 되돌려요. 화면 모드는 바뀌지 않아요.</p>
       </section>
 
-      <p class="drawer-foot" id="drawerFoot">바꿀 값은 화면에 먼저 미리 보여 드려요. 아래 <b>설정 저장</b> 을 눌러야 config.json 에 저장됩니다.</p>
       <p class="legal-note" id="legalNote">SQUAD.GG isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
     </div>
     </div>

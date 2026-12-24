@@ -57,8 +57,10 @@ def parse_participant(match_json, puuid):
 
 
 def parse_participant_detail(match_json, puuid):
-    """[v84.38.14b id 455-2] match-v5 상세 → {champ, win, pos, year} 또는 None.
-       pos = teamPosition(TOP~UTILITY) · year = gameCreation 의 KST 연도 (올해/작년 구분용)."""
+    """[v84.38.14b id 455-2] match-v5 상세 → {champ, win, pos, year, ts} 또는 None.
+       pos = teamPosition(TOP~UTILITY) · year = gameCreation 의 KST 연도 (올해/작년 구분용).
+       [v84.42.01b FixCode-0057] ts = gameCreation(ms) 원값 — 최근 랭크 10판을
+       솔랭+자랭 합산 시간순으로 자르기 위해 6번째 칸에 함께 저장한다."""
     try:
         info = (match_json or {}).get("info", {}) or {}
         parts = info.get("participants") or []
@@ -72,16 +74,26 @@ def parse_participant_detail(match_json, puuid):
             pos = str(p.get("teamPosition") or "").strip().upper()
             if pos not in POS_OK:
                 pos = ""
+            try:
+                ts = int(info.get("gameCreation") or 0)
+            except Exception:
+                ts = 0
             return {"champ": champ, "win": bool(p.get("win")), "pos": pos,
-                    "year": kst_year(info.get("gameCreation"))}
+                    "year": kst_year(info.get("gameCreation")), "ts": ts}
     return None
 
 
 def _fresh_row(mid, v):
-    """새로 받은 상세값(dict 또는 tuple) → 저장 행 [mid, champ, win, pos, year]."""
+    """새로 받은 상세값(dict 또는 tuple) → 저장 행 [mid, champ, win, pos, year, ts].
+       [v84.42.01b FixCode-0057] 6번째 칸 ts = gameCreation(ms). tuple 경로는
+       (champ, win, pos, year, ts) 순서이며 뒤 칸이 없으면 기존 길이 그대로 둔다."""
     if isinstance(v, dict):
+        try:
+            ts = int(v.get("ts") or 0)
+        except Exception:
+            ts = 0
         return [str(mid), str(v.get("champ") or ""), 1 if v.get("win") else 0,
-                str(v.get("pos") or ""), int(v.get("year") or 0)]
+                str(v.get("pos") or ""), int(v.get("year") or 0), ts]
     try:
         v = list(v)
     except Exception:
@@ -93,6 +105,9 @@ def _fresh_row(mid, v):
         row.append(str(v[2] or ""))
     if len(v) > 3:
         try: row.append(int(v[3] or 0))
+        except Exception: row.append(0)
+    if len(v) > 4:
+        try: row.append(int(v[4] or 0))
         except Exception: row.append(0)
     return row
 
@@ -122,12 +137,54 @@ def row_has_detail(row):
         return False
 
 
+def row_ts(row):
+    """[v84.42.01b FixCode-0057] 6번째 칸 gameCreation(ms). 없으면 0(5열 레거시)."""
+    try:
+        return int(row[5]) if len(row) > 5 and row[5] else 0
+    except Exception:
+        return 0
+
+
+def row_has_ts(row):
+    """[v84.42.01b FixCode-0057] gameCreation 까지 저장된 6열 행인지."""
+    return row_ts(row) > 0
+
+
+def match_id_num(mid):
+    """[v84.42.01b FixCode-0057] 'KR_12345' → 12345. 파싱 불가면 0(원래 순서 유지용)."""
+    try:
+        return int(str(mid).rsplit("_", 1)[-1])
+    except Exception:
+        return 0
+
+
+def sorted_recent(rows, limit=None):
+    """[v84.42.01b FixCode-0057] 최근 판 목록을 시간순(최신 먼저)으로 정렬한다.
+       ts(gameCreation)>0 행은 ts 내림차순, ts 없는 레거시 행은 그 뒤에
+       KR_ matchId 숫자 내림차순(같으면 원래 순서)으로 둔다 — 백필 전·중간
+       과도기에도 예외 없이 근사 순서를 보장한다."""
+    def _key(item):
+        i, row = item
+        ts = row_ts(row)
+        if ts:
+            return (0, -ts, i)
+        try:
+            mid = row[0]
+        except Exception:
+            mid = ""
+        return (1, -match_id_num(mid), i)
+    out = [row for _i, row in sorted(enumerate(rows or []), key=_key)]
+    return out[:limit] if limit is not None else out
+
+
 def merge_recent(existing, fresh_ids_in_order, fetched, limit=RECENT_LIMIT):
     """기존 [[matchId, champ, win], ...](최신순)에 새 판을 합쳐 최근 limit판만 남긴다.
 
     fresh_ids_in_order: API가 준 최신순 matchId 목록(솔랭+자랭 합산 정렬 전제 아님 —
     호출부가 두 큐를 번갈아 합친 순서). fetched: {matchId: (champ, win)}.
     이미 아는 판은 기존 값을 재사용하고, 모르는 판은 fetched에 있을 때만 넣는다.
+    [v84.42.01b FixCode-0057] 합친 결과는 sorted_recent 로 시간순 정렬 후 자른다
+    (ts>0 내림차순 → ts 없는 레거시는 KR_ 숫자 내림차순 보조 정렬).
     """
     known = {}
     for row in existing or []:
@@ -169,7 +226,8 @@ def merge_recent(existing, fresh_ids_in_order, fetched, limit=RECENT_LIMIT):
                 out.append(known[mid])
                 if len(out) >= limit:
                     break
-    return out[:limit]
+    # [v84.42.01b FixCode-0057] 인터리브 순서 그대로 저장하지 않고 시간순으로 정렬해 자른다
+    return sorted_recent(out, limit)
 
 
 def aggregate(recent):
@@ -263,12 +321,16 @@ def fetch_recent(get, puuid, existing, budget, routing="asia", sleep=lambda s: N
 
     반환 (recent, used, stopped): used=상세 조회 횟수, stopped=429 등으로 중단 여부.
     이미 아는 matchId는 상세를 다시 받지 않는다(증분). budget 안에서만 상세를 받는다.
+    [v84.42.01b FixCode-0057] gameCreation(ts)이 없는 기존 5열 행도 1회 소급
+    백필 대상이라 '아는 판'에서 뺀다 — 429·예산 소진 시 그 회차는 기존 행을
+    보존하고 stopped=True 로 즉시 중단해 다음 회차에서 이어서 백필한다.
     """
     known_ids = set()
     for row in existing or []:
         try:
             # [v84.38.16b id 478] pos·year 가 없는 예전 행은 '아는 판'에서 빼 상세를 다시 받는다
-            if row_has_detail(row):
+            # [v84.42.01b FixCode-0057] ts 없는 5열 행도 백필 대상이라 함께 뺀다
+            if row_has_detail(row) and row_has_ts(row):
                 known_ids.add(str(row[0]))
         except Exception:
             pass
@@ -287,8 +349,8 @@ def fetch_recent(get, puuid, existing, budget, routing="asia", sleep=lambda s: N
         except Exception:
             ids_by_queue.append([])
         sleep(0.05)
-    # 두 큐 최신순 목록을 번갈아 합친다(정확한 시간순은 상세의 gameCreation이 있어야
-    # 알지만, 최근 100판 경계에서만 미세하게 어긋나는 수준이라 번갈아 합치기로 충분).
+    # 두 큐 최신순 목록을 번갈아 합친다(후보 수집 순서일 뿐 — 최종 저장 순서는
+    # [v84.42.01b FixCode-0057] merge_recent 가 gameCreation 시간순으로 다시 정렬한다).
     merged_ids, seen = [], set()
     for i in range(RECENT_LIMIT):
         for ids in ids_by_queue:

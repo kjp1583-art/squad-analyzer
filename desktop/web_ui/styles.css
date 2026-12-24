@@ -64,6 +64,17 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   box-shadow:0 0 0 1px color-mix(in srgb, var(--cyan) 70%, transparent),
              0 0 18px color-mix(in srgb, var(--cyan) 45%, transparent),
              inset 0 0 14px color-mix(in srgb, var(--cyan) 25%, transparent)}
+/* 🦊 [v84.42.37b FixCode-0096] 상단 토글 아리티어=노란기 섞은 주황(#f59e0b, 전투력 알약과 동일) / 내부티어=초록 (아리 프리셋+PRO) */
+.tab.is-active.is-ahri-tier{
+  background:linear-gradient(180deg, color-mix(in srgb, #f59e0b 34%, transparent), color-mix(in srgb, #f59e0b 12%, transparent));
+  box-shadow:0 0 0 1px color-mix(in srgb, #f59e0b 78%, transparent),
+             0 0 18px color-mix(in srgb, #f59e0b 50%, transparent),
+             inset 0 0 14px color-mix(in srgb, #f59e0b 28%, transparent)}
+.tab.is-active.is-inner-tier{
+  background:linear-gradient(180deg, color-mix(in srgb, #22c55e 30%, transparent), color-mix(in srgb, #22c55e 10%, transparent));
+  box-shadow:0 0 0 1px color-mix(in srgb, #22c55e 74%, transparent),
+             0 0 18px color-mix(in srgb, #22c55e 46%, transparent),
+             inset 0 0 14px color-mix(in srgb, #22c55e 26%, transparent)}
 .tab-flame{width:9px; height:14px; flex:0 0 auto; opacity:.5;
   background:linear-gradient(180deg, var(--accent-h), color-mix(in srgb, var(--accent) 30%, transparent));
   clip-path:polygon(50% 0%, 76% 38%, 66% 100%, 34% 100%, 24% 38%);
@@ -204,15 +215,14 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
    숫자는 선 바로 위(bottom 1→7px)에 올렸다. 선 위 6px, 숫자 아래 7px = 1px 띄움 */
 .wrline{position:absolute; left:76px; right:46px; bottom:4px; height:2px; border-radius:2px; overflow:hidden;
   background:color-mix(in srgb, var(--line) 80%, transparent)}
-/* [12차 id 209-2 → 14차 id 222] 승률 % 는 트랙 끄트머리가 아니라 **채워진 바가 끝나는 지점**을 따라간다
-   · 블루: 왼쪽에서 자라므로 끝점 = 76px + (트랙폭 × 승률)
-   · 레드: 오른쪽에서 자라므로 끝점 = 46px + (트랙폭 × (100-승률))
-   · 양 끝(0%·100%)에서도 카드 밖으로 나가지 않게 clamp 로 가둔다 */
-.wrpct{position:absolute; bottom:7px; right:auto; min-width:0; text-align:center; transform:translateX(-50%);
-  left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px));
+/* [v84.42.42b FixCode-0101] 승률 %를 가로줄 위가 아니라 가로줄 옆에 배치:
+   · 블루는 트랙 시작(76px) 왼쪽 옆, 레드는 트랙 끝(100%-76px) 오른쪽 옆
+   · 세로는 가로줄(bottom:4px·높이 2px) 중심과 같은 높이(bottom:0)
+   · 바 방향·트랙 여백·좌우 대칭(FixCode-0082/0068)은 그대로 유지 */
+.wrpct{position:absolute; bottom:0; right:auto; min-width:0; text-align:right; transform:translateX(-100%);
+  left:72px;
   font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.1px; line-height:1;
-  color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap;
-  transition:left .5s ease}
+  color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap}
 .wrpct.is-empty{opacity:.45; font-weight:700}
 .wrline i{display:block; height:100%; width:0; background:linear-gradient(90deg, color-mix(in srgb, var(--blue) 40%, transparent), var(--blue));
   box-shadow:0 0 8px var(--blue); transition:width .5s ease}
@@ -251,8 +261,8 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
 .team-red .slot .tools{direction:rtl}
 .team-red .slot .tools .tool{direction:ltr}
 .team-red .slot .wrline{left:46px; right:76px}
-.team-red .slot .wrpct{right:auto; text-align:center; transform:translateX(-50%);
-  left:clamp(24px, calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100), calc(100% - 40px))}
+.team-red .slot .wrpct{right:auto; text-align:left; transform:none;
+  left:calc(100% - 72px)}
 .team-red .slot .wrline i{margin-left:auto;
   background:linear-gradient(270deg, color-mix(in srgb, var(--red) 40%, transparent), var(--red))}
 /* ⚔️ [v84.38.14b id 448] 레드팀 카드도 [전투력] [전적] [포지션] 순 — 블루팀 [포지션] [전적] [전투력] 과 완벽한 거울 대칭 */
@@ -456,6 +466,27 @@ html[data-preset="ahri"] .bubble{display:none !important}
 .bgm-ico{font-size:calc(10.5px * var(--fs)); color:var(--sub)}
 .bgm-bar input[type=range].bgm-vol{width:74px; flex:0 0 auto}
 .bgm-vlab{font-size:calc(10px * var(--fs)); color:var(--mut); font-variant-numeric:tabular-nums; min-width:28px}
+/* [v84.42.04b FixCode-0060] 배경·BGM 탭 일러스트 썸네일 미리보기 카드 — 미리보기 영역만 */
+/* [v84.42.41b FixCode-0100] 아리·유미 일러스트 카드 세로 정렬(1열 상하 스택) + 첨부 이미지 형태 미리보기(왼쪽 세로형 썸네일·오른쪽 본문) */
+.art-card{display:flex; flex-direction:row; gap:14px; align-items:stretch; padding:12px; border:1px solid var(--line);
+  border-radius:14px; background:color-mix(in srgb, var(--card) 55%, transparent); transition:.15s}
+.art-card.is-on{border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 22%, transparent)}
+.art-thumb{position:relative; flex:0 0 96px; width:96px; min-height:144px; aspect-ratio:2/3; padding:0; overflow:hidden;
+  appearance:none; cursor:pointer; font-family:inherit; border:1px solid var(--line-strong); border-radius:11px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, var(--bg)), var(--bg))}
+.art-thumb img, .art-thumb video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none}
+.art-thumb:hover{border-color:var(--accent)}
+.art-thumb:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.art-thumb-badge{position:absolute; top:6px; right:6px; display:none; padding:2px 7px; border-radius:999px;
+  font-size:9.5px; font-weight:800; color:var(--text); background:color-mix(in srgb, var(--accent) 72%, transparent)}
+.art-card.is-on .art-thumb-badge{display:block}
+.art-card-main{flex:1 1 auto; min-width:0}
+.art-card-main h3{display:flex; align-items:center; gap:7px}
+.art-card-main h3::before{content:""; flex:0 0 auto; width:13px; height:13px; border-radius:50%;
+  border:2px solid var(--mut); box-sizing:border-box}
+.art-card.is-on .art-card-main h3::before{border-color:var(--accent);
+  background:radial-gradient(circle, var(--accent-h) 0 4px, transparent 5px)}
+@media (max-width:560px){ .art-thumb{flex-basis:72px; width:72px; min-height:108px} }
 .swatches{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px}
 .swatch{cursor:pointer; border-radius:10px; overflow:hidden; border:2px solid var(--line); background:var(--bg); padding:0; text-align:left}
 .swatch.on{border-color:var(--accent); box-shadow:0 0 14px color-mix(in srgb, var(--accent) 45%, transparent)}
@@ -559,7 +590,7 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
   .slot{padding:7px 11px 9px}
   .team-head{padding-bottom:6px}
   /* [16차 id 240] 카드가 낮아지면 글씨가 픽 아이콘에 붙으므로 그만큼만 살짝 줄인다 */
-  .wrpct{font-size:calc(9.5px * var(--fs)); bottom:7px}
+  .wrpct{font-size:calc(9.5px * var(--fs)); bottom:0}
 }
 @media (max-width:1280px){
   .brand-text{display:none}
@@ -606,9 +637,8 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
   .lobby-row{flex:0 0 auto; min-height:32px; padding:2px 9px}
   .lobby-row .rr-id{overflow:hidden}
 
-  /* 6지표 레이더 — 안내문은 두 줄까지만(카드가 밖으로 밀리지 않게) */
+  /* 6지표 레이더 */
   .radar-card{padding:6px 9px 5px}
-  .radar-hint{font-size:calc(8px * var(--fs)); line-height:1.35}
   .radar-hex{max-height:132px}
   .lane-wr .lw{padding:2px 2px 3px}
 
@@ -883,7 +913,7 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
    🦊 [v84.40.11b FixCode-0023·0026 → v84.40.12b FixCode-0029] 아리티어·아리전용전투력 —
    메인 카드(블루/레드) 및 동일 배지 스타일 적용처의 아리티어는 박스 안 빈 색
    (투명·테두리형) + 티어 글자색(0 보라·1 빨강·2 파랑·3 노랑·4 초록).
-   대기실 인원 리스트(.rr-inner.ahri, popup.css)는 기존 채움 디자인 유지.
+   [v84.42.28b FixCode-0087] 대기실 인원 리스트(.rr-inner.ahri, popup.css)도 동일 디자인.
    배지가 하나 더 붙어도 이름만 줄어들게(.name flex shrink) 칸을 지킨다.
    ══════════════════════════════════════════════════════════════ */
 .name{min-width:0; flex:0 1 auto}
@@ -896,18 +926,18 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .itier.ahri.ahri-t4{color:#22a06b}
 .itier.ahri.is-nopreset{color:var(--mut); font-weight:700;
   border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
-.power-pill.ahri{border-color:#9333ea;
-  background:linear-gradient(180deg, color-mix(in srgb, #a855f7 38%, transparent),
-    color-mix(in srgb, #db2777 20%, transparent));
-  box-shadow:0 0 10px color-mix(in srgb, #a855f7 40%, transparent),
+.power-pill.ahri{border-color:#d97706; /* [v84.42.37b FixCode-0096] 아리티어 활성 전투력 상자 노란기 섞은 주황색 */
+  background:linear-gradient(180deg, color-mix(in srgb, #f59e0b 38%, transparent),
+    color-mix(in srgb, #fbbf24 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #f59e0b 40%, transparent),
     inset 0 1px 0 rgba(255,255,255,.14)}
-.power-pill.ahri i{color:#e9d5ff; text-shadow:0 0 8px color-mix(in srgb, #a855f7 80%, transparent)}
-.team-red .power-pill.ahri{border-color:#9333ea;
-  background:linear-gradient(180deg, color-mix(in srgb, #a855f7 38%, transparent),
-    color-mix(in srgb, #db2777 20%, transparent));
-  box-shadow:0 0 10px color-mix(in srgb, #a855f7 40%, transparent),
+.power-pill.ahri i{color:#fbbf24; text-shadow:0 0 8px color-mix(in srgb, #f59e0b 80%, transparent)}
+.team-red .power-pill.ahri{border-color:#d97706; /* [v84.42.37b FixCode-0096] 아리티어 활성 전투력 상자 노란기 섞은 주황색 */
+  background:linear-gradient(180deg, color-mix(in srgb, #f59e0b 38%, transparent),
+    color-mix(in srgb, #fbbf24 20%, transparent));
+  box-shadow:0 0 10px color-mix(in srgb, #f59e0b 40%, transparent),
     inset 0 1px 0 rgba(255,255,255,.14)}
-.team-red .power-pill.ahri i{color:#e9d5ff}
+.team-red .power-pill.ahri i{color:#fbbf24}
 .tp-team li i.tp-ahri,.tp-cap .tp-ahri{font-weight:800; border-radius:5px;
   padding:1px 5px; background:transparent;
   border:1px solid color-mix(in srgb, currentColor 70%, transparent)}
