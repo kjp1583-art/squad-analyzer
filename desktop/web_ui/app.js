@@ -631,7 +631,7 @@
     if (!key) return;
     const current = slotEl.dataset.pos || 'NONE';
     const menu = document.createElement('div');
-    menu.className = 'pos-menu';
+    menu.className = 'pos-menu' + (side === 'red' ? ' is-red' : ''); // [v84.43.10b FixCode-0111] 레드 메뉴 팀 색
     menu.setAttribute('role', 'menu');
     POS_MENU.forEach(([pos, label]) => {
       const b = document.createElement('button');
@@ -650,7 +650,9 @@
     posMenuEl = menu;
     const r = slotEl.getBoundingClientRect();
     const mw = menu.offsetWidth, mh = menu.offsetHeight;
-    menu.style.left = Math.max(6, Math.min(r.left, window.innerWidth - mw - 6)) + 'px';
+    // [v84.43.10b FixCode-0111] 레드는 포지션 마크 쪽(오른쪽 끝 r.right) 정렬, 블루는 왼쪽(r.left) 유지
+    const anchorLeft = side === 'red' ? r.right - mw : r.left;
+    menu.style.left = Math.max(6, Math.min(anchorLeft, window.innerWidth - mw - 6)) + 'px';
     menu.style.top = Math.max(6, Math.min(r.top, window.innerHeight - mh - 6)) + 'px';
   }
   document.addEventListener('click', (e) => {
