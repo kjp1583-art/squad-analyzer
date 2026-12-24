@@ -215,11 +215,12 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
    숫자는 선 바로 위(bottom 1→7px)에 올렸다. 선 위 6px, 숫자 아래 7px = 1px 띄움 */
 .wrline{position:absolute; left:76px; right:46px; bottom:4px; height:2px; border-radius:2px; overflow:hidden;
   background:color-mix(in srgb, var(--line) 80%, transparent)}
-/* [v84.42.42b FixCode-0101] 승률 %를 가로줄 위가 아니라 가로줄 옆에 배치:
+/* [v84.43.08b FixCode-0109] 승률 %를 가로줄보다 살짝 아래로 처져 보여 bottom:0→3px로 조금 위로.
+   [v84.42.42b FixCode-0101] 승률 %를 가로줄 위가 아니라 가로줄 옆에 배치:
    · 블루는 트랙 시작(76px) 왼쪽 옆, 레드는 트랙 끝(100%-76px) 오른쪽 옆
    · 세로는 가로줄(bottom:4px·높이 2px) 중심과 같은 높이(bottom:0)
    · 바 방향·트랙 여백·좌우 대칭(FixCode-0082/0068)은 그대로 유지 */
-.wrpct{position:absolute; bottom:0; right:auto; min-width:0; text-align:right; transform:translateX(-100%);
+.wrpct{position:absolute; bottom:3px; right:auto; min-width:0; text-align:right; transform:translateX(-100%);
   left:72px;
   font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.1px; line-height:1;
   color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap}
@@ -584,7 +585,7 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
   .slot{padding:7px 11px 9px}
   .team-head{padding-bottom:6px}
   /* [16차 id 240] 카드가 낮아지면 글씨가 픽 아이콘에 붙으므로 그만큼만 살짝 줄인다 */
-  .wrpct{font-size:calc(9.5px * var(--fs)); bottom:0}
+  .wrpct{font-size:calc(9.5px * var(--fs)); bottom:3px}
 }
 @media (max-width:1280px){
   .brand-text{display:none}

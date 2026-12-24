@@ -483,8 +483,32 @@
   const DRAG_THRESHOLD_PX = 6;
   let dragState = null;
   let suppressRoleClickUntil = 0;
+  // [v84.43.08b 세션 47] 드래그 직후 합성 click 1회 소비 — 캡처 단계에서 차단해
+  // 상세 팝업(popup.js 위임)·포지션 메뉴·도구 버튼이 같이 열리는 것을 막는다.
+  // 300ms 만료는 click이 발생하지 않는 경우(취소·포커스 이탈)의 안전망.
+  let suppressNextClick = false;
+  let suppressNextClickUntil = 0;
+  function armSuppressNextClick() {
+    suppressNextClick = true;
+    suppressNextClickUntil = Date.now() + 300;
+    suppressRoleClickUntil = suppressNextClickUntil;
+  }
+  document.addEventListener('click', (e) => {
+    if (!suppressNextClick) return;
+    suppressNextClick = false;   // 1회 소비 — 두 번째 정상 클릭은 통과
+    if (Date.now() > suppressNextClickUntil) return;   // 만료된 안전망은 통과
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   function dragCleanup() {
     if (!dragState) return;
+    if (dragState.pointerId != null) {
+      try {
+        if (dragState.el.hasPointerCapture(dragState.pointerId)) {
+          dragState.el.releasePointerCapture(dragState.pointerId);
+        }
+      } catch (err) {}
+    }
     dragState.el.classList.remove('is-dragging');
     dragState.el.style.transform = '';
     dragState.el.style.zIndex = '';
@@ -509,6 +533,7 @@
         closePosMenu();
         el.classList.add('is-dragging');
         el.style.zIndex = '60';
+        dragState.pointerId = e.pointerId;
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       }
       el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
@@ -528,7 +553,7 @@
       const st = dragState;
       dragCleanup();
       if (!st.active) return;                  // <6px — 클릭(포지션 메뉴) 그대로
-      suppressRoleClickUntil = Date.now() + 300;   // 드래그 뒤 click으로 메뉴 열리는 것 방지
+      armSuppressNextClick();   // 드래그 뒤 합성 click 1회 차단(세션 47)
       if (cancelled || !st.target) return;     // ESC 취소·무효 드롭 no-op
       applyManualDrag(st.side, st.idx, st.target.dataset.side,
                       Number(st.target.dataset.idx || 0));
@@ -538,7 +563,7 @@
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && dragState && dragState.active) {
-      suppressRoleClickUntil = Date.now() + 300;
+      armSuppressNextClick();
       dragCleanup();                           // ESC 취소 — manualDirty 미전환
     }
   });
