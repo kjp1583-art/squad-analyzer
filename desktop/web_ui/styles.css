@@ -215,11 +215,12 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
    숫자는 선 바로 위(bottom 1→7px)에 올렸다. 선 위 6px, 숫자 아래 7px = 1px 띄움 */
 .wrline{position:absolute; left:76px; right:46px; bottom:4px; height:2px; border-radius:2px; overflow:hidden;
   background:color-mix(in srgb, var(--line) 80%, transparent)}
-/* [v84.42.42b FixCode-0101] 승률 %를 가로줄 위가 아니라 가로줄 옆에 배치:
+/* [v84.43.08b FixCode-0109] 승률 %를 가로줄보다 살짝 아래로 처져 보여 bottom:0→3px로 조금 위로.
+   [v84.42.42b FixCode-0101] 승률 %를 가로줄 위가 아니라 가로줄 옆에 배치:
    · 블루는 트랙 시작(76px) 왼쪽 옆, 레드는 트랙 끝(100%-76px) 오른쪽 옆
    · 세로는 가로줄(bottom:4px·높이 2px) 중심과 같은 높이(bottom:0)
    · 바 방향·트랙 여백·좌우 대칭(FixCode-0082/0068)은 그대로 유지 */
-.wrpct{position:absolute; bottom:0; right:auto; min-width:0; text-align:right; transform:translateX(-100%);
+.wrpct{position:absolute; bottom:3px; right:auto; min-width:0; text-align:right; transform:translateX(-100%);
   left:72px;
   font-size:calc(10.5px * var(--fs)); font-weight:800; letter-spacing:.1px; line-height:1;
   color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap}
@@ -480,12 +481,8 @@ html[data-preset="ahri"] .bubble{display:none !important}
 .art-thumb-badge{position:absolute; top:6px; right:6px; display:none; padding:2px 7px; border-radius:999px;
   font-size:9.5px; font-weight:800; color:var(--text); background:color-mix(in srgb, var(--accent) 72%, transparent)}
 .art-card.is-on .art-thumb-badge{display:block}
+/* [v84.43.07b FixCode-0108] 제목 왼쪽 가짜 동그라미(h3::before) 제거 — 실제 radio 추가 안 함, 카드 모양 A안 유지 */
 .art-card-main{flex:1 1 auto; min-width:0}
-.art-card-main h3{display:flex; align-items:center; gap:7px}
-.art-card-main h3::before{content:""; flex:0 0 auto; width:13px; height:13px; border-radius:50%;
-  border:2px solid var(--mut); box-sizing:border-box}
-.art-card.is-on .art-card-main h3::before{border-color:var(--accent);
-  background:radial-gradient(circle, var(--accent-h) 0 4px, transparent 5px)}
 @media (max-width:560px){ .art-thumb{flex-basis:72px; width:72px; min-height:108px} }
 .swatches{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px}
 .swatch{cursor:pointer; border-radius:10px; overflow:hidden; border:2px solid var(--line); background:var(--bg); padding:0; text-align:left}
@@ -536,6 +533,20 @@ input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px
 .voice-preview{margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .voice-preview .ghost{margin-top:0}
 .voice-now{font-size:calc(10px * var(--fs)); color:var(--mut)}
+
+/* ── 도움말 모달 [v84.43.11b FixCode-0112] — 설정 서랍(920x780,z89)보다 크고 경고(95)·토스트(96) 아래 ── */
+.help-scrim{position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:16px;
+  background:rgba(3,6,12,.55); backdrop-filter:blur(2px)}
+.help-modal{width:min(1080px, 96vw); height:min(860px, 94vh); z-index:91; display:flex; flex-direction:column;
+  --fs:1; font-size:14px; color:var(--text); border-radius:16px; overflow:hidden;
+  background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border:1px solid var(--line-strong);
+  box-shadow:0 24px 60px rgba(0,0,0,.55); animation:slideIn .22s ease}
+.help-head{display:flex; align-items:center; padding:16px 18px 12px; border-bottom:1px solid var(--line)}
+.help-head h2{margin:0; font-size:15px; font-weight:800}
+.help-body{flex:1 1 auto; display:flex; align-items:center; justify-content:center; min-height:0; padding:24px}
+.help-soon{margin:0; font-size:32px; font-weight:900; color:var(--text); text-align:center; word-break:keep-all}
+.help-foot{display:flex; justify-content:flex-end; padding:12px 18px 16px; border-top:1px solid var(--line)}
+.help-foot .ghost{margin-top:0}
 
 /* ── 토스트 ──────────────────────────────────────────────── */
 .toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:96;   /* 🏗️ [19차 id 260] 설정 서랍(89) 위에 보이도록 60 → 96 */
@@ -590,7 +601,7 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
   .slot{padding:7px 11px 9px}
   .team-head{padding-bottom:6px}
   /* [16차 id 240] 카드가 낮아지면 글씨가 픽 아이콘에 붙으므로 그만큼만 살짝 줄인다 */
-  .wrpct{font-size:calc(9.5px * var(--fs)); bottom:0}
+  .wrpct{font-size:calc(9.5px * var(--fs)); bottom:3px}
 }
 @media (max-width:1280px){
   .brand-text{display:none}
@@ -947,3 +958,27 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .tp-ahri.ahri-t3{color:#d9a400}
 .tp-ahri.ahri-t4{color:#22a06b}
 .tp-ahri.is-nopreset{color:var(--mut); font-weight:700; border-style:dashed}
+
+/* [v84.43.03b FixCode-0104] 수동 포지션 변경 — 초기화 버튼·포지션 선택 메뉴 */
+.tab.manual-reset{color:var(--accent-h); font-weight:800}
+.tab.manual-reset[hidden]{display:none}
+.slot .role{cursor:pointer}
+.slot.is-empty .role{cursor:default}
+/* [v84.43.04b FixCode-0105] 카드 Drag&Drop — 드래그 중 카드·드롭 대상 표시 */
+.slot{touch-action:none}
+.slot.is-dragging{opacity:.92; box-shadow:0 18px 40px rgba(0,0,0,.5); transition:none; cursor:grabbing}
+.slot.is-drop-target{border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent)}
+/* [v84.43.10b FixCode-0111] 포지션 메뉴 항목 = 카드 포지션 마크(.role)와 동일 디자인·크기(56×56 타일) */
+.pos-menu{position:fixed; z-index:120; display:flex; flex-direction:column; gap:2px; padding:6px;
+  border-radius:12px; background:var(--card); border:1px solid var(--line-strong);
+  box-shadow:0 14px 36px rgba(0,0,0,.42)}
+.pos-menu button{appearance:none; cursor:pointer; width:56px; height:56px; border-radius:12px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:0;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--blue) 26%, transparent), color-mix(in srgb, var(--blue) 8%, transparent));
+  border:1px solid color-mix(in srgb, var(--blue) 38%, transparent); color:var(--blue-fg); flex:0 0 auto}
+.pos-menu.is-red button{background:linear-gradient(180deg, color-mix(in srgb, var(--red) 26%, transparent), color-mix(in srgb, var(--red) 8%, transparent));
+  border-color:color-mix(in srgb, var(--red) 38%, transparent); color:var(--red-fg)}
+.pos-menu button:hover{filter:brightness(1.25)}
+.pos-menu button.is-current{box-shadow:inset 0 0 0 2px var(--accent)}
+.pos-menu button svg{width:24px; height:24px; flex:0 0 auto}
+.pos-menu button span{font-size:calc(9.5px * var(--fs)); font-weight:800; letter-spacing:.4px; opacity:.9}

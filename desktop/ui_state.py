@@ -44,6 +44,18 @@ MEMBER_METRIC_LABELS = {
 INTERNAL_TIER_ORDER = ("1上", "1中", "1下", "2上", "2中", "2下", "3上", "3中", "3下", "휴면")
 INTERNAL_TIER_RANK = {t: i for i, t in enumerate(INTERNAL_TIER_ORDER)}
 
+
+def match_key(puuid="", name=""):
+    """[v84.43.06b FixCode-0107] 단일 출처 매칭 키 — PUUID 우선(소문자),
+    없으면 공백 제거·대소문자 무시 Riot ID(태그 포함) 정규화.
+    슬롯(team_json)과 인원 리스트 행(lobby_json)이 같은 키를 써서
+    공백·태그 1글자 차이로 카드 없는 사람으로 오분류되지 않게 한다."""
+    pu = str(puuid or "").strip().lower()
+    if pu:
+        return "puuid:" + pu
+    nm = re.sub(r"\s+", "", str(name or "")).casefold()
+    return "name:" + nm if nm else ""
+
 # ── 포지션 ────────────────────────────────────────────────────────────
 POSITIONS = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
 POS_KEY = {"TOP": "TOP", "JUNGLE": "JUNGLE", "MIDDLE": "MID",
@@ -316,6 +328,7 @@ def slot_json(row, side, pos_view=True, ahri_lobby=False, kor_to_eng=None, ddrag
         "posKey": POS_KEY.get(pos, "NONE"),
         "posLabel": POS_LABEL.get(pos, ""),
         "name": name,
+        "matchKey": match_key(_d(p, "puuid"), name),
         "tier": tier,
         "tierLabel": tier_label(tier, _d(p, "rank") or _d(p, "division")),
         "itier": itier,
@@ -340,7 +353,7 @@ def slot_json(row, side, pos_view=True, ahri_lobby=False, kor_to_eng=None, ddrag
 def empty_slot(side, pos="NONE"):
     pos = pos if pos in POS_KEY else "NONE"
     return {"empty": True, "side": side, "pos": pos, "posKey": POS_KEY.get(pos, "NONE"),
-            "posLabel": POS_LABEL.get(pos, ""), "name": WAITING_NAME, "sub": WAITING_SUB,
+            "posLabel": POS_LABEL.get(pos, ""), "name": WAITING_NAME, "matchKey": "", "sub": WAITING_SUB,
             "tier": "UNRANKED", "tierLabel": "", "itier": "", "lp": 0, "power": None, "champ": None,
             "records": "", "sideWr": "", "streak": 0, "games": 0, "wr": None,
             "most": [], "op": [], "ahri": [], "posTag": "", "spectator": False}
@@ -855,19 +868,30 @@ def assign_member_ranks(members):
 
 def lobby_json(blue_slots, red_slots, members, spectator_slots=None):
     """🎨 [아리 요청 7] 대기실 인원 리스트 — 팀 구분 없이 한 줄, 내부티어 순서(동률은 팀·자리 순)."""
+    # [v84.43.06b FixCode-0107] members 조회도 단일 매칭 키 기준(공백·태그 차이 흡수)
+    _midx = {}
+    for _k, _v in (members or {}).items():
+        if isinstance(_v, dict):
+            _midx.setdefault(match_key(_v.get("puuid"), _v.get("name") or _k), _v)
+            _midx.setdefault(match_key("", _k), _v)
+    def _member_of(slot):
+        return (_midx.get(slot.get("matchKey") or "")
+                or _midx.get(match_key("", slot.get("name"))) or {})
     out = []
     for side, slots in (("blue", blue_slots), ("red", red_slots)):
         for i, slot in enumerate(slots or []):
             if not isinstance(slot, dict) or slot.get("empty"):
                 continue
-            m = (members or {}).get(slot.get("name")) or {}
+            m = _member_of(slot)
             _main = {"MID": "MIDDLE", "ADC": "BOTTOM", "SUPPORT": "UTILITY"}.get(
                 str(m.get("mainPos") or slot.get("pos") or "NONE").upper(),
                 str(m.get("mainPos") or slot.get("pos") or "NONE").upper())
             _subs = normalize_sub_pos_list(
                 m.get("subPosList") or ([m.get("subPos")] if m.get("subPos") else []), _main)
             out.append({
-                "name": m.get("name") or _s(slot.get("name"), 60), "side": side, "idx": i,
+                "name": m.get("name") or _s(slot.get("name"), 60),
+                "matchKey": slot.get("matchKey") or match_key(m.get("puuid"), m.get("name") or slot.get("name")),
+                "side": side, "idx": i,
                 "pos": m.get("pos") or slot.get("pos") or "NONE",
                 "posKey": slot.get("posKey") or "NONE",
                 "posLabel": m.get("posLabel") or slot.get("posLabel") or "",
@@ -892,9 +916,11 @@ def lobby_json(blue_slots, red_slots, members, spectator_slots=None):
     for i, slot in enumerate(list(spectator_slots or [])[:4]):
         if not isinstance(slot, dict) or slot.get("empty"):
             continue
-        m = (members or {}).get(slot.get("name")) or {}
+        m = _member_of(slot)
         out.append({
-            "name": m.get("name") or _s(slot.get("name"), 60), "side": "spec", "idx": i,
+            "name": m.get("name") or _s(slot.get("name"), 60),
+            "matchKey": slot.get("matchKey") or match_key(m.get("puuid"), m.get("name") or slot.get("name")),
+            "side": "spec", "idx": i,
             "spectator": True,
             "pos": "NONE", "posKey": "NONE", "posLabel": "",
             "internalTier": m.get("internalTier") or slot.get("itier") or "",
