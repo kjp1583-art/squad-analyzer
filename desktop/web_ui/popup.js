@@ -2015,8 +2015,9 @@
     }).join('');
     // 🦊 [v84.40.12b FixCode-0029 → v84.42.28b FixCode-0087] 대기실 아리티어 배지는 카드와 동일 디자인 —
     //   hover 하면 즉시 원래 내부티어로 바뀌고, 벗어나면 아리티어로 복원된다.
-    // [v84.41.14b FixCode-0045] 배지 정확히 위에 올리지 않아도 근처(좌우 30px·행 높이
-    //   전체)에 마우스가 오면 내부티어가 보이도록 호버 범위를 넓힌다. 행 클릭 팝업은 그대로.
+    // [v84.43.02b FixCode-0103] 배지 근처(좌우 30px)가 아니라 멤버 카드(.lobby-row)
+    //   전체에 마우스를 올리면 반대 모드 티어가 보이도록 호버 범위를 넓힌다.
+    //   행마다 개별 바인딩이라 다른 행까지 단체로 바뀌지 않는다. 행 클릭 팝업은 그대로.
     box.querySelectorAll('.rr-inner[data-orig-tier][data-ahri-tier]').forEach((badge) => {
       const row = badge.closest('.lobby-row');
       if (!row) return;
@@ -2047,12 +2048,7 @@
       };
       const base = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
       const hover = base === 'inner' ? 'ahri' : 'inner';   // 상호 반전
-      row.addEventListener('mousemove', (e) => {
-        const r = badge.getBoundingClientRect();
-        const near = e.clientX >= r.left - 30 && e.clientX <= r.right + 30;
-        if (near && !shown) { shown = true; showSide(hover); }
-        else if (!near && shown) { shown = false; showSide(base); }
-      });
+      row.addEventListener('mouseenter', () => { if (!shown) { shown = true; showSide(hover); } });
       row.addEventListener('mouseleave', () => { if (shown) { shown = false; showSide(base); } });
     });
   }
