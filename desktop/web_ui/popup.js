@@ -1850,28 +1850,38 @@
     const k = String((r && r.internalTier) || '').trim();
     return INTERNAL_TIER_RANK[k] == null ? 99 : INTERNAL_TIER_RANK[k];
   }
-  // [v84.42.39b FixCode-0098] 고스트밴픽왕 구독(proUser) + 대기실 플레이어 카드
-  //  (블루/레드 슬롯) 10명 미만이면, 인원 리스트에서 카드에 없는 인원(기존 관전자
-  //  포함)을 맨 위에 배치한다. 카드가 10명 다 차면 기존 36b 규칙(관전자 맨 밑) 유지.
+  // [v84.43.01b FixCode-0102] 대기실 플레이어 카드(블루/레드 슬롯) 10명 미만이면
+  //  구독 여부와 무관하게, 인원 리스트에서 카드에 없는 인원(기존 관전자 포함)을
+  //  맨 위에 배치한다(FixCode-0098 규칙을 미구독 시에도 적용). 카드가 10명 다
+  //  차면 기존 36b 규칙(관전자 맨 밑) 유지.
+  // [v84.43.06b FixCode-0107] 단일 매칭 키 — 백엔드 matchKey(PUUID 우선,
+  //  없으면 공백·태그 정규화 Riot ID)를 그대로 쓰고, 없을 때만 같은 규칙으로 폴백.
+  function lobbyKeyOf(x) {
+    if (!x) return '';
+    if (x.matchKey) return String(x.matchKey);
+    if (x.puuid) return 'puuid:' + String(x.puuid).trim().toLowerCase();
+    const nm = String(x.name || '').replace(/\s+/g, '').toLowerCase();
+    return nm ? 'name:' + nm : '';
+  }
   function lobbyCardInfo() {
     const teams = (S.snap && S.snap.teams) || {};
-    const names = new Set();
+    const keys = new Set();
     let count = 0;
     ['blue', 'red'].forEach((side) => {
       const slots = (teams[side] && teams[side].slots) || [];
       slots.forEach((s) => {
-        if (s && !s.empty && s.name) { names.add(s.name); count += 1; }
+        if (s && !s.empty && s.name) { keys.add(lobbyKeyOf(s)); count += 1; }
       });
     });
-    return { names: names, count: count, top: proUser() && count < 10 };
+    return { keys: keys, count: count, top: count < 10 };
   }
   function lobbyGroupOf(r, info) {
-    const notInCard = !!(r && (r.spectator || !info.names.has(r.name)));
+    const notInCard = !!(r && (r.spectator || !info.keys.has(lobbyKeyOf(r))));
     if (info.top) return notInCard ? 0 : 1;   // 카드 없는 인원(관전자 포함) 맨 위
     return (r && r.spectator) ? 1 : 0;        // [36b FixCode-0095] 관전자 맨 밑
   }
   // [v84.42.40b FixCode-0099] 대기실 인원 리스트 정렬은 내부티어 순서가 기본이다.
-  //  예외는 36b(관전자 맨 밑)·39b(구독+카드 10명 미만이면 카드 없는 인원 맨 위)
+  //  예외는 36b(관전자 맨 밑)·39b/43.01b(카드 10명 미만이면 카드 없는 인원 맨 위)
   //  그룹 규칙뿐이고, 그룹 안에서는 내부티어 높은 순으로만 정렬한다.
   //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
   //  표시 모드(아리/내부)와 무관하게 내부티어 기준이다(FixCode-0084 유지).
@@ -2014,8 +2024,9 @@
     }).join('');
     // 🦊 [v84.40.12b FixCode-0029 → v84.42.28b FixCode-0087] 대기실 아리티어 배지는 카드와 동일 디자인 —
     //   hover 하면 즉시 원래 내부티어로 바뀌고, 벗어나면 아리티어로 복원된다.
-    // [v84.41.14b FixCode-0045] 배지 정확히 위에 올리지 않아도 근처(좌우 30px·행 높이
-    //   전체)에 마우스가 오면 내부티어가 보이도록 호버 범위를 넓힌다. 행 클릭 팝업은 그대로.
+    // [v84.43.02b FixCode-0103] 배지 근처(좌우 30px)가 아니라 멤버 카드(.lobby-row)
+    //   전체에 마우스를 올리면 반대 모드 티어가 보이도록 호버 범위를 넓힌다.
+    //   행마다 개별 바인딩이라 다른 행까지 단체로 바뀌지 않는다. 행 클릭 팝업은 그대로.
     box.querySelectorAll('.rr-inner[data-orig-tier][data-ahri-tier]').forEach((badge) => {
       const row = badge.closest('.lobby-row');
       if (!row) return;
@@ -2046,12 +2057,7 @@
       };
       const base = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
       const hover = base === 'inner' ? 'ahri' : 'inner';   // 상호 반전
-      row.addEventListener('mousemove', (e) => {
-        const r = badge.getBoundingClientRect();
-        const near = e.clientX >= r.left - 30 && e.clientX <= r.right + 30;
-        if (near && !shown) { shown = true; showSide(hover); }
-        else if (!near && shown) { shown = false; showSide(base); }
-      });
+      row.addEventListener('mouseenter', () => { if (!shown) { shown = true; showSide(hover); } });
       row.addEventListener('mouseleave', () => { if (shown) { shown = false; showSide(base); } });
     });
   }
@@ -3324,7 +3330,7 @@
   }, 1000);
 
   window.__mpop = {
-    open, close, closeAll, setTab, openGraphModal, closeGraphModal, drawHex, buildLobby, applyState,
+    open, close, closeAll, setTab, openGraphModal, closeGraphModal, drawHex, buildLobby, applyState, setRadarHover, // [v84.43.09b FixCode-0110] 카드 호버 연동
     // 🏗️ [19차 id 260] 설정창을 열 때 팝업을 전부 닫는 통로(검사·다른 화면에서도 호출)
     closeAllPanels: () => { closeAll(); if (MDP.name) mdpClose(); },
     ordinal, axisPos, metricCeil, mdpOpen,
