@@ -3321,7 +3321,7 @@
   }, 1000);
 
   window.__mpop = {
-    open, close, closeAll, setTab, openGraphModal, closeGraphModal, drawHex, buildLobby, applyState,
+    open, close, closeAll, setTab, openGraphModal, closeGraphModal, drawHex, buildLobby, applyState, setRadarHover, // [v84.43.09b FixCode-0110] 카드 호버 연동
     // 🏗️ [19차 id 260] 설정창을 열 때 팝업을 전부 닫는 통로(검사·다른 화면에서도 호출)
     closeAllPanels: () => { closeAll(); if (MDP.name) mdpClose(); },
     ordinal, axisPos, metricCeil, mdpOpen,

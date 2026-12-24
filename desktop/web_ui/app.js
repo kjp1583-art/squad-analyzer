@@ -500,6 +500,13 @@
     e.preventDefault();
     e.stopPropagation();
   }, true);
+  // [v84.43.09b FixCode-0110] 카드 호버 → 전투력 지표·라인별 전투력 지표 표기.
+  // popup.js setRadarHover 단일 경로 재사용(활성 탭 hex/line 모두 같은 상태).
+  function radarHover(name) {
+    if (window.__mpop && typeof window.__mpop.setRadarHover === 'function') {
+      window.__mpop.setRadarHover(name || null);
+    }
+  }
   function dragCleanup() {
     if (!dragState) return;
     if (dragState.pointerId != null) {
@@ -530,6 +537,7 @@
       if (!dragState.active && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
       if (!dragState.active) {
         dragState.active = true;
+        radarHover(null);   // [FixCode-0110] 드래그 시작 시 호버 표시 해제
         closePosMenu();
         el.classList.add('is-dragging');
         el.style.zIndex = '60';
@@ -553,6 +561,7 @@
       const st = dragState;
       dragCleanup();
       if (!st.active) return;                  // <6px — 클릭(포지션 메뉴) 그대로
+      radarHover(null);   // [FixCode-0110] 드래그 종료 후 잔존 표시 없음
       armSuppressNextClick();   // 드래그 뒤 합성 click 1회 차단(세션 47)
       if (cancelled || !st.target) return;     // ESC 취소·무효 드롭 no-op
       applyManualDrag(st.side, st.idx, st.target.dataset.side,
@@ -563,6 +572,7 @@
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && dragState && dragState.active) {
+      radarHover(null);   // [FixCode-0110]
       armSuppressNextClick();
       dragCleanup();                           // ESC 취소 — manualDirty 미전환
     }
@@ -699,6 +709,13 @@
     bindSlotDrag(el);   // [v84.43.04b FixCode-0105] 카드 Drag&Drop(전 사용자 허용)
     el.addEventListener('mouseenter', () => showTierHover(el, true));
     el.addEventListener('mouseleave', () => showTierHover(el, false));
+    // [v84.43.09b FixCode-0110] 카드 호버 시 전투력 지표에 그 선수 표기(빈 슬롯·드래그 중 무시)
+    el.addEventListener('mouseenter', () => {
+      if (dragState && dragState.active) return;
+      if (el.classList.contains('is-empty') || !el.dataset.name) return;
+      radarHover(el.dataset.name);
+    });
+    el.addEventListener('mouseleave', () => radarHover(null));
     return el;
   }
 
@@ -841,6 +858,7 @@
     if (!el || !slot) return;
     const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn(), ahriTierModeOn(),
       String((S.snap && S.snap.app && S.snap.app.phase) || '')]); // [FixCode-0097] phase 전환 시 카드 값 재계산
+    el.dataset.name = slot.empty ? '' : (slot.name || '');   // [FixCode-0110] 호버용 이름은 sig 조기 반환 전 갱신
     if (el._sig === sig) return;
     el._sig = sig;
 
