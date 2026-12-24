@@ -1850,9 +1850,10 @@
     const k = String((r && r.internalTier) || '').trim();
     return INTERNAL_TIER_RANK[k] == null ? 99 : INTERNAL_TIER_RANK[k];
   }
-  // [v84.42.39b FixCode-0098] 고스트밴픽왕 구독(proUser) + 대기실 플레이어 카드
-  //  (블루/레드 슬롯) 10명 미만이면, 인원 리스트에서 카드에 없는 인원(기존 관전자
-  //  포함)을 맨 위에 배치한다. 카드가 10명 다 차면 기존 36b 규칙(관전자 맨 밑) 유지.
+  // [v84.43.01b FixCode-0102] 대기실 플레이어 카드(블루/레드 슬롯) 10명 미만이면
+  //  구독 여부와 무관하게, 인원 리스트에서 카드에 없는 인원(기존 관전자 포함)을
+  //  맨 위에 배치한다(FixCode-0098 규칙을 미구독 시에도 적용). 카드가 10명 다
+  //  차면 기존 36b 규칙(관전자 맨 밑) 유지.
   function lobbyCardInfo() {
     const teams = (S.snap && S.snap.teams) || {};
     const names = new Set();
@@ -1863,7 +1864,7 @@
         if (s && !s.empty && s.name) { names.add(s.name); count += 1; }
       });
     });
-    return { names: names, count: count, top: proUser() && count < 10 };
+    return { names: names, count: count, top: count < 10 };
   }
   function lobbyGroupOf(r, info) {
     const notInCard = !!(r && (r.spectator || !info.names.has(r.name)));
@@ -1871,7 +1872,7 @@
     return (r && r.spectator) ? 1 : 0;        // [36b FixCode-0095] 관전자 맨 밑
   }
   // [v84.42.40b FixCode-0099] 대기실 인원 리스트 정렬은 내부티어 순서가 기본이다.
-  //  예외는 36b(관전자 맨 밑)·39b(구독+카드 10명 미만이면 카드 없는 인원 맨 위)
+  //  예외는 36b(관전자 맨 밑)·39b/43.01b(카드 10명 미만이면 카드 없는 인원 맨 위)
   //  그룹 규칙뿐이고, 그룹 안에서는 내부티어 높은 순으로만 정렬한다.
   //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
   //  표시 모드(아리/내부)와 무관하게 내부티어 기준이다(FixCode-0084 유지).
