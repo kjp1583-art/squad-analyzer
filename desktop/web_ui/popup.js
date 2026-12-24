@@ -113,9 +113,12 @@
   function ahriMissingOf(obj) {
     return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
   }
-  // [v84.41.22b FixCode-0053] 대기실 리스트 티어 토글 — 기본 아리티어,
-  //  클릭하면 내부티어 표시로 전환(호버는 반대쪽을 보여 주는 상호 반전).
-  function lobbyTierInner() { return ahriPresetOn() && S.lobbyTierMode === 'inner'; }
+  // [v84.42.29b FixCode-0088] 대기실 리스트 전용 토글 제거 — 상단 아리티어 토글
+  //  (#posViewTab, 스냅샷 settings.posView)과 연동한다. posView false면 내부티어 표시.
+  function lobbyTierInner() {
+    const st = S.snap && S.snap.settings;
+    return ahriPresetOn() && !!st && st.posView === false;
+  }
   // 🎙 [v84.40.6b id 544] 브리핑 프리셋(설정 brief_preset) — 브리핑 탭 표시/숨김은 오직
   //   이 값으로만 정한다(ahri=표시, normal=숨김). 표시 데이터 프리셋(displayPreset)이
   //   아리여도 브리핑 탭은 뜨지 않는다. 스냅샷 settings.briefPreset 으로 내려온다.
@@ -167,21 +170,17 @@
     return metricRange(k).max;
   }
 
-  // [v84.38.04b id 395] 지표 가로줄 — 실제 수치 비례(0 기준). 예전 min-max 정규화는
-  //   KDA 3.16 vs 3.81 같은 근소한 차이를 몇 배 차이처럼 과장했다.
-  //   양수 지표: 값/1위값. 음수 포함 지표(CSD·GD): 대칭 스케일 (v+|max|)/(2|max|).
+  // [v84.42.03b FixCode-0059] 지표 가로줄 — 예전 11차 id 195-2 min-max 정규화로 원복.
+  //   10등(최솟값) = 0% ~ 1등(최댓값) = 100%, (v - min) / (max - min).
+  //   음수 지표(CSD@15·GD@15) 포함 6지표 동일 적용. 표본 없음 0%,
+  //   전원 동일 값(max - min <= 0)은 0 나눗셈 방지로 가운데 50% (axisPos와 동일).
   function metricPct(k, v) {
     if (!hasNum(v)) return 0;
     const r = metricRange(k);
     if (!r.has) return 0;
-    const x = Number(v);
-    if (r.min < 0) {
-      const m = Math.max(Math.abs(r.min), Math.abs(r.max));
-      if (m <= 0) return 50;
-      return Math.max(0, Math.min(100, ((x + m) / (2 * m)) * 100));
-    }
-    if (r.max <= 0) return 50;
-    return Math.max(0, Math.min(100, (x / r.max) * 100));
+    const span = r.max - r.min;
+    if (span <= 0) return 50;
+    return Math.max(0, Math.min(100, ((Number(v) - r.min) / span) * 100));
   }
 
   // 10등(최솟값) → 0%, 10명 평균 → 50%, 1등(최댓값) → 100% (0 나눗셈 방지)
@@ -505,23 +504,31 @@
       </div>`;
     }).join('');
 
+    // [v84.38.03b id 143] → [v84.38.08b id 422] '상대 전적' 양 옆 데이터(판수·승률 행) 제거, 두 프리셋 같은 디자인·위치
+    const preset = displayPreset();
     // [v84.38.02b id 341-1] 고승률 목록에도 있는 챔피언은 포인트 픽에서 테두리 강조
     const bestNames = new Set(((d.best || []).slice(0, 3)).map((c) => String(c.name || '').trim()).filter(Boolean));
-    const picks = ((d.most || []).slice(0, 5)).map((c) => {
+    // [v84.42.01b FixCode-0057] 아리 프리셋 포인트 픽 개편 — 백엔드가 계산한
+    //   ahriPicks(맨 앞 초록 원챔 → 노란 고승률 → 일반, 최대 5칸)를 그대로 표시한다.
+    //   유미 프리셋은 기존 most + bestNames 강조 그대로. ahriPicks 필드가 아예 없는
+    //   옛 스냅샷(정적 미리보기 등)만 기존 most 로 폴백한다.
+    const useAhriPicks = preset === 'ahri' && Array.isArray(d.ahriPicks);
+    const pickList = useAhriPicks ? d.ahriPicks.slice(0, 5) : (d.most || []).slice(0, 5);
+    const picks = pickList.map((c) => {
       const rec = (c.wins != null && c.losses != null)
         ? `<b class="w">${c.wins}</b>W <b class="l">${c.losses}</b>L`
         : (c.games ? `${c.games}판` : '—');
-      const isBest = bestNames.has(String(c.name || '').trim());
+      const isBest = useAhriPicks ? c.group === 'yellow'
+        : bestNames.has(String(c.name || '').trim());
+      const isOtp = useAhriPicks && c.group === 'green';
       return `
-      <div class="mpop-champ${isBest ? ' is-best' : ''}">
+      <div class="mpop-champ${isBest ? ' is-best' : ''}${isOtp ? ' is-otp' : ''}">
         <span class="tile"><i>${esc((c.name || '?').slice(0, 1))}</i>${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(c.name)}" loading="lazy" onerror="this.remove()">` : ''}</span>
         <span class="nm">${esc(c.name)}</span>
         <span class="rec">${rec}</span>
       </div>`;
     }).join('');
 
-    // [v84.38.03b id 143] → [v84.38.08b id 422] '상대 전적' 양 옆 데이터(판수·승률 행) 제거, 두 프리셋 같은 디자인·위치
-    const preset = displayPreset();
     art.dataset.preset = preset;
     // [v84.41.8b FixCode-0039] 큰 아이콘은 배정 라인(d.pos), 작은 배지는 주라인(d.mainPos)
     const roleKey = d.pos && POS_SVG[d.pos] !== undefined ? d.pos
@@ -770,7 +777,12 @@
     }
     cell.classList.remove('mpop-ghost');
     const _opp = S[side === 'blue' ? 'red' : 'blue'];
-    const slotSig = JSON.stringify([slotOf(side, want.idx) || null, displayPreset(), ahriPresetOn()]);
+    // [v84.42.01b FixCode-0057] 멤버 상세의 ahriPicks 변경도 재렌더 대상에 넣는다
+    const _slot0 = slotOf(side, want.idx) || null;
+    const _mem0 = (S.snap && S.snap.members && _slot0 && _slot0.name)
+      ? S.snap.members[_slot0.name] : null;
+    const slotSig = JSON.stringify([_slot0, displayPreset(), ahriPresetOn(),
+      (_mem0 && _mem0.ahriPicks) || null]);
     const sig = JSON.stringify([slotSig, _opp ? _opp.idx : null]);   // [v84.38.10b id 424] 반대쪽 창 열림/닫힘도 다시 그린다
     if (cur) {
       // 이미 열려 있는 창 — 내용만 갱신하고 등장 애니메이션은 다시 붙이지 않는다.
@@ -1838,17 +1850,49 @@
     const k = String((r && r.internalTier) || '').trim();
     return INTERNAL_TIER_RANK[k] == null ? 99 : INTERNAL_TIER_RANK[k];
   }
+  // [v84.42.39b FixCode-0098] 고스트밴픽왕 구독(proUser) + 대기실 플레이어 카드
+  //  (블루/레드 슬롯) 10명 미만이면, 인원 리스트에서 카드에 없는 인원(기존 관전자
+  //  포함)을 맨 위에 배치한다. 카드가 10명 다 차면 기존 36b 규칙(관전자 맨 밑) 유지.
+  function lobbyCardInfo() {
+    const teams = (S.snap && S.snap.teams) || {};
+    const names = new Set();
+    let count = 0;
+    ['blue', 'red'].forEach((side) => {
+      const slots = (teams[side] && teams[side].slots) || [];
+      slots.forEach((s) => {
+        if (s && !s.empty && s.name) { names.add(s.name); count += 1; }
+      });
+    });
+    return { names: names, count: count, top: proUser() && count < 10 };
+  }
+  function lobbyGroupOf(r, info) {
+    const notInCard = !!(r && (r.spectator || !info.names.has(r.name)));
+    if (info.top) return notInCard ? 0 : 1;   // 카드 없는 인원(관전자 포함) 맨 위
+    return (r && r.spectator) ? 1 : 0;        // [36b FixCode-0095] 관전자 맨 밑
+  }
+  // [v84.42.40b FixCode-0099] 대기실 인원 리스트 정렬은 내부티어 순서가 기본이다.
+  //  예외는 36b(관전자 맨 밑)·39b(구독+카드 10명 미만이면 카드 없는 인원 맨 위)
+  //  그룹 규칙뿐이고, 그룹 안에서는 내부티어 높은 순으로만 정렬한다.
+  //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
+  //  표시 모드(아리/내부)와 무관하게 내부티어 기준이다(FixCode-0084 유지).
+  function lobbySort(a, b, info) {
+    return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
+      || (internalRankOf(a) - internalRankOf(b))
+      || ((a.side === 'blue' ? 0 : 1) - (b.side === 'blue' ? 0 : 1))
+      || ((Number(a.idx) || 0) - (Number(b.idx) || 0));
+  }
   function lobbyRows() {
     const rows = (S.snap && Array.isArray(S.snap.lobby)) ? S.snap.lobby.slice() : [];
-    rows.sort((a, b) => internalRankOf(a) - internalRankOf(b));
+    const info = lobbyCardInfo();
+    rows.sort((a, b) => lobbySort(a, b, info));
     return rows;
   }
 
   // ── [15차 id 229] 대기실 인원 리스트 하위 탭 — 탑 · 정글 · 미드 · 원딜 · 서폿 + 주라인 ──
   //  · 라인 탭 5개는 하나만 고를 수 있고, 같은 탭을 다시 누르면 해제(전체 표시)된다.
   //  · '주라인' 탭만 따로 겹쳐 켤 수 있다(라인 탭 + 주라인 동시 선택 가능).
-  //  · 라인 탭을 고르면 그 라인이 **주라인**인 사람 → 내부티어 높은 순 → 롤 티어 높은 순,
-  //    그 다음 그 라인이 **부라인**인 사람 → 내부티어 → 롤 티어 순으로 잇는다.
+  //  · 라인 탭을 고르면 그 라인이 주라인·부라인인 사람을 모아 내부티어 높은 순으로
+  //    정렬한다([v84.42.40b FixCode-0099] 주라인→부라인 이어붙이기 없음).
   //  · '주라인' 탭을 함께 켜면 부라인 사람은 숨기고, 둘 다 아닌 사람은 표시하지 않는다.
   const LANE_TABS = [
     { k: 'TOP', l: '탑' }, { k: 'JUNGLE', l: '정글' }, { k: 'MIDDLE', l: '미드' },
@@ -1863,14 +1907,6 @@
     const k = String(S.lane || '').toUpperCase();
     return { lane: LANE_TABS.some((t) => t.k === k) ? k : null, main: !!S.laneMain };
   }
-  function laneNum(v, dflt) {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : dflt;
-  }
-  function tierRankOf(r) {
-    const k = String((r && r.tier) || 'UNRANKED').toUpperCase();
-    return LOL_TIER_RANK[k] == null ? -1 : LOL_TIER_RANK[k];
-  }
   // [v84.41.21b FixCode-0052] 라인 키 별칭(MID/ADC/SUPPORT)도 탭 키로 정규화해
   //  주·부라인 판정이 표기 차이로 탈락하지 않게 한다.
   const LANE_ALIAS = { MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' };
@@ -1881,13 +1917,7 @@
   function laneOf(r, key) {
     return laneKeyOf(r && r[key]);
   }
-  // ① 내부티어 높은 순 ② 롤 티어 높은 순 ③ LP 많은 순 ④ 이름
-  function laneSort(a, b) {
-    return (internalRankOf(a) - internalRankOf(b))
-      || (tierRankOf(b) - tierRankOf(a))
-      || (laneNum(b.lp, 0) - laneNum(a.lp, 0))
-      || String(a.name || '').localeCompare(String(b.name || ''));
-  }
+
   function lobbyShown() {
     const all = lobbyRows();                        // 내부티어 순(기본)
     const f = laneSel();
@@ -1896,13 +1926,16 @@
       const rows = all.filter((r) => LANE_TABS.some((t) => t.k === laneOf(r, 'mainPos')));
       return { rows: rows, total: all.length, mode: 'main', mains: rows.length, subs: 0 };
     }
-    const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);
+    const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane);
     const subs = f.main ? [] : all.filter((r) => {
       const sl = subListOf(r);   // [v84.38.03b id 143-3] 부라인 목록 전체로 라인 탭 판정(전라인 포함)
       return (sl.indexOf(f.lane) >= 0 || sl.indexOf('ALL') >= 0)
         && laneOf(r, 'mainPos') !== f.lane;
-    }).sort(laneSort);
-    return { rows: mains.concat(subs), total: all.length, mode: 'lane', mains: mains.length, subs: subs.length };
+    });
+    // [v84.42.40b FixCode-0099] 주·부라인을 합쳐 내부티어순으로 정렬(36b/39b 그룹 유지)
+    const info = lobbyCardInfo();
+    const rows = mains.concat(subs).sort((a, b) => lobbySort(a, b, info));
+    return { rows: rows, total: all.length, mode: 'lane', mains: mains.length, subs: subs.length };
   }
   function markLaneTabs() {
     const f = laneSel();
@@ -1925,13 +1958,6 @@
       cnt.textContent = shown.mode === 'all'
         ? shown.total + '명 접속'
         : rows.length + '명 / ' + shown.total + '명';
-    }
-    // [FixCode-0053] 힌트 텍스트 제거 — 아리 프리셋+구독일 때만 그 자리에 토글 버튼
-    const tierBtn = $('#lobbyTierToggle');
-    if (tierBtn) {
-      tierBtn.hidden = !ahriPresetOn();
-      tierBtn.textContent = lobbyTierInner() ? '내부티어' : '아리티어';
-      tierBtn.setAttribute('aria-pressed', lobbyTierInner() ? 'true' : 'false');
     }
     markLaneTabs();
     const filtered = shown.mode !== 'all';
@@ -1960,6 +1986,9 @@
       const _ahriVal = _ahriIt || (_missing ? '프리셋 없음' : '');
       const _innerMode = lobbyTierInner() && !!_ahriVal;
       const it = _innerMode ? (r.internalTier || '') : (_ahriVal || (r.internalTier || ''));
+      // [v84.42.26b FixCode-0085] 내부티어 표시 시 카드 .itier 와 같은 티어별 클래스
+      const _itV = String(r.internalTier || '');
+      const _itCls = (_ahriVal && !_innerMode) ? '' : ((/^0/.test(_itV) ? ' is-high' : '') + (/^1/.test(_itV) ? ' it1' : '') + (/^2/.test(_itV) ? ' it2' : '') + (/^3/.test(_itV) ? ' it3' : ''));
       const mainKey = r.mainPos && POS_SVG[r.mainPos] !== undefined ? r.mainPos : 'NONE';
       const subStack = subStackOf(r);   // 아래→위: 서폿·원딜·미드·정글·탑
       const subKey = subStack.length ? subStack[0] : 'NONE';
@@ -1971,7 +2000,7 @@
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
                    data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0">
         <span class="rr-team" aria-hidden="true"></span>
-        <span class="rr-inner${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(r.internalTier || '')}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>
+        <span class="rr-inner${_itCls}${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' + ahriTierCls(_ahriIt) : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(r.internalTier || '')}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>
         <span class="rr-role">${POS_SVG[mainKey] || POS_SVG.NONE}<span class="rr-subs" data-count="${subStack.length}">${subStack.map((k) => `<i class="rr-sub" data-sub="${esc(k)}" aria-label="부라인 ${esc(POS_LABEL[k])}">${POS_SVG[k]}</i>`).join('')}</span></span>
         <span class="rr-id">
           <span class="rr-name">${esc(nick)}${tag ? `<span class="rr-tag"> #${esc(tag)}</span>` : ''}</span>
@@ -1983,7 +2012,7 @@
         </span>
       </div>`;
     }).join('');
-    // 🦊 [v84.40.12b FixCode-0029] 대기실 아리티어 배지는 디자인 유지 —
+    // 🦊 [v84.40.12b FixCode-0029 → v84.42.28b FixCode-0087] 대기실 아리티어 배지는 카드와 동일 디자인 —
     //   hover 하면 즉시 원래 내부티어로 바뀌고, 벗어나면 아리티어로 복원된다.
     // [v84.41.14b FixCode-0045] 배지 정확히 위에 올리지 않아도 근처(좌우 30px·행 높이
     //   전체)에 마우스가 오면 내부티어가 보이도록 호버 범위를 넓힌다. 행 클릭 팝업은 그대로.
@@ -1994,12 +2023,21 @@
       const showSide = (side) => {
         if (side === 'inner') {
           badge.textContent = badge.dataset.origTier || '—';
-          badge.classList.remove('ahri', 'is-nopreset');
+          badge.classList.remove('ahri', 'is-nopreset', 'ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
+          const _ov = badge.dataset.origTier || '';
+          badge.classList.toggle('is-high', /^0/.test(_ov));
+          badge.classList.toggle('it1', /^1/.test(_ov));
+          badge.classList.toggle('it2', /^2/.test(_ov));
+          badge.classList.toggle('it3', /^3/.test(_ov));
           badge.classList.toggle('is-none', !badge.dataset.origTier);
           badge.setAttribute('aria-label', '내부티어');
         } else {
           badge.textContent = badge.dataset.ahriTier || '—';
           badge.classList.add('ahri');
+          badge.classList.remove('ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
+          const _tc = ahriTierCls(badge.dataset.ahriTier).trim();
+          if (_tc) badge.classList.add(_tc);
+          badge.classList.remove('is-high', 'it1', 'it2', 'it3');
           badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
           badge.classList.remove('is-none');
           badge.setAttribute('aria-label',
@@ -2142,13 +2180,6 @@
     svg.dataset.avg = RADAR_LINE.map((ax) => (rawAvg[ax.k] == null ? '' : rawAvg[ax.k].toFixed(2))).join(',');
     svg.dataset.avgpos = navg.map((v) => Number(v).toFixed(4)).join(',');
     svg.dataset.selpos = (nsel || []).map((v) => Number(v).toFixed(4)).join(',');
-    const hint = $('#radar6Hint');
-    if (hint) {
-      const txt = sel
-        ? `선택: ${sel} — 노랑 10인 평균 · 보라 선택 멤버 · 중심 0 · 외곽 10`
-        : '노랑 10인 평균 · 중심 전투력 0 · 외곽 10 · 10 이상은 비율대로 돌출';
-      if (hint.textContent !== txt) hint.textContent = txt;
-    }
     return { avg: navg, sel: nsel, rawAvg, rawSel, selName: sel, line: true };
   }
 
@@ -2201,13 +2232,6 @@
     // [12차 id 206-4-3] 확대 레이더가 '같은 계산'을 쓰도록 정규화된 6축 좌표를 그대로 넘긴다
     svg.dataset.avgpos = navg.map((v) => Number(v).toFixed(4)).join(',');
     svg.dataset.selpos = (nsel || []).map((v) => Number(v).toFixed(4)).join(',');
-    const hint = $('#radar6Hint');
-    if (hint) {
-      const txt = sel
-        ? `선택: ${sel} — 노랑 10인 평균(50%) · 보라 선택 멤버`
-        : '멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요 · 노랑 10인 평균(50%) · 바깥 테두리 10명 중 1위(100%) · 중심 10등(0%)';
-      if (hint.textContent !== txt) hint.textContent = txt;
-    }
     return { avg: navg, sel: nsel, rawAvg: avg, rawSel: selM, axisMax, axisMin, pending, selName: sel };
   }
 
@@ -2416,10 +2440,15 @@
 
   function briefSchedule() {
     const items = [];
+    // 🎙 [v84.42.09b FixCode-0065] 꺼진 브리핑 항목은 일정에서 제외(기본 켬)
+    const _bst = (S.snap && S.snap.settings) || {};
+    const briefOn = (cat) => _bst[{ cannon: 'briefCannon', crab: 'briefCrab', grub: 'briefGrub',
+      herald: 'briefHerald', baron: 'briefBaron', dragon: 'briefDragon' }[cat]] !== false;
     // [v84.40.11b FixCode-0028] 사전 일정은 고정 첫 젠만(바위게 2:55·첫 용 5:00·유충 8:00·
     //   전령 15:00·첫 바론 20:00) — 두 번째 용·바론 이후는 처치 이벤트로 확정된
     //   타이머(ghost.briefing.dynTimers)만 카운트다운을 만든다. 하드코딩 반복 젠 제거.
     BRIEF_SPAWNS.forEach(([name, spawn, cat]) => {
+      if (!briefOn(cat)) return;
       BRIEF_LEADS.forEach(([lead, lbl]) => {
         if (spawn - lead <= BRIEF_END) items.push({ at: spawn - lead, label: name + ' ' + lbl, kind: 'obj', cat, cats: [cat], spawn, parts: [{ label: name + ' ' + lbl, cat }] });
       });
@@ -2428,6 +2457,7 @@
                   && S.snap.ghost.briefing.dynTimers) || []);
     dyn.forEach((d) => {
       if (!d || !d.cat || !d.label) return;
+      if (!briefOn(d.cat)) return;
       if (d.spawn == null) {
         // 타입 미상 용 처치 — '용'만 표기하고 리젠 카운트다운은 만들지 않는다
         const at = Number(d.killAt);
@@ -2443,7 +2473,7 @@
       });
     });
     // [v84.41.23b FixCode-0054] 대포라인: 15분 전 10회만 — 15분 이후(>=900초) 제거
-    const cannonTimes = BRIEF_CANNON.slice();
+    const cannonTimes = briefOn('cannon') ? BRIEF_CANNON.slice() : [];
     cannonTimes.forEach((t) => items.push({ at: t, label: '대포라인', kind: 'cannon', cat: 'cannon', cats: ['cannon'], spawn: t, parts: [{ label: '대포라인', cat: 'cannon' }] }));
     const st = (S.snap && S.snap.settings) || {};
     if (st.minimapBrief) {
@@ -2581,8 +2611,11 @@
     }).join('');
     const next = nextIdx >= 0 ? items[nextIdx] : null;
     const head = briefHeadHtml(clock, next);
-    const subTabs = BRIEF_TABS.map(([k, l]) =>
-      `<button class="gp-chip${sel.indexOf(k) >= 0 ? ' is-on' : ''}" type="button" data-gbrief="${k}" aria-pressed="${sel.indexOf(k) >= 0}">${l}</button>`).join('');
+    // [v84.42.08b FixCode-0066] 오브젝트 6종 칩에만 카테고리 클래스 — 전체·미니맵은 기존 금색 유지
+    const subTabs = BRIEF_TABS.map(([k, l]) => {
+      const chipCls = ['cannon', 'crab', 'grub', 'herald', 'baron', 'dragon'].indexOf(k) >= 0 ? ' gb-chip-' + k : '';
+      return `<button class="gp-chip${chipCls}${sel.indexOf(k) >= 0 ? ' is-on' : ''}" type="button" data-gbrief="${k}" aria-pressed="${sel.indexOf(k) >= 0}">${l}</button>`;
+    }).join('');
     return `<div class="gp-chips gb-tabs" role="tablist" aria-label="브리핑 종류">${subTabs}</div>`
       + `<p class="gp-objective gb-head"><span class="gb-head-main">${head}</span><span class="gb-clock">${clock.live ? '인게임' : '대기 중'} ${briefClockText(clock.sec)}</span></p>`
       + `<div class="gp-body gb-body">${rows || '<div class="gh-empty"><p>이 종류의 브리핑이 없어요</p></div>'}</div>`;
@@ -2611,7 +2644,7 @@
     const gSig = mode === 'brief'
       ? Object.assign({}, g, { briefing: { dynTimers: (g.briefing && g.briefing.dynTimers) || [] } })
       : g;
-    const sig = JSON.stringify([gSig, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30]);
+    const sig = JSON.stringify([gSig, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30, _st.briefCannon, _st.briefCrab, _st.briefGrub, _st.briefHerald, _st.briefBaron, _st.briefDragon]);
     if (box._sig === sig) {
       if (mode === 'brief') briefTickUpdate(box);
       return;
@@ -2733,6 +2766,7 @@
         blueText: RADAR_LINE.map((ax) => (line.rawAvg && line.rawAvg[ax.k] != null ? Number(line.rawAvg[ax.k]).toFixed(1) : '-')),
         redText: RADAR_LINE.map((ax) => (line.rawSel && line.rawSel[ax.k] != null ? Number(line.rawSel[ax.k]).toFixed(1) : null)),
         hasRed: !!line.sel,
+        hidePercent: true,   // FixCode-0063: 라인별 지표(0~10)는 % 눈금·범례 표기 제거
       };
     }
     if (kind === 'hex') {
@@ -2810,8 +2844,8 @@
     }).join(' ');
     g += cfg.hasRed !== false ? `<polygon class="gm-r" points="${shape(cfg.red)}"></polygon>` : '';
     g += `<polygon class="gm-b" points="${shape(cfg.blue)}"></polygon>`;
-    // 눈금(%)·축 라벨은 도형 위에 올려 항상 읽히게
-    [0.25, 0.5, 0.75, 1].forEach((k) => {
+    // 눈금(%)·축 라벨은 도형 위에 올려 항상 읽히게 (FixCode-0063: 라인별 지표는 % 눈금 제거)
+    if (!cfg.hidePercent) [0.25, 0.5, 0.75, 1].forEach((k) => {
       g += `<text class="gm-scale" x="${cx + 7}" y="${(cy - R * k + 11).toFixed(1)}">${Math.round(k * 100)}%</text>`;
     });
     cfg.axes.forEach((ax, i) => {
@@ -2907,7 +2941,7 @@
       }
     }
     const la = $('#gmLegA'); const lb = $('#gmLegB');
-    if (la) la.textContent = kind === 'hex' ? '10인 평균 (50%)' : '블루';
+    if (la) la.textContent = kind === 'hex' ? (radarTab() === 'line' ? '10인 평균' : '10인 평균 (50%)') : '블루';   // FixCode-0063
     if (lb) lb.textContent = kind === 'hex' ? '선택 멤버' : '레드';
     const body = $('.gmodal-body', modal);
     body.innerHTML = graphSvg(cfg) + graphTable(cfg);
@@ -2970,7 +3004,7 @@
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
       displayPreset(), abcScope(), !!(snap.app && snap.app.pro),
       // [v84.40.10b FixCode-0021 · 원 FixCode-0006] 설정 저장만으로 스냅샷이 와도 브리핑 탭이 즉시 다시 그려지게
-      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval] : null,
+      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon, snap.settings.posView] : null,
     ]);
     const changed = sig !== S.sig;
     S.sig = sig;
@@ -3053,15 +3087,6 @@
       });
     }
 
-    const tierToggle = $('#lobbyTierToggle');
-    if (tierToggle && !tierToggle._bound) {
-      tierToggle._bound = true;
-      tierToggle.addEventListener('click', () => {
-        S.lobbyTierMode = lobbyTierInner() ? 'ahri' : 'inner';
-        buildLobby();
-      });
-    }
-
     const list = $('#lobbyList');
     if (list && !list._bound) {
       list._bound = true;
@@ -3073,7 +3098,9 @@
         const nm = row.dataset.name || '';
         S.radarPick = nm || null;
         drawHex();
-        if (S.modalKind === 'hex') { openGraphModal('hex'); return; }
+        // FixCode-0063: 라인별 지표 확대 중 멤버 클릭 = 확대 닫고 상세 팝업(.mdp) 바로 열기
+        if (S.modalKind === 'hex' && radarTab() === 'line') closeGraphModal();
+        else if (S.modalKind === 'hex') { openGraphModal('hex'); return; }
         // [11차 id 199] 이미 열린 같은 사람을 한 번 더 누르면 상세지표창을 닫는다(토글)
         if (MDP.name && MDP.name === nm) { mdpClose(); return; }
         mdpOpen(nm, row);
@@ -3106,6 +3133,7 @@
           const nm = row.dataset.name || '';
           S.radarPick = nm || null;
           drawHex();
+          if (S.modalKind === 'hex' && radarTab() === 'line') closeGraphModal();   // FixCode-0063
           if (MDP.name && MDP.name === nm) { mdpClose(); return; }   // [11차 id 199] 토글 닫기
           mdpOpen(nm, row);
         }

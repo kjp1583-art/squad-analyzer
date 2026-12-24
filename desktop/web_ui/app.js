@@ -55,6 +55,7 @@
     animation: true, sideArt: false, yuumiArt: false, ahriBgmPaused: false, yuumiBgmPaused: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
     minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
+    briefCannon: true, briefCrab: true, briefGrub: true, briefHerald: true, briefBaron: true, briefDragon: true,
   };
 
   const S = {
@@ -80,6 +81,7 @@
     previewTimer: 0,
     hideSynergy: false,
     hideRadar: false,
+    ahriTierSession: null,   // [v84.42.24b FixCode-0083] 아리 모드 상단 토글은 저장 없이 이번 실행에서만 유지
   };
 
   // ── 작은 도우미 ─────────────────────────────────────────────
@@ -101,12 +103,15 @@
   const SETTING_FIELDS = ['theme', 'accent', 'opacity', 'glow', 'fontScale', 'animation',
                           'sideArt', 'yuumiArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
+                          'briefCannon', 'briefCrab', 'briefGrub', 'briefHerald', 'briefBaron', 'briefDragon',
                           'winPreset', 'startTab', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art', yuumiArt: 'web_yuumi_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
     briefPreset: 'brief_preset', displayPreset: 'display_preset', minimapBrief: 'minimap_brief', minimapInterval: 'minimap_interval',
     minimapVolume: 'minimap_volume', objBriefVolume: 'obj_brief_volume',
+    briefCannon: 'brief_cannon', briefCrab: 'brief_crab', briefGrub: 'brief_grub',
+    briefHerald: 'brief_herald', briefBaron: 'brief_baron', briefDragon: 'brief_dragon',
     winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
     startTab: 'web_start_tab',               // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭
     uiMode: 'ui_mode' };
@@ -120,6 +125,8 @@
     animation: 'screen', winPreset: 'screen', uiMode: 'screen', sideArt: 'bgm', yuumiArt: 'bgm',
     voicePack: 'voice', voiceVolume: 'voice', briefPreset: 'voice', minimapBrief: 'voice',
     minimapInterval: 'voice', minimapVolume: 'voice', objBriefVolume: 'voice',
+    briefCannon: 'voice', briefCrab: 'voice', briefGrub: 'voice',
+    briefHerald: 'voice', briefBaron: 'voice', briefDragon: 'voice',
     posView: 'display', displayPreset: 'display', startTab: 'display' };
   function selectSetTab(name) {
     if (SET_TABS.indexOf(name) < 0) name = 'screen';
@@ -158,6 +165,9 @@
       minimapInterval: st.minimapInterval == null ? 30 : Number(st.minimapInterval),
       minimapVolume: st.minimapVolume == null ? 100 : Number(st.minimapVolume),
       objBriefVolume: st.objBriefVolume == null ? 100 : Number(st.objBriefVolume),
+      briefCannon: st.briefCannon !== false, briefCrab: st.briefCrab !== false,
+      briefGrub: st.briefGrub !== false, briefHerald: st.briefHerald !== false,
+      briefBaron: st.briefBaron !== false, briefDragon: st.briefDragon !== false,
       winPreset: st.winPreset || 'auto',       // 🖥 [21차 id 274-2] 창 크기 프리셋
       startTab: START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto',   // 🧭 [22차 id 275]
       uiMode: st.uiMode || 'web',
@@ -393,13 +403,17 @@
     const role = $('[data-role]', el);
     role.innerHTML = ROLE_SVG[pos] || ROLE_SVG.NONE;
     const lbl = document.createElement('span');
-    lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '' }[pos] || '';
+    lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '없음' }[pos] || '';
     role.appendChild(lbl);
+    // 🦊 [v84.42.30b FixCode-0089] 카드(.slot) 자체 호버 — 전투력·티어를 반대쪽으로 교체, 벗어나면 복원.
+    //   티어 배지 위 호버(FixCode-0073)는 제거. 솔랭 티어(.stier)는 바꾸지 않는다.
+    el.addEventListener('mouseenter', () => showTierHover(el, true));
+    el.addEventListener('mouseleave', () => showTierHover(el, false));
     return el;
   }
 
   function posLabel(pos) {
-    return { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서폿', NONE: '선택' }[pos] || '선택';
+    return { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서폿', NONE: '없음' }[pos] || '선택';
   }
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
 
@@ -434,6 +448,72 @@
   function ahriMissingOf(obj) {
     return !!(ahriPresetOn() && obj && !obj.ahriTier && obj.ahriPresetMissing);
   }
+  // 🦊 [v84.42.16b FixCode-0073] 상단 토글(FixCode-0070) 연동 — 아리 프리셋+구독에서
+  //   posView true(기본)='아리티어' 모드: 아리 전투력·아리티어 표시(호버 시 기존 내부티어),
+  //   posView false='내부티어' 모드: 기존 전투력·내부티어 표시(호버 시 아리티어).
+  //   FixCode-0071·0072의 '기존 제거'는 '아리티어' 모드 한정이 된다.
+  // [v84.42.24b FixCode-0083] 아리 프리셋+구독 상단 토글은 클릭해도 저장하지 않는다.
+  //   이번 실행 동안만 세션 값(S.ahriTierSession)으로 전환하고, 재시작하면 저장값으로 돌아간다.
+  function ahriTierPosView() {
+    return S.ahriTierSession != null ? !!S.ahriTierSession : settingsOf().posView !== false;
+  }
+  function ahriTierModeOn() {
+    return ahriPresetOn() && ahriTierPosView();
+  }
+  // 🦊 [v84.42.38b FixCode-0097] 플레이어 카드 아리티어·아리 전투력 값 —
+  //   아리 프리셋+구독에서 밴픽창(CHAMPSELECT·INGAME)이면 해당 슬롯 포지션의
+  //   라인별 값(ahriLineTiers[pos].tier/.power), 대기실 등 그 외 phase는 기존
+  //   5라인 평균값(ahriTier/ahriPower). 라인 값 결측 시 평균값으로 폴백한다.
+  function ahriCardVals(slot) {
+    const avg = { tier: String((slot && slot.ahriTier) || '').trim(),
+                  power: slot && slot.ahriPower != null ? slot.ahriPower : null };
+    const phase = String((S.snap && S.snap.app && S.snap.app.phase) || '').toUpperCase();
+    if (!ahriPresetOn() || (phase !== 'CHAMPSELECT' && phase !== 'INGAME')) return avg;
+    const rawPos = String((slot && slot.pos) || '').toUpperCase();
+    const pos = { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[rawPos] || rawPos;
+    const lt = ((slot && slot.ahriLineTiers) || {})[pos] || {};
+    return { tier: String(lt.tier || '').trim() || avg.tier,
+             power: (typeof lt.power === 'number' && isFinite(lt.power)) ? lt.power : avg.power };
+  }
+  // 티어 배지 한 요소에 아리/기존 어느 쪽이든 그린다(호버 교체용).
+  function applyTierBadge(badge, side, innerV, ahriV, missing) {
+    if (side === 'ahri') {
+      badge.textContent = ahriV || (missing ? '프리셋 없음' : '');
+      badge.className = 'itier ahri' + ahriTierCls(ahriV) + (missing && !ahriV ? ' is-nopreset' : '');
+      badge.setAttribute('aria-label', '아리티어');
+      badge.dataset.tier = ahriV || '';
+    } else {
+      badge.textContent = innerV || '';
+      badge.className = 'itier' + (/^0/.test(innerV) ? ' is-high' : '')
+        + (/^1/.test(innerV) ? ' it1' : '') + (/^2/.test(innerV) ? ' it2' : '')
+        + (/^3/.test(innerV) ? ' it3' : '');
+      badge.setAttribute('aria-label', '내부티어');
+      badge.dataset.tier = innerV || '';
+    }
+    badge.hidden = !badge.textContent;
+  }
+  // 🦊 [v84.42.30b FixCode-0089] 전투력 알약 한 요소에 아리/기존 어느 쪽이든 그린다(카드 호버 교체용).
+  function applyPowerPill(el, side) {
+    const pill = $('[data-power-pill]', el);
+    if (!pill) return;
+    const v = side === 'ahri' ? el.dataset.ahriPower : el.dataset.innerPower;
+    pill.hidden = v === '' || v == null;
+    if (pill.hidden) return;
+    pill.className = side === 'ahri' ? 'power-pill ahri' : 'power-pill';
+    pill.setAttribute('aria-label', side === 'ahri' ? '아리전용전투력' : '전투력');
+    const val = $('b', pill);
+    if (val) val.textContent = Number(v).toFixed(1);
+  }
+  function showTierHover(el, hover) {
+    const badge = $('[data-ahri-itier]', el);
+    if (!badge || badge.dataset.hoverable !== '1') return;
+    const primary = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
+    const side = hover ? (primary === 'ahri' ? 'inner' : 'ahri') : primary;
+    applyTierBadge(badge, side,
+      badge.dataset.innerTier || '', badge.dataset.ahriTier || '',
+      badge.dataset.ahriMissing === '1');
+    applyPowerPill(el, side);
+  }
   function champChips(list, kind, limit) {
     if (!list || !list.length) return '';
     const items = list.slice(0, limit || 5).map((c) => {
@@ -446,19 +526,13 @@
     }).join('');
     return `<span class="champ-box"><span class="lbl">${kind}</span>${items}</span>`;
   }
+  // [v84.42.01b FixCode-0057] 3순위 예비 경로(slot.most+slot.op, 20판 미만 컷) 제거 —
+  //   slot.ahri → members[name].ahri → 없으면 [] (모스트 박스 자체가 사라진다)
   function ahriChamps(slot) {
     if (slot.ahri && slot.ahri.length) return slot.ahri.slice(0, 10);
     const m = S.snap && S.snap.members && slot.name ? S.snap.members[slot.name] : null;
     if (m && m.ahri && m.ahri.length) return m.ahri.slice(0, 10);
-    const seen = {}; const out = [];
-    (slot.most || []).concat(slot.op || []).forEach((c) => {
-      if (!c || !c.name || seen[c.name]) return;
-      seen[c.name] = 1;
-      const n = c.count != null ? c.count : c.games;
-      if (n != null && Number(n) < 20) return;
-      out.push(c);
-    });
-    return out.slice(0, 10);
+    return [];
   }
 
   // 🏷️ [23차 id 290] 메인 10인 카드 — 닉네임 옆 #태그는 작고 은은하게(.name-tag).
@@ -475,7 +549,8 @@
 
   function renderSlot(el, slot) {
     if (!el || !slot) return;
-    const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn()]);
+    const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn(), ahriTierModeOn(),
+      String((S.snap && S.snap.app && S.snap.app.phase) || '')]); // [FixCode-0097] phase 전환 시 카드 값 재계산
     if (el._sig === sig) return;
     el._sig = sig;
 
@@ -489,7 +564,7 @@
       if (role) {
         role.innerHTML = ROLE_SVG[_pos] || ROLE_SVG.NONE;
         const lbl = document.createElement('span');
-        lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '' }[_pos] || '';
+        lbl.textContent = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MID', BOTTOM: 'ADC', UTILITY: 'SUPPORT', NONE: '없음' }[_pos] || '';
         role.appendChild(lbl);
       }
     }
@@ -512,38 +587,37 @@
           sub.appendChild(t);
         }
         // 솔랭 티어는 닉네임 옆 배지로 올렸다(21차 id 271) — 서브라인에서는 뺀다
-        if (slot.power != null) {
+        // 🦊 [v84.42.14b FixCode-0071 → v84.42.16b FixCode-0073] '아리티어' 모드면 기존 전투력 제거 —
+        //   뒤이어 그려지는 아리전용 알약(.power-pill.ahri 보라)이 그 자리(첫 알약)로 올라온다.
+        //   '내부티어' 모드면 기존 전투력 표시. ahriPower/power null이면 알약 없음(폴백 없음).
+        //   유미/비구독은 기존 그대로.
+        // [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 제거 — 아이콘+수치만
+        // 🦊 [v84.42.30b FixCode-0089] 전투력 알약은 한 요소로 두고 카드 호버 시 반대쪽 값으로 교체한다.
+        //   기본 표시는 모드 쪽(아리티어 모드=아리전용, 내부티어 모드=기존), 값 없으면 숨김(폴백 없음).
+        el.dataset.innerPower = slot.power != null ? slot.power : '';
+        const ahriVals = ahriCardVals(slot); // [FixCode-0097] 밴픽창 라인 값·대기실 평균값
+        el.dataset.ahriPower = ahriVals.power != null ? ahriVals.power : '';
+        if (slot.power != null || ahriVals.power != null) {
           const pill = document.createElement('span');
-          pill.className = 'power-pill';
+          pill.dataset.powerPill = '1';
           const ico = document.createElement('i');
           ico.textContent = '⚔';
           const val = document.createElement('b');
-          val.textContent = Number(slot.power).toFixed(1);  // [v84.40.10b FixCode-0019] 전투력 소수점 1자리
-          // [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 제거 — 아이콘+수치만
           pill.append(ico, val);
           sub.appendChild(pill);
-        }
-        // 🦊 [v84.40.11b FixCode-0023] 아리전용전투력 — 기존 전투력 알약과 같은 크기·모양, 색만 다르게.
-        //   (0029 투명·티어색은 내부티어 배지만 — 전투력 알약 디자인은 유지)
-        //   블루는 전투력 오른쪽, 레드는 .sub row-reverse 로 전투력 왼쪽(대칭). 소수점 1자리(FixCode-0019 동일).
-        if (ahriPresetOn() && slot.ahriPower != null) {
-          const apill = document.createElement('span');
-          apill.className = 'power-pill ahri';
-          apill.setAttribute('aria-label', '아리전용전투력');
-          const aico = document.createElement('i');
-          aico.textContent = '⚔';
-          const aval = document.createElement('b');
-          aval.textContent = Number(slot.ahriPower).toFixed(1);
-          apill.append(aico, aval);
-          sub.appendChild(apill);
+          applyPowerPill(el, ahriTierModeOn() ? 'ahri' : 'inner');
         }
         if (!sub.childNodes.length) sub.textContent = '기록 없음';
       }
     }
     // 🎖 [21차 id 271] 내부티어 배지 + 솔랭 티어(엠블럼 + 티어/LP · 언랭은 '언랭'만)
+    const innerV = slot.empty ? '' : String(slot.itier || '').trim();
     const it = $('[data-itier]', el);
     if (it) {
-      const v = slot.empty ? '' : String(slot.itier || '').trim();
+      // 🦊 [v84.42.15b FixCode-0072 → v84.42.16b FixCode-0073] 아리 프리셋+구독이면
+      //   티어는 아래 [data-ahri-itier] 한 요소가 모드·호버에 따라 아리/기존을 오가며 그린다.
+      //   유미/비구독은 기존 내부티어 그대로.
+      const v = ahriPresetOn() ? '' : innerV;
       it.textContent = v;
       it.hidden = !v;
       it.dataset.tier = v;
@@ -552,17 +626,27 @@
       it.classList.toggle('it2', /^2/.test(v));
       it.classList.toggle('it3', /^3/.test(v));
     }
-    // 🦊 [v84.40.11b FixCode-0023 → v84.40.12b FixCode-0029] 아리티어 — 내부티어와 솔랭티어 사이
-    //   (레드는 대칭 위치). 박스 안은 빈 색(투명·테두리형), 글자색만 티어별(0 보라~4 초록).
-    //   [FixCode-0031①] 비프리셋은 '프리셋 없음'으로 표시한다.
+    // 🦊 [v84.40.11b FixCode-0023 → v84.42.16b FixCode-0073] 티어 배지 — 이름 바로 옆 자리.
+    //   '아리티어' 모드: 아리티어(투명·테두리형, 미보유면 '프리셋 없음') 표시, 호버 시 기존 내부티어.
+    //   '내부티어' 모드: 기존 내부티어(채움) 표시, 호버 시 아리티어. 한쪽 값이 없으면 호버 없음.
     const ait = $('[data-ahri-itier]', el);
     if (ait) {
-      const av = (!slot.empty && ahriPresetOn()) ? String(slot.ahriTier || '').trim() : '';
+      const av = (!slot.empty && ahriPresetOn()) ? ahriCardVals(slot).tier : ''; // [FixCode-0097]
       const missing = !slot.empty && ahriMissingOf(slot);
-      ait.textContent = av || (missing ? '프리셋 없음' : '');
-      ait.hidden = !av && !missing;
-      ait.dataset.tier = av;
-      ait.className = 'itier ahri' + ahriTierCls(av) + (missing ? ' is-nopreset' : '');
+      ait.dataset.innerTier = ahriPresetOn() ? innerV : '';
+      ait.dataset.ahriTier = av;
+      ait.dataset.ahriMissing = missing ? '1' : '';
+      ait.dataset.tierMode = ahriTierModeOn() ? 'ahri' : 'inner';
+      ait.dataset.hoverable = (ahriPresetOn() && innerV && (av || missing)) ? '1' : '';
+      if (ahriPresetOn()) {
+        applyTierBadge(ait, ahriTierModeOn() ? 'ahri' : 'inner', innerV, av, missing);
+      } else {
+        ait.textContent = '';
+        ait.hidden = true;
+        ait.dataset.tier = '';
+        ait.className = 'itier ahri';
+        ait.setAttribute('aria-label', '아리티어');
+      }
     }
     const st = $('[data-stier]', el);
     if (st) {
@@ -644,10 +728,9 @@
     const slots = ensureSlots(side);
     (team.slots || []).forEach((slot, i) => renderSlot(slots[i], slot));
     renderBanList(side, team);
-    // [세션31] 아리 프리셋이면 아리전용 예상승률(ahriExpectedWinRate)을 게이지에 쓴다
-    const _ahriWr = (ahriPresetOn() && S.snap && S.snap.ahriExpectedWinRate)
-      ? S.snap.ahriExpectedWinRate[side] : null;
-    const wr = _ahriWr != null ? _ahriWr : (team.winRate == null ? null : team.winRate);
+    // [v84.42.10b FixCode-0067] 가로줄·숫자는 프리셋과 무관하게 유미 계산식(team.winRate).
+    //   아리전용 점(●)·%는 아래 FixCode-0056 블록에서 그대로 유지한다.
+    const wr = team.winRate == null ? null : team.winRate;
     const fill = $(side === 'blue' ? '#blueWrFill' : '#redWrFill');
     if (fill) fill.style.width = (wr == null ? 0 : Math.max(0, Math.min(100, wr))) + '%';
     setText($(side === 'blue' ? '#blueWrNum' : '#redWrNum'), wr == null ? '-' : wr + '%');
@@ -866,6 +949,8 @@
       if (snap.settings) syncControls(snap.settings);
     }
     // 🎨 [아리 요청 128~130] 멤버 팝업·대기실 탭·6지표 레이더(popup.js)가 같은 스냅샷을 쓰도록 알린다
+    // [v84.42.29b FixCode-0088] 세션 토글 값을 스냅샷에 실어 리스트 연동 유지(저장값은 불변)
+    if (S.ahriTierSession != null && snap.settings) snap.settings.posView = S.ahriTierSession;
     try { window.dispatchEvent(new CustomEvent('squad:state', { detail: snap })); } catch (e) {}
   }
 
@@ -959,9 +1044,15 @@
     // 🗣 [아리 요청 5] 브리핑 프리셋 — 일반(기본 브리핑) / 아리(브리핑을 모두 비운 백지)
     mark(st.briefPreset === 'ahri' ? 'ahri' : 'normal', '#briefSeg button', 'data-brief');
     mark(st.displayPreset === 'ahri' ? 'ahri' : 'yumi', '#displaySeg button', 'data-display');   // [v84.38.02b #10]
+    // [v84.42.33b FixCode-0092] 아리 데이터 프리셋에서는 대기실 모스트 선택 섹션 숨김 (web_pos_view 저장값은 변경 없음)
+    show($('#mostBlock'), st.displayPreset !== 'ahri');
     // 🗺 [2026-12-17 아리 요청] 미니맵 브리핑 — ON/OFF 토글 + 간격 슬라이더(10~60초, 5초 단위)
     const mmCb = $('#setMinimap');
     if (mmCb) mmCb.checked = !!st.minimapBrief;
+    // 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 토글(기본 켬)
+    [['#setBriefCannon', 'briefCannon'], ['#setBriefCrab', 'briefCrab'], ['#setBriefGrub', 'briefGrub'],
+     ['#setBriefHerald', 'briefHerald'], ['#setBriefBaron', 'briefBaron'], ['#setBriefDragon', 'briefDragon']]
+      .forEach(([id, f]) => { const el = $(id); if (el) el.checked = st[f] !== false; });
     const mmInt = $('#setMinimapInt');
     const mmVal = st.minimapInterval == null ? 30 : Number(st.minimapInterval);
     if (mmInt && document.activeElement !== mmInt) { mmInt.value = mmVal; setText($('#minimapIntOut'), mmVal + '초'); }
@@ -981,21 +1072,25 @@
     // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
     const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
     $$('#startTabSeg button').forEach((b) => b.classList.toggle('on', startTab !== 'auto' && b.dataset.start === startTab));
-    const stHint = $('#startTabHint');
-    if (stHint) {
-      stHint.textContent = startTab === 'auto'
-        ? '지금은 마지막에 보던 탭으로 열립니다 — 위에서 고르면 다음에 켤 때 그 탭으로 열려요.'
-        : (startTab === 'none'
-          ? '오른쪽 패널을 닫아 둔 채로 시작합니다(빈 화면 — 눌러서 열 수 있어요).'
-          : '다음에 분석기를 켜면 이 탭이 먼저 열립니다.');
-    }
+    // [v84.42.19b FixCode-0076] 시작 탭 아래 작은 문구(#startTabHint) 제거
     // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 상태 — 토큰 값 자체는 화면으로 내려오지 않는다(등록 여부·끝 4자리만)
     const pro = (st && st.pro) || (settingsOf() || {}).pro || {};   // 초안(draft)에는 토큰이 없다 — 저장된 상태에서 읽는다
     setText($('#proState'), pro.has ? ('등록됨 · ' + (pro.hint || '')) : '미입력');
     const proOut = $('#proState');
     if (proOut) proOut.classList.toggle('is-on', !!pro.has);
     const tab = $('#posViewTab');
-    if (tab) tab.textContent = st.posView ? '포지션별' : '전체라인';
+    if (tab) {
+      // 🦊 [v84.42.13b FixCode-0070] 아리 프리셋+고스트밴픽왕이면 상단 토글을
+      //   기본 '아리티어'(보라) ↔ 클릭 '내부티어'(초록)로 표시. 그 외는 기존 문구 그대로.
+      const ahriTab = !!(S.snap && S.snap.app && S.snap.app.pro)
+        && ((st && st.displayPreset) || (settingsOf() || {}).displayPreset) === 'ahri';
+      const tierPosView = ahriTab && S.ahriTierSession != null ? !!S.ahriTierSession : !!st.posView;
+      tab.textContent = ahriTab
+        ? (tierPosView ? '아리티어' : '내부티어')
+        : (st.posView ? '포지션별' : '전체라인');
+      tab.classList.toggle('is-ahri-tier', ahriTab && tierPosView);
+      tab.classList.toggle('is-inner-tier', ahriTab && !tierPosView);
+    }
     // 🖥 [아리 요청 4] 우측 패널 숨김 상태는 서버(config.json)가 기억한다
     applyPanelVisibility(st);
   }
@@ -1017,6 +1112,16 @@
     if (persist) savePatch({ web_animation: !!on });
   }
 
+  // [v84.42.04b FixCode-0060] 배경·BGM 탭 썸네일 카드 선택 상태 표시(상호배타는 기존 토글이 담당)
+  function syncArtPreview() {
+    [['ahri', S.sideArt], ['yuumi', S.yuumiArt]].forEach(([key, on]) => {
+      const card = document.querySelector(`[data-art-card="${key}"]`);
+      if (card) card.classList.toggle('is-on', !!on);
+      const thumb = $(key === 'ahri' ? '#ahriArtThumb' : '#yuumiArtThumb');
+      if (thumb) thumb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
   // 아리 일러스트 배경 — 기본은 꺼짐(오른쪽 패널이 깔끔한 단색 배경). 켜면 영상이 재생된다.
   function setSideArt(on, persist = true) {
     on = !!on;
@@ -1029,6 +1134,7 @@
     const cb = $('#setSideArt');
     if (cb) cb.checked = on;
     playVideo(on && S.anim);
+    syncArtPreview();
     bgmSetEnabled(on);                       // 🎵 [18차 id 256] 일러스트와 함께 BGM 도 켜고 끈다
     if (persist) savePatch({ web_side_art: on });
   }
@@ -1052,6 +1158,7 @@
     const cb = $('#setYuumiArt');
     if (cb) cb.checked = on;
     playYuumiVideo(on && S.anim);
+    syncArtPreview();
     yuumiBgmSetEnabled(on);
     if (persist) savePatch({ web_yuumi_art: on });
   }
@@ -1382,6 +1489,8 @@
                  web_animation: true, web_side_art: false, web_yuumi_art: false, web_pos_view: true,
                  voice_pack: 'default', voice_volume: 100, brief_preset: 'normal',
                  minimap_brief: false, minimap_interval: 30, minimap_volume: 100, obj_brief_volume: 100,
+                 brief_cannon: true, brief_crab: true, brief_grub: true,
+                 brief_herald: true, brief_baron: true, brief_dragon: true,
                  web_start_tab: 'auto' });   // 🧭 [22차 id 275] 시작 탭도 기본(마지막 탭)으로
       toast('기본값을 미리 보여 드려요 — 「설정 저장」을 누르면 저장돼요', 3200);
       return;
@@ -1482,10 +1591,30 @@
   async function nav(name) {
     const api = S.bridge;
     if (name === 'positions') {
+      // [v84.42.24b FixCode-0083] 아리 프리셋+구독이면 상단 토글 클릭을 저장하지 않고
+      //   세션 값으로만 전환한다. 유미 프리셋·비구독의 포지션별/전체라인 저장은 기존 유지.
+      if (ahriPresetOn()) {
+        S.ahriTierSession = !ahriTierPosView();
+        // [v84.42.29b FixCode-0088] 대기실 인원 리스트도 상단 토글과 즉시 연동
+        if (S.snap && S.snap.settings) S.snap.settings.posView = S.ahriTierSession;
+        syncControls(S.settings || {});
+        if (S.snap) { try { window.dispatchEvent(new CustomEvent('squad:state', { detail: S.snap })); } catch (e) {} }
+        if (S.snap && S.snap.teams) {
+          renderTeam('blue', S.snap.teams.blue || {});
+          renderTeam('red', S.snap.teams.red || {});
+        }
+        return;
+      }
       const next = !(S.settings && S.settings.posView);
       savePatch({ web_pos_view: next });
       if (S.settings) S.settings.posView = next;
       syncControls(S.settings || {});
+      // 🦊 [v84.42.16b FixCode-0073] 카드 배지도 다음 스냅샷을 기다리지 않고 즉시 전환
+      if (S.snap && S.snap.settings) S.snap.settings.posView = next;
+      if (S.snap && S.snap.teams) {
+        renderTeam('blue', S.snap.teams.blue || {});
+        renderTeam('red', S.snap.teams.red || {});
+      }
       return;
     }
     if (name === 'squad') { openExternal(SITE); return; }
@@ -2127,6 +2256,17 @@
       if (S.drawerOpen) { setDraft({ web_yuumi_art: e.target.checked }); return; }
       setYuumiArt(e.target.checked, true);
     });
+    // [v84.42.04b FixCode-0060] 썸네일 클릭도 같은 토글 경로(초안·상호배타·일시정지 기억 유지)
+    [['#ahriArtThumb', '#setSideArt'], ['#yuumiArtThumb', '#setYuumiArt']].forEach(([thumbSel, cbSel]) => {
+      const thumb = $(thumbSel);
+      if (!thumb) return;
+      thumb.addEventListener('click', () => {
+        const cb = $(cbSel);
+        if (!cb) return;
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
     bindBgm();                               // 🎵 [18차 id 256] BGM 바 연결
     bindYuumiBgm();                          // [v84.41.7b FixCode-0038] 유미 BGM 바 연결
 
@@ -2172,6 +2312,7 @@
     $('#posSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-pos]');
       if (!b) return;
+      S.ahriTierSession = null;   // [FixCode-0083] 설정 서랍에서 명시 변경하면 세션 토글 해제
       if (S.drawerOpen) { setDraft({ web_pos_view: b.dataset.pos === '1' }); return; }
       savePatch({ web_pos_view: b.dataset.pos === '1' });
     });
@@ -2212,6 +2353,12 @@
       if (S.drawerOpen) { setDraft({ minimap_brief: e.target.checked }); return; }
       savePatch({ minimap_brief: e.target.checked });
     });
+    // 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 토글 — 서랍 안 값이라 저장 버튼으로만 확정
+    $$('[data-brief-item]').forEach((el) => el.addEventListener('change', (e) => {
+      const patch = {}; patch[e.target.dataset.briefItem] = e.target.checked;
+      if (S.drawerOpen) { setDraft(patch); return; }
+      savePatch(patch);
+    }));
     const mmRange = $('#setMinimapInt');
     if (mmRange) mmRange.addEventListener('input', () => {
       const n = Math.max(5, Math.min(60, Math.round(Number(mmRange.value) / 5) * 5));

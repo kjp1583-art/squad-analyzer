@@ -1492,7 +1492,7 @@ class MinimapPresetOnlyTest(unittest.TestCase):
         ns = {
             "APP_CONFIG": conf,
             "threading": types.SimpleNamespace(Lock=threading.Lock, Thread=self._SyncThread),
-            "time": types.SimpleNamespace(time=lambda: holder["clock"][0]),
+            "time": types.SimpleNamespace(time=lambda: holder["clock"][0], sleep=lambda s: None),  # [FixCode-0074] 간격 대기 대역
             # Windows CI 콘솔(cp1252)은 한글 print 에서 터진다 — 테스트에서는 로그를 삼킨다
             "print": lambda *a, **k: None,
             "_voice_vol": lambda k, override=None: int(conf.get(k, 100) if override is None else override),
@@ -1506,14 +1506,26 @@ class MinimapPresetOnlyTest(unittest.TestCase):
             "_AHRI_OBJ_STATE": {"pending": False, "last_try": 0.0, "game": "", "said": set(),
                                 "recent": [], "upcoming": []},
             "_ARI_SPEAK_LOCK": threading.Lock(),
+            # [FixCode-0079] 발화 대기열(종류별 정책) — 재생은 즉시 비우기로 대신한다
+            "_AHRI_SPEAKER_GUARD": threading.Lock(), "_AHRI_SPEAKER": {"running": False},
+            "_AHRI_SPEAK_COND": threading.Condition(), "_AHRI_SPEAK_ITEMS": [], "_AHRI_SPEAK_SEQ": [0],
+            "re": re,
         }
         for node in self.tree.body:
-            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("MINIMAP_")
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and
+                                                    (t.id.startswith("MINIMAP_") or t.id.startswith("AHRI_"))
                                                     for t in node.targets):
                 exec(ast.get_source_segment(self.src, node), ns)
-        for fn in ("_ari_mix_vol", "_minimap_interval_ari", "_minimap_ari_due", "_minimap_near_object",
-                   "_minimap_ari_worker", "_minimap_ari_tick", "_minimap_brief_tick"):
+        for fn in ("_ari_mix_vol", "_brief_queue_log", "_ahri_line_lead_sec", "_ahri_speak_enqueue",
+                   "_ahri_speaker_start", "_ahri_speak_pop", "_minimap_interval_ari", "_minimap_ari_due",
+                   "_minimap_near_object", "_minimap_ari_worker", "_minimap_ari_tick", "_minimap_brief_tick"):
             exec(self._fn_source(fn), ns)
+        def _drain():
+            while True:
+                item = ns["_ahri_speak_pop"]()
+                if item is None: return
+                ns["_speak_brief_line"](item["text"], item.get("vol"))
+        ns["_ahri_speaker_start"] = _drain
         ns["_holder"] = holder
         ns["_spoken"] = spoken
         return ns
@@ -1565,8 +1577,8 @@ class MinimapPresetOnlyTest(unittest.TestCase):
         self.assertLess(i_obj, i_mm, "InProgress 블록에서 아리 틱 바로 뒤")
         self.assertLess(i_mm - i_obj, 800)
         self.assertIn('MINIMAP_VOICE_TEXT = "미니맵."', self.src)
-        self.assertIn('_speak_brief_line(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume"))',
-                      self._fn_source("_minimap_ari_worker"))
+        self.assertIn('_ahri_speak_enqueue(MINIMAP_VOICE_TEXT, _ari_mix_vol("minimap_volume")',
+                      self._fn_source("_minimap_ari_worker"), "[FixCode-0079] 미니맵도 발화 대기열로")
 
 
 # ════════════════════════════════════════════════════════════════
@@ -2065,7 +2077,7 @@ class AriBrief7Test(unittest.TestCase):
               "print": lambda *a, **k: None, "queue": queue, "re": re,
               # [21차 id 269] 감지 루프용 — 재생은 대기열로(이 시험은 _speak_brief_line 대역이 바로 기록)
               "_AHRI_SPEAKER_GUARD": threading.Lock(), "_AHRI_SPEAKER": {"running": False},
-              "_AHRI_SPEAK_QUEUE": queue.Queue(maxsize=64),
+              "_AHRI_SPEAK_COND": threading.Condition(), "_AHRI_SPEAK_ITEMS": [], "_AHRI_SPEAK_SEQ": [0],
               "_voice_vol": voice_vol,
               "_brief_game_key": lambda *a, **k: holder["key"],
               "_brief_live_json": live,
@@ -2090,7 +2102,8 @@ class AriBrief7Test(unittest.TestCase):
                    "_ahri_obj_dyn_state", "_brief_dyn_timers", "_ahri_obj_next_times",
                    "_ahri_obj_lines", "_ahri_obj_items", "_ahri_extra_lines", "_ahri_extra_items",
                    "_ahri_brief_order", "_ahri_brief_schedule", "_ari_mix_vol", "_ahri_obj_sweep",
-                   "_ahri_speak_enqueue", "_ahri_speaker_start", "_ahri_speaker_loop",
+                   "_brief_queue_log", "_ahri_line_lead_sec", "_ahri_speak_enqueue", "_ahri_speaker_start",
+                   "_ahri_brief_start_gap", "_ahri_speak_pop", "_ahri_speaker_loop",
                    "_ahri_obj_worker",
                    "_ahri_obj_tick", "_minimap_interval_ari", "_minimap_ari_due",
                    "_minimap_near_object", "_minimap_ari_worker", "_minimap_ari_tick",
@@ -2099,9 +2112,9 @@ class AriBrief7Test(unittest.TestCase):
         # 재생 스레드는 시험에서 '즉시 비우기'로 대신한다 — 대기열에 들어간 줄을 그대로 기록(감지는 막지 않는다)
         def _drain():
             while True:
-                try: text, vol = ns["_AHRI_SPEAK_QUEUE"].get_nowait()
-                except queue.Empty: return
-                ns["_speak_brief_line"](text, vol)
+                item = ns["_ahri_speak_pop"]()
+                if item is None: return
+                ns["_speak_brief_line"](item["text"], item.get("vol"))
         ns["_ahri_speaker_start"] = _drain
         ns["_holder"], ns["_spoken"] = holder, spoken
         return ns
@@ -2184,29 +2197,35 @@ class AriBrief7Test(unittest.TestCase):
             self.assertGreaterEqual(min(mm), 45.0)
             for t in mm:
                 self.assertFalse(any(abs(t - o) <= 5.0 for o in obj), (interval, t))
-                self.assertEqual((t - 45.0) % interval, 0.0, (interval, t))
+                # [FixCode-0079] 보류 회차는 창을 벗어난 직후 같은 간격 안에서 늦게 1회만 울린다
+                slot_t = 45.0 + interval * int((t - 45.0) // interval)
+                self.assertTrue(slot_t <= t < slot_t + interval, (interval, t))
             # 오브젝트와 멀리 떨어진 회차는 빠짐없이 울렸다
             sched = ns["_ahri_brief_schedule"](0, [], self.LIVE, horizon=2000)
             for k in range(int((1300 - 45) // interval) + 1):
                 t = 45.0 + interval * k
                 if not any(abs(t - o) <= 5.0 for o in sched + obj):
                     self.assertIn(t, mm, (interval, t))
-            skipped = [45.0 + interval * k for k in range(int((1300 - 45) // interval) + 1)
-                       if 45.0 + interval * k not in mm]
-            self.assertTrue(skipped, "오브젝트 근처 회차는 실제로 패스됐다")
+            # [FixCode-0079] 오브젝트 근처 회차는 보류→늦게 1회 또는 다음 회차로 병합된다(정시 울림 아님)
+            deferred_or_merged = [45.0 + interval * k for k in range(int((1300 - 45) // interval) + 1)
+                                  if 45.0 + interval * k not in mm]
+            self.assertTrue(deferred_or_merged, "오브젝트 근처 회차는 보류/병합됐다")
 
-    def test_4_skip_when_object_speaking(self):
+    def test_4_queued_when_object_speaking(self):
+        # [FixCode-0079] 오브젝트 대사 재생 중이어도 회차를 버리지 않고 대기열에 넣어 뒤에 읽는다
         ns = self._ns()
         ns["_MINIMAP_STATE"]["game"] = "g1"
         ns["_holder"]["gt"] = 45.0
+        ns["_ahri_speaker_start"] = lambda: False     # 재생 스레드 대신 큐만 본다
         ns["_ARI_SPEAK_LOCK"].acquire()
         try:
-            self.assertEqual(ns["_minimap_ari_worker"]("g1"), "skip-busy", "오브젝트 대사 재생 중이면 겹치지 않게 패스")
+            self.assertEqual(ns["_minimap_ari_worker"]("g1"), "queued", "재생 중이면 대기열 등록")
         finally:
             ns["_ARI_SPEAK_LOCK"].release()
-        self.assertEqual(ns["_spoken"], [])
+        self.assertEqual(ns["_spoken"], [], "오브젝트 대사와 겹쳐 읽지 않는다")
+        self.assertEqual([it["kind"] for it in ns["_AHRI_SPEAK_ITEMS"]], ["minimap"])
         self.assertFalse(ns["_MINIMAP_STATE"]["pending"])
-        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "wait", "패스한 회차는 다시 울리지 않는다")
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "wait", "등록한 회차는 다시 울리지 않는다")
 
     def test_4_worker_loading_and_stale(self):
         ns = self._ns()
@@ -2216,6 +2235,88 @@ class AriBrief7Test(unittest.TestCase):
         ns["_holder"]["gt"] = 45.0
         self.assertEqual(ns["_minimap_ari_worker"]("other"), "stale")
         self.assertEqual(ns["_spoken"], [])
+
+    # ── [v84.42.22b FixCode-0079] 미니맵 누락 — 큐 정책 분리·원인 로그 ──────
+    def test_79_minimap_latest_one_merge_and_expiry(self):
+        ns = self._ns()
+        logs = []
+        ns["print"] = lambda *a, **k: logs.append(" ".join(str(x) for x in a))
+        ns["_ahri_speaker_start"] = lambda: False
+        enq = ns["_ahri_speak_enqueue"]
+        self.assertTrue(enq("미니맵.", 100, kind="minimap", slot=1, gt=50.0, interval=5))
+        self.assertTrue(enq("미니맵.", 100, kind="minimap", slot=2, gt=55.0, interval=5))
+        items = ns["_AHRI_SPEAK_ITEMS"]
+        self.assertEqual([it["slot"] for it in items], [2], "대기 중 미니맵은 최신 1건만")
+        self.assertTrue(any("폐기" in l and "merged-latest" in l for l in logs), logs)
+        ns["_holder"]["clock"][0] += 6                # 간격(5초) 넘게 밀리면 만료
+        self.assertIsNone(ns["_ahri_speak_pop"]())
+        self.assertTrue(any("expired" in l for l in logs), logs)
+        for stage in ("생성", "등록"):
+            self.assertTrue(any(f"큐 {stage}" in l and "preset=ahri" in l for l in logs), (stage, logs))
+
+    def test_79_object_preserved_and_priority_over_minimap(self):
+        ns = self._ns()
+        logs = []
+        ns["print"] = lambda *a, **k: logs.append(" ".join(str(x) for x in a))
+        ns["_ahri_speaker_start"] = lambda: False
+        enq = ns["_ahri_speak_enqueue"]
+        enq("미니맵.", 100, kind="minimap", slot=3, gt=60.0, interval=30)
+        enq("용 30초", 100, kind="object", gt=60.0)
+        enq("바위게 10초", 100, kind="object", gt=60.0)
+        ns["_holder"]["clock"][0] += 20               # 미니맵 간격 안·오브젝트 젠 전 — 둘 다 보존
+        self.assertEqual(ns["_ahri_speak_pop"]()["text"], "용 30초", "오브젝트 우선 재생")
+        self.assertEqual(ns["_ahri_speak_pop"]()["text"], "바위게 10초")
+        self.assertEqual(ns["_ahri_speak_pop"]()["text"], "미니맵.")
+        # 오브젝트는 젠 시각+유예(30+15초)까지 보존, 그 뒤는 폐기 로그와 함께 만료
+        enq("용 30초", 100, kind="object", gt=100.0)
+        ns["_holder"]["clock"][0] += 44
+        self.assertEqual(ns["_ahri_speak_pop"]()["text"], "용 30초")
+        enq("용 10초", 100, kind="object", gt=200.0)
+        ns["_holder"]["clock"][0] += 26               # 10+15초 초과
+        self.assertIsNone(ns["_ahri_speak_pop"]())
+        self.assertTrue(any("expired" in l and "용 10초" in l for l in logs), logs)
+
+    def test_79_defer_near_object_then_late_once(self):
+        ns = self._ns(cfg={"minimap_interval": 30})
+        logs = []
+        ns["print"] = lambda *a, **k: logs.append(" ".join(str(x) for x in a))
+        ns["_MINIMAP_STATE"]["game"] = "g1"
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        ns["_AHRI_OBJ_STATE"]["upcoming"] = [48.0]    # 오브젝트 브리핑 앞뒤 5초 안
+        ns["_holder"]["gt"] = 45.0
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "defer-obj")
+        self.assertEqual(ns["_spoken"], [])
+        self.assertEqual(ns["_MINIMAP_STATE"]["slot"], -1, "보류 회차는 소모하지 않는다")
+        ns["_holder"]["gt"] = 54.0                    # 창(48±5)을 벗어남 — 늦게 한 번만
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "queued")
+        self.assertEqual([t for _g, t, _v in ns["_spoken"]], ["미니맵."])
+        ns["_holder"]["gt"] = 55.0
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "wait", "늦은 울림은 한 번만")
+        self.assertTrue(any("보류" in l and "near-object" in l for l in logs), logs)
+
+    def test_79_deferred_merges_into_next_slot(self):
+        ns = self._ns(cfg={"minimap_interval": 30})
+        logs = []
+        ns["print"] = lambda *a, **k: logs.append(" ".join(str(x) for x in a))
+        ns["_MINIMAP_STATE"]["game"] = "g1"
+        ns["_AHRI_OBJ_STATE"]["game"] = "g1"
+        ns["_AHRI_OBJ_STATE"]["upcoming"] = [45.0, 75.0]
+        ns["_holder"]["gt"] = 45.0
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "defer-obj")
+        ns["_holder"]["gt"] = 75.0                    # 다음 회차 도착 — 보류 건 병합·폐기
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "defer-obj")
+        self.assertEqual(ns["_spoken"], [])
+        self.assertTrue(any("merged-next-slot" in l for l in logs), logs)
+
+    def test_79_late_slot_logged_and_discarded(self):
+        ns = self._ns(cfg={"minimap_interval": 30})
+        logs = []
+        ns["print"] = lambda *a, **k: logs.append(" ".join(str(x) for x in a))
+        ns["_MINIMAP_STATE"]["game"] = "g1"
+        ns["_holder"]["gt"] = 60.0                    # 0:45 회차를 허용 오차(4초) 넘겨 잡음
+        self.assertEqual(ns["_minimap_ari_worker"]("g1"), "late")
+        self.assertEqual(ns["_spoken"], [])
+        self.assertTrue(any("폐기" in l and "reason=late" in l and "slot=0" in l for l in logs), logs)
 
     # ── 5. 오브젝트끼리 겹치면 젠이 빠른 것부터 ──────────────────────
     def test_5_order_by_spawn(self):
@@ -2752,7 +2853,7 @@ class NinthBuild9Test(unittest.TestCase):
         self.assertIn("allMetrics()", seg)
         self.assertIn("S.radarHover || S.radarPick", seg)
         self.assertNotIn("teamMetrics('blue')", seg)
-        self.assertIn("radar6Hint", self.html)
+        self.assertNotIn("radar6Hint", self.html)  # FixCode-0061 안내문 제거
 
     # 4. id 178 — 팝업 창 자체 클릭 시 닫힘 (→ 18차 id 254: 가운데 MATCH UP 창만)
     def test_id178_popup_body_click_closes(self):
@@ -3055,10 +3156,11 @@ class EleventhBuild11Test(unittest.TestCase):
         self.assertIn("function metricRange(k)", js, "10명 최솟값·최댓값 계산")
         self.assertIn("function metricPct(k, v)", js)
         seg = js.split("function metricPct(k, v)", 1)[1].split("function axisPos", 1)[0]
-        # [v84.38.04b id 395] min-max 과장 제거 — 실제 수치 비례(0 기준)
-        self.assertIn("(x / r.max) * 100", seg, "양수 지표는 값/1위값 비례")
-        self.assertIn("((x + m) / (2 * m)) * 100", seg, "음수 포함 지표는 대칭 스케일")
-        self.assertNotIn("(Number(v) - r.min) / span", seg)
+        # [v84.42.03b FixCode-0059] 예전 min-max 정규화로 원복 — 10등 0% ~ 1등 100%
+        self.assertIn("((Number(v) - r.min) / span) * 100", seg, "min-max 정규화")
+        self.assertIn("if (span <= 0) return 50;", seg, "전원 동일 값 0 나눗셈 방지")
+        self.assertNotIn("(x / r.max) * 100", seg, "0 기준 실제 수치 비례 제거")
+        self.assertNotIn("((x + m) / (2 * m)) * 100", seg, "음수 대칭 스케일 제거")
         # 두 팝업 모두 같은 함수를 쓴다 — 매치업 3창 · 대기실 상세 6지표 카드
         side = js.split("const rows = METRICS.map((m) => {", 1)[1].split("const picks =", 1)[0]
         self.assertIn("const pct = has ? metricPct(m.k, v) : 0;", side)
@@ -3479,12 +3581,12 @@ class TwelfthBuild12Test(unittest.TestCase):
         css = self.css
         pct = css.split(".wrpct{", 1)[1].split("}", 1)[0]
         # [14차 id 222] 트랙 끝 고정 → 채워진 바가 끝나는 지점(클램핑)
-        self.assertIn("left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px))", pct,
-                      "블루 = 왼쪽에서 자라는 바의 끝점")
-        self.assertIn("transform:translateX(-50%)", pct, "끝점에 가운데 정렬")
+        self.assertIn("left:72px", pct,
+                      "블루 % = 트랙 왼쪽 옆 (FixCode-0101)")
+        self.assertIn("transform:translateX(-100%)", pct, "트랙 시작점 왼쪽에 오른쪽 끝 정렬")
         self.assertIn("font-variant-numeric:tabular-nums", pct)
-        self.assertIn(".team-red .slot .wrpct{right:auto; text-align:center;", css, "레드 = 좌우대칭")
-        self.assertIn("calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100)", css, "레드 = 오른쪽에서 자라는 바의 끝점")
+        self.assertIn(".team-red .slot .wrpct{right:auto; text-align:left;", css, "레드 = 좌우대칭")
+        self.assertIn("left:calc(100% - 72px)", css, "레드 % = 트랙 오른쪽 옆 (FixCode-0101)")
         self.assertIn(".wrline{position:absolute; left:76px; right:46px;", css)
 
 
@@ -3814,9 +3916,8 @@ class FourteenthBuild14Test(unittest.TestCase):
     # ── 9. id 218 대기실 hover 로 화면이 덜컥거리지 않는다 ───────────────
     def test_id218_lobby_hover_layout_stable(self):
         css = self.css
-        # 원인이던 '선택: …' 안내문 줄 수 변화 → 자리 고정
-        self.assertIn(".radar-hint{height:calc(34px * var(--fs)); min-height:calc(34px * var(--fs));", css)
-        self.assertIn("max-height:calc(34px * var(--fs)); overflow:hidden; margin:0}", css)
+        # FixCode-0061: 안내문 자체가 제거돼 줄 수 변화로 카드가 밀리지 않는다
+        self.assertNotIn(".radar-hint", css)
         self.assertIn(".lobby-list{scrollbar-gutter:stable; overflow-anchor:none}", css)
         self.assertIn(".lobby-row:hover{transform:none}", css, "1px 들뜸 없이 색·광으로만(창 크기 무관)")
 
@@ -3847,14 +3948,15 @@ class FourteenthBuild14Test(unittest.TestCase):
 
     # ── 12. id 222 승률 % 가 채워진 바 끝점을 따라간다 ─────────────────
     def test_id222_pct_follows_fill_end(self):
+        # [v84.42.23b FixCode-0082] 0068 복구 후 %는 끝점을 따라가지 않고 팀별 고정 배치
         css = read(os.path.join(WEB, "styles.css"))
         js = read(os.path.join(WEB, "app.js"))
         self.assertIn("wpct.style.setProperty('--wr', String(wrPct));", js)
         pct = css.split(".wrpct{", 1)[1].split("}", 1)[0]
-        self.assertIn("left:clamp(24px, calc(76px + (100% - 122px) * var(--wr, 0) / 100), calc(100% - 40px))", pct)
-        self.assertIn("transform:translateX(-50%)", pct)
+        self.assertIn("left:72px", pct)
+        self.assertIn("transform:translateX(-100%)", pct)
         red = css.split(".team-red .slot .wrpct{", 1)[1].split("}", 1)[0]
-        self.assertIn("calc(46px + (100% - 122px) * (100 - var(--wr, 0)) / 100)", red)
+        self.assertIn("left:calc(100% - 72px)", red)
         self.assertIn("right:auto", red)
 
 
@@ -3947,23 +4049,23 @@ class FifteenthBuild15Test(unittest.TestCase):
         self.assertIn("'주라인'만 켠 경우", shown)
         self.assertIn("LANE_TABS.some((t) => t.k === laneOf(r, 'mainPos'))", shown, "주라인만 = 주라인 지정 인원")
 
-    # ── 3. id 229 표시·나열 순서 — 주라인 → 내부티어 → 롤 티어, 다음 부라인 ──
+    # ── 3. id 229 표시·나열 순서 — [40b FixCode-0099] 주·부라인 합쳐 내부티어순 ──
     def test_id229_3_main_first_then_sub(self):
         js = self.js
         shown = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
-        self.assertIn("const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);", shown)
+        self.assertIn("const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane);", shown)
         self.assertIn("const subs = f.main ? [] : all.filter((r) => {", shown,
                       "주라인 탭이 함께 켜지면 부라인은 숨김")
         self.assertIn("&& laneOf(r, 'mainPos') !== f.lane", shown, "주·부라인 중복 없음")
-        self.assertIn("return { rows: mains.concat(subs),", shown)
+        self.assertIn("const rows = mains.concat(subs).sort((a, b) => lobbySort(a, b, info));", shown)
         self.assertIn("'이 라인에 해당하는 인원이 없어요'", js, "해당 인원 0명 안내(나머지는 표시하지 않음)")
-        # 정렬 — 내부티어 높은 순 → 롤 티어 높은 순 → LP → 이름
-        sort = js.split("function laneSort(a, b)", 1)[1].split("function lobbyShown", 1)[0]
-        self.assertIn("(internalRankOf(a) - internalRankOf(b))", sort, "① 내부티어")
-        self.assertIn("|| (tierRankOf(b) - tierRankOf(a))", sort, "② 롤 티어")
-        self.assertIn("|| (laneNum(b.lp, 0) - laneNum(a.lp, 0))", sort, "③ LP")
+        # 정렬 — 36b/39b 그룹 → 내부티어 높은 순 → 블루→레드 → 슬롯 순서
+        sort = js.split("function lobbySort(a, b, info)", 1)[1].split("function lobbyRows", 1)[0]
+        self.assertIn("(lobbyGroupOf(a, info) - lobbyGroupOf(b, info))", sort, "① 36b/39b 그룹")
+        self.assertIn("|| (internalRankOf(a) - internalRankOf(b))", sort, "② 내부티어")
+        self.assertNotIn("tierRankOf", js)
+        self.assertNotIn("laneSort", js)
         self.assertIn("const LOL_TIER_RANK = { UNRANKED: -1, IRON: 0,", js)
-        self.assertIn("LOL_TIER_RANK[k] == null ? -1 : LOL_TIER_RANK[k]", js)
         # 파이썬 어댑터도 같은 순서를 내보낸다
         self.assertEqual(U.LOL_TIER_RANK["CHALLENGER"], 9)
         self.assertEqual(U.LOL_TIER_RANK["IRON"], 0)
@@ -4216,14 +4318,13 @@ class SixteenthBuild16Test(unittest.TestCase):
     def test_id240_pct_above_line(self):
         css = read(os.path.join(WEB, "styles.css"))
         pct = css.split("\n.wrpct{", 1)[1].split("}", 1)[0]
-        self.assertIn("bottom:7px", pct, "숫자를 선 위로 올린다(예전 1px = 선을 관통)")
+        self.assertIn("bottom:0", pct, "숫자를 가로줄 옆 같은 높이에 둔다 (FixCode-0101)")
         line = css.split("\n.wrline{", 1)[1].split("}", 1)[0]
         self.assertIn("bottom:4px", line, "선은 살짝 내린다(예전 6px)")
         self.assertIn("height:2px", line)
-        # 선은 4~6px, 숫자는 7px 위에서 시작 — 1px 띄워 겹치지 않는다
-        self.assertGreater(7, 4 + 2)
+        # 선은 4~6px, 숫자는 트랙 옆에 있어 선과 겹치지 않는다 (FixCode-0101)
         # 좁은 카드에서도 숫자가 픽 아이콘에 붙지 않게 글씨만 살짝 줄인다
-        self.assertIn(".wrpct{font-size:calc(9.5px * var(--fs)); bottom:7px}", css)
+        self.assertIn(".wrpct{font-size:calc(9.5px * var(--fs)); bottom:0}", css)
 
     # ── 9. id 241 → 18차 id 254: 매치업 팝업은 '가운데 MATCH UP 창'을 눌렀을 때만 전체 닫기 ──
     def test_id241_254_center_click_closes_all(self):
@@ -4664,7 +4765,7 @@ class TwentiethBuild20Test(unittest.TestCase):
         self.assertIn(".lobby-row .rr-tx b{font-size:calc(9.5px * var(--fs))}", tail)
         self.assertIn(".lobby-row .rr-emblem{display:none}", tail, "좁은 폭은 엠블럼을 감춰 이름 칸을 지킨다")
         # 낮은 창에서 줄 상자(21px 남짓)에 내용이 들어가게 — 배지·아이콘을 줄인다
-        self.assertIn(".lobby-row .rr-inner{min-width:30px; font-size:calc(9.5px * var(--fs)); padding:3px 4px}", tail)
+        self.assertIn(".lobby-row .rr-inner{font-size:calc(9.5px * var(--fs)); padding:2px 4px; border-radius:5px}", tail)
         self.assertIn(".lobby-row .rr-role{width:22px; height:20px}", tail)
         self.assertIn(".lobby-row{gap:5px; padding:0 6px}", tail)
 
@@ -4990,7 +5091,6 @@ class TwentyThirdBuild23Test(unittest.TestCase):
         self.assertEqual(seg.count("data-win="), 5, "버튼은 정확히 5개")
         for label in ("최소 크기", "1280×720", "1600×900", "1920×1080", "최대 크기"):
             self.assertIn(label, seg)
-        self.assertIn("최소 크기 1024×576", self.html, "최소 크기=1024×576임을 안내에 명시")
 
     def test_287_apply_each_preset_and_legacy(self):
         class W:
@@ -5099,7 +5199,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         cls.src = read(SRC_PATH)
 
     def test_24_version_label_and_marker(self):
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
     def test_lane_tier_badge_single_line(self):
         # [v84.41.10b FixCode-0041] 라인별 플레이 비중: 2글자 라인명도
@@ -5463,7 +5563,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # 낮은 창에서 늘어난 상대 전적만큼 6지표 수치를 줄여 행 잘림 방지
         self.assertIn("@media (max-height:820px)", tail)
         self.assertIn(".mpop-v{font-size:calc(23px * var(--fs))}", tail, "1280x720 6지표 수치 축소")
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
     def test_10b_id424_426_vs_record_and_power_pill(self):
         # [v84.38.10b id 424] 상대 전적: 한쪽만 열림=정보 없음, 양쪽=현재 포지션+포지션 무관
@@ -5487,7 +5587,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         styles = read(os.path.join(WEB, "styles.css"))
         self.assertIn(".power-pill{", styles)
         self.assertIn(".team-red .power-pill{", styles)
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
     def test_11b_id169_ahri_lobby_order(self):
         # [v84.38.11b id 169] 아리 프리셋: 대기실 배치·포지션 그대로(중복·미선택 포함)
@@ -5511,7 +5611,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         yumi = mod.team_json("blue", rows)
         self.assertEqual([x["name"] for x in yumi[:3]], ["B#1", "A#1", "C#1"])
         self.assertEqual(yumi[3]["pos"], "BOTTOM")
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
     def test_12b_id430_431_433_435(self):
         # [v84.38.12b id 430] 개인 카드 전투력 표기에서 '전투력' 텍스트 라벨 제거 — 아이콘+수치만
@@ -5556,18 +5656,19 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         # [v84.38.12b id 443·444] 로비에서 포지션 변경·팀 이동 즉시 반영
         self.assertIn("def _lobby_roster_teams(", self.src)
         self.assertIn("def _lobby_roster_fp(", self.src)
-        self.assertIn("_lobby_roster_fp(temp_blue, temp_red)", self.src)
+        self.assertIn("_lobby_roster_fp(temp_blue, temp_red)", self.src)  # + 관전자 지문(FixCode-0095)
         self.assertIn("_lobby_roster_teams(lobby_data, gc, is_custom_game_flag)", self.src)
         self.assertNotIn('lobby_fingerprint = "".join([str(p[\'puuid\']) for p in temp_blue + temp_red])', self.src)
         # 동작: 헬퍼 함수만 떼어내 실행해 확인한다
         import ast
         tree = ast.parse(self.src)
         want = {"_lobby_member_key", "_lobby_member_ok", "_lobby_merge_member",
-                "_lobby_pos_norm", "_lobby_live_entry",
+                "_lobby_pos_norm", "_lobby_live_entry", "_lobby_is_spectator",
+                "_lobby_spectator_entry", "_lobby_place_spectators",
                 "_lobby_roster_teams", "_lobby_roster_fp"}
         body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in want]
         assigns = [n for n in tree.body if isinstance(n, ast.Assign) and any(
-            isinstance(t, ast.Name) and t.id in ("_LOBBY_TEAM_BLUE", "_LOBBY_TEAM_RED") for t in n.targets)]
+            isinstance(t, ast.Name) and t.id in ("_LOBBY_TEAM_BLUE", "_LOBBY_TEAM_RED", "_LOBBY_SPECTATORS") for t in n.targets)]
         ns = {}
         exec(compile(ast.Module(body=assigns + body, type_ignores=[]), "<12b>", "exec"), ns)
         # customTeam 항목에는 포지션이 비고, members 에만 최신 firstPositionPreference 가 있다
@@ -5617,7 +5718,7 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         self.assertIn("<h4>라인별 모스트픽 · 고승률픽</h4>${mdpAbcHtml()}</div>", popup)
         self.assertNotIn("포지션 기록 기준", popup)
         self.assertNotIn("모스트픽 = 라인별 최다", popup)
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
     def test_24_no_pro_trial(self):
         # PR #362(PRO 7일 체험)은 01b 에서 제외 — 체험 시작 코드가 없어야 한다
@@ -5645,10 +5746,11 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         #   firstPositionPreference 가 최신 선택 포지션이다. 12b 는 members[] 값을 반환해 NONE(회색 !)으로 굳었다.
         tree = ast.parse(self.src)
         want = {"_lobby_member_key", "_lobby_member_ok", "_lobby_merge_member",
-                "_lobby_pos_norm", "_lobby_live_entry", "_lobby_roster_teams", "_lobby_roster_fp"}
+                "_lobby_pos_norm", "_lobby_live_entry", "_lobby_is_spectator",
+                "_lobby_spectator_entry", "_lobby_place_spectators", "_lobby_roster_teams", "_lobby_roster_fp"}
         body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in want]
         assigns = [n for n in tree.body if isinstance(n, ast.Assign) and any(
-            isinstance(t, ast.Name) and t.id in ("_LOBBY_TEAM_BLUE", "_LOBBY_TEAM_RED") for t in n.targets)]
+            isinstance(t, ast.Name) and t.id in ("_LOBBY_TEAM_BLUE", "_LOBBY_TEAM_RED", "_LOBBY_SPECTATORS") for t in n.targets)]
         ns = {}
         exec(compile(ast.Module(body=assigns + body, type_ignores=[]), "<14b>", "exec"), ns)
         gc = {"customTeam100": [{"puuid": "a", "firstPositionPreference": "TOP"},
@@ -6438,7 +6540,8 @@ class TwentyFourthBuild24Test(unittest.TestCase):
         ah = read(os.path.join(HERE, "ahri_rank.py"))
         self.assertIn("def row_has_detail(row):", ah)
         fseg = ah.split("def fetch_recent(", 1)[1].split("def fetch_year(", 1)[0]
-        self.assertIn("if row_has_detail(row):", fseg)
+        # [v84.42.01b FixCode-0057] ts 없는 5열 행도 백필 대상이라 아는 판 조건에 ts 포함
+        self.assertIn("if row_has_detail(row) and row_has_ts(row):", fseg)
         mseg = ah.split("def merge_recent(", 1)[1].split("def aggregate(", 1)[0]
         self.assertIn("if nr and row_has_detail(nr):", mseg)
         sseg = self.src[self.src.index("def update_ahri_ranks("):]
@@ -6494,7 +6597,7 @@ class Build38161bTest(unittest.TestCase):
     # ── ① 더미: 실제 CLASSIC_NORMAL 포지션별 기록 그대로 ───────────────
     def test_38_16_1b_demo_version_and_real_stats(self):
         for snap in (self.demo, self.demo_s):
-            self.assertEqual(snap["app"]["version"], "84.41.25b")
+            self.assertEqual(snap["app"]["version"], "84.43")
         # 레멍이: 탑 주력(레넥톤)이 원딜·서폿에 돌려 배치되지 않는다(14b~16b 의 회전 더미 제거)
         m = self.demo["members"]["레멍이#0801"]
         self.assertEqual(m["champScopes"]["A"]["TOP"]["most"][0]["name"], "레넥톤")
@@ -6713,7 +6816,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("const ready = !!(g && g.ready !== false);", self.pjs)
         self.assertIn("ready ? (g.mode || 'ban') : (ahriPreset ? 'brief' : 'ban')", self.pjs)  # [v84.40.4b id 516]
         self.assertNotIn("if (!g || g.ready === false) {", self.pjs)
-        # [v84.40.2b id 508] 더미 구성: 솔랭 보유·티어 높은 순·포지션 겹침 없이·부족분 내전 최다
+        # [v84.42.22b FixCode-0078] 더미 구성: 내전 판수 많은 순 선발·포지션 겹침 없이 배치
         ns = {}
         exec(self._fn("_web_demo_pick_members"), ns)
         pool = [
@@ -6723,10 +6826,11 @@ class Build38161bTest(unittest.TestCase):
             {"name": "emerald-mid", "tier": "EMERALD", "lp": 10, "games": 30, "mainPos": "MIDDLE"},
         ]
         picked = ns["_web_demo_pick_members"](pool, size=4)
-        self.assertEqual([m["name"] for m, _ in picked[:3]],
-                         ["master-top", "diamond-top", "emerald-mid"])
-        self.assertEqual(picked[1][1], "JUNGLE")  # TOP 겹침 → 부라인 배치
-        self.assertEqual(picked[3][0]["name"], "unranked-many")  # 부족분 = 내전 최다
+        self.assertEqual([m["name"] for m, _ in picked],
+                         ["unranked-many", "emerald-mid", "diamond-top", "master-top"],
+                         "내전 판수 많은 순(900·30·20·10)으로 선발·배치")
+        self.assertEqual(picked[2][1], "TOP")
+        self.assertEqual(picked[3][1], "JUNGLE")  # TOP 겹침 → 빈 라인 배치
 
 
     def test_40_3b_ui_fixes(self):
@@ -6957,12 +7061,12 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn('"start_done"', self.src)
         # 0019 전투력 소수점 1자리 (멤버 카드·팀 합계·더미 데이터)
         app = read(os.path.join(WEB, "app.js"))
-        self.assertIn("Number(slot.power).toFixed(1)", app)
+        self.assertIn("Number(v).toFixed(1)", app)
         self.assertIn("Number(power).toFixed(1)", app)
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
     def test_40_6b_brief_clock_fixture(self):
         # [v84.40.6b id 543] 데모·1인 인게임 브리핑 타이머 픽스처 —
@@ -7062,9 +7166,10 @@ class Build38161bTest(unittest.TestCase):
         pool = ns["_web_demo_dynamic_pool"]({"by_pu": by_pu}, ahri, solo)
         self.assertEqual(len(pool), 13)
         picked = ns["_web_demo_pick_members"](pool)
-        self.assertEqual([m["name"] for m, _ in picked[:2]], ["solo00", "solo01"])
-        self.assertNotIn("clanonly", [m["name"] for m, _ in picked],
-                         "솔랭 보유가 충분하면 내전 최다 미보유자는 밀린다")
+        self.assertEqual([m["name"] for m, _ in picked[:2]], ["clanonly", "solo00"])
+        self.assertEqual({m["name"] for m, _ in picked},
+                         {"clanonly"} | {"solo%02d" % i for i in range(9)},
+                         "내전 판수 상위 10명(clanonly 999 + solo00~08) 그대로 선발")
         for chunk in (picked[:5], picked[5:]):
             self.assertEqual(len({lane for _m, lane in chunk}), 5, "팀 내 라인 겹침 없음")
         # 캐시 없으면 폴백(None)
@@ -7077,7 +7182,7 @@ class Build38161bTest(unittest.TestCase):
                   '"render"', '"derived"'):
             self.assertIn(k, seg)
         self.assertIn('{"source": "static-fallback"}', self.src)
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
     def test_40_11b_fixcode_0022_0026_ahri_preset_badges(self):
         # 0022 중간색 근거 주석 + 식
@@ -7136,7 +7241,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertLess(app.index("data-itier"), app.index("data-ahri-itier"))
         self.assertLess(app.index("data-ahri-itier"), app.index("data-stier"))
         self.assertIn("power-pill ahri", app)
-        self.assertIn("Number(slot.ahriPower).toFixed(1)", app)
+        self.assertIn("Number(v).toFixed(1)", app)
         self.assertIn(".itier.ahri{", css)
         self.assertIn(".power-pill.ahri{", css)
         # 0024 매치업 -> FixCode-0051: 닉네임 옆 배지 제거, 하단 아리티어 교체
@@ -7149,7 +7254,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertLess(self.pjs.index("bd bd-ahri"), self.pjs.index("bd bd-inner"))
         self.assertIn(".mdp .bd-ahri{", self.pcss)
         # 0026 교체 표면 전수: 대기실 리스트 · 그래프 확대 모달 · 팀뽑선정
-        self.assertIn("rr-inner${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' : ''}", self.pjs)  # [FixCode-0053] 토글
+        self.assertIn("rr-inner${_itCls}${it ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' + ahriTierCls(_ahriIt) : ''}", self.pjs)  # [FixCode-0053·0087] 토글·티어색
         self.assertIn(".lobby-row .rr-inner.ahri{", self.pcss)
         self.assertIn("gm-badge ahri", self.pjs)
         self.assertIn("ahriTier: m.ahriTier", self.pjs)
@@ -7227,10 +7332,9 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("background:transparent", self.pcss.split(".ahri-tier-badge{")[1][:300])
         self.assertIn(".mdp .bd-ahri{background:transparent", self.pcss)
         self.assertIn(".gmodal-meta .gm-badge.ahri{background:transparent", self.pcss)
-        # 대기실 인원 리스트만 기존 채움 디자인 유지 + hover 원래 내부티어/mouseleave 복원
-        self.assertIn(".lobby-row .rr-inner.ahri{color:#fff", self.pcss)
-        self.assertIn("linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)}",
-                      self.pcss.split(".lobby-row .rr-inner.ahri{")[1][:200])
+        # [FixCode-0087] 대기실 인원 리스트도 카드와 동일 투명·티어색 + hover 원래 내부티어/mouseleave 복원
+        self.assertIn(".lobby-row .rr-inner.ahri{background:transparent", self.pcss)
+        self.assertNotIn("linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)", self.pcss)
         self.assertIn("data-orig-tier", self.pjs)
         # [FixCode-0045] 배지 단독이 아니라 행 근처 호버로 확대
         self.assertIn("row.addEventListener('mousemove'", self.pjs)
@@ -7284,7 +7388,7 @@ class Build38161bTest(unittest.TestCase):
         self.assertFalse(snap["teams"]["blue"]["slots"][2]["ahriPresetMissing"])
         self.assertTrue(snap["members"]["Kaiser#KR0"]["ahriPresetMissing"])
         self.assertTrue(snap["lobby"][0]["ahriPresetMissing"])
-        # 더미 선발: 프리셋 보유자 우선(솔랭 마스터 비프리셋보다 앞) + 주/부 일치·자리 예약
+        # 더미 선발: 내전 판수 상위 10명(비프리셋 900판 2명 포함) + 주/부 일치 배치
         ns2 = {}
         exec(self._fn("_web_demo_pick_members"), ns2)
         pool = [{"name": "np-master", "tier": "MASTER", "lp": 900, "games": 900,
@@ -7296,8 +7400,10 @@ class Build38161bTest(unittest.TestCase):
                  "ahriPreset": True} for i in range(10)]
         picked = ns2["_web_demo_pick_members"](pool)
         self.assertEqual(len(picked), 10)
-        self.assertTrue(all(m["ahriPreset"] for m, _l in picked),
-                        "프리셋 보유 10명이면 비프리셋은 뽑히지 않는다")
+        self.assertEqual({m["name"] for m, _l in picked if not m["ahriPreset"]},
+                         {"np-master", "np-dia"},
+                         "내전 판수 900인 비프리셋도 상위 10명에 들어간다")
+        self.assertEqual(sum(1 for m, _l in picked if m["ahriPreset"]), 8)
         small = [
             {"name": "m1", "tier": "MASTER", "games": 10, "mainPos": "TOP", "ahriPreset": True},
             {"name": "m2", "tier": "DIAMOND", "games": 10, "mainPos": "TOP", "ahriPreset": True},
@@ -7307,8 +7413,8 @@ class Build38161bTest(unittest.TestCase):
         ]
         got = ns2["_web_demo_pick_members"](small, size=4)
         self.assertEqual([(m["name"], lane) for m, lane in got],
-                         [("m1", "TOP"), ("m3", "JUNGLE"), ("m4", "MIDDLE"), ("m2", "TOP")],
-                         "주라인 겹친 프리셋은 미뤄졌다가 주라인 자리로, 비프리셋이 자리를 뺏지 않는다")
+                         [("m1", "TOP"), ("m2", "JUNGLE"), ("m3", "JUNGLE"), ("m4", "MIDDLE")],
+                         "판수 동률 프리셋 우선 선발, 주라인 겹치면 빈 라인으로 배치")
 
     # ── v84.40.12b FixCode-0031②③ 라인순서·주부/티어 단일 확정 ─────────
     def test_40_12b_fixcode_0031_overlay_consistency(self):
@@ -7813,7 +7919,7 @@ class FixCode0033SubLaneAllTest(unittest.TestCase):
         tail = self.css.split("[v84.41.2b FixCode-0033]", 1)[1]
         self.assertIn(".mpop-sublanes{min-width:0; max-width:100%}", tail)
         self.assertIn(".mpop-sublanes .mpop-lane{flex:0 1 52px; width:52px; min-width:0; max-width:52px}", tail)
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
 class FixCode0034PersonGroupAggTest(unittest.TestCase):
     """[v84.41.3b FixCode-0034] 상세 팝업 집계 사람 단위 그룹키 합산.
@@ -7892,7 +7998,7 @@ class FixCode0034PersonGroupAggTest(unittest.TestCase):
         details = self._fn("_web_member_details")
         self.assertIn("_merge_member_agg(_hits)", details)
         self.assertIn('"games": int(e.get("g")', details)
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
 
 class FixCode0035PersonalZeroFillTest(unittest.TestCase):
@@ -7949,7 +8055,7 @@ class FixCode0035PersonalZeroFillTest(unittest.TestCase):
         self.assertIn("filled.push({ name: m.name, games: 0, wins: 0, losses: 0, wr: 0 })", js)
         css = read(os.path.join(WEB, "popup.css"))
         self.assertIn(".synpop-row.is-zero", css)
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
 
 
 class FixCode0039RoleVsMainLaneTest(unittest.TestCase):
@@ -7987,7 +8093,7 @@ class FixCode0039RoleVsMainLaneTest(unittest.TestCase):
         self.assertNotIn("<i>배정 라인</i>", js)
         src = read(SRC_PATH)
         self.assertIn("_lane_kor = main_kor or slot_kor", src)
-        self.assertIn('CURRENT_VERSION = "84.42"', src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
 
 
 class FixCode0037Session31Test(unittest.TestCase):
@@ -7999,7 +8105,7 @@ class FixCode0037Session31Test(unittest.TestCase):
         cls.pcss = read(os.path.join(HERE, "web_ui", "popup.css"))
 
     def test_version_and_bundle_line_tiers(self):
-        self.assertIn('CURRENT_VERSION = "84.42"', self.src)
+        self.assertIn('CURRENT_VERSION = "84.43"', self.src)
         doc = json.loads(read(os.path.join(HERE, "ahri_preset.json")))
         self.assertEqual(len(doc["members"]), 152)
         self.assertTrue(all("line_tiers" in m for m in doc["members"]))
@@ -8094,7 +8200,8 @@ class FixCode0037Session31Test(unittest.TestCase):
 
     def test_ahri_expected_and_asof_ui(self):
         ajs = read(os.path.join(HERE, "web_ui", "app.js"))
-        self.assertIn("snap.ahriExpectedWinRate", ajs)
+        # [v84.42.11b FixCode-0067] 가로줄은 유미 계산식 — app.js는 ahriExpectedWinRate를 쓰지 않는다
+        self.assertNotIn("snap.ahriExpectedWinRate", ajs)
         self.assertIn("snap.ahriPreset.asOf", ajs)
         self.assertIn("아리 ' + snap.ahriPreset.asOf + ' 기준", ajs)
 
@@ -8241,7 +8348,7 @@ class FixCode0043TierAbbrTest(unittest.TestCase):
                         '"에메랄드"', '"다이아"', '"다이아몬드"', '"마스터"',
                         '"그랜드마스터"', '"챌린저"'):
                 self.assertNotIn(kor, src, "%s 에 %s 잔존" % (path, kor))
-        self.assertIn('CURRENT_VERSION = "84.42"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
 
 
 class FixCode0045AhriBadgeHoverRangeTest(unittest.TestCase):
@@ -8259,7 +8366,7 @@ class FixCode0045AhriBadgeHoverRangeTest(unittest.TestCase):
         self.assertNotIn("badge.addEventListener('mouseenter'", js)
         self.assertIn("badge.textContent = badge.dataset.origTier", js)
         self.assertIn("badge.textContent = badge.dataset.ahriTier", js)
-        self.assertIn('CURRENT_VERSION = "84.42"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
 
 
 class FixCode0047SettingsTabsTest(unittest.TestCase):
@@ -8275,7 +8382,8 @@ class FixCode0047SettingsTabsTest(unittest.TestCase):
             self.assertIn('data-set-tab="%s"' % tab, html)
         # 항목 배치: 창 크기는 화면, 일러스트는 배경, 토큰/초기화는 고급
         self.assertIn('<section class="set-block" data-set-tab="screen">\n        <h3>창 크기</h3>', html)
-        self.assertIn('<section class="set-block" data-set-tab="bgm">\n        <h3>아리 일러스트</h3>', html)
+        self.assertIn('<section class="set-block art-card" data-set-tab="bgm" data-art-card="ahri">', html)  # [v84.42.05b FixCode-0060] 썸네일 카드
+        self.assertIn('<h3>아리 일러스트</h3>', html)
         self.assertIn('<section class="set-block" data-set-tab="advanced">\n        <h3>기본값으로</h3>', html)
 
     def test_modal_rail_and_dirty_dot(self):
@@ -8290,7 +8398,7 @@ class FixCode0047SettingsTabsTest(unittest.TestCase):
         self.assertIn("localStorage.setItem('sa-set-tab', name)", js)
         self.assertIn("localStorage.getItem('sa-set-tab')", js)
         self.assertIn("FIELD_TAB[f] === b.dataset.setTabBtn", js)
-        self.assertIn('CURRENT_VERSION = "84.42"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
 
 
 class FixCode0048MemoPersistTest(unittest.TestCase):
@@ -8304,7 +8412,7 @@ class FixCode0048MemoPersistTest(unittest.TestCase):
         self.assertIn("window.addEventListener('beforeunload', memoFlush)", popup)
         self.assertIn("memoRestoreFromSettings", popup)
         self.assertIn("st.memoText", popup)
-        self.assertIn('CURRENT_VERSION = "84.42"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
 
     def test_memo_backend_allowlist_and_state(self):
         ui_mode = read(UI_MODE_PATH)
@@ -8328,10 +8436,9 @@ class FixCode0049MdpGradientSubTintTest(unittest.TestCase):
         self.assertIn(".mdp-head{flex:0 0 104px", css)
         self.assertIn("position:relative; overflow:hidden;", css)
         self.assertIn("radial-gradient(72% 150% at 100% 0%", css)
-        # 부라인 틴트: 행 7% / 블록 6% (주라인 16%/14%보다 약하게)
-        self.assertIn("color-mix(in srgb, var(--mp) 7%, transparent)", css)
-        self.assertIn("color-mix(in srgb, var(--mp) 6%, transparent)", css)
-        self.assertIn('CURRENT_VERSION = "84.42"', read(SRC_PATH))
+        # 부라인 틴트: 행·블록 11% (FixCode-0062에서 진하게, 주라인 16%/14%보다 약하게)
+        self.assertIn("color-mix(in srgb, var(--mp) 11%, transparent)", css)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
 
 
 class FixCode0050LineRadarTabTest(unittest.TestCase):
@@ -8355,7 +8462,7 @@ class FixCode0050LineRadarTabTest(unittest.TestCase):
         self.assertIn("HEX.r * Math.max(0, v || 0)", js)
         # 대기실 행 ahriLineTiers 평균 + 노란 avg 시리즈
         self.assertIn("rows.map((r) => linePowerOf(r, ax.k))", js)
-        self.assertIn('CURRENT_VERSION = "84.42"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
 
 
 class FixCode0051MpopAhriTierTest(unittest.TestCase):
@@ -8377,7 +8484,7 @@ class FixCode0051MpopAhriTierTest(unittest.TestCase):
         # 투명 배경·테두리만·티어색 글자
         self.assertIn(".mpop-tierline em.mpop-inner.ahri{background:transparent;", css)
         self.assertIn(".mpop-tierline em.mpop-inner.ahri.ahri-t0,.gmodal-meta .gm-badge.ahri.ahri-t0{color:#a259e6}", css)
-        self.assertIn('CURRENT_VERSION = "84.42"', read(SRC_PATH))
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
 
 
 class FixCode0052LobbySortTest(unittest.TestCase):
@@ -8389,13 +8496,13 @@ class FixCode0052LobbySortTest(unittest.TestCase):
         # 전체 탭: 기존 내전 티어 높은 순, rank 결측은 티어 문자열 복원, 아리티어는 정렬 제외
         self.assertIn("const INTERNAL_TIER_RANK = { '0': 0, '1上': 1", js)
         self.assertIn("function internalRankOf(r)", js)
-        self.assertIn("rows.sort((a, b) => internalRankOf(a) - internalRankOf(b));", js)
+        self.assertIn("(lobbyGroupOf(a, info) - lobbyGroupOf(b, info))\n      || (internalRankOf(a) - internalRankOf(b))", js)  # FixCode-0095/0098 그룹 후 내부티어순
         self.assertNotIn("ahriTierOf(a) - ahriTierOf(b)", js)
-        # 라인별 탭: 주라인(내부티어순) -> 부라인(내부티어순), 별칭 정규화
+        # 라인별 탭: [40b FixCode-0099] 주·부라인 합쳐 내부티어순, 별칭 정규화
         self.assertIn("const LANE_ALIAS = { MID: 'MIDDLE', ADC: 'BOTTOM', SUPPORT: 'UTILITY' };", js)
         shown = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
-        self.assertIn("const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane).sort(laneSort);", shown)
-        self.assertIn("return { rows: mains.concat(subs),", shown)
+        self.assertIn("const mains = all.filter((r) => laneOf(r, 'mainPos') === f.lane);", shown)
+        self.assertIn("const rows = mains.concat(subs).sort((a, b) => lobbySort(a, b, info));", shown)
         # 동적·정적 더미 대기실 행에도 정렬 키 동봉
         self.assertEqual(src.count('"internalRank": _members[_m["name"]].get("internalRank", 99)'), 1)
         self.assertEqual(src.count('internalRank=_members[_m["name"]].get("internalRank", 99)'), 1)
@@ -8410,11 +8517,12 @@ class FixCode0052LobbySortTest(unittest.TestCase):
         lob = U.lobby_json(slots, [], members)
         self.assertEqual([r["name"] for r in lob], ["High#2", "Low#1", "None#3"])
         by = {r["name"]: r for r in lob}
-        self.assertEqual(by["High#2"]["internalRank"], 1)
+        # [v84.43 정식 릴리스] PR #379 0티어 폐지로 INTERNAL_TIER_ORDER 가 1上=0 부터 시작한다
+        self.assertEqual(by["High#2"]["internalRank"], 0)
         self.assertEqual(by["High#2"]["mainPos"], "UTILITY")
         self.assertEqual(by["Low#1"]["mainPos"], "MIDDLE")
         self.assertEqual(by["None#3"]["internalRank"], 99)
-        self.assertIn('CURRENT_VERSION = "84.42"', src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
 
 
 class FixCode0053LobbyTierToggleTest(unittest.TestCase):
@@ -8426,15 +8534,33 @@ class FixCode0053LobbyTierToggleTest(unittest.TestCase):
         css = read(os.path.join(WEB, "popup.css"))
         self.assertNotIn("lobbyHint", html + js)
         self.assertNotIn("행을 누르면 멤버 팝업", html + js)
-        self.assertIn('id="lobbyTierToggle"', html)
-        self.assertIn("tierBtn.hidden = !ahriPresetOn();", js)
-        self.assertIn("tierBtn.textContent = lobbyTierInner() ? '내부티어' : '아리티어';", js)
-        self.assertIn("S.lobbyTierMode = lobbyTierInner() ? 'ahri' : 'inner';", js)
+        # [v84.42.41b FixCode-0088] 리스트 전용 토글 제거·상단 토글 연동
+        self.assertNotIn('id="lobbyTierToggle"', html)
+        self.assertNotIn("lobbyTierMode", js)
+        self.assertIn("st.posView === false", js)
         self.assertIn("const hover = base === 'inner' ? 'ahri' : 'inner';", js)
         self.assertIn('data-tier-mode="${_innerMode ? \'inner\' : \'ahri\'}"', js)
-        self.assertIn(".lobby-tier-toggle", css)
+        self.assertNotIn(".lobby-tier-toggle", css)
         src = read(SRC_PATH)
-        self.assertIn('CURRENT_VERSION = "84.42"', src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+
+class FixCode0088LobbyToggleLinkedTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0088] 리스트 토글 제거·상단 아리티어 토글 연동."""
+
+    def test_lobby_toggle_removed_and_linked(self):
+        html = read(os.path.join(WEB, "index.html"))
+        js = read(os.path.join(WEB, "popup.js"))
+        app = read(os.path.join(WEB, "app.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertNotIn("lobbyTierToggle", html + js + css)
+        self.assertNotIn("lobbyTierMode", js)
+        self.assertIn("return ahriPresetOn() && !!st && st.posView === false;", js)
+        self.assertIn("snap.settings.posView] : null,", js)
+        self.assertIn("S.snap.settings.posView = S.ahriTierSession;", app)
+        self.assertIn("snap.settings.posView = S.ahriTierSession;", app)
+        src = read(SRC_PATH)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
 
 
 class FixCode0054CannonAfter15Test(unittest.TestCase):
@@ -8449,7 +8575,7 @@ class FixCode0054CannonAfter15Test(unittest.TestCase):
         self.assertIn("const BRIEF_CANNON = [90, 180, 270, 360, 450, 540, 630, 720, 810, 865];", js)
         self.assertNotIn("for (let t = 900; t <= 1500; t += 60) cannonTimes.push(t);", js)
         self.assertNotIn("for (let t = 1530; t <= BRIEF_END; t += 30) cannonTimes.push(t);", js)
-        self.assertIn('CURRENT_VERSION = "84.42"', src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
 
 
 
@@ -8486,7 +8612,7 @@ class WinrateAudio24bTest(unittest.TestCase):
         self.assertIn("/pro/winrate_audio", src)
         self.assertIn("_winrate_audio_prefetch(_voice_pack_key(), _wpct)", src)
         self.assertIn('lines.insert(1, _AHRI_OBJ_STATE["winrate_line"])', src)
-        self.assertIn('CURRENT_VERSION = "84.42"', src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
 
 
 class AhriWrDot25bTest(unittest.TestCase):
@@ -8587,9 +8713,1279 @@ class AhriWrDot25bTest(unittest.TestCase):
         self.assertIn("라인 적용", ajs)
         self.assertIn("평균 티어", ajs)
         src = read(SRC_PATH)
-        self.assertIn('CURRENT_VERSION = "84.42"', src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
         self.assertIn('snap["ahriDotBlue"]', src)
         self.assertIn('snap["ahriDotBasis"]', src)
+
+
+class FixCode0057AhriPointPicksTest(unittest.TestCase):
+    """[v84.42.01b FixCode-0057] 아리 프리셋 POINT PICKS 개편 · 미리보기 ahri 누락 ·
+       app.js 3순위 폴백 제거 · AHRI_RANK100 gameCreation 6열/백필."""
+
+    _KOR = {"Ahri": "아리", "Lux": "럭스", "Jinx": "징크스", "Orianna": "오리아나",
+            "Karma": "카르마", "Yuumi": "유미", "LeeSin": "리신"}
+
+    def _details(self, recent, rank_list, rank_recent10):
+        src = read(SRC_PATH)
+        tree = ast.parse(src)
+        node = next(n for n in tree.body
+                    if isinstance(n, ast.FunctionDef) and n.name == "_web_member_details")
+        ent = {"name": "테스터#KR1", "g": 100, "w": 50, "champs": {}, "pos": {},
+               "posx": {}, "recent": [{"win": w, "champ": c, "pos": "미드"}
+                                      for c, w in recent]}
+        ns = {
+            "_web_member_agg": lambda: {"pu1": ent},
+            "tnorm": lambda x: str(x or "").split("#")[0].strip().lower(),
+            "get_main_name": lambda x: str(x or "").split("#")[0],
+            "tier_of": lambda x: "",
+            "_POS_KEY_TO_KOR": {}, "_POS_KOR_TO_KEY": {},
+            "_pos_key_from_kor": lambda kor: ("NONE", ""),
+            "_pos_list_from_kor": lambda lst, main: [],
+            "_web_champ_brief": lambda name, icon_base="": {"name": name, "icon": ""},
+            "_brief_champ_kor": lambda raw: self._KOR.get(str(raw or "").strip(),
+                                                          str(raw or "").strip()),
+            "_load_ahri_rank_lists": lambda: {},
+            "_load_ahri_rank_recent10": lambda: {},
+            "_web_member_lanes": lambda posx, icon_base="": ({}, 0),
+            "_web_member_champ_scopes": lambda *a: {},
+            "_ahri_rank_state_for": lambda name: "ready",
+            "_clan_index": lambda: {"h2h": {}, "h2h_pos": {}},
+            "_clan_pu": lambda pu, nm, idx: pu,
+            "global_alt_map": {},
+        }
+        exec(ast.get_source_segment(src, node), ns)
+        s = {"ahri_rank_list": rank_list, "ahri_rank_recent10": rank_recent10}
+        out = ns["_web_member_details"](
+            [({"name": "테스터#KR1", "puuid": "pu1"}, s)], [])
+        return out["테스터#KR1"]["ahriPicks"]
+
+    def test_green_first_then_yellow_then_normal_cap5(self):
+        # 최근 내전10(아리6·럭스4) + 최근 랭크10(아리5·럭스5) → 아리 11/20=55% > 51% 초록.
+        # 아리는 100+100 합산 20판·승률 70%로 노란 조건도 겹치지만 초록 우선(중복 없음).
+        recent = [("아리", True)] * 4 + [("아리", False)] * 2 \
+            + [("럭스", True)] * 2 + [("럭스", False)] * 2
+        rank10 = [{"name": "Ahri", "win": True}] * 5 + [{"name": "Lux", "win": False}] * 5
+        rank_list = [{"name": "Ahri", "count": 14, "wins": 10},
+                     {"name": "Lux", "count": 16, "wins": 6},
+                     {"name": "Jinx", "count": 30, "wins": 20},
+                     {"name": "Orianna", "count": 25, "wins": 14},
+                     {"name": "Karma", "count": 40, "wins": 10},
+                     {"name": "Yuumi", "count": 22, "wins": 12},
+                     {"name": "LeeSin", "count": 21, "wins": 12}]
+        picks = self._details(recent, rank_list, rank10)
+        self.assertEqual([(p["name"], p["group"]) for p in picks],
+                         [("아리", "green"), ("징크스", "yellow"), ("오리아나", "yellow"),
+                          ("리신", "yellow"), ("카르마", "normal")],
+                         "초록 맨 앞 → 노란 판수순 → 일반(카르마 40판이어도 노란 뒤), 최대 5칸")
+        self.assertEqual((picks[0]["games"], picks[0]["wins"], picks[0]["losses"]),
+                         (20, 14, 6))
+
+    def test_no_green_fills_five_from_yellow_normal(self):
+        # 아리·럭스 각 10/20=50% → 초록 없음. 빈칸 없이 노란→일반으로 5칸 채움
+        recent = [("아리", True)] * 3 + [("아리", False)] * 2 \
+            + [("럭스", True)] * 2 + [("럭스", False)] * 3
+        rank10 = [{"name": "Ahri", "win": True}] * 5 + [{"name": "Lux", "win": True}] * 5
+        rank_list = [{"name": "Ahri", "count": 15, "wins": 10},
+                     {"name": "Lux", "count": 15, "wins": 5},
+                     {"name": "Jinx", "count": 30, "wins": 20},
+                     {"name": "Orianna", "count": 25, "wins": 10},
+                     {"name": "Karma", "count": 40, "wins": 30},
+                     {"name": "Yuumi", "count": 22, "wins": 12}]
+        picks = self._details(recent, rank_list, rank10)
+        self.assertEqual([(p["name"], p["group"]) for p in picks],
+                         [("카르마", "yellow"), ("징크스", "yellow"), ("아리", "yellow"),
+                          ("오리아나", "normal"), ("유미", "normal")])
+
+    def test_green_no_min_sample_and_actual_denominator(self):
+        # 최소 표본 제한 없음: 총 1판 중 1판(100%)이어도 초록. 랭크 데이터 없으면
+        # 분모는 실제 있는 판수(내전 1판)만으로 판정한다
+        picks = self._details([("아리", True)], [], [])
+        self.assertEqual([(p["name"], p["group"], p["games"]) for p in picks],
+                         [("아리", "green", 1)])
+        # 내전 기록 없음: 분모는 랭크 최근 10판만(아리 6/10=60% 초록, 20판 미만도 포함)
+        rank10 = [{"name": "Ahri", "win": True}] * 6 + [{"name": "Lux", "win": False}] * 4
+        picks2 = self._details([], [{"name": "Ahri", "count": 6, "wins": 4},
+                                    {"name": "Lux", "count": 4, "wins": 1}], rank10)
+        self.assertEqual([(p["name"], p["group"], p["games"]) for p in picks2],
+                         [("아리", "green", 6)])
+
+    def test_yellow_uses_raw_winrate_not_rounded(self):
+        # 61/111=54.955…%는 반올림하면 55.0이지만 원시 승률 < 55라 노란 아님
+        picks = self._details([], [{"name": "Jinx", "count": 111, "wins": 61},
+                                   {"name": "Orianna", "count": 20, "wins": 11}], [])
+        self.assertEqual([(p["name"], p["group"]) for p in picks],
+                         [("오리아나", "yellow"), ("징크스", "normal")])
+
+    def test_member_json_ahri_picks_passthrough(self):
+        m = U.member_json({"name": "테스터#KR1", "side": "blue", "pos": "MIDDLE"},
+                          {"ahriPicks": [
+                              {"name": "아리", "icon": "a.png", "games": 20, "wins": 14,
+                               "group": "green"},
+                              {"name": "징크스", "games": 30, "wins": 20, "losses": 10,
+                               "wr": 66.7, "group": "yellow"},
+                              {"name": "카르마", "games": 40, "wins": 10, "group": "bogus"}]})
+        self.assertEqual([p["group"] for p in m["ahriPicks"]],
+                         ["green", "yellow", "normal"])
+        self.assertEqual(m["ahriPicks"][0]["losses"], 6)
+        self.assertEqual(m["ahriPicks"][0]["count"], 20)
+
+    def test_demo_overlay_slot_ahri_matches_member(self):
+        src = read(SRC_PATH)
+        lanes = ["UTILITY", "TOP", "MIDDLE", "JUNGLE", "BOTTOM",
+                 "BOTTOM", "UTILITY", "TOP", "MIDDLE", "JUNGLE"]
+        pool = [{"name": "멤버%d#KR%d" % (i, i), "puuid": "pu%d" % i, "games": 100,
+                 "wins": 55, "ahri": [1], "tier": "DIAMOND", "tierLabel": "D 2",
+                 "lp": 100 - i, "internalTier": "2中", "mainPos": lane,
+                 "mainPosLabel": lane, "subPos": "TOP", "subPosLabel": "",
+                 "subPosList": ["TOP"], "records": ""}
+                for i, lane in enumerate(lanes)]
+        detail_ahri = [{"name": "아리", "games": 30, "wins": 18, "wr": 60.0}]
+        ns = {"_web_demo_dynamic_pool": lambda: pool,
+              "_web_member_details": lambda b, r, icon_base="": {
+                  row[0]["name"]: {"internalTier": "3下", "mainPos": "MIDDLE",
+                                   "mainPosLabel": "", "subPos": "", "subPosLabel": "",
+                                   "subPosList": [], "metrics": {}, "most": [],
+                                   "best": [], "ahri": list(detail_ahri),
+                                   "ahriPicks": [{"name": "아리", "group": "green",
+                                                  "games": 30, "wins": 18,
+                                                  "losses": 12}]}
+                  for row in list(b) + list(r)},
+              "_web_synergy_ahri": lambda b, r: {"good": {}, "bad": {}, "nemesis": {},
+                                                 "personal": {"members": []}},
+              "_web_power_one": lambda n, s: 5.0}
+        tree = ast.parse(src)
+        for name in ("_normalize_sub_pos_list", "_web_demo_pick_members",
+                     "_web_demo_dynamic_overlay"):
+            node = next(n for n in tree.body
+                        if isinstance(n, ast.FunctionDef) and n.name == name)
+            exec(ast.get_source_segment(src, node), ns)
+        out = {"teams": {}, "ghost": {}}
+        dump = ns["_web_demo_dynamic_overlay"](out, {"teams": {"blue": {}, "red": {}}})
+        self.assertIsNotNone(dump)
+        for side in ("blue", "red"):
+            for slot in out["teams"][side]["slots"]:
+                self.assertIn("ahri", slot, "동적 미리보기 슬롯에 ahri 키 존재")
+                self.assertEqual(slot["ahri"], out["members"][slot["name"]]["ahri"])
+                self.assertEqual(slot["ahri"], detail_ahri,
+                                 "자리표시자 [1]이 아닌 실제 ahri 목록")
+
+    def test_frontend_and_wiring(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        css = read(os.path.join(WEB, "popup.css"))
+        styles = read(os.path.join(WEB, "styles.css"))
+        app = read(os.path.join(WEB, "app.js"))
+        src = read(SRC_PATH)
+        # 아리 분기 + 초록 클래스, 유미 기존 강조 문자열 유지
+        self.assertIn("const useAhriPicks = preset === 'ahri' && Array.isArray(d.ahriPicks);", js)
+        self.assertIn("c.group === 'green'", js)
+        self.assertIn("c.group === 'yellow'", js)
+        self.assertIn("mpop-champ${isBest ? ' is-best' : ''}${isOtp ? ' is-otp' : ''}", js)
+        self.assertIn(".mpop-champ.is-otp{position:relative; border:2px solid var(--green);", css)
+        self.assertIn("--green:#2bb177", styles)
+        self.assertIn("(_mem0 && _mem0.ahriPicks) || null", js, "열린 팝업 재렌더 시그니처")
+        # app.js 3순위 폴백 제거: slot.ahri → members.ahri → []
+        seg = app.split("function ahriChamps(slot)", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("if (slot.ahri && slot.ahri.length) return slot.ahri.slice(0, 10);", seg)
+        self.assertIn("if (m && m.ahri && m.ahri.length) return m.ahri.slice(0, 10);", seg)
+        self.assertIn("return [];", seg)
+        self.assertNotIn("slot.most", seg)
+        self.assertNotIn("concat(slot.op", seg)
+        # 백엔드 배선: 미리보기 ahri · 최근 랭크 10판 로더 · 백필 우선순위
+        self.assertIn('"ahri": _mem.get("ahri") or []', src)
+        self.assertIn("def _load_ahri_rank_recent10():", src)
+        self.assertIn("ahri_rank.sorted_recent(v.get(\"recent\") or [], 10)", src)
+        self.assertIn("_AHRI_RANK_RECENT_CACHE[\"at\"] = 0.0", src)
+        self.assertIn("if not ahri_rank.row_has_detail(r) or not ahri_rank.row_has_ts(r)", src)
+        self.assertIn('"ahriPicks": ahri_picks,', src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+        ah = read(os.path.join(HERE, "ahri_rank.py"))
+        self.assertIn("def row_has_ts(row):", ah)
+        self.assertIn("def sorted_recent(rows, limit=None):", ah)
+        self.assertIn('"ts": ts', ah)
+
+
+class FixCode0058Timeline15Test(unittest.TestCase):
+    """[v84.42.02b FixCode-0058] 15분 지표(KP@15·CSD@15·GD@15) 수집·저장·소급 백필."""
+
+    def _load(self, *names):
+        src = read(SRC_PATH)
+        tree = ast.parse(src)
+        ns = {"re": re}
+        for n in tree.body:
+            if isinstance(n, ast.FunctionDef) and n.name in names:
+                exec(ast.get_source_segment(src, n), ns)
+        return ns
+
+    def _fixture(self):
+        parts = []
+        for pid in range(1, 11):
+            parts.append({"participantId": pid, "teamId": 100 if pid <= 5 else 200,
+                          "teamPosition": ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"][(pid - 1) % 5]})
+        pf = {}
+        for pid in range(1, 11):
+            pf[str(pid)] = {"minionsKilled": 100 + pid, "jungleMinionsKilled": pid,
+                            "totalGold": 5000 + pid * 100}
+        frames = [
+            {"timestamp": 0, "participantFrames": {}, "events": []},
+            {"timestamp": 600000, "participantFrames": {}, "events": [
+                {"type": "CHAMPION_KILL", "timestamp": 300000, "killerId": 3,
+                 "assistingParticipantIds": [2, 5]},
+                {"type": "CHAMPION_KILL", "timestamp": 500000, "killerId": 8,
+                 "assistingParticipantIds": [7]},
+                {"type": "CHAMPION_KILL", "timestamp": 950000, "killerId": 3,
+                 "assistingParticipantIds": []}]},
+            {"timestamp": 900000, "participantFrames": pf, "events": []},
+            {"timestamp": 1200000, "participantFrames": {}, "events": []}]
+        return {"frames": frames}, parts
+
+    def test_timeline15_metrics(self):
+        ns = self._load("_timeline15_metrics", "_met15_tokens", "_met15_from_pack")
+        tl, parts = self._fixture()
+        out = ns["_timeline15_metrics"](tl, parts)
+        # 블루 팀킬 1(15분 전) — 3번 킬, 2·5번 어시 → KP@15 100, 나머지 0
+        self.assertEqual(out[3]["kp15"], 100)
+        self.assertEqual(out[2]["kp15"], 100)
+        self.assertEqual(out[1]["kp15"], 0)
+        self.assertEqual(out[8]["kp15"], 100)
+        # 미드(3 vs 8): CS (103+3)-(108+8) = -10, 골드 5300-5800 = -500
+        self.assertEqual(out[3]["csd15"], -10)
+        self.assertEqual(out[3]["gd15"], -500)
+        self.assertEqual(out[8]["csd15"], 10)
+        tok = ns["_met15_tokens"](out[3])
+        self.assertEqual(tok, "kp15=100|csd15=-10|gd15=-500")
+        self.assertEqual(ns["_met15_from_pack"]("g9000|kp62|" + tok),
+                         {"kp15": 100.0, "csd15": -10.0, "gd15": -500.0})
+
+    def test_short_game_no_metrics(self):
+        ns = self._load("_timeline15_metrics")
+        tl, parts = self._fixture()
+        tl["frames"] = [f for f in tl["frames"] if f["timestamp"] <= 600000]
+        self.assertEqual(ns["_timeline15_metrics"](tl, parts), {})
+
+    def test_old_parser_not_polluted(self):
+        # '=' 토큰은 옛 파서([a-z]+숫자)가 무시해야 한다 — kp 오독 방지
+        pack = "g9000|cs200|m30.0|kp62|kp15=100|csd15=-10|gd15=-500"
+        o = {}
+        for tok in pack.split("|"):
+            m = re.match(r"^([a-z]+)(-?\d+(?:\.\d+)?)$", tok)
+            if m: o[m.group(1)] = float(m.group(2))
+        self.assertEqual(o["kp"], 62.0)
+        self.assertNotIn("kp15", o)
+
+    def test_backfill_wiring(self):
+        src = read(SRC_PATH)
+        self.assertIn('"/timeline"', src)
+        self.assertIn("_BF_MET15_PER_CYCLE = 30", src)
+        self.assertIn('tab == "CLASSIC_NORMAL" and c_met >= 0', src)
+        self.assertIn("gid not in _detail_gids and gid not in _met15_only", src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+        # 멤버 집계·상세 지표 배선
+        self.assertIn('ent[_mk + "_s"] += o[_mk]', src)
+        self.assertIn('metrics[_mk] = round(e[_mk + "_s"] / e[_mk + "_n"], _nd)', src)
+        idx = read(os.path.join(HERE, "..", "index.html"))
+        self.assertIn("(kp15|csd15|gd15)=", idx)
+
+
+class FixCode0059MetricPctMinMaxTest(unittest.TestCase):
+    """[v84.42.03b FixCode-0059] 지표 가로줄 게이지 min-max 정규화 원복."""
+
+    def test_metric_pct_min_max(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        seg = js.split("function metricPct(k, v)", 1)[1].split("function axisPos", 1)[0]
+        self.assertIn("const r = metricRange(k);", seg)
+        self.assertIn("if (!r.has) return 0;", seg, "표본 없음 0%")
+        self.assertIn("const span = r.max - r.min;", seg)
+        self.assertIn("if (span <= 0) return 50;", seg, "max-min<=0 0 나눗셈 방지")
+        self.assertIn("((Number(v) - r.min) / span) * 100", seg,
+                      "10등(최솟값) 0% ~ 1등(최댓값) 100%, 음수 지표 포함 동일")
+        self.assertIn("Math.max(0, Math.min(100,", seg, "0~100 클램프")
+        # 두 호출부(매치업 팝업·대기실 상세 팝업) 모두 같은 함수 사용
+        self.assertIn("const pct = has ? metricPct(m.k, v) : 0;", js)
+        self.assertIn("const pct = metricPct(mt.k, v);", js)
+        src = read(SRC_PATH)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+    def test_metric_pct_values(self):
+        # (v-min)/(max-min)*100 — 양수·음수 지표 동일 산식 수치 확인
+        def pct(v, mn, mx):
+            span = mx - mn
+            return 50 if span <= 0 else max(0, min(100, ((v - mn) / span) * 100))
+        self.assertEqual(pct(3.16, 3.16, 3.81), 0)      # 10등 = 0%
+        self.assertEqual(pct(3.81, 3.16, 3.81), 100)    # 1등 = 100%
+        self.assertAlmostEqual(pct(-10, -20, 20), 25)   # CSD@15 음수 포함
+        self.assertEqual(pct(-20, -20, 20), 0)
+        self.assertEqual(pct(20, -20, 20), 100)
+        self.assertEqual(pct(5, 5, 5), 50)              # 전원 동일
+
+
+
+class FixCode0060ArtThumbPreviewTest(unittest.TestCase):
+    """[v84.42.05b FixCode-0060] 설정창 배경·BGM 탭 아리·유미 썸네일 미리보기 카드."""
+
+    def test_thumbnail_cards_reuse_bundled_assets(self):
+        html = read(os.path.join(WEB, "index.html"))
+        css = read(os.path.join(WEB, "styles.css"))
+        for need in ('data-art-card="ahri"', 'id="ahriArtThumb"',
+                     '<img src="assets/ahri_poster.jpg" alt="아리 일러스트 미리보기">',
+                     'data-art-card="yuumi"', 'id="yuumiArtThumb"',
+                     '<video src="assets/lol-yuumi-v2-loop.mp4" muted playsinline preload="metadata"'):
+            self.assertIn(need, html)
+        # 기존 BGM 재생 바·토글은 카드 안에 그대로
+        for need in ('id="setSideArt"', 'id="bgmBar"', 'id="ahriBgm"',
+                     'id="setYuumiArt"', 'id="yuumiBgmBar"', 'id="yuumiBgm"'):
+            self.assertIn(need, html)
+        self.assertTrue(os.path.exists(os.path.join(WEB, "assets", "ahri_poster.jpg")))
+        self.assertTrue(os.path.exists(os.path.join(WEB, "assets", "lol-yuumi-v2-loop.mp4")))
+        for need in (".art-card{display:flex; flex-direction:row", ".art-card.is-on{border-color:var(--accent)",
+                     ".art-thumb img, .art-thumb video{", "object-fit:cover",
+                     ".art-card.is-on .art-thumb-badge{display:block}"):
+            self.assertIn(need, css)
+        src = read(SRC_PATH)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+    def test_thumbnail_selection_keeps_exclusive_and_pause_memory(self):
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertIn("function syncArtPreview()", js)
+        self.assertIn("card.classList.toggle('is-on', !!on)", js)
+        self.assertIn("thumb.setAttribute('aria-pressed', on ? 'true' : 'false')", js)
+        # 썸네일 클릭은 기존 체크박스 change 경로 재사용(초안·상호배타·FixCode-0046 유지)
+        self.assertIn("['#ahriArtThumb', '#setSideArt'], ['#yuumiArtThumb', '#setYuumiArt']", js)
+        self.assertIn("cb.dispatchEvent(new Event('change', { bubbles: true }));", js)
+        self.assertIn("if (on && S.yuumiArt) setYuumiArt(false, persist);", js)
+        self.assertIn("if (on && S.sideArt) setSideArt(false, persist);", js)
+        self.assertIn("BGM.paused = !!st.ahriBgmPaused;", js)
+        self.assertIn("YBGM.paused = !!st.yuumiBgmPaused;", js)
+
+
+class FixCode0091ArtCardVerticalPreviewTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0091] 아리·유미 일러스트 카드 세로 정렬·미리보기 확대."""
+
+    def test_art_cards_vertical_and_preview_enlarged(self):
+        html = read(os.path.join(WEB, "index.html"))
+        css = read(os.path.join(WEB, "styles.css"))
+        # 카드 구조: 미리보기 버튼이 본문(.art-card-main)보다 먼저 — 세로 배치 시 위/아래
+        for thumb in ('id="ahriArtThumb"', 'id="yuumiArtThumb"'):
+            self.assertLess(html.index(thumb), html.index('class="art-card-main"', html.index(thumb)))
+        for need in (".art-card{display:flex; flex-direction:row",
+                     ".art-thumb{position:relative; flex:0 0 96px; width:96px; min-height:144px; aspect-ratio:2/3",
+                     "@media (max-width:560px){ .art-thumb{flex-basis:72px; width:72px; min-height:108px} }",
+                     ".art-thumb img, .art-thumb video{", "object-fit:cover",
+                     ".art-card.is-on .art-thumb-badge{display:block}"):
+            self.assertIn(need, css)
+        for gone in ("flex:0 0 84px; width:84px; min-height:118px",
+                     "flex-basis:64px; width:64px; min-height:96px"):
+            self.assertNotIn(gone, css)
+        src = read(SRC_PATH)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+
+class FixCode0100ArtCardPortraitPreviewTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0100] 배경·BGM 아리·유미 카드 세로 정렬·첨부 이미지 형태 미리보기."""
+
+    def test_cards_stacked_portrait_thumb_left_main_right(self):
+        html = read(os.path.join(WEB, "index.html"))
+        css = read(os.path.join(WEB, "styles.css"))
+        # 두 카드 모두 bgm 탭, 아리 카드가 유미 카드보다 먼저(세로 스택 순서)
+        self.assertLess(html.index('data-art-card="ahri"'), html.index('data-art-card="yuumi"'))
+        # 카드 안: 왼쪽 세로형 썸네일이 오른쪽 본문보다 먼저
+        for thumb in ('id="ahriArtThumb"', 'id="yuumiArtThumb"'):
+            self.assertLess(html.index(thumb), html.index('class="art-card-main"', html.index(thumb)))
+        for need in (".art-card{display:flex; flex-direction:row",
+                     ".art-thumb{position:relative; flex:0 0 96px; width:96px; min-height:144px; aspect-ratio:2/3",
+                     ".art-card-main h3::before{content:\"\"",
+                     ".art-card.is-on .art-card-main h3::before{border-color:var(--accent)",
+                     "@media (max-width:560px){ .art-thumb{flex-basis:72px; width:72px; min-height:108px} }"):
+            self.assertIn(need, css)
+        # 기존 토글·BGM 컨트롤 유지
+        for need in ('id="setSideArt"', 'id="bgmBar"', 'id="setYuumiArt"', 'id="yuumiBgmBar"'):
+            self.assertIn(need, html)
+        src = read(SRC_PATH)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+
+class FixCode0101WrPctBesideLineTest(unittest.TestCase):
+    """[v84.42.42b FixCode-0101] 승률 %를 가로줄 위가 아니라 가로줄 옆(트랙 좌우 끝 옆)에 배치."""
+
+    def test_pct_beside_track_ends_same_height_as_line(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        blue_pct = css.split("\n.wrpct{", 1)[1].split("}", 1)[0]
+        # 블루: 트랙 시작(76px) 왼쪽 옆, 오른쪽 끝 정렬, 가로줄과 같은 높이
+        self.assertIn("left:72px", blue_pct)
+        self.assertIn("transform:translateX(-100%)", blue_pct)
+        self.assertIn("text-align:right", blue_pct)
+        self.assertIn("bottom:0", blue_pct)
+        self.assertNotIn("bottom:7px", blue_pct, "가로줄 위 배치 제거")
+        red_pct = css.split(".team-red .slot .wrpct{", 1)[1].split("}", 1)[0]
+        # 레드: 트랙 끝(100%-76px) 오른쪽 옆, 왼쪽 정렬 (좌우 대칭)
+        self.assertIn("left:calc(100% - 72px)", red_pct)
+        self.assertIn("text-align:left", red_pct)
+        self.assertIn("transform:none", red_pct)
+        # 트랙 여백·채움 방향(FixCode-0082/0068) 유지, 좁은 높이에서도 같은 높이
+        self.assertIn(".wrline{position:absolute; left:76px; right:46px; bottom:4px;", css)
+        self.assertIn(".team-red .slot .wrline{left:46px; right:76px}", css)
+        self.assertIn(".wrpct{font-size:calc(9.5px * var(--fs)); bottom:0}", css)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0092LobbyMostHiddenOnAhriTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0092] 아리 데이터 프리셋 선택 시 대기실 모스트 섹션 숨김."""
+
+    def test_most_block_hidden_on_ahri_preset_shown_on_yumi(self):
+        html = read(os.path.join(WEB, "index.html"))
+        js = read(os.path.join(WEB, "app.js"))
+        # 섹션에 id 부여, 안에 제목·#posSeg 유지
+        block = html.split('id="mostBlock"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("<h3>대기실 모스트</h3>", block)
+        self.assertIn('id="posSeg"', block)
+        # syncControls 에서 아리 프리셋일 때만 숨김 (유미 프리셋은 표시)
+        self.assertIn("show($('#mostBlock'), st.displayPreset !== 'ahri');", js)
+        sync = js.split("function syncControls(st)", 1)[1].split("function ", 1)[0]
+        self.assertIn("show($('#mostBlock'), st.displayPreset !== 'ahri');", sync)
+        # web_pos_view 저장값·클릭 핸들러는 변경 없음
+        self.assertIn("mark(st.posView ? 1 : 0, '#posSeg button', 'data-pos');", js)
+        self.assertIn("$('#posSeg').addEventListener('click'", js)
+        src = read(SRC_PATH)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+
+class FixCode0061RadarHintRemovedTest(unittest.TestCase):
+    """[v84.42.05b FixCode-0061] 전투력 지표 카드 하단 안내 문구 한 줄 제거."""
+
+    def test_hint_element_and_texts_removed_legend_kept(self):
+        html = read(os.path.join(WEB, "index.html"))
+        js = read(os.path.join(WEB, "popup.js"))
+        for gone in ('id="radar6Hint"', "radar-hint",
+                     "멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요"):
+            self.assertNotIn(gone, html)
+        for gone in ("radar6Hint", "선택: ${sel} — 노랑 10인 평균(50%) · 보라 선택 멤버",
+                     "멤버에 마우스를 올리거나 클릭하면 개인 레이더가 표시돼요"):
+            self.assertNotIn(gone, js)
+        for need in ('id="radar6Title">전투력 지표', "10인 평균 (50%)", "선택 멤버",
+                     'id="radar6"', 'id="radar6Tabs"'):
+            self.assertIn(need, html)
+        self.assertIn("function drawHex()", js)
+        src = read(SRC_PATH)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+    def test_hint_css_removed(self):
+        for name in ("popup.css", "styles.css"):
+            css = read(os.path.join(WEB, name))
+            self.assertNotIn(".radar-hint", css, name)
+
+
+
+class FixCode0062MdpSubEmphasisTest(unittest.TestCase):
+    """[v84.42.06b FixCode-0062] 대기실 상세 팝업 부라인 강조 3건."""
+
+    def test_sub_bar_lighter_than_main(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        # 주라인 막대는 기존 진한 그라데이션 유지
+        self.assertIn("background:linear-gradient(90deg, color-mix(in srgb, var(--mp) 55%, transparent), var(--mp))", css)
+        # 부라인 막대는 연하게 (28% -> 58%, 글로우 22%)
+        self.assertIn(".mdp-row.is-sub .ln-bar i{background:linear-gradient(90deg, color-mix(in srgb, var(--mp) 28%, transparent), color-mix(in srgb, var(--mp) 58%, transparent))", css)
+        self.assertIn("box-shadow:0 0 8px color-mix(in srgb, var(--mp) 22%, transparent)", css)
+        # 미선택 행 회색 막대는 그대로
+        self.assertIn(".mdp-row:not(.is-main):not(.is-sub) .ln-bar i{background:color-mix(in srgb, var(--mut) 78%, transparent); box-shadow:none}", css)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+    def test_sub_row_and_block_backgrounds_darker_but_below_main(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        # [v84.42.27b FixCode-0086] 주라인 배경 강조: 행 24% / 블록 22%
+        self.assertIn("color-mix(in srgb, var(--mp) 24%, transparent)", css)
+        self.assertIn("color-mix(in srgb, var(--mp) 22%, transparent)", css)
+        # 부라인 행·블록 배경은 똑같이 11% (기존 7%/6%보다 진하게, 주라인보다 연하게)
+        self.assertEqual(css.count("color-mix(in srgb, var(--mp) 11%, transparent)"), 2)
+        row = css.split(".mdp-row.is-sub{", 1)[1].split("}", 1)[0]
+        block = css.split(".mdp-block.is-sub{", 1)[1].split("}", 1)[0]
+        self.assertIn("color-mix(in srgb, var(--mp) 11%, transparent)", row)
+        self.assertIn("color-mix(in srgb, var(--mp) 11%, transparent)", block)
+
+
+
+class FixCode0063LineModalMdpAndPercentTest(unittest.TestCase):
+    """[v84.42.07b FixCode-0063] 라인별 확대 중 멤버 클릭 시 .mdp 열기 + 퍼센트 표기 제거."""
+
+    def test_line_modal_member_click_closes_modal_and_opens_mdp(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        # 클릭: 라인별 확대면 닫고 아래 mdp 토글/열기로 진행, 6지표 확대는 기존 갱신 유지
+        self.assertIn("if (S.modalKind === 'hex' && radarTab() === 'line') closeGraphModal();", js)
+        self.assertIn("else if (S.modalKind === 'hex') { openGraphModal('hex'); return; }", js)
+        click = js.split("list.addEventListener('click'", 1)[1].split("list.addEventListener('mouseover'", 1)[0]
+        self.assertLess(click.index("closeGraphModal()"), click.index("mdpOpen(nm, row)"))
+        # 키보드 Enter/Space 경로도 동일
+        key = js.split("list.addEventListener('keydown'", 1)[1].split("#radar6Card", 1)[0]
+        self.assertIn("if (S.modalKind === 'hex' && radarTab() === 'line') closeGraphModal();", key)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+    def test_line_modal_percent_text_removed_hex_kept(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        # 라인 cfg만 hidePercent, graphSvg % 눈금은 그때만 생략
+        self.assertIn("hidePercent: true,", js)
+        self.assertIn("if (!cfg.hidePercent) [0.25, 0.5, 0.75, 1].forEach", js)
+        self.assertIn('class="gm-scale"', js)
+        # 확대 헤더 범례: 라인별은 (50%) 없이, 6지표는 유지
+        self.assertIn("radarTab() === 'line' ? '10인 평균' : '10인 평균 (50%)'", js)
+
+
+class FixCode0066BriefChipObjectColorTest(unittest.TestCase):
+    """[v84.42.08b FixCode-0066] 브리핑 필터 칩 6종 오브젝트 색·선택 시 배경."""
+
+    def test_object_chips_get_category_class_all_minimap_kept(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        # 오브젝트 6종에만 gb-chip-<카테고리> 클래스, 전체·미니맵은 클래스 없음(기존 금색 유지)
+        self.assertIn("['cannon', 'crab', 'grub', 'herald', 'baron', 'dragon'].indexOf(k) >= 0 ? ' gb-chip-' + k : ''", js)
+        self.assertIn("gp-chip${chipCls}", js)
+        # 다중 선택 토글 핸들러는 그대로
+        self.assertIn("const gb = e.target.closest('[data-gbrief]');", js)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+    def test_chip_colors_scoped_to_gb_tabs_selected_background(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        # 오브젝트 팔레트와 같은 색을 칩 변수로 지정
+        for need in (".gb-tabs .gp-chip.gb-chip-cannon{--gb-chip:#4da3ff}",
+                     ".gb-tabs .gp-chip.gb-chip-crab{--gb-chip:#00a651}",
+                     ".gb-tabs .gp-chip.gb-chip-grub,.gb-tabs .gp-chip.gb-chip-herald,.gb-tabs .gp-chip.gb-chip-baron{--gb-chip:#b388ff}",
+                     ".gb-tabs .gp-chip.gb-chip-dragon{--gb-chip:#ff5a5a}"):
+            self.assertIn(need, css)
+        # 미선택: 글자·테두리 오브젝트 색 / 선택: 박스 내부 배경 오브젝트 색
+        self.assertIn('.gb-tabs .gp-chip[class*="gb-chip-"]{color:var(--gb-chip)', css)
+        self.assertIn('.gb-tabs .gp-chip[class*="gb-chip-"].is-on{color:var(--bg); border-color:var(--gb-chip); background:var(--gb-chip)', css)
+        # 공용 .gp-chip 금색 선택 규칙은 그대로(포지션/멤버·전체·미니맵 영향 없음)
+        self.assertIn(".gp-chip.is-on{color:var(--bg); border-color:var(--gold); background:var(--gold);", css)
+        # 줄 앞 stray 따옴표가 .gb-tabs와 cannon 규칙을 삼키지 않도록 정확히 확인
+        self.assertIn("\n.gb-tabs{flex-wrap:wrap}\n", css)
+        self.assertNotIn('\n".gb-tabs', css)
+
+
+class FixCode0090BriefChipUnselectedWhiteTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0090] 오브젝트 칩 미선택 배경을 미니맵 칩과 동일하게."""
+
+    def test_unselected_object_chip_background_matches_minimap_chip(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        # 공용 .gp-chip(전체·미니맵) 미선택 배경
+        self.assertIn("background:color-mix(in srgb, var(--card) 70%, transparent); border:1px solid var(--line);", css)
+        # 오브젝트 6종 미선택 배경도 같은 값(오브젝트 색 10% 틴트 제거), 글자·테두리 색 유지
+        self.assertIn('.gb-tabs .gp-chip[class*="gb-chip-"]{color:var(--gb-chip); border-color:color-mix(in srgb, var(--gb-chip) 62%, var(--line));\n  background:color-mix(in srgb, var(--card) 70%, transparent)}', css)
+        self.assertNotIn("background:color-mix(in srgb, var(--gb-chip) 10%, transparent)}", css)
+        # 선택(is-on) 채움은 그대로
+        self.assertIn('.gb-tabs .gp-chip[class*="gb-chip-"].is-on{color:var(--bg); border-color:var(--gb-chip); background:var(--gb-chip)', css)
+
+
+class FixCode0065BriefItemToggleTest(unittest.TestCase):
+    """[v84.42.09b FixCode-0065] 설정창 브리핑 항목별 ON/OFF 토글 6종."""
+
+    def _ns(self, cfg):
+        src = read(SRC_PATH); tree = ast.parse(src)
+        ns = {"APP_CONFIG": dict(cfg)}
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(x, ast.Name) and x.id.startswith("AHRI_")
+                                                    for x in node.targets):
+                exec(ast.get_source_segment(src, node), ns)
+        for fn in ("tnorm", "_ahri_obj_events", "_ahri_obj_team", "_ahri_obj_dyn_state",
+                   "_ahri_obj_next_times", "_ahri_obj_lines", "_ahri_obj_items",
+                   "_ahri_extra_lines", "_ahri_extra_items", "_ahri_brief_schedule"):
+            node = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == fn)
+            exec(ast.get_source_segment(src, node), ns)
+        return ns
+
+    LIVE = [{"riotIdGameName": "A", "summonerName": "A", "team": "ORDER"},
+            {"riotIdGameName": "B", "summonerName": "B", "team": "CHAOS"}]
+
+    def test_off_items_do_not_speak_default_on(self):
+        # 기본(설정 없음)은 기존처럼 발화
+        self.assertEqual(self._ns({})["_ahri_obj_lines"](210, [], self.LIVE, set()), ["용 1분 30초"])
+        # 용 끄면 무음, 다른 항목은 그대로
+        ns = self._ns({"brief_dragon": False})
+        self.assertEqual(ns["_ahri_obj_lines"](210, [], self.LIVE, set()), [])
+        self.assertEqual(ns["_ahri_obj_lines"](390, [], self.LIVE, set()), ["유충 1분 30초"])
+        # 유충·전령·바론 각각
+        self.assertEqual(self._ns({"brief_grub": False})["_ahri_obj_lines"](390, [], self.LIVE, set()), [])
+        self.assertEqual(self._ns({"brief_herald": False})["_ahri_obj_lines"](810, [], self.LIVE, set()), [])
+        self.assertEqual(self._ns({"brief_baron": False})["_ahri_obj_lines"](1110, [], self.LIVE, set()), [])
+        # 장로는 용 토글에 묶임
+        ev = [{"EventName": "DragonKill", "EventTime": x, "DragonType": "Fire", "KillerName": "A"}
+              for x in (300.0, 600.0, 900.0, 1200.0)]
+        self.assertEqual(self._ns({"brief_dragon": False})["_ahri_obj_lines"](1410, ev, self.LIVE, set()), [])
+        # 바위게·대포라인
+        self.assertEqual(self._ns({})["_ahri_extra_lines"](85, set()), ["바위게 1분 30초"])
+        self.assertEqual(self._ns({"brief_crab": False})["_ahri_extra_lines"](85, set()), [])
+        self.assertIn("대포라인.", self._ns({})["_ahri_extra_lines"](90, set()))
+        self.assertNotIn("대포라인.", self._ns({"brief_cannon": False})["_ahri_extra_lines"](90, set()))
+
+    def test_schedule_and_settings_plumbing(self):
+        # 꺼진 항목은 일정(미니맵 충돌 회피)에서도 제외
+        sch = self._ns({"brief_dragon": False, "brief_cannon": False})["_ahri_brief_schedule"](0, [], self.LIVE, horizon=2000)
+        self.assertNotIn(210.0, sch)   # 용 1분 30초 전
+        self.assertNotIn(90.0, sch)    # 대포라인 첫 젠
+        self.assertIn(390.0, sch)      # 유충은 유지
+        # 설정 저장·스냅샷·기본값 복원
+        clean, dropped = M.clean_settings({"brief_cannon": "off", "brief_dragon": True, "brief_grub": {"x": 1}})
+        self.assertIs(clean["brief_cannon"], False)
+        self.assertIs(clean["brief_dragon"], True)
+        self.assertIn("brief_grub", dropped)
+        s = U.settings_json({})
+        for f in ("briefCannon", "briefCrab", "briefGrub", "briefHerald", "briefBaron", "briefDragon"):
+            self.assertIs(s[f], True, f)
+        self.assertIs(U.settings_json({"brief_baron": False})["briefBaron"], False)
+        for k in ("brief_cannon", "brief_crab", "brief_grub", "brief_herald", "brief_baron", "brief_dragon"):
+            self.assertIs(M.RESET_SETTINGS[k], True, k)
+        # 설정창 스위치 6종 + 앱 연결 + 팝업 일정 제외
+        html = read(os.path.join(WEB, "index.html"))
+        app = read(os.path.join(WEB, "app.js"))
+        popup = read(os.path.join(WEB, "popup.js"))
+        for cat in ("cannon", "crab", "grub", "herald", "baron", "dragon"):
+            self.assertIn('data-brief-item="brief_%s"' % cat, html)
+        self.assertIn("data-brief-item", app)
+        self.assertIn("briefOn(cat)", popup)
+        self.assertIn("briefOn('cannon')", popup)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0067WrBarYuumiFormulaTest(unittest.TestCase):
+    """[v84.42.11b FixCode-0067] 아리 프리셋 가로줄·숫자는 유미 계산식, 점·%는 아리전용 유지."""
+
+    def test_wr_bar_uses_team_winrate_dot_kept(self):
+        app = read(os.path.join(WEB, "app.js"))
+        # 가로줄(.wr-bar 채움)·숫자(.wr-num)는 team.winRate(유미 계산식)만 사용
+        self.assertIn("const wr = team.winRate == null ? null : team.winRate;", app)
+        self.assertNotIn("_ahriWr", app)
+        self.assertNotIn("ahriExpectedWinRate", app)
+        self.assertIn("#blueWrFill", app)
+        self.assertIn("#redWrNum", app)
+        # FixCode-0056 점(●)·% 아리전용 표기 유지
+        for token in ("ahriDotBlue", "ahriDotRed", "ahriDotBasis",
+                      "#blueAhriDot", "#redAhriDotNum", "has-ahri-dot"):
+            self.assertIn(token, app, token)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0068WrBarSymmetricTest(unittest.TestCase):
+    """[v84.42.23b FixCode-0082] FixCode-0068 복구: 블루 왼쪽→오른쪽, 레드 오른쪽→왼쪽."""
+
+    def test_wr_bar_center_anchored(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        blue_fill = css.split("\n.wrline i{", 1)[1].split("}", 1)[0]
+        self.assertNotIn("margin-left:auto", blue_fill, "블루 채움 = 왼쪽 기준 (0068 복구)")
+        self.assertIn("linear-gradient(90deg", blue_fill)
+        blue_pct = css.split("\n.wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("left:72px", blue_pct)
+        red_fill = css.split(".team-red .slot .wrline i{", 1)[1].split("}", 1)[0]
+        self.assertIn("margin-left:auto", red_fill, "레드 채움 = 오른쪽 기준 (0068 복구)")
+        self.assertIn("linear-gradient(270deg", red_fill)
+        red_pct = css.split(".team-red .slot .wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("left:calc(100% - 72px)", red_pct)
+        # 트랙 여백은 그대로
+        self.assertIn(".wrline{position:absolute; left:76px; right:46px;", css)
+        self.assertIn(".team-red .slot .wrline{left:46px; right:76px}", css)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+
+class FixCode0082WrPctSideTest(unittest.TestCase):
+    """[v84.42.23b FixCode-0082] 0068 복구 후 % 라벨: 레드 오른쪽·블루 왼쪽 고정."""
+
+    def test_wr_pct_side_fixed(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        blue_pct = css.split("\n.wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("left:72px", blue_pct, "블루 % 트랙 왼쪽 옆")
+        self.assertNotIn("var(--wr", blue_pct, "블루 %는 채움 끝점을 따라가지 않음")
+        red_pct = css.split(".team-red .slot .wrpct{", 1)[1].split("}", 1)[0]
+        self.assertIn("left:calc(100% - 72px)", red_pct, "레드 % 트랙 오른쪽 옆")
+        self.assertNotIn("var(--wr", red_pct, "레드 %는 채움 끝점을 따라가지 않음")
+        # 바 방향 0068 이전 복구 + 트랙 여백 유지
+        blue_fill = css.split("\n.wrline i{", 1)[1].split("}", 1)[0]
+        self.assertNotIn("margin-left:auto", blue_fill)
+        self.assertIn("linear-gradient(90deg", blue_fill)
+        red_fill = css.split(".team-red .slot .wrline i{", 1)[1].split("}", 1)[0]
+        self.assertIn("margin-left:auto", red_fill)
+        self.assertIn("linear-gradient(270deg", red_fill)
+        self.assertIn(".wrline{position:absolute; left:76px; right:46px;", css)
+        self.assertIn(".team-red .slot .wrline{left:46px; right:76px}", css)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+
+class FixCode0069ChampSelectOrderTest(unittest.TestCase):
+    """[v84.42.12b FixCode-0069] 밴픽창 돌입 시 양 팀 슬롯 탑·정글·미드·원딜·서폿 순 정렬."""
+
+    def _rows(self, specs):
+        return [({"name": name, "lobby_pos": lobby, "chosen_pos_icon": chosen,
+                  "original_idx": idx}, {})
+                for idx, (name, lobby, chosen) in enumerate(specs)]
+
+    def test_team_json_champ_select_sorts_both_presets(self):
+        # 스크린샷 재현: 블루 MID·ADC·SUPPORT·JUNGLE·TOP 으로 섞인 상태
+        blue = self._rows([("미드#1", "MIDDLE", "MIDDLE"), ("원딜#1", "BOTTOM", "BOTTOM"),
+                           ("서폿#1", "UTILITY", "UTILITY"), ("정글#1", "JUNGLE", "JUNGLE"),
+                           ("탑#1", "TOP", "TOP")])
+        for ahri in (True, False):
+            slots = U.team_json("blue", blue, ahri_lobby=ahri, champ_select=True)
+            self.assertEqual([x["pos"] for x in slots], list(U.POSITIONS), ahri)
+            self.assertEqual([x["name"] for x in slots],
+                             ["탑#1", "정글#1", "미드#1", "원딜#1", "서폿#1"], ahri)
+        # 미배정(NONE)은 chosen_pos_icon 폴백, 중복은 original_idx 순, 완전 미배정은 맨 뒤
+        red = self._rows([("탑B#1", "TOP", "TOP"), ("미배정#1", "NONE", "NONE"),
+                          ("정글#1", "NONE", "JUNGLE"), ("탑A#1", "TOP", "TOP"),
+                          ("미드#1", "MID", "MIDDLE")])
+        # original_idx: 탑B=0, 미배정=1, 정글=2, 탑A=3, 미드=4 → 탑은 0→3 순
+        slots = U.team_json("red", red, ahri_lobby=True, champ_select=True)
+        self.assertEqual([x["name"] for x in slots],
+                         ["탑B#1", "탑A#1", "정글#1", "미드#1", "미배정#1"])
+        # 대기실(비 밴픽)은 기존 아리 배치 순서 유지
+        lobby = U.team_json("blue", blue, ahri_lobby=True)
+        self.assertEqual([x["name"] for x in lobby[:3]], ["미드#1", "원딜#1", "서폿#1"])
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+    def test_build_snapshot_champ_select_phase_sorts(self):
+        blue = self._rows([("미드#1", "MIDDLE", "MIDDLE"), ("탑#1", "TOP", "TOP"),
+                           ("서폿#1", "UTILITY", "UTILITY"), ("정글#1", "JUNGLE", "JUNGLE"),
+                           ("원딜#1", "BOTTOM", "BOTTOM")])
+        red = self._rows([("원딜#2", "BOTTOM", "BOTTOM"), ("서폿#2", "UTILITY", "UTILITY"),
+                          ("탑#2", "TOP", "TOP"), ("미드#2", "MIDDLE", "MIDDLE"),
+                          ("정글#2", "JUNGLE", "JUNGLE")])
+        cfg = dict(CFG, display_preset="ahri")
+        snap = U.build_snapshot(gui(blue=blue, red=red, status="🔶 밴픽 진행 중"), cfg=cfg)
+        self.assertEqual(snap["app"]["phase"], "CHAMPSELECT")
+        for side in ("blue", "red"):
+            self.assertEqual([x["pos"] for x in snap["teams"][side]["slots"]],
+                             list(U.POSITIONS), side)
+        # 대기실에서는 아리 프리셋 배치 순서 그대로
+        snap2 = U.build_snapshot(gui(blue=blue, red=red, status="🟢 대기실 정찰 중"), cfg=cfg)
+        self.assertEqual(snap2["app"]["phase"], "LOBBY")
+        self.assertEqual([x["name"] for x in snap2["teams"]["blue"]["slots"][:2]],
+                         ["미드#1", "탑#1"])
+
+
+
+class FixCode0070PosViewTabTierTest(unittest.TestCase):
+    """[v84.42.18b FixCode-0070] 상단 '포지션별' 토글 아리티어(보라)↔내부티어(초록, FixCode-0083) 전환."""
+
+    def test_pos_view_tab_ahri_tier_toggle(self):
+        js = read(os.path.join(WEB, "app.js"))
+        css = read(os.path.join(WEB, "styles.css"))
+        html = read(os.path.join(WEB, "index.html"))
+        # HTML 기본 라벨은 그대로 (JS가 상태에 따라 교체)
+        self.assertIn('id="posViewTab">포지션별</button>', html)
+        # 아리 프리셋+PRO 조건에서만 분기, 그 외 기존 문구 유지
+        self.assertIn("const ahriTab = !!(S.snap && S.snap.app && S.snap.app.pro)", js)
+        self.assertIn("=== 'ahri';", js)
+        self.assertIn("? (tierPosView ? '아리티어' : '내부티어')", js)
+        self.assertIn(": (st.posView ? '포지션별' : '전체라인');", js)
+        self.assertIn("tab.classList.toggle('is-ahri-tier', ahriTab && tierPosView);", js)
+        self.assertIn("tab.classList.toggle('is-inner-tier', ahriTab && !tierPosView);", js)
+        # 색: 아리티어 노란기 섞은 주황(#f59e0b, FixCode-0096), 내부티어 초록(#22c55e, FixCode-0083)
+        ahri_css = css.split(".tab.is-active.is-ahri-tier{", 1)[1].split("}", 1)[0]
+        self.assertIn("#f59e0b", ahri_css)
+        self.assertNotIn("var(--purple)", ahri_css)
+        inner_css = css.split(".tab.is-active.is-inner-tier{", 1)[1].split("}", 1)[0]
+        self.assertIn("#22c55e", inner_css)
+        self.assertNotIn("#facc15", inner_css)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0071AhriPowerOnlyTest(unittest.TestCase):
+    """[v84.42.18b FixCode-0071] '아리티어' 모드면 기존 전투력 제거, 아리전용(보라)만 그 자리에."""
+
+    def test_ahri_preset_hides_existing_power_pill(self):
+        js = read(os.path.join(WEB, "app.js"))
+        css = read(os.path.join(WEB, "styles.css"))
+        # 기존 전투력은 '아리티어' 모드가 아닐 때만 (내부티어 모드·유미/비구독 기존 유지)
+        # [FixCode-0089] 알약 한 요소, 기본 표시는 모드 쪽, 카드 호버 시 반대쪽
+        self.assertIn("applyPowerPill(el, ahriTierModeOn() ? 'ahri' : 'inner');", js)
+        self.assertIn("pill.className = side === 'ahri' ? 'power-pill ahri' : 'power-pill';", js)
+        self.assertIn(".power-pill.ahri{", css)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0072AhriTierOnlyTest(unittest.TestCase):
+    """[v84.42.18b FixCode-0072] 아리 프리셋+구독이면 티어 배지 한 요소가 이름 옆 자리에서 그린다."""
+
+    def test_ahri_preset_hides_existing_inner_tier(self):
+        js = read(os.path.join(WEB, "app.js"))
+        # 기존 내부티어 요소는 아리 프리셋+구독이 아닐 때만 (유미/비구독 기존 유지)
+        self.assertIn("const v = ahriPresetOn() ? '' : innerV;", js)
+        self.assertIn("const innerV = slot.empty ? '' : String(slot.itier || '').trim();", js)
+        # 아리전용 내부티어 값·미보유('프리셋 없음') 판정은 그대로
+        self.assertIn("const av = (!slot.empty && ahriPresetOn()) ? ahriCardVals(slot).tier : '';", js)  # [FixCode-0097] 밴픽창 라인 값
+        self.assertIn("badge.textContent = ahriV || (missing ? '프리셋 없음' : '');", js)
+        # DOM 순서: data-itier 다음이 data-ahri-itier라 숨기면 티어 배지가 이름 옆 자리로 온다
+        self.assertLess(js.index("data-itier"), js.index("data-ahri-itier"))
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0073ToggleTierHoverTest(unittest.TestCase):
+    """[v84.42.18b FixCode-0073] 토글 연동 전투력·티어 표기 및 티어 호버 상호 전환."""
+
+    def test_toggle_mode_and_tier_hover(self):
+        js = read(os.path.join(WEB, "app.js"))
+        # 모드 판정: 아리 프리셋+구독 + posView(기본 true='아리티어', false='내부티어')
+        self.assertIn("return ahriPresetOn() && ahriTierPosView();", js)
+        # 전투력: 아리티어 모드=아리전용, 내부티어 모드=기존 (0071 테스트에서 상세 단언)
+        self.assertIn("applyPowerPill(el, ahriTierModeOn() ? 'ahri' : 'inner');", js)
+        # 티어: 모드 쪽을 기본 표시, 양쪽 값 있을 때만 호버 가능
+        self.assertIn("applyTierBadge(ait, ahriTierModeOn() ? 'ahri' : 'inner', innerV, av, missing);", js)
+        self.assertIn("ait.dataset.hoverable = (ahriPresetOn() && innerV && (av || missing)) ? '1' : '';", js)
+        self.assertIn("ait.dataset.tierMode = ahriTierModeOn() ? 'ahri' : 'inner';", js)
+        # 호버: 반대쪽으로 교체, 벗어나면 기본 쪽 복원 (배지 한 요소)
+        self.assertIn("el.addEventListener('mouseenter', () => showTierHover(el, true));", js)
+        self.assertIn("el.addEventListener('mouseleave', () => showTierHover(el, false));", js)
+        self.assertIn("const side = hover ? (primary === 'ahri' ? 'inner' : 'ahri') : primary;", js)
+        # 기존 내부티어 스타일(채움 it1~it3·is-high)과 아리 스타일(테두리·ahri-t) 모두 유지
+        self.assertIn("badge.className = 'itier ahri' + ahriTierCls(ahriV)", js)
+        self.assertIn("(/^1/.test(innerV) ? ' it1' : '')", js)
+        # 토글 시 시그니처에 모드 포함 + 클릭 즉시 카드 재렌더
+        self.assertIn("JSON.stringify([slot, displayPresetOf(), ahriPresetOn(), ahriTierModeOn(),", js)  # [FixCode-0097] sig에 phase 추가
+        self.assertIn("if (S.snap && S.snap.settings) S.snap.settings.posView = next;", js)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0074BriefStartGapTest(unittest.TestCase):
+    """[v84.42.18b FixCode-0074] 시작 음성→예상 승률 음성 사이 간격 확대."""
+
+    def test_gap_only_between_start_and_winrate(self):
+        src = read(SRC_PATH)
+        self.assertIn("AHRI_BRIEF_START_GAP = 1.0", src)
+        ns = {"AHRI_BRIEF_START_LINE": "아리 브리핑 시작합니다!", "AHRI_BRIEF_START_GAP": 1.0}
+        m = re.search(r"^def _ahri_brief_start_gap\(.*?^def ", src, re.M | re.S)
+        self.assertIsNotNone(m)
+        exec(m.group(0).rsplit("\ndef ", 1)[0], ns)
+        gap = ns["_ahri_brief_start_gap"]
+        self.assertEqual(gap("아리 브리핑 시작합니다!", "예상 승률은 약 52%입니다!"), 1.0)
+        self.assertEqual(gap("아리 브리핑 시작합니다!", "예상 승률은 약 48.2%입니다."), 1.0)
+        # 시작 음성 뒤가 승률이 아니면 간격 없음, 승률 앞이 시작 음성이 아니어도 없음
+        self.assertEqual(gap("아리 브리핑 시작합니다!", "대포라인."), 0.0)
+        self.assertEqual(gap("대포라인.", "예상 승률은 약 52%입니다!"), 0.0)
+        self.assertEqual(gap("", "예상 승률은 약 52%입니다!"), 0.0)
+        # 재생 루프가 직전 대사를 기억해 간격만큼 대기한 뒤 재생
+        self.assertIn("gap = _ahri_brief_start_gap(prev_text, text)", src)
+        self.assertIn("if gap: time.sleep(gap)", src)
+        self.assertIn("prev_text = text", src)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+class FixCode0075SpectatorLobbyTest(unittest.TestCase):
+    """[v84.42.18b FixCode-0075] 대기실 관전자 빈 슬롯 표기·포지션 없음."""
+
+    def test_spectators_fill_empty_slots_with_none_pos(self):
+        src = read(SRC_PATH)
+        ns = {}
+        for fn in ("_lobby_member_key", "_lobby_member_ok", "_lobby_is_spectator",
+                   "_lobby_merge_member", "_lobby_spectator_entry", "_lobby_place_spectators",
+                   "_lobby_pos_norm", "_lobby_live_entry", "_lobby_roster_teams"):
+            m = re.search(r"^def %s\(.*?^def " % fn, src, re.M | re.S)
+            self.assertIsNotNone(m, fn)
+            exec(m.group(0).rsplit("\ndef ", 1)[0], ns)
+        ns["_LOBBY_TEAM_BLUE"] = {"100", "1", "ORDER", "TEAM1", "BLUE"}
+        ns["_LOBBY_TEAM_RED"] = {"200", "2", "CHAOS", "TEAM2", "RED"}
+        roster = ns["_lobby_roster_teams"]
+        def mem(i, tid, pos="TOP"):
+            return {"puuid": "p%d" % i, "summonerId": str(i), "summonerName": "유저%d" % i,
+                    "teamId": tid, "firstPositionPreference": pos}
+        lobby = {"members": [mem(1, 100), mem(2, 100), mem(3, 200),
+                             dict(mem(9, -1), isSpectator=True)]}
+        gc = {"customTeam100": [mem(1, 100), mem(2, 100)], "customTeam200": [mem(3, 200)],
+              "customSpectators": [mem(9, -1), mem(10, -1)]}
+        ns["_LOBBY_SPECTATORS"] = []
+        blue, red = roster(lobby, gc, True)
+        names = lambda lst: [x.get("summonerName") for x in lst]
+        # [v84.42.41b FixCode-0095] 관전자는 카드(팀 슬롯)에 표기하지 않고 리스트 전용 목록으로 분리
+        self.assertEqual(names(blue), ["유저1", "유저2"])
+        self.assertEqual(names(red), ["유저3"])
+        self.assertEqual(sorted(names(ns["_LOBBY_SPECTATORS"])), ["유저10", "유저9"])
+        for x in ns["_LOBBY_SPECTATORS"]:
+            self.assertEqual(x["firstPositionPreference"], "")
+        # 양 팀 가득 차면 관전자는 표기하지 않음
+        full = {"members": [mem(i, 100 if i <= 5 else 200) for i in range(1, 11)]}
+        gc2 = {"customTeam100": [mem(i, 100) for i in range(1, 6)],
+               "customTeam200": [mem(i, 200) for i in range(6, 11)],
+               "customSpectators": [mem(99, -1)]}
+        b2, r2 = roster(full, gc2, True)
+        self.assertEqual((len(b2), len(r2)), (5, 5))
+        self.assertNotIn("유저99", names(b2) + names(r2))
+        # _parse_team: 관전자 폴백 포지션 없음 + ui_state/app.js '없음' 표기
+        self.assertIn("lobby_pos = raw_pos = \"NONE\"", src)
+        self.assertIn("'is_spectator': _is_spec", src)
+        ui = read(UI_STATE_PATH) if "UI_STATE_PATH" in globals() else ""
+        if ui:
+            self.assertIn('"NONE": "없음"', ui)
+            self.assertIn('"spectator": _spec', ui)
+        js = read(APP_JS_PATH) if "APP_JS_PATH" in globals() else ""
+        if js:
+            self.assertIn("NONE: '없음'", js)
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+
+class FixCode0076DisplayTabOrderTest(unittest.TestCase):
+    """[v84.42.19b FixCode-0076] 설정 '표시·데이터' 재배치·작은 문구 제거 (3번 항목 확인 대기)."""
+
+    def test_display_tab_order_and_hint_removal(self):
+        html = read(INDEX_HTML_PATH) if "INDEX_HTML_PATH" in globals() else ""
+        if not html:
+            import os
+            html = open(os.path.join(os.path.dirname(SRC_PATH), "web_ui", "index.html"), encoding="utf-8").read()
+        # ① 표시 데이터 프리셋 맨 위 ② 시작 시 오른쪽 화면 탭 두 번째 (대기실 모스트는 그 뒤)
+        self.assertLess(html.index('id="displaySeg"'), html.index('id="startTabSeg"'))
+        self.assertLess(html.index('id="startTabSeg"'), html.index('id="posSeg"'))
+        # 시작 탭 아래 작은 문구 + 설정창 하단 공용 문구 제거
+        self.assertNotIn("startTabHint", html)
+        self.assertNotIn("drawerFoot", html)
+        js = read(APP_JS_PATH) if "APP_JS_PATH" in globals() else ""
+        if js:
+            self.assertNotIn("$('#startTabHint')", js)
+        # [v84.42.41b FixCode-0092] 3번 항목 확인 완료 — 아리 프리셋 시 대기실 모스트 섹션 숨김 구현
+        self.assertIn('id="mostBlock"', html)
+        self.assertNotIn("아리님 확인 대기", html)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+
+class FixCode0077ScreenTabHintRemovalTest(unittest.TestCase):
+    """[v84.42.22b FixCode-0077] 설정 '화면·디자인' 탭 안내 문구 제거."""
+
+    def test_screen_tab_hints_removed(self):
+        import os
+        html = open(os.path.join(os.path.dirname(SRC_PATH), "web_ui", "index.html"), encoding="utf-8").read()
+        # ① 화면 모드 힌트 ② 애니메이션 힌트 ③ 창 크기 힌트 제거
+        self.assertNotIn("저사양 모드는 지금의 가벼운 tkinter 화면으로 열려", html)
+        self.assertNotIn("끄면 글로우·트랜지션 애니메이션을 멈춰요", html)
+        self.assertNotIn('id="winHint"', html)
+        self.assertNotIn("최소 크기 1024×576 · 1280×720", html)
+        # ④ 하단 공용 문구는 19b에서 이미 제거됨
+        self.assertNotIn("drawerFoot", html)
+        # 기능 요소는 유지: 화면 모드·애니메이션·창 크기 컨트롤
+        for keep in ('id="modeSeg"', 'id="setAnim"', 'id="winSeg"', 'id="modeNote"'):
+            self.assertIn(keep, html)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0078DemoTopGamesTest(unittest.TestCase):
+    """[v84.42.22b FixCode-0078] 더미 로스터 = 내전 판수 상위 10명."""
+
+    def test_demo_roster_is_top10_by_games(self):
+        import ast as _ast
+        src = read(SRC_PATH)
+        tree = _ast.parse(src)
+        ns = {}
+        node = next(n for n in tree.body
+                    if isinstance(n, _ast.FunctionDef) and n.name == "_web_demo_pick_members")
+        exec(_ast.get_source_segment(src, node), ns)
+        lanes = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
+        # 판수 상위 10명은 프리셋·솔랭이 없고, 하위 5명은 프리셋+마스터여도 밀려난다
+        pool = [{"name": "top%02d" % i, "games": 1000 - i * 10, "tier": "UNRANKED",
+                 "mainPos": lanes[i % 5], "ahriPreset": False} for i in range(10)] + [
+                {"name": "low%d" % i, "games": 100 - i, "tier": "MASTER", "lp": 500,
+                 "mainPos": lanes[i % 5], "ahriPreset": True} for i in range(5)]
+        picked = ns["_web_demo_pick_members"](pool)
+        self.assertEqual({m["name"] for m, _l in picked},
+                         {"top%02d" % i for i in range(10)},
+                         "내전 판수 상위 10명 그대로 선발")
+        for chunk in (picked[:5], picked[5:]):
+            self.assertEqual(len({lane for _m, lane in chunk}), 5, "팀 내 라인 겹침 없음")
+        # 판수 동률이면 프리셋 보유자가 앞선다
+        tie = [{"name": "np", "games": 500, "tier": "MASTER", "mainPos": "TOP",
+                "ahriPreset": False},
+               {"name": "preset", "games": 500, "tier": "IRON", "mainPos": "JUNGLE",
+                "ahriPreset": True}]
+        self.assertEqual(ns["_web_demo_pick_members"](tie, size=1)[0][0]["name"], "preset")
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+
+
+class FixCode0083ToggleNoSaveTest(unittest.TestCase):
+    """[v84.42.24b FixCode-0083] 아리 프리셋+구독 상단 토글 클릭 시 저장 제거(세션 전용)."""
+
+    def test_ahri_toggle_does_not_save(self):
+        js = read(os.path.join(WEB, "app.js"))
+        # 세션 값 초기화·판정: 세션 없으면 저장값, 있으면 세션 값
+        self.assertIn("ahriTierSession: null,", js)
+        self.assertIn("return S.ahriTierSession != null ? !!S.ahriTierSession : settingsOf().posView !== false;", js)
+        self.assertIn("return ahriPresetOn() && ahriTierPosView();", js)
+        # nav('positions'): 아리 모드는 세션 전환만 하고 savePatch 없이 반환
+        nav = js.split("if (name === 'positions') {", 1)[1].split("if (name === 'squad')", 1)[0]
+        ahri_branch = nav.split("if (ahriPresetOn()) {", 1)[1].split("const next =", 1)[0]
+        self.assertIn("S.ahriTierSession = !ahriTierPosView();", ahri_branch)
+        self.assertNotIn("savePatch", ahri_branch)
+        self.assertNotIn("web_pos_view", ahri_branch)
+        # 유미 프리셋·비구독 경로는 기존 저장 유지
+        self.assertIn("savePatch({ web_pos_view: next });", nav)
+        # 라벨·색 클래스도 세션 유효값 기준
+        self.assertIn("const tierPosView = ahriTab && S.ahriTierSession != null ? !!S.ahriTierSession : !!st.posView;", js)
+        # 설정 서랍 명시 변경 시 세션 해제
+        self.assertIn("S.ahriTierSession = null;", js)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0083ToggleGreenTest(unittest.TestCase):
+    """[v84.42.24b FixCode-0083] 내부티어 토글 색 노랑→초록."""
+
+    def test_inner_tier_toggle_green(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        inner_css = css.split(".tab.is-active.is-inner-tier{", 1)[1].split("}", 1)[0]
+        self.assertIn("#22c55e", inner_css)
+        self.assertNotIn("#facc15", inner_css)
+        # 아리티어 토글은 노란기 섞은 주황(FixCode-0096), 내부티어 배지 색은 별개
+        ahri_css = css.split(".tab.is-active.is-ahri-tier{", 1)[1].split("}", 1)[0]
+        self.assertIn("#f59e0b", ahri_css)
+        self.assertNotIn("var(--purple)", ahri_css)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0084PowerOrangeLobbySortTest(unittest.TestCase):
+    """[v84.42.25b FixCode-0084] 아리전투력 주황색 + 대기실 내부티어 정렬."""
+
+    def test_power_orange_and_lobby_internal_sort(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        pill = css.split(".power-pill.ahri{", 1)[1].split(".tp-team", 1)[0]
+        self.assertIn("#d97706", pill)
+        self.assertIn("#f59e0b", pill)
+        self.assertIn(".power-pill.ahri i{color:#fbbf24", pill)
+        self.assertIn(".team-red .power-pill.ahri i{color:#fbbf24}", pill)
+        self.assertNotIn("#9333ea", pill)
+        self.assertNotIn("#a855f7", pill)
+        js = read(os.path.join(WEB, "popup.js"))
+        rows_fn = js.split("function lobbySort(a, b, info)", 1)[1].split("const LANE_TABS", 1)[0]
+        self.assertIn("(internalRankOf(a) - internalRankOf(b))", rows_fn)
+        self.assertIn("a.side === 'blue'", rows_fn)
+        self.assertNotIn("ahriTier", rows_fn)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0086MdpMainBoxEmphasisTest(unittest.TestCase):
+    """[v84.42.27b FixCode-0086] 세부 표시 팝업 주라인 상자 색 강조."""
+
+    def test_main_row_and_block_stronger_sub_kept(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        row = css.split(".mdp-row.is-main{", 1)[1].split("}", 1)[0]
+        block = css.split(".mdp-block.is-main{", 1)[1].split("}", 1)[0]
+        self.assertIn("color-mix(in srgb, var(--mp) 68%, var(--line))", row)
+        self.assertIn("color-mix(in srgb, var(--mp) 24%, transparent)", row)
+        self.assertIn("box-shadow:inset 0 0 22px color-mix(in srgb, var(--mp) 16%, transparent)", row)
+        self.assertIn("color-mix(in srgb, var(--mp) 64%, var(--line))", block)
+        self.assertIn("color-mix(in srgb, var(--mp) 22%, transparent)", block)
+        self.assertIn("box-shadow:inset 0 0 18px color-mix(in srgb, var(--mp) 12%, transparent)", block)
+        # 부라인 11% 위계 유지
+        self.assertEqual(css.count("color-mix(in srgb, var(--mp) 11%, transparent)"), 2)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0085LobbyInnerDesignTest(unittest.TestCase):
+    """[v84.42.27b FixCode-0085] 대기실 리스트 내부티어 = 카드 .itier 디자인."""
+
+    def test_lobby_inner_matches_card_itier(self):
+        pcss = read(os.path.join(WEB, "popup.css"))
+        css = read(os.path.join(WEB, "styles.css"))
+        # 카드 .itier 핵심값이 리스트 .rr-inner 에도 동일하게 존재
+        for frag in ['font-family:"Squad Tech","Squad Display",var(--ff)',
+                     "padding:3px 5px; border-radius:6px",
+                     "background:color-mix(in srgb, var(--line) 62%, transparent)",
+                     "border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)"]:
+            self.assertIn(frag, css)
+            self.assertIn(frag, pcss)
+        self.assertIn(".lobby-row .rr-inner.is-high{color:#161009", pcss)
+        self.assertIn(".lobby-row .rr-inner.it1{color:#fff; border-color:#c92a2e; background:linear-gradient(180deg,#e5484d,#c92a2e)}", pcss)
+        self.assertIn(".lobby-row .rr-inner.it2{color:#fff; border-color:#2f6fd0; background:linear-gradient(180deg,#3e8ef7,#2f6fd0)}", pcss)
+        self.assertIn(".lobby-row .rr-inner.it3{color:#3a2c00; border-color:#d9a400; background:linear-gradient(180deg,#ffd43b,#f5c518)}", pcss)
+        # [FixCode-0087] 아리티어 카드 동일 투명·프리셋 없음 유지
+        self.assertIn(".lobby-row .rr-inner.ahri{background:transparent", pcss)
+        self.assertIn(".lobby-row .rr-inner.ahri.is-nopreset{", pcss)
+        js = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("const _itCls =", js)
+        self.assertIn("badge.classList.toggle('is-high', /^0/.test(_ov))", js)
+        self.assertIn("badge.classList.remove('is-high', 'it1', 'it2', 'it3')", js)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+
+class FixCode0087LobbyAhriTierCardDesignTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0087] 대기실 리스트 아리티어 = 플레이어 카드 디자인."""
+    def test_rr_inner_ahri_matches_card(self):
+        css = read(os.path.join(WEB, "popup.css"))
+        js = read(os.path.join(WEB, "popup.js"))
+        styles = read(os.path.join(WEB, "styles.css"))
+        self.assertIn(".lobby-row .rr-inner.ahri{background:transparent", css)
+        self.assertNotIn("linear-gradient(180deg,#b45cff,#9333ea 55%,#db2777)", css)
+        for i, c in enumerate(["#a259e6", "#f04452", "#3e8ef7", "#d9a400", "#22a06b"]):
+            self.assertIn(f".lobby-row .rr-inner.ahri.ahri-t{i}", css)
+            self.assertIn(f".itier.ahri.ahri-t{i}{{color:{c}}}", styles)
+        self.assertIn("' ahri' + ahriTierCls(_ahriIt)", js)
+        self.assertIn("ahriTierCls(badge.dataset.ahriTier)", js)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0089CardHoverPowerTierTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0089] 카드 자체 호버로 전투력·티어 변경, 배지 호버 제거."""
+    def test_card_hover_swaps_power_and_tier_not_solo(self):
+        js = read(os.path.join(WEB, "app.js"))
+        self.assertNotIn("tierBadge.addEventListener", js)
+        self.assertIn("el.addEventListener('mouseenter', () => showTierHover(el, true));", js)
+        self.assertIn("el.addEventListener('mouseleave', () => showTierHover(el, false));", js)
+        self.assertIn("applyPowerPill(el, side);", js)
+        self.assertIn("el.dataset.innerPower = slot.power != null ? slot.power : '';", js)
+        self.assertIn("el.dataset.ahriPower = ahriVals.power != null ? ahriVals.power : '';", js)  # [FixCode-0097]
+        self.assertIn("pill.className = side === 'ahri' ? 'power-pill ahri' : 'power-pill';", js)
+        # 솔랭 티어는 호버 교체 대상이 아니다
+        hover = js[js.index("function showTierHover"):js.index("function champChips")]
+        self.assertNotIn("stier", hover)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+
+class FixCode0093VoiceTabHintsRemovedTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0093] 설정 음성·브리핑 탭 작은 안내 텍스트 제거."""
+
+    def test_voice_tab_small_texts_removed(self):
+        html = read(os.path.join(WEB, "index.html"))
+        for gone in ("보이스 팩을 고르면 짧게 들려드려요",
+                     "미리듣기와 인게임 브리핑·스펠 음성에 함께 적용돼요",
+                     "켜면 인게임 중 설정한 간격마다",
+                     "끄면 그 항목 브리핑만 나오지 않아요",
+                     "5~60초 · 5초 단위 · 기본 30초",
+                     "보이스 팩 볼륨 기준 · 0%는 음소거"):
+            self.assertNotIn(gone, html)
+        # 기능 요소 유지
+        for keep in ('id="voicePreviewBtn"', 'id="setVoiceVol"', 'data-set-tab="voice"'):
+            self.assertIn(keep, html)
+        # 다른 탭 hint는 35b FixCode-0094에서 제거됨
+        self.assertIn('CURRENT_VERSION = "84.43"', read(os.path.join(os.path.dirname(WEB), "squad_analyzer.py")))
+
+
+class FixCode0094AdvancedTabHintsRemovedTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0094] 설정 고급·관리 탭 작은 안내 텍스트 제거."""
+
+    def test_advanced_tab_small_texts_removed(self):
+        html = read(os.path.join(WEB, "index.html"))
+        for gone in ('id="proHint"',
+                     "디스코드 <b>/구독</b> 토큰을 넣으면",
+                     "일반 모드 설정을 처음 기본값으로 되돌려요"):
+            self.assertNotIn(gone, html)
+        # 기능 요소 유지
+        for keep in ('id="proTokenInput"', 'id="proTokenSave"', 'id="proTokenClear"',
+                     'id="resetSettingsBtn"', 'data-set-tab="advanced"'):
+            self.assertIn(keep, html)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(os.path.join(os.path.dirname(WEB), "squad_analyzer.py")))
+
+
+class FixCode0095SpectatorListTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0095] 관전자 카드 미표기·인원 리스트 맨 밑 회색·최대 4명·티어 높은 순."""
+
+    def test_spectators_in_lobby_list_bottom_gray(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ui_state_0095", UI_STATE_PATH)
+        ui = importlib.util.module_from_spec(spec); spec.loader.exec_module(ui)
+        blue = [{"name": "블루1", "pos": "TOP", "posKey": "TOP", "tier": "GOLD"}]
+        red = [{"name": "레드1", "pos": "TOP", "posKey": "TOP", "tier": "GOLD"}]
+        members = {"블루1": {"name": "블루1", "internalTier": "3下", "internalRank": 9},
+                   "레드1": {"name": "레드1", "internalTier": "3下", "internalRank": 9},
+                   "관전고": {"name": "관전고", "internalTier": "0", "internalRank": 0},
+                   "관전저": {"name": "관전저", "internalTier": "2上", "internalRank": 4}}
+        specs = [{"name": "관전저", "tier": "SILVER", "itier": "2上"},
+                 {"name": "관전고", "tier": "GOLD", "itier": "0"}] + \
+                [{"name": "관전%d" % i, "tier": "IRON", "itier": "3下"} for i in range(5)]
+        rows = ui.lobby_json(blue, red, members, specs)
+        self.assertEqual([r["name"] for r in rows[:2]], ["블루1", "레드1"])  # 티어 높아도 관전은 맨 밑
+        spec_rows = [r for r in rows if r.get("spectator")]
+        self.assertEqual(len(spec_rows), 4)  # 최대 4명
+        self.assertEqual([r["name"] for r in spec_rows[:2]], ["관전고", "관전저"])  # 관전끼리 티어 높은 순
+        self.assertTrue(all(r["side"] == "spec" for r in spec_rows))
+        # 카드 미표기: 팀 슬롯 채움 중단 + 회색 스타일 + JS 맨 밑 정렬
+        src = read(SRC_PATH)
+        self.assertIn("_LOBBY_SPECTATORS[:] = out", src)
+        self.assertIn('gui_data["spectators"]', src)
+        css = read(os.path.join(WEB, "popup.css"))
+        self.assertIn('.lobby-row[data-side="spec"]::before{background:#8a8f98', css)
+        self.assertIn('.lobby-row[data-side="spec"] .rr-team{background:#8a8f98', css)
+        js = read(os.path.join(WEB, "popup.js"))
+        self.assertIn("return (r && r.spectator) ? 1 : 0;", js)  # 39b 그룹화 후에도 관전 맨 밑 유지
+        self.assertIn('CURRENT_VERSION = "84.43"', src)
+
+
+class FixCode0096AhriPowerYellowOrangeTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0096] 아리 전투력 주황에 노란기 섞기 + 상단 아리티어 토글 같은 색."""
+
+    def test_power_pill_and_toggle_same_yellow_orange(self):
+        css = read(os.path.join(WEB, "styles.css"))
+        pill = css.split(".power-pill.ahri{", 1)[1].split(".tp-team", 1)[0]
+        self.assertIn("border-color:#d97706", pill)
+        self.assertIn("#f59e0b 38%", pill)
+        self.assertIn("#fbbf24 20%", pill)
+        self.assertIn(".power-pill.ahri i{color:#fbbf24", pill)
+        self.assertIn(".team-red .power-pill.ahri{border-color:#d97706", pill)
+        self.assertNotIn("#ea580c", pill)
+        self.assertNotIn("#f97316", pill)
+        self.assertNotIn("#fb923c", pill)
+        ahri_css = css.split(".tab.is-active.is-ahri-tier{", 1)[1].split("}", 1)[0]
+        self.assertIn("#f59e0b", ahri_css)  # 전투력 알약과 같은 색
+        self.assertNotIn("var(--purple)", ahri_css)
+        inner_css = css.split(".tab.is-active.is-inner-tier{", 1)[1].split("}", 1)[0]
+        self.assertIn("#22c55e", inner_css)  # 내부티어 초록 유지
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0097AhriLaneCardValsTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0097] 밴픽창 카드 아리티어·전투력은 라인 값, 대기실은 평균값."""
+
+    def test_lane_vals_in_champselect_avg_in_lobby_fallback(self):
+        js = read(os.path.join(WEB, "app.js"))
+        fn = js.split("function ahriCardVals(slot)", 1)[1].split("function applyTierBadge", 1)[0]
+        self.assertIn("phase !== 'CHAMPSELECT' && phase !== 'INGAME'", fn)
+        self.assertIn("ahriLineTiers", fn)
+        self.assertIn("MID: 'MIDDLE'", fn)
+        self.assertIn("SUPPORT: 'UTILITY'", fn)
+        self.assertIn("ADC: 'BOTTOM'", fn)
+        self.assertIn("String(lt.tier || '').trim() || avg.tier", fn)  # 결측 시 평균 폴백
+        self.assertIn("typeof lt.power === 'number'", fn)
+        self.assertIn(": avg.power", fn)
+        self.assertIn("slot.ahriTier", fn)   # 평균값 기준 유지
+        self.assertIn("slot.ahriPower", fn)
+        # 카드 렌더가 헬퍼 값을 쓴다 (알약·배지 모두)
+        self.assertIn("const ahriVals = ahriCardVals(slot)", js)
+        self.assertIn("el.dataset.ahriPower = ahriVals.power", js)
+        self.assertIn("ahriCardVals(slot).tier", js)
+        # phase 전환만으로 재렌더되도록 sig에 phase 포함
+        self.assertIn("S.snap.app.phase", js.split("function renderSlot", 1)[1].split("el._sig = sig", 1)[0])
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+
+class FixCode0098NotInCardTopTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0098] 구독+카드 10명 미만이면 카드 없는 인원(관전자 포함) 맨 위."""
+
+    def test_not_in_card_top_when_pro_and_under_10(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        fn = js.split("function lobbyCardInfo()", 1)[1].split("const LANE_TABS", 1)[0]
+        self.assertIn("proUser() && count < 10", fn)          # 구독 + 카드 10명 미만 조건
+        self.assertIn("!s.empty && s.name", fn)               # 카드 인원은 빈 칸 제외
+        self.assertIn("r.spectator || !info.names.has(r.name)", fn)  # 기존 관전자 포함
+        self.assertIn("if (info.top) return notInCard ? 0 : 1;", fn)  # 맨 위 그룹
+        self.assertIn("return (r && r.spectator) ? 1 : 0;", fn)       # 10명/미구독은 36b 맨 밑 유지
+        self.assertIn("(lobbyGroupOf(a, info) - lobbyGroupOf(b, info))", fn)
+        self.assertIn("(internalRankOf(a) - internalRankOf(b))", fn)   # 그룹 안 내부티어순
+        self.assertIn("a.side === 'blue'", fn)                         # 동률 블루→레드
+        # 라인 탭 정렬에서도 같은 그룹 유지 (40b: lobbySort 공용)
+        lane = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
+        self.assertIn("mains.concat(subs).sort((a, b) => lobbySort(a, b, info))", lane)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
+
+
+class FixCode0099LobbyInternalOrderTest(unittest.TestCase):
+    """[v84.42.41b FixCode-0099] 대기실 인원 리스트 전체·라인 탭 내부티어순 통일."""
+
+    def test_internal_tier_order_all_and_lane_tabs(self):
+        js = read(os.path.join(WEB, "popup.js"))
+        # 공용 정렬자: 36b/39b 그룹 → 내부티어 → 블루→레드 → 슬롯 순서
+        sort = js.split("function lobbySort(a, b, info)", 1)[1].split("function lobbyRows", 1)[0]
+        self.assertIn("(lobbyGroupOf(a, info) - lobbyGroupOf(b, info))", sort)
+        self.assertIn("|| (internalRankOf(a) - internalRankOf(b))", sort)
+        self.assertIn("a.side === 'blue'", sort)
+        # 전체 탭과 라인 탭이 같은 정렬자를 쓴다 (주라인→부라인 이어붙이기 없음)
+        self.assertIn("rows.sort((a, b) => lobbySort(a, b, info));", js)
+        shown = js.split("function lobbyShown()", 1)[1].split("function markLaneTabs", 1)[0]
+        self.assertIn("const rows = mains.concat(subs).sort((a, b) => lobbySort(a, b, info));", shown)
+        self.assertNotIn("laneSort", js)
+        # 36b 관전자 맨 밑 · 39b 카드 없는 인원 맨 위 규칙 유지
+        grp = js.split("function lobbyGroupOf(r, info)", 1)[1].split("function lobbySort", 1)[0]
+        self.assertIn("if (info.top) return notInCard ? 0 : 1;", grp)
+        self.assertIn("return (r && r.spectator) ? 1 : 0;", grp)
+        self.assertIn('CURRENT_VERSION = "84.43"', read(SRC_PATH))
 
 
 if __name__ == "__main__":

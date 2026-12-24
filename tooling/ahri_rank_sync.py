@@ -209,10 +209,12 @@ def pick_targets(classic_rows, tier_rows, link_rows=None):
 
 
 def sort_targets(targets, prev):
-    """분석기 update_ahri_ranks 정렬 규칙: 예전 3열 행(pos·year 없음) 되채우기 우선 → 오래 안 갱신된 순."""
+    """분석기 update_ahri_ranks 정렬 규칙: 예전 3열 행(pos·year 없음) 되채우기 우선 → 오래 안 갱신된 순.
+       [v84.42.01b FixCode-0057] gameCreation(ts) 없는 5열 행 백필 대상도 함께 센다."""
     def _legacy_rows(nm):
         try:
-            return sum(1 for r in ((prev.get(nm) or {}).get("recent") or []) if not ahri_rank.row_has_detail(r))
+            return sum(1 for r in ((prev.get(nm) or {}).get("recent") or [])
+                       if not ahri_rank.row_has_detail(r) or not ahri_rank.row_has_ts(r))
         except Exception:
             return 0
     return sorted(targets, key=lambda nm: (-_legacy_rows(nm), (prev.get(nm) or {}).get("updated") or ""))

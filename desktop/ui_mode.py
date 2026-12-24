@@ -46,6 +46,8 @@ SETTING_KEYS = (
     "minimap_brief", "minimap_interval",
     # 🔊 [2026-12-17 아리님 요청 6] 아리 프리셋 전용 — 미니맵·오브젝트 브리핑 볼륨(0~100, 기본 100)
     "minimap_volume", "obj_brief_volume",
+    # 🎙 [v84.42.09b FixCode-0065] 브리핑 항목별 ON/OFF
+    "brief_cannon", "brief_crab", "brief_grub", "brief_herald", "brief_baron", "brief_dragon",
     # 🖥 [21차 id 274-2] 창 크기 프리셋(win_preset) · 🔑 [21차 id 274-1] 스해분PRO 구독 토큰(coach_token)
     "win_preset", "coach_token", "coach_token_clear",
     # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘)
@@ -107,6 +109,8 @@ RESET_SETTINGS = {
     "minimap_interval": 30,
     "minimap_volume": 100,
     "obj_brief_volume": 100,
+    "brief_cannon": True, "brief_crab": True, "brief_grub": True,
+    "brief_herald": True, "brief_baron": True, "brief_dragon": True,
     "web_start_tab": "auto",      # 🧭 [22차 id 275] 시작 탭도 '기본값으로 돌아가기'에 포함된다
 }
 VOICE_PACKS = ("default", "ari", "hee", "winter")
@@ -318,6 +322,13 @@ def clean_settings(patch):
                 out[k] = s
             else:
                 dropped.append(str(k))
+        elif k in ("brief_cannon", "brief_crab", "brief_grub",
+                   "brief_herald", "brief_baron", "brief_dragon"):
+            b = _bool(v)
+            if b is None:
+                dropped.append(str(k))
+            else:
+                out[k] = b
         elif k == "minimap_brief":
             b = _bool(v)
             if b is None:
