@@ -10147,19 +10147,19 @@ class FixCode0107LobbySortKeyTest(unittest.TestCase):
             "const INTERNAL_TIER_RANK" + seg2 + "\n"
             "const LANE_TABS" + seg3 + "\n"
             "function slot(name,key){return {empty:false,name:name,matchKey:key};}\n"
-            "const A={name:'가나 #KR1',matchKey:'name:가나#kr1',side:'blue',idx:0,internalRank:5,mainPos:'TOP'};\n"
+            "const A={name:'Ga Na #KR1',matchKey:'name:gana#kr1',side:'blue',idx:0,internalRank:5,mainPos:'TOP'};\n"
             "const B={name:'B#2',matchKey:'puuid:p-b',side:'red',idx:0,internalRank:1,mainPos:'TOP'};\n"
             "const C={name:'C#3',matchKey:'name:c#3',side:'blue',idx:1,internalRank:9,mainPos:'TOP'};\n"
             "const D={name:'D#4',matchKey:'name:d#4',side:'spec',idx:0,spectator:true,internalRank:0,mainPos:'NONE'};\n"
             "const E={name:'E#5',matchKey:'name:e#5',side:'red',idx:1,mainPos:'TOP'};\n"
             # 카드 10명 미만: 카드 없는 사람(관전자 포함, 내부티어순·결측 99 맨 뒤) → 카드 있는 사람(내부티어순)
-            "S.snap={teams:{blue:{slots:[slot('가 나#KR1','name:가나#kr1')]},red:{slots:[slot('B#2','puuid:p-b')]}},"
+            "S.snap={teams:{blue:{slots:[slot('GaNa#KR1','name:gana#kr1')]},red:{slots:[slot('B#2','puuid:p-b')]}},"
             "lobby:[A,E,B,D,C]};\n"
             "console.log(lobbyRows().map(r=>r.name).join(','));\n"
             "S.lane='TOP'; console.log(lobbyShown().rows.map(r=>r.name).join(',')); S.lane=null;\n"
             # 카드 10명 다 참: 카드 있는 사람 위 → 관전자 맨 밑
             "const fill=Array.from({length:8},(_,i)=>slot('F'+i+'#9','name:f'+i+'#9'));\n"
-            "S.snap={teams:{blue:{slots:[slot('가 나#KR1','name:가나#kr1')].concat(fill.slice(0,4))},"
+            "S.snap={teams:{blue:{slots:[slot('GaNa#KR1','name:gana#kr1')].concat(fill.slice(0,4))},"
             "red:{slots:[slot('B#2','puuid:p-b')].concat(fill.slice(4))}},lobby:[D,A,B]};\n"
             "console.log(lobbyRows().map(r=>r.name).join(','));\n"
         )
@@ -10167,15 +10167,16 @@ class FixCode0107LobbySortKeyTest(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as _f:
             _f.write(harness); _path = _f.name
         try:
-            r = subprocess.run([node, _path], capture_output=True, text=True, timeout=30)
+            r = subprocess.run([node, _path], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
         finally:
             os.unlink(_path)
         self.assertEqual(r.returncode, 0, r.stderr)
         lines = r.stdout.strip().splitlines()
         # 정렬 전 입력 [A,E,B,D,C] → 정렬 후 아래 순서 (공백 차이 A는 카드 그룹, E 결측 99)
-        self.assertEqual(lines[0], "D#4,C#3,E#5,B#2,가나 #KR1")
-        self.assertEqual(lines[1], "C#3,E#5,B#2,가나 #KR1")  # 라인 탭도 같은 규칙(관전자 제외)
-        self.assertEqual(lines[2], "B#2,가나 #KR1,D#4")
+        # [06b 정정] CI(Windows) 기본 인코딩 차이로 한글 출력이 깨져 실패 → ASCII 이름+utf-8 명시로 환경 독립
+        self.assertEqual(lines[0], "D#4,C#3,E#5,B#2,Ga Na #KR1")
+        self.assertEqual(lines[1], "C#3,E#5,B#2,Ga Na #KR1")  # 라인 탭도 같은 규칙(관전자 제외)
+        self.assertEqual(lines[2], "B#2,Ga Na #KR1,D#4")
         self.assertIn('CURRENT_VERSION = "84.43.06b"', read(SRC_PATH))
 
 
