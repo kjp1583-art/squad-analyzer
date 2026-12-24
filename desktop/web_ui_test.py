@@ -10092,9 +10092,16 @@ class FixCode0106LobbyHoverGapTest(unittest.TestCase):
     def test_hover_gap_filled_individual_row(self):
         css = read(os.path.join(WEB, "popup.css"))
         js = read(os.path.join(WEB, "popup.js"))
-        # 시각 간격(gap 5px)은 유지하고 투명 히트 영역(::after 위아래 3px)으로 빈 공간을 채움
+        # 시각 간격(gap 5px)은 유지하고 투명 히트 영역(::after 위아래 5px)으로 빈 공간을 채움
+        # [보완 id 90107] ::after 포함블록=padding box라 3px는 테두리 밖 2px뿐, gap 중앙 1px 사각지대 → 5px 확대
         self.assertIn(".lobby-list{display:flex; flex-direction:column; gap:5px;", css)
-        self.assertIn(".lobby-row::after{content:\"\"; position:absolute; left:0; right:0; top:-3px; bottom:-3px}", css)
+        self.assertIn(".lobby-row::after{content:\"\"; position:absolute; left:0; right:0; top:-5px; bottom:-5px}", css)
+        self.assertNotIn("top:-3px; bottom:-3px}", css)
+        # 기하 검증: 테두리(1px) 보정 후 양쪽 확장 합이 gap 이상이어야 사각지대 없음
+        import re as _re
+        gap = int(_re.search(r"\.lobby-list\{[^}]*gap:(\d+)px", css).group(1))
+        ext = int(_re.search(r"\.lobby-row::after\{[^}]*top:-(\d+)px; bottom:-(\d+)px", css).group(1))
+        self.assertGreaterEqual(2 * (ext - 1), gap)  # border 1px 보정: 2×(5-1)=8 ≥ gap 5
         self.assertIn(".lobby-row:first-child::after{top:0}", css)
         self.assertIn(".lobby-row:last-child::after{bottom:0}", css)
         # 히트 영역이 행 밖으로 나가도록 overflow visible (hidden이면 gap 부분이 잘림)
