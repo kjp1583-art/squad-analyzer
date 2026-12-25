@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.44"
+CURRENT_VERSION = "84.43.17b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -3006,21 +3006,19 @@ def _voice_vol_row(parent, title, var, on_preview, bg=None, length=220, title_w=
     return sc
 
 def _brief_preview(vol, pack=None):
-    """🔊 [v84.17] 설정창 ▶ — 고른 보이스 팩(pack, 저장 전 라디오 값)의 브리핑 첫 클립을 그 볼륨으로(없으면 뉴럴 TTS 한 줄)."""
+    """🔊 설정창 ▶ — 고른 보이스 팩(pack)의 브리핑 첫 클립만 재생. 없으면 다른 목소리로 대체하지 않고 무음 생략."""
+    cfg = _voice_pack_key(pack)
     p = ""
-    _old = APP_CONFIG.get("voice_pack", "default")
     try:
-        if pack: APP_CONFIG["voice_pack"] = pack
-        for n in sorted(_brief_clips().keys()):
-            p = _brief_clip_file(n)
+        for n in sorted(_brief_clips(cfg).keys()):
+            p = _brief_clip_file(n, cfg)
             if p: break
     except Exception: p = ""
-    finally:
-        APP_CONFIG["voice_pack"] = _old
+    _voice_log(cfg or "-", p or "-", "preset" if p else "none",
+               "preview_clip_ok" if p else "preview_clip_missing")
     def _run():
         try:
             if p: _brief_mci_play(p, vol)
-            elif vol > 0: _speak_neural_tts("인게임 브리핑 볼륨 확인")
         except Exception as e:
             print(f"[brief] 미리듣기 실패(무시): {type(e).__name__} {e}", flush=True)
     threading.Thread(target=_run, daemon=True).start()
@@ -13134,49 +13132,82 @@ _BRIEF_CLIPS_WINTER = {
     42: ("승률팽팽", 4.18),
 }
 
-def _voice_pack_key():
-    """🎙 [v84.03] 지금 보이스 팩 키 — 'default'(하윤·기본) / 'ari'(아리) / 'hee'(Heeッ) / 'winter'(겨울 · v84.20)."""
+_VOICE_PACK_DIRS = {"default": "voice_default", "ari": "voice_ari", "hee": "voice_hee", "winter": "voice_winter"}
+_VOICE_ALIAS = {"gyeoul": "winter"}   # 서버 키 → 클라 키 (변환은 여기 한 곳)
+_VOICE_LOG_SEEN = set()
+
+
+def _voice_log(cfg, resolved, source, reason):
+    """[voice] 진단 1줄 — 같은 조합 반복은 1회만."""
+    line = f"[voice] cfg={cfg or '-'} resolved={resolved or '-'} source={source} reason={reason}"
+    if line in _VOICE_LOG_SEEN: return
+    _VOICE_LOG_SEEN.add(line)
+    print(line, flush=True)
+
+
+def _voice_pack_key(pack=None):
+    """🎙 보이스 팩 키 정규화 — 'default'/'ari'/'hee'/'winter' (gyeoul 별칭→winter).
+       알 수 없는 키는 조용히 다른 팩으로 바꾸지 않고 ''(무음) + [voice] 로그.
+       None/미설정일 때만 'default' — 이미 ''로 정규화된 값은 하류에서 다시
+       'default'로 되돌리지 않고 '' 그대로 유지한다(교차 검증 보완)."""
     try:
-        k = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
+        if pack is None:
+            raw = APP_CONFIG.get("voice_pack", "default")
+            if raw is None or not str(raw).strip(): return "default"
+        elif not str(pack).strip():
+            return ""
+        else:
+            raw = pack
+        k = str(raw).strip().lower()
     except Exception:
-        k = "default"
-    return k if k in ("default", "ari", "hee", "winter") else "default"
+        return ""
+    k = _VOICE_ALIAS.get(k, k)
+    if k in _VOICE_PACK_DIRS: return k
+    _voice_log(k, "-", "none", "unknown_key_no_fallback")
+    return ""
+
+
+def _voice_server_pack(pack=None):
+    """서버(ingame_brief) 전송 키 — winter만 gyeoul로, 나머지는 클라 키 그대로.
+       알 수 없는 키('')는 default로 바꾸지 않고 ''(서버 음성 요청 생략)."""
+    k = _voice_pack_key(pack)
+    return "gyeoul" if k == "winter" else k
 
 
 def _voice_pack_label():
     """시트 VERSIONS 에 남길 보이스 팩 이름."""
-    return {"default": "기본", "ari": "아리", "hee": "Heeッ", "winter": "겨울"}.get(_voice_pack_key(), "기본")
+    return {"default": "기본", "ari": "아리", "hee": "Heeッ", "winter": "겨울"}.get(_voice_pack_key(), "없음")
 
 
-def _brief_clips():
-    """지금 보이스 팩의 42줄 표 — 기본(하윤)·아리·Heeッ 모두 같은 42줄, 길이만 다르다."""
-    try: k = _voice_pack_key()
-    except Exception: k = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
+def _brief_clips(pack=None):
+    """보이스 팩의 42줄 표 — 알 수 없는 팩이면 빈 표(다른 팩 표로 대체하지 않음)."""
+    k = _voice_pack_key(pack)
     if k == "hee": return _BRIEF_CLIPS_HEE
     if k == "winter": return _BRIEF_CLIPS_WINTER
     if k == "ari": return _BRIEF_CLIPS
-    return _BRIEF_CLIPS_DEFAULT
+    if k == "default": return _BRIEF_CLIPS_DEFAULT
+    return {}
 
 
-def _brief_clip_file(n):
-    """클립 번호 → 실제 mp3 경로(frozen=_MEIPASS, 아니면 exe/스크립트 옆). 없으면 ''.
-       고른 팩 파일이 없으면 아리(종전 기본) 파일로, 그것도 없으면 ''."""
+def _brief_clip_file(n, pack=None):
+    """클립 번호 → 고른 팩의 실제 mp3 경로. 그 팩 파일이 없으면 다른 목소리로 대체하지 않고 ''."""
+    cfg = _voice_pack_key(pack)
     try:
         n = int(n or 0)
-        ent = _brief_clips().get(n)
-        if not ent: return ""
+        ent = _brief_clips(cfg).get(n)
+        if not ent or cfg not in _VOICE_PACK_DIRS:
+            _voice_log(cfg or "-", "-", "none", "clip_missing")
+            return ""
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
-        try: _pk = _voice_pack_key()
-        except Exception: _pk = str(APP_CONFIG.get("voice_pack", "default") or "default").strip().lower()
-        _dir = {"default": "voice_default", "hee": "voice_hee", "winter": "voice_winter"}.get(_pk, "voice_ari")
-        rels = [os.path.join(_dir, "brief", f"{n:02d}_{ent[0]}.mp3")]
-        _ari = _BRIEF_CLIPS.get(n)
-        if _ari: rels.append(os.path.join("voice_ari", "brief", f"{n:02d}_{_ari[0]}.mp3"))
-        for rel in rels:
-            for p in (resource_path(rel), os.path.join(_appdir, rel)):
-                if p and os.path.exists(p): return p
+        rel = os.path.join(_VOICE_PACK_DIRS[cfg], "brief", f"{n:02d}_{ent[0]}.mp3")
+        for p in (resource_path(rel), os.path.join(_appdir, rel)):
+            if p and os.path.exists(p):
+                _voice_log(cfg, rel, "preset", "own_pack")
+                return p
     except Exception: pass
+    _voice_log(cfg or "-", "-", "none", "clip_missing")
     return ""
+
 
 def _brief_role_kor(p, ctx):
     """이번 판 그 사람의 라인(한글) — 라이브 포지션 우선, 없으면 시트 주포지션. 모르면 ''."""
@@ -13589,9 +13620,17 @@ def _brief_audio_key(text):
     return re.sub(r"\s+", " ", str(text or "")).strip()
 
 
-def _brief_audio_put(text, data):
-    """서버가 실어 보낸 보이스 팩 mp3 를 문장 기준으로 기억한다(재생할 때 꺼내 씀)."""
-    k = _brief_audio_key(text)
+def _brief_audio_cache_key(text, pack=None):
+    """서버 mp3 캐시 키 — 팩+문장 (팩을 바꿔도 이전 팩 음성이 나오지 않게).
+       알 수 없는 키('')는 빈 값 — default 캐시와 섞이지 않게 한다."""
+    k = _voice_pack_key(pack)
+    if not k: return ""
+    return f"{k}|{_brief_audio_key(text)}"
+
+
+def _brief_audio_put(text, data, pack=None):
+    """서버가 실어 보낸 보이스 팩 mp3 를 팩+문장 기준으로 기억한다(재생할 때 꺼내 씀)."""
+    k = _brief_audio_cache_key(text, pack)
     if not k or not data: return
     try:
         _BRIEF_AUDIO.pop(k, None)
@@ -13601,8 +13640,10 @@ def _brief_audio_put(text, data):
     except Exception: pass
 
 
-def _brief_audio_get(text):
-    return _BRIEF_AUDIO.get(_brief_audio_key(text)) or b""
+def _brief_audio_get(text, pack=None):
+    k = _brief_audio_cache_key(text, pack)
+    if not k: return b""
+    return _BRIEF_AUDIO.get(k) or b""
 
 
 def _brief_audio_decode(b64):
@@ -13844,12 +13885,7 @@ def _brief_pro_payload(ctx, event="start", objective=None):
             threats = [str(x)[:60] for x in (rep.get("threats") or [])][:2]
     except Exception:
         pass
-    pack = "default"
-    try:
-        k = _voice_pack_key()
-        pack = "gyeoul" if k == "winter" else (k if k in ("ari", "hee") else "default")
-    except Exception:
-        pass
+    pack = _voice_server_pack()
     out = {
         "event": "objective" if str(event).lower() == "objective" else "start",
         "voice_pack": pack, "my_side": my, "blue_wr": ctx.get("blue_wr"),
@@ -14046,7 +14082,7 @@ def _brief_pro_ai_comment(payload, who=""):
             got = got if isinstance(got, dict) else {"text": str(got or ""), "audio": b""}
             out = _brief_clean_ai(got.get("text") or "", cap)
             if out:
-                _brief_audio_put(out, got.get("audio") or b"")
+                _brief_audio_put(out, got.get("audio") or b"", (payload or {}).get("voice_pack"))
                 return out
         if load_claude_key():      # 호스트(개발/운영 PC) — 토큰이 없거나 서버가 안 될 때도 같은 내용을 로컬로
             sy, usr = _brief_host_prompt(payload)
@@ -15407,10 +15443,10 @@ _ARI_PRESET_CLIPS["대포라인."] = "대포라인.mp3"
 _ARI_PRESET_CLIPS["미니맵."] = "미니맵.mp3"
 
 
-def _ari_preset_clip_path(text):
+def _ari_preset_clip_path(text, pack=None):
     """아리 프리셋 전용 보이스 클립(voice_ari/preset/*.mp3) 경로 — 아리 보이스 팩일 때만. 없으면 ''. """
     try:
-        if _voice_pack_key() != "ari": return ""
+        if _voice_pack_key(pack) != "ari": return ""
         name = _ARI_PRESET_CLIPS.get(_brief_audio_key(text))
         if not name: return ""
         rel = os.path.join("voice_ari", "preset", name)
@@ -15421,11 +15457,12 @@ def _ari_preset_clip_path(text):
     return ""
 
 
-def _brief_start_clip_path():
+def _brief_start_clip_path(pack=None):
     """[v84.40.10b FixCode-0018] 브리핑 시작 음성 — 선택한 보이스 팩의 preset/briefing_start.mp3.
        겨울=겨울_03_물결표 · 희=희_02_마침표 · 하윤(default)=하윤_02_마침표 · 아리=아리_03_물결표."""
     try:
-        _dir = {"default": "voice_default", "hee": "voice_hee", "winter": "voice_winter"}.get(_voice_pack_key(), "voice_ari")
+        _dir = _VOICE_PACK_DIRS.get(_voice_pack_key(pack))
+        if not _dir: return ""
         rel = os.path.join(_dir, "preset", "briefing_start.mp3")
         _appdir = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
         for p in (resource_path(rel), os.path.join(_appdir, rel)):
@@ -15435,45 +15472,59 @@ def _brief_start_clip_path():
 
 
 def _speak_brief_line(text, vol=None):
-    """[2026-12-16] 브리핑 한 줄 읽기 — 보이스 팩 음성(fish mp3)이 있으면 그 목소리로, 없으면 기존 뉴럴 TTS 로.
-       서버가 보낸 mp3 는 임시 파일로 적었다 재생 즉시 지운다(디스크에 남기지 않음).
-       [2026-12-17] 아리 프리셋 대사(용·바위게·대포라인·미니맵…)는 앱에 동봉한 전용 아리 클립을 먼저 읽는다.
-       vol(0~100) — 없으면 설정 brief_volume(종전 그대로 · 일반 프리셋은 늘 없음)."""
+    """브리핑 한 줄 읽기 — 고른 팩 음성(서버 mp3·동봉 클립·승률 음원)만 재생한다.
+       맞는 음성이 없거나 재생에 실패하면 다른 목소리로 대체하지 않고 무음 생략(False)."""
     txt = re.sub(r"\s+", " ", str(text or "")).strip()
     if not txt: return False
-    # vol 이 없으면(일반 프리셋 · 종전 호출) 예전과 똑같이 인자 하나로 부른다
+    cfg = _voice_pack_key()
+    if not cfg:
+        _voice_log("-", "-", "none", "unknown_key_no_fallback")
+        return False
     _play = (lambda _p: _brief_mci_play(_p)) if vol is None else (lambda _p: _brief_mci_play(_p, vol))
-    data = _brief_audio_get(txt)
+    data = _brief_audio_get(txt, cfg)
     if data:
         tmp = None
         try:
             fd, tmp = tempfile.mkstemp(prefix="ingame_brief_fish_", suffix=".mp3")
             os.close(fd)
             with open(tmp, "wb") as f: f.write(data)
-            if _play(tmp): return True
-            print("[brief] 보이스 팩 음성 재생 실패 — 뉴럴 TTS 로 대체", flush=True)
+            if _play(tmp):
+                _voice_log(cfg, cfg, "server", "audio_cache_ok")
+                return True
+            _voice_log(cfg, cfg, "server", "audio_cache_play_fail")
+            return False
         except Exception as e:
-            print(f"[brief] 보이스 팩 음성 재생 실패({type(e).__name__}) — 뉴럴 TTS 로 대체", flush=True)
+            _voice_log(cfg, cfg, "server", f"audio_cache_exc:{type(e).__name__}")
+            return False
         finally:
             try:
                 if tmp and os.path.exists(tmp): os.remove(tmp)
             except Exception: pass
-    clip = _brief_start_clip_path() if txt == AHRI_BRIEF_START_LINE else _ari_preset_clip_path(txt)
+    clip = _brief_start_clip_path(cfg) if txt == AHRI_BRIEF_START_LINE else _ari_preset_clip_path(txt, cfg)
     if clip:
         try:
-            if _play(clip): return True
-            print("[brief] 아리 프리셋 클립 재생 실패 — 뉴럴 TTS 로 대체", flush=True)
+            if _play(clip):
+                _voice_log(cfg, os.path.basename(clip), "preset", "clip_ok")
+                return True
+            _voice_log(cfg, os.path.basename(clip), "preset", "preset_play_fail")
+            return False
         except Exception as e:
-            print(f"[brief] 아리 프리셋 클립 재생 실패({type(e).__name__}) — 뉴럴 TTS 로 대체", flush=True)
+            _voice_log(cfg, os.path.basename(clip), "preset", f"preset_exc:{type(e).__name__}")
+            return False
     if txt.startswith("예상 승률은 약 ") and txt.endswith(("%입니다!", "%입니다.")):
-        # [FixCode-0055] 통문장 음원만 재생 — 확보 실패 시 다른 목소리로 대체하지 않고 생략
         try:
             _wpct = float(txt.split("약 ", 1)[1].split("%", 1)[0])
         except Exception:
+            _voice_log(cfg, "-", "winrate", "pct_parse_fail")
             return False
-        _wpath = _winrate_audio_fetch(_voice_pack_key(), _wpct, timeout=6.0)
-        return bool(_wpath and _play(_wpath))
-    return _speak_neural_tts(txt) if vol is None else _speak_neural_tts(txt, vol)
+        _wpath = _winrate_audio_fetch(cfg, _wpct, timeout=6.0)
+        if _wpath and _play(_wpath):
+            _voice_log(cfg, os.path.basename(_wpath), "winrate", "winrate_ok")
+            return True
+        _voice_log(cfg, "-", "winrate", "winrate_missing")
+        return False
+    _voice_log(cfg or "-", "-", "none", "no_voice_for_pack_neural_suppressed")
+    return False
 
 
 def _brief_champ_by_id(cid):
@@ -15645,7 +15696,7 @@ def _ingame_briefing_worker(key, blue, red, phase="", my_puuid="", lock_champs=N
             if ai_text:
                 ctx["ai_comment"] = ai_text
                 text = " ".join(_brief_trim(_build_ingame_briefing(ctx))) or text
-            played = _speak_neural_tts(text)
+            _voice_log(_voice_pack_key() or "-", "-", "none", "briefing_no_clip_neural_suppressed")
         if played:
             _brief_mark_done(key, blue, red)              # [21차] 실제로 읽었을 때만 확정(다음 판에 또 읽지 않게)
             return
@@ -19287,7 +19338,10 @@ def _ahri_preset_annotate(snap):
     def _put(obj, name):
         if not isinstance(obj, dict):
             return
-        ent = None if (obj.get("empty") or obj.get("spectator")) else _ahri_preset_of(  # [v84.42.18b] 관전자 제외
+        # [v84.43.12b FixCode-0113] 카드 없는 멤버(관전자 행)도 아리 데이터를 붙인다 —
+        #   인원 리스트 호버(배지 반전·레이더)가 카드 있는 멤버와 같아야 한다.
+        #   예상 승률 전력 합산은 아래 _team_sum 이 관전자를 따로 제외하므로 영향 없음.
+        ent = None if obj.get("empty") else _ahri_preset_of(
             name, obj.get("puuid") or "")     # [FixCode-0031①] pu2grp 매칭용
         obj["ahriTier"] = ent["tier"] if ent else ""
         obj["ahriPower"] = ent["power"] if ent else None
@@ -19299,7 +19353,7 @@ def _ahri_preset_annotate(snap):
         # [FixCode-0031①] 비프리셋은 티어를 지어내지 않고 '프리셋 없음'으로 표시한다.
         #   프리셋 데이터 자체를 못 읽은 경우(count 0)는 전원 없음으로 오표시하지 않는다.
         obj["ahriPresetMissing"] = bool(
-            not ent and not obj.get("empty") and not obj.get("spectator") and name
+            not ent and not obj.get("empty") and name
             and _ahri_preset_load().get("count"))
     try:
         _ahri_preset_load()

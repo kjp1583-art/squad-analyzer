@@ -375,13 +375,14 @@
 
 
   // ── [v84.43.03b FixCode-0104] 대기실 카드 포지션 수동 변경(세션 42·43 합의 A안) ──
-  //   카드 포지션 클릭 → 6종 세로 메뉴(탑·정글·미드·원딜·서폿·없음) → 선택 포지션으로 변경.
+  //   카드 포지션 클릭 → 6종 세로 메뉴(TOP·JUNGLE·MID·ADC·SUPPORT·NONE) → 선택 포지션으로 변경.
   //   수동 변경하면 LCU 대기실 정보·위치 동기화 중지(동결): 원본은 lastLcuSnapshot에 계속
   //   수신·보관하고 게임 시작/종료/방 해산 감지는 유지하되, 화면 카드 표기·위치는 동결본
   //   (frozenTeams + manualPosByKey 오버라이드)만 그린다. '후원하기' 옆 '초기화'는
   //   manualDirty일 때만 나타나고, 누르면 오버라이드 해제 + 최신 LCU 즉시 재렌더 후 사라진다.
-  const POS_MENU = [['TOP', '탑'], ['JUNGLE', '정글'], ['MIDDLE', '미드'],
-                    ['BOTTOM', '원딜'], ['UTILITY', '서폿'], ['NONE', '없음']];
+  // [v84.43.15b FixCode-0116] 메뉴 라벨 영어화 — 카드 포지션 라벨 규격(TOP·JUNGLE·MID·ADC·SUPPORT)과 통일
+  const POS_MENU = [['TOP', 'TOP'], ['JUNGLE', 'JUNGLE'], ['MIDDLE', 'MID'],
+                    ['BOTTOM', 'ADC'], ['UTILITY', 'SUPPORT'], ['NONE', 'NONE']];
   function normPos(pos) {
     const p = String(pos || 'NONE').toUpperCase();
     return { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[p] || p;
@@ -452,21 +453,44 @@
     });
     return teams;
   }
-  function applyManualDrag(fromSide, fromIdx, toSide, toIdx) {
-    if (fromSide === toSide && fromIdx === toIdx) return false;   // 동일 슬롯 no-op
+  // [v84.43.13b FixCode-0114] 단일 진실 공급원 — 카드·리스트 소속은 effectiveSlots()에서 파생.
+  function effectiveSlots() {
     const teams = S.manualDirty && S.frozenTeams ? S.frozenTeams
       : (S.lastLcuSnapshot && S.lastLcuSnapshot.teams) || {};
-    const src = ((teams[fromSide] || {}).slots || [])[fromIdx];
-    if (!src || src.empty || !manualKeyOf(src)) return false;     // 무효 드롭 no-op
-    if (!S.manualDirty) {
-      S.frozenTeams = manualPadSlots(cloneTeams(teams));          // 동결 시작(03b와 동일)
-      S.manualSlots = {
-        blue: (((teams.blue || {}).slots) || []).map(manualKeyOf),
-        red: (((teams.red || {}).slots) || []).map(manualKeyOf),
-      };
-      while (S.manualSlots.blue.length < 5) S.manualSlots.blue.push('');
-      while (S.manualSlots.red.length < 5) S.manualSlots.red.push('');
+    return { blue: ((teams.blue || {}).slots || []).slice(),
+             red: ((teams.red || {}).slots || []).slice() };
+  }
+  function manualEnsureFrozen() {
+    if (S.manualDirty && S.frozenTeams) return S.frozenTeams;
+    const teams = (S.lastLcuSnapshot && S.lastLcuSnapshot.teams) || {};
+    S.frozenTeams = manualPadSlots(cloneTeams(teams));            // 동결 시작(03b와 동일)
+    S.manualSlots = {
+      blue: (((teams.blue || {}).slots) || []).map(manualKeyOf),
+      red: (((teams.red || {}).slots) || []).map(manualKeyOf),
+    };
+    while (S.manualSlots.blue.length < 5) S.manualSlots.blue.push('');
+    while (S.manualSlots.red.length < 5) S.manualSlots.red.push('');
+    return S.frozenTeams;
+  }
+  // 수동 변경 직후 팝업(리스트·레이더)도 같은 동결본을 보도록 즉시 알린다.
+  function dispatchManualState() {
+    if (!S.snap) return;
+    const outSnap = (S.manualDirty && S.frozenTeams)
+      ? Object.assign({}, S.snap, { teams: cloneTeams(S.frozenTeams) }) : S.snap;
+    if (outSnap !== S.snap) {
+      ['blue', 'red'].forEach((side) => {
+        const t = outSnap.teams[side];
+        if (t && t.slots) t.slots = t.slots.map((s) => (s && !s.empty
+          ? Object.assign({}, s, { pos: effectivePos(s) }) : s));
+      });
     }
+    try { window.dispatchEvent(new CustomEvent('squad:state', { detail: outSnap })); } catch (e) {}
+  }
+  function applyManualDrag(fromSide, fromIdx, toSide, toIdx) {
+    if (fromSide === toSide && fromIdx === toIdx) return false;   // 동일 슬롯 no-op
+    const src = (effectiveSlots()[fromSide] || [])[fromIdx];
+    if (!src || src.empty || !manualKeyOf(src)) return false;     // 무효 드롭 no-op
+    manualEnsureFrozen();
     const fromSlots = S.frozenTeams[fromSide].slots;
     const toSlots = S.frozenTeams[toSide].slots;
     const tmp = fromSlots[fromIdx];
@@ -477,6 +501,60 @@
     S.manualSlots[toSide][toIdx] = kTmp;
     S.manualDirty = true;
     renderManualTeams();
+    dispatchManualState();
+    return true;
+  }
+  // [v84.43.13b FixCode-0114] 카드 → 리스트 방출 — 슬롯을 비우고 포지션 오버라이드 제거
+  //   (재진입 시 주라인 적용). 리스트 행은 effectiveSlots()에 없으므로 회색 미배치·맨 위 정렬.
+  function applyManualEject(side, idx) {
+    const src = (effectiveSlots()[side] || [])[idx];
+    if (!src || src.empty || !manualKeyOf(src)) return false;
+    manualEnsureFrozen();
+    delete S.manualPosByKey[manualKeyOf(src)];
+    S.frozenTeams[side].slots[idx] = { empty: true, side: side, pos: 'NONE' };
+    if (S.manualSlots && S.manualSlots[side]) S.manualSlots[side][idx] = '';
+    S.manualDirty = true;
+    renderManualTeams();
+    dispatchManualState();
+    return true;
+  }
+  // [v84.43.13b FixCode-0114] 리스트 → 카드 배치 — 빈칸·차 있는 칸 모두 허용(B안:
+  //   기존 멤버는 리스트/회색으로 방출 후 교체). 이미 카드에 있는 멤버는 중복 배치 차단.
+  //   포지션은 주라인(mainPos, 없으면 '없음'). 전 사용자 허용(proUser 가드 없음).
+  function applyManualInsert(name, toSide, toIdx) {
+    if (!name || (toSide !== 'blue' && toSide !== 'red')) return false;
+    const eff = effectiveSlots();
+    const dup = ['blue', 'red'].some((side) => (eff[side] || []).some(
+      (s) => s && !s.empty && String(s.name || '') === String(name)));
+    if (dup) return false;                                        // 중복 0건 보장
+    const snap = S.snap || {};
+    const row = (Array.isArray(snap.lobby) ? snap.lobby : [])
+      .find((r) => r && String(r.name || '') === String(name)) || {};
+    const m = (snap.members && snap.members[name]) || {};
+    const mainPos = normPos(m.mainPos || row.mainPos || 'NONE');
+    manualEnsureFrozen();
+    const occupant = S.frozenTeams[toSide].slots[toIdx];
+    if (occupant && !occupant.empty && manualKeyOf(occupant)) {
+      delete S.manualPosByKey[manualKeyOf(occupant)];             // B안 방출
+    }
+    const slot = {
+      empty: false, side: toSide, pos: mainPos, name: name,
+      matchKey: row.matchKey || '', tier: row.tier || m.tier || 'UNRANKED',
+      tierLabel: row.tierLabel || m.tierLabel || '',
+      itier: row.internalTier || m.internalTier || '',
+      lp: row.lp != null ? row.lp : (m.lp || 0), power: null, champ: null,
+      records: row.records || m.records || '', streak: 0,
+      games: row.games != null ? row.games : (m.games || 0), wr: null,
+      most: m.most || [], op: m.best || [], ahri: m.ahri || [], spectator: false,
+    };
+    delete S.manualPosByKey[manualKeyOf(slot)];                   // 재진입 시 주라인
+    S.frozenTeams[toSide].slots[toIdx] = slot;
+    if (S.manualSlots && S.manualSlots[toSide]) {
+      S.manualSlots[toSide][toIdx] = manualKeyOf(slot);
+    }
+    S.manualDirty = true;
+    renderManualTeams();
+    dispatchManualState();
     return true;
   }
   // Pointer Events + 6px 이동 임계값 — <6px pointerup은 포지션 메뉴 클릭(03b),
@@ -508,6 +586,34 @@
       window.__mpop.setRadarHover(name || null);
     }
   }
+  // [v84.43.14b FixCode-0115] 카드 호버 → 우측 하단 그래프 표기 보강.
+  //   카드별 mouseenter(09b)만으로는 카드 재구성·폴링 재렌더 뒤 호버가 끊길 수 있어
+  //   컨테이너 위임(mouseover/mouseout)과 렌더 시점 :hover 재동기화를 함께 둔다.
+  function bindCardHover(box) {
+    if (!box || box._cardHoverBound) return;
+    box._cardHoverBound = true;
+    box.addEventListener('mouseover', (e) => {
+      const slot = e.target && e.target.closest ? e.target.closest('.slot') : null;
+      if (!slot || (e.relatedTarget && slot.contains(e.relatedTarget))) return;
+      if (dragState && dragState.active) return;
+      if (slot.classList.contains('is-empty') || !slot.dataset.name) return;
+      radarHover(slot.dataset.name);
+    });
+    box.addEventListener('mouseout', (e) => {
+      const slot = e.target && e.target.closest ? e.target.closest('.slot') : null;
+      if (!slot || (e.relatedTarget && slot.contains(e.relatedTarget))) return;
+      const to = e.relatedTarget && e.relatedTarget.closest
+        ? e.relatedTarget.closest('.slot') : null;
+      if (to) return;   // 다른 카드로 이동 — 그 카드 mouseover 가 전환한다
+      radarHover(null);
+    });
+  }
+  function syncCardRadarHover() {
+    if (dragState && dragState.active) return;
+    const slot = document.querySelector('#blueSlots .slot:hover, #redSlots .slot:hover');
+    if (!slot || slot.classList.contains('is-empty') || !slot.dataset.name) return;
+    radarHover(slot.dataset.name);
+  }
   function dragCleanup() {
     if (!dragState) return;
     if (dragState.pointerId != null) {
@@ -520,7 +626,7 @@
     dragState.el.classList.remove('is-dragging');
     dragState.el.style.transform = '';
     dragState.el.style.zIndex = '';
-    document.querySelectorAll('.slot.is-drop-target')
+    document.querySelectorAll('.slot.is-drop-target, .lobby-list.is-drop-target')
       .forEach((s) => s.classList.remove('is-drop-target'));
     dragState = null;
   }
@@ -540,6 +646,7 @@
         dragState.active = true;
         radarHover(null);   // [FixCode-0110] 드래그 시작 시 호버 표시 해제
         closePosMenu();
+        if (window.__mpop && window.__mpop.closeAllPanels) window.__mpop.closeAllPanels();
         el.classList.add('is-dragging');
         el.style.zIndex = '60';
         dragState.pointerId = e.pointerId;
@@ -549,9 +656,11 @@
       el.style.pointerEvents = 'none';
       const under = document.elementFromPoint(e.clientX, e.clientY);
       el.style.pointerEvents = '';
-      const target = under && under.closest ? under.closest('.slot') : null;
+      // [FixCode-0114] 카드 슬롯 또는 인원 리스트(방출) 위에 놓을 수 있다
+      const target = under && under.closest
+        ? (under.closest('.slot') || under.closest('#lobbyList')) : null;
       if (dragState.target !== target) {
-        document.querySelectorAll('.slot.is-drop-target')
+        document.querySelectorAll('.slot.is-drop-target, .lobby-list.is-drop-target')
           .forEach((s) => s.classList.remove('is-drop-target'));
         dragState.target = target && target !== el ? target : null;
         if (dragState.target) dragState.target.classList.add('is-drop-target');
@@ -565,11 +674,70 @@
       radarHover(null);   // [FixCode-0110] 드래그 종료 후 잔존 표시 없음
       armSuppressNextClick();   // 드래그 뒤 합성 click 1회 차단(세션 47)
       if (cancelled || !st.target) return;     // ESC 취소·무효 드롭 no-op
+      if (st.target.id === 'lobbyList') {      // [FixCode-0114] 카드 → 리스트 방출
+        applyManualEject(st.side, st.idx);
+        return;
+      }
       applyManualDrag(st.side, st.idx, st.target.dataset.side,
                       Number(st.target.dataset.idx || 0));
     };
     el.addEventListener('pointerup', (e) => finish(e, false));
     el.addEventListener('pointercancel', (e) => finish(e, true));
+  }
+  // [v84.43.13b FixCode-0114] 리스트(미배치·관전자 회색 행) → 카드 Drag&Drop.
+  //   행은 buildLobby가 다시 그리므로 #lobbyList 위임으로 받는다. 카드에 있는 멤버
+  //   행(data-side blue/red)은 중복 배치 방지를 위해 드래그 대상이 아니다.
+  function bindLobbyDrag() {
+    const list = $('#lobbyList');
+    if (!list || list._dragBound) return;
+    list._dragBound = true;
+    list.addEventListener('pointerdown', (e) => {
+      if (e.button != null && e.button !== 0) return;
+      const row = e.target.closest ? e.target.closest('.lobby-row') : null;
+      if (!row || row.dataset.side !== 'spec' || !row.dataset.name) return;
+      dragState = { el: row, kind: 'list', name: row.dataset.name,
+                    x0: e.clientX, y0: e.clientY, active: false, target: null };
+    });
+    list.addEventListener('pointermove', (e) => {
+      if (!dragState || dragState.kind !== 'list') return;
+      const el = dragState.el;
+      const dx = e.clientX - dragState.x0, dy = e.clientY - dragState.y0;
+      if (!dragState.active && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      if (!dragState.active) {
+        dragState.active = true;
+        radarHover(null);
+        closePosMenu();
+        if (window.__mpop && window.__mpop.closeAllPanels) window.__mpop.closeAllPanels();
+        el.classList.add('is-dragging');
+        el.style.zIndex = '60';
+        dragState.pointerId = e.pointerId;
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      el.style.pointerEvents = 'none';
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      el.style.pointerEvents = '';
+      const target = under && under.closest ? under.closest('.slot') : null;
+      if (dragState.target !== target) {
+        document.querySelectorAll('.slot.is-drop-target')
+          .forEach((s) => s.classList.remove('is-drop-target'));
+        dragState.target = target || null;
+        if (dragState.target) dragState.target.classList.add('is-drop-target');
+      }
+    });
+    const finish = (cancelled) => {
+      if (!dragState || dragState.kind !== 'list') return;
+      const st = dragState;
+      dragCleanup();
+      if (!st.active) return;                  // <6px — 행 클릭(상세 팝업) 그대로
+      radarHover(null);
+      armSuppressNextClick();                  // 드래그 뒤 합성 click 1회 차단
+      if (cancelled || !st.target) return;     // 무효 드롭 no-op
+      applyManualInsert(st.name, st.target.dataset.side,
+                        Number(st.target.dataset.idx || 0));
+    };
+    list.addEventListener('pointerup', () => finish(false));
+    list.addEventListener('pointercancel', () => finish(true));
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && dragState && dragState.active) {
@@ -585,6 +753,7 @@
     S.frozenTeams = null;
     closePosMenu();
     renderManualTeams();   // 최신 LCU(lastLcuSnapshot) 즉시 재렌더 + 초기화 버튼 숨김
+    dispatchManualState(); // [FixCode-0114] 리스트 소속·색도 즉시 원복
   }
   // 동결 중에도 원본 감지는 유지 — 게임 시작(INGAME)/방 해산·종료(OFFLINE·IDLE) 시 자동 초기화,
   // 퇴장한 선수의 오버라이드는 제거하고, 남은 수동 변경이 없으면 동기화를 재개한다.
@@ -730,6 +899,7 @@
   function ensureSlots(side) {
     const box = side === 'blue' ? $('#blueSlots') : $('#redSlots');
     if (!box) return [];
+    bindCardHover(box);   // [FixCode-0115] 카드 재구성과 무관한 위임 호버
     if (box.children.length !== 5) {
       box.innerHTML = '';
       POS_ORDER.forEach((pos, i) => box.appendChild(buildSlot(side, pos, i)));
@@ -776,14 +946,18 @@
   //   5라인 평균값(ahriTier/ahriPower). 라인 값 결측 시 평균값으로 폴백한다.
   function ahriCardVals(slot) {
     const avg = { tier: String((slot && slot.ahriTier) || '').trim(),
-                  power: slot && slot.ahriPower != null ? slot.ahriPower : null };
+                  power: slot && slot.ahriPower != null ? slot.ahriPower : null,
+                  isLinePower: false };
     const phase = String((S.snap && S.snap.app && S.snap.app.phase) || '').toUpperCase();
     if (!ahriPresetOn() || (phase !== 'CHAMPSELECT' && phase !== 'INGAME')) return avg;
     const rawPos = String((slot && slot.pos) || '').toUpperCase();
     const pos = { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[rawPos] || rawPos;
     const lt = ((slot && slot.ahriLineTiers) || {})[pos] || {};
+    const linePower = (typeof lt.power === 'number' && isFinite(lt.power)) ? lt.power : null;
+    // [v84.43.16b FixCode-0117] 표시 전투력 출처가 라인 개별 값일 때만 캡션 대상
     return { tier: String(lt.tier || '').trim() || avg.tier,
-             power: (typeof lt.power === 'number' && isFinite(lt.power)) ? lt.power : avg.power };
+             power: linePower != null ? linePower : avg.power,
+             isLinePower: linePower != null };
   }
   // 티어 배지 한 요소에 아리/기존 어느 쪽이든 그린다(호버 교체용).
   function applyTierBadge(badge, side, innerV, ahriV, missing) {
@@ -810,7 +984,13 @@
     pill.hidden = v === '' || v == null;
     if (pill.hidden) return;
     pill.className = side === 'ahri' ? 'power-pill ahri' : 'power-pill';
-    pill.setAttribute('aria-label', side === 'ahri' ? '아리전용전투력' : '전투력');
+    // [v84.43.16b FixCode-0117] 아리 라인 개별 전투력일 때만 숫자 아래 '라인 전투력' 캡션
+    //   호버로 기존 전투력으로 교체되면 캡션도 함께 숨긴다.
+    const lineCap = side === 'ahri' && el.dataset.ahriLinePower === '1';
+    if (lineCap) pill.classList.add('is-line-power');
+    const cap = $('[data-power-cap]', pill);
+    if (cap) cap.hidden = !lineCap;
+    pill.setAttribute('aria-label', side === 'ahri' ? (lineCap ? '아리 라인 전투력' : '아리전용전투력') : '전투력');
     const val = $('b', pill);
     if (val) val.textContent = Number(v).toFixed(1);
   }
@@ -909,13 +1089,22 @@
         el.dataset.innerPower = slot.power != null ? slot.power : '';
         const ahriVals = ahriCardVals(slot); // [FixCode-0097] 밴픽창 라인 값·대기실 평균값
         el.dataset.ahriPower = ahriVals.power != null ? ahriVals.power : '';
+        el.dataset.ahriLinePower = ahriVals.isLinePower ? '1' : '';
         if (slot.power != null || ahriVals.power != null) {
           const pill = document.createElement('span');
           pill.dataset.powerPill = '1';
+          const row = document.createElement('span');
+          row.className = 'power-row';
           const ico = document.createElement('i');
           ico.textContent = '⚔';
           const val = document.createElement('b');
-          pill.append(ico, val);
+          row.append(ico, val);
+          const cap = document.createElement('small');
+          cap.className = 'power-cap';
+          cap.dataset.powerCap = '1';
+          cap.textContent = '라인 전투력';
+          cap.hidden = true;
+          pill.append(row, cap);
           sub.appendChild(pill);
           applyPowerPill(el, ahriTierModeOn() ? 'ahri' : 'inner');
         }
@@ -1250,6 +1439,7 @@
       renderTeam('red', snap.teams && snap.teams.red || {});
     }
     manualResetBtnSync();
+    syncCardRadarHover();   // [FixCode-0115] 폴링 재렌더 뒤에도 카드 호버 그래프 표기 유지
     // 🦊 [v84.38.14b id 450·452] 아리 프리셋은 전용 기준(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)으로 계산된
     //   synergy_ahri 를 쓴다. 유미 프리셋은 기존 synergy 그대로.
     applyPresetUi();
@@ -1774,7 +1964,10 @@
   }
 
   function voicePreviewUrl(pack) {
-    const dir = VOICE_DIRS[pack] || VOICE_DIRS.default;
+    // FixCode-0118: 알 수 없는 팩은 다른 목소리로 대체하지 않는다(미리듣기 무음).
+    const key = pack === 'gyeoul' ? 'winter' : pack;
+    const dir = VOICE_DIRS[key];
+    if (!dir) return '';
     return new URL('../' + dir + '/' + VOICE_PREVIEW_FILE, location.href).href;
   }
 
@@ -1788,7 +1981,8 @@
   }
 
   function playVoicePreview(pack) {
-    const p = VOICE_DIRS[pack] ? pack : ((S.settings && S.settings.voicePack) || 'default');
+    const p = pack === 'gyeoul' ? 'winter' : pack;
+    if (!VOICE_DIRS[p]) { toast('미리듣기 음성을 재생하지 못했어요'); return; }
     try {
       if (!S.voiceAudio) S.voiceAudio = new Audio();
       const a = S.voiceAudio;
@@ -2598,6 +2792,7 @@
     // [v84.43.03b FixCode-0104] '초기화' — 수동 변경 해제 + 최신 LCU 동기화 재개
     const _manualReset = $('#manualResetBtn');
     if (_manualReset) _manualReset.addEventListener('click', resetManual);
+    bindLobbyDrag();   // [v84.43.13b FixCode-0114] 리스트 → 카드 드래그
     $('#setAnim').addEventListener('change', (e) => {
       if (S.drawerOpen) { setDraft({ web_animation: e.target.checked }); return; }
       setAnim(e.target.checked, true);
