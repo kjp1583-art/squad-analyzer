@@ -1964,7 +1964,10 @@
   }
 
   function voicePreviewUrl(pack) {
-    const dir = VOICE_DIRS[pack] || VOICE_DIRS.default;
+    // FixCode-0118: 알 수 없는 팩은 다른 목소리로 대체하지 않는다(미리듣기 무음).
+    const key = pack === 'gyeoul' ? 'winter' : pack;
+    const dir = VOICE_DIRS[key];
+    if (!dir) return '';
     return new URL('../' + dir + '/' + VOICE_PREVIEW_FILE, location.href).href;
   }
 
@@ -1978,7 +1981,8 @@
   }
 
   function playVoicePreview(pack) {
-    const p = VOICE_DIRS[pack] ? pack : ((S.settings && S.settings.voicePack) || 'default');
+    const p = pack === 'gyeoul' ? 'winter' : pack;
+    if (!VOICE_DIRS[p]) { toast('미리듣기 음성을 재생하지 못했어요'); return; }
     try {
       if (!S.voiceAudio) S.voiceAudio = new Audio();
       const a = S.voiceAudio;
