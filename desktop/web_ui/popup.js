@@ -2160,6 +2160,26 @@
     const v = lt ? Number(lt.power) : NaN;
     return Number.isFinite(v) ? Math.max(0, v) : null;  // 음수는 0 표기, 10 이상은 그대로 돌출
   }
+  // [v84.43.14b FixCode-0115] 카드 이름(slot.name)과 members 키·인원 리스트 이름이
+  //   공백·태그·대소문자 차이로 어긋나도 그래프에 표기되도록 정규화 매칭으로
+  //   실제 members 키를 찾는다. 못 찾으면 원래 이름을 그대로 둔다.
+  function radarNameOf(name) {
+    if (!name || !S.snap) return name || null;
+    const members = S.snap.members || {};
+    if (members[name]) return name;
+    const norm = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+    const want = norm(name);
+    const wantTagless = norm(String(name).split('#')[0]);
+    const keys = Object.keys(members);
+    let hit = keys.find((k) => norm(k) === want);
+    if (!hit) {
+      const tagless = keys.filter((k) => norm(String(k).split('#')[0]) === wantTagless);
+      if (tagless.length === 1) hit = tagless[0];
+    }
+    if (hit) return hit;
+    const row = (S.snap.lobby || []).find((r) => r && norm(r.name) === want);
+    return row ? row.name : name;
+  }
   function drawLineRadar(svg) {
     const n = RADAR_LINE.length;
     let g = '';
@@ -2188,7 +2208,7 @@
     const navg = RADAR_LINE.map((ax) => (rawAvg[ax.k] == null ? 0 : rawAvg[ax.k] / 10));
     const tip = (label, obj) => label + ' — ' + RADAR_LINE.map((ax) => ax.label + ' ' + (obj[ax.k] == null ? '-' : Number(obj[ax.k]).toFixed(1))).join(' · ');
     g += `<polygon class="radar-shape radar-blue radar-avg rx-fill" data-series="avg" points="${shape(navg)}" aria-label="${esc(tip('10인 평균', rawAvg))}"></polygon>`;
-    const cand = S.radarHover || S.radarPick;
+    const cand = radarNameOf(S.radarHover || S.radarPick);
     const selM = cand && S.snap && S.snap.members ? S.snap.members[cand] : null;
     const sel = selM ? cand : null;
     let rawSel = null; let nsel = null;
@@ -2232,7 +2252,7 @@
     });
 
     const avg = allMetrics();
-    const cand = S.radarHover || S.radarPick;
+    const cand = radarNameOf(S.radarHover || S.radarPick);
     const sel = cand && S.snap && S.snap.members && S.snap.members[cand] ? cand : null;
     const selM = sel ? (S.snap.members[sel].metrics || {}) : null;
     // [11차 id 195-3] 축 스케일 — 10등(최솟값) = 중심 0%, 10명 평균 = 링 50%, 1등 = 링 100%
@@ -2259,6 +2279,7 @@
   }
 
   function setRadarHover(name) {
+    name = radarNameOf(name);
     if (S.radarHover === name) return;
     S.radarHover = name || null;
     drawHex();
@@ -3018,8 +3039,14 @@
     S.snap = snap;
     applyInitialTab();                            // [14차 id 213-2·3] 처음 시작 기본 탭
     const names = new Set((snap.lobby || []).map((r) => r.name));
-    if (S.radarPick && !names.has(S.radarPick)) S.radarPick = null;
-    if (S.radarHover && !names.has(S.radarHover)) S.radarHover = null;
+    // [FixCode-0115] 카드 호버 이름이 인원 리스트에 없어도 members·카드 슬롯에 있으면
+    //   폴링마다 지우지 않는다(카드 호버 그래프 표기가 1초 만에 사라지는 경로 차단).
+    const known = (nm) => !!nm && (names.has(nm)
+      || !!(snap.members && snap.members[nm])
+      || ['blue', 'red'].some((side) => (((snap.teams || {})[side] || {}).slots || [])
+        .some((s) => s && !s.empty && s.name === nm)));
+    if (S.radarPick && !known(S.radarPick)) S.radarPick = null;
+    if (S.radarHover && !known(S.radarHover)) S.radarHover = null;
     if (MDP.name && !(snap.members && snap.members[MDP.name])) mdpClose(true);
     const sig = JSON.stringify([
       snap.members || null, snap.lobby || null, snap.radar || null, snap.ghost || null,

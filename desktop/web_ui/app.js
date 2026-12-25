@@ -585,6 +585,34 @@
       window.__mpop.setRadarHover(name || null);
     }
   }
+  // [v84.43.14b FixCode-0115] 카드 호버 → 우측 하단 그래프 표기 보강.
+  //   카드별 mouseenter(09b)만으로는 카드 재구성·폴링 재렌더 뒤 호버가 끊길 수 있어
+  //   컨테이너 위임(mouseover/mouseout)과 렌더 시점 :hover 재동기화를 함께 둔다.
+  function bindCardHover(box) {
+    if (!box || box._cardHoverBound) return;
+    box._cardHoverBound = true;
+    box.addEventListener('mouseover', (e) => {
+      const slot = e.target && e.target.closest ? e.target.closest('.slot') : null;
+      if (!slot || (e.relatedTarget && slot.contains(e.relatedTarget))) return;
+      if (dragState && dragState.active) return;
+      if (slot.classList.contains('is-empty') || !slot.dataset.name) return;
+      radarHover(slot.dataset.name);
+    });
+    box.addEventListener('mouseout', (e) => {
+      const slot = e.target && e.target.closest ? e.target.closest('.slot') : null;
+      if (!slot || (e.relatedTarget && slot.contains(e.relatedTarget))) return;
+      const to = e.relatedTarget && e.relatedTarget.closest
+        ? e.relatedTarget.closest('.slot') : null;
+      if (to) return;   // 다른 카드로 이동 — 그 카드 mouseover 가 전환한다
+      radarHover(null);
+    });
+  }
+  function syncCardRadarHover() {
+    if (dragState && dragState.active) return;
+    const slot = document.querySelector('#blueSlots .slot:hover, #redSlots .slot:hover');
+    if (!slot || slot.classList.contains('is-empty') || !slot.dataset.name) return;
+    radarHover(slot.dataset.name);
+  }
   function dragCleanup() {
     if (!dragState) return;
     if (dragState.pointerId != null) {
@@ -870,6 +898,7 @@
   function ensureSlots(side) {
     const box = side === 'blue' ? $('#blueSlots') : $('#redSlots');
     if (!box) return [];
+    bindCardHover(box);   // [FixCode-0115] 카드 재구성과 무관한 위임 호버
     if (box.children.length !== 5) {
       box.innerHTML = '';
       POS_ORDER.forEach((pos, i) => box.appendChild(buildSlot(side, pos, i)));
@@ -1390,6 +1419,7 @@
       renderTeam('red', snap.teams && snap.teams.red || {});
     }
     manualResetBtnSync();
+    syncCardRadarHover();   // [FixCode-0115] 폴링 재렌더 뒤에도 카드 호버 그래프 표기 유지
     // 🦊 [v84.38.14b id 450·452] 아리 프리셋은 전용 기준(20판↑·65%↑ / 35%↓ / 다른 팀 20판↑·25%↓)으로 계산된
     //   synergy_ahri 를 쓴다. 유미 프리셋은 기존 synergy 그대로.
     applyPresetUi();
