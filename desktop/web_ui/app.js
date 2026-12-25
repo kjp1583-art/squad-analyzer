@@ -375,13 +375,14 @@
 
 
   // ── [v84.43.03b FixCode-0104] 대기실 카드 포지션 수동 변경(세션 42·43 합의 A안) ──
-  //   카드 포지션 클릭 → 6종 세로 메뉴(탑·정글·미드·원딜·서폿·없음) → 선택 포지션으로 변경.
+  //   카드 포지션 클릭 → 6종 세로 메뉴(TOP·JUNGLE·MID·ADC·SUPPORT·NONE) → 선택 포지션으로 변경.
   //   수동 변경하면 LCU 대기실 정보·위치 동기화 중지(동결): 원본은 lastLcuSnapshot에 계속
   //   수신·보관하고 게임 시작/종료/방 해산 감지는 유지하되, 화면 카드 표기·위치는 동결본
   //   (frozenTeams + manualPosByKey 오버라이드)만 그린다. '후원하기' 옆 '초기화'는
   //   manualDirty일 때만 나타나고, 누르면 오버라이드 해제 + 최신 LCU 즉시 재렌더 후 사라진다.
-  const POS_MENU = [['TOP', '탑'], ['JUNGLE', '정글'], ['MIDDLE', '미드'],
-                    ['BOTTOM', '원딜'], ['UTILITY', '서폿'], ['NONE', '없음']];
+  // [v84.43.15b FixCode-0116] 메뉴 라벨 영어화 — 카드 포지션 라벨 규격(TOP·JUNGLE·MID·ADC·SUPPORT)과 통일
+  const POS_MENU = [['TOP', 'TOP'], ['JUNGLE', 'JUNGLE'], ['MIDDLE', 'MID'],
+                    ['BOTTOM', 'ADC'], ['UTILITY', 'SUPPORT'], ['NONE', 'NONE']];
   function normPos(pos) {
     const p = String(pos || 'NONE').toUpperCase();
     return { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[p] || p;
