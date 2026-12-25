@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.44"
+CURRENT_VERSION = "84.43.12b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19287,7 +19287,10 @@ def _ahri_preset_annotate(snap):
     def _put(obj, name):
         if not isinstance(obj, dict):
             return
-        ent = None if (obj.get("empty") or obj.get("spectator")) else _ahri_preset_of(  # [v84.42.18b] 관전자 제외
+        # [v84.43.12b FixCode-0113] 카드 없는 멤버(관전자 행)도 아리 데이터를 붙인다 —
+        #   인원 리스트 호버(배지 반전·레이더)가 카드 있는 멤버와 같아야 한다.
+        #   예상 승률 전력 합산은 아래 _team_sum 이 관전자를 따로 제외하므로 영향 없음.
+        ent = None if obj.get("empty") else _ahri_preset_of(
             name, obj.get("puuid") or "")     # [FixCode-0031①] pu2grp 매칭용
         obj["ahriTier"] = ent["tier"] if ent else ""
         obj["ahriPower"] = ent["power"] if ent else None
@@ -19299,7 +19302,7 @@ def _ahri_preset_annotate(snap):
         # [FixCode-0031①] 비프리셋은 티어를 지어내지 않고 '프리셋 없음'으로 표시한다.
         #   프리셋 데이터 자체를 못 읽은 경우(count 0)는 전원 없음으로 오표시하지 않는다.
         obj["ahriPresetMissing"] = bool(
-            not ent and not obj.get("empty") and not obj.get("spectator") and name
+            not ent and not obj.get("empty") and name
             and _ahri_preset_load().get("count"))
     try:
         _ahri_preset_load()
