@@ -897,6 +897,12 @@ html[data-light="1"] .champ-ico.is-hot,html[data-light="1"] .champ-txt.is-hot{
 /* [v84.38.12b id 430] '전투력' 텍스트 라벨 제거 — 아이콘+수치만 표시 */
 .power-pill b{font-size:calc(15px * var(--fs)); font-weight:900; color:var(--text);
   font-variant-numeric:tabular-nums; text-shadow:0 1px 0 rgba(0,0,0,.35)}
+/* [v84.43.16b FixCode-0117] 아리 라인 개별 전투력 캡션 — 숫자 아래 작은 텍스트, 줄바꿈·겹침 방지 */
+.power-row{display:inline-flex; align-items:center; gap:4px}
+.power-pill.is-line-power{flex-direction:column; gap:0; padding:1px 8px 2px; border-radius:12px}
+.power-cap{font-size:calc(8.5px * var(--fs)); font-weight:800; line-height:1.15;
+  letter-spacing:.2px; white-space:nowrap; color:#fbbf24}
+.power-cap[hidden]{display:none}
 .team-red .power-pill{border-color:color-mix(in srgb, var(--red) 65%, var(--line));
   background:linear-gradient(180deg, color-mix(in srgb, var(--red) 30%, transparent),
     color-mix(in srgb, var(--red) 12%, transparent));
