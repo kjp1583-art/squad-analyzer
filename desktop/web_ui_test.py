@@ -10831,7 +10831,8 @@ class FixCode0118VoiceNoFallbackTest(unittest.TestCase):
         names = {"_voice_log", "_voice_pack_key", "_voice_server_pack",
                  "_brief_clips", "_brief_clip_file", "_brief_audio_key",
                  "_brief_audio_cache_key", "_brief_audio_put",
-                 "_brief_audio_get", "_speak_brief_line"}
+                 "_brief_audio_get", "_speak_brief_line",
+                 "_brief_start_clip_path"}
         nodes = [n for n in tree.body
                  if isinstance(n, ast.FunctionDef) and n.name in names]
         self.assertEqual({n.name for n in nodes}, names)
@@ -10846,8 +10847,7 @@ class FixCode0118VoiceNoFallbackTest(unittest.TestCase):
               "_VOICE_ALIAS": {"gyeoul": "winter"}, "_VOICE_LOG_SEEN": set(),
               "_BRIEF_AUDIO": {}, "_BRIEF_AUDIO_MAX": 6,
               "resource_path": lambda rel: os.path.join(HERE, rel),
-              "AHRI_BRIEF_START_LINE": "start",
-              "_brief_start_clip_path": lambda pack=None: "",
+              "AHRI_BRIEF_START_LINE": "아리 브리핑 시작합니다!",
               "_ari_preset_clip_path": lambda text, pack=None: "",
               "_winrate_audio_fetch": lambda *a, **k: "",
               "_brief_mci_play": lambda *a, **k: True,
@@ -10879,6 +10879,25 @@ class FixCode0118VoiceNoFallbackTest(unittest.TestCase):
             self.assertFalse(ns["_speak_brief_line"]("some line"))
         self.assertIn("[voice] cfg=hee resolved=- source=none "
                       "reason=no_voice_for_pack_neural_suppressed", buf.getvalue())
+        # 교차 검증 보완: ''(알 수 없는 키)는 하류에서 default로 재정규화되지 않음
+        self.assertEqual(ns["_voice_pack_key"](""), "")
+        self.assertEqual(ns["_voice_server_pack"]("bogus"), "")
+        self.assertEqual(ns["_voice_server_pack"](""), "")
+        self.assertEqual(ns["_brief_start_clip_path"](""), "")
+        self.assertEqual(ns["_brief_audio_cache_key"]("hello", ""), "")
+        # 미설정(None/빈 설정)일 때만 default
+        ns["APP_CONFIG"].pop("voice_pack", None)
+        self.assertEqual(ns["_voice_pack_key"](), "default")
+        ns["APP_CONFIG"]["voice_pack"] = ""
+        self.assertEqual(ns["_voice_pack_key"](), "default")
+        # bogus 설정: default 캐시가 있어도 시작 대사 무음·재생 0회·캐시 미히트
+        played = []
+        ns["_brief_mci_play"] = lambda *a, **k: played.append(a) or True
+        ns["_brief_audio_put"]("아리 브리핑 시작합니다!", b"mp3", "default")
+        ns["APP_CONFIG"]["voice_pack"] = "bogus"
+        self.assertEqual(ns["_brief_audio_get"]("아리 브리핑 시작합니다!"), b"")
+        self.assertFalse(ns["_speak_brief_line"]("아리 브리핑 시작합니다!"))
+        self.assertEqual(played, [])
 
     def test_wiring(self):
         src = read(SRC_PATH)

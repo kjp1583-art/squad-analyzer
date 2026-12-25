@@ -13147,13 +13147,20 @@ def _voice_log(cfg, resolved, source, reason):
 
 def _voice_pack_key(pack=None):
     """🎙 보이스 팩 키 정규화 — 'default'/'ari'/'hee'/'winter' (gyeoul 별칭→winter).
-       알 수 없는 키는 조용히 다른 팩으로 바꾸지 않고 ''(무음) + [voice] 로그."""
+       알 수 없는 키는 조용히 다른 팩으로 바꾸지 않고 ''(무음) + [voice] 로그.
+       None/미설정일 때만 'default' — 이미 ''로 정규화된 값은 하류에서 다시
+       'default'로 되돌리지 않고 '' 그대로 유지한다(교차 검증 보완)."""
     try:
-        raw = pack if pack is not None else APP_CONFIG.get("voice_pack", "default")
-        k = str(raw or "").strip().lower()
+        if pack is None:
+            raw = APP_CONFIG.get("voice_pack", "default")
+            if raw is None or not str(raw).strip(): return "default"
+        elif not str(pack).strip():
+            return ""
+        else:
+            raw = pack
+        k = str(raw).strip().lower()
     except Exception:
-        k = ""
-    if not k: return "default"
+        return ""
     k = _VOICE_ALIAS.get(k, k)
     if k in _VOICE_PACK_DIRS: return k
     _voice_log(k, "-", "none", "unknown_key_no_fallback")
@@ -13161,14 +13168,15 @@ def _voice_pack_key(pack=None):
 
 
 def _voice_server_pack(pack=None):
-    """서버(ingame_brief) 전송 키 — winter만 gyeoul로, 나머지는 클라 키 그대로."""
+    """서버(ingame_brief) 전송 키 — winter만 gyeoul로, 나머지는 클라 키 그대로.
+       알 수 없는 키('')는 default로 바꾸지 않고 ''(서버 음성 요청 생략)."""
     k = _voice_pack_key(pack)
-    return "gyeoul" if k == "winter" else (k or "default")
+    return "gyeoul" if k == "winter" else k
 
 
 def _voice_pack_label():
     """시트 VERSIONS 에 남길 보이스 팩 이름."""
-    return {"default": "기본", "ari": "아리", "hee": "Heeッ", "winter": "겨울"}.get(_voice_pack_key(), "기본")
+    return {"default": "기본", "ari": "아리", "hee": "Heeッ", "winter": "겨울"}.get(_voice_pack_key(), "없음")
 
 
 def _brief_clips(pack=None):
@@ -13613,8 +13621,11 @@ def _brief_audio_key(text):
 
 
 def _brief_audio_cache_key(text, pack=None):
-    """서버 mp3 캐시 키 — 팩+문장 (팩을 바꿔도 이전 팩 음성이 나오지 않게)."""
-    return f"{_voice_pack_key(pack) or '-'}|{_brief_audio_key(text)}"
+    """서버 mp3 캐시 키 — 팩+문장 (팩을 바꿔도 이전 팩 음성이 나오지 않게).
+       알 수 없는 키('')는 빈 값 — default 캐시와 섞이지 않게 한다."""
+    k = _voice_pack_key(pack)
+    if not k: return ""
+    return f"{k}|{_brief_audio_key(text)}"
 
 
 def _brief_audio_put(text, data, pack=None):
@@ -13630,7 +13641,9 @@ def _brief_audio_put(text, data, pack=None):
 
 
 def _brief_audio_get(text, pack=None):
-    return _BRIEF_AUDIO.get(_brief_audio_cache_key(text, pack)) or b""
+    k = _brief_audio_cache_key(text, pack)
+    if not k: return b""
+    return _BRIEF_AUDIO.get(k) or b""
 
 
 def _brief_audio_decode(b64):
@@ -15464,6 +15477,9 @@ def _speak_brief_line(text, vol=None):
     txt = re.sub(r"\s+", " ", str(text or "")).strip()
     if not txt: return False
     cfg = _voice_pack_key()
+    if not cfg:
+        _voice_log("-", "-", "none", "unknown_key_no_fallback")
+        return False
     _play = (lambda _p: _brief_mci_play(_p)) if vol is None else (lambda _p: _brief_mci_play(_p, vol))
     data = _brief_audio_get(txt, cfg)
     if data:
