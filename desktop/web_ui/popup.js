@@ -1866,19 +1866,35 @@
   function lobbyCardInfo() {
     const teams = (S.snap && S.snap.teams) || {};
     const keys = new Set();
+    const byKey = {};
     let count = 0;
     ['blue', 'red'].forEach((side) => {
       const slots = (teams[side] && teams[side].slots) || [];
-      slots.forEach((s) => {
-        if (s && !s.empty && s.name) { keys.add(lobbyKeyOf(s)); count += 1; }
+      slots.forEach((s, i) => {
+        if (s && !s.empty && s.name) {
+          keys.add(lobbyKeyOf(s));
+          byKey[lobbyKeyOf(s)] = { side: side, idx: i };
+          count += 1;
+        }
       });
     });
-    return { keys: keys, count: count, top: count < 10 };
+    return { keys: keys, byKey: byKey, count: count, top: count < 10 };
+  }
+  // [v84.43.13b FixCode-0114] 리스트 행 소속은 카드 상태(effectiveSlots)에서 파생 —
+  //   카드에 있으면 그 팀 색, 없으면 회색. 수동 방출 멤버(unassigned)는 관전자와
+  //   구분해 맨 위 그룹, 관전자는 카드 10명 다 차면 맨 밑(36b) 유지.
+  function lobbyEffectiveRow(r, info) {
+    const hit = info.byKey[lobbyKeyOf(r)];
+    if (hit) {
+      return Object.assign({}, r, { side: hit.side, idx: hit.idx,
+                                    spectator: false, unassigned: false });
+    }
+    return Object.assign({}, r, { side: 'spec', unassigned: !r.spectator });
   }
   function lobbyGroupOf(r, info) {
-    const notInCard = !!(r && (r.spectator || !info.keys.has(lobbyKeyOf(r))));
-    if (info.top) return notInCard ? 0 : 1;   // 카드 없는 인원(관전자 포함) 맨 위
-    return (r && r.spectator) ? 1 : 0;        // [36b FixCode-0095] 관전자 맨 밑
+    if (r && r.unassigned) return 0;          // 방출 멤버 맨 위(아리 확정)
+    if (info.top) return (r && r.spectator) ? 0 : 1;   // 카드 없는 인원 맨 위
+    return (r && r.spectator) ? 2 : 1;        // [36b FixCode-0095] 관전자 맨 밑
   }
   // [v84.42.40b FixCode-0099] 대기실 인원 리스트 정렬은 내부티어 순서가 기본이다.
   //  예외는 36b(관전자 맨 밑)·39b/43.01b(카드 10명 미만이면 카드 없는 인원 맨 위)
@@ -1892,8 +1908,9 @@
       || ((Number(a.idx) || 0) - (Number(b.idx) || 0));
   }
   function lobbyRows() {
-    const rows = (S.snap && Array.isArray(S.snap.lobby)) ? S.snap.lobby.slice() : [];
     const info = lobbyCardInfo();
+    const rows = ((S.snap && Array.isArray(S.snap.lobby)) ? S.snap.lobby : [])
+      .map((r) => lobbyEffectiveRow(r, info));
     rows.sort((a, b) => lobbySort(a, b, info));
     return rows;
   }
@@ -2006,7 +2023,7 @@
       const tierKey = String(r.tier || 'UNRANKED').toUpperCase();
       const tierLbl = r.tierLabel || (tierKey === 'UNRANKED' ? '언랭' : '');
       const lpTxt = tierKey !== 'UNRANKED' && r.lp != null ? (r.lp + ' LP') : '';
-      return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" data-name="${esc(r.name)}"
+      return `<div class="lobby-row" data-side="${esc(r.side)}" data-idx="${r.idx}" data-name="${esc(r.name)}" data-match-key="${esc(r.matchKey || '')}"${r.unassigned ? ' data-unassigned="1"' : ''}
                    data-tier="${esc(tierKey)}" data-tier-label="${esc(tierLbl)}"
                    data-main="${esc(mainKey)}" data-sub="${esc(subStack.join(','))}" role="button" tabindex="0">
         <span class="rr-team" aria-hidden="true"></span>
