@@ -1064,7 +1064,7 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
     status = _s(gui.get("status") or "", 120)
     phase = _phase_of(status)
     # [v84.42.12b FixCode-0069] 밴픽창에서는 아리 프리셋도 포지션 순 정렬
-    _champ_select = phase == "CHAMPSELECT"
+    _champ_select = phase in ("CHAMPSELECT", "INGAME")  # [FixCode-0126] 인게임에서도 밴픽창과 같은 포지션 순 정렬 유지
     blue = team_json("blue", gui.get("blue"), pos_view=pos_view, ahri_lobby=_ahri_lobby,
                      champ_select=_champ_select, lock_champ=lock_champ, **kw)
     red = team_json("red", gui.get("red"), pos_view=pos_view, ahri_lobby=_ahri_lobby,

@@ -783,8 +783,9 @@
     if (!S.manualDirty) return;
     const phase = String((snap.app && snap.app.phase) || '').toUpperCase();
     // [FixCode-0121] 더미 미리보기(preview)는 phase가 OFFLINE/IDLE로 내려와도 수동 배치를 유지한다
+    // [FixCode-0126] 인게임(INGAME)에서도 밴픽창처럼 수동 배치를 고정한다 — 자동 초기화는 비-preview OFFLINE/IDLE만
     const preview = !!(snap.app && snap.app.preview === true);
-    if (phase === 'INGAME' || (!preview && (phase === 'OFFLINE' || phase === 'IDLE'))) { resetManual(); return; }
+    if (!preview && (phase === 'OFFLINE' || phase === 'IDLE')) { resetManual(); return; }
     const alive = new Set();
     ['blue', 'red'].forEach((side) => {
       (((snap.teams || {})[side] || {}).slots || []).forEach((s) => {
