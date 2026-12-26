@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.19b"
+CURRENT_VERSION = "84.45.20b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19568,7 +19568,7 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                 best.append(ent)
                 if len(best) >= 3: break
         # [v84.38.04b id 393] 아리 프리셋: 최근 내전 100판 + 최근 랭크(솔랭+자랭) 100판
-        #   합산 20판 이상 챔피언 최대 10개, 승률 포함.
+        #   합산 15판 이상 챔피언 최대 10개, 승률 포함. [v84.45.20b FixCode-0138]
         # [v84.38.05b source 406] 랭크 목록은 아리 프리셋 전용 수집(AHRI_RANK100 시트)에서
         #   읽는다 — 공통 계층이 아니며 유미 프리셋 모스트/고승률에는 쓰지 않는다.
         ahri = []
@@ -19596,7 +19596,7 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
                 _n = int(c.get("count") or c.get("games") or 0)
                 _a["n"] += _n
                 _a["w"] += int(c.get("wins") or round(_n * float(c.get("wr") or 0) / 100.0))
-        for c in sorted([c for c in _agg.values() if c["n"] >= 20],
+        for c in sorted([c for c in _agg.values() if c["n"] >= 15],
                         key=lambda c: (-c["n"], -(c["w"]/c["n"]), c["name"]))[:10]:
             ent = _web_champ_brief(c["name"], icon_base)
             ent.update({"games": c["n"], "count": c["n"], "wins": c["w"],
@@ -19605,8 +19605,8 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
         # 🦊 [v84.42.01b FixCode-0057] 아리 프리셋 매치업 팝업 POINT PICKS 개편(최대 5칸).
         #   맨 앞 초록(원챔) = 최근 내전 10판 + 최근 랭크 10판 합산에서 동일 챔프
         #   비율 > 51% (분모 = 실제 있는 판수 합산, 최소 표본 제한 없음, 20판 미만도
-        #   포함, 노란 조건과 겹치면 초록 우선) → 노란 = 100+100 합산 20판↑·
-        #   원시 승률 55%↑ 판수순→승률순 → 일반 = 20판↑ 나머지 같은 정렬.
+        #   포함, 노란 조건과 겹치면 초록 우선) → 노란 = 100+100 합산 15판↑·
+        #   원시 승률 55%↑ 판수순→승률순 → 일반 = 15판↑ 나머지 같은 정렬. [FixCode-0138]
         #   초록이 없으면 노란→일반으로 앞에서부터 5칸을 채운다. 유미 프리셋은
         #   기존 most/best 그대로라 이 배열을 쓰지 않는다.
         _rank_recent10 = (s.get("ahri_rank_recent10") if isinstance(s, dict) else None)
@@ -19655,11 +19655,11 @@ def _web_member_details(blue_rows, red_rows, icon_base="assets/champs",
             return ent
         ahri_picks = []
         if _green_key:
-            # 표시 수치는 100+100 원본(_agg, 20판 필터 전)에서, 없으면 최근 10+10 합산으로
+            # 표시 수치는 100+100 원본(_agg, 15판 필터 전)에서, 없으면 최근 10+10 합산으로
             ahri_picks.append(_pick_ent(_agg.get(_green_key) or _recent_cnt[_green_key],
                                         "green"))
         _cand20 = sorted([c for c in _agg.values()
-                          if c["n"] >= 20 and c["name"] != _green_key],
+                          if c["n"] >= 15 and c["name"] != _green_key],
                          key=lambda c: (-c["n"], -(c["w"] / c["n"]), c["name"]))
         _yellow = [c for c in _cand20 if c["w"] * 100 >= 55 * c["n"]]
         _yellow_keys = {c["name"] for c in _yellow}
