@@ -1903,8 +1903,9 @@
   //  그룹 규칙뿐이고, 그룹 안에서는 내부티어 높은 순으로만 정렬한다.
   //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
   //  표시 모드(아리/내부)와 무관하게 내부티어 기준이다(FixCode-0084 유지).
-  // [v84.45.11b FixCode-0129] 정렬 토글 — 기본 티어순(FixCode-0099 현행),
-  //  팀순은 그룹 규칙 공통 유지 + 그룹 안에서 blue 0~4 → red 0~4 → spec.
+  // [v84.45.11b FixCode-0129] 정렬 토글 — 기본 티어순, 팀순.
+  // [v84.45.19b FixCode-0137] 티어순은 그룹 분리 없이 전체 내부티어 높은 순,
+  //  팀순은 팀 없는 인원(spec) → blue 0~4 → red 0~4.
   const LOBBY_SORT_KEY = 'squad_lobby_sort_v1';
   function lobbySortMode() {
     if (S.lobbySort !== 'team' && S.lobbySort !== 'tier') {
@@ -1913,17 +1914,16 @@
     return S.lobbySort;
   }
   function lobbySideRank(r) {
-    return r && r.side === 'blue' ? 0 : (r && r.side === 'red' ? 1 : 2);
+    // [v84.45.19b FixCode-0137] 팀순: 팀 없는 인원 0 · 블루 1 · 레드 2
+    return r && r.side === 'blue' ? 1 : (r && r.side === 'red' ? 2 : 0);
   }
   function lobbySort(a, b, info) {
     if (lobbySortMode() === 'team') {
-      return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
-        || (lobbySideRank(a) - lobbySideRank(b))
+      return (lobbySideRank(a) - lobbySideRank(b))
         || ((Number(a.idx) || 0) - (Number(b.idx) || 0))
         || (internalRankOf(a) - internalRankOf(b));
     }
-    return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
-      || (internalRankOf(a) - internalRankOf(b))
+    return (internalRankOf(a) - internalRankOf(b))
       || ((a.side === 'blue' ? 0 : 1) - (b.side === 'blue' ? 0 : 1))
       || ((Number(a.idx) || 0) - (Number(b.idx) || 0));
   }
