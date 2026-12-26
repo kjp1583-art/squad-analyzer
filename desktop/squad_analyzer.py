@@ -14094,8 +14094,7 @@ def _brief_pro_ai_comment(payload, who=""):
 
 def _brief_objective_call(ctx, objective, who=""):
     """오브젝트 직전 짧은 콜 문장 — 권한 없으면 빈 문자열."""
-    if _brief_preset() == "normal":
-        return ""                     # 🎙 [v84.40.8b FixCode-0009] 유미(일반) 프리셋 — 인게임 오브젝트 콜 제외
+    # 🎙 [2026-12-26] FixCode-0009 해제 — 유미(일반) 프리셋도 오브젝트 콜을 쓴다(아리 프리셋만 백지 유지)
     if _brief_preset_off():
         return ""                     # 🗣 [아리 요청 5] 아리 프리셋 = 백지 — 오브젝트 콜도 만들지 않는다
     try:
@@ -14186,7 +14185,7 @@ def _ingame_objective_tick(game_id=None, blue=None, red=None, game_seq=0, phase=
        권한(스해분PRO 토큰·호스트 키)이 없으면 스레드조차 띄우지 않고 'off'."""
     try:
         if not bool(APP_CONFIG.get("ingame_tts_briefing", True)): return "off"
-        if _brief_preset() == "normal": return "preset-normal-off"   # 🎙 [FixCode-0009] 유미 프리셋 오브젝트 콜 제외
+        # 🎙 [2026-12-26] FixCode-0009 해제 — 유미(일반) 프리셋 오브젝트 콜 다시 허용(아리 프리셋만 차단)
         if _brief_preset_off(): return "preset-off"   # 🗣 [아리 요청 5] 아리 프리셋 = 오브젝트 콜 없음
         if _voice_vol("brief_volume") <= 0: return "off"
         if not _brief_has_ai_access(): return "off"

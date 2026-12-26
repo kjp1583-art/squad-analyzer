@@ -1180,6 +1180,67 @@ class BriefPresetTest(unittest.TestCase):
             self.assertIn("_brief_preset_off()", seg, fn_name)
             self.assertLess(seg.index("_brief_preset_off()"), seg.index("_voice_vol"), fn_name)
 
+    def _objective_tick_ns(self, preset):
+        ns = self._ns(preset)
+        ns["APP_CONFIG"].update({"ingame_tts_briefing": True})
+        started = []
+
+        class _FakeThread:
+            def __init__(self, target=None, args=(), daemon=None, **kw):
+                started.append(args)
+
+            def start(self):
+                pass
+
+        ns.update({
+            "_voice_vol": lambda k, v=None: 100,
+            "_brief_has_ai_access": lambda: True,
+            "_brief_game_key": lambda gid, blue, red, seq=0: "id:%s" % gid,
+            "_OBJ_GUARD": threading.Lock(),
+            "_OBJ_STATE": {"pending": False, "last_try": 0.0},
+            "_ingame_objective_worker": lambda key: None,
+            "threading": types.SimpleNamespace(Thread=_FakeThread),
+            "time": time,
+        })
+        exec(self._fn("_ingame_objective_tick"), ns)
+        return ns, started
+
+    def test_normal_preset_allows_objective_call(self):
+        # [2026-12-26] FixCode-0009 해제 — 유미(일반) 프리셋도 오브젝트 콜 문장을 만든다
+        ns = self._ns("normal")
+        seen = []
+        ns.update({
+            "INGAME_OBJ_CALL_MAX_CHARS": 90,
+            "_brief_pro_payload": lambda ctx, **kw: (seen.append(kw.get("event")), {"event": "objective"})[1],
+            "_brief_pro_ai_comment": lambda pl, who="": "드래곤 30초 뒤, 미드 밀고 먼저 와드 박고 합류해요.",
+        })
+        exec(self._fn("_brief_objective_call"), ns)
+        self.assertEqual(ns["_brief_objective_call"]({}, {"type": "dragon", "seconds": 30}),
+                         "드래곤 30초 뒤, 미드 밀고 먼저 와드 박고 합류해요.")
+        self.assertEqual(seen, ["objective"], "일반 프리셋이면 서버/로컬 AI 경로까지 간다")
+
+    def test_ahri_preset_keeps_objective_call_blocked(self):
+        # 아리(백지) 프리셋은 계속 막힌다 — AI 경로를 아예 타지 않는다
+        ns = self._ns("ahri")
+        called = []
+        ns.update({
+            "INGAME_OBJ_CALL_MAX_CHARS": 90,
+            "_brief_pro_payload": lambda ctx, **kw: called.append("payload") or {},
+            "_brief_pro_ai_comment": lambda pl, who="": called.append("comment") or "아리 콜",
+        })
+        exec(self._fn("_brief_objective_call"), ns)
+        self.assertEqual(ns["_brief_objective_call"]({}, {"type": "dragon"}), "")
+        self.assertEqual(called, [])
+
+    def test_normal_preset_objective_tick_runs_and_ahri_stays_off(self):
+        # [2026-12-26] FixCode-0009 해제 — 일반 프리셋은 스레드를 띄우고, 아리 프리셋은 'preset-off'
+        ns, started = self._objective_tick_ns("normal")
+        self.assertEqual(ns["_ingame_objective_tick"](7, [], [], 1), "started")
+        self.assertEqual(started, [("id:7",)])
+        ns_ahri, started_ahri = self._objective_tick_ns("ahri")
+        self.assertEqual(ns_ahri["_ingame_objective_tick"](7, [], [], 1), "preset-off")
+        self.assertEqual(started_ahri, [])
+
     def test_drawer_ui_and_dirty_fields(self):
         self.assertIn('id="briefSeg"', self.html)
         self.assertIn('data-brief="normal"', self.html)
@@ -7129,8 +7190,11 @@ class Build38161bTest(unittest.TestCase):
         self.assertEqual((st["briefPreset"], st["displayPreset"]), ("ahri", "yumi"))
 
     def test_40_8b_fixcode_0009_0017(self):
-        # FixCode-0009 유미(일반) 프리셋 오브젝트 콜 제외
-        self.assertIn('if _brief_preset() == "normal": return "preset-normal-off"', self.src)
+        # [2026-12-26] FixCode-0009 해제 — 유미(일반) 프리셋 오브젝트 콜 제외 가드를 걷어낸다
+        self.assertNotIn('if _brief_preset() == "normal": return "preset-normal-off"', self.src)
+        oc = self._fn("_brief_objective_call")
+        self.assertNotIn('_brief_preset() == "normal"', oc)
+        self.assertIn("_brief_preset_off()", oc)
         # FixCode-0010 브리핑 하위 탭 다중 선택('전체' 단독)
         self.assertIn("function briefSel()", self.pjs)
         self.assertIn("cur.concat(k)", self.pjs)
