@@ -685,8 +685,10 @@
     el.addEventListener('pointercancel', (e) => finish(e, true));
   }
   // [v84.43.13b FixCode-0114] 리스트(미배치·관전자 회색 행) → 카드 Drag&Drop.
-  //   행은 buildLobby가 다시 그리므로 #lobbyList 위임으로 받는다. 카드에 있는 멤버
-  //   행(data-side blue/red)은 중복 배치 방지를 위해 드래그 대상이 아니다.
+  //   행은 buildLobby가 다시 그리므로 #lobbyList 위임으로 받는다.
+  // [v84.45.01b FixCode-0119] 블루/레드 색 있는 행도 카드로 드래그 허용(A안 스왑):
+  //   spec 행은 applyManualInsert, blue/red 행은 카드↔카드 applyManualDrag 재사용
+  //   (빈칸 이동·차 있는 칸 스왑·자기 칸 무시·중복 0건). proUser 가드 없음.
   function bindLobbyDrag() {
     const list = $('#lobbyList');
     if (!list || list._dragBound) return;
@@ -694,8 +696,11 @@
     list.addEventListener('pointerdown', (e) => {
       if (e.button != null && e.button !== 0) return;
       const row = e.target.closest ? e.target.closest('.lobby-row') : null;
-      if (!row || row.dataset.side !== 'spec' || !row.dataset.name) return;
+      if (!row || !row.dataset.name) return;
+      if (row.dataset.side !== 'spec' && row.dataset.side !== 'blue'
+          && row.dataset.side !== 'red') return;
       dragState = { el: row, kind: 'list', name: row.dataset.name,
+                    side: row.dataset.side, idx: Number(row.dataset.idx || 0),
                     x0: e.clientX, y0: e.clientY, active: false, target: null };
     });
     list.addEventListener('pointermove', (e) => {
@@ -733,8 +738,13 @@
       radarHover(null);
       armSuppressNextClick();                  // 드래그 뒤 합성 click 1회 차단
       if (cancelled || !st.target) return;     // 무효 드롭 no-op
-      applyManualInsert(st.name, st.target.dataset.side,
+      if (st.side === 'blue' || st.side === 'red') {
+        applyManualDrag(st.side, st.idx, st.target.dataset.side,
                         Number(st.target.dataset.idx || 0));
+      } else {
+        applyManualInsert(st.name, st.target.dataset.side,
+                          Number(st.target.dataset.idx || 0));
+      }
     };
     list.addEventListener('pointerup', () => finish(false));
     list.addEventListener('pointercancel', () => finish(true));
