@@ -220,6 +220,7 @@
               modalKind: null, sig: '',
               gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
               lane: null, laneMain: false,          // [15차 id 229] 대기실 라인 탭 · 주라인 탭
+              lobbySort: null,                      // [v84.45.11b FixCode-0129] 정렬 토글(티어순 기본·팀순, localStorage 기억)
               abcScope: 'A',                        // [v84.38.14b id 455-2] 아리 프리셋 A/B/C 기준
               collapsed: false, radarHover: null, radarPick: null };
   const $ = (s, r = document) => r.querySelector(s);
@@ -1901,11 +1902,37 @@
   //  그룹 규칙뿐이고, 그룹 안에서는 내부티어 높은 순으로만 정렬한다.
   //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
   //  표시 모드(아리/내부)와 무관하게 내부티어 기준이다(FixCode-0084 유지).
+  // [v84.45.11b FixCode-0129] 정렬 토글 — 기본 티어순(FixCode-0099 현행),
+  //  팀순은 그룹 규칙 공통 유지 + 그룹 안에서 blue 0~4 → red 0~4 → spec.
+  const LOBBY_SORT_KEY = 'squad_lobby_sort_v1';
+  function lobbySortMode() {
+    if (S.lobbySort !== 'team' && S.lobbySort !== 'tier') {
+      S.lobbySort = memoRead(LOBBY_SORT_KEY) === 'team' ? 'team' : 'tier';
+    }
+    return S.lobbySort;
+  }
+  function lobbySideRank(r) {
+    return r && r.side === 'blue' ? 0 : (r && r.side === 'red' ? 1 : 2);
+  }
   function lobbySort(a, b, info) {
+    if (lobbySortMode() === 'team') {
+      return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
+        || (lobbySideRank(a) - lobbySideRank(b))
+        || ((Number(a.idx) || 0) - (Number(b.idx) || 0))
+        || (internalRankOf(a) - internalRankOf(b));
+    }
     return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
       || (internalRankOf(a) - internalRankOf(b))
       || ((a.side === 'blue' ? 0 : 1) - (b.side === 'blue' ? 0 : 1))
       || ((Number(a.idx) || 0) - (Number(b.idx) || 0));
+  }
+  function markLobbySort() {
+    const mode = lobbySortMode();
+    $$('#lobbySort .lsort-btn').forEach((b) => {
+      const on = b.dataset.lobbySort === mode;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
   function lobbyRows() {
     const info = lobbyCardInfo();
@@ -1987,6 +2014,7 @@
         : rows.length + '명 / ' + shown.total + '명';
     }
     markLaneTabs();
+    markLobbySort();   // [v84.45.11b FixCode-0129]
     const filtered = shown.mode !== 'all';
     // 필터로 인원이 줄어도 줄 높이는 그대로 — 필터 전 10명 줄 높이를 재서 고정한다(늘어나거나 눌리지 않게)
     if (!filtered && rows.length) {
@@ -1999,7 +2027,7 @@
       if (h > 20) box.style.setProperty('--lrow-h', h.toFixed(1) + 'px');
     }
     box.classList.toggle('is-filtered', filtered);
-    const sig = JSON.stringify([rows, filtered, f, ahriPresetOn(), lobbyTierInner()]);
+    const sig = JSON.stringify([rows, filtered, f, ahriPresetOn(), lobbyTierInner(), lobbySortMode()]);
     if (box._sig === sig) return;
     box._sig = sig;
     if (!rows.length) {
@@ -3133,6 +3161,18 @@
         } else {
           S.lane = laneSel().lane === b.dataset.lane ? null : b.dataset.lane;   // 라인은 하나만 · 재클릭 = 해제
         }
+        buildLobby();
+      });
+    }
+
+    const sortBox = $('#lobbySort');
+    if (sortBox && !sortBox._bound) {
+      sortBox._bound = true;
+      sortBox.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-lobby-sort]');
+        if (!b) return;
+        S.lobbySort = b.dataset.lobbySort === 'team' ? 'team' : 'tier';
+        memoWrite(LOBBY_SORT_KEY, S.lobbySort);   // [v84.45.11b FixCode-0129] 선택 기억
         buildLobby();
       });
     }

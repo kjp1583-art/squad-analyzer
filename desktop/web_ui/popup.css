@@ -344,6 +344,16 @@
   font-size:calc(10px * var(--fs)); color:var(--mut)}
 .lobby-head b{color:var(--text); font-size:calc(12px * var(--fs)); font-weight:800}
 .lobby-head span{color:var(--cyan); font-weight:800}
+/* [v84.45.11b FixCode-0129] 정렬 토글 — 헤더 오른쪽 세그먼트(티어순·팀순) */
+.lobby-sort{margin-left:auto; display:flex; gap:2px}
+.lsort-btn{appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(9.4px * var(--fs)); color:var(--sub); line-height:1; letter-spacing:-.2px;
+  background:color-mix(in srgb, var(--bg) 55%, transparent); border:1px solid var(--line);
+  border-radius:999px; padding:4px 8px; white-space:nowrap;
+  transition:color .14s ease, background .14s ease, border-color .14s ease}
+.lsort-btn:hover{color:var(--text); border-color:color-mix(in srgb, var(--cyan) 40%, var(--line))}
+.lsort-btn.is-on{color:var(--cyan); border-color:color-mix(in srgb, var(--cyan) 70%, var(--line));
+  background:color-mix(in srgb, var(--cyan) 14%, transparent)}
 .lobby-list{display:flex; flex-direction:column; gap:5px; flex:1 1 auto; min-height:0}
 /* 🎯 [15차 id 229] 하위 탭 6개 — 라인 5개는 하나만, '주라인'만 겹쳐 켜기 */
 .lobby-subtabs{display:flex; gap:3px; flex:0 0 auto; padding:0 1px}
