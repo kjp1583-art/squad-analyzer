@@ -1476,6 +1476,8 @@
     setText($('#appVersion'), (app.version ? 'v' + app.version : '') + _ahriAsOf);
     document.title = '스쿼드해체분석기' + (app.version ? ' [v' + app.version + ']' : '');
     setText($('#lcuStatus'), app.status || '');
+    const lcuBox = $('.topright .lcu');  // [v84.45.13b FixCode-0131] 미리보기에서 LCU 줄 숨김
+    if (lcuBox) lcuBox.style.display = (app.preview === true) ? 'none' : '';
     const dot = $('#lcuDot');
     if (dot) {
       dot.classList.remove('idle', 'warn');

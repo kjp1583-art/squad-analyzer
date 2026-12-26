@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.12b"
+CURRENT_VERSION = "84.45.13b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -670,7 +670,7 @@ try:
 except Exception: pass
 
 gui_data = {
-    "status": "📡 LCU 시스템 탐색 중...",
+    "status": "",  # [v84.45.13b FixCode-0131] 초기 placeholder 제거
     "bans": "🚫 10밴 현황: 대기 중",
     "blue": [], "red": [], "spectators": [],
     "pos_synergy": " - 특이사항 없음 (안정적)",
@@ -20161,7 +20161,6 @@ def _web_demo_overlay(snap):
     if _dump:
         _app0 = dict(out.get("app") or {})
         _app0["preview"] = True
-        _app0["bans"] = "🧪 테스트 빌드 미리보기 — 전체 클랜 동적 선발 10명"
         _app0["pro"] = True
         out["app"] = _app0
         if not out.get("ghost"):
@@ -20303,7 +20302,6 @@ def _web_demo_overlay(snap):
         pass
     _app = dict(out.get("app") or {})
     _app["preview"] = True
-    _app["bans"] = "🧪 테스트 빌드 미리보기 — 정적 스냅샷 폴백(캐시 없음)"
     # 👻 [v84.38.14b id 456] 테스트 빌드 미리보기에서도 고스트밴픽왕을 활성 상태로 보여 준다.
     #    (24차 id 325~328 의 '미구독 잠금 상태로 강제' 를 걷어냈다 — demo_state 의 ghost 데이터를 그대로 쓴다)
     _app["pro"] = True
