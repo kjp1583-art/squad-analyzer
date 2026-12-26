@@ -53,7 +53,17 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   background:linear-gradient(180deg, color-mix(in srgb, var(--card) 92%, transparent), color-mix(in srgb, var(--bg) 80%, transparent));
   border:1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*26px) color-mix(in srgb, var(--accent) 18%, transparent);
-  overflow:hidden}
+  overflow:visible}
+/* [v84.45.21b FixCode-0139] 초대 1버튼 + 호버 드롭다운(팀초대·호출자초대) */
+.invite-menu{position:relative; display:inline-flex; align-items:center}
+.invite-dd{position:absolute; top:100%; left:0; z-index:130; display:none; flex-direction:column; gap:2px; padding:4px;
+  background:var(--card); border:1px solid var(--line-strong); border-radius:10px; box-shadow:0 14px 36px rgba(0,0,0,.42)}
+.invite-menu:hover .invite-dd,.invite-menu:focus-within .invite-dd{display:flex}
+.invite-item{position:relative; appearance:none; border:0; background:transparent; cursor:pointer; text-align:left;
+  font-family:inherit; font-size:calc(12.5px * var(--fs)); font-weight:700; letter-spacing:.1px;
+  color:color-mix(in srgb, var(--accent) 78%, var(--text)); padding:7px 11px; border-radius:9px; white-space:nowrap;
+  transition:color .18s ease, background .18s ease}
+.invite-item:hover,.invite-item:focus-visible{color:var(--accent-h); background:color-mix(in srgb, var(--accent) 10%, transparent)}
 .tab{position:relative; appearance:none; border:0; background:transparent; cursor:pointer;
   font-family:inherit; font-size:calc(12.5px * var(--fs)); font-weight:700; letter-spacing:.1px;
   color:color-mix(in srgb, var(--accent) 78%, var(--text)); padding:7px 11px; border-radius:9px;

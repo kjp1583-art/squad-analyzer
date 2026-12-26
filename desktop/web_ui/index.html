@@ -22,9 +22,13 @@
     </div>
 
     <nav class="tabs" id="tabs" aria-label="주요 기능">
-      <button class="tab" data-nav="invite">팀초대</button>
-      <span class="tab-flame" aria-hidden="true"></span>
-      <button class="tab" data-nav="called">호출자초대</button>
+      <div class="invite-menu" id="inviteMenu">
+        <button class="tab invite-btn" type="button" aria-haspopup="menu" aria-expanded="false">초대</button>
+        <div class="invite-dd" role="menu">
+          <button type="button" class="invite-item" data-nav="invite" role="menuitem">팀초대</button>
+          <button type="button" class="invite-item" data-nav="called" role="menuitem">호출자초대</button>
+        </div>
+      </div>
       <span class="tab-flame" aria-hidden="true"></span>
       <button class="tab" data-nav="scrim">내전진행</button>
       <span class="tab-flame" aria-hidden="true"></span>
