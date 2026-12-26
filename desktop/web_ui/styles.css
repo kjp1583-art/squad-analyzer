@@ -829,6 +829,19 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
 .scrim-log{margin:2px 0 0; padding:9px 11px; max-height:170px; overflow:auto; white-space:pre-wrap; word-break:break-word;
   font-family:"Squad Tech",var(--ff); font-size:calc(10px * var(--fs)); line-height:1.55; color:var(--sub);
   background:var(--bg); border:1px solid var(--line); border-radius:10px}
+/* 내전진행 통합 — 팀장 2인 뽑기 + 참가자 선택 섹션 */
+.scrim-sec{display:flex; flex-direction:column; gap:6px; padding:10px 12px; border-radius:12px;
+  border:1px solid var(--line-strong); background:color-mix(in srgb, var(--card) 70%, transparent)}
+.scrim-sec-head{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
+.scrim-sec-head b{font-size:calc(12px * var(--fs)); font-weight:900; color:var(--text)}
+.scrim-sec-head span{font-size:calc(10px * var(--fs)); color:var(--sub); line-height:1.5; word-break:keep-all}
+.scrim-cap-btn{display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left;
+  appearance:none; cursor:pointer; font-family:inherit; color:var(--text); background:var(--card);
+  border:1px solid var(--line-strong); border-radius:11px; padding:10px 13px; transition:.15s}
+.scrim-cap-btn:hover{border-color:var(--accent); background:var(--raised)}
+.scrim-cap-btn b{font-size:calc(12px * var(--fs)); font-weight:900}
+.scrim-cap-btn span{font-size:calc(10px * var(--fs)); color:var(--sub); line-height:1.5; word-break:keep-all}
+.scrim-cap-btns{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
 /* 팀뽑선정 — 결과 */
 .tp-caps{display:flex; align-items:center; justify-content:center; gap:14px; padding:8px 0}
 .tp-cap{display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0}
