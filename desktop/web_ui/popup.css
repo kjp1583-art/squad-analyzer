@@ -2258,3 +2258,9 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
 @media (max-width:1400px){
   .mpop-sublanes .mpop-lane{flex-basis:44px; width:44px; max-width:44px}
 }
+
+/* [v84.45.17b FixCode-0135] 고스트 오버레이 */
+.ghost-overlay{position:fixed; right:18px; top:72px; width:340px; max-height:70vh; z-index:40; display:flex; flex-direction:column; background:var(--card,#1b1f2b); border:1px solid var(--line,#2a3042); border-radius:14px; padding:8px; box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.ghost-overlay[hidden]{display:none}
+.ghost-overlay.is-top{z-index:999}
+.ghost-overlay-bar{cursor:move; font-size:12px; font-weight:700; padding:2px 4px 6px; user-select:none}

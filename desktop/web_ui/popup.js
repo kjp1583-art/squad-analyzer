@@ -3068,6 +3068,7 @@
     S.snap = snap;
     applyInitialTab();                            // [14차 id 213-2·3] 처음 시작 기본 탭
     autoGhostPhase(snap);                         // [v84.45.12b FixCode-0130] 밴픽 자동 오픈·전환
+    syncGhostOverlay(snap);                       // [v84.45.17b FixCode-0135]
     const names = new Set((snap.lobby || []).map((r) => r.name));
     // [FixCode-0115] 카드 호버 이름이 인원 리스트에 없어도 members·카드 슬롯에 있으면
     //   폴링마다 지우지 않는다(카드 호버 그래프 표기가 1초 만에 사라지는 경로 차단).
@@ -3085,7 +3086,7 @@
       displayPreset(), abcScope(), !!(snap.app && snap.app.pro),
       snap.app ? [snap.app.phase, snap.app.draftTurn] : null,   // [v84.45.12b FixCode-0130]
       // [v84.40.10b FixCode-0021 · 원 FixCode-0006] 설정 저장만으로 스냅샷이 와도 브리핑 탭이 즉시 다시 그려지게
-      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon, snap.settings.posView] : null,
+      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon, snap.settings.posView, snap.settings.ghostOverlay, snap.settings.ghostOverlayTop] : null,
     ]);
     const changed = sig !== S.sig;
     S.sig = sig;
@@ -3127,6 +3128,38 @@
   // 👻 [v84.45.12b FixCode-0130] 고스트 밴픽왕 구독 시 밴픽 진입 때 탭 자동 오픈(1회) +
   //    밴/픽 차례(draftTurn)가 바뀔 때 추천 하위 탭 자동 전환. 저장된 탭은 덮어쓰지 않고,
   //    밴픽 중 사용자가 다른 탭을 누르면 그대로 존중한다(자동 오픈은 진입 때 한 번만).
+  // [v84.45.17b FixCode-0135] 오버레이: web_ghost_overlay ON && proUser && CHAMPSELECT 한정, 기존 ghost 카드 재사용
+  function ghostOverlayActive(snap) {
+    const st = (snap && snap.settings) || {};
+    const app = (snap && snap.app) || {};
+    return !!st.ghostOverlay && proUser() && app.phase === 'CHAMPSELECT';
+  }
+  function syncGhostOverlay(snap) {
+    const box = $('#ghostOverlay');
+    if (!box) return;
+    const on = ghostOverlayActive(snap);
+    box.hidden = !on;
+    if (!on) return;
+    const st = (snap && snap.settings) || {};
+    box.classList.toggle('is-top', !!st.ghostOverlayTop);
+    renderGhost(snap && snap.ghost);
+    const src = $('#ghostPanel'), dst = $('#ghostOverlayPanel');
+    if (src && dst && dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML;
+    bindGhostOverlayDrag(box);
+  }
+  function bindGhostOverlayDrag(box) {
+    const bar = $('#ghostOverlayBar');
+    if (!bar || bar._dragBound) return;
+    bar._dragBound = true;
+    bar.addEventListener('pointerdown', (e) => {
+      const r = box.getBoundingClientRect();
+      const dx = e.clientX - r.left, dy = e.clientY - r.top;
+      const move = (ev) => { box.style.left = (ev.clientX - dx) + 'px'; box.style.top = (ev.clientY - dy) + 'px'; box.style.right = 'auto'; };
+      const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+    });
+  }
   function autoGhostPhase(snap) {
     const app = (snap && snap.app) || {};
     if (app.phase !== 'CHAMPSELECT') {

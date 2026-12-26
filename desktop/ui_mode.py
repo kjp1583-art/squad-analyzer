@@ -52,6 +52,7 @@ SETTING_KEYS = (
     "win_preset", "coach_token", "coach_token_clear",
     # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘)
     "web_start_tab",
+    "web_ghost_overlay", "web_ghost_overlay_top",  # [v84.45.17b FixCode-0135]
 )
 
 # 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값).
@@ -112,6 +113,8 @@ RESET_SETTINGS = {
     "brief_cannon": True, "brief_crab": True, "brief_grub": True,
     "brief_herald": True, "brief_baron": True, "brief_dragon": True,
     "web_start_tab": "auto",      # 🧭 [22차 id 275] 시작 탭도 '기본값으로 돌아가기'에 포함된다
+    "web_ghost_overlay": False,   # [v84.45.17b FixCode-0135]
+    "web_ghost_overlay_top": False,  # [v84.45.17b FixCode-0135]
 }
 VOICE_PACKS = ("default", "ari", "hee", "winter")
 # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 간격 — 5~60초, 5초 단위, 기본 30초
@@ -266,7 +269,8 @@ def clean_settings(patch):
             out[k] = str(v or "")[:20000]
         elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art", "web_yuumi_art",
                    "web_ahri_bgm_paused", "web_yuumi_bgm_paused", "web_memo_open",
-                   "web_hide_synergy", "web_hide_radar"):
+                   "web_hide_synergy", "web_hide_radar",
+                   "web_ghost_overlay", "web_ghost_overlay_top"):
             b = _bool(v)
             if b is None:
                 dropped.append(str(k))

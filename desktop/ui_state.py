@@ -569,6 +569,8 @@ def settings_json(cfg, mode="web"):
         # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘).
         #   'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값)이다.
         "startTab": _start_tab_json(cfg.get("web_start_tab")),
+        "ghostOverlay": bool(cfg.get("web_ghost_overlay", False)),  # [v84.45.17b FixCode-0135]
+        "ghostOverlayTop": bool(cfg.get("web_ghost_overlay_top", False)),  # [v84.45.17b FixCode-0135]
         # 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 — 값은 내려보내지 않고 '등록 여부·끝 4자리'만(화면 노출 최소화)
         "pro": _pro_info(cfg.get("coach_token")),
     }

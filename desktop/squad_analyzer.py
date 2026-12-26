@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.16b"
+CURRENT_VERSION = "84.45.17b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -421,6 +421,8 @@ def load_config():
                    "web_pos_view": True,       # 대기실 모스트: 현재 포지션(True) / 전체 라인(False)
                    # 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto'=마지막에 보던 탭 / lobby·synergy·ghost·memo·none(닫힘)
                    "web_start_tab": "auto",
+                   "web_ghost_overlay": False,  # [v84.45.17b FixCode-0135] 고스트 오버레이 기본 꺼짐
+                   "web_ghost_overlay_top": False,  # [v84.45.17b FixCode-0135] 항상 위 기본 꺼짐
                    # 🖥 [2026-12-16 아리 요청 4] 우측 패널 개별 숨김 — 설정창이 아니라 패널의 작은 버튼으로 접는다.
                    "web_hide_synergy": False,  # 고승률 시너지·역시너지 경보·적팀 인간상성 3패널(+말풍선) 접음
                    "web_hide_radar": False,    # 라인 전투력 레이더 카드 접음
@@ -20665,7 +20667,8 @@ def _web_apply_settings(patch, save=True):
             APP_CONFIG[_k] = str(_v or "")[:20000]  # [v84.41.17b FixCode-0048]
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
                     "web_pos_view", "web_frameless", "web_ahri_bgm_paused", "web_yuumi_bgm_paused",
-                    "web_memo_open", "web_hide_synergy", "web_hide_radar"):
+                    "web_memo_open", "web_hide_synergy", "web_hide_radar",
+                    "web_ghost_overlay", "web_ghost_overlay_top"):
             # 🖥 [아리 요청 4] 우측 패널 숨김 상태(시너지·상성 3패널 / 라인 전투력)도 config.json 에 기억한다
             # 🖼 [22차 id 279] web_side_art 는 위에서 '켠 횟수'까지 함께 처리한다
             APP_CONFIG[_k] = _v

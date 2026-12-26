@@ -188,6 +188,11 @@
         <div class="side-view" id="viewGhost" hidden>
           <div class="ghost-panel" id="ghostPanel"></div>
         </div>
+        <!-- [v84.45.17b FixCode-0135] 고스트 오버레이: 기존 ghost 카드 재사용, proUser+CHAMPSELECT 한정 -->
+        <div class="ghost-overlay" id="ghostOverlay" hidden>
+          <div class="ghost-overlay-bar" id="ghostOverlayBar"><span>고스트 밴픽왕 오버레이</span></div>
+          <div class="ghost-panel" id="ghostOverlayPanel"></div>
+        </div>
 
         <!-- 시너지 정보 뷰 (기존) -->
         <div class="side-view" id="viewSynergy" hidden>
@@ -478,6 +483,13 @@
           <button data-start="memo">메모</button>
           <button data-start="none">없음(닫힘)</button>
         </div>
+      </section>
+
+      <!-- [v84.45.17b FixCode-0135] 고스트 오버레이 표시·데이터 탭 기본 OFF -->
+      <section class="set-block" data-set-tab="display">
+        <h3>고스트 밴픽왕 오버레이</h3>
+        <label class="switch-row"><span>밴픽 중 오버레이 표시 (스해분PRO)</span><input type="checkbox" id="setGhostOverlay"><i class="switch"></i></label>
+        <label class="switch-row"><span>항상 위에 표시</span><input type="checkbox" id="setGhostOverlayTop"><i class="switch"></i></label>
       </section>
 
       <!-- [v84.42.19b FixCode-0076] '표시·데이터' 순서: 표시 데이터 프리셋 → 시작 시 오른쪽 화면 탭 → 대기실 모스트.

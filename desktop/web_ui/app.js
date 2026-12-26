@@ -54,7 +54,7 @@
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
     animation: true, sideArt: false, yuumiArt: false, ahriBgmPaused: false, yuumiBgmPaused: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
-    minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
+    minimapVolume: 100, objBriefVolume: 100, startTab: 'auto', ghostOverlay: false, ghostOverlayTop: false,
     briefCannon: true, briefCrab: true, briefGrub: true, briefHerald: true, briefBaron: true, briefDragon: true,
   };
 
@@ -107,7 +107,7 @@
                           'sideArt', 'yuumiArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
                           'briefCannon', 'briefCrab', 'briefGrub', 'briefHerald', 'briefBaron', 'briefDragon',
-                          'winPreset', 'startTab', 'uiMode'];
+                          'winPreset', 'startTab', 'ghostOverlay', 'ghostOverlayTop', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art', yuumiArt: 'web_yuumi_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
@@ -117,6 +117,7 @@
     briefHerald: 'brief_herald', briefBaron: 'brief_baron', briefDragon: 'brief_dragon',
     winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
     startTab: 'web_start_tab',               // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭
+    ghostOverlay: 'web_ghost_overlay', ghostOverlayTop: 'web_ghost_overlay_top',  // [v84.45.17b FixCode-0135]
     uiMode: 'ui_mode' };
   // 🧭 [22차 id 275] 시작 탭 값 — 서버(ui_mode.START_TABS)와 같다. 'auto' = 마지막에 보던 탭.
   const START_TABS = ['auto', 'lobby', 'synergy', 'ghost', 'memo', 'none'];
@@ -130,7 +131,7 @@
     minimapInterval: 'voice', minimapVolume: 'voice', objBriefVolume: 'voice',
     briefCannon: 'voice', briefCrab: 'voice', briefGrub: 'voice',
     briefHerald: 'voice', briefBaron: 'voice', briefDragon: 'voice',
-    posView: 'display', displayPreset: 'display', startTab: 'display' };
+    posView: 'display', displayPreset: 'display', startTab: 'display', ghostOverlay: 'display', ghostOverlayTop: 'display' };
   function selectSetTab(name) {
     if (SET_TABS.indexOf(name) < 0) name = 'screen';
     S.setTab = name;
@@ -173,6 +174,7 @@
       briefBaron: st.briefBaron !== false, briefDragon: st.briefDragon !== false,
       winPreset: st.winPreset || 'auto',       // 🖥 [21차 id 274-2] 창 크기 프리셋
       startTab: START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto',   // 🧭 [22차 id 275]
+      ghostOverlay: !!st.ghostOverlay, ghostOverlayTop: !!st.ghostOverlayTop,  // [v84.45.17b FixCode-0135]
       uiMode: st.uiMode || 'web',
     };
   }
@@ -1675,6 +1677,8 @@
     // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
     const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
     $$('#startTabSeg button').forEach((b) => b.classList.toggle('on', startTab !== 'auto' && b.dataset.start === startTab));
+    const goCb = $('#setGhostOverlay'); if (goCb) goCb.checked = !!st.ghostOverlay;
+    const gotCb = $('#setGhostOverlayTop'); if (gotCb) gotCb.checked = !!st.ghostOverlayTop;
     // [v84.42.19b FixCode-0076] 시작 탭 아래 작은 문구(#startTabHint) 제거
     // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 상태 — 토큰 값 자체는 화면으로 내려오지 않는다(등록 여부·끝 4자리만)
     const pro = (st && st.pro) || (settingsOf() || {}).pro || {};   // 초안(draft)에는 토큰이 없다 — 저장된 상태에서 읽는다
@@ -2934,6 +2938,14 @@
       mark(v, '#startTabSeg button', 'data-start');
       if (S.drawerOpen) { setDraft({ web_start_tab: v }); return; }
       savePatch({ web_start_tab: v });
+    });
+    // [v84.45.17b FixCode-0135] 고스트 오버레이 토글
+    [['#setGhostOverlay', 'web_ghost_overlay'], ['#setGhostOverlayTop', 'web_ghost_overlay_top']].forEach(([sel, key]) => {
+      const cb = $(sel);
+      if (cb) cb.addEventListener('change', (e) => {
+        if (S.drawerOpen) { setDraft({ [key]: e.target.checked }); return; }
+        savePatch({ [key]: e.target.checked });
+      });
     });
     // 🔑 [21차 id 274-1] 스해분PRO 토큰 — 저장·지우기는 그 자리에서 바로(config.json)
     $('#proTokenSave').addEventListener('click', () => saveProToken());
