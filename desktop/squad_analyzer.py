@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.24b"
+CURRENT_VERSION = "84.45.25b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -18641,6 +18641,7 @@ def _web_locked_champs():
 #   스캔은 백그라운드 스레드 1개 — 웹 스냅샷(1초 폴링)을 막지 않는다.
 # ══════════════════════════════════════════════════════════════════════════
 _WEB_MEMBER_AGG = {"ts": 0.0, "data": {}, "busy": False}
+_WEB_MEMBER_DIR = {"ts": 0.0, "agg_ts": 0.0, "data": {}}  # [v84.45.25b FixCode-0143] 검색 풀 캐시
 _WEB_AGG_TTL = 300.0
 _POS_KOR_TO_KEY = {"탑": "TOP", "정글": "JUNGLE", "미드": "MIDDLE", "원딜": "BOTTOM", "서폿": "UTILITY"}
 _POS_KEY_TO_KOR = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서폿"}
@@ -20515,6 +20516,43 @@ def _web_synergy_ahri(blue_rows, red_rows):
     }
 
 
+def _web_member_dir():
+    """[v84.45.25b FixCode-0143] 고스트 검색 풀 — 클랜 전체 멤버 상세 {닉네임: 상세}.
+
+    이름은 _draft_known_names() ∪ 집계 대표닉, 상세는 _web_member_details 재사용.
+    집계가 갱신될 때만 다시 만들고 캐시한다(1초 폴링 부담 최소화)."""
+    agg = _web_member_agg()
+    c = _WEB_MEMBER_DIR
+    now = time.time()
+    if c["data"] and c["agg_ts"] == _WEB_MEMBER_AGG["ts"] and (now - c["ts"]) < _WEB_AGG_TTL:
+        return c["data"]
+    names, seen = [], set()
+    cand = list(_draft_known_names())
+    for _e in (agg or {}).values():
+        if isinstance(_e, dict) and _e.get("name"):
+            cand.append(str(_e["name"]))
+    for _n in cand:
+        _n = str(_n or "").strip()
+        _k = tnorm(_n)
+        if _n and _k and _k not in seen:
+            seen.add(_k); names.append(_n)
+    details = _web_member_details([({"name": _n}, {}) for _n in names], [],
+                                  icon_base="assets/champs")
+    out = {}
+    for _n, _d in (details or {}).items():
+        _d = dict(_d)
+        _g = int(_d.get("games") or 0); _w = int(_d.get("wins") or 0)
+        _l = int(_d.get("losses") or 0)
+        _d.update({
+            "name": _n, "side": "blue", "tier": "UNRANKED", "tierLabel": "언랭",
+            "records": (f"{_g}전 {_w}승 {_l}패 ({100.0 * _w / _g:.1f}%)" if _g else ""),
+        })
+        out[_n] = _d
+    if out:
+        c["data"] = out; c["ts"] = now; c["agg_ts"] = _WEB_MEMBER_AGG["ts"]
+    return c["data"] or out
+
+
 def _web_snapshot():
     """코어 상태 → 웹 스냅샷. 락은 복사하는 순간에만 짧게 잡는다(게임 중 렉 방지)."""
     if ui_state is None:
@@ -20567,6 +20605,12 @@ def _web_snapshot():
     # 🦊 [v84.40.11b FixCode-0023~0026] 아리전용내부티어·전투력 — demo overlay 뒤에 붙여
     #    미리보기 10명에게도 같은 값이 실린다.
     snap = _ahri_preset_annotate(snap)
+    # [v84.45.25b FixCode-0143] 고스트 검색 풀 — 스해분PRO 구독자 스냅샷에만 싣는다.
+    try:
+        if _web_pro_user():
+            snap["memberDir"] = _web_member_dir()
+    except Exception:
+        pass
     return snap
 
 

@@ -552,6 +552,25 @@ html[data-anim="off"] .mpop{animation:none}
 .gp-n{font-size:calc(8.5px * var(--fs)); font-weight:900; color:var(--gold);
   border:1px solid color-mix(in srgb, var(--gold) 60%, var(--line)); border-radius:999px; padding:0 5px; line-height:1.4}
 .gp-turn{margin-left:auto; font-size:calc(9px * var(--fs)); color:var(--mut); white-space:nowrap}
+/* [v84.45.25b FixCode-0143] 고스트 검색 탭 — 검색창 + 결과 목록 */
+.gp-search-wrap{flex:0 0 auto}
+.gp-search{width:100%; box-sizing:border-box; font-family:inherit; font-weight:700;
+  font-size:calc(11px * var(--fs)); color:var(--text);
+  background:color-mix(in srgb, var(--bg) 60%, transparent); border:1px solid var(--line);
+  border-radius:8px; padding:7px 9px; outline:none}
+.gp-search:focus{border-color:color-mix(in srgb, var(--gold) 62%, var(--line));
+  box-shadow:0 0 12px color-mix(in srgb, var(--gold) 22%, transparent)}
+.gp-search-list{flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:4px; scrollbar-width:thin}
+.gp-search-item{appearance:none; cursor:pointer; font-family:inherit; text-align:left;
+  display:flex; align-items:center; gap:5px; min-width:0;
+  background:color-mix(in srgb, var(--card) 70%, transparent); border:1px solid var(--line);
+  border-radius:8px; padding:6px 8px; color:var(--text)}
+.gp-search-item:hover{border-color:color-mix(in srgb, var(--gold) 62%, var(--line));
+  background:color-mix(in srgb, var(--gold) 12%, transparent)}
+.gp-search-item b{font-size:calc(11px * var(--fs)); font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.gp-search-tag{font-size:calc(9px * var(--fs)); color:var(--mut); white-space:nowrap}
+.gp-search-sub{margin-left:auto; font-size:calc(9px * var(--fs)); color:var(--mut); white-space:nowrap}
+.gp-search-note{margin:0; padding:14px 8px; text-align:center; font-size:calc(10px * var(--fs)); color:var(--mut)}
 .gp-turn b{color:var(--text)}
 .gp-objective{margin:0; flex:0 0 auto; font-size:calc(9px * var(--fs)); line-height:1.4; color:var(--mut);
   background:color-mix(in srgb, var(--card) 60%, transparent); border:1px solid var(--line); border-radius:8px; padding:5px 8px}

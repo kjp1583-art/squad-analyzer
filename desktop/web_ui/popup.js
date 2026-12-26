@@ -218,7 +218,7 @@
   //  스냅샷이 오면 savedView() → defaultView() 순서로 정한다.
   const S = { blue: null, red: null, snap: null, stage: null, view: null, viewReady: false,
               modalKind: null, sig: '',
-              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
+              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '', gsearch: '',  // [v84.45.25b FixCode-0143] 검색 탭 검색어
               lane: null, laneMain: false,          // [15차 id 229] 대기실 라인 탭 · 주라인 탭
               ghostAutoOpened: false, ghostAutoTurn: null,  // [v84.45.12b FixCode-0130] 밴픽 자동 오픈 1회·자동 전환 추적
               lobbySort: null,                      // [v84.45.11b FixCode-0129] 정렬 토글(티어순 기본·팀순, localStorage 기억)
@@ -894,7 +894,7 @@
   //    · 왼쪽 라인별 플레이 비중 · 오른쪽 라인별 모스트픽/고승률픽 · 하단 6지표 카드
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, pending: null,
+  const MDP = { name: null, row: null, opt: null, stage: null, timer: 0, lineTimer: 0, pending: null,
                 sig: null, forceLayout: false, cachedName: null };
   // [v84.38.16b id 471] 상세(.mdp)·시너지(.synpop) 공통 가로선·점 연출 타이밍 — 14b 열기/닫기 애니메이션 복구
   //   · 열기: 본체는 처음부터 바로 보이고, 그 위로 가로선(0.86s+0.06s 지연)과 점이 38%(약 0.39s)에 사라질 때까지 그어진다
@@ -1002,8 +1002,45 @@
   // 🏗️ [22차 id 278] sig = 같은 내용 재그리기 방지
   // 🏗️ [23차 id 289] cachedName = 닫은 뒤에도 남겨 둔 팝업 DOM의 주인(재사용 판단)
 
+  // [v84.45.25b FixCode-0143] 고스트 검색 풀 — 스냅샷 memberDir(클랜 전체 상세) 우선,
+  //   없으면(미리보기 등) 대기실 members 로 폴백한다.
+  function ghostSearchPool() {
+    const dir = S.snap && S.snap.memberDir;
+    if (dir && typeof dir === 'object' && Object.keys(dir).length) return dir;
+    return (S.snap && S.snap.members) || {};
+  }
+  function ghostSearchNorm(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase();
+  }
+  function ghostSearchMatches(query, pool) {
+    const q = ghostSearchNorm(query);
+    if (!q) return [];
+    return Object.keys(pool || {}).filter((name) =>
+      ghostSearchNorm(name).indexOf(q) >= 0
+      || ghostSearchNorm(String(name).split('#')[0]).indexOf(q) >= 0)
+      .sort((a, b) => String(a).localeCompare(String(b), 'ko'));
+  }
+  function ghostSearchListHtml(query) {
+    if (!ghostSearchNorm(query)) return '<p class="gp-search-note">닉네임을 입력하세요</p>';
+    const pool = ghostSearchPool();
+    const hits = ghostSearchMatches(query, pool);
+    if (!hits.length) return '<p class="gp-search-note">검색 결과가 없어요</p>';
+    const item = (name) => {
+      const m = pool[name] || {};
+      const nick = String(name).split('#')[0] || name;
+      const tag = String(name).split('#')[1] || '';
+      const sub = [m.internalTier ? '내부티어 ' + m.internalTier : '',
+                   m.tierLabel && m.tierLabel !== '언랭' ? m.tierLabel : '',
+                   m.games ? m.games + '전' : ''].filter(Boolean).join(' · ');
+      return `<button class="gp-search-item" type="button" role="option" data-gsearch-pick="${esc(name)}"><b>${esc(nick)}</b>${tag ? `<span class="gp-search-tag">#${esc(tag)}</span>` : ''}${sub ? `<span class="gp-search-sub">${esc(sub)}</span>` : ''}</button>`;
+    };
+    return hits.slice(0, 20).map(item).join('')
+      + (hits.length > 20 ? `<p class="gp-search-note">외 ${hits.length - 20}명</p>` : '');
+  }
+
   function mdpMember(name) {
-    return name && S.snap && S.snap.members ? (S.snap.members[name] || null) : null;
+    if (!name || !S.snap) return null;
+    return (S.snap.members && S.snap.members[name]) || ghostSearchPool()[name] || null;
   }
 
   function mdpEnsure() {
@@ -1168,7 +1205,7 @@
     </div>`;
   }
 
-  function mdpMetricCard(m, mt) {
+  function mdpMetricCard(m, mt, opt) {  // [v84.45.25b FixCode-0143] opt=검색 상세 옵션(26b hideRankBar)
     const raw = (m.metrics || {})[mt.k];
     const rank = (m.ranks || {})[mt.k];
     if (!hasNum(raw)) {
@@ -1189,7 +1226,7 @@
     </div>`;
   }
 
-  function mdpHtml(m) {
+  function mdpHtml(m, opt) {  // [v84.45.25b FixCode-0143]
     const [nick, tag] = String(m.name || '').split('#');
     const side = m.side === 'red' ? 'red' : 'blue';
     const tierKey = String(m.tier || 'UNRANKED');
@@ -1247,7 +1284,7 @@
         </div>
       </div>
 
-      <div class="mdp-mstrip">${METRICS.map((mt) => mdpMetricCard(m, mt)).join('')}</div>
+      <div class="mdp-mstrip">${METRICS.map((mt) => mdpMetricCard(m, mt, opt)).join('')}</div>
       <!-- [v84.38.14b id 455-1] 하단 안내 푸터 영역 통째로 제거 -->
     </section>`;
   }
@@ -1259,7 +1296,7 @@
     METRICS.forEach((mt) => {
       const card = strip.querySelector('.mdp-mcard[data-metric="' + mt.k + '"]');
       if (!card) return;
-      const html = mdpMetricCard(m, mt);
+      const html = mdpMetricCard(m, mt, MDP.opt);
       if (card.outerHTML !== html) card.outerHTML = html;
     });
     return true;
@@ -1278,7 +1315,7 @@
     //   · 지표 숫자만 바뀌었으면 카드 6장만 갈아 끼운다(이미지 다시 읽기·레이아웃 재구성 없음).
     //   · 정말 바뀌었으면 창은 그대로 두고 내용만 바꿔 끼운다(열림 애니메이션 재생 안 함).
     //   · 처음 열 때는 '숨긴 채로 내용·자리를 먼저 잡고' → 보인다(빈 창이 번쩍이지 않는다).
-    const sig = JSON.stringify([m, displayPreset(), abcScope(), ahriPresetOn()], (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
+    const sig = JSON.stringify([m, displayPreset(), abcScope(), ahriPresetOn(), MDP.opt || null], (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
     const prev = st.querySelector('.mdp');
     // 🏗️ [23차 id 289] 계속 켰다 껐다 하면 전체 화면이 깜빡이던 문제 — 닫을 때 DOM을
     //   통째로 버리면 다시 열 때마다 챔피언 이미지 수십 장과 큰 팝업 레이아웃을 새로
@@ -1301,7 +1338,7 @@
         $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
         prev.classList.remove('is-closing', 'is-opening', 'is-update');
       } else {
-        st.innerHTML = mdpHtml(m);
+        st.innerHTML = mdpHtml(m, MDP.opt);
         // [v84.38.17b id 471] 펼쳐지는 동안 초상화가 뒤늦게 튀어나오지 않게 — 숨긴 무대 안의 lazy 이미지는 보일 때까지 받지 않는다
         $$('.mdp img', st).forEach((im) => { im.loading = 'eager'; });
       }
@@ -1333,7 +1370,7 @@
       // 이미 열린 창 — 내용만 교체하고 열림 애니메이션은 다시 재생하지 않는다(.is-update)
       //   열림 대기(is-waiting) 중이면 그 상태는 stage 클래스라 그대로 유지된다.
       const hold = document.createElement('div');
-      hold.innerHTML = mdpHtml(m);
+      hold.innerHTML = mdpHtml(m, MDP.opt);
       const next = hold.firstElementChild;
       if (next) {
         next.classList.add('is-update');
@@ -1385,13 +1422,13 @@
     return MDP.stage && !MDP.stage.hidden ? MDP.stage.querySelector('.mdp') : null;
   }
 
-  function mdpOpen(name, row) {
+  function mdpOpen(name, row, opt) {  // [v84.45.25b FixCode-0143] opt={hideRankBar:true} 검색 상세
     if (!mdpMember(name)) return false;
     const live = mdpLiveEl();
     const closing = !!(live && live.classList.contains('is-closing'));
     if (closing || MDP.pending) {
       // 닫히는 중에 또 눌렀다 — 마지막에 고른 사람으로 다시 연다(닫힘 애니메이션은 그대로 끝까지)
-      MDP.pending = { name: name, row: row || null };
+      MDP.pending = { name: name, row: row || null, opt: opt || null };
       mdpMarkRow(row || null);
       return true;
     }
@@ -1400,7 +1437,12 @@
     //   WebView2 실기에서 글자가 순간 흐릿해졌다. 전환 중에는 어떤 애니메이션·합성 클래스도 거치지 않는다.
     if (live) {
       mdpMarkRow(row || null);
-      if (MDP.name === name) return true;          // 같은 사람 — 다시 그리지 않는다
+      if (MDP.name === name) {                     // 같은 사람 — 옵션만 바뀌면 다시 그린다
+        if (JSON.stringify(MDP.opt || null) !== JSON.stringify(opt || null)) {
+          MDP.opt = opt || null; mdpRender();
+        }
+        return true;
+      }
       clearTimeout(MDP.timer);
       clearTimeout(MDP.lineTimer);
       if (MDP.stage) {
@@ -1409,12 +1451,14 @@
       }
       MDP.pending = null;
       MDP.name = name;
+      MDP.opt = opt || null;
       mdpRender();
       return true;
     }
     MDP.pending = null;
     clearTimeout(MDP.timer);
     MDP.name = name;
+    MDP.opt = opt || null;
     mdpMarkRow(row || null);
     mdpRender();
     return true;
@@ -1442,6 +1486,7 @@
       if (!quiet && !pend) window.dispatchEvent(new CustomEvent('mdp:closed'));
       if (pend && mdpMember(pend.name)) {
         MDP.name = pend.name;
+        MDP.opt = pend.opt || null;
         mdpMarkRow(pend.row || null);
         requestAnimationFrame(() => { if (MDP.name === pend.name) mdpRender(); });
       }
@@ -2717,7 +2762,7 @@
     const gSig = mode === 'brief'
       ? Object.assign({}, g, { briefing: { dynTimers: (g.briefing && g.briefing.dynTimers) || [] } })
       : g;
-    const sig = JSON.stringify([gSig, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30, _st.briefCannon, _st.briefCrab, _st.briefGrub, _st.briefHerald, _st.briefBaron, _st.briefDragon]);
+    const sig = JSON.stringify([gSig, mode, cat, pos, mem, mode === 'search' ? Object.keys(ghostSearchPool()).join('\n') : '', enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30, _st.briefCannon, _st.briefCrab, _st.briefGrub, _st.briefHerald, _st.briefBaron, _st.briefDragon]);
     if (box._sig === sig) {
       if (mode === 'brief') briefTickUpdate(box);
       return;
@@ -2790,7 +2835,7 @@
         ${ahriPreset ? `<button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>` : ''}
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
-      ${mode === 'search' ? `<div class="gh-empty"><div class="gh-empty-card"><p>검색은 다음 버전에서 열려요</p></div></div>` : mode === 'brief' ? briefBodyHtml() : (!ready
+      ${mode === 'search' ? `<div class="gp-search-wrap"><input type="search" class="gp-search" data-gsearch placeholder="닉네임 검색" autocomplete="off" spellcheck="false" aria-label="클랜원 닉네임 검색" value="${esc(S.gsearch || '')}"></div><div class="gp-search-list" role="listbox" aria-label="검색 결과">${ghostSearchListHtml(S.gsearch || '')}</div>` : mode === 'brief' ? briefBodyHtml() : (!ready
         ? `<div class="gh-empty"><div class="gh-empty-card"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b><span class="gp-pro">스해분PRO</span><p>${esc(g.note || '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.')}</p></div></div>`
         : `
       <div class="gp-cats" role="group" aria-label="추천 기준">
@@ -3079,9 +3124,9 @@
         .some((s) => s && !s.empty && s.name === nm)));
     if (S.radarPick && !known(S.radarPick)) S.radarPick = null;
     if (S.radarHover && !known(S.radarHover)) S.radarHover = null;
-    if (MDP.name && !(snap.members && snap.members[MDP.name])) mdpClose(true);
+    if (MDP.name && !mdpMember(MDP.name)) mdpClose(true);  // [v84.45.25b FixCode-0143] 검색 풀 멤버 보존
     const sig = JSON.stringify([
-      snap.members || null, snap.lobby || null, snap.radar || null, snap.ghost || null,
+      snap.members || null, snap.memberDir ? Object.keys(snap.memberDir) : null, snap.lobby || null, snap.radar || null, snap.ghost || null,
       (snap.teams && snap.teams.blue && snap.teams.blue.slots || []).map((s) => s && (s.name || '')),
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
       displayPreset(), abcScope(), !!(snap.app && snap.app.pro),
@@ -3345,6 +3390,8 @@
           }
           renderGhost(S.snap && S.snap.ghost); return;
         }
+        const sp = e.target.closest('[data-gsearch-pick]');
+        if (sp) { mdpOpen(sp.getAttribute('data-gsearch-pick') || '', null, { hideRankBar: true }); return; }
         const gt = e.target.closest('[data-gtab]');
         if (gt) { S.gtab = ['pick', 'brief', 'search'].indexOf(gt.dataset.gtab) >= 0 ? gt.dataset.gtab : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
         const gc = e.target.closest('[data-gcat]');
@@ -3359,6 +3406,15 @@
         if (gpo) { S.gpos = gpo.dataset.gpos || 'ALL'; renderGhost(S.snap && S.snap.ghost); return; }
         const gm2 = e.target.closest('[data-gmem]');
         if (gm2) { S.gmem = gm2.getAttribute('data-gmem') || ''; renderGhost(S.snap && S.snap.ghost); return; }
+      });
+      // [v84.45.25b FixCode-0143] 검색 입력 — 한글 IME 보호: 전체 innerHTML 재렌더 없이
+      //   결과 목록(.gp-search-list)만 교체한다(조합 중 글자 끊김·포커스 소실 방지).
+      gp.addEventListener('input', (e) => {
+        const si = e.target.closest('[data-gsearch]');
+        if (!si) return;
+        S.gsearch = si.value || '';
+        const lst = gp.querySelector('.gp-search-list');
+        if (lst) lst.innerHTML = ghostSearchListHtml(S.gsearch);
       });
     }
 
