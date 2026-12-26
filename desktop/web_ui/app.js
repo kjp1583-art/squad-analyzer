@@ -521,6 +521,20 @@
   // [v84.43.13b FixCode-0114] 리스트 → 카드 배치 — 빈칸·차 있는 칸 모두 허용(B안:
   //   기존 멤버는 리스트/회색으로 방출 후 교체). 이미 카드에 있는 멤버는 중복 배치 차단.
   //   포지션은 주라인(mainPos, 없으면 '없음'). 전 사용자 허용(proUser 가드 없음).
+  // [v84.45.16b FixCode-0134] 재삽입 시 원본 슬롯 조회 — power·itier·ahri*·puuid 보존용.
+  //   power는 슬롯에만 계산돼 있어(lobby 행엔 없음) 원본을 복원하지 않으면 누락된다.
+  function manualOrigSlotOf(name) {
+    const srcs = [S.lastLcuSnapshot, S.snap];
+    for (const sn of srcs) {
+      const teams = (sn && sn.teams) || {};
+      for (const side of ['blue', 'red']) {
+        const found = ((teams[side] || {}).slots || []).find(
+          (s) => s && !s.empty && String(s.name || '') === String(name));
+        if (found) return found;
+      }
+    }
+    return null;
+  }
   function applyManualInsert(name, toSide, toIdx) {
     if (!name || (toSide !== 'blue' && toSide !== 'red')) return false;
     const eff = effectiveSlots();
@@ -537,16 +551,29 @@
     if (occupant && !occupant.empty && manualKeyOf(occupant)) {
       delete S.manualPosByKey[manualKeyOf(occupant)];             // B안 방출
     }
-    const slot = {
-      empty: false, side: toSide, pos: mainPos, name: name,
-      matchKey: row.matchKey || '', tier: row.tier || m.tier || 'UNRANKED',
-      tierLabel: row.tierLabel || m.tierLabel || '',
-      itier: row.internalTier || m.internalTier || '',
-      lp: row.lp != null ? row.lp : (m.lp || 0), power: null, champ: null,
-      records: row.records || m.records || '', streak: 0,
-      games: row.games != null ? row.games : (m.games || 0), wr: null,
-      most: m.most || [], op: m.best || [], ahri: m.ahri || [], spectator: false,
-    };
+    const orig = manualOrigSlotOf(name);
+    const slot = orig
+      ? Object.assign({}, orig, {
+          empty: false, side: toSide, pos: mainPos, name: name,
+          matchKey: orig.matchKey || row.matchKey || '',
+          puuid: orig.puuid || row.puuid || '',
+        })
+      : {
+          empty: false, side: toSide, pos: mainPos, name: name,
+          matchKey: row.matchKey || '', puuid: row.puuid || '',
+          tier: row.tier || m.tier || 'UNRANKED',
+          tierLabel: row.tierLabel || m.tierLabel || '',
+          itier: row.internalTier || m.internalTier || '',
+          ahriTier: row.ahriTier || m.ahriTier || '',
+          ahriPower: row.ahriPower != null ? row.ahriPower
+            : (m.ahriPower != null ? m.ahriPower : null),
+          ahriLineTiers: row.ahriLineTiers || m.ahriLineTiers || {},
+          ahriPresetMissing: !!(row.ahriPresetMissing || m.ahriPresetMissing),
+          lp: row.lp != null ? row.lp : (m.lp || 0), power: null, champ: null,
+          records: row.records || m.records || '', streak: 0,
+          games: row.games != null ? row.games : (m.games || 0), wr: null,
+          most: m.most || [], op: m.best || [], ahri: m.ahri || [], spectator: false,
+        };
     delete S.manualPosByKey[manualKeyOf(slot)];                   // 재진입 시 주라인
     S.frozenTeams[toSide].slots[toIdx] = slot;
     if (S.manualSlots && S.manualSlots[toSide]) {
