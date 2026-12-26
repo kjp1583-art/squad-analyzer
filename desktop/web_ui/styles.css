@@ -1023,4 +1023,7 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .pos-menu button.is-current{box-shadow:inset 0 0 0 2px var(--accent)}
 .pos-menu button svg{width:24px; height:24px; flex:0 0 auto}
 .pos-menu button span{font-size:calc(9.5px * var(--fs)); font-weight:800; letter-spacing:.4px; opacity:.9}
+/* [v84.45.23b FixCode-0141] 버튼 사이 빈틈·모서리 노치에서도 호버 미리보기가 끊기지 않게 연속 히트박스 */
+.pos-menu button{position:relative}
+.pos-menu button::before{content:''; position:absolute; left:-1px; right:-1px; top:-1px; bottom:-1px}
 /* [v84.45.10b FixCode-0128] 라인 버튼 호버 시에만 라인 전투력 캡션 표시 */
