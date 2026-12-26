@@ -832,12 +832,32 @@
     const menu = document.createElement('div');
     menu.className = 'pos-menu' + (side === 'red' ? ' is-red' : ''); // [v84.43.10b FixCode-0111] 레드 메뉴 팀 색
     menu.setAttribute('role', 'menu');
+    // [v84.45.10b FixCode-0128] 고스트밴픽왕+아리 데이터에서는 각 라인 버튼에
+    //   그 선수의 해당 라인 라인 전투력을 호버 캡션으로 표시한다(NONE 제외,
+    //   값 없는 라인·비아리 프리셋은 기존 그대로 표시 없음. 네이티브 title
+    //   툴팁은 기존 금지 규칙(v84.38.15b)대로 쓰지 않는다).
+    let lineTiers = null;
+    if (ahriPresetOn()) {
+      const slot = (effectiveSlots()[side] || []).find((s) => manualKeyOf(s) === key);
+      const member = (S.snap && S.snap.members && slotEl.dataset.name)
+        ? S.snap.members[slotEl.dataset.name] : null;
+      lineTiers = (slot && slot.ahriLineTiers) || (member && member.ahriLineTiers) || null;
+    }
     POS_MENU.forEach(([pos, label]) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.pos = pos;
       if (pos === current) b.className = 'is-current';
       b.innerHTML = (ROLE_SVG[pos] || ROLE_SVG.NONE) + '<span>' + label + '</span>';
+      const linePower = (pos !== 'NONE' && lineTiers && lineTiers[pos])
+        ? lineTiers[pos].power : null;
+      if (typeof linePower === 'number' && isFinite(linePower)) {
+        const cap = document.createElement('small');
+        cap.className = 'pos-line-power';
+        cap.textContent = '라인 전투력 ' + Number(linePower).toFixed(1);
+        b.appendChild(cap);
+        b.setAttribute('aria-label', label + ' 라인 전투력 ' + Number(linePower).toFixed(1));
+      }
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         closePosMenu();
