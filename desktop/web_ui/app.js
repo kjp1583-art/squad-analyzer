@@ -978,7 +978,12 @@
                   power: slot && slot.ahriPower != null ? slot.ahriPower : null,
                   isLinePower: false };
     const phase = String((S.snap && S.snap.app && S.snap.app.phase) || '').toUpperCase();
-    if (!ahriPresetOn() || (phase !== 'CHAMPSELECT' && phase !== 'INGAME')) return avg;
+    // [v84.45.09b FixCode-0127] 대기실에서도 수동 라인 변경 슬롯은 그 라인의
+    //   라인 전투력으로 표기한다(수동 변경 없는 카드는 5라인 평균 유지,
+    //   초기화로 manualPosByKey가 비면 평균으로 복귀).
+    const manualKey = manualKeyOf(slot);
+    const manuallyMoved = !!(manualKey && Object.prototype.hasOwnProperty.call(S.manualPosByKey, manualKey));
+    if (!ahriPresetOn() || ((phase !== 'CHAMPSELECT' && phase !== 'INGAME') && !manuallyMoved)) return avg;
     const rawPos = String((slot && slot.pos) || '').toUpperCase();
     const pos = { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[rawPos] || rawPos;
     const lt = ((slot && slot.ahriLineTiers) || {})[pos] || {};
