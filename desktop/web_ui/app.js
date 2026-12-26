@@ -849,7 +849,23 @@
   }
   // 포지션 선택 메뉴 — 단일 열림, 바깥 클릭/ESC 닫기, 현재 포지션 표시, 화면 밖 잘림 방지
   let posMenuEl = null;
+  // [v84.45.18b FixCode-0136] 라인 버튼 호버 시 카드 전투력 알약에 라인 전투력 미리보기
+  let posPreviewEl = null;
+  function clearPosPreview() {
+    if (!posPreviewEl) return;
+    const el = posPreviewEl; posPreviewEl = null;
+    delete el.dataset.posPreviewPower;
+    const badge = $('[data-ahri-itier]', el);
+    applyPowerPill(el, badge && badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri');
+  }
+  function setPosPreview(el, power) {
+    if (posPreviewEl && posPreviewEl !== el) clearPosPreview();
+    posPreviewEl = el;
+    el.dataset.posPreviewPower = String(power);
+    applyPowerPill(el, 'ahri');
+  }
   function closePosMenu() {
+    clearPosPreview();
     if (posMenuEl) { posMenuEl.remove(); posMenuEl = null; }
   }
   function openPosMenu(slotEl) {
@@ -861,10 +877,9 @@
     const menu = document.createElement('div');
     menu.className = 'pos-menu' + (side === 'red' ? ' is-red' : ''); // [v84.43.10b FixCode-0111] 레드 메뉴 팀 색
     menu.setAttribute('role', 'menu');
-    // [v84.45.10b FixCode-0128] 고스트밴픽왕+아리 데이터에서는 각 라인 버튼에
-    //   그 선수의 해당 라인 라인 전투력을 호버 캡션으로 표시한다(NONE 제외,
-    //   값 없는 라인·비아리 프리셋은 기존 그대로 표시 없음. 네이티브 title
-    //   툴팁은 기존 금지 규칙(v84.38.15b)대로 쓰지 않는다).
+    // [v84.45.18b FixCode-0136] 라인 버튼 안 캡션 대신 카드 전투력 알약에
+    //   해당 라인 전투력을 미리보기로 표시한다(NONE·값 없는 라인·비아리
+    //   프리셋은 표시 없음. 네이티브 title 금지 규칙 v84.38.15b 유지).
     let lineTiers = null;
     if (ahriPresetOn()) {
       const slot = (effectiveSlots()[side] || []).find((s) => manualKeyOf(s) === key);
@@ -881,11 +896,10 @@
       const linePower = (pos !== 'NONE' && lineTiers && lineTiers[pos])
         ? lineTiers[pos].power : null;
       if (typeof linePower === 'number' && isFinite(linePower)) {
-        const cap = document.createElement('small');
-        cap.className = 'pos-line-power';
-        cap.textContent = '라인 전투력 ' + Number(linePower).toFixed(1);
-        b.appendChild(cap);
-        b.setAttribute('aria-label', label + ' 라인 전투력 ' + Number(linePower).toFixed(1));
+        b.addEventListener('mouseenter', () => setPosPreview(slotEl, linePower));
+        b.addEventListener('focus', () => setPosPreview(slotEl, linePower));
+        b.addEventListener('mouseleave', () => clearPosPreview());
+        b.addEventListener('blur', () => clearPosPreview());
       }
       b.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1063,17 +1077,21 @@
   function applyPowerPill(el, side) {
     const pill = $('[data-power-pill]', el);
     if (!pill) return;
-    const v = side === 'ahri' ? el.dataset.ahriPower : el.dataset.innerPower;
+    // [v84.45.18b FixCode-0136] 라인 메뉴 미리보기 중에는 그 라인 값을 우선 표시
+    const preview = el.dataset.posPreviewPower;
+    const effSide = (preview != null && preview !== '') ? 'ahri' : side;
+    const v = (preview != null && preview !== '') ? preview
+      : (effSide === 'ahri' ? el.dataset.ahriPower : el.dataset.innerPower);
     pill.hidden = v === '' || v == null;
     if (pill.hidden) return;
-    pill.className = side === 'ahri' ? 'power-pill ahri' : 'power-pill';
+    pill.className = effSide === 'ahri' ? 'power-pill ahri' : 'power-pill';
     // [v84.43.16b FixCode-0117] 아리 라인 개별 전투력일 때만 숫자 아래 '라인 전투력' 캡션
     //   호버로 기존 전투력으로 교체되면 캡션도 함께 숨긴다.
-    const lineCap = side === 'ahri' && el.dataset.ahriLinePower === '1';
+    const lineCap = effSide === 'ahri' && (el.dataset.ahriLinePower === '1' || (preview != null && preview !== ''));
     if (lineCap) pill.classList.add('is-line-power');
     const cap = $('[data-power-cap]', pill);
     if (cap) cap.hidden = !lineCap;
-    pill.setAttribute('aria-label', side === 'ahri' ? (lineCap ? '아리 라인 전투력' : '아리전용전투력') : '전투력');
+    pill.setAttribute('aria-label', effSide === 'ahri' ? (lineCap ? '아리 라인 전투력' : '아리전용전투력') : '전투력');
     const val = $('b', pill);
     if (val) val.textContent = Number(v).toFixed(1);
   }
@@ -1085,7 +1103,7 @@
     applyTierBadge(badge, side,
       badge.dataset.innerTier || '', badge.dataset.ahriTier || '',
       badge.dataset.ahriMissing === '1');
-    applyPowerPill(el, side);
+    if (el.dataset.posPreviewPower == null || el.dataset.posPreviewPower === '') applyPowerPill(el, side);
   }
   function champChips(list, kind, limit) {
     if (!list || !list.length) return '';

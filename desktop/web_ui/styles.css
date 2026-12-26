@@ -1005,5 +1005,3 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .pos-menu button svg{width:24px; height:24px; flex:0 0 auto}
 .pos-menu button span{font-size:calc(9.5px * var(--fs)); font-weight:800; letter-spacing:.4px; opacity:.9}
 /* [v84.45.10b FixCode-0128] 라인 버튼 호버 시에만 라인 전투력 캡션 표시 */
-.pos-menu button small.pos-line-power{display:none; font-size:calc(8.5px * var(--fs)); font-weight:700; line-height:1.1; white-space:nowrap}
-.pos-menu button:hover small.pos-line-power,.pos-menu button:focus-visible small.pos-line-power{display:block}
