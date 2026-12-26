@@ -623,8 +623,12 @@
         }
       } catch (err) {}
     }
-    dragState.el.classList.remove('is-dragging');
+    // [FixCode-0120] .is-dragging(transition:none) 유지 중 transform을 먼저 비우고
+    // 강제 리플로우로 확정해야 클래스 해제 뒤 .slot 기본 transition(.16s)이
+    // 되살아나 카드가 원래 자리로 되돌아가는 모션이 생기지 않는다.
     dragState.el.style.transform = '';
+    void dragState.el.offsetWidth;
+    dragState.el.classList.remove('is-dragging');
     dragState.el.style.zIndex = '';
     document.querySelectorAll('.slot.is-drop-target, .lobby-list.is-drop-target')
       .forEach((s) => s.classList.remove('is-drop-target'));
