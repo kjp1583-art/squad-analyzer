@@ -630,6 +630,9 @@
     void dragState.el.offsetWidth;
     dragState.el.classList.remove('is-dragging');
     dragState.el.style.zIndex = '';
+    // [FixCode-0122] 리스트 드래그 종료(pointerup·pointercancel·ESC 공용) 시 클리핑 원복
+    document.querySelectorAll('.side.is-row-drag')
+      .forEach((s) => s.classList.remove('is-row-drag'));
     document.querySelectorAll('.slot.is-drop-target, .lobby-list.is-drop-target')
       .forEach((s) => s.classList.remove('is-drop-target'));
     dragState = null;
@@ -719,6 +722,10 @@
         if (window.__mpop && window.__mpop.closeAllPanels) window.__mpop.closeAllPanels();
         el.classList.add('is-dragging');
         el.style.zIndex = '60';
+        // [FixCode-0122] 드래그 행이 .side/.lobby-list overflow 클리핑에 잘려
+        // 카드 아래로 가려지지 않도록 드래그 중에만 부모 클리핑 해제
+        const _side = el.closest ? el.closest('.side') : null;
+        if (_side) _side.classList.add('is-row-drag');
         dragState.pointerId = e.pointerId;
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       }
