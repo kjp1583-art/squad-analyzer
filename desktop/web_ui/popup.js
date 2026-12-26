@@ -1205,14 +1205,15 @@
     </div>`;
   }
 
-  function mdpMetricCard(m, mt, opt) {  // [v84.45.25b FixCode-0143] opt=검색 상세 옵션(26b hideRankBar)
+  function mdpMetricCard(m, mt, opt) {  // [v84.45.26b FixCode-0144] hideRankBar=검색 상세 순위 배지·가로 바 숨김
+    const hide = !!(opt && opt.hideRankBar);
     const raw = (m.metrics || {})[mt.k];
     const rank = (m.ranks || {})[mt.k];
     if (!hasNum(raw)) {
       return `<div class="mdp-mcard is-null" data-metric="${mt.k}">
         <div class="mc-top"><b>${mt.label}</b><span>표본 없음</span></div>
         <div class="mc-val"><b>—</b><i>${mt.sub}</i></div>
-        <div class="mc-bar" aria-hidden="true"><i style="width:0%"></i></div>
+        ${hide ? '' : '<div class="mc-bar" aria-hidden="true"><i style="width:0%"></i></div>'}
       </div>`;
     }
     const v = Number(raw);
@@ -1220,9 +1221,9 @@
     const pct = metricPct(mt.k, v);
     const rk = rank && rank.rank ? ordinal(rank.rank) : '';
     return `<div class="mdp-mcard" data-metric="${mt.k}">
-      <div class="mc-top"><b>${mt.label}</b>${rk ? `<span aria-label="대기실 ${rank.total}명 중 ${rank.rank}위">${rk}</span>` : ''}</div>
+      <div class="mc-top"><b>${mt.label}</b>${!hide && rk ? `<span aria-label="대기실 ${rank.total}명 중 ${rank.rank}위">${rk}</span>` : ''}</div>
       <div class="mc-val"><b>${mt.fmt(v)}</b><i>${mt.sub}</i></div>
-      <div class="mc-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div>
+      ${hide ? '' : `<div class="mc-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div>`}
     </div>`;
   }
 
@@ -1290,13 +1291,13 @@
   }
 
   // 🏗️ [22차 id 278] 지표 숫자만 바뀐 경우 — 카드 6장만 갈아 끼운다(창·이미지·레이아웃은 그대로)
-  function mdpPatchMetrics(m) {
+  function mdpPatchMetrics(m, opt) {  // [v84.45.26b FixCode-0144] opt 전달(폴링에서 순위·바 부활 방지)
     const strip = MDP.stage && !MDP.stage.hidden ? MDP.stage.querySelector('.mdp-mstrip') : null;
     if (!strip) return false;
     METRICS.forEach((mt) => {
       const card = strip.querySelector('.mdp-mcard[data-metric="' + mt.k + '"]');
       if (!card) return;
-      const html = mdpMetricCard(m, mt, MDP.opt);
+      const html = mdpMetricCard(m, mt, opt === undefined ? MDP.opt : opt);
       if (card.outerHTML !== html) card.outerHTML = html;
     });
     return true;
@@ -1325,7 +1326,7 @@
     const fresh = !prev || reopen;
     const reuse = reopen && !force && MDP.cachedName === MDP.name && MDP.sig === sig;
     if (!fresh && !force && MDP.sig === sig) {
-      mdpPatchMetrics(m);
+      mdpPatchMetrics(m, MDP.opt);
       return;
     }
     MDP.sig = sig;
@@ -1358,7 +1359,7 @@
       // [v84.38.17b id 471] 11b 펼침 복구 — 보이기 '전에' 첫 클립(완전히 접힘)을 걸어 완성된 창이 한 프레임도 번쩍이지 않게
       if (body && animOn()) clipRun(body, 'open');
       st.hidden = false;
-      if (reuse) mdpPatchMetrics(m);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
+      if (reuse) mdpPatchMetrics(m, MDP.opt);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
       if (animOn()) {
         // 🏗️ [16차 id 239-4-4] 가로선 가운데에 빛나는 점(선과 분리한 별도 요소 — scaleX 에 찌그러지지 않는다)
         const pair = mdpLinePair();
@@ -1479,6 +1480,7 @@
       if (closingName) MDP.cachedName = closingName;
       const pend = MDP.pending;                    // [15차 id 231] 닫힌 뒤 다시 열 사람
       MDP.pending = null;
+      MDP.opt = null;                             // [v84.45.26b FixCode-0144] 검색 옵션 물려받지 않게 해제
       if (!pend) {
         const board = $('.board');
         if (board) board.classList.remove('mdp-open');
