@@ -917,6 +917,11 @@ def lobby_json(blue_slots, red_slots, members, spectator_slots=None):
         if not isinstance(slot, dict) or slot.get("empty"):
             continue
         m = _member_of(slot)
+        # [v84.45.05b FixCode-0123] 관전자도 주/부포지션 표기 (pos NONE·spectator 유지)
+        _main = {"MID": "MIDDLE", "ADC": "BOTTOM", "SUPPORT": "UTILITY"}.get(
+            str(m.get("mainPos") or "NONE").upper(), str(m.get("mainPos") or "NONE").upper())
+        _subs = normalize_sub_pos_list(
+            m.get("subPosList") or ([m.get("subPos")] if m.get("subPos") else []), _main)
         out.append({
             "name": m.get("name") or _s(slot.get("name"), 60),
             "matchKey": slot.get("matchKey") or match_key(m.get("puuid"), m.get("name") or slot.get("name")),
@@ -926,7 +931,10 @@ def lobby_json(blue_slots, red_slots, members, spectator_slots=None):
             "internalTier": m.get("internalTier") or slot.get("itier") or "",
             "internalRank": (m.get("internalRank") if isinstance(m.get("internalRank"), (int, float))
                              else INTERNAL_TIER_RANK.get(str(m.get("internalTier") or slot.get("itier") or "").strip(), 99)),
-            "mainPos": "NONE", "mainPosLabel": "", "subPos": "NONE", "subPosLabel": "", "subPosList": [],
+            "mainPos": _main, "mainPosLabel": m.get("mainPosLabel") or "",
+            "subPos": _subs[0] if _subs else "NONE",
+            "subPosLabel": "전라인" if _subs == ["ALL"] else (m.get("subPosLabel") or ""),
+            "subPosList": _subs,
             "tier": m.get("tier") or slot.get("tier") or "UNRANKED",
             "tierLabel": m.get("tierLabel") or slot.get("tierLabel") or "",
             "tierRank": LOL_TIER_RANK.get(str(m.get("tier") or slot.get("tier") or "UNRANKED").upper(), -1),
