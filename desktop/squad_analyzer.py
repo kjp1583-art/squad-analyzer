@@ -20881,8 +20881,10 @@ def _web_core_action(name, payload=None):
             total = int(p.get("total") or len(names))
             if not ld.selection_ready(total, len(names)):
                 return {"ok": False, "message": ld.selection_hint(total, len(names))}
+            # 👑 [내전진행 통합] 팀장 2인 뽑기에서 고른 팀장 2인 — 있으면 가위바위보를 그 두 사람만(선/후 결정)
+            caps = [str(x).strip() for x in (p.get("captains") or []) if str(x or "").strip()][:2]
             run = ld.start_runner(names=names, stats_factory=_draft_stats, on_done=_draft_record_send,
-                                  dummies=dummies or None)
+                                  dummies=dummies or None, captains=(caps if len(caps) == 2 else None))
             print("[web] 내전진행 시작: %d명%s" % (len(names), (" · 늦는 인원 %d" % len(dummies)) if dummies else ""), flush=True)
             return {"ok": True, "message": "내전진행을 시작했어요", "status": _web_scrim_status()}
         if name == "scrim_status":

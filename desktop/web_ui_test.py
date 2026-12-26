@@ -622,7 +622,7 @@ class AssetsTest(unittest.TestCase):
         self.assertIn('src="app.js"', html)
         self.assertIn("assets/ahri.mp4", html)
         self.assertIn("assets/ahri_poster.jpg", html)
-        for label in ("팀초대", "호출자초대", "내전진행", "팀뽑선정", "모의밴픽", "SQUAD.GG",
+        for label in ("팀초대", "호출자초대", "내전진행", "모의밴픽", "SQUAD.GG",
                       "포지션별", "후원하기"):
             self.assertIn(label, html, label)
         self.assertIn('id="animToggle"', html)       # 애니메이션 ON/OFF
@@ -4935,8 +4935,8 @@ class TwentySecondBuild22Test(unittest.TestCase):
             seen["name"], seen["payload"] = name, payload
             return {"ok": True, "message": "ok"}
         api = M.WebApi(core_fn=core)
-        self.assertTrue(api.core_action("teampick", {"kind": "split"})["ok"])
-        self.assertEqual(seen, {"name": "teampick", "payload": {"kind": "split"}})
+        self.assertTrue(api.core_action("teampick", {"kind": "captains"})["ok"])
+        self.assertEqual(seen, {"name": "teampick", "payload": {"kind": "captains"}})
         api.core_action("x" * 80, [1, 2])
         self.assertEqual(seen["name"], "x" * 40, "이름은 40자로 자른다")
         self.assertEqual(seen["payload"], {"items": [1, 2]})
@@ -4956,7 +4956,13 @@ class TwentySecondBuild22Test(unittest.TestCase):
         self.assertIn("_fetch_called_roster()", fn)
         self.assertIn("_invite_called_members(selected=sel)", fn)
         self.assertIn("ld.start_runner(", fn)
+        self.assertIn('p.get("captains")', fn, "팀장 2인 뽑기 결과를 가위바위보 팀장으로 넘긴다")
         self.assertIn("_draft_record_now(run)", fn)
+        # 👑 [내전진행 통합] 가위바위보 엔진은 미리 뽑은 팀장 2인이 있으면 그 둘만 판정한다
+        ld_src = read(os.path.join(HERE, "lobby_draft.py"))
+        self.assertIn("preset_captains", ld_src)
+        self.assertIn("captains=None", ld_src)
+        self.assertIn("self.tie_pair = list(self.preset_captains)", ld_src)
         act = self._fn("_web_action")
         self.assertIn('"panel"', act)
         self.assertNotIn("tkinter) 화면에만 있어요", act, "이제 웹에서 그대로 동작한다")
@@ -4968,22 +4974,54 @@ class TwentySecondBuild22Test(unittest.TestCase):
 
     def test_276_277_web_panels(self):
         for frag in ("async function doInvite()", "async function openCalled()", "async function openScrim()",
-                     "async function openTeampick()", "function actPanel(", "function core(name, payload)",
+                     "function tpCaptainsHtml(", "async function pickCaptains(",
+                     "function actPanel(", "function core(name, payload)",
                      "core('invite')", "core('called_roster')", "core('called_invite'", "core('scrim_start'",
                      "core('scrim_status')", "core('scrim_mode'", "core('rec_send')", "core('teampick'"):
             self.assertIn(frag, self.js, frag)
         navseg = self.js[self.js.index("async function nav(name)"):]
         navseg = navseg[:navseg.index("function openExternal(")]
-        for n in ("invite", "called", "scrim", "teampick"):
+        for n in ("invite", "called", "scrim"):
             self.assertIn("name === '%s'" % n, navseg, n)
         for sel in (".act-scrim{", ".act-card{", ".act-card.is-wide{", ".act-list{", ".act-row{",
-                    ".scrim-teams{", ".tp-teams{", ".act-foot{"):
+                    ".scrim-teams{", ".tp-teams{", ".act-foot{",
+                    ".scrim-sec{", ".scrim-cap-btn{", ".scrim-cap-btns{"):
             self.assertIn(sel, self.css, sel)
         body = self.css.split(".act-scrim{", 1)[1].split("}", 1)[0]
         self.assertIn("overflow:auto", body)
         card = self.css.split(".act-card{", 1)[1].split("}", 1)[0]
         self.assertIn("max-height:calc(100vh - 44px)", card)
         self.assertIn("actClose()", self.js, "ESC·바깥 클릭 닫기")
+
+    def test_276_277_teampick_merged_into_scrim(self):
+        """👑 [2026-12-26] 팀뽑선정 탭 제거 · 내전진행 보드에 팀장 2인 뽑기 통합 · 5:5/포지션 추천 삭제."""
+        self.assertNotIn('data-nav="teampick"', self.html, "상단 팀뽑선정 탭 제거")
+        self.assertIn('data-nav="scrim">내전진행</button>', self.html)
+        self.assertNotIn("async function openTeampick()", self.js)
+        self.assertNotIn("openTeampick(", self.js)
+        self.assertNotIn("name === 'teampick'", self.js)
+        self.assertNotIn("5:5 명단 짜기", self.js, "5:5 명단 짜기 UI 삭제")
+        self.assertNotIn("포지션 추천", self.js, "포지션 추천 UI 삭제")
+        self.assertNotIn('data-kind="split"', self.js)
+        self.assertNotIn('data-kind="pos"', self.js)
+        self.assertNotIn("act-menu", self.js, "팀뽑선정 메뉴(3버튼) 삭제")
+        # 내전진행 보드 하나에서 팀장 2인 뽑기 → 가위바위보 시작
+        seg = self.js[self.js.index("function tpCaptainsHtml("):]
+        seg = seg[:seg.index("async function slotAction")]
+        self.assertIn("async function openScrim()", seg)
+        self.assertIn('data-act="caps"', seg)
+        self.assertIn('data-act="caps-again"', seg)
+        self.assertIn('data-act="announce"', seg)
+        self.assertIn("core('teampick', { kind: 'captains' })", seg)
+        self.assertIn("core('teampick', { kind: 'announce', text: tp.announce })", seg)
+        self.assertIn("tpCaptainsHtml", seg)
+        self.assertIn("tpTier", seg, "아리티어 표시 유지")
+        self.assertIn("captains", seg, "뽑은 팀장 2인을 scrim_start 로 넘긴다")
+        self.assertIn("payload.captains = caps", seg)
+        self.assertIn("가위바위보", seg)
+        # 뽑은 팀장 둘 다가 참가자일 때만 넘긴다
+        self.assertIn("capsForStart", seg)
+        self.assertIn("renderScrimStatus", seg, "기존 진행 상태·폴링 유지")
 
     # ── 278: 깜빡임 · 세로줄 글로우 ─────────────────────────────
     def test_278_mdp_no_reopen_on_poll(self):
@@ -7121,10 +7159,10 @@ class Build38161bTest(unittest.TestCase):
         self.assertIn("AHRI_BRIEF_START_LINE", self.src)
         self.assertIn("_brief_start_clip_path", self.src)
         self.assertIn('"start_done"', self.src)
-        # 0019 전투력 소수점 1자리 (멤버 카드·팀 합계·더미 데이터)
+        # 0019 전투력 소수점 1자리 (멤버 카드·더미 데이터)
+        #   👑 [2026-12-26] 5:5 배분 팀 컬럼(teamCol)을 삭제해 그쪽 전투력 합계 표기도 함께 빠졌다
         app = read(os.path.join(WEB, "app.js"))
         self.assertIn("Number(v).toFixed(1)", app)
-        self.assertIn("Number(power).toFixed(1)", app)
         self.assertNotIn("String(slot.power)", app)
         # 0020 55~59.9% 파랑 강화
         self.assertIn("color-mix(in srgb, #3b82f6 50%", self.pcss)  # [FixCode-0022] 이전 색과 중간값

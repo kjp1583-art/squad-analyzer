@@ -436,7 +436,7 @@ class DraftEngine:
     COUNTDOWN = ("3", "2", "1", "가위바위보!")   # 한 줄씩 따로 — "3 엔터 2 엔터 1 엔터"(사장님 지시)
     COUNTDOWN_GAP = 1.0    # 줄 사이 간격(초) — 롤 채팅에 한꺼번에 몰리지 않게
 
-    def __init__(self, names, send=None, now=None, stats=None, dummies=None):
+    def __init__(self, names, send=None, now=None, stats=None, dummies=None, captains=None):
         self.names = [str(n).strip() for n in (names or []) if str(n or "").strip()]
         # 아직 방에 없는 더미(늦는 인원) — names 에도 들어 있다. 들어오면 arrive/replace_name 으로 빠진다
         dk = {name_key(d) for d in (dummies or []) if name_key(d)}
@@ -445,6 +445,16 @@ class DraftEngine:
         self._by_key = {}
         for n in self.names:
             self._by_key.setdefault(name_key(n), n)
+        # 👑 [내전진행 통합] 팀뽑선정 '팀장 2인 뽑기'로 미리 정한 팀장 2인(참가자 명단 안의 이름).
+        #   있으면 가위바위보는 그 두 사람만 — 이겨서 선/후를 고른다(없으면 기존처럼 먼저 낸 두 사람).
+        self.preset_captains = []
+        got = []
+        for c in (captains or [])[:2]:
+            canon = self._by_key.get(name_key(c))
+            if canon and canon not in got:
+                got.append(canon)
+        if len(got) == 2:
+            self.preset_captains = got
         self._send = send if callable(send) else (lambda _t: None)
         self.now = now or time.monotonic
         self.sent = []          # 이 엔진이 로비에 보낸 말들(테스트·UI 공용)
@@ -511,11 +521,15 @@ class DraftEngine:
         self.phase = "rps"
         self.tries = 0
         self.rps_round = []
-        self.tie_pair = []
+        self.tie_pair = list(self.preset_captains)     # 미리 뽑은 팀장 2인만 가위바위보
         if self.dummies:
             self.says("⏳ 늦는 인원 자리 미리 채움: " + ", ".join(tight_name(d) for d in self.dummies))
             self.note("더미는 팀장이 될 수 없고 지목 후보로만 나와요 — 방에 들어오면 자동으로 맞춰요")
-        self._countdown("🎲 팀장 가위바위보")
+        if self.preset_captains:
+            a, b = self.preset_captains
+            self._countdown("👑 팀장 가위바위보 — %s vs %s" % (tight_name(a), tight_name(b)))
+        else:
+            self._countdown("🎲 팀장 가위바위보")
         return self
 
     # ── 늦는 인원(더미) ──
@@ -1506,9 +1520,10 @@ class DraftRunner:
     ARRIVAL_EVERY = 3.0      # 더미가 있을 때 로비 명단을 다시 읽는 간격(초) — 늦는 사람이 들어왔는지
 
     def __init__(self, client=None, interval=None, engine_factory=None, names=None,
-                 stats=None, stats_factory=None, on_done=None, dummies=None):
+                 stats=None, stats_factory=None, on_done=None, dummies=None, captains=None):
         self.client = client or LcuClient()
         self.dummies = [str(d).strip() for d in (dummies or []) if str(d or "").strip()]   # 늦는 인원(수동 입력)
+        self.captains = [str(c).strip() for c in (captains or []) if str(c or "").strip()][:2]   # 👑 팀뽑선정에서 뽑은 팀장 2인
         self._arr_at = 0.0
         self._arr_known = set()   # 이미 본 로비 인원(name_key) — 같은 사람을 두 번 처리하지 않게
         self._done_skip = False   # 팀뽑이 끝난 뒤 더미를 기다리다 사용자가 중단하면 기록을 보내지 않는다
@@ -1721,11 +1736,12 @@ class DraftRunner:
                     print(f"[lobby-draft] 추천 데이터를 못 만들었습니다(추천 없이 진행): {type(e).__name__}", flush=True)
                     self.stats = {}
             try:
+                kw = {"send": self._chat_send, "stats": self.stats}
                 if self.dummies:
-                    self.engine = self.engine_factory(names, send=self._chat_send, stats=self.stats,
-                                                      dummies=self.dummies)
-                else:
-                    self.engine = self.engine_factory(names, send=self._chat_send, stats=self.stats)
+                    kw["dummies"] = self.dummies
+                if len(self.captains) == 2:
+                    kw["captains"] = self.captains
+                self.engine = self.engine_factory(names, **kw)
             except TypeError:
                 self.engine = self.engine_factory(names, send=self._chat_send)
             try:
@@ -1957,13 +1973,13 @@ def current_runner():
     return RUNNER["r"]
 
 
-def start_runner(client=None, names=None, stats=None, stats_factory=None, on_done=None, dummies=None):
+def start_runner(client=None, names=None, stats=None, stats_factory=None, on_done=None, dummies=None, captains=None):
     r = RUNNER["r"]
     if r is not None and r.alive():
         return r
     prev = r
     r = DraftRunner(client=client, names=names, stats=stats, stats_factory=stats_factory, on_done=on_done,
-                    dummies=dummies)
+                    dummies=dummies, captains=captains)
     # 중단 뒤 '다시 시작'·'참가자 다시 고르기'는 같은 판 — 고른 게임 방식을 이어받는다(끝난 판 다음 판은 새로 고름)
     if prev is not None and getattr(getattr(prev, "engine", None), "phase", "") != "done":
         r.mode = getattr(prev, "mode", "") or ""

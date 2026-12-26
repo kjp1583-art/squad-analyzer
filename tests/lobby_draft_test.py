@@ -153,6 +153,48 @@ def play_to_draft(eng):
     eng.feed(TEN[1], "블루")          # 선이 블루
 
 
+def test_preset_captains_rps():
+    """👑 [2026-12-26 내전진행 통합] 팀뽑선정에서 뽑은 팀장 2인 — 가위바위보는 그 둘만, 이기면 선/후."""
+    clk = Clock()
+    a, b = TEN[1], TEN[2]
+    eng = ld.DraftEngine(TEN, now=clk, captains=[a, b])
+    check("미리 뽑은 팀장 2인은 참가자 이름으로 정규화(태그·공백 무시)",
+          ld.DraftEngine(TEN, captains=[a + "#KR1", " " + b + " "], now=clk).preset_captains == [a, b])
+    check("참가자에 없는 팀장이면 미리 뽑기 무시(기존 가위바위보)",
+          ld.DraftEngine(TEN, captains=[a, "없는사람"], now=clk).preset_captains == [])
+    eng.start()
+    check("안내문에 팀장 두 사람 이름",
+          eng.sent[0] == "👑 팀장 가위바위보 — %s vs %s" % (a, b), eng.sent[:2])
+    eng.feed(TEN[3], "바위")          # 팀장이 아닌 사람은 무시
+    check("뽑은 팀장이 아닌 사람의 손은 받지 않는다", eng.rps_round == [] and eng.phase == "rps", eng.rps_round)
+    eng.feed(a, "가위")
+    eng.feed(TEN[4], "보")            # 다른 비팀장도 무시
+    check("한 명만 냈으면 아직 판정 전", eng.phase == "rps" and not eng.winner)
+    eng.feed(b, "보")
+    check("뽑은 두 팀장이 내면 승패 판정 → 선/후 단계",
+          eng.phase == "side" and eng.captains == [a, b] and eng.winner == a, (eng.phase, eng.captains))
+    eng.feed(a, "선")
+    check("이긴 팀장이 선/후를 고른다", eng.seon == a and eng.hu == b, (eng.seon, eng.hu))
+    # 무승부 — 그 둘만 재대결
+    clk2 = Clock()
+    e2 = ld.DraftEngine(TEN, now=clk2, captains=[a, b])
+    e2.start()
+    e2.feed(a, "가위")
+    e2.feed(b, "가위")
+    check("무승부면 두 팀장만 재대결 대상", e2.phase == "rps" and e2.tie_pair == [a, b], e2.tie_pair)
+    e2.feed(TEN[3], "바위")
+    check("재대결에도 다른 사람은 무시", e2.rps_round == [], e2.rps_round)
+    e2.feed(b, "바위")
+    e2.feed(a, "가위")
+    check("재대결 판정도 두 팀장만으로", e2.phase == "side" and e2.winner == b, (e2.phase, e2.winner))
+    # captains 없이 시작하면 기존처럼 먼저 낸 두 사람 (회귀)
+    e3 = ld.DraftEngine(TEN, now=Clock())
+    e3.start()
+    e3.feed(TEN[3], "가위")
+    e3.feed(TEN[4], "보")
+    check("captains 없으면 기존처럼 아무나 먼저 낸 두 사람", e3.phase == "side" and e3.captains == [TEN[3], TEN[4]])
+
+
 def test_full_flow():
     eng = ld.DraftEngine(TEN, now=Clock())
     play_to_draft(eng)
@@ -1475,6 +1517,7 @@ def main():
     test_parsing()
     test_engine_basics()
     test_countdown_lines()
+    test_preset_captains_rps()
     test_full_flow()
     test_tie_and_redeal()
     test_abbreviation_and_ambiguity()
