@@ -2702,7 +2702,7 @@
     const ready = !!(g && g.ready !== false);
     if (!g) g = { ready: false, title: '고스트밴픽왕', note: '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.' };
     const ahriPreset = briefPreset() === 'ahri' && briefAllowed();   // [v84.40.6b id 544] 브리핑 탭은 설정 브리핑 프리셋(아리) 전용 — 데이터 프리셋 무관 · 비커스텀 인게임은 숨김
-    const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban')
+    const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban' || S.gtab === 'search')  // [v84.45.24b FixCode-0142] 검색 탭
       ? S.gtab : (ready ? (g.mode || 'ban') : (ahriPreset ? 'brief' : 'ban'));
     const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';
     const pos = S.gpos || 'ALL';
@@ -2786,10 +2786,11 @@
       <div class="gp-tabs" role="tablist" aria-label="추천 종류">
         <button class="gp-tab${mode === 'ban' ? ' is-on' : ''}" type="button" data-gtab="ban" role="tab" aria-selected="${mode === 'ban'}">밴 추천<span class="gp-n">${banN}</span></button>
         <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${pickN}</span></button>
+        <button class="gp-tab${mode === 'search' ? ' is-on' : ''}" type="button" data-gtab="search" role="tab" aria-selected="${mode === 'search'}">검색</button>
         ${ahriPreset ? `<button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>` : ''}
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
-      ${mode === 'brief' ? briefBodyHtml() : (!ready
+      ${mode === 'search' ? `<div class="gh-empty"><div class="gh-empty-card"><p>검색은 다음 버전에서 열려요</p></div></div>` : mode === 'brief' ? briefBodyHtml() : (!ready
         ? `<div class="gh-empty"><div class="gh-empty-card"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b><span class="gp-pro">스해분PRO</span><p>${esc(g.note || '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.')}</p></div></div>`
         : `
       <div class="gp-cats" role="group" aria-label="추천 기준">
@@ -3176,7 +3177,7 @@
     const turn = app.draftTurn === 'ban' || app.draftTurn === 'pick' ? app.draftTurn : null;
     if (turn && turn !== S.ghostAutoTurn) {
       S.ghostAutoTurn = turn;
-      S.gtab = turn;
+      if (S.gtab !== 'search') { S.gtab = turn; }  // [v84.45.24b FixCode-0142] 검색 탭 보호
       renderGhost(snap && snap.ghost);
     }
   }
@@ -3345,7 +3346,7 @@
           renderGhost(S.snap && S.snap.ghost); return;
         }
         const gt = e.target.closest('[data-gtab]');
-        if (gt) { S.gtab = ['pick', 'brief'].indexOf(gt.dataset.gtab) >= 0 ? gt.dataset.gtab : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
+        if (gt) { S.gtab = ['pick', 'brief', 'search'].indexOf(gt.dataset.gtab) >= 0 ? gt.dataset.gtab : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
         const gc = e.target.closest('[data-gcat]');
         if (gc) {
           S.gcat = gc.dataset.gcat === 'pos' || gc.dataset.gcat === 'member' ? gc.dataset.gcat : 'all';
@@ -3478,7 +3479,7 @@
     // 🏗️ [19차 id 260] 설정창을 열 때 팝업을 전부 닫는 통로(검사·다른 화면에서도 호출)
     closeAllPanels: () => { closeAll(); if (MDP.name) mdpClose(); },
     ordinal, axisPos, metricCeil, mdpOpen,
-    renderGhost, briefSchedule, setGhostTab: (t) => { S.gtab = ['pick', 'brief'].indexOf(t) >= 0 ? t : 'ban'; renderGhost(S.snap && S.snap.ghost); },
+    renderGhost, briefSchedule, setGhostTab: (t) => { S.gtab = ['pick', 'brief', 'search'].indexOf(t) >= 0 ? t : 'ban'; renderGhost(S.snap && S.snap.ghost); },
     setLane: (lane, main) => {                       // [15차 id 229] 검사용 — 탭 상태를 직접 세팅
       const k = String(lane || '').toUpperCase();
       S.lane = LANE_TABS.some((t) => t.k === k) ? k : null;
