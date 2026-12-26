@@ -827,6 +827,15 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
 .scrim-team.is-blue h4{color:var(--blue-fg)}
 .scrim-team.is-red h4{color:var(--red-fg)}
 .scrim-team p{margin:0; font-size:calc(11.5px * var(--fs)); color:var(--text); line-height:1.55; word-break:keep-all}
+.spec-board{display:flex; flex-direction:column; gap:8px; user-select:none}
+.spec-slots{display:flex; flex-direction:column; gap:3px}
+.spec-slot{font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--text); padding:3px 8px; border-radius:7px; background:color-mix(in srgb, var(--card) 70%, transparent)}
+.spec-slot.is-empty{color:var(--mut); font-weight:400}
+.spec-pool{display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:calc(10.5px * var(--fs)); color:var(--sub)}
+.spec-pool b{font-weight:900; color:var(--text)}
+.spec-chip{padding:2px 8px; border-radius:999px; border:1px solid var(--line-strong); color:var(--text); font-weight:700}
+.spec-chip.is-spec{border-style:dashed; opacity:.75}
+.spec-none{color:var(--mut)}
 .scrim-meta{margin:0; font-size:calc(10.5px * var(--fs)); color:var(--mut); line-height:1.5}
 .scrim-modes{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px}
 .scrim-modes span{font-size:calc(10.5px * var(--fs)); font-weight:800; color:var(--sub)}

@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.21b"
+CURRENT_VERSION = "84.45.22b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -20793,6 +20793,53 @@ def _web_scrim_status():
     return base
 
 
+
+def _web_spectate_snapshot():
+    """👀 [v84.45.22b FixCode-0140] 팀뽑관전 전용 스냅샷 — 보여줄 필드만.
+
+    진행자용 _web_scrim_status 를 그대로 내려주지 않고, 관전에 필요한
+    단계·차례·양 팀 5슬롯·남은 풀·관전 칩·로그만 추린다(조작 값·기록 상태 제외).
+    이름은 태그(#KR1)를 떼어 표시한다.
+    """
+    st = _web_scrim_status()
+    if not st.get("ok"):
+        return {"ok": False, "active": False, "error": st.get("error") or ""}
+    def short(nm):
+        return str(nm or "").split("#")[0].strip()
+    teams = st.get("teams") or {}
+    blue = [short(n) for n in (teams.get("블루") or [])][:5]
+    red = [short(n) for n in (teams.get("레드") or [])][:5]
+    phase = str(st.get("phase") or "idle")
+    headline = str(st.get("headline") or "")
+    if phase == "draft" and "블루" in headline:
+        turn = "🔵 블루 지명 차례"
+    elif phase == "draft" and "레드" in headline:
+        turn = "🔴 레드 지명 차례"
+    elif phase == "done" or st.get("done"):
+        turn = "🏁 팀뽑 완료"
+    elif phase == "rps":
+        turn = "✊ 팀장 가위바위보"
+    elif phase in ("side", "color"):
+        turn = headline or "선택 중"
+    elif phase == "aborted":
+        turn = "⛔ 중단됨"
+    else:
+        turn = "대기"
+    specs = []
+    try:
+        for sp in list(_LOBBY_SPECTATORS or []):
+            nm = short(sp.get("gameName") or sp.get("summonerName") or sp.get("name"))
+            if nm and nm not in specs:
+                specs.append(nm)
+    except Exception:
+        specs = []
+    return {"ok": True, "active": bool(st.get("running") or st.get("done")),
+            "done": bool(st.get("done")), "phase": phase, "turn": turn,
+            "headline": headline, "blue": blue, "red": red,
+            "pool": [short(n) for n in (st.get("remaining") or [])],
+            "spectators": specs[:4], "log": list(st.get("lines") or [])[-20:]}
+
+
 def _web_teampick(payload):
     """👑 [22차 id 277] 팀뽑선정 — tkinter '팀장 2인 뽑기 · 5:5 명단 짜기 · 포지션 추천'을 웹에서."""
     p = payload if isinstance(payload, dict) else {}
@@ -20911,6 +20958,8 @@ def _web_core_action(name, payload=None):
             return {"ok": True, "message": "내전진행을 시작했어요", "status": _web_scrim_status()}
         if name == "scrim_status":
             return _web_scrim_status()
+        if name == "spectate_snapshot":
+            return _web_spectate_snapshot()
         if name == "scrim_dummy":
             # 🎲 '늦는 사람' 닉네임 맞추기(tkinter 선택 창의 ➕ 늦는 사람과 같은 규칙)
             import lobby_draft as ld

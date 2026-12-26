@@ -2271,6 +2271,7 @@
     if (name === 'invite') { doInvite(); return; }
     if (name === 'called') { openCalled(); return; }
     if (name === 'scrim') { openScrim(); return; }
+    if (name === 'spectate') { openSpectate(); return; }  // [v84.45.22b FixCode-0140] 팀뽑관전(읽기 전용)
     try {
       const res = await api.action(name);
       if (res && res.open) { openExternal(res.open); return; }
@@ -2657,6 +2658,53 @@
         renderScrimStatus(s);
       }, 1200);
     }
+  }
+
+
+  // ── 👀 [v84.45.22b FixCode-0140] 팀뽑관전 — 읽기 전용 관전 보드 ──────
+  //   회의 결론(세션 49): 별도 렌더러 + 관전 전용 스냅샷(spectate_snapshot)만
+  //   2.5초 폴링, 조작·드래그 전면 차단, 4단 구성(단계 배지/양 팀 5슬롯/
+  //   남은 풀+관전 칩 띠/지명 로그), 완료 결과는 다음 팀뽑·닫기 전까지 유지.
+  function spectateHtml(s) {
+    if (!s || !s.active) {
+      return '<div class="act-empty">지금 진행 중인 팀뽑이 없어요.<br>팀뽑이 시작되면 여기서 실시간으로 볼 수 있어요.</div>';
+    }
+    const slots = (arr) => {
+      const a = (arr || []).slice(0, 5);
+      while (a.length < 5) a.push('');
+      return a.map((n) => `<div class="spec-slot${n ? '' : ' is-empty'}">${n ? esc(n) : '—'}</div>`).join('');
+    };
+    const pool = (s.pool || []).map((n) => `<span class="spec-chip">${esc(n)}</span>`).join('');
+    const specs = (s.spectators || []).map((n) => `<span class="spec-chip is-spec">👁 ${esc(n)}</span>`).join('');
+    return `
+      <div class="spec-board" aria-readonly="true">
+        <div class="scrim-head"><b class="scrim-phase">${esc(s.turn || '')}</b>
+          <span class="scrim-line">${esc(s.headline || '')}</span></div>
+        <div class="scrim-teams">
+          <div class="scrim-team is-blue"><h4>🔵 블루</h4><div class="spec-slots">${slots(s.blue)}</div></div>
+          <div class="scrim-team is-red"><h4>🔴 레드</h4><div class="spec-slots">${slots(s.red)}</div></div>
+        </div>
+        <div class="spec-pool"><b>남은 풀</b>${pool || '<span class="spec-none">없음</span>'}</div>
+        <div class="spec-pool is-specs"><b>관전 ${(s.spectators || []).length}명</b>${specs || '<span class="spec-none">없음</span>'}</div>
+        <pre class="scrim-log">${esc((s.log || []).join('\n'))}</pre>
+      </div>`;
+  }
+
+  async function openSpectate() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    const p = actPanel({ title: '👀 팀뽑관전', wide: true, badge: '읽기 전용',
+      sub: '팀 뽑는 과정을 구경만 하는 화면이에요. 조작은 진행자 보드에서 해요.' });
+    p.foot.innerHTML = '<button class="ghost act-right" type="button" data-act="close">닫기</button>';
+    const draw = async () => {
+      const s = await core('spectate_snapshot');
+      if (!ACT.el) return;
+      p.body.innerHTML = spectateHtml(s && s.ok ? s : null);
+      const log = p.body.querySelector('.scrim-log');
+      if (log) log.scrollTop = log.scrollHeight;
+    };
+    await draw();
+    clearInterval(ACT.poll);
+    ACT.poll = setInterval(draw, 2500);
   }
 
   async function loadScrimPick(p) {
