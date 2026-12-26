@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.11b"
+CURRENT_VERSION = "84.45.12b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -4260,6 +4260,20 @@ def _ghost_store(sid, mode, *, bans=None, picks=None, enemies=None, remaining_ba
             }
     except Exception:
         pass
+
+
+def _ghost_turn_of(s_json):
+    """[v84.45.12b FixCode-0130] 챔프선택 세션의 현재 차례 종류 — actions를 순서대로 펼쳐
+       첫 미완료 액션 type이 ban이면 'ban', pick이면 'pick', actions 없음/전부 완료면 ''."""
+    try:
+        for group in (s_json or {}).get("actions") or []:
+            for act in group or []:
+                if isinstance(act, dict) and not act.get("completed"):
+                    t = str(act.get("type") or "").lower()
+                    return t if t in ("ban", "pick") else ""
+    except Exception:
+        pass
+    return ""
 
 
 # ── ④ 조합 결핍 정량화 (챔프 역할·특성 태그) ───────────────────────────────────
@@ -15987,13 +16001,16 @@ def lcu_core_backend_loop():
                     with gui_lock:
                         gui_data["draft_advice"] = ""; gui_data["draft_advice_ts"] = 0
                         gui_data["ghost"] = None      # 👻 [v84.41] 게임 진입 = 밴픽 끝 → 고스트 추천 정리
+                        gui_data["ghost_turn"] = ""   # [v84.45.12b FixCode-0130]
                 except Exception: pass
             was_in_prog = _in_prog_now
             if current_phase != "ChampSelect": _COACH_MAP_GATE[0] = None   # 다음 챔프셀렉트에서 맵 판정 로그를 다시 한 번 남긴다
             # 👻 [v84.41] 밴픽을 벗어나면(닷지·로비) 고스트밴픽왕 추천도 내린다 — 지난 판 카드가 남지 않게
             if current_phase != "ChampSelect" and gui_data.get("ghost"):
                 try:
-                    with gui_lock: gui_data["ghost"] = None
+                    with gui_lock:
+                        gui_data["ghost"] = None
+                        gui_data["ghost_turn"] = ""   # [v84.45.12b FixCode-0130] 밴픽 벗어나면 차례 초기화
                 except Exception: pass
             # 🛡️ [v81.67] 자동 업데이트 재시작 게이트용 미러 — 게임/기록 중이면 업데이터가 재시작을 연기.
             _now_live = bool(_in_prog_now or active_recording_id or current_phase == "ChampSelect")
@@ -16043,6 +16060,10 @@ def lcu_core_backend_loop():
                 select_res = requests.get(str(base_url) + "/lol-champ-select/v1/session", headers=headers, verify=False, timeout=3)
                 if select_res.status_code == 200:
                     s_json = select_res.json() or {}
+                    # 👻 [v84.45.12b FixCode-0130] 현재 밴/픽 차례 — 프론트 자동 탭·추천 전환용
+                    try:
+                        with gui_lock: gui_data["ghost_turn"] = _ghost_turn_of(s_json)
+                    except Exception: pass
 
                     # 🧠 [v81.74] 내 픽 차례면 스해분PRO(키 없으면 즉시 return, 비동기라 폴링 지연 없음)
                     # [v82.20 사장님 지시] 내전(커스텀·소환사의 협곡)에서만 작동 — 일반 매칭·칼바람(맵12)에선 비활성
@@ -20502,7 +20523,7 @@ def _web_snapshot():
     _keys = ("status", "bans", "blue", "red", "spectators", "pos_synergy", "neg_synergy", "nemesis_synergy",
              "blue_win_rate", "red_win_rate", "blue_ban_advice_list", "red_ban_advice_list",
              "draft_advice", "draft_advice_ts", "achievements",
-             "ghost")      # 👻 [v84.41 긴급 핫픽스] 코치가 만든 고스트밴픽왕 payload(읽기만 — 계산 없음)
+             "ghost", "ghost_turn")      # 👻 [v84.41 긴급 핫픽스] 코치가 만든 고스트밴픽왕 payload(읽기만 — 계산 없음)
     with gui_lock:
         _gui = {k: (list(v) if isinstance(v, list) else v) for k, v in gui_data.items() if k in _keys}
     try:

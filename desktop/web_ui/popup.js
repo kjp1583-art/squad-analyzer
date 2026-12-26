@@ -220,6 +220,7 @@
               modalKind: null, sig: '',
               gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
               lane: null, laneMain: false,          // [15차 id 229] 대기실 라인 탭 · 주라인 탭
+              ghostAutoOpened: false, ghostAutoTurn: null,  // [v84.45.12b FixCode-0130] 밴픽 자동 오픈 1회·자동 전환 추적
               lobbySort: null,                      // [v84.45.11b FixCode-0129] 정렬 토글(티어순 기본·팀순, localStorage 기억)
               abcScope: 'A',                        // [v84.38.14b id 455-2] 아리 프리셋 A/B/C 기준
               collapsed: false, radarHover: null, radarPick: null };
@@ -3066,6 +3067,7 @@
     if (!snap || snap.ok === false) return;
     S.snap = snap;
     applyInitialTab();                            // [14차 id 213-2·3] 처음 시작 기본 탭
+    autoGhostPhase(snap);                         // [v84.45.12b FixCode-0130] 밴픽 자동 오픈·전환
     const names = new Set((snap.lobby || []).map((r) => r.name));
     // [FixCode-0115] 카드 호버 이름이 인원 리스트에 없어도 members·카드 슬롯에 있으면
     //   폴링마다 지우지 않는다(카드 호버 그래프 표기가 1초 만에 사라지는 경로 차단).
@@ -3081,6 +3083,7 @@
       (snap.teams && snap.teams.blue && snap.teams.blue.slots || []).map((s) => s && (s.name || '')),
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
       displayPreset(), abcScope(), !!(snap.app && snap.app.pro),
+      snap.app ? [snap.app.phase, snap.app.draftTurn] : null,   // [v84.45.12b FixCode-0130]
       // [v84.40.10b FixCode-0021 · 원 FixCode-0006] 설정 저장만으로 스냅샷이 와도 브리핑 탭이 즉시 다시 그려지게
       snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon, snap.settings.posView] : null,
     ]);
@@ -3119,6 +3122,30 @@
     }
     S.view = want === 'auto' ? (savedView() || defaultView()) : want;
     applyTabView();
+  }
+
+  // 👻 [v84.45.12b FixCode-0130] 고스트 밴픽왕 구독 시 밴픽 진입 때 탭 자동 오픈(1회) +
+  //    밴/픽 차례(draftTurn)가 바뀔 때 추천 하위 탭 자동 전환. 저장된 탭은 덮어쓰지 않고,
+  //    밴픽 중 사용자가 다른 탭을 누르면 그대로 존중한다(자동 오픈은 진입 때 한 번만).
+  function autoGhostPhase(snap) {
+    const app = (snap && snap.app) || {};
+    if (app.phase !== 'CHAMPSELECT') {
+      if (S.ghostAutoOpened || S.ghostAutoTurn) { S.gtab = null; }
+      S.ghostAutoOpened = false; S.ghostAutoTurn = null;
+      return;
+    }
+    if (!proUser()) return;                       // 비구독자는 종전 그대로
+    if (!S.ghostAutoOpened) {
+      S.ghostAutoOpened = true;
+      S.view = 'ghost'; S.collapsed = false;      // memoWrite(SIDE_VIEW_KEY) 금지 — 저장 탭 보존
+      applyTabView();
+    }
+    const turn = app.draftTurn === 'ban' || app.draftTurn === 'pick' ? app.draftTurn : null;
+    if (turn && turn !== S.ghostAutoTurn) {
+      S.ghostAutoTurn = turn;
+      S.gtab = turn;
+      renderGhost(snap && snap.ghost);
+    }
   }
 
   // ═══════════════════════════════════════════════════════════

@@ -1128,6 +1128,8 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
             "user": _s(user, 60),
             "status": status,
             "phase": phase,
+            # [v84.45.12b FixCode-0130] 현재 밴/픽 차례('ban'/'pick'/'') — 프론트 자동 전환용
+            "draftTurn": (gui.get("ghost_turn") if gui.get("ghost_turn") in ("ban", "pick") else ""),
             "bans": _s(gui.get("bans") or "", 80),
             "queue": _s(gui.get("queue") or "", 80),
             "mode": "web" if mode == "web" else "low",
