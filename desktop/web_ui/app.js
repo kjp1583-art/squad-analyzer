@@ -791,6 +791,11 @@
         const k = manualKeyOf(s); if (k) alive.add(k);
       });
     });
+    // [FixCode-0124] 관전자(spec)는 카드 슬롯에 없어도 대기실(snap.lobby)에 남아 있으면 퇴장이 아니다
+    (Array.isArray(snap.lobby) ? snap.lobby : []).forEach((r) => {
+      const k = manualKeyOf({ name: (r && r.name) || '' });
+      if (k) alive.add(k);
+    });
     let removed = false;
     Object.keys(S.manualPosByKey).forEach((k) => {
       if (!alive.has(k)) { delete S.manualPosByKey[k]; removed = true; }
