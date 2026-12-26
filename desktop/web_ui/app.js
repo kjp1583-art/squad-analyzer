@@ -775,7 +775,9 @@
     S.lastLcuSnapshot = snap;
     if (!S.manualDirty) return;
     const phase = String((snap.app && snap.app.phase) || '').toUpperCase();
-    if (phase === 'INGAME' || phase === 'OFFLINE' || phase === 'IDLE') { resetManual(); return; }
+    // [FixCode-0121] 더미 미리보기(preview)는 phase가 OFFLINE/IDLE로 내려와도 수동 배치를 유지한다
+    const preview = !!(snap.app && snap.app.preview === true);
+    if (phase === 'INGAME' || (!preview && (phase === 'OFFLINE' || phase === 'IDLE'))) { resetManual(); return; }
     const alive = new Set();
     ['blue', 'red'].forEach((side) => {
       (((snap.teams || {})[side] || {}).slots || []).forEach((s) => {
