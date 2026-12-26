@@ -1049,6 +1049,7 @@
     if (!ahriPresetOn() || ((phase !== 'CHAMPSELECT' && phase !== 'INGAME') && !manuallyMoved)) return avg;
     const rawPos = String((slot && slot.pos) || '').toUpperCase();
     const pos = { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[rawPos] || rawPos;
+    if (pos === 'NONE') return avg;   // [v84.45.27b FixCode-0145] NONE(라인 없음) = 5라인 평균(비라인 값) · isLinePower:false
     const lt = ((slot && slot.ahriLineTiers) || {})[pos] || {};
     const linePower = (typeof lt.power === 'number' && isFinite(lt.power)) ? lt.power : null;
     // [v84.43.16b FixCode-0117] 표시 전투력 출처가 라인 개별 값일 때만 캡션 대상
@@ -1087,7 +1088,7 @@
     pill.className = effSide === 'ahri' ? 'power-pill ahri' : 'power-pill';
     // [v84.43.16b FixCode-0117] 아리 라인 개별 전투력일 때만 숫자 아래 '라인 전투력' 캡션
     //   호버로 기존 전투력으로 교체되면 캡션도 함께 숨긴다.
-    const lineCap = effSide === 'ahri' && (el.dataset.ahriLinePower === '1' || (preview != null && preview !== ''));
+    const lineCap = effSide === 'ahri' && el.dataset.pos !== 'NONE' && (el.dataset.ahriLinePower === '1' || (preview != null && preview !== '')); // [v84.45.27b FixCode-0145] NONE 카드 캡션 차단
     if (lineCap) pill.classList.add('is-line-power');
     const cap = $('[data-power-cap]', pill);
     if (cap) cap.hidden = !lineCap;
