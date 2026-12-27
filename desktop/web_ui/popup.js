@@ -1015,10 +1015,23 @@
   function ghostSearchMatches(query, pool) {
     const q = ghostSearchNorm(query);
     if (!q) return [];
-    return Object.keys(pool || {}).filter((name) =>
-      ghostSearchNorm(name).indexOf(q) >= 0
-      || ghostSearchNorm(String(name).split('#')[0]).indexOf(q) >= 0)
-      .sort((a, b) => String(a).localeCompare(String(b), 'ko'));
+    // [v84.45.29b FixCode-0147] 대표 이름 + aliases(구닉·부계 별칭) 모두 매칭 — 1인 1항목
+    return Object.keys(pool || {}).filter((name) => {
+      const m = (pool || {})[name] || {};
+      const aliases = Array.isArray(m.aliases) ? m.aliases : [];
+      return [name].concat(aliases).some((alias) =>
+        ghostSearchNorm(alias).indexOf(q) >= 0
+        || ghostSearchNorm(String(alias).split('#')[0]).indexOf(q) >= 0);
+    }).sort((a, b) => String(a).localeCompare(String(b), 'ko'));
+  }
+  // [FixCode-0147] 별칭·휴면만 바뀌어도 검색 목록이 다시 그려지게 하는 서명
+  function ghostSearchSig() {
+    const pool = ghostSearchPool();
+    return Object.keys(pool).map((name) => {
+      const m = pool[name] || {};
+      return name + '|' + (Array.isArray(m.aliases) ? m.aliases.join(',') : '')
+        + '|' + (m.dormant || m.badge === '휴면' ? '1' : '0');
+    }).join('\n');
   }
   function ghostSearchListHtml(query) {
     if (!ghostSearchNorm(query)) return '<p class="gp-search-note">닉네임을 입력하세요</p>';
@@ -1029,7 +1042,10 @@
       const m = pool[name] || {};
       const nick = String(name).split('#')[0] || name;
       const tag = String(name).split('#')[1] || '';
-      const sub = [m.internalTier ? '내부티어 ' + m.internalTier : '',
+      // [v84.45.29b FixCode-0147] 휴면 인원은 검색에 포함하되 배지로 구분
+      const dormant = !!(m.dormant || m.badge === '휴면');
+      const sub = [dormant ? '휴면' : '',
+                   m.internalTier && m.internalTier !== '휴면' ? '내부티어 ' + m.internalTier : '',
                    m.tierLabel && m.tierLabel !== '언랭' ? m.tierLabel : '',
                    m.games ? m.games + '전' : ''].filter(Boolean).join(' · ');
       return `<button class="gp-search-item" type="button" role="option" data-gsearch-pick="${esc(name)}"><b>${esc(nick)}</b>${tag ? `<span class="gp-search-tag">#${esc(tag)}</span>` : ''}${sub ? `<span class="gp-search-sub">${esc(sub)}</span>` : ''}</button>`;
@@ -2764,7 +2780,7 @@
     const gSig = mode === 'brief'
       ? Object.assign({}, g, { briefing: { dynTimers: (g.briefing && g.briefing.dynTimers) || [] } })
       : g;
-    const sig = JSON.stringify([gSig, mode, cat, pos, mem, mode === 'search' ? Object.keys(ghostSearchPool()).join('\n') : '', enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30, _st.briefCannon, _st.briefCrab, _st.briefGrub, _st.briefHerald, _st.briefBaron, _st.briefDragon]);
+    const sig = JSON.stringify([gSig, mode, cat, pos, mem, mode === 'search' ? ghostSearchSig() : '', enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30, _st.briefCannon, _st.briefCrab, _st.briefGrub, _st.briefHerald, _st.briefBaron, _st.briefDragon]);
     if (box._sig === sig) {
       if (mode === 'brief') briefTickUpdate(box);
       return;

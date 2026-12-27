@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.28b"
+CURRENT_VERSION = "84.45.29b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -3104,9 +3104,15 @@ def tnorm(s):
     except TypeError: pass
     return v
 TIER_OF = {}
+TIER_NAME = {}   # tnorm(닉) -> 원본 표기 — CLAN_TIERS 로드 시 시트 표기로 갱신 [v84.45.29b FixCode-0147]
 for _t, _names in TIER_DATA.items():
-    for _nm in _names: TIER_OF[tnorm(_nm)] = _t
-for _nm, _t in TIER_NICK.items(): TIER_OF[tnorm(_nm)] = _t
+    for _nm in _names:
+        TIER_OF[tnorm(_nm)] = _t; TIER_NAME[tnorm(_nm)] = _nm
+for _nm, _t in TIER_NICK.items():
+    TIER_OF[tnorm(_nm)] = _t; TIER_NAME[tnorm(_nm)] = _nm
+# [v84.45.29b FixCode-0147] CLAN_TIERS 시트 원본 명단(TIER_NICK 폴백 제외) — 검색 기준 명단 SSOT.
+#   loaded 전에는 TIER_OF(하드코딩 초기값)가 폴백. ver 는 재조회로 명단이 바뀔 때 올라가 검색 풀 캐시를 무효화한다.
+_CLAN_TIERS_SHEET = {"loaded": False, "map": {}, "ver": 0}
 def tier_of(name):
     t = TIER_OF.get(tnorm(name))
     if t: return t
@@ -3153,16 +3159,27 @@ def load_clan_tiers(rows=None):
         #    10인 카드 내부티어 배지가 전원 사라질 수 있었다(폴링 재전송으로도 회복 불가).
         if "닉네임" not in h or "티어" not in h: return
         ni, ti = h.index("닉네임"), h.index("티어")
-        new_map = {}
+        new_map, sheet_names = {}, {}
         for r in rows[1:]:
             if len(r) > max(ni, ti):
                 nm = str(r[ni]).strip(); t = str(r[ti]).strip()
                 if t == "0": t = "휴면"            # 0티어 폐지 — 시트에 남은 옛 "0" 은 휴면으로 읽는다
-                if nm and t in TIER_ORDER_LIST: new_map[tnorm(nm)] = t
+                if nm and t in TIER_ORDER_LIST:
+                    new_map[tnorm(nm)] = t; sheet_names[tnorm(nm)] = nm
         if len(new_map) >= 50:      # 클랜 규모(기존 판정 기준과 동일) 미만이면 부분/오독으로 보고 유지
+            sheet_map = dict(new_map)   # [FixCode-0147] 검색 기준 명단은 시트 원본만(TIER_NICK 폴백 제외)
             # 닉변 별칭(TIER_NICK)은 시트에 없을 수 있어 지우지 않고 받친다(시트 값이 우선)
             for _nm, _t in TIER_NICK.items(): new_map.setdefault(tnorm(_nm), _t)
             TIER_OF.clear(); TIER_OF.update(new_map)
+            _sheet = globals().get("_CLAN_TIERS_SHEET")
+            if isinstance(_sheet, dict):
+                if not _sheet.get("loaded") or _sheet.get("map") != sheet_map:
+                    _sheet["ver"] = int(_sheet.get("ver") or 0) + 1
+                _sheet["loaded"] = True; _sheet["map"] = sheet_map
+            _tnames = globals().get("TIER_NAME")
+            if isinstance(_tnames, dict):
+                _tnames.update(sheet_names)
+                for _nm in TIER_NICK: _tnames.setdefault(tnorm(_nm), _nm)
     except Exception: pass
 
 # ===== 선언 포지션(디스코드 역할 탑(주)/정글(부)… → CLAN_POSITIONS 시트, sync_positions.py가 매일 갱신) =====
@@ -4497,7 +4514,9 @@ def _clan_index(force=False):
                 tm = str(r[c_tm]).strip() if 0 <= c_tm < len(r) else ""
                 e = by_pu.setdefault(_pk, {"name": nm, "champs": {}, "pos": {}, "g": 0, "w": 0})
                 # 🎭 [2026-08-10] 익명화 백필 행(소환사명=챔피언명·태그 없음)은 대표닉 갱신에서 제외
-                if nm and "#" in nm and nm.replace(" ", "") != ch.replace(" ", ""): e["name"] = nm
+                if nm and "#" in nm and nm.replace(" ", "") != ch.replace(" ", ""):
+                    e["name"] = nm
+                    e["latest_name"] = nm   # [v84.45.29b FixCode-0147] 같은 사람 최신 기록 닉(검색 표시 이름)
                 if nm:
                     _nmg0 = e.setdefault("nmg", {})
                     _nmg0[nm] = _nmg0.get(nm, 0) + 1   # 🧬 그룹 대표닉 = 가장 많이 뛴 닉
@@ -12401,11 +12420,16 @@ def noban_tick(headers, base_url, phase):
 # 🚫 V80.9 백엔드 루프
 # =========================================================================
 def _apply_link_account_rows(rows):
-    """LINK_ACCOUNT{본계, 부계} → global_alt_map(부계 닉 → 본계 닉). 예전 connect_sheet() 안의 파싱과 동일 규칙."""
+    """LINK_ACCOUNT{본계, 부계} → global_alt_map(부계 닉 → 본계 닉). 예전 connect_sheet() 안의 파싱과 동일 규칙.
+       [v84.45.29b FixCode-0147] 주기 재조회 때 시트에서 지워진 연결이 남지 않게, 유효 행이 있으면 통째로 교체한다.
+       행이 없거나 파싱 결과가 비면(조회 실패) 기존 값을 유지한다."""
     try:
+        new_map = {}
         for r in list(rows or [])[1:]:
             if len(r) >= 2 and str(r[0]).strip() and str(r[1]).strip():
-                global_alt_map[str(r[1]).strip().split('#')[0].lower()] = str(r[0]).strip()
+                new_map[str(r[1]).strip().split('#')[0].lower()] = str(r[0]).strip()
+        if new_map:
+            global_alt_map.clear(); global_alt_map.update(new_map)
     except Exception: pass
 
 def _tab_gids(ss, names):
@@ -12438,11 +12462,37 @@ def _tab_rows(gid, name):
         except Exception: rows = None
     return rows
 
+# [v84.45.29b FixCode-0147] 부가 탭(CLAN_TIERS·LINK_ACCOUNT·CLAN_POSITIONS) 주기 재조회.
+#   예전에는 앱 시작(connect_sheet) 때 1회만 읽어 신규 클랜원이 재시작 전까지 검색 명단에 없었다.
+#   간격은 멤버 집계/검색 풀 TTL(_WEB_AGG_TTL 300초)과 맞춘다. 읽기는 _tab_rows 의 공개 gviz 우선
+#   (읽기 할당량 0)이고, 실패한 탭은 load_* 가드가 기존 값을 유지한다(50명 미만 가드 포함).
+_CLAN_TABS_REFRESH_SEC = 300.0
+_CLAN_TABS_REFRESH = {"started": False}
+
+def _clan_tabs_refresh_loop():
+    while True:
+        time.sleep(_CLAN_TABS_REFRESH_SEC)
+        try:
+            if global_spreadsheet: _preload_clan_tabs()
+        except Exception: pass
+
+def _start_clan_tabs_refresh():
+    """주기 재조회 스레드를 한 번만 시작한다(재연결·주기 호출에서 중복 시작 방지)."""
+    if _CLAN_TABS_REFRESH["started"]: return False
+    _CLAN_TABS_REFRESH["started"] = True
+    try:
+        threading.Thread(target=_clan_tabs_refresh_loop, name="clan-tabs-refresh", daemon=True).start()
+        return True
+    except Exception:
+        _CLAN_TABS_REFRESH["started"] = False
+        return False
+
 def _preload_clan_tabs():
     """[v83.86] open_by_key 직후 부가 탭 3종(LINK_ACCOUNT·CLAN_TIERS·CLAN_POSITIONS)을 **병렬**로 당긴다.
        전에는 서비스계정으로 한 탭씩 직렬 읽기라 connect_sheet() 완료(=LCU 폴링 시작)가 그만큼 늦어졌다.
        읽기는 전부 공개 gviz(할당량 0) 우선, 실패한 탭만 서비스계정 폴백 → 429 상황에서도 안전하고,
        한 탭이 실패해도 그 탭의 기존 값(하드코딩 티어·이전 포지션)을 지우지 않는다."""
+    _start_clan_tabs_refresh()   # [FixCode-0147] 이후 주기 재조회(신규 클랜원 반영 지연 축소)
     if not global_spreadsheet: return
     names = ("LINK_ACCOUNT", "CLAN_TIERS", "CLAN_POSITIONS")
     gids = _tab_gids(global_spreadsheet, names)
@@ -18655,7 +18705,7 @@ def _merge_member_agg(ents):
         return None
     if len(ents) == 1:
         return ents[0]
-    out = {"name": "", "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
+    out = {"name": "", "latest_name": "", "g": 0, "w": 0, "tk": 0, "td": 0, "ta": 0, "kda_n": 0,
            "dpm_s": 0.0, "dpm_n": 0, "kp_s": 0.0, "kp_n": 0,
            "kp15_s": 0.0, "kp15_n": 0, "csd15_s": 0.0, "csd15_n": 0, "gd15_s": 0.0, "gd15_n": 0,
            "champs": {}, "pos": {}, "posx": {}, "recent": [], "pus": set(), "names": set()}
@@ -18663,6 +18713,7 @@ def _merge_member_agg(ents):
     for e in ents:
         if int(e.get("g") or 0) > _best_g:
             _best_g = int(e.get("g") or 0); out["name"] = e.get("name") or ""
+            out["latest_name"] = e.get("latest_name") or out["latest_name"]
         for _k in ("g", "w", "tk", "td", "ta", "kda_n", "dpm_n", "kp_n",
                    "kp15_n", "csd15_n", "gd15_n"):
             out[_k] += int(e.get(_k) or 0)
@@ -18773,6 +18824,8 @@ def _web_member_agg_build():
             if nm:
                 ent["_nmg"][nm] = ent["_nmg"].get(nm, 0) + 1
             ch = str(r[c_ch]).strip() if c_ch < len(r) else ""
+            if nm and "#" in nm and nm.replace(" ", "") != ch.replace(" ", ""):
+                ent["latest_name"] = nm   # [v84.45.29b FixCode-0147] 최신 기록 닉
             win = (res == "승리")
             _ck = ""
             if ch:
@@ -20516,42 +20569,142 @@ def _web_synergy_ahri(blue_rows, red_rows):
     }
 
 
+def _member_dir_roster(tier_map, tier_names, departed, link_groups, agg, clan_idx):
+    """[v84.45.29b FixCode-0147] 고스트 검색 기준 명단 — 1인 1항목 목록.
+
+    기준 = CLAN_TIERS 시트 명단(tier_map, 로드 전에는 하드코딩 TIER_OF 폴백) − DEPARTED.
+    DEPARTED 시트 자체에 최근 14일 내전 활동자 보호(_departed_compute)가 적용돼 있어 여기서는
+    그 사람키(그룹 닉 중 하나라도 DEPARTED)에 걸리면 제외한다.
+    사람키 병합 = LINK_ACCOUNT 연결 요소(link_groups) ∪ PUUID 그룹(_clan_index grp_names ·
+    _web_member_agg names — 둘 다 _person_alias_map 그룹) 로 본계·부계·닉변을 한 항목으로 묶는다.
+    표시 이름 = _clan_index 최신 기록 닉 → 집계 대표닉 → CLAN_TIERS 이름.
+    휴면(명단 티어 전부 "휴면")은 제외하지 않고 dormant/badge 로 구분한다.
+    반환 [{name, aliases, tier, dormant, badge}] (이름순)."""
+    tier_map = {tnorm(k): str(v) for k, v in (tier_map or {}).items() if tnorm(k) and v}
+    tier_names = tier_names or {}
+    departed = {tnorm(x) for x in (departed or ()) if tnorm(x)}
+    parent, originals = {}, {}
+
+    def _find(x):
+        while parent.setdefault(x, x) != x:
+            parent[x] = parent[parent[x]]; x = parent[x]
+        return x
+
+    def _union(a, b):
+        if a and b: parent[_find(a)] = _find(b)
+
+    def _note(name):
+        tn = tnorm(name)
+        if tn and str(name or "").strip():
+            originals.setdefault(tn, set()).add(str(name).strip())
+            parent.setdefault(tn, tn)
+        return tn
+
+    def _union_keys(keys):
+        keys = [k for k in keys if k]
+        for k in keys[1:]: _union(keys[0], k)
+        return set(keys)
+
+    for k in tier_map: _note(tier_names.get(k) or k)
+    for k, members in (link_groups or {}).items():
+        _union_keys([_note(k)] + [_note(m) for m in (members or ())])
+    agg_ents, _seen = [], set()
+    for ent in (agg or {}).values():
+        if not isinstance(ent, dict) or id(ent) in _seen: continue
+        _seen.add(id(ent))
+        keys = _union_keys([_note(n) for n in (ent.get("names") or ())]
+                           + [_note(ent.get("name")), _note(ent.get("latest_name"))])
+        if keys: agg_ents.append((keys, ent))
+    clan_idx = clan_idx or {}
+    grp_names = clan_idx.get("grp_names") or {}
+    for members in grp_names.values():
+        _union_keys([_note(m) for m in (members or ())])
+    clan_ents = []
+    for gid, ent in (clan_idx.get("by_pu") or {}).items():
+        if not isinstance(ent, dict): continue
+        keys = _union_keys([_note(m) for m in (grp_names.get(gid) or ())]
+                           + [_note(ent.get("name")), _note(ent.get("latest_name"))])
+        if keys: clan_ents.append((keys, ent))
+
+    groups = {}
+    for k in list(parent): groups.setdefault(_find(k), set()).add(k)
+    out = []
+    for keys in groups.values():
+        roster_keys = keys & set(tier_map)
+        if not roster_keys: continue          # CLAN_TIERS 밖(기록만 있는 사람)은 검색 풀에 넣지 않는다
+        if keys & departed: continue          # 탈퇴 간주(DEPARTED) 제외 — 14일 보호는 시트 생성 쪽 규칙
+        # 표시 이름: 클랜 인덱스 최신 닉 → 집계 대표닉 → CLAN_TIERS 이름 (판수 많은 쪽 우선)
+        display = ""
+        _cand = [(int(e.get("g") or 0), str(e.get("latest_name") or e.get("name") or "").strip())
+                 for ks, e in clan_ents if ks & keys]
+        _cand = [c for c in _cand if c[1]]
+        if _cand: display = max(_cand)[1]
+        if not display:
+            _cand = [(int(e.get("g") or 0), str(e.get("name") or "").strip())
+                     for ks, e in agg_ents if ks & keys]
+            _cand = [c for c in _cand if c[1]]
+            if _cand: display = max(_cand)[1]
+        _pref = sorted(roster_keys, key=lambda k: (tier_map[k] == "휴면", k))
+        if not display: display = str(tier_names.get(_pref[0]) or _pref[0])
+        dormant = all(tier_map[k] == "휴면" for k in roster_keys)
+        if dormant:
+            tier = "휴면"
+        elif tnorm(display) in tier_map and tier_map[tnorm(display)] != "휴면":
+            tier = tier_map[tnorm(display)]
+        else:
+            tier = tier_map[_pref[0]]
+        aliases = []
+        for k in sorted(keys):
+            _orig = sorted(originals.get(k) or {k},
+                           key=lambda x: ("#" not in x, -len(x), x))
+            aliases.append(_orig[0])
+        out.append({"name": display, "aliases": aliases, "tier": tier,
+                    "dormant": dormant, "badge": "휴면" if dormant else ""})
+    out.sort(key=lambda r: str(r["name"]))
+    return out
+
+
 def _web_member_dir():
     """[v84.45.25b FixCode-0143] 고스트 검색 풀 — 클랜 전체 멤버 상세 {닉네임: 상세}.
-
-    이름은 _draft_known_names() ∪ 집계 대표닉, 상세는 _web_member_details 재사용.
-    집계가 갱신될 때만 다시 만들고 캐시한다(1초 폴링 부담 최소화)."""
+    [v84.45.29b FixCode-0147] 기준 명단 = CLAN_TIERS − DEPARTED, 사람키 병합 1인 1항목
+    (_member_dir_roster), aliases(구닉·부계) 검색 매칭, 휴면 배지. 상세는 _web_member_details 재사용.
+    집계·명단 버전이 바뀔 때만 다시 만들고 캐시한다(1초 폴링 부담 최소화)."""
     agg = _web_member_agg()
     c = _WEB_MEMBER_DIR
     now = time.time()
-    if c["data"] and c["agg_ts"] == _WEB_MEMBER_AGG["ts"] and (now - c["ts"]) < _WEB_AGG_TTL:
+    tier_ver = int(_CLAN_TIERS_SHEET.get("ver") or 0)
+    if (c["data"] and c["agg_ts"] == _WEB_MEMBER_AGG["ts"]
+            and c.get("tier_ver") == tier_ver and (now - c["ts"]) < _WEB_AGG_TTL):
         return c["data"]
-    names, seen = [], set()
-    cand = list(_draft_known_names())
-    for _e in (agg or {}).values():
-        if isinstance(_e, dict) and _e.get("name"):
-            cand.append(str(_e["name"]))
-    for _n in cand:
-        _n = str(_n or "").strip()
-        _k = tnorm(_n)
-        if _n and _k and _k not in seen:
-            seen.add(_k); names.append(_n)
-    details = _web_member_details([({"name": _n}, {}) for _n in names], [],
+    try: departed = _departed_set()
+    except Exception: departed = set()
+    try: link_groups = _dep_link_groups(global_alt_map, ())
+    except Exception: link_groups = {}
+    try: clan_idx = _clan_index() or {}
+    except Exception: clan_idx = {}
+    # CLAN_TIERS 시트가 로드됐으면 시트 원본 명단만, 아니면 하드코딩 초기값(TIER_DATA·TIER_NICK) 폴백
+    base = (_CLAN_TIERS_SHEET["map"] if _CLAN_TIERS_SHEET.get("loaded")
+            and len(_CLAN_TIERS_SHEET.get("map") or {}) >= 50 else TIER_OF)
+    roster = _member_dir_roster(base, TIER_NAME, departed, link_groups, agg, clan_idx)
+    details = _web_member_details([({"name": r["name"]}, {}) for r in roster], [],
                                   icon_base="assets/champs")
     out = {}
-    for _n, _d in (details or {}).items():
-        _d = dict(_d)
+    for r in roster:
+        _n = r["name"]
+        _d = dict((details or {}).get(_n) or {})
         _g = int(_d.get("games") or 0); _w = int(_d.get("wins") or 0)
         _l = int(_d.get("losses") or 0)
         _d.update({
             "name": _n, "side": "blue", "tier": "UNRANKED", "tierLabel": "언랭",
             "records": (f"{_g}전 {_w}승 {_l}패 ({100.0 * _w / _g:.1f}%)" if _g else ""),
+            "aliases": r["aliases"], "dormant": r["dormant"], "badge": r["badge"],
+            "internalTier": r["tier"] or _d.get("internalTier") or "",
         })
         out[_n] = _d
     if out:
         c["data"] = out; c["ts"] = now; c["agg_ts"] = _WEB_MEMBER_AGG["ts"]
+        c["tier_ver"] = tier_ver
     return c["data"] or out
-
 
 def _web_snapshot():
     """코어 상태 → 웹 스냅샷. 락은 복사하는 순간에만 짧게 잡는다(게임 중 렉 방지)."""
