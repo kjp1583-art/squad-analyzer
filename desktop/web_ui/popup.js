@@ -3457,8 +3457,9 @@
         //   · 팝업창(.mdp) 내부 클릭은 닫지 않는다 — ✕ 버튼만 닫는다(id 460-2 유지)
         //   · 대기실 인원 행(.lobby-row) 클릭은 닫지 않고 그 멤버로 전환(id 469)
         //   · 지표 확대 모달·설정 서랍은 각자 닫힘을 담당하므로 유지
+        //   · 고스트 패널 검색 결과 클릭은 닫지 않는다 [v84.45.28b FixCode-0146]
         if (MDP.name) {
-          const keep = t.closest('.mdp') || t.closest('.lobby-row') || t.closest('.lobby-list')
+          const keep = t.closest('.mdp') || t.closest('.lobby-row') || t.closest('.lobby-list') || t.closest('.ghost-panel')
             || t.closest('#graphModal') || t.closest('#drawer') || t.closest('#drawerScrim');
           if (!keep) mdpClose();
         }
