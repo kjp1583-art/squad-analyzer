@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.29b"
+CURRENT_VERSION = "84.45.30b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -3089,6 +3089,11 @@ TIER_NICK = {
     "레알티슈도둑":"2中","듀우쿠우":"2中","새벽문앞":"1上","맨헤라공원팬티도둑":"2中","뵤뵤":"1下",
 }
 TIER_ORDER_LIST = ["1上","1中","1下","2上","2中","2下","3上","3中","3下","휴면"]  # 0티어는 폐지 — "휴면"은 별도 휴면 상태(티어 아님)
+def _is_real_nick(nm, ch):
+    # [v84.45.30b FixCode-0148] 익명 백필행(소환사명=챔피언명·#태그 없음)은 진짜 닉이 아니다.
+    #   이름·별칭 수집에 넣으면 tnorm 병합으로 같은 이름의 다른 클랜원과 오병합된다.
+    return bool(nm) and "#" in nm and nm.replace(" ", "") != (ch or "").replace(" ", "")
+
 def tnorm(s):
     memo = getattr(tnorm, "_memo", None)      # 함수 자기 사본 — 이 함수만 떼어 쓰는 테스트·백테스트에서도 동작
     if memo is None:
@@ -4481,6 +4486,8 @@ def _clan_index(force=False):
                 _pu1 = str(_r1[c_pu]).strip().lower() if 0 <= c_pu < len(_r1) else ""
                 _nm1 = str(_r1[c_nm]).strip() if 0 <= c_nm < len(_r1) else ""
                 if not _nm1: continue
+                # [v84.45.30b FixCode-0148] 익명 백필행은 이름 수집 제외(오병합 방지)
+                if not _is_real_nick(_nm1, str(_r1[c_ch]).strip() if 0 <= c_ch < len(_r1) else ""): continue
                 if _pu1: _nm_by_pu[_pu1] = _nm1   # 같은 puuid 행의 최신 닉
                 elif _nmkey: _nm_by_pu[_nmkey(_nm1)] = _nm1   # PUUID 열 없음 — 소환사명 키
             _latest_patch = max(_pset, key=_pnum) if _pset else ""
@@ -4514,10 +4521,10 @@ def _clan_index(force=False):
                 tm = str(r[c_tm]).strip() if 0 <= c_tm < len(r) else ""
                 e = by_pu.setdefault(_pk, {"name": nm, "champs": {}, "pos": {}, "g": 0, "w": 0})
                 # 🎭 [2026-08-10] 익명화 백필 행(소환사명=챔피언명·태그 없음)은 대표닉 갱신에서 제외
-                if nm and "#" in nm and nm.replace(" ", "") != ch.replace(" ", ""):
+                if _is_real_nick(nm, ch):
                     e["name"] = nm
                     e["latest_name"] = nm   # [v84.45.29b FixCode-0147] 같은 사람 최신 기록 닉(검색 표시 이름)
-                if nm:
+                if _is_real_nick(nm, ch):   # [v84.45.30b FixCode-0148] 별칭 집계도 익명 백필행 제외
                     _nmg0 = e.setdefault("nmg", {})
                     _nmg0[nm] = _nmg0.get(nm, 0) + 1   # 🧬 그룹 대표닉 = 가장 많이 뛴 닉
                 e["g"] += 1; e["w"] += (res == "승리")
@@ -18777,6 +18784,8 @@ def _web_member_agg_build():
             _pu1 = str(_r1[c_pu]).strip().lower() if 0 <= c_pu < len(_r1) else ""
             _nm1 = str(_r1[c_nm]).strip() if 0 <= c_nm < len(_r1) else ""
             if not _nm1: continue
+            # [v84.45.30b FixCode-0148] 익명 백필행은 이름 수집 제외(오병합 방지)
+            if not _is_real_nick(_nm1, str(_r1[c_ch]).strip() if 0 <= c_ch < len(_r1) else ""): continue
             if _pu1: _nm_by_pu[_pu1] = _nm1
             elif _nmkey: _nm_by_pu[_nmkey(_nm1)] = _nm1
         try:
@@ -18818,13 +18827,14 @@ def _web_member_agg_build():
                     out.setdefault(_alias_pu, ent)
             out.setdefault(pu, ent)
             ent["pus"].add(pu)
-            if nm: ent["names"].add(tnorm(nm))
+            ch = str(r[c_ch]).strip() if c_ch < len(r) else ""
+            # [v84.45.30b FixCode-0148] 익명 백필행 챔피언명은 별칭·대표닉 집계 제외
+            if _is_real_nick(nm, ch): ent["names"].add(tnorm(nm))
             ent["g"] += 1
             ent["w"] += (res == "승리")
-            if nm:
+            if _is_real_nick(nm, ch):
                 ent["_nmg"][nm] = ent["_nmg"].get(nm, 0) + 1
-            ch = str(r[c_ch]).strip() if c_ch < len(r) else ""
-            if nm and "#" in nm and nm.replace(" ", "") != ch.replace(" ", ""):
+            if _is_real_nick(nm, ch):
                 ent["latest_name"] = nm   # [v84.45.29b FixCode-0147] 최신 기록 닉
             win = (res == "승리")
             _ck = ""
