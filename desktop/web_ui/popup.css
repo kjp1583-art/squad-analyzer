@@ -566,7 +566,7 @@ html[data-anim="off"] .mpop{animation:none}
   background:color-mix(in srgb, var(--card) 70%, transparent); border:1px solid var(--line);
   border-radius:8px; padding:6px 8px; color:var(--text)}
 .gp-search-item:hover{border-color:color-mix(in srgb, var(--gold) 62%, var(--line));
-  background:color-mix(in srgb, var(--gold) 12%, transparent)}
+  background:color-mix(in srgb, var(--gold) 12%, var(--card))}
 .gp-search-item b{font-size:calc(11px * var(--fs)); font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .gp-search-tag{font-size:calc(9px * var(--fs)); color:var(--mut); white-space:nowrap}
 .gp-search-item .rr-inner{margin-left:auto}
