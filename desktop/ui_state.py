@@ -569,6 +569,8 @@ def settings_json(cfg, mode="web"):
         # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘).
         #   'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값)이다.
         "startTab": _start_tab_json(cfg.get("web_start_tab")),
+        "ghostOverlay": bool(cfg.get("web_ghost_overlay", False)),  # [v84.45.17b FixCode-0135]
+        "ghostOverlayTop": bool(cfg.get("web_ghost_overlay_top", False)),  # [v84.45.17b FixCode-0135]
         # 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 — 값은 내려보내지 않고 '등록 여부·끝 4자리'만(화면 노출 최소화)
         "pro": _pro_info(cfg.get("coach_token")),
     }
@@ -917,6 +919,11 @@ def lobby_json(blue_slots, red_slots, members, spectator_slots=None):
         if not isinstance(slot, dict) or slot.get("empty"):
             continue
         m = _member_of(slot)
+        # [v84.45.05b FixCode-0123] 관전자도 주/부포지션 표기 (pos NONE·spectator 유지)
+        _main = {"MID": "MIDDLE", "ADC": "BOTTOM", "SUPPORT": "UTILITY"}.get(
+            str(m.get("mainPos") or "NONE").upper(), str(m.get("mainPos") or "NONE").upper())
+        _subs = normalize_sub_pos_list(
+            m.get("subPosList") or ([m.get("subPos")] if m.get("subPos") else []), _main)
         out.append({
             "name": m.get("name") or _s(slot.get("name"), 60),
             "matchKey": slot.get("matchKey") or match_key(m.get("puuid"), m.get("name") or slot.get("name")),
@@ -926,7 +933,10 @@ def lobby_json(blue_slots, red_slots, members, spectator_slots=None):
             "internalTier": m.get("internalTier") or slot.get("itier") or "",
             "internalRank": (m.get("internalRank") if isinstance(m.get("internalRank"), (int, float))
                              else INTERNAL_TIER_RANK.get(str(m.get("internalTier") or slot.get("itier") or "").strip(), 99)),
-            "mainPos": "NONE", "mainPosLabel": "", "subPos": "NONE", "subPosLabel": "", "subPosList": [],
+            "mainPos": _main, "mainPosLabel": m.get("mainPosLabel") or "",
+            "subPos": _subs[0] if _subs else "NONE",
+            "subPosLabel": "전라인" if _subs == ["ALL"] else (m.get("subPosLabel") or ""),
+            "subPosList": _subs,
             "tier": m.get("tier") or slot.get("tier") or "UNRANKED",
             "tierLabel": m.get("tierLabel") or slot.get("tierLabel") or "",
             "tierRank": LOL_TIER_RANK.get(str(m.get("tier") or slot.get("tier") or "UNRANKED").upper(), -1),
@@ -1008,6 +1018,9 @@ def ghost_json(ghost, pro=None):
             "tags": [t for t in tags if t["t"]],
             "pos": _s(c.get("pos") or c.get("position") or "", 12).upper(),
             "target": _s(c.get("target") or c.get("vs") or c.get("enemy") or "", 60),
+            # [v84.45.37b FixCode-0155] 기여 상대·포지션 복수 매칭 (멤버/포지션 필터)
+            "targets": [_s(x, 60) for x in (c.get("targets") or [])[:5] if _s(x, 60)],
+            "positions": [_s(x, 12).upper() for x in (c.get("positions") or [])[:5] if _s(x, 12)],
         }
     # [11차 id 195-4] 포지션별·적팀 멤버별 필터에서도 5개 이상 남도록 60개까지 넘긴다(전체 탭은 화면에서 10개)
     bans = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("bans") or [])[:60])) if x]
@@ -1056,7 +1069,7 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
     status = _s(gui.get("status") or "", 120)
     phase = _phase_of(status)
     # [v84.42.12b FixCode-0069] 밴픽창에서는 아리 프리셋도 포지션 순 정렬
-    _champ_select = phase == "CHAMPSELECT"
+    _champ_select = phase in ("CHAMPSELECT", "INGAME")  # [FixCode-0126] 인게임에서도 밴픽창과 같은 포지션 순 정렬 유지
     blue = team_json("blue", gui.get("blue"), pos_view=pos_view, ahri_lobby=_ahri_lobby,
                      champ_select=_champ_select, lock_champ=lock_champ, **kw)
     red = team_json("red", gui.get("red"), pos_view=pos_view, ahri_lobby=_ahri_lobby,
@@ -1120,6 +1133,8 @@ def build_snapshot(gui, cfg=None, version="", palette=None, kor_to_eng=None,
             "user": _s(user, 60),
             "status": status,
             "phase": phase,
+            # [v84.45.12b FixCode-0130] 현재 밴/픽 차례('ban'/'pick'/'') — 프론트 자동 전환용
+            "draftTurn": (gui.get("ghost_turn") if gui.get("ghost_turn") in ("ban", "pick") else ""),
             "bans": _s(gui.get("bans") or "", 80),
             "queue": _s(gui.get("queue") or "", 80),
             "mode": "web" if mode == "web" else "low",

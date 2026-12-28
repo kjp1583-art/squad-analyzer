@@ -216,10 +216,13 @@
   // [14차 id 213] 오른쪽 탭 기본값 — 저장된 탭이 없으면 '일반=대기실 인원 리스트 / 스해분PRO=고스트밴픽왕'.
   //  view 는 첫 상태가 오기 전까지 null 로 두고(그동안은 index.html 의 대기실 기본 화면),
   //  스냅샷이 오면 savedView() → defaultView() 순서로 정한다.
+  const OVERLAY_MODE = /[?&]overlay=1/.test(location.search);  // [v84.45.31b FixCode-0149]
   const S = { blue: null, red: null, snap: null, stage: null, view: null, viewReady: false,
               modalKind: null, sig: '',
-              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '',
+              gtab: null, gcat: 'all', gpos: 'ALL', gmem: '', gsearch: '',  // [v84.45.25b FixCode-0143] 검색 탭 검색어
               lane: null, laneMain: false,          // [15차 id 229] 대기실 라인 탭 · 주라인 탭
+              ghostAutoOpened: false, ghostAutoTurn: null,  // [v84.45.12b FixCode-0130] 밴픽 자동 오픈 1회·자동 전환 추적
+              lobbySort: null,                      // [v84.45.11b FixCode-0129] 정렬 토글(티어순 기본·팀순, localStorage 기억)
               abcScope: 'A',                        // [v84.38.14b id 455-2] 아리 프리셋 A/B/C 기준
               collapsed: false, radarHover: null, radarPick: null };
   const $ = (s, r = document) => r.querySelector(s);
@@ -892,7 +895,7 @@
   //    · 왼쪽 라인별 플레이 비중 · 오른쪽 라인별 모스트픽/고승률픽 · 하단 6지표 카드
   // ═══════════════════════════════════════════════════════════
   const POS_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-  const MDP = { name: null, row: null, stage: null, timer: 0, lineTimer: 0, pending: null,
+  const MDP = { name: null, row: null, opt: null, stage: null, timer: 0, lineTimer: 0, pending: null,
                 sig: null, forceLayout: false, cachedName: null };
   // [v84.38.16b id 471] 상세(.mdp)·시너지(.synpop) 공통 가로선·점 연출 타이밍 — 14b 열기/닫기 애니메이션 복구
   //   · 열기: 본체는 처음부터 바로 보이고, 그 위로 가로선(0.86s+0.06s 지연)과 점이 38%(약 0.39s)에 사라질 때까지 그어진다
@@ -1000,8 +1003,118 @@
   // 🏗️ [22차 id 278] sig = 같은 내용 재그리기 방지
   // 🏗️ [23차 id 289] cachedName = 닫은 뒤에도 남겨 둔 팝업 DOM의 주인(재사용 판단)
 
+  // [v84.45.25b FixCode-0143] 고스트 검색 풀 — 스냅샷 memberDir(클랜 전체 상세) 우선,
+  //   없으면(미리보기 등) 대기실 members 로 폴백한다.
+  function ghostSearchPool() {
+    const dir = S.snap && S.snap.memberDir;
+    if (dir && typeof dir === 'object' && Object.keys(dir).length) return dir;
+    return (S.snap && S.snap.members) || {};
+  }
+  function ghostSearchNorm(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase();
+  }
+  function ghostSearchMatches(query, pool) {
+    const q = ghostSearchNorm(query);
+    if (!q) return [];
+    // [v84.45.29b FixCode-0147] 대표 이름 + aliases(구닉·부계 별칭) 모두 매칭 — 1인 1항목
+    return Object.keys(pool || {}).filter((name) => {
+      const m = (pool || {})[name] || {};
+      const aliases = Array.isArray(m.aliases) ? m.aliases : [];
+      return [name].concat(aliases).some((alias) =>
+        ghostSearchNorm(alias).indexOf(q) >= 0
+        || ghostSearchNorm(String(alias).split('#')[0]).indexOf(q) >= 0);
+    }).sort((a, b) => String(a).localeCompare(String(b), 'ko'));
+  }
+  // [v84.45.34b FixCode-0152] 대기실 인원 리스트와 같은 .rr-inner 티어 배지 —
+  //   검색 결과도 같은 로직(아리티어/프리셋 없음/내부티어 모드·호버 반전 데이터)을 쓴다.
+  function tierBadgeHtml(m, dormant) {
+    const _ahriIt = ahriTierOf(m);
+    const _missing = ahriMissingOf(m);
+    const _ahriVal = _ahriIt || (_missing ? '프리셋 없음' : '');
+    const _innerMode = lobbyTierInner() && !!_ahriVal;
+    const _orig = (m && m.internalTier) || '';
+    const it = _innerMode ? _orig : (_ahriVal || _orig || (dormant ? '휴면' : ''));
+    const _itV = _orig === '휴면' ? '' : _orig;
+    const _itCls = (_ahriVal && !_innerMode) ? '' : ((/^0/.test(_itV) ? ' is-high' : '') + (/^1/.test(_itV) ? ' it1' : '') + (/^2/.test(_itV) ? ' it2' : '') + (/^3/.test(_itV) ? ' it3' : ''));
+    return `<span class="rr-inner${_itCls}${it && it !== '휴면' ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' + ahriTierCls(_ahriIt) : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(_orig)}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>`;
+  }
+  // [v84.45.34b FixCode-0152] 행 전체 hover 시 내부티어↔아리티어 반전 공통 바인딩
+  //   (대기실 .lobby-row · 검색 .gp-search-item 공용, 행마다 개별이라 단체 반전 없음)
+  function bindTierHover(root, rowSel) {
+    if (!root) return;
+    root.querySelectorAll('.rr-inner[data-orig-tier][data-ahri-tier]').forEach((badge) => {
+      if (badge._tierBound) return;
+      const row = badge.closest(rowSel);
+      if (!row) return;
+      badge._tierBound = true;
+      let shown = false;
+      const showSide = (side) => {
+        if (side === 'inner') {
+          badge.textContent = badge.dataset.origTier || '—';
+          badge.classList.remove('ahri', 'is-nopreset', 'ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
+          const _ov = badge.dataset.origTier || '';
+          badge.classList.toggle('is-high', /^0/.test(_ov));
+          badge.classList.toggle('it1', /^1/.test(_ov));
+          badge.classList.toggle('it2', /^2/.test(_ov));
+          badge.classList.toggle('it3', /^3/.test(_ov));
+          badge.classList.toggle('is-none', !badge.dataset.origTier || badge.dataset.origTier === '휴면');
+          badge.setAttribute('aria-label', '내부티어');
+        } else {
+          badge.textContent = badge.dataset.ahriTier || '—';
+          badge.classList.add('ahri');
+          badge.classList.remove('ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
+          const _tc = ahriTierCls(badge.dataset.ahriTier).trim();
+          if (_tc) badge.classList.add(_tc);
+          badge.classList.remove('is-high', 'it1', 'it2', 'it3');
+          badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
+          badge.classList.remove('is-none');
+          badge.setAttribute('aria-label',
+            badge.dataset.ahriTier === '프리셋 없음' ? '아리티어 프리셋 없음' : '아리티어');
+        }
+      };
+      const base = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
+      const hover = base === 'inner' ? 'ahri' : 'inner';   // 상호 반전
+      row.addEventListener('mouseenter', () => { if (!shown) { shown = true; showSide(hover); } });
+      row.addEventListener('mouseleave', () => { if (shown) { shown = false; showSide(base); } });
+    });
+  }
+  // [FixCode-0147] 별칭·휴면만 바뀌어도 검색 목록이 다시 그려지게 하는 서명
+  function ghostSearchSig() {
+    const pool = ghostSearchPool();
+    // [v84.45.34b FixCode-0152] 프리셋·아리티어/내부티어 토글·아리 주석이 바뀌면 배지도 다시 그린다
+    return displayPreset() + '|' + (lobbyTierInner() ? 'inner' : 'ahri') + '\n'
+      + Object.keys(pool).map((name) => {
+        const m = pool[name] || {};
+        return name + '|' + (Array.isArray(m.aliases) ? m.aliases.join(',') : '')
+          + '|' + (m.dormant || m.badge === '휴면' ? '1' : '0')
+          + '|' + (m.internalTier || '') + '|' + (m.ahriTier || '')
+          + '|' + (m.ahriPresetMissing ? '1' : '0');
+      }).join('\n');
+  }
+  function ghostSearchListHtml(query) {
+    if (!ghostSearchNorm(query)) return '<p class="gp-search-note">닉네임을 입력하세요</p>';
+    const pool = ghostSearchPool();
+    const hits = ghostSearchMatches(query, pool);
+    if (!hits.length) return '<p class="gp-search-note">검색 결과가 없어요</p>';
+    const item = (name) => {
+      const m = pool[name] || {};
+      const nick = String(name).split('#')[0] || name;
+      const tag = String(name).split('#')[1] || '';
+      // [v84.45.29b FixCode-0147] 휴면 인원은 검색에 포함하되 배지로 구분
+      const dormant = !!(m.dormant || m.badge === '휴면');
+      // [v84.45.34b FixCode-0152] 내부티어 평문 제거 — 대기실과 같은 .rr-inner 배지,
+      //   sub엔 티어라벨·전적만(휴면은 배지 '휴면' 표기 유지)
+      const sub = [m.tierLabel && m.tierLabel !== '언랭' ? m.tierLabel : '',
+                   m.games ? m.games + '전' : ''].filter(Boolean).join(' · ');
+      return `<button class="gp-search-item" type="button" role="option" data-gsearch-pick="${esc(name)}"><b>${esc(nick)}</b>${tag ? `<span class="gp-search-tag">#${esc(tag)}</span>` : ''}${tierBadgeHtml(m, dormant)}${sub ? `<span class="gp-search-sub">${esc(sub)}</span>` : ''}</button>`;
+    };
+    return hits.slice(0, 20).map(item).join('')
+      + (hits.length > 20 ? `<p class="gp-search-note">외 ${hits.length - 20}명</p>` : '');
+  }
+
   function mdpMember(name) {
-    return name && S.snap && S.snap.members ? (S.snap.members[name] || null) : null;
+    if (!name || !S.snap) return null;
+    return (S.snap.members && S.snap.members[name]) || ghostSearchPool()[name] || null;
   }
 
   function mdpEnsure() {
@@ -1166,14 +1279,15 @@
     </div>`;
   }
 
-  function mdpMetricCard(m, mt) {
+  function mdpMetricCard(m, mt, opt) {  // [v84.45.26b FixCode-0144] hideRankBar=검색 상세 순위 배지·가로 바 숨김
+    const hide = !!(opt && opt.hideRankBar);
     const raw = (m.metrics || {})[mt.k];
     const rank = (m.ranks || {})[mt.k];
     if (!hasNum(raw)) {
       return `<div class="mdp-mcard is-null" data-metric="${mt.k}">
         <div class="mc-top"><b>${mt.label}</b><span>표본 없음</span></div>
         <div class="mc-val"><b>—</b><i>${mt.sub}</i></div>
-        <div class="mc-bar" aria-hidden="true"><i style="width:0%"></i></div>
+        ${hide ? '' : '<div class="mc-bar" aria-hidden="true"><i style="width:0%"></i></div>'}
       </div>`;
     }
     const v = Number(raw);
@@ -1181,13 +1295,13 @@
     const pct = metricPct(mt.k, v);
     const rk = rank && rank.rank ? ordinal(rank.rank) : '';
     return `<div class="mdp-mcard" data-metric="${mt.k}">
-      <div class="mc-top"><b>${mt.label}</b>${rk ? `<span aria-label="대기실 ${rank.total}명 중 ${rank.rank}위">${rk}</span>` : ''}</div>
+      <div class="mc-top"><b>${mt.label}</b>${!hide && rk ? `<span aria-label="대기실 ${rank.total}명 중 ${rank.rank}위">${rk}</span>` : ''}</div>
       <div class="mc-val"><b>${mt.fmt(v)}</b><i>${mt.sub}</i></div>
-      <div class="mc-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div>
+      ${hide ? '' : `<div class="mc-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div>`}
     </div>`;
   }
 
-  function mdpHtml(m) {
+  function mdpHtml(m, opt) {  // [v84.45.25b FixCode-0143]
     const [nick, tag] = String(m.name || '').split('#');
     const side = m.side === 'red' ? 'red' : 'blue';
     const tierKey = String(m.tier || 'UNRANKED');
@@ -1245,19 +1359,19 @@
         </div>
       </div>
 
-      <div class="mdp-mstrip">${METRICS.map((mt) => mdpMetricCard(m, mt)).join('')}</div>
+      <div class="mdp-mstrip">${METRICS.map((mt) => mdpMetricCard(m, mt, opt)).join('')}</div>
       <!-- [v84.38.14b id 455-1] 하단 안내 푸터 영역 통째로 제거 -->
     </section>`;
   }
 
   // 🏗️ [22차 id 278] 지표 숫자만 바뀐 경우 — 카드 6장만 갈아 끼운다(창·이미지·레이아웃은 그대로)
-  function mdpPatchMetrics(m) {
+  function mdpPatchMetrics(m, opt) {  // [v84.45.26b FixCode-0144] opt 전달(폴링에서 순위·바 부활 방지)
     const strip = MDP.stage && !MDP.stage.hidden ? MDP.stage.querySelector('.mdp-mstrip') : null;
     if (!strip) return false;
     METRICS.forEach((mt) => {
       const card = strip.querySelector('.mdp-mcard[data-metric="' + mt.k + '"]');
       if (!card) return;
-      const html = mdpMetricCard(m, mt);
+      const html = mdpMetricCard(m, mt, opt === undefined ? MDP.opt : opt);
       if (card.outerHTML !== html) card.outerHTML = html;
     });
     return true;
@@ -1276,7 +1390,7 @@
     //   · 지표 숫자만 바뀌었으면 카드 6장만 갈아 끼운다(이미지 다시 읽기·레이아웃 재구성 없음).
     //   · 정말 바뀌었으면 창은 그대로 두고 내용만 바꿔 끼운다(열림 애니메이션 재생 안 함).
     //   · 처음 열 때는 '숨긴 채로 내용·자리를 먼저 잡고' → 보인다(빈 창이 번쩍이지 않는다).
-    const sig = JSON.stringify([m, displayPreset(), abcScope(), ahriPresetOn()], (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
+    const sig = JSON.stringify([m, displayPreset(), abcScope(), ahriPresetOn(), MDP.opt || null], (k, v) => (k === 'metrics' || k === 'ranks') ? undefined : v);
     const prev = st.querySelector('.mdp');
     // 🏗️ [23차 id 289] 계속 켰다 껐다 하면 전체 화면이 깜빡이던 문제 — 닫을 때 DOM을
     //   통째로 버리면 다시 열 때마다 챔피언 이미지 수십 장과 큰 팝업 레이아웃을 새로
@@ -1286,7 +1400,7 @@
     const fresh = !prev || reopen;
     const reuse = reopen && !force && MDP.cachedName === MDP.name && MDP.sig === sig;
     if (!fresh && !force && MDP.sig === sig) {
-      mdpPatchMetrics(m);
+      mdpPatchMetrics(m, MDP.opt);
       return;
     }
     MDP.sig = sig;
@@ -1299,7 +1413,7 @@
         $$('.mdp-draw, .mdp-dot', st).forEach((e) => e.remove());
         prev.classList.remove('is-closing', 'is-opening', 'is-update');
       } else {
-        st.innerHTML = mdpHtml(m);
+        st.innerHTML = mdpHtml(m, MDP.opt);
         // [v84.38.17b id 471] 펼쳐지는 동안 초상화가 뒤늦게 튀어나오지 않게 — 숨긴 무대 안의 lazy 이미지는 보일 때까지 받지 않는다
         $$('.mdp img', st).forEach((im) => { im.loading = 'eager'; });
       }
@@ -1319,7 +1433,7 @@
       // [v84.38.17b id 471] 11b 펼침 복구 — 보이기 '전에' 첫 클립(완전히 접힘)을 걸어 완성된 창이 한 프레임도 번쩍이지 않게
       if (body && animOn()) clipRun(body, 'open');
       st.hidden = false;
-      if (reuse) mdpPatchMetrics(m);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
+      if (reuse) mdpPatchMetrics(m, MDP.opt);      // 🏗️ [23차 id 289] 재사용해도 지표 숫자는 최신으로
       if (animOn()) {
         // 🏗️ [16차 id 239-4-4] 가로선 가운데에 빛나는 점(선과 분리한 별도 요소 — scaleX 에 찌그러지지 않는다)
         const pair = mdpLinePair();
@@ -1331,7 +1445,7 @@
       // 이미 열린 창 — 내용만 교체하고 열림 애니메이션은 다시 재생하지 않는다(.is-update)
       //   열림 대기(is-waiting) 중이면 그 상태는 stage 클래스라 그대로 유지된다.
       const hold = document.createElement('div');
-      hold.innerHTML = mdpHtml(m);
+      hold.innerHTML = mdpHtml(m, MDP.opt);
       const next = hold.firstElementChild;
       if (next) {
         next.classList.add('is-update');
@@ -1383,13 +1497,13 @@
     return MDP.stage && !MDP.stage.hidden ? MDP.stage.querySelector('.mdp') : null;
   }
 
-  function mdpOpen(name, row) {
+  function mdpOpen(name, row, opt) {  // [v84.45.25b FixCode-0143] opt={hideRankBar:true} 검색 상세
     if (!mdpMember(name)) return false;
     const live = mdpLiveEl();
     const closing = !!(live && live.classList.contains('is-closing'));
     if (closing || MDP.pending) {
       // 닫히는 중에 또 눌렀다 — 마지막에 고른 사람으로 다시 연다(닫힘 애니메이션은 그대로 끝까지)
-      MDP.pending = { name: name, row: row || null };
+      MDP.pending = { name: name, row: row || null, opt: opt || null };
       mdpMarkRow(row || null);
       return true;
     }
@@ -1398,7 +1512,12 @@
     //   WebView2 실기에서 글자가 순간 흐릿해졌다. 전환 중에는 어떤 애니메이션·합성 클래스도 거치지 않는다.
     if (live) {
       mdpMarkRow(row || null);
-      if (MDP.name === name) return true;          // 같은 사람 — 다시 그리지 않는다
+      if (MDP.name === name) {                     // 같은 사람 — 옵션만 바뀌면 다시 그린다
+        if (JSON.stringify(MDP.opt || null) !== JSON.stringify(opt || null)) {
+          MDP.opt = opt || null; mdpRender();
+        }
+        return true;
+      }
       clearTimeout(MDP.timer);
       clearTimeout(MDP.lineTimer);
       if (MDP.stage) {
@@ -1407,12 +1526,14 @@
       }
       MDP.pending = null;
       MDP.name = name;
+      MDP.opt = opt || null;
       mdpRender();
       return true;
     }
     MDP.pending = null;
     clearTimeout(MDP.timer);
     MDP.name = name;
+    MDP.opt = opt || null;
     mdpMarkRow(row || null);
     mdpRender();
     return true;
@@ -1433,6 +1554,7 @@
       if (closingName) MDP.cachedName = closingName;
       const pend = MDP.pending;                    // [15차 id 231] 닫힌 뒤 다시 열 사람
       MDP.pending = null;
+      MDP.opt = null;                             // [v84.45.26b FixCode-0144] 검색 옵션 물려받지 않게 해제
       if (!pend) {
         const board = $('.board');
         if (board) board.classList.remove('mdp-open');
@@ -1440,6 +1562,7 @@
       if (!quiet && !pend) window.dispatchEvent(new CustomEvent('mdp:closed'));
       if (pend && mdpMember(pend.name)) {
         MDP.name = pend.name;
+        MDP.opt = pend.opt || null;
         mdpMarkRow(pend.row || null);
         requestAnimationFrame(() => { if (MDP.name === pend.name) mdpRender(); });
       }
@@ -1901,11 +2024,37 @@
   //  그룹 규칙뿐이고, 그룹 안에서는 내부티어 높은 순으로만 정렬한다.
   //  동순위는 백엔드 lobby_json과 같은 블루→레드, 슬롯 순서로 고정한다.
   //  표시 모드(아리/내부)와 무관하게 내부티어 기준이다(FixCode-0084 유지).
+  // [v84.45.11b FixCode-0129] 정렬 토글 — 기본 티어순, 팀순.
+  // [v84.45.19b FixCode-0137] 티어순은 그룹 분리 없이 전체 내부티어 높은 순,
+  //  팀순은 팀 없는 인원(spec) → blue 0~4 → red 0~4.
+  const LOBBY_SORT_KEY = 'squad_lobby_sort_v1';
+  function lobbySortMode() {
+    if (S.lobbySort !== 'team' && S.lobbySort !== 'tier') {
+      S.lobbySort = memoRead(LOBBY_SORT_KEY) === 'team' ? 'team' : 'tier';
+    }
+    return S.lobbySort;
+  }
+  function lobbySideRank(r) {
+    // [v84.45.19b FixCode-0137] 팀순: 팀 없는 인원 0 · 블루 1 · 레드 2
+    return r && r.side === 'blue' ? 1 : (r && r.side === 'red' ? 2 : 0);
+  }
   function lobbySort(a, b, info) {
-    return (lobbyGroupOf(a, info) - lobbyGroupOf(b, info))
-      || (internalRankOf(a) - internalRankOf(b))
+    if (lobbySortMode() === 'team') {
+      return (lobbySideRank(a) - lobbySideRank(b))
+        || ((Number(a.idx) || 0) - (Number(b.idx) || 0))
+        || (internalRankOf(a) - internalRankOf(b));
+    }
+    return (internalRankOf(a) - internalRankOf(b))
       || ((a.side === 'blue' ? 0 : 1) - (b.side === 'blue' ? 0 : 1))
       || ((Number(a.idx) || 0) - (Number(b.idx) || 0));
+  }
+  function markLobbySort() {
+    const mode = lobbySortMode();
+    $$('#lobbySort .lsort-btn').forEach((b) => {
+      const on = b.dataset.lobbySort === mode;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
   function lobbyRows() {
     const info = lobbyCardInfo();
@@ -1987,6 +2136,7 @@
         : rows.length + '명 / ' + shown.total + '명';
     }
     markLaneTabs();
+    markLobbySort();   // [v84.45.11b FixCode-0129]
     const filtered = shown.mode !== 'all';
     // 필터로 인원이 줄어도 줄 높이는 그대로 — 필터 전 10명 줄 높이를 재서 고정한다(늘어나거나 눌리지 않게)
     if (!filtered && rows.length) {
@@ -1999,7 +2149,7 @@
       if (h > 20) box.style.setProperty('--lrow-h', h.toFixed(1) + 'px');
     }
     box.classList.toggle('is-filtered', filtered);
-    const sig = JSON.stringify([rows, filtered, f, ahriPresetOn(), lobbyTierInner()]);
+    const sig = JSON.stringify([rows, filtered, f, ahriPresetOn(), lobbyTierInner(), lobbySortMode()]);
     if (box._sig === sig) return;
     box._sig = sig;
     if (!rows.length) {
@@ -2044,39 +2194,7 @@
     // [v84.43.02b FixCode-0103] 배지 근처(좌우 30px)가 아니라 멤버 카드(.lobby-row)
     //   전체에 마우스를 올리면 반대 모드 티어가 보이도록 호버 범위를 넓힌다.
     //   행마다 개별 바인딩이라 다른 행까지 단체로 바뀌지 않는다. 행 클릭 팝업은 그대로.
-    box.querySelectorAll('.rr-inner[data-orig-tier][data-ahri-tier]').forEach((badge) => {
-      const row = badge.closest('.lobby-row');
-      if (!row) return;
-      let shown = false;
-      const showSide = (side) => {
-        if (side === 'inner') {
-          badge.textContent = badge.dataset.origTier || '—';
-          badge.classList.remove('ahri', 'is-nopreset', 'ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
-          const _ov = badge.dataset.origTier || '';
-          badge.classList.toggle('is-high', /^0/.test(_ov));
-          badge.classList.toggle('it1', /^1/.test(_ov));
-          badge.classList.toggle('it2', /^2/.test(_ov));
-          badge.classList.toggle('it3', /^3/.test(_ov));
-          badge.classList.toggle('is-none', !badge.dataset.origTier);
-          badge.setAttribute('aria-label', '내부티어');
-        } else {
-          badge.textContent = badge.dataset.ahriTier || '—';
-          badge.classList.add('ahri');
-          badge.classList.remove('ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
-          const _tc = ahriTierCls(badge.dataset.ahriTier).trim();
-          if (_tc) badge.classList.add(_tc);
-          badge.classList.remove('is-high', 'it1', 'it2', 'it3');
-          badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
-          badge.classList.remove('is-none');
-          badge.setAttribute('aria-label',
-            badge.dataset.ahriTier === '프리셋 없음' ? '아리티어 프리셋 없음' : '아리티어');
-        }
-      };
-      const base = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
-      const hover = base === 'inner' ? 'ahri' : 'inner';   // 상호 반전
-      row.addEventListener('mouseenter', () => { if (!shown) { shown = true; showSide(hover); } });
-      row.addEventListener('mouseleave', () => { if (shown) { shown = false; showSide(base); } });
-    });
+    bindTierHover(box, '.lobby-row');
   }
 
   // 팀 평균 6지표 (값이 있는 사람만 셈, 없는 지표는 null)
@@ -2673,7 +2791,7 @@
     const ready = !!(g && g.ready !== false);
     if (!g) g = { ready: false, title: '고스트밴픽왕', note: '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.' };
     const ahriPreset = briefPreset() === 'ahri' && briefAllowed();   // [v84.40.6b id 544] 브리핑 탭은 설정 브리핑 프리셋(아리) 전용 — 데이터 프리셋 무관 · 비커스텀 인게임은 숨김
-    const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban')
+    const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban' || (S.gtab === 'search' && !OVERLAY_MODE))  // [v84.45.31b] 오버레이는 focus=False라 검색 타이핑 불가 — 기본 숨김  // [v84.45.24b FixCode-0142] 검색 탭
       ? S.gtab : (ready ? (g.mode || 'ban') : (ahriPreset ? 'brief' : 'ban'));
     const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';
     const pos = S.gpos || 'ALL';
@@ -2688,7 +2806,7 @@
     const gSig = mode === 'brief'
       ? Object.assign({}, g, { briefing: { dynTimers: (g.briefing && g.briefing.dynTimers) || [] } })
       : g;
-    const sig = JSON.stringify([gSig, mode, cat, pos, mem, enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30, _st.briefCannon, _st.briefCrab, _st.briefGrub, _st.briefHerald, _st.briefBaron, _st.briefDragon]);
+    const sig = JSON.stringify([gSig, mode, cat, pos, mem, mode === 'search' ? ghostSearchSig() : '', enemies, briefSel().join(','), ahriPreset, !!_st.minimapBrief, Number(_st.minimapInterval) || 30, _st.briefCannon, _st.briefCrab, _st.briefGrub, _st.briefHerald, _st.briefBaron, _st.briefDragon]);
     if (box._sig === sig) {
       if (mode === 'brief') briefTickUpdate(box);
       return;
@@ -2701,8 +2819,11 @@
     const cardsFor = (m) => {
       const base = m === 'pick' ? (g.picks || []) : (g.bans || []);
       let out;
-      if (cat === 'pos' && pos !== 'ALL') out = base.filter((c) => String(c.pos || '').toUpperCase() === pos);
-      else if (cat === 'member' && mem) out = base.filter((c) => String(c.target || '') === mem);
+      // [v84.45.37b FixCode-0155] 기여 상대·포지션 복수 매칭 — 2번째 기여자도 정식 카드
+      if (cat === 'pos' && pos !== 'ALL') out = base.filter((c) => String(c.pos || '').toUpperCase() === pos
+        || (c.positions || []).map((x) => String(x).toUpperCase()).indexOf(pos) >= 0);
+      else if (cat === 'member' && mem) out = base.filter((c) => String(c.target || '') === mem
+        || (c.targets || []).indexOf(mem) >= 0);
       else out = base.slice(0, ALL_MAX);
       if (cat !== 'all' && out.length < MIN_CARDS) {
         const extra = base.filter((c) => out.indexOf(c) < 0).slice(0, MIN_CARDS - out.length)
@@ -2748,7 +2869,7 @@
     const _prevBody = box.querySelector('.gb-body');
     const _prevScroll = _prevBody ? _prevBody.scrollTop : null;
     box.innerHTML = `
-      <header class="gh-head">
+      <header class="gh-head${OVERLAY_MODE ? ' pywebview-drag-region' : '' }">
         <span class="gh-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.4-2-2.3 2-2.3-2-2.3 2L7.4 18 5 20z"/><circle cx="9.4" cy="10.6" r="1.15"/><circle cx="14.6" cy="10.6" r="1.15"/><path d="M10.6 14.4h2.8"/></svg></span>
         <b class="gh-title">${esc(g.title || '고스트밴픽왕')}</b>
         <span class="gp-pro">스해분PRO</span>
@@ -2757,10 +2878,11 @@
       <div class="gp-tabs" role="tablist" aria-label="추천 종류">
         <button class="gp-tab${mode === 'ban' ? ' is-on' : ''}" type="button" data-gtab="ban" role="tab" aria-selected="${mode === 'ban'}">밴 추천<span class="gp-n">${banN}</span></button>
         <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${pickN}</span></button>
+        ${OVERLAY_MODE ? '' : `<button class="gp-tab${mode === 'search' ? ' is-on' : ''}" type="button" data-gtab="search" role="tab" aria-selected="${mode === 'search'}">검색</button>`}
         ${ahriPreset ? `<button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>` : ''}
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
-      ${mode === 'brief' ? briefBodyHtml() : (!ready
+      ${mode === 'search' ? `<div class="gp-search-wrap"><input type="search" class="gp-search" data-gsearch placeholder="닉네임 검색" autocomplete="off" spellcheck="false" aria-label="클랜원 닉네임 검색" value="${esc(S.gsearch || '')}"></div><div class="gp-search-list" role="listbox" aria-label="검색 결과">${ghostSearchListHtml(S.gsearch || '')}</div>` : mode === 'brief' ? briefBodyHtml() : (!ready
         ? `<div class="gh-empty"><div class="gh-empty-card"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b><span class="gp-pro">스해분PRO</span><p>${esc(g.note || '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.')}</p></div></div>`
         : `
       <div class="gp-cats" role="group" aria-label="추천 기준">
@@ -2793,6 +2915,8 @@
         body.scrollTop = _prevScroll;
       }
     } else box._briefNext = '';
+    // [v84.45.34b FixCode-0152] 검색 결과 행 호버 반전 바인딩(재렌더마다 새 행)
+    if (mode === 'search') bindTierHover(box, '.gp-search-item');
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -3038,6 +3162,7 @@
     if (!snap || snap.ok === false) return;
     S.snap = snap;
     applyInitialTab();                            // [14차 id 213-2·3] 처음 시작 기본 탭
+    autoGhostPhase(snap);                         // [v84.45.12b FixCode-0130] 밴픽 자동 오픈·전환
     const names = new Set((snap.lobby || []).map((r) => r.name));
     // [FixCode-0115] 카드 호버 이름이 인원 리스트에 없어도 members·카드 슬롯에 있으면
     //   폴링마다 지우지 않는다(카드 호버 그래프 표기가 1초 만에 사라지는 경로 차단).
@@ -3047,14 +3172,15 @@
         .some((s) => s && !s.empty && s.name === nm)));
     if (S.radarPick && !known(S.radarPick)) S.radarPick = null;
     if (S.radarHover && !known(S.radarHover)) S.radarHover = null;
-    if (MDP.name && !(snap.members && snap.members[MDP.name])) mdpClose(true);
+    if (MDP.name && !mdpMember(MDP.name)) mdpClose(true);  // [v84.45.25b FixCode-0143] 검색 풀 멤버 보존
     const sig = JSON.stringify([
-      snap.members || null, snap.lobby || null, snap.radar || null, snap.ghost || null,
+      snap.members || null, snap.memberDir ? Object.keys(snap.memberDir) : null, snap.lobby || null, snap.radar || null, snap.ghost || null,
       (snap.teams && snap.teams.blue && snap.teams.blue.slots || []).map((s) => s && (s.name || '')),
       (snap.teams && snap.teams.red && snap.teams.red.slots || []).map((s) => s && (s.name || '')),
       displayPreset(), abcScope(), !!(snap.app && snap.app.pro),
+      snap.app ? [snap.app.phase, snap.app.draftTurn] : null,   // [v84.45.12b FixCode-0130]
       // [v84.40.10b FixCode-0021 · 원 FixCode-0006] 설정 저장만으로 스냅샷이 와도 브리핑 탭이 즉시 다시 그려지게
-      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon, snap.settings.posView] : null,
+      snap.settings ? [snap.settings.briefPreset, snap.settings.minimapBrief, snap.settings.minimapInterval, snap.settings.briefCannon, snap.settings.briefCrab, snap.settings.briefGrub, snap.settings.briefHerald, snap.settings.briefBaron, snap.settings.briefDragon, snap.settings.posView, snap.settings.ghostOverlay, snap.settings.ghostOverlayTop] : null,
     ]);
     const changed = sig !== S.sig;
     S.sig = sig;
@@ -3079,6 +3205,9 @@
   }
 
   function applyInitialTab() {
+    if (OVERLAY_MODE) {  // [v84.45.31b FixCode-0149] 오버레이 창은 고스트 뷰 고정
+      S.viewReady = true; S.view = 'ghost'; S.collapsed = false; applyTabView(); return;
+    }
     if (S.viewReady) return;
     S.viewReady = true;
     const want = serverStartTab();
@@ -3091,6 +3220,30 @@
     }
     S.view = want === 'auto' ? (savedView() || defaultView()) : want;
     applyTabView();
+  }
+
+  // 👻 [v84.45.12b FixCode-0130] 고스트 밴픽왕 구독 시 밴픽 진입 때 탭 자동 오픈(1회) +
+  //    밴/픽 차례(draftTurn)가 바뀔 때 추천 하위 탭 자동 전환. 저장된 탭은 덮어쓰지 않고,
+  //    밴픽 중 사용자가 다른 탭을 누르면 그대로 존중한다(자동 오픈은 진입 때 한 번만).
+  function autoGhostPhase(snap) {
+    const app = (snap && snap.app) || {};
+    if (app.phase !== 'CHAMPSELECT') {
+      if (S.ghostAutoOpened || S.ghostAutoTurn) { S.gtab = null; }
+      S.ghostAutoOpened = false; S.ghostAutoTurn = null;
+      return;
+    }
+    if (!proUser()) return;                       // 비구독자는 종전 그대로
+    if (!S.ghostAutoOpened) {
+      S.ghostAutoOpened = true;
+      S.view = 'ghost'; S.collapsed = false;      // memoWrite(SIDE_VIEW_KEY) 금지 — 저장 탭 보존
+      applyTabView();
+    }
+    const turn = app.draftTurn === 'ban' || app.draftTurn === 'pick' ? app.draftTurn : null;
+    if (turn && turn !== S.ghostAutoTurn) {
+      S.ghostAutoTurn = turn;
+      if (S.gtab !== 'search') { S.gtab = turn; }  // [v84.45.24b FixCode-0142] 검색 탭 보호
+      renderGhost(snap && snap.ghost);
+    }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -3133,6 +3286,18 @@
         } else {
           S.lane = laneSel().lane === b.dataset.lane ? null : b.dataset.lane;   // 라인은 하나만 · 재클릭 = 해제
         }
+        buildLobby();
+      });
+    }
+
+    const sortBox = $('#lobbySort');
+    if (sortBox && !sortBox._bound) {
+      sortBox._bound = true;
+      sortBox.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-lobby-sort]');
+        if (!b) return;
+        S.lobbySort = b.dataset.lobbySort === 'team' ? 'team' : 'tier';
+        memoWrite(LOBBY_SORT_KEY, S.lobbySort);   // [v84.45.11b FixCode-0129] 선택 기억
         buildLobby();
       });
     }
@@ -3244,8 +3409,10 @@
           }
           renderGhost(S.snap && S.snap.ghost); return;
         }
+        const sp = e.target.closest('[data-gsearch-pick]');
+        if (sp) { mdpOpen(sp.getAttribute('data-gsearch-pick') || '', null, { hideRankBar: true }); return; }
         const gt = e.target.closest('[data-gtab]');
-        if (gt) { S.gtab = ['pick', 'brief'].indexOf(gt.dataset.gtab) >= 0 ? gt.dataset.gtab : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
+        if (gt) { S.gtab = ['pick', 'brief', 'search'].indexOf(gt.dataset.gtab) >= 0 ? gt.dataset.gtab : 'ban'; renderGhost(S.snap && S.snap.ghost); return; }
         const gc = e.target.closest('[data-gcat]');
         if (gc) {
           S.gcat = gc.dataset.gcat === 'pos' || gc.dataset.gcat === 'member' ? gc.dataset.gcat : 'all';
@@ -3258,6 +3425,18 @@
         if (gpo) { S.gpos = gpo.dataset.gpos || 'ALL'; renderGhost(S.snap && S.snap.ghost); return; }
         const gm2 = e.target.closest('[data-gmem]');
         if (gm2) { S.gmem = gm2.getAttribute('data-gmem') || ''; renderGhost(S.snap && S.snap.ghost); return; }
+      });
+      // [v84.45.25b FixCode-0143] 검색 입력 — 한글 IME 보호: 전체 innerHTML 재렌더 없이
+      //   결과 목록(.gp-search-list)만 교체한다(조합 중 글자 끊김·포커스 소실 방지).
+      gp.addEventListener('input', (e) => {
+        const si = e.target.closest('[data-gsearch]');
+        if (!si) return;
+        S.gsearch = si.value || '';
+        const lst = gp.querySelector('.gp-search-list');
+        if (lst) {
+          lst.innerHTML = ghostSearchListHtml(S.gsearch);
+          bindTierHover(lst, '.gp-search-item');   // [FixCode-0152] innerHTML 교체 뒤 재바인딩
+        }
       });
     }
 
@@ -3298,8 +3477,9 @@
         //   · 팝업창(.mdp) 내부 클릭은 닫지 않는다 — ✕ 버튼만 닫는다(id 460-2 유지)
         //   · 대기실 인원 행(.lobby-row) 클릭은 닫지 않고 그 멤버로 전환(id 469)
         //   · 지표 확대 모달·설정 서랍은 각자 닫힘을 담당하므로 유지
+        //   · 고스트 패널 검색 결과 클릭은 닫지 않는다 [v84.45.28b FixCode-0146]
         if (MDP.name) {
-          const keep = t.closest('.mdp') || t.closest('.lobby-row') || t.closest('.lobby-list')
+          const keep = t.closest('.mdp') || t.closest('.lobby-row') || t.closest('.lobby-list') || t.closest('.ghost-panel')
             || t.closest('#graphModal') || t.closest('#drawer') || t.closest('#drawerScrim');
           if (!keep) mdpClose();
         }
@@ -3378,7 +3558,7 @@
     // 🏗️ [19차 id 260] 설정창을 열 때 팝업을 전부 닫는 통로(검사·다른 화면에서도 호출)
     closeAllPanels: () => { closeAll(); if (MDP.name) mdpClose(); },
     ordinal, axisPos, metricCeil, mdpOpen,
-    renderGhost, briefSchedule, setGhostTab: (t) => { S.gtab = ['pick', 'brief'].indexOf(t) >= 0 ? t : 'ban'; renderGhost(S.snap && S.snap.ghost); },
+    renderGhost, briefSchedule, setGhostTab: (t) => { S.gtab = ['pick', 'brief', 'search'].indexOf(t) >= 0 ? t : 'ban'; renderGhost(S.snap && S.snap.ghost); },
     setLane: (lane, main) => {                       // [15차 id 229] 검사용 — 탭 상태를 직접 세팅
       const k = String(lane || '').toUpperCase();
       S.lane = LANE_TABS.some((t) => t.k === k) ? k : null;

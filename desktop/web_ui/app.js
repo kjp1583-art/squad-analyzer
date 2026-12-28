@@ -11,6 +11,11 @@
   const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
 
   const SITE = 'https://kjp1583-art.github.io/squad-analyzer/';
+  // [v84.45.31b FixCode-0149] 오버레이 독립 창 — 전체 UI 렌더 없이 상태만 전달
+  const OVERLAY_MODE = /[?&]overlay=1/.test(location.search);
+  function dispatchOverlay(snap) {
+    try { window.dispatchEvent(new CustomEvent('squad:state', { detail: snap })); } catch (e) {}
+  }
   const DRAFT_TOOL = 'https://auc-gg.up.railway.app/?tab=draft-tool';
 
   // 🎮 [아리 요청 8] 리그 오브 레전드 공식 포지션 아이콘(CommunityDragon rcp-fe-lol-static-assets position-*.svg) —
@@ -54,7 +59,7 @@
     theme: 'default', accent: '', opacity: 78, glow: 70, fontScale: 100,
     animation: true, sideArt: false, yuumiArt: false, ahriBgmPaused: false, yuumiBgmPaused: false, posView: true, voicePack: 'default', voiceVolume: 100,
     briefPreset: 'normal', minimapBrief: false, minimapInterval: 30,
-    minimapVolume: 100, objBriefVolume: 100, startTab: 'auto',
+    minimapVolume: 100, objBriefVolume: 100, startTab: 'auto', ghostOverlay: false, ghostOverlayTop: false,
     briefCannon: true, briefCrab: true, briefGrub: true, briefHerald: true, briefBaron: true, briefDragon: true,
   };
 
@@ -107,7 +112,7 @@
                           'sideArt', 'yuumiArt', 'posView', 'voicePack', 'voiceVolume', 'briefPreset', 'displayPreset',
                           'minimapBrief', 'minimapInterval', 'minimapVolume', 'objBriefVolume',
                           'briefCannon', 'briefCrab', 'briefGrub', 'briefHerald', 'briefBaron', 'briefDragon',
-                          'winPreset', 'startTab', 'uiMode'];
+                          'winPreset', 'startTab', 'ghostOverlay', 'ghostOverlayTop', 'uiMode'];
   const FIELD_KEY = { theme: 'theme', accent: 'web_accent', opacity: 'web_opacity', glow: 'web_glow',
     fontScale: 'web_font_scale', animation: 'web_animation', sideArt: 'web_side_art', yuumiArt: 'web_yuumi_art',
     posView: 'web_pos_view', voicePack: 'voice_pack', voiceVolume: 'voice_volume',
@@ -117,6 +122,7 @@
     briefHerald: 'brief_herald', briefBaron: 'brief_baron', briefDragon: 'brief_dragon',
     winPreset: 'win_preset',                 // 🖥 [21차 id 274-2] 창 크기 프리셋(tkinter 설정과 같은 키)
     startTab: 'web_start_tab',               // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭
+    ghostOverlay: 'web_ghost_overlay', ghostOverlayTop: 'web_ghost_overlay_top',  // [v84.45.17b FixCode-0135]
     uiMode: 'ui_mode' };
   // 🧭 [22차 id 275] 시작 탭 값 — 서버(ui_mode.START_TABS)와 같다. 'auto' = 마지막에 보던 탭.
   const START_TABS = ['auto', 'lobby', 'synergy', 'ghost', 'memo', 'none'];
@@ -130,7 +136,7 @@
     minimapInterval: 'voice', minimapVolume: 'voice', objBriefVolume: 'voice',
     briefCannon: 'voice', briefCrab: 'voice', briefGrub: 'voice',
     briefHerald: 'voice', briefBaron: 'voice', briefDragon: 'voice',
-    posView: 'display', displayPreset: 'display', startTab: 'display' };
+    posView: 'display', displayPreset: 'display', startTab: 'display', ghostOverlay: 'display', ghostOverlayTop: 'display' };
   function selectSetTab(name) {
     if (SET_TABS.indexOf(name) < 0) name = 'screen';
     S.setTab = name;
@@ -173,6 +179,7 @@
       briefBaron: st.briefBaron !== false, briefDragon: st.briefDragon !== false,
       winPreset: st.winPreset || 'auto',       // 🖥 [21차 id 274-2] 창 크기 프리셋
       startTab: START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto',   // 🧭 [22차 id 275]
+      ghostOverlay: !!st.ghostOverlay, ghostOverlayTop: !!st.ghostOverlayTop,  // [v84.45.17b FixCode-0135]
       uiMode: st.uiMode || 'web',
     };
   }
@@ -521,6 +528,20 @@
   // [v84.43.13b FixCode-0114] 리스트 → 카드 배치 — 빈칸·차 있는 칸 모두 허용(B안:
   //   기존 멤버는 리스트/회색으로 방출 후 교체). 이미 카드에 있는 멤버는 중복 배치 차단.
   //   포지션은 주라인(mainPos, 없으면 '없음'). 전 사용자 허용(proUser 가드 없음).
+  // [v84.45.16b FixCode-0134] 재삽입 시 원본 슬롯 조회 — power·itier·ahri*·puuid 보존용.
+  //   power는 슬롯에만 계산돼 있어(lobby 행엔 없음) 원본을 복원하지 않으면 누락된다.
+  function manualOrigSlotOf(name) {
+    const srcs = [S.lastLcuSnapshot, S.snap];
+    for (const sn of srcs) {
+      const teams = (sn && sn.teams) || {};
+      for (const side of ['blue', 'red']) {
+        const found = ((teams[side] || {}).slots || []).find(
+          (s) => s && !s.empty && String(s.name || '') === String(name));
+        if (found) return found;
+      }
+    }
+    return null;
+  }
   function applyManualInsert(name, toSide, toIdx) {
     if (!name || (toSide !== 'blue' && toSide !== 'red')) return false;
     const eff = effectiveSlots();
@@ -537,16 +558,29 @@
     if (occupant && !occupant.empty && manualKeyOf(occupant)) {
       delete S.manualPosByKey[manualKeyOf(occupant)];             // B안 방출
     }
-    const slot = {
-      empty: false, side: toSide, pos: mainPos, name: name,
-      matchKey: row.matchKey || '', tier: row.tier || m.tier || 'UNRANKED',
-      tierLabel: row.tierLabel || m.tierLabel || '',
-      itier: row.internalTier || m.internalTier || '',
-      lp: row.lp != null ? row.lp : (m.lp || 0), power: null, champ: null,
-      records: row.records || m.records || '', streak: 0,
-      games: row.games != null ? row.games : (m.games || 0), wr: null,
-      most: m.most || [], op: m.best || [], ahri: m.ahri || [], spectator: false,
-    };
+    const orig = manualOrigSlotOf(name);
+    const slot = orig
+      ? Object.assign({}, orig, {
+          empty: false, side: toSide, pos: mainPos, name: name,
+          matchKey: orig.matchKey || row.matchKey || '',
+          puuid: orig.puuid || row.puuid || '',
+        })
+      : {
+          empty: false, side: toSide, pos: mainPos, name: name,
+          matchKey: row.matchKey || '', puuid: row.puuid || '',
+          tier: row.tier || m.tier || 'UNRANKED',
+          tierLabel: row.tierLabel || m.tierLabel || '',
+          itier: row.internalTier || m.internalTier || '',
+          ahriTier: row.ahriTier || m.ahriTier || '',
+          ahriPower: row.ahriPower != null ? row.ahriPower
+            : (m.ahriPower != null ? m.ahriPower : null),
+          ahriLineTiers: row.ahriLineTiers || m.ahriLineTiers || {},
+          ahriPresetMissing: !!(row.ahriPresetMissing || m.ahriPresetMissing),
+          lp: row.lp != null ? row.lp : (m.lp || 0), power: null, champ: null,
+          records: row.records || m.records || '', streak: 0,
+          games: row.games != null ? row.games : (m.games || 0), wr: null,
+          most: m.most || [], op: m.best || [], ahri: m.ahri || [], spectator: false,
+        };
     delete S.manualPosByKey[manualKeyOf(slot)];                   // 재진입 시 주라인
     S.frozenTeams[toSide].slots[toIdx] = slot;
     if (S.manualSlots && S.manualSlots[toSide]) {
@@ -623,9 +657,16 @@
         }
       } catch (err) {}
     }
-    dragState.el.classList.remove('is-dragging');
+    // [FixCode-0120] .is-dragging(transition:none) 유지 중 transform을 먼저 비우고
+    // 강제 리플로우로 확정해야 클래스 해제 뒤 .slot 기본 transition(.16s)이
+    // 되살아나 카드가 원래 자리로 되돌아가는 모션이 생기지 않는다.
     dragState.el.style.transform = '';
+    void dragState.el.offsetWidth;
+    dragState.el.classList.remove('is-dragging');
     dragState.el.style.zIndex = '';
+    // [FixCode-0122] 리스트 드래그 종료(pointerup·pointercancel·ESC 공용) 시 클리핑 원복
+    document.querySelectorAll('.side.is-row-drag')
+      .forEach((s) => s.classList.remove('is-row-drag'));
     document.querySelectorAll('.slot.is-drop-target, .lobby-list.is-drop-target')
       .forEach((s) => s.classList.remove('is-drop-target'));
     dragState = null;
@@ -685,8 +726,10 @@
     el.addEventListener('pointercancel', (e) => finish(e, true));
   }
   // [v84.43.13b FixCode-0114] 리스트(미배치·관전자 회색 행) → 카드 Drag&Drop.
-  //   행은 buildLobby가 다시 그리므로 #lobbyList 위임으로 받는다. 카드에 있는 멤버
-  //   행(data-side blue/red)은 중복 배치 방지를 위해 드래그 대상이 아니다.
+  //   행은 buildLobby가 다시 그리므로 #lobbyList 위임으로 받는다.
+  // [v84.45.01b FixCode-0119] 블루/레드 색 있는 행도 카드로 드래그 허용(A안 스왑):
+  //   spec 행은 applyManualInsert, blue/red 행은 카드↔카드 applyManualDrag 재사용
+  //   (빈칸 이동·차 있는 칸 스왑·자기 칸 무시·중복 0건). proUser 가드 없음.
   function bindLobbyDrag() {
     const list = $('#lobbyList');
     if (!list || list._dragBound) return;
@@ -694,8 +737,11 @@
     list.addEventListener('pointerdown', (e) => {
       if (e.button != null && e.button !== 0) return;
       const row = e.target.closest ? e.target.closest('.lobby-row') : null;
-      if (!row || row.dataset.side !== 'spec' || !row.dataset.name) return;
+      if (!row || !row.dataset.name) return;
+      if (row.dataset.side !== 'spec' && row.dataset.side !== 'blue'
+          && row.dataset.side !== 'red') return;
       dragState = { el: row, kind: 'list', name: row.dataset.name,
+                    side: row.dataset.side, idx: Number(row.dataset.idx || 0),
                     x0: e.clientX, y0: e.clientY, active: false, target: null };
     });
     list.addEventListener('pointermove', (e) => {
@@ -710,6 +756,10 @@
         if (window.__mpop && window.__mpop.closeAllPanels) window.__mpop.closeAllPanels();
         el.classList.add('is-dragging');
         el.style.zIndex = '60';
+        // [FixCode-0122] 드래그 행이 .side/.lobby-list overflow 클리핑에 잘려
+        // 카드 아래로 가려지지 않도록 드래그 중에만 부모 클리핑 해제
+        const _side = el.closest ? el.closest('.side') : null;
+        if (_side) _side.classList.add('is-row-drag');
         dragState.pointerId = e.pointerId;
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       }
@@ -733,8 +783,13 @@
       radarHover(null);
       armSuppressNextClick();                  // 드래그 뒤 합성 click 1회 차단
       if (cancelled || !st.target) return;     // 무효 드롭 no-op
-      applyManualInsert(st.name, st.target.dataset.side,
+      if (st.side === 'blue' || st.side === 'red') {
+        applyManualDrag(st.side, st.idx, st.target.dataset.side,
                         Number(st.target.dataset.idx || 0));
+      } else {
+        applyManualInsert(st.name, st.target.dataset.side,
+                          Number(st.target.dataset.idx || 0));
+      }
     };
     list.addEventListener('pointerup', () => finish(false));
     list.addEventListener('pointercancel', () => finish(true));
@@ -761,12 +816,20 @@
     S.lastLcuSnapshot = snap;
     if (!S.manualDirty) return;
     const phase = String((snap.app && snap.app.phase) || '').toUpperCase();
-    if (phase === 'INGAME' || phase === 'OFFLINE' || phase === 'IDLE') { resetManual(); return; }
+    // [FixCode-0121] 더미 미리보기(preview)는 phase가 OFFLINE/IDLE로 내려와도 수동 배치를 유지한다
+    // [FixCode-0126] 인게임(INGAME)에서도 밴픽창처럼 수동 배치를 고정한다 — 자동 초기화는 비-preview OFFLINE/IDLE만
+    const preview = !!(snap.app && snap.app.preview === true);
+    if (!preview && (phase === 'OFFLINE' || phase === 'IDLE')) { resetManual(); return; }
     const alive = new Set();
     ['blue', 'red'].forEach((side) => {
       (((snap.teams || {})[side] || {}).slots || []).forEach((s) => {
         const k = manualKeyOf(s); if (k) alive.add(k);
       });
+    });
+    // [FixCode-0124] 관전자(spec)는 카드 슬롯에 없어도 대기실(snap.lobby)에 남아 있으면 퇴장이 아니다
+    (Array.isArray(snap.lobby) ? snap.lobby : []).forEach((r) => {
+      const k = manualKeyOf({ name: (r && r.name) || '' });
+      if (k) alive.add(k);
     });
     let removed = false;
     Object.keys(S.manualPosByKey).forEach((k) => {
@@ -791,7 +854,23 @@
   }
   // 포지션 선택 메뉴 — 단일 열림, 바깥 클릭/ESC 닫기, 현재 포지션 표시, 화면 밖 잘림 방지
   let posMenuEl = null;
+  // [v84.45.18b FixCode-0136] 라인 버튼 호버 시 카드 전투력 알약에 라인 전투력 미리보기
+  let posPreviewEl = null;
+  function clearPosPreview() {
+    if (!posPreviewEl) return;
+    const el = posPreviewEl; posPreviewEl = null;
+    delete el.dataset.posPreviewPower;
+    const badge = $('[data-ahri-itier]', el);
+    applyPowerPill(el, badge && badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri');
+  }
+  function setPosPreview(el, power) {
+    if (posPreviewEl && posPreviewEl !== el) clearPosPreview();
+    posPreviewEl = el;
+    el.dataset.posPreviewPower = String(power);
+    applyPowerPill(el, 'ahri');
+  }
   function closePosMenu() {
+    clearPosPreview();
     if (posMenuEl) { posMenuEl.remove(); posMenuEl = null; }
   }
   function openPosMenu(slotEl) {
@@ -803,12 +882,30 @@
     const menu = document.createElement('div');
     menu.className = 'pos-menu' + (side === 'red' ? ' is-red' : ''); // [v84.43.10b FixCode-0111] 레드 메뉴 팀 색
     menu.setAttribute('role', 'menu');
+    // [v84.45.18b FixCode-0136] 라인 버튼 안 캡션 대신 카드 전투력 알약에
+    //   해당 라인 전투력을 미리보기로 표시한다(NONE·값 없는 라인·비아리
+    //   프리셋은 표시 없음. 네이티브 title 금지 규칙 v84.38.15b 유지).
+    let lineTiers = null;
+    if (ahriPresetOn()) {
+      const slot = (effectiveSlots()[side] || []).find((s) => manualKeyOf(s) === key);
+      const member = (S.snap && S.snap.members && slotEl.dataset.name)
+        ? S.snap.members[slotEl.dataset.name] : null;
+      lineTiers = (slot && slot.ahriLineTiers) || (member && member.ahriLineTiers) || null;
+    }
     POS_MENU.forEach(([pos, label]) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.pos = pos;
       if (pos === current) b.className = 'is-current';
       b.innerHTML = (ROLE_SVG[pos] || ROLE_SVG.NONE) + '<span>' + label + '</span>';
+      const linePower = (pos !== 'NONE' && lineTiers && lineTiers[pos])
+        ? lineTiers[pos].power : null;
+      if (typeof linePower === 'number' && isFinite(linePower)) {
+        b.addEventListener('mouseenter', () => setPosPreview(slotEl, linePower));
+        b.addEventListener('focus', () => setPosPreview(slotEl, linePower));
+        b.addEventListener('mouseleave', () => clearPosPreview());
+        b.addEventListener('blur', () => clearPosPreview());
+      }
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         closePosMenu();
@@ -949,9 +1046,15 @@
                   power: slot && slot.ahriPower != null ? slot.ahriPower : null,
                   isLinePower: false };
     const phase = String((S.snap && S.snap.app && S.snap.app.phase) || '').toUpperCase();
-    if (!ahriPresetOn() || (phase !== 'CHAMPSELECT' && phase !== 'INGAME')) return avg;
+    // [v84.45.09b FixCode-0127] 대기실에서도 수동 라인 변경 슬롯은 그 라인의
+    //   라인 전투력으로 표기한다(수동 변경 없는 카드는 5라인 평균 유지,
+    //   초기화로 manualPosByKey가 비면 평균으로 복귀).
+    const manualKey = manualKeyOf(slot);
+    const manuallyMoved = !!(manualKey && Object.prototype.hasOwnProperty.call(S.manualPosByKey, manualKey));
+    if (!ahriPresetOn() || ((phase !== 'CHAMPSELECT' && phase !== 'INGAME') && !manuallyMoved)) return avg;
     const rawPos = String((slot && slot.pos) || '').toUpperCase();
     const pos = { MID: 'MIDDLE', SUPPORT: 'UTILITY', ADC: 'BOTTOM' }[rawPos] || rawPos;
+    if (pos === 'NONE') return avg;   // [v84.45.27b FixCode-0145] NONE(라인 없음) = 5라인 평균(비라인 값) · isLinePower:false
     const lt = ((slot && slot.ahriLineTiers) || {})[pos] || {};
     const linePower = (typeof lt.power === 'number' && isFinite(lt.power)) ? lt.power : null;
     // [v84.43.16b FixCode-0117] 표시 전투력 출처가 라인 개별 값일 때만 캡션 대상
@@ -980,17 +1083,21 @@
   function applyPowerPill(el, side) {
     const pill = $('[data-power-pill]', el);
     if (!pill) return;
-    const v = side === 'ahri' ? el.dataset.ahriPower : el.dataset.innerPower;
+    // [v84.45.18b FixCode-0136] 라인 메뉴 미리보기 중에는 그 라인 값을 우선 표시
+    const preview = el.dataset.posPreviewPower;
+    const effSide = (preview != null && preview !== '') ? 'ahri' : side;
+    const v = (preview != null && preview !== '') ? preview
+      : (effSide === 'ahri' ? el.dataset.ahriPower : el.dataset.innerPower);
     pill.hidden = v === '' || v == null;
     if (pill.hidden) return;
-    pill.className = side === 'ahri' ? 'power-pill ahri' : 'power-pill';
+    pill.className = effSide === 'ahri' ? 'power-pill ahri' : 'power-pill';
     // [v84.43.16b FixCode-0117] 아리 라인 개별 전투력일 때만 숫자 아래 '라인 전투력' 캡션
     //   호버로 기존 전투력으로 교체되면 캡션도 함께 숨긴다.
-    const lineCap = side === 'ahri' && el.dataset.ahriLinePower === '1';
+    const lineCap = effSide === 'ahri' && el.dataset.pos !== 'NONE' && (el.dataset.ahriLinePower === '1' || (preview != null && preview !== '')); // [v84.45.27b FixCode-0145] NONE 카드 캡션 차단
     if (lineCap) pill.classList.add('is-line-power');
     const cap = $('[data-power-cap]', pill);
     if (cap) cap.hidden = !lineCap;
-    pill.setAttribute('aria-label', side === 'ahri' ? (lineCap ? '아리 라인 전투력' : '아리전용전투력') : '전투력');
+    pill.setAttribute('aria-label', effSide === 'ahri' ? (lineCap ? '아리 라인 전투력' : '아리전용전투력') : '전투력');
     const val = $('b', pill);
     if (val) val.textContent = Number(v).toFixed(1);
   }
@@ -1002,7 +1109,7 @@
     applyTierBadge(badge, side,
       badge.dataset.innerTier || '', badge.dataset.ahriTier || '',
       badge.dataset.ahriMissing === '1');
-    applyPowerPill(el, side);
+    if (el.dataset.posPreviewPower == null || el.dataset.posPreviewPower === '') applyPowerPill(el, side);
   }
   function champChips(list, kind, limit) {
     if (!list || !list.length) return '';
@@ -1420,8 +1527,15 @@
     const _ahriAsOf = (displayPresetOf() === 'ahri' && snap.ahriPreset && snap.ahriPreset.asOf)
       ? ' · 아리 ' + snap.ahriPreset.asOf + ' 기준' : '';
     setText($('#appVersion'), (app.version ? 'v' + app.version : '') + _ahriAsOf);
+    // [v84.45.36b FixCode-0154] 동기화 상태는 툴팁으로만 노출(레이아웃 불변)
+    { const _ap = snap.ahriPreset || {};
+      const _t = [_ap.source || '', _ap.lastSyncOk ? '동기화 ' + _ap.lastSyncOk : '',
+                  _ap.lastSyncError ? '오류 ' + _ap.lastSyncError : ''].filter(Boolean).join(' · ');
+      const _av = $('#appVersion'); if (_av && _t) _av.setAttribute('aria-label', '아리 프리셋 ' + _t); }
     document.title = '스쿼드해체분석기' + (app.version ? ' [v' + app.version + ']' : '');
     setText($('#lcuStatus'), app.status || '');
+    const lcuBox = $('.topright .lcu');  // [v84.45.13b FixCode-0131] 미리보기에서 LCU 줄 숨김
+    if (lcuBox) lcuBox.style.display = (app.preview === true) ? 'none' : '';
     const dot = $('#lcuDot');
     if (dot) {
       dot.classList.remove('idle', 'warn');
@@ -1592,6 +1706,8 @@
     // 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 면 아직 고르지 않은 상태(마지막 탭 기억)
     const startTab = START_TABS.indexOf(st.startTab) >= 0 ? st.startTab : 'auto';
     $$('#startTabSeg button').forEach((b) => b.classList.toggle('on', startTab !== 'auto' && b.dataset.start === startTab));
+    const goCb = $('#setGhostOverlay'); if (goCb) goCb.checked = !!st.ghostOverlay;
+    const gotCb = $('#setGhostOverlayTop'); if (gotCb) gotCb.checked = !!st.ghostOverlayTop;
     // [v84.42.19b FixCode-0076] 시작 탭 아래 작은 문구(#startTabHint) 제거
     // 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 상태 — 토큰 값 자체는 화면으로 내려오지 않는다(등록 여부·끝 4자리만)
     const pro = (st && st.pro) || (settingsOf() || {}).pro || {};   // 초안(draft)에는 토큰이 없다 — 저장된 상태에서 읽는다
@@ -2166,6 +2282,7 @@
     if (name === 'invite') { doInvite(); return; }
     if (name === 'called') { openCalled(); return; }
     if (name === 'scrim') { openScrim(); return; }
+    if (name === 'spectate') { openSpectate(); return; }  // [v84.45.22b FixCode-0140] 팀뽑관전(읽기 전용)
     try {
       const res = await api.action(name);
       if (res && res.open) { openExternal(res.open); return; }
@@ -2554,6 +2671,70 @@
     }
   }
 
+
+  // ── 👀 [v84.45.22b FixCode-0140] 팀뽑관전 — 읽기 전용 관전 보드 ──────
+  //   회의 결론(세션 49): 별도 렌더러 + 관전 전용 스냅샷(spectate_snapshot)만
+  //   2.5초 폴링, 조작·드래그 전면 차단, 4단 구성(단계 배지/양 팀 5슬롯/
+  //   남은 풀+관전 칩 띠/지명 로그), 완료 결과는 다음 팀뽑·닫기 전까지 유지.
+  function spectateHtml(s) {
+    // [v84.45.32b FixCode-0150] 세션ID·마지막 갱신·진행 상태·끊김 안내
+    const meta = (x) => {
+      if (!x) return '';
+      const when = x.updated_at
+        ? new Date(x.updated_at * 1000).toLocaleTimeString('ko-KR') : '-';
+      const bits = ['상태 ' + esc(x.relay_phase || '대기'),
+        '마지막 갱신 ' + when];
+      if (x.session_id) bits.push('세션 ' + esc(x.session_id));
+      if (x.source === 'relay') bits.push('중계 수신');
+      if (x.stale) bits.push('⚠ 120초 넘게 갱신이 없어요 — 진행자 송출이 끊겼거나 종료됐을 수 있어요');
+      else if (x.relay_waiting) bits.push('중계 서버 연결 대기');
+      return `<div class="spec-meta">${bits.join(' · ')}</div>`;
+    };
+    if (!s || !s.active) {
+      return '<div class="act-empty">지금 진행 중인 팀뽑이 없어요.<br>팀뽑이 시작되면 여기서 실시간으로 볼 수 있어요.'
+        + (s && s.relay_waiting
+          ? '<br>중계 서버 연결 대기 중이에요 — 진행자가 송출을 시작하면 자동으로 떠요.' : '')
+        + '</div>' + meta(s);
+    }
+    const slots = (arr) => {
+      const a = (arr || []).slice(0, 5);
+      while (a.length < 5) a.push('');
+      return a.map((n) => `<div class="spec-slot${n ? '' : ' is-empty'}">${n ? esc(n) : '—'}</div>`).join('');
+    };
+    const pool = (s.pool || []).map((n) => `<span class="spec-chip">${esc(n)}</span>`).join('');
+    const specs = (s.spectators || []).map((n) => `<span class="spec-chip is-spec">👁 ${esc(n)}</span>`).join('');
+    return `
+      <div class="spec-board" aria-readonly="true">
+        ${meta(s)}
+        <div class="scrim-head"><b class="scrim-phase">${esc(s.turn || '')}</b>
+          <span class="scrim-line">${esc(s.headline || '')}</span></div>
+        <div class="scrim-teams">
+          <div class="scrim-team is-blue"><h4>🔵 블루</h4><div class="spec-slots">${slots(s.blue)}</div></div>
+          <div class="scrim-team is-red"><h4>🔴 레드</h4><div class="spec-slots">${slots(s.red)}</div></div>
+        </div>
+        <div class="spec-pool"><b>남은 풀</b>${pool || '<span class="spec-none">없음</span>'}</div>
+        <div class="spec-pool is-specs"><b>관전 ${(s.spectators || []).length}명</b>${specs || '<span class="spec-none">없음</span>'}</div>
+        <pre class="scrim-log">${esc((s.log || []).join('\n'))}</pre>
+      </div>`;
+  }
+
+  async function openSpectate() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    const p = actPanel({ title: '👀 팀뽑관전', wide: true, badge: '읽기 전용',
+      sub: '팀 뽑는 과정을 구경만 하는 화면이에요. 조작은 진행자 보드에서 해요.' });
+    p.foot.innerHTML = '<button class="ghost act-right" type="button" data-act="close">닫기</button>';
+    const draw = async () => {
+      const s = await core('spectate_snapshot');
+      if (!ACT.el) return;
+      p.body.innerHTML = spectateHtml(s && s.ok ? s : null);
+      const log = p.body.querySelector('.scrim-log');
+      if (log) log.scrollTop = log.scrollHeight;
+    };
+    await draw();
+    clearInterval(ACT.poll);
+    ACT.poll = setInterval(draw, 2500);
+  }
+
   async function loadScrimPick(p) {
     clearInterval(ACT.poll); ACT.poll = 0;
     delete p.box._scrimPick;
@@ -2715,7 +2896,7 @@
     if (api) {
       try {
         const r = await api.bootstrap();
-        if (r && r.state) render(r.state);
+        if (r && r.state) { if (OVERLAY_MODE) dispatchOverlay(r.state); else render(r.state); }
       } catch (e) {
         console.error('bootstrap', e);
       }
@@ -2738,7 +2919,7 @@
     S.inflight = true;
     try {
       const st = await S.bridge.get_state();
-      if (st) render(st);
+      if (st) { if (OVERLAY_MODE) dispatchOverlay(st); else render(st); }
     } catch (e) {
       /* 한 번 실패는 조용히 넘어간다 — 다음 초에 다시 */
     } finally {
@@ -2856,6 +3037,14 @@
       mark(v, '#startTabSeg button', 'data-start');
       if (S.drawerOpen) { setDraft({ web_start_tab: v }); return; }
       savePatch({ web_start_tab: v });
+    });
+    // [v84.45.17b FixCode-0135] 고스트 오버레이 토글
+    [['#setGhostOverlay', 'web_ghost_overlay'], ['#setGhostOverlayTop', 'web_ghost_overlay_top']].forEach(([sel, key]) => {
+      const cb = $(sel);
+      if (cb) cb.addEventListener('change', (e) => {
+        if (S.drawerOpen) { setDraft({ [key]: e.target.checked }); return; }
+        savePatch({ [key]: e.target.checked });
+      });
     });
     // 🔑 [21차 id 274-1] 스해분PRO 토큰 — 저장·지우기는 그 자리에서 바로(config.json)
     $('#proTokenSave').addEventListener('click', () => saveProToken());

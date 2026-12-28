@@ -20,6 +20,7 @@ import sys
 import time
 import pathlib
 import subprocess
+import threading
 import webbrowser
 
 MODE_WEB = "web"
@@ -52,6 +53,7 @@ SETTING_KEYS = (
     "win_preset", "coach_token", "coach_token_clear",
     # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘)
     "web_start_tab",
+    "web_ghost_overlay", "web_ghost_overlay_top",  # [v84.45.17b FixCode-0135]
 )
 
 # 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값).
@@ -112,6 +114,8 @@ RESET_SETTINGS = {
     "brief_cannon": True, "brief_crab": True, "brief_grub": True,
     "brief_herald": True, "brief_baron": True, "brief_dragon": True,
     "web_start_tab": "auto",      # 🧭 [22차 id 275] 시작 탭도 '기본값으로 돌아가기'에 포함된다
+    "web_ghost_overlay": False,   # [v84.45.17b FixCode-0135]
+    "web_ghost_overlay_top": False,  # [v84.45.17b FixCode-0135]
 }
 VOICE_PACKS = ("default", "ari", "hee", "winter")
 # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 간격 — 5~60초, 5초 단위, 기본 30초
@@ -266,7 +270,8 @@ def clean_settings(patch):
             out[k] = str(v or "")[:20000]
         elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art", "web_yuumi_art",
                    "web_ahri_bgm_paused", "web_yuumi_bgm_paused", "web_memo_open",
-                   "web_hide_synergy", "web_hide_radar"):
+                   "web_hide_synergy", "web_hide_radar",
+                   "web_ghost_overlay", "web_ghost_overlay_top"):
             b = _bool(v)
             if b is None:
                 dropped.append(str(k))
@@ -696,8 +701,131 @@ def _dark_caption(window):
         return False
 
 
+
+# ── [v84.45.31b FixCode-0149] 고스트 밴픽왕 오버레이 독립 창 ──────────────
+# 메인 창 안 DOM 패널(#ghostOverlay)을 별도 pywebview 프레임리스 창으로 분리한다.
+# 오버레이 창은 index.html?overlay=1 로 열어 기존 renderGhost()·#ghostPanel·CSS 재사용.
+GHOST_OVERLAY_W = 356
+GHOST_OVERLAY_H = 640
+
+
+def _virtual_desktop():
+    """가상 데스크톱 영역 (x, y, w, h) — 보조 모니터 음수 좌표 포함. 실패 시 주 모니터."""
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        x, y = int(u.GetSystemMetrics(-76)), int(u.GetSystemMetrics(77))
+        w, h = int(u.GetSystemMetrics(78)), int(u.GetSystemMetrics(79))
+        if w > 0 and h > 0:
+            return x, y, w, h
+    except Exception:
+        pass
+    return 0, 0, 1920, 1080
+
+
+def clamp_overlay_pos(pos, width=GHOST_OVERLAY_W, height=GHOST_OVERLAY_H, area=None):
+    """저장 위치를 가상 데스크톱 안으로 clamp — 모니터 분리 후 화면 밖 고립 방지."""
+    ax, ay, aw, ah = area or _virtual_desktop()
+    try:
+        x, y = int(pos[0]), int(pos[1])
+    except Exception:
+        x, y = ax + aw - width - 24, ay + 80   # 기본: 주 모니터 우측 상단
+    x = max(ax, min(x, ax + aw - width))
+    y = max(ay, min(y, ay + ah - height))
+    return x, y
+
+
+class GhostOverlayController:
+    """0.5초 주기 스레드가 표시 조건을 판단해 오버레이 창을 lazy 생성/파괴한다.
+    pywebview 6.2.1: start 후 create_window 는 비-MainThread에서 불러야 즉시 표시된다."""
+
+    def __init__(self, wv, api, index_url, cfg, should_show, save_pos):
+        self.wv, self.api, self.cfg = wv, api, cfg
+        self.url = index_url + "?overlay=1"
+        self.should_show, self.save_pos = should_show, save_pos
+        self.overlay = None
+        self._stop = threading.Event()
+        self._pending_pos = None
+        self._pending_at = 0.0
+        self._on_top = None
+
+    def start(self, main_window):
+        try:
+            main_window.events.closed += lambda: self.stop()
+        except Exception:
+            pass
+        t = threading.Thread(target=self._loop, name="ghost-overlay", daemon=True)
+        t.start()
+        return t
+
+    def stop(self):
+        self._stop.set()
+        self._destroy()
+
+    def _destroy(self):
+        ov, self.overlay = self.overlay, None
+        if ov is not None:
+            try:
+                ov.destroy()
+            except Exception:
+                pass
+
+    def _create(self):
+        x, y = clamp_overlay_pos(self.cfg.get("web_ghost_overlay_pos"))
+        self._on_top = bool(self.cfg.get("web_ghost_overlay_top"))
+        ov = self.wv.create_window(
+            "고스트 밴픽왕 오버레이", url=self.url, js_api=self.api,
+            width=GHOST_OVERLAY_W, height=GHOST_OVERLAY_H, x=x, y=y,
+            frameless=True, easy_drag=False, shadow=False, on_top=self._on_top,
+            resizable=False, background_color="#050a14", focus=False,
+            text_select=False, confirm_close=False)
+        self.overlay = ov
+        try:
+            ov.events.moved += self._on_moved
+        except Exception:
+            pass
+        try:
+            ov.events.closed += self._on_closed
+        except Exception:
+            pass
+
+    def _on_closed(self):
+        self.overlay = None
+
+    def _on_moved(self, x, y):
+        self._pending_pos = [int(x), int(y)]
+        self._pending_at = time.time()
+
+    def _flush_pos(self):
+        if self._pending_pos and time.time() - self._pending_at >= 1.0:
+            pos, self._pending_pos = self._pending_pos, None
+            try:
+                self.save_pos(pos)
+            except Exception:
+                pass
+
+    def _loop(self):
+        while not self._stop.wait(0.5):
+            try:
+                self._flush_pos()
+                want = bool(self.should_show())
+            except Exception:
+                continue
+            try:
+                if want and self.overlay is None:
+                    self._create()
+                elif not want and self.overlay is not None:
+                    self._destroy()
+                elif want and self.overlay is not None:
+                    top = bool(self.cfg.get("web_ghost_overlay_top"))
+                    if top != self._on_top:
+                        self._on_top = top
+                        self.overlay.on_top = top
+            except Exception:
+                self.overlay = None
+
 def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", width=1560, height=980,
-            debug=False, on_ready=None):
+            debug=False, on_ready=None, ghost_overlay=None):
     """웹 화면을 띄우고 **닫힐 때까지** 붙잡고 있는다(성공 True).
        실패는 WebUnavailable — 부르는 쪽이 tkinter 로 내려간다."""
     cfg = cfg or {}
@@ -744,6 +872,19 @@ def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", wi
             window.events.loaded += lambda: on_ready(window)
     except Exception:
         pass
+    if ghost_overlay:
+        # [v84.45.31b FixCode-0149] loaded 콜백(별도 스레드)에서 컨트롤러 시작
+        def _start_overlay(_w=window):
+            try:
+                GhostOverlayController(wv, api, url, cfg,
+                                       ghost_overlay["should_show"],
+                                       ghost_overlay["save_pos"]).start(_w)
+            except Exception:
+                pass
+        try:
+            window.events.loaded += _start_overlay
+        except Exception:
+            pass
     try:
         wv.start(debug=bool(debug))
     except Exception as e:

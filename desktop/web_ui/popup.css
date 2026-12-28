@@ -344,6 +344,16 @@
   font-size:calc(10px * var(--fs)); color:var(--mut)}
 .lobby-head b{color:var(--text); font-size:calc(12px * var(--fs)); font-weight:800}
 .lobby-head span{color:var(--cyan); font-weight:800}
+/* [v84.45.11b FixCode-0129] 정렬 토글 — 헤더 오른쪽 세그먼트(티어순·팀순) */
+.lobby-sort{margin-left:auto; display:flex; gap:2px}
+.lsort-btn{appearance:none; cursor:pointer; font-family:inherit; font-weight:800;
+  font-size:calc(9.4px * var(--fs)); color:var(--sub); line-height:1; letter-spacing:-.2px;
+  background:color-mix(in srgb, var(--bg) 55%, transparent); border:1px solid var(--line);
+  border-radius:999px; padding:4px 8px; white-space:nowrap;
+  transition:color .14s ease, background .14s ease, border-color .14s ease}
+.lsort-btn:hover{color:var(--text); border-color:color-mix(in srgb, var(--cyan) 40%, var(--line))}
+.lsort-btn.is-on{color:var(--cyan); border-color:color-mix(in srgb, var(--cyan) 70%, var(--line));
+  background:color-mix(in srgb, var(--cyan) 14%, transparent)}
 .lobby-list{display:flex; flex-direction:column; gap:5px; flex:1 1 auto; min-height:0}
 /* 🎯 [15차 id 229] 하위 탭 6개 — 라인 5개는 하나만, '주라인'만 겹쳐 켜기 */
 .lobby-subtabs{display:flex; gap:3px; flex:0 0 auto; padding:0 1px}
@@ -394,19 +404,23 @@
 /* [v84.43.13b FixCode-0114] 양방향 Drag&Drop — 회색 행 드래그·리스트 방출 대상 표시 */
 .lobby-row[data-side="spec"]{touch-action:none; cursor:grab}
 .lobby-row.is-dragging{opacity:.92; box-shadow:0 18px 40px rgba(0,0,0,.5); transition:none; cursor:grabbing}
+/* [v84.45.04b FixCode-0122] 리스트 행 드래그 중 부모 overflow 클리핑 해제 — 행이 카드 위에 보이도록 */
+.side.is-row-drag{overflow:visible}
+.side.is-row-drag .lobby-list{overflow:visible !important}
+.side.is-row-drag .side-art{border-radius:inherit}
 .lobby-list.is-drop-target{outline:2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset:2px; border-radius:10px}
 /* [v84.42.26b FixCode-0085] 대기실 리스트 내부티어 = 플레이어 카드 .itier 와 동일 디자인 */
-.lobby-row .rr-inner{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+.lobby-row .rr-inner,.gp-search-item .rr-inner{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
   font-family:"Squad Tech","Squad Display",var(--ff); font-size:calc(10px * var(--fs)); font-weight:800;
   letter-spacing:.2px; line-height:1; padding:3px 5px; border-radius:6px; white-space:nowrap;
   color:var(--text); background:color-mix(in srgb, var(--line) 62%, transparent);
   border:1px solid color-mix(in srgb, var(--line-strong) 80%, transparent)}
-.lobby-row .rr-inner.is-high{color:#161009; background:linear-gradient(180deg, var(--gold), color-mix(in srgb, var(--gold) 72%, #000));
+.lobby-row .rr-inner.is-high,.gp-search-item .rr-inner.is-high{color:#161009; background:linear-gradient(180deg, var(--gold), color-mix(in srgb, var(--gold) 72%, #000));
   border-color:color-mix(in srgb, var(--gold) 80%, #000)}
-.lobby-row .rr-inner.it1{color:#fff; border-color:#c92a2e; background:linear-gradient(180deg,#e5484d,#c92a2e)}
-.lobby-row .rr-inner.it2{color:#fff; border-color:#2f6fd0; background:linear-gradient(180deg,#3e8ef7,#2f6fd0)}
-.lobby-row .rr-inner.it3{color:#3a2c00; border-color:#d9a400; background:linear-gradient(180deg,#ffd43b,#f5c518)}
-.lobby-row .rr-inner.is-none{color:var(--mut); font-weight:700; border-color:var(--line); background:transparent}
+.lobby-row .rr-inner.it1,.gp-search-item .rr-inner.it1{color:#fff; border-color:#c92a2e; background:linear-gradient(180deg,#e5484d,#c92a2e)}
+.lobby-row .rr-inner.it2,.gp-search-item .rr-inner.it2{color:#fff; border-color:#2f6fd0; background:linear-gradient(180deg,#3e8ef7,#2f6fd0)}
+.lobby-row .rr-inner.it3,.gp-search-item .rr-inner.it3{color:#3a2c00; border-color:#d9a400; background:linear-gradient(180deg,#ffd43b,#f5c518)}
+.lobby-row .rr-inner.is-none,.gp-search-item .rr-inner.is-none{color:var(--mut); font-weight:700; border-color:var(--line); background:transparent}
 .lobby-row .rr-role{position:relative; width:26px; height:24px; display:flex; align-items:center; justify-content:center;
   color:var(--blue-fg); flex:0 0 auto}
 .lobby-row[data-side="red"] .rr-role{color:var(--red-fg)}
@@ -538,6 +552,27 @@ html[data-anim="off"] .mpop{animation:none}
 .gp-n{font-size:calc(8.5px * var(--fs)); font-weight:900; color:var(--gold);
   border:1px solid color-mix(in srgb, var(--gold) 60%, var(--line)); border-radius:999px; padding:0 5px; line-height:1.4}
 .gp-turn{margin-left:auto; font-size:calc(9px * var(--fs)); color:var(--mut); white-space:nowrap}
+/* [v84.45.25b FixCode-0143] 고스트 검색 탭 — 검색창 + 결과 목록 */
+.gp-search-wrap{flex:0 0 auto}
+.gp-search{width:100%; box-sizing:border-box; font-family:inherit; font-weight:700;
+  font-size:calc(11px * var(--fs)); color:var(--text);
+  background:color-mix(in srgb, var(--bg) 60%, transparent); border:1px solid var(--line);
+  border-radius:8px; padding:7px 9px; outline:none}
+.gp-search:focus{border-color:color-mix(in srgb, var(--gold) 62%, var(--line));
+  box-shadow:0 0 12px color-mix(in srgb, var(--gold) 22%, transparent)}
+.gp-search-list{flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:4px; scrollbar-width:thin}
+.gp-search-item{appearance:none; cursor:pointer; font-family:inherit; text-align:left;
+  display:flex; align-items:center; gap:5px; min-width:0;
+  background:color-mix(in srgb, var(--card) 70%, transparent); border:1px solid var(--line);
+  border-radius:8px; padding:6px 8px; color:var(--text)}
+.gp-search-item:hover{border-color:color-mix(in srgb, var(--gold) 62%, var(--line));
+  background:color-mix(in srgb, var(--gold) 12%, var(--card))}
+.gp-search-item b{font-size:calc(11px * var(--fs)); font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.gp-search-tag{font-size:calc(9px * var(--fs)); color:var(--mut); white-space:nowrap}
+.gp-search-item .rr-inner{margin-left:auto}
+.gp-search-item .rr-inner + .gp-search-sub{margin-left:0}
+.gp-search-sub{margin-left:auto; font-size:calc(9px * var(--fs)); color:var(--mut); white-space:nowrap}
+.gp-search-note{margin:0; padding:14px 8px; text-align:center; font-size:calc(10px * var(--fs)); color:var(--mut)}
 .gp-turn b{color:var(--text)}
 .gp-objective{margin:0; flex:0 0 auto; font-size:calc(9px * var(--fs)); line-height:1.4; color:var(--mut);
   background:color-mix(in srgb, var(--card) 60%, transparent); border:1px solid var(--line); border-radius:8px; padding:5px 8px}
@@ -1373,7 +1408,7 @@ html[data-light="1"] .mpop-stage .mpop-center{box-shadow:
 }
 @media (max-width:1500px), (max-height:820px){
   .lobby-row{gap:5px; padding:0 6px}
-  .lobby-row .rr-inner{font-size:calc(9.5px * var(--fs)); padding:2px 4px; border-radius:5px}
+  .lobby-row .rr-inner,.gp-search-item .rr-inner{font-size:calc(9.5px * var(--fs)); padding:2px 4px; border-radius:5px}
   .lobby-row .rr-role{width:22px; height:20px}
   .lobby-row .rr-role svg{width:15px; height:15px}
   .lobby-row .rr-role .rr-sub{right:-4px; bottom:-1px; width:11px; height:11px}
@@ -2206,9 +2241,9 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
   padding:3px 5px; border-radius:6px; white-space:nowrap; background:transparent;
   border:1px solid color-mix(in srgb, currentColor 70%, transparent)}
 .mpop-name .ahri-tier-badge{align-self:center}
-.lobby-row .rr-inner.ahri{background:transparent; box-shadow:none;
+.lobby-row .rr-inner.ahri,.gp-search-item .rr-inner.ahri{background:transparent; box-shadow:none;
   border-color:color-mix(in srgb, currentColor 70%, transparent)}
-.lobby-row .rr-inner.ahri.is-nopreset{color:var(--mut); font-weight:700;
+.lobby-row .rr-inner.ahri.is-nopreset,.gp-search-item .rr-inner.ahri.is-nopreset{color:var(--mut); font-weight:700;
   font-size:calc(8.5px * var(--fs)); letter-spacing:0; background:transparent;
   border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
 .mdp .bd-stack{display:inline-flex; flex-direction:column; align-items:stretch; gap:2px; flex:0 0 auto}
@@ -2223,11 +2258,11 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
 .gmodal-meta .gm-badge.ahri i{color:inherit; opacity:.78}
 .ahri-lane-tier{flex:0 0 auto; white-space:nowrap; margin-left:0; padding:0 5px; border:1px solid color-mix(in srgb, currentColor 70%, transparent); border-radius:999px; background:transparent; font-size:calc(10px * var(--fs,1)); font-weight:800; line-height:1.5; vertical-align:1px}
 .ahri-lane-tier.ahri-t0{color:#a259e6}.ahri-lane-tier.ahri-t1{color:#f04452}.ahri-lane-tier.ahri-t2{color:#3e8ef7}.ahri-lane-tier.ahri-t3{color:#d9a400}.ahri-lane-tier.ahri-t4{color:#22a06b}
-.lobby-row .rr-inner.ahri.ahri-t0,.ahri-tier-badge.ahri-t0,.mdp .bd-ahri.ahri-t0,.mpop-tierline em.mpop-inner.ahri.ahri-t0,.gmodal-meta .gm-badge.ahri.ahri-t0{color:#a259e6}
-.lobby-row .rr-inner.ahri.ahri-t1,.ahri-tier-badge.ahri-t1,.mdp .bd-ahri.ahri-t1,.mpop-tierline em.mpop-inner.ahri.ahri-t1,.gmodal-meta .gm-badge.ahri.ahri-t1{color:#f04452}
-.lobby-row .rr-inner.ahri.ahri-t2,.ahri-tier-badge.ahri-t2,.mdp .bd-ahri.ahri-t2,.mpop-tierline em.mpop-inner.ahri.ahri-t2,.gmodal-meta .gm-badge.ahri.ahri-t2{color:#3e8ef7}
-.lobby-row .rr-inner.ahri.ahri-t3,.ahri-tier-badge.ahri-t3,.mdp .bd-ahri.ahri-t3,.mpop-tierline em.mpop-inner.ahri.ahri-t3,.gmodal-meta .gm-badge.ahri.ahri-t3{color:#d9a400}
-.lobby-row .rr-inner.ahri.ahri-t4,.ahri-tier-badge.ahri-t4,.mdp .bd-ahri.ahri-t4,.mpop-tierline em.mpop-inner.ahri.ahri-t4,.gmodal-meta .gm-badge.ahri.ahri-t4{color:#22a06b}
+.lobby-row .rr-inner.ahri.ahri-t0,.gp-search-item .rr-inner.ahri.ahri-t0,.ahri-tier-badge.ahri-t0,.mdp .bd-ahri.ahri-t0,.mpop-tierline em.mpop-inner.ahri.ahri-t0,.gmodal-meta .gm-badge.ahri.ahri-t0{color:#a259e6}
+.lobby-row .rr-inner.ahri.ahri-t1,.gp-search-item .rr-inner.ahri.ahri-t1,.ahri-tier-badge.ahri-t1,.mdp .bd-ahri.ahri-t1,.mpop-tierline em.mpop-inner.ahri.ahri-t1,.gmodal-meta .gm-badge.ahri.ahri-t1{color:#f04452}
+.lobby-row .rr-inner.ahri.ahri-t2,.gp-search-item .rr-inner.ahri.ahri-t2,.ahri-tier-badge.ahri-t2,.mdp .bd-ahri.ahri-t2,.mpop-tierline em.mpop-inner.ahri.ahri-t2,.gmodal-meta .gm-badge.ahri.ahri-t2{color:#3e8ef7}
+.lobby-row .rr-inner.ahri.ahri-t3,.gp-search-item .rr-inner.ahri.ahri-t3,.ahri-tier-badge.ahri-t3,.mdp .bd-ahri.ahri-t3,.mpop-tierline em.mpop-inner.ahri.ahri-t3,.gmodal-meta .gm-badge.ahri.ahri-t3{color:#d9a400}
+.lobby-row .rr-inner.ahri.ahri-t4,.gp-search-item .rr-inner.ahri.ahri-t4,.ahri-tier-badge.ahri-t4,.mdp .bd-ahri.ahri-t4,.mpop-tierline em.mpop-inner.ahri.ahri-t4,.gmodal-meta .gm-badge.ahri.ahri-t4{color:#22a06b}
 .ahri-tier-badge.is-nopreset,.mdp .bd-ahri.is-nopreset,.mpop-tierline em.mpop-inner.ahri.is-nopreset,
 .gmodal-meta .gm-badge.ahri.is-nopreset{color:var(--mut); font-weight:700;
   border-style:dashed; border-color:color-mix(in srgb, var(--mut) 55%, transparent)}
@@ -2244,3 +2279,10 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
 @media (max-width:1400px){
   .mpop-sublanes .mpop-lane{flex-basis:44px; width:44px; max-width:44px}
 }
+
+/* [v84.45.31b FixCode-0149] 오버레이 독립 창(?overlay=1) — 고스트 패널만 전체화면 */
+html.ghost-window .topbar, html.ghost-window .board > .team, html.ghost-window .side-tabs{display:none !important}
+html.ghost-window .board, html.ghost-window #side{width:100vw; height:100vh; margin:0; padding:0}
+html.ghost-window #viewGhost{display:flex !important; width:100vw; height:100vh}
+html.ghost-window #ghostPanel{flex:1; width:100%; height:100%}
+html.ghost-window .gh-head{cursor:move}

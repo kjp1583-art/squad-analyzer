@@ -53,7 +53,17 @@ body::before{                       /* 은은한 격자 — 네온 화면의 깊
   background:linear-gradient(180deg, color-mix(in srgb, var(--card) 92%, transparent), color-mix(in srgb, var(--bg) 80%, transparent));
   border:1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 calc(var(--glow)*26px) color-mix(in srgb, var(--accent) 18%, transparent);
-  overflow:hidden}
+  overflow:visible}
+/* [v84.45.21b FixCode-0139] 초대 1버튼 + 호버 드롭다운(팀초대·호출자초대) */
+.invite-menu{position:relative; display:inline-flex; align-items:center}
+.invite-dd{position:absolute; top:100%; left:0; z-index:130; display:none; flex-direction:column; gap:2px; padding:4px;
+  background:var(--card); border:1px solid var(--line-strong); border-radius:10px; box-shadow:0 14px 36px rgba(0,0,0,.42)}
+.invite-menu:hover .invite-dd,.invite-menu:focus-within .invite-dd{display:flex}
+.invite-item{position:relative; appearance:none; border:0; background:transparent; cursor:pointer; text-align:left;
+  font-family:inherit; font-size:calc(12.5px * var(--fs)); font-weight:700; letter-spacing:.1px;
+  color:color-mix(in srgb, var(--accent) 78%, var(--text)); padding:7px 11px; border-radius:9px; white-space:nowrap;
+  transition:color .18s ease, background .18s ease}
+.invite-item:hover,.invite-item:focus-visible{color:var(--accent-h); background:color-mix(in srgb, var(--accent) 10%, transparent)}
 .tab{position:relative; appearance:none; border:0; background:transparent; cursor:pointer;
   font-family:inherit; font-size:calc(12.5px * var(--fs)); font-weight:700; letter-spacing:.1px;
   color:color-mix(in srgb, var(--accent) 78%, var(--text)); padding:7px 11px; border-radius:9px;
@@ -540,7 +550,8 @@ input[type=range]::-webkit-slider-thumb{appearance:none; width:15px; height:15px
 .help-modal{width:min(1080px, 96vw); height:min(860px, 94vh); z-index:91; display:flex; flex-direction:column;
   --fs:1; font-size:14px; color:var(--text); border-radius:16px; overflow:hidden;
   background:linear-gradient(180deg, var(--bg-bar), var(--bg)); border:1px solid var(--line-strong);
-  box-shadow:0 24px 60px rgba(0,0,0,.55); animation:slideIn .22s ease}
+  box-shadow:0 24px 60px rgba(0,0,0,.55); animation:helpIn .22s ease}   /* [v84.45.35b FixCode-0153] slideIn은 .drawer 전용 translate(-50%,-50%)라 flex 중앙정렬 모달이 좌상단으로 튀었다 */
+@keyframes helpIn{from{opacity:.4; transform:translateY(10px)} to{opacity:1; transform:none}}
 .help-head{display:flex; align-items:center; padding:16px 18px 12px; border-bottom:1px solid var(--line)}
 .help-head h2{margin:0; font-size:15px; font-weight:800}
 .help-body{flex:1 1 auto; display:flex; align-items:center; justify-content:center; min-height:0; padding:24px}
@@ -817,6 +828,15 @@ html[data-anim="off"] .team-crest,html[data-anim="off"] .brand-emblem{filter:non
 .scrim-team.is-blue h4{color:var(--blue-fg)}
 .scrim-team.is-red h4{color:var(--red-fg)}
 .scrim-team p{margin:0; font-size:calc(11.5px * var(--fs)); color:var(--text); line-height:1.55; word-break:keep-all}
+.spec-board{display:flex; flex-direction:column; gap:8px; user-select:none}
+.spec-slots{display:flex; flex-direction:column; gap:3px}
+.spec-slot{font-size:calc(11.5px * var(--fs)); font-weight:800; color:var(--text); padding:3px 8px; border-radius:7px; background:color-mix(in srgb, var(--card) 70%, transparent)}
+.spec-slot.is-empty{color:var(--mut); font-weight:400}
+.spec-pool{display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:calc(10.5px * var(--fs)); color:var(--sub)}
+.spec-pool b{font-weight:900; color:var(--text)}
+.spec-chip{padding:2px 8px; border-radius:999px; border:1px solid var(--line-strong); color:var(--text); font-weight:700}
+.spec-chip.is-spec{border-style:dashed; opacity:.75}
+.spec-none{color:var(--mut)}
 .scrim-meta{margin:0; font-size:calc(10.5px * var(--fs)); color:var(--mut); line-height:1.5}
 .scrim-modes{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px}
 .scrim-modes span{font-size:calc(10.5px * var(--fs)); font-weight:800; color:var(--sub)}
@@ -916,6 +936,9 @@ html[data-light="1"] .champ-ico.is-hot,html[data-light="1"] .champ-txt.is-hot{
 .power-cap{font-size:calc(8.5px * var(--fs)); font-weight:800; line-height:1.15;
   letter-spacing:.2px; white-space:nowrap; color:#fbbf24}
 .power-cap[hidden]{display:none}
+/* [v84.45.07b FixCode-0125] 라이트 테마에서 라인 전투력 캡션·아이콘 대비 확보 (다크 #fbbf24 유지) */
+html[data-light="1"] .power-cap{color:#7c4a03}
+html[data-light="1"] .power-pill.ahri i,html[data-light="1"] .team-red .power-pill.ahri i{color:#b45309}
 .team-red .power-pill{border-color:color-mix(in srgb, var(--red) 65%, var(--line));
   background:linear-gradient(180deg, color-mix(in srgb, var(--red) 30%, transparent),
     color-mix(in srgb, var(--red) 12%, transparent));
@@ -1001,3 +1024,7 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .pos-menu button.is-current{box-shadow:inset 0 0 0 2px var(--accent)}
 .pos-menu button svg{width:24px; height:24px; flex:0 0 auto}
 .pos-menu button span{font-size:calc(9.5px * var(--fs)); font-weight:800; letter-spacing:.4px; opacity:.9}
+/* [v84.45.23b FixCode-0141] 버튼 사이 빈틈·모서리 노치에서도 호버 미리보기가 끊기지 않게 연속 히트박스 */
+.pos-menu button{position:relative}
+.pos-menu button::before{content:''; position:absolute; left:-1px; right:-1px; top:-1px; bottom:-1px}
+/* [v84.45.10b FixCode-0128] 라인 버튼 호버 시에만 라인 전투력 캡션 표시 */
