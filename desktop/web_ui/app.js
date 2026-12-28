@@ -2672,8 +2672,24 @@
   //   2.5초 폴링, 조작·드래그 전면 차단, 4단 구성(단계 배지/양 팀 5슬롯/
   //   남은 풀+관전 칩 띠/지명 로그), 완료 결과는 다음 팀뽑·닫기 전까지 유지.
   function spectateHtml(s) {
+    // [v84.45.32b FixCode-0150] 세션ID·마지막 갱신·진행 상태·끊김 안내
+    const meta = (x) => {
+      if (!x) return '';
+      const when = x.updated_at
+        ? new Date(x.updated_at * 1000).toLocaleTimeString('ko-KR') : '-';
+      const bits = ['상태 ' + esc(x.relay_phase || '대기'),
+        '마지막 갱신 ' + when];
+      if (x.session_id) bits.push('세션 ' + esc(x.session_id));
+      if (x.source === 'relay') bits.push('중계 수신');
+      if (x.stale) bits.push('⚠ 120초 넘게 갱신이 없어요 — 진행자 송출이 끊겼거나 종료됐을 수 있어요');
+      else if (x.relay_waiting) bits.push('중계 서버 연결 대기');
+      return `<div class="spec-meta">${bits.join(' · ')}</div>`;
+    };
     if (!s || !s.active) {
-      return '<div class="act-empty">지금 진행 중인 팀뽑이 없어요.<br>팀뽑이 시작되면 여기서 실시간으로 볼 수 있어요.</div>';
+      return '<div class="act-empty">지금 진행 중인 팀뽑이 없어요.<br>팀뽑이 시작되면 여기서 실시간으로 볼 수 있어요.'
+        + (s && s.relay_waiting
+          ? '<br>중계 서버 연결 대기 중이에요 — 진행자가 송출을 시작하면 자동으로 떠요.' : '')
+        + '</div>' + meta(s);
     }
     const slots = (arr) => {
       const a = (arr || []).slice(0, 5);
@@ -2684,6 +2700,7 @@
     const specs = (s.spectators || []).map((n) => `<span class="spec-chip is-spec">👁 ${esc(n)}</span>`).join('');
     return `
       <div class="spec-board" aria-readonly="true">
+        ${meta(s)}
         <div class="scrim-head"><b class="scrim-phase">${esc(s.turn || '')}</b>
           <span class="scrim-line">${esc(s.headline || '')}</span></div>
         <div class="scrim-teams">

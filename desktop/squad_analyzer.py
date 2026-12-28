@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.31b"
+CURRENT_VERSION = "84.45.32b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -21040,11 +21040,126 @@ def _web_spectate_snapshot():
                 specs.append(nm)
     except Exception:
         specs = []
-    return {"ok": True, "active": bool(st.get("running") or st.get("done")),
+    snap = {"ok": True, "active": bool(st.get("running") or st.get("done")),
             "done": bool(st.get("done")), "phase": phase, "turn": turn,
             "headline": headline, "blue": blue, "red": red,
             "pool": [short(n) for n in (st.get("remaining") or [])],
             "spectators": specs[:4], "log": list(st.get("lines") or [])[-20:]}
+    # [v84.45.32b FixCode-0150] 로컬 진행 중이면 중계 송출, 아니면 중계 수신.
+    import time as _time
+    if snap["active"]:
+        ok = _scrim_relay_publish(snap)
+        snap.update({"source": "local",
+                     "session_id": _SCRIM_RELAY["session_id"],
+                     "relay_phase": _scrim_relay_phase(snap),
+                     "updated_at": _time.time(), "stale": False,
+                     "relay_ok": ok})
+        return snap
+    remote = _scrim_relay_fetch()
+    if remote:
+        return remote
+    snap.update({"source": "local", "session_id": "", "relay_phase": "대기",
+                 "updated_at": 0, "stale": False, "relay_ok": False,
+                 "relay_waiting": True})
+    return snap
+
+
+# ── [v84.45.32b FixCode-0150] 팀뽑관전 경량 릴레이 연동 (세션 50 결론) ──
+# 내전봇 HTTP POST/GET /api/scrim/state 계약: 방 코드(room_id)/일회용
+# write_key 해시 검증 · TTL 180초 · 방당 16KB 상한은 서버 몫. 분석기 exe에
+# 영구 쓰기 토큰을 넣지 않고 세션마다 일회용 write_key를 만들어 보낸다.
+# 엔드포인트 미배포/오프라인이면 오류 없이 로컬 폴백 + '중계 서버 연결 대기'.
+SCRIM_RELAY_URL = "https://hth3thmujs.apps.bot-hosting.cloud/api/scrim/state"
+SCRIM_RELAY_ROOM = "squad-main"
+_SCRIM_RELAY = {"session_id": "", "write_key": "", "last_hash": "",
+                "last_sent_at": 0.0, "last_ok": None}
+
+
+def _scrim_relay_phase(snap):
+    if snap.get("done") or snap.get("phase") in ("done", "aborted"):
+        return "종료"
+    if snap.get("phase") in ("waiting", "idle"):
+        return "대기"
+    if snap.get("active"):
+        return "진행"
+    return "대기"
+
+
+def _scrim_relay_session():
+    if not _SCRIM_RELAY["session_id"]:
+        import secrets as _secrets
+        _SCRIM_RELAY["session_id"] = _secrets.token_hex(4)
+        _SCRIM_RELAY["write_key"] = _secrets.token_hex(16)
+    return _SCRIM_RELAY["session_id"], _SCRIM_RELAY["write_key"]
+
+
+def _scrim_relay_post(body):
+    r = requests.post(SCRIM_RELAY_URL, json=body, timeout=2.5)
+    return 200 <= int(getattr(r, "status_code", 0) or 0) < 300
+
+
+def _scrim_relay_get():
+    r = requests.get(SCRIM_RELAY_URL, params={"room_id": SCRIM_RELAY_ROOM},
+                     timeout=2.5)
+    if int(getattr(r, "status_code", 0) or 0) != 200:
+        return None
+    d = r.json()
+    return d if isinstance(d, dict) else None
+
+
+def _scrim_relay_publish(snap, force=False):
+    """진행자 스냅샷을 1~2초 디바운스로 송출. 실패해도 조용히 폴백."""
+    import hashlib as _hashlib
+    import json as _json
+    import time as _time
+    try:
+        sid, wkey = _scrim_relay_session()
+        payload = {k: snap.get(k) for k in
+                   ("active", "done", "phase", "turn", "headline", "blue",
+                    "red", "pool", "spectators", "log")}
+        body = {"room_id": SCRIM_RELAY_ROOM, "session_id": sid,
+                "write_key": wkey, "phase": _scrim_relay_phase(snap),
+                "updated_at": _time.time(), "payload": payload}
+        raw = _json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        if len(raw.encode("utf-8")) > 16 * 1024:
+            payload["log"] = list(payload.get("log") or [])[-5:]
+            raw = _json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        h = _hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        now = _time.time()
+        if not force and h == _SCRIM_RELAY["last_hash"] \
+                and now - _SCRIM_RELAY["last_sent_at"] < 30:
+            return _SCRIM_RELAY["last_ok"]
+        if not force and now - _SCRIM_RELAY["last_sent_at"] < 1.5:
+            return _SCRIM_RELAY["last_ok"]
+        ok = bool(_scrim_relay_post(body))
+        _SCRIM_RELAY.update({"last_hash": h, "last_sent_at": now,
+                             "last_ok": ok})
+        return ok
+    except Exception:
+        _SCRIM_RELAY["last_ok"] = False
+        return False
+
+
+def _scrim_relay_fetch():
+    """관전자 수신 — 원격 스냅샷을 관전 형태로. 없으면 None."""
+    import time as _time
+    try:
+        d = _scrim_relay_get()
+    except Exception:
+        return None
+    if not d:
+        return None
+    payload = d.get("payload") if isinstance(d.get("payload"), dict) else d
+    if not isinstance(payload, dict) or not payload.get("active"):
+        return None
+    updated = float(d.get("updated_at") or payload.get("updated_at") or 0)
+    out = dict(payload)
+    out.update({"ok": True, "source": "relay",
+                "session_id": str(d.get("session_id") or ""),
+                "relay_phase": str(d.get("phase") or _scrim_relay_phase(payload)),
+                "updated_at": updated,
+                "stale": bool(updated and _time.time() - updated > 120)})
+    return out
 
 
 def _web_teampick(payload):
@@ -21075,6 +21190,14 @@ def _web_teampick(payload):
         if not a:
             return {"ok": False, "message": why}
         _captain_recent_save([a["tn"], b["tn"]])
+        try:  # [v84.45.32b FixCode-0150] 팀장 뽑기 직후 '대기' 상태 송출
+            _scrim_relay_publish(
+                {"ok": True, "active": True, "done": False, "phase": "waiting",
+                 "turn": "대기", "headline": "팀장 선정 완료 — 시작 대기",
+                 "blue": [short(a["nm"])], "red": [short(b["nm"])],
+                 "pool": [], "spectators": [], "log": []}, force=True)
+        except Exception:
+            pass
         return {"ok": True, "kind": "captains", "a": pack(a), "b": pack(b), "why": why,
                 "announce": "👑 팀장 자동선정: %s vs %s (%s)" % (short(a["nm"]), short(b["nm"]), why)}
     if kind == "split":
@@ -21164,7 +21287,13 @@ def _web_core_action(name, payload=None):
             print("[web] 내전진행 시작: %d명%s" % (len(names), (" · 늦는 인원 %d" % len(dummies)) if dummies else ""), flush=True)
             return {"ok": True, "message": "내전진행을 시작했어요", "status": _web_scrim_status()}
         if name == "scrim_status":
-            return _web_scrim_status()
+            st = _web_scrim_status()
+            try:  # [v84.45.32b FixCode-0150] 진행자 폴링이 중계 송출을 겸한다
+                if st.get("running") or st.get("done"):
+                    _scrim_relay_publish(_web_spectate_snapshot())
+            except Exception:
+                pass
+            return st
         if name == "spectate_snapshot":
             return _web_spectate_snapshot()
         if name == "scrim_dummy":
