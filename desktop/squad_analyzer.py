@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.32b"
+CURRENT_VERSION = "84.45.33b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19416,31 +19416,37 @@ def _ahri_preset_of(name, puuid=""):
     return None
 
 
+def _ahri_preset_put(obj, name):
+    """한 멤버 객체에 아리티어 주석(ahriTier·ahriPower·ahriLineTiers·
+    ahriPresetAmbiguous·ahriPresetMissing)을 붙인다. 대기실 상세와 검색 풀
+    (memberDir)이 같은 판정을 공유한다 — [v84.45.33b FixCode-0151]."""
+    if not isinstance(obj, dict):
+        return
+    # [v84.43.12b FixCode-0113] 카드 없는 멤버(관전자 행)도 아리 데이터를 붙인다 —
+    #   인원 리스트 호버(배지 반전·레이더)가 카드 있는 멤버와 같아야 한다.
+    #   예상 승률 전력 합산은 _team_sum 이 관전자를 따로 제외하므로 영향 없음.
+    ent = None if obj.get("empty") else _ahri_preset_of(
+        name, obj.get("puuid") or "")     # [FixCode-0031①] pu2grp 매칭용
+    obj["ahriTier"] = ent["tier"] if ent else ""
+    obj["ahriPower"] = ent["power"] if ent else None
+    # [v84.41.6b FixCode-0037] 라인별 아리 내부티어(개인 상세 팝업 표기용)
+    obj["ahriLineTiers"] = (ent.get("lineTiers") or {}) if ent else {}
+    obj["ahriPresetAmbiguous"] = bool(
+        not ent and name and _ahri_preset_key(name, tag=False)
+        in (_ahri_preset_load().get("ambiguous") or set()))
+    # [FixCode-0031①] 비프리셋은 티어를 지어내지 않고 '프리셋 없음'으로 표시한다.
+    #   프리셋 데이터 자체를 못 읽은 경우(count 0)는 전원 없음으로 오표시하지 않는다.
+    obj["ahriPresetMissing"] = bool(
+        not ent and not obj.get("empty") and name
+        and _ahri_preset_load().get("count"))
+
+
 def _ahri_preset_annotate(snap):
     """스냅샷의 팀 슬롯·멤버·대기실 행에 ahriTier/ahriPower 를 붙인다(외부인은 빈 값).
        표시 조건(고스트밴픽왕 구독 + 아리 데이터 프리셋)은 프론트가 판정한다."""
     if not isinstance(snap, dict):
         return snap
-    def _put(obj, name):
-        if not isinstance(obj, dict):
-            return
-        # [v84.43.12b FixCode-0113] 카드 없는 멤버(관전자 행)도 아리 데이터를 붙인다 —
-        #   인원 리스트 호버(배지 반전·레이더)가 카드 있는 멤버와 같아야 한다.
-        #   예상 승률 전력 합산은 아래 _team_sum 이 관전자를 따로 제외하므로 영향 없음.
-        ent = None if obj.get("empty") else _ahri_preset_of(
-            name, obj.get("puuid") or "")     # [FixCode-0031①] pu2grp 매칭용
-        obj["ahriTier"] = ent["tier"] if ent else ""
-        obj["ahriPower"] = ent["power"] if ent else None
-        # [v84.41.6b FixCode-0037] 라인별 아리 내부티어(개인 상세 팝업 표기용)
-        obj["ahriLineTiers"] = (ent.get("lineTiers") or {}) if ent else {}
-        obj["ahriPresetAmbiguous"] = bool(
-            not ent and name and _ahri_preset_key(name, tag=False)
-            in (_ahri_preset_load().get("ambiguous") or set()))
-        # [FixCode-0031①] 비프리셋은 티어를 지어내지 않고 '프리셋 없음'으로 표시한다.
-        #   프리셋 데이터 자체를 못 읽은 경우(count 0)는 전원 없음으로 오표시하지 않는다.
-        obj["ahriPresetMissing"] = bool(
-            not ent and not obj.get("empty") and name
-            and _ahri_preset_load().get("count"))
+    _put = _ahri_preset_put
     try:
         _ahri_preset_load()
         _ahri_preset_consume_pending(snap)
@@ -20683,8 +20689,12 @@ def _web_member_dir():
     c = _WEB_MEMBER_DIR
     now = time.time()
     tier_ver = int(_CLAN_TIERS_SHEET.get("ver") or 0)
+    # [v84.45.33b FixCode-0151] 아리 프리셋이 원격 갱신되면 검색 풀도 재주석한다.
+    _ap = _ahri_preset_load()
+    ahri_ver = (_ap.get("as_of"), _ap.get("count"), _ap.get("source"))
     if (c["data"] and c["agg_ts"] == _WEB_MEMBER_AGG["ts"]
-            and c.get("tier_ver") == tier_ver and (now - c["ts"]) < _WEB_AGG_TTL):
+            and c.get("tier_ver") == tier_ver and c.get("ahri_ver") == ahri_ver
+            and (now - c["ts"]) < _WEB_AGG_TTL):
         return c["data"]
     try: departed = _departed_set()
     except Exception: departed = set()
@@ -20710,10 +20720,14 @@ def _web_member_dir():
             "aliases": r["aliases"], "dormant": r["dormant"], "badge": r["badge"],
             "internalTier": r["tier"] or _d.get("internalTier") or "",
         })
+        # [v84.45.33b FixCode-0151] 검색 상세(.mdp)에도 아리티어 헤더 배지·라인별
+        #   아리티어가 보이도록 대기실 멤버와 같은 주석을 붙인다. 표시 조건
+        #   (아리 데이터+고스트밴픽왕 구독)은 프론트 ahriPresetOn()이 판정한다.
+        _ahri_preset_put(_d, _n)
         out[_n] = _d
     if out:
         c["data"] = out; c["ts"] = now; c["agg_ts"] = _WEB_MEMBER_AGG["ts"]
-        c["tier_ver"] = tier_ver
+        c["tier_ver"] = tier_ver; c["ahri_ver"] = ahri_ver
     return c["data"] or out
 
 def _web_snapshot():
