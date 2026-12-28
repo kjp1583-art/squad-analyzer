@@ -19206,8 +19206,12 @@ def _ahri_preset_refresh_async():
     def _fail(msg):
         _AHRI_PRESET_CACHE["lastSyncError"] = str(msg)[:120]
         _AHRI_PRESET_CACHE["lastSyncErrAt"] = _stamp()
-        print(f"[ahri-preset] remote 실패: {_AHRI_PRESET_CACHE['lastSyncError']}"
-              " (캐시/번들 폴백 유지)", flush=True)
+        # 콘솔 인코딩(cp1252 등)에서 한글 출력이 UnicodeEncodeError 를 일으켜
+        # lastSyncError 를 덮어쓰지 않도록 ASCII 안전하게 출력한다.
+        _safe = _AHRI_PRESET_CACHE["lastSyncError"].encode(
+            "ascii", "backslashreplace").decode("ascii")
+        print(f"[ahri-preset] remote failed: {_safe}"
+              " (cache/bundled fallback)", flush=True)
     def _run():
         try:
             import urllib.request as _ur
