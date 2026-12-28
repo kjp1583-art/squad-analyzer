@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
+<script>if (/[?&]overlay=1/.test(location.search)) document.documentElement.classList.add('ghost-window');</script>
 <title>스쿼드해체분석기</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="popup.css">
@@ -195,11 +196,7 @@
         <div class="side-view" id="viewGhost" hidden>
           <div class="ghost-panel" id="ghostPanel"></div>
         </div>
-        <!-- [v84.45.17b FixCode-0135] 고스트 오버레이: 기존 ghost 카드 재사용, proUser+CHAMPSELECT 한정 -->
-        <div class="ghost-overlay" id="ghostOverlay" hidden>
-          <div class="ghost-overlay-bar" id="ghostOverlayBar"><span>고스트 밴픽왕 오버레이</span></div>
-          <div class="ghost-panel" id="ghostOverlayPanel"></div>
-        </div>
+        <!-- [v84.45.31b FixCode-0149] 오버레이는 별도 창(?overlay=1)으로 분리 — 메인 창 패널 제거 -->
 
         <!-- 시너지 정보 뷰 (기존) -->
         <div class="side-view" id="viewSynergy" hidden>

@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.30b"
+CURRENT_VERSION = "84.45.31b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -21271,9 +21271,20 @@ def run_web_ui_mode():
     else:
         _ww, _wh = min(1720, int(_sw * 0.94)), min(1040, int(_sh * 0.92))
     try:
+        def _ghost_overlay_should_show():
+            # [v84.45.31b FixCode-0149] 백엔드 단일 판단 — 설정 ON && 구독 && 밴픽 중
+            return (bool(APP_CONFIG.get("web_ghost_overlay")) and _web_pro_user()
+                    and ui_state._phase_of(gui_data.get("status", "")) == "CHAMPSELECT")
+
+        def _ghost_overlay_save_pos(pos):
+            APP_CONFIG["web_ghost_overlay_pos"] = [int(pos[0]), int(pos[1])]
+            save_config(APP_CONFIG)
+
         ok = ui_mode.run_web(_api, cfg=APP_CONFIG, asset_dir="",
                              title="스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]",
-                             width=_ww, height=_wh)
+                             width=_ww, height=_wh,
+                             ghost_overlay={"should_show": _ghost_overlay_should_show,
+                                            "save_pos": _ghost_overlay_save_pos})
         return bool(ok)
     except Exception as _ue:
         _reason = getattr(_ue, "reason", "error")

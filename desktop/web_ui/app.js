@@ -11,6 +11,11 @@
   const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
 
   const SITE = 'https://kjp1583-art.github.io/squad-analyzer/';
+  // [v84.45.31b FixCode-0149] 오버레이 독립 창 — 전체 UI 렌더 없이 상태만 전달
+  const OVERLAY_MODE = /[?&]overlay=1/.test(location.search);
+  function dispatchOverlay(snap) {
+    try { window.dispatchEvent(new CustomEvent('squad:state', { detail: snap })); } catch (e) {}
+  }
   const DRAFT_TOOL = 'https://auc-gg.up.railway.app/?tab=draft-tool';
 
   // 🎮 [아리 요청 8] 리그 오브 레전드 공식 포지션 아이콘(CommunityDragon rcp-fe-lol-static-assets position-*.svg) —
@@ -2869,7 +2874,7 @@
     if (api) {
       try {
         const r = await api.bootstrap();
-        if (r && r.state) render(r.state);
+        if (r && r.state) { if (OVERLAY_MODE) dispatchOverlay(r.state); else render(r.state); }
       } catch (e) {
         console.error('bootstrap', e);
       }
@@ -2892,7 +2897,7 @@
     S.inflight = true;
     try {
       const st = await S.bridge.get_state();
-      if (st) render(st);
+      if (st) { if (OVERLAY_MODE) dispatchOverlay(st); else render(st); }
     } catch (e) {
       /* 한 번 실패는 조용히 넘어간다 — 다음 초에 다시 */
     } finally {

@@ -216,6 +216,7 @@
   // [14차 id 213] 오른쪽 탭 기본값 — 저장된 탭이 없으면 '일반=대기실 인원 리스트 / 스해분PRO=고스트밴픽왕'.
   //  view 는 첫 상태가 오기 전까지 null 로 두고(그동안은 index.html 의 대기실 기본 화면),
   //  스냅샷이 오면 savedView() → defaultView() 순서로 정한다.
+  const OVERLAY_MODE = /[?&]overlay=1/.test(location.search);  // [v84.45.31b FixCode-0149]
   const S = { blue: null, red: null, snap: null, stage: null, view: null, viewReady: false,
               modalKind: null, sig: '',
               gtab: null, gcat: 'all', gpos: 'ALL', gmem: '', gsearch: '',  // [v84.45.25b FixCode-0143] 검색 탭 검색어
@@ -2765,7 +2766,7 @@
     const ready = !!(g && g.ready !== false);
     if (!g) g = { ready: false, title: '고스트밴픽왕', note: '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.' };
     const ahriPreset = briefPreset() === 'ahri' && briefAllowed();   // [v84.40.6b id 544] 브리핑 탭은 설정 브리핑 프리셋(아리) 전용 — 데이터 프리셋 무관 · 비커스텀 인게임은 숨김
-    const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban' || S.gtab === 'search')  // [v84.45.24b FixCode-0142] 검색 탭
+    const mode = ((S.gtab === 'brief' && ahriPreset) || S.gtab === 'pick' || S.gtab === 'ban' || (S.gtab === 'search' && !OVERLAY_MODE))  // [v84.45.31b] 오버레이는 focus=False라 검색 타이핑 불가 — 기본 숨김  // [v84.45.24b FixCode-0142] 검색 탭
       ? S.gtab : (ready ? (g.mode || 'ban') : (ahriPreset ? 'brief' : 'ban'));
     const cat = S.gcat === 'pos' || S.gcat === 'member' ? S.gcat : 'all';
     const pos = S.gpos || 'ALL';
@@ -2840,7 +2841,7 @@
     const _prevBody = box.querySelector('.gb-body');
     const _prevScroll = _prevBody ? _prevBody.scrollTop : null;
     box.innerHTML = `
-      <header class="gh-head">
+      <header class="gh-head${OVERLAY_MODE ? ' pywebview-drag-region' : '' }">
         <span class="gh-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.4-2-2.3 2-2.3-2-2.3 2L7.4 18 5 20z"/><circle cx="9.4" cy="10.6" r="1.15"/><circle cx="14.6" cy="10.6" r="1.15"/><path d="M10.6 14.4h2.8"/></svg></span>
         <b class="gh-title">${esc(g.title || '고스트밴픽왕')}</b>
         <span class="gp-pro">스해분PRO</span>
@@ -2849,7 +2850,7 @@
       <div class="gp-tabs" role="tablist" aria-label="추천 종류">
         <button class="gp-tab${mode === 'ban' ? ' is-on' : ''}" type="button" data-gtab="ban" role="tab" aria-selected="${mode === 'ban'}">밴 추천<span class="gp-n">${banN}</span></button>
         <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${pickN}</span></button>
-        <button class="gp-tab${mode === 'search' ? ' is-on' : ''}" type="button" data-gtab="search" role="tab" aria-selected="${mode === 'search'}">검색</button>
+        ${OVERLAY_MODE ? '' : `<button class="gp-tab${mode === 'search' ? ' is-on' : ''}" type="button" data-gtab="search" role="tab" aria-selected="${mode === 'search'}">검색</button>`}
         ${ahriPreset ? `<button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>` : ''}
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
@@ -3132,7 +3133,6 @@
     S.snap = snap;
     applyInitialTab();                            // [14차 id 213-2·3] 처음 시작 기본 탭
     autoGhostPhase(snap);                         // [v84.45.12b FixCode-0130] 밴픽 자동 오픈·전환
-    syncGhostOverlay(snap);                       // [v84.45.17b FixCode-0135]
     const names = new Set((snap.lobby || []).map((r) => r.name));
     // [FixCode-0115] 카드 호버 이름이 인원 리스트에 없어도 members·카드 슬롯에 있으면
     //   폴링마다 지우지 않는다(카드 호버 그래프 표기가 1초 만에 사라지는 경로 차단).
@@ -3175,6 +3175,9 @@
   }
 
   function applyInitialTab() {
+    if (OVERLAY_MODE) {  // [v84.45.31b FixCode-0149] 오버레이 창은 고스트 뷰 고정
+      S.viewReady = true; S.view = 'ghost'; S.collapsed = false; applyTabView(); return;
+    }
     if (S.viewReady) return;
     S.viewReady = true;
     const want = serverStartTab();
@@ -3192,38 +3195,6 @@
   // 👻 [v84.45.12b FixCode-0130] 고스트 밴픽왕 구독 시 밴픽 진입 때 탭 자동 오픈(1회) +
   //    밴/픽 차례(draftTurn)가 바뀔 때 추천 하위 탭 자동 전환. 저장된 탭은 덮어쓰지 않고,
   //    밴픽 중 사용자가 다른 탭을 누르면 그대로 존중한다(자동 오픈은 진입 때 한 번만).
-  // [v84.45.17b FixCode-0135] 오버레이: web_ghost_overlay ON && proUser && CHAMPSELECT 한정, 기존 ghost 카드 재사용
-  function ghostOverlayActive(snap) {
-    const st = (snap && snap.settings) || {};
-    const app = (snap && snap.app) || {};
-    return !!st.ghostOverlay && proUser() && app.phase === 'CHAMPSELECT';
-  }
-  function syncGhostOverlay(snap) {
-    const box = $('#ghostOverlay');
-    if (!box) return;
-    const on = ghostOverlayActive(snap);
-    box.hidden = !on;
-    if (!on) return;
-    const st = (snap && snap.settings) || {};
-    box.classList.toggle('is-top', !!st.ghostOverlayTop);
-    renderGhost(snap && snap.ghost);
-    const src = $('#ghostPanel'), dst = $('#ghostOverlayPanel');
-    if (src && dst && dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML;
-    bindGhostOverlayDrag(box);
-  }
-  function bindGhostOverlayDrag(box) {
-    const bar = $('#ghostOverlayBar');
-    if (!bar || bar._dragBound) return;
-    bar._dragBound = true;
-    bar.addEventListener('pointerdown', (e) => {
-      const r = box.getBoundingClientRect();
-      const dx = e.clientX - r.left, dy = e.clientY - r.top;
-      const move = (ev) => { box.style.left = (ev.clientX - dx) + 'px'; box.style.top = (ev.clientY - dy) + 'px'; box.style.right = 'auto'; };
-      const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
-      document.addEventListener('pointermove', move);
-      document.addEventListener('pointerup', up);
-    });
-  }
   function autoGhostPhase(snap) {
     const app = (snap && snap.app) || {};
     if (app.phase !== 'CHAMPSELECT') {
