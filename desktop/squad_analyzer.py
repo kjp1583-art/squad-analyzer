@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.38b"
+CURRENT_VERSION = "84.46"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -13714,7 +13714,7 @@ _BRIEF_VOICE_STYLE_LOCAL = {
 # 🎙 [2026-12-16 사장님 제보 "ai 브리핑 tts가 보이스팩을 따라가지 않고 기본 tts가 말한다"]
 #   보이스 팩(아리·Heeッ·겨울)이면 봇이 그 목소리 mp3(fish)를 audio_b64 로 함께 보낸다 → 임시 mp3 로 저장해
 #   기존 보이스 팩 재생 경로(MCI)로 그대로 읽는다. 오디오가 없으면(기본 팩·합성 실패) 기존 뉴럴 TTS 로 폴백.
-_PRO_BRIEF_TIMEOUT = 6.0             # 기본(하윤) — 문장만 받는다
+_PRO_BRIEF_TIMEOUT = 10.0            # 기본(하윤) — 서버 AI 타임아웃(8s) 이상 (v84.46: 6.0s 조기 끊김 수정)
 _PRO_BRIEF_TIMEOUT_AUDIO = 20.0      # 보이스 팩 — 봇이 Fish Audio 합성까지 해서 내려준다
 _PRO_BRIEF_AUDIO_MAX_BYTES = 2 * 1024 * 1024
 _BRIEF_AUDIO = {}                    # 문장 → mp3 바이트(최근 몇 줄만 — 메모리 상한)
@@ -13766,6 +13766,7 @@ _BRIEF_CTX = {}                    # 이번 판 브리핑 ctx(오브젝트 콜�
 _OBJ_SAID = set()                  # "게임키|오브젝트" — 한 판에 오브젝트마다 딱 1번
 _OBJ_GUARD = threading.Lock()
 _OBJ_STATE = {"pending": False, "last_try": 0.0}
+_OBJ_RETRY_MAX = 2                 # [v84.46] 같은 오브젝트 콜 실패 재시도 상한 (tick 4초 스로틀 안에서만 재시도)
 
 
 def _brief_live_spells(lp):
@@ -14269,12 +14270,24 @@ def _ingame_objective_worker(game_key):
                             ctx["red"] = list(gui_data.get("red") or [])
                     except Exception:
                         pass
+        fails = _OBJ_STATE.setdefault("fails", {}) if isinstance(_OBJ_STATE, dict) else {}
         for ob in due:
-            if not _brief_obj_claim(game_key, ob["key"]): continue
+            # [v84.46] 서버 호출 실패/빈 문장이면 claim 하지 않는다 — 다음 tick(4초 스로틀 뒤)에 한 번 더 시도하고,
+            #         같은 오브젝트 실패가 _OBJ_RETRY_MAX 를 넘으면 이 판에서는 포기한다(연속 재시도 폭주 방지).
+            okey = f"{game_key}|{ob['key']}"
+            if int(fails.get(okey) or 0) >= _OBJ_RETRY_MAX:
+                continue
             payload_obj = {"type": ob["type"], "label": ob["label"], "seconds": ob["seconds"]}
             try: line = _brief_objective_call(ctx, payload_obj, who=ctx.get("my_puuid") or "")
             except Exception: line = ""
-            if not line: continue
+            if not line:
+                n = int(fails.get(okey) or 0) + 1
+                fails[okey] = n
+                if len(fails) > 300: fails.clear()
+                print(f"[brief] 오브젝트 콜 생략 · {ob['label']} {ob['seconds']}초 전 · reason=no_text ({n}/{_OBJ_RETRY_MAX})", flush=True)
+                continue
+            if not _brief_obj_claim(game_key, ob["key"]): continue
+            fails.pop(okey, None)
             print(f"[brief] 오브젝트 콜 · {ob['label']} {ob['seconds']}초 전 → {line}", flush=True)
             _speak_brief_line(line)
     except Exception as e:
@@ -15577,7 +15590,8 @@ def _brief_start_clip_path(pack=None):
 
 def _speak_brief_line(text, vol=None):
     """브리핑 한 줄 읽기 — 고른 팩 음성(서버 mp3·동봉 클립·승률 음원)만 재생한다.
-       맞는 음성이 없거나 재생에 실패하면 다른 목소리로 대체하지 않고 무음 생략(False)."""
+       맞는 음성이 없거나 재생에 실패하면 다른 목소리로 대체하지 않고 무음 생략(False).
+       [v84.46] default(하윤) 팩만 예외 — 동적 AI 문장(오브젝트 콜·시작 AI 코멘트 등)은 종전처럼 뉴럴 TTS 로 읽는다."""
     txt = re.sub(r"\s+", " ", str(text or "")).strip()
     if not txt: return False
     cfg = _voice_pack_key()
@@ -15616,17 +15630,23 @@ def _speak_brief_line(text, vol=None):
             _voice_log(cfg, os.path.basename(clip), "preset", f"preset_exc:{type(e).__name__}")
             return False
     if txt.startswith("예상 승률은 약 ") and txt.endswith(("%입니다!", "%입니다.")):
+        _wpct = None
         try:
             _wpct = float(txt.split("약 ", 1)[1].split("%", 1)[0])
         except Exception:
             _voice_log(cfg, "-", "winrate", "pct_parse_fail")
+        if _wpct is not None:
+            _wpath = _winrate_audio_fetch(cfg, _wpct, timeout=6.0)
+            if _wpath and _play(_wpath):
+                _voice_log(cfg, os.path.basename(_wpath), "winrate", "winrate_ok")
+                return True
+            _voice_log(cfg, "-", "winrate", "winrate_missing")
+        if cfg != "default":
             return False
-        _wpath = _winrate_audio_fetch(cfg, _wpct, timeout=6.0)
-        if _wpath and _play(_wpath):
-            _voice_log(cfg, os.path.basename(_wpath), "winrate", "winrate_ok")
-            return True
-        _voice_log(cfg, "-", "winrate", "winrate_missing")
-        return False
+    # 🎙 [v84.46] default(하윤) 팩 폴백 복원 — 캐릭터 3팩(아리·희·겨울)의 무음 생략(FixCode-0118 A안)은 그대로 유지한다.
+    if cfg == "default":
+        _voice_log(cfg, INGAME_TTS_VOICE, "neural", "default_pack_fallback")
+        return _speak_neural_tts(txt) if vol is None else _speak_neural_tts(txt, vol)
     _voice_log(cfg or "-", "-", "none", "no_voice_for_pack_neural_suppressed")
     return False
 
