@@ -1527,6 +1527,11 @@
     const _ahriAsOf = (displayPresetOf() === 'ahri' && snap.ahriPreset && snap.ahriPreset.asOf)
       ? ' · 아리 ' + snap.ahriPreset.asOf + ' 기준' : '';
     setText($('#appVersion'), (app.version ? 'v' + app.version : '') + _ahriAsOf);
+    // [v84.45.36b FixCode-0154] 동기화 상태는 툴팁으로만 노출(레이아웃 불변)
+    { const _ap = snap.ahriPreset || {};
+      const _t = [_ap.source || '', _ap.lastSyncOk ? '동기화 ' + _ap.lastSyncOk : '',
+                  _ap.lastSyncError ? '오류 ' + _ap.lastSyncError : ''].filter(Boolean).join(' · ');
+      const _av = $('#appVersion'); if (_av && _t) _av.setAttribute('aria-label', '아리 프리셋 ' + _t); }
     document.title = '스쿼드해체분석기' + (app.version ? ' [v' + app.version + ']' : '');
     setText($('#lcuStatus'), app.status || '');
     const lcuBox = $('.topright .lcu');  // [v84.45.13b FixCode-0131] 미리보기에서 LCU 줄 숨김

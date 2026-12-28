@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.35b"
+CURRENT_VERSION = "84.45.36b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -19154,16 +19154,20 @@ def _web_member_champ_scopes(e, s, name, icon_base="assets/champs"):
 
 
 # ── 🦊 [v84.40.11b FixCode-0023~0026] 아리 데이터 프리셋 전용 내부티어·전투력 ──
-#   데이터는 desktop/ahri_preset.json 번들 스냅샷(152명, as_of 2026-12-21)을 읽는다.
-#   원본(shared/ahri-preset/ahri_preset.json)은 비공개 저장소라 앱이 매일 갱신본을
-#   직접 받을 수 없어, 빌드에 동봉한 스냅샷이 기준이다(갱신은 다음 빌드에서 교체).
+#   데이터는 desktop/ahri_preset.json 번들 스냅샷(152명, as_of 2026-12-28)을 읽는다.
+#   [v84.45.36b FixCode-0154] 원본은 비공개 허브(shared/ahri-preset/)에서 매일
+#   06:30 KST 갱신되고, 허브 일일 워크플로우가 공개 저장소 orphan 데이터 브랜치
+#   ahri-preset-data 로 발행해 앱이 토큰 없이 최신본을 받는다(실패 시 캐시/번들
+#   폴백 + lastSyncOk/lastSyncError 기록, 조용한 실패 없음).
 #   매칭 규칙(SPEC participant_resolution): ① #태그 포함 정규화(kfull) 우선
 #   ② 태그 없는 이름은 유일할 때만. 외부인(프리셋에 없음)은 값을 붙이지 않는다.
 _AHRI_PRESET_CACHE = {"loaded": False, "full": {}, "tagless": {}, "as_of": "", "count": 0,
-                      "source": "bundled", "ambiguous": set()}
+                      "source": "bundled", "ambiguous": set(),
+                      "lastSyncOk": "", "lastSyncErrAt": "", "lastSyncError": ""}
 _AHRI_PRESET_PENDING = {"doc": None}   # [세션31] 원격 최신본 — 다음 대기실부터 적용(매치 단위 잠금)
-_AHRI_PRESET_REMOTE_URL = ("https://raw.githubusercontent.com/OrangeSonJin/"
-                           "Squad-Analyzer/main/shared/ahri-preset/ahri_preset.json")
+# [v84.45.36b FixCode-0154] 공개 데이터 브랜치(토큰 불필요) — 비공개 허브 raw 는 404였다.
+_AHRI_PRESET_REMOTE_URL = ("https://raw.githubusercontent.com/kjp1583-art/"
+                           "squad-analyzer/ahri-preset-data/ahri_preset.json")
 
 
 def _ahri_preset_cache_path():
@@ -19193,27 +19197,42 @@ def _ahri_preset_doc_ok(doc, max_age_days=None):
 
 def _ahri_preset_refresh_async():
     """[세션31] 원격 최신본을 비동기로 받아 캐시에 저장하고 pending 으로 둔다.
-       실패하면 조용히 캐시/번들 폴백을 유지한다(표시만 생략, 앱 동작 무영향)."""
+       [v84.45.36b FixCode-0154] 실패를 조용히 넘기지 않는다 — lastSyncOk/
+       lastSyncError 를 기록하고 로그를 남긴다(폴백 동작은 기존과 동일)."""
+    def _stamp():
+        import datetime as _dt
+        return _dt.datetime.now(
+            _dt.timezone(_dt.timedelta(hours=9))).isoformat(timespec="seconds")
+    def _fail(msg):
+        _AHRI_PRESET_CACHE["lastSyncError"] = str(msg)[:120]
+        _AHRI_PRESET_CACHE["lastSyncErrAt"] = _stamp()
+        print(f"[ahri-preset] remote 실패: {_AHRI_PRESET_CACHE['lastSyncError']}"
+              " (캐시/번들 폴백 유지)", flush=True)
     def _run():
         try:
             import urllib.request as _ur
             with _ur.urlopen(_AHRI_PRESET_REMOTE_URL, timeout=8) as _r:
                 doc = json.loads(_r.read().decode("utf-8"))
             if not _ahri_preset_doc_ok(doc):
+                _fail("schema")
                 return
             _AHRI_PRESET_PENDING["doc"] = doc
+            _AHRI_PRESET_CACHE["lastSyncOk"] = _stamp()
+            _AHRI_PRESET_CACHE["lastSyncError"] = ""
+            print(f"[ahri-preset] remote ok as_of={doc.get('as_of_date')}"
+                  f" members={len(doc.get('members') or [])}", flush=True)
             try:
                 with open(_ahri_preset_cache_path(), "w", encoding="utf-8") as _f:
                     json.dump(doc, _f, ensure_ascii=False)
-            except Exception:
-                pass
-        except Exception:
-            pass
+            except Exception as _e:
+                _fail(f"cache-write: {type(_e).__name__}: {_e}")
+        except Exception as _e:
+            _fail(f"{type(_e).__name__}: {_e}")
     try:
         import threading as _th
         _th.Thread(target=_run, daemon=True).start()
-    except Exception:
-        pass
+    except Exception as _e:
+        _fail(f"thread: {type(_e).__name__}: {_e}")
 
 
 def _ahri_preset_key(name, tag=True):
@@ -19459,7 +19478,9 @@ def _ahri_preset_annotate(snap):
             _put(_r, (_r or {}).get("name"))
         c = _ahri_preset_load()
         snap["ahriPreset"] = {"asOf": c["as_of"], "count": c["count"],
-                              "source": c.get("source") or "bundled"}
+                              "source": c.get("source") or "bundled",
+                              "lastSyncOk": c.get("lastSyncOk") or "",
+                              "lastSyncError": c.get("lastSyncError") or ""}
         # [세션31] 아리전용 예상승률 = 50 + (블루 ahri_power 합 - 레드 합), 0~100 클램프.
         #   외부인은 같은 팀 비외부인 평균(전원 외부인이면 5.0)으로 내부 보정만 하고 UI에 노출하지 않는다.
         #   동명이인 매칭 불가가 있으면 계산 불가(None)로 보류한다.
@@ -20691,7 +20712,8 @@ def _web_member_dir():
     tier_ver = int(_CLAN_TIERS_SHEET.get("ver") or 0)
     # [v84.45.33b FixCode-0151] 아리 프리셋이 원격 갱신되면 검색 풀도 재주석한다.
     _ap = _ahri_preset_load()
-    ahri_ver = (_ap.get("as_of"), _ap.get("count"), _ap.get("source"))
+    ahri_ver = (_ap.get("as_of"), _ap.get("count"), _ap.get("source"),
+                _ap.get("lastSyncOk"))   # [v84.45.36b] 재동기화 시 검색 풀 재주석
     if (c["data"] and c["agg_ts"] == _WEB_MEMBER_AGG["ts"]
             and c.get("tier_ver") == tier_ver and c.get("ahri_ver") == ahri_ver
             and (now - c["ts"]) < _WEB_AGG_TTL):
