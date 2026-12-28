@@ -2819,8 +2819,11 @@
     const cardsFor = (m) => {
       const base = m === 'pick' ? (g.picks || []) : (g.bans || []);
       let out;
-      if (cat === 'pos' && pos !== 'ALL') out = base.filter((c) => String(c.pos || '').toUpperCase() === pos);
-      else if (cat === 'member' && mem) out = base.filter((c) => String(c.target || '') === mem);
+      // [v84.45.37b FixCode-0155] 기여 상대·포지션 복수 매칭 — 2번째 기여자도 정식 카드
+      if (cat === 'pos' && pos !== 'ALL') out = base.filter((c) => String(c.pos || '').toUpperCase() === pos
+        || (c.positions || []).map((x) => String(x).toUpperCase()).indexOf(pos) >= 0);
+      else if (cat === 'member' && mem) out = base.filter((c) => String(c.target || '') === mem
+        || (c.targets || []).indexOf(mem) >= 0);
       else out = base.slice(0, ALL_MAX);
       if (cat !== 'all' && out.length < MIN_CARDS) {
         const extra = base.filter((c) => out.indexOf(c) < 0).slice(0, MIN_CARDS - out.length)

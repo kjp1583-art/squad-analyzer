@@ -1018,6 +1018,9 @@ def ghost_json(ghost, pro=None):
             "tags": [t for t in tags if t["t"]],
             "pos": _s(c.get("pos") or c.get("position") or "", 12).upper(),
             "target": _s(c.get("target") or c.get("vs") or c.get("enemy") or "", 60),
+            # [v84.45.37b FixCode-0155] 기여 상대·포지션 복수 매칭 (멤버/포지션 필터)
+            "targets": [_s(x, 60) for x in (c.get("targets") or [])[:5] if _s(x, 60)],
+            "positions": [_s(x, 12).upper() for x in (c.get("positions") or [])[:5] if _s(x, 12)],
         }
     # [11차 id 195-4] 포지션별·적팀 멤버별 필터에서도 5개 이상 남도록 60개까지 넘긴다(전체 탭은 화면에서 10개)
     bans = [x for x in (_card(c, i + 1) for i, c in enumerate((g.get("bans") or [])[:60])) if x]

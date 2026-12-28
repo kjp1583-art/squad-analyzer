@@ -83,7 +83,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.45.36b"
+CURRENT_VERSION = "84.45.37b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -4121,13 +4121,18 @@ _GHOST_OBJ = {
 
 
 def _ghost_conf(top, second, ne):
-    """고스트 카드 확신도 '상|중|하' — 1·2위 점수 격차와 표본(판수). coach_v2.conf_grade 와 같은 기준."""
+    """고스트 카드 확신도 '상|중|하' — 1·2위 점수 격차와 표본(판수). coach_v2.conf_grade 와 같은 기준.
+       [v84.45.37b FixCode-0155] second=None 은 비교 대상 없음(마지막 순위) — 격차를 1.0으로
+       지어내 꼴찌가 '상'이 되지 않게 '중' 상한으로 묶는다."""
     try:
-        top, second, ne = float(top or 0), float(second or 0), float(ne or 0)
+        top, ne = float(top or 0), float(ne or 0)
+        second = None if second is None else float(second or 0)
     except Exception:
         return "하"
     if ne < 5:
         return "하"
+    if second is None:
+        return "중"
     span = abs(top) or 0.0
     gap = ((top - second) / span) if span else 0.0
     if gap < 0.08:
@@ -4137,7 +4142,8 @@ def _ghost_conf(top, second, ne):
     return "중"
 
 
-def _ghost_card(champ, rank, *, context="", confidence="하", tags=None, pos="", target=""):
+def _ghost_card(champ, rank, *, context="", confidence="하", tags=None, pos="", target="",
+                targets=None, positions=None):
     """고스트 카드 1장 — ui_state.ghost_json 의 _card() 가 읽는 필드 그대로."""
     name = str(champ or "").strip()
     brief = {}
@@ -4152,7 +4158,10 @@ def _ghost_card(champ, rank, *, context="", confidence="하", tags=None, pos="",
             "confidence": confidence if confidence in ("상", "중", "하") else "하",
             "tags": [t for t in (tags or []) if isinstance(t, dict) and t.get("t")][:5],
             "pos": str(pos or "").upper(),
-            "target": str(target or "")}
+            "target": str(target or ""),
+            # [v84.45.37b FixCode-0155] 기여 상대·포지션 복수 매칭 — 멤버/포지션 필터 조회용
+            "targets": [str(x) for x in (targets or []) if str(x or "").strip()][:5],
+            "positions": [str(x).upper() for x in (positions or []) if str(x or "").strip()][:5]}
 
 
 def _ghost_ban_cards(ban_score, score_rows=None, enemy_names=None):
@@ -4167,20 +4176,30 @@ def _ghost_ban_cards(ban_score, score_rows=None, enemy_names=None):
         if not ch:
             continue
         mine = [r for r in rows if tnorm(r.get("champ")) == tnorm(ch)]
-        top = max(mine, key=lambda r: float(r.get("p_show") or 0)) if mine else None
-        who, pos = "", ""
-        if top:
-            pu = str(top.get("pu") or "").strip().lower()
-            who = str(enemy_names.get(pu) or top.get("name") or "").strip()
-            pos = _POS_KOR_TO_KEY.get(str(top.get("pos") or "").strip(), "")
-            if not pos:
+        # [v84.45.37b FixCode-0155] 기여 상대 전원을 기록한다 — 태그 '상대 N명 챔프폭'과
+        #   멤버 필터 조회 범위가 어긋나 2번째 기여자 필터에서 보조로 강등되던 문제.
+        mine.sort(key=lambda r: -float(r.get("p_show") or 0))
+        who, pos, targets, positions = "", "", [], []
+        for r in mine:
+            pu = str(r.get("pu") or "").strip().lower()
+            nm = str(enemy_names.get(pu) or r.get("name") or "").strip()
+            pk = _POS_KOR_TO_KEY.get(str(r.get("pos") or "").strip(), "")
+            if not pk:
                 try:
-                    pg = top.get("posg") or {}
+                    pg = r.get("posg") or {}
                     if pg:
-                        pk = max(pg.items(), key=lambda x: (x[1][0] if isinstance(x[1], (list, tuple)) else x[1]))[0]
-                        pos = _POS_KOR_TO_KEY.get(str(pk).strip(), "")
+                        pk0 = max(pg.items(), key=lambda x: (x[1][0] if isinstance(x[1], (list, tuple)) else x[1]))[0]
+                        pk = _POS_KOR_TO_KEY.get(str(pk0).strip(), "")
                 except Exception:
-                    pos = ""
+                    pk = ""
+            if nm and nm not in targets:
+                targets.append(nm)
+            if pk and pk not in positions:
+                positions.append(pk)
+        if targets:
+            who = targets[0]
+        if positions:
+            pos = positions[0]
         try:
             p_show = float(c.get("p_show") or 0)
         except Exception:
@@ -4198,6 +4217,9 @@ def _ghost_ban_cards(ban_score, score_rows=None, enemy_names=None):
         except Exception:
             wr = 0
         players = [str(x) for x in (c.get("players") or []) if str(x or "").strip()]
+        if not targets and players:
+            targets = list(dict.fromkeys(players))
+            who = targets[0]
         who_short = who.split("#")[0] if who else ""
         pos_lbl = _POS_KEY_TO_KOR.get(pos, "") if pos else ""
         ctx_bits = []
@@ -4218,12 +4240,14 @@ def _ghost_ban_cards(ban_score, score_rows=None, enemy_names=None):
                 sywr = 0
             tags.append({"t": f"{sy.get('with')} 시너지 {sywr}%", "k": "fresh"})
         try:
-            nxt = float(scores[i + 1].get("score") or 0) if i + 1 < len(scores) else 0.0
+            # 마지막 순위는 비교 대상 없음(None) — nxt=0.0 으로 격차 1.0을 만들지 않는다
+            nxt = float(scores[i + 1].get("score") or 0) if i + 1 < len(scores) else None
         except Exception:
-            nxt = 0.0
+            nxt = None
         conf = _ghost_conf(c.get("score"), nxt, g)
         out.append(_ghost_card(ch, i + 1, context=" · ".join(ctx_bits), confidence=conf,
-                               tags=tags, pos=pos, target=who))
+                               tags=tags, pos=pos, target=who,
+                               targets=targets, positions=positions))
     return out
 
 
@@ -4254,7 +4278,14 @@ def _ghost_pick_cards(rec, my_pool=None, my_pos="", lane_target=""):
             tags.insert(0, {"t": f"나의 {st[0]} {st[1]}판 {round(st[2] / st[1] * 100)}%", "k": "sig"})
         if lane_target:
             tags.append({"t": f"상대 {str(lane_target).split('#')[0]}전", "k": "human"})
+        # [v84.45.37b FixCode-0155] 순위 하드코딩 제거 — 표본(내 챔프폭 판수) 부족이면
+        #   1순위여도 '상' 금지, 포지션 미확정이면 '중' 상한 (_ghost_conf 와 같은 표본 기준)
+        _sample = int(st[1]) if st else 0
         conf = "상" if rank == 1 else ("중" if rank <= 3 else "하")
+        if _sample < 5:
+            conf = "하"
+        elif conf == "상" and (_sample < 10 or not pos_key):
+            conf = "중"
         ctx = f"나의 {rank}순위" + (f" · {pos_lbl}" if pos_lbl else " · 포지션 미확정")
         out.append(_ghost_card(ch, rank, context=ctx, confidence=conf, tags=tags,
                                pos=pos_key, target=lane_target))
@@ -4271,12 +4302,12 @@ def _ghost_store(sid, mode, *, bans=None, picks=None, enemies=None, remaining_ba
             same = str(prev.get("sid") or "") == str(sid or "")
             _bans = list(bans) if bans is not None else (list(prev.get("bans") or []) if same else [])
             _picks = list(picks) if picks is not None else (list(prev.get("picks") or []) if same else [])
-            if not _bans and not _picks:
-                return
+            # [v84.45.37b FixCode-0155] 빈 갱신도 그대로 저장한다 — 예전엔 여기서 return 해
+            #   이전 페이즈/이전 판(sid) 카드가 잔류했다. 둘 다 비면 ready=False 로 비운다.
             _enemies = list(enemies) if enemies is not None else (list(prev.get("enemies") or []) if same else [])
             _noban = noban if noban is not None else (prev.get("noban") if same else None)
             gui_data["ghost"] = {
-                "ready": True, "pro": True, "title": "고스트밴픽왕",
+                "ready": bool(_bans or _picks), "pro": True, "title": "고스트밴픽왕",
                 "sid": str(sid or ""), "mode": "pick" if mode == "pick" else "ban",
                 "bans": _bans, "picks": _picks, "enemies": _enemies,
                 "remainingBans": remaining_bans if mode == "ban" else None,
@@ -7037,13 +7068,14 @@ def _draft_coach_tick(s_json, headers, base_url):
             try:
                 # 👻 [v84.41 긴급 핫픽스] 밴 추천 — LLM 문장을 기다리지 않고 구조화 스코어(ban_score)로 바로 올린다.
                 #    (고스트밴픽왕 탭이 "분석 중" 동안에도 비어 보이지 않게 · 스냅샷 1초 폴링은 읽기만)
-                if mode == "ban" and ban_score:
+                if mode == "ban":
+                    # [v84.45.37b FixCode-0155] 빈 결과도 저장해 이전 페이즈 카드 잔류 방지
                     try:
-                        _gcards = _ghost_ban_cards(ban_score, _score_rows, _enemy_disp)
-                        if _gcards:
-                            _ghost_store(_sid, "ban", bans=_gcards, enemies=_gh_enemies,
-                                         remaining_bans=_rem_bans, noban=_gh_noban, meta=_gh_meta_ban)
-                    except Exception: pass
+                        _gcards = _ghost_ban_cards(ban_score, _score_rows, _enemy_disp) if ban_score else []
+                    except Exception:
+                        _gcards = []
+                    _ghost_store(_sid, "ban", bans=_gcards, enemies=_gh_enemies,
+                                 remaining_bans=_rem_bans, noban=_gh_noban, meta=_gh_meta_ban)
                 with gui_lock:
                     gui_data["draft_advice"] = "🚫 밴 분석 중…" if mode == "ban" else "🧠 픽 분석 중…"
                     gui_data["draft_advice_ts"] = time.time()
@@ -7081,11 +7113,11 @@ def _draft_coach_tick(s_json, headers, base_url):
                         if _rc: _COACH_LAST[mode] = {"rec": _rc, "ts": time.time(),
                                                      "sent": False, "who": ctx.get("me") or ""}
                         # 👻 [v84.41 긴급 핫픽스] 픽 추천 → 고스트밴픽왕 픽 카드(순서·내 챔프폭 판수/승률 태그)
-                        if _rc and mode == "pick":
-                            _gcards = _ghost_pick_cards(_rc, _pool_rows, my_pos, _lane_target)
-                            if _gcards:
-                                _ghost_store(_sid, "pick", picks=_gcards, enemies=_gh_enemies,
-                                             meta=_gh_meta_pick)
+                        # [v84.45.37b FixCode-0155] 추천이 비어도 저장해 직전 밴/이전 판 카드 잔류 방지
+                        if mode == "pick":
+                            _gcards = _ghost_pick_cards(_rc, _pool_rows, my_pos, _lane_target) if _rc else []
+                            _ghost_store(_sid, "pick", picks=_gcards, enemies=_gh_enemies,
+                                         meta=_gh_meta_pick)
                 except Exception: pass
                 # 🔁 [2026-07-31] '잠시 후 다시 시도' 문구도 정상 답변으로 취급해 서명을 안 지우던 탓에
                 #    그 판은 끝까지 재시도가 안 됐다(2페이즈 밴 무응답의 체감 증상).
