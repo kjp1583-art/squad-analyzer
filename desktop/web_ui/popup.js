@@ -1025,14 +1025,71 @@
         || ghostSearchNorm(String(alias).split('#')[0]).indexOf(q) >= 0);
     }).sort((a, b) => String(a).localeCompare(String(b), 'ko'));
   }
+  // [v84.45.34b FixCode-0152] 대기실 인원 리스트와 같은 .rr-inner 티어 배지 —
+  //   검색 결과도 같은 로직(아리티어/프리셋 없음/내부티어 모드·호버 반전 데이터)을 쓴다.
+  function tierBadgeHtml(m, dormant) {
+    const _ahriIt = ahriTierOf(m);
+    const _missing = ahriMissingOf(m);
+    const _ahriVal = _ahriIt || (_missing ? '프리셋 없음' : '');
+    const _innerMode = lobbyTierInner() && !!_ahriVal;
+    const _orig = (m && m.internalTier) || '';
+    const it = _innerMode ? _orig : (_ahriVal || _orig || (dormant ? '휴면' : ''));
+    const _itV = _orig === '휴면' ? '' : _orig;
+    const _itCls = (_ahriVal && !_innerMode) ? '' : ((/^0/.test(_itV) ? ' is-high' : '') + (/^1/.test(_itV) ? ' it1' : '') + (/^2/.test(_itV) ? ' it2' : '') + (/^3/.test(_itV) ? ' it3' : ''));
+    return `<span class="rr-inner${_itCls}${it && it !== '휴면' ? '' : ' is-none'}${(_ahriVal && !_innerMode) ? ' ahri' + ahriTierCls(_ahriIt) : ''}${(_missing && !_innerMode) ? ' is-nopreset' : ''}"${_ahriVal ? ` aria-label="${_innerMode ? '내부티어' : ('아리티어' + (_missing ? ' 프리셋 없음' : ''))}" data-ahri-tier="${esc(_ahriVal)}" data-orig-tier="${esc(_orig)}" data-tier-mode="${_innerMode ? 'inner' : 'ahri'}"` : ''}>${esc(it || '—')}</span>`;
+  }
+  // [v84.45.34b FixCode-0152] 행 전체 hover 시 내부티어↔아리티어 반전 공통 바인딩
+  //   (대기실 .lobby-row · 검색 .gp-search-item 공용, 행마다 개별이라 단체 반전 없음)
+  function bindTierHover(root, rowSel) {
+    if (!root) return;
+    root.querySelectorAll('.rr-inner[data-orig-tier][data-ahri-tier]').forEach((badge) => {
+      if (badge._tierBound) return;
+      const row = badge.closest(rowSel);
+      if (!row) return;
+      badge._tierBound = true;
+      let shown = false;
+      const showSide = (side) => {
+        if (side === 'inner') {
+          badge.textContent = badge.dataset.origTier || '—';
+          badge.classList.remove('ahri', 'is-nopreset', 'ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
+          const _ov = badge.dataset.origTier || '';
+          badge.classList.toggle('is-high', /^0/.test(_ov));
+          badge.classList.toggle('it1', /^1/.test(_ov));
+          badge.classList.toggle('it2', /^2/.test(_ov));
+          badge.classList.toggle('it3', /^3/.test(_ov));
+          badge.classList.toggle('is-none', !badge.dataset.origTier || badge.dataset.origTier === '휴면');
+          badge.setAttribute('aria-label', '내부티어');
+        } else {
+          badge.textContent = badge.dataset.ahriTier || '—';
+          badge.classList.add('ahri');
+          badge.classList.remove('ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
+          const _tc = ahriTierCls(badge.dataset.ahriTier).trim();
+          if (_tc) badge.classList.add(_tc);
+          badge.classList.remove('is-high', 'it1', 'it2', 'it3');
+          badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
+          badge.classList.remove('is-none');
+          badge.setAttribute('aria-label',
+            badge.dataset.ahriTier === '프리셋 없음' ? '아리티어 프리셋 없음' : '아리티어');
+        }
+      };
+      const base = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
+      const hover = base === 'inner' ? 'ahri' : 'inner';   // 상호 반전
+      row.addEventListener('mouseenter', () => { if (!shown) { shown = true; showSide(hover); } });
+      row.addEventListener('mouseleave', () => { if (shown) { shown = false; showSide(base); } });
+    });
+  }
   // [FixCode-0147] 별칭·휴면만 바뀌어도 검색 목록이 다시 그려지게 하는 서명
   function ghostSearchSig() {
     const pool = ghostSearchPool();
-    return Object.keys(pool).map((name) => {
-      const m = pool[name] || {};
-      return name + '|' + (Array.isArray(m.aliases) ? m.aliases.join(',') : '')
-        + '|' + (m.dormant || m.badge === '휴면' ? '1' : '0');
-    }).join('\n');
+    // [v84.45.34b FixCode-0152] 프리셋·아리티어/내부티어 토글·아리 주석이 바뀌면 배지도 다시 그린다
+    return displayPreset() + '|' + (lobbyTierInner() ? 'inner' : 'ahri') + '\n'
+      + Object.keys(pool).map((name) => {
+        const m = pool[name] || {};
+        return name + '|' + (Array.isArray(m.aliases) ? m.aliases.join(',') : '')
+          + '|' + (m.dormant || m.badge === '휴면' ? '1' : '0')
+          + '|' + (m.internalTier || '') + '|' + (m.ahriTier || '')
+          + '|' + (m.ahriPresetMissing ? '1' : '0');
+      }).join('\n');
   }
   function ghostSearchListHtml(query) {
     if (!ghostSearchNorm(query)) return '<p class="gp-search-note">닉네임을 입력하세요</p>';
@@ -1045,11 +1102,11 @@
       const tag = String(name).split('#')[1] || '';
       // [v84.45.29b FixCode-0147] 휴면 인원은 검색에 포함하되 배지로 구분
       const dormant = !!(m.dormant || m.badge === '휴면');
-      const sub = [dormant ? '휴면' : '',
-                   m.internalTier && m.internalTier !== '휴면' ? '내부티어 ' + m.internalTier : '',
-                   m.tierLabel && m.tierLabel !== '언랭' ? m.tierLabel : '',
+      // [v84.45.34b FixCode-0152] 내부티어 평문 제거 — 대기실과 같은 .rr-inner 배지,
+      //   sub엔 티어라벨·전적만(휴면은 배지 '휴면' 표기 유지)
+      const sub = [m.tierLabel && m.tierLabel !== '언랭' ? m.tierLabel : '',
                    m.games ? m.games + '전' : ''].filter(Boolean).join(' · ');
-      return `<button class="gp-search-item" type="button" role="option" data-gsearch-pick="${esc(name)}"><b>${esc(nick)}</b>${tag ? `<span class="gp-search-tag">#${esc(tag)}</span>` : ''}${sub ? `<span class="gp-search-sub">${esc(sub)}</span>` : ''}</button>`;
+      return `<button class="gp-search-item" type="button" role="option" data-gsearch-pick="${esc(name)}"><b>${esc(nick)}</b>${tag ? `<span class="gp-search-tag">#${esc(tag)}</span>` : ''}${tierBadgeHtml(m, dormant)}${sub ? `<span class="gp-search-sub">${esc(sub)}</span>` : ''}</button>`;
     };
     return hits.slice(0, 20).map(item).join('')
       + (hits.length > 20 ? `<p class="gp-search-note">외 ${hits.length - 20}명</p>` : '');
@@ -2137,39 +2194,7 @@
     // [v84.43.02b FixCode-0103] 배지 근처(좌우 30px)가 아니라 멤버 카드(.lobby-row)
     //   전체에 마우스를 올리면 반대 모드 티어가 보이도록 호버 범위를 넓힌다.
     //   행마다 개별 바인딩이라 다른 행까지 단체로 바뀌지 않는다. 행 클릭 팝업은 그대로.
-    box.querySelectorAll('.rr-inner[data-orig-tier][data-ahri-tier]').forEach((badge) => {
-      const row = badge.closest('.lobby-row');
-      if (!row) return;
-      let shown = false;
-      const showSide = (side) => {
-        if (side === 'inner') {
-          badge.textContent = badge.dataset.origTier || '—';
-          badge.classList.remove('ahri', 'is-nopreset', 'ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
-          const _ov = badge.dataset.origTier || '';
-          badge.classList.toggle('is-high', /^0/.test(_ov));
-          badge.classList.toggle('it1', /^1/.test(_ov));
-          badge.classList.toggle('it2', /^2/.test(_ov));
-          badge.classList.toggle('it3', /^3/.test(_ov));
-          badge.classList.toggle('is-none', !badge.dataset.origTier);
-          badge.setAttribute('aria-label', '내부티어');
-        } else {
-          badge.textContent = badge.dataset.ahriTier || '—';
-          badge.classList.add('ahri');
-          badge.classList.remove('ahri-t0', 'ahri-t1', 'ahri-t2', 'ahri-t3', 'ahri-t4');
-          const _tc = ahriTierCls(badge.dataset.ahriTier).trim();
-          if (_tc) badge.classList.add(_tc);
-          badge.classList.remove('is-high', 'it1', 'it2', 'it3');
-          badge.classList.toggle('is-nopreset', badge.dataset.ahriTier === '프리셋 없음');
-          badge.classList.remove('is-none');
-          badge.setAttribute('aria-label',
-            badge.dataset.ahriTier === '프리셋 없음' ? '아리티어 프리셋 없음' : '아리티어');
-        }
-      };
-      const base = badge.dataset.tierMode === 'inner' ? 'inner' : 'ahri';
-      const hover = base === 'inner' ? 'ahri' : 'inner';   // 상호 반전
-      row.addEventListener('mouseenter', () => { if (!shown) { shown = true; showSide(hover); } });
-      row.addEventListener('mouseleave', () => { if (shown) { shown = false; showSide(base); } });
-    });
+    bindTierHover(box, '.lobby-row');
   }
 
   // 팀 평균 6지표 (값이 있는 사람만 셈, 없는 지표는 null)
@@ -2887,6 +2912,8 @@
         body.scrollTop = _prevScroll;
       }
     } else box._briefNext = '';
+    // [v84.45.34b FixCode-0152] 검색 결과 행 호버 반전 바인딩(재렌더마다 새 행)
+    if (mode === 'search') bindTierHover(box, '.gp-search-item');
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -3403,7 +3430,10 @@
         if (!si) return;
         S.gsearch = si.value || '';
         const lst = gp.querySelector('.gp-search-list');
-        if (lst) lst.innerHTML = ghostSearchListHtml(S.gsearch);
+        if (lst) {
+          lst.innerHTML = ghostSearchListHtml(S.gsearch);
+          bindTierHover(lst, '.gp-search-item');   // [FixCode-0152] innerHTML 교체 뒤 재바인딩
+        }
       });
     }
 
