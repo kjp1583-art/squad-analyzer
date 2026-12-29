@@ -4,10 +4,13 @@
 실행:  python3 tooling/ahri_rank_sync_test.py
 """
 import io
+import json
 import os
 import sys
 import tempfile
+import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,9 +42,10 @@ def _classic(rows):
 class FakeRiot:
     """puuid 별 ids(최근/작년)와 상세를 돌려주는 가짜 get(url). 요청 수를 센다."""
 
-    def __init__(self, accounts=None, ids=None, details=None, status=None):
+    def __init__(self, accounts=None, ids=None, details=None, status=None, year_ids=None):
         self.accounts = accounts or {}      # ('닉', '태그') → puuid
         self.ids = ids or {}                # (puuid, queue) → [mid...]
+        self.year_ids = year_ids or {}      # (puuid, queue, KST연도) → [mid...]  startTime 붙은 ids 조회
         self.details = details or {}        # mid → match json
         self.status = status or {}          # 부분문자열 → status code (401/403/429 등)
         self.calls = []
@@ -61,6 +65,10 @@ class FakeRiot:
         if "/lol/match/v5/matches/by-puuid/" in url and "/ids" in url:
             pu = url.split("/by-puuid/")[1].split("/ids")[0]
             q = int(url.split("queue=")[1].split("&")[0])
+            if "startTime=" in url:
+                st = int(url.split("startTime=")[1].split("&")[0])
+                yr = time.gmtime(st + 9 * 3600).tm_year   # KST 연도
+                return FakeResp(200, list(self.year_ids.get((pu, q, yr), [])))
             return FakeResp(200, list(self.ids.get((pu, q), [])))
         if "/lol/match/v5/matches/" in url:
             mid = url.rstrip("/").rsplit("/", 1)[-1]
@@ -70,9 +78,22 @@ class FakeRiot:
         return FakeResp(404, {})
 
 
-def _detail(puuid, champ="Ahri", win=True, pos="MIDDLE", year=2026):
-    return {"info": {"gameCreation": (year - 1970) * 31557600000 // 1000 * 1000, "participants": [
+def _detail(puuid, champ="Ahri", win=True, pos="MIDDLE", year=2026, ts_add=0):
+    return {"info": {"gameCreation": (year - 1970) * 31557600000 // 1000 * 1000 + ts_add, "participants": [
         {"puuid": puuid, "championName": champ, "win": win, "teamPosition": pos}]}}
+
+
+KST = timezone(timedelta(hours=9))
+
+
+def _row(mid, year, champ="Ahri", win=True, pos="MIDDLE", n=0):
+    """저장 행 [mid, champ, win, pos, year, ts] — ts 는 그 해 KST 1/1 09:00 + (500+n)초."""
+    ts = (A.year_range_epoch(year)[0] + 9 * 3600 + 500 + n) * 1000
+    return [mid, champ, 1 if win else 0, pos, int(year), ts]
+
+
+def _years(rows):
+    return sorted({A.row_year(r) for r in rows})
 
 
 class TargetPickTest(unittest.TestCase):
@@ -144,32 +165,25 @@ class TargetPickTest(unittest.TestCase):
 
 
 class RunSyncTest(unittest.TestCase):
-    def _scenario(self):
-        pu = "pu-1"
-        details = {}
-        ids420, ids440, ids422 = [], [], []
-        for i in range(5):
-            mid = "KR_%d" % i
-            ids420.append(mid)
-            details[mid] = _detail(pu, champ="Ahri" if i % 2 == 0 else "Lux", win=bool(i % 2),
-                                   pos="MIDDLE", year=2026)
-        for i in range(3):
-            mid = "KR_L%d" % i
-            ids422.append(mid)
-            details[mid] = _detail(pu, champ="Orianna", win=True, pos="MIDDLE", year=2025)
-        riot = FakeRiot(accounts={("우거", "KR1"): pu},
-                        ids={(pu, 420): ids420, (pu, 440): ids440},
-                        details=details)
-        # fetch_year 는 startTime/endTime 붙은 ids 조회 — 같은 라우트를 쓰므로 별도 처리
-        orig_call = riot.__call__
+    NOW_POST = datetime(2027, 1, 5, 12, 0, tzinfo=KST)     # 2027 자동 전환 이후
+    NOW_PRE = datetime(2026, 12, 30, 12, 0, tzinfo=KST)     # 2026 마지막 구간
 
-        def call(url):
-            if "startTime=" in url and "/ids" in url:
-                riot.calls.append(url)
-                q = int(url.split("queue=")[1].split("&")[0])
-                return FakeResp(200, list(ids422 if q == 420 else []))
-            return orig_call(url)
-        riot.call = call
+    def _scenario(self, pu="pu-1", n_cur=5, n_prev=3, cur_year=2027, prev_year=2026):
+        details = {}
+        ids_cur, ids_prev = [], []
+        for i in range(n_cur):
+            mid = "KR_C%d" % i
+            ids_cur.append(mid)
+            details[mid] = _detail(pu, champ="Ahri" if i % 2 == 0 else "Lux", win=bool(i % 2),
+                                   pos="MIDDLE", year=cur_year, ts_add=i * 1000)
+        for i in range(n_prev):
+            mid = "KR_P%d" % i
+            ids_prev.append(mid)
+            details[mid] = _detail(pu, champ="Orianna", win=True, pos="MIDDLE", year=prev_year,
+                                   ts_add=i * 1000)
+        riot = FakeRiot(accounts={("우거", "KR1"): pu},
+                        year_ids={(pu, 420, cur_year): ids_cur, (pu, 420, prev_year): ids_prev},
+                        details=details)
         return riot, pu
 
     def test_collects_recent_and_last_year_under_budget(self):
@@ -177,11 +191,11 @@ class RunSyncTest(unittest.TestCase):
         targets = ["우거"]
         rid_map = {"우거": ("2026-12-01", "우거#KR1")}
         logs = []
-        res = S.run_sync(targets=targets, rid_map=rid_map, prev={}, get=riot.call,
+        res = S.run_sync(targets=targets, rid_map=rid_map, prev={}, get=riot,
                          budget=50, sleep=lambda s: None, out=logs.append,
-                         time_str=lambda: "2026-12-20 02:00")
+                         time_str=lambda: "2027-01-05 12:00", now=self.NOW_POST)
         self.assertEqual(res["done"], 1)
-        self.assertEqual(res["used"], 8)                 # 5 + 3 상세
+        self.assertEqual(res["used"], 8)                 # 5(2027) + 3(2026) 상세
         self.assertEqual(res["auth_status"], 0)
         row = res["out"]["우거"]
         self.assertEqual(row["puuid"], pu)
@@ -190,24 +204,26 @@ class RunSyncTest(unittest.TestCase):
         self.assertTrue(all(A.row_has_detail(r) for r in row["recent"]))
         self.assertTrue(all(A.row_has_ts(r) for r in row["recent"]),
                         "[FixCode-0057] 신규 수집분은 gameCreation 6열 저장")
-        self.assertEqual(row["last"][0][4], 2025)        # 작년 연도
+        self.assertEqual(_years(row["recent"]), [2027])  # 최근100판 = 올해(2027) 슬롯
+        self.assertEqual(_years(row["last"]), [2026])    # 작년JSON = 2026 슬롯
         rows = res["rows"]
         self.assertEqual(rows[0], A.HEADER)
         dec = A.decode_rows(rows)
         self.assertIn("우거", dec)
         self.assertEqual(len(dec["우거"]["recent"]), 5)
+        self.assertEqual(len(dec["우거"]["last"]), 3)
 
     def test_incremental_second_run_skips_known_matches(self):
         riot, pu = self._scenario()
         rid_map = {"우거": ("2026-12-01", "우거#KR1")}
-        first = S.run_sync(targets=["우거"], rid_map=rid_map, prev={}, get=riot.call,
+        first = S.run_sync(targets=["우거"], rid_map=rid_map, prev={}, get=riot,
                            budget=50, sleep=lambda s: None, out=lambda m: None,
-                           time_str=lambda: "2026-12-20 02:00")
+                           time_str=lambda: "2027-01-05 12:00", now=self.NOW_POST)
         prev = first["out"]
         n_before = len(riot.calls)
-        second = S.run_sync(targets=["우거"], rid_map=rid_map, prev=prev, get=riot.call,
+        second = S.run_sync(targets=["우거"], rid_map=rid_map, prev=prev, get=riot,
                             budget=50, sleep=lambda s: None, out=lambda m: None,
-                            time_str=lambda: "2026-12-20 08:00")
+                            time_str=lambda: "2027-01-05 18:00", now=self.NOW_POST)
         self.assertEqual(second["used"], 0, "이미 아는 판은 상세를 다시 받지 않는다")
         new_calls = riot.calls[n_before:]
         self.assertTrue(any("/ids" in u for u in new_calls))
@@ -216,58 +232,54 @@ class RunSyncTest(unittest.TestCase):
         # 새로 받은 판이 없으니 갱신 시각도 그대로 — 불필요한 시트 덮어쓰기 없음
         self.assertEqual(second["used"], 0)
         self.assertEqual(second["changed"], 0)
-        self.assertEqual(second["out"]["우거"]["updated"], "2026-12-20 02:00")
+        self.assertEqual(second["migrated"], 0)
+        self.assertEqual(second["out"]["우거"]["updated"], "2027-01-05 12:00")
         self.assertIsNone(second["rows"])
 
     def test_budget_caps_detail_calls(self):
         riot, pu = self._scenario()
         rid_map = {"우거": ("2026-12-01", "우거#KR1")}
-        res = S.run_sync(targets=["우거"], rid_map=rid_map, prev={}, get=riot.call,
+        res = S.run_sync(targets=["우거"], rid_map=rid_map, prev={}, get=riot,
                          budget=3, sleep=lambda s: None, out=lambda m: None,
-                         time_str=lambda: "2026-12-20 02:00")
+                         time_str=lambda: "2027-01-05 12:00", now=self.NOW_POST)
         self.assertEqual(res["used"], 3)
         self.assertEqual(res["done"], 1)
-        self.assertEqual(len(res["out"]["우거"]["recent"]), 3)
+        # 예산 3건을 올해·작년에 균형 배분 — 올해 1건 + 작년 2건
+        self.assertEqual(len(res["out"]["우거"]["recent"]), 1)
+        self.assertEqual(len(res["out"]["우거"]["last"]), 2)
         # 상세 조회(/matches/{mid})는 정확히 3건만 — ids 목록 조회는 제외
         detail_calls = [u for u in riot.calls if "/lol/match/v5/matches/" in u and "/ids" not in u]
         self.assertEqual(len(detail_calls), 3)
 
     def test_multiple_people_continue_after_year_cap(self):
-        # 작년 판이 상한(60)보다 많은 사람이 있어도 예산이 남으면 다음 사람도 수집한다
+        # 상한(60)이 걸려도 예산이 남으면 다음 사람도 이어서 수집한다
         pu1, pu2 = "pu-1", "pu-2"
         details = {}
-        ids1, ids1_2025 = [], []
+        ids1_cur, ids1_prev = [], []
         for i in range(70):
             mid = "KR_A%d" % i
-            ids1.append(mid)
-            details[mid] = _detail(pu1, champ="Ahri", win=True, year=2026)
+            ids1_cur.append(mid)
+            details[mid] = _detail(pu1, champ="Ahri", win=True, year=2027, ts_add=i * 1000)
         for i in range(65):
-            mid = "KR_A25_%d" % i
-            ids1_2025.append(mid)
-            details[mid] = _detail(pu1, champ="Ahri", win=True, year=2025)
-        ids2 = ["KR_B0"]
-        details["KR_B0"] = _detail(pu2, champ="Lux", win=False, year=2026)
+            mid = "KR_A26_%d" % i
+            ids1_prev.append(mid)
+            details[mid] = _detail(pu1, champ="Ahri", win=True, year=2026, ts_add=i * 1000)
+        ids2_cur = ["KR_B0"]
+        details["KR_B0"] = _detail(pu2, champ="Lux", win=False, year=2027)
         riot = FakeRiot(accounts={("우거", "KR1"): pu1, ("둘째", "KR1"): pu2},
-                        ids={(pu1, 420): ids1, (pu1, 440): [], (pu2, 420): ids2, (pu2, 440): []},
+                        year_ids={(pu1, 420, 2027): ids1_cur, (pu1, 420, 2026): ids1_prev,
+                                  (pu2, 420, 2027): ids2_cur},
                         details=details)
-        orig_call = riot.__call__
-
-        def call(url):
-            if "startTime=" in url and "/ids" in url:
-                riot.calls.append(url)
-                pu = url.split("/by-puuid/")[1].split("/ids")[0]
-                q = int(url.split("queue=")[1].split("&")[0])
-                return FakeResp(200, list(ids1_2025 if (pu == pu1 and q == 420) else []))
-            return orig_call(url)
-        riot.call = call
         rid_map = {"우거": ("2026-12-01", "우거#KR1"), "둘째": ("2026-12-01", "둘째#KR1")}
-        res = S.run_sync(targets=["우거", "둘째"], rid_map=rid_map, prev={}, get=riot.call,
+        res = S.run_sync(targets=["우거", "둘째"], rid_map=rid_map, prev={}, get=riot,
                          budget=400, sleep=lambda s: None, out=lambda m: None,
-                         time_str=lambda: "2026-12-20 02:00")
+                         time_str=lambda: "2027-01-05 12:00", now=self.NOW_POST)
         self.assertEqual(res["done"], 2)
         self.assertIn("둘째", res["out"])
         self.assertEqual(len(res["out"]["둘째"]["recent"]), 1)
-        self.assertEqual(res["used"], 70 + 60 + 1)
+        self.assertEqual(len(res["out"]["우거"]["recent"]), 60, "올해 슬롯 사람당 상한 60")
+        self.assertEqual(len(res["out"]["우거"]["last"]), 60, "작년 슬롯 사람당 상한 60")
+        self.assertEqual(res["used"], 60 + 60 + 1)
 
     def test_auth_403_stops_without_writing(self):
         def get(url):
@@ -275,7 +287,7 @@ class RunSyncTest(unittest.TestCase):
 
         rid_map = {"우거": ("2026-12-01", "우거#KR1")}
         res = S.run_sync(targets=["우거"], rid_map=rid_map, prev={}, get=get,
-                         budget=50, sleep=lambda s: None, out=lambda m: None)
+                         budget=50, sleep=lambda s: None, out=lambda m: None, now=self.NOW_POST)
         self.assertEqual(res["auth_status"], 403)
         self.assertEqual(res["done"], 0)
         self.assertEqual(res["used"], 0, "인증 거절 뒤에는 상세 조회로 예산을 태우지 않는다")
@@ -293,10 +305,163 @@ class RunSyncTest(unittest.TestCase):
 
         rid_map = {"우거": ("2026-12-01", "우거#KR1")}
         res = S.run_sync(targets=["우거"], rid_map=rid_map, prev=existing, get=get,
-                         budget=50, sleep=lambda s: None, out=lambda m: None)
+                         budget=50, sleep=lambda s: None, out=lambda m: None, now=self.NOW_PRE)
         self.assertTrue(res["stopped_rate"])
         self.assertEqual(res["out"]["우거"]["recent"], existing["우거"]["recent"])
+        self.assertEqual(res["out"]["우거"]["last"], [])
         self.assertEqual(res["used"], 0)
+        self.assertIsNone(res["rows"], "429 로 아무것도 받지 못한 회차는 시트를 덮어쓰지 않는다")
+
+
+class Rollover2027Test(unittest.TestCase):
+    """[2027-01-01 00:00 KST 자동 전환] 승인된 수집 계획 변경 핵심 동작 검증."""
+    PU = "pu-1"
+    RID = {"우거": ("2026-12-31", "우거#KR1")}
+
+    def _state(self, recent, last, updated="2026-12-31 22:00"):
+        return {"우거": {"puuid": self.PU, "updated": updated, "recent": recent, "last": last}}
+
+    def _riot(self, ids_cur=(), ids_prev=()):
+        details = {}
+        for mid in ids_cur:
+            details[mid] = _detail(self.PU, year=2027, ts_add=A.match_id_num(mid) * 1000)
+        for mid in ids_prev:
+            details[mid] = _detail(self.PU, year=2026, ts_add=A.match_id_num(mid) * 1000)
+        return FakeRiot(accounts={("우거", "KR1"): self.PU},
+                        year_ids={(self.PU, 420, 2027): list(ids_cur),
+                                  (self.PU, 420, 2026): list(ids_prev)},
+                        details=details)
+
+    def test_kst_boundary_2026_vs_2027(self):
+        before = A.slot_years(datetime(2026, 12, 31, 23, 59, 59, tzinfo=KST))
+        after = A.slot_years(datetime(2027, 1, 1, 0, 0, 0, tzinfo=KST))
+        self.assertEqual((before["cur_year"], before["prev_year"], before["rollover"]), (2026, 2025, False))
+        self.assertEqual((after["cur_year"], after["prev_year"], after["rollover"]), (2027, 2026, True))
+        # UTC 2026-12-31 15:00 == KST 2027-01-01 00:00
+        self.assertTrue(A.slot_years(datetime(2026, 12, 31, 15, 0, tzinfo=timezone.utc))["rollover"])
+        self.assertFalse(A.slot_years(datetime(2026, 12, 31, 14, 59, tzinfo=timezone.utc))["rollover"])
+        self.assertTrue(A.slot_years(datetime(2027, 1, 1, 0, 0))["rollover"], "naive 는 KST 로 간주")
+
+    def test_until_2026_12_31_23_59_kst_collects_only_2026_no_fetch_year_2025(self):
+        prev = self._state(
+            recent=[_row("KR_61", 2026, n=1), _row("KR_62", 2026, n=2), _row("KR_50", 2025, n=50)],
+            last=[_row("KR_51", 2025, n=51)])
+        riot = self._riot(ids_cur=[], ids_prev=["KR_61", "KR_63"])
+        riot.year_ids[(self.PU, 420, 2025)] = ["KR_51", "KR_59"]   # 조회되면 안 된다
+        riot.details["KR_59"] = _detail(self.PU, year=2025, ts_add=59000)
+        with mock.patch.object(A, "fetch_year", wraps=A.fetch_year) as fy:
+            res = S.run_sync(targets=["우거"], rid_map=self.RID, prev=prev, get=riot, budget=50,
+                             sleep=lambda s: None, out=lambda m: None,
+                             now=datetime(2026, 12, 31, 23, 59, 59, tzinfo=KST))
+        self.assertEqual(fy.call_count, 0, "2026-12-31 23:59 KST 까지 fetch_year(2025) 호출 금지")
+        a2025 = A.year_range_epoch(2025)[0]
+        a2026 = A.year_range_epoch(2026)[0]
+        self.assertFalse(any("startTime=%d" % a2025 in u for u in riot.calls))
+        ids_calls = [u for u in riot.calls if "/ids" in u]
+        self.assertTrue(ids_calls and all(("startTime=%d" % a2026) in u for u in ids_calls))
+        row = res["out"]["우거"]
+        self.assertEqual({r[0] for r in row["recent"]}, {"KR_61", "KR_62", "KR_63"})
+        self.assertTrue(all(A.row_year(r) == 2026 for r in row["recent"]), "2026년 데이터만")
+        self.assertEqual(row["last"], prev["우거"]["last"], "작년JSON(2025) 은 그대로 보존")
+        self.assertEqual(res["used"], 1)
+        self.assertEqual(res["migrated"], 0)
+
+    def test_2027_01_01_first_run_migrates_2026_to_last_and_initializes_2027_slot(self):
+        prev = self._state(
+            recent=[_row("KR_61", 2026, n=1), _row("KR_62", 2026, n=2), _row("KR_50", 2025, n=50)],
+            last=[_row("KR_51", 2025, n=51)])
+        riot = self._riot(ids_cur=["KR_70"], ids_prev=["KR_61", "KR_62"])
+        res = S.run_sync(targets=["우거"], rid_map=self.RID, prev=prev, get=riot, budget=50,
+                         sleep=lambda s: None, out=lambda m: None,
+                         now=datetime(2027, 1, 1, 0, 0, 0, tzinfo=KST))
+        row = res["out"]["우거"]
+        self.assertEqual(res["migrated"], 1)
+        self.assertEqual({r[0] for r in row["last"]}, {"KR_61", "KR_62"}, "기존 2026 최근 기록 → 작년JSON 이관")
+        self.assertTrue(all(A.row_year(r) == 2026 for r in row["last"]))
+        self.assertNotIn("KR_51", {r[0] for r in row["last"]}, "2025 데이터는 작년 슬롯에서 빠진다")
+        self.assertEqual([r[0] for r in row["recent"]], ["KR_70"], "최근100판JSON 은 2027 슬롯으로 초기화·수집")
+        self.assertTrue(all(A.row_year(r) == 2027 for r in row["recent"]))
+        self.assertIsNotNone(res["rows"], "이관된 행이 있으면 상세 조회가 0이어도 시트에 쓴다")
+        # v84.46 클라이언트가 gviz CSV → json.loads() 로 그대로 읽는 5열 JSON 구조
+        rows = res["rows"]
+        self.assertEqual(rows[0], ["닉네임", "PUUID", "갱신", "최근100판JSON", "작년JSON"])
+        self.assertTrue(all(len(r) == 5 for r in rows))
+        for r in rows[1:]:
+            self.assertIsInstance(json.loads(r[3]), list)
+            self.assertIsInstance(json.loads(r[4]), list)
+        dec = A.decode_rows(rows)
+        self.assertEqual({x[0] for x in dec["우거"]["last"]}, {"KR_61", "KR_62"})
+        self.assertEqual([x[0] for x in dec["우거"]["recent"]], ["KR_70"])
+
+    def test_migration_only_round_still_writes_sheet(self):
+        # 2027 첫 회차에 새로 받은 판이 0건이어도 이관된 행이 있으면 시트에 써야 한다
+        prev = self._state(recent=[_row("KR_61", 2026, n=1), _row("KR_62", 2026, n=2)], last=[])
+        riot = self._riot(ids_cur=[], ids_prev=["KR_61", "KR_62"])
+        res = S.run_sync(targets=["우거"], rid_map=self.RID, prev=prev, get=riot, budget=50,
+                         sleep=lambda s: None, out=lambda m: None,
+                         now=datetime(2027, 1, 1, 0, 0, 0, tzinfo=KST))
+        self.assertEqual((res["used"], res["changed"], res["migrated"]), (0, 0, 1))
+        self.assertIsNotNone(res["rows"])
+        dec = A.decode_rows(res["rows"])
+        self.assertEqual(dec["우거"]["recent"], [])
+        self.assertEqual({r[0] for r in dec["우거"]["last"]}, {"KR_61", "KR_62"})
+        self.assertEqual(dec["우거"]["updated"], "2026-12-31 22:00", "상세 0건이면 갱신 시각은 그대로")
+
+    def test_2027_second_run_keeps_migrated_last_and_does_not_overwrite_with_2027(self):
+        prev = self._state(recent=[_row("KR_61", 2026, n=1), _row("KR_62", 2026, n=2)], last=[])
+        riot = self._riot(ids_cur=["KR_70"], ids_prev=["KR_61", "KR_62"])
+        first = S.run_sync(targets=["우거"], rid_map=self.RID, prev=prev, get=riot, budget=50,
+                           sleep=lambda s: None, out=lambda m: None,
+                           now=datetime(2027, 1, 1, 0, 0, 0, tzinfo=KST))
+        self.assertEqual(first["migrated"], 1)
+        riot2 = self._riot(ids_cur=["KR_71", "KR_70"], ids_prev=["KR_61", "KR_62"])
+        second = S.run_sync(targets=["우거"], rid_map=self.RID, prev=first["out"], get=riot2, budget=50,
+                            sleep=lambda s: None, out=lambda m: None,
+                            now=datetime(2027, 1, 1, 1, 0, 0, tzinfo=KST))
+        row1, row2 = first["out"]["우거"], second["out"]["우거"]
+        self.assertEqual(second["migrated"], 0, "이미 전환된 행은 다시 이관하지 않는다")
+        self.assertEqual(row2["last"], row1["last"], "작년JSON(2026) 불변 — 2027 데이터·빈 값으로 덮어쓰지 않는다")
+        self.assertTrue(all(A.row_year(r) == 2026 for r in row2["last"]))
+        self.assertEqual({r[0] for r in row2["recent"]}, {"KR_70", "KR_71"})
+        self.assertTrue(all(A.row_year(r) == 2027 for r in row2["recent"]))
+
+    def test_apply_rollover_is_idempotent(self):
+        state = self._state(recent=[_row("KR_61", 2026, n=1), _row("KR_70", 2027, n=70)],
+                            last=[_row("KR_51", 2025, n=51)])
+        out1, ch1 = S.apply_rollover(state, 2027)
+        self.assertEqual(ch1, 1)
+        out2, ch2 = S.apply_rollover(out1, 2027)
+        self.assertEqual(ch2, 0)
+        self.assertEqual(out1, out2)
+        self.assertEqual([r[0] for r in out1["우거"]["recent"]], ["KR_70"])
+        self.assertEqual([r[0] for r in out1["우거"]["last"]], ["KR_61"])
+
+    def test_after_2027_budget_is_split_between_2027_and_2026(self):
+        ids_cur = ["KR_C%02d" % i for i in range(80)]
+        ids_prev = ["KR_P%02d" % i for i in range(80)]
+        riot = self._riot(ids_cur=ids_cur, ids_prev=ids_prev)
+        res = S.run_sync(targets=["우거"], rid_map=self.RID, prev={}, get=riot, budget=100,
+                         sleep=lambda s: None, out=lambda m: None,
+                         now=datetime(2027, 1, 5, 12, 0, tzinfo=KST))
+        row = res["out"]["우거"]
+        self.assertEqual(res["used"], 100)
+        self.assertEqual(len(row["recent"]), 50, "올해(2027) 슬롯 예산 절반")
+        self.assertEqual(len(row["last"]), 50, "작년(2026) 슬롯 예산 절반")
+        self.assertEqual(_years(row["recent"]), [2027])
+        self.assertEqual(_years(row["last"]), [2026])
+
+    def test_after_2027_full_prev_slot_skips_prev_year_and_uses_budget_for_cur(self):
+        last = [_row("KR_P%03d" % i, 2026, n=i) for i in range(99, -1, -1)]
+        prev = self._state(recent=[], last=last)
+        ids_cur = ["KR_C%03d" % i for i in range(70)]
+        riot = self._riot(ids_cur=ids_cur, ids_prev=["KR_P000"])
+        res = S.run_sync(targets=["우거"], rid_map=self.RID, prev=prev, get=riot, budget=100,
+                         sleep=lambda s: None, out=lambda m: None,
+                         now=datetime(2027, 1, 5, 12, 0, tzinfo=KST))
+        self.assertEqual(len(res["out"]["우거"]["recent"]), 60)
+        self.assertEqual(res["out"]["우거"]["last"], last, "작년 슬롯(100판) 그대로")
+        self.assertFalse(any(("startTime=%d" % A.year_range_epoch(2026)[0]) in u for u in riot.calls),
+                         "작년 슬롯이 이미 100판이면 2026 ids 조회도 안 한다")
 
 
 class SecretHandlingTest(unittest.TestCase):
