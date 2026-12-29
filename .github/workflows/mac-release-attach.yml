@@ -1,0 +1,60 @@
+name: Attach macOS build to release
+
+# Analyzer macOS build 실행(워크플로 실행 ID)이 만든 아티팩트 2종(arm64 · x86_64)을
+# 지정한 릴리스 태그의 공개 자산으로 붙인다. 빌드 워크플로(analyzer-mac-build.yml)는
+# 아티팩트만 만들고 릴리스에는 게시하지 않으므로, 게시가 필요할 때 이 워크플로를 쓴다.
+# 사용: Actions → Attach macOS build to release → Run workflow
+#   run_id = Analyzer macOS build 성공 실행의 숫자 ID (예: 52497296761)
+#   tag    = 자산을 붙일 릴리스 태그 (예: v84.46)
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: '아티팩트를 가져올 Analyzer macOS build 실행 ID'
+        required: true
+        type: string
+      tag:
+        description: '자산을 붙일 릴리스 태그 (예: v84.46)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_ID: ${{ inputs.run_id }}
+      TAG: ${{ inputs.tag }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Download build artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p out/arm64 out/x86_64
+          gh run download "$RUN_ID" --repo "$REPO" -n SquadAnalyzer-macOS-arm64 -D out/arm64
+          gh run download "$RUN_ID" --repo "$REPO" -n SquadAnalyzer-macOS-x86_64 -D out/x86_64
+          ls -l out/arm64 out/x86_64
+
+      - name: Verify sha256 (from build)
+        run: |
+          set -euo pipefail
+          (cd out/arm64 && sha256sum -c SquadAnalyzer-macOS-arm64.sha256)
+          (cd out/x86_64 && sha256sum -c SquadAnalyzer-macOS-x86_64.sha256)
+
+      - name: Upload release assets (skip if a same-named asset already exists)
+        run: |
+          set -euo pipefail
+          existing="$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name')"
+          for arch in arm64 x86_64; do
+            f="SquadAnalyzer-macOS-$arch.zip"
+            if printf '%s\n' "$existing" | grep -qx "$f"; then
+              echo "skip (exists): $f"
+            else
+              gh release upload "$TAG" "out/$arch/$f" --repo "$REPO"
+            fi
+          done
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | [.name, .size, .state] | @tsv'
