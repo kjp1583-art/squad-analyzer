@@ -977,30 +977,16 @@ LOL_PATHS = [r"C:\Riot Games\League of Legends"]
 
 
 def find_lockfile():
-    """롤 lockfile 경로 — 설치 드라이브가 C:가 아니어도 찾는다(분석기 본체와 같은 규칙)."""
+    """롤 lockfile 경로 — 설치 드라이브가 C:가 아니어도 찾는다(분석기 본체와 같은 규칙).
+    [PR1 mac] 후보·존재 확인을 platform_compat.find_lol_lockfile() 에 위임 — 중복 구현 제거."""
     env = os.environ.get("LOBBY_DRAFT_LOCKFILE")
     if env and os.path.exists(env):
         return env
-    candidates = []
     try:
-        import json
-        meta = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"),
-                            "Riot Games", "RiotClientInstalls.json")
-        if os.path.exists(meta):
-            with open(meta, "r", encoding="utf-8") as f:
-                candidates += [os.path.normpath(k) for k in (json.load(f).get("associated_client") or {})]
+        import platform_compat as _PC
+        return _PC.find_lol_lockfile() or ""
     except Exception:
-        pass
-    candidates += LOL_PATHS + [f"{d}:\\Riot Games\\League of Legends" for d in "CDEFG"]
-    seen = set()
-    for base in candidates:
-        if base in seen:
-            continue
-        seen.add(base)
-        lf = os.path.join(base, "lockfile")
-        if os.path.exists(lf):
-            return lf
-    return ""
+        return ""
 
 
 def _creds_from_lockfile(path):

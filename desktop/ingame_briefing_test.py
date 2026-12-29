@@ -28,6 +28,11 @@ import threading
 import time
 import unittest
 
+try:   # [PR1 mac] _speak_neural_tts 가 platform_compat.HAS_AUDIO 를 본다 — AST 로 떼어 실행하는 시험 환경에도 넣는다
+    import platform_compat as PC
+except Exception:
+    PC = types.SimpleNamespace(HAS_AUDIO=(os.name == "nt"))
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "squad_analyzer.py")
 
@@ -173,6 +178,7 @@ def make_ns(comp_report=None, config=None, live_json=None, threading_mod=None,
         "INGAME_BRIEF_AI_WAIT_SEC": 1.2,
         "INGAME_BRIEF_DUP_SEC": 150,
         "_BRIEF_TAG": [0],
+        "PC": PC,
         "INGAME_BRIEF_MAX_CHARS": 100,
         "INGAME_BRIEF_MAX_GAMETIME": 120,
         "INGAME_BRIEF_MIN_CHAMPS": 6,
@@ -522,6 +528,7 @@ class BriefingTest(unittest.TestCase):
         import sys, types
         ns = load_one(load(make_ns()), "_speak_neural_tts")
         ns["os"] = types.SimpleNamespace(name="nt", path=os.path, remove=os.remove, getpid=os.getpid)
+        ns["PC"] = types.SimpleNamespace(HAS_AUDIO=True)   # 오디오 지원 플랫폼을 흉내 내 edge-tts 경로까지 확인
         ns["tempfile"] = __import__("tempfile")
         ns["INGAME_TTS_VOICE"] = "ko-KR-SunHiNeural"
         ns["INGAME_TTS_RATE"] = "-8%"
@@ -602,8 +609,14 @@ class BriefingTest(unittest.TestCase):
 
     def test_tts_uses_mci_without_ffmpeg(self):
         src = SRC_TEXT
-        self.assertIn("mciSendStringW", src)
-        self.assertIn('type mpegvideo alias', src)
+        # [PR1 mac] Windows MCI 구현은 platform_compat.play_audio_wait 로 옮겼다 — 두 파일을 합쳐서 확인한다
+        pc_path = os.path.join(HERE, "platform_compat.py")
+        pc_src = ""
+        if os.path.exists(pc_path):
+            with open(pc_path, encoding="utf-8") as _f:
+                pc_src = _f.read()
+        self.assertIn("mciSendStringW", src + pc_src)
+        self.assertIn('type mpegvideo alias', src + pc_src)
         self.assertNotIn("ffmpeg", src.split("def _speak_neural_tts")[1].split("def _ingame_briefing_worker")[0])
 
 
@@ -1189,7 +1202,13 @@ class BriefVolumeTest(unittest.TestCase):
     def _load(self, cfg):
         import threading as _th
         winmm = FakeWinmm()
-        ns = {"ctypes": types.SimpleNamespace(windll=types.SimpleNamespace(winmm=winmm),
+        # [PR1 mac] _brief_mci_play 가 platform_compat.play_audio_wait 에 위임한다 — 가짜 winmm 을 그대로 넘긴다
+        pc = types.SimpleNamespace(
+            IS_WIN=True, HAS_AUDIO=True,
+            play_audio_wait=lambda path, volume=1.0, stop_event=None: PC.play_audio_wait(
+                path, volume, platform="win32", winmm=winmm))
+        ns = {"PC": pc,
+              "ctypes": types.SimpleNamespace(windll=types.SimpleNamespace(winmm=winmm),
                                              c_wchar_p=object, c_uint=int, c_void_p=object),
               "os": os, "_BRIEF_GUARD": _th.RLock(), "_BRIEF_TAG": [0], "APP_CONFIG": cfg,
               "_voice_play_bump": lambda *a: None, "print": lambda *a, **k: None,

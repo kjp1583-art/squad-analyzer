@@ -50,9 +50,15 @@ def _load_helpers(fake_ctypes):
 
 
 class FakeRoot:
-    def __init__(self):
+    def __init__(self, windowingsystem="win32"):
         self.calls = []
-        self.tk = types.SimpleNamespace(call=lambda *a: self.calls.append(a))
+        self.windowingsystem = windowingsystem
+        self.tk = types.SimpleNamespace(call=self._call)
+
+    def _call(self, *a):
+        if tuple(a) == ("tk", "windowingsystem"):
+            return self.windowingsystem
+        self.calls.append(a)
 
 
 class DpiScaleTest(unittest.TestCase):
@@ -74,8 +80,15 @@ class DpiScaleTest(unittest.TestCase):
 
     def test_no_other_scaling_override(self):
         # 앱 어디에서도 tk scaling 을 따로 바꾸지 않는다(고정값은 도우미 한 곳에서만)
-        hits = [n for n in ast.walk(TREE) if isinstance(n, ast.Call) and any(
-            isinstance(a, ast.Constant) and a.value == "scaling" for a in n.args)]
+        # — 'scaling' 이라는 문자열을 인자로 받는 모든 호출(데이터 dict.get("scaling") 등)이 아니라
+        #   tk.call("tk", "scaling", …) 만 센다.
+        hits = []
+        for n in ast.walk(TREE):
+            if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "call"):
+                continue
+            vals = [a.value for a in n.args if isinstance(a, ast.Constant)]
+            if vals[:2] == ["tk", "scaling"]:
+                hits.append(n)
         self.assertEqual(len(hits), 1)
 
     def test_lock_helper_sets_scaling(self):
@@ -83,6 +96,13 @@ class DpiScaleTest(unittest.TestCase):
         r = FakeRoot()
         ns["_lock_tk_scaling_100"](r)
         self.assertEqual(r.calls, [("tk", "scaling", 96 / 72)])
+
+    def test_lock_helper_skips_mac_aqua(self):
+        # [PR1 mac] macOS aqua 에서는 tk scaling 을 건드리지 않는다(글자가 작아진다)
+        ns = _load_helpers(types.SimpleNamespace())
+        r = FakeRoot(windowingsystem="aqua")
+        ns["_lock_tk_scaling_100"](r)
+        self.assertEqual(r.calls, [])
 
     def test_lock_helper_never_raises(self):
         ns = _load_helpers(types.SimpleNamespace())
@@ -116,11 +136,21 @@ class DpiScaleTest(unittest.TestCase):
             self.skipTest("tkinter/디스플레이 없음")
         try:
             ns = _load_helpers(types.SimpleNamespace())
+            try:
+                ws = str(root.tk.call("tk", "windowingsystem")).lower()
+            except Exception:
+                ws = ""
             px100 = None
             for dpi in (96, 120, 144):                         # 100% · 125% · 150% 에서 Tk 가 잡는 값
                 root.tk.call("tk", "scaling", dpi / 72)
                 ns["_lock_tk_scaling_100"](root)
-                self.assertAlmostEqual(float(root.tk.call("tk", "scaling")), 96 / 72, places=2)   # X11 은 화면 mm 반올림으로 1.332 가 나온다
+                got = float(root.tk.call("tk", "scaling"))
+                if ws == "win32":
+                    self.assertAlmostEqual(got, 96 / 72, places=2)   # X11 은 화면 mm 반올림으로 1.332 가 나온다
+                else:
+                    # [PR1 mac] aqua 는 고정하지 않는다 — 배율 값을 그대로 둔다
+                    self.assertAlmostEqual(got, dpi / 72, places=2)
+                    continue
                 f = tkfont.Font(root=root, family="Malgun Gothic", size=11)
                 px = f.metrics("linespace")
                 px100 = px if px100 is None else px100
