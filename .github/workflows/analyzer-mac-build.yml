@@ -1,0 +1,165 @@
+name: Analyzer macOS build
+
+# desktop/ 소스를 macOS(.app)로 빌드해 아티팩트로 올린다(릴리스 게시·버전 bump 없음).
+# - arm64  : macos-latest      (Apple Silicon M1 러너)
+# - x86_64 : macos-15-intel    (Intel 러너)
+# 필요 Secrets(2개, Windows 빌드와 동일): APP_SECRETS_B64, CREDENTIALS_JSON_B64
+# 원본 위치: .github/workflows/analyzer-mac-build.yml
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '빌드할 브랜치/커밋 (비우면 이 워크플로가 있는 브랜치)'
+        required: false
+        default: ''
+  # 릴리스 태그(v*)에서도 자동 빌드하려면 아래 두 줄의 주석을 푼다(위 workflow_dispatch 와 나란히).
+  # push:
+  #   tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  mac-build:
+    name: macOS ${{ matrix.arch }} (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest      # Apple Silicon (M1, 3 vCPU)
+          - arch: x86_64
+            runner: macos-15-intel    # Intel (4 vCPU)
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.6'
+
+      - name: Check Python & Tk
+        run: |
+          python -c "import platform, sys; print(sys.version); print(platform.machine())"
+          python -c "import tkinter; print('Tk', tkinter.TkVersion)"
+          test "$(python -c 'import platform; print(platform.machine())')" = "${{ matrix.arch }}"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller==6.21.0
+          python -c "import PyInstaller, webview, objc, Cocoa, WebKit; print('PyInstaller', PyInstaller.__version__)"
+
+      - name: Write secret files
+        env:
+          CREDENTIALS_JSON_B64: ${{ secrets.CREDENTIALS_JSON_B64 }}
+          APP_SECRETS_B64: ${{ secrets.APP_SECRETS_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CREDENTIALS_JSON_B64:-}" ]; then echo "::error::CREDENTIALS_JSON_B64 secret missing"; exit 1; fi
+          if [ -z "${APP_SECRETS_B64:-}" ]; then echo "::error::APP_SECRETS_B64 secret missing"; exit 1; fi
+          python - <<'PY'
+          import base64, os, re
+          for env, dest in (("CREDENTIALS_JSON_B64", "credentials.json.json"),
+                            ("APP_SECRETS_B64", "app_secrets.py")):
+              raw = re.sub(r"\s+", "", os.environ[env])
+              with open(dest, "wb") as f:
+                  f.write(base64.b64decode(raw))
+              print(dest, os.path.getsize(dest), "bytes")
+          PY
+
+      - name: Run tests (platform_compat · web_ui)
+        run: |
+          python platform_compat_test.py
+          python web_ui_test.py
+
+      - name: Self-check (dev, before build)
+        run: |
+          python squad_analyzer.py --self-check "$RUNNER_TEMP/selfcheck-dev.txt"
+          cat "$RUNNER_TEMP/selfcheck-dev.txt"
+          grep -q '^ok=1$' "$RUNNER_TEMP/selfcheck-dev.txt"
+
+      - name: Build .app with PyInstaller
+        env:
+          MAC_TARGET_ARCH: ${{ matrix.arch }}
+        run: pyinstaller --clean --noconfirm squad_analyzer_mac.spec
+
+      - name: Smoke test (bundled --self-check)
+        run: |
+          set -euo pipefail
+          APP="dist/SquadAnalyzer.app"
+          "$APP/Contents/MacOS/squad_analyzer" --self-check "$RUNNER_TEMP/selfcheck-bundle.txt" || true
+          cat "$RUNNER_TEMP/selfcheck-bundle.txt"
+          grep -q '^ok=1$' "$RUNNER_TEMP/selfcheck-bundle.txt" || { echo "::error::bundled self-check failed"; exit 1; }
+          grep -q '^frozen=1$' "$RUNNER_TEMP/selfcheck-bundle.txt"
+          grep -q '^mod_webview=ok$' "$RUNNER_TEMP/selfcheck-bundle.txt"
+          grep -q '^mod_objc=ok$' "$RUNNER_TEMP/selfcheck-bundle.txt"
+          grep -q '^mod_Cocoa=ok$' "$RUNNER_TEMP/selfcheck-bundle.txt"
+          grep -q '^mod_WebKit=ok$' "$RUNNER_TEMP/selfcheck-bundle.txt"
+          grep -q '^audio=afplay:1$' "$RUNNER_TEMP/selfcheck-bundle.txt"
+
+      - name: Verify bundle
+        run: |
+          set -euo pipefail
+          APP="dist/SquadAnalyzer.app"
+          fail() { echo "::error::$1"; exit 1; }
+          find_one() { local desc="$1"; shift; if [ -z "$(find "$APP" "$@" -print -quit 2>/dev/null)" ]; then fail "$desc missing"; fi; }
+
+          test -d "$APP" || fail "dist/SquadAnalyzer.app missing"
+          test -x "$APP/Contents/MacOS/squad_analyzer" || fail "Contents/MacOS/squad_analyzer missing"
+          test -f "$APP/Contents/Info.plist" || fail "Info.plist missing"
+          test -f "$APP/Contents/Resources/icon.icns" || fail "Resources/icon.icns missing"
+
+          find_one "web_ui/index.html" -path '*web_ui/index.html'
+          find_one "web_ui/assets/ahri.mp4" -path '*web_ui/assets/ahri.mp4'
+          find_one "_tcl_data" -type d -name '_tcl_data'
+          find_one "_tk_data" -type d -name '_tk_data'
+          find_one "webview/platforms/cocoa" -path '*webview/platforms/cocoa*'
+          find_one "objc extension" -name '_objc*.so'
+          find_one "WebKit extension" -name '_WebKit*.so'
+          find_one "AppKit extension" -name '_AppKit*.so'
+
+          n="$(find "$APP" -path '*voice_default/brief/*.mp3' | wc -l | tr -d ' ')"
+          echo "voice_default brief mp3 = $n"
+          test "$n" -eq 42 || fail "voice_default brief $n/42"
+
+          ver="$(tr -d '\r\n ' < ../version.txt)"
+          pver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+          echo "version.txt=$ver  Info.plist=$pver"
+          test "$pver" = "$ver" || fail "Info.plist version $pver != version.txt $ver"
+
+          archs="$(lipo -archs "$APP/Contents/MacOS/squad_analyzer")"
+          echo "binary archs: $archs"
+          echo "$archs" | grep -qw "${{ matrix.arch }}" || fail "binary arch '$archs' != ${{ matrix.arch }}"
+
+      - name: Verify code signature (ad-hoc)
+        run: codesign --verify --deep --strict --verbose=2 dist/SquadAnalyzer.app
+
+      - name: Package zip (ditto — symlinks preserved)
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          ZIP="release/SquadAnalyzer-macOS-${{ matrix.arch }}.zip"
+          rm -f "$ZIP"
+          ditto -c -k --keepParent dist/SquadAnalyzer.app "$ZIP"
+          ls -lh "$ZIP"
+          shasum -a 256 "$ZIP" | awk '{print $1 "  SquadAnalyzer-macOS-${{ matrix.arch }}.zip"}' \
+            > "release/SquadAnalyzer-macOS-${{ matrix.arch }}.sha256"
+          cat "release/SquadAnalyzer-macOS-${{ matrix.arch }}.sha256"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SquadAnalyzer-macOS-${{ matrix.arch }}
+          path: |
+            desktop/release/SquadAnalyzer-macOS-${{ matrix.arch }}.zip
+            desktop/release/SquadAnalyzer-macOS-${{ matrix.arch }}.sha256
+          if-no-files-found: error
+          retention-days: 30
