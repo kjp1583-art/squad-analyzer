@@ -13,12 +13,15 @@ AHRI_RANK100 시트에 [닉네임, PUUID, 갱신, JSON]으로 적재하고,
 """
 import json
 import time
+from datetime import datetime, timedelta, timezone
 
 QUEUES = (420, 440)          # 솔로랭크, 자유랭크
 RECENT_LIMIT = 100           # 최근 랭크 100판 (솔랭+자랭 합산, 최신순)
 SHEET_TITLE = "AHRI_RANK100"
 HEADER = ["닉네임", "PUUID", "갱신", "최근100판JSON", "작년JSON"]
 POS_OK = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
+ROLLOVER_YEAR = 2027         # [2027-01-01 00:00 KST] 최근100판=올해 · 작년JSON=전년 자동 전환 시작 연도
+KST = timezone(timedelta(hours=9))
 
 
 def kst_year(ms):
@@ -39,6 +42,26 @@ def year_range_epoch(year):
     a = calendar.timegm((int(year), 1, 1, 0, 0, 0)) - 9 * 3600
     b = calendar.timegm((int(year) + 1, 1, 1, 0, 0, 0)) - 9 * 3600
     return a, b
+
+
+def kst_datetime(now=None):
+    """now(없으면 현재) → KST aware datetime. naive datetime 은 KST 로 보고, epoch 초(s)도 받는다."""
+    if now is None:
+        return datetime.now(KST)
+    if isinstance(now, datetime):
+        return now.replace(tzinfo=KST) if now.tzinfo is None else now.astimezone(KST)
+    return datetime.fromtimestamp(float(now), KST)
+
+
+def slot_years(now=None):
+    """KST 시각 기준 AHRI_RANK100 슬롯 계획.
+
+    · 2026-12-31 23:59:59 KST 까지: rollover=False — 올해(cur_year) 데이터만 수집(작년 신규 수집 중단)
+    · 2027-01-01 00:00 KST 부터: rollover=True — 최근100판=올해, 작년JSON=전년 자동 이관·균형 수집
+    반환: {"cur_year": int, "prev_year": int, "rollover": bool}
+    """
+    cur = kst_datetime(now).year
+    return {"cur_year": cur, "prev_year": cur - 1, "rollover": cur >= ROLLOVER_YEAR}
 
 
 def parse_participant(match_json, puuid):
@@ -175,6 +198,53 @@ def sorted_recent(rows, limit=None):
         return (1, -match_id_num(mid), i)
     out = [row for _i, row in sorted(enumerate(rows or []), key=_key)]
     return out[:limit] if limit is not None else out
+
+
+def _row_richness(row):
+    try:
+        return (1 if row_has_ts(row) else 0, 1 if row_has_detail(row) else 0, len(row or []))
+    except Exception:
+        return (0, 0, 0)
+
+
+def dedupe_rows(rows):
+    """같은 matchId 행은 정보가 더 많은 행(ts·detail 있는 쪽) 하나만 남긴다(나머지 순서 보존)."""
+    out, pos = [], {}
+    for r in rows or []:
+        try:
+            mid = str(r[0])
+        except Exception:
+            continue
+        if not mid:
+            continue
+        if mid in pos:
+            i = pos[mid]
+            if _row_richness(r) > _row_richness(out[i]):
+                out[i] = list(r)
+            continue
+        pos[mid] = len(out)
+        out.append(list(r))
+    return out
+
+
+def rollover_rows(recent, last, cur_year):
+    """[2027-01-01 00:00 KST 자동 전환] 최근100판 슬롯을 올해(cur_year) 기준으로 정리한다(멱등).
+
+    · 최근100판JSON 에 남아 있던 전년(cur_year-1) 행은 작년JSON 슬롯으로 이관(병합·중복제거·시간순·100판 상한)
+    · 최근100판JSON 은 올해(cur_year) 행만 남긴다(전년 행을 다시 넣지 않는다)
+    · 작년JSON 은 전년 행만 남긴다 — 빈 값으로 지우지 않고, 올해 데이터로 덮어쓰지 않는다
+    두 번 이상 적용해도 결과가 같다(이미 이관된 행은 그대로).
+    """
+    cur_year = int(cur_year)
+    prev_year = cur_year - 1
+    rec = list(recent or [])
+    old = list(last or [])
+    keep_cur = [r for r in rec if row_year(r) == cur_year]
+    carry = [r for r in rec if row_year(r) == prev_year]
+    keep_prev = [r for r in old if row_year(r) == prev_year]
+    new_recent = sorted_recent(dedupe_rows(keep_cur), RECENT_LIMIT)
+    new_last = sorted_recent(dedupe_rows(keep_prev + carry), RECENT_LIMIT)
+    return new_recent, new_last
 
 
 def merge_recent(existing, fresh_ids_in_order, fetched, limit=RECENT_LIMIT):
@@ -316,7 +386,7 @@ def decode_rows(rows):
     return out
 
 
-def fetch_recent(get, puuid, existing, budget, routing="asia", sleep=lambda s: None):
+def fetch_recent(get, puuid, existing, budget, routing="asia", sleep=lambda s: None, year=None):
     """한 사람분 증분 수집. get(url)->응답(status_code, json()) 또는 None.
 
     반환 (recent, used, stopped): used=상세 조회 횟수, stopped=429 등으로 중단 여부.
@@ -324,7 +394,12 @@ def fetch_recent(get, puuid, existing, budget, routing="asia", sleep=lambda s: N
     [v84.42.01b FixCode-0057] gameCreation(ts)이 없는 기존 5열 행도 1회 소급
     백필 대상이라 '아는 판'에서 뺀다 — 429·예산 소진 시 그 회차는 기존 행을
     보존하고 stopped=True 로 즉시 중단해 다음 회차에서 이어서 백필한다.
+    [2027 자동 전환] year 를 주면 그 해(KST 연도) 판만 수집한다 — ids 조회에
+    startTime/endTime 을 붙이고, existing 도 그 해 행만 남긴다(다른 해 행은 제외).
     """
+    if year is not None:
+        year = int(year)
+        existing = [r for r in (existing or []) if row_year(r) == year]
     known_ids = set()
     for row in existing or []:
         try:
@@ -338,6 +413,9 @@ def fetch_recent(get, puuid, existing, budget, routing="asia", sleep=lambda s: N
     for queue in QUEUES:
         url = (f"https://{routing}.api.riotgames.com/lol/match/v5/matches/by-puuid/"
                f"{puuid}/ids?queue={queue}&start=0&count={RECENT_LIMIT}")
+        if year is not None:
+            a, b = year_range_epoch(year)
+            url += f"&startTime={a}&endTime={b}"
         r = get(url)
         if r is None or getattr(r, "status_code", 0) == 429:
             return list(existing or []), 0, True

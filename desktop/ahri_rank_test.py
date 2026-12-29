@@ -3,9 +3,12 @@
 import os
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ahri_rank as A
+
+KST = timezone(timedelta(hours=9))
 
 
 class FakeResp:
@@ -173,6 +176,68 @@ class AhriRankTest(unittest.TestCase):
         self.assertEqual(used, 3)
         self.assertTrue(stopped)
         self.assertEqual(len(recent), 3)
+
+
+class Rollover2027Test(unittest.TestCase):
+    """[2027-01-01 00:00 KST 자동 전환] 슬롯 연도 판정 · 이관(멱등) · 연도 제한 증분 수집."""
+
+    @staticmethod
+    def _row(mid, year, n=0):
+        ts = (A.year_range_epoch(year)[0] + 9 * 3600 + 500 + n) * 1000
+        return [mid, "Ahri", 1, "MIDDLE", int(year), ts]
+
+    def test_slot_years_kst_boundary(self):
+        before = A.slot_years(datetime(2026, 12, 31, 23, 59, 59, tzinfo=KST))
+        after = A.slot_years(datetime(2027, 1, 1, 0, 0, 0, tzinfo=KST))
+        self.assertEqual((before["cur_year"], before["prev_year"], before["rollover"]), (2026, 2025, False))
+        self.assertEqual((after["cur_year"], after["prev_year"], after["rollover"]), (2027, 2026, True))
+        # UTC 2026-12-31 15:00 KST == 2027-01-01 00:00 KST
+        self.assertTrue(A.slot_years(datetime(2026, 12, 31, 15, 0, tzinfo=timezone.utc))["rollover"])
+        self.assertFalse(A.slot_years(datetime(2026, 12, 31, 14, 59, tzinfo=timezone.utc))["rollover"])
+        self.assertTrue(A.slot_years(datetime(2027, 1, 1, 0, 0, 0))["rollover"], "naive 는 KST 로 간주")
+
+    def test_rollover_rows_moves_2026_to_last_and_keeps_2027_in_recent(self):
+        rec = [self._row("KR_1", 2027, 1), self._row("KR_2", 2026, 2), self._row("KR_3", 2025, 3)]
+        last = [self._row("KR_4", 2025, 4), self._row("KR_5", 2026, 5)]
+        nr, nl = A.rollover_rows(rec, last, 2027)
+        self.assertEqual([r[0] for r in nr], ["KR_1"])
+        self.assertEqual({r[0] for r in nl}, {"KR_2", "KR_5"})
+        self.assertTrue(all(A.row_year(r) == 2026 for r in nl))
+        # 멱등 — 두 번째 적용해도 그대로
+        self.assertEqual(A.rollover_rows(nr, nl, 2027), (nr, nl))
+
+    def test_rollover_rows_never_puts_2027_into_last_or_blanks_last(self):
+        last = [self._row("KR_9", 2026, 9)]
+        nr, nl = A.rollover_rows([], last, 2027)
+        self.assertEqual(nr, [])
+        self.assertEqual([r[0] for r in nl], ["KR_9"], "recent 가 비어도 작년JSON 2026 유지")
+        nr, nl = A.rollover_rows([self._row("KR_8", 2027, 8)], last, 2027)
+        self.assertEqual([r[0] for r in nr], ["KR_8"])
+        self.assertEqual([r[0] for r in nl], ["KR_9"], "2027 데이터는 작년JSON 으로 가지 않는다")
+
+    def test_fetch_recent_with_year_bounds_ids_and_filters_existing(self):
+        urls = []
+
+        def get(url):
+            urls.append(url)
+            if "/ids" in url:
+                return FakeResp(200, ["m_new"])
+            return FakeResp(200, {"info": {"gameCreation": (2027 - 1970) * 31557600000, "participants": [
+                {"puuid": "p", "championName": "Ahri", "win": True, "teamPosition": "MIDDLE"}]}})
+
+        existing = [
+            ["m_old", "Lux", 0, "MIDDLE", 2026, (A.year_range_epoch(2026)[0] + 9 * 3600 + 1) * 1000],
+            ["m_x", "Jinx", 1, "BOTTOM", 2025, (A.year_range_epoch(2025)[0] + 9 * 3600 + 1) * 1000],
+        ]
+        recent, used, stopped = A.fetch_recent(get, "p", existing, budget=10, year=2027)
+        a, b = A.year_range_epoch(2027)
+        ids_urls = [u for u in urls if "/ids" in u]
+        self.assertTrue(ids_urls and all(f"startTime={a}&endTime={b}" in u for u in ids_urls),
+                        "연도 지정 시 ids 조회에 startTime/endTime 이 붙는다")
+        self.assertEqual(used, 1)
+        self.assertFalse(stopped)
+        self.assertEqual([r[0] for r in recent], ["m_new"], "다른 해 existing 은 제외")
+        self.assertEqual(A.row_year(recent[0]), 2027)
 
 
 if __name__ == "__main__":

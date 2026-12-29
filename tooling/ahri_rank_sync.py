@@ -8,7 +8,10 @@
 분석기 desktop/squad_analyzer.py 의 update_ahri_ranks() 와 같은 규칙:
   · 소환사명#태그 수집원 = CLASSIC_NORMAL 시트 '소환사명' 열 (사람별 가장 최근 날짜 행)
   · 대상 필터 = CLAN_TIERS(내부티어 보유자) — LINK_ACCOUNT 부계→본계 폴백 포함(tier_of 와 동일)
-  · 수집 = desktop/ahri_rank.py 의 fetch_recent(최근 100판 증분) + fetch_year(작년, 사람당 최대 60건)
+  · 수집 = desktop/ahri_rank.py 의 fetch_recent(최근 100판 증분) · fetch_year(연도 범위)
+  · [2026-12-31 23:59 KST 까지] 올해(cur_year=2026) 데이터만 수집 — 작년(2025) 신규 수집 중단, 예산은 2026 미수집 인원에 집중
+  · [2027-01-01 00:00 KST 자동 전환 · 멱등] 최근100판JSON 의 2026 데이터를 작년JSON 슬롯으로 이관,
+    최근100판JSON 은 2027 슬롯으로 초기화·수집. 이후 매 회차 올해/작년(2026) 슬롯을 균형 배분해 수집
   · 회차당 상세 조회 budget 상한(기본 400, 429 가드) · 사람별 오래 안 갱신된 순 → 예전 3열 행 되채우기 우선
   · 저장 = AHRI_RANK100 탭 [닉네임, PUUID, 갱신, 최근100판JSON, 작년JSON] 5열 전체 덮어쓰기
 
@@ -43,7 +46,9 @@ TIERS_TAB = "CLAN_TIERS"
 LINK_TAB = "LINK_ACCOUNT"
 DEFAULT_BUDGET = 400
 MAX_BUDGET = 5000
-YEAR_PER_PERSON_CAP = 60
+YEAR_PER_PERSON_CAP = 60          # [2027+] 작년 슬롯 사람당 회차 상세 조회 상한(기존 60 유지)
+CUR_YEAR_PER_PERSON_CAP = 60      # [2027+] 올해 슬롯 사람당 회차 상한 — 작년과 균형 배분
+ROLLOVER_YEAR = ahri_rank.ROLLOVER_YEAR   # 2027 — 2027-01-01 00:00 KST 자동 전환 시작
 SLEEP_BETWEEN_PEOPLE = 0.3
 RIOT_ROUTING = "asia"
 AUTH_STATUSES = (401, 403)
@@ -276,17 +281,87 @@ def make_get(key, sleep=time.sleep, getter=None, wait_state=None):
     return lambda url: riot_get(url, headers, sleep=sleep, wait_state=wait_state)
 
 
+def apply_rollover(prev, cur_year):
+    """[2027+ 자동 전환 · 멱등] 기존 모든 행의 최근100판JSON→작년JSON 슬롯을 올해(cur_year) 기준으로 정리한다.
+
+    · 최근100판JSON 의 전년(cur_year-1) 행을 작년JSON 으로 병합(2026→작년 슬롯 이관)
+    · 최근100판JSON 은 올해 행만 남긴다(2027 슬롯으로 초기화)
+    · 이미 이관된 행은 다시 돌려도 그대로(작년JSON 2026 을 2027 데이터·빈 값으로 덮어쓰지 않는다)
+    반환 (out_map, changed_rows).
+    """
+    out, changed = {}, 0
+    for nm, v in (prev or {}).items():
+        v = dict(v or {})
+        rec = list(v.get("recent") or [])
+        last = list(v.get("last") or [])
+        nr, nl = ahri_rank.rollover_rows(rec, last, cur_year)
+        if nr != rec or nl != last:
+            changed += 1
+        v["recent"], v["last"] = nr, nl
+        out[nm] = v
+    return out, changed
+
+
+def collect_balanced(get, puuid, cur_rows, prev_rows, cur_year, prev_year, remaining,
+                     sleep=time.sleep):
+    """[2027+] 한 사람분 — 올해(cur_year) 슬롯과 작년(prev_year) 슬롯에 예산을 균형 배분해 증분 수집.
+
+    · 올해 슬롯: 남은 회차 예산의 절반을 넘지 않게(작년 몫 절반 확보), 사람당 CUR_YEAR_PER_PERSON_CAP 까지
+    · 작년 슬롯: 올해 조회 후 남은 예산에서 사람당 YEAR_PER_PERSON_CAP 까지
+      (작년 슬롯이 이미 100판으로 차 있으면 끝난 해라 더 받을 판이 없어 건너뛴다)
+    반환 (cur_rows, prev_rows, used, rate_stop) — rate_stop=True 는 429/네트워크 중단(그 회차 종료).
+    """
+    cur_rows = list(cur_rows or [])
+    prev_rows = list(prev_rows or [])
+    remaining = max(0, int(remaining))
+    used_total, rate_stop = 0, False
+    need_prev = len(prev_rows) < ahri_rank.RECENT_LIMIT
+
+    if remaining > 0:
+        cur_cap = min(CUR_YEAR_PER_PERSON_CAP, remaining)
+        if need_prev:
+            cur_cap = min(cur_cap, max(1, remaining // 2))
+        cur2, u1, stop1 = ahri_rank.fetch_recent(
+            get, puuid, cur_rows, cur_cap, routing=RIOT_ROUTING, sleep=sleep, year=cur_year)
+        used_total += u1
+        if cur2:
+            cur_rows = cur2
+        # stop1 이고 u1 < cur_cap 이면 상한 소진이 아니라 429/네트워크 중단
+        if stop1 and u1 < cur_cap:
+            return cur_rows, prev_rows, used_total, True
+
+    left = remaining - used_total
+    if need_prev and left > 0:
+        prev_cap = min(YEAR_PER_PERSON_CAP, left)
+        prev2, u2, stop2 = ahri_rank.fetch_year(
+            get, puuid, prev_rows, prev_year, prev_cap, routing=RIOT_ROUTING, sleep=sleep)
+        used_total += u2
+        if prev2:
+            prev_rows = prev2
+        if stop2 and u2 < prev_cap:
+            rate_stop = True
+    return cur_rows, prev_rows, used_total, rate_stop
+
+
 def run_sync(*, targets, rid_map, prev, get, budget=DEFAULT_BUDGET, sleep=time.sleep,
-             out=log, time_str=None):
+             out=log, time_str=None, now=None):
     """대상 목록을 예산 안에서 증분 수집한다(시트 쓰기 없음 — 순수 로직).
 
     get(url) -> 응답(status_code, json()) 또는 None.
-    반환: {"out": {닉: {...}}, "done": int, "used": int, "auth_status": int,
-           "stopped_rate": bool, "rows": 시트에 쓸 2차원 배열 또는 None}
+    now: None 이면 현재 시각. KST datetime(naive 는 KST 로 간주)·epoch 초도 허용 — 연도 경계 판정에 쓴다.
+    반환: {"out": {닉: {...}}, "done": int, "changed": int, "migrated": int, "used": int,
+           "auth_status": int, "stopped_rate": bool, "rows": 시트에 쓸 2차원 배열 또는 None}
     """
     budget = max(0, int(budget))
+    plan = ahri_rank.slot_years(now)
+    cur_year, prev_year, post_rollover = plan["cur_year"], plan["prev_year"], plan["rollover"]
     # 갱신 시각은 분석기(호스트, KST)와 같은 표기 — 러너는 UTC 라 +9h 로 맞춘다
-    time_str = time_str or (lambda: time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600)))
+    if time_str is None:
+        if now is None:
+            time_str = lambda: time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600))
+        else:
+            _fixed = ahri_rank.kst_datetime(now).strftime("%Y-%m-%d %H:%M")
+            time_str = lambda: _fixed
     targets = sort_targets(list(targets or []), prev or {})
     state = {"auth_status": 0}
 
@@ -300,7 +375,13 @@ def run_sync(*, targets, rid_map, prev, get, budget=DEFAULT_BUDGET, sleep=time.s
             state["auth_status"] = st
         return r
 
-    outd = dict(prev or {})
+    if post_rollover:
+        # 2027-01-01 00:00 KST 이후 첫 실행: 시트에 있던 모든 행의 2026 최근 기록을 작년JSON 슬롯으로 이관(멱등)
+        outd, migrated = apply_rollover(prev, cur_year)
+        if migrated:
+            out(f"[ahri-rank] {cur_year} 자동 전환 — 기존 {prev_year} 최근 기록 {migrated}명을 작년 슬롯으로 이관")
+    else:
+        outd, migrated = dict(prev or {}), 0
     used_total, done, changed, account_fail, stopped_rate = 0, 0, 0, 0, False
     for nm in targets:
         if used_total >= budget or state["auth_status"]:
@@ -309,7 +390,8 @@ def run_sync(*, targets, rid_map, prev, get, budget=DEFAULT_BUDGET, sleep=time.s
         if not rr:
             continue
         rid = rr[1]
-        puuid = (prev.get(nm) or {}).get("puuid") or ""
+        base = outd.get(nm) or prev.get(nm) or {}
+        puuid = base.get("puuid") or ""
         if not puuid:
             try:
                 gn, tl = rid.rsplit("#", 1)
@@ -332,32 +414,30 @@ def run_sync(*, targets, rid_map, prev, get, budget=DEFAULT_BUDGET, sleep=time.s
             if not puuid:
                 account_fail += 1
                 continue
-        existing = (prev.get(nm) or {}).get("recent") or []
-        recent, used, stopped = ahri_rank.fetch_recent(
-            _get, puuid, existing, budget - used_total, routing=RIOT_ROUTING, sleep=sleep)
-        used_total += used
-        if state["auth_status"]:
-            break
-        person_used = used
-        # fetch_recent 의 stopped 는 ① 이번 회차 예산 소진 ② 429/네트워크 중단 둘 다 —
-        #   예산이 아직 남았는데 멈췄다면 ②이므로 그 회차를 끝낸다.
-        person_stopped = bool(stopped) and used_total < budget
-        existing_last = (prev.get(nm) or {}).get("last") or []
-        last = existing_last
-        if not stopped and used_total < budget:
-            py = ahri_rank.current_year_kst() - 1
-            last2, used2, stopped2 = ahri_rank.fetch_year(
-                _get, puuid, existing_last, py, min(budget - used_total, YEAR_PER_PERSON_CAP),
-                routing=RIOT_ROUTING, sleep=sleep)
-            used_total += used2
-            person_used += used2
+        existing = list(base.get("recent") or [])
+        existing_last = list(base.get("last") or [])
+        if post_rollover:
+            # 2027+: 최근100판=올해 슬롯, 작년JSON=전년 슬롯 — 두 슬롯을 균형 배분해 수집
+            recent, last, person_used, person_stopped = collect_balanced(
+                _get, puuid, existing, existing_last, cur_year, prev_year,
+                budget - used_total, sleep=sleep)
+            used_total += person_used
             if state["auth_status"]:
                 break
-            if last2:
-                last = last2
-            # stopped2 는 사람당 작년 상한(60)에 닿았을 때도 True — 예산이 남아 있으면 다음 사람도 시도한다.
-            # (진짜 429/네트워크였다면 다음 사람의 ids 조회가 곧바로 멈춰 회차가 끝난다.)
-        if recent or last:
+        else:
+            # 2026-12-31 23:59 KST 까지: 올해(cur_year) 데이터만 수집 — 작년(2025) 신규 수집 중단
+            recent, used, stopped = ahri_rank.fetch_recent(
+                _get, puuid, existing, budget - used_total, routing=RIOT_ROUTING, sleep=sleep,
+                year=cur_year)
+            used_total += used
+            person_used = used
+            if state["auth_status"]:
+                break
+            last = existing_last          # 작년JSON 슬롯은 기존 값 그대로 보존(신규 수집 없음)
+            # fetch_recent 의 stopped 는 ① 회차 예산 소진 ② 429/네트워크 중단 둘 다 —
+            #   예산이 아직 남았는데 멈췄다면 ②이므로 그 회차를 끝낸다.
+            person_stopped = bool(stopped) and used_total < budget
+        if recent or last or nm in outd:
             if person_used > 0 or nm not in (prev or {}):
                 outd[nm] = {"puuid": puuid, "updated": time_str(), "recent": recent, "last": last}
                 done += 1
@@ -365,7 +445,7 @@ def run_sync(*, targets, rid_map, prev, get, budget=DEFAULT_BUDGET, sleep=time.s
                     changed += 1
             else:
                 # 새로 받은 판 없음 — 기존 행(갱신 시각 포함)을 그대로 둔다
-                outd[nm] = {"puuid": puuid, "updated": (prev.get(nm) or {}).get("updated") or "",
+                outd[nm] = {"puuid": puuid, "updated": (base.get("updated") or ""),
                             "recent": recent, "last": last}
         if person_stopped:
             stopped_rate = True
@@ -374,8 +454,8 @@ def run_sync(*, targets, rid_map, prev, get, budget=DEFAULT_BUDGET, sleep=time.s
             sleep(SLEEP_BETWEEN_PEOPLE)
         except Exception:
             pass
-    rows = build_sheet_rows(outd) if changed else None
-    return {"out": outd, "done": done, "changed": changed, "used": used_total,
+    rows = build_sheet_rows(outd) if (changed or migrated) else None
+    return {"out": outd, "done": done, "changed": changed, "migrated": migrated, "used": used_total,
             "auth_status": state["auth_status"], "stopped_rate": stopped_rate,
             "account_fail": account_fail, "rows": rows}
 
@@ -569,7 +649,7 @@ def main(argv=None):
         if result["auth_status"]:
             log(f"❌ Riot API 인증 거절(HTTP {result['auth_status']}) — RIOT_API_KEY 만료/무효로 보입니다. 수집한 사람 0명, 시트 변경 없음.")
             return 2
-        if result["changed"] <= 0 or not result["rows"]:
+        if (result["changed"] <= 0 and result.get("migrated", 0) <= 0) or not result["rows"]:
             if result["stopped_rate"]:
                 log(f"⚠ 429/네트워크로 수집 중단 · 상세 조회 {result['used']}건 · 시트 변경 없음")
                 return 1
@@ -593,7 +673,8 @@ def main(argv=None):
         except Exception as e:
             log(f"❌ {ahri_rank.SHEET_TITLE} 기록 실패: {type(e).__name__}")
             return 1
-        log(f"[ahri-rank] {ahri_rank.SHEET_TITLE} 갱신 {result['done']}명 · 상세 조회 {result['used']}건 · 시트 {len(rows) - 1}행")
+        log(f"[ahri-rank] {ahri_rank.SHEET_TITLE} 갱신 {result['done']}명 · 상세 조회 {result['used']}건 · 시트 {len(rows) - 1}행"
+            + (f" · 전환 이관 {result.get('migrated', 0)}명" if result.get("migrated") else ""))
         if result["stopped_rate"]:
             log("⚠ 회차 중단(429/네트워크) — 남은 인원은 다음 회차에 이어서 수집")
         return 0
