@@ -4,7 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>스해분PRO — SQUAD.GG</title>
-<meta name="description" content="스해분PRO 구독으로 열리는 기능 — 실시간 AI 밴·픽 코칭, 인게임 AI 전략 브리핑, 오브젝트 콜, 보이스 팩 말투."/>
+<meta name="description" content="스해분PRO로 추가로 이용할 수 있는 기능 — 실시간 AI 밴·픽 코칭, 인게임 AI 전략 브리핑, 오브젝트 콜, 보이스 팩 말투."/>
 <script>
 /* 모션 초기 상태 — JS가 없으면 아래 CSS 기본값(정적·전체 표시)으로 동작한다.
    저장된 선택(localStorage) > prefers-reduced-motion 순으로 존중. */
@@ -117,42 +117,37 @@
     transition-delay:var(--rd,0s)}
   html.js.motion-on .reveal.in{opacity:1;transform:none}
 
-  /* Sticky 4단계 스크롤 스토리텔링 (motion ON 일 때만) — motion OFF/JS 없음에서는 4단계가 모두 펼쳐 보인다 */
-  .story-zone{position:relative;margin:0 0 12px;padding-top:8px}
-  .story-sticky{padding:16px 0 8px;display:flex;flex-direction:column;justify-content:center}
-  html.motion-on .story-zone{height:300vh}
-  html.motion-on .story-sticky{position:sticky;top:calc(var(--hd-h, 64px) + 6px);
-    min-height:calc(100vh - var(--hd-h, 64px) - 12px)}
-  .story-head{margin-bottom:18px}
-  .story-head .sec-title{margin-bottom:0}
-  .story-box{background:linear-gradient(160deg,var(--card2),var(--card));
-    border:1px solid rgba(255,255,255,.09);border-radius:24px;padding:24px 22px;
-    box-shadow:0 24px 60px rgba(0,0,0,.42);position:relative;overflow:hidden}
-  .story-dots{display:none;gap:8px;margin-bottom:18px}
-  .story-dot{height:5px;flex:1;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
-  .story-dot i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:999px;transition:width .25s}
-  .story-dot.active i{width:100%}
-  .story-slides{display:flex;flex-direction:column;gap:22px}
-  .story-slide{display:flex;flex-direction:column;gap:2px;padding:4px 0}
-  .story-slide + .story-slide{border-top:1px solid var(--line);padding-top:22px}
-  html.motion-on .story-slides{gap:0;min-height:212px;justify-content:center}
-  html.motion-on .story-slide{display:none;padding:0;border:0}
-  html.motion-on .story-slide.active{display:flex;animation:slideIn .34s cubic-bezier(.22,1,.36,1)}
-  @keyframes slideIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
-  .story-ic{font-size:40px;line-height:1;margin-bottom:12px}
-  .story-tag{display:inline-block;width:fit-content;font-size:12px;font-weight:800;
+  /* ✨ 추가 기능 안내 — 기능별 예시 화면 카드 */
+  .feats{display:grid;gap:16px;margin-top:28px}
+  .feat{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:center;
+    background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid rgba(255,255,255,.09);
+    border-radius:24px;padding:24px 24px 24px 28px;box-shadow:0 24px 60px rgba(0,0,0,.42)}
+  .feat.flip{grid-template-columns:340px minmax(0,1fr)}
+  .feat.flip .feat-shot{order:-1}
+  .feat-body{min-width:0}
+  .feat-ic{font-size:36px;line-height:1;margin-bottom:12px}
+  .feat-tag{display:inline-block;width:fit-content;font-size:12px;font-weight:800;
     padding:4px 10px;border-radius:999px;background:rgba(49,130,246,.16);color:#93c5fd;margin-bottom:10px;
     border:1px solid rgba(49,130,246,.28)}
-  .story-slide h3{margin:0 0 8px;font-size:clamp(22px,5vw,30px);font-weight:800;letter-spacing:-.6px}
-  .story-slide p{margin:0;font-size:15.5px;color:var(--sub);line-height:1.62;max-width:640px}
-  .story-nav{display:none;gap:8px;margin-top:18px;flex-wrap:wrap}
-  .story-pill{font-size:12.5px;font-weight:700;padding:8px 12px;border-radius:10px;
-    border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--sub);cursor:pointer;min-height:38px;
-    transition:background .16s,border-color .16s,color .16s}
-  .story-pill.on{background:rgba(49,130,246,.2);border-color:rgba(49,130,246,.5);color:#fff}
-  .story-pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  html.motion-on .story-dots{display:flex}
-  html.motion-on .story-nav{display:flex}
+  .feat-body h3{margin:0 0 10px;font-size:clamp(21px,4vw,28px);font-weight:800;letter-spacing:-.5px}
+  .feat-body p{margin:0;font-size:15.5px;color:var(--sub);line-height:1.66;max-width:560px}
+  .feat-body p b{color:var(--txt);font-weight:700}
+  .feat-shot{margin:0;border-radius:16px;overflow:hidden;border:1px solid var(--line);
+    background:#0b0e14;box-shadow:0 16px 40px rgba(0,0,0,.42)}
+  .feat-shot img{display:block;width:100%;height:auto}
+  .feat-shot figcaption{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+    padding:9px 12px;border-top:1px solid var(--line);background:rgba(15,17,21,.55);
+    font-size:11.5px;color:var(--mut);line-height:1.45;text-align:center}
+  .shot-badge{font-size:10.5px;font-weight:800;letter-spacing:.2px;padding:2px 8px;border-radius:999px;
+    color:#ffd584;background:rgba(224,164,55,.13);border:1px solid rgba(224,164,55,.42);white-space:nowrap}
+  .feat.wide{grid-template-columns:minmax(0,1fr);gap:20px;padding:26px 28px 24px}
+  .feat.wide .feat-body p{max-width:680px}
+  @media(max-width:760px){
+    .feat,.feat.flip,.feat.wide{grid-template-columns:minmax(0,1fr);gap:18px;padding:20px 18px 18px}
+    .feat.flip .feat-shot{order:0}
+    .feat-shot{width:100%;max-width:340px;margin:0 auto}
+    .feat.wide .feat-shot{max-width:none}
+  }
 
   /* 🎧 보이스 팩 카드 — 재생버튼을 크고 눈에 띄게 */
   .voice-list{display:grid;gap:14px;margin-top:26px}
@@ -328,58 +323,75 @@
     <a class="btn btn-primary" href="#trial">🎁 7일 무료 체험</a>
     <a class="btn btn-ghost" href="analyzer.html">스해분 다운로드 →</a>
   </div>
-  <a class="scroll-cue" href="#story">스크롤하면 장면이 휙휙 넘어가요 <span aria-hidden="true">↓</span></a>
+  <a class="scroll-cue" href="#features">추가로 이용할 수 있는 기능 보기 <span aria-hidden="true">↓</span></a>
 </section>
 
 <div class="wrap">
 
-  <!-- Sticky 4단계 스크롤 스토리텔링 -->
-  <section class="story-zone" id="story" aria-label="PRO로 열리는 기능">
-    <div class="story-sticky">
-      <div class="story-head reveal">
-        <div class="sec-kicker">PRO로 열리는 기능</div>
-        <h2 class="sec-title">스크롤에 맞춰<br>기능이 하나씩 열립니다</h2>
-      </div>
-      <div class="story-box reveal" style="--rd:.06s">
-        <div class="story-dots" id="sdots" aria-hidden="true">
-          <div class="story-dot active"><i></i></div>
-          <div class="story-dot"><i></i></div>
-          <div class="story-dot"><i></i></div>
-          <div class="story-dot"><i></i></div>
+  <!-- 추가 기능 안내 — 기능별 예시 화면 -->
+  <section class="sec" id="features" aria-label="스해분PRO로 추가로 이용할 수 있는 기능">
+    <div class="sec-head reveal">
+      <div class="sec-kicker">스해분PRO 추가 기능</div>
+      <h2 class="sec-title">스해분PRO를 구독하면<br>이런 기능을 추가로 이용할 수 있어요</h2>
+      <p class="sec-desc">밴픽부터 인게임까지 — 클랜 내전 기록을 읽는 <b>AI 코치</b>가 함께해요. 아래 화면은 실제 분석기 화면에 데모 데이터를 넣어 만든 <b>예시 화면</b>이에요.</p>
+    </div>
+    <div class="feats">
+
+      <article class="feat reveal">
+        <div class="feat-body">
+          <div class="feat-ic" aria-hidden="true">🎯</div>
+          <div class="feat-tag">STEP 01 · 밴픽</div>
+          <h3>실시간 AI 밴·픽 코칭</h3>
+          <p>밴·픽 차례마다 클랜 내전 기록을 읽은 추천을 롤 화면 옆 <b>고스트밴픽왕</b> 패널에 바로 띄워요. 상대 5명이 확정되면 밴 추천·픽 추천이 갱신되고, 포지션별·적팀 멤버별로도 걸러 볼 수 있어요.</p>
         </div>
-        <div class="story-slides" id="sslides">
-          <article class="story-slide active" data-i="0">
-            <div class="story-ic" aria-hidden="true">🎯</div>
-            <div class="story-tag">STEP 01 · 밴픽</div>
-            <h3>실시간 AI 밴·픽 코칭</h3>
-            <p>밴·픽 차례마다 클랜 내전 기록을 읽은 추천을 롤 화면에 바로 띄웁니다.</p>
-          </article>
-          <article class="story-slide" data-i="1">
-            <div class="story-ic" aria-hidden="true">🎙</div>
-            <div class="story-tag">STEP 02 · 인게임</div>
-            <h3>인게임 AI 전략 브리핑</h3>
-            <p>게임 시작, 내 챔피언과 맞라이너의 라인전 상성(바텀은 2:2 네 챔피언)을 읽고 음성으로 짚어줍니다.</p>
-          </article>
-          <article class="story-slide" data-i="2">
-            <div class="story-ic" aria-hidden="true">⏱</div>
-            <div class="story-tag">STEP 03 · 판 흐름</div>
-            <h3>판 흐름 오브젝트 콜</h3>
-            <p>글로벌 골드 격차와 양 팀 조합 특성을 감지해, 드래곤·유충·전령·바론 교전 전술을 한 마디로 알려줍니다.</p>
-          </article>
-          <article class="story-slide" data-i="3">
-            <div class="story-ic" aria-hidden="true">🗣</div>
-            <div class="story-tag">STEP 04 · 보이스 팩</div>
-            <h3>보이스 팩 말투 적용</h3>
-            <p>기본(하윤)·아리·Heeッ·겨울 — 고른 보이스에 맞춰 말투까지 바뀝니다.</p>
-          </article>
+        <figure class="feat-shot">
+          <img src="assets/pro/pro_banpick.webp" width="720" height="1268" loading="lazy" decoding="async" alt="스해분PRO 고스트밴픽왕 밴 추천 패널 예시 화면">
+          <figcaption><span class="shot-badge">예시 화면</span> 실제 분석기 · 고스트밴픽왕 '밴 추천' 패널 (데모 데이터)</figcaption>
+        </figure>
+      </article>
+
+      <article class="feat flip reveal">
+        <div class="feat-body">
+          <div class="feat-ic" aria-hidden="true">🎙</div>
+          <div class="feat-tag">STEP 02 · 인게임</div>
+          <h3>인게임 AI 전략 브리핑</h3>
+          <p>게임이 시작되면 내 챔피언과 맞라이너의 라인전 상성(바텀은 2:2 네 챔피언)을 읽고 음성으로 짚어줘요.</p>
         </div>
-        <div class="story-nav" id="snav">
-          <button class="story-pill on" type="button" data-i="0">🎯 밴·픽</button>
-          <button class="story-pill" type="button" data-i="1">🎙 전략 브리핑</button>
-          <button class="story-pill" type="button" data-i="2">⏱ 오브젝트 콜</button>
-          <button class="story-pill" type="button" data-i="3">🗣 보이스 팩</button>
+        <figure class="feat-shot">
+          <img src="assets/pro/pro_briefing.webp" width="720" height="944" loading="lazy" decoding="async" alt="인게임 AI 전략 브리핑 예시 화면 — 바텀 2대2 라인전 상성과 아리 보이스 브리핑 문장">
+          <figcaption><span class="shot-badge">예시 화면</span> 실제 브리핑 예시 문장으로 구성한 안내용 화면</figcaption>
+        </figure>
+      </article>
+
+      <article class="feat reveal">
+        <div class="feat-body">
+          <div class="feat-ic" aria-hidden="true">⏱</div>
+          <div class="feat-tag">STEP 03 · 판 흐름</div>
+          <h3>판 흐름 오브젝트 콜</h3>
+          <p>글로벌 골드 격차와 양 팀 조합 특성을 감지해, 드래곤·유충·전령·바론 교전 전술을 한 마디로 알려줘요. <b>브리핑</b> 탭에서 다음 콜과 남은 시간도 한눈에 보여요.</p>
         </div>
-      </div>
+        <figure class="feat-shot">
+          <img src="assets/pro/pro_objective.webp" width="720" height="1234" loading="lazy" decoding="async" alt="스해분PRO 고스트밴픽왕 브리핑 탭 예시 화면 — 바위게·용·유충·전령·바론 브리핑 일정">
+          <figcaption><span class="shot-badge">예시 화면</span> 실제 분석기 · 고스트밴픽왕 '브리핑' 탭 (데모 데이터)</figcaption>
+        </figure>
+      </article>
+
+      <article class="feat wide reveal">
+        <div class="feat-body">
+          <div class="feat-ic" aria-hidden="true">🗣</div>
+          <div class="feat-tag">STEP 04 · 보이스 팩</div>
+          <h3>보이스 팩 말투 적용</h3>
+          <p>기본(하윤)·아리·Heeッ·겨울 — 설정에서 고른 보이스에 맞춰 말투까지 바뀌어요.</p>
+        </div>
+        <figure class="feat-shot">
+          <picture>
+            <source media="(max-width:760px)" srcset="assets/pro/pro_voice_m.webp" width="902" height="642">
+            <img src="assets/pro/pro_voice.webp" width="1440" height="509" loading="lazy" decoding="async" alt="스해분PRO 설정 음성·브리핑 화면 예시 — 보이스 팩 기본(하윤)·아리·Heeッ·겨울 선택">
+          </picture>
+          <figcaption><span class="shot-badge">예시 화면</span> 실제 분석기 · 설정 &gt; 음성·브리핑 '보이스 팩' (데모 데이터)</figcaption>
+        </figure>
+      </article>
+
     </div>
   </section>
 
@@ -589,11 +601,6 @@
   var header = document.querySelector('header');
   var pbar = document.getElementById('pbar');
   var orb1 = document.getElementById('orb1'), orb2 = document.getElementById('orb2');
-  var story = document.getElementById('story');
-  var slides = Array.prototype.slice.call(document.querySelectorAll('.story-slide'));
-  var dots = Array.prototype.slice.call(document.querySelectorAll('#sdots .story-dot'));
-  var pills = Array.prototype.slice.call(document.querySelectorAll('#snav .story-pill'));
-  var cur = 0;
 
   function isMotionOn(){ return root.classList.contains('motion-on'); }
   function setHeaderVar(){
@@ -605,27 +612,6 @@
   window.addEventListener('resize', function(){ setHeaderVar(); requestScroll(); });
   if(window.ResizeObserver && header){ try{ new ResizeObserver(setHeaderVar).observe(header); }catch(e){} }
 
-  /* ── Sticky 4단계 스크롤 스토리텔링 ── */
-  function setSlide(idx){
-    idx = Math.max(0, Math.min(slides.length - 1, idx));
-    if(idx === cur) return;
-    cur = idx;
-    slides.forEach(function(s, i){ s.classList.toggle('active', i === idx); });
-    dots.forEach(function(d, i){ d.classList.toggle('active', i <= idx); });
-    pills.forEach(function(p, i){ p.classList.toggle('on', i === idx); });
-  }
-  pills.forEach(function(p){
-    p.addEventListener('click', function(){
-      if(!isMotionOn() || !story) return;
-      var i = Number(p.getAttribute('data-i')) || 0;
-      var top = story.getBoundingClientRect().top + window.scrollY;
-      var total = story.offsetHeight - window.innerHeight;
-      if(total > 0){
-        window.scrollTo({ top: Math.max(0, top + total * ((i + 0.5) / slides.length)), behavior: 'smooth' });
-      }
-    });
-  });
-
   /* ── 상단 진행바 · 오브 패럴랙스 ── */
   function onScroll(){
     var max = document.documentElement.scrollHeight - window.innerHeight;
@@ -635,14 +621,6 @@
     var y = window.scrollY;
     if(orb1) orb1.style.translate = '0 ' + (y * 0.14) + 'px';
     if(orb2) orb2.style.translate = '0 ' + (-y * 0.1) + 'px';
-    if(story && slides.length){
-      var r = story.getBoundingClientRect();
-      var total = story.offsetHeight - window.innerHeight;
-      if(total > 0){
-        var prog = Math.min(0.9999, Math.max(0, -r.top / total));
-        setSlide(Math.floor(prog * slides.length));
-      }
-    }
   }
   var ticking = false;
   function requestScroll(){
