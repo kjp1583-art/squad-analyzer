@@ -508,6 +508,12 @@ class Icon:
 
 
 def _default_cache_dir():
+    try:
+        import platform_compat as _PC
+        if _PC.IS_MAC:
+            return os.path.join(_PC.cache_dir(), "lolps_cache")
+    except Exception:
+        pass
     base = os.environ.get("APPDATA") or os.path.expanduser("~/.squad_analyzer")
     return os.path.join(base, "SquadAnalyzer", "lolps_cache")
 
@@ -956,13 +962,15 @@ _FONT_DIRS = [
     "/usr/share/fonts/opentype/noto",
     "/usr/share/fonts/truetype/noto",
     "/System/Library/Fonts",
+    "/System/Library/Fonts/Supplemental",   # [PR1 mac] AppleGothic.ttf 가 여기에 있다
+    "/Library/Fonts",
 ]
 _FONT_FILES = {
     True: ("malgunbd.ttf", "malgun.ttf", "NotoSansCJKkr-Bold.otf", "NotoSansCJKkr-Regular.otf",
            "NanumGothicBold.ttf", "NanumGothic.ttf", "NotoSansKR-Bold.otf", "NotoSansCJK-Bold.ttc",
-           "AppleSDGothicNeo-Bold.ttf", "AppleSDGothicNeo.ttf"),
+           "AppleSDGothicNeo-Bold.ttf", "AppleSDGothicNeo.ttf", "AppleGothic.ttf"),
     False: ("malgun.ttf", "NotoSansCJKkr-Regular.otf", "NanumGothic.ttf", "NotoSansKR-Regular.otf",
-            "NotoSansCJK-Regular.ttc", "AppleSDGothicNeo.ttf"),
+            "NotoSansCJK-Regular.ttc", "AppleSDGothicNeo.ttf", "AppleGothic.ttf"),
 }
 _font_cache = {}
 _font_path_cache = {}

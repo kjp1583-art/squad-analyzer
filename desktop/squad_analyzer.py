@@ -1,5 +1,15 @@
 import os
 import sys
+# 🩺 [PR1 macOS] --self-check [OUT] — GUI 없이 번들·경로·런타임을 점검하고 곧바로 끝난다.
+#    .app 은 stdout 이 없어 결과를 파일(OUT)에 쓴다. tkinter·winreg·requests 를 import 하기 전에 실행해
+#    Tk 가 없는 CI 컨테이너(리눅스)에서도 점검이 살아 있게 한다.
+if any(str(_a) == "--self-check" or str(_a).startswith("--self-check=") for _a in sys.argv[1:]):
+    try:
+        import platform_compat as _selfcheck_pc
+    except Exception as _sce:
+        print("self_check=0\nerror=platform_compat import: %s: %s" % (type(_sce).__name__, _sce), flush=True)
+        raise SystemExit(1)
+    _selfcheck_pc.run_self_check_from_argv(sys.argv)   # 결과 기록 후 SystemExit(0/1)
 import base64
 import math
 import time
@@ -12,7 +22,10 @@ import gspread
 import threading
 import subprocess
 import tempfile
-import winreg
+try:
+    import winreg          # Windows 부팅 자동실행(Run 키) 전용 — macOS·리눅스에는 없다
+except ImportError:
+    winreg = None
 import webbrowser
 import re
 import json
@@ -26,6 +39,7 @@ from oauth2client.service_account import ServiceAccountCredentials
 from io import BytesIO
 import ctypes
 import theme  # [디자인 토큰] 웹 :root와 동일 팔레트 (DESIGN.md)
+import platform_compat as PC   # 🍎 [PR1] OS 어댑터 — Windows 동작은 기존 그대로 위임
 try:   # 🖥 [2026-12-16 하이브리드 2트랙] 웹 화면이 먹을 상태 어댑터(순수 표준 라이브러리 — 창 필요 없음)
     import ui_state
 except Exception:
@@ -132,28 +146,50 @@ attend_lock = threading.Lock()                   # 큐 상태(order/maktan) 일�
 
 def get_discord_user_id():
     """로컬 디스코드 클라이언트(IPC)에서 현재 로그인 유저의 디스코드ID를 읽음. 실패 시 None.
-       (디스코드 켜져있으면 팝업/로그인 없이 바로 ID 획득 — 롤닉↔디스코드 자동매핑용)"""
+       (디스코드 켜져있으면 팝업/로그인 없이 바로 ID 획득 — 롤닉↔디스코드 자동매핑용)
+       [PR1 mac] Windows 는 명명 파이프(파일 open), macOS 는 $TMPDIR/discord-ipc-N AF_UNIX 소켓."""
     import struct, json as _json
-    for i in range(10):
-        path = r'\\.\pipe\discord-ipc-' + str(i)
+    payload = _json.dumps({"v": 1, "client_id": DISCORD_IPC_CLIENT_ID}).encode('utf-8')
+    frame = struct.pack('<II', 0, len(payload)) + payload
+    for path in PC.discord_ipc_paths():
+        f = None
         try:
-            f = open(path, 'r+b', 0)
-        except Exception:
-            continue
-        try:
-            payload = _json.dumps({"v": 1, "client_id": DISCORD_IPC_CLIENT_ID}).encode('utf-8')
-            f.write(struct.pack('<II', 0, len(payload)) + payload); f.flush()
-            head = f.read(8)
-            if len(head) < 8:
-                f.close(); continue
-            _op, length = struct.unpack('<II', head)
-            data = f.read(length); f.close()
+            if PC.IS_WIN:
+                f = open(path, 'r+b', 0)
+                f.write(frame); f.flush()
+                head = f.read(8)
+                if len(head) < 8:
+                    f.close(); continue
+                _op, length = struct.unpack('<II', head)
+                data = f.read(length); f.close(); f = None
+            else:
+                # macOS — AF_UNIX 소켓(open() 불가). 기존 struct 프레임을 그대로 재사용한다
+                import socket as _socket
+                s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
+                s.settimeout(1.0)
+                try:
+                    s.connect(path)
+                    s.sendall(frame)
+                    head = s.recv(8)
+                    if len(head) < 8:
+                        s.close(); continue
+                    _op, length = struct.unpack('<II', head)
+                    chunks, need = [], int(length)
+                    while need > 0:
+                        part = s.recv(min(65536, need))
+                        if not part: break
+                        chunks.append(part); need -= len(part)
+                    data = b"".join(chunks)
+                finally:
+                    try: s.close()
+                    except Exception: pass
             resp = _json.loads(data.decode('utf-8'))
             user = (resp.get("data", {}) or {}).get("user")
             if user and user.get("id"):
                 return str(user["id"])
         except Exception:
-            try: f.close()
+            try:
+                if f: f.close()
             except Exception: pass
     return None
 DOCUMENT_ID = '10j2QBdXiyL0_UGKLMDcndieXD7jeMGxVHqH3nj6gJnU'
@@ -164,33 +200,18 @@ _LOL_LOCKFILE_CACHE = None
 def _find_lol_lockfile():
     """롤 설치 드라이브가 C:가 아니어도(D:, E: 등) lockfile을 찾는다.
     1순위: RiotClientInstalls.json(%ProgramData%) — 실제 설치경로가 담긴 공식 메타파일.
-    2순위: 흔한 드라이브 문자 폴백. 한번 찾으면 캐시(설치경로가 세션 중 바뀌지 않으므로)."""
+    2순위: 흔한 드라이브 문자 폴백. 한번 찾으면 캐시(설치경로가 세션 중 바뀌지 않으므로).
+    [PR1 mac] 후보 계산은 platform_compat 에 위임 — macOS 는 /Users/Shared 메타 + /Applications 번들 경로."""
     global _LOL_LOCKFILE_CACHE
     if _LOL_LOCKFILE_CACHE and os.path.exists(_LOL_LOCKFILE_CACHE):
         return _LOL_LOCKFILE_CACHE
-    candidates = []
-    try:
-        meta_path = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "Riot Games", "RiotClientInstalls.json")
-        if os.path.exists(meta_path):
-            with open(meta_path, "r", encoding="utf-8") as f:
-                meta = json.load(f)
-            for k in (meta.get("associated_client") or {}).keys():
-                candidates.append(os.path.normpath(k))
-    except Exception: pass
-    candidates.append(LOL_PATH)
-    for drive in "CDEFG":
-        candidates.append(f"{drive}:\\Riot Games\\League of Legends")
-    seen = set()
-    for base in candidates:
-        if base in seen: continue
-        seen.add(base)
-        lf = os.path.join(base, "lockfile")
-        if os.path.exists(lf):
-            _LOL_LOCKFILE_CACHE = lf
-            return lf
+    lf = PC.find_lol_lockfile()
+    if lf:
+        _LOL_LOCKFILE_CACHE = lf
+        return lf
     return None
 
-CONFIG_DIR = os.path.join(os.environ.get('APPDATA', ''), 'SquadAnalyzer')
+CONFIG_DIR = PC.app_support_dir()
 CONFIG_FILE = os.path.join(CONFIG_DIR, 'config.json')
 
 gui_lock = threading.Lock()
@@ -382,7 +403,7 @@ def invalidate_sheet_cache(title):
 def load_config():
     # [2026-09-27 사장님 지시] 부팅 숨김 대기(windows_startup) 기본 켜짐 — 이게 켜져 있어야 롤을 켤 때(lol_auto_show) 분석기가 같이 뜬다.
     #   설정에서 직접 끈 사람은 config.json 에 false 가 남아 그대로 유지된다.
-    default_cfg = {"windows_startup": True, "lol_auto_show": True, "minimize_to_tray": False,
+    default_cfg = {"windows_startup": bool(PC.IS_WIN), "lol_auto_show": True, "minimize_to_tray": False,
                    "pos_view_default": True,   # [v82.37] 대기실 모스트 표시 기본값(True=현재포지션)
                    "show_synergy": True,       # 🧩 우측 시너지 3칸(고승률·역시너지·천적) 표시
                    "show_lolps_card": True,    # 🖥 [v83.94] 챔피언 선택 후 lol.ps 템트리 카드(기본 켬 = 기존 동작)
@@ -1610,9 +1631,8 @@ def _open_called_picker(root):
 
 # 🗒️ [2026-07-29] 콘솔 없는 창 모드로 빌드돼 print 기록이 통째로 버려지고 있었다.
 #    문제 추적이 불가능해서(사장님이 로그를 볼 방법이 없었음) 실행 폴더의 파일로 남긴다.
-LOG_PATH = os.path.join(
-    os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__)),
-    "analyzer_log.txt")
+LOG_PATH = PC.log_file_path(frozen=getattr(sys, "frozen", False), exe=sys.executable,
+                            script=os.path.abspath(__file__))
 
 
 class _TeeLog:
@@ -1656,6 +1676,8 @@ def startup_registered():
     """부팅 자동실행에 실제로 등록돼 있는 명령줄. 없으면 None.
        [2026-08-12 사장님 제보 '체크해둬도 작동을 안 한다'] 지금까지 등록 성공/실패를 확인할
        방법이 없었다 — 실패해도 except 로 삼키고 체크박스만 켜진 채로 남았다."""
+    if not PC.IS_WIN or winreg is None:
+        return None
     try:
         k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _STARTUP_KEY, 0, winreg.KEY_READ)
         try: v, _t = winreg.QueryValueEx(k, "SquadAnalyzer"); return v
@@ -1669,6 +1691,8 @@ def startup_cmdline():
 
 def toggle_windows_startup(enabled):
     """부팅 시 자동실행 등록/해제. 반환 (성공, 설명) — 실패를 더 이상 조용히 삼키지 않는다."""
+    if not PC.IS_WIN or winreg is None:
+        return False, "macOS 미지원(부팅 자동 실행은 Windows 전용)"
     want = startup_cmdline() if enabled else None
     try:
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _STARTUP_KEY, 0, winreg.KEY_SET_VALUE)
@@ -2288,7 +2312,12 @@ _HDR_MIG_DONE = set()  # 🧱 [v81.72] 시트별 헤더 자동생성 시도 1회
 
 def _auto_update_off_reason():
     """🧪 [2026-12-16] 자동 업데이트를 꺼야 하는 이유(테스트 빌드 표식 · --no-update · SQUAD_NO_UPDATE).
-       켜 둬도 되면 None. 정식 릴리스 zip 에는 표식이 없으므로 항상 None → 자동 업데이트 정상."""
+       켜 둬도 되면 None. 정식 릴리스 zip 에는 표식이 없으므로 항상 None → 자동 업데이트 정상.
+       [PR1 mac] macOS 는 Windows zip 교체 업데이터를 아예 쓰지 않는다(킬스위치 오작동·100MB 재다운로드 방지)."""
+    if PC.IS_MAC:
+        return "macOS 자동 업데이트 미지원(PR3에서 새 버전 안내로 대체)"
+    if not PC.IS_WIN:
+        return "%s 자동 업데이트 미지원" % sys.platform
     if update_guard is not None:
         try:
             return update_guard.reason()
@@ -3421,7 +3450,7 @@ def load_claude_key():
        [v81.75] 메모장이 붙이는 '.txt.txt', 대소문자, 흔한 설치 경로까지 폭넓게 탐색(사장님 '키 넣었는데 안 됨' 대응)."""
     base = os.path.dirname(os.path.abspath(sys.argv[0]))
     names = ["claude_key.txt", "claude_key.txt.txt", "claude_key", "CLAUDE_KEY.txt"]
-    dirs = [base, os.path.join(base, ".."), r"C:\SquadAnalyzer", os.path.expanduser("~\\Desktop"),
+    dirs = [base, os.path.join(base, ".."), r"C:\SquadAnalyzer", os.path.join(os.path.expanduser("~"), "Desktop"),
             os.path.expanduser("~"), os.getcwd()]
     cands = [resource_path("claude_key.txt")]
     for d in dirs:
@@ -5802,11 +5831,9 @@ def _virtual_screen(w):
        winfo_screenwidth() 는 **주 모니터**만 알려준다 — 롤을 보조 모니터에 띄워 두면
        클라 좌표(가상 데스크톱 기준, 음수일 수도 있다)와 어긋나 오버레이가 엉뚱한 데로 끌려간다."""
     try:
-        import ctypes
-        g = ctypes.windll.user32.GetSystemMetrics
-        vx, vy, vw, vh = g(76), g(77), g(78), g(79)      # SM_(XY|CXCY)VIRTUALSCREEN
-        if vw > 0 and vh > 0: return (int(vx), int(vy), int(vw), int(vh))
-    except Exception: pass
+        return PC.virtual_screen_rect(w)
+    except Exception:
+        pass
     return (0, 0, w.winfo_screenwidth(), w.winfo_screenheight())
 
 def _ovl_clamp(w, x, y):
@@ -10017,6 +10044,7 @@ def _resize_wait_ms(base_ms):
 
 def UF(size, weight="normal", family="Malgun Gothic"):
     """이름 있는 폰트를 돌려준다(같은 조합은 재사용). 배율이 바뀌면 여기 등록된 폰트가 전부 따라간다."""
+    family = PC.resolve_font_family(family)   # [PR1 mac] 맑은 고딕→Apple SD Gothic Neo · Consolas→Menlo
     key = (family, int(size), weight)
     f = _UI_FONTS.get(key)
     if f is None:
@@ -14326,44 +14354,31 @@ def _ingame_objective_tick(game_id=None, blue=None, red=None, game_seq=0, phase=
 
 
 def _brief_mci_play(path, vol=None):
-    """Windows 내장 MCI 로 mp3 직접 재생(ffmpeg 불필요). 재생이 끝날 때까지 이 스레드에서 기다린다.
-       [v84.17] vol(0~100, 없으면 설정 brief_volume) 적용 · 0 이면 재생하지 않고 '재생한 셈'(True)."""
+    """브리핑 mp3 재생 — Windows 는 내장 MCI, macOS 는 afplay(volume). 재생이 끝날 때까지 이 스레드에서 기다린다.
+       [v84.17] vol(0~100, 없으면 설정 brief_volume) 적용 · 0 이면 재생하지 않고 '재생한 셈'(True).
+       [PR1 mac] 실제 재생은 platform_compat.play_audio_wait 에 위임(Windows MCI 본문은 그대로 옮겼다)."""
     _pct = _voice_vol("brief_volume", vol)
     if _pct <= 0: return True
     try:
-        winmm = ctypes.windll.winmm
-        winmm.mciSendStringW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p]
-        winmm.mciSendStringW.restype = ctypes.c_uint
-        with _BRIEF_GUARD:
-            _BRIEF_TAG[0] += 1
-            alias = f"ib{os.getpid() % 10000}_{_BRIEF_TAG[0] % 1000}"
-        def cmd(text):
-            return winmm.mciSendStringW(text, None, 0, None)
-        err = cmd(f'open "{path}" type mpegvideo alias {alias}')
-        if err:   # mpegvideo 별칭이 없는 구성 — 확장자로 열기
-            err = cmd(f'open "{path}" alias {alias}')
-        if err:
-            print(f"[brief] MCI open 실패(code {err}) — 음성 생략", flush=True)
-            return False
-        try:
-            _mci_set_volume(cmd, alias, _pct)
-            cmd(f"play {alias} wait")
-        finally:
-            cmd(f"close {alias}")
-        try: _voice_play_bump()          # 🎙 [v84.03] 브리핑 클립 실제 재생 카운트
-        except Exception: pass
-        return True
+        ok = bool(PC.play_audio_wait(path, _pct / 100.0))
     except Exception as e:
-        print(f"[brief] MCI 재생 실패(무시): {type(e).__name__} {e}", flush=True)
+        print(f"[brief] 재생 실패(무시): {type(e).__name__} {e}", flush=True)
+        ok = False
+    if not ok:
+        if not PC.IS_WIN:
+            print("[brief] 음성 재생 실패 — 음성 생략", flush=True)
         return False
+    try: _voice_play_bump()          # 🎙 [v84.03] 브리핑 클립 실제 재생 카운트
+    except Exception: pass
+    return True
 
 def _speak_neural_tts(text, vol=None):
     """edge-tts 로 mp3 생성 → MCI 로 재생 → 임시파일 삭제. 실패는 조용히 False(크래시·루프 정지 금지).
        vol(0~100) — 없으면 설정 brief_volume(종전 그대로). [2026-12-17] 아리 프리셋 미니맵·오브젝트 볼륨용."""
     txt = re.sub(r"\s+", " ", str(text or "")).strip()
     if not txt: return False
-    if os.name != "nt":
-        print("[brief] Windows 가 아니어서 음성 재생 생략", flush=True)
+    if not PC.HAS_AUDIO:
+        print("[brief] 이 OS 에서는 음성 재생을 지원하지 않아 생략", flush=True)
         return False
     tmp = None
     try:
@@ -14816,8 +14831,7 @@ def _winrate_audio_line(voice, pct):
 
 
 def _winrate_audio_cache_dir():
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "SquadAnalyzer", "winrate_audio")
+    return os.path.join(PC.cache_dir(), "winrate_audio")
 
 
 def _winrate_audio_lock(filename):
@@ -18344,41 +18358,11 @@ class TierAdminWindow(tk.Toplevel):
                 messagebox.showerror("티어 관리", "삭제 실패 (목록에 없거나 시트 오류).")
 
 def _process_running(exe_name):
-    """그 exe 가 돌고 있나 — ctypes 프로세스 열람(수 밀리초, 프로세스 생성 없음).
+    """그 exe 가 돌고 있나 — Windows: ctypes Toolhelp(수 밀리초, 프로세스 생성 없음), macOS: pgrep -x.
        [v83.96] 예전 stealth_monitor 는 3초마다 `tasklist` 를 subprocess 로 띄워 확인했다 —
        저사양 PC에서 3초마다 30~40MB 프로세스를 새로 만드는 비용이 계속 CPU·디스크를 먹었다.
-       읽을 수 없으면 None(호출부가 창 존재로 판단)."""
-    try:
-        from ctypes import wintypes
-        k = ctypes.windll.kernel32
-        class _PROCESSENTRY32W(ctypes.Structure):
-            _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
-                        ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_void_p),
-                        ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
-                        ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
-                        ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
-        k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-        k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
-        k.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
-        k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
-        k.CloseHandle.argtypes = [wintypes.HANDLE]
-        snap = k.CreateToolhelp32Snapshot(0x00000002, 0)   # TH32CS_SNAPPROCESS
-        if not snap or int(snap) == -1:
-            return None
-        try:
-            ent = _PROCESSENTRY32W(); ent.dwSize = ctypes.sizeof(ent)
-            target = str(exe_name or "").lower()
-            ok = k.Process32FirstW(snap, ctypes.byref(ent))
-            while ok:
-                if str(ent.szExeFile or "").lower() == target:
-                    return True
-                ok = k.Process32NextW(snap, ctypes.byref(ent))
-            return False
-        finally:
-            try: k.CloseHandle(snap)
-            except Exception: pass
-    except Exception:
-        return None
+       읽을 수 없으면 None(호출부가 창 존재로 판단). [PR1 mac] platform_compat 에 위임."""
+    return PC.process_running(exe_name)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -18566,7 +18550,10 @@ def _si_kill(k, pids):
 
 def _single_instance_acquire():
     """단일 인스턴스 잠금. 이미 떠 있으면 위 규칙대로 그 창을 불러오거나 정리한다.
-       이번 실행이 이어서 켜져야 하면 반환하고, 끝나야 하면 여기서 프로세스를 끝낸다."""
+       이번 실행이 이어서 켜져야 하면 반환하고, 끝나야 하면 여기서 프로세스를 끝낸다.
+       [PR1 mac] macOS 는 flock(instance.lock) + AF_UNIX(instance.sock 'show' 신호) 로 대체한다."""
+    if PC.IS_MAC:
+        return PC.single_instance_acquire(lock_dir=CONFIG_DIR, stealth=("--stealth" in sys.argv))
     try:
         k = _si_k32()
     except Exception as e:
@@ -18622,6 +18609,8 @@ def _single_instance_acquire():
 
 def _si_take_show_request():
     """화면 스레드에서 부른다: '창 띄워' 신호가 와 있으면 True(그리고 응답 신호를 보낸다)."""
+    if PC.IS_MAC:
+        return PC.take_show_request()
     try:
         if not _SI.get("show"): return False
         k = _si_k32()
@@ -18693,7 +18682,13 @@ def _dpi_aware_process():
     except Exception: pass
 
 def _lock_tk_scaling_100(root):
-    """Tk 의 포인트→픽셀 환산을 100% 배율 값으로 고정한다(윈도우 배율 무시)."""
+    """Tk 의 포인트→픽셀 환산을 100% 배율 값으로 고정한다(Windows 배율 무시).
+       [PR1 mac] 윈도우(windowingsystem == win32)에서만 적용 — macOS aqua 는 DPI 보정이 없고 고정하면 글자가 작아진다."""
+    try:
+        if str(root.tk.call("tk", "windowingsystem")).lower() != "win32":
+            return
+    except Exception:
+        pass
     try: root.tk.call("tk", "scaling", UI_TK_SCALING_100)
     except Exception: pass
 
@@ -18706,10 +18701,9 @@ def _lock_tk_scaling_100(root):
 #   · 웹 모드가 안 되면(모듈·런타임·창 생성 실패) 조용히 tkinter 로 내려간다 — 앱이 죽지 않는다.
 # =========================================================================
 def _web_screen_size():
-    """창 크기 계산용 화면 크기 — 웹 모드에는 Tk 루트가 없다(윈도우 API 로 읽는다)."""
+    """창 크기 계산용 화면 크기 — 웹 모드에는 Tk 루트가 없다(Windows API / NSScreen). [PR1 mac] adapter."""
     try:
-        _u = ctypes.windll.user32
-        return int(_u.GetSystemMetrics(0) or 0) or 1920, int(_u.GetSystemMetrics(1) or 0) or 1080
+        return PC.screen_size()
     except Exception:
         return 1920, 1080
 
@@ -21453,6 +21447,10 @@ def _web_restart():
             if sys.platform.startswith("win"):
                 subprocess.Popen("timeout /t 3 /nobreak >nul & " + _cmd, shell=True,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            elif PC.IS_MAC and getattr(sys, "frozen", False):
+                # [PR1 mac] 동결 .app 은 번들을 open -na 로 다시 연다(내부 실행파일을 직접 띄우면 창이 번들 밖에서 돈다)
+                _bundle = PC.app_bundle_path() or _exe
+                subprocess.Popen(["/usr/bin/open", "-na", _bundle] + (["--args"] + list(_args) if _args else []))
             else:
                 subprocess.Popen("sleep 3; " + _cmd, shell=True)
         except Exception as _re:
@@ -21582,7 +21580,7 @@ def create_graphic_ui():
         while True:
             try:
                 is_running = _process_running("LeagueClient.exe")
-                if is_running is None:      # 프로세스 열람이 막힌 환경 — 클라 창 유무로 대신 판단(프로세스 생성 없음)
+                if is_running is None and PC.IS_WIN:   # 프로세스 열람이 막힌 환경 — 클라 창 유무로 대신 판단(프로세스 생성 없음)
                     try:
                         is_running = bool(ctypes.windll.user32.FindWindowW("RCLIENT", None))
                     except Exception:
@@ -22242,7 +22240,8 @@ def create_graphic_ui():
         try:
             if not os.path.exists(LOG_PATH):
                 messagebox.showinfo("로그", "아직 기록이 없습니다."); return
-            os.startfile(LOG_PATH)
+            if not PC.open_path(LOG_PATH):
+                messagebox.showerror("로그", f"열지 못했습니다: {LOG_PATH}")
         except Exception as e:
             messagebox.showerror("로그", f"열지 못했습니다: {e}\n\n경로: {LOG_PATH}")
     # 🗒 로그(_open_log)는 메뉴에서 뺐다 — 함수 정의는 보존.
@@ -22626,7 +22625,10 @@ def create_graphic_ui():
     def _body_cover(bx, by, bw, bh):
         """[v84.12] 고정한 본문 위에 '지금 화면을 찍은 그림 한 장'을 덮는다 — Windows 는 창이 커질/줄어들 때마다
            안쪽 창(위젯) 수백 개를 전부 다시 그려 한 걸음 200ms 가 들었다. 그림 한 장으로 덮으면 밑의 위젯은
-           가려져 그리지 않는다. 찍기에 실패하면 덮지 않고 고정만 한다(그래도 동작은 같다)."""
+           가려져 그리지 않는다. 찍기에 실패하면 덮지 않고 고정만 한다(그래도 동작은 같다).
+           [PR1 mac] macOS 는 Retina 2x 로 크기가 어긋나고 화면 기록(TCC) 권한 프롬프트가 뜨므로 아예 부르지 않는다."""
+        if not PC.IS_WIN:
+            return
         try:
             from PIL import ImageGrab
             x0, y0 = root.winfo_rootx() + bx, root.winfo_rooty() + by
@@ -22995,7 +22997,7 @@ def create_graphic_ui():
                 # 🎨 기본 tk.Scrollbar 는 Windows 회색 → ttk 다크 스크롤바로 교체
                 sb = ttk.Scrollbar(box, orient="vertical", style="Vertical.TScrollbar"); sb.pack(side="right", fill="y")
                 if _REPORT_WIN.get("font") is None:   # 전용 폰트 — UF() 공용 폰트는 본체 창 배율을 따라 작은 화면에서 6~7pt로 줄어든다
-                    try: _REPORT_WIN["font"] = tkfont.Font(family="Malgun Gothic", size=10)
+                    try: _REPORT_WIN["font"] = tkfont.Font(family=PC.resolve_font_family("Malgun Gothic"), size=10)
                     except Exception: _REPORT_WIN["font"] = UF(10)
                 txt = tk.Text(box, wrap="word", width=58, fg=theme.TEXT,
                               font=_REPORT_WIN["font"], yscrollcommand=sb.set, **theme.hairline(theme.BG, focus=theme.LINE))
@@ -23364,7 +23366,7 @@ def create_graphic_ui():
             _hide_to_tray()
         else:
             _tray_quit()
-    if APP_CONFIG.get("minimize_to_tray", False):   # 설정 켜진 경우에만 트레이 아이콘 생성
+    if PC.IS_WIN and APP_CONFIG.get("minimize_to_tray", False):   # 설정 켜진 경우에만 트레이 아이콘 생성(PR1 mac: pystray 메인스레드 제약으로 끔)
         try:
             import pystray
             from pystray import Menu as _TMenu, MenuItem as _TItem
@@ -24216,7 +24218,7 @@ class ClanSettingsWindow(tk.Toplevel):
         # 🎨 ttk 위젯(체크박스·콤보)을 다크 테마로 — 스타일 함수는 theme.py 한 곳에 있다
         theme.apply_ttk_theme(self, font=UF(10))
 
-        self.var_startup = tk.BooleanVar(value=APP_CONFIG.get("windows_startup", True))
+        self.var_startup = tk.BooleanVar(value=APP_CONFIG.get("windows_startup", os.name == "nt"))
         self.var_lol_auto = tk.BooleanVar(value=APP_CONFIG.get("lol_auto_show", True))
         self.var_tray = tk.BooleanVar(value=APP_CONFIG.get("minimize_to_tray", False))
         self.var_posview = tk.BooleanVar(value=APP_CONFIG.get("pos_view_default", True))   # [v82.37]
@@ -24230,14 +24232,15 @@ class ClanSettingsWindow(tk.Toplevel):
 
         # ── 실행·창 ─────────────────────────────────────────────
         g = self._section(body_frame, "실행 · 창")
-        _c, _r, _b = self._card(g, "부팅 시 숨김 자동 실행", "백그라운드에서 조용히 대기합니다.", self.var_startup)
-        # 🔎 [2026-08-12] 체크박스는 '내 의도'일 뿐이고 실제로 등록됐는지는 별개다 — 진짜 상태를 그대로 보여준다
-        _reg = startup_registered()
-        _same = (_reg == startup_cmdline())
-        tk.Label(_b,
-                 text=("✅ 현재 등록됨" if _same else (f"⚠️ 등록값이 지금 실행 파일과 다릅니다 — {_reg}" if _reg else "⛔ 현재 등록 안 됨")),
-                 bg=theme.BG_CARD, fg=(theme.SUCCESS if _same else (theme.WARN if _reg else theme.LOSE)),
-                 font=UF(9), wraplength=380, justify="left").pack(anchor="w", pady=(2, 0))
+        if os.name == "nt":   # [PR1 mac] 부팅 자동 실행(Run 키)은 Windows 전용 — 맥에서는 이 카드를 숨긴다
+            _c, _r, _b = self._card(g, "부팅 시 숨김 자동 실행", "백그라운드에서 조용히 대기합니다.", self.var_startup)
+            # 🔎 [2026-08-12] 체크박스는 '내 의도'일 뿐이고 실제로 등록됐는지는 별개다 — 진짜 상태를 그대로 보여준다
+            _reg = startup_registered()
+            _same = (_reg == startup_cmdline())
+            tk.Label(_b,
+                     text=("✅ 현재 등록됨" if _same else (f"⚠️ 등록값이 지금 실행 파일과 다릅니다 — {_reg}" if _reg else "⛔ 현재 등록 안 됨")),
+                     bg=theme.BG_CARD, fg=(theme.SUCCESS if _same else (theme.WARN if _reg else theme.LOSE)),
+                     font=UF(9), wraplength=380, justify="left").pack(anchor="w", pady=(2, 0))
         self._card(g, "롤 켜지면 자동으로 띄우기", "숨어 있는 분석기를 화면에 띄웁니다. 부팅 자동 실행과 함께 켜 주세요.", self.var_lol_auto)
         self._card(g, "닫기(X) 시 트레이로", "끄면 X로 완전히 종료합니다. (재시작 후 적용)", self.var_tray)
         # 🖥 [23차 id 287] 창 크기 프리셋 5개 — 선택 즉시(저장 시) 적용, 재시작 후에도 유지
@@ -24518,7 +24521,7 @@ class ClanSettingsWindow(tk.Toplevel):
             if _voice_pack_key() != _pack_was:
                 _push_versions_async(force=True)   # 🎙 [v84.09] 보이스팩이 바뀌면 VERSIONS D열에 바로 반영
         except Exception: pass
-        _ok, _detail = toggle_windows_startup(val_start)
+        _ok, _detail = toggle_windows_startup(val_start) if os.name == "nt" else (True, "")
         _root_for_theme = self.master
         self.destroy()
         if _theme_changed:
@@ -24533,7 +24536,7 @@ class ClanSettingsWindow(tk.Toplevel):
                                    "부팅 시 자동 실행을 " + ("등록" if val_start else "해제") + "하지 못했습니다.\n\n"
                                    + _detail + "\n\n백신·보안 프로그램이 시작프로그램 등록을 막는 경우가 많습니다. "
                                    "예외로 등록하거나, 시작프로그램 폴더에 바로가기를 직접 넣어 주세요.")
-        elif val_auto and not val_start:
+        elif os.name == "nt" and val_auto and not val_start:
             messagebox.showinfo("확인해 주세요",
                                 "'롤 켜질 때 자동 팝업'만 켜져 있습니다.\n\n"
                                 "이 기능은 이미 실행 중인 분석기를 화면에 띄우는 것이라, 분석기가 꺼져 있으면 "
@@ -24705,15 +24708,16 @@ if __name__ == "__main__":
     except Exception: pass
     threading.Thread(target=_ui_watchdog_loop, daemon=True).start()
 
-    if APP_CONFIG.get("windows_startup"):
-        # 설치 위치를 옮기거나 재설치하면 등록된 경로가 옛 경로로 남아 조용히 실패한다 — 매 시작 시 맞춘다
-        _cur = startup_registered()
-        if _cur != startup_cmdline():
-            print(f"[startup] 등록값 불일치 — 재등록합니다 (이전: {_cur})", flush=True)
-        toggle_windows_startup(True)
-    else:
-        _cur = startup_registered()
-        if _cur: print(f"[startup] 설정은 꺼져 있는데 레지스트리에 남아 있음 — 정리 {_cur}", flush=True); toggle_windows_startup(False)
+    if PC.IS_WIN:   # [PR1 mac] Run 키 자동 실행 동기화는 Windows 전용
+        if APP_CONFIG.get("windows_startup"):
+            # 설치 위치를 옮기거나 재설치하면 등록된 경로가 옛 경로로 남아 조용히 실패한다 — 매 시작 시 맞춘다
+            _cur = startup_registered()
+            if _cur != startup_cmdline():
+                print(f"[startup] 등록값 불일치 — 재등록합니다 (이전: {_cur})", flush=True)
+            toggle_windows_startup(True)
+        else:
+            _cur = startup_registered()
+            if _cur: print(f"[startup] 설정은 꺼져 있는데 레지스트리에 남아 있음 — 정리 {_cur}", flush=True); toggle_windows_startup(False)
         
     threading.Thread(target=auto_updater_engine, daemon=True).start()
     threading.Thread(target=announce_patch_if_updated, daemon=True).start()   # 신버전 패치노트 웹훅 알림(호스트 1회)

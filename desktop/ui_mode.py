@@ -23,6 +23,8 @@ import subprocess
 import threading
 import webbrowser
 
+import platform_compat as PC   # 🍎 [PR1] OS 어댑터(표준 라이브러리만 사용 — tkinter·webview 없음)
+
 MODE_WEB = "web"
 MODE_LOW = "low"
 MODE_CHOICES = ((MODE_WEB, "일반 모드 (웹 UI)"), (MODE_LOW, "저사양 모드 (tkinter)"))
@@ -167,7 +169,17 @@ def import_webview():
 
 
 def webview2_runtime():
-    """Windows Edge WebView2 런타임 설치 여부 → (True/False/None, 설명). None = 이 환경에서 확인 불가."""
+    """웹 화면 런타임 준비 여부 → (True/False/None, 설명). None = 이 환경에서 확인 불가.
+       Windows: Edge WebView2 설치 여부. macOS: pywebview 의 Cocoa/WKWebView 백엔드(pyobjc) 확인."""
+    if PC.IS_MAC:
+        try:
+            import importlib.util
+            missing = [n for n in ("objc", "Cocoa", "WebKit") if importlib.util.find_spec(n) is None]
+        except Exception as e:
+            return None, "pyobjc-check-failed: %s" % type(e).__name__
+        if missing:
+            return False, "no-pyobjc"
+        return True, "pyobjc"
     if not sys.platform.startswith("win"):
         return None, "windows-only"
     try:
@@ -350,14 +362,8 @@ def clean_settings(patch):
 
 # ── JS 브리지 ─────────────────────────────────────────────────────────
 def _clipboard_windows(text):
-    """Windows 클립보드 — clip.exe 로 넣는다(Tk 창을 새로 만들지 않는다)."""
-    try:
-        p = subprocess.Popen(["clip"], stdin=subprocess.PIPE, shell=False,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        p.communicate(text.encode("utf-16-le", "ignore"))
-        return p.returncode == 0
-    except Exception:
-        return False
+    """Windows 클립보드 — clip.exe 로 넣는다(Tk 창을 새로 만들지 않는다). [PR1 mac] platform_compat 위임."""
+    return PC.clipboard_copy(text, platform="win32")
 
 
 class WebApi:
@@ -380,7 +386,7 @@ class WebApi:
         self._action_fn = action_fn
         # 🎮 [22차 id 276·277] 팀초대·호출자초대·내전진행·팀뽑선정 — 이름+인자로 코어 기능을 부른다
         self._core_fn = core_fn
-        self._clipboard_fn = clipboard_fn or (_clipboard_windows if sys.platform.startswith("win") else None)
+        self._clipboard_fn = clipboard_fn or PC.clipboard_copy
         self._open_fn = open_fn or webbrowser.open
         self._restart_fn = restart_fn
         self._log_fn = log_fn
@@ -712,10 +718,7 @@ GHOST_OVERLAY_H = 640
 def _virtual_desktop():
     """가상 데스크톱 영역 (x, y, w, h) — 보조 모니터 음수 좌표 포함. 실패 시 주 모니터."""
     try:
-        import ctypes
-        u = ctypes.windll.user32
-        x, y = int(u.GetSystemMetrics(-76)), int(u.GetSystemMetrics(77))
-        w, h = int(u.GetSystemMetrics(78)), int(u.GetSystemMetrics(79))
+        x, y, w, h = PC.virtual_screen_rect()
         if w > 0 and h > 0:
             return x, y, w, h
     except Exception:
@@ -872,6 +875,10 @@ def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", wi
             window.events.loaded += lambda: on_ready(window)
     except Exception:
         pass
+    if ghost_overlay and PC.IS_MAC:
+        # [PR1 mac] pywebview create_window 를 백그라운드 스레드에서 부르면 AppKit 메인스레드 위반으로 죽는다
+        # → macOS 에서는 고스트 오버레이를 끈다(PR3에서 메인스레드 마샬링으로 복구).
+        ghost_overlay = None
     if ghost_overlay:
         # [v84.45.31b FixCode-0149] loaded 콜백(별도 스레드)에서 컨트롤러 시작
         def _start_overlay(_w=window):
