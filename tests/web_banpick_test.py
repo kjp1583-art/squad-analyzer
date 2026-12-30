@@ -13,11 +13,17 @@
   H 검색·라인 필터 — '아트'·초성 'ㅇㅌㄹㅅ' 로 아트록스 · 정글 필터 49명
   I DDragon 폴백 — 외부 요청을 막아도 내장 목록으로 173명 동작(콘솔 오류 0)
   J 모바일 390 — 첫 화면·진행 중·완료 모두 가로 넘침 0
+  K 시네마틱 컷인 — BAN(흑백 스플래시·BANNED 스탬프·1.3~1.6초 자동 닫힘·클릭 즉시 닫힘) · PICK(풀컬러·팀 색 테두리)
+                · 연출 ON/OFF 토글(localStorage) · prefers-reduced-motion · 효과음 토글/볼륨 · 외부 오디오 0건
+  L HUD — 턴 표시줄 캡션·강조색 · 20턴 타임라인(썸네일·현재 칸) · // SELECTED 프리뷰·확정 버튼 · 밴 없음(건너뛰기·해시 보존)
+  M 방 만들기(로비) — 규칙·Bo1/3/5·타이머 → 바로 시작 · #room 주소
+  N 레이아웃 — 1280×800 · 1600×900 한 화면 · 390 컷인/로비 가로 넘침 0 · 이모지 0 · 콘솔 오류 0
 """
 import os
 import re
 import sys
 import threading
+import time
 import urllib.request
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -68,6 +74,17 @@ EMO_JS = """() => {
 }"""
 
 fails = []
+SHOT_DIR = os.environ.get("BANPICK_SHOT_DIR", "")
+
+
+def shot(pg, name):
+    if not SHOT_DIR:
+        return
+    try:
+        os.makedirs(SHOT_DIR, exist_ok=True)
+        pg.screenshot(path=os.path.join(SHOT_DIR, name))
+    except Exception as e:
+        print("  (shot failed: %s)" % e)
 
 
 def ok(cond, msg):
@@ -423,6 +440,299 @@ def main():
             ok(len(errs) == 0, "390 콘솔 오류 0 %s" % errs[:2])
             pg.close()
             ctxm.close()
+
+            # ── K 시네마틱 밴/픽 컷인 ─────────────────────────────────
+            print("[K] 시네마틱 밴/픽 컷인")
+            ctxh = b.new_context(viewport={"width": 1600, "height": 900})
+            pg, errs = open_page(ctxh, url)
+            pg.wait_for_timeout(1200 if net else 600)
+            shot(pg, "01_board_initial_1600x900.png")
+            k0 = pg.evaluate("""() => ({
+              fx: document.querySelector('#fxBtn').getAttribute('aria-pressed'),
+              sfx: document.querySelector('#sfxBtn').getAttribute('aria-pressed'),
+              vol: document.querySelector('#sfxVol').value,
+              cutHidden: document.querySelector('#cutin').hidden,
+              audio: document.querySelectorAll('audio,video').length,
+            })""")
+            ok(k0["fx"] == "true" and k0["sfx"] == "true" and k0["vol"] == "70", "연출·효과음 토글 기본 ON · 볼륨 기본값")
+            ok(k0["cutHidden"] and k0["audio"] == 0, "첫 화면 컷인 숨김 · 오디오 요소 0")
+            ok(pg.evaluate("() => !/\\.(mp3|wav|ogg|m4a)([\\\"'?]|$)/i.test(document.documentElement.innerHTML)"), "외부 오디오 파일 참조 0건 (Web Audio 합성)")
+
+            click_champ(pg, "Darius")
+            pg.wait_for_timeout(480)
+            ci = pg.evaluate("""() => {
+              const el = document.querySelector('#cutin'), card = document.querySelector('#cutinCard'), img = document.querySelector('#cutinImg');
+              const r = card.getBoundingClientRect();
+              return { hidden: el.hidden, kind: el.dataset.kind, side: el.dataset.side, w: Math.round(r.width), h: Math.round(r.height),
+                src: img.getAttribute('src'),
+                stamp: document.querySelector('#cutinStamp').textContent.replace(/\\s+/g, ' ').trim(),
+                name: document.querySelector('#cutinName').textContent,
+                cap: document.querySelector('#cutinCap').textContent,
+                banFilled: document.querySelectorAll('.slot.ban.filled').length,
+                filter: getComputedStyle(img).filter,
+                natural: img.naturalWidth };
+            }""")
+            ok(not ci["hidden"] and ci["kind"] == "ban" and ci["side"] == "blue", "밴 확정 → BAN 컷인 표시")
+            ok(ci["banFilled"] == 1, "컷인 표시 중에도 슬롯은 즉시 반영")
+            ok(ci["src"] == "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/Darius_0.jpg", "세로 로딩 스플래시 URL 로드 (%s)" % ci["src"])
+            ok(abs(ci["w"] - 300) <= 2 and abs(ci["h"] - 500) <= 2, "컷인 카드 300×500 (%dx%d)" % (ci["w"], ci["h"]))
+            ok("SYSTEM_BAN" in ci["stamp"] and "BANNED" in ci["stamp"] and "LOCKED OUT" in ci["stamp"] and "블루팀" in ci["stamp"], "BANNED 스탬프 문구 (%s)" % ci["stamp"])
+            ok("grayscale" in ci["filter"], "밴 스플래시 흑백 처리 (%s)" % ci["filter"])
+            ok(ci["name"] == "다리우스" and "BAN" in ci["cap"], "컷인 하단 이름·캡션 (%s / %s)" % (ci["name"], ci["cap"]))
+            if net:
+                ok(ci["natural"] > 0, "밴 스플래시 이미지 실제 로드 (%dpx)" % ci["natural"])
+            shot(pg, "04_cutin_ban_1600x900.png")
+            tclose = time.time()
+            pg.wait_for_function("() => document.querySelector('#cutin').hidden", timeout=3000)
+            dt = time.time() - tclose + 0.48
+            ok(1.15 <= dt <= 1.75, "컷인 자동 닫힘 1.3~1.6초 (약 %.2f초)" % dt)
+
+            # 클릭 즉시 닫기 + 픽 컷인
+            click_champ(pg, "Ahri")
+            pg.wait_for_timeout(120)
+            ok(pg.evaluate("() => !document.querySelector('#cutin').hidden && document.querySelector('#cutin').dataset.side === 'red'"), "레드 밴도 컷인 표시")
+            pg.click("#cutinCard")
+            pg.wait_for_timeout(80)
+            ok(pg.evaluate("() => document.querySelector('#cutin').hidden"), "컷인 카드를 클릭하면 즉시 닫힌다")
+            for cid in ["Jinx", "Lulu", "Zed", "LeeSin"]:
+                click_champ(pg, cid)
+                pg.wait_for_timeout(40)
+                pg.evaluate("() => window.BANPICK.cutin.close()")
+            pg.wait_for_timeout(60)
+            ok(state(pg)["bansFilled"] == 6, "밴 6개 완료 → 픽 차례로 진입")
+            click_champ(pg, "Viego")
+            pg.wait_for_timeout(130)
+            ci2 = pg.evaluate("""() => {
+              const el = document.querySelector('#cutin'), card = document.querySelector('#cutinCard'), img = document.querySelector('#cutinImg');
+              const r = card.getBoundingClientRect();
+              return { hidden: el.hidden, kind: el.dataset.kind, side: el.dataset.side, w: Math.round(r.width), h: Math.round(r.height),
+                src: img.getAttribute('src'), filter: getComputedStyle(img).filter,
+                stamp: getComputedStyle(document.querySelector('#cutinStamp')).display,
+                name: document.querySelector('#cutinName').textContent, cap: document.querySelector('#cutinCap').textContent,
+                border: getComputedStyle(card).borderTopColor, picksFilled: document.querySelectorAll('.slot.pick.filled').length };
+            }""")
+            ok(not ci2["hidden"] and ci2["kind"] == "pick" and ci2["side"] == "blue", "픽 확정 → PICK 컷인 표시")
+            ok(ci2["src"].endswith("/img/champion/loading/Viego_0.jpg") and ci2["filter"] == "none", "픽 컷인은 풀컬러 로딩 스플래시")
+            ok(ci2["stamp"] == "none" and ci2["name"] == "비에고" and "PICK" in ci2["cap"], "픽 컷인 문구 (%s / %s)" % (ci2["name"], ci2["cap"]))
+            ok(ci2["border"] == "rgb(34, 211, 238)", "블루 픽 테두리 네온 시안 (%s)" % ci2["border"])
+            ok(ci2["picksFilled"] == 1, "픽 슬롯 즉시 반영")
+            shot(pg, "05_cutin_pick_1600x900.png")
+            pg.click("#cutinCard")
+            pg.wait_for_timeout(60)
+
+            # 연출 OFF → 건너뛰기 · localStorage 저장
+            pg.click("#fxBtn")
+            pg.wait_for_timeout(80)
+            ok(pg.get_attribute("#fxBtn", "aria-pressed") == "false" and pg.evaluate("() => localStorage.getItem('sqgg_bp_fx')") == "0", "연출 OFF 토글 · localStorage 저장")
+            click_champ(pg, "Nami")
+            pg.wait_for_timeout(100)
+            ok(pg.evaluate("() => document.querySelector('#cutin').hidden") and state(pg)["picksFilled"] == 2, "연출 OFF — 컷인 없이 즉시 슬롯 반영")
+            pg.reload(wait_until="domcontentloaded")
+            pg.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pg.wait_for_timeout(500)
+            ok(pg.get_attribute("#fxBtn", "aria-pressed") == "false", "새로고침 후에도 연출 OFF 유지")
+            pg.click("#fxBtn")
+            pg.wait_for_timeout(60)
+            ok(pg.evaluate("() => localStorage.getItem('sqgg_bp_fx')") == "1", "연출 ON 복원 · 저장")
+            # 효과음 토글 · 볼륨
+            pg.click("#sfxBtn")
+            pg.wait_for_timeout(60)
+            ok(pg.get_attribute("#sfxBtn", "aria-pressed") == "false" and pg.evaluate("() => localStorage.getItem('sqgg_bp_sfx')") == "0", "효과음 음소거 토글 · 저장")
+            pg.click("#sfxBtn")
+            pg.wait_for_timeout(60)
+            ok(pg.evaluate("() => localStorage.getItem('sqgg_bp_sfx')") == "1", "효과음 다시 켜기")
+            pg.eval_on_selector("#sfxVol", "el => { el.value = 35; el.dispatchEvent(new Event('input', {bubbles: true})); }")
+            pg.wait_for_timeout(60)
+            ok(pg.evaluate("() => localStorage.getItem('sqgg_bp_vol')") == "35" and pg.evaluate("() => Math.round(BANPICK.sfx.volume()*100)") == 35, "효과음 볼륨 슬라이더 · 저장")
+            pg.eval_on_selector("#sfxVol", "el => { el.value = 70; el.dispatchEvent(new Event('input', {bubbles: true})); }")
+            ok(len(errs) == 0, "컷인·토글 콘솔 오류 0 %s" % errs[:2])
+            pg.close()
+            ctxh.close()
+
+            # prefers-reduced-motion 존중
+            ctxr = b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+            pg, errs = open_page(ctxr, url)
+            click_champ(pg, "Aatrox")
+            pg.wait_for_timeout(150)
+            ok(pg.evaluate("() => document.querySelector('#cutin').hidden") and state(pg)["bansFilled"] == 1, "prefers-reduced-motion — 컷인 건너뛰고 즉시 반영")
+            ok(len(errs) == 0, "reduced-motion 콘솔 오류 0 %s" % errs[:2])
+            pg.close()
+            ctxr.close()
+
+            # ── L HUD · 타임라인 · 프리뷰/확정 · 밴 없음 ─────────────────
+            print("[L] HUD · 20턴 타임라인 · 선택 프리뷰")
+            ctxl = b.new_context(viewport={"width": 1600, "height": 900})
+            pg, errs = open_page(ctxl, url)
+            pg.wait_for_timeout(800)
+            l0 = pg.evaluate("""() => ({
+              turn: document.querySelector('#app').dataset.turn,
+              cap: document.querySelector('#turnCap').textContent,
+              now: document.querySelector('#turnNow').textContent.trim(),
+              badge: document.querySelector('#ruleBadge').textContent,
+              cells: document.querySelectorAll('#tlTrack .tl-cell').length,
+              groups: [...document.querySelectorAll('#tlTrack .tl-lbl')].map(e => e.textContent),
+              cur: [...document.querySelectorAll('#tlTrack .tl-cell.cur')].map(e => e.dataset.i),
+              tlW: Math.round(document.querySelector('#timeline').getBoundingClientRect().width),
+              vw: window.innerWidth,
+              cols: getComputedStyle(document.querySelector('#champGrid')).gridTemplateColumns.split(' ').length,
+              noBan: !document.querySelector('#noBanBtn').hidden,
+              confirmDisabled: document.querySelector('#confirmBtn').disabled,
+              selName: document.querySelector('#selName').textContent,
+            })""")
+            ok(l0["turn"] == "blue" and l0["cap"] == "// BLUE_SIDE · BAN 01" and "블루팀 1밴 차례" in l0["now"], "턴 표시줄 캡션·현재 턴 (%s / %s)" % (l0["cap"], l0["now"]))
+            ok(l0["badge"] == "표준", "규칙 배지 표준")
+            ok(l0["cells"] == 20 and l0["groups"] == ["BAN 1", "PICK 1", "BAN 2", "PICK 2"], "타임라인 20칸 · BAN 1/PICK 1/BAN 2/PICK 2 그룹")
+            ok(l0["cur"] == ["0"] and l0["tlW"] >= l0["vw"] - 1, "첫 턴 칸 강조 · 타임라인 풀폭 (%dpx)" % l0["tlW"])
+            ok(l0["cols"] == 10, "데스크톱 챔피언 그리드 10열 (%d)" % l0["cols"])
+            ok(l0["noBan"] and l0["confirmDisabled"] and l0["selName"] == "선택 대기", "밴 턴: '밴 없음' 노출 · 확정 버튼 비활성")
+
+            pg.hover('#champGrid .champ[data-champ="Aatrox"]')
+            pg.wait_for_timeout(120)
+            l1 = pg.evaluate("""() => ({ name: document.querySelector('#selName').textContent,
+              btn: document.querySelector('#confirmBtn').textContent, dis: document.querySelector('#confirmBtn').disabled,
+              has: document.querySelector('#selIco').classList.contains('has') })""")
+            ok(l1["name"] == "아트록스" and l1["btn"] == "블루팀 1밴 확정" and not l1["dis"] and l1["has"], "호버 → // SELECTED 프리뷰 + '블루팀 1밴 확정' 활성 (%s / %s)" % (l1["name"], l1["btn"]))
+            pg.click("#confirmBtn")
+            pg.wait_for_timeout(100)
+            ok(pg.evaluate("() => BANPICK.state().sets[0].bans.blue[0]") == "Aatrox", "확정 버튼으로 밴 확정")
+            pg.evaluate("() => window.BANPICK.cutin.close()")
+            pg.wait_for_timeout(60)
+            l2 = pg.evaluate("""() => ({ turn: document.querySelector('#app').dataset.turn,
+              cap: document.querySelector('#turnCap').textContent,
+              cellFilled: document.querySelector('#tlTrack .tl-cell[data-i="0"]').classList.contains('filled'),
+              cellSrc: document.querySelector('#tlTrack .tl-cell[data-i="0"] img').getAttribute('src'),
+              cur: [...document.querySelectorAll('#tlTrack .tl-cell.cur')].map(e => e.dataset.i),
+              slotSrc: document.querySelector('.slot.ban[data-side="blue"][data-idx="0"] img').getAttribute('src') })""")
+            ok(l2["turn"] == "red" and l2["cap"] == "// RED_SIDE · BAN 01", "다음 턴 레드 — 강조색·캡션 전환 (%s)" % l2["cap"])
+            ok(l2["cellFilled"] and "Aatrox.png" in l2["cellSrc"] and l2["cur"] == ["1"], "타임라인 진행 칸에 초상화 썸네일 · 현재 칸 이동")
+            ok(l2["slotSrc"] and "Aatrox.png" in l2["slotSrc"], "팀 보드 밴 슬롯 초상화")
+
+            # 밴 없음
+            pg.click("#noBanBtn")
+            pg.wait_for_timeout(100)
+            l3 = pg.evaluate("""() => ({ sk: BANPICK.state().sets[0].skips.red[0], cell: document.querySelector('#tlTrack .tl-cell[data-i="1"]').classList.contains('skip'),
+              cur: [...document.querySelectorAll('#tlTrack .tl-cell.cur')].map(e => e.dataset.i),
+              slot: document.querySelector('.slot.ban[data-side="red"][data-idx="0"]').classList.contains('skipped'),
+              hash: BANPICK.decodeState(BANPICK.shareUrl().split('#b=')[1]).sets[0].skips.red[0] })""")
+            ok(l3["sk"] and l3["cell"] and l3["slot"] and l3["cur"] == ["2"], "밴 없음 — 건너뛰기 슬롯/타임라인 표시 · 다음 턴 진행")
+            ok(l3["hash"] is True, "밴 없음 상태도 공유 해시에 보존")
+            pg.click("#undoBtn")
+            pg.wait_for_timeout(100)
+            ok(pg.evaluate("() => BANPICK.state().sets[0].skips.red[0]") is False and pg.evaluate("() => [...document.querySelectorAll('#tlTrack .tl-cell.cur')].map(e => e.dataset.i)") == ["1"], "되돌리기로 밴 없음 취소")
+
+            # 진행 중 화면 (밴 6개 후 픽 차례)
+            for cid in ["Ahri", "Jinx", "Lulu", "Zed", "LeeSin"]:
+                click_champ(pg, cid)
+                pg.wait_for_timeout(30)
+                pg.evaluate("() => window.BANPICK.cutin.close()")
+            pg.wait_for_timeout(60)
+            pg.hover('#champGrid .champ[data-champ="Darius"]')
+            pg.wait_for_timeout(150)
+            l4 = pg.evaluate("""() => ({
+              cap: document.querySelector('#turnCap').textContent,
+              now: document.querySelector('#turnNow').textContent.trim(),
+              btn: document.querySelector('#confirmBtn').textContent,
+              noBanHidden: document.querySelector('#noBanBtn').hidden,
+              activePick: [...document.querySelectorAll('.slot.pick.active')].map(s => s.dataset.side + ':' + s.dataset.idx),
+              pstat: document.querySelector('.slot.pick.active .pstat') ? document.querySelector('.slot.pick.active .pstat').textContent : '',
+              anim: document.querySelector('.slot.pick.active') ? getComputedStyle(document.querySelector('.slot.pick.active')).animationName : '',
+            })""")
+            ok(l4["cap"] == "// BLUE_SIDE · PICK 01" and "블루팀 1픽 차례" in l4["now"], "픽 차례 캡션·턴 표시 (%s / %s)" % (l4["cap"], l4["now"]))
+            ok(l4["btn"] == "블루팀 1픽 확정" and l4["noBanHidden"], "픽 확정 버튼 문구 · 밴 턴이 아니면 '밴 없음' 숨김")
+            ok(l4["activePick"] == ["blue:0"] and l4["pstat"] == "선택 중...", "현재 픽 슬롯 '선택 중...' 표시 (%s)" % l4["activePick"])
+            ok(l4["anim"] != "none", "현재 슬롯 펄스 애니메이션 (%s)" % l4["anim"])
+            shot(pg, "03_inprogress_1600x900.png")
+            ok(len(errs) == 0, "HUD·타임라인 콘솔 오류 0 %s" % errs[:2])
+
+            # 방 만들기(로비)
+            pg.click("#roomBtn")
+            pg.wait_for_timeout(300)
+            lb0 = pg.evaluate("""() => ({ open: BANPICK.lobby.isOpen(), create: document.querySelector('#lobby').textContent.indexOf('// CREATE_ROOM') >= 0,
+              start: !!document.querySelector('#lobbyStart'), boDis: [...document.querySelectorAll('#lbBo .lb-opt')].every(b => b.disabled) })""")
+            ok(lb0["open"] and lb0["create"] and lb0["start"], "방 만들기 로비 열림 · // CREATE_ROOM 카드")
+            ok(lb0["boDis"], "표준 규칙에서는 시리즈 선택 잠금")
+            ok(len(pg.evaluate(EMO_JS)) == 0, "로비 화면 UI 이모지 0")
+            shot(pg, "02_lobby_1600x900.png")
+            pg.click('#lbMode .lb-opt[data-lbmode="fearless"]')
+            pg.click('#lbBo .lb-opt[data-lbbo="3"]')
+            pg.click('#lbTimer .lb-opt[data-lbtimer="off"]')
+            pg.wait_for_timeout(80)
+            pg.click("#lobbyStart")
+            pg.wait_for_timeout(200)
+            lb1 = pg.evaluate("""() => ({ open: BANPICK.lobby.isOpen(), mode: BANPICK.state().mode, bo: BANPICK.state().bo,
+              timer: document.querySelector('#timerBtn').getAttribute('aria-checked'), badge: document.querySelector('#ruleBadge').textContent,
+              chip: document.querySelector('#setChip').textContent, boHidden: document.querySelector('#boWrap').hidden,
+              cur: document.querySelector('#tlTrack .tl-cell.cur') ? document.querySelector('#tlTrack .tl-cell.cur').dataset.i : null })""")
+            ok(not lb1["open"] and lb1["mode"] == "fearless" and lb1["bo"] == 3 and lb1["badge"] == "피어리스 Bo3", "바로 시작 — 하드 피어리스 Bo3 적용 (%s)" % lb1["badge"])
+            ok(lb1["chip"] == "세트 1 / 3" and not lb1["boHidden"] and lb1["timer"] == "false" and lb1["cur"] == "0", "세트 표시·타이머 끄기·1턴부터 시작")
+            pg.goto(url + "#room", wait_until="domcontentloaded", timeout=60000)
+            pg.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pg.wait_for_timeout(400)
+            ok(pg.evaluate("() => BANPICK.lobby.isOpen()"), "#room 주소로 로비 바로 열기")
+            pg.click("#lobbyResume")
+            pg.wait_for_timeout(100)
+            ok(pg.evaluate("() => !BANPICK.lobby.isOpen()"), "이어서 진행 — 로비 닫힘")
+            pg.close()
+            ctxl.close()
+
+            # ── M 레이아웃 — 1280×800 · 1600×900 · 390×844 ──────────────
+            print("[M] 레이아웃 1280×800 / 1600×900 / 390×844")
+            ctxa = b.new_context(viewport={"width": 1280, "height": 800})
+            pg, errs = open_page(ctxa, url)
+            pg.wait_for_timeout(900)
+            m0 = pg.evaluate("""() => ({
+              sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+              sh: document.documentElement.scrollHeight,
+              cols: getComputedStyle(document.querySelector('#champGrid')).gridTemplateColumns.split(' ').length,
+              bw: Math.round(document.querySelector('#bluePanel').getBoundingClientRect().width),
+              ctrls: ['#sfxBtn','#fxBtn','#pauseBtn','#undoBtn','#resetBtn','#shareTopBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; }),
+            })""")
+            ok(m0["sw"] <= m0["cw"] and m0["sh"] <= 802, "1280×800 한 화면 · 가로 넘침 0 (높이 %d)" % m0["sh"])
+            ok(m0["cols"] >= 10 and m0["bw"] == 236, "1280 그리드 10열 · 팀 패널 236 (%d열/%dpx)" % (m0["cols"], m0["bw"]))
+            ok(all(0 <= c[0] and c[1] <= 1280 and c[3] <= 60 for c in m0["ctrls"]), "헤더 제어(효과음·연출·일시정지·무르기·초기화·공유)가 화면 안에 노출")
+            shot(pg, "07_board_initial_1280x800.png")
+            for cid in ["Aatrox", "Ahri", "Jinx", "Lulu", "Zed", "LeeSin", "Nami", "Jax"]:
+                click_champ(pg, cid)
+                pg.wait_for_timeout(30)
+                pg.evaluate("() => window.BANPICK.cutin.close()")
+            pg.wait_for_timeout(120)
+            pg.hover('#champGrid .champ[data-champ="Darius"]')
+            pg.wait_for_timeout(150)
+            ok(no_overflow(pg) and pg.evaluate("() => document.documentElement.scrollHeight <= 802"), "1280×800 진행 중에도 한 화면")
+            shot(pg, "08_inprogress_1280x800.png")
+            ok(len(errs) == 0, "1280 콘솔 오류 0 %s" % errs[:2])
+            pg.close()
+            ctxa.close()
+
+            ctxb2 = b.new_context(viewport={"width": 1600, "height": 900})
+            pg, errs = open_page(ctxb2, url)
+            pg.wait_for_timeout(700)
+            ok(no_overflow(pg) and pg.evaluate("() => document.documentElement.scrollHeight <= 902"), "1600×900 한 화면 · 가로 넘침 0")
+            pg.close()
+            ctxb2.close()
+
+            ctxm2 = b.new_context(viewport={"width": 390, "height": 844})
+            pg, errs = open_page(ctxm2, url)
+            pg.wait_for_timeout(600)
+            ok(no_overflow(pg), "390 첫 화면 가로 넘침 0 (타임라인 가로 스크롤 포함)")
+            shot(pg, "09_mobile_initial_390x844.png")
+            pg.click("#roomBtn")
+            pg.wait_for_timeout(250)
+            ok(no_overflow(pg) and pg.evaluate("() => BANPICK.lobby.isOpen()"), "390 로비 가로 넘침 0")
+            pg.click("#lobbyClose")
+            pg.wait_for_timeout(120)
+            click_champ(pg, "Darius")
+            pg.wait_for_timeout(150)
+            cm = pg.evaluate("""() => { const r = document.querySelector('#cutinCard').getBoundingClientRect();
+              return { w: Math.round(r.width), h: Math.round(r.height), vw: window.innerWidth, vh: window.innerHeight, sw: document.documentElement.scrollWidth }; }""")
+            ok(cm["w"] < 300 and cm["h"] < 500 and cm["w"] <= cm["vw"] and cm["h"] <= cm["vh"] and cm["sw"] <= cm["vw"], "390 컷인 카드 축소·화면 안 (%dx%d)" % (cm["w"], cm["h"]))
+            shot(pg, "10_mobile_cutin_ban_390x844.png")
+            pg.click("#cutinCard")
+            pg.wait_for_timeout(80)
+            ok(no_overflow(pg), "390 컷인 후 가로 넘침 0")
+            ok(len(pg.evaluate(EMO_JS)) == 0 and len(errs) == 0, "390 이모지 0 · 콘솔 오류 0 %s" % errs[:2])
+            pg.close()
+            ctxm2.close()
             ctx.close()
             b.close()
     finally:
