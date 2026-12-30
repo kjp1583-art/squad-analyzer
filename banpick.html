@@ -356,6 +356,26 @@
   #winBlueBtn.sel[aria-pressed="true"]{background:var(--cyan); border-color:var(--cyan); color:#03151a}
   #winRedBtn.sel[aria-pressed="true"]{background:var(--rose); border-color:var(--rose)}
   .res-actions{display:flex; gap:7px; flex-wrap:wrap; margin-top:10px}
+
+  /* ── 완료 카드 실시간 해설 자막 (봇 프록시 3단 마무리) ── */
+  .res-live{margin-top:10px; background:linear-gradient(180deg, rgba(10,20,32,.94), rgba(6,11,18,.94)); border:1px solid var(--cyan-line); border-radius:5px; padding:8px 11px 8px}
+  .rl-head{display:flex; align-items:center; gap:7px; margin-bottom:5px}
+  .rl-head .cap{color:var(--cyan)}
+  .rl-state{font-family:var(--mono); font-size:8.5px; font-weight:800; letter-spacing:.12em; color:var(--mut); margin-left:auto}
+  .res-live.live .rl-state{color:var(--rose)}
+  .res-live.ended .rl-state{color:var(--green)}
+  .rl-line{display:flex; align-items:baseline; gap:8px; padding:4px 6px 4px 8px; border-left:2px solid transparent; border-radius:2px; opacity:.4; transition:opacity .2s, border-color .2s, background .2s}
+  .rl-line + .rl-line{margin-top:2px}
+  .rl-line .rl-spk{flex:none; font-family:var(--mono); font-size:9px; font-weight:800; letter-spacing:.04em; color:var(--sub); min-width:48px; white-space:nowrap}
+  .rl-line .rl-txt{flex:1; min-width:0; font-size:12px; line-height:1.55; font-weight:600; color:var(--sub); word-break:keep-all; overflow-wrap:anywhere}
+  .rl-line.on{opacity:1; border-left-color:var(--cyan); background:rgba(34,211,238,.08)}
+  .rl-line.on[data-spk="hee"], .rl-line.on[data-spk="gyeoul"]{border-left-color:var(--gold); background:rgba(240,180,60,.08)}
+  .rl-line.on .rl-spk{color:var(--cyan)}
+  .rl-line.on[data-spk="hee"] .rl-spk, .rl-line.on[data-spk="gyeoul"] .rl-spk{color:var(--gold)}
+  .rl-line.on .rl-txt{color:var(--txt)}
+  .rl-line.done{opacity:.74}
+  .rl-line.done .rl-txt{color:var(--sub)}
+
   .restext{margin:10px 0 0; background:rgba(6,10,17,.9); border:1px solid var(--line); border-radius:5px; padding:9px 11px; font-family:inherit; font-size:11.5px; line-height:1.6; color:var(--sub); white-space:pre-wrap; word-break:break-word; max-height:240px; overflow:auto}
 
   /* ── 하단 20턴 타임라인 ── */
@@ -704,6 +724,10 @@
             <span class="lbl">세트 승리 팀</span>
             <button type="button" class="wbtn" id="winBlueBtn" aria-pressed="false">블루팀 승리</button>
             <button type="button" class="wbtn" id="winRedBtn" aria-pressed="false">레드팀 승리</button>
+          </div>
+          <div class="res-live" id="resLive" hidden aria-live="polite">
+            <div class="rl-head"><span class="cap">// LIVE_COMMENTARY</span><span class="rl-state" id="resLiveState">LIVE</span></div>
+            <div class="rl-lines" id="resLiveLines"></div>
           </div>
           <div class="res-actions">
             <button type="button" class="btn sm" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>공유 링크 복사</button>
@@ -1299,7 +1323,9 @@ var CAST = {
   lastId: null, recent: [],
   playing: false, current: null, queue: [], pending: null, retryError: 0,
   armed: false, blocked: false, armedTask: null, playSeq: 0,
-  audio: null
+  audio: null,
+  /* 봇 실시간 해설 프록시 상태 — seq 로 늦게 온 응답을 버린다 */
+  commentary: { seq: 0, ctrl: null, status: 'idle', active: -1, analyst: '', lines: [], payload: null }
 };
 function castAudio(){
   if (CAST.audio) return CAST.audio;
@@ -1386,15 +1412,17 @@ function castChoose(cue, opts){
 }
 function castPlayTask(task){
   if (!task) return false;
-  var item = task.id ? (CAST.byId[task.id] || null) : null;
-  if (!item) item = castChoose(task.cue, task.opts);
+  var item = task.item || null;                         /* 실시간 해설(프록시)은 task.item 으로 넘어온다 */
+  if (!item && task.id) item = CAST.byId[task.id] || null;
+  if (!item && !task.item) item = castChoose(task.cue, task.opts);
   if (!item) return false;
-  if (task.id) task = { cue: task.cue, id: item.id, opts: task.opts || {} };
+  if (task.id && !task.item) task = { cue: task.cue, id: item.id, opts: task.opts || {} };
   CAST.lastId = item.id;
   CAST.recent.push(item.id);
   while (CAST.recent.length > 6) CAST.recent.shift();
   CAST.current = item;
   CAST.playing = true;
+  if (item.isProxy && item.lineIndex != null) commentarySubtitleActive(item.lineIndex);
   CAST.armed = false; CAST.blocked = false; CAST.armedTask = null;
   var a = castAudio();
   try { a.pause(); } catch(e){}
@@ -1432,6 +1460,7 @@ function castAdvance(){
 function castFinish(){
   CAST.playing = false; CAST.current = null; CAST.queue = [];
   CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
+  if (CAST.commentary.status === 'playing'){ CAST.commentary.status = 'done'; commentarySubtitleEnd(); }
   bgmDuck(1);
   syncCastUI();
 }
@@ -1441,30 +1470,209 @@ function castStop(){
   if (CAST.audio){ try { CAST.audio.pause(); CAST.audio.currentTime = 0; } catch(e){} }
   CAST.playing = false; CAST.queue = []; CAST.pending = null;
   CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
+  commentaryCancel();
   bgmDuck(1);
   syncCastUI();
 }
 function castSay(cue, opts){
   if (!CAST.on || !cue) return false;
+  if (cue === 'done') return castCommentaryStart();   /* 20턴 완료 — 봇 실시간 해설 프록시(실패 시 로컬 3단 마무리로 자동 폴백) */
   if (!CAST.loaded){ CAST.pending = { cue: cue, opts: opts || {} }; return false; }
-  if (cue === 'done'){
-    /* 20턴 완료 — LCK식 3단 마무리 중계: 캐스터 질문 → 해설자 조합 분석 → 세트 개시 콜 */
-    var tasks = castCloseTasks();
-    if (!tasks.length){
-      var dt = { cue: 'done', opts: opts || {} };
-      if (CAST.playing){ CAST.queue = [dt]; return true; }
-      CAST.retryError = 0;
-      return castPlayTask(dt);
-    }
-    if (CAST.playing){ CAST.queue = tasks.slice(); return true; }
-    CAST.retryError = 0;
-    CAST.queue = tasks.slice(1);
-    return castPlayTask(tasks[0]);
-  }
   var task = { cue: cue, opts: opts || {} };
   if (CAST.playing){ CAST.queue = [task]; return true; }
   CAST.retryError = 0;
   return castPlayTask(task);
+}
+
+/* ══════════════════ 봇 실시간 해설 프록시 — 3단 마무리(LLM+Fish) + 자막 ══════════════════ */
+var COMMENTARY_URL = 'https://hth3thmujs.apps.bot-hosting.cloud/banpick/commentary';
+var COMMENTARY_TIMEOUT_MS = 20000;
+var CAST_SPK_KO = { ari: '아리', hee: '희 해설', gyeoul: '겨울 해설' };
+/* 시험용 슬롯 — 실제 배포에는 없음(기본 URL·20초) */
+function commentaryEndpoint(){
+  var o = (typeof window !== 'undefined') ? window.BANPICK_COMMENTARY_URL : null;
+  return (o != null && String(o)) ? String(o) : COMMENTARY_URL;
+}
+function commentaryTimeoutMs(){
+  var o = (typeof window !== 'undefined') ? window.BANPICK_COMMENTARY_TIMEOUT : null;
+  var n = +o;
+  return (o != null && isFinite(n) && n > 0) ? n : COMMENTARY_TIMEOUT_MS;
+}
+function commentaryPayload(){
+  var st = curSet(), plan = castClosePlan();
+  function names(arr){ return (arr || []).filter(function(id){ return !!id; }).map(function(id){ return nameOf(id); }); }
+  return {
+    blueTeam: String((S.teams.blue.name || '').trim() || '블루팀'),
+    redTeam: String((S.teams.red.name || '').trim() || '레드팀'),
+    setNumber: Math.max(1, Math.min(5, (S.cur || 0) + 1)),
+    analyst: plan.analyst,                 /* Step 2 구도 분석과 같은 기준 (hee / gyeoul) */
+    bluePicks: names(st.picks.blue), redPicks: names(st.picks.red),
+    blueBans: names(st.bans.blue), redBans: names(st.bans.red),
+    mode: 'close'
+  };
+}
+
+/* ── 결과 카드 자막 ── */
+function commentarySubtitleHide(){
+  var box = $('#resLive'); if (box){ box.hidden = true; box.classList.remove('live', 'ended'); }
+  var host = $('#resLiveLines'); if (host) host.innerHTML = '';
+  CAST.commentary.active = -1;
+}
+function commentarySubtitleShow(lines){
+  var box = $('#resLive'), host = $('#resLiveLines');
+  if (!box || !host) return;
+  host.innerHTML = (lines || []).map(function(it, i){
+    var spk = CAST_SPK_KO[it.speaker] || it.speaker || '';
+    return '<div class="rl-line" data-i="' + i + '" data-spk="' + esc(it.speaker || '') + '"><span class="rl-spk">' + esc(spk) + '</span><span class="rl-txt">' + esc(it.text || '') + '</span></div>';
+  }).join('');
+  box.hidden = false;
+  box.classList.add('live'); box.classList.remove('ended');
+  var st = $('#resLiveState'); if (st) st.textContent = 'LIVE';
+  CAST.commentary.active = -1;
+}
+function commentarySubtitleActive(idx){
+  var host = $('#resLiveLines'); if (!host) return;
+  var rows = host.querySelectorAll('.rl-line');
+  for (var i=0;i<rows.length;i++){
+    rows[i].classList.toggle('on', i === idx);
+    rows[i].classList.toggle('done', i < idx);
+  }
+  CAST.commentary.active = idx;
+}
+function commentarySubtitleEnd(){
+  var box = $('#resLive'), host = $('#resLiveLines');
+  if (!box || !host) return;
+  var rows = host.querySelectorAll('.rl-line');
+  for (var i=0;i<rows.length;i++){ rows[i].classList.remove('on'); rows[i].classList.add('done'); }
+  box.classList.remove('live'); box.classList.add('ended');
+  var st = $('#resLiveState'); if (st) st.textContent = 'END';
+  CAST.commentary.active = -1;
+}
+function commentaryCancel(){
+  var c = CAST.commentary;
+  c.seq++;
+  if (c.ctrl){ try { c.ctrl.abort(); } catch(e){} c.ctrl = null; }
+  c.status = 'idle';
+  commentarySubtitleHide();
+}
+/* 완료 상태가 풀리면(되돌리기·초기화·다음 세트) 대기 중 요청 취소 + 자막 내림 + 프록시 해설만 정리 */
+function castCommentaryDrop(){
+  var wasProxy = (CAST.commentary.status === 'playing') || !!(CAST.current && CAST.current.isProxy);
+  commentaryCancel();
+  if (!wasProxy) return;
+  CAST.queue = CAST.queue.filter(function(t){ return !(t.item && t.item.isProxy); });
+  if (CAST.current && CAST.current.isProxy){
+    if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} }
+    CAST.current = null; CAST.playing = false;
+    CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
+    bgmDuck(1); syncCastUI();
+  }
+}
+
+/* 응답 검증 — ok · source!=template_only · 세그먼트 3개 모두 audio_b64 */
+function commentaryAccept(j){
+  if (!j || j.ok !== true) return false;
+  if (!j.source || j.source === 'template_only') return false;
+  var segs = j.segments;
+  if (!Array.isArray(segs) || segs.length !== 3) return false;
+  var c = CAST.commentary, items = [];
+  for (var i=0;i<segs.length;i++){
+    var s = segs[i];
+    if (!s || typeof s !== 'object') return false;
+    if (typeof s.text !== 'string' || !s.text.trim()) return false;
+    if (typeof s.audio_b64 !== 'string' || !s.audio_b64) return false;
+    var spk = String(s.speaker || '').trim() || (i === 1 ? c.analyst : 'ari');
+    var mime = (typeof s.mime === 'string' && /^audio\//i.test(s.mime)) ? s.mime : 'audio/mpeg';
+    items.push({
+      id: 'live_' + (i + 1), cue: 'live', kind: 'live', speaker: spk,
+      text: s.text.trim(), file: '', lineIndex: i, isProxy: true,
+      url: 'data:' + mime + ';base64,' + s.audio_b64
+    });
+  }
+  c.status = 'playing';
+  c.lines = items.map(function(it){ return { speaker: it.speaker, text: it.text }; });
+  commentarySubtitleShow(c.lines);
+  var tasks = items.map(function(it){ return { cue: 'live', id: it.id, item: it, opts: {} }; });
+  CAST.retryError = 0;
+  if (CAST.playing){ CAST.queue = tasks.slice(); return true; }
+  CAST.queue = tasks.slice(1);
+  return castPlayTask(tasks[0]);
+}
+
+/* 실패·타임아웃·template_only·429 → 기존 로컬 0원 3단 마무리 팩으로 조용히 폴백 */
+function castFallbackLocal(seq){
+  var c = CAST.commentary;
+  if (seq != null && seq !== c.seq) return false;
+  c.ctrl = null;
+  c.status = 'fallback';
+  commentarySubtitleHide();
+  return castCloseLocal();
+}
+function castCloseLocal(){
+  var tasks = castCloseTasks();
+  if (!tasks.length){
+    var dt = { cue: 'done', opts: {} };
+    if (CAST.playing){ CAST.queue = [dt]; return true; }
+    CAST.retryError = 0;
+    return castPlayTask(dt);
+  }
+  if (CAST.playing){ CAST.queue = tasks.slice(); return true; }
+  CAST.retryError = 0;
+  CAST.queue = tasks.slice(1);
+  return castPlayTask(tasks[0]);
+}
+function castCommentaryStart(){
+  var c = CAST.commentary;
+  if (c.status === 'loading' || c.status === 'playing') return true;
+  /* 새 완료 이벤트 — 이전 요청·자막 정리 */
+  c.seq++;
+  if (c.ctrl){ try { c.ctrl.abort(); } catch(e){} c.ctrl = null; }
+  commentarySubtitleHide();
+  c.status = 'idle';
+  var payload = null;
+  try { payload = commentaryPayload(); } catch(e){ payload = null; }
+  if (!payload || typeof fetch !== 'function') return castFallbackLocal(null);
+  var seq = c.seq;
+  c.analyst = payload.analyst;
+  c.payload = payload;
+  c.status = 'loading';
+  CAST.queue = [];
+  var ctl = null;
+  try { ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null; } catch(e){ ctl = null; }
+  c.ctrl = ctl;
+  var settled = false, to = null;
+  function settle(){ if (settled) return false; settled = true; if (to) clearTimeout(to); return seq === c.seq; }
+  to = setTimeout(function(){
+    if (settled) return;
+    settled = true;
+    if (ctl){ try { ctl.abort(); } catch(e){} }
+    if (seq !== c.seq) return;
+    castFallbackLocal(seq);
+  }, commentaryTimeoutMs());
+  try {
+    fetch(commentaryEndpoint(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      signal: ctl ? ctl.signal : undefined
+    }).then(function(r){
+      if (!r || !r.ok) throw new Error('http ' + (r ? r.status : 0));
+      return r.json();
+    }).then(function(j){
+      if (!settle()) return;
+      c.ctrl = null;
+      if (commentaryAccept(j)) return;
+      castFallbackLocal(seq);
+    }).catch(function(){
+      if (!settle()) return;
+      c.ctrl = null;
+      castFallbackLocal(seq);
+    });
+  } catch(e){
+    if (settle()){ c.ctrl = null; castFallbackLocal(seq); }
+  }
+  return true;
 }
 
 /* ══════════════════ 밴픽 완료 3단 마무리 — 조합 구도 분석 ══════════════════ */
@@ -1896,6 +2104,7 @@ function restoreFromHash(){
       else if (t.k === 'ban' && st.skips[t.s][t.i]) hist.push({side:t.s, type:'ban', idx:t.i, skip:true});
     });
     timerReset(timer.on && !S.free && !isComplete());
+    try { castCommentaryDrop(); } catch(e){}
     return true;
   } catch(e){ return false; }
 }
@@ -2493,6 +2702,7 @@ function undo(){
   }
   var t = hist.pop();
   if (!t){ renderAll(); return; }
+  castCommentaryDrop();
   if (t.skip){ st.skips[t.side][t.idx] = false; }
   else {
     var arr = (t.type === 'pick' ? st.picks : st.bans)[t.side];
@@ -2506,6 +2716,7 @@ function undo(){
 
 function resetSet(){
   closeCutin();
+  castCommentaryDrop();
   var st = curSet();
   if (st.winner){
     S.teams[st.winner].score = Math.max(0, S.teams[st.winner].score - 1);
@@ -2520,6 +2731,7 @@ function resetSet(){
 
 function startOver(silent){
   closeCutin();
+  castCommentaryDrop();
   S.cur = 0; S.sets = [emptySet()];
   S.teams.blue.score = 0; S.teams.red.score = 0;
   hist = []; S.sel = null; S.preview = null;
@@ -2610,6 +2822,7 @@ function nextSet(){
   if (!isComplete() || !st.winner){ toast('먼저 세트 승리 팀을 선택하세요'); return; }
   if (seriesOver()){ toast('시리즈가 이미 끝났습니다'); return; }
   if (S.cur + 1 >= S.bo){ toast('모든 세트가 끝났습니다'); return; }
+  castCommentaryDrop();
   S.sets.push(emptySet());
   S.cur++;
   hist = []; S.sel = null; S.preview = null;
@@ -2835,7 +3048,7 @@ window.addEventListener('hashchange', function(){
       sigCount: function(){ return CAST.sigs.length; },
       poolCounts: function(){ var o = {}; Object.keys(CAST.pools).forEach(function(k){ o[k] = CAST.pools[k].length; }); return o; },
       playing: function(){ return CAST.playing; },
-      current: function(){ return CAST.current ? { id: CAST.current.id, cue: CAST.current.cue, speaker: CAST.current.speaker, file: CAST.current.file, url: CAST.current.url, text: CAST.current.text } : null; },
+      current: function(){ return CAST.current ? { id: CAST.current.id, cue: CAST.current.cue, speaker: CAST.current.speaker, file: CAST.current.file, url: CAST.current.url, text: CAST.current.text, kind: CAST.current.kind || '', proxy: !!CAST.current.isProxy } : null; },
       currentId: function(){ return CAST.current ? CAST.current.id : null; },
       lastId: function(){ return CAST.lastId; },
       queue: function(){ return CAST.queue.map(function(t){ return t.cue; }); },
@@ -2848,7 +3061,9 @@ window.addEventListener('hashchange', function(){
       compTags: castCompTags,
       trigger: castSay,
       stop: castStop,
-      audio: castAudio
+      audio: castAudio,
+      commentary: function(){ var c = CAST.commentary; return { status: c.status, seq: c.seq, active: c.active, analyst: c.analyst, payload: c.payload ? JSON.parse(JSON.stringify(c.payload)) : null, lines: (c.lines || []).map(function(l){ return { speaker: l.speaker, text: l.text }; }) }; },
+      commentaryUrl: commentaryEndpoint
     },
     cutin: { visible: function(){ return isCutinOpen(); }, current: function(){ return cutinCur; }, close: closeCutin, duration: CUTIN_MS },
     lobby: { open: openLobby, close: closeLobby, isOpen: function(){ var lb = $('#lobby'); return !!(lb && !lb.hidden); } }
