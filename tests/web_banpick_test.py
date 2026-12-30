@@ -21,11 +21,17 @@
   O BGM 플레이어 — 상단 HUD 내장(이전·재생/일시정지·다음·곡명·볼륨·음소거·인라인 SVG·이모지 0) · 기본 준비 상태
                 · 재생/트랙/볼륨 localStorage 저장 · 곡 끝 → 다음 곡 루프 · PICK 2 진입 시 재생 중이면 Final Lock 자동 전환
                 · 일시정지 상태면 방해 금지 · 새로고침 복원
-  P 3인 중계석 — HUD '중계' 토글(인라인 SVG·이모지 0·기본 OFF·sqgg_bp_cast 저장) · manifest 66개(범용 60·시그니처 6)
+  P 3인 중계석 — HUD '중계' 토글(인라인 SVG·이모지 0·sqgg_bp_cast 저장) · manifest 79개(범용 60·시그니처 6·마무리 13)
                 · open/ban1/pick1/ban2/pick2/last/noban/urgent/fearless/done 상황 매칭 · 같은 멘트 연속 중복 0
                 · 시그니처 콜(파도+르블랑·노을+아리·바람+리신/징크스) 우선 재생 · BGM 자동 덕킹 35% → 종료 후 원복
                 · 효과음 교체 슬롯(HEAD 200 → mp3 재생 / 미설정·404 → 무음 폴백, 기본 요청 0건) · 1280·1600·390 레이아웃
+  Q 기본값 ON — 저장값 없음 첫 접속에서 중계 ON·BGM ON · 명시적 "0" 저장 시 OFF 유지
+                · 자동재생 차단(NotAllowedError) 시 토글 UI ON 유지 + 첫 pointerdown/keydown 제스처에서 unlock·재생
+  R LCK 3단 마무리 중계 — done → Step1 캐스터 질문(ari) → Step2 해설자 조합 분석(hee/gyeoul) → Step3 세트 개시(ari)
+                · 블루/레드 10픽 역할군·구도 태그 점수화(poke/engage/scale/early/teamfight/balance) · Step1 해설자 호명 = Step2 화자
+                · 세트 번호별 close_start_s1~s5 · BGM 덕킹 35% → 복귀 · 실제 mp3 요청·재생
 """
+import json
 import os
 import re
 import sys
@@ -185,6 +191,7 @@ def cast_state(pg):
     return pg.evaluate("""() => { const c = BANPICK.cast; const a = BANPICK.bgm.audio(); return {
       on: c.enabled(), loaded: c.loaded(), count: c.count(), sig: c.sigCount(), pools: c.poolCounts(),
       playing: c.playing(), cur: c.current(), id: c.currentId(), last: c.lastId(), queue: c.queue(), duck: c.duck(),
+      armed: c.armed(), blocked: c.blocked(),
       bgmV: a ? a.volume : null,
       flags: BANPICK.sfx.flags(), custom: [BANPICK.sfx.custom('ban'), BANPICK.sfx.custom('pick')],
       lastCustom: BANPICK.sfx.lastCustom(),
@@ -812,6 +819,9 @@ def main():
                 cl: Math.round(c.left), cr: Math.round(c.right), cw: Math.round(c.width), ch: Math.round(c.height) }; }""")
             ok(bm["l"] >= 0 and bm["r"] <= bm["vw"] and bm["pw"] >= 24 and bm["ph"] >= 24, "390 BGM 바 화면 안 · 재생 버튼 터치 크기 (%d~%d / %d×%d)" % (bm["l"], bm["r"], bm["pw"], bm["ph"]))
             ok(bm["cl"] >= 0 and bm["cr"] <= bm["vw"] and bm["cw"] >= 24 and bm["ch"] >= 24, "390 중계 토글 화면 안 · 터치 크기 (%d~%d / %d×%d)" % (bm["cl"], bm["cr"], bm["cw"], bm["ch"]))
+            if pg.evaluate("() => BANPICK.bgm.playing()"):
+                pg.click("#bgmPlay")  # 기본 ON → OFF
+                pg.wait_for_timeout(150)
             pg.click("#bgmPlay")
             pg.wait_for_timeout(500)
             ok(pg.evaluate("() => BANPICK.bgm.playing() && !BANPICK.bgm.audio().paused"), "390 에서도 BGM 재생 버튼이 동작한다")
@@ -839,12 +849,14 @@ def main():
             # ── O BGM 플레이어 — 내장 2곡 · 트랙 전환 · 볼륨 저장 · PICK 2 자동 전환 ──
             print("[O] BGM 플레이어")
             ctxn = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxn.add_init_script("if (localStorage.getItem('sqgg_bp_cast') === null) localStorage.setItem('sqgg_bp_cast', '0');")
             pg, errs = open_page(ctxn, url)
             pg.wait_for_timeout(600)
             n0 = pg.evaluate("""() => {
               const bar = document.querySelector('#bgmBar'), cb = document.querySelector('#castBtn');
               const br = bar.getBoundingClientRect(), cr = cb.getBoundingClientRect();
               const btns = ['#bgmPrev','#bgmPlay','#bgmNext','#bgmMute'].map(s => document.querySelector(s));
+              const a = BANPICK.bgm.audio();
               return {
                 inHud: !!bar.closest('.hud-ctrls'),
                 gap: Math.round(cr.left - br.right),
@@ -857,6 +869,11 @@ def main():
                 volType: document.querySelector('#bgmVol').type,
                 mutePressed: document.querySelector('#bgmMute').getAttribute('aria-pressed'),
                 playing: BANPICK.bgm.playing(),
+                paused: a ? a.paused : null,
+                blocked: BANPICK.bgm.blocked(),
+                armed: BANPICK.bgm.armed(),
+                barPlaying: bar.classList.contains('playing'),
+                label: document.querySelector('#bgmPlay').getAttribute('aria-label'),
                 ls: [localStorage.getItem('sqgg_bp_bgm'), localStorage.getItem('sqgg_bp_bgm_vol'), localStorage.getItem('sqgg_bp_bgm_track')],
                 bgmLeft: Math.round(br.left), bgmRight: Math.round(br.right), vw: window.innerWidth,
                 tracks: BANPICK.bgm.tracks.map(t => t.title),
@@ -865,12 +882,19 @@ def main():
             ok(n0["inHud"] and n0["sameRow"] and 0 <= n0["gap"] <= 16, "BGM 바가 상단 HUD 중계 토글 바로 옆 같은 줄 (%dpx 간격)" % n0["gap"])
             ok(n0["svgBtns"] == 4 and n0["imgs"] == 0, "이전·재생·다음·음소거 모두 인라인 SVG 아이콘 (이미지 0)")
             ok(n0["name"] == "01. Draft Protocol" and "01. Draft Protocol" in n0["text"] and n0["volType"] == "range" and n0["vol"] == "60", "곡명 01. Draft Protocol · 볼륨 슬라이더(기본 60)")
-            ok(n0["mutePressed"] == "false" and n0["playing"] is False and n0["ls"] == [None, None, None], "기본 준비 상태 — 자동재생 없음 · 저장값 없음")
+            ok(n0["mutePressed"] == "false" and n0["playing"] is True and n0["ls"] == [None, None, None], "BGM 기본값 ON — 저장값 없음 · ON 상태 유지")
+            ok(n0["barPlaying"] and n0["label"] == "BGM 일시정지" and ((not n0["paused"]) or (n0["blocked"] and n0["armed"])), "기본 ON 표시(이퀄라이저·일시정지 라벨) · 자동재생 차단 시 ON 유지 + armed")
             ok(n0["tracks"] == ["01. Draft Protocol", "02. Final Lock"], "내장 트랙 2곡 (%s)" % n0["tracks"])
             ok(n0["bgmLeft"] >= 0 and n0["bgmRight"] <= n0["vw"], "1600 BGM 바 화면 안")
             ok(EMO_RE.search(n0["text"]) is None and len(pg.evaluate(EMO_JS)) == 0, "BGM 바·화면 UI 이모지 0")
 
-            # 재생 버튼 클릭 → 즉시 재생
+            # 기본 ON → 재생/일시정지 버튼 한 번 누르면 OFF (명시적 0 저장)
+            pg.click("#bgmPlay")
+            pg.wait_for_timeout(180)
+            off0 = pg.evaluate("() => ({ playing: BANPICK.bgm.playing(), paused: BANPICK.bgm.audio().paused, ls: localStorage.getItem('sqgg_bp_bgm'), barPlaying: document.querySelector('#bgmBar').classList.contains('playing'), armed: BANPICK.bgm.armed() })")
+            ok(not off0["playing"] and off0["paused"] and off0["ls"] == "0" and not off0["barPlaying"] and not off0["armed"], "기본 ON 에서 재생 버튼 클릭 → 일시정지(OFF) · sqgg_bp_bgm=0 저장")
+
+            # 다시 재생 버튼 클릭 → 즉시 재생
             pg.click("#bgmPlay")
             pg.wait_for_timeout(700)
             p1 = pg.evaluate("""() => { const a = BANPICK.bgm.audio(); return { playing: BANPICK.bgm.playing(), paused: a.paused, ct: a.currentTime, dur: a.duration, src: a.currentSrc, ls: localStorage.getItem('sqgg_bp_bgm'), barPlaying: document.querySelector('#bgmBar').classList.contains('playing'), label: document.querySelector('#bgmPlay').getAttribute('aria-label') }; }""")
@@ -944,8 +968,12 @@ def main():
 
             # 일시정지 상태로 PICK 2 진입 — 방해 금지 + 새로고침 복원
             ctxn2 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxn2.add_init_script("if (localStorage.getItem('sqgg_bp_cast') === null) localStorage.setItem('sqgg_bp_cast', '0');")
             pg, errs = open_page(ctxn2, url)
             pg.wait_for_timeout(500)
+            if pg.evaluate("() => BANPICK.bgm.playing()"):
+                pg.click("#bgmPlay")  # 기본 ON → 명시적 일시정지(OFF)
+                pg.wait_for_timeout(150)
             for _ in range(16):
                 st = state(pg)
                 click_champ(pg, st["avail"][0])
@@ -955,7 +983,7 @@ def main():
             q = pg.evaluate("""() => ({ phase: document.querySelector('#phaseLabel').textContent, idx: BANPICK.bgm.trackIndex(),
               name: document.querySelector('#bgmName').textContent, playing: BANPICK.bgm.playing(), paused: BANPICK.bgm.audio().paused,
               ls: localStorage.getItem('sqgg_bp_bgm'), lsTrack: localStorage.getItem('sqgg_bp_bgm_track') })""")
-            ok(q["phase"] == "2차 픽" and q["idx"] == 0 and q["name"] == "01. Draft Protocol" and not q["playing"] and q["paused"] and q["ls"] is None, "일시정지 상태로 PICK 2 진입 — 트랙 전환·재생 없음 (방해 금지)")
+            ok(q["phase"] == "2차 픽" and q["idx"] == 0 and q["name"] == "01. Draft Protocol" and not q["playing"] and q["paused"] and q["ls"] == "0", "일시정지 상태로 PICK 2 진입 — 트랙 전환·재생 없음 (방해 금지)")
 
             # 저장값: 재생 1 · 볼륨 40 · 트랙 1 로 만들어 새로고침
             pg.eval_on_selector("#bgmVol", "el => { el.value = 40; el.dispatchEvent(new Event('input', {bubbles: true})); }")
@@ -968,19 +996,24 @@ def main():
             pg.reload(wait_until="domcontentloaded")
             pg.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pg.wait_for_timeout(500)
-            rl = pg.evaluate("() => ({ name: document.querySelector('#bgmName').textContent, vol: document.querySelector('#bgmVol').value, playing: BANPICK.bgm.playing(), ls: localStorage.getItem('sqgg_bp_bgm'), idx: BANPICK.bgm.trackIndex() })")
-            ok(rl["name"] == "02. Final Lock" and rl["vol"] == "40" and rl["idx"] == 1 and not rl["playing"] and rl["ls"] == "1", "새로고침 — 트랙·볼륨 복원 · 자동재생 없이 준비 상태")
-            pg.click("#bgmPlay")
-            pg.wait_for_timeout(500)
+            pg.wait_for_timeout(400)
+            rl = pg.evaluate("() => ({ name: document.querySelector('#bgmName').textContent, vol: document.querySelector('#bgmVol').value, playing: BANPICK.bgm.playing(), paused: BANPICK.bgm.audio().paused, blocked: BANPICK.bgm.blocked(), ls: localStorage.getItem('sqgg_bp_bgm'), idx: BANPICK.bgm.trackIndex() })")
+            ok(rl["name"] == "02. Final Lock" and rl["vol"] == "40" and rl["idx"] == 1 and rl["playing"] and rl["ls"] == "1", "새로고침 — 트랙·볼륨 복원 · 저장된 ON 상태 유지")
+            ok((not rl["paused"]) or rl["blocked"], "저장된 ON 상태 — 자동재생 성공 또는 차단 시 blocked")
+            if rl["paused"]:
+                pg.keyboard.press("Shift")  # 첫 keydown 제스처 → unlock
+                pg.wait_for_timeout(500)
             rl2 = pg.evaluate("() => { const a = BANPICK.bgm.audio(); return { playing: BANPICK.bgm.playing(), paused: a.paused, src: a.currentSrc, ct: a.currentTime, vol: a.volume }; }")
-            ok(rl2["playing"] and not rl2["paused"] and rl2["src"].endswith("/assets/banpick/bgm_02.mp3") and rl2["ct"] > 0.1 and abs(rl2["vol"] - 0.4) < 0.01, "버튼 클릭 → 복원된 2번 곡 즉시 재생 (볼륨 0.4)")
+            ok(rl2["playing"] and not rl2["paused"] and rl2["src"].endswith("/assets/banpick/bgm_02.mp3") and rl2["ct"] > 0.1 and abs(rl2["vol"] - 0.4) < 0.01, "복원된 2번 곡 재생 (볼륨 0.4)")
             ok(len(errs) == 0, "복원·재시작 콘솔 오류 0 %s" % errs[:2])
             pg.close()
             ctxn2.close()
 
             # ── P 3인 중계석·자동 덕킹·효과음 교체 슬롯 ──────────────────
+            # 기존 상호작용 시험은 명시적 OFF(0) 저장 상태에서 시작 (기본값 ON 시험은 Q 에서)
             print("[P] 3인 중계석 · BGM 덕킹 · 효과음 슬롯")
             ctxp = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxp.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgp = ctxp.new_page()
             perrs = []
             preqs = []
@@ -1005,10 +1038,10 @@ def main():
             ok(p0["inHud"] and p0["svg"] >= 1 and p0["img"] == 0 and "중계" in p0["text"], "상단 HUD BGM 바 옆 '중계' 토글 · 인라인 SVG (이미지 0)")
             ok(p0["sameRow"] and 0 <= p0["gap"] <= 16, "중계 토글이 BGM 바 바로 옆 같은 줄 (%dpx 간격)" % p0["gap"])
             ok(p0["left"] >= 0 and p0["right"] <= p0["vw"] and p0["top"] >= 0 and p0["bottom"] <= 46, "1600 중계 토글 화면 안 (%d~%d)" % (p0["left"], p0["right"]))
-            ok(st0["loaded"] and st0["count"] == 66 and st0["sig"] == 6, "manifest 로드 — 해설 66개(범용 60 · 시그니처 6)")
+            ok(st0["loaded"] and st0["count"] == 79 and st0["sig"] == 6, "manifest 로드 — 해설 79개(범용 60 · 시그니처 6 · 마무리 13)")
             ok(st0["pools"] == {"open": 6, "ban1": 9, "pick1": 9, "ban2": 6, "pick2": 6, "last": 6, "noban": 3, "urgent": 3, "fearless": 6, "done": 6},
-               "상황별 풀 10종 개수 일치 (%s)" % st0["pools"])
-            ok(st0["on"] is False and st0["pressed"] == "false" and st0["ls"] is None and st0["playing"] is False, "기본 OFF — 자동재생 없음 · 저장값 없음")
+               "상황별 풀 10종 개수 일치 · 마무리 13개는 풀과 분리 (%s)" % st0["pools"])
+            ok(st0["on"] is False and st0["pressed"] == "false" and st0["ls"] == "0" and st0["playing"] is False, "명시적 0 저장 시 OFF — 자동재생 없음")
             ok(st0["flags"] == {"ban": None, "pick": None} and st0["custom"] == [None, None], "효과음 교체 슬롯 기본 무음 { ban: null, pick: null }")
             ok(len(preqs) == 0, "효과음 미설정 — sfx_ 파일 요청 0건 (404 없음)")
             ok(len(pgp.evaluate(EMO_JS)) == 0, "중계 토글 포함 UI 이모지 0")
@@ -1084,6 +1117,7 @@ def main():
 
             # ── P-2 20턴 전체 상황 매칭 + 시그니처 콜(파도+르블랑) ────────────
             ctxq = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxq.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgq, qerrs = open_page(ctxq, url)
             pgq.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgq.click("#castBtn")
@@ -1125,9 +1159,25 @@ def main():
             q_place("Aurora", "last", r"_last_")
             cast_place(pgq, "Ambessa")
             cf = cast_state(pgq)
-            ok(cf["cur"]["cue"] == "last" and cf["queue"] == ["done"], "마지막 5픽 → last 재생 + done 대기")
+            planq = pgq.evaluate("() => BANPICK.cast.closePlan()")
+            ok(cf["cur"]["cue"] == "last" and cf["queue"] == ["close_ask", "close_comp", "close_start"],
+               "마지막 5픽 → last 재생 + 3단 마무리 큐 대기 (%s)" % cf["queue"])
+            ok(pgq.evaluate("() => BANPICK.cast.queueIds()") == [planq["askId"], planq["compId"], planq["startId"]],
+               "큐 = [캐스터 질문 → 해설자 분석 → 세트 개시] (%s)" % pgq.evaluate("() => BANPICK.cast.queueIds()"))
+            ok(planq["askId"].endswith("_" + planq["analyst"]) and planq["compId"] == "close_comp_" + planq["comp"],
+               "Step1 해설자 호명 = Step2 화자 (%s → %s)" % (planq["askId"], planq["compId"]))
             cast_finish(pgq)
-            ok(cast_wait(pgq, "() => BANPICK.cast.current() && BANPICK.cast.current().cue === 'done'", 1500), "밴픽 완료 → done 멘트 (%s)" % pgq.evaluate("() => BANPICK.cast.currentId()"))
+            ok(cast_wait(pgq, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_ask_') === 0", 1500), "밴픽 완료 → Step1 캐스터 질문 (%s)" % pgq.evaluate("() => BANPICK.cast.currentId()"))
+            c1 = cast_state(pgq)
+            ok(c1["id"] == planq["askId"] and c1["cur"]["speaker"] == "ari" and c1["duck"] <= 0.36, "Step1 화자 ari · 해설자 호명 일치 · BGM 덕킹 35%")
+            cast_finish(pgq)
+            ok(cast_wait(pgq, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_comp_') === 0", 1500), "Step2 해설자 조합 분석 (%s)" % pgq.evaluate("() => BANPICK.cast.currentId()"))
+            c2 = cast_state(pgq)
+            ok(c2["id"] == planq["compId"] and c2["cur"]["speaker"] == planq["analyst"] and c2["duck"] <= 0.36, "Step2 화자 = %s 해설 · 덕킹 유지" % planq["analyst"])
+            cast_finish(pgq)
+            ok(cast_wait(pgq, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_start_') === 0", 1500), "Step3 세트 개시 콜 (%s)" % pgq.evaluate("() => BANPICK.cast.currentId()"))
+            c3 = cast_state(pgq)
+            ok(c3["id"] == "close_start_s1" and c3["cur"]["speaker"] == "ari", "Step3 세트 1 개시 콜 · 화자 ari")
             cast_finish(pgq)
             cast_wait(pgq, "() => !BANPICK.cast.playing() && BANPICK.cast.duck() >= 0.999", 2000)
             ok(not state(pgq)["resultHidden"], "20턴 완료 결과 카드 정상")
@@ -1137,6 +1187,7 @@ def main():
 
             # ── P-3 시그니처 콜 — 선수+챔피언 매칭 (노을+아리 · 바람+리신/징크스), 미매칭은 범용 풀 ──
             ctxr2 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxr2.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgr, rerrs = open_page(ctxr2, url)
             pgr.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             for cid in ["Aatrox", "Darius", "Gwen", "Olaf", "Sett", "Shen"]:
@@ -1154,6 +1205,7 @@ def main():
             ctxr2.close()
 
             ctxs = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxs.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgs, serrs = open_page(ctxs, url)
             pgs.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgs.fill("#blueName", "노을")
@@ -1192,6 +1244,7 @@ def main():
 
             # ── P-4 타이머 5초 이하 → urgent 자동 매칭 (가상 시계) ──────────────
             ctxu = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxu.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgu = ctxu.new_page()
             uerrs = []
             pgu.on("pageerror", lambda e: uerrs.append("pageerror: " + str(e))[:200])
@@ -1222,6 +1275,7 @@ def main():
 
             # ── P-5 피어리스 다음 세트 → fearless ───────────────────────────────
             ctxv = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxv.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgv, verrs = open_page(ctxv, url)
             pgv.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgv.click('#modeSeg .segbtn[data-mode="fearless"]')
@@ -1233,9 +1287,14 @@ def main():
             pgv.click("#castBtn")
             pgv.wait_for_timeout(250)
             cdone = cast_state(pgv)
-            ok(cdone["cur"] and cdone["cur"]["cue"] == "done", "드래프트 완료 상태에서 중계 ON → done (%s)" % cdone["id"])
-            cast_finish(pgv)
-            cast_wait(pgv, "() => !BANPICK.cast.playing()", 1500)
+            planv = pgv.evaluate("() => BANPICK.cast.closePlan()")
+            ok(cdone["cur"] and cdone["cur"]["cue"] == "close" and cdone["id"] == planv["askId"],
+               "드래프트 완료 상태에서 중계 ON → 3단 마무리 시작 (%s)" % cdone["id"])
+            ok(pgv.evaluate("() => BANPICK.cast.queueIds()") == [planv["compId"], planv["startId"]], "남은 큐 = Step2 → Step3")
+            for _ in range(3):
+                cast_finish(pgv)
+                pgv.wait_for_timeout(120)
+            cast_wait(pgv, "() => !BANPICK.cast.playing() && BANPICK.cast.duck() >= 0.999", 2000)
             pgv.click("#winBlueBtn")
             pgv.wait_for_timeout(100)
             pgv.click("#nextSetBtn")
@@ -1248,7 +1307,7 @@ def main():
             pgv.close()
             ctxv.close()
 
-            # ── P-6 중계 토글 localStorage 복원 — 새로고침 후 자동재생 없음 ──────────
+            # ── P-6 중계 토글 localStorage — 기본 ON · 명시적 0 유지 · 새로고침 복원 ──────────
             ctxw = b.new_context(viewport={"width": 1600, "height": 900})
             pgw = ctxw.new_page()
             werrs = []
@@ -1259,18 +1318,31 @@ def main():
             pgw.goto(url, wait_until="domcontentloaded", timeout=60000)
             pgw.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pgw.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgw.wait_for_timeout(400)
+            w0 = cast_state(pgw)
+            ok(w0["on"] and w0["pressed"] == "true" and w0["ls"] is None and w0["count"] == 79, "중계 기본값 ON — 저장값 없음 · aria-pressed=true")
+            ok(w0["playing"] or (w0["blocked"] and w0["armed"]), "기본 ON 첫 멘트 시도 — 재생 시작 또는 차단 시 armed 대기")
             pgw.click("#castBtn")
-            pgw.wait_for_timeout(220)
-            ok(pgw.evaluate("() => localStorage.getItem('sqgg_bp_cast')") == "1", "중계 ON → sqgg_bp_cast=1 저장")
+            pgw.wait_for_timeout(150)
+            woff = pgw.evaluate("() => ({ ls: localStorage.getItem('sqgg_bp_cast'), on: BANPICK.cast.enabled(), playing: BANPICK.cast.playing(), armed: BANPICK.cast.armed(), paused: BANPICK.cast.audio() ? BANPICK.cast.audio().paused : true })")
+            ok(woff == {"ls": "0", "on": False, "playing": False, "armed": False, "paused": True}, "중계 OFF → sqgg_bp_cast=0 · 재생 정지")
             pgw.reload(wait_until="domcontentloaded")
             pgw.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pgw.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgw.wait_for_timeout(300)
-            wr = cast_state(pgw)
-            ok(wr["on"] and wr["pressed"] == "true" and wr["ls"] == "1" and wr["playing"] is False and wr["duck"] >= 0.999, "새로고침 — 중계 ON 상태·버튼 복원 · 자동재생/덕킹 없음")
+            wr0 = cast_state(pgw)
+            ok(wr0["on"] is False and wr0["pressed"] == "false" and wr0["ls"] == "0" and wr0["playing"] is False and wr0["cur"] is None, "명시적 0 저장 후 새로고침 — 중계 OFF 유지 · 자동재생 없음")
             pgw.click("#castBtn")
-            pgw.wait_for_timeout(150)
-            ok(pgw.evaluate("() => [localStorage.getItem('sqgg_bp_cast'), BANPICK.cast.enabled(), BANPICK.cast.playing()]") == ["0", False, False], "중계 OFF → sqgg_bp_cast=0 · 재생 정지")
+            pgw.wait_for_timeout(400)
+            won = pgw.evaluate("() => ({ ls: localStorage.getItem('sqgg_bp_cast'), on: BANPICK.cast.enabled(), playing: BANPICK.cast.playing(), cue: BANPICK.cast.current() ? BANPICK.cast.current().cue : null })")
+            ok(won["ls"] == "1" and won["on"] and won["playing"] and won["cue"] == "open", "중계 ON → sqgg_bp_cast=1 저장 · open 재생")
+            pgw.reload(wait_until="domcontentloaded")
+            pgw.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgw.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgw.wait_for_timeout(400)
+            wr = cast_state(pgw)
+            ok(wr["on"] and wr["pressed"] == "true" and wr["ls"] == "1" and wr["count"] == 79, "새로고침 — 중계 ON 상태·버튼 복원")
+            ok(wr["playing"] or (wr["blocked"] and wr["armed"]), "저장된 ON — 자동재생 시작 또는 차단 시 armed")
             ok(len(wreqs) == 0, "기본 상태 효과음 파일 요청 0건")
             ok(len(werrs) == 0, "복원 경로 콘솔 오류 0 %s" % werrs[:2])
             pgw.close()
@@ -1278,7 +1350,7 @@ def main():
 
             # ── P-7 효과음 교체 슬롯 — HEAD 200 이면 mp3 재생 · 없으면 무음 폴백 ──────
             ctxs1 = b.new_context(viewport={"width": 1600, "height": 900})
-            ctxs1.add_init_script("window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/bgm_01.mp3', pick: 'assets/banpick/voice/ari_open_01.mp3' };")
+            ctxs1.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/bgm_01.mp3', pick: 'assets/banpick/voice/ari_open_01.mp3' };");
             pgs1, s1errs = open_page(ctxs1, url)
             ok(cast_wait(pgs1, "() => BANPICK.sfx.custom('ban') === 'assets/banpick/bgm_01.mp3' && BANPICK.sfx.custom('pick') === 'assets/banpick/voice/ari_open_01.mp3'", 3000),
                "교체 슬롯 활성 — HEAD 200 확인 후 ban/pick mp3 등록")
@@ -1296,7 +1368,7 @@ def main():
             ctxs1.close()
 
             ctxs2 = b.new_context(viewport={"width": 1600, "height": 900})
-            ctxs2.add_init_script("window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/voice/no_such_sfx.mp3', pick: null };")
+            ctxs2.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/voice/no_such_sfx.mp3', pick: null };")
             pgs2, s2errs = open_page(ctxs2, url)
             pgs2.wait_for_timeout(600)
             ok(pgs2.evaluate("() => BANPICK.sfx.custom('ban') === null && BANPICK.sfx.custom('pick') === null"), "교체 슬롯 파일 없음(HEAD 404) → 슬롯 비움")
@@ -1306,6 +1378,221 @@ def main():
             ok(len([e for e in s2errs if e.startswith("pageerror")]) == 0, "폴백 경로 스크립트 오류 0 %s" % s2errs[:2])
             pgs2.close()
             ctxs2.close()
+
+            # ── Q 기본값 ON · 명시적 0 OFF · 자동재생 차단(NotAllowedError) 첫 제스처 unlock ──
+            print("[Q] 기본값 ON · 명시적 OFF · 자동재생 차단 unlock")
+            ctxq0 = b.new_context(viewport={"width": 1600, "height": 900})
+            pg, q0errs = open_page(ctxq0, url)
+            pg.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pg.wait_for_timeout(500)
+            Q0_JS = """() => {
+              const ca = BANPICK.cast.audio(), ba = BANPICK.bgm.audio();
+              return {
+                castOn: BANPICK.cast.enabled(), castPressed: document.querySelector('#castBtn').getAttribute('aria-pressed'),
+                castLs: localStorage.getItem('sqgg_bp_cast'),
+                castPlaying: BANPICK.cast.playing(), castBlocked: BANPICK.cast.blocked(), castArmed: BANPICK.cast.armed(),
+                castCue: BANPICK.cast.current() ? BANPICK.cast.current().cue : null,
+                castSpeaker: BANPICK.cast.current() ? BANPICK.cast.current().speaker : null,
+                castPaused: ca ? ca.paused : null,
+                bgmOn: BANPICK.bgm.playing(), bgmPressed: document.querySelector('#bgmBar').classList.contains('playing'),
+                bgmLs: localStorage.getItem('sqgg_bp_bgm'), bgmBlocked: BANPICK.bgm.blocked(), bgmArmed: BANPICK.bgm.armed(),
+                bgmPaused: ba ? ba.paused : null, duck: BANPICK.cast.duck()
+              };
+            }"""
+            q0 = pg.evaluate(Q0_JS)
+            ok(q0["castOn"] and q0["castPressed"] == "true" and q0["castLs"] is None, "첫 접속(저장값 없음) 중계 기본 ON · aria-pressed=true")
+            ok(q0["bgmOn"] and q0["bgmPressed"] and q0["bgmLs"] is None, "첫 접속(저장값 없음) BGM 기본 ON · sqgg_bp_bgm 저장값 없음")
+            ok((q0["castPlaying"] and not q0["castPaused"] and q0["castCue"] == "open") or (q0["castBlocked"] and q0["castArmed"] and q0["castPaused"] and q0["castCue"] is None),
+               "중계 첫 멘트(open) 자동 시도 — 재생 또는 차단 시 ON 유지 + armed")
+            ok((not q0["bgmPaused"]) or (q0["bgmBlocked"] and q0["bgmArmed"]), "BGM 자동 시도 — 재생 또는 차단 시 ON 유지 + armed")
+            ok(len(q0errs) == 0, "기본값 ON 경로 콘솔 오류 0 %s" % q0errs[:2])
+            pg.close()
+            ctxq0.close()
+
+            ctxq1 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxq1.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pg, q1errs = open_page(ctxq1, url)
+            pg.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pg.wait_for_timeout(400)
+            pg.keyboard.press("a")  # 첫 제스처가 와도 명시적 OFF 유지
+            pg.wait_for_timeout(300)
+            q1 = pg.evaluate(Q0_JS)
+            ok(not q1["castOn"] and q1["castPressed"] == "false" and not q1["castPlaying"] and not q1["castArmed"] and q1["castLs"] == "0" and q1["castCue"] is None,
+               "명시적 0 저장 — 중계 OFF 유지 · 첫 제스처에도 자동 복귀 없음")
+            ok(not q1["bgmOn"] and not q1["bgmPressed"] and q1["bgmPaused"] and not q1["bgmArmed"] and q1["bgmLs"] == "0", "명시적 0 저장 — BGM OFF 유지 · 첫 제스처에도 재생 안 함")
+            ok(len(q1errs) == 0, "명시적 OFF 경로 콘솔 오류 0 %s" % q1errs[:2])
+            pg.close()
+            ctxq1.close()
+
+            BLOCK_JS = ("window.__allowPlay = false; const __origPlay = HTMLMediaElement.prototype.play;"
+                        " HTMLMediaElement.prototype.play = function(){ if (!window.__allowPlay) return Promise.reject(new DOMException('play blocked', 'NotAllowedError')); return __origPlay.apply(this, arguments); };")
+            for umode in ("pointerdown", "keydown"):
+                ctxq2 = b.new_context(viewport={"width": 1600, "height": 900})
+                ctxq2.add_init_script(BLOCK_JS)
+                pg, q2errs = open_page(ctxq2, url)
+                pg.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+                pg.wait_for_timeout(600)
+                b0 = pg.evaluate(Q0_JS)
+                ok(b0["castOn"] and b0["castPressed"] == "true" and b0["castBlocked"] and b0["castArmed"] and not b0["castPlaying"] and b0["castPaused"] and b0["castCue"] is None,
+                   "[%s] NotAllowedError — 중계 토글 ON 유지 · blocked/armed · 소리만 보류" % umode)
+                ok(b0["bgmOn"] and b0["bgmPressed"] and b0["bgmBlocked"] and b0["bgmArmed"] and b0["bgmPaused"], "[%s] NotAllowedError — BGM 토글 ON 유지 · blocked/armed" % umode)
+                ok(b0["duck"] >= 0.999, "[%s] 차단된 해설은 BGM 덕킹을 남기지 않는다 (duck %.2f)" % (umode, b0["duck"]))
+                pg.evaluate("() => { window.__allowPlay = true; }")
+                if umode == "pointerdown":
+                    pg.mouse.click(4, 896)
+                else:
+                    pg.keyboard.press("a")
+                pg.wait_for_timeout(700)
+                b1 = pg.evaluate(Q0_JS)
+                ok(b1["castPlaying"] and not b1["castPaused"] and b1["castArmed"] is False and b1["castCue"] == "open",
+                   "[%s] 첫 제스처 → 중계 unlock · open 재생 (%s)" % (umode, b1["castSpeaker"]))
+                ok(b1["bgmOn"] and not b1["bgmPaused"] and b1["bgmArmed"] is False, "[%s] 첫 제스처 → BGM unlock · 실제 재생" % umode)
+                ok(b1["duck"] <= 0.36, "[%s] unlock 후 해설 덕킹 35%% (%.2f)" % (umode, b1["duck"]))
+                ok(len(q2errs) == 0, "[%s] 차단·unlock 경로 콘솔 오류 0 %s" % (umode, q2errs[:2]))
+                pg.close()
+                ctxq2.close()
+
+            # ── R LCK식 3단 마무리 중계 — Step1 질문 → Step2 조합 분석 → Step3 세트 개시 ──
+            print("[R] LCK 3단 마무리 중계")
+            vdir = os.path.join(ROOT, "assets", "banpick", "voice")
+            man = json.load(open(os.path.join(vdir, "manifest.json"), encoding="utf-8"))
+            close_items = [x for x in man["items"] if str(x.get("kind")) == "close"]
+            ok(man["count"] == 79 and len(man["items"]) == 79, "manifest 79개 (기존 66 + 마무리 13)")
+            ok(len(close_items) == 13, "마무리 중계 13종 등록 (질문 2 · 분석 6 · 개시 5)")
+            asks = sorted([x["id"] for x in close_items if x["id"].startswith("close_ask_")])
+            comps = sorted([x["id"] for x in close_items if x["id"].startswith("close_comp_")])
+            starts = sorted([x["id"] for x in close_items if x["id"].startswith("close_start_")])
+            ok(asks == ["close_ask_gyeoul", "close_ask_hee"], "Step1 질문 2종 (%s)" % asks)
+            ok(comps == ["close_comp_balance", "close_comp_early", "close_comp_engage", "close_comp_poke", "close_comp_scale", "close_comp_teamfight"], "Step2 조합 분석 6종")
+            ok(starts == ["close_start_s%d" % i for i in range(1, 6)], "Step3 세트 개시 5종")
+            spk = {x["id"]: x["speaker"] for x in close_items}
+            ok(spk["close_ask_hee"] == "ari" and spk["close_ask_gyeoul"] == "ari"
+               and spk["close_comp_teamfight"] == "hee" and spk["close_comp_engage"] == "hee" and spk["close_comp_early"] == "hee"
+               and spk["close_comp_poke"] == "gyeoul" and spk["close_comp_scale"] == "gyeoul" and spk["close_comp_balance"] == "gyeoul"
+               and all(spk["close_start_s%d" % i] == "ari" for i in range(1, 6)),
+               "화자 배정 — 질문/개시 ari · 분석 hee(한타·진입·초반)/gyeoul(포킹·후반·밸런스)")
+            ok(all(os.path.isfile(os.path.join(vdir, x["file"])) and os.path.getsize(os.path.join(vdir, x["file"])) == x["bytes"] and x["bytes"] > 20000 for x in close_items),
+               "마무리 mp3 13개 파일 존재·용량 일치 (총 %.0fKB)" % (sum(x["bytes"] for x in close_items) / 1024.0))
+
+            ctxr = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxr.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgr2, r2errs = open_page(ctxr, url)
+            pgr2.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            COMP_CASES = [
+                ("teamfight", ["Malphite", "Amumu", "Orianna", "MissFortune", "Leona"], ["Kennen", "Sejuani", "Rumble", "Seraphine", "Nautilus"]),
+                ("poke", ["Jayce", "Nidalee", "Xerath", "Varus", "Karma"], ["Zoe", "Ziggs", "Caitlyn", "Lux", "Zyra"]),
+                ("engage", ["Malphite", "Amumu", "Diana", "Yasuo", "Leona"], ["Rell", "JarvanIV", "Vi", "Galio", "Alistar"]),
+                ("scale", ["Jinx", "KogMaw", "Kayle", "Kassadin", "Vayne"], ["Smolder", "Azir", "AurelionSol", "Zeri", "Sona"]),
+                ("early", ["Renekton", "LeeSin", "Zed", "Draven", "Pantheon"], ["Darius", "Elise", "Talon", "Kalista", "XinZhao"]),
+            ]
+            for expect, blue, red in COMP_CASES:
+                r = pgr2.evaluate("""([blue, red]) => {
+                  const st = BANPICK.state().sets[0]; st.picks.blue = blue; st.picks.red = red;
+                  const plan = BANPICK.cast.closePlan();
+                  return { plan: plan, taskIds: BANPICK.cast.closeTasks() };
+                }""", [blue, red])
+                an = r["plan"]["analyst"]
+                ok(r["plan"]["comp"] == expect and an == ("hee" if expect in ("teamfight", "engage", "early") else "gyeoul")
+                   and r["taskIds"] == ["close_ask_" + an, "close_comp_" + expect, "close_start_s1"],
+                   "%s 조합 → %s 해설 · Step1/2/3 매칭 (%s)" % (expect, an, " → ".join(r["taskIds"])))
+            bal = pgr2.evaluate("""() => {
+              const st = BANPICK.state().sets[0];
+              st.picks.blue = ["Garen", "Warwick", "Ahri", "Janna", "Soraka"];
+              st.picks.red = ["Shen", "Udyr", "Ryze", "Caitlyn", "Nami"];
+              const plan = BANPICK.cast.closePlan();
+              return { plan: plan, taskIds: BANPICK.cast.closeTasks() };
+            }""")
+            ok(bal["plan"]["comp"] == "balance" and bal["plan"]["analyst"] == "gyeoul" and bal["taskIds"] == ["close_ask_gyeoul", "close_comp_balance", "close_start_s1"],
+               "고른 조합(최고 점수 낮음) → balance · gyeoul (%s)" % bal["taskIds"])
+            tg = pgr2.evaluate("""() => ({ yc: BANPICK.cast.compTags('Jayce'), mp: BANPICK.cast.compTags('Malphite'), jx: BANPICK.cast.compTags('Jinx'), dr: BANPICK.cast.compTags('Draven'), or: BANPICK.cast.compTags('Orianna') })""")
+            ok("poke" in tg["yc"] and "engage" in tg["mp"] and "tank" in tg["mp"] and "scale" in tg["jx"] and "marksman" in tg["jx"] and "early" in tg["dr"] and "teamfight" in tg["or"],
+               "조합 태그 — 역할군(engage/tank/marksman) + 구도(poke/scale/early/teamfight)")
+            ok(len(r2errs) == 0, "조합 분석 콘솔 오류 0 %s" % r2errs[:2])
+            pgr2.close()
+            ctxr.close()
+
+            # R-2 실제 done 재생 — poke 조합 3단 릴레이 · BGM 덕킹 35% → 복원 · 요청 파일
+            ctxt = b.new_context(viewport={"width": 1600, "height": 900})
+            pgt = ctxt.new_page()
+            terrs = []
+            treqs = []
+            pgt.on("pageerror", lambda e: terrs.append("pageerror: " + str(e))[:200])
+            pgt.on("console", lambda m: terrs.append("console: " + m.text) if m.type == "error" else None)
+            pgt.on("request", lambda r: treqs.append(r.url) if "close_" in r.url else None)
+            pgt.goto(url, wait_until="domcontentloaded", timeout=60000)
+            pgt.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgt.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgt.wait_for_timeout(500)
+            pgt.evaluate("() => BANPICK.cast.stop()")
+            if pgt.evaluate("() => BANPICK.bgm.audio().paused"):
+                pgt.keyboard.press("a")
+                pgt.wait_for_timeout(500)
+            bt0 = pgt.evaluate("() => { const a = BANPICK.bgm.audio(); return { p: BANPICK.bgm.playing(), paused: a.paused, vol: a.volume, base: BANPICK.bgm.volume(), duck: BANPICK.cast.duck() }; }")
+            ok(bt0["p"] and not bt0["paused"] and abs(bt0["vol"] - bt0["base"]) < 0.01, "BGM 재생 준비 (기본 볼륨 %.2f)" % bt0["vol"])
+            pgt.evaluate("""() => {
+              const st = BANPICK.state().sets[0];
+              st.picks.blue = ["Jayce", "Nidalee", "Xerath", "Varus", "Karma"];
+              st.picks.red = ["Zoe", "Ziggs", "Caitlyn", "Lux", "Zyra"];
+              BANPICK.cast.trigger('done');
+            }""")
+            ok(cast_wait(pgt, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_ask_') === 0", 2000), "done → Step1 캐스터 질문 시작")
+            r1 = cast_state(pgt)
+            ok(r1["id"] == "close_ask_gyeoul" and r1["cur"]["speaker"] == "ari" and pgt.evaluate("() => BANPICK.cast.queueIds()") == ["close_comp_poke", "close_start_s1"],
+               "Step1 ari → '겨울 해설' 질문 (%s) · 큐 [close_comp_poke, close_start_s1]" % r1["id"])
+            ok(cast_wait(pgt, "() => BANPICK.cast.duck() <= 0.36", 1500), "마무리 중계 시작 → BGM 덕킹 35%")
+            r1b = cast_state(pgt)
+            ok(abs(r1b["duck"] - 0.35) < 0.01 and abs(r1b["bgmV"] - bt0["base"] * 0.35) < 0.02, "덕킹 중 BGM 볼륨 = %.2f × 0.35 = %.3f" % (bt0["base"], r1b["bgmV"]))
+            cast_finish(pgt)
+            ok(cast_wait(pgt, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_comp_') === 0", 1500), "Step2 해설자 조합 분석 (%s)" % pgt.evaluate("() => BANPICK.cast.currentId()"))
+            r2 = cast_state(pgt)
+            ok(r2["id"] == "close_comp_poke" and r2["cur"]["speaker"] == "gyeoul" and r2["duck"] <= 0.36, "Step2 화자 gyeoul · poke 구도 멘트 · 덕킹 유지")
+            cast_finish(pgt)
+            ok(cast_wait(pgt, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_start_') === 0", 1500), "Step3 세트 개시 콜 (%s)" % pgt.evaluate("() => BANPICK.cast.currentId()"))
+            r3 = cast_state(pgt)
+            ok(r3["id"] == "close_start_s1" and r3["cur"]["speaker"] == "ari" and r3["duck"] <= 0.36, "Step3 ari · Bo1 = 1세트 개시 · 덕킹 유지")
+            cast_finish(pgt)
+            ok(cast_wait(pgt, "() => !BANPICK.cast.playing() && BANPICK.cast.duck() >= 0.999", 2000), "마무리 중계 종료 → 덕킹 해제")
+            r4 = cast_state(pgt)
+            ok(abs(r4["bgmV"] - bt0["base"]) < 0.01, "BGM 볼륨 원래 %.2f 로 100%% 복귀 (%.3f)" % (bt0["base"], r4["bgmV"]))
+            got_close = sorted(set(os.path.basename(u) for u in treqs if "/assets/banpick/voice/close_" in u))
+            ok(got_close == ["close_ask_gyeoul.mp3", "close_comp_poke.mp3", "close_start_s1.mp3"], "3단 마무리 mp3 3개 실제 요청·재생 (%s)" % got_close)
+
+            # R-3 피어리스 세트 번호 — 2세트 early 조합 → Step3 close_start_s2
+            pgt.evaluate("""() => {
+              const S = BANPICK.state();
+              S.mode = 'fearless'; S.bo = 3; S.cur = 1;
+              S.sets.push({ picks:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] }, bans:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] }, skips:{ blue:[false,false,false,false,false], red:[false,false,false,false,false] }, winner:null });
+              const st = S.sets[1];
+              st.picks.blue = ['Renekton','LeeSin','Zed','Draven','Pantheon'];
+              st.picks.red = ['Darius','Elise','Talon','Kalista','XinZhao'];
+              BANPICK.cast.stop();
+              BANPICK.cast.trigger('done');
+            }""")
+            ok(cast_wait(pgt, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_ask_') === 0", 2000), "2세트 done → Step1 시작")
+            s2a = cast_state(pgt)
+            ok(s2a["id"] == "close_ask_hee" and pgt.evaluate("() => BANPICK.cast.queueIds()") == ["close_comp_early", "close_start_s2"],
+               "2세트 early 조합 → Step1 hee 질문 · 큐 [close_comp_early, close_start_s2]")
+            cast_finish(pgt)
+            cast_wait(pgt, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_comp_') === 0", 1500)
+            s2b = cast_state(pgt)
+            ok(s2b["id"] == "close_comp_early" and s2b["cur"]["speaker"] == "hee", "Step2 hee · early 구도 멘트")
+            cast_finish(pgt)
+            cast_wait(pgt, "() => BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_start_') === 0", 1500)
+            s2c = cast_state(pgt)
+            ok(s2c["id"] == "close_start_s2" and s2c["cur"]["speaker"] == "ari", "Step3 — 현재 세트(2세트)에 맞는 개시 콜 (%s)" % s2c["id"])
+            cast_finish(pgt)
+            cast_wait(pgt, "() => !BANPICK.cast.playing() && BANPICK.cast.duck() >= 0.999", 2000)
+            sv = pgt.evaluate("""() => {
+              const S = BANPICK.state();
+              const out = {};
+              S.bo = 5; S.sets = []; for (let i=0;i<5;i++) S.sets.push({ picks:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] }, bans:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] }, skips:{ blue:[false,false,false,false,false], red:[false,false,false,false,false] }, winner:null });
+              [0,1,3,4].forEach(c => { S.cur = c; out['s' + (c+1)] = BANPICK.cast.closePlan().startId; });
+              return out;
+            }""")
+            ok(sv == {"s1": "close_start_s1", "s2": "close_start_s2", "s4": "close_start_s4", "s5": "close_start_s5"}, "Bo5 세트 번호별 Step3 매칭 (%s)" % sv)
+            ok(len(terrs) == 0, "3단 마무리 재생 콘솔 오류 0 %s" % terrs[:2])
+            pgt.close()
+            ctxt.close()
 
             ctx.close()
             b.close()

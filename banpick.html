@@ -1123,9 +1123,11 @@ var BGM_TRACKS = [
 ];
 var BGM = {
   idx: 0, vol: 60, muted: false,
-  playing: false,   /* 실제 재생 중 여부 */
+  playing: false,   /* ON 상태(재생 의사) — 실제 소리 여부는 audio.paused */
   wantPlay: false,  /* localStorage 에 저장된 재생 상태 */
   armed: false,     /* 자동재생 정책: 다음 사용자 조작 때 재개 대기 */
+  blocked: false,   /* 자동재생 차단(NotAllowedError)으로 소리만 보류된 상태 */
+  playSeq: 0,       /* 이전 play() 약속의 늦은 거절 무시용 */
   phase: null,      /* 직전 페이즈(0~3). PICK 2 진입 감지용 */
   audio: null
 };
@@ -1135,7 +1137,9 @@ var BGM = {
   var v = parseInt(lsGet('sqgg_bp_bgm_vol', '60'), 10);
   if (isNaN(v)) v = 60;
   BGM.vol = Math.max(0, Math.min(100, v));
-  BGM.wantPlay = lsGet('sqgg_bp_bgm', '0') === '1';
+  /* 기본값 ON — 사용자가 명시적으로 "0"을 저장한 경우만 OFF */
+  BGM.wantPlay = lsGet('sqgg_bp_bgm', '1') !== '0';
+  BGM.playing = BGM.wantPlay;
   BGM.armed = BGM.wantPlay;
 })();
 function bgmTrack(){ return BGM_TRACKS[BGM.idx]; }
@@ -1149,7 +1153,8 @@ function bgmAudio(){
   });
   a.addEventListener('error', function(){
     if (!a.getAttribute('src')) return;
-    BGM.playing = false; BGM.wantPlay = false; BGM.armed = false;
+    if (BGM.blocked) return;  /* 자동재생 보류는 파일 오류가 아니다 */
+    BGM.playing = false; BGM.wantPlay = false; BGM.armed = false; BGM.blocked = false;
     lsSet('sqgg_bp_bgm', '0');
     bgmSyncUI();
   });
@@ -1179,30 +1184,40 @@ function bgmLoadTrack(i, autoplay){
   a.muted = BGM.muted;
   try { a.load(); } catch(e){}
   if (autoplay){ bgmPlay(); return; }
-  BGM.playing = false; BGM.wantPlay = false; BGM.armed = false;
+  BGM.playing = false; BGM.wantPlay = false; BGM.armed = false; BGM.blocked = false;
   lsSet('sqgg_bp_bgm', '0');
   bgmSyncUI();
 }
-function bgmPlay(){
+function bgmPlay(keepDefault){
   var a = bgmAudio();
   if (!a.getAttribute('src')){ a.src = bgmTrack().file; try { a.load(); } catch(e){} }
   bgmApplyVol();
   a.muted = BGM.muted;
-  BGM.playing = true; BGM.wantPlay = true; BGM.armed = false;
-  lsSet('sqgg_bp_bgm', '1');
+  var seq = ++BGM.playSeq;
+  BGM.playing = true; BGM.wantPlay = true; BGM.armed = false; BGM.blocked = false;
+  /* 최초 자동재생 시도는 기본값(저장값 없음)을 그대로 둔다 — 사용자 조작 때만 저장 */
+  if (!keepDefault) lsSet('sqgg_bp_bgm', '1');
   try {
     var p = a.play();
-    if (p && p.catch) p.catch(function(){
-      BGM.playing = false; BGM.wantPlay = false;
-      lsSet('sqgg_bp_bgm', '0');
+    if (p && p.catch) p.catch(function(err){
+      if (seq !== BGM.playSeq) return;
+      var nm = (err && err.name) || '';
+      if (nm === 'NotAllowedError'){
+        /* 자동재생 차단 — 토글 UI는 ON 유지, 첫 pointerdown/keydown 에서 unlock */
+        BGM.playing = true; BGM.wantPlay = true; BGM.armed = true; BGM.blocked = true;
+      } else {
+        BGM.playing = false; BGM.wantPlay = false; BGM.armed = false; BGM.blocked = false;
+        lsSet('sqgg_bp_bgm', '0');
+      }
       bgmSyncUI();
     });
-  } catch(e){ BGM.playing = false; }
+  } catch(e){ BGM.playing = false; BGM.blocked = false; }
   bgmSyncUI();
 }
 function bgmPause(){
+  BGM.playSeq++;
   if (BGM.audio){ try { BGM.audio.pause(); } catch(e){} }
-  BGM.playing = false; BGM.wantPlay = false; BGM.armed = false;
+  BGM.playing = false; BGM.wantPlay = false; BGM.armed = false; BGM.blocked = false;
   lsSet('sqgg_bp_bgm', '0');
   bgmSyncUI();
 }
@@ -1236,8 +1251,8 @@ function bgmPhaseCheck(pi){
 function bgmResumeOnGesture(e){
   if (!BGM.armed) return;
   var t = e && e.target;
-  if (t && t.closest && t.closest('#bgmBar')) return;  /* BGM 버튼은 자체 처리 */
-  bgmPlay();
+  if (t && t.closest && t.closest('#bgmPlay')) return;  /* 재생/일시정지 버튼은 자체 처리 */
+  bgmPlay(false);
 }
 function bgmInit(){
   var vol = $('#bgmVol');
@@ -1248,6 +1263,8 @@ function bgmInit(){
   document.addEventListener('pointerdown', bgmResumeOnGesture, true);
   document.addEventListener('keydown', bgmResumeOnGesture, true);
   bgmSyncUI();
+  /* 기본값 ON — 자동재생 시도, 차단(NotAllowedError)되면 ON 유지 + 첫 제스처 대기 */
+  if (BGM.wantPlay) bgmPlay(true);
 }
 
 
@@ -1275,11 +1292,13 @@ function bgmDuck(target){
   }, 16);
 }
 var CAST = {
-  on: lsGet('sqgg_bp_cast', '0') === '1',
+  /* 기본값 ON — 사용자가 명시적으로 "0"을 저장한 경우만 OFF */
+  on: lsGet('sqgg_bp_cast', '1') !== '0',
   loaded: false, loading: false,
-  items: [], pools: {}, sigs: [],
+  items: [], pools: {}, sigs: [], byId: {}, close: { ask:{}, comp:{}, start:{} },
   lastId: null, recent: [],
   playing: false, current: null, queue: [], pending: null, retryError: 0,
+  armed: false, blocked: false, armedTask: null, playSeq: 0,
   audio: null
 };
 function castAudio(){
@@ -1307,7 +1326,7 @@ function castLoadManifest(){
     return r.json();
   }).then(function(j){
     var items = (j && Array.isArray(j.items)) ? j.items : [];
-    var pools = {}, sigs = [];
+    var pools = {}, sigs = [], byId = {}, close = { ask:{}, comp:{}, start:{} };
     items.forEach(function(raw){
       if (!raw || !raw.id || !raw.file) return;
       var it = {
@@ -1317,13 +1336,20 @@ function castLoadManifest(){
         player: raw.player ? String(raw.player) : '',
         champ: raw.champ ? String(raw.champ) : ''
       };
-      it.isSig = (it.kind === 'signature') || it.id.indexOf('sig_') === 0;
-      it.cue = it.isSig ? 'sig' : castCueOf(it.id);
+      it.isClose = (it.kind === 'close') || it.id.indexOf('close_') === 0;
+      it.isSig = !it.isClose && ((it.kind === 'signature') || it.id.indexOf('sig_') === 0);
+      it.cue = it.isClose ? 'close' : (it.isSig ? 'sig' : castCueOf(it.id));
       CAST.items.push(it);
-      if (it.isSig) sigs.push(it);
+      byId[it.id] = it;
+      if (it.isClose){
+        var sub = it.id.split('_')[1] || '';
+        if (sub === 'ask') close.ask[it.id.indexOf('_hee') >= 0 ? 'hee' : 'gyeoul'] = it;
+        else if (sub === 'comp') close.comp[it.id.replace('close_comp_', '')] = it;
+        else if (sub === 'start') close.start[it.id.replace('close_start_', '')] = it;
+      } else if (it.isSig) sigs.push(it);
       else { (pools[it.cue] = pools[it.cue] || []).push(it); }
     });
-    CAST.pools = pools; CAST.sigs = sigs;
+    CAST.pools = pools; CAST.sigs = sigs; CAST.byId = byId; CAST.close = close;
     CAST.loaded = true; CAST.loading = false;
     if (CAST.on && CAST.pending){ var pd = CAST.pending; CAST.pending = null; castSay(pd.cue, pd.opts); }
   }).catch(function(){ CAST.loading = false; });
@@ -1359,13 +1385,17 @@ function castChoose(cue, opts){
   return castPickFrom(CAST.pools[cue] || [], avoid);
 }
 function castPlayTask(task){
-  var item = castChoose(task.cue, task.opts);
+  if (!task) return false;
+  var item = task.id ? (CAST.byId[task.id] || null) : null;
+  if (!item) item = castChoose(task.cue, task.opts);
   if (!item) return false;
+  if (task.id) task = { cue: task.cue, id: item.id, opts: task.opts || {} };
   CAST.lastId = item.id;
   CAST.recent.push(item.id);
   while (CAST.recent.length > 6) CAST.recent.shift();
   CAST.current = item;
   CAST.playing = true;
+  CAST.armed = false; CAST.blocked = false; CAST.armedTask = null;
   var a = castAudio();
   try { a.pause(); } catch(e){}
   a.src = item.url;
@@ -1373,9 +1403,22 @@ function castPlayTask(task){
   a.volume = 1;
   bgmDuck(CAST_DUCK);
   syncCastUI();
+  var seq = ++CAST.playSeq;
   try {
     var p = a.play();
-    if (p && p.catch) p.catch(function(){ if (CAST.current === item) castFinish(); });
+    if (p && p.catch) p.catch(function(err){
+      if (seq !== CAST.playSeq || CAST.current !== item) return;
+      var nm = (err && err.name) || '';
+      if (nm === 'NotAllowedError'){
+        /* 자동재생 차단 — 토글 UI(ON)는 유지하고 첫 제스처에서 unlock */
+        CAST.playing = false; CAST.current = null;
+        CAST.armed = true; CAST.blocked = true; CAST.armedTask = task;
+        bgmDuck(1);
+        syncCastUI();
+      } else {
+        castFinish();
+      }
+    });
   } catch(e){ castFinish(); return false; }
   return true;
 }
@@ -1388,22 +1431,109 @@ function castAdvance(){
 }
 function castFinish(){
   CAST.playing = false; CAST.current = null; CAST.queue = [];
+  CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
   bgmDuck(1);
   syncCastUI();
 }
 function castStop(){
+  CAST.playSeq++;
+  CAST.current = null;
   if (CAST.audio){ try { CAST.audio.pause(); CAST.audio.currentTime = 0; } catch(e){} }
-  CAST.playing = false; CAST.current = null; CAST.queue = []; CAST.pending = null;
+  CAST.playing = false; CAST.queue = []; CAST.pending = null;
+  CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
   bgmDuck(1);
   syncCastUI();
 }
 function castSay(cue, opts){
   if (!CAST.on || !cue) return false;
+  if (!CAST.loaded){ CAST.pending = { cue: cue, opts: opts || {} }; return false; }
+  if (cue === 'done'){
+    /* 20턴 완료 — LCK식 3단 마무리 중계: 캐스터 질문 → 해설자 조합 분석 → 세트 개시 콜 */
+    var tasks = castCloseTasks();
+    if (!tasks.length){
+      var dt = { cue: 'done', opts: opts || {} };
+      if (CAST.playing){ CAST.queue = [dt]; return true; }
+      CAST.retryError = 0;
+      return castPlayTask(dt);
+    }
+    if (CAST.playing){ CAST.queue = tasks.slice(); return true; }
+    CAST.retryError = 0;
+    CAST.queue = tasks.slice(1);
+    return castPlayTask(tasks[0]);
+  }
   var task = { cue: cue, opts: opts || {} };
-  if (!CAST.loaded){ CAST.pending = task; return false; }
   if (CAST.playing){ CAST.queue = [task]; return true; }
   CAST.retryError = 0;
   return castPlayTask(task);
+}
+
+/* ══════════════════ 밴픽 완료 3단 마무리 — 조합 구도 분석 ══════════════════ */
+var CAST_CLOSE_COMPS = ['teamfight','poke','engage','scale','early'];
+var CAST_CLOSE_ANALYST = { teamfight:'hee', poke:'gyeoul', engage:'hee', scale:'gyeoul', early:'hee', balance:'gyeoul' };
+/* ddragon 역할군 태그 위에 얹는 챔피언별 구도 태그 (engage/poke/scale/early/teamfight) */
+var CAST_COMP_TAGS = {
+  poke: ['Jayce','Xerath','Ziggs','VelKoz','Varus','Caitlyn','Ezreal','Zoe','Nidalee','Karma','Lux','Morgana','Ashe','Gangplank','Corki','Zyra','Brand','Malzahar','Heimerdinger','Teemo','Jhin','MissFortune','Seraphine','Syndra','Viktor','Anivia','Taliyah','Orianna','Smolder'],
+  engage: ['Malphite','Amumu','Leona','Nautilus','Rell','Rakan','Alistar','Blitzcrank','Thresh','Pyke','Sejuani','JarvanIV','Vi','MonkeyKing','Zac','Ornn','Maokai','Gragas','Lissandra','Kennen','Annie','Diana','Nocturne','Hecarim','Skarner','Braum','Galio','Rammus','Sion','Sett','Pantheon','Kled','Camille','Irelia','Olaf','Renekton','XinZhao','LeeSin','Akali','Yasuo','Yone','Sylas','Qiyana'],
+  scale: ['Jinx','KogMaw','Kayle','Kassadin','Vayne','Azir','AurelionSol','Smolder','Vladimir','Gwen','Fiora','Jax','Camille','Nasus','Veigar','Senna','Aphelios','Zeri','Xayah','Sona','MasterYi','Tryndamere','Yasuo','Yone','Sylas','Ryze','Anivia','Cassiopeia','Karthus','Twitch','Tristana','KaiSa','Viktor','Orianna','Corki','Gangplank'],
+  early: ['Renekton','Darius','Riven','Draven','LeeSin','Elise','Nidalee','XinZhao','Pantheon','Olaf','Lucian','Kalista','Teemo','Jayce','Zed','Talon','Pyke','Kled','Urgot','Quinn','Irelia','Fiora','Camille','Jax','Rumble','Volibear','Trundle','Udyr','Hecarim','Kindred','Graves','Akshan','Sett'],
+  teamfight: ['Orianna','MissFortune','Rumble','Kennen','Sona','Seraphine','Karthus','Zilean','Lulu','Anivia','Vladimir','Cassiopeia','Swain','Fiddlesticks','Neeko','Taliyah','Azir','Yasuo','Yone','Diana','Galio','MonkeyKing','Amumu','Malphite','Brand','Zyra','Viktor','Gwen','Ziggs']
+};
+function castCompTags(id){
+  var c = BY_ID.get(id);
+  var out = [];
+  var tags = (c && c.tags) || [];
+  tags.forEach(function(t){ var k = String(t || '').toLowerCase(); if (k && out.indexOf(k) < 0) out.push(k); });
+  if (!tags.length && c && c.roles){
+    String(c.roles).split('').forEach(function(r){
+      var k = ({'0':'fighter','1':'fighter','2':'mage','3':'marksman','4':'support'})[r];
+      if (k && out.indexOf(k) < 0) out.push(k);
+    });
+  }
+  Object.keys(CAST_COMP_TAGS).forEach(function(k){
+    if (CAST_COMP_TAGS[k].indexOf(id) >= 0 && out.indexOf(k) < 0) out.push(k);
+  });
+  return out;
+}
+function castCompScores(st){
+  var out = { teamfight:0, poke:0, engage:0, scale:0, early:0 };
+  ['blue','red'].forEach(function(side){
+    ((st && st.picks[side]) || []).forEach(function(id){
+      if (!id) return;
+      var t = castCompTags(id);
+      function has(x){ return t.indexOf(x) >= 0; }
+      out.engage += (has('engage') ? 2.0 : 0) + (has('tank') ? 0.5 : 0) + (has('support') ? 0.3 : 0) + (has('fighter') ? 0.2 : 0) + (has('assassin') ? 0.2 : 0);
+      out.poke += (has('poke') ? 2.0 : 0) + (has('mage') ? 0.5 : 0) + (has('marksman') ? 0.4 : 0);
+      out.scale += (has('scale') ? 2.0 : 0) + (has('marksman') ? 0.6 : 0) + (has('mage') ? 0.2 : 0);
+      out.early += (has('early') ? 2.0 : 0) + (has('assassin') ? 0.4 : 0) + (has('fighter') ? 0.3 : 0);
+      out.teamfight += (has('teamfight') ? 2.0 : 0) + (has('mage') ? 0.4 : 0) + (has('tank') ? 0.3 : 0);
+    });
+  });
+  return out;
+}
+function castClosePlan(){
+  var st = curSet();
+  var scores = castCompScores(st);
+  var ranked = CAST_CLOSE_COMPS.slice().sort(function(a, b){ return scores[b] - scores[a]; });
+  var top = ranked[0], second = ranked[1];
+  var max = scores[top], sv = scores[second];
+  var balanced = (max < 7) || (sv >= max * 0.93);
+  var comp = balanced ? 'balance' : top;
+  var analyst = CAST_CLOSE_ANALYST[comp];
+  var setNo = Math.max(1, Math.min(5, (S.cur || 0) + 1));
+  return {
+    comp: comp, analyst: analyst, setNo: setNo,
+    askId: 'close_ask_' + analyst, compId: 'close_comp_' + comp, startId: 'close_start_s' + setNo,
+    scores: scores, top: top, balanced: balanced
+  };
+}
+function castCloseTasks(){
+  var plan = castClosePlan();
+  var out = [
+    { cue: 'close_ask', id: plan.askId, opts: { close: plan } },
+    { cue: 'close_comp', id: plan.compId, opts: { close: plan } },
+    { cue: 'close_start', id: plan.startId, opts: { close: plan } }
+  ].filter(function(t){ return !!(CAST.byId && CAST.byId[t.id]); });
+  return out;
 }
 function castCueForTurn(ti){
   if (ti < 0) return 'done';
@@ -1440,15 +1570,27 @@ function setCast(on){
   if (!on){ castStop(); toast('3인 중계석 OFF'); }
   else {
     toast('3인 중계석 ON');
+    CAST.armed = false; CAST.blocked = false; CAST.armedTask = null;
     if (!CAST.loaded && !CAST.loading) castLoadManifest();
     castOnEnable();
   }
   syncCastUI();
 }
 function toggleCast(){ setCast(!CAST.on); }
+function castResumeOnGesture(e){
+  if (!CAST.on || !CAST.armed) return;
+  var t = e && e.target;
+  if (t && t.closest && t.closest('#castBtn')) return;  /* 토글 버튼은 자체 처리 */
+  var task = CAST.armedTask;
+  CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
+  if (task) castPlayTask(task);
+  else castOnEnable();
+}
 function castInit(){
   syncCastUI();
   castLoadManifest();
+  document.addEventListener('pointerdown', castResumeOnGesture, true);
+  document.addEventListener('keydown', castResumeOnGesture, true);
 }
 
 /* ══════════════════ 상태 ══════════════════ */
@@ -1627,7 +1769,7 @@ function guessRoles(tags){
 function buildChampIndex(list){
   CHAMPS = list.map(function(c){
     var nm = String(c.name || c.id);
-    return { id:c.id, key:c.key, name:nm, roles:c.roles, cho:chosung(nm.replace(/\s+/g,'')), idl:c.id.toLowerCase() };
+    return { id:c.id, key:c.key, name:nm, roles:c.roles, tags:(c.tags || c.classes || []), cho:chosung(nm.replace(/\s+/g,'')), idl:c.id.toLowerCase() };
   }).sort(function(a, b){ return a.name.localeCompare(b.name, 'ko'); });
   BY_ID = new Map(CHAMPS.map(function(c){ return [c.id, c]; }));
 }
@@ -1652,7 +1794,7 @@ function loadChamps(){
       VER = j.version || VER;
       var list = Object.keys(j.data).map(function(id){
         var c = j.data[id];
-        return { id:c.id, key: +c.key, name: c.name || id, roles: fallbackMap.get(c.id) || guessRoles(c.tags) };
+        return { id:c.id, key: +c.key, name: c.name || id, roles: fallbackMap.get(c.id) || guessRoles(c.tags), tags: c.tags || [] };
       });
       buildChampIndex(list);
     } else {
@@ -2651,6 +2793,8 @@ window.addEventListener('hashchange', function(){
     }
     renderAll();
     if ((location.hash || '') === '#room') openLobby();
+    /* 중계 기본 ON — 상태 복원이 끝난 뒤 첫 멘트를 시작한다 (차단되면 ON 유지 + 첫 제스처 대기) */
+    if (CAST.on) castOnEnable();
   });
   window.BANPICK = {
     SEQ: SEQ,
@@ -2678,6 +2822,8 @@ window.addEventListener('hashchange', function(){
       toggle: bgmToggle, play: bgmPlay, pause: bgmPause,
       next: function(){ bgmStep(1); }, prev: function(){ bgmStep(-1); },
       setMuted: function(m){ if (BGM.muted !== !!m) bgmToggleMute(); },
+      armed: function(){ return BGM.armed; },
+      blocked: function(){ return BGM.blocked; },
       audio: bgmAudio
     },
     cast: {
@@ -2693,7 +2839,13 @@ window.addEventListener('hashchange', function(){
       currentId: function(){ return CAST.current ? CAST.current.id : null; },
       lastId: function(){ return CAST.lastId; },
       queue: function(){ return CAST.queue.map(function(t){ return t.cue; }); },
+      queueIds: function(){ return CAST.queue.map(function(t){ return t.id || null; }); },
       duck: function(){ return duckFactor; },
+      armed: function(){ return CAST.armed; },
+      blocked: function(){ return CAST.blocked; },
+      closePlan: castClosePlan,
+      closeTasks: function(){ return castCloseTasks().map(function(t){ return t.id; }); },
+      compTags: castCompTags,
       trigger: castSay,
       stop: castStop,
       audio: castAudio
