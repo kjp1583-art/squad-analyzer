@@ -1,0 +1,50 @@
+name: Analyzer mock replay (AI auto test)
+
+# AI 자동 실기 테스트 1단계 — 목 LCU/2999 서버로 앱을 관찰하는 하네스의
+# self-check 를 매일 + 수동으로 돌린다. 실제 롤 클라이언트·시크릿 없음.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 19 * * *'   # 매일 04:17 KST (UTC 19:17)
+
+permissions:
+  contents: read
+
+jobs:
+  mock-replay:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.6'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r desktop/requirements.txt
+
+      - name: Run hybrid UI tests
+        working-directory: desktop
+        run: python web_ui_test.py
+
+      - name: Mock replay unit tests
+        run: python tests/mock_lol_replay_test.py
+
+      - name: Mock replay self-check + scenarios
+        run: |
+          python tests/mock_lol_replay.py --self-check --out mock-replay-out
+          python tests/mock_lol_replay.py --all --out mock-replay-out
+
+      - name: Upload result + captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mock-replay-result
+          path: |
+            mock-replay-out/result.json
+            mock-replay-out/captures/
+            mock-replay-out/snapshots/
+          if-no-files-found: ignore
+          retention-days: 14
