@@ -2791,6 +2791,27 @@ window.SGG_DC_BOOT=(function(){
   .nt-open{margin-top:4px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:var(--fs-sm);font-weight:800;cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left}
   .nt-open{white-space:nowrap} .nt-open small{color:var(--mut);font-weight:600;margin-left:auto;overflow:hidden;text-overflow:ellipsis;min-width:0} .nt-open i{font-style:normal;color:var(--accent);font-size:18px} .nt-open:hover{border-color:var(--accent)}
   @media(max-width:760px){.nt{grid-template-columns:1fr}.nt-lead{min-height:190px}.nt-hl{font-size:20px}.nt-wm{font-size:90px}.nt-open small{display:none}}
+  /* 📝 [2026-12-30] 홈 개발자 노트 — 새 기능·바뀐 기능을 스크린샷 카드로 (전체 문서는 devnotes.html · data/devnotes.json 1곳) */
+  .dn-hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .dn-hd .dn-all{margin-left:auto;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:var(--fs-sm);font-weight:800;white-space:nowrap;letter-spacing:0}
+  .dn-hd .dn-all:hover{border-color:var(--accent);color:#fff}
+  .dn-hd .dn-all i{font-style:normal;color:var(--accent);margin-left:2px}
+  .dn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .dn-card{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;align-items:stretch;padding:9px;border-radius:14px;border:1px solid var(--line);background:var(--card);min-width:0;transition:border-color .16s,background .16s}
+  .dn-card:hover{border-color:var(--accent);background:var(--card2)}
+  .dn-th{display:block;border-radius:9px;overflow:hidden;background:var(--bg2) center/cover no-repeat;border:1px solid var(--line);aspect-ratio:16/10;min-height:78px}
+  .dn-bd{display:flex;flex-direction:column;gap:4px;min-width:0;padding:2px 2px 2px 0}
+  .dn-ics{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .dn-cat{font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;border:1px solid transparent;line-height:1.35}
+  .dn-cat.c-web{background:rgba(49,130,246,.16);border-color:rgba(49,130,246,.45);color:#9cc4ff}
+  .dn-cat.c-분석기{background:rgba(224,164,55,.14);border-color:rgba(224,164,55,.42);color:#ffd584}
+  .dn-cat.c-스해분PRO{background:rgba(167,139,250,.15);border-color:rgba(167,139,250,.42);color:#d5c8ff}
+  .dn-ver,.dn-dt{font-size:11px;color:var(--mut);font-weight:600}
+  .dn-tt{font-size:14.5px;font-weight:800;line-height:1.36;color:var(--txt);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .dn-sm{font-size:12.5px;line-height:1.5;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .dn-ph{padding:18px;border-radius:14px;border:1px dashed var(--line);color:var(--mut);font-size:13px;text-align:center}
+  @media(max-width:760px){.dn-grid{grid-template-columns:1fr}.dn-card{grid-template-columns:112px minmax(0,1fr);gap:10px}.dn-tt{font-size:14px}.dn-sm{display:none}}
+  @media(max-width:420px){.dn-card{grid-template-columns:96px minmax(0,1fr)}}
   .mr2-head,.mr2{display:grid;grid-template-columns:78px minmax(120px,1.1fr) 110px minmax(0,2fr) 138px;gap:10px;align-items:center}
   .mr2-head{padding:8px 10px;font-size:var(--fs-xs);font-weight:700;color:var(--mut);border-bottom:1px solid var(--line);margin-top:8px}
   .mr2{padding:9px 10px;border-top:1px solid rgba(120,130,160,.12);cursor:pointer;border-left:3px solid var(--line);margin-left:-2px}
@@ -8842,6 +8863,30 @@ const SUB_BOOT_HASH=_subHashOf(location.hash);   // 🗂 #ach/#mst — go('home'
 const BRJ_BOOT_HASH=(()=>{ const m=/^#brj(?:\/([a-z]+))?$/.exec(location.hash||""); return m?{tab:m[1]||"intro"}:null; })();   // 🍗 #brj/<탭> — 부팅 중 go('home') 이 해시를 지우기 전에 읽어 둔다
 const NEWS_BOOT_HASH=(()=>{ try{ const h=location.hash.replace(/^#/,"").split("/"); return h[0]==="news"?{arg:h[1]?decodeURIComponent(h[1]):undefined}:null; }catch(e){ return null; } })();   // #news[/종료일] 공유 링크 — 부팅 중 go('home') 이 해시를 정리하기 전에 읽어 둔다
 let _npStamp="";            // 마지막으로 그린 최신 호 표식(issue|generated_at) — 10분 갱신 때 내용이 바뀐 경우에만 다시 그린다(댓글 쓰는 중 날아가지 않게)
+/* 📝 [2026-12-30] 개발자 노트 — data/devnotes.json 한 파일을 홈 요약(최신 4건)과 devnotes.html(전체 문서)이 같이 읽는다.
+   새 기능·바뀐 기능이 나오면 data/devnotes.json notes 맨 앞에 항목 1개만 추가하면 둘 다 자동으로 반영된다. */
+let DEVNOTES=null, _dnAt=0, _dnP=null;
+const DEVNOTES_TTL=10*60*1000;
+function loadDevnotes(force){
+  if(_dnP) return _dnP;
+  if(!force&&DEVNOTES!==null&&Date.now()-_dnAt<DEVNOTES_TTL) return Promise.resolve(DEVNOTES);
+  _dnP=fetch(`data/devnotes.json?cb=${BUILD_ID}`,{cache:"no-store"}).then(r=>r.ok?r.json():null)
+    .then(j=>{ const arr=(j&&Array.isArray(j.notes))?j.notes.slice():[]; arr.sort((a,b)=>String((b&&b.date)||"").localeCompare(String((a&&a.date)||""))); DEVNOTES=arr.filter(n=>n&&n.id&&n.title); },()=>{ if(DEVNOTES===null) DEVNOTES=[]; })
+    .then(()=>{ _dnAt=Date.now(); _dnP=null; _dnPaint(); return DEVNOTES; });
+  return _dnP;
+}
+function _dnCatCls(c){ return c==="분석기"?"분석기":c==="스해분PRO"?"스해분PRO":"web"; }
+function _dnDate(d){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||"")); return m?`${m[1]}.${m[2]}.${m[3]}`:""; }
+function devnotesHomeHtml(){
+  if(DEVNOTES===null) return `<div class="hsec-k dn-hd">📝 개발자 노트 <span>새 기능 · 바뀐 기능 안내</span></div><div class="dn-ph">개발자 노트를 불러오는 중…</div>`;
+  if(!DEVNOTES.length) return "";
+  const cards=DEVNOTES.slice(0,4).map(n=>`<a class="dn-card" href="devnotes.html#${encodeURIComponent(n.id)}" title="${escAttr(n.title)}">
+      <span class="dn-th"${n.screenshot?` style="background-image:url('${escAttr(n.screenshot)}')"`:""}></span>
+      <span class="dn-bd"><span class="dn-ics"><span class="dn-cat c-${esc(_dnCatCls(n.category))}">${esc(n.category||"웹")}</span>${n.version?`<span class="dn-ver">${esc(n.version)}</span>`:""}<span class="dn-dt">${esc(_dnDate(n.date))}</span></span>
+      <span class="dn-tt">${esc(n.title)}</span><span class="dn-sm">${esc(n.summary||"")}</span></span></a>`).join("");
+  return `<div class="hsec-k dn-hd">📝 개발자 노트 <span>새 기능 · 바뀐 기능 안내</span><a class="dn-all" href="devnotes.html">개발자 노트 전체 보기 <i>›</i></a></div><div class="dn-grid">${cards}</div>`;
+}
+function _dnPaint(){ const el=document.getElementById("devnotes-wrap"); if(el){ try{ el.innerHTML=devnotesHomeHtml(); }catch(e){ console.warn("devnotes",e); } } }
 function loadWeeklyReview(force){
   if(_wkrvP) return _wkrvP;
   if(!force&&WEEKLY_REVIEW!==null&&Date.now()-_wkrvAt<WKRV_TTL) return Promise.resolve(WEEKLY_REVIEW);
@@ -10039,7 +10084,7 @@ function regularsCardHtml(){
     <div class="hc-note">최근 4주 중 같은 요일·같은 시간대에 2번 이상 내전을 뛴 클랜원이에요(10판 이상 · 탈퇴자 제외 · 시각이 기록된 판만). 옆 숫자는 4주 중 나온 횟수.</div></details>`;
 }
 function renderHome(){
-  loadWeeklyReview();   // 📝 주간평 — 캐시가 10분 넘게 묵었으면 다시 읽고, 도착하면 #wkrv-wrap 만 갈아끼운다
+  loadDevnotes();   // 📝 개발자 노트 — data/devnotes.json 최신 4건 (도착하면 #devnotes-wrap 만 갈아끼운다 · 2026-12-30 홈 뉴스 미리보기 자리 교체)
   const champs=champTierData();
   const players=playerStats();
   const totalGames=GAMES.size;
@@ -10084,7 +10129,7 @@ function renderHome(){
     ${navTabsHtml('home')}<div class="hv2">
     ${welcomeCardHtml()}
     ${SHOW_SCRIM?scrimDashHtml():''}
-    <div id="wkrv-wrap">${(()=>{ try{ return newsTeaserHtml(); }catch(e){ console.warn("news teaser",e); return ""; } })()}</div>
+    <div id="devnotes-wrap">${(()=>{ try{ return devnotesHomeHtml(); }catch(e){ console.warn("devnotes",e); return ""; } })()}</div>
     ${kizukiBoard()}
     ${(()=>{ try{ return regularsCardHtml()+patchShiftCardHtml(); }catch(e){ console.warn("home cards",e); return ""; } })()}
     <div class="home3">
@@ -18261,7 +18306,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612301320";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612301335";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
