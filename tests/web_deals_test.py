@@ -186,7 +186,7 @@ async def main():
         m = o['mjp1'] or {}
         rows = m.get('rows') or []
         byid = {p['id']: p for p in (m.get('pick_by_id') or [])}
-        ok(m.get('hasCard') and not m.get('hidden') and m.get('badge') == '⭐ 맛장유 Pick', 'H 홈에 「⭐ 맛장유 Pick」 카드가 뜨다 %s' % {k: m.get(k) for k in ('hasCard', 'hidden', 'badge')})
+        ok(m.get('hasCard') and not m.get('hidden') and m.get('badge') == '맛장유 Pick', 'H 홈에 「⭐ 맛장유 Pick」 카드가 뜨다 %s' % {k: m.get(k) for k in ('hasCard', 'hidden', 'badge')})
         ok(m.get('tt') == '건강정보에 미쳐있는 맛장유가 고른템', 'H 카드 부제 = 「건강정보에 미쳐있는 맛장유가 고른템」 %s' % m.get('tt'))
         ok(m.get('ttClip') is False, 'H 카드 부제가 잘리지 않고 한 번에 보인다(…) — 폰 실제 카드 폭 280px %s' % m.get('ttClip'))
         ok(len(rows) == 3 and len(m.get('ids') or []) == 3, 'H 카드에 상품이 3개 뜬다 %d줄 / ids %s' % (len(rows), m.get('ids')))
@@ -252,7 +252,7 @@ async def main():
         picks = [i for i, c in enumerate(o['cards']) if c['pick']]
         ok(picks == [i for i, it in enumerate(items) if it.get('pick')] and all('dl-pick' in o['cards'][i]['cls'].split() for i in picks),
            'G 픽 카드가 맨 앞 %s' % picks)
-        ok(all(c['pick'] == ('⭐ ' + it['pick']) and 'dl-pick' in c['cls'].split() for c, it in zip(o['cards'], items) if it.get('pick')),
+        ok(all(c['pick'] == it['pick'] and 'dl-pick' in c['cls'].split() for c, it in zip(o['cards'], items) if it.get('pick')),
            'G 픽 카드에 「⭐ 맛장유 Pick」 배지 · dl-pick 강조 %s' % [c['pick'] for c in o['cards']][:2])
         ok(all(c['pick'] is None and 'dl-pick' not in c['cls'] for c, it in zip(o['cards'], items) if not it.get('pick')), 'G 픽이 아닌 카드에는 배지가 없다')
         ok(o.get('cat_overlap') == [], 'D 카드 위 상품종류 딱지가 「⭐ 맛장유 Pick」 배지와 겹치지 않는다 %s' % o.get('cat_overlap'))

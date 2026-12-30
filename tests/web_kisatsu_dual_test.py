@@ -139,7 +139,7 @@ async def main():
                and h['rec'] == '%d승%d패' % (k['w'], k['loss']),
                'B %d번째 그룹 %s반 = %s %d%% · %d승%d패 (실제 %s %s %s)' % (g + 1, '왼' if side == 'l' else '오', h['nm'], k['wr'], k['w'], k['loss'], h['nm'], h['wr'], h['rec']))
     hot = [h['hot'] for s in b['slides'] for h in s['halves']]
-    want_hot = ['🔥 %d%%' % int(k['f30w'] / k['f30g'] * 100 + 0.5) if k['f30g'] >= 5 else '' for k in ks]
+    want_hot = ['%d%%' % int(k['f30w'] / k['f30g'] * 100 + 0.5) if k['f30g'] >= 5 else '' for k in ks]
     ok(hot == want_hot and any(hot), 'B 🔥 최근 30일 폼이 5판 이상인 사람에게만 붙는다 %s' % hot)
     ok(all('최근 90일' in t and '서부리그 맞라이너' in t for t in b['halfTitles']), 'B 반쪽 툴팁에 90일·맞라이너 기준이 남아 있다 %r' % b['halfTitles'][:1])
     ok(not any(t['clip'] for t in b['tight']), 'F 360 글자 잘림 없음 %s' % [t for t in b['tight'] if t['clip']])

@@ -87,7 +87,7 @@ MODAL = r"""(()=>{
     pfxs:[...host.querySelectorAll('.gpv .pp.pfx')].map(e=>e.className),
     eqBtns:eqBtns,
     offOnclick: offBtn? (offBtn.getAttribute('onclick')||'') : null,
-    hasEquipEffectBadge: /✨ 빙결 월광/.test(txt),
+    hasEquipEffectBadge: /빙결 월광/.test(txt),
     preview: gachaPreview("effect","ge_ember")};
   gachaClose();
   return r;
@@ -174,7 +174,7 @@ async def main():
 
     m = o['modal']
     ok(m['ok'], 'F 뽑기 팝업이 그려진다')
-    ok('✨ 이펙트 2/5' in m['txt'], 'F 보유 이펙트 수 표시')
+    ok('이펙트 2/5' in m['txt'], 'F 보유 이펙트 수 표시')
     ok('이펙트 끄기' in m['txt'] and m['offOnclick'] == "gachaEquip('effect','')", 'F 「이펙트 끄기」 카드 %r' % m['offOnclick'])
     ok(any('이펙트' in x for x in m['odds']), 'F 확률표에 이펙트 줄 %s' % [x for x in m['odds'] if '이펙트' in x][:1])
     ok(len([x for x in m['odds'] if '이펙트' in x]) == 5, 'F 확률표 이펙트 5종 (%s)' % len([x for x in m['odds'] if '이펙트' in x]))

@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>미니게임 이용률 (관리자)</title>
 <meta name="theme-color" content="#0f1115">
-<!-- 📈 미니게임 이용률 — 사장님 전용 · 어디에도 링크하지 않는다 (2026-12-15 사장님 「미니게임 전체 이용률 로그수집 페이지 · 나만 보는 걸로」)
+<!-- 미니게임 이용률 — 사장님 전용 · 어디에도 링크하지 않는다 (2026-12-15 사장님 「미니게임 전체 이용률 로그수집 페이지 · 나만 보는 걸로」)
      디스코드 로그인은 사이트와 같은 저장소(sgg_dc)를 쓰고, 봇의 /use/stats 가 사장님 계정(BOT_OWNER_ID)에게만 답한다(운영진도 403).
      이 페이지는 토큰·키를 갖고 있지 않다. 기록은 각 게임이 usage.js 로 보낸다. -->
 <style>
@@ -48,7 +48,7 @@ input[type=search]{min-height:40px;padding:6px 10px;border-radius:10px;border:1p
 </head>
 <body>
 <header>
- <div><h1>📈 미니게임 이용률</h1><div class="mut" id="upd">불러오는 중…</div></div>
+ <div><h1>미니게임 이용률</h1><div class="mut" id="upd">불러오는 중…</div></div>
  <div class="bar"><button id="bRef" type="button">새로고침</button><button id="bCsv" type="button" hidden>CSV 내보내기</button><button id="bOut" type="button" hidden>로그아웃</button></div>
 </header>
 <div id="state" class="panel msg" role="status" aria-live="polite">불러오는 중…</div>
@@ -71,7 +71,7 @@ input[type=search]{min-height:40px;padding:6px 10px;border-radius:10px;border:1p
 const API='https://hth3thmujs.apps.bot-hosting.cloud', CLIENT='1520763174675022028';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const IC={td:'🏰',ac:'☕',sv:'🦐',nv:'📖',bj:'🍗',vb:'🏐',lg:'🕵',bp:'🏁'};
+const IC={td:'',ac:'',sv:'',nv:'',bj:'',vb:'',lg:'',bp:''};
 function dcUser(){try{const o=JSON.parse(localStorage.getItem('sgg_dc')||'null');if(o&&o.id&&o.token&&o.exp>Date.now())return o}catch(e){}return null}
 function dcLogin(){
   const st=Math.random().toString(36).slice(2)+'.'+Math.floor(performance.now());

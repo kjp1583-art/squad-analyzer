@@ -172,18 +172,18 @@ class DetailRankRawTest(unittest.TestCase):
         self._assert_raw_order(rows)
         bot = _by(rows, pos="원딜")[0]
         top = _by(rows, pos="탑")[0]
-        self.assertEqual(bot["rk"], "👑 1등", "원점수 1등(원딜 36.0)에게 왕관")
+        self.assertEqual(bot["rk"], "1등", "원점수 1등(원딜 36.0) — 2026-12-30 왕관 이모지 제거")
         self.assertEqual(top["rk"], "MVP", "기록된 MVP 딱지는 그대로")
         self.assertIn("10명 중 3등", top["title"])
-        self.assertEqual(len([r for r in rows if "👑" in r["rk"]]), 1, "왕관은 판당 한 개")
+        self.assertEqual(len([r for r in rows if "👑" in r["rk"]]), 0, "왕관 이모지 없음")
 
     # ---------- ③ MVP 없는 판 ----------
     def test_no_mvp_crowns_rank1(self):
         rows = self.rift["#9910000003"]
-        crown = [r for r in rows if "👑" in r["rk"]]
-        self.assertEqual(len(crown), 1)
-        self.assertEqual(crown[0]["rk"], "👑 1등")
-        self.assertEqual(crown[0]["pos"], "원딜")
+        self.assertEqual([r for r in rows if "👑" in r["rk"]], [])
+        first = _by(rows, rk="1등")
+        self.assertEqual(len(first), 1)
+        self.assertEqual(first[0]["pos"], "원딜")
 
     # ---------- ④ 칼바람 ----------
     def test_aram_ranks_by_raw_score(self):

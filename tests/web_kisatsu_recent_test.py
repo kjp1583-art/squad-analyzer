@@ -172,7 +172,7 @@ async def main():
     ok(all(x['ok'] for x in A['k']), 'E KISATSU 원소에 w·g·wr 이 서로 맞게 들어 있다')
     ok(len(A['halves']) == 6 and all(re.search(r'\d+%', c) and re.search(r'\d+승\d+패', c) for c in A['halves']),
        'E 반쪽마다 승률과 전적이 같이 나온다 %s' % A['halves'][:2])
-    ok(A['hotMark'] >= 1 and '🔥' in A['halves'][0], 'E 최근 폼이 있는 반쪽에는 🔥 최근 30일 승률이 붙는다 %s' % A['halves'][0])
+    ok(A['hotMark'] >= 1 and '🔥' not in A['halves'][0], 'E 최근 폼이 있는 반쪽에는 최근 30일 승률(ksd-hot)이 붙는다 %s' % A['halves'][0])
     ok(A['sub'].strip() == SUB_WANT, 'E 부제는 맞라이너 기준 한 문장 %r' % A['sub'].strip())
     ok(A['lastDay'] == '2026-11-26' and A['cd90'] == '2026-08-28' and A['cd30'] == '2026-10-27',
        '기준일 = 데이터 마지막 기록일(11/26) · 90일 08/28 · 30일 10/27')

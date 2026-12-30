@@ -70,6 +70,7 @@
   /* ── 로딩 ── */
   .loading{min-height:74vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px}
   .loading .lgift{font-size:56px;line-height:1;animation:lbounce 1.5s ease-in-out infinite;filter:drop-shadow(0 8px 20px rgba(224,164,55,.35))}
+  .loading .lgift:empty{display:none}
   @keyframes lbounce{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-10px) rotate(4deg)}}
   .loading h2{margin:18px 0 6px;font-size:20px;font-weight:900;letter-spacing:-.4px}
   .loading p{margin:0;font-size:13.5px;color:var(--sub)}
@@ -372,13 +373,13 @@
     </a>
     <div class="spacer"></div>
     <a class="rc-back" href="index.html" id="backLink">← 전적검색</a>
-    <button class="motion-toggle on" id="motionBtn" type="button" aria-pressed="true">✨ 모션 ON</button>
+    <button class="motion-toggle on" id="motionBtn" type="button" aria-pressed="true">모션 ON</button>
   </div>
 </header>
 
 <main id="app">
   <div class="loading" id="loading">
-    <div class="lgift">🎁</div>
+    <div class="lgift"></div>
     <h2>2026 SQUAD RECAP</h2>
     <p id="loadText">내전 기록을 불러오는 중…</p>
     <div class="lbar"><i id="loadBar"></i></div>
@@ -709,10 +710,10 @@ function computeRecap(name){
 
   // 시간대 DNA
   const bucketDefs=[
-    {key:'day',  icon:'☀️', label:'낮',   range:'06~17시', lo:6,  hi:17},
-    {key:'eve',  icon:'🌆', label:'저녁', range:'18~21시', lo:18, hi:21},
-    {key:'night',icon:'🌙', label:'밤',   range:'22~23시', lo:22, hi:23},
-    {key:'dawn', icon:'🦉', label:'새벽', range:'00~05시', lo:0,  hi:5}
+    {key:'day',  icon:'', label:'낮',   range:'06~17시', lo:6,  hi:17},
+    {key:'eve',  icon:'', label:'저녁', range:'18~21시', lo:18, hi:21},
+    {key:'night',icon:'', label:'밤',   range:'22~23시', lo:22, hi:23},
+    {key:'dawn', icon:'', label:'새벽', range:'00~05시', lo:0,  hi:5}
   ];
   const buckets=bucketDefs.map(b=>{
     let n=0,w=0; for(const r of dec){ if(r.hour!=null&&r.hour>=b.lo&&r.hour<=b.hi){ n++; if(r.result==='승리') w++; } }
@@ -811,7 +812,7 @@ function computeRecap(name){
   sides.forEach(s=>{ s.wr=s.n?s.w/s.n*100:null; });
 
   // 포지션
-  const posDefs=[{key:'탑',icon:'⛰️'},{key:'정글',icon:'🌿'},{key:'미드',icon:'✨'},{key:'원딜',icon:'🏹'},{key:'서폿',icon:'🛡️'}];
+  const posDefs=[{key:'탑',icon:''},{key:'정글',icon:''},{key:'미드',icon:''},{key:'원딜',icon:''},{key:'서폿',icon:''}];
   const poss=posDefs.map(p=>{ let n=0,w=0; for(const r of dec){ if(r.pos===p.key){ n++; if(r.result==='승리') w++; } } return Object.assign({},p,{n,w,wr:n?w/n*100:null}); });
   const posWins=poss.filter(p=>p.w>0).length;
 
@@ -914,21 +915,21 @@ function setChampTab(key){
 function buildTitles(c){
   const mm=c.mrowsN, ms=c.ms, hasM=mm>0;
   return [
-    {icon:'🛡️',name:'무결점',cond:'한 번도 안 죽고 승리',got:c.flawless>0,
+    {icon:'',name:'무결점',cond:'한 번도 안 죽고 승리',got:c.flawless>0,
       val:`${fmt(c.flawless)}판`,sub:'노데스 승리',prog:c.flawless>0?1:0},
-    {icon:'🎯',name:'주인공',cond:'한 판 킬관여율 85% 이상',got:c.kp85>0,
+    {icon:'',name:'주인공',cond:'한 판 킬관여율 85% 이상',got:c.kp85>0,
       val:`${fmt(c.kp85)}판`,sub:hasM?`최고 ${pct1(c.kpMax)}%`:'지표 기록 없음',prog:c.kp85>0?1:0},
-    {icon:'👁️',name:'와드 집착러',cond:'한 판 제어와드 8개 이상',got:c.cw8>0,
+    {icon:'',name:'와드 집착러',cond:'한 판 제어와드 8개 이상',got:c.cw8>0,
       val:`${fmt(c.cw8)}판`,sub:hasM?`최고 ${fmt(c.cwMax)}개`:'지표 기록 없음',prog:c.cw8>0?1:0},
-    {icon:'🗡️',name:'솔로킬 머신',cond:'한 판 솔로킬 3개 이상',got:c.sk3>0,
+    {icon:'',name:'솔로킬 머신',cond:'한 판 솔로킬 3개 이상',got:c.sk3>0,
       val:`${fmt(c.sk3)}판`,sub:hasM?`최고 ${fmt(c.skMax)}킬`:'지표 기록 없음',prog:c.sk3>0?1:0},
-    {icon:'🦸',name:'고독한 에이스',cond:'패배 판 ACE 또는 팀 내 딜 1위',got:c.loneAce>0,
+    {icon:'',name:'고독한 에이스',cond:'패배 판 ACE 또는 팀 내 딜 1위',got:c.loneAce>0,
       val:`${fmt(c.loneAce)}판`,sub:'지고도 빛난 판',prog:c.loneAce>0?1:0},
-    {icon:'🧩',name:'올라운더',cond:'5개 포지션 모두 1승 이상',got:c.posWins>=5,
+    {icon:'',name:'올라운더',cond:'5개 포지션 모두 1승 이상',got:c.posWins>=5,
       val:`${c.posWins}/5`,sub:'포지션 승리',prog:c.posWins/5},
-    {icon:'👑',name:'챔피언 부자',cond:'서로 다른 챔피언 30종 이상',got:c.champTotal>=30,
+    {icon:'',name:'챔피언 부자',cond:'서로 다른 챔피언 30종 이상',got:c.champTotal>=30,
       val:`${fmt(c.champTotal)}종`,sub:'목표 30종',prog:Math.min(1,c.champTotal/30)},
-    {icon:'🧱',name:'미니언 학살자',cond:'누적 CS 30,000',got:ms.cs>=30000,
+    {icon:'',name:'미니언 학살자',cond:'누적 CS 30,000',got:ms.cs>=30000,
       val:`${fmt(ms.cs)}`,sub:hasM?`/ 30,000 CS · ${pct1(Math.min(100,ms.cs/30000*100))}%`:'지표 기록 없음',prog:Math.min(1,ms.cs/30000)}
   ];
 }
@@ -947,19 +948,19 @@ function renderLanding(prefill, errMsg){
     <div class="orb orb-1" id="orb1"></div>
     <div class="orb orb-2" id="orb2"></div>
     <div class="landing-in">
-      <div class="hero-badge">🎁 2026 SQUAD RECAP · 전적검색엔 안 나오는 리포트</div>
+      <div class="hero-badge">2026 SQUAD RECAP · 전적검색엔 안 나오는 리포트</div>
       <h1><span class="grad">2026 SQUAD RECAP</span><br>올해의 내전, 다 털어봤다</h1>
       <p class="land-sub">닉네임을 검색하면 2026년 내전 기록으로 만든 개인 리캡이 열려요.<br>시간대 DNA부터 진짜 천적, 인생 판까지.</p>
       <div class="searchbox">
         <input id="q" type="search" inputmode="search" autocomplete="off" spellcheck="false" placeholder="닉네임 검색 (예: ${esc(top[0]?top[0].name.split('#')[0]:'맛동산장인 유미')})" aria-label="클랜원 닉네임 검색" value="${esc(prefill||'')}"/>
-        <span class="sico" aria-hidden="true">🔍</span>
+        <span class="sico" aria-hidden="true"></span>
         <div class="sug" id="sug" role="listbox" hidden></div>
       </div>
       ${errMsg?`<div class="land-err">${esc(errMsg)}</div>`:''}
       <div class="quickrow" id="quickrow">
         ${top.map(p=>`<button type="button" class="qchip" data-name="${esc(p.name)}">${esc(p.name.split('#')[0])} <b>${p.n}판</b></button>`).join('')}
       </div>
-      <div class="land-stats">🏰 클랜원 <b>${roster.length}명</b> · 2026 협곡 내전 <b>${fmt(S.totalGames)}판</b>${fmtPeriod?` · ${fmtPeriod}`:''}<br><span class="land-note">기록은 내전 시트에서 실시간으로 읽어요 · 공유 링크는 <code>?player=닉네임</code></span></div>
+      <div class="land-stats">클랜원 <b>${roster.length}명</b> · 2026 협곡 내전 <b>${fmt(S.totalGames)}판</b>${fmtPeriod?` · ${fmtPeriod}`:''}<br><span class="land-note">기록은 내전 시트에서 실시간으로 읽어요 · 공유 링크는 <code>?player=닉네임</code></span></div>
     </div>
   </section>
   <div class="foot-pad"></div>`;
@@ -1016,23 +1017,23 @@ function selectPlayer(name){
 function storySlides(c){
   const slides=[];
   const who=c.A>=c.K?`어시스트 ${fmt(c.A)}개`:`킬 ${fmt(c.K)}개`;
-  slides.push({pill:'🩸 누적 지문', tag:'01 · 협곡에 남긴 흔적', big:who,
+  slides.push({pill:'누적 지문', tag:'01 · 협곡에 남긴 흔적', big:who,
     desc:`${fmt(c.K)}킬 · ${fmt(c.D)}데스 · ${fmt(c.A)}어시스트 (KDA ${kdaStr(c)}). ${fmt(c.total)}판 동안 뿌린 누적 딜량만 ${dmgShort(c.dmg)}이에요.`});
   if(c.bestWin.n>0||c.worstLoss.n>0){
-    slides.push({pill:'🔥 연승·연패', tag:'02 · 롤러코스터', big:`${c.bestWin.n}연승 vs ${c.worstLoss.n}연패`,
+    slides.push({pill:'연승·연패', tag:'02 · 롤러코스터', big:`${c.bestWin.n}연승 vs ${c.worstLoss.n}연패`,
       desc:`${c.bestWin.n?`${dateKo(c.bestWin.date)}에 ${c.bestWin.n}연승을 달성했고, `:''}${c.worstLoss.n?`${dateKo(c.worstLoss.date)}엔 ${c.worstLoss.n}연패의 늪에 빠졌어요.`:'올해는 연패가 없었어요.'}`});
   }
   if(c.bestBucket&&c.worstBucket){
-    slides.push({pill:'⏰ 시간대 DNA', tag:'03 · 시간대 DNA', big:`${c.bestBucket.icon} ${c.bestBucket.label} ${pct1(c.bestBucket.wr)}% · ${c.worstBucket.icon} ${c.worstBucket.label} ${pct1(c.worstBucket.wr)}%`,
+    slides.push({pill:'시간대 DNA', tag:'03 · 시간대 DNA', big:`${c.bestBucket.icon} ${c.bestBucket.label} ${pct1(c.bestBucket.wr)}% · ${c.worstBucket.icon} ${c.worstBucket.label} ${pct1(c.worstBucket.wr)}%`,
       desc:`${c.bestBucket.range} 내전은 승률 ${pct1(c.bestBucket.wr)}%인데, ${c.worstBucket.range}(${fmt(c.worstBucket.n)}판)는 ${pct1(c.worstBucket.wr)}%로 가장 험난했어요.`});
   }
   if(c.ally.list.length||c.enemy.list.length){
     const a=c.ally.list[0], e=c.enemy.list[0];
     if(e){
-      slides.push({pill:'🤝 클랜 케미', tag:'04 · 클랜 케미', big:`${e.name.split('#')[0]} 상대 승률 ${pct1(e.wr)}%`,
+      slides.push({pill:'클랜 케미', tag:'04 · 클랜 케미', big:`${e.name.split('#')[0]} 상대 승률 ${pct1(e.wr)}%`,
         desc:`상대로 만나면 ${e.n}판 ${e.w}승 (${pct1(e.wr)}%)으로 뚝!${a?` 같은 팀 ${a.name.split('#')[0]}과 함께면 ${pct1(a.wr)}%로 강했어요.`:''}`});
     }else if(a){
-      slides.push({pill:'🤝 클랜 케미', tag:'04 · 클랜 케미', big:`${a.name.split('#')[0]}과 함께면 ${pct1(a.wr)}%`,
+      slides.push({pill:'클랜 케미', tag:'04 · 클랜 케미', big:`${a.name.split('#')[0]}과 함께면 ${pct1(a.wr)}%`,
         desc:`같은 팀으로 만난 ${a.n}판에서 ${a.w}승 (${pct1(a.wr)}%)을 챙겼어요.`});
     }
   }
@@ -1049,9 +1050,9 @@ function renderRecap(name){
   const kdaTxt=c.kda.toFixed(2);
   const dmgTxt=dmgShort(c.dmg);
   const heroChips=[];
-  if(solo&&solo.tier) heroChips.push(`🏅 솔랭 ${esc(solo.tier)}${solo.lp?` ${solo.lp}LP`:''}`);
-  if(c.topChamp) heroChips.push(`⭐ 모스트 ${esc(c.topChamp.name)} ${c.topChamp.n}판 ${pct1(c.topChamp.wr)}%`);
-  if(solo&&solo.level) heroChips.push(`🎖 레벨 ${solo.level}`);
+  if(solo&&solo.tier) heroChips.push(`솔랭 ${esc(solo.tier)}${solo.lp?` ${solo.lp}LP`:''}`);
+  if(c.topChamp) heroChips.push(`모스트 ${esc(c.topChamp.name)} ${c.topChamp.n}판 ${pct1(c.topChamp.wr)}%`);
+  if(solo&&solo.level) heroChips.push(`레벨 ${solo.level}`);
 
   // 시간대 DNA
   const dnaMax=100;
@@ -1071,7 +1072,7 @@ function renderRecap(name){
   }else{
     dnaTitle='시간대 기록 없음'; dnaDesc='이 선수의 판에는 시각 기록이 없어요.';
   }
-  const wdNote=c.bestDays.length?`📅 요일별 최고 승률은 <b>${c.bestDays.map(d=>`${d.name}요일(${pct1(d.wr)}%)`).join(' · ')}</b>, 가장 고전한 요일은 <b>${c.worstDays.map(d=>`${d.name}요일(${pct1(d.wr)}%)`).join(' · ')}</b>이었어요.`:'';
+  const wdNote=c.bestDays.length?`요일별 최고 승률은 <b>${c.bestDays.map(d=>`${d.name}요일(${pct1(d.wr)}%)`).join(' · ')}</b>, 가장 고전한 요일은 <b>${c.worstDays.map(d=>`${d.name}요일(${pct1(d.wr)}%)`).join(' · ')}</b>이었어요.`:'';
 
   // 월별 폼
   const barsHtml=c.months.map(m=>{
@@ -1092,14 +1093,14 @@ function renderRecap(name){
   const enemy0=c.enemy.list[0];
   const enc0=c.encList[0], enc1=c.encList[1];
   const allyCard=ally0
-    ? `<span class="tag t-good">🍀 행운의 부적 (아군 승률 1위)</span><h4>${esc(ally0.name)}</h4><p>같은 팀 <b>${ally0.n}판 ${ally0.w}승 (${pct1(ally0.wr)}%)</b>!${(ally1||ally2)?`<br>다음은 ${[ally1,ally2].filter(Boolean).map(x=>`${esc(x.name.split('#')[0])}(${pct1(x.wr)}%)`).join(' · ')}예요.`:''}</p>`
-    : `<span class="tag t-good">🍀 행운의 부적</span><h4>아직 찾는 중</h4><p>같은 팀으로 ${c.ally.th||3}판 이상 함께 뛴 클랜원이 없어 부적을 정하기 일러요.</p>`;
+    ? `<span class="tag t-good">행운의 부적 (아군 승률 1위)</span><h4>${esc(ally0.name)}</h4><p>같은 팀 <b>${ally0.n}판 ${ally0.w}승 (${pct1(ally0.wr)}%)</b>!${(ally1||ally2)?`<br>다음은 ${[ally1,ally2].filter(Boolean).map(x=>`${esc(x.name.split('#')[0])}(${pct1(x.wr)}%)`).join(' · ')}예요.`:''}</p>`
+    : `<span class="tag t-good">행운의 부적</span><h4>아직 찾는 중</h4><p>같은 팀으로 ${c.ally.th||3}판 이상 함께 뛴 클랜원이 없어 부적을 정하기 일러요.</p>`;
   const enemyCard=enemy0
-    ? `<span class="tag t-bad">😈 올해의 천적 (상대 승률 최저)</span><h4>${esc(enemy0.name)}</h4><p>상대로 만나면 <b>${enemy0.n}판 ${enemy0.w}승 (${pct1(enemy0.wr)}%)</b>${enemy0.wr<=45?'으로 뚝!':' — 딱 반반이었어요.'}${c.enemyBest?`<br>반대로 <b>${esc(c.enemyBest.name)}</b> 상대론 ${pct1(c.enemyBest.wr)}%로 강했어요.`:''}</p>`
-    : `<span class="tag t-bad">😈 올해의 천적</span><h4>아직 없음</h4><p>상대로 ${c.enemy.th||3}판 이상 만난 클랜원이 없어요.</p>`;
+    ? `<span class="tag t-bad">올해의 천적 (상대 승률 최저)</span><h4>${esc(enemy0.name)}</h4><p>상대로 만나면 <b>${enemy0.n}판 ${enemy0.w}승 (${pct1(enemy0.wr)}%)</b>${enemy0.wr<=45?'으로 뚝!':' — 딱 반반이었어요.'}${c.enemyBest?`<br>반대로 <b>${esc(c.enemyBest.name)}</b> 상대론 ${pct1(c.enemyBest.wr)}%로 강했어요.`:''}</p>`
+    : `<span class="tag t-bad">올해의 천적</span><h4>아직 없음</h4><p>상대로 ${c.enemy.th||3}판 이상 만난 클랜원이 없어요.</p>`;
   const encCard=enc0
-    ? `<span class="tag t-gold">🧲 가장 질긴 인연</span><h4>${esc(enc0.name)}</h4><p>아군·적군 합쳐 무려 <b>${fmt(enc0.n)}판</b>을 같은 방에서 만났어요!${enc1?` (2위 ${esc(enc1.name.split('#')[0])} ${enc1.n}판)`:''}</p>`
-    : `<span class="tag t-gold">🧲 가장 질긴 인연</span><h4>—</h4><p>같은 방에서 만난 클랜원 기록이 없어요.</p>`;
+    ? `<span class="tag t-gold">가장 질긴 인연</span><h4>${esc(enc0.name)}</h4><p>아군·적군 합쳐 무려 <b>${fmt(enc0.n)}판</b>을 같은 방에서 만났어요!${enc1?` (2위 ${esc(enc1.name.split('#')[0])} ${enc1.n}판)`:''}</p>`
+    : `<span class="tag t-gold">가장 질긴 인연</span><h4>—</h4><p>같은 방에서 만난 클랜원 기록이 없어요.</p>`;
   const banLines=[];
   if(c.mostBan) banLines.push(`가장 많이 밴한 건 <b>${esc(c.mostBan.name)}(${c.mostBan.n}회)</b>${c.noBan?` (밴 없음도 ${c.noBan}회 ㅋㅋ)`:''}.`);
   if(c.supWorst){
@@ -1114,15 +1115,15 @@ function renderRecap(name){
   }
   if(!banLines.length) banLines.push('아직 밴·상성 표본이 쌓이지 않았어요.');
   const banHead=c.mostBan?`${esc(c.mostBan.name)} ${c.mostBan.n}회 밴`:'밴·상성 기록';
-  const banCard=`<span class="tag t-blue">🚫 의외의 밴 &amp; 상성</span><h4>${banHead}</h4><p>${banLines.join('<br>')}</p>`;
+  const banCard=`<span class="tag t-blue">의외의 밴 &amp; 상성</span><h4>${banHead}</h4><p>${banLines.join('<br>')}</p>`;
 
   // 명장면 카드
   const sceneHtml=(kind,r)=>{
     if(!r) return '';
     const head={
-      bestWin:{tag:'🏆 올해의 인생 판',cls:'t-gold'},
-      worstLoss:{tag:'😭 가장 억울했던 판',cls:'t-bad'},
-      busWin:{tag:'🚌 조용히 버스 탄 판',cls:'t-good'}
+      bestWin:{tag:'올해의 인생 판',cls:'t-gold'},
+      worstLoss:{tag:'가장 억울했던 판',cls:'t-bad'},
+      busWin:{tag:'조용히 버스 탄 판',cls:'t-good'}
     }[kind];
     const kd=r.kd?`${r.kd.k}/${r.kd.d}/${r.kd.a}`:'';
     const evLabel=r.ev?` · ${r.ev}`:'';
@@ -1151,7 +1152,7 @@ function renderRecap(name){
   const sideRows=c.sides.map(s=>{
     const wr=s.wr, w=wr==null?0:Math.max(2,Math.min(100,wr));
     const col=s.cls==='blue'?'#8bb8ff':'#ff9aa2';
-    return `<div class="side-row"><div class="side-lbl ${s.cls}">${s.cls==='blue'?'🔵':'🔴'} ${s.label}</div><div class="side-track"><div class="side-fill ${s.cls}" style="--w:${w.toFixed(1)}%"></div></div><div class="side-stat" style="color:${col}">${wr==null?'기록 없음':pct1(wr)+'%'}<small>${fmt(s.n)}판 · ${fmt(s.w)}승</small></div></div>`;
+    return `<div class="side-row"><div class="side-lbl ${s.cls}">${s.cls==='blue'?'':''} ${s.label}</div><div class="side-track"><div class="side-fill ${s.cls}" style="--w:${w.toFixed(1)}%"></div></div><div class="side-stat" style="color:${col}">${wr==null?'기록 없음':pct1(wr)+'%'}<small>${fmt(s.n)}판 · ${fmt(s.w)}승</small></div></div>`;
   }).join('');
   let sideLead='';
   if(c.sides[0].n&&c.sides[1].n&&c.sides[0].wr!=null&&c.sides[1].wr!=null){
@@ -1182,7 +1183,7 @@ function renderRecap(name){
         <div class="stat blue reveal"><div class="k">평균 게임 길이</div><div class="v">${mm?pct1(c.playAvgMin)+'분':'—'}</div><div class="s">지표 기록 ${fmt(mm)}판 기준</div></div>
       </div>
       <div class="map-box reveal">
-        <h4>🔵🔴 진영별 전적 <small>${esc(sideLead||'승리·패배 판 기준')}</small></h4>
+        <h4> 진영별 전적 <small>${esc(sideLead||'승리·패배 판 기준')}</small></h4>
         ${sideSplit}
         ${sideRows}
       </div>
@@ -1234,25 +1235,25 @@ function renderRecap(name){
         <div class="stat red reveal"><div class="k">누적 받은 피해량</div><div class="v">${hasM?dmgShort(c.ms.dt):'—'}</div><div class="s">${hasM?fmt(c.ms.dt):'지표 기록 없음'}</div></div>
         <div class="stat green reveal"><div class="k">누적 힐·실드</div><div class="v">${hasM?dmgShort(c.ms.hs):'—'}</div><div class="s">${hasM?fmt(c.ms.hs):'지표 기록 없음'}</div></div>
         <div class="stat reveal"><div class="k">평균 킬관여율</div><div class="v">${c.kpAvg==null?'—':pct1(c.kpAvg)+'%'}</div><div class="s">${hasM?`한 판 최고 ${pct1(c.kpMax)}%`:'지표 기록 없음'}</div></div>
-        <div class="stat wide gold reveal"><div class="k">🏆 단일 게임 최고 딜량</div><div class="v">${c.bestDmg?dmgFull(Math.round(c.bestDmg.dmg)):'—'}</div><div class="s">${c.bestDmg?`${esc(c.bestDmg.champ||'—')} · ${esc(dateDot(c.bestDmg.dayKey))}${c.bestDmg.pos?` · ${esc(c.bestDmg.pos)}`:''}`:'딜량 기록 없음'}</div></div>
+        <div class="stat wide gold reveal"><div class="k">단일 게임 최고 딜량</div><div class="v">${c.bestDmg?dmgFull(Math.round(c.bestDmg.dmg)):'—'}</div><div class="s">${c.bestDmg?`${esc(c.bestDmg.champ||'—')} · ${esc(dateDot(c.bestDmg.dayKey))}${c.bestDmg.pos?` · ${esc(c.bestDmg.pos)}`:''}`:'딜량 기록 없음'}</div></div>
       </div>
       ${hasM?`
       <div class="darkbox reveal">
-        <h4>👁 시야 장악 <small>지표 기록 ${fmt(mm)}판 합계</small></h4>
+        <h4>시야 장악 <small>지표 기록 ${fmt(mm)}판 합계</small></h4>
         <div class="mini-grid">
-          <div class="mini blue"><div class="mk">👁 시야점수</div><div class="mv">${fmt(c.ms.vs)}</div><div class="ms">판당 ${avgTxt(c.ms.vs)}</div></div>
-          <div class="mini green"><div class="mk">🟣 제어와드</div><div class="mv">${fmt(c.ms.cw)}</div><div class="ms">판당 ${avgTxt(c.ms.cw)}개</div></div>
-          <div class="mini gold"><div class="mk">🟡 와드 설치</div><div class="mv">${fmt(c.ms.wp)}</div><div class="ms">판당 ${avgTxt(c.ms.wp)}개</div></div>
-          <div class="mini pink"><div class="mk">🔴 와드 제거</div><div class="mv">${fmt(c.ms.wk)}</div><div class="ms">판당 ${avgTxt(c.ms.wk)}개</div></div>
+          <div class="mini blue"><div class="mk">시야점수</div><div class="mv">${fmt(c.ms.vs)}</div><div class="ms">판당 ${avgTxt(c.ms.vs)}</div></div>
+          <div class="mini green"><div class="mk">제어와드</div><div class="mv">${fmt(c.ms.cw)}</div><div class="ms">판당 ${avgTxt(c.ms.cw)}개</div></div>
+          <div class="mini gold"><div class="mk">와드 설치</div><div class="mv">${fmt(c.ms.wp)}</div><div class="ms">판당 ${avgTxt(c.ms.wp)}개</div></div>
+          <div class="mini pink"><div class="mk">와드 제거</div><div class="mv">${fmt(c.ms.wk)}</div><div class="ms">판당 ${avgTxt(c.ms.wk)}개</div></div>
         </div>
       </div>
       <div class="darkbox reveal">
-        <h4>🐉 오브젝트 &amp; 솔로킬 <small>지표 기록 ${fmt(mm)}판 합계</small></h4>
+        <h4>오브젝트 &amp; 솔로킬 <small>지표 기록 ${fmt(mm)}판 합계</small></h4>
         <div class="mini-grid">
-          <div class="mini green"><div class="mk">🐉 드래곤</div><div class="mv">${fmt(c.ms.dr)}</div><div class="ms">판당 ${avgTxt(c.ms.dr)}</div></div>
-          <div class="mini green"><div class="mk">🏰 바론</div><div class="mv">${fmt(c.ms.br)}</div><div class="ms">판당 ${avgTxt(c.ms.br)}</div></div>
-          <div class="mini blue"><div class="mk">🗼 타워</div><div class="mv">${fmt(c.ms.tk)}</div><div class="ms">판당 ${avgTxt(c.ms.tk)}</div></div>
-          <div class="mini pink"><div class="mk">⚔️ 솔로킬</div><div class="mv">${fmt(c.ms.sk)}</div><div class="ms">한 판 최고 ${fmt(c.skMax)}킬</div></div>
+          <div class="mini green"><div class="mk">드래곤</div><div class="mv">${fmt(c.ms.dr)}</div><div class="ms">판당 ${avgTxt(c.ms.dr)}</div></div>
+          <div class="mini green"><div class="mk">바론</div><div class="mv">${fmt(c.ms.br)}</div><div class="ms">판당 ${avgTxt(c.ms.br)}</div></div>
+          <div class="mini blue"><div class="mk">타워</div><div class="mv">${fmt(c.ms.tk)}</div><div class="ms">판당 ${avgTxt(c.ms.tk)}</div></div>
+          <div class="mini pink"><div class="mk">솔로킬</div><div class="mv">${fmt(c.ms.sk)}</div><div class="ms">한 판 최고 ${fmt(c.skMax)}킬</div></div>
         </div>
       </div>`:`<div class="scene-empty">아직 ‘지표’ 기록이 없어 시야·오브젝트 통계를 계산하지 못했어요.</div>`}
       <p class="boxnote">${hasM?`※ 골드·CS·시야·오브젝트 수치는 ‘지표’ 열이 기록된 ${fmt(mm)}판${c.mMinDay?` (${dateDot(c.mMinDay)} ~ ${dateDot(c.mMaxDay)})`:''}의 합계예요. 누적 입힌 피해량은 ‘딜량’ 열 전체 판 기준.`:'※ 누적 입힌 피해량은 ‘딜량’ 열 전체 판 기준이에요.'}</p>
@@ -1263,7 +1264,7 @@ function renderRecap(name){
   const titlesHtml=titles.map(t=>{
     const p=Math.max(0,Math.min(100,(t.prog||0)*100));
     return `<div class="tcard ${t.got?'got':'locked'} reveal">
-      <div class="tcard-top"><span class="ticon">${t.icon}</span><div style="min-width:0"><div class="tname">${esc(t.name)}</div><div class="tcond">${esc(t.cond)}</div></div><span class="tbadge">${t.got?'✓ 달성':'🔒 도전 중'}</span></div>
+      <div class="tcard-top"><span class="ticon">${t.icon}</span><div style="min-width:0"><div class="tname">${esc(t.name)}</div><div class="tcond">${esc(t.cond)}</div></div><span class="tbadge">${t.got?'✓ 달성':'도전 중'}</span></div>
       <div class="tval-row"><div class="tval">${esc(t.val)}</div><div class="tsub">${esc(t.sub)}</div></div>
       <div class="tbar"><i style="width:${p.toFixed(1)}%"></i></div>
     </div>`;
@@ -1281,7 +1282,7 @@ function renderRecap(name){
     </section>`;
 
   // ── 클랜 케미 요약 배지 ──
-  const chemBadge=`<div class="chem-badge reveal"><span class="cb-ico" aria-hidden="true">🤝</span><div class="cb-t">총 <b>${fmt(c.metN)}명</b>의 서로 다른 클랜원과 만났어요<span class="cb-s">아군 <b>${fmt(c.allyN)}명</b> · 적군 <b>${fmt(c.enemyN)}명</b> · 양쪽 모두 <b>${fmt(c.bothN)}명</b></span></div></div>`;
+  const chemBadge=`<div class="chem-badge reveal"><span class="cb-ico" aria-hidden="true"></span><div class="cb-t">총 <b>${fmt(c.metN)}명</b>의 서로 다른 클랜원과 만났어요<span class="cb-s">아군 <b>${fmt(c.allyN)}명</b> · 적군 <b>${fmt(c.enemyN)}명</b> · 양쪽 모두 <b>${fmt(c.bothN)}명</b></span></div></div>`;
 
   // 공유 카드 문구
   const scStats=[
@@ -1307,7 +1308,7 @@ function renderRecap(name){
     <div class="orb orb-1" id="orb1"></div>
     <div class="orb orb-2" id="orb2"></div>
     ${solo&&solo.icon?`<img class="hero-av" src="${esc(profIconUrl(solo.icon))}" alt="" onerror="this.remove()">`:''}
-    <div class="hero-badge">🎁 2026 SQUAD RECAP · ${esc(S.dateMin?dateDot(S.dateMin)+' ~ '+dateDot(S.dateMax):'2026')}</div>
+    <div class="hero-badge">2026 SQUAD RECAP · ${esc(S.dateMin?dateDot(S.dateMin)+' ~ '+dateDot(S.dateMax):'2026')}</div>
     <h1><span class="grad">${esc(c.name)}</span><br>올해 이런 줄 몰랐죠?</h1>
     <p class="hero-sub">${fmt(c.total)}판 ${pct1(c.wr)}% · KDA ${kdaTxt} · 누적 딜 ${dmgTxt}.<br>시간대 DNA부터 진짜 천적, 억울한 판까지 다 털었어요.</p>
     ${heroChips.length?`<div class="hero-chips">${heroChips.map(x=>`<span class="hchip">${x}</span>`).join('')}</div>`:''}
@@ -1355,8 +1356,8 @@ function renderRecap(name){
         <p class="sec-desc">가장 길었던 연승과 가장 깊었던 연패의 순간.</p>
       </div>
       <div class="duo">
-        <div class="streak win reveal"><div class="k">🔥 최고 연승</div><div class="big">${c.bestWin.n?c.bestWin.n+'연승':'—'}</div><div class="d">${c.bestWin.n?`${dateKo(c.bestWin.date)} (${dateDot(c.bestWin.date)}) 달성`:'연승 기록 없음'}</div></div>
-        <div class="streak loss reveal"><div class="k">💀 최악 연패</div><div class="big">${c.worstLoss.n?c.worstLoss.n+'연패':'—'}</div><div class="d">${c.worstLoss.n?`${dateKo(c.worstLoss.date)} (${dateDot(c.worstLoss.date)}) 기록`:'연패 기록 없음'}</div></div>
+        <div class="streak win reveal"><div class="k">최고 연승</div><div class="big">${c.bestWin.n?c.bestWin.n+'연승':'—'}</div><div class="d">${c.bestWin.n?`${dateKo(c.bestWin.date)} (${dateDot(c.bestWin.date)}) 달성`:'연승 기록 없음'}</div></div>
+        <div class="streak loss reveal"><div class="k">최악 연패</div><div class="big">${c.worstLoss.n?c.worstLoss.n+'연패':'—'}</div><div class="d">${c.worstLoss.n?`${dateKo(c.worstLoss.date)} (${dateDot(c.worstLoss.date)}) 기록`:'연패 기록 없음'}</div></div>
       </div>
     </section>
 
@@ -1431,13 +1432,13 @@ function renderRecap(name){
           </div>
           <div class="sc-line">${esc(scLine)}</div>
           <div class="sc-btns">
-            <button class="btn btn-gold" type="button" id="btnShare">🔗 링크 복사</button>
-            <button class="btn btn-ghost" type="button" onclick="window.__recap.newSearch()">🔍 다른 닉네임</button>
-            <a class="btn btn-ghost" href="index.html#p/${esc(encodeURIComponent(c.name))}">⚔ 내 전적검색</a>
+            <button class="btn btn-gold" type="button" id="btnShare">링크 복사</button>
+            <button class="btn btn-ghost" type="button" onclick="window.__recap.newSearch()">다른 닉네임</button>
+            <a class="btn btn-ghost" href="index.html#p/${esc(encodeURIComponent(c.name))}">내 전적검색</a>
           </div>
         </div>
       </div>
-      <div class="footer">🎁 2026 SQUAD RECAP · 데이터: 클랜 협곡 내전 기록 (${esc(S.dateMin?dateDot(S.dateMin)+' ~ '+dateDot(S.dateMax):'')})<br>전적검색에선 안 보이는 2026년의 다른 얼굴<span class="riot-legal">SQUAD.GG isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</span></div>
+      <div class="footer">2026 SQUAD RECAP · 데이터: 클랜 협곡 내전 기록 (${esc(S.dateMin?dateDot(S.dateMin)+' ~ '+dateDot(S.dateMax):'')})<br>전적검색에선 안 보이는 2026년의 다른 얼굴<span class="riot-legal">SQUAD.GG isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</span></div>
     </section>
     <div class="foot-pad"></div>
   </div>`;
@@ -1532,11 +1533,11 @@ function recapUrl(name){
   return location.origin+location.pathname+'?player='+encodeURIComponent(name);
 }
 function shareText(c){
-  const lines=[`🎁 2026 SQUAD RECAP — ${c.name}`];
+  const lines=[`2026 SQUAD RECAP — ${c.name}`];
   lines.push(`${fmt(c.total)}판 · 승률 ${pct1(c.wr)}% · KDA ${kdaStr(c)}${c.bestWin.n?` · 최고 ${c.bestWin.n}연승`:''}`);
   const a=c.ally.list[0], e=c.enemy.list[0];
-  if(a) lines.push(`🍀 행운의 부적 ${a.name} (${a.w}승 ${a.n-a.w}패 · ${pct1(a.wr)}%)`);
-  if(e) lines.push(`😈 천적 ${e.name} (${e.w}승 ${e.n-e.w}패 · ${pct1(e.wr)}%)`);
+  if(a) lines.push(`행운의 부적 ${a.name} (${a.w}승 ${a.n-a.w}패 · ${pct1(a.wr)}%)`);
+  if(e) lines.push(`천적 ${e.name} (${e.w}승 ${e.n-e.w}패 · ${pct1(e.wr)}%)`);
   lines.push(recapUrl(c.name));
   return lines.join('\n');
 }
@@ -1547,7 +1548,7 @@ function toast(msg){
 }
 function shareRecap(c){
   const txt=shareText(c);
-  const ok=()=>toast('✅ 링크를 복사했어요 — 디스코드에 붙여 넣으세요');
+  const ok=()=>toast('링크를 복사했어요 — 디스코드에 붙여 넣으세요');
   const legacy=()=>{
     try{ const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); const r=document.execCommand('copy'); document.body.removeChild(ta); if(r) ok(); else toast('길게 눌러 복사해 주세요'); }catch(e){ toast('복사에 실패했어요'); }
   };
@@ -1568,7 +1569,7 @@ const MOTION_KEY='sgg_recap_motion';
 function setMotion(on,save){
   document.body.classList.toggle('no-motion',!on);
   const b=document.getElementById('motionBtn');
-  if(b){ b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); b.textContent=on?'✨ 모션 ON':'⏸ 모션 OFF'; }
+  if(b){ b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); b.textContent=on?'모션 ON':'모션 OFF'; }
   if(save){ try{ localStorage.setItem(MOTION_KEY,on?'1':'0'); }catch(e){} }
   if(on){ document.querySelectorAll('.reveal').forEach(el=>el.classList.add('in')); }
 }
@@ -1592,7 +1593,7 @@ function bootRoute(){
 }
 function showLoadError(err){
   S.loadErr=String((err&&err.message)||err||'알 수 없는 오류');
-  app().innerHTML=`<div class="loading"><div class="lgift">😢</div><h2>기록을 불러오지 못했어요</h2><p>${esc(S.loadErr)}</p><div style="margin-top:18px"><button class="btn btn-gold" type="button" onclick="location.reload()">다시 시도</button> <a class="btn btn-ghost" href="index.html">← 전적검색</a></div></div>`;
+  app().innerHTML=`<div class="loading"><div class="lgift"></div><h2>기록을 불러오지 못했어요</h2><p>${esc(S.loadErr)}</p><div style="margin-top:18px"><button class="btn btn-gold" type="button" onclick="location.reload()">다시 시도</button> <a class="btn btn-ghost" href="index.html">← 전적검색</a></div></div>`;
 }
 
 async function init(){
