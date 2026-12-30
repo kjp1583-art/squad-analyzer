@@ -117,6 +117,12 @@
   #bgmMute[aria-pressed="true"]{color:#ffb1bd; border-color:var(--rose-line)}
   .bgm-bar .vol{width:54px}
 
+  /* ── 3인 중계석 토글 (BGM 바 옆) ── */
+  .cast-btn{flex:none}
+  .cast-btn[aria-pressed="true"]{color:var(--txt); border-color:var(--cyan-line); background:var(--cyan-bg)}
+  .cast-btn.speaking{border-color:var(--cyan); box-shadow:0 0 10px var(--cyan-bg)}
+  .cast-btn.speaking svg{animation:castPulse .9s ease-in-out infinite}
+
   /* ── 턴 표시줄 + 풀폭 타이머 바 ── */
   .deck{
     position:relative; z-index:65; flex:none; display:flex; align-items:center; gap:8px; height:62px; padding:0 12px 3px;
@@ -469,6 +475,7 @@
   @keyframes cutPick{0%{opacity:0; transform:translateX(-26px) skewX(-6deg) scale(.96); clip-path:inset(12% 0 12% 0); filter:brightness(2.2) saturate(.4)}35%{opacity:1; transform:translateX(4px) skewX(2deg); clip-path:inset(4% 0 4% 0); filter:brightness(1.25)}60%{transform:translateX(-2px) skewX(-1deg)}100%{opacity:1; transform:none; clip-path:inset(0); filter:none}}
   @keyframes cutBan{0%{opacity:0; transform:scale(1.1); filter:brightness(2.4)}40%{opacity:1; transform:scale(.985); filter:brightness(1.2)}55%{transform:translateX(3px)}70%{transform:translateX(-2px)}100%{transform:none; filter:none}}
   @keyframes eqBounce{0%,100%{height:3px}50%{height:11px}}
+  @keyframes castPulse{0%,100%{opacity:1}50%{opacity:.4}}
 
   /* ── 반응형 ── */
   @media (max-width:1360px){
@@ -476,6 +483,8 @@
     .hud-top:has(#boWrap:not([hidden])) .bgm-eq,
     .hud-top:has(#boWrap:not([hidden])) #boWrap .cap{display:none}
     .hud-top:has(#boWrap:not([hidden])) .bgm-bar .vol{width:44px}
+    .cast-btn .btn-lbl{display:none}
+    .cast-btn{padding:0 6px}
   }
   @media (max-width:1240px){
     .deck-side .cap{display:none}
@@ -582,11 +591,6 @@
     </div>
     <span class="hd-grow"></span>
     <div class="hud-ctrls" role="toolbar" aria-label="방송 제어">
-      <button type="button" class="hbtn" id="sfxBtn" aria-pressed="true" title="효과음 켜기/끄기">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-        <span class="btn-lbl">효과음</span>
-      </button>
-      <input type="range" class="vol" id="sfxVol" min="0" max="100" step="5" value="70" aria-label="효과음 볼륨" title="효과음 볼륨" />
       <div class="bgm-bar" id="bgmBar" role="group" aria-label="배경음악" data-track="0">
         <button type="button" class="hbtn icon" id="bgmPrev" title="이전 곡" aria-label="이전 BGM">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 20L9 12l10-8v16z"/><rect x="4" y="5" width="2.4" height="14" rx=".6"/></svg>
@@ -606,6 +610,10 @@
           <svg class="ic-bmute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg>
         </button>
       </div>
+      <button type="button" class="hbtn cast-btn" id="castBtn" aria-pressed="false" aria-label="중계 해설 켜기" title="3인 중계석 해설 켜기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/></svg>
+        <span class="btn-lbl">중계</span>
+      </button>
       <button type="button" class="hbtn" id="fxBtn" aria-pressed="true" title="시네마틱 연출 켜기/끄기">
         <span class="fx-dot" aria-hidden="true"></span><span class="btn-lbl">연출</span><span class="fx-state" id="fxState">ON</span>
       </button>
@@ -1033,112 +1041,72 @@ function chosung(str){
 function lsGet(k, d){ try{ var v = window.localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } }
 function lsSet(k, v){ try{ window.localStorage.setItem(k, v); }catch(e){} }
 
-/* ══════════════════ 연출 · 효과음 설정 (localStorage) ══════════════════ */
+/* ══════════════════ 연출 설정 (localStorage) ══════════════════ */
 var REDUCED_MQ = (window.matchMedia) ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 function prefersReduced(){ return !!(REDUCED_MQ && REDUCED_MQ.matches); }
 var FX = { on: lsGet('sqgg_bp_fx', '1') !== '0' };
-var SFX = { on: lsGet('sqgg_bp_sfx', '1') !== '0', vol: 0.7 };
-(function(){
-  var v = parseInt(lsGet('sqgg_bp_vol', '70'), 10);
-  if (isNaN(v)) v = 70;
-  SFX.vol = Math.max(0, Math.min(100, v)) / 100;
-})();
 
-/* Web Audio API 합성 효과음 — 외부 오디오 파일 0건 */
-var AC = null, master = null;
-function audioCtx(){
-  if (AC) return AC;
-  var Ctor = window.AudioContext || window.webkitAudioContext;
-  if (!Ctor) return null;
+/* ══════════════════ 효과음 교체 슬롯 (기본 무음 · Web Audio 합성 없음) ══════════════════
+   - 밴/픽 효과음 mp3 두 개를 받으면 아래 플래그에 경로만 넣으면 바로 재생된다.
+       window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/sfx_ban', pick: 'assets/banpick/sfx_pick' };
+     (확장자 .mp3 는 코드가 붙여 준다. 문자열에 전체 경로를 넣어도 된다.)
+   - 값이 null 이면 어떤 요청도 보내지 않고 아무 소리도 내지 않는다 (콘솔 404 0건).
+   - 값이 있으면 HEAD 요청으로 실제 파일(200)을 확인한 뒤 그 mp3 를 우선 재생하고,
+     없거나 재생 실패면 조용히 무음 유지(합성음 폴백 없음). */
+window.BANPICK_CUSTOM_SFX = window.BANPICK_CUSTOM_SFX || { ban: null, pick: null };
+var CUSTOM_SFX = { ready: { ban: null, pick: null }, audio: { ban: null, pick: null }, last: null };
+function customSfxUrl(kind){
+  var flags = window.BANPICK_CUSTOM_SFX;
+  if (!flags) return null;
+  var v = flags[kind];
+  if (!v) return null;
+  if (v === true) return 'assets/banpick/sfx_' + kind + '.mp3';
+  if (typeof v !== 'string') return null;
+  return /\.[a-z0-9]{2,4}$/i.test(v) ? v : (v + '.mp3');
+}
+function customSfxInit(){
+  ['ban', 'pick'].forEach(function(kind){
+    var url = customSfxUrl(kind);
+    if (!url || typeof fetch !== 'function') return;
+    try {
+      fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function(r){
+        if (!r || !r.ok) return;
+        CUSTOM_SFX.ready[kind] = url;
+        var a = new Audio();
+        a.preload = 'auto';
+        a.src = url;
+        a.addEventListener('error', function(){
+          if (CUSTOM_SFX.audio[kind] === a){ CUSTOM_SFX.ready[kind] = null; CUSTOM_SFX.audio[kind] = null; }
+        });
+        CUSTOM_SFX.audio[kind] = a;
+      }).catch(function(){});
+    } catch(e){}
+  });
+}
+function customSfxPlay(kind){
+  var url = CUSTOM_SFX.ready[kind];
+  if (!url) return false;
   try {
-    AC = new Ctor();
-    master = AC.createGain();
-    master.gain.value = SFX.on ? SFX.vol : 0;
-    master.connect(AC.destination);
-  } catch(e){ AC = null; master = null; }
-  return AC;
+    var a = CUSTOM_SFX.audio[kind] || (CUSTOM_SFX.audio[kind] = new Audio(url));
+    try { a.pause(); a.currentTime = 0; } catch(e){}
+    a.volume = 1;
+    var p = a.play();
+    if (p && p.catch) p.catch(function(){});
+    CUSTOM_SFX.last = { kind: kind, url: url, at: Date.now() };
+    return true;
+  } catch(e){
+    CUSTOM_SFX.ready[kind] = null; CUSTOM_SFX.audio[kind] = null;
+    return false;
+  }
 }
-function audioReady(){
-  if (!SFX.on || SFX.vol <= 0) return null;
-  var ctx = audioCtx();
-  if (!ctx) return null;
-  try { if (ctx.state === 'suspended' && ctx.resume) { var p = ctx.resume(); if (p && p.catch) p.catch(function(){}); } } catch(e){}
-  if (master) master.gain.value = SFX.vol;
-  return ctx;
-}
-function sfxTone(freq, toFreq, dur, type, gain, delay){
-  var ctx = audioReady(); if (!ctx) return;
-  try {
-    var t0 = ctx.currentTime + (delay || 0);
-    var osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = type || 'sine';
-    osc.frequency.setValueAtTime(Math.max(20, freq), t0);
-    if (toFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, toFreq), t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain || 0.2), t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g); g.connect(master);
-    osc.start(t0); osc.stop(t0 + dur + 0.03);
-  } catch(e){}
-}
-function sfxNoise(dur, gain, freq, delay, ftype, q){
-  var ctx = audioReady(); if (!ctx) return;
-  try {
-    var t0 = ctx.currentTime + (delay || 0);
-    var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    var data = buf.getChannelData(0);
-    for (var i=0;i<len;i++) data[i] = (Math.random()*2 - 1) * Math.pow(1 - i/len, 1.6);
-    var src = ctx.createBufferSource(); src.buffer = buf;
-    var flt = ctx.createBiquadFilter(); flt.type = ftype || 'lowpass'; flt.frequency.value = freq || 1200;
-    if (q) flt.Q.value = q;
-    var g = ctx.createGain(); g.gain.value = gain || 0.2;
-    src.connect(flt); flt.connect(g); g.connect(master);
-    src.start(t0);
-  } catch(e){}
-}
+/* 효과음 재생 입구 — ban/pick 만 교체 슬롯을 시도하고, 미설정이면 무음 */
 function sfx(name){
-  if (!SFX.on || SFX.vol <= 0) return;
-  try {
-    if (name === 'ban'){
-      /* 묵직한 방송 타격: 서브 베이스 드롭 + 저역 바디 + 메탈릭 임팩트 */
-      sfxTone(150, 30, 0.52, 'sine', 0.52, 0);
-      sfxTone(92, 44, 0.30, 'triangle', 0.20, 0);
-      sfxNoise(0.28, 0.28, 620, 0);
-      sfxTone(1850, 380, 0.10, 'square', 0.06, 0);
-      sfxNoise(0.075, 0.16, 4200, 0, 'bandpass', 1.2);
-      sfxTone(58, 40, 0.24, 'sine', 0.20, 0.20);
-    } else if (name === 'pick'){
-      /* 픽 확정: 서브 확정 + 브라이트 코드(D 메이저) + 에어 shimmer */
-      sfxTone(120, 58, 0.20, 'sine', 0.28, 0);
-      sfxNoise(0.05, 0.14, 3600, 0, 'highpass');
-      sfxTone(587.33, 587.33, 0.18, 'triangle', 0.18, 0.02);
-      sfxTone(739.99, 739.99, 0.22, 'triangle', 0.18, 0.09);
-      sfxTone(880.00, 1174.66, 0.44, 'triangle', 0.24, 0.16);
-      sfxTone(1174.66, 1174.66, 0.52, 'sine', 0.12, 0.24);
-      sfxNoise(0.30, 0.07, 6200, 0.14, 'highpass');
-    } else if (name === 'turn'){
-      sfxTone(880, 880, 0.05, 'sine', 0.09, 0);
-      sfxTone(440, 440, 0.04, 'triangle', 0.05, 0);
-    } else if (name === 'tick'){
-      sfxTone(1180, 1180, 0.035, 'square', 0.055, 0);
-    } else if (name === 'over'){
-      sfxTone(260, 110, 0.42, 'sawtooth', 0.14, 0);
-      sfxTone(220, 92, 0.42, 'sawtooth', 0.12, 0.28);
-      sfxTone(96, 42, 0.50, 'sine', 0.34, 0.28);
-    } else if (name === 'click'){
-      sfxTone(440, 520, 0.045, 'triangle', 0.07, 0);
-    }
-  } catch(e){}
+  if (name === 'ban' || name === 'pick') return customSfxPlay(name);
+  return false;
 }
 function syncFxUI(){
   var b = $('#fxBtn'); if (b) b.setAttribute('aria-pressed', FX.on ? 'true' : 'false');
   var s = $('#fxState'); if (s) s.textContent = FX.on ? 'ON' : 'OFF';
-}
-function syncSfxUI(){
-  var b = $('#sfxBtn'); if (b) b.setAttribute('aria-pressed', SFX.on ? 'true' : 'false');
-  var v = $('#sfxVol'); if (v && document.activeElement !== v) v.value = Math.round(SFX.vol * 100);
-  if (master) master.gain.value = SFX.on ? SFX.vol : 0;
 }
 function setFx(on){
   FX.on = !!on;
@@ -1146,19 +1114,6 @@ function setFx(on){
   if (!FX.on) closeCutin();
   syncFxUI();
   toast(FX.on ? '시네마틱 연출 ON' : '시네마틱 연출 OFF — 컷인 없이 바로 반영');
-}
-function toggleSfx(){
-  SFX.on = !SFX.on;
-  lsSet('sqgg_bp_sfx', SFX.on ? '1' : '0');
-  syncSfxUI();
-  if (SFX.on) sfx('click');
-}
-function setSfx(on){ if (SFX.on !== !!on) toggleSfx(); }
-function setVolume(v){
-  v = Math.max(0, Math.min(100, +v || 0));
-  SFX.vol = v / 100;
-  lsSet('sqgg_bp_vol', String(Math.round(v)));
-  if (master) master.gain.value = SFX.on ? SFX.vol : 0;
 }
 
 /* ══════════════════ BGM 플레이어 (내장 오리지널 2곡) ══════════════════ */
@@ -1220,7 +1175,7 @@ function bgmLoadTrack(i, autoplay){
   lsSet('sqgg_bp_bgm_track', String(BGM.idx));
   var a = bgmAudio();
   a.src = bgmTrack().file;
-  a.volume = BGM.vol / 100;
+  bgmApplyVol();
   a.muted = BGM.muted;
   try { a.load(); } catch(e){}
   if (autoplay){ bgmPlay(); return; }
@@ -1231,7 +1186,7 @@ function bgmLoadTrack(i, autoplay){
 function bgmPlay(){
   var a = bgmAudio();
   if (!a.getAttribute('src')){ a.src = bgmTrack().file; try { a.load(); } catch(e){} }
-  a.volume = BGM.vol / 100;
+  bgmApplyVol();
   a.muted = BGM.muted;
   BGM.playing = true; BGM.wantPlay = true; BGM.armed = false;
   lsSet('sqgg_bp_bgm', '1');
@@ -1261,7 +1216,7 @@ function bgmSetVol(v){
   BGM.vol = v;
   lsSet('sqgg_bp_bgm_vol', String(v));
   if (v > 0 && BGM.muted) BGM.muted = false;
-  if (BGM.audio){ BGM.audio.volume = v / 100; BGM.audio.muted = BGM.muted; }
+  if (BGM.audio){ bgmApplyVol(); BGM.audio.muted = BGM.muted; }
   bgmSyncUI();
 }
 function bgmToggleMute(){
@@ -1293,6 +1248,207 @@ function bgmInit(){
   document.addEventListener('pointerdown', bgmResumeOnGesture, true);
   document.addEventListener('keydown', bgmResumeOnGesture, true);
   bgmSyncUI();
+}
+
+
+/* ══════════════════ BGM 자동 덕킹 + 3인 중계석 해설 재생기 ══════════════════ */
+var CAST_SRC = 'assets/banpick/voice/';
+var CAST_MANIFEST_URL = 'assets/banpick/voice/manifest.json';
+var CAST_DUCK = 0.35, CAST_FADE_MS = 180;
+var duckFactor = 1, duckTimer = null;
+function bgmApplyVol(){
+  if (!BGM.audio) return;
+  var v = (BGM.vol / 100) * duckFactor;
+  BGM.audio.volume = Math.max(0, Math.min(1, v));
+}
+function bgmDuck(target){
+  target = Math.max(0, Math.min(1, +target));
+  if (duckTimer){ clearInterval(duckTimer); duckTimer = null; }
+  var from = duckFactor, t0 = nowMs();
+  if (Math.abs(from - target) < 0.001){ duckFactor = target; bgmApplyVol(); return; }
+  duckTimer = setInterval(function(){
+    var t = Math.min(1, (nowMs() - t0) / CAST_FADE_MS);
+    var k = t * t * (3 - 2 * t);
+    duckFactor = from + (target - from) * k;
+    bgmApplyVol();
+    if (t >= 1){ clearInterval(duckTimer); duckTimer = null; duckFactor = target; bgmApplyVol(); }
+  }, 16);
+}
+var CAST = {
+  on: lsGet('sqgg_bp_cast', '0') === '1',
+  loaded: false, loading: false,
+  items: [], pools: {}, sigs: [],
+  lastId: null, recent: [],
+  playing: false, current: null, queue: [], pending: null, retryError: 0,
+  audio: null
+};
+function castAudio(){
+  if (CAST.audio) return CAST.audio;
+  var a = new Audio();
+  a.preload = 'auto';
+  a.addEventListener('ended', function(){ castAdvance(); });
+  a.addEventListener('error', function(){
+    if (!CAST.playing) return;
+    CAST.retryError = (CAST.retryError || 0) + 1;
+    if (CAST.retryError > 2){ castFinish(); return; }
+    var nx = CAST.queue.shift();
+    if (nx && CAST.on) castPlayTask(nx);
+    else castFinish();
+  });
+  CAST.audio = a;
+  return a;
+}
+function castCueOf(id){ return String(id || '').split('_')[1] || ''; }
+function castLoadManifest(){
+  if (CAST.loaded || CAST.loading || typeof fetch !== 'function') return;
+  CAST.loading = true;
+  fetch(CAST_MANIFEST_URL, { cache: 'force-cache' }).then(function(r){
+    if (!r || !r.ok) throw new Error('manifest ' + (r ? r.status : ''));
+    return r.json();
+  }).then(function(j){
+    var items = (j && Array.isArray(j.items)) ? j.items : [];
+    var pools = {}, sigs = [];
+    items.forEach(function(raw){
+      if (!raw || !raw.id || !raw.file) return;
+      var it = {
+        id: String(raw.id), speaker: String(raw.speaker || ''),
+        text: String(raw.text || ''), kind: String(raw.kind || 'generic'),
+        file: String(raw.file), url: CAST_SRC + raw.file,
+        player: raw.player ? String(raw.player) : '',
+        champ: raw.champ ? String(raw.champ) : ''
+      };
+      it.isSig = (it.kind === 'signature') || it.id.indexOf('sig_') === 0;
+      it.cue = it.isSig ? 'sig' : castCueOf(it.id);
+      CAST.items.push(it);
+      if (it.isSig) sigs.push(it);
+      else { (pools[it.cue] = pools[it.cue] || []).push(it); }
+    });
+    CAST.pools = pools; CAST.sigs = sigs;
+    CAST.loaded = true; CAST.loading = false;
+    if (CAST.on && CAST.pending){ var pd = CAST.pending; CAST.pending = null; castSay(pd.cue, pd.opts); }
+  }).catch(function(){ CAST.loading = false; });
+}
+function castNormName(str){ return String(str || '').replace(/\s+/g, '').toLowerCase(); }
+function castPickFrom(pool, avoidId){
+  if (!pool || !pool.length) return null;
+  var cands = pool.filter(function(it){
+    return it.id !== avoidId && it.id !== CAST.lastId && CAST.recent.indexOf(it.id) < 0;
+  });
+  if (!cands.length) cands = pool.filter(function(it){ return it.id !== avoidId && it.id !== CAST.lastId; });
+  if (!cands.length) return null;
+  return cands[Math.floor(Math.random() * cands.length)];
+}
+function castSigMatch(opts){
+  if (!opts || !opts.side) return [];
+  var champ = castNormName(opts.champName);
+  var team = castNormName(S.teams[opts.side] && S.teams[opts.side].name);
+  if (!champ || !team) return [];
+  return CAST.sigs.filter(function(it){
+    return castNormName(it.champ) === champ && it.player && team.indexOf(castNormName(it.player)) >= 0;
+  });
+}
+function castChoose(cue, opts){
+  var avoid = CAST.current ? CAST.current.id : null;
+  if (cue === 'pick1' || cue === 'pick2' || cue === 'last'){
+    var sigPool = castSigMatch(opts);
+    if (sigPool.length){
+      var sigItem = castPickFrom(sigPool, avoid);
+      if (sigItem) return sigItem;
+    }
+  }
+  return castPickFrom(CAST.pools[cue] || [], avoid);
+}
+function castPlayTask(task){
+  var item = castChoose(task.cue, task.opts);
+  if (!item) return false;
+  CAST.lastId = item.id;
+  CAST.recent.push(item.id);
+  while (CAST.recent.length > 6) CAST.recent.shift();
+  CAST.current = item;
+  CAST.playing = true;
+  var a = castAudio();
+  try { a.pause(); } catch(e){}
+  a.src = item.url;
+  try { a.load(); } catch(e){}
+  a.volume = 1;
+  bgmDuck(CAST_DUCK);
+  syncCastUI();
+  try {
+    var p = a.play();
+    if (p && p.catch) p.catch(function(){ if (CAST.current === item) castFinish(); });
+  } catch(e){ castFinish(); return false; }
+  return true;
+}
+function castAdvance(){
+  if (!CAST.on){ castFinish(); return; }
+  CAST.retryError = 0;
+  var next = CAST.queue.shift();
+  if (next){ castPlayTask(next); return; }
+  castFinish();
+}
+function castFinish(){
+  CAST.playing = false; CAST.current = null; CAST.queue = [];
+  bgmDuck(1);
+  syncCastUI();
+}
+function castStop(){
+  if (CAST.audio){ try { CAST.audio.pause(); CAST.audio.currentTime = 0; } catch(e){} }
+  CAST.playing = false; CAST.current = null; CAST.queue = []; CAST.pending = null;
+  bgmDuck(1);
+  syncCastUI();
+}
+function castSay(cue, opts){
+  if (!CAST.on || !cue) return false;
+  var task = { cue: cue, opts: opts || {} };
+  if (!CAST.loaded){ CAST.pending = task; return false; }
+  if (CAST.playing){ CAST.queue = [task]; return true; }
+  CAST.retryError = 0;
+  return castPlayTask(task);
+}
+function castCueForTurn(ti){
+  if (ti < 0) return 'done';
+  if (ti < 6) return 'ban1';
+  if (ti < 12) return 'pick1';
+  if (ti < 16) return 'ban2';
+  if (ti < 18) return 'pick2';
+  return 'last';
+}
+function castCueForPlace(target, tiBefore){
+  if (target.type === 'ban') return tiBefore < 6 ? 'ban1' : 'ban2';
+  if (target.idx <= 2) return 'pick1';
+  if (target.idx === 3) return 'pick2';
+  return 'last';
+}
+function castOnEnable(){
+  if (isComplete()){ castSay('done'); return; }
+  if (S.free){ castSay('open'); return; }
+  if (isPristine()){ castSay('open'); return; }
+  castSay(castCueForTurn(nextTurnIndex()));
+}
+function syncCastUI(){
+  var b = $('#castBtn'); if (!b) return;
+  b.setAttribute('aria-pressed', CAST.on ? 'true' : 'false');
+  b.classList.toggle('speaking', !!(CAST.on && CAST.playing));
+  var label = CAST.on ? '3인 중계석 해설 끄기' : '3인 중계석 해설 켜기';
+  b.title = label; b.setAttribute('aria-label', label);
+}
+function setCast(on){
+  on = !!on;
+  if (CAST.on === on){ syncCastUI(); return; }
+  CAST.on = on;
+  lsSet('sqgg_bp_cast', on ? '1' : '0');
+  if (!on){ castStop(); toast('3인 중계석 OFF'); }
+  else {
+    toast('3인 중계석 ON');
+    if (!CAST.loaded && !CAST.loading) castLoadManifest();
+    castOnEnable();
+  }
+  syncCastUI();
+}
+function toggleCast(){ setCast(!CAST.on); }
+function castInit(){
+  syncCastUI();
+  castLoadManifest();
 }
 
 /* ══════════════════ 상태 ══════════════════ */
@@ -1379,7 +1535,7 @@ function toast(msg){
 
 /* ══════════════════ 타이머 ══════════════════ */
 var timer = { on:true, remain:TURN_SEC, running:false, endAt:0, over:false };
-var lastTickSec = -1, overSounded = false;
+var lastTickSec = -1, overSounded = false, urgentTurn = -1;
 function nowMs(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
 function timerArm(){
   timer.running = true; timer.over = false; overSounded = false;
@@ -1392,7 +1548,7 @@ function timerPause(){
   }
 }
 function timerReset(start){
-  timer.remain = TURN_SEC; timer.over = false; timer.running = false; lastTickSec = -1; overSounded = false;
+  timer.remain = TURN_SEC; timer.over = false; timer.running = false; lastTickSec = -1; overSounded = false; urgentTurn = -1;
   if (start && timer.on && !S.free && !isComplete()) timerArm();
   renderTimer();
 }
@@ -1422,9 +1578,12 @@ function renderTimer(){
   if (deck) deck.classList.toggle('timer-off', !timer.on || S.free || timer.over);
   if (timer.running && secs !== lastTickSec){
     lastTickSec = secs;
-    if (secs <= 5 && secs > 0) sfx('tick');
   }
-  if (timer.over && !overSounded){ overSounded = true; sfx('over'); }
+  if (timer.running && secs <= 5 && secs > 0 && !S.free && !isComplete()){
+    var uti = nextTurnIndex();
+    if (urgentTurn !== uti){ urgentTurn = uti; castSay('urgent'); }
+  }
+  if (timer.over && !overSounded){ overSounded = true; }
 }
 setInterval(function(){
   if (!timer.running) return;
@@ -2096,6 +2255,7 @@ function lobbyStart(){
   if (lobbySel.timer !== timer.on) toggleTimerOn();
   closeLobby();
   toast('드래프트를 시작합니다');
+  castSay('open');
 }
 
 /* ══════════════════ 동작 ══════════════════ */
@@ -2105,7 +2265,7 @@ function placeChamp(id){
   if (lockedSet().has(id)){ toast('이전 세트에서 픽된 챔피언입니다 (피어리스 잠금)'); return; }
   var u = usedMap().get(id);
   if (u){ toast(u === 'ban' ? '이번 세트에서 밴된 챔피언입니다' : '이번 세트에서 이미 픽된 챔피언입니다'); return; }
-  var target = null;
+  var target = null, tiBefore = -1;
   if (S.free){
     if (S.sel){
       var arr0 = (S.sel.type === 'pick' ? curSet().picks : curSet().bans)[S.sel.side];
@@ -2123,6 +2283,7 @@ function placeChamp(id){
     if (isComplete()){ toast('드래프트가 이미 끝났습니다. 되돌리기로 수정하세요.'); return; }
     var ti = nextTurnIndex();
     if (ti < 0) return;
+    tiBefore = ti;
     var t = SEQ[ti];
     target = {side:t.s, type:t.k, idx:t.i};
   }
@@ -2146,6 +2307,7 @@ function placeChamp(id){
   if (slot){ slot.classList.add('pop'); setTimeout(function(){ slot.classList.remove('pop'); }, 520); }
   sfx(target.type === 'ban' ? 'ban' : 'pick');
   showCutin(target.side, target.type, id, target.idx);
+  if (!S.free) castSay(castCueForPlace(target, tiBefore), { side: target.side, champId: id, champName: nameOf(id) });
   if (!wasComplete && isComplete()) onComplete();
 }
 
@@ -2164,8 +2326,8 @@ function skipBan(){
   hist.push({side:t.s, type:'ban', idx:t.i, skip:true});
   timerReset(true);
   renderAll();
-  sfx('turn');
   toast(sideLabel(t.s) + ' ' + (t.i + 1) + '밴 — 밴 없음');
+  castSay('noban', { side: t.s });
 }
 
 function onComplete(){
@@ -2177,6 +2339,7 @@ function onComplete(){
   if (seriesMode() && !seriesOver()) toast('드래프트 완료 — 세트 승리 팀을 선택하세요');
   else if (seriesOver()) toast('시리즈 종료');
   else toast('드래프트 완료');
+  castSay('done');
 }
 
 function undo(){
@@ -2210,6 +2373,7 @@ function resetSet(){
   timerReset(timer.on && !S.free && !isComplete());
   renderAll();
   toast('현재 세트를 초기화했습니다');
+  castSay('open');
 }
 
 function startOver(silent){
@@ -2220,6 +2384,7 @@ function startOver(silent){
   timerReset(timer.on && !S.free);
   renderAll();
   if (!silent) toast('처음부터 다시 시작합니다');
+  if (!silent) castSay('open');
 }
 
 function swapSides(){
@@ -2309,6 +2474,7 @@ function nextSet(){
   timerReset(timer.on && !S.free);
   renderAll();
   toast('세트 ' + (S.cur + 1) + ' 시작 — 이전 세트 픽 ' + lockedSet().size + '명이 잠겼습니다');
+  castSay('fearless');
 }
 
 function onSlotClick(el){
@@ -2376,7 +2542,7 @@ document.addEventListener('click', function(e){
   if (t.closest('#bgmPrev')){ bgmStep(-1); return; }
   if (t.closest('#bgmNext')){ bgmStep(1); return; }
   if (t.closest('#bgmMute')){ bgmToggleMute(); return; }
-  if (t.closest('#sfxBtn')){ toggleSfx(); return; }
+  if (t.closest('#castBtn')){ toggleCast(); return; }
   if (t.closest('#fxBtn')){ setFx(!FX.on); return; }
   if (t.closest('#shareTopBtn')){ copyShare(); return; }
   if (t.closest('#confirmBtn')){ if (!t.closest('#confirmBtn').disabled) confirmPlace(); return; }
@@ -2470,18 +2636,13 @@ window.addEventListener('hashchange', function(){
   $('#redPanel').innerHTML = teamHTML('red');
   renderChips();
   buildTimeline();
-  syncFxUI(); syncSfxUI(); bgmInit();
+  syncFxUI(); bgmInit(); castInit(); customSfxInit();
   var qel = $('#q');
   qel.addEventListener('input', function(){
     q = qel.value;
     $('#qClear').hidden = !q;
     applyFilter();
   });
-  var vol = $('#sfxVol');
-  if (vol){
-    vol.value = Math.round(SFX.vol * 100);
-    vol.addEventListener('input', function(){ setVolume(+vol.value); });
-  }
   loadChamps().then(function(){
     var pc = $('#patchChip'); if (pc) pc.textContent = '패치 ' + VER;
     buildGrid();
@@ -2499,7 +2660,13 @@ window.addEventListener('hashchange', function(){
     buildResultText: buildResultText,
     shareUrl: shareUrl,
     fx: { on: function(){ return FX.on; }, set: setFx, reduced: prefersReduced },
-    sfx: { on: function(){ return SFX.on; }, set: setSfx, volume: function(){ return SFX.vol; }, setVolume: setVolume },
+    sfx: {
+      custom: function(kind){ return CUSTOM_SFX.ready[kind] || null; },
+      customAudio: function(kind){ return CUSTOM_SFX.audio[kind] || null; },
+      lastCustom: function(){ return CUSTOM_SFX.last; },
+      flags: function(){ return window.BANPICK_CUSTOM_SFX; },
+      trigger: sfx
+    },
     bgm: {
       tracks: BGM_TRACKS,
       playing: function(){ return BGM.playing; },
@@ -2512,6 +2679,24 @@ window.addEventListener('hashchange', function(){
       next: function(){ bgmStep(1); }, prev: function(){ bgmStep(-1); },
       setMuted: function(m){ if (BGM.muted !== !!m) bgmToggleMute(); },
       audio: bgmAudio
+    },
+    cast: {
+      enabled: function(){ return CAST.on; },
+      toggle: toggleCast,
+      setEnabled: setCast,
+      loaded: function(){ return CAST.loaded; },
+      count: function(){ return CAST.items.length; },
+      sigCount: function(){ return CAST.sigs.length; },
+      poolCounts: function(){ var o = {}; Object.keys(CAST.pools).forEach(function(k){ o[k] = CAST.pools[k].length; }); return o; },
+      playing: function(){ return CAST.playing; },
+      current: function(){ return CAST.current ? { id: CAST.current.id, cue: CAST.current.cue, speaker: CAST.current.speaker, file: CAST.current.file, url: CAST.current.url, text: CAST.current.text } : null; },
+      currentId: function(){ return CAST.current ? CAST.current.id : null; },
+      lastId: function(){ return CAST.lastId; },
+      queue: function(){ return CAST.queue.map(function(t){ return t.cue; }); },
+      duck: function(){ return duckFactor; },
+      trigger: castSay,
+      stop: castStop,
+      audio: castAudio
     },
     cutin: { visible: function(){ return isCutinOpen(); }, current: function(){ return cutinCur; }, close: closeCutin, duration: CUTIN_MS },
     lobby: { open: openLobby, close: closeLobby, isOpen: function(){ var lb = $('#lobby'); return !!(lb && !lb.hidden); } }

@@ -1,0 +1,547 @@
+{
+  "model": "s2.1-pro-free",
+  "hee_preset": "v3_hype",
+  "count": 66,
+  "items": [
+    {
+      "id": "ari_open_01",
+      "speaker": "ari",
+      "text": "자, 양 팀 밴픽 시작합니다! 오늘 첫 승부, 여기서 갈립니다!",
+      "kind": "generic",
+      "file": "ari_open_01.mp3",
+      "bytes": 34538
+    },
+    {
+      "id": "ari_open_02",
+      "speaker": "ari",
+      "text": "멸망전 밴픽 무대, 열렸습니다! 블루팀부터 들어갑니다!",
+      "kind": "generic",
+      "file": "ari_open_02.mp3",
+      "bytes": 37994
+    },
+    {
+      "id": "hee_open_01",
+      "speaker": "hee",
+      "text": "초반 1차 밴에서 상대 핵심 카드를 얼마나 자르느냐가 관건이죠.",
+      "kind": "generic",
+      "file": "hee_open_01.mp3",
+      "bytes": 28778
+    },
+    {
+      "id": "hee_open_02",
+      "speaker": "hee",
+      "text": "오늘 패치 기준으로는 상체 주도권 싸움이 꽤 빡셀 거예요.",
+      "kind": "generic",
+      "file": "hee_open_02.mp3",
+      "bytes": 26282
+    },
+    {
+      "id": "gyeoul_open_01",
+      "speaker": "gyeoul",
+      "text": "아, 이 순간이 제일 떨려요! 어떤 카드 숨겨 왔을지!",
+      "kind": "generic",
+      "file": "gyeoul_open_01.mp3",
+      "bytes": 25898
+    },
+    {
+      "id": "gyeoul_open_02",
+      "speaker": "gyeoul",
+      "text": "여러분, 밴픽부터 이미 심리전 시작입니다!",
+      "kind": "generic",
+      "file": "gyeoul_open_02.mp3",
+      "bytes": 25898
+    },
+    {
+      "id": "ari_ban1_01",
+      "speaker": "ari",
+      "text": "과감하게 잘랐습니다! 절대 안 주겠다는 선언이죠!",
+      "kind": "generic",
+      "file": "ari_ban1_01.mp3",
+      "bytes": 26474
+    },
+    {
+      "id": "ari_ban1_02",
+      "speaker": "ari",
+      "text": "바로 밴 카드 날아갑니다! 초반부터 기 싸움 장난 아닌데요?",
+      "kind": "generic",
+      "file": "ari_ban1_02.mp3",
+      "bytes": 31082
+    },
+    {
+      "id": "ari_ban1_03",
+      "speaker": "ari",
+      "text": "깔끔하게 하나 지워 주고요, 다음 턴으로 넘어갑니다!",
+      "kind": "generic",
+      "file": "ari_ban1_03.mp3",
+      "bytes": 24746
+    },
+    {
+      "id": "hee_ban1_01",
+      "speaker": "hee",
+      "text": "예상된 밴이에요. 풀어 주면 구도 자체가 꼬이거든요.",
+      "kind": "generic",
+      "file": "hee_ban1_01.mp3",
+      "bytes": 29738
+    },
+    {
+      "id": "hee_ban1_02",
+      "speaker": "hee",
+      "text": "저건 상대가 연습 많이 해 왔을 만한 카드라 미리 끊었네요.",
+      "kind": "generic",
+      "file": "hee_ban1_02.mp3",
+      "bytes": 27434
+    },
+    {
+      "id": "hee_ban1_03",
+      "speaker": "hee",
+      "text": "무난하게 1티어부터 정리하는 정석적인 흐름입니다.",
+      "kind": "generic",
+      "file": "hee_ban1_03.mp3",
+      "bytes": 28778
+    },
+    {
+      "id": "gyeoul_ban1_01",
+      "speaker": "gyeoul",
+      "text": "오오, 바로 잘랐어요? 저격 제대로 들어갔네요!",
+      "kind": "generic",
+      "file": "gyeoul_ban1_01.mp3",
+      "bytes": 23978
+    },
+    {
+      "id": "gyeoul_ban1_02",
+      "speaker": "gyeoul",
+      "text": "상대 팀장 표정 지금 살짝 굳었을 것 같은데요?",
+      "kind": "generic",
+      "file": "gyeoul_ban1_02.mp3",
+      "bytes": 21098
+    },
+    {
+      "id": "gyeoul_ban1_03",
+      "speaker": "gyeoul",
+      "text": "저걸 밴하면 다른 OP 하나 열리는데, 감당되나요?",
+      "kind": "generic",
+      "file": "gyeoul_ban1_03.mp3",
+      "bytes": 25898
+    },
+    {
+      "id": "ari_pick1_01",
+      "speaker": "ari",
+      "text": "고민 없이 가져갑니다! 오늘의 핵심 축이 세워집니다!",
+      "kind": "generic",
+      "file": "ari_pick1_01.mp3",
+      "bytes": 28394
+    },
+    {
+      "id": "ari_pick1_02",
+      "speaker": "ari",
+      "text": "확! 눌러 버렸습니다! 자신감 넘치는 선택인데요!",
+      "kind": "generic",
+      "file": "ari_pick1_02.mp3",
+      "bytes": 29354
+    },
+    {
+      "id": "ari_pick1_03",
+      "speaker": "ari",
+      "text": "자, 이 픽 하나로 양 팀 계산기 다시 두드려야 합니다!",
+      "kind": "generic",
+      "file": "ari_pick1_03.mp3",
+      "bytes": 28394
+    },
+    {
+      "id": "hee_pick1_01",
+      "speaker": "hee",
+      "text": "이 선택은 라인전 안정성이랑 후반 밸류를 동시에 챙긴 거예요.",
+      "kind": "generic",
+      "file": "hee_pick1_01.mp3",
+      "bytes": 28010
+    },
+    {
+      "id": "hee_pick1_02",
+      "speaker": "hee",
+      "text": "스왑 가능성까지 열어 둔 영리한 픽입니다.",
+      "kind": "generic",
+      "file": "hee_pick1_02.mp3",
+      "bytes": 21098
+    },
+    {
+      "id": "hee_pick1_03",
+      "speaker": "hee",
+      "text": "지금 조합 틀에 딱 맞는 퍼즐 조각이 들어왔네요.",
+      "kind": "generic",
+      "file": "hee_pick1_03.mp3",
+      "bytes": 24554
+    },
+    {
+      "id": "gyeoul_pick1_01",
+      "speaker": "gyeoul",
+      "text": "어? 이거 진짜 가져갔어요? 오늘 제대로 칼 갈고 왔네요!",
+      "kind": "generic",
+      "file": "gyeoul_pick1_01.mp3",
+      "bytes": 28394
+    },
+    {
+      "id": "gyeoul_pick1_02",
+      "speaker": "gyeoul",
+      "text": "오~ 맛있는데요? 보기만 해도 한타 그림 그려져요!",
+      "kind": "generic",
+      "file": "gyeoul_pick1_02.mp3",
+      "bytes": 27434
+    },
+    {
+      "id": "gyeoul_pick1_03",
+      "speaker": "gyeoul",
+      "text": "아, 제가 팀장이어도 저건 못 참았을 것 같아요!",
+      "kind": "generic",
+      "file": "gyeoul_pick1_03.mp3",
+      "bytes": 24746
+    },
+    {
+      "id": "ari_ban2_01",
+      "speaker": "ari",
+      "text": "후반 밴 들어갑니다! 이제 상대 마지막 자리 노립니다!",
+      "kind": "generic",
+      "file": "ari_ban2_01.mp3",
+      "bytes": 26474
+    },
+    {
+      "id": "ari_ban2_02",
+      "speaker": "ari",
+      "text": "정확하게 약점 찔렀습니다! 남은 선택지가 좁아집니다!",
+      "kind": "generic",
+      "file": "ari_ban2_02.mp3",
+      "bytes": 30698
+    },
+    {
+      "id": "hee_ban2_01",
+      "speaker": "hee",
+      "text": "이미 뽑힌 픽을 보고 꼭 필요한 카운터를 먼저 지운 거죠.",
+      "kind": "generic",
+      "file": "hee_ban2_01.mp3",
+      "bytes": 25898
+    },
+    {
+      "id": "hee_ban2_02",
+      "speaker": "hee",
+      "text": "2차 밴부터는 진짜 실력 싸움이에요. 한 장이 승패를 가릅니다.",
+      "kind": "generic",
+      "file": "hee_ban2_02.mp3",
+      "bytes": 31082
+    },
+    {
+      "id": "gyeoul_ban2_01",
+      "speaker": "gyeoul",
+      "text": "우와, 숨 막힌다! 저격 밴 2연타!",
+      "kind": "generic",
+      "file": "gyeoul_ban2_01.mp3",
+      "bytes": 22250
+    },
+    {
+      "id": "gyeoul_ban2_02",
+      "speaker": "gyeoul",
+      "text": "이러면 상대 머리 엄청 아파지겠는데요?",
+      "kind": "generic",
+      "file": "gyeoul_ban2_02.mp3",
+      "bytes": 18410
+    },
+    {
+      "id": "ari_pick2_01",
+      "speaker": "ari",
+      "text": "4픽 들어왔습니다! 이제 마지막 한 자리씩 남았습니다!",
+      "kind": "generic",
+      "file": "ari_pick2_01.mp3",
+      "bytes": 28394
+    },
+    {
+      "id": "ari_pick2_02",
+      "speaker": "ari",
+      "text": "드디어 조합의 윤곽이 완전히 드러납니다!",
+      "kind": "generic",
+      "file": "ari_pick2_02.mp3",
+      "bytes": 20714
+    },
+    {
+      "id": "hee_pick2_01",
+      "speaker": "hee",
+      "text": "부족했던 이니시와 딜 밸런스를 여기서 채워 줬어요.",
+      "kind": "generic",
+      "file": "hee_pick2_01.mp3",
+      "bytes": 25130
+    },
+    {
+      "id": "hee_pick2_02",
+      "speaker": "hee",
+      "text": "교전 각을 보면 4픽까지 완성도가 꽤 높습니다.",
+      "kind": "generic",
+      "file": "hee_pick2_02.mp3",
+      "bytes": 24554
+    },
+    {
+      "id": "gyeoul_pick2_01",
+      "speaker": "gyeoul",
+      "text": "아, 이거 소름 돋는데요? 완벽한 시너지!",
+      "kind": "generic",
+      "file": "gyeoul_pick2_01.mp3",
+      "bytes": 22250
+    },
+    {
+      "id": "gyeoul_pick2_02",
+      "speaker": "gyeoul",
+      "text": "벌써 협곡 열리기 전부터 재밌어집니다!",
+      "kind": "generic",
+      "file": "gyeoul_pick2_02.mp3",
+      "bytes": 18794
+    },
+    {
+      "id": "ari_last_01",
+      "speaker": "ari",
+      "text": "마지막 5픽! 운명을 건 승부수, 확정됩니다!",
+      "kind": "generic",
+      "file": "ari_last_01.mp3",
+      "bytes": 30698
+    },
+    {
+      "id": "ari_last_02",
+      "speaker": "ari",
+      "text": "전설이 될지 도박이 될지, 마지막 카드 꺼내 들었습니다!",
+      "kind": "generic",
+      "file": "ari_last_02.mp3",
+      "bytes": 32234
+    },
+    {
+      "id": "hee_last_01",
+      "speaker": "hee",
+      "text": "조커 픽입니다. 초반 10분만 버티면 판을 뒤집을 수 있어요.",
+      "kind": "generic",
+      "file": "hee_last_01.mp3",
+      "bytes": 33578
+    },
+    {
+      "id": "hee_last_02",
+      "speaker": "hee",
+      "text": "상대 조합의 유일한 빈틈을 정확히 노린 마무리네요.",
+      "kind": "generic",
+      "file": "hee_last_02.mp3",
+      "bytes": 27050
+    },
+    {
+      "id": "gyeoul_last_01",
+      "speaker": "gyeoul",
+      "text": "와, 대박인데요! 이걸 여기서 꺼내시나요?!",
+      "kind": "generic",
+      "file": "gyeoul_last_01.mp3",
+      "bytes": 19946
+    },
+    {
+      "id": "gyeoul_last_02",
+      "speaker": "gyeoul",
+      "text": "와, 오늘 하이라이트 각 제대로 잡혔어요!",
+      "kind": "generic",
+      "file": "gyeoul_last_02.mp3",
+      "bytes": 23018
+    },
+    {
+      "id": "ari_noban_01",
+      "speaker": "ari",
+      "text": "어? 밴 없이 넘깁니다! 엄청난 배짱인데요!",
+      "kind": "generic",
+      "file": "ari_noban_01.mp3",
+      "bytes": 30314
+    },
+    {
+      "id": "hee_noban_01",
+      "speaker": "hee",
+      "text": "사실상 심리전이거나, 뭘 줘도 이길 자신 있다는 뜻이겠죠.",
+      "kind": "generic",
+      "file": "hee_noban_01.mp3",
+      "bytes": 29546
+    },
+    {
+      "id": "gyeoul_noban_01",
+      "speaker": "gyeoul",
+      "text": "에이~ 진짜 안 자르는 거예요? 패기 인정합니다!",
+      "kind": "generic",
+      "file": "gyeoul_noban_01.mp3",
+      "bytes": 24362
+    },
+    {
+      "id": "ari_urgent_01",
+      "speaker": "ari",
+      "text": "시간 얼마 없습니다! 빨리 눌러야 해요!",
+      "kind": "generic",
+      "file": "ari_urgent_01.mp3",
+      "bytes": 23978
+    },
+    {
+      "id": "hee_urgent_01",
+      "speaker": "hee",
+      "text": "지금 고민이 길어지면 준비한 구도가 흔들릴 수 있어요.",
+      "kind": "generic",
+      "file": "hee_urgent_01.mp3",
+      "bytes": 25898
+    },
+    {
+      "id": "gyeoul_urgent_01",
+      "speaker": "gyeoul",
+      "text": "어어어, 5초! 빨리요, 심장 떨어질 것 같아요!",
+      "kind": "generic",
+      "file": "gyeoul_urgent_01.mp3",
+      "bytes": 27818
+    },
+    {
+      "id": "ari_fearless_01",
+      "speaker": "ari",
+      "text": "다음 세트 들어갑니다! 앞 세트 픽들은 전부 잠겼습니다!",
+      "kind": "generic",
+      "file": "ari_fearless_01.mp3",
+      "bytes": 28778
+    },
+    {
+      "id": "ari_fearless_02",
+      "speaker": "ari",
+      "text": "피어리스의 진짜 묘미, 이제부터 챔프폭 싸움입니다!",
+      "kind": "generic",
+      "file": "ari_fearless_02.mp3",
+      "bytes": 28778
+    },
+    {
+      "id": "hee_fearless_01",
+      "speaker": "hee",
+      "text": "이제 주력 카드가 많이 빠져서 밴픽 우선순위가 완전히 바뀔 거예요.",
+      "kind": "generic",
+      "file": "hee_fearless_01.mp3",
+      "bytes": 30506
+    },
+    {
+      "id": "hee_fearless_02",
+      "speaker": "hee",
+      "text": "숨겨 둔 두 번째, 세 번째 카드가 나올 타이밍입니다.",
+      "kind": "generic",
+      "file": "hee_fearless_02.mp3",
+      "bytes": 22058
+    },
+    {
+      "id": "gyeoul_fearless_01",
+      "speaker": "gyeoul",
+      "text": "와, 아까 쓴 챔프 못 쓰는 거 진짜 잔인하고 재밌네요!",
+      "kind": "generic",
+      "file": "gyeoul_fearless_01.mp3",
+      "bytes": 27434
+    },
+    {
+      "id": "gyeoul_fearless_02",
+      "speaker": "gyeoul",
+      "text": "여기서 예상 못 한 픽 하나 무조건 터집니다!",
+      "kind": "generic",
+      "file": "gyeoul_fearless_02.mp3",
+      "bytes": 22250
+    },
+    {
+      "id": "ari_done_01",
+      "speaker": "ari",
+      "text": "양 팀 10명의 챔피언, 모두 확정됐습니다! 이제 협곡에서 확인하겠습니다!",
+      "kind": "generic",
+      "file": "ari_done_01.mp3",
+      "bytes": 39914
+    },
+    {
+      "id": "ari_done_02",
+      "speaker": "ari",
+      "text": "팽팽했던 밴픽 종료! 승리의 여신은 어느 쪽을 향할까요!",
+      "kind": "generic",
+      "file": "ari_done_02.mp3",
+      "bytes": 33002
+    },
+    {
+      "id": "hee_done_01",
+      "speaker": "hee",
+      "text": "전반적으로 조합 완성도가 훌륭합니다. 초반 동선이 승부처겠네요.",
+      "kind": "generic",
+      "file": "hee_done_01.mp3",
+      "bytes": 31466
+    },
+    {
+      "id": "hee_done_02",
+      "speaker": "hee",
+      "text": "블루는 안정성, 레드는 변수 창출. 정말 재밌는 구도가 완성됐어요.",
+      "kind": "generic",
+      "file": "hee_done_02.mp3",
+      "bytes": 36842
+    },
+    {
+      "id": "gyeoul_done_01",
+      "speaker": "gyeoul",
+      "text": "밴픽만으로 이미 한 판 다 본 기분이에요! 빨리 게임 시작했으면 좋겠어요!",
+      "kind": "generic",
+      "file": "gyeoul_done_01.mp3",
+      "bytes": 34730
+    },
+    {
+      "id": "gyeoul_done_02",
+      "speaker": "gyeoul",
+      "text": "과연 누가 웃게 될지, 끝까지 지켜보시죠!",
+      "kind": "generic",
+      "file": "gyeoul_done_02.mp3",
+      "bytes": 22634
+    },
+    {
+      "id": "sig_ari_pado_leblanc",
+      "speaker": "ari",
+      "player": "파도",
+      "champ": "르블랑",
+      "text": "드디어 나왔습니다! 파도 선수의 르블랑! 오늘 경기의 승부수가 될 수 있을까요?",
+      "kind": "signature",
+      "file": "sig_ari_pado_leblanc.mp3",
+      "bytes": 42602
+    },
+    {
+      "id": "sig_hee_pado_leblanc",
+      "speaker": "hee",
+      "player": "파도",
+      "champ": "르블랑",
+      "text": "오! 파도 선수의 르블랑은 이번 시즌 엄청난 승률을 자랑하죠! 상대가 정말 부담스러울 겁니다!",
+      "kind": "signature",
+      "file": "sig_hee_pado_leblanc.mp3",
+      "bytes": 46826
+    },
+    {
+      "id": "sig_gyeoul_noeul_ahri",
+      "speaker": "gyeoul",
+      "player": "노을",
+      "champ": "아리",
+      "text": "와, 이걸 꺼내네요! 노을 선수의 아리는 절대 그냥 넘기면 안 되는 카드거든요!",
+      "kind": "signature",
+      "file": "sig_gyeoul_noeul_ahri.mp3",
+      "bytes": 37802
+    },
+    {
+      "id": "sig_ari_noeul_ahri",
+      "speaker": "ari",
+      "player": "노을",
+      "champ": "아리",
+      "text": "역시 노을 선수하면 아리죠! 미드 주도권 싸움, 한 치도 안 물러섭니다!",
+      "kind": "signature",
+      "file": "sig_ari_noeul_ahri.mp3",
+      "bytes": 37802
+    },
+    {
+      "id": "sig_hee_baram_leesin",
+      "speaker": "hee",
+      "player": "바람",
+      "champ": "리신",
+      "text": "자, 주목하세요! 바람 선수의 리신은 초반 10분 영향력이 압도적인 카드예요! 정글 동선 벌써부터 무섭네요!",
+      "kind": "signature",
+      "file": "sig_hee_baram_leesin.mp3",
+      "bytes": 59690
+    },
+    {
+      "id": "sig_gyeoul_baram_jinx",
+      "speaker": "gyeoul",
+      "player": "바람",
+      "champ": "징크스",
+      "text": "어어, 바람 선수 징크스 풀어 줬어요? 후반 한타 진짜 큰일 날 것 같은데요!",
+      "kind": "signature",
+      "file": "sig_gyeoul_baram_jinx.mp3",
+      "bytes": 30314
+    }
+  ]
+}
