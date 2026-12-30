@@ -13,9 +13,10 @@
   H 검색·라인 필터 — '아트'·초성 'ㅇㅌㄹㅅ' 로 아트록스 · 정글 필터 49명
   I DDragon 폴백 — 외부 요청을 막아도 내장 목록으로 173명 동작(콘솔 오류 0)
   J 모바일 390 — 첫 화면·진행 중·완료 모두 가로 넘침 0
-  K 시네마틱 컷인 — BAN(흑백 스플래시·BANNED 스탬프·1.3~1.6초 자동 닫힘·클릭 즉시 닫힘) · PICK(풀컬러·팀 색 테두리)
+  K 시네마틱 컷인 — BAN(아레나 석판 봉인: 대각선 베벨 와이프·스톤 모노톤·ARENA SEAL 리본·BANNED·금장 X자 균열 씰·1.3~1.6초 자동 닫힘·클릭 즉시 닫힘)
+                · PICK(챔피언십 스포트라이트: 에너지 도어 셔터·풀컬러 줌인·골드 쉬머·골드 플레이트 리본·팀 색 테두리·역할군 칩)
                 · 연출 ON/OFF 토글(localStorage) · prefers-reduced-motion · 효과음 UI·Web Audio 제거(기본 무음) · 오디오 참조는 내장 BGM 2곡뿐
-  L HUD — 턴 표시줄 캡션·강조색 · 20턴 타임라인(썸네일·현재 칸) · // SELECTED 프리뷰·확정 버튼 · 밴 없음(건너뛰기·해시 보존)
+  L HUD — 턴 표시줄 캡션·강조색 · 20턴 타임라인(썸네일·현재 칸) · SELECTED CHAMPION 프리뷰·확정 버튼 · 밴 없음(건너뛰기·해시 보존)
   M 방 만들기(로비) — 규칙·Bo1/3/5·타이머 → 바로 시작 · #room 주소
   N 레이아웃 — 1280×800 · 1600×900 한 화면 · 390 컷인/로비 가로 넘침 0 · 이모지 0 · 콘솔 오류 0 · BGM 바 화면 안
   O BGM 플레이어 — 상단 HUD 내장(이전·재생/일시정지·다음·곡명·볼륨·음소거·인라인 SVG·이모지 0) · 기본 준비 상태
@@ -39,6 +40,9 @@
                 · 픽 = pick_{role}_1~3 (직전 클립·연속 같은 화자 회피, 시그니처 콜 우선) · 밴 = ban_{role} (연속 동일 클립은 일반 밴 풀 폴백)
                 · manifest kind role_pick 18·role_ban 6 · window.BANPICK.cast.lastRole/roleOf/rolePools 디버그 노출
                 · '멸' + '망전' 문자열 0건 (banpick.html·manifest.json·이 테스트) · ari_open_02 = '오늘의 밴픽 무대...' 재생성
+  U SQUAD.GG 오리지널 아트 시스템 — 해커 슬래시 라벨 0건(화면 글자·소스) · 구 네온/글리치 컷인 잔재 0건
+                · 헥스텍 골드 × 사파이어 × 크림슨 팔레트 · 사선 챔퍼드 팀 플레이트 · 골드 이중 림 호버 리프트
+                · 골드 프레임 결과 카드 + LIVE COMMENTARY 자막 카드
 """
 import base64
 import json
@@ -642,6 +646,9 @@ def main():
                 stamp: document.querySelector('#cutinStamp').textContent.replace(/\\s+/g, ' ').trim(),
                 name: document.querySelector('#cutinName').textContent,
                 cap: document.querySelector('#cutinCap').textContent,
+                team: document.querySelector('#cutinTeam').textContent,
+                role: document.querySelector('#cutinRole').textContent,
+                seal: getComputedStyle(document.querySelector('#cutinStamp')).display,
                 banFilled: document.querySelectorAll('.slot.ban.filled').length,
                 filter: getComputedStyle(img).filter,
                 natural: img.naturalWidth };
@@ -650,9 +657,9 @@ def main():
             ok(ci["banFilled"] == 1, "컷인 표시 중에도 슬롯은 즉시 반영")
             ok(ci["src"] == "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/Darius_0.jpg", "세로 로딩 스플래시 URL 로드 (%s)" % ci["src"])
             ok(abs(ci["w"] - 300) <= 2 and abs(ci["h"] - 500) <= 2, "컷인 카드 300×500 (%dx%d)" % (ci["w"], ci["h"]))
-            ok("SYSTEM_BAN" in ci["stamp"] and "BANNED" in ci["stamp"] and "LOCKED OUT" in ci["stamp"] and "블루팀" in ci["stamp"], "BANNED 스탬프 문구 (%s)" % ci["stamp"])
-            ok("grayscale" in ci["filter"], "밴 스플래시 흑백 처리 (%s)" % ci["filter"])
-            ok(ci["name"] == "다리우스" and "BAN" in ci["cap"], "컷인 하단 이름·캡션 (%s / %s)" % (ci["name"], ci["cap"]))
+            ok("ARENA SEAL" in ci["stamp"] and "BANNED" in ci["stamp"] and "LOCKED OUT" in ci["stamp"] and "블루팀" in ci["stamp"] and ci["seal"] != "none", "아레나 석판 봉인 리본 문구 · 봉인 표시 (%s)" % ci["stamp"])
+            ok("grayscale" in ci["filter"], "밴 스플래시 스톤 모노톤 처리 (%s)" % ci["filter"])
+            ok(ci["name"] == "다리우스" and ci["cap"] == "BAN 1" and ci["team"] == "블루팀" and ci["role"] == "전사", "BAN 컷인 하단 플레이트 — 팀·턴 라벨·이름·역할군 칩 (%s / %s / %s / %s)" % (ci["team"], ci["cap"], ci["name"], ci["role"]))
             if net:
                 ok(ci["natural"] > 0, "밴 스플래시 이미지 실제 로드 (%dpx)" % ci["natural"])
             shot(pg, "04_cutin_ban_1600x900.png")
@@ -683,12 +690,16 @@ def main():
                 src: img.getAttribute('src'), filter: getComputedStyle(img).filter,
                 stamp: getComputedStyle(document.querySelector('#cutinStamp')).display,
                 name: document.querySelector('#cutinName').textContent, cap: document.querySelector('#cutinCap').textContent,
+                team: document.querySelector('#cutinTeam').textContent, role: document.querySelector('#cutinRole').textContent,
+                doors: document.querySelectorAll('.cutin-doors i').length,
+                plate: getComputedStyle(document.querySelector('#cutinFoot')).clipPath,
                 border: getComputedStyle(card).borderTopColor, picksFilled: document.querySelectorAll('.slot.pick.filled').length };
             }""")
             ok(not ci2["hidden"] and ci2["kind"] == "pick" and ci2["side"] == "blue", "픽 확정 → PICK 컷인 표시")
-            ok(ci2["src"].endswith("/img/champion/loading/Viego_0.jpg") and ci2["filter"] == "none", "픽 컷인은 풀컬러 로딩 스플래시")
-            ok(ci2["stamp"] == "none" and ci2["name"] == "비에고" and "PICK" in ci2["cap"], "픽 컷인 문구 (%s / %s)" % (ci2["name"], ci2["cap"]))
-            ok(ci2["border"] == "rgb(34, 211, 238)", "블루 픽 테두리 네온 시안 (%s)" % ci2["border"])
+            ok(ci2["src"].endswith("/img/champion/loading/Viego_0.jpg") and "grayscale" not in ci2["filter"], "픽 컷인은 풀컬러 로딩 스플래시 (%s)" % ci2["filter"])
+            ok(ci2["stamp"] == "none" and ci2["name"] == "비에고" and ci2["cap"] == "PICK 1" and ci2["team"] == "블루팀" and ci2["role"] == "전사", "픽 스포트라이트 플레이트 — 팀·PICK 1·이름·역할군 칩 (%s / %s / %s / %s)" % (ci2["team"], ci2["cap"], ci2["name"], ci2["role"]))
+            ok(ci2["doors"] == 2 and ci2["plate"] != "none", "좌우 에너지 도어 셔터 2장 · 사선 챔퍼드 골드 플레이트 리본")
+            ok(ci2["border"] == "rgb(42, 123, 228)", "블루 픽 테두리 로열 사파이어 (%s)" % ci2["border"])
             ok(ci2["picksFilled"] == 1, "픽 슬롯 즉시 반영")
             shot(pg, "05_cutin_pick_1600x900.png")
             pg.click("#cutinCard")
@@ -753,7 +764,7 @@ def main():
               confirmDisabled: document.querySelector('#confirmBtn').disabled,
               selName: document.querySelector('#selName').textContent,
             })""")
-            ok(l0["turn"] == "blue" and l0["cap"] == "// BLUE_SIDE · BAN 01" and "블루팀 1밴 차례" in l0["now"], "턴 표시줄 캡션·현재 턴 (%s / %s)" % (l0["cap"], l0["now"]))
+            ok(l0["turn"] == "blue" and l0["cap"] == "BLUE TEAM · BAN 01" and "블루팀 1밴 차례" in l0["now"], "턴 표시줄 캡션·현재 턴 (%s / %s)" % (l0["cap"], l0["now"]))
             ok(l0["badge"] == "표준", "규칙 배지 표준")
             ok(l0["cells"] == 20 and l0["groups"] == ["BAN 1", "PICK 1", "BAN 2", "PICK 2"], "타임라인 20칸 · BAN 1/PICK 1/BAN 2/PICK 2 그룹")
             ok(l0["cur"] == ["0"] and l0["tlW"] >= l0["vw"] - 1, "첫 턴 칸 강조 · 타임라인 풀폭 (%dpx)" % l0["tlW"])
@@ -764,8 +775,12 @@ def main():
             pg.wait_for_timeout(120)
             l1 = pg.evaluate("""() => ({ name: document.querySelector('#selName').textContent,
               btn: document.querySelector('#confirmBtn').textContent, dis: document.querySelector('#confirmBtn').disabled,
-              has: document.querySelector('#selIco').classList.contains('has') })""")
-            ok(l1["name"] == "아트록스" and l1["btn"] == "블루팀 1밴 확정" and not l1["dis"] and l1["has"], "호버 → // SELECTED 프리뷰 + '블루팀 1밴 확정' 활성 (%s / %s)" % (l1["name"], l1["btn"]))
+              has: document.querySelector('#selIco').classList.contains('has'),
+              tr: getComputedStyle(document.querySelector('#champGrid .champ[data-champ="Aatrox"]')).transform,
+              sh: getComputedStyle(document.querySelector('#champGrid .champ[data-champ="Aatrox"]')).boxShadow,
+              rad: getComputedStyle(document.querySelector('#champGrid .champ[data-champ="Aatrox"] .cface')).borderTopLeftRadius })""")
+            ok(l1["name"] == "아트록스" and l1["btn"] == "블루팀 1밴 확정" and not l1["dis"] and l1["has"], "호버 → SELECTED CHAMPION 프리뷰 + '블루팀 1밴 확정' 활성 (%s / %s)" % (l1["name"], l1["btn"]))
+            ok(l1["tr"] != "none" and "242, 210, 122" in l1["sh"] and l1["rad"] == "7px", "챔피언 카드 호버 — 골드 이중 림 + 마이크로 리프트 + 둥근 카드 (%s / %s)" % (l1["tr"], l1["rad"]))
             pg.click("#confirmBtn")
             pg.wait_for_timeout(100)
             ok(pg.evaluate("() => BANPICK.state().sets[0].bans.blue[0]") == "Aatrox", "확정 버튼으로 밴 확정")
@@ -777,7 +792,7 @@ def main():
               cellSrc: document.querySelector('#tlTrack .tl-cell[data-i="0"] img').getAttribute('src'),
               cur: [...document.querySelectorAll('#tlTrack .tl-cell.cur')].map(e => e.dataset.i),
               slotSrc: document.querySelector('.slot.ban[data-side="blue"][data-idx="0"] img').getAttribute('src') })""")
-            ok(l2["turn"] == "red" and l2["cap"] == "// RED_SIDE · BAN 01", "다음 턴 레드 — 강조색·캡션 전환 (%s)" % l2["cap"])
+            ok(l2["turn"] == "red" and l2["cap"] == "RED TEAM · BAN 01", "다음 턴 레드 — 강조색·캡션 전환 (%s)" % l2["cap"])
             ok(l2["cellFilled"] and "Aatrox.png" in l2["cellSrc"] and l2["cur"] == ["1"], "타임라인 진행 칸에 초상화 썸네일 · 현재 칸 이동")
             ok(l2["slotSrc"] and "Aatrox.png" in l2["slotSrc"], "팀 보드 밴 슬롯 초상화")
 
@@ -811,7 +826,7 @@ def main():
               pstat: document.querySelector('.slot.pick.active .pstat') ? document.querySelector('.slot.pick.active .pstat').textContent : '',
               anim: document.querySelector('.slot.pick.active') ? getComputedStyle(document.querySelector('.slot.pick.active')).animationName : '',
             })""")
-            ok(l4["cap"] == "// BLUE_SIDE · PICK 01" and "블루팀 1픽 차례" in l4["now"], "픽 차례 캡션·턴 표시 (%s / %s)" % (l4["cap"], l4["now"]))
+            ok(l4["cap"] == "BLUE TEAM · PICK 01" and "블루팀 1픽 차례" in l4["now"], "픽 차례 캡션·턴 표시 (%s / %s)" % (l4["cap"], l4["now"]))
             ok(l4["btn"] == "블루팀 1픽 확정" and l4["noBanHidden"], "픽 확정 버튼 문구 · 밴 턴이 아니면 '밴 없음' 숨김")
             ok(l4["activePick"] == ["blue:0"] and l4["pstat"] == "선택 중...", "현재 픽 슬롯 '선택 중...' 표시 (%s)" % l4["activePick"])
             ok(l4["anim"] != "none", "현재 슬롯 펄스 애니메이션 (%s)" % l4["anim"])
@@ -821,9 +836,9 @@ def main():
             # 방 만들기(로비)
             pg.click("#roomBtn")
             pg.wait_for_timeout(300)
-            lb0 = pg.evaluate("""() => ({ open: BANPICK.lobby.isOpen(), create: document.querySelector('#lobby').textContent.indexOf('// CREATE_ROOM') >= 0,
+            lb0 = pg.evaluate("""() => ({ open: BANPICK.lobby.isOpen(), create: document.querySelector('#lobby').textContent.indexOf('CREATE ROOM') >= 0,
               start: !!document.querySelector('#lobbyStart'), boDis: [...document.querySelectorAll('#lbBo .lb-opt')].every(b => b.disabled) })""")
-            ok(lb0["open"] and lb0["create"] and lb0["start"], "방 만들기 로비 열림 · // CREATE_ROOM 카드")
+            ok(lb0["open"] and lb0["create"] and lb0["start"], "방 만들기 로비 열림 · CREATE ROOM 카드")
             ok(lb0["boDis"], "표준 규칙에서는 시리즈 선택 잠금")
             ok(len(pg.evaluate(EMO_JS)) == 0, "로비 화면 UI 이모지 0")
             shot(pg, "02_lobby_1600x900.png")
@@ -2047,6 +2062,55 @@ def main():
             ok(len(t2errs) == 0, "역할군 해설 콘솔 오류 0 %s" % t2errs[:2])
             pgt2.close()
             ctxt2.close()
+
+            # ── U SQUAD.GG 오리지널 아트 시스템 ──────────────────────
+            print("[U] SQUAD.GG 오리지널 아트 시스템")
+            html_src = open(os.path.join(ROOT, "banpick.html"), encoding="utf-8").read()
+            for bad in ("// BLUE_SIDE", "// RED_SIDE", "// DRAFT_ROOM", "// SYSTEM_BAN", "// LIVE_COMMENTARY", "// SELECTED",
+                        "// CREATE_ROOM", "// ROOM_INFO", "// DRAFT_REPORT", "// FREE_PLACEMENT", "// DRAFT_COMPLETE"):
+                ok(bad not in html_src, "해커 슬래시 라벨 제거 — '%s' 0건" % bad)
+            for old_cls in ("cutin-slices", "cutin-scan", "cutin-stamp", "border-left:2px solid; border-top:2px solid"):
+                ok(old_cls not in html_src, "구 auc.gg풍 요소 제거 — '%s' 0건" % old_cls)
+            for old_col in ("22d3ee", "f43f5e", "--cyan", "--rose"):
+                ok(old_col not in html_src, "구 네온 색상 제거 — '%s' 0건" % old_col)
+            for need in ("--gold:#d4af37", "--blue:#2a7be4", "--red:#d94646", "#6fb6ff", "#ff8a65",
+                         "cutin-doors", "sealSlam", "plateUp", "banWipe", "pickZoom", "shimmerSweep",
+                         "LIVE COMMENTARY", "SELECTED CHAMPION", "BLUE TEAM", "RED TEAM"):
+                ok(need in html_src, "SQUAD.GG 오리지널 아트 요소 존재 — '%s'" % need)
+
+            ctxu = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ugu, uerrs = open_page(ctxu, url)
+            ugu.wait_for_timeout(900)
+            u0 = ugu.evaluate("""() => {
+              const bg = getComputedStyle(document.querySelector('.bg-grid')).backgroundImage;
+              const bgBefore = getComputedStyle(document.querySelector('.bg-grid'), '::before').backgroundImage;
+              const bp = getComputedStyle(document.querySelector('#bluePanel'));
+              const rp = getComputedStyle(document.querySelector('#redPanel'));
+              const tl = document.querySelector('#timeline').getBoundingClientRect();
+              const deck = document.querySelector('.dc-plate').getBoundingClientRect();
+              const barL = document.querySelector('#timerBar').getBoundingClientRect();
+              const barR = document.querySelector('#timerBarR').getBoundingClientRect();
+              const g2 = document.querySelector('#tlTrack .tl-group:nth-child(2)');
+              return {
+                text: document.body.innerText,
+                bg: bg, bgBefore: bgBefore, bpClip: bp.clipPath, rpClip: rp.clipPath,
+                tlW: Math.round(tl.width), vw: window.innerWidth,
+                deckW: Math.round(deck.width), deckH: Math.round(deck.height),
+                bars: [Math.round(barL.width), Math.round(barR.width)],
+                groups: [...document.querySelectorAll('#tlTrack .tl-lbl')].map(e => e.textContent),
+                sep: g2 ? getComputedStyle(g2, '::before').width : '',
+              };
+            }""")
+            ok("//" not in u0["text"], "화면 글자에 해커 슬래시 0건")
+            ok("repeating-linear-gradient" in u0["bg"] and "conic-gradient" in u0["bgBefore"] and "34px" not in u0["bg"], "아레나 배경 — 사선 텍스처 + 상단 빔, 체커 그리드 제거")
+            ok(u0["bpClip"] != "none" and u0["rpClip"] != "none" and u0["bpClip"] != u0["rpClip"], "블루/레드 사선 챔퍼드 플레이트")
+            ok(u0["deckW"] >= 330 and 44 <= u0["deckH"] <= 60, "헥스텍 골드 스코어보드 리본 (%d×%d)" % (u0["deckW"], u0["deckH"]))
+            ok(abs(u0["bars"][0] - u0["bars"][1]) <= 1 and u0["bars"][0] > 200, "좌우 대칭 듀얼 프로그레스 바 (%s)" % u0["bars"])
+            ok(u0["groups"] == ["BAN 1", "PICK 1", "BAN 2", "PICK 2"] and u0["sep"] == "1px", "타임라인 골드 구분선 · 섹션 헤더")
+            ok(u0["tlW"] >= u0["vw"] - 1, "타임라인 풀폭 (%dpx)" % u0["tlW"])
+            ok(len(ugu.evaluate(EMO_JS)) == 0 and len(uerrs) == 0, "아트 시스템 화면 이모지 0 · 콘솔 오류 0 %s" % uerrs[:2])
+            ugu.close()
+            ctxu.close()
 
             ctx.close()
             b.close()
