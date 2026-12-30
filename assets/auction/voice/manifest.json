@@ -1,0 +1,217 @@
+{
+  "model": "s2.1-pro-free",
+  "hee_preset": "v3_hype",
+  "count": 30,
+  "items": [
+    {
+      "id": "auc_ari_open_01",
+      "speaker": "ari",
+      "text": "자, 다음 매물 올라옵니다! 과연 어느 팀이 가져갈까요!",
+      "file": "auc_ari_open_01.mp3",
+      "bytes": 30314
+    },
+    {
+      "id": "auc_ari_open_02",
+      "speaker": "ari",
+      "text": "경매 시작합니다! 눈치 싸움 제대로 시작됐어요!",
+      "file": "auc_ari_open_02.mp3",
+      "bytes": 27434
+    },
+    {
+      "id": "auc_hee_open_01",
+      "speaker": "hee",
+      "text": "오! 이 선수 진짜 핵심 카드예요! 팀장님들 예산 계산 잘하셔야 합니다!",
+      "file": "auc_hee_open_01.mp3",
+      "bytes": 35690
+    },
+    {
+      "id": "auc_gyeoul_open_01",
+      "speaker": "gyeoul",
+      "text": "우와, 이 매물은 분위기 확 달아오르겠는데요!",
+      "file": "auc_gyeoul_open_01.mp3",
+      "bytes": 19562
+    },
+    {
+      "id": "auc_ari_bid_01",
+      "speaker": "ari",
+      "text": "입찰 들어왔습니다! 더 없나요?",
+      "file": "auc_ari_bid_01.mp3",
+      "bytes": 20714
+    },
+    {
+      "id": "auc_ari_bid_02",
+      "speaker": "ari",
+      "text": "바로 받아칩니다! 더 높은 가격 없으신가요!",
+      "file": "auc_ari_bid_02.mp3",
+      "bytes": 23594
+    },
+    {
+      "id": "auc_ari_bid_03",
+      "speaker": "ari",
+      "text": "경합 붙었어요! 양 팀 자존심 싸움입니다!",
+      "file": "auc_ari_bid_03.mp3",
+      "bytes": 27434
+    },
+    {
+      "id": "auc_hee_bid_01",
+      "speaker": "hee",
+      "text": "이 가격이면 아직 충분히 가치 있어요! 한 번 더 노려볼 만합니다!",
+      "file": "auc_hee_bid_01.mp3",
+      "bytes": 35306
+    },
+    {
+      "id": "auc_hee_bid_02",
+      "speaker": "hee",
+      "text": "오! 과열되기 시작했어요! 지금부터는 적정가 싸움이에요!",
+      "file": "auc_hee_bid_02.mp3",
+      "bytes": 30890
+    },
+    {
+      "id": "auc_gyeoul_bid_01",
+      "speaker": "gyeoul",
+      "text": "어어어, 또 올렸어요! 진짜 안 놓치겠다는 거네요!",
+      "file": "auc_gyeoul_bid_01.mp3",
+      "bytes": 28394
+    },
+    {
+      "id": "auc_gyeoul_bid_02",
+      "speaker": "gyeoul",
+      "text": "이거 지갑 열리는 소리 여기까지 들려요!",
+      "file": "auc_gyeoul_bid_02.mp3",
+      "bytes": 18410
+    },
+    {
+      "id": "auc_ari_pt_100",
+      "speaker": "ari",
+      "text": "백 포인트!",
+      "file": "auc_ari_pt_100.mp3",
+      "bytes": 8426
+    },
+    {
+      "id": "auc_ari_pt_200",
+      "speaker": "ari",
+      "text": "이백 포인트!",
+      "file": "auc_ari_pt_200.mp3",
+      "bytes": 9578
+    },
+    {
+      "id": "auc_ari_pt_300",
+      "speaker": "ari",
+      "text": "삼백 포인트!",
+      "file": "auc_ari_pt_300.mp3",
+      "bytes": 11114
+    },
+    {
+      "id": "auc_ari_pt_500",
+      "speaker": "ari",
+      "text": "오백 포인트! 더 없나요?",
+      "file": "auc_ari_pt_500.mp3",
+      "bytes": 18026
+    },
+    {
+      "id": "auc_ari_pt_700",
+      "speaker": "ari",
+      "text": "칠백 포인트! 와, 치열합니다!",
+      "file": "auc_ari_pt_700.mp3",
+      "bytes": 21674
+    },
+    {
+      "id": "auc_ari_pt_1000",
+      "speaker": "ari",
+      "text": "천 포인트 돌파! 더 높은 분 없으신가요!",
+      "file": "auc_ari_pt_1000.mp3",
+      "bytes": 24746
+    },
+    {
+      "id": "auc_ari_pt_1500",
+      "speaker": "ari",
+      "text": "천오백 포인트! 오늘 최고가 각 나옵니다!",
+      "file": "auc_ari_pt_1500.mp3",
+      "bytes": 21290
+    },
+    {
+      "id": "auc_ari_pt_2000",
+      "speaker": "ari",
+      "text": "이천 포인트! 경매장 난리 났습니다!",
+      "file": "auc_ari_pt_2000.mp3",
+      "bytes": 24746
+    },
+    {
+      "id": "auc_ari_cd_01",
+      "speaker": "ari",
+      "text": "자, 더 없으신가요? 삼! 이! 일!",
+      "file": "auc_ari_cd_01.mp3",
+      "bytes": 28778
+    },
+    {
+      "id": "auc_gyeoul_cd_01",
+      "speaker": "gyeoul",
+      "text": "마지막 기회예요! 안 누르시면 그대로 끝납니다!",
+      "file": "auc_gyeoul_cd_01.mp3",
+      "bytes": 24362
+    },
+    {
+      "id": "auc_ari_sold_01",
+      "speaker": "ari",
+      "text": "낙찰입니다! 축하드립니다!",
+      "file": "auc_ari_sold_01.mp3",
+      "bytes": 19562
+    },
+    {
+      "id": "auc_ari_sold_02",
+      "speaker": "ari",
+      "text": "땅땅땅! 확정됐습니다! 멋진 영입이에요!",
+      "file": "auc_ari_sold_02.mp3",
+      "bytes": 27050
+    },
+    {
+      "id": "auc_hee_steal_01",
+      "speaker": "hee",
+      "text": "와! 이 가격에 데려가는 건 진짜 꿀매물이에요! 최고의 가성비입니다!",
+      "file": "auc_hee_steal_01.mp3",
+      "bytes": 34154
+    },
+    {
+      "id": "auc_hee_over_01",
+      "speaker": "hee",
+      "text": "조금 비싸긴 해도 원하던 포지션 확실히 채웠어요!",
+      "file": "auc_hee_over_01.mp3",
+      "bytes": 25514
+    },
+    {
+      "id": "auc_gyeoul_sold_01",
+      "speaker": "gyeoul",
+      "text": "대박! 팀 분위기 벌써 좋아 보이는데요!",
+      "file": "auc_gyeoul_sold_01.mp3",
+      "bytes": 18794
+    },
+    {
+      "id": "auc_ari_pass_01",
+      "speaker": "ari",
+      "text": "아쉽게 유찰됐습니다! 다음 차례에서 다시 만나죠!",
+      "file": "auc_ari_pass_01.mp3",
+      "bytes": 27818
+    },
+    {
+      "id": "auc_gyeoul_pass_01",
+      "speaker": "gyeoul",
+      "text": "에이, 아무도 안 누르셨어요? 다들 예산 아끼시나 봐요!",
+      "file": "auc_gyeoul_pass_01.mp3",
+      "bytes": 26474
+    },
+    {
+      "id": "auc_sig_ari_pado_500",
+      "speaker": "ari",
+      "text": "파도 선수, 오백 포인트! 더 없나요?",
+      "file": "auc_sig_ari_pado_500.mp3",
+      "bytes": 23594
+    },
+    {
+      "id": "auc_sig_hee_noeul_val",
+      "speaker": "hee",
+      "text": "자, 주목하세요! 노을 선수는 어느 팀에 가도 바로 에이스가 되는 매물이에요!",
+      "file": "auc_sig_hee_noeul_val.mp3",
+      "bytes": 37418
+    }
+  ]
+}

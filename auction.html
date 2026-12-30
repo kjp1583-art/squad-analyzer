@@ -69,6 +69,15 @@
   .role-tag.spectator{color:#cdbbff;border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.12)}
   .hd-copy{min-height:30px;padding:0 11px;font-size:11.5px;font-weight:800;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);color:var(--txt);white-space:nowrap;flex:none;transition:border-color .15s,background .15s}
   .hd-copy:hover{border-color:var(--amber-line);background:var(--amber-bg)}
+  /* ── 상단 중계(해설 음성) 토글 ── */
+  .cast-btn{min-height:30px;padding:0 10px;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;border-radius:8px;
+    border:1px solid var(--line2);background:var(--panel2);color:var(--sub);white-space:nowrap;flex:none;letter-spacing:.02em;
+    transition:border-color .15s,background .15s,color .15s,box-shadow .15s}
+  .cast-btn svg{flex:none;display:block}
+  .cast-btn:hover{border-color:var(--amber-line);color:var(--txt)}
+  .cast-btn.on{color:#ffd49a;border-color:var(--amber-line);background:var(--amber-bg);box-shadow:0 0 14px rgba(251,146,60,.22)}
+  .cast-led{width:6px;height:6px;border-radius:50%;background:#3b4a60;flex:none}
+  .cast-btn.on .cast-led{background:var(--orange);box-shadow:0 0 0 2px rgba(251,146,60,.18),0 0 8px rgba(251,146,60,.7);animation:pulsedot 1.1s ease-in-out infinite alternate}
   .mode-chip{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;flex:none;color:var(--sub);background:var(--bg2)}
   .mode-chip.demo{color:#ffd27a;border-color:var(--amber-line);background:var(--amber-bg)}
   .mode-chip.ok{color:#7ff0c8;border-color:var(--green-line);background:var(--green-bg)}
@@ -430,6 +439,7 @@
     .invite{padding:0 10px}
     .card{padding:13px 12px}
     .hd-copy{min-height:28px;padding:0 8px;font-size:11px}
+    .cast-btn{min-height:28px;padding:0 8px;font-size:11px;gap:4px}
     .mode-chip,.status-chip,.role-tag{font-size:10px;padding:2px 7px}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
@@ -447,6 +457,10 @@
     <span class="status-chip" id="statusChip" hidden></span>
     <span class="mode-chip" id="modeChip" hidden></span>
     <div class="spacer"></div>
+    <button class="cast-btn" id="castToggle" type="button" aria-pressed="false" aria-label="경매 중계 음성" title="경매 중계 켜기" onclick="toggleCast()">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21.5"/><line x1="8.5" y1="21.5" x2="15.5" y2="21.5"/></svg>
+      <span>중계</span><i class="cast-led" aria-hidden="true"></i>
+    </button>
     <span class="role-tag" id="roleTag" hidden></span>
     <button class="hd-copy" id="hdCopy" type="button" onclick="copyShareLink()" hidden>링크 복사</button>
     <nav class="navs" id="siteNav" aria-label="주 메뉴">
@@ -568,6 +582,274 @@ function toast(msg){
   el.classList.add("show");
   clearTimeout(APP.toastTimer);
   APP.toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2200);
+}
+
+/* ============================================================
+   경매 중계(해설 음성) — 아리 · 희(v3 하이텐션) · 겨울 3인 해설 팩 30개
+   · assets/auction/voice/*.mp3 + manifest.json (s2.1-pro-free, 약 0.70MB)
+   · 상단 '중계' 토글(localStorage sqgg_auc_cast)이 켜져 있을 때만 재생한다
+   · history 변화로 새 매물·입찰·낙찰·유찰을 감지하고, 카운트다운은 남은 시간 5초 이하에서 한 번 울린다
+   · 효과음 교체 슬롯: window.AUCTION_CUSTOM_SFX = { bid, sold, pass } — null 이면 요청 자체를 하지 않는다
+   ============================================================ */
+window.AUCTION_CUSTOM_SFX = window.AUCTION_CUSTOM_SFX || { bid: null, sold: null, pass: null };
+const CAST_LS_KEY = "sqgg_auc_cast";
+const VOICE_BASE = "assets/auction/voice/";
+const CAST_VOL = 0.85;
+const CAST_PT_MAP = {
+  "100": "auc_ari_pt_100", "200": "auc_ari_pt_200", "300": "auc_ari_pt_300", "500": "auc_ari_pt_500",
+  "700": "auc_ari_pt_700", "1000": "auc_ari_pt_1000", "1500": "auc_ari_pt_1500", "2000": "auc_ari_pt_2000"
+};
+const CAST_OPEN_POOL = ["auc_ari_open_01", "auc_hee_open_01", "auc_ari_open_02", "auc_gyeoul_open_01"];
+const CAST_BID_POOL = ["auc_ari_bid_01", "auc_gyeoul_bid_01", "auc_hee_bid_01", "auc_ari_bid_02", "auc_gyeoul_bid_02", "auc_hee_bid_02", "auc_ari_bid_03"];
+const CAST_SOLD_POOL = ["auc_ari_sold_01", "auc_gyeoul_sold_01", "auc_ari_sold_02"];
+const CAST_PASS_POOL = ["auc_ari_pass_01", "auc_gyeoul_pass_01"];
+const CAST_CD_POOL = ["auc_ari_cd_01", "auc_gyeoul_cd_01"];
+const CAST_SIG = { pado500: "auc_sig_ari_pado_500", noeul: "auc_sig_hee_noeul_val" };
+const CAST_SOLD_HEE = { steal: "auc_hee_steal_01", over: "auc_hee_over_01" };
+const CAST_PRIO = { bid: 1, cd: 2, pt: 3, sig: 3, open: 3, sold: 3, pass: 3 };
+
+const CAST = {
+  on: false, cur: null, queue: [], log: [], token: 0,
+  rot: { open: 0, bid: 0, sold: 0, pass: 0, cd: 0 },
+  lotSerial: 0, lotName: "", cdSerial: -1, lastId: "",
+  histReady: false, histRoom: "", seen: null
+};
+
+function castLoadOn(){ try { return localStorage.getItem(CAST_LS_KEY) === "1"; } catch (e) { return false; } }
+function castSaveOn(){ try { localStorage.setItem(CAST_LS_KEY, CAST.on ? "1" : "0"); } catch (e) {} }
+function castApplyBtn(){
+  const btn = document.getElementById("castToggle");
+  if (!btn) return;
+  btn.classList.toggle("on", CAST.on);
+  btn.setAttribute("aria-pressed", CAST.on ? "true" : "false");
+  btn.title = CAST.on ? "경매 중계 끄기" : "경매 중계 켜기";
+}
+function castInit(){ CAST.on = castLoadOn(); castApplyBtn(); }
+function castNext(kind, pool){
+  let idx = CAST.rot[kind] || 0;
+  let id = pool[idx % pool.length];
+  if (id === CAST.lastId && pool.length > 1) { idx++; id = pool[idx % pool.length]; }
+  CAST.rot[kind] = idx + 1;
+  return id;
+}
+function castSfx(kind){
+  if (!CAST.on) return;
+  const map = window.AUCTION_CUSTOM_SFX || {};
+  const url = map[kind];
+  if (!url) return;   // null 이면 요청 자체를 하지 않는다 — 콘솔 404 0
+  try {
+    const a = new Audio(url);
+    a.volume = 0.9;
+    const p = a.play();
+    if (p && p.catch) p.catch(function () {});
+  } catch (e) {}
+}
+function castCutCurrent(reason, fadeMs){
+  const cur = CAST.cur;
+  if (!cur) return;
+  CAST.cur = null;
+  if (cur.entry) cur.entry.end = reason;
+  clearInterval(cur.volTimer);
+  const a = cur.audio;
+  if (!a) return;
+  try { a.onended = null; a.onerror = null; } catch (e) {}
+  const dur = Math.max(0, Number(fadeMs) || 0);
+  if (dur <= 0) { try { a.pause(); } catch (e) {} return; }
+  const t0 = Date.now();
+  const v0 = Number(a.volume) || 0;
+  const timer = setInterval(function () {
+    const k = Math.min(1, (Date.now() - t0) / dur);
+    try { a.volume = Math.max(0, v0 * (1 - k)); } catch (e) {}
+    if (k >= 1) { clearInterval(timer); try { a.pause(); } catch (e) {} }
+  }, 30);
+}
+function castStartItem(item){
+  const entry = { id: item.id, kind: item.kind, at: Date.now(), end: null };
+  CAST.log.push(entry);
+  if (CAST.log.length > 80) CAST.log.splice(0, CAST.log.length - 80);
+  CAST.lastId = item.id;
+  let a = null;
+  try { a = new Audio(VOICE_BASE + item.id + ".mp3"); } catch (e) { a = null; }
+  const cur = { item: item, audio: a, entry: entry, volTimer: null, token: ++CAST.token };
+  CAST.cur = cur;
+  if (!a) { entry.end = "error"; CAST.cur = null; setTimeout(castPump, 0); return; }
+  a.preload = "auto";
+  try { a.volume = 0; } catch (e) {}
+  a.onended = function () { if (CAST.cur === cur) { entry.end = "ended"; CAST.cur = null; castPump(); } };
+  a.onerror = function () { if (CAST.cur === cur) { entry.end = "error"; CAST.cur = null; castPump(); } };
+  const t0 = Date.now();
+  cur.volTimer = setInterval(function () {
+    if (CAST.cur !== cur) { clearInterval(cur.volTimer); return; }
+    const k = Math.min(1, (Date.now() - t0) / 70);
+    try { a.volume = CAST_VOL * k; } catch (e) {}
+    if (k >= 1) clearInterval(cur.volTimer);
+  }, 25);
+  let p = null;
+  try { p = a.play(); } catch (e) { p = null; }
+  if (p && p.then) {
+    p.catch(function () {
+      // 자동재생 차단 등 — 콘솔 오류 없이 다음 멘트로 넘어간다
+      if (CAST.cur === cur) { clearInterval(cur.volTimer); entry.end = "blocked"; CAST.cur = null; castPump(); }
+    });
+  } else if (!p) {
+    if (CAST.cur === cur) { clearInterval(cur.volTimer); entry.end = "blocked"; CAST.cur = null; castPump(); }
+  }
+}
+function castPump(){
+  if (!CAST.on || CAST.cur) return;
+  while (CAST.queue.length) {
+    const item = CAST.queue.shift();
+    if (item.kind === "bid" && item.id === CAST.lastId) continue;   // 같은 멘트 연속 방지
+    castStartItem(item);
+    return;
+  }
+}
+function castEnqueue(kind, id){
+  if (!CAST.on || !id) return false;
+  const prio = CAST_PRIO[kind] || 1;
+  if (CAST.cur && CAST.cur.item.id === id && CAST.cur.item.kind === kind) return false;
+  if (CAST.queue.some(function (q) { return q.id === id && q.kind === kind; })) return false;
+  // 입찰 멘트는 대기열에 최신 한 건만 남긴다 — 연속 입찰에 밀리지 않게
+  if (kind === "bid") CAST.queue = CAST.queue.filter(function (q) { return q.kind !== "bid"; });
+  // 중요 이벤트(새 매물·낙찰·유찰)가 오면 대기 중인 잔멘트를 버린다
+  if (prio >= 3) CAST.queue = CAST.queue.filter(function (q) { return q.prio >= 3; });
+  const item = { kind: kind, id: id, prio: prio };
+  if (CAST.cur && prio < CAST.cur.item.prio) {
+    // 지금 나오는 멘트가 더 중요하면 끝날 때까지 기다린다
+    CAST.queue.push(item);
+    if (CAST.queue.length > 4) CAST.queue = CAST.queue.slice(-4);
+    return true;
+  }
+  // 같은 우선순위이거나 더 높은 이벤트는 이전 멘트를 부드럽게 끊고 바로 재생
+  if (CAST.cur) castCutCurrent("preempt", 120);
+  CAST.queue.unshift(item);
+  castPump();
+  return true;
+}
+function castEventStart(name){
+  CAST.lotSerial++;
+  CAST.lotName = String(name || "");
+  CAST.cdSerial = -1;
+  if (!CAST.on) return;
+  if (CAST.lotName.indexOf("노을") >= 0) castEnqueue("sig", CAST_SIG.noeul);
+  else castEnqueue("open", castNext("open", CAST_OPEN_POOL));
+}
+function castEventBid(amount, playerName){
+  const amt = Math.round(Number(amount) || 0);
+  if (!(amt > 0)) return;
+  if (playerName && !CAST.lotName) CAST.lotName = String(playerName);
+  if (!CAST.on) return;
+  castSfx("bid");
+  const nm = CAST.lotName || String(playerName || "");
+  if (nm.indexOf("파도") >= 0 && amt === 500) { castEnqueue("sig", CAST_SIG.pado500); return; }
+  const ptId = CAST_PT_MAP[String(amt)];
+  if (ptId) { castEnqueue("pt", ptId); return; }
+  castEnqueue("bid", castNext("bid", CAST_BID_POOL));
+}
+function castEventSold(amount){
+  const amt = Math.round(Number(amount) || 0);
+  const budget = Number((APP.room && APP.room.budget) || 0);
+  CAST.cdSerial = -1;
+  CAST.lotName = "";
+  if (!CAST.on) return;
+  castSfx("sold");
+  let id;
+  if (amt > 0 && budget > 0 && amt / budget <= 0.12) id = CAST_SOLD_HEE.steal;
+  else if (amt > 0 && budget > 0 && amt / budget >= 0.50) id = CAST_SOLD_HEE.over;
+  else id = castNext("sold", CAST_SOLD_POOL);
+  castEnqueue("sold", id);
+}
+function castEventPass(){
+  CAST.cdSerial = -1;
+  CAST.lotName = "";
+  if (!CAST.on) return;
+  castSfx("pass");
+  castEnqueue("pass", castNext("pass", CAST_PASS_POOL));
+}
+function castCountdownTick(r, ms){
+  if (!CAST.on || !r || !r.current || r.status !== "live") return;
+  if (!(ms > 0) || ms > 5000) return;
+  if (CAST.cdSerial === CAST.lotSerial) return;   // 매물당 카운트다운 멘트 1회
+  CAST.cdSerial = CAST.lotSerial;
+  castEnqueue("cd", castNext("cd", CAST_CD_POOL));
+}
+function castSetOn(on){
+  const next = !!on;
+  if (next === CAST.on) { castApplyBtn(); return CAST.on; }
+  CAST.on = next;
+  castSaveOn();
+  castApplyBtn();
+  if (CAST.on) {
+    const r = APP.room;
+    if (r && r.current && r.status === "live") {
+      // 켜자마자 현재 매물 오프닝 멘트로 활성 확인
+      CAST.lotSerial++;
+      CAST.cdSerial = -1;
+      CAST.lotName = String(r.current.name || "");
+      if (CAST.lotName.indexOf("노을") >= 0) castEnqueue("sig", CAST_SIG.noeul);
+      else castEnqueue("open", castNext("open", CAST_OPEN_POOL));
+    }
+  } else {
+    CAST.queue = [];
+    castCutCurrent("off", 80);
+  }
+  return CAST.on;
+}
+function toggleCast(){ return castSetOn(!CAST.on); }
+function castHistKey(h){
+  if (!h || typeof h !== "object") return String(h);
+  return [h.type || "", h.t != null ? h.t : (h.at != null ? h.at : ""), h.text || "", h.amount != null ? h.amount : "", h.team || "", h.player || ""].join("|");
+}
+function castAmountOf(h){
+  if (!h) return 0;
+  if (h.amount != null && !isNaN(Number(h.amount))) return Number(h.amount);
+  const m = String(h.text || "").match(/([\d,]+)P/);
+  return m ? Number(m[1].replace(/,/g, "")) : 0;
+}
+function castPlayerOf(h){
+  if (h && h.player) return String(h.player);
+  const s = String((h && h.text) || "");
+  let m = s.match(/^(?:유찰 재경매 시작|경매 시작|재경매 시작) · (.+?)(?: \([^)]*\))?$/);
+  if (m) return m[1];
+  m = s.match(/^(.+?) (?:낙찰|유찰)/);
+  if (m) return m[1];
+  return "";
+}
+function castObserve(room){
+  if (!room) return;
+  const rid = String(room.roomId || "");
+  const hist = Array.isArray(room.history) ? room.history : [];
+  const keys = new Set();
+  const list = [];
+  hist.forEach(function (h) { const k = castHistKey(h); keys.add(k); list.push({ h: h, k: k }); });
+  if (!CAST.histReady || CAST.histRoom !== rid) {
+    // 방을 처음 열 때는 지나간 기록을 다시 읊지 않는다(현재 매물 이름만 기억)
+    CAST.histReady = true; CAST.histRoom = rid; CAST.seen = keys;
+    if (room.current) CAST.lotName = String(room.current.name || "");
+    return;
+  }
+  const prev = CAST.seen || new Set();
+  const fresh = [];
+  list.forEach(function (it) { if (!prev.has(it.k)) fresh.push(it.h); });
+  CAST.seen = keys;
+  if (!fresh.length) return;
+  fresh.slice(-4).forEach(function (h) {
+    const type = String(h.type || "");
+    if (type === "start") {
+      const nm = castPlayerOf(h) || (room.current && room.current.name) || "";
+      castEventStart(nm);
+    } else if (type === "bid") {
+      const nm = castPlayerOf(h) || CAST.lotName || (room.current && room.current.name) || "";
+      castEventBid(castAmountOf(h), nm);
+    } else if (type === "sold") {
+      castEventSold(castAmountOf(h));
+    } else if (type === "passed") {
+      castEventPass();
+    } else if (type === "undo") {
+      CAST.queue = [];
+      castCutCurrent("skipped", 60);
+    }
+  });
 }
 
 /* ---------- 방 상태 도우미 ---------- */
@@ -2066,6 +2348,7 @@ function render(){
   const focus = captureFocus();
   const sc = captureScroll();
   app.innerHTML = roomHtml();
+  castObserve(APP.room);
   document.title = APP.room.name + " — 실시간 경매 — SQUAD.GG";
   restoreFocus(focus);
   restoreScroll(sc);
@@ -2098,6 +2381,7 @@ function updateTick(){
   else if (r.fetchedAt && r.remainingMs != null) ms = Number(r.remainingMs) - (now - r.fetchedAt);   // 봇 API: 시계 오차 없는 남은 시간
   else if (r.endsAt) ms = r.endsAt - now;
   ms = Math.max(0, ms);
+  if (r.current && r.status === "live") castCountdownTick(r, ms);
   const total = Math.max(1000, Number(r.timerSec) * 1000);
   const pct = Math.max(0, Math.min(100, ms / total * 100));
   secEl.textContent = (ms / 1000).toFixed(1);
@@ -2168,6 +2452,7 @@ function renderNotFound(msg){
 
 function boot(){
   APP.tab = "teams";
+  castInit();
   renderBanner();
   const rid = String(Q.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!rid) { APP.role = "entry"; render(); return; }
@@ -2197,6 +2482,23 @@ function boot(){
 }
 
 /* 테스트·디버그용 공개 핸들 (토큰은 숨긴다) */
+window.AUCTION_CAST = {
+  state: function () {
+    return {
+      on: CAST.on,
+      current: CAST.cur ? CAST.cur.item.id : null,
+      currentKind: CAST.cur ? CAST.cur.item.kind : null,
+      pending: CAST.queue.map(function (q) { return q.id; }),
+      log: CAST.log.map(function (e) { return { id: e.id, kind: e.kind, end: e.end }; }),
+      lotSerial: CAST.lotSerial,
+      cdSerial: CAST.cdSerial,
+      sfx: Object.assign({}, window.AUCTION_CUSTOM_SFX || {})
+    };
+  },
+  toggle: function () { return toggleCast(); },
+  on: function () { return castSetOn(true); },
+  off: function () { return castSetOn(false); }
+};
 window.AUCTION = {
   state: function () {
     if (!APP.room) return null;

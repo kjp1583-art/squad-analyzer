@@ -13,6 +13,11 @@
   T 12팀 방송급 경매장 데모 — 12팀·30명 생성 → 1600×900/1280×800 한 화면에 12팀 · 스포트라이트(챔프 아이콘·한마디)
                    · 팀장 입찰→최고 팀 카드 오렌지 하이라이트→입찰 내역/피드 · 낙찰·유찰 · 참가자/유찰/가성비 탭
                    · 모바일 390 넘침 0 · 이모지 0 · 콘솔 오류 0
+  V 경매 중계(해설 음성 30개) — 헤더 '중계' 토글(기본 OFF·클릭 즉시 ON·sqgg_auc_cast 저장·새로고침 유지)
+                   · 새 매물 오프닝(아리·희·겨울 순환 · 가명 '노을' 시그니처) · 포인트 호명 100/200/300/500/1000
+                   · '파도'+500P 시그니처 우선 · 비포인트 입찰 멘트 순환 · 카운트다운 매물당 1회
+                   · 낙찰(꿀매물 hee_steal/과열 hee_over/기본 sold) · 유찰 pass · 반복 렌더·폴링 중복 0
+                   · 음성 30개 전부 HTTP 200 · 404 0 · 콘솔 오류 0 · 390 넘침 0
 """
 import json
 import os
@@ -413,11 +418,34 @@ def main():
         ok(label in idx, "index.html 링크 문구: " + label)
     ok('href="auction.html"' in stats, "auction-stats.html → 실시간 경매 링크")
 
+    # ── S2 정적 검사: 경매 해설 음성 팩 ─────────────────────────
+    print("[S2] 해설 음성 팩 정적 검사")
+    voice_dir = os.path.join(ROOT, "assets", "auction", "voice")
+    vfiles = sorted(os.listdir(voice_dir)) if os.path.isdir(voice_dir) else []
+    vmp3 = [f for f in vfiles if f.endswith(".mp3")]
+    vman = {}
+    if "manifest.json" in vfiles:
+        vman = json.load(open(os.path.join(voice_dir, "manifest.json"), encoding="utf-8"))
+    vitems = vman.get("items", [])
+    ok(len(vmp3) == 30, "assets/auction/voice mp3 30개 (%d)" % len(vmp3))
+    ok(vman.get("count") == 30 and len(vitems) == 30, "manifest.json count 30 · items 30")
+    ok(all(i.get("file") in vfiles for i in vitems), "manifest 의 30개 파일 모두 존재")
+    ok(all(os.path.getsize(os.path.join(voice_dir, f)) > 1000 for f in vmp3), "mp3 30개 모두 비어 있지 않음")
+    vtotal = sum(os.path.getsize(os.path.join(voice_dir, f)) for f in vmp3)
+    ok(0.60 * 1024 * 1024 <= vtotal <= 0.80 * 1024 * 1024, "해설 팩 용량 약 0.70MB (%d bytes)" % vtotal)
+    vids = set(i.get("id", "") for i in vitems)
+    vrefs = set(re.findall(r"auc_[a-z]+_[a-z0-9_]+", html))
+    ok(len(vrefs) > 0 and vrefs <= vids, "HTML 이 참조하는 해설 음성 id %d개 모두 manifest 에 있음" % len(vrefs))
+    ok("sqgg_auc_cast" in html and "window.AUCTION_CUSTOM_SFX" in html and '"assets/auction/voice/"' in html, "중계 저장키 sqgg_auc_cast · 효과음 슬롯 · 음성 상대경로")
+    cb = html.split('id="castToggle"')[1].split("</button>")[0] if 'id="castToggle"' in html else ""
+    ok('<svg' in cb and "중계" in cb and "onclick=\"toggleCast()\"" in cb, "헤더 중계 토글 버튼 · 인라인 SVG 마이크· '중계' 문구")
+    ok("localStorage.getItem(CAST_LS_KEY)" in html and "localStorage.setItem(CAST_LS_KEY" in html, "localStorage sqgg_auc_cast 읽기·쓰기")
+
     srv, base = serve()
     url = base + PAGE
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(args=["--no-sandbox"])
+            b = p.chromium.launch(args=["--no-sandbox", "--autoplay-policy=no-user-gesture-required"])
             ctx = b.new_context(viewport={"width": 1280, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
             fake_unready_api(ctx)
             errs = []
@@ -991,6 +1019,13 @@ def main():
             ok(fit12["live"] == 3 and fit12["cols"] == 4, "1280 3열 보드 · 팀 그리드 4열")
             ok(fit12["sw"] <= fit12["cw"], "1280 가로 넘침 0")
             tpg.set_viewport_size({"width": 1600, "height": 900}); tpg.wait_for_timeout(250)
+            # 중계 토글을 켜도 1600×900 한 화면·헤더 46px 유지
+            tpg.click("#castToggle"); tpg.wait_for_timeout(150)
+            tcast = tpg.evaluate("""() => ({on: AUCTION_CAST.state().on, hd: Math.round(document.querySelector('header.site-hd').getBoundingClientRect().height),
+                sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth})""")
+            ok(tcast["on"] and tcast["hd"] <= 50 and tcast["sh"] <= tcast["ih"] + 2 and tcast["sw"] <= tcast["cw"],
+               "중계 토글 ON 1600×900 한 화면 유지 (헤더 %dpx)" % tcast["hd"])
+            tpg.click("#castToggle"); tpg.wait_for_timeout(100)
 
             # 참가자 리스트 탭
             tpg.click('[data-tab="players"]'); tpg.wait_for_timeout(200)
@@ -1038,6 +1073,178 @@ def main():
             ok(EMO_RE.search(res12["txt"]) is None and len(emoji_hits(tpg)) == 0, "12팀 결과 이모지 0")
             ok(len(terrs) == 0, "12팀 시나리오 콘솔 오류 0 %s" % terrs[:3])
             tc2.close(); tc3.close(); tpg.close(); ctx3.close()
+
+            # ── V 경매 중계(해설 음성 30개) ──────────────────────────
+            print("[V] 경매 중계 해설 음성 (토글 · 큐 · 자동 해설)")
+            ctx4 = b.new_context(viewport={"width": 1280, "height": 800})
+            fake_unready_api(ctx4)
+            verrs, vreqs, vbad = [], [], []
+
+            def vwire(pg):
+                pg.on("pageerror", lambda e: verrs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: verrs.append("console: " + m.text) if m.type == "error" else None)
+                pg.on("response", lambda r: vreqs.append((r.status, r.url.rsplit("/", 1)[-1])) if "/assets/auction/voice/" in r.url else None)
+                pg.on("response", lambda r: vbad.append((r.status, r.url)) if r.status >= 400 else None)
+
+            vpg = ctx4.new_page(); vwire(vpg)
+            vpg.goto(url, wait_until="domcontentloaded"); vpg.wait_for_timeout(250)
+            tgl0 = vpg.evaluate("""() => { const b = document.getElementById('castToggle');
+                return { pressed: b.getAttribute('aria-pressed'), on: b.classList.contains('on'), label: b.textContent.trim(),
+                  svg: !!b.querySelector('svg'), hd: Math.round(document.querySelector('header.site-hd').getBoundingClientRect().height),
+                  ls: localStorage.getItem('sqgg_auc_cast'), sfx: window.AUCTION_CUSTOM_SFX, cast: !!window.AUCTION_CAST && AUCTION_CAST.state().on }; }""")
+            ok(tgl0["pressed"] == "false" and tgl0["on"] is False and tgl0["cast"] is False, "중계 토글 기본 OFF")
+            ok(tgl0["label"] == "중계" and tgl0["svg"] and tgl0["hd"] <= 50, "헤더 '중계' 토글 · 인라인 SVG 마이크 · 헤더 %dpx" % tgl0["hd"])
+            ok(tgl0["ls"] is None, "localStorage sqgg_auc_cast 초기에는 없음")
+            ok(isinstance(tgl0["sfx"], dict) and tgl0["sfx"] == {"bid": None, "sold": None, "pass": None}, "효과음 교체 슬롯 AUCTION_CUSTOM_SFX = bid/sold/pass null")
+            ok(len(emoji_hits(vpg)) == 0, "중계 토글 포함 첫 화면 이모지 0")
+            ok(not vbad, "첫 화면 4xx/5xx 요청 0")
+            # 클릭 즉시 ON + 저장
+            vpg.click("#castToggle"); vpg.wait_for_timeout(120)
+            tgl1 = vpg.evaluate("() => ({ pressed: castToggle.getAttribute('aria-pressed'), on: castToggle.classList.contains('on'), ls: localStorage.getItem('sqgg_auc_cast'), cast: AUCTION_CAST.state().on })")
+            ok(tgl1["pressed"] == "true" and tgl1["on"] is True and tgl1["ls"] == "1" and tgl1["cast"] is True, "중계 클릭 → 즉시 ON · aria-pressed=true · localStorage=1")
+            # 새로고침 후에도 ON 유지
+            vpg.reload(wait_until="domcontentloaded"); vpg.wait_for_timeout(250)
+            ok(vpg.evaluate("() => castToggle.classList.contains('on') && AUCTION_CAST.state().on && localStorage.getItem('sqgg_auc_cast') === '1'"), "새로고침 후 중계 ON 유지 (localStorage 복원)")
+            vpg.click("#castToggle"); vpg.wait_for_timeout(120)
+            ok(vpg.evaluate("() => !castToggle.classList.contains('on') && !AUCTION_CAST.state().on && localStorage.getItem('sqgg_auc_cast') === '0'"), "중계 다시 클릭 → OFF · localStorage=0")
+            vpg.click("#castToggle"); vpg.wait_for_timeout(120)
+
+            # 방 만들기: 4명(파도 · 노을 · 선수4 · 선수3) · timer 12초 · 연장 0
+            vpg.fill("#roomName", "중계 해설 테스트")
+            vpg.fill("#budget", "1500")
+            vpg.select_option("#bidStep", "5")
+            vpg.fill("#timerSec", "12")
+            vpg.fill("#extendSec", "0")
+            vpg.fill("#teamList", "팀A,팀장A\n팀B,팀장B\n팀C,팀장C")
+            vpg.fill("#playerList", "파도,탑,마스터\n노을,미드,다이아몬드\n선수4,원딜,에메랄드\n선수3,정글,플래티넘")
+            vpg.click("#createBtn")
+            vpg.wait_for_url("**room=**", timeout=12000); vpg.wait_for_timeout(600)
+            vroom = vpg.evaluate("() => AUCTION.state().roomId")
+            vtoks = vpg.evaluate("(rid) => (JSON.parse(localStorage.getItem('sgg_auction_room_v1_' + rid)) || {}).captainTokens || {}", vroom)
+            vc1 = ctx4.new_page(); vwire(vc1)
+            vc1.goto(base + "/auction.html?room=" + vroom + "&demo=1&team=t1&cap=" + vtoks["t1"], wait_until="domcontentloaded"); vc1.wait_for_timeout(350)
+            vc2 = ctx4.new_page(); vwire(vc2)
+            vc2.goto(base + "/auction.html?room=" + vroom + "&demo=1&team=t2&cap=" + vtoks["t2"], wait_until="domcontentloaded"); vc2.wait_for_timeout(350)
+            ok(vpg.evaluate("() => AUCTION_CAST.state().log.length") == 0, "방 입장 직후 과거 기록은 다시 읊지 않음")
+
+            BID_POOL_IDS = ("auc_ari_bid_01", "auc_gyeoul_bid_01", "auc_hee_bid_01", "auc_ari_bid_02", "auc_gyeoul_bid_02", "auc_hee_bid_02", "auc_ari_bid_03")
+
+            def vlog():
+                return vpg.evaluate("() => AUCTION_CAST.state().log")
+
+            def vwait(js, timeout=6000):
+                vpg.wait_for_function("() => { const s = window.AUCTION_CAST && AUCTION_CAST.state(); return !!(s && (" + js + ")); }", timeout=timeout)
+
+            def vwait_bid(bid, team):
+                wait_state(vpg, "s.highestBid === %d && s.highestTeamId === '%s'" % (bid, team), timeout=6000)
+
+            # R1 파도 — 오프닝 → 100(포인트) → 105(멘트) → 200(포인트) → 205(멘트) → 300(포인트) → 500(파도 시그니처)
+            #            → 505(멘트) → 1000(포인트) → 1000P 낙찰(과열 hee_over)
+            vpg.click("#startBtn")
+            vwait("s.log.some(e => e.kind === 'open' && e.id === 'auc_ari_open_01')")
+            r1_open = vpg.evaluate("() => ({cur: AUCTION_CAST.state().current, kind: AUCTION_CAST.state().currentKind})")
+            ok(r1_open["cur"] == "auc_ari_open_01" and r1_open["kind"] == "open", "새 매물 시작 → 오프닝 auc_ari_open_01 즉시 재생")
+            vc1.fill("#bidInput", "100"); vc1.click("#bidBtn"); vwait_bid(100, "t1")
+            vwait("s.current === 'auc_ari_pt_100'")
+            r1_p1 = vpg.evaluate("() => ({ st: AUCTION_CAST.state(), open: AUCTION_CAST.state().log.find(e => e.id === 'auc_ari_open_01') })")
+            ok(r1_p1["st"]["current"] == "auc_ari_pt_100" and r1_p1["st"]["currentKind"] == "pt", "100P 정확 입찰 → auc_ari_pt_100 호명 (오프닝을 부드럽게 끊고 전환)")
+            ok(r1_p1["open"] and r1_p1["open"]["end"] == "preempt", "새 포인트 호명이 이전 오프닝 멘트를 preempt 로 정리")
+            vc2.fill("#bidInput", "105"); vc2.click("#bidBtn"); vwait_bid(105, "t2")
+            vwait("s.log.filter(e => e.kind === 'bid').length === 1")
+            ok(vlog()[-1]["id"] == "auc_ari_bid_01" and vlog()[-1]["kind"] == "bid", "105P(비포인트) → 입찰 멘트 순환 1번 auc_ari_bid_01")
+            vc1.fill("#bidInput", "200"); vc1.click("#bidBtn"); vwait_bid(200, "t1")
+            vwait("s.log.some(e => e.id === 'auc_ari_pt_200')")
+            ok(True, "200P 정확 입찰 → auc_ari_pt_200 호명")
+            vc2.fill("#bidInput", "205"); vc2.click("#bidBtn"); vwait_bid(205, "t2")
+            vwait("s.log.filter(e => e.kind === 'bid').length === 2")
+            ok(vlog()[-1]["id"] == "auc_gyeoul_bid_01", "205P → 입찰 멘트 순환 2번 auc_gyeoul_bid_01")
+            vc1.fill("#bidInput", "300"); vc1.click("#bidBtn"); vwait_bid(300, "t1")
+            vwait("s.log.some(e => e.id === 'auc_ari_pt_300')")
+            ok(True, "300P 정확 입찰 → auc_ari_pt_300 호명")
+            vc2.fill("#bidInput", "500"); vc2.click("#bidBtn"); vwait_bid(500, "t2")
+            vwait("s.log.some(e => e.id === 'auc_sig_ari_pado_500')")
+            ok(vlog()[-1]["id"] == "auc_sig_ari_pado_500" and vlog()[-1]["kind"] == "sig", "'파도' 500P → auc_ari_pt_500 대신 시그니처 auc_sig_ari_pado_500 우선")
+            vc1.fill("#bidInput", "505"); vc1.click("#bidBtn"); vwait_bid(505, "t1")
+            vwait("s.log.filter(e => e.kind === 'bid').length === 3")
+            ok(vlog()[-1]["id"] == "auc_hee_bid_01" and vlog()[-1]["id"] not in (vlog()[0]["id"],), "505P → 입찰 멘트 순환 3번 auc_hee_bid_01")
+            vc2.fill("#bidInput", "1000"); vc2.click("#bidBtn"); vwait_bid(1000, "t2")
+            vwait("s.log.some(e => e.id === 'auc_ari_pt_1000')")
+            ok(True, "1000P 정확 입찰 → auc_ari_pt_1000 호명")
+            bid_ids = [e["id"] for e in vlog() if e["kind"] == "bid"]
+            ok(bid_ids == ["auc_ari_bid_01", "auc_gyeoul_bid_01", "auc_hee_bid_01"] and all(i in BID_POOL_IDS for i in bid_ids), "입찰 멘트 3연속 중복 없이 순환 (%s)" % ", ".join(bid_ids))
+            # 대기열은 짧게 유지(연속 입찰 겹침 방지) — 현재는 하나, 대기 최대 1건
+            q1 = vpg.evaluate("() => ({cur: AUCTION_CAST.state().current, pending: AUCTION_CAST.state().pending.length})")
+            ok(q1["cur"] is not None and q1["pending"] <= 1, "재생 중 멘트 1건 · 대기열 최대 1건 (겹침 0)")
+            vpg.click("#closeBtn")
+            wait_state(vpg, "s.current === null && s.teams[1].players.length === 1")
+            vwait("s.log.some(e => e.id === 'auc_hee_over_01')")
+            sold1 = [e for e in vlog() if e["kind"] == "sold"]
+            ok(len(sold1) == 1 and sold1[-1]["id"] == "auc_hee_over_01", "1000P/1500P(67%) 낙찰 → 고가 멘트 auc_hee_over_01")
+
+            # R2 노을 — 가명 '노을' 오프닝 시그니처 → 100P 낙찰(6.7% 꿀매물 hee_steal)
+            vpg.click("#startBtn")
+            vwait("s.log.some(e => e.id === 'auc_sig_hee_noeul_val')")
+            ok(vlog()[-1]["id"] == "auc_sig_hee_noeul_val" and vlog()[-1]["kind"] == "sig", "'노을' 매물 시작 → auc_sig_hee_noeul_val 오프닝 시그니처")
+            vc1.fill("#bidInput", "100"); vc1.click("#bidBtn"); vwait_bid(100, "t1")
+            vwait("s.log.filter(e => e.id === 'auc_ari_pt_100').length === 2")
+            vpg.click("#closeBtn")
+            wait_state(vpg, "s.current === null && s.teams[0].players.length === 1")
+            vwait("s.log.filter(e => e.kind === 'sold').length === 2")
+            sold2 = [e for e in vlog() if e["kind"] == "sold"]
+            ok(sold2[-1]["id"] == "auc_hee_steal_01", "100P/1500P(6.7%) 낙찰 → 꿀매물 멘트 auc_hee_steal_01")
+
+            # R3 선수4 — 오프닝 순환(희) → 500P 호명(가명 아님 → pt_500) → 500P 낙찰(기본 sold 순환)
+            vpg.click("#startBtn")
+            vwait("s.log.some(e => e.id === 'auc_hee_open_01')")
+            ok(vlog()[-1]["id"] == "auc_hee_open_01", "오프닝 순환 2번 auc_hee_open_01 (희 하이텐션)")
+            vc1.fill("#bidInput", "500"); vc1.click("#bidBtn"); vwait_bid(500, "t1")
+            vwait("s.log.some(e => e.id === 'auc_ari_pt_500')")
+            ok(vlog()[-1]["id"] == "auc_ari_pt_500", "일반 선수 500P → auc_ari_pt_500 호명")
+            vpg.click("#closeBtn")
+            wait_state(vpg, "s.current === null && s.teams[0].players.length === 2")
+            vwait("s.log.filter(e => e.kind === 'sold').length === 3")
+            sold3 = [e for e in vlog() if e["kind"] == "sold"]
+            ok(sold3[-1]["id"] == "auc_ari_sold_01", "500P/1500P(33%) 낙찰 → 기본 낙찰 멘트 auc_ari_sold_01")
+
+            # R4 선수3 — 오프닝 순환(아리 02) → 카운트다운(5초 이하 1회) → 반복 렌더 중복 0 → 유찰 pass
+            vpg.click("#startBtn")
+            vwait("s.log.some(e => e.id === 'auc_ari_open_02')")
+            ok(vlog()[-1]["id"] == "auc_ari_open_02", "오프닝 순환 3번 auc_ari_open_02")
+            cd_before = vpg.evaluate("() => AUCTION_CAST.state().log.filter(e => e.kind === 'cd').length")
+            ok(cd_before == 0, "시작 직후(12초) 카운트다운 멘트는 아직 없음")
+            vwait("s.log.some(e => e.kind === 'cd')", timeout=11000)
+            cd1 = [e for e in vlog() if e["kind"] == "cd"]
+            ok(len(cd1) == 1 and cd1[0]["id"] == "auc_ari_cd_01", "남은 시간 5초 이하 → auc_ari_cd_01 카운트다운 (매물당 1회)")
+            # 같은 상태 반복 렌더·스냅샷 재관찰 → 새 멘트 0 (중복 방지)
+            n_before = vpg.evaluate("() => AUCTION_CAST.state().log.length")
+            vpg.evaluate("() => { const snap = JSON.parse(JSON.stringify(AUCTION.state())); for (let i = 0; i < 6; i++) { castObserve(snap); render(); } }")
+            vpg.wait_for_timeout(250)
+            n_after = vpg.evaluate("() => AUCTION_CAST.state().log.length")
+            cd_after = vpg.evaluate("() => AUCTION_CAST.state().log.filter(e => e.kind === 'cd').length")
+            ok(n_before == n_after and cd_after == 1, "같은 상태 반복 렌더·폴링에도 중계 멘트 중복 0 (log %d → %d · cd %d회)" % (n_before, n_after, cd_after))
+            vpg.click("#closeBtn")
+            wait_state(vpg, "s.current === null && s.passed.length === 1")
+            vwait("s.log.some(e => e.kind === 'pass')")
+            passl = [e for e in vlog() if e["kind"] == "pass"]
+            ok(len(passl) == 1 and passl[0]["id"] == "auc_ari_pass_01", "입찰 없이 마감 → 유찰 멘트 auc_ari_pass_01")
+
+            # 음성 요청: 전부 HTTP 200 · 404 0 · 대표 멘트가 실제로 요청됨
+            vpg.wait_for_timeout(350)
+            ok(len(vbad) == 0, "중계 페이지 전체 4xx/5xx 요청 0 %s" % vbad[:2])
+            ok(len(vreqs) > 0 and all(s == 200 for s, _ in vreqs), "해설 mp3 요청 %d건 전부 HTTP 200" % len(vreqs))
+            vnames = set(f for _, f in vreqs)
+            want_names = {"auc_ari_open_01.mp3", "auc_hee_open_01.mp3", "auc_ari_open_02.mp3", "auc_ari_pt_100.mp3", "auc_ari_pt_200.mp3",
+                          "auc_ari_pt_300.mp3", "auc_ari_pt_500.mp3", "auc_ari_pt_1000.mp3", "auc_sig_ari_pado_500.mp3", "auc_sig_hee_noeul_val.mp3",
+                          "auc_hee_over_01.mp3", "auc_hee_steal_01.mp3", "auc_ari_sold_01.mp3", "auc_ari_cd_01.mp3", "auc_ari_pass_01.mp3",
+                          "auc_ari_bid_01.mp3", "auc_gyeoul_bid_01.mp3", "auc_hee_bid_01.mp3"}
+            ok(want_names <= vnames, "대표 멘트 18종이 실제 재생 요청됨 (누락: %s)" % sorted(want_names - vnames))
+            ok(len(emoji_hits(vpg)) == 0, "중계 켜진 진행 화면 이모지 0")
+            # 390 모바일 (중계 토글 포함) 넘침 0
+            vpg.set_viewport_size({"width": 390, "height": 844}); vpg.wait_for_timeout(280)
+            ok(no_overflow(vpg), "390 진행 화면 · 중계 토글 포함 가로 넘침 0")
+            vpg.set_viewport_size({"width": 1280, "height": 800}); vpg.wait_for_timeout(200)
+            ok(len(verrs) == 0, "중계 시나리오 콘솔 오류 0 %s" % verrs[:3])
+            vc1.close(); vc2.close(); vpg.close(); ctx4.close()
 
             b.close()
     finally:
