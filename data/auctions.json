@@ -1,0 +1,2509 @@
+{
+ "schemaVersion": 1,
+ "name": "SQUAD.GG 경매 아카이브",
+ "updatedAt": "2026-12-30T23:50:13+09:00",
+ "schema": {
+  "description": "SQUAD.GG 경매 아카이브. auc.gg 등 외부 API 없이 경매 분석(auction-stats.html)이 스스로 동작하기 위한 자체 저장 데이터.",
+  "topLevel": {
+   "schemaVersion": "번호 — 구조가 바뀌면 올린다.",
+   "updatedAt": "ISO 8601 시각 — 마지막 갱신 시각(한국 시간 오프셋).",
+   "schema": "이 문서 필드 설명(데이터가 아님).",
+   "sources": "이 파일에 들어온 데이터의 출처와 스냅샷 시각.",
+   "budgetBasis": "budget(팀당 초기 포인트) 값을 정한 기준.",
+   "auctions": "경매·드래프트 회차 배열(최신순). 새 회차 결과는 배열 맨 앞에 추가한다."
+  },
+  "auction": {
+   "id": "문자열 고유 id. AUC.GG 공개 대회 번호는 \"28\"처럼 문자열로, 내장 합산 분포는 \"myeol-6-8\"처럼 이름 있는 id.",
+   "sourceId": "AUC.GG 대회 번호(숫자) 또는 null.",
+   "name": "회차 이름.",
+   "mode": "\"AUCTION\"(경매) | \"DRAFT\"(드래프트). 경매 분석은 AUCTION·teams 有 데이터만 사용.",
+   "finishedAt": "ISO 8601 종료 시각(UTC). 내장 합산 분포는 \"\".",
+   "budget": "팀당 초기 포인트(정수) 또는 null(모름·드래프트).",
+   "teams": "팀 배열. 드래프트·분포 전용 회차는 teams를 비울 수 있다.",
+   "prices": "[선택] 팀·선수 정보 없이 낙찰가만 남은 회차의 낙찰가 배열(정수). teams가 비었을 때만 쓴다.",
+   "note": "[선택] 출처·보강 관련 설명.",
+   "teams[].captain": "팀장 닉네임(#태그 제거).",
+   "teams[].name": "팀 표기 이름(보통 팀장 닉 또는 팀명).",
+   "teams[].players[]": "{name, pos, tier, price, pick} 배열. 낙찰가 높은 순.",
+   "players[].name": "선수 닉네임(#태그 제거).",
+   "players[].pos": "\"탑\" | \"정글\" | \"미드\" | \"원딜\" | \"서폿\" | \"\".",
+   "players[].tier": "솔로랭크 티어 문자열(예: \"마스터\", \"다이아몬드\") 또는 \"\".",
+   "players[].price": "낙찰가(정수, 포인트). 드래프트 등 가격이 없으면 null.",
+   "players[].pick": "지명 순번(정수) 또는 null. 경매 회차는 null인 경우가 많다."
+  },
+  "howToAdd": [
+   "1) 새 경매 결과를 auctions 배열 맨 앞에 넣는다(같은 필드 구조).",
+   "2) teams[].players[]는 {name, pos, tier, price, pick} — pos는 한글 5포지션 중 하나.",
+   "3) budget은 팀당 초기 포인트. 모르면 null로 두어도 화면은 동작한다(예산 표시만 생략).",
+   "4) auction-stats.html은 data/auctions.json만 fetch한다 — 외부 API 호출 없음.",
+   "5) 예시는 docs/auctions-schema.md 참고."
+  ]
+ },
+ "sources": {
+  "embedded": {
+   "file": "index.html",
+   "items": [
+    "MYEOL_TEAMS9 (제9회 멸망전 확정 팀·낙찰가 48건)",
+    "MYEOL_PRICES (제6·7·8회 실제 낙찰가 148건)"
+   ]
+  },
+  "apiSnapshot": {
+   "base": "https://auc-gg.up.railway.app/api/public/v1",
+   "fetchedAt": "2026-12-30T23:50:13+09:00",
+   "tournaments": [
+    28,
+    23,
+    22,
+    21,
+    17,
+    15,
+    13
+   ],
+   "note": "공개 API가 응답해 받은 완료 대회 7건(경매 4 + 드래프트 3)의 1회 스냅샷. 이후 이 파일만으로 자립한다."
+  }
+ },
+ "budgetBasis": "초기 포인트는 공개 API에 없다. 회차별 최고 팀 지출을 500P 단위로 올림한 추정값(2026.08.01 미니 1000P, 나머지 경매 1500P). 실제 값이 확인되면 각 회차 budget만 고친다.",
+ "auctions": [
+  {
+   "id": "28",
+   "sourceId": 28,
+   "name": "제10회 멸망전",
+   "mode": "AUCTION",
+   "finishedAt": "2026-12-22T05:23:23.000Z",
+   "teams": [
+    {
+     "captain": "하 오",
+     "name": "하 오",
+     "players": [
+      {
+       "name": "본명계",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 650,
+       "pick": null
+      },
+      {
+       "name": "김치찌개보이",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 360,
+       "pick": null
+      },
+      {
+       "name": "흰머리챔만한다",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 105,
+       "pick": null
+      },
+      {
+       "name": "배고배고",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": 30,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "허거덩",
+     "name": "허거덩",
+     "players": [
+      {
+       "name": "일단즐겨",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 505,
+       "pick": null
+      },
+      {
+       "name": "꿩79",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 505,
+       "pick": null
+      },
+      {
+       "name": "지천명",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 15,
+       "pick": null
+      },
+      {
+       "name": "흐접새우",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "우 거",
+     "name": "우 거",
+     "players": [
+      {
+       "name": "난오늘만살아",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 500,
+       "pick": null
+      },
+      {
+       "name": "모근이",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 250,
+       "pick": null
+      },
+      {
+       "name": "piacerdamor",
+       "pos": "미드",
+       "tier": "플레티넘",
+       "price": 140,
+       "pick": null
+      },
+      {
+       "name": "김야옹",
+       "pos": "서폿",
+       "tier": "에메랄드",
+       "price": 85,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "택스",
+     "name": "택 스",
+     "players": [
+      {
+       "name": "천쇄참월",
+       "pos": "정글",
+       "tier": "그랜드마스터",
+       "price": 905,
+       "pick": null
+      },
+      {
+       "name": "옴팡이",
+       "pos": "서폿",
+       "tier": "플레티넘",
+       "price": 335,
+       "pick": null
+      },
+      {
+       "name": "카페라떼한잔",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 45,
+       "pick": null
+      },
+      {
+       "name": "아라",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "지 르",
+     "name": "지 르",
+     "players": [
+      {
+       "name": "태 웅",
+       "pos": "정글",
+       "tier": "에메랄드",
+       "price": 900,
+       "pick": null
+      },
+      {
+       "name": "건빡",
+       "pos": "서폿",
+       "tier": "에메랄드",
+       "price": 95,
+       "pick": null
+      },
+      {
+       "name": "JESTER",
+       "pos": "탑",
+       "tier": "플레티넘",
+       "price": 65,
+       "pick": null
+      },
+      {
+       "name": "영유아기담당일찐",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "앙앵모르딱",
+     "name": "앙앵모르딱",
+     "players": [
+      {
+       "name": "wei ha",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": 505,
+       "pick": null
+      },
+      {
+       "name": "단단묵직",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 395,
+       "pick": null
+      },
+      {
+       "name": "착 부",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": 150,
+       "pick": null
+      },
+      {
+       "name": "영구의행복한세상",
+       "pos": "탑",
+       "tier": "골드",
+       "price": 20,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "좌 거",
+     "name": "카무사리",
+     "players": [
+      {
+       "name": "레멍이",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 500,
+       "pick": null
+      },
+      {
+       "name": "반가",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 290,
+       "pick": null
+      },
+      {
+       "name": "간절한명예소환사",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 170,
+       "pick": null
+      },
+      {
+       "name": "ascass",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": 105,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "해 원",
+     "name": "해 원",
+     "players": [
+      {
+       "name": "앵무새",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 465,
+       "pick": null
+      },
+      {
+       "name": "덤벼라세상아내겐오직탑라인뿐이다",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 375,
+       "pick": null
+      },
+      {
+       "name": "달 비",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 130,
+       "pick": null
+      },
+      {
+       "name": "한 입",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 85,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "프 싱",
+     "name": "프 싱",
+     "players": [
+      {
+       "name": "뎁뚜처럼",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 405,
+       "pick": null
+      },
+      {
+       "name": "태 양",
+       "pos": "탑",
+       "tier": "플레티넘",
+       "price": 400,
+       "pick": null
+      },
+      {
+       "name": "맛동산장인 유미",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 215,
+       "pick": null
+      },
+      {
+       "name": "donk",
+       "pos": "미드",
+       "tier": "플레티넘",
+       "price": 75,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "Siah K",
+     "name": "SIAH K",
+     "players": [
+      {
+       "name": "악 진",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 400,
+       "pick": null
+      },
+      {
+       "name": "브론즈장인신지드",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": 355,
+       "pick": null
+      },
+      {
+       "name": "RayB",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 260,
+       "pick": null
+      },
+      {
+       "name": "집중겜",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 95,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "뀨잉언진",
+     "name": "뀨잉언진",
+     "players": [
+      {
+       "name": "배불배불",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 560,
+       "pick": null
+      },
+      {
+       "name": "스트레스 많이 받을거야",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": 315,
+       "pick": null
+      },
+      {
+       "name": "오함마",
+       "pos": "서폿",
+       "tier": "에메랄드",
+       "price": 175,
+       "pick": null
+      },
+      {
+       "name": "쭌 생",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 115,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "수직낙하하는중",
+     "name": "수직낙하하는중",
+     "players": [
+      {
+       "name": "Gyuse0k",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 505,
+       "pick": null
+      },
+      {
+       "name": "수화은연",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 410,
+       "pick": null
+      },
+      {
+       "name": "The first snow",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 45,
+       "pick": null
+      },
+      {
+       "name": "조선제일하리보",
+       "pos": "정글",
+       "tier": "골드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    }
+   ],
+   "budget": 1500
+  },
+  {
+   "id": "22",
+   "sourceId": 22,
+   "name": "제9회 멸망전",
+   "mode": "AUCTION",
+   "finishedAt": "2026-08-22T12:08:58.000Z",
+   "budget": 1500,
+   "teams": [
+    {
+     "captain": "택스",
+     "name": "택 스",
+     "players": [
+      {
+       "name": "SPYAIR",
+       "pos": "정글",
+       "tier": "그랜드마스터",
+       "price": 550,
+       "pick": null
+      },
+      {
+       "name": "앙앵모르딱",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 400,
+       "pick": null
+      },
+      {
+       "name": "GYUSE0K",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 245,
+       "pick": null
+      },
+      {
+       "name": "한 별",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 50,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "수직낙하하는중",
+     "name": "수직낙하하는중",
+     "players": [
+      {
+       "name": "언 진",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": 445,
+       "pick": null
+      },
+      {
+       "name": "망무새",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 375,
+       "pick": null
+      },
+      {
+       "name": "김쪼랭",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": 90,
+       "pick": null
+      },
+      {
+       "name": "집중겜",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 90,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "태 희",
+     "name": "태 희",
+     "players": [
+      {
+       "name": "서렌안치는사람",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": 440,
+       "pick": null
+      },
+      {
+       "name": "팀원과싸우지말자",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 200,
+       "pick": null
+      },
+      {
+       "name": "건 빡",
+       "pos": "서폿",
+       "tier": "에메랄드",
+       "price": 160,
+       "pick": null
+      },
+      {
+       "name": "손톱깎이",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": 100,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "태 웅",
+     "name": "태 웅",
+     "players": [
+      {
+       "name": "ASCASS",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": 300,
+       "pick": null
+      },
+      {
+       "name": "WEI HA",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 300,
+       "pick": null
+      },
+      {
+       "name": "뵤뵤",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 270,
+       "pick": null
+      },
+      {
+       "name": "임준현",
+       "pos": "원딜",
+       "tier": "플레티넘",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "Carter",
+     "name": "CARTER",
+     "players": [
+      {
+       "name": "우 거",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 740,
+       "pick": null
+      },
+      {
+       "name": "현타온덕현하콩",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 305,
+       "pick": null
+      },
+      {
+       "name": "SALTHUNT",
+       "pos": "탑",
+       "tier": "플레티넘",
+       "price": 150,
+       "pick": null
+      },
+      {
+       "name": "오함마",
+       "pos": "서폿",
+       "tier": "플레티넘",
+       "price": 95,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "프 싱",
+     "name": "프 싱",
+     "players": [
+      {
+       "name": "뭉탱이",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": 540,
+       "pick": null
+      },
+      {
+       "name": "지옥의왕",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 255,
+       "pick": null
+      },
+      {
+       "name": "PIACERD AMOR",
+       "pos": "미드",
+       "tier": "플레티넘",
+       "price": 185,
+       "pick": null
+      },
+      {
+       "name": "김야옹",
+       "pos": "서폿",
+       "tier": "플레티넘",
+       "price": 50,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "난오늘만살아",
+     "name": "난오늘만살아",
+     "players": [
+      {
+       "name": "듀우쿠우",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 410,
+       "pick": null
+      },
+      {
+       "name": "파 랑",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 310,
+       "pick": null
+      },
+      {
+       "name": "지을게없다구",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 265,
+       "pick": null
+      },
+      {
+       "name": "아 리",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": 0,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "김치찌개보이",
+     "name": "예니야",
+     "players": [
+      {
+       "name": "뎁뚜처럼",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 535,
+       "pick": null
+      },
+      {
+       "name": "그냥해",
+       "pos": "서폿",
+       "tier": "언랭",
+       "price": 370,
+       "pick": null
+      },
+      {
+       "name": "맨헤라공원팬티도둑",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 125,
+       "pick": null
+      },
+      {
+       "name": "또그입니까",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 10,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "maru",
+     "name": "MARU",
+     "players": [
+      {
+       "name": "지 르",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 540,
+       "pick": null
+      },
+      {
+       "name": "용조련사",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 400,
+       "pick": null
+      },
+      {
+       "name": "정글위치생각해요",
+       "pos": "탑",
+       "tier": "플레티넘",
+       "price": 170,
+       "pick": null
+      },
+      {
+       "name": "간절한명예소환사",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 100,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "야언니 대리",
+     "name": "야릇한언니들",
+     "players": [
+      {
+       "name": "배불배불",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 410,
+       "pick": null
+      },
+      {
+       "name": "맛동산장인유미",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 300,
+       "pick": null
+      },
+      {
+       "name": "착 부",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": 265,
+       "pick": null
+      },
+      {
+       "name": "JESTER",
+       "pos": "탑",
+       "tier": "플레티넘",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "RayB",
+     "name": "RAYB",
+     "players": [
+      {
+       "name": "수화은연",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 740,
+       "pick": null
+      },
+      {
+       "name": "귤 갓",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 410,
+       "pick": null
+      },
+      {
+       "name": "12X16",
+       "pos": "정글",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      },
+      {
+       "name": "라이프스타일",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "Siah K",
+     "name": "SIAH K",
+     "players": [
+      {
+       "name": "일단즐겨",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 630,
+       "pick": null
+      },
+      {
+       "name": "악 진",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 340,
+       "pick": null
+      },
+      {
+       "name": "레멍이",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      },
+      {
+       "name": "CHIHUAHUA",
+       "pos": "탑",
+       "tier": "골드",
+       "price": 0,
+       "pick": null
+      }
+     ]
+    }
+   ],
+   "note": "index.html 내장 MYEOL_TEAMS9(팀·선수·낙찰가 48건) 기준. pos·tier는 AUC.GG 공개 API 22번 응답에서 같은 팀·선수로 매칭해 보강."
+  },
+  {
+   "id": "21",
+   "sourceId": 21,
+   "name": "2026.08.14 미니토너먼트",
+   "mode": "AUCTION",
+   "finishedAt": "2026-08-14T11:34:33.000Z",
+   "teams": [
+    {
+     "captain": "Siah K",
+     "name": "시아케이",
+     "players": [
+      {
+       "name": "일단즐겨",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 625,
+       "pick": null
+      },
+      {
+       "name": "앵무새",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 425,
+       "pick": null
+      },
+      {
+       "name": "흐접새우",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      },
+      {
+       "name": "maru",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "난오늘만살아",
+     "name": "난오살",
+     "players": [
+      {
+       "name": "하리도리",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": 425,
+       "pick": null
+      },
+      {
+       "name": "뚀 뀨",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": 335,
+       "pick": null
+      },
+      {
+       "name": "푸비니정리",
+       "pos": "원딜",
+       "tier": "언랭",
+       "price": 265,
+       "pick": null
+      },
+      {
+       "name": "盡人事聽天命",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "배불배불",
+     "name": "배불",
+     "players": [
+      {
+       "name": "지르",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 520,
+       "pick": null
+      },
+      {
+       "name": "뵤 뵤",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 330,
+       "pick": null
+      },
+      {
+       "name": "한 별",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 115,
+       "pick": null
+      },
+      {
+       "name": "12x16",
+       "pos": "정글",
+       "tier": "에메랄드",
+       "price": 95,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "프 싱",
+     "name": "프싱",
+     "players": [
+      {
+       "name": "미세먼지 괴로워",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 380,
+       "pick": null
+      },
+      {
+       "name": "Bubble",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 310,
+       "pick": null
+      },
+      {
+       "name": "GS 엘리베이터",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 270,
+       "pick": null
+      },
+      {
+       "name": "아 리",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "RayB",
+     "name": "레이비",
+     "players": [
+      {
+       "name": "듀우쿠우",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 505,
+       "pick": null
+      },
+      {
+       "name": "그냥해",
+       "pos": "서폿",
+       "tier": "언랭",
+       "price": 380,
+       "pick": null
+      },
+      {
+       "name": "현타온덕현하콩",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 260,
+       "pick": null
+      },
+      {
+       "name": "조선제일하리보",
+       "pos": "정글",
+       "tier": "골드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "나 만",
+     "name": "나만",
+     "players": [
+      {
+       "name": "SPYAIR",
+       "pos": "정글",
+       "tier": "그랜드마스터",
+       "price": 615,
+       "pick": null
+      },
+      {
+       "name": "파 랑",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 310,
+       "pick": null
+      },
+      {
+       "name": "맨헤라공원팬티도둑",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 200,
+       "pick": null
+      },
+      {
+       "name": "한 입",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": 200,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "레멍이",
+     "name": "레멍이",
+     "players": [
+      {
+       "name": "수직낙하하는중",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 690,
+       "pick": null
+      },
+      {
+       "name": "수화은연",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 370,
+       "pick": null
+      },
+      {
+       "name": "임준현",
+       "pos": "원딜",
+       "tier": "플레티넘",
+       "price": 5,
+       "pick": null
+      },
+      {
+       "name": "배고배고",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": 0,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "집중겜",
+     "name": "집중겜",
+     "players": [
+      {
+       "name": "포롤포롤",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": 525,
+       "pick": null
+      },
+      {
+       "name": "꿩79",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 385,
+       "pick": null
+      },
+      {
+       "name": "karmsad",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": 275,
+       "pick": null
+      },
+      {
+       "name": "숨막히는더위",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": 5,
+       "pick": null
+      }
+     ]
+    }
+   ],
+   "budget": 1500
+  },
+  {
+   "id": "15",
+   "sourceId": 15,
+   "name": "2026.08.01 미니토너먼트",
+   "mode": "AUCTION",
+   "finishedAt": "2026-08-01T11:43:07.000Z",
+   "teams": [
+    {
+     "captain": "piacerdamor",
+     "name": "아머",
+     "players": [
+      {
+       "name": "난오늘만살아",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": 400,
+       "pick": null
+      },
+      {
+       "name": "그냥해",
+       "pos": "서폿",
+       "tier": "",
+       "price": 320,
+       "pick": null
+      },
+      {
+       "name": "소년원딜 준수",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 255,
+       "pick": null
+      },
+      {
+       "name": "윤 슬",
+       "pos": "탑",
+       "tier": "플레티넘",
+       "price": 20,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "정글위치생각해요",
+     "name": "정위생",
+     "players": [
+      {
+       "name": "지 르",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 470,
+       "pick": null
+      },
+      {
+       "name": "수화은연",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 420,
+       "pick": null
+      },
+      {
+       "name": "1년만더",
+       "pos": "정글",
+       "tier": "플레티넘",
+       "price": 0,
+       "pick": null
+      },
+      {
+       "name": "carter",
+       "pos": "서폿",
+       "tier": "에메랄드",
+       "price": 0,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "영구의행복한세상",
+     "name": "chihuahua",
+     "players": [
+      {
+       "name": "태 웅",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": 660,
+       "pick": null
+      },
+      {
+       "name": "아이스아메리카노",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": 240,
+       "pick": null
+      },
+      {
+       "name": "착 부",
+       "pos": "미드",
+       "tier": "언랭",
+       "price": 60,
+       "pick": null
+      },
+      {
+       "name": "임준현",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 20,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "레멍이",
+     "name": "레멍이",
+     "players": [
+      {
+       "name": "포롤포롤",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": 530,
+       "pick": null
+      },
+      {
+       "name": "망무새",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": 210,
+       "pick": null
+      },
+      {
+       "name": "고운말하기",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 200,
+       "pick": null
+      },
+      {
+       "name": "미칠듯한카이팅",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 60,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "RayB",
+     "name": "레이비",
+     "players": [
+      {
+       "name": "파 랑",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": 350,
+       "pick": null
+      },
+      {
+       "name": "하 오",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": 300,
+       "pick": null
+      },
+      {
+       "name": "치 쥬",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": 300,
+       "pick": null
+      },
+      {
+       "name": "라이프스타일",
+       "pos": "미드",
+       "tier": "골드",
+       "price": 50,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "아 리",
+     "name": "아리",
+     "players": [
+      {
+       "name": "프 싱",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": 400,
+       "pick": null
+      },
+      {
+       "name": "Gyuse0k",
+       "pos": "원딜",
+       "tier": "언랭",
+       "price": 350,
+       "pick": null
+      },
+      {
+       "name": "흐접새우",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": 30,
+       "pick": null
+      },
+      {
+       "name": "배고배고",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": 0,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "ascass",
+     "name": "아스카스",
+     "players": [
+      {
+       "name": "하리도리",
+       "pos": "미드",
+       "tier": "그랜드마스터",
+       "price": 600,
+       "pick": null
+      },
+      {
+       "name": "맛동산장인 유미",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 210,
+       "pick": null
+      },
+      {
+       "name": "SPYAIR",
+       "pos": "탑",
+       "tier": "그랜드마스터",
+       "price": 190,
+       "pick": null
+      },
+      {
+       "name": "12X16",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": 0,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "집중겜",
+     "name": "집중겜",
+     "players": [
+      {
+       "name": "karmsad",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": 220,
+       "pick": null
+      },
+      {
+       "name": "서렌안치는사람",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": 210,
+       "pick": null
+      },
+      {
+       "name": "귤 갓",
+       "pos": "탑",
+       "tier": "언랭",
+       "price": 210,
+       "pick": null
+      },
+      {
+       "name": "또그입니까",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": 110,
+       "pick": null
+      }
+     ]
+    },
+    {
+     "captain": "뀨잉언진",
+     "name": "언진",
+     "players": [
+      {
+       "name": "미세먼지 괴로워",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": 500,
+       "pick": null
+      },
+      {
+       "name": "gs엘리베이터",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": 260,
+       "pick": null
+      },
+      {
+       "name": "내가 용이 될상인가",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": 140,
+       "pick": null
+      },
+      {
+       "name": "칼챔중증환자",
+       "pos": "탑",
+       "tier": "골드",
+       "price": 100,
+       "pick": null
+      }
+     ]
+    }
+   ],
+   "budget": 1000
+  },
+  {
+   "id": "23",
+   "sourceId": 23,
+   "name": "2026.08.21 미니토너먼트",
+   "mode": "DRAFT",
+   "finishedAt": "2026-08-21T11:09:49.000Z",
+   "teams": [
+    {
+     "captain": "팀원과싸우지말자",
+     "name": "팀원과싸우지말자",
+     "players": [
+      {
+       "name": "SPYAIR",
+       "pos": "정글",
+       "tier": "그랜드마스터",
+       "price": null,
+       "pick": 1
+      },
+      {
+       "name": "예니야",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 16
+      },
+      {
+       "name": "건빡",
+       "pos": "서폿",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 17
+      },
+      {
+       "name": "임준현",
+       "pos": "원딜",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 32
+      }
+     ]
+    },
+    {
+     "captain": "착 부",
+     "name": "착부",
+     "players": [
+      {
+       "name": "프 싱",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": null,
+       "pick": 2
+      },
+      {
+       "name": "Gyuse0k",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 15
+      },
+      {
+       "name": "아이스아메리카노",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 18
+      },
+      {
+       "name": "또그입니까",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 31
+      }
+     ]
+    },
+    {
+     "captain": "ascass",
+     "name": "아스카스",
+     "players": [
+      {
+       "name": "일단즐겨",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 3
+      },
+      {
+       "name": "Bubble",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": null,
+       "pick": 14
+      },
+      {
+       "name": "고운말하기",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": null,
+       "pick": 19
+      },
+      {
+       "name": "흐접새우",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 30
+      }
+     ]
+    },
+    {
+     "captain": "레멍이",
+     "name": "레멍이",
+     "players": [
+      {
+       "name": "포롤포롤",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": null,
+       "pick": 4
+      },
+      {
+       "name": "GS 엘리베이터",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": null,
+       "pick": 13
+      },
+      {
+       "name": "소년원딜 준수",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 20
+      },
+      {
+       "name": "盡人事聽天命",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 29
+      }
+     ]
+    },
+    {
+     "captain": "집중겜",
+     "name": "집중겜",
+     "players": [
+      {
+       "name": "꿩79",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": null,
+       "pick": 5
+      },
+      {
+       "name": "망무새",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": null,
+       "pick": 12
+      },
+      {
+       "name": "karmsad",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": null,
+       "pick": 21
+      },
+      {
+       "name": "숨막히는더위",
+       "pos": "미드",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 28
+      }
+     ]
+    },
+    {
+     "captain": "RayB",
+     "name": "레이비",
+     "players": [
+      {
+       "name": "귤갓입니다",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": null,
+       "pick": 6
+      },
+      {
+       "name": "지 르",
+       "pos": "미드",
+       "tier": "그랜드마스터",
+       "price": null,
+       "pick": 11
+      },
+      {
+       "name": "The first snow",
+       "pos": "원딜",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 22
+      },
+      {
+       "name": "Carter",
+       "pos": "정글",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 27
+      }
+     ]
+    },
+    {
+     "captain": "piacerdamor",
+     "name": "아머",
+     "players": [
+      {
+       "name": "뭉탱이",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 7
+      },
+      {
+       "name": "파 랑",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 10
+      },
+      {
+       "name": "모근이",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 23
+      },
+      {
+       "name": "김야옹",
+       "pos": "서폿",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 26
+      }
+     ]
+    },
+    {
+     "captain": "Da capo",
+     "name": "다카포",
+     "players": [
+      {
+       "name": "삼겹살맛있더라",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 8
+      },
+      {
+       "name": "그냥해",
+       "pos": "서폿",
+       "tier": "언랭",
+       "price": null,
+       "pick": 9
+      },
+      {
+       "name": "chihuhua",
+       "pos": "탑",
+       "tier": "골드",
+       "price": null,
+       "pick": 24
+      },
+      {
+       "name": "나 만",
+       "pos": "정글",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 25
+      }
+     ]
+    }
+   ],
+   "budget": null
+  },
+  {
+   "id": "17",
+   "sourceId": 17,
+   "name": "2026.08.09 미니토너먼트",
+   "mode": "DRAFT",
+   "finishedAt": "2026-08-09T11:27:14.000Z",
+   "teams": [
+    {
+     "captain": "덤벼라세상아내겐오직탑라인뿐이다",
+     "name": "용조",
+     "players": [
+      {
+       "name": "Siah K",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 1
+      },
+      {
+       "name": "소년원딜 준수",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 16
+      },
+      {
+       "name": "조선제일하리보",
+       "pos": "정글",
+       "tier": "골드",
+       "price": null,
+       "pick": 17
+      },
+      {
+       "name": "도구는장인탓을하지않는다",
+       "pos": "서폿",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 32
+      }
+     ]
+    },
+    {
+     "captain": "뎁뚜처럼",
+     "name": "뎁뚜",
+     "players": [
+      {
+       "name": "망무새",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": null,
+       "pick": 2
+      },
+      {
+       "name": "예니야",
+       "pos": "원딜",
+       "tier": "",
+       "price": null,
+       "pick": 15
+      },
+      {
+       "name": "레멍이",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 18
+      },
+      {
+       "name": "오함마",
+       "pos": "서폿",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 31
+      }
+     ]
+    },
+    {
+     "captain": "그냥해",
+     "name": "그냥해",
+     "players": [
+      {
+       "name": "배불배불",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 3
+      },
+      {
+       "name": "파 랑",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 14
+      },
+      {
+       "name": "SaltHunt",
+       "pos": "탑",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 19
+      },
+      {
+       "name": "임준현",
+       "pos": "원딜",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 30
+      }
+     ]
+    },
+    {
+     "captain": "수직낙하하는중",
+     "name": "수직낙하",
+     "players": [
+      {
+       "name": "프 싱",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 4
+      },
+      {
+       "name": "고운말하기",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": null,
+       "pick": 13
+      },
+      {
+       "name": "간절한명예소환사",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 20
+      },
+      {
+       "name": "택스",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 29
+      }
+     ]
+    },
+    {
+     "captain": "일단즐겨",
+     "name": "일단즐겨",
+     "players": [
+      {
+       "name": "수화은연",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 5
+      },
+      {
+       "name": "미칠듯한카이팅",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 12
+      },
+      {
+       "name": "maru",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 21
+      },
+      {
+       "name": "나 만",
+       "pos": "정글",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 28
+      }
+     ]
+    },
+    {
+     "captain": "야릇한 언니들",
+     "name": "야언",
+     "players": [
+      {
+       "name": "지을게없다구",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": null,
+       "pick": 6
+      },
+      {
+       "name": "안서현",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 11
+      },
+      {
+       "name": "김야옹",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": null,
+       "pick": 22
+      },
+      {
+       "name": "배고배고",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 27
+      }
+     ]
+    },
+    {
+     "captain": "",
+     "name": "스파이",
+     "players": [
+      {
+       "name": "쭌 생",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 7
+      },
+      {
+       "name": "집중겜",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 10
+      },
+      {
+       "name": "김쪼랭",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 23
+      },
+      {
+       "name": "건빡",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 26
+      }
+     ]
+    },
+    {
+     "captain": "",
+     "name": "귤갓",
+     "players": [
+      {
+       "name": "Gyuse0k",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 8
+      },
+      {
+       "name": "RayB",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": null,
+       "pick": 9
+      },
+      {
+       "name": "착 부",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 24
+      },
+      {
+       "name": "또그입니까",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 25
+      }
+     ]
+    }
+   ],
+   "budget": null
+  },
+  {
+   "id": "13",
+   "sourceId": 13,
+   "name": "2026.07.24 미니토너먼트",
+   "mode": "DRAFT",
+   "finishedAt": "2026-07-24T11:16:57.000Z",
+   "teams": [
+    {
+     "captain": "",
+     "name": "미세먼지",
+     "players": [
+      {
+       "name": "포롤포롤",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": null,
+       "pick": 1
+      },
+      {
+       "name": "쭌 생",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 16
+      },
+      {
+       "name": "piacerdamor",
+       "pos": "미드",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 17
+      },
+      {
+       "name": "나 만",
+       "pos": "정글",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 32
+      }
+     ]
+    },
+    {
+     "captain": "Siah K",
+     "name": "시아케이",
+     "players": [
+      {
+       "name": "지 르",
+       "pos": "미드",
+       "tier": "그랜드마스터",
+       "price": null,
+       "pick": 2
+      },
+      {
+       "name": "맨헤라공원팬티도둑",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 15
+      },
+      {
+       "name": "집중겜",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 18
+      },
+      {
+       "name": "조선제일하리보",
+       "pos": "정글",
+       "tier": "골드",
+       "price": null,
+       "pick": 31
+      }
+     ]
+    },
+    {
+     "captain": "수화은연",
+     "name": "수화은연",
+     "players": [
+      {
+       "name": "주인잃은노비",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": null,
+       "pick": 3
+      },
+      {
+       "name": "ascass",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 14
+      },
+      {
+       "name": "레멍이",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 19
+      },
+      {
+       "name": "배고배고",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 30
+      }
+     ]
+    },
+    {
+     "captain": "앙꼬없",
+     "name": "앙꼬없",
+     "players": [
+      {
+       "name": "back number",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 4
+      },
+      {
+       "name": "건빡",
+       "pos": "탑",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 13
+      },
+      {
+       "name": "dacapo",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 20
+      },
+      {
+       "name": "옴팡이",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 29
+      }
+     ]
+    },
+    {
+     "captain": "그냥해",
+     "name": "그냥해",
+     "players": [
+      {
+       "name": "서렌안치는사람",
+       "pos": "정글",
+       "tier": "마스터",
+       "price": null,
+       "pick": 5
+      },
+      {
+       "name": "얼음공주",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": null,
+       "pick": 12
+      },
+      {
+       "name": "또그입니까",
+       "pos": "탑",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 21
+      },
+      {
+       "name": "오함마",
+       "pos": "서폿",
+       "tier": "플레티넘",
+       "price": null,
+       "pick": 28
+      }
+     ]
+    },
+    {
+     "captain": "태 웅",
+     "name": "태웅",
+     "players": [
+      {
+       "name": "맛동산장인 유미",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": null,
+       "pick": 6
+      },
+      {
+       "name": "weiha",
+       "pos": "미드",
+       "tier": "마스터",
+       "price": null,
+       "pick": 11
+      },
+      {
+       "name": "칼챔중증환자",
+       "pos": "탑",
+       "tier": "골드",
+       "price": null,
+       "pick": 22
+      },
+      {
+       "name": "임준현",
+       "pos": "원딜",
+       "tier": "에메랄드",
+       "price": null,
+       "pick": 27
+      }
+     ]
+    },
+    {
+     "captain": "",
+     "name": "Gs",
+     "players": [
+      {
+       "name": "karmsad",
+       "pos": "서폿",
+       "tier": "마스터",
+       "price": null,
+       "pick": 7
+      },
+      {
+       "name": "gyuse0k",
+       "pos": "원딜",
+       "tier": "마스터",
+       "price": null,
+       "pick": 10
+      },
+      {
+       "name": "내가 용이될상인가",
+       "pos": "미드",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 23
+      },
+      {
+       "name": "김야옹",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 26
+      }
+     ]
+    },
+    {
+     "captain": "수직낙하하는중",
+     "name": "수직낙하",
+     "players": [
+      {
+       "name": "Widersehen",
+       "pos": "정글",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 8
+      },
+      {
+       "name": "귤갓입니다",
+       "pos": "탑",
+       "tier": "마스터",
+       "price": null,
+       "pick": 9
+      },
+      {
+       "name": "팝 콘",
+       "pos": "원딜",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 24
+      },
+      {
+       "name": "RayB",
+       "pos": "서폿",
+       "tier": "다이아몬드",
+       "price": null,
+       "pick": 25
+      }
+     ]
+    }
+   ],
+   "budget": null
+  },
+  {
+   "id": "myeol-6-8",
+   "sourceId": null,
+   "name": "제6~8회 멸망전 낙찰가",
+   "mode": "AUCTION",
+   "finishedAt": "",
+   "budget": null,
+   "teams": [],
+   "prices": [
+    0,
+    0,
+    0,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    10,
+    10,
+    10,
+    10,
+    25,
+    30,
+    35,
+    40,
+    40,
+    45,
+    50,
+    50,
+    50,
+    50,
+    60,
+    65,
+    70,
+    75,
+    85,
+    90,
+    95,
+    95,
+    95,
+    95,
+    100,
+    100,
+    105,
+    105,
+    110,
+    115,
+    115,
+    115,
+    115,
+    120,
+    120,
+    125,
+    130,
+    130,
+    135,
+    135,
+    135,
+    135,
+    145,
+    145,
+    150,
+    150,
+    150,
+    155,
+    180,
+    185,
+    185,
+    190,
+    200,
+    200,
+    200,
+    200,
+    200,
+    205,
+    205,
+    205,
+    210,
+    210,
+    210,
+    220,
+    245,
+    250,
+    250,
+    260,
+    265,
+    275,
+    280,
+    280,
+    280,
+    300,
+    305,
+    310,
+    310,
+    315,
+    315,
+    320,
+    330,
+    340,
+    340,
+    345,
+    350,
+    390,
+    390,
+    390,
+    395,
+    400,
+    400,
+    410,
+    410,
+    415,
+    420,
+    420,
+    430,
+    440,
+    440,
+    440,
+    440,
+    445,
+    455,
+    455,
+    465,
+    470,
+    485,
+    490,
+    490,
+    490,
+    490,
+    495,
+    500,
+    500,
+    500,
+    500,
+    500,
+    505,
+    515,
+    520,
+    540,
+    550,
+    555,
+    560,
+    570,
+    600,
+    600,
+    610,
+    635,
+    645,
+    700,
+    700,
+    720,
+    735,
+    735,
+    765,
+    795
+   ],
+   "note": "index.html 내장 MYEOL_PRICES — 제6·7·8회 실제 낙찰가 148건 합산 분포(팀·선수·포지션 정보 없음)."
+  }
+ ]
+}
