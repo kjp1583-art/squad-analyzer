@@ -97,7 +97,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.46"
+CURRENT_VERSION = "84.46.01b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -14427,7 +14427,7 @@ AHRI_OBJ_BARON_FIRST = 1200.0      # 바론 첫 젠 20:00
 AHRI_OBJ_BARON_RESPAWN = 360.0     # 바론 리스폰 6분
 AHRI_OBJ_DRAGON_FIRST = 300.0      # 첫 용 5:00
 AHRI_OBJ_DRAGON_RESPAWN = 300.0    # 용 리스폰 5분
-AHRI_OBJ_ELDER_FIRST = 300.0       # 영혼(한 팀 용 4킬) 뒤 첫 장로 = 마지막 용 킬 + 5분
+AHRI_OBJ_ELDER_FIRST = 360.0       # [v84.46.01b FixCode-0158] 영혼(한 팀 용 4킬) 뒤 첫 장로 = 마지막 용 킬 + 6분
 AHRI_OBJ_ELDER_RESPAWN = 360.0     # 장로 리스폰 6분
 AHRI_OBJ_MIN_GAP = 1.5             # LCU 폴링이 1초라 HTTP 3번을 매초 보내지 않게
 AHRI_OBJ_TOL = 4.0                 # 이 시간 안에 들어와야 그 타이밍으로 읽는다(늦게 켜면 지나간 타이밍은 건너뛴다)
@@ -14644,7 +14644,7 @@ def _ahri_obj_dyn_state(events=None, live=None):
            "baron": {"spawn": 다음 젠, "killAt": 마지막 처치|None},
            "grubs": 유충 킬 수, "herald": 전령 킬 수}
     규칙: 처치시각 기준 중복 제거 · 시각순 정렬(늦게 도착한 옛 이벤트가 최신을 덮지 않음) ·
-    이미 확정된 젠보다 이른 처치는 무시 · 일반용 리젠 300 · 영혼 뒤 첫 장로 = 마지막 용+300 ·
+    이미 확정된 젠보다 이른 처치는 무시 · 일반용 리젠 300 · 영혼 뒤 첫 장로 = 마지막 용+360 ·
     장로 리젠 360 · 바론 리젠 360 · 타입 미상이면 spawn=None(표기는 '용'만, 리젠 계산 없음) ·
     장로 전환은 팀 드래곤 스택(한 팀 4킬) 상태 전이로 판정한다(킬러 팀을 모르면
     일반용 총 7킬 시점에는 어느 팀이든 4킬이 확정되므로 그때 전환)."""
@@ -14669,7 +14669,7 @@ def _ahri_obj_dyn_state(events=None, live=None):
             if side:
                 stacks[side] = stacks.get(side, 0) + 1
             soul = any(v >= 4 for v in stacks.values()) or regular_kills >= 7
-            if soul:                            # 영혼 확정 → 다음은 장로(마지막 용 + 5분)
+            if soul:                            # 영혼 확정 → 다음은 장로(마지막 용 + 6분, FixCode-0158)
                 mode, spawn = "elder", t + AHRI_OBJ_ELDER_FIRST
             else:
                 mode, spawn = "dragon", t + AHRI_OBJ_DRAGON_RESPAWN
