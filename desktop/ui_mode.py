@@ -710,7 +710,9 @@ def _dark_caption(window):
 
 # ── [v84.45.31b FixCode-0149] 고스트 밴픽왕 오버레이 독립 창 ──────────────
 # 메인 창 안 DOM 패널(#ghostOverlay)을 별도 pywebview 프레임리스 창으로 분리한다.
-# 오버레이 창은 index.html?overlay=1 로 열어 기존 renderGhost()·#ghostPanel·CSS 재사용.
+# 오버레이 창은 쿼리 없는 overlay.html 로 열어 index.html?overlay=1 로 이동시킨다
+# [v84.46.02b FixCode-0159] file:// URL 뒤 ?overlay=1 을 pywebview 가 파일명 일부로
+# 해석해 "파일을 찾을 수 없음"이 뜨던 문제 수정. renderGhost()·#ghostPanel·CSS 재사용.
 GHOST_OVERLAY_W = 356
 GHOST_OVERLAY_H = 640
 
@@ -738,13 +740,28 @@ def clamp_overlay_pos(pos, width=GHOST_OVERLAY_W, height=GHOST_OVERLAY_H, area=N
     return x, y
 
 
+def overlay_url(index_url):
+    """[v84.46.02b FixCode-0159] index file:// URL → 쿼리 없는 overlay.html URL.
+
+    pywebview create_window(url=...) 에 "?overlay=1" 쿼리를 붙이면 파일명 일부로
+    해석돼 "파일을 찾을 수 없음"이 뜬다(Windows WebView2·macOS WKWebView 공통).
+    overlay.html 이 location.replace('index.html?overlay=1') 로 이동하므로
+    popup.js/app.js/index.html 의 OVERLAY_MODE 판정은 그대로 유지된다."""
+    base = str(index_url or "").split("?", 1)[0].split("#", 1)[0]
+    if base.endswith("/index.html"):
+        return base[: -len("index.html")] + "overlay.html"
+    return base.rstrip("/") + "/overlay.html"
+
+
 class GhostOverlayController:
     """0.5초 주기 스레드가 표시 조건을 판단해 오버레이 창을 lazy 생성/파괴한다.
     pywebview 6.2.1: start 후 create_window 는 비-MainThread에서 불러야 즉시 표시된다."""
 
     def __init__(self, wv, api, index_url, cfg, should_show, save_pos):
         self.wv, self.api, self.cfg = wv, api, cfg
-        self.url = index_url + "?overlay=1"
+        # [FixCode-0159] 쿼리 없는 순수 file:// 경로만 전달 — overlay.html 이
+        # index.html?overlay=1 로 이동시켜 OVERLAY_MODE 판정을 유지한다.
+        self.url = overlay_url(index_url)
         self.should_show, self.save_pos = should_show, save_pos
         self.overlay = None
         self._stop = threading.Event()
