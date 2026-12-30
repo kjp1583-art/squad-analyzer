@@ -255,9 +255,10 @@
       out += '<div class="toc-grp"><div class="toc-grp-h g-'+esc(cat)+'"><i></i>'+esc(cat)+' · '+items.length+'</div>';
       items.forEach(function(n){
         var on = n.id === ACTIVE ? ' on' : '';
+        var meta = [n.version, n.date ? fmtDate(n.date) : ''].filter(Boolean).join(' · ');
         out += '<a class="toc-i'+on+'" href="#'+esc(n.id)+'" data-id="'+esc(n.id)+'"'+(on?' aria-current="page"':'')+'>'
              + '<span class="toc-i-t">'+esc(n.title)+'</span>'
-             + '<span class="toc-i-m">'+esc(n.version||"")+' · '+esc(fmtDate(n.date))+'</span></a>';
+             + '<span class="toc-i-m">'+esc(meta)+'</span></a>';
       });
       out += '</div>';
     });
