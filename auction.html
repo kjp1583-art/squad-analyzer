@@ -1,0 +1,1666 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>실시간 경매 — SQUAD.GG</title>
+<meta name="description" content="SQUAD.GG 실시간 경매 — 진행자·팀장·관전 링크로 나눠 멸망전 경매를 진행하고, 종료 후 data/auctions.json 호환 JSON으로 내려받습니다."/>
+<meta property="og:title" content="실시간 경매 — SQUAD.GG"/>
+<meta property="og:description" content="진행자·팀장·관전 화면으로 나눠 진행하는 SQUAD.GG 멸망전 경매. 종료 후 auctions.json 호환 JSON 내려받기."/>
+<meta property="og:type" content="website"/>
+<meta name="theme-color" content="#0f1115"/>
+<link rel="icon" type="image/png" sizes="128x128" href="logo.png"/>
+<style>
+  :root{
+    /* SQUAD.GG 다크 토스 토큰 — index.html :root 와 같은 값 */
+    --bg:#0f1115; --bg2:#15181e; --card:#191c22; --card2:#20242c;
+    --line:#272b33; --line2:#333843; --txt:#f2f4f6; --sub:#9aa3b8; --mut:#7d869c;
+    --accent:#3182f6; --gold:#e0a437; --gold2:#ffd36b; --green:#03b26c; --warn:#fe9800; --lose:#f04452; --purple:#a78bfa;
+    --ff:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--ff);line-height:1.5;
+    -webkit-font-smoothing:antialiased;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+  a{color:inherit;text-decoration:none}
+  button,input,select,textarea{font-family:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  [hidden]{display:none !important}
+
+  /* ── 헤더 ── */
+  header.site-hd{position:sticky;top:0;z-index:50;background:rgba(15,17,21,.88);backdrop-filter:blur(16px) saturate(140%);
+    -webkit-backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line)}
+  .hd{max-width:1360px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .logo{font-size:20px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+  .logo b{color:var(--gold)}
+  .hd-sep{color:var(--mut)}
+  .hd-cur{font-size:14px;font-weight:700;color:var(--sub);white-space:nowrap}
+  .hd .spacer{flex:1}
+  .navs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .navs a{font-size:13px;color:var(--sub);border:1px solid var(--line);padding:6px 11px;border-radius:10px;white-space:nowrap;transition:border-color .16s,color .16s}
+  .navs a:hover{border-color:var(--accent);color:var(--txt)}
+  .navs a.on{border-color:rgba(49,130,246,.5);color:#cfe0ff;background:rgba(49,130,246,.14)}
+  .mode-chip{font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;color:var(--sub);background:var(--bg2)}
+  .mode-chip.demo{color:#ffd27a;border-color:rgba(224,164,55,.5);background:rgba(224,164,55,.12)}
+  .mode-chip.ok{color:#7ee2a8;border-color:rgba(3,178,108,.5);background:rgba(3,178,108,.12)}
+  .mode-chip.bad{color:#ff9aa8;border-color:rgba(240,68,82,.5);background:rgba(240,68,82,.12)}
+
+  .banner{max-width:1324px;margin:12px auto 0;padding:9px 14px;border-radius:12px;font-size:12.5px;line-height:1.55;
+    border:1px solid rgba(224,164,55,.4);background:rgba(224,164,55,.09);color:#ffd99a}
+  .banner.warn{border-color:rgba(240,68,82,.45);background:rgba(240,68,82,.1);color:#ffb3bd}
+  .banner b{color:#fff}
+  .page{max-width:1324px;margin:0 auto;padding:14px 18px 48px}
+
+  /* ── 공통 버튼·카드 ── */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;
+    border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:13px;font-weight:700;white-space:nowrap;
+    transition:border-color .15s,background .15s,filter .15s;text-decoration:none}
+  .btn:hover{border-color:var(--line2)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:#2b74e6;border-color:#2b74e6}
+  .btn.danger:hover{border-color:rgba(240,68,82,.7);color:#ff9aa8}
+  .btn.sm{min-height:32px;padding:0 10px;font-size:12px;border-radius:8px}
+  .btn.big{min-height:46px;font-size:14.5px}
+  .btn:disabled{opacity:.38;cursor:not-allowed}
+  .btn:disabled:hover{border-color:var(--line);background:var(--card2)}
+  .btn.primary:disabled:hover{background:var(--accent);border-color:var(--accent)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:0}
+  .card-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .card-h h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.2px}
+  .card-sub{margin:6px 0 12px;font-size:12.5px;color:var(--mut);line-height:1.55}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:800;line-height:1.6;
+    background:var(--bg2);border:1px solid var(--line);color:var(--sub);white-space:nowrap}
+  .tag.acc{color:#9cc0ff;border-color:rgba(49,130,246,.45)}
+  .tag.gold{color:var(--gold2);border-color:rgba(224,164,55,.5)}
+  .tag.green{color:#7ee2a8;border-color:rgba(3,178,108,.45)}
+  .tag.red{color:#ff9aa8;border-color:rgba(240,68,82,.45)}
+
+  /* ── 방 만들기(입장) 화면 ── */
+  .hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:8px 2px 16px}
+  .eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--gold);margin-bottom:6px}
+  .hero h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.5px;line-height:1.2}
+  .lead{margin:8px 0 0;font-size:13.5px;color:var(--sub);max-width:700px;line-height:1.65}
+  .lead code{background:var(--bg2);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12px}
+  .hero-links{display:flex;gap:8px;flex-wrap:wrap}
+  .entry-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+  .entry-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .fld>span{font-size:11.5px;font-weight:700;color:var(--sub)}
+  .fld>span small{font-weight:600;color:var(--mut);margin-left:6px}
+  input[type=text],input[type=number],select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:10px;
+    color:var(--txt);font-size:13.5px;padding:9px 11px;outline:none;min-width:0}
+  input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{border-color:var(--accent)}
+  option,optgroup{background:var(--card);color:var(--txt)}
+  textarea{resize:vertical;line-height:1.55;font-size:13px}
+  .fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+  .fgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+  .form-err{min-height:18px;margin:8px 2px 0;font-size:12.5px;color:#ff9aa8;font-weight:700}
+  .form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .join-row{display:flex;gap:8px}
+  .join-row input{flex:1;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+  .steps,.rules{margin:0;padding-left:18px;font-size:12.5px;color:var(--sub);line-height:1.7}
+  .steps li+li,.rules li+li{margin-top:5px}
+  .steps b,.rules b{color:var(--txt)}
+  .steps code,.rules code{background:var(--bg2);border:1px solid var(--line);padding:0 4px;border-radius:4px;font-size:11.5px}
+
+  /* ── 방 화면 머리 ── */
+  .room-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:4px 2px 10px}
+  .rh-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  .rh-title{margin:0;font-size:21px;font-weight:800;letter-spacing:-.3px;overflow-wrap:anywhere}
+  .role-tag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:7px;white-space:nowrap;border:1px solid var(--line);background:var(--bg2);color:var(--sub)}
+  .role-tag.host{color:#ffd27a;border-color:rgba(224,164,55,.5);background:rgba(224,164,55,.12)}
+  .role-tag.captain{color:#9cc0ff;border-color:rgba(49,130,246,.5);background:rgba(49,130,246,.14)}
+  .role-tag.spectator{color:#c9b4ff;border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.12)}
+  .code-chip{font-size:12px;font-weight:700;color:var(--sub);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:4px 9px;white-space:nowrap}
+  .code-chip b{color:var(--txt);letter-spacing:.08em;font-variant-numeric:tabular-nums}
+  .status-chip{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--sub);white-space:nowrap}
+  .status-chip.live{color:#7ee2a8;border-color:rgba(3,178,108,.5);background:rgba(3,178,108,.12)}
+  .status-chip.paused{color:#ffd27a;border-color:rgba(224,164,55,.5);background:rgba(224,164,55,.12)}
+  .status-chip.finished{color:var(--sub)}
+
+  .invite{margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px}
+  .invite summary{cursor:pointer;list-style:none;padding:11px 0;font-size:13px;font-weight:800;color:var(--sub);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .invite summary::-webkit-details-marker{display:none}
+  .invite summary::after{content:"펼치기";font-size:11px;font-weight:700;color:var(--mut);white-space:nowrap}
+  .invite[open] summary::after{content:"접기"}
+  .invite-body{padding:0 0 12px;display:flex;flex-direction:column;gap:7px}
+  .link-row{display:flex;align-items:center;gap:8px;min-width:0}
+  .link-lbl{flex:none;width:104px;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .link-inp{flex:1;min-width:0;font-size:11.5px;padding:6px 9px;color:var(--sub);background:var(--bg2)}
+
+  /* ── 3열 라이브 보드 ── */
+  .live-grid{display:grid;grid-template-columns:276px minmax(0,1fr) 292px;grid-template-areas:"teams stage log";gap:12px;align-items:start}
+  .col-teams{grid-area:teams;min-width:0}
+  .live-grid > .stage{grid-area:stage;min-width:0}
+  .col-log{grid-area:log;min-width:0;display:flex;flex-direction:column;gap:12px}
+  .col-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:var(--sub);margin:0 0 8px;padding:0 2px}
+  .col-h span{font-size:11px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums}
+  .team-list{display:flex;flex-direction:column;gap:9px;max-height:calc(100vh - 232px);overflow-y:auto;padding-right:2px}
+  .logcard,.qcard{padding:14px 14px 12px}
+  .log-list{list-style:none;margin:0;padding:0;max-height:296px;overflow-y:auto}
+
+  .team-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px;min-width:0;transition:border-color .15s}
+  .team-card.hi{border-color:rgba(49,130,246,.7);box-shadow:0 0 0 1px rgba(49,130,246,.28)}
+  .team-card.mine{border-color:rgba(224,164,55,.65)}
+  .tc-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+  .tc-name{font-size:14px;font-weight:800;overflow-wrap:anywhere;min-width:0}
+  .tc-cap{font-size:11px;color:var(--mut);margin-top:1px}
+  .tc-money{margin-top:6px;display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+  .tc-rem{font-size:19px;font-weight:800;letter-spacing:-.4px;font-variant-numeric:tabular-nums;line-height:1.1}
+  .tc-money small{font-size:11px;color:var(--mut)}
+  .tc-bar{height:7px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:6px 0 5px}
+  .tc-bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+  .tc-meta{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .tc-roster{list-style:none;margin:7px 0 0;padding:6px 0 0;border-top:1px solid rgba(39,43,51,.8);display:flex;flex-direction:column;gap:3px}
+  .tc-roster li{display:flex;align-items:center;gap:5px;font-size:11.5px;min-width:0}
+  .tc-roster li b{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tc-roster li em{font-style:normal;font-weight:800;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tc-roster li .rp{flex:none;width:28px;font-size:10px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tc-roster li.empty{color:var(--mut);font-size:11px;justify-content:center;padding:2px 0}
+
+  /* ── 현재 매물 · 입찰 ── */
+  .stage{padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-height:420px}
+  .item-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .item-idx{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .item-name{font-size:38px;font-weight:800;letter-spacing:-.8px;line-height:1.15;overflow-wrap:anywhere}
+  .item-name.idle{font-size:22px;color:var(--sub);letter-spacing:-.2px}
+  .pos{display:inline-block;padding:2px 8px;border-radius:7px;font-size:11.5px;font-weight:800;line-height:1.5;white-space:nowrap}
+  .pos.p0{color:#ffab90;background:rgba(201,72,47,.18);border:1px solid rgba(201,72,47,.45)}
+  .pos.p1{color:#8fe0ac;background:rgba(47,157,87,.18);border:1px solid rgba(47,157,87,.45)}
+  .pos.p2{color:#9cc0ff;background:rgba(58,115,232,.2);border:1px solid rgba(58,115,232,.45)}
+  .pos.p3{color:#ffd27a;background:rgba(217,161,58,.18);border:1px solid rgba(217,161,58,.45)}
+  .pos.p4{color:#c9b4ff;background:rgba(138,92,214,.22);border:1px solid rgba(138,92,214,.5)}
+  .pos.px{color:var(--mut);background:var(--bg2);border:1px solid var(--line)}
+  .tier{display:inline-block;padding:1px 7px;border-radius:7px;font-size:11.5px;font-weight:700;color:var(--sub);background:var(--bg2);border:1px solid var(--line);white-space:nowrap}
+  .timer-row{display:flex;align-items:center;gap:10px}
+  .timer-num{flex:none;min-width:74px;font-size:30px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1}
+  .timer-bar{flex:1;min-width:60px;height:10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);overflow:hidden}
+  .timer-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3182f6,#6aa6ff);transition:width .12s linear}
+  .timer-note{flex:none;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+  .timer-row.danger .timer-num{color:var(--lose)}
+  .timer-row.danger .timer-bar i{background:linear-gradient(90deg,#f04452,#ff8a5c)}
+  .timer-row.paused .timer-bar i{background:linear-gradient(90deg,#e0a437,#ffd36b)}
+  .timer-row.idle{opacity:.55}
+  .hi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .hi-box{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 11px;min-width:0}
+  .hi-box .l{font-size:11px;font-weight:700;color:var(--mut);margin-bottom:3px;white-space:nowrap}
+  .hi-box .v{font-size:24px;font-weight:800;letter-spacing:-.4px;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hi-box .v.sm{font-size:15px;line-height:1.55;font-weight:700}
+
+  .ctl-box{margin-top:auto;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .ctl-row,.start-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .start-row select{flex:1;min-width:150px;width:auto}
+  .ctl-row .btn{flex:0 0 auto}
+  .ctl-row .btn.primary{flex:1 1 190px}
+  .quick-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .btn.quick{min-height:46px;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+  .btn.quick:hover:not(:disabled){border-color:var(--accent)}
+  .direct-row{display:flex;gap:8px}
+  .direct-row input{flex:1;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+  .direct-row .btn{min-height:44px;padding:0 18px;flex:none}
+  .bid-hint{font-size:11.5px;color:var(--mut);line-height:1.5}
+  .bid-hint b{color:var(--sub)}
+  .bid-msg{font-size:12.5px;font-weight:700;color:#ff9aa8}
+  .bid-msg:empty{display:none}
+  .wait-note{font-size:12.5px;color:var(--sub);line-height:1.6;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:auto}
+
+  /* ── 로그 · 매물 목록 ── */
+  .log-list li{display:flex;align-items:baseline;gap:7px;padding:5px 0;border-bottom:1px solid rgba(39,43,51,.65);font-size:11.5px;line-height:1.45;min-width:0}
+  .log-list li:last-child{border-bottom:0}
+  .log-i time{flex:none;font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .log-t{min-width:0;overflow-wrap:anywhere;color:var(--sub)}
+  .log-i.sold .log-t{color:#7ee2a8;font-weight:700}
+  .log-i.passed .log-t{color:#ffab90;font-weight:700}
+  .log-i.bid .log-t{color:var(--txt);font-weight:700}
+  .log-i.extend .log-t{color:var(--gold2);font-weight:700}
+  .log-i.start .log-t{color:#9cc0ff;font-weight:700}
+  .log-empty{color:var(--mut);font-size:12px;padding:4px 0}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}
+  .chips:last-child{margin-bottom:0}
+  .pchip2{display:inline-flex;align-items:center;gap:3px;background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:2px 7px;
+    font-size:11.5px;font-weight:700;color:var(--sub);max-width:100%;overflow-wrap:anywhere}
+  .pchip2 i{font-style:normal;font-size:10.5px;font-weight:600;color:var(--mut)}
+  .pchip2.passed{opacity:.6;text-decoration:line-through}
+  .chips .muted{font-size:11.5px;color:var(--mut)}
+
+  /* ── 결과 ── */
+  .stage.result{min-height:0}
+  .res-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .res-head h2{margin:0;font-size:19px;font-weight:800}
+  .res-sub{font-size:12px;color:var(--mut)}
+  .res-sum{font-size:13px;color:var(--sub)}
+  .res-sum b{color:var(--txt);font-variant-numeric:tabular-nums}
+  .res-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .res-team{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 11px;min-width:0}
+  .rt-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+  .rt-top b{font-size:13.5px;font-weight:800;overflow-wrap:anywhere;min-width:0}
+  .rt-top span{font-size:11px;color:var(--mut);white-space:nowrap}
+  .rt-meta{font-size:11.5px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums}
+  .res-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .res-hint{font-size:11.5px;color:var(--mut);line-height:1.5}
+  .res-hint code{background:var(--bg2);border:1px solid var(--line);padding:0 4px;border-radius:4px;font-size:11px}
+  .restext{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-family:inherit;font-size:12px;
+    line-height:1.6;color:var(--sub);white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+
+  .empty-state{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:34px 18px;text-align:center;color:var(--sub);
+    font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:12px;line-height:1.6}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#20242c;border:1px solid var(--line2);
+    color:var(--txt);font-size:12.5px;font-weight:700;padding:9px 14px;border-radius:10px;opacity:0;pointer-events:none;
+    transition:opacity .18s,transform .18s;z-index:80;max-width:calc(100vw - 32px)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ── 반응형 ── */
+  @media (max-width:1080px){
+    .live-grid{grid-template-columns:1fr;grid-template-areas:"stage" "teams" "log"}
+    .team-list{max-height:none}
+    .entry-grid{grid-template-columns:1fr}
+    .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:620px){
+    .hd{padding:10px 12px;gap:8px}
+    .hd-cur{font-size:12.5px}
+    .navs a{padding:5px 8px;font-size:12px}
+    .page{padding:12px 12px 40px}
+    .hero h1{font-size:23px}
+    .fgrid,.fgrid2{grid-template-columns:1fr}
+    .item-name{font-size:30px}
+    .hi-grid{gap:6px}
+    .hi-box{padding:8px 8px}
+    .hi-box .v{font-size:19px}
+    .hi-box .v.sm{font-size:12.5px}
+    .res-grid{grid-template-columns:1fr}
+    .timer-num{font-size:24px;min-width:62px}
+    .link-lbl{width:78px}
+    .invite{padding:0 12px}
+    .stage{padding:14px 13px}
+    .card{padding:14px 13px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<header class="site-hd">
+  <div class="hd">
+    <a class="logo" href="index.html" aria-label="SQUAD.GG 홈">SQUAD<b>.GG</b></a>
+    <span class="hd-sep">/</span><span class="hd-cur">실시간 경매</span>
+    <div class="spacer"></div>
+    <span class="mode-chip" id="modeChip" hidden></span>
+    <nav class="navs" aria-label="주 메뉴">
+      <a href="index.html">홈</a>
+      <a href="index.html#myeol">멸망전</a>
+      <a href="auction-stats.html">경매 분석</a>
+      <a class="on" href="auction.html" aria-current="page">실시간 경매</a>
+    </nav>
+  </div>
+</header>
+<div class="banner" id="demoBanner" hidden></div>
+<main class="page" id="app"></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============================================================
+   SQUAD.GG 실시간 경매 — auction.html
+   · 진행자(방 생성·시작·마감·되돌리기·일시정지·종료) / 팀장 입찰 / 관전 화면을 한 파일로 처리
+   · 기본 API 베이스 = 봇 공개 베이스(https://hth3thmujs.apps.bot-hosting.cloud) 의 /auction/*
+     (?api=<url> 로 덮어쓰기 · ?demo=1 로 로컬 데모 강제)
+   · 봇 API가 응답하지 않으면 같은 브라우저 안에서 동작하는 로컬 데모 모드로 자동 폴백
+     (localStorage + BroadcastChannel 로 같은 브라우저의 진행자·팀장·관전 탭끼리 동기화)
+   · 종료 시 data/auctions.json 스키마(docs/auctions-schema.md)와 같은 JSON 내보내기
+   ============================================================ */
+const DEFAULT_API = "https://hth3thmujs.apps.bot-hosting.cloud";
+const LS_PREFIX = "sgg_auction_room_v1_";
+const TOK_PREFIX = "sgg_auction_tokens_v1_";
+const Q = new URLSearchParams(location.search);
+const FORCE_DEMO = Q.get("demo") === "1";
+const API_OVERRIDE = (Q.get("api") || "").trim();
+const API_BASE = (API_OVERRIDE || DEFAULT_API).replace(/\/+$/, "");
+
+const POS_LIST = ["탑", "정글", "미드", "원딜", "서폿"];
+const POS_MAP = {
+  "탑": "탑", "top": "탑", "탑라인": "탑",
+  "정글": "정글", "jg": "정글", "jgl": "정글", "jng": "정글", "jungle": "정글",
+  "미드": "미드", "mid": "미드",
+  "원딜": "원딜", "adc": "원딜", "ad": "원딜", "bot": "원딜",
+  "서폿": "서폿", "서포터": "서폿", "sup": "서폿", "supp": "서폿", "support": "서폿"
+};
+const STATUS_LABEL = { lobby: "대기", live: "진행 중", paused: "일시정지", finished: "종료" };
+const ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+const APP = {
+  mode: "local",          // local | api
+  role: "entry",          // entry | host | captain | spectator
+  roomId: "",
+  room: null,
+  teamId: "",
+  hostToken: "",
+  capToken: "",
+  apiLost: false,
+  bidDraft: "",
+  bidMsg: "",
+  headNote: "",
+  notFoundMsg: "",
+  lastSig: "",
+  bc: null,
+  tickTimer: null,
+  pollTimer: null,
+  toastTimer: null
+};
+
+/* ---------- 작은 도구 ---------- */
+function esc(s){ return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function escAttr(s){ return esc(s).replace(/\n/g, " "); }
+function rnd(n){ let s = ""; for (let i = 0; i < n; i++) s += ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]; return s; }
+function fmtP(n){ const v = Number(n); return (Number.isFinite(v) ? Math.round(v).toLocaleString("ko-KR") : "0") + "P"; }
+function fmtTime(t){
+  try {
+    const d = new Date(typeof t === "number" ? t : Date.parse(t));
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString("ko-KR", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  } catch (e) { return ""; }
+}
+function setText(id, txt){ const el = document.getElementById(id); if (el) el.textContent = txt; }
+function posCls(pos){ const i = POS_LIST.indexOf(String(pos || "")); return i >= 0 ? "p" + i : "px"; }
+function normPos(v){
+  const raw = String(v == null ? "" : v).trim();
+  if (!raw) return "";
+  const k = raw.toLowerCase();
+  if (POS_MAP[k]) return POS_MAP[k];
+  return POS_LIST.includes(raw) ? raw : "";
+}
+function toast(msg){
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(APP.toastTimer);
+  APP.toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2200);
+}
+
+/* ---------- 방 상태 도우미 ---------- */
+function teamById(room, id){ return (room && room.teams || []).find(function (t) { return t.id === id; }) || null; }
+function teamSpent(t){ return (t.players || []).reduce(function (n, p) { return n + (Number(p.price) || 0); }, 0); }
+function teamRemain(room, t){ return Math.max(0, Number(room.budget) - teamSpent(t)); }
+function addLog(room, type, text){
+  room.history = room.history || [];
+  room.history.push({ t: Date.now(), type: type, text: text });
+  if (room.history.length > 30) room.history = room.history.slice(-30);
+}
+function snapState(room){
+  const out = {};
+  Object.keys(room).forEach(function (k) {
+    if (k === "undoStack" || k === "hostToken" || k === "captainTokens") return;
+    out[k] = room[k];
+  });
+  return JSON.parse(JSON.stringify(out));
+}
+function pushUndo(room){
+  room.undoStack = room.undoStack || [];
+  room.undoStack.push(snapState(room));
+  if (room.undoStack.length > 50) room.undoStack.shift();
+}
+function restoreSnap(room, prev){
+  const keepStack = room.undoStack || [];
+  Object.keys(room).forEach(function (k) {
+    if (k === "undoStack" || k === "hostToken" || k === "captainTokens" || k === "roomId" || k === "v") return;
+    delete room[k];
+  });
+  Object.assign(room, prev);
+  room.undoStack = keepStack;
+}
+function stateSig(r){
+  if (!r) return "";
+  return [r.seq, r.updatedAt, r.status, r.current ? r.current.name : "", r.highestBid, r.highestTeamId, r.endsAt, r.pausedAt, r.finishedAt,
+    r.teams ? r.teams.map(function (t) { return t.players ? t.players.length : 0; }).join(",") : ""].join("|");
+}
+
+/* ---------- 로컬 저장소 ---------- */
+function roomKey(id){ return LS_PREFIX + id; }
+function readLocal(id){
+  try { const raw = localStorage.getItem(roomKey(id)); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function writeLocal(room){
+  room.updatedAt = Date.now();
+  try { localStorage.setItem(roomKey(room.roomId), JSON.stringify(room)); } catch (e) {}
+}
+function rememberTokens(roomId, hostToken, caps){
+  try { localStorage.setItem(TOK_PREFIX + roomId, JSON.stringify({ hostToken: hostToken, caps: caps || null })); } catch (e) {}
+}
+function captainTokenOf(teamId){
+  const ids = String(teamId);
+  if (APP.mode === "local") return ((APP.room && APP.room.captainTokens) || {})[ids] || "";
+  try {
+    const mem = JSON.parse(localStorage.getItem(TOK_PREFIX + APP.roomId) || "null");
+    if (!mem || !mem.caps) return "";
+    const caps = mem.caps;
+    if (Array.isArray(caps)) {
+      // 봇 create 응답: captains[{id, captain, team, captainToken}] — id 로 먼저 찾고 없으면 순서
+      const byId = caps.find(function (c) { return c && String(c.id) === ids; });
+      if (byId) return String(typeof byId === "string" ? byId : (byId.captainToken || byId.token || ""));
+      const idx = APP.room.teams.findIndex(function (t) { return t.id === ids; });
+      const c = caps[idx];
+      if (!c) return "";
+      return String(typeof c === "string" ? c : (c.captainToken || c.token || ""));
+    }
+    const t = teamById(APP.room, ids);
+    return String(caps[ids] || (t && (caps[t.name] || caps[t.captain])) || "");
+  } catch (e) { return ""; }
+}
+
+/* ---------- 입력 파싱 ---------- */
+function parseTeams(text){
+  const out = [], seen = new Set();
+  String(text || "").split(/\r?\n/).forEach(function (raw) {
+    const line = raw.trim(); if (!line) return;
+    const parts = line.split(/[,，\t|]/).map(function (s) { return s.trim(); });
+    const team = (parts[0] || "").slice(0, 40);
+    if (!team) return;
+    const key = team.toLowerCase(); if (seen.has(key)) return;
+    seen.add(key);
+    const captain = (parts[1] || parts[0] || "").slice(0, 40);
+    out.push({ team: team, name: captain || team });
+  });
+  return out;
+}
+function parsePlayers(text){
+  const out = [], seen = new Set();
+  String(text || "").split(/\r?\n/).forEach(function (raw) {
+    const line = raw.trim(); if (!line) return;
+    const parts = line.split(/[,，\t|]/).map(function (s) { return s.trim(); });
+    const name = (parts[0] || "").slice(0, 40);
+    if (!name) return;
+    const key = name.toLowerCase(); if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ name: name, pos: normPos(parts[1]), tier: (parts[2] || "").slice(0, 20) });
+  });
+  return out;
+}
+function readCreateForm(){
+  const v = function (id) { const el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; };
+  return {
+    name: v("roomName").slice(0, 40),
+    budget: Number(v("budget")),
+    bidStep: Number(v("bidStep")),
+    timerSec: Number(v("timerSec")),
+    extendSec: Number(v("extendSec")),
+    teamsRaw: v("teamList"),
+    playersRaw: v("playerList")
+  };
+}
+function buildPayload(f){
+  const teams = parseTeams(f.teamsRaw);
+  const players = parsePlayers(f.playersRaw);
+  let err = "";
+  if (!f.name) err = "대회명을 입력해 주세요.";
+  else if (!Number.isFinite(f.budget) || Math.floor(f.budget) !== f.budget || f.budget < 100 || f.budget > 99999) err = "팀당 예산은 100~99,999P 정수여야 해요.";
+  else if (![1, 5, 10, 50].includes(f.bidStep)) err = "호가 단위를 골라 주세요.";
+  else if (f.budget < f.bidStep) err = "호가 단위가 팀당 예산보다 클 수 없어요.";
+  else if (!Number.isFinite(f.timerSec) || Math.floor(f.timerSec) !== f.timerSec || f.timerSec < 5 || f.timerSec > 120) err = "카운트다운은 5~120초 정수로 정해 주세요.";
+  else if (!Number.isFinite(f.extendSec) || Math.floor(f.extendSec) !== f.extendSec || f.extendSec < 0 || f.extendSec > 60) err = "스나이핑 방지 연장은 0~60초 정수로 정해 주세요.";
+  else if (!teams.length) err = "팀장/팀 목록을 한 줄에 하나씩 입력해 주세요. (팀명,팀장)";
+  else if (teams.length < 2) err = "팀은 2개 이상 있어야 해요. 한 줄에 한 팀씩 입력해 주세요. (최대 24팀)";
+  else if (teams.length > 24) err = "팀은 최대 24개까지 만들 수 있어요.";
+  else if (new Set(teams.map(function (t) { return t.name.toLowerCase(); })).size !== teams.length) err = "팀장 이름이 겹칩니다. 팀장을 서로 다르게 입력해 주세요.";
+  else if (!players.length) err = "선수 명단을 한 줄에 하나씩 입력해 주세요. (닉네임,포지션,티어)";
+  else if (players.length > 150) err = "선수는 최대 150명까지 넣을 수 있어요.";
+  const payload = {
+    name: f.name, budget: f.budget, bidStep: f.bidStep, timerSec: f.timerSec, extendSec: f.extendSec,
+    captains: teams.map(function (t) { return { name: t.name, team: t.team }; }),
+    players: players
+  };
+  return { err: err, payload: payload };
+}
+
+/* ---------- 로컬 데모 방 ---------- */
+function genRoomId(){
+  for (let tries = 0; tries < 40; tries++) {
+    const id = rnd(8);
+    if (!readLocal(id)) return id;
+  }
+  return rnd(8);
+}
+function makeLocalRoom(p){
+  const roomId = genRoomId();
+  const hostToken = rnd(10);
+  const captainTokens = {};
+  const teams = p.captains.map(function (c, i) {
+    const id = "t" + (i + 1);
+    captainTokens[id] = rnd(8);
+    const name = (c.team || "").trim() || (c.name || "").trim() || ("팀 " + (i + 1));
+    const captain = (c.name || "").trim() || name;
+    return { id: id, name: name, captain: captain, players: [] };
+  });
+  return {
+    v: 1, roomId: roomId, name: p.name, budget: p.budget, bidStep: p.bidStep, timerSec: p.timerSec, extendSec: p.extendSec,
+    status: "lobby", seq: 1, createdAt: Date.now(), updatedAt: Date.now(), finishedAt: null, pausedAt: null,
+    teams: teams,
+    players: p.players.map(function (x) { return { name: x.name, pos: x.pos, tier: x.tier }; }),
+    passed: [],
+    current: null, highestBid: null, highestTeamId: null, endsAt: null,
+    history: [{ t: Date.now(), type: "create", text: "방 생성 · " + p.name }],
+    undoStack: [], hostToken: hostToken, captainTokens: captainTokens
+  };
+}
+function createLocalAndGo(payload){
+  const room = makeLocalRoom(payload);
+  writeLocal(room);
+  const q = new URLSearchParams();
+  q.set("room", room.roomId); q.set("host", room.hostToken); q.set("demo", "1");
+  if (API_OVERRIDE) q.set("api", API_OVERRIDE);
+  location.href = location.pathname + "?" + q.toString();
+}
+
+/* ---------- API 연동 (봇 /auction/*) ---------- */
+async function apiFetch(path, opts, timeout){
+  const o = opts || {};
+  const ctl = new AbortController();
+  const to = setTimeout(function () { ctl.abort(); }, timeout || 4000);
+  try {
+    const headers = Object.assign({ "Content-Type": "application/json" }, o.headers || {});
+    const res = await fetch(API_BASE + path, Object.assign({}, o, { signal: ctl.signal, headers: headers }));
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    return { ok: res.ok, status: res.status, data: data, text: text };
+  } catch (e) {
+    return { ok: false, status: 0, data: null, text: "", error: String(e) };
+  } finally {
+    clearTimeout(to);
+  }
+}
+function extractCreate(res){
+  if (!res || !res.ok || !res.data || typeof res.data !== "object") return null;
+  const d = res.data;
+  const roomId = d.roomId || d.id || (d.room && (d.room.roomId || d.room.id));
+  const hostToken = d.hostToken || d.host || (d.tokens && d.tokens.host) || (d.room && d.room.hostToken);
+  if (!roomId || !hostToken) return null;
+  const caps = d.captainTokens || d.captains || (d.tokens && d.tokens.captains) || null;
+  return { roomId: String(roomId), hostToken: String(hostToken), caps: caps };
+}
+function normPlayer(v){
+  if (v == null) return null;
+  if (typeof v === "string") { const nm = v.trim(); return nm ? { id: "", name: nm, pos: "", tier: "" } : null; }
+  if (typeof v !== "object") return null;
+  let src = v;
+  // 봇 스냅샷의 current 는 { player:{id,name,pos,tier}, startedAt, endsAt, … } 모양이다
+  if (v.player && typeof v.player === "object") src = v.player;
+  const name = String(src.name || src.nick || src.nickname || "").trim();
+  if (!name) return null;
+  const out = {
+    id: src.id != null ? String(src.id) : "",
+    name: name,
+    pos: normPos(src.pos || src.position),
+    tier: String(src.tier || src.rank || "").slice(0, 20)
+  };
+  if (src.price != null && !Number.isNaN(Number(src.price))) out.price = Math.round(Number(src.price));
+  return out;
+}
+function toPlayerList(arr){
+  if (!Array.isArray(arr)) return [];
+  return arr.map(normPlayer).filter(Boolean);
+}
+function histFromObj(h){
+  const type = String(h.type || "");
+  const team = h.teamName || h.team || h.captain || "";
+  const amount = h.amount != null ? fmtP(h.amount) : "";
+  const who = (h.player && typeof h.player === "object") ? (h.player.name || "") : (h.player || h.name || h.nick || "");
+  if (type === "bid") return [team, amount + " 입찰" + (h.extended ? " · 마감 연장" : "")].filter(Boolean).join(" ");
+  if (type === "sold") return [who, "낙찰 · " + team, amount].filter(Boolean).join(" ");
+  if (type === "passed") return [who, "유찰"].filter(Boolean).join(" ");
+  if (type === "start") return (h.reauction ? "유찰 재경매 시작 · " : "경매 시작 · ") + who;
+  if (type === "pause") return "일시정지";
+  if (type === "resume") return "경매 재개";
+  if (type === "finish") return "경매 종료";
+  if (type === "undo") return "되돌리기";
+  return [team, who, amount].filter(Boolean).join(" ");
+}
+function adaptApiState(raw){
+  if (!raw || typeof raw !== "object") return null;
+  let d = raw;
+  if (raw.room && typeof raw.room === "object") d = Object.assign({}, raw, raw.room);
+  else if (raw.state && typeof raw.state === "object") d = Object.assign({}, raw, raw.state);
+  const roomId = String(d.roomId || d.id || APP.roomId || "");
+  if (!roomId) return null;
+  const teamsSrc = Array.isArray(d.teams) ? d.teams : [];
+  const teams = teamsSrc.map(function (t, i) {
+    const id = String(t.id != null ? t.id : (t.teamId != null ? t.teamId : (t.key != null ? t.key : i)));   // 봇 스냅샷: teams[].id = 0,1,2…
+    const rosterSrc = Array.isArray(t.players) ? t.players : (Array.isArray(t.roster) ? t.roster : []);
+    return {
+      id: id,
+      name: String(t.name || t.team || t.teamName || t.captain || ("팀 " + (i + 1))),
+      captain: String(t.captain || t.captainName || t.name || ""),
+      players: rosterSrc.map(normPlayer).filter(Boolean)
+    };
+  });
+  // 봇 스냅샷의 current: { player:{id,name,pos,tier}, startedAt, endsAt, bidCount, extensions }
+  const current = normPlayer(d.current);
+  const passed = toPlayerList(d.passed || d.unsold || d.failed || []);
+  let remaining = null;
+  if (Array.isArray(d.remaining)) remaining = toPlayerList(d.remaining);
+  else if (Array.isArray(d.remainingPlayers)) remaining = toPlayerList(d.remainingPlayers);
+  else if (Array.isArray(d.queue)) remaining = toPlayerList(d.queue);
+  else if (Array.isArray(d.players)) {
+    const gone = new Set();
+    teams.forEach(function (t) { t.players.forEach(function (p) { gone.add(p.name); }); });
+    passed.forEach(function (p) { gone.add(p.name); });
+    if (current) gone.add(current.name);
+    remaining = toPlayerList(d.players).filter(function (p) { return !gone.has(p.name); });
+  }
+  if (!remaining) remaining = [];
+  let status = String(d.status || d.state || (d.finishedAt ? "finished" : "lobby")).toLowerCase();
+  if (["lobby", "live", "paused", "finished"].indexOf(status) < 0) status = "live";
+  let highestTeamId = null;
+  const hc = d.highestTeamId != null ? d.highestTeamId
+    : (d.highestCaptain != null ? d.highestCaptain
+      : (d.highest && typeof d.highest === "object" ? (d.highest.teamId != null ? d.highest.teamId : d.highest.captain) : null));
+  if (hc != null) {
+    const s = String(hc);
+    const byId = teams.find(function (t) { return t.id === s; });
+    const byName = teams.find(function (t) { return t.name === s || t.captain === s; });
+    highestTeamId = byId ? byId.id : (byName ? byName.id : s);
+  }
+  let highestBid = d.highestBid;
+  if (highestBid == null && d.highest && typeof d.highest === "object") highestBid = d.highest.amount;
+  if (highestBid != null) highestBid = Number(highestBid);
+  if (highestBid != null && Number.isNaN(highestBid)) highestBid = null;
+  // 봇 스냅샷 history 는 최신순(history[-30:][::-1]) — 내부 상태는 시간순(오래된 것에서 최신 순)으로 통일한다
+  const histSrc = Array.isArray(d.history) ? d.history : (Array.isArray(d.log) ? d.log : (Array.isArray(d.recent) ? d.recent : []));
+  const history = histSrc.slice(0, 30).reverse().map(function (h) {
+    if (typeof h === "string") return { t: null, type: "info", text: h };
+    if (!h || typeof h !== "object") return null;
+    return { t: h.t || h.at || h.time || null, type: String(h.type || "info"), text: String(h.text || h.message || h.msg || histFromObj(h) || "") };
+  }).filter(Boolean);
+  const curEnds = (d.current && typeof d.current === "object" && d.current.endsAt != null) ? Number(d.current.endsAt) : null;
+  let endsAt = d.endsAt != null ? Number(d.endsAt) : curEnds;
+  if (endsAt != null && Number.isNaN(endsAt)) endsAt = null;
+  const numOrNull = function (v) { if (v == null) return null; const n = Number(v); return Number.isNaN(n) ? null : n; };
+  return {
+    v: 1, roomId: roomId,
+    name: String(d.name || "경매 방"),
+    budget: Number(d.budget || 1500), bidStep: Number(d.bidStep || 5),
+    timerSec: Number(d.timerSec || 15), extendSec: d.extendSec == null ? 5 : Number(d.extendSec),
+    status: status, seq: Number(d.seq || 0), createdAt: d.createdAt || null, updatedAt: Number(d.updatedAt || Date.now()),
+    finishedAt: d.finishedAt || null, pausedAt: d.pausedAt != null ? Number(d.pausedAt) : null,
+    remainingMs: numOrNull(d.remainingMs), pausedRemainMs: numOrNull(d.pausedRemainMs), fetchedAt: Date.now(),
+    teams: teams, players: remaining, passed: passed, current: current,
+    highestBid: highestBid, highestTeamId: highestTeamId,
+    endsAt: endsAt,
+    history: history, undoStack: [], hostToken: null, captainTokens: null
+  };
+}
+function apiErrMsg(res){
+  const d = (res && res.data && typeof res.data === "object") ? res.data : {};
+  const c = String(d.code || "");
+  const map = {
+    too_low: (d.minBid != null ? "최소 호가 " + fmtP(d.minBid) + " 이상이어야 해요." : "최소 호가 이상이어야 해요."),
+    over_budget: (d.budget != null ? "팀 잔여 예산 " + fmtP(d.budget) + "을 넘을 수 없어요." : "팀 잔여 예산을 넘을 수 없어요."),
+    same_bidder: "이미 최고 입찰자예요. 다른 팀 입찰을 기다려 주세요.",
+    ended: "마감 시간이 지났어요.",
+    paused: "일시정지 중에는 입찰할 수 없어요.",
+    not_live: "진행 중인 매물이 없어요.",
+    no_current: "진행 중인 매물이 없어요.",
+    finished: "경매가 종료됐어요.",
+    no_room: "방을 찾을 수 없어요.",
+    bad_token: "링크의 토큰이 올바르지 않아요.",
+    nothing_to_undo: "되돌릴 내용이 없어요.",
+    current_open: "진행 중인 매물을 먼저 마감해 주세요.",
+    no_players: "남은 매물이 없어요.",
+    player_not_found: "그 선수를 찾을 수 없어요.",
+    bad_amount: "입찰 금액이 올바르지 않아요.",
+    bad_name: "대회명을 확인해 주세요.",
+    bad_budget: "팀당 예산을 확인해 주세요.",
+    bad_bid_step: "호가 단위를 확인해 주세요.",
+    bad_timer: "카운트다운은 3~600초로 정해 주세요.",
+    bad_extend: "연장 시간은 0~120초로 정해 주세요.",
+    bad_captains: "팀은 2개 이상(최대 24개) 입력하고 팀장 이름은 겹치지 않게 해 주세요.",
+    bad_players: "선수 명단을 확인해 주세요. (1~150명, 이름 중복 불가)",
+    too_fast: "방을 너무 빨리 만들었어요. 잠시 뒤 다시 시도해 주세요.",
+    too_many_rooms: "방이 너무 많아요. 잠시 뒤 다시 시도해 주세요.",
+    bad_json: "요청 형식 오류예요.",
+    big: "입력이 너무 커요."
+  };
+  if (map[c]) return map[c];
+  if (c) return "요청에 실패했어요 (" + c + ")";
+  if (res && res.status) return "요청에 실패했어요 (" + res.status + ")";
+  return "봇 API에 연결할 수 없어요.";
+}
+let apiBusy = false;
+async function refreshApi(force){
+  if (APP.mode !== "api" || apiBusy) return;
+  apiBusy = true;
+  try {
+    const res = await apiFetch("/auction/room/" + encodeURIComponent(APP.roomId), {}, 3500);
+    if (res.ok && res.data) {
+      const s = adaptApiState(res.data);
+      if (s) {
+        const wasLost = APP.apiLost;
+        APP.apiLost = false;
+        const sg = stateSig(s);
+        if (force || sg !== APP.lastSig || wasLost) { APP.room = s; render(); }
+        else if (APP.room) {
+          // 상태는 그대로 — 서버 기준 남은 시간만 갱신해 시계 오차를 없앤다
+          APP.room.endsAt = s.endsAt; APP.room.remainingMs = s.remainingMs; APP.room.pausedRemainMs = s.pausedRemainMs; APP.room.fetchedAt = s.fetchedAt;
+        }
+        return;
+      }
+    }
+    if (!APP.apiLost) { APP.apiLost = true; renderBanner(); setModeChip(); }
+  } finally {
+    apiBusy = false;
+  }
+}
+async function connectApi(){
+  APP.mode = "api";
+  setModeChip();
+  const res = await apiFetch("/auction/room/" + encodeURIComponent(APP.roomId), {}, 3500);
+  if (res.ok && res.data) {
+    const s = adaptApiState(res.data);
+    if (s) {
+      APP.mode = "api"; APP.apiLost = false; APP.room = s;
+      if (APP.role === "host" && !APP.hostToken) APP.role = "spectator";
+      startPolling();
+      render();
+      return;
+    }
+  }
+  renderNotFound("방을 찾을 수 없어요. 방 코드를 확인하거나 새 방을 만들어 주세요. (봇 API 미연결 또는 없는 방)");
+}
+async function apiAction(path, body){
+  if (APP.mode !== "api") return;
+  // 봇 CORS 는 Content-Type 헤더만 허용한다 — 토큰은 본문(hostToken·captainToken)으로만 보낸다
+  const res = await apiFetch(path, { method: "POST", body: JSON.stringify(body) }, 5000);
+  if (!res.ok) {
+    const msg = apiErrMsg(res);
+    if (APP.role === "captain") { APP.bidMsg = msg; render(); }
+    else toast(msg);
+    return;
+  }
+  let snap = null;
+  if (res.data && typeof res.data === "object" && (res.data.status || res.data.room || res.data.state)) snap = adaptApiState(res.data);
+  if (snap) { APP.room = snap; render(); return; }
+  // finish 응답은 회차(entry) 객체이므로 스냅샷을 다시 받는다
+  await refreshApi(true);
+}
+
+/* ---------- 로컬 동기화 · 폴링 ---------- */
+function startPolling(){
+  if (!APP.tickTimer) APP.tickTimer = setInterval(updateTick, 100);
+  if (APP.pollTimer) clearInterval(APP.pollTimer);
+  if (APP.mode === "api") {
+    APP.pollTimer = setInterval(function () { refreshApi(false); }, 1000);
+    return;
+  }
+  window.addEventListener("storage", function (e) {
+    if (e.key !== roomKey(APP.roomId) || !e.newValue) return;
+    try {
+      const room = JSON.parse(e.newValue);
+      if (room && (room.seq !== (APP.room && APP.room.seq) || room.updatedAt !== (APP.room && APP.room.updatedAt))) {
+        APP.room = room; render();
+      }
+    } catch (err) {}
+    renderBanner();
+  });
+  try {
+    if (APP.bc) APP.bc.close();
+    APP.bc = new BroadcastChannel("sgg-auction-" + APP.roomId);
+    APP.bc.onmessage = function () {
+      if (APP.mode !== "local") return;
+      const room = readLocal(APP.roomId);
+      if (room && room.updatedAt !== (APP.room && APP.room.updatedAt)) { APP.room = room; render(); }
+    };
+  } catch (e) { APP.bc = null; }
+  APP.pollTimer = setInterval(function () {
+    if (APP.mode !== "local") return;
+    const room = readLocal(APP.roomId);
+    if (!room) return;
+    if (room.seq !== (APP.room && APP.room.seq) || room.updatedAt !== (APP.room && APP.room.updatedAt)) {
+      APP.room = room; render();
+    }
+  }, 600);
+}
+function mutate(fn){
+  if (APP.mode !== "local") return;
+  const base = APP.room || {};
+  const fresh = readLocal(APP.roomId) || JSON.parse(JSON.stringify(base));
+  const prevSeq = Math.max(Number(base.seq) || 0, Number(fresh.seq) || 0);
+  fn(fresh);
+  fresh.seq = prevSeq + 1;
+  writeLocal(fresh);
+  APP.room = fresh;
+  render();
+  try { if (APP.bc) APP.bc.postMessage({ seq: fresh.seq }); } catch (e) {}
+}
+
+/* ---------- 입찰 검증 ---------- */
+function precheckBid(r, me, amount, checkTime){
+  if (!me) return "팀 정보를 찾을 수 없어요.";
+  if (r.status === "finished") return "경매가 종료됐어요.";
+  if (r.status === "paused") return "일시정지 중에는 입찰할 수 없어요.";
+  if (r.status !== "live" || !r.current) return "진행 중인 매물이 없어요.";
+  if (checkTime && r.endsAt && Date.now() >= r.endsAt) return "마감 시간이 지났어요.";
+  if (!Number.isInteger(amount) || amount <= 0) return "입찰 금액은 1P 이상의 정수여야 해요.";
+  if (r.highestTeamId === me.id) return "이미 최고 입찰자예요. 다른 팀 입찰을 기다려 주세요.";
+  const minNext = r.highestBid == null ? r.bidStep : r.highestBid + r.bidStep;
+  if (amount < minNext) return "최소 호가 " + fmtP(minNext) + " 이상이어야 해요.";
+  const remain = teamRemain(r, me);
+  if (amount > remain) return "팀 잔여 예산 " + fmtP(remain) + "을 넘을 수 없어요.";
+  return "";
+}
+
+/* ---------- 진행자 · 팀장 동작 ---------- */
+function actStart(){
+  const r = APP.room; if (!r) return;
+  const sel = document.getElementById("playerSel");
+  const val = sel ? String(sel.value || "") : "";
+  if (APP.mode === "api") {
+    const body = { hostToken: APP.hostToken };
+    if (val !== "") {
+      let pick = null;
+      if (val.charAt(0) === "p") pick = (r.passed || [])[Number(val.slice(1))] || null;
+      else pick = (r.players || [])[Number(val)] || null;
+      if (pick) { if (pick.id) body.playerId = pick.id; else body.player = pick.name; }
+    }
+    apiAction("/auction/room/" + encodeURIComponent(r.roomId) + "/start", body);
+    return;
+  }
+  mutate(function (room) {
+    if (room.current) return;
+    let p = null, passedIdx = null;
+    if (val !== "") {
+      if (val.charAt(0) === "p") { passedIdx = Number(val.slice(1)); p = room.passed[passedIdx] || null; }
+      else { p = (room.players || [])[Number(val)] || null; }
+    } else {
+      p = (room.players || [])[0] || null;
+    }
+    if (!p) return;
+    pushUndo(room);
+    if (passedIdx != null) { const ix = room.passed.indexOf(p); if (ix >= 0) room.passed.splice(ix, 1); }
+    else { const ix = room.players.indexOf(p); if (ix >= 0) room.players.splice(ix, 1); }
+    room.current = { name: p.name, pos: p.pos || "", tier: p.tier || "" };
+    room.highestBid = null; room.highestTeamId = null;
+    room.endsAt = Date.now() + Number(room.timerSec) * 1000;
+    room.pausedAt = null;
+    room.status = "live";
+    addLog(room, "start", "경매 시작 · " + p.name + (p.pos ? " (" + p.pos + ")" : ""));
+  });
+  APP.bidMsg = "";
+}
+function actClose(){
+  const r = APP.room; if (!r) return;
+  if (APP.mode === "api") {
+    apiAction("/auction/room/" + encodeURIComponent(r.roomId) + "/close", { hostToken: APP.hostToken });
+    return;
+  }
+  mutate(function (room) {
+    if (!room.current) return;
+    pushUndo(room);
+    const p = room.current;
+    if (room.highestBid != null && room.highestTeamId) {
+      const t = teamById(room, room.highestTeamId);
+      if (t) {
+        t.players.push({ name: p.name, pos: p.pos || "", tier: p.tier || "", price: room.highestBid });
+        addLog(room, "sold", p.name + " 낙찰 · " + t.name + " " + fmtP(room.highestBid));
+      }
+    } else {
+      room.passed.push({ name: p.name, pos: p.pos || "", tier: p.tier || "" });
+      addLog(room, "passed", p.name + " 유찰");
+    }
+    room.current = null; room.highestBid = null; room.highestTeamId = null; room.endsAt = null; room.pausedAt = null;
+    if (room.status === "paused") room.status = "live";
+  });
+  APP.bidMsg = "";
+}
+function actUndo(){
+  const r = APP.room; if (!r) return;
+  if (APP.mode === "api") {
+    apiAction("/auction/room/" + encodeURIComponent(r.roomId) + "/undo", { hostToken: APP.hostToken });
+    return;
+  }
+  mutate(function (room) {
+    if (!room.undoStack || !room.undoStack.length) return;
+    const prev = room.undoStack.pop();
+    restoreSnap(room, prev);
+    addLog(room, "undo", "되돌리기");
+  });
+}
+function actPause(){
+  const r = APP.room; if (!r) return;
+  if (APP.mode === "api") {
+    apiAction("/auction/room/" + encodeURIComponent(r.roomId) + "/pause", { hostToken: APP.hostToken, paused: r.status !== "paused" });
+    return;
+  }
+  mutate(function (room) {
+    if (room.status === "paused") {
+      const now = Date.now();
+      if (room.endsAt && room.pausedAt) room.endsAt = now + Math.max(0, room.endsAt - room.pausedAt);
+      room.pausedAt = null;
+      room.status = "live";
+      addLog(room, "resume", "경매 재개");
+    } else if (room.status === "live" || room.status === "lobby") {
+      room.pausedAt = Date.now();
+      room.status = "paused";
+      addLog(room, "pause", "일시정지");
+    }
+  });
+}
+function actFinish(){
+  const r = APP.room; if (!r) return;
+  if (APP.mode === "api") {
+    apiAction("/auction/room/" + encodeURIComponent(r.roomId) + "/finish", { hostToken: APP.hostToken });
+    return;
+  }
+  mutate(function (room) {
+    pushUndo(room);
+    room.status = "finished";
+    room.finishedAt = new Date().toISOString();
+    room.current = null; room.highestBid = null; room.highestTeamId = null; room.endsAt = null; room.pausedAt = null;
+    addLog(room, "finish", "경매 종료");
+  });
+}
+function actBidDelta(delta){
+  const r = APP.room; if (!r) return;
+  const base = r.highestBid == null ? 0 : Number(r.highestBid);
+  doBid(base + delta);
+}
+function actBidDirect(){
+  const el = document.getElementById("bidInput");
+  const raw = (el ? String(el.value || "") : String(APP.bidDraft || "")).trim();
+  if (!raw) { APP.bidMsg = "입찰 금액을 입력해 주세요."; render(); return; }
+  const amt = Number(raw);
+  if (!Number.isFinite(amt)) { APP.bidMsg = "숫자로 입력해 주세요."; render(); return; }
+  doBid(Math.round(amt));
+}
+function doBid(amount){
+  const r = APP.room; if (!r) return;
+  const me = teamById(r, APP.teamId);
+  const msg = precheckBid(r, me, amount, APP.mode === "local");
+  if (msg) { APP.bidMsg = msg; render(); return; }
+  APP.bidMsg = "";
+  APP.bidDraft = "";
+  if (APP.mode === "api") {
+    apiAction("/auction/room/" + encodeURIComponent(r.roomId) + "/bid", { captainToken: APP.capToken, amount: amount });
+    return;
+  }
+  mutate(function (room) {
+    const team = teamById(room, APP.teamId);
+    const bad = precheckBid(room, team, amount, true);
+    if (bad) { APP.bidMsg = bad; return; }
+    pushUndo(room);
+    const now = Date.now();
+    if (room.endsAt && Number(room.extendSec) > 0 && room.endsAt - now < Number(room.extendSec) * 1000) {
+      const nextEnds = now + Number(room.extendSec) * 1000;
+      if (nextEnds > room.endsAt) {
+        room.endsAt = nextEnds;
+        addLog(room, "extend", "마감 연장 · " + team.name + " 입찰로 +" + room.extendSec + "초");
+      }
+    }
+    room.highestBid = amount; room.highestTeamId = team.id;
+    addLog(room, "bid", team.name + " " + fmtP(amount) + " 입찰");
+  });
+}
+
+/* ---------- 내보내기 ---------- */
+function auctionExport(room){
+  if (!room) return null;
+  const teams = (room.teams || []).map(function (t) {
+    const players = (t.players || []).slice().sort(function (a, b) { return (Number(b.price) || 0) - (Number(a.price) || 0); })
+      .map(function (p) {
+        return { name: p.name, pos: POS_LIST.includes(p.pos) ? p.pos : "", tier: p.tier || "", price: Math.round(Number(p.price) || 0), pick: null };
+      });
+    return { captain: t.captain || "", name: t.name || t.captain || "", players: players };
+  });
+  const noteBits = ["SQUAD.GG 실시간 경매", "방 " + room.roomId];
+  if (room.passed && room.passed.length) noteBits.push("유찰 " + room.passed.length + "명");
+  if (room.players && room.players.length) noteBits.push("미진행 " + room.players.length + "명");
+  return {
+    id: String(room.roomId),
+    sourceId: null,
+    name: room.name,
+    mode: "AUCTION",
+    finishedAt: room.finishedAt || new Date().toISOString(),
+    budget: Number(room.budget),
+    teams: teams,
+    note: noteBits.join(" · ")
+  };
+}
+function resultText(r){
+  if (!r) return "";
+  const lines = [];
+  lines.push("[실시간 경매 결과] " + r.name);
+  const order = (r.teams || []).slice().sort(function (a, b) { return teamSpent(b) - teamSpent(a); });
+  order.forEach(function (t, i) {
+    const spent = teamSpent(t);
+    const remain = Math.max(0, Number(r.budget) - spent);
+    lines.push((i + 1) + ". " + t.name + " (팀장 " + (t.captain || "?") + ") - " + fmtP(spent) + " / " + fmtP(r.budget) +
+      " · 잔여 " + fmtP(remain) + " · " + t.players.length + "명");
+    t.players.slice().sort(function (a, b) { return (Number(b.price) || 0) - (Number(a.price) || 0); }).forEach(function (p) {
+      lines.push("   - " + p.name + " (" + (p.pos || "포지션 미정") + (p.tier ? ", " + p.tier : "") + ") " + fmtP(p.price || 0));
+    });
+  });
+  if (r.passed && r.passed.length) lines.push("유찰 " + r.passed.length + "명: " + r.passed.map(function (p) { return p.name; }).join(", "));
+  if (r.players && r.players.length) lines.push("미진행 " + r.players.length + "명: " + r.players.map(function (p) { return p.name; }).join(", "));
+  return lines.join("\n");
+}
+function archiveExport(room){
+  // data/auctions.json · 봇 GET /auction/room/{id}/export 와 같은 최상위 모양(회차 1개를 auctions[] 에 담은 아카이브)
+  return {
+    schemaVersion: 1,
+    name: "SQUAD.GG 경매 방 아카이브",
+    updatedAt: new Date().toISOString(),
+    budgetBasis: "경매 방 생성 시 설정한 팀당 초기 포인트",
+    auctions: [auctionExport(room)]
+  };
+}
+async function downloadExport(){
+  const r = APP.room; if (!r) return;
+  let data = null;
+  if (APP.mode === "api") {
+    // 봇 export 엔드포인트(data/auctions.json 호환 아카이브)를 우선 사용한다
+    const res = await apiFetch("/auction/room/" + encodeURIComponent(r.roomId) + "/export", {}, 5000);
+    if (res.ok && res.data && Array.isArray(res.data.auctions) && res.data.auctions.length) data = res.data;
+  }
+  if (!data) data = archiveExport(r);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "squad-gg-auction-" + r.roomId + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  toast("auctions.json 호환 JSON을 내려받았어요.");
+}
+async function copyStr(s){
+  try { await navigator.clipboard.writeText(s); return true; }
+  catch (e) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = s; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch (err) { return false; }
+  }
+}
+async function copyResultText(){
+  const ok = await copyStr(resultText(APP.room));
+  toast(ok ? "결과 텍스트를 복사했어요." : "복사에 실패했어요. 아래 결과 텍스트를 직접 선택해 주세요.");
+}
+async function copyUrl(btn){
+  const url = btn && btn.getAttribute("data-url") || "";
+  const ok = await copyStr(url);
+  toast(ok ? "링크를 복사했어요." : "복사에 실패했어요.");
+}
+function joinByCode(){
+  const el = document.getElementById("joinCode");
+  const code = String(el ? el.value : "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length < 4) { setText("joinErr", "방 코드를 확인해 주세요. (6~8자)"); return; }
+  setText("joinErr", "");
+  const q = new URLSearchParams();
+  q.set("room", code);
+  if (API_OVERRIDE) q.set("api", API_OVERRIDE);
+  location.href = location.pathname + "?" + q.toString();
+}
+function fillSample(){
+  const set = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
+  set("roomName", "SQUAD 내부 경매");
+  set("budget", "1500");
+  set("bidStep", "5");
+  set("timerSec", "15");
+  set("extendSec", "5");
+  set("teamList", "팀A,팀장A\n팀B,팀장B\n팀C,팀장C");
+  set("playerList", "선수1,탑,플레티넘\n선수2,정글,다이아몬드\n선수3,미드,마스터\n선수4,원딜,에메랄드\n선수5,서폿,플레티넘\n선수6,탑,골드\n선수7,정글,에메랄드\n선수8,미드,다이아몬드\n선수9,원딜,플레티넘\n선수10,서폿,골드");
+  setText("formErr", "");
+}
+
+/* ---------- 링크 ---------- */
+function buildLinks(){
+  const base = location.origin + location.pathname;
+  const parts = new URLSearchParams();
+  parts.set("room", APP.roomId);
+  if (API_OVERRIDE) parts.set("api", API_OVERRIDE);
+  if (APP.mode === "local") parts.set("demo", "1");
+  const spec = base + "?" + parts.toString();
+  const host = APP.hostToken ? spec + "&host=" + encodeURIComponent(APP.hostToken) : "";
+  return {
+    spectator: spec,
+    host: host,
+    captain: function (teamId, token) { return spec + "&team=" + encodeURIComponent(teamId) + "&cap=" + encodeURIComponent(token); }
+  };
+}
+
+/* ---------- 화면 조각 ---------- */
+function entryHtml(){
+  return `<section class="hero">
+    <div>
+      <div class="eyebrow">SQUAD · 경매 도구</div>
+      <h1>실시간 경매</h1>
+      <p class="lead">멸망전 경매를 진행자·팀장·관전 화면으로 나눠 실시간으로 진행합니다. 종료 후 결과를 <code>data/auctions.json</code> 형식 JSON으로 내려받아 경매 분석에 바로 넣을 수 있어요.</p>
+    </div>
+    <div class="hero-links">
+      <a class="btn" href="auction-stats.html">경매 분석</a>
+      <a class="btn" href="banpick.html">밴픽 시뮬레이터</a>
+    </div>
+  </section>
+
+  <div class="entry-grid">
+    <section class="card create-card">
+      <div class="card-h"><h2>방 만들기 <span class="tag gold">진행자</span></h2></div>
+      <p class="card-sub">대회 정보와 팀·선수 명단을 입력하면 진행자 링크, 팀장별 입찰 링크, 관전 링크가 자동으로 만들어집니다.</p>
+      <form id="createForm" autocomplete="off" onsubmit="event.preventDefault(); submitCreate();">
+        <label class="fld"><span>대회명</span><input id="roomName" type="text" maxlength="40" placeholder="예: 제11회 멸망전" value=""></label>
+        <div class="fgrid">
+          <label class="fld"><span>팀당 예산 (P)</span><input id="budget" type="number" min="100" max="99999" step="50" value="1500"></label>
+          <label class="fld"><span>호가 단위</span><select id="bidStep"><option value="5">5P</option><option value="10">10P</option></select></label>
+          <label class="fld"><span>카운트다운 (초)</span><input id="timerSec" type="number" min="5" max="120" step="1" value="15"></label>
+          <label class="fld"><span>스나이핑 방지 연장 (초)</span><input id="extendSec" type="number" min="0" max="60" step="1" value="5"></label>
+        </div>
+        <div class="fgrid2">
+          <label class="fld"><span>팀장 / 팀 목록 <small>한 줄에 한 팀 · 팀명,팀장</small></span>
+            <textarea id="teamList" rows="6" spellcheck="false" placeholder="팀A,팀장A&#10;팀B,팀장B&#10;팀C,팀장C"></textarea></label>
+          <label class="fld"><span>선수 명단 <small>한 줄에 한 명 · 닉네임,포지션,티어</small></span>
+            <textarea id="playerList" rows="6" spellcheck="false" placeholder="선수1,탑,플레티넘&#10;선수2,정글,다이아몬드&#10;선수3,미드,마스터"></textarea></label>
+        </div>
+        <div class="form-err" id="formErr" role="alert"></div>
+        <div class="form-actions">
+          <button class="btn primary" id="createBtn" type="submit">방 만들기</button>
+          <button class="btn" id="sampleBtn" type="button" onclick="fillSample()">예시 채우기</button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="entry-side">
+      <section class="card">
+        <div class="card-h"><h2>방 코드로 입장</h2></div>
+        <p class="card-sub">진행자에게 받은 방 코드(6~8자)나 링크로 관전 화면을 엽니다.</p>
+        <div class="join-row">
+          <input id="joinCode" type="text" maxlength="12" placeholder="방 코드" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter'){event.preventDefault();joinByCode();}">
+          <button class="btn" id="joinBtn" type="button" onclick="joinByCode()">관전 입장</button>
+        </div>
+        <div class="form-err" id="joinErr" role="alert"></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>진행 순서</h2></div>
+        <ol class="steps">
+          <li><b>방 만들기</b> — 대회명·예산·호가·타이머·팀·선수 명단을 입력합니다.</li>
+          <li><b>링크 공유</b> — 진행자 링크, 팀장별 입찰 링크, 관전 링크가 자동 발급됩니다.</li>
+          <li><b>경매 진행</b> — 진행자가 매물을 열면 팀장 화면에서 호가 버튼·직접 입력으로 입찰합니다. 마감 직전 입찰은 자동 연장됩니다.</li>
+          <li><b>종료·내보내기</b> — 경매가 끝나면 결과를 <code>auctions.json</code> 형식 JSON 또는 디스코드용 텍스트로 내려받습니다.</li>
+        </ol>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>입력 규칙</h2></div>
+        <ul class="rules">
+          <li>팀은 <b>2팀 이상(최대 24팀)</b> · 팀장 이름은 겹치지 않게, 선수는 최대 150명까지 넣을 수 있습니다.</li>
+          <li>선수 포지션은 <b>탑 · 정글 · 미드 · 원딜 · 서폿</b> (영문 TOP·JGL·MID·ADC·SUP 도 자동 변환).</li>
+          <li>예산·잔여 포인트는 P(포인트)로 표시합니다.</li>
+          <li>봇 API가 연결되지 않으면 이 브라우저 안에서만 동작하는 <b>로컬 데모 모드</b>로 자동 전환됩니다.</li>
+        </ul>
+      </section>
+    </aside>
+  </div>`;
+}
+
+function notFoundHtml(msg){
+  return `<section class="empty-state">
+    <div>${esc(msg || "방을 불러오지 못했어요.")}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+      <a class="btn primary" href="auction.html">새 방 만들기</a>
+      <a class="btn" href="index.html#myeol">멸망전으로</a>
+    </div>
+  </section>`;
+}
+
+function roomHeadHtml(){
+  const r = APP.room;
+  const roleLabel = APP.role === "host" ? "진행자" : (APP.role === "captain" ? "팀장 입찰" : "관전");
+  return `<section class="room-head">
+    <div class="rh-left">
+      <span class="role-tag ${escAttr(APP.role)}" id="roleTag">${roleLabel}</span>
+      <h1 class="rh-title">${esc(r.name)}</h1>
+      <span class="code-chip">방 코드 <b id="roomCode">${esc(r.roomId)}</b></span>
+      <span class="status-chip ${escAttr(r.status)}" id="statusChip">${esc(STATUS_LABEL[r.status] || r.status)}</span>
+      ${APP.headNote ? `<span class="tier">${esc(APP.headNote)}</span>` : ""}
+    </div>
+  </section>`;
+}
+
+function inviteHtml(){
+  if (APP.role !== "host") return "";
+  const r = APP.room;
+  const L = buildLinks();
+  const rows = [];
+  rows.push(linkRow("관전", L.spectator));
+  if (L.host) rows.push(linkRow("진행자", L.host));
+  (r.teams || []).forEach(function (t) {
+    const tok = captainTokenOf(t.id);
+    if (tok) rows.push(linkRow("팀장 · " + t.name, L.captain(t.id, tok)));
+  });
+  return `<details class="invite" id="inviteBox">
+    <summary>초대 링크 · 진행자 / 팀장별 / 관전 <span class="tag">${rows.length}개</span></summary>
+    <div class="invite-body">${rows.join("")}</div>
+  </details>`;
+}
+function linkRow(label, url){
+  return `<div class="link-row"><span class="link-lbl">${esc(label)}</span><input class="link-inp" type="text" readonly value="${escAttr(url)}" onclick="this.select()" aria-label="${escAttr(label)} 링크"><button class="btn sm" type="button" onclick="copyUrl(this)" data-url="${escAttr(url)}">복사</button></div>`;
+}
+
+function currentNoInfo(r){
+  const cur = r.current;
+  const soldN = (r.teams || []).reduce(function (n, t) { return n + (t.players ? t.players.length : 0); }, 0);
+  const passedN = (r.passed || []).length;
+  const remainN = (r.players || []).length;
+  const totalN = soldN + passedN + remainN + (cur ? 1 : 0);
+  const curNo = cur ? soldN + passedN + 1 : soldN + passedN;
+  return { curNo: curNo, totalN: totalN };
+}
+
+function teamBoardHtml(){
+  const r = APP.room;
+  let teams = (r.teams || []).slice();
+  if (APP.role === "captain") {
+    teams.sort(function (a, b) { return (a.id === APP.teamId ? -1 : 0) - (b.id === APP.teamId ? -1 : 0); });
+  }
+  const cards = teams.map(function (t) {
+    const spent = teamSpent(t);
+    const remain = Math.max(0, Number(r.budget) - spent);
+    const pct = r.budget > 0 ? Math.max(0, Math.min(100, Math.round(spent / r.budget * 100))) : 0;
+    const hi = r.highestTeamId === t.id;
+    const mine = APP.role === "captain" && APP.teamId === t.id;
+    const roster = t.players.length
+      ? t.players.map(function (p) { return `<li><span class="rp">${esc(p.pos || "—")}</span><b>${esc(p.name)}</b><em>${fmtP(p.price || 0)}</em></li>`; }).join("")
+      : `<li class="empty">확보 선수 없음</li>`;
+    return `<div class="team-card${hi ? " hi" : ""}${mine ? " mine" : ""}" data-team="${escAttr(t.id)}">
+      <div class="tc-top"><b class="tc-name">${esc(t.name)}</b>${mine ? `<span class="tag acc">내 팀</span>` : ""}${hi ? `<span class="tag gold">최고 입찰</span>` : ""}</div>
+      <div class="tc-cap">팀장 ${esc(t.captain || "—")}</div>
+      <div class="tc-money"><span class="tc-rem">${fmtP(remain)}</span><small>잔여 / ${fmtP(r.budget)}</small></div>
+      <div class="tc-bar"><i style="width:${pct}%"></i></div>
+      <div class="tc-meta">확보 ${t.players.length}명 · 사용 ${fmtP(spent)}</div>
+      <ul class="tc-roster">${roster}</ul>
+    </div>`;
+  }).join("");
+  return `<div class="col-teams" id="teamBoard"><div class="col-h">팀 현황 <span>${(r.teams || []).length}팀</span></div><div class="team-list">${cards}</div></div>`;
+}
+
+function logQueueHtml(){
+  const r = APP.room;
+  const hist = (r.history || []).slice().reverse().slice(0, 30);
+  const logItems = hist.map(function (h) {
+    const tm = h.t ? fmtTime(h.t) : "";
+    return `<li class="log-i ${escAttr(h.type || "info")}">${tm ? `<time>${esc(tm)}</time>` : ""}<span class="log-t">${esc(h.text || "")}</span></li>`;
+  }).join("") || `<li class="log-empty">아직 기록이 없어요</li>`;
+  const remain = (r.players || []).map(function (p) { return `<span class="pchip2">${esc(p.name)}${p.pos ? ` <i>${esc(p.pos)}</i>` : ""}</span>`; }).join("") || `<span class="muted">남은 매물 없음</span>`;
+  const passed = (r.passed || []).map(function (p) { return `<span class="pchip2 passed">${esc(p.name)}${p.pos ? ` <i>${esc(p.pos)}</i>` : ""}</span>`; }).join("") || `<span class="muted">유찰 없음</span>`;
+  return `<div class="col-log">
+    <div class="card logcard"><div class="col-h">최근 입찰 <span>${(r.history || []).length}</span></div><ul class="log-list" id="logList">${logItems}</ul></div>
+    <div class="card qcard">
+      <div class="col-h">남은 매물 <span id="remainCount">${(r.players || []).length}</span></div>
+      <div class="chips" id="remainList">${remain}</div>
+      <div class="col-h">유찰 <span id="passCount">${(r.passed || []).length}</span></div>
+      <div class="chips" id="passList">${passed}</div>
+    </div>
+  </div>`;
+}
+
+function hostCtlHtml(){
+  const r = APP.room;
+  const cur = r.current;
+  const paused = r.status === "paused";
+  const undoDisabled = APP.mode === "local" && !((r.undoStack || []).length);
+  if (cur) {
+    const hiTeam = r.highestTeamId ? teamById(r, r.highestTeamId) : null;
+    const closeLabel = (r.highestBid != null && hiTeam)
+      ? "마감 · " + esc(hiTeam.name) + " " + fmtP(r.highestBid) + " 낙찰"
+      : "마감 · 유찰";
+    return `<div class="ctl-box" id="hostBox">
+      <div class="ctl-row">
+        <button class="btn primary big" type="button" id="closeBtn" onclick="actClose()">${closeLabel}</button>
+        <button class="btn" type="button" id="pauseBtn" onclick="actPause()">${paused ? "재개" : "일시정지"}</button>
+        <button class="btn" type="button" id="undoBtn" onclick="actUndo()" ${undoDisabled ? "disabled" : ""}>되돌리기</button>
+        <button class="btn danger" type="button" id="finishBtn" onclick="actFinish()">경매 종료</button>
+      </div>
+    </div>`;
+  }
+  const q = r.players || [];
+  const opts = q.map(function (p, i) {
+    return `<option value="${i}">${esc(p.name)}${p.pos ? " · " + esc(p.pos) : ""}${p.tier ? " · " + esc(p.tier) : ""}</option>`;
+  }).join("");
+  const passedOpts = (r.passed || []).map(function (p, i) {
+    return `<option value="p${i}">${esc(p.name)}${p.pos ? " · " + esc(p.pos) : ""} (유찰 재경매)</option>`;
+  }).join("");
+  return `<div class="ctl-box" id="hostBox">
+    <div class="start-row">
+      <select id="playerSel" aria-label="다음 매물 선택" ${q.length || passedOpts ? "" : "disabled"}>
+        ${opts}
+        ${passedOpts ? `<optgroup label="유찰 재경매">${passedOpts}</optgroup>` : ""}
+        ${(!q.length && !passedOpts) ? `<option value="">남은 매물 없음</option>` : ""}
+      </select>
+      <button class="btn primary" type="button" id="startBtn" onclick="actStart()" ${(q.length || passedOpts) ? "" : "disabled"}>경매 시작</button>
+    </div>
+    <div class="ctl-row">
+      <button class="btn" type="button" id="pauseBtn" onclick="actPause()">${paused ? "재개" : "일시정지"}</button>
+      <button class="btn" type="button" id="undoBtn" onclick="actUndo()" ${undoDisabled ? "disabled" : ""}>되돌리기</button>
+      <button class="btn danger" type="button" id="finishBtn" onclick="actFinish()">경매 종료</button>
+    </div>
+  </div>`;
+}
+
+function capCtlHtml(){
+  const r = APP.room;
+  const cur = r.current;
+  const me = teamById(r, APP.teamId);
+  const remain = me ? teamRemain(r, me) : 0;
+  const minNext = r.highestBid == null ? r.bidStep : r.highestBid + r.bidStep;
+  const iAmHighest = r.highestTeamId === APP.teamId;
+  const paused = r.status === "paused";
+  const off = !cur || paused || r.status !== "live" || iAmHighest;
+  const quick = [10, 50, 100].map(function (d) {
+    const amt = (r.highestBid == null ? 0 : Number(r.highestBid)) + d;
+    const bad = amt < minNext || amt > remain || off;
+    return `<button class="btn quick" type="button" data-delta="${d}" onclick="actBidDelta(${d})" ${bad ? "disabled" : ""}>+${d}</button>`;
+  }).join("");
+  let hint = `내 잔여 예산 <b>${fmtP(remain)}</b> · 최소 호가 <b>${fmtP(minNext)}</b>`;
+  if (iAmHighest) hint += " · 현재 최고 입찰자";
+  if (paused) hint += " · 일시정지 중";
+  if (r.status === "lobby") hint = "진행자가 경매를 시작하면 입찰할 수 있어요.";
+  return `<div class="ctl-box bidbox" id="bidBox">
+    <div class="quick-row">${quick}</div>
+    <div class="direct-row">
+      <input id="bidInput" type="number" inputmode="numeric" min="${minNext}" step="${r.bidStep}" placeholder="직접 입력 (${minNext}P 이상)" value="${escAttr(APP.bidDraft || "")}" oninput="APP.bidDraft=this.value;APP.bidMsg='';" onkeydown="if(event.key==='Enter'){event.preventDefault();actBidDirect();}" ${off ? "disabled" : ""}>
+      <button class="btn primary" type="button" id="bidBtn" onclick="actBidDirect()" ${off ? "disabled" : ""}>입찰</button>
+    </div>
+    <div class="bid-hint" id="bidHint">${hint}</div>
+    <div class="bid-msg" id="bidMsg" role="alert">${esc(APP.bidMsg || "")}</div>
+  </div>`;
+}
+
+function resultHtml(){
+  const r = APP.room;
+  const rows = (r.teams || []).map(function (t) {
+    const spent = teamSpent(t);
+    const remain = Math.max(0, Number(r.budget) - spent);
+    const roster = t.players.slice().sort(function (a, b) { return (Number(b.price) || 0) - (Number(a.price) || 0); })
+      .map(function (p) { return `<li><span class="rp">${esc(p.pos || "—")}</span><b>${esc(p.name)}</b><em>${fmtP(p.price || 0)}</em></li>`; }).join("")
+      || `<li class="empty">확보 선수 없음</li>`;
+    return `<div class="res-team"><div class="rt-top"><b>${esc(t.name)}</b><span>팀장 ${esc(t.captain || "—")}</span></div>
+      <div class="rt-meta">사용 ${fmtP(spent)} · 잔여 ${fmtP(remain)} · ${t.players.length}명</div>
+      <ul class="tc-roster">${roster}</ul></div>`;
+  }).join("");
+  const sold = (r.teams || []).reduce(function (n, t) { return n + t.players.length; }, 0);
+  const total = (r.teams || []).reduce(function (n, t) { return n + teamSpent(t); }, 0);
+  return `<section class="card stage result" id="resultPanel">
+    <div class="res-head"><h2>경매 종료</h2><span class="res-sub">${esc(r.name)} · 방 ${esc(r.roomId)}</span></div>
+    <div class="res-sum">낙찰 <b>${sold}명</b> · 총 <b>${fmtP(total)}</b> · 유찰 <b>${(r.passed || []).length}명</b>${(r.players || []).length ? ` · 미진행 <b>${r.players.length}명</b>` : ""}</div>
+    <div class="res-grid">${rows}</div>
+    <div class="res-actions">
+      <button class="btn primary" type="button" id="exportBtn" onclick="downloadExport()">JSON 다운로드 (auctions.json 호환)</button>
+      <button class="btn" type="button" id="copyTextBtn" onclick="copyResultText()">결과 텍스트 복사</button>
+      ${(APP.role === "host" && APP.mode === "local") ? `<button class="btn" type="button" id="reopenBtn" onclick="actUndo()">종료 되돌리기</button>` : ""}
+    </div>
+    <div class="res-hint">내려받은 파일의 <code>auctions[0]</code>을 <code>data/auctions.json</code>의 <code>auctions</code> 배열 맨 앞에 넣으면 경매 분석에 바로 반영됩니다.</div>
+    <pre class="restext" id="resultText">${esc(resultText(r))}</pre>
+  </section>`;
+}
+
+function stageHtml(){
+  const r = APP.room;
+  if (r.status === "finished") return resultHtml();
+  const cur = r.current;
+  const hiTeam = r.highestTeamId ? teamById(r, r.highestTeamId) : null;
+  const minNext = r.highestBid == null ? r.bidStep : r.highestBid + r.bidStep;
+  const info = currentNoInfo(r);
+  const paused = r.status === "paused";
+
+  let itemHtml;
+  if (cur) {
+    itemHtml = `<div class="item-top">
+        <span class="pos ${posCls(cur.pos)}">${esc(cur.pos || "포지션 미정")}</span>
+        ${cur.tier ? `<span class="tier">${esc(cur.tier)}</span>` : ""}
+        <span class="item-idx">매물 ${info.curNo} / ${info.totalN}</span>
+      </div>
+      <div class="item-name" id="curName">${esc(cur.name)}</div>
+      <div class="timer-row${paused ? " paused" : ""}" id="timerRow">
+        <span class="timer-num" id="cdSec">--</span>
+        <div class="timer-bar"><i id="cdBar"></i></div>
+        <span class="timer-note" id="timerNote">${paused ? "일시정지" : "카운트다운"}</span>
+      </div>`;
+  } else {
+    itemHtml = `<div class="item-top">
+        <span class="item-idx">매물 ${info.curNo} / ${info.totalN}</span>
+        <span class="tier">${paused ? "일시정지" : (r.status === "lobby" ? "시작 전" : "대기")}</span>
+      </div>
+      <div class="item-name idle" id="curName">${r.status === "lobby" ? "경매 시작 전" : "다음 매물 대기 중"}</div>
+      <div class="timer-row idle" id="timerRow">
+        <span class="timer-num" id="cdSec">--</span>
+        <div class="timer-bar"><i id="cdBar"></i></div>
+        <span class="timer-note" id="timerNote">대기</span>
+      </div>`;
+  }
+
+  const hiHtml = `<div class="hi-grid">
+    <div class="hi-box"><div class="l">현재 최고 입찰</div><div class="v" id="hiBid">${r.highestBid == null ? "—" : fmtP(r.highestBid)}</div></div>
+    <div class="hi-box"><div class="l">최고 입찰 팀</div><div class="v sm" id="hiTeam">${hiTeam ? esc(hiTeam.name) : "—"}</div></div>
+    <div class="hi-box"><div class="l">최소 다음 호가</div><div class="v sm" id="minNext">${fmtP(minNext)}</div></div>
+  </div>`;
+
+  let ctl;
+  if (APP.role === "host") ctl = hostCtlHtml();
+  else if (APP.role === "captain") ctl = capCtlHtml();
+  else ctl = `<div class="wait-note">${cur ? "관전 중 — 입찰과 카운트다운이 실시간으로 갱신됩니다." : "관전 중 — 진행자가 경매를 시작하면 입찰 현황이 실시간으로 갱신됩니다."}</div>`;
+
+  return `<section class="card stage" id="stage">
+    ${itemHtml}
+    ${hiHtml}
+    ${ctl}
+  </section>`;
+}
+
+function roomHtml(){
+  return `${roomHeadHtml()}${inviteHtml()}<div class="live-grid">${teamBoardHtml()}${stageHtml()}${logQueueHtml()}</div>`;
+}
+
+/* ---------- 렌더 ---------- */
+function captureFocus(){
+  const el = document.activeElement;
+  if (!el || !el.id) return null;
+  const out = { id: el.id, start: null, end: null };
+  try {
+    if (typeof el.selectionStart === "number") { out.start = el.selectionStart; out.end = el.selectionEnd; }
+  } catch (e) {}
+  return out;
+}
+function restoreFocus(f){
+  if (!f) return;
+  const el = document.getElementById(f.id);
+  if (!el || el.disabled) return;
+  try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (err) {} }
+  try { if (f.start != null && el.setSelectionRange) el.setSelectionRange(f.start, f.end); } catch (e) {}
+}
+
+function renderBanner(){
+  const el = document.getElementById("demoBanner");
+  if (!el) return;
+  if (APP.role === "entry" && !APP.room) { el.hidden = true; return; }
+  if (APP.mode === "local") {
+    el.hidden = false;
+    el.className = "banner";
+    el.innerHTML = "로컬 데모 모드 — 봇 API에 연결할 수 없어 <b>이 브라우저 안에서만</b> 방이 동작합니다. 같은 브라우저에서 연 진행자 · 팀장 · 관전 링크끼리 실시간으로 동기화됩니다.";
+  } else if (APP.apiLost) {
+    el.hidden = false;
+    el.className = "banner warn";
+    el.textContent = "봇 API 연결이 끊겼어요. 마지막으로 받은 상태를 보여 주며 자동으로 다시 연결합니다.";
+  } else {
+    el.hidden = true;
+  }
+}
+function setModeChip(){
+  const el = document.getElementById("modeChip");
+  if (!el) return;
+  if (APP.role === "entry" && !APP.room) { el.hidden = true; return; }
+  el.hidden = false;
+  if (APP.mode === "api" && !APP.apiLost) { el.className = "mode-chip ok"; el.textContent = "실시간 연결"; }
+  else if (APP.mode === "api") { el.className = "mode-chip bad"; el.textContent = "연결 끊김"; }
+  else { el.className = "mode-chip demo"; el.textContent = "로컬 데모"; }
+}
+
+function render(){
+  const app = document.getElementById("app");
+  if (!app) return;
+  app.dataset.role = APP.role;
+  if (APP.role === "entry") {
+    app.innerHTML = entryHtml();
+    document.title = "실시간 경매 — SQUAD.GG";
+    APP.lastSig = "";
+    renderBanner(); setModeChip();
+    return;
+  }
+  if (!APP.room) {
+    app.innerHTML = notFoundHtml(APP.notFoundMsg);
+    renderBanner(); setModeChip();
+    return;
+  }
+  const focus = captureFocus();
+  app.innerHTML = roomHtml();
+  document.title = APP.room.name + " — 실시간 경매 — SQUAD.GG";
+  restoreFocus(focus);
+  APP.lastSig = stateSig(APP.room);
+  renderBanner(); setModeChip();
+  updateTick();
+}
+
+function updateTick(){
+  const r = APP.room;
+  if (!r) return;
+  const secEl = document.getElementById("cdSec");
+  if (!secEl) return;
+  const barEl = document.getElementById("cdBar");
+  const rowEl = document.getElementById("timerRow");
+  const noteEl = document.getElementById("timerNote");
+  if (!r.current || !r.endsAt) {
+    secEl.textContent = "--";
+    if (barEl) barEl.style.width = "0%";
+    if (rowEl) rowEl.classList.remove("danger");
+    return;
+  }
+  const now = Date.now();
+  let ms = 0;
+  if (r.status === "paused") {
+    if (r.pausedRemainMs != null) ms = Number(r.pausedRemainMs);        // 봇 API: 서버 기준 일시정지 잔여
+    else if (r.pausedAt && r.endsAt) ms = r.endsAt - r.pausedAt;         // 로컬 데모
+    else if (r.endsAt) ms = r.endsAt - now;
+  } else if (r.status === "finished") ms = 0;
+  else if (r.fetchedAt && r.remainingMs != null) ms = Number(r.remainingMs) - (now - r.fetchedAt);   // 봇 API: 시계 오차 없는 남은 시간
+  else if (r.endsAt) ms = r.endsAt - now;
+  ms = Math.max(0, ms);
+  const total = Math.max(1000, Number(r.timerSec) * 1000);
+  const pct = Math.max(0, Math.min(100, ms / total * 100));
+  secEl.textContent = (ms / 1000).toFixed(1);
+  if (barEl) barEl.style.width = pct.toFixed(1) + "%";
+  const danger = ms <= 5000 && r.status !== "paused";
+  if (rowEl) rowEl.classList.toggle("danger", danger);
+  if (noteEl) {
+    if (r.status === "paused") noteEl.textContent = "일시정지";
+    else if (ms <= 0) noteEl.textContent = "시간 종료";
+    else if (danger) noteEl.textContent = "마감 임박";
+    else noteEl.textContent = "카운트다운";
+  }
+}
+
+/* ---------- 방 만들기 · 입장 ---------- */
+let creating = false;
+async function submitCreate(){
+  if (creating) return;
+  const f = readCreateForm();
+  const built = buildPayload(f);
+  if (built.err) { setText("formErr", built.err); return; }
+  setText("formErr", "");
+  const payload = built.payload;
+  if (FORCE_DEMO) { creating = true; createLocalAndGo(payload); return; }
+  creating = true;
+  const btn = document.getElementById("createBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "방 만드는 중..."; }
+  const res = await apiFetch("/auction/room", { method: "POST", body: JSON.stringify(payload) }, 4000);
+  creating = false;
+  const got = extractCreate(res);
+  if (got) {
+    rememberTokens(got.roomId, got.hostToken, got.caps);
+    const q = new URLSearchParams();
+    q.set("room", got.roomId); q.set("host", got.hostToken);
+    if (API_OVERRIDE) q.set("api", API_OVERRIDE);
+    location.href = location.pathname + "?" + q.toString();
+    return;
+  }
+  // 봇 API가 살아 있고 입력을 거부한 경우(4xx JSON code)에는 로컬 폴백 대신 그 이유를 보여 준다
+  if (res.data && typeof res.data === "object" && res.data.ok === false) {
+    const code = String(res.data.code || "");
+    if (code && code !== "error" && code !== "not_found") {
+      if (btn) { btn.disabled = false; btn.textContent = "방 만들기"; }
+      setText("formErr", apiErrMsg(res));
+      return;
+    }
+  }
+  if (btn) { btn.disabled = false; btn.textContent = "방 만들기"; }
+  createLocalAndGo(payload);
+}
+
+/* ---------- 시작 ---------- */
+function renderNotFound(msg){
+  APP.room = null;
+  APP.notFoundMsg = msg;
+  APP.role = "spectator";
+  render();
+  APP.role = "notfound";
+  const app = document.getElementById("app");
+  if (app) app.dataset.role = "notfound";
+}
+
+function boot(){
+  renderBanner();
+  const rid = String(Q.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!rid) { APP.role = "entry"; render(); return; }
+  APP.roomId = rid;
+  APP.hostToken = String(Q.get("host") || "");
+  APP.teamId = String(Q.get("team") || "");
+  APP.capToken = String(Q.get("cap") || "");
+  if (APP.hostToken) APP.role = "host";
+  else if (APP.teamId && APP.capToken) APP.role = "captain";
+  else APP.role = "spectator";
+
+  const local = readLocal(rid);
+  if (local && (FORCE_DEMO || !API_OVERRIDE)) {
+    APP.mode = "local";
+    APP.room = local;
+    if (APP.role === "host" && local.hostToken !== APP.hostToken) { APP.role = "spectator"; APP.headNote = "진행자 링크가 아니어서 관전 화면으로 열었어요"; }
+    if (APP.role === "captain") {
+      const tk = ((local.captainTokens || {})[APP.teamId]) || "";
+      if (!teamById(local, APP.teamId) || tk !== APP.capToken) { APP.role = "spectator"; APP.teamId = ""; APP.headNote = "팀장 링크가 유효하지 않아 관전 화면으로 열었어요"; }
+    }
+    startPolling();
+    render();
+    return;
+  }
+  if (FORCE_DEMO) { renderNotFound("이 브라우저에 그 방이 없어요. 방이 만료됐거나 다른 브라우저에서 만든 링크예요."); return; }
+  connectApi();
+}
+
+/* 테스트·디버그용 공개 핸들 (토큰은 숨긴다) */
+window.AUCTION = {
+  state: function () {
+    if (!APP.room) return null;
+    const r = JSON.parse(JSON.stringify(APP.room));
+    delete r.hostToken; delete r.captainTokens;
+    return r;
+  },
+  app: function () { return { mode: APP.mode, role: APP.role, roomId: APP.roomId, teamId: APP.teamId, apiBase: API_BASE }; },
+  exportJson: function () { return auctionExport(APP.room); },
+  resultText: function () { return resultText(APP.room); },
+  links: function () { return APP.room ? buildLinks() : null; }
+};
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+else boot();
+</script>
+</body>
+</html>

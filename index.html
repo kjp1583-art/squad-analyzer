@@ -1127,6 +1127,11 @@ window.SGG_DC_BOOT=(function(){
   .welcome .who{margin-left:auto;font-size:var(--fs-sm);color:var(--sub)}
   .ftr{margin:18px 0 28px;padding-top:18px;border-top:1px solid var(--line);color:var(--sub);font-size:var(--fs-sm);text-align:center}
   .ftr .riot-legal{margin-top:10px;color:var(--mut);font-size:calc(var(--fs-sm) - 1px);line-height:1.5;opacity:.9}
+  /* [2026-12-31] 경매 도구 바로가기 — 밴픽 시뮬레이터 · 경매 분석 · 실시간 경매 */
+  .ftr-links{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:var(--fs-sm);font-weight:700}
+  .ftr-links a{color:var(--sub)}
+  .ftr-links a:hover{color:var(--txt);text-decoration:underline;text-underline-offset:3px}
+  .ftr-links i{font-style:normal;color:var(--mut)}
 
   /* Settings panel */
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
@@ -2916,6 +2921,11 @@ window.SGG_DC_BOOT=(function(){
   .mx-hero h1{font-size:26px;line-height:1.15;font-weight:900;letter-spacing:-.02em;margin:0 0 6px;color:var(--txt)}
   .mx-hero p{margin:0;font-size:13px;line-height:1.5;color:var(--sub)}
   .mx-hero p b{color:var(--txt);font-weight:700}
+  /* [2026-12-31] 멸망전 상단 — 경매 도구 바로가기(밴픽 시뮬레이터 · 경매 분석 · 실시간 경매) */
+  .mx-links{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+  .mx-links a{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sm);font-weight:700;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;transition:border-color .15s,color .15s}
+  .mx-links a:hover{border-color:var(--accent);color:var(--txt)}
+  .mx-links a b{font-size:var(--fs-2xs);font-weight:800;color:var(--gold);letter-spacing:.04em}
   /* [2026-11-27] 제10회 일정·규칙 배너 — 회차 화면 머리 아래 한 덩이(일정 칩 · 연습 · 규칙 한 줄) */
   .mx-sch{background:linear-gradient(180deg,rgba(255,196,90,.10),rgba(255,196,90,.02));border:1px solid rgba(255,196,90,.28);border-radius:14px;padding:12px 14px;margin:0 0 14px}
   .mx-sch-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:900;color:var(--txt);margin-bottom:8px}
@@ -3786,6 +3796,7 @@ window.SGG_DC_BOOT=(function(){
 
   <footer class="ftr">
     <div>© 2026 squad.gg · 스쿼드 내전 비공식 전적 사이트 · 데이터: 구글시트 · 만든 사람: 클랜원 <b>맛동산장인 유미</b></div>
+    <div class="ftr-links" aria-label="경매 도구 바로가기"><a href="banpick.html">밴픽 시뮬레이터</a><i>·</i><a href="auction-stats.html">경매 분석</a><i>·</i><a href="auction.html">실시간 경매</a></div>
     <div class="muted" style="margin-top:4px;font-size:var(--fs-sm)">
       이 사이트는 쿠팡 파트너스 제휴 배너를 게재하며, 구매 발생 시 일정액의 수수료를 받을 수 있습니다.
       <a href="#" onclick="togglePrivacy();return false;" style="color:var(--accent)">개인정보처리방침</a>
@@ -14658,6 +14669,7 @@ function renderMyeol(){
   const _desc={auction:"팀별 낙찰 결과 · AUC.GG 에서 자동으로 가져와요",rank:"종이 전력 + 스크림 실전 보정 · 경기가 쌓이면 자동 갱신",scrim:"팀 대 팀으로 붙은 연습 경기 기록",bp:"멸망전 챔피언 밴픽률 · 스크림과 본선을 나눠서 봐요",main:(_ed.no===10?"예선 · 8강 · 4강 · 결승 한눈에 · 조별리그 상세":"4강 · 우승 · 조별리그 · 재미난 기록"),
     price:`클랜 내전 기록으로 계산한 AI 참고 적정가 · 데이터 기준 ${esc(M.maxD)}`};
   const mxHead=`<div class="mx-hero"><div class="mx-eyebrow">SQUAD · 멸망전</div><h1>${esc(_ed.label)} 멸망전</h1><p>${_desc[_vcur]||""}</p></div>`;
+  const mxLinks=`<div class="mx-links" aria-label="경매 도구 바로가기"><a href="banpick.html"><b>BANPICK</b> 밴픽 시뮬레이터</a><a href="auction-stats.html"><b>STATS</b> 경매 분석</a><a href="auction.html"><b>LIVE</b> 실시간 경매</a></div>`;   // [2026-12-31] 멸망전 상단 바로가기
   const mxSched=((_ed.no||0)===10)?myeolScheduleHtml():"";   // 제10회 공식 일정·규칙 배너(공지 반영) — 하위 탭 어디서든 머리 아래에 보인다
   const mxSeg=`<nav class="mx-seg" role="tablist">${_views.map(v=>`<button role="tab" aria-selected="${v[0]===_vcur}" class="${v[0]===_vcur?'on':''}" onclick="setMyeolView('${v[0]}')">${esc(v[1])}</button>`).join("")}</nav>`;
   const _is9=_ed.kind==="builtin";
@@ -14693,6 +14705,7 @@ function renderMyeol(){
   view().innerHTML=`${navTabsHtml('myeol')}
   ${mxEd}
   ${mxHead}
+  ${mxLinks}
   ${mxSched}
   ${mxSeg}
   ${secView}`;
