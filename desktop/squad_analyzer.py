@@ -203,6 +203,9 @@ def _find_lol_lockfile():
     2순위: 흔한 드라이브 문자 폴백. 한번 찾으면 캐시(설치경로가 세션 중 바뀌지 않으므로).
     [PR1 mac] 후보 계산은 platform_compat 에 위임 — macOS 는 /Users/Shared 메타 + /Applications 번들 경로."""
     global _LOL_LOCKFILE_CACHE
+    _env_lf = os.environ.get("SQUAD_LOL_LOCKFILE")   # 🧪 mock replay 훅 — 미설정 시 no-op
+    if _env_lf:
+        return _env_lf
     if _LOL_LOCKFILE_CACHE and os.path.exists(_LOL_LOCKFILE_CACHE):
         return _LOL_LOCKFILE_CACHE
     lf = PC.find_lol_lockfile()
@@ -13636,6 +13639,10 @@ def _brief_already_done(blue=None, red=None):
     need = min(8, len(ids), len(prev))          # 로스터가 일부만 잡혀도 같은 판으로 본다
     return len(set(ids) & set(prev)) >= need
 
+def _live_api_base():
+    """🧪 mock replay 훅 — SQUAD_LIVE_API_BASE 설정 시 2999 베이스 교체. 미설정 시 기존값."""
+    return (os.environ.get("SQUAD_LIVE_API_BASE") or "https://127.0.0.1:2999").rstrip("/")
+
 def _brief_live_json(path, timeout=None):
     """라이엇 로컬 API(2999) 한 번 읽기 — 실패는 None(조용히).
        [21차 id 269] 로딩창처럼 2999 가 아직 안 뜬 구간에서는 1.5초씩 기다리며 브리핑이 늦어졌다.
@@ -13645,7 +13652,7 @@ def _brief_live_json(path, timeout=None):
         now = time.time()
         if timeout != 0 and now < float(_BRIEF_LIVE_DOWN[0] or 0.0): return None
         tmo = INGAME_BRIEF_LIVE_TIMEOUT if timeout is None else max(0.05, float(timeout))
-        r = requests.get("https://127.0.0.1:2999/liveclientdata/" + path, verify=False, timeout=tmo)
+        r = requests.get(_live_api_base() + "/liveclientdata/" + path, verify=False, timeout=tmo)
         if r.status_code == 200:
             try: _BRIEF_LIVE_DOWN[0] = 0.0
             except Exception: pass
@@ -16620,7 +16627,7 @@ def lcu_core_backend_loop():
             if current_phase == "InProgress" and is_valid_game and sheet_target and not _live_skip:
                 try:
                     _LIVE_POLL[0] = time.time()
-                    live_res = requests.get("https://127.0.0.1:2999/liveclientdata/playerlist", verify=False, timeout=1)
+                    live_res = requests.get(_live_api_base() + "/liveclientdata/playerlist", verify=False, timeout=1)
                     if live_res.status_code == 200:
                         lr_json = live_res.json()
                         if isinstance(lr_json, list):
@@ -20887,6 +20894,16 @@ def _web_snapshot():
     try:
         if _web_pro_user():
             snap["memberDir"] = _web_member_dir()
+    except Exception:
+        pass
+    try:   # 🧪 AI mock replay 관찰 훅 — SQUAD_TEST_SNAPSHOT_DIR 미설정 시 no-op, 예외 삼킴
+        _d = os.environ.get("SQUAD_TEST_SNAPSHOT_DIR")
+        if _d:
+            os.makedirs(_d, exist_ok=True)
+            _body = json.dumps(snap, ensure_ascii=False, default=str)
+            for _n in ("snap_%d.json" % int(time.time() * 1000), "latest.json"):
+                with open(os.path.join(_d, _n), "w", encoding="utf-8") as _f:
+                    _f.write(_body)
     except Exception:
         pass
     return snap
