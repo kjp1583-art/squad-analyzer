@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>
+/* [v84.46.04b FixCode-0161] lol.ps 빌드 카드 웹뷰 오버레이.
+   pywebview 에는 쿼리 없는 이 파일(lolps.html)만 전달하고(FixCode-0159와 동일),
+   카드 그림(PNG data URI)은 컨트롤러가 evaluate_js 로 __lolpsSet 에 주입한다. */
+window.__lolpsKey = '';
+window.__lolpsSet = function (key, src) {
+  window.__lolpsKey = key || '';
+  var img = document.getElementById('card');
+  if (img && src) img.src = src;
+};
+</script>
+<style>
+  html,body{margin:0;padding:0;background:#050a14;overflow:hidden}
+  #card{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none}
+</style>
+</head>
+<body class="pywebview-drag-region"><img id="card" alt=""></body>
+</html>

@@ -1941,6 +1941,40 @@ class BuildTracker:
         with self._lock:
             return self._rendered.pop((rev, bool(collapsed)), None)
 
+    def web_card(self):
+        """[v84.46.04b FixCode-0161] 웹뷰 오버레이용 카드 — {key, src(PNG data URI), w, h} 또는 None.
+
+        tkinter 창 없이 sync(None) 으로 조회·렌더만 돌리고, 완성된 카드 그림을
+        PNG data URI 로 돌려준다(웹뷰 컨트롤러가 evaluate_js 로 주입).
+        설정 OFF·대상 없음·아직 렌더 전이면 None — 부르는 쪽은 창을 내린다."""
+        if not self.is_enabled():
+            return None
+        try:
+            self.sync(None)
+        except Exception:
+            return None
+        with self._lock:
+            cid, lane = self.target
+            rev = self.rev
+            got = self._rendered.get((rev, False))
+        if not cid or got is None:
+            return None
+        image, key, _collapsed = got
+        cache = getattr(self, "_web_cache", None)
+        if cache is not None and cache[0] == key:
+            return cache[1]
+        try:
+            import base64
+            import io
+            buf = io.BytesIO()
+            image.save(buf, format="PNG")
+            src = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+        except Exception:
+            return None
+        out = {"key": key, "src": src, "w": int(image.size[0]), "h": int(image.size[1])}
+        self._web_cache = (key, out)
+        return out
+
     def close(self):
         if self.overlay is not None:
             self.overlay.destroy()
@@ -1974,3 +2008,8 @@ def feed(champion_id, position="", phase="ChampSelect"):
 
 def sync(root):
     tracker.sync(root)
+
+
+def web_card():
+    """[v84.46.04b FixCode-0161] 웹뷰 모드 카드 조회 — tracker.web_card() 참조."""
+    return tracker.web_card()

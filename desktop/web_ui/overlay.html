@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>
+/* [v84.46.02b FixCode-0159] pywebview create_window 에 file://...index.html?overlay=1 을
+   그대로 넘기면 쿼리가 파일명 일부로 해석돼 "파일을 찾을 수 없음"이 뜬다.
+   오버레이 창은 쿼리 없는 이 파일(overlay.html)로 열고, 여기서 브라우저 내비게이션으로
+   index.html?overlay=1 로 이동해 기존 OVERLAY_MODE 판정(location.search)을 그대로 쓴다. */
+location.replace('index.html?overlay=1');
+</script>
+</head>
+<body style="background:#050a14"></body>
+</html>

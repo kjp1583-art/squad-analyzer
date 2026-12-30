@@ -14,6 +14,7 @@
 3. 이 파일은 tkinter 도 webview 도 파일 맨 위에서 import 하지 않는다 — 창 없이 테스트할 수 있다.
 """
 
+import json
 import os
 import re
 import sys
@@ -56,6 +57,7 @@ SETTING_KEYS = (
     # 🧭 [22차 id 275] 시작 시 오른쪽 화면 기본 탭 — 대기실·시너지·고스트밴픽왕·메모·없음(닫힘)
     "web_start_tab",
     "web_ghost_overlay", "web_ghost_overlay_top",  # [v84.45.17b FixCode-0135]
+    "show_lolps_card",  # [v84.46.04b FixCode-0161] lol.ps 빌드 카드(웹뷰 오버레이)
 )
 
 # 🧭 [22차 id 275] 시작 시 오른쪽 화면 탭 — 'auto' 는 예전처럼 '마지막에 보던 탭'(또는 권한별 기본값).
@@ -118,6 +120,7 @@ RESET_SETTINGS = {
     "web_start_tab": "auto",      # 🧭 [22차 id 275] 시작 탭도 '기본값으로 돌아가기'에 포함된다
     "web_ghost_overlay": False,   # [v84.45.17b FixCode-0135]
     "web_ghost_overlay_top": False,  # [v84.45.17b FixCode-0135]
+    "show_lolps_card": True,      # [v84.46.04b FixCode-0161] 기본 켬(기존 동작)
 }
 VOICE_PACKS = ("default", "ari", "hee", "winter")
 # 🗺 [2026-12-17 아리님 요청] 미니맵 브리핑 간격 — 5~60초, 5초 단위, 기본 30초
@@ -283,7 +286,7 @@ def clean_settings(patch):
         elif k in ("web_animation", "web_pos_view", "show_synergy", "web_frameless", "web_side_art", "web_yuumi_art",
                    "web_ahri_bgm_paused", "web_yuumi_bgm_paused", "web_memo_open",
                    "web_hide_synergy", "web_hide_radar",
-                   "web_ghost_overlay", "web_ghost_overlay_top"):
+                   "web_ghost_overlay", "web_ghost_overlay_top", "show_lolps_card"):
             b = _bool(v)
             if b is None:
                 dropped.append(str(k))
@@ -710,7 +713,9 @@ def _dark_caption(window):
 
 # ── [v84.45.31b FixCode-0149] 고스트 밴픽왕 오버레이 독립 창 ──────────────
 # 메인 창 안 DOM 패널(#ghostOverlay)을 별도 pywebview 프레임리스 창으로 분리한다.
-# 오버레이 창은 index.html?overlay=1 로 열어 기존 renderGhost()·#ghostPanel·CSS 재사용.
+# 오버레이 창은 쿼리 없는 overlay.html 로 열어 index.html?overlay=1 로 이동시킨다
+# [v84.46.02b FixCode-0159] file:// URL 뒤 ?overlay=1 을 pywebview 가 파일명 일부로
+# 해석해 "파일을 찾을 수 없음"이 뜨던 문제 수정. renderGhost()·#ghostPanel·CSS 재사용.
 GHOST_OVERLAY_W = 356
 GHOST_OVERLAY_H = 640
 
@@ -738,13 +743,171 @@ def clamp_overlay_pos(pos, width=GHOST_OVERLAY_W, height=GHOST_OVERLAY_H, area=N
     return x, y
 
 
+def overlay_url(index_url):
+    """[v84.46.02b FixCode-0159] index file:// URL → 쿼리 없는 overlay.html URL.
+
+    pywebview create_window(url=...) 에 "?overlay=1" 쿼리를 붙이면 파일명 일부로
+    해석돼 "파일을 찾을 수 없음"이 뜬다(Windows WebView2·macOS WKWebView 공통).
+    overlay.html 이 location.replace('index.html?overlay=1') 로 이동하므로
+    popup.js/app.js/index.html 의 OVERLAY_MODE 판정은 그대로 유지된다."""
+    base = str(index_url or "").split("?", 1)[0].split("#", 1)[0]
+    if base.endswith("/index.html"):
+        return base[: -len("index.html")] + "overlay.html"
+    return base.rstrip("/") + "/overlay.html"
+
+
+def lolps_url(index_url):
+    """[v84.46.04b FixCode-0161] index file:// URL → 쿼리 없는 lolps.html URL.
+
+    고스트 오버레이(FixCode-0159)와 동일하게 pywebview 에는 쿼리 없는 순수
+    file:// 경로만 전달한다. 카드 그림은 컨트롤러가 evaluate_js 로 주입한다."""
+    base = str(index_url or "").split("?", 1)[0].split("#", 1)[0]
+    if base.endswith("/index.html"):
+        return base[: -len("index.html")] + "lolps.html"
+    return base.rstrip("/") + "/lolps.html"
+
+
+LOLPS_OVERLAY_W = 520
+LOLPS_OVERLAY_H = 640
+
+
+class LolpsOverlayController:
+    """[v84.46.04b FixCode-0161] lol.ps 빌드 카드 웹뷰 독립 오버레이.
+
+    0.5초 주기 스레드가 card_fn()(lolps_build.web_card)을 폴링해 카드가 있으면
+    쿼리 없는 lolps.html 창을 띄우고 PNG data URI 를 evaluate_js 로 주입한다.
+    카드가 사라지면(밴픽 종료·설정 OFF) 창을 내린다. 창을 직접 닫으면 같은
+    카드(key)는 다시 띄우지 않는다(새 챔피언 카드부터 다시 표시)."""
+
+    def __init__(self, wv, api, index_url, cfg, card_fn, save_pos):
+        self.wv, self.api, self.cfg = wv, api, cfg
+        self.url = lolps_url(index_url)
+        self.card_fn, self.save_pos = card_fn, save_pos
+        self.overlay = None
+        self._stop = threading.Event()
+        self._key = None
+        self._size = None
+        self._dismissed = None
+        self._pending_pos = None
+        self._pending_at = 0.0
+
+    def start(self, main_window):
+        try:
+            main_window.events.closed += lambda: self.stop()
+        except Exception:
+            pass
+        t = threading.Thread(target=self._loop, name="lolps-overlay", daemon=True)
+        t.start()
+        return t
+
+    def stop(self):
+        self._stop.set()
+        self._destroy()
+
+    def _destroy(self):
+        ov, self.overlay = self.overlay, None
+        self._key = None
+        self._size = None
+        if ov is not None:
+            try:
+                ov.destroy()
+            except Exception:
+                pass
+
+    def _on_closed(self):
+        self._dismissed = self._key
+        self.overlay = None
+        self._key = None
+        self._size = None
+
+    def _on_moved(self, x, y):
+        self._pending_pos = [int(x), int(y)]
+        self._pending_at = time.time()
+
+    def _flush_pos(self):
+        if self._pending_pos and time.time() - self._pending_at >= 1.0:
+            pos, self._pending_pos = self._pending_pos, None
+            try:
+                self.save_pos(pos)
+            except Exception:
+                pass
+
+    def _push(self, card):
+        ov = self.overlay
+        if ov is None:
+            return
+        try:
+            ov.evaluate_js("window.__lolpsSet && window.__lolpsSet(%s, %s)"
+                           % (json.dumps(card.get("key") or ""),
+                              json.dumps(card.get("src") or "")))
+        except Exception:
+            pass
+        size = (int(card.get("w") or LOLPS_OVERLAY_W), int(card.get("h") or LOLPS_OVERLAY_H))
+        if size != self._size:
+            self._size = size
+            try:
+                ov.resize(size[0], size[1])
+            except Exception:
+                pass
+
+    def _create(self, card):
+        w = int(card.get("w") or LOLPS_OVERLAY_W)
+        h = int(card.get("h") or LOLPS_OVERLAY_H)
+        x, y = clamp_overlay_pos(self.cfg.get("lolps_card_pos"), w, h)
+        ov = self.wv.create_window(
+            "챔피언 빌드 (lol.ps)", url=self.url, js_api=self.api,
+            width=w, height=h, x=x, y=y,
+            frameless=True, easy_drag=True, shadow=False, on_top=True,
+            resizable=False, background_color="#050a14", focus=False,
+            text_select=False, confirm_close=False)
+        self.overlay = ov
+        self._size = (w, h)
+        try:
+            ov.events.moved += self._on_moved
+        except Exception:
+            pass
+        try:
+            ov.events.closed += self._on_closed
+        except Exception:
+            pass
+        try:
+            ov.events.loaded += lambda: self._push(card)
+        except Exception:
+            pass
+        self._push(card)
+
+    def _loop(self):
+        while not self._stop.wait(0.5):
+            try:
+                self._flush_pos()
+                card = self.card_fn()
+            except Exception:
+                continue
+            try:
+                if not card or card.get("key") == self._dismissed:
+                    if self.overlay is not None:
+                        self._destroy()
+                    continue
+                if self.overlay is None:
+                    self._create(card)
+                    self._key = card.get("key")
+                elif card.get("key") != self._key:
+                    self._key = card.get("key")
+                    self._push(card)
+            except Exception:
+                self.overlay = None
+                self._key = None
+
+
 class GhostOverlayController:
     """0.5초 주기 스레드가 표시 조건을 판단해 오버레이 창을 lazy 생성/파괴한다.
     pywebview 6.2.1: start 후 create_window 는 비-MainThread에서 불러야 즉시 표시된다."""
 
     def __init__(self, wv, api, index_url, cfg, should_show, save_pos):
         self.wv, self.api, self.cfg = wv, api, cfg
-        self.url = index_url + "?overlay=1"
+        # [FixCode-0159] 쿼리 없는 순수 file:// 경로만 전달 — overlay.html 이
+        # index.html?overlay=1 로 이동시켜 OVERLAY_MODE 판정을 유지한다.
+        self.url = overlay_url(index_url)
         self.should_show, self.save_pos = should_show, save_pos
         self.overlay = None
         self._stop = threading.Event()
@@ -828,7 +991,7 @@ class GhostOverlayController:
                 self.overlay = None
 
 def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", width=1560, height=980,
-            debug=False, on_ready=None, ghost_overlay=None):
+            debug=False, on_ready=None, ghost_overlay=None, lolps_overlay=None):
     """웹 화면을 띄우고 **닫힐 때까지** 붙잡고 있는다(성공 True).
        실패는 WebUnavailable — 부르는 쪽이 tkinter 로 내려간다."""
     cfg = cfg or {}
@@ -875,6 +1038,23 @@ def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", wi
             window.events.loaded += lambda: on_ready(window)
     except Exception:
         pass
+    if lolps_overlay and PC.IS_MAC:
+        # 고스트 오버레이와 동일 — macOS 백그라운드 create_window 는 AppKit 위반이라 끈다
+        # (메인스레드 마샬링 복구 전까지. Windows WebView2 는 정상 동작).
+        lolps_overlay = None
+    if lolps_overlay:
+        # [v84.46.04b FixCode-0161] lol.ps 빌드 카드 웹뷰 오버레이 컨트롤러 시작
+        def _start_lolps(_w=window):
+            try:
+                LolpsOverlayController(wv, api, url, cfg,
+                                       lolps_overlay["card_fn"],
+                                       lolps_overlay["save_pos"]).start(_w)
+            except Exception:
+                pass
+        try:
+            window.events.loaded += _start_lolps
+        except Exception:
+            pass
     if ghost_overlay and PC.IS_MAC:
         # [PR1 mac] pywebview create_window 를 백그라운드 스레드에서 부르면 AppKit 메인스레드 위반으로 죽는다
         # → macOS 에서는 고스트 오버레이를 끈다(PR3에서 메인스레드 마샬링으로 복구).
