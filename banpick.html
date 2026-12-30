@@ -608,6 +608,61 @@
   @keyframes cutBanIn{0%{opacity:0; transform:scale(1.12); filter:brightness(1.6)}45%{opacity:1; transform:scale(.99); filter:brightness(1.1)}100%{opacity:1; transform:none; filter:none}}
   @keyframes cutPickIn{0%{opacity:0; transform:scale(.94); filter:brightness(1.25)}100%{opacity:1; transform:none; filter:none}}
 
+  /* ── 팀 헤더 로스터 버튼 · 픽 슬롯 선수명 ── */
+  .team-caprow{display:flex; align-items:center; gap:6px; min-width:0}
+  .team-caprow .cap{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .rost-btn{flex:none; height:18px; padding:0 6px; border:1px solid var(--line); background:rgba(9,12,19,.86); color:var(--sub); font-size:9px; font-weight:800; letter-spacing:.02em; border-radius:4px; white-space:nowrap; transition:color .12s,border-color .12s,background .12s}
+  .rost-btn:hover{color:var(--gold-l); border-color:var(--gold-line); background:var(--gold-bg)}
+  .slot.pick .pplayer{display:none; font-size:9.5px; font-weight:800; letter-spacing:.02em; color:var(--tcol-l); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2}
+  .slot.pick.has-player .pplayer{display:block}
+
+  /* ── 매 턴 실시간 해설 1줄 티커 ── */
+  .turn-live{flex:none; min-height:27px; display:flex; align-items:center; gap:7px; padding:2px 9px; border:1px solid var(--gold-line); border-radius:8px; background:linear-gradient(180deg, rgba(24,20,12,.92), rgba(9,11,16,.95)); box-shadow:inset 0 1px 0 rgba(242,210,122,.14); min-width:0}
+  .turn-live .tl-cap{flex:none; color:var(--gold-l); font-size:8px; letter-spacing:.16em}
+  .turn-live .tl-spk{flex:none; font-size:9px; font-weight:800; letter-spacing:.03em; color:var(--sub); padding:1px 7px; border-radius:999px; border:1px solid var(--line); white-space:nowrap}
+  .turn-live .tl-txt{flex:1; min-width:0; font-size:11.5px; font-weight:600; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .turn-live .tl-state{flex:none; font-family:var(--mono); font-size:8px; font-weight:800; letter-spacing:.1em; color:var(--mut); padding:1px 6px; border-radius:4px; border:1px solid var(--line)}
+  .turn-live.live{border-color:var(--gold-l); box-shadow:inset 0 1px 0 rgba(242,210,122,.2), 0 0 16px rgba(212,175,55,.16)}
+  .turn-live.live .tl-txt{color:var(--txt)}
+  .turn-live.live .tl-spk{color:#1a1405; background:linear-gradient(180deg, var(--gold-l), var(--gold)); border-color:var(--gold-l)}
+  .turn-live.live[data-spk="hee"] .tl-spk, .turn-live.live[data-spk="gyeoul"] .tl-spk{color:#04101f; background:linear-gradient(180deg, var(--blue-l), var(--blue)); border-color:var(--blue-l)}
+  .turn-live.live .tl-state{color:#1a1405; background:linear-gradient(180deg, var(--gold-l), var(--gold)); border-color:var(--gold-l)}
+
+  /* ── 로스터 설정 모달 — 골드 프레임 ── */
+  .roster{position:fixed; inset:0; z-index:190; display:flex; align-items:center; justify-content:center; padding:16px; overflow:auto;
+    background:radial-gradient(900px 360px at 50% 0%, rgba(212,175,55,.16), transparent 65%), radial-gradient(600px 420px at 8% 100%, rgba(42,123,228,.12), transparent 70%), radial-gradient(600px 420px at 92% 100%, rgba(217,70,70,.12), transparent 70%), rgba(4,6,10,.9); backdrop-filter:blur(6px)}
+  .roster-inner{position:relative; width:min(960px, 100%); max-height:calc(100vh - 32px); overflow:auto; padding:16px 18px 14px; border-radius:14px;
+    background:radial-gradient(620px 130px at 50% 0%, rgba(212,175,55,.16), transparent 70%), linear-gradient(180deg, rgba(17,22,34,.985), rgba(8,11,17,.985));
+    border:1px solid var(--gold-line); box-shadow:0 0 0 1px rgba(212,175,55,.26), inset 0 0 0 1px rgba(242,210,122,.08), 0 24px 70px rgba(0,0,0,.66), 0 0 54px rgba(212,175,55,.12)}
+  .roster-inner::before{content:''; position:absolute; left:22px; right:22px; top:0; height:2px; pointer-events:none; background:linear-gradient(90deg, transparent, var(--gold-l) 28%, #fff1c4 50%, var(--gold-l) 72%, transparent)}
+  .roster-head{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; padding-right:30px}
+  .roster-head .cap{color:var(--gold-l); font-size:9px; letter-spacing:.2em}
+  .roster-head h2{margin:0; font-size:19px; font-weight:900; letter-spacing:-.01em}
+  .roster-sub{font-size:11px; font-weight:600; color:var(--mut)}
+  .roster-x{position:absolute; right:12px; top:12px}
+  .roster-cols{display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start}
+  .rteam{position:relative; min-width:0; padding:10px 10px 9px; border:1px solid var(--line); border-radius:10px; background:linear-gradient(158deg, rgba(22,32,50,.82) 0%, rgba(12,17,27,.94) 40%, rgba(8,11,17,.96) 100%)}
+  .rteam.blue{border-color:var(--blue-line); box-shadow:inset 0 1px 0 rgba(111,182,255,.22)}
+  .rteam.red{border-color:var(--red-line); box-shadow:inset 0 1px 0 rgba(255,138,101,.22)}
+  .rteam-head{display:flex; align-items:baseline; gap:7px; margin-bottom:8px}
+  .rteam.blue .rteam-head .cap{color:var(--blue-l)}
+  .rteam.red .rteam-head .cap{color:var(--red-l)}
+  .rteam-head strong{font-size:13.5px; font-weight:800}
+  .rteam-count{margin-left:auto; font-family:var(--mono); font-size:10px; font-weight:800; color:var(--gold-l); font-variant-numeric:tabular-nums}
+  .rteam-rows{display:flex; flex-direction:column; gap:6px}
+  .rrow{display:grid; grid-template-columns:34px minmax(0,1.05fr) minmax(0,.72fr) minmax(0,1.5fr); align-items:center; gap:5px; min-width:0}
+  .rpos{display:inline-flex; align-items:center; justify-content:center; height:28px; border:1px solid var(--gold-line); border-radius:6px; background:var(--gold-bg); color:var(--gold-l); font-size:10px; font-weight:800; letter-spacing:.04em; white-space:nowrap}
+  .rname,.rmost{width:100%; min-width:0; height:28px; padding:0 7px; border:1px solid var(--line); border-radius:6px; background:rgba(6,9,14,.92); color:var(--txt); font-size:11.5px; font-weight:600; outline:none}
+  .rname::placeholder,.rmost::placeholder{color:var(--mut); font-weight:500}
+  .rname:hover,.rmost:hover{border-color:var(--gold-line)}
+  .rname:focus,.rmost:focus{border-color:var(--gold-l); box-shadow:0 0 0 2px rgba(212,175,55,.14)}
+  .rname.has{border-color:var(--gold-line)}
+  .rmeta{min-width:0; font-size:9.5px; font-weight:700; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .rrow.filled .rmeta{color:var(--gold-l)}
+  .roster-foot{display:flex; align-items:center; gap:8px; margin-top:11px; flex-wrap:wrap}
+  .roster-status{flex:1; min-width:0; font-size:10.5px; font-weight:600; color:var(--mut)}
+  .roster-foot .btn{height:28px}
+
   /* ── 반응형 ── */
   @media (max-width:1360px){
     .hud-top:has(#boWrap:not([hidden])) .bgm-name,
@@ -654,6 +709,7 @@
   }
   @media (max-width:760px){
     .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+    .roster-cols{grid-template-columns:1fr}
   }
   @media (max-width:640px){
     .hud-room,.hud-sep{display:none}
@@ -676,6 +732,11 @@
     .champ .cface{max-width:48px}
     .team{padding:8px 7px 6px}
     .tname{font-size:13px}
+    .rrow{grid-template-columns:30px minmax(0,1fr) minmax(0,1.3fr)}
+    .rmeta{display:none}
+    .roster-inner{padding:13px 11px 11px}
+    .turn-live .tl-cap{display:none}
+    .turn-live .tl-txt{font-size:11px}
     .slot.pick{height:46px; gap:5px; padding:3px 4px}
     .slot.pick .pico{width:34px; height:34px}
     .slot.pick .pname{font-size:11px}
@@ -823,6 +884,12 @@
       <aside class="team blue" id="bluePanel" aria-label="블루팀"></aside>
 
       <section class="center">
+        <div class="turn-live" id="turnLive" hidden aria-live="polite" data-spk="">
+          <span class="cap tl-cap">LIVE COMMENTARY</span>
+          <span class="tl-spk" id="turnLiveSpk">해설</span>
+          <span class="tl-txt" id="turnLiveTxt"></span>
+          <span class="tl-state" id="turnLiveState">LIVE</span>
+        </div>
         <div class="selbar" id="selBar" data-kind="ban">
           <div class="sel-info">
             <span class="cap">SELECTED CHAMPION</span>
@@ -949,6 +1016,12 @@
             <button type="button" class="lb-opt" data-lbtimer="off" aria-pressed="false">끄기</button>
           </div>
         </div>
+        <div class="lb-row">
+          <span class="lb-lbl">로스터</span>
+          <div class="lb-opts">
+            <button type="button" class="lb-opt" id="lbRosterBtn"><b>5인 로스터 설정</b><small id="lbRosterSummary">블루 · 레드 선수 선택</small></button>
+          </div>
+        </div>
         <button type="button" class="btn accent lb-start" id="lobbyStart">바로 시작</button>
       </section>
       <section class="lb-card dim">
@@ -958,6 +1031,28 @@
         <button type="button" class="btn lb-resume" id="lobbyResume">이어서 진행</button>
       </section>
     </div>
+  </div>
+</div>
+
+<!-- 로스터 설정 — 블루 5인 · 레드 5인 (탑 · 정글 · 미드 · 원딜 · 서폿) -->
+<div class="roster" id="rosterModal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="rosterTitle">
+  <div class="roster-inner">
+    <div class="roster-head">
+      <span class="cap">TEAM ROSTER</span>
+      <h2 id="rosterTitle">로스터 설정</h2>
+      <span class="roster-sub">선수 이름을 고르면 주포지션과 모스트 챔피언이 따라옵니다. 첫 번째 모스트가 시그니처.</span>
+      <button type="button" class="ibtn roster-x" id="rosterClose" aria-label="닫기" title="닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="roster-cols" id="rosterCols"></div>
+    <div class="roster-foot">
+      <span class="roster-status" id="rosterStatus">클랜 명단 불러오는 중…</span>
+      <button type="button" class="btn sm danger" id="rosterClear">로스터 비우기</button>
+      <button type="button" class="btn sm accent" id="rosterApply">적용</button>
+    </div>
+    <datalist id="rosterClanList"></datalist>
+    <datalist id="rosterChampList"></datalist>
   </div>
 </div>
 
@@ -972,6 +1067,8 @@ var CDN = 'https://ddragon.leagueoflegends.com/cdn';
 var FALLBACK_VER = '16.24.1';
 var TURN_SEC = 30;
 var CUTIN_MS = 1400;
+var TURN_TIMEOUT_MS = 4500;        /* 매 턴 실시간 해설(mode:turn) 타임아웃 — 넘으면 기존 로컬 해설로 조용히 폴백 */
+var ROSTER_POS = ['탑', '정글', '미드', '원딜', '서폿'];
 
 /* 챔피언 폴백 표 [DDragon id, 한국어 이름, key, 라인(0탑 1정글 2미드 3원딜 4서폿)] — DDragon 조회 실패 시에도 동작 */
 var CHAMPS_FALLBACK = [
@@ -1455,7 +1552,9 @@ var CAST = {
   armed: false, blocked: false, armedTask: null, playSeq: 0,
   audio: null,
   /* 봇 실시간 해설 프록시 상태 — seq 로 늦게 온 응답을 버린다 */
-  commentary: { seq: 0, ctrl: null, status: 'idle', active: -1, analyst: '', lines: [], payload: null }
+  commentary: { seq: 0, ctrl: null, status: 'idle', active: -1, analyst: '', lines: [], payload: null },
+  /* 매 턴 실시간 해설(mode:turn) 상태 */
+  turn: { seq: 0, ctrl: null, timer: null, status: 'idle', speaker: '', text: '', payload: null, live: false, spkIdx: 0 }
 };
 function castAudio(){
   if (CAST.audio) return CAST.audio;
@@ -1658,6 +1757,7 @@ function castAdvance(){
 function castFinish(){
   CAST.playing = false; CAST.current = null; CAST.queue = [];
   CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
+  if (CAST.turn.live){ CAST.turn.live = false; CAST.turn.status = 'done'; turnTickerLive(false); }
   if (CAST.commentary.status === 'playing'){ CAST.commentary.status = 'done'; commentarySubtitleEnd(); }
   bgmDuck(1);
   syncCastUI();
@@ -1668,6 +1768,7 @@ function castStop(){
   if (CAST.audio){ try { CAST.audio.pause(); CAST.audio.currentTime = 0; } catch(e){} }
   CAST.playing = false; CAST.queue = []; CAST.pending = null;
   CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
+  castTurnCancel();
   commentaryCancel();
   bgmDuck(1);
   syncCastUI();
@@ -1755,11 +1856,12 @@ function commentaryCancel(){
 }
 /* 완료 상태가 풀리면(되돌리기·초기화·다음 세트) 대기 중 요청 취소 + 자막 내림 + 프록시 해설만 정리 */
 function castCommentaryDrop(){
-  var wasProxy = (CAST.commentary.status === 'playing') || !!(CAST.current && CAST.current.isProxy);
+  var wasClose = (CAST.commentary.status === 'playing') || !!(CAST.current && CAST.current.isProxy && !CAST.current.isTurn);
+  castTurnCancel();
   commentaryCancel();
-  if (!wasProxy) return;
+  if (!wasClose) return;
   CAST.queue = CAST.queue.filter(function(t){ return !(t.item && t.item.isProxy); });
-  if (CAST.current && CAST.current.isProxy){
+  if (CAST.current && CAST.current.isProxy && !CAST.current.isTurn){
     if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} }
     CAST.current = null; CAST.playing = false;
     CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
@@ -1822,6 +1924,8 @@ function castCloseLocal(){
 function castCommentaryStart(){
   var c = CAST.commentary;
   if (c.status === 'loading' || c.status === 'playing') return true;
+  /* 20턴 완료 — 진행 중인 턴 해설 요청/오디오/티커 정리 후 3단 마무리로 넘어간다 */
+  castTurnCancel();
   /* 새 완료 이벤트 — 이전 요청·자막 정리 */
   c.seq++;
   if (c.ctrl){ try { c.ctrl.abort(); } catch(e){} c.ctrl = null; }
@@ -1869,6 +1973,188 @@ function castCommentaryStart(){
     });
   } catch(e){
     if (settle()){ c.ctrl = null; castFallbackLocal(seq); }
+  }
+  return true;
+}
+
+/* ══════════════════ 매 턴 실시간 해설 (mode:turn) — 챔피언·선수별 한 줄 + 1줄 티커 ══════════════════ */
+var CAST_TURN_SPEAKERS = ['hee', 'gyeoul', 'ari'];
+function turnTimeoutMs(){
+  var o = (typeof window !== 'undefined') ? window.BANPICK_TURN_TIMEOUT : null;
+  var n = +o;
+  return (o != null && isFinite(n) && n > 0) ? n : TURN_TIMEOUT_MS;
+}
+function turnTickerShow(spk, text, live){
+  var box = $('#turnLive'); if (!box) return;
+  var sp = $('#turnLiveSpk'), tx = $('#turnLiveTxt'), st = $('#turnLiveState');
+  box.setAttribute('data-spk', spk || '');
+  if (sp) sp.textContent = CAST_SPK_KO[spk] || spk || '해설';
+  if (tx){ tx.textContent = text || ''; tx.title = text || ''; }
+  if (st) st.textContent = live ? 'LIVE' : 'END';
+  box.hidden = false;
+  box.classList.toggle('live', !!live);
+}
+function turnTickerLive(live){
+  var box = $('#turnLive'); if (!box || box.hidden) return;
+  box.classList.toggle('live', !!live);
+  var st = $('#turnLiveState'); if (st) st.textContent = live ? 'LIVE' : 'END';
+}
+function turnTickerHide(){
+  var box = $('#turnLive'); if (!box) return;
+  box.hidden = true; box.classList.remove('live'); box.setAttribute('data-spk', '');
+  var tx = $('#turnLiveTxt'); if (tx){ tx.textContent = ''; tx.removeAttribute('title'); }
+  var sp = $('#turnLiveSpk'); if (sp) sp.textContent = '해설';
+}
+/* 진행 중인 턴 해설 요청·오디오·티커 정리 */
+function castTurnCancel(){
+  var t = CAST.turn;
+  t.seq++;
+  if (t.ctrl){ try { t.ctrl.abort(); } catch(e){} t.ctrl = null; }
+  if (t.timer){ clearTimeout(t.timer); t.timer = null; }
+  t.status = 'idle'; t.text = ''; t.payload = null; t.live = false;
+  turnTickerHide();
+  if (CAST.current && CAST.current.isTurn){
+    if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} }
+    CAST.current = null; CAST.playing = false; CAST.queue = [];
+    CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
+    bgmDuck(1); syncCastUI();
+  }
+}
+function turnNextSpeaker(){
+  var t = CAST.turn;
+  var last = CAST.lastSpeaker || '';
+  var start = t.spkIdx || 0;
+  for (var k=0;k<CAST_TURN_SPEAKERS.length;k++){
+    var sp = CAST_TURN_SPEAKERS[(start + k) % CAST_TURN_SPEAKERS.length];
+    if (sp !== last){ t.spkIdx = (start + k + 1) % CAST_TURN_SPEAKERS.length; return sp; }
+  }
+  return 'hee';
+}
+function turnRecentChampions(tiBefore){
+  var st = curSet(), names = [];
+  for (var i=0;i<SEQ.length && i<tiBefore;i++){
+    var t = SEQ[i];
+    var cid = t.k === 'pick' ? st.picks[t.s][t.i] : st.bans[t.s][t.i];
+    if (cid) names.push(nameOf(cid));
+  }
+  return names.slice(-5);
+}
+function turnPayload(target, id, tiBefore){
+  var side = target.side, kind = target.type === 'ban' ? 'ban' : 'pick';
+  var opp = side === 'blue' ? 'red' : 'blue';
+  var champ = nameOf(id);
+  var role = castRoleOf(id) || '';
+  var searchSide = kind === 'ban' ? opp : side;     /* 밴은 상대 팀 선수, 픽은 자기 팀 선수의 모스트·시그니처에서 찾는다 */
+  var m = rosterMatch(searchSide, champ);
+  var payload = {
+    mode: 'turn',
+    action: kind,
+    champion: String(champ || '').slice(0, 20),
+    role: role,
+    team: String(sideLabel(side) || '').slice(0, 20),
+    opponent: String(sideLabel(opp) || '').slice(0, 20),
+    playerName: '',
+    isSignature: false,
+    remainingMost: null,
+    mostRole: '',
+    recentChampions: turnRecentChampions(tiBefore),
+    turnNumber: Math.max(1, Math.min(20, (tiBefore >= 0 ? tiBefore : 0) + 1)),
+    speaker: turnNextSpeaker()
+  };
+  if (m){
+    payload.playerName = String(m.name || '').slice(0, 20);
+    payload.isSignature = (m.champIdx === 0);
+    var used = rosterUsedNames();
+    var rem = 0;
+    for (var j=0;j<m.champs.length;j++){ if (!used[normChampKey(m.champs[j])]) rem++; }
+    payload.remainingMost = Math.max(0, Math.min(99, rem));
+    payload.mostRole = String(CAST_ROLE_KO[role] || '').slice(0, 20);
+  }
+  return payload;
+}
+function castTurnAccept(j, seq){
+  var t = CAST.turn;
+  if (seq != null && seq !== t.seq) return false;
+  if (!j || j.ok !== true) return false;
+  if (!j.source || j.source === 'template_only') return false;
+  var segs = j.segments;
+  if (!Array.isArray(segs) || segs.length < 1) return false;
+  var s = segs[0];
+  if (!s || typeof s !== 'object') return false;
+  if (typeof s.text !== 'string' || !s.text.trim()) return false;
+  if (typeof s.audio_b64 !== 'string' || !s.audio_b64) return false;
+  var spk = String(s.speaker || '').trim() || t.speaker || 'hee';
+  var mime = (typeof s.mime === 'string' && /^audio\//i.test(s.mime)) ? s.mime : 'audio/mpeg';
+  var item = {
+    id: 'turn_live_1', cue: 'turn', kind: 'turn', speaker: spk, text: s.text.trim(), file: '',
+    isProxy: true, isTurn: true, url: 'data:' + mime + ';base64,' + s.audio_b64
+  };
+  t.status = 'playing'; t.speaker = spk; t.text = item.text; t.live = true;
+  turnTickerShow(spk, item.text, true);
+  CAST.queue = []; CAST.retryError = 0;
+  return castPlayTask({ cue: 'turn', id: item.id, item: item, opts: {} });
+}
+function castTurnFallback(seq, target, id, tiBefore){
+  var t = CAST.turn;
+  if (seq != null && seq !== t.seq) return false;
+  t.ctrl = null; t.status = 'fallback'; t.text = ''; t.live = false;
+  if (t.timer){ clearTimeout(t.timer); t.timer = null; }
+  turnTickerHide();
+  /* 기존 103개 로컬 해설 팩으로 즉시 폴백 */
+  return castSay(castCueForPlace(target, tiBefore), { side: target.side, champId: id, champName: nameOf(id) });
+}
+function castTurnSay(target, id, tiBefore){
+  if (!CAST.on || !target) return false;
+  var t = CAST.turn, c = CAST.commentary;
+  /* 새 턴 — 이전 턴 요청 취소 · 재생 중이던 턴 해설 정지 */
+  t.seq++;
+  if (t.ctrl){ try { t.ctrl.abort(); } catch(e){} t.ctrl = null; }
+  if (t.timer){ clearTimeout(t.timer); t.timer = null; }
+  if (CAST.current && CAST.current.isTurn){
+    if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} }
+    CAST.current = null; CAST.playing = false;
+    bgmDuck(1); syncCastUI();
+  }
+  if (c.status === 'loading' || c.status === 'playing') return false;   /* 3단 마무리 진행 중이면 턴 해설 생략 */
+  CAST.queue = [];
+  var payload = null;
+  try { payload = turnPayload(target, id, tiBefore); } catch(e){ payload = null; }
+  var seq = t.seq;
+  if (!payload || typeof fetch !== 'function') return castTurnFallback(null, target, id, tiBefore);
+  t.payload = payload; t.speaker = payload.speaker; t.status = 'loading'; t.text = ''; t.live = false;
+  turnTickerLive(false);
+  var ctl = null;
+  try { ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null; } catch(e){ ctl = null; }
+  t.ctrl = ctl;
+  var settled = false;
+  function settle(){ if (settled) return false; settled = true; if (t.timer){ clearTimeout(t.timer); t.timer = null; } return seq === t.seq; }
+  t.timer = setTimeout(function(){
+    if (settled) return; settled = true; t.timer = null;
+    if (ctl){ try { ctl.abort(); } catch(e){} }
+    if (seq !== t.seq) return;
+    castTurnFallback(seq, target, id, tiBefore);
+  }, turnTimeoutMs());
+  try {
+    fetch(commentaryEndpoint(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      signal: ctl ? ctl.signal : undefined
+    }).then(function(r){
+      if (!r || !r.ok) throw new Error('http ' + (r ? r.status : 0));
+      return r.json();
+    }).then(function(j){
+      if (!settle()) return;
+      t.ctrl = null;
+      if (!castTurnAccept(j, seq)) castTurnFallback(seq, target, id, tiBefore);
+    }).catch(function(){
+      if (!settle()) return;
+      t.ctrl = null;
+      castTurnFallback(seq, target, id, tiBefore);
+    });
+  } catch(e){
+    if (settle()){ t.ctrl = null; castTurnFallback(seq, target, id, tiBefore); }
   }
   return true;
 }
@@ -2012,6 +2298,7 @@ function emptySet(){
 var S = {
   mode:'normal', bo:1, cur:0, free:false,
   teams:{ blue:{name:'블루팀', score:0}, red:{name:'레드팀', score:0} },
+  roster: emptyRoster(),
   sets:[emptySet()],
   sel:null, preview:null
 };
@@ -2020,6 +2307,210 @@ var CHAMPS = [], BY_ID = new Map(), VER = FALLBACK_VER;
 var filterRole = 'all', q = '';
 
 function curSet(){ return S.sets[S.cur]; }
+
+/* ══════════════════ 5인 로스터 (블루·레드 × 탑·정글·미드·원딜·서폿) ══════════════════ */
+var CLAN = { loaded: false, loading: false, error: false, list: [], byKey: {} };
+var ROSTER_MOST = (function(){
+  try { var j = JSON.parse(lsGet('sqgg_bp_roster_most', '{}')); return (j && typeof j === 'object' && !Array.isArray(j)) ? j : {}; } catch(e){ return {}; }
+})();
+function emptyRoster(){ return { blue:[null,null,null,null,null], red:[null,null,null,null,null] }; }
+function normNick(s){ return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+function normChampKey(s){ return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+function cleanChamps(arr){
+  var out = [];
+  (arr || []).forEach(function(x){
+    var s = String(x == null ? '' : x).trim().slice(0, 20);
+    if (!s) return;
+    if (out.some(function(y){ return normChampKey(y) === normChampKey(s); })) return;
+    if (out.length < 5) out.push(s);
+  });
+  return out;
+}
+function parseMost(str){ return cleanChamps(String(str || '').split(/[,\uff0c/\u00b7\u3001]+/)); }
+function rosterHasAny(){
+  if (!S.roster) return false;
+  return ['blue', 'red'].some(function(side){
+    return (S.roster[side] || []).some(function(e){ return !!(e && (e.name || (e.champs && e.champs.length))); });
+  });
+}
+function rosterSaveMost(key, champs){
+  if (!key) return;
+  if (champs && champs.length) ROSTER_MOST[key] = champs.slice(0, 5);
+  else delete ROSTER_MOST[key];
+  try { lsSet('sqgg_bp_roster_most', JSON.stringify(ROSTER_MOST)); } catch(e){}
+}
+/* 선수의 모스트·시그니처 목록 — 저장된 매핑 → 시그니처 음성 팩 순으로 자동 매핑 */
+function playerRoster(name){
+  var key = normNick(name);
+  if (!key) return [];
+  if (ROSTER_MOST[key] && ROSTER_MOST[key].length) return cleanChamps(ROSTER_MOST[key]);
+  var sig = [];
+  (CAST.sigs || []).forEach(function(it){ if (it.player && normNick(it.player) === key) sig.push(it.champ); });
+  return cleanChamps(sig);
+}
+function rosterMatch(side, champName){
+  var arr = S.roster && S.roster[side];
+  if (!arr) return null;
+  var key = normChampKey(champName);
+  if (!key) return null;
+  for (var i=0;i<5;i++){
+    var e = arr[i];
+    if (!e || !e.name) continue;
+    var cs = e.champs || [];
+    for (var j=0;j<cs.length;j++){
+      if (normChampKey(cs[j]) === key) return { side: side, idx: i, name: e.name, champs: cs.slice(), champIdx: j };
+    }
+  }
+  return null;
+}
+function rosterUsedNames(){
+  var st = curSet(), out = {};
+  ['blue', 'red'].forEach(function(side){
+    st.bans[side].forEach(function(id){ if (id) out[normChampKey(nameOf(id))] = 1; });
+    st.picks[side].forEach(function(id){ if (id) out[normChampKey(nameOf(id))] = 1; });
+  });
+  return out;
+}
+function clanLookup(name){ return CLAN.byKey[normNick(name)] || null; }
+function setRosterSlot(side, idx, name, champs){
+  name = String(name || '').trim().slice(0, 20);
+  champs = cleanChamps(champs);
+  S.roster[side][idx] = (name || champs.length) ? { name: name, champs: champs } : null;
+  if (name && champs.length) rosterSaveMost(normNick(name), champs);
+}
+function loadClanList(){
+  if (CLAN.loaded || CLAN.loading || typeof fetch !== 'function') return;
+  CLAN.loading = true;
+  fetch('data/auctions.json', { cache: 'force-cache' }).then(function(r){
+    if (!r || !r.ok) throw new Error('http ' + (r ? r.status : 0));
+    return r.json();
+  }).then(function(j){
+    var map = {}, arr = [];
+    var auctions = (j && Array.isArray(j.auctions)) ? j.auctions : [];
+    /* data/auctions.json — 경매 회차별 teams[].players[] (name·pos·tier). 최신 회차가 배열 앞. */
+    for (var ai=0; ai<auctions.length; ai++){
+      var teams = (auctions[ai] && Array.isArray(auctions[ai].teams)) ? auctions[ai].teams : [];
+      for (var ti=0; ti<teams.length; ti++){
+        var ps = (teams[ti] && Array.isArray(teams[ti].players)) ? teams[ti].players : [];
+        for (var pi=0; pi<ps.length; pi++){
+          var p = ps[pi] || {};
+          var nm = String(p.name || '').trim();
+          if (!nm) continue;
+          var k = normNick(nm);
+          var rec = map[k];
+          if (!rec){ rec = map[k] = { key: k, name: nm, count: 0, forms: {}, posCount: {}, pos: '', tier: '' }; arr.push(rec); }
+          rec.count++;
+          rec.forms[nm] = (rec.forms[nm] || 0) + 1;
+          var pos = String(p.pos || '').trim();
+          if (pos) rec.posCount[pos] = (rec.posCount[pos] || 0) + 1;
+          if (!rec.tier && p.tier) rec.tier = String(p.tier);
+        }
+      }
+    }
+    arr.forEach(function(rec){
+      var best = '', bc = -1;
+      Object.keys(rec.forms).forEach(function(f){ if (rec.forms[f] > bc){ bc = rec.forms[f]; best = f; } });
+      rec.name = best || rec.name;
+      var bp = '', pc = -1;
+      Object.keys(rec.posCount).forEach(function(ps){ if (rec.posCount[ps] > pc){ pc = rec.posCount[ps]; bp = ps; } });
+      rec.pos = bp;
+      delete rec.forms; delete rec.posCount;
+    });
+    arr.sort(function(a, b){ return b.count - a.count || a.name.localeCompare(b.name, 'ko'); });
+    CLAN.list = arr; CLAN.byKey = map; CLAN.loaded = true; CLAN.loading = false; CLAN.error = false;
+    fillClanDatalist(); rosterSyncInputs();
+  }).catch(function(){
+    CLAN.loading = false; CLAN.error = true;
+    fillClanDatalist(); rosterSyncInputs();
+  });
+}
+function fillClanDatalist(){
+  var dl = $('#rosterClanList'); if (!dl) return;
+  dl.innerHTML = (CLAN.list || []).map(function(rec){
+    var lb = [rec.pos, rec.tier].filter(Boolean).join(' · ');
+    return '<option value="' + esc(rec.name) + '" label="' + esc(lb) + '"></option>';
+  }).join('');
+}
+function fillChampDatalist(){
+  var dl = $('#rosterChampList'); if (!dl) return;
+  dl.innerHTML = CHAMPS.map(function(c){ return '<option value="' + esc(c.name) + '"></option>'; }).join('');
+}
+function rosterRowsHTML(side){
+  var nm = SIDE_KO[side], EN = SIDE_EN[side];
+  var html = '';
+  html += '<section class="rteam ' + side + '" data-side="' + side + '">';
+  html += '  <div class="rteam-head"><span class="cap">' + EN + '</span><strong>' + nm + '팀</strong><span class="rteam-count" id="rosterCount_' + side + '">0 / 5</span></div>';
+  html += '  <div class="rteam-rows">';
+  for (var i=0;i<5;i++){
+    html += '<div class="rrow" data-side="' + side + '" data-idx="' + i + '">'
+      + '<span class="rpos">' + ROSTER_POS[i] + '</span>'
+      + '<input class="rname" type="text" list="rosterClanList" maxlength="20" autocomplete="off" spellcheck="false" placeholder="선수 이름" aria-label="' + nm + '팀 ' + ROSTER_POS[i] + ' 선수 이름" />'
+      + '<span class="rmeta" aria-hidden="true"></span>'
+      + '<input class="rmost" type="text" list="rosterChampList" maxlength="80" autocomplete="off" spellcheck="false" placeholder="모스트 챔프 — 콤마 구분 (첫째 = 시그니처)" aria-label="' + nm + '팀 ' + ROSTER_POS[i] + ' 모스트 챔피언" />'
+      + '</div>';
+  }
+  html += '  </div>';
+  html += '</section>';
+  return html;
+}
+function isRosterOpen(){ var el = $('#rosterModal'); return !!(el && !el.hidden); }
+function rosterSyncInputs(){
+  if (!isRosterOpen()) return;
+  ['blue', 'red'].forEach(function(side){
+    for (var i=0;i<5;i++){
+      var row = document.querySelector('.rrow[data-side="' + side + '"][data-idx="' + i + '"]');
+      if (!row) continue;
+      var e = S.roster[side][i];
+      var ni = row.querySelector('.rname'), mi = row.querySelector('.rmost'), me = row.querySelector('.rmeta');
+      var nm = e ? (e.name || '') : '';
+      if (document.activeElement !== ni && ni.value !== nm) ni.value = nm;
+      var ms = e ? (e.champs || []).join(', ') : '';
+      if (document.activeElement !== mi && mi.value !== ms) mi.value = ms;
+      var rec = nm ? clanLookup(nm) : null;
+      if (me) me.textContent = rec ? ([rec.pos, rec.tier].filter(Boolean).join(' · ') || '클랜원') : (nm ? '직접 입력' : '');
+      ni.classList.toggle('has', !!nm);
+      mi.classList.toggle('has', !!(e && e.champs && e.champs.length));
+      row.classList.toggle('filled', !!(e && (e.name || (e.champs && e.champs.length))));
+      if (rec) ni.title = [rec.pos, rec.tier].filter(Boolean).join(' · ') + ' · ' + rec.count + '회';
+      else ni.removeAttribute('title');
+    }
+    var cnt = (S.roster[side] || []).filter(function(e){ return !!(e && e.name); }).length;
+    var ce = document.getElementById('rosterCount_' + side);
+    if (ce) ce.textContent = cnt + ' / 5';
+  });
+  var stat = $('#rosterStatus');
+  if (stat){
+    if (CLAN.loaded) stat.textContent = '클랜원 ' + CLAN.list.length + '명 자동완성 — 목록에 없으면 직접 입력하세요. 모스트는 콤마로 구분(첫 번째 = 시그니처)';
+    else if (CLAN.error) stat.textContent = '클랜 명단을 불러오지 못했습니다 — 직접 입력 모드로 동작합니다';
+    else stat.textContent = '클랜 명단 불러오는 중…';
+  }
+  renderRosterSummary();
+}
+function renderRosterSummary(){
+  var el = $('#lbRosterSummary'); if (!el) return;
+  var b = (S.roster.blue || []).filter(function(e){ return !!(e && e.name); }).length;
+  var r = (S.roster.red || []).filter(function(e){ return !!(e && e.name); }).length;
+  el.textContent = (b || r) ? ('블루 ' + b + ' / 5 · 레드 ' + r + ' / 5 선수 선택됨') : '블루 · 레드 선수 선택';
+}
+function openRoster(){
+  closeCutin();
+  loadClanList();
+  fillClanDatalist();
+  var el = $('#rosterModal'); if (!el) return;
+  el.hidden = false; el.setAttribute('aria-hidden', 'false');
+  rosterSyncInputs();
+}
+function closeRoster(){
+  var el = $('#rosterModal'); if (!el) return;
+  el.hidden = true; el.setAttribute('aria-hidden', 'true');
+  renderLobby();
+}
+function clearRoster(){
+  S.roster = emptyRoster();
+  renderAll();
+  rosterSyncInputs();
+  toast('로스터를 비웠습니다');
+}
 function isComplete(){
   var st = curSet();
   for (var i=0;i<5;i++){ if (!st.picks.blue[i] || !st.picks.red[i]) return false; }
@@ -2221,7 +2712,8 @@ function isPristine(){
   var anySkip = st.skips.blue.some(Boolean) || st.skips.red.some(Boolean);
   return S.cur === 0 && S.sets.length === 1 && !anyFill && !anySkip && !st.winner && S.mode === 'normal' && S.bo === 1 && !S.free
     && S.teams.blue.score === 0 && S.teams.red.score === 0
-    && S.teams.blue.name === '블루팀' && S.teams.red.name === '레드팀';
+    && S.teams.blue.name === '블루팀' && S.teams.red.name === '레드팀'
+    && !rosterHasAny();
 }
 function b64enc(str){
   var bytes = new TextEncoder().encode(str), bin = '';
@@ -2251,6 +2743,13 @@ function encodeState(){
       return o;
     })
   };
+  if (rosterHasAny()){
+    payload.r = ['blue', 'red'].map(function(side){
+      return (S.roster[side] || []).map(function(e){
+        return e ? { n: String(e.name || '').slice(0, 20), c: (e.champs || []).slice(0, 5) } : null;
+      });
+    });
+  }
   return b64enc(JSON.stringify(payload));
 }
 function decodeState(enc){
@@ -2285,7 +2784,21 @@ function decodeState(enc){
   });
   if (!sets.length) return null;
   var cur = Math.max(0, Math.min(sets.length - 1, parseInt(o.cur, 10) || 0));
-  return { mode:mode, bo:bo, cur:cur, free:!!o.free, teams:teams, sets:sets };
+  var roster = emptyRoster();
+  if (Array.isArray(o.r)){
+    ['blue', 'red'].forEach(function(side, si){
+      var rr = o.r[si];
+      if (!Array.isArray(rr)) return;
+      for (var i=0;i<5;i++){
+        var e = rr[i];
+        if (!e || typeof e !== 'object') continue;
+        var rnm = String(e.n || '').trim().slice(0, 20);
+        var rch = cleanChamps(Array.isArray(e.c) ? e.c.map(String) : []);
+        if (rnm || rch.length) roster[side][i] = { name: rnm, champs: rch };
+      }
+    });
+  }
+  return { mode:mode, bo:bo, cur:cur, free:!!o.free, teams:teams, sets:sets, roster:roster };
 }
 function restoreFromHash(){
   var m = /[#&]b=([A-Za-z0-9_-]+)/.exec(location.hash || '');
@@ -2295,6 +2808,7 @@ function restoreFromHash(){
     if (!d) return false;
     S.mode = d.mode; S.bo = d.bo; S.cur = d.cur; S.free = d.free;
     S.teams = d.teams; S.sets = d.sets; S.sel = null; S.preview = null;
+    S.roster = d.roster || emptyRoster();
     hist = [];
     var st = curSet();
     SEQ.forEach(function(t){
@@ -2331,7 +2845,7 @@ function teamHTML(side){
   var nm = SIDE_KO[side], EN = SIDE_EN[side];
   var html = '';
   html += '<div class="team-top">';
-  html += '  <span class="cap">' + EN + '</span>';
+  html += '  <div class="team-caprow"><span class="cap">' + EN + '</span><button type="button" class="rost-btn" data-roster-open="' + side + '" title="' + nm + '팀 5인 로스터 설정" aria-label="' + nm + '팀 로스터 설정">로스터 설정</button></div>';
   html += '  <div class="thead">';
   html += '    <input class="tname" id="' + side + 'Name" data-side="' + side + '" maxlength="14" aria-label="' + nm + '팀 이름" autocomplete="off" spellcheck="false" />';
   html += '    <div class="scorebox" aria-label="' + nm + '팀 시리즈 스코어">';
@@ -2351,7 +2865,7 @@ function teamHTML(side){
   html += '</div>';
   html += '<div class="picklist">';
   for (var j=0;j<5;j++){
-    html += '<div class="slot pick" data-side="' + side + '" data-type="pick" data-idx="' + j + '" role="button" tabindex="0" aria-label="' + nm + '팀 픽 ' + (j+1) + '"><span class="pnum">P' + (j+1) + '</span><span class="pmeta"><span class="pname">—</span><span class="pstat">선택 중...</span></span><span class="pico"><img alt="" width="42" height="42" /></span></div>';
+    html += '<div class="slot pick" data-side="' + side + '" data-type="pick" data-idx="' + j + '" role="button" tabindex="0" aria-label="' + nm + '팀 픽 ' + (j+1) + '"><span class="pnum">P' + (j+1) + '</span><span class="pmeta"><span class="pname">—</span><span class="pplayer"></span><span class="pstat">선택 중...</span></span><span class="pico"><img alt="" width="42" height="42" /></span></div>';
   }
   html += '</div>';
   html += '<div class="team-foot"><span class="locknote" id="' + side + 'LockNote"></span></div>';
@@ -2412,6 +2926,11 @@ function syncSlots(){
       p.classList.toggle('active', !!active && active.k === 'pick' && active.s === side && active.i === i);
       p.classList.toggle('sel', !!S.sel && S.sel.side === side && S.sel.type === 'pick' && S.sel.idx === i);
       var img = p.querySelector('img'), pico = p.querySelector('.pico'), nmEl = p.querySelector('.pname');
+      var re = S.roster[side][i];
+      var plEl = p.querySelector('.pplayer');
+      var plName = (re && re.name) ? re.name : '';
+      if (plEl) plEl.textContent = plName;
+      p.classList.toggle('has-player', !!plName);
       if (id){
         var url = champImg(id);
         if (img.getAttribute('src') !== url){ img.setAttribute('src', url); pico.classList.remove('noimg'); }
@@ -2799,8 +3318,10 @@ function renderLobby(){
       '<div class="lb-kv"><span>RULE</span><b>' + esc(S.mode === 'fearless' ? ('하드 피어리스 · Bo' + S.bo) : '표준 · Bo1') + '</b></div>'
       + '<div class="lb-kv"><span>SET</span><b>' + (S.cur + 1) + ' / ' + S.bo + ' · ' + done + ' / 20턴</b></div>'
       + '<div class="lb-kv"><span>SCORE</span><b>' + esc(sideLabel('blue')) + ' ' + S.teams.blue.score + ' : ' + S.teams.red.score + ' ' + esc(sideLabel('red')) + '</b></div>'
+      + '<div class="lb-kv"><span>ROSTER</span><b>블루 ' + (S.roster.blue || []).filter(function(e){ return !!(e && e.name); }).length + ' / 5 · 레드 ' + (S.roster.red || []).filter(function(e){ return !!(e && e.name); }).length + ' / 5</b></div>'
       + '<div class="lb-kv"><span>LINK</span><b>주소 링크로 이 상태를 그대로 공유</b></div>';
   }
+  renderRosterSummary();
 }
 function lobbyStart(){
   if (lobbySel.mode !== S.mode) setMode(lobbySel.mode);
@@ -2861,7 +3382,10 @@ function placeChamp(id){
   if (slot){ slot.classList.add('pop'); setTimeout(function(){ slot.classList.remove('pop'); }, 520); }
   sfx(target.type === 'ban' ? 'ban' : 'pick');
   showCutin(target.side, target.type, id, target.idx);
-  if (!S.free) castSay(castCueForPlace(target, tiBefore), { side: target.side, champId: id, champName: nameOf(id) });
+  if (!S.free){
+    if (!wasComplete && isComplete()) castSay(castCueForPlace(target, tiBefore), { side: target.side, champId: id, champName: nameOf(id) });   /* 20번째 픽 — 로컬 픽 멘트 뒤 완료 3단 마무리 */
+    else castTurnSay(target, id, tiBefore);
+  }
   if (!wasComplete && isComplete()) onComplete();
 }
 
@@ -2947,6 +3471,7 @@ function startOver(silent){
 function swapSides(){
   closeCutin();
   var t = S.teams.blue; S.teams.blue = S.teams.red; S.teams.red = t;
+  var rt = S.roster.blue; S.roster.blue = S.roster.red; S.roster.red = rt;
   S.sets.forEach(function(st){
     var bp = st.picks.blue; st.picks.blue = st.picks.red; st.picks.red = bp;
     var bb = st.bans.blue; st.bans.blue = st.bans.red; st.bans.red = bb;
@@ -3086,6 +3611,7 @@ document.addEventListener('click', function(e){
   if (t.closest('#cutin')){ e.preventDefault(); closeCutin(); return; }
   if (t.closest('#lobby')){
     if (t.closest('#lobbyClose') || t.closest('#lobbyResume') || t === $('#lobby')){ closeLobby(); return; }
+    if (t.closest('#lbRosterBtn')){ openRoster(); return; }
     var lm = t.closest('#lbMode .lb-opt');
     if (lm){ lobbySel.mode = lm.dataset.lbmode; if (lobbySel.mode === 'normal') lobbySel.bo = 1; renderLobby(); return; }
     var lb = t.closest('#lbBo .lb-opt');
@@ -3095,6 +3621,12 @@ document.addEventListener('click', function(e){
     if (t.closest('#lobbyStart')){ lobbyStart(); return; }
     return;
   }
+  if (t.closest('#rosterModal')){
+    if (t.closest('#rosterClose') || t.closest('#rosterApply') || t === $('#rosterModal')){ closeRoster(); return; }
+    if (t.closest('#rosterClear')){ clearRoster(); return; }
+    return;
+  }
+  if (t.closest('[data-roster-open]')){ openRoster(); return; }
   if (t.closest('#roomBtn')){ openLobby(); return; }
   if (t.closest('#bgmPlay')){ bgmToggle(); return; }
   if (t.closest('#bgmPrev')){ bgmStep(-1); return; }
@@ -3143,6 +3675,7 @@ document.addEventListener('focusin', function(e){
 document.addEventListener('keydown', function(e){
   if (e.key === 'Escape'){
     if (isCutinOpen()){ closeCutin(); return; }
+    if (isRosterOpen()){ closeRoster(); return; }
     var lb = $('#lobby'); if (lb && !lb.hidden){ closeLobby(); return; }
   }
   if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -3161,6 +3694,34 @@ document.addEventListener('input', function(e){
     S.teams[side].name = inp.value.slice(0, 14);
     renderStatus(); renderResult(); renderLobby(); updateHash();
   }
+  var rn = e.target.closest && e.target.closest('#rosterModal .rname');
+  if (rn){
+    var rrow = rn.closest('.rrow'), rside = rrow.dataset.side, ridx = +rrow.dataset.idx;
+    var e0 = S.roster[rside][ridx] || { name: '', champs: [] };
+    e0.name = rn.value.trim().slice(0, 20);
+    if (e0.name && (!e0.champs || !e0.champs.length)){
+      var auto = playerRoster(e0.name);
+      if (auto.length){
+        e0.champs = auto.slice();
+        var mi0 = rrow.querySelector('.rmost');
+        if (mi0) mi0.value = auto.join(', ');
+      }
+    }
+    S.roster[rside][ridx] = (e0.name || (e0.champs && e0.champs.length)) ? e0 : null;
+    if (e0.name && e0.champs && e0.champs.length) rosterSaveMost(normNick(e0.name), e0.champs);
+    rosterSyncInputs(); renderAll();
+    return;
+  }
+  var rm = e.target.closest && e.target.closest('#rosterModal .rmost');
+  if (rm){
+    var rrow2 = rm.closest('.rrow'), rside2 = rrow2.dataset.side, ridx2 = +rrow2.dataset.idx;
+    var e2 = S.roster[rside2][ridx2] || { name: '', champs: [] };
+    e2.champs = parseMost(rm.value);
+    S.roster[rside2][ridx2] = (e2.name || e2.champs.length) ? e2 : null;
+    if (e2.name) rosterSaveMost(normNick(e2.name), e2.champs);
+    rosterSyncInputs(); renderAll();
+    return;
+  }
 });
 document.addEventListener('change', function(e){
   var inp = e.target.closest && e.target.closest('.tname');
@@ -3169,6 +3730,24 @@ document.addEventListener('change', function(e){
     var v = inp.value.trim().slice(0, 14) || (side === 'blue' ? '블루팀' : '레드팀');
     S.teams[side].name = v; inp.value = v;
     renderAll();
+  }
+  var rnc = e.target.closest && e.target.closest('#rosterModal .rname');
+  if (rnc){
+    var rrow3 = rnc.closest('.rrow'), rside3 = rrow3.dataset.side, ridx3 = +rrow3.dataset.idx;
+    var e3 = S.roster[rside3][ridx3] || { name: '', champs: [] };
+    var rec = clanLookup(rnc.value);
+    if (rec){
+      e3.name = rec.name; rnc.value = rec.name;
+      if (!e3.champs || !e3.champs.length){
+        var auto3 = playerRoster(rec.name);
+        if (auto3.length){ e3.champs = auto3.slice(); var mi3 = rrow3.querySelector('.rmost'); if (mi3) mi3.value = auto3.join(', '); }
+      }
+    } else {
+      e3.name = rnc.value.trim().slice(0, 20);
+    }
+    S.roster[rside3][ridx3] = (e3.name || (e3.champs && e3.champs.length)) ? e3 : null;
+    if (e3.name && e3.champs && e3.champs.length) rosterSaveMost(normNick(e3.name), e3.champs);
+    rosterSyncInputs(); renderAll();
   }
 });
 
@@ -3192,9 +3771,11 @@ window.addEventListener('hashchange', function(){
 (function init(){
   $('#bluePanel').innerHTML = teamHTML('blue');
   $('#redPanel').innerHTML = teamHTML('red');
+  var rc = $('#rosterCols');
+  if (rc) rc.innerHTML = rosterRowsHTML('blue') + rosterRowsHTML('red');
   renderChips();
   buildTimeline();
-  syncFxUI(); bgmInit(); castInit(); customSfxInit();
+  syncFxUI(); bgmInit(); castInit(); customSfxInit(); loadClanList();
   var qel = $('#q');
   qel.addEventListener('input', function(){
     q = qel.value;
@@ -3204,6 +3785,7 @@ window.addEventListener('hashchange', function(){
   loadChamps().then(function(){
     var pc = $('#patchChip'); if (pc) pc.textContent = '패치 ' + VER;
     buildGrid();
+    fillChampDatalist();
     if (!restoreFromHash()){
       timerReset(timer.on && !S.free);
     }
@@ -3270,7 +3852,18 @@ window.addEventListener('hashchange', function(){
       stop: castStop,
       audio: castAudio,
       commentary: function(){ var c = CAST.commentary; return { status: c.status, seq: c.seq, active: c.active, analyst: c.analyst, payload: c.payload ? JSON.parse(JSON.stringify(c.payload)) : null, lines: (c.lines || []).map(function(l){ return { speaker: l.speaker, text: l.text }; }) }; },
-      commentaryUrl: commentaryEndpoint
+      commentaryUrl: commentaryEndpoint,
+      turn: function(){ var t = CAST.turn; return { status: t.status, seq: t.seq, speaker: t.speaker, text: t.text, live: t.live, payload: t.payload ? JSON.parse(JSON.stringify(t.payload)) : null, timeout: turnTimeoutMs() }; }
+    },
+    roster: {
+      open: openRoster, close: closeRoster, isOpen: isRosterOpen,
+      get: function(){ return JSON.parse(JSON.stringify(S.roster)); },
+      set: function(side, idx, name, champs){ if (S.roster[side] && idx >= 0 && idx < 5){ setRosterSlot(side, idx, name, champs); renderAll(); rosterSyncInputs(); } },
+      clear: clearRoster,
+      clan: function(){ return { loaded: CLAN.loaded, error: CLAN.error, count: CLAN.list.length, list: CLAN.list.map(function(r){ return { name: r.name, pos: r.pos, tier: r.tier, count: r.count }; }) }; },
+      match: rosterMatch,
+      mostFor: playerRoster,
+      parseMost: parseMost
     },
     cutin: { visible: function(){ return isCutinOpen(); }, current: function(){ return cutinCur; }, close: closeCutin, duration: CUTIN_MS },
     lobby: { open: openLobby, close: closeLobby, isOpen: function(){ var lb = $('#lobby'); return !!(lb && !lb.hidden); } }
