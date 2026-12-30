@@ -1,0 +1,842 @@
+# -*- coding: utf-8 -*-
+"""실시간 경매(auction.html) 시험 — `python3 tests/web_auction_test.py`
+
+  S 정적 — 이모지 0 · 외부 스크립트/CDN 0 · 기본 API 베이스(봇 공개 베이스) · ?api=/?demo= · index.html 바로가기 링크
+  A 첫 화면(방 만들기) — 필수 입력·예시 채우기·빈 제출 오류·1280 넘침 0·콘솔 오류 0
+  B 방 생성 → 로컬 데모 폴백 — 진행자 화면·방 코드·초대 링크(관전/진행자/팀장별)·안내 배너
+  C 실시간 입찰 — 진행자 시작 → 팀장 +10 입찰 → 스나이핑 연장 → 최소 호가 거부 → 예산 초과 거부
+                   → 연속 입찰 방지 → 다른 팀 입찰 → 관전 화면 동기화
+  D 마감·유찰·되돌리기 — 낙찰(예산 차감·로스터) → 유찰 → 되돌리기 → 일시정지/재개
+  E 종료 — 결과 화면·결과 텍스트(이모지 0)·data/auctions.json 스키마 호환 JSON 다운로드 검증
+  F 1280 한 화면(현재 매물·입찰·팀 로스터) · 390 모바일 가로 넘침 0 (첫 화면·진행 중·완료)
+  L 봇 API 계약 모드 — PR #171 `/auction/*` 계약을 같은 모양·코드로 흔내 내는 스텁으로 방 생성·시작·입찰·서버 에러 매핑·마감·undo·pause·finish·export·없는 방 확인
+"""
+import json
+import os
+import re
+import sys
+import threading
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+PAGE = "/auction.html"
+API_BASE = "https://hth3thmujs.apps.bot-hosting.cloud"
+POS_OK = ("탑", "정글", "미드", "원딜", "서폿", "")
+
+EMO_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D\u2300-\u23FF\u2190-\u21FF\u2139]")
+EMO_JS = """() => {
+  const re = /[\\u{1F000}-\\u{1FAFF}\\u{2300}-\\u{23FF}\\u{2600}-\\u{27BF}\\u{2B00}-\\u{2BFF}\\u{FE0F}\\u{200D}\\u{2139}\\u{2190}-\\u{21FF}]/gu;
+  const out = [];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n; while (n = w.nextNode()) { if (n.parentElement && /SCRIPT|STYLE/.test(n.parentElement.tagName)) continue; const m = (n.nodeValue || '').match(re); if (m) out.push(n.nodeValue.trim().slice(0, 20)); }
+  const t = (document.title || '').match(re); if (t) out.push('TITLE:' + document.title);
+  return out;
+}"""
+
+fails = []
+
+
+def ok(cond, msg):
+    print(("  ok   " if cond else "  FAIL ") + msg)
+    if not cond:
+        fails.append(msg)
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def serve():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=ROOT))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, "http://127.0.0.1:%d" % srv.server_address[1]
+
+
+def no_overflow(pg):
+    return pg.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+def emoji_hits(pg):
+    return pg.evaluate(EMO_JS)
+
+
+def wait_state(pg, js, timeout=5000):
+    """AUCTION.state() 기준 조건이 참이 될 때까지 기다린다."""
+    pg.wait_for_function("() => { const s = AUCTION.state(); return !!(s && (" + js + ")); }", timeout=timeout)
+
+
+def fake_unready_api(ctx):
+    """봇 /auction/* 가 아직 배포되지 않았던 상태를 흉내 낸다 — 200 text/plain 'squad-bot ok' (JSON 아님) → 로컬 데모 폴백."""
+    def handler(route):
+        req = route.request
+        if "bot-hosting.cloud" in req.url:
+            route.fulfill(status=200, content_type="text/plain; charset=utf-8", body="squad-bot ok",
+                          headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
+                                   "Access-Control-Allow-Methods": "GET,POST,OPTIONS"})
+        else:
+            route.continue_()
+    ctx.route("**/*", handler)
+
+
+CORS_HDR = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Methods": "GET,POST,OPTIONS"}
+
+
+class FakeAuctionApi:
+    """봇 PR #171 `/auction/*` 계약(bot.py)을 같은 응답 모양·코드로 흔내 내는 라우트 스텁."""
+
+    def __init__(self):
+        self.rooms = {}
+        self.n = 0
+
+    @staticmethod
+    def _now():
+        return int(time.time() * 1000)
+
+    @staticmethod
+    def _iso_utc(ms):
+        return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(ms / 1000.0))
+
+    @staticmethod
+    def _pub(p):
+        return {"id": p.get("id", ""), "name": p.get("name", ""), "pos": p.get("pos", ""), "tier": p.get("tier", "")}
+
+    def _snap(self, r):
+        now = self._now()
+        cur = r["current"]
+        current = None
+        ends_at = None
+        if cur:
+            ends_at = cur["endsAt"]
+            current = {"player": self._pub(cur["player"]), "startedAt": cur["startedAt"], "endsAt": ends_at,
+                       "bidCount": cur["bidCount"], "extensions": cur["extensions"]}
+        if r["status"] == "paused":
+            remain = int(r["pausedRemainMs"] or 0)
+        elif r["status"] == "live" and ends_at is not None:
+            remain = max(0, int(ends_at) - now)
+        else:
+            remain = 0
+        teams = []
+        hcap = None
+        for t in r["teams"]:
+            if r["highestBid"] is not None and t["id"] == r["highestTeam"]:
+                hcap = t["captain"]
+            teams.append({"id": t["id"], "captain": t["captain"], "name": t["name"],
+                          "budget": r["budget"] - t["spent"], "spent": t["spent"],
+                          "players": [{"name": p["name"], "pos": p["pos"], "tier": p["tier"], "price": p["price"]} for p in t["players"]]})
+        return {
+            "ok": True, "roomId": r["id"], "name": r["name"], "status": r["status"], "seq": r["seq"],
+            "budget": r["budget"], "bidStep": r["bidStep"], "timerSec": r["timerSec"], "extendSec": r["extendSec"],
+            "current": current,
+            "highestBid": r["highestBid"] if current else None,
+            "highestCaptain": hcap if current else None,
+            "highestTeamId": (r["highestTeam"] if (current and r["highestBid"] is not None) else None),
+            "endsAt": ends_at, "remainingMs": remain,
+            "pausedRemainMs": (int(r["pausedRemainMs"] or 0) if r["status"] == "paused" else None),
+            "teams": teams,
+            "remaining": [self._pub(p) for p in r["remaining"]],
+            "passed": [self._pub(p) for p in r["passed"]],
+            "history": list(r["history"])[::-1],
+            "createdAt": r["createdAt"], "updatedAt": r["updatedAt"], "finishedAt": r["finishedAt"],
+        }
+
+    def _entry(self, r):
+        teams = []
+        for t in r["teams"]:
+            ps = sorted(t["players"], key=lambda p: -(p["price"] or 0))
+            teams.append({"captain": t["captain"], "name": t["name"] or t["captain"],
+                          "players": [{"name": p["name"], "pos": p["pos"], "tier": p["tier"], "price": p["price"], "pick": p.get("pick")} for p in ps]})
+        return {"id": r["id"], "sourceId": None, "name": r["name"], "mode": "AUCTION",
+                "finishedAt": r["finishedAt"] or "", "budget": r["budget"], "teams": teams}
+
+    def _close_current(self, r, now):
+        cur = r["current"] or {}
+        p = cur.get("player") or {}
+        hb = r["highestBid"]
+        if hb is not None:
+            team = next((t for t in r["teams"] if t["id"] == r["highestTeam"]), None)
+            if team is not None:
+                team["spent"] += int(hb)
+                team["players"].append({"name": p["name"], "pos": p["pos"], "tier": p["tier"], "price": int(hb), "pick": None})
+                r["history"].append({"type": "sold", "at": now, "player": self._pub(p), "teamId": team["id"],
+                                     "captain": team["captain"], "team": team["name"], "amount": int(hb)})
+                res = {"result": "sold", "teamId": team["id"], "captain": team["captain"], "team": team["name"], "player": p["name"], "amount": int(hb)}
+            else:
+                res = {"result": "failed"}
+        else:
+            r["passed"].append(p)
+            r["history"].append({"type": "passed", "at": now, "player": self._pub(p), "amount": None})
+            res = {"result": "passed", "player": p["name"], "amount": None}
+        r["current"] = None; r["highestBid"] = None; r["highestTeam"] = None
+        return res
+
+    def _push_undo(self, r):
+        keys = ("status", "current", "highestBid", "highestTeam", "remaining", "passed", "teams", "history", "pausedRemainMs")
+        r["undo"].append(json.loads(json.dumps({k: r[k] for k in keys})))
+        if len(r["undo"]) > 50:
+            r["undo"] = r["undo"][-50:]
+
+    def _team_by_token(self, r, tok):
+        for t in r["teams"]:
+            if tok and tok == t.get("captainToken"):
+                return t
+        return None
+
+    def handle(self, method, path, b):
+        now = self._now()
+        if method == "POST" and path == "/auction/room":
+            name = str(b.get("name") or "").strip()
+            if not name:
+                return 400, {"ok": False, "code": "bad_name"}
+            caps = b.get("captains") or []
+            pls = b.get("players") or []
+            if not (isinstance(caps, list) and 2 <= len(caps) <= 24):
+                return 400, {"ok": False, "code": "bad_captains"}
+            if not (isinstance(pls, list) and 1 <= len(pls) <= 150):
+                return 400, {"ok": False, "code": "bad_players"}
+            self.n += 1
+            rid = ("FAKE000%d" % self.n)[-8:]
+            teams = []
+            for i, c in enumerate(caps):
+                teams.append({"id": i, "captain": c["name"], "name": c.get("team") or c["name"], "spent": 0, "players": [],
+                              "captainToken": "CAPTOK%d_%s" % (i, rid)})
+            players = [{"id": "p%d" % (i + 1), "name": p["name"], "pos": p.get("pos", ""), "tier": p.get("tier", "")}
+                       for i, p in enumerate(pls)]
+            r = {"id": rid, "name": name, "budget": int(b.get("budget") or 1500), "bidStep": int(b.get("bidStep") or 10),
+                 "timerSec": int(b.get("timerSec") or 15), "extendSec": int(b.get("extendSec") if b.get("extendSec") is not None else 5),
+                 "status": "lobby", "seq": 1, "hostToken": "HOSTTOK_" + rid, "teams": teams, "remaining": players, "passed": [],
+                 "current": None, "highestBid": None, "highestTeam": None, "history": [], "undo": [],
+                 "createdAt": now, "updatedAt": now, "finishedAt": None, "pausedRemainMs": None}
+            self.rooms[rid] = r
+            resp_caps = [{"id": t["id"], "captain": t["captain"], "team": t["name"], "captainToken": t["captainToken"]} for t in teams]
+            return 200, {"ok": True, "roomId": rid, "hostToken": r["hostToken"], "captains": resp_caps, "snapshot": self._snap(r)}
+        if not path.startswith("/auction/room/"):
+            return 404, {"ok": False, "code": "not_found"}
+        rest = path[len("/auction/room/"):].split("/")
+        rid = rest[0].upper()
+        act = rest[1] if len(rest) > 1 else ""
+        if len(rest) > 2:
+            return 404, {"ok": False, "code": "not_found"}
+        r = self.rooms.get(rid)
+        if not r:
+            return 404, {"ok": False, "code": "no_room"}
+        if method == "GET" and act == "":
+            return 200, self._snap(r)
+        if method == "GET" and act == "export":
+            return 200, {"schemaVersion": 1, "name": "SQUAD.GG 경매 방 아카이브", "updatedAt": "2026-12-31T00:00:00+09:00",
+                         "budgetBasis": "경매 방 생성 시 설정한 팀당 초기 포인트", "auctions": [self._entry(r)]}
+        if method != "POST":
+            return 404, {"ok": False, "code": "not_found"}
+        if act == "bid":
+            team = self._team_by_token(r, b.get("captainToken"))
+            if team is None:
+                return 401, {"ok": False, "code": "bad_token"}
+            if r["status"] == "finished":
+                return 409, {"ok": False, "code": "finished"}
+            if r["status"] == "paused":
+                return 409, {"ok": False, "code": "paused"}
+            if r["status"] != "live":
+                return 409, {"ok": False, "code": "not_live"}
+            cur = r["current"]
+            if not cur:
+                return 409, {"ok": False, "code": "no_current"}
+            ends = int(cur["endsAt"])
+            if now >= ends:
+                return 409, {"ok": False, "code": "ended", "endsAt": ends}
+            amt = b.get("amount")
+            if not isinstance(amt, int):
+                return 400, {"ok": False, "code": "bad_amount"}
+            hb = r["highestBid"]
+            min_bid = 0 if hb is None else hb + r["bidStep"]
+            if amt < min_bid:
+                return 409, {"ok": False, "code": "too_low", "minBid": min_bid}
+            remain_budget = r["budget"] - team["spent"]
+            if amt > remain_budget:
+                return 409, {"ok": False, "code": "over_budget", "budget": remain_budget}
+            if hb is not None and r["highestTeam"] == team["id"]:
+                return 409, {"ok": False, "code": "same_bidder"}
+            self._push_undo(r)
+            r["highestBid"] = amt; r["highestTeam"] = team["id"]; cur["bidCount"] += 1
+            ext = False
+            if r["extendSec"] > 0 and (ends - now) < r["extendSec"] * 1000:
+                cur["endsAt"] = now + r["extendSec"] * 1000; cur["extensions"] += 1; ext = True
+            r["history"].append({"type": "bid", "at": now, "player": self._pub(cur["player"]), "teamId": team["id"],
+                                 "captain": team["captain"], "team": team["name"], "amount": amt, "extended": ext})
+            r["seq"] += 1; r["updatedAt"] = now
+            snap = self._snap(r); snap["extended"] = ext
+            return 200, snap
+        if b.get("hostToken") != r["hostToken"]:
+            return 401, {"ok": False, "code": "bad_token"}
+        st = r["status"]
+        if act == "start":
+            if st == "finished":
+                return 409, {"ok": False, "code": "finished"}
+            if st == "paused":
+                return 409, {"ok": False, "code": "paused"}
+            if r["current"]:
+                return 409, {"ok": False, "code": "current_open"}
+            pid = b.get("playerId") or ""; pname = b.get("player") or ""
+            p_obj = None; reauction = False
+            for i, p in enumerate(r["remaining"]):
+                if (pid and p["id"] == pid) or (pname and p["name"].casefold() == str(pname).casefold()):
+                    p_obj = r["remaining"].pop(i); break
+            if p_obj is None and (pid or pname):
+                for i, p in enumerate(r["passed"]):
+                    if (pid and p["id"] == pid) or (pname and p["name"].casefold() == str(pname).casefold()):
+                        p_obj = r["passed"].pop(i); reauction = True; break
+            if p_obj is None:
+                if pid or pname:
+                    return 404, {"ok": False, "code": "player_not_found"}
+                if not r["remaining"]:
+                    return 409, {"ok": False, "code": "no_players"}
+                p_obj = r["remaining"].pop(0)
+            self._push_undo(r)
+            r["status"] = "live"; r["pausedRemainMs"] = None; r["highestBid"] = None; r["highestTeam"] = None
+            r["current"] = {"player": p_obj, "startedAt": now, "endsAt": now + r["timerSec"] * 1000, "bidCount": 0, "extensions": 0}
+            r["history"].append({"type": "start", "at": now, "player": self._pub(p_obj), "reauction": reauction})
+            r["seq"] += 1; r["updatedAt"] = now
+            snap = self._snap(r); snap["reauction"] = reauction
+            return 200, snap
+        if act == "close":
+            if st == "finished":
+                return 409, {"ok": False, "code": "finished"}
+            if st == "paused":
+                return 409, {"ok": False, "code": "paused"}
+            if st != "live":
+                return 409, {"ok": False, "code": "not_live"}
+            if not r["current"]:
+                return 409, {"ok": False, "code": "no_current"}
+            self._push_undo(r)
+            res = self._close_current(r, now)
+            r["seq"] += 1; r["updatedAt"] = now
+            snap = self._snap(r); snap["closed"] = res
+            return 200, snap
+        if act == "undo":
+            if st == "finished":
+                return 409, {"ok": False, "code": "finished"}
+            if not r["undo"]:
+                return 409, {"ok": False, "code": "nothing_to_undo"}
+            prev = r["undo"].pop()
+            for k in ("status", "current", "highestBid", "highestTeam", "remaining", "passed", "teams", "history", "pausedRemainMs"):
+                if k in prev:
+                    r[k] = prev[k]
+            r["seq"] += 1; r["updatedAt"] = now
+            snap = self._snap(r); snap["undone"] = True
+            return 200, snap
+        if act == "pause":
+            if st == "finished":
+                return 409, {"ok": False, "code": "finished"}
+            if st not in ("live", "paused"):
+                return 409, {"ok": False, "code": "not_live"}
+            want = b.get("paused")
+            if want is None:
+                want = (st == "live")
+            cur = r["current"]
+            if want and st == "live":
+                rem = max(0, int(cur["endsAt"]) - now) if cur else 0
+                r["pausedRemainMs"] = rem; r["status"] = "paused"
+                if cur:
+                    cur["endsAt"] = now + rem
+                r["seq"] += 1; r["updatedAt"] = now
+            elif (not want) and st == "paused":
+                rem = int(r["pausedRemainMs"] or 0)
+                if cur:
+                    cur["endsAt"] = now + rem
+                r["pausedRemainMs"] = None; r["status"] = "live"
+                r["seq"] += 1; r["updatedAt"] = now
+            return 200, self._snap(r)
+        if act == "finish":
+            if st == "finished":
+                return 200, dict({"ok": True}, **self._entry(r))
+            if r["current"]:
+                self._close_current(r, now)
+            r["status"] = "finished"; r["finishedAt"] = self._iso_utc(now); r["pausedRemainMs"] = None; r["undo"] = []
+            r["seq"] += 1; r["updatedAt"] = now
+            return 200, dict({"ok": True}, **self._entry(r))
+        return 404, {"ok": False, "code": "not_found"}
+
+
+def fake_contract_api(ctx, fake):
+    def handler(route):
+        req = route.request
+        if "bot-hosting.cloud" not in req.url:
+            route.continue_()
+            return
+        if req.method == "OPTIONS":
+            route.fulfill(status=204, headers=CORS_HDR)
+            return
+        path = urlparse(req.url).path.rstrip("/")
+        b = {}
+        if req.method == "POST":
+            try:
+                b = json.loads(req.post_data or "{}")
+            except Exception:
+                b = {}
+        status, obj = fake.handle(req.method, path, b)
+        route.fulfill(status=status, content_type="application/json; charset=utf-8", headers=CORS_HDR,
+                      body=json.dumps(obj, ensure_ascii=False))
+    ctx.route("**/*", handler)
+
+
+def main():
+    # ── S 정적 검사 ──────────────────────────────────────────────
+    print("[S] 정적 검사")
+    html_path = os.path.join(ROOT, "auction.html")
+    html = open(html_path, encoding="utf-8").read()
+    idx = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+    stats = open(os.path.join(ROOT, "auction-stats.html"), encoding="utf-8").read()
+    ok(EMO_RE.search(html) is None, "auction.html 이모지 0건")
+    ok("<script src=" not in html and '<link rel="stylesheet"' not in html, "외부 스크립트·CDN 없음")
+    ok(API_BASE in html and "/auction/room" in html, "기본 API 베이스 = 봇 공개 베이스 + /auction/* 경로")
+    for contract in ("/export", "captains", "captainToken", "hostToken", "remainingMs", "pausedRemainMs", "highestCaptain", "highestTeamId", "playerId", "paused:", "code"):
+        ok(contract in html, "봇 API 계약 필드 사용: " + contract)
+    ok("X-Auction-Token" not in html, "CORS 불허 커스텀 헤더 없음 (토큰은 본문으로만)")
+    ok('Q.get("api")' in html and 'Q.get("demo")' in html, "?api= 오버라이드 · ?demo=1 로컬 강제")
+    ok("로컬 데모" in html and "데모" in html, "로컬 데모 안내 문구")
+    ok("function auctionExport(" in html and "sourceId: null" in html and 'mode: "AUCTION"' in html, "auctions.json 호환 export 함수")
+    ok("data/auctions.json" in html or "auctions.json" in html, "auctions.json 호환 안내")
+    ok("topUp" not in html and "auc-gg.up.railway.app" not in html, "AUC.GG 코드·엔드포인트 없음")
+    ok('class="mx-links"' in idx and 'class="ftr-links"' in idx, "index.html 바로가기 영역(멸망전 mx-links · 푸터 ftr-links)")
+    for href in ('href="banpick.html"', 'href="auction-stats.html"', 'href="auction.html"'):
+        ok(idx.count(href) >= 2, "index.html 링크 2곳 이상: " + href)
+    for label in ("밴픽 시뮬레이터", "경매 분석", "실시간 경매"):
+        ok(label in idx, "index.html 링크 문구: " + label)
+    ok('href="auction.html"' in stats, "auction-stats.html → 실시간 경매 링크")
+
+    srv, base = serve()
+    url = base + PAGE
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch(args=["--no-sandbox"])
+            ctx = b.new_context(viewport={"width": 1280, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
+            fake_unready_api(ctx)
+            errs = []
+
+            def wire(pg):
+                pg.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
+
+            # ── A 첫 화면 ─────────────────────────────────────────────
+            print("[A] 첫 화면 (방 만들기)")
+            pg = ctx.new_page()
+            wire(pg)
+            pg.goto(url, wait_until="domcontentloaded")
+            pg.wait_for_timeout(300)
+            a = pg.evaluate("""() => ({
+              h1: document.querySelector('.hero h1').textContent,
+              role: document.getElementById('app').dataset.role,
+              fields: ['roomName','budget','bidStep','timerSec','extendSec','teamList','playerList','createBtn','joinCode','joinBtn'].filter(id => !!document.getElementById(id)).length,
+              bannerHidden: document.getElementById('demoBanner').hidden,
+              chipHidden: document.getElementById('modeChip').hidden,
+              overflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+            })""")
+            ok(a["h1"] == "실시간 경매" and a["role"] == "entry", "첫 화면: 실시간 경매 · 방 만들기(entry)")
+            ok(a["fields"] == 10, "방 만들기 입력 필드 10개 존재 (%d)" % a["fields"])
+            ok(a["bannerHidden"] and a["chipHidden"], "입장 화면에서는 로컬 데모 배너·모드 칩 숨김")
+            ok(a["overflow"], "1280 첫 화면 가로 넘침 0")
+            ok(len(emoji_hits(pg)) == 0, "첫 화면 UI 이모지 0")
+            # 빈 폼 제출 → 오류
+            pg.click("#createBtn")
+            pg.wait_for_timeout(150)
+            ok("대회명" in pg.evaluate("() => document.getElementById('formErr').textContent"), "빈 폼 제출 시 대회명 오류 표시")
+            # 예시 채우기
+            pg.click("#sampleBtn")
+            pg.wait_for_timeout(120)
+            sv = pg.evaluate("() => ({name: document.getElementById('roomName').value, teams: document.getElementById('teamList').value.split('\\n').length, players: document.getElementById('playerList').value.split('\\n').length})")
+            ok(sv["name"] and sv["teams"] == 3 and sv["players"] == 10, "예시 채우기: 팀 3 · 선수 10")
+            ok(len(errs) == 0, "첫 화면 콘솔 오류 0 %s" % errs[:2])
+
+            # ── B 방 생성 → 로컬 데모 폴백 ────────────────────────────
+            print("[B] 방 만들기 → 로컬 데모 폴백")
+            pg.fill("#roomName", "제11회 멸망전 테스트")
+            pg.fill("#budget", "1500")
+            pg.select_option("#bidStep", "5")
+            pg.fill("#timerSec", "5")
+            pg.fill("#extendSec", "3")
+            pg.click("#createBtn")
+            pg.wait_for_url("**room=**", timeout=12000)
+            pg.wait_for_timeout(500)
+            bstate = pg.evaluate("""() => ({
+              role: document.getElementById('app').dataset.role,
+              url: location.href,
+              code: document.getElementById('roomCode').textContent,
+              chip: document.getElementById('modeChip').textContent,
+              banner: document.getElementById('demoBanner').hidden ? '' : document.getElementById('demoBanner').textContent,
+              status: document.getElementById('statusChip').textContent,
+              teams: document.querySelectorAll('#teamBoard .team-card').length,
+              remain: document.getElementById('remainCount').textContent,
+              inv: document.querySelectorAll('#inviteBox .link-row').length,
+              mode: AUCTION.app().mode,
+              apibase: AUCTION.app().apiBase,
+            })""")
+            ok(bstate["role"] == "host" and bstate["mode"] == "local", "방 생성 폴백 → 진행자 화면 · 로컬 데모")
+            ok(re.fullmatch(r"[A-Z0-9]{6,8}", bstate["code"]) is not None, "방 코드 발급: %s" % bstate["code"])
+            ok("host=" in bstate["url"] and "demo=1" in bstate["url"], "진행자 링크에 host 토큰·demo=1")
+            ok(bstate["chip"] == "로컬 데모" and "이 브라우저 안에서만" in bstate["banner"], "로컬 데모 안내 배너·모드 칩")
+            ok(bstate["status"] == "대기" and bstate["teams"] == 3 and bstate["remain"] == "10", "대기 상태 · 팀 3 · 남은 매물 10")
+            ok(bstate["inv"] == 5, "초대 링크 5개 (관전 · 진행자 · 팀장 3)")
+            ok(bstate["apibase"] == API_BASE, "기본 API 베이스 확인: %s" % bstate["apibase"])
+            room_id = bstate["code"]
+            # 초대 링크 내용
+            inv = pg.evaluate("""() => { const is = [...document.querySelectorAll('#inviteBox .link-inp')]; return is.map(i => i.value); }""")
+            ok(any("room=" in u and "host=" not in u and "team=" not in u and "demo=1" in u for u in inv), "관전 링크: room + demo")
+            ok(any("host=" in u for u in inv), "진행자 링크: host 토큰")
+            cap_links = [u for u in inv if "team=" in u and "cap=" in u]
+            ok(len(cap_links) == 3, "팀장별 입찰 링크 3개 (team+cap)")
+            cap_url = {u.split("team=")[1].split("&")[0]: u for u in cap_links}
+            spec_url = [u for u in inv if "host=" not in u and "team=" not in u][0]
+
+            # ── C 실시간 입찰 ─────────────────────────────────────────
+            print("[C] 실시간 입찰 · 동기화")
+            cap1 = ctx.new_page(); wire(cap1)
+            cap1.goto(cap_url["t1"], wait_until="domcontentloaded"); cap1.wait_for_timeout(400)
+            cap2 = ctx.new_page(); wire(cap2)
+            cap2.goto(cap_url["t2"], wait_until="domcontentloaded"); cap2.wait_for_timeout(400)
+            spec = ctx.new_page(); wire(spec)
+            spec.goto(spec_url, wait_until="domcontentloaded"); spec.wait_for_timeout(400)
+            ok(cap1.evaluate("() => document.getElementById('app').dataset.role") == "captain", "팀장 링크 → 팀장 입찰 화면")
+            ok(cap1.evaluate("() => document.querySelectorAll('#teamBoard .team-card.mine').length") == 1, "내 팀 카드 강조")
+            ok(spec.evaluate("() => document.getElementById('app').dataset.role") == "spectator" and spec.evaluate("() => !document.getElementById('bidBox') && !document.getElementById('hostBox')"), "관전 링크 → 읽기 전용 관전 화면")
+            ok(cap1.evaluate("() => document.getElementById('bidBtn').disabled") is True, "경매 시작 전에는 입찰 버튼 잠김")
+
+            # 진행자: 경매 시작
+            pg.click("#startBtn")
+            wait_state(pg, "s.status === 'live' && s.current && s.current.name === '선수1'")
+            pg.wait_for_timeout(250)
+            ends1 = pg.evaluate("() => AUCTION.state().endsAt")
+            ok(pg.evaluate("() => document.getElementById('curName').textContent") == "선수1", "진행자 시작 → 현재 매물 '선수1'")
+            ok(pg.evaluate("() => document.getElementById('statusChip').textContent") == "진행 중", "상태 칩 '진행 중'")
+            ok(cap1.evaluate("() => document.getElementById('curName').textContent") == "선수1", "팀장 화면에 같은 매물 표시(동기화)")
+            ok(spec.evaluate("() => document.getElementById('curName').textContent") == "선수1", "관전 화면에 같은 매물 표시(동기화)")
+            cd1 = cap1.evaluate("() => document.getElementById('cdSec').textContent")
+            cap1.wait_for_timeout(500)
+            cd2 = cap1.evaluate("() => document.getElementById('cdSec').textContent")
+            ok(cd1 != cd2, "카운트다운이 줄어든다 (%s → %s)" % (cd1, cd2))
+
+            # 팀장1: 스나이핑 연장 확인을 위해 마감 3초 미만까지 기다린 뒤 +10 입찰
+            pg.wait_for_timeout(1900)
+            cap1.click('.btn.quick[data-delta="10"]')
+            wait_state(pg, "s.highestBid === 10 && s.highestTeamId === 't1'")
+            ends2 = pg.evaluate("() => AUCTION.state().endsAt")
+            ok(ends2 > ends1, "스나이핑 방지 연장: 마감 3초 미만 입찰로 endsAt 연장 (%d → %d)" % (ends1, ends2))
+            pg.wait_for_timeout(350)
+            ok(pg.evaluate("() => document.getElementById('hiBid').textContent") == "10P" and pg.evaluate("() => document.getElementById('hiTeam').textContent") == "팀A", "진행자 화면 최고 입찰 10P · 팀A (실시간)")
+            ok(spec.evaluate("() => document.getElementById('hiBid').textContent") == "10P", "관전 화면 최고 입찰 10P (실시간)")
+            ok(cap1.evaluate("() => document.querySelectorAll('#teamBoard .team-card.hi').length") == 1, "최고 입찰 팀 카드 강조")
+            ok(len(pg.evaluate("() => AUCTION.state().history.filter(h => h.type === 'extend')")) == 1, "연장 로그 1건")
+
+            # 팀장1 연속 입찰 방지(현재 최고 입찰자)
+            cap1.evaluate("() => doBid(20)")
+            cap1.wait_for_timeout(120)
+            ok("이미 최고 입찰자" in cap1.evaluate("() => document.getElementById('bidMsg').textContent"), "연속 본인 입찰 거부 문구")
+            ok(cap1.evaluate("() => [...document.querySelectorAll('.btn.quick')].every(b => b.disabled)"), "최고 입찰자일 때 빠른 호가 버튼 비활성")
+
+            # 팀장2: 최소 호가 미만 → 거부, 예산 초과 → 거부, 정상 105P → 입찰
+            cap2.fill("#bidInput", "12")
+            cap2.click("#bidBtn")
+            cap2.wait_for_timeout(120)
+            ok("최소 호가 15P" in cap2.evaluate("() => document.getElementById('bidMsg').textContent"), "최소 호가 미만 거부 (12 < 15P)")
+            cap2.fill("#bidInput", "5000")
+            cap2.click("#bidBtn")
+            cap2.wait_for_timeout(120)
+            ok("잔여 예산 1,500P" in cap2.evaluate("() => document.getElementById('bidMsg').textContent"), "팀 잔여 예산 초과 거부 (5,000 > 1,500P)")
+            cap2.fill("#bidInput", "105")
+            cap2.click("#bidBtn")
+            wait_state(pg, "s.highestBid === 105 && s.highestTeamId === 't2'")
+            cap2.wait_for_timeout(200)
+            ok(pg.evaluate("() => document.getElementById('hiBid').textContent") == "105P" and pg.evaluate("() => document.getElementById('hiTeam').textContent") == "팀B", "팀장2 105P 입찰 → 진행자 화면 반영")
+            ok(cap2.evaluate("() => document.getElementById('bidInput').value") == "", "입찰 성공 후 직접 입력칸 비움")
+
+            # 팀장1: +50 → 155P
+            cap1.click('.btn.quick[data-delta="50"]')
+            wait_state(pg, "s.highestBid === 155 && s.highestTeamId === 't1'")
+            pg.wait_for_timeout(250)
+            ok(spec.evaluate("() => document.getElementById('hiTeam').textContent") == "팀A", "팀장1 +50 → 155P · 관전 화면 반영")
+
+            # ── D 마감 · 유찰 · 되돌리기 · 일시정지 ───────────────────
+            print("[D] 마감 · 유찰 · 되돌리기 · 일시정지")
+            pg.click("#closeBtn")
+            wait_state(pg, "s.current === null && s.highestBid === null")
+            dstate = pg.evaluate("""() => { const s = AUCTION.state(); return {
+              p: s.teams[0].players, remain: s.players.length, passed: s.passed.length,
+              log: [...document.querySelectorAll('#logList .log-t')].map(e => e.textContent).slice(0, 4),
+              tc: document.querySelector('#teamBoard .team-card[data-team="t1"] .tc-rem').textContent,
+            }; }""")
+            ok(len(dstate["p"]) == 1 and dstate["p"][0]["name"] == "선수1" and dstate["p"][0]["price"] == 155, "낙찰: 팀A 로스터에 선수1 155P")
+            ok(dstate["remain"] == 9, "남은 매물 10 → 9")
+            ok(any("낙찰" in t and "팀A" in t for t in dstate["log"]), "낙찰 로그 표시")
+            ok(dstate["tc"] == "1,345P", "팀A 잔여 예산 1,500 → 1,345P (차감)")
+            ok(pg.evaluate("() => document.getElementById('statusChip').textContent") == "진행 중", "마감 후 다음 매물 대기 (진행 중 유지)")
+
+            # 다음 매물(선수2) 시작 → 입찰 없이 마감 → 유찰
+            pg.click("#startBtn")
+            wait_state(pg, "s.current && s.current.name === '선수2'")
+            pg.wait_for_timeout(150)
+            pg.click("#closeBtn")
+            wait_state(pg, "s.current === null && s.passed.length === 1")
+            ok(pg.evaluate("() => document.getElementById('passCount').textContent") == "1" and pg.evaluate("() => document.getElementById('remainCount').textContent") == "8", "유찰 1 · 남은 매물 8")
+
+            # 되돌리기 → 선수2 유찰 취소(현재 매물로 복원)
+            pg.click("#undoBtn")
+            wait_state(pg, "s.current && s.current.name === '선수2' && s.passed.length === 0")
+            ok(pg.evaluate("() => document.getElementById('curName').textContent") == "선수2", "되돌리기 → 선수2 매물 복원 · 유찰 0")
+            # 다시 마감 → 유찰 확정, 다음 매물(선수3) 시작
+            pg.click("#closeBtn")
+            wait_state(pg, "s.current === null && s.passed.length === 1")
+            pg.click("#startBtn")
+            wait_state(pg, "s.current && s.current.name === '선수3'")
+            pg.wait_for_timeout(200)
+
+            # 일시정지 → 카운트다운 정지 → 재개
+            pg.click("#pauseBtn")
+            wait_state(pg, "s.status === 'paused'")
+            pg.wait_for_timeout(250)
+            ok(pg.evaluate("() => document.getElementById('statusChip').textContent") == "일시정지", "일시정지 상태 칩")
+            cdP1 = pg.evaluate("() => document.getElementById('cdSec').textContent")
+            pg.wait_for_timeout(700)
+            cdP2 = pg.evaluate("() => document.getElementById('cdSec').textContent")
+            ok(cdP1 == cdP2, "일시정지 중 카운트다운 정지 (%s)" % cdP1)
+            ok(cap1.evaluate("() => document.getElementById('bidBtn').disabled") is True, "일시정지 중 입찰 버튼 잠김")
+            pg.click("#pauseBtn")
+            wait_state(pg, "s.status === 'live'")
+            pg.wait_for_timeout(500)
+            cdR = pg.evaluate("() => document.getElementById('cdSec').textContent")
+            ok(cdR != cdP2, "재개하면 카운트다운 다시 흐름 (%s → %s)" % (cdP2, cdR))
+
+            # ── F 1280 한 화면 · 390 모바일 ───────────────────────────
+            print("[F] 1280 한 화면 · 390 모바일")
+            fit = pg.evaluate("""() => {
+              const r = el => el ? el.getBoundingClientRect() : null;
+              const st = r(document.getElementById('stage')), tb = r(document.getElementById('teamBoard')), lg = r(document.getElementById('logList'));
+              return { sh: document.documentElement.scrollHeight, ih: innerHeight,
+                stageBottom: Math.round(st.bottom), teamBottom: Math.round(tb.bottom), logBottom: Math.round(lg.bottom),
+                cols: getComputedStyle(document.querySelector('.live-grid')).gridTemplateColumns };
+            }""")
+            ok(fit["sh"] <= fit["ih"] + 2, "1280×900 진행 중 화면이 한 화면에 (높이 %d)" % fit["sh"])
+            ok(fit["stageBottom"] <= fit["ih"] and fit["teamBottom"] <= fit["ih"] and fit["logBottom"] <= fit["ih"],
+               "1280 한 화면에 매물·입찰(%d) · 팀 로스터(%d) · 로그(%d) 보임" % (fit["stageBottom"], fit["teamBottom"], fit["logBottom"]))
+            ok(len(fit["cols"].split(" ")) == 3, "1280 3열 배치: %s" % fit["cols"])
+
+            # 390 첫 화면 (새 컨텍스트)
+            ctxm = b.new_context(viewport={"width": 390, "height": 844})
+            fake_unready_api(ctxm)
+            m_entry = ctxm.new_page()
+            merrs = []
+            m_entry.on("pageerror", lambda e: merrs.append("pageerror: " + str(e)))
+            m_entry.goto(url, wait_until="domcontentloaded")
+            m_entry.wait_for_timeout(300)
+            ok(no_overflow(m_entry), "390 첫 화면 가로 넘침 0")
+            ok(len(emoji_hits(m_entry)) == 0, "390 첫 화면 UI 이모지 0")
+            m_entry.close()
+            ctxm.close()
+
+            # 같은 방 화면(진행자·팀장·관전)을 390 으로 줄여 확인
+            for name, page in (("진행자", pg), ("팀장", cap1), ("관전", spec)):
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_timeout(250)
+                sw = page.evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+                ok(sw[0] <= sw[1], "390 진행 중 %s 가로 넘침 0 (%d/%d)" % (name, sw[0], sw[1]))
+            for name, page in (("진행자", pg), ("팀장", cap1), ("관전", spec)):
+                page.set_viewport_size({"width": 1280, "height": 900})
+                page.wait_for_timeout(150)
+
+            # ── E 종료 · 결과 · JSON 내보내기 ─────────────────────────
+            print("[E] 경매 종료 · 결과 · JSON 내보내기")
+            pg.click("#finishBtn")
+            wait_state(pg, "s.status === 'finished'")
+            pg.wait_for_timeout(250)
+            ok(pg.evaluate("() => !!document.getElementById('resultPanel') && document.getElementById('statusChip').textContent === '종료'"), "종료 → 결과 화면 · 상태 '종료'")
+            rtext = pg.evaluate("() => document.getElementById('resultText').textContent")
+            ok("[실시간 경매 결과]" in rtext and "팀A" in rtext and "선수1" in rtext, "결과 텍스트에 시상 요약")
+            ok(EMO_RE.search(rtext) is None, "결과 텍스트 이모지 0")
+            ok(len(emoji_hits(pg)) == 0, "결과 화면 UI 이모지 0")
+
+            # 결과 텍스트 복사
+            pg.click("#copyTextBtn")
+            pg.wait_for_timeout(250)
+            clip = pg.evaluate("() => navigator.clipboard.readText()")
+            ok(clip == rtext, "결과 텍스트 복사 = 화면 결과 텍스트")
+            ok(EMO_RE.search(clip) is None, "복사된 텍스트도 이모지 0")
+
+            # JSON 다운로드
+            with pg.expect_download(timeout=5000) as dl:
+                pg.click("#exportBtn")
+            path = dl.value.path()
+            fname = dl.value.suggested_filename
+            raw = open(path, encoding="utf-8").read()
+            arch_file = json.loads(raw)
+            ok(fname.startswith("squad-gg-auction-") and fname.endswith(".json"), "다운로드 파일명: %s" % fname)
+            ok(EMO_RE.search(raw) is None, "내보낸 JSON 이모지 0")
+            ok(arch_file.get("schemaVersion") == 1 and isinstance(arch_file.get("auctions"), list) and len(arch_file["auctions"]) == 1, "JSON 아카이브: schemaVersion 1 · auctions 1회차")
+            ok(isinstance(arch_file.get("budgetBasis"), str) and str(arch_file.get("updatedAt", "")).endswith("Z"), "JSON 아카이브: budgetBasis·updatedAt")
+            exp = arch_file["auctions"][0]
+            ok(exp.get("id") == room_id and exp.get("sourceId") is None and exp.get("name") == "제11회 멸망전 테스트", "JSON: id·sourceId·name")
+            ok(exp.get("mode") == "AUCTION" and isinstance(exp.get("budget"), int) and exp.get("budget") == 1500, "JSON: mode=AUCTION · budget=1500")
+            ok(isinstance(exp.get("finishedAt"), str) and exp["finishedAt"].endswith("Z"), "JSON: finishedAt ISO(UTC)")
+            ok(isinstance(exp.get("note"), str) and "유찰" in exp["note"], "JSON: note 에 유찰 수")
+            tms = exp.get("teams", [])
+            ok(len(tms) == 3 and all(set(("captain", "name", "players")) <= set(t.keys()) for t in tms), "JSON: teams 3 · captain/name/players")
+            pa = tms[0]
+            ok(pa["name"] == "팀A" and pa["captain"] == "팀장A" and len(pa["players"]) == 1, "JSON: 팀A 선수 1명")
+            pl = pa["players"][0]
+            ok(set(("name", "pos", "tier", "price", "pick")) <= set(pl.keys()), "JSON: 선수 필드 name/pos/tier/price/pick")
+            ok(pl["name"] == "선수1" and pl["pos"] == "탑" and pl["tier"] == "플레티넘" and pl["price"] == 155 and pl["pick"] is None, "JSON: 선수1 탑 플레티넘 155P pick null")
+            bad_pos = [p["pos"] for t in tms for p in t["players"] if p["pos"] not in POS_OK]
+            bad_price = [p["price"] for t in tms for p in t["players"] if not isinstance(p["price"], int)]
+            ok(not bad_pos and not bad_price, "JSON: pos 한글 5포지션 · price 정수")
+            ok(all(sum(p["price"] for p in t["players"]) <= exp["budget"] for t in tms), "JSON: 팀별 사용액 <= budget")
+            # data/auctions.json 아카이브 형식과 같은 모양인지 (배열에 추가 가능한 회차 1개)
+            arch = json.load(open(os.path.join(ROOT, "data", "auctions.json"), encoding="utf-8"))
+            req_keys = set(arch["auctions"][0].keys()) - {"prices"}
+            ok(req_keys <= set(exp.keys()), "data/auctions.json 회차와 같은 필드 (%s)" % ",".join(sorted(req_keys)))
+            ok(arch.get("schemaVersion") == 1, "data/auctions.json 스키마 버전 1 유지")
+
+            # 관전 화면도 종료 결과를 본다
+            spec.wait_for_function("() => !!document.getElementById('resultPanel')", timeout=4000)
+            ok(spec.evaluate("() => document.getElementById('resultText').textContent").startswith("[실시간 경매 결과]"), "관전 화면에도 종료 결과 표시")
+
+            # 종료 되돌리기 → 다시 진행 중 → 다시 종료
+            pg.click("#reopenBtn")
+            wait_state(pg, "s.status === 'live'")
+            ok(pg.evaluate("() => !!document.getElementById('stage') && !document.getElementById('resultPanel')"), "종료 되돌리기 → 진행 화면 복귀")
+            pg.click("#finishBtn")
+            wait_state(pg, "s.status === 'finished'")
+
+            # 콘솔 오류 0 (전 페이지)
+            ok(len(errs) == 0, "전체 흐름 콘솔 오류 0 %s" % errs[:3])
+            ok(len(merrs) == 0, "390 첫 화면 스크립트 오류 0 %s" % merrs[:2])
+
+            pg.close(); cap1.close(); cap2.close(); spec.close()
+            ctx.close()
+
+            # ── L 봇 API 계약 모드 (bot PR #171 `/auction/*` 계약 스텁) ─────
+            print("[L] 봇 API 계약 모드")
+            fake = FakeAuctionApi()
+            ctx2 = b.new_context(viewport={"width": 1280, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
+            fake_contract_api(ctx2, fake)
+            lerrs = []
+
+            def lwire(pg):
+                pg.on("pageerror", lambda e: lerrs.append("pageerror: " + str(e)))
+                # 일부러 넣은 잘못된 입찰(409 too_low/over_budget/same_bidder 등)의 네트워크 409 로그는 제외한다
+                pg.on("console", lambda m: lerrs.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+
+            lpg = ctx2.new_page(); lwire(lpg)
+            lpg.goto(url, wait_until="domcontentloaded"); lpg.wait_for_timeout(250)
+            lpg.click("#sampleBtn")
+            lpg.fill("#roomName", "API 계약 테스트")
+            lpg.fill("#timerSec", "8")
+            lpg.fill("#extendSec", "3")
+            lpg.click("#createBtn")
+            lpg.wait_for_url("**room=**", timeout=10000); lpg.wait_for_timeout(900)
+            lst = lpg.evaluate("""() => ({ role: document.getElementById('app').dataset.role, mode: AUCTION.app().mode,
+                url: location.href, chip: document.getElementById('modeChip').textContent,
+                bannerHidden: document.getElementById('demoBanner').hidden,
+                code: document.getElementById('roomCode').textContent,
+                teams: document.querySelectorAll('#teamBoard .team-card').length,
+                remain: document.getElementById('remainCount').textContent,
+                inv: [...document.querySelectorAll('#inviteBox .link-inp')].map(i => i.value) })""")
+            ok(lst["mode"] == "api" and lst["role"] == "host", "방 만들기 → 봇 API 모드(진행자)")
+            ok("demo=1" not in lst["url"] and "host=" in lst["url"], "API 방 링크: demo=1 없음 · host 토큰 포함")
+            ok(lst["chip"] == "실시간 연결" and lst["bannerHidden"], "모드 칩 '실시간 연결' · 로컬 데모 배너 숨김")
+            ok(lst["teams"] == 3 and lst["remain"] == "10", "API 스냅샷 반영: 팀 3 · 남은 매물 10")
+            cap_api = {u.split("team=")[1].split("&")[0]: u for u in lst["inv"] if "team=" in u and "cap=" in u}
+            ok(set(cap_api.keys()) == {"0", "1", "2"} and "CAPTOK0_" in cap_api["0"], "팀장 링크: captains[].id · captainToken")
+
+            # 진행자: 되돌릴 게 없을 때 서버 409 nothing_to_undo → 문구 매핑
+            lpg.click("#undoBtn"); lpg.wait_for_timeout(500)
+            ok("되돌릴 내용이 없어요" in lpg.evaluate("() => document.getElementById('toast').textContent"), "API: nothing_to_undo → 오류 문구 매핑")
+
+            lcap0 = ctx2.new_page(); lwire(lcap0)
+            lcap0.goto(cap_api["0"], wait_until="domcontentloaded"); lcap0.wait_for_timeout(600)
+            lcap1 = ctx2.new_page(); lwire(lcap1)
+            lcap1.goto(cap_api["1"], wait_until="domcontentloaded"); lcap1.wait_for_timeout(600)
+            ok(lcap0.evaluate("() => document.getElementById('app').dataset.role") == "captain", "API 팀장 링크 → 팀장 화면")
+            ok(lcap0.evaluate("() => document.querySelectorAll('#teamBoard .team-card.mine').length") == 1, "API 팀장: 내 팀 카드 강조")
+
+            # 진행자: 시작 (start {hostToken, playerId})
+            lpg.click("#startBtn")
+            lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.status === 'live' && s.current && s.current.name === '선수1'; }", timeout=5000)
+            lcap0.wait_for_timeout(1300)
+            ok(lcap0.evaluate("() => document.getElementById('curName').textContent") == "선수1", "API: 진행자 시작 → 팀장 화면에 선수1(폴링)")
+            ok(lcap0.evaluate("() => document.getElementById('bidBtn').disabled") is False, "API: 경매 시작 후 팀장 입찰 버튼 활성")
+
+            # 팀장0: +10 입찰 (bid {captainToken, amount})
+            lcap0.click('.btn.quick[data-delta="10"]')
+            lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.highestBid === 10 && s.highestTeamId === '0'; }", timeout=5000)
+            ok(lpg.evaluate("() => document.getElementById('hiTeam').textContent") == "팀A", "API: 팀장0 10P → 진행자 화면 팀A 10P")
+            ok("팀A 10P 입찰" in lpg.evaluate("() => AUCTION.state().history[AUCTION.state().history.length - 1].text"), "API: history 최신순 → 시간순 복원 · 입찰 로그")
+            ok(lpg.evaluate("() => document.getElementById('hiBid').textContent") == "10P", "API: 최고 입찰 10P 표시")
+
+            # 팀장1: 최소 호가 미만은 클라이언트가 먼저 막고, 서버 too_low 응답도 같은 문구로 매핑한다
+            lcap1.wait_for_timeout(1300)
+            lcap1.fill("#bidInput", "12"); lcap1.click("#bidBtn"); lcap1.wait_for_timeout(300)
+            ok("최소 호가 15P" in lcap1.evaluate("() => document.getElementById('bidMsg').textContent"), "API: 최소 호가 미만 거부 (12 < 15P)")
+            lcap1.evaluate("() => { APP.bidMsg = ''; apiAction('/auction/room/' + APP.roomId + '/bid', {captainToken: APP.capToken, amount: 12}); }")
+            lcap1.wait_for_timeout(500)
+            ok("최소 호가 15P" in lcap1.evaluate("() => document.getElementById('bidMsg').textContent"), "API: 서버 too_low(minBid 15) → 문구 매핑")
+            lcap1.evaluate("() => { APP.bidMsg = ''; apiAction('/auction/room/' + APP.roomId + '/bid', {captainToken: APP.capToken, amount: 5000}); }")
+            lcap1.wait_for_timeout(500)
+            ok("잔여 예산 1,500P" in lcap1.evaluate("() => document.getElementById('bidMsg').textContent"), "API: 서버 over_budget(budget 1,500) → 문구 매핑")
+            lcap1.fill("#bidInput", "105"); lcap1.click("#bidBtn")
+            lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.highestBid === 105 && s.highestTeamId === '1'; }", timeout=5000)
+            ok(lpg.evaluate("() => document.getElementById('hiTeam').textContent") == "팀B", "API: 팀장1 105P 입찰 → 팀B")
+            lcap1.wait_for_timeout(400)
+            lcap1.evaluate("() => doBid(300)"); lcap1.wait_for_timeout(500)
+            ok("이미 최고 입찰자" in lcap1.evaluate("() => document.getElementById('bidMsg').textContent"), "API: same_bidder 문구")
+
+            # 진행자: 마감 → 낙찰
+            lpg.click("#closeBtn")
+            lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.current === null && s.teams[1].players.length === 1; }", timeout=5000)
+            ok(lpg.evaluate("() => AUCTION.state().teams[1].players[0].price") == 105, "API: 낙찰 → 팀B 선수1 105P")
+            ok(lpg.evaluate("() => document.querySelector('#teamBoard .team-card[data-team=\"1\"] .tc-rem').textContent") == "1,395P", "API: 팀B 잔여 1,500 → 1,395P")
+            # 되돌리기 → 매물 복원
+            lpg.click("#undoBtn")
+            lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.current && s.current.name === '선수1' && s.teams[1].players.length === 0; }", timeout=5000)
+            ok(True, "API: undo → 선수1 매물 복원 · 로스터 원복")
+            # 일시정지 → 재개 (pause {hostToken, paused})
+            lpg.click("#pauseBtn")
+            lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.status === 'paused'; }", timeout=5000)
+            cdA = lpg.evaluate("() => document.getElementById('cdSec').textContent")
+            lpg.wait_for_timeout(900)
+            ok(cdA == lpg.evaluate("() => document.getElementById('cdSec').textContent"), "API: 일시정지 중 카운트다운 정지 (%s)" % cdA)
+            lpg.click("#pauseBtn")
+            lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.status === 'live'; }", timeout=5000)
+            ok(True, "API: 재개 → live")
+            # 종료 → 결과 · export
+            lpg.click("#finishBtn")
+            lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.status === 'finished'; }", timeout=5000)
+            lpg.wait_for_timeout(300)
+            ok(lpg.evaluate("() => !!document.getElementById('resultPanel')"), "API: finish(회차 응답) → 스냅샷 재조회 후 결과 화면")
+            ok("선수1" in lpg.evaluate("() => document.getElementById('resultText').textContent"), "API: 결과 텍스트에 낙찰 선수")
+            ok(len(emoji_hits(lpg)) == 0, "API: 결과 화면 UI 이모지 0")
+            with lpg.expect_download(timeout=5000) as dl2:
+                lpg.click("#exportBtn")
+            exp2 = json.loads(open(dl2.value.path(), encoding="utf-8").read())
+            ok(exp2.get("schemaVersion") == 1 and len(exp2.get("auctions", [])) == 1 and exp2["auctions"][0]["id"] == lst["code"], "API: export 엔드포인트 JSON 다운로드 (data/auctions.json 아카이브 호환)")
+            ok(exp2["auctions"][0]["teams"][1]["players"][0]["price"] == 105, "API: export 회차에 팀B 105P 낙찰 포함")
+            # 없는 방 → 안내 화면
+            lpg2 = ctx2.new_page()
+            lpg2.goto(base + "/auction.html?room=NOPE0000", wait_until="domcontentloaded"); lpg2.wait_for_timeout(1000)
+            ok(lpg2.evaluate("() => document.getElementById('app').dataset.role") == "notfound" and "방을 찾을 수 없어요" in lpg2.evaluate("() => document.getElementById('app').textContent"), "API: 없는 방(404 no_room) → 안내 화면")
+            lpg2.close()
+            ok(len(lerrs) == 0, "API 계약 모드 콘솔 오류 0 %s" % lerrs[:3])
+            lcap0.close(); lcap1.close(); lpg.close(); ctx2.close()
+
+            b.close()
+    finally:
+        srv.shutdown()
+
+    print("ALL PASS" if not fails else "FAIL %d" % len(fails))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
