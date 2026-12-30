@@ -19,7 +19,7 @@
 </script>
 <style>
   :root{
-    /* 🎨 [2026-12-17 T4-S3] 다크 토스 토큰 — index.html :root 와 같은 값 */
+    /* [2026-12-17 T4-S3] 다크 토스 토큰 — index.html :root 와 같은 값 */
     --bg:#0f1115; --bg2:#15181e; --card:#191c22; --card2:#20242c;
     --line:#272b33; --txt:#f2f4f6; --sub:#8b95a1; --mut:#6b7684;
     --gold:#e0a437; --gold2:#ffd36b; --green:#03b26c; --accent:#3182f6; --blue2:#60a5fa;
@@ -117,7 +117,7 @@
     transition-delay:var(--rd,0s)}
   html.js.motion-on .reveal.in{opacity:1;transform:none}
 
-  /* ✨ 추가 기능 안내 — 기능별 예시 화면 카드 */
+  /* 추가 기능 안내 — 기능별 예시 화면 카드 */
   .feats{display:grid;gap:16px;margin-top:28px}
   .feat{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:center;
     background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid rgba(255,255,255,.09);
@@ -126,6 +126,7 @@
   .feat.flip .feat-shot{order:-1}
   .feat-body{min-width:0}
   .feat-ic{font-size:36px;line-height:1;margin-bottom:12px}
+  .feat-ic:empty{display:none}
   .feat-tag{display:inline-block;width:fit-content;font-size:12px;font-weight:800;
     padding:4px 10px;border-radius:999px;background:rgba(49,130,246,.16);color:#93c5fd;margin-bottom:10px;
     border:1px solid rgba(49,130,246,.28)}
@@ -149,7 +150,7 @@
     .feat.wide .feat-shot{max-width:none}
   }
 
-  /* 🎧 보이스 팩 카드 — 재생버튼을 크고 눈에 띄게 */
+  /* 보이스 팩 카드 — 재생버튼을 크고 눈에 띄게 */
   .voice-list{display:grid;gap:14px;margin-top:26px}
   .voice-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 18px 16px;cursor:pointer;
     transition:border-color .2s,box-shadow .2s,transform .2s}
@@ -308,19 +309,19 @@
       <a class="nav" href="analyzer.html">분석기 다운로드</a>
       <a class="nav" href="index.html">← 전적검색</a>
     </nav>
-    <button class="motion-toggle" id="motionBtn" type="button" aria-pressed="true">✨ 모션 ON</button>
+    <button class="motion-toggle" id="motionBtn" type="button" aria-pressed="true">모션 ON</button>
   </div>
 </header>
 
 <section class="hero" id="hero">
   <div class="orb orb-1" id="orb1" aria-hidden="true"></div>
   <div class="orb orb-2" id="orb2" aria-hidden="true"></div>
-  <div class="hero-badge">🧠 스쿼드 내전 전용 · 구독 기능</div>
+  <div class="hero-badge">스쿼드 내전 전용 · 구독 기능</div>
   <h1><span class="grad">스해분PRO</span></h1>
   <p class="hero-sub">밴픽부터 인게임까지, 클랜 내전을 위한 <b>AI 코치</b>.</p>
   <div class="hero-cta">
     <a class="btn btn-gold" href="#subscribe">구독하기</a>
-    <a class="btn btn-primary" href="#trial">🎁 7일 무료 체험</a>
+    <a class="btn btn-primary" href="#trial">7일 무료 체험</a>
     <a class="btn btn-ghost" href="analyzer.html">스해분 다운로드 →</a>
   </div>
   <a class="scroll-cue" href="#features">추가로 이용할 수 있는 기능 보기 <span aria-hidden="true">↓</span></a>
@@ -339,7 +340,7 @@
 
       <article class="feat reveal">
         <div class="feat-body">
-          <div class="feat-ic" aria-hidden="true">🎯</div>
+          <div class="feat-ic" aria-hidden="true"></div>
           <div class="feat-tag">STEP 01 · 밴픽</div>
           <h3>실시간 AI 밴·픽 코칭</h3>
           <p>밴·픽 차례마다 클랜 내전 기록을 읽은 추천을 롤 화면 옆 <b>고스트밴픽왕</b> 패널에 바로 띄워요. 상대 5명이 확정되면 밴 추천·픽 추천이 갱신되고, 포지션별·적팀 멤버별로도 걸러 볼 수 있어요.</p>
@@ -352,7 +353,7 @@
 
       <article class="feat flip reveal">
         <div class="feat-body">
-          <div class="feat-ic" aria-hidden="true">🎙</div>
+          <div class="feat-ic" aria-hidden="true"></div>
           <div class="feat-tag">STEP 02 · 인게임</div>
           <h3>인게임 AI 전략 브리핑</h3>
           <p>게임이 시작되면 내 챔피언과 맞라이너의 라인전 상성(바텀은 2:2 네 챔피언)을 읽고 음성으로 짚어줘요.</p>
@@ -365,7 +366,7 @@
 
       <article class="feat reveal">
         <div class="feat-body">
-          <div class="feat-ic" aria-hidden="true">⏱</div>
+          <div class="feat-ic" aria-hidden="true"></div>
           <div class="feat-tag">STEP 03 · 판 흐름</div>
           <h3>판 흐름 오브젝트 콜</h3>
           <p>글로벌 골드 격차와 양 팀 조합 특성을 감지해, 드래곤·유충·전령·바론 교전 전술을 한 마디로 알려줘요. <b>브리핑</b> 탭에서 다음 콜과 남은 시간도 한눈에 보여요.</p>
@@ -378,7 +379,7 @@
 
       <article class="feat wide reveal">
         <div class="feat-body">
-          <div class="feat-ic" aria-hidden="true">🗣</div>
+          <div class="feat-ic" aria-hidden="true"></div>
           <div class="feat-tag">STEP 04 · 보이스 팩</div>
           <h3>보이스 팩 말투 적용</h3>
           <p>기본(하윤)·아리·Heeッ·겨울 — 설정에서 고른 보이스에 맞춰 말투까지 바뀌어요.</p>
@@ -468,11 +469,11 @@
     <p class="audio-note">보이스 팩 말투에 맞춰 AI가 내용을 만들고, 고른 목소리로 읽어줍니다.</p>
   </section>
 
-  <!-- 🎁 7일 무료 체험 -->
+  <!-- 7일 무료 체험 -->
   <section class="sec" id="trial">
     <div class="sec-head reveal">
       <div class="sec-kicker">7-DAY FREE TRIAL</div>
-      <h2 class="sec-title">🎁 7일 무료 체험</h2>
+      <h2 class="sec-title">7일 무료 체험</h2>
       <p class="sec-desc">클랜원이면 누구나 <b>한 번</b> — 디스코드 <code>/체험</code> 또는 분석기 설정의 <b>체험 시작</b> 버튼.</p>
     </div>
     <div class="stat-row reveal">
@@ -496,7 +497,7 @@
       </div>
       <div class="step-item">
         <div class="step-n">2</div>
-        <div><h3>분석기에서는 원클릭</h3><p>롤이 켜져 있을 때 <b>설정 → 🎁 스해분PRO 7일 무료 체험 → 체험 시작</b> — 토큰이 자동으로 들어갑니다.</p></div>
+        <div><h3>분석기에서는 원클릭</h3><p>롤이 켜져 있을 때 <b>설정 → 스해분PRO 7일 무료 체험 → 체험 시작</b> — 토큰이 자동으로 들어갑니다.</p></div>
       </div>
       <div class="step-item">
         <div class="step-n">3</div>
@@ -521,7 +522,7 @@
         <p class="price-note">한 달(30일)마다 5,000원<br>가볍게 써보고 싶을 때</p>
       </div>
       <div class="price-box best">
-        <div class="plan-badge">💎 1년 구독 · 10,000원 할인</div>
+        <div class="plan-badge">1년 구독 · 10,000원 할인</div>
         <div class="plan-name">1년 한 번에</div>
         <div class="price-amt">50,000<small>원 / 1년</small></div>
         <p class="price-old">월 5,000원 × 12개월 = <s>60,000원</s> → <b>10,000원 절약</b></p>
@@ -547,7 +548,7 @@
       </div>
     </div>
     <p class="fine reveal">구독료는 AI 호출 비용에 쓰입니다(내전 한 판 약 60원). <b>1년 구독 50,000원</b>은 12개월 기준 <b>10,000원 할인</b>된 금액이에요. 해지·환불 문의는 <b>(맛동산장인 유미)</b>에게.</p>
-    <div class="warnbox reveal">⚠️ <b>소환사의 협곡 내전(커스텀 게임) 전용입니다.</b> 솔로랭크·일반게임·칼바람에서는 동작하지 않습니다.</div>
+    <div class="warnbox reveal"><b>소환사의 협곡 내전(커스텀 게임) 전용입니다.</b> 솔로랭크·일반게임·칼바람에서는 동작하지 않습니다.</div>
   </section>
 
   <!-- 자주 묻는 것 -->
@@ -571,7 +572,7 @@
       </details>
       <details class="reveal" style="--rd:.15s">
         <summary>무료로 먼저 써볼 수 있나요?</summary>
-        <p>네. 클랜원은 <b>7일 무료 체험</b>을 한 번 쓸 수 있어요 — 디스코드 <code>/체험</code> 또는 분석기 설정의 <b>🎁 스해분PRO 7일 무료 체험 → 체험 시작</b>. 7일 뒤 자동으로 끝나고, 그 사이 구독하면 같은 토큰으로 이어집니다.</p>
+        <p>네. 클랜원은 <b>7일 무료 체험</b>을 한 번 쓸 수 있어요 — 디스코드 <code>/체험</code> 또는 분석기 설정의 <b>스해분PRO 7일 무료 체험 → 체험 시작</b>. 7일 뒤 자동으로 끝나고, 그 사이 구독하면 같은 토큰으로 이어집니다.</p>
       </details>
       <details class="reveal" style="--rd:.2s">
         <summary>구독하지 않아도 쓸 수 있나요?</summary>
@@ -677,7 +678,7 @@
     root.classList.toggle('motion-on', on);
     root.classList.toggle('no-motion', !on);
     motionBtn.classList.toggle('on', on);
-    motionBtn.textContent = on ? '✨ 모션 ON' : '⏸ 모션 OFF';
+    motionBtn.textContent = on ? '모션 ON' : '모션 OFF';
     motionBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     if(!on){
       Array.prototype.forEach.call(document.querySelectorAll('[data-count]'), finishNum);

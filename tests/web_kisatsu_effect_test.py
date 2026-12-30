@@ -117,7 +117,7 @@ async def main():
     ok(p['ok'] and 'kz-prof' in p['cls'] and 'kz-kis' in p['cls'], 'C 개인 페이지가 kz-prof kz-kis %s' % p['cls'])
     ok('kzpcK' in p['anim'], 'C 테두리 맥동 %s' % p['anim'])
     ok(p['emCls'] == 'kizuki-emblem kis' and p['emSvg'], 'C 귀살대 엠블럼 %s' % p['emCls'])
-    ok(p['cap'] == '⚔ 서부 킬러 · 1위', 'C 엠블럼 캡션 %r' % p['cap'])
+    ok(p['cap'] == '서부 킬러 · 1위', 'C 엠블럼 캡션 %r' % p['cap'])
     ok(p['kj'] == 'KILLER', 'C KILLER 워터마크 %r' % p['kj'])
     ok(p['fx'] and p['rays'] and '220,170' in p['fxBg'].replace(' ', ''), 'C 후광·빛살 %s' % p['fxBg'][:70])
     ok(p['nameShadow'] not in ('', 'none'), 'C 이름 글로우 %s' % p['nameShadow'])
@@ -129,7 +129,7 @@ async def main():
 
     pu = o['p_up']
     ok(pu['ok'] and 'kz-up' in pu['cls'] and 'kz-kis' not in pu['cls'], 'D 상현 페이지는 kz-up %s' % pu['cls'])
-    ok(pu['emCls'] == 'kizuki-emblem up' and pu['cap'].startswith('🏆 파워랭킹 12 · 서부 1'), 'D 서부리그 엠블럼 그대로 %r' % pu['cap'])
+    ok(pu['emCls'] == 'kizuki-emblem up' and pu['cap'].startswith('파워랭킹 12 · 서부 1'), 'D 서부리그 엠블럼 그대로 %r' % pu['cap'])
     ok(pu['kj'] == 'WEST', 'D 서부 워터마크 %r' % pu['kj'])
 
     rm, rmm = o['rm'], o['rmM']

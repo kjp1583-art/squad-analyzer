@@ -79,10 +79,11 @@ async def main():
         ok(not b2 and exp_opp, '%s A2 상대 판·승 = 시트 직접 센 값 (%d명) %s' % (nm, len(exp_opp), b2[:3]))
         ok(o['card'] and (nm == '폰' or o['cardVisible']), '%s B1 🤝 카드가 분석 탭에 있다 %s' % (nm, o['blocks'] and [b['h'] for b in o['blocks']]))
         names = [b['h'] for b in o['blocks']]
-        lim = {'🔥': 5, '💀': 3, '🎯': 3}
-        ok(all(len(b['rows']) <= lim.get(b['h'][0], 0) for b in o['blocks']), '%s B2 TOP 개수 제한 (5/3/3) %s' % (nm, [len(b['rows']) for b in o['blocks']]))
+        lim = {'잘 맞는 팀원': 5, '나를 잘 잡는 상대': 3, '내가 잘 잡는 상대': 3}
+        limof = lambda h: next((v for k, v in lim.items() if h.startswith(k)), 0)
+        ok(all(len(b['rows']) <= limof(b['h']) for b in o['blocks']), '%s B2 TOP 개수 제한 (5/3/3) %s' % (nm, [(b['h'], len(b['rows'])) for b in o['blocks']]))
         ok(all(int(x['n'].split()[-1].rstrip('판')) >= 10 for b in o['blocks'] for x in b['rows']), '%s B3 전부 10판↑' % nm)
-        ok(all(x['up'] for b in o['blocks'] if b['h'].startswith('🔥') or b['h'].startswith('🎯') for x in b['rows']) and all(not x['up'] for b in o['blocks'] if b['h'].startswith('💀') for x in b['rows']), '%s B4 같은 팀 목록은 50%%↑만(역시너지 비공개) · 천적은 50%%↓만' % nm)
+        ok(all(x['up'] for b in o['blocks'] if b['h'].startswith(('잘 맞는 팀원','내가 잘 잡는 상대')) for x in b['rows']) and all(not x['up'] for b in o['blocks'] if b['h'].startswith('나를 잘 잡는 상대') for x in b['rows']), '%s B4 같은 팀 목록은 50%%↑만(역시너지 비공개) · 천적은 50%%↓만' % nm)
         ok(o['tbRows'] > 0 and not any('낮은' in t for t in o['sortBtns']), '%s B5 전체 보기 표(%s줄) · 낮은 순 정렬 버튼 없음 %s' % (nm, o['tbRows'], o['sortBtns']))
         ok(all(('%' not in t) or int(t.split('·')[1].strip().rstrip('%')) >= 50 for t in o['tbSame']), '%s B6 전체 보기 표의 같은 팀 칸은 50%%↑만 승률을 보인다(낮으면 판수만) %s' % (nm, [t for t in o['tbSame'] if '%' in t and int(t.split('·')[1].strip().rstrip('%')) < 50][:3]))
         ok(o['pairNames'] and o['pairNames'][0] == NICK, '%s C1 이름 → 1:1 화면 %s' % (nm, o['pairHash'][:60]))

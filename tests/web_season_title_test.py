@@ -15,6 +15,9 @@ sys.path.insert(0, HERE)
 import sv_harness as H
 from playwright.async_api import async_playwright
 FAILS = []
+_EMO = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\uFE0F\u200D\u20E3]')
+def _soy(x):   # 2026-12-30 이모지 제거 — 화면 글자 비교는 이모지만 떼고 한다
+    return ' '.join(_EMO.sub('', x or '').split())
 def check(n, c, x=''):
     print(('PASS ' if c else 'FAIL ') + n + (' ' + str(x)[:400] if x and not c else ''), flush=True)
     if not c: FAILS.append(n)
@@ -85,7 +88,8 @@ async def main():
         # B. 순서·문구
         h = await pg.evaluate("titleChip('시험이')")
         order = await pg.evaluate("(()=>{const d=document.createElement('div');d.innerHTML=titleChip('시험이');return [...d.querySelectorAll('[title]')].map(e=>e.tagName==='IMG'?e.alt:e.textContent.trim());})()")
-        check('B 순서: 유니크 → 상점 → 시즌(최신 시즌 먼저·🥇🥈🥉)', order[0] == '스쿼드코인 No.7' and '엄장신' in order[1] and order[2] == '🥇 흐접새우 시즌4 일반 챔피언' and '시즌3 베리하드 3위' in order[3] and '시즌2 일반 챔피언' in order[4], order)
+        o2 = [_soy(x) for x in order]
+        check('B 순서: 유니크 → 상점 → 시즌(최신 시즌 먼저·메달순)', o2[0] == '스쿼드코인 No.7' and '엄장신' in o2[1] and o2[2] == '흐접새우 시즌4 일반 챔피언' and '시즌3 베리하드 3위' in o2[3] and '시즌2 일반 챔피언' in o2[4], order)
         tips = await pg.evaluate("(()=>{const d=document.createElement('div');d.innerHTML=titleChip('시험이');return [...d.querySelectorAll('[title]')].map(e=>e.title);})()")
         check('B 설명: 시즌 칭호는 상점 문구가 아니다', all('포인트 상점' not in t for t in tips[2:]) and all('시즌' in t for t in tips[2:]) and '포인트 상점' in tips[1], tips)
         # C. 접힘
@@ -115,11 +119,11 @@ async def main():
         await ctx.close()
         ctxb, pgb, errsb = await open_page(b, port, 'base.html')
         d_base = await pgb.evaluate("[titleChip('평범'),titleChip('없는사람'),'']")
-        check('D 시즌 칭호 없는 사람(상점 칭호·칭호 없음)의 칩이 기준 커밋과 같다', d_new[0] == d_base[0] and d_new[1] == d_base[1] and d_new[0].startswith('<span'), (d_new[0][:120], d_base[0][:120]))
+        check('D 시즌 칭호 없는 사람(상점 칭호·칭호 없음)의 칩이 기준 커밋과 같다(이모지만 뗀 글자)', _soy(d_new[0]) == _soy(d_base[0]) and _soy(d_new[1]) == _soy(d_base[1]) and d_new[0].startswith('<span'), (d_new[0][:120], d_base[0][:120]))
         base_old = await pgb.evaluate("(()=>{TITLES=new Map([['시험이',[{name:'시험이',title:'엄장신',emoji:'🧢',tier:'에픽'},{name:'시험이',title:'상점칭호',emoji:'🏷️',tier:'레어'}]]]);return titleChip('시험이');})()")
         ctx, pg, errs2 = await open_page(b, port, 'new.html')
         new_old = await pg.evaluate("(()=>{TITLES=new Map([['시험이',[{name:'시험이',title:'엄장신',emoji:'🧢',tier:'에픽'},{name:'시험이',title:'상점칭호',emoji:'🏷️',tier:'레어'}]]]);return titleChip('시험이');})()")
-        check('D 그림이 없는 칭호 둘(상점 칭호)은 기준 커밋과 글자까지 같다', new_old == base_old, (new_old[:150], base_old[:150]))
+        check('D 그림이 없는 칭호 둘(상점 칭호)은 기준 커밋과 글자까지 같다(이모지만 뗀 글자)', _soy(new_old) == _soy(base_old), (new_old[:150], base_old[:150]))
         await ctxb.close(); await ctx.close()
         # F. 폰 폭
         for w in (320, 360, 412):

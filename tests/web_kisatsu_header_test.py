@@ -60,7 +60,7 @@ async def main():
         ok(m['has'], 'A 귀살대 제목·한자·설명이 그려졌다')
         if not m['has']:
             continue
-        ok(m['txt'] == '⚔ 서부 킬러', 'A 제목 글자 %r' % m['txt'])
+        ok(m['txt'] == '서부 킬러', 'A 제목 글자 %r' % m['txt'])
         ok(m['ws'] == 'nowrap' and m['shrink'] == '0', 'A 제목에 white-space:nowrap · flex-shrink:0 (%s %s)' % (m['ws'], m['shrink']))
         ok(m['lines'] == 1 and m['height'] <= m['lh'] * 1.5, 'A 제목이 한 줄 (줄 수 %d · 높이 %.0f / 줄높이 %.0f)' % (m['lines'], m['height'], m['lh']))
         ok(m['sameLine'] is True, 'A 영문 KILLER가 제목과 같은 줄 %s' % m['krects'][:1])

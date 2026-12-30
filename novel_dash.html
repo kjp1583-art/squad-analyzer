@@ -56,7 +56,7 @@ input[type=search]{min-height:40px;padding:6px 10px;border-radius:10px;border:1p
 </head>
 <body>
 <header>
- <div><h1>📖 스콰드 생존게임 진행도</h1><div class="mut" id="upd">불러오는 중…</div></div>
+ <div><h1>스콰드 생존게임 진행도</h1><div class="mut" id="upd">불러오는 중…</div></div>
  <div class="bar"><button id="bRef" type="button">새로고침</button><button id="bCsv" type="button" hidden>CSV 내보내기</button><button id="bOut" type="button" hidden>로그아웃</button></div>
 </header>
 <div id="state" class="panel msg" role="status" aria-live="polite">불러오는 중…</div>
@@ -113,12 +113,12 @@ function bars(el,items,max,cls){ // items: [{nm,n,txt,cls}]
 }
 function render(){
   const D=DATA,a=D.agg,now=D.now; $('state').hidden=true;$('main').hidden=false;$('bCsv').hidden=false;
-  $('upd').textContent='갱신 '+new Date(now*1000).toLocaleTimeString('ko-KR')+' · 60초마다 자동 새로고침'+(D.on?'':' · ⚠ 서버가 기록을 받지 않는 상태(NOVEL_PROG=0)');
+  $('upd').textContent='갱신 '+new Date(now*1000).toLocaleTimeString('ko-KR')+' · 60초마다 자동 새로고침'+(D.on?'':' · 서버가 기록을 받지 않는 상태(NOVEL_PROG=0)');
   const cards=[[a.current+(a.old?' / '+a.players:''),'플레이어(현재 원고'+(a.old?' / 전체':'')+')'],[Math.round(a.completion*100)+'%','완주율(엔딩 1개 이상) · '+a.finished+'명'],[fmtT(a.avg_play),'평균 플레이 시간'],[a.true_enders+'명','진엔딩 달성자'],[a.active24h+'명','최근 24시간 접속']];
   $('cards').innerHTML=cards.map(c=>`<div class="panel"><div class="v">${esc(c[0])}</div><div class="l">${esc(c[1])}</div></div>`).join('');
   const f=a.funnel||[]; let worst=-1,wd=0; for(let i=0;i<f.length-1;i++){const d=f[i]-f[i+1];if(d>wd){wd=d;worst=i}}
   const drop=a.dropout||[]; let dm=-1,dn=0; drop.forEach((n,i)=>{if(n>dn){dn=n;dm=i}});
-  let h='<h2>🚪 어디서 그만두나</h2>';
+  let h='<h2>어디서 그만두나</h2>';
   if(!f.length||!f[0])h+='<p style="margin:0" class="mut">아직 기록이 모자라요.</p>';
   else{
     if(worst>=0&&wd>0)h+=`<p style="margin:0 0 6px"><b>${esc(chName(worst))} → ${esc(chName(worst+1))}</b> 사이에서 가장 많이 빠져요 — ${f[worst]}명 중 <b>${wd}명(${Math.round(wd/f[worst]*100)}%)</b>이 다음 장에 못 갔어요.</p>`;

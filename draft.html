@@ -133,7 +133,7 @@ async function loadTiers(){
         const gRaw=(grp[c]||"").replace(/\s+/g,"");
         if(GRP[gRaw]!==undefined)cur=GRP[gRaw];
         const gd=(rows[gr][c]||"").trim();
-        if(/^휴면/.test(gd.replace(/\s+/g,""))){colTier[c]="휴면";continue;}   // 😴 휴면 열 — 0티어(폐지)가 아니라 휴면 상태
+        if(/^휴면/.test(gd.replace(/\s+/g,""))){colTier[c]="휴면";continue;}   // 휴면 열 — 0티어(폐지)가 아니라 휴면 상태
         if(gRaw==="0티어"){colTier[c]="휴면";continue;}                      // 시트에 옛 0티어 열이 남아 있으면 휴면과 같이 취급
         if(cur&&/^[上中下]/.test(gd))colTier[c]=cur+gd[0];
       }
@@ -228,7 +228,7 @@ function renderSetup(){
   document.title="드래프트 방 만들기 — SQUAD.GG";
   app.innerHTML=`
   <div class="card">
-    <h2>🏟️ 토너먼트 팀 드래프트 — 방 만들기</h2>
+    <h2>토너먼트 팀 드래프트 — 방 만들기</h2>
     <div class="sub" style="font-size:13.5px;margin-bottom:10px">참가자 명단을 한 줄에 한 명씩 붙여넣으세요. 내부티어는 자동으로 붙습니다.</div>
     <textarea id="names" placeholder="참가자1&#10;참가자2&#10;..."></textarea>
     <div class="row">
@@ -238,7 +238,7 @@ function renderSetup(){
     </div>
     <div class="row">
       <button class="btn" id="mk">방 만들기 → 팀장 링크 생성</button>
-      <span class="muted" style="font-size:13px">${DRAFT_API?"운영 모드(원격 실시간 동기화)":"⚠️ 데모 모드 — 같은 브라우저(다른 탭)끼리만 동기화됩니다"}</span>
+      <span class="muted" style="font-size:13px">${DRAFT_API?"운영 모드(원격 실시간 동기화)":"데모 모드 — 같은 브라우저(다른 탭)끼리만 동기화됩니다"}</span>
     </div>
     <div id="mkout"></div>
   </div>`;
@@ -255,8 +255,8 @@ function renderSetup(){
     const ok=await BK.append(room,{t:"start",cfg:{players,teams,pickSec:sec,keys,admin}});
     if(!ok){alert("방 생성 실패 — 백엔드 연결을 확인하세요.");return;}
     const base=location.origin+location.pathname;
-    let html=`<div class="notice">✅ 방 생성 완료! 아래 링크를 각 팀장에게 전달하세요. (방장은 방장 링크를 여세요)<br>⏳ 드래프트는 <b>팀장 전원이 ✅준비완료를 누르면 자동 시작</b>됩니다 (방장은 ⚡강제 시작 가능).</div>`;
-    html+=`<div class="linkbox"><b style="color:var(--gold)">👑 방장</b><code>${base}?room=${room}&admin=${admin}</code><button class="copybtn" onclick="copyTxt('${base}?room=${room}&admin=${admin}')">복사</button></div>`;
+    let html=`<div class="notice">방 생성 완료! 아래 링크를 각 팀장에게 전달하세요. (방장은 방장 링크를 여세요)<br>드래프트는 <b>팀장 전원이 준비완료를 누르면 자동 시작</b>됩니다 (방장은 강제 시작 가능).</div>`;
+    html+=`<div class="linkbox"><b style="color:var(--gold)">방장</b><code>${base}?room=${room}&admin=${admin}</code><button class="copybtn" onclick="copyTxt('${base}?room=${room}&admin=${admin}')">복사</button></div>`;
     for(let t=1;t<=teams;t++)
       html+=`<div class="linkbox"><b>${t}팀 팀장</b><code>${base}?room=${room}&team=${t}&key=${keys[t]}</code><button class="copybtn" onclick="copyTxt('${base}?room=${room}&team=${t}&key=${keys[t]}')">복사</button></div>`;
     html+=`<div class="linkbox"><b class="muted">관전</b><code>${base}?room=${room}</code><button class="copybtn" onclick="copyTxt('${base}?room=${room}')">복사</button></div>`;
@@ -282,19 +282,19 @@ function renderDraft(){
   const readyCnt=Object.keys(st.ready).length;
   document.title=lobby?`준비 대기 (${readyCnt}/${T}) — SQUAD.GG`:st.done?"드래프트 종료 — SQUAD.GG":`${curTeam}팀 픽 차례 — SQUAD.GG`;
 
-  const roleTxt=role==="admin"?"👑 방장":role==="captain"?`${MYTEAM}팀 팀장`:"관전";
+  const roleTxt=role==="admin"?"방장":role==="captain"?`${MYTEAM}팀 팀장`:"관전";
   let status;
   if(lobby){
     const meReady=!!st.ready[MYTEAM];
-    status=`<span class="turnchip" style="color:var(--gold)">⏳ 팀장 준비 대기 중 <b>(${readyCnt}/${T})</b></span>`;
+    status=`<span class="turnchip" style="color:var(--gold)">팀장 준비 대기 중 <b>(${readyCnt}/${T})</b></span>`;
     if(role==="captain")
       status+=meReady
-        ?`<span class="badge-round" style="color:var(--green)">✅ 내 준비 완료 — 전원 완료 시 자동 시작</span>`
-        :`<button class="btn" style="background:var(--green);font-size:16px;padding:11px 26px" onclick="sendReady()">✅ 준비완료</button>`;
+        ?`<span class="badge-round" style="color:var(--green)">내 준비 완료 — 전원 완료 시 자동 시작</span>`
+        :`<button class="btn" style="background:var(--green);font-size:16px;padding:11px 26px" onclick="sendReady()">준비완료</button>`;
     if(role==="admin")
-      status+=`<button class="btn" style="background:#b8641f" onclick="beginDraft()">⚡ 지금 시작 (대기 무시)</button>`;
+      status+=`<button class="btn" style="background:#b8641f" onclick="beginDraft()">지금 시작 (대기 무시)</button>`;
   }else if(st.done){
-    status=`<span class="turnchip" style="color:var(--green)">🏁 드래프트 종료!</span>`;
+    status=`<span class="turnchip" style="color:var(--green)">드래프트 종료!</span>`;
   }else{
     status=`<span class="turnchip">▶ <b style="color:var(--accent)">${curTeam}팀</b> 픽 차례</span>
       <span class="badge-round">라운드 ${round}${Math.floor((st.seq)/T)%2===1?" (역순)":""}</span>
@@ -317,33 +317,33 @@ function renderDraft(){
 
   let teamsHtml="";
   for(let t=1;t<=T;t++){
-    const readyBadge=lobby?(st.ready[t]?' <span style="color:var(--green);font-size:12px;font-weight:700">✅ 준비완료</span>':' <span class="muted" style="font-size:12px">⌛ 대기중</span>'):"";
+    const readyBadge=lobby?(st.ready[t]?' <span style="color:var(--green);font-size:12px;font-weight:700">준비완료</span>':' <span class="muted" style="font-size:12px">대기중</span>'):"";
     teamsHtml+=`<div class="team ${(!lobby&&!st.done&&curTeam===t)?"current":""}">
       <h3>${t}팀${readyBadge} ${(!lobby&&!st.done&&curTeam===t)?'<span class="cap">← 픽 중</span>':""}${(role==="captain"&&t===MYTEAM)?'<span class="cap">(내 팀)</span>':""}</h3>
       <ul>${st.teams[t].map(p=>`<li><span class="nm">${esc(shortName(p))}</span>${tierBadge(p)}</li>`).join("")||'<li class="muted" style="background:none">-</li>'}</ul>
     </div>`;
   }
-  const hist=st.history.slice(-30).map(h=>`<div>#${h.seq+1} — <b>${h.team}팀</b> ← ${esc(shortName(h.player))}${h.auto?' <span class="muted">(⏰자동)</span>':""}</div>`).join("");
+  const hist=st.history.slice(-30).map(h=>`<div>#${h.seq+1} — <b>${h.team}팀</b> ← ${esc(shortName(h.player))}${h.auto?' <span class="muted">(자동)</span>':""}</div>`).join("");
 
   app.innerHTML=`
     <div class="statusbar">${status}<span class="badge-round">${roleTxt}</span></div>
-    <div class="card"><h2>📋 남은 참가자 <span class="muted" style="font-size:13px">(${st.pool.length}명 · 내부티어표 형식 · 전체 한눈에)</span>${myTurn&&!st.done?' <span style="color:var(--accent);font-size:13px">— 클릭해서 지명!</span>':""}</h2>
+    <div class="card"><h2>남은 참가자 <span class="muted" style="font-size:13px">(${st.pool.length}명 · 내부티어표 형식 · 전체 한눈에)</span>${myTurn&&!st.done?' <span style="color:var(--accent);font-size:13px">— 클릭해서 지명!</span>':""}</h2>
       <div class="tiergrid">${pool}</div></div>
-    <div class="card"><h2>⚔️ 팀 구성 <span class="muted" style="font-size:13px">(${T}팀 스네이크: 1→${T}, ${T}→1 반복)</span></h2>
+    <div class="card"><h2>팀 구성 <span class="muted" style="font-size:13px">(${T}팀 스네이크: 1→${T}, ${T}→1 반복)</span></h2>
       <div class="teams">${teamsHtml}</div></div>
-    <div class="card"><h2 style="font-size:15px">📜 픽 로그</h2><div class="log">${hist||'<div class="muted">아직 픽이 없습니다.</div>'}</div></div>`;
+    <div class="card"><h2 style="font-size:15px">픽 로그</h2><div class="log">${hist||'<div class="muted">아직 픽이 없습니다.</div>'}</div></div>`;
   ensureBgm(st.cfg);
   startTimer();
 }
 
-/* 🎵 밴픽 BGM — 사이트에 올린 bgm1.mp3 재생 (사장님 제공 음원).
+/* 밴픽 BGM — 사이트에 올린 bgm1.mp3 재생 (사장님 제공 음원).
    재렌더에 끊기지 않도록 #app 밖 고정 독에 1회만 생성. 브라우저 자동재생 정책상 첫 재생은 클릭 필요. */
 function ensureBgm(){
   if(document.getElementById("bgmDock"))return;
   const d=document.createElement("div");
   d.id="bgmDock";
   d.style.cssText="position:fixed;right:14px;bottom:14px;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.5)";
-  d.innerHTML=`<button class="btn" style="font-size:14px" onclick="playBgm()">🎵 밴픽 BGM 재생</button>`;
+  d.innerHTML=`<button class="btn" style="font-size:14px" onclick="playBgm()">밴픽 BGM 재생</button>`;
   document.body.appendChild(d);
 }
 function playBgm(){
@@ -399,7 +399,7 @@ function startTimer(){
     if(bar){const r=left/(st.cfg.pickSec*1000);bar.style.width=(r*100)+"%";bar.classList.toggle("danger",r<0.3);}
     if(txt)txt.textContent=(left/1000).toFixed(1)+"s";
     if(left<=0){
-      // ⚠️ 타이머를 먼저 끄지 말 것 — 방장 유예(2초) 대기 중 꺼지면 자동픽이 영영 안 나감(검증 중 발견한 결함)
+      // 타이머를 먼저 끄지 말 것 — 방장 유예(2초) 대기 중 꺼지면 자동픽이 영영 안 나감(검증 중 발견한 결함)
       const role=myRole(st),curTeam=turnTeam(st.seq,st.cfg.teams);
       const iAmTurn=role==="captain"&&curTeam===MYTEAM;
       const graceOver=Date.now()>deadline+2000;   // 팀장은 즉시, 방장은 2초 유예 후 대신 픽(팀장 접속 대비)
@@ -407,7 +407,7 @@ function startTimer(){
         AUTOSUBMITTED=st.seq;
         clearInterval(TIMER);TIMER=null;
         const best=st.pool.slice().sort((a,b)=>tierRank(tierOf(a))-tierRank(tierOf(b)))[0];
-        doPick(best,true);   // ⏰ 시간초과 → 최고티어 자동픽
+        doPick(best,true);   // 시간초과 → 최고티어 자동픽
       }
     }
   },100);
