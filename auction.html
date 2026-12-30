@@ -4,289 +4,452 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>실시간 경매 — SQUAD.GG</title>
-<meta name="description" content="SQUAD.GG 실시간 경매 — 진행자·팀장·관전 링크로 나눠 멸망전 경매를 진행하고, 종료 후 data/auctions.json 호환 JSON으로 내려받습니다."/>
+<meta name="description" content="SQUAD.GG 실시간 경매 — 12팀 방송급 경매장. 진행자·팀장·관전 링크로 나눠 멸망전 경매를 진행하고, 종료 후 data/auctions.json 호환 JSON으로 내려받습니다."/>
 <meta property="og:title" content="실시간 경매 — SQUAD.GG"/>
 <meta property="og:description" content="진행자·팀장·관전 화면으로 나눠 진행하는 SQUAD.GG 멸망전 경매. 종료 후 auctions.json 호환 JSON 내려받기."/>
 <meta property="og:type" content="website"/>
-<meta name="theme-color" content="#0f1115"/>
+<meta name="theme-color" content="#070b12"/>
 <link rel="icon" type="image/png" sizes="128x128" href="logo.png"/>
 <style>
   :root{
-    /* SQUAD.GG 다크 토스 토큰 — index.html :root 와 같은 값 */
-    --bg:#0f1115; --bg2:#15181e; --card:#191c22; --card2:#20242c;
-    --line:#272b33; --line2:#333843; --txt:#f2f4f6; --sub:#9aa3b8; --mut:#7d869c;
-    --accent:#3182f6; --gold:#e0a437; --gold2:#ffd36b; --green:#03b26c; --warn:#fe9800; --lose:#f04452; --purple:#a78bfa;
-    --ff:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --bg:#070b12; --bg2:#0a111c; --panel:#0b121e; --panel2:#0f1928; --panel3:#132033;
+    --line:rgba(125,155,200,.14); --line2:rgba(140,170,215,.26);
+    --txt:#eef3fa; --sub:#9aaec6; --mut:#61748c;
+    --amber:#f59e0b; --orange:#fb923c; --amber2:#ffc46b;
+    --amber-bg:rgba(251,146,60,.10); --amber-line:rgba(251,146,60,.45); --amber-glow:rgba(251,146,60,.28);
+    --green:#2dd4a7; --green-bg:rgba(45,212,167,.10); --green-line:rgba(45,212,167,.42);
+    --red:#f05252; --red-bg:rgba(240,82,82,.10); --red-line:rgba(240,82,82,.42);
+    --blue:#38bdf8; --blue-bg:rgba(56,189,248,.10); --blue-line:rgba(56,189,248,.42);
+    --purple:#a78bfa;
+    --accent:#fb923c;
+    --mono:ui-monospace,"SFMono-Regular","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --ff:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Segoe UI",Roboto,"Malgun Gothic",sans-serif;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--ff);line-height:1.5;
-    -webkit-font-smoothing:antialiased;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+  html,body{margin:0;padding:0}
+  body{
+    color:var(--txt);font-family:var(--ff);line-height:1.5;font-size:13px;
+    -webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word;
+    background-color:#070b12;
+    background-image:
+      radial-gradient(900px 420px at 50% -12%, rgba(251,146,60,.11), transparent 62%),
+      radial-gradient(720px 380px at 96% 108%, rgba(245,158,11,.07), transparent 60%),
+      linear-gradient(rgba(120,150,190,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(120,150,190,.035) 1px, transparent 1px);
+    background-size:auto, auto, 34px 34px, 34px 34px;
+    background-attachment:fixed;
+  }
   a{color:inherit;text-decoration:none}
   button,input,select,textarea{font-family:inherit}
   button{cursor:pointer}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
   [hidden]{display:none !important}
 
-  /* ── 헤더 ── */
-  header.site-hd{position:sticky;top:0;z-index:50;background:rgba(15,17,21,.88);backdrop-filter:blur(16px) saturate(140%);
-    -webkit-backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line)}
-  .hd{max-width:1360px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .logo{font-size:20px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
-  .logo b{color:var(--gold)}
-  .hd-sep{color:var(--mut)}
-  .hd-cur{font-size:14px;font-weight:700;color:var(--sub);white-space:nowrap}
-  .hd .spacer{flex:1}
-  .navs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .navs a{font-size:13px;color:var(--sub);border:1px solid var(--line);padding:6px 11px;border-radius:10px;white-space:nowrap;transition:border-color .16s,color .16s}
-  .navs a:hover{border-color:var(--accent);color:var(--txt)}
-  .navs a.on{border-color:rgba(49,130,246,.5);color:#cfe0ff;background:rgba(49,130,246,.14)}
-  .mode-chip{font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;color:var(--sub);background:var(--bg2)}
-  .mode-chip.demo{color:#ffd27a;border-color:rgba(224,164,55,.5);background:rgba(224,164,55,.12)}
-  .mode-chip.ok{color:#7ee2a8;border-color:rgba(3,178,108,.5);background:rgba(3,178,108,.12)}
-  .mode-chip.bad{color:#ff9aa8;border-color:rgba(240,68,82,.5);background:rgba(240,68,82,.12)}
+  /* ── 상단 슬림 헤더 ── */
+  header.site-hd{position:sticky;top:0;z-index:60;background:rgba(7,11,18,.88);backdrop-filter:blur(16px) saturate(140%);
+    -webkit-backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line);min-height:46px;display:flex;align-items:center}
+  .hd{width:100%;max-width:1600px;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:9px;min-width:0;min-height:46px}
+  .logo{font-size:17px;font-weight:900;letter-spacing:.2px;white-space:nowrap;flex:none;color:var(--txt)}
+  .logo b{color:var(--amber)}
+  .hd-sep{color:var(--mut);flex:none}
+  .hd-cur{font-size:12.5px;font-weight:800;color:var(--sub);white-space:nowrap;flex:none;letter-spacing:.02em}
+  .hd-home{font-size:11.5px;font-weight:800;color:var(--sub);border:1px solid var(--line);padding:3px 8px;border-radius:7px;white-space:nowrap;flex:none}
+  .hd-home:hover{border-color:var(--amber-line);color:var(--txt)}
+  .hd-title{margin:0;font-size:15px;font-weight:900;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:340px}
+  .hd .spacer{flex:1;min-width:0}
+  .navs{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .navs a{font-size:12px;color:var(--sub);border:1px solid var(--line);padding:5px 10px;border-radius:9px;white-space:nowrap;transition:border-color .16s,color .16s,background .16s}
+  .navs a:hover{border-color:var(--amber-line);color:var(--txt)}
+  .navs a.on{border-color:var(--amber-line);color:#ffd49a;background:var(--amber-bg)}
+  .code-chip{font-size:11px;font-weight:700;color:var(--sub);background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:3px 8px;white-space:nowrap;flex:none}
+  .code-chip b{color:var(--txt);letter-spacing:.08em;font-variant-numeric:tabular-nums}
+  .role-tag{font-size:11px;font-weight:900;padding:3px 9px;border-radius:7px;white-space:nowrap;flex:none;border:1px solid var(--line);background:var(--bg2);color:var(--sub)}
+  .role-tag.host{color:#ffd08a;border-color:var(--amber-line);background:var(--amber-bg)}
+  .role-tag.captain{color:#9ad9ff;border-color:var(--blue-line);background:var(--blue-bg)}
+  .role-tag.spectator{color:#cdbbff;border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.12)}
+  .hd-copy{min-height:30px;padding:0 11px;font-size:11.5px;font-weight:800;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);color:var(--txt);white-space:nowrap;flex:none;transition:border-color .15s,background .15s}
+  .hd-copy:hover{border-color:var(--amber-line);background:var(--amber-bg)}
+  .mode-chip{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;flex:none;color:var(--sub);background:var(--bg2)}
+  .mode-chip.demo{color:#ffd27a;border-color:var(--amber-line);background:var(--amber-bg)}
+  .mode-chip.ok{color:#7ff0c8;border-color:var(--green-line);background:var(--green-bg)}
+  .mode-chip.bad{color:#ff9aa8;border-color:var(--red-line);background:var(--red-bg)}
+  .status-chip{font-size:11px;font-weight:900;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--sub);white-space:nowrap;flex:none;letter-spacing:.02em}
+  .status-chip.live{color:#ffcf8a;border-color:var(--amber-line);background:linear-gradient(90deg,rgba(251,146,60,.20),rgba(245,158,11,.10));box-shadow:0 0 16px rgba(251,146,60,.25);animation:liveglow 1.6s ease-in-out infinite alternate}
+  .status-chip.live::before{content:"경매 "}
+  .status-chip.paused{color:#cbd5e1;border-color:rgba(148,163,184,.45);background:rgba(148,163,184,.12)}
+  .status-chip.finished{color:var(--sub)}
+  @keyframes liveglow{from{box-shadow:0 0 8px rgba(251,146,60,.16)}to{box-shadow:0 0 20px rgba(251,146,60,.42)}}
 
-  .banner{max-width:1324px;margin:12px auto 0;padding:9px 14px;border-radius:12px;font-size:12.5px;line-height:1.55;
-    border:1px solid rgba(224,164,55,.4);background:rgba(224,164,55,.09);color:#ffd99a}
-  .banner.warn{border-color:rgba(240,68,82,.45);background:rgba(240,68,82,.1);color:#ffb3bd}
+  .banner{margin:8px auto 0;padding:8px 13px;border-radius:10px;font-size:12px;line-height:1.5;max-width:1280px;
+    border:1px solid var(--amber-line);background:var(--amber-bg);color:#ffd99a}
+  .banner.warn{border-color:var(--red-line);background:var(--red-bg);color:#ffb3bd}
   .banner b{color:#fff}
-  .page{max-width:1324px;margin:0 auto;padding:14px 18px 48px}
+  body.in-room .banner{max-width:none;margin:6px 14px 0;padding:5px 12px;font-size:11.5px;border-radius:8px}
 
-  /* ── 공통 버튼·카드 ── */
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;
-    border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:13px;font-weight:700;white-space:nowrap;
-    transition:border-color .15s,background .15s,filter .15s;text-decoration:none}
-  .btn:hover{border-color:var(--line2)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  .btn.primary:hover{background:#2b74e6;border-color:#2b74e6}
-  .btn.danger:hover{border-color:rgba(240,68,82,.7);color:#ff9aa8}
-  .btn.sm{min-height:32px;padding:0 10px;font-size:12px;border-radius:8px}
-  .btn.big{min-height:46px;font-size:14.5px}
-  .btn:disabled{opacity:.38;cursor:not-allowed}
-  .btn:disabled:hover{border-color:var(--line);background:var(--card2)}
-  .btn.primary:disabled:hover{background:var(--accent);border-color:var(--accent)}
+  /* ── 일반 페이지(방 만들기) ── */
+  .page{max-width:1280px;margin:0 auto;padding:16px 18px 48px}
+  body.in-room{height:100vh;overflow:hidden;display:flex;flex-direction:column}
+  body.in-room .page{flex:1;min-height:0;width:100%;max-width:none;margin:0;padding:8px 14px 10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
 
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:0}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 13px;border-radius:9px;
+    border:1px solid var(--line2);background:var(--panel2);color:var(--txt);font-size:12.5px;font-weight:800;white-space:nowrap;
+    transition:border-color .15s,background .15s,filter .15s,color .15s;text-decoration:none}
+  .btn:hover{border-color:rgba(255,255,255,.28);background:var(--panel3)}
+  .btn.primary{background:linear-gradient(180deg,#ffb15e,#f59e0b);border-color:#f59e0b;color:#201002;text-shadow:none}
+  .btn.primary:hover{filter:brightness(1.06);background:linear-gradient(180deg,#ffb15e,#f59e0b)}
+  .btn.danger:hover{border-color:var(--red-line);color:#ff9aa8;background:var(--red-bg)}
+  .btn.sm{min-height:30px;padding:0 10px;font-size:11.5px;border-radius:7px}
+  .btn.big{min-height:44px;font-size:13.5px;font-weight:900}
+  .btn:disabled{opacity:.36;cursor:not-allowed}
+  .btn:disabled:hover{border-color:var(--line2);background:var(--panel2)}
+  .btn.primary:disabled:hover{background:linear-gradient(180deg,#ffb15e,#f59e0b);border-color:#f59e0b}
+  .btn.quick:hover:not(:disabled){border-color:var(--amber-line);background:var(--amber-bg)}
+
+  .card{background:linear-gradient(180deg,rgba(17,28,45,.9),rgba(10,16,27,.92));border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
   .card-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .card-h h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.2px}
-  .card-sub{margin:6px 0 12px;font-size:12.5px;color:var(--mut);line-height:1.55}
-  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:800;line-height:1.6;
+  .card-h h2{margin:0;font-size:16px;font-weight:900;letter-spacing:-.2px}
+  .card-sub{margin:6px 0 12px;font-size:12px;color:var(--mut);line-height:1.55}
+  .tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:10.5px;font-weight:900;line-height:1.6;
     background:var(--bg2);border:1px solid var(--line);color:var(--sub);white-space:nowrap}
-  .tag.acc{color:#9cc0ff;border-color:rgba(49,130,246,.45)}
-  .tag.gold{color:var(--gold2);border-color:rgba(224,164,55,.5)}
-  .tag.green{color:#7ee2a8;border-color:rgba(3,178,108,.45)}
-  .tag.red{color:#ff9aa8;border-color:rgba(240,68,82,.45)}
+  .tag.acc{color:#9ad9ff;border-color:var(--blue-line);background:var(--blue-bg)}
+  .tag.gold{color:var(--amber2);border-color:var(--amber-line);background:var(--amber-bg)}
+  .tag.green{color:#7ff0c8;border-color:var(--green-line);background:var(--green-bg)}
+  .tag.red{color:#ff9aa8;border-color:var(--red-line);background:var(--red-bg)}
 
   /* ── 방 만들기(입장) 화면 ── */
-  .hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:8px 2px 16px}
-  .eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--gold);margin-bottom:6px}
-  .hero h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.5px;line-height:1.2}
-  .lead{margin:8px 0 0;font-size:13.5px;color:var(--sub);max-width:700px;line-height:1.65}
-  .lead code{background:var(--bg2);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12px}
+  .hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:10px 2px 16px}
+  .eyebrow{font-size:10.5px;font-weight:900;letter-spacing:.18em;color:var(--amber);margin-bottom:6px;font-family:var(--mono)}
+  .hero h1{margin:0;font-size:30px;font-weight:900;letter-spacing:-.6px;line-height:1.15}
+  .lead{margin:8px 0 0;font-size:13px;color:var(--sub);max-width:680px;line-height:1.65}
+  .lead code{background:var(--bg2);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:11.5px}
   .hero-links{display:flex;gap:8px;flex-wrap:wrap}
   .entry-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
   .entry-side{display:flex;flex-direction:column;gap:14px;min-width:0}
   .fld{display:flex;flex-direction:column;gap:5px;min-width:0}
-  .fld>span{font-size:11.5px;font-weight:700;color:var(--sub)}
+  .fld>span{font-size:11.5px;font-weight:800;color:var(--sub)}
   .fld>span small{font-weight:600;color:var(--mut);margin-left:6px}
-  input[type=text],input[type=number],select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:10px;
-    color:var(--txt);font-size:13.5px;padding:9px 11px;outline:none;min-width:0}
-  input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{border-color:var(--accent)}
-  option,optgroup{background:var(--card);color:var(--txt)}
-  textarea{resize:vertical;line-height:1.55;font-size:13px}
+  input[type=text],input[type=number],select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:9px;
+    color:var(--txt);font-size:13px;padding:8px 10px;outline:none;min-width:0}
+  input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{border-color:var(--amber-line);box-shadow:0 0 0 2px rgba(251,146,60,.12)}
+  input::placeholder,textarea::placeholder{color:#4d5e74}
+  option,optgroup{background:#0d1624;color:var(--txt)}
+  textarea{resize:vertical;line-height:1.55;font-size:12.5px}
   .fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
   .fgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-  .form-err{min-height:18px;margin:8px 2px 0;font-size:12.5px;color:#ff9aa8;font-weight:700}
+  .form-err{min-height:18px;margin:8px 2px 0;font-size:12px;color:#ff9aa8;font-weight:700}
   .form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
   .join-row{display:flex;gap:8px}
-  .join-row input{flex:1;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
-  .steps,.rules{margin:0;padding-left:18px;font-size:12.5px;color:var(--sub);line-height:1.7}
+  .join-row input{flex:1;text-transform:uppercase;letter-spacing:.06em;font-weight:800}
+  .steps,.rules{margin:0;padding-left:18px;font-size:12px;color:var(--sub);line-height:1.7}
   .steps li+li,.rules li+li{margin-top:5px}
   .steps b,.rules b{color:var(--txt)}
-  .steps code,.rules code{background:var(--bg2);border:1px solid var(--line);padding:0 4px;border-radius:4px;font-size:11.5px}
+  .steps code,.rules code{background:var(--bg2);border:1px solid var(--line);padding:0 4px;border-radius:4px;font-size:11px}
 
-  /* ── 방 화면 머리 ── */
-  .room-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:4px 2px 10px}
-  .rh-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-  .rh-title{margin:0;font-size:21px;font-weight:800;letter-spacing:-.3px;overflow-wrap:anywhere}
-  .role-tag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:7px;white-space:nowrap;border:1px solid var(--line);background:var(--bg2);color:var(--sub)}
-  .role-tag.host{color:#ffd27a;border-color:rgba(224,164,55,.5);background:rgba(224,164,55,.12)}
-  .role-tag.captain{color:#9cc0ff;border-color:rgba(49,130,246,.5);background:rgba(49,130,246,.14)}
-  .role-tag.spectator{color:#c9b4ff;border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.12)}
-  .code-chip{font-size:12px;font-weight:700;color:var(--sub);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:4px 9px;white-space:nowrap}
-  .code-chip b{color:var(--txt);letter-spacing:.08em;font-variant-numeric:tabular-nums}
-  .status-chip{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--sub);white-space:nowrap}
-  .status-chip.live{color:#7ee2a8;border-color:rgba(3,178,108,.5);background:rgba(3,178,108,.12)}
-  .status-chip.paused{color:#ffd27a;border-color:rgba(224,164,55,.5);background:rgba(224,164,55,.12)}
-  .status-chip.finished{color:var(--sub)}
-
-  .invite{margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px}
-  .invite summary{cursor:pointer;list-style:none;padding:11px 0;font-size:13px;font-weight:800;color:var(--sub);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  /* ── 방 화면 공통 ── */
+  .room-note{flex:none;font-size:11.5px;font-weight:700;color:#ffd99a;background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:8px;padding:5px 10px}
+  .invite{flex:none;margin:0;background:rgba(11,18,30,.8);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+  .invite summary{cursor:pointer;list-style:none;padding:7px 0;font-size:12px;font-weight:800;color:var(--sub);display:flex;align-items:center;justify-content:space-between;gap:8px}
   .invite summary::-webkit-details-marker{display:none}
-  .invite summary::after{content:"펼치기";font-size:11px;font-weight:700;color:var(--mut);white-space:nowrap}
+  .invite summary::after{content:"펼치기";font-size:10.5px;font-weight:700;color:var(--mut);white-space:nowrap}
   .invite[open] summary::after{content:"접기"}
-  .invite-body{padding:0 0 12px;display:flex;flex-direction:column;gap:7px}
+  .invite-body{padding:0 0 10px;display:flex;flex-direction:column;gap:6px}
   .link-row{display:flex;align-items:center;gap:8px;min-width:0}
-  .link-lbl{flex:none;width:104px;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .link-inp{flex:1;min-width:0;font-size:11.5px;padding:6px 9px;color:var(--sub);background:var(--bg2)}
+  .link-lbl{flex:none;width:104px;font-size:11px;font-weight:800;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .link-inp{flex:1;min-width:0;font-size:11px;padding:5px 8px;color:var(--sub);background:var(--bg2)}
 
-  /* ── 3열 라이브 보드 ── */
-  .live-grid{display:grid;grid-template-columns:276px minmax(0,1fr) 292px;grid-template-areas:"teams stage log";gap:12px;align-items:start}
-  .col-teams{grid-area:teams;min-width:0}
-  .live-grid > .stage{grid-area:stage;min-width:0}
-  .col-log{grid-area:log;min-width:0;display:flex;flex-direction:column;gap:12px}
-  .col-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:var(--sub);margin:0 0 8px;padding:0 2px}
-  .col-h span{font-size:11px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums}
-  .team-list{display:flex;flex-direction:column;gap:9px;max-height:calc(100vh - 232px);overflow-y:auto;padding-right:2px}
-  .logcard,.qcard{padding:14px 14px 12px}
-  .log-list{list-style:none;margin:0;padding:0;max-height:296px;overflow-y:auto}
+  /* ── 3열 방송 보드 ── */
+  .live-grid{display:grid;grid-template-columns:296px minmax(0,1fr) 260px;grid-template-areas:"spot board feed";gap:10px;align-items:stretch;flex:1;min-height:0}
+  .stage{grid-area:spot;min-width:0;min-height:0;overflow-y:auto;background:linear-gradient(180deg,rgba(17,28,45,.94),rgba(9,15,26,.95));
+    border:1px solid var(--line);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:8px}
+  .col-board{grid-area:board;min-width:0;min-height:0;display:flex;flex-direction:column;background:rgba(11,18,30,.82);
+    border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .col-feed{grid-area:feed;min-width:0;min-height:0;display:flex;flex-direction:column;background:rgba(11,18,30,.82);
+    border:1px solid var(--line);border-radius:14px;overflow:hidden}
 
-  .team-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px;min-width:0;transition:border-color .15s}
-  .team-card.hi{border-color:rgba(49,130,246,.7);box-shadow:0 0 0 1px rgba(49,130,246,.28)}
-  .team-card.mine{border-color:rgba(224,164,55,.65)}
-  .tc-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-  .tc-name{font-size:14px;font-weight:800;overflow-wrap:anywhere;min-width:0}
-  .tc-cap{font-size:11px;color:var(--mut);margin-top:1px}
-  .tc-money{margin-top:6px;display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
-  .tc-rem{font-size:19px;font-weight:800;letter-spacing:-.4px;font-variant-numeric:tabular-nums;line-height:1.1}
-  .tc-money small{font-size:11px;color:var(--mut)}
-  .tc-bar{height:7px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:6px 0 5px}
-  .tc-bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
-  .tc-meta{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
-  .tc-roster{list-style:none;margin:7px 0 0;padding:6px 0 0;border-top:1px solid rgba(39,43,51,.8);display:flex;flex-direction:column;gap:3px}
-  .tc-roster li{display:flex;align-items:center;gap:5px;font-size:11.5px;min-width:0}
-  .tc-roster li b{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .tc-roster li em{font-style:normal;font-weight:800;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .tc-roster li .rp{flex:none;width:28px;font-size:10px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tc-roster li.empty{color:var(--mut);font-size:11px;justify-content:center;padding:2px 0}
-
-  /* ── 현재 매물 · 입찰 ── */
-  .stage{padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-height:420px}
-  .item-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .item-idx{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .item-name{font-size:38px;font-weight:800;letter-spacing:-.8px;line-height:1.15;overflow-wrap:anywhere}
-  .item-name.idle{font-size:22px;color:var(--sub);letter-spacing:-.2px}
-  .pos{display:inline-block;padding:2px 8px;border-radius:7px;font-size:11.5px;font-weight:800;line-height:1.5;white-space:nowrap}
+  /* 좌측: 매물 스포트라이트 */
+  .spot-kicker{display:flex;align-items:baseline;gap:5px;font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--amber);white-space:nowrap}
+  .spot-kicker em{font-style:normal;color:var(--mut);letter-spacing:.06em}
+  .spot-player{display:flex;align-items:center;gap:10px;min-width:0}
+  .spot-avatar{width:56px;height:56px;flex:none;border-radius:13px;display:grid;place-items:center;font-size:24px;font-weight:900;color:var(--amber2);
+    background:linear-gradient(145deg,#2b1b09,#152033);border:1px solid var(--amber-line);box-shadow:inset 0 0 22px rgba(251,146,60,.16),0 0 18px rgba(251,146,60,.10);overflow:hidden}
+  .spot-avatar.idle{color:var(--mut);border-color:var(--line);background:linear-gradient(145deg,#131d2d,#0b1220);box-shadow:none}
+  .spot-id{min-width:0;flex:1}
+  .item-name{font-size:25px;font-weight:900;letter-spacing:-.5px;line-height:1.12;overflow-wrap:anywhere}
+  .item-name.idle{font-size:16px;color:var(--sub);letter-spacing:-.2px;line-height:1.3}
+  .spot-tags{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .spot-champ{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:var(--sub);background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:1px 5px 1px 2px;white-space:nowrap}
+  .spot-quote{font-size:11.5px;color:var(--sub);line-height:1.45;background:rgba(120,150,190,.05);border-left:2px solid var(--amber-line);border-radius:0 6px 6px 0;padding:4px 8px;overflow-wrap:anywhere}
+  .pos{display:inline-block;padding:1px 7px;border-radius:6px;font-size:10.5px;font-weight:900;line-height:1.55;white-space:nowrap}
   .pos.p0{color:#ffab90;background:rgba(201,72,47,.18);border:1px solid rgba(201,72,47,.45)}
   .pos.p1{color:#8fe0ac;background:rgba(47,157,87,.18);border:1px solid rgba(47,157,87,.45)}
   .pos.p2{color:#9cc0ff;background:rgba(58,115,232,.2);border:1px solid rgba(58,115,232,.45)}
   .pos.p3{color:#ffd27a;background:rgba(217,161,58,.18);border:1px solid rgba(217,161,58,.45)}
   .pos.p4{color:#c9b4ff;background:rgba(138,92,214,.22);border:1px solid rgba(138,92,214,.5)}
   .pos.px{color:var(--mut);background:var(--bg2);border:1px solid var(--line)}
-  .tier{display:inline-block;padding:1px 7px;border-radius:7px;font-size:11.5px;font-weight:700;color:var(--sub);background:var(--bg2);border:1px solid var(--line);white-space:nowrap}
-  .timer-row{display:flex;align-items:center;gap:10px}
-  .timer-num{flex:none;min-width:74px;font-size:30px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1}
-  .timer-bar{flex:1;min-width:60px;height:10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);overflow:hidden}
-  .timer-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3182f6,#6aa6ff);transition:width .12s linear}
-  .timer-note{flex:none;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
-  .timer-row.danger .timer-num{color:var(--lose)}
-  .timer-row.danger .timer-bar i{background:linear-gradient(90deg,#f04452,#ff8a5c)}
-  .timer-row.paused .timer-bar i{background:linear-gradient(90deg,#e0a437,#ffd36b)}
-  .timer-row.idle{opacity:.55}
-  .hi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .hi-box{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 11px;min-width:0}
-  .hi-box .l{font-size:11px;font-weight:700;color:var(--mut);margin-bottom:3px;white-space:nowrap}
-  .hi-box .v{font-size:24px;font-weight:800;letter-spacing:-.4px;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .hi-box .v.sm{font-size:15px;line-height:1.55;font-weight:700}
+  .tier{display:inline-block;padding:1px 6px;border-radius:6px;font-size:10.5px;font-weight:700;color:var(--sub);background:var(--bg2);border:1px solid var(--line);white-space:nowrap}
+  .champ-badge{position:relative;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;overflow:hidden;background:linear-gradient(145deg,#233247,#0e1724);border:1px solid var(--line2);flex:none;font-size:10px;font-weight:900;color:var(--sub)}
+  .champ-badge i{font-style:normal}
+  .champ-badge.has-img i{opacity:0}
+  .champ-badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+  .champ-badge.sm{width:20px;height:20px}
 
-  .ctl-box{margin-top:auto;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
-  .ctl-row,.start-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .start-row select{flex:1;min-width:150px;width:auto}
-  .ctl-row .btn{flex:0 0 auto}
-  .ctl-row .btn.primary{flex:1 1 190px}
-  .quick-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .btn.quick{min-height:46px;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
-  .btn.quick:hover:not(:disabled){border-color:var(--accent)}
-  .direct-row{display:flex;gap:8px}
-  .direct-row input{flex:1;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-  .direct-row .btn{min-height:44px;padding:0 18px;flex:none}
-  .bid-hint{font-size:11.5px;color:var(--mut);line-height:1.5}
+  .spot-metrics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+  .price-box{padding:8px 10px 9px;border-radius:11px;background:radial-gradient(130% 150% at 0% 0%, rgba(251,146,60,.18), rgba(11,18,30,.55) 62%);border:1px solid var(--amber-line);min-width:0}
+  .box-l{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--amber2);font-family:var(--mono);white-space:nowrap}
+  .box-l em{font-style:normal;color:var(--mut);letter-spacing:.02em}
+  .price-v{font-size:30px;font-weight:900;letter-spacing:-.9px;line-height:1.08;color:#ffb45e;text-shadow:0 0 22px rgba(251,146,60,.35);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .price-sub{display:flex;flex-direction:column;gap:1px;font-size:10.5px;color:var(--mut);margin-top:2px;min-width:0}
+  .price-sub span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .price-sub b{color:var(--sub);font-weight:800}
+  .time-box{padding:8px 10px 9px;border-radius:11px;background:var(--bg2);border:1px solid var(--line);min-width:0}
+  .timer-row{display:flex;align-items:baseline;gap:2px;margin:2px 0 6px;min-width:0}
+  .timer-num{font-family:var(--mono);font-size:27px;font-weight:900;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.05;color:var(--txt)}
+  .timer-unit{font-size:12px;font-weight:800;color:var(--sub);margin-right:4px}
+  .timer-note{font-size:9.5px;font-weight:800;color:var(--mut);white-space:nowrap;margin-left:auto;overflow:hidden;text-overflow:ellipsis}
+  .timer-bar{height:7px;border-radius:999px;background:rgba(120,150,190,.13);overflow:hidden}
+  .timer-bar i{display:block;height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#fb923c,#ffd08a);transition:width .12s linear}
+  .timer-row.danger .timer-num{color:#ff8f6b}
+  .timer-row.danger .timer-bar i{background:linear-gradient(90deg,#f05252,#fb923c)}
+  .timer-row.paused .timer-bar i{background:linear-gradient(90deg,#64748b,#94a3b8)}
+  .timer-row.idle{opacity:.6}
+  .meta-line{font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .meta-line b{color:var(--sub);font-weight:800}
+
+  /* 컨트롤 */
+  .ctl-box{background:rgba(10,17,29,.85);border:1px solid var(--line);border-radius:11px;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .ctl-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .ctl-row.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .ctl-row.three .btn{min-height:32px;padding:0 4px;font-size:11px;font-weight:800;border-radius:7px}
+  .ctl-row .btn.primary.big{width:100%;flex:1 1 100%}
+  .start-row{display:flex;gap:6px;align-items:center}
+  .start-row select{flex:1;min-width:0;padding:7px 8px;font-size:12px}
+  .start-row .btn{flex:none;min-height:36px;padding:0 11px}
+  .quick-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .btn.quick{min-height:40px;font-size:14px;font-weight:900;font-variant-numeric:tabular-nums}
+  .direct-row{display:flex;gap:6px}
+  .direct-row input{flex:1;min-width:0;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;padding:7px 9px}
+  .direct-row .btn{min-height:38px;padding:0 14px;flex:none}
+  .bid-hint{font-size:10.5px;color:var(--mut);line-height:1.45}
   .bid-hint b{color:var(--sub)}
-  .bid-msg{font-size:12.5px;font-weight:700;color:#ff9aa8}
+  .bid-msg{font-size:11.5px;font-weight:700;color:#ff9aa8;line-height:1.4}
   .bid-msg:empty{display:none}
-  .wait-note{font-size:12.5px;color:var(--sub);line-height:1.6;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:auto}
+  .wait-note{font-size:11.5px;color:var(--sub);line-height:1.55;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 
-  /* ── 로그 · 매물 목록 ── */
-  .log-list li{display:flex;align-items:baseline;gap:7px;padding:5px 0;border-bottom:1px solid rgba(39,43,51,.65);font-size:11.5px;line-height:1.45;min-width:0}
-  .log-list li:last-child{border-bottom:0}
-  .log-i time{flex:none;font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+  /* 입찰 내역 */
+  .bids-box{display:flex;flex-direction:column;gap:5px;flex:1;min-height:96px}
+  .bid-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;overflow-y:auto;min-height:0;flex:1}
+  .bid-row{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:7px;background:rgba(120,150,190,.05);border:1px solid transparent;font-size:11.5px;min-width:0}
+  .bid-row.top{background:linear-gradient(90deg,rgba(251,146,60,.22),rgba(251,146,60,.05));border-color:var(--amber-line);box-shadow:0 0 14px rgba(251,146,60,.12)}
+  .bid-row .rk{flex:none;width:15px;font-family:var(--mono);font-size:9.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .bid-row.top .rk{color:var(--amber2)}
+  .bid-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:var(--sub)}
+  .bid-row.top b{color:var(--txt)}
+  .bid-row .ext{flex:none;font-size:9px;font-weight:900;color:var(--amber2);border:1px solid var(--amber-line);border-radius:4px;padding:0 3px}
+  .bid-row em{flex:none;font-style:normal;font-weight:900;color:#ffb45e;font-variant-numeric:tabular-nums}
+  .bid-empty{font-size:11px;color:var(--mut);padding:8px 4px;text-align:center}
+
+  /* 중앙: 서브탭 보드 */
+  .board-tabs{flex:none;display:flex;align-items:center;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+  .board-tabs::-webkit-scrollbar{display:none}
+  .tab{flex:none;border:0;background:transparent;color:var(--mut);font-size:12px;font-weight:800;padding:7px 10px 8px;border-bottom:2px solid transparent;white-space:nowrap;border-radius:6px 6px 0 0;transition:color .15s,border-color .15s,background .15s}
+  .tab em{font-style:normal;font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-left:2px}
+  .tab:hover{color:var(--sub);background:rgba(120,150,190,.06)}
+  .tab.on{color:var(--amber2);border-bottom-color:var(--orange);background:linear-gradient(180deg,transparent,rgba(251,146,60,.08))}
+  .tab.on em{color:var(--amber)}
+  .board-body{flex:1;min-height:0;display:flex;flex-direction:column}
+
+  .team-grid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;padding:10px}
+  .team-card{position:relative;background:linear-gradient(180deg,rgba(18,29,47,.92),rgba(10,17,29,.92));border:1px solid var(--line);border-radius:11px;padding:7px 8px 6px;min-width:0;display:flex;flex-direction:column;gap:3px;transition:border-color .18s,box-shadow .18s}
+  .team-card.hi{border-color:rgba(251,146,60,.82);background:linear-gradient(180deg,rgba(48,31,14,.94),rgba(15,18,28,.95));
+    box-shadow:0 0 0 1px rgba(251,146,60,.38),0 0 22px rgba(251,146,60,.22),inset 0 0 26px rgba(251,146,60,.07)}
+  .team-card.mine{border-color:rgba(56,189,248,.55);box-shadow:0 0 0 1px rgba(56,189,248,.2)}
+  .team-card.mine.hi{border-color:rgba(251,146,60,.82);box-shadow:0 0 0 1px rgba(251,146,60,.4),0 0 22px rgba(251,146,60,.24)}
+  .tc-top{display:flex;align-items:center;gap:4px;min-width:0}
+  .tc-name{font-size:12.5px;font-weight:900;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+  .tc-hi-badge{flex:none;font-size:9px;font-weight:900;padding:1px 5px;border-radius:4px;background:var(--orange);color:#1c0d02;letter-spacing:.02em}
+  .tc-mine-badge{flex:none;font-size:9px;font-weight:900;padding:1px 5px;border-radius:4px;background:var(--blue-bg);color:#9ad9ff;border:1px solid var(--blue-line)}
+  .tc-cap{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--mut);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tc-badge{flex:none;font-size:8.5px;font-weight:900;padding:0 4px;border-radius:3px;background:rgba(120,150,190,.14);border:1px solid var(--line);color:var(--sub);line-height:1.5}
+  .tc-money{display:flex;align-items:baseline;gap:4px;min-width:0}
+  .tc-rem{font-size:16.5px;font-weight:900;letter-spacing:-.4px;color:#ffb45e;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+  .team-card.hi .tc-rem{color:#ffcd82;text-shadow:0 0 14px rgba(251,146,60,.5)}
+  .tc-money small{font-size:9px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tc-bar{height:4px;background:rgba(120,150,190,.13);border-radius:999px;overflow:hidden}
+  .tc-bar i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#fb923c);border-radius:999px}
+  .tc-slots{list-style:none;margin:1px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+  .tc-slot{display:flex;align-items:center;gap:4px;min-height:17px;padding:0 4px;border-radius:4px;font-size:10px;min-width:0;background:rgba(120,150,190,.06)}
+  .tc-slot .sp{flex:none;width:22px;font-size:8.5px;font-weight:800;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tc-slot b{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
+  .tc-slot em{flex:none;font-style:normal;font-weight:800;color:#ffb45e;font-variant-numeric:tabular-nums;font-size:9.5px}
+  .tc-slot.empty{justify-content:center;color:#40526a;font-size:9px;background:transparent;border:1px dashed rgba(125,155,200,.16)}
+  .tc-foot{display:flex;justify-content:space-between;gap:4px;font-size:9px;color:var(--mut);font-variant-numeric:tabular-nums;padding-top:1px;white-space:nowrap}
+  .tc-foot b{color:var(--sub);font-weight:800}
+
+  .tab-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;color:var(--mut);font-size:12px;line-height:1.6;padding:26px 16px}
+  .tab-empty b{color:var(--sub);font-size:13.5px;font-weight:900}
+
+  .plist{flex:1;min-height:0;overflow-y:auto;padding:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}
+  .prow{display:flex;align-items:center;gap:6px;min-width:0;background:rgba(120,150,190,.05);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
+  .prow b{flex:1;min-width:0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prow .mini-btn{flex:none;min-height:24px;padding:0 8px;font-size:10.5px;font-weight:900;border-radius:6px;border:1px solid var(--amber-line);background:var(--amber-bg);color:#ffd08a;white-space:nowrap}
+  .prow .mini-btn:hover{background:rgba(251,146,60,.2)}
+  .prow.passed-row{opacity:.85;border-style:dashed}
+  .tab-note{flex:none;font-size:11px;color:var(--mut);padding:8px 12px 0}
+
+  .value-pane{flex:1;min-height:0;overflow-y:auto;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+  .val-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .val-stat{background:rgba(120,150,190,.06);border:1px solid var(--line);border-radius:9px;padding:6px 9px;min-width:0}
+  .val-stat span{display:block;font-size:9.5px;font-weight:800;color:var(--mut);letter-spacing:.04em}
+  .val-stat b{display:block;font-size:15px;font-weight:900;color:#ffb45e;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .val-sec{font-size:11px;font-weight:900;color:var(--sub);letter-spacing:.02em;margin-top:2px}
+  .val-sec small{font-weight:600;color:var(--mut);margin-left:5px;font-size:10px}
+  .posbars{display:flex;flex-direction:column;gap:4px}
+  .posbar{display:flex;align-items:center;gap:6px;font-size:11px;min-width:0}
+  .posbar-l{flex:none;width:34px;text-align:center}
+  .posbar-t{flex:1;height:6px;border-radius:999px;background:rgba(120,150,190,.13);overflow:hidden;min-width:30px}
+  .posbar-t i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#b45309,#fb923c)}
+  .posbar b{flex:none;width:52px;text-align:right;font-weight:900;color:#ffb45e;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .posbar small{flex:none;width:26px;font-size:9.5px;color:var(--mut);white-space:nowrap}
+  .val-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+  .val-row{display:flex;align-items:center;gap:8px;background:rgba(120,150,190,.05);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-width:0}
+  .val-rk{flex:none;width:17px;font-family:var(--mono);font-size:10px;font-weight:800;color:var(--mut);text-align:center}
+  .val-main{flex:1;min-width:0}
+  .val-top{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}
+  .val-top b{font-size:12px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .val-main small{display:block;font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .val-eff{flex:none;font-size:11px;font-weight:900;padding:2px 7px;border-radius:6px;font-variant-numeric:tabular-nums;white-space:nowrap;border:1px solid var(--line)}
+  .val-eff.good{color:#7ff0c8;border-color:var(--green-line);background:var(--green-bg)}
+  .val-eff.mid{color:var(--sub);background:var(--bg2)}
+  .val-eff.bad{color:#ff9aa8;border-color:var(--red-line);background:var(--red-bg)}
+  .val-eff.na{color:var(--mut);background:transparent}
+
+  /* 우측: 실시간 피드 */
+  .feed-h{flex:none;display:flex;align-items:center;gap:6px;padding:10px 12px 8px;border-bottom:1px solid var(--line);min-width:0}
+  .feed-h b{font-size:12.5px;font-weight:900;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .feed-h span:last-child{margin-left:auto;font-size:10px;font-weight:800;color:var(--mut);letter-spacing:.06em;white-space:nowrap}
+  .pulse-dot{width:8px;height:8px;border-radius:50%;background:#3b4a60;flex:none}
+  .pulse-dot.on{background:var(--orange);box-shadow:0 0 0 3px rgba(251,146,60,.2),0 0 12px rgba(251,146,60,.7);animation:pulsedot 1.1s ease-in-out infinite alternate}
+  @keyframes pulsedot{from{opacity:.55}to{opacity:1}}
+  .feed-list{list-style:none;margin:0;padding:8px 10px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;min-height:0;flex:1}
+  .log-i{display:flex;align-items:flex-start;gap:6px;padding:4px 0;border-bottom:1px solid rgba(125,155,200,.08);font-size:11px;line-height:1.45;min-width:0}
+  .log-i:last-child{border-bottom:0}
+  .log-i .dot{flex:none;width:5px;height:5px;border-radius:50%;margin-top:5px;background:#4b5e78}
+  .log-c{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
   .log-t{min-width:0;overflow-wrap:anywhere;color:var(--sub)}
-  .log-i.sold .log-t{color:#7ee2a8;font-weight:700}
-  .log-i.passed .log-t{color:#ffab90;font-weight:700}
+  .log-i time{font-size:9.5px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .log-i.bid .dot{background:var(--orange)}
   .log-i.bid .log-t{color:var(--txt);font-weight:700}
-  .log-i.extend .log-t{color:var(--gold2);font-weight:700}
-  .log-i.start .log-t{color:#9cc0ff;font-weight:700}
-  .log-empty{color:var(--mut);font-size:12px;padding:4px 0}
-  .chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}
-  .chips:last-child{margin-bottom:0}
-  .pchip2{display:inline-flex;align-items:center;gap:3px;background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:2px 7px;
-    font-size:11.5px;font-weight:700;color:var(--sub);max-width:100%;overflow-wrap:anywhere}
-  .pchip2 i{font-style:normal;font-size:10.5px;font-weight:600;color:var(--mut)}
-  .pchip2.passed{opacity:.6;text-decoration:line-through}
-  .chips .muted{font-size:11.5px;color:var(--mut)}
+  .log-i.sold .dot{background:var(--green)}
+  .log-i.sold .log-t{color:#7ff0c8;font-weight:800}
+  .log-i.passed .dot{background:var(--red)}
+  .log-i.passed .log-t{color:#ffab90;font-weight:700}
+  .log-i.extend .dot{background:var(--amber2)}
+  .log-i.extend .log-t{color:var(--amber2);font-weight:800}
+  .log-i.start .dot{background:var(--blue)}
+  .log-i.start .log-t{color:#9ad9ff;font-weight:800}
+  .log-i.finish .dot{background:var(--purple)}
+  .log-i.finish .log-t{color:#cdbbff;font-weight:800}
+  .log-empty{color:var(--mut);font-size:11.5px;padding:6px 2px}
+  .feed-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 12px;border-top:1px solid var(--line);font-size:10px;color:var(--mut);white-space:nowrap}
+  .feed-foot b{color:var(--sub);font-weight:900;font-variant-numeric:tabular-nums}
 
-  /* ── 결과 ── */
-  .stage.result{min-height:0}
-  .res-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-  .res-head h2{margin:0;font-size:19px;font-weight:800}
+  /* ── 결과 화면 ── */
+  .result-wrap{width:100%;max-width:1240px;margin:0 auto;flex:none}
+  .stage.result{overflow:visible;display:block;padding:16px 18px}
+  .res-hero{display:flex;flex-direction:column;gap:2px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .res-eyebrow{font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:.2em;color:var(--amber)}
+  .res-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .res-head h2{margin:0;font-size:24px;font-weight:900;letter-spacing:-.4px}
   .res-sub{font-size:12px;color:var(--mut)}
-  .res-sum{font-size:13px;color:var(--sub)}
-  .res-sum b{color:var(--txt);font-variant-numeric:tabular-nums}
-  .res-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-  .res-team{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 11px;min-width:0}
+  .res-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+  .res-stat{background:rgba(120,150,190,.06);border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-width:0}
+  .res-stat span{display:block;font-size:10px;font-weight:800;color:var(--mut);letter-spacing:.05em}
+  .res-stat b{display:block;font-size:19px;font-weight:900;color:#ffb45e;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .res-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .res-hint{font-size:11px;color:var(--mut);line-height:1.5;margin-bottom:8px}
+  .res-hint code{background:var(--bg2);border:1px solid var(--line);padding:0 4px;border-radius:4px;font-size:10.5px}
+  .res-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .res-team{background:rgba(120,150,190,.05);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
   .rt-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
-  .rt-top b{font-size:13.5px;font-weight:800;overflow-wrap:anywhere;min-width:0}
-  .rt-top span{font-size:11px;color:var(--mut);white-space:nowrap}
-  .rt-meta{font-size:11.5px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums}
-  .res-actions{display:flex;gap:8px;flex-wrap:wrap}
-  .res-hint{font-size:11.5px;color:var(--mut);line-height:1.5}
-  .res-hint code{background:var(--bg2);border:1px solid var(--line);padding:0 4px;border-radius:4px;font-size:11px}
-  .restext{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-family:inherit;font-size:12px;
+  .rt-top b{font-size:13px;font-weight:900;overflow-wrap:anywhere;min-width:0}
+  .rt-top span{font-size:10.5px;color:var(--mut);white-space:nowrap}
+  .rt-meta{font-size:10.5px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}
+  .rt-meta b{color:#ffb45e;font-weight:900}
+  .res-team .tc-roster{list-style:none;margin:5px 0 0;padding:4px 0 0;border-top:1px solid rgba(125,155,200,.1);display:flex;flex-direction:column;gap:2px}
+  .res-team .tc-roster li{display:flex;align-items:center;gap:5px;font-size:11px;min-width:0}
+  .res-team .tc-roster li b{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .res-team .tc-roster li em{font-style:normal;font-weight:900;color:#ffb45e;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .res-team .tc-roster li .rp{flex:none;width:26px;font-size:9.5px;font-weight:800;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .res-team .tc-roster li.empty{color:var(--mut);font-size:10.5px;justify-content:center;padding:2px 0}
+  .restext{margin:10px 0 0;background:rgba(6,10,17,.9);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:11.5px;
     line-height:1.6;color:var(--sub);white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
 
-  .empty-state{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:34px 18px;text-align:center;color:var(--sub);
-    font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:12px;line-height:1.6}
-  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#20242c;border:1px solid var(--line2);
-    color:var(--txt);font-size:12.5px;font-weight:700;padding:9px 14px;border-radius:10px;opacity:0;pointer-events:none;
-    transition:opacity .18s,transform .18s;z-index:80;max-width:calc(100vw - 32px)}
+  .empty-state{max-width:620px;margin:40px auto;background:linear-gradient(180deg,rgba(17,28,45,.9),rgba(10,16,27,.92));border:1px solid var(--line);border-radius:14px;padding:30px 18px;text-align:center;color:var(--sub);
+    font-size:13px;display:flex;flex-direction:column;align-items:center;gap:12px;line-height:1.6}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1a2537;border:1px solid var(--amber-line);
+    color:var(--txt);font-size:12px;font-weight:700;padding:8px 14px;border-radius:9px;opacity:0;pointer-events:none;
+    transition:opacity .18s,transform .18s;z-index:80;max-width:calc(100vw - 32px);box-shadow:0 8px 26px rgba(0,0,0,.45)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   /* ── 반응형 ── */
-  @media (max-width:1080px){
-    .live-grid{grid-template-columns:1fr;grid-template-areas:"stage" "teams" "log"}
-    .team-list{max-height:none}
+  @media (min-width:1500px){
+    .team-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  }
+  @media (max-width:1180px){
+    body.in-room{height:auto;overflow:visible;display:block}
+    body.in-room .page{display:block;padding:10px 12px 34px}
+    .live-grid{display:grid;grid-template-columns:1fr;grid-template-areas:"spot" "board" "feed";gap:10px}
+    .stage{overflow:visible}
+    .col-board{max-height:none}
+    .team-grid{overflow:visible;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .feed-list{max-height:300px}
     .entry-grid{grid-template-columns:1fr}
     .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .res-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:760px){
+    .team-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;gap:6px}
+    .plist{grid-template-columns:1fr}
+    .res-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   @media (max-width:620px){
-    .hd{padding:10px 12px;gap:8px}
-    .hd-cur{font-size:12.5px}
-    .navs a{padding:5px 8px;font-size:12px}
+    .hd{padding:5px 10px;gap:6px;flex-wrap:wrap;min-height:44px}
+    .logo{font-size:15px}
+    .hd-cur{font-size:11.5px}
+    .hd-title{font-size:13px;max-width:130px}
+    #hdCode{display:none}
+    .navs a{padding:4px 8px;font-size:11px}
     .page{padding:12px 12px 40px}
-    .hero h1{font-size:23px}
+    .hero h1{font-size:24px}
     .fgrid,.fgrid2{grid-template-columns:1fr}
-    .item-name{font-size:30px}
-    .hi-grid{gap:6px}
-    .hi-box{padding:8px 8px}
-    .hi-box .v{font-size:19px}
-    .hi-box .v.sm{font-size:12.5px}
+    .item-name{font-size:22px}
+    .price-v{font-size:27px}
+    .timer-num{font-size:25px}
     .res-grid{grid-template-columns:1fr}
-    .timer-num{font-size:24px;min-width:62px}
     .link-lbl{width:78px}
-    .invite{padding:0 12px}
-    .stage{padding:14px 13px}
-    .card{padding:14px 13px}
+    .invite{padding:0 10px}
+    .card{padding:13px 12px}
+    .hd-copy{min-height:28px;padding:0 8px;font-size:11px}
+    .mode-chip,.status-chip,.role-tag{font-size:10px;padding:2px 7px}
   }
-  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+  @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 </style>
 </head>
 <body>
 <header class="site-hd">
   <div class="hd">
     <a class="logo" href="index.html" aria-label="SQUAD.GG 홈">SQUAD<b>.GG</b></a>
-    <span class="hd-sep">/</span><span class="hd-cur">실시간 경매</span>
-    <div class="spacer"></div>
+    <span class="hd-sep" aria-hidden="true">/</span>
+    <span class="hd-cur" id="hdCur">실시간 경매</span>
+    <a class="hd-home" id="hdHome" href="index.html" hidden>홈</a>
+    <h1 class="hd-title" id="hdTitle" hidden></h1>
+    <span class="code-chip" id="hdCode" hidden>방 코드 <b id="roomCode"></b></span>
+    <span class="status-chip" id="statusChip" hidden></span>
     <span class="mode-chip" id="modeChip" hidden></span>
-    <nav class="navs" aria-label="주 메뉴">
+    <div class="spacer"></div>
+    <span class="role-tag" id="roleTag" hidden></span>
+    <button class="hd-copy" id="hdCopy" type="button" onclick="copyShareLink()" hidden>링크 복사</button>
+    <nav class="navs" id="siteNav" aria-label="주 메뉴">
       <a href="index.html">홈</a>
       <a href="index.html#myeol">멸망전</a>
       <a href="auction-stats.html">경매 분석</a>
@@ -300,7 +463,7 @@
 
 <script>
 /* ============================================================
-   SQUAD.GG 실시간 경매 — auction.html
+   SQUAD.GG 실시간 경매 — auction.html (방송급 12팀 경매장)
    · 진행자(방 생성·시작·마감·되돌리기·일시정지·종료) / 팀장 입찰 / 관전 화면을 한 파일로 처리
    · 기본 API 베이스 = 봇 공개 베이스(https://hth3thmujs.apps.bot-hosting.cloud) 의 /auction/*
      (?api=<url> 로 덮어쓰기 · ?demo=1 로 로컬 데모 강제)
@@ -326,15 +489,28 @@ const POS_MAP = {
 };
 const STATUS_LABEL = { lobby: "대기", live: "진행 중", paused: "일시정지", finished: "종료" };
 const ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const TEAM_SIZE = 4;
+const CHAMP_VER = "16.24.1";
+const CHAMP_KO = {
+  "아리": "Ahri", "리신": "LeeSin", "야스오": "Yasuo", "진": "Jhin", "쓰레쉬": "Thresh", "오리아나": "Orianna",
+  "자르반4세": "JarvanIV", "자르반": "JarvanIV", "리븐": "Riven", "루시안": "Lucian", "나미": "Nami",
+  "다리우스": "Darius", "세주아니": "Sejuani", "아지르": "Azir", "카이사": "Kaisa", "노틸러스": "Nautilus",
+  "그웬": "Gwen", "이즈리얼": "Ezreal", "카직스": "Khazix", "사일러스": "Sylas", "렐": "Rell", "제이스": "Jayce",
+  "바이": "Vi", "빅토르": "Viktor", "레오나": "Leona", "잭스": "Jax", "녹턴": "Nocturne", "신드라": "Syndra",
+  "바루스": "Varus", "룰루": "Lulu", "말파이트": "Malphite", "아트록스": "Aatrox"
+};
+const CHAMP_MAP = {};
+Object.keys(CHAMP_KO).forEach(function (k) { CHAMP_MAP[k] = CHAMP_KO[k]; CHAMP_MAP[CHAMP_KO[k].toLowerCase()] = CHAMP_KO[k]; });
 
 const APP = {
   mode: "local",          // local | api
-  role: "entry",          // entry | host | captain | spectator
+  role: "entry",          // entry | host | captain | spectator | notfound
   roomId: "",
   room: null,
   teamId: "",
   hostToken: "",
   capToken: "",
+  tab: "teams",           // teams | players | passed | value
   apiLost: false,
   bidDraft: "",
   bidMsg: "",
@@ -368,6 +544,22 @@ function normPos(v){
   if (POS_MAP[k]) return POS_MAP[k];
   return POS_LIST.includes(raw) ? raw : "";
 }
+function champKey(v){
+  const s = String(v == null ? "" : v).trim();
+  if (!s) return "";
+  const k = s.toLowerCase();
+  if (CHAMP_MAP[k]) return CHAMP_MAP[k];
+  if (/^[A-Za-z0-9]{2,16}$/.test(s)) return s;
+  return "";
+}
+function champIconHtml(champ, sizeCls){
+  const raw = String(champ == null ? "" : champ).trim();
+  if (!raw) return "";
+  const key = champKey(raw);
+  const cls = "champ-badge" + (sizeCls ? " " + sizeCls : "");
+  if (!key) return `<span class="${cls}" title="모스트 챔프 ${escAttr(raw)}"><i>${esc(raw.slice(0, 1).toUpperCase())}</i></span>`;
+  return `<span class="${cls} has-img" title="모스트 챔프 ${escAttr(raw)}"><i>${esc(raw.slice(0, 1).toUpperCase())}</i><img src="https://ddragon.leagueoflegends.com/cdn/${CHAMP_VER}/img/champion/${escAttr(key)}.png" alt="" loading="lazy" onerror="this.parentElement.classList.remove('has-img');this.remove()"></span>`;
+}
 function toast(msg){
   const el = document.getElementById("toast");
   if (!el) return;
@@ -381,9 +573,10 @@ function toast(msg){
 function teamById(room, id){ return (room && room.teams || []).find(function (t) { return t.id === id; }) || null; }
 function teamSpent(t){ return (t.players || []).reduce(function (n, p) { return n + (Number(p.price) || 0); }, 0); }
 function teamRemain(room, t){ return Math.max(0, Number(room.budget) - teamSpent(t)); }
-function addLog(room, type, text){
+function addLog(room, type, text, extra){
   room.history = room.history || [];
-  room.history.push({ t: Date.now(), type: type, text: text });
+  const item = Object.assign({ t: Date.now(), type: type, text: text }, extra || {});
+  room.history.push(item);
   if (room.history.length > 30) room.history = room.history.slice(-30);
 }
 function snapState(room){
@@ -471,7 +664,12 @@ function parsePlayers(text){
     if (!name) return;
     const key = name.toLowerCase(); if (seen.has(key)) return;
     seen.add(key);
-    out.push({ name: name, pos: normPos(parts[1]), tier: (parts[2] || "").slice(0, 20) });
+    const p = { name: name, pos: normPos(parts[1]), tier: (parts[2] || "").slice(0, 20) };
+    const champ = (parts[3] || "").slice(0, 24);
+    const comment = (parts[4] || "").slice(0, 60);
+    if (champ) p.champ = champ;
+    if (comment) p.comment = comment;
+    out.push(p);
   });
   return out;
 }
@@ -534,7 +732,12 @@ function makeLocalRoom(p){
     v: 1, roomId: roomId, name: p.name, budget: p.budget, bidStep: p.bidStep, timerSec: p.timerSec, extendSec: p.extendSec,
     status: "lobby", seq: 1, createdAt: Date.now(), updatedAt: Date.now(), finishedAt: null, pausedAt: null,
     teams: teams,
-    players: p.players.map(function (x) { return { name: x.name, pos: x.pos, tier: x.tier }; }),
+    players: p.players.map(function (x) {
+      const o = { name: x.name, pos: x.pos, tier: x.tier };
+      if (x.champ) o.champ = x.champ;
+      if (x.comment) o.comment = x.comment;
+      return o;
+    }),
     passed: [],
     current: null, highestBid: null, highestTeamId: null, endsAt: null,
     history: [{ t: Date.now(), type: "create", text: "방 생성 · " + p.name }],
@@ -592,6 +795,8 @@ function normPlayer(v){
     pos: normPos(src.pos || src.position),
     tier: String(src.tier || src.rank || "").slice(0, 20)
   };
+  if (src.champ) out.champ = String(src.champ).slice(0, 24);
+  if (src.comment) out.comment = String(src.comment).slice(0, 60);
   if (src.price != null && !Number.isNaN(Number(src.price))) out.price = Math.round(Number(src.price));
   return out;
 }
@@ -668,7 +873,14 @@ function adaptApiState(raw){
   const history = histSrc.slice(0, 30).reverse().map(function (h) {
     if (typeof h === "string") return { t: null, type: "info", text: h };
     if (!h || typeof h !== "object") return null;
-    return { t: h.t || h.at || h.time || null, type: String(h.type || "info"), text: String(h.text || h.message || h.msg || histFromObj(h) || "") };
+    const who = (h.player && typeof h.player === "object") ? (h.player.name || "") : (h.player || "");
+    const entry = { t: h.t || h.at || h.time || null, type: String(h.type || "info"), text: String(h.text || h.message || h.msg || histFromObj(h) || "") };
+    const teamName = h.teamName || h.team || h.captain || "";
+    if (teamName) entry.team = String(teamName);
+    if (h.amount != null && !Number.isNaN(Number(h.amount))) entry.amount = Number(h.amount);
+    if (h.extended) entry.extended = true;
+    if (who) entry.player = String(who);
+    return entry;
   }).filter(Boolean);
   const curEnds = (d.current && typeof d.current === "object" && d.current.endsAt != null) ? Number(d.current.endsAt) : null;
   let endsAt = d.endsAt != null ? Number(d.endsAt) : curEnds;
@@ -877,6 +1089,8 @@ function actStart(){
     if (passedIdx != null) { const ix = room.passed.indexOf(p); if (ix >= 0) room.passed.splice(ix, 1); }
     else { const ix = room.players.indexOf(p); if (ix >= 0) room.players.splice(ix, 1); }
     room.current = { name: p.name, pos: p.pos || "", tier: p.tier || "" };
+    if (p.champ) room.current.champ = p.champ;
+    if (p.comment) room.current.comment = p.comment;
     room.highestBid = null; room.highestTeamId = null;
     room.endsAt = Date.now() + Number(room.timerSec) * 1000;
     room.pausedAt = null;
@@ -898,12 +1112,16 @@ function actClose(){
     if (room.highestBid != null && room.highestTeamId) {
       const t = teamById(room, room.highestTeamId);
       if (t) {
-        t.players.push({ name: p.name, pos: p.pos || "", tier: p.tier || "", price: room.highestBid });
-        addLog(room, "sold", p.name + " 낙찰 · " + t.name + " " + fmtP(room.highestBid));
+        const sold = { name: p.name, pos: p.pos || "", tier: p.tier || "", price: room.highestBid };
+        if (p.champ) sold.champ = p.champ;
+        t.players.push(sold);
+        addLog(room, "sold", p.name + " 낙찰 · " + t.name + " " + fmtP(room.highestBid), { team: t.name, amount: room.highestBid, player: p.name });
       }
     } else {
-      room.passed.push({ name: p.name, pos: p.pos || "", tier: p.tier || "" });
-      addLog(room, "passed", p.name + " 유찰");
+      const ps = { name: p.name, pos: p.pos || "", tier: p.tier || "" };
+      if (p.champ) ps.champ = p.champ;
+      room.passed.push(ps);
+      addLog(room, "passed", p.name + " 유찰", { player: p.name });
     }
     room.current = null; room.highestBid = null; room.highestTeamId = null; room.endsAt = null; room.pausedAt = null;
     if (room.status === "paused") room.status = "live";
@@ -987,15 +1205,17 @@ function doBid(amount){
     if (bad) { APP.bidMsg = bad; return; }
     pushUndo(room);
     const now = Date.now();
+    let extended = false;
     if (room.endsAt && Number(room.extendSec) > 0 && room.endsAt - now < Number(room.extendSec) * 1000) {
       const nextEnds = now + Number(room.extendSec) * 1000;
       if (nextEnds > room.endsAt) {
         room.endsAt = nextEnds;
+        extended = true;
         addLog(room, "extend", "마감 연장 · " + team.name + " 입찰로 +" + room.extendSec + "초");
       }
     }
     room.highestBid = amount; room.highestTeamId = team.id;
-    addLog(room, "bid", team.name + " " + fmtP(amount) + " 입찰");
+    addLog(room, "bid", team.name + " " + fmtP(amount) + " 입찰", { team: team.name, amount: amount, extended: extended });
   });
 }
 
@@ -1093,6 +1313,12 @@ async function copyUrl(btn){
   const ok = await copyStr(url);
   toast(ok ? "링크를 복사했어요." : "복사에 실패했어요.");
 }
+async function copyShareLink(){
+  const L = APP.room ? buildLinks() : null;
+  const url = L ? (APP.role === "host" ? L.spectator : location.href) : location.href;
+  const ok = await copyStr(url);
+  toast(ok ? "경매 링크를 복사했어요." : "복사에 실패했어요.");
+}
 function joinByCode(){
   const el = document.getElementById("joinCode");
   const code = String(el ? el.value : "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -1114,6 +1340,52 @@ function fillSample(){
   set("playerList", "선수1,탑,플레티넘\n선수2,정글,다이아몬드\n선수3,미드,마스터\n선수4,원딜,에메랄드\n선수5,서폿,플레티넘\n선수6,탑,골드\n선수7,정글,에메랄드\n선수8,미드,다이아몬드\n선수9,원딜,플레티넘\n선수10,서폿,골드");
   setText("formErr", "");
 }
+function fillSample12(){
+  const set = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
+  set("roomName", "제12회 멸망전 12팀 경매");
+  set("budget", "1500");
+  set("bidStep", "5");
+  set("timerSec", "12");
+  set("extendSec", "5");
+  set("teamList", [
+    "한강수달,달빛", "새벽감자,감자", "번개호랑이,호랑", "구름고래,고래",
+    "숲속여우,여우", "강철펭귄,펭귄", "이슬사슴,사슴", "노을매,매",
+    "은하수달,수달", "단비두꺼비,두꺼비", "바람족제비,족제비", "불꽃고양이,고양이"
+  ].join("\n"));
+  set("playerList", [
+    "한강검객,탑,마스터,아트록스,탑은 내가 접수한다",
+    "정글왕자,정글,다이아몬드,리신,갱킹 각 봐준다",
+    "미드여왕,미드,그랜드마스터,아지르,미드 주도권 확실",
+    "번개궁수,원딜,다이아몬드,카이사,후반 캐리 보장",
+    "철벽수호자,서폿,마스터,노틸러스,이니시 내가 건다",
+    "붉은도끼,탑,에메랄드,다리우스,1대1 자신 있다",
+    "그림자사냥꾼,정글,플래티넘,카직스,고립만 만들면 끝",
+    "폭풍마법사,미드,마스터,오리아나,한타 궁각 장인",
+    "황금화살,원딜,에메랄드,이즈리얼,안전하게 딜한다",
+    "별빛치유사,서폿,다이아몬드,룰루,아군 힐 책임진다",
+    "바위방패,탑,플래티넘,말파이트,한타 이니시 담당",
+    "덩굴사슬,정글,다이아몬드,세주아니,탱커 정글",
+    "유리대포,미드,에메랄드,신드라,폭딜 각 본다",
+    "달리는총잡이,원딜,플래티넘,루시안,초반 라인전 강함",
+    "등대지기,서폿,에메랄드,레오나,확정 이니시",
+    "검은파도,탑,다이아몬드,리븐,콤보 장인",
+    "초원늑대,정글,에메랄드,녹턴,궁으로 시야 차단",
+    "시계태엽,미드,플래티넘,빅토르,후반 폭딜",
+    "붉은창,원딜,마스터,바루스,포킹과 궁",
+    "방패벽,서폿,플래티넘,쓰레쉬,세이브 장인",
+    "천둥망치,탑,그랜드마스터,제이스,포킹 견제",
+    "밀림지기,정글,플래티넘,자르반4세,깃창 각",
+    "달빛여우,미드,다이아몬드,아리,매혹 적중률",
+    "그림자단검,원딜,에메랄드,진,구도 잡으면 끝",
+    "작은거인,서폿,마스터,룰루,어시 폭발",
+    "강철주먹,탑,에메랄드,바이,돌진 이니시",
+    "밤의사냥꾼,정글,마스터,잭스,성장형 정글",
+    "불꽃술사,미드,플래티넘,아지르,라인 푸시",
+    "폭풍추적자,원딜,다이아몬드,카이사,생존력 좋다",
+    "수호천사,서폿,에메랄드,나미,물방울 힐"
+  ].join("\n"));
+  setText("formErr", "");
+}
 
 /* ---------- 링크 ---------- */
 function buildLinks(){
@@ -1131,13 +1403,13 @@ function buildLinks(){
   };
 }
 
-/* ---------- 화면 조각 ---------- */
+/* ---------- 화면 조각: 방 만들기 ---------- */
 function entryHtml(){
   return `<section class="hero">
     <div>
-      <div class="eyebrow">SQUAD · 경매 도구</div>
+      <div class="eyebrow">SQUAD.GG · LIVE AUCTION</div>
       <h1>실시간 경매</h1>
-      <p class="lead">멸망전 경매를 진행자·팀장·관전 화면으로 나눠 실시간으로 진행합니다. 종료 후 결과를 <code>data/auctions.json</code> 형식 JSON으로 내려받아 경매 분석에 바로 넣을 수 있어요.</p>
+      <p class="lead">멸망전 경매를 진행자·팀장·관전 화면으로 나눠 실시간으로 진행합니다. 12팀 경매장이 한 화면에 들어오는 방송급 보드로 최고 입찰·타이머·팀 잔여 포인트·실시간 피드까지 한눈에 봅니다. 종료 후 결과를 <code>data/auctions.json</code> 형식 JSON으로 내려받아 경매 분석에 바로 넣을 수 있어요.</p>
     </div>
     <div class="hero-links">
       <a class="btn" href="auction-stats.html">경매 분석</a>
@@ -1150,7 +1422,7 @@ function entryHtml(){
       <div class="card-h"><h2>방 만들기 <span class="tag gold">진행자</span></h2></div>
       <p class="card-sub">대회 정보와 팀·선수 명단을 입력하면 진행자 링크, 팀장별 입찰 링크, 관전 링크가 자동으로 만들어집니다.</p>
       <form id="createForm" autocomplete="off" onsubmit="event.preventDefault(); submitCreate();">
-        <label class="fld"><span>대회명</span><input id="roomName" type="text" maxlength="40" placeholder="예: 제11회 멸망전" value=""></label>
+        <label class="fld"><span>대회명</span><input id="roomName" type="text" maxlength="40" placeholder="예: 제12회 멸망전" value=""></label>
         <div class="fgrid">
           <label class="fld"><span>팀당 예산 (P)</span><input id="budget" type="number" min="100" max="99999" step="50" value="1500"></label>
           <label class="fld"><span>호가 단위</span><select id="bidStep"><option value="5">5P</option><option value="10">10P</option></select></label>
@@ -1160,13 +1432,14 @@ function entryHtml(){
         <div class="fgrid2">
           <label class="fld"><span>팀장 / 팀 목록 <small>한 줄에 한 팀 · 팀명,팀장</small></span>
             <textarea id="teamList" rows="6" spellcheck="false" placeholder="팀A,팀장A&#10;팀B,팀장B&#10;팀C,팀장C"></textarea></label>
-          <label class="fld"><span>선수 명단 <small>한 줄에 한 명 · 닉네임,포지션,티어</small></span>
+          <label class="fld"><span>선수 명단 <small>한 줄에 한 명 · 닉네임,포지션,티어[,모스트 챔프,한마디]</small></span>
             <textarea id="playerList" rows="6" spellcheck="false" placeholder="선수1,탑,플레티넘&#10;선수2,정글,다이아몬드&#10;선수3,미드,마스터"></textarea></label>
         </div>
         <div class="form-err" id="formErr" role="alert"></div>
         <div class="form-actions">
           <button class="btn primary" id="createBtn" type="submit">방 만들기</button>
           <button class="btn" id="sampleBtn" type="button" onclick="fillSample()">예시 채우기</button>
+          <button class="btn" id="sample12Btn" type="button" onclick="fillSample12()">12팀 데모 채우기</button>
         </div>
       </form>
     </section>
@@ -1195,6 +1468,7 @@ function entryHtml(){
         <ul class="rules">
           <li>팀은 <b>2팀 이상(최대 24팀)</b> · 팀장 이름은 겹치지 않게, 선수는 최대 150명까지 넣을 수 있습니다.</li>
           <li>선수 포지션은 <b>탑 · 정글 · 미드 · 원딜 · 서폿</b> (영문 TOP·JGL·MID·ADC·SUP 도 자동 변환).</li>
+          <li>선수 줄에 <b>모스트 챔프 · 한마디</b>를 덧붙이면 매물 스포트라이트에 챔프 아이콘과 코멘트가 표시됩니다.</li>
           <li>예산·잔여 포인트는 P(포인트)로 표시합니다.</li>
           <li>봇 API가 연결되지 않으면 이 브라우저 안에서만 동작하는 <b>로컬 데모 모드</b>로 자동 전환됩니다.</li>
         </ul>
@@ -1213,18 +1487,33 @@ function notFoundHtml(msg){
   </section>`;
 }
 
-function roomHeadHtml(){
+/* ---------- 화면 조각: 헤더 · 초대 ---------- */
+function renderHeader(){
+  const inRoom = !!(APP.room && APP.role !== "entry" && APP.role !== "notfound");
+  document.body.classList.toggle("in-room", inRoom);
+  const hdCur = document.getElementById("hdCur");
+  const hdHome = document.getElementById("hdHome");
+  const nav = document.getElementById("siteNav");
+  const title = document.getElementById("hdTitle");
+  const code = document.getElementById("hdCode");
+  const chip = document.getElementById("statusChip");
+  const role = document.getElementById("roleTag");
+  const copy = document.getElementById("hdCopy");
+  if (hdCur) hdCur.hidden = inRoom;
+  if (nav) nav.hidden = inRoom;
+  [hdHome, title, code, chip, role, copy].forEach(function (el) { if (el) el.hidden = !inRoom; });
+  if (!inRoom) return;
   const r = APP.room;
-  const roleLabel = APP.role === "host" ? "진행자" : (APP.role === "captain" ? "팀장 입찰" : "관전");
-  return `<section class="room-head">
-    <div class="rh-left">
-      <span class="role-tag ${escAttr(APP.role)}" id="roleTag">${roleLabel}</span>
-      <h1 class="rh-title">${esc(r.name)}</h1>
-      <span class="code-chip">방 코드 <b id="roomCode">${esc(r.roomId)}</b></span>
-      <span class="status-chip ${escAttr(r.status)}" id="statusChip">${esc(STATUS_LABEL[r.status] || r.status)}</span>
-      ${APP.headNote ? `<span class="tier">${esc(APP.headNote)}</span>` : ""}
-    </div>
-  </section>`;
+  if (title) { title.textContent = r.name; title.title = r.name; }
+  setText("roomCode", r.roomId);
+  if (chip) {
+    chip.className = "status-chip " + r.status;
+    chip.textContent = STATUS_LABEL[r.status] || r.status;
+  }
+  if (role) {
+    role.className = "role-tag " + APP.role;
+    role.textContent = APP.role === "host" ? "진행자" : (APP.role === "captain" ? "팀장" : "관전");
+  }
 }
 
 function inviteHtml(){
@@ -1247,6 +1536,7 @@ function linkRow(label, url){
   return `<div class="link-row"><span class="link-lbl">${esc(label)}</span><input class="link-inp" type="text" readonly value="${escAttr(url)}" onclick="this.select()" aria-label="${escAttr(label)} 링크"><button class="btn sm" type="button" onclick="copyUrl(this)" data-url="${escAttr(url)}">복사</button></div>`;
 }
 
+/* ---------- 화면 조각: 보드 ---------- */
 function currentNoInfo(r){
   const cur = r.current;
   const soldN = (r.teams || []).reduce(function (n, t) { return n + (t.players ? t.players.length : 0); }, 0);
@@ -1257,51 +1547,208 @@ function currentNoInfo(r){
   return { curNo: curNo, totalN: totalN };
 }
 
+function teamCardHtml(r, t){
+  const spent = teamSpent(t);
+  const remain = Math.max(0, Number(r.budget) - spent);
+  const pct = r.budget > 0 ? Math.max(0, Math.min(100, Math.round(spent / r.budget * 100))) : 0;
+  const hi = r.highestTeamId === t.id;
+  const mine = APP.role === "captain" && APP.teamId === t.id;
+  const list = t.players || [];
+  const slots = list.map(function (p) {
+    return `<li class="tc-slot"><span class="sp">${esc(p.pos || "—")}</span><b>${esc(p.name)}</b><em>${fmtP(p.price || 0)}</em></li>`;
+  });
+  const slotN = Math.max(TEAM_SIZE, list.length);
+  for (let i = list.length; i < slotN; i++) slots.push(`<li class="tc-slot empty">빈 슬롯</li>`);
+  return `<div class="team-card${hi ? " hi" : ""}${mine ? " mine" : ""}" data-team="${escAttr(t.id)}">
+    <div class="tc-top"><b class="tc-name">${esc(t.name)}</b>${hi ? `<span class="tc-hi-badge">최고</span>` : ""}${mine ? `<span class="tc-mine-badge">내 팀</span>` : ""}</div>
+    <div class="tc-cap"><span class="tc-badge">팀장</span><span>${esc(t.captain || "—")}</span></div>
+    <div class="tc-money"><span class="tc-rem">${fmtP(remain)}</span><small>잔여 / ${fmtP(r.budget)}</small></div>
+    <div class="tc-bar"><i style="width:${pct}%"></i></div>
+    <ul class="tc-slots">${slots.join("")}</ul>
+    <div class="tc-foot"><span><b>${list.length}/${slotN}</b> 팀원</span><span>사용 ${fmtP(spent)}</span></div>
+  </div>`;
+}
+
 function teamBoardHtml(){
   const r = APP.room;
   let teams = (r.teams || []).slice();
   if (APP.role === "captain") {
     teams.sort(function (a, b) { return (a.id === APP.teamId ? -1 : 0) - (b.id === APP.teamId ? -1 : 0); });
   }
-  const cards = teams.map(function (t) {
-    const spent = teamSpent(t);
-    const remain = Math.max(0, Number(r.budget) - spent);
-    const pct = r.budget > 0 ? Math.max(0, Math.min(100, Math.round(spent / r.budget * 100))) : 0;
-    const hi = r.highestTeamId === t.id;
-    const mine = APP.role === "captain" && APP.teamId === t.id;
-    const roster = t.players.length
-      ? t.players.map(function (p) { return `<li><span class="rp">${esc(p.pos || "—")}</span><b>${esc(p.name)}</b><em>${fmtP(p.price || 0)}</em></li>`; }).join("")
-      : `<li class="empty">확보 선수 없음</li>`;
-    return `<div class="team-card${hi ? " hi" : ""}${mine ? " mine" : ""}" data-team="${escAttr(t.id)}">
-      <div class="tc-top"><b class="tc-name">${esc(t.name)}</b>${mine ? `<span class="tag acc">내 팀</span>` : ""}${hi ? `<span class="tag gold">최고 입찰</span>` : ""}</div>
-      <div class="tc-cap">팀장 ${esc(t.captain || "—")}</div>
-      <div class="tc-money"><span class="tc-rem">${fmtP(remain)}</span><small>잔여 / ${fmtP(r.budget)}</small></div>
-      <div class="tc-bar"><i style="width:${pct}%"></i></div>
-      <div class="tc-meta">확보 ${t.players.length}명 · 사용 ${fmtP(spent)}</div>
-      <ul class="tc-roster">${roster}</ul>
-    </div>`;
-  }).join("");
-  return `<div class="col-teams" id="teamBoard"><div class="col-h">팀 현황 <span>${(r.teams || []).length}팀</span></div><div class="team-list">${cards}</div></div>`;
+  return `<div class="team-grid" id="teamBoard">${teams.map(function (t) { return teamCardHtml(r, t); }).join("")}</div>`;
 }
 
-function logQueueHtml(){
+function playersTabHtml(){
   const r = APP.room;
-  const hist = (r.history || []).slice().reverse().slice(0, 30);
-  const logItems = hist.map(function (h) {
-    const tm = h.t ? fmtTime(h.t) : "";
-    return `<li class="log-i ${escAttr(h.type || "info")}">${tm ? `<time>${esc(tm)}</time>` : ""}<span class="log-t">${esc(h.text || "")}</span></li>`;
-  }).join("") || `<li class="log-empty">아직 기록이 없어요</li>`;
-  const remain = (r.players || []).map(function (p) { return `<span class="pchip2">${esc(p.name)}${p.pos ? ` <i>${esc(p.pos)}</i>` : ""}</span>`; }).join("") || `<span class="muted">남은 매물 없음</span>`;
-  const passed = (r.passed || []).map(function (p) { return `<span class="pchip2 passed">${esc(p.name)}${p.pos ? ` <i>${esc(p.pos)}</i>` : ""}</span>`; }).join("") || `<span class="muted">유찰 없음</span>`;
-  return `<div class="col-log">
-    <div class="card logcard"><div class="col-h">최근 입찰 <span>${(r.history || []).length}</span></div><ul class="log-list" id="logList">${logItems}</ul></div>
-    <div class="card qcard">
-      <div class="col-h">남은 매물 <span id="remainCount">${(r.players || []).length}</span></div>
-      <div class="chips" id="remainList">${remain}</div>
-      <div class="col-h">유찰 <span id="passCount">${(r.passed || []).length}</span></div>
-      <div class="chips" id="passList">${passed}</div>
+  const list = r.players || [];
+  if (!list.length) return `<div class="tab-empty"><b>남은 참가자가 없어요</b><span>모든 선수의 경매가 진행됐어요.</span></div>`;
+  const canStart = APP.role === "host" && !r.current && r.status !== "paused" && r.status !== "finished";
+  const rows = list.map(function (p, i) {
+    return `<div class="prow"><span class="pos ${posCls(p.pos)}">${esc(p.pos || "미정")}</span><b>${esc(p.name)}</b>${p.tier ? `<span class="tier">${esc(p.tier)}</span>` : ""}${p.champ ? champIconHtml(p.champ, "sm") : ""}${canStart ? `<button class="mini-btn" type="button" onclick="startPlayer(${i})">경매 시작</button>` : ""}</div>`;
+  }).join("");
+  return `<div class="plist" id="playerListBox">${rows}</div>`;
+}
+
+function passedTabHtml(){
+  const r = APP.room;
+  const list = r.passed || [];
+  const head = `<div class="tab-note">유찰된 선수는 진행자 매물 선택에서 <b>유찰 재경매</b>로 다시 열 수 있어요.</div>`;
+  if (!list.length) return `${head}<div class="tab-empty"><b>유찰 인원이 없어요</b><span>입찰 없이 마감된 선수는 여기에 모입니다.</span></div>`;
+  const canStart = APP.role === "host" && !r.current && r.status !== "paused" && r.status !== "finished";
+  const rows = list.map(function (p, i) {
+    return `<div class="prow passed-row"><span class="pos ${posCls(p.pos)}">${esc(p.pos || "미정")}</span><b>${esc(p.name)}</b>${p.tier ? `<span class="tier">${esc(p.tier)}</span>` : ""}${canStart ? `<button class="mini-btn" type="button" onclick="startPassed(${i})">재경매</button>` : ""}</div>`;
+  }).join("");
+  return `${head}<div class="plist" id="passedListBox">${rows}</div>`;
+}
+
+function valueAnalysis(r){
+  const sold = [];
+  (r.teams || []).forEach(function (t) {
+    (t.players || []).forEach(function (p) {
+      sold.push({ name: p.name, pos: p.pos || "", tier: p.tier || "", price: Math.round(Number(p.price) || 0), team: t.name });
+    });
+  });
+  const soldN = sold.length;
+  const total = sold.reduce(function (n, p) { return n + p.price; }, 0);
+  const avg = soldN ? total / soldN : 0;
+  const groupBy = function (key) {
+    const m = {};
+    sold.forEach(function (p) {
+      const k = p[key] || "";
+      if (!k) return;
+      (m[k] = m[k] || []).push(p.price);
+    });
+    const out = {};
+    Object.keys(m).forEach(function (k) {
+      out[k] = { n: m[k].length, avg: m[k].reduce(function (a, b) { return a + b; }, 0) / m[k].length };
+    });
+    return out;
+  };
+  const tierStat = groupBy("tier");
+  const posStat = groupBy("pos");
+  const rows = sold.map(function (p) {
+    const marks = [];
+    if (p.tier && tierStat[p.tier] && tierStat[p.tier].n >= 2) marks.push(tierStat[p.tier].avg);
+    if (p.pos && posStat[p.pos] && posStat[p.pos].n >= 2) marks.push(posStat[p.pos].avg);
+    const base = marks.length ? marks.reduce(function (a, b) { return a + b; }, 0) / marks.length : 0;
+    const eff = (base > 0 && p.price > 0) ? Math.round(base / p.price * 100) : null;
+    return Object.assign({}, p, { base: base, eff: eff });
+  });
+  rows.sort(function (a, b) {
+    if (a.eff == null && b.eff == null) return b.price - a.price;
+    if (a.eff == null) return 1;
+    if (b.eff == null) return -1;
+    return b.eff - a.eff || b.price - a.price;
+  });
+  return { soldN: soldN, total: total, avg: avg, tierStat: tierStat, posStat: posStat, rows: rows };
+}
+
+function valueTabHtml(){
+  const r = APP.room;
+  const va = valueAnalysis(r);
+  if (!va.soldN) {
+    return `<div class="tab-empty"><b>가성비 분석</b><span>낙찰 완료 선수가 아직 없어요. 경매가 진행되면 포지션·티어 평균 대비 낙찰가 효율을 계산합니다.</span></div>`;
+  }
+  const maxPos = Math.max.apply(null, POS_LIST.map(function (pos) { return va.posStat[pos] ? va.posStat[pos].avg : 0; }).concat([1]));
+  const posBars = POS_LIST.map(function (pos) {
+    const st = va.posStat[pos];
+    if (!st) return "";
+    const pct = Math.max(6, Math.round(st.avg / maxPos * 100));
+    return `<div class="posbar"><span class="posbar-l pos ${posCls(pos)}">${esc(pos)}</span><div class="posbar-t"><i style="width:${pct}%"></i></div><b>${Math.round(st.avg).toLocaleString("ko-KR")}P</b><small>${st.n}명</small></div>`;
+  }).join("");
+  const rows = va.rows.map(function (p, i) {
+    let effCls = "mid", effTxt = "적정";
+    if (p.eff == null) { effCls = "na"; effTxt = "기준 없음"; }
+    else if (p.eff >= 110) { effCls = "good"; effTxt = "+" + (p.eff - 100) + "%"; }
+    else if (p.eff <= 90) { effCls = "bad"; effTxt = (p.eff - 100) + "%"; }
+    else if (p.eff !== 100) { effTxt = (p.eff > 100 ? "+" : "") + (p.eff - 100) + "%"; }
+    return `<li class="val-row">
+      <span class="val-rk">${i + 1}</span>
+      <div class="val-main">
+        <div class="val-top"><b>${esc(p.name)}</b>${p.pos ? `<span class="pos ${posCls(p.pos)}">${esc(p.pos)}</span>` : ""}${p.tier ? `<span class="tier">${esc(p.tier)}</span>` : ""}</div>
+        <small>${esc(p.team)} · ${fmtP(p.price)}${p.base ? ` · 기준 평균 ${fmtP(Math.round(p.base))}` : ""}</small>
+      </div>
+      <span class="val-eff ${effCls}">${effTxt}</span>
+    </li>`;
+  }).join("");
+  return `<div class="value-pane" id="valuePane">
+    <div class="val-stats">
+      <div class="val-stat"><span>낙찰</span><b>${va.soldN}명</b></div>
+      <div class="val-stat"><span>총 사용</span><b>${fmtP(va.total)}</b></div>
+      <div class="val-stat"><span>평균 낙찰가</span><b>${fmtP(Math.round(va.avg))}</b></div>
     </div>
+    <div class="val-sec">포지션 평균 낙찰가</div>
+    <div class="posbars">${posBars || `<span class="tab-note">포지션 정보가 없어요</span>`}</div>
+    <div class="val-sec">선수별 가성비 <small>티어·포지션 평균 대비 낙찰가 효율</small></div>
+    <ul class="val-list">${rows}</ul>
   </div>`;
+}
+
+function boardHtml(){
+  const r = APP.room;
+  const teamsN = (r.teams || []).length;
+  const remainN = (r.players || []).length;
+  const passedN = (r.passed || []).length;
+  const tab = APP.tab || "teams";
+  const tabDefs = [
+    ["teams", `팀 현황 <em>${teamsN}</em>`],
+    ["players", `참가자 리스트 (<span id="remainCount">${remainN}</span>)`],
+    ["passed", `유찰 인원 (<span id="passCount">${passedN}</span>)`],
+    ["value", "가성비 분석"]
+  ];
+  const tabs = tabDefs.map(function (t) {
+    return `<button class="tab${tab === t[0] ? " on" : ""}" type="button" role="tab" aria-selected="${tab === t[0] ? "true" : "false"}" data-tab="${t[0]}" onclick="setTab('${t[0]}')">${t[1]}</button>`;
+  }).join("");
+  let body;
+  if (tab === "players") body = playersTabHtml();
+  else if (tab === "passed") body = passedTabHtml();
+  else if (tab === "value") body = valueTabHtml();
+  else body = teamBoardHtml();
+  return `<section class="col-board" id="board">
+    <div class="board-tabs" role="tablist" aria-label="경매 보드">${tabs}</div>
+    <div class="board-body">${body}</div>
+  </section>`;
+}
+function setTab(tab){
+  if (["teams", "players", "passed", "value"].indexOf(tab) < 0 || APP.tab === tab) return;
+  APP.tab = tab;
+  render();
+}
+function startPlayer(i){
+  const sel = document.getElementById("playerSel");
+  if (!sel) return;
+  sel.value = String(i);
+  actStart();
+}
+function startPassed(i){
+  const sel = document.getElementById("playerSel");
+  if (!sel) return;
+  sel.value = "p" + i;
+  actStart();
+}
+
+/* ---------- 화면 조각: 매물 스포트라이트 ---------- */
+function currentBidLedger(r){
+  const hist = r.history || [];
+  let startIdx = -1;
+  for (let i = hist.length - 1; i >= 0; i--) { if (hist[i].type === "start") { startIdx = i; break; } }
+  if (startIdx < 0) return [];
+  const out = [];
+  for (let i = startIdx + 1; i < hist.length; i++) {
+    const h = hist[i];
+    if (h.type !== "bid") continue;
+    let team = h.team || "";
+    let amount = h.amount;
+    if (!team || amount == null) {
+      const m = String(h.text || "").match(/^(.*?)\s+([\d,]+)P\s+입찰/);
+      if (m) {
+        if (!team) team = m[1];
+        if (amount == null) amount = Number(m[2].replace(/,/g, ""));
+      }
+    }
+    out.push({ team: team || "—", amount: Number(amount) || 0, extended: !!h.extended });
+  }
+  return out.reverse();
 }
 
 function hostCtlHtml(){
@@ -1317,6 +1764,8 @@ function hostCtlHtml(){
     return `<div class="ctl-box" id="hostBox">
       <div class="ctl-row">
         <button class="btn primary big" type="button" id="closeBtn" onclick="actClose()">${closeLabel}</button>
+      </div>
+      <div class="ctl-row three">
         <button class="btn" type="button" id="pauseBtn" onclick="actPause()">${paused ? "재개" : "일시정지"}</button>
         <button class="btn" type="button" id="undoBtn" onclick="actUndo()" ${undoDisabled ? "disabled" : ""}>되돌리기</button>
         <button class="btn danger" type="button" id="finishBtn" onclick="actFinish()">경매 종료</button>
@@ -1339,7 +1788,7 @@ function hostCtlHtml(){
       </select>
       <button class="btn primary" type="button" id="startBtn" onclick="actStart()" ${(q.length || passedOpts) ? "" : "disabled"}>경매 시작</button>
     </div>
-    <div class="ctl-row">
+    <div class="ctl-row three">
       <button class="btn" type="button" id="pauseBtn" onclick="actPause()">${paused ? "재개" : "일시정지"}</button>
       <button class="btn" type="button" id="undoBtn" onclick="actUndo()" ${undoDisabled ? "disabled" : ""}>되돌리기</button>
       <button class="btn danger" type="button" id="finishBtn" onclick="actFinish()">경매 종료</button>
@@ -1376,6 +1825,99 @@ function capCtlHtml(){
   </div>`;
 }
 
+function stageHtml(){
+  const r = APP.room;
+  const cur = r.current;
+  const info = currentNoInfo(r);
+  const paused = r.status === "paused";
+  const hiTeam = r.highestTeamId ? teamById(r, r.highestTeamId) : null;
+  const minNext = r.highestBid == null ? r.bidStep : r.highestBid + r.bidStep;
+  const ledger = currentBidLedger(r);
+
+  let playerHtml, timerCls;
+  if (cur) {
+    const avatarChar = String(cur.name || "?").trim().slice(0, 1).toUpperCase() || "?";
+    playerHtml = `<div class="spot-kicker"><span>LOT ${String(info.curNo).padStart(2, "0")}</span><em>/ ${info.totalN}</em></div>
+      <div class="spot-player">
+        <div class="spot-avatar" aria-hidden="true">${esc(avatarChar)}</div>
+        <div class="spot-id">
+          <div class="item-name" id="curName">${esc(cur.name)}</div>
+          <div class="spot-tags">
+            <span class="pos ${posCls(cur.pos)}">${esc(cur.pos || "포지션 미정")}</span>
+            ${cur.tier ? `<span class="tier">${esc(cur.tier)}</span>` : ""}
+            ${cur.champ ? `<span class="spot-champ">${champIconHtml(cur.champ, "sm")}<span>${esc(cur.champ)}</span></span>` : ""}
+          </div>
+        </div>
+      </div>
+      ${cur.comment ? `<div class="spot-quote">“${esc(cur.comment)}”</div>` : ""}`;
+    timerCls = paused ? " paused" : "";
+  } else {
+    const idleName = r.status === "lobby" ? "경매 시작 전" : (paused ? "일시정지" : "다음 매물 대기 중");
+    playerHtml = `<div class="spot-kicker"><span>LOT ${String(Math.min(info.curNo + 1, Math.max(info.totalN, info.curNo + 1))).padStart(2, "0")}</span><em>/ ${info.totalN}</em></div>
+      <div class="spot-player">
+        <div class="spot-avatar idle" aria-hidden="true">?</div>
+        <div class="spot-id">
+          <div class="item-name idle" id="curName">${idleName}</div>
+          <div class="spot-tags"><span class="tier">${paused ? "일시정지" : (r.status === "lobby" ? "시작 전" : "대기")}</span></div>
+        </div>
+      </div>`;
+    timerCls = " idle";
+  }
+
+  const metricsHtml = `<div class="spot-metrics">
+    <div class="price-box">
+      <div class="box-l">최고 입찰가</div>
+      <div class="price-v" id="hiBid">${r.highestBid == null ? "—" : fmtP(r.highestBid)}</div>
+      <div class="price-sub"><span>최고 입찰 <b id="hiTeam">${hiTeam ? esc(hiTeam.name) : "—"}</b></span></div>
+    </div>
+    <div class="time-box">
+      <div class="box-l">남은 시간</div>
+      <div class="timer-row${timerCls}" id="timerRow">
+        <span class="timer-num" id="cdSec">--</span><span class="timer-unit">s</span>
+        <span class="timer-note" id="timerNote">${paused ? "일시정지" : (cur ? "카운트다운" : "대기")}</span>
+      </div>
+      <div class="timer-bar"><i id="cdBar"></i></div>
+    </div>
+  </div>`;
+
+  let ctl;
+  if (APP.role === "host") ctl = hostCtlHtml();
+  else if (APP.role === "captain") ctl = capCtlHtml();
+  else ctl = `<div class="wait-note">${cur ? "관전 중 — 입찰과 카운트다운이 실시간으로 갱신됩니다." : "관전 중 — 진행자가 경매를 시작하면 입찰 현황이 실시간으로 갱신됩니다."}</div>`;
+
+  const bidRows = ledger.map(function (b, i) {
+    return `<li class="bid-row${i === 0 ? " top" : ""}"><span class="rk">${ledger.length - i}</span><b>${esc(b.team)}</b>${b.extended ? `<span class="ext">연장</span>` : ""}<em>${fmtP(b.amount)}</em></li>`;
+  }).join("") || `<li class="bid-empty">아직 입찰이 없어요</li>`;
+
+  return `<section class="card stage" id="stage">
+    ${playerHtml}
+    ${metricsHtml}
+    <div class="meta-line">최소 입찰 단위 <b>${fmtP(r.bidStep)}</b> · 다음 호가 <b id="minNext">${fmtP(minNext)}</b></div>
+    ${ctl}
+    <div class="bids-box">
+      <div class="box-l">입찰 내역 <em>(${ledger.length})</em></div>
+      <ul class="bid-list" id="bidList">${bidRows}</ul>
+    </div>
+  </section>`;
+}
+
+/* ---------- 화면 조각: 실시간 피드 ---------- */
+function feedHtml(){
+  const r = APP.room;
+  const hist = (r.history || []).slice().reverse().slice(0, 40);
+  const items = hist.map(function (h) {
+    const tm = h.t ? fmtTime(h.t) : "";
+    return `<li class="log-i ${escAttr(h.type || "info")}"><span class="dot"></span><div class="log-c"><span class="log-t">${esc(h.text || "")}</span>${tm ? `<time>${esc(tm)}</time>` : ""}</div></li>`;
+  }).join("") || `<li class="log-empty">아직 기록이 없어요</li>`;
+  const title = r.status === "live" ? "경매 진행 중" : (r.status === "paused" ? "일시정지" : (r.status === "lobby" ? "경매 시작 전" : "경매 종료"));
+  return `<aside class="col-feed" id="feed">
+    <div class="feed-h"><span class="pulse-dot${r.status === "live" ? " on" : ""}"></span><b>${title}</b><span>실시간 피드</span></div>
+    <ul class="feed-list" id="logList">${items}</ul>
+    <div class="feed-foot"><span>남은 매물 <b>${(r.players || []).length}</b></span><span>유찰 <b>${(r.passed || []).length}</b></span><span>팀 <b>${(r.teams || []).length}</b></span></div>
+  </aside>`;
+}
+
+/* ---------- 화면 조각: 결과 ---------- */
 function resultHtml(){
   const r = APP.room;
   const rows = (r.teams || []).map(function (t) {
@@ -1385,80 +1927,38 @@ function resultHtml(){
       .map(function (p) { return `<li><span class="rp">${esc(p.pos || "—")}</span><b>${esc(p.name)}</b><em>${fmtP(p.price || 0)}</em></li>`; }).join("")
       || `<li class="empty">확보 선수 없음</li>`;
     return `<div class="res-team"><div class="rt-top"><b>${esc(t.name)}</b><span>팀장 ${esc(t.captain || "—")}</span></div>
-      <div class="rt-meta">사용 ${fmtP(spent)} · 잔여 ${fmtP(remain)} · ${t.players.length}명</div>
+      <div class="rt-meta">사용 ${fmtP(spent)} · 잔여 <b>${fmtP(remain)}</b> · ${t.players.length}명</div>
       <ul class="tc-roster">${roster}</ul></div>`;
   }).join("");
   const sold = (r.teams || []).reduce(function (n, t) { return n + t.players.length; }, 0);
   const total = (r.teams || []).reduce(function (n, t) { return n + teamSpent(t); }, 0);
   return `<section class="card stage result" id="resultPanel">
-    <div class="res-head"><h2>경매 종료</h2><span class="res-sub">${esc(r.name)} · 방 ${esc(r.roomId)}</span></div>
-    <div class="res-sum">낙찰 <b>${sold}명</b> · 총 <b>${fmtP(total)}</b> · 유찰 <b>${(r.passed || []).length}명</b>${(r.players || []).length ? ` · 미진행 <b>${r.players.length}명</b>` : ""}</div>
-    <div class="res-grid">${rows}</div>
+    <div class="res-hero">
+      <div class="res-eyebrow">AUCTION COMPLETE</div>
+      <div class="res-head"><h2>경매 종료</h2><span class="res-sub">${esc(r.name)} · 방 ${esc(r.roomId)}</span></div>
+    </div>
+    <div class="res-stats">
+      <div class="res-stat"><span>낙찰</span><b>${sold}명</b></div>
+      <div class="res-stat"><span>총 사용</span><b>${fmtP(total)}</b></div>
+      <div class="res-stat"><span>유찰</span><b>${(r.passed || []).length}명</b></div>
+      <div class="res-stat"><span>미진행</span><b>${(r.players || []).length}명</b></div>
+    </div>
     <div class="res-actions">
       <button class="btn primary" type="button" id="exportBtn" onclick="downloadExport()">JSON 다운로드 (auctions.json 호환)</button>
-      <button class="btn" type="button" id="copyTextBtn" onclick="copyResultText()">결과 텍스트 복사</button>
+      <button class="btn" type="button" id="copyTextBtn" onclick="copyResultText()">디스코드 텍스트 복사</button>
       ${(APP.role === "host" && APP.mode === "local") ? `<button class="btn" type="button" id="reopenBtn" onclick="actUndo()">종료 되돌리기</button>` : ""}
     </div>
     <div class="res-hint">내려받은 파일의 <code>auctions[0]</code>을 <code>data/auctions.json</code>의 <code>auctions</code> 배열 맨 앞에 넣으면 경매 분석에 바로 반영됩니다.</div>
+    <div class="res-grid">${rows}</div>
     <pre class="restext" id="resultText">${esc(resultText(r))}</pre>
   </section>`;
 }
 
-function stageHtml(){
-  const r = APP.room;
-  if (r.status === "finished") return resultHtml();
-  const cur = r.current;
-  const hiTeam = r.highestTeamId ? teamById(r, r.highestTeamId) : null;
-  const minNext = r.highestBid == null ? r.bidStep : r.highestBid + r.bidStep;
-  const info = currentNoInfo(r);
-  const paused = r.status === "paused";
-
-  let itemHtml;
-  if (cur) {
-    itemHtml = `<div class="item-top">
-        <span class="pos ${posCls(cur.pos)}">${esc(cur.pos || "포지션 미정")}</span>
-        ${cur.tier ? `<span class="tier">${esc(cur.tier)}</span>` : ""}
-        <span class="item-idx">매물 ${info.curNo} / ${info.totalN}</span>
-      </div>
-      <div class="item-name" id="curName">${esc(cur.name)}</div>
-      <div class="timer-row${paused ? " paused" : ""}" id="timerRow">
-        <span class="timer-num" id="cdSec">--</span>
-        <div class="timer-bar"><i id="cdBar"></i></div>
-        <span class="timer-note" id="timerNote">${paused ? "일시정지" : "카운트다운"}</span>
-      </div>`;
-  } else {
-    itemHtml = `<div class="item-top">
-        <span class="item-idx">매물 ${info.curNo} / ${info.totalN}</span>
-        <span class="tier">${paused ? "일시정지" : (r.status === "lobby" ? "시작 전" : "대기")}</span>
-      </div>
-      <div class="item-name idle" id="curName">${r.status === "lobby" ? "경매 시작 전" : "다음 매물 대기 중"}</div>
-      <div class="timer-row idle" id="timerRow">
-        <span class="timer-num" id="cdSec">--</span>
-        <div class="timer-bar"><i id="cdBar"></i></div>
-        <span class="timer-note" id="timerNote">대기</span>
-      </div>`;
-  }
-
-  const hiHtml = `<div class="hi-grid">
-    <div class="hi-box"><div class="l">현재 최고 입찰</div><div class="v" id="hiBid">${r.highestBid == null ? "—" : fmtP(r.highestBid)}</div></div>
-    <div class="hi-box"><div class="l">최고 입찰 팀</div><div class="v sm" id="hiTeam">${hiTeam ? esc(hiTeam.name) : "—"}</div></div>
-    <div class="hi-box"><div class="l">최소 다음 호가</div><div class="v sm" id="minNext">${fmtP(minNext)}</div></div>
-  </div>`;
-
-  let ctl;
-  if (APP.role === "host") ctl = hostCtlHtml();
-  else if (APP.role === "captain") ctl = capCtlHtml();
-  else ctl = `<div class="wait-note">${cur ? "관전 중 — 입찰과 카운트다운이 실시간으로 갱신됩니다." : "관전 중 — 진행자가 경매를 시작하면 입찰 현황이 실시간으로 갱신됩니다."}</div>`;
-
-  return `<section class="card stage" id="stage">
-    ${itemHtml}
-    ${hiHtml}
-    ${ctl}
-  </section>`;
-}
-
 function roomHtml(){
-  return `${roomHeadHtml()}${inviteHtml()}<div class="live-grid">${teamBoardHtml()}${stageHtml()}${logQueueHtml()}</div>`;
+  const r = APP.room;
+  const note = APP.headNote ? `<div class="room-note">${esc(APP.headNote)}</div>` : "";
+  if (r.status === "finished") return `${note}<div class="result-wrap">${resultHtml()}</div>`;
+  return `${note}${inviteHtml()}<div class="live-grid">${stageHtml()}${boardHtml()}${feedHtml()}</div>`;
 }
 
 /* ---------- 렌더 ---------- */
@@ -1478,11 +1978,28 @@ function restoreFocus(f){
   try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (err) {} }
   try { if (f.start != null && el.setSelectionRange) el.setSelectionRange(f.start, f.end); } catch (e) {}
 }
+function captureScroll(){
+  const out = {};
+  ["stage", "teamBoard", "logList", "bidList", "playerListBox", "passedListBox", "valuePane", "board"].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) out[id] = el.scrollTop;
+  });
+  const pg = document.getElementById("app");
+  if (pg) out.__page = pg.scrollTop;
+  return out;
+}
+function restoreScroll(sc){
+  if (!sc) return;
+  Object.keys(sc).forEach(function (id) {
+    const el = id === "__page" ? document.getElementById("app") : document.getElementById(id);
+    if (el) el.scrollTop = sc[id];
+  });
+}
 
 function renderBanner(){
   const el = document.getElementById("demoBanner");
   if (!el) return;
-  if (APP.role === "entry" && !APP.room) { el.hidden = true; return; }
+  if (APP.role === "entry" || APP.role === "notfound" || !APP.room) { el.hidden = true; return; }
   if (APP.mode === "local") {
     el.hidden = false;
     el.className = "banner";
@@ -1498,7 +2015,7 @@ function renderBanner(){
 function setModeChip(){
   const el = document.getElementById("modeChip");
   if (!el) return;
-  if (APP.role === "entry" && !APP.room) { el.hidden = true; return; }
+  if (APP.role === "entry" || APP.role === "notfound" || !APP.room) { el.hidden = true; return; }
   el.hidden = false;
   if (APP.mode === "api" && !APP.apiLost) { el.className = "mode-chip ok"; el.textContent = "실시간 연결"; }
   else if (APP.mode === "api") { el.className = "mode-chip bad"; el.textContent = "연결 끊김"; }
@@ -1509,6 +2026,7 @@ function render(){
   const app = document.getElementById("app");
   if (!app) return;
   app.dataset.role = APP.role;
+  renderHeader();
   if (APP.role === "entry") {
     app.innerHTML = entryHtml();
     document.title = "실시간 경매 — SQUAD.GG";
@@ -1522,9 +2040,11 @@ function render(){
     return;
   }
   const focus = captureFocus();
+  const sc = captureScroll();
   app.innerHTML = roomHtml();
   document.title = APP.room.name + " — 실시간 경매 — SQUAD.GG";
   restoreFocus(focus);
+  restoreScroll(sc);
   APP.lastSig = stateSig(APP.room);
   renderBanner(); setModeChip();
   updateTick();
@@ -1559,7 +2079,11 @@ function updateTick(){
   secEl.textContent = (ms / 1000).toFixed(1);
   if (barEl) barEl.style.width = pct.toFixed(1) + "%";
   const danger = ms <= 5000 && r.status !== "paused";
-  if (rowEl) rowEl.classList.toggle("danger", danger);
+  if (rowEl) {
+    rowEl.classList.toggle("danger", danger);
+    rowEl.classList.toggle("paused", r.status === "paused");
+    rowEl.classList.toggle("idle", false);
+  }
   if (noteEl) {
     if (r.status === "paused") noteEl.textContent = "일시정지";
     else if (ms <= 0) noteEl.textContent = "시간 종료";
@@ -1612,11 +2136,13 @@ function renderNotFound(msg){
   APP.role = "spectator";
   render();
   APP.role = "notfound";
+  renderHeader();
   const app = document.getElementById("app");
   if (app) app.dataset.role = "notfound";
 }
 
 function boot(){
+  APP.tab = "teams";
   renderBanner();
   const rid = String(Q.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!rid) { APP.role = "entry"; render(); return; }
@@ -1653,7 +2179,7 @@ window.AUCTION = {
     delete r.hostToken; delete r.captainTokens;
     return r;
   },
-  app: function () { return { mode: APP.mode, role: APP.role, roomId: APP.roomId, teamId: APP.teamId, apiBase: API_BASE }; },
+  app: function () { return { mode: APP.mode, role: APP.role, roomId: APP.roomId, teamId: APP.teamId, apiBase: API_BASE, tab: APP.tab }; },
   exportJson: function () { return auctionExport(APP.room); },
   resultText: function () { return resultText(APP.room); },
   links: function () { return APP.room ? buildLinks() : null; }
