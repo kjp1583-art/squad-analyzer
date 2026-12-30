@@ -96,6 +96,27 @@
   #pauseBtn.paused .ic-pause{display:none}
   #pauseBtn:not(.paused) .ic-play{display:none}
 
+  /* ── 상단 내장 BGM 바 (효과음 옆) ── */
+  .bgm-bar{display:inline-flex; align-items:center; gap:2px; height:28px; padding:0 3px; border:1px solid var(--line); background:rgba(15,22,34,.82); border-radius:6px; flex:none; min-width:0}
+  .bgm-bar .hbtn{border-color:transparent; background:transparent; height:24px}
+  .bgm-bar .hbtn.icon{width:24px}
+  .bgm-bar .hbtn:hover{background:rgba(24,34,50,.92); border-color:var(--line2)}
+  .bgm-eq{display:inline-flex; align-items:flex-end; justify-content:center; gap:2px; width:11px; height:12px; flex:none; margin:0 2px 0 1px}
+  .bgm-eq i{display:block; width:2px; height:3px; border-radius:1px; background:var(--mut); flex:none}
+  .bgm-bar.playing .bgm-eq i{background:var(--cyan); box-shadow:0 0 6px var(--cyan); animation:eqBounce .85s ease-in-out infinite}
+  .bgm-eq i:nth-child(2){animation-delay:.18s}
+  .bgm-eq i:nth-child(3){animation-delay:.36s}
+  .bgm-name{font-family:var(--mono); font-size:9.5px; font-weight:800; letter-spacing:.03em; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:118px; min-width:0; padding:0 2px}
+  .bgm-bar.playing .bgm-name{color:var(--txt)}
+  #bgmPlay .ic-bpause{display:none}
+  .bgm-bar.playing #bgmPlay .ic-bplay{display:none}
+  .bgm-bar.playing #bgmPlay .ic-bpause{display:block}
+  #bgmMute .ic-bmute{display:none}
+  #bgmMute[aria-pressed="true"] .ic-bvol{display:none}
+  #bgmMute[aria-pressed="true"] .ic-bmute{display:block}
+  #bgmMute[aria-pressed="true"]{color:#ffb1bd; border-color:var(--rose-line)}
+  .bgm-bar .vol{width:54px}
+
   /* ── 턴 표시줄 + 풀폭 타이머 바 ── */
   .deck{
     position:relative; z-index:65; flex:none; display:flex; align-items:center; gap:8px; height:62px; padding:0 12px 3px;
@@ -447,8 +468,15 @@
   @keyframes stampPop{0%{opacity:0; transform:translate(-50%,-50%) rotate(-8deg) scale(1.6)}70%{opacity:1; transform:translate(-50%,-50%) rotate(-1deg) scale(.97)}100%{opacity:1; transform:translate(-50%,-50%) rotate(-2deg) scale(1)}}
   @keyframes cutPick{0%{opacity:0; transform:translateX(-26px) skewX(-6deg) scale(.96); clip-path:inset(12% 0 12% 0); filter:brightness(2.2) saturate(.4)}35%{opacity:1; transform:translateX(4px) skewX(2deg); clip-path:inset(4% 0 4% 0); filter:brightness(1.25)}60%{transform:translateX(-2px) skewX(-1deg)}100%{opacity:1; transform:none; clip-path:inset(0); filter:none}}
   @keyframes cutBan{0%{opacity:0; transform:scale(1.1); filter:brightness(2.4)}40%{opacity:1; transform:scale(.985); filter:brightness(1.2)}55%{transform:translateX(3px)}70%{transform:translateX(-2px)}100%{transform:none; filter:none}}
+  @keyframes eqBounce{0%,100%{height:3px}50%{height:11px}}
 
   /* ── 반응형 ── */
+  @media (max-width:1360px){
+    .hud-top:has(#boWrap:not([hidden])) .bgm-name,
+    .hud-top:has(#boWrap:not([hidden])) .bgm-eq,
+    .hud-top:has(#boWrap:not([hidden])) #boWrap .cap{display:none}
+    .hud-top:has(#boWrap:not([hidden])) .bgm-bar .vol{width:44px}
+  }
   @media (max-width:1240px){
     .deck-side .cap{display:none}
     .hud-room .cap{display:none}
@@ -487,6 +515,7 @@
   @media (max-width:640px){
     .hud-room,.hud-sep{display:none}
     .btn-lbl{display:none}
+    .bgm-name,.bgm-eq{display:none}
     .vol{display:none}
     .rule-badge{font-size:9px; padding:2px 5px}
     .patch{display:none}
@@ -558,6 +587,25 @@
         <span class="btn-lbl">효과음</span>
       </button>
       <input type="range" class="vol" id="sfxVol" min="0" max="100" step="5" value="70" aria-label="효과음 볼륨" title="효과음 볼륨" />
+      <div class="bgm-bar" id="bgmBar" role="group" aria-label="배경음악" data-track="0">
+        <button type="button" class="hbtn icon" id="bgmPrev" title="이전 곡" aria-label="이전 BGM">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 20L9 12l10-8v16z"/><rect x="4" y="5" width="2.4" height="14" rx=".6"/></svg>
+        </button>
+        <button type="button" class="hbtn icon" id="bgmPlay" title="BGM 재생" aria-label="BGM 재생">
+          <svg class="ic-bplay" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>
+          <svg class="ic-bpause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        </button>
+        <button type="button" class="hbtn icon" id="bgmNext" title="다음 곡" aria-label="다음 BGM">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4l10 8-10 8V4z"/><rect x="17.6" y="5" width="2.4" height="14" rx=".6"/></svg>
+        </button>
+        <span class="bgm-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="bgm-name" id="bgmName" title="배경음악 곡명">01. Draft Protocol</span>
+        <input type="range" class="vol" id="bgmVol" min="0" max="100" step="5" value="60" aria-label="배경음악 볼륨" title="배경음악 볼륨" />
+        <button type="button" class="hbtn icon" id="bgmMute" title="음소거" aria-label="음소거" aria-pressed="false">
+          <svg class="ic-bvol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+          <svg class="ic-bmute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg>
+        </button>
+      </div>
       <button type="button" class="hbtn" id="fxBtn" aria-pressed="true" title="시네마틱 연출 켜기/끄기">
         <span class="fx-dot" aria-hidden="true"></span><span class="btn-lbl">연출</span><span class="fx-state" id="fxState">ON</span>
       </button>
@@ -1033,16 +1081,17 @@ function sfxTone(freq, toFreq, dur, type, gain, delay){
     osc.start(t0); osc.stop(t0 + dur + 0.03);
   } catch(e){}
 }
-function sfxNoise(dur, gain, cutoff, delay){
+function sfxNoise(dur, gain, freq, delay, ftype, q){
   var ctx = audioReady(); if (!ctx) return;
   try {
     var t0 = ctx.currentTime + (delay || 0);
     var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
     var buf = ctx.createBuffer(1, len, ctx.sampleRate);
     var data = buf.getChannelData(0);
-    for (var i=0;i<len;i++) data[i] = (Math.random()*2 - 1) * (1 - i/len);
+    for (var i=0;i<len;i++) data[i] = (Math.random()*2 - 1) * Math.pow(1 - i/len, 1.6);
     var src = ctx.createBufferSource(); src.buffer = buf;
-    var flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = cutoff || 1200;
+    var flt = ctx.createBiquadFilter(); flt.type = ftype || 'lowpass'; flt.frequency.value = freq || 1200;
+    if (q) flt.Q.value = q;
     var g = ctx.createGain(); g.gain.value = gain || 0.2;
     src.connect(flt); flt.connect(g); g.connect(master);
     src.start(t0);
@@ -1052,23 +1101,31 @@ function sfx(name){
   if (!SFX.on || SFX.vol <= 0) return;
   try {
     if (name === 'ban'){
-      sfxTone(120, 42, 0.34, 'sine', 0.42, 0);
-      sfxTone(190, 70, 0.16, 'square', 0.09, 0);
-      sfxNoise(0.24, 0.30, 900, 0);
-      sfxTone(64, 46, 0.14, 'triangle', 0.22, 0.16);
+      /* 묵직한 방송 타격: 서브 베이스 드롭 + 저역 바디 + 메탈릭 임팩트 */
+      sfxTone(150, 30, 0.52, 'sine', 0.52, 0);
+      sfxTone(92, 44, 0.30, 'triangle', 0.20, 0);
+      sfxNoise(0.28, 0.28, 620, 0);
+      sfxTone(1850, 380, 0.10, 'square', 0.06, 0);
+      sfxNoise(0.075, 0.16, 4200, 0, 'bandpass', 1.2);
+      sfxTone(58, 40, 0.24, 'sine', 0.20, 0.20);
     } else if (name === 'pick'){
-      sfxTone(523.25, 523.25, 0.12, 'triangle', 0.20, 0);
-      sfxTone(659.25, 659.25, 0.14, 'triangle', 0.20, 0.07);
-      sfxTone(783.99, 1046.5, 0.34, 'triangle', 0.24, 0.14);
-      sfxTone(130.81, 130.81, 0.22, 'sine', 0.16, 0);
-      sfxNoise(0.18, 0.10, 3800, 0);
+      /* 픽 확정: 서브 확정 + 브라이트 코드(D 메이저) + 에어 shimmer */
+      sfxTone(120, 58, 0.20, 'sine', 0.28, 0);
+      sfxNoise(0.05, 0.14, 3600, 0, 'highpass');
+      sfxTone(587.33, 587.33, 0.18, 'triangle', 0.18, 0.02);
+      sfxTone(739.99, 739.99, 0.22, 'triangle', 0.18, 0.09);
+      sfxTone(880.00, 1174.66, 0.44, 'triangle', 0.24, 0.16);
+      sfxTone(1174.66, 1174.66, 0.52, 'sine', 0.12, 0.24);
+      sfxNoise(0.30, 0.07, 6200, 0.14, 'highpass');
     } else if (name === 'turn'){
-      sfxTone(880, 880, 0.05, 'sine', 0.10, 0);
+      sfxTone(880, 880, 0.05, 'sine', 0.09, 0);
+      sfxTone(440, 440, 0.04, 'triangle', 0.05, 0);
     } else if (name === 'tick'){
       sfxTone(1180, 1180, 0.035, 'square', 0.055, 0);
     } else if (name === 'over'){
-      sfxTone(220, 110, 0.42, 'sawtooth', 0.16, 0);
-      sfxTone(220, 110, 0.42, 'sawtooth', 0.12, 0.28);
+      sfxTone(260, 110, 0.42, 'sawtooth', 0.14, 0);
+      sfxTone(220, 92, 0.42, 'sawtooth', 0.12, 0.28);
+      sfxTone(96, 42, 0.50, 'sine', 0.34, 0.28);
     } else if (name === 'click'){
       sfxTone(440, 520, 0.045, 'triangle', 0.07, 0);
     }
@@ -1102,6 +1159,140 @@ function setVolume(v){
   SFX.vol = v / 100;
   lsSet('sqgg_bp_vol', String(Math.round(v)));
   if (master) master.gain.value = SFX.on ? SFX.vol : 0;
+}
+
+/* ══════════════════ BGM 플레이어 (내장 오리지널 2곡) ══════════════════ */
+var BGM_TRACKS = [
+  { file:'assets/banpick/bgm_01.mp3', title:'01. Draft Protocol' },
+  { file:'assets/banpick/bgm_02.mp3', title:'02. Final Lock' }
+];
+var BGM = {
+  idx: 0, vol: 60, muted: false,
+  playing: false,   /* 실제 재생 중 여부 */
+  wantPlay: false,  /* localStorage 에 저장된 재생 상태 */
+  armed: false,     /* 자동재생 정책: 다음 사용자 조작 때 재개 대기 */
+  phase: null,      /* 직전 페이즈(0~3). PICK 2 진입 감지용 */
+  audio: null
+};
+(function(){
+  var tr = parseInt(lsGet('sqgg_bp_bgm_track', '0'), 10);
+  BGM.idx = (tr === 1) ? 1 : 0;
+  var v = parseInt(lsGet('sqgg_bp_bgm_vol', '60'), 10);
+  if (isNaN(v)) v = 60;
+  BGM.vol = Math.max(0, Math.min(100, v));
+  BGM.wantPlay = lsGet('sqgg_bp_bgm', '0') === '1';
+  BGM.armed = BGM.wantPlay;
+})();
+function bgmTrack(){ return BGM_TRACKS[BGM.idx]; }
+function bgmAudio(){
+  if (BGM.audio) return BGM.audio;
+  var a = new Audio();
+  a.preload = 'auto';
+  a.addEventListener('ended', function(){
+    /* 곡이 끝나면 다음 곡으로 이어서 루프 */
+    if (BGM.playing) bgmLoadTrack(BGM.idx + 1, true);
+  });
+  a.addEventListener('error', function(){
+    if (!a.getAttribute('src')) return;
+    BGM.playing = false; BGM.wantPlay = false; BGM.armed = false;
+    lsSet('sqgg_bp_bgm', '0');
+    bgmSyncUI();
+  });
+  BGM.audio = a;
+  return a;
+}
+function bgmSyncUI(){
+  var bar = $('#bgmBar'); if (!bar) return;
+  var t = bgmTrack();
+  var nm = $('#bgmName'); if (nm){ nm.textContent = t.title; nm.title = t.title; }
+  var pb = $('#bgmPlay');
+  if (pb){ pb.title = BGM.playing ? 'BGM 일시정지' : 'BGM 재생'; pb.setAttribute('aria-label', pb.title); }
+  bar.classList.toggle('playing', BGM.playing);
+  bar.classList.toggle('muted', BGM.muted);
+  bar.setAttribute('data-track', String(BGM.idx));
+  var vol = $('#bgmVol'); if (vol && document.activeElement !== vol) vol.value = BGM.vol;
+  var mb = $('#bgmMute');
+  if (mb){ mb.setAttribute('aria-pressed', BGM.muted ? 'true' : 'false'); mb.title = BGM.muted ? '음소거 해제' : '음소거'; mb.setAttribute('aria-label', mb.title); }
+}
+function bgmLoadTrack(i, autoplay){
+  var n = BGM_TRACKS.length;
+  BGM.idx = ((i % n) + n) % n;
+  lsSet('sqgg_bp_bgm_track', String(BGM.idx));
+  var a = bgmAudio();
+  a.src = bgmTrack().file;
+  a.volume = BGM.vol / 100;
+  a.muted = BGM.muted;
+  try { a.load(); } catch(e){}
+  if (autoplay){ bgmPlay(); return; }
+  BGM.playing = false; BGM.wantPlay = false; BGM.armed = false;
+  lsSet('sqgg_bp_bgm', '0');
+  bgmSyncUI();
+}
+function bgmPlay(){
+  var a = bgmAudio();
+  if (!a.getAttribute('src')){ a.src = bgmTrack().file; try { a.load(); } catch(e){} }
+  a.volume = BGM.vol / 100;
+  a.muted = BGM.muted;
+  BGM.playing = true; BGM.wantPlay = true; BGM.armed = false;
+  lsSet('sqgg_bp_bgm', '1');
+  try {
+    var p = a.play();
+    if (p && p.catch) p.catch(function(){
+      BGM.playing = false; BGM.wantPlay = false;
+      lsSet('sqgg_bp_bgm', '0');
+      bgmSyncUI();
+    });
+  } catch(e){ BGM.playing = false; }
+  bgmSyncUI();
+}
+function bgmPause(){
+  if (BGM.audio){ try { BGM.audio.pause(); } catch(e){} }
+  BGM.playing = false; BGM.wantPlay = false; BGM.armed = false;
+  lsSet('sqgg_bp_bgm', '0');
+  bgmSyncUI();
+}
+function bgmToggle(){ if (BGM.playing) bgmPause(); else bgmPlay(); }
+function bgmStep(d){
+  bgmLoadTrack(BGM.idx + d, BGM.playing);
+  toast('BGM — ' + bgmTrack().title);
+}
+function bgmSetVol(v){
+  v = Math.max(0, Math.min(100, Math.round(+v || 0)));
+  BGM.vol = v;
+  lsSet('sqgg_bp_bgm_vol', String(v));
+  if (v > 0 && BGM.muted) BGM.muted = false;
+  if (BGM.audio){ BGM.audio.volume = v / 100; BGM.audio.muted = BGM.muted; }
+  bgmSyncUI();
+}
+function bgmToggleMute(){
+  BGM.muted = !BGM.muted;
+  if (BGM.audio) BGM.audio.muted = BGM.muted;
+  bgmSyncUI();
+}
+function bgmPhaseCheck(pi){
+  var prev = BGM.phase;
+  BGM.phase = pi;
+  /* PICK 2(페이즈 3) 진입 시 재생 중이면 2번 곡(Final Lock)으로 자동 전환. 일시정지면 건드리지 않는다 */
+  if (pi !== 3 || prev === null || prev === 3) return;
+  if (!BGM.playing || BGM.idx === 1) return;
+  bgmLoadTrack(1, true);
+  toast('PICK 2 — BGM ' + bgmTrack().title);
+}
+function bgmResumeOnGesture(e){
+  if (!BGM.armed) return;
+  var t = e && e.target;
+  if (t && t.closest && t.closest('#bgmBar')) return;  /* BGM 버튼은 자체 처리 */
+  bgmPlay();
+}
+function bgmInit(){
+  var vol = $('#bgmVol');
+  if (vol){
+    vol.value = BGM.vol;
+    vol.addEventListener('input', function(){ bgmSetVol(+vol.value); });
+  }
+  document.addEventListener('pointerdown', bgmResumeOnGesture, true);
+  document.addEventListener('keydown', bgmResumeOnGesture, true);
+  bgmSyncUI();
 }
 
 /* ══════════════════ 상태 ══════════════════ */
@@ -1682,6 +1873,7 @@ function renderStatus(){
     turnSide = t.s;
   }
   setTurnAccent(turnSide);
+  bgmPhaseCheck((S.free || complete) ? null : (ti < 16 ? Math.floor(ti / 6) : 3));
   var deck = $('#deck');
   if (deck) deck.classList.toggle('free', S.free);
   renderSelBar();
@@ -2180,6 +2372,10 @@ document.addEventListener('click', function(e){
     return;
   }
   if (t.closest('#roomBtn')){ openLobby(); return; }
+  if (t.closest('#bgmPlay')){ bgmToggle(); return; }
+  if (t.closest('#bgmPrev')){ bgmStep(-1); return; }
+  if (t.closest('#bgmNext')){ bgmStep(1); return; }
+  if (t.closest('#bgmMute')){ bgmToggleMute(); return; }
   if (t.closest('#sfxBtn')){ toggleSfx(); return; }
   if (t.closest('#fxBtn')){ setFx(!FX.on); return; }
   if (t.closest('#shareTopBtn')){ copyShare(); return; }
@@ -2274,7 +2470,7 @@ window.addEventListener('hashchange', function(){
   $('#redPanel').innerHTML = teamHTML('red');
   renderChips();
   buildTimeline();
-  syncFxUI(); syncSfxUI();
+  syncFxUI(); syncSfxUI(); bgmInit();
   var qel = $('#q');
   qel.addEventListener('input', function(){
     q = qel.value;
@@ -2304,6 +2500,19 @@ window.addEventListener('hashchange', function(){
     shareUrl: shareUrl,
     fx: { on: function(){ return FX.on; }, set: setFx, reduced: prefersReduced },
     sfx: { on: function(){ return SFX.on; }, set: setSfx, volume: function(){ return SFX.vol; }, setVolume: setVolume },
+    bgm: {
+      tracks: BGM_TRACKS,
+      playing: function(){ return BGM.playing; },
+      track: function(){ return bgmTrack(); },
+      trackIndex: function(){ return BGM.idx; },
+      volume: function(){ return BGM.vol / 100; },
+      setVolume: bgmSetVol,
+      muted: function(){ return BGM.muted; },
+      toggle: bgmToggle, play: bgmPlay, pause: bgmPause,
+      next: function(){ bgmStep(1); }, prev: function(){ bgmStep(-1); },
+      setMuted: function(m){ if (BGM.muted !== !!m) bgmToggleMute(); },
+      audio: bgmAudio
+    },
     cutin: { visible: function(){ return isCutinOpen(); }, current: function(){ return cutinCur; }, close: closeCutin, duration: CUTIN_MS },
     lobby: { open: openLobby, close: closeLobby, isOpen: function(){ var lb = $('#lobby'); return !!(lb && !lb.hidden); } }
   };
