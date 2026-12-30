@@ -30,7 +30,12 @@
   R LCK 3단 마무리 중계 — done → Step1 캐스터 질문(ari) → Step2 해설자 조합 분석(hee/gyeoul) → Step3 세트 개시(ari)
                 · 블루/레드 10픽 역할군·구도 태그 점수화(poke/engage/scale/early/teamfight/balance) · Step1 해설자 호명 = Step2 화자
                 · 세트 번호별 close_start_s1~s5 · BGM 덕킹 35% → 복귀 · 실제 mp3 요청·재생
+  S 봇 실시간 해설 프록시 — 20턴 완료(done)·중계 ON 이면 POST /banpick/commentary (JSON · 20초 타임아웃)
+                · 페이로드(팀명·세트·analyst=closePlan 기준·픽·밴·mode:close) · 성공(template+fish·llm+fish) 시
+                  data:audio/mpeg 로 ari → analyst → ari 3단 재생 + 완료 카드 자막(LIVE → 줄별 활성 → END) + BGM 35% 덕킹→복원
+                · template_only·429·세그먼트 누락·타임아웃·지연 응답(되돌리기) → 조용히 로컬 0원 3단 마무리 폴백 (토스트·스크립트 오류 0)
 """
+import base64
 import json
 import os
 import re
@@ -107,8 +112,37 @@ def ok(cond, msg):
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
+    # 봇 실시간 해설 프록시(POST /banpick/commentary) 시험용 목 — 기본은 template_only(로컬 폴백)
+    commentary_cfg = {"status": 200, "body": {"ok": True, "source": "template_only", "segments": []}, "delay": 0.0}
+    commentary_reqs = []
+
     def log_message(self, *a):
         pass
+
+    def do_POST(self):
+        ln = int(self.headers.get("Content-Length", 0) or 0)
+        raw = self.rfile.read(ln) if ln else b""
+        if self.path.split("?")[0] != "/__bp_commentary":
+            self.send_error(404)
+            return
+        QuietHandler.commentary_reqs.append({
+            "raw": raw.decode("utf-8", "replace"),
+            "content_type": self.headers.get("Content-Type", ""),
+            "method": "POST",
+        })
+        cfg = QuietHandler.commentary_cfg
+        if cfg.get("delay"):
+            time.sleep(float(cfg["delay"]))
+        body = cfg.get("body")
+        data = json.dumps(body if body is not None else {"ok": False}).encode("utf-8")
+        try:
+            self.send_response(int(cfg.get("status", 200)))
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except Exception:
+            pass
 
     def send_head(self):
         rng = self.headers.get("Range")
@@ -147,6 +181,49 @@ def serve():
     srv = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=ROOT))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, "http://127.0.0.1:%d" % srv.server_address[1]
+
+
+COMMENTARY_INIT = "window.BANPICK_COMMENTARY_URL = '/__bp_commentary';"
+DEFAULT_CFG = {"status": 200, "body": {"ok": True, "source": "template_only", "segments": []}, "delay": 0.0}
+
+
+def new_ctx(b, **kw):
+    """모든 컨텍스트 공통 — 실시간 해설 프록시는 시험용 목(/__bp_commentary)으로 보낸다."""
+    ctx = b.new_context(**kw)
+    ctx.add_init_script(COMMENTARY_INIT)
+    return ctx
+
+
+def commentary_cfg(status=200, body=None, delay=0.0):
+    QuietHandler.commentary_cfg = {"status": status, "body": body, "delay": delay}
+
+
+def commentary_reset():
+    QuietHandler.commentary_cfg = dict(DEFAULT_CFG)
+    del QuietHandler.commentary_reqs[:]
+
+
+def voice_b64(name):
+    with open(os.path.join(ROOT, "assets", "banpick", "voice", name), "rb") as f:
+        return base64.b64encode(f.read()).decode("ascii")
+
+
+def fish_body(source, texts, analyst, files=("close_ask_hee.mp3", "close_comp_poke.mp3", "close_start_s1.mp3")):
+    spk = ["ari", analyst, "ari"]
+    return {"ok": True, "source": source, "segments": [
+        {"speaker": spk[i], "text": texts[i], "audio_b64": voice_b64(files[i]), "mime": "audio/mpeg"} for i in range(3)
+    ]}
+
+
+SUBTITLE_JS = """() => {
+  const box = document.querySelector('#resLive');
+  const rows = [...document.querySelectorAll('#resLiveLines .rl-line')].map(r => ({
+    cls: r.className, spk: r.dataset.spk, txt: r.querySelector('.rl-txt').textContent, name: r.querySelector('.rl-spk').textContent
+  }));
+  const r = box.getBoundingClientRect();
+  return { hidden: box.hidden, cls: box.className, state: document.querySelector('#resLiveState').textContent,
+    lines: rows, top: Math.round(r.top), bottom: Math.round(r.bottom), vh: window.innerHeight };
+}"""
 
 
 def ddragon_reachable():
@@ -192,6 +269,7 @@ def cast_state(pg):
       on: c.enabled(), loaded: c.loaded(), count: c.count(), sig: c.sigCount(), pools: c.poolCounts(),
       playing: c.playing(), cur: c.current(), id: c.currentId(), last: c.lastId(), queue: c.queue(), duck: c.duck(),
       armed: c.armed(), blocked: c.blocked(),
+      status: c.commentary().status,
       bgmV: a ? a.volume : null,
       flags: BANPICK.sfx.flags(), custom: [BANPICK.sfx.custom('ban'), BANPICK.sfx.custom('pick')],
       lastCustom: BANPICK.sfx.lastCustom(),
@@ -241,7 +319,7 @@ def main():
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--no-sandbox"])
-            ctx = b.new_context(viewport={"width": 1280, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
+            ctx = new_ctx(b, viewport={"width": 1280, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
 
             # ── A 첫 화면 ─────────────────────────────────────────────
             print("[A] 첫 화면")
@@ -496,7 +574,7 @@ def main():
 
             # ── I DDragon 폴백 ────────────────────────────────────────
             print("[I] DDragon 폴백")
-            ctxb = b.new_context(viewport={"width": 1280, "height": 900})
+            ctxb = new_ctx(b, viewport={"width": 1280, "height": 900})
             ctxb.route("**/*", lambda route: route.abort() if "ddragon.leagueoflegends.com" in route.request.url else route.continue_())
             pg, errs = open_page(ctxb, url)
             pg.wait_for_timeout(400)
@@ -515,7 +593,7 @@ def main():
 
             # ── J 모바일 390 ──────────────────────────────────────────
             print("[J] 모바일 390")
-            ctxm = b.new_context(viewport={"width": 390, "height": 844})
+            ctxm = new_ctx(b, viewport={"width": 390, "height": 844})
             pg, errs = open_page(ctxm, url)
             pg.wait_for_timeout(600)
             ok(no_overflow(pg), "390 첫 화면 가로 넘침 0")
@@ -532,7 +610,7 @@ def main():
 
             # ── K 시네마틱 밴/픽 컷인 ─────────────────────────────────
             print("[K] 시네마틱 밴/픽 컷인")
-            ctxh = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxh = new_ctx(b, viewport={"width": 1600, "height": 900})
             pg, errs = open_page(ctxh, url)
             pg.wait_for_timeout(1200 if net else 600)
             shot(pg, "01_board_initial_1600x900.png")
@@ -640,7 +718,7 @@ def main():
             ctxh.close()
 
             # prefers-reduced-motion 존중
-            ctxr = b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+            ctxr = new_ctx(b, viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
             pg, errs = open_page(ctxr, url)
             click_champ(pg, "Aatrox")
             pg.wait_for_timeout(150)
@@ -651,7 +729,7 @@ def main():
 
             # ── L HUD · 타임라인 · 프리뷰/확정 · 밴 없음 ─────────────────
             print("[L] HUD · 20턴 타임라인 · 선택 프리뷰")
-            ctxl = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxl = new_ctx(b, viewport={"width": 1600, "height": 900})
             pg, errs = open_page(ctxl, url)
             pg.wait_for_timeout(800)
             l0 = pg.evaluate("""() => ({
@@ -767,7 +845,7 @@ def main():
 
             # ── M 레이아웃 — 1280×800 · 1600×900 · 390×844 ──────────────
             print("[M] 레이아웃 1280×800 / 1600×900 / 390×844")
-            ctxa = b.new_context(viewport={"width": 1280, "height": 800})
+            ctxa = new_ctx(b, viewport={"width": 1280, "height": 800})
             pg, errs = open_page(ctxa, url)
             pg.wait_for_timeout(900)
             m0 = pg.evaluate("""() => ({
@@ -796,7 +874,7 @@ def main():
             pg.close()
             ctxa.close()
 
-            ctxb2 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxb2 = new_ctx(b, viewport={"width": 1600, "height": 900})
             pg, errs = open_page(ctxb2, url)
             pg.wait_for_timeout(700)
             b16 = pg.evaluate("""() => { const r = document.querySelector('#bgmBar').getBoundingClientRect();
@@ -808,7 +886,7 @@ def main():
             pg.close()
             ctxb2.close()
 
-            ctxm2 = b.new_context(viewport={"width": 390, "height": 844})
+            ctxm2 = new_ctx(b, viewport={"width": 390, "height": 844})
             pg, errs = open_page(ctxm2, url)
             pg.wait_for_timeout(600)
             ok(no_overflow(pg), "390 첫 화면 가로 넘침 0 (타임라인 가로 스크롤 포함)")
@@ -848,7 +926,7 @@ def main():
 
             # ── O BGM 플레이어 — 내장 2곡 · 트랙 전환 · 볼륨 저장 · PICK 2 자동 전환 ──
             print("[O] BGM 플레이어")
-            ctxn = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxn = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxn.add_init_script("if (localStorage.getItem('sqgg_bp_cast') === null) localStorage.setItem('sqgg_bp_cast', '0');")
             pg, errs = open_page(ctxn, url)
             pg.wait_for_timeout(600)
@@ -967,7 +1045,7 @@ def main():
             ctxn.close()
 
             # 일시정지 상태로 PICK 2 진입 — 방해 금지 + 새로고침 복원
-            ctxn2 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxn2 = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxn2.add_init_script("if (localStorage.getItem('sqgg_bp_cast') === null) localStorage.setItem('sqgg_bp_cast', '0');")
             pg, errs = open_page(ctxn2, url)
             pg.wait_for_timeout(500)
@@ -1012,7 +1090,7 @@ def main():
             # ── P 3인 중계석·자동 덕킹·효과음 교체 슬롯 ──────────────────
             # 기존 상호작용 시험은 명시적 OFF(0) 저장 상태에서 시작 (기본값 ON 시험은 Q 에서)
             print("[P] 3인 중계석 · BGM 덕킹 · 효과음 슬롯")
-            ctxp = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxp = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxp.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgp = ctxp.new_page()
             perrs = []
@@ -1116,7 +1194,7 @@ def main():
             ctxp.close()
 
             # ── P-2 20턴 전체 상황 매칭 + 시그니처 콜(파도+르블랑) ────────────
-            ctxq = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxq = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxq.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgq, qerrs = open_page(ctxq, url)
             pgq.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
@@ -1158,10 +1236,13 @@ def main():
                 q_place(cid, "pick2", r"_pick2_")
             q_place("Aurora", "last", r"_last_")
             cast_place(pgq, "Ambessa")
+            cast_wait(pgq, "() => BANPICK.cast.commentary().status === 'fallback' && BANPICK.cast.queueIds().length === 3", 1500)
             cf = cast_state(pgq)
             planq = pgq.evaluate("() => BANPICK.cast.closePlan()")
             ok(cf["cur"]["cue"] == "last" and cf["queue"] == ["close_ask", "close_comp", "close_start"],
                "마지막 5픽 → last 재생 + 3단 마무리 큐 대기 (%s)" % cf["queue"])
+            ok(pgq.evaluate("() => BANPICK.cast.commentary().status") == "fallback" and pgq.evaluate("() => document.querySelector('#resLive').hidden"),
+               "프록시 template_only(기본 목) → 조용한 로컬 폴백 · 자막 숨김")
             ok(pgq.evaluate("() => BANPICK.cast.queueIds()") == [planq["askId"], planq["compId"], planq["startId"]],
                "큐 = [캐스터 질문 → 해설자 분석 → 세트 개시] (%s)" % pgq.evaluate("() => BANPICK.cast.queueIds()"))
             ok(planq["askId"].endswith("_" + planq["analyst"]) and planq["compId"] == "close_comp_" + planq["comp"],
@@ -1186,7 +1267,7 @@ def main():
             ctxq.close()
 
             # ── P-3 시그니처 콜 — 선수+챔피언 매칭 (노을+아리 · 바람+리신/징크스), 미매칭은 범용 풀 ──
-            ctxr2 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxr2 = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxr2.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgr, rerrs = open_page(ctxr2, url)
             pgr.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
@@ -1204,7 +1285,7 @@ def main():
             pgr.close()
             ctxr2.close()
 
-            ctxs = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxs = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxs.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgs, serrs = open_page(ctxs, url)
             pgs.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
@@ -1243,7 +1324,7 @@ def main():
             ctxs.close()
 
             # ── P-4 타이머 5초 이하 → urgent 자동 매칭 (가상 시계) ──────────────
-            ctxu = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxu = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxu.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgu = ctxu.new_page()
             uerrs = []
@@ -1274,7 +1355,7 @@ def main():
             ctxu.close()
 
             # ── P-5 피어리스 다음 세트 → fearless ───────────────────────────────
-            ctxv = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxv = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxv.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgv, verrs = open_page(ctxv, url)
             pgv.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
@@ -1285,7 +1366,8 @@ def main():
             play_set(pgv, 20)
             pgv.wait_for_timeout(120)
             pgv.click("#castBtn")
-            pgv.wait_for_timeout(250)
+            cast_wait(pgv, "() => BANPICK.cast.current() && BANPICK.cast.currentId() === BANPICK.cast.closePlan().askId", 2000)
+            pgv.wait_for_timeout(60)
             cdone = cast_state(pgv)
             planv = pgv.evaluate("() => BANPICK.cast.closePlan()")
             ok(cdone["cur"] and cdone["cur"]["cue"] == "close" and cdone["id"] == planv["askId"],
@@ -1308,7 +1390,7 @@ def main():
             ctxv.close()
 
             # ── P-6 중계 토글 localStorage — 기본 ON · 명시적 0 유지 · 새로고침 복원 ──────────
-            ctxw = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxw = new_ctx(b, viewport={"width": 1600, "height": 900})
             pgw = ctxw.new_page()
             werrs = []
             wreqs = []
@@ -1349,7 +1431,7 @@ def main():
             ctxw.close()
 
             # ── P-7 효과음 교체 슬롯 — HEAD 200 이면 mp3 재생 · 없으면 무음 폴백 ──────
-            ctxs1 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxs1 = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxs1.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/bgm_01.mp3', pick: 'assets/banpick/voice/ari_open_01.mp3' };");
             pgs1, s1errs = open_page(ctxs1, url)
             ok(cast_wait(pgs1, "() => BANPICK.sfx.custom('ban') === 'assets/banpick/bgm_01.mp3' && BANPICK.sfx.custom('pick') === 'assets/banpick/voice/ari_open_01.mp3'", 3000),
@@ -1367,7 +1449,7 @@ def main():
             pgs1.close()
             ctxs1.close()
 
-            ctxs2 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxs2 = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxs2.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/voice/no_such_sfx.mp3', pick: null };")
             pgs2, s2errs = open_page(ctxs2, url)
             pgs2.wait_for_timeout(600)
@@ -1381,7 +1463,7 @@ def main():
 
             # ── Q 기본값 ON · 명시적 0 OFF · 자동재생 차단(NotAllowedError) 첫 제스처 unlock ──
             print("[Q] 기본값 ON · 명시적 OFF · 자동재생 차단 unlock")
-            ctxq0 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxq0 = new_ctx(b, viewport={"width": 1600, "height": 900})
             pg, q0errs = open_page(ctxq0, url)
             pg.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pg.wait_for_timeout(500)
@@ -1409,7 +1491,7 @@ def main():
             pg.close()
             ctxq0.close()
 
-            ctxq1 = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxq1 = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxq1.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pg, q1errs = open_page(ctxq1, url)
             pg.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
@@ -1427,7 +1509,7 @@ def main():
             BLOCK_JS = ("window.__allowPlay = false; const __origPlay = HTMLMediaElement.prototype.play;"
                         " HTMLMediaElement.prototype.play = function(){ if (!window.__allowPlay) return Promise.reject(new DOMException('play blocked', 'NotAllowedError')); return __origPlay.apply(this, arguments); };")
             for umode in ("pointerdown", "keydown"):
-                ctxq2 = b.new_context(viewport={"width": 1600, "height": 900})
+                ctxq2 = new_ctx(b, viewport={"width": 1600, "height": 900})
                 ctxq2.add_init_script(BLOCK_JS)
                 pg, q2errs = open_page(ctxq2, url)
                 pg.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
@@ -1474,7 +1556,7 @@ def main():
             ok(all(os.path.isfile(os.path.join(vdir, x["file"])) and os.path.getsize(os.path.join(vdir, x["file"])) == x["bytes"] and x["bytes"] > 20000 for x in close_items),
                "마무리 mp3 13개 파일 존재·용량 일치 (총 %.0fKB)" % (sum(x["bytes"] for x in close_items) / 1024.0))
 
-            ctxr = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxr = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxr.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgr2, r2errs = open_page(ctxr, url)
             pgr2.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
@@ -1512,7 +1594,7 @@ def main():
             ctxr.close()
 
             # R-2 실제 done 재생 — poke 조합 3단 릴레이 · BGM 덕킹 35% → 복원 · 요청 파일
-            ctxt = b.new_context(viewport={"width": 1600, "height": 900})
+            ctxt = new_ctx(b, viewport={"width": 1600, "height": 900})
             pgt = ctxt.new_page()
             terrs = []
             treqs = []
@@ -1593,6 +1675,225 @@ def main():
             ok(len(terrs) == 0, "3단 마무리 재생 콘솔 오류 0 %s" % terrs[:2])
             pgt.close()
             ctxt.close()
+
+            # ── S 봇 실시간 해설 프록시 — 20턴 완료(done)·중계 ON → POST /banpick/commentary ──
+            print("[S] 실시간 해설 프록시 연동")
+            PAYLOAD_JS = """() => {
+              const S = BANPICK.state(), st = S.sets[S.cur];
+              const nm = id => { const t = document.querySelector('#champGrid .champ[data-champ="' + id + '"] .cname'); return t ? t.textContent : id; };
+              const arr = a => a.filter(Boolean).map(nm);
+              return { blueTeam: S.teams.blue.name, redTeam: S.teams.red.name, setNumber: S.cur + 1,
+                bluePicks: arr(st.picks.blue), redPicks: arr(st.picks.red), blueBans: arr(st.bans.blue), redBans: arr(st.bans.red) };
+            }"""
+            S_TEXTS = [
+                "자, 양 팀 밴픽 완료! 해설석, 이 구도 어떻게 보십니까?",
+                "블루팀은 한타 조합, 레드팀은 포킹 조합입니다. 첫 교전이 승부처입니다.",
+                "블루팀(파도)과 레드팀(노을)의 대결, 1세트 지금 시작하겠습니다!",
+            ]
+            commentary_reset()
+            ctxS = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxS.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgs1, s1errs = open_page(ctxS, url)
+            pgs1.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgs1.fill("#blueName", "블루팀(파도)")
+            pgs1.press("#blueName", "Tab")
+            pgs1.fill("#redName", "레드팀(노을)")
+            pgs1.press("#redName", "Tab")
+            pgs1.wait_for_timeout(100)
+            play_set(pgs1, 20)
+            pgs1.wait_for_timeout(200)
+            planS = pgs1.evaluate("() => BANPICK.cast.closePlan()")
+            expS = pgs1.evaluate(PAYLOAD_JS)
+            ok(len(QuietHandler.commentary_reqs) == 0 and pgs1.evaluate("() => document.querySelector('#resLive').hidden"),
+               "중계 OFF 상태로 20턴 완료 — 프록시 요청 0 · 자막 없음")
+            ok(planS["analyst"] in ("hee", "gyeoul"), "Step 2 구도 분석 기준 analyst = %s (%s)" % (planS["comp"], planS["analyst"]))
+            commentary_cfg(200, fish_body("template+fish", S_TEXTS, planS["analyst"], ("close_ask_hee.mp3", "close_comp_teamfight.mp3", "close_start_s1.mp3")))
+            pgs1.click("#bgmPlay")
+            pgs1.wait_for_timeout(500)
+            ok(pgs1.evaluate("() => BANPICK.bgm.playing() && Math.abs(BANPICK.bgm.audio().volume - 0.6) < 0.01"), "BGM 재생 준비 (볼륨 0.6)")
+            pgs1.click("#castBtn")   # 사용자 클릭 → 중계 ON → 완료 상태 → done → 프록시 요청
+            ok(cast_wait(pgs1, "() => BANPICK.cast.current() && BANPICK.cast.currentId() === 'live_1' && BANPICK.cast.playing()", 3000),
+               "중계 ON → 프록시 응답 즉시 ari → 해설자 → ari 재생 시작 (%s)" % pgs1.evaluate("() => BANPICK.cast.currentId()"))
+            ok(len(QuietHandler.commentary_reqs) == 1, "POST /banpick/commentary 요청 1회")
+            rq = QuietHandler.commentary_reqs[0]
+            ok(rq["content_type"].startswith("application/json"), "Content-Type: application/json (%s)" % rq["content_type"])
+            try:
+                body = json.loads(rq["raw"])
+            except Exception:
+                body = {}
+            want_keys = ["analyst", "blueBans", "bluePicks", "blueTeam", "mode", "redBans", "redPicks", "redTeam", "setNumber"]
+            ok(sorted(body.keys()) == want_keys, "페이로드 키 9개 일치 (%s)" % sorted(body.keys()))
+            ok(body.get("blueTeam") == expS["blueTeam"] == "블루팀(파도)" and body.get("redTeam") == expS["redTeam"] == "레드팀(노을)" and body.get("setNumber") == 1,
+               "팀명·세트 번호 — %s vs %s · 세트 %s" % (body.get("blueTeam"), body.get("redTeam"), body.get("setNumber")))
+            ok(body.get("analyst") == planS["analyst"] and body.get("mode") == "close", "analyst = closePlan 기준(%s) · mode=close" % body.get("analyst"))
+            ok(body.get("bluePicks") == expS["bluePicks"] and body.get("redPicks") == expS["redPicks"]
+               and len(body.get("bluePicks") or []) == 5 and len(body.get("redPicks") or []) == 5
+               and body.get("blueBans") == expS["blueBans"] and body.get("redBans") == expS["redBans"],
+               "10픽·밴 = 화면의 챔피언 이름 그대로 (%s / %s)" % (body.get("bluePicks"), body.get("redPicks")))
+            c1s = cast_state(pgs1)
+            ok(c1s["cur"]["cue"] == "live" and c1s["cur"]["proxy"] is True and c1s["cur"]["speaker"] == "ari" and c1s["cur"]["url"].startswith("data:audio/mpeg;base64,"),
+               "Step1 — 아리 · data:audio/mpeg 로 변환 재생 (id=%s)" % c1s["id"])
+            ok(pgs1.evaluate("() => BANPICK.cast.queueIds()") == ["live_2", "live_3"], "큐 = [해설자 → 아리] (live_2, live_3)")
+            sub = pgs1.evaluate(SUBTITLE_JS)
+            ok(not sub["hidden"] and sub["cls"] == "res-live live" and sub["state"] == "LIVE" and len(sub["lines"]) == 3 and [l["txt"] for l in sub["lines"]] == S_TEXTS,
+               "완료 카드 자막 3줄 노출 · LIVE")
+            spk_ko = {"hee": "희 해설", "gyeoul": "겨울 해설"}[planS["analyst"]]
+            ok("on" in sub["lines"][0]["cls"] and sub["lines"][0]["spk"] == "ari" and sub["lines"][0]["name"] == "아리"
+               and "on" not in sub["lines"][1]["cls"] and sub["lines"][1]["spk"] == planS["analyst"] and sub["lines"][1]["name"] == spk_ko
+               and "on" not in sub["lines"][2]["cls"] and sub["lines"][2]["spk"] == "ari",
+               "자막 활성 줄 = 현재 재생 화자 (아리 → %s → 아리)" % spk_ko)
+            ok(sub["top"] >= 0 and sub["bottom"] <= sub["vh"], "1600×900 자막 블록 화면 안 (%d~%d)" % (sub["top"], sub["bottom"]))
+            ok(cast_wait(pgs1, "() => BANPICK.cast.duck() <= 0.36", 1500), "실시간 해설 시작 → BGM 덕킹 35%")
+            d1 = cast_state(pgs1)
+            ok(abs(d1["duck"] - 0.35) < 0.01 and abs(d1["bgmV"] - 0.6 * 0.35) < 0.02, "덕킹 중 BGM 볼륨 = 0.6 × 0.35 = 0.21 (%.3f)" % d1["bgmV"])
+            shot(pgs1, "20_proxy_live_commentary_1600x900.png")
+            cast_finish(pgs1)
+            ok(cast_wait(pgs1, "() => BANPICK.cast.currentId() === 'live_2'", 1500), "Step2 — 해설자 조합 멘트 (live_2)")
+            c2s = cast_state(pgs1)
+            sub2 = pgs1.evaluate(SUBTITLE_JS)
+            ok(c2s["cur"]["speaker"] == planS["analyst"] and c2s["duck"] <= 0.36 and "on" in sub2["lines"][1]["cls"] and "done" in sub2["lines"][0]["cls"],
+               "Step2 화자 = %s · 자막 2줄째 활성 · 1줄째 완료 · 덕킹 유지" % planS["analyst"])
+            cast_finish(pgs1)
+            ok(cast_wait(pgs1, "() => BANPICK.cast.currentId() === 'live_3'", 1500), "Step3 — 아리 세트 개시 멘트 (live_3)")
+            c3s = cast_state(pgs1)
+            sub3 = pgs1.evaluate(SUBTITLE_JS)
+            ok(c3s["cur"]["speaker"] == "ari" and "on" in sub3["lines"][2]["cls"], "Step3 화자 ari · 자막 3줄째 활성")
+            cast_finish(pgs1)
+            ok(cast_wait(pgs1, "() => !BANPICK.cast.playing() && BANPICK.cast.duck() >= 0.999", 2000), "실시간 해설 종료 → 덕킹 해제")
+            c4s = cast_state(pgs1)
+            sub4 = pgs1.evaluate(SUBTITLE_JS)
+            ok(abs(c4s["bgmV"] - 0.6) < 0.01 and c4s["status"] == "done", "BGM 볼륨 0.6 으로 100% 복원 · 해설 상태 done")
+            ok(not sub4["hidden"] and sub4["cls"] == "res-live ended" and sub4["state"] == "END" and len(sub4["lines"]) == 3
+               and all("done" in l["cls"].split() and "on" not in l["cls"].split() for l in sub4["lines"]), "종료 후 자막 3줄 유지 · END 표시")
+            ok(len(s1errs) == 0, "실시간 해설 성공 경로 콘솔 오류 0 %s" % s1errs[:2])
+            pgs1.close()
+            ctxS.close()
+
+            # S-2 llm+fish — 피어리스 2세트(세트 번호 2) · LLM 대본 자막 · 중계 OFF → 자막 내림
+            commentary_reset()
+            ctxS2 = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxS2.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgs2, s2errs = open_page(ctxS2, url)
+            pgs2.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            planS2 = pgs2.evaluate("""() => {
+              const S = BANPICK.state();
+              S.mode = 'fearless'; S.bo = 3; S.cur = 1;
+              while (S.sets.length < 2) S.sets.push({ picks:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] }, bans:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] }, skips:{ blue:[false,false,false,false,false], red:[false,false,false,false,false] }, winner:null });
+              const st = S.sets[1];
+              st.picks.blue = ['Renekton','LeeSin','Zed','Draven','Pantheon'];
+              st.picks.red = ['Darius','Elise','Talon','Kalista','XinZhao'];
+              st.bans.blue = ['Aatrox','Gwen','Olaf',null,null];
+              st.bans.red = ['Sett','Shen','Viego','Ahri','Jinx'];
+              return BANPICK.cast.closePlan();
+            }""")
+            L_TEXTS = ["자, 양 팀 밴픽 완료! 해설석, 이 구도 어떻게 보십니까?", "초반 주도권은 블루, 후반 밸류는 레드가 챙깁니다. ", "블루팀과 레드팀의 대결, 2세트 지금 시작하겠습니다!"]
+            commentary_cfg(200, fish_body("llm+fish", L_TEXTS, planS2["analyst"], ("close_ask_gyeoul.mp3", "close_comp_early.mp3", "close_start_s2.mp3")))
+            pgs2.click("#castBtn")
+            ok(cast_wait(pgs2, "() => BANPICK.cast.currentId() === 'live_1'", 3000), "llm+fish 응답도 성공 처리 (live_1)")
+            try:
+                body2 = json.loads(QuietHandler.commentary_reqs[0]["raw"])
+            except Exception:
+                body2 = {}
+            ok(body2.get("setNumber") == 2 and body2.get("analyst") == planS2["analyst"] and body2.get("mode") == "close",
+               "세트 번호 = S.cur+1 = 2 · analyst = %s" % body2.get("analyst"))
+            ok(body2.get("blueBans") == ["아트록스", "그웬", "올라프"] and len(body2.get("redBans") or []) == 5,
+               "건너뛴 밴(null)은 빼고 이름만 전송 (%s)" % body2.get("blueBans"))
+            sub_llm = pgs2.evaluate(SUBTITLE_JS)
+            ok(not sub_llm["hidden"] and [l["txt"] for l in sub_llm["lines"]] == [x.strip() for x in L_TEXTS], "LLM 대본 3줄이 자막으로 표시")
+            pgs2.click("#castBtn")   # 중계 OFF
+            pgs2.wait_for_timeout(120)
+            ok(pgs2.evaluate("() => BANPICK.cast.commentary().status === 'idle' && !BANPICK.cast.playing() && document.querySelector('#resLive').hidden"),
+               "중계 OFF → 실시간 해설 정지 · 자막 내림 · 상태 idle")
+            ok(len(s2errs) == 0, "llm+fish 경로 콘솔 오류 0 %s" % s2errs[:2])
+            pgs2.close()
+            ctxS2.close()
+
+            # S-3 폴백 — template_only · 429 · 세그먼트 누락 · 500 → 로컬 0원 3단 마무리로 조용히
+            commentary_reset()
+            ctxS3 = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxS3.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgs3, s3errs = open_page(ctxS3, url)
+            pgs3.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            play_set(pgs3, 20)
+            pgs3.wait_for_timeout(150)
+            planS3 = pgs3.evaluate("() => BANPICK.cast.closePlan()")
+            t_only = {"ok": True, "source": "template_only", "segments": [
+                {"speaker": "ari", "text": "자, 양 팀 밴픽 완료! 구도 보겠습니다.", "audio_b64": "", "mime": "audio/mpeg"},
+                {"speaker": planS3["analyst"], "text": "조합은 팽팽합니다.", "audio_b64": "", "mime": "audio/mpeg"},
+                {"speaker": "ari", "text": "1세트 시작합니다!", "audio_b64": "", "mime": "audio/mpeg"}]}
+            partial = fish_body("llm+fish", ["가", "나", "다"], planS3["analyst"])
+            partial["segments"][1]["audio_b64"] = ""
+            CASES3 = [
+                ("template_only", 200, t_only),
+                ("429 레이트리밋", 429, {"ok": False, "code": "rate_limited"}),
+                ("세그먼트 audio_b64 누락", 200, partial),
+                ("500 서버 오류", 500, {"ok": False, "code": "error"}),
+            ]
+            for label, stcode, cbody in CASES3:
+                commentary_cfg(stcode, cbody)
+                n0 = len(QuietHandler.commentary_reqs)
+                pgs3.click("#castBtn")   # 중계 ON → done → 프록시
+                ok(cast_wait(pgs3, "() => BANPICK.cast.commentary().status === 'fallback' && !!BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_ask_') === 0", 2500),
+                   "[%s] 즉시 로컬 3단 마무리로 폴백 (%s)" % (label, pgs3.evaluate("() => BANPICK.cast.currentId()")))
+                fb = pgs3.evaluate("() => ({ sub: document.querySelector('#resLive').hidden, q: BANPICK.cast.queueIds(), toast: document.querySelector('#toast').textContent })")
+                ok(fb["sub"] and fb["q"] == [planS3["compId"], planS3["startId"]] and len(QuietHandler.commentary_reqs) == n0 + 1 and fb["toast"] == "3인 중계석 ON",
+                   "[%s] 자막 없음 · 큐 [Step2, Step3] · 에러 토스트 없음 (%s / %s)" % (label, fb["q"], fb["toast"]))
+                pgs3.click("#castBtn")   # 중계 OFF → 정지·상태 초기화
+                pgs3.wait_for_timeout(100)
+                ok(pgs3.evaluate("() => BANPICK.cast.commentary().status === 'idle' && !BANPICK.cast.playing() && document.querySelector('#resLive').hidden"),
+                   "[%s] 중계 OFF → 상태 초기화" % label)
+            perr3 = [e for e in s3errs if e.startswith("pageerror")]
+            cerr3 = [e for e in s3errs if e.startswith("console") and "Failed to load resource" not in e]
+            ok(len(perr3) == 0 and len(cerr3) == 0, "폴백 경로 스크립트 오류 0 · 앱 콘솔 오류 0 (브라우저 리소스 로그 %d건 제외) %s" % (len(s3errs) - len(perr3) - len(cerr3), (perr3 + cerr3)[:2]))
+            pgs3.close()
+            ctxS3.close()
+
+            # S-4 타임아웃 — 350ms(시험값) 안에 응답이 없으면 로컬 폴백, 늦게 온 응답은 버린다
+            commentary_reset()
+            ctxS4 = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxS4.add_init_script("window.BANPICK_COMMENTARY_TIMEOUT = 350; localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgs4, s4errs = open_page(ctxS4, url)
+            pgs4.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            play_set(pgs4, 20)
+            pgs4.wait_for_timeout(150)
+            planS4 = pgs4.evaluate("() => BANPICK.cast.closePlan()")
+            commentary_cfg(200, fish_body("template+fish", S_TEXTS, planS4["analyst"]), delay=1.2)
+            pgs4.evaluate("() => window.BANPICK.cutin.close()")
+            t0 = time.time()
+            pgs4.click("#castBtn")
+            ok(cast_wait(pgs4, "() => BANPICK.cast.commentary().status === 'fallback' && !!BANPICK.cast.current() && BANPICK.cast.currentId().indexOf('close_ask_') === 0", 1500),
+               "타임아웃(기본 20초 · 시험 350ms) → 로컬 폴백 (%.2f초)" % (time.time() - t0))
+            ok(time.time() - t0 < 1.1, "폴백은 늦은 응답(1.2초)을 기다리지 않고 먼저 끝난다 (%.2f초)" % (time.time() - t0))
+            pgs4.wait_for_timeout(1300)   # 늦게 도착한 응답
+            late = pgs4.evaluate("() => ({ st: BANPICK.cast.commentary().status, id: BANPICK.cast.currentId(), sub: document.querySelector('#resLive').hidden, lines: document.querySelectorAll('#resLiveLines .rl-line').length })")
+            ok(late["st"] == "fallback" and late["sub"] and late["lines"] == 0 and str(late["id"] or "").startswith("close_ask_"),
+               "늦게 온 프록시 응답은 무시 — 로컬 중계 유지 (%s · %s)" % (late["st"], late["id"]))
+            ok(len([e for e in s4errs if e.startswith("pageerror")]) == 0, "타임아웃 경로 스크립트 오류 0 %s" % s4errs[:2])
+            pgs4.close()
+            ctxS4.close()
+
+            # S-5 대기 중 되돌리기 — 늦게 온 응답은 재생·자막 없이 버린다
+            commentary_reset()
+            ctxS5 = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxS5.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgs5, s5errs = open_page(ctxS5, url)
+            pgs5.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            play_set(pgs5, 20)
+            pgs5.wait_for_timeout(150)
+            planS5 = pgs5.evaluate("() => BANPICK.cast.closePlan()")
+            commentary_cfg(200, fish_body("template+fish", S_TEXTS, planS5["analyst"]), delay=0.9)
+            pgs5.click("#castBtn")   # 요청 시작 (0.9초 지연 응답)
+            ok(cast_wait(pgs5, "() => BANPICK.cast.commentary().status === 'loading'", 1000), "프록시 요청 대기 상태(loading)")
+            pgs5.click("#undoBtn")   # 20번째 픽 되돌리기 → 완료 해제
+            pgs5.wait_for_timeout(120)
+            ok(pgs5.evaluate("() => BANPICK.cast.commentary().status === 'idle' && document.querySelector('#resLive').hidden"), "되돌리기 → 대기 요청 취소 · 상태 idle")
+            pgs5.wait_for_timeout(1200)   # 늦게 도착한 응답
+            st5 = pgs5.evaluate("() => ({ st: BANPICK.cast.commentary().status, playing: BANPICK.cast.playing(), cur: BANPICK.cast.currentId(), sub: document.querySelector('#resLive').hidden, lines: document.querySelectorAll('#resLiveLines .rl-line').length })")
+            ok(st5["st"] == "idle" and st5["sub"] and st5["lines"] == 0 and st5["cur"] is None and st5["playing"] is False,
+               "늦게 온 응답은 버림 — 재생·자막 없음 (%s)" % st5)
+            ok(len([e for e in s5errs if e.startswith("pageerror")]) == 0, "되돌리기 경로 스크립트 오류 0 %s" % s5errs[:2])
+            pgs5.close()
+            ctxS5.close()
 
             ctx.close()
             b.close()
