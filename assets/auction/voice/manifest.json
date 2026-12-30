@@ -1,7 +1,7 @@
 {
   "model": "s2.1-pro-free",
   "hee_preset": "v3_hype",
-  "count": 30,
+  "count": 45,
   "items": [
     {
       "id": "auc_ari_open_01",
@@ -212,6 +212,112 @@
       "text": "자, 주목하세요! 노을 선수는 어느 팀에 가도 바로 에이스가 되는 매물이에요!",
       "file": "auc_sig_hee_noeul_val.mp3",
       "bytes": 37418
+    },
+    {
+      "id": "auc_intro_pos_top",
+      "speaker": "ari",
+      "file": "auc_intro_pos_top.mp3",
+      "text": "다음 후보는 든든한 탑 라이너입니다! 라인전 주도권을 누가 가져갈까요?",
+      "bytes": 37333
+    },
+    {
+      "id": "auc_intro_pos_jg",
+      "speaker": "hee",
+      "file": "auc_intro_pos_jg.mp3",
+      "text": "다음 후보는 정글러예요! 초반 동선이랑 한타 설계가 기대되는 매물입니다!",
+      "bytes": 36949
+    },
+    {
+      "id": "auc_intro_pos_mid",
+      "speaker": "ari",
+      "file": "auc_intro_pos_mid.mp3",
+      "text": "다음 후보는 팀의 중심 미드 라이너입니다! 각 팀장님들 주목해 주세요!",
+      "bytes": 35661
+    },
+    {
+      "id": "auc_intro_pos_adc",
+      "speaker": "gyeoul",
+      "file": "auc_intro_pos_adc.mp3",
+      "text": "다음 후보는 후반 캐리를 책임질 원딜 선수입니다. 치열한 경쟁 예상됩니다.",
+      "bytes": 40677
+    },
+    {
+      "id": "auc_intro_pos_sup",
+      "speaker": "gyeoul",
+      "file": "auc_intro_pos_sup.mp3",
+      "text": "다음 후보는 팀을 묶어 줄 서포터 선수입니다. 시야와 이니시 모두 중요한 포지션이죠.",
+      "bytes": 40677
+    },
+    {
+      "id": "auc_intro_tier_chall",
+      "speaker": "hee",
+      "file": "auc_intro_tier_chall.mp3",
+      "text": "와, 최상위 티어 매물이 나왔어요! 이건 팀장님들 지갑 단단히 여셔야겠는데요!",
+      "bytes": 39666
+    },
+    {
+      "id": "auc_intro_tier_master",
+      "speaker": "ari",
+      "file": "auc_intro_tier_master.mp3",
+      "text": "마스터 티어급 실력자입니다! 즉시 전력감으로 손색이 없는 후보네요!",
+      "bytes": 35243
+    },
+    {
+      "id": "auc_intro_tier_dia",
+      "speaker": "gyeoul",
+      "file": "auc_intro_tier_dia.mp3",
+      "text": "다이아 티어의 탄탄한 기본기를 갖춘 선수입니다. 가성비도 눈여겨보시면 좋겠어요.",
+      "bytes": 40677
+    },
+    {
+      "id": "auc_intro_tier_eme",
+      "speaker": "ari",
+      "file": "auc_intro_tier_eme.mp3",
+      "text": "에메랄드 티어 후보입니다! 팀 조합에 딱 맞추면 기대 이상 해 줄 선수예요.",
+      "bytes": 38169
+    },
+    {
+      "id": "auc_intro_tier_std",
+      "speaker": "gyeoul",
+      "file": "auc_intro_tier_std.mp3",
+      "text": "포텐셜이 돋보이는 후보입니다. 적절한 포인트로 데려가면 알짜 영입이 될 수 있어요.",
+      "bytes": 37751
+    },
+    {
+      "id": "auc_intro_gen_01",
+      "speaker": "ari",
+      "file": "auc_intro_gen_01.mp3",
+      "text": "다음 후보 공개됩니다! 잠시 후 경매가 시작됩니다.",
+      "bytes": 29601
+    },
+    {
+      "id": "auc_intro_gen_02",
+      "speaker": "hee",
+      "file": "auc_intro_gen_02.mp3",
+      "text": "자, 다음 선수 등장했습니다! 어느 팀 유니폼을 입게 될까요!",
+      "bytes": 33814
+    },
+    {
+      "id": "auc_intro_gen_03",
+      "speaker": "gyeoul",
+      "file": "auc_intro_gen_03.mp3",
+      "text": "후보 프로필 확인하시고, 경매 시작 전에 전략 세워 보시면 좋겠어요.",
+      "bytes": 31899
+    },
+    {
+      "id": "auc_intro_gen_04",
+      "speaker": "ari",
+      "file": "auc_intro_gen_04.mp3",
+      "text": "눈여겨보던 팀장님들 계시죠? 곧 입찰이 열립니다!",
+      "bytes": 29601
+    },
+    {
+      "id": "auc_intro_gen_05",
+      "speaker": "hee",
+      "file": "auc_intro_gen_05.mp3",
+      "text": "준비되셨나요! 다음 매물, 스포트라이트 올라갑니다!",
+      "bytes": 29426
     }
-  ]
+  ],
+  "intro_count": 15
 }
