@@ -43,6 +43,12 @@
   U SQUAD.GG 오리지널 아트 시스템 — 해커 슬래시 라벨 0건(화면 글자·소스) · 구 네온/글리치 컷인 잔재 0건
                 · 헥스텍 골드 × 사파이어 × 크림슨 팔레트 · 사선 챔퍼드 팀 플레이트 · 골드 이중 림 호버 리프트
                 · 골드 프레임 결과 카드 + LIVE COMMENTARY 자막 카드
+  V 5인 로스터 + 매 턴 실시간 해설(mode:turn) — 팀 헤더 '로스터 설정' → 골드 프레임 모달(블루·레드 × 탑·정글·미드·원딜·서폿)
+                · data/auctions.json 파싱(닉네임·주포지션 자동완성 datalist) · 직접 입력 · 모스트/시그니처 자동 매핑·콤마 파싱
+                · 보드 픽 슬롯 아래 선수명 · 진영 스왑 · 공유 링크(#b=) 직렬화 · fetch 실패 직접 입력 폴백 · 이모지 0
+                · 밴/픽 확정마다 POST /banpick/commentary mode:turn (playerName·isSignature·remainingMost·mostRole·recentChampions·speaker)
+                · 연속 동일 화자 회피 · 1줄 LIVE COMMENTARY 티커(화자 배지+실제 멘트) · 4.5초 AbortController 타임아웃 → 로컬 103개 폴백
+                · template_only·오류 폴백 · 중계 OFF 요청 0 · 20턴 완료 → close 3단 마무리 · 1600×900·1280×800 한 화면 · 390 가로 넘침 0
 """
 import base64
 import json
@@ -123,7 +129,7 @@ def ok(cond, msg):
 
 class QuietHandler(SimpleHTTPRequestHandler):
     # 봇 실시간 해설 프록시(POST /banpick/commentary) 시험용 목 — 기본은 template_only(로컬 폴백)
-    commentary_cfg = {"status": 200, "body": {"ok": True, "source": "template_only", "segments": []}, "delay": 0.0}
+    commentary_cfg = {"status": 200, "body": {"ok": True, "source": "template_only", "segments": []}, "delay": 0.0, "router": None}
     commentary_reqs = []
 
     def log_message(self, *a):
@@ -144,9 +150,22 @@ class QuietHandler(SimpleHTTPRequestHandler):
         if cfg.get("delay"):
             time.sleep(float(cfg["delay"]))
         body = cfg.get("body")
+        status = int(cfg.get("status", 200))
+        router = cfg.get("router")
+        if callable(router):
+            try:
+                reqj = json.loads(raw.decode("utf-8", "replace") or "{}")
+            except Exception:
+                reqj = {}
+            try:
+                r = router(reqj)
+            except Exception:
+                r = None
+            if r is not None:
+                status, body = r
         data = json.dumps(body if body is not None else {"ok": False}).encode("utf-8")
         try:
-            self.send_response(int(cfg.get("status", 200)))
+            self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -194,7 +213,7 @@ def serve():
 
 
 COMMENTARY_INIT = "window.BANPICK_COMMENTARY_URL = '/__bp_commentary';"
-DEFAULT_CFG = {"status": 200, "body": {"ok": True, "source": "template_only", "segments": []}, "delay": 0.0}
+DEFAULT_CFG = {"status": 200, "body": {"ok": True, "source": "template_only", "segments": []}, "delay": 0.0, "router": None}
 
 
 def new_ctx(b, **kw):
@@ -204,13 +223,45 @@ def new_ctx(b, **kw):
     return ctx
 
 
-def commentary_cfg(status=200, body=None, delay=0.0):
-    QuietHandler.commentary_cfg = {"status": status, "body": body, "delay": delay}
+def commentary_cfg(status=200, body=None, delay=0.0, router=None):
+    QuietHandler.commentary_cfg = {"status": status, "body": body, "delay": delay, "router": router}
 
 
 def commentary_reset():
     QuietHandler.commentary_cfg = dict(DEFAULT_CFG)
     del QuietHandler.commentary_reqs[:]
+
+
+def turn_body(req, text=None, voice="hee_pick1_01.mp3"):
+    """mode:turn 응답 목 — 요청의 speaker·champion·playerName 을 그대로 반영한 1세그먼트."""
+    spk = req.get("speaker") or "hee"
+    txt = text if text is not None else ("실시간 해설 — " + str(req.get("champion") or "") + (" · " + str(req.get("playerName")) if req.get("playerName") else ""))
+    return 200, {"ok": True, "source": "llm+fish", "segments": [
+        {"speaker": spk, "text": txt, "audio_b64": voice_b64(voice), "mime": "audio/mpeg"}]}
+
+
+def turn_reqs():
+    out = []
+    for r in QuietHandler.commentary_reqs:
+        try:
+            j = json.loads(r["raw"])
+        except Exception:
+            j = {}
+        if j.get("mode") == "turn":
+            out.append(j)
+    return out
+
+
+def close_reqs():
+    out = []
+    for r in QuietHandler.commentary_reqs:
+        try:
+            j = json.loads(r["raw"])
+        except Exception:
+            j = {}
+        if j.get("mode") == "close":
+            out.append(j)
+    return out
 
 
 def voice_b64(name):
@@ -320,6 +371,37 @@ def cast_place(pg, cid):
 
 def no_overflow(pg):
     return pg.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+TURN_JS = """() => {
+  const t = BANPICK.cast.turn();
+  const box = document.querySelector('#turnLive');
+  const r = box.getBoundingClientRect();
+  return { status: t.status, speaker: t.speaker, text: t.text, live: t.live, timeout: t.timeout, payload: t.payload,
+    hidden: box.hidden, cls: box.className, spk: document.querySelector('#turnLiveSpk').textContent,
+    txt: document.querySelector('#turnLiveTxt').textContent, state: document.querySelector('#turnLiveState').textContent,
+    top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right),
+    vw: window.innerWidth, vh: window.innerHeight,
+    cur: (() => { const c = BANPICK.cast.current(); return c ? { id: c.id, cue: c.cue, speaker: c.speaker, text: c.text, proxy: c.proxy } : null; })() };
+}"""
+
+
+ROSTER_BOX_JS = """() => {
+  const el = document.querySelector('#rosterModal .roster-inner');
+  const r = el.getBoundingClientRect();
+  return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right),
+    vw: window.innerWidth, vh: window.innerHeight, sh: document.documentElement.scrollHeight,
+    sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+}"""
+
+
+def place_and_wait_turn(pg, cid, timeout=2500):
+    """챔피언 배치 → 컷인 닫기 → mode:turn 응답 도착(status playing)까지 기다린다."""
+    pg.eval_on_selector('#champGrid .champ[data-champ="%s"]' % cid, "el => el.click()")
+    pg.wait_for_timeout(120)
+    pg.evaluate("() => window.BANPICK.cutin.close()")
+    cast_wait(pg, "() => BANPICK.cast.turn().status === 'playing'", timeout)
+    return pg.evaluate(TURN_JS)
 
 
 def main():
@@ -2111,6 +2193,353 @@ def main():
             ok(len(ugu.evaluate(EMO_JS)) == 0 and len(uerrs) == 0, "아트 시스템 화면 이모지 0 · 콘솔 오류 0 %s" % uerrs[:2])
             ugu.close()
             ctxu.close()
+
+            # ── V 5인 로스터 + 매 턴 실시간 해설(mode:turn) ─────────────────────
+            print("[V] 5인 로스터 선택 + 매 턴 실시간 해설(mode:turn)")
+            html_v = open(os.path.join(ROOT, "banpick.html"), encoding="utf-8").read()
+            ok("TURN_TIMEOUT_MS = 4500" in html_v and "mode: 'turn'" in html_v and "turnPayload" in html_v
+               and "rosterMatch" in html_v and "rosterSyncInputs" in html_v and "data/auctions.json" in html_v
+               and 'id="turnLive"' in html_v and 'id="rosterModal"' in html_v and "data-roster-open" in html_v,
+               "정적 — mode:turn · 4.5초 타임아웃 · 로스터 모달·data/auctions.json fetch · 1줄 티커 존재")
+            RAW_AUC = json.load(open(os.path.join(ROOT, "data", "auctions.json"), encoding="utf-8"))
+            clan_expect = {}
+            for au in (RAW_AUC.get("auctions") or []):
+                for tm in (au.get("teams") or []):
+                    for pl in (tm.get("players") or []):
+                        nm = str(pl.get("name") or "").strip()
+                        if nm:
+                            clan_expect.setdefault(nm.lower().replace(" ", ""), nm)
+            exp_clan_n = len(clan_expect)
+
+            # V-1 로스터 모달 — data/auctions.json 자동완성 · 5슬롯 선택 · 직접 입력 · 모스트 자동 매핑 · 선수명 표시 · 해시
+            commentary_reset()
+            ctxV = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxV.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgv, verrs = open_page(ctxV, url)
+            pgv.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgv.wait_for_function("() => BANPICK.roster.clan().loaded || BANPICK.roster.clan().error", timeout=5000)
+            cl = pgv.evaluate("() => BANPICK.roster.clan()")
+            ok(cl["loaded"] and cl["count"] == exp_clan_n, "data/auctions.json 파싱 — 클랜원 %d명(표기 중복 통합) (%s)" % (exp_clan_n, cl["count"]))
+            ok(all(x["name"] and x["pos"] for x in cl["list"][:20]), "클랜원 명단에 닉네임·주포지션 자동 완성값 존재")
+            dl_n = pgv.evaluate("() => document.querySelectorAll('#rosterClanList option').length")
+            ok(dl_n == exp_clan_n, "자동완성 datalist 옵션 %d개 = 클랜원 수" % dl_n)
+            pgv.eval_on_selector('[data-roster-open="blue"]', "el => el.click()")
+            pgv.wait_for_timeout(200)
+            rv = pgv.evaluate("""() => ({ open: BANPICK.roster.isOpen(),
+              rows: document.querySelectorAll('#rosterModal .rrow').length,
+              bpos: [...document.querySelectorAll('.rrow[data-side="blue"] .rpos')].map(e => e.textContent),
+              rpos: [...document.querySelectorAll('.rrow[data-side="red"] .rpos')].map(e => e.textContent) })""")
+            ok(rv["open"] and rv["rows"] == 10 and rv["bpos"] == ["탑", "정글", "미드", "원딜", "서폿"] and rv["rpos"] == ["탑", "정글", "미드", "원딜", "서폿"],
+               "팀 헤더 '로스터 설정' → 골드 프레임 모달 · 블루 5 + 레드 5슬롯(탑·정글·미드·원딜·서폿)")
+            ok(len(pgv.evaluate(EMO_JS)) == 0, "로스터 모달 이모지 0건")
+            box = pgv.evaluate(ROSTER_BOX_JS)
+            ok(box["top"] >= 0 and box["bottom"] <= box["vh"] and box["left"] >= 0 and box["right"] <= box["vw"] and box["sh"] <= 902 and box["sw"] <= box["cw"],
+               "1600×900 로스터 모달 화면 안 한 화면 (%d~%d)" % (box["top"], box["bottom"]))
+            shot(pgv, "v_roster_modal_1600x900.png")
+            mem0 = next(x for x in cl["list"] if x["pos"])
+            pgv.fill('.rrow[data-side="blue"][data-idx="0"] .rname', mem0["name"])
+            pgv.wait_for_timeout(120)
+            m0 = pgv.evaluate("() => document.querySelector('.rrow[data-side=\"blue\"][data-idx=\"0\"] .rmeta').textContent")
+            ok(mem0["pos"] in m0, "선수 선택 → 주포지션 자동 표시 ('%s' → '%s')" % (mem0["name"], m0))
+            pgv.fill('.rrow[data-side="blue"][data-idx="0"] .rmost', "아지르, 요네")
+            pgv.fill('.rrow[data-side="blue"][data-idx="1"] .rname', "노을")
+            pgv.wait_for_timeout(150)
+            auto_n = pgv.evaluate("() => document.querySelector('.rrow[data-side=\"blue\"][data-idx=\"1\"] .rmost').value")
+            ok(auto_n.strip() == "아리", "선수 이름 입력 → 저장된 모스트/시그니처 자동 매핑 (노을 → %s)" % auto_n)
+            pgv.fill('.rrow[data-side="red"][data-idx="4"] .rname', "목록에없는선수")
+            pgv.wait_for_timeout(120)
+            ro = pgv.evaluate("() => BANPICK.roster.get()")
+            ok(ro["blue"][0] == {"name": mem0["name"], "champs": ["아지르", "요네"]} and ro["blue"][1] == {"name": "노을", "champs": ["아리"]}
+               and ro["red"][4] == {"name": "목록에없는선수", "champs": []},
+               "5슬롯 선택·직접 입력·모스트 콤마 파싱이 S.roster 에 반영")
+            meta_direct = pgv.evaluate("() => document.querySelector('.rrow[data-side=\"red\"][data-idx=\"4\"] .rmeta').textContent")
+            ok(meta_direct == "직접 입력", "목록에 없는 선수는 직접 입력으로 동작 ('%s')" % meta_direct)
+            cnt = pgv.evaluate("() => document.querySelector('#rosterCount_blue').textContent")
+            ok(cnt == "2 / 5", "팀별 선택 카운터 (블루 %s)" % cnt)
+            pgv.click('#rosterApply')
+            pgv.wait_for_timeout(150)
+            ok(not pgv.evaluate("() => BANPICK.roster.isOpen()"), "'적용' → 모달 닫힘")
+            pl0 = pgv.evaluate("() => document.querySelector('.slot.pick[data-side=\"blue\"][data-idx=\"0\"] .pplayer').textContent")
+            pl1 = pgv.evaluate("() => document.querySelector('.slot.pick[data-side=\"blue\"][data-idx=\"1\"] .pplayer').textContent")
+            hide_cnt = pgv.evaluate("() => document.querySelectorAll('.slot.pick.has-player').length")
+            ok(pl0 == mem0["name"] and pl1 == "노을" and hide_cnt == 3,
+               "보드 픽 슬롯 아래 선수명 표시 — 선택된 슬롯만 (%s, %s · %d칸)" % (pl0, pl1, hide_cnt))
+            pgv.click('#swapBtn')
+            pgv.wait_for_timeout(150)
+            ro_sw = pgv.evaluate("() => BANPICK.roster.get()")
+            ok(ro_sw["blue"][4] and ro_sw["blue"][4]["name"] == "목록에없는선수" and ro_sw["red"][0] and ro_sw["red"][0]["name"] == mem0["name"],
+               "진영 스왑 → 로스터도 블루/레드 교체")
+            pgv.click('#swapBtn')
+            pgv.wait_for_timeout(150)
+            surl = pgv.evaluate("() => BANPICK.shareUrl()")
+            ctxVH = new_ctx(b, viewport={"width": 1280, "height": 800})
+            ctxVH.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgvh, vherrs = open_page(ctxVH, surl)
+            pgvh.wait_for_timeout(250)
+            roh = pgvh.evaluate("() => BANPICK.roster.get()")
+            ok(roh["blue"][0] == {"name": mem0["name"], "champs": ["아지르", "요네"]} and roh["blue"][1] == {"name": "노을", "champs": ["아리"]}
+               and roh["red"][4] and roh["red"][4]["name"] == "목록에없는선수",
+               "공유 링크(#b=)에 로스터(선수·모스트)까지 안전 직렬화·복원")
+            ok(pgvh.evaluate("() => document.querySelector('.slot.pick[data-side=\"blue\"][data-idx=\"0\"] .pplayer').textContent") == mem0["name"] and len(vherrs) == 0,
+               "복원 후 보드에 선수명 표시 · 콘솔 오류 0 %s" % vherrs[:2])
+            pgvh.evaluate("() => BANPICK.roster.open()")
+            pgvh.wait_for_timeout(200)
+            box2 = pgvh.evaluate(ROSTER_BOX_JS)
+            ok(box2["top"] >= 0 and box2["bottom"] <= 800 and box2["sh"] <= 802 and box2["sw"] <= box2["cw"],
+               "1280×800 로스터 모달 한 화면 (%d~%d)" % (box2["top"], box2["bottom"]))
+            pgvh.close()
+            ctxVH.close()
+            ok(len([e for e in verrs if e.startswith("pageerror")]) == 0, "로스터 모달 스크립트 오류 0 %s" % verrs[:2])
+            pgv.close()
+            ctxV.close()
+
+            # V-2 로스터 fetch 실패 → 직접 입력 모드 (1280×800)
+            ctxVF = new_ctx(b, viewport={"width": 1280, "height": 800})
+            ctxVF.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            ctxVF.route("**/data/auctions.json*", lambda route: route.abort())
+            pgvf, vferrs = open_page(ctxVF, url)
+            pgvf.wait_for_function("() => BANPICK.roster.clan().error || BANPICK.roster.clan().loaded", timeout=5000)
+            pgvf.eval_on_selector('[data-roster-open="red"]', "el => el.click()")
+            pgvf.wait_for_timeout(200)
+            pgvf.fill('.rrow[data-side="red"][data-idx="0"] .rname', "폴백선수")
+            pgvf.fill('.rrow[data-side="red"][data-idx="0"] .rmost', "아칼리")
+            pgvf.wait_for_timeout(120)
+            st_f = pgvf.evaluate("() => ({ err: BANPICK.roster.clan().error, status: document.querySelector('#rosterStatus').textContent, r: BANPICK.roster.get().red[0] })")
+            ok(st_f["err"] and "직접 입력" in st_f["status"] and st_f["r"] == {"name": "폴백선수", "champs": ["아칼리"]},
+               "data/auctions.json fetch 실패 → 직접 입력 모드로 정상 동작 ('%s')" % st_f["status"])
+            ok(len([e for e in vferrs if e.startswith("pageerror")]) == 0, "fetch 실패 pageerror 0")
+            pgvf.close()
+            ctxVF.close()
+
+            # V-3 390px — 로스터 모달·실시간 해설 티커 가로 넘침 0
+            commentary_reset()
+            commentary_cfg(200, None, router=lambda j: (turn_body(j) if j.get("mode") == "turn" else (200, {"ok": True, "source": "template_only", "segments": []})))
+            ctxV390 = new_ctx(b, viewport={"width": 390, "height": 844})
+            ctxV390.add_init_script("localStorage.setItem('sqgg_bp_bgm','0');")
+            pg390, e390 = open_page(ctxV390, url)
+            pg390.wait_for_function("() => BANPICK.cast.loaded() && BANPICK.roster.clan().loaded", timeout=5000)
+            pg390.evaluate("() => { window.BANPICK.cast.setEnabled(false); window.BANPICK.roster.open(); }")
+            pg390.wait_for_timeout(200)
+            r390 = pg390.evaluate(ROSTER_BOX_JS)
+            ok(no_overflow(pg390) and r390["left"] >= 0 and r390["right"] <= r390["vw"] and pg390.evaluate("() => document.querySelectorAll('#rosterModal .rrow').length") == 10,
+               "390 로스터 모달 — 5+5슬롯 · 가로 넘침 0 (모달 %d~%d)" % (r390["left"], r390["right"]))
+            pg390.evaluate("() => window.BANPICK.roster.close()")
+            pg390.evaluate("() => window.BANPICK.cast.setEnabled(true)")
+            pg390.wait_for_timeout(200)
+            pg390.evaluate("() => { window.BANPICK.cast.stop(); window.BANPICK.cutin.close(); }")
+            av390 = state(pg390)["avail"][0]
+            pg390.eval_on_selector('#champGrid .champ[data-champ="%s"]' % av390, "el => el.click()")
+            pg390.wait_for_timeout(150)
+            pg390.evaluate("() => window.BANPICK.cutin.close()")
+            cast_wait(pg390, "() => BANPICK.cast.turn().status === 'playing'", 2500)
+            t390 = pg390.evaluate(TURN_JS)
+            ok(not t390["hidden"] and no_overflow(pg390) and t390["left"] >= 0 and t390["right"] <= t390["vw"],
+               "390 실시간 해설 1줄 티커 — 가로 넘침 0 (티커 %d~%d / %d)" % (t390["left"], t390["right"], t390["vw"]))
+            pg390.close()
+            ctxV390.close()
+
+            # V-4 매 턴 해설 페이로드 — 로스터 매칭(밴=상대·픽=자기 팀) · isSignature·remainingMost·mostRole · 연속 화자 회피 · 티커
+            commentary_reset()
+            commentary_cfg(200, None, router=lambda j: (turn_body(j) if j.get("mode") == "turn" else (200, {"ok": True, "source": "template_only", "segments": []})))
+            ctxVT = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxVT.add_init_script("localStorage.setItem('sqgg_bp_bgm','0');")
+            pgt, tverrs = open_page(ctxVT, url)
+            pgt.wait_for_function("() => BANPICK.cast.loaded() && BANPICK.roster.clan().loaded", timeout=5000)
+            ok(pgt.evaluate("() => BANPICK.cast.enabled() && BANPICK.cast.turn().timeout === 4500"), "중계 기본 ON · 턴 해설 타임아웃 4500ms")
+            pgt.evaluate("""() => { const r = BANPICK.roster;
+              r.set('blue', 2, '태희', ['아지르', '요네', '제이스']);
+              r.set('red', 0, '우거', ['제드', '아칼리']); }""")
+            cast_finish(pgt)
+            cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
+            tv1 = place_and_wait_turn(pgt, "Zed")
+            tr = turn_reqs()
+            ok(len(tr) == 1, "1턴 밴 확정 → POST mode:turn 요청 1회")
+            p1 = tr[0] if tr else {}
+            want_turn_keys = sorted(["mode", "action", "champion", "role", "team", "opponent", "playerName", "isSignature",
+                                     "remainingMost", "mostRole", "recentChampions", "turnNumber", "speaker"])
+            ok(sorted(p1.keys()) == want_turn_keys, "mode:turn 페이로드 키 13개 일치 (%s)" % sorted(p1.keys()))
+            ok(p1.get("mode") == "turn" and p1.get("action") == "ban" and p1.get("champion") == "제드" and p1.get("role") == "assassin"
+               and p1.get("team") == "블루팀" and p1.get("opponent") == "레드팀" and p1.get("turnNumber") == 1 and p1.get("recentChampions") == [],
+               "밴 1턴 — 상대(레드) 로스터에서 제드 매칭 · action/champion/role/team/opponent/turnNumber")
+            ok(p1.get("playerName") == "우거" and p1.get("isSignature") is True and p1.get("remainingMost") == 1 and p1.get("mostRole") == "암살자"
+               and p1.get("speaker") in ("hee", "gyeoul", "ari"),
+               "밴 시그니처 — playerName=우거 · isSignature=True · remainingMost=1 · mostRole=암살자 · speaker=%s" % p1.get("speaker"))
+            ok(tv1["status"] == "playing" and tv1["cur"] and tv1["cur"]["cue"] == "turn" and tv1["cur"]["proxy"] is True
+               and tv1["cur"]["speaker"] == p1.get("speaker") and tv1["cur"]["text"] == "실시간 해설 — 제드 · 우거",
+               "응답 1세그먼트를 data:audio 로 즉시 재생 (%s)" % (tv1["cur"] or {}).get("cue"))
+            ok(not tv1["hidden"] and "live" in tv1["cls"].split() and tv1["state"] == "LIVE" and tv1["txt"] == "실시간 해설 — 제드 · 우거"
+               and tv1["spk"] == {"hee": "희 해설", "gyeoul": "겨울 해설", "ari": "아리"}.get(p1.get("speaker")),
+               "LIVE COMMENTARY 1줄 티커 — 화자 배지 + 실제 멘트 (%s)" % tv1["spk"])
+            ok(tv1["top"] >= 0 and tv1["bottom"] <= tv1["vh"] and tv1["left"] >= 0 and tv1["right"] <= tv1["vw"],
+               "티커 화면 안 (%d~%d)" % (tv1["top"], tv1["bottom"]))
+            shot(pgt, "v_turn_live_1600x900.png")
+            cast_finish(pgt)
+            te = pgt.evaluate(TURN_JS)
+            ok("live" not in te["cls"].split() and te["state"] == "END" and te["txt"] == "실시간 해설 — 제드 · 우거",
+               "재생 종료 → 티커 END 표시 · 멘트 유지")
+            cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
+            # 2턴 레드 밴 — 블루 '태희' 시그니처 아지르 → playerName 태희 · remainingMost 2 · mostRole 메이지 · 화자 교대
+            tv2 = place_and_wait_turn(pgt, "Azir")
+            p2 = turn_reqs()[-1]
+            ok(p2.get("action") == "ban" and p2.get("champion") == "아지르" and p2.get("team") == "레드팀" and p2.get("opponent") == "블루팀"
+               and p2.get("playerName") == "태희" and p2.get("isSignature") is True and p2.get("remainingMost") == 2 and p2.get("mostRole") == "메이지"
+               and p2.get("recentChampions") == ["제드"] and p2.get("turnNumber") == 2,
+               "밴 2턴 — 블루 태희 시그니처 아지르 매칭 · remainingMost=2 · mostRole=메이지 · recentChampions=[제드]")
+            ok(p2.get("speaker") != p1.get("speaker") and tv2["cur"]["speaker"] == p2.get("speaker"), "연속 동일 화자 회피 (%s → %s)" % (p1.get("speaker"), p2.get("speaker")))
+            cast_finish(pgt)
+            cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
+            # 3턴 블루 밴 — 로스터에 없는 아리 → playerName 없이도 챔피언 이름 해설
+            tv3 = place_and_wait_turn(pgt, "Ahri")
+            p3 = turn_reqs()[-1]
+            ok(p3.get("action") == "ban" and p3.get("champion") == "아리" and p3.get("playerName") == "" and p3.get("isSignature") is False
+               and p3.get("remainingMost") is None and p3.get("mostRole") == "" and p3.get("role") == "mage",
+               "로스터 매칭 없음 — playerName 없이 action·champion·role·team·opponent·recentChampions·turnNumber·speaker 전송")
+            ok(tv3["cur"]["text"] == "실시간 해설 — 아리" and tv3["txt"] == "실시간 해설 — 아리", "매칭 없어도 실제 챔피언 이름 호명 해설 (%s)" % tv3["txt"])
+            ok(p3.get("speaker") != p2.get("speaker"), "3턴 화자도 직전과 다름 (%s → %s)" % (p2.get("speaker"), p3.get("speaker")))
+            cast_finish(pgt)
+            cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
+            seq_champs = ["제드", "아지르", "아리"]
+            for _i in range(3):   # 4·5·6턴 밴
+                av = pgt.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')].map(e => e.dataset.champ).filter(x => x !== 'Yone')[0]")
+                place_and_wait_turn(pgt, av)
+                seq_champs.append(turn_reqs()[-1]["champion"])
+                cast_finish(pgt)
+                cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
+            # 7턴 블루 1픽 — 요네(태희 모스트 2순위) → isSignature=False · remainingMost=1
+            tv7 = place_and_wait_turn(pgt, "Yone")
+            p7 = turn_reqs()[-1]
+            yone_role = pgt.evaluate("() => BANPICK.cast.roleOf('Yone')")
+            role_ko = {"tank": "탱커", "fighter": "전사", "assassin": "암살자", "mage": "메이지", "marksman": "원딜", "support": "서포터"}[yone_role]
+            ok(p7.get("action") == "pick" and p7.get("champion") == "요네" and p7.get("team") == "블루팀" and p7.get("opponent") == "레드팀"
+               and p7.get("playerName") == "태희" and p7.get("isSignature") is False and p7.get("remainingMost") == 1 and p7.get("mostRole") == role_ko
+               and p7.get("turnNumber") == 7,
+               "픽 7턴 — 자기 팀(블루) 로스터에서 요네 매칭 · playerName=태희 · isSignature=False · remainingMost=1 · mostRole=%s" % role_ko)
+            ok(p7.get("recentChampions") == seq_champs[-5:], "recentChampions = 직전 5개 챔피언 시간순 (%s)" % p7.get("recentChampions"))
+            cast_finish(pgt)
+            cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
+            # 8턴 레드 1픽 — 로스터 무관 챔프 (시비르)
+            av8 = pgt.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')].map(e => e.dataset.champ).find(x => x === 'Sivir')")
+            tv8 = place_and_wait_turn(pgt, "Sivir")
+            p8 = turn_reqs()[-1]
+            ok(p8.get("action") == "pick" and p8.get("champion") == "시비르" and p8.get("playerName") == "" and p8.get("isSignature") is False
+               and p8.get("remainingMost") is None and p8.get("turnNumber") == 8 and tv8["txt"] == "실시간 해설 — 시비르",
+               "픽 8턴 — 매칭 없는 챔피언도 픽 해설 요청·티커 표시 (%s)" % tv8["txt"])
+            spks = [x.get("speaker") for x in turn_reqs()]
+            ok(len(spks) == 8 and all(spks[i] != spks[i - 1] for i in range(1, len(spks))) and len(set(spks)) >= 2,
+               "8턴 내내 연속 동일 화자 0 (%s)" % spks)
+            ok(len([e for e in tverrs if e.startswith("pageerror")]) == 0, "턴 해설 성공 경로 스크립트 오류 0 %s" % tverrs[:2])
+            pgt.close()
+            ctxVT.close()
+
+            # V-5 20턴 완료 — 턴 해설 19회 + close 3단 마무리 1회로 자연스럽게 연결
+            CLOSE_BODY = {"ok": True, "source": "template+fish", "segments": [
+                {"speaker": "ari", "text": "자, 양 팀 밴픽 완료! 해설석, 이 구도 어떻게 보십니까?", "audio_b64": voice_b64("close_ask_hee.mp3"), "mime": "audio/mpeg"},
+                {"speaker": "hee", "text": "블루팀은 한타 조합, 레드팀은 포킹 조합입니다. 첫 교전이 승부처입니다.", "audio_b64": voice_b64("close_comp_poke.mp3"), "mime": "audio/mpeg"},
+                {"speaker": "ari", "text": "1세트 지금 시작하겠습니다!", "audio_b64": voice_b64("close_start_s1.mp3"), "mime": "audio/mpeg"}]}
+            commentary_reset()
+            commentary_cfg(200, None, router=lambda j: (turn_body(j) if j.get("mode") == "turn" else (200, CLOSE_BODY)))
+            ctxV20 = new_ctx(b, viewport={"width": 1280, "height": 800})
+            ctxV20.add_init_script("localStorage.setItem('sqgg_bp_bgm','0');")
+            pg20, e20 = open_page(ctxV20, url)
+            pg20.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            cast_finish(pg20)
+            cast_wait(pg20, "() => !BANPICK.cast.playing()", 1500)
+            for _i in range(19):
+                av = pg20.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')][0].dataset.champ")
+                place_and_wait_turn(pg20, av)
+                cast_finish(pg20)
+                cast_wait(pg20, "() => !BANPICK.cast.playing()", 1500)
+            av20 = pg20.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')][0].dataset.champ")
+            pg20.eval_on_selector('#champGrid .champ[data-champ="%s"]' % av20, "el => el.click()")
+            pg20.wait_for_timeout(150)
+            pg20.evaluate("() => window.BANPICK.cutin.close()")
+            cast_wait(pg20, "() => BANPICK.cast.commentary().status === 'playing' && document.querySelectorAll('#resLiveLines .rl-line').length === 3", 2500)
+            ok(len(turn_reqs()) == 19 and len(close_reqs()) == 1 and close_reqs()[0].get("mode") == "close",
+               "20턴 완료 — 턴 해설 19회 + close 3단 마무리 1회 (20번째 픽은 완료 마무리로 이어짐)")
+            sub20 = pg20.evaluate(SUBTITLE_JS)
+            t20 = pg20.evaluate(TURN_JS)
+            ok(not sub20["hidden"] and sub20["state"] == "LIVE" and len(sub20["lines"]) == 3 and t20["hidden"],
+               "완료 결과 카드 LIVE COMMENTARY 3줄 자막 · 턴 티커 정리")
+            ok(no_overflow(pg20) and pg20.evaluate("() => document.documentElement.scrollHeight <= 802"), "1280×800 완료 화면 한 화면 · 가로 넘침 0")
+            ok(len([e for e in e20 if e.startswith("pageerror")]) == 0, "20턴 완료 경로 스크립트 오류 0 %s" % e20[:2])
+            pg20.close()
+            ctxV20.close()
+
+            # V-6 4.5초 타임아웃(시험 300ms) → 로컬 103개 폴백 · 늦은 응답 무시 · template_only 폴백 · 중계 OFF 요청 0
+            commentary_reset()
+            commentary_cfg(200, None, delay=0.9, router=lambda j: (turn_body(j) if j.get("mode") == "turn" else (200, {"ok": True, "source": "template_only", "segments": []})))
+            ctxVX = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxVX.add_init_script("window.BANPICK_TURN_TIMEOUT = 300; localStorage.setItem('sqgg_bp_bgm','0');")
+            pgx, xerrs = open_page(ctxVX, url)
+            pgx.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            cast_finish(pgx)
+            cast_wait(pgx, "() => !BANPICK.cast.playing()", 1500)
+            pgx.evaluate("() => window.BANPICK.cutin.close()")
+            t0 = time.time()
+            pgx.eval_on_selector('#champGrid .champ[data-champ="Zed"]', "el => el.click()")
+            pgx.evaluate("() => window.BANPICK.cutin.close()")
+            got_fb = cast_wait(pgx, "() => BANPICK.cast.turn().status === 'fallback' && !!BANPICK.cast.current()", 1500)
+            el = time.time() - t0
+            fx = pgx.evaluate(TURN_JS)
+            ok(got_fb and el < 0.85 and fx["timeout"] == 300 and fx["cur"]["cue"] in ("role_ban", "ban1")
+               and str(fx["cur"]["id"]).startswith("ban_") and fx["hidden"] is True,
+               "턴 해설 타임아웃(시험 300ms) → %.2f초 만에 기존 로컬 해설(%s)로 조용히 폴백 · 티커 숨김" % (el, fx["cur"]["id"]))
+            ok("window.BANPICK_TURN_TIMEOUT" in html_v and "function turnTimeoutMs" in html_v, "시험용 타임아웃 슬롯 window.BANPICK_TURN_TIMEOUT — 실배포 기본 4500ms")
+            late_reqs = len(turn_reqs())
+            pgx.wait_for_timeout(1100)
+            late = pgx.evaluate(TURN_JS)
+            ok(late["status"] == "fallback" and late["cur"] and late["cur"]["cue"] in ("role_ban", "ban1")
+               and str(late["cur"]["id"]).startswith("ban_") and late["hidden"] and len(turn_reqs()) == late_reqs,
+               "늦게 온 턴 응답은 무시 — 로컬 해설 유지 (%s)" % (late["cur"] or {}).get("id"))
+            cast_finish(pgx)
+            cast_wait(pgx, "() => !BANPICK.cast.playing()", 1500)
+            commentary_cfg(200, {"ok": True, "source": "template_only", "segments": [{"speaker": "hee", "text": "빈 응답", "audio_b64": "", "mime": "audio/mpeg"}]})
+            n0 = len(turn_reqs())
+            avx = pgx.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')][0].dataset.champ")
+            pgx.eval_on_selector('#champGrid .champ[data-champ="%s"]' % avx, "el => el.click()")
+            pgx.wait_for_timeout(80)
+            pgx.evaluate("() => window.BANPICK.cutin.close()")
+            ok(cast_wait(pgx, "() => BANPICK.cast.turn().status === 'fallback' && !!BANPICK.cast.current()", 1200) and len(turn_reqs()) == n0 + 1,
+               "template_only → 즉시 기존 103개 로컬 해설 팩으로 조용히 폴백")
+            tb = pgx.evaluate(TURN_JS)
+            ok(tb["hidden"] and str(tb["cur"]["id"]).startswith("ban_"), "폴백 시 티커 숨김 · 로컬 밴 해설 재생 (%s)" % tb["cur"]["id"])
+            ok(len([e for e in xerrs if e.startswith("pageerror")]) == 0, "턴 해설 폴백 경로 스크립트 오류 0 %s" % xerrs[:2])
+            pgx.click('#castBtn')
+            pgx.wait_for_timeout(150)
+            commentary_reset()
+            avx2 = pgx.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')][0].dataset.champ")
+            pgx.eval_on_selector('#champGrid .champ[data-champ="%s"]' % avx2, "el => el.click()")
+            pgx.wait_for_timeout(200)
+            pgx.evaluate("() => window.BANPICK.cutin.close()")
+            ok(len(QuietHandler.commentary_reqs) == 0, "중계 OFF → 턴 해설 요청 0건")
+            pgx.close()
+            ctxVX.close()
+
+            # V-7 1600×900·1280×800 한 화면 유지 (티커·로스터 표시 상태)
+            commentary_reset()
+            commentary_cfg(200, None, router=lambda j: (turn_body(j) if j.get("mode") == "turn" else (200, {"ok": True, "source": "template_only", "segments": []})))
+            for vw_, vh_ in ((1600, 900), (1280, 800)):
+                ctxVL = new_ctx(b, viewport={"width": vw_, "height": vh_})
+                ctxVL.add_init_script("localStorage.setItem('sqgg_bp_bgm','0');")
+                pgL, eL = open_page(ctxVL, url)
+                pgL.wait_for_function("() => BANPICK.cast.loaded() && BANPICK.roster.clan().loaded", timeout=5000)
+                pgL.evaluate("() => BANPICK.roster.set('blue', 0, '태희', ['아지르']); BANPICK.roster.set('red', 0, '우거', ['제드']);")
+                cast_finish(pgL)
+                cast_wait(pgL, "() => !BANPICK.cast.playing()", 1500)
+                avl = pgL.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')][0].dataset.champ")
+                place_and_wait_turn(pgL, "Zed")
+                tl = pgL.evaluate(TURN_JS)
+                sh = pgL.evaluate("() => document.documentElement.scrollHeight")
+                ok(not tl["hidden"] and sh <= vh_ + 2 and no_overflow(pgL) and tl["bottom"] <= vh_ and tl["top"] >= 0,
+                   "%d×%d 티커·선수명 표시 상태 한 화면 (높이 %d · 티커 %d~%d)" % (vw_, vh_, sh, tl["top"], tl["bottom"]))
+                pgL.evaluate("() => BANPICK.roster.open()")
+                pgL.wait_for_timeout(150)
+                bl = pgL.evaluate(ROSTER_BOX_JS)
+                ok(bl["top"] >= 0 and bl["bottom"] <= vh_ and bl["sh"] <= vh_ + 2 and bl["sw"] <= bl["cw"],
+                   "%d×%d 로스터 모달 한 화면 (%d~%d)" % (vw_, vh_, bl["top"], bl["bottom"]))
+                ok(len([e for e in eL if e.startswith("pageerror")]) == 0, "%d×%d 스크립트 오류 0 %s" % (vw_, vh_, eL[:2]))
+                pgL.close()
+                ctxVL.close()
 
             ctx.close()
             b.close()
