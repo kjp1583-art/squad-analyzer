@@ -1293,8 +1293,9 @@ function bgmInit(){
 
 
 /* ══════════════════ BGM 자동 덕킹 + 3인 중계석 해설 재생기 ══════════════════ */
+var CAST_VER = '20261231_422';
 var CAST_SRC = 'assets/banpick/voice/';
-var CAST_MANIFEST_URL = 'assets/banpick/voice/manifest.json';
+var CAST_MANIFEST_URL = 'assets/banpick/voice/manifest.json?v=' + CAST_VER;
 var CAST_DUCK = 0.35, CAST_FADE_MS = 180;
 var duckFactor = 1, duckTimer = null;
 function bgmApplyVol(){
@@ -1360,7 +1361,7 @@ function castLoadManifest(){
       var it = {
         id: String(raw.id), speaker: String(raw.speaker || ''),
         text: String(raw.text || ''), kind: String(raw.kind || 'generic'),
-        file: String(raw.file), url: CAST_SRC + raw.file,
+        file: String(raw.file), url: CAST_SRC + raw.file + '?v=' + CAST_VER,
         player: raw.player ? String(raw.player) : '',
         champ: raw.champ ? String(raw.champ) : '',
         role: raw.role ? String(raw.role).toLowerCase() : ''

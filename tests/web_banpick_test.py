@@ -22,6 +22,7 @@
                 · 재생/트랙/볼륨 localStorage 저장 · 곡 끝 → 다음 곡 루프 · PICK 2 진입 시 재생 중이면 Final Lock 자동 전환
                 · 일시정지 상태면 방해 금지 · 새로고침 복원
   P 3인 중계석 — HUD '중계' 토글(인라인 SVG·이모지 0·sqgg_bp_cast 저장) · manifest 103개(범용 60·시그니처 6·마무리 13·역할군 24)
+                · 캐시버스터 CAST_VER '20261231_422' — manifest.json?v=·해설 mp3 ?v= 요청 (data: URL 은 그대로)
                 · open/ban1/pick1/ban2/pick2/last/noban/urgent/fearless/done 상황 매칭 · 같은 멘트 연속 중복 0
                 · 시그니처 콜(파도+르블랑·노을+아리·바람+리신/징크스) 우선 재생 · BGM 자동 덕킹 35% → 종료 후 원복
                 · 효과음 교체 슬롯(HEAD 200 → mp3 재생 / 미설정·404 → 무음 폴백, 기본 요청 0건) · 1280·1600·390 레이아웃
@@ -46,6 +47,7 @@ import re
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -1099,9 +1101,11 @@ def main():
             pgp = ctxp.new_page()
             perrs = []
             preqs = []
+            pcastreqs = []
             pgp.on("pageerror", lambda e: perrs.append("pageerror: " + str(e))[:200])
             pgp.on("console", lambda m: perrs.append("console: " + m.text) if m.type == "error" else None)
             pgp.on("request", lambda r: preqs.append(r.method + " " + r.url) if "sfx_" in r.url else None)
+            pgp.on("request", lambda r: pcastreqs.append(r.url) if ("manifest.json" in r.url or "/assets/banpick/voice/" in r.url) else None)
             pgp.goto(url, wait_until="domcontentloaded", timeout=60000)
             pgp.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pgp.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
@@ -1142,7 +1146,18 @@ def main():
             ok(st1["on"] and st1["pressed"] == "true" and st1["ls"] == "1" and st1["speaking"], "중계 ON 상태 · sqgg_bp_cast=1 저장 · speaking 표시")
             ok(st1["cur"]["cue"] == "open" and re.match(r"^(ari|hee|gyeoul)_open_0[12]$", st1["id"]) is not None,
                "드래프트 시작 — open 멘트 재생 (%s)" % st1["id"])
-            ok(st1["cur"]["url"] == "assets/banpick/voice/" + st1["cur"]["file"], "해설 파일 경로 assets/banpick/voice/ (%s)" % st1["cur"]["file"])
+            ok(st1["cur"]["url"] == "assets/banpick/voice/" + st1["cur"]["file"] + "?v=20261231_422", "해설 파일 경로 assets/banpick/voice/ + 캐시버스터 ?v=20261231_422 (%s)" % st1["cur"]["file"])
+            man_q = [u for u in pcastreqs if "manifest.json" in u]
+            ok(len(man_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_422"] for u in man_q),
+               "manifest.json 요청에 ?v=20261231_422 캐시버스터 (%s)" % man_q[:1])
+            mp3_q = [u for u in pcastreqs if "/assets/banpick/voice/" in u and ".mp3" in u]
+            for _ in range(20):
+                if mp3_q:
+                    break
+                pgp.wait_for_timeout(100)
+                mp3_q = [u for u in pcastreqs if "/assets/banpick/voice/" in u and ".mp3" in u]
+            ok(len(mp3_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_422"] for u in mp3_q),
+               "해설 mp3 요청 전부 ?v=20261231_422 — 캐시 갱신 (%d건 · %s)" % (len(mp3_q), mp3_q[:2]))
             ok(cast_wait(pgp, "() => BANPICK.cast.duck() <= 0.36", 1500), "해설 시작 → BGM 덕킹 35%")
             du = cast_state(pgp)
             ok(abs(du["duck"] - 0.35) < 0.01 and abs(du["bgmV"] - 0.6 * 0.35) < 0.02, "덕킹 중 BGM 볼륨 = 0.6 × 0.35 = 0.21 (%.3f)" % du["bgmV"])
@@ -1669,8 +1684,10 @@ def main():
             ok(cast_wait(pgt, "() => !BANPICK.cast.playing() && BANPICK.cast.duck() >= 0.999", 2000), "마무리 중계 종료 → 덕킹 해제")
             r4 = cast_state(pgt)
             ok(abs(r4["bgmV"] - bt0["base"]) < 0.01, "BGM 볼륨 원래 %.2f 로 100%% 복귀 (%.3f)" % (bt0["base"], r4["bgmV"]))
-            got_close = sorted(set(os.path.basename(u) for u in treqs if "/assets/banpick/voice/close_" in u))
+            got_close = sorted(set(urllib.parse.urlparse(u).path.split("/")[-1] for u in treqs if "/assets/banpick/voice/close_" in u))
             ok(got_close == ["close_ask_gyeoul.mp3", "close_comp_poke.mp3", "close_start_s1.mp3"], "3단 마무리 mp3 3개 실제 요청·재생 (%s)" % got_close)
+            ok(all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_422"] for u in treqs if "/assets/banpick/voice/close_" in u),
+               "3단 마무리 mp3 요청에도 ?v=20261231_422 캐시버스터")
 
             # R-3 피어리스 세트 번호 — 2세트 early 조합 → Step3 close_start_s2
             pgt.evaluate("""() => {
@@ -1934,6 +1951,13 @@ def main():
             for rel in ("banpick.html", os.path.join("assets", "banpick", "voice", "manifest.json"), os.path.join("tests", "web_banpick_test.py")):
                 src_txt = open(os.path.join(ROOT, rel), encoding="utf-8").read()
                 ok(src_txt.count(banned_word) == 0, "%s — 금지어 0건" % rel)
+            html_txt = open(os.path.join(ROOT, "banpick.html"), encoding="utf-8").read()
+            ok("var CAST_VER = '20261231_422';" in html_txt
+               and "var CAST_MANIFEST_URL = 'assets/banpick/voice/manifest.json?v=' + CAST_VER;" in html_txt
+               and "CAST_SRC + raw.file + '?v=' + CAST_VER" in html_txt,
+               "캐시버스터 상수 CAST_VER '20261231_422' — manifest.json?v= · 해설 mp3 ?v= 부착")
+            ok(re.findall(r"assets/banpick/voice/[A-Za-z0-9_./-]+\.mp3", html_txt) == [],
+               "banpick.html 안에 해설 mp3 하드코딩 URL 0건 (전부 manifest + CAST_VER 경유)")
             open02 = [x for x in man["items"] if x["id"] == "ari_open_02"][0]
             ok(open02["text"] == "오늘의 밴픽 무대, 열렸습니다! 블루팀부터 들어갑니다!" and open02["speaker"] == "ari",
                "ari_open_02 대본 갱신 — '오늘의 밴픽 무대, 열렸습니다! 블루팀부터 들어갑니다!'")
