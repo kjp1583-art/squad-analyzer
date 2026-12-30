@@ -1696,11 +1696,11 @@ function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str
       <div class="ariwrap">
         <div class="aribub" id="ariBub"></div>
         <div class="ari-thought" id="ariThought"></div>
-        <img class="ari" id="ariImg" src="img/aricafe/anim_vn_ari.webp?v=20261230anim" alt="아리">
+        <img class="ari" id="ariImg" src="img/aricafe/anim_vn_ari.webp?v=20261230anim24" alt="아리">
       </div>
 
       <button class="cat" id="cat" aria-label="맛장유 쓰다듬기">
-        <img src="img/aricafe/anim_vn_cat.webp?v=20261230anim" alt="맛장유">
+        <img src="img/aricafe/anim_vn_cat.webp?v=20261230anim24" alt="맛장유">
         <span class="heart">♥</span><span class="tag">맛장유</span><i class="cd" id="catCd"></i>
       </button>
 
@@ -1733,7 +1733,7 @@ function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str
 
     <div class="catblock" id="catBlock">
       <div class="cb-tip">맛장유가 카운터에 드러누웠다! <b>톡톡 쳐서 달래기</b></div>
-      <img id="catBlockImg" src="img/aricafe/anim_vn_cat_flat.webp?v=20261230anim" alt="맛장유">
+      <img id="catBlockImg" src="img/aricafe/anim_vn_cat_flat.webp?v=20261230anim24" alt="맛장유">
     </div>
 
     <div class="feverfx" id="feverFx"></div>
@@ -1769,7 +1769,7 @@ function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str
           <button class="btn ghost hide" id="btnContinue">이어하기</button>
           <div class="tcnote">등장인물은 전부 가상의 알리아스 · 저장은 이 기기에만</div>
         </div>
-        <div class="tc-r"><img id="titleAri" src="img/aricafe/anim_vn_ari_laugh.webp?v=20261230anim" alt="아리"></div>
+        <div class="tc-r"><img id="titleAri" src="img/aricafe/anim_vn_ari_laugh.webp?v=20261230anim24" alt="아리"></div>
       </div>
     </div>
 
@@ -1877,7 +1877,7 @@ function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str
     <!-- 보스 쇼다운 -->
     <div class="sd" id="sd">
       <div class="sd-top">
-        <div class="sd-boss"><img id="sdAv" src="img/aricafe/anim_vn_ugeoji.webp?v=20261230anim" alt=""><div><div class="nm" id="sdWho">보스 · 듀우쿠키</div><div class="mn" id="sdMenu">궁극의 카페라떼</div></div></div>
+        <div class="sd-boss"><img id="sdAv" src="img/aricafe/anim_vn_ugeoji.webp?v=20261230anim24" alt=""><div><div class="nm" id="sdWho">보스 · 듀우쿠키</div><div class="mn" id="sdMenu">궁극의 카페라떼</div></div></div>
         <div class="sd-timer" id="sdTimer">55.0</div>
       </div>
       <div class="sd-gauge">
@@ -1887,9 +1887,9 @@ function _acShareHash(str){var h1=0xdeadbeef^0,h2=0x41c6ce57^0;for(var i=0;i<str
       </div>
       <div class="sd-body">
         <div class="sd-stage">
-          <div class="sd-ari"><img src="img/aricafe/anim_vn_ari_neutral.webp?v=20261230anim" alt="아리"></div>
+          <div class="sd-ari"><img src="img/aricafe/anim_vn_ari_neutral.webp?v=20261230anim24" alt="아리"></div>
           <div class="sd-thought" id="sdThought"></div>
-          <div class="sd-bossart" id="sdBossArt"><img id="sdBossImg" src="img/aricafe/anim_vn_ugeoji.webp?v=20261230anim" alt=""></div>
+          <div class="sd-bossart" id="sdBossArt"><img id="sdBossImg" src="img/aricafe/anim_vn_ugeoji.webp?v=20261230anim24" alt=""></div>
           <div class="sd-bossline" id="sdLine">"…시간은 내가 볼게."</div>
         </div>
         <div class="sd-craft" id="sdCraft">
@@ -2671,12 +2671,12 @@ var VN = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var ART = {
-    ari: { smile: 'img/aricafe/anim_vn_ari.webp?v=20261230anim', laugh: 'img/aricafe/anim_vn_ari_laugh.webp?v=20261230anim', panic: 'img/aricafe/anim_vn_ari_panic.webp?v=20261230anim', sad: 'img/aricafe/anim_vn_ari_sad.webp?v=20261230anim', neutral: 'img/aricafe/anim_vn_ari_neutral.webp?v=20261230anim' },
-    cat: { idle: 'img/aricafe/anim_vn_cat.webp?v=20261230anim', cheer: 'img/aricafe/anim_vn_cat_cheer.webp?v=20261230anim', flat: 'img/aricafe/anim_vn_cat_flat.webp?v=20261230anim' },
-    ugeoji: { neutral: 'img/aricafe/anim_vn_ugeoji.webp?v=20261230anim', smile: 'img/aricafe/anim_vn_ugeoji.webp?v=20261230anim', panic: 'img/aricafe/anim_vn_ugeoji.webp?v=20261230anim', sad: 'img/aricafe/anim_vn_ugeoji.webp?v=20261230anim' },
-    jelly: { neutral: 'img/aricafe/anim_vn_jelly.webp?v=20261230anim', smile: 'img/aricafe/anim_vn_jelly.webp?v=20261230anim', panic: 'img/aricafe/anim_vn_jelly.webp?v=20261230anim', sad: 'img/aricafe/anim_vn_jelly.webp?v=20261230anim' },
-    parrot: { neutral: 'img/aricafe/anim_vn_parrot.webp?v=20261230anim', smile: 'img/aricafe/anim_vn_parrot.webp?v=20261230anim', panic: 'img/aricafe/anim_vn_parrot.webp?v=20261230anim', sad: 'img/aricafe/anim_vn_parrot.webp?v=20261230anim' },
-    sinrin: { neutral: 'img/aricafe/anim_vn_sinrin.webp?v=20261230anim', smile: 'img/aricafe/anim_vn_sinrin.webp?v=20261230anim', panic: 'img/aricafe/anim_vn_sinrin.webp?v=20261230anim', sad: 'img/aricafe/anim_vn_sinrin.webp?v=20261230anim' }
+    ari: { smile: 'img/aricafe/anim_vn_ari.webp?v=20261230anim24', laugh: 'img/aricafe/anim_vn_ari_laugh.webp?v=20261230anim24', panic: 'img/aricafe/anim_vn_ari_panic.webp?v=20261230anim24', sad: 'img/aricafe/anim_vn_ari_sad.webp?v=20261230anim24', neutral: 'img/aricafe/anim_vn_ari_neutral.webp?v=20261230anim24' },
+    cat: { idle: 'img/aricafe/anim_vn_cat.webp?v=20261230anim24', cheer: 'img/aricafe/anim_vn_cat_cheer.webp?v=20261230anim24', flat: 'img/aricafe/anim_vn_cat_flat.webp?v=20261230anim24' },
+    ugeoji: { neutral: 'img/aricafe/anim_vn_ugeoji.webp?v=20261230anim24', smile: 'img/aricafe/anim_vn_ugeoji.webp?v=20261230anim24', panic: 'img/aricafe/anim_vn_ugeoji.webp?v=20261230anim24', sad: 'img/aricafe/anim_vn_ugeoji.webp?v=20261230anim24' },
+    jelly: { neutral: 'img/aricafe/anim_vn_jelly.webp?v=20261230anim24', smile: 'img/aricafe/anim_vn_jelly.webp?v=20261230anim24', panic: 'img/aricafe/anim_vn_jelly.webp?v=20261230anim24', sad: 'img/aricafe/anim_vn_jelly.webp?v=20261230anim24' },
+    parrot: { neutral: 'img/aricafe/anim_vn_parrot.webp?v=20261230anim24', smile: 'img/aricafe/anim_vn_parrot.webp?v=20261230anim24', panic: 'img/aricafe/anim_vn_parrot.webp?v=20261230anim24', sad: 'img/aricafe/anim_vn_parrot.webp?v=20261230anim24' },
+    sinrin: { neutral: 'img/aricafe/anim_vn_sinrin.webp?v=20261230anim24', smile: 'img/aricafe/anim_vn_sinrin.webp?v=20261230anim24', panic: 'img/aricafe/anim_vn_sinrin.webp?v=20261230anim24', sad: 'img/aricafe/anim_vn_sinrin.webp?v=20261230anim24' }
   };
   /* animated WebP 프리로드(표정 전환 깜빡임 방지) — 실패 시 정적 이미지로 폴백 */
   Object.keys(ART).forEach(function (k) { Object.keys(ART[k]).forEach(function (e) { var p = new Image(); p.src = ART[k][e]; }); });
@@ -3119,7 +3119,7 @@ var VN = (function () {
     box.appendChild(s);
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1500);
   }
-  var ARI_EXPR = { smile: 'img/aricafe/anim_vn_ari.webp?v=20261230anim', laugh: 'img/aricafe/anim_vn_ari_laugh.webp?v=20261230anim', panic: 'img/aricafe/anim_vn_ari_panic.webp?v=20261230anim', sad: 'img/aricafe/anim_vn_ari_sad.webp?v=20261230anim', neutral: 'img/aricafe/anim_vn_ari_neutral.webp?v=20261230anim' };
+  var ARI_EXPR = { smile: 'img/aricafe/anim_vn_ari.webp?v=20261230anim24', laugh: 'img/aricafe/anim_vn_ari_laugh.webp?v=20261230anim24', panic: 'img/aricafe/anim_vn_ari_panic.webp?v=20261230anim24', sad: 'img/aricafe/anim_vn_ari_sad.webp?v=20261230anim24', neutral: 'img/aricafe/anim_vn_ari_neutral.webp?v=20261230anim24' };
   function ariSay(msg, expr) {
     if (msg) {
       var b = $('ariBub'); b.textContent = msg; b.classList.add('on');
@@ -4639,7 +4639,7 @@ var VN = (function () {
       var g = 12 + S.day * 2;
       S.gold += g; SND.sfx('coin'); SND.voice('cat');
       c.classList.add('pet'); setTimeout(function () { c.classList.remove('pet'); }, 700);
-      $('catBlockImg').src = 'img/aricafe/anim_vn_cat_cheer.webp?v=20261230anim';
+      $('catBlockImg').src = 'img/aricafe/anim_vn_cat_cheer.webp?v=20261230anim24';
       floaty('+' + g + '◈', 78, 52, 'gold');
       toast('맛장유가 팁 ' + g + '◈을 물어왔어요!');
       ariSay('맛장유가 용돈 벌었대요.', 'laugh');
@@ -4658,7 +4658,7 @@ var VN = (function () {
       floaty('할인!', 74, 44, 'gold');
     } else {                        // 드러누워 방해
       D.catBlock = { taps: 2, until: Date.now() + 7000 };
-      $('catBlockImg').src = 'img/aricafe/anim_vn_cat_flat.webp?v=20261230anim';
+      $('catBlockImg').src = 'img/aricafe/anim_vn_cat_flat.webp?v=20261230anim24';
       $('catBlock').classList.add('on');
       SND.sfx('meow'); SND.voice('catflat');
       toast('맛장유가 드러누웠어요!');
@@ -5176,7 +5176,7 @@ var VN = (function () {
     close('ovTrial');
     open('sd');
     $('sdAv').src = 'img/aricafe/av_' + c.boss + '.webp?v=' + (c.boss === 'ari' ? '20261205a' : '20261204i');
-    $('sdBossImg').src = 'img/aricafe/anim_vn_' + c.boss + '.webp?v=20261204i';
+    $('sdBossImg').src = 'img/aricafe/anim_vn_' + c.boss + '.webp?v=20261230anim24';
     $('sdWho').textContent = '보스 · ' + c.bn;
     $('sdMenu').textContent = c.menu;
     $('sdLine').textContent = c.intro;
