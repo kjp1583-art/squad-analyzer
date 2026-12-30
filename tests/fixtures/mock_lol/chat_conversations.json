@@ -1,0 +1,14 @@
+[
+  {
+    "id": "mock-chat-room",
+    "invitedSummonerCount": 0,
+    "isMuted": false,
+    "lastMessage": null,
+    "name": "mock-lobby",
+    "password": "mock",
+    "pid": "mock-chat-room@mock",
+    "targetRegion": "KR",
+    "type": "customGame",
+    "unreadMessageCount": 0
+  }
+]

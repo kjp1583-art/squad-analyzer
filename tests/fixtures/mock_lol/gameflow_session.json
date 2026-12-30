@@ -1,0 +1,166 @@
+{
+  "gameClient": {
+    "observerServerIp": "",
+    "observerServerPort": 0,
+    "running": true,
+    "serverIp": "",
+    "serverPort": 0,
+    "visible": true
+  },
+  "gameData": {
+    "gameId": 9900000001,
+    "gameName": "mock-game",
+    "isCustomGame": true,
+    "password": "",
+    "playerChampionSelections": [
+      {
+        "championId": 103,
+        "puuid": "mock-puuid-00",
+        "selectedPosition": "TOP",
+        "spell1Id": 4,
+        "spell2Id": 12
+      },
+      {
+        "championId": 64,
+        "puuid": "mock-puuid-01",
+        "selectedPosition": "JUNGLE",
+        "spell1Id": 4,
+        "spell2Id": 12
+      },
+      {
+        "championId": 157,
+        "puuid": "mock-puuid-02",
+        "selectedPosition": "MIDDLE",
+        "spell1Id": 4,
+        "spell2Id": 12
+      },
+      {
+        "championId": 222,
+        "puuid": "mock-puuid-05",
+        "selectedPosition": "TOP",
+        "spell1Id": 4,
+        "spell2Id": 12
+      }
+    ],
+    "queue": {
+      "id": 0,
+      "gameMode": "CLASSIC",
+      "mapId": 11
+    },
+    "spectators": [],
+    "teamOne": [
+      {
+        "puuid": "mock-puuid-00",
+        "summonerId": 900000,
+        "summonerName": "테스트원#MOCK",
+        "teamId": 100,
+        "championId": 103,
+        "selectedPosition": "TOP",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      },
+      {
+        "puuid": "mock-puuid-01",
+        "summonerId": 900001,
+        "summonerName": "가짜원1#MOCK",
+        "teamId": 100,
+        "championId": 64,
+        "selectedPosition": "JUNGLE",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      },
+      {
+        "puuid": "mock-puuid-02",
+        "summonerId": 900002,
+        "summonerName": "가짜원2#MOCK",
+        "teamId": 100,
+        "championId": 157,
+        "selectedPosition": "MIDDLE",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      },
+      {
+        "puuid": "mock-puuid-03",
+        "summonerId": 900003,
+        "summonerName": "가짜원3#MOCK",
+        "teamId": 100,
+        "championId": 0,
+        "selectedPosition": "BOTTOM",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      },
+      {
+        "puuid": "mock-puuid-04",
+        "summonerId": 900004,
+        "summonerName": "가짜원4#MOCK",
+        "teamId": 100,
+        "championId": 0,
+        "selectedPosition": "UTILITY",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      }
+    ],
+    "teamTwo": [
+      {
+        "puuid": "mock-puuid-05",
+        "summonerId": 900005,
+        "summonerName": "가짜원5#MOCK",
+        "teamId": 200,
+        "championId": 222,
+        "selectedPosition": "TOP",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      },
+      {
+        "puuid": "mock-puuid-06",
+        "summonerId": 900006,
+        "summonerName": "가짜원6#MOCK",
+        "teamId": 200,
+        "championId": 0,
+        "selectedPosition": "JUNGLE",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      },
+      {
+        "puuid": "mock-puuid-07",
+        "summonerId": 900007,
+        "summonerName": "가짜원7#MOCK",
+        "teamId": 200,
+        "championId": 0,
+        "selectedPosition": "MIDDLE",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      },
+      {
+        "puuid": "mock-puuid-08",
+        "summonerId": 900008,
+        "summonerName": "가짜원8#MOCK",
+        "teamId": 200,
+        "championId": 0,
+        "selectedPosition": "BOTTOM",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      },
+      {
+        "puuid": "mock-puuid-09",
+        "summonerId": 900009,
+        "summonerName": "가짜원9#MOCK",
+        "teamId": 200,
+        "championId": 0,
+        "selectedPosition": "UTILITY",
+        "profileIconId": 1,
+        "lastSeasonTier": "GOLD"
+      }
+    ]
+  },
+  "gameDodge": {
+    "dodgeIds": [],
+    "phase": "Invalid",
+    "state": "Invalid"
+  },
+  "map": {
+    "id": 11,
+    "name": "Summoners Rift"
+  },
+  "phase": "Lobby"
+}

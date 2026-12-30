@@ -1,0 +1,184 @@
+{
+  "basePoints": 0,
+  "boost": {},
+  "championMasteryProgress": {},
+  "gameId": 9900000001,
+  "gameLength": 1800,
+  "gameMode": "CLASSIC",
+  "gameType": "CUSTOM_GAME",
+  "localPlayer": {
+    "puuid": "mock-puuid-00"
+  },
+  "queueId": 0,
+  "rankedRewards": {},
+  "teams": [
+    {
+      "fullId": "mock-100",
+      "isBottomTeam": false,
+      "isPlayerTeam": true,
+      "isWinningTeam": true,
+      "players": [
+        {
+          "championId": 103,
+          "championName": "Mock",
+          "detectedTeamPosition": "TOP",
+          "gameName": "테스트원",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-00",
+          "summonerId": 900000,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        },
+        {
+          "championId": 104,
+          "championName": "Mock",
+          "detectedTeamPosition": "JUNGLE",
+          "gameName": "가짜원1",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-01",
+          "summonerId": 900001,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        },
+        {
+          "championId": 105,
+          "championName": "Mock",
+          "detectedTeamPosition": "MIDDLE",
+          "gameName": "가짜원2",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-02",
+          "summonerId": 900002,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        },
+        {
+          "championId": 106,
+          "championName": "Mock",
+          "detectedTeamPosition": "BOTTOM",
+          "gameName": "가짜원3",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-03",
+          "summonerId": 900003,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        },
+        {
+          "championId": 107,
+          "championName": "Mock",
+          "detectedTeamPosition": "UTILITY",
+          "gameName": "가짜원4",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-04",
+          "summonerId": 900004,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        }
+      ],
+      "stats": {
+        "baronKills": 1,
+        "dragonKills": 4,
+        "turretKills": 9
+      },
+      "teamId": 100
+    },
+    {
+      "fullId": "mock-200",
+      "isBottomTeam": true,
+      "isPlayerTeam": false,
+      "isWinningTeam": false,
+      "players": [
+        {
+          "championId": 108,
+          "championName": "Mock",
+          "detectedTeamPosition": "TOP",
+          "gameName": "가짜원5",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-05",
+          "summonerId": 900005,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        },
+        {
+          "championId": 109,
+          "championName": "Mock",
+          "detectedTeamPosition": "JUNGLE",
+          "gameName": "가짜원6",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-06",
+          "summonerId": 900006,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        },
+        {
+          "championId": 110,
+          "championName": "Mock",
+          "detectedTeamPosition": "MIDDLE",
+          "gameName": "가짜원7",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-07",
+          "summonerId": 900007,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        },
+        {
+          "championId": 111,
+          "championName": "Mock",
+          "detectedTeamPosition": "BOTTOM",
+          "gameName": "가짜원8",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-08",
+          "summonerId": 900008,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        },
+        {
+          "championId": 112,
+          "championName": "Mock",
+          "detectedTeamPosition": "UTILITY",
+          "gameName": "가짜원9",
+          "tagLine": "MOCK",
+          "puuid": "mock-puuid-09",
+          "summonerId": 900009,
+          "stats": {
+            "CHAMPIONS_KILLED": 7,
+            "NUM_DEATHS": 3,
+            "ASSISTS": 5
+          }
+        }
+      ],
+      "stats": {
+        "baronKills": 1,
+        "dragonKills": 4,
+        "turretKills": 9
+      },
+      "teamId": 200
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "accountId": 800000,
+  "displayName": "테스트원",
+  "gameName": "테스트원",
+  "tagLine": "MOCK",
+  "internalName": "테스트원",
+  "nameChangeFlag": false,
+  "percentCompleteForNextLevel": 0,
+  "privacy": "PUBLIC",
+  "profileIconId": 1,
+  "puuid": "mock-puuid-00",
+  "rerollPoints": {
+    "currentPoints": 0,
+    "maxRolls": 2,
+    "numberOfRolls": 0,
+    "pointsCostToRoll": 250,
+    "pointsToReroll": 250
+  },
+  "summonerId": 900000,
+  "summonerLevel": 100,
+  "unnamed": false,
+  "xpSinceLastLevel": 0,
+  "xpUntilNextLevel": 100
+}

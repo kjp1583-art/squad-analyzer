@@ -1,0 +1,53 @@
+{
+  "name": "05_end_requeue",
+  "desc": "end of game, requeue clean",
+  "steps": [
+    {
+      "name": "eog",
+      "set": {
+        "phase": "EndOfGame",
+        "eog": true,
+        "live_on": false
+      },
+      "assert": [
+        {
+          "type": "path_eq",
+          "path": "state.phase",
+          "value": "EndOfGame"
+        }
+      ]
+    },
+    {
+      "name": "requeue",
+      "set": {
+        "phase": "Lobby",
+        "eog": false,
+        "ghost": null,
+        "bans": [],
+        "my_picks": {},
+        "enemy_picks": {},
+        "lobby_count": 10
+      },
+      "capture": "main_lobby.png",
+      "assert": [
+        {
+          "type": "path_falsy",
+          "path": "snapshot.ghost"
+        },
+        {
+          "type": "path_len",
+          "path": "snapshot.bans",
+          "value": 0
+        },
+        {
+          "type": "path_len",
+          "path": "snapshot.blue",
+          "value": 5
+        },
+        {
+          "type": "no_traceback"
+        }
+      ]
+    }
+  ]
+}
