@@ -734,6 +734,7 @@ def main():
             lpg = ctx2.new_page(); lwire(lpg)
             lpg.goto(url, wait_until="domcontentloaded"); lpg.wait_for_timeout(250)
             lpg.click("#sampleBtn")
+            lpg.evaluate("() => { const el = document.getElementById('playerList'); el.value = el.value.replace('선수1,탑,플레티넘', '선수1,탑,플레티넘,아리,미드 주도권'); }")
             lpg.fill("#roomName", "API 계약 테스트")
             lpg.fill("#timerSec", "8")
             lpg.fill("#extendSec", "3")
@@ -769,6 +770,9 @@ def main():
             lpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.status === 'live' && s.current && s.current.name === '선수1'; }", timeout=5000)
             lcap0.wait_for_timeout(1300)
             ok(lcap0.evaluate("() => document.getElementById('curName').textContent") == "선수1", "API: 진행자 시작 → 팀장 화면에 선수1(폴링)")
+            lspot = lpg.evaluate("""() => ({champ: (document.querySelector('#stage .spot-champ') || {}).textContent || '',
+                quote: (document.querySelector('#stage .spot-quote') || {}).textContent || ''})""")
+            ok("아리" in lspot["champ"] and "미드 주도권" in lspot["quote"], "API: 스냅샷에 없는 모스트 챔프·한마디를 생성 브라우저 메타로 보충")
             ok(lcap0.evaluate("() => document.getElementById('bidBtn').disabled") is False, "API: 경매 시작 후 팀장 입찰 버튼 활성")
 
             # 팀장0: +10 입찰 (bid {captainToken, amount})
