@@ -571,6 +571,7 @@ def settings_json(cfg, mode="web"):
         "startTab": _start_tab_json(cfg.get("web_start_tab")),
         "ghostOverlay": bool(cfg.get("web_ghost_overlay", False)),  # [v84.45.17b FixCode-0135]
         "ghostOverlayTop": bool(cfg.get("web_ghost_overlay_top", False)),  # [v84.45.17b FixCode-0135]
+        "lolpsCard": bool(cfg.get("show_lolps_card", True)),  # [v84.46.04b FixCode-0161] 기본 켬
         # 🔑 [21차 id 274-1] 스해분PRO 구독 토큰 — 값은 내려보내지 않고 '등록 여부·끝 4자리'만(화면 노출 최소화)
         "pro": _pro_info(cfg.get("coach_token")),
     }

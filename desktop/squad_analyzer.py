@@ -97,7 +97,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.46.03b"
+CURRENT_VERSION = "84.46.04b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -6373,20 +6373,49 @@ def _lolps_dock_rect():
         return None
 
 
+def _lolps_build_boot():
+    """lol.ps 빌드 카드 모듈 1회 초기화 — tkinter·웹뷰 모드 공통."""
+    if lolps_build is None or _LOLPS_BOOT[0]:
+        return
+    _LOLPS_BOOT[0] = True
+    try:
+        lolps_build.configure(DDRAGON_VERSION, _lolps_champ_name, cache_dir=CONFIG_DIR)
+        lolps_build.tracker.pos_store = APP_CONFIG      # 손으로 옮긴 자리를 config.json 에 기억
+        lolps_build.set_dock_provider(_lolps_dock_rect)
+        # 🖥 [v83.94 사장님 지시] 챔피언 선택 후 lol.ps 템트리 카드 — 설정에서 끌 수 있다(기본 켬)
+        lolps_build.set_enabled(bool(APP_CONFIG.get("show_lolps_card", True)))
+    except Exception: pass
+
+
 def _lolps_build_sync(root):
     """GUI 스레드 1초 틱 — 준비된 빌드 카드가 있으면 올린다(없으면 내린다)."""
     if lolps_build is None:
         return
-    if not _LOLPS_BOOT[0]:
-        _LOLPS_BOOT[0] = True
-        try:
-            lolps_build.configure(DDRAGON_VERSION, _lolps_champ_name, cache_dir=CONFIG_DIR)
-            lolps_build.tracker.pos_store = APP_CONFIG      # 손으로 옮긴 자리를 config.json 에 기억
-            lolps_build.set_dock_provider(_lolps_dock_rect)
-            # 🖥 [v83.94 사장님 지시] 챔피언 선택 후 lol.ps 템트리 카드 — 설정에서 끌 수 있다(기본 켬)
-            lolps_build.set_enabled(bool(APP_CONFIG.get("show_lolps_card", True)))
-        except Exception: pass
+    _lolps_build_boot()
     lolps_build.sync(root)
+
+
+def _lolps_web_card():
+    """[v84.46.04b FixCode-0161] 웹뷰 오버레이 컨트롤러 폴링 — 카드 dict 또는 None.
+
+    예전에는 _lolps_build_sync(root) 호출이 tkinter 루프에만 있어 웹뷰 모드에서는
+    feed() 로 데이터만 받고 카드 창이 뜨지 않았다. 설정(show_lolps_card)도
+    여기서 매번 맞춰 토글이 즉시 반영되게 한다."""
+    if lolps_build is None:
+        return None
+    _lolps_build_boot()
+    want = bool(APP_CONFIG.get("show_lolps_card", True))
+    try:
+        if lolps_build.is_enabled() != want:
+            lolps_build.set_enabled(want)
+    except Exception:
+        pass
+    if not want:
+        return None
+    try:
+        return lolps_build.web_card()
+    except Exception:
+        return None
 
 
 def _draft_flash(w, n=6):
@@ -20957,6 +20986,14 @@ def _web_apply_settings(patch, save=True):
                 APP_CONFIG["web_side_art"] = False
         elif _k == "web_memo_text":
             APP_CONFIG[_k] = str(_v or "")[:20000]  # [v84.41.17b FixCode-0048]
+        elif _k == "show_lolps_card":
+            # [v84.46.04b FixCode-0161] lol.ps 빌드 카드 토글 — 웹뷰·tkinter 공통 config 키
+            APP_CONFIG["show_lolps_card"] = bool(_v)
+            if lolps_build is not None:
+                try:
+                    lolps_build.set_enabled(APP_CONFIG["show_lolps_card"])
+                except Exception:
+                    pass
         elif _k in ("web_accent", "web_opacity", "web_glow", "web_font_scale", "web_animation",
                     "web_pos_view", "web_frameless", "web_ahri_bgm_paused", "web_yuumi_bgm_paused",
                     "web_memo_open", "web_hide_synergy", "web_hide_radar",
@@ -21499,11 +21536,17 @@ def run_web_ui_mode():
             APP_CONFIG["web_ghost_overlay_pos"] = [int(pos[0]), int(pos[1])]
             save_config(APP_CONFIG)
 
+        def _lolps_save_pos(pos):
+            APP_CONFIG["lolps_card_pos"] = [int(pos[0]), int(pos[1])]
+            save_config(APP_CONFIG)
+
         ok = ui_mode.run_web(_api, cfg=APP_CONFIG, asset_dir="",
                              title="스쿼드해체분석기 [v" + str(CURRENT_VERSION) + "]",
                              width=_ww, height=_wh,
                              ghost_overlay={"should_show": _ghost_overlay_should_show,
-                                            "save_pos": _ghost_overlay_save_pos})
+                                            "save_pos": _ghost_overlay_save_pos},
+                             lolps_overlay={"card_fn": _lolps_web_card,
+                                            "save_pos": _lolps_save_pos})
         return bool(ok)
     except Exception as _ue:
         _reason = getattr(_ue, "reason", "error")
