@@ -8339,7 +8339,7 @@ window.addEventListener("popstate",e=>{
 let _ROUTE_CUR="";   // 우리가 replaceState 로 쓴 해시 — 뒤로/앞으로 때 hashchange 가 같은 화면을 또 열며 패치 필터를 '전체'로 바꾸던 것 방지
 function _routeHashClear(){
   _ROUTE_CUR="";
-  const h=location.hash||""; if(!/^#(p|g|c|news|brj|ach|mst|ideal|hof|deals|pair)(\/|$)/.test(h)) return;
+  const h=location.hash||""; if(!/^#(p|g|c|news|brj|ach|mst|ideal|hof|deals|pair|myeol)(\/|$)/.test(h)) return;
   try{ history.replaceState(history.state,"",location.pathname+location.search); }catch(e){}
 }
 function _routeHashSet(k,v,tab,query){
@@ -8435,6 +8435,7 @@ window.addEventListener("hashchange",async()=>{
   if(location.hash==="#ideal"){ if(!(history.state&&history.state.route==='ideal')) go('ideal'); return; }   // 주소창에 #ideal
   if(location.hash==="#games"){ if(!(history.state&&history.state.route==='games')) go('games'); return; }   // 주소창에 #games
   if(location.hash==="#deals"){ if(!(history.state&&history.state.route==='deals')) go('deals'); return; }   // 주소창에 #deals
+  if(location.hash==="#myeol"){ if(!(history.state&&history.state.route==='myeol')) go('myeol'); return; }   // 주소창에 #myeol — 경매 분석(auction-stats.html)·멸망전 복귀 링크
   if(location.hash==="#report"){ if(!(history.state&&history.state.route==='report')) go('report'); return; }   // 주소창에 #report (아리님 안내 링크)
   { const m=_subHashOf(location.hash); if(m){ if(!(history.state&&history.state.route===m.route&&history.state.arg===m.tab)) go(m.route,m.tab); return; } }   // #ach/<탭> · #mst/<탭>
   if(location.hash===_ROUTE_CUR) return;   // popstate 가 이미 이 화면을 그렸다(뒤로/앞으로)
@@ -8449,13 +8450,14 @@ window.addEventListener("hashchange",async()=>{
    전에는 loadCategory 끝의 go('home') 이 딥링크를 덮어써서, #news 로 들어오면 홈이 먼저 뜨고 몇 초 뒤에야 지면이 나왔다.
    BOOT_LANDING 은 첫 데이터 로딩 한 번에만 쓴다(그 뒤 카테고리를 바꿔도 딥링크로 되돌아가지 않는다). */
 let BOOT_LANDING=true;
-const _bootRoutePending=()=>!!(BOOT_LANDING&&(ROUTE_BOOT_HASH||NEWS_BOOT_HASH||GAMES_BOOT_HASH||IDEAL_BOOT_HASH||DEALS_BOOT_HASH||SUB_BOOT_HASH||BRJ_BOOT_HASH||REPORT_BOOT_HASH));   // 딥링크로 열 화면이 아직 남아 있다
+const _bootRoutePending=()=>!!(BOOT_LANDING&&(ROUTE_BOOT_HASH||NEWS_BOOT_HASH||GAMES_BOOT_HASH||IDEAL_BOOT_HASH||DEALS_BOOT_HASH||MYEOL_BOOT_HASH||SUB_BOOT_HASH||BRJ_BOOT_HASH||REPORT_BOOT_HASH));   // 딥링크로 열 화면이 아직 남아 있다
 function _bootLanding(){
   if(!BOOT_LANDING||ROUTE_BOOT_HASH) return false;   // #p/#g/#c — _openBootRoute 가 따로 처리
   if(REPORT_BOOT_HASH){ go('report'); return true; }   // #report — 리포트 탭 딥링크(아리님 안내 링크)
   if(NEWS_BOOT_HASH){ go('news',NEWS_BOOT_HASH.arg); return true; }
   if(GAMES_BOOT_HASH){ go('games'); return true; }
   if(DEALS_BOOT_HASH){ go('deals'); return true; }
+  if(MYEOL_BOOT_HASH){ go('myeol'); return true; }
   if(IDEAL_BOOT_HASH){ go('ideal'); return true; }
   if(SUB_BOOT_HASH){ go(SUB_BOOT_HASH.route,SUB_BOOT_HASH.tab); return true; }
   if(BRJ_BOOT_HASH){ go('brjang',BRJ_BOOT_HASH.tab); return true; }
@@ -8913,6 +8915,7 @@ const GAMES_BOOT_HASH=(location.hash==="#games");   // #games — 새로고침·
 const IDEAL_BOOT_HASH=(location.hash==="#ideal");   // #ideal — go('home') 이 해시를 지우기 전에 읽어 둔다
 const REPORT_BOOT_HASH=(location.hash==="#report");   // #report — 리포트 탭 딥링크(아리님 안내 링크)
 const DEALS_BOOT_HASH=(location.hash==="#deals");   // #deals — 부팅 중 go('home') 이 해시를 지우기 전에 읽어 둔다
+const MYEOL_BOOT_HASH=(location.hash==="#myeol");   // #myeol — 멸망전 탭 딥링크(경매 분석 복귀 링크)
 const SUB_BOOT_HASH=_subHashOf(location.hash);   // #ach/#mst — go('home') 이 해시를 지우기 전에 읽어 둔다
 const BRJ_BOOT_HASH=(()=>{ const m=/^#brj(?:\/([a-z]+))?$/.exec(location.hash||""); return m?{tab:m[1]||"intro"}:null; })();   // #brj/<탭> — 부팅 중 go('home') 이 해시를 지우기 전에 읽어 둔다
 const NEWS_BOOT_HASH=(()=>{ try{ const h=location.hash.replace(/^#/,"").split("/"); return h[0]==="news"?{arg:h[1]?decodeURIComponent(h[1]):undefined}:null; }catch(e){ return null; } })();   // #news[/종료일] 공유 링크 — 부팅 중 go('home') 이 해시를 정리하기 전에 읽어 둔다

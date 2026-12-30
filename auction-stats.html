@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>경매 분석 — SQUAD.GG</title>
+<meta name="description" content="SQUAD.GG 경매 분석 — 멸망전 경매 회차별 팀 지출, 포지션별 낙찰가, 적정가 괴리, 팀장 성향을 자체 저장 데이터(data/auctions.json)로 분석합니다."/>
+<meta property="og:title" content="경매 분석 — SQUAD.GG"/>
+<meta property="og:description" content="멸망전 경매 회차별 팀 지출·포지션별 낙찰가·적정가 괴리·팀장 성향 분석."/>
+<meta name="theme-color" content="#0f1115"/>
+<style>
+  :root{
+    /* SQUAD.GG 다크 토스 토큰 — index.html :root 와 같은 값 */
+    --bg:#0f1115; --bg2:#15181e; --card:#191c22; --card2:#20242c;
+    --line:#272b33; --line2:#333843; --txt:#f2f4f6; --sub:#9aa3b8; --mut:#7d869c;
+    --accent:#3182f6; --gold:#e0a437; --gold2:#ffd36b; --green:#03b26c; --warn:#fe9800; --lose:#f04452; --purple:#a78bfa;
+    --ff:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --hd-h:58px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--ff);line-height:1.55;
+    -webkit-font-smoothing:antialiased;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+  a{color:inherit;text-decoration:none}
+  button,select{font-family:inherit;cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  [hidden]{display:none !important}
+
+  /* 상단 헤더 */
+  header.site-hd{position:sticky;top:0;z-index:50;background:rgba(15,17,21,.86);backdrop-filter:blur(16px) saturate(140%);
+    -webkit-backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line)}
+  .hd{max-width:1220px;margin:0 auto;padding:11px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .logo{font-size:20px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+  .logo b{color:var(--gold)}
+  .hd-sep{color:var(--mut)}
+  .hd-cur{font-size:14px;font-weight:700;color:var(--sub);white-space:nowrap}
+  .hd .spacer{flex:1}
+  .navs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .navs a{font-size:13px;color:var(--sub);border:1px solid var(--line);padding:6px 11px;border-radius:10px;white-space:nowrap;transition:border-color .16s,color .16s}
+  .navs a:hover{border-color:var(--accent);color:var(--txt)}
+  .navs a.on{border-color:rgba(49,130,246,.5);color:#cfe0ff;background:rgba(49,130,246,.14)}
+
+  .page{max-width:1220px;margin:0 auto;padding:20px 20px 80px}
+
+  /* 히어로 + 컨트롤 */
+  .hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:6px 0 14px}
+  .hero h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.4px;line-height:1.25}
+  .hero .lead{margin:7px 0 0;font-size:13px;color:var(--sub);max-width:620px;line-height:1.6}
+  .hero code{background:var(--bg2);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12px}
+  .ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .selwrap{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px 4px 12px;min-height:44px}
+  .selwrap>span{font-size:12px;font-weight:700;color:var(--mut);white-space:nowrap}
+  .selwrap select{background:transparent;border:0;color:var(--txt);font-size:13px;font-weight:700;padding:6px 2px;max-width:330px;min-width:0}
+  .selwrap select option{background:var(--card);color:var(--txt)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 15px;border-radius:12px;border:1px solid var(--line);
+    background:var(--card2);color:var(--txt);font-size:13px;font-weight:700;white-space:nowrap;transition:border-color .16s,background .16s}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:#2a72e6;border-color:#2a72e6}
+
+  /* 상태 */
+  .state{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:34px 18px;text-align:center;color:var(--sub);font-size:13.5px}
+  .state.err{color:#ff9aa8}
+
+  /* KPI */
+  .kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:4px 0 16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px;min-width:0}
+  .kpi .l{font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:5px;white-space:nowrap}
+  .kpi .v{font-size:21px;font-weight:800;letter-spacing:-.5px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .kpi .s{font-size:11px;color:var(--mut);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* 카드 */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px 18px 15px;margin-bottom:14px;min-width:0}
+  .card-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+  .card-h h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.2px}
+  .card-sub{margin:6px 0 12px;font-size:12.5px;color:var(--mut);line-height:1.55}
+  .card-sub b{color:var(--sub);font-weight:700}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+  .grid2 .card{margin-bottom:0}
+  .subh{margin:16px 0 8px;font-size:13px;font-weight:800;color:var(--sub);letter-spacing:.1px}
+  .muted{color:var(--mut)}
+
+  /* 막대 행 */
+  .brow{padding:7px 0;border-bottom:1px solid rgba(39,43,51,.7)}
+  .brow:last-child{border-bottom:0}
+  .btop{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;margin-bottom:5px}
+  .btop b{font-size:13px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+  .btop b em{font-style:normal;font-size:11px;font-weight:700;color:var(--mut);margin-left:4px}
+  .btop span{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .btrack{height:10px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .bfill{display:block;height:100%;border-radius:999px;background:var(--accent);min-width:2px}
+  .bfill.lo{background:var(--green)}
+  .bfill.mid{background:var(--accent)}
+  .bfill.hi{background:var(--gold)}
+  .bfill.over{background:var(--lose)}
+  .brow.pick .btrack{height:12px}
+
+  /* 표 */
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}
+  thead th{text-align:right;font-size:11.5px;font-weight:700;color:var(--sub);padding:9px 10px;background:var(--bg2);border-bottom:1px solid var(--line);white-space:nowrap}
+  thead th.l{text-align:left}
+  tbody td{text-align:right;padding:8px 10px;border-bottom:1px solid rgba(39,43,51,.75);font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--card)}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover td{background:var(--card2)}
+  td.l{text-align:left}
+  td.l .nm{font-weight:700}
+  td.l small{font-size:11px;color:var(--mut);margin-left:4px;font-weight:600}
+  td .up{color:var(--warn);font-weight:800}
+  td .dn{color:var(--green);font-weight:800}
+  td small.hint{display:block;font-size:10.5px;color:var(--mut);font-weight:600;margin-top:1px}
+  .avgcell{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+  .mbar{width:64px;height:6px;background:var(--bg2);border:1px solid var(--line);border-radius:99px;overflow:hidden;flex:none}
+  .mbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+  .ratio.over{color:var(--warn);font-weight:800}
+  .ratio.low{color:var(--green);font-weight:800}
+
+  /* 포지션·판정 칩 */
+  .pos{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap}
+  .pos.p0{color:#ffab90;background:rgba(201,72,47,.18);border:1px solid rgba(201,72,47,.45)}
+  .pos.p1{color:#8fe0ac;background:rgba(47,157,87,.18);border:1px solid rgba(47,157,87,.45)}
+  .pos.p2{color:#9cc0ff;background:rgba(58,115,232,.2);border:1px solid rgba(58,115,232,.45)}
+  .pos.p3{color:#ffd27a;background:rgba(217,161,58,.18);border:1px solid rgba(217,161,58,.45)}
+  .pos.p4{color:#c9b4ff;background:rgba(138,92,214,.22);border:1px solid rgba(138,92,214,.5)}
+  .tier{display:inline-block;padding:1px 6px;border-radius:6px;font-size:11px;font-weight:600;color:var(--sub);background:var(--bg2);border:1px solid var(--line);white-space:nowrap}
+  .v{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:800;line-height:1.55;white-space:nowrap;border:1px solid transparent}
+  .v-steal{color:#7ee2a8;background:rgba(3,178,108,.16);border-color:rgba(3,178,108,.45)}
+  .v-good{color:#8fd6ff;background:rgba(49,130,246,.16);border-color:rgba(49,130,246,.45)}
+  .v-fair{color:var(--sub);background:var(--bg2);border-color:var(--line)}
+  .v-pricey{color:#ffc27a;background:rgba(254,152,0,.13);border-color:rgba(254,152,0,.4)}
+  .v-over{color:#ff8e9b;background:rgba(240,68,82,.15);border-color:rgba(240,68,82,.45)}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:700;line-height:1.5;background:var(--bg2);border:1px solid var(--line);color:var(--sub);white-space:nowrap;margin-right:4px}
+  .tag+.tag{margin-left:0}
+  .tag.warn{color:#ffc27a;border-color:rgba(254,152,0,.4)}
+  .tag.good{color:#7ee2a8;border-color:rgba(3,178,108,.45)}
+  .tag.acc{color:#9cc0ff;border-color:rgba(49,130,246,.45)}
+
+  .vsum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .swipe-hint{display:none;font-size:11.5px;color:var(--mut);margin:0 0 6px;text-align:right}
+
+  /* 괴리 목록 */
+  .gaplist{display:flex;flex-direction:column}
+  .gaprow{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(39,43,51,.75)}
+  .gaprow:last-child{border-bottom:0}
+  .grk{width:22px;height:22px;border-radius:7px;background:var(--bg2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:var(--sub)}
+  .gnm{min-width:0}
+  .gnm b{font-size:13.5px;font-weight:800;display:block;line-height:1.4;overflow-wrap:anywhere}
+  .gnm b .v{margin-left:5px;vertical-align:1px}
+  .gnm small{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.5}
+  .gpr{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .gpr b{display:block;font-size:14px;font-weight:800;line-height:1.35}
+  .gpr small{display:block;font-size:11px;color:var(--mut)}
+  .empty{padding:16px 0;color:var(--mut);font-size:13px}
+
+  /* 데이터 안내 */
+  .about p{margin:6px 0;font-size:12.5px;color:var(--sub);line-height:1.65}
+  .about p strong{color:var(--txt);font-weight:700}
+  .about details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .about summary{cursor:pointer;font-size:13px;font-weight:700;padding:4px 0}
+  .about pre{margin:8px 0 0;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:11.5px;line-height:1.55;overflow-x:auto;color:var(--sub)}
+  .about code{background:var(--bg2);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12px;color:var(--sub)}
+  .footlinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .pill{font-size:11.5px;font-weight:700;color:var(--mut);background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+
+  @media (max-width:1080px){
+    .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:780px){
+    .hd{padding:10px 14px}
+    .hd-cur{font-size:13px}
+    .navs a{padding:6px 9px;font-size:12.5px}
+    .page{padding:14px 14px 60px}
+    .hero{padding:2px 0 12px;align-items:stretch}
+    .hero h1{font-size:22px}
+    .hero .lead{font-size:12.5px}
+    .ctrl{width:100%}
+    .selwrap{flex:1 1 100%;width:100%}
+    .selwrap select{flex:1;max-width:100%;width:100%}
+    .ctrl .btn{flex:1 1 auto}
+    .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .kpi{padding:10px 12px}
+    .kpi .v{font-size:19px}
+    .card{padding:14px 14px 12px;border-radius:14px}
+    .card-h h2{font-size:16px}
+    .grid2{grid-template-columns:1fr;gap:12px}
+    .btop span{font-size:11.5px}
+    .swipe-hint{display:block}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<header class="site-hd">
+  <div class="hd">
+    <a class="logo" href="index.html" aria-label="SQUAD.GG 홈">SQUAD<b>.GG</b></a>
+    <span class="hd-sep">/</span><span class="hd-cur">경매 분석</span>
+    <div class="spacer"></div>
+    <nav class="navs" aria-label="주 메뉴">
+      <a href="index.html">홈</a>
+      <a href="index.html#myeol">멸망전</a>
+      <a class="on" href="auction-stats.html" aria-current="page">경매 분석</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <div>
+      <h1>경매 분석</h1>
+      <p class="lead">멸망전 경매 회차를 골라 팀 지출, 포지션별 낙찰가, 적정가 괴리, 팀장 성향을 봅니다. 외부 API 없이 <code>data/auctions.json</code> 자체 데이터로 계산합니다.</p>
+    </div>
+    <div class="ctrl">
+      <label class="selwrap" for="scopeSel">
+        <span>회차</span>
+        <select id="scopeSel" aria-label="회차 선택"></select>
+      </label>
+      <button type="button" class="btn primary" id="exportBtn">JSON 내보내기</button>
+    </div>
+  </section>
+
+  <div id="loading" class="state">경매 데이터를 불러오는 중...</div>
+  <div id="error" class="state err" hidden>
+    <div id="errorMsg">경매 데이터를 불러오지 못했습니다.</div>
+    <div class="footlinks" style="justify-content:center">
+      <button type="button" class="btn" id="retryBtn">다시 불러오기</button>
+    </div>
+  </div>
+
+  <div id="content" hidden>
+    <section class="kpis" id="kpis" aria-label="요약"></section>
+
+    <section class="card" id="distView" hidden>
+      <div class="card-h"><h2 id="distTitle">낙찰가 분포</h2><span class="pill" id="distPill"></span></div>
+      <p class="card-sub" id="distSub"></p>
+      <div id="distChart"></div>
+    </section>
+
+    <div id="scopeView">
+      <section class="card">
+        <div class="card-h"><h2>팀별 예산 대비 지출</h2></div>
+        <p class="card-sub" id="budgetSub"></p>
+        <div id="budgetChart"></div>
+        <div class="subh">팀 요약 표</div>
+        <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
+        <div class="tw" id="budgetTable"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>포지션별 낙찰가</h2></div>
+        <p class="card-sub" id="posSub"></p>
+        <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
+        <div class="tw" id="posTable"></div>
+      </section>
+
+      <div class="grid2" id="gapSec">
+        <section class="card">
+          <div class="card-h"><h2>꿀매물 TOP 5</h2><span class="pill">적정가보다 싸게</span></div>
+          <p class="card-sub">낙찰가가 적정가보다 <b>30P 이상 낮은</b> 선수 상위 5명(괴리 큰 순).</p>
+          <div class="gaplist" id="stealList"></div>
+        </section>
+        <section class="card">
+          <div class="card-h"><h2>흑우 TOP 5</h2><span class="pill">적정가보다 비싸게</span></div>
+          <p class="card-sub">낙찰가가 적정가보다 <b>30P 이상 높은</b> 선수 상위 5명(괴리 큰 순).</p>
+          <div class="gaplist" id="overList"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-h"><h2>적정가 산정 기준</h2></div>
+        <p class="card-sub" id="fairSub"></p>
+        <div class="vsum" id="verdictSum"></div>
+        <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
+        <div class="tw" id="fairTable"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>팀장별 입찰 성향</h2></div>
+        <p class="card-sub">고액 픽 비중 = 팀별 지출 상위 2명 합 ÷ 팀별 지출 합(80% 이상 <b>고액 집중</b>, 미만 <b>분산</b>). 적정가 대비 지출 = 팀 지출 합 ÷ 적정가 합(95% 이하 <b>알뜰</b>, 115% 이상 <b>과열</b>, 그 사이 <b>적정 지출</b>).</p>
+        <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
+        <div class="tw" id="mgrTable"></div>
+        <div class="subh">픽 순위별 평균 낙찰가</div>
+        <p class="card-sub" id="pickSub"></p>
+        <div id="pickBars"></div>
+      </section>
+    </div>
+
+    <section class="card about">
+      <div class="card-h"><h2>데이터</h2><span class="pill" id="aboutMeta"></span></div>
+      <p id="aboutSources"></p>
+      <p id="aboutBudget"></p>
+      <details>
+        <summary>스키마 · 새 회차 추가 방법 보기</summary>
+        <p>파일은 <code>data/auctions.json</code> 하나입니다. 새 경매 결과는 <code>auctions</code> 배열 <strong>맨 앞</strong>에 같은 구조의 객체를 추가하면 이 화면에 바로 반영됩니다. 필드 설명은 JSON의 <code>schema</code>와 <code>docs/auctions-schema.md</code>에 있습니다.</p>
+<pre>{
+  "id": "29",
+  "sourceId": 29,
+  "name": "제11회 멸망전",
+  "mode": "AUCTION",
+  "finishedAt": "2027-03-14T10:00:00.000Z",
+  "budget": 1500,
+  "teams": [{
+    "captain": "팀장닉",
+    "name": "팀 표기",
+    "players": [
+      { "name": "선수닉", "pos": "미드", "tier": "마스터", "price": 520, "pick": null }
+    ]
+  }]
+}</pre>
+        <p><code>pos</code>는 탑·정글·미드·원딜·서폿 중 하나, <code>price</code>는 정수 또는 null, <code>pick</code>은 지명 순번 또는 null입니다. 실명이 아닌 게임 닉네임만 적습니다.</p>
+      </details>
+      <div class="footlinks">
+        <a class="btn" href="index.html">홈으로</a>
+        <a class="btn" href="index.html#myeol">멸망전으로</a>
+        <button type="button" class="btn primary" id="exportBtn2">JSON 내보내기</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var POS = ["탑","정글","미드","원딜","서폿"];
+  var VNAME = {steal:"꿀매물", good:"가성비", fair:"적정", pricey:"비쌈", over:"흑우"};
+  var DATA = null, FAIR = null, EDS = [], DISTS = [], CUR = "all";
+
+  function $(sel){ return document.querySelector(sel); }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function fmt(n){
+    var x = Number(n);
+    if(!isFinite(x)) return "-";
+    return Math.round(x).toLocaleString("ko-KR");
+  }
+  function fmt1(n){
+    var x = Number(n);
+    if(!isFinite(x)) return "-";
+    return (Math.round(x * 10) / 10).toLocaleString("ko-KR");
+  }
+  function median(arr){
+    if(!arr.length) return null;
+    var a = arr.slice().sort(function(x,y){ return x - y; });
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m-1] + a[m]) / 2;
+  }
+  function mean(arr){
+    if(!arr.length) return null;
+    var s = 0; for(var i = 0; i < arr.length; i++) s += arr[i];
+    return s / arr.length;
+  }
+  function posIdx(p){ return POS.indexOf(p); }
+  function posChip(pos){
+    var i = posIdx(pos);
+    if(i < 0) return "";
+    return '<span class="pos p' + i + '">' + esc(pos) + '</span>';
+  }
+  function capKey(t){
+    var s = String((t && (t.captain || t.name)) || "").replace(/\s+/g, "").toLowerCase();
+    return s || "?";
+  }
+
+  /* ── 데이터 정리 ─────────────────────────────────────────── */
+  function auctionEditions(){
+    return (DATA.auctions || []).filter(function(a){
+      return a && /AUCTION/i.test(a.mode || "") && Array.isArray(a.teams) && a.teams.length;
+    }).sort(function(a,b){
+      return String(b.finishedAt || "").localeCompare(String(a.finishedAt || "")) || (Number(b.id) - Number(a.id) || 0);
+    });
+  }
+  function distOnly(){
+    return (DATA.auctions || []).filter(function(a){
+      return a && /AUCTION/i.test(a.mode || "") && !(Array.isArray(a.teams) && a.teams.length) &&
+        Array.isArray(a.prices) && a.prices.length;
+    });
+  }
+  function flatten(eds){
+    var out = [];
+    for(var e = 0; e < eds.length; e++){
+      var ed = eds[e];
+      var teams = ed.teams || [];
+      for(var t = 0; t < teams.length; t++){
+        var team = teams[t];
+        var players = team.players || [];
+        for(var k = 0; k < players.length; k++){
+          var p = players[k];
+          if(p.price == null || !isFinite(Number(p.price))) continue;
+          out.push({
+            ed: ed, edId: String(ed.id), edName: ed.name || "",
+            teamName: team.name || team.captain || "", captain: team.captain || "",
+            capKey: capKey(team), name: p.name || "",
+            pos: posIdx(p.pos) >= 0 ? p.pos : "", tier: p.tier || "",
+            price: Number(p.price),
+            pick: (p.pick == null || !isFinite(Number(p.pick))) ? null : Number(p.pick)
+          });
+        }
+      }
+    }
+    return out;
+  }
+  function groupTeams(eds){
+    var map = {}, order = [];
+    for(var e = 0; e < eds.length; e++){
+      var ed = eds[e];
+      var teams = ed.teams || [];
+      for(var t = 0; t < teams.length; t++){
+        var team = teams[t];
+        var key = capKey(team);
+        var g = map[key];
+        if(!g){
+          g = {key:key, label:team.name || team.captain || "?", captain:team.captain || "",
+            teamCount:0, editionIds:{}, spent:0, budget:0, budgetKnown:true, players:[]};
+          map[key] = g; order.push(g);
+        }
+        g.teamCount++;
+        g.editionIds[String(ed.id)] = 1;
+        var bud = (ed.budget == null || !isFinite(Number(ed.budget))) ? null : Number(ed.budget);
+        if(bud == null) g.budgetKnown = false; else g.budget += bud;
+        var players = team.players || [];
+        for(var k = 0; k < players.length; k++){
+          var p = players[k];
+          if(p.price == null || !isFinite(Number(p.price))) continue;
+          var x = {
+            ed: ed, edId: String(ed.id), edName: ed.name || "",
+            teamName: team.name || "", captain: team.captain || "", capKey: key,
+            name: p.name || "", pos: posIdx(p.pos) >= 0 ? p.pos : "", tier: p.tier || "",
+            price: Number(p.price),
+            pick: (p.pick == null || !isFinite(Number(p.pick))) ? null : Number(p.pick)
+          };
+          g.spent += x.price;
+          g.players.push(x);
+        }
+      }
+    }
+    var out = order.map(function(g){
+      var prices = g.players.map(function(p){ return p.price; });
+      var top = prices.length ? Math.max.apply(null, prices) : 0;
+      var avg = prices.length ? mean(prices) : 0;
+      g.avg = avg; g.top = top;
+      g.remaining = g.budgetKnown ? g.budget - g.spent : null;
+      g.usage = (g.budgetKnown && g.budget > 0) ? g.spent / g.budget * 100 : null;
+      return g;
+    });
+    out.sort(function(a,b){ return b.spent - a.spent || b.top - a.top; });
+    return out;
+  }
+
+  /* ── 적정가 모델: 포지션 중앙값 × 티어 계수 ─────────────── */
+  function buildFairModel(pool){
+    var all = pool.map(function(p){ return p.price; });
+    var overall = median(all) || 1;
+    var posMed = {}, tierMed = {};
+    POS.forEach(function(pos){
+      var ps = pool.filter(function(p){ return p.pos === pos; }).map(function(p){ return p.price; });
+      posMed[pos] = ps.length ? median(ps) : null;
+    });
+    var tiers = {};
+    pool.forEach(function(p){ if(p.tier) tiers[p.tier] = 1; });
+    Object.keys(tiers).forEach(function(tier){
+      var ps = pool.filter(function(p){ return p.tier === tier; }).map(function(p){ return p.price; });
+      tierMed[tier] = ps.length ? median(ps) : null;
+    });
+    function coef(tier){
+      var m = tierMed[tier];
+      return (m == null || !overall) ? 1 : m / overall;
+    }
+    function fairOf(p){
+      var pm = (p.pos && posMed[p.pos] != null) ? posMed[p.pos] : overall;
+      var f = pm * coef(p.tier);
+      return Math.max(5, Math.round(f / 5) * 5);
+    }
+    return {n:pool.length, overallMedian:overall, posMed:posMed, tierMed:tierMed, coef:coef, fairOf:fairOf};
+  }
+  /* index.html aucVerdict 와 같은 경계 */
+  function verdict(price, fair){
+    if(price == null || fair == null || !fair) return null;
+    var diff = price - fair, r = price / fair;
+    if(Math.abs(diff) < 30) return {k:"fair", t:"적정", diff:diff, r:r};
+    if(r <= 0.6) return {k:"steal", t:"꿀매물", diff:diff, r:r};
+    if(r < 0.85) return {k:"good", t:"가성비", diff:diff, r:r};
+    if(r <= 1.2) return {k:"fair", t:"적정", diff:diff, r:r};
+    if(r <= 1.7) return {k:"pricey", t:"비쌈", diff:diff, r:r};
+    return {k:"over", t:"흑우", diff:diff, r:r};
+  }
+
+  /* ── 렌더: 공통 ──────────────────────────────────────────── */
+  function kpi(label, val, sub){
+    return '<div class="kpi"><div class="l">' + esc(label) + '</div><div class="v">' + val + '</div>' +
+      (sub ? '<div class="s">' + esc(sub) + '</div>' : '') + '</div>';
+  }
+
+  function renderScopeView(eds, ed){
+    var pool = flatten(eds);
+    var showEd = !ed;
+    var prices = pool.map(function(p){ return p.price; });
+    var total = prices.reduce(function(a,b){ return a + b; }, 0);
+    var avg = mean(prices), med = median(prices), mx = prices.length ? Math.max.apply(null, prices) : 0;
+    var teams = groupTeams(eds);
+    var teamEdCount = 0;
+    eds.forEach(function(e){ teamEdCount += (e.teams || []).length; });
+    var scopeName = ed ? ed.name : "전체 합산";
+
+    $("#kpis").innerHTML =
+      kpi("회차", eds.length + "회", scopeName) +
+      kpi("팀", teamEdCount + "팀", eds.length > 1 ? "회차 합계 · 팀장 " + teams.length + "명" : "") +
+      kpi("낙찰 선수", pool.length + "명", "낙찰가 있는 선수") +
+      kpi("총 지출", fmt(total) + "P") +
+      kpi("평균 낙찰가", avg == null ? "-" : fmt1(avg) + "P") +
+      kpi("중앙값", med == null ? "-" : fmt(med) + "P") +
+      kpi("최고 낙찰가", fmt(mx) + "P");
+
+    $("#budgetSub").innerHTML = (ed
+      ? "선택한 회차의 팀별 지출과 잔여 포인트입니다."
+      : "전체 합산은 <b>같은 팀장(팀명) 기준으로 회차를 합쳐</b> 보여줍니다(팀장 " + teams.length + "명).") +
+      " 예산은 공개 API에 없어 <b>회차 최고 팀 지출을 500P 단위로 올린 추정값</b>입니다(아래 데이터 안내 참고).";
+
+    renderBudget(teams, ed);
+    renderPositions(pool, ed);
+    renderGaps(pool, showEd);
+    renderFairTable(pool);
+    renderManagers(teams, ed);
+    renderPickRanks(eds);
+  }
+
+  /* ── 2. 팀별 예산 대비 지출 ─────────────────────────────── */
+  function renderBudget(teams, ed){
+    var chart = teams.map(function(t){
+      var has = t.budgetKnown && t.budget > 0 && t.usage != null;
+      var w = has ? Math.max(0, Math.min(100, t.usage)) : 0;
+      var cls = !has ? "" : (t.usage > 100 ? "over" : t.usage >= 95 ? "hi" : t.usage >= 80 ? "mid" : "lo");
+      var val = has
+        ? fmt(t.spent) + "P / " + fmt(t.budget) + "P · 잔여 " + fmt(t.remaining) + "P (" + Math.round(t.usage) + "%)"
+        : fmt(t.spent) + "P · 예산 정보 없음";
+      return '<div class="brow"><div class="btop"><b>' + esc(t.label) +
+        (t.teamCount > 1 ? ' <em>' + t.teamCount + '회</em>' : '') + '</b><span>' + val + '</span></div>' +
+        '<div class="btrack"><div class="bfill ' + cls + '" style="width:' + w.toFixed(1) + '%"></div></div></div>';
+    }).join("");
+    $("#budgetChart").innerHTML = chart || '<div class="empty">팀 데이터가 없습니다.</div>';
+
+    var single = !!ed;
+    var cols = single
+      ? ["팀","지출","예산","잔여","사용률","평균 낙찰가","최고가"]
+      : ["팀","참가","지출","예산","잔여","사용률","평균 낙찰가","최고가"];
+    var head = "<tr>" + cols.map(function(c){ return '<th class="' + (c === "팀" ? "l" : "") + '">' + c + "</th>"; }).join("") + "</tr>";
+    var body = teams.map(function(t){
+      var usageTxt = t.usage == null ? "-" : (Math.round(t.usage * 10) / 10) + "%";
+      var capTxt = (t.captain && t.captain !== t.label) ? '<small>' + esc(t.captain) + "</small>" : "";
+      return "<tr>" +
+        '<td class="l"><b class="nm">' + esc(t.label) + "</b>" + capTxt + "</td>" +
+        (single ? "" : "<td>" + t.teamCount + "회</td>") +
+        "<td>" + fmt(t.spent) + "P</td>" +
+        "<td>" + (t.budgetKnown ? fmt(t.budget) + "P" : "-") + "</td>" +
+        "<td>" + (t.budgetKnown ? fmt(t.remaining) + "P" : "-") + "</td>" +
+        "<td>" + usageTxt + "</td>" +
+        "<td>" + fmt1(t.avg) + "P</td>" +
+        "<td>" + fmt(t.top) + "P</td>" +
+        "</tr>";
+    }).join("");
+    $("#budgetTable").innerHTML = "<table><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
+  }
+
+  /* ── 3. 포지션별 비교 ───────────────────────────────────── */
+  function renderPositions(pool, ed){
+    var tIdx = ed ? EDS.findIndex(function(a){ return String(a.id) === String(ed.id); }) : 0;
+    if(tIdx < 0) tIdx = 0;
+    var tPool = flatten([EDS[tIdx]]);
+    var pPool = flatten(EDS.slice(tIdx + 1));
+    var baseName = EDS[tIdx] ? EDS[tIdx].name : "";
+    var priorN = EDS.slice(tIdx + 1).length;
+
+    $("#posSub").innerHTML = ed
+      ? "선택한 회차의 포지션별 낙찰가와 <b>이전 회차 평균 대비 인플레이션</b>입니다. 인플레이션은 이전 " + priorN + "개 회차 평균 → <b>" + esc(baseName) + "</b> 평균 비교입니다."
+      : "전체 경매 합산 포지션별 낙찰가입니다. 인플레이션은 직전 회차들 평균 → 최신 <b>" + esc(baseName) + "</b> 평균 비교입니다.";
+
+    var avgByPos = POS.map(function(pos){
+      var ps = pool.filter(function(p){ return p.pos === pos; }).map(function(p){ return p.price; });
+      return ps.length ? mean(ps) : 0;
+    });
+    var maxAvg = Math.max.apply(null, avgByPos.concat([1]));
+
+    var rows = POS.map(function(pos, i){
+      var ps = pool.filter(function(p){ return p.pos === pos; }).map(function(p){ return p.price; });
+      var avg = ps.length ? mean(ps) : null, med = ps.length ? median(ps) : null, mx = ps.length ? Math.max.apply(null, ps) : null;
+      var tps = tPool.filter(function(p){ return p.pos === pos; }).map(function(p){ return p.price; });
+      var pps = pPool.filter(function(p){ return p.pos === pos; }).map(function(p){ return p.price; });
+      var ta = tps.length ? mean(tps) : null, pa = pps.length ? mean(pps) : null;
+      var inf = (ta != null && pa != null && pa > 0) ? (ta / pa - 1) * 100 : null;
+      var infHtml = inf == null
+        ? '<span class="muted">비교 대상 없음</span>'
+        : '<b class="' + (inf >= 0 ? "up" : "dn") + '">' + (inf >= 0 ? "+" : "") + inf.toFixed(1) + '%</b>' +
+          '<small class="hint">' + fmt1(pa) + 'P → ' + fmt1(ta) + 'P</small>';
+      var w = avg != null ? Math.max(0, Math.min(100, avg / maxAvg * 100)) : 0;
+      return "<tr>" +
+        '<td class="l">' + posChip(pos) + "</td>" +
+        "<td>" + ps.length + "명</td>" +
+        '<td><div class="avgcell"><b>' + (avg == null ? "-" : fmt1(avg) + "P") + '</b><span class="mbar"><i style="width:' + w.toFixed(1) + '%"></i></span></div></td>' +
+        "<td>" + (med == null ? "-" : fmt1(med) + "P") + "</td>" +
+        "<td>" + (mx == null ? "-" : fmt(mx) + "P") + "</td>" +
+        "<td>" + infHtml + "</td>" +
+        "</tr>";
+    }).join("");
+    $("#posTable").innerHTML = '<table><thead><tr><th class="l">포지션</th><th>표본</th><th>평균</th><th>중앙값</th><th>최고가</th><th>인플레이션</th></tr></thead><tbody>' + rows + "</tbody></table>";
+  }
+
+  /* ── 4. 낙찰가 vs 적정가 괴리 TOP5 ─────────────────────── */
+  function renderGaps(pool, showEd){
+    var rated = pool.map(function(p){
+      var fair = FAIR.fairOf(p);
+      var v = verdict(p.price, fair);
+      return {p:p, fair:fair, v:v};
+    });
+    var steals = rated.filter(function(x){ return x.fair - x.p.price >= 30; })
+      .sort(function(a,b){ return (b.fair - b.p.price) - (a.fair - a.p.price); }).slice(0, 5);
+    var overs = rated.filter(function(x){ return x.p.price - x.fair >= 30; })
+      .sort(function(a,b){ return (b.p.price - b.fair) - (a.p.price - a.fair); }).slice(0, 5);
+
+    function row(x, i, kind){
+      var p = x.p;
+      var bits = [];
+      if(p.pos) bits.push(posChip(p.pos));
+      if(p.teamName) bits.push(esc(p.teamName));
+      if(showEd) bits.push(esc(p.edName));
+      if(p.tier) bits.push(esc(p.tier));
+      var diff = kind === "steal" ? (x.fair - p.price) : (p.price - x.fair);
+      return '<div class="gaprow"><span class="grk">' + (i + 1) + "</span>" +
+        '<div class="gnm"><b>' + esc(p.name) + ' <span class="v v-' + x.v.k + '">' + x.v.t + "</span></b>" +
+        "<small>" + bits.join(" · ") + "</small></div>" +
+        '<div class="gpr"><b>' + fmt(p.price) + "P</b><small>적정 " + fmt(x.fair) + "P · " +
+        (kind === "steal" ? "+" : "-") + fmt(diff) + "P</small></div></div>";
+    }
+    $("#stealList").innerHTML = steals.length ? steals.map(function(x,i){ return row(x,i,"steal"); }).join("") : '<div class="empty">조건에 맞는 선수가 없습니다.</div>';
+    $("#overList").innerHTML = overs.length ? overs.map(function(x,i){ return row(x,i,"over"); }).join("") : '<div class="empty">조건에 맞는 선수가 없습니다.</div>';
+  }
+
+  function renderFairTable(pool){
+    var counts = {steal:0, good:0, fair:0, pricey:0, over:0};
+    var rated = pool.map(function(p){
+      var fair = FAIR.fairOf(p), v = verdict(p.price, fair);
+      counts[v.k]++;
+      return {p:p, fair:fair, v:v};
+    });
+    $("#verdictSum").innerHTML = ["steal","good","fair","pricey","over"].map(function(k){
+      return '<span class="v v-' + k + '">' + VNAME[k] + " " + counts[k] + "명</span>";
+    }).join("");
+
+    $("#fairSub").innerHTML = "적정가 = <b>포지션별 낙찰가 중앙값 × 티어 계수</b>(티어별 중앙값 ÷ 전체 중앙값). 기준 표본은 이 아카이브의 경매 " +
+      EDS.length + "개 회차 <b>" + FAIR.n + "명</b>입니다. 판정은 index.html의 aucVerdict와 같은 경계를 씁니다: 차이 30P 미만 적정, 낙찰가/적정가 0.6 이하 꿀매물, 0.85 미만 가성비, 1.2 이하 적정, 1.7 이하 비쌈, 그 밖 흑우.";
+
+    var tierKeys = Object.keys(FAIR.tierMed).sort(function(a,b){
+      var order = ["그랜드마스터","마스터","다이아몬드","에메랄드","플레티넘","골드","언랭"];
+      var ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a).localeCompare(String(b));
+    });
+    var pRows = POS.map(function(pos){
+      var ps = pool.filter(function(p){ return p.pos === pos; }).map(function(p){ return p.price; });
+      var rel = FAIR.posMed[pos] == null ? null : FAIR.posMed[pos] / (FAIR.overallMedian || 1);
+      return "<tr><td class=\"l\">" + posChip(pos) + "</td><td>" + ps.length + "명</td><td>" +
+        (FAIR.posMed[pos] == null ? "-" : fmt1(FAIR.posMed[pos]) + "P") + "</td><td>" +
+        (rel == null ? "-" : rel.toFixed(2) + "x") + "</td></tr>";
+    }).join("");
+    var tRows = tierKeys.map(function(t){
+      return "<tr><td class=\"l\"><span class=\"tier\">" + esc(t) + "</span></td><td>" +
+        pool.filter(function(p){ return p.tier === t; }).length + "명</td><td>" +
+        (FAIR.tierMed[t] == null ? "-" : fmt1(FAIR.tierMed[t]) + "P") + "</td><td>" +
+        FAIR.coef(t).toFixed(2) + "</td></tr>";
+    }).join("");
+    $("#fairTable").innerHTML =
+      '<table><thead><tr><th class="l">포지션</th><th>표본</th><th>중앙값</th><th>전체 중앙값 대비</th></tr></thead><tbody>' + pRows + "</tbody></table>" +
+      '<table style="margin-top:10px"><thead><tr><th class="l">티어</th><th>표본</th><th>중앙값</th><th>티어 계수</th></tr></thead><tbody>' + tRows + "</tbody></table>";
+  }
+
+  /* ── 5. 팀장별 입찰 성향 ────────────────────────────────── */
+  function renderManagers(teams, ed){
+    var single = !!ed;
+    var rows = teams.map(function(t){
+      var fairSum = 0;
+      t.players.forEach(function(p){ fairSum += FAIR.fairOf(p); });
+      // 고액 2인 비중 = 팀-회차마다 상위 2명 합을 모두 더한 뒤 전체 지출로 나눈다(회차를 합쳐도 기준이 같게)
+      var byEd = {};
+      t.players.forEach(function(p){ (byEd[p.edId] = byEd[p.edId] || []).push(p.price); });
+      var top2Sum = 0;
+      Object.keys(byEd).forEach(function(k){
+        var arr = byEd[k].slice().sort(function(a,b){ return b - a; });
+        top2Sum += arr.slice(0, 2).reduce(function(a,b){ return a + b; }, 0);
+      });
+      var conc = t.spent > 0 ? top2Sum / t.spent * 100 : null;
+      var ratio = fairSum > 0 ? t.spent / fairSum * 100 : null;
+      return {t:t, conc:conc, ratio:ratio};
+    });
+    var maxConc = Math.max(1, Math.max.apply(null, rows.map(function(r){ return r.conc || 0; })));
+
+    var cols = single
+      ? ["팀장","총 지출","평균 낙찰가","고액 2인 비중","적정가 대비 지출","성향"]
+      : ["팀장","참가","총 지출","평균 낙찰가","고액 2인 비중","적정가 대비 지출","성향"];
+    var head = "<tr>" + cols.map(function(c){ return '<th class="' + (c === "팀장" ? "l" : "") + '">' + c + "</th>"; }).join("") + "</tr>";
+    var body = rows.map(function(r){
+      var t = r.t;
+      var capTxt = (t.captain && t.captain !== t.label) ? '<small>' + esc(t.captain) + "</small>" : "";
+      var concHtml = r.conc == null ? "-" : '<div class="avgcell"><b>' + Math.round(r.conc) + '%</b><span class="mbar"><i style="width:' +
+        Math.max(0, Math.min(100, r.conc / maxConc * 100)).toFixed(1) + '%"></i></span></div>';
+      var ratioCls = r.ratio == null ? "" : (r.ratio >= 115 ? "over" : (r.ratio <= 95 ? "low" : ""));
+      var ratioHtml = r.ratio == null ? "-" : '<span class="ratio ' + ratioCls + '">' + Math.round(r.ratio) + "%</span>";
+      var tags = "";
+      tags += (r.conc != null && r.conc >= 80) ? '<span class="tag acc">고액 집중</span>' : '<span class="tag">분산</span>';
+      if(r.ratio != null) tags += r.ratio >= 115 ? '<span class="tag warn">과열</span>' : (r.ratio <= 95 ? '<span class="tag good">알뜰</span>' : '<span class="tag">적정 지출</span>');
+      return "<tr>" +
+        '<td class="l"><b class="nm">' + esc(t.label) + "</b>" + capTxt + "</td>" +
+        (single ? "" : "<td>" + t.teamCount + "회</td>") +
+        "<td>" + fmt(t.spent) + "P</td>" +
+        "<td>" + fmt1(t.avg) + "P</td>" +
+        "<td>" + concHtml + "</td>" +
+        "<td>" + ratioHtml + "</td>" +
+        '<td class="l">' + tags + "</td>" +
+        "</tr>";
+    }).join("");
+    $("#mgrTable").innerHTML = "<table><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
+  }
+
+  /* 픽 순위별 평균 — pick 있으면 pick, 없으면 팀 내 낙찰가 순위 */
+  function renderPickRanks(eds){
+    var acc = {}, pickTeams = 0, priceTeams = 0;
+    eds.forEach(function(ed){
+      (ed.teams || []).forEach(function(t){
+        var ps = (t.players || []).filter(function(p){ return p.price != null && isFinite(Number(p.price)); })
+          .map(function(p){ return {price:Number(p.price), pick:(p.pick == null || !isFinite(Number(p.pick))) ? null : Number(p.pick)}; });
+        if(!ps.length) return;
+        var usePick = ps.every(function(p){ return p.pick != null; });
+        if(usePick) pickTeams++; else priceTeams++;
+        var ordered = usePick
+          ? ps.slice().sort(function(a,b){ return a.pick - b.pick; })
+          : ps.slice().sort(function(a,b){ return b.price - a.price; });
+        ordered.forEach(function(p, i){
+          var r = i + 1;
+          (acc[r] = acc[r] || []).push(p.price);
+        });
+      });
+    });
+    var ranks = Object.keys(acc).map(Number).sort(function(a,b){ return a - b; }).slice(0, 4);
+    var maxAvg = Math.max.apply(null, ranks.map(function(r){ return mean(acc[r]) || 0; }).concat([1]));
+    $("#pickSub").innerHTML = "지명 순번(pick)이 있는 팀 " + pickTeams + "개는 순번 기준, 없는 팀 " + priceTeams +
+      "개는 <b>팀 내 낙찰가 순위</b>(1순위 = 팀 최고가) 기준으로 계산했습니다.";
+    $("#pickBars").innerHTML = ranks.map(function(r){
+      var arr = acc[r], a = mean(arr), m = median(arr);
+      var w = a == null ? 0 : Math.max(0, Math.min(100, a / maxAvg * 100));
+      var label = r + "순위" + (r === 1 ? " (팀 최고가)" : "");
+      return '<div class="brow pick"><div class="btop"><b>' + label + '</b><span>평균 ' + fmt1(a) + 'P · 중앙값 ' + fmt1(m) + 'P · ' + arr.length + '팀</span></div>' +
+        '<div class="btrack"><div class="bfill mid" style="width:' + w.toFixed(1) + '%"></div></div></div>';
+    }).join("") || '<div class="empty">픽 데이터가 없습니다.</div>';
+  }
+
+  /* ── 분포 전용 회차(제6~8회) ────────────────────────────── */
+  function renderDist(a){
+    $("#scopeView").hidden = true;
+    $("#distView").hidden = false;
+    var pr = a.prices.map(Number).filter(function(x){ return isFinite(x); }).sort(function(x,y){ return x - y; });
+    var total = pr.reduce(function(x,y){ return x + y; }, 0);
+    $("#kpis").innerHTML =
+      kpi("낙찰가 표본", pr.length + "건", a.name) +
+      kpi("평균 낙찰가", fmt1(mean(pr)) + "P") +
+      kpi("중앙값", fmt(median(pr)) + "P") +
+      kpi("최고가", fmt(pr[pr.length - 1]) + "P") +
+      kpi("최저가", fmt(pr[0]) + "P") +
+      kpi("0P 낙찰", pr.filter(function(x){ return x === 0; }).length + "건") +
+      kpi("총 낙찰가", fmt(total) + "P");
+
+    var buckets = [
+      [0, 0, "0P"], [1, 49, "1~49P"], [50, 99, "50~99P"], [100, 199, "100~199P"],
+      [200, 299, "200~299P"], [300, 399, "300~399P"], [400, 499, "400~499P"],
+      [500, 699, "500~699P"], [700, 99999, "700P+"]
+    ];
+    var counts = buckets.map(function(b){ return pr.filter(function(x){ return x >= b[0] && x <= b[1]; }).length; });
+    var maxC = Math.max.apply(null, counts.concat([1]));
+    $("#distTitle").textContent = a.name + " 분포";
+    $("#distPill").textContent = pr.length + "건 · 평균 " + fmt1(mean(pr)) + "P";
+    $("#distSub").innerHTML = "팀·선수·포지션 정보 없이 <b>낙찰가만 남은 내장 합산 분포</b>입니다. 그래서 이 회차에서는 팀·포지션·적정가 분석을 생략합니다. 전체 합산(경매 4개 회차)의 적정가 기준 표본에도 넣지 않습니다.";
+    $("#distChart").innerHTML = buckets.map(function(b, i){
+      var c = counts[i], pc = pr.length ? c / pr.length * 100 : 0;
+      var w = c / maxC * 100;
+      return '<div class="brow"><div class="btop"><b>' + b[2] + '</b><span>' + c + '건 (' + pc.toFixed(1) + '%)</span></div>' +
+        '<div class="btrack"><div class="bfill mid" style="width:' + w.toFixed(1) + '%"></div></div></div>';
+    }).join("");
+  }
+
+  function renderScope(eds, ed){
+    $("#distView").hidden = true;
+    $("#scopeView").hidden = false;
+    renderScopeView(eds, ed);
+  }
+
+  function renderAbout(){
+    var allAuctions = DATA.auctions || [];
+    var totalPlayers = 0, pricedPlayers = 0, legacyPrices = 0, teamCount = 0;
+    allAuctions.forEach(function(a){
+      (a.teams || []).forEach(function(t){
+        teamCount++;
+        (t.players || []).forEach(function(p){
+          totalPlayers++;
+          if(p.price != null && isFinite(Number(p.price))) pricedPlayers++;
+        });
+      });
+      if(Array.isArray(a.prices)) legacyPrices += a.prices.length;
+    });
+    $("#aboutMeta").textContent = "회차 " + allAuctions.length + "개 · 선수 " + totalPlayers + "명 · 낙찰가 표본 " + (pricedPlayers + legacyPrices) + "건";
+    var src = DATA.sources || {};
+    var snap = (src.apiSnapshot && src.apiSnapshot.fetchedAt) ? String(src.apiSnapshot.fetchedAt).replace("T", " ").slice(0, 16) : "-";
+    var upd = DATA.updatedAt ? String(DATA.updatedAt).replace("T", " ").slice(0, 16) : "-";
+    $("#aboutSources").innerHTML = "파일 <code>data/auctions.json</code> · 마지막 갱신 <b>" + esc(upd) + "</b> · 자체 데이터만으로 계산합니다(외부 API 호출 없음). " +
+      "원본은 index.html 내장값(MYEOL_TEAMS9·MYEOL_PRICES)과 <b>" + esc(snap) + "</b> 시점의 AUC.GG 공개 API 완료 대회 스냅샷(7건)입니다.";
+    $("#aboutBudget").innerHTML = "예산 주의: " + esc(DATA.budgetBasis || "");
+  }
+
+  /* ── 회차 목록 + 렌더 ───────────────────────────────────── */
+  function buildSelect(){
+    var sel = $("#scopeSel");
+    var totalPlayers = flatten(EDS).length;
+    var html = '<option value="all">전체 합산 — 경매 ' + EDS.length + '회차 · ' + totalPlayers + '명</option>';
+    EDS.forEach(function(a){
+      var n = 0;
+      (a.teams || []).forEach(function(t){
+        (t.players || []).forEach(function(p){ if(p.price != null && isFinite(Number(p.price))) n++; });
+      });
+      html += '<option value="' + esc(a.id) + '">' + esc(a.name) + " — " + (a.teams || []).length + "팀 · " + n + "명</option>";
+    });
+    DISTS.forEach(function(a){
+      html += '<option value="' + esc(a.id) + '">' + esc(a.name) + " — 분포 " + a.prices.length + "건</option>";
+    });
+    sel.innerHTML = html;
+    sel.value = CUR;
+  }
+
+  function render(){
+    if(!DATA) return;
+    var sel = $("#scopeSel");
+    CUR = sel.value || "all";
+    var ed = null, dist = null;
+    for(var i = 0; i < EDS.length; i++) if(String(EDS[i].id) === CUR) ed = EDS[i];
+    for(var j = 0; j < DISTS.length; j++) if(String(DISTS[j].id) === CUR) dist = DISTS[j];
+    if(dist){ renderDist(dist); return; }
+    renderScope(ed ? [ed] : EDS, ed);
+  }
+
+  /* ── JSON 내보내기 ──────────────────────────────────────── */
+  function exportJson(){
+    if(!DATA) return;
+    try{
+      var blob = new Blob([JSON.stringify(DATA, null, 1)], {type:"application/json"});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "squad-gg-auctions.json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+    }catch(e){}
+  }
+
+  function showError(msg){
+    $("#loading").hidden = true;
+    $("#content").hidden = true;
+    $("#error").hidden = false;
+    $("#errorMsg").textContent = msg || "경매 데이터를 불러오지 못했습니다.";
+  }
+
+  function load(){
+    $("#error").hidden = true;
+    $("#content").hidden = true;
+    $("#loading").hidden = false;
+    fetch("data/auctions.json", {cache:"no-store"}).then(function(r){
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function(j){
+      if(!j || !Array.isArray(j.auctions) || !j.auctions.length) throw new Error("데이터 형식이 비어 있습니다.");
+      DATA = j;
+      EDS = auctionEditions();
+      DISTS = distOnly();
+      if(!EDS.length) throw new Error("경매 회차가 없습니다.");
+      FAIR = buildFairModel(flatten(EDS));
+      CUR = "all";
+      buildSelect();
+      renderAbout();
+      $("#loading").hidden = true;
+      $("#content").hidden = false;
+      render();
+    }).catch(function(e){
+      showError("경매 데이터를 불러오지 못했습니다: " + (e && e.message ? e.message : e));
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function(){
+    $("#scopeSel").addEventListener("change", render);
+    $("#exportBtn").addEventListener("click", exportJson);
+    $("#exportBtn2").addEventListener("click", exportJson);
+    $("#retryBtn").addEventListener("click", load);
+    load();
+  });
+})();
+</script>
+</body>
+</html>
