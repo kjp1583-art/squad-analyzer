@@ -14,10 +14,13 @@
   I DDragon 폴백 — 외부 요청을 막아도 내장 목록으로 173명 동작(콘솔 오류 0)
   J 모바일 390 — 첫 화면·진행 중·완료 모두 가로 넘침 0
   K 시네마틱 컷인 — BAN(흑백 스플래시·BANNED 스탬프·1.3~1.6초 자동 닫힘·클릭 즉시 닫힘) · PICK(풀컬러·팀 색 테두리)
-                · 연출 ON/OFF 토글(localStorage) · prefers-reduced-motion · 효과음 토글/볼륨 · 외부 오디오 0건
+                · 연출 ON/OFF 토글(localStorage) · prefers-reduced-motion · 효과음 토글/볼륨 · 오디오 참조는 내장 BGM 2곡뿐
   L HUD — 턴 표시줄 캡션·강조색 · 20턴 타임라인(썸네일·현재 칸) · // SELECTED 프리뷰·확정 버튼 · 밴 없음(건너뛰기·해시 보존)
   M 방 만들기(로비) — 규칙·Bo1/3/5·타이머 → 바로 시작 · #room 주소
-  N 레이아웃 — 1280×800 · 1600×900 한 화면 · 390 컷인/로비 가로 넘침 0 · 이모지 0 · 콘솔 오류 0
+  N 레이아웃 — 1280×800 · 1600×900 한 화면 · 390 컷인/로비 가로 넘침 0 · 이모지 0 · 콘솔 오류 0 · BGM 바 화면 안
+  O BGM 플레이어 — 상단 HUD 내장(이전·재생/일시정지·다음·곡명·볼륨·음소거·인라인 SVG·이모지 0) · 기본 준비 상태
+                · 재생/트랙/볼륨 localStorage 저장 · 곡 끝 → 다음 곡 루프 · PICK 2 진입 시 재생 중이면 Final Lock 자동 전환
+                · 일시정지 상태면 방해 금지 · 새로고침 복원
 """
 import os
 import re
@@ -253,6 +256,7 @@ def main():
             pg.wait_for_timeout(150)
             pg.click('#boSeg .segbtn[data-bo="3"]')
             pg.wait_for_timeout(150)
+            ok(no_overflow(pg), "시리즈 모드(피어리스 Bo3)에서도 1280 헤더 가로 넘침 0")
             ok(pg.evaluate("() => !document.querySelector('#boWrap').hidden && document.querySelector('#setChip').textContent.trim() === '세트 1 / 3'"), "하드 피어리스 Bo3 — 세트 표시 '세트 1 / 3'")
             pg.fill("#blueName", "T1")
             pg.press("#blueName", "Tab")
@@ -455,8 +459,9 @@ def main():
               audio: document.querySelectorAll('audio,video').length,
             })""")
             ok(k0["fx"] == "true" and k0["sfx"] == "true" and k0["vol"] == "70", "연출·효과음 토글 기본 ON · 볼륨 기본값")
-            ok(k0["cutHidden"] and k0["audio"] == 0, "첫 화면 컷인 숨김 · 오디오 요소 0")
-            ok(pg.evaluate("() => !/\\.(mp3|wav|ogg|m4a)([\\\"'?]|$)/i.test(document.documentElement.innerHTML)"), "외부 오디오 파일 참조 0건 (Web Audio 합성)")
+            ok(k0["cutHidden"] and k0["audio"] == 0, "첫 화면 컷인 숨김 · DOM 오디오 태그 0 (BGM 은 스크립트 Audio)")
+            refs = pg.evaluate("() => { const m = document.documentElement.innerHTML.match(/[A-Za-z0-9_./-]+\\.(?:mp3|wav|ogg|m4a)/gi) || []; return [...new Set(m)].sort(); }")
+            ok(refs == ["assets/banpick/bgm_01.mp3", "assets/banpick/bgm_02.mp3"], "오디오 파일 참조는 내장 BGM 2곡뿐 — 효과음은 Web Audio 합성 0건 (%s)" % refs)
 
             click_champ(pg, "Darius")
             pg.wait_for_timeout(480)
@@ -685,11 +690,13 @@ def main():
               sh: document.documentElement.scrollHeight,
               cols: getComputedStyle(document.querySelector('#champGrid')).gridTemplateColumns.split(' ').length,
               bw: Math.round(document.querySelector('#bluePanel').getBoundingClientRect().width),
-              ctrls: ['#sfxBtn','#fxBtn','#pauseBtn','#undoBtn','#resetBtn','#shareTopBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; }),
+              ctrls: ['#sfxBtn','#bgmPrev','#bgmPlay','#bgmNext','#bgmMute','#fxBtn','#pauseBtn','#undoBtn','#resetBtn','#shareTopBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; }),
+              bgm: (() => { const r = document.querySelector('#bgmBar').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom), getComputedStyle(document.querySelector('#bgmName')).display, getComputedStyle(document.querySelector('#bgmVol')).display]; })(),
             })""")
             ok(m0["sw"] <= m0["cw"] and m0["sh"] <= 802, "1280×800 한 화면 · 가로 넘침 0 (높이 %d)" % m0["sh"])
             ok(m0["cols"] >= 10 and m0["bw"] == 236, "1280 그리드 10열 · 팀 패널 236 (%d열/%dpx)" % (m0["cols"], m0["bw"]))
-            ok(all(0 <= c[0] and c[1] <= 1280 and c[3] <= 60 for c in m0["ctrls"]), "헤더 제어(효과음·연출·일시정지·무르기·초기화·공유)가 화면 안에 노출")
+            ok(all(0 <= c[0] and c[1] <= 1280 and c[3] <= 60 for c in m0["ctrls"]), "헤더 제어(효과음·BGM·연출·일시정지·무르기·초기화·공유)가 화면 안에 노출")
+            ok(m0["bgm"][0] >= 0 and m0["bgm"][1] <= 1280 and m0["bgm"][2] >= 0 and m0["bgm"][3] <= 46 and m0["bgm"][4] != "none" and m0["bgm"][5] != "none", "1280×800 BGM 바(곡명·볼륨 포함) 화면 안에 노출")
             shot(pg, "07_board_initial_1280x800.png")
             for cid in ["Aatrox", "Ahri", "Jinx", "Lulu", "Zed", "LeeSin", "Nami", "Jax"]:
                 click_champ(pg, cid)
@@ -707,7 +714,12 @@ def main():
             ctxb2 = b.new_context(viewport={"width": 1600, "height": 900})
             pg, errs = open_page(ctxb2, url)
             pg.wait_for_timeout(700)
+            b16 = pg.evaluate("""() => { const r = document.querySelector('#bgmBar').getBoundingClientRect();
+              return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom),
+                name: getComputedStyle(document.querySelector('#bgmName')).display, vol: getComputedStyle(document.querySelector('#bgmVol')).display }; }""")
             ok(no_overflow(pg) and pg.evaluate("() => document.documentElement.scrollHeight <= 902"), "1600×900 한 화면 · 가로 넘침 0")
+            ok(b16["l"] >= 0 and b16["r"] <= 1600 and b16["t"] >= 0 and b16["b"] <= 46 and b16["name"] != "none" and b16["vol"] != "none", "1600×900 BGM 바 곡명·볼륨까지 화면 안에 노출")
+            shot(pg, "11_board_initial_1600x900.png")
             pg.close()
             ctxb2.close()
 
@@ -715,6 +727,15 @@ def main():
             pg, errs = open_page(ctxm2, url)
             pg.wait_for_timeout(600)
             ok(no_overflow(pg), "390 첫 화면 가로 넘침 0 (타임라인 가로 스크롤 포함)")
+            bm = pg.evaluate("""() => { const r = document.querySelector('#bgmBar').getBoundingClientRect();
+              const p = document.querySelector('#bgmPlay').getBoundingClientRect();
+              return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), pw: Math.round(p.width), ph: Math.round(p.height), vw: window.innerWidth }; }""")
+            ok(bm["l"] >= 0 and bm["r"] <= bm["vw"] and bm["pw"] >= 24 and bm["ph"] >= 24, "390 BGM 바 화면 안 · 재생 버튼 터치 크기 (%d~%d / %d×%d)" % (bm["l"], bm["r"], bm["pw"], bm["ph"]))
+            pg.click("#bgmPlay")
+            pg.wait_for_timeout(500)
+            ok(pg.evaluate("() => BANPICK.bgm.playing() && !BANPICK.bgm.audio().paused"), "390 에서도 BGM 재생 버튼이 동작한다")
+            pg.click("#bgmPlay")
+            pg.wait_for_timeout(120)
             shot(pg, "09_mobile_initial_390x844.png")
             pg.click("#roomBtn")
             pg.wait_for_timeout(250)
@@ -733,6 +754,149 @@ def main():
             ok(len(pg.evaluate(EMO_JS)) == 0 and len(errs) == 0, "390 이모지 0 · 콘솔 오류 0 %s" % errs[:2])
             pg.close()
             ctxm2.close()
+
+            # ── O BGM 플레이어 — 내장 2곡 · 트랙 전환 · 볼륨 저장 · PICK 2 자동 전환 ──
+            print("[O] BGM 플레이어")
+            ctxn = b.new_context(viewport={"width": 1600, "height": 900})
+            pg, errs = open_page(ctxn, url)
+            pg.wait_for_timeout(600)
+            n0 = pg.evaluate("""() => {
+              const bar = document.querySelector('#bgmBar'), sv = document.querySelector('#sfxVol');
+              const br = bar.getBoundingClientRect(), sr = sv.getBoundingClientRect();
+              const btns = ['#bgmPrev','#bgmPlay','#bgmNext','#bgmMute'].map(s => document.querySelector(s));
+              return {
+                inHud: !!bar.closest('.hud-ctrls'),
+                gap: Math.round(br.left - sr.right),
+                sameRow: Math.abs(br.top - document.querySelector('#sfxBtn').getBoundingClientRect().top) < 2,
+                svgBtns: btns.filter(b => b && b.querySelectorAll('svg').length > 0).length,
+                imgs: bar.querySelectorAll('img').length,
+                text: bar.textContent.replace(/\\s+/g, ' ').trim(),
+                name: document.querySelector('#bgmName').textContent,
+                vol: document.querySelector('#bgmVol').value,
+                volType: document.querySelector('#bgmVol').type,
+                mutePressed: document.querySelector('#bgmMute').getAttribute('aria-pressed'),
+                playing: BANPICK.bgm.playing(),
+                ls: [localStorage.getItem('sqgg_bp_bgm'), localStorage.getItem('sqgg_bp_bgm_vol'), localStorage.getItem('sqgg_bp_bgm_track')],
+                bgmLeft: Math.round(br.left), bgmRight: Math.round(br.right), vw: window.innerWidth,
+                tracks: BANPICK.bgm.tracks.map(t => t.title),
+              };
+            }""")
+            ok(n0["inHud"] and n0["sameRow"] and 0 <= n0["gap"] <= 16, "BGM 바가 상단 HUD 효과음 슬라이더 바로 옆 같은 줄 (%dpx 간격)" % n0["gap"])
+            ok(n0["svgBtns"] == 4 and n0["imgs"] == 0, "이전·재생·다음·음소거 모두 인라인 SVG 아이콘 (이미지 0)")
+            ok(n0["name"] == "01. Draft Protocol" and "01. Draft Protocol" in n0["text"] and n0["volType"] == "range" and n0["vol"] == "60", "곡명 01. Draft Protocol · 볼륨 슬라이더(기본 60)")
+            ok(n0["mutePressed"] == "false" and n0["playing"] is False and n0["ls"] == [None, None, None], "기본 준비 상태 — 자동재생 없음 · 저장값 없음")
+            ok(n0["tracks"] == ["01. Draft Protocol", "02. Final Lock"], "내장 트랙 2곡 (%s)" % n0["tracks"])
+            ok(n0["bgmLeft"] >= 0 and n0["bgmRight"] <= n0["vw"], "1600 BGM 바 화면 안")
+            ok(EMO_RE.search(n0["text"]) is None and len(pg.evaluate(EMO_JS)) == 0, "BGM 바·화면 UI 이모지 0")
+
+            # 재생 버튼 클릭 → 즉시 재생
+            pg.click("#bgmPlay")
+            pg.wait_for_timeout(700)
+            p1 = pg.evaluate("""() => { const a = BANPICK.bgm.audio(); return { playing: BANPICK.bgm.playing(), paused: a.paused, ct: a.currentTime, dur: a.duration, src: a.currentSrc, ls: localStorage.getItem('sqgg_bp_bgm'), barPlaying: document.querySelector('#bgmBar').classList.contains('playing'), label: document.querySelector('#bgmPlay').getAttribute('aria-label') }; }""")
+            ok(p1["playing"] and not p1["paused"] and p1["ct"] > 0.1, "재생 버튼 클릭 → 즉시 재생 (t=%.2fs / %.1fs곡)" % (p1["ct"], p1["dur"]))
+            ok(p1["src"].endswith("/assets/banpick/bgm_01.mp3") and p1["ls"] == "1", "1번 곡(bgm_01.mp3) 재생 · sqgg_bp_bgm=1 저장")
+            ok(p1["barPlaying"] and p1["label"] == "BGM 일시정지", "재생 중 표시(이퀄라이저·일시정지 라벨)")
+
+            # 다음 · 이전 곡 전환
+            pg.click("#bgmNext")
+            pg.wait_for_timeout(500)
+            p2 = pg.evaluate("""() => { const a = BANPICK.bgm.audio(); return { idx: BANPICK.bgm.trackIndex(), name: document.querySelector('#bgmName').textContent, ls: localStorage.getItem('sqgg_bp_bgm_track'), playing: BANPICK.bgm.playing(), paused: a.paused, src: a.currentSrc, ct: a.currentTime }; }""")
+            ok(p2["idx"] == 1 and p2["name"] == "02. Final Lock" and p2["ls"] == "1", "다음 곡 → 02. Final Lock · sqgg_bp_bgm_track=1 저장")
+            ok(p2["playing"] and not p2["paused"] and p2["src"].endswith("/assets/banpick/bgm_02.mp3") and p2["ct"] > 0.05, "트랙을 바꿔도 재생이 이어진다 (bgm_02.mp3)")
+            pg.click("#bgmPrev")
+            pg.wait_for_timeout(350)
+            p3 = pg.evaluate("() => ({ idx: BANPICK.bgm.trackIndex(), name: document.querySelector('#bgmName').textContent, ls: localStorage.getItem('sqgg_bp_bgm_track'), playing: BANPICK.bgm.playing() })")
+            ok(p3["idx"] == 0 and p3["name"] == "01. Draft Protocol" and p3["ls"] == "0" and p3["playing"], "이전 곡 → 01. Draft Protocol · sqgg_bp_bgm_track=0")
+
+            # 일시정지 토글
+            pg.click("#bgmPlay")
+            pg.wait_for_timeout(150)
+            p4 = pg.evaluate("() => ({ playing: BANPICK.bgm.playing(), paused: BANPICK.bgm.audio().paused, ls: localStorage.getItem('sqgg_bp_bgm'), barPlaying: document.querySelector('#bgmBar').classList.contains('playing') })")
+            ok(not p4["playing"] and p4["paused"] and p4["ls"] == "0" and not p4["barPlaying"], "다시 누르면 일시정지 · sqgg_bp_bgm=0 저장")
+            pg.click("#bgmPlay")
+            pg.wait_for_timeout(400)
+
+            # 볼륨 · 음소거
+            pg.eval_on_selector("#bgmVol", "el => { el.value = 35; el.dispatchEvent(new Event('input', {bubbles: true})); }")
+            pg.wait_for_timeout(80)
+            v1 = pg.evaluate("() => ({ ls: localStorage.getItem('sqgg_bp_bgm_vol'), av: BANPICK.bgm.audio().volume, api: BANPICK.bgm.volume() })")
+            ok(v1["ls"] == "35" and abs(v1["av"] - 0.35) < 0.01 and abs(v1["api"] - 0.35) < 0.01, "BGM 볼륨 슬라이더 → 오디오 볼륨 0.35 · sqgg_bp_bgm_vol=35 저장")
+            pg.click("#bgmMute")
+            pg.wait_for_timeout(80)
+            m1 = pg.evaluate("() => ({ m: BANPICK.bgm.muted(), am: BANPICK.bgm.audio().muted, pressed: document.querySelector('#bgmMute').getAttribute('aria-pressed') })")
+            ok(m1["m"] and m1["am"] and m1["pressed"] == "true", "음소거 버튼 → 오디오 muted · aria-pressed=true")
+            pg.click("#bgmMute")
+            pg.wait_for_timeout(80)
+            m2 = pg.evaluate("() => ({ m: BANPICK.bgm.muted(), am: BANPICK.bgm.audio().muted, pressed: document.querySelector('#bgmMute').getAttribute('aria-pressed') })")
+            ok(not m2["m"] and not m2["am"] and m2["pressed"] == "false", "음소거 해제")
+
+            # 곡이 끝나면 다음 곡으로 루프
+            pg.evaluate("() => { const a = BANPICK.bgm.audio(); a.currentTime = Math.max(0, a.duration - 0.35); }")
+            try:
+                pg.wait_for_function("() => BANPICK.bgm.trackIndex() === 1 && BANPICK.bgm.playing()", timeout=5000)
+                pg.wait_for_timeout(300)
+                lp = pg.evaluate("() => ({ idx: BANPICK.bgm.trackIndex(), name: document.querySelector('#bgmName').textContent, playing: BANPICK.bgm.playing(), paused: BANPICK.bgm.audio().paused, ct: BANPICK.bgm.audio().currentTime, src: BANPICK.bgm.audio().currentSrc })")
+                ok(lp["idx"] == 1 and lp["name"] == "02. Final Lock" and lp["playing"] and not lp["paused"] and lp["ct"] > 0.05 and lp["src"].endswith("/assets/banpick/bgm_02.mp3"), "곡이 끝나면 다음 곡으로 자동 루프 (02. Final Lock)")
+            except Exception as ex:
+                ok(False, "곡이 끝나면 다음 곡으로 자동 루프 (%s)" % str(ex)[:80])
+
+            # PICK 2 진입 시 재생 중 → 2번 곡 자동 전환
+            pg.click("#bgmPrev")
+            pg.wait_for_timeout(250)
+            pg.click("#resetBtn")
+            pg.wait_for_timeout(150)
+            ok(pg.evaluate("() => BANPICK.bgm.trackIndex() === 0 && BANPICK.bgm.playing()") and state(pg)["turn"] == "1 / 20", "준비: 1번 곡 재생 중 · 1턴으로 초기화")
+            for _ in range(16):
+                st = state(pg)
+                click_champ(pg, st["avail"][0])
+                pg.wait_for_timeout(15)
+                pg.evaluate("() => window.BANPICK.cutin.close()")
+            pg.wait_for_timeout(350)
+            sw = pg.evaluate("""() => ({ phase: document.querySelector('#phaseLabel').textContent, idx: BANPICK.bgm.trackIndex(),
+              name: document.querySelector('#bgmName').textContent, playing: BANPICK.bgm.playing(), paused: BANPICK.bgm.audio().paused,
+              src: BANPICK.bgm.audio().currentSrc, ct: BANPICK.bgm.audio().currentTime, lsTrack: localStorage.getItem('sqgg_bp_bgm_track') })""")
+            ok(sw["phase"] == "2차 픽" and sw["idx"] == 1 and sw["name"] == "02. Final Lock" and sw["playing"] and not sw["paused"] and sw["src"].endswith("/assets/banpick/bgm_02.mp3"), "PICK 2 진입 → 재생 중이면 02. Final Lock 으로 자동 전환")
+            ok(sw["lsTrack"] == "1", "자동 전환 트랙도 sqgg_bp_bgm_track=1 저장")
+            ok(len(errs) == 0, "BGM 재생·전환 콘솔 오류 0 %s" % errs[:2])
+            pg.close()
+            ctxn.close()
+
+            # 일시정지 상태로 PICK 2 진입 — 방해 금지 + 새로고침 복원
+            ctxn2 = b.new_context(viewport={"width": 1600, "height": 900})
+            pg, errs = open_page(ctxn2, url)
+            pg.wait_for_timeout(500)
+            for _ in range(16):
+                st = state(pg)
+                click_champ(pg, st["avail"][0])
+                pg.wait_for_timeout(15)
+                pg.evaluate("() => window.BANPICK.cutin.close()")
+            pg.wait_for_timeout(300)
+            q = pg.evaluate("""() => ({ phase: document.querySelector('#phaseLabel').textContent, idx: BANPICK.bgm.trackIndex(),
+              name: document.querySelector('#bgmName').textContent, playing: BANPICK.bgm.playing(), paused: BANPICK.bgm.audio().paused,
+              ls: localStorage.getItem('sqgg_bp_bgm'), lsTrack: localStorage.getItem('sqgg_bp_bgm_track') })""")
+            ok(q["phase"] == "2차 픽" and q["idx"] == 0 and q["name"] == "01. Draft Protocol" and not q["playing"] and q["paused"] and q["ls"] is None, "일시정지 상태로 PICK 2 진입 — 트랙 전환·재생 없음 (방해 금지)")
+
+            # 저장값: 재생 1 · 볼륨 40 · 트랙 1 로 만들어 새로고침
+            pg.eval_on_selector("#bgmVol", "el => { el.value = 40; el.dispatchEvent(new Event('input', {bubbles: true})); }")
+            pg.click("#bgmNext")
+            pg.wait_for_timeout(150)
+            pg.click("#bgmPlay")
+            pg.wait_for_timeout(350)
+            pre = pg.evaluate("() => [localStorage.getItem('sqgg_bp_bgm'), localStorage.getItem('sqgg_bp_bgm_vol'), localStorage.getItem('sqgg_bp_bgm_track')]")
+            ok(pre == ["1", "40", "1"], "저장 상태 — 재생 1 · 볼륨 40 · 트랙 1 (%s)" % pre)
+            pg.reload(wait_until="domcontentloaded")
+            pg.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pg.wait_for_timeout(500)
+            rl = pg.evaluate("() => ({ name: document.querySelector('#bgmName').textContent, vol: document.querySelector('#bgmVol').value, playing: BANPICK.bgm.playing(), ls: localStorage.getItem('sqgg_bp_bgm'), idx: BANPICK.bgm.trackIndex() })")
+            ok(rl["name"] == "02. Final Lock" and rl["vol"] == "40" and rl["idx"] == 1 and not rl["playing"] and rl["ls"] == "1", "새로고침 — 트랙·볼륨 복원 · 자동재생 없이 준비 상태")
+            pg.click("#bgmPlay")
+            pg.wait_for_timeout(500)
+            rl2 = pg.evaluate("() => { const a = BANPICK.bgm.audio(); return { playing: BANPICK.bgm.playing(), paused: a.paused, src: a.currentSrc, ct: a.currentTime, vol: a.volume }; }")
+            ok(rl2["playing"] and not rl2["paused"] and rl2["src"].endswith("/assets/banpick/bgm_02.mp3") and rl2["ct"] > 0.1 and abs(rl2["vol"] - 0.4) < 0.01, "버튼 클릭 → 복원된 2번 곡 즉시 재생 (볼륨 0.4)")
+            ok(len(errs) == 0, "복원·재시작 콘솔 오류 0 %s" % errs[:2])
+            pg.close()
+            ctxn2.close()
+
             ctx.close()
             b.close()
     finally:
