@@ -1,7 +1,7 @@
 {
   "model": "s2.1-pro-free",
   "hee_preset": "v3_hype",
-  "count": 66,
+  "count": 79,
   "items": [
     {
       "id": "ari_open_01",
@@ -542,6 +542,111 @@
       "kind": "signature",
       "file": "sig_gyeoul_baram_jinx.mp3",
       "bytes": 30314
+    },
+    {
+      "id": "close_ask_hee",
+      "speaker": "ari",
+      "text": "자, 양 팀 밴픽이 모두 마무리됐습니다! 희 해설, 전체적인 구도 어떻게 보십니까?",
+      "kind": "close",
+      "file": "close_ask_hee.mp3",
+      "bytes": 43178
+    },
+    {
+      "id": "close_ask_gyeoul",
+      "speaker": "ari",
+      "text": "양 팀의 5인 조합이 완성됐습니다! 겨울 해설, 핵심 포인트 짚어 주시죠!",
+      "kind": "close",
+      "file": "close_ask_gyeoul.mp3",
+      "bytes": 39338
+    },
+    {
+      "id": "close_comp_teamfight",
+      "speaker": "hee",
+      "text": "한타 파괴력이 정말 좋은 조합이에요! 중반 용·바론 싸움에서 누가 먼저 이니시 각을 잡느냐가 핵심입니다!",
+      "kind": "close",
+      "file": "close_comp_teamfight.mp3",
+      "bytes": 47594
+    },
+    {
+      "id": "close_comp_poke",
+      "speaker": "gyeoul",
+      "text": "원거리 포킹과 시야 장악으로 상대를 압박하는 구도네요. 오브젝트 전에 체력을 얼마나 깎느냐가 관건입니다.",
+      "kind": "close",
+      "file": "close_comp_poke.mp3",
+      "bytes": 52202
+    },
+    {
+      "id": "close_comp_engage",
+      "speaker": "hee",
+      "text": "돌진이랑 진입력이 매섭습니다! 뒷라인 물기 싸움이 될 텐데, 수비 쪽 대응이 정말 중요해요!",
+      "kind": "close",
+      "file": "close_comp_engage.mp3",
+      "bytes": 47018
+    },
+    {
+      "id": "close_comp_scale",
+      "speaker": "gyeoul",
+      "text": "후반 밸류와 캐리력에 힘을 실은 조합입니다. 초반 사고만 안 나면 시간이 갈수록 웃는 구도예요.",
+      "kind": "close",
+      "file": "close_comp_scale.mp3",
+      "bytes": 46058
+    },
+    {
+      "id": "close_comp_early",
+      "speaker": "hee",
+      "text": "초반 라인전 주도권과 스노우볼이 핵심입니다! 첫 유충이랑 전령 타이밍에 승부가 크게 갈릴 수 있어요!",
+      "kind": "close",
+      "file": "close_comp_early.mp3",
+      "bytes": 51434
+    },
+    {
+      "id": "close_comp_balance",
+      "speaker": "gyeoul",
+      "text": "밸런스가 참 탄탄한 양 팀 조합입니다. 결국 운영과 실수 싸움, 집중력이 승패를 가를 것 같네요.",
+      "kind": "close",
+      "file": "close_comp_balance.mp3",
+      "bytes": 46058
+    },
+    {
+      "id": "close_start_s1",
+      "speaker": "ari",
+      "text": "양 팀의 자존심 건 대결, 1세트 지금 시작하겠습니다!",
+      "kind": "close",
+      "file": "close_start_s1.mp3",
+      "bytes": 30314
+    },
+    {
+      "id": "close_start_s2",
+      "speaker": "ari",
+      "text": "흐름을 이어갈지 반격할지, 2세트 지금 시작하겠습니다!",
+      "kind": "close",
+      "file": "close_start_s2.mp3",
+      "bytes": 30698
+    },
+    {
+      "id": "close_start_s3",
+      "speaker": "ari",
+      "text": "승부처가 될 3세트, 지금 시작하겠습니다!",
+      "kind": "close",
+      "file": "close_start_s3.mp3",
+      "bytes": 25514
+    },
+    {
+      "id": "close_start_s4",
+      "speaker": "ari",
+      "text": "물러설 곳 없는 4세트, 지금 시작하겠습니다!",
+      "kind": "close",
+      "file": "close_start_s4.mp3",
+      "bytes": 26474
+    },
+    {
+      "id": "close_start_s5",
+      "speaker": "ari",
+      "text": "모든 것이 결정될 마지막 5세트, 지금 시작하겠습니다!",
+      "kind": "close",
+      "file": "close_start_s5.mp3",
+      "bytes": 34154
     }
-  ]
+  ],
+  "close_count": 13
 }
