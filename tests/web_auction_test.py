@@ -18,6 +18,12 @@
                    · '파도'+500P 시그니처 우선 · 비포인트 입찰 멘트 순환 · 카운트다운 매물당 1회
                    · 낙찰(꿀매물 hee_steal/과열 hee_over/기본 sold) · 유찰 pass · 반복 렌더·폴링 중복 0
                    · 음성 30개 전부 HTTP 200 · 404 0 · 콘솔 오류 0 · 390 넘침 0
+  W BGM 2곡 · 해설 자동 덕킹(35%) · 후보 소개 보이스 15줄
+                   · 헤더 BGM 미니 플레이어(기본 OFF · 클릭 즉시 재생 · 01/02 트랙 전환 · 볼륨/음소거)
+                   · localStorage sqgg_auc_bgm / sqgg_auc_bgm_track / sqgg_auc_bgm_vol 저장·새로고침 복원 · 루프
+                   · 해설 재생 중 BGM 0.35배 부드러운 덕킹 → ended 후 100% 복원 · window.AUCTION_BGM 핸들
+                   · 낙찰/유찰 뒤 다음 후보 공개 시 소개 멘트(포지션 또는 범용 순환 + 티어) 1회 재생 · 중복 0 · 오프닝 preempt
+                   · 1600×900 / 1280×800 헤더 50px 이하 · 스크롤 0 · 390 넘침 0 · 4xx/5xx 0 · 콘솔 오류 0
 """
 import json
 import os
@@ -25,6 +31,7 @@ import re
 import sys
 import threading
 import time
+import urllib.request
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -418,8 +425,8 @@ def main():
         ok(label in idx, "index.html 링크 문구: " + label)
     ok('href="auction.html"' in stats, "auction-stats.html → 실시간 경매 링크")
 
-    # ── S2 정적 검사: 경매 해설 음성 팩 ─────────────────────────
-    print("[S2] 해설 음성 팩 정적 검사")
+    # ── S2 정적 검사: 경매 해설 음성 팩 (해설 30 + 후보 소개 15 = 45) ────
+    print("[S2] 해설 음성 팩 정적 검사 (45)")
     voice_dir = os.path.join(ROOT, "assets", "auction", "voice")
     vfiles = sorted(os.listdir(voice_dir)) if os.path.isdir(voice_dir) else []
     vmp3 = [f for f in vfiles if f.endswith(".mp3")]
@@ -427,22 +434,60 @@ def main():
     if "manifest.json" in vfiles:
         vman = json.load(open(os.path.join(voice_dir, "manifest.json"), encoding="utf-8"))
     vitems = vman.get("items", [])
-    ok(len(vmp3) == 30, "assets/auction/voice mp3 30개 (%d)" % len(vmp3))
-    ok(vman.get("count") == 30 and len(vitems) == 30, "manifest.json count 30 · items 30")
-    ok(all(i.get("file") in vfiles for i in vitems), "manifest 의 30개 파일 모두 존재")
-    ok(all(os.path.getsize(os.path.join(voice_dir, f)) > 1000 for f in vmp3), "mp3 30개 모두 비어 있지 않음")
+    INTRO_IDS = ("auc_intro_pos_top", "auc_intro_pos_jg", "auc_intro_pos_mid", "auc_intro_pos_adc", "auc_intro_pos_sup",
+                 "auc_intro_tier_chall", "auc_intro_tier_master", "auc_intro_tier_dia", "auc_intro_tier_eme", "auc_intro_tier_std",
+                 "auc_intro_gen_01", "auc_intro_gen_02", "auc_intro_gen_03", "auc_intro_gen_04", "auc_intro_gen_05")
+    ok(len(vmp3) == 45, "assets/auction/voice mp3 45개 (%d)" % len(vmp3))
+    ok(vman.get("count") == 45 and len(vitems) == 45, "manifest.json count 45 · items 45")
+    ok(all(i.get("file") in vfiles for i in vitems), "manifest 의 45개 파일 모두 존재")
+    ok(all(os.path.getsize(os.path.join(voice_dir, f)) > 1000 for f in vmp3), "mp3 45개 모두 비어 있지 않음")
     vtotal = sum(os.path.getsize(os.path.join(voice_dir, f)) for f in vmp3)
-    ok(0.60 * 1024 * 1024 <= vtotal <= 0.80 * 1024 * 1024, "해설 팩 용량 약 0.70MB (%d bytes)" % vtotal)
+    ok(1.15 * 1024 * 1024 <= vtotal <= 1.30 * 1024 * 1024, "해설+소개 팩 용량 약 1.21MB (%d bytes)" % vtotal)
     vids = set(i.get("id", "") for i in vitems)
-    vrefs = set(re.findall(r"auc_[a-z]+_[a-z0-9_]+", html))
+    vrefs = set(re.findall(r"(?<!sqgg_)auc_[a-z]+_[a-z0-9_]+", html))
     ok(len(vrefs) > 0 and vrefs <= vids, "HTML 이 참조하는 해설 음성 id %d개 모두 manifest 에 있음" % len(vrefs))
+    ok(all(i in vids for i in INTRO_IDS), "후보 소개 15개 id 모두 manifest 에 있음")
+    ok(all(i in vrefs for i in INTRO_IDS), "HTML 이 후보 소개 15개 id 를 모두 참조")
+    ok(sum(1 for f in vmp3 if f.startswith("auc_intro_")) == 15, "auc_intro_*.mp3 15개 (%d)" % sum(1 for f in vmp3 if f.startswith("auc_intro_")))
     ok("sqgg_auc_cast" in html and "window.AUCTION_CUSTOM_SFX" in html and '"assets/auction/voice/"' in html, "중계 저장키 sqgg_auc_cast · 효과음 슬롯 · 음성 상대경로")
     cb = html.split('id="castToggle"')[1].split("</button>")[0] if 'id="castToggle"' in html else ""
     ok('<svg' in cb and "중계" in cb and "onclick=\"toggleCast()\"" in cb, "헤더 중계 토글 버튼 · 인라인 SVG 마이크· '중계' 문구")
     ok("localStorage.getItem(CAST_LS_KEY)" in html and "localStorage.setItem(CAST_LS_KEY" in html, "localStorage sqgg_auc_cast 읽기·쓰기")
 
+    # ── S3 정적 검사: 경매 BGM 2곡 · 미니 플레이어 · 자동 덕킹 ─────────
+    print("[S3] BGM 2곡 정적 검사")
+    bgm1 = os.path.join(ROOT, "assets", "auction", "bgm_01.mp3")
+    bgm2 = os.path.join(ROOT, "assets", "auction", "bgm_02.mp3")
+    b1 = os.path.getsize(bgm1) if os.path.isfile(bgm1) else 0
+    b2 = os.path.getsize(bgm2) if os.path.isfile(bgm2) else 0
+    ok(os.path.isfile(bgm1) and os.path.isfile(bgm2), "assets/auction/bgm_01.mp3 · bgm_02.mp3 존재")
+    ok(1.0 * 1024 * 1024 <= b1 <= 1.1 * 1024 * 1024 and 1.0 * 1024 * 1024 <= b2 <= 1.1 * 1024 * 1024,
+       "BGM 2곡 웹 최적화 용량 약 1.0~1.1MB/곡 (%d · %d bytes)" % (b1, b2))
+    for key in ("sqgg_auc_bgm", "sqgg_auc_bgm_track", "sqgg_auc_bgm_vol"):
+        ok('"%s"' % key in html, "localStorage 저장키 %s" % key)
+    ok("window.AUCTION_BGM" in html and "BGM_DUCK_RATIO = 0.35" in html, "테스트 핸들 window.AUCTION_BGM · 덕킹 비율 35%")
+    ok("assets/auction/bgm_01.mp3" in html and "assets/auction/bgm_02.mp3" in html and ".loop = true" in html, "BGM 2곡 상대경로 · 루프 재생")
+    hb = html.split('id="bgmBar"')[1].split('<span class="role-tag"')[0] if 'id="bgmBar"' in html else ""
+    ok(all(x in hb for x in ('id="bgmToggle"', 'id="bgmTrk1"', 'id="bgmTrk2"', 'id="bgmVol"', 'id="bgmMute"')), "헤더 BGM 미니 플레이어: 재생 토글 · 01/02 트랙 · 볼륨 · 음소거")
+    ok(hb.count("<svg") == 4 and ">01<" in hb and ">02<" in hb and 'onclick="bgmToggle()"' in hb and 'onclick="bgmSetTrack(1)"' in hb and 'onclick="bgmSetTrack(2)"' in hb and 'onclick="bgmToggleMute()"' in hb,
+       "BGM 컨트롤 인라인 SVG 4개 · 01/02 라벨 · onclick 핸들러")
+    ctd = html.split('id="castToggle"')[1].split('</button>')[1] if 'id="castToggle"' in html else ""
+    ok('id="bgmBar"' in ctd.split('<span class="role-tag"')[0], "BGM 바는 '중계' 토글 바로 옆에 배치")
+
     srv, base = serve()
     url = base + PAGE
+
+    def http_get(path):
+        try:
+            with urllib.request.urlopen(base + path, timeout=5) as r:
+                return r.status, len(r.read())
+        except Exception as e:
+            return 0, 0
+    for f, n in (("assets/auction/bgm_01.mp3", b1), ("assets/auction/bgm_02.mp3", b2)):
+        st, ln = http_get("/" + f)
+        ok(st == 200 and ln == n and ln > 1000000, "BGM HTTP 200 %s (%d bytes)" % (f, ln))
+    intro_http = [(f, http_get("/assets/auction/voice/" + f)[0]) for f in vmp3 if f.startswith("auc_intro_")]
+    ok(len(intro_http) == 15 and all(s == 200 for _, s in intro_http), "후보 소개 mp3 15개 전부 HTTP 200")
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--no-sandbox", "--autoplay-policy=no-user-gesture-required"])
@@ -1019,13 +1064,13 @@ def main():
             ok(fit12["live"] == 3 and fit12["cols"] == 4, "1280 3열 보드 · 팀 그리드 4열")
             ok(fit12["sw"] <= fit12["cw"], "1280 가로 넘침 0")
             tpg.set_viewport_size({"width": 1600, "height": 900}); tpg.wait_for_timeout(250)
-            # 중계 토글을 켜도 1600×900 한 화면·헤더 46px 유지
-            tpg.click("#castToggle"); tpg.wait_for_timeout(150)
+            # 중계 토글(기본 ON)이 켜진 상태에서 1600×900 한 화면·헤더 46px 유지
+            if not tpg.evaluate("() => AUCTION_CAST.state().on"):
+                tpg.click("#castToggle"); tpg.wait_for_timeout(150)
             tcast = tpg.evaluate("""() => ({on: AUCTION_CAST.state().on, hd: Math.round(document.querySelector('header.site-hd').getBoundingClientRect().height),
                 sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth})""")
             ok(tcast["on"] and tcast["hd"] <= 50 and tcast["sh"] <= tcast["ih"] + 2 and tcast["sw"] <= tcast["cw"],
                "중계 토글 ON 1600×900 한 화면 유지 (헤더 %dpx)" % tcast["hd"])
-            tpg.click("#castToggle"); tpg.wait_for_timeout(100)
 
             # 참가자 리스트 탭
             tpg.click('[data-tab="players"]'); tpg.wait_for_timeout(200)
@@ -1092,22 +1137,24 @@ def main():
                 return { pressed: b.getAttribute('aria-pressed'), on: b.classList.contains('on'), label: b.textContent.trim(),
                   svg: !!b.querySelector('svg'), hd: Math.round(document.querySelector('header.site-hd').getBoundingClientRect().height),
                   ls: localStorage.getItem('sqgg_auc_cast'), sfx: window.AUCTION_CUSTOM_SFX, cast: !!window.AUCTION_CAST && AUCTION_CAST.state().on }; }""")
-            ok(tgl0["pressed"] == "false" and tgl0["on"] is False and tgl0["cast"] is False, "중계 토글 기본 OFF")
+            ok(tgl0["pressed"] == "true" and tgl0["on"] is True and tgl0["cast"] is True, "중계 토글 기본 ON (저장값 없음)")
             ok(tgl0["label"] == "중계" and tgl0["svg"] and tgl0["hd"] <= 50, "헤더 '중계' 토글 · 인라인 SVG 마이크 · 헤더 %dpx" % tgl0["hd"])
-            ok(tgl0["ls"] is None, "localStorage sqgg_auc_cast 초기에는 없음")
+            ok(tgl0["ls"] is None, "localStorage sqgg_auc_cast 초기에는 비어 있음 (기본 ON 은 코드)")
             ok(isinstance(tgl0["sfx"], dict) and tgl0["sfx"] == {"bid": None, "sold": None, "pass": None}, "효과음 교체 슬롯 AUCTION_CUSTOM_SFX = bid/sold/pass null")
             ok(len(emoji_hits(vpg)) == 0, "중계 토글 포함 첫 화면 이모지 0")
             ok(not vbad, "첫 화면 4xx/5xx 요청 0")
-            # 클릭 즉시 ON + 저장
+            # 클릭 → OFF + 명시적 저장
             vpg.click("#castToggle"); vpg.wait_for_timeout(120)
             tgl1 = vpg.evaluate("() => ({ pressed: castToggle.getAttribute('aria-pressed'), on: castToggle.classList.contains('on'), ls: localStorage.getItem('sqgg_auc_cast'), cast: AUCTION_CAST.state().on })")
-            ok(tgl1["pressed"] == "true" and tgl1["on"] is True and tgl1["ls"] == "1" and tgl1["cast"] is True, "중계 클릭 → 즉시 ON · aria-pressed=true · localStorage=1")
-            # 새로고침 후에도 ON 유지
+            ok(tgl1["pressed"] == "false" and tgl1["on"] is False and tgl1["ls"] == "0" and tgl1["cast"] is False, "중계 클릭 → OFF · aria-pressed=false · localStorage=0")
+            # 새로고침 후에도 명시적 OFF 유지
             vpg.reload(wait_until="domcontentloaded"); vpg.wait_for_timeout(250)
-            ok(vpg.evaluate("() => castToggle.classList.contains('on') && AUCTION_CAST.state().on && localStorage.getItem('sqgg_auc_cast') === '1'"), "새로고침 후 중계 ON 유지 (localStorage 복원)")
+            ok(vpg.evaluate("() => !castToggle.classList.contains('on') && !AUCTION_CAST.state().on && localStorage.getItem('sqgg_auc_cast') === '0'"), "새로고침 후에도 명시적 OFF 유지 (localStorage=0)")
+            # 다시 클릭 → ON · 저장 → 새로고침 유지
             vpg.click("#castToggle"); vpg.wait_for_timeout(120)
-            ok(vpg.evaluate("() => !castToggle.classList.contains('on') && !AUCTION_CAST.state().on && localStorage.getItem('sqgg_auc_cast') === '0'"), "중계 다시 클릭 → OFF · localStorage=0")
-            vpg.click("#castToggle"); vpg.wait_for_timeout(120)
+            ok(vpg.evaluate("() => castToggle.classList.contains('on') && AUCTION_CAST.state().on && localStorage.getItem('sqgg_auc_cast') === '1'"), "중계 다시 클릭 → ON · localStorage=1")
+            vpg.reload(wait_until="domcontentloaded"); vpg.wait_for_timeout(250)
+            ok(vpg.evaluate("() => castToggle.classList.contains('on') && AUCTION_CAST.state().on && localStorage.getItem('sqgg_auc_cast') === '1'"), "새로고침 후에도 중계 ON 유지")
 
             # 방 만들기: 4명(파도 · 노을 · 선수4 · 선수3) · timer 12초 · 연장 0
             vpg.fill("#roomName", "중계 해설 테스트")
@@ -1245,6 +1292,247 @@ def main():
             vpg.set_viewport_size({"width": 1280, "height": 800}); vpg.wait_for_timeout(200)
             ok(len(verrs) == 0, "중계 시나리오 콘솔 오류 0 %s" % verrs[:3])
             vc1.close(); vc2.close(); vpg.close(); ctx4.close()
+
+            # ── W 경매 BGM 2곡 · 미니 플레이어 · 자동 덕킹 · 후보 소개 보이스 ──
+            print("[W] BGM 2곡 · 자동 덕킹(35%) · 후보 소개 보이스 15")
+            ctx5 = b.new_context(viewport={"width": 1280, "height": 800})
+            fake_unready_api(ctx5)
+            werrs, wbad, wbgm, wvoice = [], [], [], []
+
+            def wwire(pg):
+                pg.on("pageerror", lambda e: werrs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: werrs.append("console: " + m.text) if m.type == "error" else None)
+                pg.on("response", lambda r: wbgm.append((r.status, r.url.rsplit("/", 1)[-1])) if "/assets/auction/bgm_" in r.url else None)
+                pg.on("response", lambda r: wvoice.append((r.status, r.url.rsplit("/", 1)[-1])) if "/assets/auction/voice/" in r.url else None)
+                pg.on("response", lambda r: wbad.append((r.status, r.url)) if r.status >= 400 else None)
+
+            wpg = ctx5.new_page(); wwire(wpg)
+            wpg.goto(url, wait_until="domcontentloaded"); wpg.wait_for_timeout(450)
+            wb0 = wpg.evaluate("""() => { const bar = document.getElementById('bgmBar'), tg = document.getElementById('bgmToggle');
+                return { bar: !!bar, on: AUCTION_BGM.on, playing: AUCTION_BGM.playing, armed: AUCTION_BGM.armed, track: AUCTION_BGM.track, base: AUCTION_BGM.baseVol, cur: AUCTION_BGM.currentVol, ducked: AUCTION_BGM.ducked,
+                  ls: [localStorage.getItem('sqgg_auc_bgm'), localStorage.getItem('sqgg_auc_bgm_track'), localStorage.getItem('sqgg_auc_bgm_vol')],
+                  svg: bar ? bar.querySelectorAll('svg').length : 0, hd: Math.round(document.querySelector('header.site-hd').getBoundingClientRect().height),
+                  pressed: tg.getAttribute('aria-pressed'), label: tg.getAttribute('aria-label'), vol: document.getElementById('bgmVol').value,
+                  next: !!document.getElementById('castToggle') && document.getElementById('castToggle').nextElementSibling === bar }; }""")
+            ok(wb0["bar"] and wb0["on"] is True and wb0["playing"] is True and wb0["pressed"] == "true", "BGM 기본 ON (저장값 없음 → 바로 재생 · 재생 가능한 브라우저)")
+            ok(wb0["track"] == "01" and abs(wb0["base"] - 0.6) < 1e-6 and wb0["ls"] == [None, None, None], "기본 트랙 01 · 볼륨 60% · 저장키 초기 비어 있음")
+            ok(wb0["svg"] == 4 and "일시정지" in wb0["label"] and wb0["next"], "재생 중 토글(인라인 SVG) · '중계' 토글 바로 옆 배치")
+            ok(wb0["hd"] <= 50 and abs(wb0["cur"] - 0.6) < 0.01, "BGM 바 포함 헤더 %dpx · 기본 재생 볼륨 100%% (%.2f)" % (wb0["hd"], wb0["cur"]))
+            ok(len(emoji_hits(wpg)) == 0, "BGM 바 포함 첫 화면 이모지 0")
+            ok(any(s == 200 and f == "bgm_01.mp3" for s, f in wbgm), "기본 ON 이라 첫 화면에서 bgm_01.mp3 HTTP 200 재생")
+            # 클릭 → 일시정지 OFF + 명시적 저장
+            wpg.click("#bgmToggle"); wpg.wait_for_timeout(200)
+            wb1 = wpg.evaluate("() => ({ on: AUCTION_BGM.on, playing: AUCTION_BGM.playing, ls: localStorage.getItem('sqgg_auc_bgm'), cls: bgmBar.className, pressed: document.getElementById('bgmToggle').getAttribute('aria-pressed') })")
+            ok(wb1["on"] is False and wb1["playing"] is False and wb1["ls"] == "0" and wb1["pressed"] == "false" and "playing" not in wb1["cls"], "BGM 클릭 → 일시정지 · sqgg_auc_bgm=0 저장")
+            # 다시 클릭 → ON + 저장
+            wpg.click("#bgmToggle"); wpg.wait_for_timeout(420)
+            wb1b = wpg.evaluate("() => ({ on: AUCTION_BGM.on, playing: AUCTION_BGM.playing, cur: AUCTION_BGM.currentVol, ls: localStorage.getItem('sqgg_auc_bgm'), cls: bgmBar.className })")
+            ok(wb1b["on"] and wb1b["playing"] and wb1b["ls"] == "1" and "playing" in wb1b["cls"], "BGM 다시 클릭 → 즉시 재생 · sqgg_auc_bgm=1")
+            ok(abs(wb1b["cur"] - 0.6) < 0.01, "재생 중 볼륨 100%% 설정값 (currentVol %.2f)" % wb1b["cur"])
+            # 트랙 전환 01 ↔ 02
+            wpg.click("#bgmTrk2"); wpg.wait_for_timeout(420)
+            wb2 = wpg.evaluate("() => ({ on: AUCTION_BGM.on, playing: AUCTION_BGM.playing, track: AUCTION_BGM.track, ls: localStorage.getItem('sqgg_auc_bgm_track'), trk: bgmBar.getAttribute('data-track') })")
+            ok(wb2["on"] and wb2["playing"] and wb2["track"] == "02" and wb2["ls"] == "02" and wb2["trk"] == "02", "트랙 전환 01 → 02 (재생 유지 · sqgg_auc_bgm_track=02)")
+            ok(any(s == 200 and f == "bgm_02.mp3" for s, f in wbgm), "BGM 02. Final Gavel HTTP 200")
+            wpg.click("#bgmTrk1"); wpg.wait_for_timeout(300)
+            ok(wpg.evaluate("() => AUCTION_BGM.track === '01' && localStorage.getItem('sqgg_auc_bgm_track') === '01'"), "트랙 전환 02 → 01")
+            wpg.click("#bgmTrk2"); wpg.wait_for_timeout(300)
+            # 볼륨 슬라이더 · 음소거
+            wpg.evaluate("() => { const v = document.getElementById('bgmVol'); v.value = '40'; v.dispatchEvent(new Event('input', { bubbles: true })); }")
+            wpg.wait_for_timeout(200)
+            wb3 = wpg.evaluate("() => ({ base: AUCTION_BGM.baseVol, cur: AUCTION_BGM.currentVol, ls: localStorage.getItem('sqgg_auc_bgm_vol') })")
+            ok(abs(wb3["base"] - 0.4) < 1e-6 and abs(wb3["cur"] - 0.4) < 0.01 and wb3["ls"] == "40", "볼륨 슬라이더 40% → baseVol 0.40 · sqgg_auc_bgm_vol=40")
+            wpg.click("#bgmMute"); wpg.wait_for_timeout(120)
+            ok(wpg.evaluate("() => AUCTION_BGM.muted && bgmMute.getAttribute('aria-pressed') === 'true'"), "음소거 토글 ON")
+            wpg.click("#bgmMute"); wpg.wait_for_timeout(120)
+            ok(wpg.evaluate("() => !AUCTION_BGM.muted && bgmMute.getAttribute('aria-pressed') === 'false'"), "음소거 토글 OFF")
+            # 새로고침 → 저장값 복원
+            wpg.reload(wait_until="domcontentloaded"); wpg.wait_for_timeout(520)
+            wb4 = wpg.evaluate("() => ({ on: AUCTION_BGM.on, playing: AUCTION_BGM.playing, track: AUCTION_BGM.track, base: AUCTION_BGM.baseVol, cur: AUCTION_BGM.currentVol, vol: bgmVol.value, ls: localStorage.getItem('sqgg_auc_bgm') })")
+            ok(wb4["on"] and wb4["playing"] and wb4["track"] == "02" and abs(wb4["base"] - 0.4) < 1e-6 and wb4["vol"] == "40" and wb4["ls"] == "1", "새로고침 후 BGM ON · 트랙 02 · 볼륨 40% 복원")
+            # 일시정지 → 다시 재생
+            wpg.click("#bgmToggle"); wpg.wait_for_timeout(150)
+            ok(wpg.evaluate("() => !AUCTION_BGM.on && localStorage.getItem('sqgg_auc_bgm') === '0'"), "BGM 일시정지 → sqgg_auc_bgm=0")
+            wpg.click("#bgmToggle"); wpg.wait_for_timeout(350)
+            ok(wpg.evaluate("() => AUCTION_BGM.on && AUCTION_BGM.playing && localStorage.getItem('sqgg_auc_bgm') === '1'"), "다시 클릭 → 재생 재개")
+
+            # 방 만들기 (중계·BGM 기본 ON · 볼륨 40%) — A(탑·마스터) B(무포지션·챌린저) C(서폿·에메랄드) D(무포지션·골드) · 60초
+            ok(wpg.evaluate("() => AUCTION_CAST.state().on === true && localStorage.getItem('sqgg_auc_cast') === null"), "중계도 저장값 없이 기본 ON")
+            wpg.fill("#roomName", "BGM 덕킹 테스트")
+            wpg.fill("#budget", "1500")
+            wpg.select_option("#bidStep", "5")
+            wpg.fill("#timerSec", "60")
+            wpg.fill("#extendSec", "0")
+            wpg.fill("#teamList", "팀A,팀장A\n팀B,팀장B")
+            wpg.fill("#playerList", "A선수,탑,마스터\nB선수,,챌린저\nC선수,서폿,에메랄드\nD선수,,골드")
+            wpg.click("#createBtn")
+            wpg.wait_for_url("**room=**", timeout=12000); wpg.wait_for_timeout(700)
+            wrid = wpg.evaluate("() => AUCTION.state().roomId")
+            wtoks = wpg.evaluate("(rid) => (JSON.parse(localStorage.getItem('sgg_auction_room_v1_' + rid)) || {}).captainTokens || {}", wrid)
+            wc1 = ctx5.new_page(); wwire(wc1)
+            wc1.goto(base + "/auction.html?room=" + wrid + "&demo=1&team=t1&cap=" + wtoks["t1"], wait_until="domcontentloaded"); wc1.wait_for_timeout(420)
+
+            def wbgm_state():
+                return wpg.evaluate("() => ({ on: AUCTION_BGM.on, playing: AUCTION_BGM.playing, cur: AUCTION_BGM.currentVol, base: AUCTION_BGM.baseVol, ducked: AUCTION_BGM.ducked, cls: bgmBar.className })")
+
+            def wcast():
+                return wpg.evaluate("() => AUCTION_CAST.state()")
+
+            wroom = wpg.evaluate("() => ({ on: AUCTION_BGM.on, playing: AUCTION_BGM.playing, track: AUCTION_BGM.track, base: AUCTION_BGM.baseVol, cur: AUCTION_BGM.currentVol, log: AUCTION_CAST.state().log.length, castOn: AUCTION_CAST.state().on, ducked: AUCTION_BGM.ducked, hd: Math.round(document.querySelector('header.site-hd').getBoundingClientRect().height) })")
+            ok(wroom["on"] and wroom["playing"] and wroom["track"] == "02" and abs(wroom["base"] - 0.4) < 1e-6 and wroom["castOn"], "방 화면에서도 BGM ON · 트랙 02 · 볼륨 40% · 중계 ON 유지")
+            ok(wroom["log"] == 0 and wroom["ducked"] is False, "방 입장 직후(입찰 전 대기) 후보 소개 자동 재생 없음 · 덕킹 없음")
+            ok(wroom["hd"] <= 50, "방 화면 헤더 1280에서 %dpx (46px 슬림 유지)" % wroom["hd"])
+
+            # 1) 경매 시작 → 오프닝 해설 재생 중 BGM 35% 덕킹 → ended 후 100% 복원
+            wpg.click("#startBtn")
+            wpg.wait_for_function("() => AUCTION_CAST.state().currentKind === 'open'", timeout=5000)
+            wpg.wait_for_timeout(420)
+            wd1 = wbgm_state()
+            ok(wd1["ducked"] is True and abs(wd1["cur"] - 0.4 * 0.35) < 0.01 and "ducked" in wd1["cls"], "해설 재생 중 BGM 볼륨 35%% 덕킹 (currentVol %.3f ≈ %.3f)" % (wd1["cur"], 0.4 * 0.35))
+            wpg.wait_for_function("() => AUCTION_CAST.state().current === null && AUCTION_CAST.state().log.some(e => e.kind === 'open' && e.end === 'ended')", timeout=9000)
+            wpg.wait_for_timeout(420)
+            wd2 = wbgm_state()
+            ok(wd2["ducked"] is False and abs(wd2["cur"] - 0.4) < 0.01, "오프닝 해설 ended → BGM 100%% 복원 (currentVol %.2f · ducked %s)" % (wd2["cur"], wd2["ducked"]))
+
+            # 2) 입찰 → 마감(낙찰) → 낙찰 멘트 뒤 다음 후보(B선수: 무포지션·챌린저) 소개가 이어 재생
+            wc1.fill("#bidInput", "100"); wc1.click("#bidBtn")
+            wait_state(wpg, "s.highestBid === 100 && s.highestTeamId === 't1'")
+            wpg.wait_for_function("() => AUCTION_CAST.state().currentKind === 'pt'", timeout=4000)
+            wpg.click("#closeBtn")
+            wpg.wait_for_function("() => AUCTION_CAST.state().currentKind === 'sold'", timeout=5000)
+            sold_st = wcast()
+            ok(sold_st["pending"] == ["auc_intro_gen_01", "auc_intro_tier_chall"], "낙찰 멘트 뒤 다음 후보(B선수) 소개 큐잉: 범용 auc_intro_gen_01 → 티어 auc_intro_tier_chall %s" % sold_st["pending"])
+            wpg.wait_for_function("() => AUCTION_CAST.state().current === 'auc_intro_gen_01'", timeout=9000)
+            wpg.wait_for_timeout(400)
+            wd3 = wbgm_state()
+            ok(wd3["ducked"] is True and abs(wd3["cur"] - 0.14) < 0.01, "후보 소개 재생 중에도 BGM 35%% 덕킹 (currentVol %.3f)" % wd3["cur"])
+            wpg.wait_for_function("() => AUCTION_CAST.state().current === 'auc_intro_tier_chall'", timeout=9000)
+            ok(wcast()["pending"] == [], "소개 2번째 줄(티어)이 1번째 줄 ended 뒤 이어 재생")
+            n_intro_before = wpg.evaluate("() => AUCTION_CAST.state().log.filter(e => e.kind === 'intro').length")
+            wpg.evaluate("() => { const snap = JSON.parse(JSON.stringify(AUCTION.state())); for (let i = 0; i < 5; i++) { castObserve(snap); render(); } }")
+            wpg.wait_for_timeout(250)
+            n_intro_after = wpg.evaluate("() => AUCTION_CAST.state().log.filter(e => e.kind === 'intro').length")
+            ok(n_intro_before == 2 and n_intro_after == 2, "같은 후보 반복 렌더·관찰에도 소개 멘트 중복 0 (%d → %d)" % (n_intro_before, n_intro_after))
+
+            # 3) 경매 시작 버튼 → 오프닝이 소개를 preempt 하고 정상 재생
+            wpg.click("#startBtn")
+            wpg.wait_for_function("() => AUCTION_CAST.state().currentKind === 'open' && AUCTION_CAST.state().current === 'auc_hee_open_01'", timeout=5000)
+            st3 = wcast()
+            intro_tier_end = [e for e in st3["log"] if e["id"] == "auc_intro_tier_chall"][0]["end"]
+            ok(intro_tier_end == "preempt" and st3["pending"] == [], "경매 시작 → 기존 오프닝 auc_hee_open_01 이 소개 멘트를 preempt 하고 재생")
+
+            # 4) B선수 유찰 → C선수(서폿·에메랄드) 소개 = 포지션 + 티어
+            wpg.click("#closeBtn")
+            wpg.wait_for_function("() => AUCTION_CAST.state().currentKind === 'pass'", timeout=5000)
+            st4 = wcast()
+            ok(st4["pending"] == ["auc_intro_pos_sup", "auc_intro_tier_eme"], "유찰 멘트 뒤 C선수(서폿·에메랄드) 소개 큐잉: 포지션 auc_intro_pos_sup → 티어 auc_intro_tier_eme %s" % st4["pending"])
+            wpg.wait_for_function("() => AUCTION_CAST.state().current === 'auc_intro_pos_sup'", timeout=9000)
+            ok(True, "포지션 매칭 후보 소개 auc_intro_pos_sup 재생")
+            wpg.click("#startBtn")
+            wpg.wait_for_function("() => AUCTION_CAST.state().currentKind === 'open' && AUCTION_CAST.state().current === 'auc_ari_open_02'", timeout=5000)
+            ok(wcast()["pending"] == [], "경매 시작 → 오프닝 auc_ari_open_02 preempt · 대기 중이던 티어 소개 정리")
+
+            # 5) C선수 유찰 → D선수(무포지션·골드) 소개 = 범용 순환 2번째(gen_02) + std
+            wpg.click("#closeBtn")
+            wpg.wait_for_function("() => AUCTION_CAST.state().current === 'auc_intro_gen_02'", timeout=12000)
+            st5 = wcast()
+            ok(st5["pending"] == ["auc_intro_tier_std"], "범용 공개 멘트 순환 2번째 auc_intro_gen_02 → 티어 std 대기 (D선수) %s" % st5["pending"])
+
+            # 요청 상태 · 레이아웃
+            wpg.wait_for_timeout(300)
+            wnames = set(f for _, f in wvoice)
+            want_intro = {"auc_intro_gen_01.mp3", "auc_intro_tier_chall.mp3", "auc_intro_pos_sup.mp3", "auc_intro_gen_02.mp3"}
+            ok(want_intro <= wnames, "후보 소개 4종 실제 재생 요청됨 (누락: %s)" % sorted(want_intro - wnames))
+            ok(len(wvoice) > 0 and all(s == 200 for s, _ in wvoice), "BGM·해설 요청 %d건 전부 HTTP 200" % len(wvoice))
+            ok(len(wbgm) > 0 and all(s == 200 for s, _ in wbgm), "BGM mp3 요청 %d건 전부 HTTP 200" % len(wbgm))
+            ok(len(wbad) == 0, "BGM·소개 시나리오 4xx/5xx 요청 0 %s" % wbad[:2])
+            ok(len(emoji_hits(wpg)) == 0, "BGM·소개 진행 화면 이모지 0")
+            for vw, vh, label in ((1600, 900, "1600×900"), (1280, 800, "1280×800")):
+                wpg.set_viewport_size({"width": vw, "height": vh}); wpg.wait_for_timeout(280)
+                fitw = wpg.evaluate("() => ({ hd: Math.round(document.querySelector('header.site-hd').getBoundingClientRect().height), sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })")
+                ok(fitw["hd"] <= 50 and fitw["sh"] <= fitw["ih"] + 2 and fitw["sw"] <= fitw["cw"], "%s BGM 바 포함 헤더 %dpx · 한 화면 · 스크롤 0" % (label, fitw["hd"]))
+            wpg.set_viewport_size({"width": 390, "height": 844}); wpg.wait_for_timeout(300)
+            ok(no_overflow(wpg), "390 BGM 바 포함 가로 넘침 0")
+            wpg.set_viewport_size({"width": 1280, "height": 800}); wpg.wait_for_timeout(200)
+            ok(len(werrs) == 0, "BGM·소개 시나리오 콘솔 오류 0 %s" % werrs[:3])
+            wc1.close(); wpg.close(); ctx5.close()
+
+            # ── W2 자동재생 차단(NotAllowedError) — 기본 ON(대기) 유지 · 첫 제스처 unlock ──
+            print("[W2] 자동재생 차단 시 ON(대기) · 첫 pointerdown/keydown 제스처 unlock")
+            ctx6 = b.new_context(viewport={"width": 1280, "height": 800})
+            # 헤드리스는 자동재생 정책을 강제하지 않으므로, 제스처 전에는 play() 가 NotAllowedError 로 거부되는 브라우저를 흔내 낸다
+            ctx6.add_init_script("""
+              (function(){
+                window.__gateOpen = false;
+                window.addEventListener('pointerdown', function(){ window.__gateOpen = true; }, true);
+                window.addEventListener('keydown', function(){ window.__gateOpen = true; }, true);
+                var orig = HTMLMediaElement.prototype.play;
+                HTMLMediaElement.prototype.play = function(){
+                  if (!window.__gateOpen) {
+                    return Promise.reject(new DOMException("play() failed because the user didn't interact with the document first.", "NotAllowedError"));
+                  }
+                  return orig.apply(this, arguments);
+                };
+              })();
+            """)
+            fake_unready_api(ctx6)
+            w6errs, w6bgm, w6bad = [], [], []
+            w6 = ctx6.new_page()
+            w6.on("pageerror", lambda e: w6errs.append("pageerror: " + str(e)))
+            w6.on("console", lambda m: w6errs.append("console: " + m.text) if m.type == "error" else None)
+            w6.on("response", lambda r: w6bgm.append((r.status, r.url.rsplit("/", 1)[-1])) if "/assets/auction/bgm_" in r.url else None)
+            w6.on("response", lambda r: w6bad.append((r.status, r.url)) if r.status >= 400 else None)
+            w6.goto(url, wait_until="domcontentloaded"); w6.wait_for_timeout(500)
+            g0 = w6.evaluate("""() => ({ bgmOn: AUCTION_BGM.on, bgmPlaying: AUCTION_BGM.playing, bgmArmed: AUCTION_BGM.armed, bgmCur: AUCTION_BGM.currentVol,
+                castOn: AUCTION_CAST.state().on, castArmed: AUCTION_CAST.state().armed,
+                bgmPressed: document.getElementById('bgmToggle').getAttribute('aria-pressed'), castPressed: castToggle.getAttribute('aria-pressed'),
+                bgmOnCls: bgmBar.classList.contains('on'), bgmArmedCls: bgmBar.classList.contains('armed'), bgmPlayingCls: bgmBar.classList.contains('playing'),
+                castOnCls: castToggle.classList.contains('on'), bgmTitle: document.getElementById('bgmToggle').title,
+                ls: [localStorage.getItem('sqgg_auc_bgm'), localStorage.getItem('sqgg_auc_cast')] })""")
+            ok(g0["bgmOn"] is True and g0["bgmPressed"] == "true" and g0["bgmOnCls"] is True, "자동재생 차단 시 BGM 토글은 ON 유지 (aria-pressed=true)")
+            ok(g0["bgmPlaying"] is False and g0["bgmArmed"] is True and g0["bgmArmedCls"] is True and g0["bgmPlayingCls"] is False, "차단 중에는 ON(대기) 표시 — 아직 재생 안 됨 (armed)")
+            ok(g0["castOn"] is True and g0["castPressed"] == "true" and g0["castOnCls"] is True, "중계 토글도 저장값 없이 기본 ON")
+            ok(g0["ls"] == [None, None], "차단 상태에서도 저장값은 비어 있음 (명시적 0 을 쓰지 않음)")
+            # 첫 pointerdown 제스처(컨트롤 밖) → BGM 자동 unlock·재생
+            w6.mouse.click(5, 500); w6.wait_for_timeout(450)
+            g1 = w6.evaluate("() => ({ on: AUCTION_BGM.on, playing: AUCTION_BGM.playing, armed: AUCTION_BGM.armed, cur: AUCTION_BGM.currentVol, base: AUCTION_BGM.baseVol, ls: localStorage.getItem('sqgg_auc_bgm') })")
+            ok(g1["on"] and g1["playing"] and not g1["armed"] and abs(g1["cur"] - g1["base"]) < 0.01, "첫 pointerdown 제스처 → BGM 자동 unlock·재생 (볼륨 %.2f)" % g1["cur"])
+            ok(any(s == 200 and f == "bgm_01.mp3" for s, f in w6bgm), "unlock 후 bgm_01.mp3 HTTP 200")
+            ok(g1["ls"] is None, "자동 unlock 은 사용자의 명시적 OFF/ON 저장을 건드리지 않음")
+            # 새 페이지(관전 시나리오): 제스처 없이 해설 이벤트가 오면 재생이 차단됨
+            w6b = ctx6.new_page()
+            w6b.on("pageerror", lambda e: w6errs.append("pageerror: " + str(e)))
+            w6b.on("console", lambda m: w6errs.append("console: " + m.text) if m.type == "error" else None)
+            w6b.goto(url, wait_until="domcontentloaded"); w6b.wait_for_timeout(400)
+            w6b.evaluate("() => { castEnqueue('open', 'auc_ari_open_01'); }")
+            w6b.wait_for_timeout(400)
+            c0 = w6b.evaluate("""() => ({ st: AUCTION_CAST.state(), btnOn: castToggle.classList.contains('on'), btnArmed: castToggle.classList.contains('armed'),
+                pressed: castToggle.getAttribute('aria-pressed'), bgmArmed: AUCTION_BGM.armed, bgmPlaying: AUCTION_BGM.playing }) """)
+            last0 = c0["st"]["log"][-1] if c0["st"]["log"] else {}
+            ok(c0["st"]["on"] is True and c0["pressed"] == "true" and c0["btnOn"] is True and c0["btnArmed"] is True, "제스처 없는 해설 이벤트: 중계 ON(대기) 유지 · armed 표시")
+            ok(c0["st"]["armed"] is True and c0["st"]["resume"] == "auc_ari_open_01" and c0["st"]["current"] is None and last0.get("end") == "blocked", "자동재생 차단 → 재생 대기(resume=auc_ari_open_01) · 덕킹 없음")
+            ok(c0["bgmArmed"] is True and c0["bgmPlaying"] is False, "같은 페이지 BGM 도 ON(대기)")
+            # 첫 pointerdown 제스처 → 막혔던 해설 자동 unlock·재생 + BGM 35% 덕킹
+            w6b.mouse.click(5, 500); w6b.wait_for_timeout(450)
+            c1 = w6b.evaluate("() => ({ st: AUCTION_CAST.state(), bgm: { playing: AUCTION_BGM.playing, ducked: AUCTION_BGM.ducked, cur: AUCTION_BGM.currentVol, base: AUCTION_BGM.baseVol } })")
+            log1 = c1["st"]["log"]
+            ok(c1["st"]["current"] == "auc_ari_open_01" and c1["st"]["armed"] is False and len(log1) == 2 and log1[-1]["id"] == "auc_ari_open_01", "첫 제스처 → 차단됐던 해설 auc_ari_open_01 자동 unlock·재생 (log %d건)" % len(log1))
+            ok(c1["bgm"]["playing"] is True, "같은 제스처로 BGM 도 재생 시작")
+            w6b.wait_for_timeout(450)
+            c2 = w6b.evaluate("() => ({ ducked: AUCTION_BGM.ducked, cur: AUCTION_BGM.currentVol, base: AUCTION_BGM.baseVol })")
+            ok(c2["ducked"] is True and abs(c2["cur"] - c2["base"] * 0.35) < 0.01, "unlock 후 해설 재생 중 BGM 35%% 덕킹 (%.2f)" % c2["cur"])
+            # keydown 제스처로도 unlock (새 페이지에서 중계 대기 상태)
+            w6c = ctx6.new_page()
+            w6c.goto(url, wait_until="domcontentloaded"); w6c.wait_for_timeout(400)
+            w6c.evaluate("() => { castEnqueue('open', 'auc_hee_open_01'); }"); w6c.wait_for_timeout(350)
+            ck0 = w6c.evaluate("() => AUCTION_CAST.state().armed && AUCTION_BGM.armed")
+            w6c.keyboard.press("Tab"); w6c.wait_for_timeout(450)
+            ck1 = w6c.evaluate("() => ({ playing: AUCTION_BGM.playing, cur: AUCTION_CAST.state().current, armed: AUCTION_CAST.state().armed })")
+            ok(ck0 and ck1["playing"] is True and ck1["cur"] == "auc_hee_open_01" and ck1["armed"] is False, "첫 keydown 제스처로도 BGM·해설 unlock·재생")
+            w6c.wait_for_timeout(200)
+            ok(len(w6bad) == 0, "차단·unlock 시나리오 4xx/5xx 요청 0 %s" % w6bad[:2])
+            ok(len(w6errs) == 0, "차단·unlock 시나리오 콘솔 오류 0 %s" % w6errs[:3])
+            w6.close(); w6b.close(); w6c.close(); ctx6.close()
 
             b.close()
     finally:

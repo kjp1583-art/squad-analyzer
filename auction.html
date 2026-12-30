@@ -78,6 +78,31 @@
   .cast-btn.on{color:#ffd49a;border-color:var(--amber-line);background:var(--amber-bg);box-shadow:0 0 14px rgba(251,146,60,.22)}
   .cast-led{width:6px;height:6px;border-radius:50%;background:#3b4a60;flex:none}
   .cast-btn.on .cast-led{background:var(--orange);box-shadow:0 0 0 2px rgba(251,146,60,.18),0 0 8px rgba(251,146,60,.7);animation:pulsedot 1.1s ease-in-out infinite alternate}
+  /* ── 상단 BGM 미니 플레이어 (경매 BGM 2곡 · 해설 재생 중 35% 자동 덕킹) ── */
+  .bgm-bar{display:inline-flex;align-items:center;gap:3px;height:30px;padding:0 4px;border:1px solid var(--line2);border-radius:8px;
+    background:var(--panel2);flex:none;min-width:0;white-space:nowrap;transition:border-color .15s,box-shadow .15s}
+  .bgm-bar.on{border-color:var(--amber-line);box-shadow:0 0 12px rgba(251,146,60,.14)}
+  .bgm-bar.armed .bgm-btn#bgmToggle{animation:bgmArm 1.1s ease-in-out infinite alternate}
+  @keyframes bgmArm{from{box-shadow:0 0 0 rgba(251,146,60,0)}to{box-shadow:0 0 10px rgba(251,146,60,.55)}}
+  .bgm-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid transparent;border-radius:6px;
+    background:transparent;color:var(--sub);flex:none;transition:border-color .15s,background .15s,color .15s}
+  .bgm-btn:hover{border-color:var(--line2);background:var(--bg2);color:var(--txt)}
+  .bgm-btn svg{display:block;flex:none}
+  .bgm-bar.on .bgm-btn#bgmToggle{color:#ffd49a;border-color:var(--amber-line);background:var(--amber-bg)}
+  #bgmToggle .ic-bpause{display:none}
+  .bgm-bar.playing #bgmToggle .ic-bplay{display:none}
+  .bgm-bar.playing #bgmToggle .ic-bpause{display:block}
+  .bgm-tracks{display:inline-flex;align-items:center;gap:1px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);flex:none}
+  .bgm-trk{height:20px;min-width:24px;padding:0 4px;border:0;border-radius:5px;background:transparent;color:var(--mut);
+    font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:.02em;line-height:1;flex:none;transition:color .15s,background .15s}
+  .bgm-trk:hover{color:var(--txt)}
+  .bgm-trk.on{color:#201002;background:linear-gradient(180deg,#ffb15e,#f59e0b);box-shadow:0 0 8px rgba(251,146,60,.3)}
+  .bgm-vol{width:52px;height:4px;margin:0 2px;accent-color:var(--orange);flex:none;cursor:pointer}
+  #bgmMute .ic-bmute{display:none}
+  #bgmMute[aria-pressed="true"] .ic-bvol{display:none}
+  #bgmMute[aria-pressed="true"] .ic-bmute{display:block}
+  #bgmMute[aria-pressed="true"]{color:#ffb1bd;border-color:var(--red-line);background:var(--red-bg)}
+  .bgm-bar.ducked .bgm-trk.on{filter:saturate(.72) brightness(.92);box-shadow:none}
   .mode-chip{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;flex:none;color:var(--sub);background:var(--bg2)}
   .mode-chip.demo{color:#ffd27a;border-color:var(--amber-line);background:var(--amber-bg)}
   .mode-chip.ok{color:#7ff0c8;border-color:var(--green-line);background:var(--green-bg)}
@@ -440,6 +465,10 @@
     .card{padding:13px 12px}
     .hd-copy{min-height:28px;padding:0 8px;font-size:11px}
     .cast-btn{min-height:28px;padding:0 8px;font-size:11px;gap:4px}
+    .bgm-bar{height:28px;padding:0 3px;gap:2px}
+    .bgm-btn{width:22px;height:22px}
+    .bgm-trk{min-width:22px;font-size:9.5px;padding:0 3px}
+    .bgm-vol{width:40px;margin:0 1px}
     .mode-chip,.status-chip,.role-tag{font-size:10px;padding:2px 7px}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
@@ -461,6 +490,21 @@
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21.5"/><line x1="8.5" y1="21.5" x2="15.5" y2="21.5"/></svg>
       <span>중계</span><i class="cast-led" aria-hidden="true"></i>
     </button>
+    <div class="bgm-bar" id="bgmBar" role="group" aria-label="배경음악" data-track="01">
+      <button type="button" class="bgm-btn" id="bgmToggle" aria-pressed="false" aria-label="배경음악 재생" title="배경음악 재생" onclick="bgmToggle()">
+        <svg class="ic-bplay" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>
+        <svg class="ic-bpause" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      </button>
+      <div class="bgm-tracks" role="group" aria-label="BGM 트랙 선택">
+        <button type="button" class="bgm-trk on" id="bgmTrk1" data-track="01" aria-pressed="true" title="01. Bidding Floor" onclick="bgmSetTrack(1)">01</button>
+        <button type="button" class="bgm-trk" id="bgmTrk2" data-track="02" aria-pressed="false" title="02. Final Gavel" onclick="bgmSetTrack(2)">02</button>
+      </div>
+      <input type="range" class="bgm-vol" id="bgmVol" min="0" max="100" step="5" value="60" aria-label="배경음악 볼륨" title="배경음악 볼륨" oninput="bgmSetVol(this.value)"/>
+      <button type="button" class="bgm-btn" id="bgmMute" aria-pressed="false" aria-label="음소거" title="음소거" onclick="bgmToggleMute()">
+        <svg class="ic-bvol" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <svg class="ic-bmute" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/></svg>
+      </button>
+    </div>
     <span class="role-tag" id="roleTag" hidden></span>
     <button class="hd-copy" id="hdCopy" type="button" onclick="copyShareLink()" hidden>링크 복사</button>
     <nav class="navs" id="siteNav" aria-label="주 메뉴">
@@ -585,10 +629,228 @@ function toast(msg){
 }
 
 /* ============================================================
-   경매 중계(해설 음성) — 아리 · 희(v3 하이텐션) · 겨울 3인 해설 팩 30개
-   · assets/auction/voice/*.mp3 + manifest.json (s2.1-pro-free, 약 0.70MB)
+   경매 BGM — 01. Bidding Floor · 02. Final Gavel (오리지널 2곡 · 96kbps 44.1kHz 스테레오 루프)
+   · 상단 미니 플레이어: 재생/일시정지 · 트랙(01/02) · 볼륨 · 음소거 (인라인 SVG)
+   · 기본 ON — localStorage sqgg_auc_bgm 에 명시적 "0" 일 때만 OFF · 클릭으로 켜고 끔 · sqgg_auc_bgm_track / sqgg_auc_bgm_vol 저장
+   · 해설(window.AUCTION_CAST) 재생 중에는 설정 볼륨의 35% 로 180ms 페이드 덕킹, 끝나면 100% 로 복원
+   · 자동재생이 차단(NotAllowedError)되면 토글은 ON(대기) 유지 — 첫 pointerdown/keydown 제스처에서 unlock·재생
+   ============================================================ */
+const BGM_TRACKS = [
+  { id: "01", file: "assets/auction/bgm_01.mp3", title: "01. Bidding Floor" },
+  { id: "02", file: "assets/auction/bgm_02.mp3", title: "02. Final Gavel" }
+];
+const BGM_LS_ON = "sqgg_auc_bgm";
+const BGM_LS_TRACK = "sqgg_auc_bgm_track";
+const BGM_LS_VOL = "sqgg_auc_bgm_vol";
+const BGM_DUCK_RATIO = 0.35;
+const BGM_RAMP_MS = 180;
+
+const BGM = {
+  idx: 0, vol: 60, muted: false,
+  on: true, playing: false, armed: false,
+  duckOn: false, ducked: false, currentVol: 0,
+  audio: null, rampTimer: null, seq: 0
+};
+
+function bgmLsGet(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+function bgmLsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+function bgmLoadPrefs(){
+  const tr = String(bgmLsGet(BGM_LS_TRACK, "01"));
+  BGM.idx = (tr === "02" || tr === "2") ? 1 : 0;
+  let v = parseInt(bgmLsGet(BGM_LS_VOL, "60"), 10);
+  if (isNaN(v)) v = 60;
+  BGM.vol = Math.max(0, Math.min(100, v));
+  // 기본 ON — 사용자가 명시적으로 "0" 을 저장한 경우만 OFF 로 존중한다
+  BGM.on = bgmLsGet(BGM_LS_ON, "1") !== "0";
+  BGM.armed = BGM.on;
+}
+function bgmTrack(){ return BGM_TRACKS[BGM.idx]; }
+function bgmTargetVol(){
+  const base = BGM.vol / 100;
+  return BGM.duckOn ? base * BGM_DUCK_RATIO : base;
+}
+function bgmAudio(){
+  if (BGM.audio) return BGM.audio;
+  const a = new Audio();
+  a.preload = "auto";
+  a.loop = true;
+  a.src = bgmTrack().file;
+  a.addEventListener("error", function () {
+    if (!a.getAttribute("src")) return;
+    BGM.on = false; BGM.playing = false; BGM.armed = false; BGM.ducked = false;
+    bgmLsSet(BGM_LS_ON, "0");
+    bgmSyncUI();
+  });
+  BGM.audio = a;
+  return a;
+}
+function bgmRamp(){
+  const a = BGM.audio;
+  const target = bgmTargetVol();
+  clearInterval(BGM.rampTimer);
+  BGM.rampTimer = null;
+  if (!a) { BGM.currentVol = target; return; }
+  const v0 = Number(BGM.currentVol) || 0;
+  if (Math.abs(v0 - target) < 0.002) {
+    try { a.volume = target; } catch (e) {}
+    BGM.currentVol = target;
+    return;
+  }
+  const t0 = Date.now();
+  BGM.rampTimer = setInterval(function () {
+    const k = Math.min(1, (Date.now() - t0) / BGM_RAMP_MS);
+    const v = v0 + (target - v0) * k;
+    try { a.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
+    BGM.currentVol = v;
+    if (k >= 1) {
+      clearInterval(BGM.rampTimer); BGM.rampTimer = null;
+      BGM.currentVol = target;
+      try { a.volume = target; } catch (e) {}
+    }
+  }, 20);
+}
+function bgmSetDuck(on){
+  const next = !!on;
+  if (BGM.duckOn === next) { bgmSyncUI(); return; }
+  BGM.duckOn = next;
+  BGM.ducked = next && BGM.playing;
+  bgmRamp();
+  bgmSyncUI();
+}
+function bgmSyncUI(){
+  const bar = document.getElementById("bgmBar");
+  if (!bar) return;
+  const t = bgmTrack();
+  bar.classList.toggle("on", BGM.on);
+  bar.classList.toggle("playing", BGM.playing);
+  bar.classList.toggle("armed", !!(BGM.on && BGM.armed && !BGM.playing));
+  bar.classList.toggle("ducked", BGM.ducked);
+  bar.setAttribute("data-track", t.id);
+  bar.title = t.title + (BGM.ducked ? " · 해설 중 자동으로 낮춤" : "");
+  const tg = document.getElementById("bgmToggle");
+  if (tg) {
+    tg.title = !BGM.on ? "배경음악 켜기" : (BGM.playing ? "배경음악 일시정지" : (BGM.armed ? "배경음악 재생 (탭하면 시작)" : "배경음악 일시정지"));
+    tg.setAttribute("aria-label", tg.title);
+    tg.setAttribute("aria-pressed", BGM.on ? "true" : "false");
+  }
+  const tr1 = document.getElementById("bgmTrk1");
+  const tr2 = document.getElementById("bgmTrk2");
+  if (tr1) { tr1.classList.toggle("on", BGM.idx === 0); tr1.setAttribute("aria-pressed", BGM.idx === 0 ? "true" : "false"); }
+  if (tr2) { tr2.classList.toggle("on", BGM.idx === 1); tr2.setAttribute("aria-pressed", BGM.idx === 1 ? "true" : "false"); }
+  const vol = document.getElementById("bgmVol");
+  if (vol && document.activeElement !== vol) vol.value = String(BGM.vol);
+  const mb = document.getElementById("bgmMute");
+  if (mb) {
+    mb.setAttribute("aria-pressed", BGM.muted ? "true" : "false");
+    mb.title = BGM.muted ? "음소거 해제" : "음소거";
+    mb.setAttribute("aria-label", mb.title);
+  }
+}
+function bgmApplyMute(){ if (BGM.audio) { try { BGM.audio.muted = BGM.muted; } catch (e) {} } }
+function bgmAttachSrc(){
+  const a = bgmAudio();
+  const file = bgmTrack().file;
+  if (a.getAttribute("src") !== file) {
+    a.src = file;
+    try { a.load(); } catch (e) {}
+  }
+  a.loop = true;
+  a.muted = BGM.muted;
+  BGM.currentVol = bgmTargetVol();
+  try { a.volume = BGM.currentVol; } catch (e) {}
+  return a;
+}
+function bgmPlay(){
+  const a = bgmAttachSrc();
+  const seq = ++BGM.seq;
+  BGM.playing = true; BGM.armed = false; BGM.ducked = BGM.duckOn;
+  let p = null;
+  try { p = a.play(); } catch (e) { p = null; }
+  if (p && p.catch) {
+    p.catch(function () {
+      if (seq !== BGM.seq || !BGM.on) return;
+      // 자동재생 차단(NotAllowedError) — 토글은 ON(대기) 유지, 첫 pointerdown/keydown 제스처에서 다시 재생한다
+      BGM.playing = false; BGM.ducked = false; BGM.armed = true;
+      bgmSyncUI();
+    });
+  } else if (!p) {
+    if (BGM.on) { BGM.playing = false; BGM.ducked = false; BGM.armed = true; }
+  }
+  bgmSyncUI();
+}
+function bgmPause(){
+  BGM.seq++;
+  if (BGM.audio) { try { BGM.audio.pause(); } catch (e) {} }
+  BGM.on = false; BGM.playing = false; BGM.armed = false; BGM.ducked = false;
+  bgmLsSet(BGM_LS_ON, "0");
+  bgmSyncUI();
+}
+function bgmToggle(){
+  if (!BGM.on) { BGM.on = true; bgmLsSet(BGM_LS_ON, "1"); bgmPlay(); return; }
+  if (BGM.playing) { bgmPause(); return; }
+  bgmPlay();   // ON(대기) 상태에서의 클릭 — 이 제스처로 재생을 시작한다
+}
+function bgmSetTrack(n){
+  const idx = (Number(n) === 2) ? 1 : 0;
+  if (idx === BGM.idx) { bgmSyncUI(); return; }
+  BGM.idx = idx;
+  bgmLsSet(BGM_LS_TRACK, bgmTrack().id);
+  if (BGM.audio) {
+    if (BGM.playing) bgmPlay();     // 재생 중이면 새 트랙을 이어서 재생
+    else bgmAttachSrc();            // 정지·대기 중이면 소스만 교체
+  }
+  bgmSyncUI();
+}
+function bgmSetVol(v){
+  let n = Math.round(Number(v));
+  if (!isFinite(n)) n = 0;
+  n = Math.max(0, Math.min(100, n));
+  BGM.vol = n;
+  bgmLsSet(BGM_LS_VOL, String(n));
+  if (n > 0 && BGM.muted) { BGM.muted = false; bgmApplyMute(); }
+  clearInterval(BGM.rampTimer); BGM.rampTimer = null;
+  const target = bgmTargetVol();
+  BGM.currentVol = target;
+  if (BGM.audio) { try { BGM.audio.volume = target; } catch (e) {} }
+  bgmSyncUI();
+}
+function bgmToggleMute(){
+  BGM.muted = !BGM.muted;
+  bgmApplyMute();
+  bgmSyncUI();
+}
+function bgmResumeOnGesture(){
+  if (!BGM.on || BGM.playing) return;
+  bgmPlay();   // ON(대기) — 첫 제스처로 잠금 해제·재생
+}
+// 첫 pointerdown/keydown 제스처에서 막혀 있던 BGM·중계 오디오를 함께 unlock 한다
+function audioGestureResume(e){
+  const t = e && e.target;
+  const inBgmToggle = !!(t && t.closest && t.closest("#bgmToggle"));
+  const inCastToggle = !!(t && t.closest && t.closest("#castToggle"));
+  if (!inBgmToggle) bgmResumeOnGesture();    // BGM 토글 자체 클릭은 bgmToggle() 이 판단한다
+  if (!inCastToggle) castResumeOnGesture();  // 중계 토글 자체 클릭은 toggleCast() 가 판단한다
+}
+function bgmInit(){
+  bgmLoadPrefs();
+  const vol = document.getElementById("bgmVol");
+  if (vol) {
+    vol.value = String(BGM.vol);
+    vol.addEventListener("input", function () { bgmSetVol(vol.value); });
+  }
+  document.addEventListener("pointerdown", audioGestureResume, true);
+  document.addEventListener("keydown", audioGestureResume, true);
+  bgmSyncUI();
+  if (BGM.on) bgmPlay();   // 기본 ON — 자동재생이 막히면 armed(대기) 로 두고 첫 제스처에 재생
+}
+
+/* ============================================================
+   경매 중계(해설 음성) — 아리 · 희(v3 하이텐션) · 겨울 3인 해설 팩 30개 + 후보 소개 15개(합 45)
+   · assets/auction/voice/*.mp3 + manifest.json (s2.1-pro-free, 약 1.21MB)
    · 상단 '중계' 토글(localStorage sqgg_auc_cast)이 켜져 있을 때만 재생한다
    · history 변화로 새 매물·입찰·낙찰·유찰을 감지하고, 카운트다운은 남은 시간 5초 이하에서 한 번 울린다
+   · 낙찰/유찰 뒤 다음 후보 대기 상태로 돌아오면 후보 소개(포지션 또는 범용 1줄 + 티어 1줄)를 1회 재생한다
+   · 재생 중에는 BGM 을 35% 로 자동 덕킹한다(bgmSetDuck)
    · 효과음 교체 슬롯: window.AUCTION_CUSTOM_SFX = { bid, sold, pass } — null 이면 요청 자체를 하지 않는다
    ============================================================ */
 window.AUCTION_CUSTOM_SFX = window.AUCTION_CUSTOM_SFX || { bid: null, sold: null, pass: null };
@@ -606,25 +868,32 @@ const CAST_PASS_POOL = ["auc_ari_pass_01", "auc_gyeoul_pass_01"];
 const CAST_CD_POOL = ["auc_ari_cd_01", "auc_gyeoul_cd_01"];
 const CAST_SIG = { pado500: "auc_sig_ari_pado_500", noeul: "auc_sig_hee_noeul_val" };
 const CAST_SOLD_HEE = { steal: "auc_hee_steal_01", over: "auc_hee_over_01" };
-const CAST_PRIO = { bid: 1, cd: 2, pt: 3, sig: 3, open: 3, sold: 3, pass: 3 };
+const CAST_INTRO_POS = { top: "auc_intro_pos_top", jg: "auc_intro_pos_jg", mid: "auc_intro_pos_mid", adc: "auc_intro_pos_adc", sup: "auc_intro_pos_sup" };
+const CAST_INTRO_TIER = { chall: "auc_intro_tier_chall", master: "auc_intro_tier_master", dia: "auc_intro_tier_dia", eme: "auc_intro_tier_eme", std: "auc_intro_tier_std" };
+const CAST_INTRO_GEN = ["auc_intro_gen_01", "auc_intro_gen_02", "auc_intro_gen_03", "auc_intro_gen_04", "auc_intro_gen_05"];
+const CAST_PRIO = { bid: 1, cd: 2, intro: 2, pt: 3, sig: 3, open: 3, sold: 3, pass: 3 };
 
 const CAST = {
   on: false, cur: null, queue: [], log: [], token: 0,
   rot: { open: 0, bid: 0, sold: 0, pass: 0, cd: 0 },
   lotSerial: 0, lotName: "", cdSerial: -1, lastId: "",
+  introKey: "", introGenRot: 0,
+  armed: false, resumeItem: null,
   histReady: false, histRoom: "", seen: null
 };
 
-function castLoadOn(){ try { return localStorage.getItem(CAST_LS_KEY) === "1"; } catch (e) { return false; } }
+// 기본 ON — 사용자가 명시적으로 "0" 을 저장한 경우만 OFF 로 존중한다
+function castLoadOn(){ try { return localStorage.getItem(CAST_LS_KEY) !== "0"; } catch (e) { return true; } }
 function castSaveOn(){ try { localStorage.setItem(CAST_LS_KEY, CAST.on ? "1" : "0"); } catch (e) {} }
 function castApplyBtn(){
   const btn = document.getElementById("castToggle");
   if (!btn) return;
   btn.classList.toggle("on", CAST.on);
+  btn.classList.toggle("armed", !!(CAST.on && CAST.armed));
   btn.setAttribute("aria-pressed", CAST.on ? "true" : "false");
-  btn.title = CAST.on ? "경매 중계 끄기" : "경매 중계 켜기";
+  btn.title = !CAST.on ? "경매 중계 켜기" : (CAST.armed ? "경매 중계 — 탭하면 해설 재생" : "경매 중계 끄기");
 }
-function castInit(){ CAST.on = castLoadOn(); castApplyBtn(); }
+function castInit(){ CAST.on = castLoadOn(); CAST.armed = false; CAST.resumeItem = null; castApplyBtn(); }
 function castNext(kind, pool){
   let idx = CAST.rot[kind] || 0;
   let id = pool[idx % pool.length];
@@ -648,6 +917,7 @@ function castCutCurrent(reason, fadeMs){
   const cur = CAST.cur;
   if (!cur) return;
   CAST.cur = null;
+  bgmSetDuck(false);
   if (cur.entry) cur.entry.end = reason;
   clearInterval(cur.volTimer);
   const a = cur.audio;
@@ -672,11 +942,14 @@ function castStartItem(item){
   try { a = new Audio(VOICE_BASE + item.id + ".mp3"); } catch (e) { a = null; }
   const cur = { item: item, audio: a, entry: entry, volTimer: null, token: ++CAST.token };
   CAST.cur = cur;
-  if (!a) { entry.end = "error"; CAST.cur = null; setTimeout(castPump, 0); return; }
+  CAST.armed = false;
+  CAST.resumeItem = null;
+  if (!a) { entry.end = "error"; CAST.cur = null; bgmSetDuck(false); setTimeout(castPump, 0); return; }
   a.preload = "auto";
   try { a.volume = 0; } catch (e) {}
-  a.onended = function () { if (CAST.cur === cur) { entry.end = "ended"; CAST.cur = null; castPump(); } };
-  a.onerror = function () { if (CAST.cur === cur) { entry.end = "error"; CAST.cur = null; castPump(); } };
+  a.onended = function () { if (CAST.cur === cur) { entry.end = "ended"; CAST.cur = null; bgmSetDuck(false); castPump(); } };
+  a.onerror = function () { if (CAST.cur === cur) { entry.end = "error"; CAST.cur = null; bgmSetDuck(false); castPump(); } };
+  bgmSetDuck(true);   // 해설 재생 중 BGM 35% 자동 덕킹
   const t0 = Date.now();
   cur.volTimer = setInterval(function () {
     if (CAST.cur !== cur) { clearInterval(cur.volTimer); return; }
@@ -686,13 +959,21 @@ function castStartItem(item){
   }, 25);
   let p = null;
   try { p = a.play(); } catch (e) { p = null; }
+  // 자동재생 차단(NotAllowedError 등) — 중계 ON(대기)은 유지하고 첫 제스처에서 이어서 재생한다
+  const onBlocked = function () {
+    if (CAST.cur !== cur) return;
+    clearInterval(cur.volTimer);
+    entry.end = "blocked";
+    CAST.cur = null;
+    bgmSetDuck(false);
+    CAST.armed = true;
+    CAST.resumeItem = item;
+    castApplyBtn();
+  };
   if (p && p.then) {
-    p.catch(function () {
-      // 자동재생 차단 등 — 콘솔 오류 없이 다음 멘트로 넘어간다
-      if (CAST.cur === cur) { clearInterval(cur.volTimer); entry.end = "blocked"; CAST.cur = null; castPump(); }
-    });
+    p.catch(onBlocked);
   } else if (!p) {
-    if (CAST.cur === cur) { clearInterval(cur.volTimer); entry.end = "blocked"; CAST.cur = null; castPump(); }
+    onBlocked();
   }
 }
 function castPump(){
@@ -704,7 +985,7 @@ function castPump(){
     return;
   }
 }
-function castEnqueue(kind, id){
+function castEnqueue(kind, id, forceQueue){
   if (!CAST.on || !id) return false;
   const prio = CAST_PRIO[kind] || 1;
   if (CAST.cur && CAST.cur.item.id === id && CAST.cur.item.kind === kind) return false;
@@ -714,8 +995,8 @@ function castEnqueue(kind, id){
   // 중요 이벤트(새 매물·낙찰·유찰)가 오면 대기 중인 잔멘트를 버린다
   if (prio >= 3) CAST.queue = CAST.queue.filter(function (q) { return q.prio >= 3; });
   const item = { kind: kind, id: id, prio: prio };
-  if (CAST.cur && prio < CAST.cur.item.prio) {
-    // 지금 나오는 멘트가 더 중요하면 끝날 때까지 기다린다
+  if (CAST.cur && (prio < CAST.cur.item.prio || (forceQueue && CAST.cur.item.kind === kind))) {
+    // 지금 나오는 멘트가 더 중요하면 끝날 때까지 기다린다 (후보 소개 2번째 줄은 앞 줄 뒤에 이어 붙인다)
     CAST.queue.push(item);
     if (CAST.queue.length > 4) CAST.queue = CAST.queue.slice(-4);
     return true;
@@ -726,10 +1007,41 @@ function castEnqueue(kind, id){
   castPump();
   return true;
 }
+function castIntroPosKey(pos){
+  const p = normPos(pos);
+  return p === "탑" ? "top" : p === "정글" ? "jg" : p === "미드" ? "mid" : p === "원딜" ? "adc" : p === "서폿" ? "sup" : "";
+}
+function castIntroTierKey(tier){
+  const s = String(tier || "").toLowerCase();
+  if (!s) return "std";
+  if (/챌린저|그마|그랜드마스터|chall|grandmaster/.test(s)) return "chall";
+  if (/마스터|master/.test(s)) return "master";
+  if (/다이아|dia/.test(s)) return "dia";
+  if (/에메랄드|eme/.test(s)) return "eme";
+  return "std";
+}
+// 낙찰/유찰 뒤 다음 후보 대기 상태: 남은 매물 1순위 후보의 소개 멘트(포지션 또는 범용 + 티어)를 1회 큐잉
+function castIntroNext(room){
+  if (!CAST.on || !room) return false;
+  if (room.status === "finished") return false;
+  const next = (room.players || [])[0] || null;
+  if (!next || !next.name) return false;
+  const posKey = castIntroPosKey(next.pos);
+  const tierKey = castIntroTierKey(next.tier);
+  const key = [CAST.lotSerial, next.name, posKey, tierKey].join("|");
+  if (CAST.introKey === key) return false;   // 같은 후보는 반복 렌더·폴링에서도 1회만
+  CAST.introKey = key;
+  const line1 = posKey ? CAST_INTRO_POS[posKey] : CAST_INTRO_GEN[(CAST.introGenRot++) % CAST_INTRO_GEN.length];
+  const line2 = CAST_INTRO_TIER[tierKey];
+  castEnqueue("intro", line1);
+  castEnqueue("intro", line2, true);
+  return true;
+}
 function castEventStart(name){
   CAST.lotSerial++;
   CAST.lotName = String(name || "");
   CAST.cdSerial = -1;
+  CAST.introKey = "";
   if (!CAST.on) return;
   if (CAST.lotName.indexOf("노을") >= 0) castEnqueue("sig", CAST_SIG.noeul);
   else castEnqueue("open", castNext("open", CAST_OPEN_POOL));
@@ -777,6 +1089,8 @@ function castSetOn(on){
   const next = !!on;
   if (next === CAST.on) { castApplyBtn(); return CAST.on; }
   CAST.on = next;
+  CAST.armed = false;
+  CAST.resumeItem = null;
   castSaveOn();
   castApplyBtn();
   if (CAST.on) {
@@ -788,14 +1102,44 @@ function castSetOn(on){
       CAST.lotName = String(r.current.name || "");
       if (CAST.lotName.indexOf("노을") >= 0) castEnqueue("sig", CAST_SIG.noeul);
       else castEnqueue("open", castNext("open", CAST_OPEN_POOL));
+    } else if (r && !r.current && r.status !== "finished" && (r.players || []).length) {
+      // 입찰 전 대기 상태 — 다음 후보 소개를 1회 재생
+      castIntroNext(r);
     }
   } else {
     CAST.queue = [];
+    CAST.introKey = "";
     castCutCurrent("off", 80);
   }
   return CAST.on;
 }
-function toggleCast(){ return castSetOn(!CAST.on); }
+// ON(대기) 상태에서 첫 제스처(또는 중계 토글 클릭) — 막혔던 해설을 이어서 재생한다
+function castResumePending(){
+  if (!CAST.on) return false;
+  CAST.armed = false;
+  const it = CAST.resumeItem;
+  CAST.resumeItem = null;
+  if (it) {
+    castEnqueue(it.kind, it.id);
+  } else {
+    const r = APP.room;
+    if (r && r.current && r.status === "live") {
+      const nm = String(r.current.name || "");
+      if (nm.indexOf("노을") >= 0) castEnqueue("sig", CAST_SIG.noeul);
+      else castEnqueue("open", castNext("open", CAST_OPEN_POOL));
+    }
+  }
+  castApplyBtn();
+  return CAST.on;
+}
+function castResumeOnGesture(){
+  if (!CAST.on || CAST.cur || !CAST.armed) return;
+  castResumePending();
+}
+function toggleCast(){
+  if (CAST.on && CAST.armed) return castResumePending();   // ON(대기) 중 클릭: 이 제스처로 재생 시작
+  return castSetOn(!CAST.on);
+}
 function castHistKey(h){
   if (!h || typeof h !== "object") return String(h);
   return [h.type || "", h.t != null ? h.t : (h.at != null ? h.at : ""), h.text || "", h.amount != null ? h.amount : "", h.team || "", h.player || ""].join("|");
@@ -843,8 +1187,10 @@ function castObserve(room){
       castEventBid(castAmountOf(h), nm);
     } else if (type === "sold") {
       castEventSold(castAmountOf(h));
+      castIntroNext(room);
     } else if (type === "passed") {
       castEventPass();
+      castIntroNext(room);
     } else if (type === "undo") {
       CAST.queue = [];
       castCutCurrent("skipped", 60);
@@ -2453,6 +2799,7 @@ function renderNotFound(msg){
 function boot(){
   APP.tab = "teams";
   castInit();
+  bgmInit();
   renderBanner();
   const rid = String(Q.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!rid) { APP.role = "entry"; render(); return; }
@@ -2492,12 +2839,33 @@ window.AUCTION_CAST = {
       log: CAST.log.map(function (e) { return { id: e.id, kind: e.kind, end: e.end }; }),
       lotSerial: CAST.lotSerial,
       cdSerial: CAST.cdSerial,
+      introKey: CAST.introKey,
+      introGenRot: CAST.introGenRot,
+      armed: CAST.armed,
+      resume: CAST.resumeItem ? CAST.resumeItem.id : null,
       sfx: Object.assign({}, window.AUCTION_CUSTOM_SFX || {})
     };
   },
   toggle: function () { return toggleCast(); },
   on: function () { return castSetOn(true); },
   off: function () { return castSetOn(false); }
+};
+/* BGM 테스트 핸들 — on=토글 ON 의사(대기 포함) · playing=실제 재생 · armed=자동재생 차단 대기 */
+window.AUCTION_BGM = {
+  get on() { return BGM.on; },
+  get playing() { return BGM.playing; },
+  get armed() { return BGM.armed; },
+  get track() { return bgmTrack().id; },
+  get baseVol() { return BGM.vol / 100; },
+  get currentVol() { return BGM.currentVol; },
+  get ducked() { return BGM.ducked; },
+  get muted() { return BGM.muted; },
+  get duckRatio() { return BGM_DUCK_RATIO; },
+  toggle: function () { bgmToggle(); return BGM.on; },
+  play: function () { bgmPlay(); return BGM.playing; },
+  pause: function () { bgmPause(); return BGM.on; },
+  setTrack: function (n) { bgmSetTrack(n); return bgmTrack().id; },
+  setVol: function (v) { bgmSetVol(v); return BGM.vol / 100; }
 };
 window.AUCTION = {
   state: function () {
