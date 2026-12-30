@@ -395,6 +395,17 @@ func _show(side: String, who: String, expr: String) -> void:
 		im.visible = true
 		s.enter = 1.0
 	im.texture = _crop_tex(p) if not (who in ["ari", "cat"]) else main.tex(p)
+	var anm := ""
+	if who == "ari":
+		anm = "vn_ari" if expr == "smile" else "vn_ari_%s" % expr
+	elif who == "cat":
+		anm = "vn_cat" if expr == "idle" else "vn_cat_%s" % ("flat" if expr == "sad" else expr)
+	elif who in ["ugeoji", "jelly", "parrot", "sinrin"]:
+		anm = "vn_%s" % who
+	if anm != "" and main.set_anim(im, anm, Rect2() if who in ["ari", "cat"] else Rect2(0, 0, 1, 0.6)):
+		pass
+	else:
+		main.clear_anim(im)
 	s.key = who
 	s.expr = expr
 

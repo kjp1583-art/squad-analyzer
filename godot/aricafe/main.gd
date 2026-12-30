@@ -128,6 +128,75 @@ func tex(path: String) -> Texture2D:
 		tex_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	return tex_cache[path]
 
+# ── 스탠딩 idle 애니메이션 (프레임 순환) ──
+var anim_cache := {}
+var anim_list := []
+func anim_frames(nm: String) -> Array:
+	if anim_cache.has(nm):
+		return anim_cache[nm]
+	var frames: Array = []
+	for i in 30:
+		var fp := "res://assets/anim/anim_%s/f_%02d.webp" % [nm, i + 1]
+		if ResourceLoader.exists(fp):
+			frames.append(tex(fp))
+	anim_cache[nm] = frames
+	return frames
+
+func set_anim(node: Object, nm: String, crop := Rect2()) -> bool:
+	if node == null or anim_frames(nm).is_empty():
+		return false
+	for e in anim_list:
+		if e.r.get_ref() == node:
+			e.nm = nm
+			e.crop = crop
+			_anim_apply(e)
+			return true
+	var e := {"r": weakref(node), "nm": nm, "crop": crop, "phase": randf() * 30.0}
+	anim_list.append(e)
+	_anim_apply(e)
+	return true
+
+func clear_anim(node: Object) -> void:
+	for i in range(anim_list.size() - 1, -1, -1):
+		if anim_list[i].r.get_ref() == node:
+			anim_list.remove_at(i)
+
+func _anim_apply(e: Dictionary) -> void:
+	var node: Object = e.r.get_ref()
+	if node == null:
+		return
+	var frames := anim_frames(e.nm)
+	if frames.is_empty():
+		return
+	var idx := int(now() * 5.0 + e.phase) % frames.size()
+	var t: Texture2D = frames[idx]
+	var crop: Rect2 = e.crop
+	if crop.size.x > 0.0:
+		var key := "crop|%s|%d|%s" % [e.nm, idx, str(crop)]
+		if not anim_cache.has(key):
+			var at := AtlasTexture.new()
+			at.atlas = t
+			at.region = Rect2(crop.position.x * t.get_width(), crop.position.y * t.get_height(), crop.size.x * t.get_width(), crop.size.y * t.get_height())
+			anim_cache[key] = at
+		t = anim_cache[key]
+	if node is TextureButton:
+		(node as TextureButton).texture_normal = t
+	elif node is TextureRect:
+		(node as TextureRect).texture = t
+
+func _anim_tick() -> void:
+	if big_ari != null:
+		var anm := "vn_ari" if ari_expr == "smile" else "vn_ari_%s" % ari_expr
+		set_anim(big_ari, anm, Rect2() if lay == "B" else Rect2(0.0625, 0, 0.875, 0.667))
+	if cat_btn != null:
+		set_anim(cat_btn, "vn_cat" if cat_face == "" else "vn_cat_%s" % cat_face)
+	for i in range(anim_list.size() - 1, -1, -1):
+		var e: Dictionary = anim_list[i]
+		if e.r.get_ref() == null:
+			anim_list.remove_at(i)
+		else:
+			_anim_apply(e)
+
 func pick(a: Array):
 	return a[rng.randi() % a.size()]
 
@@ -936,6 +1005,7 @@ func _build() -> void:
 	cbd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cat_block.add_child(cbd)
 	var cbi := _img("res://assets/img/vn_cat_flat.webp")
+	set_anim(cbi, "vn_cat_flat")
 	cbi.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cat_block.add_child(cbi)
 	cat_block.set_meta("img", cbi)
@@ -1097,6 +1167,7 @@ func _show_title() -> void:
 	v.add_theme_constant_override("separation", 16)
 	overlay.add_child(v)
 	var ari := _img("res://assets/img/vn_ari_laugh.webp")
+	set_anim(ari, "vn_ari_laugh")
 	ari.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(ari)
 	var t := _lbl("두근두근! 아리의 카페 챌린지", 42, INK)
@@ -1272,6 +1343,7 @@ func _boss_intro() -> void:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 14)
 	var im := _img("res://assets/img/vn_%s.webp" % c.boss, 200, 280)
+	set_anim(im, "vn_%s" % c.boss)
 	hb.add_child(im)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1626,6 +1698,7 @@ func _next_customer(first := false) -> void:
 	_render_hud()
 
 func _process(delta: float) -> void:
+	_anim_tick()
 	# 내 확인용(--tamptest): 공정 버튼을 실제 입력으로 0.6초 꾹 눌렀다 떼서 세기·구간이 반영되는지 본다
 	if "--tamptest" in OS.get_cmdline_user_args() and screen == "day" and cur != null and _prep_can() and not vn.is_open and not has_meta("tamptest"):
 		set_meta("tamptest", 1)
@@ -2770,7 +2843,9 @@ func _show_trial() -> void:
 	var c := chapter()
 	var v := _card()
 	v.add_child(_center(_lbl("보스 시식", 24, ACC)))
-	v.add_child(_center(_img("res://assets/img/vn_%s.webp" % c.boss, 0, 300)))
+	var trial_im := _img("res://assets/img/vn_%s.webp" % c.boss, 0, 300)
+	set_anim(trial_im, "vn_%s" % c.boss)
+	v.add_child(_center(trial_im))
 	v.add_child(_center(_lbl(c.bn, 34)))
 	v.add_child(_center(_lbl("「%s」" % c.menu, 24, INK, false)))
 	var tags := HBoxContainer.new()

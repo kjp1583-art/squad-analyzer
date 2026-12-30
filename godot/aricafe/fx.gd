@@ -196,6 +196,7 @@ func boss_cutin(boss_id: String, name: String, menu: String, done: Callable) -> 
 	var W: float = main.size.x
 	var H: float = main.size.y
 	var img: TextureRect = main._img("res://assets/img/vn_%s.webp" % boss_id)
+	main.set_anim(img, "vn_%s" % boss_id)
 	var nm: Label = main._lbl(name, 54, Color.WHITE)
 	nm.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	nm.add_theme_constant_override("outline_size", 12)
