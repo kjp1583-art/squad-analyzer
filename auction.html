@@ -474,6 +474,7 @@
 const DEFAULT_API = "https://hth3thmujs.apps.bot-hosting.cloud";
 const LS_PREFIX = "sgg_auction_room_v1_";
 const TOK_PREFIX = "sgg_auction_tokens_v1_";
+const META_PREFIX = "sgg_auction_meta_v1_";
 const Q = new URLSearchParams(location.search);
 const FORCE_DEMO = Q.get("demo") === "1";
 const API_OVERRIDE = (Q.get("api") || "").trim();
@@ -618,6 +619,17 @@ function writeLocal(room){
 }
 function rememberTokens(roomId, hostToken, caps){
   try { localStorage.setItem(TOK_PREFIX + roomId, JSON.stringify({ hostToken: hostToken, caps: caps || null })); } catch (e) {}
+}
+function rememberMeta(roomId, players){
+  // 봇 API 스냅샷은 name/pos/tier 만 돌려주므로, 방을 만든 브라우저에 모스트 챔프·한마디를 기억해 두고 표시에 합친다
+  try {
+    const m = {};
+    (players || []).forEach(function (p) { if (p && p.name && (p.champ || p.comment)) m[p.name] = { champ: p.champ || "", comment: p.comment || "" }; });
+    if (Object.keys(m).length) localStorage.setItem(META_PREFIX + roomId, JSON.stringify(m));
+  } catch (e) {}
+}
+function readMeta(roomId){
+  try { return JSON.parse(localStorage.getItem(META_PREFIX + roomId) || "null") || {}; } catch (e) { return {}; }
 }
 function captainTokenOf(teamId){
   const ids = String(teamId);
@@ -886,6 +898,18 @@ function adaptApiState(raw){
   let endsAt = d.endsAt != null ? Number(d.endsAt) : curEnds;
   if (endsAt != null && Number.isNaN(endsAt)) endsAt = null;
   const numOrNull = function (v) { if (v == null) return null; const n = Number(v); return Number.isNaN(n) ? null : n; };
+  const meta = readMeta(roomId);
+  if (Object.keys(meta).length) {
+    const withMeta = function (p) {
+      const m = p && meta[p.name];
+      if (m) { if (!p.champ && m.champ) p.champ = m.champ; if (!p.comment && m.comment) p.comment = m.comment; }
+      return p;
+    };
+    teams.forEach(function (t) { t.players.forEach(withMeta); });
+    if (current) withMeta(current);
+    passed.forEach(withMeta);
+    remaining.forEach(withMeta);
+  }
   return {
     v: 1, roomId: roomId,
     name: String(d.name || "경매 방"),
@@ -2110,6 +2134,7 @@ async function submitCreate(){
   const got = extractCreate(res);
   if (got) {
     rememberTokens(got.roomId, got.hostToken, got.caps);
+    rememberMeta(got.roomId, payload.players);
     const q = new URLSearchParams();
     q.set("room", got.roomId); q.set("host", got.hostToken);
     if (API_OVERRIDE) q.set("api", API_OVERRIDE);
