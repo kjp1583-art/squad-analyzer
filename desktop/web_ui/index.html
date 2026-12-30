@@ -147,13 +147,14 @@
       <button class="memo-open" id="memoShow" type="button" hidden>🗒 메모 열기</button>
 
       <div class="side-stack">
-        <!-- 🎨 [아리 요청 129] 오른쪽 패널 탭 3개 — 대기실 인원 리스트 / 시너지 정보 / 고스트밴픽왕 -->
-        <div class="side-tabs three" id="sideTabs" role="tablist" aria-label="오른쪽 패널 보기">
-          <!-- [14차 id 213-2] 첫 화면 기본 탭 = 대기실 인원 리스트(일반) / 고스트밴픽왕(스해분PRO) -->
-          <button class="side-tab on" type="button" data-view="lobby" role="tab" aria-selected="true">대기실 인원 리스트</button>
-          <button class="side-tab" type="button" data-view="synergy" role="tab" aria-selected="false">시너지 정보</button>
-          <!-- 👻 [2026-12-17 아리 id 163] 고스트밴픽왕 — 스해분PRO 유료 탭(금색 강조) -->
-          <button class="side-tab tab-ghost" type="button" data-view="ghost" role="tab" aria-selected="false"><span class="tg-ghost" aria-hidden="true">👻</span> 고스트밴픽왕</button>
+        <!-- [v84.46.03b FixCode-0160] 오른쪽 패널 상위 탭 4개 컴팩트 — 대기실 / 시너지 / 검색 / 스해분PRO -->
+        <div class="side-tabs four" id="sideTabs" role="tablist" aria-label="오른쪽 패널 보기">
+          <!-- [14차 id 213-2] 첫 화면 기본 탭 = 대기실(일반) / 스해분PRO(권한자) -->
+          <button class="side-tab on" type="button" data-view="lobby" role="tab" aria-selected="true">대기실</button>
+          <button class="side-tab" type="button" data-view="synergy" role="tab" aria-selected="false">시너지</button>
+          <button class="side-tab" type="button" data-view="search" role="tab" aria-selected="false">검색</button>
+          <!-- 👻 [2026-12-17 아리 id 163] 스해분PRO 유료 탭(금색 강조) -->
+          <button class="side-tab tab-ghost" type="button" data-view="ghost" role="tab" aria-selected="false"><span class="tg-ghost" aria-hidden="true">👻</span> 스해분PRO</button>
         </div>
 
         <!-- 🎨 [아리 요청 129] 대기실 인원 리스트 뷰 (+ 하단 6지표 육각형 레이더) -->
@@ -481,9 +482,9 @@
       <section class="set-block" data-set-tab="display">
         <h3>시작 시 오른쪽 화면 탭</h3>
         <div class="segmented small wrap" id="startTabSeg">
-          <button data-start="lobby">대기실 인원 리스트</button>
-          <button data-start="synergy">시너지 정보</button>
-          <button data-start="ghost">고스트밴픽왕</button>
+          <button data-start="lobby">대기실</button>
+          <button data-start="synergy">시너지</button>
+          <button data-start="ghost">스해분PRO</button>
           <button data-start="memo">메모</button>
           <button data-start="none">없음(닫힘)</button>
         </div>
