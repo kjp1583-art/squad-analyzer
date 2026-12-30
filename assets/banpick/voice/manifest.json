@@ -1,7 +1,7 @@
 {
   "model": "s2.1-pro-free",
   "hee_preset": "v3_hype",
-  "count": 79,
+  "count": 103,
   "items": [
     {
       "id": "ari_open_01",
@@ -14,10 +14,10 @@
     {
       "id": "ari_open_02",
       "speaker": "ari",
-      "text": "멸망전 밴픽 무대, 열렸습니다! 블루팀부터 들어갑니다!",
+      "text": "오늘의 밴픽 무대, 열렸습니다! 블루팀부터 들어갑니다!",
       "kind": "generic",
       "file": "ari_open_02.mp3",
-      "bytes": 37994
+      "bytes": 31064
     },
     {
       "id": "hee_open_01",
@@ -646,7 +646,225 @@
       "kind": "close",
       "file": "close_start_s5.mp3",
       "bytes": 34154
+    },
+    {
+      "id": "pick_tank_1",
+      "speaker": "hee",
+      "role": "tank",
+      "text": "앞라인이랑 이니시를 먼저 챙기면서 조합의 중심을 아주 든든하게 잡아 둡니다!",
+      "kind": "role_pick",
+      "file": "pick_tank_1.mp3",
+      "bytes": 39666
+    },
+    {
+      "id": "pick_tank_2",
+      "speaker": "gyeoul",
+      "role": "tank",
+      "text": "든든한 탱커로 시간이 흐르면 웃을 수 있는 공식을 펼치려는 모습이네요.",
+      "kind": "role_pick",
+      "file": "pick_tank_2.mp3",
+      "bytes": 32317
+    },
+    {
+      "id": "pick_tank_3",
+      "speaker": "ari",
+      "role": "tank",
+      "text": "교전에서 먼저 몸을 대 줄 핵심 앞라인 카드가 나왔습니다!",
+      "kind": "role_pick",
+      "file": "pick_tank_3.mp3",
+      "bytes": 27093
+    },
+    {
+      "id": "pick_fighter_1",
+      "speaker": "hee",
+      "role": "fighter",
+      "text": "상체 교전이랑 사이드 힘을 확실히 챙기는 공격적인 브루저 픽이에요!",
+      "kind": "role_pick",
+      "file": "pick_fighter_1.mp3",
+      "bytes": 30680
+    },
+    {
+      "id": "pick_fighter_2",
+      "speaker": "gyeoul",
+      "role": "fighter",
+      "text": "주도권을 쥐고 강가 싸움과 2대2 교전에서 먼저 치고 나가겠다는 그림입니다.",
+      "kind": "role_pick",
+      "file": "pick_fighter_2.mp3",
+      "bytes": 37751
+    },
+    {
+      "id": "pick_fighter_3",
+      "speaker": "ari",
+      "role": "fighter",
+      "text": "기세 싸움에서 밀리지 않을 단단한 전사 카드를 꺼내 들었습니다!",
+      "kind": "role_pick",
+      "file": "pick_fighter_3.mp3",
+      "bytes": 27720
+    },
+    {
+      "id": "pick_assassin_1",
+      "speaker": "hee",
+      "role": "assassin",
+      "text": "뒷라인 물기랑 사이드 압박에 힘을 실은 매서운 카드! 초반에 흐름을 터뜨려야 해요!",
+      "kind": "role_pick",
+      "file": "pick_assassin_1.mp3",
+      "bytes": 40711
+    },
+    {
+      "id": "pick_assassin_2",
+      "speaker": "gyeoul",
+      "role": "assassin",
+      "text": "초반 스노우볼과 변수 창출로 상대를 흔들겠다는 노림수가 뚜렷합니다.",
+      "kind": "role_pick",
+      "file": "pick_assassin_2.mp3",
+      "bytes": 32944
+    },
+    {
+      "id": "pick_assassin_3",
+      "speaker": "ari",
+      "role": "assassin",
+      "text": "상대 딜러진에 큰 부담을 줄 암살자 카드가 등장했습니다!",
+      "kind": "role_pick",
+      "file": "pick_assassin_3.mp3",
+      "bytes": 28556
+    },
+    {
+      "id": "pick_mage_1",
+      "speaker": "hee",
+      "role": "mage",
+      "text": "대치 구도에서 팔이 길고 지역 장악력이 좋아서, 상대가 들어오기 정말 까다로워요!",
+      "kind": "role_pick",
+      "file": "pick_mage_1.mp3",
+      "bytes": 36949
+    },
+    {
+      "id": "pick_mage_2",
+      "speaker": "gyeoul",
+      "role": "mage",
+      "text": "스탠딩 메이지로 라인전을 안정적으로 풀고 중반 한타 화력을 채워 주네요.",
+      "kind": "role_pick",
+      "file": "pick_mage_2.mp3",
+      "bytes": 31481
+    },
+    {
+      "id": "pick_mage_3",
+      "speaker": "ari",
+      "role": "mage",
+      "text": "한타 광역 딜과 시야 압박을 책임질 핵심 메이지가 올라왔습니다!",
+      "kind": "role_pick",
+      "file": "pick_mage_3.mp3",
+      "bytes": 32944
+    },
+    {
+      "id": "pick_marksman_1",
+      "speaker": "hee",
+      "role": "marksman",
+      "text": "라인전은 조금 버티더라도 중후반 화력이랑 밸류를 확실히 챙겨 가는 선택이에요!",
+      "kind": "role_pick",
+      "file": "pick_marksman_1.mp3",
+      "bytes": 39875
+    },
+    {
+      "id": "pick_marksman_2",
+      "speaker": "gyeoul",
+      "role": "marksman",
+      "text": "상대의 이니시를 받아치며 끝까지 딜을 넣을 수 있는 핵심 캐리 카드입니다.",
+      "kind": "role_pick",
+      "file": "pick_marksman_2.mp3",
+      "bytes": 33989
+    },
+    {
+      "id": "pick_marksman_3",
+      "speaker": "ari",
+      "role": "marksman",
+      "text": "팀의 후반 화력을 책임질 원거리 딜러가 확정됐습니다!",
+      "kind": "role_pick",
+      "file": "pick_marksman_3.mp3",
+      "bytes": 26675
+    },
+    {
+      "id": "pick_support_1",
+      "speaker": "hee",
+      "role": "support",
+      "text": "상대 돌진을 받아치는 데 딱 좋은 카드로, 한타 단계 변수를 크게 만들어 줄 수 있어요!",
+      "kind": "role_pick",
+      "file": "pick_support_1.mp3",
+      "bytes": 38412
+    },
+    {
+      "id": "pick_support_2",
+      "speaker": "gyeoul",
+      "role": "support",
+      "text": "서포터의 발을 풀어서 강가 교전과 시야 싸움을 주도하려는 의도가 보이네요.",
+      "kind": "role_pick",
+      "file": "pick_support_2.mp3",
+      "bytes": 32944
+    },
+    {
+      "id": "pick_support_3",
+      "speaker": "ari",
+      "role": "support",
+      "text": "바텀 주도권과 조합 완성도를 끌어올릴 서포터 픽입니다!",
+      "kind": "role_pick",
+      "file": "pick_support_3.mp3",
+      "bytes": 28138
+    },
+    {
+      "id": "ban_tank",
+      "speaker": "gyeoul",
+      "role": "tank",
+      "text": "앞라인과 이니시를 열 수 있는 까다로운 탱커 카드를 먼저 지워 줍니다.",
+      "kind": "role_ban",
+      "file": "ban_tank.mp3",
+      "bytes": 31064
+    },
+    {
+      "id": "ban_fighter",
+      "speaker": "hee",
+      "role": "fighter",
+      "text": "상체 주도권 싸움에서 부담스러운 브루저를 바로 잘라 내네요!",
+      "kind": "role_ban",
+      "file": "ban_fighter.mp3",
+      "bytes": 27754
+    },
+    {
+      "id": "ban_assassin",
+      "speaker": "ari",
+      "role": "assassin",
+      "text": "상대 핵심 변수, 날카로운 진입 카드를 미리 차단합니다!",
+      "kind": "role_ban",
+      "file": "ban_assassin.mp3",
+      "bytes": 30019
+    },
+    {
+      "id": "ban_mage",
+      "speaker": "gyeoul",
+      "role": "mage",
+      "text": "대치 구도와 지역 장악에서 거슬리는 메이지를 깔끔하게 커트했어요.",
+      "kind": "role_ban",
+      "file": "ban_mage.mp3",
+      "bytes": 30019
+    },
+    {
+      "id": "ban_marksman",
+      "speaker": "hee",
+      "role": "marksman",
+      "text": "상대 후반 화력과 바텀 안정화 플랜을 아예 지워 버리는 밴이죠!",
+      "kind": "role_ban",
+      "file": "ban_marksman.mp3",
+      "bytes": 29844
+    },
+    {
+      "id": "ban_support",
+      "speaker": "gyeoul",
+      "role": "support",
+      "text": "바텀 시너지 파츠가 완성되지 못하게 핵심 서포터부터 잘라 냅니다.",
+      "kind": "role_ban",
+      "file": "ban_support.mp3",
+      "bytes": 33989
     }
   ],
-  "close_count": 13
+  "close_count": 13,
+  "role_pick_count": 18,
+  "role_ban_count": 6
 }

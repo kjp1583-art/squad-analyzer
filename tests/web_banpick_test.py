@@ -21,7 +21,7 @@
   O BGM 플레이어 — 상단 HUD 내장(이전·재생/일시정지·다음·곡명·볼륨·음소거·인라인 SVG·이모지 0) · 기본 준비 상태
                 · 재생/트랙/볼륨 localStorage 저장 · 곡 끝 → 다음 곡 루프 · PICK 2 진입 시 재생 중이면 Final Lock 자동 전환
                 · 일시정지 상태면 방해 금지 · 새로고침 복원
-  P 3인 중계석 — HUD '중계' 토글(인라인 SVG·이모지 0·sqgg_bp_cast 저장) · manifest 79개(범용 60·시그니처 6·마무리 13)
+  P 3인 중계석 — HUD '중계' 토글(인라인 SVG·이모지 0·sqgg_bp_cast 저장) · manifest 103개(범용 60·시그니처 6·마무리 13·역할군 24)
                 · open/ban1/pick1/ban2/pick2/last/noban/urgent/fearless/done 상황 매칭 · 같은 멘트 연속 중복 0
                 · 시그니처 콜(파도+르블랑·노을+아리·바람+리신/징크스) 우선 재생 · BGM 자동 덕킹 35% → 종료 후 원복
                 · 효과음 교체 슬롯(HEAD 200 → mp3 재생 / 미설정·404 → 무음 폴백, 기본 요청 0건) · 1280·1600·390 레이아웃
@@ -34,6 +34,10 @@
                 · 페이로드(팀명·세트·analyst=closePlan 기준·픽·밴·mode:close) · 성공(template+fish·llm+fish) 시
                   data:audio/mpeg 로 ari → analyst → ari 3단 재생 + 완료 카드 자막(LIVE → 줄별 활성 → END) + BGM 35% 덕킹→복원
                 · template_only·429·세그먼트 누락·타임아웃·지연 응답(되돌리기) → 조용히 로컬 0원 3단 마무리 폴백 (토스트·스크립트 오류 0)
+  T 역할군별 LCK 해설 — 각 밴·픽 턴에 선택한 챔피언의 DDragon tags → 6역할(탱커·전사·암살자·메이지·원딜·서포터) 매칭
+                · 픽 = pick_{role}_1~3 (직전 클립·연속 같은 화자 회피, 시그니처 콜 우선) · 밴 = ban_{role} (연속 동일 클립은 일반 밴 풀 폴백)
+                · manifest kind role_pick 18·role_ban 6 · window.BANPICK.cast.lastRole/roleOf/rolePools 디버그 노출
+                · '멸' + '망전' 문자열 0건 (banpick.html·manifest.json·이 테스트) · ari_open_02 = '오늘의 밴픽 무대...' 재생성
 """
 import base64
 import json
@@ -266,7 +270,7 @@ def play_set(pg, n=20):
 
 def cast_state(pg):
     return pg.evaluate("""() => { const c = BANPICK.cast; const a = BANPICK.bgm.audio(); return {
-      on: c.enabled(), loaded: c.loaded(), count: c.count(), sig: c.sigCount(), pools: c.poolCounts(),
+      on: c.enabled(), loaded: c.loaded(), count: c.count(), sig: c.sigCount(), pools: c.poolCounts(), rolePools: c.rolePools(), lastRole: c.lastRole(),
       playing: c.playing(), cur: c.current(), id: c.currentId(), last: c.lastId(), queue: c.queue(), duck: c.duck(),
       armed: c.armed(), blocked: c.blocked(),
       status: c.commentary().status,
@@ -1116,7 +1120,9 @@ def main():
             ok(p0["inHud"] and p0["svg"] >= 1 and p0["img"] == 0 and "중계" in p0["text"], "상단 HUD BGM 바 옆 '중계' 토글 · 인라인 SVG (이미지 0)")
             ok(p0["sameRow"] and 0 <= p0["gap"] <= 16, "중계 토글이 BGM 바 바로 옆 같은 줄 (%dpx 간격)" % p0["gap"])
             ok(p0["left"] >= 0 and p0["right"] <= p0["vw"] and p0["top"] >= 0 and p0["bottom"] <= 46, "1600 중계 토글 화면 안 (%d~%d)" % (p0["left"], p0["right"]))
-            ok(st0["loaded"] and st0["count"] == 79 and st0["sig"] == 6, "manifest 로드 — 해설 79개(범용 60 · 시그니처 6 · 마무리 13)")
+            ok(st0["loaded"] and st0["count"] == 103 and st0["sig"] == 6, "manifest 로드 — 해설 103개(범용 60 · 시그니처 6 · 마무리 13 · 역할군 24)")
+            ok(st0["rolePools"] == {"pick": {"tank": 3, "fighter": 3, "assassin": 3, "mage": 3, "marksman": 3, "support": 3}, "ban": {"tank": 1, "fighter": 1, "assassin": 1, "mage": 1, "marksman": 1, "support": 1}},
+               "역할군 풀 — 픽 6역할×3 · 밴 6역할×1 (%s)" % st0["rolePools"])
             ok(st0["pools"] == {"open": 6, "ban1": 9, "pick1": 9, "ban2": 6, "pick2": 6, "last": 6, "noban": 3, "urgent": 3, "fearless": 6, "done": 6},
                "상황별 풀 10종 개수 일치 · 마무리 13개는 풀과 분리 (%s)" % st0["pools"])
             ok(st0["on"] is False and st0["pressed"] == "false" and st0["ls"] == "0" and st0["playing"] is False, "명시적 0 저장 시 OFF — 자동재생 없음")
@@ -1193,7 +1199,7 @@ def main():
             pgp.close()
             ctxp.close()
 
-            # ── P-2 20턴 전체 상황 매칭 + 시그니처 콜(파도+르블랑) ────────────
+            # ── P-2 20턴 전체 매칭 — 역할군별 밴·픽 해설 + 시그니처 우선(파도+르블랑) ────────────
             ctxq = new_ctx(b, viewport={"width": 1600, "height": 900})
             ctxq.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
             pgq, qerrs = open_page(ctxq, url)
@@ -1209,38 +1215,59 @@ def main():
             pgq.press("#redName", "Tab")
             pgq.wait_for_timeout(100)
             seq_cues = []
-            def q_place(cid, expect_cue, expect_pat):
+            last_role_box = {"v": None}
+            def q_place(cid, expect_cue, expect_pat, role=None):
                 cast_place(pgq, cid)
                 c = cast_state(pgq)
                 seq_cues.append((cid, c["cur"]["cue"] if c["cur"] else None, c["id"]))
-                ok(c["cur"] is not None and c["cur"]["cue"] == expect_cue and re.search(expect_pat, c["id"] or "") is not None,
-                   "%s → %s 멘트 (%s)" % (cid, expect_cue, c["id"]))
+                cond = c["cur"] is not None and c["cur"]["cue"] == expect_cue and re.search(expect_pat, c["id"] or "") is not None
+                if role:
+                    lr = c["lastRole"] or {}
+                    cond = cond and c["cur"].get("role") == role and lr.get("role") == role and lr.get("id") == c["id"] and lr.get("kind") == expect_cue
+                    last_role_box["v"] = lr
+                ok(cond, "%s → %s · 역할 %s 멘트 (%s · 화자 %s)" % (cid, expect_cue, role or "-", c["id"], (c["cur"] or {}).get("speaker")))
                 cast_finish(pgq)
                 cast_wait(pgq, "() => !BANPICK.cast.playing()", 1500)
-            q_place("Aatrox", "ban1", r"_ban1_")
+            q_place("Shen", "role_ban", r"^ban_tank$", "tank")
             pgq.click("#noBanBtn")
             pgq.wait_for_timeout(180)
             cb = cast_state(pgq)
             ok(cb["cur"] and cb["cur"]["cue"] == "noban" and "_noban_" in (cb["id"] or ""), "밴 없음 → noban 멘트 (%s)" % cb["id"])
             cast_finish(pgq)
             cast_wait(pgq, "() => !BANPICK.cast.playing()", 1500)
-            for cid in ["Ahri", "Jinx", "Lulu", "Zed"]:
-                q_place(cid, "ban1", r"_ban1_")
-            # 1차 픽 — 블루 '파도' 팀이 르블랑 → 시그니처 우선
+            q_place("Aatrox", "role_ban", r"^ban_fighter$", "fighter")
+            q_place("Zed", "role_ban", r"^ban_assassin$", "assassin")
+            q_place("Syndra", "role_ban", r"^ban_mage$", "mage")
+            q_place("Jinx", "role_ban", r"^ban_marksman$", "marksman")
+            # 1차 픽 — 블루 '파도' 팀이 르블랑 → 시그니처 우선(역할군보다 앞)
             q_place("Leblanc", "sig", r"^sig_.*pado_leblanc$")
-            for cid in ["Viego", "Nami", "Jax", "Darius", "Ashe"]:
-                q_place(cid, "pick1", r"_pick1_")
-            for cid in ["Gwen", "Olaf", "Sett", "Shen"]:
-                q_place(cid, "ban2", r"_ban2_")
-            for cid in ["Yone", "Syndra"]:
-                q_place(cid, "pick2", r"_pick2_")
-            q_place("Aurora", "last", r"_last_")
-            cast_place(pgq, "Ambessa")
-            cast_wait(pgq, "() => BANPICK.cast.commentary().status === 'fallback' && BANPICK.cast.queueIds().length === 3", 1500)
+            q_place("Gwen", "role_pick", r"^pick_fighter_\d$", "fighter")
+            q_place("Akali", "role_pick", r"^pick_assassin_\d$", "assassin")
+            q_place("Anivia", "role_pick", r"^pick_mage_\d$", "mage")
+            q_place("Caitlyn", "role_pick", r"^pick_marksman_\d$", "marksman")
+            q_place("Nami", "role_pick", r"^pick_support_\d$", "support")
+            q_place("Rammus", "role_ban", r"^ban_tank$", "tank")
+            q_place("Jax", "role_ban", r"^ban_fighter$", "fighter")
+            q_place("Draven", "role_ban", r"^ban_marksman$", "marksman")
+            q_place("Talon", "role_ban", r"^ban_assassin$", "assassin")
+            q_place("Sejuani", "role_pick", r"^pick_tank_\d$", "tank")
+            q_place("Kled", "role_pick", r"^pick_fighter_\d$", "fighter")
+            q_place("Veigar", "role_pick", r"^pick_mage_\d$", "mage")
+            # 마지막 20번째 픽 — 재생 중에 완료(done)가 걸려 3단 마무리 큐가 대기한다
+            cast_place(pgq, "Sivir")
             cf = cast_state(pgq)
+            lr4 = cf["lastRole"] or {}
+            ok(cf["cur"] is not None and cf["cur"]["cue"] == "role_pick" and re.search(r"^pick_marksman_\d$", cf["id"] or "") is not None
+               and cf["cur"].get("role") == "marksman" and lr4.get("id") == cf["id"] and lr4.get("role") == "marksman",
+               "Sivir → role_pick · 역할 marksman 멘트 (%s · 화자 %s)" % (cf["id"], (cf["cur"] or {}).get("speaker")))
+            seq_cues.append(("Sivir", cf["cur"]["cue"] if cf["cur"] else None, cf["id"]))
+            cast_wait(pgq, "() => BANPICK.cast.commentary().status === 'fallback' && BANPICK.cast.queueIds().length === 3", 1500)
             planq = pgq.evaluate("() => BANPICK.cast.closePlan()")
-            ok(cf["cur"]["cue"] == "last" and cf["queue"] == ["close_ask", "close_comp", "close_start"],
-               "마지막 5픽 → last 재생 + 3단 마무리 큐 대기 (%s)" % cf["queue"])
+            ok(cf["cur"]["cue"] == "role_pick" and re.search(r"^pick_marksman_\d$", cf["id"] or "") is not None and cf["queue"] == ["close_ask", "close_comp", "close_start"],
+               "마지막 5픽 → 역할군(원딜) 픽 멘트 + 3단 마무리 큐 대기 (%s · %s)" % (cf["id"], cf["queue"]))
+            placed_ids = [x[2] for x in seq_cues if x[2]]
+            ok(all(placed_ids[i] != placed_ids[i + 1] for i in range(len(placed_ids) - 1)),
+               "20턴 연속 재생 — 같은 클립 연속 중복 0 (%d개)" % len(placed_ids))
             ok(pgq.evaluate("() => BANPICK.cast.commentary().status") == "fallback" and pgq.evaluate("() => document.querySelector('#resLive').hidden"),
                "프록시 template_only(기본 목) → 조용한 로컬 폴백 · 자막 숨김")
             ok(pgq.evaluate("() => BANPICK.cast.queueIds()") == [planq["askId"], planq["compId"], planq["startId"]],
@@ -1279,7 +1306,8 @@ def main():
             cast_wait(pgr, "() => !BANPICK.cast.playing()", 1500)
             cast_place(pgr, "Ahri")
             cg = cast_state(pgr)
-            ok(cg["cur"]["cue"] == "pick1" and "_pick1_" in (cg["id"] or ""), "기본 팀 이름 + 아리 → 시그니처 없이 범용 pick1 (%s)" % cg["id"])
+            ok(cg["cur"]["cue"] == "role_pick" and re.search(r"^pick_mage_\d$", cg["id"] or "") is not None and cg["cur"].get("role") == "mage",
+               "기본 팀 이름 + 아리 → 시그니처 없이 역할군(메이지) 픽 (%s)" % cg["id"])
             cast_finish(pgr)
             cast_wait(pgr, "() => !BANPICK.cast.playing()", 1500)
             pgr.close()
@@ -1317,7 +1345,8 @@ def main():
             cast_wait(pgs, "() => !BANPICK.cast.playing()", 1500)
             cast_place(pgs, "Viego")
             s4 = cast_state(pgs)
-            ok(s4["cur"]["cue"] == "pick1" and "_pick1_" in (s4["id"] or ""), "선수·챔피언 미매칭 픽 → 범용 pick1 (%s)" % s4["id"])
+            ok(s4["cur"]["cue"] == "role_pick" and re.search(r"^pick_fighter_\d$", s4["id"] or "") is not None and s4["cur"].get("role") == "fighter",
+               "선수·챔피언 미매칭 픽(비에고) → 역할군(전사) 픽 (%s)" % s4["id"])
             cast_finish(pgs)
             ok(len(serrs) == 0, "시그니처 콜 콘솔 오류 0 %s" % serrs[:2])
             pgs.close()
@@ -1402,7 +1431,7 @@ def main():
             pgw.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgw.wait_for_timeout(400)
             w0 = cast_state(pgw)
-            ok(w0["on"] and w0["pressed"] == "true" and w0["ls"] is None and w0["count"] == 79, "중계 기본값 ON — 저장값 없음 · aria-pressed=true")
+            ok(w0["on"] and w0["pressed"] == "true" and w0["ls"] is None and w0["count"] == 103, "중계 기본값 ON — 저장값 없음 · aria-pressed=true")
             ok(w0["playing"] or (w0["blocked"] and w0["armed"]), "기본 ON 첫 멘트 시도 — 재생 시작 또는 차단 시 armed 대기")
             pgw.click("#castBtn")
             pgw.wait_for_timeout(150)
@@ -1423,7 +1452,7 @@ def main():
             pgw.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgw.wait_for_timeout(400)
             wr = cast_state(pgw)
-            ok(wr["on"] and wr["pressed"] == "true" and wr["ls"] == "1" and wr["count"] == 79, "새로고침 — 중계 ON 상태·버튼 복원")
+            ok(wr["on"] and wr["pressed"] == "true" and wr["ls"] == "1" and wr["count"] == 103, "새로고침 — 중계 ON 상태·버튼 복원")
             ok(wr["playing"] or (wr["blocked"] and wr["armed"]), "저장된 ON — 자동재생 시작 또는 차단 시 armed")
             ok(len(wreqs) == 0, "기본 상태 효과음 파일 요청 0건")
             ok(len(werrs) == 0, "복원 경로 콘솔 오류 0 %s" % werrs[:2])
@@ -1539,7 +1568,11 @@ def main():
             vdir = os.path.join(ROOT, "assets", "banpick", "voice")
             man = json.load(open(os.path.join(vdir, "manifest.json"), encoding="utf-8"))
             close_items = [x for x in man["items"] if str(x.get("kind")) == "close"]
-            ok(man["count"] == 79 and len(man["items"]) == 79, "manifest 79개 (기존 66 + 마무리 13)")
+            ok(man["count"] == 103 and len(man["items"]) == 103, "manifest 103개 (기존 79 + 역할군 24)")
+            role_pick_items = [x for x in man["items"] if str(x.get("kind")) == "role_pick"]
+            role_ban_items = [x for x in man["items"] if str(x.get("kind")) == "role_ban"]
+            ok(len(role_pick_items) == 18 and len(role_ban_items) == 6 and man.get("role_pick_count") == 18 and man.get("role_ban_count") == 6,
+               "역할군 해설 — 픽 role_pick 18 · 밴 role_ban 6")
             ok(len(close_items) == 13, "마무리 중계 13종 등록 (질문 2 · 분석 6 · 개시 5)")
             asks = sorted([x["id"] for x in close_items if x["id"].startswith("close_ask_")])
             comps = sorted([x["id"] for x in close_items if x["id"].startswith("close_comp_")])
@@ -1894,6 +1927,102 @@ def main():
             ok(len([e for e in s5errs if e.startswith("pageerror")]) == 0, "되돌리기 경로 스크립트 오류 0 %s" % s5errs[:2])
             pgs5.close()
             ctxS5.close()
+
+            # ── T 역할군별 LCK 해설 — 6역할 픽/밴 매칭 · 연속 중복 방지 · 미출현 금지어 0건 ──
+            print("[T] 역할군별 LCK 해설 (6역할 픽/밴 매칭)")
+            banned_word = "멸" + "망전"
+            for rel in ("banpick.html", os.path.join("assets", "banpick", "voice", "manifest.json"), os.path.join("tests", "web_banpick_test.py")):
+                src_txt = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+                ok(src_txt.count(banned_word) == 0, "%s — 금지어 0건" % rel)
+            open02 = [x for x in man["items"] if x["id"] == "ari_open_02"][0]
+            ok(open02["text"] == "오늘의 밴픽 무대, 열렸습니다! 블루팀부터 들어갑니다!" and open02["speaker"] == "ari",
+               "ari_open_02 대본 갱신 — '오늘의 밴픽 무대, 열렸습니다! 블루팀부터 들어갑니다!'")
+            ok(os.path.getsize(os.path.join(vdir, open02["file"])) == open02["bytes"] and open02["bytes"] > 20000,
+               "ari_open_02.mp3 재생성 파일 존재·용량 일치 (%dB)" % open02["bytes"])
+            role_ok = True
+            for role in ["tank", "fighter", "assassin", "mage", "marksman", "support"]:
+                pids = sorted([x["id"] for x in role_pick_items if x.get("role") == role])
+                bids = sorted([x["id"] for x in role_ban_items if x.get("role") == role])
+                if pids != ["pick_%s_%d" % (role, i) for i in (1, 2, 3)] or bids != ["ban_" + role]:
+                    role_ok = False
+            ok(role_ok, "6역할 — 픽 pick_{role}_1~3 · 밴 ban_{role} id/role 태그 일치")
+            smap = {x["id"]: x["speaker"] for x in role_pick_items + role_ban_items}
+            ok(all(smap["pick_%s_%d" % (r, i)] == sp for r in ["tank", "fighter", "assassin", "mage", "marksman", "support"] for i, sp in ((1, "hee"), (2, "gyeoul"), (3, "ari")))
+               and smap["ban_tank"] == "gyeoul" and smap["ban_fighter"] == "hee" and smap["ban_assassin"] == "ari"
+               and smap["ban_mage"] == "gyeoul" and smap["ban_marksman"] == "hee" and smap["ban_support"] == "gyeoul",
+               "역할군 화자 배정 — 픽 1 희·2 겨울·3 아리 · 밴 탱커/메이지/서포터 겨울 · 전사/원딜 희 · 암살자 아리")
+            ok(all(os.path.isfile(os.path.join(vdir, x["file"])) and os.path.getsize(os.path.join(vdir, x["file"])) == x["bytes"] and x["bytes"] > 20000 for x in role_pick_items + role_ban_items),
+               "역할군 mp3 24개 파일 존재·용량 일치 (총 %.0fKB)" % (sum(x["bytes"] for x in role_pick_items + role_ban_items) / 1024.0))
+
+            ctxt2 = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxt2.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgt2, t2errs = open_page(ctxt2, url)
+            pgt2.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            rp = pgt2.evaluate("() => BANPICK.cast.rolePools()")
+            ok(rp["pick"] == {"tank": 3, "fighter": 3, "assassin": 3, "mage": 3, "marksman": 3, "support": 3}
+               and rp["ban"] == {"tank": 1, "fighter": 1, "assassin": 1, "mage": 1, "marksman": 1, "support": 1},
+               "rolePools — 픽 6역할×3 · 밴 6역할×1 로드 (%s)" % rp)
+            rof = pgt2.evaluate("() => ({ ornn: BANPICK.cast.roleOf('Ornn'), aatrox: BANPICK.cast.roleOf('Aatrox'), zed: BANPICK.cast.roleOf('Zed'), syndra: BANPICK.cast.roleOf('Syndra'), jinx: BANPICK.cast.roleOf('Jinx'), rakan: BANPICK.cast.roleOf('Rakan'), alistar: BANPICK.cast.roleOf('Alistar'), ahri: BANPICK.cast.roleOf('Ahri'), lulu: BANPICK.cast.roleOf('Lulu'), nami: BANPICK.cast.roleOf('Nami'), viego: BANPICK.cast.roleOf('Viego') })")
+            ok(rof == {"ornn": "tank", "aatrox": "fighter", "zed": "assassin", "syndra": "mage", "jinx": "marksman", "rakan": "support", "alistar": "tank", "ahri": "mage", "lulu": "support", "nami": "support", "viego": "fighter"},
+               "DDragon tags → 6역할 매핑 (다중 태그는 첫 태그 우선) %s" % rof)
+            pgt2.click("#castBtn")
+            pgt2.wait_for_timeout(200)
+            cast_finish(pgt2)
+            cast_wait(pgt2, "() => !BANPICK.cast.playing()", 1500)
+
+            BAN_CASES = [("tank", "Ornn"), ("fighter", "Aatrox"), ("assassin", "Zed"), ("mage", "Syndra"), ("marksman", "Jinx"), ("support", "Rakan")]
+            for role, cid in BAN_CASES:
+                pgt2.evaluate("(cid) => BANPICK.cast.trigger('ban1', { champId: cid })", cid)
+                pgt2.wait_for_timeout(120)
+                cb2 = cast_state(pgt2)
+                lr2 = cb2["lastRole"] or {}
+                ok(cb2["cur"] and cb2["id"] == "ban_" + role and cb2["cur"]["cue"] == "role_ban" and cb2["cur"].get("role") == role
+                   and lr2.get("role") == role and lr2.get("id") == cb2["id"] and lr2.get("kind") == "role_ban",
+                   "%s(밴) → ban_%s 역할군 밴 멘트 (화자 %s · lastRole %s)" % (cid, role, (cb2["cur"] or {}).get("speaker"), lr2.get("id")))
+                cast_finish(pgt2)
+                cast_wait(pgt2, "() => !BANPICK.cast.playing()", 1500)
+
+            PICK_CASES = [("tank", "Ornn"), ("fighter", "Gwen"), ("assassin", "Akali"), ("mage", "Anivia"), ("marksman", "Caitlyn"), ("support", "Nami")]
+            for role, cid in PICK_CASES:
+                pgt2.evaluate("(cid) => BANPICK.cast.trigger('pick1', { champId: cid })", cid)
+                pgt2.wait_for_timeout(120)
+                cs2 = cast_state(pgt2)
+                lr3 = cs2["lastRole"] or {}
+                ok(cs2["cur"] and re.search(r"^pick_%s_\d$" % role, cs2["id"] or "") is not None and cs2["cur"]["cue"] == "role_pick"
+                   and cs2["cur"].get("role") == role and lr3.get("role") == role and lr3.get("id") == cs2["id"] and lr3.get("kind") == "role_pick"
+                   and cs2["cur"]["speaker"] in ("hee", "gyeoul", "ari"),
+                   "%s(픽) → pick_%s_* 역할군 픽 멘트 (%s · 화자 %s)" % (cid, role, cs2["id"], (cs2["cur"] or {}).get("speaker")))
+                cast_finish(pgt2)
+                cast_wait(pgt2, "() => !BANPICK.cast.playing()", 1500)
+
+            tank_ids, tank_spk = [], []
+            for _ in range(6):
+                pgt2.evaluate("() => BANPICK.cast.trigger('pick1', { champId: 'Ornn' })")
+                pgt2.wait_for_timeout(120)
+                cs3 = cast_state(pgt2)
+                tank_ids.append(cs3["id"])
+                tank_spk.append((cs3["cur"] or {}).get("speaker"))
+                cast_finish(pgt2)
+                cast_wait(pgt2, "() => !BANPICK.cast.playing()", 1500)
+            ok(all(re.search(r"^pick_tank_\d$", x or "") for x in tank_ids) and all(tank_ids[i] != tank_ids[i + 1] for i in range(len(tank_ids) - 1))
+               and all(tank_spk[i] != tank_spk[i + 1] for i in range(len(tank_spk) - 1)) and len(set(tank_ids)) == 3,
+               "같은 역할(탱커) 6연속 픽 — 3종 모두 재생 · 직전 클립·연속 같은 화자 0 (%s / %s)" % (tank_ids, tank_spk))
+
+            pgt2.evaluate("() => BANPICK.cast.trigger('ban1', { champId: 'Ornn' })")
+            pgt2.wait_for_timeout(120)
+            bt1 = cast_state(pgt2)
+            cast_finish(pgt2)
+            cast_wait(pgt2, "() => !BANPICK.cast.playing()", 1500)
+            pgt2.evaluate("() => BANPICK.cast.trigger('ban1', { champId: 'Shen' })")
+            pgt2.wait_for_timeout(120)
+            bt2 = cast_state(pgt2)
+            ok(bt1["id"] == "ban_tank" and bt2["id"] != "ban_tank" and "_ban1_" in (bt2["id"] or "") and bt2["cur"]["cue"] == "ban1",
+               "같은 역할 밴 2연속 — 첫 번째 ban_tank → 두 번째는 일반 밴 풀 폴백으로 연속 중복 0 (%s → %s)" % (bt1["id"], bt2["id"]))
+            cast_finish(pgt2)
+            cast_wait(pgt2, "() => !BANPICK.cast.playing()", 1500)
+            ok(len(t2errs) == 0, "역할군 해설 콘솔 오류 0 %s" % t2errs[:2])
+            pgt2.close()
+            ctxt2.close()
 
             ctx.close()
             b.close()

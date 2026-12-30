@@ -1320,6 +1320,7 @@ var CAST = {
   on: lsGet('sqgg_bp_cast', '1') !== '0',
   loaded: false, loading: false,
   items: [], pools: {}, sigs: [], byId: {}, close: { ask:{}, comp:{}, start:{} },
+  rolePicks: {}, roleBans: {}, lastRole: null, lastSpeaker: '',
   lastId: null, recent: [],
   playing: false, current: null, queue: [], pending: null, retryError: 0,
   armed: false, blocked: false, armedTask: null, playSeq: 0,
@@ -1353,6 +1354,7 @@ function castLoadManifest(){
   }).then(function(j){
     var items = (j && Array.isArray(j.items)) ? j.items : [];
     var pools = {}, sigs = [], byId = {}, close = { ask:{}, comp:{}, start:{} };
+    var rolePicks = {}, roleBans = {};
     items.forEach(function(raw){
       if (!raw || !raw.id || !raw.file) return;
       var it = {
@@ -1360,11 +1362,14 @@ function castLoadManifest(){
         text: String(raw.text || ''), kind: String(raw.kind || 'generic'),
         file: String(raw.file), url: CAST_SRC + raw.file,
         player: raw.player ? String(raw.player) : '',
-        champ: raw.champ ? String(raw.champ) : ''
+        champ: raw.champ ? String(raw.champ) : '',
+        role: raw.role ? String(raw.role).toLowerCase() : ''
       };
       it.isClose = (it.kind === 'close') || it.id.indexOf('close_') === 0;
       it.isSig = !it.isClose && ((it.kind === 'signature') || it.id.indexOf('sig_') === 0);
-      it.cue = it.isClose ? 'close' : (it.isSig ? 'sig' : castCueOf(it.id));
+      it.isRolePick = !it.isClose && !it.isSig && (it.kind === 'role_pick');
+      it.isRoleBan = !it.isClose && !it.isSig && (it.kind === 'role_ban');
+      it.cue = it.isClose ? 'close' : (it.isSig ? 'sig' : (it.isRolePick ? 'role_pick' : (it.isRoleBan ? 'role_ban' : castCueOf(it.id))));
       CAST.items.push(it);
       byId[it.id] = it;
       if (it.isClose){
@@ -1373,9 +1378,12 @@ function castLoadManifest(){
         else if (sub === 'comp') close.comp[it.id.replace('close_comp_', '')] = it;
         else if (sub === 'start') close.start[it.id.replace('close_start_', '')] = it;
       } else if (it.isSig) sigs.push(it);
+      else if (it.isRolePick && it.role) { (rolePicks[it.role] = rolePicks[it.role] || []).push(it); }
+      else if (it.isRoleBan && it.role) { (roleBans[it.role] = roleBans[it.role] || []).push(it); }
       else { (pools[it.cue] = pools[it.cue] || []).push(it); }
     });
     CAST.pools = pools; CAST.sigs = sigs; CAST.byId = byId; CAST.close = close;
+    CAST.rolePicks = rolePicks; CAST.roleBans = roleBans;
     CAST.loaded = true; CAST.loading = false;
     if (CAST.on && CAST.pending){ var pd = CAST.pending; CAST.pending = null; castSay(pd.cue, pd.opts); }
   }).catch(function(){ CAST.loading = false; });
@@ -1399,13 +1407,70 @@ function castSigMatch(opts){
     return castNormName(it.champ) === champ && it.player && team.indexOf(castNormName(it.player)) >= 0;
   });
 }
+/* DDragon 역할 태그(탱커·전사·암살자·메이지·원딜·서포터) → 역할군 키 */
+var CAST_ROLE_KEYS = ['tank', 'fighter', 'assassin', 'mage', 'marksman', 'support'];
+var CAST_ROLE_BY_SLOT = { '0':'fighter', '1':'fighter', '2':'mage', '3':'marksman', '4':'support' };
+function castRoleOf(id){
+  var c = BY_ID.get(id);
+  if (!c) return '';
+  var tags = (c && c.tags) || [];
+  for (var i=0;i<tags.length;i++){
+    var k = String(tags[i] || '').toLowerCase();
+    if (CAST_ROLE_KEYS.indexOf(k) >= 0) return k;
+  }
+  if (c.roles){
+    var rs = String(c.roles);
+    for (var j=0;j<rs.length;j++){
+      var r = CAST_ROLE_BY_SLOT[rs.charAt(j)];
+      if (r) return r;
+    }
+  }
+  return '';
+}
+function castRolePickItem(role){
+  var pool = CAST.rolePicks && CAST.rolePicks[role];
+  if (!pool || !pool.length) return null;
+  var avoid = CAST.current ? CAST.current.id : null;
+  var lastSpk = (CAST.current && CAST.current.speaker) || CAST.lastSpeaker || '';
+  var cands = pool.filter(function(it){
+    return it.id !== avoid && it.id !== CAST.lastId && CAST.recent.indexOf(it.id) < 0;
+  });
+  if (!cands.length) cands = pool.filter(function(it){ return it.id !== avoid && it.id !== CAST.lastId; });
+  if (cands.length > 1 && lastSpk){
+    var alt = cands.filter(function(it){ return it.speaker !== lastSpk; });
+    if (alt.length) cands = alt;
+  }
+  if (!cands.length) return null;
+  return cands[Math.floor(Math.random() * cands.length)];
+}
+function castRoleBanItem(role){
+  var pool = CAST.roleBans && CAST.roleBans[role];
+  if (!pool || !pool.length) return null;
+  var it = pool[0];
+  var avoid = CAST.current ? CAST.current.id : null;
+  if (it.id === avoid || it.id === CAST.lastId) return null;   /* 연속 동일 클립 방지 → 일반 밴 풀 폴백 */
+  return it;
+}
 function castChoose(cue, opts){
   var avoid = CAST.current ? CAST.current.id : null;
+  opts = opts || {};
   if (cue === 'pick1' || cue === 'pick2' || cue === 'last'){
     var sigPool = castSigMatch(opts);
     if (sigPool.length){
       var sigItem = castPickFrom(sigPool, avoid);
       if (sigItem) return sigItem;
+    }
+    var prole = opts.champId ? castRoleOf(opts.champId) : '';
+    if (prole){
+      var ritem = castRolePickItem(prole);
+      if (ritem) return ritem;
+    }
+  }
+  if ((cue === 'ban1' || cue === 'ban2') && opts.champId){
+    var brole = castRoleOf(opts.champId);
+    if (brole){
+      var bitem = castRoleBanItem(brole);
+      if (bitem) return bitem;
     }
   }
   return castPickFrom(CAST.pools[cue] || [], avoid);
@@ -1418,6 +1483,10 @@ function castPlayTask(task){
   if (!item) return false;
   if (task.id && !task.item) task = { cue: task.cue, id: item.id, opts: task.opts || {} };
   CAST.lastId = item.id;
+  CAST.lastSpeaker = item.speaker || CAST.lastSpeaker;
+  if (item.kind === 'role_pick' || item.kind === 'role_ban'){
+    CAST.lastRole = { role: item.role || '', kind: item.kind || '', id: item.id, cue: item.cue || '', speaker: item.speaker || '' };
+  }
   CAST.recent.push(item.id);
   while (CAST.recent.length > 6) CAST.recent.shift();
   CAST.current = item;
@@ -3048,7 +3117,11 @@ window.addEventListener('hashchange', function(){
       sigCount: function(){ return CAST.sigs.length; },
       poolCounts: function(){ var o = {}; Object.keys(CAST.pools).forEach(function(k){ o[k] = CAST.pools[k].length; }); return o; },
       playing: function(){ return CAST.playing; },
-      current: function(){ return CAST.current ? { id: CAST.current.id, cue: CAST.current.cue, speaker: CAST.current.speaker, file: CAST.current.file, url: CAST.current.url, text: CAST.current.text, kind: CAST.current.kind || '', proxy: !!CAST.current.isProxy } : null; },
+      current: function(){ return CAST.current ? { id: CAST.current.id, cue: CAST.current.cue, speaker: CAST.current.speaker, file: CAST.current.file, url: CAST.current.url, text: CAST.current.text, kind: CAST.current.kind || '', role: CAST.current.role || '', proxy: !!CAST.current.isProxy } : null; },
+      lastRole: function(){ return CAST.lastRole ? JSON.parse(JSON.stringify(CAST.lastRole)) : null; },
+      roleOf: castRoleOf,
+      rolePools: function(){ var o = { pick: {}, ban: {} }; Object.keys(CAST.rolePicks).forEach(function(k){ o.pick[k] = CAST.rolePicks[k].length; }); Object.keys(CAST.roleBans).forEach(function(k){ o.ban[k] = CAST.roleBans[k].length; }); return o; },
+      roleIds: function(){ var o = { pick: {}, ban: {} }; Object.keys(CAST.rolePicks).forEach(function(k){ o.pick[k] = CAST.rolePicks[k].map(function(it){ return it.id; }); }); Object.keys(CAST.roleBans).forEach(function(k){ o.ban[k] = CAST.roleBans[k].map(function(it){ return it.id; }); }); return o; },
       currentId: function(){ return CAST.current ? CAST.current.id : null; },
       lastId: function(){ return CAST.lastId; },
       queue: function(){ return CAST.queue.map(function(t){ return t.cue; }); },
