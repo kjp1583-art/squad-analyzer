@@ -10,6 +10,9 @@
   E 종료 — 결과 화면·결과 텍스트(이모지 0)·data/auctions.json 스키마 호환 JSON 다운로드 검증
   F 1280 한 화면(현재 매물·입찰·팀 로스터) · 390 모바일 가로 넘침 0 (첫 화면·진행 중·완료)
   L 봇 API 계약 모드 — PR #171 `/auction/*` 계약을 같은 모양·코드로 흔내 내는 스텁으로 방 생성·시작·입찰·서버 에러 매핑·마감·undo·pause·finish·export·없는 방 확인
+  T 12팀 방송급 경매장 데모 — 12팀·30명 생성 → 1600×900/1280×800 한 화면에 12팀 · 스포트라이트(챔프 아이콘·한마디)
+                   · 팀장 입찰→최고 팀 카드 오렌지 하이라이트→입찰 내역/피드 · 낙찰·유찰 · 참가자/유찰/가성비 탭
+                   · 모바일 390 넘침 0 · 이모지 0 · 콘솔 오류 0
 """
 import json
 import os
@@ -829,6 +832,208 @@ def main():
             lpg2.close()
             ok(len(lerrs) == 0, "API 계약 모드 콘솔 오류 0 %s" % lerrs[:3])
             lcap0.close(); lcap1.close(); lpg.close(); ctx2.close()
+
+            # ── T 12팀 방송급 경매장 데모 시나리오 ───────────────────
+            print("[T] 12팀 데모 시나리오 (방송급 보드)")
+            ctx3 = b.new_context(viewport={"width": 1600, "height": 900})
+            fake_unready_api(ctx3)
+            terrs = []
+
+            def twire(pg):
+                pg.on("pageerror", lambda e: terrs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: terrs.append("console: " + m.text) if m.type == "error" else None)
+
+            tpg = ctx3.new_page(); twire(tpg)
+            tpg.goto(url, wait_until="domcontentloaded"); tpg.wait_for_timeout(250)
+            tpg.click("#sample12Btn"); tpg.wait_for_timeout(150)
+            tfill = tpg.evaluate("""() => ({teams: document.getElementById('teamList').value.split('\\n').length,
+                players: document.getElementById('playerList').value.split('\\n').length})""")
+            ok(tfill["teams"] == 12 and tfill["players"] == 30, "12팀 데모 채우기: 팀 12 · 선수 30")
+            tpg.fill("#roomName", "제12회 멸망전 12팀 테스트")
+            tpg.fill("#timerSec", "60")
+            tpg.click("#createBtn")
+            tpg.wait_for_url("**room=**", timeout=12000); tpg.wait_for_timeout(600)
+            t12 = tpg.evaluate("""() => ({
+                role: document.getElementById('app').dataset.role, mode: AUCTION.app().mode,
+                cards: document.querySelectorAll('#teamBoard .team-card').length,
+                code: document.getElementById('roomCode').textContent,
+                title: document.getElementById('hdTitle').textContent,
+                status: document.getElementById('statusChip').textContent,
+                roleTag: document.getElementById('roleTag').textContent,
+                remain: document.getElementById('remainCount').textContent,
+                passed: document.getElementById('passCount').textContent,
+                cols: getComputedStyle(document.querySelector('#teamBoard')).gridTemplateColumns.split(' ').length,
+                sh: document.documentElement.scrollHeight, ih: innerHeight,
+                gsh: document.getElementById('teamBoard').scrollHeight, gch: document.getElementById('teamBoard').clientHeight,
+            })""")
+            ok(t12["role"] == "host" and t12["mode"] == "local" and t12["cards"] == 12, "12팀 방 생성 → 팀 카드 12장")
+            ok(t12["title"] == "제12회 멸망전 12팀 테스트" and t12["status"] == "대기" and t12["roleTag"] == "진행자", "슬림 헤더: 대회명 · 상태 · 역할")
+            ok(t12["remain"] == "30" and t12["passed"] == "0", "참가자 30 · 유찰 0")
+            ok(t12["cols"] >= 4, "1600 데스크톱 팀 그리드 %d열" % t12["cols"])
+            ok(t12["sh"] <= t12["ih"] + 2 and t12["gsh"] <= t12["gch"] + 2, "1600×900 한 화면에 12팀 전부 (스크롤 0)")
+            room12 = t12["code"]
+            # 가성비 분석 빈 상태 안내 → 팀 현황으로 복귀
+            tpg.click('[data-tab="value"]'); tpg.wait_for_timeout(150)
+            ok("낙찰 완료 선수가 아직 없어요" in tpg.evaluate("() => document.querySelector('#board .tab-empty').textContent"), "가성비 분석: 낙찰 전 안내")
+            tpg.click('[data-tab="teams"]'); tpg.wait_for_timeout(150)
+            toks = tpg.evaluate("(rid) => (JSON.parse(localStorage.getItem('sgg_auction_room_v1_' + rid)) || {}).captainTokens || {}", room12)
+            t2url = base + "/auction.html?room=" + room12 + "&demo=1&team=t2&cap=" + toks["t2"]
+            t3url = base + "/auction.html?room=" + room12 + "&demo=1&team=t3&cap=" + toks["t3"]
+            tc2 = ctx3.new_page(); twire(tc2); tc2.goto(t2url, wait_until="domcontentloaded"); tc2.wait_for_timeout(400)
+            tc3 = ctx3.new_page(); twire(tc3); tc3.goto(t3url, wait_until="domcontentloaded"); tc3.wait_for_timeout(400)
+            ok(tc2.evaluate("() => document.getElementById('app').dataset.role") == "captain", "12팀 팀장 링크 → 팀장 화면")
+
+            def round_start(name):
+                tpg.click("#startBtn")
+                wait_state(tpg, "s.status === 'live' && s.current && s.current.name === '%s'" % name)
+
+            # R1 한강검객(탑·마스터) — 스포트라이트 → 입찰 3회 → 160P 낙찰
+            round_start("한강검객")
+            wait_state(tc2, "s.status === 'live' && s.current && s.current.name === '한강검객'")
+            spot = tpg.evaluate("""() => ({
+                pos: document.querySelector('#stage .spot-tags .pos').textContent,
+                champ: (document.querySelector('#stage .spot-champ') || {}).textContent || '',
+                img: !!document.querySelector('#stage .spot-champ img'),
+                quote: (document.querySelector('#stage .spot-quote') || {}).textContent || '',
+                name: document.getElementById('curName').textContent,
+            })""")
+            ok(spot["name"] == "한강검객" and spot["pos"] == "탑" and "아트록스" in spot["champ"] and spot["img"] and "탑은 내가 접수한다" in spot["quote"],
+               "스포트라이트: 선수·포지션·모스트 챔프 아이콘·한마디")
+            tc2.click('.btn.quick[data-delta="10"]')
+            wait_state(tpg, "s.highestBid === 10 && s.highestTeamId === 't2'")
+            wait_state(tc3, "s.highestBid === 10")
+            tc3.click('.btn.quick[data-delta="50"]')
+            wait_state(tpg, "s.highestBid === 60 && s.highestTeamId === 't3'")
+            wait_state(tc2, "s.highestBid === 60")
+            tc2.click('.btn.quick[data-delta="100"]')
+            wait_state(tpg, "s.highestBid === 160 && s.highestTeamId === 't2'")
+            tpg.wait_for_timeout(200)
+            r1 = tpg.evaluate("""() => ({
+                hiBid: document.getElementById('hiBid').textContent,
+                hiTeam: document.getElementById('hiTeam').textContent,
+                hiCards: [...document.querySelectorAll('#teamBoard .team-card.hi')].map(c => c.getAttribute('data-team')),
+                rows: [...document.querySelectorAll('#bidList .bid-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim()),
+                top: (document.querySelector('#bidList .bid-row.top') || {}).textContent || '',
+                feed: [...document.querySelectorAll('#logList .log-i.bid .log-t')].map(e => e.textContent).slice(0, 3),
+                minNext: document.getElementById('minNext').textContent,
+            })""")
+            ok(r1["hiBid"] == "160P" and r1["hiTeam"] == "새벽감자", "최고 입찰가 160P · 새벽감자")
+            ok(r1["hiCards"] == ["t2"], "최고 입찰 팀 카드 하나에만 오렌지 하이라이트 (t2)")
+            ok(len(r1["rows"]) == 3 and "160P" in r1["rows"][0] and "새벽감자" in r1["rows"][0] and "160P" in r1["top"], "입찰 내역 3건 최신순 · 최고 행 하이라이트")
+            ok(any("160P" in f and "새벽감자" in f for f in r1["feed"]), "실시간 피드에 입찰 이벤트")
+            ok(r1["minNext"] == "165P", "다음 최소 호가 165P")
+            tpg.click("#closeBtn")
+            wait_state(tpg, "s.current === null && s.teams[1].players.length === 1")
+            tpg.wait_for_timeout(150)
+            d1 = tpg.evaluate("""() => ({
+                rem: document.querySelector('#teamBoard .team-card[data-team=\"t2\"] .tc-rem').textContent,
+                filled: document.querySelectorAll('#teamBoard .team-card[data-team=\"t2\"] .tc-slot:not(.empty)').length,
+                foot: document.querySelector('#teamBoard .team-card[data-team=\"t2\"] .tc-foot').textContent.replace(/\\s+/g, ' ').trim(),
+                remainCount: document.getElementById('remainCount').textContent,
+            })""")
+            ok(d1["rem"] == "1,340P" and d1["filled"] == 1 and "1/4" in d1["foot"], "낙찰 → 새벽감자 잔여 1,340P · 1/4 팀원 슬롯")
+            ok(d1["remainCount"] == "29", "참가자 리스트 29명")
+
+            # R2 정글왕자(정글·다이아) — 110P 낙찰 (t3)
+            round_start("정글왕자")
+            wait_state(tc2, "s.current && s.current.name === '정글왕자'")
+            tc2.click('.btn.quick[data-delta="100"]')
+            wait_state(tpg, "s.highestBid === 100 && s.highestTeamId === 't2'")
+            wait_state(tc3, "s.highestBid === 100")
+            tc3.click('.btn.quick[data-delta="10"]')
+            wait_state(tpg, "s.highestBid === 110 && s.highestTeamId === 't3'")
+            tpg.click("#closeBtn")
+            wait_state(tpg, "s.current === null && s.teams[2].players.length === 1")
+
+            # R3 미드여왕(미드·그랜드마스터) — 100P 낙찰 (t2)
+            round_start("미드여왕")
+            wait_state(tc2, "s.current && s.current.name === '미드여왕'")
+            tc2.click('.btn.quick[data-delta="100"]')
+            wait_state(tpg, "s.highestBid === 100 && s.highestTeamId === 't2'")
+            tpg.click("#closeBtn")
+            wait_state(tpg, "s.current === null && s.teams[1].players.length === 2")
+
+            # R4 번개궁수(원딜·다이아) — 160P 낙찰 (t3)
+            round_start("번개궁수")
+            wait_state(tc3, "s.current && s.current.name === '번개궁수'")
+            tc3.click('.btn.quick[data-delta="50"]')
+            wait_state(tpg, "s.highestBid === 50 && s.highestTeamId === 't3'")
+            wait_state(tc2, "s.highestBid === 50")
+            tc2.click('.btn.quick[data-delta="10"]')
+            wait_state(tpg, "s.highestBid === 60 && s.highestTeamId === 't2'")
+            wait_state(tc3, "s.highestBid === 60")
+            tc3.click('.btn.quick[data-delta="100"]')
+            wait_state(tpg, "s.highestBid === 160 && s.highestTeamId === 't3'")
+            tpg.click("#closeBtn")
+            wait_state(tpg, "s.current === null && s.teams[2].players.length === 2")
+            ok(tpg.evaluate("() => document.querySelector('#teamBoard .team-card[data-team=\"t3\"] .tc-rem').textContent") == "1,230P", "번개호랑이 잔여 1,500 → 1,230P")
+
+            # R5 철벽수호자 — 입찰 없이 마감 → 유찰
+            round_start("철벽수호자")
+            tpg.click("#closeBtn")
+            wait_state(tpg, "s.current === null && s.passed.length === 1")
+            tpg.wait_for_timeout(150)
+
+            # 1280×800 한 화면에 12팀 (스크롤 0) · 3열
+            tpg.set_viewport_size({"width": 1280, "height": 800}); tpg.wait_for_timeout(350)
+            fit12 = tpg.evaluate("""() => ({
+                sh: document.documentElement.scrollHeight, ih: innerHeight,
+                gsh: document.getElementById('teamBoard').scrollHeight, gch: document.getElementById('teamBoard').clientHeight,
+                live: getComputedStyle(document.querySelector('.live-grid')).gridTemplateColumns.split(' ').length,
+                cols: getComputedStyle(document.getElementById('teamBoard')).gridTemplateColumns.split(' ').length,
+                sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+            })""")
+            ok(fit12["sh"] <= fit12["ih"] + 2 and fit12["gsh"] <= fit12["gch"] + 2, "1280×800 한 화면에 12팀 전부 (스크롤 0)")
+            ok(fit12["live"] == 3 and fit12["cols"] == 4, "1280 3열 보드 · 팀 그리드 4열")
+            ok(fit12["sw"] <= fit12["cw"], "1280 가로 넘침 0")
+            tpg.set_viewport_size({"width": 1600, "height": 900}); tpg.wait_for_timeout(250)
+
+            # 참가자 리스트 탭
+            tpg.click('[data-tab="players"]'); tpg.wait_for_timeout(200)
+            pl = tpg.evaluate("""() => ({rows: document.querySelectorAll('#playerListBox .prow').length,
+                remain: document.getElementById('remainCount').textContent,
+                first: (document.querySelector('#playerListBox .prow') || {}).textContent || ''})""")
+            ok(pl["rows"] == 25 and pl["remain"] == "25" and "붉은도끼" in pl["first"], "참가자 리스트 탭: 25명 · 다음 순서 붉은도끼")
+            # 유찰 인원 탭
+            tpg.click('[data-tab="passed"]'); tpg.wait_for_timeout(200)
+            ps = tpg.evaluate("""() => ({rows: document.querySelectorAll('#passedListBox .prow').length,
+                pass: document.getElementById('passCount').textContent,
+                txt: document.getElementById('passedListBox').textContent,
+                reauction: !!document.querySelector('#passedListBox .mini-btn')})""")
+            ok(ps["rows"] == 1 and ps["pass"] == "1" and "철벽수호자" in ps["txt"] and ps["reauction"], "유찰 인원 탭: 1명 · 재경매 버튼")
+            # 가성비 분석 탭
+            tpg.click('[data-tab="value"]'); tpg.wait_for_timeout(200)
+            va = tpg.evaluate("""() => ({
+                rows: [...document.querySelectorAll('#valuePane .val-row')].map(r => r.textContent.replace(/\\s+/g, ' ').trim()),
+                good: document.querySelectorAll('#valuePane .val-eff.good').length,
+                bad: document.querySelectorAll('#valuePane .val-eff.bad').length,
+                bars: document.querySelectorAll('#valuePane .posbar').length,
+                txt: document.getElementById('valuePane').textContent,
+            })""")
+            ok(len(va["rows"]) == 4, "가성비 분석: 낙찰 4명 행")
+            ok(va["good"] == 1 and va["bad"] == 1 and "+23%" in va["txt"] and "-16%" in va["txt"], "가성비 분석: 티어·포지션 평균 대비 효율 (+23% / -16%)")
+            ok(va["bars"] == 4 and "정글" in va["txt"] and "135P" in va["txt"], "가성비 분석: 포지션 평균 4개 (정글 평균 135P)")
+            ok(any("정글왕자" in r and "+23%" in r for r in va["rows"]), "가성비 1위 정글왕자 +23%")
+            ok(len(emoji_hits(tpg)) == 0, "12팀 보드 UI 이모지 0")
+            # 390 모바일 (가성비 탭 · 팀 현황 탭)
+            tpg.set_viewport_size({"width": 390, "height": 844}); tpg.wait_for_timeout(300)
+            ok(no_overflow(tpg), "390 12팀 가성비 탭 가로 넘침 0")
+            tpg.click('[data-tab="teams"]'); tpg.wait_for_timeout(250)
+            ok(no_overflow(tpg), "390 12팀 팀 현황 가로 넘침 0")
+            tpg.set_viewport_size({"width": 1600, "height": 900}); tpg.wait_for_timeout(250)
+
+            # 종료 → 12팀 결과
+            tpg.click("#finishBtn")
+            wait_state(tpg, "s.status === 'finished'")
+            tpg.wait_for_timeout(250)
+            res12 = tpg.evaluate("""() => ({teams: document.querySelectorAll('#resultPanel .res-team').length,
+                txt: document.getElementById('resultText').textContent,
+                status: document.getElementById('statusChip').textContent})""")
+            ok(res12["teams"] == 12 and res12["status"] == "종료", "12팀 종료 결과 화면 · 팀 12개")
+            ok("새벽감자 (팀장 감자) - 260P" in res12["txt"] and "번개호랑이 (팀장 호랑) - 270P" in res12["txt"] and "유찰 1명" in res12["txt"], "결과 텍스트: 팀별 사용액 · 유찰")
+            ok(EMO_RE.search(res12["txt"]) is None and len(emoji_hits(tpg)) == 0, "12팀 결과 이모지 0")
+            ok(len(terrs) == 0, "12팀 시나리오 콘솔 오류 0 %s" % terrs[:3])
+            tc2.close(); tc3.close(); tpg.close(); ctx3.close()
 
             b.close()
     finally:
