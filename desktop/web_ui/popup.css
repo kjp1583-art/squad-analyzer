@@ -519,7 +519,9 @@ html[data-anim="off"] .mpop{animation:none}
    · 탭 버튼은 금색 테두리·글로우로 돋보이게
    · 내용은 기여도 바·지표 수치 없이: 밴/픽 탭 · Top 3(초상화·맥락·확신도·이유 태그) · 노밴 줄
    ═══════════════════════════════════════════════════════════ */
-.side-tabs.three .side-tab{font-size:calc(9.5px * var(--fs)); padding:7px 2px; letter-spacing:-.2px}
+/* [v84.46.03b FixCode-0160] 상위 탭 4개 1줄 컴팩트(3열→4열, 패딩·폰트 축소) */
+.side-tabs.four{gap:3px}
+.side-tabs.four .side-tab{font-size:calc(9.5px * var(--fs)); padding:7px 1px; letter-spacing:-.3px}
 .side-tab.tab-ghost{color:var(--gold); font-weight:900;
   border:1px solid color-mix(in srgb, var(--gold) 58%, var(--line));
   background:linear-gradient(180deg, color-mix(in srgb, var(--gold) 20%, transparent), color-mix(in srgb, var(--gold) 6%, transparent));

@@ -2410,7 +2410,7 @@
   //  · 저장된 탭이 없으면(처음 시작) 스해분PRO(고스트밴픽왕) 권한자는 '고스트밴픽왕',
   //    일반 유저는 '대기실 인원 리스트'가 기본이다(예전엔 늘 '시너지 정보'였다).
   const SIDE_VIEW_KEY = 'squad_side_view_v1';
-  const SIDE_VIEWS = ['lobby', 'synergy', 'ghost'];
+  const SIDE_VIEWS = ['lobby', 'synergy', 'search', 'ghost'];  // [v84.46.03b FixCode-0160] 검색 상위 탭
   function savedView() {
     const v = memoRead(SIDE_VIEW_KEY);
     return SIDE_VIEWS.indexOf(v) >= 0 ? v : null;
@@ -2427,7 +2427,8 @@
   }
 
   function setTab(view) {
-    const v = view === 'lobby' ? 'lobby' : (view === 'ghost' ? 'ghost' : 'synergy');
+    // [FixCode-0160] 대기실·시너지·검색·스해분PRO 4개 상위 탭
+    const v = SIDE_VIEWS.indexOf(view) >= 0 ? view : 'synergy';
     if (S.view === v && !S.collapsed) {
       // id 182-1: 활성 탭을 한 번 더 클릭하면 내용을 접어 뒷배경만 보이게(토글)
       S.collapsed = true; applyTabView(); return;
@@ -2444,14 +2445,20 @@
       b.classList.toggle('on', on && !S.collapsed);
       b.setAttribute('aria-selected', on && !S.collapsed ? 'true' : 'false');
     });
-    const views = { lobby: $('#viewLobby'), synergy: $('#viewSynergy'), ghost: $('#viewGhost') };
+    // [FixCode-0160] 검색·스해분PRO는 같은 고스트 패널을 공유 — 검색이면 gtab=search 고정,
+    // 스해분PRO로 돌아오면 검색 모드를 풀어 밴/픽 추천으로 복귀한다.
+    if (S.view === 'search') S.gtab = 'search';
+    else if (S.view === 'ghost' && S.gtab === 'search') S.gtab = null;
+    const views = { lobby: $('#viewLobby'), synergy: $('#viewSynergy') };
     Object.keys(views).forEach((k) => { if (views[k]) views[k].hidden = S.collapsed || S.view !== k; });
+    const gv = $('#viewGhost');
+    if (gv) gv.hidden = S.collapsed || (S.view !== 'ghost' && S.view !== 'search');
     const side = $('#side');
     if (side) side.classList.toggle('is-collapsed', !!S.collapsed);
     applyMemo();                                   // [11차 id 201] 접힌 뒷배경 모드 = 메모
     if (S.collapsed) return;
     if (S.view === 'lobby') { buildLobby(); drawHex(); }
-    if (S.view === 'ghost') renderGhost(S.snap && S.snap.ghost);
+    if (S.view === 'ghost' || S.view === 'search') renderGhost(S.snap && S.snap.ghost);
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -2878,7 +2885,7 @@
       <div class="gp-tabs" role="tablist" aria-label="추천 종류">
         <button class="gp-tab${mode === 'ban' ? ' is-on' : ''}" type="button" data-gtab="ban" role="tab" aria-selected="${mode === 'ban'}">밴 추천<span class="gp-n">${banN}</span></button>
         <button class="gp-tab${mode === 'pick' ? ' is-on' : ''}" type="button" data-gtab="pick" role="tab" aria-selected="${mode === 'pick'}">픽 추천<span class="gp-n">${pickN}</span></button>
-        ${OVERLAY_MODE ? '' : `<button class="gp-tab${mode === 'search' ? ' is-on' : ''}" type="button" data-gtab="search" role="tab" aria-selected="${mode === 'search'}">검색</button>`}
+        <!-- [FixCode-0160] 검색은 상위 탭으로 이동 — 하위 중복 버튼 제거 -->
         ${ahriPreset ? `<button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>` : ''}
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
       </div>
@@ -3235,8 +3242,10 @@
     if (!proUser()) return;                       // 비구독자는 종전 그대로
     if (!S.ghostAutoOpened) {
       S.ghostAutoOpened = true;
-      S.view = 'ghost'; S.collapsed = false;      // memoWrite(SIDE_VIEW_KEY) 금지 — 저장 탭 보존
-      applyTabView();
+      if (S.view !== 'search') {                  // [FixCode-0160] 검색 중이면 탭을 뺏지 않는다
+        S.view = 'ghost'; S.collapsed = false;    // memoWrite(SIDE_VIEW_KEY) 금지 — 저장 탭 보존
+        applyTabView();
+      }
     }
     const turn = app.draftTurn === 'ban' || app.draftTurn === 'pick' ? app.draftTurn : null;
     if (turn && turn !== S.ghostAutoTurn) {
