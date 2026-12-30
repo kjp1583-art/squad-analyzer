@@ -2899,6 +2899,11 @@ window.SGG_DC_BOOT=(function(){
     .tabswrap{display:flex;align-items:center;gap:14px;margin:14px 0 10px}
     .tabswrap .secnav{margin:0;flex:none}
     .tabswrap .tabs{flex:1;min-width:0;margin:0}
+    /* [2026-12-31] 라운지 탭이 10개가 되면서 1048 컨테이너에서도 한 줄에 들어오게 구역 버튼·탭 좌우 여백을 조금 줄였다(글자·순서·높이는 그대로) */
+    .tabswrap{gap:10px}
+    .tabswrap .secnav .sec{padding:7px 17px}
+    .tabswrap .tabs{gap:0}
+    .tabswrap .tabs .tab:not(.don){padding:10px 8px}
   }
 
   /* ===== 멸망전 화면 CSS — [2026-11-26 P2] JS 템플릿 안에서 매번 주입하던 26.9KB <style> 을 <head> 로 옮겼다(재파싱 0). ===== */
@@ -8365,7 +8370,7 @@ function _subHashOf(h){
   const t=/^#team\/(\d+)\/(.+)$/.exec(h||""); if(t){ let cap; try{ cap=decodeURIComponent(t[2]); }catch(e){ return null; } return {route:"team",tab:t[1]+"|"+cap}; }   // #team/<회차>/<팀장>
   const pr=/^#pair\/([^\/]+)\/([^\/]+)$/.exec(h||""); if(pr){ let A,B; try{ A=decodeURIComponent(pr[1]); B=decodeURIComponent(pr[2]); }catch(e){ return null; } return {route:"pair",tab:A+"|"+B}; }   // #pair/<A>/<B>
   const v=/^#vs\/(\d+)\/(.+)$/.exec(h||""); if(v){ let gid; try{ gid=decodeURIComponent(v[2]); }catch(e){ return null; } return {route:"vs",tab:v[1]+"|"+gid}; }   // #vs/<회차>/<게임ID>
-  const m=/^#(ach|mst|hof)\/([a-z]+)$/.exec(h||""); return m?{route:m[1]==="ach"?"ach":m[1]==="mst"?"mastery":"hof",tab:m[2]}:null; }
+  const m=/^#(ach|mst|hof)\/([a-z]+(?:-[a-z]+)?)$/.exec(h||""); return m?{route:m[1]==="ach"?"ach":m[1]==="mst"?"mastery":"hof",tab:m[2]}:null; }   // #hof/aram-<탭> — 증내의 전당(칼바람)의 하위 탭까지 주소에 남긴다
 function _subRemember(k,t){ try{ localStorage.setItem("sgg_sub_"+k,t); }catch(e){} }
 function _subRecall(k){ try{ return localStorage.getItem("sgg_sub_"+k)||""; }catch(e){ return ""; } }
 function subTabsHtml(tabs,cur,route){ return `<div class="brjtabs" role="tablist">${tabs.map(([k,lb])=>`<button class="segbtn ${k===cur?'on':''}" role="tab" aria-selected="${k===cur}" onclick="go('${route}','${k}')">${lb}</button>`).join("")}</div>`; }
@@ -11276,9 +11281,11 @@ function syncLiveBadge(){
    메뉴 = 큰 구역 3개(내전 · 대회 · 라운지) + 선택한 구역의 탭. 구역을 누르면 그 구역 첫 탭으로 간다. 모르는 화면(선수·게임 상세 등)은 내전 구역으로 본다. */
 function navGroups(){
   return [
-    {k:"war",label:"내전",tabs:[["home","홈"],["log","내전기록"],...(IS_ADMIN?[["counts","내전 횟수"]]:[]),["champ","챔피언 티어"],["mastery","장인랭킹"],["tiers","내부티어"],["ach","업적 도감"],["duo","시너지"],["report","리포트"],["rival","인간상성"],["scrim","스크림"]]},
+    {k:"war",label:"내전",tabs:[["home","홈"],["log","내전기록"],...(IS_ADMIN?[["counts","내전 횟수"]]:[]),["champ","챔피언 티어"],["mastery","장인랭킹"],["tiers","내부티어"],["report","리포트"],["rival","인간상성"],["scrim","스크림"]]},
     {k:"event",label:"대회",tabs:[["myeol","멸망전"],...((MITO_CODES.size||MITO_CODE_PREFIXES.length)?[["mito","미토"]]:[]),["cal","클랜일정"]]},
-    {k:"lounge",label:"라운지",tabs:[["games","미니게임"],["army","전역일"],["market","거래소"],["gpti","성향유형"],["ideal","이상형월드컵"],["donate","후원"]]},
+    // [2026-12-31 사장님 「웹 라운지 탭에 업적도감,시너지,명예의전당,증내의전당 집어넣어줘」] 내전 구역에 있던 업적 도감·시너지와 상단 도구 줄에 따로 있던 명예의 전당·증내의 전당을 라운지 하위 탭으로 옮겼다.
+    //   탭 항목 [키, 이름, (선택) 누를 때 실행할 코드] — 명예의 전당(협곡)·증내의 전당(칼바람)은 같은 hof 화면을 카테고리만 바꿔 연다(주소 #ach/<탭> · #hof/<탭> 그대로).
+    {k:"lounge",label:"라운지",tabs:[["games","미니게임"],["ach","업적 도감"],["duo","시너지"],["hof","명예의 전당","go('hof','rift')"],["aram","증내의 전당","go('hof','aram')"],["army","전역일"],["market","거래소"],["gpti","성향유형"],["ideal","이상형월드컵"],["donate","후원"]]},
     // [2026-12-01 사장님 「라운지에 숨기지말고 라운지옆에 탭이름 롤은 장비빨 이름바꿔서 옮겨줘」] 상단 구역 바로 옆에 자기 자리를 가진 한 칸짜리 구역
     // [2026-12-01 사장님 「롤은장비빨 탭 이름을 맛장유추천템 으로」] 탭·제목 문구만 바꿈(경로 #deals 그대로)
     {k:"deals",label:"맛장유추천템",tabs:[["deals","맛장유추천템"]]}
@@ -11287,13 +11294,15 @@ function navGroups(){
 /* [2026-11-23 사장님 「상단 탭에 마우스를 올리면 하위 탭이 쭉 뜨는 형식으로」] 구역 버튼(내전·대회·라운지)에 마우스를 올리면 그 구역의 탭이 설명과 함께 펼쳐진다. 누르면 첫 탭으로(전과 같음). 손가락 화면(hover 없음)은 펼침 없이 전처럼. */
 const NAV_DESC={home:"한눈에 보는 내전 · 방금 끝난 판",log:"판별 내전 기록부",counts:"내전 횟수 집계(운영진)",champ:"챔피언 티어표",mastery:"장인랭킹 · 챔피언별 전적",tiers:"내부티어 전체 표",ach:"업적 도감",duo:"듀오 시너지",report:"리포트 · 채점",rival:"인간 상성",scrim:"스크림 전적 · 순위",
   myeol:"경매결과 · 파워랭킹 · 스크림 · 본선 · 적정가",mito:"미토 대회 기록",cal:"클랜 일정 달력",
-  games:"클랜 미니게임 모음",deals:"게이밍 장비 특가 · 쿠팡",army:"입대일로 전역일 계산",market:"유니크 칭호 시세 · 매물",gpti:"내전 기록으로 보는 16가지 성향",ideal:"비슷한 급끼리 이상형 월드컵",donate:"사이트 후원"};
+  games:"클랜 미니게임 모음",deals:"게이밍 장비 특가 · 쿠팡",army:"입대일로 전역일 계산",market:"유니크 칭호 시세 · 매물",gpti:"내전 기록으로 보는 16가지 성향",ideal:"비슷한 급끼리 이상형 월드컵",donate:"사이트 후원",
+  hof:"명예의 전당 — 협곡 누적 랭킹",aram:"증내의 전당 — 칼바람 누적 랭킹"};
 function navTabsHtml(active){
   const G=navGroups(); const cur=G.find(g=>g.tabs.some(t=>t[0]===active))||G[0];
-  const dd=g=>`<div class="sec-dd" role="menu"><div class="sec-ddp">${g.tabs.map(([k,lb])=>`<a role="menuitem" tabindex="0" class="dd-i${k===active?' on':''}" onclick="event.stopPropagation();go('${k}')" onkeydown="if(event.key==='Enter')go('${k}')"><b>${lb}</b>${NAV_DESC[k]?`<small>${NAV_DESC[k]}</small>`:""}</a>`).join("")}</div></div>`;
-  const sec=`<div class="secnav" role="tablist" aria-label="메뉴 구역">${G.map(g=>`<span class="sec-wrap"><button type="button" role="tab" aria-selected="${g===cur}" class="sec ${g===cur?'on':''}" data-g="${g.k}" onclick="go('${g.tabs[0][0]}')">${g.label}</button>${g.k==="event"&&isTournamentLive()?liveBadgeHtml():""}${dd(g)}</span>`).join("")}</div>`;
+  const tabGo=t=>t[2]||("go('"+t[0]+"')");   // 탭 항목 셋째 칸이 있으면(명예·증내의 전당) 그 코드로 연다
+  const dd=g=>`<div class="sec-dd" role="menu"><div class="sec-ddp">${g.tabs.map(t=>`<a role="menuitem" tabindex="0" class="dd-i${t[0]===active?' on':''}" onclick="event.stopPropagation();${tabGo(t)}" onkeydown="if(event.key==='Enter'){${tabGo(t)}}"><b>${t[1]}</b>${NAV_DESC[t[0]]?`<small>${NAV_DESC[t[0]]}</small>`:""}</a>`).join("")}</div></div>`;
+  const sec=`<div class="secnav" role="tablist" aria-label="메뉴 구역">${G.map(g=>`<span class="sec-wrap"><button type="button" role="tab" aria-selected="${g===cur}" class="sec ${g===cur?'on':''}" data-g="${g.k}" onclick="${tabGo(g.tabs[0])}">${g.label}</button>${g.k==="event"&&isTournamentLive()?liveBadgeHtml():""}${dd(g)}</span>`).join("")}</div>`;
   /* [2026-11-26 P1-6] 탭을 <div onclick> 에서 <button role="tab" aria-selected> 로 — Tab 으로 탭 줄에 닿고 Enter/Space 로 열린다. */
-  const tabs=cur.tabs.map(([k,lb])=>`<button type="button" role="tab" aria-selected="${active===k}" class="tab ${active===k?'on':''}${k==='donate'?' don':''}" data-k="${k}" onclick="go('${k}')">${lb}</button>`).join("");
+  const tabs=cur.tabs.map(t=>`<button type="button" role="tab" aria-selected="${active===t[0]}" class="tab ${active===t[0]?'on':''}${t[0]==='donate'?' don':''}" data-k="${t[0]}" onclick="${tabGo(t)}">${t[1]}</button>`).join("");
   // 구역이 한 칸뿐이면 하위 탭 줄은 그리지 않는다(같은 이름이 두 번 서지 않게)
   const tabrow=cur.tabs.length>1?`<div class="tabs" role="tablist" aria-label="${cur.label} 탭" onkeydown="navTabsKey(event)">${tabs}</div>`:"";
   return `<div class="tabswrap" id="tabswrap">${sec}${tabrow}</div>`;
@@ -17517,13 +17526,12 @@ function renderAds(){
 /* ============== 카테고리 (협곡 / 칼바람) ============== */
 function renderCatbar(){
   const bar=$("#catbar"); if(!bar)return;
-  // [2026-11-23 사장님 「상단 필터·탭이 난잡 — 프로답게 정리」] 왼쪽 = 보기 종류(협곡·칼바람·클래식) 분할 버튼 · 오른쪽 = 도구 링크(전당·성향유형·새로고침)
+  // [2026-11-23 사장님 「상단 필터·탭이 난잡 — 프로답게 정리」] 왼쪽 = 보기 종류(협곡·칼바람·클래식) 분할 버튼 · 오른쪽 = 도구 링크(새로고침)
+  // [2026-12-31] 명예의 전당·증내의 전당 버튼은 라운지 하위 탭으로 옮겼다(같은 화면이 두 곳에 서지 않게).
   bar.innerHTML=`<div class="cat-seg" role="tablist" aria-label="보기 종류">`+CATEGORIES.map(c=>
     `<button class="cat ${c.key===CURRENT_CAT?'on':''}" role="tab" aria-selected="${c.key===CURRENT_CAT}" onclick="switchCat('${c.key}')">${esc(c.label)}</button>`
   ).join("")+`</div>`
   +`<div class="cat-tools">`
-  +`<button class="cat hof" onclick="go('hof','rift')">명예의 전당</button>`
-  +`<button class="cat hof" onclick="go('hof','aram')">증내의 전당</button>`
   +`<button class="cat hof" id="btnReload" onclick="reloadData()" title="시트를 다시 읽어 새 전적을 반영합니다 (페이지 새로고침 없이)">↻ 새로고침</button>`
   +`</div>`;
 }
@@ -17647,12 +17655,18 @@ const ID_TABS=["titles","careers","aieval","mbti","myeol","tierhist","ghosts","m
 /* 화면별로 '먼저 있어야 하는' 탭. 여기 없는 화면은 지연 탭과 무관하게 바로 그린다(홈·내전기록·멸망전·클랜일정…). */
 const ROUTE_TABS={ player:ID_TABS, gpti:["lckgpti","mbti"], mito:["mitogames"], game:["mitogames"] };
 function _hofNeeds(arg){
-  const rift=(arg==="aram"||arg==="classic")?false:true;
-  const t=HOF_SUB.some(x=>x[0]===arg)?arg:(!arg?(HOF.tab||"career"):(rift?"career":"rank"));
+  const _ma=/^(rift|aram)-(.+)$/.exec(String(arg||"")); const rarg=_ma?_ma[1]:arg, rtab=_ma?_ma[2]:arg;   // #hof/aram-<탭> 도 받는다
+  const rift=(rarg==="aram"||rarg==="classic")?false:true;
+  const t=HOF_SUB.some(x=>x[0]===rtab)?rtab:(!rtab?(HOF.tab||"career"):(rift?"career":"rank"));
   if(t==="career") return ["careers"];
   if(t==="pressure") return ["mitowins"];
   if(t==="predict") return ["predictions","lckpred"];
   return null;   // 기본 랭킹·기록실·상세지표는 지연 탭을 쓰지 않는다
+}
+function _hofNavKey(arg){   // 라운지 하위 탭 키 — 증내의 전당(칼바람)은 'aram', 협곡 전당·하위 탭(#hof/rank 등)은 'hof'
+  const m=/^(rift|aram)(?:-|$)/.exec(String(arg||"")); if(m) return m[1]==="aram"?"aram":"hof";   // #hof/aram · #hof/aram-<탭>
+  if(HOF_SUB.some(x=>x[0]===String(arg||""))) return HOF.cat==="aram"?"aram":"hof";   // arg 가 하위 탭 이름이면 지금 전당의 카테고리를 따른다
+  return "hof";
 }
 function routeTabNeeds(route,arg){
   if(route==="hof") return _hofNeeds(arg);
@@ -17662,7 +17676,7 @@ function routeTabNeeds(route,arg){
 let TAB_WAIT=0;
 const NAV_ROUTES=new Set(["home","log","counts","champ","mastery","tiers","ach","duo","report","rival","scrim","myeol","mito","cal","games","deals","army","market","gpti","ideal","donate"]);
 function _tabWaitAndReopen(route,arg,need,token){
-  const head=route==="hof"?navTabsHtml("hof"):((route==="news"||NAV_ROUTES.has(route))?navTabsHtml(route==="news"?"home":route):"");
+  const head=route==="hof"?navTabsHtml(_hofNavKey(arg)):((route==="news"||NAV_ROUTES.has(route))?navTabsHtml(route==="news"?"home":route):"");
   try{ view().innerHTML=head+'<div class="empty">불러오는 중…</div>'; }catch(e){}
   try{ setStatus("불러오는 중…"); }catch(e){}
   window.scrollTo(0,0);
@@ -18251,6 +18265,8 @@ function hofMainBoxHtml(part){   // 망령 · 승률왕·MVP·역적 — part: "
 }
 
 async function renderHOF(catArg){
+  const _ma=/^(rift|aram)-(.+)$/.exec(String(catArg||""));   // #hof/aram-<탭> — 증내의 전당의 하위 탭까지 주소로 열기(새로고침해도 같은 전당)
+  if(_ma){ catArg=_ma[1]; if(HOF_SUB.some(t=>t[0]===_ma[2])) HOF.tab=_ma[2]; }
   if(catArg==="rift"||catArg==="aram"){HOF.cat=catArg;HOF.pos="ALL";HOF.patch="전체 (ALL)";}
   else if(HOF_SUB.some(t=>t[0]===catArg)) HOF.tab=catArg;   // #hof/<탭> · 하위 탭만 바뀐 경우
   window.scrollTo(0,0);
@@ -18259,16 +18275,17 @@ async function renderHOF(catArg){
   const subs=HOF_SUB.filter(t=>isRift||(t[0]!=="career"&&t[0]!=="pressure"));
   if(!subs.some(t=>t[0]===HOF.tab)) HOF.tab=subs[0][0];
   const headTitle=isRift?"명예의 전당":(HOF.cat==="classic"?"클래식의 전당":"증내의 전당");
-  view().innerHTML=`${navTabsHtml("hof")}<div class="empty">${headTitle} 데이터를 불러오는 중…</div>`;
+  const hofNav=HOF.cat==="aram"?"aram":"hof";   // 라운지 하위 탭 중 지금 화면의 탭 키
+  view().innerHTML=`${navTabsHtml(hofNav)}<div class="empty">${headTitle} 데이터를 불러오는 중…</div>`;
   let raw;
   try{ raw=await getCatRaw(HOF.cat); }
-  catch(e){ view().innerHTML=`${navTabsHtml("hof")}<div class="empty">데이터를 불러오지 못했습니다.<br><span class="muted">${esc(e.message||'')}</span></div>`; return; }
+  catch(e){ view().innerHTML=`${navTabsHtml(hofNav)}<div class="empty">데이터를 불러오지 못했습니다.<br><span class="muted">${esc(e.message||'')}</span></div>`; return; }
   const {data,patches}=computeHOF(raw);
   if(!patches.includes(HOF.patch))HOF.patch="전체 (ALL)";
   _HOF_CACHE={raw, data, patches, isRift};   // 포지션 버튼 제자리 갱신용(전체 재렌더 없이 해당 박스만 교체)
   const patchOpts=patches.map(p=>`<option ${p===HOF.patch?"selected":""}>${esc(p)}</option>`).join("");
 
-  view().innerHTML=`${navTabsHtml("hof")}
+  view().innerHTML=`${navTabsHtml(hofNav)}
     <div class="hof-head">
       <h1 class="hof-title">${headTitle} <span class="muted" style="font-size:15px">(${esc(catLabel(HOF.cat))})</span></h1>
       <div class="hof-filter">
@@ -18284,7 +18301,7 @@ async function renderHOF(catArg){
     renderPredictionTitles();
     renderLckPredHof();
   }
-  _subHashSet("hof",HOF.tab);   // #hof/<탭> — 새로고침·공유해도 그 탭으로 열린다
+  _subHashSet("hof",(HOF.cat==="aram"?"aram-":"")+HOF.tab);   // #hof/<탭> · 증내의 전당은 #hof/aram-<탭> — 새로고침·공유해도 그 탭으로 열린다
 }
 /* [2026-11-26 P1-5] 하위 탭 내용 — 탭 하나의 부분만 그린다(값·계산·필터는 전과 같다) */
 function hofSubBoxHtml(){
@@ -18406,7 +18423,8 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
   try{
     if(!window.matchMedia) return;
     const mq=matchMedia("(max-width:720px)");
-    const NOFLT=new Set(["scrim","market","cal","brjang","ideal","games","donate","army","report"]);
+    // [2026-12-31] 라운지로 옴긴 업적 도감·시너지·명예의 전당·증내의 전당은 기간·패치 필터를 안 쓴다(업적·시너지=통산, 전당=화면 안 자체 패치 선택) — 폰에서 필터 줄을 숨긴다
+    const NOFLT=new Set(["scrim","market","cal","brjang","ideal","games","donate","army","report","ach","duo","hof","aram"]);
     let t=0;
     /* [2026-11-26 P2] 폰에서 실제로 가로 스크롤되는 상자는 .tabswrap 이 아니라 그 안의 .tabs 다(2026-11-23 구역 탭 개편).
        전에는 .tabswrap.scrollLeft 를 움직여서, 뒤쪽 탭(예: 스크림)을 열면 지금 탭이 화면 밖에 있었다. */
@@ -18434,7 +18452,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
       lastY=y; },{passive:true});
   }catch(e){}
 })();
-const BUILD_ID="202612302335";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612310248";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
