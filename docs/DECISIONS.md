@@ -6,6 +6,12 @@
 
 ---
 
+### 세컨드 모니터 라이브 뷰 3패널 UI (`desktop/web_ui/live_view.html`)
+- **날짜**: 2026-12-31
+- **결정**: 세로 패널형(기본 520×940, 최소 420×640) 세컨드 모니터 라이브 뷰를 `desktop/web_ui/live_view.html` 자체 완결 페이지(인라인 CSS/JS, 기존 `fonts/`·`assets/champs`·`assets/live` 재사용)로 두고, 뮤즈의 `live_snapshot` v1 계층이 `window.LIVE_VIEW.applySnapshot(snap)` 으로 주입한다. 3패널은 ① 매치 보드(상태 배지·게임 시계·CS/분·내/상대 챔프·KDA·CS·레벨·아이템 7칸·클랜 tier/nemesisLabel) ② 수동 타이머(소환사 주문 9종 기본 쿨표·진영 세그먼트·초 수정 localStorage `squad.liveView.spellCd.v1`·챔피언 ID별 궁 입력 `squad.liveView.ultCd.v1`·탭 시작/리셋) ③ 오브젝트 4카드(드래곤·공허유충·전령·바론)+'다음' 요약+격차 요약. `validGame=false` 면 화면을 숨기고, `?demo=1|waiting|hidden`(file:// 는 `#demo=`)으로 미리보기. 표시 값은 스냅샷 화이트리스트와 그 차이 계산뿐이며 외부 데이터 요청·title 툴팁·이모지는 0이다.
+- **이유**: `20261231-second-monitor-live-view` 회의 합의(라이엇 정책상 2999 공식 API만, 자동 스펠/궁 감지 없이 수동 타이머, 비커스텀 게임 숨김). pywebview 두 번째 창은 쿼리 없는 html 만 여는 기존 규칙(FixCode-0159)을 따라 창 라우팅과 화면 계약을 분리했다.
+- 근거: `tests/web_live_view_test.py` · [`docs/live-view-ui.md`](live-view-ui.md) · `docs/img/live_view_520x940.png`
+
 ### index.html 최상단 위계 · 홈 순서 · 라운지 탭 정리
 - **날짜**: 2026-12-31
 - **결정**: `index.html` 헤더 알약에서 라운지 하위 탭과 겹치는 「미니게임」(`#games`)을 빼고, 구역 탭 줄(`#tabswrap`)을 필터 줄(`#fltrow` = 협곡|칼바람·기간·새로고침)보다 위에 둔다. `#view` 가 화면마다 통째로 다시 그려지므로 MutationObserver 로 새 탭 줄을 `#fltrow` 바로 앞(`.wrap` 안)으로 옮기고, 탭 줄이 없는 화면(로딩·빈 화면·판 상세)에서는 `#fltrow` 를 원래 자리(`#view` 앞)로 돌린다 — 탭 줄을 `#view` 안에 두지 않아 `#view.innerText` 를 쓰는 통산 동일성 판정은 그대로다. 홈(`renderHome`)은 원래 블록 순서 그대로 둔다 — 2026-12-31 같은 날 사장님 피드백("홈 첫화면 3카드 올린건 롤백해봐 이건아냐")으로 핵심 3카드(`home3`: 클랜원 전적표·챔피언별 승률·방금 끝난 내전)를 welcome·scrim 아래 맨 위로 올렸던 순서 변경만 되돌렸다(주간스쿼드·개발자 노트·최강 12인·유튜브/일정·단골 예보·패치 변화 아래 그대로). 개발자 노트의 「전체 보기」 링크는 푸터(`dn-foot`) 하나만 남긴다. 라운지 10탭은 개수·해시를 유지한 채 2026-12-31 방문 로그(`/visit/stats`) 빈도순(미니게임·업적 도감·시너지·명예의 전당·증내의 전당 | 전역일·거래소·성향유형·이상형월드컵·후원)으로 재배열하고 `["_sep"]` 구분선 표시를 넣으며, 폰 가로 스크롤 탭 줄은 `p19-end` 가 아닐 때 `.tabs` 오른쪽 끝을 mask 로 흐린다.
