@@ -1382,26 +1382,37 @@ var REDUCED_MQ = (window.matchMedia) ? window.matchMedia('(prefers-reduced-motio
 function prefersReduced(){ return !!(REDUCED_MQ && REDUCED_MQ.matches); }
 var FX = { on: lsGet('sqgg_bp_fx', '1') !== '0' };
 
-/* ══════════════════ 효과음 교체 슬롯 (기본 무음 · Web Audio 합성 없음) ══════════════════
-   - 밴/픽 효과음 mp3 두 개를 받으면 아래 플래그에 경로만 넣으면 바로 재생된다.
-       window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/sfx_ban', pick: 'assets/banpick/sfx_pick' };
-     (확장자 .mp3 는 코드가 붙여 준다. 문자열에 전체 경로를 넣어도 된다.)
+/* ══════════════════ 효과음 교체 슬롯 — 사용자 제공 커스텀 MP3 4종 (합성 Web Audio 없음) ══════════════════
+   - assets/banpick/sfx/ 에 사용자가 준 밴/픽 효과음을 두고 아래 슬롯으로 재생한다.
+       ban   : 1차 밴 (SEQ 0~5)      ban3 : 2차 밴 (SEQ 12~15)
+       pick  : 1차 픽 (SEQ 6~11)     pick3: 2차 픽 (SEQ 16~19)
+     window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/sfx/ban?v=<CAST_VER>', ... }; (확장자 .mp3 는 SFX_EXT 가 붙인다.)
+   - 사운드 ON(BGM 재생 중 + 음소거 아님)일 때만 SFX_VOL 로 재생하고, OFF·음소거면 아무 소리도 내지 않는다.
    - 값이 null 이면 어떤 요청도 보내지 않고 아무 소리도 내지 않는다 (콘솔 404 0건).
    - 값이 있으면 HEAD 요청으로 실제 파일(200)을 확인한 뒤 그 mp3 를 우선 재생하고,
      없거나 재생 실패면 조용히 무음 유지(합성음 폴백 없음). */
-window.BANPICK_CUSTOM_SFX = window.BANPICK_CUSTOM_SFX || { ban: null, pick: null };
-var CUSTOM_SFX = { ready: { ban: null, pick: null }, audio: { ban: null, pick: null }, last: null };
+var CAST_VER = '20261231_431';
+var SFX_SRC = 'assets/banpick/sfx/';
+var SFX_KINDS = ['ban', 'pick', 'ban3', 'pick3'];
+var SFX_EXT = '.mp3?v=';
+var SFX_VOL = 0.6;
+window.BANPICK_CUSTOM_SFX = window.BANPICK_CUSTOM_SFX || (function(){
+  var o = {};
+  SFX_KINDS.forEach(function(k){ o[k] = SFX_SRC + k + SFX_EXT + CAST_VER; });
+  return o;
+})();
+var CUSTOM_SFX = { ready: { ban: null, pick: null, ban3: null, pick3: null }, audio: { ban: null, pick: null, ban3: null, pick3: null }, last: null };
 function customSfxUrl(kind){
   var flags = window.BANPICK_CUSTOM_SFX;
   if (!flags) return null;
   var v = flags[kind];
   if (!v) return null;
-  if (v === true) return 'assets/banpick/sfx_' + kind + '.mp3';
+  if (v === true) return SFX_SRC + kind + '.mp3';
   if (typeof v !== 'string') return null;
-  return /\.[a-z0-9]{2,4}$/i.test(v) ? v : (v + '.mp3');
+  return /\.[a-z0-9]{2,4}(\?.*)?$/i.test(v) ? v : (v + '.mp3');
 }
 function customSfxInit(){
-  ['ban', 'pick'].forEach(function(kind){
+  SFX_KINDS.forEach(function(kind){
     var url = customSfxUrl(kind);
     if (!url || typeof fetch !== 'function') return;
     try {
@@ -1411,33 +1422,46 @@ function customSfxInit(){
         var a = new Audio();
         a.preload = 'auto';
         a.src = url;
+        a.volume = SFX_VOL;
         a.addEventListener('error', function(){
           if (CUSTOM_SFX.audio[kind] === a){ CUSTOM_SFX.ready[kind] = null; CUSTOM_SFX.audio[kind] = null; }
         });
+        try { a.load(); } catch(e){}
         CUSTOM_SFX.audio[kind] = a;
       }).catch(function(){});
     } catch(e){}
   });
 }
+/* 사운드 토글 — BGM 재생 OFF(일시정지) 또는 음소거면 효과음도 재생하지 않는다 */
+function sfxSoundOn(){
+  return !!(typeof BGM !== 'undefined' && BGM && BGM.playing && !BGM.muted);
+}
 function customSfxPlay(kind){
+  if (!sfxSoundOn()) return false;
   var url = CUSTOM_SFX.ready[kind];
   if (!url) return false;
   try {
     var a = CUSTOM_SFX.audio[kind] || (CUSTOM_SFX.audio[kind] = new Audio(url));
     try { a.pause(); a.currentTime = 0; } catch(e){}
-    a.volume = 1;
+    a.volume = SFX_VOL;
+    a.muted = false;
     var p = a.play();
     if (p && p.catch) p.catch(function(){});
-    CUSTOM_SFX.last = { kind: kind, url: url, at: Date.now() };
+    CUSTOM_SFX.last = { kind: kind, url: url, at: Date.now(), vol: SFX_VOL };
     return true;
   } catch(e){
     CUSTOM_SFX.ready[kind] = null; CUSTOM_SFX.audio[kind] = null;
     return false;
   }
 }
-/* 효과음 재생 입구 — ban/pick 만 교체 슬롯을 시도하고, 미설정이면 무음 */
+/* 턴별 효과음 종류 — 1차 밴/픽은 ban·pick, 2차 밴/픽은 ban3·pick3 (ti 는 0부터 세는 SEQ 인덱스) */
+function sfxKindForTurn(type, ti){
+  if (type === 'ban') return (ti >= 12) ? 'ban3' : 'ban';
+  return (ti >= 16) ? 'pick3' : 'pick';
+}
+/* 효과음 재생 입구 — 커스텀 MP3 슬롯만 시도하고, 미설정이면 무음 */
 function sfx(name){
-  if (name === 'ban' || name === 'pick') return customSfxPlay(name);
+  if (name === 'ban' || name === 'pick' || name === 'ban3' || name === 'pick3') return customSfxPlay(name);
   return false;
 }
 function syncFxUI(){
@@ -1605,7 +1629,6 @@ function bgmInit(){
 
 
 /* ══════════════════ BGM 자동 덕킹 + 3인 중계석 해설 재생기 ══════════════════ */
-var CAST_VER = '20261231_430';
 var CAST_SRC = 'assets/banpick/voice/';
 var CAST_MANIFEST_URL = 'assets/banpick/voice/manifest.json?v=' + CAST_VER;
 var CAST_DUCK = 0.35, CAST_FADE_MS = 180;
@@ -3813,7 +3836,7 @@ function placeChamp(id){
   renderAll();
   var slot = document.querySelector('.slot.' + target.type + '[data-side="' + target.side + '"][data-idx="' + target.idx + '"]');
   if (slot){ slot.classList.add('pop'); setTimeout(function(){ slot.classList.remove('pop'); }, 520); }
-  sfx(target.type === 'ban' ? 'ban' : 'pick');
+  sfx(sfxKindForTurn(target.type, tiBefore));
   showCutin(target.side, target.type, id, target.idx);
   castIdleCancel();   /* 확정 — 예약된 무음 필러 타이머 즉시 취소 */
   if (!S.free){
@@ -4318,7 +4341,12 @@ window.addEventListener('hashchange', function(){
       customAudio: function(kind){ return CUSTOM_SFX.audio[kind] || null; },
       lastCustom: function(){ return CUSTOM_SFX.last; },
       flags: function(){ return window.BANPICK_CUSTOM_SFX; },
-      trigger: sfx
+      trigger: sfx,
+      kinds: function(){ return SFX_KINDS.slice(); },
+      volume: function(){ return SFX_VOL; },
+      soundOn: sfxSoundOn,
+      kindFor: sfxKindForTurn,
+      ready: function(){ var o = {}; SFX_KINDS.forEach(function(k){ o[k] = CUSTOM_SFX.ready[k] || null; }); return o; }
     },
     bgm: {
       tracks: BGM_TRACKS,

@@ -23,7 +23,7 @@
                 · 재생/트랙/볼륨 localStorage 저장 · 곡 끝 → 다음 곡 루프 · PICK 2 진입 시 재생 중이면 Final Lock 자동 전환
                 · 일시정지 상태면 방해 금지 · 새로고침 복원
   P 3인 중계석 — HUD '중계' 토글(인라인 SVG·이모지 0·sqgg_bp_cast 저장) · manifest 127개(범용 60·시그니처 6·마무리 13·역할군 24·부스 24)
-                · 캐시버스터 CAST_VER '20261231_430' — manifest.json?v=·해설 mp3 ?v= 요청 (data: URL 은 그대로)
+                · 캐시버스터 CAST_VER '20261231_431' — manifest.json?v=·해설 mp3 ?v= 요청 (data: URL 은 그대로)
                 · open/ban1/pick1/ban2/pick2/last/noban/urgent/fearless/done 상황 매칭 · 같은 멘트 연속 중복 0
                 · 시그니처 콜(파도+르블랑·노을+아리·바람+리신/징크스) 우선 재생 · BGM 자동 덕킹 35% → 종료 후 원복
                 · 효과음 교체 슬롯(HEAD 200 → mp3 재생 / 미설정·404 → 무음 폴백, 기본 요청 0건) · 1280·1600·390 레이아웃
@@ -54,10 +54,13 @@
                 · 실제 드래그앤드롭 같은 팀 내 챔피언 교환(닉네임 고정·챔피언만 이동·투명도/골드 점선/플래시) · 타 팀 드래그 차단
                 · 탭-탭 교환(모바일 390) · 팀별 완료/수정 토글 · 배치 확정 후 [블루 선수·챔프] vs [레드 챔프·선수] 최종 리포트
                 · 복사 텍스트 라인 — 선수명: 챔피언 · 공유 링크 스왑·확정 상태 복원 · 1600×900·1280×800·390 넘침 0 · 이모지 0
-  X 방송 부스 중계 — 무음 잡담(idle 9)·호버(hover 6)·페이즈 브리지(phase_* 3×3) 24클립 · manifest 127개 · CAST_VER '20261231_430'
+  X 방송 부스 중계 — 무음 잡담(idle 9)·호버(hover 6)·페이즈 브리지(phase_* 3×3) 24클립 · manifest 127개 · CAST_VER '20261231_431'
                 · 카테고리별 No-Repeat 링버퍼(최근 Math.min(5, len-1)개 재선택 금지 · 직전 화자와 다른 화자 우선) · 호버 14초 글로벌 쿨다운
                 · 페이즈 전환 브리지(6→7·12→13·16→17) 캐스터 아리 선행 → 해설 받아침 순차 큐 · 무음 필러 7~11초 예약/발동 · pause·초기화·OFF·swap 진입 취소 · urgent 10초 구간 회피
                 · 자막 화자 역할 배지 — 캐스터 · 아리(골드) / 해설 · 희(스카이) / 해설 · 겨울(민트) — turn 티커 + close 자막 · 이모지 0
+  Y 사용자 커스텀 밴/픽 효과음 4종 — assets/banpick/sfx/{ban,pick,ban3,pick3}.mp3 (?v=CAST_VER 캐시버스터 · preload)
+                · 1차 밴 ban×6 → 1차 픽 pick×6 → 2차 밴 ban3×4 → 2차 픽 pick3×4 (실제 20턴 재생 확인) · 볼륨 0.6
+                · 사운드 토글 — 음소거 ON·BGM 일시정지면 재생 차단, ON 일 때만 재생 · Web Audio 합성 0건
 """
 import base64
 import json
@@ -352,7 +355,7 @@ def cast_state(pg):
       armed: c.armed(), blocked: c.blocked(),
       status: c.commentary().status,
       bgmV: a ? a.volume : null,
-      flags: BANPICK.sfx.flags(), custom: [BANPICK.sfx.custom('ban'), BANPICK.sfx.custom('pick')],
+      flags: BANPICK.sfx.flags(), custom: ['ban','pick','ban3','pick3'].map(k => BANPICK.sfx.custom(k)),
       lastCustom: BANPICK.sfx.lastCustom(),
       pressed: document.querySelector('#castBtn').getAttribute('aria-pressed'),
       speaking: document.querySelector('#castBtn').classList.contains('speaking'),
@@ -837,13 +840,15 @@ def main():
             s0 = pg.evaluate("""() => ({
               noBtn: !document.querySelector('#sfxBtn'), noVol: !document.querySelector('#sfxVol'),
               audioCtxRefs: (document.documentElement.innerHTML.match(/AudioContext|webkitAudioContext/g) || []).length,
-              flags: BANPICK.sfx.flags(), custom: [BANPICK.sfx.custom('ban'), BANPICK.sfx.custom('pick')],
+              flags: BANPICK.sfx.flags(), custom: ['ban','pick','ban3','pick3'].map(k => BANPICK.sfx.custom(k)),
               html: document.documentElement.innerHTML,
             })""")
             ok(s0["noBtn"] and s0["noVol"], "효과음 토글·슬라이더 제거됨")
-            ok(s0["audioCtxRefs"] == 0, "Web Audio 합성 코드 0건 — 밴/픽 효과음 기본 무음")
-            ok(s0["flags"] == {"ban": None, "pick": None} and s0["custom"] == [None, None], "효과음 교체 슬롯 기본값 { ban: null, pick: null } — 무음")
-            ok("sfx_ban.mp3" not in s0["html"] and "sfx_pick.mp3" not in s0["html"], "효과음 mp3 경로 하드코딩 없음 (404 유발 요청 0건)")
+            ok(s0["audioCtxRefs"] == 0, "Web Audio 합성 코드 0건 — 합성 비프음 없음")
+            want_sfx = {k: "assets/banpick/sfx/%s.mp3?v=20261231_431" % k for k in ("ban", "pick", "ban3", "pick3")}
+            ok(s0["flags"] == want_sfx and s0["custom"] == [want_sfx[k] for k in ("ban", "pick", "ban3", "pick3")],
+               "사용자 커스텀 효과음 4종 슬롯 연결 — ban·pick·ban3·pick3 (?v=20261231_431)")
+            ok("sfx_ban.mp3" not in s0["html"] and "sfx_pick.mp3" not in s0["html"], "구 합성 효과음 파일명 하드코딩 없음")
             ok(len(errs) == 0, "컷인·토글 콘솔 오류 0 %s" % errs[:2])
             pg.close()
             ctxh.close()
@@ -1259,8 +1264,9 @@ def main():
             ok(st0["pools"] == {"open": 6, "ban1": 9, "pick1": 9, "ban2": 6, "pick2": 6, "last": 6, "noban": 3, "urgent": 3, "fearless": 6, "done": 6, "idle": 9, "hover": 6, "phase_to_pick1": 3, "phase_to_ban2": 3, "phase_to_pick2": 3},
                "상황별 풀 15종(기존 10 + 부스 5) 개수 일치 · 마무리 13개는 풀과 분리 (%s)" % st0["pools"])
             ok(st0["on"] is False and st0["pressed"] == "false" and st0["ls"] == "0" and st0["playing"] is False, "명시적 0 저장 시 OFF — 자동재생 없음")
-            ok(st0["flags"] == {"ban": None, "pick": None} and st0["custom"] == [None, None], "효과음 교체 슬롯 기본 무음 { ban: null, pick: null }")
-            ok(len(preqs) == 0, "효과음 미설정 — sfx_ 파일 요청 0건 (404 없음)")
+            ok(st0["flags"] == want_sfx and st0["custom"] == [want_sfx[k] for k in ("ban", "pick", "ban3", "pick3")],
+               "커스텀 효과음 4종 슬롯 — ?v=20261231_431 URL 4개 (사운드 OFF 라도 슬롯은 등록)")
+            ok(len(preqs) == 0, "구 sfx_ 합성 효과음 요청 0건 (404 없음)")
             ok(len(pgp.evaluate(EMO_JS)) == 0, "중계 토글 포함 UI 이모지 0")
             ok(no_overflow(pgp), "1600×900 가로 넘침 0")
             shot(pgp, "12_cast_off_1600x900.png")
@@ -1275,18 +1281,18 @@ def main():
             ok(st1["on"] and st1["pressed"] == "true" and st1["ls"] == "1" and st1["speaking"], "중계 ON 상태 · sqgg_bp_cast=1 저장 · speaking 표시")
             ok(st1["cur"]["cue"] == "open" and re.match(r"^(ari|hee|gyeoul)_open_0[12]$", st1["id"]) is not None,
                "드래프트 시작 — open 멘트 재생 (%s)" % st1["id"])
-            ok(st1["cur"]["url"] == "assets/banpick/voice/" + st1["cur"]["file"] + "?v=20261231_430", "해설 파일 경로 assets/banpick/voice/ + 캐시버스터 ?v=20261231_430 (%s)" % st1["cur"]["file"])
+            ok(st1["cur"]["url"] == "assets/banpick/voice/" + st1["cur"]["file"] + "?v=20261231_431", "해설 파일 경로 assets/banpick/voice/ + 캐시버스터 ?v=20261231_431 (%s)" % st1["cur"]["file"])
             man_q = [u for u in pcastreqs if "manifest.json" in u]
-            ok(len(man_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_430"] for u in man_q),
-               "manifest.json 요청에 ?v=20261231_430 캐시버스터 (%s)" % man_q[:1])
+            ok(len(man_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_431"] for u in man_q),
+               "manifest.json 요청에 ?v=20261231_431 캐시버스터 (%s)" % man_q[:1])
             mp3_q = [u for u in pcastreqs if "/assets/banpick/voice/" in u and ".mp3" in u]
             for _ in range(20):
                 if mp3_q:
                     break
                 pgp.wait_for_timeout(100)
                 mp3_q = [u for u in pcastreqs if "/assets/banpick/voice/" in u and ".mp3" in u]
-            ok(len(mp3_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_430"] for u in mp3_q),
-               "해설 mp3 요청 전부 ?v=20261231_430 — 캐시 갱신 (%d건 · %s)" % (len(mp3_q), mp3_q[:2]))
+            ok(len(mp3_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_431"] for u in mp3_q),
+               "해설 mp3 요청 전부 ?v=20261231_431 — 캐시 갱신 (%d건 · %s)" % (len(mp3_q), mp3_q[:2]))
             ok(cast_wait(pgp, "() => BANPICK.cast.duck() <= 0.36", 1500), "해설 시작 → BGM 덕킹 35%")
             du = cast_state(pgp)
             ok(abs(du["duck"] - 0.35) < 0.01 and abs(du["bgmV"] - 0.6 * 0.35) < 0.02, "덕킹 중 BGM 볼륨 = 0.6 × 0.35 = 0.21 (%.3f)" % du["bgmV"])
@@ -1609,7 +1615,7 @@ def main():
 
             # ── P-7 효과음 교체 슬롯 — HEAD 200 이면 mp3 재생 · 없으면 무음 폴백 ──────
             ctxs1 = new_ctx(b, viewport={"width": 1600, "height": 900})
-            ctxs1.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/bgm_01.mp3', pick: 'assets/banpick/voice/ari_open_01.mp3' };");
+            ctxs1.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','1'); window.BANPICK_CUSTOM_SFX = { ban: 'assets/banpick/bgm_01.mp3', pick: 'assets/banpick/voice/ari_open_01.mp3' };");
             pgs1, s1errs = open_page(ctxs1, url)
             ok(cast_wait(pgs1, "() => BANPICK.sfx.custom('ban') === 'assets/banpick/bgm_01.mp3' && BANPICK.sfx.custom('pick') === 'assets/banpick/voice/ari_open_01.mp3'", 3000),
                "교체 슬롯 활성 — HEAD 200 확인 후 ban/pick mp3 등록")
@@ -1622,6 +1628,24 @@ def main():
             pgs1.wait_for_timeout(350)
             lc2 = pgs1.evaluate("() => BANPICK.sfx.lastCustom()")
             ok(lc2 and lc2["kind"] == "pick" and lc2["url"] == "assets/banpick/voice/ari_open_01.mp3", "픽 확정 → 교체 슬롯 pick mp3 재생 (%s)" % (lc2 or {}).get("url"))
+            # 사운드 토글 — 음소거·BGM OFF(일시정지)면 효과음 재생 안 함 · ON 이면 볼륨 0.6
+            volv = pgs1.evaluate("() => { const a = BANPICK.sfx.customAudio('pick'); return a ? a.volume : null; }")
+            ok(volv is not None and abs(volv - 0.6) < 0.001, "커스텀 효과음 볼륨 0.6 (해설·BGM 을 덮지 않는 선)")
+            pgs1.click("#bgmMute")
+            pgs1.wait_for_timeout(60)
+            mg = pgs1.evaluate("() => ({ muted: BANPICK.bgm.muted(), on: BANPICK.sfx.soundOn(), r: BANPICK.sfx.trigger('ban'), last: BANPICK.sfx.lastCustom() })")
+            ok(mg["muted"] and mg["on"] is False and mg["r"] is False and mg["last"]["kind"] == "pick", "음소거 ON — 효과음 재생 차단 (lastCustom 유지)")
+            pgs1.click("#bgmMute")
+            pgs1.wait_for_timeout(60)
+            ok(pgs1.evaluate("() => BANPICK.bgm.muted() === false && BANPICK.sfx.soundOn() === true"), "음소거 해제 — 사운드 ON 복귀")
+            pgs1.evaluate("() => BANPICK.bgm.pause()")
+            pgs1.wait_for_timeout(60)
+            pg_off = pgs1.evaluate("() => ({ on: BANPICK.sfx.soundOn(), r: BANPICK.sfx.trigger('pick'), last: BANPICK.sfx.lastCustom() })")
+            ok(pg_off["on"] is False and pg_off["r"] is False and pg_off["last"]["kind"] == "pick", "BGM OFF(일시정지) — 효과음도 재생 차단")
+            pgs1.evaluate("() => BANPICK.bgm.play()")
+            pgs1.wait_for_timeout(80)
+            pg_on = pgs1.evaluate("() => ({ on: BANPICK.sfx.soundOn(), r: BANPICK.sfx.trigger('pick'), last: BANPICK.sfx.lastCustom() })")
+            ok(pg_on["on"] is True and pg_on["r"] is True and pg_on["last"]["kind"] == "pick", "사운드 ON — 효과음 재생 복귀")
             ok(len(s1errs) == 0, "교체 슬롯 활성 경로 콘솔 오류 0 %s" % s1errs[:2])
             pgs1.close()
             ctxs1.close()
@@ -1819,8 +1843,8 @@ def main():
             ok(abs(r4["bgmV"] - bt0["base"]) < 0.01, "BGM 볼륨 원래 %.2f 로 100%% 복귀 (%.3f)" % (bt0["base"], r4["bgmV"]))
             got_close = sorted(set(urllib.parse.urlparse(u).path.split("/")[-1] for u in treqs if "/assets/banpick/voice/close_" in u))
             ok(got_close == ["close_ask_gyeoul.mp3", "close_comp_poke.mp3", "close_start_s1.mp3"], "3단 마무리 mp3 3개 실제 요청·재생 (%s)" % got_close)
-            ok(all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_430"] for u in treqs if "/assets/banpick/voice/close_" in u),
-               "3단 마무리 mp3 요청에도 ?v=20261231_430 캐시버스터")
+            ok(all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_431"] for u in treqs if "/assets/banpick/voice/close_" in u),
+               "3단 마무리 mp3 요청에도 ?v=20261231_431 캐시버스터")
 
             # R-3 피어리스 세트 번호 — 2세트 early 조합 → Step3 close_start_s2
             pgt.evaluate("""() => {
@@ -2086,10 +2110,10 @@ def main():
                 src_txt = open(os.path.join(ROOT, rel), encoding="utf-8").read()
                 ok(src_txt.count(banned_word) == 0, "%s — 금지어 0건" % rel)
             html_txt = open(os.path.join(ROOT, "banpick.html"), encoding="utf-8").read()
-            ok("var CAST_VER = '20261231_430';" in html_txt
+            ok("var CAST_VER = '20261231_431';" in html_txt
                and "var CAST_MANIFEST_URL = 'assets/banpick/voice/manifest.json?v=' + CAST_VER;" in html_txt
                and "CAST_SRC + raw.file + '?v=' + CAST_VER" in html_txt,
-               "캐시버스터 상수 CAST_VER '20261231_430' — manifest.json?v= · 해설 mp3 ?v= 부착")
+               "캐시버스터 상수 CAST_VER '20261231_431' — manifest.json?v= · 해설 mp3 ?v= 부착")
             ok(re.findall(r"assets/banpick/voice/[A-Za-z0-9_./-]+\.mp3", html_txt) == [],
                "banpick.html 안에 해설 mp3 하드코딩 URL 0건 (전부 manifest + CAST_VER 경유)")
             open02 = [x for x in man["items"] if x["id"] == "ari_open_02"][0]
@@ -3094,6 +3118,70 @@ def main():
             ok(len(pgx4.evaluate(EMO_JS)) == 0, "부스 자막·티커 UI 이모지 0")
             pgx4.close(); ctxX3.close()
             commentary_reset()
+
+            # ── Y 사용자 커스텀 밴/픽 효과음 4종 (ban·pick·ban3·pick3) ──────────
+            print("[Y] 사용자 커스텀 효과음 4종 (ban·pick·ban3·pick3)")
+            sfx_dir = os.path.join(ROOT, "assets", "banpick", "sfx")
+            sfx_files = ["ban.mp3", "pick.mp3", "ban3.mp3", "pick3.mp3"]
+            ok(sorted(os.listdir(sfx_dir)) == sorted(sfx_files), "assets/banpick/sfx/ — MP3 4개만 (WAV 없음) %s" % sorted(os.listdir(sfx_dir)))
+            ok(all(os.path.getsize(os.path.join(sfx_dir, f)) > 20000 for f in sfx_files), "효과음 4개 파일 존재(각 20KB 이상) · 총 %dB" % sum(os.path.getsize(os.path.join(sfx_dir, f)) for f in sfx_files))
+            ctxY = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxY.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','1');")
+            pgy = ctxY.new_page()
+            yerrs = []
+            yreqs = []
+            pgy.on("pageerror", lambda e: yerrs.append("pageerror: " + str(e))[:200])
+            pgy.on("console", lambda m: yerrs.append("console: " + m.text) if m.type == "error" else None)
+            pgy.on("request", lambda r: yreqs.append(r.method + " " + r.url) if "/assets/banpick/sfx/" in r.url else None)
+            pgy.goto(url, wait_until="domcontentloaded", timeout=60000)
+            pgy.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgy.wait_for_timeout(400)
+            ok(cast_wait(pgy, "() => ['ban','pick','ban3','pick3'].every(k => !!BANPICK.sfx.custom(k))", 3000),
+               "HEAD 200 확인 후 커스텀 효과음 4종 슬롯 등록")
+            y0 = pgy.evaluate("""() => ({
+              flags: BANPICK.sfx.flags(), ready: BANPICK.sfx.ready(), kinds: BANPICK.sfx.kinds(), vol: BANPICK.sfx.volume(),
+              soundOn: BANPICK.sfx.soundOn(),
+              audio: ['ban','pick','ban3','pick3'].map(k => { const a = BANPICK.sfx.customAudio(k); return a ? { src: a.src, vol: a.volume, preload: a.preload } : null; }),
+              map: BANPICK.SEQ.map((t, i) => BANPICK.sfx.kindFor(t.k, i)),
+              webAudio: (document.documentElement.innerHTML.match(/AudioContext|webkitAudioContext/g) || []).length,
+            })""")
+            ok(y0["flags"] == want_sfx and y0["ready"] == want_sfx, "슬롯 4종 URL — ban·pick·ban3·pick3 모두 ?v=20261231_431")
+            ok(y0["kinds"] == ["ban", "pick", "ban3", "pick3"] and y0["vol"] == 0.6, "디버그 노출 — BANPICK.sfx.kinds 4종 · SFX_VOL 0.6")
+            ok(all(a and a["src"].endswith(want_sfx[k]) and abs(a["vol"] - 0.6) < 0.001 and a["preload"] == "auto" for k, a in zip(["ban", "pick", "ban3", "pick3"], y0["audio"])),
+               "Audio 프리로드(preload=auto) 4개 · src 에 캐시버스터 ?v=20261231_431")
+            ok(y0["map"] == ["ban"]*6 + ["pick"]*6 + ["ban3"]*4 + ["pick3"]*4, "SEQ 20턴 매핑 — 1차 밴 ban×6 · 1차 픽 pick×6 · 2차 밴 ban3×4 · 2차 픽 pick3×4")
+            ok(y0["webAudio"] == 0 and y0["soundOn"] is True, "Web Audio 합성 0건 · 사운드 ON 상태(BGM 재생 중)")
+            head_q = [r for r in yreqs if r.startswith("HEAD ")]
+            ok(len([r for r in head_q if "?v=20261231_431" in r]) == 4, "효과음 4개 HEAD 요청에 ?v=20261231_431 캐시버스터 (%d건)" % len(head_q))
+            seen = []
+            for _ in range(20):
+                stt = state(pgy)
+                click_champ(pgy, stt["avail"][0])
+                pgy.wait_for_timeout(25)
+                lc = pgy.evaluate("() => BANPICK.sfx.lastCustom()")
+                seen.append((lc or {}).get("kind"))
+            ok(seen == ["ban"]*6 + ["pick"]*6 + ["ban3"]*4 + ["pick3"]*4,
+               "20턴 확정마다 커스텀 효과음 — 1차 ban·pick → 2차 ban3·pick3 (%s)" % seen)
+            yl = pgy.evaluate("() => BANPICK.sfx.lastCustom()")
+            ok(yl and yl["kind"] == "pick3" and yl["url"] == want_sfx["pick3"] and yl["vol"] == 0.6, "마지막 2차 픽 — pick3.mp3?v=20261231_431 · 볼륨 0.6")
+            pgy.wait_for_timeout(150)
+            pgy.evaluate("() => window.BANPICK.cutin.close()")
+            pgy.click("#bgmMute")
+            pgy.wait_for_timeout(60)
+            ym = pgy.evaluate("() => ({ muted: BANPICK.bgm.muted(), on: BANPICK.sfx.soundOn(), r: BANPICK.sfx.trigger('ban'), last: BANPICK.sfx.lastCustom() })")
+            ok(ym["muted"] and ym["on"] is False and ym["r"] is False and ym["last"]["kind"] == "pick3", "음소거 ON — 효과음 재생 차단 (lastCustom 유지)")
+            pgy.click("#bgmMute")
+            pgy.wait_for_timeout(60)
+            pgy.evaluate("() => BANPICK.bgm.pause()")
+            pgy.wait_for_timeout(60)
+            yp = pgy.evaluate("() => ({ on: BANPICK.sfx.soundOn(), r: BANPICK.sfx.trigger('ban3'), last: BANPICK.sfx.lastCustom() })")
+            ok(yp["on"] is False and yp["r"] is False and yp["last"]["kind"] == "pick3", "BGM OFF(일시정지) — 효과음 재생 차단")
+            pgy.evaluate("() => BANPICK.bgm.play()")
+            pgy.wait_for_timeout(80)
+            yo = pgy.evaluate("() => ({ on: BANPICK.sfx.soundOn(), r: BANPICK.sfx.trigger('ban3'), last: BANPICK.sfx.lastCustom() })")
+            ok(yo["on"] is True and yo["r"] is True and yo["last"]["kind"] == "ban3" and yo["last"]["url"] == want_sfx["ban3"], "사운드 ON — ban3 재생 복귀")
+            ok(len(yerrs) == 0, "커스텀 효과음 경로 콘솔 오류 0 %s" % yerrs[:2])
+            pgy.close(); ctxY.close()
 
             ctx.close()
             b.close()
