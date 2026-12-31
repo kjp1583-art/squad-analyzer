@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="ko" data-valid="true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<!--
+  세컨드 모니터 라이브 뷰 (live_snapshot v1 · 520×940 기본 / 최소 420×640)
+  - 데이터 출처: 공식 Live Client Data API(127.0.0.1:2999)만 → 뮤즈 스냅샷 계층이 window.LIVE_VIEW.applySnapshot(snap) 로 주입한다.
+  - 이 화면은 스냅샷 화이트리스트(ok·validGame·status·gameTime·me·opponent·csPerMin·objectTimers·manualTimers) 밖의 값을 읽거나 표시하지 않는다.
+  - 메모리 읽기·화면 캡처·자동 입력·외부 조회 없음. 이미지 자산은 로컬(assets/champs·assets/live)만 쓰고, 없을 때만 Riot Data Dragon 정적 이미지를 시도한다.
+  - validGame=false(비커스텀 게임)면 화면 자체를 숨긴다. 수동 타이머만 사용자 입력으로 동작하며 게임 상태를 추측하지 않는다.
+  - 미리보기: ?demo=1(진행 중) · ?demo=waiting(대기 중) · ?demo=hidden(비커스텀 숨김) — file:// 에서는 #demo=1 처럼 해시로도 된다.
+-->
+<style>
+@font-face{font-family:"Squad Display"; font-style:normal; font-weight:700; font-display:swap; src:url("fonts/Barlow-700-latin.woff2") format("woff2")}
+@font-face{font-family:"Squad Display"; font-style:normal; font-weight:800; font-display:swap; src:url("fonts/Barlow-800-latin.woff2") format("woff2")}
+@font-face{font-family:"Squad Tech"; font-style:normal; font-weight:600; font-display:swap; src:url("fonts/ChakraPetch-600-latin.woff2") format("woff2")}
+@font-face{font-family:"Squad Tech"; font-style:normal; font-weight:700; font-display:swap; src:url("fonts/ChakraPetch-700-latin.woff2") format("woff2")}
+@font-face{font-family:"Squad Kr"; font-style:normal; font-weight:600; font-display:swap; src:url("fonts/Pretendard-SemiBold.woff2") format("woff2")}
+@font-face{font-family:"Squad Kr"; font-style:normal; font-weight:700; font-display:swap; src:url("fonts/Pretendard-Bold.woff2") format("woff2")}
+
+:root{
+  --bg:#0a0f1a; --card:#141c2b; --raised:#1b2436; --raised2:#202b41;
+  --text:#e7eaf3; --sub:#9aa3b8; --mut:#7d869c;
+  --line:#2a3042; --line-strong:#3a4056;
+  --accent:#e0a437; --accent-h:#f0c05a;
+  --blue:#3a73e8; --blue-fg:#9cc0ff; --blue-bg:#16243f;
+  --red:#e84057; --red-fg:#ff9aa8; --red-bg:#3a1c25;
+  --gold:#e0a437; --green:#2bb177; --warn:#e8930c; --cyan:#39c7d6; --purple:#8a5cd6;
+  --ff:"Squad Kr","Malgun Gothic","맑은 고딕","Segoe UI",system-ui,-apple-system,sans-serif;
+  --num:"Squad Display","Squad Tech",var(--ff);
+  --tech:"Squad Tech","Squad Display",var(--ff);
+  --radius:16px; --radius-sm:11px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%; margin:0}
+body{
+  font-family:var(--ff); color:var(--text); background:var(--bg); overflow:hidden; user-select:none;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(620px 380px at 6% -10%, color-mix(in srgb, var(--blue) 26%, transparent), transparent 64%),
+    radial-gradient(560px 360px at 104% -4%, color-mix(in srgb, var(--red) 20%, transparent), transparent 62%),
+    radial-gradient(560px 420px at 50% 116%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 66%),
+    var(--bg);
+}
+body::after{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.32;
+  background-image:linear-gradient(color-mix(in srgb, var(--line) 52%, transparent) 1px, transparent 1px),
+                   linear-gradient(90deg, color-mix(in srgb, var(--line) 52%, transparent) 1px, transparent 1px);
+  background-size:56px 56px;
+  mask-image:radial-gradient(84% 74% at 50% 40%, #000 26%, transparent 86%);
+}
+
+/* ── 루트: 세로 3패널 스택 ───────────────────────────── */
+.lv{position:relative; z-index:1; height:100vh; width:100vw; display:flex; flex-direction:column; gap:10px; padding:12px 14px 14px}
+.panel{
+  position:relative; display:flex; flex-direction:column; min-width:0; min-height:0;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, transparent), color-mix(in srgb, #0d1422 94%, transparent));
+  border:1px solid var(--line); border-radius:var(--radius); padding:11px 13px 12px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045), 0 10px 26px rgba(0,0,0,.28);
+}
+.panel::before{content:""; position:absolute; left:14px; right:14px; top:0; height:1px;
+  background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 42%, transparent), transparent); opacity:.55}
+.p-head{display:flex; align-items:center; gap:8px; min-height:26px; flex:0 0 auto}
+.p-title{display:flex; align-items:center; gap:6px; min-width:0}
+.p-title svg{width:15px; height:15px; color:var(--accent); flex:0 0 auto}
+.p-title h2{margin:0; font-size:13px; font-weight:700; letter-spacing:.2px; color:var(--text); white-space:nowrap}
+.p-title .p-tag{font-family:var(--tech); font-size:10px; font-weight:700; letter-spacing:1.1px; color:var(--mut); margin-left:2px}
+.hint{margin-left:auto; font-size:10.5px; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+
+/* ── ① 상단 매치 보드 ─────────────────────────────── */
+.match{flex:0 0 auto}
+.m-head{display:flex; align-items:center; gap:8px; flex:0 0 auto; min-height:30px}
+.m-brand{display:flex; align-items:center; gap:6px; min-width:0}
+.m-brand img{width:22px; height:22px; object-fit:contain; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent))}
+.m-brand b{font-family:var(--tech); font-size:12px; font-weight:700; letter-spacing:1.4px; color:var(--accent-h)}
+.m-brand span{font-size:10.5px; color:var(--mut); letter-spacing:.2px; white-space:nowrap}
+.m-chips{margin-left:auto; display:flex; align-items:center; gap:7px}
+.chip{display:inline-flex; align-items:baseline; gap:4px; padding:3px 8px; border-radius:999px;
+  background:color-mix(in srgb, var(--raised) 82%, transparent); border:1px solid var(--line); white-space:nowrap}
+.chip .cl{font-size:10px; color:var(--mut); font-weight:600}
+.chip b{font-family:var(--num); font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; color:var(--text)}
+.clock{font-family:var(--num); font-size:26px; font-weight:800; line-height:1; letter-spacing:.2px; font-variant-numeric:tabular-nums;
+  color:var(--text); padding:2px 2px 1px; text-shadow:0 0 14px color-mix(in srgb, var(--cyan) 26%, transparent)}
+.status{display:inline-flex; align-items:center; gap:5px; padding:4px 9px 4px 8px; border-radius:999px; border:1px solid var(--line-strong);
+  font-size:11.5px; font-weight:700; letter-spacing:.1px; white-space:nowrap; color:var(--sub); background:var(--raised)}
+.status i{width:7px; height:7px; border-radius:50%; background:var(--mut); flex:0 0 auto}
+.status em{font-style:normal}
+.status.is-wait{color:#ffd08a; border-color:color-mix(in srgb, var(--warn) 46%, var(--line)); background:color-mix(in srgb, var(--warn) 13%, var(--raised))}
+.status.is-wait i{background:var(--warn); box-shadow:0 0 8px color-mix(in srgb, var(--warn) 70%, transparent)}
+.status.is-live{color:#8ff0cf; border-color:color-mix(in srgb, var(--green) 52%, var(--line)); background:color-mix(in srgb, var(--green) 14%, var(--raised))}
+.status.is-live i{background:var(--green); box-shadow:0 0 9px var(--green); animation:lvPulse 1.6s ease-in-out infinite}
+@keyframes lvPulse{0%,100%{opacity:1} 50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.status.is-live i{animation:none}}
+
+.vs-row{display:grid; grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr); gap:6px; align-items:stretch; margin-top:8px}
+.vs-mid{display:flex; align-items:center; justify-content:center}
+.vs-mid span{font-family:var(--tech); font-size:11px; font-weight:700; letter-spacing:.6px; color:var(--mut);
+  writing-mode:vertical-rl; padding:5px 1px; opacity:.85}
+.side{position:relative; display:flex; flex-direction:column; gap:7px; min-width:0; padding:9px 10px 9px; border-radius:14px;
+  border:1px solid var(--line); background:linear-gradient(180deg, color-mix(in srgb, var(--raised) 86%, transparent), color-mix(in srgb, var(--card) 92%, transparent))}
+.side.me{border-color:color-mix(in srgb, var(--blue) 46%, var(--line));
+  background:linear-gradient(160deg, color-mix(in srgb, var(--blue) 22%, var(--card)) 0%, color-mix(in srgb, var(--card) 96%, transparent) 62%)}
+.side.opp{border-color:color-mix(in srgb, var(--red) 44%, var(--line));
+  background:linear-gradient(200deg, color-mix(in srgb, var(--red) 20%, var(--card)) 0%, color-mix(in srgb, var(--card) 96%, transparent) 62%)}
+.side-top{display:flex; align-items:center; gap:8px; min-width:0}
+.portrait{position:relative; width:56px; height:56px; flex:0 0 auto; border-radius:12px; overflow:hidden;
+  background:linear-gradient(180deg, #1d2942, #101827); border:1px solid var(--line-strong)}
+.side.me .portrait{border-color:color-mix(in srgb, var(--blue) 72%, var(--line-strong)); box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 0 14px color-mix(in srgb, var(--blue) 34%, transparent)}
+.side.opp .portrait{border-color:color-mix(in srgb, var(--red) 68%, var(--line-strong)); box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 0 14px color-mix(in srgb, var(--red) 30%, transparent)}
+.portrait img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block}
+.portrait .ph{position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-family:var(--num); font-size:22px; font-weight:800; color:var(--mut)}
+.portrait.is-empty img{display:none}
+.portrait.is-empty .ph{display:flex}
+.portrait .lv{position:absolute; left:3px; bottom:3px; padding:1px 5px; border-radius:6px; background:rgba(6,10,18,.86);
+  border:1px solid rgba(255,255,255,.12); font-family:var(--num); font-size:10.5px; font-weight:800; line-height:1.15; color:var(--text); font-variant-numeric:tabular-nums}
+.portrait .pos{position:absolute; right:3px; top:3px; padding:1px 5px; border-radius:6px; background:rgba(6,10,18,.82);
+  border:1px solid rgba(255,255,255,.1); font-size:9.5px; font-weight:700; color:var(--sub)}
+.who{min-width:0; flex:1 1 auto; display:flex; flex-direction:column; gap:3px}
+.who .nm{font-size:16px; font-weight:700; letter-spacing:.1px; line-height:1.12; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text)}
+.side.me .who .nm{color:#d7e5ff}
+.side.opp .who .nm{color:#ffd9de}
+.who .sub{display:flex; align-items:center; gap:4px; min-width:0; font-size:10.5px; color:var(--mut)}
+.who .who-sub{min-width:0; flex:1 1 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.spells{display:inline-flex; align-items:center; gap:3px; flex:0 0 auto}
+.spells img{width:21px; height:21px; border-radius:5px; border:1px solid var(--line-strong); display:block; background:#0c1322}
+.spells .sp-ph{width:21px; height:21px; border-radius:5px; border:1px dashed var(--line-strong); display:inline-flex; align-items:center; justify-content:center;
+  font-size:9px; font-weight:700; color:var(--mut)}
+.statrow{display:flex; align-items:baseline; justify-content:space-between; gap:6px; min-width:0}
+.kda{display:inline-flex; align-items:baseline; gap:4px; font-family:var(--num); font-variant-numeric:tabular-nums; white-space:nowrap}
+.kda b{font-size:19px; font-weight:800; line-height:1; color:var(--text)}
+.kda b.k{color:#8ff0cf} .kda b.d{color:#ff9aa8} .kda b.a{color:#9cc0ff}
+.kda i{font-style:normal; font-family:var(--tech); font-size:11px; color:var(--mut); font-weight:700}
+.kda .kdalbl{font-family:var(--ff); font-size:9.5px; font-weight:700; color:var(--mut); letter-spacing:.6px; margin-right:1px}
+.csline{display:inline-flex; align-items:baseline; gap:4px; white-space:nowrap}
+.csline .csl{font-family:var(--tech); font-size:10px; font-weight:700; letter-spacing:.8px; color:var(--mut)}
+.csline b{font-family:var(--num); font-size:17px; font-weight:800; line-height:1; color:var(--text); font-variant-numeric:tabular-nums}
+.items{display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:3px; min-width:0}
+.it{position:relative; aspect-ratio:1/1; min-width:0; border-radius:6px; border:1px solid var(--line); background:#0c1322; overflow:hidden;
+  display:flex; align-items:center; justify-content:center}
+.it.empty{border-style:dashed; border-color:color-mix(in srgb, var(--line) 78%, transparent); background:transparent; opacity:.7}
+.it img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block}
+.it .it-txt{font-family:var(--num); font-size:9px; font-weight:700; color:var(--sub); padding:0 1px; text-align:center; overflow:hidden; line-height:1.05; word-break:break-all}
+.clan{display:flex; align-items:center; gap:5px; min-width:0; flex-wrap:wrap}
+.clan .clbl{font-size:9.5px; font-weight:700; color:var(--mut); letter-spacing:.2px; flex:0 0 auto}
+.clan .tier{display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap;
+  color:#ffe1a6; background:color-mix(in srgb, var(--gold) 16%, var(--raised)); border:1px solid color-mix(in srgb, var(--gold) 46%, var(--line))}
+.clan .tier.is-none{color:var(--mut); background:var(--raised); border-color:var(--line); font-weight:600}
+.clan .nemesis{display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap;
+  color:#c9b6ff; background:color-mix(in srgb, var(--purple) 20%, var(--raised)); border:1px solid color-mix(in srgb, var(--purple) 50%, var(--line))}
+.clan .nemesis:empty{display:none}
+.lv.is-waiting .vs-row{opacity:.62}
+.lv.is-waiting .clock{text-shadow:none; color:var(--sub)}
+.lv.is-waiting .kda b{color:var(--sub)}
+
+/* ── ② 중단 수동 타이머 ───────────────────────────── */
+.timers{flex:0 0 auto}
+.seg{display:inline-flex; margin-left:auto; padding:2px; gap:2px; border-radius:999px; background:var(--bg); border:1px solid var(--line)}
+.seg button{appearance:none; border:0; background:transparent; cursor:pointer; padding:3px 11px; border-radius:999px;
+  font-family:var(--ff); font-size:11.5px; font-weight:700; color:var(--mut); transition:background .15s, color .15s}
+.seg button.on[data-side="opp"]{background:color-mix(in srgb, var(--red) 30%, var(--raised)); color:#ffd9de; box-shadow:0 0 0 1px color-mix(in srgb, var(--red) 58%, transparent)}
+.seg button.on[data-side="me"]{background:color-mix(in srgb, var(--blue) 34%, var(--raised)); color:#d7e5ff; box-shadow:0 0 0 1px color-mix(in srgb, var(--blue) 62%, transparent)}
+.seg button:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+
+.ults{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:7px; margin-top:8px}
+.ult{display:flex; align-items:center; gap:6px; min-width:0; padding:5px 7px 5px 6px; border-radius:12px;
+  border:1px solid var(--line); background:linear-gradient(180deg, color-mix(in srgb, var(--raised) 80%, transparent), color-mix(in srgb, var(--card) 94%, transparent))}
+.ult[data-side="me"]{border-color:color-mix(in srgb, var(--blue) 34%, var(--line))}
+.ult[data-side="opp"]{border-color:color-mix(in srgb, var(--red) 34%, var(--line))}
+.ult-tap{appearance:none; border:0; background:transparent; padding:0; margin:0; cursor:pointer; display:flex; align-items:center; gap:7px; min-width:0; flex:1 1 auto; text-align:left; color:inherit; font-family:inherit; border-radius:9px}
+.ult-tap:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.ult-ico{position:relative; width:34px; height:34px; flex:0 0 auto; border-radius:9px; overflow:hidden; background:#0d1526;
+  border:1px solid var(--line-strong); display:flex; align-items:center; justify-content:center}
+.ult-ico img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none}
+.ult-ico.has-img img{display:block}
+.ult-ico .ult-r{font-style:normal; font-family:var(--num); font-size:15px; font-weight:800; color:var(--mut)}
+.ult-ico.has-img .ult-r{position:absolute; right:1px; bottom:1px; font-size:9.5px; padding:0 3px; border-radius:4px; background:rgba(6,10,18,.86); color:var(--gold)}
+.ult-who{display:flex; flex-direction:column; min-width:0; gap:1px}
+.ult-who .un{font-size:11px; font-weight:700; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15}
+.ult-who .ut{font-family:var(--num); font-size:17px; font-weight:800; line-height:1.05; letter-spacing:.2px; font-variant-numeric:tabular-nums; color:var(--text)}
+.ult-who .ut.is-run{color:var(--gold)}
+.ult[data-side="me"] .ult-who .ut.is-run{color:var(--blue-fg)}
+.ult-who .ut.is-ready{color:var(--green)}
+.ult-who .ut.is-idle{color:var(--mut)}
+.ult-cd{display:inline-flex; align-items:center; gap:1px; flex:0 0 auto; padding:2px 5px; border-radius:8px; background:var(--bg); border:1px solid var(--line)}
+.ult-cd input{width:34px; appearance:textfield; border:0; outline:0; background:transparent; text-align:right; padding:0; margin:0;
+  font-family:var(--num); font-size:13px; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums}
+.ult-cd input::-webkit-outer-spin-button,.ult-cd input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.ult-cd input::placeholder{color:var(--mut); font-weight:700}
+.ult-cd i{font-style:normal; font-size:10px; color:var(--mut); font-weight:700}
+.ult-cd:focus-within{border-color:var(--accent)}
+@keyframes lvFlash{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 2px color-mix(in srgb, var(--warn) 74%, transparent)}}
+.ult-cd input.flash{animation:lvFlash .34s ease}
+
+
+.spells-grid{display:grid; grid-template-columns:repeat(9, minmax(0,1fr)); gap:5px; margin-top:8px}
+.sp{position:relative; display:flex; flex-direction:column; align-items:stretch; gap:2px; min-width:0; padding:4px 2px 3px; border-radius:11px;
+  border:1px solid var(--line); background:linear-gradient(180deg, color-mix(in srgb, var(--raised) 70%, transparent), color-mix(in srgb, var(--card) 95%, transparent))}
+.sp.eq-me{border-color:color-mix(in srgb, var(--blue) 46%, var(--line)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--blue) 18%, transparent)}
+.sp.eq-opp{border-color:color-mix(in srgb, var(--red) 46%, var(--line)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--red) 18%, transparent)}
+.sp.eq-me.eq-opp{border-color:color-mix(in srgb, var(--gold) 46%, var(--line))}
+.sp-tap{appearance:none; border:0; background:transparent; padding:0; margin:0; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px;
+  width:100%; font-family:inherit; color:inherit; border-radius:8px; min-width:0}
+.sp-tap:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.sp-ico{position:relative; width:34px; height:34px; border-radius:9px; overflow:hidden; border:1px solid var(--line-strong); background:#0c1322; flex:0 0 auto}
+.sp-ico img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block}
+.sp-ico .sp-cd{position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-style:normal;
+  font-family:var(--num); font-size:13px; font-weight:800; color:#fff; background:rgba(6,10,18,.74); letter-spacing:.2px; font-variant-numeric:tabular-nums}
+.sp.is-run .sp-cd{display:flex}
+.sp.is-run .sp-ico{border-color:color-mix(in srgb, var(--accent) 70%, var(--line-strong)); box-shadow:0 0 10px color-mix(in srgb, var(--accent) 32%, transparent)}
+.sp.is-run[data-run-side="me"] .sp-ico{border-color:color-mix(in srgb, var(--blue) 76%, var(--line-strong)); box-shadow:0 0 10px color-mix(in srgb, var(--blue) 40%, transparent)}
+.sp.is-run[data-run-side="opp"] .sp-ico{border-color:color-mix(in srgb, var(--red) 76%, var(--line-strong)); box-shadow:0 0 10px color-mix(in srgb, var(--red) 38%, transparent)}
+.sp.is-ready .sp-ico{border-color:color-mix(in srgb, var(--green) 70%, var(--line-strong)); box-shadow:0 0 10px color-mix(in srgb, var(--green) 34%, transparent)}
+.sp.is-ready .sp-cd{color:#8ff0cf; background:rgba(6,10,18,.6)}
+.sp-nm{font-size:10.5px; font-weight:700; color:var(--sub); line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%; text-align:center}
+.sp.is-run .sp-nm{color:var(--text)}
+.sp-other{min-height:10px; font-family:var(--num); font-size:9px; font-weight:700; line-height:1.05; color:var(--mut); white-space:nowrap; font-variant-numeric:tabular-nums}
+.sp-other .om{color:var(--blue-fg)} .sp-other .oo{color:var(--red-fg)}
+.sp-eq{display:inline-flex; gap:2px; height:4px; align-items:center; justify-content:center}
+.sp-eq i{width:5px; height:5px; border-radius:50%; display:none}
+.sp.eq-me .sp-eq i.em{display:block; background:var(--blue-fg)}
+.sp.eq-opp .sp-eq i.eo{display:block; background:var(--red-fg)}
+.sp-sec{display:flex; align-items:center; justify-content:center; gap:0; margin:0 2px; padding:1px 2px 1px 1px; border-radius:6px; background:var(--bg); border:1px solid var(--line); min-width:0}
+.sp-sec:focus-within{border-color:var(--accent)}
+.sp-sec input{width:auto; flex:1 1 auto; min-width:0; appearance:textfield; border:0; outline:0; background:transparent; text-align:right; padding:0; margin:0;
+  font-family:var(--num); font-size:10.5px; font-weight:800; line-height:1.25; color:var(--sub); font-variant-numeric:tabular-nums}
+.sp-sec input::-webkit-outer-spin-button,.sp-sec input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.sp-sec span{font-size:8.5px; color:var(--mut); font-weight:700; flex:0 0 auto; padding-left:1px}
+
+/* ── ③ 하단 오브젝트·요약 ─────────────────────────── */
+.objects{flex:1 1 auto; min-height:0}
+.next{margin-left:auto; display:inline-flex; align-items:baseline; gap:4px; white-space:nowrap; min-width:0; overflow:hidden}
+.next .nl{font-size:10px; font-weight:700; color:var(--mut)}
+.next b{font-family:var(--num); font-size:14px; font-weight:800; color:var(--accent-h); font-variant-numeric:tabular-nums}
+.next span{font-size:11px; font-weight:700; color:var(--sub)}
+.obj-grid{flex:1 1 auto; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:7px; margin-top:8px; min-height:74px}
+.obj{position:relative; display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; min-height:0; padding:8px 9px 7px; border-radius:13px;
+  border:1px solid var(--line); background:linear-gradient(180deg, color-mix(in srgb, var(--raised) 78%, transparent), color-mix(in srgb, var(--card) 94%, transparent)); overflow:hidden}
+.obj::after{content:""; position:absolute; left:9px; right:9px; bottom:0; height:2px; border-radius:2px; background:var(--oc, var(--line)); opacity:.55}
+.obj-top{display:flex; align-items:center; gap:5px; min-width:0}
+.obj-ico{width:22px; height:22px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; color:var(--oc, var(--sub))}
+.obj-ico svg{width:19px; height:19px; display:block}
+.obj-nm{font-size:11.5px; font-weight:700; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.obj-st{padding:1px 6px; border-radius:999px; font-size:9.5px; font-weight:700; white-space:nowrap; flex:0 0 auto; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+  color:var(--mut); background:var(--bg); border:1px solid var(--line)}
+.obj-foot{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:2px 5px; min-width:0; min-height:15px}
+.obj-sub{font-size:10px; font-weight:600; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:right; min-width:0; margin-left:auto}
+.obj-sub b{font-family:var(--num); font-weight:800; color:var(--sub); font-variant-numeric:tabular-nums}
+.obj-wm{position:absolute; right:-8px; bottom:12px; width:66px; height:66px; color:var(--oc, var(--sub)); opacity:.1; pointer-events:none}
+.obj-wm svg{width:100%; height:100%; display:block}
+.obj-time{font-family:var(--num); font-size:clamp(22px, 3.6vh, 32px); font-weight:800; line-height:1; letter-spacing:.3px; font-variant-numeric:tabular-nums; color:var(--text)}
+.obj.is-idle .obj-time{color:var(--mut); font-size:19px; letter-spacing:.2px}
+.obj.is-soon .obj-time{color:var(--accent-h); text-shadow:0 0 12px color-mix(in srgb, var(--accent) 42%, transparent)}
+.obj.is-up .obj-time{color:#8ff0cf}
+.obj.is-done{opacity:.62}
+.obj[data-key="dragon"]{--oc:#e8930c}
+.obj[data-key="voidgrubs"]{--oc:#8a5cd6}
+.obj[data-key="herald"]{--oc:#39c7d6}
+.obj[data-key="baron"]{--oc:#c05bd6}
+
+.summary{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:7px; margin-top:8px; flex:0 0 auto}
+.sm{display:flex; flex-direction:column; gap:1px; min-width:0; padding:5px 9px 5px; border-radius:11px; border:1px solid var(--line);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--raised) 74%, transparent), color-mix(in srgb, var(--card) 96%, transparent))}
+.sm .sl{font-size:10px; font-weight:700; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.sm .sv{font-family:var(--num); font-size:17px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums; color:var(--text); white-space:nowrap}
+.sm .sv.up{color:#8ff0cf} .sm .sv.down{color:#ff9aa8} .sm .sv.zero{color:var(--sub)}
+.lv.is-waiting .sm .sv{color:var(--mut)}
+
+/* ── 큰 창(기본 520×940): 세 패널이 여유 있게 채우도록 확대 ── */
+@media (min-width: 471px) and (min-height: 820px){
+  .lv{padding:14px 16px 16px; gap:12px}
+  .panel{padding:13px 15px 14px; border-radius:18px}
+  .p-title h2{font-size:14px}
+  .p-title svg{width:16px; height:16px}
+  .hint{font-size:11px}
+  .m-head{min-height:36px}
+  .m-brand img{width:26px; height:26px}
+  .m-brand b{font-size:13px}
+  .m-brand span{font-size:11px}
+  .chip{padding:4px 10px}
+  .chip .cl{font-size:11px}
+  .chip b{font-size:17px}
+  .clock{font-size:32px}
+  .status{padding:5px 11px 5px 10px; font-size:13px}
+  .status i{width:8px; height:8px}
+  .vs-row{margin-top:11px; grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr); gap:8px}
+  .vs-mid span{font-size:12px}
+  .side{padding:12px 12px 12px; gap:9px; border-radius:16px}
+  .side-top{gap:10px}
+  .portrait{width:68px; height:68px; border-radius:14px}
+  .portrait .lv{font-size:12px; padding:1px 7px}
+  .portrait .pos{font-size:11px; padding:1px 7px}
+  .who{gap:5px}
+  .who .nm{font-size:20px}
+  .who .sub{font-size:11px}
+  .spells{gap:4px}
+  .spells img,.spells .sp-ph{width:22px; height:22px}
+  .kda b{font-size:25px}
+  .kda i{font-size:13px}
+  .kda .kdalbl{font-size:11px}
+  .csline b{font-size:22px}
+  .csline .csl{font-size:11px}
+  .items{gap:4px}
+  .clan{gap:6px}
+  .clan .tier,.clan .nemesis{font-size:12.5px; padding:3px 9px}
+  .clan .clbl{font-size:11px}
+  .ults{margin-top:11px; gap:9px}
+  .ult{padding:8px 10px 8px 8px; gap:9px; border-radius:14px}
+  .ult-tap{gap:9px}
+  .ult-ico{width:44px; height:44px; border-radius:11px}
+  .ult-ico .ult-r{font-size:18px}
+  .ult-who{gap:2px}
+  .ult-who .un{font-size:12.5px}
+  .ult-who .ut{font-size:23px}
+  .ult-cd{padding:3px 7px; border-radius:9px}
+  .ult-cd input{width:42px; font-size:16px}
+  .ult-cd i{font-size:12px}
+  .spells-grid{gap:5px; margin-top:11px}
+  .obj-grid{margin-top:11px; gap:9px}
+  .obj{padding:11px 12px 10px; border-radius:15px; gap:5px}
+  .obj-top{gap:7px}
+  .obj-ico{width:24px; height:24px}
+  .obj-ico svg{width:21px; height:21px}
+  .obj-nm{font-size:13px}
+  .obj-st{font-size:10.5px; padding:2px 8px}
+  .obj-time{font-size:clamp(26px, 3.8vh, 36px)}
+  .obj.is-idle .obj-time{font-size:22px}
+  .next .nl{font-size:11px}
+  .next b{font-size:16px}
+  .next span{font-size:12px}
+  .sp{padding:6px 1px 4px; border-radius:12px; gap:3px}
+  .sp-ico{width:42px; height:42px; border-radius:10px}
+  .sp-ico .sp-cd{font-size:15px}
+  .sp-nm{font-size:10.5px; letter-spacing:-.2px}
+  .sp-other{font-size:10px; min-height:12px}
+  .sp-sec{margin:0 1px; padding:2px 1px 2px 0; border-radius:7px}
+  .sp-sec input{font-size:11px}
+  .sp-sec span{font-size:8.5px}
+  .summary{gap:9px; margin-top:11px}
+  .sm{padding:7px 11px; border-radius:13px}
+  .sm .sl{font-size:11px}
+  .sm .sv{font-size:21px}
+}
+
+/* ── 반응형: 최소 420×640 ─────────────────────────── */
+@media (max-width: 470px), (max-height: 780px){
+  .lv{gap:8px; padding:9px 9px 10px}
+  .panel{padding:9px 10px 9px; border-radius:14px}
+  .p-head{min-height:22px}
+  .p-title h2{font-size:12px}
+  .hint{display:none}
+  .m-head{min-height:26px}
+  .m-brand span{display:none}
+  .clock{font-size:22px}
+  .chip b{font-size:13px}
+  .status{padding:3px 8px 3px 7px; font-size:10.5px}
+  .vs-row{margin-top:6px; grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr); gap:4px}
+  .side{padding:7px 7px 7px; gap:5px; border-radius:12px}
+  .portrait{width:44px; height:44px; border-radius:10px}
+  .portrait .lv{font-size:9.5px; padding:0 4px}
+  .who .nm{font-size:13.5px}
+  .who .sub{font-size:9.5px}
+  .spells img,.spells .sp-ph{width:17px; height:17px}
+  .kda b{font-size:16px}
+  .csline b{font-size:14px}
+  .items{gap:2px}
+  .clan .tier,.clan .nemesis{font-size:10px; padding:1px 6px}
+  .clan .clbl{font-size:9px}
+  .ults{margin-top:6px; gap:5px}
+  .ult{padding:4px 5px; gap:4px; border-radius:10px}
+  .ult-ico{width:28px; height:28px; border-radius:8px}
+  .ult-who .ut{font-size:15px}
+  .ult-who .un{font-size:10px}
+  .ult-cd input{width:28px; font-size:12px}
+  .spells-grid{grid-template-columns:repeat(5, minmax(0,1fr)); gap:4px; margin-top:6px}
+  .sp{padding:3px 2px 2px; border-radius:9px}
+  .sp-ico{width:28px; height:28px; border-radius:8px}
+  .sp-ico .sp-cd{font-size:11px}
+  .sp-nm{font-size:9.5px}
+  .sp-other{min-height:8px; font-size:8.5px}
+  .obj-grid{grid-template-columns:repeat(2, minmax(0,1fr)); gap:5px; margin-top:6px}
+  .obj{padding:4px 8px 4px; border-radius:11px; gap:1px}
+  .obj-foot{min-height:13px}
+  .obj-sub{font-size:9px}
+  .obj-ico{width:16px; height:16px}
+  .obj-ico svg{width:15px; height:15px}
+  .obj-nm{font-size:10.5px}
+  .obj-time{font-size:20px}
+  .obj.is-idle .obj-time{font-size:15px}
+  .next b{font-size:12px}
+}
+@media (max-height: 700px){
+  .summary{display:none}
+  .lv{gap:6px; padding:7px 8px 8px}
+  .panel{padding:7px 9px 7px}
+  .side{gap:4px; padding:6px 7px}
+  .portrait{width:40px; height:40px}
+  .who .nm{font-size:12.5px}
+  .kda b{font-size:15px}
+  .ults{margin-top:4px}
+  .spells-grid{margin-top:4px; gap:3px}
+  .sp-ico{width:25px; height:25px}
+  .sp-other{display:none}
+  .obj-grid{margin-top:4px}
+  .obj{padding:4px 7px}
+  .obj-time{font-size:18px}
+  .next span{display:none}
+}
+</style>
+</head>
+<body>
+<div class="lv" id="lvRoot" data-status="대기 중" data-side="opp">
+
+  <!-- ① 상단 매치 보드 -->
+  <section class="panel match" id="panelMatch" aria-label="매치 보드">
+    <header class="m-head">
+      <div class="m-brand">
+        <img src="assets/emblem.png" alt="">
+        <b>LIVE VIEW</b>
+        <span>세컨드 모니터</span>
+      </div>
+      <div class="m-chips">
+        <span class="chip" aria-label="내 CS 나누기 경과 분"><span class="cl">CS/분</span><b id="csPerMin" data-testid="cs-per-min">0.0</b></span>
+        <span class="clock" id="gameClock" data-testid="game-time" aria-label="게임 시간">00:00</span>
+        <span class="status is-wait" id="statusBadge" data-testid="status-badge"><i></i><em id="statusText">대기 중</em></span>
+      </div>
+    </header>
+
+    <div class="vs-row">
+      <article class="side me" id="meSide" data-testid="me-side">
+        <div class="side-top">
+          <div class="portrait is-empty" id="mePortrait">
+            <img id="meChampImg" alt="">
+            <span class="ph" id="meChampPh">?</span>
+            <span class="lv" id="meLevel" data-testid="me-level">Lv 1</span>
+            <span class="pos" id="mePos" data-testid="me-pos">—</span>
+          </div>
+          <div class="who">
+            <div class="nm" id="meName" data-testid="me-name">—</div>
+            <div class="sub">
+              <span class="spells" id="meSpells" data-testid="me-spells"></span>
+              <span class="who-sub" id="meSub">내 라이너</span>
+            </div>
+          </div>
+        </div>
+        <div class="statrow">
+          <div class="kda" id="meKda" data-testid="me-kda"><span class="kdalbl">KDA</span><b class="k" id="meK">0</b><i>/</i><b class="d" id="meD">0</b><i>/</i><b class="a" id="meA">0</b></div>
+          <div class="csline"><span class="csl">CS</span><b id="meCs" data-testid="me-cs">0</b></div>
+        </div>
+        <div class="items" id="meItems" data-testid="me-items" aria-label="내 아이템"></div>
+      </article>
+
+      <div class="vs-mid" aria-hidden="true"><span>VS</span></div>
+
+      <article class="side opp" id="oppSide" data-testid="opp-side">
+        <div class="side-top">
+          <div class="portrait is-empty" id="oppPortrait">
+            <img id="oppChampImg" alt="">
+            <span class="ph" id="oppChampPh">?</span>
+            <span class="lv" id="oppLevel" data-testid="opp-level">Lv 1</span>
+            <span class="pos" id="oppPos" data-testid="opp-pos">—</span>
+          </div>
+          <div class="who">
+            <div class="nm" id="oppName" data-testid="opp-name">—</div>
+            <div class="sub">
+              <span class="spells" id="oppSpells" data-testid="opp-spells"></span>
+              <span class="who-sub" id="oppSub">상대 라이너</span>
+            </div>
+          </div>
+        </div>
+        <div class="statrow">
+          <div class="kda" id="oppKda" data-testid="opp-kda"><span class="kdalbl">KDA</span><b class="k" id="oppK">0</b><i>/</i><b class="d" id="oppD">0</b><i>/</i><b class="a" id="oppA">0</b></div>
+          <div class="csline"><span class="csl">CS</span><b id="oppCs" data-testid="opp-cs">0</b></div>
+        </div>
+        <div class="items" id="oppItems" data-testid="opp-items" aria-label="상대 아이템"></div>
+        <div class="clan">
+          <span class="clbl">클랜</span>
+          <span class="tier is-none" id="clanTier" data-testid="clan-tier">미등록</span>
+          <span class="nemesis" id="nemesisLabel" data-testid="nemesis-label"></span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ② 중단 수동 타이머 -->
+  <section class="panel timers" id="panelTimers" aria-label="수동 타이머">
+    <div class="p-head">
+      <div class="p-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M12 2v3"/></svg>
+        <h2>수동 타이머</h2>
+        <span class="p-tag">MANUAL</span>
+      </div>
+      <div class="seg" id="sideSeg" role="tablist" aria-label="타이머 대상">
+        <button type="button" role="tab" data-side="me" aria-selected="false" data-testid="side-me">나</button>
+        <button type="button" role="tab" data-side="opp" aria-selected="true" class="on" data-testid="side-opp">상대</button>
+      </div>
+      <span class="hint">아이콘 탭 = 시작/리셋 · 초 입력값은 이 PC에 저장</span>
+    </div>
+
+    <div class="ults" id="ultRow">
+      <div class="ult" data-side="me">
+        <button type="button" class="ult-tap" id="ultTapMe" data-ult="me" aria-label="내 궁극기 타이머 시작 또는 리셋">
+          <span class="ult-ico" id="ultIcoMe"><img id="ultImgMe" alt=""><i class="ult-r">R</i></span>
+          <span class="ult-who"><span class="un" id="ultNameMe" data-testid="ult-name-me">내 궁극기</span><span class="ut is-idle" id="ultTimeMe" data-testid="ult-time-me">—</span></span>
+        </button>
+        <span class="ult-cd"><input id="ultCdMe" type="number" min="1" max="600" step="1" inputmode="numeric" placeholder="초" aria-label="내 궁극기 쿨다운 초" data-testid="ult-cd-me"><i>초</i></span>
+      </div>
+      <div class="ult" data-side="opp">
+        <button type="button" class="ult-tap" id="ultTapOpp" data-ult="opp" aria-label="상대 궁극기 타이머 시작 또는 리셋">
+          <span class="ult-ico" id="ultIcoOpp"><img id="ultImgOpp" alt=""><i class="ult-r">R</i></span>
+          <span class="ult-who"><span class="un" id="ultNameOpp" data-testid="ult-name-opp">상대 궁극기</span><span class="ut is-idle" id="ultTimeOpp" data-testid="ult-time-opp">—</span></span>
+        </button>
+        <span class="ult-cd"><input id="ultCdOpp" type="number" min="1" max="600" step="1" inputmode="numeric" placeholder="초" aria-label="상대 궁극기 쿨다운 초" data-testid="ult-cd-opp"><i>초</i></span>
+      </div>
+    </div>
+
+    <div class="spells-grid" id="spellGrid" data-testid="spell-grid" aria-label="소환사 주문 9종 기본 쿨표"></div>
+  </section>
+
+  <!-- ③ 하단 오브젝트·요약 -->
+  <section class="panel objects" id="panelObjects" aria-label="오브젝트 타이머">
+    <div class="p-head">
+      <div class="p-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>
+        <h2>오브젝트·요약</h2>
+        <span class="p-tag">TIMERS</span>
+      </div>
+      <div class="next" id="nextObj" data-testid="next-object"><span class="nl" id="nextObjLbl">다음</span><span id="nextObjName">대기 중</span><b id="nextObjTime"></b></div>
+    </div>
+    <div class="obj-grid" id="objGrid" data-testid="obj-grid"></div>
+    <div class="summary" id="summaryStrip" data-testid="summary-strip" aria-label="라이너 비교 요약">
+      <div class="sm"><span class="sl">CS 격차</span><b class="sv" id="smCs" data-testid="sm-cs">—</b></div>
+      <div class="sm"><span class="sl">레벨 격차</span><b class="sv" id="smLv" data-testid="sm-lv">—</b></div>
+      <div class="sm"><span class="sl">킬 격차</span><b class="sv" id="smK" data-testid="sm-k">—</b></div>
+      <div class="sm"><span class="sl">데스 (나/상대)</span><b class="sv" id="smD" data-testid="sm-d">—</b></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ── 확정 상수 ─────────────────────────────────────────────── */
+  // 소환사 주문 9종 기본 쿨(패치 26.x · Data Dragon 16.24.1 summoner.json cooldown). 기본값일 뿐 — 사용자가 고친 값이 우선한다.
+  var SPELLS = [
+    { key: 'SummonerFlash',    name: '점멸',     cd: 300 },
+    { key: 'SummonerTeleport', name: '순간이동', cd: 300 },
+    { key: 'SummonerDot',      name: '점화',     cd: 180 },
+    { key: 'SummonerExhaust',  name: '탈진',     cd: 240 },
+    { key: 'SummonerHeal',     name: '회복',     cd: 240 },
+    { key: 'SummonerBarrier',  name: '방어막',   cd: 180 },
+    { key: 'SummonerBoost',    name: '정화',     cd: 240 },
+    { key: 'SummonerHaste',    name: '유체화',   cd: 240 },
+    { key: 'SummonerSmite',    name: '강타',     cd: 15 }
+  ];
+  var SPELL_BY_KEY = {};
+  SPELLS.forEach(function (s) { SPELL_BY_KEY[s.key] = s; });
+
+  // 스냅샷 spellKeys 정규화(2999 표기 · 짧은 이름 · 한글 이름 모두 Summoner* 키로)
+  var SPELL_ALIAS = {
+    summonerflash: 'SummonerFlash', flash: 'SummonerFlash', '점멸': 'SummonerFlash',
+    summonerteleport: 'SummonerTeleport', teleport: 'SummonerTeleport', '순간이동': 'SummonerTeleport',
+    summonerdot: 'SummonerDot', dot: 'SummonerDot', ignite: 'SummonerDot', '점화': 'SummonerDot',
+    summonexhaust: 'SummonerExhaust', exhaust: 'SummonerExhaust', '탈진': 'SummonerExhaust',
+    summonerheal: 'SummonerHeal', heal: 'SummonerHeal', '회복': 'SummonerHeal',
+    summonerbarrier: 'SummonerBarrier', barrier: 'SummonerBarrier', '방어막': 'SummonerBarrier', '보호막': 'SummonerBarrier',
+    summonerboost: 'SummonerBoost', boost: 'SummonerBoost', cleanse: 'SummonerBoost', '정화': 'SummonerBoost',
+    summonerhaste: 'SummonerHaste', haste: 'SummonerHaste', ghost: 'SummonerHaste', '유체화': 'SummonerHaste',
+    summonersmite: 'SummonerSmite', smite: 'SummonerSmite', '강타': 'SummonerSmite'
+  };
+  function normSpellKey(k) {
+    if (typeof k !== 'string') return '';
+    var t = k.trim();
+    if (SPELL_BY_KEY[t]) return t;
+    var low = t.toLowerCase();
+    if (SPELL_ALIAS[low]) return SPELL_ALIAS[low];
+    for (var full in SPELL_BY_KEY) {
+      if (low.indexOf(full.toLowerCase()) !== -1) return full;
+    }
+    return '';
+  }
+
+  var POS_KO = { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', MID: '미드', BOTTOM: '원딜', BOT: '원딜', ADC: '원딜', UTILITY: '서폿', SUPPORT: '서폿' };
+
+  // assets/champs.json(16.24.1) 영문 키 → 한글 챔피언 이름 역매핑. assets/champs.json 과 같음은 시험이 대조한다.
+  var CHAMP_KO = {"Aatrox":"아트록스","Ahri":"아리","Akali":"아칼리","Akshan":"아크샨","Alistar":"알리스타","Ambessa":"암베사","Amumu":"아무무","Anivia":"애니비아","Annie":"애니","Aphelios":"아펠리오스","Ashe":"애쉬","AurelionSol":"아우렐리온 솔","Aurora":"오로라","Azir":"아지르","Bard":"바드","Belveth":"벨베스","Blitzcrank":"블리츠크랭크","Brand":"브랜드","Braum":"브라움","Briar":"브라이어","Caitlyn":"케이틀린","Camille":"카밀","Cassiopeia":"카시오페아","Chogath":"초가스","Corki":"코르키","Darius":"다리우스","Diana":"다이애나","DrMundo":"문도 박사","Draven":"드레이븐","Ekko":"에코","Elise":"엘리스","Evelynn":"이블린","Ezreal":"이즈리얼","Fiddlesticks":"피들스틱","Fiora":"피오라","Fizz":"피즈","Galio":"갈리오","Gangplank":"갱플랭크","Garen":"가렌","Gnar":"나르","Gragas":"그라가스","Graves":"그레이브즈","Gwen":"그웬","Hecarim":"헤카림","Heimerdinger":"하이머딩거","Hwei":"흐웨이","Illaoi":"일라오이","Irelia":"이렐리아","Ivern":"아이번","Janna":"잔나","JarvanIV":"자르반 4세","Jax":"잭스","Jayce":"제이스","Jhin":"진","Jinx":"징크스","KSante":"크산테","Kaisa":"카이사","Kalista":"칼리스타","Karma":"카르마","Karthus":"카서스","Kassadin":"카사딘","Katarina":"카타리나","Kayle":"케일","Kayn":"케인","Kennen":"케넨","Khazix":"카직스","Kindred":"킨드레드","Kled":"클레드","KogMaw":"코그모","Leblanc":"르블랑","LeeSin":"리 신","Leona":"레오나","Lillia":"릴리아","Lissandra":"리산드라","Locke":"로크","Lucian":"루시안","Lulu":"룰루","Lux":"럭스","Malphite":"말파이트","Malzahar":"말자하","Maokai":"마오카이","MasterYi":"마스터 이","Mel":"멜","Milio":"밀리오","MissFortune":"미스 포츈","MonkeyKing":"오공","Mordekaiser":"모데카이저","Morgana":"모르가나","Naafiri":"나피리","Nami":"나미","Nasus":"나서스","Nautilus":"노틸러스","Neeko":"니코","Nidalee":"니달리","Nilah":"닐라","Nocturne":"녹턴","Nunu":"누누와 윌럼프","Olaf":"올라프","Orianna":"오리아나","Ornn":"오른","Pantheon":"판테온","Poppy":"뽀삐","Pyke":"파이크","Qiyana":"키아나","Quinn":"퀸","Rakan":"라칸","Rammus":"람머스","RekSai":"렉사이","Rell":"렐","Renata":"레나타 글라스크","Renekton":"레넥톤","Rengar":"렝가","Riven":"리븐","Rumble":"럼블","Ryze":"라이즈","Samira":"사미라","Sejuani":"세주아니","Senna":"세나","Seraphine":"세라핀","Sett":"세트","Shaco":"샤코","Shen":"쉔","Shyvana":"쉬바나","Singed":"신지드","Sion":"사이온","Sivir":"시비르","Skarner":"스카너","Smolder":"스몰더","Sona":"소나","Soraka":"소라카","Swain":"스웨인","Sylas":"사일러스","Syndra":"신드라","TahmKench":"탐 켄치","Taliyah":"탈리야","Talon":"탈론","Taric":"타릭","Teemo":"티모","Thresh":"쓰레쉬","Tristana":"트리스타나","Trundle":"트런들","Tryndamere":"트린다미어","TwistedFate":"트위스티드 페이트","Twitch":"트위치","Udyr":"우디르","Urgot":"우르곳","Varus":"바루스","Vayne":"베인","Veigar":"베이가","Velkoz":"벨코즈","Vex":"벡스","Vi":"바이","Viego":"비에고","Viktor":"빅토르","Vladimir":"블라디미르","Volibear":"볼리베어","Warwick":"워윅","Xayah":"자야","Xerath":"제라스","XinZhao":"신 짜오","Yasuo":"야스오","Yone":"요네","Yorick":"요릭","Yunara":"유나라","Yuumi":"유미","Zaahen":"자헨","Zac":"자크","Zed":"제드","Zeri":"제리","Ziggs":"직스","Zilean":"질리언","Zoe":"조이","Zyra":"자이라"};
+
+  var DD_VER = '16.24.1';
+  var LS_SPELL = 'squad.liveView.spellCd.v1';
+  var LS_ULT = 'squad.liveView.ultCd.v1';
+
+  var OBJ_META = [
+    { key: 'dragon',    name: '드래곤',     svg: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6c1.3 2.6 5.4 3.9 5.4 8.8a5.4 5.4 0 0 1-10.8 0c0-1.8.8-3.1 1.7-4.3.3 1.4 1 2.2 1.9 2.7-.5-2.5.2-5.4 1.8-7.2z"/><path d="M7.4 19.6c1.2-1.1 2.9-1.6 4.6-1.6s3.4.5 4.6 1.6c-.5 1.1-1.2 2-1.2 2H8.6s-.7-.9-1.2-2z" opacity=".55"/></svg>' },
+    { key: 'voidgrubs', name: '공허유충',   svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="9" r="2.2"/><circle cx="17" cy="9" r="2.2"/><circle cx="12" cy="15.5" r="2.7"/><path d="M8.6 7.2 7.2 4.6M15.4 7.2l1.4-2.6M12 12.8V9.6"/></svg>' },
+    { key: 'herald',    name: '전령',       svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6.1 5.6 12 5.6 21.5 12 21.5 12 17.9 18.4 12 18.4 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>' },
+    { key: 'baron',     name: '바론',       svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 6.4c.2 3.4-1.4 4.8-1.4 7.9 0 3.7 3.4 6.2 8.4 6.2s8.4-2.5 8.4-6.2c0-3.1-1.6-4.5-1.4-7.9-1.7 1.3-2.8 1.5-3.8 1.5H8.8c-1 0-2.1-.2-3.8-1.5z"/><circle cx="9" cy="13.4" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="13.4" r="1.3" fill="currentColor" stroke="none"/></svg>' }
+  ];
+  var OBJ_BY_KEY = {};
+  OBJ_META.forEach(function (o) { OBJ_BY_KEY[o.key] = o; });
+  var OBJ_STATE_KO = {
+    waiting: '생성 대기', wait: '생성 대기', pending: '생성 대기', soon: '곧 생성', spawning: '곧 생성',
+    alive: '생성됨', up: '생성됨', spawned: '생성됨', active: '생성됨',
+    dead: '처치됨', killed: '처치됨', taken: '처치됨', done: '종료', ended: '종료', none: '대기'
+  };
+
+  /* ── 상태 ─────────────────────────────────────────────────── */
+  var state = {
+    snap: null,          // 마지막 스냅샷(화이트리스트만)
+    receivedAt: 0,       // 스냅샷 받은 시각(ms)
+    status: '대기 중',
+    valid: true,
+    side: 'opp',         // 수동 타이머 대상: 'me' | 'opp'
+    timers: {},          // id → {id, side, kind, key, duration, startedAt, endsAt}
+    spellCd: {},         // Summoner* → 사용자 수정 초(로컬 저장)
+    ultCd: {}            // championId(문자열) → 사용자 입력 초(로컬 저장)
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function nowMs() { return Date.now(); }
+  function toInt(v, d) { var n = Number(v); return isFinite(n) ? Math.round(n) : d; }
+  function toNum(v, d) { var n = Number(v); return isFinite(n) ? n : d; }
+  function clampInt(v, lo, hi) { v = Math.round(Number(v)); if (!isFinite(v)) return lo; return Math.max(lo, Math.min(hi, v)); }
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function fmtCount(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  /* ── localStorage (실패해도 화면은 그대로 동작) ──────────────── */
+  function lsGet(key) {
+    try { var raw = window.localStorage.getItem(key); var v = raw ? JSON.parse(raw) : null; return (v && typeof v === 'object') ? v : {}; }
+    catch (e) { return {}; }
+  }
+  function lsSet(key, val) {
+    try { window.localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 저장 못 해도 이번 실행 동안은 유지 */ }
+  }
+  function loadPrefs() {
+    state.spellCd = lsGet(LS_SPELL);
+    state.ultCd = lsGet(LS_ULT);
+  }
+
+  /* ── 스냅샷 화이트리스트 정규화 ─────────────────────────────── */
+  function normPlayer(p, isOpp) {
+    p = (p && typeof p === 'object') ? p : {};
+    var items = Array.isArray(p.items) ? p.items.slice(0, 7).map(normItem) : [];
+    var spells = Array.isArray(p.spellKeys) ? p.spellKeys.slice(0, 2).map(normSpellKey).filter(Boolean) : [];
+    var out = {
+      championId: toInt(p.championId, 0),
+      championName: typeof p.championName === 'string' ? p.championName.slice(0, 40) : '',
+      position: typeof p.position === 'string' ? p.position.slice(0, 20) : '',
+      level: clampInt(toNum(p.level, 1), 1, 18),
+      cs: Math.max(0, toInt(p.cs, 0)),
+      kills: Math.max(0, toInt(p.kills, 0)),
+      deaths: Math.max(0, toInt(p.deaths, 0)),
+      assists: Math.max(0, toInt(p.assists, 0)),
+      items: items,
+      spellKeys: spells,
+      clan: null
+    };
+    if (isOpp) {
+      out.riotId = typeof p.riotId === 'string' ? p.riotId.slice(0, 40) : '';
+      var c = (p.clan && typeof p.clan === 'object') ? p.clan : null;
+      if (c && (typeof c.tier === 'string' && c.tier || typeof c.nemesisLabel === 'string' && c.nemesisLabel)) {
+        out.clan = {
+          tier: typeof c.tier === 'string' ? c.tier.slice(0, 24) : '',
+          nemesisLabel: typeof c.nemesisLabel === 'string' ? c.nemesisLabel.slice(0, 40) : ''
+        };
+      }
+    }
+    return out;
+  }
+  function normItem(it) {
+    if (typeof it === 'number' && isFinite(it)) { var nid = Math.round(it); return nid > 0 ? { id: String(nid), name: '' } : { id: '', name: '' }; }
+    if (typeof it === 'string') {
+      var s = it.trim().slice(0, 40);
+      if (/^\d{1,6}$/.test(s)) return { id: s, name: '' };
+      return { id: '', name: s };
+    }
+    if (it && typeof it === 'object') {
+      var idv = it.itemID != null ? it.itemID : (it.itemId != null ? it.itemId : (it.id != null ? it.id : ''));
+      var id = (/^\d{1,6}$/.test(String(idv)) && Number(idv) > 0) ? String(idv) : '';
+      var nm = it.name != null ? it.name : (it.displayName != null ? it.displayName : '');
+      return { id: id, name: typeof nm === 'string' ? nm.slice(0, 40) : '' };
+    }
+    return { id: '', name: '' };
+  }
+  function normSnapshot(raw) {
+    var ok = raw.ok !== false;
+    var validGame = raw.validGame !== false;
+    var st = raw.status === '진행 중' ? '진행 중' : '대기 중';
+    if (!ok) st = '대기 중';
+    var objs = [];
+    if (Array.isArray(raw.objectTimers)) {
+      for (var i = 0; i < raw.objectTimers.length && i < 8; i++) {
+        var o = raw.objectTimers[i];
+        if (!o || typeof o !== 'object') continue;
+        var key = typeof o.key === 'string' ? o.key.slice(0, 20) : '';
+        if (!key) continue;
+        objs.push({
+          key: key,
+          nextSpawnAt: Math.max(0, toNum(o.nextSpawnAt, 0)),
+          remaining: Math.max(0, toNum(o.remaining, 0)),
+          state: typeof o.state === 'string' ? o.state.slice(0, 20) : ''
+        });
+      }
+    }
+    var mans = [];
+    if (Array.isArray(raw.manualTimers)) {
+      for (var j = 0; j < raw.manualTimers.length && j < 20; j++) {
+        var m = raw.manualTimers[j];
+        if (!m || typeof m !== 'object') continue;
+        mans.push({
+          id: typeof m.id === 'string' ? m.id.slice(0, 60) : '',
+          opponentIndex: toInt(m.opponentIndex, 0),
+          kind: m.kind === 'ult' ? 'ult' : 'spell',
+          key: typeof m.key === 'string' ? m.key.slice(0, 40) : String(m.key == null ? '' : m.key),
+          duration: Math.max(0, toNum(m.duration, 0)),
+          startedAt: toNum(m.startedAt, 0),
+          remaining: Math.max(0, toNum(m.remaining, 0))
+        });
+      }
+    }
+    return {
+      ok: ok,
+      validGame: validGame,
+      status: st,
+      gameTime: Math.max(0, toNum(raw.gameTime, 0)),
+      me: normPlayer(raw.me, false),
+      opponent: normPlayer(raw.opponent, true),
+      csPerMin: Math.max(0, toNum(raw.csPerMin, 0)),
+      objectTimers: objs,
+      manualTimers: mans
+    };
+  }
+
+  /* ── 챔피언 이름·이미지 ────────────────────────────────────── */
+  function champKeyOf(name) {
+    if (typeof name !== 'string') return '';
+    var t = name.trim();
+    if (CHAMP_KO[t]) return t; // 이미 영문 키
+    var compact = t.replace(/[^A-Za-z0-9]/g, '');
+    return compact.slice(0, 24);
+  }
+  function champKoName(name) {
+    var key = champKeyOf(name);
+    if (key && CHAMP_KO[key]) return CHAMP_KO[key];
+    return (typeof name === 'string' && name.trim()) ? name.trim() : '—';
+  }
+  function setChampPortrait(imgId, phId, wrapId, name) {
+    var img = $(imgId), ph = $(phId), wrap = $(wrapId);
+    var key = champKeyOf(name);
+    if (!key || !/^[A-Za-z0-9]{1,24}$/.test(key)) {
+      wrap.classList.add('is-empty'); img.removeAttribute('src'); ph.textContent = '?';
+      return;
+    }
+    img.onerror = function () { wrap.classList.add('is-empty'); img.removeAttribute('src'); ph.textContent = key.slice(0, 1); };
+    img.onload = function () { wrap.classList.remove('is-empty'); };
+    img.alt = champKoName(name);
+    img.src = 'assets/champs/' + key + '.png';
+    ph.textContent = key.slice(0, 1);
+  }
+
+  /* ── DOM: 소환사 주문 9종 타일 (한 번만 생성, 이후 갱신) ──────── */
+  var tileRefs = {}; // key → {root, btn, cd, sec, other}
+  function buildSpellGrid() {
+    var grid = $('spellGrid');
+    grid.textContent = '';
+    SPELLS.forEach(function (sp) {
+      var tile = document.createElement('div');
+      tile.className = 'sp';
+      tile.dataset.key = sp.key;
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sp-tap';
+      btn.dataset.testid = 'spell-' + sp.key;
+      btn.setAttribute('aria-label', sp.name + ' 쿨다운 타이머 시작 또는 리셋');
+
+      var ico = document.createElement('span');
+      ico.className = 'sp-ico';
+      var img = document.createElement('img');
+      img.src = 'assets/live/' + sp.key + '.png';
+      img.alt = sp.name;
+      img.draggable = false;
+      var cd = document.createElement('i');
+      cd.className = 'sp-cd';
+      cd.textContent = fmtCount(sp.cd);
+      ico.appendChild(img); ico.appendChild(cd);
+
+      var nm = document.createElement('span');
+      nm.className = 'sp-nm';
+      nm.textContent = sp.name;
+
+      var eq = document.createElement('span');
+      eq.className = 'sp-eq';
+      eq.innerHTML = '<i class="em"></i><i class="eo"></i>';
+
+      btn.appendChild(ico); btn.appendChild(nm); btn.appendChild(eq);
+
+      var secLab = document.createElement('label');
+      secLab.className = 'sp-sec';
+      var sec = document.createElement('input');
+      sec.type = 'number'; sec.min = '1'; sec.max = '900'; sec.step = '1'; sec.inputMode = 'numeric';
+      sec.value = String(spellCdOf(sp.key));
+      sec.dataset.sec = sp.key;
+      sec.setAttribute('aria-label', sp.name + ' 쿨다운 초');
+      sec.dataset.testid = 'spell-cd-' + sp.key;
+      var unit = document.createElement('span');
+      unit.textContent = '초';
+      secLab.appendChild(sec); secLab.appendChild(unit);
+
+      var other = document.createElement('span');
+      other.className = 'sp-other';
+      other.dataset.other = sp.key;
+
+      tile.appendChild(btn); tile.appendChild(other); tile.appendChild(secLab);
+      grid.appendChild(tile);
+      tileRefs[sp.key] = { root: tile, btn: btn, cd: cd, sec: sec, other: other };
+
+      btn.addEventListener('click', function () { onSpellTap(sp.key); });
+      sec.addEventListener('change', function () { onSpellCdEdit(sp.key, sec); });
+    });
+  }
+  function spellCdOf(key) {
+    var v = toInt(state.spellCd[key], 0);
+    if (v >= 1 && v <= 900) return v;
+    return SPELL_BY_KEY[key] ? SPELL_BY_KEY[key].cd : 60;
+  }
+
+  /* ── DOM: 오브젝트 카드 (한 번만 생성) ───────────────────────── */
+  var objRefs = {}; // key → {root, st, time, nm, ico}
+  function buildObjectGrid() {
+    var grid = $('objGrid');
+    grid.textContent = '';
+    OBJ_META.forEach(function (o) {
+      var card = document.createElement('div');
+      card.className = 'obj is-idle';
+      card.dataset.key = o.key;
+      card.dataset.testid = 'obj-card-' + o.key;
+      var top = document.createElement('div'); top.className = 'obj-top';
+      var ico = document.createElement('span'); ico.className = 'obj-ico'; ico.innerHTML = o.svg;
+      var nm = document.createElement('span'); nm.className = 'obj-nm'; nm.textContent = o.name;
+      var st = document.createElement('span'); st.className = 'obj-st'; st.dataset.testid = 'obj-state-' + o.key; st.textContent = '—';
+      top.appendChild(ico); top.appendChild(nm);
+      var time = document.createElement('div'); time.className = 'obj-time'; time.dataset.testid = 'obj-remaining-' + o.key; time.textContent = '—';
+      var foot = document.createElement('div'); foot.className = 'obj-foot';
+      var sub = document.createElement('span'); sub.className = 'obj-sub';
+      foot.appendChild(st); foot.appendChild(sub);
+      var wm = document.createElement('span'); wm.className = 'obj-wm'; wm.setAttribute('aria-hidden', 'true'); wm.innerHTML = o.svg;
+      card.appendChild(wm); card.appendChild(top); card.appendChild(time); card.appendChild(foot);
+      grid.appendChild(card);
+      objRefs[o.key] = { root: card, st: st, time: time, nm: nm, ico: ico, sub: sub };
+    });
+  }
+
+  /* ── 보드 렌더 ─────────────────────────────────────────────── */
+  function setText(id, txt) { var el = $(id); if (el && el.textContent !== txt) el.textContent = txt; }
+
+  function setDiff(id, v) {
+    var el = $(id); if (!el) return;
+    if (v == null) { el.textContent = '—'; el.className = 'sv'; return; }
+    el.textContent = v > 0 ? ('+' + v) : String(v);
+    el.className = 'sv ' + (v > 0 ? 'up' : (v < 0 ? 'down' : 'zero'));
+  }
+
+  function renderSpellIcons(elId, keys) {
+    var el = $(elId);
+    el.textContent = '';
+    var list = keys.length ? keys.slice(0, 2) : ['', ''];
+    if (keys.length === 0) {
+      for (var i = 0; i < 2; i++) {
+        var ph = document.createElement('span'); ph.className = 'sp-ph'; ph.textContent = '—';
+        el.appendChild(ph);
+      }
+      return;
+    }
+    list.forEach(function (k) {
+      var sp = SPELL_BY_KEY[k];
+      var img = document.createElement('img');
+      img.src = 'assets/live/' + k + '.png';
+      img.alt = sp ? sp.name : '';
+      img.draggable = false;
+      el.appendChild(img);
+    });
+  }
+
+  function renderItems(elId, items) {
+    var el = $(elId);
+    el.textContent = '';
+    for (var i = 0; i < 7; i++) {
+      var it = items[i];
+      var slot = document.createElement('div');
+      slot.className = 'it';
+      if (!it || (!it.id && !it.name)) {
+        slot.classList.add('empty');
+      } else if (it.id) {
+        var img = document.createElement('img');
+        img.alt = it.name || ('아이템 ' + it.id);
+        img.draggable = false;
+        img.dataset.step = '0';
+        img.onerror = function () {
+          var imgEl = this;
+          if (imgEl.dataset.step === '0') {
+            imgEl.dataset.step = '1';
+            imgEl.src = 'https://ddragon.leagueoflegends.com/cdn/' + DD_VER + '/img/item/' + imgEl.dataset.itemId + '.png';
+            return;
+          }
+          var parent = imgEl.parentNode;
+          if (parent) {
+            var t = document.createElement('span');
+            t.className = 'it-txt';
+            t.textContent = imgEl.dataset.label || '';
+            parent.replaceChild(t, imgEl);
+          }
+        };
+        img.dataset.itemId = it.id;
+        img.dataset.label = it.name || it.id;
+        img.src = 'assets/live/items/' + it.id + '.png';
+        slot.appendChild(img);
+      } else {
+        var txt = document.createElement('span');
+        txt.className = 'it-txt';
+        txt.textContent = it.name.slice(0, 6);
+        slot.appendChild(txt);
+      }
+      el.appendChild(slot);
+    }
+  }
+
+  function renderBoard() {
+    var root = $('lvRoot');
+    var snap = state.snap;
+    var status = state.status;
+    root.dataset.status = status;
+    root.classList.toggle('is-waiting', status !== '진행 중');
+
+    var badge = $('statusBadge');
+    badge.classList.toggle('is-live', status === '진행 중');
+    badge.classList.toggle('is-wait', status !== '진행 중');
+    setText('statusText', status);
+
+    if (!snap) {
+      setText('csPerMin', '0.0');
+      setText('gameClock', '00:00');
+      setDiff('smCs', null); setDiff('smLv', null); setDiff('smK', null); setText('smD', '—');
+      return;
+    }
+    setText('csPerMin', (Math.round(snap.csPerMin * 10) / 10).toFixed(1));
+
+    var me = snap.me, opp = snap.opponent;
+    // 내 쪽
+    setChampPortrait('meChampImg', 'meChampPh', 'mePortrait', me.championName);
+    setText('meName', champKoName(me.championName));
+    setText('mePos', POS_KO[String(me.position || '').toUpperCase()] || '—');
+    setText('meLevel', 'Lv ' + me.level);
+    setText('meK', String(me.kills)); setText('meD', String(me.deaths)); setText('meA', String(me.assists));
+    setText('meCs', String(me.cs));
+    renderSpellIcons('meSpells', me.spellKeys);
+    renderItems('meItems', me.items);
+    // 상대 쪽
+    setChampPortrait('oppChampImg', 'oppChampPh', 'oppPortrait', opp.championName);
+    setText('oppName', champKoName(opp.championName));
+    setText('oppPos', POS_KO[String(me.position || '').toUpperCase()] || '—');
+    setText('oppLevel', 'Lv ' + opp.level);
+    setText('oppK', String(opp.kills)); setText('oppD', String(opp.deaths)); setText('oppA', String(opp.assists));
+    setText('oppCs', String(opp.cs));
+    setText('oppSub', opp.riotId || '상대 라이너');
+    renderSpellIcons('oppSpells', opp.spellKeys);
+    renderItems('oppItems', opp.items);
+
+    // 요약(둘 다 스냅샷이 준 값의 차이만 계산한다)
+    setDiff('smCs', me.cs - opp.cs);
+    setDiff('smLv', me.level - opp.level);
+    setDiff('smK', me.kills - opp.kills);
+    setText('smD', me.deaths + ' / ' + opp.deaths);
+
+    var tierEl = $('clanTier'), nemEl = $('nemesisLabel');
+    var clan = opp.clan;
+    if (clan && clan.tier) {
+      tierEl.textContent = clan.tier;
+      tierEl.classList.remove('is-none');
+    } else {
+      tierEl.textContent = '미등록';
+      tierEl.classList.add('is-none');
+    }
+    nemEl.textContent = (clan && clan.nemesisLabel) ? clan.nemesisLabel : '';
+
+    // 스냅샷 spellKeys 점등(타일)
+    SPELLS.forEach(function (sp) {
+      var t = tileRefs[sp.key]; if (!t) return;
+      t.root.classList.toggle('eq-me', me.spellKeys.indexOf(sp.key) !== -1);
+      t.root.classList.toggle('eq-opp', opp.spellKeys.indexOf(sp.key) !== -1);
+    });
+
+    // 궁극기 카드(챔피언 이름·기억된 초)
+    applyUltSide('me', me);
+    applyUltSide('opp', opp);
+  }
+
+  function ultStorageKey(side, player) {
+    if (player.championId > 0) return String(player.championId);
+    var k = champKeyOf(player.championName);
+    return k ? k : side;
+  }
+  function applyUltSide(side, player) {
+    var isMe = side === 'me';
+    var nameEl = $(isMe ? 'ultNameMe' : 'ultNameOpp');
+    var icoEl = $(isMe ? 'ultIcoMe' : 'ultIcoOpp');
+    var imgEl = $(isMe ? 'ultImgMe' : 'ultImgOpp');
+    var inp = $(isMe ? 'ultCdMe' : 'ultCdOpp');
+    var nm = player.championName ? champKoName(player.championName) : '';
+    nameEl.textContent = nm ? (nm + ' 궁') : (isMe ? '내 궁극기' : '상대 궁극기');
+    var key = champKeyOf(player.championName);
+    if (key && /^[A-Za-z0-9]{1,24}$/.test(key)) {
+      icoEl.classList.add('has-img');
+      if (imgEl.dataset.key !== key) {
+        imgEl.dataset.key = key;
+        imgEl.onerror = function () { icoEl.classList.remove('has-img'); };
+        imgEl.src = 'assets/champs/' + key + '.png';
+      }
+      imgEl.alt = nm;
+    } else {
+      icoEl.classList.remove('has-img'); imgEl.dataset.key = ''; imgEl.removeAttribute('src');
+    }
+    var stored = state.ultCd[ultStorageKey(side, player)];
+    if (document.activeElement !== inp) {
+      inp.value = (stored != null && toInt(stored, 0) >= 1) ? String(toInt(stored, 0)) : '';
+    }
+  }
+
+  /* ── 수동 타이머 ───────────────────────────────────────────── */
+  function timerId(kind, side, key) { return kind + ':' + side + ':' + key; }
+  function spellTimerId(side, key) { return timerId('spell', side, key); }
+  function ultTimerId(side) {
+    var p = (state.snap && state.snap[(side === 'me') ? 'me' : 'opponent']) || { championId: 0, championName: '' };
+    return timerId('ult', side, ultStorageKey(side, p));
+  }
+  function startTimer(id, side, kind, key, duration) {
+    duration = clampInt(duration, 1, 900);
+    var now = nowMs();
+    state.timers[id] = { id: id, side: side, kind: kind, key: key, duration: duration, startedAt: now, endsAt: now + duration * 1000 };
+  }
+  function clearTimers() { state.timers = {}; }
+  function onSpellTap(key) {
+    var side = state.side;
+    var id = spellTimerId(side, key);
+    if (state.timers[id]) { delete state.timers[id]; }
+    else { startTimer(id, side, 'spell', key, spellCdOf(key)); }
+    tick();
+  }
+  function onSpellCdEdit(key, input) {
+    var v = clampInt(input.value, 1, 900);
+    if (!isFinite(Number(input.value)) || Number(input.value) < 1) { v = spellCdOf(key); }
+    input.value = String(v);
+    state.spellCd[key] = v;
+    lsSet(LS_SPELL, state.spellCd);
+    // 실행 중인 타이머 길이도 바꾼다(시작 시각 기준).
+    Object.keys(state.timers).forEach(function (id) {
+      var t = state.timers[id];
+      if (t.kind === 'spell' && t.key === key) {
+        t.duration = v;
+        t.endsAt = t.startedAt + v * 1000;
+      }
+    });
+    tick();
+  }
+  function onUltTap(side) {
+    var snap = state.snap;
+    var player = snap ? snap[(side === 'me') ? 'me' : 'opponent'] : null;
+    if (!player) return;
+    var id = ultTimerId(side);
+    if (state.timers[id]) { delete state.timers[id]; tick(); return; }
+    var inp = $(side === 'me' ? 'ultCdMe' : 'ultCdOpp');
+    var raw = inp.value.trim();
+    var v = Number(raw);
+    if (!raw || !isFinite(v) || v < 1) {
+      inp.focus();
+      inp.classList.remove('flash'); void inp.offsetWidth; inp.classList.add('flash');
+      return;
+    }
+    v = clampInt(v, 1, 900);
+    inp.value = String(v);
+    state.ultCd[ultStorageKey(side, player)] = v;
+    lsSet(LS_ULT, state.ultCd);
+    startTimer(id, side, 'ult', ultStorageKey(side, player), v);
+    tick();
+  }
+  function onUltCdEdit(side, input) {
+    var snap = state.snap;
+    var player = snap ? snap[(side === 'me') ? 'me' : 'opponent'] : null;
+    if (!player) return;
+    var raw = input.value.trim();
+    if (!raw) { delete state.ultCd[ultStorageKey(side, player)]; lsSet(LS_ULT, state.ultCd); return; }
+    var v = clampInt(raw, 1, 900);
+    input.value = String(v);
+    state.ultCd[ultStorageKey(side, player)] = v;
+    lsSet(LS_ULT, state.ultCd);
+    var id = ultTimerId(side);
+    if (state.timers[id]) {
+      state.timers[id].duration = v;
+      state.timers[id].endsAt = state.timers[id].startedAt + v * 1000;
+    }
+    tick();
+  }
+  function setSide(side) {
+    state.side = (side === 'me') ? 'me' : 'opp';
+    var root = $('lvRoot'); root.dataset.side = state.side;
+    var btns = $('sideSeg').querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].dataset.side === state.side;
+      btns[i].classList.toggle('on', on);
+      btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    tick();
+  }
+
+  /* ── 틱: 시계·타이머·오브젝트 카운트다운 ─────────────────────── */
+  function elapsedSec(now) {
+    if (!state.snap || !state.receivedAt) return 0;
+    return Math.max(0, (now - state.receivedAt) / 1000);
+  }
+  function tick() {
+    var now = nowMs();
+    var snap = state.snap;
+    var live = state.status === '진행 중';
+    // 게임 시계
+    var gt = snap ? snap.gameTime + (live ? elapsedSec(now) : 0) : 0;
+    setText('gameClock', fmtClock(gt));
+
+    // 스펠 타일
+    SPELLS.forEach(function (sp) {
+      var t = tileRefs[sp.key]; if (!t) return;
+      var idAct = spellTimerId(state.side, sp.key);
+      var otherSide = state.side === 'me' ? 'opp' : 'me';
+      var idOther = spellTimerId(otherSide, sp.key);
+      var act = state.timers[idAct];
+      var oth = state.timers[idOther];
+      if (act) {
+        var rem = Math.ceil((act.endsAt - now) / 1000);
+        if (rem <= 0) {
+          t.root.classList.add('is-run', 'is-ready'); t.root.dataset.runSide = act.side;
+          t.cd.textContent = '0:00';
+        } else {
+          t.root.classList.add('is-run'); t.root.classList.remove('is-ready');
+          t.root.dataset.runSide = act.side;
+          t.cd.textContent = fmtCount(rem);
+        }
+      } else {
+        t.root.classList.remove('is-run', 'is-ready'); delete t.root.dataset.runSide;
+        t.cd.textContent = fmtCount(spellCdOf(sp.key));
+      }
+      // 다른 진영 타이머 미니 표시
+      if (oth) {
+        var orem = Math.max(0, Math.ceil((oth.endsAt - now) / 1000));
+        var cls = otherSide === 'me' ? 'om' : 'oo';
+        var lbl = otherSide === 'me' ? '나 ' : '상대 ';
+        t.other.innerHTML = '<span class="' + cls + '">' + lbl + fmtCount(orem) + '</span>';
+      } else if (t.other.firstChild) {
+        t.other.textContent = '';
+      }
+      // 입력칸은 사용자가 고치는 중이 아니면 저장값·기본값으로 맞춘다.
+      if (document.activeElement !== t.sec && t.sec.value !== String(spellCdOf(sp.key))) {
+        t.sec.value = String(spellCdOf(sp.key));
+      }
+    });
+
+    // 궁극기
+    ['me', 'opp'].forEach(function (side) {
+      var isMe = side === 'me';
+      var timeEl = $(isMe ? 'ultTimeMe' : 'ultTimeOpp');
+      var id = ultTimerId(side);
+      var t = state.timers[id];
+      if (t) {
+        var rem = Math.ceil((t.endsAt - now) / 1000);
+        timeEl.classList.remove('is-idle');
+        if (rem <= 0) { timeEl.textContent = '0:00'; timeEl.classList.add('is-ready'); timeEl.classList.remove('is-run'); }
+        else { timeEl.textContent = fmtCount(rem); timeEl.classList.add('is-run'); timeEl.classList.remove('is-ready'); }
+      } else {
+        timeEl.textContent = '—'; timeEl.classList.remove('is-run', 'is-ready'); timeEl.classList.add('is-idle');
+      }
+    });
+
+    // 오브젝트 카운트다운
+    renderObjects(now, live);
+  }
+
+  function renderObjects(now, live) {
+    var snap = state.snap;
+    var byKey = {};
+    if (snap) snap.objectTimers.forEach(function (o) { byKey[o.key] = o; });
+
+    var nextKey = '', nextRem = Infinity;
+    OBJ_META.forEach(function (meta) {
+      var ref = objRefs[meta.key]; if (!ref) return;
+      var o = byKey[meta.key];
+      ref.root.classList.remove('is-idle', 'is-soon', 'is-up', 'is-done');
+      if (!snap || !o) {
+        ref.root.classList.add('is-idle');
+        ref.time.textContent = '—';
+        ref.st.textContent = '—';
+        if (ref.sub.firstChild) ref.sub.textContent = '';
+        return;
+      }
+      var rem = o.remaining > 0 ? Math.max(0, o.remaining - (live ? elapsedSec(now) : 0)) : 0;
+      var stRaw = String(o.state || '').trim();
+      var stKo = OBJ_STATE_KO[stRaw.toLowerCase()] || stRaw;
+      if (rem > 0) {
+        ref.time.textContent = fmtCount(rem);
+        ref.root.classList.add(rem <= 30 ? 'is-soon' : 'is-up');
+        ref.st.textContent = stKo || '생성 대기';
+        if (rem < nextRem) { nextRem = rem; nextKey = meta.key; }
+      } else {
+        ref.time.textContent = '0:00';
+        ref.root.classList.add('is-done');
+        ref.st.textContent = stKo || '—';
+      }
+      if (o.nextSpawnAt > 0) {
+        var spawnAt = o.nextSpawnAt;
+        ref.sub.innerHTML = '';
+        var sb = document.createElement('b'); sb.textContent = fmtClock(spawnAt);
+        ref.sub.appendChild(document.createTextNode('생성 '));
+        ref.sub.appendChild(sb);
+      } else if (ref.sub.firstChild) {
+        ref.sub.textContent = '';
+      }
+    });
+
+    // 요약: 다음 오브젝트
+    var nameEl = $('nextObjName'), timeEl = $('nextObjTime'), lblEl = $('nextObjLbl');
+    if (state.status !== '진행 중' && nextKey === '') {
+      lblEl.textContent = ''; nameEl.textContent = state.valid ? '대기 중' : '숨김'; timeEl.textContent = '';
+    } else if (nextKey && isFinite(nextRem)) {
+      lblEl.textContent = '다음';
+      nameEl.textContent = OBJ_BY_KEY[nextKey] ? OBJ_BY_KEY[nextKey].name : nextKey;
+      timeEl.textContent = fmtCount(nextRem);
+    } else {
+      lblEl.textContent = ''; nameEl.textContent = '오브젝트 대기'; timeEl.textContent = '';
+    }
+  }
+
+  /* ── 공개 API ──────────────────────────────────────────────── */
+  function applySnapshot(raw) {
+    if (!raw || typeof raw !== 'object') return false;
+    var snap = normSnapshot(raw);
+
+    if (snap.validGame === false) {
+      // 비커스텀 게임(솔랭·일반 등): 라이브 뷰 자체를 숨긴다.
+      state.valid = false;
+      state.snap = snap;
+      state.status = '대기 중';
+      state.receivedAt = nowMs();
+      clearTimers();
+      $('lvRoot').hidden = true;
+      document.documentElement.dataset.valid = 'false';
+      return true;
+    }
+    state.valid = true;
+    $('lvRoot').hidden = false;
+    document.documentElement.dataset.valid = 'true';
+
+    var prev = state.snap;
+    var now = nowMs();
+    // 게임이 바뀌거나(챔프 변경·시계 되감김) 대기 상태로 돌아가면 수동 타이머 초기화(회의 합의).
+    if (prev) {
+      if (snap.status !== '진행 중') clearTimers();
+      else if (snap.me.championId !== prev.me.championId || snap.gameTime < prev.gameTime - 5) clearTimers();
+    }
+    state.snap = snap;
+    state.receivedAt = now;
+    state.status = snap.status;
+
+    // 스냅샷이 들고 온 manualTimers 중 로컬에 없는 것만 이어받는다(로컬 탭이 우선).
+    snap.manualTimers.forEach(function (m) {
+      if (!(m.remaining > 0)) return;
+      var kind = m.kind === 'ult' ? 'ult' : 'spell';
+      var side = m.opponentIndex < 0 ? 'me' : 'opp';
+      var id = m.id || timerId(kind, side, m.key);
+      var mm = /^(spell|ult):(me|opp):/.exec(id);
+      if (mm) side = mm[2];
+      if (state.timers[id]) return;
+      var dur = m.duration > 0 ? m.duration : m.remaining;
+      var startedAt = m.startedAt > 0 ? (m.startedAt > 1e12 ? m.startedAt : m.startedAt * 1000) : now - (dur - m.remaining) * 1000;
+      state.timers[id] = { id: id, side: side, kind: kind, key: m.key, duration: dur, startedAt: startedAt, endsAt: now + m.remaining * 1000 };
+    });
+
+    renderBoard();
+    tick();
+    return true;
+  }
+
+  function demoSnapshot(mode) {
+    if (mode === 'hidden') {
+      return {
+        ok: true, validGame: false, status: '대기 중', gameTime: 0,
+        me: { championId: 0, championName: '', position: '', level: 1, cs: 0, kills: 0, deaths: 0, assists: 0, items: [], spellKeys: [] },
+        opponent: { puuid: '', riotId: '', championId: 0, championName: '', level: 1, cs: 0, kills: 0, deaths: 0, assists: 0, items: [], spellKeys: [], clan: null },
+        csPerMin: 0, objectTimers: [], manualTimers: []
+      };
+    }
+    if (mode === 'waiting') {
+      return {
+        ok: false, validGame: true, status: '대기 중', gameTime: 0,
+        me: { championId: 0, championName: '', position: '', level: 1, cs: 0, kills: 0, deaths: 0, assists: 0, items: [], spellKeys: [] },
+        opponent: { puuid: '', riotId: '', championId: 0, championName: '', level: 1, cs: 0, kills: 0, deaths: 0, assists: 0, items: [], spellKeys: [], clan: null },
+        csPerMin: 0, objectTimers: [], manualTimers: []
+      };
+    }
+    // 진행 중 샘플(사설 내전 미드 라이너 1:1 · 12분 23초)
+    return {
+      ok: true, validGame: true, status: '진행 중', gameTime: 743,
+      me: {
+        championId: 103, championName: 'Ahri', position: 'MIDDLE', level: 11, cs: 92, kills: 4, deaths: 1, assists: 3,
+        items: [6655, 4645, 3157, 3020, 1056, 3340, 0],
+        spellKeys: ['SummonerFlash', 'SummonerDot']
+      },
+      opponent: {
+        puuid: '', riotId: '미드라이너#KR1', championId: 238, championName: 'Zed', level: 10, cs: 84, kills: 2, deaths: 2, assists: 1,
+        items: [6692, 3142, 3158, 1036, 3134, 3340, 0],
+        spellKeys: ['SummonerFlash', 'SummonerTeleport'],
+        clan: { tier: '내부티어 A+', nemesisLabel: '인간상성 · 3승 1패' }
+      },
+      csPerMin: 7.4,
+      objectTimers: [
+        { key: 'dragon', nextSpawnAt: 875, remaining: 132, state: 'waiting' },
+        { key: 'voidgrubs', nextSpawnAt: 0, remaining: 0, state: 'done' },
+        { key: 'herald', nextSpawnAt: 900, remaining: 157, state: 'waiting' },
+        { key: 'baron', nextSpawnAt: 1200, remaining: 457, state: 'waiting' }
+      ],
+      manualTimers: []
+    };
+  }
+
+  function demo(mode) {
+    var m = (mode === true || mode === '1' || mode === 'playing' || mode === 1) ? 'playing'
+          : (mode === 'waiting' ? 'waiting' : (mode === 'hidden' ? 'hidden' : 'playing'));
+    return applySnapshot(demoSnapshot(m));
+  }
+
+  function getState() {
+    var now = nowMs();
+    var timers = {};
+    Object.keys(state.timers).forEach(function (id) {
+      var t = state.timers[id];
+      timers[id] = { id: id, side: t.side, kind: t.kind, key: t.key, duration: t.duration, startedAt: t.startedAt, remaining: Math.max(0, Math.ceil((t.endsAt - now) / 1000)) };
+    });
+    return {
+      valid: state.valid,
+      status: state.status,
+      side: state.side,
+      gameTime: state.snap ? state.snap.gameTime + (state.status === '진행 중' ? elapsedSec(now) : 0) : 0,
+      csPerMin: state.snap ? state.snap.csPerMin : 0,
+      timers: timers,
+      spellCd: JSON.parse(JSON.stringify(state.spellCd)),
+      ultCd: JSON.parse(JSON.stringify(state.ultCd)),
+      snapshot: state.snap
+    };
+  }
+
+  window.LIVE_VIEW = {
+    version: 1,
+    applySnapshot: applySnapshot,
+    demo: demo,
+    getState: getState,
+    spells: SPELLS.map(function (s) { return { key: s.key, name: s.name, cd: s.cd }; })
+  };
+
+  /* ── 초기화 ────────────────────────────────────────────────── */
+  function init() {
+    loadPrefs();
+    buildSpellGrid();
+    buildObjectGrid();
+
+    // 세그먼트(나/상대)
+    var seg = $('sideSeg');
+    seg.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('button[data-side]') : null;
+      if (b) setSide(b.dataset.side);
+    });
+    // 궁극기
+    $('ultTapMe').addEventListener('click', function () { onUltTap('me'); });
+    $('ultTapOpp').addEventListener('click', function () { onUltTap('opp'); });
+    $('ultCdMe').addEventListener('change', function () { onUltCdEdit('me', this); });
+    $('ultCdOpp').addEventListener('change', function () { onUltCdEdit('opp', this); });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT') { ev.target.blur(); }
+    });
+
+    setSide('opp');
+    renderBoard();
+    tick();
+    setInterval(tick, 250);
+
+    // 미리보기 쿼리 ?demo=1 (file:// 에서는 #demo=1 도 허용)
+    var dm = '';
+    try {
+      var q = new URLSearchParams(location.search);
+      dm = q.get('demo') || '';
+      if (!dm) { var hm = /(?:^|[#&])demo=([^&]+)/.exec(location.hash || ''); if (hm) dm = decodeURIComponent(hm[1]); }
+    } catch (e) { dm = ''; }
+    if (dm) demo(dm);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
