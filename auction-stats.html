@@ -969,7 +969,7 @@
       DISTS = distOnly();
       if(!EDS.length) throw new Error("경매 회차가 없습니다.");
       FAIR = buildFairModel(flatten(EDS));
-      CUR = "all";
+      CUR = String(EDS[0].id);
       buildSelect();
       renderAbout();
       $("#loading").hidden = true;
