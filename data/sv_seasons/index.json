@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-01T00:00:17+09:00",
+ "updated": "2027-01-01T00:00:56+09:00",
  "seasons": [
   {
    "season": 1,
@@ -384,6 +384,75 @@
       "clears": 0
      }
     ]
+   }
+  },
+  {
+   "season": 4,
+   "start": "2026-12-01",
+   "end": "2026-12-31",
+   "closed_at": "2027-01-01T00:00:56+09:00",
+   "players": 39,
+   "file": "season4.json",
+   "champions": {
+    "board": {
+     "rank": 1,
+     "pid": "7ebe4f8f9201",
+     "name": "프 싱",
+     "t": 3600,
+     "kills": 133789,
+     "ch": "psg",
+     "lv": 195,
+     "clears": 1
+    },
+    "hard": null,
+    "vhard": null,
+    "endless": null,
+    "endless_h": null,
+    "endless_v": null,
+    "total": {
+     "rank": 1,
+     "pid": "7ebe4f8f9201",
+     "name": "프 싱",
+     "pts": 3600,
+     "t_n": 3600,
+     "t_h": 0,
+     "t_v": 0,
+     "kills": 133789,
+     "clears": 1
+    }
+   },
+   "medals": {
+    "board": [
+     {
+      "place": 1,
+      "pid": "7ebe4f8f9201",
+      "name": "프 싱",
+      "t": 3600,
+      "kills": 133789,
+      "ch": "psg",
+      "clears": 1
+     },
+     {
+      "place": 2,
+      "pid": "d6270c13b6b8",
+      "name": "조금 늙음",
+      "t": 1762,
+      "kills": 55189,
+      "ch": "brj",
+      "clears": 0
+     },
+     {
+      "place": 3,
+      "pid": "12473537c2c6",
+      "name": "옴팡이",
+      "t": 1204,
+      "kills": 25982,
+      "ch": "brj",
+      "clears": 0
+     }
+    ],
+    "hard": [],
+    "vhard": []
    }
   }
  ]
