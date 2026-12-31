@@ -49,6 +49,11 @@
                 · 밴/픽 확정마다 POST /banpick/commentary mode:turn (playerName·isSignature·remainingMost·mostRole·recentChampions·speaker)
                 · 연속 동일 화자 회피 · 1줄 LIVE COMMENTARY 티커(화자 배지+실제 멘트) · 4.5초 AbortController 타임아웃 → 로컬 103개 폴백
                 · template_only·오류 폴백 · 중계 OFF 요청 0 · 20턴 완료 → close 3단 마무리 · 1600×900·1280×800 한 화면 · 390 가로 넘침 0
+  W 최종 배치(스왑) 단계 — 10인 슬롯 탑·정글·미드·원딜·서폿 고정 + 선수 닉네임(미입력 시 포지션 플레이스홀더)
+                · 20턴 완료 후 스왑 단계(안내 배너·블루/레드 배치 완료·전체 배치 완료·최종 리포트는 확정 전 숨김)
+                · 실제 드래그앤드롭 같은 팀 내 챔피언 교환(닉네임 고정·챔피언만 이동·투명도/골드 점선/플래시) · 타 팀 드래그 차단
+                · 탭-탭 교환(모바일 390) · 팀별 완료/수정 토글 · 배치 확정 후 [블루 선수·챔프] vs [레드 챔프·선수] 최종 리포트
+                · 복사 텍스트 라인 — 선수명: 챔피언 · 공유 링크 스왑·확정 상태 복원 · 1600×900·1280×800·390 넘침 0 · 이모지 0
 """
 import base64
 import json
@@ -95,6 +100,10 @@ STATE_JS = """() => {
     picksFilled: document.querySelectorAll('.slot.pick.filled').length,
     timerTxt: document.querySelector('#timerTxt').textContent,
     timerBoxHidden: document.querySelector('#timerBox').hidden,
+    swapHidden: document.querySelector('#swapBar').hidden,
+    swapBanner: document.querySelector('#swapBanner').textContent.trim(),
+    swapPhase: BANPICK.placement.phase(),
+    resTitle: document.querySelector('#resTitle').textContent,
   };
 }"""
 
@@ -325,6 +334,13 @@ def play_set(pg, n=20):
     return seq
 
 
+def confirm_swap(pg):
+    """20턴 종료 후 스왑(최종 배치) 단계를 '전체 배치 완료'로 확정한다."""
+    if pg.evaluate("() => !document.querySelector('#swapBar').hidden"):
+        pg.click("#swapDoneAll")
+        pg.wait_for_timeout(160)
+
+
 def cast_state(pg):
     return pg.evaluate("""() => { const c = BANPICK.cast; const a = BANPICK.bgm.audio(); return {
       on: c.enabled(), loaded: c.loaded(), count: c.count(), sig: c.sigCount(), pools: c.poolCounts(), rolePools: c.rolePools(), lastRole: c.lastRole(),
@@ -481,8 +497,14 @@ def main():
             ok(seq == EXPECT_SEQ, "20턴 순서가 대회식 순서와 같다 (1차 밴 B-R-B-R-B-R / 1차 픽 B-R-R-B-B-R / 2차 밴 R-B-R-B / 2차 픽 R-B-B-R)")
             st = state(pg)
             ok(st["picksFilled"] == 10 and st["bansFilled"] == 10, "픽 10 · 밴 10 이 모두 채워진다")
-            ok(st["active"] == [] and st["now"] == "드래프트 완료" and st["turn"] == "20 / 20", "완료되면 턴 하이라이트가 사라지고 '드래프트 완료'")
-            ok(not st["resultHidden"], "완료되면 결과 카드가 뜬다")
+            ok(st["active"] == [] and st["now"] == "챔피언을 선수 위치로 배치하세요" and st["turn"] == "20 / 20" and st["phase"] == "최종 배치" and st["swapPhase"] == "swap",
+               "20턴이 끝나면 턴 하이라이트가 사라지고 '최종 배치' 스왑 단계로 전환")
+            ok(st["swapHidden"] is False and st["swapBanner"] == "밴픽 종료 · 챔피언을 선수 위치로 드래그해 배치한 뒤 완료를 눌러 주세요" and st["resultHidden"],
+               "밴픽 종료 직후 스왑 안내 배너 · 최종 리포트는 확정 전까지 숨김")
+            pg.click("#swapDoneAll")
+            pg.wait_for_timeout(180)
+            st = state(pg)
+            ok(st["swapPhase"] == "confirmed" and st["phase"] == "배치 확정" and not st["resultHidden"], "'전체 배치 완료' → 최종 확정 리포트가 뜬다")
             ok("밴픽 결과" in st["text"] and "밴:" in st["text"] and "픽:" in st["text"], "결과 텍스트에 밴·픽 요약이 담긴다")
             ok(EMO_RE.search(st["text"]) is None, "결과 텍스트에 이모지 0")
             # 턴 하이라이트가 그 턴에만 붙는지 (부분 진행 상태에서 확인)
@@ -491,7 +513,8 @@ def main():
             ok(st2["active"] == ["red:pick:4"], "되돌리면 그 턴 슬롯(레드 픽 5)이 다시 하이라이트된다")
             click_champ(pg, seq[-1][1] if seq[-1][1] in st2["avail"] else st2["avail"][0])
             pg.wait_for_timeout(80)
-            ok(not state(pg)["resultHidden"], "다시 채우면 결과 카드가 돌아온다")
+            st2 = state(pg)
+            ok(not st2["swapHidden"] and st2["resultHidden"], "다시 채우면 스왑 단계로 돌아온다")
 
             # ── D 되돌리기 · 초기화 ───────────────────────────────────
             print("[D] 되돌리기 · 초기화")
@@ -521,8 +544,9 @@ def main():
             ok(pg.evaluate("() => document.querySelector('#turnNow').textContent").find("T1") >= 0, "팀 이름을 바꾸면 턴 표시에도 반영된다")
             play_set(pg, 20)
             pg.wait_for_timeout(100)
+            confirm_swap(pg)
             st = state(pg)
-            ok(not st["resultHidden"] and not pg.is_hidden("#resWinner"), "1세트 완료 — 세트 승리 선택 버튼이 뜬다")
+            ok(not st["resultHidden"] and not pg.is_hidden("#resWinner"), "1세트 완료 — 배치 확정 후 세트 승리 선택 버튼이 뜬다")
             ok(pg.is_disabled("#nextSetBtn") or pg.is_hidden("#nextSetBtn"), "승리 팀을 고르기 전에는 다음 세트 버튼이 잠겨 있다")
             pg.click("#winBlueBtn")
             pg.wait_for_timeout(120)
@@ -548,6 +572,7 @@ def main():
             # 2세트 진행 → 레드 승리 → 3세트 시작(20명 잠금)
             play_set(pg, 20)
             pg.wait_for_timeout(100)
+            confirm_swap(pg)
             pg.click("#winRedBtn")
             pg.wait_for_timeout(120)
             st = state(pg)
@@ -559,6 +584,7 @@ def main():
             # 3세트 마무리 → 블루 2승 → 시리즈 종료
             play_set(pg, 20)
             pg.wait_for_timeout(100)
+            confirm_swap(pg)
             pg.click("#winBlueBtn")
             pg.wait_for_timeout(150)
             st = state(pg)
@@ -631,8 +657,9 @@ def main():
             for cid in state(pg)["avail"][:7]:
                 click_champ(pg, cid)
                 pg.wait_for_timeout(30)
+            confirm_swap(pg)
             st = state(pg)
-            ok(st["picksFilled"] == 10 and not st["resultHidden"], "자유 배치로 픽 10칸을 채우면 결과 카드가 뜬다")
+            ok(st["picksFilled"] == 10 and not st["resultHidden"], "자유 배치로 픽 10칸을 채우고 배치를 확정하면 결과 카드가 뜬다")
             ok(len(errs) == 0, "자유 배치 콘솔 오류 0 %s" % errs[:2])
 
             # ── H 검색 · 라인 필터 ────────────────────────────────────
@@ -694,8 +721,9 @@ def main():
             ok(no_overflow(pg), "390 진행 중(10턴) 가로 넘침 0")
             play_set(pg, 10)
             pg.wait_for_timeout(400)
+            confirm_swap(pg)
             ok(no_overflow(pg), "390 완료·결과 카드 가로 넘침 0")
-            ok(pg.evaluate("() => !document.querySelector('#resultCard').hidden"), "390 에서도 결과 카드가 뜬다")
+            ok(pg.evaluate("() => !document.querySelector('#resultCard').hidden"), "390 에서도 배치 확정 후 결과 카드가 뜬다")
             ok(len(errs) == 0, "390 콘솔 오류 0 %s" % errs[:2])
             pg.close()
             ctxm.close()
@@ -1400,7 +1428,9 @@ def main():
             ok(c3["id"] == "close_start_s1" and c3["cur"]["speaker"] == "ari", "Step3 세트 1 개시 콜 · 화자 ari")
             cast_finish(pgq)
             cast_wait(pgq, "() => !BANPICK.cast.playing() && BANPICK.cast.duck() >= 0.999", 2000)
-            ok(not state(pgq)["resultHidden"], "20턴 완료 결과 카드 정상")
+            pgq.click("#swapDoneAll")
+            pgq.wait_for_timeout(180)
+            ok(not state(pgq)["resultHidden"], "20턴 완료 → 배치 확정 후 결과 카드 정상")
             ok(len(qerrs) == 0, "20턴 중계 콘솔 오류 0 %s" % qerrs[:2])
             pgq.close()
             ctxq.close()
@@ -1518,6 +1548,8 @@ def main():
                 cast_finish(pgv)
                 pgv.wait_for_timeout(120)
             cast_wait(pgv, "() => !BANPICK.cast.playing() && BANPICK.cast.duck() >= 0.999", 2000)
+            pgv.click("#swapDoneAll")
+            pgv.wait_for_timeout(160)
             pgv.click("#winBlueBtn")
             pgv.wait_for_timeout(100)
             pgv.click("#nextSetBtn")
@@ -1849,6 +1881,7 @@ def main():
             pgs1.wait_for_timeout(100)
             play_set(pgs1, 20)
             pgs1.wait_for_timeout(200)
+            confirm_swap(pgs1)
             planS = pgs1.evaluate("() => BANPICK.cast.closePlan()")
             expS = pgs1.evaluate(PAYLOAD_JS)
             ok(len(QuietHandler.commentary_reqs) == 0 and pgs1.evaluate("() => document.querySelector('#resLive').hidden"),
@@ -2540,6 +2573,216 @@ def main():
                 ok(len([e for e in eL if e.startswith("pageerror")]) == 0, "%d×%d 스크립트 오류 0 %s" % (vw_, vh_, eL[:2]))
                 pgL.close()
                 ctxVL.close()
+
+            # ── W 최종 배치(스왑) 단계 — 라인 슬롯 · 드래그·탭 교환 · 배치 완료 ─────────────────
+            print("[W] 라인 슬롯 · 스왑 단계 · 드래그/탭 교환 · 최종 확정")
+            html_w = open(os.path.join(ROOT, "banpick.html"), encoding="utf-8").read()
+            ok("ROSTER_EN" in html_w and 'id="swapBar"' in html_w and 'id="swapDoneBlue"' in html_w and 'id="swapDoneRed"' in html_w
+               and 'id="swapDoneAll"' in html_w and "dragstart" in html_w and "dragover" in html_w and "onSwapSlotClick" in html_w and "resLanesHTML" in html_w,
+               "정적 — 라인 배지·스왑 바·배치 완료 버튼·HTML5 드래그 이벤트·탭 교환 핸들러·라인별 리포트")
+            ctxW = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxW.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0');")
+            pgw, werrs = open_page(ctxW, url)
+            pgw.wait_for_timeout(300)
+            roles_w = ["탑", "정글", "미드", "원딜", "서폿"]
+            ens_w = ["TOP", "JGL", "MID", "ADC", "SUP"]
+            base_w = pgw.evaluate("""() => ({
+              blue: [...document.querySelectorAll('#bluePanel .slot.pick')].map(s => ({idx: s.dataset.idx, role: s.dataset.role, pnum: s.querySelector('.pnum').textContent, pl: s.querySelector('.pplayer').textContent, ph: s.querySelector('.pplayer').classList.contains('ph')})),
+              red: [...document.querySelectorAll('#redPanel .slot.pick')].map(s => ({idx: s.dataset.idx, role: s.dataset.role, pnum: s.querySelector('.pnum').textContent, pl: s.querySelector('.pplayer').textContent, ph: s.querySelector('.pplayer').classList.contains('ph')})),
+            })""")
+            ok([s["role"] for s in base_w["blue"]] == roles_w and [s["role"] for s in base_w["red"]] == roles_w
+               and all("P" + str(i + 1) != s["pnum"] for i, s in enumerate(base_w["blue"])),
+               "10인 슬롯이 탑·정글·미드·원딜·서폿 고정 순서 · 기존 P1~P5 라벨 제거")
+            ok(all(s["pnum"] == ens_w[i] + roles_w[i] for i, s in enumerate(base_w["blue"]))
+               and all(s["pl"] == roles_w[i] and s["ph"] for i, s in enumerate(base_w["blue"]))
+               and all(s["pl"] == roles_w[i] and s["ph"] for i, s in enumerate(base_w["red"])),
+               "슬롯 배지 = TOP/JGL/MID/ADC/SUP + 한글 라인 · 미입력 시 포지션 플레이스홀더 (탑/정글/미드/원딜/서폿)")
+            pgw.evaluate("() => BANPICK.roster.open()")
+            pgw.wait_for_timeout(120)
+            rpos_w = pgw.evaluate("() => [...document.querySelectorAll('#rosterModal .rteam.blue .rpos')].map(e => e.textContent)")
+            ok(rpos_w == roles_w, "로스터 설정 모달 입력칸도 탑·정글·미드·원딜·서폿 라벨 순서")
+            pgw.evaluate("() => BANPICK.roster.close()")
+            pgw.wait_for_timeout(100)
+            pgw.evaluate("""() => { const r = BANPICK.roster;
+              r.set('blue', 0, '태희', ['아지르']); r.set('blue', 1, '노을', ['아리']); r.set('blue', 2, '바람', ['리신']); r.set('blue', 3, '파도', ['징크스']); r.set('blue', 4, '별', ['룰루']);
+              r.set('red', 0, '우거', ['제드']); r.set('red', 1, '강철', ['비에고']); r.set('red', 2, '숲', ['신드라']); r.set('red', 3, '불꽃', ['케이틀린']); r.set('red', 4, '달', ['나미']);
+            }""")
+            pgw.wait_for_timeout(120)
+            rw = pgw.evaluate("""() => ({
+              blue: [...document.querySelectorAll('#bluePanel .slot.pick')].map(s => s.querySelector('.pplayer').textContent),
+              red: [...document.querySelectorAll('#redPanel .slot.pick')].map(s => s.querySelector('.pplayer').textContent),
+              hp: document.querySelectorAll('.slot.pick.has-player').length,
+              fs: parseFloat(getComputedStyle(document.querySelector('#bluePanel .slot.pick .pplayer')).fontSize),
+              ph: document.querySelectorAll('.slot.pick .pplayer.ph').length,
+            })""")
+            ok(rw["blue"] == ["태희", "노을", "바람", "파도", "별"] and rw["red"] == ["우거", "강철", "숲", "불꽃", "달"] and rw["hp"] == 10 and rw["ph"] == 0,
+               "10인 카드에 선수 닉네임이 탑·정글·미드·원딜·서폿 순으로 표시 (%s / %s)" % (rw["blue"], rw["red"]))
+            ok(rw["fs"] >= 12.5, "슬롯 선수 닉네임이 큼직하게 표시 (%.1fpx)" % rw["fs"])
+            shot(pgw, "w_01_roles_board_1600x900.png")
+            # 픽 진행 중 턴 인디케이터 — 몇 번째 픽인지 + 어느 라인 자리인지
+            play_set(pgw, 6)
+            pgw.wait_for_timeout(120)
+            mid_w = pgw.evaluate("() => ({now: document.querySelector('#turnNow').textContent.trim(), active: [...document.querySelectorAll('.slot.pick.active')].map(s => s.dataset.side + ':' + s.dataset.idx), cap: document.querySelector('#turnCap').textContent})")
+            ok("블루팀 1픽 차례 · 탑 자리" in mid_w["now"] and mid_w["active"] == ["blue:0"] and mid_w["cap"] == "BLUE TEAM · PICK 01",
+               "픽 진행 중 턴 표시에 차례·라인 자리 병기 + 해당 라인 슬롯 하이라이트 (%s / %s)" % (mid_w["now"], mid_w["active"]))
+            play_set(pgw, 14)
+            pgw.wait_for_timeout(250)
+            sw = pgw.evaluate("""() => ({
+              phase: BANPICK.placement.phase(), phLabel: document.querySelector('#phaseLabel').textContent,
+              now: document.querySelector('#turnNow').textContent.trim(), swapHidden: document.querySelector('#swapBar').hidden,
+              selHidden: document.querySelector('#selBar').hidden, banner: BANPICK.placement.banner(),
+              blueBtn: document.querySelector('#swapDoneBlue').textContent, redBtn: document.querySelector('#swapDoneRed').textContent,
+              allBtn: document.querySelector('#swapDoneAll').textContent,
+              resHidden: document.querySelector('#resultCard').hidden,
+              drag: [...document.querySelectorAll('#bluePanel .slot.pick')].map(s => s.getAttribute('draggable')),
+              blue: [...document.querySelectorAll('#bluePanel .slot.pick')].map(s => [s.querySelector('.pplayer').textContent, s.querySelector('.pname').textContent]),
+              red: [...document.querySelectorAll('#redPanel .slot.pick')].map(s => [s.querySelector('.pplayer').textContent, s.querySelector('.pname').textContent]),
+              laneB: BANPICK.placement.lane('blue'), laneR: BANPICK.placement.lane('red'),
+              sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+            })""")
+            ok(sw["phase"] == "swap" and sw["phLabel"] == "최종 배치" and sw["now"] == "챔피언을 선수 위치로 배치하세요" and not sw["swapHidden"] and sw["selHidden"] and sw["resHidden"],
+               "20턴 완료 후 스왑 단계 진입 — '최종 배치' · 스왑 바 표시 · 선택 바 숨김 · 최종 리포트는 확정 전 숨김")
+            ok(sw["banner"] == "밴픽 종료 · 챔피언을 선수 위치로 드래그해 배치한 뒤 완료를 눌러 주세요" and sw["blueBtn"] == "블루 배치 완료" and sw["redBtn"] == "레드 배치 완료" and sw["allBtn"] == "전체 배치 완료",
+               "스왑 안내 배너 · 블루/레드 배치 완료 · 전체 배치 완료 버튼 문구")
+            ok(sw["drag"] == ["true"] * 5 and sw["laneB"] == [0, 1, 2, 3, 4] and sw["laneR"] == [0, 1, 2, 3, 4],
+               "스왑 단계에서 10개 픽 슬롯이 드래그 가능 (배치 초기값 = 픽 순서 그대로)")
+            ok(sw["sh"] <= 902 and sw["sw"] <= sw["cw"], "1600×900 스왑 단계 한 화면 · 가로 넘침 0 (높이 %d)" % sw["sh"])
+            shot(pgw, "w_02_swap_phase_1600x900.png")
+            def wbox(side, idx):
+                return pgw.locator('.slot.pick[data-side="%s"][data-idx="%d"]' % (side, idx)).bounding_box()
+            # W-1 실제 드래그앤드롭 — 블루 탑(0) → 블루 정글(1)
+            bb = wbox("blue", 0); bd = wbox("blue", 1)
+            pgw.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
+            pgw.mouse.down()
+            pgw.mouse.move(bb["x"] + bb["width"] / 2 + 12, bb["y"] + bb["height"] / 2 + 6, steps=4)
+            pgw.mouse.move(bd["x"] + bd["width"] / 2, bd["y"] + bd["height"] / 2, steps=12)
+            pgw.wait_for_timeout(150)
+            drag_mid = pgw.evaluate("""() => ({ dragging: document.querySelectorAll('.slot.pick.dragging').length,
+              dropok: [...document.querySelectorAll('.slot.pick.dropok')].map(s => s.dataset.side + ':' + s.dataset.idx),
+              opacity: (() => { const el = document.querySelector('.slot.pick.dragging'); return el ? parseFloat(getComputedStyle(el).opacity) : null; })(),
+              border: (() => { const el = document.querySelector('.slot.pick.dropok'); return el ? getComputedStyle(el).borderTopStyle : ''; })() })""")
+            ok(drag_mid["dragging"] == 1 and drag_mid["dropok"] == ["blue:1"] and drag_mid["opacity"] is not None and drag_mid["opacity"] < 0.6 and drag_mid["border"] == "dashed",
+               "드래그 중 — 들어올린 카드 투명도 %.2f · 놓을 수 있는 슬롯 골드 점선 강조 (%s)" % (drag_mid["opacity"] if drag_mid["opacity"] is not None else -1, drag_mid["dropok"]))
+            pgw.mouse.up()
+            pgw.wait_for_timeout(120)
+            d1 = pgw.evaluate("""() => ({
+              laneB: BANPICK.placement.lane('blue'),
+              blue: [...document.querySelectorAll('#bluePanel .slot.pick')].map(s => [s.querySelector('.pplayer').textContent, s.querySelector('.pname').textContent]),
+              flash: document.querySelectorAll('.slot.pick.swap-flash').length,
+              toast: document.querySelector('#toast').textContent,
+            })""")
+            bc = [x[1] for x in sw["blue"]]; rc = [x[1] for x in sw["red"]]
+            ok(d1["laneB"] == [1, 0, 2, 3, 4] and d1["blue"][0] == ["태희", bc[1]] and d1["blue"][1] == ["노을", bc[0]],
+               "실제 드래그앤드롭으로 같은 팀 두 챔피언 교환 — 선수 닉네임은 고정, 챔피언만 이동 (%s / %s)" % (d1["blue"][0], d1["blue"][1]))
+            ok(d1["flash"] == 2, "교환된 두 슬롯에 짧은 골드 플래시 피드백 (%d칸)" % d1["flash"])
+            pgw.wait_for_timeout(500)
+            # W-2 타 팀 슬롯으로 드래그 → 드롭 강조 없음 · 교환 차단
+            bb = wbox("blue", 2); bd = wbox("red", 2)
+            pgw.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
+            pgw.mouse.down()
+            pgw.mouse.move(bb["x"] + bb["width"] / 2 + 12, bb["y"] + bb["height"] / 2 + 6, steps=4)
+            pgw.mouse.move(bd["x"] + bd["width"] / 2, bd["y"] + bd["height"] / 2, steps=12)
+            pgw.wait_for_timeout(150)
+            xmid = pgw.evaluate("() => ({ dropok: [...document.querySelectorAll('.slot.pick.dropok')].map(s => s.dataset.side + ':' + s.dataset.idx), dragging: document.querySelectorAll('.slot.pick.dragging').length })")
+            pgw.mouse.up()
+            pgw.wait_for_timeout(300)
+            xafter = pgw.evaluate("() => ({ lb: BANPICK.placement.lane('blue'), lr: BANPICK.placement.lane('red'), rb: [...document.querySelectorAll('#redPanel .slot.pick')].map(s => s.querySelector('.pname').textContent) })")
+            ok(xmid["dropok"] == [] and xafter["lb"] == [1, 0, 2, 3, 4] and xafter["lr"] == [0, 1, 2, 3, 4] and xafter["rb"] == rc,
+               "타 팀(레드) 슬롯 위로 드래그해도 드롭 강조 없음 · 놓아도 교환되지 않는다 (상대 팀 이동 차단)")
+            # W-3 탭-탭 교환 — 블루 미드(2) 탭 → 블루 서폿(4) 탭
+            pgw.click('.slot.pick[data-side="blue"][data-idx="2"]')
+            pgw.wait_for_timeout(150)
+            t1 = pgw.evaluate("() => ({ pending: BANPICK.placement.pending(), sel: [...document.querySelectorAll('.slot.pick.swap-sel')].map(s => s.dataset.side + ':' + s.dataset.idx) })")
+            ok(t1["pending"] == {"side": "blue", "idx": 2} and t1["sel"] == ["blue:2"], "탭 교환 — 첫 슬롯을 누르면 골드 선택 표시")
+            pgw.click('.slot.pick[data-side="blue"][data-idx="4"]')
+            pgw.wait_for_timeout(300)
+            t2 = pgw.evaluate("""() => ({ laneB: BANPICK.placement.lane('blue'), pending: BANPICK.placement.pending(),
+              blue: [...document.querySelectorAll('#bluePanel .slot.pick')].map(s => [s.querySelector('.pplayer').textContent, s.querySelector('.pname').textContent]) })""")
+            ok(t2["laneB"] == [1, 0, 4, 3, 2] and t2["pending"] is None and t2["blue"][2] == ["바람", bc[4]] and t2["blue"][4] == ["별", bc[2]],
+               "탭-탭 교환 — 모바일에서도 같은 팀 두 챔피언 자리 교환 (닉네임 고정)")
+            # W-4 팀별 배치 완료 토글 · 수정 · 잠금
+            pgw.click("#swapDoneBlue")
+            pgw.wait_for_timeout(200)
+            c1 = pgw.evaluate("() => ({ ph: BANPICK.placement.phase(), btn: document.querySelector('#swapDoneBlue').textContent, redBtn: document.querySelector('#swapDoneRed').textContent, res: document.querySelector('#resultCard').hidden, lb: BANPICK.placement.editable('blue'), lr: BANPICK.placement.editable('red'), drag: [...document.querySelectorAll('#bluePanel .slot.pick')].map(s => s.getAttribute('draggable')) })")
+            ok(c1["ph"] == "swap" and c1["btn"] == "블루 수정" and c1["redBtn"] == "레드 배치 완료" and c1["res"] is True and c1["lb"] is False and c1["lr"] is True and all(x != "true" for x in c1["drag"]),
+               "'블루 배치 완료' → 블루만 잠금(드래그 불가)·버튼 '블루 수정' · 레드는 계속 편집 · 리포트는 아직 숨김")
+            ok(pgw.evaluate("() => BANPICK.placement.swap('blue', 0, 1)") is False, "배치 완료된 팀은 챔피언 교환이 잠긴다")
+            pgw.click("#swapDoneBlue")
+            pgw.wait_for_timeout(160)
+            c2 = pgw.evaluate("() => ({ ph: BANPICK.placement.phase(), btn: document.querySelector('#swapDoneBlue').textContent, lb: BANPICK.placement.editable('blue') })")
+            ok(c2["ph"] == "swap" and c2["btn"] == "블루 배치 완료" and c2["lb"] is True, "상대 대기 중에는 '수정'으로 다시 편집할 수 있다")
+            # W-5 전체 배치 완료 → 최종 확정 리포트
+            pgw.click("#swapDoneAll")
+            pgw.wait_for_timeout(300)
+            fin = pgw.evaluate("""() => ({
+              ph: BANPICK.placement.phase(), phLabel: document.querySelector('#phaseLabel').textContent,
+              now: document.querySelector('#turnNow').textContent.trim(), resHidden: document.querySelector('#resultCard').hidden,
+              swapHidden: document.querySelector('#swapBar').hidden,
+              title: document.querySelector('#resTitle').textContent, sub: document.querySelector('#resSub').textContent,
+              lanes: [...document.querySelectorAll('#resCols .rlane')].map(r => ({
+                pos: r.querySelector('.rl-pos b').textContent,
+                bp: r.querySelector('.rl-side.blue .rl-player').textContent, bc: r.querySelector('.rl-side.blue .rl-champ span').textContent,
+                rc: r.querySelector('.rl-side.red .rl-champ span').textContent, rp: r.querySelector('.rl-side.red .rl-player').textContent })),
+              text: document.querySelector('#resultText').textContent,
+              sh: document.documentElement.scrollHeight,
+            })""")
+            exp_w = [("탑", "태희", bc[1], rc[0], "우거"), ("정글", "노을", bc[0], rc[1], "강철"), ("미드", "바람", bc[4], rc[2], "숲"), ("원딜", "파도", bc[3], rc[3], "불꽃"), ("서폿", "별", bc[2], rc[4], "달")]
+            got_w = [(l["pos"], l["bp"], l["bc"], l["rc"], l["rp"]) for l in fin["lanes"]]
+            ok(fin["ph"] == "confirmed" and fin["resHidden"] is False and fin["swapHidden"] is True and "최종 확정" in fin["title"]
+               and fin["phLabel"] == "배치 확정" and fin["now"] == "최종 배치 확정 완료" and "최종 확정" in fin["sub"],
+               "'전체 배치 완료' → 최종 확정 상태 · 최종 확정 리포트 표시")
+            ok(got_w == exp_w, "최종 확정 리포트 — 탑·정글·미드·원딜·서폿 [블루 선수 · 챔프] vs [레드 챔프 · 선수] 스왑 반영 (%s)" % got_w)
+            txt_w = all(("%s — %s: %s" % (p, pl, ch)) in fin["text"] for p, pl, ch in [("탑", "태희", bc[1]), ("정글", "노을", bc[0]), ("미드", "바람", bc[4]), ("원딜", "파도", bc[3]), ("서폿", "별", bc[2]), ("탑", "우거", rc[0]), ("서폿", "달", rc[4])])
+            ok(txt_w, "복사용 결과 텍스트에도 라인 — 선수명: 챔피언 확정 결과 반영")
+            ok(EMO_RE.search(fin["text"]) is None and len(pgw.evaluate(EMO_JS)) == 0, "결과 텍스트·확정 화면 UI 이모지 0")
+            ok(fin["sh"] <= 902, "1600×900 확정 화면 한 화면 (높이 %d)" % fin["sh"])
+            shot(pgw, "w_03_confirmed_1600x900.png")
+            # W-6 배치 수정 → 스왑 단계 복귀 · 공유 링크에 스왑 배치·확정 상태 보존
+            pgw.click("#resEditBtn")
+            pgw.wait_for_timeout(200)
+            ed = pgw.evaluate("() => ({ ph: BANPICK.placement.phase(), resHidden: document.querySelector('#resultCard').hidden, swapHidden: document.querySelector('#swapBar').hidden, lb: BANPICK.placement.editable('blue') })")
+            ok(ed["ph"] == "swap" and ed["resHidden"] and not ed["swapHidden"] and ed["lb"], "'배치 수정' → 스왑 단계 복귀 · 리포트 닫힘")
+            pgw.set_viewport_size({"width": 1280, "height": 800})
+            pgw.wait_for_timeout(250)
+            m1280 = pgw.evaluate("() => ({ sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, swapHidden: document.querySelector('#swapBar').hidden })")
+            ok(not m1280["swapHidden"] and m1280["sh"] <= 802 and m1280["sw"] <= m1280["cw"], "1280×800 스왑 단계 한 화면 · 가로 넘침 0 (높이 %d)" % m1280["sh"])
+            pgw.set_viewport_size({"width": 1600, "height": 900})
+            pgw.wait_for_timeout(150)
+            pgw.click("#swapDoneAll")
+            pgw.wait_for_timeout(200)
+            wurl = pgw.evaluate("() => BANPICK.shareUrl()")
+            ok(len(wurl) < 1800 and "#b=" in wurl, "스왑 배치·확정 상태가 공유 링크에 압축된다 (길이 %d)" % len(wurl))
+            ctxWH = new_ctx(b, viewport={"width": 1280, "height": 800})
+            ctxWH.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0');")
+            pgwh, wherrs = open_page(ctxWH, wurl)
+            pgwh.wait_for_timeout(300)
+            wh = pgwh.evaluate("() => ({ ph: BANPICK.placement.phase(), lb: BANPICK.placement.lane('blue'), lr: BANPICK.placement.lane('red'), res: !document.querySelector('#resultCard').hidden, text: document.querySelector('#resultText').textContent })")
+            ok(wh["ph"] == "confirmed" and wh["lb"] == [1, 0, 4, 3, 2] and wh["lr"] == [0, 1, 2, 3, 4] and wh["res"] and wh["text"] == fin["text"],
+               "공유 링크(#b=)로 스왑 배치·확정 상태·결과 텍스트까지 그대로 복원")
+            ok(len(wherrs) == 0, "스왑 복원 페이지 콘솔 오류 0 %s" % wherrs[:2])
+            pgwh.close(); ctxWH.close()
+            # W-7 390 모바일 — 스왑 단계 · 탭-탭 교환 · 가로 넘침 0
+            ctxW390 = new_ctx(b, viewport={"width": 390, "height": 844})
+            ctxW390.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0');")
+            pgm, merrs = open_page(ctxW390, url)
+            pgm.wait_for_timeout(200)
+            play_set(pgm, 20)
+            pgm.wait_for_timeout(250)
+            m0 = pgm.evaluate("() => ({ ph: BANPICK.placement.phase(), sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, swapHidden: document.querySelector('#swapBar').hidden, banner: BANPICK.placement.banner() })")
+            ok(m0["ph"] == "swap" and not m0["swapHidden"] and m0["sw"] <= m0["cw"] and m0["banner"].startswith("밴픽 종료"), "390 모바일 — 스왑 단계 표시 · 가로 넘침 0")
+            before_m = pgm.evaluate("() => [...document.querySelectorAll('#bluePanel .slot.pick .pname')].map(e => e.textContent)")
+            pgm.click('.slot.pick[data-side="blue"][data-idx="0"]')
+            pgm.wait_for_timeout(120)
+            pgm.click('.slot.pick[data-side="blue"][data-idx="3"]')
+            pgm.wait_for_timeout(250)
+            m1 = pgm.evaluate("() => ({ lane: BANPICK.placement.lane('blue'), names: [...document.querySelectorAll('#bluePanel .slot.pick .pname')].map(e => e.textContent), pl: [...document.querySelectorAll('#bluePanel .slot.pick .pplayer')].map(e => e.textContent), sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })")
+            ok(m1["lane"] == [3, 1, 2, 0, 4] and m1["names"][0] == before_m[3] and m1["names"][3] == before_m[0] and m1["pl"] == ["탑", "정글", "미드", "원딜", "서폿"] and m1["sw"] <= m1["cw"],
+               "390 모바일 탭-탭 교환 — 챔피언만 이동, 포지션 자리 고정 · 가로 넘침 0 (%s)" % m1["names"])
+            shot(pgm, "w_04_mobile_swap_390x844.png")
+            ok(len(merrs) == 0, "390 스왑 콘솔 오류 0 %s" % merrs[:2])
+            pgm.close(); ctxW390.close()
+            ok(len(werrs) == 0, "스왑 시험 페이지 콘솔 오류 0 %s" % werrs[:2])
+            pgw.close(); ctxW.close()
 
             ctx.close()
             b.close()
