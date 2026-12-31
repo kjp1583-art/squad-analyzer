@@ -311,6 +311,31 @@
   .btn.confirm:disabled{opacity:.34; background:rgba(30,42,58,.9); border-color:var(--line); color:var(--sub); cursor:not-allowed; filter:none; text-shadow:none}
   .btn.confirm.ready{box-shadow:0 0 20px var(--gold-glow), inset 0 1px 0 rgba(255,255,255,.25)}
 
+  /* ── 2단계 밴/픽 확정 — 클릭 선택(대기) → 그리드 하단 큰 확정 버튼 ── */
+  .selbar.has-sel .sel-ico{width:56px; height:56px; border-radius:9px; box-shadow:0 0 0 2px var(--gold-l), 0 0 18px var(--gold-glow)}
+  .selbar.has-sel .sel-name{font-size:20px; font-weight:900; max-width:320px; color:#fff; text-shadow:0 0 14px var(--gold-glow)}
+  .selbar.has-sel .sel-info{gap:11px}
+  .selbar.has-sel[data-kind="ban"]{border-color:rgba(217,70,70,.7); box-shadow:0 0 20px rgba(217,70,70,.24), inset 0 1px 0 rgba(242,210,122,.12)}
+  .selbar.has-sel[data-kind="ban"] .sel-ico{border-color:#ff8a65; box-shadow:0 0 0 2px #ff8a65, 0 0 18px rgba(217,70,70,.55)}
+  .selbar.has-sel[data-kind="ban"] .sel-name{color:#ffd0c2; text-shadow:0 0 14px rgba(217,70,70,.6)}
+  .selbar.has-sel[data-kind="pick"][data-side="blue"]{border-color:var(--blue-line); box-shadow:0 0 20px rgba(42,123,228,.26), inset 0 1px 0 rgba(242,210,122,.12)}
+  .selbar.has-sel[data-kind="pick"][data-side="blue"] .sel-name{color:#d6ecff; text-shadow:0 0 14px rgba(42,123,228,.6)}
+  .selbar.has-sel[data-kind="pick"][data-side="red"]{border-color:var(--red-line); box-shadow:0 0 20px rgba(217,70,70,.26), inset 0 1px 0 rgba(242,210,122,.12)}
+  .selbar.has-sel[data-kind="pick"][data-side="red"] .sel-name{color:#ffd0c2; text-shadow:0 0 14px rgba(217,70,70,.6)}
+  .confirmbar{flex:none; position:sticky; bottom:0; z-index:6; display:flex; align-items:center; gap:8px; padding:6px 8px; background:linear-gradient(180deg, rgba(15,21,33,.97), rgba(7,10,16,.99)); border:1px solid var(--line); border-radius:10px; box-shadow:0 -8px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(242,210,122,.12)}
+  .confirmbar[hidden]{display:none}
+  .btn.sel-cancel{flex:none; height:46px; padding:0 12px; font-size:12px; font-weight:700}
+  .btn.confirm.big{flex:1; min-width:0; height:46px; padding:0 18px; font-size:16px; font-weight:900; letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; clip-path:polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px)}
+  .confirmbar[data-kind="ban"] .btn.confirm.ready{background:linear-gradient(180deg, #ff8a75 0%, #d94646 46%, #7c2323 100%); border-color:#f2d27a; color:#fff; box-shadow:0 0 24px rgba(217,70,70,.5), inset 0 1px 0 rgba(255,255,255,.25)}
+  .confirmbar[data-kind="ban"] .btn.confirm.ready:hover{filter:brightness(1.1); background:linear-gradient(180deg, #ff8a75 0%, #d94646 46%, #7c2323 100%)}
+  .confirmbar[data-kind="pick"][data-side="blue"] .btn.confirm.ready{background:linear-gradient(180deg, var(--blue-l) 0%, var(--blue) 55%, var(--blue-d) 100%); color:#04101f}
+  .confirmbar[data-kind="pick"][data-side="red"] .btn.confirm.ready{background:linear-gradient(180deg, var(--red-l) 0%, var(--red) 55%, var(--red-d) 100%); color:#fff}
+  .champ.pending{background:linear-gradient(180deg, rgba(242,210,122,.18), rgba(8,11,17,.25))}
+  .champ.pending .cface{border-color:var(--gold-l); box-shadow:0 0 0 2px var(--gold-l), 0 0 18px var(--gold-glow)}
+  .champ.pending .cname{color:#fff}
+  .app[data-kind="ban"] .champ.pending{background:linear-gradient(180deg, rgba(217,70,70,.24), rgba(8,11,17,.25))}
+  .app[data-kind="ban"] .champ.pending .cface{border-color:#ff8a65; box-shadow:0 0 0 2px #ff8a65, 0 0 18px rgba(217,70,70,.55)}
+
   .pool{position:relative; flex:1; min-height:0; display:flex; flex-direction:column; padding:9px 11px; background:linear-gradient(180deg, rgba(15,21,33,.94), rgba(8,11,17,.95)); border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:inset 0 1px 0 rgba(242,210,122,.10)}
   .searchrow{flex:none; display:flex; align-items:center; gap:8px}
   .search{flex:1; min-width:0; display:flex; align-items:center; gap:6px; height:32px; padding:0 8px; background:rgba(6,9,14,.92); border:1px solid var(--line); border-radius:8px; transition:border-color .12s, box-shadow .12s}
@@ -576,7 +601,6 @@
   .cf-sep{width:3px; height:3px; transform:rotate(45deg); background:currentColor; opacity:.75; flex:none}
   .cf-main{display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; max-width:100%}
   .cutin-name{font-size:25px; font-weight:900; letter-spacing:-.01em; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  .cutin-role{flex:none; font-size:10px; font-weight:800; letter-spacing:.08em; padding:2px 8px; border-radius:999px; border:1px solid; white-space:nowrap}
   .cutin[data-kind="pick"] .cutin-foot{
     background:linear-gradient(180deg, #f8e2a4 0%, #e6c45c 26%, #c99f35 64%, #9a7b2c 100%); color:#1a1405;
     box-shadow:0 12px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,250,225,.9), inset 0 -1px 0 rgba(90,66,10,.65);
@@ -584,11 +608,9 @@
   }
   .cutin[data-kind="pick"] .cutin-name{color:#171005; text-shadow:0 1px 0 rgba(255,245,210,.5)}
   .cutin[data-kind="pick"] .cutin-team, .cutin[data-kind="pick"] .cutin-turn{color:rgba(26,20,5,.84)}
-  .cutin[data-kind="pick"] .cutin-role{background:#1a1405; color:var(--gold-l); border-color:rgba(26,20,5,.6)}
   .cutin[data-kind="pick"] .cutin-card.show .cutin-foot{animation:plateUp .5s cubic-bezier(.16,.9,.22,1) .26s both}
   .cutin[data-kind="ban"] .cutin-foot{background:linear-gradient(180deg, rgba(22,20,18,.94), rgba(8,9,12,.97)); border:1px solid var(--gold-line); border-top:2px solid var(--gold); color:var(--txt); box-shadow:0 -8px 26px rgba(0,0,0,.5), inset 0 1px 0 rgba(242,210,122,.2)}
   .cutin[data-kind="ban"] .cutin-team, .cutin[data-kind="ban"] .cutin-turn{color:var(--gold-l)}
-  .cutin[data-kind="ban"] .cutin-role{background:rgba(212,175,55,.12); color:var(--gold-l); border-color:var(--gold-line)}
   .cutin[data-kind="ban"] .cutin-name{color:#f6efe0; text-shadow:0 2px 14px rgba(0,0,0,.9)}
   .cutin[data-kind="ban"] .cutin-card.show .cutin-foot{animation:plateUp .45s cubic-bezier(.16,.9,.22,1) .18s both}
 
@@ -790,7 +812,12 @@
     .turn-main{gap:8px}
     .selbar{min-height:42px; flex-wrap:wrap; row-gap:4px; padding:5px 8px}
     .sel-name{max-width:120px; font-size:13px}
+    .selbar.has-sel .sel-ico{width:44px; height:44px}
+    .selbar.has-sel .sel-name{font-size:16px; max-width:180px}
     .btn.confirm{padding:0 9px; font-size:10.5px}
+    .confirmbar{gap:6px; padding:5px 6px}
+    .confirmbar .btn.confirm.big{height:44px; padding:0 10px; font-size:13.5px}
+    .btn.sel-cancel{height:44px; padding:0 9px; font-size:11px}
     .grid{grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px 2px}
     .champ .cface{max-width:48px}
     .team{padding:8px 7px 6px}
@@ -983,7 +1010,6 @@
           </div>
           <div class="sel-act">
             <button type="button" class="btn ghost" id="noBanBtn" hidden title="이번 밴을 건너뜁니다">밴 없음</button>
-            <button type="button" class="btn confirm" id="confirmBtn" disabled>블루팀 1밴 확정</button>
           </div>
         </div>
 
@@ -1029,6 +1055,10 @@
             <div class="grid-empty" id="gridEmpty" hidden>검색 결과가 없습니다.</div>
           </div>
         </div>
+        <div class="confirmbar" id="confirmBar" data-kind="ban" data-side="blue">
+          <button type="button" class="btn ghost sel-cancel" id="cancelSelBtn" hidden title="선택한 챔피언 취소">선택 취소</button>
+          <button type="button" class="btn confirm big" id="confirmBtn" disabled>챔피언을 선택하세요</button>
+        </div>
       </section>
 
       <aside class="team red" id="redPanel" aria-label="레드팀"></aside>
@@ -1058,7 +1088,7 @@
     </div>
     <div class="cutin-foot" id="cutinFoot">
       <div class="cf-top"><span class="cutin-team" id="cutinTeam">블루팀</span><i class="cf-sep" aria-hidden="true"></i><span class="cutin-turn" id="cutinCap">PICK 1</span></div>
-      <div class="cf-main"><strong class="cutin-name" id="cutinName">챔피언</strong><span class="cutin-role" id="cutinRole">전사</span></div>
+      <div class="cf-main"><strong class="cutin-name" id="cutinName">챔피언</strong></div>
     </div>
     <div class="cutin-spark" aria-hidden="true"></div>
     <div class="cutin-rim" aria-hidden="true"></div>
@@ -2546,7 +2576,7 @@ var S = {
   teams:{ blue:{name:'블루팀', score:0}, red:{name:'레드팀', score:0} },
   roster: emptyRoster(),
   sets:[emptySet()],
-  sel:null, preview:null
+  sel:null, pending:null
 };
 var hist = [];          /* 현재 세트에서 마지막으로 채운 슬롯 순서(되돌리기용) — 주소에는 저장하지 않음 */
 var CHAMPS = [], BY_ID = new Map(), VER = FALLBACK_VER;
@@ -3191,7 +3221,7 @@ function restoreFromHash(){
     var d = decodeState(m[1]);
     if (!d) return false;
     S.mode = d.mode; S.bo = d.bo; S.cur = d.cur; S.free = d.free;
-    S.teams = d.teams; S.sets = d.sets; S.sel = null; S.preview = null;
+    S.teams = d.teams; S.sets = d.sets; S.sel = null; S.pending = null;
     S.roster = d.roster || emptyRoster();
     swapSel = null;
     hist = [];
@@ -3318,7 +3348,7 @@ function syncSlots(){
       var plEl = p.querySelector('.pplayer');
       var plName = (re && re.name) ? re.name : '';
       if (plEl){
-        var ptxt = plName || ROSTER_POS[i];
+        var ptxt = plName || '';
         if (plEl.textContent !== ptxt) plEl.textContent = ptxt;
         plEl.classList.toggle('ph', !plName);
       }
@@ -3383,6 +3413,7 @@ function syncTiles(){
     var u = used.get(id);
     el.classList.toggle('locked', isLocked);
     el.classList.toggle('used', !isLocked && !!u);
+    el.classList.toggle('pending', !!S.pending && S.pending === id && !isLocked && !u);
     el.setAttribute('aria-disabled', (isLocked || !!u) ? 'true' : 'false');
     var st = el.querySelector('.cst');
     if (isLocked){ st.textContent = '잠금'; st.className = 'cst lock'; }
@@ -3420,10 +3451,13 @@ function buildGrid(){
   applyFilter();
 }
 
-function setTurnAccent(side){
+function setTurnAccent(side, kind){
   var app = $('#app'), deck = $('#deck');
   var v = (side === 'blue' || side === 'red') ? side : 'none';
-  if (app) app.setAttribute('data-turn', v);
+  if (app){
+    app.setAttribute('data-turn', v);
+    app.setAttribute('data-kind', kind || 'none');
+  }
   if (deck) deck.setAttribute('data-side', v);
 }
 
@@ -3433,7 +3467,8 @@ function renderSelBar(){
   var t = ct ? ct.t : null;
   var complete = isComplete();
   sel.setAttribute('data-kind', t ? t.k : (S.sel ? S.sel.type : (S.free ? 'pick' : 'ban')));
-  var pv = S.preview ? BY_ID.get(S.preview) : null;
+  sel.setAttribute('data-side', t ? t.s : (S.sel ? S.sel.side : ''));
+  var pv = S.pending ? BY_ID.get(S.pending) : null;
   var ico = $('#selIco'), img = $('#selImg'), nm = $('#selName');
   if (pv){
     var url = champImg(pv.id);
@@ -3447,25 +3482,28 @@ function renderSelBar(){
   }
   var nb = $('#noBanBtn');
   nb.hidden = !(t && t.k === 'ban');
-  var cb = $('#confirmBtn');
-  var target = t ? {side:t.s, type:t.k, idx:t.i} : (S.free ? (S.sel || {side:'blue', type:'pick', idx:0}) : null);
-  if (target && !complete){
-    cb.hidden = false;
-    cb.textContent = sideLabel(target.side) + ' ' + (target.idx + 1) + (target.type === 'ban' ? '밴' : '픽') + ' 확정';
-    cb.setAttribute('data-side', target.side);
-  } else {
-    cb.hidden = true;
-    cb.textContent = '확정';
-    cb.setAttribute('data-side', '');
-  }
-  var canConfirm = false;
-  if (pv && !complete){
-    var blocked = lockedSet().has(pv.id) || usedMap().has(pv.id);
-    canConfirm = !blocked && !!(t || S.free);
-  }
-  cb.disabled = !canConfirm;
-  cb.classList.toggle('ready', canConfirm);
   sel.classList.toggle('has-sel', !!pv);
+  /* 하단 큰 확정 버튼 — 클릭 선택(대기) → 확정 버튼/Enter 로 확정 */
+  var draft = !!t;
+  var bar = $('#confirmBar');
+  if (bar){
+    bar.hidden = !draft;
+    bar.setAttribute('data-kind', t ? t.k : 'ban');
+    bar.setAttribute('data-side', t ? t.s : '');
+  }
+  var cb = $('#confirmBtn');
+  if (cb){
+    var blocked = pv ? (lockedSet().has(pv.id) || usedMap().has(pv.id)) : false;
+    var canConfirm = !!(pv && draft && !blocked);
+    cb.disabled = !canConfirm;
+    cb.classList.toggle('ready', canConfirm);
+    cb.hidden = !draft;
+    cb.setAttribute('data-side', t ? t.s : '');
+    cb.setAttribute('data-kind', t ? t.k : '');
+    cb.textContent = canConfirm ? (pv.name + (t.k === 'ban' ? ' 밴하기' : ' 픽하기')) : '챔피언을 선택하세요';
+  }
+  var cs = $('#cancelSelBtn');
+  if (cs) cs.hidden = !(pv && draft);
 }
 
 function syncPhaseUI(){
@@ -3473,6 +3511,7 @@ function syncPhaseUI(){
   var st = curSet();
   var app = $('#app'); if (app) app.setAttribute('data-phase', ph);
   var sb = $('#selBar'); if (sb) sb.hidden = (ph !== 'draft');
+  var cbar = $('#confirmBar'); if (cbar) cbar.hidden = (ph !== 'draft' || S.free || isComplete());
   var sw = $('#swapBar'); if (sw) sw.hidden = (ph !== 'swap');
   var b = $('#swapDoneBlue'), r = $('#swapDoneRed');
   if (b){
@@ -3495,6 +3534,7 @@ function renderStatus(){
   var tb = $('#timerBox');
   tb.hidden = S.free;
   var turnSide = null;
+  var turnKind = null;
   var ti = nextTurnIndex();
   if (complete){
     $('#turnLabel').textContent = '20 / 20';
@@ -3516,6 +3556,7 @@ function renderStatus(){
     else $('#turnNow').innerHTML = '빈 칸을 고르거나 챔피언을 클릭하세요';
     if (S.sel){
       turnSide = S.sel.side;
+      turnKind = S.sel.type;
       $('#turnCap').textContent = SIDE_EN[S.sel.side] + ' · ' + (S.sel.type === 'pick' ? 'PICK ' : 'BAN ') + pad2(S.sel.idx + 1);
     } else {
       $('#turnCap').textContent = 'FREE PLACEMENT';
@@ -3528,8 +3569,9 @@ function renderStatus(){
     $('#turnNow').innerHTML = '<i class="dot ' + t.s + '"></i>' + esc(sideLabel(t.s)) + ' ' + ord + (t.k === 'ban' ? '밴' : '픽') + ' 차례' + (t.k === 'pick' ? ' · ' + ROSTER_POS[t.i] + ' 자리' : '');
     $('#turnCap').textContent = SIDE_EN[t.s] + ' · ' + (t.k === 'ban' ? 'BAN ' : 'PICK ') + pad2(ord);
     turnSide = t.s;
+    turnKind = t.k;
   }
-  setTurnAccent(turnSide);
+  setTurnAccent(turnSide, turnKind);
   bgmPhaseCheck((S.free || complete) ? null : (ti < 16 ? Math.floor(ti / 6) : 3));
   var deck = $('#deck');
   if (deck) deck.classList.toggle('free', S.free);
@@ -3703,12 +3745,9 @@ function showCutin(side, kind, id, idx){
   card.setAttribute('data-side', side);
   card.setAttribute('data-kind', kind);
   var name = nameOf(id), team = sideLabel(side);
-  var roleKo = CAST_ROLE_KO[castRoleOf(id)] || '';
   $('#cutinName').textContent = name;
   $('#cutinTeam').textContent = team;
   $('#cutinCap').textContent = (kind === 'ban' ? 'BAN ' : 'PICK ') + (idx + 1);
-  var roleEl = $('#cutinRole');
-  if (roleEl){ roleEl.textContent = roleKo || '챔피언'; roleEl.hidden = !roleKo; }
   $('#cutinStampCap').textContent = 'ARENA SEAL';
   $('#cutinStampNo').textContent = 'BAN ' + pad2(idx + 1);
   $('#cutinStampSub').textContent = team + ' · LOCKED OUT';
@@ -3822,7 +3861,7 @@ function placeChamp(id){
   var arr = (target.type === 'pick' ? curSet().picks : curSet().bans)[target.side];
   arr[target.idx] = id;
   hist.push(target);
-  S.preview = id;
+  S.pending = null;
   if (S.free){
     if (S.sel && S.sel.side === target.side && S.sel.type === target.type){
       var list = (target.type === 'pick' ? curSet().picks : curSet().bans)[target.side];
@@ -3846,9 +3885,31 @@ function placeChamp(id){
   if (!wasComplete && isComplete()) onComplete();
 }
 
+/* 1단계 — 챔피언 클릭: 즉시 확정하지 않고 대기(pending)로 올린다. 같은 챔피언을 다시 누르면 선택 해제 */
+function selectChamp(id){
+  var c = BY_ID.get(id);
+  if (!c) return;
+  if (S.free){ placeChamp(id); return; }
+  if (isComplete()){ toast('드래프트가 이미 끝났습니다. 되돌리기로 수정하세요.'); return; }
+  if (lockedSet().has(id)){ toast('이전 세트에서 픽된 챔피언입니다 (피어리스 잠금)'); return; }
+  var u = usedMap().get(id);
+  if (u){ toast(u === 'ban' ? '이번 세트에서 밴된 챔피언입니다' : '이번 세트에서 이미 픽된 챔피언입니다'); return; }
+  S.pending = (S.pending === id) ? null : id;
+  renderAll();
+}
+function cancelPending(){
+  if (!S.pending) return;
+  S.pending = null;
+  renderAll();
+}
+function onChampClick(id){
+  if (S.free){ placeChamp(id); return; }
+  selectChamp(id);
+}
 function confirmPlace(){
-  if (!S.preview) return;
-  placeChamp(S.preview);
+  if (!S.pending) return;
+  if (S.free || isComplete()){ S.pending = null; renderAll(); return; }
+  placeChamp(S.pending);
 }
 
 function skipBan(){
@@ -3857,6 +3918,7 @@ function skipBan(){
   if (ti < 0) return;
   var t = SEQ[ti];
   if (t.k !== 'ban') return;
+  S.pending = null;
   curSet().skips[t.s][t.i] = true;
   hist.push({side:t.s, type:'ban', idx:t.i, skip:true});
   timerReset(true);
@@ -3873,7 +3935,7 @@ function onComplete(){
   var st = ensureSwapState(curSet());
   st.lane = { blue:[0,1,2,3,4], red:[0,1,2,3,4] };
   st.lock = { blue:false, red:false };
-  swapSel = null; S.sel = null; S.preview = null;
+  swapSel = null; S.sel = null; S.pending = null;
   dragCur.side = null; dragCur.idx = -1;
   renderAll();
   toast('밴픽 종료 — 챔피언을 선수 위치로 드래그해 배치하세요');
@@ -3888,6 +3950,7 @@ function undo(){
   st.lane = { blue:[0,1,2,3,4], red:[0,1,2,3,4] };
   st.lock = { blue:false, red:false };
   swapSel = null;
+  S.pending = null;
   if (st.winner){
     S.teams[st.winner].score = Math.max(0, S.teams[st.winner].score - 1);
     st.winner = null;
@@ -3915,7 +3978,7 @@ function resetSet(){
     S.teams[st.winner].score = Math.max(0, S.teams[st.winner].score - 1);
   }
   S.sets[S.cur] = emptySet();
-  hist = []; S.sel = null; S.preview = null; swapSel = null;
+  hist = []; S.sel = null; S.pending = null; swapSel = null;
   timerReset(timer.on && !S.free && !isComplete());
   renderAll();
   toast('현재 세트를 초기화했습니다');
@@ -3928,7 +3991,7 @@ function startOver(silent){
   castCommentaryDrop();
   S.cur = 0; S.sets = [emptySet()];
   S.teams.blue.score = 0; S.teams.red.score = 0;
-  hist = []; S.sel = null; S.preview = null; swapSel = null;
+  hist = []; S.sel = null; S.pending = null; swapSel = null;
   timerReset(timer.on && !S.free);
   renderAll();
   if (!silent) toast('처음부터 다시 시작합니다');
@@ -4025,7 +4088,7 @@ function nextSet(){
   castCommentaryDrop();
   S.sets.push(emptySet());
   S.cur++;
-  hist = []; S.sel = null; S.preview = null; swapSel = null;
+  hist = []; S.sel = null; S.pending = null; swapSel = null;
   timerReset(timer.on && !S.free);
   renderAll();
   toast('세트 ' + (S.cur + 1) + ' 시작 — 이전 세트 픽 ' + lockedSet().size + '명이 잠겼습니다');
@@ -4112,6 +4175,7 @@ document.addEventListener('click', function(e){
   if (t.closest('#fxBtn')){ setFx(!FX.on); return; }
   if (t.closest('#shareTopBtn')){ copyShare(); return; }
   if (t.closest('#confirmBtn')){ if (!t.closest('#confirmBtn').disabled) confirmPlace(); return; }
+  if (t.closest('#cancelSelBtn')){ cancelPending(); return; }
   if (t.closest('#noBanBtn')){ skipBan(); return; }
   var seg = t.closest('#modeSeg .segbtn'); if (seg){ setMode(seg.dataset.mode); return; }
   var bo = t.closest('#boSeg .segbtn'); if (bo){ setBo(bo.dataset.bo); return; }
@@ -4129,7 +4193,7 @@ document.addEventListener('click', function(e){
   if (t.closest('#swapDoneAll')){ confirmAllLocks(); return; }
   if (t.closest('#resEditBtn')){ resEdit(); return; }
   var slot = t.closest('.slot'); if (slot){ onSlotClick(slot); return; }
-  var champ = t.closest('.champ'); if (champ){ placeChamp(champ.dataset.champ); return; }
+  var champ = t.closest('.champ'); if (champ){ onChampClick(champ.dataset.champ); return; }
   var chip = t.closest('#roleChips .chip'); if (chip){ filterRole = chip.dataset.role; renderChips(); applyFilter(); return; }
   if (t.closest('#qClear')){ q = ''; $('#q').value = ''; $('#qClear').hidden = true; applyFilter(); $('#q').focus(); return; }
   if (t.closest('#winBlueBtn')){ setWinner('blue'); return; }
@@ -4197,13 +4261,13 @@ document.addEventListener('mouseover', function(e){
   var t = e.target;
   if (!t || !t.closest) return;
   var ch = t.closest('#champGrid .champ');
-  if (ch && ch.dataset.champ !== S.preview){ S.preview = ch.dataset.champ; renderSelBar(); castHoverReact(ch.dataset.champ); }
+  if (ch) castHoverReact(ch.dataset.champ);
 });
 document.addEventListener('focusin', function(e){
   var t = e.target;
   if (!t || !t.closest) return;
   var ch = t.closest('#champGrid .champ');
-  if (ch && ch.dataset.champ !== S.preview){ S.preview = ch.dataset.champ; renderSelBar(); castHoverReact(ch.dataset.champ); }
+  if (ch) castHoverReact(ch.dataset.champ);
 });
 
 document.addEventListener('keydown', function(e){
@@ -4211,6 +4275,18 @@ document.addEventListener('keydown', function(e){
     if (isCutinOpen()){ closeCutin(); return; }
     if (isRosterOpen()){ closeRoster(); return; }
     var lb = $('#lobby'); if (lb && !lb.hidden){ closeLobby(); return; }
+    if (S.pending){ cancelPending(); return; }
+  }
+  if (e.key === 'Enter'){
+    var tg = e.target;
+    var tag = (tg && tg.tagName ? tg.tagName : '').toLowerCase();
+    var typing = tag === 'input' || tag === 'textarea' || !!(tg && tg.isContentEditable);
+    var lb2 = $('#lobby');
+    if (!typing && S.pending && !isCutinOpen() && !isRosterOpen() && !(lb2 && !lb2.hidden)){
+      e.preventDefault();
+      confirmPlace();
+      return;
+    }
   }
   if (e.key !== 'Enter' && e.key !== ' ') return;
   var slot = e.target.closest && e.target.closest('.slot');
