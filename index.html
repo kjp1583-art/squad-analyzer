@@ -10209,7 +10209,12 @@ function renderHome(){
     ${navTabsHtml('home')}<div class="hv2">
     ${welcomeCardHtml()}
     ${SHOW_SCRIM?scrimDashHtml():''}
-    <!-- [2026-12-31] 홈 순서 — 핵심 데이터(클랜원 전적표 · 챔피언별 승률 · 방금 끝난 내전) 3카드를 맨 위로, 주간스쿼드·개발자 노트·최강 12인·클랜영상/일정·단골 예보·패치 변화는 아래로 -->
+    <div class="hnd-grid">
+      <div class="hnd-col"><div id="wkrv-wrap">${(()=>{ try{ return newsTeaserHtml(); }catch(e){ console.warn("news teaser",e); return ""; } })()}</div></div>
+      <div class="hnd-col"><div id="devnotes-wrap">${(()=>{ try{ return devnotesHomeHtml(); }catch(e){ console.warn("devnotes",e); return ""; } })()}</div></div>
+    </div>
+    ${kizukiBoard()}
+    ${(()=>{ try{ return regularsCardHtml()+patchShiftCardHtml(); }catch(e){ console.warn("home cards",e); return ""; } })()}
     <div class="home3">
       <div class="card core">
         <h2>클랜원 전적표 <span class="hs">머리글을 눌러 정렬</span></h2>
@@ -10230,13 +10235,6 @@ function renderHome(){
         ${recentGamesHtml(2)}
         <div class="cta-row"><button class="cta" type="button" onclick="go('log')">내전기록 보기 →</button></div>
       </div>
-    </div>
-    <div class="hnd-grid">
-      <div class="hnd-col"><div id="wkrv-wrap">${(()=>{ try{ return newsTeaserHtml(); }catch(e){ console.warn("news teaser",e); return ""; } })()}</div></div>
-      <div class="hnd-col"><div id="devnotes-wrap">${(()=>{ try{ return devnotesHomeHtml(); }catch(e){ console.warn("devnotes",e); return ""; } })()}</div></div>
-    </div>
-    ${kizukiBoard()}
-    ${(()=>{ try{ return regularsCardHtml()+patchShiftCardHtml(); }catch(e){ console.warn("home cards",e); return ""; } })()}
     </div></div>`;
   kzFitSolo(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(kzFitSolo);   // 십이귀월 솔랭 라벨(글꼴이 늦게 오면 한 번 더)
   mjPickPaint();   // 귀살대 아래 빈 자리 — 랜덤 맛장유 Pick
@@ -18491,7 +18489,7 @@ function hofPatch(p){HOF.patch=p;renderHOF();}
     place(null);
   }catch(e){}
 })();
-const BUILD_ID="202612311800";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
+const BUILD_ID="202612311810";   // 배포 스크립트가 커밋 시점 타임스탬프로 치환
 let _newBuildNotified=false, _buildEtag=null, _lastBuildChk=0;
 async function checkNewBuild(){
   if(location.protocol!=="https:"||_newBuildNotified||BUILD_ID==="__BUILD_"+"ID__") return;
