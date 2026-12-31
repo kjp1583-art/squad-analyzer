@@ -61,6 +61,11 @@
   Y 사용자 커스텀 밴/픽 효과음 4종 — assets/banpick/sfx/{ban,pick,ban3,pick3}.mp3 (?v=CAST_VER 캐시버스터 · preload)
                 · 1차 밴 ban×6 → 1차 픽 pick×6 → 2차 밴 ban3×4 → 2차 픽 pick3×4 (실제 20턴 재생 확인) · 볼륨 0.6
                 · 사운드 토글 — 음소거 ON·BGM 일시정지면 재생 차단, ON 일 때만 재생 · Web Audio 합성 0건
+  AA 확정 화면 LCK 결승 5단 스플래시 배너 — 확정 화면에서 LIVE COMMENTARY 표기 0건 · 팀명+밴 5장 미니 스트립
+                · 블루 5단 | VS | 레드 5단 2열 × 5줄(배너 높이 110~135px) · 챔피언 풀-와이드 스플래시(splash/{ChampId}_0.jpg, cover 50% 20%)
+                · 큰 선수 닉네임 + 작은 챔피언명 + 포지션 배지 · 스왑 후 확정 매치업 반영 · 스플래시 실패 시 초상화 폴백
+                · 하단 텍스트 복사·공유 링크 복사·다시하기·배치 수정·닫기(다시 열기) · 중계 자막은 확정 화면에서 숨김
+                · 모바일 390 — 블루 5단 → 레드 5단 세로 적층 · 가로 넘침 0
 """
 import base64
 import json
@@ -3372,6 +3377,245 @@ def main():
             ok(len([e for e in zerrs if e.startswith("pageerror")]) == 0 and len(zerrs) == 0, "2단계 확정 경로 콘솔 오류 0 %s" % zerrs[:2])
             ok(len(pgz.evaluate(EMO_JS)) == 0, "2단계 확정 화면 UI 이모지 0")
             pgz.close(); ctxZ.close()
+
+            # ── AA 확정 화면 — LCK 결승 5단 스플래시 배너 · LIVE COMMENTARY 미노출 ──────
+            print("[AA] 확정 화면 — LCK 결승 5단 스플래시 배너 · LIVE COMMENTARY 미노출")
+            html_aa = open(os.path.join(ROOT, "banpick.html"), encoding="utf-8").read()
+            rc_a = html_aa.index('id="resultCard"')
+            rc_b = html_aa.index('</section>', rc_a)
+            rc_html = html_aa[rc_a:rc_b]
+            ok("LIVE COMMENTARY" not in rc_html and "LIVE_COMMENTARY" not in rc_html and "res-live" not in rc_html and 'id="resLive"' not in rc_html,
+               "정적 — 확정 화면(#resultCard) 마크업에 LIVE COMMENTARY·자막 상자 0건")
+            ok("function champWideSplash" in html_aa and "/img/champion/splash/" in html_aa and "bb-splash" in html_aa
+               and "bb-fallback" in html_aa and "resTeamHeadHTML" in html_aa and "resLaneBanner" in html_aa,
+               "정적 — 와이드 스플래시(/img/champion/splash/{id}_0.jpg) · 초상화 폴백 · 팀 헤더 · 배너 렌더")
+            ok(all(x in rc_html for x in ('id="resRetryBtn"', 'id="resCloseBtn"', 'id="resEditBtn"', 'id="shareBtn"', 'id="copyTextBtn"'))
+               and "다시하기" in rc_html and "배치 수정" in rc_html and "닫기" in rc_html and "텍스트 복사" in rc_html and "공유 링크 복사" in rc_html,
+               "정적 — 하단 버튼: 텍스트 복사 · 공유 링크 복사 · 다시하기 · 배치 수정 · 닫기")
+            ok("#resultCard:not([hidden]) ~ #resLive{display:none}" in html_aa,
+               "정적 — 확정 화면이 열려 있으면 해설 자막 상자(#resLive)를 숨김")
+
+            commentary_reset()
+            ctxAA = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxAA.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0');")
+            pga, aerrs = open_page(ctxAA, url)
+            pga.wait_for_timeout(300)
+            pga.fill("#blueName", "블루팀(건빡)")
+            pga.press("#blueName", "Tab")
+            pga.fill("#redName", "레드팀(태 웅)")
+            pga.press("#redName", "Tab")
+            pga.evaluate("""() => { const r = BANPICK.roster;
+              r.set('blue', 0, '건빡', []); r.set('blue', 1, '상준', []); r.set('blue', 2, '노을', []); r.set('blue', 3, '파도', []); r.set('blue', 4, '별', []);
+              r.set('red', 0, '태웅', []); r.set('red', 1, '강철', []); r.set('red', 2, '숲', []); r.set('red', 3, '불꽃', []); r.set('red', 4, '달', []);
+            }""")
+            pga.wait_for_timeout(120)
+            play_set(pga, 20)
+            pga.wait_for_timeout(200)
+            # 스왑 후 확정 — 블루 탑↔정글 자리를 바꾼 최종 매치업이 배너에 반영되는지
+            pga.evaluate("() => BANPICK.placement.swap('blue', 0, 1)")
+            pga.wait_for_timeout(120)
+            pga.click("#swapDoneAll")
+            pga.wait_for_timeout(400)
+            pga.wait_for_function("() => document.querySelectorAll('#resCols img.bb-splash').length === 10", timeout=4000)
+            pga.wait_for_timeout(1500)
+
+            AAB_JS = """() => {
+              const card = document.querySelector('#resultCard');
+              const lanes = [...document.querySelectorAll('#resCols .rlane')];
+              const sides = [...document.querySelectorAll('#resCols .rl-side')];
+              const S = BANPICK.state(), st = S.sets[S.cur];
+              const nm = id => { const t = document.querySelector('#champGrid .champ[data-champ="' + id + '"] .cname'); return t ? t.textContent : id; };
+              const sel = (el, side, i) => {
+                const iEl = el.querySelector('img.bb-splash');
+                const pl = el.querySelector('.rl-player'), ch = el.querySelector('.rl-champ');
+                const r = el.getBoundingClientRect();
+                const cid = BANPICK.placement.champAt(side, i);
+                return { side, i,
+                  pos: (el.querySelector('.rl-pos b') || {}).textContent || '',
+                  posEn: (el.querySelector('.rl-pos i') || {}).textContent || '',
+                  nick: pl ? pl.textContent : '', nickPh: pl ? pl.classList.contains('ph') : null,
+                  nickFs: pl ? parseFloat(getComputedStyle(pl).fontSize) : 0,
+                  champ: ch ? ch.textContent : '', champFs: ch ? parseFloat(getComputedStyle(ch).fontSize) : 0,
+                  wantChamp: nm(cid), wantSrc: 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/' + cid + '_0.jpg',
+                  src: iEl ? iEl.getAttribute('src') : '', srcFull: iEl ? iEl.src : '', loaded: iEl ? iEl.naturalWidth : 0,
+                  fb: iEl ? iEl.classList.contains('bb-fallback') : false,
+                  l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom),
+                  w: Math.round(r.width), h: Math.round(r.height),
+                  objFit: iEl ? getComputedStyle(iEl).objectFit : '', objPos: iEl ? getComputedStyle(iEl).objectPosition : '' };
+              };
+              const blue = [...document.querySelectorAll('#resCols .rl-side.blue')].map((el, i) => sel(el, 'blue', i));
+              const red = [...document.querySelectorAll('#resCols .rl-side.red')].map((el, i) => sel(el, 'red', i));
+              const visibleLive = [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && /LIVE COMMENTARY/.test(e.textContent || '') && e.getClientRects().length > 0).length;
+              const vsWord = [...document.querySelectorAll('#resCols .rl-vs .vs-word')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.textContent.trim());
+              const btns = ['copyTextBtn','shareBtn','resRetryBtn','resEditBtn','resCloseBtn'].map(id => { const e = document.querySelector('#' + id); const r = e.getBoundingClientRect(); return { id, t: e.textContent.trim(), vis: r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden', top: Math.round(r.top), bottom: Math.round(r.bottom) }; });
+              return { lanes: lanes.length, sides: sides.length, blue, red, visibleLive, vsWord,
+                cardHidden: card.hidden, cardText: card.innerText || '',
+                liveHidden: document.querySelector('#resLive').hidden,
+                liveDisplay: getComputedStyle(document.querySelector('#resLive')).display,
+                teamHead: document.querySelector('#resTeamHead').innerText.replace(/\\s+/g, ' ').trim(),
+                bansBlue: document.querySelectorAll('#resTeamHead .rth-side.blue .rban').length,
+                bansRed: document.querySelectorAll('#resTeamHead .rth-side.red .rban').length,
+                btns, sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+                vh: window.innerHeight, cardScroll: card.scrollHeight, cardClient: card.clientHeight,
+                laneB: BANPICK.placement.lane('blue'), laneR: BANPICK.placement.lane('red'),
+                picksB: st.picks.blue.slice(), picksR: st.picks.red.slice(),
+                emoji: null };
+            }"""
+            aa = pga.evaluate(AAB_JS)
+            ok(aa["cardHidden"] is False and aa["lanes"] == 5 and aa["sides"] == 10 and len(aa["blue"]) == 5 and len(aa["red"]) == 5,
+               "확정 화면 — 2열 × 5단 스플래시 배너 10장 (lane %d · side %d)" % (aa["lanes"], aa["sides"]))
+            ok("블루팀(건빡)" in aa["teamHead"] and "레드팀(태 웅)" in aa["teamHead"] and aa["bansBlue"] == 5 and aa["bansRed"] == 5,
+               "상단 팀명 블루팀(건빡) vs 레드팀(태 웅) · 팀당 밴 5장 미니 스트립 (%d/%d)" % (aa["bansBlue"], aa["bansRed"]))
+            ok(all(b["champ"] == b["wantChamp"] for b in aa["blue"] + aa["red"]),
+               "배너 챔피언명이 최종 매치업과 일치 — %s / %s" % ([b["champ"] for b in aa["blue"]], [b["champ"] for b in aa["red"]]))
+            ok([b["nick"] for b in aa["blue"]] == ["건빡", "상준", "노을", "파도", "별"]
+               and [b["nick"] for b in aa["red"]] == ["태웅", "강철", "숲", "불꽃", "달"] and not any(b["nickPh"] for b in aa["blue"] + aa["red"]),
+               "큰 타이포 = 선수 닉네임 (블루 %s / 레드 %s)" % ([b["nick"] for b in aa["blue"]], [b["nick"] for b in aa["red"]]))
+            ok([b["pos"] for b in aa["blue"]] == ["탑", "정글", "미드", "원딜", "서폿"] and [b["pos"] for b in aa["red"]] == ["탑", "정글", "미드", "원딜", "서폿"]
+               and [b["posEn"] for b in aa["blue"]] == ["TOP", "JGL", "MID", "ADC", "SUP"],
+               "구석 포지션 배지 TOP·JGL·MID·ADC·SUP + 탑·정글·미드·원딜·서폿 순서")
+            ok(all(b["src"] == b["wantSrc"] for b in aa["blue"] + aa["red"])
+               and all("/cdn/img/champion/splash/" in b["src"] and b["src"].endswith("_0.jpg") for b in aa["blue"] + aa["red"]),
+               "배경 = 챔피언 풀-와이드 스플래시 URL 10장 (splash/{ChampId}_0.jpg)")
+            ok(all(b["objFit"] == "cover" and b["objPos"].startswith("50% 20%") for b in aa["blue"] + aa["red"]),
+               "스플래시 object-fit: cover · object-position: 50%% 20%% (%s)" % aa["blue"][0]["objPos"])
+            ok(all(b["nickFs"] >= 30 and b["nickFs"] >= b["champFs"] * 2.5 for b in aa["blue"] + aa["red"]),
+               "닉네임 타이포가 챔피언명보다 압도적으로 큼 (닉네임 %.0fpx vs 챔피언 %.0fpx)" % (aa["blue"][0]["nickFs"], aa["blue"][0]["champFs"]))
+            ok(all(110 <= b["h"] <= 135 for b in aa["blue"] + aa["red"]),
+               "1600×900 배너 높이 110~135px (%d~%dpx)" % (min(b["h"] for b in aa["blue"] + aa["red"]), max(b["h"] for b in aa["blue"] + aa["red"])))
+            ok(all(b["r"] <= r["l"] for b, r in zip(aa["blue"], aa["red"])) and all(aa["blue"][i]["b"] <= aa["blue"][i+1]["t"] for i in range(4))
+               and all(aa["red"][i]["b"] <= aa["red"][i+1]["t"] for i in range(4)) and aa["vsWord"] == ["VS"],
+               "블루 5단(좌) | 중앙 VS | 레드 5단(우) 2열 배치 · 중앙 VS 배지 1개")
+            sw_ok = pga.evaluate("""() => {
+              const S = BANPICK.state(), st = S.sets[S.cur], ln = BANPICK.placement.lane('blue');
+              const ids = [...document.querySelectorAll('#resCols .rl-side.blue')].map(el => (el.querySelector('img.bb-splash') || {}).getAttribute('data-champ'));
+              const nm = id => { const t = document.querySelector('#champGrid .champ[data-champ="' + id + '"] .cname'); return t ? t.textContent : id; };
+              return { ln, ids, want: ln.map(i => st.picks.blue[i]), names: [...document.querySelectorAll('#resCols .rl-side.blue .rl-champ span')].map(e => e.textContent), wantNames: ln.map(i => nm(st.picks.blue[i])) };
+            }""")
+            ok(sw_ok["ln"] == [1, 0, 2, 3, 4] and sw_ok["ids"] == sw_ok["want"] and sw_ok["names"] == sw_ok["wantNames"],
+               "스왑 후 확정 — 블루 탑↔정글 교환(%s)이 배너 챔피언·스플래시에 그대로 반영" % sw_ok["ln"])
+            ok("LIVE COMMENTARY" not in aa["cardText"] and aa["visibleLive"] == 0,
+               "확정 화면에 LIVE COMMENTARY 표기 0건 (보이는 요소 %d개)" % aa["visibleLive"])
+            ok(all(x["vis"] for x in aa["btns"]) and [x["t"] for x in aa["btns"]] == ["텍스트 복사", "공유 링크 복사", "다시하기", "배치 수정", "닫기"]
+               and all(x["bottom"] <= aa["vh"] for x in aa["btns"]),
+               "하단 버튼 5종 — 텍스트 복사 · 공유 링크 복사 · 다시하기 · 배치 수정 · 닫기 (한 화면)")
+            ok(aa["sh"] <= 902 and aa["sw"] <= aa["cw"] and aa["cardScroll"] <= aa["cardClient"] + 2,
+               "1600×900 확정 화면 한 화면 (문서 높이 %d · 오버레이 %d/%d)" % (aa["sh"], aa["cardScroll"], aa["cardClient"]))
+            ok(len(pga.evaluate(EMO_JS)) == 0, "확정 화면 UI 이모지 0")
+            shot(pga, "aa_01_final_banner_1600x900.png")
+
+            # AA-2 중계 ON + 완료 프록시 자막이 와도 확정 화면에는 LIVE COMMENTARY 자막이 보이지 않는다
+            plan_aa = pga.evaluate("() => BANPICK.cast.closePlan()")
+            S_AA = ["자, 양 팀 밴픽 완료! 해설석, 이 구도 어떻게 보십니까?", "블루팀은 한타 조합, 레드팀은 포킹 조합입니다. 첫 교전이 승부처입니다.", "1세트 지금 시작하겠습니다!"]
+            commentary_cfg(200, fish_body("template+fish", S_AA, plan_aa["analyst"], ("close_ask_hee.mp3", "close_comp_poke.mp3", "close_start_s1.mp3")))
+            pga.click("#castBtn")
+            ok(cast_wait(pga, "() => BANPICK.cast.commentary().status === 'playing' && document.querySelectorAll('#resLiveLines .rl-line').length === 3", 3000),
+               "중계 ON — 완료 3단 자막 생성(3줄)까지 도달")
+            live_aa = pga.evaluate("""() => { const box = document.querySelector('#resLive'), card = document.querySelector('#resultCard'), r = box.getBoundingClientRect();
+              const sp = getComputedStyle(box);
+              return { hidden: box.hidden, display: sp.display, w: r.width, h: r.height, cls: box.className,
+                cardLive: card.innerText.includes('LIVE COMMENTARY'),
+                visText: [...document.querySelectorAll('#resultCard *')].filter(e => e.children.length === 0 && /LIVE COMMENTARY/.test(e.textContent || '') && e.getClientRects().length > 0).length }; }""")
+            ok(live_aa["hidden"] is False and live_aa["display"] == "none" and live_aa["w"] == 0 and live_aa["h"] == 0,
+               "확정 화면이 열려 있으면 해설 자막 오버레이 숨김 (속성 hidden=false · display=%s · 크기 %dx%d)" % (live_aa["display"], live_aa["w"], live_aa["h"]))
+            ok(live_aa["cardLive"] is False and live_aa["visText"] == 0, "중계 재생 중에도 확정 화면 안 LIVE COMMENTARY 표기 0건")
+            pga.click("#castBtn")
+            pga.wait_for_timeout(200)
+            ok(pga.evaluate("() => document.querySelector('#resLive').hidden") is True, "중계 OFF — 자막 상자 초기화")
+            pga.wait_for_timeout(1500)
+
+            # AA-3 닫기 → 다시 열기 → 배치 수정 → 재확정 → 다시하기
+            pga.click("#resCloseBtn")
+            pga.wait_for_timeout(200)
+            cl = pga.evaluate("""() => ({ card: document.querySelector('#resultCard').hidden, reopen: !document.querySelector('#resReopenBtn').hidden,
+              swap: !document.querySelector('#swapBar').hidden, phase: BANPICK.placement.phase() })""")
+            ok(cl["card"] and cl["reopen"] and cl["phase"] == "confirmed", "닫기 → 확정 화면 닫힘 · '확정 리포트 보기' 버튼 표시 (확정 상태 유지)")
+            pga.click("#resReopenBtn")
+            pga.wait_for_timeout(200)
+            ro = pga.evaluate("""() => ({ card: !document.querySelector('#resultCard').hidden, reopen: document.querySelector('#resReopenBtn').hidden,
+              sides: document.querySelectorAll('#resCols .rl-side').length })""")
+            ok(ro["card"] and ro["reopen"] and ro["sides"] == 10, "다시 열기 — 배너 10장 확정 화면 복원")
+            pga.click("#resEditBtn")
+            pga.wait_for_timeout(200)
+            ed_aa = pga.evaluate("""() => ({ card: document.querySelector('#resultCard').hidden, swap: !document.querySelector('#swapBar').hidden, phase: BANPICK.placement.phase() })""")
+            ok(ed_aa["card"] and ed_aa["swap"] and ed_aa["phase"] == "swap", "배치 수정 → 스왑 단계 복귀 · 확정 화면 닫힘")
+            pga.click("#swapDoneAll")
+            pga.wait_for_timeout(300)
+            ok(pga.evaluate("() => !document.querySelector('#resultCard').hidden && document.querySelectorAll('#resCols .rl-side').length === 10"),
+               "다시 확정 — 배너 확정 화면 재표시")
+            pga.click("#resRetryBtn")
+            pga.wait_for_timeout(250)
+            rt = pga.evaluate("""() => ({ card: document.querySelector('#resultCard').hidden, phase: BANPICK.placement.phase(),
+              picks: document.querySelectorAll('.slot.pick.filled').length, bans: document.querySelectorAll('.slot.ban.filled').length,
+              turn: document.querySelector('#turnLabel').textContent.trim(), reopen: document.querySelector('#resReopenBtn').hidden })""")
+            ok(rt["card"] and rt["reopen"] and rt["phase"] == "draft" and rt["picks"] == 0 and rt["bans"] == 0 and rt["turn"] == "1 / 20",
+               "다시하기 → 현재 세트 초기화 (1턴 · 픽/밴 0) · 확정 화면 닫힘")
+            ok(len(aerrs) == 0, "확정 배너 경로 콘솔 오류 0 %s" % aerrs[:2])
+            pga.close()
+
+            # AA-4 스플래시 로드 실패 → 기존 초상화(champImg) 폴백
+            ctxAAf = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxAAf.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0');")
+            ctxAAf.route("**/img/champion/splash/**", lambda route: route.abort())
+            pgaf, aferrs = open_page(ctxAAf, url)
+            pgaf.wait_for_timeout(200)
+            play_set(pgaf, 20)
+            pgaf.wait_for_timeout(200)
+            pgaf.click("#swapDoneAll")
+            ok(cast_wait(pgaf, "() => document.querySelectorAll('#resCols img.bb-splash.bb-fallback').length === 10", 6000),
+               "스플래시 요청 차단 → 배너 10장 전부 초상화 폴백 클래스 적용")
+            fb_aa = pgaf.evaluate("""() => {
+              const S = BANPICK.state(), st = S.sets[S.cur];
+              const imgs = [...document.querySelectorAll('#resCols img.bb-splash.bb-fallback')];
+              const ln = BANPICK.placement.lane('blue'), rn = BANPICK.placement.lane('red');
+              const blue = imgs.filter(i => i.closest('.rl-side').classList.contains('blue')).map(i => i.getAttribute('src'));
+              const red = imgs.filter(i => i.closest('.rl-side').classList.contains('red')).map(i => i.getAttribute('src'));
+              const idOf = u => String(u).split('/img/champion/')[1].replace('.png', '');
+              return { n: imgs.length, blueIds: blue.map(idOf), redIds: red.map(idOf),
+                wantB: ln.map(i => st.picks.blue[i]), wantR: rn.map(i => st.picks.red[i]),
+                allPng: [...blue, ...red].every(u => String(u).indexOf('/img/champion/') >= 0 && String(u).endsWith('.png') && String(u).indexOf('splash') < 0) };
+            }""")
+            ok(fb_aa["n"] == 10 and fb_aa["allPng"] and fb_aa["blueIds"] == fb_aa["wantB"] and fb_aa["redIds"] == fb_aa["wantR"],
+               "스플래시 실패 시 챔피언 초상화(champion/{id}.png)로 폴백 — 블루·레드 10장 모두 (%s / %s)" % (fb_aa["blueIds"], fb_aa["redIds"]))
+            pgaf.close(); ctxAAf.close()
+
+            # AA-5 모바일 390 — 블루 5단 → 레드 5단 세로 적층 · 가로 넘침 0
+            ctxAAm = new_ctx(b, viewport={"width": 390, "height": 844})
+            ctxAAm.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0');")
+            pgam, amerrs = open_page(ctxAAm, url)
+            pgam.wait_for_timeout(200)
+            pgam.evaluate("""() => { const r = BANPICK.roster;
+              r.set('blue', 0, '건빡', []); r.set('blue', 1, '상준', []); r.set('blue', 2, '노을', []); r.set('blue', 3, '파도', []); r.set('blue', 4, '별', []);
+              r.set('red', 0, '태웅', []); r.set('red', 1, '강철', []); r.set('red', 2, '숲', []); r.set('red', 3, '불꽃', []); r.set('red', 4, '달', []);
+            }""")
+            play_set(pgam, 20)
+            pgam.wait_for_timeout(200)
+            pgam.click("#swapDoneAll")
+            pgam.wait_for_timeout(400)
+            pgam.wait_for_function("() => document.querySelectorAll('#resCols img.bb-splash').length === 10", timeout=4000)
+            pgam.wait_for_timeout(1500)
+            am = pgam.evaluate("""() => {
+              const blue = [...document.querySelectorAll('#resCols .rl-side.blue')].map(e => { const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height) }; });
+              const red = [...document.querySelectorAll('#resCols .rl-side.red')].map(e => { const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height) }; });
+              const card = document.querySelector('#resultCard');
+              const pls = [...document.querySelectorAll('#resCols .rl-player')].map(e => parseFloat(getComputedStyle(e).fontSize));
+              const close = document.querySelector('#resCloseBtn').getBoundingClientRect();
+              return { blue, red, plMin: Math.min(...pls), sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+                cardSw: card.scrollWidth, cardCw: card.clientWidth, cardSh: card.scrollHeight, cardCh: card.clientHeight,
+                cardHidden: card.hidden, closeW: close.width, closeH: close.height,
+                cwAll: [...document.querySelectorAll('#resCols .rl-side')].every(e => e.getBoundingClientRect().right <= document.documentElement.clientWidth + 0.5 && e.getBoundingClientRect().left >= -0.5) };
+            }""")
+            ok(am["cardHidden"] is False and len(am["blue"]) == 5 and len(am["red"]) == 5 and am["sw"] <= am["cw"] and am["cardSw"] <= am["cardCw"] and am["cwAll"],
+               "390 모바일 — 확정 배너 10장 · 가로 넘침 0 (문서 %d/%d · 카드 %d/%d)" % (am["sw"], am["cw"], am["cardSw"], am["cardCw"]))
+            ok(am["blue"][4]["b"] <= am["red"][0]["t"] and all(am["blue"][i]["b"] <= am["blue"][i+1]["t"] for i in range(4))
+               and all(am["red"][i]["b"] <= am["red"][i+1]["t"] for i in range(4)),
+               "390 모바일 — 블루 5단 → 레드 5단 세로 적층 (블루 %d~%d · 레드 %d~%d)" % (am["blue"][0]["t"], am["blue"][4]["b"], am["red"][0]["t"], am["red"][4]["b"]))
+            ok(all(80 <= b["h"] <= 120 for b in am["blue"] + am["red"]) and am["plMin"] >= 20 and am["closeW"] > 0 and am["closeH"] > 0,
+               "390 모바일 — 배너 높이 %d~%dpx · 닉네임 최소 %.0fpx · 닫기 버튼 표시" % (min(b["h"] for b in am["blue"] + am["red"]), max(b["h"] for b in am["blue"] + am["red"]), am["plMin"]))
+            ok(len(pgam.evaluate(EMO_JS)) == 0 and len(amerrs) == 0, "390 모바일 — UI 이모지 0 · 콘솔 오류 0 %s" % amerrs[:2])
+            shot(pgam, "aa_02_final_banner_mobile_390.png")
+            pgam.close(); ctxAAm.close()
+            ctxAA.close()
 
             ctx.close()
             b.close()
