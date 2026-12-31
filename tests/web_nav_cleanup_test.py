@@ -2,7 +2,7 @@
 """🧹 [2026-12-31] index.html 최상단 구조 정리 — `python3 tests/web_nav_cleanup_test.py`
   A 헤더 알약: 미니게임 중복 알약이 빠지고 스해분PRO·스쿼드해체분석기만 남는다(미니게임은 라운지 하위 탭 하나로)
   B 위계: 구역 탭 줄(#tabswrap)이 필터 줄(#fltrow = 협곡|칼바람·기간)보다 위, 필터 줄이 #view 보다 위
-  C 홈 순서: 핵심 3카드(클랜원 전적표 · 챔피언별 승률·픽률 · 방금 끝난 내전)가 주간스쿼드·개발자 노트·최강 12인·단골/패치변화보다 위
+  C 홈 순서: 핵심 3카드(클랜원 전적표 · 챔피언별 승률·픽률 · 방금 끝난 내전)는 원래 자리 — 주간스쿼드·개발자 노트·최강 12인·단골/패치변화 아래 (2026-12-31 사장님 롤백)
   D 개발자 노트 「전체 보기」 링크는 블록 안에 1개만(헤더·푸터 중복 제거)
   E 라운지 10탭: 사용 빈도순 재배열(미니게임·업적 도감·시너지·명예의 전당·증내의 전당 | 전역일·거래소·성향유형·이상형월드컵·후원) + 묶음 구분선 1개
   F 해시 탭 진입(#games · #ach/style · #hof/aram) 그대로 동작, 탭 없는 화면(빈 화면)에선 탭 줄이 남지 않고 필터 줄이 맨 위로
@@ -78,7 +78,7 @@ async def main():
         ok(o['wrapKids'][:4] == ['panel', 'tabswrap', 'fltrow', 'patchnote'], 'B .wrap 자식 순서 %s' % o['wrapKids'][:5])
         r = o['rel']
         ok(len(r['coreHeads']) == 3 and any('클랜원 전적표' in h for h in r['coreHeads']) and any('챔피언별 승률' in h for h in r['coreHeads']) and any('방금 끝난 내전' in h for h in r['coreHeads'])
-           and 0 <= r['core'] < r['hnd'] and (r['kz'] < 0 or r['hnd'] < r['kz']) and (r['hc'] < 0 or r['hnd'] < r['hc']), 'C 홈 핵심 3카드가 맨 위 (core %s < 주간/개발노트 %s < 최강12인 %s · %s)' % (r['core'], r['hnd'], r['kz'], r['coreHeads']))
+           and 0 <= r['hnd'] < r['core'] and (r['kz'] < 0 or r['kz'] < r['core']) and (r['hc'] < 0 or r['hc'] < r['core']), 'C 홈 핵심 3카드가 원래 자리(맨 아래) (주간/개발노트 %s < 최강12인 %s · 단골/패치변화 %s < core %s · %s)' % (r['hnd'], r['kz'], r['hc'], r['core'], r['coreHeads']))
         ok(len(o['dnLinks']) == 1 and o['dnFoot'] == 1, 'D 개발자 노트 전체 보기 링크 1개 %s' % o['dnLinks'])
         L = o['lounge']
         ok(L['tabs'] == ['games', 'ach', 'duo', 'hof', 'aram', 'army', 'market', 'gpti', 'ideal', 'donate'], 'E 라운지 탭 10개 순서 %s' % L['tabs'])
