@@ -69,6 +69,9 @@
   AC 로비 가드 — 방 만들기 로비(방 생성 전)에서는 해설·부스 잡담(idle)·hover·BGM·타이머 재생 0건 (제스처·대기·직접 호출도 차단)
                 · 혼자 연습 시작 순간부터 open 해설·BGM·타이머 가동 · 방 만들기로 돌아가면 즉시 정지(설정 저장값 유지) · 이어서 진행 시 재개
                 · 온라인 방 — 방 만든 직후(로비)·방장 시작 전(started:false) 초대 화면은 조용, started:true 수신 뒤 양쪽 가동
+  AD 진행 중인 라이브 방 목록 — 로비 '진행 중인 라이브 방' 섹션 · 빈 상태 안내('지금 진행 중인 라이브 밴픽이 없어요') · 새로고침 · 12초 폴링(로비·탭 보일 때만)
+                · 방 만들기 '라이브 방 목록에 공개' 기본 ON · public:false 는 목록 미노출 · 방 생성 → 목록 자동 노출(대기 → LIVE · 팀명 vs · 단계)
+                · 다른 창에서 [관전하기] 1클릭 → ?room=CODE&role=watch 관전 진입(코드·링크 불필요 · 팀장 키 미노출 · 읽기 전용) · 로비 무음 유지 · 390 가로 넘침 0
 """
 import base64
 import json
@@ -160,7 +163,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
     # 밴픽 온라인 방 목 API(/__bp/banpick/* · /__bp/api/voice/channels) — 봇 서버 규칙을 그대로 흉내 낸다
-    bp_api = {"rooms": {}, "voice": {"ok": True, "channels": []}, "calls": 0, "seq": 0}
+    bp_api = {"rooms": {}, "voice": {"ok": True, "channels": []}, "calls": 0, "seq": 0, "listCalls": 0, "failList": False}
 
     def _bp_send(self, code, obj):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -175,6 +178,19 @@ class QuietHandler(SimpleHTTPRequestHandler):
         if path == "/__bp/api/voice/channels":
             QuietHandler.bp_api["calls"] += 1
             return self._bp_send(200, QuietHandler.bp_api["voice"])
+        if path == "/__bp/banpick/rooms":
+            # 봇 GET /banpick/rooms 규칙 — 공개 방만 · 화이트리스트 필드 · 토큰/해시/enc 없음 · 최신순
+            QuietHandler.bp_api["listCalls"] = QuietHandler.bp_api.get("listCalls", 0) + 1
+            if QuietHandler.bp_api.get("failList"):
+                return self._bp_send(500, {"ok": False, "code": "error"})
+            out = []
+            for r in QuietHandler.bp_api["rooms"].values():
+                if not r.get("isPublic", True):
+                    continue
+                p = r["pub"]
+                out.append(r["listItem"]())
+            out.sort(key=lambda x: -x["updatedAt"])
+            return self._bp_send(200, {"ok": True, "rooms": out})
         if path.startswith("/__bp/banpick/room/"):
             code = path.rsplit("/", 1)[-1].upper()
             r = QuietHandler.bp_api["rooms"].get(code)
@@ -196,10 +212,22 @@ class QuietHandler(SimpleHTTPRequestHandler):
             if path == "/__bp/banpick/room":
                 QuietHandler.bp_api["seq"] += 1
                 code = "TST%03d" % QuietHandler.bp_api["seq"]
+                now_ms = int(time.time() * 1000)
                 room = {"code": code, "hostKey": "H" + code, "blueKey": "B" + code, "redKey": "R" + code,
+                        "isPublic": not (b.get("public") is False or b.get("public") in (0, "false", "0")),
+                        "blueName": str(b.get("blueName") or "")[:20], "redName": str(b.get("redName") or "")[:20], "title": str(b.get("title") or "")[:48],
                         "pub": {"ok": True, "roomId": code, "ver": 0, "enc": b.get("enc", ""), "pending": b.get("pending", ""),
                                 "ti": int(b.get("ti") or 0), "kind": b.get("kind", "ban"), "side": b.get("side", "blue"),
-                                "started": False, "updatedAt": int(time.time() * 1000)}}
+                                "started": False, "updatedAt": now_ms, "createdAt": now_ms}}
+                def _list_item(r=room):
+                    p = r["pub"]
+                    ti, kind, started = int(p.get("ti") or 0), p.get("kind") or "", bool(p.get("started"))
+                    phase = ("end" if kind == "end" else "swap" if kind == "swap" else "waiting" if not started
+                             else "ban1" if ti < 6 else "pick1" if ti < 12 else "ban2" if ti < 16 else "pick2" if ti < 20 else "end")
+                    return {"code": r["code"], "title": r["title"] or ((r["blueName"] or "블루팀") + " vs " + (r["redName"] or "레드팀")),
+                            "blueName": r["blueName"], "redName": r["redName"], "started": started, "phase": phase,
+                            "ti": ti, "kind": kind, "side": p.get("side", ""), "updatedAt": p.get("updatedAt", 0), "createdAt": p.get("createdAt", 0)}
+                room["listItem"] = _list_item
                 rooms[code] = room
                 out = dict(room["pub"])
                 out.update({"hostKey": room["hostKey"], "blueKey": room["blueKey"], "redKey": room["redKey"]})
@@ -221,6 +249,9 @@ class QuietHandler(SimpleHTTPRequestHandler):
                     if pub["kind"] in ("ban", "pick") and pub["side"] in ("blue", "red") and pub["side"] != role:
                         return self._bp_send(403, {"ok": False, "code": "not_your_turn", "state": dict(pub)})
                 pub.update({"enc": b.get("enc", ""), "pending": b.get("pending", ""), "ti": ti, "kind": b.get("kind", ""), "side": b.get("side", "")})
+                for k in ("blueName", "redName", "title"):
+                    if k in b:
+                        r[k] = str(b.get(k) or "")[: 48 if k == "title" else 20]
                 pub["ver"] += 1
                 pub["started"] = True
                 pub["updatedAt"] = int(time.time() * 1000)
@@ -307,9 +338,9 @@ DEFAULT_CFG = {"status": 200, "body": {"ok": True, "source": "template_only", "s
 
 
 def new_ctx(b, **kw):
-    """모든 컨텍스트 공통 — 실시간 해설 프록시는 시험용 목(/__bp_commentary)으로 보낸다."""
+    """모든 컨텍스트 공통 — 실시간 해설 프록시·밴픽 방 API 는 시험용 목으로 보낸다."""
     ctx = b.new_context(**kw)
-    ctx.add_init_script(COMMENTARY_INIT)
+    ctx.add_init_script(COMMENTARY_INIT + " window.BANPICK_API_URL = location.origin + '/__bp';")
     return ctx
 
 
@@ -4029,6 +4060,167 @@ def main():
             ok(len([e for e in oh_errs if e]) == 0 and len([e for e in or_errs if e and "403" not in e]) == 0,
                "AC-2 온라인 방 가드 콘솔 오류 0 — 차례 아닌 초대 화면의 상태 푸시 403 은 서버 규칙대로 거절 %s %s" % (oh_errs[:1], [e for e in or_errs if "403" not in e][:1]))
             pgh.close(); pgr.close(); ac_h.close(); ac_r.close()
+
+            # ── AD 진행 중인 라이브 방 목록 — 로비에서 코드/링크 없이 [관전하기] 1클릭 진입 ──
+            print("[AD] 진행 중인 라이브 방 목록 — 빈 상태 · 방 생성 자동 노출 · 1클릭 관전 · 로비 무음 · 390")
+            QuietHandler.bp_api["rooms"].clear()
+            QuietHandler.bp_api["seq"] = 0
+            QuietHandler.bp_api["listCalls"] = 0
+            QuietHandler.bp_api["failList"] = False
+            LR_INIT = AC_INIT + " window.BANPICK_API_URL = location.origin + '/__bp';"
+            LR_JS = """() => { const a = BANPICK.bgm.audio(), ca = BANPICK.cast.audio(); return {
+              lobby: BANPICK.lobby.isOpen(), live: BANPICK.view.live(), netStarted: BANPICK.view.netStarted(),
+              castPlaying: BANPICK.cast.playing(), bgmPlaying: BANPICK.bgm.playing(), timer: BANPICK.timer.state(),
+              idle: BANPICK.cast.idleState(), plays: window.__plays.slice(), rooms: BANPICK.lobby.rooms() }; }"""
+
+            # AD-1 빈 목록 — 기본 진입 로비 · 안내 문구 · 새로고침 버튼 · 폴링 · 무음
+            c_lh = b.new_context(viewport={"width": 1600, "height": 900}); c_lh.add_init_script(LR_INIT)
+            pglh = c_lh.new_page(); lh_errs = []
+            pglh.on("pageerror", lambda e: lh_errs.append("pageerror: " + str(e))[:200])
+            pglh.on("console", lambda m: lh_errs.append("console: " + m.text) if m.type == "error" else None)
+            pglh.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pglh.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pglh.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pglh.wait_for_function("() => BANPICK.lobby.rooms().loaded", timeout=6000)
+            pglh.wait_for_timeout(300)
+            ad0 = pglh.evaluate(LR_JS)
+            ad0d = pglh.evaluate("""() => ({ empty: (document.querySelector('#liveRoomsEmpty') || {}).textContent || '', title: document.querySelector('#liveRoomsTitle').textContent,
+              refresh: (document.querySelector('#liveRoomsRefresh') || {}).textContent || '', cards: document.querySelectorAll('.lr-card').length,
+              pubBtn: !!document.querySelector('#lbPublicBtn'), pubTxt: (document.querySelector('#lbPublicBtn') || {}).textContent || '' })""")
+            ok(ad0["lobby"] and ad0d["title"] == "진행 중인 라이브 방" and ad0d["cards"] == 0 and ad0d["empty"].strip() == "지금 진행 중인 라이브 밴픽이 없어요" and ad0d["refresh"].strip() == "새로고침",
+               "빈 목록 — '진행 중인 라이브 방' 섹션 · '지금 진행 중인 라이브 밴픽이 없어요' 안내 · 새로고침 버튼")
+            ok(ad0["rooms"]["polling"] is True and ad0["rooms"]["pollMs"] == 12000 and QuietHandler.bp_api["listCalls"] >= 1,
+               "로비에서만 목록 폴링 시작 — 12초 간격 · 열자마자 1회 조회 (%d회)" % QuietHandler.bp_api["listCalls"])
+            ok(ad0["plays"] == [] and not ad0["castPlaying"] and not ad0["bgmPlaying"] and not ad0["timer"]["running"] and ad0["idle"]["scheduled"] is False,
+               "로비 — 목록이 떠도 해설·BGM·타이머·idle 0건 (무음 유지)")
+            pglh.click("#liveRoomsRefresh"); pglh.wait_for_timeout(500)
+            ad0b = pglh.evaluate(LR_JS)
+            ok(ad0b["plays"] == [] and not ad0b["castPlaying"] and not ad0b["bgmPlaying"] and not ad0b["timer"]["running"] and QuietHandler.bp_api["listCalls"] >= 2,
+               "새로고침 클릭(제스처) — 목록 재조회 %d회 · 로비 무음 유지" % QuietHandler.bp_api["listCalls"])
+            ok(no_overflow(pglh) and len([e for e in lh_errs if e]) == 0, "1600 로비 가로 넘침 0 · 콘솔 오류 0 %s" % lh_errs[:2])
+
+            # AD-2 방 생성 → 목록 자동 노출 → 공개 토글 → 시작하면 LIVE
+            adp = pglh.evaluate("() => ({ on: document.querySelector('#lbPublicBtn').classList.contains('on'), pressed: document.querySelector('#lbPublicBtn').getAttribute('aria-pressed'), api: BANPICK.lobby.publicOn() })")
+            ok(adp == {"on": True, "pressed": "true", "api": True}, "방 만들기 — '라이브 방 목록에 공개' 토글 기본 ON %s" % adp)
+            pglh.evaluate("() => { BANPICK.state().teams.blue.name = 'T1'; BANPICK.state().teams.red.name = 'GEN'; }")
+            pglh.click("#onlineCreateBtn")
+            pglh.wait_for_function("() => document.querySelector('#linkRed').value.indexOf('role=red') > 0", timeout=6000)
+            pglh.wait_for_function("() => BANPICK.lobby.rooms().rooms.length === 1", timeout=6000)
+            pglh.wait_for_timeout(200)
+            LR_CARD_JS = """() => { const c = document.querySelector('.lr-card'); if (!c) return null; return { code: c.dataset.code,
+              badge: c.querySelector('.lr-badge').textContent.trim(), blue: c.querySelector('.lr-teams .blue').textContent, red: c.querySelector('.lr-teams .red').textContent,
+              phase: c.querySelector('.lr-phase').textContent, go: c.querySelector('[data-watch]').textContent } }"""
+            lr1 = pglh.evaluate(LR_CARD_JS)
+            ok(lr1 and lr1["badge"] == "대기" and lr1["blue"] == "T1" and lr1["red"] == "GEN" and lr1["phase"] == "시작 대기" and lr1["go"] == "관전하기",
+               "방 생성 → 로비 라이브 목록에 자동 노출 (대기 · T1 VS GEN · 시작 대기 · 관전하기 버튼) %s" % lr1)
+            code1 = (lr1 or {}).get("code", "")
+            mk = QuietHandler.bp_api["rooms"].get(code1) or {}
+            ok(mk.get("isPublic") is True and mk.get("blueName") == "T1" and mk.get("redName") == "GEN", "생성 요청에 public:true · blueName:T1 · redName:GEN 포함")
+            lr_api = json.loads(urllib.request.urlopen(base + "/__bp/banpick/rooms").read().decode("utf-8"))
+            ok(len(lr_api.get("rooms") or []) == 1
+               and all(set(z.keys()) == {"code", "title", "blueName", "redName", "started", "phase", "ti", "kind", "side", "updatedAt", "createdAt"} for z in lr_api["rooms"])
+               and all(t not in json.dumps(lr_api) for t in (mk.get("hostKey") or "x", mk.get("blueKey") or "x", mk.get("redKey") or "x", "Key\"", "Hash\"", "\"enc\"")),
+               "목록 API 응답 — 화이트리스트 필드만 · 팀장 키/해시/enc 미노출")
+            # 공개 토글 OFF
+            pglh.click("#lbPublicBtn"); pglh.wait_for_timeout(120)
+            adoff = pglh.evaluate("() => ({ on: document.querySelector('#lbPublicBtn').classList.contains('on'), pressed: document.querySelector('#lbPublicBtn').getAttribute('aria-pressed'), api: BANPICK.lobby.publicOn() })")
+            ok(adoff == {"on": False, "pressed": "false", "api": False}, "공개 토글 — 누르면 OFF (aria-pressed false) %s" % adoff)
+            pglh.click("#onlineCreateBtn"); pglh.wait_for_timeout(800)
+            priv = [r for r in QuietHandler.bp_api["rooms"].values() if not r.get("isPublic", True)]
+            ok(len(priv) == 1, "공개 OFF 로 만든 방 — public:false 로 생성")
+            lr_api2 = json.loads(urllib.request.urlopen(base + "/__bp/banpick/rooms").read().decode("utf-8"))
+            ok([z["code"] for z in lr_api2.get("rooms") or []] == [code1] and pglh.evaluate("() => document.querySelectorAll('.lr-card').length") == 1,
+               "비공개 방은 목록 API·로비 목록에 뜨지 않는다 (공개 방 1개만)")
+            pglh.click("#lbPublicBtn"); pglh.wait_for_timeout(100)   # 다시 공개 ON
+            pglh.click("#onlineCreateBtn"); pglh.wait_for_timeout(800)
+            pub_now = [r for r in QuietHandler.bp_api["rooms"].values() if r.get("isPublic", True)]
+            ok(len(pub_now) == 2, "다시 공개 ON 으로 만든 방 — 공개 방 2개")
+            live_code = pglh.evaluate("() => (document.querySelector('#linkWatch') || {}).value || ''").split("room=")[-1].split("&")[0]
+            # 이 화면에서 블루팀으로 시작 → started:true → LIVE
+            pglh.click("#onlineEnterBlue")
+            pglh.wait_for_function("() => BANPICK.view.netStarted()", timeout=6000)
+            ok(pglh.evaluate("() => !BANPICK.lobby.isOpen() && !BANPICK.lobby.rooms().polling"), "방 시작(블루) — 로비 닫힘 · 목록 폴링 중지")
+            pglh.click("#roomBtn")
+            pglh.wait_for_function("() => BANPICK.lobby.isOpen() && BANPICK.lobby.rooms().rooms.length === 2", timeout=6000)
+            pglh.wait_for_function("() => document.querySelectorAll('.lr-card.live').length === 1", timeout=5000)
+            lr2 = pglh.evaluate("""() => { const c = document.querySelector('.lr-card.live'); return { code: c.dataset.code, badge: c.querySelector('.lr-badge').textContent.trim(),
+              phase: c.querySelector('.lr-phase').textContent, wait: document.querySelectorAll('.lr-card:not(.live) .lr-badge.wait').length }; }""")
+            ok(lr2["badge"] == "LIVE" and lr2["phase"] == "1페이즈 밴 · 블루 차례" and lr2["code"] == live_code and lr2["wait"] == 1,
+               "시작된 방 — LIVE 배지 · 1페이즈 밴 · 블루 차례 %s / 시작 전 방은 대기 배지" % lr2)
+            code1 = live_code
+
+            # AD-3 다른 창(관전자) — 코드 입력 없이 [관전하기] 1클릭 진입 · 팀장 키 비노출 · 로비 무음
+            c_lv = b.new_context(viewport={"width": 1600, "height": 900}); c_lv.add_init_script(LR_INIT)
+            pglv = c_lv.new_page(); lv_errs = []
+            pglv.on("pageerror", lambda e: lv_errs.append("pageerror: " + str(e))[:200])
+            pglv.on("console", lambda m: lv_errs.append("console: " + m.text) if m.type == "error" else None)
+            pglv.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pglv.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pglv.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pglv.wait_for_function("() => BANPICK.lobby.rooms().loaded", timeout=6000)
+            pglv.wait_for_timeout(300)
+            v0 = pglv.evaluate(LR_JS)
+            lv1 = pglv.evaluate("""() => { const cs = [...document.querySelectorAll('.lr-card')]; const c = document.querySelector('.lr-card.live'); if (!c) return null; return { cards: cs.length,
+              badge: c.querySelector('.lr-badge').textContent.trim(), blue: c.querySelector('.lr-teams .blue').textContent, red: c.querySelector('.lr-teams .red').textContent,
+              phase: c.querySelector('.lr-phase').textContent, go: c.querySelector('[data-watch]').textContent, code: c.dataset.code }; }""")
+            ok(v0["lobby"] and lv1 and lv1["cards"] == 2 and lv1["badge"] == "LIVE" and lv1["blue"] == "T1" and lv1["red"] == "GEN" and lv1["phase"] == "1페이즈 밴 · 블루 차례" and lv1["go"] == "관전하기" and lv1["code"] == code1,
+               "다른 창 로비 — 진행 중인 방이 LIVE 카드로 뜬다 (T1 VS GEN · 1페이즈 밴 · 블루 차례 · 관전하기) %s" % lv1)
+            ok(v0["plays"] == [] and not v0["castPlaying"] and not v0["bgmPlaying"] and not v0["timer"]["running"] and v0["idle"]["scheduled"] is False,
+               "관전자 로비 — 목록이 떠도 해설·BGM·타이머·idle 0건")
+            pglv.click("#liveRoomsRefresh"); pglv.wait_for_timeout(500)
+            v0b = pglv.evaluate(LR_JS)
+            ok(v0b["plays"] == [] and not v0b["castPlaying"] and not v0b["bgmPlaying"] and not v0b["timer"]["running"], "목록 새로고침(제스처) 뒤에도 로비 무음 유지")
+            pglv.click(".lr-card.live [data-watch]")
+            pglv.wait_for_function("() => BANPICK.net.state().code === '%s'" % code1, timeout=6000)
+            pglv.wait_for_function("() => BANPICK.view.live() && BANPICK.view.netStarted()", timeout=6000)
+            pglv.wait_for_timeout(300)
+            v1 = pglv.evaluate("""() => ({ lobby: BANPICK.lobby.isOpen(), net: BANPICK.net.state(), chip: document.querySelector('#netChip').textContent, url: location.href,
+              poll: BANPICK.lobby.rooms().polling, live: BANPICK.view.live(), started: BANPICK.view.netStarted(),
+              lobbyBtnVisible: !!document.querySelector('#onlineEnterBlue').offsetParent,
+              blueName: BANPICK.state().teams.blue.name, redName: BANPICK.state().teams.red.name })""")
+            page_text = pglv.evaluate("() => location.href + ' ' + document.documentElement.outerHTML")
+            ok(all((mk.get(k) or "zz") not in page_text for k in ("hostKey", "blueKey", "redKey")), "관전 화면 — 주소·DOM 어디에도 팀장 키(host/blue/red) 없음")
+            ok(v1["net"]["role"] == "watch" and v1["net"]["code"] == code1 and ("room=" + code1) in v1["url"] and "role=watch" in v1["url"] and "key=" not in v1["url"] and "관전" in v1["chip"],
+               "관전하기 1클릭 — ?room=CODE&role=watch 관전 모드 진입 (코드 입력·팀장 키 없음 · %s)" % v1["chip"])
+            ok(not v1["lobby"] and v1["poll"] is False and v1["live"] and v1["started"] and v1["blueName"] == "T1" and v1["redName"] == "GEN" and not v1["lobbyBtnVisible"],
+               "관전 진입 — 로비 닫힘 · 폴링 중지 · 방 상태 동기화(T1/GEN) · 팀장 버튼 비노출")
+            pglv.evaluate("() => window.BANPICK.cutin.close()")
+            pglv.click("#champGrid .champ[data-champ='Ahri']")
+            pglv.wait_for_timeout(300)
+            v2 = pglv.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(v2["pending"] is None and "관전" in v2["toast"], "관전 모드 — 읽기 전용(챔피언 선택 불가 · '%s')" % v2["toast"])
+            ok(len([e for e in lv_errs if e]) == 0, "관전 경로 콘솔 오류 0 %s" % lv_errs[:2])
+            pglv.close(); c_lv.close()
+
+            # AD-4 목록 API 실패 — 조용한 안내 · 새로고침으로 복귀 · 해설 재생 0
+            pglh.click("#lobbyResume"); pglh.wait_for_timeout(250)
+            ok(not pglh.evaluate("() => BANPICK.lobby.isOpen()") and not pglh.evaluate("() => BANPICK.lobby.rooms().polling"), "로비를 닫으면 목록 폴링 중지")
+            pglh.click("#roomBtn"); pglh.wait_for_function("() => BANPICK.lobby.isOpen() && BANPICK.lobby.rooms().loaded", timeout=5000)
+            QuietHandler.bp_api["failList"] = True
+            pglh.click("#liveRoomsRefresh"); pglh.wait_for_timeout(500)
+            err_txt = pglh.evaluate("() => (document.querySelector('#liveRoomsError') || document.querySelector('#liveRoomsEmpty') || {}).textContent || ''")
+            ok("불러오지 못했" in err_txt and len([e for e in lh_errs if e and "500" not in e]) == 0, "목록 API 실패 — 조용한 안내 문구 · 기존 목록은 유지 (%s)" % err_txt)
+            QuietHandler.bp_api["failList"] = False
+            pglh.click("#liveRoomsRefresh"); pglh.wait_for_function("() => document.querySelectorAll('.lr-card').length === 2 && !document.querySelector('#liveRoomsError')", timeout=5000)
+            ok(pglh.evaluate("() => document.querySelectorAll('.lr-card .lr-badge.live').length === 1"), "새로고침 — 목록 정상 복귀")
+            pglh.close(); c_lh.close()
+
+            # AD-5 모바일 390 — 라이브 목록 카드 가로 넘침 0
+            c_lm = b.new_context(viewport={"width": 390, "height": 844}); c_lm.add_init_script(LR_INIT)
+            pglm = c_lm.new_page(); lm_errs = []
+            pglm.on("pageerror", lambda e: lm_errs.append("pageerror: " + str(e))[:200])
+            pglm.on("console", lambda m: lm_errs.append("console: " + m.text) if m.type == "error" else None)
+            pglm.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pglm.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pglm.wait_for_function("() => BANPICK.lobby.rooms().loaded && document.querySelectorAll('.lr-card.live').length === 1", timeout=6000)
+            pglm.wait_for_timeout(300)
+            ad_m = pglm.evaluate("""() => { const c = document.querySelector('.lr-card.live').getBoundingClientRect(), g = document.querySelector('.lr-card.live .lr-go').getBoundingClientRect();
+              return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, left: c.left, right: c.right, w: c.width, gh: g.height, gw: g.width, gy: g.top, badge: document.querySelector('.lr-card.live .lr-badge').textContent.trim(), n: document.querySelectorAll('.lr-card').length }; }""")
+            ok(ad_m["sw"] <= ad_m["iw"] + 1 and ad_m["left"] >= 0 and ad_m["right"] <= ad_m["iw"] + 1 and ad_m["gh"] >= 30 and ad_m["gw"] >= 60 and ad_m["badge"] == "LIVE" and ad_m["n"] == 2,
+               "390 라이브 목록 — 카드·관전하기 버튼 화면 안 · 가로 넘침 0 (SW %d / IW %d · 카드 %.0f~%.0f)" % (ad_m["sw"], ad_m["iw"], ad_m["left"], ad_m["right"]))
+            shot(pglm, "ad_live_rooms_390.png")
+            ok(len([e for e in lm_errs if e]) == 0, "390 콘솔 오류 0 %s" % lm_errs[:2])
+            pglm.close(); c_lm.close()
 
             ctx.close()
             b.close()
