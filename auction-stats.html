@@ -186,9 +186,70 @@
     .swipe-hint{display:block}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+
+  /* ══ 리캡풍 (recap.html 과 같은 결) ══ */
+  :root{--bg:#0b0e14;--bg2:#12161f;--card:#161b26;--card2:#1e2534;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--blue:#3182f6;--pink:#ff7eb6;--gold2:#ffd98a}
+  .progress-bar{position:fixed;top:0;left:0;height:3px;width:0;z-index:90;background:linear-gradient(90deg,var(--gold),var(--pink),var(--blue));transition:width .06s linear}
+  header.site-hd{background:rgba(11,14,20,.82)}
+  .page{max-width:960px;position:relative}
+  .orb{position:absolute;border-radius:50%;filter:blur(75px);pointer-events:none;opacity:.45;z-index:0}
+  .orb-1{width:300px;height:300px;background:rgba(224,164,55,.3);top:-40px;left:-90px;animation:floatA 8s ease-in-out infinite}
+  .orb-2{width:280px;height:280px;background:rgba(255,126,182,.22);top:60px;right:-90px;animation:floatB 9s ease-in-out infinite}
+  @keyframes floatA{0%,100%{transform:translate(0,0)}50%{transform:translate(26px,22px)}}
+  @keyframes floatB{0%,100%{transform:translate(0,0)}50%{transform:translate(-26px,-18px)}}
+  .hero{position:relative;z-index:1;flex-direction:column;align-items:center;text-align:center;padding:34px 0 22px}
+  .hero-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:rgba(224,164,55,.14);border:1px solid rgba(224,164,55,.35);color:var(--gold2);font-size:12.5px;font-weight:700;margin-bottom:16px}
+  .hero h1{font-size:clamp(34px,8vw,54px);font-weight:900;letter-spacing:-1.4px;line-height:1.1}
+  .hero h1 .grad{background:linear-gradient(95deg,#ffd98a,var(--pink) 50%,#78cfff 95%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .hero .lead{margin:14px auto 0;font-size:clamp(14px,3.6vw,16px);max-width:520px}
+  .ctrl{justify-content:center;margin-top:20px}
+  .selwrap{background:var(--card2);border-color:var(--line2);border-radius:16px;min-height:50px}
+  .selwrap:focus-within{border-color:rgba(224,164,55,.65);box-shadow:0 0 0 3px rgba(224,164,55,.16)}
+  .btn{border-radius:14px;min-height:50px;font-weight:800}
+  .btn.primary{background:var(--gold);border-color:var(--gold);color:#201604;box-shadow:0 10px 26px rgba(224,164,55,.3)}
+  .btn.primary:hover{background:#edb246;border-color:#edb246}
+  .btn:active{transform:scale(.96)}
+  #content{position:relative;z-index:1}
+  /* KPI: 큰 숫자 타일 */
+  .kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:8px 0 22px}
+  .kpi{background:linear-gradient(155deg,var(--card2),var(--card));border:1px solid var(--line2);border-radius:20px;padding:16px 16px 14px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+  .kpi:nth-child(1){grid-column:span 2;background:linear-gradient(135deg,rgba(224,164,55,.2),rgba(255,126,182,.1) 60%,var(--card));border-color:rgba(224,164,55,.4)}
+  .kpi .l{font-size:12px;color:var(--gold2);letter-spacing:.3px}
+  .kpi .v{font-size:clamp(24px,5.4vw,34px);font-weight:900;letter-spacing:-1px}
+  .kpi:nth-child(1) .v{font-size:clamp(30px,7vw,44px);background:linear-gradient(95deg,#ffd98a,var(--pink));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .kpi .s{font-size:11.5px}
+  /* 섹션 카드 */
+  .card{background:linear-gradient(155deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:24px;padding:22px 20px 18px;margin-bottom:18px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+  .card-h h2{font-size:clamp(20px,4.6vw,26px);font-weight:900;letter-spacing:-.7px}
+  .kick{display:block;width:100%;font-size:12px;font-weight:800;color:var(--pink);letter-spacing:.6px;margin-bottom:2px}
+  .pill{color:var(--gold2);background:rgba(224,164,55,.12);border-color:rgba(224,164,55,.35)}
+  .btrack{height:12px;background:rgba(255,255,255,.06);border-color:transparent}
+  .bfill{transform-origin:left;animation:grow .9s cubic-bezier(.22,1,.36,1) both;background:linear-gradient(90deg,#3182f6,#78cfff)}
+  .bfill.lo{background:linear-gradient(90deg,#03b26c,#7ee2a8)}
+  .bfill.hi{background:linear-gradient(90deg,#e0a437,#ffd98a)}
+  .bfill.over{background:linear-gradient(90deg,#f04452,#ff7eb6)}
+  @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .grk{background:linear-gradient(140deg,#2b2140,#4b2b55);border-color:transparent;color:var(--gold2)}
+  .gaprow:nth-child(1) .grk{background:var(--gold);color:#201604}
+  .tw{background:rgba(0,0,0,.2);border-color:var(--line);border-radius:16px}
+  thead th{background:rgba(255,255,255,.04)}
+  tbody td{background:transparent}
+  tbody tr:hover td{background:rgba(255,255,255,.05)}
+  .rv{opacity:0;transform:translateY(26px) scale(.985);transition:opacity .55s cubic-bezier(.22,1,.36,1),transform .55s cubic-bezier(.22,1,.36,1)}
+  .rv.in{opacity:1;transform:none}
+  body.no-motion .rv{opacity:1;transform:none;transition:none}
+  @media (max-width:780px){
+    .hero{align-items:center}
+    .ctrl{width:100%}
+    .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .kpi:nth-child(1){grid-column:span 2}
+    .card{padding:18px 15px 14px;border-radius:20px}
+  }
+  @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.bfill,.orb{animation:none !important}}
 </style>
 </head>
 <body>
+<div class="progress-bar" id="pgBar"></div>
 <header class="site-hd">
   <div class="hd">
     <a class="logo" href="index.html" aria-label="SQUAD.GG 홈">SQUAD<b>.GG</b></a>
@@ -204,9 +265,11 @@
 </header>
 
 <main class="page">
+  <div class="orb orb-1"></div><div class="orb orb-2"></div>
   <section class="hero">
+    <span class="hero-badge">2026 멸망전 경매 리캡</span>
     <div>
-      <h1>경매 분석</h1>
+      <h1><span class="grad">경매 분석</span></h1>
       <p class="lead">멸망전 경매 회차를 골라 팀 지출, 포지션별 낙찰가, 적정가 괴리, 팀장 성향을 봅니다. 외부 API 없이 <code>data/auctions.json</code> 자체 데이터로 계산합니다.</p>
     </div>
     <div class="ctrl">
@@ -230,14 +293,14 @@
     <section class="kpis" id="kpis" aria-label="요약"></section>
 
     <section class="card" id="distView" hidden>
-      <div class="card-h"><h2 id="distTitle">낙찰가 분포</h2><span class="pill" id="distPill"></span></div>
+      <div class="card-h"><span class="kick">DISTRIBUTION</span><h2 id="distTitle">낙찰가 분포</h2><span class="pill" id="distPill"></span></div>
       <p class="card-sub" id="distSub"></p>
       <div id="distChart"></div>
     </section>
 
     <div id="scopeView">
       <section class="card">
-        <div class="card-h"><h2>팀별 예산 대비 지출</h2></div>
+        <div class="card-h"><span class="kick">BUDGET</span><h2>팀별 예산 대비 지출</h2></div>
         <p class="card-sub" id="budgetSub"></p>
         <div id="budgetChart"></div>
         <div class="subh">팀 요약 표</div>
@@ -246,7 +309,7 @@
       </section>
 
       <section class="card">
-        <div class="card-h"><h2>포지션별 낙찰가</h2></div>
+        <div class="card-h"><span class="kick">POSITION</span><h2>포지션별 낙찰가</h2></div>
         <p class="card-sub" id="posSub"></p>
         <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
         <div class="tw" id="posTable"></div>
@@ -254,19 +317,19 @@
 
       <div class="grid2" id="gapSec">
         <section class="card">
-          <div class="card-h"><h2>꿀매물 TOP 5</h2><span class="pill">적정가보다 싸게</span></div>
+          <div class="card-h"><span class="kick">STEAL</span><h2>꿀매물 TOP 5</h2><span class="pill">적정가보다 싸게</span></div>
           <p class="card-sub">낙찰가가 적정가보다 <b>30P 이상 낮은</b> 선수 상위 5명(괴리 큰 순).</p>
           <div class="gaplist" id="stealList"></div>
         </section>
         <section class="card">
-          <div class="card-h"><h2>흑우 TOP 5</h2><span class="pill">적정가보다 비싸게</span></div>
+          <div class="card-h"><span class="kick">OVERPAY</span><h2>흑우 TOP 5</h2><span class="pill">적정가보다 비싸게</span></div>
           <p class="card-sub">낙찰가가 적정가보다 <b>30P 이상 높은</b> 선수 상위 5명(괴리 큰 순).</p>
           <div class="gaplist" id="overList"></div>
         </section>
       </div>
 
       <section class="card">
-        <div class="card-h"><h2>적정가 산정 기준</h2></div>
+        <div class="card-h"><span class="kick">FAIR PRICE</span><h2>적정가 산정 기준</h2></div>
         <p class="card-sub" id="fairSub"></p>
         <div class="vsum" id="verdictSum"></div>
         <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
@@ -274,7 +337,7 @@
       </section>
 
       <section class="card">
-        <div class="card-h"><h2>팀장별 입찰 성향</h2></div>
+        <div class="card-h"><span class="kick">CAPTAIN</span><h2>팀장별 입찰 성향</h2></div>
         <p class="card-sub">고액 픽 비중 = 팀별 지출 상위 2명 합 ÷ 팀별 지출 합(80% 이상 <b>고액 집중</b>, 미만 <b>분산</b>). 적정가 대비 지출 = 팀 지출 합 ÷ 적정가 합(95% 이하 <b>알뜰</b>, 115% 이상 <b>과열</b>, 그 사이 <b>적정 지출</b>).</p>
         <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
         <div class="tw" id="mgrTable"></div>
@@ -285,7 +348,7 @@
     </div>
 
     <section class="card about">
-      <div class="card-h"><h2>데이터</h2><span class="pill" id="aboutMeta"></span></div>
+      <div class="card-h"><span class="kick">DATA</span><h2>데이터</h2><span class="pill" id="aboutMeta"></span></div>
       <p id="aboutSources"></p>
       <p id="aboutBudget"></p>
       <details>
@@ -830,6 +893,37 @@
     sel.value = CUR;
   }
 
+  /* ── 리캡풍 연출: 진행바·스크롤 등장·숫자 카운트업 ── */
+  var IO = ("IntersectionObserver" in window) ? new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("in"); IO.unobserve(e.target); } });
+  }, {threshold:.08}) : null;
+  function fx(){
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches;
+    document.querySelectorAll("#content .card, #content .kpi").forEach(function(el){
+      if(el.hidden) return;
+      if(reduce || !IO){ el.classList.add("rv","in"); return; }
+      if(!el.classList.contains("rv")){ el.classList.add("rv"); }
+      el.classList.remove("in"); IO.observe(el);
+    });
+    if(reduce) return;
+    document.querySelectorAll("#kpis .kpi .v").forEach(function(v){
+      var m = /^(\D*)([\d,]+(?:\.\d+)?)(.*)$/.exec(v.textContent.trim());
+      if(!m) return;
+      var to = parseFloat(m[2].replace(/,/g,"")), dec = (m[2].split(".")[1]||"").length, t0 = null;
+      function step(t){
+        if(t0 == null) t0 = t;
+        var k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3), n = to * e;
+        v.textContent = m[1] + n.toLocaleString("ko-KR",{minimumFractionDigits:dec,maximumFractionDigits:dec}) + m[3];
+        if(k < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+  window.addEventListener("scroll", function(){
+    var h = document.documentElement, mx = h.scrollHeight - h.clientHeight;
+    $("#pgBar").style.width = (mx > 0 ? Math.min(100, h.scrollTop / mx * 100) : 0) + "%";
+  }, {passive:true});
+
   function render(){
     if(!DATA) return;
     var sel = $("#scopeSel");
@@ -837,8 +931,8 @@
     var ed = null, dist = null;
     for(var i = 0; i < EDS.length; i++) if(String(EDS[i].id) === CUR) ed = EDS[i];
     for(var j = 0; j < DISTS.length; j++) if(String(DISTS[j].id) === CUR) dist = DISTS[j];
-    if(dist){ renderDist(dist); return; }
-    renderScope(ed ? [ed] : EDS, ed);
+    if(dist){ renderDist(dist); } else { renderScope(ed ? [ed] : EDS, ed); }
+    fx();
   }
 
   /* ── JSON 내보내기 ──────────────────────────────────────── */
