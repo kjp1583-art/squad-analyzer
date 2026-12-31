@@ -191,7 +191,7 @@
   :root{--bg:#0b0e14;--bg2:#12161f;--card:#161b26;--card2:#1e2534;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--blue:#3182f6;--pink:#ff7eb6;--gold2:#ffd98a}
   .progress-bar{position:fixed;top:0;left:0;height:3px;width:0;z-index:90;background:linear-gradient(90deg,var(--gold),var(--pink),var(--blue));transition:width .06s linear}
   header.site-hd{background:rgba(11,14,20,.82)}
-  .page{max-width:960px;position:relative}
+  .page{max-width:960px;position:relative;overflow-x:clip}
   .orb{position:absolute;border-radius:50%;filter:blur(75px);pointer-events:none;opacity:.45;z-index:0}
   .orb-1{width:300px;height:300px;background:rgba(224,164,55,.3);top:-40px;left:-90px;animation:floatA 8s ease-in-out infinite}
   .orb-2{width:280px;height:280px;background:rgba(255,126,182,.22);top:60px;right:-90px;animation:floatB 9s ease-in-out infinite}
@@ -213,10 +213,10 @@
   /* KPI: 큰 숫자 타일 */
   .kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:8px 0 22px}
   .kpi{background:linear-gradient(155deg,var(--card2),var(--card));border:1px solid var(--line2);border-radius:20px;padding:16px 16px 14px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
-  .kpi:nth-child(1){grid-column:span 2;background:linear-gradient(135deg,rgba(224,164,55,.2),rgba(255,126,182,.1) 60%,var(--card));border-color:rgba(224,164,55,.4)}
+  .kpi.big{order:-1;grid-column:span 4;background:linear-gradient(135deg,rgba(224,164,55,.2),rgba(255,126,182,.1) 60%,var(--card));border-color:rgba(224,164,55,.4)}
   .kpi .l{font-size:12px;color:var(--gold2);letter-spacing:.3px}
   .kpi .v{font-size:clamp(24px,5.4vw,34px);font-weight:900;letter-spacing:-1px}
-  .kpi:nth-child(1) .v{font-size:clamp(30px,7vw,44px);background:linear-gradient(95deg,#ffd98a,var(--pink));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .kpi.big .v{font-size:clamp(30px,7vw,44px);background:linear-gradient(95deg,#ffd98a,var(--pink));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
   .kpi .s{font-size:11.5px}
   /* 섹션 카드 */
   .card{background:linear-gradient(155deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:24px;padding:22px 20px 18px;margin-bottom:18px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
@@ -242,7 +242,7 @@
     .hero{align-items:center}
     .ctrl{width:100%}
     .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .kpi:nth-child(1){grid-column:span 2}
+    .kpi.big{grid-column:span 2}
     .card{padding:18px 15px 14px;border-radius:20px}
   }
   @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.bfill,.orb{animation:none !important}}
@@ -550,7 +550,7 @@
 
   /* ── 렌더: 공통 ──────────────────────────────────────────── */
   function kpi(label, val, sub){
-    return '<div class="kpi"><div class="l">' + esc(label) + '</div><div class="v">' + val + '</div>' +
+    return '<div class="kpi' + (/^총/.test(label) ? ' big' : '') + '"><div class="l">' + esc(label) + '</div><div class="v">' + val + '</div>' +
       (sub ? '<div class="s">' + esc(sub) + '</div>' : '') + '</div>';
   }
 
