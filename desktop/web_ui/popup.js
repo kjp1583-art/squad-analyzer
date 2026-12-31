@@ -2875,7 +2875,8 @@
     //   이전 스크롤 위치를 잡아 두고, 다음 브리핑이 바뀔 때만 가운데로 이동한다.
     const _prevBody = box.querySelector('.gb-body');
     const _prevScroll = _prevBody ? _prevBody.scrollTop : null;
-    box.innerHTML = `
+    // [v84.47.01b FixCode-0163] 검색 탭은 검색란만 — 헤더·추천 탭·상중하 범례 미출력
+    const headHtml = `
       <header class="gh-head${OVERLAY_MODE ? ' pywebview-drag-region' : '' }">
         <span class="gh-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.4-2-2.3 2-2.3-2-2.3 2L7.4 18 5 20z"/><circle cx="9.4" cy="10.6" r="1.15"/><circle cx="14.6" cy="10.6" r="1.15"/><path d="M10.6 14.4h2.8"/></svg></span>
         <b class="gh-title">${esc(g.title || '고스트밴픽왕')}</b>
@@ -2888,7 +2889,13 @@
         <!-- [FixCode-0160] 검색은 상위 탭으로 이동 — 하위 중복 버튼 제거 -->
         ${ahriPreset ? `<button class="gp-tab${mode === 'brief' ? ' is-on' : ''}" type="button" data-gtab="brief" role="tab" aria-selected="${mode === 'brief'}">브리핑</button>` : ''}
         ${g.remainingBans != null ? `<span class="gp-turn">남은 밴 <b>${esc(g.remainingBans)}</b></span>` : ''}
-      </div>
+      </div>`;
+    const footHtml = `
+      <footer class="gh-foot">
+        <span class="conf high">상</span><span class="conf mid">중</span><span class="conf low">하</span>
+        ${g.logId ? `<span class="gh-log">로그 #${esc(g.logId)}</span>` : ''}
+      </footer>`;
+    box.innerHTML = (mode === 'search' ? '' : headHtml) + `
       ${mode === 'search' ? `<div class="gp-search-wrap"><input type="search" class="gp-search" data-gsearch placeholder="닉네임 검색" autocomplete="off" spellcheck="false" aria-label="클랜원 닉네임 검색" value="${esc(S.gsearch || '')}"></div><div class="gp-search-list" role="listbox" aria-label="검색 결과">${ghostSearchListHtml(S.gsearch || '')}</div>` : mode === 'brief' ? briefBodyHtml() : (!ready
         ? `<div class="gh-empty"><div class="gh-empty-card"><span class="gh-mark" aria-hidden="true">👻</span><b>고스트밴픽왕</b><span class="gp-pro">스해분PRO</span><p>${esc(g.note || '밴픽 화면에서 상대 5명이 확정되면 추천이 표시됩니다.')}</p></div></div>`
         : `
@@ -2905,10 +2912,7 @@
         ${cards.map((c, i) => cardHtml(Object.assign({}, c, { rank: i + 1 }))).join('') || '<div class="gh-empty"><p>이 기준에 맞는 추천이 없어요</p></div>'}
         ${(mode === 'ban' && nb) ? `<p class="gp-noban">🚫 <b>${esc(nb.champ)}</b> — ${esc(nb.why || '')}</p>` : ''}
       </div>`)}
-      <footer class="gh-foot">
-        <span class="conf high">상</span><span class="conf mid">중</span><span class="conf low">하</span>
-        ${g.logId ? `<span class="gh-log">로그 #${esc(g.logId)}</span>` : ''}
-      </footer>`;
+      ` + (mode === 'search' ? '' : footHtml);
     // [id 516-4 + v84.40.10b FixCode-0021 · 원 FixCode-0003·0004] 다음 브리핑을 가운데로 자동 스크롤하되,
     //   같은 브리핑이 이어지는 동안은 재렌더 후에도 스크롤 위치를 그대로 복원한다(맨 위 고정 방지).
     if (mode === 'brief') {
