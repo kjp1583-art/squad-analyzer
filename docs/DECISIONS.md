@@ -6,6 +6,12 @@
 
 ---
 
+### 밴픽 확정 화면 — LCK 결승 5단 스플래시 배너 · LIVE COMMENTARY 표기 제거
+- **날짜**: 2026-12-31
+- **결정**: `banpick.html` 확정 화면(`#resultCard`)을 풀스크린급 2열 × 5단 와이드 스플래시 배너로 바꾼다 — 각 배너 배경은 Data Dragon `img/champion/splash/{ChampId}_0.jpg`(실패 시 `champImg` 초상화 폴백), `object-fit:cover; object-position:50% 20%`, 큰 선수 닉네임(블루 우측·레드 좌측 정렬로 마주보게) + 작은 챔피언명 + 구석 포지션 배지. 상단에 팀명·밴 5장 미니 스트립, 하단에 텍스트 복사·공유 링크 복사·다시하기·배치 수정·닫기(닫으면 '확정 리포트 보기'로 다시 열기). 데스크톱은 HUD·덱 아래(z 60)를 덮어 상단 무르기·초기화 버튼을 유지하고, 1024px 이하는 풀스크린 오버레이(z 120)로 블루 5단 → 레드 5단 세로 적층. 완료 자막 상자(`#resLive`)는 확정 화면 밖으로 빼고 `#resultCard:not([hidden]) ~ #resLive{display:none}`으로 숨긴다(진행 중 보드의 턴 티커·해설은 유지).
+- **이유**: 확정 순간을 LCK 결승 무대처럼 보여 주고, 방송 중 떠 있던 LIVE COMMENTARY 표기를 확정 화면에서 없애 달라는 요청. 기존 `#resCols .rlane`·`.rl-side`·`.rl-player`·`.rl-champ span` 구조를 유지해 배치 테스트와 복사 텍스트가 그대로 돈다.
+- 근거: PR #435 · `tests/web_banpick_test.py` AA절
+
 ### 실시간 경매 — 실시간 채팅(채팅/피드 탭) · 팀별 초기 예산 · 오리지널 효과음 3종 · 진행자 [Space] 일시정지
 - **날짜**: 2026-12-31
 - **결정**: `auction.html` 우측 패널을 `채팅`/`피드` 탭으로 나눠 기본 `채팅`을 보여 주고 기존 시스템 로그는 `피드` 탭에 그대로 둔다. 채팅은 봇 `POST /auction/room/{code}/chat`·방별 120건 링버퍼·스냅샷 `chat[]`을 쓰며, 관전은 `role: spectator` 고정·같은 IP 레이트리밋·`<` `>` 전각 치환으로 무해화한다. 이미지 업로드/dataURL 은 넣지 않는다(봇 768MB 한도·방 상태 영속화·본문 2KB 상한). 방 생성 팀 줄에 선택 `budget`(팀별 초기 예산)을 더해 스냅샷 `initialBudget`·입찰 한도·undo·export `teams[].budget`으로 나른다. 입찰·낙찰·유찰 효과음 3종(`assets/auction/sfx/`, `tooling/auction_sfx_build.py` 합성)은 `window.AUCTION_CUSTOM_SFX` 슬롯에 연결하고 BGM 볼륨·음소거·중계 토글을 따른다. 진행자는 `live`/`paused` 에서 `[Space]` 로 일시정지/재개(입력칸 포커스·모달 열림은 무시). 팀 카드 포지션 슬롯 표기는 넣지 않고 기존 균일 `빈 슬롯` 4줄 구조를 유지한다.

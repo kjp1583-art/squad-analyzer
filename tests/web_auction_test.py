@@ -24,15 +24,17 @@
                    · 해설 재생 중 BGM 0.35배 부드러운 덕킹 → ended 후 100% 복원 · window.AUCTION_BGM 핸들
                    · 낙찰/유찰 뒤 다음 후보 공개 시 소개 멘트(포지션 또는 범용 순환 + 티어) 1회 재생 · 중복 0 · 오프닝 preempt
                    · 1600×900 / 1280×800 헤더 50px 이하 · 스크롤 0 · 390 넘침 0 · 4xx/5xx 0 · 콘솔 오류 0
+  S6 정적 — 브장신 디시콘 12종 WebP(assets/auction/emotes) · 사진 첨부(480px · 32KB) · 내 닉네임 바 · 기존 이모지 버튼 제거
   X 실시간 채팅(로컬 데모) — 우측 패널 채팅/피드 탭(기본 채팅 · 피드 로그 유지) · 진행자/팀장/관전 배지·닉네임·시각(HH:MM)·말풍선
-                   · Enter 전송 · 300자 제한 · 빈 메시지 무시 · HTML 이스케이프(XSS 무력화) · 이모지 빠른 버튼(인라인 SVG)
+                   · 입력창 위 내 닉네임·역할 바(관전은 클릭해서 수정 · localStorage) · Enter 전송 · 300자 제한 · 빈 메시지 무시 · HTML 이스케이프
+                   · 브장신 이모티콘 12종 트레이(4×3 · 호버 확대 · 캡션 툴팁 · 클릭 즉시 스티커 전송 104px) · 사진 첨부(파일·Ctrl+V · WebP 압축 · 미리보기 칩 · × 취소 · 15장 상한)
                    · 관전 닉네임(localStorage sqgg_auc_chat_nick) · 같은 브라우저 탭끼리 동기화
   Y 차등 예산 · 재경매 로그 · 효과음 3종 · [Space] · 모바일 헤더 — 팀 목록 세 번째 칸/팀별 예산 입력칸 → 팀별 초기 예산
                    · 입찰 한도(팀 잔여 예산) · 낙찰 차감 · export teams[].budget · 로컬 유찰 재경매 '유찰 재경매 시작 · 이름'
                    · 효과음 bid/sold/pass (HTTP 200 · BGM 볼륨·음소거 연동 · 중계/BGM 둘 다 끄면 무음)
                    · 진행자 [Space] 일시정지/재개(입력칸 포커스·모달 열림·팀장/관전은 무시) · 버튼 라벨 [Space] 힌트
                    · 390×844 헤더 2줄 이하 · 가로 넘침 0
-  Z 봇 API 계약 모드 확장 — 채팅 POST /auction/room/{id}/chat(역할·관전 닉네임·429 매핑) · 팀별 initialBudget 입찰 한도
+  Z 봇 API 계약 모드 확장 — 채팅 POST /auction/room/{id}/chat(역할·관전 닉네임·429 매핑 · 스티커 · 사진 dataURL) · 팀별 initialBudget 입찰 한도
   G 2-in-1 대회 참가 신청 모달 · 신청 명단 원클릭 불러오기 (봇 /tourney/* 단일 명단)
                    · 상단 '대회 참가 신청' → 모달(닉네임·주포지션·부포지션·티어·모스트 3챔프·한마디) · '신청 / 수정' · '신청 취소'
                    · 실시간 신청 현황(인원·포지션·티어·모스트·한마디·DISCORD/WEB 출처 배지) · 새로고침
@@ -123,6 +125,9 @@ def fake_unready_api(ctx):
 
 CORS_HDR = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type",
             "Access-Control-Allow-Methods": "GET,POST,OPTIONS"}
+FAKE_STICKERS = ("brj_gaza", "brj_mollu", "brj_bargain", "brj_flex", "brj_chaos", "brj_ok",
+                 "brj_overpay", "brj_pass", "brj_steal", "brj_poor", "brj_snipe", "brj_nice")
+FAKE_IMG_RE = re.compile(r"^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]{16,}={0,2}$")
 
 
 class FakeAuctionApi:
@@ -132,6 +137,7 @@ class FakeAuctionApi:
         self.rooms = {}
         self.n = 0
         self.chat_429 = False
+        self.last_chat_body = None
         self.tiers = []       # /tiers entries: [{tier, name, riot}] — 클랜 내부티어 명단
         self.positions = []   # /positions entries: [{name, main, subs, riot}] — 부포지션 명단
 
@@ -327,14 +333,25 @@ class FakeAuctionApi:
             snap = self._snap(r); snap["extended"] = ext
             return 200, snap
         if act == "chat":
+            self.last_chat_body = b
             if self.chat_429:
                 return 429, {"ok": False, "code": "rate_limited", "retryAfterMs": 500}
             raw = b.get("text")
-            if not isinstance(raw, str) or not raw.strip():
-                return 400, {"ok": False, "code": "empty_text"}
-            text = self._chat_clean(raw)
+            sticker = b.get("sticker")
+            image = b.get("image")
+            if raw is not None and not isinstance(raw, str):
+                return 400, {"ok": False, "code": "bad_text"}
+            if raw is None and sticker is None and image is None:
+                return 400, {"ok": False, "code": "bad_text"}
+            text = self._chat_clean(raw or "")
             if len(text) > 300:
                 return 400, {"ok": False, "code": "too_long"}
+            if sticker is not None and (not isinstance(sticker, str) or sticker not in FAKE_STICKERS):
+                return 400, {"ok": False, "code": "bad_sticker"}
+            if image is not None and not (isinstance(image, str) and len(image) <= 48000 and FAKE_IMG_RE.match(image)):
+                return 400, {"ok": False, "code": "bad_image"}
+            if not text and not sticker and not image:
+                return 400, {"ok": False, "code": "empty_text"}
             role, name, team, team_id = "spectator", "관전자", "", None
             if b.get("hostToken") == r["hostToken"]:
                 role, name = "host", "진행자"
@@ -354,9 +371,21 @@ class FakeAuctionApi:
                 item["team"] = team
             if team_id is not None:
                 item["teamId"] = team_id
+            if sticker:
+                item["sticker"] = sticker
+            if image:
+                item["image"] = image
             r["chat"].append(item)
             if len(r["chat"]) > 120:
                 r["chat"] = r["chat"][-120:]
+            if image:
+                keep = 15
+                for cc in reversed(r["chat"]):
+                    if not cc.get("image"):
+                        continue
+                    if keep > 0:
+                        keep -= 1; continue
+                    cc.pop("image", None); cc["imgExp"] = True
             r["updatedAt"] = now
             return 200, self._snap(r)
         if b.get("hostToken") != r["hostToken"]:
@@ -707,7 +736,7 @@ def main():
     ok("function sfxEnabled(" in html and "BGM.muted" in html and "SFX_VOL" in html, "효과음이 BGM 음소거·볼륨 설정과 연동")
     for token in ("id=\"chatList\"", "id=\"chatInput\"", "id=\"chatForm\"", "id=\"chatPane\"", "id=\"chatNick\"",
                   "maxlength=\"300\"", "function sendChat(", "function chatClean(", "function setChatTab(",
-                  "data-ctab=\"chat\"", "data-ctab=\"feed\"", "id=\"logList\"", "CHAT_QUICK", "sqgg_auc_chat_nick"):
+                  "data-ctab=\"chat\"", "data-ctab=\"feed\"", "id=\"logList\"", "CHAT_STICKERS", "sqgg_auc_chat_nick"):
         ok(token in html, "채팅 구현 토큰: " + token)
     ok(all(x in html for x in (".chat-badge.host", ".chat-badge.player", ".chat-badge.spectator", ".chat-team", ".chat-bubble")), "채팅 배지 host/player/spectator 스타일 · 팀명/색 · 말풍선 요소")
     ok("\\uff1c" in html and ".replace(/</g" in html, "채팅 XSS 무해화 — < > 전각 치환 + esc() 렌더")
@@ -723,6 +752,48 @@ def main():
     ok("기본 OFF" not in html, "auction.html 에 '기본 OFF' 없음(중계·BGM 기본 ON)")
     ok("포지션 슬롯" not in html and "pos-slot" not in html and "빈 슬롯" in html, "팀 카드 포지션 슬롯 표기 미포함 — 기존 '빈 슬롯' 구조 유지")
     ok(html.count('<li class="tc-slot empty">빈 슬롯</li>') == 1 and "tc-slot" in html, "팀 카드 슬롯은 기존 균일 빈 슬롯 그대로")
+
+    # ── S6 정적 검사: 브장신 디시콘 12종 · 사진 첨부 · 내 닉네임 바 ──
+    print("[S6] 브장신 디시콘 12종 · 사진 첨부 · 내 닉네임 바 정적 검사")
+    emo_dir = os.path.join(ROOT, "assets", "auction", "emotes")
+    emo_ids = ["brj_gaza", "brj_mollu", "brj_bargain", "brj_flex", "brj_chaos", "brj_ok",
+               "brj_overpay", "brj_pass", "brj_steal", "brj_poor", "brj_snipe", "brj_nice"]
+    emo_labels = ["가즈아!", "몰?루", "꿀매물!", "플렉스!", "와장창~", "오케이!", "호구!", "유찰~", "날먹!", "파산..", "스나이핑!", "나이스!"]
+    emo_bad, emo_total = [], 0
+    for eid in emo_ids:
+        fp = os.path.join(emo_dir, eid + ".webp")
+        if not os.path.isfile(fp):
+            emo_bad.append(eid + ":missing"); continue
+        raw = open(fp, "rb").read()
+        emo_total += len(raw)
+        if not (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP" and 5000 <= len(raw) <= 20000):
+            emo_bad.append(eid + ":hdr")
+    ok(not emo_bad, "assets/auction/emotes/brj_*.webp 12종 — 진짜 WebP · 각 5~20KB (합계 %d bytes, %s)" % (emo_total, emo_bad[:3]))
+    ok(sorted(os.listdir(emo_dir)) == sorted(e + ".webp" for e in emo_ids), "emotes 폴더 정확히 12개 파일")
+    ok(all(('id: "%s"' % e) in html for e in emo_ids), "auction.html CHAT_STICKERS 에 12종 id 모두 등록")
+    ok(all(('label: "%s"' % l) in html for l in emo_labels), "브장신 12종 캡션 라벨 모두 존재")
+    ok("assets/auction/emotes/" in html and '".webp"' in html and "CHAT_STICKER_IDS" in html, "이모티콘 상대경로 assets/auction/emotes/*.webp + 화이트리스트 맵")
+    ok("CHAT_QUICK" not in html and ".cq-btn" not in html and "chatQuick(" not in html, "기존 유니코드 이모지 빠른 버튼 5종 제거")
+    ok("function chatSendSticker(" in html and "function chatTrayToggle(" in html and "function chatTrayHtml(" in html and 'id="chatStickerBtn"' in html and 'id="chatStickerTray"' in html,
+       "브장신 토글 버튼 → 12종 트레이 → 클릭 즉시 스티커 전송")
+    ok(".chat-tray-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))" in html and ".stk-btn:hover" in html and "transform:scale(1.12)" in html,
+       "트레이 4×3 그리드 · 호버 확대(1.12배)")
+    ok('class="chat-sticker"' in html and 'width="104" height="104"' in html and ".chat-sticker{display:block;width:104px;height:104px" in html,
+       "스티커 말풍선 렌더 104px · 투명 WebP")
+    ok('id="chatPhotoInput"' in html and 'accept="image/png,image/jpeg,image/webp,image/gif"' in html and 'id="chatPhotoBtn"' in html,
+       "사진 버튼 + file input(png/jpeg/webp/gif)")
+    ok("function chatOnPaste(" in html and 'document.addEventListener("paste"' in html and "getAsFile" in html, "Ctrl+V 이미지 붙여넣기(paste) 지원")
+    ok("function chatPhotoFile(" in html and "CHAT_PHOTO_SIDE = 480" in html and "CHAT_PHOTO_MAX = 32768" in html and "[0.72, 0.55, 0.40, 0.30, 0.22, 0.15]" in html,
+       "캔버스 리사이즈 최대 변 480px · 품질 사다리 0.72→0.15 · dataURL ≤ 32KB")
+    ok('toDataURL("image/webp"' in html and 'toDataURL("image/jpeg"' in html and 'fillStyle = "#ffffff"' in html, "WebP 우선 → 용량 초과·미지원 시 JPEG(흰 배경) 폴백")
+    ok('id="chatAttach"' in html and "function chatPhotoClear(" in html and 'id="chatPhotoClearBtn"' in html, "전송 전 미리보기 칩 + × 취소")
+    ok("function chatMeBarHtml(" in html and 'id="chatMe"' in html and 'class="chat-badge ${info.role}"' in html and 'badge: "팀장" + (tn ? "(" + tn + ")" : "")' in html,
+       "입력창 위 내 역할·닉네임 바 — 진행자 · 팀장(팀명) · 관전")
+    ok("function chatNickStart(" in html and "function chatNickDone(" in html and 'id="chatNickBtn"' in html and 'id="chatNick"' in html,
+       "관전 닉네임 영역 클릭 → 인라인 수정(Enter·blur 확정) · localStorage sqgg_auc_chat_nick 유지")
+    ok("CHAT_STICKER_IDS[c.sticker]" in html and "chatImgOk(c.image)" in html and "data:image\\/(webp|jpeg|png)" in html,
+       "서버 스냅샷도 스티커 화이트리스트 · 이미지 dataURL 검증 후만 렌더")
+    ok("CHAT_PHOTO_KEEP = 15" in html and "function chatTrimImages(" in html and "imgExp = true" in html, "로컬 데모도 방당 사진 15장 상한 · 오래된 사진 imgExp")
 
     srv, base = serve()
     url = base + PAGE
@@ -741,6 +812,8 @@ def main():
         ok(st == 200 and ln == sfx_sizes[nm] and ln > 2000, "효과음 HTTP 200 assets/auction/sfx/%s.mp3 (%d bytes)" % (nm, ln))
     intro_http = [(f, http_get("/assets/auction/voice/" + f)[0]) for f in vmp3 if f.startswith("auc_intro_")]
     ok(len(intro_http) == 15 and all(s == 200 for _, s in intro_http), "후보 소개 mp3 15개 전부 HTTP 200")
+    emo_http = [(e, http_get("/assets/auction/emotes/" + e + ".webp")) for e in emo_ids]
+    ok(len(emo_http) == 12 and all(s == 200 and ln_ > 5000 for _, (s, ln_) in emo_http), "브장신 스티커 webp 12종 전부 HTTP 200")
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--no-sandbox", "--autoplay-policy=no-user-gesture-required"])
@@ -2014,7 +2087,7 @@ def main():
             g8.close(); ctx8.close()
 
             # ── X 실시간 채팅 (로컬 데모) ──────────────────────────────
-            print("[X] 실시간 채팅 (로컬 데모) — 배지·말풍선·시각·XSS·이모지·탭 전환")
+            print("[X] 실시간 채팅 (로컬 데모) — 배지·말풍선·시각·XSS·내 닉네임 바·브장신 스티커 12종·사진 첨부")
             ctx9 = b.new_context(viewport={"width": 1280, "height": 900})
             fake_unready_api(ctx9)
             xerrs = []
@@ -2048,16 +2121,28 @@ def main():
                 feedHidden: document.getElementById('logList').hidden,
                 maxlen: document.getElementById('chatInput').maxLength,
                 send: document.getElementById('chatSendBtn').textContent,
-                quick: document.querySelectorAll('.chat-quick .cq-btn').length,
-                quickText: [...document.querySelectorAll('.chat-quick .cq-btn')].map(b => b.textContent).join(''),
-                quickSvg: document.querySelectorAll('.chat-quick .cq-btn svg').length,
+                me: document.getElementById('chatMe') ? document.getElementById('chatMe').textContent : '',
+                meRole: document.getElementById('chatMe') ? document.getElementById('chatMe').dataset.role : '',
+                meBadge: (document.querySelector('#chatMe .chat-badge') || {}).textContent || '',
+                meName: (document.querySelector('#chatMe #chatMeName') || {}).textContent || '',
+                meVisible: !!document.getElementById('chatMe') && document.getElementById('chatMe').offsetParent !== null,
+                oldQuick: document.querySelectorAll('.cq-btn, .chat-quick').length,
+                stkBtn: (document.getElementById('chatStickerBtn') || {}).textContent ? document.getElementById('chatStickerBtn').textContent.trim() : '',
+                trayHidden: document.getElementById('chatStickerTray') ? document.getElementById('chatStickerTray').hidden : null,
+                stkCount: document.querySelectorAll('#chatStickerTray .stk-btn').length,
+                photoBtn: document.getElementById('chatPhotoBtn') ? document.getElementById('chatPhotoBtn').textContent.trim() : '',
+                photoAccept: document.getElementById('chatPhotoInput') ? document.getElementById('chatPhotoInput').getAttribute('accept') : '',
                 noNick: !document.getElementById('chatNick'),
                 empty: (document.querySelector('#chatList .chat-empty') || {}).textContent || '',
             })""")
             ok(x0["chatTab"] == "chat" and x0["ftabs"] == ["chat", "feed"] and x0["onTab"] == "chat", "우측 패널 기본 탭 = 채팅 · 채팅/피드 탭 버튼 2개")
             ok(x0["chatVisible"] and x0["feedHidden"], "기본 화면: 채팅 말풍선 영역 표시 · 기존 실시간 피드(#logList)는 숨김으로 DOM 유지")
             ok(x0["maxlen"] == 300 and x0["send"] == "전송" and x0["noNick"], "텍스트 입력(300자 제한)·전송 버튼 · 진행자 화면엔 관전 닉네임칸 없음")
-            ok(x0["quick"] == 5 and x0["quickSvg"] == 5 and x0["quickText"] == "", "이모지 빠른 버튼 5종 — 인라인 SVG(UI 이모지 0)")
+            ok(x0["meVisible"] and x0["meRole"] == "host" and x0["meBadge"] == "진행자" and x0["meName"] == "진행자" and x0["me"] == "진행자·진행자브장신",
+               "입력창 위 내 역할·닉네임 바 — '진행자 · 진행자' 항상 표시 (%s)" % x0["me"])
+            ok(x0["oldQuick"] == 0 and x0["stkBtn"] == "브장신" and x0["trayHidden"] is True and x0["stkCount"] == 12,
+               "기존 유니코드 이모지 버튼 5종 제거 → '브장신' 토글 · 닫힌 트레이 12종")
+            ok(x0["photoBtn"] == "사진" and x0["photoAccept"] == "image/png,image/jpeg,image/webp,image/gif", "입력창 왼쪽 [사진] 버튼 · file input(png/jpeg/webp/gif)")
             ok("첫" in x0["empty"] or "아직 채팅" in x0["empty"], "빈 채팅 안내 문구")
             ok(len(emoji_hits(xpg)) == 0, "채팅 패널 포함 진행 화면 UI 이모지 0")
 
@@ -2093,9 +2178,19 @@ def main():
             ok(h2["badge"] == "팀장" and h2["role"] == "player" and h2["team"] == "팀A" and "color:" in h2["teamStyle"], "팀장 메시지 → 팀장 배지 + 팀명/팀 색")
             ok(h2["name"] == "팀장A" and h2["bubble"] == "팀A 팀장입니다", "팀장 메시지 → 팀장 닉네임 · 말풍선이 진행자 화면에 동기화")
             ok(xcap.evaluate("() => document.querySelectorAll('#chatList .chat-i.mine').length") == 1, "팀장 화면: 내 말풍선 강조 1건")
+            xme = xcap.evaluate("() => ({ badge: document.querySelector('#chatMe .chat-badge').textContent, name: document.querySelector('#chatMe .chat-me-name').textContent, txt: document.getElementById('chatMe').textContent })")
+            ok(xme["badge"] == "팀장(팀A)" and xme["name"] == "팀장A", "팀장 화면 내 닉네임 바 — '팀장(팀A) · 팀장A' (%s)" % xme["txt"])
 
-            # 관전(닉네임) 전송
+            # 관전 — 닉네임 영역 클릭 → 인라인 수정(Enter 확정 · localStorage)
+            sp0 = xspec.evaluate("() => ({ role: document.getElementById('chatMe').dataset.role, badge: document.querySelector('#chatMe .chat-badge').textContent, btn: !!document.getElementById('chatNickBtn'), name: document.getElementById('chatNickBtn') ? document.getElementById('chatNickBtn').textContent : '', noInput: !document.getElementById('chatNick') })")
+            ok(sp0["role"] == "spectator" and sp0["badge"] == "관전" and sp0["btn"] and sp0["noInput"] and "관전자" in sp0["name"], "관전 화면 내 닉네임 바 — '관전 · 관전자(수정)' 클릭 가능 버튼 (평소엔 입력칸 숨김)")
+            xspec.click("#chatNickBtn"); xspec.wait_for_timeout(200)
+            ed0 = xspec.evaluate("() => ({ has: !!document.getElementById('chatNick'), focus: document.activeElement && document.activeElement.id, maxlen: document.getElementById('chatNick') ? document.getElementById('chatNick').maxLength : 0 })")
+            ok(ed0["has"] and ed0["focus"] == "chatNick" and ed0["maxlen"] == 16, "닉네임 영역 클릭 → 인라인 입력칸 등장 · 자동 포커스 · 16자 제한")
             xspec.fill("#chatNick", "관전왕")
+            xspec.press("#chatNick", "Enter"); xspec.wait_for_timeout(250)
+            ed1 = xspec.evaluate("() => ({ btn: document.getElementById('chatNickBtn') ? document.getElementById('chatNickBtn').textContent : '', ls: localStorage.getItem('sqgg_auc_chat_nick'), noInput: !document.getElementById('chatNick') })")
+            ok("관전왕" in ed1["btn"] and ed1["ls"] == "관전왕" and ed1["noInput"], "관전 닉네임 Enter 확정 → 바 '관전왕' 갱신 · localStorage 저장 · 입력칸 닫힘")
             xspec.fill("#chatInput", "와 대박")
             xspec.press("#chatInput", "Enter")
             wait_state(xspec, "s.chat && s.chat.length === 3")
@@ -2107,58 +2202,168 @@ def main():
             ok(h3["badge"] == "관전" and h3["role"] == "spectator" and h3["name"] == "관전왕" and h3["bubble"] == "와 대박", "관전 메시지 → 관전 배지 · 닉네임 · 말풍선")
             ok(xspec.evaluate("() => localStorage.getItem('sqgg_auc_chat_nick')") == "관전왕" and xspec.evaluate("() => document.querySelectorAll('#chatList .chat-i.mine').length") == 1,
                "관전 닉네임 저장(sqgg_auc_chat_nick) · 관전 화면 내 말풍선 강조")
+
+            # ── 브장신 디시콘 12종 트레이 ──
+            xpg.click("#chatStickerBtn"); xpg.wait_for_timeout(250)
+            t0 = xpg.evaluate("""() => ({
+                open: !document.getElementById('chatStickerTray').hidden,
+                on: document.getElementById('chatStickerBtn').classList.contains('on'),
+                exp: document.getElementById('chatStickerBtn').getAttribute('aria-expanded'),
+                n: document.querySelectorAll('#chatStickerTray .stk-btn').length,
+                ids: [...document.querySelectorAll('#chatStickerTray .stk-btn')].map(b => b.dataset.sticker),
+                caps: [...document.querySelectorAll('#chatStickerTray .stk-cap')].map(e => e.textContent),
+                srcs: [...document.querySelectorAll('#chatStickerTray .stk-btn img')].map(i => i.getAttribute('src')),
+                loaded: [...document.querySelectorAll('#chatStickerTray .stk-btn img')].filter(i => i.complete && i.naturalWidth === 192 && i.naturalHeight === 192).length,
+                cols: getComputedStyle(document.querySelector('#chatStickerTray .chat-tray-grid')).gridTemplateColumns.split(' ').length,
+                overflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+            })""")
+            ok(t0["open"] and t0["on"] and t0["exp"] == "true" and t0["n"] == 12, "브장신 토글 → 트레이 열림 · 12종 버튼")
+            ok(t0["ids"] == ["brj_gaza", "brj_mollu", "brj_bargain", "brj_flex", "brj_chaos", "brj_ok", "brj_overpay", "brj_pass", "brj_steal", "brj_poor", "brj_snipe", "brj_nice"],
+               "트레이 12종 순서 — 가즈아·몰?루·꿀매물·플렉스·와장창·오케이·호구·유찰·날먹·파산·스나이핑·나이스")
+            ok(all(s == "assets/auction/emotes/" + i + ".webp" for s, i in zip(t0["srcs"], t0["ids"])) and t0["loaded"] == 12, "12종 모두 assets/auction/emotes/brj_*.webp 로드(192×192 투명 WebP)")
+            ok(t0["caps"] == ["가즈아!", "몰?루", "꿀매물!", "플렉스!", "와장창~", "오케이!", "호구!", "유찰~", "날먹!", "파산..", "스나이핑!", "나이스!"], "12종 캡션 라벨")
+            ok(t0["cols"] == 4 and t0["overflow"], "트레이 4열 그리드(4×3) · 가로 넘침 0")
+            b0 = xpg.evaluate("""() => { const b = document.querySelector('#chatStickerTray .stk-btn[data-sticker="brj_gaza"]'); const cap = b.querySelector('.stk-cap'); return { title: b.title, cap: cap.textContent, capVis: cap.offsetParent !== null }; }""")
+            ok(b0["title"] == "가즈아!" and b0["cap"] == "가즈아!" and b0["capVis"], "스티커 캡션 툴팁(title) · 캡션 라벨 표시")
+            xpg.hover('#chatStickerTray .stk-btn[data-sticker="brj_gaza"]'); xpg.wait_for_timeout(300)
+            hv = xpg.evaluate("""() => { const b = document.querySelector('#chatStickerTray .stk-btn[data-sticker="brj_gaza"]'); const r = b.getBoundingClientRect(); const img = b.querySelector('img').getBoundingClientRect(); return { tr: getComputedStyle(b).transform, bw: Math.round(r.width), iw: Math.round(img.width) }; }""")
+            ok(hv["tr"] != "none" and hv["tr"] != "matrix(1, 0, 0, 1, 0, 0)" and float(re.findall(r"-?\d+\.?\d*", hv["tr"])[0]) > 1.05, "스티커 호버 → 확대 (%s · 버튼 %dpx)" % (hv["tr"], hv["bw"]))
+            xpg.click('#chatStickerTray .stk-btn[data-sticker="brj_gaza"]')
+            wait_state(xpg, "s.chat && s.chat.length === 4 && s.chat[3].sticker === 'brj_gaza'")
+            xpg.wait_for_timeout(200)
+            s1 = xpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const im = li.querySelector('.chat-bubble .chat-sticker'); const st = AUCTION.state().chat.slice(-1)[0]; return {
+                n: AUCTION.state().chat.length, sticker: st.sticker, text: st.text,
+                hasImg: !!im, src: im ? im.getAttribute('src') : '', alt: im ? im.getAttribute('alt') : '', w: im ? Math.round(im.getBoundingClientRect().width) : 0,
+                h: im ? Math.round(im.getBoundingClientRect().height) : 0, loaded: im ? (im.complete && im.naturalWidth === 192) : false,
+                bubbleCls: li.querySelector('.chat-bubble').className, mine: li.classList.contains('mine'), badge: li.querySelector('.chat-badge').textContent }; }""")
+            ok(s1["n"] == 4 and s1["sticker"] == "brj_gaza" and s1["text"] == "", "스티커 클릭 → 즉시 전송(sticker: brj_gaza · 빈 텍스트)")
+            ok(s1["hasImg"] and s1["src"] == "assets/auction/emotes/brj_gaza.webp" and s1["alt"] == "가즈아!" and s1["loaded"] and 96 <= s1["w"] <= 112 and 96 <= s1["h"] <= 112,
+               "말풍선 안 큼직한 투명 스티커 %d×%dpx · alt '가즈아!'" % (s1["w"], s1["h"]))
+            ok("media" in s1["bubbleCls"] and s1["mine"] and s1["badge"] == "진행자", "스티커 말풍선은 배경 없는 미디어 말풍선 · 내 말풍선 강조")
+            xspec.click("#chatStickerBtn"); xspec.wait_for_timeout(150)
+            xspec.click('#chatStickerTray .stk-btn[data-sticker="brj_snipe"]')
+            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 5; }", timeout=5000)
+            xpg.wait_for_timeout(200)
+            s2 = xpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const im = li.querySelector('.chat-sticker'); const st = AUCTION.state().chat.slice(-1)[0]; return { sticker: st.sticker, name: li.querySelector('.chat-name').textContent, badge: li.querySelector('.chat-badge').textContent, src: im ? im.getAttribute('src') : '', alt: im ? im.getAttribute('alt') : '' }; }""")
+            ok(s2["sticker"] == "brj_snipe" and s2["name"] == "관전왕" and s2["badge"] == "관전" and s2["src"].endswith("brj_snipe.webp") and s2["alt"] == "스나이핑!",
+               "관전 스티커(brj_snipe · 스나이핑!) → 진행자 화면에 관전왕 이름으로 동기화")
+            xspec.click("#chatStickerBtn"); xspec.wait_for_timeout(120)
+            xpg.click("#chatStickerBtn"); xpg.wait_for_timeout(150)
+            ok(xpg.evaluate("() => document.getElementById('chatStickerTray').hidden && !document.getElementById('chatStickerBtn').classList.contains('on')"), "브장신 토글 다시 클릭 → 트레이 닫힘")
+
+            # ── 사진 첨부 — 파일 선택(큰 PNG 1400×1050 → 480×360 WebP ≤ 32KB) ──
+            pbig = xpg.evaluate("""async () => {
+                const c = document.createElement('canvas'); c.width = 1400; c.height = 1050;
+                const g = c.getContext('2d');
+                for (let i = 0; i < 6000; i++) { g.fillStyle = 'rgb(' + (i * 37 % 255) + ',' + (i * 91 % 255) + ',' + (i * 13 % 255) + ')'; g.fillRect((i * 53) % 1400, (i * 29) % 1050, 28, 28); }
+                g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(700, 525, 240, 0, 6.3); g.fill();
+                const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+                const dt = new DataTransfer(); dt.items.add(new File([blob], '스크린샷.png', { type: 'image/png' }));
+                const inp = document.getElementById('chatPhotoInput'); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
+                return blob.size;
+            }""")
+            xpg.wait_for_function("() => !!document.getElementById('chatAttach') && !!(APP.chatPhoto || '').length", timeout=8000)
+            xpg.wait_for_timeout(150)
+            ph = xpg.evaluate("""async () => { const a = document.getElementById('chatAttach'); const img = a.querySelector('img'); const u = APP.chatPhoto || ''; const dim = await new Promise(res => { const im = new Image(); im.onload = () => res([im.naturalWidth, im.naturalHeight]); im.src = u; }); return {
+                chip: a.textContent, src: img ? img.getAttribute('src').slice(0, 23) : '', info: (a.querySelector('small') || {}).textContent || '',
+                len: u.length, prefix: u.slice(0, 16), hasX: !!document.getElementById('chatPhotoClearBtn'), dim: dim }; }""")
+            ok(ph["len"] > 1000 and ph["len"] <= 32768 and ph["prefix"].startswith("data:image/webp"), "PNG %d bytes 첨부 → dataURL %d자(≤32,768) WebP 압축" % (pbig, ph["len"]))
+            ok(ph["dim"] == [480, 360], "캔버스 리사이즈 최대 변 480px → 실제 해상도 %s" % (ph["dim"],))
+            ok(ph["src"] == "data:image/webp;base64," and "사진 첨부됨" in ph["chip"] and ph["hasX"] and "×" in ph["chip"], "전송 전 미리보기 칩 + × 취소 버튼")
+            ok(re.search(r"480×360 · \d+KB", ph["info"]) is not None, "미리보기 크기·용량 안내 (%s)" % ph["info"])
+            # × 취소 → 첨부 해제
+            xpg.click("#chatPhotoClearBtn"); xpg.wait_for_timeout(150)
+            ok(xpg.evaluate("() => !document.getElementById('chatAttach') && !APP.chatPhoto"), "미리보기 칩 × → 첨부 취소")
+            # 다시 첨부 → 텍스트와 함께 전송
+            xpg.evaluate("""async () => {
+                const c = document.createElement('canvas'); c.width = 1400; c.height = 1050;
+                const g = c.getContext('2d');
+                for (let i = 0; i < 6000; i++) { g.fillStyle = 'rgb(' + (i * 37 % 255) + ',' + (i * 91 % 255) + ',' + (i * 13 % 255) + ')'; g.fillRect((i * 53) % 1400, (i * 29) % 1050, 28, 28); }
+                g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(700, 525, 240, 0, 6.3); g.fill();
+                const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+                const dt = new DataTransfer(); dt.items.add(new File([blob], 'shot.png', { type: 'image/png' }));
+                const inp = document.getElementById('chatPhotoInput'); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
+            }""")
+            xpg.wait_for_function("() => !!document.getElementById('chatAttach') && !!(APP.chatPhoto || '').length", timeout=8000)
+            xpg.fill("#chatInput", "이 사진 봐라")
+            xpg.click("#chatSendBtn")
+            wait_state(xpg, "s.chat && s.chat.length === 6 && !!s.chat[5].image")
+            xpg.wait_for_timeout(200)
+            p1 = xpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const im = li.querySelector('.chat-photo'); const st = AUCTION.state().chat.slice(-1)[0]; return {
+                len: (st.image || '').length, text: st.text, src: im ? im.getAttribute('src').slice(0, 23) : '', alt: im ? im.getAttribute('alt') : '', w: im ? Math.round(im.getBoundingClientRect().width) : 0,
+                h: im ? Math.round(im.getBoundingClientRect().height) : 0, chipGone: !document.getElementById('chatAttach'), cleared: !APP.chatPhoto, inputVal: document.getElementById('chatInput').value, txt: (li.querySelector('.chat-text') || {}).textContent || '' }; }""")
+            ok(p1["len"] > 1000 and p1["src"] == "data:image/webp;base64," and p1["text"] == "이 사진 봐라" and p1["txt"] == "이 사진 봐라", "사진 + 텍스트 함께 전송 → 말풍선에 사진 · 텍스트")
+            ok(p1["chipGone"] and p1["cleared"] and p1["inputVal"] == "", "전송 후 미리보기 칩 제거 · 첨부 상태 초기화 · 입력칸 비움")
+            ok(p1["w"] > 100 and p1["h"] > 80 and p1["alt"] == "첨부 사진", "사진 말풍선 렌더 %d×%dpx · alt '%s'" % (p1["w"], p1["h"], p1["alt"]))
+
+            # ── Ctrl+V 이미지 붙여넣기 (관전) → 텍스트 없이 사진만 전송 ──
+            xspec.evaluate("""async () => {
+                const c = document.createElement('canvas'); c.width = 640; c.height = 640;
+                const g = c.getContext('2d'); g.fillStyle = '#2b6cff'; g.fillRect(0, 0, 640, 640); g.fillStyle = '#fff'; g.font = 'bold 90px sans-serif'; g.fillText('DRIP', 180, 360);
+                const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+                const dt = new DataTransfer(); dt.items.add(new File([blob], 'clip.png', { type: 'image/png' }));
+                document.getElementById('chatInput').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+            }""")
+            xspec.wait_for_function("() => !!document.getElementById('chatAttach') && !!(APP.chatPhoto || '').length", timeout=8000)
+            xspec.wait_for_timeout(120)
+            ps = xspec.evaluate("() => ({ len: (APP.chatPhoto || '').length, prefix: (APP.chatPhoto || '').slice(0, 16), chip: (document.getElementById('chatAttach') || {}).textContent || '', val: document.getElementById('chatInput').value })")
+            ok(ps["len"] > 500 and ps["len"] <= 32768 and ps["prefix"].startswith("data:image/webp") and "사진 첨부됨" in ps["chip"], "Ctrl+V 이미지 붙여넣기 → 미리보기 칩 (%d자)" % ps["len"])
+            ok(ps["val"] == "", "이미지 붙여넣기는 입력칸에 글자로 들어가지 않음")
+            xspec.click("#chatSendBtn")
+            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 7 && !!(s.chat[6] && s.chat[6].image); }", timeout=5000)
+            xpg.wait_for_timeout(200)
+            p2 = xpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const st = AUCTION.state().chat.slice(-1)[0]; const im = li.querySelector('.chat-photo'); return { text: st.text, hasImg: !!st.image, role: st.role, name: st.name, img: !!im, bubbleCls: li.querySelector('.chat-bubble').className }; }""")
+            ok(p2["hasImg"] and p2["text"] == "" and p2["img"] and p2["role"] == "spectator" and p2["name"] == "관전왕", "텍스트 없이 사진만 보내기 허용 · 관전왕 사진이 진행자 화면에 동기화")
+            ok("media" in p2["bubbleCls"], "사진 단독 말풍선은 배경 없는 미디어 말풍선")
+
             # 관전 닉네임 비움 → 기본 '관전자'
+            xspec.click("#chatNickBtn"); xspec.wait_for_timeout(150)
             xspec.fill("#chatNick", "")
+            xspec.press("#chatNick", "Enter"); xspec.wait_for_timeout(200)
+            ok(xspec.evaluate("() => document.getElementById('chatNickBtn').textContent") == "관전자수정", "관전 닉네임 비우고 확정 → 바 '관전자'")
             xspec.fill("#chatInput", "닉네임 없이")
             xspec.press("#chatInput", "Enter")
-            wait_state(xspec, "s.chat && s.chat.length === 4")
-            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 4; }", timeout=5000)
+            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 8; }", timeout=5000)
             ok(xpg.evaluate("() => [...document.querySelectorAll('#chatList .chat-name')].pop().textContent") == "관전자", "관전 닉네임 비우면 기본 '관전자'")
 
             # XSS — HTML 이스케이프 / 전각 치환
             xcap.fill("#chatInput", '<img src=x onerror="window.__xssHack=1"><script>window.__xssHack=2</script>')
             xcap.press("#chatInput", "Enter")
-            wait_state(xcap, "s.chat && s.chat.length === 5")
-            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 5; }", timeout=5000)
+            wait_state(xcap, "s.chat && s.chat.length === 9")
+            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 9; }", timeout=5000)
             xpg.wait_for_timeout(200)
             xss = xpg.evaluate("""() => ({
                 hack: window.__xssHack || 0,
                 lastBubble: [...document.querySelectorAll('#chatList .chat-bubble')].pop().textContent,
                 html: document.getElementById('chatList').innerHTML,
-                tags: document.querySelectorAll('#chatList img, #chatList script').length,
+                tags: document.querySelectorAll('#chatList img:not(.chat-sticker):not(.chat-photo), #chatList script').length,
                 stored: AUCTION.state().chat.slice(-1)[0].text,
             })""")
-            ok(xss["hack"] == 0 and xss["tags"] == 0 and "<img" not in xss["html"] and "<script" not in xss["html"], "XSS 차단: <img>/<script> 가 DOM 에 태그로 들어가지 않음")
+            ok(xss["hack"] == 0 and xss["tags"] == 0 and "<img src=x" not in xss["html"] and "<script" not in xss["html"], "XSS 차단: <img>/<script> 가 DOM 에 태그로 들어가지 않음")
             ok("＜img" in xss["lastBubble"] and "＜script" in xss["lastBubble"] and "<" not in xss["stored"], "XSS 무해화: < > 전각 치환 후 말풍선에 글자로만 표시")
 
-            # 빈 메시지 무시
+            # 빈 메시지 무시 (사진·스티커 없이 공백만)
             xpg.fill("#chatInput", "   ")
             xpg.press("#chatInput", "Enter")
             xpg.wait_for_timeout(150)
             e0 = xpg.evaluate("() => ({ n: AUCTION.state().chat.length, msg: document.getElementById('chatMsg').textContent })")
-            ok(e0["n"] == 5 and "메시지를 입력" in e0["msg"], "빈 메시지(공백만) 무시 + 안내 문구")
+            ok(e0["n"] == 9 and "메시지를 입력" in e0["msg"], "빈 메시지(공백만) 무시 + 안내 문구")
             xpg.fill("#chatInput", "")
-
-            # 이모지 빠른 버튼 → 입력칸 삽입 → Enter 전송
-            xpg.click('.cq-btn[data-emoji-i="0"]')
-            xpg.wait_for_timeout(100)
-            q0 = xpg.evaluate("() => ({ v: document.getElementById('chatInput').value, focus: document.activeElement && document.activeElement.id })")
-            ok(q0["v"] == "\U0001F525" and q0["focus"] == "chatInput", "이모지 빠른 버튼 → 🔥 입력칸에 삽입 · 포커스")
-            xpg.press("#chatInput", "Enter")
-            wait_state(xpg, "s.chat && s.chat.length === 6")
-            xpg.wait_for_timeout(120)
-            ok(xpg.evaluate("() => [...document.querySelectorAll('#chatList .chat-bubble')].pop().textContent") == "\U0001F525", "이모지 메시지 전송 → 말풍선 표시")
 
             # 300자 제한
             xpg.fill("#chatInput", "가" * 300)
             xpg.press("#chatInput", "Enter")
-            wait_state(xpg, "s.chat && s.chat.length === 7")
+            wait_state(xpg, "s.chat && s.chat.length === 10")
             ok(len(xpg.evaluate("() => AUCTION.state().chat.slice(-1)[0].text")) == 300, "300자 정확히 전송 성공")
             xpg.evaluate("() => { const el = document.getElementById('chatInput'); el.value = '가'.repeat(301); APP.chatDraft = el.value; }")
             xpg.press("#chatInput", "Enter")
             xpg.wait_for_timeout(150)
             l1 = xpg.evaluate("() => ({ n: AUCTION.state().chat.length, msg: document.getElementById('chatMsg').textContent })")
-            ok(l1["n"] == 7 and "300자" in l1["msg"], "300자 초과 거부 (maxlength 우회 입력도 차단)")
+            ok(l1["n"] == 10 and "300자" in l1["msg"], "300자 초과 거부 (maxlength 우회 입력도 차단)")
+
+            # 로컬 데모도 사진 15장 상한 — 오래된 사진은 제거 + imgExp
+            cap15 = xpg.evaluate("""() => { const arr = []; for (let i = 0; i < 17; i++) arr.push({ id: i + 1, at: Date.now(), role: 'spectator', name: 'x', text: 'p' + i, image: 'data:image/webp;base64,AAAA' }); chatTrimImages(arr); return { withImg: arr.filter(c => c.image).length, exp: arr.filter(c => c.imgExp).length, keptLast: !!arr[16].image, expFirst: !!arr[0].imgExp, noImage: !arr[0].image }; }""")
+            ok(cap15["withImg"] == 15 and cap15["exp"] == 2 and cap15["keptLast"] and cap15["expFirst"] and cap15["noImage"], "로컬 데모도 방당 사진 15장 상한 — 오래된 사진은 imgExp 표시")
 
             # 채팅 ↔ 피드 탭 전환
             xpg.click('#feed .ftab[data-ctab="feed"]')
@@ -2171,8 +2376,10 @@ def main():
             xpg.wait_for_timeout(150)
             t2s = xpg.evaluate("""() => ({ tab: AUCTION.app().chatTab, chatVisible: !document.getElementById('chatPane').hidden,
                 feedHidden: document.getElementById('logList').hidden, items: document.querySelectorAll('#chatList .chat-i').length,
+                stickers: document.querySelectorAll('#chatList .chat-sticker').length, photos: document.querySelectorAll('#chatList .chat-photo').length,
                 feedCount: document.getElementById('feedCount').textContent })""")
-            ok(t2s["tab"] == "chat" and t2s["chatVisible"] and t2s["feedHidden"] and t2s["items"] == 7, "채팅 탭 복귀 → 말풍선 7건 그대로 · 피드 로그는 숨김으로 유지(건수 %s)" % t2s["feedCount"])
+            ok(t2s["tab"] == "chat" and t2s["chatVisible"] and t2s["feedHidden"] and t2s["items"] == 10 and t2s["stickers"] == 2 and t2s["photos"] == 2,
+               "채팅 탭 복귀 → 말풍선 10건 그대로(스티커 2 · 사진 2) · 피드 로그는 숨김으로 유지(건수 %s)" % t2s["feedCount"])
             ok(len(xerrs) == 0, "채팅 시나리오 콘솔 오류 0 %s" % xerrs[:3])
             xspec.close(); xcap.close(); xpg.close(); ctx9.close()
 
@@ -2382,7 +2589,8 @@ def main():
             zb = zpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const tm = li.querySelector('.chat-team');
                 return { badge: li.querySelector('.chat-badge').textContent, team: tm ? tm.textContent : '', name: li.querySelector('.chat-name').textContent, bubble: li.querySelector('.chat-bubble').textContent }; }""")
             ok(zb["badge"] == "팀장" and zb["team"] == "팀B" and zb["name"] == "팀장B" and zb["bubble"] == "팀B 팀장 API", "API 채팅: 팀장(captainToken) → 팀명·팀장 배지가 진행자 화면에 동기화")
-            zspec.fill("#chatNick", "관전API"); zspec.fill("#chatInput", "관전 API"); zspec.press("#chatInput", "Enter")
+            zspec.click("#chatNickBtn"); zspec.wait_for_timeout(150); zspec.fill("#chatNick", "관전API"); zspec.press("#chatNick", "Enter"); zspec.wait_for_timeout(200)
+            zspec.fill("#chatInput", "관전 API"); zspec.press("#chatInput", "Enter")
             zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 3; }", timeout=6000)
             zpg.wait_for_timeout(150)
             zc = zpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); return { badge: li.querySelector('.chat-badge').textContent, name: li.querySelector('.chat-name').textContent, bubble: li.querySelector('.chat-bubble').textContent }; }""")
@@ -2398,6 +2606,38 @@ def main():
             ok("너무 빠르게" in zr["msg"] and zr["val"] == "빠른 연타" and zr["n"] == 4, "API 채팅: 429 rate_limited → 안내 문구 · 입력값 복원")
             fake2.chat_429 = False
             zpg.fill("#chatInput", ""); 
+
+            # API 채팅 — 브장신 스티커(화이트리스트 id) · 사진(dataURL ≤ 32KB · WebP) 전송
+            zpg.click("#chatStickerBtn"); zpg.wait_for_timeout(200)
+            zpg.click('#chatStickerTray .stk-btn[data-sticker="brj_flex"]')
+            zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 5 && s.chat[4].sticker === 'brj_flex'; }", timeout=6000)
+            zpg.wait_for_timeout(150)
+            zs = zpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const im = li.querySelector('.chat-sticker'); const st = AUCTION.state().chat.slice(-1)[0]; return { sticker: st.sticker, text: st.text, src: im ? im.getAttribute('src') : '', alt: im ? im.getAttribute('alt') : '', w: im ? Math.round(im.getBoundingClientRect().width) : 0 }; }""")
+            ok(zs["sticker"] == "brj_flex" and zs["text"] == "" and zs["src"] == "assets/auction/emotes/brj_flex.webp" and zs["alt"] == "플렉스!" and 96 <= zs["w"] <= 112,
+               "API 채팅: 스티커 클릭 → POST {sticker: brj_flex} → 말풍선 스티커 %dpx · alt '플렉스!'" % zs["w"])
+            ok((fake2.last_chat_body or {}).get("sticker") == "brj_flex" and "hostToken" in (fake2.last_chat_body or {}) and "image" not in (fake2.last_chat_body or {}),
+               "API 스티커 요청 본문 = {text: '', sticker: 'brj_flex', hostToken} · 이미지 없음")
+            zspec.evaluate("""async () => {
+                const c = document.createElement('canvas'); c.width = 900; c.height = 600;
+                const g = c.getContext('2d'); g.fillStyle = '#1e293b'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#f59e0b'; g.fillRect(120, 90, 660, 420);
+                const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+                const dt = new DataTransfer(); dt.items.add(new File([blob], 'p.png', { type: 'image/png' }));
+                const inp = document.getElementById('chatPhotoInput'); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
+            }""")
+            zspec.wait_for_function("() => !!document.getElementById('chatAttach') && !!(APP.chatPhoto || '').length", timeout=8000)
+            zspec.fill("#chatInput", "사진 첨부"); zspec.click("#chatSendBtn")
+            zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 6 && !!(s.chat[5] && s.chat[5].image); }", timeout=6000)
+            zpg.wait_for_timeout(150)
+            zp = zpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const im = li.querySelector('.chat-photo'); const st = AUCTION.state().chat.slice(-1)[0]; return { len: (st.image || '').length, prefix: (st.image || '').slice(0, 16), text: st.text, name: st.name, badge: li.querySelector('.chat-badge').textContent, img: !!im, w: im ? Math.round(im.getBoundingClientRect().width) : 0, txt: (li.querySelector('.chat-text') || {}).textContent || '' }; }""")
+            ok(zp["len"] > 1000 and zp["len"] <= 32768 and zp["prefix"].startswith("data:image/webp") and (zp["len"] == len((fake2.last_chat_body or {}).get("image") or "")),
+               "API 채팅: 관전 사진 압축(dataURL %d자 ≤ 32,768 · WebP) → POST {text, image, name}" % zp["len"])
+            ok(zp["img"] and zp["text"] == "사진 첨부" and zp["txt"] == "사진 첨부" and zp["name"] == "관전API" and zp["badge"] == "관전", "API 사진 메시지 → 진행자 화면에 관전API · 사진 · 텍스트 동기화")
+            # 서버 스냅샷에 허용 밖 스티커·SVG 이미지가 섞여도 클라이언트가 무시
+            fake2.rooms[zpg.evaluate("() => AUCTION.state().roomId")]["chat"][-1]["sticker"] = "brj_evil"; zpg.wait_for_timeout(1400)
+            bad_render = zpg.evaluate("""() => [...document.querySelectorAll('#chatList .chat-i')].pop().querySelectorAll('.chat-sticker, svg, script').length""")
+            ok(bad_render == 0, "API 스냅샷의 화이트리스트 밖 sticker(brj_evil)는 렌더하지 않음")
+            fake2.rooms[zpg.evaluate("() => AUCTION.state().roomId")]["chat"][-1].pop("sticker", None); zpg.wait_for_timeout(100)
+            zpg.click("#chatStickerBtn"); zpg.wait_for_timeout(100)
 
             zpg.click("#startBtn")
             zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.status === 'live' && s.current; }", timeout=5000)
