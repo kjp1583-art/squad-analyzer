@@ -264,10 +264,12 @@
   .slot.ban.skipped .bskip{display:grid}
 
   .picklist{margin-top:7px; display:flex; flex-direction:column; gap:5px}
-  .slot.pick{position:relative; display:flex; align-items:center; gap:7px; height:56px; min-height:48px; padding:4px 6px 4px 7px; border-radius:8px; background:linear-gradient(180deg, rgba(14,19,30,.82), rgba(8,11,17,.86)); border:1px solid rgba(212,175,55,.15); overflow:hidden; transition:border-color .15s, background .15s, box-shadow .15s}
-  .slot.pick .pnum{flex:none; width:20px; font-family:var(--mono); font-size:9px; font-weight:800; color:var(--mut); letter-spacing:.02em}
+  .slot.pick{position:relative; display:flex; align-items:center; gap:6px; height:56px; min-height:48px; padding:4px 6px 4px 6px; border-radius:8px; background:linear-gradient(180deg, rgba(14,19,30,.82), rgba(8,11,17,.86)); border:1px solid rgba(212,175,55,.15); overflow:hidden; transition:border-color .15s, background .15s, box-shadow .15s; user-select:none; -webkit-user-select:none}
+  .slot.pick .pnum{flex:none; width:31px; align-self:stretch; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; border-radius:5px; background:rgba(8,11,17,.82); border:1px solid rgba(212,175,55,.2); line-height:1.05}
+  .slot.pick .pnum .pen{font-family:var(--mono); font-style:normal; font-size:6.5px; font-weight:800; letter-spacing:.06em; color:var(--mut)}
+  .slot.pick .pnum .pko{font-size:11px; font-weight:900; color:var(--gold-l); letter-spacing:-.03em; white-space:nowrap}
   .slot.pick .pmeta{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px}
-  .slot.pick .pname{font-size:12.5px; font-weight:700; color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .slot.pick .pname{font-size:10.5px; font-weight:700; color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.2}
   .slot.pick .pstat{display:none; font-size:9px; font-weight:800; letter-spacing:.08em; color:var(--gold-l); white-space:nowrap}
   .slot.pick .pico{flex:none; width:42px; height:42px; border-radius:6px; overflow:hidden; background:#070a10; border:1px solid rgba(212,175,55,.2); position:relative}
   .slot.pick .pico img{width:100%; height:100%; object-fit:cover; display:none}
@@ -278,7 +280,8 @@
   .slot.pick.active{border-color:var(--gold-l); background:linear-gradient(90deg, rgba(212,175,55,.17), rgba(10,13,21,.9) 88%); animation:pickPulse 1.4s ease-in-out infinite}
   .slot.pick.active .pstat{display:inline; animation:blink 1s steps(2,start) infinite}
   .slot.pick.active .pname{display:none}
-  .slot.pick.active .pnum{color:var(--gold-l)}
+  .slot.pick.active .pnum{border-color:var(--gold-l)}
+  .slot.pick.active .pnum .pko{color:#fff1c4}
   .slot.pick.sel, .slot.ban.sel{border-color:var(--gold-l) !important; box-shadow:0 0 0 1px var(--gold-l), 0 0 16px var(--gold-glow) !important; animation:none !important}
   .slot.pick.sel .pname{color:var(--txt)}
   .slot.pick.pop{animation:slotIn .5s cubic-bezier(.16,.9,.24,1) both}
@@ -372,7 +375,7 @@
   .res-score .bt{color:var(--blue-l)}
   .res-score .rt{color:var(--red-l)}
   .res-score span{font-variant-numeric:tabular-nums; color:var(--txt)}
-  .res-cols{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:9px}
+  .res-cols{display:block; margin-top:9px}
   .res-col{background:linear-gradient(180deg, rgba(15,20,32,.9), rgba(8,11,17,.9)); border:1px solid var(--line); border-radius:8px; padding:8px 9px; min-width:0}
   .res-col.blue{border-left:3px solid var(--blue)}
   .res-col.red{border-left:3px solid var(--red)}
@@ -424,6 +427,49 @@
   .rl-line.done .rl-txt{color:var(--sub)}
 
   .restext{margin:10px 0 0; background:rgba(6,9,14,.9); border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-family:inherit; font-size:11.5px; line-height:1.6; color:var(--sub); white-space:pre-wrap; word-break:break-word; max-height:240px; overflow:auto}
+
+  /* ── 최종 확정 리포트: 탑·정글·미드·원딜·서폿 5매치업 — [블루 선수 · 챔프] vs [레드 챔프 · 선수] ── */
+  .res-lanes{margin-top:8px; display:flex; flex-direction:column; gap:4px}
+  .rlane{display:grid; grid-template-columns:36px minmax(0,1fr) 24px minmax(0,1fr); align-items:center; gap:6px; padding:3px 6px; border-radius:7px; background:linear-gradient(90deg, rgba(28,58,104,.34), rgba(8,11,17,.88) 44%, rgba(8,11,17,.88) 56%, rgba(112,36,36,.32)); border:1px solid var(--line)}
+  .rl-pos{display:flex; flex-direction:column; align-items:center; line-height:1.05}
+  .rl-pos i{font-family:var(--mono); font-style:normal; font-size:6.5px; font-weight:800; letter-spacing:.06em; color:var(--mut)}
+  .rl-pos b{font-size:10.5px; font-weight:900; color:var(--gold-l); letter-spacing:-.02em}
+  .rl-side{display:flex; align-items:center; gap:5px; min-width:0}
+  .rl-side.red{justify-content:flex-end}
+  .rl-player{font-size:11.5px; font-weight:800; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; max-width:48%}
+  .rl-side.red .rl-player{text-align:right}
+  .rl-player.ph{color:var(--mut); font-weight:600}
+  .rl-champ{display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:56%; padding:1px 6px 1px 1px; border-radius:6px; background:rgba(13,18,29,.9); border:1px solid var(--line); font-size:11px; font-weight:700; color:var(--sub)}
+  .rl-side.red .rl-champ{padding:1px 1px 1px 6px}
+  .rl-champ img{width:22px; height:22px; border-radius:4px; display:block; flex:none}
+  .rl-champ span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .rl-vs{font-family:var(--mono); font-size:8px; font-weight:800; letter-spacing:.04em; color:var(--gold); text-align:center}
+  .res-bans{margin-top:7px; display:grid; grid-template-columns:1fr 1fr; gap:5px 10px}
+  .res-banrow{display:flex; align-items:center; gap:6px; min-width:0}
+  .res-banrow .rc-lbl{width:auto; white-space:nowrap}
+  .res-banrow.blue .rc-lbl{color:var(--blue-l)}
+  .res-banrow.red .rc-lbl{color:var(--red-l)}
+
+  /* ── 최종 배치(스왑) 단계 — 드래그·탭 교환 · 배치 완료 ── */
+  .swapbar{flex:none; display:flex; flex-direction:column; gap:6px; padding:7px 10px 8px; border:1px solid var(--gold-line); border-radius:10px; background:linear-gradient(180deg, rgba(28,23,12,.95), rgba(9,12,18,.96)); box-shadow:inset 0 1px 0 rgba(242,210,122,.2), 0 0 22px rgba(212,175,55,.12)}
+  .sw-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0}
+  .sw-head .cap{color:var(--gold-l); font-size:8px; letter-spacing:.16em}
+  .sw-banner{font-size:12px; font-weight:800; color:var(--txt); letter-spacing:-.01em}
+  .sw-teams{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .sw-btn{height:28px; padding:0 12px; font-size:11.5px; font-weight:800}
+  .sw-btn.blue{background:linear-gradient(180deg, var(--blue-l) 0%, var(--blue) 60%, var(--blue-d) 100%); border-color:var(--blue-l); color:#04101f}
+  .sw-btn.red{background:linear-gradient(180deg, var(--red-l) 0%, var(--red) 60%, var(--red-d) 100%); border-color:var(--red-l); color:#fff}
+  .sw-btn.blue[aria-pressed="true"], .sw-btn.red[aria-pressed="true"]{background:rgba(9,12,19,.86); color:var(--gold-l); border-color:var(--gold-line)}
+  .sw-hint{flex:1; min-width:0; font-size:10px; font-weight:600; color:var(--mut); text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .sw-all{height:28px; padding:0 14px; font-size:11.5px}
+  .slot.pick.swap-edit{cursor:grab}
+  .slot.pick.swap-edit:hover{border-color:var(--gold-line)}
+  .slot.pick.swap-lock{opacity:.74; cursor:default}
+  .slot.pick.dragging{opacity:.38; border-style:dashed; border-color:var(--gold-l); transform:scale(.98)}
+  .slot.pick.dropok{border-color:var(--gold-l) !important; border-style:dashed; background:linear-gradient(90deg, rgba(212,175,55,.22), rgba(10,13,21,.9) 88%) !important; box-shadow:0 0 0 1px var(--gold-l), 0 0 18px var(--gold-glow) !important}
+  .slot.pick.swap-sel{border-color:var(--gold-l) !important; background:linear-gradient(90deg, rgba(212,175,55,.2), rgba(10,13,21,.9) 88%) !important; box-shadow:0 0 0 1px var(--gold-l), 0 0 18px var(--gold-glow) !important}
+  .slot.pick.swap-flash{animation:swapFlash .52s ease-out both}
+  @keyframes swapFlash{0%{box-shadow:0 0 0 2px #fff1c4, 0 0 28px var(--gold-glow); filter:brightness(1.55)}100%{box-shadow:0 0 0 0 transparent; filter:none}}
 
   /* ── 하단 20턴 타임라인: 골드 구분선 챔피언십 리본 트랙 ── */
   .timeline{position:relative; z-index:55; flex:none; height:66px; padding:6px 12px 8px; border-top:1px solid var(--line); background:linear-gradient(180deg, rgba(9,12,18,.5), rgba(7,9,14,.97))}
@@ -613,8 +659,9 @@
   .team-caprow .cap{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis}
   .rost-btn{flex:none; height:18px; padding:0 6px; border:1px solid var(--line); background:rgba(9,12,19,.86); color:var(--sub); font-size:9px; font-weight:800; letter-spacing:.02em; border-radius:4px; white-space:nowrap; transition:color .12s,border-color .12s,background .12s}
   .rost-btn:hover{color:var(--gold-l); border-color:var(--gold-line); background:var(--gold-bg)}
-  .slot.pick .pplayer{display:none; font-size:9.5px; font-weight:800; letter-spacing:.02em; color:var(--tcol-l); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2}
-  .slot.pick.has-player .pplayer{display:block}
+  .slot.pick .pplayer{display:block; font-size:13px; font-weight:800; letter-spacing:-.01em; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2}
+  .slot.pick .pplayer.ph{font-size:11.5px; font-weight:700}
+  .slot.pick.has-player .pplayer{color:#fff; text-shadow:0 0 12px var(--tcol-glow)}
 
   /* ── 매 턴 실시간 해설 1줄 티커 ── */
   .turn-live{flex:none; min-height:27px; display:flex; align-items:center; gap:7px; padding:2px 9px; border:1px solid var(--gold-line); border-radius:8px; background:linear-gradient(180deg, rgba(24,20,12,.92), rgba(9,11,16,.95)); box-shadow:inset 0 1px 0 rgba(242,210,122,.14); min-width:0}
@@ -737,10 +784,20 @@
     .roster-inner{padding:13px 11px 11px}
     .turn-live .tl-cap{display:none}
     .turn-live .tl-txt{font-size:11px}
-    .slot.pick{height:46px; gap:5px; padding:3px 4px}
+    .slot.pick{height:46px; gap:4px; padding:3px 4px}
     .slot.pick .pico{width:34px; height:34px}
-    .slot.pick .pname{font-size:11px}
-    .slot.pick .pnum{width:15px; font-size:8.5px}
+    .slot.pick .pname{font-size:9.5px}
+    .slot.pick .pplayer{font-size:11.5px}
+    .slot.pick .pplayer.ph{font-size:10px}
+    .slot.pick .pnum{width:27px}
+    .slot.pick .pnum .pen{font-size:5.5px}
+    .slot.pick .pnum .pko{font-size:9.5px}
+    .sw-hint{display:none}
+    .sw-banner{font-size:11px}
+    .rlane{grid-template-columns:30px minmax(0,1fr) 18px minmax(0,1fr); gap:4px; padding:3px 4px}
+    .rl-player{font-size:10.5px}
+    .rl-champ{font-size:10px}
+    .res-bans{grid-template-columns:1fr}
     .banrow{gap:3px}
     .cutin-card{height:min(500px, 54vh)}
     .cutin-name{font-size:21px}
@@ -890,6 +947,18 @@
           <span class="tl-txt" id="turnLiveTxt"></span>
           <span class="tl-state" id="turnLiveState">LIVE</span>
         </div>
+        <div class="swapbar" id="swapBar" hidden>
+          <div class="sw-head">
+            <span class="cap">FINAL PLACEMENT</span>
+            <span class="sw-banner" id="swapBanner">밴픽 종료 · 챔피언을 선수 위치로 드래그해 배치한 뒤 완료를 눌러 주세요</span>
+          </div>
+          <div class="sw-teams">
+            <button type="button" class="btn sw-btn blue" id="swapDoneBlue" aria-pressed="false">블루 배치 완료</button>
+            <button type="button" class="btn sw-btn red" id="swapDoneRed" aria-pressed="false">레드 배치 완료</button>
+            <span class="sw-hint" id="swapHint">탭 두 번으로도 자리를 바꿀 수 있습니다</span>
+            <button type="button" class="btn accent sw-all" id="swapDoneAll">전체 배치 완료</button>
+          </div>
+        </div>
         <div class="selbar" id="selBar" data-kind="ban">
           <div class="sel-info">
             <span class="cap">SELECTED CHAMPION</span>
@@ -923,6 +992,7 @@
           <div class="res-actions">
             <button type="button" class="btn sm" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>공유 링크 복사</button>
             <button type="button" class="btn sm" id="copyTextBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>결과 텍스트 복사</button>
+            <button type="button" class="btn sm" id="resEditBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>배치 수정</button>
             <button type="button" class="btn sm accent" id="nextSetBtn" hidden>다음 세트 (피어리스)</button>
           </div>
           <pre class="restext" id="resultText"></pre>
@@ -1069,6 +1139,7 @@ var TURN_SEC = 30;
 var CUTIN_MS = 1400;
 var TURN_TIMEOUT_MS = 4500;        /* 매 턴 실시간 해설(mode:turn) 타임아웃 — 넘으면 기존 로컬 해설로 조용히 폴백 */
 var ROSTER_POS = ['탑', '정글', '미드', '원딜', '서폿'];
+var ROSTER_EN = ['TOP', 'JGL', 'MID', 'ADC', 'SUP'];
 
 /* 챔피언 폴백 표 [DDragon id, 한국어 이름, key, 라인(0탑 1정글 2미드 3원딜 4서폿)] — DDragon 조회 실패 시에도 동작 */
 var CHAMPS_FALLBACK = [
@@ -2292,6 +2363,8 @@ function emptySet(){
     picks:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] },
     bans:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] },
     skips: emptySkips(),
+    lane:{ blue:[0,1,2,3,4], red:[0,1,2,3,4] },
+    lock:{ blue:false, red:false },
     winner:null
   };
 }
@@ -2307,6 +2380,125 @@ var CHAMPS = [], BY_ID = new Map(), VER = FALLBACK_VER;
 var filterRole = 'all', q = '';
 
 function curSet(){ return S.sets[S.cur]; }
+
+/* ══════════════ 최종 배치(스왑) 단계 — 밴픽 종료 후 챔피언을 선수 자리로 교환 ══════════════ */
+var swapSel = null;                      /* 탭-탭 교환용으로 고른 슬롯 {side, idx} */
+var dragCur = { side:null, idx:-1 };      /* 드래그 중인 슬롯 */
+var lastDropAt = 0;
+function ensureSwapState(st){
+  if (!st) return st;
+  if (!st.lane || typeof st.lane !== 'object') st.lane = { blue:[0,1,2,3,4], red:[0,1,2,3,4] };
+  ['blue','red'].forEach(function(side){ if (!Array.isArray(st.lane[side]) || st.lane[side].length !== 5) st.lane[side] = [0,1,2,3,4]; });
+  if (!st.lock || typeof st.lock !== 'object') st.lock = { blue:false, red:false };
+  return st;
+}
+function setLane(st, side){
+  var ln = st && st.lane && st.lane[side];
+  return (Array.isArray(ln) && ln.length === 5) ? ln : [0,1,2,3,4];
+}
+function teamLocked(st, side){ return !!(st && st.lock && st.lock[side]); }
+function isCompleteSet(st){
+  if (!st) return false;
+  for (var i=0;i<5;i++){ if (!st.picks.blue[i] || !st.picks.red[i]) return false; }
+  return true;
+}
+/* draft — 밴픽 진행 중 · swap — 20턴 종료 후 배치 편집 · confirmed — 양팀 확정 완료 */
+function swapPhase(){
+  if (!isComplete()) return 'draft';
+  var st = curSet();
+  return (teamLocked(st, 'blue') && teamLocked(st, 'red')) ? 'confirmed' : 'swap';
+}
+function teamEditable(side){ return swapPhase() === 'swap' && !teamLocked(curSet(), side); }
+function laneChamp(side, slot){
+  var st = curSet();
+  var ln = setLane(st, side);
+  var pi = (ln[slot] == null) ? slot : ln[slot];
+  return st.picks[side][pi] || null;
+}
+function doSwap(side, a, b){
+  if (!teamEditable(side)) return false;
+  if (a === b || a < 0 || a > 4 || b < 0 || b > 4) return false;
+  var st = ensureSwapState(curSet());
+  var ln = st.lane[side], t = ln[a]; ln[a] = ln[b]; ln[b] = t;
+  return true;
+}
+function clearDropHover(){
+  $$('.slot.pick.dropok, .slot.pick.dragging').forEach(function(el){ el.classList.remove('dropok'); el.classList.remove('dragging'); });
+}
+function flashSlots(side, idxs){
+  (idxs || []).forEach(function(idx){
+    var el = document.querySelector('.slot.pick[data-side="' + side + '"][data-idx="' + idx + '"]');
+    if (!el) return;
+    el.classList.remove('swap-flash');
+    void el.offsetWidth;
+    el.classList.add('swap-flash');
+    setTimeout(function(){ el.classList.remove('swap-flash'); }, 560);
+  });
+}
+function onConfirmPlacement(){
+  closeCutin();
+  var rc = $('#resultCard');
+  try { rc.scrollIntoView({behavior:'smooth', block:'nearest'}); } catch(e){}
+  toast('배치 확정 완료 — 최종 매치업이 확정되었습니다');
+  sfx('pick');
+}
+function setTeamLock(side, on){
+  var was = swapPhase();
+  if (was === 'draft') return false;
+  var st = ensureSwapState(curSet());
+  st.lock[side] = !!on;
+  swapSel = null;
+  var now = swapPhase();
+  renderAll();
+  if (now === 'confirmed' && was !== 'confirmed'){ onConfirmPlacement(); }
+  else if (now === 'swap' && was === 'confirmed'){ toast('배치를 다시 편집합니다'); sfx('click'); }
+  else {
+    var other = side === 'blue' ? 'red' : 'blue';
+    if (on && !teamLocked(st, other)) toast(sideLabel(side) + ' 배치를 확정했습니다 — 상대 팀을 기다리는 중입니다');
+    else if (on) toast(sideLabel(side) + ' 배치를 확정했습니다');
+    else toast(sideLabel(side) + ' 배치를 다시 편집합니다');
+    sfx('click');
+  }
+  return true;
+}
+function confirmAllLocks(){
+  if (swapPhase() === 'draft') return false;
+  if (swapPhase() === 'confirmed') return false;
+  var st = ensureSwapState(curSet());
+  st.lock.blue = true; st.lock.red = true;
+  swapSel = null;
+  renderAll();
+  onConfirmPlacement();
+  return true;
+}
+function resEdit(){
+  if (swapPhase() !== 'confirmed') return false;
+  var st = ensureSwapState(curSet());
+  st.lock.blue = false; st.lock.red = false;
+  swapSel = null;
+  renderAll();
+  toast('배치를 다시 편집합니다 — 챔피언을 드래그해 위치를 바꾸세요');
+  sfx('click');
+  return true;
+}
+function onSwapSlotClick(side, idx){
+  if (Date.now() - lastDropAt < 250) return;
+  if (swapPhase() !== 'swap') return;
+  if (!teamEditable(side)){
+    toast(sideLabel(side) + ' 배치는 확정되었습니다 — 수정을 누르고 다시 배치하세요');
+    return;
+  }
+  if (!swapSel){ swapSel = {side:side, idx:idx}; sfx('click'); renderAll(); return; }
+  if (swapSel.side !== side){ swapSel = {side:side, idx:idx}; sfx('click'); renderAll(); return; }
+  if (swapSel.idx === idx){ swapSel = null; sfx('click'); renderAll(); return; }
+  var from = swapSel.idx;
+  swapSel = null;
+  doSwap(side, from, idx);
+  sfx('pick');
+  renderAll();
+  flashSlots(side, [from, idx]);
+  toast(sideLabel(side) + ' ' + ROSTER_POS[from] + ' · ' + ROSTER_POS[idx] + ' 자리를 교환했습니다');
+}
 
 /* ══════════════════ 5인 로스터 (블루·레드 × 탑·정글·미드·원딜·서폿) ══════════════════ */
 var CLAN = { loaded: false, loading: false, error: false, list: [], byKey: {} };
@@ -2740,6 +2932,12 @@ function encodeState(){
       if (st.skips.blue.some(Boolean) || st.skips.red.some(Boolean)){
         o.k = [st.skips.blue.map(function(x){ return x ? 1 : 0; }), st.skips.red.map(function(x){ return x ? 1 : 0; })];
       }
+      if (st.lane && (st.lane.blue.join(',') !== '0,1,2,3,4' || st.lane.red.join(',') !== '0,1,2,3,4')){
+        o.ln = [st.lane.blue.slice(), st.lane.red.slice()];
+      }
+      if (st.lock && (st.lock.blue || st.lock.red)){
+        o.lk = [st.lock.blue ? 1 : 0, st.lock.red ? 1 : 0];
+      }
       return o;
     })
   };
@@ -2779,6 +2977,18 @@ function decodeState(enc){
         for (var j=0;j<5;j++){ if (kk[j] && !set.bans[side][j]) set.skips[side][j] = true; }
       }
     });
+    if (Array.isArray(st.ln)){
+      ['blue', 'red'].forEach(function(side, si){
+        var arr = st.ln[si];
+        if (!Array.isArray(arr) || arr.length !== 5) return;
+        var perm = arr.map(function(x){ return parseInt(x, 10); });
+        var sorted = perm.slice().sort(function(a, b){ return a - b; });
+        if (sorted.join(',') === '0,1,2,3,4') set.lane[side] = perm;
+      });
+    }
+    if (Array.isArray(st.lk) && isCompleteSet(set)){
+      set.lock.blue = !!st.lk[0]; set.lock.red = !!st.lk[1];
+    }
     set.winner = (st.w === 'blue' || st.w === 'red') ? st.w : null;
     return set;
   });
@@ -2809,6 +3019,7 @@ function restoreFromHash(){
     S.mode = d.mode; S.bo = d.bo; S.cur = d.cur; S.free = d.free;
     S.teams = d.teams; S.sets = d.sets; S.sel = null; S.preview = null;
     S.roster = d.roster || emptyRoster();
+    swapSel = null;
     hist = [];
     var st = curSet();
     SEQ.forEach(function(t){
@@ -2865,7 +3076,7 @@ function teamHTML(side){
   html += '</div>';
   html += '<div class="picklist">';
   for (var j=0;j<5;j++){
-    html += '<div class="slot pick" data-side="' + side + '" data-type="pick" data-idx="' + j + '" role="button" tabindex="0" aria-label="' + nm + '팀 픽 ' + (j+1) + '"><span class="pnum">P' + (j+1) + '</span><span class="pmeta"><span class="pname">—</span><span class="pplayer"></span><span class="pstat">선택 중...</span></span><span class="pico"><img alt="" width="42" height="42" /></span></div>';
+    html += '<div class="slot pick" data-side="' + side + '" data-type="pick" data-idx="' + j + '" role="button" tabindex="0" aria-label="' + nm + '팀 ' + ROSTER_POS[j] + ' 슬롯"><span class="pnum"><i class="pen">' + ROSTER_EN[j] + '</i><b class="pko">' + ROSTER_POS[j] + '</b></span><span class="pmeta"><span class="pplayer"></span><span class="pname">—</span><span class="pstat">선택 중...</span></span><span class="pico"><img alt="" width="42" height="42" /></span></div>';
   }
   html += '</div>';
   html += '<div class="team-foot"><span class="locknote" id="' + side + 'LockNote"></span></div>';
@@ -2916,12 +3127,15 @@ function renderTeams(){
 
 function syncSlots(){
   var st = curSet();
+  var ph = swapPhase();
   var active = (!S.free && !isComplete()) ? SEQ[nextTurnIndex()] : null;
   ['blue','red'].forEach(function(side){
+    var lockedTeam = teamLocked(st, side);
+    var editable = (ph === 'swap') && !lockedTeam;
     for (var i=0;i<5;i++){
       var p = document.querySelector('.slot.pick[data-side="' + side + '"][data-idx="' + i + '"]');
       if (!p) continue;
-      var id = st.picks[side][i];
+      var id = (ph === 'draft') ? st.picks[side][i] : laneChamp(side, i);
       p.classList.toggle('filled', !!id);
       p.classList.toggle('active', !!active && active.k === 'pick' && active.s === side && active.i === i);
       p.classList.toggle('sel', !!S.sel && S.sel.side === side && S.sel.type === 'pick' && S.sel.idx === i);
@@ -2929,20 +3143,33 @@ function syncSlots(){
       var re = S.roster[side][i];
       var plEl = p.querySelector('.pplayer');
       var plName = (re && re.name) ? re.name : '';
-      if (plEl) plEl.textContent = plName;
+      if (plEl){
+        var ptxt = plName || ROSTER_POS[i];
+        if (plEl.textContent !== ptxt) plEl.textContent = ptxt;
+        plEl.classList.toggle('ph', !plName);
+      }
       p.classList.toggle('has-player', !!plName);
+      p.classList.toggle('swap-edit', editable);
+      p.classList.toggle('swap-lock', ph === 'swap' && lockedTeam);
+      p.classList.toggle('swap-sel', editable && !!swapSel && swapSel.side === side && swapSel.idx === i);
+      if (editable){
+        if (p.getAttribute('draggable') !== 'true') p.setAttribute('draggable', 'true');
+        if (!p.getAttribute('data-role')) p.setAttribute('data-role', ROSTER_POS[i]);
+      } else if (p.hasAttribute('draggable')) p.removeAttribute('draggable');
+      if (!p.getAttribute('data-role')) p.setAttribute('data-role', ROSTER_POS[i]);
+      var who = SIDE_KO[side] + '팀 ' + ROSTER_POS[i] + (plName ? ' ' + plName : '');
       if (id){
         var url = champImg(id);
         if (img.getAttribute('src') !== url){ img.setAttribute('src', url); pico.classList.remove('noimg'); }
         nmEl.textContent = nameOf(id);
         p.title = nameOf(id);
-        p.setAttribute('aria-label', SIDE_KO[side] + '팀 픽 ' + (i+1) + ' ' + nameOf(id));
+        p.setAttribute('aria-label', who + ' ' + nameOf(id));
       } else {
         if (img.hasAttribute('src')) img.removeAttribute('src');
         pico.classList.remove('noimg');
         nmEl.textContent = '—';
         p.removeAttribute('title');
-        p.setAttribute('aria-label', SIDE_KO[side] + '팀 픽 ' + (i+1) + ' 비어 있음');
+        p.setAttribute('aria-label', who + ' 비어 있음');
       }
     }
     for (var j=0;j<5;j++){
@@ -3067,18 +3294,51 @@ function renderSelBar(){
   sel.classList.toggle('has-sel', !!pv);
 }
 
+function syncPhaseUI(){
+  var ph = swapPhase();
+  var st = curSet();
+  var app = $('#app'); if (app) app.setAttribute('data-phase', ph);
+  var sb = $('#selBar'); if (sb) sb.hidden = (ph !== 'draft');
+  var sw = $('#swapBar'); if (sw) sw.hidden = (ph !== 'swap');
+  var b = $('#swapDoneBlue'), r = $('#swapDoneRed');
+  if (b){
+    var bl = teamLocked(st, 'blue');
+    b.textContent = bl ? '블루 수정' : '블루 배치 완료';
+    b.setAttribute('aria-pressed', bl ? 'true' : 'false');
+  }
+  if (r){
+    var rl = teamLocked(st, 'red');
+    r.textContent = rl ? '레드 수정' : '레드 배치 완료';
+    r.setAttribute('aria-pressed', rl ? 'true' : 'false');
+  }
+  var hint = $('#swapHint');
+  if (hint) hint.textContent = '챔피언을 같은 팀 선수 자리로 드래그 · 탭 두 번으로도 교환';
+}
+
 function renderStatus(){
   var st = curSet(), complete = isComplete();
+  var ph = swapPhase();
   var tb = $('#timerBox');
   tb.hidden = S.free;
   var turnSide = null;
   var ti = nextTurnIndex();
-  if (S.free){
+  if (complete){
+    $('#turnLabel').textContent = '20 / 20';
+    if (ph === 'confirmed'){
+      $('#phaseLabel').textContent = '배치 확정';
+      $('#turnNow').innerHTML = '최종 배치 확정 완료';
+      $('#turnCap').textContent = 'DRAFT CONFIRMED';
+    } else {
+      $('#phaseLabel').textContent = '최종 배치';
+      $('#turnNow').innerHTML = '챔피언을 선수 위치로 배치하세요';
+      $('#turnCap').textContent = 'FINAL PLACEMENT';
+      if (S.free && swapSel) turnSide = swapSel.side;
+    }
+  } else if (S.free){
     var pn = st.picks.blue.filter(Boolean).length + st.picks.red.filter(Boolean).length;
     $('#phaseLabel').textContent = '자유 배치';
     $('#turnLabel').textContent = '픽 ' + pn + ' / 10';
-    if (complete) $('#turnNow').innerHTML = '픽이 모두 채워졌습니다';
-    else if (S.sel) $('#turnNow').innerHTML = '<i class="dot ' + S.sel.side + '"></i>' + esc(sideLabel(S.sel.side)) + ' ' + (S.sel.type === 'pick' ? '픽' : '밴') + ' ' + (S.sel.idx + 1) + ' 자리 선택됨';
+    if (S.sel) $('#turnNow').innerHTML = '<i class="dot ' + S.sel.side + '"></i>' + esc(sideLabel(S.sel.side)) + ' ' + (S.sel.type === 'pick' ? '픽' : '밴') + ' ' + (S.sel.idx + 1) + ' 자리 선택됨';
     else $('#turnNow').innerHTML = '빈 칸을 고르거나 챔피언을 클릭하세요';
     if (S.sel){
       turnSide = S.sel.side;
@@ -3086,17 +3346,12 @@ function renderStatus(){
     } else {
       $('#turnCap').textContent = 'FREE PLACEMENT';
     }
-  } else if (complete){
-    $('#phaseLabel').textContent = PHASES[3];
-    $('#turnLabel').textContent = '20 / 20';
-    $('#turnNow').innerHTML = '드래프트 완료';
-    $('#turnCap').textContent = 'DRAFT COMPLETE';
   } else {
     var t = SEQ[ti];
     $('#phaseLabel').textContent = phaseOf(ti);
     $('#turnLabel').textContent = (ti + 1) + ' / 20';
     var ord = t.i + 1;
-    $('#turnNow').innerHTML = '<i class="dot ' + t.s + '"></i>' + esc(sideLabel(t.s)) + ' ' + ord + (t.k === 'ban' ? '밴' : '픽') + ' 차례';
+    $('#turnNow').innerHTML = '<i class="dot ' + t.s + '"></i>' + esc(sideLabel(t.s)) + ' ' + ord + (t.k === 'ban' ? '밴' : '픽') + ' 차례' + (t.k === 'pick' ? ' · ' + ROSTER_POS[t.i] + ' 자리' : '');
     $('#turnCap').textContent = SIDE_EN[t.s] + ' · ' + (t.k === 'ban' ? 'BAN ' : 'PICK ') + pad2(ord);
     turnSide = t.s;
   }
@@ -3104,6 +3359,7 @@ function renderStatus(){
   bgmPhaseCheck((S.free || complete) ? null : (ti < 16 ? Math.floor(ti / 6) : 3));
   var deck = $('#deck');
   if (deck) deck.classList.toggle('free', S.free);
+  syncPhaseUI();
   renderSelBar();
   var undo = $('#undoBtn');
   undo.disabled = (hist.length === 0 && !st.winner);
@@ -3111,20 +3367,39 @@ function renderStatus(){
   renderTimer();
 }
 
-function resColHTML(side){
-  var st = curSet(), t = S.teams[side];
-  var picks = st.picks[side].map(function(id){
-    return id ? '<span class="rpick"><img src="' + esc(champImg(id)) + '" alt="" /><span>' + esc(nameOf(id)) + '</span></span>' : '<span class="rpick empty">—</span>';
-  }).join('');
-  var bans = st.bans[side].map(function(id, i){
-    if (id) return '<span class="rban" title="' + esc(nameOf(id)) + '"><img src="' + esc(champImg(id)) + '" alt="' + esc(nameOf(id)) + '" /></span>';
-    if (st.skips[side][i]) return '<span class="rban empty" title="밴 없음">—</span>';
-    return '<span class="rban empty"></span>';
-  }).join('');
-  return '<div class="res-col ' + side + '">'
-    + '<div class="rc-head"><span class="rc-name">' + esc(sideLabel(side)) + '</span><span class="rc-side">' + SIDE_KO[side] + '</span></div>'
-    + '<div class="rc-line"><span class="rc-lbl">밴</span><div class="rc-bans">' + bans + '</div></div>'
-    + '<div class="rc-picks">' + picks + '</div></div>';
+function resLanesHTML(){
+  var st = curSet(), html = '';
+  for (var i=0;i<5;i++){
+    var bid = laneChamp('blue', i), rid = laneChamp('red', i);
+    var be = S.roster.blue[i], re = S.roster.red[i];
+    var bn = (be && be.name) ? be.name : '';
+    var rn = (re && re.name) ? re.name : '';
+    html += '<div class="rlane" data-lane="' + i + '">'
+      + '<span class="rl-pos"><i>' + ROSTER_EN[i] + '</i><b>' + ROSTER_POS[i] + '</b></span>'
+      + '<span class="rl-side blue">'
+      +   '<span class="rl-player' + (bn ? '' : ' ph') + '">' + esc(bn || '—') + '</span>'
+      +   '<span class="rl-champ">' + (bid ? '<img src="' + esc(champImg(bid)) + '" alt="" />' : '') + '<span>' + esc(bid ? nameOf(bid) : '—') + '</span></span>'
+      + '</span>'
+      + '<span class="rl-vs" aria-hidden="true">VS</span>'
+      + '<span class="rl-side red">'
+      +   '<span class="rl-champ">' + (rid ? '<img src="' + esc(champImg(rid)) + '" alt="" />' : '') + '<span>' + esc(rid ? nameOf(rid) : '—') + '</span></span>'
+      +   '<span class="rl-player' + (rn ? '' : ' ph') + '">' + esc(rn || '—') + '</span>'
+      + '</span>'
+      + '</div>';
+  }
+  return '<div class="res-lanes" aria-label="라인별 최종 매치업">' + html + '</div>';
+}
+function resBansHTML(){
+  var st = curSet();
+  function row(side){
+    var bans = st.bans[side].map(function(id, i){
+      if (id) return '<span class="rban" title="' + esc(nameOf(id)) + '"><img src="' + esc(champImg(id)) + '" alt="' + esc(nameOf(id)) + '" /></span>';
+      if (st.skips[side][i]) return '<span class="rban empty" title="밴 없음">—</span>';
+      return '<span class="rban empty"></span>';
+    }).join('');
+    return '<div class="res-banrow ' + side + '"><span class="rc-lbl">' + esc(sideLabel(side)) + ' 밴</span><div class="rc-bans">' + bans + '</div></div>';
+  }
+  return '<div class="res-bans">' + row('blue') + row('red') + '</div>';
 }
 
 function buildResultText(){
@@ -3138,6 +3413,12 @@ function buildResultText(){
     out.push(sideLabel(side) + ' (' + SIDE_KO[side] + ')');
     out.push('  밴: ' + st.bans[side].map(function(id, i){ return id ? nameOf(id) : (st.skips[side][i] ? '밴 없음' : '—'); }).join(' · '));
     out.push('  픽: ' + st.picks[side].map(function(id){ return id ? nameOf(id) : '—'; }).join(' · '));
+    for (var i=0;i<5;i++){
+      var re = S.roster[side][i];
+      var pn = (re && re.name) ? re.name : ROSTER_POS[i];
+      var cid = laneChamp(side, i);
+      out.push('  ' + ROSTER_POS[i] + ' — ' + pn + ': ' + (cid ? nameOf(cid) : '—'));
+    }
   });
   var anyWin = false;
   S.sets.slice(0, S.cur + 1).forEach(function(s){ if (s.winner) anyWin = true; });
@@ -3152,15 +3433,16 @@ function buildResultText(){
 
 function renderResult(){
   var st = curSet(), complete = isComplete(), card = $('#resultCard');
-  card.hidden = !complete;
-  if (!complete) return;
+  var show = complete && swapPhase() === 'confirmed';
+  card.hidden = !show;
+  if (!show) return;
   var over = seriesOver();
   var lead = S.teams.blue.score >= S.teams.red.score ? 'blue' : 'red';
   $('#resTitle').textContent = over ? ('시리즈 종료 — ' + sideLabel(lead) + ' 승리')
-    : (seriesMode() ? (st.winner ? '세트 ' + (S.cur + 1) + ' 결과' : '드래프트 완료') : '드래프트 완료');
-  $('#resSub').textContent = S.mode === 'fearless' ? ('하드 피어리스 · Bo' + S.bo + ' · 세트 ' + (S.cur + 1)) : '일반 드래프트 · Bo1';
+    : (seriesMode() ? (st.winner ? '세트 ' + (S.cur + 1) + ' 결과' : '드래프트 최종 확정') : '드래프트 최종 확정');
+  $('#resSub').textContent = (S.mode === 'fearless' ? ('하드 피어리스 · Bo' + S.bo + ' · 세트 ' + (S.cur + 1)) : '일반 드래프트 · Bo1') + ' · 최종 확정';
   $('#resScore').innerHTML = '<b class="bt">' + esc(sideLabel('blue')) + '</b> <span>' + S.teams.blue.score + '</span> : <span>' + S.teams.red.score + '</span> <b class="rt">' + esc(sideLabel('red')) + '</b>';
-  $('#resCols').innerHTML = resColHTML('blue') + resColHTML('red');
+  $('#resCols').innerHTML = resLanesHTML() + resBansHTML();
   var rows = [];
   S.sets.slice(0, S.cur + 1).forEach(function(s, i){
     if (s.winner) rows.push('<span class="setrec"><b>세트 ' + (i + 1) + '</b><span class="dot ' + s.winner + '"></span>' + esc(sideLabel(s.winner)) + ' 승리</span>');
@@ -3411,18 +3693,23 @@ function skipBan(){
 function onComplete(){
   timerPause();
   timer.over = false;
-  renderStatus();
-  var rc = $('#resultCard');
-  try { rc.scrollIntoView({behavior:'smooth', block:'nearest'}); } catch(e){}
-  if (seriesMode() && !seriesOver()) toast('드래프트 완료 — 세트 승리 팀을 선택하세요');
-  else if (seriesOver()) toast('시리즈 종료');
-  else toast('드래프트 완료');
+  var st = ensureSwapState(curSet());
+  st.lane = { blue:[0,1,2,3,4], red:[0,1,2,3,4] };
+  st.lock = { blue:false, red:false };
+  swapSel = null; S.sel = null; S.preview = null;
+  dragCur.side = null; dragCur.idx = -1;
+  renderAll();
+  toast('밴픽 종료 — 챔피언을 선수 위치로 드래그해 배치하세요');
   castSay('done');
 }
 
 function undo(){
   closeCutin();
   var st = curSet();
+  ensureSwapState(st);
+  st.lane = { blue:[0,1,2,3,4], red:[0,1,2,3,4] };
+  st.lock = { blue:false, red:false };
+  swapSel = null;
   if (st.winner){
     S.teams[st.winner].score = Math.max(0, S.teams[st.winner].score - 1);
     st.winner = null;
@@ -3449,7 +3736,7 @@ function resetSet(){
     S.teams[st.winner].score = Math.max(0, S.teams[st.winner].score - 1);
   }
   S.sets[S.cur] = emptySet();
-  hist = []; S.sel = null; S.preview = null;
+  hist = []; S.sel = null; S.preview = null; swapSel = null;
   timerReset(timer.on && !S.free && !isComplete());
   renderAll();
   toast('현재 세트를 초기화했습니다');
@@ -3461,7 +3748,7 @@ function startOver(silent){
   castCommentaryDrop();
   S.cur = 0; S.sets = [emptySet()];
   S.teams.blue.score = 0; S.teams.red.score = 0;
-  hist = []; S.sel = null; S.preview = null;
+  hist = []; S.sel = null; S.preview = null; swapSel = null;
   timerReset(timer.on && !S.free);
   renderAll();
   if (!silent) toast('처음부터 다시 시작합니다');
@@ -3476,11 +3763,15 @@ function swapSides(){
     var bp = st.picks.blue; st.picks.blue = st.picks.red; st.picks.red = bp;
     var bb = st.bans.blue; st.bans.blue = st.bans.red; st.bans.red = bb;
     var bk = st.skips.blue; st.skips.blue = st.skips.red; st.skips.red = bk;
+    ensureSwapState(st);
+    var bl = st.lane.blue; st.lane.blue = st.lane.red; st.lane.red = bl;
+    var bk2 = st.lock.blue; st.lock.blue = st.lock.red; st.lock.red = bk2;
     if (st.winner === 'blue') st.winner = 'red';
     else if (st.winner === 'red') st.winner = 'blue';
   });
   hist = hist.map(function(h){ return {side: h.side === 'blue' ? 'red' : 'blue', type:h.type, idx:h.idx, skip:h.skip}; });
   if (S.sel) S.sel = {side: S.sel.side === 'blue' ? 'red' : 'blue', type:S.sel.type, idx:S.sel.idx};
+  swapSel = null;
   renderAll();
   toast('진영을 바꿨습니다 (블루 / 레드)');
 }
@@ -3553,7 +3844,7 @@ function nextSet(){
   castCommentaryDrop();
   S.sets.push(emptySet());
   S.cur++;
-  hist = []; S.sel = null; S.preview = null;
+  hist = []; S.sel = null; S.preview = null; swapSel = null;
   timerReset(timer.on && !S.free);
   renderAll();
   toast('세트 ' + (S.cur + 1) + ' 시작 — 이전 세트 픽 ' + lockedSet().size + '명이 잠겼습니다');
@@ -3561,8 +3852,12 @@ function nextSet(){
 }
 
 function onSlotClick(el){
-  if (!S.free) return;
   var side = el.dataset.side, type = el.dataset.type, idx = +el.dataset.idx;
+  if (type === 'pick' && (swapPhase() === 'swap' || swapPhase() === 'confirmed')){
+    if (swapPhase() === 'swap') onSwapSlotClick(side, idx);
+    return;
+  }
+  if (!S.free) return;
   var arr = (type === 'pick' ? curSet().picks : curSet().bans)[side];
   if (arr[idx]){
     arr[idx] = null;
@@ -3648,6 +3943,10 @@ document.addEventListener('click', function(e){
   if (t.closest('#timerResetBtn')){ timerReset(timer.on && !S.free && !isComplete()); renderStatus(); return; }
   if (t.closest('#timerBtn')){ toggleTimerOn(); return; }
   var sc = t.closest('.scbtn'); if (sc){ setScore(sc.dataset.score, +sc.dataset.d); return; }
+  if (t.closest('#swapDoneBlue')){ setTeamLock('blue', !teamLocked(curSet(), 'blue')); return; }
+  if (t.closest('#swapDoneRed')){ setTeamLock('red', !teamLocked(curSet(), 'red')); return; }
+  if (t.closest('#swapDoneAll')){ confirmAllLocks(); return; }
+  if (t.closest('#resEditBtn')){ resEdit(); return; }
   var slot = t.closest('.slot'); if (slot){ onSlotClick(slot); return; }
   var champ = t.closest('.champ'); if (champ){ placeChamp(champ.dataset.champ); return; }
   var chip = t.closest('#roleChips .chip'); if (chip){ filterRole = chip.dataset.role; renderChips(); applyFilter(); return; }
@@ -3657,6 +3956,60 @@ document.addEventListener('click', function(e){
   if (t.closest('#nextSetBtn')){ if (!t.closest('#nextSetBtn').disabled) nextSet(); return; }
   if (t.closest('#shareBtn')){ copyShare(); return; }
   if (t.closest('#copyTextBtn')){ copyResultText(); return; }
+});
+
+/* ── 최종 배치 드래그앤드롭 — 같은 팀 슬롯 안에서만 교환 허용 (타 팀 드롭 차단) ── */
+document.addEventListener('dragstart', function(e){
+  var p = e.target && e.target.closest && e.target.closest('.slot.pick');
+  if (!p) return;
+  var side = p.dataset.side, idx = +p.dataset.idx;
+  if (!teamEditable(side)){ e.preventDefault(); return; }
+  dragCur.side = side; dragCur.idx = idx;
+  swapSel = null;
+  try {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', side + ':' + idx);
+  } catch(err){}
+  clearDropHover();
+  p.classList.add('dragging');
+  renderAll();
+});
+document.addEventListener('dragover', function(e){
+  var p = e.target && e.target.closest && e.target.closest('.slot.pick');
+  if (!p || dragCur.side == null) return;
+  var side = p.dataset.side, idx = +p.dataset.idx;
+  if (side !== dragCur.side || idx === dragCur.idx || !teamEditable(side)) return;   /* 타 팀·같은 자리·확정된 팀 → 드롭 불가 */
+  e.preventDefault();
+  try { e.dataTransfer.dropEffect = 'move'; } catch(err){}
+  if (!p.classList.contains('dropok')){
+    $$('.slot.pick.dropok').forEach(function(x){ if (x !== p) x.classList.remove('dropok'); });
+    p.classList.add('dropok');
+  }
+});
+document.addEventListener('dragleave', function(e){
+  var p = e.target && e.target.closest && e.target.closest('.slot.pick');
+  if (p) p.classList.remove('dropok');
+});
+document.addEventListener('drop', function(e){
+  var p = e.target && e.target.closest && e.target.closest('.slot.pick');
+  if (!p || dragCur.side == null) return;
+  var side = p.dataset.side, idx = +p.dataset.idx;
+  if (side !== dragCur.side || !teamEditable(side)){ lastDropAt = Date.now(); clearDropHover(); dragCur.side = null; dragCur.idx = -1; return; }
+  e.preventDefault();
+  var from = dragCur.idx;
+  dragCur.side = null; dragCur.idx = -1;
+  lastDropAt = Date.now();
+  clearDropHover();
+  if (from === idx){ renderAll(); return; }
+  doSwap(side, from, idx);
+  sfx('pick');
+  renderAll();
+  flashSlots(side, [from, idx]);
+  toast(sideLabel(side) + ' ' + ROSTER_POS[from] + ' · ' + ROSTER_POS[idx] + ' 자리를 교환했습니다');
+});
+document.addEventListener('dragend', function(){
+  dragCur.side = null; dragCur.idx = -1;
+  clearDropHover();
 });
 
 document.addEventListener('mouseover', function(e){
@@ -3864,6 +4217,20 @@ window.addEventListener('hashchange', function(){
       match: rosterMatch,
       mostFor: playerRoster,
       parseMost: parseMost
+    },
+    placement: {
+      phase: swapPhase,
+      lane: function(side){ return setLane(curSet(), side).slice(); },
+      champAt: laneChamp,
+      editable: teamEditable,
+      locked: function(side){ return teamLocked(curSet(), side); },
+      pending: function(){ return swapSel ? { side: swapSel.side, idx: swapSel.idx } : null; },
+      swap: function(side, a, b){ var ok2 = doSwap(side, a, b); if (ok2) renderAll(); return ok2; },
+      select: function(side, idx){ onSwapSlotClick(side, idx); },
+      done: function(side, on){ return setTeamLock(side, on !== false); },
+      confirmAll: function(){ return confirmAllLocks(); },
+      edit: function(){ return resEdit(); },
+      banner: function(){ var el = document.querySelector('#swapBanner'); return el ? el.textContent : ''; }
     },
     cutin: { visible: function(){ return isCutinOpen(); }, current: function(){ return cutinCur; }, close: closeCutin, duration: CUTIN_MS },
     lobby: { open: openLobby, close: closeLobby, isOpen: function(){ var lb = $('#lobby'); return !!(lb && !lb.hidden); } }
