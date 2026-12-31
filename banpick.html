@@ -384,56 +384,68 @@
   .champ.used:hover .cface, .champ.locked:hover .cface{border-color:rgba(212,175,55,.16)}
   .champ.used .cname, .champ.locked .cname{color:var(--mut)}
 
-  /* ── 결과 카드: 골드 프레임 모달 ── */
+  /* ── 결과 카드: LCK 결승 스테이지 — 풀스크린 2열 × 5단 스플래시 배너 확정 화면 ── */
   .result{
-    position:fixed; left:50%; top:116px; transform:translateX(-50%); z-index:60; width:min(760px, calc(100vw - 24px)); max-height:calc(100vh - 200px); overflow:auto;
-    background:radial-gradient(620px 130px at 50% 0%, rgba(212,175,55,.16), transparent 70%), linear-gradient(180deg, rgba(17,22,34,.985), rgba(8,11,17,.985));
-    border:1px solid var(--gold-line); border-radius:14px; padding:14px 16px 15px;
-    box-shadow:0 0 0 1px rgba(212,175,55,.26), inset 0 0 0 1px rgba(242,210,122,.08), 0 24px 70px rgba(0,0,0,.66), 0 0 54px rgba(212,175,55,.12);
+    position:fixed; inset:0; z-index:60; width:auto; height:auto; max-height:none; overflow:auto;
+    padding:116px 20px 12px;
+    background:
+      radial-gradient(1000px 420px at 50% -10%, rgba(212,175,55,.18), transparent 64%),
+      radial-gradient(700px 560px at 2% 108%, rgba(42,123,228,.20), transparent 68%),
+      radial-gradient(700px 560px at 98% 108%, rgba(217,70,70,.18), transparent 68%),
+      linear-gradient(180deg, rgba(8,11,18,.985), rgba(4,6,10,.985));
+    border:none; border-radius:0; box-shadow:none;
     scrollbar-width:thin;
   }
-  .result::before{content:''; position:absolute; left:22px; right:22px; top:0; height:2px; pointer-events:none; background:linear-gradient(90deg, transparent, var(--gold-l) 28%, #fff1c4 50%, var(--gold-l) 72%, transparent)}
-  .res-head{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
+  .result-inner{position:relative; width:min(1480px, 100%); margin:0 auto; display:flex; flex-direction:column; gap:8px; --bb-h:clamp(104px, 13.2vh, 130px)}
+  .result-inner::before{content:''; position:absolute; left:0; right:0; top:-8px; height:2px; pointer-events:none;
+    background:linear-gradient(90deg, transparent, var(--blue) 14%, var(--gold-l) 50%, var(--red) 86%, transparent)}
+  .res-top{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap}
+  .res-head{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; min-width:0}
   .res-head .cap{color:var(--gold-l)}
   .res-head h2{margin:0; font-size:17px; font-weight:900; letter-spacing:-.01em}
   .res-sub{font-size:11px; font-weight:600; color:var(--mut)}
-  .res-score{margin-top:4px; font-size:13px; font-weight:700; color:var(--sub); display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .res-score{font-size:12px; font-weight:700; color:var(--sub); display:flex; align-items:center; gap:7px; flex-wrap:wrap}
   .res-score .bt{color:var(--blue-l)}
   .res-score .rt{color:var(--red-l)}
-  .res-score span{font-variant-numeric:tabular-nums; color:var(--txt)}
-  .res-cols{display:block; margin-top:9px}
-  .res-col{background:linear-gradient(180deg, rgba(15,20,32,.9), rgba(8,11,17,.9)); border:1px solid var(--line); border-radius:8px; padding:8px 9px; min-width:0}
-  .res-col.blue{border-left:3px solid var(--blue)}
-  .res-col.red{border-left:3px solid var(--red)}
-  .rc-head{display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:12px; font-weight:800; margin-bottom:6px}
-  .rc-head .rc-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  .rc-head .rc-side{font-family:var(--mono); font-size:9px; font-weight:700; color:var(--gold); flex:none}
-  .rc-line{display:flex; align-items:center; gap:6px; margin-bottom:6px}
-  .rc-lbl{flex:none; font-size:9.5px; font-weight:800; color:var(--gold); width:14px}
-  .rc-bans{display:flex; gap:3px; flex-wrap:wrap}
-  .rban{width:22px; height:22px; border-radius:5px; overflow:hidden; background:#070a10; border:1px solid var(--line); display:block; position:relative}
+  .res-score span{font-family:var(--mono); font-size:17px; font-weight:900; font-variant-numeric:tabular-nums; color:var(--txt)}
+  .res-teamhead{display:grid; grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr); align-items:center; gap:0}
+  .rth-side{display:flex; align-items:center; gap:12px; min-width:0}
+  .rth-side.blue{justify-content:flex-start}
+  .rth-side.red{justify-content:flex-end}
+  .rth-id{display:flex; flex-direction:column; gap:1px; min-width:0}
+  .rth-side.blue .rth-id{align-items:flex-start}
+  .rth-side.red .rth-id{align-items:flex-end}
+  .rth-tag{font-family:var(--mono); font-size:8px; font-weight:800; letter-spacing:.18em; color:var(--mut)}
+  .rth-name{font-size:clamp(16px, 1.45vw, 22px); font-weight:900; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+  .rth-side.blue .rth-name{color:var(--blue-l)}
+  .rth-side.red .rth-name{color:var(--red-l)}
+  .rth-bans{display:flex; gap:4px; flex:none}
+  .rth-bans .rban{width:26px; height:26px; border-radius:5px}
+  .rth-vs{display:flex; align-items:center; justify-content:center; min-width:0}
+  .rth-vs::before{content:''; width:9px; height:9px; transform:rotate(45deg); background:linear-gradient(135deg, var(--gold-l), var(--gold-d)); box-shadow:0 0 10px var(--gold-glow)}
+  .rban{width:22px; height:22px; border-radius:5px; overflow:hidden; background:#070a10; border:1px solid var(--line); display:block; position:relative; flex:none}
   .rban.empty{border-style:dashed; border-color:rgba(212,175,55,.22)}
   .rban img{width:100%; height:100%; object-fit:cover; display:block; filter:grayscale(1) brightness(.72)}
   .rban:not(.empty)::after{content:''; position:absolute; inset:0; background:linear-gradient(135deg, transparent 45%, rgba(217,70,70,.9) 45% 53%, transparent 53%), linear-gradient(45deg, transparent 45%, rgba(217,70,70,.9) 45% 53%, transparent 53%)}
-  .rc-picks{display:flex; flex-wrap:wrap; gap:4px}
-  .rpick{display:inline-flex; align-items:center; gap:4px; background:rgba(13,18,29,.9); border:1px solid var(--line); border-radius:6px; padding:2px 6px 2px 2px; font-size:11px; font-weight:600; max-width:100%; min-width:0}
-  .rpick img{width:20px; height:20px; border-radius:4px; display:block; flex:none}
-  .rpick span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  .rpick.empty{color:var(--mut); padding:2px 8px}
-  .res-sets{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px 12px; font-size:11px; color:var(--sub)}
+  .res-cols{display:flex; flex-direction:column; gap:6px; min-width:0}
+  .res-sets{display:flex; flex-wrap:wrap; gap:6px 12px; font-size:11px; color:var(--sub); justify-content:center}
   .setrec{display:inline-flex; align-items:center; gap:5px}
   .setrec b{color:var(--gold); font-weight:700}
-  .res-winner{display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:10px}
+  .res-winner{display:flex; align-items:center; justify-content:center; gap:7px; flex-wrap:wrap}
   .res-winner .lbl{font-size:11px; font-weight:700; color:var(--sub)}
   .wbtn{border:1px solid var(--line); background:rgba(9,12,19,.86); color:var(--sub); font-size:11.5px; font-weight:700; padding:5px 11px; border-radius:7px}
   .wbtn:hover{color:var(--txt); border-color:var(--gold-line)}
   .wbtn.sel[aria-pressed="true"]{color:#fff}
   #winBlueBtn.sel[aria-pressed="true"]{background:linear-gradient(180deg, var(--blue-l), var(--blue)); border-color:var(--blue-l); color:#04101f}
   #winRedBtn.sel[aria-pressed="true"]{background:linear-gradient(180deg, var(--red-l), var(--red)); border-color:var(--red-l)}
-  .res-actions{display:flex; gap:7px; flex-wrap:wrap; margin-top:10px}
-
-  /* ── 완료 카드 LIVE COMMENTARY 자막 — 골드/사파이어 화자 칩 ── */
-  .res-live{margin-top:10px; background:linear-gradient(180deg, rgba(24,20,12,.92), rgba(9,11,16,.95)); border:1px solid var(--gold-line); border-radius:10px; padding:9px 11px 10px; box-shadow:inset 0 1px 0 rgba(242,210,122,.16)}
+  .res-foot{display:flex; flex-direction:column; gap:6px; min-width:0}
+  .res-foot-row{display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap}
+  .res-actions{display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap}
+  .res-actions .btn{height:34px; padding:0 15px; font-size:12.5px; font-weight:800; border-radius:8px}
+  .res-actions .ra-sep{width:1px; height:18px; background:var(--line2); flex:none}
+  /* ── 최종 배치 단계 해설 자막 도크 — 확정 화면이 열려 있으면 숨긴다 ── */
+  .res-live{position:fixed; left:50%; bottom:10px; transform:translateX(-50%); z-index:59; width:min(700px, calc(100vw - 20px)); max-height:42vh; overflow:auto; scrollbar-width:thin; background:linear-gradient(180deg, rgba(24,20,12,.95), rgba(9,11,16,.97)); border:1px solid var(--gold-line); border-radius:10px; padding:9px 11px 10px; box-shadow:inset 0 1px 0 rgba(242,210,122,.16), 0 12px 34px rgba(0,0,0,.6)}
+  #resultCard:not([hidden]) ~ #resLive{display:none}
   .rl-head{display:flex; align-items:center; gap:8px; margin-bottom:6px}
   .rl-head::before{content:''; width:6px; height:6px; border-radius:50%; background:var(--gold); box-shadow:0 0 8px var(--gold-glow); flex:none}
   .rl-head .cap{color:var(--gold-l); letter-spacing:.18em}
@@ -459,29 +471,58 @@
   .rl-line.done{opacity:.74}
   .rl-line.done .rl-txt{color:var(--sub)}
 
-  .restext{margin:10px 0 0; background:rgba(6,9,14,.9); border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-family:inherit; font-size:11.5px; line-height:1.6; color:var(--sub); white-space:pre-wrap; word-break:break-word; max-height:240px; overflow:auto}
+  .restext{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:pre; border:0}
 
-  /* ── 최종 확정 리포트: 탑·정글·미드·원딜·서폿 5매치업 — [블루 선수 · 챔프] vs [레드 챔프 · 선수] ── */
-  .res-lanes{margin-top:8px; display:flex; flex-direction:column; gap:4px}
-  .rlane{display:grid; grid-template-columns:36px minmax(0,1fr) 24px minmax(0,1fr); align-items:center; gap:6px; padding:3px 6px; border-radius:7px; background:linear-gradient(90deg, rgba(28,58,104,.34), rgba(8,11,17,.88) 44%, rgba(8,11,17,.88) 56%, rgba(112,36,36,.32)); border:1px solid var(--line)}
-  .rl-pos{display:flex; flex-direction:column; align-items:center; line-height:1.05}
-  .rl-pos i{font-family:var(--mono); font-style:normal; font-size:6.5px; font-weight:800; letter-spacing:.06em; color:var(--mut)}
-  .rl-pos b{font-size:10.5px; font-weight:900; color:var(--gold-l); letter-spacing:-.02em}
-  .rl-side{display:flex; align-items:center; gap:5px; min-width:0}
-  .rl-side.red{justify-content:flex-end}
-  .rl-player{font-size:11.5px; font-weight:800; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; max-width:48%}
-  .rl-side.red .rl-player{text-align:right}
-  .rl-player.ph{color:var(--mut); font-weight:600}
-  .rl-champ{display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:56%; padding:1px 6px 1px 1px; border-radius:6px; background:rgba(13,18,29,.9); border:1px solid var(--line); font-size:11px; font-weight:700; color:var(--sub)}
-  .rl-side.red .rl-champ{padding:1px 1px 1px 6px}
-  .rl-champ img{width:22px; height:22px; border-radius:4px; display:block; flex:none}
-  .rl-champ span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  .rl-vs{font-family:var(--mono); font-size:8px; font-weight:800; letter-spacing:.04em; color:var(--gold); text-align:center}
-  .res-bans{margin-top:7px; display:grid; grid-template-columns:1fr 1fr; gap:5px 10px}
-  .res-banrow{display:flex; align-items:center; gap:6px; min-width:0}
-  .res-banrow .rc-lbl{width:auto; white-space:nowrap}
-  .res-banrow.blue .rc-lbl{color:var(--blue-l)}
-  .res-banrow.red .rc-lbl{color:var(--red-l)}
+  /* ── LCK 결승 5단 스플래시 배너 — 팀별 5줄 와이드 스플래시 아트 · 마주보는 타이포 ── */
+  .rlane{display:grid; grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr); align-items:stretch; min-width:0}
+  .rl-side{position:relative; height:var(--bb-h, 122px); min-width:0; overflow:hidden; border:1px solid rgba(212,175,55,.24); border-radius:8px; background:linear-gradient(140deg, #0a1324, #060910);
+    box-shadow:0 10px 26px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08)}
+  .rl-side.red{background:linear-gradient(220deg, #1e0b0e, #060910)}
+  .bb-splash{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block; z-index:0; filter:saturate(1.05) contrast(1.03) brightness(1.06)}
+  .bb-splash.bb-fallback{object-position:50% 16%; filter:saturate(.85) brightness(.8)}
+  .bb-veil{position:absolute; inset:0; z-index:1; pointer-events:none}
+  .rl-side.blue .bb-veil{background:
+    linear-gradient(270deg, rgba(3,8,22,.95) 0%, rgba(5,13,36,.88) 20%, rgba(8,20,54,.52) 40%, rgba(8,20,54,.08) 60%, rgba(8,20,54,0) 74%),
+    linear-gradient(180deg, rgba(2,5,14,.36) 0%, rgba(2,5,14,0) 26%, rgba(2,5,14,0) 66%, rgba(2,4,10,.46) 100%),
+    linear-gradient(0deg, rgba(18,60,140,.26), rgba(18,60,140,0) 52%)}
+  .rl-side.red .bb-veil{background:
+    linear-gradient(90deg, rgba(24,3,8,.95) 0%, rgba(38,6,12,.88) 20%, rgba(56,10,16,.52) 40%, rgba(56,10,16,.08) 60%, rgba(56,10,16,0) 74%),
+    linear-gradient(180deg, rgba(14,2,5,.36) 0%, rgba(14,2,5,0) 26%, rgba(14,2,5,0) 66%, rgba(8,2,4,.46) 100%),
+    linear-gradient(0deg, rgba(150,32,32,.26), rgba(150,32,32,0) 52%)}
+  .bb-text{position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; justify-content:center; gap:3px; padding:0 24px; min-width:0; pointer-events:none}
+  .rl-side.blue .bb-text{align-items:flex-end; text-align:right; padding-right:26px}
+  .rl-side.red .bb-text{align-items:flex-start; text-align:left; padding-left:26px}
+  .bb-text .rl-champ{display:block; max-width:100%; font-size:clamp(11px, .95vw, 14px); font-weight:800; letter-spacing:.14em; color:var(--gold-l); text-shadow:0 1px 8px rgba(0,0,0,.9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .bb-text .rl-player{display:block; max-width:100%; font-size:clamp(30px, 3.2vw, 50px); font-weight:900; letter-spacing:-.02em; line-height:1.02; color:#fff; text-shadow:0 3px 18px rgba(0,0,0,.92), 0 0 34px rgba(0,0,0,.55); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .rl-side.blue .rl-player{text-shadow:0 3px 18px rgba(0,0,0,.92), 0 0 26px rgba(60,140,255,.35)}
+  .rl-side.red .rl-player{text-shadow:0 3px 18px rgba(0,0,0,.92), 0 0 26px rgba(255,90,70,.32)}
+  .bb-text .rl-player.ph{font-size:clamp(18px, 1.7vw, 26px); font-weight:700; color:rgba(255,255,255,.34); text-shadow:none}
+  .rl-pos{position:absolute; z-index:3; top:10px; display:inline-flex; align-items:baseline; gap:4px; padding:2px 7px; border:1px solid rgba(212,175,55,.3); border-radius:5px; background:rgba(4,7,14,.52); line-height:1.15}
+  .rl-side.blue .rl-pos{left:12px}
+  .rl-side.red .rl-pos{right:12px}
+  .rl-pos i{font-family:var(--mono); font-style:normal; font-size:8px; font-weight:800; letter-spacing:.1em; color:var(--gold-l)}
+  .rl-pos b{font-size:10px; font-weight:800; color:var(--sub); letter-spacing:.02em}
+  .bb-edge{position:absolute; z-index:3; pointer-events:none; left:0; right:0; bottom:0; height:2px; opacity:.62;
+    background:linear-gradient(90deg, transparent, var(--gold-l) 26%, #fff1c4 50%, var(--gold-l) 74%, transparent)}
+  .rl-side.blue::after, .rl-side.red::after{content:''; position:absolute; z-index:3; top:0; bottom:0; width:2px; pointer-events:none;
+    background:linear-gradient(180deg, transparent, rgba(242,210,122,.75) 26%, rgba(255,241,196,.9) 50%, rgba(242,210,122,.75) 74%, transparent)}
+  .rl-side.blue::after{right:0}
+  .rl-side.red::after{left:0}
+  .rl-vs{position:relative; display:flex; align-items:center; justify-content:center; min-width:0}
+  .rl-vs::before{content:''; position:absolute; left:50%; top:-3px; bottom:-3px; width:1px; transform:translateX(-50%);
+    background:linear-gradient(180deg, transparent, rgba(212,175,55,.45) 12%, rgba(212,175,55,.45) 88%, transparent)}
+  .rl-vs .vs-word{display:none; position:relative; z-index:1; font-family:var(--ff); font-style:italic; font-weight:900; font-size:25px; letter-spacing:.02em; line-height:1;
+    background:linear-gradient(180deg, #fff6d8 0%, var(--gold-l) 38%, var(--gold) 68%, var(--gold-d) 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 2px 0 rgba(0,0,0,.55)) drop-shadow(0 0 14px rgba(212,175,55,.45))}
+  .rlane[data-lane="2"] .rl-vs::after{content:''; position:absolute; left:50%; top:50%; width:46px; height:46px; transform:translate(-50%,-50%) rotate(45deg);
+    background:radial-gradient(circle at 50% 40%, rgba(40,34,18,.96), rgba(4,6,11,.96) 72%); border:1px solid var(--gold-line); box-shadow:0 0 20px rgba(212,175,55,.28), inset 0 1px 0 rgba(255,241,196,.2)}
+  .rlane[data-lane="2"] .rl-vs .vs-word{display:block}
+
+  /* ── 확정 리포트 다시 열기 (닫기 후 플로팅 버튼) ── */
+  .res-reopen{position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:64; height:36px; padding:0 18px; border-radius:999px;
+    border:1px solid var(--gold-l); background:linear-gradient(180deg, #f8e2a4 0%, var(--gold) 58%, var(--gold-d) 100%); color:#1a1405; font-size:12.5px; font-weight:900; letter-spacing:.02em;
+    box-shadow:0 10px 28px rgba(0,0,0,.55), 0 0 24px var(--gold-glow)}
+  .res-reopen:hover{filter:brightness(1.07)}
 
   /* ── 최종 배치(스왑) 단계 — 드래그·탭 교환 · 배치 완료 ── */
   .swapbar{flex:none; display:flex; flex-direction:column; gap:6px; padding:7px 10px 8px; border:1px solid var(--gold-line); border-radius:10px; background:linear-gradient(180deg, rgba(28,23,12,.95), rgba(9,12,18,.96)); box-shadow:inset 0 1px 0 rgba(242,210,122,.2), 0 0 22px rgba(212,175,55,.12)}
@@ -779,13 +820,13 @@
     .deck-center{order:-1; flex:1 1 100%; padding-bottom:4px}
     .dc-body{min-width:0; width:100%}
     .board-wrap{padding:8px 10px 0; max-width:none}
+    .result{z-index:120; padding:12px 12px 10px}
     .board{height:auto; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"blue red" "center center"; gap:8px}
     #bluePanel{grid-area:blue} #redPanel{grid-area:red} .center{grid-area:center; height:auto}
     .team{height:auto}
     .picklist{flex:none}
     .grid{grid-template-columns:repeat(8,minmax(0,1fr))}
     .gridwrap{max-height:none; overflow:visible}
-    .result{position:relative; left:auto; top:auto; transform:none; width:auto; max-height:none; overflow:visible; z-index:auto; margin-top:0; flex:none}
     .timeline{height:58px; padding:5px 8px 6px}
     .tl-track{justify-content:flex-start; overflow-x:auto; gap:14px; padding:0 4px; scrollbar-width:none}
     .tl-track::-webkit-scrollbar{display:none}
@@ -795,6 +836,36 @@
   @media (max-width:760px){
     .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
     .roster-cols{grid-template-columns:1fr}
+    /* 확정 화면 — 블루 5단 → 레드 5단 세로 적층 (가로 넘침 0) */
+    .result{padding:10px 8px 10px}
+    .result-inner{--bb-h:96px; gap:6px}
+    .res-teamhead{grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr)}
+    .rth-side{gap:6px}
+    .rth-tag{display:none}
+    .rth-name{font-size:13px}
+    .rth-bans{gap:3px}
+    .rth-bans .rban{width:18px; height:18px; border-radius:4px}
+    .res-cols{gap:5px}
+    .rlane{display:contents}
+    .rl-vs{display:none}
+    .rl-side.blue{order:1}
+    .rl-side.red{order:2}
+    .rl-side{height:var(--bb-h)}
+    .bb-text{padding:0 12px}
+    .rl-side.blue .bb-text{padding-right:14px}
+    .rl-side.red .bb-text{padding-left:14px}
+    .bb-text .rl-player{font-size:25px}
+    .bb-text .rl-player.ph{font-size:14px}
+    .bb-text .rl-champ{font-size:9px; letter-spacing:.1em}
+    .rl-pos{top:6px; padding:1px 5px}
+    .rl-side.blue .rl-pos{left:7px}
+    .rl-side.red .rl-pos{right:7px}
+    .rl-pos i{font-size:7px}
+    .rl-pos b{font-size:9px}
+    .res-actions{gap:6px}
+    .res-actions .btn{height:32px; padding:0 11px; font-size:11.5px}
+    .res-actions .ra-sep{display:none}
+    .res-live{bottom:8px; width:calc(100vw - 16px); padding:7px 9px 8px}
   }
   @media (max-width:640px){
     .hud-room,.hud-sep{display:none}
@@ -837,10 +908,6 @@
     .slot.pick .pnum .pko{font-size:9.5px}
     .sw-hint{display:none}
     .sw-banner{font-size:11px}
-    .rlane{grid-template-columns:30px minmax(0,1fr) 18px minmax(0,1fr); gap:4px; padding:3px 4px}
-    .rl-player{font-size:10.5px}
-    .rl-champ{font-size:10px}
-    .res-bans{grid-template-columns:1fr}
     .banrow{gap:3px}
     .cutin-card{height:min(500px, 54vh)}
     .cutin-name{font-size:21px}
@@ -1014,31 +1081,45 @@
         </div>
 
         <section class="result" id="resultCard" hidden aria-live="polite">
-          <div class="res-head">
-            <span class="cap">DRAFT REPORT</span>
-            <h2 id="resTitle">드래프트 완료</h2>
-            <span class="res-sub" id="resSub"></span>
+          <div class="result-inner">
+            <div class="res-top">
+              <div class="res-head">
+                <span class="cap">DRAFT REPORT</span>
+                <h2 id="resTitle">드래프트 완료</h2>
+                <span class="res-sub" id="resSub"></span>
+              </div>
+              <div class="res-score" id="resScore"></div>
+            </div>
+            <div class="res-teamhead" id="resTeamHead"></div>
+            <div class="res-cols" id="resCols"></div>
+            <div class="res-foot">
+              <div class="res-foot-row">
+                <div class="res-sets" id="resSets" hidden></div>
+                <div class="res-winner" id="resWinner" hidden>
+                  <span class="lbl">세트 승리 팀</span>
+                  <button type="button" class="wbtn" id="winBlueBtn" aria-pressed="false">블루팀 승리</button>
+                  <button type="button" class="wbtn" id="winRedBtn" aria-pressed="false">레드팀 승리</button>
+                </div>
+              </div>
+              <div class="res-actions">
+                <button type="button" class="btn sm" id="copyTextBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>텍스트 복사</button>
+                <button type="button" class="btn sm" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>공유 링크 복사</button>
+                <span class="ra-sep" aria-hidden="true"></span>
+                <button type="button" class="btn sm" id="resRetryBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>다시하기</button>
+                <button type="button" class="btn sm" id="resEditBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>배치 수정</button>
+                <button type="button" class="btn sm accent" id="resCloseBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>닫기</button>
+                <button type="button" class="btn sm accent" id="nextSetBtn" hidden>다음 세트 (피어리스)</button>
+              </div>
+            </div>
+            <pre class="restext" id="resultText"></pre>
           </div>
-          <div class="res-score" id="resScore"></div>
-          <div class="res-cols" id="resCols"></div>
-          <div class="res-sets" id="resSets" hidden></div>
-          <div class="res-winner" id="resWinner" hidden>
-            <span class="lbl">세트 승리 팀</span>
-            <button type="button" class="wbtn" id="winBlueBtn" aria-pressed="false">블루팀 승리</button>
-            <button type="button" class="wbtn" id="winRedBtn" aria-pressed="false">레드팀 승리</button>
-          </div>
-          <div class="res-live" id="resLive" hidden aria-live="polite">
-            <div class="rl-head"><span class="cap">LIVE COMMENTARY</span><span class="rl-state" id="resLiveState">LIVE</span></div>
-            <div class="rl-lines" id="resLiveLines"></div>
-          </div>
-          <div class="res-actions">
-            <button type="button" class="btn sm" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>공유 링크 복사</button>
-            <button type="button" class="btn sm" id="copyTextBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>결과 텍스트 복사</button>
-            <button type="button" class="btn sm" id="resEditBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>배치 수정</button>
-            <button type="button" class="btn sm accent" id="nextSetBtn" hidden>다음 세트 (피어리스)</button>
-          </div>
-          <pre class="restext" id="resultText"></pre>
         </section>
+
+        <div class="res-live" id="resLive" hidden aria-live="polite">
+          <div class="rl-head"><span class="cap">CAST · CLOSE</span><span class="rl-state" id="resLiveState">LIVE</span></div>
+          <div class="rl-lines" id="resLiveLines"></div>
+        </div>
+        <button type="button" class="res-reopen" id="resReopenBtn" hidden>확정 리포트 보기</button>
 
         <div class="pool">
           <div class="searchrow">
@@ -2586,6 +2667,7 @@ function curSet(){ return S.sets[S.cur]; }
 
 /* ══════════════ 최종 배치(스왑) 단계 — 밴픽 종료 후 챔피언을 선수 자리로 교환 ══════════════ */
 var swapSel = null;                      /* 탭-탭 교환용으로 고른 슬롯 {side, idx} */
+var resultClosed = false;                /* 확정 리포트를 '닫기'로 닫아 둔 상태 (다시 열기 버튼으로 복귀) */
 var dragCur = { side:null, idx:-1 };      /* 드래그 중인 슬롯 */
 var lastDropAt = 0;
 function ensureSwapState(st){
@@ -2640,8 +2722,6 @@ function flashSlots(side, idxs){
 }
 function onConfirmPlacement(){
   closeCutin();
-  var rc = $('#resultCard');
-  try { rc.scrollIntoView({behavior:'smooth', block:'nearest'}); } catch(e){}
   toast('배치 확정 완료 — 최종 매치업이 확정되었습니다');
   sfx('pick');
 }
@@ -2652,6 +2732,7 @@ function setTeamLock(side, on){
   st.lock[side] = !!on;
   swapSel = null;
   var now = swapPhase();
+  if (now === 'confirmed') resultClosed = false;
   renderAll();
   if (now === 'confirmed' && was !== 'confirmed'){ onConfirmPlacement(); }
   else if (now === 'swap' && was === 'confirmed'){ toast('배치를 다시 편집합니다'); sfx('click'); }
@@ -2670,6 +2751,7 @@ function confirmAllLocks(){
   var st = ensureSwapState(curSet());
   st.lock.blue = true; st.lock.red = true;
   swapSel = null;
+  resultClosed = false;
   renderAll();
   onConfirmPlacement();
   return true;
@@ -2682,6 +2764,18 @@ function resEdit(){
   renderAll();
   toast('배치를 다시 편집합니다 — 챔피언을 드래그해 위치를 바꾸세요');
   sfx('click');
+  return true;
+}
+function resClose(){
+  if (swapPhase() !== 'confirmed') return false;
+  resultClosed = true;
+  renderAll();
+  return true;
+}
+function resReopen(){
+  if (swapPhase() !== 'confirmed') return false;
+  resultClosed = false;
+  renderAll();
   return true;
 }
 function onSwapSlotClick(side, idx){
@@ -2949,6 +3043,7 @@ function phaseOf(idx){
 }
 function champImg(id){ return CDN + '/' + VER + '/img/champion/' + id + '.png'; }
 function champSplash(id){ return CDN + '/img/champion/loading/' + id + '_0.jpg'; }
+function champWideSplash(id){ return CDN + '/img/champion/splash/' + id + '_0.jpg'; }   /* 확정 배너 — 풀 와이드 스플래시 (로드 실패 시 champImg 초상화로 폴백) */
 function nameOf(id){ if (!id) return '—'; var c = BY_ID.get(id); return c ? c.name : id; }
 function sideLabel(side){ var n = (S.teams[side].name||'').trim(); return n || (side==='blue'?'블루팀':'레드팀'); }
 function seriesMode(){ return S.mode==='fearless' && S.bo > 1; }
@@ -3583,39 +3678,46 @@ function renderStatus(){
   renderTimer();
 }
 
+function resBansHTML(side){
+  var st = curSet();
+  return st.bans[side].map(function(id, i){
+    if (id) return '<span class="rban" title="' + esc(nameOf(id)) + '"><img src="' + esc(champImg(id)) + '" alt="' + esc(nameOf(id)) + '" /></span>';
+    if (st.skips[side][i]) return '<span class="rban empty" title="밴 없음">—</span>';
+    return '<span class="rban empty"></span>';
+  }).join('');
+}
+function resTeamHeadHTML(){
+  return '<div class="rth-side blue"><div class="rth-id"><span class="rth-tag">BLUE TEAM</span><strong class="rth-name">' + esc(sideLabel('blue')) + '</strong></div><div class="rth-bans" aria-label="블루팀 밴">' + resBansHTML('blue') + '</div></div>'
+    + '<div class="rth-vs" aria-hidden="true"></div>'
+    + '<div class="rth-side red"><div class="rth-bans" aria-label="레드팀 밴">' + resBansHTML('red') + '</div><div class="rth-id"><span class="rth-tag">RED TEAM</span><strong class="rth-name">' + esc(sideLabel('red')) + '</strong></div></div>';
+}
+/* LCK 결승 스테이지 — 챔피언 풀 와이드 스플래시 아트 위에 선수 닉네임을 크게, 블루·레드가 마주보게 */
+function resLaneBanner(side, i){
+  var id = laneChamp(side, i);
+  var re = S.roster[side][i];
+  var pn = (re && re.name) ? re.name : '';
+  var nm = id ? nameOf(id) : '—';
+  return '<div class="rl-side ' + side + '" data-side="' + side + '" data-lane="' + i + '">'
+    + (id ? '<img class="bb-splash" src="' + esc(champWideSplash(id)) + '" data-champ="' + esc(id) + '" alt="" />' : '')
+    + '<span class="bb-veil" aria-hidden="true"></span>'
+    + '<span class="rl-pos"><i>' + ROSTER_EN[i] + '</i><b>' + ROSTER_POS[i] + '</b></span>'
+    + '<div class="bb-text">'
+    +   '<span class="rl-champ"><span>' + esc(nm) + '</span></span>'
+    +   '<strong class="rl-player' + (pn ? '' : ' ph') + '">' + esc(pn || '—') + '</strong>'
+    + '</div>'
+    + '<span class="bb-edge" aria-hidden="true"></span>'
+    + '</div>';
+}
 function resLanesHTML(){
-  var st = curSet(), html = '';
+  var html = '';
   for (var i=0;i<5;i++){
-    var bid = laneChamp('blue', i), rid = laneChamp('red', i);
-    var be = S.roster.blue[i], re = S.roster.red[i];
-    var bn = (be && be.name) ? be.name : '';
-    var rn = (re && re.name) ? re.name : '';
     html += '<div class="rlane" data-lane="' + i + '">'
-      + '<span class="rl-pos"><i>' + ROSTER_EN[i] + '</i><b>' + ROSTER_POS[i] + '</b></span>'
-      + '<span class="rl-side blue">'
-      +   '<span class="rl-player' + (bn ? '' : ' ph') + '">' + esc(bn || '—') + '</span>'
-      +   '<span class="rl-champ">' + (bid ? '<img src="' + esc(champImg(bid)) + '" alt="" />' : '') + '<span>' + esc(bid ? nameOf(bid) : '—') + '</span></span>'
-      + '</span>'
-      + '<span class="rl-vs" aria-hidden="true">VS</span>'
-      + '<span class="rl-side red">'
-      +   '<span class="rl-champ">' + (rid ? '<img src="' + esc(champImg(rid)) + '" alt="" />' : '') + '<span>' + esc(rid ? nameOf(rid) : '—') + '</span></span>'
-      +   '<span class="rl-player' + (rn ? '' : ' ph') + '">' + esc(rn || '—') + '</span>'
-      + '</span>'
+      + resLaneBanner('blue', i)
+      + '<div class="rl-vs" aria-hidden="true"><span class="vs-word">VS</span></div>'
+      + resLaneBanner('red', i)
       + '</div>';
   }
-  return '<div class="res-lanes" aria-label="라인별 최종 매치업">' + html + '</div>';
-}
-function resBansHTML(){
-  var st = curSet();
-  function row(side){
-    var bans = st.bans[side].map(function(id, i){
-      if (id) return '<span class="rban" title="' + esc(nameOf(id)) + '"><img src="' + esc(champImg(id)) + '" alt="' + esc(nameOf(id)) + '" /></span>';
-      if (st.skips[side][i]) return '<span class="rban empty" title="밴 없음">—</span>';
-      return '<span class="rban empty"></span>';
-    }).join('');
-    return '<div class="res-banrow ' + side + '"><span class="rc-lbl">' + esc(sideLabel(side)) + ' 밴</span><div class="rc-bans">' + bans + '</div></div>';
-  }
-  return '<div class="res-bans">' + row('blue') + row('red') + '</div>';
+  return html;
 }
 
 function buildResultText(){
@@ -3649,16 +3751,22 @@ function buildResultText(){
 
 function renderResult(){
   var st = curSet(), complete = isComplete(), card = $('#resultCard');
-  var show = complete && swapPhase() === 'confirmed';
+  var confirmed = complete && swapPhase() === 'confirmed';
+  if (!confirmed) resultClosed = false;
+  var show = confirmed && !resultClosed;
+  var wasHidden = card.hidden;
   card.hidden = !show;
+  var reopen = $('#resReopenBtn'); if (reopen) reopen.hidden = !(confirmed && resultClosed);
   if (!show) return;
+  if (wasHidden) card.scrollTop = 0;
   var over = seriesOver();
   var lead = S.teams.blue.score >= S.teams.red.score ? 'blue' : 'red';
   $('#resTitle').textContent = over ? ('시리즈 종료 — ' + sideLabel(lead) + ' 승리')
     : (seriesMode() ? (st.winner ? '세트 ' + (S.cur + 1) + ' 결과' : '드래프트 최종 확정') : '드래프트 최종 확정');
   $('#resSub').textContent = (S.mode === 'fearless' ? ('하드 피어리스 · Bo' + S.bo + ' · 세트 ' + (S.cur + 1)) : '일반 드래프트 · Bo1') + ' · 최종 확정';
   $('#resScore').innerHTML = '<b class="bt">' + esc(sideLabel('blue')) + '</b> <span>' + S.teams.blue.score + '</span> : <span>' + S.teams.red.score + '</span> <b class="rt">' + esc(sideLabel('red')) + '</b>';
-  $('#resCols').innerHTML = resLanesHTML() + resBansHTML();
+  var th = $('#resTeamHead'); if (th) th.innerHTML = resTeamHeadHTML();
+  $('#resCols').innerHTML = resLanesHTML();
   var rows = [];
   S.sets.slice(0, S.cur + 1).forEach(function(s, i){
     if (s.winner) rows.push('<span class="setrec"><b>세트 ' + (i + 1) + '</b><span class="dot ' + s.winner + '"></span>' + esc(sideLabel(s.winner)) + ' 승리</span>');
@@ -4192,6 +4300,9 @@ document.addEventListener('click', function(e){
   if (t.closest('#swapDoneRed')){ setTeamLock('red', !teamLocked(curSet(), 'red')); return; }
   if (t.closest('#swapDoneAll')){ confirmAllLocks(); return; }
   if (t.closest('#resEditBtn')){ resEdit(); return; }
+  if (t.closest('#resRetryBtn')){ resetSet(); return; }
+  if (t.closest('#resCloseBtn')){ resClose(); return; }
+  if (t.closest('#resReopenBtn')){ resReopen(); return; }
   var slot = t.closest('.slot'); if (slot){ onSlotClick(slot); return; }
   var champ = t.closest('.champ'); if (champ){ onChampClick(champ.dataset.champ); return; }
   var chip = t.closest('#roleChips .chip'); if (chip){ filterRole = chip.dataset.role; renderChips(); applyFilter(); return; }
@@ -4202,6 +4313,17 @@ document.addEventListener('click', function(e){
   if (t.closest('#shareBtn')){ copyShare(); return; }
   if (t.closest('#copyTextBtn')){ copyResultText(); return; }
 });
+
+/* ── 확정 배너 스플래시 로드 실패 → 기존 초상화(champImg)로 폴백 ── */
+document.addEventListener('error', function(e){
+  var img = e.target;
+  if (!img || img.tagName !== 'IMG' || !img.classList || !img.classList.contains('bb-splash')) return;
+  var id = img.getAttribute('data-champ');
+  if (!id || img.dataset.bbFallback) return;
+  img.dataset.bbFallback = '1';
+  img.classList.add('bb-fallback');
+  img.src = champImg(id);
+}, true);
 
 /* ── 최종 배치 드래그앤드롭 — 같은 팀 슬롯 안에서만 교환 허용 (타 팀 드롭 차단) ── */
 document.addEventListener('dragstart', function(e){
@@ -4275,6 +4397,7 @@ document.addEventListener('keydown', function(e){
     if (isCutinOpen()){ closeCutin(); return; }
     if (isRosterOpen()){ closeRoster(); return; }
     var lb = $('#lobby'); if (lb && !lb.hidden){ closeLobby(); return; }
+    if (swapPhase() === 'confirmed' && !resultClosed && !$('#resultCard').hidden){ resClose(); return; }
     if (S.pending){ cancelPending(); return; }
   }
   if (e.key === 'Enter'){
