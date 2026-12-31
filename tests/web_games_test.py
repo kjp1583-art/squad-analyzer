@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """🎮 스쿼드 미니게임 포털 시험 — `python3.13 tests/web_games_test.py`
-  A 상단 탭에 「🎮 미니게임」이 있고 옛 「🦐 서바이벌」 탭은 없다 · 머리 링크도 하나로 합쳐졌다
+  A 상단 탭에 「🎮 미니게임」이 있고 옛 「🦐 서바이벌」 탭은 없다 · 헤더 알약엔 미니게임 링크가 없다(라운지 하위 탭으로 일원화)
   B 탭을 누르면 포털이 열린다(#games · 대표 배너 · 일반인에게는 게임 카드 7장(스쿼드 타워디펜스·흐접새우·스콰드 생존게임·브장신 키우기·브장신 배구·라이어 게임·혈압 레이스 추첨) + 준비 중 칸, 사장님 판정이면 비공개 「아리네 커피숍」 포함 8장) · 카드의 플레이 링크가 각 게임 html
   C 장르 필터(액션 → 흐접새우만, 이야기 → 스콰드 생존게임만, 파티 → 라이어·혈압 레이스 2장, 전략 → 스쿼드 타워디펜스만, 전체 → 7장 · 경영 칩은 비공개 게임뿐이라 일반인에게 없음) · 대표 배너 점을 누르면 다른 게임으로
   D 게임 소식에 두 게임의 패치노트가 게임 이름표와 함께 나온다
@@ -57,7 +57,7 @@ async def main():
         o = res['after']; log = res['meta']['log']
         print('==', name)
         ok(any('미니게임' in t for t in o['tabs']) and not any('서바이벌' in t for t in o['tabs']), 'A 탭: 🎮 미니게임 있음 · 옛 서바이벌 탭 없음 %s' % o['tabs'][-4:])
-        ok(sum('미니게임' in t for t in o['head']) == 1 and not any('생존게임' in t for t in o['head']), 'A 머리 링크가 하나로 합쳐짐 %s' % o['head'])
+        ok(all('미니게임' not in t for t in o['head']) and not any('생존게임' in t for t in o['head']), 'A 헤더 알약에 미니게임 중복 링크 없음(라운지 탭으로 일원화 — 2026-12-31) %s' % o['head'])
         ok(o['hash'] == '#games' and o['hero'], 'B 포털이 열린다(#games · 대표 배너) %s' % o['hash'])
         ok([c['href'] for c in o['cards']] == ['towerdef_godot/', 'survivors.html', 'novel.html', 'brjhunt.html', 'brjvolley.html', 'liar.html', 'bpdraw.html'] and o['soon'] == 1, 'B 카드 7장 · 링크 맞음(일반인에게 비공개 「아리네 커피숍」 없음) · 준비 중 칸 1 %s' % o['cards'])
         ok(o['owner']['had'] == False and o['owner']['back'] == 7 and len(o['owner']['plain']) == 7 and ('☕ 아리네 커피숍' not in o['owner']['plain']), 'B 일반인(로그아웃)에게는 아리네 카드가 없고 7장 %s' % (o['owner']['plain'],))
