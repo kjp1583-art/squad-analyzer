@@ -1,7 +1,7 @@
 {
   "model": "s2.1-pro-free",
   "hee_preset": "v3_hype",
-  "count": 103,
+  "count": 127,
   "items": [
     {
       "id": "ari_open_01",
@@ -862,9 +862,205 @@
       "kind": "role_ban",
       "file": "ban_support.mp3",
       "bytes": 33989
+    },
+    {
+      "id": "ari_idle_01",
+      "speaker": "ari",
+      "text": "생각이 길어지네요. 지금 양 팀 모두 다음 수를 고민하는 중입니다.",
+      "kind": "idle",
+      "file": "ari_idle_01.mp3",
+      "bytes": 33780
+    },
+    {
+      "id": "ari_idle_02",
+      "speaker": "ari",
+      "text": "지금 양 팀 다 다음 수 계산하느라 바쁘죠? 해설석, 어떻게 보십니까?",
+      "kind": "idle",
+      "file": "ari_idle_02.mp3",
+      "bytes": 33362
+    },
+    {
+      "id": "ari_idle_03",
+      "speaker": "ari",
+      "text": "호흡이 아주 중요한 타이밍입니다. 조용하지만 머리싸움이 치열하죠?",
+      "kind": "idle",
+      "file": "ari_idle_03.mp3",
+      "bytes": 35661
+    },
+    {
+      "id": "hee_idle_01",
+      "speaker": "hee",
+      "text": "여기서 한 장 삐끗하면 구도가 확 달라지거든요! 긴장 늦추면 안 됩니다!",
+      "kind": "idle",
+      "file": "hee_idle_01.mp3",
+      "bytes": 30889
+    },
+    {
+      "id": "hee_idle_02",
+      "speaker": "hee",
+      "text": "지금 이 침묵, 서로 먼저 손 내밀기 싫다는 눈치 싸움입니다!",
+      "kind": "idle",
+      "file": "hee_idle_02.mp3",
+      "bytes": 32142
+    },
+    {
+      "id": "hee_idle_03",
+      "speaker": "hee",
+      "text": "템포 한 번 끊어 가려는 계산이 보이네요. 머릿속이 바쁘게 돌아가고 있습니다!",
+      "kind": "idle",
+      "file": "hee_idle_03.mp3",
+      "bytes": 36949
+    },
+    {
+      "id": "gyeoul_idle_01",
+      "speaker": "gyeoul",
+      "text": "조용하지만 머리싸움은 치열합니다. 남은 카드 수를 세고 있는 거죠.",
+      "kind": "idle",
+      "file": "gyeoul_idle_01.mp3",
+      "bytes": 29183
+    },
+    {
+      "id": "gyeoul_idle_02",
+      "speaker": "gyeoul",
+      "text": "이런 구간에서는 서두르기보다 조합 완성도를 먼저 보게 됩니다.",
+      "kind": "idle",
+      "file": "gyeoul_idle_02.mp3",
+      "bytes": 31481
+    },
+    {
+      "id": "gyeoul_idle_03",
+      "speaker": "gyeoul",
+      "text": "지금의 선택 하나가 후반 밸류 차이로 이어질 수 있습니다.",
+      "kind": "idle",
+      "file": "gyeoul_idle_03.mp3",
+      "bytes": 25630
+    },
+    {
+      "id": "ari_hover_01",
+      "speaker": "ari",
+      "text": "오, 지금 이 카드 올려 봤는데요? 과연 확정까지 이어질까요?",
+      "kind": "hover",
+      "file": "ari_hover_01.mp3",
+      "bytes": 32317
+    },
+    {
+      "id": "ari_hover_02",
+      "speaker": "ari",
+      "text": "아, 고민 끝에 한 장 올려 봅니다! 선택이 확정되기 전이네요.",
+      "kind": "hover",
+      "file": "ari_hover_02.mp3",
+      "bytes": 35870
+    },
+    {
+      "id": "hee_hover_01",
+      "speaker": "hee",
+      "text": "저 챔피언이 나오면 템포가 확 빨라지죠!",
+      "kind": "hover",
+      "file": "hee_hover_01.mp3",
+      "bytes": 20649
+    },
+    {
+      "id": "hee_hover_02",
+      "speaker": "hee",
+      "text": "저건 심리전일 수도 있어요! 상대 반응 한번 보시죠!",
+      "kind": "hover",
+      "file": "hee_hover_02.mp3",
+      "bytes": 27336
+    },
+    {
+      "id": "gyeoul_hover_01",
+      "speaker": "gyeoul",
+      "text": "저 카드, 지금 구도에서는 꽤 괜찮은 선택지입니다.",
+      "kind": "hover",
+      "file": "gyeoul_hover_01.mp3",
+      "bytes": 28556
+    },
+    {
+      "id": "gyeoul_hover_02",
+      "speaker": "gyeoul",
+      "text": "일단 올려만 봤네요. 확정되는지 차분히 지켜보죠.",
+      "kind": "hover",
+      "file": "gyeoul_hover_02.mp3",
+      "bytes": 22913
+    },
+    {
+      "id": "ari_phase_to_pick1",
+      "speaker": "ari",
+      "text": "자, 1차 밴 정리됐습니다! 이제 1차 픽으로 넘어가 볼까요?",
+      "kind": "phase_to_pick1",
+      "file": "ari_phase_to_pick1.mp3",
+      "bytes": 32317
+    },
+    {
+      "id": "hee_phase_to_pick1",
+      "speaker": "hee",
+      "text": "밴으로 판이 깔렸으니, 이제 주도권을 누가 먼저 쥐느냐의 싸움이에요!",
+      "kind": "phase_to_pick1",
+      "file": "hee_phase_to_pick1.mp3",
+      "bytes": 33396
+    },
+    {
+      "id": "gyeoul_phase_to_pick1",
+      "speaker": "gyeoul",
+      "text": "1차 픽에서 조합의 뼈대가 잡힙니다. 첫 카드부터 차분히 살펴보죠.",
+      "kind": "phase_to_pick1",
+      "file": "gyeoul_phase_to_pick1.mp3",
+      "bytes": 34825
+    },
+    {
+      "id": "ari_phase_to_ban2",
+      "speaker": "ari",
+      "text": "자, 1차 픽까지 조합 윤곽이 나왔습니다! 이제 2차 밴, 승부처입니다!",
+      "kind": "phase_to_ban2",
+      "file": "ari_phase_to_ban2.mp3",
+      "bytes": 40468
+    },
+    {
+      "id": "hee_phase_to_ban2",
+      "speaker": "hee",
+      "text": "여기서 밴 한 장이 흐름을 통째로 바꿉니다! 2차 밴, 제대로 뜨거울 거예요!",
+      "kind": "phase_to_ban2",
+      "file": "hee_phase_to_ban2.mp3",
+      "bytes": 42800
+    },
+    {
+      "id": "gyeoul_phase_to_ban2",
+      "speaker": "gyeoul",
+      "text": "조합 윤곽은 잡혔고, 2차 밴에서 승부가 갈릴 겁니다.",
+      "kind": "phase_to_ban2",
+      "file": "gyeoul_phase_to_ban2.mp3",
+      "bytes": 27093
+    },
+    {
+      "id": "ari_phase_to_pick2",
+      "speaker": "ari",
+      "text": "자, 이제 마지막 2차 픽입니다! 조합을 완성할 두 장이 남았습니다!",
+      "kind": "phase_to_pick2",
+      "file": "ari_phase_to_pick2.mp3",
+      "bytes": 34825
+    },
+    {
+      "id": "hee_phase_to_pick2",
+      "speaker": "hee",
+      "text": "마지막 한 장이 조합의 완성도를 결정합니다! 과감하게 갈까요?",
+      "kind": "phase_to_pick2",
+      "file": "hee_phase_to_pick2.mp3",
+      "bytes": 33396
+    },
+    {
+      "id": "gyeoul_phase_to_pick2",
+      "speaker": "gyeoul",
+      "text": "남은 두 장으로 조합을 완성하는 단계입니다. 마지막 카드가 중요해집니다.",
+      "kind": "phase_to_pick2",
+      "file": "gyeoul_phase_to_pick2.mp3",
+      "bytes": 37124
     }
   ],
   "close_count": 13,
   "role_pick_count": 18,
-  "role_ban_count": 6
+  "role_ban_count": 6,
+  "booth_count": 24,
+  "idle_count": 9,
+  "hover_count": 6,
+  "phase_count": 9
 }

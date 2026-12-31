@@ -22,8 +22,8 @@
   O BGM 플레이어 — 상단 HUD 내장(이전·재생/일시정지·다음·곡명·볼륨·음소거·인라인 SVG·이모지 0) · 기본 준비 상태
                 · 재생/트랙/볼륨 localStorage 저장 · 곡 끝 → 다음 곡 루프 · PICK 2 진입 시 재생 중이면 Final Lock 자동 전환
                 · 일시정지 상태면 방해 금지 · 새로고침 복원
-  P 3인 중계석 — HUD '중계' 토글(인라인 SVG·이모지 0·sqgg_bp_cast 저장) · manifest 103개(범용 60·시그니처 6·마무리 13·역할군 24)
-                · 캐시버스터 CAST_VER '20261231_422' — manifest.json?v=·해설 mp3 ?v= 요청 (data: URL 은 그대로)
+  P 3인 중계석 — HUD '중계' 토글(인라인 SVG·이모지 0·sqgg_bp_cast 저장) · manifest 127개(범용 60·시그니처 6·마무리 13·역할군 24·부스 24)
+                · 캐시버스터 CAST_VER '20261231_430' — manifest.json?v=·해설 mp3 ?v= 요청 (data: URL 은 그대로)
                 · open/ban1/pick1/ban2/pick2/last/noban/urgent/fearless/done 상황 매칭 · 같은 멘트 연속 중복 0
                 · 시그니처 콜(파도+르블랑·노을+아리·바람+리신/징크스) 우선 재생 · BGM 자동 덕킹 35% → 종료 후 원복
                 · 효과음 교체 슬롯(HEAD 200 → mp3 재생 / 미설정·404 → 무음 폴백, 기본 요청 0건) · 1280·1600·390 레이아웃
@@ -47,13 +47,17 @@
                 · data/auctions.json 파싱(닉네임·주포지션 자동완성 datalist) · 직접 입력 · 모스트/시그니처 자동 매핑·콤마 파싱
                 · 보드 픽 슬롯 아래 선수명 · 진영 스왑 · 공유 링크(#b=) 직렬화 · fetch 실패 직접 입력 폴백 · 이모지 0
                 · 밴/픽 확정마다 POST /banpick/commentary mode:turn (playerName·isSignature·remainingMost·mostRole·recentChampions·speaker)
-                · 연속 동일 화자 회피 · 1줄 LIVE COMMENTARY 티커(화자 배지+실제 멘트) · 4.5초 AbortController 타임아웃 → 로컬 103개 폴백
+                · 연속 동일 화자 회피 · 1줄 LIVE COMMENTARY 티커(화자 배지+실제 멘트) · 4.5초 AbortController 타임아웃 → 로컬 127개 폴백
                 · template_only·오류 폴백 · 중계 OFF 요청 0 · 20턴 완료 → close 3단 마무리 · 1600×900·1280×800 한 화면 · 390 가로 넘침 0
   W 최종 배치(스왑) 단계 — 10인 슬롯 탑·정글·미드·원딜·서폿 고정 + 선수 닉네임(미입력 시 포지션 플레이스홀더)
                 · 20턴 완료 후 스왑 단계(안내 배너·블루/레드 배치 완료·전체 배치 완료·최종 리포트는 확정 전 숨김)
                 · 실제 드래그앤드롭 같은 팀 내 챔피언 교환(닉네임 고정·챔피언만 이동·투명도/골드 점선/플래시) · 타 팀 드래그 차단
                 · 탭-탭 교환(모바일 390) · 팀별 완료/수정 토글 · 배치 확정 후 [블루 선수·챔프] vs [레드 챔프·선수] 최종 리포트
                 · 복사 텍스트 라인 — 선수명: 챔피언 · 공유 링크 스왑·확정 상태 복원 · 1600×900·1280×800·390 넘침 0 · 이모지 0
+  X 방송 부스 중계 — 무음 잡담(idle 9)·호버(hover 6)·페이즈 브리지(phase_* 3×3) 24클립 · manifest 127개 · CAST_VER '20261231_430'
+                · 카테고리별 No-Repeat 링버퍼(최근 Math.min(5, len-1)개 재선택 금지 · 직전 화자와 다른 화자 우선) · 호버 14초 글로벌 쿨다운
+                · 페이즈 전환 브리지(6→7·12→13·16→17) 캐스터 아리 선행 → 해설 받아침 순차 큐 · 무음 필러 7~11초 예약/발동 · pause·초기화·OFF·swap 진입 취소 · urgent 10초 구간 회피
+                · 자막 화자 역할 배지 — 캐스터 · 아리(골드) / 해설 · 희(스카이) / 해설 · 겨울(민트) — turn 티커 + close 자막 · 이모지 0
 """
 import base64
 import json
@@ -1249,11 +1253,11 @@ def main():
             ok(p0["inHud"] and p0["svg"] >= 1 and p0["img"] == 0 and "중계" in p0["text"], "상단 HUD BGM 바 옆 '중계' 토글 · 인라인 SVG (이미지 0)")
             ok(p0["sameRow"] and 0 <= p0["gap"] <= 16, "중계 토글이 BGM 바 바로 옆 같은 줄 (%dpx 간격)" % p0["gap"])
             ok(p0["left"] >= 0 and p0["right"] <= p0["vw"] and p0["top"] >= 0 and p0["bottom"] <= 46, "1600 중계 토글 화면 안 (%d~%d)" % (p0["left"], p0["right"]))
-            ok(st0["loaded"] and st0["count"] == 103 and st0["sig"] == 6, "manifest 로드 — 해설 103개(범용 60 · 시그니처 6 · 마무리 13 · 역할군 24)")
+            ok(st0["loaded"] and st0["count"] == 127 and st0["sig"] == 6, "manifest 로드 — 해설 127개(범용 60 · 시그니처 6 · 마무리 13 · 역할군 24 · 부스 24)")
             ok(st0["rolePools"] == {"pick": {"tank": 3, "fighter": 3, "assassin": 3, "mage": 3, "marksman": 3, "support": 3}, "ban": {"tank": 1, "fighter": 1, "assassin": 1, "mage": 1, "marksman": 1, "support": 1}},
                "역할군 풀 — 픽 6역할×3 · 밴 6역할×1 (%s)" % st0["rolePools"])
-            ok(st0["pools"] == {"open": 6, "ban1": 9, "pick1": 9, "ban2": 6, "pick2": 6, "last": 6, "noban": 3, "urgent": 3, "fearless": 6, "done": 6},
-               "상황별 풀 10종 개수 일치 · 마무리 13개는 풀과 분리 (%s)" % st0["pools"])
+            ok(st0["pools"] == {"open": 6, "ban1": 9, "pick1": 9, "ban2": 6, "pick2": 6, "last": 6, "noban": 3, "urgent": 3, "fearless": 6, "done": 6, "idle": 9, "hover": 6, "phase_to_pick1": 3, "phase_to_ban2": 3, "phase_to_pick2": 3},
+               "상황별 풀 15종(기존 10 + 부스 5) 개수 일치 · 마무리 13개는 풀과 분리 (%s)" % st0["pools"])
             ok(st0["on"] is False and st0["pressed"] == "false" and st0["ls"] == "0" and st0["playing"] is False, "명시적 0 저장 시 OFF — 자동재생 없음")
             ok(st0["flags"] == {"ban": None, "pick": None} and st0["custom"] == [None, None], "효과음 교체 슬롯 기본 무음 { ban: null, pick: null }")
             ok(len(preqs) == 0, "효과음 미설정 — sfx_ 파일 요청 0건 (404 없음)")
@@ -1271,18 +1275,18 @@ def main():
             ok(st1["on"] and st1["pressed"] == "true" and st1["ls"] == "1" and st1["speaking"], "중계 ON 상태 · sqgg_bp_cast=1 저장 · speaking 표시")
             ok(st1["cur"]["cue"] == "open" and re.match(r"^(ari|hee|gyeoul)_open_0[12]$", st1["id"]) is not None,
                "드래프트 시작 — open 멘트 재생 (%s)" % st1["id"])
-            ok(st1["cur"]["url"] == "assets/banpick/voice/" + st1["cur"]["file"] + "?v=20261231_422", "해설 파일 경로 assets/banpick/voice/ + 캐시버스터 ?v=20261231_422 (%s)" % st1["cur"]["file"])
+            ok(st1["cur"]["url"] == "assets/banpick/voice/" + st1["cur"]["file"] + "?v=20261231_430", "해설 파일 경로 assets/banpick/voice/ + 캐시버스터 ?v=20261231_430 (%s)" % st1["cur"]["file"])
             man_q = [u for u in pcastreqs if "manifest.json" in u]
-            ok(len(man_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_422"] for u in man_q),
-               "manifest.json 요청에 ?v=20261231_422 캐시버스터 (%s)" % man_q[:1])
+            ok(len(man_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_430"] for u in man_q),
+               "manifest.json 요청에 ?v=20261231_430 캐시버스터 (%s)" % man_q[:1])
             mp3_q = [u for u in pcastreqs if "/assets/banpick/voice/" in u and ".mp3" in u]
             for _ in range(20):
                 if mp3_q:
                     break
                 pgp.wait_for_timeout(100)
                 mp3_q = [u for u in pcastreqs if "/assets/banpick/voice/" in u and ".mp3" in u]
-            ok(len(mp3_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_422"] for u in mp3_q),
-               "해설 mp3 요청 전부 ?v=20261231_422 — 캐시 갱신 (%d건 · %s)" % (len(mp3_q), mp3_q[:2]))
+            ok(len(mp3_q) >= 1 and all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_430"] for u in mp3_q),
+               "해설 mp3 요청 전부 ?v=20261231_430 — 캐시 갱신 (%d건 · %s)" % (len(mp3_q), mp3_q[:2]))
             ok(cast_wait(pgp, "() => BANPICK.cast.duck() <= 0.36", 1500), "해설 시작 → BGM 덕킹 35%")
             du = cast_state(pgp)
             ok(abs(du["duck"] - 0.35) < 0.01 and abs(du["bgmV"] - 0.6 * 0.35) < 0.02, "덕킹 중 BGM 볼륨 = 0.6 × 0.35 = 0.21 (%.3f)" % du["bgmV"])
@@ -1575,7 +1579,7 @@ def main():
             pgw.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgw.wait_for_timeout(400)
             w0 = cast_state(pgw)
-            ok(w0["on"] and w0["pressed"] == "true" and w0["ls"] is None and w0["count"] == 103, "중계 기본값 ON — 저장값 없음 · aria-pressed=true")
+            ok(w0["on"] and w0["pressed"] == "true" and w0["ls"] is None and w0["count"] == 127, "중계 기본값 ON — 저장값 없음 · aria-pressed=true")
             ok(w0["playing"] or (w0["blocked"] and w0["armed"]), "기본 ON 첫 멘트 시도 — 재생 시작 또는 차단 시 armed 대기")
             pgw.click("#castBtn")
             pgw.wait_for_timeout(150)
@@ -1596,7 +1600,7 @@ def main():
             pgw.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgw.wait_for_timeout(400)
             wr = cast_state(pgw)
-            ok(wr["on"] and wr["pressed"] == "true" and wr["ls"] == "1" and wr["count"] == 103, "새로고침 — 중계 ON 상태·버튼 복원")
+            ok(wr["on"] and wr["pressed"] == "true" and wr["ls"] == "1" and wr["count"] == 127, "새로고침 — 중계 ON 상태·버튼 복원")
             ok(wr["playing"] or (wr["blocked"] and wr["armed"]), "저장된 ON — 자동재생 시작 또는 차단 시 armed")
             ok(len(wreqs) == 0, "기본 상태 효과음 파일 요청 0건")
             ok(len(werrs) == 0, "복원 경로 콘솔 오류 0 %s" % werrs[:2])
@@ -1712,7 +1716,7 @@ def main():
             vdir = os.path.join(ROOT, "assets", "banpick", "voice")
             man = json.load(open(os.path.join(vdir, "manifest.json"), encoding="utf-8"))
             close_items = [x for x in man["items"] if str(x.get("kind")) == "close"]
-            ok(man["count"] == 103 and len(man["items"]) == 103, "manifest 103개 (기존 79 + 역할군 24)")
+            ok(man["count"] == 127 and len(man["items"]) == 127, "manifest 127개 (기존 79 + 역할군 24 + 부스 24)")
             role_pick_items = [x for x in man["items"] if str(x.get("kind")) == "role_pick"]
             role_ban_items = [x for x in man["items"] if str(x.get("kind")) == "role_ban"]
             ok(len(role_pick_items) == 18 and len(role_ban_items) == 6 and man.get("role_pick_count") == 18 and man.get("role_ban_count") == 6,
@@ -1815,8 +1819,8 @@ def main():
             ok(abs(r4["bgmV"] - bt0["base"]) < 0.01, "BGM 볼륨 원래 %.2f 로 100%% 복귀 (%.3f)" % (bt0["base"], r4["bgmV"]))
             got_close = sorted(set(urllib.parse.urlparse(u).path.split("/")[-1] for u in treqs if "/assets/banpick/voice/close_" in u))
             ok(got_close == ["close_ask_gyeoul.mp3", "close_comp_poke.mp3", "close_start_s1.mp3"], "3단 마무리 mp3 3개 실제 요청·재생 (%s)" % got_close)
-            ok(all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_422"] for u in treqs if "/assets/banpick/voice/close_" in u),
-               "3단 마무리 mp3 요청에도 ?v=20261231_422 캐시버스터")
+            ok(all(urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get("v") == ["20261231_430"] for u in treqs if "/assets/banpick/voice/close_" in u),
+               "3단 마무리 mp3 요청에도 ?v=20261231_430 캐시버스터")
 
             # R-3 피어리스 세트 번호 — 2세트 early 조합 → Step3 close_start_s2
             pgt.evaluate("""() => {
@@ -1917,11 +1921,11 @@ def main():
             sub = pgs1.evaluate(SUBTITLE_JS)
             ok(not sub["hidden"] and sub["cls"] == "res-live live" and sub["state"] == "LIVE" and len(sub["lines"]) == 3 and [l["txt"] for l in sub["lines"]] == S_TEXTS,
                "완료 카드 자막 3줄 노출 · LIVE")
-            spk_ko = {"hee": "희 해설", "gyeoul": "겨울 해설"}[planS["analyst"]]
-            ok("on" in sub["lines"][0]["cls"] and sub["lines"][0]["spk"] == "ari" and sub["lines"][0]["name"] == "아리"
+            spk_ko = {"hee": "해설 · 희", "gyeoul": "해설 · 겨울"}[planS["analyst"]]
+            ok("on" in sub["lines"][0]["cls"] and sub["lines"][0]["spk"] == "ari" and sub["lines"][0]["name"] == "캐스터 · 아리"
                and "on" not in sub["lines"][1]["cls"] and sub["lines"][1]["spk"] == planS["analyst"] and sub["lines"][1]["name"] == spk_ko
                and "on" not in sub["lines"][2]["cls"] and sub["lines"][2]["spk"] == "ari",
-               "자막 활성 줄 = 현재 재생 화자 (아리 → %s → 아리)" % spk_ko)
+               "자막 활성 줄 = 현재 재생 화자 (캐스터 · 아리 → %s → 캐스터 · 아리)" % spk_ko)
             ok(sub["top"] >= 0 and sub["bottom"] <= sub["vh"], "1600×900 자막 블록 화면 안 (%d~%d)" % (sub["top"], sub["bottom"]))
             ok(cast_wait(pgs1, "() => BANPICK.cast.duck() <= 0.36", 1500), "실시간 해설 시작 → BGM 덕킹 35%")
             d1 = cast_state(pgs1)
@@ -2082,10 +2086,10 @@ def main():
                 src_txt = open(os.path.join(ROOT, rel), encoding="utf-8").read()
                 ok(src_txt.count(banned_word) == 0, "%s — 금지어 0건" % rel)
             html_txt = open(os.path.join(ROOT, "banpick.html"), encoding="utf-8").read()
-            ok("var CAST_VER = '20261231_422';" in html_txt
+            ok("var CAST_VER = '20261231_430';" in html_txt
                and "var CAST_MANIFEST_URL = 'assets/banpick/voice/manifest.json?v=' + CAST_VER;" in html_txt
                and "CAST_SRC + raw.file + '?v=' + CAST_VER" in html_txt,
-               "캐시버스터 상수 CAST_VER '20261231_422' — manifest.json?v= · 해설 mp3 ?v= 부착")
+               "캐시버스터 상수 CAST_VER '20261231_430' — manifest.json?v= · 해설 mp3 ?v= 부착")
             ok(re.findall(r"assets/banpick/voice/[A-Za-z0-9_./-]+\.mp3", html_txt) == [],
                "banpick.html 안에 해설 mp3 하드코딩 URL 0건 (전부 manifest + CAST_VER 경유)")
             open02 = [x for x in man["items"] if x["id"] == "ari_open_02"][0]
@@ -2401,7 +2405,7 @@ def main():
                and tv1["cur"]["speaker"] == p1.get("speaker") and tv1["cur"]["text"] == "실시간 해설 — 제드 · 우거",
                "응답 1세그먼트를 data:audio 로 즉시 재생 (%s)" % (tv1["cur"] or {}).get("cue"))
             ok(not tv1["hidden"] and "live" in tv1["cls"].split() and tv1["state"] == "LIVE" and tv1["txt"] == "실시간 해설 — 제드 · 우거"
-               and tv1["spk"] == {"hee": "희 해설", "gyeoul": "겨울 해설", "ari": "아리"}.get(p1.get("speaker")),
+               and tv1["spk"] == {"hee": "해설 · 희", "gyeoul": "해설 · 겨울", "ari": "캐스터 · 아리"}.get(p1.get("speaker")),
                "LIVE COMMENTARY 1줄 티커 — 화자 배지 + 실제 멘트 (%s)" % tv1["spk"])
             ok(tv1["top"] >= 0 and tv1["bottom"] <= tv1["vh"] and tv1["left"] >= 0 and tv1["right"] <= tv1["vw"],
                "티커 화면 안 (%d~%d)" % (tv1["top"], tv1["bottom"]))
@@ -2498,7 +2502,7 @@ def main():
             pg20.close()
             ctxV20.close()
 
-            # V-6 4.5초 타임아웃(시험 300ms) → 로컬 103개 폴백 · 늦은 응답 무시 · template_only 폴백 · 중계 OFF 요청 0
+            # V-6 4.5초 타임아웃(시험 300ms) → 로컬 127개 폴백 · 늦은 응답 무시 · template_only 폴백 · 중계 OFF 요청 0
             commentary_reset()
             commentary_cfg(200, None, delay=0.9, router=lambda j: (turn_body(j) if j.get("mode") == "turn" else (200, {"ok": True, "source": "template_only", "segments": []})))
             ctxVX = new_ctx(b, viewport={"width": 1600, "height": 900})
@@ -2533,7 +2537,7 @@ def main():
             pgx.wait_for_timeout(80)
             pgx.evaluate("() => window.BANPICK.cutin.close()")
             ok(cast_wait(pgx, "() => BANPICK.cast.turn().status === 'fallback' && !!BANPICK.cast.current()", 1200) and len(turn_reqs()) == n0 + 1,
-               "template_only → 즉시 기존 103개 로컬 해설 팩으로 조용히 폴백")
+               "template_only → 즉시 기존 127개 로컬 해설 팩으로 조용히 폴백")
             tb = pgx.evaluate(TURN_JS)
             ok(tb["hidden"] and str(tb["cur"]["id"]).startswith("ban_"), "폴백 시 티커 숨김 · 로컬 밴 해설 재생 (%s)" % tb["cur"]["id"])
             ok(len([e for e in xerrs if e.startswith("pageerror")]) == 0, "턴 해설 폴백 경로 스크립트 오류 0 %s" % xerrs[:2])
@@ -2783,6 +2787,313 @@ def main():
             pgm.close(); ctxW390.close()
             ok(len(werrs) == 0, "스왑 시험 페이지 콘솔 오류 0 %s" % werrs[:2])
             pgw.close(); ctxW.close()
+
+            # ── X 방송 부스 중계 — 무음 잡담(idle)·호버(hover)·페이즈 브리지(phase_*)·캐스터/해설 구분 ──
+            print("[X] 방송 부스 중계 — 무음 잔담 · 호버 · 페이즈 브리지 · 캐스터/해설 자막 구분")
+            commentary_reset()
+            manX = json.load(open(os.path.join(vdir, "manifest.json"), encoding="utf-8"))
+            html_x = open(os.path.join(ROOT, "banpick.html"), encoding="utf-8").read()
+            bx = [x for x in manX["items"] if str(x.get("kind")) in ("idle", "hover", "phase_to_pick1", "phase_to_ban2", "phase_to_pick2")]
+            by_kind = {}
+            for x in bx:
+                by_kind.setdefault(x["kind"], []).append(x)
+            ok(len(bx) == 24 and manX.get("booth_count") == 24 and len(by_kind.get("idle", [])) == 9 and len(by_kind.get("hover", [])) == 6
+               and all(len(by_kind.get(k, [])) == 3 for k in ("phase_to_pick1", "phase_to_ban2", "phase_to_pick2")),
+               "manifest 신규 카테고리 5종 — idle 9 · hover 6 · phase_to_pick1/ban2/pick2 각 3 (총 24 · 전체 %d개)" % manX["count"])
+            ok(manX.get("idle_count") == 9 and manX.get("hover_count") == 6 and manX.get("phase_count") == 9,
+               "manifest 부스 카운트 필드 — idle 9 · hover 6 · phase 9")
+            def bx_spk(items, sp):
+                return [x for x in items if x["speaker"] == sp]
+            ok(all(len(bx_spk(by_kind["idle"], s)) == 3 for s in ("ari", "hee", "gyeoul"))
+               and all(len(bx_spk(by_kind["hover"], s)) == 2 for s in ("ari", "hee", "gyeoul"))
+               and all(len(bx_spk(by_kind[k], "ari")) == 1 and len([x for x in by_kind[k] if x["speaker"] in ("hee", "gyeoul")]) == 2 for k in ("phase_to_pick1", "phase_to_ban2", "phase_to_pick2")),
+               "화자 배분 — idle 3·3·3 · hover 2·2·2 · 페이즈 브리지마다 캐스터 ari 1 + 해설 2")
+            ari_phase_tx = [x["text"] for k in ("phase_to_pick1", "phase_to_ban2", "phase_to_pick2") for x in bx_spk(by_kind[k], "ari")]
+            hee_phase_tx = [x["text"] for k in ("phase_to_pick1", "phase_to_ban2", "phase_to_pick2") for x in bx_spk(by_kind[k], "hee")]
+            gyeoul_phase_tx = [x["text"] for k in ("phase_to_pick1", "phase_to_ban2", "phase_to_pick2") for x in bx_spk(by_kind[k], "gyeoul")]
+            ok(all(t.strip().endswith("?") or t.strip().endswith("!") for t in ari_phase_tx) and all(("습니다" in t or "까요" in t) for t in ari_phase_tx),
+               "캐스터(ari) 브리지 대본 — 판을 정리하고 질문하는 진행 어조 ('%s')" % ari_phase_tx[0])
+            ok(all("!" in t for t in hee_phase_tx) and all("!" not in t for t in gyeoul_phase_tx),
+               "해설 어조 구분 — 희(하이텐션 '!') vs 겨울(차분한 서술) %s / %s" % (hee_phase_tx[0][:14], gyeoul_phase_tx[0][:14]))
+            ok(all(os.path.isfile(os.path.join(vdir, x["file"])) and os.path.getsize(os.path.join(vdir, x["file"])) == x["bytes"] and x["bytes"] > 15000 for x in bx),
+               "부스 mp3 24개 파일 존재·용량 일치 (총 %.0fKB)" % (sum(x["bytes"] for x in bx) / 1024.0))
+            ok(banned_word not in json.dumps(bx, ensure_ascii=False) and banned_word not in html_x, "부스 24클립·banpick.html 금지어 0건")
+            ok("캐스터 · 아리" in html_x and "해설 · 희" in html_x and "해설 · 겨울" in html_x and "#D4AF37" in html_x and "#F3D37A" in html_x
+               and "#5EA8FF" in html_x and "#4FD1C5" in html_x,
+               "자막 화자 라벨·역할 색상 상수 존재 — 캐스터·아리(골드) / 해설·희(스카이) / 해설·겨울(민트)")
+
+            # X-2 링버퍼 쿨다운 · 호버 14초 쿨다운 · 페이즈 브리지 큐잉 (가상 시계)
+            ctxX = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxX.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgx2 = ctxX.new_page()
+            xerrs = []
+            pgx2.on("pageerror", lambda e: xerrs.append("pageerror: " + str(e))[:200])
+            pgx2.on("console", lambda m: xerrs.append("console: " + m.text) if m.type == "error" else None)
+            pgx2.clock.install()
+            pgx2.goto(url, wait_until="domcontentloaded", timeout=60000)
+            for _ in range(60):
+                pgx2.wait_for_timeout(120)
+                if pgx2.evaluate("() => document.querySelectorAll('#champGrid .champ').length > 100 && BANPICK.cast.loaded()"):
+                    break
+            pgx2.click("#castBtn")
+            ok(cast_wait(pgx2, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2000), "X — 중계 ON 첫 멘트(open) 재생")
+            cast_finish(pgx2)
+            cast_wait(pgx2, "() => !BANPICK.cast.playing()", 1500)
+            xc = pgx2.evaluate("""() => ({ count: BANPICK.cast.count(), pools: BANPICK.cast.poolCounts(),
+              win: { idle: BANPICK.cast.ringWindow('idle'), hover: BANPICK.cast.ringWindow('hover'), p1: BANPICK.cast.ringWindow('phase_to_pick1') },
+              cues: BANPICK.cast.boothCues(), labels: ['ari','hee','gyeoul'].map(k => BANPICK.cast.speakerLabel(k)), roles: ['ari','hee','gyeoul'].map(k => BANPICK.cast.speakerRole(k)) })""")
+            ok(xc["count"] == 127 and xc["pools"].get("idle") == 9 and xc["pools"].get("hover") == 6 and xc["pools"].get("phase_to_pick1") == 3 and xc["pools"].get("phase_to_ban2") == 3 and xc["pools"].get("phase_to_pick2") == 3,
+               "브라우저 로드 — 부스 5풀(idle 9·hover 6·브리지 3×3) 분리 (%s)" % xc["pools"])
+            ok(xc["win"] == {"idle": 5, "hover": 5, "p1": 2} and xc["labels"] == ["캐스터 · 아리", "해설 · 희", "해설 · 겨울"] and xc["roles"] == ["caster", "analyst", "analyst"],
+               "링버퍼 윈도 Math.min(5, len-1) — idle 5 · hover 5 · 브리지 2 / 화자 라벨·역할 (%s)" % xc["labels"])
+            rg = pgx2.evaluate("""() => ({ idle: BANPICK.cast.pickRing('idle', 15), hover: BANPICK.cast.pickRing('hover', 15),
+              anal: [0,1,2,3].map(() => BANPICK.cast.bridgeTasks('phase_to_pick1').map(t => ({ id: t.id, sp: t.speaker, role: t.role }))) })""")
+            def no_repeat_within(seq, win):
+                return all(seq[i] not in seq[max(0, i - win):i] for i in range(len(seq)))
+            ok(len(rg["idle"]) == 15 and all("_idle_" in x for x in rg["idle"]) and no_repeat_within(rg["idle"], 5) and len(set(rg["idle"][:5])) == 5,
+               "idle No-Repeat 링버퍼 — 최근 5개 재선택 금지 (15회 연속 중복 0 · 첫 5회 모두 다른 클립) %s" % rg["idle"][:6])
+            ok(len(rg["hover"]) == 15 and all("_hover_" in x for x in rg["hover"]) and no_repeat_within(rg["hover"], 5) and len(set(rg["hover"][:6])) == 6,
+               "hover 링버퍼 — 풀 6개가 최근 5개 금지로 전부 돌아가며 재생 %s" % rg["hover"][:7])
+            anal_ids = [b[1]["id"] for b in rg["anal"] if len(b) == 2]
+            ok(all(len(b) == 2 and b[0]["role"] == "caster" and b[0]["sp"] == "ari" and b[1]["role"] == "analyst" and b[1]["sp"] in ("hee", "gyeoul") for b in rg["anal"])
+               and len(anal_ids) == 4 and all(anal_ids[i] != anal_ids[i - 1] for i in range(1, 4)),
+               "페이즈 브리지 호흡 — 캐스터(ari) → 해설(hee/gyeoul 교대) 2단 구성 %s" % anal_ids)
+
+            # 호버 미리보기 리액션 — 실제 mouseover 이벤트 · 14초 글로벌 쿨다운
+            pgx2.dispatch_event('#champGrid .champ[data-champ="Aatrox"]', 'mouseover')
+            pgx2.wait_for_timeout(160)
+            h1 = pgx2.evaluate("() => ({ cur: BANPICK.cast.current(), hs: BANPICK.cast.hoverState(), playing: BANPICK.cast.playing() })")
+            ok(h1["cur"] and h1["cur"]["cue"] == "hover" and "_hover_" in (h1["cur"]["id"] or "") and h1["hs"]["count"] == 1,
+               "확정 전 챔피언 미리보기(mouseover) → hover 리액션 1개 재생 (%s · 화자 %s)" % ((h1["cur"] or {}).get("id"), (h1["cur"] or {}).get("speaker")))
+            cast_finish(pgx2)
+            cast_wait(pgx2, "() => !BANPICK.cast.playing()", 1500)
+            pgx2.dispatch_event('#champGrid .champ[data-champ="Darius"]', 'mouseover')
+            pgx2.wait_for_timeout(160)
+            h2 = pgx2.evaluate("() => ({ cur: BANPICK.cast.current(), hs: BANPICK.cast.hoverState(), playing: BANPICK.cast.playing() })")
+            ok(h2["cur"] is None and h2["playing"] is False and h2["hs"]["count"] == 1 and h2["hs"]["remaining"] > 12000,
+               "14초 글로벌 쿨다운 — 쿨다운 안 연속 호버(다른 챔피언) 발동 0 (남은 %.1fs)" % (h2["hs"]["remaining"] / 1000.0))
+            pgx2.clock.fast_forward(14100)
+            pgx2.wait_for_timeout(120)
+            pgx2.dispatch_event('#champGrid .champ[data-champ="Garen"]', 'mouseover')
+            pgx2.wait_for_timeout(160)
+            h3 = pgx2.evaluate("() => ({ cur: BANPICK.cast.current(), hs: BANPICK.cast.hoverState() })")
+            ok(h3["cur"] and h3["cur"]["cue"] == "hover" and h3["hs"]["count"] == 2 and h3["hs"]["lastId"] != h1["cur"]["id"],
+               "쿨다운 경과(14.1초) 뒤 다음 호버 → 다른 hover 클립 (%s → %s)" % (h1["cur"]["id"], (h3["cur"] or {}).get("id")))
+            cast_finish(pgx2)
+            cast_wait(pgx2, "() => !BANPICK.cast.playing()", 1500)
+
+            # X-3 20턴 진행 — 페이즈 전환 브리지(6→7·12→13·16→17) 큐잉 · swap 진입 필러 취소
+            champs_x = ["Shen", "Aatrox", "Zed", "Syndra", "Jinx", "Leblanc", "Gwen", "Akali", "Anivia", "Caitlyn", "Nami", "Rammus", "Jax", "Draven", "Talon", "Sejuani", "Kled", "Veigar", "Sivir", "Yone"]
+            bridge_cue_at = {6: "phase_to_pick1", 12: "phase_to_ban2", 16: "phase_to_pick2"}
+            plain_ok, plain_n, bridge_speakers = True, 0, []
+            swap_cancel = None
+            for xi, cid in enumerate(champs_x):
+                pgx2.eval_on_selector('#champGrid .champ[data-champ="%s"]' % cid, "el => el.click()")
+                pgx2.wait_for_timeout(90)
+                pgx2.evaluate("() => window.BANPICK.cutin.close()")
+                cast_wait(pgx2, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2500)
+                xs = pgx2.evaluate("() => ({ cur: BANPICK.cast.current(), q: BANPICK.cast.queueIds(), bridge: BANPICK.cast.turn().bridge, idle: BANPICK.cast.idleState(), phase: BANPICK.placement.phase() })")
+                if xi in bridge_cue_at:
+                    cue = bridge_cue_at[xi]
+                    ok(xs["bridge"] == cue and len(xs["q"]) == 2 and xs["q"][0] == "ari_" + cue and re.match(r"^(hee|gyeoul)_" + cue + "$", xs["q"][1] or "") is not None,
+                       "%d턴 진입 — %s 브리지 큐 [캐스터 아리 → 해설] (%s)" % (xi + 1, cue, xs["q"]))
+                    cast_finish(pgx2)
+                    ok(cast_wait(pgx2, "() => BANPICK.cast.current() && BANPICK.cast.current().cue === '%s'" % cue, 2000),
+                       "%s 브리지 1단 — 캐스터가 먼저 판을 정리 (%s)" % (cue, pgx2.evaluate("() => BANPICK.cast.currentId()")))
+                    b1 = pgx2.evaluate("() => ({ cur: BANPICK.cast.current(), q: BANPICK.cast.queueIds() })")
+                    ok(b1["cur"]["speaker"] == "ari" and b1["cur"]["id"] == "ari_" + cue and b1["q"] == [xs["q"][1]],
+                       "%s 캐스터(ari) 선행 → 해설이 뒤를 받는 순차 큐 (%s → %s)" % (cue, b1["cur"]["id"], b1["q"]))
+                    cast_finish(pgx2)
+                    ok(cast_wait(pgx2, "() => BANPICK.cast.current() && BANPICK.cast.current().cue === '%s' && BANPICK.cast.current().speaker !== 'ari'" % cue, 2000),
+                       "%s 브리지 2단 — 해설이 받아침" % cue)
+                    b2 = pgx2.evaluate("() => ({ cur: BANPICK.cast.current(), q: BANPICK.cast.queueIds() })")
+                    ok(b2["cur"]["id"] == xs["q"][1] and b2["cur"]["speaker"] in ("hee", "gyeoul") and b2["q"] == [],
+                       "%s 브리지 2단 화자 — 해설(%s) · 큐 소진 (%s)" % (cue, b2["cur"]["speaker"], b2["cur"]["id"]))
+                    bridge_speakers.append(b2["cur"]["speaker"])
+                    cast_finish(pgx2)
+                    cast_wait(pgx2, "() => !BANPICK.cast.playing()", 1500)
+                else:
+                    if xi != 19:
+                        plain_n += 1
+                        if not (xs["q"] == [] and xs["bridge"] == "" and xs["cur"] and xs["cur"]["cue"] not in ("idle", "hover")):
+                            plain_ok = False
+                    cast_finish(pgx2)
+                    cast_wait(pgx2, "() => !BANPICK.cast.playing()", 1500)
+                    if xi == 18:
+                        # 19턴 종료 직후 — 20턴을 기다리며 무음 필러 예약됨
+                        idle19 = pgx2.evaluate("() => BANPICK.cast.idleState()")
+                        ok(idle19["scheduled"] is True and idle19["eligible"] is True, "19턴 종료(0 < turn 19 < 20) — 다음 턴 대기 중 무음 필러 예약")
+                if xi == 19:
+                    swap_cancel = xs
+            ok(plain_ok and plain_n == 16, "브리지 없는 16개 일반 턴 — 큐 0 · bridge '' · 잡담/호버와 턴 멘트 혼선 0 (20번째 픽은 완료 마무리로 이어짐)")
+            ok(len(bridge_speakers) == 3 and all(s in ("hee", "gyeoul") for s in bridge_speakers), "브리지 3회 — 해설 화자 %s" % bridge_speakers)
+            ok(swap_cancel is not None and swap_cancel["phase"] == "swap" and swap_cancel["idle"]["scheduled"] is False,
+               "20번째 픽 → swap 진입 시 예약된 무음 필러 타이머 즉시 취소")
+            ok(len([e for e in xerrs if e.startswith("pageerror")]) == 0, "X-2/X-3 경로 스크립트 오류 0 %s" % xerrs[:2])
+            pgx2.close(); ctxX.close()
+
+            # X-4 무음 필러(idle) — 예약·발동·pause/초기화/중계 OFF 취소 · urgent 10초 구간 회피
+            commentary_reset()
+            ctxX2 = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxX2.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgx3 = ctxX2.new_page()
+            x3errs = []
+            pgx3.on("pageerror", lambda e: x3errs.append("pageerror: " + str(e))[:200])
+            pgx3.on("console", lambda m: x3errs.append("console: " + m.text) if m.type == "error" else None)
+            pgx3.clock.install()
+            pgx3.goto(url, wait_until="domcontentloaded", timeout=60000)
+            for _ in range(60):
+                pgx3.wait_for_timeout(120)
+                if pgx3.evaluate("() => document.querySelectorAll('#champGrid .champ').length > 100 && BANPICK.cast.loaded()"):
+                    break
+            pgx3.click("#castBtn")
+            ok(cast_wait(pgx3, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2000), "X-4 — 중계 ON open 재생")
+            cast_finish(pgx3)
+            cast_wait(pgx3, "() => !BANPICK.cast.playing()", 1500)
+            i0 = pgx3.evaluate("() => BANPICK.cast.idleState()")
+            ok(i0["scheduled"] is False and i0["eligible"] is False, "0턴(진행 전) — 무음 필러 예약 안 함 (0 < turn < 20)")
+            pgx3.eval_on_selector('#champGrid .champ[data-champ="Aatrox"]', "el => el.click()")
+            pgx3.wait_for_timeout(90)
+            pgx3.evaluate("() => window.BANPICK.cutin.close()")
+            cast_wait(pgx3, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2500)
+            cast_finish(pgx3)
+            cast_wait(pgx3, "() => !BANPICK.cast.playing()", 1500)
+            i1 = pgx3.evaluate("() => BANPICK.cast.idleState()")
+            ok(i1["scheduled"] and 7000 <= i1["delayMs"] <= 11000 and i1["eligible"] and i1["dueAt"] > 0,
+               "1턴 종료 → 무음 필러 예약 (7~11초 무작위 · %dms 뒤)" % i1["delayMs"])
+            pgx3.click("#pauseBtn")
+            pgx3.wait_for_timeout(120)
+            i_p = pgx3.evaluate("() => ({ idle: BANPICK.cast.idleState(), running: document.querySelector('#pauseBtn').classList.contains('paused') })")
+            ok(i_p["idle"]["scheduled"] is False and i_p["running"] is True, "일시정지 → 예약된 필러 타이머 즉시 취소")
+            pgx3.click("#pauseBtn")
+            pgx3.wait_for_timeout(120)
+            pgx3.eval_on_selector('#champGrid .champ[data-champ="Zed"]', "el => el.click()")
+            pgx3.wait_for_timeout(90)
+            pgx3.evaluate("() => window.BANPICK.cutin.close()")
+            cast_wait(pgx3, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2500)
+            cast_finish(pgx3)
+            cast_wait(pgx3, "() => !BANPICK.cast.playing()", 1500)
+            i2 = pgx3.evaluate("() => BANPICK.cast.idleState()")
+            ok(i2["scheduled"] and 7000 <= i2["delayMs"] <= 11000, "2턴 종료 → 다시 필러 예약 (%dms)" % i2["delayMs"])
+            pgx3.clock.fast_forward(11500)
+            ok(cast_wait(pgx3, "() => BANPICK.cast.playing() && BANPICK.cast.current() && BANPICK.cast.current().cue === 'idle'", 2000),
+               "무음 7~11초 경과 → idle 잡담 자동 재생 (%s · 화자 %s)" % (pgx3.evaluate("() => BANPICK.cast.currentId()"), pgx3.evaluate("() => (BANPICK.cast.current() || {}).speaker")))
+            idlx = pgx3.evaluate("() => ({ cur: BANPICK.cast.current(), idle: BANPICK.cast.idleState(), label: BANPICK.cast.speakerLabel((BANPICK.cast.current() || {}).speaker || '') })")
+            ok("_idle_" in (idlx["cur"]["id"] or "") and idlx["idle"]["fired"] == 1 and idlx["idle"]["lastId"] == idlx["cur"]["id"] and idlx["label"].startswith(("캐스터 · " if idlx["cur"]["speaker"] == "ari" else "해설 · ")),
+               "idle 잡담 — 3인 화자 중 1인 · 자막 라벨 '%s' · fired=1" % idlx["label"])
+            cast_finish(pgx3)
+            cast_wait(pgx3, "() => !BANPICK.cast.playing()", 1500)
+            pgx3.evaluate("() => BANPICK.cast.idleCancel()")
+            pgx3.clock.fast_forward(10000)
+            pgx3.wait_for_timeout(120)
+            iu = pgx3.evaluate("() => ({ idle: BANPICK.cast.idleState(), cur: BANPICK.cast.current(), playing: BANPICK.cast.playing(), fire: BANPICK.cast.idleFire(), t: document.querySelector('#timerTxt').textContent })")
+            ok(iu["idle"]["urgentBlock"] and iu["fire"] is False and iu["playing"] is False and iu["cur"] is None,
+               "타이머 10초 이하(urgent 구간 · %s) — idle 필러 발동 차단 (남은 시간 충돌 0)" % iu["t"])
+            pgx3.clock.fast_forward(3600)
+            ok(cast_wait(pgx3, "() => BANPICK.cast.playing() && BANPICK.cast.current() && BANPICK.cast.current().cue === 'urgent'", 2000),
+               "타이머 5초 이하 → 기존 urgent 멘트가 정상 재생 (idle 과 겹침 0)")
+            cast_finish(pgx3)
+            cast_wait(pgx3, "() => !BANPICK.cast.playing()", 1500)
+            ok(pgx3.evaluate("() => BANPICK.cast.idleState().scheduled") is False, "urgent 재생 중·직후 — idle 재예약 안 함")
+            pgx3.eval_on_selector("#timerResetBtn", "el => el.click()")
+            pgx3.wait_for_timeout(120)
+            pgx3.eval_on_selector('#champGrid .champ[data-champ="Syndra"]', "el => el.click()")
+            pgx3.wait_for_timeout(90)
+            pgx3.evaluate("() => window.BANPICK.cutin.close()")
+            cast_wait(pgx3, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2500)
+            cast_finish(pgx3)
+            cast_wait(pgx3, "() => !BANPICK.cast.playing()", 1500)
+            ok(pgx3.evaluate("() => BANPICK.cast.idleState().scheduled"), "3턴 종료 — 필러 재예약")
+            pgx3.eval_on_selector("#resetBtn", "el => el.click()")
+            pgx3.wait_for_timeout(150)
+            ok(pgx3.evaluate("() => BANPICK.cast.idleState().scheduled") is False, "초기화 → 예약된 필러 타이머 즉시 취소")
+            pgx3.evaluate("() => BANPICK.cast.stop()")
+            pgx3.wait_for_timeout(80)
+            pgx3.eval_on_selector('#champGrid .champ[data-champ="Aatrox"]', "el => el.click()")
+            pgx3.wait_for_timeout(90)
+            pgx3.evaluate("() => window.BANPICK.cutin.close()")
+            cast_wait(pgx3, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2500)
+            cast_finish(pgx3)
+            cast_wait(pgx3, "() => !BANPICK.cast.playing()", 1500)
+            ok(pgx3.evaluate("() => BANPICK.cast.idleState().scheduled"), "1턴 종료 — 필러 예약 (OFF 시험용)")
+            pgx3.eval_on_selector("#castBtn", "el => el.click()")
+            pgx3.wait_for_timeout(150)
+            ok(pgx3.evaluate("() => ({ on: BANPICK.cast.enabled(), idle: BANPICK.cast.idleState() })") == {"on": False, "idle": {"scheduled": False, "dueAt": 0, "delayMs": 0, "fired": 1, "lastId": idlx["cur"]["id"], "eligible": False, "urgentBlock": False}},
+               "중계 OFF → 예약된 필러 타이머 즉시 취소")
+            ok(len([e for e in x3errs if e.startswith("pageerror")]) == 0, "X-4 경로 스크립트 오류 0 %s" % x3errs[:2])
+            pgx3.close(); ctxX2.close()
+
+            # X-5 자막 역할 배지 — 캐스터 · 아리(골드) / 해설 · 희(스카이) / 해설 · 겨울(민트) — turn 티커 + close 자막 양쪽
+            def x_router(j):
+                if j.get("mode") == "turn":
+                    spk = {1: "ari", 2: "hee", 3: "gyeoul"}.get(j.get("turnNumber"), "hee")
+                    return 200, {"ok": True, "source": "llm+fish", "segments": [
+                        {"speaker": spk, "text": "실시간 해설 — " + str(j.get("champion") or ""), "audio_b64": voice_b64("hee_pick1_01.mp3"), "mime": "audio/mpeg"}]}
+                return 200, fish_body("template+fish", ["자, 양 팀 밴픽 완료! 해설석, 어떻게 보십니까?", "블루팀은 한타 조합, 레드팀은 포킹 조합입니다.", "1세트 지금 시작하겠습니다!"], "hee")
+            commentary_reset()
+            commentary_cfg(200, None, router=x_router)
+            ctxX3 = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxX3.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0');")
+            pgx4 = ctxX3.new_page()
+            x4errs = []
+            pgx4.on("pageerror", lambda e: x4errs.append("pageerror: " + str(e))[:200])
+            pgx4.on("console", lambda m: x4errs.append("console: " + m.text) if m.type == "error" else None)
+            pgx4.goto(url, wait_until="domcontentloaded", timeout=60000)
+            pgx4.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100 && BANPICK.cast.loaded()", timeout=30000)
+            pgx4.click("#castBtn")
+            cast_wait(pgx4, "() => BANPICK.cast.playing()", 2000)
+            cast_finish(pgx4)
+            cast_wait(pgx4, "() => !BANPICK.cast.playing()", 1500)
+            x5_js = """() => { const box = document.querySelector('#turnLive'); const sp = document.querySelector('#turnLiveSpk'); const cs = getComputedStyle(sp);
+              return { spk: box.dataset.spk, role: box.dataset.role, txt: sp.textContent, cls: sp.className, border: cs.borderTopColor, live: box.classList.contains('live'), text: document.querySelector('#turnLiveTxt').textContent }; }"""
+            want_turn = [("Shen", "ari", "caster", "캐스터 · 아리", "tl-spk-ari", "rgb(243, 211, 122)"),
+                         ("Aatrox", "hee", "analyst", "해설 · 희", "tl-spk-hee", "rgb(94, 168, 255)"),
+                         ("Zed", "gyeoul", "analyst", "해설 · 겨울", "tl-spk-gyeoul", "rgb(79, 209, 197)")]
+            for cid, spk, role, label, cls, border in want_turn:
+                pgx4.eval_on_selector('#champGrid .champ[data-champ="%s"]' % cid, "el => el.click()")
+                pgx4.wait_for_timeout(120)
+                pgx4.evaluate("() => window.BANPICK.cutin.close()")
+                cast_wait(pgx4, "() => BANPICK.cast.turn().status === 'playing'", 2500)
+                tt = pgx4.evaluate(x5_js)
+                ok(tt["live"] and tt["spk"] == spk and tt["txt"] == label and tt["role"] == role and cls in tt["cls"] and tt["border"] == border,
+                   "turn 티커 화자 배지 — %s (%s · %s · %s)" % (label, spk, tt["role"], tt["border"]))
+                cast_finish(pgx4)
+                cast_wait(pgx4, "() => !BANPICK.cast.playing()", 1500)
+            tt_end = pgx4.evaluate("() => { const box = document.querySelector('#turnLive'); return { hidden: box.hidden, live: box.classList.contains('live'), state: document.querySelector('#turnLiveState').textContent, role: box.dataset.role }; }")
+            ok(not tt_end["hidden"] and not tt_end["live"] and tt_end["state"] == "END" and tt_end["role"] == "analyst",
+               "turn 티커 종료 — END 표시 유지 · 해설 역할 속성 유지 (%s)" % tt_end)
+            subx_js = """() => { const rows = [...document.querySelectorAll('#resLiveLines .rl-line')].map(r => { const sp = r.querySelector('.rl-spk'); const cs = getComputedStyle(sp);
+              return { spk: r.dataset.spk, role: r.dataset.role, cls: sp.className, name: sp.textContent, txt: r.querySelector('.rl-txt').textContent, color: cs.color, border: cs.borderTopColor, on: r.classList.contains('on') }; });
+              return { hidden: document.querySelector('#resLive').hidden, lines: rows }; }"""
+            pgx4.evaluate("""() => { const st = BANPICK.state().sets[0]; st.picks.blue = ["Jayce","Nidalee","Xerath","Varus","Karma"]; st.picks.red = ["Zoe","Ziggs","Caitlyn","Lux","Zyra"]; BANPICK.cast.stop(); BANPICK.cast.trigger('done'); }""")
+            ok(cast_wait(pgx4, "() => BANPICK.cast.currentId() === 'live_1'", 2500), "close 프록시 3단 — Step1 시작")
+            sx1 = pgx4.evaluate(subx_js)
+            ok(not sx1["hidden"] and [l["name"] for l in sx1["lines"]] == ["캐스터 · 아리", "해설 · 희", "캐스터 · 아리"]
+               and [l["role"] for l in sx1["lines"]] == ["caster", "analyst", "caster"]
+               and [l["cls"] for l in sx1["lines"]] == ["rl-spk rl-spk-ari", "rl-spk rl-spk-hee", "rl-spk rl-spk-ari"],
+               "close 자막 화자 라벨 — 캐스터 · 아리 / 해설 · 희 / 캐스터 · 아리 (역할 클래스·data-role)")
+            ok(sx1["lines"][0]["border"] == "rgb(243, 211, 122)" and sx1["lines"][1]["color"] == "rgb(94, 168, 255)" and sx1["lines"][1]["border"] != sx1["lines"][0]["border"],
+               "close 자막 색상 — 캐스터 골드 테두리 %s vs 해설 희 스카이 %s" % (sx1["lines"][0]["border"], sx1["lines"][1]["color"]))
+            for _ in range(3):
+                cast_finish(pgx4)
+                pgx4.wait_for_timeout(100)
+            cast_wait(pgx4, "() => !BANPICK.cast.playing()", 1500)
+            def x_router_g(j):
+                if j.get("mode") == "turn":
+                    return x_router(j)
+                return 200, fish_body("template+fish", ["자, 양 팀 밴픽 완료! 해설석, 어떻게 보십니까?", "초반 주도권과 후반 밸류 사이에서 고민하는 구간입니다.", "1세트 지금 시작하겠습니다!"], "gyeoul")
+            commentary_cfg(200, None, router=x_router_g)
+            pgx4.evaluate("() => BANPICK.cast.trigger('done')")
+            ok(cast_wait(pgx4, "() => BANPICK.cast.currentId() === 'live_1'", 2500), "close 프록시 3단 — 겨울 해설 재요청")
+            sx2 = pgx4.evaluate(subx_js)
+            ok([l["name"] for l in sx2["lines"]] == ["캐스터 · 아리", "해설 · 겨울", "캐스터 · 아리"] and sx2["lines"][1]["cls"] == "rl-spk rl-spk-gyeoul"
+               and sx2["lines"][1]["color"] == "rgb(79, 209, 197)",
+               "close 자막 색상 — 해설 겨울 민트 %s · 클래스 %s" % (sx2["lines"][1]["color"], sx2["lines"][1]["cls"]))
+            cast_finish(pgx4); pgx4.wait_for_timeout(100); cast_finish(pgx4); pgx4.wait_for_timeout(100); cast_finish(pgx4)
+            ok(len([e for e in x4errs if e.startswith("pageerror")]) == 0, "X-5 경로 스크립트 오류 0 %s" % x4errs[:2])
+            ok(len(pgx4.evaluate(EMO_JS)) == 0, "부스 자막·티커 UI 이모지 0")
+            pgx4.close(); ctxX3.close()
+            commentary_reset()
 
             ctx.close()
             b.close()
