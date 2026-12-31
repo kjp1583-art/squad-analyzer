@@ -97,7 +97,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.47"
+CURRENT_VERSION = "84.47.02b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -21183,7 +21183,8 @@ def _web_spectate_snapshot():
         return remote
     snap.update({"source": "local", "session_id": "", "relay_phase": "대기",
                  "updated_at": 0, "stale": False, "relay_ok": False,
-                 "relay_waiting": True})
+                 "relay_waiting": True, "relay_state": "error",
+                 "relay_error": "중계 서버 미연결", "last_recv_at": 0})
     return snap
 
 
@@ -21191,11 +21192,17 @@ def _web_spectate_snapshot():
 # 내전봇 HTTP POST/GET /api/scrim/state 계약: 방 코드(room_id)/일회용
 # write_key 해시 검증 · TTL 180초 · 방당 16KB 상한은 서버 몫. 분석기 exe에
 # 영구 쓰기 토큰을 넣지 않고 세션마다 일회용 write_key를 만들어 보낸다.
-# 엔드포인트 미배포/오프라인이면 오류 없이 로컬 폴백 + '중계 서버 연결 대기'.
+# [v84.47.02b FixCode-0164] 세션 54 결론 2단계: 빈 방/중계 오류 구분 표시 ·
+# Content-Type·ok:true 검증 + 송출 실패 사유 로그 · scrim_start 독립 송출
+# 스레드 + 세션별 방 코드 회전(TTL 180초 만료 후 새 session_id 재등록).
 SCRIM_RELAY_URL = "https://hth3thmujs.apps.bot-hosting.cloud/api/scrim/state"
 SCRIM_RELAY_ROOM = "squad-main"
+SCRIM_RELAY_TTL = 180
 _SCRIM_RELAY = {"session_id": "", "write_key": "", "last_hash": "",
-                "last_sent_at": 0.0, "last_ok": None}
+                "last_sent_at": 0.0, "last_ok": None, "session_started_at": 0.0,
+                "last_error": "", "last_error_at": 0.0, "last_error_logged": "",
+                "last_error_logged_at": 0.0, "last_recv_at": 0.0,
+                "fetch_state": "", "fetch_error": "", "thread": None}
 
 
 def _scrim_relay_phase(snap):
@@ -21208,82 +21215,228 @@ def _scrim_relay_phase(snap):
     return "대기"
 
 
-def _scrim_relay_session():
-    if not _SCRIM_RELAY["session_id"]:
+def _scrim_relay_session(rotate=False):
+    """세션(방 코드) 발급·회전. rotate면 새 session_id/write_key로 교체 —
+    서버는 새 session_id를 새 방 등록으로 받아 TTL 만료 뒤 재등록된다."""
+    import time as _time
+    if rotate or not _SCRIM_RELAY["session_id"]:
         import secrets as _secrets
         _SCRIM_RELAY["session_id"] = _secrets.token_hex(4)
         _SCRIM_RELAY["write_key"] = _secrets.token_hex(16)
+        _SCRIM_RELAY["session_started_at"] = _time.time()
+        _SCRIM_RELAY["last_hash"] = ""
     return _SCRIM_RELAY["session_id"], _SCRIM_RELAY["write_key"]
+
+
+def _scrim_relay_room():
+    """세션별 방 코드 — 기본 방(squad-main, 관전자 발견용)과 함께 쓴다."""
+    sid, _ = _scrim_relay_session()
+    return "%s-%s" % (SCRIM_RELAY_ROOM, sid)
+
+
+def _scrim_relay_log_fail(reason):
+    """송출 실패 사유를 analyzer_log.txt(stdout tee)에 1줄 기록.
+    같은 사유는 30초 안에 다시 찍지 않는다(폴링 스팸 방지)."""
+    import time as _time
+    reason = str(reason or "알 수 없음")[:160]
+    now = _time.time()
+    _SCRIM_RELAY.update({"last_error": reason, "last_error_at": now})
+    if reason == _SCRIM_RELAY.get("last_error_logged") \
+            and now - float(_SCRIM_RELAY.get("last_error_logged_at") or 0) < 30:
+        return
+    _SCRIM_RELAY.update({"last_error_logged": reason,
+                         "last_error_logged_at": now})
+    try:
+        print("[scrim-relay] 송출 실패: %s" % reason, flush=True)
+    except Exception:
+        pass
+
+
+def _scrim_relay_validate(r):
+    """응답 검증 — (dict|None, 오류사유). 2xx만으로 성공 판정하지 않는다:
+    HTTP 200 · Content-Type application/json · 본문 ok:true 를 모두 본다
+    (미배포 서버가 200 text/plain 'squad-bot ok'를 주던 오인 사례 해소)."""
+    code = int(getattr(r, "status_code", 0) or 0)
+    if code != 200:
+        return None, "HTTP %d" % code
+    headers = getattr(r, "headers", None) or {}
+    try:
+        ctype = str(headers.get("Content-Type") or headers.get("content-type") or "")
+    except Exception:
+        ctype = ""
+    if "application/json" not in ctype.lower():
+        return None, "JSON 아님(Content-Type: %s)" % (ctype or "없음")
+    try:
+        d = r.json()
+    except Exception as e:
+        return None, "JSON 파싱 실패(%s)" % type(e).__name__
+    if not isinstance(d, dict):
+        return None, "JSON 객체 아님"
+    if d.get("ok") is not True:
+        return None, "ok:true 아님(%s)" % str(d.get("error") or d.get("ok"))[:60]
+    return d, ""
 
 
 def _scrim_relay_post(body):
     r = requests.post(SCRIM_RELAY_URL, json=body, timeout=2.5)
-    return 200 <= int(getattr(r, "status_code", 0) or 0) < 300
+    d, err = _scrim_relay_validate(r)
+    if d is None:
+        _scrim_relay_log_fail(err)
+        return False
+    return True
 
 
 def _scrim_relay_get():
-    r = requests.get(SCRIM_RELAY_URL, params={"room_id": SCRIM_RELAY_ROOM},
-                     timeout=2.5)
-    if int(getattr(r, "status_code", 0) or 0) != 200:
+    """관전자 수신 1회. 성공 dict / 실패 None. 빈 방·오류 구분은
+    _SCRIM_RELAY['fetch_state']('empty'|'active'|'error')에 남긴다."""
+    import time as _time
+    try:
+        r = requests.get(SCRIM_RELAY_URL, params={"room_id": SCRIM_RELAY_ROOM},
+                         timeout=2.5)
+    except Exception as e:
+        _SCRIM_RELAY.update({"fetch_state": "error",
+                             "fetch_error": "연결 실패(%s)" % type(e).__name__})
         return None
-    d = r.json()
-    return d if isinstance(d, dict) else None
+    d, err = _scrim_relay_validate(r)
+    if d is None:
+        _SCRIM_RELAY.update({"fetch_state": "error", "fetch_error": err})
+        return None
+    _SCRIM_RELAY.update({"last_recv_at": _time.time(), "fetch_error": "",
+                         "fetch_state": "active" if d.get("active") else "empty"})
+    return d
 
 
 def _scrim_relay_publish(snap, force=False):
-    """진행자 스냅샷을 1~2초 디바운스로 송출. 실패해도 조용히 폴백."""
+    """진행자 스냅샷을 1~2초 디바운스로 송출. 실패 사유는 로그 1줄."""
     import hashlib as _hashlib
     import json as _json
     import time as _time
     try:
+        now = _time.time()
+        # TTL(180초) 만료 뒤 재등록: 마지막 송출이 TTL을 넘겼으면 방 코드 회전
+        if _SCRIM_RELAY["session_id"] and _SCRIM_RELAY["last_sent_at"] \
+                and now - float(_SCRIM_RELAY["last_sent_at"]) > SCRIM_RELAY_TTL:
+            _scrim_relay_session(rotate=True)
         sid, wkey = _scrim_relay_session()
         payload = {k: snap.get(k) for k in
                    ("active", "done", "phase", "turn", "headline", "blue",
                     "red", "pool", "spectators", "log")}
-        body = {"room_id": SCRIM_RELAY_ROOM, "session_id": sid,
-                "write_key": wkey, "phase": _scrim_relay_phase(snap),
-                "updated_at": _time.time(), "payload": payload}
         raw = _json.dumps(payload, ensure_ascii=False, sort_keys=True)
         if len(raw.encode("utf-8")) > 16 * 1024:
             payload["log"] = list(payload.get("log") or [])[-5:]
             raw = _json.dumps(payload, ensure_ascii=False, sort_keys=True)
         h = _hashlib.sha256(raw.encode("utf-8")).hexdigest()
-        now = _time.time()
         if not force and h == _SCRIM_RELAY["last_hash"] \
                 and now - _SCRIM_RELAY["last_sent_at"] < 30:
             return _SCRIM_RELAY["last_ok"]
         if not force and now - _SCRIM_RELAY["last_sent_at"] < 1.5:
             return _SCRIM_RELAY["last_ok"]
-        ok = bool(_scrim_relay_post(body))
+
+        def _body(room_id, session_id, write_key):
+            return {"room_id": room_id, "session_id": session_id,
+                    "write_key": write_key, "phase": _scrim_relay_phase(snap),
+                    "updated_at": _time.time(), "payload": payload}
+
+        ok = bool(_scrim_relay_post(_body(SCRIM_RELAY_ROOM, sid, wkey)))
+        if not ok and "403" in str(_SCRIM_RELAY.get("last_error") or ""):
+            # 같은 session_id에 다른 write_key가 등록된 상태 — 방 코드 회전 후 1회 재시도
+            sid, wkey = _scrim_relay_session(rotate=True)
+            ok = bool(_scrim_relay_post(_body(SCRIM_RELAY_ROOM, sid, wkey)))
+        if ok:
+            # 세션별 방 코드에도 같은 상태를 남긴다(실패해도 기본 방 송출은 성공)
+            try:
+                _scrim_relay_post(_body(_scrim_relay_room(), sid, wkey))
+            except Exception as e:
+                _scrim_relay_log_fail("세션 방 송출 실패(%s)" % type(e).__name__)
         _SCRIM_RELAY.update({"last_hash": h, "last_sent_at": now,
                              "last_ok": ok})
         return ok
-    except Exception:
+    except Exception as e:
         _SCRIM_RELAY["last_ok"] = False
+        _scrim_relay_log_fail("예외(%s)" % type(e).__name__)
         return False
 
 
 def _scrim_relay_fetch():
-    """관전자 수신 — 원격 스냅샷을 관전 형태로. 없으면 None."""
+    """관전자 수신 — 활성/빈 방/중계 오류를 구분한 스냅샷. 없으면 None이
+    아니라 상태 스냅샷을 돌려 관전 화면이 사유를 그대로 보여준다."""
     import time as _time
     try:
         d = _scrim_relay_get()
-    except Exception:
-        return None
+    except Exception as e:
+        d = None
+        _SCRIM_RELAY.update({"fetch_state": "error",
+                             "fetch_error": "연결 실패(%s)" % type(e).__name__})
+    last_recv = float(_SCRIM_RELAY.get("last_recv_at") or 0)
     if not d:
-        return None
+        return {"ok": True, "active": False, "done": False, "phase": "idle",
+                "turn": "대기", "headline": "", "blue": [], "red": [],
+                "pool": [], "spectators": [], "log": [],
+                "source": "relay", "session_id": "", "relay_phase": "대기",
+                "updated_at": last_recv, "last_recv_at": last_recv,
+                "stale": False, "relay_ok": False, "relay_state": "error",
+                "relay_error": str(_SCRIM_RELAY.get("fetch_error")
+                                   or "중계 서버 미연결")}
     payload = d.get("payload") if isinstance(d.get("payload"), dict) else d
     if not isinstance(payload, dict) or not payload.get("active"):
-        return None
+        # 정상 빈 방(200 ok:true active:false) — 오류와 구분
+        return {"ok": True, "active": False, "done": False, "phase": "idle",
+                "turn": "대기", "headline": "", "blue": [], "red": [],
+                "pool": [], "spectators": [], "log": [],
+                "source": "relay", "session_id": str(d.get("session_id") or ""),
+                "relay_phase": "대기", "updated_at": last_recv,
+                "last_recv_at": last_recv, "stale": False, "relay_ok": True,
+                "relay_state": "empty", "relay_empty": True}
     updated = float(d.get("updated_at") or payload.get("updated_at") or 0)
     out = dict(payload)
     out.update({"ok": True, "source": "relay",
                 "session_id": str(d.get("session_id") or ""),
                 "relay_phase": str(d.get("phase") or _scrim_relay_phase(payload)),
-                "updated_at": updated,
+                "updated_at": updated, "last_recv_at": last_recv or _time.time(),
+                "relay_state": "active", "relay_ok": True,
                 "stale": bool(updated and _time.time() - updated > 120)})
     return out
 
+
+def _scrim_relay_publisher_tick():
+    """독립 송출 스레드 1틱 — 웹 보드 폴링 없이 진행 상태를 송출.
+    계속 돌면 True, 팀뽑이 끝나 최종 송출까지 했으면 False."""
+    try:
+        st = _web_scrim_status()
+    except Exception:
+        return False
+    if st.get("running"):
+        _web_spectate_snapshot()  # 로컬 활성 스냅샷이 송출을 겸한다
+        return True
+    if st.get("done"):
+        _web_spectate_snapshot()
+        return False
+    return False
+
+
+def _scrim_relay_start_publisher(interval=2.0):
+    """scrim_start 시 독립 송출 스레드 시작(중복 시작 방지)."""
+    import threading as _threading
+    import time as _time
+    t = _SCRIM_RELAY.get("thread")
+    if t is not None and t.is_alive():
+        return t
+
+    def _loop():
+        while True:
+            try:
+                if not _scrim_relay_publisher_tick():
+                    break
+            except Exception as e:
+                _scrim_relay_log_fail("송출 스레드 예외(%s)" % type(e).__name__)
+                break
+            _time.sleep(interval)
+
+    t = _threading.Thread(target=_loop, name="scrim-relay-publisher",
+                          daemon=True)
+    _SCRIM_RELAY["thread"] = t
+    t.start()
+    return t
 
 def _web_teampick(payload):
     """👑 [22차 id 277] 팀뽑선정 — tkinter '팀장 2인 뽑기 · 5:5 명단 짜기 · 포지션 추천'을 웹에서."""
@@ -21408,6 +21561,11 @@ def _web_core_action(name, payload=None):
             run = ld.start_runner(names=names, stats_factory=_draft_stats, on_done=_draft_record_send,
                                   dummies=dummies or None, captains=(caps if len(caps) == 2 else None))
             print("[web] 내전진행 시작: %d명%s" % (len(names), (" · 늦는 인원 %d" % len(dummies)) if dummies else ""), flush=True)
+            try:  # [v84.47.02b FixCode-0164] 방 코드 회전 + 독립 송출 스레드(웹 폴링 무의존)
+                _scrim_relay_session(rotate=True)
+                _scrim_relay_start_publisher()
+            except Exception:
+                pass
             return {"ok": True, "message": "내전진행을 시작했어요", "status": _web_scrim_status()}
         if name == "scrim_status":
             st = _web_scrim_status()

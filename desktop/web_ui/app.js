@@ -2685,8 +2685,10 @@
       if (!x) return '';
       const when = x.updated_at
         ? new Date(x.updated_at * 1000).toLocaleTimeString('ko-KR') : '-';
+      const recv = x.last_recv_at
+        ? new Date(x.last_recv_at * 1000).toLocaleTimeString('ko-KR') : '-';
       const bits = ['상태 ' + esc(x.relay_phase || '대기'),
-        '마지막 갱신 ' + when];
+        '마지막 갱신 ' + when, '마지막 수신 ' + recv];
       if (x.session_id) bits.push('세션 ' + esc(x.session_id));
       if (x.source === 'relay') bits.push('중계 수신');
       if (x.stale) bits.push('⚠ 120초 넘게 갱신이 없어요 — 진행자 송출이 끊겼거나 종료됐을 수 있어요');
@@ -2694,7 +2696,16 @@
       return `<div class="spec-meta">${bits.join(' · ')}</div>`;
     };
     if (!s || !s.active) {
+      // [v84.47.02b FixCode-0164] 정상 빈 방과 중계 오류/미연결 구분
+      if (s && s.relay_state === 'error') {
+        return '<div class="act-empty">⚠ 중계 서버 오류/미연결이에요'
+          + (s.relay_error ? ' (' + esc(s.relay_error) + ')' : '')
+          + '.<br>팀뽑이 진행 중이어도 지금은 받아오지 못하고 있어요. 연결이 돌아오면 자동으로 떠요.</div>'
+          + meta(s);
+      }
       return '<div class="act-empty">지금 진행 중인 팀뽑이 없어요.<br>팀뽑이 시작되면 여기서 실시간으로 볼 수 있어요.'
+        + (s && s.relay_state === 'empty'
+          ? '<br>중계 서버는 정상 연결됐고, 아직 송출 중인 방이 없어요.' : '')
         + (s && s.relay_waiting
           ? '<br>중계 서버 연결 대기 중이에요 — 진행자가 송출을 시작하면 자동으로 떠요.' : '')
         + '</div>' + meta(s);
