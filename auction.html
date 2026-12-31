@@ -204,15 +204,31 @@
   .spot-kicker{display:flex;align-items:baseline;gap:5px;font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--amber);white-space:nowrap}
   .spot-kicker em{font-style:normal;color:var(--mut);letter-spacing:.06em}
   .spot-player{display:flex;align-items:center;gap:10px;min-width:0}
-  .spot-avatar{width:56px;height:56px;flex:none;border-radius:13px;display:grid;place-items:center;font-size:24px;font-weight:900;color:var(--amber2);
-    background:linear-gradient(145deg,#2b1b09,#152033);border:1px solid var(--amber-line);box-shadow:inset 0 0 22px rgba(251,146,60,.16),0 0 18px rgba(251,146,60,.10);overflow:hidden}
-  .spot-avatar.idle{color:var(--mut);border-color:var(--line);background:linear-gradient(145deg,#131d2d,#0b1220);box-shadow:none}
+  .spot-player.clickable{cursor:pointer}
+  .spot-avatar{width:60px;height:60px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:24px;font-weight:900;color:var(--amber2);
+    background:linear-gradient(145deg,#2b1b09,#152033);border:2px solid var(--amber-line);
+    box-shadow:0 0 0 1px rgba(251,146,60,.22),inset 0 0 22px rgba(251,146,60,.16),0 0 20px rgba(251,146,60,.16);overflow:hidden}
+  .spot-avatar img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 22%}
+  .spot-avatar svg{display:block;width:58%;height:58%;opacity:.55}
+  .spot-avatar.idle{color:var(--mut);border-color:var(--line);border-width:1px;background:linear-gradient(145deg,#131d2d,#0b1220);box-shadow:none}
+  .spot-avatar.idle svg{opacity:.4}
+  .pf-btn{flex:none;min-height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--amber-line);background:var(--amber-bg);color:#ffd49a;
+    font-size:10.5px;font-weight:900;letter-spacing:.02em;white-space:nowrap;transition:background .15s,color .15s}
+  .pf-btn:hover{background:rgba(251,146,60,.22);color:#fff}
+  .tier.itier{color:#ffd9a0;border-color:rgba(251,146,60,.42);background:rgba(251,146,60,.10)}
+  .tier.wait{color:#9ad9ff;border-color:var(--blue-line);background:var(--blue-bg)}
   .spot-id{min-width:0;flex:1}
   .item-name{font-size:25px;font-weight:900;letter-spacing:-.5px;line-height:1.12;overflow-wrap:anywhere}
   .item-name.idle{font-size:16px;color:var(--sub);letter-spacing:-.2px;line-height:1.3}
   .spot-tags{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px}
   .spot-champ{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:var(--sub);background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:1px 5px 1px 2px;white-space:nowrap}
   .spot-quote{font-size:11.5px;color:var(--sub);line-height:1.45;background:rgba(120,150,190,.05);border-left:2px solid var(--amber-line);border-radius:0 6px 6px 0;padding:4px 8px;overflow-wrap:anywhere}
+  .spot-mosts{display:flex;flex-direction:column;gap:5px;background:rgba(10,17,29,.72);border:1px solid var(--line);border-radius:10px;padding:7px 9px 8px;min-width:0}
+  .spot-mosts-l{display:flex;align-items:center;gap:6px;min-width:0}
+  .spot-mosts .box-l em{font-style:normal;color:var(--mut);letter-spacing:.02em;font-family:var(--ff);font-weight:700;font-size:9.5px}
+  .spot-mosts-list{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+  .spot-mosts-empty{font-size:11px;font-weight:700;color:var(--mut);padding:2px 0}
+  .item-name.preview{color:#fff}
   .pos{display:inline-block;padding:1px 7px;border-radius:6px;font-size:10.5px;font-weight:900;line-height:1.55;white-space:nowrap}
   .pos.p0{color:#ffab90;background:rgba(201,72,47,.18);border:1px solid rgba(201,72,47,.45)}
   .pos.p1{color:#8fe0ac;background:rgba(47,157,87,.18);border:1px solid rgba(47,157,87,.45)}
@@ -252,8 +268,8 @@
   /* 컨트롤 */
   .ctl-box{background:rgba(10,17,29,.85);border:1px solid var(--line);border-radius:11px;padding:8px;display:flex;flex-direction:column;gap:6px}
   .ctl-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .ctl-row.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-  .ctl-row.three .btn{min-height:32px;padding:0 4px;font-size:11px;font-weight:800;border-radius:7px}
+  .ctl-row.three{display:grid;grid-template-columns:1.22fr 1fr 1fr;gap:5px}
+  .ctl-row.three .btn{min-height:32px;padding:0 6px;gap:3px;font-size:11px;font-weight:800;border-radius:7px;letter-spacing:-.2px}
   .ctl-row .btn.primary.big{width:100%;flex:1 1 100%}
   .start-row{display:flex;gap:6px;align-items:center}
   .start-row select{flex:1;min-width:0;padding:7px 8px;font-size:12px}
@@ -424,7 +440,35 @@
   .chat-len{font-family:var(--mono);font-variant-numeric:tabular-nums;flex:none;margin-left:auto}
 
   /* ── 진행자 단축키 힌트 ── */
-  .kbd-hint{display:inline-block;margin-left:3px;font-family:var(--mono);font-size:7.5px;font-weight:800;letter-spacing:-.02em;opacity:.72;border:1px solid currentColor;border-radius:3px;padding:0 2px;line-height:1.45;white-space:nowrap}
+  .kbd-hint{display:inline-block;margin-left:2px;font-family:var(--mono);font-size:7px;font-weight:800;letter-spacing:-.03em;opacity:.72;border:1px solid currentColor;border-radius:3px;padding:0 1.5px;line-height:1.45;white-space:nowrap}
+
+  /* ── 선수 프로필 카드 오버레이 ── */
+  .pf-bg{z-index:92}
+  .pf-card{width:min(440px,100%);max-height:calc(100vh - 32px);overflow-y:auto;background:linear-gradient(180deg,rgba(19,31,50,.99),rgba(8,13,22,.995));
+    border:1px solid var(--amber-line);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.66),0 0 0 1px rgba(251,146,60,.10),inset 0 1px 0 rgba(255,255,255,.05)}
+  .pf-head{display:flex;align-items:center;gap:12px;padding:14px 16px 12px;border-bottom:1px solid var(--line);min-width:0}
+  .pf-av{width:66px;height:66px;flex:none;border-radius:15px;display:grid;place-items:center;overflow:hidden;font-size:24px;font-weight:900;color:var(--amber2);
+    background:linear-gradient(145deg,#2b1b09,#152033);border:2px solid var(--amber-line);box-shadow:0 0 0 1px rgba(251,146,60,.22),0 0 20px rgba(251,146,60,.16)}
+  .pf-av img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 22%}
+  .pf-av svg{display:block;width:56%;height:56%;opacity:.55}
+  .pf-id{flex:1;min-width:0}
+  .pf-name{margin:0;font-size:21px;font-weight:900;letter-spacing:-.4px;line-height:1.15;overflow-wrap:anywhere}
+  .pf-tags{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:6px}
+  .pf-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:11px;min-width:0}
+  .pf-quote{font-size:12.5px;color:var(--sub);line-height:1.5;background:rgba(120,150,190,.05);border-left:2px solid var(--amber-line);border-radius:0 7px 7px 0;padding:6px 10px;overflow-wrap:anywhere}
+  .pf-sec{min-width:0}
+  .pf-sec-l{font-size:10px;font-weight:900;letter-spacing:.1em;color:var(--amber2);font-family:var(--mono);margin-bottom:5px}
+  .pf-sec-l em{font-style:normal;color:var(--mut);letter-spacing:.02em}
+  .pf-champs{display:flex;flex-wrap:wrap;gap:6px}
+  .pf-champ{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:var(--txt);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:3px 8px 3px 4px;white-space:nowrap}
+  .pf-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+  .pf-hist li{display:flex;align-items:center;gap:6px;min-width:0;background:rgba(120,150,190,.05);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:11.5px}
+  .pf-hist .pf-h-meta{flex:none;font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+  .pf-hist .pf-h-main{flex:1;min-width:0;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pf-hist b{color:var(--txt);font-weight:800}
+  .pf-hist .pf-h-amt{flex:none;font-weight:900;color:#ffb45e;font-variant-numeric:tabular-nums}
+  .pf-hist li.pass .pf-h-amt{color:#ffab90}
+  .pf-empty-bit{font-size:11px;color:var(--mut)}
 
   /* ── 방 만들기: 팀별 초기 예산 편집 ── */
   .tb-box{margin-top:7px;background:rgba(10,17,29,.6);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
@@ -489,7 +533,7 @@
   .modal-x{margin-left:auto;width:30px;height:30px;padding:0;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--sub);flex:none}
   .modal-x:hover{border-color:var(--amber-line);color:var(--txt);background:var(--amber-bg)}
   .modal-x svg{display:block}
-  .sg-form{flex:none;padding:12px 16px 12px;display:flex;flex-direction:column;gap:9px;min-width:0}
+  .sg-form{flex:0 1 auto;min-height:0;overflow-y:auto;padding:12px 16px 12px;display:flex;flex-direction:column;gap:9px;min-width:0}
   .sg-form .fld>span em{font-style:normal;color:var(--orange);margin-left:2px}
   .sg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .sg-form .form-err{min-height:16px;margin:0 2px}
@@ -498,6 +542,24 @@
   .signup-msg.warn{color:#ffb3bd}
   .sg-hint{font-size:11px;color:var(--mut);line-height:1.5}
   .sg-hint code{background:var(--bg2);border:1px solid var(--line);padding:0 4px;border-radius:4px;font-size:10.5px}
+  /* 참가 신청 모스트 3 챔피언 피커 */
+  .ch-pick{min-width:0}
+  .cp-sel{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-height:32px;padding:4px 6px;border:1px solid var(--line);border-radius:9px;background:rgba(10,17,29,.55)}
+  .cp-empty{font-size:11px;color:var(--mut)}
+  .cp-count{margin-left:auto;font-family:var(--mono);font-size:10px;font-weight:800;color:var(--amber2);white-space:nowrap}
+  .cp-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;color:var(--txt);background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:7px;padding:2px 3px 2px 3px;white-space:nowrap}
+  .cp-chip .champ-badge{width:18px;height:18px}
+  .cp-x{width:18px;height:18px;padding:0;display:inline-grid;place-items:center;border:0;border-radius:5px;background:rgba(251,146,60,.18);color:#ffd49a;font-size:12px;font-weight:900;line-height:1}
+  .cp-x:hover{background:rgba(240,82,82,.28);color:#fff}
+  input.cp-search{font-size:12px;padding:6px 9px}
+  .cp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-height:128px;overflow-y:auto;padding:5px;border:1px solid var(--line);border-radius:9px;background:rgba(7,11,18,.45)}
+  .cp-item{display:flex;align-items:center;gap:5px;min-width:0;min-height:30px;padding:2px 5px;border:1px solid transparent;border-radius:7px;background:rgba(120,150,190,.05);color:var(--sub);font-size:10.5px;font-weight:700;text-align:left}
+  .cp-item:hover{border-color:var(--amber-line);color:var(--txt);background:var(--amber-bg)}
+  .cp-item.on{border-color:var(--amber-line);background:rgba(251,146,60,.18);color:#ffd9a0}
+  .cp-item-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cp-none{grid-column:1/-1;padding:10px 4px;text-align:center;font-size:11px;color:var(--mut)}
+  .cp-hint{min-height:15px;font-size:10.5px;font-weight:700;color:var(--mut)}
+  .cp-hint.bad{color:#ff9aa8}
   .sg-side{flex:1;min-height:150px;display:flex;flex-direction:column;min-width:0;border-top:1px solid var(--line);background:rgba(7,11,18,.45)}
   .sg-list-h{flex:none;display:flex;align-items:center;gap:8px;padding:9px 14px 4px;min-width:0}
   .sg-list-h b{font-size:12.5px;font-weight:900;white-space:nowrap}
@@ -587,6 +649,7 @@
     .sg-grid{grid-template-columns:1fr}
     .sg-list-h{padding:8px 12px 4px}
     .sg-meta{padding:0 12px 6px}
+    .cp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 </style>
@@ -649,9 +712,15 @@
       </div>
       <div class="sg-grid">
         <label class="fld"><span>티어 <small>선택</small></span><input id="sgTier" type="text" maxlength="24" placeholder="예: 마스터"></label>
-        <label class="fld"><span>모스트 3챔프 <small>콤마 구분 · 선택</small></span><input id="sgChamps" type="text" maxlength="90" placeholder="예: 아리, 리신, 이즈리얼"></label>
+        <label class="fld"><span>한마디 <small>선택 · 최대 80자</small></span><input id="sgComment" type="text" maxlength="80" placeholder="한 줄 소개를 적어 주세요"></label>
       </div>
-      <label class="fld"><span>한마디 <small>선택 · 최대 80자</small></span><input id="sgComment" type="text" maxlength="80" placeholder="한 줄 소개를 적어 주세요"></label>
+      <div class="fld ch-pick">
+        <span>자신있는 챔피언 3 <small>최대 3개 · 검색하고 클릭해서 선택</small></span>
+        <div class="cp-sel" id="sgChampSel" aria-live="polite"></div>
+        <input id="sgChamps" class="cp-search" type="text" maxlength="90" placeholder="챔피언 검색 (한글 · 초성 · 영문)" autocomplete="off" oninput="renderChampGrid()" aria-label="챔피언 검색">
+        <div class="cp-grid" id="sgChampGrid" role="listbox" aria-label="챔피언 목록"></div>
+        <div class="cp-hint" id="sgChampHint"></div>
+      </div>
       <div class="form-err" id="sgErr" role="alert"></div>
       <div class="signup-msg" id="sgMsg" role="status"></div>
       <div class="form-actions">
@@ -666,6 +735,9 @@
       <div class="sg-list" id="sgList"></div>
     </div>
   </div>
+</div>
+<div class="modal-bg pf-bg" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="pfName" hidden onclick="if(event.target===this) closeProfile()">
+  <div class="pf-card" id="profileCard"></div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -710,6 +782,9 @@ const CHAMP_KO = {
 };
 const CHAMP_MAP = {};
 Object.keys(CHAMP_KO).forEach(function (k) { CHAMP_MAP[k] = CHAMP_KO[k]; CHAMP_MAP[CHAMP_KO[k].toLowerCase()] = CHAMP_KO[k]; });
+/* 전체 챔피언 목록 (한글명 · DDragon ID) — 참가 신청 모스트 3 챔피언 피커 · 아이콘 매칭용 */
+const CHAMP_LIST = [["가렌","Garen"],["갈리오","Galio"],["갱플랭크","Gangplank"],["그라가스","Gragas"],["그레이브즈","Graves"],["그웬","Gwen"],["나르","Gnar"],["나미","Nami"],["나서스","Nasus"],["노틸러스","Nautilus"],["녹턴","Nocturne"],["누누","Nunu"],["니달리","Nidalee"],["니코","Neeko"],["닐라","Nilah"],["다리우스","Darius"],["다이애나","Diana"],["드레이븐","Draven"],["라이즈","Ryze"],["라칸","Rakan"],["람머스","Rammus"],["럭스","Lux"],["럼블","Rumble"],["레나타","Renata"],["레넥톤","Renekton"],["레오나","Leona"],["렉사이","RekSai"],["렐","Rell"],["렝가","Rengar"],["루시안","Lucian"],["룰루","Lulu"],["르블랑","LeBlanc"],["리 신","LeeSin"],["리븐","Riven"],["리산드라","Lissandra"],["릴리아","Lillia"],["마스터 이","MasterYi"],["마오카이","Maokai"],["말자하","Malzahar"],["말파이트","Malphite"],["모데카이저","Mordekaiser"],["모르가나","Morgana"],["밀리오","Milio"],["바드","Bard"],["바루스","Varus"],["바이","Vi"],["베이가","Veigar"],["베인","Vayne"],["벨베스","Belveth"],["벨코즈","Velkoz"],["볼리베어","Volibear"],["브라움","Braum"],["브라이어","Briar"],["브랜드","Brand"],["블라디미르","Vladimir"],["블리츠크랭크","Blitzcrank"],["빅토르","Viktor"],["뽀삐","Poppy"],["사미라","Samira"],["사이온","Sion"],["사일러스","Sylas"],["샤코","Shaco"],["세나","Senna"],["세라핀","Seraphine"],["세주아니","Sejuani"],["세트","Sett"],["소나","Sona"],["소라카","Soraka"],["쉔","Shen"],["쉬바나","Shyvana"],["스웨인","Swain"],["스카너","Skarner"],["스몰더","Smolder"],["시비르","Sivir"],["신 짜오","XinZhao"],["신드라","Syndra"],["신지드","Singed"],["쓰레쉬","Thresh"],["아리","Ahri"],["아무무","Amumu"],["아우렐리온 솔","AurelionSol"],["아이번","Ivern"],["아지르","Azir"],["아칼리","Akali"],["아크샨","Akshan"],["아트록스","Aatrox"],["아펠리오스","Aphelios"],["알리스타","Alistar"],["애니","Annie"],["애니비아","Anivia"],["애쉬","Ashe"],["야스오","Yasuo"],["에코","Ekko"],["엘리스","Elise"],["오공","MonkeyKing"],["오른","Ornn"],["오리아나","Orianna"],["오로라","Aurora"],["올라프","Olaf"],["요네","Yone"],["요릭","Yorick"],["우디르","Udyr"],["우르곳","Urgot"],["워윅","Warwick"],["유미","Yuumi"],["이렐리아","Irelia"],["이브린","Evelynn"],["이즈리얼","Ezreal"],["일라오이","Illaoi"],["자르반 4세","JarvanIV"],["자야","Xayah"],["자이라","Zyra"],["자크","Zac"],["잔나","Janna"],["잭스","Jax"],["제드","Zed"],["제라스","Xerath"],["제리","Zeri"],["제이스","Jayce"],["조이","Zoe"],["직스","Ziggs"],["진","Jhin"],["질리언","Zilean"],["징크스","Jinx"],["초가스","Chogath"],["카르마","Karma"],["카밀","Camille"],["카사딘","Kassadin"],["카서스","Karthus"],["카시오페아","Cassiopeia"],["카이사","Kaisa"],["카직스","Khazix"],["카타리나","Katarina"],["칼리스타","Kalista"],["케넨","Kennen"],["케이틀린","Caitlyn"],["케인","Kayn"],["케일","Kayle"],["코그모","KogMaw"],["코르키","Corki"],["퀸","Quinn"],["크산테","KSante"],["클레드","Kled"],["키아나","Qiyana"],["킨드레드","Kindred"],["타릭","Taric"],["탈론","Talon"],["탈리야","Taliyah"],["탐 켄치","TahmKench"],["트런들","Trundle"],["트리스타나","Tristana"],["트린다미어","Tryndamere"],["트위스티드 페이트","TwistedFate"],["트위치","Twitch"],["티모","Teemo"],["판테온","Pantheon"],["파이크","Pyke"],["피들스틱","Fiddlesticks"],["피오라","Fiora"],["피즈","Fizz"],["하이머딩거","Heimerdinger"],["헤카림","Hecarim"],["흐웨이","Hwei"],["암베사","Ambessa"],["나피리","Naafiri"],["비에고","Viego"],["벡스","Vex"],["멜","Mel"],["문도 박사","DrMundo"],["미스 포츈","MissFortune"]];
+CHAMP_LIST.forEach(function (c) { CHAMP_MAP[c[0]] = c[1]; CHAMP_MAP[c[0].replace(/\s+/g, "").toLowerCase()] = c[1]; CHAMP_MAP[c[1].toLowerCase()] = c[1]; });
 
 const APP = {
   mode: "local",          // local | api
@@ -729,6 +804,11 @@ const APP = {
   apiLost: false,
   bidDraft: "",
   bidMsg: "",
+  selVal: "",             // 진행자 다음 매물 선택값 ("0"·"p0" …) — 재렌더에도 유지
+  profileOpen: false,    // 선수 프로필 카드 오버레이 열림
+  auctionsData: null,    // data/auctions.json (과거 경매 이력 — 프로필 열 때 지연 로드)
+  auctionsLoading: false,
+  clanDir: { loaded: false, loading: false, tiers: {}, subs: {} },   // 클랜 공개 명단(/tiers 내부티어 · /positions 부포지션)
   headNote: "",
   notFoundMsg: "",
   lastSig: "",
@@ -804,6 +884,71 @@ function champBadgesHtml(champ, sizeCls){
 }
 function champIconsHtml(champ, sizeCls){
   return champList(champ).map(function (c) { return champIconHtml(c, sizeCls); }).join("");
+}
+/* ---------- 선수 정보 보강: 내부티어 · 부포지션 · 통산 모스트 1 챔피언 ---------- */
+function normNameKey(s){ return String(s == null ? "" : s).toLowerCase().replace(/#.*$/, "").replace(/\s+/g, "").trim(); }
+function clanTierOf(name){
+  const d = APP.clanDir;
+  if (!d.loaded) return "";
+  const k = normNameKey(name);
+  return (k && d.tiers[k]) ? d.tiers[k] : "";
+}
+function clanSubPosOf(name){
+  const d = APP.clanDir;
+  if (!d.loaded) return "";
+  const k = normNameKey(name);
+  return (k && d.subs[k]) ? normPos(d.subs[k]) : "";
+}
+function internalTierOf(p){
+  if (!p) return "";
+  const own = String(p.internalTier || p.itier || p.internal_tier || "").trim();
+  return own || clanTierOf(p.name);
+}
+function subPosOf(p){
+  if (!p) return "";
+  return normPos(p.subPos) || clanSubPosOf(p.name);
+}
+function mostChampOf(p){
+  if (!p) return "";
+  const list = champList(p.champ);
+  return list.length ? list[0] : "";
+}
+const AVATAR_SILHOUETTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.6 20.4c.7-3.6 3.8-5.6 7.4-5.6s6.7 2 7.4 5.6"/></svg>';
+/* 아바타 = 해당 선수 통산 모스트 1 챔피언 초상화 (없으면 빈 실루엣 · 첫 글자 이니셜은 쓰지 않는다) */
+function playerAvatarHtml(p, cls){
+  const c = mostChampOf(p);
+  const key = c ? champKey(c) : "";
+  if (!key) return `<div class="${cls}" aria-hidden="true">${AVATAR_SILHOUETTE_SVG}</div>`;
+  return `<div class="${cls}"><img src="https://ddragon.leagueoflegends.com/cdn/${CHAMP_VER}/img/champion/${escAttr(key)}.png" alt="${escAttr(c)}" title="모스트 1 챔피언 ${escAttr(c)}" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block'"><span style="display:none">${AVATAR_SILHOUETTE_SVG}</span></div>`;
+}
+function loadClanDirectory(){
+  const d = APP.clanDir;
+  if (d.loaded || d.loading) return;
+  d.loading = true;
+  const finish = function () { d.loading = false; if (d.loaded && APP.room && APP.role !== "entry" && APP.role !== "notfound") render(); };
+  apiFetch("/tiers", {}, 3500).then(function (res) {
+    const arr = (res && res.ok && res.data && Array.isArray(res.data.entries)) ? res.data.entries : null;
+    if (arr) {
+      arr.forEach(function (e) {
+        if (!e) return;
+        const t = String(e.tier || "").trim();
+        if (!t) return;
+        [e.name, e.riot].forEach(function (n) { const k = normNameKey(n); if (k && !d.tiers[k]) d.tiers[k] = t; });
+      });
+      d.loaded = true;
+    }
+    return apiFetch("/positions", {}, 3500);
+  }).then(function (res) {
+    const arr = (res && res.ok && res.data && Array.isArray(res.data.entries)) ? res.data.entries : null;
+    if (arr) {
+      arr.forEach(function (e) {
+        if (!e) return;
+        const sub = normPos(e.subs);
+        if (!sub) return;
+        [e.name, e.riot].forEach(function (n) { const k = normNameKey(n); if (k && !d.subs[k]) d.subs[k] = sub; });
+      });
+    }
+  }).catch(function () {}).then(finish, finish);
 }
 function toast(msg){
   const el = document.getElementById("toast");
@@ -1227,11 +1372,12 @@ function castIntroTierKey(tier){
   if (/에메랄드|eme/.test(s)) return "eme";
   return "std";
 }
-// 낙찰/유찰 뒤 다음 후보 대기 상태: 남은 매물 1순위 후보의 소개 멘트(포지션 또는 범용 + 티어)를 1회 큐잉
+// 낙찰/유찰 뒤 다음 후보 대기 상태: 지금 스포트라이트에 공개된 다음 매물의 소개 멘트(포지션 또는 범용 + 티어)를 1회 큐잉
 function castIntroNext(room){
   if (!CAST.on || !room) return false;
   if (room.status === "finished") return false;
-  const next = (room.players || [])[0] || null;
+  if (room.current) return false;
+  const next = previewCandidate(room);
   if (!next || !next.name) return false;
   const posKey = castIntroPosKey(next.pos);
   const tierKey = castIntroTierKey(next.tier);
@@ -1309,8 +1455,8 @@ function castSetOn(on){
       CAST.lotName = String(r.current.name || "");
       if (CAST.lotName.indexOf("노을") >= 0) castEnqueue("sig", CAST_SIG.noeul);
       else castEnqueue("open", castNext("open", CAST_OPEN_POOL));
-    } else if (r && !r.current && r.status !== "finished" && (r.players || []).length) {
-      // 입찰 전 대기 상태 — 다음 후보 소개를 1회 재생
+    } else if (r && !r.current && r.status !== "finished" && candidateOpts(r).length) {
+      // 입찰 전 대기 상태 — 지금 공개된 다음 매물 소개를 1회 재생
       castIntroNext(r);
     }
   } else {
@@ -1472,7 +1618,7 @@ function rememberMeta(roomId, players){
   // 봇 API 스냅샷은 name/pos/tier 만 돌려주므로, 방을 만든 브라우저에 모스트 챔프·한마디·부포지션을 기억해 두고 표시에 합친다
   try {
     const m = {};
-    (players || []).forEach(function (p) { if (p && p.name && (p.champ || p.comment || p.subPos)) m[p.name] = { champ: p.champ || "", comment: p.comment || "", subPos: p.subPos || "" }; });
+    (players || []).forEach(function (p) { if (p && p.name && (p.champ || p.comment || p.subPos || p.internalTier)) m[p.name] = { champ: p.champ || "", comment: p.comment || "", subPos: p.subPos || "", internalTier: p.internalTier || "" }; });
     if (Object.keys(m).length) localStorage.setItem(META_PREFIX + roomId, JSON.stringify(m));
   } catch (e) {}
 }
@@ -1535,9 +1681,11 @@ function parsePlayers(text){
     const champ = (parts[3] || "").slice(0, 72);
     const comment = (parts[4] || "").slice(0, 80);
     const subPos = normPos(parts[5] || "");
+    const internalTier = (parts[6] || "").slice(0, 12).trim();
     if (champ) p.champ = champ;
     if (comment) p.comment = comment;
     if (subPos) p.subPos = subPos;
+    if (internalTier) p.internalTier = internalTier;
     out.push(p);
   });
   return out;
@@ -1614,6 +1762,7 @@ function makeLocalRoom(p){
       if (x.champ) o.champ = x.champ;
       if (x.comment) o.comment = x.comment;
       if (x.subPos) o.subPos = x.subPos;
+      if (x.internalTier) o.internalTier = x.internalTier;
       return o;
     }),
     passed: [],
@@ -1677,6 +1826,8 @@ function normPlayer(v){
   if (src.comment) out.comment = String(src.comment).slice(0, 80);
   const subPos = normPos(src.subPos);
   if (subPos) out.subPos = subPos;
+  const itier = String(src.internalTier || src.itier || src.internal_tier || "").trim();
+  if (itier) out.internalTier = itier.slice(0, 12);
   if (src.price != null && !Number.isNaN(Number(src.price))) out.price = Math.round(Number(src.price));
   return out;
 }
@@ -1797,7 +1948,7 @@ function adaptApiState(raw){
   if (Object.keys(meta).length) {
     const withMeta = function (p) {
       const m = p && meta[p.name];
-      if (m) { if (!p.champ && m.champ) p.champ = m.champ; if (!p.comment && m.comment) p.comment = m.comment; if (!p.subPos && m.subPos) p.subPos = m.subPos; }
+      if (m) { if (!p.champ && m.champ) p.champ = m.champ; if (!p.comment && m.comment) p.comment = m.comment; if (!p.subPos && m.subPos) p.subPos = m.subPos; if (!p.internalTier && m.internalTier) p.internalTier = m.internalTier; }
       return p;
     };
     teams.forEach(function (t) { t.players.forEach(withMeta); });
@@ -1988,7 +2139,8 @@ function precheckBid(r, me, amount, checkTime){
 function actStart(){
   const r = APP.room; if (!r) return;
   const sel = document.getElementById("playerSel");
-  const val = sel ? String(sel.value || "") : "";
+  const val = sel ? String(sel.value || "") : String(APP.selVal || "");
+  APP.selVal = "";   // 시작 뒤 다음 미리보기는 남은 선수 1순위로 초기화
   if (APP.mode === "api") {
     const body = { hostToken: APP.hostToken };
     if (val !== "") {
@@ -2017,6 +2169,7 @@ function actStart(){
     if (p.subPos) room.current.subPos = p.subPos;
     if (p.champ) room.current.champ = p.champ;
     if (p.comment) room.current.comment = p.comment;
+    if (p.internalTier) room.current.internalTier = p.internalTier;
     room.highestBid = null; room.highestTeamId = null;
     room.endsAt = Date.now() + Number(room.timerSec) * 1000;
     room.pausedAt = null;
@@ -2043,6 +2196,7 @@ function actClose(){
         if (p.subPos) sold.subPos = p.subPos;
         if (p.champ) sold.champ = p.champ;
         if (p.comment) sold.comment = p.comment;
+        if (p.internalTier) sold.internalTier = p.internalTier;
         t.players.push(sold);
         addLog(room, "sold", p.name + " 낙찰 · " + t.name + " " + fmtP(room.highestBid), { team: t.name, amount: room.highestBid, player: p.name });
       }
@@ -2051,6 +2205,7 @@ function actClose(){
       if (p.subPos) ps.subPos = p.subPos;
       if (p.champ) ps.champ = p.champ;
       if (p.comment) ps.comment = p.comment;
+      if (p.internalTier) ps.internalTier = p.internalTier;
       room.passed.push(ps);
       addLog(room, "passed", p.name + " 유찰", { player: p.name });
     }
@@ -2061,6 +2216,7 @@ function actClose(){
 }
 function actUndo(){
   const r = APP.room; if (!r) return;
+  APP.selVal = "";
   if (APP.mode === "api") {
     apiAction("/auction/room/" + encodeURIComponent(r.roomId) + "/undo", { hostToken: APP.hostToken });
     return;
@@ -2103,7 +2259,8 @@ function isTypingTarget(el){
 }
 function modalOpen(){
   const m = document.getElementById("signupModal");
-  return !!(SIGNUP.open || (m && !m.hidden));
+  const pm = document.getElementById("profileModal");
+  return !!(SIGNUP.open || APP.profileOpen || (m && !m.hidden) || (pm && !pm.hidden));
 }
 function onHostSpace(e){
   if (e.code !== "Space" && e.key !== " ") return;
@@ -2121,6 +2278,7 @@ document.addEventListener("keydown", onHostSpace);
 
 function actFinish(){
   const r = APP.room; if (!r) return;
+  APP.selVal = "";
   if (APP.mode === "api") {
     apiAction("/auction/room/" + encodeURIComponent(r.roomId) + "/finish", { hostToken: APP.hostToken });
     return;
@@ -2416,7 +2574,74 @@ function buildLinks(){
    · POST /tourney/signup/cancel     — 신청 취소 */
 const TOURNEY_ID = "current";
 const SG_LS_NICK = "sqgg_auc_sg_nick";
-const SIGNUP = { open: false, busy: false, data: null, err: "", msg: "", roster: null, pollTimer: null };
+const SIGNUP = { open: false, busy: false, data: null, err: "", msg: "", roster: null, pollTimer: null, champs: [] };
+const HANGUL_INITIALS = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+function korInitials(s){
+  let out = "";
+  const str = String(s || "");
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    if (c >= 0xAC00 && c <= 0xD7A3) out += HANGUL_INITIALS[Math.floor((c - 0xAC00) / 588)];
+    else if (c !== 32) out += str.charAt(i).toLowerCase();
+  }
+  return out;
+}
+CHAMP_LIST.forEach(function (c) { c[2] = c[0].replace(/\s+/g, "").toLowerCase(); c[3] = korInitials(c[0]); });
+function renderChampPickSel(){
+  const box = sgEl("sgChampSel");
+  if (!box) return;
+  const list = SIGNUP.champs || [];
+  box.innerHTML = list.length
+    ? list.map(function (c, i) {
+        return `<span class="cp-chip" data-champ="${escAttr(c)}">${champIconHtml(c, "sm")}<span>${esc(c)}</span><button type="button" class="cp-x" aria-label="${escAttr(c)} 선택 해제" title="해제" onclick="unpickChamp(${i})">×</button></span>`;
+      }).join("") + `<span class="cp-count">${list.length}/3</span>`
+    : `<span class="cp-empty">아직 선택한 챔피언이 없어요 · 최대 3개</span>`;
+}
+function renderChampGrid(){
+  const grid = sgEl("sgChampGrid");
+  if (!grid) return;
+  const raw = String((sgEl("sgChamps") || {}).value || "").trim().toLowerCase();
+  const toks = raw.split(/[,，]/).map(function (s) { return s.replace(/\s+/g, "").trim(); }).filter(Boolean);
+  let list = CHAMP_LIST;
+  if (toks.length) {
+    list = CHAMP_LIST.filter(function (c) {
+      return toks.some(function (t) { return c[2].indexOf(t) >= 0 || c[1].toLowerCase().indexOf(t) >= 0 || c[3].indexOf(t) >= 0; });
+    });
+  }
+  if (!list.length) { grid.innerHTML = `<div class="cp-none">검색 결과가 없어요. 다른 이름이나 초성으로 찾아보세요.</div>`; return; }
+  const sel = SIGNUP.champs || [];
+  grid.innerHTML = list.slice(0, 80).map(function (c) {
+    const on = sel.indexOf(c[0]) >= 0;
+    return `<button type="button" class="cp-item${on ? " on" : ""}" data-champ="${escAttr(c[0])}" role="option" aria-selected="${on ? "true" : "false"}" onclick="pickChamp('${escAttr(c[0])}')">${champIconHtml(c[0], "sm")}<span class="cp-item-n">${esc(c[0])}</span></button>`;
+  }).join("");
+}
+function setChampHint(text, bad){
+  const el = sgEl("sgChampHint");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "cp-hint" + (bad ? " bad" : "");
+}
+function pickChamp(ko){
+  const name = String(ko || "").trim();
+  if (!name) return;
+  SIGNUP.champs = SIGNUP.champs || [];
+  const i = SIGNUP.champs.indexOf(name);
+  if (i >= 0) { SIGNUP.champs.splice(i, 1); setChampHint("", false); }
+  else if (SIGNUP.champs.length >= 3) { setChampHint("자신있는 챔피언은 최대 3개까지 고를 수 있어요. 하나를 빼고 골라 주세요.", true); return; }
+  else { SIGNUP.champs.push(name); setChampHint("", false); }
+  const inp = sgEl("sgChamps");
+  if (inp) inp.value = "";
+  renderChampPickSel();
+  renderChampGrid();
+}
+function unpickChamp(i){
+  SIGNUP.champs = SIGNUP.champs || [];
+  if (i < 0 || i >= SIGNUP.champs.length) return;
+  SIGNUP.champs.splice(i, 1);
+  setChampHint("", false);
+  renderChampPickSel();
+  renderChampGrid();
+}
 let sgFetching = false;
 let rosterLoading = false;
 function sgEl(id){ return document.getElementById(id); }
@@ -2541,6 +2766,8 @@ function openSignupModal(){
   m.hidden = false;
   try { const nk = localStorage.getItem(SG_LS_NICK); const ni = sgEl("sgNick"); if (nk && ni && !ni.value) ni.value = nk; } catch (e) {}
   setText("sgErr", ""); setSignupMsg("", ""); SIGNUP.err = "";
+  SIGNUP.champs = [];
+  renderChampPickSel(); renderChampGrid(); setChampHint("", false);
   renderSignupList();
   loadSignups();
   startSignupPoll();
@@ -2562,7 +2789,9 @@ async function submitSignup(){
   const tier = String((sgEl("sgTier") || {}).value || "").trim();
   const champsRaw = String((sgEl("sgChamps") || {}).value || "").trim();
   const comment = String((sgEl("sgComment") || {}).value || "").trim();
-  const champs = champsRaw.split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  // 피커로 고른 챔피언이 우선 — 안 골랐으면 검색칸에 직접 적은 이름(콤마 구분)을 그대로 받는다
+  let champs = (SIGNUP.champs || []).slice();
+  if (!champs.length && champsRaw) champs = champsRaw.split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
   setSignupMsg("", "");
   let bad = "";
   if (!nick) bad = "닉네임을 입력해 주세요.";
@@ -2585,6 +2814,9 @@ async function submitSignup(){
     const tail = d.discordPosted ? "디스코드 채널에도 자동 등록됐어요!" : "명단 등록 완료! (디스코드와 단일 명단 공유 — 이중 신청 불필요)";
     const lead = (d.created === false || d.updated) ? "이미 등록된 닉네임이라 기존 신청을 수정했어요. " : "";
     setSignupMsg(lead + tail, "ok");
+    SIGNUP.champs = [];
+    const inp = sgEl("sgChamps"); if (inp) inp.value = "";
+    renderChampPickSel(); renderChampGrid(); setChampHint("", false);
     await loadSignups(true);
   } else {
     setText("sgErr", (!res || !res.status || !d) ? "봇 API에 연결할 수 없어요. 잠시 후 다시 시도해 주세요." : tourneyErrMsg(res));
@@ -2670,6 +2902,7 @@ async function loadSignupRoster(){
   toast(entries.length + "명 신청 명단을 불러왔어요.");
 }
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && SIGNUP.open) closeSignupModal(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && APP.profileOpen) closeProfile(); });
 
 /* ---------- 화면 조각: 방 만들기 ---------- */
 function entryHtml(){
@@ -2705,8 +2938,8 @@ function entryHtml(){
         <div class="fgrid2">
           <label class="fld"><span>팀장 / 팀 목록 <small>한 줄에 한 팀 · 팀명,팀장[,초기 예산]</small></span>
             <textarea id="teamList" rows="6" spellcheck="false" oninput="syncTeamBudgets()" placeholder="팀A,팀장A,2000&#10;팀B,팀장B,1200&#10;팀C,팀장C"></textarea></label>
-          <label class="fld"><span>선수 명단 <small>한 줄에 한 명 · 닉네임,포지션,티어[,모스트 챔프,한마디,부포지션]</small></span>
-            <textarea id="playerList" rows="6" spellcheck="false" placeholder="선수1,탑,플레티넘&#10;선수2,정글,다이아몬드&#10;선수3,미드,마스터"></textarea></label>
+          <label class="fld"><span>선수 명단 <small>한 줄에 한 명 · 닉네임,포지션,티어[,모스트 챔프,한마디,부포지션,내부티어]</small></span>
+            <textarea id="playerList" rows="6" spellcheck="false" placeholder="선수1,탑,플레티넘&#10;선수2,정글,다이아몬드&#10;선수3,미드,마스터,아지르/아리,미드 주도권,원딜,1上"></textarea></label>
         </div>
         <div class="tb-box" id="teamBudgetBox"></div>
         <div class="form-err" id="formErr" role="alert"></div>
@@ -2743,7 +2976,8 @@ function entryHtml(){
           <li>팀은 <b>2팀 이상(최대 24팀)</b> · 팀장 이름은 겹치지 않게, 선수는 최대 150명까지 넣을 수 있습니다.</li>
           <li>팀 줄에 세 번째 칸으로 <b>팀별 초기 예산</b>을 따로 줄 수 있습니다(예: <code>팀A,팀장A,2000</code>). 비워 두면 팀당 예산(기본값)을 그대로 씁니다.</li>
           <li>선수 포지션은 <b>탑 · 정글 · 미드 · 원딜 · 서폿</b> (영문 TOP·JGL·MID·ADC·SUP 도 자동 변환).</li>
-          <li>선수 줄에 <b>모스트 챔프 · 한마디</b>를 덧붙이면 매물 스포트라이트에 챔프 아이콘과 코멘트가 표시됩니다.</li>
+          <li>선수 줄에 <b>모스트 챔프 · 한마디 · 부포지션 · 내부티어</b>를 덧붙일 수 있습니다(예: <code>선수3,미드,마스터,아지르/아리,미드 주도권,원딜,1上</code>). 모스트 1 챔프 초상화가 아바타로,모스트 3 챔피언이 '자신있는 챔피언' 칸에 표시됩니다.</li>
+          <li><b>부포지션</b>은 6번째, <b>내부티어</b>는 7번째 칸(선택)입니다. 내부티어를 비워 두면 클랜 내부티어 명단에서 자동으로 찾아 매칭합니다(온라인 연결 시).</li>
           <li>예산·잔여 포인트는 P(포인트)로 표시합니다.</li>
           <li>봇 API가 연결되지 않으면 이 브라우저 안에서만 동작하는 <b>로컬 데모 모드</b>로 자동 전환됩니다.</li>
         </ul>
@@ -2822,6 +3056,35 @@ function currentNoInfo(r){
   return { curNo: curNo, totalN: totalN };
 }
 
+/* ---------- 다음 매물 미리보기 (경매 시작 전에도 선수를 바로 공개한다) ----------
+   · 진행자: 드롭다운 선택값(APP.selVal) 이 고른 선수 · 없으면 남은 선수 1순위(유찰 재경매 포함)
+   · 팀장·관전: 같은 방의 1순위 후보 — 해설(후보 소개)과 화면이 같은 선수를 가리킨다 */
+function candidateOpts(r){
+  const out = [];
+  if (!r) return out;
+  (r.players || []).forEach(function (p, i) { out.push({ key: String(i), p: p }); });
+  (r.passed || []).forEach(function (p, i) { out.push({ key: "p" + i, p: p }); });
+  return out;
+}
+function previewCandidate(r){
+  if (!r || r.current) return null;
+  const list = candidateOpts(r);
+  if (!list.length) return null;
+  if (APP.role === "host") {
+    let hit = list.find(function (o) { return o.key === APP.selVal; });
+    if (!hit) hit = list[0];
+    APP.selVal = hit.key;
+    return hit.p;
+  }
+  return list[0].p;
+}
+function spotlightPlayerOf(r){ return (r && r.current) ? r.current : previewCandidate(r); }
+function onPlayerSelChange(v){
+  APP.selVal = String(v == null ? "" : v);
+  render();
+  castIntroNext(APP.room);   // 고른 선수의 소개 멘트가 화면과 100% 일치하도록 다시 큐잉(중복은 introKey 가 막는다)
+}
+
 function teamCardHtml(r, t){
   const spent = teamSpent(t);
   const total = teamBudget(r, t);
@@ -2860,7 +3123,7 @@ function playersTabHtml(){
   if (!list.length) return `<div class="tab-empty"><b>남은 참가자가 없어요</b><span>모든 선수의 경매가 진행됐어요.</span></div>`;
   const canStart = APP.role === "host" && !r.current && r.status !== "paused" && r.status !== "finished";
   const rows = list.map(function (p, i) {
-    return `<div class="prow"><span class="pos ${posCls(p.pos)}">${esc(p.pos || "미정")}</span><b>${esc(p.name)}</b>${p.tier ? `<span class="tier">${esc(p.tier)}</span>` : ""}${p.subPos ? `<span class="tier">부 ${esc(p.subPos)}</span>` : ""}${p.champ ? champIconsHtml(p.champ, "sm") : ""}${canStart ? `<button class="mini-btn" type="button" onclick="startPlayer(${i})">경매 시작</button>` : ""}</div>`;
+    return `<div class="prow"><span class="pos ${posCls(p.pos)}">${esc(p.pos || "미정")}</span><b>${esc(p.name)}</b>${p.tier ? `<span class="tier">${esc(p.tier)}</span>` : ""}${subPosOf(p) ? `<span class="tier">부 ${esc(subPosOf(p))}</span>` : ""}${p.champ ? champIconsHtml(p.champ, "sm") : ""}${canStart ? `<button class="mini-btn" type="button" onclick="startPlayer(${i})">경매 시작</button>` : ""}</div>`;
   }).join("");
   return `<div class="plist" id="playerListBox">${rows}</div>`;
 }
@@ -2992,14 +3255,14 @@ function setTab(tab){
 }
 function startPlayer(i){
   const sel = document.getElementById("playerSel");
-  if (!sel) return;
-  sel.value = String(i);
+  APP.selVal = String(i);
+  if (sel) sel.value = String(i);
   actStart();
 }
 function startPassed(i){
   const sel = document.getElementById("playerSel");
-  if (!sel) return;
-  sel.value = "p" + i;
+  APP.selVal = "p" + i;
+  if (sel) sel.value = "p" + i;
   actStart();
 }
 
@@ -3049,15 +3312,17 @@ function hostCtlHtml(){
     </div>`;
   }
   const q = r.players || [];
+  const cands = candidateOpts(r);
+  if (cands.length && !cands.some(function (o) { return o.key === APP.selVal; })) APP.selVal = cands[0].key;
   const opts = q.map(function (p, i) {
-    return `<option value="${i}">${esc(p.name)}${p.pos ? " · " + esc(p.pos) : ""}${p.tier ? " · " + esc(p.tier) : ""}</option>`;
+    return `<option value="${i}"${APP.selVal === String(i) ? " selected" : ""}>${esc(p.name)}${p.pos ? " · " + esc(p.pos) : ""}${p.tier ? " · " + esc(p.tier) : ""}</option>`;
   }).join("");
   const passedOpts = (r.passed || []).map(function (p, i) {
-    return `<option value="p${i}">${esc(p.name)}${p.pos ? " · " + esc(p.pos) : ""} (유찰 재경매)</option>`;
+    return `<option value="p${i}"${APP.selVal === "p" + i ? " selected" : ""}>${esc(p.name)}${p.pos ? " · " + esc(p.pos) : ""} (유찰 재경매)</option>`;
   }).join("");
   return `<div class="ctl-box" id="hostBox">
     <div class="start-row">
-      <select id="playerSel" aria-label="다음 매물 선택" ${q.length || passedOpts ? "" : "disabled"}>
+      <select id="playerSel" aria-label="다음 매물 선택" onchange="onPlayerSelChange(this.value)" ${q.length || passedOpts ? "" : "disabled"}>
         ${opts}
         ${passedOpts ? `<optgroup label="유찰 재경매">${passedOpts}</optgroup>` : ""}
         ${(!q.length && !passedOpts) ? `<option value="">남은 매물 없음</option>` : ""}
@@ -3101,6 +3366,39 @@ function capCtlHtml(){
   </div>`;
 }
 
+function playerTagsHtml(p, preview){
+  const pos = normPos(p && p.pos);
+  const sub = subPosOf(p);
+  const itier = internalTierOf(p);
+  const tags = [];
+  if (preview) tags.push(`<span class="tier wait" id="waitChip">입찰 대기</span>`);
+  tags.push(`<span class="pos ${posCls(pos)}">주 ${esc(pos || "미정")}</span>`);
+  if (sub) tags.push(`<span class="tier subpos">부 ${esc(sub)}</span>`);
+  if (p.tier) tags.push(`<span class="tier">${esc(p.tier)}</span>`);
+  if (itier) tags.push(`<span class="tier itier">내부 ${esc(itier)}</span>`);
+  return tags.join("");
+}
+/* 스포트라이트 선수 카드 본문 — 현재 매물과 '입찰 대기' 다음 매물 미리보기에 함께 쓴다 */
+function spotPlayerHtml(p, preview){
+  const champs = champList(p.champ);
+  const mosts = champs.length
+    ? champBadgesHtml(p.champ, "sm")
+    : `<span class="spot-mosts-empty">미등록</span>`;
+  return `<div class="spot-player clickable" role="button" tabindex="0" aria-label="${escAttr(p.name)} 프로필 카드 열기" onclick="openProfile()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile();}">
+      ${playerAvatarHtml(p, "spot-avatar")}
+      <div class="spot-id">
+        <div class="item-name${preview ? " preview" : ""}" id="curName">${esc(p.name)}</div>
+        <div class="spot-tags">${playerTagsHtml(p, preview)}</div>
+      </div>
+      <button class="pf-btn" type="button" id="profileBtn" onclick="event.stopPropagation();openProfile()" aria-label="프로필 카드">프로필</button>
+    </div>
+    ${p.comment ? `<div class="spot-quote">“${esc(p.comment)}”</div>` : ""}
+    <div class="spot-mosts" id="spotMosts">
+      <div class="box-l">자신있는 챔피언 <em>모스트 3</em></div>
+      <div class="spot-mosts-list">${mosts}</div>
+    </div>`;
+}
+
 function stageHtml(){
   const r = APP.room;
   const cur = r.current;
@@ -3110,35 +3408,33 @@ function stageHtml(){
   const minNext = r.highestBid == null ? r.bidStep : r.highestBid + r.bidStep;
   const ledger = currentBidLedger(r);
 
-  let playerHtml, timerCls;
+  let playerHtml, timerCls, timerNote;
   if (cur) {
-    const avatarChar = String(cur.name || "?").trim().slice(0, 1).toUpperCase() || "?";
     playerHtml = `<div class="spot-kicker"><span>LOT ${String(info.curNo).padStart(2, "0")}</span><em>/ ${info.totalN}</em></div>
-      <div class="spot-player">
-        <div class="spot-avatar" aria-hidden="true">${esc(avatarChar)}</div>
-        <div class="spot-id">
-          <div class="item-name" id="curName">${esc(cur.name)}</div>
-          <div class="spot-tags">
-            <span class="pos ${posCls(cur.pos)}">${esc(cur.pos || "포지션 미정")}</span>
-            ${cur.tier ? `<span class="tier">${esc(cur.tier)}</span>` : ""}
-            ${cur.subPos ? `<span class="tier">부 ${esc(cur.subPos)}</span>` : ""}
-            ${cur.champ ? champBadgesHtml(cur.champ, "sm") : ""}
-          </div>
-        </div>
-      </div>
-      ${cur.comment ? `<div class="spot-quote">“${esc(cur.comment)}”</div>` : ""}`;
+      ${spotPlayerHtml(cur, false)}`;
     timerCls = paused ? " paused" : "";
+    timerNote = paused ? "일시정지" : "카운트다운";
   } else {
-    const idleName = r.status === "lobby" ? "경매 시작 전" : (paused ? "일시정지" : "다음 매물 대기 중");
-    playerHtml = `<div class="spot-kicker"><span>LOT ${String(Math.min(info.curNo + 1, Math.max(info.totalN, info.curNo + 1))).padStart(2, "0")}</span><em>/ ${info.totalN}</em></div>
-      <div class="spot-player">
-        <div class="spot-avatar idle" aria-hidden="true">?</div>
-        <div class="spot-id">
-          <div class="item-name idle" id="curName">${idleName}</div>
-          <div class="spot-tags"><span class="tier">${paused ? "일시정지" : (r.status === "lobby" ? "시작 전" : "대기")}</span></div>
-        </div>
-      </div>`;
-    timerCls = " idle";
+    const next = previewCandidate(r);
+    if (next) {
+      // 경매 시작 전에도 다음 매물을 바로 공개 — 해설(후보 소개)과 같은 선수
+      playerHtml = `<div class="spot-kicker"><span>LOT ${String(info.curNo + 1).padStart(2, "0")}</span><em>/ ${info.totalN}</em></div>
+        ${spotPlayerHtml(next, true)}`;
+      timerCls = " idle";
+      timerNote = paused ? "일시정지" : "입찰 대기";
+    } else {
+      const idleName = paused ? "일시정지" : "모든 매물 완료";
+      playerHtml = `<div class="spot-kicker"><span>LOT ${String(Math.min(info.curNo + 1, Math.max(info.totalN, info.curNo + 1))).padStart(2, "0")}</span><em>/ ${info.totalN}</em></div>
+        <div class="spot-player">
+          <div class="spot-avatar idle" aria-hidden="true">${AVATAR_SILHOUETTE_SVG}</div>
+          <div class="spot-id">
+            <div class="item-name idle" id="curName">${idleName}</div>
+            <div class="spot-tags"><span class="tier">${paused ? "일시정지" : "대기"}</span></div>
+          </div>
+        </div>`;
+      timerCls = " idle";
+      timerNote = paused ? "일시정지" : "대기";
+    }
   }
 
   const metricsHtml = `<div class="spot-metrics">
@@ -3151,7 +3447,7 @@ function stageHtml(){
       <div class="box-l">남은 시간</div>
       <div class="timer-row${timerCls}" id="timerRow">
         <span class="timer-num" id="cdSec">--</span><span class="timer-unit">s</span>
-        <span class="timer-note" id="timerNote">${paused ? "일시정지" : (cur ? "카운트다운" : "대기")}</span>
+        <span class="timer-note" id="timerNote">${timerNote}</span>
       </div>
       <div class="timer-bar"><i id="cdBar"></i></div>
     </div>
@@ -3176,6 +3472,99 @@ function stageHtml(){
       <ul class="bid-list" id="bidList">${bidRows}</ul>
     </div>
   </section>`;
+}
+
+/* ---------- 선수 프로필 카드 오버레이 ----------
+   · 스포트라이트의 이름/아바타 영역 또는 '프로필' 버튼으로 연다 (진행자·팀장·관전 모두 열람)
+   · 닉네임 · 모스트 1 챔피언 초상화 · 주/부 포지션 · 공식 티어 · 내부 티어 · 자신있는 챔피언 3 · 한마디
+   · 경매 이력: 이번 경매(낙찰·유찰) + data/auctions.json 과거 경매 낙찰 기록(있는 것만 표시) */
+function loadAuctionHistory(){
+  if (APP.auctionsData || APP.auctionsLoading) return;
+  APP.auctionsLoading = true;
+  fetch("data/auctions.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    APP.auctionsData = (j && Array.isArray(j.auctions)) ? j.auctions : [];
+    APP.auctionsLoading = false;
+    if (APP.profileOpen) renderProfileModal();
+  }).catch(function () { APP.auctionsData = []; APP.auctionsLoading = false; });
+}
+function profileHistoryEntries(p){
+  const out = [];
+  const r = APP.room;
+  const key = normNameKey(p && p.name);
+  if (r && Array.isArray(r.history) && key) {
+    for (let i = r.history.length - 1; i >= 0; i--) {
+      const h = r.history[i];
+      if (!h || (h.type !== "sold" && h.type !== "passed")) continue;
+      const who = normNameKey(h.player || "");
+      if (who !== key) continue;
+      if (h.type === "sold") out.push({ meta: "이번 경매", main: "낙찰 · " + (h.team || ""), amt: h.amount != null ? fmtP(h.amount) : "", pass: false });
+      else out.push({ meta: "이번 경매", main: "유찰", amt: "", pass: true });
+      if (out.length >= 4) break;
+    }
+  }
+  const past = Array.isArray(APP.auctionsData) ? APP.auctionsData : [];
+  for (let i = past.length - 1; i >= 0 && out.length < 9; i--) {
+    const a = past[i];
+    if (!a || !Array.isArray(a.teams)) continue;
+    let found = null;
+    a.teams.forEach(function (t) {
+      if (found || !t || !Array.isArray(t.players)) return;
+      t.players.forEach(function (pp) {
+        if (!found && pp && normNameKey(pp.name) === key) found = { team: t.name || t.captain || "", price: pp.price };
+      });
+    });
+    if (found) out.push({ meta: String(a.name || "경매"), main: "낙찰 · " + found.team, amt: fmtP(found.price || 0), pass: false });
+  }
+  return out;
+}
+function renderProfileModal(){
+  const m = document.getElementById("profileModal");
+  const card = document.getElementById("profileCard");
+  if (!m || !card) return;
+  const r = APP.room;
+  const p = r ? spotlightPlayerOf(r) : null;
+  if (!APP.profileOpen || !p) { m.hidden = true; return; }
+  const champs = champList(p.champ);
+  const mostsHtml = champs.length
+    ? champs.map(function (c) { return `<span class="pf-champ">${champIconHtml(c, "sm")}<span>${esc(c)}</span></span>`; }).join("")
+    : `<span class="pf-empty-bit">미등록</span>`;
+  const hist = profileHistoryEntries(p);
+  const histHtml = hist.length
+    ? `<ul class="pf-hist" id="pfHist">${hist.map(function (e) {
+        return `<li${e.pass ? " class=\"pass\"" : ""}><span class="pf-h-meta">${esc(e.meta)}</span><span class="pf-h-main">${esc(e.main)}</span>${e.amt ? `<span class="pf-h-amt">${esc(e.amt)}</span>` : ""}</li>`;
+      }).join("")}</ul>`
+    : `<span class="pf-empty-bit">아직 기록된 경매 이력이 없어요</span>`;
+  card.innerHTML = `<div class="pf-head">
+      ${playerAvatarHtml(p, "pf-av")}
+      <div class="pf-id">
+        <h2 class="pf-name" id="pfName">${esc(p.name)}</h2>
+        <div class="pf-tags" id="pfTags">${playerTagsHtml(p, false)}</div>
+      </div>
+      <button class="modal-x" type="button" id="profileCloseBtn" aria-label="닫기" title="닫기" onclick="closeProfile()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+    </div>
+    <div class="pf-body">
+      ${p.comment ? `<div class="pf-quote" id="pfQuote">“${esc(p.comment)}”</div>` : ""}
+      <div class="pf-sec" id="pfMosts">
+        <div class="pf-sec-l">자신있는 챔피언 <em>모스트 3</em></div>
+        <div class="pf-champs">${mostsHtml}</div>
+      </div>
+      <div class="pf-sec" id="pfHistSec">
+        <div class="pf-sec-l">경매 이력</div>
+        ${histHtml}
+      </div>
+    </div>`;
+  m.hidden = false;
+}
+function openProfile(){
+  if (!APP.room || !spotlightPlayerOf(APP.room)) return;
+  APP.profileOpen = true;
+  renderProfileModal();
+  loadAuctionHistory();
+}
+function closeProfile(){
+  APP.profileOpen = false;
+  const m = document.getElementById("profileModal");
+  if (m) m.hidden = true;
 }
 
 /* ---------- 화면 조각: 우측 패널 — 실시간 채팅 / 피드 탭 ----------
@@ -3470,6 +3859,7 @@ function render(){
   const chatChanged = chatSigOf(APP.room) !== APP.chatSeenSig;
   app.innerHTML = roomHtml();
   castObserve(APP.room);
+  if (APP.profileOpen) renderProfileModal();   // 방 상태가 갱신되면 열린 프로필 카드도 같은 선수로 맞춘다
   document.title = APP.room.name + " — 실시간 경매 — SQUAD.GG";
   restoreFocus(focus);
   restoreScroll(sc);
@@ -3607,6 +3997,7 @@ function boot(){
     return;
   }
   if (FORCE_DEMO) { renderNotFound("이 브라우저에 그 방이 없어요. 방이 만료됐거나 다른 브라우저에서 만든 링크예요."); return; }
+  loadClanDirectory();   // API 모드: 클랜 공개 내부티어(/tiers) · 부포지션(/positions) 명단을 한 번 불러와 매칭
   connectApi();
 }
 

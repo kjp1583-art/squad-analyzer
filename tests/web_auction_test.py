@@ -40,6 +40,11 @@
                    · 진행자 '신청 명단 불러오기' 원클릭 → 선수 명단 자동 적재 + 'N명 불러오기 완료 (웹 X · 디스코드 Y)' 배지
                    · 수동 편집·삭제·수동 줄 보존 100% 호환 · 방 생성 후 스포트라이트(모스트 3챔프·한마디·부포지션)
                    · 오류/오프라인 안내 · 이모지 0 · 신규 코드 '멸망전' 0 · 1600×900/1280×800/390 레이아웃
+  P 선수 프로필 오버레이 · 내부티어 · 자신있는 챔피언 3 · 다음 매물 즉시 공개 — 스포트라이트 주/부 포지션·공식/내부 티어,
+                   모스트 1 챔프 초상화(이니셜 제거)·모스트 3 전용 칸(미등록 안내), 프로필 오버레이(버튼·이름 클릭·ESC·X·바깥 클릭),
+                   경매 이력(data/auctions.json), 시작 전 '입찰 대기' 즉시 공개·드롭다운 변경 연동·해설 일치, [Space] 버튼 여유
+  P2 API 모드 — /tiers 내부티어 · /positions 부포지션 자동 매칭 · 관전 미리보기/프로필 열람
+  P3 참가 신청 모스트 3 챔피언 피커 — 한글·초성·영문 검색 + 아이콘 그리드 클릭 선택(최대 3)·해제·mostChamps 전송
 """
 import json
 import os
@@ -127,6 +132,8 @@ class FakeAuctionApi:
         self.rooms = {}
         self.n = 0
         self.chat_429 = False
+        self.tiers = []       # /tiers entries: [{tier, name, riot}] — 클랜 내부티어 명단
+        self.positions = []   # /positions entries: [{name, main, subs, riot}] — 부포지션 명단
 
     @staticmethod
     def _now():
@@ -231,6 +238,10 @@ class FakeAuctionApi:
 
     def handle(self, method, path, b):
         now = self._now()
+        if method == "GET" and path == "/tiers":
+            return 200, {"entries": list(self.tiers)}
+        if method == "GET" and path == "/positions":
+            return 200, {"entries": list(self.positions)}
         if method == "POST" and path == "/auction/room":
             name = str(b.get("name") or "").strip()
             if not name:
@@ -1216,8 +1227,8 @@ def main():
                 quote: (document.querySelector('#stage .spot-quote') || {}).textContent || '',
                 name: document.getElementById('curName').textContent,
             })""")
-            ok(spot["name"] == "한강검객" and spot["pos"] == "탑" and "아트록스" in spot["champ"] and spot["img"] and "탑은 내가 접수한다" in spot["quote"],
-               "스포트라이트: 선수·포지션·모스트 챔프 아이콘·한마디")
+            ok(spot["name"] == "한강검객" and spot["pos"] == "주 탑" and "아트록스" in spot["champ"] and spot["img"] and "탑은 내가 접수한다" in spot["quote"],
+               "스포트라이트: 선수·주 포지션·모스트 1 챔프 초상화·자신있는 챔피언·한마디")
             tc2.click('.btn.quick[data-delta="10"]')
             wait_state(tpg, "s.highestBid === 10 && s.highestTeamId === 't2'")
             wait_state(tc3, "s.highestBid === 10")
@@ -2398,6 +2409,233 @@ def main():
             ok(zpg.evaluate("() => document.getElementById('hiBid').textContent") == "1,200P", "API 차등 예산: 팀B 1,200P 입찰 허용")
             ok(len(zerrs) == 0, "Z API 시나리오 콘솔 오류 0 %s" % zerrs[:3])
             zspec.close(); zcap.close(); zpg.close(); ctx11.close()
+
+            # ── P 선수 프로필 카드 · 내부티어 · 자신있는 챔피언 · 다음 매물 즉시 공개 ──
+            print("[P] 선수 프로필 카드·내부티어·자신있는 챔피언·다음 매물 즉시 공개")
+            pctx = b.new_context(viewport={"width": 1600, "height": 900})
+            fake_unready_api(pctx)
+            perrs = []
+
+            def pwire(pg):
+                pg.on("pageerror", lambda e: perrs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: perrs.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+
+            ppg = pctx.new_page(); pwire(ppg)
+            ppg.goto(url, wait_until="domcontentloaded"); ppg.wait_for_timeout(250)
+            ppg.fill("#roomName", "프로필 테스트"); ppg.fill("#timerSec", "60"); ppg.fill("#extendSec", "0")
+            ppg.fill("#teamList", "팀A,팀장A\n팀B,팀장B")
+            ppg.fill("#playerList", "\n".join([
+                "본명계,미드,마스터,아지르/아리/신드라,미드 주도권 확실,원딜,1上",
+                "철벽수호자,탑,다이아몬드,노틸러스,,",
+                "번개궁수,원딜,다이아몬드,케이틀린/이즈리얼,후반 캐리,미드",
+            ]))
+            ppg.click("#createBtn")
+            ppg.wait_for_url("**room=**", timeout=10000); ppg.wait_for_timeout(700)
+            p0 = ppg.evaluate("""() => {
+                const av = document.querySelector('#stage .spot-avatar');
+                const img = av ? av.querySelector('img') : null;
+                return {
+                  name: (document.getElementById('curName') || {}).textContent || '',
+                  mode: AUCTION.app().mode, role: AUCTION.app().role,
+                  bodyTxt: document.body.textContent,
+                  waitChip: (document.getElementById('waitChip') || {}).textContent || '',
+                  timerNote: (document.getElementById('timerNote') || {}).textContent || '',
+                  hiBid: (document.getElementById('hiBid') || {}).textContent || '',
+                  cd: (document.getElementById('cdSec') || {}).textContent || '',
+                  tags: (document.querySelector('#stage .spot-tags') || {}).textContent || '',
+                  avatarImg: img ? img.getAttribute('src') : '', avatarAlt: img ? img.getAttribute('alt') : '',
+                  avatarText: av ? av.textContent.trim() : '',
+                  mostsTxt: (document.getElementById('spotMosts') || {}).textContent.replace(/\\s+/g, ' ').trim(),
+                  mostN: document.querySelectorAll('#spotMosts .spot-champ').length,
+                  tagChamps: document.querySelectorAll('#stage .spot-tags .spot-champ').length,
+                  mostNames: [...document.querySelectorAll('#spotMosts .spot-champ')].map(e => e.textContent.trim()),
+                  opts: [...document.querySelectorAll('#playerSel option')].map(o => o.value),
+                };
+            }""")
+            ok(p0["mode"] == "local" and p0["role"] == "host", "프로필 시험 방 생성(로컬 데모 진행자)")
+            ok(p0["name"] == "본명계" and "다음 매물 대기 중" not in p0["bodyTxt"], "경매 시작 전인데도 다음 매물(본명계) 바로 공개 · '다음 매물 대기 중' 없음")
+            ok(p0["waitChip"] == "입찰 대기" and p0["timerNote"] == "입찰 대기" and p0["hiBid"] == "—" and p0["cd"] == "--", "미리보기 상태 칩 '입찰 대기' · 최고 입찰가 — · 타이머 --")
+            ok("주 미드" in p0["tags"] and "부 원딜" in p0["tags"] and "마스터" in p0["tags"] and "내부 1上" in p0["tags"], "스포트라이트 배지: 주 미드 · 부 원딜 · 공식 티어 · 내부 1上")
+            ok(p0["avatarImg"].endswith("/Azir.png") and p0["avatarAlt"] == "아지르" and p0["avatarText"] == "", "아바타: [본] 이니셜 대신 모스트 1 챔피언(아지르) 초상화 · alt=아지르")
+            ok("자신있는 챔피언" in p0["mostsTxt"] and p0["mostN"] == 3 and all(c in p0["mostsTxt"] for c in ("아지르", "아리", "신드라")), "'자신있는 챔피언' 전용 칸: 모스트 3챔프 아이콘+이름")
+            ok(p0["tagChamps"] == 0, "배지행의 단일 챔피언 칩 제거 (전용 칸으로 이동)")
+            # 드롭다운으로 다른 선수 선택 → 스포트라이트 미리보기·해설 후보가 그 선수로
+            ppg.select_option("#playerSel", "1"); ppg.wait_for_timeout(300)
+            p1 = ppg.evaluate("""() => ({
+                name: (document.getElementById('curName') || {}).textContent || '',
+                tags: (document.querySelector('#stage .spot-tags') || {}).textContent || '',
+                avatarImg: ((document.querySelector('#stage .spot-avatar img') || {}).getAttribute ? document.querySelector('#stage .spot-avatar img').getAttribute('src') : ''),
+                mostsTxt: (document.getElementById('spotMosts') || {}).textContent.replace(/\\s+/g, ' ').trim(),
+                mostN: document.querySelectorAll('#spotMosts .spot-champ').length,
+                introKey: AUCTION_CAST.state().introKey || '',
+            })""")
+            ok(p1["name"] == "철벽수호자" and "주 탑" in p1["tags"] and "내부 " not in p1["tags"] and p1["avatarImg"].endswith("/Nautilus.png"), "드롭다운 변경 → 미리보기 철벽수호자 · 주 탑 · 내부티어 없음 · 모스트1 노틸러스 초상화")
+            ok(p1["mostN"] == 1 and "노틸러스" in p1["mostsTxt"] and "미등록" not in p1["mostsTxt"], "자신있는 챔피언 1개 등록분만 표시")
+            ok("철벽수호자" in p1["introKey"], "해설 후보 소개 키가 화면의 그 선수(철벽수호자)와 일치")
+            ppg.select_option("#playerSel", "2"); ppg.wait_for_timeout(300)
+            p2 = ppg.evaluate("""() => ({ name: (document.getElementById('curName') || {}).textContent || '',
+                tags: (document.querySelector('#stage .spot-tags') || {}).textContent || '',
+                mostN: document.querySelectorAll('#spotMosts .spot-champ').length,
+                introKey: AUCTION_CAST.state().introKey || '' })""")
+            ok(p2["name"] == "번개궁수" and "부 미드" in p2["tags"] and p2["mostN"] == 2 and "번개궁수" in p2["introKey"], "드롭다운 변경 → 번개궁수 · 부 미드 · 자신있는 챔피언 2개 · 해설 일치")
+            # 철벽수호자(챔프 없음) → 미등록 안내 확인용으로 본명계로 복귀
+            ppg.select_option("#playerSel", "0"); ppg.wait_for_timeout(300)
+            # 프로필 카드 오버레이 — 버튼으로 열기
+            ppg.click("#profileBtn"); ppg.wait_for_timeout(250)
+            pf0 = ppg.evaluate("""() => {
+                const m = document.getElementById('profileModal');
+                const av = document.querySelector('#profileCard .pf-av');
+                const img = av ? av.querySelector('img') : null;
+                return { hidden: m.hidden, name: (document.getElementById('pfName') || {}).textContent || '',
+                  tags: (document.getElementById('pfTags') || {}).textContent || '',
+                  quote: (document.getElementById('pfQuote') || {}).textContent || '',
+                  mosts: [...document.querySelectorAll('#pfMosts .pf-champ')].map(e => e.textContent.trim()),
+                  mostImgs: document.querySelectorAll('#pfMosts .pf-champ img').length,
+                  avatarImg: img ? img.getAttribute('src') : '', avatarText: av ? av.textContent.trim() : '' };
+            }""")
+            ok(not pf0["hidden"] and pf0["name"] == "본명계" and "주 미드" in pf0["tags"] and "부 원딜" in pf0["tags"] and "마스터" in pf0["tags"] and "내부 1上" in pf0["tags"], "프로필 오버레이: 닉네임·주/부 포지션·공식 티어·내부 티어")
+            ok(len(pf0["mosts"]) == 3 and pf0["mostImgs"] == 3 and all(any(c in s for s in pf0["mosts"]) for c in ("아지르", "아리", "신드라")), "프로필: 자신있는 챔피언 3개 아이콘+이름")
+            ok("미드 주도권 확실" in pf0["quote"] and pf0["avatarImg"].endswith("/Azir.png") and pf0["avatarText"] == "", "프로필: 한마디 · 모스트 1 챔피언 초상화(이니셜 없음)")
+            # 과거 경매 이력 (data/auctions.json — 본명계 제10회 낙찰 기록)
+            ppg.wait_for_function("() => document.querySelectorAll('#pfHist li').length > 0", timeout=5000)
+            pfh = ppg.evaluate("() => (document.getElementById('pfHist') || {}).textContent || ''")
+            ok("제10회 멸망전" in pfh and "낙찰" in pfh and "P" in pfh, "프로필 경매 이력: data/auctions.json 과거 낙찰 기록 표시")
+            # 닫기: ESC · X 버튼 · 바깥 클릭
+            ppg.keyboard.press("Escape"); ppg.wait_for_timeout(150)
+            ok(ppg.evaluate("() => document.getElementById('profileModal').hidden") is True, "프로필 오버레이 ESC 닫기")
+            ppg.click("#stage .spot-player.clickable"); ppg.wait_for_timeout(200)
+            ok(ppg.evaluate("() => document.getElementById('profileModal').hidden") is False, "선수 이름/아바타 영역 클릭으로 프로필 열기")
+            ppg.click("#profileCloseBtn"); ppg.wait_for_timeout(150)
+            ok(ppg.evaluate("() => document.getElementById('profileModal').hidden") is True, "프로필 오버레이 X 버튼 닫기")
+            ppg.click("#profileBtn"); ppg.wait_for_timeout(200)
+            ppg.click("#profileModal", position={"x": 6, "y": 6}); ppg.wait_for_timeout(150)
+            ok(ppg.evaluate("() => document.getElementById('profileModal').hidden") is True, "프로필 오버레이 바깥 클릭 닫기")
+            # 팀 카드 포지션 슬롯 미포함 규칙 유지 (빈 슬롯 4줄)
+            pcards = ppg.evaluate("""() => [...document.querySelectorAll('#teamBoard .team-card')].map(c =>
+                ({ empty: c.querySelectorAll('.tc-slot.empty').length, filled: c.querySelectorAll('.tc-slot:not(.empty)').length }))""")
+            ok(len(pcards) == 2 and all(c["empty"] == 4 and c["filled"] == 0 for c in pcards), "팀 카드: 포지션 슬롯 없이 빈 슬롯 4줄 유지")
+            # 경매 시작 → 타이머 출발 · 진행 중 · 일시정지 [Space] 버튼 여유
+            ppg.click("#startBtn")
+            wait_state(ppg, "s.status === 'live' && s.current && s.current.name === '본명계'")
+            ppg.wait_for_timeout(250)
+            live = ppg.evaluate("""() => {
+                const b = document.getElementById('pauseBtn');
+                const av = document.querySelector('#stage .spot-avatar');
+                const img = av ? av.querySelector('img') : null;
+                return { curName: document.getElementById('curName').textContent, chip: document.getElementById('statusChip').textContent,
+                  note: document.getElementById('timerNote').textContent, waitChip: !!document.getElementById('waitChip'),
+                  tags: document.querySelector('#stage .spot-tags').textContent,
+                  avatarImg: img ? img.getAttribute('src') : '',
+                  mostN: document.querySelectorAll('#spotMosts .spot-champ').length,
+                  pauseFit: b ? (b.scrollWidth <= b.clientWidth + 1) : false, pauseH: b ? Math.round(b.getBoundingClientRect().height) : 0,
+                  pauseTxt: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '' };
+            }""")
+            ok(live["curName"] == "본명계" and live["chip"] == "진행 중" and "카운트다운" in live["note"] and not live["waitChip"], "경매 시작 → 진행 중 · 카운트다운 · 입찰 대기 칩 사라짐")
+            ok("주 미드" in live["tags"] and "부 원딜" in live["tags"] and "내부 1上" in live["tags"] and live["avatarImg"].endswith("/Azir.png") and live["mostN"] == 3, "진행 중 스포트라이트: 주/부·내부티어·모스트1 초상화·자신있는 챔피언 유지")
+            ok(live["pauseFit"] and "일시정지" in live["pauseTxt"] and "[Space]" in live["pauseTxt"] and live["pauseH"] <= 36, "일시정지 [Space] 버튼 1줄에 여유 있게 들어맞음 (넘침 0)")
+            # 마감 → 다음 매물 즉시 공개(미리보기 복귀)
+            ppg.click("#closeBtn")
+            wait_state(ppg, "s.current === null && s.passed.length === 1")
+            ppg.wait_for_timeout(200)
+            nx = ppg.evaluate("""() => ({ name: document.getElementById('curName').textContent,
+                waitChip: (document.getElementById('waitChip') || {}).textContent || '',
+                waitChip2: !!document.getElementById('waitChip'),
+                timerNote: document.getElementById('timerNote').textContent }) """)
+            ok(nx["name"] == "철벽수호자" and nx["waitChip"] == "입찰 대기" and "다음 매물 대기" not in nx["name"], "유찰 마감 뒤 다음 선수(철벽수호자) 바로 공개 · 입찰 대기")
+            ok(len([e for e in perrs if "status of 4" not in e]) == 0, "P 프로필 시나리오 콘솔 오류 0 %s" % perrs[:3])
+            ok(len(emoji_hits(ppg)) == 0, "P 프로필 화면 이모지 0")
+            ppg.close(); pctx.close()
+
+            # ── P2 API 모드 — /tiers 내부티어 · /positions 부포지션 자동 매칭 · 관전 열람 ──
+            print("[P2] API 모드 내부티어·부포지션 자동 매칭 · 관전 미리보기/프로필")
+            fakeP = FakeAuctionApi()
+            fakeP.tiers = [{"tier": "1上", "name": "선수1", "riot": "선수1#KR1"}, {"tier": "2下", "name": "디코닉", "riot": "디코닉#KR2"}]
+            fakeP.positions = [{"name": "선수1", "main": "미드", "subs": "정글", "riot": "선수1#KR1"}]
+            ctxP2 = b.new_context(viewport={"width": 1280, "height": 900})
+            fake_contract_api(ctxP2, fakeP)
+            perrs2 = []
+
+            def p2wire(pg):
+                pg.on("pageerror", lambda e: perrs2.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: perrs2.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+
+            apg = ctxP2.new_page(); p2wire(apg)
+            apg.goto(url, wait_until="domcontentloaded"); apg.wait_for_timeout(250)
+            apg.fill("#roomName", "API 프로필 테스트"); apg.fill("#timerSec", "60"); apg.fill("#extendSec", "0")
+            apg.fill("#teamList", "팀A,팀장A\n팀B,팀장B")
+            apg.fill("#playerList", "선수1,미드,마스터\n디코닉,서폿,플래티넘")
+            apg.click("#createBtn")
+            apg.wait_for_url("**room=**", timeout=10000); apg.wait_for_timeout(1200)
+            apg.wait_for_function("() => { const el = document.querySelector('#stage .spot-tags .tier.itier'); return !!el; }", timeout=6000)
+            pa = apg.evaluate("""() => ({ mode: AUCTION.app().mode, name: document.getElementById('curName').textContent,
+                tags: document.querySelector('#stage .spot-tags').textContent,
+                waitChip: (document.getElementById('waitChip') || {}).textContent || '', hiBid: document.getElementById('hiBid').textContent }) """)
+            ok(pa["mode"] == "api" and pa["name"] == "선수1" and pa["waitChip"] == "입찰 대기" and pa["hiBid"] == "—", "API: 시작 전에도 다음 매물(선수1) 바로 공개 · 입찰 대기")
+            ok("주 미드" in pa["tags"] and "부 정글" in pa["tags"] and "내부 1上" in pa["tags"], "API: /tiers 내부티어 1上 · /positions 부포지션 정글 자동 매칭")
+            pinv = apg.evaluate("() => [...document.querySelectorAll('#inviteBox .link-inp')].map(i => i.value)")
+            pspec_url = [u for u in pinv if "host=" not in u and "team=" not in u][0]
+            pspec = ctxP2.new_page(); p2wire(pspec)
+            pspec.goto(pspec_url, wait_until="domcontentloaded"); pspec.wait_for_timeout(900)
+            ps = pspec.evaluate("""() => ({ role: AUCTION.app().role, name: document.getElementById('curName').textContent,
+                waitChip: (document.getElementById('waitChip') || {}).textContent || '',
+                tags: document.querySelector('#stage .spot-tags').textContent,
+                pfBtn: !!document.getElementById('profileBtn') }) """)
+            ok(ps["role"] == "spectator" and ps["name"] == "선수1" and ps["waitChip"] == "입찰 대기" and "내부 1上" in ps["tags"] and "부 정글" in ps["tags"] and ps["pfBtn"], "API 관전 화면: 같은 선수 미리보기 · 내부티어/부포지션 · 프로필 버튼")
+            pspec.click("#profileBtn"); pspec.wait_for_timeout(200)
+            psv = pspec.evaluate("""() => ({ hidden: document.getElementById('profileModal').hidden, name: (document.getElementById('pfName') || {}).textContent || '',
+                tags: (document.getElementById('pfTags') || {}).textContent || '', mosts: document.getElementById('pfMosts').textContent,
+                hist: document.querySelectorAll('#pfHist li').length }) """)
+            ok(not psv["hidden"] and psv["name"] == "선수1" and "내부 1上" in psv["tags"] and "부 정글" in psv["tags"] and "미등록" in psv["mosts"], "관전 역할도 프로필 오버레이 열람 (챔프 미등록 → 미등록 안내)")
+            pspec.keyboard.press("Escape"); pspec.wait_for_timeout(120)
+            ok(pspec.evaluate("() => document.getElementById('profileModal').hidden") is True, "관전 프로필 ESC 닫기")
+            ok(len(perrs2) == 0, "P2 API 프로필 시나리오 콘솔 오류 0 %s" % perrs2[:3])
+            pspec.close(); apg.close(); ctxP2.close()
+
+            # ── P3 대회 참가 신청 — 모스트 3 챔피언 피커 (검색·초성·영문 · 최대 3개 · 해제) ──
+            print("[P3] 참가 신청 모스트 3 챔피언 피커")
+            ctxP3 = b.new_context(viewport={"width": 1600, "height": 900})
+            ft3 = FakeTourneyApi()
+            fake_tourney_api(ctxP3, ft3)
+            perrs3 = []
+            kpg = ctxP3.new_page()
+            kpg.on("pageerror", lambda e: perrs3.append("pageerror: " + str(e)))
+            kpg.on("console", lambda m: perrs3.append("console: " + m.text) if m.type == "error" else None)
+            kpg.goto(url, wait_until="domcontentloaded"); kpg.wait_for_timeout(300)
+            kpg.click("#signupOpenBtn"); kpg.wait_for_timeout(700)
+            k0 = kpg.evaluate("""() => ({ search: !!document.getElementById('sgChamps'), grid: !!document.getElementById('sgChampGrid'),
+                items: document.querySelectorAll('#sgChampGrid .cp-item').length, sel: document.getElementById('sgChampSel').textContent,
+                hint: document.getElementById('sgChampHint').textContent }) """)
+            ok(k0["search"] and k0["grid"] and k0["items"] >= 60 and "아직 선택한 챔피언" in k0["sel"], "신청 모달: 챔피언 검색 + 아이콘 그리드 피커 (%d종)" % k0["items"])
+            kpg.fill("#sgChamps", "ㅇㄹ"); kpg.wait_for_timeout(150)
+            k1 = kpg.evaluate("() => [...document.querySelectorAll('#sgChampGrid .cp-item')].map(e => e.getAttribute('data-champ'))")
+            ok("아리" in k1, "초성 검색 'ㅇㄹ' → 아리 포함")
+            kpg.fill("#sgChamps", "ahri"); kpg.wait_for_timeout(150)
+            k2 = kpg.evaluate("() => [...document.querySelectorAll('#sgChampGrid .cp-item')].map(e => e.getAttribute('data-champ'))")
+            ok("아리" in k2, "영문 검색 'ahri' → 아리")
+            kpg.click('#sgChampGrid .cp-item[data-champ="아리"]'); kpg.wait_for_timeout(150)
+            kpg.fill("#sgChamps", "리신"); kpg.wait_for_timeout(150)
+            kpg.click('#sgChampGrid .cp-item[data-champ="리 신"]'); kpg.wait_for_timeout(150)
+            kpg.fill("#sgChamps", "아지르"); kpg.wait_for_timeout(150)
+            kpg.click('#sgChampGrid .cp-item[data-champ="아지르"]'); kpg.wait_for_timeout(150)
+            k3 = kpg.evaluate("() => ({ chips: [...document.querySelectorAll('#sgChampSel .cp-chip')].map(e => e.getAttribute('data-champ')), cnt: (document.querySelector('#sgChampSel .cp-count') || {}).textContent || '' })")
+            ok(k3["chips"] == ["아리", "리 신", "아지르"] and k3["cnt"] == "3/3", "클릭 선택 3개 칩 표시 (3/3)")
+            kpg.fill("#sgChamps", "가렌"); kpg.wait_for_timeout(150)
+            kpg.click('#sgChampGrid .cp-item[data-champ="가렌"]'); kpg.wait_for_timeout(150)
+            k4 = kpg.evaluate("() => ({ chips: document.querySelectorAll('#sgChampSel .cp-chip').length, hint: document.getElementById('sgChampHint').textContent })")
+            ok(k4["chips"] == 3 and "최대 3개" in k4["hint"], "4번째 선택은 막힘 · 최대 3개 안내")
+            kpg.click('#sgChampSel .cp-chip[data-champ="아지르"] .cp-x'); kpg.wait_for_timeout(150)
+            k5 = kpg.evaluate("() => [...document.querySelectorAll('#sgChampSel .cp-chip')].map(e => e.getAttribute('data-champ'))")
+            ok(k5 == ["아리", "리 신"], "선택한 칩의 해제(×) 버튼 동작")
+            kpg.fill("#sgNick", "피커신청자"); kpg.select_option("#sgMainPos", "미드")
+            kpg.fill("#sgChamps", "아지르"); kpg.wait_for_timeout(120)
+            kpg.click('#sgChampGrid .cp-item[data-champ="아지르"]'); kpg.wait_for_timeout(150)
+            kpg.click("#sgSubmitBtn")
+            kpg.wait_for_function("() => { const s = AUCTION_SIGNUP.state(); return s.data && s.data.entries.length === 1 && s.msg; }", timeout=5000)
+            kpg.wait_for_timeout(200)
+            ent = kpg.evaluate("() => AUCTION_SIGNUP.state().data.entries[0]")
+            ok(ent.get("nickname") == "피커신청자" and ent.get("mostChamps") == ["아리", "리 신", "아지르"], "피커로 고른 3개가 mostChamps 배열로 참가 신청 전송")
+            ok(len(perrs3) == 0 and len(emoji_hits(kpg)) == 0, "P3 피커 시나리오 콘솔 오류 0 · 이모지 0 %s" % perrs3[:3])
+            kpg.close(); ctxP3.close()
 
             b.close()
     finally:
