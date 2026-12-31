@@ -13,17 +13,26 @@
   T 12팀 방송급 경매장 데모 — 12팀·30명 생성 → 1600×900/1280×800 한 화면에 12팀 · 스포트라이트(챔프 아이콘·한마디)
                    · 팀장 입찰→최고 팀 카드 오렌지 하이라이트→입찰 내역/피드 · 낙찰·유찰 · 참가자/유찰/가성비 탭
                    · 모바일 390 넘침 0 · 이모지 0 · 콘솔 오류 0
-  V 경매 중계(해설 음성 30개) — 헤더 '중계' 토글(기본 OFF·클릭 즉시 ON·sqgg_auc_cast 저장·새로고침 유지)
+  V 경매 중계(해설 음성 30개) — 헤더 '중계' 토글(기본 ON·클릭 즉시 OFF·sqgg_auc_cast 저장·새로고침 유지)
                    · 새 매물 오프닝(아리·희·겨울 순환 · 가명 '노을' 시그니처) · 포인트 호명 100/200/300/500/1000
                    · '파도'+500P 시그니처 우선 · 비포인트 입찰 멘트 순환 · 카운트다운 매물당 1회
                    · 낙찰(꿀매물 hee_steal/과열 hee_over/기본 sold) · 유찰 pass · 반복 렌더·폴링 중복 0
                    · 음성 30개 전부 HTTP 200 · 404 0 · 콘솔 오류 0 · 390 넘침 0
   W BGM 2곡 · 해설 자동 덕킹(35%) · 후보 소개 보이스 15줄
-                   · 헤더 BGM 미니 플레이어(기본 OFF · 클릭 즉시 재생 · 01/02 트랙 전환 · 볼륨/음소거)
+                   · 헤더 BGM 미니 플레이어(기본 ON · 클릭 즉시 일시정지 · 01/02 트랙 전환 · 볼륨/음소거)
                    · localStorage sqgg_auc_bgm / sqgg_auc_bgm_track / sqgg_auc_bgm_vol 저장·새로고침 복원 · 루프
                    · 해설 재생 중 BGM 0.35배 부드러운 덕킹 → ended 후 100% 복원 · window.AUCTION_BGM 핸들
                    · 낙찰/유찰 뒤 다음 후보 공개 시 소개 멘트(포지션 또는 범용 순환 + 티어) 1회 재생 · 중복 0 · 오프닝 preempt
                    · 1600×900 / 1280×800 헤더 50px 이하 · 스크롤 0 · 390 넘침 0 · 4xx/5xx 0 · 콘솔 오류 0
+  X 실시간 채팅(로컬 데모) — 우측 패널 채팅/피드 탭(기본 채팅 · 피드 로그 유지) · 진행자/팀장/관전 배지·닉네임·시각(HH:MM)·말풍선
+                   · Enter 전송 · 300자 제한 · 빈 메시지 무시 · HTML 이스케이프(XSS 무력화) · 이모지 빠른 버튼(인라인 SVG)
+                   · 관전 닉네임(localStorage sqgg_auc_chat_nick) · 같은 브라우저 탭끼리 동기화
+  Y 차등 예산 · 재경매 로그 · 효과음 3종 · [Space] · 모바일 헤더 — 팀 목록 세 번째 칸/팀별 예산 입력칸 → 팀별 초기 예산
+                   · 입찰 한도(팀 잔여 예산) · 낙찰 차감 · export teams[].budget · 로컬 유찰 재경매 '유찰 재경매 시작 · 이름'
+                   · 효과음 bid/sold/pass (HTTP 200 · BGM 볼륨·음소거 연동 · 중계/BGM 둘 다 끄면 무음)
+                   · 진행자 [Space] 일시정지/재개(입력칸 포커스·모달 열림·팀장/관전은 무시) · 버튼 라벨 [Space] 힌트
+                   · 390×844 헤더 2줄 이하 · 가로 넘침 0
+  Z 봇 API 계약 모드 확장 — 채팅 POST /auction/room/{id}/chat(역할·관전 닉네임·429 매핑) · 팀별 initialBudget 입찰 한도
   G 2-in-1 대회 참가 신청 모달 · 신청 명단 원클릭 불러오기 (봇 /tourney/* 단일 명단)
                    · 상단 '대회 참가 신청' → 모달(닉네임·주포지션·부포지션·티어·모스트 3챔프·한마디) · '신청 / 수정' · '신청 취소'
                    · 실시간 신청 현황(인원·포지션·티어·모스트·한마디·DISCORD/WEB 출처 배지) · 새로고침
@@ -117,6 +126,7 @@ class FakeAuctionApi:
     def __init__(self):
         self.rooms = {}
         self.n = 0
+        self.chat_429 = False
 
     @staticmethod
     def _now():
@@ -150,8 +160,9 @@ class FakeAuctionApi:
         for t in r["teams"]:
             if r["highestBid"] is not None and t["id"] == r["highestTeam"]:
                 hcap = t["captain"]
+            tb = int(t.get("budget") or r["budget"])
             teams.append({"id": t["id"], "captain": t["captain"], "name": t["name"],
-                          "budget": r["budget"] - t["spent"], "spent": t["spent"],
+                          "budget": tb - t["spent"], "initialBudget": tb, "spent": t["spent"],
                           "players": [{"name": p["name"], "pos": p["pos"], "tier": p["tier"], "price": p["price"]} for p in t["players"]]})
         return {
             "ok": True, "roomId": r["id"], "name": r["name"], "status": r["status"], "seq": r["seq"],
@@ -166,6 +177,7 @@ class FakeAuctionApi:
             "remaining": [self._pub(p) for p in r["remaining"]],
             "passed": [self._pub(p) for p in r["passed"]],
             "history": list(r["history"])[::-1],
+            "chat": list(r.get("chat") or [])[-120:], "chatSeq": r.get("chatSeq", 0),
             "createdAt": r["createdAt"], "updatedAt": r["updatedAt"], "finishedAt": r["finishedAt"],
         }
 
@@ -173,7 +185,7 @@ class FakeAuctionApi:
         teams = []
         for t in r["teams"]:
             ps = sorted(t["players"], key=lambda p: -(p["price"] or 0))
-            teams.append({"captain": t["captain"], "name": t["name"] or t["captain"],
+            teams.append({"captain": t["captain"], "name": t["name"] or t["captain"], "budget": int(t.get("budget") or r["budget"]),
                           "players": [{"name": p["name"], "pos": p["pos"], "tier": p["tier"], "price": p["price"], "pick": p.get("pick")} for p in ps]})
         return {"id": r["id"], "sourceId": None, "name": r["name"], "mode": "AUCTION",
                 "finishedAt": r["finishedAt"] or "", "budget": r["budget"], "teams": teams}
@@ -211,6 +223,12 @@ class FakeAuctionApi:
                 return t
         return None
 
+    @staticmethod
+    def _chat_clean(v):
+        s = "".join(" " if (ord(c) < 32 or ord(c) == 127) else c for c in str(v or ""))
+        s = " ".join(s.split())
+        return s.replace("<", "\uff1c").replace(">", "\uff1e").strip()
+
     def handle(self, method, path, b):
         now = self._now()
         if method == "POST" and path == "/auction/room":
@@ -226,15 +244,18 @@ class FakeAuctionApi:
             self.n += 1
             rid = ("FAKE000%d" % self.n)[-8:]
             teams = []
+            base_b = int(b.get("budget") or 1500)
             for i, c in enumerate(caps):
+                tb = c.get("budget")
                 teams.append({"id": i, "captain": c["name"], "name": c.get("team") or c["name"], "spent": 0, "players": [],
+                              "budget": int(tb) if (tb is not None and tb != "") else base_b,
                               "captainToken": "CAPTOK%d_%s" % (i, rid)})
             players = [{"id": "p%d" % (i + 1), "name": p["name"], "pos": p.get("pos", ""), "tier": p.get("tier", "")}
                        for i, p in enumerate(pls)]
             r = {"id": rid, "name": name, "budget": int(b.get("budget") or 1500), "bidStep": int(b.get("bidStep") or 10),
                  "timerSec": int(b.get("timerSec") or 15), "extendSec": int(b.get("extendSec") if b.get("extendSec") is not None else 5),
                  "status": "lobby", "seq": 1, "hostToken": "HOSTTOK_" + rid, "teams": teams, "remaining": players, "passed": [],
-                 "current": None, "highestBid": None, "highestTeam": None, "history": [], "undo": [],
+                 "current": None, "highestBid": None, "highestTeam": None, "history": [], "undo": [], "chat": [], "chatSeq": 0,
                  "createdAt": now, "updatedAt": now, "finishedAt": None, "pausedRemainMs": None}
             self.rooms[rid] = r
             resp_caps = [{"id": t["id"], "captain": t["captain"], "team": t["name"], "captainToken": t["captainToken"]} for t in teams]
@@ -279,7 +300,7 @@ class FakeAuctionApi:
             min_bid = 0 if hb is None else hb + r["bidStep"]
             if amt < min_bid:
                 return 409, {"ok": False, "code": "too_low", "minBid": min_bid}
-            remain_budget = r["budget"] - team["spent"]
+            remain_budget = int(team.get("budget") or r["budget"]) - team["spent"]
             if amt > remain_budget:
                 return 409, {"ok": False, "code": "over_budget", "budget": remain_budget}
             if hb is not None and r["highestTeam"] == team["id"]:
@@ -294,6 +315,39 @@ class FakeAuctionApi:
             r["seq"] += 1; r["updatedAt"] = now
             snap = self._snap(r); snap["extended"] = ext
             return 200, snap
+        if act == "chat":
+            if self.chat_429:
+                return 429, {"ok": False, "code": "rate_limited", "retryAfterMs": 500}
+            raw = b.get("text")
+            if not isinstance(raw, str) or not raw.strip():
+                return 400, {"ok": False, "code": "empty_text"}
+            text = self._chat_clean(raw)
+            if len(text) > 300:
+                return 400, {"ok": False, "code": "too_long"}
+            role, name, team, team_id = "spectator", "관전자", "", None
+            if b.get("hostToken") == r["hostToken"]:
+                role, name = "host", "진행자"
+            else:
+                tm = self._team_by_token(r, b.get("captainToken"))
+                if tm is not None:
+                    role, name, team, team_id = "player", tm["captain"], tm["name"], tm["id"]
+                else:
+                    nm = self._chat_clean(b.get("name") or "")
+                    if len(nm) > 16:
+                        return 400, {"ok": False, "code": "bad_name"}
+                    if nm:
+                        name = nm
+            r["chatSeq"] = int(r.get("chatSeq") or 0) + 1
+            item = {"id": r["chatSeq"], "at": now, "role": role, "name": name, "text": text}
+            if team:
+                item["team"] = team
+            if team_id is not None:
+                item["teamId"] = team_id
+            r["chat"].append(item)
+            if len(r["chat"]) > 120:
+                r["chat"] = r["chat"][-120:]
+            r["updatedAt"] = now
+            return 200, self._snap(r)
         if b.get("hostToken") != r["hostToken"]:
             return 401, {"ok": False, "code": "bad_token"}
         st = r["status"]
@@ -628,6 +682,37 @@ def main():
     ok(all(('value="%s"' % p) in sg_modal for p in ("탑", "정글", "미드", "원딜", "서폿")), "주포지션·부포지션 5개 옵션 (탑/정글/미드/원딜/서폿)")
     ok('id="rosterLoadBtn"' in html and 'id="rosterBadge"' in html and 'id="signupOpenBtn"' in html, "'대회 참가 신청' · '신청 명단 불러오기' 버튼 · 완료 배지")
 
+    # ── S5 정적 검사: 실시간 채팅 · 팀별 초기 예산 · 효과음 3종 · [Space] · 문구 ──
+    print("[S5] 채팅 · 차등 예산 · 효과음 · [Space] 정적 검사")
+    sfx_dir = os.path.join(ROOT, "assets", "auction", "sfx")
+    sfx_files = {n: os.path.join(sfx_dir, n + ".mp3") for n in ("bid", "sold", "pass")}
+    ok(all(os.path.isfile(fp) for fp in sfx_files.values()), "assets/auction/sfx/{bid,sold,pass}.mp3 3종 존재")
+    sfx_sizes = {n: (os.path.getsize(fp) if os.path.isfile(fp) else 0) for n, fp in sfx_files.items()}
+    ok(all(2000 <= sz <= 120000 for sz in sfx_sizes.values()), "효과음 3종 용량 2KB~120KB (%s)" % sfx_sizes)
+    ok("assets/auction/sfx/bid.mp3" in html and "assets/auction/sfx/sold.mp3" in html and "assets/auction/sfx/pass.mp3" in html,
+       "효과음 3종 상대경로를 HTML 이 참조")
+    ok("window.AUCTION_CUSTOM_SFX" in html and "window.AUCTION_SFX" in html and "function sfxPlay(" in html,
+       "효과음 슬롯 AUCTION_CUSTOM_SFX · 재생 sfxPlay · 테스트 핸들 AUCTION_SFX")
+    ok("function sfxEnabled(" in html and "BGM.muted" in html and "SFX_VOL" in html, "효과음이 BGM 음소거·볼륨 설정과 연동")
+    for token in ("id=\"chatList\"", "id=\"chatInput\"", "id=\"chatForm\"", "id=\"chatPane\"", "id=\"chatNick\"",
+                  "maxlength=\"300\"", "function sendChat(", "function chatClean(", "function setChatTab(",
+                  "data-ctab=\"chat\"", "data-ctab=\"feed\"", "id=\"logList\"", "CHAT_QUICK", "sqgg_auc_chat_nick"):
+        ok(token in html, "채팅 구현 토큰: " + token)
+    ok(all(x in html for x in (".chat-badge.host", ".chat-badge.player", ".chat-badge.spectator", ".chat-team", ".chat-bubble")), "채팅 배지 host/player/spectator 스타일 · 팀명/색 · 말풍선 요소")
+    ok("\\uff1c" in html and ".replace(/</g" in html, "채팅 XSS 무해화 — < > 전각 치환 + esc() 렌더")
+    ok("function teamBudget(" in html and "function syncTeamBudgets(" in html and "teamBudgetInput(" in html and "initialBudget" in html,
+       "팀별 초기 예산 계산·편집기·API initialBudget 반영")
+    ok("팀별 초기 예산" in html and "팀명,팀장[,초기 예산]" in html, "방 만들기 화면 팀별 초기 예산 입력 안내")
+    ok("function onHostSpace(" in html and 'e.code !== "Space"' in html and "function isTypingTarget(" in html and "function modalOpen(" in html,
+       "[Space] 일시정지/재개 핸들러 · 입력칸/모달 무시 가드")
+    ok('[Space]' in html and 'id="pauseBtn"' in html and 'class="kbd-hint"' in html, "진행자 일시정지 버튼 [Space] 힌트")
+    ok("유찰 재경매 시작 · " in html and "reauction: true" in html, "로컬 데모 재경매 로그 '유찰 재경매 시작 · 이름' + reauction 플래그")
+    ok("12팀 경매장" not in html, "로비 고정 문구 '12팀 경매장' 제거")
+    ok("최대 24팀 경매장" in html, "로비 가변 문구 '최대 24팀 경매장'")
+    ok("기본 OFF" not in html, "auction.html 에 '기본 OFF' 없음(중계·BGM 기본 ON)")
+    ok("포지션 슬롯" not in html and "pos-slot" not in html and "빈 슬롯" in html, "팀 카드 포지션 슬롯 표기 미포함 — 기존 '빈 슬롯' 구조 유지")
+    ok(html.count('<li class="tc-slot empty">빈 슬롯</li>') == 1 and "tc-slot" in html, "팀 카드 슬롯은 기존 균일 빈 슬롯 그대로")
+
     srv, base = serve()
     url = base + PAGE
 
@@ -640,6 +725,9 @@ def main():
     for f, n in (("assets/auction/bgm_01.mp3", b1), ("assets/auction/bgm_02.mp3", b2)):
         st, ln = http_get("/" + f)
         ok(st == 200 and ln == n and ln > 1000000, "BGM HTTP 200 %s (%d bytes)" % (f, ln))
+    for nm in ("bid", "sold", "pass"):
+        st, ln = http_get("/assets/auction/sfx/" + nm + ".mp3")
+        ok(st == 200 and ln == sfx_sizes[nm] and ln > 2000, "효과음 HTTP 200 assets/auction/sfx/%s.mp3 (%d bytes)" % (nm, ln))
     intro_http = [(f, http_get("/assets/auction/voice/" + f)[0]) for f in vmp3 if f.startswith("auc_intro_")]
     ok(len(intro_http) == 15 and all(s == 200 for _, s in intro_http), "후보 소개 mp3 15개 전부 HTTP 200")
     try:
@@ -1294,7 +1382,8 @@ def main():
             ok(tgl0["pressed"] == "true" and tgl0["on"] is True and tgl0["cast"] is True, "중계 토글 기본 ON (저장값 없음)")
             ok(tgl0["label"] == "중계" and tgl0["svg"] and tgl0["hd"] <= 50, "헤더 '중계' 토글 · 인라인 SVG 마이크 · 헤더 %dpx" % tgl0["hd"])
             ok(tgl0["ls"] is None, "localStorage sqgg_auc_cast 초기에는 비어 있음 (기본 ON 은 코드)")
-            ok(isinstance(tgl0["sfx"], dict) and tgl0["sfx"] == {"bid": None, "sold": None, "pass": None}, "효과음 교체 슬롯 AUCTION_CUSTOM_SFX = bid/sold/pass null")
+            ok(isinstance(tgl0["sfx"], dict) and tgl0["sfx"] == {"bid": "assets/auction/sfx/bid.mp3", "sold": "assets/auction/sfx/sold.mp3", "pass": "assets/auction/sfx/pass.mp3"},
+               "효과음 슬롯 AUCTION_CUSTOM_SFX = 오리지널 bid/sold/pass mp3 3종 연결")
             ok(len(emoji_hits(vpg)) == 0, "중계 토글 포함 첫 화면 이모지 0")
             ok(not vbad, "첫 화면 4xx/5xx 요청 0")
             # 클릭 → OFF + 명시적 저장
@@ -1912,6 +2001,403 @@ def main():
             ok("불러오지 못했어요" in g8.evaluate("() => rosterBadge.textContent") and g8.evaluate("() => !rosterBadge.hidden"), "오프라인 '신청 명단 불러오기' → 실패 배지 안내")
             ok(len(g8errs) == 0, "오프라인 시나리오 콘솔 오류 0 %s" % g8errs[:3])
             g8.close(); ctx8.close()
+
+            # ── X 실시간 채팅 (로컬 데모) ──────────────────────────────
+            print("[X] 실시간 채팅 (로컬 데모) — 배지·말풍선·시각·XSS·이모지·탭 전환")
+            ctx9 = b.new_context(viewport={"width": 1280, "height": 900})
+            fake_unready_api(ctx9)
+            xerrs = []
+
+            def xwire(pg):
+                pg.on("pageerror", lambda e: xerrs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: xerrs.append("console: " + m.text) if m.type == "error" else None)
+
+            xpg = ctx9.new_page(); xwire(xpg)
+            xpg.goto(url, wait_until="domcontentloaded"); xpg.wait_for_timeout(300)
+            xpg.fill("#roomName", "채팅 테스트 방")
+            xpg.fill("#budget", "1500")
+            xpg.select_option("#bidStep", "5")
+            xpg.fill("#timerSec", "60")
+            xpg.fill("#extendSec", "0")
+            xpg.fill("#teamList", "팀A,팀장A\n팀B,팀장B\n팀C,팀장C")
+            xpg.fill("#playerList", "선수1,탑,플레티넘\n선수2,정글,다이아몬드\n선수3,미드,마스터")
+            xpg.click("#createBtn")
+            xpg.wait_for_url("**room=**", timeout=12000); xpg.wait_for_timeout(600)
+            xroom = xpg.evaluate("() => AUCTION.state().roomId")
+            xtoks = xpg.evaluate("(rid) => (JSON.parse(localStorage.getItem('sgg_auction_room_v1_' + rid)) || {}).captainTokens || {}", xroom)
+            xcap = ctx9.new_page(); xwire(xcap)
+            xcap.goto(base + "/auction.html?room=" + xroom + "&demo=1&team=t1&cap=" + xtoks["t1"], wait_until="domcontentloaded"); xcap.wait_for_timeout(400)
+            xspec = ctx9.new_page(); xwire(xspec)
+            xspec.goto(base + "/auction.html?room=" + xroom + "&demo=1", wait_until="domcontentloaded"); xspec.wait_for_timeout(400)
+            x0 = xpg.evaluate("""() => ({
+                chatTab: AUCTION.app().chatTab,
+                ftabs: [...document.querySelectorAll('#feed .ftab')].map(b => b.dataset.ctab),
+                onTab: document.querySelector('#feed .ftab.on').dataset.ctab,
+                chatVisible: !!document.getElementById('chatPane') && document.getElementById('chatPane').offsetParent !== null,
+                feedHidden: document.getElementById('logList').hidden,
+                maxlen: document.getElementById('chatInput').maxLength,
+                send: document.getElementById('chatSendBtn').textContent,
+                quick: document.querySelectorAll('.chat-quick .cq-btn').length,
+                quickText: [...document.querySelectorAll('.chat-quick .cq-btn')].map(b => b.textContent).join(''),
+                quickSvg: document.querySelectorAll('.chat-quick .cq-btn svg').length,
+                noNick: !document.getElementById('chatNick'),
+                empty: (document.querySelector('#chatList .chat-empty') || {}).textContent || '',
+            })""")
+            ok(x0["chatTab"] == "chat" and x0["ftabs"] == ["chat", "feed"] and x0["onTab"] == "chat", "우측 패널 기본 탭 = 채팅 · 채팅/피드 탭 버튼 2개")
+            ok(x0["chatVisible"] and x0["feedHidden"], "기본 화면: 채팅 말풍선 영역 표시 · 기존 실시간 피드(#logList)는 숨김으로 DOM 유지")
+            ok(x0["maxlen"] == 300 and x0["send"] == "전송" and x0["noNick"], "텍스트 입력(300자 제한)·전송 버튼 · 진행자 화면엔 관전 닉네임칸 없음")
+            ok(x0["quick"] == 5 and x0["quickSvg"] == 5 and x0["quickText"] == "", "이모지 빠른 버튼 5종 — 인라인 SVG(UI 이모지 0)")
+            ok("첫" in x0["empty"] or "아직 채팅" in x0["empty"], "빈 채팅 안내 문구")
+            ok(len(emoji_hits(xpg)) == 0, "채팅 패널 포함 진행 화면 UI 이모지 0")
+
+            # 진행자 Enter 전송
+            xpg.fill("#chatInput", "안녕하세요 진행자입니다")
+            xpg.press("#chatInput", "Enter")
+            wait_state(xpg, "s.chat && s.chat.length === 1 && s.chat[0].role === 'host'")
+            xpg.wait_for_timeout(150)
+            h1 = xpg.evaluate("""() => {
+                const li = document.querySelector('#chatList .chat-i');
+                return { n: document.querySelectorAll('#chatList .chat-i').length,
+                  badge: (li.querySelector('.chat-badge') || {}).textContent || '',
+                  name: (li.querySelector('.chat-name') || {}).textContent || '',
+                  bubble: (li.querySelector('.chat-bubble') || {}).textContent || '',
+                  time: (li.querySelector('time') || {}).textContent || '',
+                  count: document.getElementById('chatCount').textContent,
+                  inputVal: document.getElementById('chatInput').value,
+                  item: li.className };
+            }""")
+            ok(h1["n"] == 1 and h1["badge"] == "진행자" and h1["name"] == "진행자" and h1["bubble"] == "안녕하세요 진행자입니다", "진행자 Enter 전송 → 진행자 배지 · 닉네임 · 말풍선")
+            ok(re.fullmatch(r"\d{2}:\d{2}", h1["time"]) is not None, "말풍선 시각 HH:MM (%s)" % h1["time"])
+            ok(h1["count"] == "1" and h1["inputVal"] == "" and "mine" in h1["item"], "채팅 수 1 · 전송 후 입력칸 비움 · 내 말풍선 강조")
+
+            # 팀장 전송 → 진행자 화면 동기화
+            xcap.fill("#chatInput", "팀A 팀장입니다")
+            xcap.press("#chatInput", "Enter")
+            wait_state(xcap, "s.chat && s.chat.length === 2")
+            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 2; }", timeout=5000)
+            xpg.wait_for_timeout(150)
+            h2 = xpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const tm = li.querySelector('.chat-team');
+                return { badge: li.querySelector('.chat-badge').textContent, team: tm ? tm.textContent : '', teamStyle: tm ? tm.getAttribute('style') : '',
+                  name: li.querySelector('.chat-name').textContent, bubble: li.querySelector('.chat-bubble').textContent, role: li.dataset.chatRole }; }""")
+            ok(h2["badge"] == "팀장" and h2["role"] == "player" and h2["team"] == "팀A" and "color:" in h2["teamStyle"], "팀장 메시지 → 팀장 배지 + 팀명/팀 색")
+            ok(h2["name"] == "팀장A" and h2["bubble"] == "팀A 팀장입니다", "팀장 메시지 → 팀장 닉네임 · 말풍선이 진행자 화면에 동기화")
+            ok(xcap.evaluate("() => document.querySelectorAll('#chatList .chat-i.mine').length") == 1, "팀장 화면: 내 말풍선 강조 1건")
+
+            # 관전(닉네임) 전송
+            xspec.fill("#chatNick", "관전왕")
+            xspec.fill("#chatInput", "와 대박")
+            xspec.press("#chatInput", "Enter")
+            wait_state(xspec, "s.chat && s.chat.length === 3")
+            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 3; }", timeout=5000)
+            xpg.wait_for_timeout(150)
+            h3 = xpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); return {
+                badge: li.querySelector('.chat-badge').textContent, name: li.querySelector('.chat-name').textContent,
+                bubble: li.querySelector('.chat-bubble').textContent, role: li.dataset.chatRole }; }""")
+            ok(h3["badge"] == "관전" and h3["role"] == "spectator" and h3["name"] == "관전왕" and h3["bubble"] == "와 대박", "관전 메시지 → 관전 배지 · 닉네임 · 말풍선")
+            ok(xspec.evaluate("() => localStorage.getItem('sqgg_auc_chat_nick')") == "관전왕" and xspec.evaluate("() => document.querySelectorAll('#chatList .chat-i.mine').length") == 1,
+               "관전 닉네임 저장(sqgg_auc_chat_nick) · 관전 화면 내 말풍선 강조")
+            # 관전 닉네임 비움 → 기본 '관전자'
+            xspec.fill("#chatNick", "")
+            xspec.fill("#chatInput", "닉네임 없이")
+            xspec.press("#chatInput", "Enter")
+            wait_state(xspec, "s.chat && s.chat.length === 4")
+            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 4; }", timeout=5000)
+            ok(xpg.evaluate("() => [...document.querySelectorAll('#chatList .chat-name')].pop().textContent") == "관전자", "관전 닉네임 비우면 기본 '관전자'")
+
+            # XSS — HTML 이스케이프 / 전각 치환
+            xcap.fill("#chatInput", '<img src=x onerror="window.__xssHack=1"><script>window.__xssHack=2</script>')
+            xcap.press("#chatInput", "Enter")
+            wait_state(xcap, "s.chat && s.chat.length === 5")
+            xpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 5; }", timeout=5000)
+            xpg.wait_for_timeout(200)
+            xss = xpg.evaluate("""() => ({
+                hack: window.__xssHack || 0,
+                lastBubble: [...document.querySelectorAll('#chatList .chat-bubble')].pop().textContent,
+                html: document.getElementById('chatList').innerHTML,
+                tags: document.querySelectorAll('#chatList img, #chatList script').length,
+                stored: AUCTION.state().chat.slice(-1)[0].text,
+            })""")
+            ok(xss["hack"] == 0 and xss["tags"] == 0 and "<img" not in xss["html"] and "<script" not in xss["html"], "XSS 차단: <img>/<script> 가 DOM 에 태그로 들어가지 않음")
+            ok("＜img" in xss["lastBubble"] and "＜script" in xss["lastBubble"] and "<" not in xss["stored"], "XSS 무해화: < > 전각 치환 후 말풍선에 글자로만 표시")
+
+            # 빈 메시지 무시
+            xpg.fill("#chatInput", "   ")
+            xpg.press("#chatInput", "Enter")
+            xpg.wait_for_timeout(150)
+            e0 = xpg.evaluate("() => ({ n: AUCTION.state().chat.length, msg: document.getElementById('chatMsg').textContent })")
+            ok(e0["n"] == 5 and "메시지를 입력" in e0["msg"], "빈 메시지(공백만) 무시 + 안내 문구")
+            xpg.fill("#chatInput", "")
+
+            # 이모지 빠른 버튼 → 입력칸 삽입 → Enter 전송
+            xpg.click('.cq-btn[data-emoji-i="0"]')
+            xpg.wait_for_timeout(100)
+            q0 = xpg.evaluate("() => ({ v: document.getElementById('chatInput').value, focus: document.activeElement && document.activeElement.id })")
+            ok(q0["v"] == "\U0001F525" and q0["focus"] == "chatInput", "이모지 빠른 버튼 → 🔥 입력칸에 삽입 · 포커스")
+            xpg.press("#chatInput", "Enter")
+            wait_state(xpg, "s.chat && s.chat.length === 6")
+            xpg.wait_for_timeout(120)
+            ok(xpg.evaluate("() => [...document.querySelectorAll('#chatList .chat-bubble')].pop().textContent") == "\U0001F525", "이모지 메시지 전송 → 말풍선 표시")
+
+            # 300자 제한
+            xpg.fill("#chatInput", "가" * 300)
+            xpg.press("#chatInput", "Enter")
+            wait_state(xpg, "s.chat && s.chat.length === 7")
+            ok(len(xpg.evaluate("() => AUCTION.state().chat.slice(-1)[0].text")) == 300, "300자 정확히 전송 성공")
+            xpg.evaluate("() => { const el = document.getElementById('chatInput'); el.value = '가'.repeat(301); APP.chatDraft = el.value; }")
+            xpg.press("#chatInput", "Enter")
+            xpg.wait_for_timeout(150)
+            l1 = xpg.evaluate("() => ({ n: AUCTION.state().chat.length, msg: document.getElementById('chatMsg').textContent })")
+            ok(l1["n"] == 7 and "300자" in l1["msg"], "300자 초과 거부 (maxlength 우회 입력도 차단)")
+
+            # 채팅 ↔ 피드 탭 전환
+            xpg.click('#feed .ftab[data-ctab="feed"]')
+            xpg.wait_for_timeout(150)
+            t1s = xpg.evaluate("""() => ({ tab: AUCTION.app().chatTab, feedVisible: document.getElementById('logList').offsetParent !== null,
+                chatHidden: document.getElementById('chatPane').hidden, onTab: document.querySelector('#feed .ftab.on').dataset.ctab,
+                logs: document.querySelectorAll('#logList .log-t').length, first: (document.querySelector('#logList .log-t') || {}).textContent || '' })""")
+            ok(t1s["tab"] == "feed" and t1s["feedVisible"] and t1s["chatHidden"] and t1s["onTab"] == "feed" and t1s["logs"] >= 1, "피드 탭 전환 → 기존 시스템 로그(#logList) 표시 · 채팅 숨김 (첫 로그 '%s')" % t1s["first"])
+            xpg.click('#feed .ftab[data-ctab="chat"]')
+            xpg.wait_for_timeout(150)
+            t2s = xpg.evaluate("""() => ({ tab: AUCTION.app().chatTab, chatVisible: !document.getElementById('chatPane').hidden,
+                feedHidden: document.getElementById('logList').hidden, items: document.querySelectorAll('#chatList .chat-i').length,
+                feedCount: document.getElementById('feedCount').textContent })""")
+            ok(t2s["tab"] == "chat" and t2s["chatVisible"] and t2s["feedHidden"] and t2s["items"] == 7, "채팅 탭 복귀 → 말풍선 7건 그대로 · 피드 로그는 숨김으로 유지(건수 %s)" % t2s["feedCount"])
+            ok(len(xerrs) == 0, "채팅 시나리오 콘솔 오류 0 %s" % xerrs[:3])
+            xspec.close(); xcap.close(); xpg.close(); ctx9.close()
+
+            # ── Y 차등 예산 · 재경매 로그 · 효과음 3종 · [Space] · 모바일 헤더 ──
+            print("[Y] 차등 예산 · 재경매 로그 · 효과음 3종 · [Space] · 모바일 헤더")
+            ctx10 = b.new_context(viewport={"width": 1280, "height": 900})
+            fake_unready_api(ctx10)
+            yerrs, ysfx = [], []
+
+            def ywire(pg):
+                pg.on("pageerror", lambda e: yerrs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: yerrs.append("console: " + m.text) if m.type == "error" else None)
+                pg.on("response", lambda r: ysfx.append((r.status, r.url.rsplit("/", 1)[-1])) if "/assets/auction/sfx/" in r.url else None)
+
+            ypg = ctx10.new_page(); ywire(ypg)
+            ypg.goto(url, wait_until="domcontentloaded"); ypg.wait_for_timeout(300)
+            ypg.fill("#teamList", "팀A,팀장A,2000\n팀B,팀장B,1200\n팀C,팀장C")
+            ypg.wait_for_timeout(150)
+            tb0 = ypg.evaluate("""() => ({ rows: document.querySelectorAll('#teamBudgetBox .tb-row').length,
+                vals: [...document.querySelectorAll('#teamBudgetBox .tb-budget')].map(i => i.value),
+                phs: [...document.querySelectorAll('#teamBudgetBox .tb-budget')].map(i => i.placeholder),
+                teams: [...document.querySelectorAll('#teamBudgetBox .tb-team')].map(i => i.textContent) })""")
+            ok(tb0["rows"] == 3 and tb0["vals"] == ["2000", "1200", ""] and tb0["teams"] == ["팀A", "팀B", "팀C"], "방 만들기 팀별 예산 입력칸 3개 — 팀A 2000 · 팀B 1200 · 팀C 비움")
+            ok(tb0["phs"] == ["1500", "1500", "1500"], "비운 팀은 공통 예산(1,500)을 placeholder 로 안내")
+            ypg.fill('#teamBudgetBox .tb-budget[data-i="1"]', "1300"); ypg.wait_for_timeout(120)
+            ok(ypg.evaluate("() => document.getElementById('teamList').value.split('\\n')[1]") == "팀B,팀장B,1300", "팀별 예산 입력칸 수정 → 팀 목록 세 번째 칸에 반영")
+            ypg.fill('#teamBudgetBox .tb-budget[data-i="1"]', "1200"); ypg.wait_for_timeout(100)
+            # 잘못된 팀 예산 → 생성 거부
+            ypg.fill("#teamList", "팀A,팀장A,50\n팀B,팀장B")
+            ypg.fill("#roomName", "차등 예산 테스트")
+            ypg.fill("#budget", "1500")
+            ypg.fill("#playerList", "선수1,탑,플래티넘\n선수2,정글,다이아몬드\n선수3,미드,마스터\n선수4,원딜,에메랄드")
+            ypg.wait_for_timeout(120)
+            ypg.click("#createBtn"); ypg.wait_for_timeout(150)
+            ok("팀별 초기 예산" in ypg.evaluate("() => document.getElementById('formErr').textContent") and "demo=1" not in ypg.url,
+               "팀 예산 50P(100 미만) → 생성 거부 + 안내")
+            ypg.fill("#teamList", "팀A,팀장A,abc\n팀B,팀장B"); ypg.wait_for_timeout(120)
+            ypg.click("#createBtn"); ypg.wait_for_timeout(150)
+            ok("팀별 초기 예산" in ypg.evaluate("() => document.getElementById('formErr').textContent") and "demo=1" not in ypg.url,
+               "팀 예산 숫자 아님 → 생성 거부 + 안내")
+            ypg.fill("#teamList", "팀A,팀장A,2000\n팀B,팀장B,1200\n팀C,팀장C"); ypg.wait_for_timeout(120)
+            ypg.select_option("#bidStep", "5"); ypg.fill("#timerSec", "60"); ypg.fill("#extendSec", "0")
+            ypg.click("#createBtn")
+            ypg.wait_for_url("**room=**", timeout=12000); ypg.wait_for_timeout(600)
+            yroom = ypg.evaluate("() => AUCTION.state().roomId")
+            ytoks = ypg.evaluate("(rid) => (JSON.parse(localStorage.getItem('sgg_auction_room_v1_' + rid)) || {}).captainTokens || {}", yroom)
+            yst0 = ypg.evaluate("""() => ({
+                teams: AUCTION.state().teams.map(t => [t.name, t.budget]),
+                cards: [...document.querySelectorAll('#teamBoard .team-card')].map(c => ({ small: c.querySelector('.tc-money small').textContent, rem: c.querySelector('.tc-rem').textContent })),
+                status: AUCTION.state().status })""")
+            ok(yst0["status"] == "lobby" and yst0["teams"] == [["팀A", 2000], ["팀B", 1200], ["팀C", 1500]], "방 생성 → 팀별 초기 예산 2000·1200·1500 (팀C 는 공통 기본값)")
+            ok([c["small"] for c in yst0["cards"]] == ["잔여 / 2,000P", "잔여 / 1,200P", "잔여 / 1,500P"], "팀 카드마다 '잔여 / 팀 초기 예산' 표시")
+            ok([c["rem"] for c in yst0["cards"]] == ["2,000P", "1,200P", "1,500P"], "팀 카드 잔여 = 팀별 초기 예산")
+            ycap = ctx10.new_page(); ywire(ycap)
+            ycap.goto(base + "/auction.html?room=" + yroom + "&demo=1&team=t2&cap=" + ytoks["t2"], wait_until="domcontentloaded"); ycap.wait_for_timeout(400)
+
+            # [Space] — 대기 상태 무시
+            ypg.keyboard.press("Space"); ypg.wait_for_timeout(150)
+            ok(ypg.evaluate("() => AUCTION.state().status") == "lobby", "[Space] 대기(lobby) 상태 → 무시")
+            ypg.click("#startBtn")
+            wait_state(ypg, "s.status === 'live' && s.current && s.current.name === '선수1'"); ypg.wait_for_timeout(200)
+            ylbl = ypg.evaluate("() => document.getElementById('pauseBtn').textContent")
+            ok("[Space]" in ylbl and "일시정지" in ylbl, "진행자 일시정지 버튼 라벨 [Space] 힌트 (%s)" % ylbl)
+            ypg.keyboard.press("Space"); wait_state(ypg, "s.status === 'paused'"); ypg.wait_for_timeout(150)
+            ok(ypg.evaluate("() => document.getElementById('statusChip').textContent") == "일시정지" and "재개" in ypg.evaluate("() => document.getElementById('pauseBtn').textContent"),
+               "진행자 [Space] → 즉시 일시정지 · 버튼 '재개 [Space]'")
+            ypg.keyboard.press("Space"); wait_state(ypg, "s.status === 'live'"); ypg.wait_for_timeout(150)
+            ok(ypg.evaluate("() => AUCTION.state().status") == "live", "[Space] 다시 → 즉시 재개")
+            # 채팅 입력칸 포커스 중 [Space] 무시
+            ypg.click("#chatInput")
+            ypg.keyboard.press("Space"); ypg.wait_for_timeout(150)
+            yf = ypg.evaluate("() => ({ st: AUCTION.state().status, val: document.getElementById('chatInput').value })")
+            ok(yf["st"] == "live" and yf["val"] == " ", "채팅 입력칸 포커스 중 [Space] → 일시정지 무시 (입력칸에 공백만 입력)")
+            ypg.fill("#chatInput", "")
+            # 모달 열림 중 [Space] 무시
+            ypg.evaluate("() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); AUCTION_SIGNUP.open(); }")
+            ypg.wait_for_timeout(250)
+            ypg.keyboard.press("Space"); ypg.wait_for_timeout(200)
+            ym = ypg.evaluate("() => ({ modal: !document.getElementById('signupModal').hidden, st: AUCTION.state().status })")
+            ok(ym["modal"] and ym["st"] == "live", "모달 열림 중 [Space] → 일시정지 무시")
+            ypg.evaluate("() => AUCTION_SIGNUP.close()"); ypg.wait_for_timeout(150)
+            # 팀장 화면 [Space] 무시
+            ycap.evaluate("() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }")
+            ycap.keyboard.press("Space"); ycap.wait_for_timeout(400)
+            ok(ypg.evaluate("() => AUCTION.state().status") == "live", "팀장 화면 [Space] → 진행자만 쓸 수 있어 무시")
+
+            # 차등 예산 입찰 한도 — 팀B(1,200P) 1,300P 거부 → 1,200P 낙찰 → 잔여 0P
+            ycap.fill("#bidInput", "1300"); ycap.click("#bidBtn"); ycap.wait_for_timeout(150)
+            ok("팀 잔여 예산 1,200P" in ycap.evaluate("() => document.getElementById('bidMsg').textContent"), "팀B(1,200P) 1,300P 입찰 거부 — 팀 잔여 예산 1,200P")
+            ycap.fill("#bidInput", "1200"); ycap.click("#bidBtn")
+            wait_state(ypg, "s.highestBid === 1200 && s.highestTeamId === 't2'"); ypg.wait_for_timeout(250)
+            sf1 = ypg.evaluate("() => AUCTION_SFX.state()")
+            ok(sf1["last"] == "bid" and sf1["log"][-1]["url"] == "assets/auction/sfx/bid.mp3" and sf1["log"][-1]["played"] is True and abs(sf1["log"][-1]["gain"] - 0.54) < 0.001,
+               "입찰 → bid.mp3 효과음 재생 (gain 0.54 = BGM 볼륨 60%)")
+            ypg.click("#closeBtn")
+            wait_state(ypg, "s.current === null && s.teams[1].players.length === 1"); ypg.wait_for_timeout(250)
+            y1 = ypg.evaluate("""() => ({ rem: document.querySelector('#teamBoard .team-card[data-team="t2"] .tc-rem').textContent,
+                small: document.querySelector('#teamBoard .team-card[data-team="t2"] .tc-money small').textContent,
+                sfx: AUCTION_SFX.state() })""")
+            ok(y1["rem"] == "0P" and y1["small"] == "잔여 / 1,200P", "팀B 1,200P 낙찰 → 잔여 0P / 1,200P")
+            ok(y1["sfx"]["last"] == "sold" and y1["sfx"]["log"][-1]["url"] == "assets/auction/sfx/sold.mp3", "낙찰 → sold.mp3 효과음 재생")
+
+            # 유찰 → pass.mp3 · 로컬 재경매 로그 문구
+            ypg.click("#startBtn")
+            wait_state(ypg, "s.current && s.current.name === '선수2'"); ypg.wait_for_timeout(150)
+            ypg.click("#closeBtn")
+            wait_state(ypg, "s.current === null && s.passed.length === 1"); ypg.wait_for_timeout(250)
+            y2 = ypg.evaluate("() => AUCTION_SFX.state()")
+            ok(y2["last"] == "pass" and y2["log"][-1]["url"] == "assets/auction/sfx/pass.mp3", "유찰 → pass.mp3 효과음 재생")
+            ypg.click('[data-tab="passed"]'); ypg.wait_for_timeout(150)
+            ypg.click('#passedListBox .mini-btn')
+            wait_state(ypg, "s.current && s.current.name === '선수2'"); ypg.wait_for_timeout(250)
+            y3 = ypg.evaluate("""() => ({ hist: AUCTION.state().history.slice(-1)[0],
+                logs: [...document.querySelectorAll('#logList .log-i.start .log-t')].map(e => e.textContent) })""")
+            ok(y3["hist"]["type"] == "start" and y3["hist"]["reauction"] is True and y3["hist"]["text"] == "유찰 재경매 시작 · 선수2",
+               "로컬 재경매 로그: reauction 플래그 + '유찰 재경매 시작 · 선수2'")
+            ok(any(t == "유찰 재경매 시작 · 선수2" for t in y3["logs"]), "실시간 피드 목록에도 '유찰 재경매 시작 · 선수2' 표시")
+
+            # 효과음 ↔ BGM 볼륨·음소거·중계 토글 연동
+            ypg.evaluate("() => AUCTION_BGM.setVol(50)"); ypg.wait_for_timeout(100)
+            ok(abs(ypg.evaluate("() => AUCTION_SFX.state().gain") - 0.45) < 0.001, "BGM 볼륨 50% → 효과음 gain 0.45 (볼륨 연동)")
+            ypg.click("#bgmMute"); ypg.wait_for_timeout(120)
+            ms = ypg.evaluate("() => { const r = AUCTION_SFX.play('bid'); const s = AUCTION_SFX.state(); return { r: r, gain: s.gain, muted: s.muted, lastPlayed: s.log.slice(-1)[0].played }; }")
+            ok(ms["muted"] is True and ms["gain"] == 0 and ms["r"] is False and ms["lastPlayed"] is False, "BGM 음소거 → 효과음 gain 0 · 재생하지 않음")
+            ypg.click("#bgmMute"); ypg.wait_for_timeout(100)
+            ypg.evaluate("() => { AUCTION_CAST.off(); AUCTION_BGM.pause(); }"); ypg.wait_for_timeout(120)
+            offs = ypg.evaluate("() => AUCTION_SFX.state()")
+            ok(offs["enabled"] is False and offs["gain"] == 0, "중계·BGM 둘 다 끄면 효과음도 무음(enabled false)")
+            ypg.evaluate("() => { AUCTION_CAST.on(); AUCTION_BGM.toggle(); AUCTION_BGM.setVol(60); }"); ypg.wait_for_timeout(150)
+
+            # export JSON — 팀별 초기 예산
+            yexp = ypg.evaluate("() => AUCTION.exportJson()")
+            ok([t.get("budget") for t in yexp["teams"]] == [2000, 1200, 1500] and yexp["budget"] == 1500, "export JSON: teams[].budget 팀별 초기 예산(2000·1200·1500) · 방 budget 1500")
+
+            # 모바일 390×844 헤더 정리 · 가로 넘침 0
+            ypg.set_viewport_size({"width": 390, "height": 844}); ypg.wait_for_timeout(320)
+            mob = ypg.evaluate("""() => {
+                const hd = document.querySelector('.hd');
+                const kids = [...hd.children].filter(el => el.offsetParent !== null && el.getBoundingClientRect().width > 0);
+                const centers = kids.map(el => { const r = el.getBoundingClientRect(); return Math.round((r.top + r.height / 2) / 10); });
+                const rows = [...new Set(centers)].sort((a, b) => a - b).length;
+                return { hdH: Math.round(document.querySelector('header.site-hd').getBoundingClientRect().height), rows: rows,
+                  sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+                  copyHidden: document.getElementById('hdCopy').offsetParent === null,
+                  titleShown: document.getElementById('hdTitle').offsetParent !== null && document.getElementById('hdTitle').textContent.length > 0,
+                  chatW: Math.round(document.getElementById('chatInput').getBoundingClientRect().width),
+                  chatFormRight: Math.round(document.querySelector('.chat-form').getBoundingClientRect().right),
+                  visible: kids.map(el => (el.id || String(el.className)).slice(0, 16)) };
+            }""")
+            ok(mob["rows"] <= 2, "390×844 헤더 %d줄 (높이 %dpx · %s)" % (mob["rows"], mob["hdH"], ",".join(mob["visible"])))
+            ok(mob["sw"] <= mob["cw"] and no_overflow(ypg), "390×844 가로 넘침 0 (%d/%d) · 채팅 입력칸 %dpx" % (mob["sw"], mob["cw"], mob["chatW"]))
+            ok(mob["copyHidden"] and mob["titleShown"], "모바일 헤더: 대회명 유지 · 링크 복사 버튼은 헤더에서 숨김(초대 링크 영역)")
+            ok(mob["chatW"] > 150 and mob["chatFormRight"] <= 390, "모바일 채팅 입력칸·전송 버튼이 화면 안에 들어옴 (입력칸 %dpx · 폼 우단 %d)" % (mob["chatW"], mob["chatFormRight"]))
+
+            # 종료 → 결과 텍스트도 팀별 초기 예산 기준
+            ypg.set_viewport_size({"width": 1280, "height": 900}); ypg.wait_for_timeout(200)
+            ypg.click("#finishBtn"); wait_state(ypg, "s.status === 'finished'"); ypg.wait_for_timeout(250)
+            yrt = ypg.evaluate("() => document.getElementById('resultText').textContent")
+            ok("/ 2,000P" in yrt and "/ 1,200P" in yrt and "/ 1,500P" in yrt, "결과 텍스트: 팀별 초기 예산 기준 (2,000P · 1,200P · 1,500P)")
+            ok(len(ysfx) >= 3 and all(st == 200 for st, _ in ysfx) and any(f == "bid.mp3" for _, f in ysfx)
+               and any(f == "sold.mp3" for _, f in ysfx) and any(f == "pass.mp3" for _, f in ysfx),
+               "효과음 3종 실제 요청 전부 HTTP 200 (%s)" % sorted(set(f for _, f in ysfx)))
+            ok(len(yerrs) == 0, "Y 시나리오 콘솔 오류 0 %s" % yerrs[:3])
+            ycap.close(); ypg.close(); ctx10.close()
+
+            # ── Z 봇 API 계약 모드 — 채팅 · 팀별 초기 예산 ───────────────
+            print("[Z] 봇 API 계약 모드 — 채팅·팀별 initialBudget")
+            fake2 = FakeAuctionApi()
+            ctx11 = b.new_context(viewport={"width": 1280, "height": 900})
+            fake_contract_api(ctx11, fake2)
+            zerrs = []
+
+            def zwire(pg):
+                pg.on("pageerror", lambda e: zerrs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: zerrs.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+
+            zpg = ctx11.new_page(); zwire(zpg)
+            zpg.goto(url, wait_until="domcontentloaded"); zpg.wait_for_timeout(300)
+            zpg.fill("#roomName", "API 채팅·예산 테스트")
+            zpg.fill("#budget", "1500")
+            zpg.select_option("#bidStep", "10")
+            zpg.fill("#timerSec", "60"); zpg.fill("#extendSec", "0")
+            zpg.fill("#teamList", "팀A,팀장A,2000\n팀B,팀장B,1200\n팀C,팀장C")
+            zpg.fill("#playerList", "선수1,탑,플래티넘\n선수2,정글,다이아몬드")
+            zpg.wait_for_timeout(150)
+            zpg.click("#createBtn")
+            zpg.wait_for_url("**room=**", timeout=10000); zpg.wait_for_timeout(900)
+            zinv = zpg.evaluate("() => [...document.querySelectorAll('#inviteBox .link-inp')].map(i => i.value)")
+            zcaps = {u.split("team=")[1].split("&")[0]: u for u in zinv if "team=" in u and "cap=" in u}
+            zspec_url = [u for u in zinv if "host=" not in u and "team=" not in u][0]
+            z0 = zpg.evaluate("""() => ({ mode: AUCTION.app().mode, teams: AUCTION.state().teams.map(t => [t.name, t.budget]),
+                cards: [...document.querySelectorAll('#teamBoard .team-card .tc-money small')].map(e => e.textContent) })""")
+            ok(z0["mode"] == "api" and z0["teams"] == [["팀A", 2000], ["팀B", 1200], ["팀C", 1500]], "API 스냅샷 initialBudget → 팀별 2000·1200·1500 반영")
+            ok(z0["cards"] == ["잔여 / 2,000P", "잔여 / 1,200P", "잔여 / 1,500P"], "API 모드 팀 카드 '잔여 / 팀 초기 예산' 표시")
+            zcap = ctx11.new_page(); zwire(zcap); zcap.goto(zcaps["1"], wait_until="domcontentloaded"); zcap.wait_for_timeout(700)
+            zspec = ctx11.new_page(); zwire(zspec); zspec.goto(zspec_url, wait_until="domcontentloaded"); zspec.wait_for_timeout(700)
+
+            zpg.fill("#chatInput", "진행자 API 채팅"); zpg.press("#chatInput", "Enter")
+            zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 1 && s.chat[0].role === 'host'; }", timeout=5000)
+            zpg.wait_for_timeout(200)
+            za = zpg.evaluate("""() => { const li = document.querySelector('#chatList .chat-i'); return { badge: li.querySelector('.chat-badge').textContent,
+                bubble: li.querySelector('.chat-bubble').textContent, name: li.querySelector('.chat-name').textContent }; }""")
+            ok(za["badge"] == "진행자" and za["name"] == "진행자" and za["bubble"] == "진행자 API 채팅", "API 채팅: 진행자(hostToken) 전송 → 말풍선")
+            zcap.fill("#chatInput", "팀B 팀장 API"); zcap.press("#chatInput", "Enter")
+            zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 2; }", timeout=6000)
+            zpg.wait_for_timeout(150)
+            zb = zpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); const tm = li.querySelector('.chat-team');
+                return { badge: li.querySelector('.chat-badge').textContent, team: tm ? tm.textContent : '', name: li.querySelector('.chat-name').textContent, bubble: li.querySelector('.chat-bubble').textContent }; }""")
+            ok(zb["badge"] == "팀장" and zb["team"] == "팀B" and zb["name"] == "팀장B" and zb["bubble"] == "팀B 팀장 API", "API 채팅: 팀장(captainToken) → 팀명·팀장 배지가 진행자 화면에 동기화")
+            zspec.fill("#chatNick", "관전API"); zspec.fill("#chatInput", "관전 API"); zspec.press("#chatInput", "Enter")
+            zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 3; }", timeout=6000)
+            zpg.wait_for_timeout(150)
+            zc = zpg.evaluate("""() => { const li = [...document.querySelectorAll('#chatList .chat-i')].pop(); return { badge: li.querySelector('.chat-badge').textContent, name: li.querySelector('.chat-name').textContent, bubble: li.querySelector('.chat-bubble').textContent }; }""")
+            ok(zc["badge"] == "관전" and zc["name"] == "관전API" and zc["bubble"] == "관전 API", "API 채팅: 관전(닉네임) → 관전 배지·닉네임")
+            zspec.fill("#chatInput", "<img src=x onerror=alert(1)>"); zspec.press("#chatInput", "Enter")
+            zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.chat && s.chat.length === 4; }", timeout=6000)
+            zpg.wait_for_timeout(150)
+            zx = zpg.evaluate("() => ({ imgs: document.querySelectorAll('#chatList img').length, bubble: [...document.querySelectorAll('#chatList .chat-bubble')].pop().textContent })")
+            ok(zx["imgs"] == 0 and "＜img" in zx["bubble"], "API 채팅: 서버가 무해화한 XSS 문자열 → 태그가 아닌 글자")
+            fake2.chat_429 = True
+            zpg.fill("#chatInput", "빠른 연타"); zpg.press("#chatInput", "Enter"); zpg.wait_for_timeout(500)
+            zr = zpg.evaluate("() => ({ msg: document.getElementById('chatMsg').textContent, val: document.getElementById('chatInput').value, n: AUCTION.state().chat.length })")
+            ok("너무 빠르게" in zr["msg"] and zr["val"] == "빠른 연타" and zr["n"] == 4, "API 채팅: 429 rate_limited → 안내 문구 · 입력값 복원")
+            fake2.chat_429 = False
+            zpg.fill("#chatInput", ""); 
+
+            zpg.click("#startBtn")
+            zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.status === 'live' && s.current; }", timeout=5000)
+            zcap.wait_for_timeout(1200)
+            zcap.fill("#bidInput", "1210"); zcap.click("#bidBtn"); zcap.wait_for_timeout(600)
+            ok("팀 잔여 예산 1,200P" in zcap.evaluate("() => document.getElementById('bidMsg').textContent"), "API 차등 예산: 팀B 1,210P → 409 over_budget(budget 1200) 문구 매핑")
+            zcap.fill("#bidInput", "1200"); zcap.click("#bidBtn")
+            zpg.wait_for_function("() => { const s = AUCTION.state(); return s && s.highestBid === 1200 && s.highestTeamId === '1'; }", timeout=5000)
+            ok(zpg.evaluate("() => document.getElementById('hiBid').textContent") == "1,200P", "API 차등 예산: 팀B 1,200P 입찰 허용")
+            ok(len(zerrs) == 0, "Z API 시나리오 콘솔 오류 0 %s" % zerrs[:3])
+            zspec.close(); zcap.close(); zpg.close(); ctx11.close()
 
             b.close()
     finally:
