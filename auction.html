@@ -425,6 +425,53 @@
     transition:opacity .18s,transform .18s;z-index:80;max-width:calc(100vw - 32px);box-shadow:0 8px 26px rgba(0,0,0,.45)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+  /* ── 대회 참가 신청 모달 · 신청 명단 불러오기 (2-in-1: 웹 + 디스코드 단일 명단) ── */
+  body.modal-open{overflow:hidden}
+  .modal-bg{position:fixed;inset:0;z-index:90;background:rgba(3,6,12,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    display:flex;align-items:center;justify-content:center;padding:18px}
+  .modal-card{width:min(820px,100%);max-height:calc(100vh - 36px);display:flex;flex-direction:column;overflow:hidden;
+    background:linear-gradient(180deg,rgba(17,28,45,.985),rgba(8,13,22,.99));border:1px solid var(--amber-line);border-radius:16px;
+    box-shadow:0 24px 70px rgba(0,0,0,.62),0 0 0 1px rgba(251,146,60,.08),inset 0 1px 0 rgba(255,255,255,.04)}
+  .modal-h{flex:none;display:flex;align-items:center;gap:8px;padding:13px 16px 10px;border-bottom:1px solid var(--line);min-width:0}
+  .modal-h h2{margin:0;font-size:17px;font-weight:900;letter-spacing:-.2px;white-space:nowrap}
+  .modal-h .tag{flex:none}
+  .modal-x{margin-left:auto;width:30px;height:30px;padding:0;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--sub);flex:none}
+  .modal-x:hover{border-color:var(--amber-line);color:var(--txt);background:var(--amber-bg)}
+  .modal-x svg{display:block}
+  .sg-form{flex:none;padding:12px 16px 12px;display:flex;flex-direction:column;gap:9px;min-width:0}
+  .sg-form .fld>span em{font-style:normal;color:var(--orange);margin-left:2px}
+  .sg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .sg-form .form-err{min-height:16px;margin:0 2px}
+  .signup-msg{min-height:18px;margin:0 2px;font-size:12px;font-weight:800;line-height:1.45;color:#7ff0c8}
+  .signup-msg:empty{display:none}
+  .signup-msg.warn{color:#ffb3bd}
+  .sg-hint{font-size:11px;color:var(--mut);line-height:1.5}
+  .sg-hint code{background:var(--bg2);border:1px solid var(--line);padding:0 4px;border-radius:4px;font-size:10.5px}
+  .sg-side{flex:1;min-height:150px;display:flex;flex-direction:column;min-width:0;border-top:1px solid var(--line);background:rgba(7,11,18,.45)}
+  .sg-list-h{flex:none;display:flex;align-items:center;gap:8px;padding:9px 14px 4px;min-width:0}
+  .sg-list-h b{font-size:12.5px;font-weight:900;white-space:nowrap}
+  .sg-list-h #sgCount{font-size:12px;font-weight:900;color:#ffb45e;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sg-list-h .btn{margin-left:auto;min-height:26px;padding:0 9px;font-size:11px}
+  .sg-meta{flex:none;padding:0 14px 7px;font-size:10.5px;color:var(--mut);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sg-meta b{color:var(--sub);font-weight:800}
+  .sg-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:0 12px 12px}
+  .sg-row{display:flex;flex-direction:column;gap:2px;min-width:0;background:rgba(120,150,190,.05);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+  .sg-row.mine{border-color:var(--amber-line);background:var(--amber-bg)}
+  .sg-row-top{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+  .sg-row-top b{font-size:12.5px;font-weight:900;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sg-row-top .tier{flex:none}
+  .sg-row-bot{display:flex;align-items:center;gap:6px;min-width:0;font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sg-row-bot .sg-champs{color:#9ad9ff;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+  .sg-row-bot .sg-quote{color:var(--sub);overflow:hidden;text-overflow:ellipsis}
+  .sg-src{flex:none;margin-left:auto;font-family:var(--mono);font-size:9px;font-weight:900;letter-spacing:.06em;border-radius:4px;padding:1px 5px;line-height:1.5;border:1px solid var(--line);background:var(--bg2);color:var(--sub)}
+  .sg-src.web{color:#9ad9ff;border-color:var(--blue-line);background:var(--blue-bg)}
+  .sg-src.discord{color:#cdbbff;border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.14)}
+  .sg-empty{padding:16px 8px;text-align:center;font-size:11.5px;color:var(--mut);line-height:1.6}
+  .sg-empty.bad{color:#ffb3bd}
+  .roster-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:10px 0 0;min-width:0}
+  .roster-badge{font-size:11px;font-weight:800;padding:3px 9px;border-radius:7px;border:1px solid var(--green-line);background:var(--green-bg);color:#7ff0c8;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+  .roster-badge.bad{border-color:var(--red-line);background:var(--red-bg);color:#ffb3bd}
+
   /* ── 반응형 ── */
   @media (min-width:1500px){
     .team-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -470,6 +517,13 @@
     .bgm-trk{min-width:22px;font-size:9.5px;padding:0 3px}
     .bgm-vol{width:40px;margin:0 1px}
     .mode-chip,.status-chip,.role-tag{font-size:10px;padding:2px 7px}
+    .modal-bg{padding:8px}
+    .modal-card{max-height:calc(100vh - 16px);border-radius:13px}
+    .modal-h{padding:11px 12px 9px}
+    .sg-form{padding:10px 12px}
+    .sg-grid{grid-template-columns:1fr}
+    .sg-list-h{padding:8px 12px 4px}
+    .sg-meta{padding:0 12px 6px}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 </style>
@@ -517,6 +571,39 @@
 </header>
 <div class="banner" id="demoBanner" hidden></div>
 <main class="page" id="app"></main>
+<div class="modal-bg" id="signupModal" role="presentation" hidden onclick="if(event.target===this) closeSignupModal()">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="signupTitle">
+    <div class="modal-h">
+      <h2 id="signupTitle">대회 참가 신청</h2>
+      <span class="tag gold" id="sgStatusTag">신청 접수 중</span>
+      <button class="modal-x" type="button" id="sgCloseBtn" aria-label="닫기" title="닫기" onclick="closeSignupModal()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+    </div>
+    <form class="sg-form" id="signupForm" autocomplete="off" onsubmit="event.preventDefault(); submitSignup();">
+      <label class="fld"><span>닉네임<em>*</em></span><input id="sgNick" type="text" maxlength="24" placeholder="게임 닉네임 (1~24자)"></label>
+      <div class="sg-grid">
+        <label class="fld"><span>주포지션<em>*</em></span><select id="sgMainPos"><option value="">골라 주세요</option><option value="탑">탑</option><option value="정글">정글</option><option value="미드">미드</option><option value="원딜">원딜</option><option value="서폿">서폿</option></select></label>
+        <label class="fld"><span>부포지션 <small>선택</small></span><select id="sgSubPos"><option value="">선택 없음</option><option value="탑">탑</option><option value="정글">정글</option><option value="미드">미드</option><option value="원딜">원딜</option><option value="서폿">서폿</option></select></label>
+      </div>
+      <div class="sg-grid">
+        <label class="fld"><span>티어 <small>선택</small></span><input id="sgTier" type="text" maxlength="24" placeholder="예: 마스터"></label>
+        <label class="fld"><span>모스트 3챔프 <small>콤마 구분 · 선택</small></span><input id="sgChamps" type="text" maxlength="90" placeholder="예: 아리, 리신, 이즈리얼"></label>
+      </div>
+      <label class="fld"><span>한마디 <small>선택 · 최대 80자</small></span><input id="sgComment" type="text" maxlength="80" placeholder="한 줄 소개를 적어 주세요"></label>
+      <div class="form-err" id="sgErr" role="alert"></div>
+      <div class="signup-msg" id="sgMsg" role="status"></div>
+      <div class="form-actions">
+        <button class="btn primary" id="sgSubmitBtn" type="submit">신청 / 수정</button>
+        <button class="btn danger" id="sgCancelBtn" type="button" onclick="cancelSignup()">신청 취소</button>
+      </div>
+      <div class="sg-hint">같은 닉네임으로 다시 신청하면 기존 내용이 수정됩니다. 디스코드 <code>/대회신청</code> 과 같은 명단을 공유해 이중 신청이 필요 없습니다.</div>
+    </form>
+    <div class="sg-side">
+      <div class="sg-list-h"><b>실시간 신청 현황</b><span id="sgCount">0명</span><button class="btn sm" type="button" id="sgRefreshBtn" onclick="loadSignups()">새로고침</button></div>
+      <div class="sg-meta" id="sgMeta"></div>
+      <div class="sg-list" id="sgList"></div>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -618,6 +705,21 @@ function champIconHtml(champ, sizeCls){
   const cls = "champ-badge" + (sizeCls ? " " + sizeCls : "");
   if (!key) return `<span class="${cls}" title="모스트 챔프 ${escAttr(raw)}"><i>${esc(raw.slice(0, 1).toUpperCase())}</i></span>`;
   return `<span class="${cls} has-img" title="모스트 챔프 ${escAttr(raw)}"><i>${esc(raw.slice(0, 1).toUpperCase())}</i><img src="https://ddragon.leagueoflegends.com/cdn/${CHAMP_VER}/img/champion/${escAttr(key)}.png" alt="" loading="lazy" onerror="this.parentElement.classList.remove('has-img');this.remove()"></span>`;
+}
+function champList(v){
+  // 모스트 챔프 1~3개 — 배열 또는 "아리/리신/이즈리얼"·콤마 문자열(기존 한 개 표기도 그대로)
+  let arr;
+  if (Array.isArray(v)) arr = v;
+  else arr = String(v == null ? "" : v).split(/[\/,，]/);
+  return arr.map(function (x) { return String(x == null ? "" : x).trim(); }).filter(Boolean).slice(0, 3);
+}
+function champBadgesHtml(champ, sizeCls){
+  return champList(champ).map(function (c) {
+    return `<span class="spot-champ">${champIconHtml(c, sizeCls)}<span>${esc(c)}</span></span>`;
+  }).join("");
+}
+function champIconsHtml(champ, sizeCls){
+  return champList(champ).map(function (c) { return champIconHtml(c, sizeCls); }).join("");
 }
 function toast(msg){
   const el = document.getElementById("toast");
@@ -1249,10 +1351,10 @@ function rememberTokens(roomId, hostToken, caps){
   try { localStorage.setItem(TOK_PREFIX + roomId, JSON.stringify({ hostToken: hostToken, caps: caps || null })); } catch (e) {}
 }
 function rememberMeta(roomId, players){
-  // 봇 API 스냅샷은 name/pos/tier 만 돌려주므로, 방을 만든 브라우저에 모스트 챔프·한마디를 기억해 두고 표시에 합친다
+  // 봇 API 스냅샷은 name/pos/tier 만 돌려주므로, 방을 만든 브라우저에 모스트 챔프·한마디·부포지션을 기억해 두고 표시에 합친다
   try {
     const m = {};
-    (players || []).forEach(function (p) { if (p && p.name && (p.champ || p.comment)) m[p.name] = { champ: p.champ || "", comment: p.comment || "" }; });
+    (players || []).forEach(function (p) { if (p && p.name && (p.champ || p.comment || p.subPos)) m[p.name] = { champ: p.champ || "", comment: p.comment || "", subPos: p.subPos || "" }; });
     if (Object.keys(m).length) localStorage.setItem(META_PREFIX + roomId, JSON.stringify(m));
   } catch (e) {}
 }
@@ -1304,11 +1406,13 @@ function parsePlayers(text){
     if (!name) return;
     const key = name.toLowerCase(); if (seen.has(key)) return;
     seen.add(key);
-    const p = { name: name, pos: normPos(parts[1]), tier: (parts[2] || "").slice(0, 20) };
-    const champ = (parts[3] || "").slice(0, 24);
-    const comment = (parts[4] || "").slice(0, 60);
+    const p = { name: name, pos: normPos(parts[1]), tier: (parts[2] || "").slice(0, 24) };
+    const champ = (parts[3] || "").slice(0, 72);
+    const comment = (parts[4] || "").slice(0, 80);
+    const subPos = normPos(parts[5] || "");
     if (champ) p.champ = champ;
     if (comment) p.comment = comment;
+    if (subPos) p.subPos = subPos;
     out.push(p);
   });
   return out;
@@ -1376,6 +1480,7 @@ function makeLocalRoom(p){
       const o = { name: x.name, pos: x.pos, tier: x.tier };
       if (x.champ) o.champ = x.champ;
       if (x.comment) o.comment = x.comment;
+      if (x.subPos) o.subPos = x.subPos;
       return o;
     }),
     passed: [],
@@ -1433,10 +1538,12 @@ function normPlayer(v){
     id: src.id != null ? String(src.id) : "",
     name: name,
     pos: normPos(src.pos || src.position),
-    tier: String(src.tier || src.rank || "").slice(0, 20)
+    tier: String(src.tier || src.rank || "").slice(0, 24)
   };
-  if (src.champ) out.champ = String(src.champ).slice(0, 24);
-  if (src.comment) out.comment = String(src.comment).slice(0, 60);
+  if (src.champ) out.champ = String(src.champ).slice(0, 72);
+  if (src.comment) out.comment = String(src.comment).slice(0, 80);
+  const subPos = normPos(src.subPos);
+  if (subPos) out.subPos = subPos;
   if (src.price != null && !Number.isNaN(Number(src.price))) out.price = Math.round(Number(src.price));
   return out;
 }
@@ -1530,7 +1637,7 @@ function adaptApiState(raw){
   if (Object.keys(meta).length) {
     const withMeta = function (p) {
       const m = p && meta[p.name];
-      if (m) { if (!p.champ && m.champ) p.champ = m.champ; if (!p.comment && m.comment) p.comment = m.comment; }
+      if (m) { if (!p.champ && m.champ) p.champ = m.champ; if (!p.comment && m.comment) p.comment = m.comment; if (!p.subPos && m.subPos) p.subPos = m.subPos; }
       return p;
     };
     teams.forEach(function (t) { t.players.forEach(withMeta); });
@@ -1741,6 +1848,7 @@ function actStart(){
     if (passedIdx != null) { const ix = room.passed.indexOf(p); if (ix >= 0) room.passed.splice(ix, 1); }
     else { const ix = room.players.indexOf(p); if (ix >= 0) room.players.splice(ix, 1); }
     room.current = { name: p.name, pos: p.pos || "", tier: p.tier || "" };
+    if (p.subPos) room.current.subPos = p.subPos;
     if (p.champ) room.current.champ = p.champ;
     if (p.comment) room.current.comment = p.comment;
     room.highestBid = null; room.highestTeamId = null;
@@ -1765,13 +1873,17 @@ function actClose(){
       const t = teamById(room, room.highestTeamId);
       if (t) {
         const sold = { name: p.name, pos: p.pos || "", tier: p.tier || "", price: room.highestBid };
+        if (p.subPos) sold.subPos = p.subPos;
         if (p.champ) sold.champ = p.champ;
+        if (p.comment) sold.comment = p.comment;
         t.players.push(sold);
         addLog(room, "sold", p.name + " 낙찰 · " + t.name + " " + fmtP(room.highestBid), { team: t.name, amount: room.highestBid, player: p.name });
       }
     } else {
       const ps = { name: p.name, pos: p.pos || "", tier: p.tier || "" };
+      if (p.subPos) ps.subPos = p.subPos;
       if (p.champ) ps.champ = p.champ;
+      if (p.comment) ps.comment = p.comment;
       room.passed.push(ps);
       addLog(room, "passed", p.name + " 유찰", { player: p.name });
     }
@@ -2055,6 +2167,268 @@ function buildLinks(){
   };
 }
 
+/* ---------- 2-in-1 대회 참가 신청 (웹 모달 · 신청 명단 불러오기) ----------
+   봇 /tourney/* 단일 명단(디스코드 /대회신청 과 같은 data/tourney_signups.json)을 그대로 쓴다.
+   · GET  /tourney/signups?id=current — 실시간 신청 현황 · 진행자 신청 명단 불러오기
+   · POST /tourney/signup            — 신청 / 수정(닉네임 기준 upsert)
+   · POST /tourney/signup/cancel     — 신청 취소 */
+const TOURNEY_ID = "current";
+const SG_LS_NICK = "sqgg_auc_sg_nick";
+const SIGNUP = { open: false, busy: false, data: null, err: "", msg: "", roster: null, pollTimer: null };
+let sgFetching = false;
+let rosterLoading = false;
+function sgEl(id){ return document.getElementById(id); }
+function sgSourceBadge(src){
+  const d = String(src || "").toLowerCase() === "discord";
+  return `<span class="sg-src ${d ? "discord" : "web"}">${d ? "DISCORD" : "WEB"}</span>`;
+}
+function sgChampsOf(e){
+  const v = e ? e.mostChamps : null;
+  const arr = Array.isArray(v) ? v : String(v == null ? "" : v).split(/[\/,，]/);
+  return arr.map(function (x) { return String(x == null ? "" : x).trim(); }).filter(Boolean).slice(0, 3);
+}
+function setSignupMsg(text, kind){
+  SIGNUP.msg = text || "";
+  const el = sgEl("sgMsg");
+  if (!el) return;
+  el.textContent = SIGNUP.msg;
+  el.className = "signup-msg" + (kind === "warn" ? " warn" : "");
+}
+function tourneyErrMsg(res){
+  const d = (res && res.data && typeof res.data === "object") ? res.data : null;
+  const c = String((d && d.code) || "");
+  const map = {
+    bad_nickname: "닉네임은 1~24자로 입력해 주세요.",
+    bad_position: "포지션은 탑·정글·미드·원딜·서폿 중에서 골라 주세요.",
+    bad_tier: "티어는 24자 이내로 입력해 주세요.",
+    bad_champs: "모스트 챔프는 최대 3개, 각 20자 이내로 입력해 주세요.",
+    bad_comment: "한마디는 80자 이내로 입력해 주세요.",
+    bad_personal_info: "전화번호·이메일 같은 개인정보는 적을 수 없어요.",
+    closed: "지금은 참가 신청을 받지 않아요.",
+    full: "신청 인원이 가득 찼어요 (최대 200명).",
+    rate_limited: "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",
+    not_found: "그 닉네임으로 신청된 내역이 없어요.",
+    no_tourney: "대회 정보를 찾을 수 없어요.",
+    save_failed: "저장에 실패했어요. 잠시 후 다시 시도해 주세요."
+  };
+  if (d && d.message && c !== "error" && c !== "not_found_route") return String(d.message);
+  if (map[c]) return map[c];
+  if (!res || !res.status) return "봇 API에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.";
+  return "요청에 실패했어요. (HTTP " + res.status + ")";
+}
+function renderSignupList(){
+  const d = SIGNUP.data;
+  const listEl = sgEl("sgList");
+  const countEl = sgEl("sgCount");
+  const metaEl = sgEl("sgMeta");
+  const tag = sgEl("sgStatusTag");
+  if (!d) {
+    if (countEl) countEl.textContent = "0명";
+    if (metaEl) metaEl.textContent = "";
+    if (tag) { tag.textContent = "신청 현황"; tag.className = "tag"; }
+    if (listEl) listEl.innerHTML = `<div class="sg-empty bad">${esc(SIGNUP.err || "신청 현황을 불러오는 중이에요.")}</div>`;
+    return;
+  }
+  const entries = Array.isArray(d.entries) ? d.entries : [];
+  const webN = entries.filter(function (e) { return String(e.source || "").toLowerCase() !== "discord"; }).length;
+  const discN = entries.length - webN;
+  if (countEl) countEl.textContent = entries.length + "명";
+  if (tag) {
+    if (d.open === false) { tag.textContent = "신청 마감"; tag.className = "tag red"; }
+    else { tag.textContent = "신청 접수 중"; tag.className = "tag gold"; }
+  }
+  const metaBits = [];
+  if (d.title) metaBits.push(String(d.title));
+  metaBits.push("웹 " + webN + " · 디스코드 " + discN);
+  if (d.open === false) metaBits.push(d.deadlinePassed ? "마감 시각이 지났어요" : "지금은 참가 신청을 받지 않아요");
+  else if (d.deadline) metaBits.push("마감 " + String(d.deadline));
+  if (metaEl) metaEl.textContent = metaBits.join(" · ");
+  if (!listEl) return;
+  if (!entries.length) {
+    listEl.innerHTML = `<div class="sg-empty">${SIGNUP.err ? esc(SIGNUP.err) : "아직 신청한 참가자가 없어요. 첫 번째로 신청해 보세요."}</div>`;
+    return;
+  }
+  const nickKey = String((sgEl("sgNick") || {}).value || "").trim().toLowerCase().replace(/\s+/g, "");
+  const rows = entries.map(function (e) {
+    const nk = String(e.nickname || "");
+    const mine = nickKey && nk.toLowerCase().replace(/\s+/g, "") === nickKey;
+    const pos = normPos(e.mainPos);
+    const sub = normPos(e.subPos);
+    const tier = String(e.tier || "").trim();
+    const champs = sgChampsOf(e);
+    const comment = String(e.comment || "").trim();
+    const botBits = [];
+    if (sub) botBits.push(`<span class="sg-sub">부 ${esc(sub)}</span>`);
+    if (champs.length) botBits.push(`<span class="sg-champs">${esc(champs.join(" · "))}</span>`);
+    if (comment) botBits.push(`<span class="sg-quote">“${esc(comment)}”</span>`);
+    return `<div class="sg-row${mine ? " mine" : ""}" data-source="${String(e.source || "web").toLowerCase() === "discord" ? "discord" : "web"}">
+      <div class="sg-row-top">
+        <span class="pos ${posCls(pos)}">${esc(pos || "미정")}</span>
+        <b>${esc(nk)}</b>
+        ${tier ? `<span class="tier">${esc(tier)}</span>` : ""}
+        ${sgSourceBadge(e.source)}
+      </div>
+      ${botBits.length ? `<div class="sg-row-bot">${botBits.join("")}</div>` : ""}
+    </div>`;
+  }).join("");
+  listEl.innerHTML = (SIGNUP.err ? `<div class="sg-empty bad">${esc(SIGNUP.err)}</div>` : "") + rows;
+}
+async function loadSignups(silent){
+  if (sgFetching) return;
+  sgFetching = true;
+  if (!silent && !SIGNUP.data) { SIGNUP.err = ""; renderSignupList(); }
+  const res = await apiFetch("/tourney/signups?id=" + encodeURIComponent(TOURNEY_ID), {}, 5000);
+  sgFetching = false;
+  const d = (res && res.ok && res.data && typeof res.data === "object" && res.data.ok !== false) ? res.data : null;
+  if (d) { SIGNUP.data = d; SIGNUP.err = ""; }
+  else if (!res || !res.status || !res.data) SIGNUP.err = "봇 API에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.";
+  else SIGNUP.err = tourneyErrMsg(res);
+  renderSignupList();
+}
+function startSignupPoll(){
+  if (SIGNUP.pollTimer) clearInterval(SIGNUP.pollTimer);
+  SIGNUP.pollTimer = setInterval(function () {
+    if (SIGNUP.open && !document.hidden) loadSignups(true);
+  }, 5000);
+}
+function openSignupModal(){
+  const m = sgEl("signupModal");
+  if (!m) return;
+  SIGNUP.open = true;
+  document.body.classList.add("modal-open");
+  m.hidden = false;
+  try { const nk = localStorage.getItem(SG_LS_NICK); const ni = sgEl("sgNick"); if (nk && ni && !ni.value) ni.value = nk; } catch (e) {}
+  setText("sgErr", ""); setSignupMsg("", ""); SIGNUP.err = "";
+  renderSignupList();
+  loadSignups();
+  startSignupPoll();
+  setTimeout(function () { const n = sgEl("sgNick"); if (n && !n.value) { try { n.focus(); } catch (e) {} } }, 30);
+}
+function closeSignupModal(){
+  const m = sgEl("signupModal");
+  if (!m) return;
+  SIGNUP.open = false;
+  document.body.classList.remove("modal-open");
+  m.hidden = true;
+  if (SIGNUP.pollTimer) { clearInterval(SIGNUP.pollTimer); SIGNUP.pollTimer = null; }
+}
+async function submitSignup(){
+  if (SIGNUP.busy) return;
+  const nick = String((sgEl("sgNick") || {}).value || "").trim();
+  const mainPos = String((sgEl("sgMainPos") || {}).value || "");
+  const subPos = String((sgEl("sgSubPos") || {}).value || "");
+  const tier = String((sgEl("sgTier") || {}).value || "").trim();
+  const champsRaw = String((sgEl("sgChamps") || {}).value || "").trim();
+  const comment = String((sgEl("sgComment") || {}).value || "").trim();
+  const champs = champsRaw.split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  setSignupMsg("", "");
+  let bad = "";
+  if (!nick) bad = "닉네임을 입력해 주세요.";
+  else if (nick.length > 24) bad = "닉네임은 1~24자로 입력해 주세요.";
+  else if (!POS_LIST.includes(mainPos)) bad = "주포지션을 골라 주세요.";
+  else if (champs.length > 3) bad = "모스트 챔프는 최대 3개까지 넣을 수 있어요.";
+  else if (champs.some(function (c) { return c.length > 20; })) bad = "모스트 챔프는 각 20자 이내로 입력해 주세요.";
+  else if (comment.length > 80) bad = "한마디는 80자 이내로 입력해 주세요.";
+  if (bad) { setText("sgErr", bad); return; }
+  setText("sgErr", "");
+  SIGNUP.busy = true;
+  const btn = sgEl("sgSubmitBtn"); if (btn) btn.disabled = true;
+  const body = { id: TOURNEY_ID, nickname: nick, mainPos: mainPos, subPos: subPos, tier: tier, mostChamps: champs, comment: comment };
+  const res = await apiFetch("/tourney/signup", { method: "POST", body: JSON.stringify(body) }, 6000);
+  SIGNUP.busy = false;
+  if (btn) btn.disabled = false;
+  const d = (res && res.data && typeof res.data === "object") ? res.data : null;
+  if (res.ok && d && d.ok !== false) {
+    try { localStorage.setItem(SG_LS_NICK, nick); } catch (e) {}
+    const tail = d.discordPosted ? "디스코드 채널에도 자동 등록됐어요!" : "명단 등록 완료! (디스코드와 단일 명단 공유 — 이중 신청 불필요)";
+    const lead = (d.created === false || d.updated) ? "이미 등록된 닉네임이라 기존 신청을 수정했어요. " : "";
+    setSignupMsg(lead + tail, "ok");
+    await loadSignups(true);
+  } else {
+    setText("sgErr", (!res || !res.status || !d) ? "봇 API에 연결할 수 없어요. 잠시 후 다시 시도해 주세요." : tourneyErrMsg(res));
+  }
+}
+async function cancelSignup(){
+  if (SIGNUP.busy) return;
+  const nick = String((sgEl("sgNick") || {}).value || "").trim();
+  setSignupMsg("", "");
+  if (!nick) { setText("sgErr", "취소할 닉네임을 입력해 주세요."); return; }
+  setText("sgErr", "");
+  SIGNUP.busy = true;
+  const btn = sgEl("sgCancelBtn"); if (btn) btn.disabled = true;
+  const res = await apiFetch("/tourney/signup/cancel", { method: "POST", body: JSON.stringify({ id: TOURNEY_ID, nickname: nick }) }, 6000);
+  SIGNUP.busy = false;
+  if (btn) btn.disabled = false;
+  const d = (res && res.data && typeof res.data === "object") ? res.data : null;
+  if (res.ok && d && d.ok !== false) {
+    setSignupMsg("신청을 취소했어요." + (d.discordPosted ? " 디스코드 채널에도 반영됐어요!" : ""), "ok");
+    await loadSignups(true);
+  } else {
+    setText("sgErr", (!res || !res.status || !d) ? "봇 API에 연결할 수 없어요. 잠시 후 다시 시도해 주세요." : tourneyErrMsg(res));
+  }
+}
+function entryToPlayerLine(e){
+  // 경매 선수 명단 한 줄 형식: 닉네임,포지션,티어[,모스트 챔프,한마디,부포지션]
+  const clean = function (v) { return String(v == null ? "" : v).replace(/[,\r\n]+/g, " ").trim(); };
+  const nick = clean(e.nickname).slice(0, 40);
+  if (!nick) return "";
+  const pos = normPos(e.mainPos) || "";
+  const tier = clean(e.tier).slice(0, 24);
+  const champs = sgChampsOf(e).map(function (c) { return clean(c).slice(0, 20); }).filter(Boolean).join("/").slice(0, 72);
+  const comment = clean(e.comment).slice(0, 80);
+  const sub = normPos(e.subPos) || "";
+  if (sub) return [nick, pos, tier, champs, comment, sub].join(",");
+  if (comment) return [nick, pos, tier, champs, comment].join(",");
+  if (champs) return [nick, pos, tier, champs].join(",");
+  return [nick, pos, tier].join(",");
+}
+async function loadSignupRoster(){
+  if (rosterLoading) return;
+  rosterLoading = true;
+  const btn = sgEl("rosterLoadBtn");
+  const badge = sgEl("rosterBadge");
+  if (btn) { btn.disabled = true; btn.textContent = "불러오는 중..."; }
+  const res = await apiFetch("/tourney/signups?id=" + encodeURIComponent(TOURNEY_ID), {}, 5000);
+  rosterLoading = false;
+  if (btn) { btn.disabled = false; btn.textContent = "신청 명단 불러오기"; }
+  const d = (res && res.ok && res.data && typeof res.data === "object" && res.data.ok !== false) ? res.data : null;
+  if (!d) {
+    if (badge) { badge.hidden = false; badge.className = "roster-badge bad"; badge.textContent = "명단을 불러오지 못했어요 — 봇 API에 연결할 수 없어요."; }
+    toast("신청 명단을 불러오지 못했어요.");
+    return;
+  }
+  const entries = Array.isArray(d.entries) ? d.entries : [];
+  SIGNUP.data = d; SIGNUP.err = "";
+  const ta = sgEl("playerList");
+  const lineKey = function (s) { return String(s || "").split(/[,，\t|]/)[0].trim().toLowerCase().replace(/\s+/g, ""); };
+  const existing = String(ta ? ta.value : "").split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+  const out = [], manual = [], seen = new Set();
+  entries.forEach(function (e) {
+    const line = entryToPlayerLine(e);
+    const k = lineKey(line);
+    if (!k || seen.has(k)) return;
+    seen.add(k); out.push(line);
+  });
+  existing.forEach(function (l) {
+    const k = lineKey(l);
+    if (!k || seen.has(k)) return;
+    seen.add(k); manual.push(l);
+  });
+  const merged = out.concat(manual);
+  if (ta) ta.value = merged.join("\n");
+  const webN = entries.filter(function (e) { return String(e.source || "").toLowerCase() !== "discord"; }).length;
+  const discN = entries.length - webN;
+  SIGNUP.roster = { count: entries.length, web: webN, discord: discN, total: merged.length };
+  if (badge) {
+    badge.hidden = false;
+    badge.className = "roster-badge";
+    badge.textContent = entries.length + "명 불러오기 완료 (웹 " + webN + " · 디스코드 " + discN + ")";
+  }
+  setText("formErr", "");
+  toast(entries.length + "명 신청 명단을 불러왔어요.");
+}
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && SIGNUP.open) closeSignupModal(); });
+
 /* ---------- 화면 조각: 방 만들기 ---------- */
 function entryHtml(){
   return `<section class="hero">
@@ -2064,6 +2438,7 @@ function entryHtml(){
       <p class="lead">멸망전 경매를 진행자·팀장·관전 화면으로 나눠 실시간으로 진행합니다. 12팀 경매장이 한 화면에 들어오는 방송급 보드로 최고 입찰·타이머·팀 잔여 포인트·실시간 피드까지 한눈에 봅니다. 종료 후 결과를 <code>data/auctions.json</code> 형식 JSON으로 내려받아 경매 분석에 바로 넣을 수 있어요.</p>
     </div>
     <div class="hero-links">
+      <button class="btn primary" id="signupOpenBtn" type="button" onclick="openSignupModal()">대회 참가 신청</button>
       <a class="btn" href="auction-stats.html">경매 분석</a>
       <a class="btn" href="banpick.html">밴픽 시뮬레이터</a>
     </div>
@@ -2081,10 +2456,14 @@ function entryHtml(){
           <label class="fld"><span>카운트다운 (초)</span><input id="timerSec" type="number" min="5" max="120" step="1" value="15"></label>
           <label class="fld"><span>스나이핑 방지 연장 (초)</span><input id="extendSec" type="number" min="0" max="60" step="1" value="5"></label>
         </div>
+        <div class="roster-bar">
+          <button class="btn sm" id="rosterLoadBtn" type="button" onclick="loadSignupRoster()">신청 명단 불러오기</button>
+          <span class="roster-badge" id="rosterBadge" role="status" hidden></span>
+        </div>
         <div class="fgrid2">
           <label class="fld"><span>팀장 / 팀 목록 <small>한 줄에 한 팀 · 팀명,팀장</small></span>
             <textarea id="teamList" rows="6" spellcheck="false" placeholder="팀A,팀장A&#10;팀B,팀장B&#10;팀C,팀장C"></textarea></label>
-          <label class="fld"><span>선수 명단 <small>한 줄에 한 명 · 닉네임,포지션,티어[,모스트 챔프,한마디]</small></span>
+          <label class="fld"><span>선수 명단 <small>한 줄에 한 명 · 닉네임,포지션,티어[,모스트 챔프,한마디,부포지션]</small></span>
             <textarea id="playerList" rows="6" spellcheck="false" placeholder="선수1,탑,플레티넘&#10;선수2,정글,다이아몬드&#10;선수3,미드,마스터"></textarea></label>
         </div>
         <div class="form-err" id="formErr" role="alert"></div>
@@ -2109,7 +2488,7 @@ function entryHtml(){
       <section class="card">
         <div class="card-h"><h2>진행 순서</h2></div>
         <ol class="steps">
-          <li><b>방 만들기</b> — 대회명·예산·호가·타이머·팀·선수 명단을 입력합니다.</li>
+          <li><b>방 만들기</b> — 대회명·예산·호가·타이머·팀·선수 명단을 입력합니다. <b>신청 명단 불러오기</b> 버튼으로 참가 신청 명단을 선수 명단에 바로 채울 수 있습니다.</li>
           <li><b>링크 공유</b> — 진행자 링크, 팀장별 입찰 링크, 관전 링크가 자동 발급됩니다.</li>
           <li><b>경매 진행</b> — 진행자가 매물을 열면 팀장 화면에서 호가 버튼·직접 입력으로 입찰합니다. 마감 직전 입찰은 자동 연장됩니다.</li>
           <li><b>종료·내보내기</b> — 경매가 끝나면 결과를 <code>auctions.json</code> 형식 JSON 또는 디스코드용 텍스트로 내려받습니다.</li>
@@ -2236,7 +2615,7 @@ function playersTabHtml(){
   if (!list.length) return `<div class="tab-empty"><b>남은 참가자가 없어요</b><span>모든 선수의 경매가 진행됐어요.</span></div>`;
   const canStart = APP.role === "host" && !r.current && r.status !== "paused" && r.status !== "finished";
   const rows = list.map(function (p, i) {
-    return `<div class="prow"><span class="pos ${posCls(p.pos)}">${esc(p.pos || "미정")}</span><b>${esc(p.name)}</b>${p.tier ? `<span class="tier">${esc(p.tier)}</span>` : ""}${p.champ ? champIconHtml(p.champ, "sm") : ""}${canStart ? `<button class="mini-btn" type="button" onclick="startPlayer(${i})">경매 시작</button>` : ""}</div>`;
+    return `<div class="prow"><span class="pos ${posCls(p.pos)}">${esc(p.pos || "미정")}</span><b>${esc(p.name)}</b>${p.tier ? `<span class="tier">${esc(p.tier)}</span>` : ""}${p.subPos ? `<span class="tier">부 ${esc(p.subPos)}</span>` : ""}${p.champ ? champIconsHtml(p.champ, "sm") : ""}${canStart ? `<button class="mini-btn" type="button" onclick="startPlayer(${i})">경매 시작</button>` : ""}</div>`;
   }).join("");
   return `<div class="plist" id="playerListBox">${rows}</div>`;
 }
@@ -2497,7 +2876,8 @@ function stageHtml(){
           <div class="spot-tags">
             <span class="pos ${posCls(cur.pos)}">${esc(cur.pos || "포지션 미정")}</span>
             ${cur.tier ? `<span class="tier">${esc(cur.tier)}</span>` : ""}
-            ${cur.champ ? `<span class="spot-champ">${champIconHtml(cur.champ, "sm")}<span>${esc(cur.champ)}</span></span>` : ""}
+            ${cur.subPos ? `<span class="tier">부 ${esc(cur.subPos)}</span>` : ""}
+            ${cur.champ ? champBadgesHtml(cur.champ, "sm") : ""}
           </div>
         </div>
       </div>
@@ -2878,6 +3258,11 @@ window.AUCTION = {
   exportJson: function () { return auctionExport(APP.room); },
   resultText: function () { return resultText(APP.room); },
   links: function () { return APP.room ? buildLinks() : null; }
+};
+window.AUCTION_SIGNUP = {
+  state: function () { return { open: SIGNUP.open, busy: SIGNUP.busy, data: SIGNUP.data, err: SIGNUP.err, msg: SIGNUP.msg, roster: SIGNUP.roster }; },
+  open: function () { openSignupModal(); },
+  close: function () { closeSignupModal(); }
 };
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

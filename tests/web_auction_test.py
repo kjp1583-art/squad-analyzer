@@ -24,6 +24,13 @@
                    · 해설 재생 중 BGM 0.35배 부드러운 덕킹 → ended 후 100% 복원 · window.AUCTION_BGM 핸들
                    · 낙찰/유찰 뒤 다음 후보 공개 시 소개 멘트(포지션 또는 범용 순환 + 티어) 1회 재생 · 중복 0 · 오프닝 preempt
                    · 1600×900 / 1280×800 헤더 50px 이하 · 스크롤 0 · 390 넘침 0 · 4xx/5xx 0 · 콘솔 오류 0
+  G 2-in-1 대회 참가 신청 모달 · 신청 명단 원클릭 불러오기 (봇 /tourney/* 단일 명단)
+                   · 상단 '대회 참가 신청' → 모달(닉네임·주포지션·부포지션·티어·모스트 3챔프·한마디) · '신청 / 수정' · '신청 취소'
+                   · 실시간 신청 현황(인원·포지션·티어·모스트·한마디·DISCORD/WEB 출처 배지) · 새로고침
+                   · 신청 → created 메시지(디스코드 자동 등록 / 단일 명단 공유) · 같은 닉네임 재신청 → 수정(upsert) 안내 · 취소
+                   · 진행자 '신청 명단 불러오기' 원클릭 → 선수 명단 자동 적재 + 'N명 불러오기 완료 (웹 X · 디스코드 Y)' 배지
+                   · 수동 편집·삭제·수동 줄 보존 100% 호환 · 방 생성 후 스포트라이트(모스트 3챔프·한마디·부포지션)
+                   · 오류/오프라인 안내 · 이모지 0 · 신규 코드 '멸망전' 0 · 1600×900/1280×800/390 레이아웃
 """
 import json
 import os
@@ -34,7 +41,7 @@ import time
 import urllib.request
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from playwright.sync_api import sync_playwright
 
@@ -400,6 +407,134 @@ def fake_contract_api(ctx, fake):
     ctx.route("**/*", handler)
 
 
+class FakeTourneyApi:
+    """봇 PR #175 `/tourney/*` 계약(단일 명단 · 웹/디스코드 공유)을 같은 응답 모양·코드로 흉내 내는 스텁."""
+
+    def __init__(self):
+        self.open = True
+        self.discord_posted = False
+        self.title = "SQUAD 내전 참가 신청"
+        self.deadline = None
+        self.entries = {}
+        self.seq = 0
+        self.calls = []
+
+    @staticmethod
+    def _now_iso():
+        return time.strftime("%Y-%m-%dT%H:%M:%S+09:00", time.localtime())
+
+    @staticmethod
+    def _key(nick):
+        return re.sub(r"\s+", "", str(nick or "")).lower()
+
+    @staticmethod
+    def _pub(e):
+        return {"nickname": e["nickname"], "mainPos": e["mainPos"], "subPos": e.get("subPos", ""),
+                "tier": e.get("tier", ""), "mostChamps": list(e.get("mostChamps") or []),
+                "comment": e.get("comment", ""), "source": e.get("source", "web"),
+                "createdAt": e["createdAt"], "updatedAt": e["updatedAt"]}
+
+    def seed(self, **kw):
+        self.seq += 1
+        ts = "2026-12-31T09:%02d:00+09:00" % self.seq
+        e = {"nickname": kw["nickname"], "mainPos": kw["mainPos"], "subPos": kw.get("subPos", ""),
+             "tier": kw.get("tier", ""), "mostChamps": list(kw.get("mostChamps") or []),
+             "comment": kw.get("comment", ""), "source": kw.get("source", "web"),
+             "createdAt": ts, "updatedAt": ts}
+        self.entries[self._key(e["nickname"])] = e
+        return e
+
+    def _info(self):
+        return {"id": "current", "title": self.title, "open": self.open, "deadline": self.deadline,
+                "deadlinePassed": False, "updatedAt": self._now_iso(), "count": len(self.entries)}
+
+    def handle(self, method, path, query, b):
+        if method == "GET" and path == "/tourney/signups":
+            tid = (query.get("id") or ["current"])[0] or "current"
+            if tid != "current":
+                return 404, {"ok": False, "code": "no_tourney", "message": "그 대회를 찾을 수 없어요"}
+            ents = sorted(self.entries.values(), key=lambda e: (e["createdAt"], self._key(e["nickname"])))
+            out = {"ok": True}
+            out.update(self._info())
+            out["entries"] = [self._pub(e) for e in ents]
+            out["channelConfigured"] = False
+            return 200, out
+        if method == "POST" and path == "/tourney/signup":
+            self.calls.append(("signup", dict(b)))
+            nick = str(b.get("nickname") or "").strip()
+            if not nick:
+                return 400, {"ok": False, "code": "bad_nickname", "message": "닉네임은 1~24자로 입력해 주세요"}
+            if b.get("mainPos") not in ("탑", "정글", "미드", "원딜", "서폿"):
+                return 400, {"ok": False, "code": "bad_position", "message": "포지션은 탑·정글·미드·원딜·서폿 중에서 골라 주세요"}
+            if not self.open:
+                return 409, {"ok": False, "code": "closed", "message": "지금은 참가 신청을 받지 않아요"}
+            key = self._key(nick)
+            old = self.entries.get(key)
+            created = old is None
+            ts = self._now_iso()
+            e = dict(old) if old else {"nickname": nick, "mainPos": b["mainPos"], "subPos": "", "tier": "",
+                                       "mostChamps": [], "comment": "", "source": "web", "createdAt": ts, "updatedAt": ts}
+            e["nickname"] = nick
+            e["mainPos"] = b["mainPos"]
+            if b.get("subPos") is not None:
+                e["subPos"] = str(b.get("subPos") or "")
+            if b.get("tier") is not None:
+                e["tier"] = str(b.get("tier") or "")
+            if b.get("mostChamps") is not None:
+                mc = b.get("mostChamps")
+                if isinstance(mc, str):
+                    mc = [x.strip() for x in re.split(r"[,，]", mc) if x.strip()]
+                e["mostChamps"] = [str(x).strip() for x in mc if str(x).strip()][:3]
+            if b.get("comment") is not None:
+                e["comment"] = str(b.get("comment") or "")
+            e["source"] = "web"
+            e["updatedAt"] = ts
+            self.entries[key] = e
+            return 200, {"ok": True, "created": created, "updated": not created, "entry": self._pub(e),
+                         "count": len(self.entries), "open": self.open, "deadline": self.deadline,
+                         "tourney": self._info(), "message": ("참가 신청 완료" if created else "참가 신청 수정 완료"),
+                         "discordPosted": bool(self.discord_posted),
+                         "discordReason": "" if self.discord_posted else "channel_not_configured"}
+        if method == "POST" and path == "/tourney/signup/cancel":
+            self.calls.append(("cancel", dict(b)))
+            old = self.entries.pop(self._key(b.get("nickname")), None)
+            if old is None:
+                return 404, {"ok": False, "code": "not_found", "message": "신청 내역이 없어요"}
+            return 200, {"ok": True, "removed": True, "nickname": old["nickname"], "entry": self._pub(old),
+                         "count": len(self.entries), "open": self.open, "deadline": self.deadline,
+                         "tourney": self._info(), "message": "참가 취소 완료",
+                         "discordPosted": bool(self.discord_posted),
+                         "discordReason": "" if self.discord_posted else "channel_not_configured"}
+        return 404, {"ok": False, "code": "not_found", "message": "없는 주소예요"}
+
+
+def fake_tourney_api(ctx, fake):
+    """`/tourney/*` 는 FakeTourneyApi 로 응답하고, `/auction/*` 은 미배포(text/plain)로 흉내 내 로컬 데모 폴백을 유지한다."""
+    def handler(route):
+        req = route.request
+        if "bot-hosting.cloud" not in req.url:
+            route.continue_()
+            return
+        if req.method == "OPTIONS":
+            route.fulfill(status=204, headers=CORS_HDR)
+            return
+        u = urlparse(req.url)
+        path = u.path.rstrip("/")
+        if not path.startswith("/tourney/"):
+            route.fulfill(status=200, content_type="text/plain; charset=utf-8", body="squad-bot ok", headers=CORS_HDR)
+            return
+        b = {}
+        if req.method == "POST":
+            try:
+                b = json.loads(req.post_data or "{}")
+            except Exception:
+                b = {}
+        status, obj = fake.handle(req.method, path, parse_qs(u.query), b)
+        route.fulfill(status=status, content_type="application/json; charset=utf-8", headers=CORS_HDR,
+                      body=json.dumps(obj, ensure_ascii=False))
+    ctx.route("**/*", handler)
+
+
 def main():
     # ── S 정적 검사 ──────────────────────────────────────────────
     print("[S] 정적 검사")
@@ -473,6 +608,25 @@ def main():
        "BGM 컨트롤 인라인 SVG 4개 · 01/02 라벨 · onclick 핸들러")
     ctd = html.split('id="castToggle"')[1].split('</button>')[1] if 'id="castToggle"' in html else ""
     ok('id="bgmBar"' in ctd.split('<span class="role-tag"')[0], "BGM 바는 '중계' 토글 바로 옆에 배치")
+
+    # ── S4 정적 검사: 2-in-1 대회 참가 신청 모달 · 신청 명단 불러오기 ────
+    print("[S4] 2-in-1 대회 참가 신청 정적 검사")
+    for token in ("/tourney/signups?id=", '"/tourney/signup"', "/tourney/signup/cancel", "대회 참가 신청", "신청 명단 불러오기",
+                  "신청 / 수정", "신청 취소", "DISCORD", "WEB", "디스코드 채널에도 자동 등록됐어요!",
+                  "명단 등록 완료! (디스코드와 단일 명단 공유 — 이중 신청 불필요)", "불러오기 완료 (웹 ", "window.AUCTION_SIGNUP"):
+        ok(token in html, "2-in-1 대회 신청 계약/문구: " + token)
+    sg_a = html.find("/* ---------- 2-in-1 대회 참가 신청")
+    sg_b = html.find("/* ---------- 화면 조각: 방 만들기 ---------- */", sg_a + 1)
+    sg_blk = html[sg_a:sg_b] if (sg_a >= 0 and sg_b > sg_a) else ""
+    ok(len(sg_blk) > 5000, "2-in-1 신청 신규 JS 블록 존재 (%d자)" % len(sg_blk))
+    ok(len(sg_blk) > 0 and EMO_RE.search(sg_blk) is None, "2-in-1 신청 신규 JS 이모지 0건")
+    ok(len(sg_blk) > 0 and "멸망전" not in sg_blk, "2-in-1 신청 신규 JS '멸망전' 0건")
+    sg_modal = html.split('id="signupModal"')[1].split('<div class="toast"')[0] if 'id="signupModal"' in html else ""
+    ok(len(sg_modal) > 300 and EMO_RE.search(sg_modal) is None and "멸망전" not in sg_modal, "신청 모달 HTML 이모지 0 · '멸망전' 0")
+    ok(all(('id="%s"' % fid) in sg_modal for fid in ("sgNick", "sgMainPos", "sgSubPos", "sgTier", "sgChamps", "sgComment", "sgSubmitBtn", "sgCancelBtn", "sgList", "sgCount", "sgRefreshBtn", "sgCloseBtn")),
+       "신청 모달 입력 6종 · 버튼 · 실시간 현황 리스트")
+    ok(all(('value="%s"' % p) in sg_modal for p in ("탑", "정글", "미드", "원딜", "서폿")), "주포지션·부포지션 5개 옵션 (탑/정글/미드/원딜/서폿)")
+    ok('id="rosterLoadBtn"' in html and 'id="rosterBadge"' in html and 'id="signupOpenBtn"' in html, "'대회 참가 신청' · '신청 명단 불러오기' 버튼 · 완료 배지")
 
     srv, base = serve()
     url = base + PAGE
@@ -1533,6 +1687,231 @@ def main():
             ok(len(w6bad) == 0, "차단·unlock 시나리오 4xx/5xx 요청 0 %s" % w6bad[:2])
             ok(len(w6errs) == 0, "차단·unlock 시나리오 콘솔 오류 0 %s" % w6errs[:3])
             w6.close(); w6b.close(); w6c.close(); ctx6.close()
+
+            # ── G 2-in-1 대회 참가 신청 모달 · 신청 명단 원클릭 불러오기 ──
+            print("[G] 2-in-1 대회 참가 신청 모달 · 신청 명단 원클릭 불러오기")
+            ctx7 = b.new_context(viewport={"width": 1600, "height": 900})
+            ft = FakeTourneyApi()
+            ft.seed(nickname="디코신청자", mainPos="정글", subPos="탑", tier="다이아몬드", mostChamps=["리신", "카직스"], comment="갱킹 각 봅니다", source="discord")
+            ft.seed(nickname="웹신청자", mainPos="원딜", tier="에메랄드", mostChamps=["카이사"], source="web")
+            fake_tourney_api(ctx7, ft)
+            gerrs = []
+
+            def gwire(pg):
+                pg.on("pageerror", lambda e: gerrs.append("pageerror: " + str(e)))
+                pg.on("console", lambda m: gerrs.append("console: " + m.text) if m.type == "error" else None)
+
+            gpg = ctx7.new_page(); gwire(gpg)
+            gpg.goto(url, wait_until="domcontentloaded"); gpg.wait_for_timeout(300)
+            g0 = gpg.evaluate("""() => ({
+                hero: !!document.querySelector('.hero-links #signupOpenBtn'), heroLabel: (document.getElementById('signupOpenBtn') || {}).textContent || '',
+                roster: !!document.getElementById('rosterLoadBtn'), rosterLabel: (document.getElementById('rosterLoadBtn') || {}).textContent || '',
+                modalHidden: document.getElementById('signupModal').hidden,
+            })""")
+            ok(g0["hero"] and g0["heroLabel"] == "대회 참가 신청" and g0["roster"] and g0["rosterLabel"] == "신청 명단 불러오기" and g0["modalHidden"],
+               "첫 화면: '대회 참가 신청' 버튼 · '신청 명단 불러오기' 버튼 · 모달 숨김")
+
+            # 모달 열기 → 실시간 신청 현황 조회 (DISCORD / WEB 배지)
+            gpg.click("#signupOpenBtn")
+            gpg.wait_for_function("() => { const s = AUCTION_SIGNUP.state(); return s.open && s.data && s.data.entries.length === 2; }", timeout=5000)
+            gpg.wait_for_timeout(200)
+            m0 = gpg.evaluate("""() => {
+                const card = document.querySelector('.modal-card').getBoundingClientRect();
+                const rows = [...document.querySelectorAll('#sgList .sg-row')];
+                return {
+                  hidden: document.getElementById('signupModal').hidden, bodyOpen: document.body.classList.contains('modal-open'),
+                  fields: ['sgNick','sgMainPos','sgSubPos','sgTier','sgChamps','sgComment'].filter(id => !!document.getElementById(id)).length,
+                  mainOpts: [...document.querySelectorAll('#sgMainPos option')].map(o => o.value).filter(Boolean),
+                  subOpts: [...document.querySelectorAll('#sgSubPos option')].map(o => o.value).filter(Boolean),
+                  btnLabels: [document.getElementById('sgSubmitBtn').textContent, document.getElementById('sgCancelBtn').textContent],
+                  rows: rows.length, count: document.getElementById('sgCount').textContent, meta: document.getElementById('sgMeta').textContent,
+                  srcs: rows.map(r => r.getAttribute('data-source')), badges: rows.map(r => (r.querySelector('.sg-src') || {}).textContent || ''),
+                  txt: document.getElementById('sgList').textContent.replace(/\\s+/g, ' ').trim(),
+                  card: {top: Math.round(card.top), bottom: Math.round(card.bottom), left: Math.round(card.left), right: Math.round(card.right)},
+                  ih: innerHeight, iw: innerWidth, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+                };
+            }""")
+            ok(not m0["hidden"] and m0["bodyOpen"] and m0["fields"] == 6, "'대회 참가 신청' 모달 열림 · 입력 6종(닉네임·주포지션·부포지션·티어·모스트 3챔프·한마디)")
+            ok(m0["mainOpts"] == ["탑", "정글", "미드", "원딜", "서폿"] and m0["subOpts"] == ["탑", "정글", "미드", "원딜", "서폿"], "주포지션·부포지션 선택지 탑/정글/미드/원딜/서폿")
+            ok(m0["btnLabels"] == ["신청 / 수정", "신청 취소"], "모달 버튼: '신청 / 수정' · '신청 취소'")
+            ok(m0["rows"] == 2 and m0["count"] == "2명" and "웹 1 · 디스코드 1" in m0["meta"], "실시간 신청 현황: 2명 · 웹 1 · 디스코드 1")
+            ok(m0["srcs"] == ["discord", "web"] and m0["badges"] == ["DISCORD", "WEB"], "출처 배지 DISCORD / WEB")
+            ok(all(x in m0["txt"] for x in ("정글", "디코신청자", "다이아몬드", "리신 · 카직스", "갱킹 각 봅니다", "원딜", "에메랄드", "카이사")), "현황 리스트: 포지션·티어·모스트·한마디 표시")
+            ok(m0["card"]["top"] >= 0 and m0["card"]["bottom"] <= m0["ih"] and m0["card"]["left"] >= 0 and m0["card"]["right"] <= m0["iw"] and m0["sw"] <= m0["cw"],
+               "1600×900 모달이 한 화면 안에 (%d..%d) · 가로 넘침 0" % (m0["card"]["top"], m0["card"]["bottom"]))
+            ok(len(emoji_hits(gpg)) == 0, "신청 모달 UI 이모지 0")
+
+            # 빈 닉네임 검증
+            gpg.click("#sgSubmitBtn"); gpg.wait_for_timeout(150)
+            ok("닉네임을 입력해 주세요." in gpg.evaluate("() => sgErr.textContent") and len(ft.calls) == 0, "빈 닉네임 제출 → 안내 · 요청 안 보냄")
+
+            # 신규 신청 → created · discordPosted false 메시지
+            gpg.fill("#sgNick", "테스트신청자"); gpg.select_option("#sgMainPos", "미드"); gpg.select_option("#sgSubPos", "서폿")
+            gpg.fill("#sgTier", "마스터"); gpg.fill("#sgChamps", "아리, 리신, 이즈리얼"); gpg.fill("#sgComment", "미드 주도권 확보")
+            gpg.click("#sgSubmitBtn")
+            gpg.wait_for_function("() => { const s = AUCTION_SIGNUP.state(); return s.data && s.data.entries.length === 3; }", timeout=5000)
+            gpg.wait_for_timeout(150)
+            g1 = gpg.evaluate("""() => {
+                const row = [...document.querySelectorAll('#sgList .sg-row')].find(r => r.textContent.indexOf('테스트신청자') >= 0);
+                return { msg: sgMsg.textContent, err: sgErr.textContent, count: sgCount.textContent, rows: document.querySelectorAll('#sgList .sg-row').length,
+                  mine: document.querySelectorAll('#sgList .sg-row.mine').length,
+                  rowTxt: row ? row.textContent.replace(/\\s+/g, ' ').trim() : '', rowSrc: row ? row.getAttribute('data-source') : '',
+                  badge: row ? (row.querySelector('.sg-src') || {}).textContent : '' };
+            }""")
+            s_body = [c[1] for c in ft.calls if c[0] == "signup"][-1]
+            ok(s_body == {"id": "current", "nickname": "테스트신청자", "mainPos": "미드", "subPos": "서폿", "tier": "마스터",
+                          "mostChamps": ["아리", "리신", "이즈리얼"], "comment": "미드 주도권 확보"},
+               "POST /tourney/signup 본문: id·nickname·mainPos·subPos·tier·mostChamps[3]·comment")
+            ok(g1["msg"] == "명단 등록 완료! (디스코드와 단일 명단 공유 — 이중 신청 불필요)" and g1["err"] == "", "신청 성공 메시지(디스코드 공유 단일 명단)")
+            ok(g1["rows"] == 3 and g1["count"] == "3명" and g1["rowTxt"].find("테스트신청자") >= 0 and "WEB" in g1["rowTxt"] and g1["rowSrc"] == "web" and g1["badge"] == "WEB" and g1["mine"] == 1,
+               "신청 후 현황 3명 · 새 행 WEB 배지 · 내 닉네임 강조")
+            ok(all(x in g1["rowTxt"] for x in ("미드", "마스터", "아리 · 리신 · 이즈리얼", "미드 주도권 확보")), "새 신청 행에 포지션·티어·모스트·한마디")
+
+            # 같은 닉네임 재신청 → 수정(upsert) 안내 · 인원 유지 · 티어 갱신
+            gpg.fill("#sgTier", "그랜드마스터"); gpg.click("#sgSubmitBtn")
+            gpg.wait_for_function("() => { const s = AUCTION_SIGNUP.state(); return s.msg && s.msg.indexOf('이미 등록된 닉네임') >= 0; }", timeout=5000)
+            gpg.wait_for_timeout(150)
+            g2 = gpg.evaluate("""() => ({ msg: sgMsg.textContent, count: sgCount.textContent, rows: document.querySelectorAll('#sgList .sg-row').length,
+                txt: sgList.textContent.replace(/\\s+/g, ' ') }) """)
+            ok("이미 등록된 닉네임" in g2["msg"] and "수정" in g2["msg"] and "명단 등록 완료!" in g2["msg"], "같은 닉네임 재신청 → 수정(upsert) 안내: %s" % g2["msg"])
+            ok(g2["rows"] == 3 and g2["count"] == "3명" and "그랜드마스터" in g2["txt"], "수정 시 인원 유지(3명) · 티어 갱신")
+            s_body2 = [c[1] for c in ft.calls if c[0] == "signup"][-1]
+            ok(s_body2["nickname"] == "테스트신청자" and s_body2["tier"] == "그랜드마스터", "수정 요청도 같은 /tourney/signup upsert")
+
+            # discordPosted true → 디스코드 자동 등록 메시지
+            ft.discord_posted = True
+            gpg.fill("#sgNick", "디코연동신청"); gpg.fill("#sgTier", "플래티넘"); gpg.fill("#sgChamps", "아리"); gpg.fill("#sgComment", "미드 주도권 확보")
+            gpg.click("#sgSubmitBtn")
+            gpg.wait_for_function("() => { const s = AUCTION_SIGNUP.state(); return s.data && s.data.entries.length === 4; }", timeout=5000)
+            gpg.wait_for_timeout(150)
+            ok("디스코드 채널에도 자동 등록됐어요!" in gpg.evaluate("() => sgMsg.textContent") and gpg.evaluate("() => sgCount.textContent") == "4명",
+               "discordPosted true → '디스코드 채널에도 자동 등록됐어요!' · 4명")
+            ft.discord_posted = False
+
+            # 검증: 모스트 챔프 4개 → 요청 안 보냄
+            n_call = len([c for c in ft.calls if c[0] == "signup"])
+            gpg.fill("#sgNick", "검증용닉"); gpg.fill("#sgChamps", "아리, 리신, 이즈리얼, 리븐"); gpg.click("#sgSubmitBtn"); gpg.wait_for_timeout(150)
+            ok("모스트 챔프는 최대 3개" in gpg.evaluate("() => sgErr.textContent") and len([c for c in ft.calls if c[0] == "signup"]) == n_call, "모스트 챔프 4개 → 최대 3개 안내 · 요청 안 보냄")
+
+            # 신청 취소 → 명단에서 제거 · 취소 요청 본문 확인
+            gpg.fill("#sgNick", "테스트신청자"); gpg.fill("#sgChamps", "아리"); gpg.click("#sgCancelBtn")
+            gpg.wait_for_function("() => { const s = AUCTION_SIGNUP.state(); return s.data && s.data.entries.length === 3; }", timeout=5000)
+            gpg.wait_for_timeout(150)
+            g3 = gpg.evaluate("""() => ({ msg: sgMsg.textContent, err: sgErr.textContent, count: sgCount.textContent, rows: document.querySelectorAll('#sgList .sg-row').length,
+                txt: sgList.textContent, del: [...document.querySelectorAll('#sgList .sg-row')].filter(r => r.textContent.indexOf('테스트신청자') >= 0).length }) """)
+            c_body = [c[1] for c in ft.calls if c[0] == "cancel"][-1]
+            ok(c_body == {"id": "current", "nickname": "테스트신청자"}, "POST /tourney/signup/cancel 본문: id·nickname")
+            ok("신청을 취소했어요." in g3["msg"] and g3["err"] == "" and g3["rows"] == 3 and g3["count"] == "3명" and g3["del"] == 0, "신청 취소 → 현황 3명 · 해당 행 제거")
+
+            # 없는 닉네임 취소 → 서버 오류 안내
+            gpg.fill("#sgNick", "없는사람"); gpg.click("#sgCancelBtn"); gpg.wait_for_timeout(350)
+            ok("신청 내역이 없어요" in gpg.evaluate("() => sgErr.textContent"), "등록 안 된 닉네임 취소 → 오류 안내")
+
+            # 마감(closed) 오류 안내
+            ft.open = False
+            gpg.fill("#sgNick", "마감테스트"); gpg.select_option("#sgMainPos", "탑"); gpg.click("#sgSubmitBtn"); gpg.wait_for_timeout(350)
+            ok("참가 신청을 받지 않아요" in gpg.evaluate("() => sgErr.textContent"), "마감된 대회 신청 → closed 오류 안내")
+            ft.open = True; gpg.click("#sgRefreshBtn"); gpg.wait_for_timeout(300)
+
+            # 모달 반응형: 1280×800 · 390×844
+            for vw, vh, label in ((1280, 800, "1280×800"), (390, 844, "390×844")):
+                gpg.set_viewport_size({"width": vw, "height": vh}); gpg.wait_for_timeout(250)
+                mf = gpg.evaluate("""() => { const card = document.querySelector('.modal-card').getBoundingClientRect();
+                    return { top: Math.round(card.top), bottom: Math.round(card.bottom), left: Math.round(card.left), right: Math.round(card.right),
+                      ih: innerHeight, iw: innerWidth, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; }""")
+                ok(mf["top"] >= 0 and mf["bottom"] <= mf["ih"] and mf["left"] >= 0 and mf["right"] <= mf["iw"] and mf["sw"] <= mf["cw"],
+                   "%s 모달이 화면 안에 · 가로 넘침 0" % label)
+            ok(len(emoji_hits(gpg)) == 0, "390 모달 UI 이모지 0")
+            gpg.set_viewport_size({"width": 1600, "height": 900}); gpg.wait_for_timeout(200)
+            gpg.click("#sgCloseBtn"); gpg.wait_for_timeout(200)
+            ok(gpg.evaluate("() => signupModal.hidden && !document.body.classList.contains('modal-open')"), "닫기 버튼 → 모달 닫힘 · 스크롤 잠금 해제")
+
+            # 진행자 '신청 명단 불러오기' 원클릭 → 선수 명단 자동 적재 + 완료 배지
+            gpg.click("#rosterLoadBtn")
+            gpg.wait_for_function("() => document.getElementById('rosterBadge').textContent.indexOf('불러오기 완료') >= 0", timeout=5000)
+            gpg.wait_for_timeout(200)
+            r1 = gpg.evaluate("""() => ({ badge: rosterBadge.textContent, hidden: rosterBadge.hidden, cls: rosterBadge.className,
+                value: playerList.value, lines: playerList.value.split('\\n').filter(Boolean),
+                parsed: parsePlayers(playerList.value), roster: AUCTION_SIGNUP.state().roster }) """)
+            ok(r1["badge"] == "3명 불러오기 완료 (웹 2 · 디스코드 1)" and r1["hidden"] is False and "roster-badge" in r1["cls"],
+               "배지: '3명 불러오기 완료 (웹 2 · 디스코드 1)'")
+            ok(r1["lines"][0] == "디코신청자,정글,다이아몬드,리신/카직스,갱킹 각 봅니다,탑" and r1["lines"][1] == "웹신청자,원딜,에메랄드,카이사",
+               "불러온 선수 명단 줄: 닉네임,포지션,티어,모스트/챔프,한마디,부포지션")
+            p0 = r1["parsed"][0] if r1["parsed"] else {}
+            p2 = r1["parsed"][2] if len(r1["parsed"]) > 2 else {}
+            ok(len(r1["parsed"]) == 3 and p0.get("name") == "디코신청자" and p0.get("pos") == "정글" and p0.get("subPos") == "탑" and p0.get("tier") == "다이아몬드"
+               and p0.get("champ") == "리신/카직스" and p0.get("comment") == "갱킹 각 봅니다", "적재된 매물: mainPos·subPos·tier·mostChamps·comment")
+            ok(p2.get("name") == "디코연동신청" and p2.get("pos") == "미드" and p2.get("subPos") == "서폿" and p2.get("tier") == "플래티넘" and p2.get("champ") == "아리" and p2.get("comment") == "미드 주도권 확보",
+               "웹 신청자 줄도 pos/subPos/tier/champ/comment 보존")
+            ok(r1["roster"] == {"count": 3, "web": 2, "discord": 1, "total": 3}, "로스터 상태: count 3 · web 2 · discord 1")
+
+            # 수동 편집 호환: 한 줄 삭제 + 수동 한 줄 추가 후 다시 불러오기 → 신청 명단 재적재 · 수동 줄 보존 · 중복 0
+            gpg.evaluate("""() => {
+                const lines = playerList.value.split('\\n').filter(Boolean).filter(l => l.indexOf('웹신청자') !== 0);
+                lines.push('수동추가,탑,플래티넘,아트록스,한줄');
+                playerList.value = lines.join('\\n');
+            }""")
+            gpg.click("#rosterLoadBtn")
+            gpg.wait_for_function("() => playerList.value.split('\\n').filter(Boolean).length === 4 && playerList.value.indexOf('웹신청자') >= 0", timeout=5000)
+            gpg.wait_for_timeout(150)
+            r2 = gpg.evaluate("""() => ({ lines: playerList.value.split('\\n').filter(Boolean), badge: rosterBadge.textContent }) """)
+            ok(len(r2["lines"]) == 4 and r2["lines"][3] == "수동추가,탑,플래티넘,아트록스,한줄" and len([l for l in r2["lines"] if l.startswith("웹신청자")]) == 1,
+               "수동 삭제한 신청자는 다시 적재 · 수동 추가 줄은 보존 · 중복 0 (4줄)")
+            ok(r2["badge"].startswith("3명 불러오기 완료"), "다시 불러오기 배지 유지")
+
+            # 불러온 선수 명단으로 방 생성 (로컬 데모 폴백) → 매물 스포트라이트에 3챔프·한마디·부포지션
+            gpg.fill("#roomName", "2-in-1 신청 테스트"); gpg.fill("#timerSec", "60"); gpg.fill("#teamList", "팀A,팀장A\n팀B,팀장B")
+            gpg.click("#createBtn")
+            gpg.wait_for_url("**room=**", timeout=12000); gpg.wait_for_timeout(600)
+            gr = gpg.evaluate("""() => { const s = AUCTION.state(); return { role: AUCTION.app().role, mode: AUCTION.app().mode,
+                players: s.players.map(p => ({name: p.name, pos: p.pos, tier: p.tier, champ: p.champ || '', comment: p.comment || '', subPos: p.subPos || ''})),
+                remain: document.getElementById('remainCount').textContent, cards: document.querySelectorAll('#teamBoard .team-card').length }; }""")
+            ok(gr["role"] == "host" and gr["mode"] == "local" and len(gr["players"]) == 4 and gr["remain"] == "4" and gr["cards"] == 2, "불러온 명단 그대로 방 생성 → 매물 4명(신청 3 + 수동 1)")
+            gp0 = gr["players"][0]
+            ok(gp0["name"] == "디코신청자" and gp0["pos"] == "정글" and gp0["subPos"] == "탑" and gp0["tier"] == "다이아몬드" and gp0["champ"] == "리신/카직스" and gp0["comment"] == "갱킹 각 봅니다", "방 매물에 pos·subPos·tier·mostChamps·comment 적재")
+            gpg.click("#startBtn")
+            wait_state(gpg, "s.status === 'live' && s.current && s.current.name === '디코신청자'")
+            gpg.wait_for_timeout(300)
+            sp = gpg.evaluate("""() => ({ name: document.getElementById('curName').textContent,
+                tags: document.querySelector('#stage .spot-tags').textContent.replace(/\\s+/g, ' ').trim(),
+                champs: [...document.querySelectorAll('#stage .spot-champ')].map(e => e.textContent.trim()),
+                imgs: document.querySelectorAll('#stage .spot-champ img').length,
+                quote: (document.querySelector('#stage .spot-quote') || {}).textContent || '' })""")
+            ok(sp["name"] == "디코신청자" and "정글" in sp["tags"] and "부 탑" in sp["tags"] and len(sp["champs"]) == 2 and sp["imgs"] == 2
+               and any("리신" in c for c in sp["champs"]) and any("카직스" in c for c in sp["champs"]) and "갱킹 각 봅니다" in sp["quote"],
+               "스포트라이트: 포지션·티어·부포지션·모스트 3챔프 아이콘 2개·한마디")
+            # 레이아웃: 1600×900 · 1280×800 한 화면 스크롤 0 · 390 가로 넘침 0
+            for vw, vh, label in ((1600, 900, "1600×900"), (1280, 800, "1280×800")):
+                gpg.set_viewport_size({"width": vw, "height": vh}); gpg.wait_for_timeout(280)
+                lf = gpg.evaluate("() => ({ sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })")
+                ok(lf["sh"] <= lf["ih"] + 2 and lf["sw"] <= lf["cw"], "%s 불러온 명단 방 화면 한 화면 · 스크롤 0" % label)
+            gpg.set_viewport_size({"width": 390, "height": 844}); gpg.wait_for_timeout(280)
+            ok(no_overflow(gpg), "390 불러온 명단 방 화면 가로 넘침 0")
+            ok(len(emoji_hits(gpg)) == 0, "불러온 명단 방 화면 이모지 0")
+            gpg.set_viewport_size({"width": 1600, "height": 900}); gpg.wait_for_timeout(200)
+            unexpected = [e for e in gerrs if "status of 404" not in e and "status of 409" not in e]
+            net4 = [e for e in gerrs if "status of 404" in e or "status of 409" in e]
+            ok(len(unexpected) == 0 and len(net4) == 2, "2-in-1 신청 시나리오 콘솔 오류 0 (의도한 404·409 응답 로그 2건만) %s" % gerrs[:4])
+            gpg.close(); ctx7.close()
+            # ── G2 오프라인/미연결 안내 (봇 API 가 text/plain 만 줄 때) ──
+            print("[G2] 오프라인/오류 안내")
+            ctx8 = b.new_context(viewport={"width": 1280, "height": 800})
+            fake_unready_api(ctx8)
+            g8errs = []
+            g8 = ctx8.new_page()
+            g8.on("pageerror", lambda e: g8errs.append("pageerror: " + str(e)))
+            g8.on("console", lambda m: g8errs.append("console: " + m.text) if m.type == "error" else None)
+            g8.goto(url, wait_until="domcontentloaded"); g8.wait_for_timeout(300)
+            g8.click("#signupOpenBtn"); g8.wait_for_timeout(400)
+            o1 = g8.evaluate("() => ({ list: sgList.textContent, count: sgCount.textContent, err: AUCTION_SIGNUP.state().err })")
+            ok("봇 API에 연결할 수 없어요" in o1["list"] and o1["count"] == "0명", "모달 현황 조회 오류 → 오프라인 안내")
+            g8.fill("#sgNick", "오프라인신청"); g8.select_option("#sgMainPos", "탑"); g8.click("#sgSubmitBtn"); g8.wait_for_timeout(400)
+            ok("봇 API에 연결할 수 없어요" in g8.evaluate("() => sgErr.textContent"), "오프라인 신청 → 연결 불가 안내 · 콘솔 오류 없음")
+            g8.click("#sgCloseBtn"); g8.wait_for_timeout(200)
+            g8.click("#rosterLoadBtn"); g8.wait_for_timeout(400)
+            ok("불러오지 못했어요" in g8.evaluate("() => rosterBadge.textContent") and g8.evaluate("() => !rosterBadge.hidden"), "오프라인 '신청 명단 불러오기' → 실패 배지 안내")
+            ok(len(g8errs) == 0, "오프라인 시나리오 콘솔 오류 0 %s" % g8errs[:3])
+            g8.close(); ctx8.close()
 
             b.close()
     finally:
