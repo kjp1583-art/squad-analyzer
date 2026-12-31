@@ -156,10 +156,76 @@ class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    # 밴픽 온라인 방 목 API(/__bp/banpick/* · /__bp/api/voice/channels) — 봇 서버 규칙을 그대로 흉내 낸다
+    bp_api = {"rooms": {}, "voice": {"ok": True, "channels": []}, "calls": 0, "seq": 0}
+
+    def _bp_send(self, code, obj):
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/__bp/api/voice/channels":
+            QuietHandler.bp_api["calls"] += 1
+            return self._bp_send(200, QuietHandler.bp_api["voice"])
+        if path.startswith("/__bp/banpick/room/"):
+            code = path.rsplit("/", 1)[-1].upper()
+            r = QuietHandler.bp_api["rooms"].get(code)
+            if not r:
+                return self._bp_send(404, {"ok": False, "code": "no_room"})
+            return self._bp_send(200, dict(r["pub"]))
+        return super().do_GET()
+
     def do_POST(self):
         ln = int(self.headers.get("Content-Length", 0) or 0)
         raw = self.rfile.read(ln) if ln else b""
-        if self.path.split("?")[0] != "/__bp_commentary":
+        path = self.path.split("?")[0]
+        if path.startswith("/__bp/banpick/room"):
+            try:
+                b = json.loads(raw.decode("utf-8") or "{}")
+            except Exception:
+                b = {}
+            rooms = QuietHandler.bp_api["rooms"]
+            if path == "/__bp/banpick/room":
+                QuietHandler.bp_api["seq"] += 1
+                code = "TST%03d" % QuietHandler.bp_api["seq"]
+                room = {"code": code, "hostKey": "H" + code, "blueKey": "B" + code, "redKey": "R" + code,
+                        "pub": {"ok": True, "roomId": code, "ver": 0, "enc": b.get("enc", ""), "pending": b.get("pending", ""),
+                                "ti": int(b.get("ti") or 0), "kind": b.get("kind", "ban"), "side": b.get("side", "blue"),
+                                "started": False, "updatedAt": int(time.time() * 1000)}}
+                rooms[code] = room
+                out = dict(room["pub"])
+                out.update({"hostKey": room["hostKey"], "blueKey": room["blueKey"], "redKey": room["redKey"]})
+                return self._bp_send(200, out)
+            if path.endswith("/state"):
+                code = path.split("/")[-2].upper()
+                r = rooms.get(code)
+                if not r:
+                    return self._bp_send(404, {"ok": False, "code": "no_room"})
+                key = b.get("key") or ""
+                role = "host" if key == r["hostKey"] else ("blue" if key == r["blueKey"] else ("red" if key == r["redKey"] else ""))
+                if not role:
+                    return self._bp_send(403, {"ok": False, "code": "bad_key"})
+                pub = r["pub"]
+                ti = int(b.get("ti") or 0)
+                if role in ("blue", "red"):
+                    if ti < pub["ti"]:
+                        return self._bp_send(409, {"ok": False, "code": "stale_turn", "state": dict(pub)})
+                    if pub["kind"] in ("ban", "pick") and pub["side"] in ("blue", "red") and pub["side"] != role:
+                        return self._bp_send(403, {"ok": False, "code": "not_your_turn", "state": dict(pub)})
+                pub.update({"enc": b.get("enc", ""), "pending": b.get("pending", ""), "ti": ti, "kind": b.get("kind", ""), "side": b.get("side", "")})
+                pub["ver"] += 1
+                pub["started"] = True
+                pub["updatedAt"] = int(time.time() * 1000)
+                out = dict(pub)
+                out["role"] = role
+                return self._bp_send(200, out)
+            return self._bp_send(404, {"ok": False, "code": "not_found"})
+        if path != "/__bp_commentary":
             self.send_error(404)
             return
         QuietHandler.commentary_reqs.append({
@@ -446,7 +512,7 @@ def place_and_wait_turn(pg, cid, timeout=2500):
 
 def main():
     srv, base = serve()
-    url = base + PAGE
+    url = base + PAGE + "?demo=1"     # 기본 진입은 방 만들기(로비) — 테스트는 로컬 보드로 바로 진입
     net = ddragon_reachable()
     try:
         with sync_playwright() as p:
@@ -476,7 +542,7 @@ def main():
             ok(a["n"] == 173, "챔피언 173명이 그리드에 뜬다 (%d)" % a["n"])
             ok(re.match(r"^패치 \d+\.\d+\.\d+$", a["patch"]) is not None, "패치 칩: %s" % a["patch"])
             ok(a["boHidden"] and a["soHidden"], "일반 모드 첫 화면에는 시리즈 선택·시리즈 초기화가 숨는다")
-            ok(abs(a["bw"] - 236) < 1 and abs(a["rw"] - 236) < 1 and a["cw"] > 500, "1280 3열: 블루 %.0f · 가운데 %.0f · 레드 %.0f" % (a["bw"], a["cw"], a["rw"]))
+            ok(abs(a["bw"] - 268) < 1 and abs(a["rw"] - 268) < 1 and a["cw"] > 500, "1280 3열: 블루 %.0f · 가운데 %.0f · 레드 %.0f (양옆 확장 · 가운데 축소)" % (a["bw"], a["cw"], a["rw"]))
             ok(a["blueR"] <= a["cL"] and a["cR"] <= a["redL"], "블루 → 챔피언 그리드 → 레드 순서로 나란히")
             ok(no_overflow(pg), "1280 가로 넘침 0")
             ok(a["h"] <= 920, "1280×900 한 화면에 들어온다 (높이 %d)" % a["h"])
@@ -904,44 +970,46 @@ def main():
               cols: getComputedStyle(document.querySelector('#champGrid')).gridTemplateColumns.split(' ').length,
               noBan: !document.querySelector('#noBanBtn').hidden,
               confirmDisabled: document.querySelector('#confirmBtn').disabled,
-              selName: document.querySelector('#selName').textContent,
+              topPreview: !!document.querySelector('#selBar'),
             })""")
             ok(l0["turn"] == "blue" and l0["cap"] == "BLUE TEAM · BAN 01" and "블루팀 1밴 차례" in l0["now"], "턴 표시줄 캡션·현재 턴 (%s / %s)" % (l0["cap"], l0["now"]))
             ok(l0["badge"] == "표준", "규칙 배지 표준")
             ok(l0["cells"] == 20 and l0["groups"] == ["BAN 1", "PICK 1", "BAN 2", "PICK 2"], "타임라인 20칸 · BAN 1/PICK 1/BAN 2/PICK 2 그룹")
             ok(l0["cur"] == ["0"] and l0["tlW"] >= l0["vw"] - 1, "첫 턴 칸 강조 · 타임라인 풀폭 (%dpx)" % l0["tlW"])
             ok(l0["cols"] == 10, "데스크톱 챔피언 그리드 10열 (%d)" % l0["cols"])
-            ok(l0["noBan"] and l0["confirmDisabled"] and l0["selName"] == "선택 대기", "밴 턴: '밴 없음' 노출 · 확정 버튼 비활성")
+            ok(l0["noBan"] and l0["confirmDisabled"] and not l0["topPreview"], "밴 턴: '밴 없음' 노출 · 확정 버튼 비활성 · 상단 SELECTED CHAMPION 프리뷰 배너 없음")
 
             # 호버는 카드 스타일 + 미리보기 리액션만 — 대기/확정 상태를 만들지 않는다
             pg.hover('#champGrid .champ[data-champ="Aatrox"]')
             pg.wait_for_timeout(120)
-            lh = pg.evaluate("""() => ({ name: document.querySelector('#selName').textContent,
+            lh = pg.evaluate("""() => ({ slotPend: document.querySelectorAll('.slot.pending').length,
               btn: document.querySelector('#confirmBtn').textContent, dis: document.querySelector('#confirmBtn').disabled,
-              has: document.querySelector('#selIco').classList.contains('has'), pending: BANPICK.state().pending,
+              pending: BANPICK.state().pending,
               tr: getComputedStyle(document.querySelector('#champGrid .champ[data-champ="Aatrox"]')).transform,
               sh: getComputedStyle(document.querySelector('#champGrid .champ[data-champ="Aatrox"]')).boxShadow,
               rad: getComputedStyle(document.querySelector('#champGrid .champ[data-champ="Aatrox"] .cface')).borderTopLeftRadius })""")
-            ok(lh["name"] == "선택 대기" and lh["dis"] and lh["btn"] == "챔피언을 선택하세요" and not lh["has"] and lh["pending"] is None,
+            ok(lh["slotPend"] == 0 and lh["dis"] and lh["btn"] == "챔피언을 선택하세요" and lh["pending"] is None,
                "호버는 카드 강조만 — 호버로는 대기/확정되지 않는다 (확정 버튼 비활성 '%s')" % lh["btn"])
             ok(lh["tr"] != "none" and "242, 210, 122" in lh["sh"] and lh["rad"] == "7px", "챔피언 카드 호버 — 골드 이중 림 + 마이크로 리프트 + 둥근 카드 (%s / %s)" % (lh["tr"], lh["rad"]))
 
             # 1단계 — 챔피언 클릭 → pending (턴은 아직 넘어가지 않는다)
             select_champ(pg, "Aatrox")
             pg.wait_for_timeout(120)
-            l1 = pg.evaluate("""() => ({ name: document.querySelector('#selName').textContent,
-              btn: document.querySelector('#confirmBtn').textContent, dis: document.querySelector('#confirmBtn').disabled,
-              has: document.querySelector('#selIco').classList.contains('has'), pending: BANPICK.state().pending,
+            l1 = pg.evaluate("""() => { const s = document.querySelector('.slot.ban[data-side="blue"][data-idx="0"]'); return { btn: document.querySelector('#confirmBtn').textContent, dis: document.querySelector('#confirmBtn').disabled,
+              pending: BANPICK.state().pending,
               bans: document.querySelectorAll('.slot.ban.filled').length, turn: document.querySelector('#app').dataset.turn,
               tilePending: !!document.querySelector('#champGrid .champ[data-champ="Aatrox"]').classList.contains('pending'),
-              icoW: Math.round(document.querySelector('#selIco').getBoundingClientRect().width),
+              slotPend: s.classList.contains('pending'), slotSrc: (s.querySelector('img').getAttribute('src') || ''),
+              anim: getComputedStyle(s).animationName, imgAnim: getComputedStyle(s.querySelector('img')).animationName,
+              topPreview: !!document.querySelector('#selBar'),
               barKind: document.querySelector('#confirmBar').dataset.kind,
               cancelShown: !document.querySelector('#cancelSelBtn').hidden,
-              cutHidden: document.querySelector('#cutin').hidden })""")
-            ok(l1["name"] == "아트록스" and l1["btn"] == "아트록스 밴하기" and not l1["dis"] and l1["has"] and l1["pending"] == "Aatrox"
-               and l1["bans"] == 0 and l1["turn"] == "blue" and l1["tilePending"] and l1["barKind"] == "ban" and l1["cancelShown"] and l1["cutHidden"],
-               "1단계 — 챔피언 클릭 → 대기(pending) 초상화·이름 미리보기 + '<챔피언> 밴하기' 활성 · 아직 밴 확정/턴 전환/컷인 없음 (%s / %s)" % (l1["name"], l1["btn"]))
-            ok(l1["icoW"] >= 50, "대기 프리뷰 초상화 크게 표시 (%dpx)" % l1["icoW"])
+              cutHidden: document.querySelector('#cutin').hidden }; }""")
+            ok(l1["btn"] == "아트록스 밴하기" and not l1["dis"] and l1["pending"] == "Aatrox"
+               and l1["bans"] == 0 and l1["turn"] == "blue" and l1["tilePending"] and l1["barKind"] == "ban" and l1["cancelShown"] and l1["cutHidden"]
+               and l1["slotPend"] and "Aatrox.png" in l1["slotSrc"] and not l1["topPreview"],
+               "1단계 — 챔피언 클릭 → 블루 1밴 슬롯에 대기(pending) 초상화 표시 + '<챔피언> 밴하기' 활성 · 아직 밴 확정/턴 전환/컷인 없음 (%s)" % l1["btn"])
+            ok(l1["anim"] != "none" and l1["imgAnim"] != "none", "대기 슬롯 깜빡임 애니메이션 — 밴 슬롯 %s · 초상화 %s" % (l1["anim"], l1["imgAnim"]))
             pg.click("#confirmBtn")
             pg.wait_for_timeout(100)
             ok(pg.evaluate("() => BANPICK.state().sets[0].bans.blue[0]") == "Aatrox", "2단계 — 확정 버튼으로 밴 확정")
@@ -1041,7 +1109,7 @@ def main():
               bgm: (() => { const r = document.querySelector('#bgmBar').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom), getComputedStyle(document.querySelector('#bgmName')).display, getComputedStyle(document.querySelector('#bgmVol')).display]; })(),
             })""")
             ok(m0["sw"] <= m0["cw"] and m0["sh"] <= 802, "1280×800 한 화면 · 가로 넘침 0 (높이 %d)" % m0["sh"])
-            ok(m0["cols"] >= 10 and m0["bw"] == 236, "1280 그리드 10열 · 팀 패널 236 (%d열/%dpx)" % (m0["cols"], m0["bw"]))
+            ok(m0["cols"] >= 10 and m0["bw"] == 268, "1280 그리드 10열 · 팀 패널 268 (%d열/%dpx)" % (m0["cols"], m0["bw"]))
             ok(all(0 <= c[0] and c[1] <= 1280 and c[3] <= 60 for c in m0["ctrls"]), "헤더 제어(BGM·중계·연출·일시정지·무르기·초기화·공유)가 화면 안에 노출")
             ok(m0["bgm"][0] >= 0 and m0["bgm"][1] <= 1280 and m0["bgm"][2] >= 0 and m0["bgm"][3] <= 46 and m0["bgm"][4] != "none" and m0["bgm"][5] != "none", "1280×800 BGM 바(곡명·볼륨 포함) 화면 안에 노출")
             shot(pg, "07_board_initial_1280x800.png")
@@ -2262,7 +2330,7 @@ def main():
                 ok(old_col not in html_src, "구 네온 색상 제거 — '%s' 0건" % old_col)
             for need in ("--gold:#d4af37", "--blue:#2a7be4", "--red:#d94646", "#6fb6ff", "#ff8a65",
                          "cutin-doors", "sealSlam", "plateUp", "banWipe", "pickZoom", "shimmerSweep",
-                         "LIVE COMMENTARY", "SELECTED CHAMPION", "BLUE TEAM", "RED TEAM"):
+                         "LIVE COMMENTARY", "BLUE TEAM", "RED TEAM"):
                 ok(need in html_src, "SQUAD.GG 오리지널 아트 요소 존재 — '%s'" % need)
 
             ctxu = new_ctx(b, viewport={"width": 1600, "height": 900})
@@ -2699,14 +2767,14 @@ def main():
             play_set(pgw, 6)
             pgw.wait_for_timeout(120)
             mid_w = pgw.evaluate("() => ({now: document.querySelector('#turnNow').textContent.trim(), active: [...document.querySelectorAll('.slot.pick.active')].map(s => s.dataset.side + ':' + s.dataset.idx), cap: document.querySelector('#turnCap').textContent})")
-            ok("블루팀 1픽 차례 · 탑 자리" in mid_w["now"] and mid_w["active"] == ["blue:0"] and mid_w["cap"] == "BLUE TEAM · PICK 01",
-               "픽 진행 중 턴 표시에 차례·라인 자리 병기 + 해당 라인 슬롯 하이라이트 (%s / %s)" % (mid_w["now"], mid_w["active"]))
+            ok(mid_w["now"] == "블루팀 1픽 차례" and "자리" not in mid_w["now"] and mid_w["active"] == ["blue:0"] and mid_w["cap"] == "BLUE TEAM · PICK 01",
+               "픽 진행 중 턴 표시 — '· OO 자리' 접미사 제거('블루팀 1픽 차례') + 해당 라인 슬롯 하이라이트 (%s / %s)" % (mid_w["now"], mid_w["active"]))
             play_set(pgw, 14)
             pgw.wait_for_timeout(250)
             sw = pgw.evaluate("""() => ({
               phase: BANPICK.placement.phase(), phLabel: document.querySelector('#phaseLabel').textContent,
               now: document.querySelector('#turnNow').textContent.trim(), swapHidden: document.querySelector('#swapBar').hidden,
-              selHidden: document.querySelector('#selBar').hidden, banner: BANPICK.placement.banner(),
+              topPreview: !!document.querySelector('#selBar'), banner: BANPICK.placement.banner(), guideSteps: document.querySelectorAll('#swapBar .sw-steps li').length, guideTitle: (document.querySelector('#swapBar .sw-title') || {}).textContent || '',
               blueBtn: document.querySelector('#swapDoneBlue').textContent, redBtn: document.querySelector('#swapDoneRed').textContent,
               allBtn: document.querySelector('#swapDoneAll').textContent,
               resHidden: document.querySelector('#resultCard').hidden,
@@ -2716,8 +2784,10 @@ def main():
               laneB: BANPICK.placement.lane('blue'), laneR: BANPICK.placement.lane('red'),
               sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
             })""")
-            ok(sw["phase"] == "swap" and sw["phLabel"] == "최종 배치" and sw["now"] == "챔피언을 선수 위치로 배치하세요" and not sw["swapHidden"] and sw["selHidden"] and sw["resHidden"],
-               "20턴 완료 후 스왑 단계 진입 — '최종 배치' · 스왑 바 표시 · 선택 바 숨김 · 최종 리포트는 확정 전 숨김")
+            ok(sw["phase"] == "swap" and sw["phLabel"] == "최종 배치" and sw["now"] == "챔피언을 선수 위치로 배치하세요" and not sw["swapHidden"] and not sw["topPreview"] and sw["resHidden"],
+               "20턴 완료 후 스왑 단계 진입 — '최종 배치' · 스왑 안내 카드 표시 · 상단 프리뷰 없음 · 최종 리포트는 확정 전 숨김")
+            ok(sw["guideTitle"] == "최종 포지션 배치 · 챔피언 스왑" and sw["guideSteps"] == 2,
+               "스왑 단계 안내 카드 — 제목·2단계 안내 문구 표시 (%s / %d단계)" % (sw["guideTitle"], sw["guideSteps"]))
             ok(sw["banner"] == "밴픽 종료 · 챔피언을 선수 위치로 드래그해 배치한 뒤 완료를 눌러 주세요" and sw["blueBtn"] == "블루 배치 완료" and sw["redBtn"] == "레드 배치 완료" and sw["allBtn"] == "전체 배치 완료",
                "스왑 안내 배너 · 블루/레드 배치 완료 · 전체 배치 완료 버튼 문구")
             ok(sw["drag"] == ["true"] * 5 and sw["laneB"] == [0, 1, 2, 3, 4] and sw["laneR"] == [0, 1, 2, 3, 4],
@@ -3248,30 +3318,32 @@ def main():
               return { barHidden: bar.hidden, top: Math.round(br.top), bottom: Math.round(br.bottom), left: Math.round(br.left), right: Math.round(br.right),
                 gridBottom: Math.round(gr.bottom), poolW: Math.round(pr.width), vw: window.innerWidth, vh: window.innerHeight,
                 btnText: btn.textContent, btnDis: btn.disabled, btnH: Math.round(btn.getBoundingClientRect().height), btnW: Math.round(btn.getBoundingClientRect().width),
-                selName: document.querySelector('#selName').textContent, cancelHidden: document.querySelector('#cancelSelBtn').hidden,
+                topPreview: !!document.querySelector('#selBar'), slotPend: document.querySelectorAll('.slot.pending').length,
+                cancelHidden: document.querySelector('#cancelSelBtn').hidden,
                 pending: BANPICK.state().pending, cutHidden: document.querySelector('#cutin').hidden, sh: document.documentElement.scrollHeight }; }""")
             ok(not z0["barHidden"] and z0["top"] >= z0["gridBottom"] - 1 and z0["bottom"] <= z0["vh"] and z0["left"] >= 0 and z0["right"] <= z0["vw"] and z0["sh"] <= 902,
                "확정 바 — 챔피언 그리드 하단 고정 · 1600×900 한 화면 (%d~%d / 그리드 하단 %d)" % (z0["top"], z0["bottom"], z0["gridBottom"]))
-            ok(z0["btnText"] == "챔피언을 선택하세요" and z0["btnDis"] and z0["btnH"] >= 44 and z0["btnW"] >= z0["poolW"] * 0.75 and z0["selName"] == "선택 대기" and z0["cancelHidden"] and z0["pending"] is None,
+            ok(z0["btnText"] == "챔피언을 선택하세요" and z0["btnDis"] and z0["btnH"] >= 44 and z0["btnW"] >= z0["poolW"] * 0.75 and not z0["topPreview"] and z0["slotPend"] == 0 and z0["cancelHidden"] and z0["pending"] is None,
                "미선택 — 하단 커다란 확정 버튼 비활성 '챔피언을 선택하세요' (%d×%dpx · 폭 %d/%d)" % (z0["btnW"], z0["btnH"], z0["btnW"], z0["poolW"]))
 
             # Z-1 챔피언 1회 클릭 — 아직 확정되지 않고 pending 초상화 + 활성 확정 버튼
             select_champ(pgz, "Gwen")
             pgz.wait_for_timeout(160)
             z1 = pgz.evaluate("""() => { const btn = document.querySelector('#confirmBtn'), bar = document.querySelector('#confirmBar');
-              const cs = getComputedStyle(btn), ico = document.querySelector('#selIco').getBoundingClientRect();
+              const cs = getComputedStyle(btn), sl = document.querySelector('.slot.ban[data-side="blue"][data-idx="0"]');
               return { pending: BANPICK.state().pending, bans: document.querySelectorAll('.slot.ban.filled').length, turn: document.querySelector('#app').dataset.turn,
-                name: document.querySelector('#selName').textContent, has: document.querySelector('#selIco').classList.contains('has'), icoW: Math.round(ico.width),
+                slotPend: sl.classList.contains('pending'), slotSrc: (sl.querySelector('img').getAttribute('src') || ''),
+                slotAnim: getComputedStyle(sl).animationName, imgAnim: getComputedStyle(sl.querySelector('img')).animationName,
                 btnText: btn.textContent, btnDis: btn.disabled, btnKind: btn.dataset.kind, barKind: bar.dataset.kind, bg: cs.backgroundImage,
-                selKind: document.querySelector('#selBar').dataset.kind, cancelShown: !document.querySelector('#cancelSelBtn').hidden,
+                selKind: bar.dataset.kind, cancelShown: !document.querySelector('#cancelSelBtn').hidden,
                 tilePending: [...document.querySelectorAll('#champGrid .champ.pending')].map(e => e.dataset.champ),
-                cutHidden: document.querySelector('#cutin').hidden, lastSfx: BANPICK.sfx.lastCustom(), selCls: document.querySelector('#selBar').className }; }""")
+                cutHidden: document.querySelector('#cutin').hidden, lastSfx: BANPICK.sfx.lastCustom(), selCls: sl.className }; }""")
             ok(z1["pending"] == "Gwen" and z1["bans"] == 0 and z1["turn"] == "blue" and z1["cutHidden"] and z1["lastSfx"] is None,
                "1단계 — 챔피언 1회 클릭은 확정이 아니다 (턴 유지 · 밴 0 · 컷인 없음 · 효과음 0)")
-            ok(z1["name"] == "그웬" and z1["has"] and z1["icoW"] >= 50 and z1["tilePending"] == ["Gwen"],
-               "1단계 — 클릭한 챔피언 초상화·이름 크게 등장 · 카드 골드/크림슨 하이라이트 (%s · 아이콘 %dpx)" % (z1["name"], z1["icoW"]))
+            ok(z1["slotPend"] and "Gwen.png" in z1["slotSrc"] and z1["slotAnim"] != "none" and z1["imgAnim"] != "none" and z1["tilePending"] == ["Gwen"],
+               "1단계 — 블루 1밴 슬롯에 그웬 초상화가 깜빡이며 대기(%s / %s / %s) · 카드 골드·크림슨 하이라이트" % (z1["slotAnim"], z1["imgAnim"], z1["tilePending"]))
             ok(not z1["btnDis"] and z1["btnText"] == "그웬 밴하기" and z1["btnKind"] == "ban" and z1["barKind"] == "ban" and z1["selKind"] == "ban"
-               and "217, 70, 70" in z1["bg"] and z1["cancelShown"] and "has-sel" in z1["selCls"],
+               and "217, 70, 70" in z1["bg"] and z1["cancelShown"] and "pending" in z1["selCls"],
                "1단계 — 하단 확정 버튼 활성 '그웬 밴하기' · BAN 크림슨 톤 (%s · %s)" % (z1["btnText"], z1["bg"][:46]))
             shot(pgz, "pending_confirm_1600.png")
 
@@ -3279,19 +3351,21 @@ def main():
             select_champ(pgz, "Darius")
             pgz.wait_for_timeout(140)
             z2 = pgz.evaluate("""() => ({ pending: BANPICK.state().pending, bans: document.querySelectorAll('.slot.ban.filled').length,
-              name: document.querySelector('#selName').textContent, btnText: document.querySelector('#confirmBtn').textContent,
+              slotPend: document.querySelectorAll('.slot.pending').length, slotSrc: (document.querySelector('.slot.ban[data-side="blue"][data-idx="0"] img').getAttribute('src') || ''),
+              btnText: document.querySelector('#confirmBtn').textContent,
               tilePending: [...document.querySelectorAll('#champGrid .champ.pending')].map(e => e.dataset.champ) })""")
-            ok(z2["pending"] == "Darius" and z2["name"] == "다리우스" and z2["btnText"] == "다리우스 밴하기" and z2["tilePending"] == ["Darius"] and z2["bans"] == 0,
+            ok(z2["pending"] == "Darius" and z2["slotPend"] == 1 and "Darius.png" in z2["slotSrc"] and z2["btnText"] == "다리우스 밴하기" and z2["tilePending"] == ["Darius"] and z2["bans"] == 0,
                "다른 챔피언 클릭 → 미리보기·확정 버튼 문구가 새 챔피언으로 교체 (하이라이트 1칸만 · %s)" % z2["tilePending"])
 
             # Z-3 선택 취소 버튼 → 대기 해제
             pgz.click("#cancelSelBtn")
             pgz.wait_for_timeout(120)
-            z3 = pgz.evaluate("""() => ({ pending: BANPICK.state().pending, name: document.querySelector('#selName').textContent,
+            z3 = pgz.evaluate("""() => ({ pending: BANPICK.state().pending, slotPend: document.querySelectorAll('.slot.pending').length,
+              slotSrc: (document.querySelector('.slot.ban[data-side="blue"][data-idx="0"] img').getAttribute('src') || ''),
               btnText: document.querySelector('#confirmBtn').textContent, dis: document.querySelector('#confirmBtn').disabled,
               pendingTiles: document.querySelectorAll('#champGrid .champ.pending').length, cancelHidden: document.querySelector('#cancelSelBtn').hidden })""")
-            ok(z3["pending"] is None and z3["name"] == "선택 대기" and z3["btnText"] == "챔피언을 선택하세요" and z3["dis"] and z3["pendingTiles"] == 0 and z3["cancelHidden"],
-               "선택 취소 — 대기 해제 · 확정 버튼 비활성 복귀")
+            ok(z3["pending"] is None and z3["slotPend"] == 0 and z3["slotSrc"] == "" and z3["btnText"] == "챔피언을 선택하세요" and z3["dis"] and z3["pendingTiles"] == 0 and z3["cancelHidden"],
+               "선택 취소 — 슬롯 대기 초상화 즉시 제거 · 확정 버튼 비활성 복귀")
 
             # Z-4 같은 챔피언 다시 클릭 = 선택 해제 토글
             select_champ(pgz, "Gwen")
@@ -3357,10 +3431,13 @@ def main():
                "PICK 턴 미선택 — 픽 확정 바 · 파란 팀 톤 · '챔피언을 선택하세요' 비활성 (%s)" % zp0["cap"])
             select_champ(pgz, "Viego")
             pgz.wait_for_timeout(140)
-            zp1 = pgz.evaluate("""() => { const b = document.querySelector('#confirmBtn'); return { pending: BANPICK.state().pending, name: document.querySelector('#selName').textContent,
+            zp1 = pgz.evaluate("""() => { const b = document.querySelector('#confirmBtn'), sl = document.querySelector('.slot.pick[data-side="blue"][data-idx="0"]'); return { pending: BANPICK.state().pending,
+              slotPend: sl.classList.contains('pending'), slotSrc: (sl.querySelector('.pico img').getAttribute('src') || ''), splash: (sl.querySelector('.psplash img').getAttribute('src') || ''),
+              splashAnim: getComputedStyle(sl.querySelector('.psplash img')).animationName, slotAnim: getComputedStyle(sl).animationName,
               btnText: b.textContent, dis: b.disabled, bg: getComputedStyle(b).backgroundImage, barKind: document.querySelector('#confirmBar').dataset.kind,
-              selSide: document.querySelector('#selBar').dataset.side, selKind: document.querySelector('#selBar').dataset.kind, lastSfx: BANPICK.sfx.lastCustom() }; }""")
-            ok(zp1["pending"] == "Viego" and zp1["name"] == "비에고" and not zp1["dis"] and zp1["btnText"] == "비에고 픽하기"
+              selSide: document.querySelector('#confirmBar').dataset.side, selKind: document.querySelector('#confirmBar').dataset.kind, lastSfx: BANPICK.sfx.lastCustom() }; }""")
+            ok(zp1["pending"] == "Viego" and zp1["slotPend"] and "Viego.png" in zp1["slotSrc"] and "splash/Viego_0.jpg" in zp1["splash"] and zp1["splashAnim"] != "none" and zp1["slotAnim"] != "none"
+               and not zp1["dis"] and zp1["btnText"] == "비에고 픽하기"
                and zp1["barKind"] == "pick" and zp1["selKind"] == "pick" and zp1["selSide"] == "blue" and "42, 123, 228" in zp1["bg"]
                and zp1["lastSfx"]["kind"] == "ban",
                "PICK 턴 — 선택 후 '비에고 픽하기' 활성 · 팀 색(블루 사파이어) 톤 · 아직 확정 전 (%s)" % zp1["btnText"])
@@ -3441,7 +3518,8 @@ def main():
                   fb: iEl ? iEl.classList.contains('bb-fallback') : false,
                   l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom),
                   w: Math.round(r.width), h: Math.round(r.height),
-                  objFit: iEl ? getComputedStyle(iEl).objectFit : '', objPos: iEl ? getComputedStyle(iEl).objectPosition : '' };
+                  objFit: iEl ? getComputedStyle(iEl).objectFit : '', objPos: iEl ? getComputedStyle(iEl).objectPosition : '',
+                  inlinePos: iEl ? iEl.style.objectPosition : '' };
               };
               const blue = [...document.querySelectorAll('#resCols .rl-side.blue')].map((el, i) => sel(el, 'blue', i));
               const red = [...document.querySelectorAll('#resCols .rl-side.red')].map((el, i) => sel(el, 'red', i));
@@ -3477,8 +3555,11 @@ def main():
             ok(all(b["src"] == b["wantSrc"] for b in aa["blue"] + aa["red"])
                and all("/cdn/img/champion/splash/" in b["src"] and b["src"].endswith("_0.jpg") for b in aa["blue"] + aa["red"]),
                "배경 = 챔피언 풀-와이드 스플래시 URL 10장 (splash/{ChampId}_0.jpg)")
-            ok(all(b["objFit"] == "cover" and b["objPos"].startswith("50% 20%") for b in aa["blue"] + aa["red"]),
-               "스플래시 object-fit: cover · object-position: 50%% 20%% (%s)" % aa["blue"][0]["objPos"])
+            import re as _re
+            _posok = all(b["objFit"] == "cover" and _re.match(r"^50% \d+(\.\d+)?%$", b["objPos"]) and b["inlinePos"].startswith("50% ") for b in aa["blue"] + aa["red"])
+            _ys = [b["objPos"] for b in aa["blue"] + aa["red"]]
+            ok(_posok and len(set(_ys)) >= 2,
+               "스플래시 object-fit: cover · 챔피언별 얼굴 초점(object-position) 맵 적용 — 일괄 20%% 아님 (%s)" % sorted(set(_ys))[:6])
             ok(all(b["nickFs"] >= 30 and b["nickFs"] >= b["champFs"] * 2.5 for b in aa["blue"] + aa["red"]),
                "닉네임 타이포가 챔피언명보다 압도적으로 큼 (닉네임 %.0fpx vs 챔피언 %.0fpx)" % (aa["blue"][0]["nickFs"], aa["blue"][0]["champFs"]))
             ok(all(110 <= b["h"] <= 135 for b in aa["blue"] + aa["red"]),
@@ -3616,6 +3697,201 @@ def main():
             shot(pgam, "aa_02_final_banner_mobile_390.png")
             pgam.close(); ctxAAm.close()
             ctxAA.close()
+
+            # ── AB 신규: 로비 기본 진입 · 시간초과 자동 확정 · 스왑 안내 · 디스코드 로스터 · 온라인 방 동기화 ──
+            print("[AB] 로비 기본 진입 · 타임오버 · 스왑 안내 · 디스코드 로스터 · 온라인 방 동기화")
+            def nl_ctx(w=1600, h=900, extra=""):
+                c2 = b.new_context(viewport={"width": w, "height": h})
+                c2.add_init_script(COMMENTARY_INIT + "localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0'); window.BANPICK_API_URL = location.origin + '/__bp';" + extra)
+                return c2
+
+            # AB-1 기본 진입 → 방 만들기(로비) 먼저 · ?demo=1 은 보드 직행
+            c_ab = nl_ctx()
+            pgb0 = c_ab.new_page(); ab_errs = []
+            pgb0.on("pageerror", lambda e: ab_errs.append(str(e)))
+            pgb0.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pgb0.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgb0.wait_for_timeout(300)
+            ab0 = pgb0.evaluate("() => ({ lobbyOpen: !document.querySelector('#lobby').hidden, createBtn: !!document.querySelector('#onlineCreateBtn'), onlineTxt: document.querySelector('#onlineCreateBtn').textContent, localTxt: document.querySelector('#lobbyStart').textContent, demo: !!BANPICK.net.state().code, title: document.querySelector('.lb-card h3').textContent })")
+            ok(ab0["lobbyOpen"] and ab0["createBtn"] and "온라인 방 만들기" in ab0["onlineTxt"] and "로컬" in ab0["localTxt"] and "새 방 만들기" in ab0["title"],
+               "기본 진입(파라미터 없음) — 밴픽 보드가 아니라 '방 만들기' 로비가 먼저 뜬다 (온라인 방 만들기 / 혼자 연습·로컬 모드)")
+            ok(len(ab_errs) == 0, "로비 첫 진입 콘솔 오류 0 %s" % ab_errs[:2])
+            # 로컬 모드 버튼 → 로비 닫힘
+            pgb0.click("#lobbyStart")
+            pgb0.wait_for_timeout(200)
+            ok(pgb0.evaluate("() => document.querySelector('#lobby').hidden") and not pgb0.evaluate("() => document.querySelector('#selBar')"),
+               "혼자 연습 / 로컬 모드로 시작 — 로비 닫힘 · 보드 진입(상단 프리뷰 없음)")
+            pgb0.close(); c_ab.close()
+
+            # AB-2 타임오버 규칙 (로컬)
+            c_to = nl_ctx()
+            pgto = c_to.new_page(); to_errs = []
+            pgto.on("pageerror", lambda e: to_errs.append(str(e)))
+            pgto.goto(url, wait_until="domcontentloaded", timeout=60000)
+            pgto.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgto.wait_for_timeout(300)
+            # ① pending 있는 밴 턴 → 강제 밴 확정
+            select_champ(pgto, "Lissandra"); pgto.wait_for_timeout(120)
+            pgto.evaluate("() => BANPICK.timer.expire()"); pgto.wait_for_timeout(450)
+            t1 = pgto.evaluate("() => ({ ban0: BANPICK.state().sets[0].bans.blue[0], pending: BANPICK.state().pending, turn: document.querySelector('#app').dataset.turn, timer: BANPICK.timer.state() })")
+            ok(t1["ban0"] == "Lissandra" and t1["pending"] is None and t1["turn"] == "red" and t1["timer"]["running"] and t1["timer"]["remain"] > 20,
+               "타임오버① pending 있는 밴 턴 — 리산드라 강제 밴 확정 · 다음 턴(레드) 전환 · 타이머 리셋")
+            pgto.evaluate("() => window.BANPICK.cutin.close()"); pgto.wait_for_timeout(80)
+            # ② pending 없는 밴 턴 → 자동 '밴 없음'
+            pgto.evaluate("() => BANPICK.timer.expire()"); pgto.wait_for_timeout(450)
+            t2 = pgto.evaluate("() => ({ skip: BANPICK.state().sets[0].skips.red[0], turn: document.querySelector('#app').dataset.turn })")
+            ok(t2["skip"] is True and t2["turn"] == "blue", "타임오버② pending 없는 밴 턴 — 자동 '밴 없음'으로 다음 턴 넘김")
+            # 3~4번째 밴(블루2·레드2)도 자동 넘김 → 5·6번째 밴(블루3·레드3) 스킵 후 픽 턴 도달
+            for _ in range(4):
+                pgto.evaluate("() => BANPICK.timer.expire()"); pgto.wait_for_timeout(380)
+            t3 = pgto.evaluate("() => ({ now: document.querySelector('#turnNow').textContent.trim(), cap: document.querySelector('#turnCap').textContent, bans: document.querySelectorAll('.slot.ban.skipped').length, ban0: BANPICK.state().sets[0].bans.blue[0] })")
+            ok("블루팀 1픽 차례" in t3["now"] and t3["cap"] == "BLUE TEAM · PICK 01" and t3["bans"] == 5 and t3["ban0"] == "Lissandra",
+               "타임오버② 반복 — 밴 턴 6개가 자동 '밴 없음'으로 넘어가 픽 턴 도달 (%s / 스킵 %d)" % (t3["now"], t3["bans"]))
+            # ③ pending 없는 픽 턴 → 0:00 유지 (랜덤 픽 없음)
+            pgto.evaluate("() => BANPICK.timer.expire()"); pgto.wait_for_timeout(400)
+            t4 = pgto.evaluate("() => ({ picks: document.querySelectorAll('.slot.pick.filled').length, timer: BANPICK.timer.state(), txt: document.querySelector('#timerTxt').textContent, now: document.querySelector('#turnNow').textContent.trim() })")
+            ok(t4["picks"] == 0 and t4["timer"]["over"] is True and t4["timer"]["remain"] == 0 and t4["txt"] == "0:00" and "블루팀 1픽 차례" in t4["now"],
+               "타임오버③ pending 없는 픽 턴 — 랜덤 픽 없이 0:00 타임아웃 표시만 유지 (%s)" % t4["txt"])
+            # ④ 이미 타임오버(0:00)인 픽 턴에서 챔피언을 올리면 곧바로 강제 픽 확정
+            select_champ(pgto, "Darius"); pgto.wait_for_timeout(300)
+            pgto.evaluate("() => window.BANPICK.cutin.close()"); pgto.wait_for_timeout(80)
+            t5 = pgto.evaluate("() => ({ pick0: BANPICK.state().sets[0].picks.blue[0], pending: BANPICK.state().pending, turn: document.querySelector('#app').dataset.turn, filled: document.querySelector('.slot.pick[data-side=\"blue\"][data-idx=\"0\"]').classList.contains('filled'), pend: document.querySelector('.slot.pick[data-side=\"blue\"][data-idx=\"0\"]').classList.contains('pending') })")
+            ok(t5["pick0"] == "Darius" and t5["pending"] is None and t5["turn"] == "red" and t5["filled"] and not t5["pend"],
+               "타임오버④ 0:00 상태에서 챔피언을 올리면 곧바로 강제 픽 확정 · 다음 턴(레드) 전환 · 깜빡임 해제")
+            ok(len([e for e in to_errs if e]) == 0, "타임오버 경로 콘솔 오류 0 %s" % to_errs[:2])
+            pgto.close(); c_to.close()
+
+            # ⑤ pending 있는 픽 턴 + 타이머 만료 → 그 챔피언으로 강제 픽 확정 · 픽 대기 카드(5단 스플래시 + 깜빡임)
+            c_tp = nl_ctx()
+            pgtp = c_tp.new_page()
+            pgtp.goto(url, wait_until="domcontentloaded", timeout=60000)
+            pgtp.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgtp.wait_for_timeout(300)
+            for _ in range(6):
+                pgtp.click("#noBanBtn"); pgtp.wait_for_timeout(70)
+            pgtp.wait_for_timeout(120)
+            select_champ(pgtp, "Ahri"); pgtp.wait_for_timeout(1500)
+            tp = pgtp.evaluate("() => { const s = document.querySelector('.slot.pick[data-side=\"blue\"][data-idx=\"0\"]'); return { now: document.querySelector('#turnNow').textContent.trim(), pend: s.classList.contains('pending'), splash: (s.querySelector('.psplash img').getAttribute('src') || ''), splashPos: (s.querySelector('.psplash img').style.objectPosition || ''), imgAnim: getComputedStyle(s.querySelector('.psplash img')).animationName, anim: getComputedStyle(s).animationName }; }")
+            ok("블루팀 1픽 차례" in tp["now"] and tp["pend"] and "splash/Ahri_0.jpg" in tp["splash"] and tp["splashPos"].startswith("50% ") and tp["imgAnim"] != "none" and tp["anim"] != "none",
+               "픽 대기 — 블루 탑 카드에 아리 5단 스플래시 배경이 깜빡이며 대기 (%s / %s / %s)" % (tp["anim"], tp["imgAnim"], tp["splashPos"]))
+            pgtp.evaluate("() => BANPICK.timer.expire()"); pgtp.wait_for_timeout(450)
+            pgtp.evaluate("() => window.BANPICK.cutin.close()"); pgtp.wait_for_timeout(80)
+            tf = pgtp.evaluate("() => ({ pick0: BANPICK.state().sets[0].picks.blue[0], turn: document.querySelector('#app').dataset.turn, pend: document.querySelector('.slot.pick[data-side=\"blue\"][data-idx=\"0\"]').classList.contains('pending'), filled: document.querySelector('.slot.pick[data-side=\"blue\"][data-idx=\"0\"]').classList.contains('filled') })")
+            ok(tf["pick0"] == "Ahri" and tf["turn"] == "red" and not tf["pend"] and tf["filled"],
+               "타임오버⑤ pending 있는 픽 턴 — 아리 강제 픽 확정 · 다음 턴(레드) 전환 · 깜빡임 해제")
+            pgtp.close(); c_tp.close()
+
+            # AB-3 로스터 datalist(닉네임만) · 디스코드 음성채널 불러오기 · 3열 하단 정렬
+            QuietHandler.bp_api["voice"] = {"ok": True, "channels": [
+                {"id": "1", "name": "브론즈장인신지드/94's Channel", "memberCount": 7, "members": [
+                    {"name": "우 거/98", "cleanName": "우 거"}, {"name": "배불배불/97", "cleanName": "배불배불"},
+                    {"name": "악 진/93", "cleanName": "악 진"}, {"name": "김치찌개보이/00", "cleanName": "김치찌개보이"},
+                    {"name": "그냥해/96", "cleanName": "그냥해"}, {"name": "Siah K/92", "cleanName": "Siah K"}]},
+                {"id": "2", "name": "2인방", "memberCount": 2, "members": [{"name": "태희", "cleanName": "태희"}, {"name": "우거/99", "cleanName": "우거"}]}]}
+            c_dc = nl_ctx()
+            pgdc = c_dc.new_page(); dc_errs = []
+            pgdc.on("pageerror", lambda e: dc_errs.append(str(e)))
+            pgdc.goto(url, wait_until="domcontentloaded", timeout=60000)
+            pgdc.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgdc.wait_for_function("() => document.querySelectorAll('#rosterClanList option').length > 50", timeout=8000)
+            dl_ab = pgdc.evaluate("() => { const os = [...document.querySelectorAll('#rosterClanList option')]; return { n: os.length, labels: os.filter(o => o.hasAttribute('label') && o.getAttribute('label')).length, sample: os[0].value, txt: os[0].textContent }; }")
+            ok(dl_ab["n"] > 50 and dl_ab["labels"] == 0 and dl_ab["txt"] in ("", dl_ab["sample"]),
+               "로스터 자동완성 — 두 번째 줄(티어·포지션 label) 제거 · 닉네임만 (%d명)" % dl_ab["n"])
+            pgdc.click("[data-roster-open='blue']"); pgdc.wait_for_timeout(250)
+            pgdc.click("#rosterDcBtn"); pgdc.wait_for_timeout(400)
+            dc_ab = pgdc.evaluate("() => ({ panel: !document.querySelector('#dcPanel').hidden, chans: document.querySelectorAll('.dc-chan').length, first: (document.querySelector('.dc-chan-name') || {}).textContent, chips: [...document.querySelectorAll('.dc-chip')].map(e => e.textContent), btn: !!document.querySelector('#rosterDcBtn') })")
+            ok(dc_ab["panel"] and dc_ab["chans"] == 2 and "브론즈장인신지드" in dc_ab["first"] and any("우 거" in c for c in dc_ab["chips"]) and not any("/98" in c for c in dc_ab["chips"]),
+               "디스코드 방 불러오기 — 음성채널 목록·인원 칩(cleanName) 표시 (%d채널 · %s)" % (dc_ab["chans"], dc_ab["chips"][:3]))
+            pgdc.click("[data-dc-fill='both']"); pgdc.wait_for_timeout(250)
+            filled_ab = pgdc.evaluate("() => ({ blue: BANPICK.state().roster.blue.map(x => x && x.name), red: BANPICK.state().roster.red.map(x => x && x.name), status: document.querySelector('#rosterStatus').textContent, inputs: [...document.querySelectorAll('#rosterModal .rname')].map(e => e.value) })")
+            ok(filled_ab["blue"] == ["우 거", "배불배불", "악 진", "김치찌개보이", "그냥해"] and filled_ab["red"][:1] == ["Siah K"] and filled_ab["red"][1:] == [None, None, None, None]
+               and filled_ab["inputs"][:5] == filled_ab["blue"] and filled_ab["inputs"][5:6] == filled_ab["red"][:1],
+               "양팀 순서대로 채우기 — 앞 5명 블루 · 다음 레드 · 6명이면 남은 칸 비움 (블루 %s / 레드 %s)" % (filled_ab["blue"], filled_ab["red"]))
+            pgdc.click("[data-dc-fill='red']"); pgdc.wait_for_timeout(200)
+            rf_ab = pgdc.evaluate("() => BANPICK.state().roster.red.map(x => x && x.name)")
+            ok(rf_ab[:5] == ["우 거", "배불배불", "악 진", "김치찌개보이", "그냥해"], "레드팀 채우기 — 채널 인원 앞 5명을 레드에 (%s)" % rf_ab)
+            # API 실패 시 안내
+            QuietHandler.bp_api["voice"] = {"ok": False}
+            pgdc.click("#dcRefreshBtn"); pgdc.wait_for_timeout(350)
+            fail_ab = pgdc.evaluate("() => ({ msg: (document.querySelector('#dcMsg') || {}).textContent, chans: document.querySelectorAll('.dc-chan').length })")
+            ok("불러오지 못했" in (fail_ab["msg"] or "") and fail_ab["chans"] == 0, "음성채널 API 실패 — 조용히 안내 문구 · 기존 수동 입력 무영향 (%s)" % (fail_ab["msg"] or ""))
+            pgdc.click("#rosterClose"); pgdc.wait_for_timeout(150)
+            heq = pgdc.evaluate("() => { const b1 = document.querySelector('#bluePanel').getBoundingClientRect(), c1 = document.querySelector('.center').getBoundingClientRect(), r1 = document.querySelector('#redPanel').getBoundingClientRect(); return { bh: Math.round(b1.height), ch: Math.round(c1.height), rh: Math.round(r1.height), bb: Math.round(b1.bottom), cb: Math.round(c1.bottom), rb: Math.round(r1.bottom) }; }")
+            ok(abs(heq["bh"] - heq["ch"]) <= 1 and abs(heq["rh"] - heq["ch"]) <= 1 and abs(heq["bb"] - heq["cb"]) <= 1 and abs(heq["rb"] - heq["cb"]) <= 1,
+               "데스크톱 3컬럼 세로 높이 일치 — 블루 %d · 가운데 %d · 레드 %d (하단 %d/%d/%d)" % (heq["bh"], heq["ch"], heq["rh"], heq["bb"], heq["cb"], heq["rb"]))
+            ok(len([e for e in dc_errs if e]) == 0, "로스터·디스코드 경로 콘솔 오류 0 %s" % dc_errs[:2])
+            pgdc.close(); c_dc.close()
+
+            # AB-4 온라인 방 — 블루/레드/관전 3화면 실시간 동기화 (pending 깜빡임 · 권한 · 타임아웃 · 자동 클리어)
+            c_bl = nl_ctx(); c_rd = nl_ctx(); c_wt = nl_ctx()
+            pbl = c_bl.new_page(); prd = c_rd.new_page(); pwt = c_wt.new_page()
+            ob_errs, or_errs, ow_errs = [], [], []
+            pbl.on("pageerror", lambda e: ob_errs.append(str(e)))
+            prd.on("pageerror", lambda e: or_errs.append(str(e)))
+            pwt.on("pageerror", lambda e: ow_errs.append(str(e)))
+            pbl.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pbl.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pbl.wait_for_timeout(300)
+            pbl.click("#onlineCreateBtn")
+            pbl.wait_for_function("() => document.querySelector('#linkRed').value.indexOf('role=red') > 0", timeout=6000)
+            links_ab = pbl.evaluate("() => ({ blue: document.querySelector('#linkBlue').value, red: document.querySelector('#linkRed').value, watch: document.querySelector('#linkWatch').value, code: (BANPICK.net.state().code || ''), head: document.querySelector('#onlineNote').textContent })")
+            ok("room=" in links_ab["blue"] and "role=blue" in links_ab["blue"] and "key=" in links_ab["blue"]
+               and "room=" in links_ab["red"] and "role=red" in links_ab["red"] and "key=" in links_ab["red"]
+               and "role=watch" in links_ab["watch"] and "key=" not in links_ab["watch"],
+               "온라인 방 만들기 — 블루·레드 팀장 링크(키 포함)와 관전 링크(키 없음)가 생성된다")
+            pbl.click("#onlineEnterBlue")
+            pbl.wait_for_timeout(900)
+            ok(pbl.evaluate("() => BANPICK.net.state().code") != "" and pbl.evaluate("() => BANPICK.net.state().role") == "blue",
+               "이 화면에서 블루팀으로 시작 — 온라인 방 연결 (role=blue)")
+            prd.goto(links_ab["red"], wait_until="domcontentloaded", timeout=60000)
+            prd.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            prd.wait_for_timeout(600)
+            pwt.goto(links_ab["watch"], wait_until="domcontentloaded", timeout=60000)
+            pwt.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pwt.wait_for_timeout(600)
+            ok(prd.evaluate("() => BANPICK.net.state().role") == "red" and pwt.evaluate("() => BANPICK.net.state().role") == "watch"
+               and prd.evaluate("() => document.querySelector('#lobby').hidden") and pwt.evaluate("() => document.querySelector('#lobby').hidden"),
+               "초대 링크로 입장 — 로비를 건너뛰고 레드 팀장·관전으로 바로 연결")
+            # 블루가 리산드라 대기 → 레드·관전 화면에도 블루 1밴 슬롯에 깜빡임
+            select_champ(pbl, "Lissandra"); pbl.wait_for_timeout(1300)
+            for nm, ppx in (("레드", prd), ("관전", pwt)):
+                seen = ppx.evaluate("() => { const s = document.querySelector('.slot.ban[data-side=\"blue\"][data-idx=\"0\"]'); return { pending: BANPICK.state().pending, pend: s.classList.contains('pending'), src: (s.querySelector('img').getAttribute('src') || ''), anim: getComputedStyle(s).animationName, imgAnim: getComputedStyle(s.querySelector('img')).animationName, noBtn: document.querySelector('#confirmBtn').disabled }; }")
+                ok(seen["pending"] == "Lissandra" and seen["pend"] and "Lissandra.png" in seen["src"] and seen["anim"] != "none" and seen["imgAnim"] != "none" and seen["noBtn"],
+                   "%s 화면에도 블루 1밴 대기 리산드라 얼굴이 같은 슬롯에서 깜빡임 (%s / %s)" % (nm, seen["anim"], seen["imgAnim"]))
+            # 레드는 블루 턴에 선택 불가 · 관전도 불가
+            select_champ(prd, "Ahri"); prd.wait_for_timeout(350)
+            rblk = prd.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(rblk["pending"] == "Lissandra" and "블루팀 차례" in rblk["toast"], "레드 팀장은 블루 차례에 pending 변경 불가 (%s)" % rblk["toast"])
+            select_champ(pwt, "Ahri"); pwt.wait_for_timeout(250)
+            wblk = pwt.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(wblk["pending"] == "Lissandra" and "관전" in wblk["toast"], "관전 링크는 읽기 전용 — 선택 불가 (%s)" % wblk["toast"])
+            # 블루 선택 취소 → 레드 화면 슬롯 깜빡임 즉시 제거
+            pbl.click("#cancelSelBtn"); pbl.wait_for_timeout(1300)
+            clr = prd.evaluate("() => ({ pending: BANPICK.state().pending, pend: document.querySelectorAll('.slot.pending').length })")
+            ok(clr["pending"] is None and clr["pend"] == 0, "선택 취소 — 서버 pending 비우고 레드·관전 화면 대기 표시도 즉시 사라짐")
+            # 블루 선택→확정 → 레드·관전 밴 반영 · 레드 차례
+            select_champ(pbl, "Lissandra"); pbl.wait_for_timeout(500)
+            pbl.click("#confirmBtn"); pbl.wait_for_timeout(1500)
+            pbl.evaluate("() => window.BANPICK.cutin.close()")
+            conf = prd.evaluate("() => ({ ban: BANPICK.state().sets[0].bans.blue[0], now: document.querySelector('#turnNow').textContent.trim(), pend: document.querySelectorAll('.slot.pending').length })")
+            ok(conf["ban"] == "Lissandra" and "레드팀 1밴 차례" in conf["now"] and conf["pend"] == 0, "블루 확정 → 레드·관전 화면에 밴 반영 · 다음 턴(레드) (%s)" % conf["now"])
+            # 레드가 제드 대기 → 블루·관전 화면 레드 1밴 슬롯에 깜빡임
+            select_champ(prd, "Zed"); prd.wait_for_timeout(1300)
+            seen2 = pbl.evaluate("() => { const s = document.querySelector('.slot.ban[data-side=\"red\"][data-idx=\"0\"]'); return { pending: BANPICK.state().pending, pend: s.classList.contains('pending'), src: (s.querySelector('img').getAttribute('src') || ''), anim: getComputedStyle(s).animationName }; }")
+            ok(seen2["pending"] == "Zed" and seen2["pend"] and "Zed.png" in seen2["src"] and seen2["anim"] != "none",
+               "상대(블루) 화면 레드 1밴 슬롯에도 제드 얼굴이 슬그머니 깜빡임 (%s)" % seen2["anim"])
+            # 관전/블루는 타임아웃 자동 확정을 발송하지 않는다 (레드만 발송) → 레드 타이머 만료 시 어느 화면에서나 확정 반영
+            pbl.evaluate("() => BANPICK.timer.expire()"); pbl.wait_for_timeout(700)
+            noact = pbl.evaluate("() => ({ stillPending: BANPICK.state().pending, ban: BANPICK.state().sets[0].bans.red[0] })")
+            ok(noact["stillPending"] == "Zed" and not noact["ban"], "차례가 아닌 클라이언트(블루)의 타임아웃 만료는 자동 확정을 발송하지 않는다")
+            prd.evaluate("() => BANPICK.timer.expire()"); prd.wait_for_timeout(1600)
+            prd.evaluate("() => window.BANPICK.cutin && window.BANPICK.cutin.close()")
+            tmo = pbl.evaluate("() => ({ ban: BANPICK.state().sets[0].bans.red[0], pending: BANPICK.state().pending, now: document.querySelector('#turnNow').textContent.trim() })")
+            ok(tmo["ban"] == "Zed" and tmo["pending"] is None and "블루팀 2밴 차례" in tmo["now"], "레드 차례 타임아웃 — 대기 중이던 제드로 강제 밴 확정·다음 턴 전파 (%s)" % tmo["now"])
+            ok(len([e for e in ob_errs if e]) == 0 and len([e for e in or_errs if e]) == 0 and len([e for e in ow_errs if e]) == 0,
+               "온라인 방 3화면 콘솔 오류 0 %s %s %s" % (ob_errs[:1], or_errs[:1], ow_errs[:1]))
+            pbl.close(); prd.close(); pwt.close()
+            c_bl.close(); c_rd.close(); c_wt.close()
 
             ctx.close()
             b.close()
