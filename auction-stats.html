@@ -211,10 +211,12 @@
   .btn:active{transform:scale(.96)}
   #content{position:relative;z-index:1}
   /* KPI: 큰 숫자 타일 */
-  .kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:8px 0 22px}
+  .kpis{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 22px}
+  .kpis .kpi{flex:1 1 140px}
   .kpi{background:linear-gradient(155deg,var(--card2),var(--card));border:1px solid var(--line2);border-radius:20px;padding:16px 16px 14px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
-  .kpi.big{order:-1;grid-column:span 4;background:linear-gradient(135deg,rgba(224,164,55,.2),rgba(255,126,182,.1) 60%,var(--card));border-color:rgba(224,164,55,.4)}
+  .kpi.big{order:-1;flex:1 1 100%;background:linear-gradient(135deg,rgba(224,164,55,.2),rgba(255,126,182,.1) 60%,var(--card));border-color:rgba(224,164,55,.4)}
   .kpi .l{font-size:12px;color:var(--gold2);letter-spacing:.3px}
+  .kpi .v{display:block;padding:0;border:0;border-radius:0;line-height:1.15}
   .kpi .v{font-size:clamp(24px,5.4vw,34px);font-weight:900;letter-spacing:-1px}
   .kpi.big .v{font-size:clamp(30px,7vw,44px);background:linear-gradient(95deg,#ffd98a,var(--pink));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
   .kpi .s{font-size:11.5px}
@@ -241,8 +243,9 @@
   @media (max-width:780px){
     .hero{align-items:center}
     .ctrl{width:100%}
-    .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .kpi.big{grid-column:span 2}
+    .kpis{gap:10px}
+    .kpis .kpi{flex:1 1 calc(50% - 5px)}
+    .kpi.big{flex:1 1 100%}
     .card{padding:18px 15px 14px;border-radius:20px}
   }
   @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.bfill,.orb{animation:none !important}}
@@ -270,7 +273,6 @@
     <span class="hero-badge">2026 멸망전 경매 리캡</span>
     <div>
       <h1><span class="grad">경매 분석</span></h1>
-      <p class="lead">멸망전 경매 회차를 골라 팀 지출, 포지션별 낙찰가, 적정가 괴리, 팀장 성향을 봅니다. 외부 API 없이 <code>data/auctions.json</code> 자체 데이터로 계산합니다.</p>
     </div>
     <div class="ctrl">
       <label class="selwrap" for="scopeSel">
@@ -293,14 +295,12 @@
 
     <section class="card" id="distView" hidden>
       <div class="card-h"><span class="kick">DISTRIBUTION</span><h2 id="distTitle">낙찰가 분포</h2><span class="pill" id="distPill"></span></div>
-      <p class="card-sub" id="distSub"></p>
       <div id="distChart"></div>
     </section>
 
     <div id="scopeView">
       <section class="card">
         <div class="card-h"><span class="kick">BUDGET</span><h2>팀별 예산 대비 지출</h2></div>
-        <p class="card-sub" id="budgetSub"></p>
         <div id="budgetChart"></div>
         <div class="subh">팀 요약 표</div>
         <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
@@ -309,27 +309,23 @@
 
       <section class="card">
         <div class="card-h"><span class="kick">POSITION</span><h2>포지션별 낙찰가</h2></div>
-        <p class="card-sub" id="posSub"></p>
         <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
         <div class="tw" id="posTable"></div>
       </section>
 
       <div class="grid2" id="gapSec">
         <section class="card">
-          <div class="card-h"><span class="kick">STEAL</span><h2>꿀매물 TOP 5</h2><span class="pill">적정가보다 싸게</span></div>
-          <p class="card-sub">낙찰가가 적정가보다 <b>30P 이상 낮은</b> 선수 상위 5명(괴리 큰 순).</p>
+          <div class="card-h"><span class="kick">STEAL</span><h2>꿀매물 TOP 5</h2><span class="pill">적정가보다 30P↑ 싸게</span></div>
           <div class="gaplist" id="stealList"></div>
         </section>
         <section class="card">
-          <div class="card-h"><span class="kick">OVERPAY</span><h2>흑우 TOP 5</h2><span class="pill">적정가보다 비싸게</span></div>
-          <p class="card-sub">낙찰가가 적정가보다 <b>30P 이상 높은</b> 선수 상위 5명(괴리 큰 순).</p>
+          <div class="card-h"><span class="kick">OVERPAY</span><h2>흑우 TOP 5</h2><span class="pill">적정가보다 30P↑ 비싸게</span></div>
           <div class="gaplist" id="overList"></div>
         </section>
       </div>
 
       <section class="card">
         <div class="card-h"><span class="kick">FAIR PRICE</span><h2>적정가 산정 기준</h2></div>
-        <p class="card-sub" id="fairSub"></p>
         <div class="vsum" id="verdictSum"></div>
         <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
         <div class="tw" id="fairTable"></div>
@@ -337,44 +333,12 @@
 
       <section class="card">
         <div class="card-h"><span class="kick">CAPTAIN</span><h2>팀장별 입찰 성향</h2></div>
-        <p class="card-sub">고액 픽 비중 = 팀별 지출 상위 2명 합 ÷ 팀별 지출 합(80% 이상 <b>고액 집중</b>, 미만 <b>분산</b>). 적정가 대비 지출 = 팀 지출 합 ÷ 적정가 합(95% 이하 <b>알뜰</b>, 115% 이상 <b>과열</b>, 그 사이 <b>적정 지출</b>).</p>
         <div class="swipe-hint">옆으로 밀어 표 전체 보기</div>
         <div class="tw" id="mgrTable"></div>
         <div class="subh">픽 순위별 평균 낙찰가</div>
-        <p class="card-sub" id="pickSub"></p>
         <div id="pickBars"></div>
       </section>
     </div>
-
-    <section class="card about">
-      <div class="card-h"><span class="kick">DATA</span><h2>데이터</h2><span class="pill" id="aboutMeta"></span></div>
-      <p id="aboutSources"></p>
-      <p id="aboutBudget"></p>
-      <details>
-        <summary>스키마 · 새 회차 추가 방법 보기</summary>
-        <p>파일은 <code>data/auctions.json</code> 하나입니다. 새 경매 결과는 <code>auctions</code> 배열 <strong>맨 앞</strong>에 같은 구조의 객체를 추가하면 이 화면에 바로 반영됩니다. 필드 설명은 JSON의 <code>schema</code>와 <code>docs/auctions-schema.md</code>에 있습니다.</p>
-<pre>{
-  "id": "29",
-  "sourceId": 29,
-  "name": "제11회 멸망전",
-  "mode": "AUCTION",
-  "finishedAt": "2027-03-14T10:00:00.000Z",
-  "budget": 1500,
-  "teams": [{
-    "captain": "팀장닉",
-    "name": "팀 표기",
-    "players": [
-      { "name": "선수닉", "pos": "미드", "tier": "마스터", "price": 520, "pick": null }
-    ]
-  }]
-}</pre>
-        <p><code>pos</code>는 탑·정글·미드·원딜·서폿 중 하나, <code>price</code>는 정수 또는 null, <code>pick</code>은 지명 순번 또는 null입니다. 실명이 아닌 게임 닉네임만 적습니다.</p>
-      </details>
-      <div class="footlinks">
-        <a class="btn" href="index.html">홈으로</a>
-        <a class="btn" href="index.html#myeol">멸망전으로</a>
-      </div>
-    </section>
   </div>
 </main>
 
@@ -564,18 +528,11 @@
     var scopeName = ed ? ed.name : "전체 합산";
 
     $("#kpis").innerHTML =
-      kpi("회차", eds.length + "회", scopeName) +
       kpi("팀", teamEdCount + "팀", eds.length > 1 ? "회차 합계 · 팀장 " + teams.length + "명" : "") +
-      kpi("낙찰 선수", pool.length + "명", "낙찰가 있는 선수") +
       kpi("총 지출", fmt(total) + "P") +
       kpi("평균 낙찰가", avg == null ? "-" : fmt1(avg) + "P") +
       kpi("중앙값", med == null ? "-" : fmt(med) + "P") +
       kpi("최고 낙찰가", fmt(mx) + "P");
-
-    $("#budgetSub").innerHTML = (ed
-      ? "선택한 회차의 팀별 지출과 잔여 포인트입니다."
-      : "전체 합산은 <b>같은 팀장(팀명) 기준으로 회차를 합쳐</b> 보여줍니다(팀장 " + teams.length + "명).") +
-      " 예산은 공개 API에 없어 <b>회차 최고 팀 지출을 500P 단위로 올린 추정값</b>입니다(아래 데이터 안내 참고).";
 
     renderBudget(teams, ed);
     renderPositions(pool, ed);
@@ -630,10 +587,6 @@
     var pPool = flatten(EDS.slice(tIdx + 1));
     var baseName = EDS[tIdx] ? EDS[tIdx].name : "";
     var priorN = EDS.slice(tIdx + 1).length;
-
-    $("#posSub").innerHTML = ed
-      ? "선택한 회차의 포지션별 낙찰가와 <b>이전 회차 평균 대비 인플레이션</b>입니다. 인플레이션은 이전 " + priorN + "개 회차 평균 → <b>" + esc(baseName) + "</b> 평균 비교입니다."
-      : "전체 경매 합산 포지션별 낙찰가입니다. 인플레이션은 직전 회차들 평균 → 최신 <b>" + esc(baseName) + "</b> 평균 비교입니다.";
 
     var avgByPos = POS.map(function(pos){
       var ps = pool.filter(function(p){ return p.pos === pos; }).map(function(p){ return p.price; });
@@ -705,9 +658,6 @@
     $("#verdictSum").innerHTML = ["steal","good","fair","pricey","over"].map(function(k){
       return '<span class="v v-' + k + '">' + VNAME[k] + " " + counts[k] + "명</span>";
     }).join("");
-
-    $("#fairSub").innerHTML = "적정가 = <b>포지션별 낙찰가 중앙값 × 티어 계수</b>(티어별 중앙값 ÷ 전체 중앙값). 기준 표본은 이 아카이브의 경매 " +
-      EDS.length + "개 회차 <b>" + FAIR.n + "명</b>입니다. 판정은 index.html의 aucVerdict와 같은 경계를 씁니다: 차이 30P 미만 적정, 낙찰가/적정가 0.6 이하 꿀매물, 0.85 미만 가성비, 1.2 이하 적정, 1.7 이하 비쌈, 그 밖 흑우.";
 
     var tierKeys = Object.keys(FAIR.tierMed).sort(function(a,b){
       var order = ["그랜드마스터","마스터","다이아몬드","에메랄드","플레티넘","골드","언랭"];
@@ -799,10 +749,7 @@
       });
     });
     var ranks = Object.keys(acc).map(Number).sort(function(a,b){ return a - b; }).slice(0, 4);
-    var maxAvg = Math.max.apply(null, ranks.map(function(r){ return mean(acc[r]) || 0; }).concat([1]));
-    $("#pickSub").innerHTML = "지명 순번(pick)이 있는 팀 " + pickTeams + "개는 순번 기준, 없는 팀 " + priceTeams +
-      "개는 <b>팀 내 낙찰가 순위</b>(1순위 = 팀 최고가) 기준으로 계산했습니다.";
-    $("#pickBars").innerHTML = ranks.map(function(r){
+    var maxAvg = Math.max.apply(null, ranks.map(function(r){ return mean(acc[r]) || 0; }).concat([1]));    $("#pickBars").innerHTML = ranks.map(function(r){
       var arr = acc[r], a = mean(arr), m = median(arr);
       var w = a == null ? 0 : Math.max(0, Math.min(100, a / maxAvg * 100));
       var label = r + "순위" + (r === 1 ? " (팀 최고가)" : "");
@@ -818,7 +765,7 @@
     var pr = a.prices.map(Number).filter(function(x){ return isFinite(x); }).sort(function(x,y){ return x - y; });
     var total = pr.reduce(function(x,y){ return x + y; }, 0);
     $("#kpis").innerHTML =
-      kpi("낙찰가 표본", pr.length + "건", a.name) +
+      kpi("낙찰가 표본", pr.length + "건") +
       kpi("평균 낙찰가", fmt1(mean(pr)) + "P") +
       kpi("중앙값", fmt(median(pr)) + "P") +
       kpi("최고가", fmt(pr[pr.length - 1]) + "P") +
@@ -834,9 +781,7 @@
     var counts = buckets.map(function(b){ return pr.filter(function(x){ return x >= b[0] && x <= b[1]; }).length; });
     var maxC = Math.max.apply(null, counts.concat([1]));
     $("#distTitle").textContent = a.name + " 분포";
-    $("#distPill").textContent = pr.length + "건 · 평균 " + fmt1(mean(pr)) + "P";
-    $("#distSub").innerHTML = "팀·선수·포지션 정보 없이 <b>낙찰가만 남은 내장 합산 분포</b>입니다. 그래서 이 회차에서는 팀·포지션·적정가 분석을 생략합니다. 전체 합산(경매 4개 회차)의 적정가 기준 표본에도 넣지 않습니다.";
-    $("#distChart").innerHTML = buckets.map(function(b, i){
+    $("#distPill").textContent = pr.length + "건 · 평균 " + fmt1(mean(pr)) + "P";    $("#distChart").innerHTML = buckets.map(function(b, i){
       var c = counts[i], pc = pr.length ? c / pr.length * 100 : 0;
       var w = c / maxC * 100;
       return '<div class="brow"><div class="btop"><b>' + b[2] + '</b><span>' + c + '건 (' + pc.toFixed(1) + '%)</span></div>' +
@@ -848,28 +793,6 @@
     $("#distView").hidden = true;
     $("#scopeView").hidden = false;
     renderScopeView(eds, ed);
-  }
-
-  function renderAbout(){
-    var allAuctions = DATA.auctions || [];
-    var totalPlayers = 0, pricedPlayers = 0, legacyPrices = 0, teamCount = 0;
-    allAuctions.forEach(function(a){
-      (a.teams || []).forEach(function(t){
-        teamCount++;
-        (t.players || []).forEach(function(p){
-          totalPlayers++;
-          if(p.price != null && isFinite(Number(p.price))) pricedPlayers++;
-        });
-      });
-      if(Array.isArray(a.prices)) legacyPrices += a.prices.length;
-    });
-    $("#aboutMeta").textContent = "회차 " + allAuctions.length + "개 · 선수 " + totalPlayers + "명 · 낙찰가 표본 " + (pricedPlayers + legacyPrices) + "건";
-    var src = DATA.sources || {};
-    var snap = (src.apiSnapshot && src.apiSnapshot.fetchedAt) ? String(src.apiSnapshot.fetchedAt).replace("T", " ").slice(0, 16) : "-";
-    var upd = DATA.updatedAt ? String(DATA.updatedAt).replace("T", " ").slice(0, 16) : "-";
-    $("#aboutSources").innerHTML = "파일 <code>data/auctions.json</code> · 마지막 갱신 <b>" + esc(upd) + "</b> · 자체 데이터만으로 계산합니다(외부 API 호출 없음). " +
-      "원본은 index.html 내장값(MYEOL_TEAMS9·MYEOL_PRICES)과 <b>" + esc(snap) + "</b> 시점의 AUC.GG 공개 API 완료 대회 스냅샷(7건)입니다.";
-    $("#aboutBudget").innerHTML = "예산 주의: " + esc(DATA.budgetBasis || "");
   }
 
   /* ── 회차 목록 + 렌더 ───────────────────────────────────── */
@@ -956,7 +879,6 @@
       FAIR = buildFairModel(flatten(EDS));
       CUR = String(EDS[0].id);
       buildSelect();
-      renderAbout();
       $("#loading").hidden = true;
       $("#content").hidden = false;
       render();
