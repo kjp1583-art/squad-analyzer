@@ -66,6 +66,9 @@
                 · 큰 선수 닉네임 + 작은 챔피언명 + 포지션 배지 · 스왑 후 확정 매치업 반영 · 스플래시 실패 시 초상화 폴백
                 · 하단 텍스트 복사·공유 링크 복사·다시하기·배치 수정·닫기(다시 열기) · 중계 자막은 확정 화면에서 숨김
                 · 모바일 390 — 블루 5단 → 레드 5단 세로 적층 · 가로 넘침 0
+  AC 로비 가드 — 방 만들기 로비(방 생성 전)에서는 해설·부스 잡담(idle)·hover·BGM·타이머 재생 0건 (제스처·대기·직접 호출도 차단)
+                · 혼자 연습 시작 순간부터 open 해설·BGM·타이머 가동 · 방 만들기로 돌아가면 즉시 정지(설정 저장값 유지) · 이어서 진행 시 재개
+                · 온라인 방 — 방 만든 직후(로비)·방장 시작 전(started:false) 초대 화면은 조용, started:true 수신 뒤 양쪽 가동
 """
 import base64
 import json
@@ -3892,6 +3895,140 @@ def main():
                "온라인 방 3화면 콘솔 오류 0 %s %s %s" % (ob_errs[:1], or_errs[:1], ow_errs[:1]))
             pbl.close(); prd.close(); pwt.close()
             c_bl.close(); c_rd.close(); c_wt.close()
+
+            # ── AC 로비 가드 — 방 만들기 전(로비)에는 해설·부스 잡담·BGM·타이머 0건 · 시작 후 가동 · 로비 복귀 시 정지 ──
+            print("[AC] 로비 가드 — 방 만들기 전 해설·BGM·타이머 0 · 시작 후 가동 · 로비 복귀 시 정지")
+            AC_INIT = ("window.__plays = []; (function(){ const __orig = HTMLMediaElement.prototype.play;"
+                       " HTMLMediaElement.prototype.play = function(){ window.__plays.push(String(this.getAttribute('src') || this.src || '')); return __orig.apply(this, arguments); }; })();")
+            AC_JS = """() => { const a = BANPICK.bgm.audio(), ca = BANPICK.cast.audio(); return {
+              lobby: BANPICK.lobby.isOpen(), live: BANPICK.view.live(), started: BANPICK.view.started(), netStarted: BANPICK.view.netStarted(),
+              castPlaying: BANPICK.cast.playing(), cur: BANPICK.cast.current(), curId: BANPICK.cast.currentId(),
+              armed: BANPICK.cast.armed(), blocked: BANPICK.cast.blocked(), idle: BANPICK.cast.idleState(),
+              bgmPlaying: BANPICK.bgm.playing(), bgmPaused: a ? a.paused : true, castPaused: ca ? ca.paused : true,
+              timer: BANPICK.timer.state(), plays: window.__plays.slice(),
+              turnLiveHidden: document.querySelector('#turnLive').hidden, resLiveHidden: document.querySelector('#resLive').hidden,
+              lsBgm: localStorage.getItem('sqgg_bp_bgm'), lsCast: localStorage.getItem('sqgg_bp_cast'),
+              castPressed: document.querySelector('#castBtn').getAttribute('aria-pressed'),
+              bgmBarPlaying: document.querySelector('#bgmBar').classList.contains('playing')
+            }; }"""
+
+            # AC-1 기본 진입(방 만들기 로비) — 저장값 없음(중계·BGM 기본 ON) · 오디오 재생 시도 0건
+            c_ac = new_ctx(b, viewport={"width": 1600, "height": 900})
+            c_ac.add_init_script(AC_INIT)
+            pgac = c_ac.new_page(); ac_errs = []
+            pgac.on("pageerror", lambda e: ac_errs.append("pageerror: " + str(e))[:200])
+            pgac.on("console", lambda m: ac_errs.append("console: " + m.text) if m.type == "error" else None)
+            pgac.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pgac.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgac.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgac.wait_for_timeout(400)
+            a0 = pgac.evaluate(AC_JS)
+            ok(a0["lobby"] and not a0["live"] and not a0["started"], "기본 진입 — 방 만들기 로비가 먼저 열리고 밴픽 화면 가동 전 (live=%s)" % a0["live"])
+            ok(a0["plays"] == [] and not a0["castPlaying"] and a0["curId"] is None and not a0["armed"] and not a0["blocked"] and a0["castPaused"],
+               "로비 진입 직후 — 해설 오디오 재생 시도 0건 · 재생/armed/blocked 없음 (%s)" % a0["plays"][:2])
+            ok(not a0["bgmPlaying"] and a0["bgmPaused"] and not a0["bgmBarPlaying"], "로비 — BGM 자동 시작 0건 (재생 표시 꺼짐 · 기본 ON 설정은 유지)")
+            ok(a0["idle"]["scheduled"] is False and a0["idle"]["eligible"] is False and a0["idle"]["fired"] == 0, "로비 — idle(부스 잡담) 예약 0 · 발동 0")
+            ok(a0["timer"]["running"] is False and a0["timer"]["remain"] == 30, "로비 — 타이머 가동 0 (0:30 정지 상태)")
+            ok(a0["turnLiveHidden"] and a0["resLiveHidden"], "로비 — 해설 자막 티커/완료 자막 0건 (숨김)")
+            ok(a0["lsBgm"] is None and a0["lsCast"] is None and a0["castPressed"] == "true", "로비에서도 사용자 설정(중계 ON·BGM ON 기본값)은 그대로 · 저장값 임의 변경 0")
+            # 로비 안에서 조작(제스처)해도 해설·BGM 이 깨어나지 않는다 — 예전 버그(첫 제스처 unlock → 로비에서 재생) 회귀 차단
+            pgac.click('#lbMode .lb-opt[data-lbmode="fearless"]')
+            pgac.wait_for_timeout(200)
+            pgac.click('#lbTimer .lb-opt[data-lbtimer="on"]')
+            pgac.keyboard.press("a")
+            pgac.wait_for_timeout(600)
+            a1 = pgac.evaluate(AC_JS)
+            ok(a1["lobby"] and a1["plays"] == [] and not a1["castPlaying"] and not a1["armed"] and not a1["bgmPlaying"] and not a1["timer"]["running"] and a1["lsBgm"] is None,
+               "로비에서 클릭·키 입력(제스처) 뒤에도 재생 0건 · BGM/중계 unlock 없음 · sqgg_bp_bgm 저장값 그대로 (%s)" % a1["plays"][:2])
+            # 로비에 머무는 동안 대기해도 아무것도 시작되지 않는다 (idle 최소 간격 7초는 라이브 검증에서 10초 대기로 확인)
+            pgac.wait_for_timeout(2000)
+            a2 = pgac.evaluate(AC_JS)
+            ok(a2["lobby"] and a2["plays"] == [] and not a2["castPlaying"] and a2["idle"]["scheduled"] is False and a2["idle"]["fired"] == 0 and a2["turnLiveHidden"] and a2["resLiveHidden"],
+               "로비 대기 — 해설 자막 0 · 오디오 재생 0건 · idle 예약/발동 0 (%s)" % a2["plays"][:2])
+            ac_direct = pgac.evaluate("() => ({ hover: BANPICK.cast.hover('Aatrox'), idle: BANPICK.cast.idleFire(), say: BANPICK.cast.trigger('open'), playing: BANPICK.cast.playing() })")
+            ok(ac_direct == {"hover": False, "idle": False, "say": False, "playing": False}, "로비 — hover·idle·open 직접 호출도 모두 차단 (%s)" % ac_direct)
+            # 혼자 연습 시작 → 그 시점부터 해설·BGM·타이머 정상 가동
+            pgac.click("#lobbyStart")
+            ok(cast_wait(pgac, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2500), "혼자 연습 시작 → 해설 재생 시작")
+            pgac.wait_for_timeout(200)
+            a3 = pgac.evaluate(AC_JS)
+            ok(not a3["lobby"] and a3["live"] and a3["castPlaying"] and a3["curId"] and re.match(r"^(ari|hee|gyeoul)_open_0[12]$", a3["curId"]) and not a3["castPaused"],
+               "밴픽 시작 — 로비 닫힘 · open 멘트 재생 (%s)" % a3["curId"])
+            ok(a3["bgmPlaying"] and not a3["bgmPaused"] and a3["bgmBarPlaying"], "밴픽 시작 — BGM 자동 재생 (기본 ON)")
+            ok(a3["timer"]["running"] and a3["timer"]["remain"] > 20, "밴픽 시작 — 타이머 가동 (%.1fs)" % a3["timer"]["remain"])
+            ok(len(a3["plays"]) >= 2 and any("bgm_" in u for u in a3["plays"]) and any("assets/banpick/voice/" in u for u in a3["plays"]),
+               "밴픽 시작 — 실제 play() 호출 BGM 1 + 해설 1 (%s)" % [u.rsplit("/", 1)[-1] for u in a3["plays"]])
+            ok(a3["lsBgm"] is None and a3["lsCast"] is None, "첫 시작 자동 재생은 기본값 유지 — 저장값 임의 기록 0")
+            # 방 만들기(로비)로 돌아가면 즉시 정지 — 해설·BGM·타이머·idle 예약 모두
+            pgac.click("#roomBtn")
+            pgac.wait_for_timeout(350)
+            a4 = pgac.evaluate(AC_JS)
+            ok(a4["lobby"] and not a4["live"] and not a4["castPlaying"] and a4["curId"] is None and a4["castPaused"],
+               "로비로 돌아감 — 재생 중이던 해설 즉시 정지 (%s)" % a4["curId"])
+            ok(not a4["bgmPlaying"] and a4["bgmPaused"] and not a4["timer"]["running"] and a4["timer"]["remain"] < 30 and a4["idle"]["scheduled"] is False,
+               "로비로 돌아감 — BGM 일시정지 · 타이머 정지(%.1fs) · idle 예약 취소 (%s)" % (a4["timer"]["remain"], a4["idle"]["scheduled"]))
+            ok(a4["lsBgm"] is None and a4["lsCast"] is None, "로비 복귀 정지는 설정 변경 아님 — sqgg_bp_bgm/sqgg_bp_cast 저장값 그대로 (%s / %s)" % (a4["lsBgm"], a4["lsCast"]))
+            n4 = len(a4["plays"])
+            pgac.wait_for_timeout(600)
+            a5 = pgac.evaluate(AC_JS)
+            ok(len(a5["plays"]) == n4 and not a5["castPlaying"] and not a5["bgmPlaying"] and a5["idle"]["scheduled"] is False,
+               "로비에 머무는 동안 추가 재생 0건 (%d→%d)" % (n4, len(a5["plays"])))
+            # 이어서 진행 → 밴픽 재개 (해설·BGM·타이머 복귀)
+            pgac.click("#lobbyResume")
+            ok(cast_wait(pgac, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2500), "이어서 진행 → 해설 재개")
+            pgac.wait_for_timeout(150)
+            a6 = pgac.evaluate(AC_JS)
+            ok(not a6["lobby"] and a6["live"] and a6["castPlaying"] and a6["cur"] and a6["cur"]["cue"] in ("open", "ban1") and not a6["castPaused"],
+               "이어서 진행 — 현재 턴 멘트로 해설 재개 (%s)" % (a6["cur"] or {}).get("id"))
+            ok(a6["bgmPlaying"] and not a6["bgmPaused"] and a6["timer"]["running"], "이어서 진행 — BGM·타이머 복귀")
+            ok(len([e for e in ac_errs if e]) == 0, "AC-1 로비 가드 경로 콘솔 오류 0 %s" % ac_errs[:2])
+            pgac.close(); c_ac.close()
+
+            # AC-2 온라인 방 — 방 생성 직후(로비)·방장 시작 전 초대 화면은 조용, started:true 뒤 가동
+            API_INIT = AC_INIT + "window.BANPICK_API_URL = location.origin + '/__bp';"
+            ac_h = new_ctx(b, viewport={"width": 1600, "height": 900}); ac_h.add_init_script(API_INIT)
+            ac_r = new_ctx(b, viewport={"width": 1600, "height": 900}); ac_r.add_init_script(API_INIT)
+            pgh = ac_h.new_page(); pgr = ac_r.new_page()
+            oh_errs, or_errs = [], []
+            pgh.on("pageerror", lambda e: oh_errs.append("pageerror: " + str(e))[:200])
+            pgh.on("console", lambda m: oh_errs.append("console: " + m.text) if m.type == "error" else None)
+            pgr.on("pageerror", lambda e: or_errs.append("pageerror: " + str(e))[:200])
+            pgr.on("console", lambda m: or_errs.append("console: " + m.text) if m.type == "error" else None)
+            pgh.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pgh.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgh.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgh.wait_for_timeout(200)
+            pgh.click("#onlineCreateBtn")
+            pgh.wait_for_function("() => document.querySelector('#linkRed').value.indexOf('role=red') > 0", timeout=6000)
+            red_link = pgh.evaluate("() => document.querySelector('#linkRed').value")
+            pgh.wait_for_timeout(500)
+            h0 = pgh.evaluate(AC_JS)
+            ok(h0["lobby"] and h0["plays"] == [] and not h0["castPlaying"] and not h0["bgmPlaying"] and not h0["timer"]["running"],
+               "온라인 방 만들기 직후(아직 로비) — 해설·BGM·타이머 0건")
+            pgr.goto(red_link, wait_until="domcontentloaded", timeout=60000)
+            pgr.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pgr.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgr.wait_for_timeout(900)     # 폴링 2회 가량 — started:false 응답
+            r0 = pgr.evaluate(AC_JS)
+            ok(not r0["lobby"] and not r0["live"] and not r0["netStarted"], "초대 링크 입장 — 방장 시작 전(started:false)에는 밴픽 화면 가동 전")
+            ok(r0["plays"] == [] and not r0["castPlaying"] and not r0["bgmPlaying"] and not r0["timer"]["running"] and r0["idle"]["scheduled"] is False,
+               "방 생성 직후(방장 시작 전) 초대 화면 — 해설·BGM·타이머·idle 재생 0건")
+            pgr.keyboard.press("a"); pgr.wait_for_timeout(450)
+            r1 = pgr.evaluate(AC_JS)
+            ok(r1["plays"] == [] and not r1["castPlaying"] and not r1["bgmPlaying"] and not r1["timer"]["running"], "초대 화면 제스처 뒤에도 재생 0건 (방장 시작 전)")
+            # 방장이 이 화면에서 블루팀으로 시작 → 서버 started:true → 양쪽 모두 가동
+            pgh.click("#onlineEnterBlue")
+            ok(cast_wait(pgh, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 3000), "방장 시작(블루) → 해설 재생 시작")
+            ok(cast_wait(pgr, "() => BANPICK.view.live() && (BANPICK.cast.playing() || BANPICK.cast.armed())", 4000), "초대 화면도 started:true 수신 → 밴픽 화면 가동")
+            pgh.wait_for_timeout(250); pgr.wait_for_timeout(250)
+            h1 = pgh.evaluate(AC_JS); r2 = pgr.evaluate(AC_JS)
+            ok(h1["live"] and h1["castPlaying"] and not h1["castPaused"] and h1["bgmPlaying"] and not h1["bgmPaused"] and h1["timer"]["running"] and h1["curId"] and "_open_" in h1["curId"],
+               "방장 화면 — open 해설 + BGM + 타이머 가동 (%s)" % h1["curId"])
+            ok(r2["netStarted"] and r2["live"] and ((r2["castPlaying"] and not r2["castPaused"] and r2["curId"] and "_open_" in r2["curId"]) or (r2["armed"] and r2["blocked"])) and r2["timer"]["running"],
+               "초대 화면 — started:true 뒤 open 해설·타이머 가동 (%s · armed %s)" % (r2["curId"], r2["armed"]))
+            ok(len([e for e in oh_errs if e]) == 0 and len([e for e in or_errs if e and "403" not in e]) == 0,
+               "AC-2 온라인 방 가드 콘솔 오류 0 — 차례 아닌 초대 화면의 상태 푸시 403 은 서버 규칙대로 거절 %s %s" % (oh_errs[:1], [e for e in or_errs if "403" not in e][:1]))
+            pgh.close(); pgr.close(); ac_h.close(); ac_r.close()
 
             ctx.close()
             b.close()

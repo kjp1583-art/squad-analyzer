@@ -1732,8 +1732,9 @@ var BGM = {
   BGM.vol = Math.max(0, Math.min(100, v));
   /* 기본값 ON — 사용자가 명시적으로 "0"을 저장한 경우만 OFF */
   BGM.wantPlay = lsGet('sqgg_bp_bgm', '1') !== '0';
-  BGM.playing = BGM.wantPlay;
-  BGM.armed = BGM.wantPlay;
+  /* 실제 재생은 밴픽 화면이 열렸을 때만 켠다 — 로비(방 만들기)·방 생성 전에는 조용히 대기 (bgmInit / bgmResumeForDraft) */
+  BGM.playing = false;
+  BGM.armed = false;
 })();
 function bgmTrack(){ return BGM_TRACKS[BGM.idx]; }
 function bgmAudio(){
@@ -1782,6 +1783,7 @@ function bgmLoadTrack(i, autoplay){
   bgmSyncUI();
 }
 function bgmPlay(keepDefault){
+  if (!draftLive()) return;                          /* 로비·방 생성 전에는 재생하지 않는다 */
   var a = bgmAudio();
   if (!a.getAttribute('src')){ a.src = bgmTrack().file; try { a.load(); } catch(e){} }
   bgmApplyVol();
@@ -1814,6 +1816,20 @@ function bgmPause(){
   lsSet('sqgg_bp_bgm', '0');
   bgmSyncUI();
 }
+/* 로비(방 만들기)·방 생성 전 — 소리만 잠시 멈춘다. wantPlay·저장값은 그대로 두고 밴픽 화면에서 이어서 재생한다. */
+function bgmSuspend(){
+  BGM.playSeq++;
+  if (BGM.audio){ try { BGM.audio.pause(); } catch(e){} }
+  BGM.playing = false; BGM.armed = false; BGM.blocked = false;
+  bgmSyncUI();
+}
+/* 밴픽 화면이 가동된 시점 — 기본 ON(wantPlay) 이면 이어서 재생 */
+function bgmResumeForDraft(){
+  if (!draftLive()) return false;
+  if (!BGM.wantPlay || BGM.playing) return false;
+  bgmPlay(true);
+  return true;
+}
 function bgmToggle(){ if (BGM.playing) bgmPause(); else bgmPlay(); }
 function bgmStep(d){
   bgmLoadTrack(BGM.idx + d, BGM.playing);
@@ -1842,7 +1858,7 @@ function bgmPhaseCheck(pi){
   toast('PICK 2 — BGM ' + bgmTrack().title);
 }
 function bgmResumeOnGesture(e){
-  if (!BGM.armed) return;
+  if (!BGM.armed || !draftLive()) return;
   var t = e && e.target;
   if (t && t.closest && t.closest('#bgmPlay')) return;  /* 재생/일시정지 버튼은 자체 처리 */
   bgmPlay(false);
@@ -1856,8 +1872,9 @@ function bgmInit(){
   document.addEventListener('pointerdown', bgmResumeOnGesture, true);
   document.addEventListener('keydown', bgmResumeOnGesture, true);
   bgmSyncUI();
-  /* 기본값 ON — 자동재생 시도, 차단(NotAllowedError)되면 ON 유지 + 첫 제스처 대기 */
-  if (BGM.wantPlay) bgmPlay(true);
+  /* 기본값 ON — 밴픽 화면일 때만 자동재생 시도, 차단(NotAllowedError)되면 ON 유지 + 첫 제스처 대기.
+     로비(방 만들기)·방 생성 전에는 시도하지 않고, 밴픽 화면이 열릴 때 bgmResumeForDraft 가 켠다. */
+  if (BGM.wantPlay && draftLive()) bgmPlay(true);
 }
 
 
@@ -2102,6 +2119,7 @@ function castBridgeTasks(cue){
 /* 무음 필러 — 중계 ON + 밴픽 진행 중(0 < turn < 20) + 다른 음성이 재생 중이 아닐 때만 */
 function castIdleEligible(){
   if (!CAST.on || !CAST.loaded || CAST.playing) return false;
+  if (!draftLive()) return false;                            /* 로비·방 생성 전에는 부스 잡담 예약 안 함 */
   if (CAST.commentary.status === 'loading' || CAST.commentary.status === 'playing') return false;
   if (CAST.turn.status === 'loading') return false;
   if (S.free || isComplete() || swapPhase() !== 'draft') return false;
@@ -2146,6 +2164,7 @@ function castIdleFire(seq){
 /* 확정 전 챔피언 미리보기 리액션 — 14초 글로벌 쿨다운 · 현재 재생 중이 아닐 때만 */
 function castHoverReact(champId){
   if (!CAST.on || !CAST.loaded || CAST.playing) return false;
+  if (!draftLive()) return false;                            /* 로비·방 생성 전에는 미리보기 리액션 안 함 */
   if (CAST.commentary.status === 'loading' || CAST.commentary.status === 'playing') return false;
   if (CAST.turn.status === 'loading') return false;
   if (S.free || isComplete() || swapPhase() !== 'draft') return false;
@@ -2159,6 +2178,7 @@ function castHoverReact(champId){
 }
 function castPlayTask(task){
   if (!task) return false;
+  if (!draftLive()) return false;                            /* 로비·방 생성 전·온라인 방 시작 전 — 해설 오디오 재생 금지 */
   var item = task.item || null;                         /* 실시간 해설(프록시)은 task.item 으로 넘어온다 */
   if (!item && task.id) item = CAST.byId[task.id] || null;
   if (!item && !task.item) item = castChoose(task.cue, task.opts);
@@ -2237,6 +2257,7 @@ function castStop(){
 }
 function castSay(cue, opts){
   if (!CAST.on || !cue) return false;
+  if (!draftLive()) return false;                            /* 로비·방 생성 전·온라인 방 시작 전 — 해설 시작 금지 */
   if (cue === 'done') return castCommentaryStart();   /* 20턴 완료 — 봇 실시간 해설 프록시(실패 시 로컬 3단 마무리로 자동 폴백) */
   if (!CAST.loaded){ CAST.pending = { cue: cue, opts: opts || {} }; return false; }
   var task = { cue: cue, opts: opts || {}, bridgeCue: (opts && opts.bridgeCue) || '' };
@@ -2579,7 +2600,7 @@ function castTurnFallback(seq, target, id, tiBefore){
   return castSay(castCueForPlace(target, tiBefore), { side: target.side, champId: id, champName: nameOf(id), bridgeCue: t.bridge || '' });
 }
 function castTurnSay(target, id, tiBefore){
-  if (!CAST.on || !target) return false;
+  if (!CAST.on || !target || !draftLive()) return false;
   var t = CAST.turn, c = CAST.commentary;
   /* 새 턴 — 이전 턴 요청 취소 · 재생 중이던 턴 해설 정지 */
   t.seq++;
@@ -2721,6 +2742,7 @@ function castCueForPlace(target, tiBefore){
   return 'last';
 }
 function castOnEnable(){
+  if (!draftLive()) return false;                           /* 로비·방 생성 전·온라인 방 시작 전 — 첫 멘트 보류 */
   if (isComplete()){ castSay('done'); return; }
   if (S.free){ castSay('open'); return; }
   if (isPristine()){ castSay('open'); return; }
@@ -2749,7 +2771,7 @@ function setCast(on){
 }
 function toggleCast(){ setCast(!CAST.on); }
 function castResumeOnGesture(e){
-  if (!CAST.on || !CAST.armed) return;
+  if (!CAST.on || !CAST.armed || !draftLive()) return;
   var t = e && e.target;
   if (t && t.closest && t.closest('#castBtn')) return;  /* 토글 버튼은 자체 처리 */
   var task = CAST.armedTask;
@@ -3283,6 +3305,7 @@ var timer = { on:true, remain:TURN_SEC, running:false, endAt:0, over:false };
 var lastTickSec = -1, overSounded = false, urgentTurn = -1;
 function nowMs(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
 function timerArm(){
+  if (!draftLive()) return;                          /* 로비·방 생성 전·온라인 방 시작 전에는 타이머를 켜지 않는다 */
   timer.running = true; timer.over = false; overSounded = false;
   timer.endAt = nowMs() + timer.remain * 1000;
 }
@@ -4140,11 +4163,44 @@ function closeCutin(){
 }
 
 /* ══════════════════ 방 만들기 / 로비 ══════════════════ */
+/* ══════════════════ 밴픽 화면 가드 — 로비(방 만들기)에서는 해설·부스 잡담·BGM·타이머를 시작하지 않는다 ══════════════════
+   · 파라미터 없는 기본 진입은 '방 만들기' 로비(#lobby)가 먼저 열린다 — 아직 방도 밴픽도 시작 전이라 조용해야 한다.
+   · ?demo=1 · #b= 공유 링크 · ?room= 초대 링크로 보드에 바로 들어온 경우만 밴픽 화면이다.
+   · 온라인 방은 서버가 started:true 를 알릴 때까지(방장이 시작하기 전) 기다린다.
+   · 로비를 열면(방 만들기 버튼 · #room) 재생 중인 해설·BGM·idle 예약·타이머를 즉시 멈춘다. */
+var DRAFT = { live: false };
+function lobbyOpen(){
+  var lb = $('#lobby');
+  return !!(lb && !lb.hidden);
+}
+function draftLive(){
+  if (!DRAFT.live || lobbyOpen()) return false;
+  if (typeof NET !== 'undefined' && NET && NET.code && NET.started !== true) return false;
+  return true;
+}
+/* 로비로 돌아감 — 해설·부스 잡담·idle 예약·타이머 즉시 정지 (CAST.on·BGM.wantPlay 설정은 유지) */
+function draftSuspend(){
+  DRAFT.live = false;
+  castStop();
+  bgmSuspend();
+  timerPause();
+  renderTimer();
+  closeCutin();
+}
+/* 밴픽 화면이 가동된 시점 — BGM·타이머를 켜고 현재 상황 멘트부터 시작 */
+function draftBeginPlayback(){
+  if (!draftLive()) return false;
+  bgmResumeForDraft();
+  if (!timer.running && timer.on && !S.free && !isComplete() && swapPhase() === 'draft') timerReset(true);
+  if (CAST.on) castOnEnable();
+  return true;
+}
+
 var lobbySel = { mode:'normal', bo:1, timer:true };
 function openLobby(){
+  draftSuspend();                          /* 로비로 — 재생 중인 해설·BGM·타이머·idle 예약 즉시 정지 */
   lobbySel.mode = S.mode; lobbySel.bo = S.bo; lobbySel.timer = timer.on;
   renderLobby();
-  closeCutin();
   var lb = $('#lobby'); if (!lb) return;
   lb.hidden = false; lb.setAttribute('aria-hidden', 'false');
   var st = $('#lobbyStart'); if (st && st.focus){ try{ st.focus(); }catch(e){} }
@@ -4182,11 +4238,13 @@ function renderLobby(){
 function lobbyStart(){
   /* 혼자 연습 / 로컬 모드 — 한 브라우저에서 바로 진행 */
   if (NET.code){ leaveOnline(); }
+  closeLobby();
+  DRAFT.live = true;                        /* 로비를 닫고 밴픽 화면 진입 — 이제부터 해설·BGM·타이머 가동 */
   if (lobbySel.mode !== S.mode) setMode(lobbySel.mode);
   else startOver(true);
   if (S.mode === 'fearless' && lobbySel.bo !== S.bo) setBo(lobbySel.bo);
   if (lobbySel.timer !== timer.on) toggleTimerOn();
-  closeLobby();
+  bgmResumeForDraft();
   toast('로컬 모드로 시작합니다');
   castSay('open');
 }
@@ -4196,7 +4254,7 @@ function lobbyStart(){
    · 클라이언트가 자기 상태(enc) + 대기 챔피언(pending) + 턴(ti·kind·side)을 150ms 디바운스로 POST,
      모든 클라이언트(상대 팀장·관전)는 0.7초 폴링으로 받아 슬롯·대기 깜빡임을 그대로 그린다.
    · 권한: 지금 차례 팀의 링크만 pending/확정 가능 · 관전 링크는 읽기 전용 · 방장(hostKey)은 새로 시작 가능. */
-var NET = { code:'', role:'', key:'', hostKey:'', ver:-1, ti:-1, active:false, applying:false, pushing:false, pollT:null, pushT:null, fails:0, lastAt:0, pendingCreate:null };
+var NET = { code:'', role:'', key:'', hostKey:'', ver:-1, ti:-1, active:false, applying:false, pushing:false, pollT:null, pushT:null, fails:0, lastAt:0, pendingCreate:null, started:false };
 function netRoleLabel(role){
   var r = role || NET.role;
   return r === 'blue' ? '블루팀 팀장' : r === 'red' ? '레드팀 팀장' : (r === 'host' ? '방장' : '관전');
@@ -4272,6 +4330,8 @@ function netRenderChip(){
 }
 function netApplyRemote(r){
   if (!r || !r.ok) return;
+  var wasLive = draftLive();                    /* started 가 false→true 로 바뀌는 순간을 잡는다 */
+  if (typeof r.started === 'boolean') NET.started = r.started;
   NET.applying = true;
   try {
     if (r.enc){
@@ -4298,6 +4358,7 @@ function netApplyRemote(r){
   } catch(e){}
   NET.applying = false;
   netRenderChip();
+  if (!wasLive && draftLive()) draftBeginPlayback();   /* 온라인 방 시작 — 이제부터 해설·BGM·타이머 가동 */
 }
 function netPush(){
   if (!NET.code || netReadOnly()) return;
@@ -4344,7 +4405,7 @@ function netStartPoll(){
 function netStop(msg){
   if (NET.pollT){ clearInterval(NET.pollT); NET.pollT = null; }
   clearTimeout(NET.pushT);
-  NET.code = ''; NET.role = ''; NET.key = ''; NET.active = false; NET.ver = -1; NET.ti = -1;
+  NET.code = ''; NET.role = ''; NET.key = ''; NET.active = false; NET.ver = -1; NET.ti = -1; NET.started = false;
   netRenderChip();
   try { history.replaceState(history.state, '', location.pathname); } catch(e){}
   if (msg) toast(msg);
@@ -4353,7 +4414,7 @@ function leaveOnline(){
   if (!NET.code) return;
   if (NET.pollT){ clearInterval(NET.pollT); NET.pollT = null; }
   clearTimeout(NET.pushT);
-  NET.code = ''; NET.role = ''; NET.key = ''; NET.hostKey = ''; NET.active = false; NET.ver = -1; NET.ti = -1;
+  NET.code = ''; NET.role = ''; NET.key = ''; NET.hostKey = ''; NET.active = false; NET.ver = -1; NET.ti = -1; NET.started = false;
   netRenderChip();
   try { history.replaceState(history.state, '', location.pathname); } catch(e){}
 }
@@ -4364,7 +4425,7 @@ function joinRoomFromQuery(q){
   if ((role === 'blue' || role === 'red' || role === 'host') && !q.key) role = 'watch';
   NET.code = code; NET.role = role; NET.key = (role === 'watch') ? '' : q.key;
   NET.hostKey = lsGet('sqgg_bp_host_' + code, '');
-  NET.ver = -1; NET.ti = -1; NET.active = true; NET.fails = 0;
+  NET.ver = -1; NET.ti = -1; NET.active = true; NET.fails = 0; NET.started = false;
   netRenderChip();
   netStartPoll();
   toast('온라인 방 ' + code + ' 연결 — ' + netRoleLabel());
@@ -4400,16 +4461,21 @@ function onlineEnterBlue(){
   if (S.mode === 'fearless' && lobbySel.bo !== S.bo) setBo(lobbySel.bo);
   if (lobbySel.timer !== timer.on) toggleTimerOn();
   NET.code = pc.code; NET.role = 'blue'; NET.key = pc.blueKey; NET.hostKey = pc.hostKey || '';
-  NET.ver = -1; NET.ti = -1; NET.active = true; NET.fails = 0;
+  NET.ver = -1; NET.ti = -1; NET.active = true; NET.fails = 0; NET.started = false;
   closeLobby();
+  DRAFT.live = true;                        /* 로비를 닫고 온라인 방 화면 — 서버 started:true 까지 조용히 기다린다 */
   netRenderChip();
   /* 로비에서 고른 규칙이 담긴 첫 상태를 먼저 올리고(권한상 블루 1밴 차례) 그 ver 부터 폴링 */
   var m = netStateMeta();
   netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/state', { method:'POST', body: { key: NET.key, enc: encodeState(), pending: '', ti: m.ti, kind: m.kind, side: m.side } }, 6000).then(function(res){
-    if (res.status === 200 && res.body && res.body.ok){ NET.ver = res.body.ver; NET.ti = res.body.ti; }
+    if (res.status === 200 && res.body && res.body.ok){
+      NET.ver = res.body.ver; NET.ti = res.body.ti;
+      if (typeof res.body.started === 'boolean') NET.started = res.body.started;
+    }
     else { NET.ver = 0; NET.ti = 0; }
     netStartPoll();
     netRenderChip();
+    draftBeginPlayback();                   /* 방이 시작됐으면 이제부터 해설·BGM·타이머 가동 */
   });
   toast('온라인 방 ' + NET.code + ' — 블루팀 팀장으로 입장');
 }
@@ -4753,7 +4819,12 @@ document.addEventListener('click', function(e){
   if (!t || !t.closest) return;
   if (t.closest('#cutin')){ e.preventDefault(); closeCutin(); return; }
   if (t.closest('#lobby')){
-    if (t.closest('#lobbyClose') || t.closest('#lobbyResume') || t === $('#lobby')){ closeLobby(); return; }
+    if (t.closest('#lobbyClose') || t.closest('#lobbyResume') || t === $('#lobby')){
+      closeLobby();
+      DRAFT.live = true;                 /* 로비를 닫고 보드로 — 이제 밴픽 화면(온라인 방은 서버 started:true 까지 대기) */
+      draftBeginPlayback();
+      return;
+    }
     if (t.closest('#lbRosterBtn')){ openRoster(); return; }
     var lm = t.closest('#lbMode .lb-opt');
     if (lm){ lobbySel.mode = lm.dataset.lbmode; if (lobbySel.mode === 'normal') lobbySel.bo = 1; renderLobby(); return; }
@@ -5016,6 +5087,7 @@ window.addEventListener('hashchange', function(){
   } else if (!entry.demo && !/[#&]b=/.test(location.hash || '')){
     openLobby();
   }
+  DRAFT.live = !lobbyOpen();    /* 로비가 열린 진입(기본)은 아직 밴픽 전 — 해설·BGM·타이머를 켜지 않는다 (온라인 방은 started:true 까지) */
   var rc = $('#rosterCols');
   if (rc) rc.innerHTML = rosterRowsHTML('blue') + rosterRowsHTML('red');
   renderChips();
@@ -5159,7 +5231,13 @@ window.addEventListener('hashchange', function(){
       canAct: netCanAct,
       server: bpApiBase
     },
-    lobby: { open: openLobby, close: closeLobby, isOpen: function(){ var lb = $('#lobby'); return !!(lb && !lb.hidden); } }
+    lobby: { open: openLobby, close: closeLobby, isOpen: function(){ var lb = $('#lobby'); return !!(lb && !lb.hidden); } },
+    view: {
+      live: draftLive,                     /* 밴픽 화면 가동 중(로비 아님 · 온라인 방 started) */
+      lobby: lobbyOpen,
+      started: function(){ return DRAFT.live; },
+      netStarted: function(){ return NET.started === true; }
+    }
   };
 })();
 
