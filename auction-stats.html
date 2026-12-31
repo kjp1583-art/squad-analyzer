@@ -277,7 +277,6 @@
         <span>회차</span>
         <select id="scopeSel" aria-label="회차 선택"></select>
       </label>
-      <button type="button" class="btn primary" id="exportBtn">JSON 내보내기</button>
     </div>
   </section>
 
@@ -374,7 +373,6 @@
       <div class="footlinks">
         <a class="btn" href="index.html">홈으로</a>
         <a class="btn" href="index.html#myeol">멸망전으로</a>
-        <button type="button" class="btn primary" id="exportBtn2">JSON 내보내기</button>
       </div>
     </section>
   </div>
@@ -935,19 +933,6 @@
     fx();
   }
 
-  /* ── JSON 내보내기 ──────────────────────────────────────── */
-  function exportJson(){
-    if(!DATA) return;
-    try{
-      var blob = new Blob([JSON.stringify(DATA, null, 1)], {type:"application/json"});
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url; a.download = "squad-gg-auctions.json";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
-    }catch(e){}
-  }
-
   function showError(msg){
     $("#loading").hidden = true;
     $("#content").hidden = true;
@@ -982,8 +967,6 @@
 
   document.addEventListener("DOMContentLoaded", function(){
     $("#scopeSel").addEventListener("change", render);
-    $("#exportBtn").addEventListener("click", exportJson);
-    $("#exportBtn2").addEventListener("click", exportJson);
     $("#retryBtn").addEventListener("click", load);
     load();
   });

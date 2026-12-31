@@ -100,11 +100,11 @@ def main():
 
     # ── 필수 기능 섹션 ──────────────────────────────────────
     for label in ('전체 합산', '팀별 예산 대비 지출', '포지션별 낙찰가', '꿀매물 TOP 5', '흑우 TOP 5',
-                  '팀장별 입찰 성향', '픽 순위별 평균 낙찰가', 'JSON 내보내기', '인플레이션', '잔여', '적정가'):
+                  '팀장별 입찰 성향', '픽 순위별 평균 낙찰가', '인플레이션', '잔여', '적정가'):
         ok('화면 문구: ' + label, label in html)
     ok('회차 드롭다운 select#scopeSel', 'id="scopeSel"' in html and '<select' in html)
     ok('홈 링크 · 멸망전 링크(index.html#myeol)', 'href="index.html"' in html and 'href="index.html#myeol"' in html)
-    ok('JSON 내보내기 버튼 2곳 · download', html.count('JSON 내보내기') >= 2 and 'a.download' in html and 'Blob(' in html)
+    ok('JSON 내보내기 버튼 없음', 'exportBtn' not in html and 'exportJson' not in html)
     ok('aucVerdict 경계와 같은 판정 함수', "r <= 0.6" in html and 'r < 0.85' in html and 'r <= 1.7' in html)
     ok('XSS: 데이터 문자열 esc() 로 출력', 'function esc(' in html and 'esc(p.name)' in html)
 
