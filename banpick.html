@@ -2334,14 +2334,14 @@ function castClickReact(champId){
 }
 var castHoverReact = castClickReact;   /* 옛 이름 호환 */
 /* ── 재생 속도(체감 템포) ──
-   · 로컬 MP3 팩 : 프론트 playbackRate 하나로만 속도를 올린다(1.18, close 폴백 1.12).
+   · 로컬 MP3 팩 : 프론트 playbackRate 하나로만 속도를 올린다(1.09, close 폴백 1.06).
    · 봇 실시간 TTS : 서버 ffmpeg atempo 가 이미 걸린 배속(seg.tempo)으로 나눠 목표 체감 속도를 맞춘다 —
      ffmpeg 가 없어 tempo=1 이면 프론트가 목표치를 그대로 올리고, atempo 가 걸렸으면 그만큼만 더 올려 '이중 가속'을 막는다.
      최종 체감 속도 = atempo(서버) × playbackRate(프론트) = 목표치. */
-var CAST_RATE_LOCAL = 1.18;                                 /* 로컬 팩 목표 체감 속도 */
-var CAST_RATE_CLOSE = 1.12;                                 /* 마무리(close) 목표 체감 속도 */
-var CAST_RATE_TURN = { hee: 1.20, gyeoul: 1.16, ari: 1.16 };   /* 봇 실시간 turn 화자별 목표 */
-var CAST_RATE_DEFAULT = 1.16;
+var CAST_RATE_LOCAL = 1.09;                                 /* 로컬 팩 목표 체감 속도 */
+var CAST_RATE_CLOSE = 1.06;                                 /* 마무리(close) 목표 체감 속도 */
+var CAST_RATE_TURN = { hee: 1.12, gyeoul: 1.08, ari: 1.08 };   /* 봇 실시간 turn 화자별 목표 */
+var CAST_RATE_DEFAULT = 1.08;
 function castTargetRate(item){
   if (!item) return CAST_RATE_LOCAL;
   if (item.isProxy){
