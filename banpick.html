@@ -289,7 +289,7 @@
   /* 진행 중 5단 스플래시 카드 — 확정/대기 챔피언의 와이드 스플래시를 배경으로 (확정창 배너와 같은 얼굴 초점 맵) */
   .slot.pick > .pmeta, .slot.pick > .pico{position:relative; z-index:1}
   .slot.pick .psplash{position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; opacity:0; transition:opacity .2s}
-  .slot.pick .psplash img{width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block; transform:scale(1.02)}
+  .slot.pick .psplash img{width:100%; height:100%; object-fit:cover; object-position:50% 50%; display:block}
   .slot.pick.has-splash .psplash{opacity:1}
   .slot.pick.has-splash{background:#070a10; border-color:var(--tcol-line)}
   .slot.pick.has-splash .psplash::after{content:''; position:absolute; inset:0; pointer-events:none;
@@ -512,7 +512,7 @@
   .rl-side{position:relative; height:var(--bb-h, 122px); min-width:0; overflow:hidden; border:1px solid rgba(212,175,55,.24); border-radius:8px; background:linear-gradient(140deg, #0a1324, #060910);
     box-shadow:0 10px 26px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08)}
   .rl-side.red{background:linear-gradient(220deg, #1e0b0e, #060910)}
-  .bb-splash{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block; z-index:0; filter:saturate(1.05) contrast(1.03) brightness(1.06)}
+  .bb-splash{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 50%; display:block; z-index:0; filter:saturate(1.05) contrast(1.03) brightness(1.06)}
   .bb-splash.bb-fallback{object-position:50% 50%; filter:saturate(.85) brightness(.8)}
   .bb-veil{position:absolute; inset:0; z-index:1; pointer-events:none}
   .rl-side.blue .bb-veil{background:
@@ -1463,64 +1463,119 @@ var CUTIN_MS = 1400;
 var TURN_TIMEOUT_MS = 3800;        /* 매 턴 실시간 해설(mode:turn) 타임아웃 — 넘으면 기존 로컬 해설로 조용히 폴백(빠른 템포에서 뒤늦은 해설 방지) */
 var ROSTER_POS = ['탑', '정글', '미드', '원딜', '서폿'];
 var ROSTER_EN = ['TOP', 'JGL', 'MID', 'ADC', 'SUP'];
-/* 스플래시 얼굴 초점 맵 — 값은 '얼굴 중심이 이미지 세로에서 차지하는 위치(%)’다. 예전에는 object-position y%를 직접 넣었는데
-   배너·슬롯처럼 박스 가로세로비가 다르면 같은 값으로도 얼굴이 잘려서, 이제는 렌더링 박스 비율로 object-position을 계산한다(splashObjectPos). */
-var SPLASH_FACE_Y = {
-  "Aatrox":38,"Ahri":23,"Akali":25,"Akshan":36,"Alistar":42,"Ambessa":13,"Amumu":20,"Anivia":20,
-  "Annie":35,"Aphelios":21,"Ashe":26,"AurelionSol":18,"Aurora":20,"Azir":38,"Bard":23,"Belveth":9,
-  "Blitzcrank":31,"Brand":28,"Braum":24,"Briar":20,"Caitlyn":20,"Camille":17,"Cassiopeia":37,"Chogath":36,
-  "Corki":20,"Darius":16,"Diana":37,"DrMundo":19,"Draven":32,"Ekko":24,"Elise":20,"Evelynn":20,
-  "Ezreal":31,"Fiddlesticks":20,"Fiora":13,"Fizz":20,"Galio":20,"Gangplank":27,"Garen":36,"Gnar":53,
-  "Gragas":34,"Graves":23,"Gwen":19,"Hecarim":16,"Heimerdinger":40,"Hwei":23,"Illaoi":8,"Irelia":12,
-  "Ivern":36,"Janna":12,"JarvanIV":7,"Jax":34,"Jayce":30,"Jhin":22,"Jinx":22,"KSante":52,
-  "Kaisa":17,"Kalista":20,"Karma":21,"Karthus":20,"Kassadin":20,"Katarina":41,"Kayle":10,"Kayn":47,
-  "Kennen":20,"Khazix":20,"Kindred":26,"Kled":20,"KogMaw":68,"Leblanc":18,"LeeSin":14,"Leona":14,
-  "Lillia":11,"Lissandra":20,"Locke":17,"Lucian":40,"Lulu":30,"Lux":28,"Malphite":55,"Malzahar":16,
-  "Maokai":20,"MasterYi":25,"Mel":16,"Milio":29,"MissFortune":35,"MonkeyKing":29,"Mordekaiser":22,"Morgana":10,
-  "Naafiri":50,"Nami":28,"Nasus":20,"Nautilus":26,"Neeko":27,"Nidalee":20,"Nilah":32,"Nocturne":50,
-  "Nunu":35,"Olaf":46,"Orianna":34,"Ornn":20,"Pantheon":20,"Poppy":26,"Pyke":20,"Qiyana":25,
-  "Quinn":34,"Rakan":16,"Rammus":40,"RekSai":20,"Rell":17,"Renata":18,"Renekton":34,"Rengar":20,
-  "Riven":26,"Rumble":20,"Ryze":45,"Samira":21,"Sejuani":16,"Senna":26,"Seraphine":18,"Sett":11,
-  "Shaco":28,"Shen":38,"Shyvana":20,"Singed":22,"Sion":18,"Sivir":10,"Skarner":58,"Smolder":20,
-  "Sona":18,"Soraka":12,"Swain":25,"Sylas":27,"Syndra":19,"TahmKench":53,"Taliyah":24,"Talon":21,
-  "Taric":11,"Teemo":30,"Thresh":20,"Tristana":27,"Trundle":20,"Tryndamere":25,"TwistedFate":17,"Twitch":20,
-  "Udyr":16,"Urgot":20,"Varus":17,"Vayne":24,"Veigar":33,"Velkoz":20,"Vex":29,"Vi":28,
-  "Viego":16,"Viktor":22,"Vladimir":14,"Volibear":20,"Warwick":62,"Xayah":22,"Xerath":32,"XinZhao":32,
-  "Yasuo":35,"Yone":12,"Yorick":13,"Yunara":20,"Yuumi":22,"Zaahen":16,"Zac":20,"Zed":20,
-  "Zeri":29,"Ziggs":42,"Zilean":19,"Zoe":21,"Zyra":22
+/* 스플래시 얼굴 초점 맵 — 값은 '얼굴 중심이 이미지 가로·세로에서 차지하는 위치(%)' [x, y] 다.
+   1215×717 풀 와이드 스플래시 아트 기준으로 173종을 눈으로 실측했다(인간형은 얼굴, 괴물·헬멧은 눈·마스크 중심).
+   예전에는 세로 값만 갖고 object-position y% 로 잘랐는데, 확정 배너처럼 아주 넓은 박스(≈6:1)에서는 object-fit:cover 가
+   가로를 꽉 채워 가로로는 아무것도 옮길 수 없다 — 아트 오른쪽(55~75%)에 있는 얼굴이 블루 카드의 오른쪽 그라데이션·닉네임 뒤에
+   숨고, 세로 값이 틀린 챔피언(파이크·오른·렉사이·카직스 등)은 얼굴이 통째로 잘렸다.
+   그래서 이제는 (1) 목표가 왼쪽이면 얼굴이 오른쪽에 있는 아트를 좌우 반전하고 (2) 얼굴이 박스의 바깥쪽
+   (블루=왼쪽 31% · 레드=오른쪽 69%)에 오도록 최소한만 확대해 img 를 직접 배치한다(splashFocusLayout · applySplashFocus). */
+var SPLASH_FACE = {
+  "Aatrox":[73,24],"Ahri":[59,23],"Akali":[57,15],"Akshan":[63,56],"Alistar":[57,38],"Ambessa":[54,16],"Amumu":[64,30],"Anivia":[54,33],
+  "Annie":[80,41],"Aphelios":[53,28],"Ashe":[70,20],"AurelionSol":[64,28],"Aurora":[55,17],"Azir":[73,20],"Bard":[57,28],"Belveth":[44,32],
+  "Blitzcrank":[69,32],"Brand":[76,26],"Braum":[73,19],"Briar":[57,30],"Caitlyn":[80,24],"Camille":[80,22],"Cassiopeia":[60,35],"Chogath":[59,37],
+  "Corki":[65,28],"Darius":[57,17],"Diana":[78,28],"DrMundo":[55,29],"Draven":[73,31],"Ekko":[66,31],"Elise":[68,15],"Evelynn":[50,26],
+  "Ezreal":[64,31],"Fiddlesticks":[59,30],"Fiora":[65,14],"Fizz":[67,28],"Galio":[48,10],"Gangplank":[67,22],"Garen":[76,28],"Gnar":[68,63],
+  "Gragas":[56,32],"Graves":[70,16],"Gwen":[43,26],"Hecarim":[72,26],"Heimerdinger":[82,39],"Hwei":[49,27],"Illaoi":[72,14],"Irelia":[52,19],
+  "Ivern":[57,33],"Janna":[76,35],"JarvanIV":[74,24],"Jax":[68,35],"Jayce":[71,32],"Jhin":[60,32],"Jinx":[67,23],"KSante":[36,23],
+  "Kaisa":[48,20],"Kalista":[68,29],"Karma":[75,22],"Karthus":[69,21],"Kassadin":[55,26],"Katarina":[57,26],"Kayle":[67,27],"Kayn":[53,38],
+  "Kennen":[70,35],"Khazix":[66,29],"Kindred":[81,36],"Kled":[75,33],"KogMaw":[68,68],"Leblanc":[50,18],"LeeSin":[63,24],"Leona":[82,18],
+  "Lillia":[41,19],"Lissandra":[64,20],"Locke":[58,17],"Lucian":[72,41],"Lulu":[73,38],"Lux":[49,28],"Malphite":[65,67],"Malzahar":[63,22],
+  "Maokai":[63,39],"MasterYi":[75,33],"Mel":[55,16],"Milio":[35,36],"MissFortune":[78,35],"MonkeyKing":[62,27],"Mordekaiser":[46,10],"Morgana":[70,36],
+  "Naafiri":[53,38],"Nami":[85,35],"Nasus":[61,29],"Nautilus":[75,30],"Neeko":[50,35],"Nidalee":[70,22],"Nilah":[62,38],"Nocturne":[65,42],
+  "Nunu":[66,60],"Olaf":[60,31],"Orianna":[75,18],"Ornn":[47,25],"Pantheon":[55,28],"Poppy":[62,34],"Pyke":[48,35],"Qiyana":[48,26],
+  "Quinn":[67,37],"Rakan":[55,27],"Rammus":[66,44],"RekSai":[50,45],"Rell":[44,17],"Renata":[52,16],"Renekton":[71,25],"Rengar":[62,32],
+  "Riven":[70,28],"Rumble":[74,30],"Ryze":[79,31],"Samira":[66,26],"Sejuani":[56,18],"Senna":[51,29],"Seraphine":[40,26],"Sett":[50,12],
+  "Shaco":[64,18],"Shen":[75,13],"Shyvana":[57,24],"Singed":[67,22],"Sion":[63,45],"Sivir":[54,12],"Skarner":[56,52],"Smolder":[45,30],
+  "Sona":[61,21],"Soraka":[55,28],"Swain":[69,17],"Sylas":[51,22],"Syndra":[47,16],"TahmKench":[60,45],"Taliyah":[77,23],"Talon":[52,34],
+  "Taric":[80,16],"Teemo":[53,27],"Thresh":[60,28],"Tristana":[68,31],"Trundle":[53,36],"Tryndamere":[66,30],"TwistedFate":[70,19],"Twitch":[75,32],
+  "Udyr":[55,15],"Urgot":[53,17],"Varus":[52,15],"Vayne":[72,27],"Veigar":[68,38],"Velkoz":[58,42],"Vex":[60,29],"Vi":[63,31],
+  "Viego":[68,18],"Viktor":[50,16],"Vladimir":[66,24],"Volibear":[60,40],"Warwick":[67,48],"Xayah":[58,30],"Xerath":[63,37],"XinZhao":[58,30],
+  "Yasuo":[75,36],"Yone":[57,16],"Yorick":[63,17],"Yunara":[58,22],"Yuumi":[45,23],"Zaahen":[58,15],"Zac":[66,50],"Zed":[62,20],
+  "Zeri":[57,30],"Ziggs":[64,43],"Zilean":[66,25],"Zoe":[55,26],"Zyra":[66,33]
 };
-var SPLASH_Y = SPLASH_FACE_Y;   /* 옛 이름 호환 */
-function splashFaceY(id){ var y = SPLASH_FACE_Y[id]; return (typeof y === 'number') ? y : 20; }
-/* 얼굴 중심(facePct)을 '지금 박스 비율의 object-position y%'로 바꾼다 — object-fit:cover 로 보이는 세로 비율 f 를 구해
-   보이는 띠의 한가운데에 얼굴이 오도록 p = (c - f/2) / (1 - f). 같은 맵으로 배너(넙적한 띠)·픽 슬롯·모바일 어디서든 얼굴이 안 잘린다. */
-function splashFocusPos(facePct, boxW, boxH, imgW, imgH){
-  if (!(boxW > 0 && boxH > 0)) return null;
-  var iw = imgW || 1215, ih = imgH || 717;
-  if (!(iw > 0 && ih > 0)) return null;
-  var f = (boxH / boxW) * (iw / ih);
-  if (!(f > 0) || f >= 1) return null;
-  var p = ((facePct / 100) - f / 2) / (1 - f);
-  return Math.max(0, Math.min(1, p)) * 100;
-}
+function splashFace(id){ var f = SPLASH_FACE[id]; return (f && f.length === 2) ? f : [52, 24]; }
+/* 확정 배너·픽 슬롯의 얼굴 목표 위치 — 목표가 왼쪽이면 얼굴이 오른쪽에 있는 아트를 반전해 바깥쪽으로 옮긴다 */
+var SPLASH_FOCUS = {
+  left:   { tx: 0.31, ty: 0.50, kmin: 1.0, kmax: 1.55 },   /* 확정 배너 블루 — 닉네임·그라데이션(오른쪽) 반대편 */
+  right:  { tx: 0.69, ty: 0.50, kmin: 1.0, kmax: 1.55 },   /* 확정 배너 레드 — 닉네임·그라데이션(왼쪽) 반대편 */
+  slot:   { tx: 0.66, ty: 0.46, kmin: 1.0, kmax: 1.30 },   /* 진행 중 픽 슬롯 — 왼쪽 글자·그라데이션 반대편 */
+  center: { tx: 0.50, ty: 0.50, kmin: 1.0, kmax: 1.10 }
+};
+function splashFocusConfig(name){ return (name && SPLASH_FOCUS[name]) ? SPLASH_FOCUS[name] : SPLASH_FOCUS.center; }
 function splashImgFace(img){
-  if (!img || !img.getAttribute) return null;
-  var f = img.getAttribute('data-face');
-  if (f != null && f !== ''){ var n = +f; if (isFinite(n)) return n; }
+  if (!img || !img.getAttribute) return [52, 24];
+  var ax = img.getAttribute('data-fx'), ay = img.getAttribute('data-fy');
+  if (ax !== null && ax !== '' && ay !== null && ay !== ''){ var fx = +ax, fy = +ay; if (isFinite(fx) && isFinite(fy)) return [fx, fy]; }
   var id = img.getAttribute('data-champ') || '';
-  return id ? splashFaceY(id) : null;
+  return splashFace(id);
+}
+/* 얼굴 (fx,fy)% 를 박스 목표 (tx,ty) 에 놓는 배치를 계산한다.
+   object-fit:cover 는 콘텐츠가 요소 박스 밖으로 나가지 못해(클립) 가로 이동·확대가 안 된다 — 그래서 img 를
+   직접 이미지 비율 그대로 더 크게(key) 키워 left/top 으로 놓는다(부모 .rl-side · .psplash 의 overflow:hidden 이 잘라 준다).
+   k 는 이미지가 박스를 완전히 덮는 최소 배율(kmin..kmax 제한), sx=-1 이면 좌우 반전(반전 시 left 계산에 1-fx 를 쓴다).
+   k 가 모자라면(가로 한계) 닿는 범위 안에서 목표에 가장 가까운 위치로 보낸다. */
+function splashFocusLayout(boxW, boxH, iw, ih, fxPct, fyPct, cfg){
+  if (!(boxW > 0 && boxH > 0 && iw > 0 && ih > 0)) return null;
+  var tx = cfg.tx, ty = cfg.ty, kmin = cfg.kmin || 1, kmax = cfg.kmax || kmin;
+  var fx = fxPct / 100, fy = fyPct / 100;
+  var sc = Math.max(boxW / iw, boxH / ih);                  /* object-fit:cover 와 같은 기본 배율 */
+  var dw = iw * sc, dh = ih * sc;
+  var ox = (boxW - dw) / 2, oy = (boxH - dh) / 2;
+  var px = ox + fx * dw, py = oy + fy * dh;
+  var U = fx * dw / boxW, V = (1 - fx) * dw / boxW;         /* 얼굴에서 왼/오른쪽 가장자리까지(박스 폭 기준) */
+  var A = fy * dh / boxH, B = (1 - fy) * dh / boxH;         /* 얼굴에서 위/아래 가장자리까지(박스 높이 기준) */
+  var sx = (tx < 0.5 ? fx > 0.5 : fx < 0.5) ? -1 : 1;       /* 목표 반대쪽에 얼굴이 있으면 좌우 반전 */
+  var e = sx < 0 ? V : U;                                    /* 반전 시 얼굴의 유효 가로 위치 */
+  var k = Math.max(kmin, tx / e, (1 - tx) / (1 - e), ty / A, (1 - ty) / B);
+  if (!isFinite(k)) k = kmin;
+  k = Math.max(kmin, Math.min(kmax, k));
+  var tx2 = Math.min(Math.max(tx, 1 - k * (1 - e)), k * e);
+  var ty2 = Math.min(Math.max(ty, 1 - k * B), k * A);
+  return { k: k, sx: sx, tx: tx2, ty: ty2 };
+}
+function splashBoxOf(img){
+  var par = (img && img.parentElement) || img;
+  if (!par || !par.getBoundingClientRect) return { w: 0, h: 0 };
+  var pr = par.getBoundingClientRect();
+  var cs = (typeof getComputedStyle === 'function') ? getComputedStyle(par) : null;
+  if (!cs || par === img) return { w: pr.width, h: pr.height };
+  var hb = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0) + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  var vb = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  return { w: pr.width - hb, h: pr.height - vb };
 }
 function applySplashFocus(img){
-  if (!img || !img.getBoundingClientRect) return false;
-  var face = splashImgFace(img);
-  if (face == null) return false;
-  var r = img.getBoundingClientRect();
-  if (!(r.width > 0 && r.height > 0)) return false;              /* 숨김(로비·결과 닫힘) 상태 — 보일 때 다시 계산 */
-  if (img.classList && img.classList.contains('bb-fallback')){ img.style.objectPosition = '50% 50%'; return true; }
+  if (!img || !img.style || !img.getBoundingClientRect) return false;
+  var clear = function(){
+    img.style.width = ''; img.style.height = ''; img.style.left = ''; img.style.top = ''; img.style.right = ''; img.style.bottom = '';
+    img.style.objectPosition = '50% 50%'; img.style.transform = '';
+    img.setAttribute('data-k', '1'); img.setAttribute('data-mirror', '0');
+  };
+  var box = splashBoxOf(img);
+  if (!(box.w > 0 && box.h > 0)) return false;                    /* 숨김(로비·결과 닫힘) 상태 — 보일 때 다시 계산 */
+  /* 초상화 폴백(정사각)은 중앙 크롭 — 일반 스플래시(1215×717, 비율 1.69)만 얼굴 초점 계산 대상 */
+  if (img.classList && img.classList.contains('bb-fallback')){ clear(); return true; }
   var iw = img.naturalWidth || 1215, ih = img.naturalHeight || 717;
-  if (img.naturalWidth && img.naturalHeight && (img.naturalWidth / img.naturalHeight) < 1.2){ img.style.objectPosition = '50% 50%'; return true; }   /* 초상화 폴백(정사각)은 중앙 크롭 — 일반 스플래시(1215×717, 비율 1.69)는 얼굴 초점 계산 대상 */
-  var p = splashFocusPos(face, r.width, r.height, iw, ih);
-  if (p == null) return false;
-  img.style.objectPosition = '50% ' + (Math.round(p * 10) / 10) + '%';
+  if (img.naturalWidth && img.naturalHeight && (img.naturalWidth / img.naturalHeight) < 1.2){ clear(); img.style.objectPosition = '50% 50%'; return true; }
+  var face = splashImgFace(img);
+  var t = splashFocusLayout(box.w, box.h, iw, ih, face[0], face[1], splashFocusConfig(img.getAttribute('data-focus')));
+  if (!t) return false;
+  var s = Math.max(box.w / iw, box.h / ih) * t.k;                 /* 최종 배율 */
+  var dw = iw * s, dh = ih * s;
+  var fxe = (t.sx < 0) ? (1 - face[0] / 100) : (face[0] / 100);
+  var left = t.tx * box.w - fxe * dw;
+  var top = t.ty * box.h - (face[1] / 100) * dh;
+  left = Math.min(0, Math.max(box.w - dw, left));                 /* 이미지가 박스를 항상 덮도록 */
+  top = Math.min(0, Math.max(box.h - dh, top));
+  img.style.objectPosition = '50% 50%';
+  img.style.width = (Math.round(dw * 100) / 100) + 'px';
+  img.style.height = (Math.round(dh * 100) / 100) + 'px';
+  img.style.left = (Math.round(left * 100) / 100) + 'px';
+  img.style.top = (Math.round(top * 100) / 100) + 'px';
+  img.style.right = 'auto'; img.style.bottom = 'auto';
+  img.style.transform = (t.sx < 0) ? 'scaleX(-1)' : '';          /* 좌우 반전(요소 중심 기준 · 위치는 left 계산에 1-fx 로 이미 반영) */
+  img.setAttribute('data-k', String(Math.round(t.k * 100) / 100));
+  img.setAttribute('data-mirror', t.sx < 0 ? '1' : '0');
   return true;
 }
 function refreshSplashFocus(){
@@ -2482,8 +2537,8 @@ function commentaryPayload(){
   var st = curSet(), plan = castClosePlan();
   function names(arr){ return (arr || []).filter(function(id){ return !!id; }).map(function(id){ return nameOf(id); }); }
   return {
-    blueTeam: String((S.teams.blue.name || '').trim() || '블루팀'),
-    redTeam: String((S.teams.red.name || '').trim() || '레드팀'),
+    blueTeam: sideLabel('blue'),
+    redTeam: sideLabel('red'),
     setNumber: Math.max(1, Math.min(5, (S.cur || 0) + 1)),
     analyst: plan.analyst,                 /* Step 2 구도 분석과 같은 기준 (hee / gyeoul) */
     bluePicks: names(st.picks.blue), redPicks: names(st.picks.red),
@@ -3492,7 +3547,33 @@ function champImg(id){ return CDN + '/' + VER + '/img/champion/' + id + '.png'; 
 function champSplash(id){ return CDN + '/img/champion/loading/' + id + '_0.jpg'; }
 function champWideSplash(id){ return CDN + '/img/champion/splash/' + id + '_0.jpg'; }   /* 확정 배너 — 풀 와이드 스플래시 (로드 실패 시 champImg 초상화로 폴백) */
 function nameOf(id){ if (!id) return '—'; var c = BY_ID.get(id); return c ? c.name : id; }
-function sideLabel(side){ var n = (S.teams[side].name||'').trim(); return n || (side==='blue'?'블루팀':'레드팀'); }
+/* 팀 이름 — 온라인 방에서는 팀장 닉네임이 곧 팀 이름이다('건빡 팀'). 진영 스왑(/swap) 때 서버가 팀장·팀명을 통째로
+   맞바꾸므로, '블루팀'이라는 이름을 단 채 실제로는 반대 진영에 있는 팀이 생기지 않는다.
+   · 사용자가 직접 바꾼 커스텀 팀명(S.teams.name 이 기본값이 아닐 때)이 있으면 그 이름을 그대로 쓴다.
+   · 팀장 닉네임이 없는 오프라인/혼자 연습은 기존 '블루팀'/'레드팀'. */
+function teamDefaultName(side){ return side === 'blue' ? '블루팀' : '레드팀'; }
+function isDefaultTeamName(n){
+  n = String(n || '').trim();
+  return !n || n === '블루팀' || n === '레드팀' || n === '블루' || n === '레드' || n === 'A팀' || n === 'B팀';
+}
+function captainTeamName(cap){
+  var c = String(cap || '').trim();
+  if (!c || isDefaultTeamName(c)) return '';
+  return /팀$/.test(c) ? c : (c + ' 팀');
+}
+function sideCaptain(side){
+  if (!NET || !NET.code) return '';
+  return String((side === 'red' ? NET.redCaptain : NET.blueCaptain) || '').trim();
+}
+function baseTeamName(side){ var n = (S.teams[side] && S.teams[side].name || '').trim(); return n || teamDefaultName(side); }
+function sideLabel(side){
+  var n = (S.teams[side] && S.teams[side].name || '').trim();
+  if (NET && NET.code && isDefaultTeamName(n)){
+    var t = captainTeamName(sideCaptain(side));
+    if (t) return t;
+  }
+  return n || teamDefaultName(side);
+}
 function seriesMode(){ return S.mode==='fearless' && S.bo > 1; }
 function needWins(){ return Math.ceil(S.bo/2); }
 function seriesOver(){
@@ -3896,7 +3977,8 @@ function renderTeams(){
   ['blue','red'].forEach(function(side){
     var t = S.teams[side];
     var inp = document.getElementById(side + 'Name');
-    if (inp && document.activeElement !== inp && inp.value !== t.name) inp.value = t.name;
+    var shown = sideLabel(side);
+    if (inp && document.activeElement !== inp && inp.value !== shown) inp.value = shown;
     var sc = document.getElementById(side + 'Score');
     if (sc) sc.textContent = t.score;
   });
@@ -3974,7 +4056,9 @@ function syncSlots(){
           var spurl = champWideSplash(showId);
           if (psimg.getAttribute('src') !== spurl){ psimg.setAttribute('src', spurl); }
           psimg.setAttribute('data-champ', showId);
-          psimg.setAttribute('data-face', splashFaceY(showId));
+          psimg.setAttribute('data-fx', splashFace(showId)[0]);
+          psimg.setAttribute('data-fy', splashFace(showId)[1]);
+          psimg.setAttribute('data-focus', 'slot');
           applySplashFocus(psimg);
         } else if (psimg.hasAttribute('src')){
           psimg.removeAttribute('src');
@@ -4202,9 +4286,9 @@ function resBansHTML(side){
   }).join('');
 }
 function resTeamHeadHTML(){
-  return '<div class="rth-side blue"><div class="rth-id"><span class="rth-tag">BLUE TEAM</span><strong class="rth-name">' + esc(sideLabel('blue')) + '</strong></div><div class="rth-bans" aria-label="블루팀 밴">' + resBansHTML('blue') + '</div></div>'
+  return '<div class="rth-side blue"><div class="rth-id"><span class="rth-tag">BLUE TEAM</span><strong class="rth-name">' + esc(sideLabel('blue')) + '</strong></div><div class="rth-bans" aria-label="' + esc(sideLabel('blue')) + ' 밴">' + resBansHTML('blue') + '</div></div>'
     + '<div class="rth-vs" aria-hidden="true"></div>'
-    + '<div class="rth-side red"><div class="rth-bans" aria-label="레드팀 밴">' + resBansHTML('red') + '</div><div class="rth-id"><span class="rth-tag">RED TEAM</span><strong class="rth-name">' + esc(sideLabel('red')) + '</strong></div></div>';
+    + '<div class="rth-side red"><div class="rth-bans" aria-label="' + esc(sideLabel('red')) + ' 밴">' + resBansHTML('red') + '</div><div class="rth-id"><span class="rth-tag">RED TEAM</span><strong class="rth-name">' + esc(sideLabel('red')) + '</strong></div></div>';
 }
 /* LCK 결승 스테이지 — 챔피언 풀 와이드 스플래시 아트 위에 선수 닉네임을 크게, 블루·레드가 마주보게 */
 function resLaneBanner(side, i){
@@ -4215,7 +4299,7 @@ function resLaneBanner(side, i){
   var stR = ensureSwapState(curSet());
   var randOn = !!(id && stR.rand && stR.rand[side] && stR.rand[side][i]);
   return '<div class="rl-side ' + side + '" data-side="' + side + '" data-lane="' + i + '">'
-    + (id ? '<img class="bb-splash" src="' + esc(champWideSplash(id)) + '" data-champ="' + esc(id) + '" data-face="' + splashFaceY(id) + '" style="object-position:50% 20%" alt="" />' : '')
+    + (id ? '<img class="bb-splash" src="' + esc(champWideSplash(id)) + '" data-champ="' + esc(id) + '" data-fx="' + splashFace(id)[0] + '" data-fy="' + splashFace(id)[1] + '" data-focus="' + (side === 'blue' ? 'left' : 'right') + '" alt="" />' : '')
     + '<span class="bb-veil" aria-hidden="true"></span>'
     + '<span class="rl-pos"><i>' + ROSTER_EN[i] + '</i><b>' + ROSTER_POS[i] + '</b></span>'
     + '<div class="bb-text">'
@@ -4645,7 +4729,7 @@ function netPush(){
   if (NET.hostKey && NET.role !== 'host' && (m.ti < (NET.ti >= 0 ? NET.ti : 0) || NET.hostPushOnce)) useKey = NET.hostKey;   /* 방장 — 되돌리기·새로 시작·진영 스왑 직후 */
   NET.hostPushOnce = false;
   var body = { key: useKey, enc: encodeState(), pending: (S.pending && BY_ID.has(S.pending)) ? S.pending : '', ti: m.ti, kind: m.kind, side: m.side,
-               blueName: sideLabel('blue'), redName: sideLabel('red') };
+               blueName: baseTeamName('blue'), redName: baseTeamName('red') };
   if (NET.pushing){ netPushSoon(); return; }
   NET.pushing = true;
   netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/state', { method:'POST', body: body }, 6000).then(function(res){
@@ -4726,8 +4810,8 @@ function renderReadyGate(){
   var show = !!(NET.code && !NET.started);
   g.hidden = !show; g.setAttribute('aria-hidden', show ? 'false' : 'true');
   if (!show) return;
-  var blueNm = String(NET.blueName || (S.teams.blue && S.teams.blue.name) || '블루팀');
-  var redNm = String(NET.redName || (S.teams.red && S.teams.red.name) || '레드팀');
+  var blueNm = sideLabel('blue');
+  var redNm = sideLabel('red');
   var bc = String(NET.blueCaptain || ''), rc = String(NET.redCaptain || '');
   var bN = $('#readyBlueName'), rN = $('#readyRedName'), bC = $('#readyBlueCap'), rC = $('#readyRedCap');
   if (bN) bN.textContent = blueNm; if (rN) rN.textContent = redNm;
@@ -4788,10 +4872,10 @@ function netReadyStartClick(){
 function onlineCreate(){
   var btn = $('#onlineCreateBtn'); if (btn) btn.disabled = true;
   var note = $('#onlineNote'); if (note){ note.hidden = false; note.textContent = '방을 만드는 중…'; }
-  var capB = ($('#lbBlueCaptain') && String($('#lbBlueCaptain').value || '').trim()) || sideLabel('blue');
-  var capR = ($('#lbRedCaptain') && String($('#lbRedCaptain').value || '').trim()) || sideLabel('red');
+  var capB = ($('#lbBlueCaptain') && String($('#lbBlueCaptain').value || '').trim()) || '';
+  var capR = ($('#lbRedCaptain') && String($('#lbRedCaptain').value || '').trim()) || '';
   netFetch('/banpick/room', { method:'POST', body: { enc:'', pending:'', ti:0, kind:'ban', side:'blue', public: lobbySel.public !== false,
-    blueName: sideLabel('blue'), redName: sideLabel('red'), blueCaptain: capB, redCaptain: capR } }, 8000).then(function(res){
+    blueName: baseTeamName('blue'), redName: baseTeamName('red'), blueCaptain: capB, redCaptain: capR } }, 8000).then(function(res){
     if (btn) btn.disabled = false;
     if (!(res.status === 200 && res.body && res.body.ok)){
       if (note) note.textContent = '방을 만들지 못했어요 — 잠시 후 다시 시도해 주세요';
@@ -4827,7 +4911,7 @@ function onlineEnterBlue(){
   renderReadyGate();                        /* 준비(Ready) 게이트 — 양 팀 팀장이 모두 준비해야 시작 */
   /* 로비에서 고른 규칙이 담긴 첫 상태를 먼저 올리고(권한상 블루 1밴 차례) 그 ver 부터 폴링 */
   var m = netStateMeta();
-  netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/state', { method:'POST', body: { key: NET.key, enc: encodeState(), pending: '', ti: m.ti, kind: m.kind, side: m.side, blueName: sideLabel('blue'), redName: sideLabel('red') } }, 6000).then(function(res){
+  netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/state', { method:'POST', body: { key: NET.key, enc: encodeState(), pending: '', ti: m.ti, kind: m.kind, side: m.side, blueName: baseTeamName('blue'), redName: baseTeamName('red') } }, 6000).then(function(res){
     if (res.status === 200 && res.body && res.body.ok){
       NET.ver = res.body.ver; NET.ti = res.body.ti;
       if (typeof res.body.started === 'boolean') NET.started = res.body.started;
@@ -4879,8 +4963,8 @@ function liveRoomsRender(){
   rooms.forEach(function(r){
     var code = String((r && r.code) || '').toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(code)) return;
-    var blue = String(r.blueCaptain || '').trim() || String(r.blueName || '').trim() || '블루팀';
-    var red = String(r.redCaptain || '').trim() || String(r.redName || '').trim() || '레드팀';
+    var blue = captainTeamName(r.blueCaptain) || String(r.blueCaptain || '').trim() || String(r.blueName || '').trim() || '블루팀';
+    var red = captainTeamName(r.redCaptain) || String(r.redCaptain || '').trim() || String(r.redName || '').trim() || '레드팀';
     var live = !!r.started;
     var rcTxt = '';
     if (!live && typeof r.readyCount === 'number') rcTxt = ' · 준비 ' + r.readyCount + '/2';
@@ -5705,6 +5789,18 @@ document.addEventListener('visibilitychange', function(){
       match: rosterMatch,
       mostFor: playerRoster,
       parseMost: parseMost
+    },
+    teams: {
+      label: function(side){ return sideLabel(side); },
+      captain: function(side){ return sideCaptain(side); },
+      closePayload: function(){ return commentaryPayload(); },
+      turn: function(side, type, id){ try { return turnPayload({ side: side, type: type }, id, -1); } catch(e){ return null; } }
+    },
+    splash: {
+      count: function(){ return Object.keys(SPLASH_FACE).length; },
+      face: function(id){ return splashFace(id).slice(); },
+      focus: function(){ return JSON.parse(JSON.stringify(SPLASH_FOCUS)); },
+      apply: function(img){ return applySplashFocus(img); }
     },
     placement: {
       phase: swapPhase,
