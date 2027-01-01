@@ -447,7 +447,8 @@
     }
     S.manualPosByKey[key] = target;
     S.manualDirty = true;
-    renderManualTeams();
+    refreshManualDerived();   // [FixCode-0165] 파생값 재계산 후 전체 재렌더
+    renderManualTeamsFull();
     return true;
   }
   // [v84.43.04b FixCode-0105] 카드 Drag&Drop — 03b 공용 수동 레이어 재사용.
@@ -495,6 +496,53 @@
     }
     try { window.dispatchEvent(new CustomEvent('squad:state', { detail: outSnap })); } catch (e) {}
   }
+  // [v84.47.03b FixCode-0165 세션 55] 플레이어 고유값으로 현재 위치를 찾는다.
+  //   드래그 시작 때의 자리 번호만 믿으면 빠른 왕복·재렌더 뒤 다른 카드를 잡을 수 있다.
+  function manualLocateByKey(key) {
+    if (!key) return null;
+    const eff = effectiveSlots();
+    for (const side of ['blue', 'red']) {
+      const idx = (eff[side] || []).findIndex(
+        (s) => s && !s.empty && (manualKeyOf(s) === key
+          || manualKeyOf({ name: s.name }) === key));
+      if (idx >= 0) return { side, idx };
+    }
+    return null;
+  }
+  // [FixCode-0165] 스왑 뒤 파생값 재계산 — 슬롯 side·manualSlots 키 배열을
+  //   동결본 기준으로 다시 맞추고, 팀 예상 승률은 백엔드와 같은 산식
+  //   (50 + (블루 전투력 합 - 레드 전투력 합) * 4, 15~85 클램프)으로 다시 구한다.
+  function refreshManualDerived() {
+    if (!S.frozenTeams) return;
+    const power = { blue: 0, red: 0 };
+    ['blue', 'red'].forEach((side) => {
+      const team = S.frozenTeams[side] || (S.frozenTeams[side] = { slots: [] });
+      (team.slots || []).forEach((s) => {
+        if (s && !s.empty) {
+          s.side = side;
+          if (typeof s.power === 'number' && isFinite(s.power)) power[side] += s.power;
+        }
+      });
+    });
+    S.manualSlots = {
+      blue: ((S.frozenTeams.blue.slots) || []).map(manualKeyOf),
+      red: ((S.frozenTeams.red.slots) || []).map(manualKeyOf),
+    };
+    while (S.manualSlots.blue.length < 5) S.manualSlots.blue.push('');
+    while (S.manualSlots.red.length < 5) S.manualSlots.red.push('');
+    const bw = (power.blue + power.red) > 0
+      ? Math.max(15, Math.min(85, Math.floor(50 + (power.blue - power.red) * 4 + 0.5)))
+      : 50;
+    S.frozenTeams.blue.winRate = bw;
+    S.frozenTeams.red.winRate = 100 - bw;
+  }
+  // [FixCode-0165] 수동 변경 뒤에는 카드 서명을 비워 전체 카드를 다시 그린다.
+  //   서명 캐시만 믿으면 왕복 스왑 뒤 옛 정보가 남을 수 있다.
+  function renderManualTeamsFull() {
+    document.querySelectorAll('#blueSlots .slot, #redSlots .slot')
+      .forEach((el) => { el._sig = null; });
+    renderManualTeams();
+  }
   function applyManualDrag(fromSide, fromIdx, toSide, toIdx) {
     if (fromSide === toSide && fromIdx === toIdx) return false;   // 동일 슬롯 no-op
     const src = (effectiveSlots()[fromSide] || [])[fromIdx];
@@ -509,7 +557,8 @@
     S.manualSlots[fromSide][fromIdx] = S.manualSlots[toSide][toIdx] || '';
     S.manualSlots[toSide][toIdx] = kTmp;
     S.manualDirty = true;
-    renderManualTeams();
+    refreshManualDerived();   // [FixCode-0165] 파생값 재계산 후 전체 재렌더
+    renderManualTeamsFull();
     dispatchManualState();
     return true;
   }
@@ -523,7 +572,8 @@
     S.frozenTeams[side].slots[idx] = { empty: true, side: side, pos: 'NONE' };
     if (S.manualSlots && S.manualSlots[side]) S.manualSlots[side][idx] = '';
     S.manualDirty = true;
-    renderManualTeams();
+    refreshManualDerived();   // [FixCode-0165] 파생값 재계산 후 전체 재렌더
+    renderManualTeamsFull();
     dispatchManualState();
     return true;
   }
@@ -589,7 +639,8 @@
       S.manualSlots[toSide][toIdx] = manualKeyOf(slot);
     }
     S.manualDirty = true;
-    renderManualTeams();
+    refreshManualDerived();   // [FixCode-0165] 파생값 재계산 후 전체 재렌더
+    renderManualTeamsFull();
     dispatchManualState();
     return true;
   }
@@ -650,6 +701,18 @@
     if (!slot || slot.classList.contains('is-empty') || !slot.dataset.name) return;
     radarHover(slot.dataset.name);
   }
+  // [v84.47.03b FixCode-0165 세션 55] 드롭 대상은 좌표로 그때그때 다시 계산한다.
+  //   마지막 pointermove 때 정한 칸을 pointerup에서 그대로 쓰면 빠르게 왕복할 때
+  //   직전 칸으로 확정돼 카드 정보가 어긋나 보인다.
+  function dropTargetAt(el, x, y, allowLobby) {
+    el.style.pointerEvents = 'none';
+    const under = document.elementFromPoint(x, y);
+    el.style.pointerEvents = '';
+    if (!under || !under.closest) return null;
+    const target = under.closest('.slot')
+      || (allowLobby ? under.closest('#lobbyList') : null);
+    return target && target !== el ? target : null;
+  }
   function dragCleanup() {
     if (!dragState) return;
     if (dragState.pointerId != null) {
@@ -679,6 +742,7 @@
       if (el.classList.contains('is-empty') || !el.dataset.manualKey) return;
       if (e.target.closest('.tool')) return;   // 도구 버튼 클릭은 드래그 아님
       dragState = { el, side: el.dataset.side, idx: Number(el.dataset.idx || 0),
+                    key: el.dataset.manualKey || '',   // [FixCode-0165] 고유값 기준 식별
                     x0: e.clientX, y0: e.clientY, active: false, target: null };
     });
     el.addEventListener('pointermove', (e) => {
@@ -696,33 +760,34 @@
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       }
       el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-      el.style.pointerEvents = 'none';
-      const under = document.elementFromPoint(e.clientX, e.clientY);
-      el.style.pointerEvents = '';
       // [FixCode-0114] 카드 슬롯 또는 인원 리스트(방출) 위에 놓을 수 있다
-      const target = under && under.closest
-        ? (under.closest('.slot') || under.closest('#lobbyList')) : null;
+      const target = dropTargetAt(el, e.clientX, e.clientY, true);
       if (dragState.target !== target) {
         document.querySelectorAll('.slot.is-drop-target, .lobby-list.is-drop-target')
           .forEach((s) => s.classList.remove('is-drop-target'));
-        dragState.target = target && target !== el ? target : null;
+        dragState.target = target;
         if (dragState.target) dragState.target.classList.add('is-drop-target');
       }
     });
     const finish = (e, cancelled) => {
       if (!dragState || dragState.el !== el) return;
       const st = dragState;
-      dragCleanup();
+      // [FixCode-0165] 드롭 대상은 pointerup 좌표로 재계산한다(캐시 사용 금지).
+      //   cleanup 전에 계산해야 드래그 카드가 좌표 판정을 가리지 않는다.
+      const target = (!cancelled && st.active && e)
+        ? dropTargetAt(el, e.clientX, e.clientY, true) : null;
+      dragCleanup();   // 임시 상태(변형·표시·캡처)는 취소·실패 포함 항상 초기화
       if (!st.active) return;                  // <6px — 클릭(포지션 메뉴) 그대로
       radarHover(null);   // [FixCode-0110] 드래그 종료 후 잔존 표시 없음
       armSuppressNextClick();   // 드래그 뒤 합성 click 1회 차단(세션 47)
-      if (cancelled || !st.target) return;     // ESC 취소·무효 드롭 no-op
-      if (st.target.id === 'lobbyList') {      // [FixCode-0114] 카드 → 리스트 방출
-        applyManualEject(st.side, st.idx);
+      if (cancelled || !target) return;        // ESC 취소·무효 드롭 no-op
+      const from = manualLocateByKey(st.key) || { side: st.side, idx: st.idx };
+      if (target.id === 'lobbyList') {         // [FixCode-0114] 카드 → 리스트 방출
+        applyManualEject(from.side, from.idx);
         return;
       }
-      applyManualDrag(st.side, st.idx, st.target.dataset.side,
-                      Number(st.target.dataset.idx || 0));
+      applyManualDrag(from.side, from.idx, target.dataset.side,
+                      Number(target.dataset.idx || 0));
     };
     el.addEventListener('pointerup', (e) => finish(e, false));
     el.addEventListener('pointercancel', (e) => finish(e, true));
@@ -743,6 +808,7 @@
       if (row.dataset.side !== 'spec' && row.dataset.side !== 'blue'
           && row.dataset.side !== 'red') return;
       dragState = { el: row, kind: 'list', name: row.dataset.name,
+                    key: manualKeyOf({ name: row.dataset.name }),   // [FixCode-0165] 고유값 기준 식별
                     side: row.dataset.side, idx: Number(row.dataset.idx || 0),
                     x0: e.clientX, y0: e.clientY, active: false, target: null };
     });
@@ -766,35 +832,36 @@
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       }
       el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-      el.style.pointerEvents = 'none';
-      const under = document.elementFromPoint(e.clientX, e.clientY);
-      el.style.pointerEvents = '';
-      const target = under && under.closest ? under.closest('.slot') : null;
+      const target = dropTargetAt(el, e.clientX, e.clientY, false);
       if (dragState.target !== target) {
         document.querySelectorAll('.slot.is-drop-target')
           .forEach((s) => s.classList.remove('is-drop-target'));
-        dragState.target = target || null;
+        dragState.target = target;
         if (dragState.target) dragState.target.classList.add('is-drop-target');
       }
     });
-    const finish = (cancelled) => {
+    const finish = (e, cancelled) => {
       if (!dragState || dragState.kind !== 'list') return;
       const st = dragState;
-      dragCleanup();
+      // [FixCode-0165] 드롭 대상은 pointerup 좌표로 재계산한다(캐시 사용 금지)
+      const target = (!cancelled && st.active && e)
+        ? dropTargetAt(st.el, e.clientX, e.clientY, false) : null;
+      dragCleanup();   // 임시 상태는 취소·실패 포함 항상 초기화
       if (!st.active) return;                  // <6px — 행 클릭(상세 팝업) 그대로
       radarHover(null);
       armSuppressNextClick();                  // 드래그 뒤 합성 click 1회 차단
-      if (cancelled || !st.target) return;     // 무효 드롭 no-op
+      if (cancelled || !target) return;        // 무효 드롭 no-op
       if (st.side === 'blue' || st.side === 'red') {
-        applyManualDrag(st.side, st.idx, st.target.dataset.side,
-                        Number(st.target.dataset.idx || 0));
+        const from = manualLocateByKey(st.key) || { side: st.side, idx: st.idx };
+        applyManualDrag(from.side, from.idx, target.dataset.side,
+                        Number(target.dataset.idx || 0));
       } else {
-        applyManualInsert(st.name, st.target.dataset.side,
-                          Number(st.target.dataset.idx || 0));
+        applyManualInsert(st.name, target.dataset.side,
+                          Number(target.dataset.idx || 0));
       }
     };
-    list.addEventListener('pointerup', () => finish(false));
-    list.addEventListener('pointercancel', () => finish(true));
+    list.addEventListener('pointerup', (e) => finish(e, false));
+    list.addEventListener('pointercancel', (e) => finish(e, true));
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && dragState && dragState.active) {
@@ -1148,9 +1215,15 @@
 
   function renderSlot(el, slot) {
     if (!el || !slot) return;
+    // [FixCode-0165] 서명에 고유값·실효 포지션·수동 이동 여부를 포함해
+    //   왕복 스왑·포지션 오버라이드 뒤 옛 카드 정보가 남지 않게 한다.
+    const _mk = manualKeyOf(slot);
     const sig = JSON.stringify([slot, displayPresetOf(), ahriPresetOn(), ahriTierModeOn(),
+      _mk, effectivePos(slot),
+      !!(_mk && Object.prototype.hasOwnProperty.call(S.manualPosByKey, _mk)),
       String((S.snap && S.snap.app && S.snap.app.phase) || '')]); // [FixCode-0097] phase 전환 시 카드 값 재계산
     el.dataset.name = slot.empty ? '' : (slot.name || '');   // [FixCode-0110] 호버용 이름은 sig 조기 반환 전 갱신
+    el.dataset.manualKey = _mk;   // [FixCode-0165] 식별자도 조기 반환 전 갱신
     if (el._sig === sig) return;
     el._sig = sig;
 

@@ -1008,6 +1008,8 @@ html[data-preset="ahri"] .syn-lines .syn-wr{font-style:normal; font-weight:900; 
 .slot.is-empty .role{cursor:default}
 /* [v84.43.04b FixCode-0105] 카드 Drag&Drop — 드래그 중 카드·드롭 대상 표시 */
 .slot{touch-action:none}
+/* [v84.47.03b FixCode-0165 세션 55] 카드·행 안 이미지 native 드래그가 포인터 드래그를 가로채지 않게 차단 */
+.slot img,.lobby-row img{-webkit-user-drag:none}
 .slot.is-dragging{opacity:.92; box-shadow:0 18px 40px rgba(0,0,0,.5); transition:none; cursor:grabbing}
 .slot.is-drop-target{border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent)}
 /* [v84.43.10b FixCode-0111] 포지션 메뉴 항목 = 카드 포지션 마크(.role)와 동일 디자인·크기(56×56 타일) */
