@@ -2723,6 +2723,18 @@ function turnRecentChampions(tiBefore){
   }
   return names.slice(-5);
 }
+/* 지금 픽/밴한 챔피언을 적용하기 직전(tiBefore)까지 그 팀이 이미 뽑은(밴한) 챔피언 — 조합 맥락(올AD·듀오·앞라인 등) 추론용 */
+function turnContextList(side, kind, tiBefore){
+  var st = curSet(), out = [];
+  var n = Math.min(SEQ.length, Math.max(0, tiBefore >= 0 ? tiBefore : 0));
+  for (var i=0;i<n;i++){
+    var t = SEQ[i];
+    if (t.k !== kind || t.s !== side) continue;
+    var cid = kind === 'pick' ? st.picks[t.s][t.i] : st.bans[t.s][t.i];
+    if (cid) out.push(String(nameOf(cid) || '').slice(0, 20));
+  }
+  return out.slice(-5);
+}
 function turnPayload(target, id, tiBefore){
   var side = target.side, kind = target.type === 'ban' ? 'ban' : 'pick';
   var opp = side === 'blue' ? 'red' : 'blue';
@@ -2743,7 +2755,11 @@ function turnPayload(target, id, tiBefore){
     mostRole: '',
     recentChampions: turnRecentChampions(tiBefore),
     turnNumber: Math.max(1, Math.min(20, (tiBefore >= 0 ? tiBefore : 0) + 1)),
-    speaker: turnNextSpeaker()
+    speaker: turnNextSpeaker(),
+    allyPicks: turnContextList(side, 'pick', tiBefore),
+    enemyPicks: turnContextList(opp, 'pick', tiBefore),
+    allyBans: turnContextList(side, 'ban', tiBefore),
+    enemyBans: turnContextList(opp, 'ban', tiBefore)
   };
   if (m){
     payload.playerName = String(m.name || '').slice(0, 20);

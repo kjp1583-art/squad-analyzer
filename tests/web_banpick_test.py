@@ -47,6 +47,7 @@
                 · data/auctions.json 파싱(닉네임·주포지션 자동완성 datalist) · 직접 입력 · 모스트/시그니처 자동 매핑·콤마 파싱
                 · 보드 픽 슬롯 아래 선수명 · 진영 스왑 · 공유 링크(#b=) 직렬화 · fetch 실패 직접 입력 폴백 · 이모지 0
                 · 밴/픽 확정마다 POST /banpick/commentary mode:turn (playerName·isSignature·remainingMost·mostRole·recentChampions·speaker)
+                · 조합 맥락 4배열 allyPicks·enemyPicks·allyBans·enemyBans (현재 챔피언 적용 직전 tiBefore 기준 · 최대 5개 · 팀별 분리)
                 · 연속 동일 화자 회피 · 1줄 LIVE COMMENTARY 티커(화자 배지+실제 멘트) · 4.5초 AbortController 타임아웃 → 로컬 127개 폴백
                 · template_only·오류 폴백 · 중계 OFF 요청 0 · 20턴 완료 → close 3단 마무리 · 1600×900·1280×800 한 화면 · 390 가로 넘침 0
   W 최종 배치(스왑) 단계 — 10인 슬롯 탑·정글·미드·원딜·서폿 고정 + 선수 닉네임(미입력 시 빈 값 · 메인 텍스트에 포지션 텍스트 중복 없음)
@@ -2642,8 +2643,14 @@ def main():
             ok(len(tr) == 1, "1턴 밴 확정 → POST mode:turn 요청 1회")
             p1 = tr[0] if tr else {}
             want_turn_keys = sorted(["mode", "action", "champion", "role", "team", "opponent", "playerName", "isSignature",
-                                     "remainingMost", "mostRole", "recentChampions", "turnNumber", "speaker"])
-            ok(sorted(p1.keys()) == want_turn_keys, "mode:turn 페이로드 키 13개 일치 (%s)" % sorted(p1.keys()))
+                                     "remainingMost", "mostRole", "recentChampions", "turnNumber", "speaker",
+                                     "allyPicks", "enemyPicks", "allyBans", "enemyBans"])
+            ok(sorted(p1.keys()) == want_turn_keys, "mode:turn 페이로드 키 17개 일치 — 조합 맥락 4배열 포함 (%s)" % sorted(p1.keys()))
+            ok(p1.get("allyPicks") == [] and p1.get("enemyPicks") == [] and p1.get("allyBans") == [] and p1.get("enemyBans") == [],
+               "1턴(첫 밴) — 조합 맥락 4배열 모두 빈 배열(현재 밴 대상 제외)")
+            ok("function turnContextList" in html_v and "allyPicks: turnContextList(side, 'pick', tiBefore)" in html_v
+               and "enemyBans: turnContextList(opp, 'ban', tiBefore)" in html_v and "turnPayload" in html_v,
+               "정적 — turnPayload 가 tiBefore 기준 팀별 픽·밴 목록(turnContextList)을 실어 보낸다")
             ok(p1.get("mode") == "turn" and p1.get("action") == "ban" and p1.get("champion") == "제드" and p1.get("role") == "assassin"
                and p1.get("team") == "블루팀" and p1.get("opponent") == "레드팀" and p1.get("turnNumber") == 1 and p1.get("recentChampions") == [],
                "밴 1턴 — 상대(레드) 로스터에서 제드 매칭 · action/champion/role/team/opponent/turnNumber")
@@ -2672,6 +2679,8 @@ def main():
                and p2.get("recentChampions") == ["제드"] and p2.get("turnNumber") == 2,
                "밴 2턴 — 블루 태희 시그니처 아지르 매칭 · remainingMost=2 · mostRole=메이지 · recentChampions=[제드]")
             ok(p2.get("speaker") != p1.get("speaker") and tv2["cur"]["speaker"] == p2.get("speaker"), "연속 동일 화자 회피 (%s → %s)" % (p1.get("speaker"), p2.get("speaker")))
+            ok(p2.get("allyBans") == [] and p2.get("enemyBans") == ["제드"] and p2.get("allyPicks") == [] and p2.get("enemyPicks") == [],
+               "밴 2턴(레드) — allyBans=레드 밴(현재 아지르 제외)=[] · enemyBans=블루 밴=[제드] (시점 = 밴 적용 직전)")
             cast_finish(pgt)
             cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
             # 3턴 블루 밴 — 로스터에 없는 아리 → playerName 없이도 챔피언 이름 해설
@@ -2682,6 +2691,8 @@ def main():
                "로스터 매칭 없음 — playerName 없이 action·champion·role·team·opponent·recentChampions·turnNumber·speaker 전송")
             ok(tv3["cur"]["text"] == "실시간 해설 — 아리" and tv3["txt"] == "실시간 해설 — 아리", "매칭 없어도 실제 챔피언 이름 호명 해설 (%s)" % tv3["txt"])
             ok(p3.get("speaker") != p2.get("speaker"), "3턴 화자도 직전과 다름 (%s → %s)" % (p2.get("speaker"), p3.get("speaker")))
+            ok(p3.get("allyBans") == ["제드"] and p3.get("enemyBans") == ["아지르"] and p3.get("allyPicks") == [] and p3.get("enemyPicks") == [],
+               "밴 3턴(블루) — allyBans=[제드] · enemyBans=[아지르] (현재 아리 제외 · 진영별 분리)")
             cast_finish(pgt)
             cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
             seq_champs = ["제드", "아지르", "아리"]
@@ -2701,12 +2712,21 @@ def main():
                and p7.get("turnNumber") == 7,
                "픽 7턴 — 자기 팀(블루) 로스터에서 요네 매칭 · playerName=태희 · isSignature=False · remainingMost=1 · mostRole=%s" % role_ko)
             ok(p7.get("recentChampions") == seq_champs[-5:], "recentChampions = 직전 5개 챔피언 시간순 (%s)" % p7.get("recentChampions"))
+            ok(p7.get("allyPicks") == [] and p7.get("enemyPicks") == [], "픽 7턴(블루 1픽) — allyPicks=[] · enemyPicks=[] (현재 요네 제외 · 상대 픽 아직 0)")
+            ok(p7.get("allyBans") == [seq_champs[0], seq_champs[2], seq_champs[4]] and p7.get("enemyBans") == [seq_champs[1], seq_champs[3], seq_champs[5]],
+               "픽 7턴 — allyBans=블루 밴 3장 %s · enemyBans=레드 밴 3장 %s" % (p7.get("allyBans"), p7.get("enemyBans")))
             cast_finish(pgt)
             cast_wait(pgt, "() => !BANPICK.cast.playing()", 1500)
             # 8턴 레드 1픽 — 로스터 무관 챔프 (시비르)
             av8 = pgt.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')].map(e => e.dataset.champ).find(x => x === 'Sivir')")
             tv8 = place_and_wait_turn(pgt, "Sivir")
             p8 = turn_reqs()[-1]
+            ok(p8.get("allyPicks") == [] and p8.get("enemyPicks") == ["요네"] and p8.get("allyBans") == [seq_champs[1], seq_champs[3], seq_champs[5]]
+               and p8.get("enemyBans") == [seq_champs[0], seq_champs[2], seq_champs[4]],
+               "픽 8턴(레드 1픽) — enemyPicks=[요네] · allyPicks=[] (현재 시비르 제외) · 양 팀 밴 3장씩 · 모두 최대 5개")
+            ok(all(isinstance(x.get(k), list) and len(x.get(k)) <= 5 for x in turn_reqs() for k in ("allyPicks", "enemyPicks", "allyBans", "enemyBans"))
+               and all(isinstance(y, str) and y for x in turn_reqs() for k in ("allyPicks", "enemyPicks", "allyBans", "enemyBans") for y in x.get(k, [])),
+               "8턴 전부 — 조합 맥락 4배열은 항상 리스트 · 최대 5개 · 원소는 챔피언 한글명 문자열")
             ok(p8.get("action") == "pick" and p8.get("champion") == "시비르" and p8.get("playerName") == "" and p8.get("isSignature") is False
                and p8.get("remainingMost") is None and p8.get("turnNumber") == 8 and tv8["txt"] == "실시간 해설 — 시비르",
                "픽 8턴 — 매칭 없는 챔피언도 픽 해설 요청·티커 표시 (%s)" % tv8["txt"])
