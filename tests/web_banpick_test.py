@@ -557,7 +557,7 @@ def cast_wait(pg, pred_js, timeout=3000):
 
 def cast_finish(pg, wait_ms=480):
     """현재 해설 클립을 끝쪽으로 보내 ended 를 발생시킨다 (Range 지원 로컬 서버 전용).
-       템포 적용(playbackRate 1.18 등) 뒤 헤드리스에서 꼬리 구간이 멈추는 경우가 있어,
+       템포 적용(playbackRate 1.09 등) 뒤 헤드리스에서 꼬리 구간이 멈추는 경우가 있어,
        끝까지 안 끝나면 ended 를 직접 발생시켜 클립 종료를 재현한다."""
     t0 = time.time()
     cur0 = pg.evaluate("() => BANPICK.cast.currentId()")
@@ -4521,10 +4521,10 @@ def main():
             pgae4.wait_for_timeout(300)
             rt = pgae4.evaluate("() => ({ table: BANPICK.cast.rateTable ? BANPICK.cast.rateTable() : null, rate: BANPICK.cast.rate ? BANPICK.cast.rate() : null, tempo: BANPICK.cast.tempo ? BANPICK.cast.tempo() : null, calls: window.__playCalls.slice(0, 3) })")
             calls_rates = [c["rate"] for c in rt["calls"] if c.get("rate")]
-            ok(rt["table"] and rt["table"]["local"] == 1.18 and rt["table"]["close"] == 1.12 and rt["table"]["turn"]["hee"] == 1.20 and rt["table"]["turn"]["gyeoul"] == 1.16 and rt["table"]["turn"]["ari"] == 1.16,
-               "템포 표 — 로컬 팩 1.18 · close 1.12 · turn(희 1.20·겨울 1.16·아리 1.16) %s" % (rt["table"],))
-            ok(any(abs(r - 1.18) < 1e-6 for r in calls_rates) and all(c["pp"] is True for c in rt["calls"] if c.get("rate")),
-               "로컬 해설 재생에 playbackRate 1.18 · preservesPitch(음높이 유지) 적용 (호출 %s)" % [round(x, 3) for x in calls_rates])
+            ok(rt["table"] and rt["table"]["local"] == 1.09 and rt["table"]["close"] == 1.06 and rt["table"]["turn"]["hee"] == 1.12 and rt["table"]["turn"]["gyeoul"] == 1.08 and rt["table"]["turn"]["ari"] == 1.08,
+               "템포 표 — 로컬 팩 1.09 · close 1.06 · turn(희 1.12·겨울 1.08·아리 1.08) %s" % (rt["table"],))
+            ok(any(abs(r - 1.09) < 1e-6 for r in calls_rates) and all(c["pp"] is True for c in rt["calls"] if c.get("rate")),
+               "로컬 해설 재생에 playbackRate 1.09 · preservesPitch(음높이 유지) 적용 (호출 %s)" % [round(x, 3) for x in calls_rates])
             ok(len([e for e in ae4_errs if e]) == 0, "템포 경로 콘솔 오류 0 %s" % ae4_errs[:2])
             pgae4.close(); c_ae4.close()
 
