@@ -3666,7 +3666,15 @@ def main():
                   l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom),
                   w: Math.round(r.width), h: Math.round(r.height),
                   objFit: iEl ? getComputedStyle(iEl).objectFit : '', objPos: iEl ? getComputedStyle(iEl).objectPosition : '',
-                  inlinePos: iEl ? iEl.style.objectPosition : '' };
+                  inlinePos: iEl ? iEl.style.objectPosition : '',
+                  fx: iEl ? +iEl.getAttribute('data-fx') : 0, fy: iEl ? +iEl.getAttribute('data-fy') : 0,
+                  k: iEl ? +iEl.getAttribute('data-k') : 0, mir: iEl ? iEl.getAttribute('data-mirror') : '',
+                  tr: iEl ? iEl.style.transform : '',
+                  inl: iEl ? [iEl.style.width, iEl.style.height, iEl.style.left, iEl.style.top].join('/') : '',
+                  faceX: (iEl && iEl.getBoundingClientRect().width) ? Math.round((((iEl.getBoundingClientRect().left - r.left) + ((iEl.getAttribute('data-mirror') === '1' ? 1 - (+iEl.getAttribute('data-fx')) / 100 : (+iEl.getAttribute('data-fx')) / 100) * iEl.getBoundingClientRect().width)) / r.width) * 1000) / 1000 : -1,
+                  faceY: (iEl && iEl.getBoundingClientRect().height) ? Math.round((((iEl.getBoundingClientRect().top - r.top) + ((+iEl.getAttribute('data-fy')) / 100) * iEl.getBoundingClientRect().height) / r.height) * 1000) / 1000 : -1,
+                  txtL: (function(){ if (!pl) return -1; const rg = document.createRange(); rg.selectNodeContents(pl); const t = rg.getBoundingClientRect(); return t.width ? Math.round(((t.left - r.left) / r.width) * 1000) / 1000 : -1; })(),
+                  txtR: (function(){ if (!pl) return -1; const rg = document.createRange(); rg.selectNodeContents(pl); const t = rg.getBoundingClientRect(); return t.width ? Math.round(((t.right - r.left) / r.width) * 1000) / 1000 : -1; })() };
               };
               const blue = [...document.querySelectorAll('#resCols .rl-side.blue')].map((el, i) => sel(el, 'blue', i));
               const red = [...document.querySelectorAll('#resCols .rl-side.red')].map((el, i) => sel(el, 'red', i));
@@ -3702,11 +3710,20 @@ def main():
             ok(all(b["src"] == b["wantSrc"] for b in aa["blue"] + aa["red"])
                and all("/cdn/img/champion/splash/" in b["src"] and b["src"].endswith("_0.jpg") for b in aa["blue"] + aa["red"]),
                "배경 = 챔피언 풀-와이드 스플래시 URL 10장 (splash/{ChampId}_0.jpg)")
-            import re as _re
-            _posok = all(b["objFit"] == "cover" and _re.match(r"^50% \d+(\.\d+)?%$", b["objPos"]) and b["inlinePos"].startswith("50% ") for b in aa["blue"] + aa["red"])
-            _ys = [b["objPos"] for b in aa["blue"] + aa["red"]]
-            ok(_posok and len(set(_ys)) >= 2,
-               "스플래시 object-fit: cover · 챔피언별 얼굴 초점(object-position) 맵 적용 — 일괄 20%% 아님 (%s)" % sorted(set(_ys))[:6])
+            _fok = all(b["objFit"] == "cover" and 0 < b["fx"] <= 100 and 0 < b["fy"] <= 100 and b["k"] >= 1 and b["tr"] in ("", "scaleX(-1)") and b["inl"] != "////" for b in aa["blue"] + aa["red"])
+            ok(_fok,
+               "스플래시 얼굴 초점 — 챔피언별 2D(가로·세로) 얼굴 맵(data-fx·data-fy)으로 확대 배치 (블루 %s · 레드 %s)" % ([(b["fx"], b["fy"]) for b in aa["blue"]], [(r["fx"], r["fy"]) for r in aa["red"]]))
+            ok(all(0.18 <= b["faceX"] <= 0.42 and 0.30 <= b["faceY"] <= 0.70 for b in aa["blue"])
+               and all(0.58 <= r["faceX"] <= 0.82 and 0.30 <= r["faceY"] <= 0.70 for r in aa["red"]),
+               "얼굴 중심이 블루=왼쪽(닉네임 반대편) · 레드=오른쪽으로 온다 — 블루 %s / 레드 %s" % ([round(b["faceX"], 2) for b in aa["blue"]], [round(r["faceX"], 2) for r in aa["red"]]))
+            ok(all(b["mir"] == ("1" if b["fx"] > 50 else "0") and b["tr"] == ("scaleX(-1)" if b["fx"] > 50 else "") for b in aa["blue"])
+               and all(r["mir"] == ("1" if r["fx"] < 50 else "0") and r["tr"] == ("scaleX(-1)" if r["fx"] < 50 else "") for r in aa["red"]),
+               "블루는 얼굴이 오른쪽(x>50%%)에 있는 아트를 좌우 반전 · 레드 반대 — 얼굴이 늘 바깥쪽(밝은 영역)에 (미러 블루 %s / 미러 레드 %s)"
+               % ([b["mir"] for b in aa["blue"]], [r["mir"] for r in aa["red"]]))
+            ok(all(b["faceX"] + 0.09 < b["txtL"] for b in aa["blue"]) and all(r["faceX"] - 0.09 > r["txtR"] for r in aa["red"]),
+               "얼굴이 닉네임 글자 영역과 겹치지 않는다 (블루 얼굴+0.09 < 글자시작 %s · 레드 글자끝 %s)" % ([b["txtL"] for b in aa["blue"]], [r["txtR"] for r in aa["red"]]))
+            ok(pga.evaluate("() => BANPICK.splash.count()") == 173,
+               "173종 전체 챔피언 얼굴 초점 맵 보유 (%d종)" % pga.evaluate("() => BANPICK.splash.count()"))
             ok(all(b["nickFs"] >= 30 and b["nickFs"] >= b["champFs"] * 2.5 for b in aa["blue"] + aa["red"]),
                "닉네임 타이포가 챔피언명보다 압도적으로 큼 (닉네임 %.0fpx vs 챔피언 %.0fpx)" % (aa["blue"][0]["nickFs"], aa["blue"][0]["champFs"]))
             ok(all(110 <= b["h"] <= 135 for b in aa["blue"] + aa["red"]),
@@ -3731,6 +3748,61 @@ def main():
                "1600×900 확정 화면 한 화면 (문서 높이 %d · 오버레이 %d/%d)" % (aa["sh"], aa["cardScroll"], aa["cardClient"]))
             ok(len(pga.evaluate(EMO_JS)) == 0, "확정 화면 UI 이모지 0")
             shot(pga, "aa_01_final_banner_1600x900.png")
+
+            # AA-1b 사용자 신고 10챔프 — 확정 리포트 얼굴 크롭 회귀 (파이크·드레이븐·리산드라·렉사이·오른 / 이즈리얼·카르마·카시오페아·카직스·피오라)
+            import base64 as _b64
+            def _bp_hash(b_ids, r_ids, roster):
+                pl = {"v": 1, "m": "normal", "bo": 1, "cur": 0, "free": 0, "t": [["블루팀", 0], ["레드팀", 0]],
+                      "s": [{"p": [b_ids, r_ids], "b": [[""] * 5, [""] * 5], "w": "", "lk": [1, 1]}],
+                      "r": [[{"n": n, "c": []} for n in roster[0]], [{"n": n, "c": []} for n in roster[1]]]}
+                return _b64.urlsafe_b64encode(json.dumps(pl, ensure_ascii=False).encode("utf-8")).decode("ascii").rstrip("=")
+            _p10_ids = ["Pyke", "Draven", "Lissandra", "RekSai", "Ornn", "Ezreal", "Karma", "Cassiopeia", "Khazix", "Fiora"]
+            _p10_blue = _p10_ids[:5]; _p10_red = _p10_ids[5:]
+            _p10_roster = (["레멍이", "SPYAIR", "망무새", "그냥해", "맛동산장인 유미"], ["흐접새우", "나 만", "일단즐겨", "배불배불", "김쫀랭"])
+            _p10_hash = _bp_hash(_p10_blue, _p10_red, _p10_roster)
+            ctxAAp = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxAAp.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0');")
+            pga1b = ctxAAp.new_page(); a1b_errs = []
+            pga1b.on("pageerror", lambda e: a1b_errs.append("pageerror: " + str(e))[:200])
+            pga1b.on("console", lambda m: a1b_errs.append("console: " + m.text) if m.type == "error" else None)
+            pga1b.goto(url + "#b=" + _p10_hash, wait_until="domcontentloaded", timeout=60000)
+            pga1b.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pga1b.wait_for_function("() => { const i = document.querySelectorAll('#resCols img.bb-splash'); return i.length === 10 && [...i].every(x => x.complete && x.naturalWidth > 0); }", timeout=8000)
+            pga1b.wait_for_timeout(700)
+            p10 = pga1b.evaluate(AAB_JS)
+            ok(p10["cardHidden"] is False and len(p10["blue"]) == 5 and len(p10["red"]) == 5 and [b["src"] for b in p10["blue"] + p10["red"]].count("") == 0,
+               "신고 10챔프 확정 리포트 렌더 — 블루 5 · 레드 5 스플래시 로드")
+            ok(all(0.18 <= b["faceX"] <= 0.42 and 0.30 <= b["faceY"] <= 0.75 for b in p10["blue"])
+               and all(0.58 <= r["faceX"] <= 0.82 and 0.30 <= r["faceY"] <= 0.75 for r in p10["red"]),
+               "10명 전원 얼굴 중심이 바깥쪽 밝은 영역에 — 블루 %s / 레드 %s"
+               % ([(b["fx"], b["fy"], b["faceX"], b["faceY"]) for b in p10["blue"]], [(r["fx"], r["fy"], r["faceX"], r["faceY"]) for r in p10["red"]]))
+            ok(all(b["faceX"] + 0.09 < b["txtL"] for b in p10["blue"]) and all(r["faceX"] - 0.09 > r["txtR"] for r in p10["red"]),
+               "10명 전원 얼굴이 닉네임 글자 영역과 겹치지 않는다 (가장 긴 '맛동산장인 유미' 글자 시작 %.2f · 얼굴 %.2f)" % (p10["blue"][4]["txtL"], p10["blue"][4]["faceX"]))
+            _pd = dict(zip(_p10_ids, pga1b.evaluate("() => %s.map(id => BANPICK.splash.face(id))" % json.dumps(_p10_ids))))
+            ok(_pd["Pyke"][1] >= 30 and _pd["RekSai"][1] >= 40 and _pd["Khazix"][1] >= 25 and _pd["Ornn"][1] >= 20
+               and _pd["Draven"][0] >= 65 and _pd["Karma"][0] >= 65 and _pd["Ezreal"][0] >= 55 and _pd["Cassiopeia"][0] >= 55,
+               "얼굴 맵 재실측 — 파이크·렉사이·카직스·오른(괴물·헬멧) 세로값 · 드레이븐·카르마·이즈리얼·카시오페아 가로값 (%s)" % _pd)
+            ok(all(b["k"] >= 1.0 for b in p10["blue"] + p10["red"]) and any(b["mir"] == "1" for b in p10["blue"]) and any(r["mir"] == "0" for r in p10["red"]),
+               "좌우 반전·확대(k≥1) 적용 — 블루 미러 %s · 레드 미러 %s · k %s" % ([b["mir"] for b in p10["blue"]], [r["mir"] for r in p10["red"]], [b["k"] for b in p10["blue"] + p10["red"]]))
+            ok(len([e for e in a1b_errs if e]) == 0, "신고 10챔프 경로 콘솔 오류 0 %s" % a1b_errs[:2])
+            shot(pga1b, "aa_02_photo10_face_1600x900.png")
+            pga1b.close(); ctxAAp.close()
+            # AA-1c 같은 10챔프 390 모바일 — 세로 적층 · 가로 넘침 0 · 얼굴 여전히 바깥쪽
+            ctxAApm = new_ctx(b, viewport={"width": 390, "height": 844})
+            ctxAApm.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','0'); localStorage.setItem('sqgg_bp_fx','0');")
+            pga1bm = ctxAApm.new_page(); a1bm_errs = []
+            pga1bm.on("pageerror", lambda e: a1bm_errs.append("pageerror: " + str(e))[:200])
+            pga1bm.goto(url + "#b=" + _p10_hash, wait_until="domcontentloaded", timeout=60000)
+            pga1bm.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pga1bm.wait_for_function("() => { const i = document.querySelectorAll('#resCols img.bb-splash'); return i.length === 10 && [...i].every(x => x.complete && x.naturalWidth > 0); }", timeout=8000)
+            pga1bm.wait_for_timeout(700)
+            p10m = pga1bm.evaluate(AAB_JS)
+            _ovf = pga1bm.evaluate("() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })")
+            ok(all(0.18 <= b["faceX"] <= 0.42 for b in p10m["blue"]) and all(0.58 <= r["faceX"] <= 0.82 for r in p10m["red"]) and _ovf["sw"] <= _ovf["cw"],
+               "390 모바일 — 10명 얼굴 바깥쪽 유지 · 가로 넘침 0 (sw %d / cw %d · 블루 %s)" % (_ovf["sw"], _ovf["cw"], [round(b["faceX"], 2) for b in p10m["blue"]]))
+            ok(len([e for e in a1bm_errs if e]) == 0, "390 10챔프 경로 콘솔 오류 0 %s" % a1bm_errs[:2])
+            shot(pga1bm, "aa_03_photo10_face_390x844.png")
+            pga1bm.close(); ctxAApm.close()
 
             # AA-2 중계 ON + 완료 프록시 자막이 와도 확정 화면에는 LIVE COMMENTARY 자막이 보이지 않는다
             plan_aa = pga.evaluate("() => BANPICK.cast.closePlan()")
@@ -4281,8 +4353,8 @@ def main():
               badge: c.querySelector('.lr-badge').textContent.trim(), blue: c.querySelector('.lr-teams .blue').textContent, red: c.querySelector('.lr-teams .red').textContent,
               phase: c.querySelector('.lr-phase').textContent, go: c.querySelector('[data-watch]').textContent } }"""
             lr1 = pglh.evaluate(LR_CARD_JS)
-            ok(lr1 and lr1["badge"] == "대기" and lr1["blue"] == "T1" and lr1["red"] == "GEN" and lr1["phase"].startswith("시작 대기") and "준비 0/2" in lr1["phase"] and lr1["go"] == "관전하기",
-               "방 생성 → 로비 라이브 목록에 자동 노출 (대기 · T1 VS GEN · 시작 대기 · 준비 0/2 · 관전하기 버튼) %s" % lr1)
+            ok(lr1 and lr1["badge"] == "대기" and lr1["blue"] == "T1 팀" and lr1["red"] == "GEN 팀" and lr1["phase"].startswith("시작 대기") and "준비 0/2" in lr1["phase"] and lr1["go"] == "관전하기",
+               "방 생성 → 로비 라이브 목록에 자동 노출 (대기 · T1 팀 VS GEN 팀 · 시작 대기 · 준비 0/2 · 관전하기 버튼) %s" % lr1)
             code1 = (lr1 or {}).get("code", "")
             mk = QuietHandler.bp_api["rooms"].get(code1) or {}
             ok(mk.get("isPublic") is True and mk.get("blueName") == "T1" and mk.get("redName") == "GEN", "생성 요청에 public:true · blueName:T1 · redName:GEN 포함")
@@ -4342,8 +4414,8 @@ def main():
             lv1 = pglv.evaluate("""() => { const cs = [...document.querySelectorAll('.lr-card')]; const c = document.querySelector('.lr-card.live'); if (!c) return null; return { cards: cs.length,
               badge: c.querySelector('.lr-badge').textContent.trim(), blue: c.querySelector('.lr-teams .blue').textContent, red: c.querySelector('.lr-teams .red').textContent,
               phase: c.querySelector('.lr-phase').textContent, go: c.querySelector('[data-watch]').textContent, code: c.dataset.code }; }""")
-            ok(v0["lobby"] and lv1 and lv1["cards"] == 2 and lv1["badge"] == "LIVE" and lv1["blue"] == "T1" and lv1["red"] == "GEN" and lv1["phase"] == "1페이즈 밴 · 블루 차례" and lv1["go"] == "관전하기" and lv1["code"] == code1,
-               "다른 창 로비 — 진행 중인 방이 LIVE 카드로 뜬다 (T1 VS GEN · 1페이즈 밴 · 블루 차례 · 관전하기) %s" % lv1)
+            ok(v0["lobby"] and lv1 and lv1["cards"] == 2 and lv1["badge"] == "LIVE" and lv1["blue"] == "T1 팀" and lv1["red"] == "GEN 팀" and lv1["phase"] == "1페이즈 밴 · 블루 차례" and lv1["go"] == "관전하기" and lv1["code"] == code1,
+               "다른 창 로비 — 진행 중인 방이 LIVE 카드로 뜬다 (T1 팀 VS GEN 팀 · 1페이즈 밴 · 블루 차례 · 관전하기) %s" % lv1)
             ok(v0["plays"] == [] and not v0["castPlaying"] and not v0["bgmPlaying"] and not v0["timer"]["running"] and v0["idle"]["scheduled"] is False,
                "관전자 로비 — 목록이 떠도 해설·BGM·타이머·idle 0건")
             pglv.click("#liveRoomsRefresh"); pglv.wait_for_timeout(500)
@@ -4425,8 +4497,8 @@ def main():
             mk_ae = QuietHandler.bp_api["rooms"].get(code_ae) or {}
             ok(mk_ae.get("blueCaptain") == "건빡" and mk_ae.get("redCaptain") == "태웅", "방 생성 요청에 팀장 닉네임 blueCaptain:건빡 · redCaptain:태웅 포함 (%s / %s)" % (mk_ae.get("blueCaptain"), mk_ae.get("redCaptain")))
             lr_ae = pgae1.evaluate("""() => { const c = document.querySelector('.lr-card'); if (!c) return null; return { blue: c.querySelector('.lr-teams .blue').textContent, red: c.querySelector('.lr-teams .red').textContent, phase: c.querySelector('.lr-phase').textContent, badge: c.querySelector('.lr-badge').textContent.trim() }; }""")
-            ok(lr_ae and lr_ae["blue"] == "건빡" and lr_ae["red"] == "태웅" and " 준비 0/2" in lr_ae["phase"] and lr_ae["badge"] == "대기",
-               "라이브 방 목록 카드 — '블루팀 vs 레드팀' 대신 팀장 닉네임 '건빡 VS 태웅' · 준비 0/2 표시 (%s)" % lr_ae)
+            ok(lr_ae and lr_ae["blue"] == "건빡 팀" and lr_ae["red"] == "태웅 팀" and " 준비 0/2" in lr_ae["phase"] and lr_ae["badge"] == "대기",
+               "라이브 방 목록 카드 — '블루팀 vs 레드팀' 대신 팀장 팀 이름 '건빡 팀 VS 태웅 팀' · 준비 0/2 표시 (%s)" % lr_ae)
             api_ae = json.loads(urllib.request.urlopen(base + "/__bp/banpick/rooms").read().decode("utf-8"))
             zae = ([z for z in api_ae.get("rooms") or [] if z["code"] == code_ae] or [{}])[0]
             ok(set(zae.keys()) == {"code", "title", "blueName", "redName", "blueCaptain", "redCaptain", "swapped", "readyCount", "started", "phase", "ti", "kind", "side", "updatedAt", "createdAt"}
@@ -4459,6 +4531,14 @@ def main():
             ok(t_ae0["turn"] == "blue" and "BLUE" in t_ae0["cap"] and t_ae0["bn"] == "블루팀" and t_ae0["rn"] == "레드팀" and t_ae0["bc"] == "건빡" and t_ae0["rc"] == "태웅",
                "양 팀 준비 완료 → 시작 · 첫 턴은 블루(건빡) 1밴 차례 (%s / %s)" % (t_ae0["turn"], t_ae0["cap"]))
 
+            tn_ae0 = pgae1.evaluate("""() => ({ bl: BANPICK.teams.label('blue'), rd: BANPICK.teams.label('red'), hl: document.querySelector('#blueName').value, hr: document.querySelector('#redName').value,
+              now: document.querySelector('#turnNow').textContent.trim(), cp: BANPICK.teams.closePayload(), tp: BANPICK.teams.turn('blue', 'ban', 'Ahri'), tpR: BANPICK.teams.turn('red', 'pick', 'Zed'),
+              rth: document.querySelector('#resTeamHead').textContent })""")
+            ok(tn_ae0["bl"] == "건빡 팀" and tn_ae0["rd"] == "태웅 팀" and tn_ae0["hl"] == "건빡 팀" and tn_ae0["hr"] == "태웅 팀" and "건빡 팀 1밴 차례" in tn_ae0["now"]
+               and tn_ae0["cp"]["blueTeam"] == "건빡 팀" and tn_ae0["cp"]["redTeam"] == "태웅 팀"
+               and tn_ae0["tp"]["team"] == "건빡 팀" and tn_ae0["tp"]["opponent"] == "태웅 팀" and tn_ae0["tpR"]["team"] == "태웅 팀" and tn_ae0["tpR"]["opponent"] == "건빡 팀",
+               "팀 이름 = 팀장 닉네임 — 보드 헤더·턴 안내·해설 페이로드(turn: team/opponent)·마무리 페이로드 모두 '건빡 팀'/'태웅 팀' (%s / %s / %s)" % (tn_ae0["bl"], tn_ae0["now"], tn_ae0["tp"]["team"]))
+
             # 진영 스왑 (방장 = 블루 토큰 보유자 화면에서 클릭) — 서버가 토큰 진영·팀명·팀장명을 통째로 맞바꾼다
             pgae1.click("#swapBtn")
             pgae1.wait_for_timeout(600)
@@ -4473,6 +4553,15 @@ def main():
             ok(sw_b["net"]["swapped"] is True and sw_b["net"]["role"] == "blue" and sw_b["net"]["tokenRole"] == "red"
                and sw_b["net"]["blueCaptain"] == "태웅" and sw_b["net"]["redCaptain"] == "건빡" and sw_b["bn"] == "레드팀" and sw_b["rn"] == "블루팀" and sw_b["gate"],
                "상대(레드) 화면도 스왑 반영 — 기존 레드 팀장이 새 블루(role blue) · 같은 팀명/팀장명 · 준비 게이트 재표시 (%s)" % ({k: sw_b["net"][k] for k in ("role", "tokenRole", "swapped", "blueCaptain", "redCaptain", "blueReady", "redReady", "started")},))
+            tn_sw = pgae1.evaluate("""() => ({ bl: BANPICK.teams.label('blue'), rd: BANPICK.teams.label('red'), hl: document.querySelector('#blueName').value, hr: document.querySelector('#redName').value,
+              capB: BANPICK.teams.captain('blue'), capR: BANPICK.teams.captain('red'), cp: BANPICK.teams.closePayload(), tp: BANPICK.teams.turn('blue', 'ban', 'Ahri'),
+              gateB: document.querySelector('#readyBlueName').textContent, gateR: document.querySelector('#readyRedName').textContent })""")
+            ok(tn_sw["bl"] == "태웅 팀" and tn_sw["rd"] == "건빡 팀" and tn_sw["hl"] == "태웅 팀" and tn_sw["hr"] == "건빡 팀" and tn_sw["capB"] == "태웅" and tn_sw["capR"] == "건빡"
+               and tn_sw["cp"]["blueTeam"] == "태웅 팀" and tn_sw["cp"]["redTeam"] == "건빡 팀" and tn_sw["tp"]["team"] == "태웅 팀" and tn_sw["tp"]["opponent"] == "건빡 팀"
+               and tn_sw["gateB"] == "태웅 팀" and tn_sw["gateR"] == "건빡 팀",
+               "진영 스왑 뒤 팀 이름 — 왼쪽(BLUE 진영)='태웅 팀' · 오른쪽(RED 진영)='건빡 팀' (보드 헤더·준비 게이트·페이로드 모두) %s" % {k: tn_sw[k] for k in ("bl", "rd", "hl", "hr", "gateB", "gateR")})
+            ok(pgae2.evaluate("() => [BANPICK.teams.label('blue'), BANPICK.teams.label('red')].join('|')") == "태웅 팀|건빡 팀",
+               "상대(레드 토큰) 화면도 같은 팀 이름 — '태웅 팀' vs '건빡 팀'")
             # 스왑 직후 목록 API — 좌우·팀장명·준비 0/2 맞바뀜 (게이트가 화면을 덮고 있어 API 로 확인)
             api_sw = json.loads(urllib.request.urlopen(base + "/__bp/banpick/rooms").read().decode("utf-8"))
             zsw = ([z for z in api_sw.get("rooms") or [] if z["code"] == code_ae] or [{}])[0]
@@ -4499,15 +4588,34 @@ def main():
             pgae1.wait_for_timeout(900)
             ban_sw = pgae1.evaluate("() => ({ blue: BANPICK.state().sets[0].bans.blue[0], now: document.querySelector('#turnNow').textContent.trim(), turn: document.querySelector('#app').dataset.turn })")
             pgae2.evaluate("() => window.BANPICK.cutin.close()")
-            ok(ban_sw["blue"] == "Lissandra" and ban_sw["turn"] == "red" and "1밴 차례" in ban_sw["now"],
-               "스왑 후 새 블루 팀장이 블루 1밴(리산드라)을 실제로 행사 → 밴 반영 · 다음 턴은 레드 (다음 턴 팀명은 스왑된 '블루팀' = %s)" % ban_sw["now"])
+            ok(ban_sw["blue"] == "Lissandra" and ban_sw["turn"] == "red" and "1밴 차례" in ban_sw["now"] and "건빡 팀" in ban_sw["now"],
+               "스왑 후 새 블루 팀장이 블루 1밴(리산드라)을 실제로 행사 → 밴 반영 · 다음 턴은 레드='건빡 팀' (%s)" % ban_sw["now"])
             # 시작 뒤 로비 목록 — 카드 좌우·팀장 닉네임이 스왑 반영 (게이트 닫힘 → 헤더 조작 가능)
             pgae1.click("#roomBtn"); pgae1.wait_for_function("() => BANPICK.lobby.isOpen() && document.querySelectorAll('.lr-card').length >= 1", timeout=6000)
             pgae1.wait_for_timeout(400)
             lr_sw = pgae1.evaluate("""() => { const c = [...document.querySelectorAll('.lr-card')].filter(x => x.dataset.code === '%s')[0]; if (!c) return null; return { blue: c.querySelector('.lr-teams .blue').textContent, red: c.querySelector('.lr-teams .red').textContent, phase: c.querySelector('.lr-phase').textContent, badge: c.querySelector('.lr-badge').textContent.trim() }; }""" % code_ae)
-            ok(lr_sw and lr_sw["blue"] == "태웅" and lr_sw["red"] == "건빡" and lr_sw["badge"] == "LIVE" and "차례" in lr_sw["phase"] and "1페이즈 밴" in lr_sw["phase"],
-               "스왑 뒤 라이브 목록 카드 — 좌우·팀장 닉네임이 맞바뀐 '태웅 VS 건빡' · LIVE (%s)" % lr_sw)
+            ok(lr_sw and lr_sw["blue"] == "태웅 팀" and lr_sw["red"] == "건빡 팀" and lr_sw["badge"] == "LIVE" and "차례" in lr_sw["phase"] and "1페이즈 밴" in lr_sw["phase"],
+               "스왑 뒤 라이브 목록 카드 — 좌우·팀장 팀 이름이 맞바뀐 '태웅 팀 VS 건빡 팀' · LIVE (%s)" % lr_sw)
             pgae1.click("#lobbyResume"); pgae1.wait_for_timeout(250)
+            # AE-2b 확정 리포트(DRAFT REPORT) — 팀 이름이 팀장 팀 이름으로, 잘림 없이 표시
+            pgae1.evaluate("""() => { const S = BANPICK.state(), st = S.sets[S.cur];
+              st.picks.blue = ['Pyke', 'Draven', 'Lissandra', 'RekSai', 'Ornn'];
+              st.picks.red = ['Ezreal', 'Karma', 'Cassiopeia', 'Khazix', 'Fiora'];
+              BANPICK.placement.confirmAll();
+            }""")
+            pgae1.wait_for_timeout(500)
+            drep = pgae1.evaluate("""() => { const th = document.querySelector('#resTeamHead'), sc = document.querySelector('#resScore');
+              const ns = [...document.querySelectorAll('#resTeamHead .rth-name')].map(e => ({ t: e.textContent, clip: e.scrollWidth > e.clientWidth + 1, w: e.clientWidth }));
+              return { head: th.innerText.replace(/\\s+/g, ' ').trim(), score: sc.innerText.replace(/\\s+/g, ' ').trim(), names: ns,
+                resHidden: document.querySelector('#resultCard').hidden, txt: BANPICK.buildResultText(), sides: document.querySelectorAll('#resCols .rl-side').length,
+                banners: document.querySelectorAll('#resCols img.bb-splash').length }; }""")
+            ok(drep["resHidden"] is False and len(drep["names"]) == 2 and drep["names"][0]["t"] == "태웅 팀" and drep["names"][1]["t"] == "건빡 팀" and not drep["names"][0]["clip"] and not drep["names"][1]["clip"]
+               and "태웅 팀" in drep["score"] and "건빡 팀" in drep["score"],
+               "온라인 방 확정 리포트 — 팀 이름 '태웅 팀' vs '건빡 팀' (스왑 후 진영 기준) · 잘림 없음 %s" % drep["names"])
+            ok(drep["sides"] == 10 and drep["banners"] == 10 and "태웅 팀" in drep["txt"] and "건빡 팀" in drep["txt"] and "블루팀" not in drep["txt"] and "레드팀" not in drep["txt"],
+               "확정 리포트 배너 10장 · 복사용 텍스트도 '태웅 팀'/'건빡 팀' (블루팀·레드팀 표기 0건)")
+            shot(pgae1, "ae_02_online_report_team_names_1600x900.png")
+            pgae1.wait_for_timeout(200)
             # 컷인 연출이 원격(상대 팀) 화면에도 뜬다 — 리산드라 밴 컷인이 레드 화면에도 떴는지는 컷인 함수 호출로 확인
             ok(len([e for e in ae1_errs if e and "403" not in e]) == 0 and len([e for e in ae2_errs if e and "403" not in e]) == 0,
                "팀장·스왑 경로 콘솔 오류 0(차례 아닌 푸시 403 은 서버 규칙) %s %s" % ([e for e in ae1_errs if "403" not in e][:1], [e for e in ae2_errs if "403" not in e][:1]))
