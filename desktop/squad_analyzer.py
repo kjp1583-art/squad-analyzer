@@ -97,7 +97,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.47"
+CURRENT_VERSION = "84.47.04b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -21419,6 +21419,18 @@ def _web_core_action(name, payload=None):
             return st
         if name == "spectate_snapshot":
             return _web_spectate_snapshot()
+        if name == "spectate_open":
+            # [v84.47.04b FixCode-0166] 팀뽑관전 클릭 → 별도 창 바로 열기.
+            # 컨트롤러 없음(macOS·저사양 tkinter)이면 fallback — 웹이 메인 패널로 연다.
+            _ctl = _SPECTATE_OVERLAY[0]
+            if _ctl is not None and _ctl.open():
+                return {"ok": True, "overlay": True}
+            return {"ok": False, "fallback": True, "message": "별도 창을 열 수 없어 메인 화면으로 열어요"}
+        if name == "spectate_close":
+            _ctl = _SPECTATE_OVERLAY[0]
+            if _ctl is not None:
+                _ctl.close()
+            return {"ok": True}
         if name == "scrim_dummy":
             # 🎲 '늦는 사람' 닉네임 맞추기(tkinter 선택 창의 ➕ 늦는 사람과 같은 규칙)
             import lobby_draft as ld
@@ -21498,6 +21510,7 @@ def _web_restart():
     return {"ok": True}
 
 
+_SPECTATE_OVERLAY = [None]      # 👀 [v84.47.04b FixCode-0166] 팀뽑관전 별도 창 컨트롤러(Windows 웹 모드만)
 _WEB_API = [None]      # 🖥 [21차 id 274-2] 웹 화면 API — 창 크기 프리셋을 즉시 적용하려고 보관
 
 
@@ -21546,7 +21559,8 @@ def run_web_ui_mode():
                              ghost_overlay={"should_show": _ghost_overlay_should_show,
                                             "save_pos": _ghost_overlay_save_pos},
                              lolps_overlay={"card_fn": _lolps_web_card,
-                                            "save_pos": _lolps_save_pos})
+                                            "save_pos": _lolps_save_pos},
+                             spectate_overlay={"register": lambda c: _SPECTATE_OVERLAY.__setitem__(0, c)})
         return bool(ok)
     except Exception as _ue:
         _reason = getattr(_ue, "reason", "error")

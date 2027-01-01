@@ -2723,6 +2723,9 @@
 
   async function openSpectate() {
     if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    // [v84.47.04b FixCode-0166] 클릭 시 바로 별도 창 — 못 열면(macOS·저사양) 기존 메인 패널 폴백
+    const opened = await core('spectate_open');
+    if (opened && opened.ok && opened.overlay) return;
     const p = actPanel({ title: '👀 팀뽑관전', wide: true, badge: '읽기 전용',
       sub: '팀 뽑는 과정을 구경만 하는 화면이에요. 조작은 진행자 보드에서 해요.' });
     p.foot.innerHTML = '<button class="ghost act-right" type="button" data-act="close">닫기</button>';

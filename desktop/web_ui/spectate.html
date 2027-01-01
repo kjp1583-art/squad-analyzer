@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  /* [v84.47.04b FixCode-0166] 팀뽑관전 별도 창 — 읽기 전용, 조작·드래그 차단.
+     항상 위 아님·위치 저장 없음(컨트롤러 옵션). 닫기는 우측 상단 X만. */
+  html,body{margin:0;padding:0;background:#050a14;color:#e7f0f3;
+    font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;user-select:none;-webkit-user-drag:none}
+  header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #22344d}
+  header b{font-size:15px}
+  header .badge{font-size:11px;font-weight:800;color:#9fd8ff;border:1px solid #2b4a6b;
+    border-radius:999px;padding:2px 8px}
+  #specClose{margin-left:auto;width:32px;height:32px;border:0;border-radius:8px;cursor:pointer;
+    background:#16263d;color:#e7f0f3;font-size:16px;font-weight:900;line-height:1}
+  #specClose:hover{background:#7a2436}
+  main{padding:12px;display:flex;flex-direction:column;gap:8px}
+  .spec-meta{font-size:11px;color:#93a7ba;line-height:1.5}
+  .act-empty{font-size:13px;color:#c4d4e2;line-height:1.7;text-align:center;padding:28px 8px}
+  .scrim-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+  .scrim-phase{font-size:14px;font-weight:900;color:#9fd8ff}
+  .scrim-line{font-size:12px;font-weight:800}
+  .scrim-teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .scrim-team{border-radius:11px;padding:9px 11px;border:1px solid #2b4a6b;background:#0b1626}
+  .scrim-team h4{margin:0 0 5px;font-size:11px;font-weight:900}
+  .spec-slots{display:flex;flex-direction:column;gap:3px}
+  .spec-slot{font-size:12px;font-weight:800;padding:3px 8px;border-radius:7px;background:#122036}
+  .spec-slot.is-empty{color:#93a7ba;font-weight:400}
+  .spec-pool{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;color:#c4d4e2}
+  .spec-pool b{font-weight:900;color:#e7f0f3}
+  .spec-chip{padding:2px 8px;border-radius:999px;border:1px solid #2b4a6b;font-weight:700}
+  .spec-chip.is-spec{border-style:dashed;opacity:.75}
+  .spec-none{color:#93a7ba}
+  .scrim-log{margin:0;font-size:11px;color:#93a7ba;line-height:1.5;white-space:pre-wrap;
+    max-height:180px;overflow:auto}
+</style>
+</head>
+<body>
+<header><b>👀 팀뽑관전</b><span class="badge">읽기 전용</span>
+  <button id="specClose" type="button" aria-label="닫기">✕</button></header>
+<main id="specBody" aria-readonly="true"><div class="act-empty">불러오는 중…</div></main>
+<script>
+(function () {
+  'use strict';
+  var body = document.getElementById('specBody');
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function core(name) {
+    var api = window.pywebview && window.pywebview.api;
+    if (!api || !api.core_action) return Promise.resolve(null);
+    return api.core_action(name, {}).catch(function () { return null; });
+  }
+  // 닫기: 우측 상단 X — 이 창만 닫는다(재열기는 팀뽑관전 재클릭)
+  document.getElementById('specClose').addEventListener('click', function () {
+    core('spectate_close');
+  });
+  function meta(x) {
+    if (!x) return '';
+    var when = x.updated_at ? new Date(x.updated_at * 1000).toLocaleTimeString('ko-KR') : '-';
+    var bits = ['상태 ' + esc(x.relay_phase || '대기'), '마지막 갱신 ' + when];
+    if (x.session_id) bits.push('세션 ' + esc(x.session_id));
+    if (x.source === 'relay') bits.push('중계 수신');
+    if (x.stale) bits.push('⚠ 120초 넘게 갱신이 없어요 — 진행자 송출이 끊겼거나 종료됐을 수 있어요');
+    else if (x.relay_waiting) bits.push('중계 서버 연결 대기');
+    return '<div class="spec-meta">' + bits.join(' · ') + '</div>';
+  }
+  function spectateHtml(s) {
+    if (!s || !s.active) {
+      return '<div class="act-empty">지금 진행 중인 팀뽑이 없어요.<br>팀뽑이 시작되면 여기서 실시간으로 볼 수 있어요.'
+        + (s && s.relay_waiting
+          ? '<br>중계 서버 연결 대기 중이에요 — 진행자가 송출을 시작하면 자동으로 떠요.' : '')
+        + '</div>' + meta(s);
+    }
+    function slots(arr) {
+      var a = (arr || []).slice(0, 5);
+      while (a.length < 5) a.push('');
+      return a.map(function (n) {
+        return '<div class="spec-slot' + (n ? '' : ' is-empty') + '">' + (n ? esc(n) : '—') + '</div>';
+      }).join('');
+    }
+    var pool = (s.pool || []).map(function (n) {
+      return '<span class="spec-chip">' + esc(n) + '</span>';
+    }).join('');
+    var specs = (s.spectators || []).map(function (n) {
+      return '<span class="spec-chip is-spec">👁 ' + esc(n) + '</span>';
+    }).join('');
+    return meta(s)
+      + '<div class="scrim-head"><b class="scrim-phase">' + esc(s.turn || '') + '</b>'
+      + '<span class="scrim-line">' + esc(s.headline || '') + '</span></div>'
+      + '<div class="scrim-teams">'
+      + '<div class="scrim-team"><h4>🔵 블루</h4><div class="spec-slots">' + slots(s.blue) + '</div></div>'
+      + '<div class="scrim-team"><h4>🔴 레드</h4><div class="spec-slots">' + slots(s.red) + '</div></div>'
+      + '</div>'
+      + '<div class="spec-pool"><b>남은 풀</b>' + (pool || '<span class="spec-none">없음</span>') + '</div>'
+      + '<div class="spec-pool"><b>관전 ' + (s.spectators || []).length + '명</b>'
+      + (specs || '<span class="spec-none">없음</span>') + '</div>'
+      + '<pre class="scrim-log">' + esc((s.log || []).join('\n')) + '</pre>';
+  }
+  function draw() {
+    core('spectate_snapshot').then(function (s) {
+      body.innerHTML = spectateHtml(s && s.ok ? s : null);
+      var log = body.querySelector('.scrim-log');
+      if (log) log.scrollTop = log.scrollHeight;
+    });
+  }
+  function start() { draw(); setInterval(draw, 2000); }
+  if (window.pywebview && window.pywebview.api) start();
+  else document.addEventListener('pywebviewready', start);
+})();
+</script>
+</body>
+</html>

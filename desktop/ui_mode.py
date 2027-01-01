@@ -767,6 +767,72 @@ def lolps_url(index_url):
     return base.rstrip("/") + "/lolps.html"
 
 
+def spectate_url(index_url):
+    """[v84.47.04b FixCode-0166] index file:// URL → 쿼리 없는 spectate.html URL."""
+    base = str(index_url or "").split("?", 1)[0].split("#", 1)[0]
+    if base.endswith("/index.html"):
+        return base[: -len("index.html")] + "spectate.html"
+    return base.rstrip("/") + "/spectate.html"
+
+
+SPECTATE_OVERLAY_W = 480
+SPECTATE_OVERLAY_H = 760
+
+
+class SpectateOverlayController:
+    """[v84.47.04b FixCode-0166] 팀뽑관전 별도 창.
+
+    팀뽑관전 클릭(core spectate_open)으로만 열고, 창 우측 상단 X
+    (core spectate_close)로 이 창만 닫는다. 항상 위(on_top=False) 아님,
+    드래그(easy_drag=False)·위치 저장 없음 — 위치는 OS 기본 배치.
+    Windows WebView2 일반 모드 전용(macOS 는 run_web 에서 끈다).
+    """
+
+    def __init__(self, wv, api, index_url):
+        self.wv, self.api = wv, api
+        self.url = spectate_url(index_url)
+        self.overlay = None
+
+    def attach_main(self, main_window):
+        try:
+            main_window.events.closed += lambda: self.close()
+        except Exception:
+            pass
+        return self
+
+    def open(self):
+        if self.overlay is not None:
+            return True
+        try:
+            ov = self.wv.create_window(
+                "👀 팀뽑관전", url=self.url, js_api=self.api,
+                width=SPECTATE_OVERLAY_W, height=SPECTATE_OVERLAY_H,
+                frameless=True, easy_drag=False, shadow=True, on_top=False,
+                resizable=True, background_color="#050a14", focus=True,
+                text_select=False, confirm_close=False)
+        except Exception:
+            self.overlay = None
+            return False
+        self.overlay = ov
+        try:
+            ov.events.closed += self._on_closed
+        except Exception:
+            pass
+        return True
+
+    def _on_closed(self):
+        self.overlay = None
+
+    def close(self):
+        ov, self.overlay = self.overlay, None
+        if ov is not None:
+            try:
+                ov.destroy()
+            except Exception:
+                pass
+        return True
+
+
 LOLPS_OVERLAY_W = 520
 LOLPS_OVERLAY_H = 640
 
@@ -991,7 +1057,8 @@ class GhostOverlayController:
                 self.overlay = None
 
 def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", width=1560, height=980,
-            debug=False, on_ready=None, ghost_overlay=None, lolps_overlay=None):
+            debug=False, on_ready=None, ghost_overlay=None, lolps_overlay=None,
+            spectate_overlay=None):
     """웹 화면을 띄우고 **닫힐 때까지** 붙잡고 있는다(성공 True).
        실패는 WebUnavailable — 부르는 쪽이 tkinter 로 내려간다."""
     cfg = cfg or {}
@@ -1038,6 +1105,15 @@ def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", wi
             window.events.loaded += lambda: on_ready(window)
     except Exception:
         pass
+    if spectate_overlay:
+        # [v84.47.04b FixCode-0166] 팀뽑관전 별도 창 — Windows 전용.
+        # macOS 백그라운드 create_window 는 AppKit 위반이라 등록하지 않고
+        # 코어가 fallback 을 돌려 메인 창 패널로 연다.
+        try:
+            _spec_ctl = None if PC.IS_MAC else SpectateOverlayController(wv, api, url).attach_main(window)
+            spectate_overlay["register"](_spec_ctl)
+        except Exception:
+            pass
     if lolps_overlay and PC.IS_MAC:
         # 고스트 오버레이와 동일 — macOS 백그라운드 create_window 는 AppKit 위반이라 끈다
         # (메인스레드 마샬링 복구 전까지. Windows WebView2 는 정상 동작).
