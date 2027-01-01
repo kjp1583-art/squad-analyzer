@@ -75,9 +75,11 @@
 
   /* ── 상단 HUD 헤더 — 헥스텍 골드 헤어라인 ── */
   .hud-top{
-    position:relative; z-index:70; flex:none; display:flex; align-items:center; gap:7px; height:46px; padding:0 12px;
+    position:relative; z-index:70; flex:none; display:flex; align-items:center; gap:0; height:46px; padding:0;
     background:linear-gradient(180deg, rgba(14,19,29,.98), rgba(9,12,18,.96)); border-bottom:1px solid var(--line);
   }
+  /* 21:9 울트라와이드 — 헤더 안쪽 내용을 본문 보드(max-width 1360)와 같은 좌우 폭에 맞춰 중앙 정렬 (배경·경계선은 화면 끝까지) */
+  .hud-in{flex:1 1 auto; width:100%; max-width:1360px; margin:0 auto; padding:0 16px; height:100%; display:flex; align-items:center; gap:7px; min-width:0}
   .hud-top::after{
     content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px; pointer-events:none;
     background:linear-gradient(90deg, transparent, rgba(212,175,55,.55) 18%, var(--gold-l) 50%, rgba(212,175,55,.55) 82%, transparent);
@@ -141,9 +143,10 @@
 
   /* ── 스코어보드 리본 + 듀얼 타이머 바 ── */
   .deck{
-    position:relative; z-index:65; flex:none; display:flex; align-items:stretch; gap:8px; height:64px; padding:0 12px;
+    position:relative; z-index:65; flex:none; display:flex; align-items:stretch; height:64px; padding:0;
     background:linear-gradient(180deg, rgba(12,16,25,.94), rgba(8,11,17,.84)); border-bottom:1px solid var(--line);
   }
+  .deck-in{position:relative; flex:1 1 auto; width:100%; max-width:1360px; margin:0 auto; padding:0 16px; display:flex; align-items:stretch; gap:8px; min-width:0}
   .deck-side{flex:1 1 0; display:flex; align-items:center; gap:5px; min-width:0}
   .deck-right{justify-content:flex-end}
   .deck-center{flex:0 1 auto; display:flex; align-items:stretch; justify-content:center; min-width:0; padding:3px 2px 8px}
@@ -266,9 +269,7 @@
 
   .picklist{margin-top:7px; flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:5px}
   .slot.pick{position:relative; display:flex; align-items:center; gap:6px; flex:1 1 0; height:auto; min-height:46px; padding:4px 6px 4px 6px; border-radius:8px; background:linear-gradient(180deg, rgba(14,19,30,.82), rgba(8,11,17,.86)); border:1px solid rgba(212,175,55,.15); overflow:hidden; transition:border-color .15s, background .15s, box-shadow .15s; user-select:none; -webkit-user-select:none}
-  .slot.pick .pnum{flex:none; width:31px; align-self:stretch; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; border-radius:5px; background:rgba(8,11,17,.82); border:1px solid rgba(212,175,55,.2); line-height:1.05}
-  .slot.pick .pnum .pen{font-family:var(--mono); font-style:normal; font-size:6.5px; font-weight:800; letter-spacing:.06em; color:var(--mut)}
-  .slot.pick .pnum .pko{font-size:11px; font-weight:900; color:var(--gold-l); letter-spacing:-.03em; white-space:nowrap}
+  /* 픽 슬롯 왼쪽 포지션 배지(TOP/탑 …) 제거 — 이름·스플래시·초상화 정렬만 남긴다 */
   .slot.pick .pmeta{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px}
   .slot.pick .pname{font-size:10.5px; font-weight:700; color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.2}
   .slot.pick .pstat{display:none; font-size:9px; font-weight:800; letter-spacing:.08em; color:var(--gold-l); white-space:nowrap}
@@ -277,16 +278,16 @@
   .slot.pick.filled .pico img{display:block}
   .slot.pick.filled{background:linear-gradient(90deg, var(--tcol-bg), rgba(8,11,17,.9) 80%); border-color:var(--tcol-line)}
   .slot.pick.filled .pname{color:var(--txt)}
-  .slot.pick.filled .pnum{color:var(--tcol-l)}
   .slot.pick.active{border-color:var(--gold-l); background:linear-gradient(90deg, rgba(212,175,55,.17), rgba(10,13,21,.9) 88%); animation:pickPulse 1.4s ease-in-out infinite}
   .slot.pick.active .pstat{display:inline; animation:blink 1s steps(2,start) infinite}
   .slot.pick.active .pname{display:none}
-  .slot.pick.active .pnum{border-color:var(--gold-l)}
-  .slot.pick.active .pnum .pko{color:#fff1c4}
+  /* 랜덤픽 딱지 — 픽 시간초과로 무작위 확정된 챔피언 초상화 위에 붙는다 */
+  .slot.pick .prand{display:none; position:absolute; right:5px; top:4px; z-index:3; align-items:center; padding:1px 5px; border:1px solid var(--gold-line); border-radius:4px; background:rgba(8,11,17,.88); color:var(--gold-l); font-size:8.5px; font-weight:900; letter-spacing:.02em; line-height:1.45; white-space:nowrap; pointer-events:none; text-shadow:0 1px 2px rgba(0,0,0,.85); box-shadow:0 2px 8px rgba(0,0,0,.45)}
+  .slot.pick.rand-pick .prand{display:inline-flex}
   .slot.pick.sel, .slot.ban.sel{border-color:var(--gold-l) !important; box-shadow:0 0 0 1px var(--gold-l), 0 0 16px var(--gold-glow) !important; animation:none !important}
   .slot.pick.sel .pname{color:var(--txt)}
   /* 진행 중 5단 스플래시 카드 — 확정/대기 챔피언의 와이드 스플래시를 배경으로 (확정창 배너와 같은 얼굴 초점 맵) */
-  .slot.pick > .pnum, .slot.pick > .pmeta, .slot.pick > .pico{position:relative; z-index:1}
+  .slot.pick > .pmeta, .slot.pick > .pico{position:relative; z-index:1}
   .slot.pick .psplash{position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; opacity:0; transition:opacity .2s}
   .slot.pick .psplash img{width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block; transform:scale(1.02)}
   .slot.pick.has-splash .psplash{opacity:1}
@@ -296,8 +297,7 @@
   .slot.pick.has-splash[data-side="red"] .psplash::after{content:''; background:linear-gradient(90deg, rgba(30,6,10,.90) 0%, rgba(32,8,12,.58) 28%, rgba(22,10,12,.14) 58%, rgba(10,8,12,.02) 100%), linear-gradient(180deg, rgba(14,4,6,.28), rgba(14,4,6,0) 42%, rgba(14,4,6,.40))}
   .slot.pick.has-splash .pico{width:38px; height:38px; opacity:.92}
   .slot.pick.has-splash .psplash.noimg{opacity:0}
-  .slot.pick.has-splash .psplash.noimg + .pmeta,
-  .slot.pick.has-splash .pnum{background:rgba(8,11,17,.86); border-color:var(--gold-line)}
+  .slot.pick.has-splash .psplash.noimg + .pmeta{background:rgba(8,11,17,.86); border-color:var(--gold-line)}
   .slot.pick.has-splash .pname{display:block; color:#fff; font-size:11.5px; font-weight:800; text-shadow:0 1px 8px rgba(0,0,0,.95)}
   .slot.pick.has-splash .pplayer{color:#fff; font-size:14px; font-weight:900; letter-spacing:-.01em; text-shadow:0 1px 10px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.5)}
   .slot.pick.has-splash .pplayer.ph{display:none}
@@ -386,7 +386,8 @@
   .gridwrap{flex:1; min-height:0; margin-top:8px; overflow-y:auto; padding-right:2px; scrollbar-width:thin; scrollbar-color:var(--line2) transparent}
   .gridwrap::-webkit-scrollbar{width:7px}
   .gridwrap::-webkit-scrollbar-thumb{background:rgba(212,175,55,.28); border-radius:4px}
-  .grid{display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:5px 4px; align-content:start}
+  /* 중앙 챔피언 그리드 — 모든 해상도에서 7열 고정 (초상화·이름 가독성 확보, 스크롤 유지) */
+  .grid{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:7px 6px; align-content:start}
   .grid-loading{grid-column:1/-1; color:var(--mut); font-size:13px; padding:24px 4px; text-align:center}
   .grid-empty{color:var(--mut); font-size:13px; padding:28px 4px; text-align:center}
 
@@ -512,7 +513,7 @@
     box-shadow:0 10px 26px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08)}
   .rl-side.red{background:linear-gradient(220deg, #1e0b0e, #060910)}
   .bb-splash{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block; z-index:0; filter:saturate(1.05) contrast(1.03) brightness(1.06)}
-  .bb-splash.bb-fallback{object-position:50% 16%; filter:saturate(.85) brightness(.8)}
+  .bb-splash.bb-fallback{object-position:50% 50%; filter:saturate(.85) brightness(.8)}
   .bb-veil{position:absolute; inset:0; z-index:1; pointer-events:none}
   .rl-side.blue .bb-veil{background:
     linear-gradient(270deg, rgba(3,8,22,.95) 0%, rgba(5,13,36,.88) 20%, rgba(8,20,54,.52) 40%, rgba(8,20,54,.08) 60%, rgba(8,20,54,0) 74%),
@@ -535,6 +536,9 @@
   .rl-side.red .rl-pos{right:12px}
   .rl-pos i{font-family:var(--mono); font-style:normal; font-size:8px; font-weight:800; letter-spacing:.1em; color:var(--gold-l)}
   .rl-pos b{font-size:10px; font-weight:800; color:var(--sub); letter-spacing:.02em}
+  /* 랜덤픽 딱지 — 확정 배너에서도 해당 챔피언을 따라간다 */
+  .rl-rand{display:inline-flex; align-items:center; align-self:flex-start; padding:1px 6px; margin-bottom:2px; border:1px solid var(--gold-line); border-radius:4px; background:rgba(8,11,17,.78); color:var(--gold-l); font-size:9px; font-weight:900; letter-spacing:.04em; line-height:1.45; white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  .rl-side.blue .rl-rand{align-self:flex-end}
   .bb-edge{position:absolute; z-index:3; pointer-events:none; left:0; right:0; bottom:0; height:2px; opacity:.62;
     background:linear-gradient(90deg, transparent, var(--gold-l) 26%, #fff1c4 50%, var(--gold-l) 74%, transparent)}
   .rl-side.blue::after, .rl-side.red::after{content:''; position:absolute; z-index:3; top:0; bottom:0; width:2px; pointer-events:none;
@@ -580,7 +584,6 @@
   .slot.pick.swap-edit:hover{border-color:var(--gold-l); box-shadow:0 0 0 1px var(--gold-line), 0 0 14px rgba(212,175,55,.18)}
   .slot.pick.swap-edit.has-splash{border-style:dashed}
   .slot.pick.swap-edit::after{content:'드래그'; position:absolute; right:3px; bottom:2px; z-index:2; padding:0 4px; border:1px solid var(--gold-line); border-radius:3px; background:rgba(6,9,14,.86); color:var(--gold-l); font-size:7.5px; font-weight:800; letter-spacing:.02em; line-height:1.5; pointer-events:none}
-  .slot.pick.swap-edit .pnum{border-style:dashed; border-color:var(--gold-line)}
   .slot.pick.swap-target{border-color:var(--gold-l) !important; background:linear-gradient(90deg, rgba(212,175,55,.16), rgba(10,13,21,.9) 88%) !important; box-shadow:0 0 0 1px var(--gold-l), 0 0 16px var(--gold-glow) !important}
   .slot.pick.swap-lock{opacity:.74; cursor:default}
   .slot.pick.dragging{opacity:.38; border-style:dashed; border-color:var(--gold-l); transform:scale(.98)}
@@ -619,17 +622,17 @@
   .cutin-card{
     position:relative; height:min(500px, 62vh); aspect-ratio:3 / 5; max-width:84vw; background:#070a10;
     border:1px solid var(--gold-line); border-radius:10px; overflow:hidden; cursor:pointer;
-    --c:var(--blue); --cl:var(--blue-l); --cd:#143566;
+    --c:var(--blue); --cl:var(--blue-l); --cd:#143566; --cut-glow:rgba(78,161,255,.24);
     box-shadow:0 0 0 1px rgba(212,175,55,.36), inset 0 0 0 1px rgba(242,210,122,.16), 0 0 38px var(--gold-glow), 0 26px 60px rgba(0,0,0,.62);
   }
-  .cutin[data-side="red"] .cutin-card{--c:var(--red); --cl:var(--red-l); --cd:#5c1b1b}
+  .cutin[data-side="red"] .cutin-card{--c:var(--red); --cl:var(--red-l); --cd:#5c1b1b; --cut-glow:rgba(255,91,106,.24)}
   .cutin[data-side="red"]{--c:var(--red); --cl:var(--red-l); --cd:#5c1b1b}
   .cutin[data-kind="ban"] .cutin-card{
-    --c:var(--red); --cl:var(--red-l);
-    border-color:rgba(212,175,55,.6);
-    box-shadow:0 0 0 1px rgba(212,175,55,.6), inset 0 0 0 1px rgba(242,210,122,.22), inset 0 0 46px rgba(0,0,0,.62), 0 0 42px rgba(217,70,70,.34), 0 0 110px rgba(212,175,55,.16);
+    --c:var(--red); --cl:var(--red-l); --cut-glow:rgba(180,72,72,.22);
+    border-color:rgba(214,170,170,.26);
+    box-shadow:0 0 0 1px rgba(255,255,255,.05), inset 0 0 46px rgba(0,0,0,.62), 0 0 30px rgba(180,72,72,.22), 0 26px 60px rgba(0,0,0,.62);
   }
-  .cutin[data-kind="pick"] .cutin-card{border-color:var(--c)}
+  .cutin[data-kind="pick"] .cutin-card{border-color:rgba(255,255,255,.18); box-shadow:0 0 0 1px rgba(255,255,255,.05), 0 0 28px var(--cut-glow), 0 26px 60px rgba(0,0,0,.62)}
   .cutin-splash{position:absolute; inset:0; overflow:hidden; border-radius:9px}
   .cutin-splash>img{width:100%; height:100%; object-fit:cover; object-position:50% 16%; display:block; transform-origin:50% 32%; will-change:transform, filter}
   .cutin-splash::after{content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg, rgba(4,6,10,.36) 0%, rgba(4,6,10,0) 20%, rgba(4,6,10,0) 56%, rgba(4,6,10,.92) 100%)}
@@ -665,8 +668,8 @@
   .cutin-spark{position:absolute; inset:0; z-index:8; pointer-events:none; opacity:0; mix-blend-mode:screen;
     background:radial-gradient(circle at 50% 42%, rgba(255,247,224,.95) 0%, rgba(242,210,122,.5) 26%, transparent 60%)}
   .cutin-card.show .cutin-spark{animation:sparkFlash .6s ease-out both}
-  .cutin-rim{position:absolute; inset:0; z-index:7; pointer-events:none; border-radius:9px; box-shadow:inset 0 0 0 1px rgba(242,210,122,.34), inset 0 0 26px rgba(0,0,0,.42)}
-  .cutin[data-kind="ban"] .cutin-rim{box-shadow:inset 0 1px 0 rgba(255,240,200,.38), inset 0 0 0 1px rgba(242,210,122,.40), inset 0 0 30px rgba(0,0,0,.5)}
+  .cutin-rim{position:absolute; inset:0; z-index:7; pointer-events:none; border-radius:9px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.10), inset 0 0 26px rgba(0,0,0,.42)}
+  .cutin[data-kind="ban"] .cutin-rim{box-shadow:inset 0 1px 0 rgba(255,240,220,.16), inset 0 0 0 1px rgba(255,255,255,.08), inset 0 0 30px rgba(0,0,0,.5)}
 
   /* BAN 봉인 리본 + 금장 X자 균열 씰 */
   .cutin-seal{position:absolute; left:50%; top:40%; z-index:5; width:114%; display:none; text-align:center; pointer-events:none; transform:translate(-50%,-50%) rotate(-8deg); transform-origin:50% 50%}
@@ -687,16 +690,23 @@
   .cf-main{display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; max-width:100%}
   .cutin-name{font-size:25px; font-weight:900; letter-spacing:-.01em; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .cutin[data-kind="pick"] .cutin-foot{
-    background:linear-gradient(180deg, #f8e2a4 0%, #e6c45c 26%, #c99f35 64%, #9a7b2c 100%); color:#1a1405;
-    box-shadow:0 12px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,250,225,.9), inset 0 -1px 0 rgba(90,66,10,.65);
-    clip-path:polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px));
+    left:0; right:0; bottom:0; padding:34px 14px 13px; border-radius:0 0 9px 9px; gap:3px;
+    background:linear-gradient(to top, rgba(6,10,18,.95) 0%, rgba(6,10,18,.72) 55%, rgba(6,10,18,0) 100%);
+    color:var(--txt); box-shadow:none; clip-path:none;
   }
-  .cutin[data-kind="pick"] .cutin-name{color:#171005; text-shadow:0 1px 0 rgba(255,245,210,.5)}
-  .cutin[data-kind="pick"] .cutin-team, .cutin[data-kind="pick"] .cutin-turn{color:rgba(26,20,5,.84)}
+  .cutin[data-kind="pick"] .cutin-foot::after{content:''; position:absolute; left:18px; right:18px; bottom:0; height:1px; pointer-events:none;
+    background:linear-gradient(90deg, transparent, var(--cl) 18%, var(--cl) 82%, transparent); opacity:.9}
+  .cutin[data-kind="pick"] .cf-top{font-size:10px; font-weight:800; letter-spacing:.14em; color:#aeb9cc}
+  .cutin[data-kind="pick"] .cutin-name{color:#f4f6fb; font-size:26px; font-weight:800; letter-spacing:.01em; text-shadow:0 2px 14px rgba(0,0,0,.85), 0 0 22px rgba(0,0,0,.45)}
+  .cutin[data-kind="pick"] .cutin-team{color:var(--cl)}
+  .cutin[data-kind="pick"] .cutin-turn{color:#aeb9cc}
   .cutin[data-kind="pick"] .cutin-card.show .cutin-foot{animation:plateUp .5s cubic-bezier(.16,.9,.22,1) .26s both}
-  .cutin[data-kind="ban"] .cutin-foot{background:linear-gradient(180deg, rgba(22,20,18,.94), rgba(8,9,12,.97)); border:1px solid var(--gold-line); border-top:2px solid var(--gold); color:var(--txt); box-shadow:0 -8px 26px rgba(0,0,0,.5), inset 0 1px 0 rgba(242,210,122,.2)}
-  .cutin[data-kind="ban"] .cutin-team, .cutin[data-kind="ban"] .cutin-turn{color:var(--gold-l)}
-  .cutin[data-kind="ban"] .cutin-name{color:#f6efe0; text-shadow:0 2px 14px rgba(0,0,0,.9)}
+  .cutin[data-kind="ban"] .cutin-foot{background:linear-gradient(to top, rgba(8,6,8,.96) 0%, rgba(8,6,8,.78) 55%, rgba(8,6,8,0) 100%); border:0; padding:34px 14px 13px; gap:3px; color:var(--txt); box-shadow:none}
+  .cutin[data-kind="ban"] .cutin-foot::after{content:''; position:absolute; left:18px; right:18px; bottom:0; height:1px; pointer-events:none;
+    background:linear-gradient(90deg, transparent, rgba(214,120,120,.75) 18%, rgba(214,120,120,.75) 82%, transparent)}
+  .cutin[data-kind="ban"] .cf-top{font-size:10px; font-weight:800; letter-spacing:.14em; color:#c9a6a6}
+  .cutin[data-kind="ban"] .cutin-team, .cutin[data-kind="ban"] .cutin-turn{color:#c9a6a6}
+  .cutin[data-kind="ban"] .cutin-name{color:#f4f6fb; font-size:26px; font-weight:800; letter-spacing:.01em; text-shadow:0 2px 14px rgba(0,0,0,.9), 0 0 22px rgba(0,0,0,.45)}
   .cutin[data-kind="ban"] .cutin-card.show .cutin-foot{animation:plateUp .45s cubic-bezier(.16,.9,.22,1) .18s both}
 
   .cutin[data-kind="ban"] .cutin-card.show{animation:cutBanIn .34s cubic-bezier(.2,.9,.2,1) both}
@@ -920,9 +930,11 @@
   @media (max-width:1024px){
     body{overflow-y:auto; overflow-x:hidden}
     .app{height:auto; min-height:100vh; overflow:visible}
-    .hud-top{height:auto; flex-wrap:wrap; row-gap:4px; padding:6px 10px}
+    .hud-top{height:auto}
+    .hud-in{flex-wrap:wrap; row-gap:4px; padding:6px 16px}
     .hud-ctrls{flex-wrap:wrap; justify-content:flex-end}
-    .deck{height:auto; flex-wrap:wrap; justify-content:center; padding:6px 10px 8px; row-gap:5px}
+    .deck{height:auto}
+    .deck-in{flex-wrap:wrap; justify-content:center; padding:6px 16px 8px; row-gap:5px}
     .deck-side{flex:1 1 100%; justify-content:center; flex-wrap:wrap}
     .deck-center{order:-1; flex:1 1 100%; padding-bottom:4px}
     .dc-body{min-width:0; width:100%}
@@ -933,7 +945,6 @@
     .team{height:auto; align-self:start}
     .picklist{flex:none}
     .slot.pick{flex:none; height:56px}
-    .grid{grid-template-columns:repeat(8,minmax(0,1fr))}
     .gridwrap{max-height:none; overflow:visible}
     .timeline{height:58px; padding:5px 8px 6px}
     .tl-track{justify-content:flex-start; overflow-x:auto; gap:14px; padding:0 4px; scrollbar-width:none}
@@ -945,7 +956,6 @@
     .roster-dc-btn{position:static; margin-left:auto}
   }
   @media (max-width:760px){
-    .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
     .roster-cols{grid-template-columns:1fr}
     /* 확정 화면 — 블루 5단 → 레드 5단 세로 적층 (가로 넘침 0) */
     .result{padding:10px 8px 10px}
@@ -985,7 +995,7 @@
     .vol{display:none}
     .rule-badge{font-size:9px; padding:2px 5px}
     .patch{display:none}
-    .hud-top{gap:5px; padding:5px 8px}
+    .hud-in{gap:5px; padding:5px 10px}
     .hbtn{padding:0 6px}
     .hbtn.icon{width:26px}
     .deck .segbtn{padding:3px 7px; font-size:10px}
@@ -1000,7 +1010,7 @@
     .confirmbar{gap:6px; padding:5px 6px}
     .confirmbar .btn.confirm.big{height:44px; padding:0 10px; font-size:13.5px}
     .btn.sel-cancel{height:44px; padding:0 9px; font-size:11px}
-    .grid{grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px 2px}
+    .grid{gap:5px 3px}
     .champ .cface{max-width:48px}
     .team{padding:8px 7px 6px}
     .tname{font-size:13px}
@@ -1014,9 +1024,7 @@
     .slot.pick .pname{font-size:9.5px}
     .slot.pick .pplayer{font-size:11.5px}
     .slot.pick .pplayer.ph{font-size:10px}
-    .slot.pick .pnum{width:27px}
-    .slot.pick .pnum .pen{font-size:5.5px}
-    .slot.pick .pnum .pko{font-size:9.5px}
+    .slot.pick .prand{right:3px; top:2px; padding:0 4px; font-size:7.5px}
     .sw-hint{display:none}
     .sw-banner{font-size:11px}
     .banrow{gap:3px}
@@ -1037,6 +1045,28 @@
     .lr-teams{font-size:13px}
     .lr-go{height:32px; padding:0 10px; font-size:11.5px}
   }
+  /* ── 온라인 방 준비(Ready) 게이트 — 양 팀 팀장이 모두 준비를 눌러야 밴픽 시작 ── */
+  .readyg{position:fixed; inset:0; z-index:150; display:flex; align-items:center; justify-content:center; padding:16px;
+    background:radial-gradient(900px 400px at 50% 0%, rgba(212,175,55,.12), transparent 60%), rgba(4,6,10,.78); backdrop-filter:blur(4px)}
+  .readyg-in{width:min(520px, 100%); background:linear-gradient(180deg, rgba(17,22,34,.98), rgba(8,11,17,.98)); border:1px solid var(--gold-line); border-radius:14px; padding:18px 18px 16px;
+    box-shadow:0 24px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(242,210,122,.14); text-align:center}
+  .readyg-title{margin:4px 0 12px; font-size:18px; font-weight:900; letter-spacing:-.01em}
+  .readyg-rows{display:flex; flex-direction:column; gap:7px; margin-bottom:10px}
+  .readyg-row{display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:9px; border:1px solid var(--line); background:rgba(9,12,19,.72); text-align:left}
+  .readyg-row.blue{border-color:var(--blue-line)} .readyg-row.red{border-color:var(--red-line)}
+  .rg-side{font-size:9px; font-weight:900; letter-spacing:.14em; color:var(--mut)}
+  .readyg-row.blue .rg-side{color:var(--blue-l)} .readyg-row.red .rg-side{color:var(--red-l)}
+  .rg-name{font-size:14px; font-weight:900; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:45%}
+  .rg-cap{font-size:11px; font-weight:700; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .rg-st{margin-left:auto; font-style:normal; font-size:11px; font-weight:900; padding:2px 8px; border-radius:5px; border:1px solid var(--line); color:var(--mut); white-space:nowrap}
+  .readyg-row.ready .rg-st{color:#0d1a10; background:linear-gradient(180deg, #9fe6b2, #4fc08d); border-color:#4fc08d}
+  .readyg-note{margin:0 0 12px; font-size:11.5px; color:var(--sub)}
+  .readyg-btns{display:flex; justify-content:center; gap:8px}
+  .readyg-btns .btn{height:36px; padding:0 18px; font-size:12.5px; font-weight:800}
+  .lb-caps{display:flex; flex-direction:column; gap:6px; margin-bottom:8px}
+  .lb-cap-row{display:flex; align-items:center; gap:8px}
+  .lb-cap-row input{flex:1; min-width:0; height:30px; padding:0 9px; border-radius:7px; border:1px solid var(--line); background:rgba(7,10,16,.86); color:var(--txt); font-size:12px}
+  .lb-cap-row .lb-link-lbl{min-width:96px}
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none !important; transition:none !important}
   }
@@ -1047,6 +1077,7 @@
 
 <div class="app" id="app" data-turn="blue">
   <header class="hud-top">
+   <div class="hud-in">
     <a class="hud-logo" href="index.html" aria-label="SQUAD.GG 홈으로">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
       <span>SQUAD<b>.GG</b></span>
@@ -1116,9 +1147,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
       </button>
     </div>
+   </div>
   </header>
 
   <section class="deck" id="deck" data-side="blue" aria-label="턴 상태와 타이머">
+   <div class="deck-in">
     <div class="deck-side deck-left">
       <span class="cap">MODE</span>
       <div class="seg" id="modeSeg" role="group" aria-label="드래프트 모드">
@@ -1160,6 +1193,7 @@
     </div>
     <div class="tbar tbar-l" aria-hidden="true"><i id="timerBar"></i></div>
     <div class="tbar tbar-r" aria-hidden="true"><i id="timerBarR"></i></div>
+   </div>
   </section>
 
   <div class="board-wrap">
@@ -1287,6 +1321,23 @@
   </div>
 </div>
 
+<!-- 온라인 방 준비(Ready) 게이트 — 양 팀 팀장 준비 완료 전에는 밴픽을 시작하지 않는다 -->
+<div class="readyg" id="readyGate" hidden aria-hidden="true" role="dialog" aria-label="온라인 밴픽 시작 준비">
+  <div class="readyg-in">
+    <span class="cap">ONLINE DRAFT · READY CHECK</span>
+    <h3 class="readyg-title" id="readyTitle">양 팀 팀장 준비를 기다리는 중입니다</h3>
+    <div class="readyg-rows">
+      <div class="readyg-row blue" id="readyRowBlue"><span class="rg-side">BLUE</span><b class="rg-name" id="readyBlueName">블루팀</b><span class="rg-cap" id="readyBlueCap"></span><i class="rg-st" id="readyBlueSt">대기 중</i></div>
+      <div class="readyg-row red" id="readyRowRed"><span class="rg-side">RED</span><b class="rg-name" id="readyRedName">레드팀</b><span class="rg-cap" id="readyRedCap"></span><i class="rg-st" id="readyRedSt">대기 중</i></div>
+    </div>
+    <p class="readyg-note" id="readyNote">양 팀 팀장이 모두 <b>준비</b>를 눌러야 밴픽이 시작됩니다.</p>
+    <div class="readyg-btns">
+      <button type="button" class="btn accent" id="readyBtn" hidden>준비</button>
+      <button type="button" class="btn" id="readyStartBtn" disabled title="양 팀 팀장이 모두 준비를 눌러야 시작할 수 있어요">밴픽 시작</button>
+    </div>
+  </div>
+</div>
+
 <!-- 방 만들기 / 로비 -->
 <div class="lobby" id="lobby" hidden aria-hidden="true">
   <div class="lobby-inner">
@@ -1303,6 +1354,10 @@
         <h3>새 방 만들기</h3>
         <p class="lb-desc">온라인 방을 만들면 <b>블루팀·레드팀 팀장 링크</b>가 하나씩 생깁니다. 링크만 보내면 상대 팀장 화면에도 밴/픽·대기 중인 챔피언이 실시간으로 똑같이 보입니다.</p>
         <div class="lb-online" id="lbOnline">
+          <div class="lb-caps">
+            <label class="lb-cap-row"><span class="lb-link-lbl blue">블루 팀장 닉네임</span><input id="lbBlueCaptain" type="text" maxlength="20" placeholder="예: 건빡" aria-label="블루팀 팀장 닉네임" autocomplete="off" spellcheck="false" /></label>
+            <label class="lb-cap-row"><span class="lb-link-lbl red">레드 팀장 닉네임</span><input id="lbRedCaptain" type="text" maxlength="20" placeholder="예: 태웅" aria-label="레드팀 팀장 닉네임" autocomplete="off" spellcheck="false" /></label>
+          </div>
           <button type="button" class="btn accent lb-online-btn" id="onlineCreateBtn"><span>온라인 방 만들기</span><small>상대 팀장과 실시간 · 관전 링크 포함</small></button>
           <p class="lb-online-note" id="onlineNote" hidden></p>
           <div class="lb-links" id="onlineLinks" hidden>
@@ -1405,35 +1460,82 @@ var CDN = 'https://ddragon.leagueoflegends.com/cdn';
 var FALLBACK_VER = '16.24.1';
 var TURN_SEC = 30;
 var CUTIN_MS = 1400;
-var TURN_TIMEOUT_MS = 4500;        /* 매 턴 실시간 해설(mode:turn) 타임아웃 — 넘으면 기존 로컬 해설로 조용히 폴백 */
+var TURN_TIMEOUT_MS = 3800;        /* 매 턴 실시간 해설(mode:turn) 타임아웃 — 넘으면 기존 로컬 해설로 조용히 폴백(빠른 템포에서 뒤늦은 해설 방지) */
 var ROSTER_POS = ['탑', '정글', '미드', '원딜', '서폿'];
 var ROSTER_EN = ['TOP', 'JGL', 'MID', 'ADC', 'SUP'];
-/* 확정 배너(가로 6.8:1 슬라이스)에서 얼굴이 잘리지 않도록 챔피언별 스플래시 세로 초점(object-position y%) — ddragon 16.24.1 스플래시 173종 실측 */
-var SPLASH_Y = {
-  "Aatrox":23,"Ahri":20,"Akali":53,"Akshan":38,"Alistar":37,"Ambessa":6,"Amumu":55,"Anivia":20,
-  "Annie":30,"Aphelios":20,"Ashe":20,"AurelionSol":55,"Aurora":55,"Azir":32,"Bard":11,"Belveth":20,
-  "Blitzcrank":4,"Brand":47,"Braum":9,"Briar":20,"Caitlyn":55,"Camille":13,"Cassiopeia":39,"Chogath":19,
-  "Corki":34,"Darius":25,"Diana":20,"DrMundo":35,"Draven":55,"Ekko":50,"Elise":20,"Evelynn":20,
-  "Ezreal":3,"Fiddlesticks":29,"Fiora":23,"Fizz":39,"Galio":18,"Gangplank":0,"Garen":37,"Gnar":34,
-  "Gragas":11,"Graves":0,"Gwen":20,"Hecarim":20,"Heimerdinger":11,"Hwei":11,"Illaoi":18,"Irelia":43,
-  "Ivern":18,"Janna":55,"JarvanIV":11,"Jax":55,"Jayce":32,"Jhin":0,"Jinx":55,"KSante":46,
-  "Kaisa":20,"Kalista":20,"Karma":43,"Karthus":20,"Kassadin":20,"Katarina":55,"Kayle":34,"Kayn":20,
-  "Kennen":55,"Khazix":20,"Kindred":55,"Kled":36,"KogMaw":55,"Leblanc":25,"LeeSin":26,"Leona":32,
-  "Lillia":18,"Lissandra":20,"Locke":6,"Lucian":18,"Lulu":8,"Lux":15,"Malphite":26,"Malzahar":20,
-  "Maokai":49,"MasterYi":53,"Mel":25,"Milio":47,"MissFortune":48,"MonkeyKing":41,"Mordekaiser":20,"Morgana":34,
-  "Naafiri":35,"Nami":44,"Nasus":5,"Nautilus":11,"Neeko":52,"Nidalee":23,"Nilah":45,"Nocturne":20,
-  "Nunu":55,"Olaf":51,"Orianna":38,"Ornn":38,"Pantheon":43,"Poppy":10,"Pyke":20,"Qiyana":21,
-  "Quinn":43,"Rakan":14,"Rammus":42,"RekSai":55,"Rell":18,"Renata":55,"Renekton":24,"Rengar":55,
-  "Riven":8,"Rumble":47,"Ryze":20,"Samira":19,"Sejuani":20,"Senna":18,"Seraphine":29,"Sett":14,
-  "Shaco":22,"Shen":20,"Shyvana":26,"Singed":10,"Sion":19,"Sivir":23,"Skarner":32,"Smolder":55,
-  "Sona":55,"Soraka":6,"Swain":45,"Sylas":51,"Syndra":20,"TahmKench":55,"Taliyah":31,"Talon":3,
-  "Taric":20,"Teemo":34,"Thresh":20,"Tristana":40,"Trundle":20,"Tryndamere":47,"TwistedFate":30,"Twitch":20,
-  "Udyr":40,"Urgot":20,"Varus":20,"Vayne":20,"Veigar":20,"Velkoz":20,"Vex":20,"Vi":9,
-  "Viego":20,"Viktor":55,"Vladimir":32,"Volibear":20,"Warwick":20,"Xayah":17,"Xerath":20,"XinZhao":38,
-  "Yasuo":25,"Yone":20,"Yorick":55,"Yunara":55,"Yuumi":30,"Zaahen":27,"Zac":20,"Zed":3,
-  "Zeri":26,"Ziggs":45,"Zilean":55,"Zoe":37,"Zyra":23
+/* 스플래시 얼굴 초점 맵 — 값은 '얼굴 중심이 이미지 세로에서 차지하는 위치(%)’다. 예전에는 object-position y%를 직접 넣었는데
+   배너·슬롯처럼 박스 가로세로비가 다르면 같은 값으로도 얼굴이 잘려서, 이제는 렌더링 박스 비율로 object-position을 계산한다(splashObjectPos). */
+var SPLASH_FACE_Y = {
+  "Aatrox":38,"Ahri":23,"Akali":25,"Akshan":36,"Alistar":42,"Ambessa":13,"Amumu":20,"Anivia":20,
+  "Annie":35,"Aphelios":21,"Ashe":26,"AurelionSol":18,"Aurora":20,"Azir":38,"Bard":23,"Belveth":9,
+  "Blitzcrank":31,"Brand":28,"Braum":24,"Briar":20,"Caitlyn":20,"Camille":17,"Cassiopeia":37,"Chogath":36,
+  "Corki":20,"Darius":16,"Diana":37,"DrMundo":19,"Draven":32,"Ekko":24,"Elise":20,"Evelynn":20,
+  "Ezreal":31,"Fiddlesticks":20,"Fiora":13,"Fizz":20,"Galio":20,"Gangplank":27,"Garen":36,"Gnar":53,
+  "Gragas":34,"Graves":23,"Gwen":19,"Hecarim":16,"Heimerdinger":40,"Hwei":23,"Illaoi":8,"Irelia":12,
+  "Ivern":36,"Janna":12,"JarvanIV":7,"Jax":34,"Jayce":30,"Jhin":22,"Jinx":22,"KSante":52,
+  "Kaisa":17,"Kalista":20,"Karma":21,"Karthus":20,"Kassadin":20,"Katarina":41,"Kayle":10,"Kayn":47,
+  "Kennen":20,"Khazix":20,"Kindred":26,"Kled":20,"KogMaw":68,"Leblanc":18,"LeeSin":14,"Leona":14,
+  "Lillia":11,"Lissandra":20,"Locke":17,"Lucian":40,"Lulu":30,"Lux":28,"Malphite":55,"Malzahar":16,
+  "Maokai":20,"MasterYi":25,"Mel":16,"Milio":29,"MissFortune":35,"MonkeyKing":29,"Mordekaiser":22,"Morgana":10,
+  "Naafiri":50,"Nami":28,"Nasus":20,"Nautilus":26,"Neeko":27,"Nidalee":20,"Nilah":32,"Nocturne":50,
+  "Nunu":35,"Olaf":46,"Orianna":34,"Ornn":20,"Pantheon":20,"Poppy":26,"Pyke":20,"Qiyana":25,
+  "Quinn":34,"Rakan":16,"Rammus":40,"RekSai":20,"Rell":17,"Renata":18,"Renekton":34,"Rengar":20,
+  "Riven":26,"Rumble":20,"Ryze":45,"Samira":21,"Sejuani":16,"Senna":26,"Seraphine":18,"Sett":11,
+  "Shaco":28,"Shen":38,"Shyvana":20,"Singed":22,"Sion":18,"Sivir":10,"Skarner":58,"Smolder":20,
+  "Sona":18,"Soraka":12,"Swain":25,"Sylas":27,"Syndra":19,"TahmKench":53,"Taliyah":24,"Talon":21,
+  "Taric":11,"Teemo":30,"Thresh":20,"Tristana":27,"Trundle":20,"Tryndamere":25,"TwistedFate":17,"Twitch":20,
+  "Udyr":16,"Urgot":20,"Varus":17,"Vayne":24,"Veigar":33,"Velkoz":20,"Vex":29,"Vi":28,
+  "Viego":16,"Viktor":22,"Vladimir":14,"Volibear":20,"Warwick":62,"Xayah":22,"Xerath":32,"XinZhao":32,
+  "Yasuo":35,"Yone":12,"Yorick":13,"Yunara":20,"Yuumi":22,"Zaahen":16,"Zac":20,"Zed":20,
+  "Zeri":29,"Ziggs":42,"Zilean":19,"Zoe":21,"Zyra":22
 };
-function splashFaceY(id){ var y = SPLASH_Y[id]; return (typeof y === 'number') ? y : 20; }
+var SPLASH_Y = SPLASH_FACE_Y;   /* 옛 이름 호환 */
+function splashFaceY(id){ var y = SPLASH_FACE_Y[id]; return (typeof y === 'number') ? y : 20; }
+/* 얼굴 중심(facePct)을 '지금 박스 비율의 object-position y%'로 바꾼다 — object-fit:cover 로 보이는 세로 비율 f 를 구해
+   보이는 띠의 한가운데에 얼굴이 오도록 p = (c - f/2) / (1 - f). 같은 맵으로 배너(넙적한 띠)·픽 슬롯·모바일 어디서든 얼굴이 안 잘린다. */
+function splashFocusPos(facePct, boxW, boxH, imgW, imgH){
+  if (!(boxW > 0 && boxH > 0)) return null;
+  var iw = imgW || 1215, ih = imgH || 717;
+  if (!(iw > 0 && ih > 0)) return null;
+  var f = (boxH / boxW) * (iw / ih);
+  if (!(f > 0) || f >= 1) return null;
+  var p = ((facePct / 100) - f / 2) / (1 - f);
+  return Math.max(0, Math.min(1, p)) * 100;
+}
+function splashImgFace(img){
+  if (!img || !img.getAttribute) return null;
+  var f = img.getAttribute('data-face');
+  if (f != null && f !== ''){ var n = +f; if (isFinite(n)) return n; }
+  var id = img.getAttribute('data-champ') || '';
+  return id ? splashFaceY(id) : null;
+}
+function applySplashFocus(img){
+  if (!img || !img.getBoundingClientRect) return false;
+  var face = splashImgFace(img);
+  if (face == null) return false;
+  var r = img.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return false;              /* 숨김(로비·결과 닫힘) 상태 — 보일 때 다시 계산 */
+  if (img.classList && img.classList.contains('bb-fallback')){ img.style.objectPosition = '50% 50%'; return true; }
+  var iw = img.naturalWidth || 1215, ih = img.naturalHeight || 717;
+  if (img.naturalWidth && img.naturalHeight && (img.naturalWidth / img.naturalHeight) < 1.2){ img.style.objectPosition = '50% 50%'; return true; }   /* 초상화 폴백(정사각)은 중앙 크롭 — 일반 스플래시(1215×717, 비율 1.69)는 얼굴 초점 계산 대상 */
+  var p = splashFocusPos(face, r.width, r.height, iw, ih);
+  if (p == null) return false;
+  img.style.objectPosition = '50% ' + (Math.round(p * 10) / 10) + '%';
+  return true;
+}
+function refreshSplashFocus(){
+  var imgs = $$('.bb-splash, .psplash img');
+  for (var i=0;i<imgs.length;i++) applySplashFocus(imgs[i]);
+}
+var splashFocusT = null;
+function scheduleSplashFocus(){
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refreshSplashFocus);
+  else refreshSplashFocus();
+}
+if (typeof window !== 'undefined'){
+  window.addEventListener('resize', function(){ clearTimeout(splashFocusT); splashFocusT = setTimeout(refreshSplashFocus, 80); });
+  document.addEventListener('load', function(e){ var t = e.target; if (t && t.tagName === 'IMG' && t.matches && t.matches('.bb-splash, .psplash img')) applySplashFocus(t); }, true);
+}
 
 /* 챔피언 폴백 표 [DDragon id, 한국어 이름, key, 라인(0탑 1정글 2미드 3원딜 4서폿)] — DDragon 조회 실패 시에도 동작 */
 var CHAMPS_FALLBACK = [
@@ -1954,7 +2056,7 @@ var CAST = {
   rolePicks: {}, roleBans: {}, lastRole: null, lastSpeaker: '',
   lastId: null, recent: [],
   /* 부스 중계 — 카테고리별 No-Repeat 링버퍼 · 호버 쿨다운 · 무음 필러 예약 상태 */
-  ring: {}, hoverAt: -1e9, hoverLastId: null, hoverCount: 0,
+  ring: {}, hoverAt: -1e9, hoverLastId: null, hoverCount: 0, rate: 1, tempo: 1,
   idle: { timer: null, dueAt: 0, delayMs: 0, seq: 0, fired: 0, lastId: null },
   playing: false, current: null, queue: [], pending: null, retryError: 0,
   armed: false, blocked: false, armedTask: null, playSeq: 0,
@@ -2034,6 +2136,11 @@ function castPickFrom(pool, avoidId){
   var cands = pool.filter(function(it){
     return it.id !== avoidId && it.id !== CAST.lastId && CAST.recent.indexOf(it.id) < 0;
   });
+  if (!cands.length){
+    /* 최근 목록을 다 쓴 경우 — 직전 두 개만 피해 풀 전체를 다시 돌린다 */
+    var tail2 = CAST.recent.slice(-2);
+    cands = pool.filter(function(it){ return it.id !== avoidId && it.id !== CAST.lastId && tail2.indexOf(it.id) < 0; });
+  }
   if (!cands.length) cands = pool.filter(function(it){ return it.id !== avoidId && it.id !== CAST.lastId; });
   if (!cands.length) return null;
   return cands[Math.floor(Math.random() * cands.length)];
@@ -2118,9 +2225,9 @@ function castChoose(cue, opts){
 
 /* ══════════════════ 방송 부스 중계 — 잡담(idle)·호버(hover)·페이즈 브리지(phase_*) ══════════════════ */
 var CAST_BOOTH_CUES = { idle:1, hover:1, phase_to_pick1:1, phase_to_ban2:1, phase_to_pick2:1 };
-var CAST_RING_MAX = 5;                                    /* 카테고리별 최근 5개 클립 재선택 금지 */
-var CAST_IDLE_MIN_MS = 7000, CAST_IDLE_SPAN_MS = 4000;   /* 음성 종료 뒤 7~11초 무작위 무음 필러 */
-var CAST_HOVER_CD_MS = 14000;                             /* 미리보기 리액션 14초 글로벌 쿨다운 */
+var CAST_RING_MAX = 8;                                    /* 카테고리별 최근 최대 8개(풀 크기-1) 클립 재선택 금지 */
+var CAST_IDLE_MIN_MS = 6000, CAST_IDLE_SPAN_MS = 3000;   /* 음성 종료 뒤 6~9초 무작위 무음 필러(빠른 템포에 맞춰 살짝 타이트하게) */
+var CAST_HOVER_CD_MS = 2500;                              /* 클릭 반응 2.5초 짧은 쿨다운(연타 완화 — 마우스오버는 반응하지 않는다) */
 var CAST_PHASE_BRIDGE = { 6: 'phase_to_pick1', 12: 'phase_to_ban2', 16: 'phase_to_pick2' };
 function castIsBoothCue(cue){ return !!CAST_BOOTH_CUES[cue]; }
 function castBridgeCueForTurn(tiBefore){ return CAST_PHASE_BRIDGE[tiBefore] || ''; }
@@ -2206,20 +2313,49 @@ function castIdleFire(seq){
   CAST.retryError = 0;
   return castPlayTask({ cue: 'idle', id: item.id, opts: {}, booth: true });
 }
-/* 확정 전 챔피언 미리보기 리액션 — 14초 글로벌 쿨다운 · 현재 재생 중이 아닐 때만 */
-function castHoverReact(champId){
-  if (!CAST.on || !CAST.loaded || CAST.playing) return false;
-  if (!draftLive()) return false;                            /* 로비·방 생성 전에는 미리보기 리액션 안 함 */
+/* 클릭 반응 — 확정 전 챔피언 카드를 '실제로 눌러 올렸을 때만' 해설이 반응한다(마우스오버·포커스만으로는 반응 X).
+   짧은 쿨다운 · 재생 중인 잡담/직전 클릭 반응만 교체하고 턴 해설·브리지·마무리는 끊지 않는다. */
+function castClickReact(champId){
+  if (!CAST.on || !CAST.loaded) return false;
+  if (!draftLive()) return false;                            /* 로비·방 생성 전에는 반응 안 함 */
   if (CAST.commentary.status === 'loading' || CAST.commentary.status === 'playing') return false;
   if (CAST.turn.status === 'loading') return false;
   if (S.free || isComplete() || swapPhase() !== 'draft') return false;
+  var curCue = CAST.current ? CAST.current.cue : '';
+  if (CAST.playing && curCue !== 'idle' && curCue !== 'hover') return false;   /* 턴 해설·브리지·마무리·open 은 끊지 않는다 */
   var t = nowMs();
   if (t - CAST.hoverAt < CAST_HOVER_CD_MS) return false;
   var item = castRingPick('hover', CAST.pools.hover || [], true);
   if (!item) return false;
   CAST.hoverAt = t; CAST.hoverLastId = item.id; CAST.hoverCount++;
   CAST.retryError = 0;
+  if (CAST.playing) CAST.queue = [];                        /* 잡담/직전 클릭 반응은 새 클릭 반응으로 갈아끼운다 */
   return castPlayTask({ cue: 'hover', id: item.id, opts: { champId: champId || '' }, booth: true });
+}
+var castHoverReact = castClickReact;   /* 옛 이름 호환 */
+/* ── 재생 속도(체감 템포) ──
+   · 로컬 MP3 팩 : 프론트 playbackRate 하나로만 속도를 올린다(1.18, close 폴백 1.12).
+   · 봇 실시간 TTS : 서버 ffmpeg atempo 가 이미 걸린 배속(seg.tempo)으로 나눠 목표 체감 속도를 맞춘다 —
+     ffmpeg 가 없어 tempo=1 이면 프론트가 목표치를 그대로 올리고, atempo 가 걸렸으면 그만큼만 더 올려 '이중 가속'을 막는다.
+     최종 체감 속도 = atempo(서버) × playbackRate(프론트) = 목표치. */
+var CAST_RATE_LOCAL = 1.18;                                 /* 로컬 팩 목표 체감 속도 */
+var CAST_RATE_CLOSE = 1.12;                                 /* 마무리(close) 목표 체감 속도 */
+var CAST_RATE_TURN = { hee: 1.20, gyeoul: 1.16, ari: 1.16 };   /* 봇 실시간 turn 화자별 목표 */
+var CAST_RATE_DEFAULT = 1.16;
+function castTargetRate(item){
+  if (!item) return CAST_RATE_LOCAL;
+  if (item.isProxy){
+    if (item.isTurn || item.cue === 'turn') return CAST_RATE_TURN[item.speaker] || CAST_RATE_DEFAULT;
+    return CAST_RATE_CLOSE;                                /* 마무리 3단(close) */
+  }
+  return item.isClose ? CAST_RATE_CLOSE : CAST_RATE_LOCAL;
+}
+function castRateFor(item){
+  var target = castTargetRate(item);
+  var applied = +(item && item.tempo) || 1;                 /* 서버가 이미 올려 둔 배속(atempo) — 없으면 1 */
+  if (!(applied > 1)) applied = 1;
+  var rate = target / applied;
+  return Math.max(0.85, Math.min(1.35, Math.round(rate * 1000) / 1000));
 }
 function castPlayTask(task){
   if (!task) return false;
@@ -2241,7 +2377,7 @@ function castPlayTask(task){
     CAST.lastRole = { role: item.role || '', kind: item.kind || '', id: item.id, cue: item.cue || '', speaker: item.speaker || '' };
   }
   CAST.recent.push(item.id);
-  while (CAST.recent.length > 6) CAST.recent.shift();
+  while (CAST.recent.length > 12) CAST.recent.shift();
   CAST.current = item;
   CAST.playing = true;
   if (item.isProxy && item.lineIndex != null) commentarySubtitleActive(item.lineIndex);
@@ -2251,6 +2387,12 @@ function castPlayTask(task){
   a.src = item.url;
   try { a.load(); } catch(e){}
   a.volume = 1;
+  var rate = castRateFor(item);
+  CAST.rate = rate; CAST.tempo = (+(item.tempo) || 1);
+  try {
+    a.preservesPitch = true; if ('mozPreservesPitch' in a) a.mozPreservesPitch = true; if ('webkitPreservesPitch' in a) a.webkitPreservesPitch = true;
+  } catch(e){}
+  try { a.defaultPlaybackRate = rate; a.playbackRate = rate; } catch(e){}
   bgmDuck(CAST_DUCK);
   syncCastUI();
   var seq = ++CAST.playSeq;
@@ -2426,6 +2568,7 @@ function commentaryAccept(j){
     items.push({
       id: 'live_' + (i + 1), cue: 'live', kind: 'live', speaker: spk,
       text: s.text.trim(), file: '', lineIndex: i, isProxy: true,
+      tempo: (typeof s.tempo === 'number' && isFinite(s.tempo) && s.tempo > 1) ? s.tempo : 1,
       url: 'data:' + mime + ';base64,' + s.audio_b64
     });
   }
@@ -2628,6 +2771,7 @@ function castTurnAccept(j, seq){
   var mime = (typeof s.mime === 'string' && /^audio\//i.test(s.mime)) ? s.mime : 'audio/mpeg';
   var item = {
     id: 'turn_live_1', cue: 'turn', kind: 'turn', speaker: spk, text: s.text.trim(), file: '',
+    tempo: (typeof s.tempo === 'number' && isFinite(s.tempo) && s.tempo > 1) ? s.tempo : 1,
     isProxy: true, isTurn: true, url: 'data:' + mime + ';base64,' + s.audio_b64
   };
   t.status = 'playing'; t.speaker = spk; t.text = item.text; t.live = true;
@@ -2833,11 +2977,13 @@ function castInit(){
 
 /* ══════════════════ 상태 ══════════════════ */
 function emptySkips(){ return { blue:[false,false,false,false,false], red:[false,false,false,false,false] }; }
+function emptyRand(){ return { blue:[false,false,false,false,false], red:[false,false,false,false,false] }; }
 function emptySet(){
   return {
     picks:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] },
     bans:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] },
     skips: emptySkips(),
+    rand: emptyRand(),                 /* 랜덤픽 강제 확정 표시(픽 인덱스별) — 기본 false, 구버전 해시에도 하위 호환 */
     lane:{ blue:[0,1,2,3,4], red:[0,1,2,3,4] },
     lock:{ blue:false, red:false },
     winner:null
@@ -2865,6 +3011,8 @@ function ensureSwapState(st){
   if (!st) return st;
   if (!st.lane || typeof st.lane !== 'object') st.lane = { blue:[0,1,2,3,4], red:[0,1,2,3,4] };
   ['blue','red'].forEach(function(side){ if (!Array.isArray(st.lane[side]) || st.lane[side].length !== 5) st.lane[side] = [0,1,2,3,4]; });
+  if (!st.rand || typeof st.rand !== 'object') st.rand = emptyRand();
+  ['blue','red'].forEach(function(side){ if (!Array.isArray(st.rand[side]) || st.rand[side].length !== 5) st.rand[side] = [false,false,false,false,false]; });
   if (!st.lock || typeof st.lock !== 'object') st.lock = { blue:false, red:false };
   return st;
 }
@@ -3420,6 +3568,17 @@ setInterval(function(){
      · 온라인 방에서는 지금 차례 팀(키 보유자) 클라이언트에서만 1회 발송 — 관전/상대 클라이언트는 상태 갱신만 기다린다.
        서버도 지난 턴(ti < 저장 ti) 요청은 409 stale_turn 으로 무시한다. */
 var lastTimeoutTi = -1;
+/* 랜덤픽 후보 풀 — 이번 세트에서 이미 밴/픽된 챔피언 + 피어리스 이전 세트 잠금 챔피언을 뺀 나머지 */
+function randomPickPool(){
+  var used = usedMap(), locked = lockedSet(), out = [];
+  for (var i=0;i<CHAMPS.length;i++){
+    var cid = CHAMPS[i] && CHAMPS[i].id;
+    if (!cid || !BY_ID.has(cid)) continue;
+    if (used.has(cid) || locked.has(cid)) continue;
+    out.push(cid);
+  }
+  return out;
+}
 function onTurnTimeout(){
   if (S.free || isComplete()) return;
   if (typeof NET !== 'undefined' && NET && NET.code && !netCanAct()) return;
@@ -3429,15 +3588,21 @@ function onTurnTimeout(){
   lastTimeoutTi = ti;
   var t = SEQ[ti];
   if (S.pending && BY_ID.has(S.pending)){
-    placeChamp(S.pending);              /* 강제 밴/픽 확정 */
+    placeChamp(S.pending);              /* 올려둔 챔피언이 있으면 그 챔피언으로 강제 밴/픽 확정 */
     return;
   }
   if (t.k === 'ban'){
     skipBan();                          /* 밴 턴 — 자동 '밴 없음' */
     return;
   }
-  /* 픽 턴 + 대기 챔피언 없음 — 0:00 타임아웃 표시만 유지 (자동 랜덤 픽 없음) */
-  renderTimer();
+  /* 픽 턴 + 대기 챔피언 없음 — 가능한 챔피언 풀에서 무작위 1명을 골라 랜덤픽 강제 확정 */
+  var pool = randomPickPool();
+  if (pool.length){
+    var rid = pool[Math.floor(Math.random() * pool.length)];
+    placeChamp(rid, { random: true });
+    return;
+  }
+  renderTimer();                        /* 가능한 챔피언이 0명인 예외 — 0:00 표시만 유지 */
 }
 
 /* ══════════════════ 챔피언 데이터 ══════════════════ */
@@ -3549,6 +3714,9 @@ function encodeState(){
       if (st.lock && (st.lock.blue || st.lock.red)){
         o.lk = [st.lock.blue ? 1 : 0, st.lock.red ? 1 : 0];
       }
+      if (st.rand && (st.rand.blue.some(Boolean) || st.rand.red.some(Boolean))){
+        o.rd = [st.rand.blue.map(function(x){ return x ? 1 : 0; }), st.rand.red.map(function(x){ return x ? 1 : 0; })];
+      }
       return o;
     })
   };
@@ -3599,6 +3767,12 @@ function decodeState(enc){
     }
     if (Array.isArray(st.lk) && isCompleteSet(set)){
       set.lock.blue = !!st.lk[0]; set.lock.red = !!st.lk[1];
+    }
+    if (Array.isArray(st.rd)){
+      ['blue', 'red'].forEach(function(side, si){
+        var rr = st.rd[si]; if (!Array.isArray(rr)) return;
+        for (var q=0;q<5;q++){ if (rr[q] && set.picks[side][q]) set.rand[side][q] = true; }
+      });
     }
     set.winner = (st.w === 'blue' || st.w === 'red') ? st.w : null;
     return set;
@@ -3688,7 +3862,7 @@ function teamHTML(side){
   html += '</div>';
   html += '<div class="picklist">';
   for (var j=0;j<5;j++){
-    html += '<div class="slot pick" data-side="' + side + '" data-type="pick" data-idx="' + j + '" role="button" tabindex="0" aria-label="' + nm + '팀 ' + ROSTER_POS[j] + ' 슬롯"><span class="pnum"><i class="pen">' + ROSTER_EN[j] + '</i><b class="pko">' + ROSTER_POS[j] + '</b></span><span class="psplash" aria-hidden="true"><img alt="" /></span><span class="pmeta"><span class="pplayer"></span><span class="pname">—</span><span class="pstat">선택 중...</span></span><span class="pico"><img alt="" width="42" height="42" /></span></div>';
+    html += '<div class="slot pick" data-side="' + side + '" data-type="pick" data-idx="' + j + '" role="button" tabindex="0" aria-label="' + nm + '팀 ' + ROSTER_POS[j] + ' 슬롯"><span class="psplash" aria-hidden="true"><img alt="" /></span><span class="prand" aria-hidden="true">랜덤픽</span><span class="pmeta"><span class="pplayer"></span><span class="pname">—</span><span class="pstat">선택 중...</span></span><span class="pico"><img alt="" width="42" height="42" /></span></div>';
   }
   html += '</div>';
   html += '<div class="team-foot"><span class="locknote" id="' + side + 'LockNote"></span></div>';
@@ -3765,6 +3939,8 @@ function syncSlots(){
         plEl.classList.toggle('ph', !plName);
       }
       p.classList.toggle('has-player', !!plName);
+      var rdLane = (ph === 'draft') ? i : setLane(st, side)[i];
+      p.classList.toggle('rand-pick', !!(id && st.rand && st.rand[side] && st.rand[side][rdLane]));
       p.classList.toggle('swap-edit', editable);
       p.classList.toggle('swap-lock', ph === 'swap' && lockedTeam);
       p.classList.toggle('swap-sel', editable && !!swapSel && swapSel.side === side && swapSel.idx === i);
@@ -3781,7 +3957,9 @@ function syncSlots(){
         if (showId){
           var spurl = champWideSplash(showId);
           if (psimg.getAttribute('src') !== spurl){ psimg.setAttribute('src', spurl); }
-          psimg.style.objectPosition = '50% ' + splashFaceY(showId) + '%';
+          psimg.setAttribute('data-champ', showId);
+          psimg.setAttribute('data-face', splashFaceY(showId));
+          applySplashFocus(psimg);
         } else if (psimg.hasAttribute('src')){
           psimg.removeAttribute('src');
         }
@@ -4018,11 +4196,14 @@ function resLaneBanner(side, i){
   var re = S.roster[side][i];
   var pn = (re && re.name) ? re.name : '';
   var nm = id ? nameOf(id) : '—';
+  var stR = ensureSwapState(curSet());
+  var randOn = !!(id && stR.rand && stR.rand[side] && stR.rand[side][i]);
   return '<div class="rl-side ' + side + '" data-side="' + side + '" data-lane="' + i + '">'
-    + (id ? '<img class="bb-splash" src="' + esc(champWideSplash(id)) + '" data-champ="' + esc(id) + '" style="object-position:50% ' + splashFaceY(id) + '%" alt="" />' : '')
+    + (id ? '<img class="bb-splash" src="' + esc(champWideSplash(id)) + '" data-champ="' + esc(id) + '" data-face="' + splashFaceY(id) + '" style="object-position:50% 20%" alt="" />' : '')
     + '<span class="bb-veil" aria-hidden="true"></span>'
     + '<span class="rl-pos"><i>' + ROSTER_EN[i] + '</i><b>' + ROSTER_POS[i] + '</b></span>'
     + '<div class="bb-text">'
+    +   (randOn ? '<span class="rl-rand">랜덤픽</span>' : '')
     +   '<span class="rl-champ"><span>' + esc(nm) + '</span></span>'
     +   '<strong class="rl-player' + (pn ? '' : ' ph') + '">' + esc(pn || '—') + '</strong>'
     + '</div>'
@@ -4088,6 +4269,7 @@ function renderResult(){
   $('#resScore').innerHTML = '<b class="bt">' + esc(sideLabel('blue')) + '</b> <span>' + S.teams.blue.score + '</span> : <span>' + S.teams.red.score + '</span> <b class="rt">' + esc(sideLabel('red')) + '</b>';
   var th = $('#resTeamHead'); if (th) th.innerHTML = resTeamHeadHTML();
   $('#resCols').innerHTML = resLanesHTML();
+  scheduleSplashFocus();
   var rows = [];
   S.sets.slice(0, S.cur + 1).forEach(function(s, i){
     if (s.winner) rows.push('<span class="setrec"><b>세트 ' + (i + 1) + '</b><span class="dot ' + s.winner + '"></span>' + esc(sideLabel(s.winner)) + ' 승리</span>');
@@ -4158,6 +4340,7 @@ function renderAll(){
   renderResult();
   renderTimeline();
   updateHash();
+  scheduleSplashFocus();
 }
 
 /* ══════════════════ 시네마틱 컷인 ══════════════════ */
@@ -4303,7 +4486,8 @@ function lobbyStart(){
    · 클라이언트가 자기 상태(enc) + 대기 챔피언(pending) + 턴(ti·kind·side)을 150ms 디바운스로 POST,
      모든 클라이언트(상대 팀장·관전)는 0.7초 폴링으로 받아 슬롯·대기 깜빡임을 그대로 그린다.
    · 권한: 지금 차례 팀의 링크만 pending/확정 가능 · 관전 링크는 읽기 전용 · 방장(hostKey)은 새로 시작 가능. */
-var NET = { code:'', role:'', key:'', hostKey:'', ver:-1, ti:-1, active:false, applying:false, pushing:false, pollT:null, pushT:null, fails:0, lastAt:0, pendingCreate:null, started:false };
+var NET = { code:'', role:'', tokenRole:'', key:'', hostKey:'', ver:-1, ti:-1, active:false, applying:false, pushing:false, pollT:null, pushT:null, fails:0, lastAt:0, pendingCreate:null, started:false,
+            swapped:false, blueReady:false, redReady:false, blueName:'', redName:'', blueCaptain:'', redCaptain:'' };
 function netRoleLabel(role){
   var r = role || NET.role;
   return r === 'blue' ? '블루팀 팀장' : r === 'red' ? '레드팀 팀장' : (r === 'host' ? '방장' : '관전');
@@ -4380,7 +4564,20 @@ function netRenderChip(){
 function netApplyRemote(r){
   if (!r || !r.ok) return;
   var wasLive = draftLive();                    /* started 가 false→true 로 바뀌는 순간을 잡는다 */
+  var hadVer = NET.ver >= 0;                    /* 이미 한 번 이상 동기화된 뒤에만 원격 연출을 띄운다(재접속 첫 적용 제외) */
+  var prevTi = (!S.free && !isComplete()) ? nextTurnIndex() : -1;
   if (typeof r.started === 'boolean') NET.started = r.started;
+  /* 진영 스왑·준비 상태·팀장명 — 서버 스냅샷이 기준. 스왑이면 토큰 소유자의 '실제 진영'도 함께 바뀐다 */
+  if (typeof r.swapped === 'boolean') NET.swapped = r.swapped;
+  if (typeof r.blueReady === 'boolean') NET.blueReady = r.blueReady;
+  if (typeof r.redReady === 'boolean') NET.redReady = r.redReady;
+  if (r.blueName != null) NET.blueName = String(r.blueName || '');
+  if (r.redName != null) NET.redName = String(r.redName || '');
+  if (r.blueCaptain != null) NET.blueCaptain = String(r.blueCaptain || '');
+  if (r.redCaptain != null) NET.redCaptain = String(r.redCaptain || '');
+  if (NET.tokenRole === 'blue' || NET.tokenRole === 'red'){
+    NET.role = NET.swapped ? (NET.tokenRole === 'blue' ? 'red' : 'blue') : NET.tokenRole;
+  }
   NET.applying = true;
   try {
     if (r.enc){
@@ -4404,16 +4601,33 @@ function netApplyRemote(r){
     NET.ti = r.ti; NET.ver = r.ver; NET.lastAt = Date.now();
     if (tiChanged) timerReset(timer.on && !S.free && !isComplete());
     renderAll();
+    /* 원격(상대 팀) 밴·픽 확정 연출 — 동기화 사이에 턴이 진행됐고 새 슬롯이 채워졌으면 카드 연출·효과음을 띄운다(빠른 연속이면 마지막 것만 교체) */
+    if (hadVer && !S.free && prevTi >= 0){
+      var nti = isComplete() ? 20 : nextTurnIndex();
+      var lastK = -1, lastT = null, stNow = curSet();
+      for (var kk=prevTi; kk<Math.min(nti, SEQ.length); kk++){
+        var tt = SEQ[kk];
+        var arrK = (tt.k === 'pick' ? stNow.picks : stNow.bans)[tt.s];
+        if (arrK[tt.i]){ lastK = kk; lastT = tt; }
+      }
+      if (lastK >= 0 && lastT){
+        var arrNow = (lastT.k === 'pick' ? stNow.picks : stNow.bans)[lastT.s];
+        var gotId = arrNow[lastT.i];
+        if (gotId){ sfx(sfxKindForTurn(lastT.k, lastK)); showCutin(lastT.s, lastT.k, gotId, lastT.i); }
+      }
+    }
   } catch(e){}
   NET.applying = false;
   netRenderChip();
+  renderReadyGate();
   if (!wasLive && draftLive()) draftBeginPlayback();   /* 온라인 방 시작 — 이제부터 해설·BGM·타이머 가동 */
 }
 function netPush(){
   if (!NET.code || netReadOnly()) return;
   var m = netStateMeta();
   var useKey = NET.key;
-  if (NET.hostKey && NET.role !== 'host' && m.ti < (NET.ti >= 0 ? NET.ti : 0)) useKey = NET.hostKey;   /* 방장 — 되돌리기·새로 시작 */
+  if (NET.hostKey && NET.role !== 'host' && (m.ti < (NET.ti >= 0 ? NET.ti : 0) || NET.hostPushOnce)) useKey = NET.hostKey;   /* 방장 — 되돌리기·새로 시작·진영 스왑 직후 */
+  NET.hostPushOnce = false;
   var body = { key: useKey, enc: encodeState(), pending: (S.pending && BY_ID.has(S.pending)) ? S.pending : '', ti: m.ti, kind: m.kind, side: m.side,
                blueName: sideLabel('blue'), redName: sideLabel('red') };
   if (NET.pushing){ netPushSoon(); return; }
@@ -4455,8 +4669,9 @@ function netStartPoll(){
 function netStop(msg){
   if (NET.pollT){ clearInterval(NET.pollT); NET.pollT = null; }
   clearTimeout(NET.pushT);
-  NET.code = ''; NET.role = ''; NET.key = ''; NET.active = false; NET.ver = -1; NET.ti = -1; NET.started = false;
-  netRenderChip();
+  NET.code = ''; NET.role = ''; NET.tokenRole = ''; NET.key = ''; NET.active = false; NET.ver = -1; NET.ti = -1; NET.started = false;
+  NET.swapped = false; NET.blueReady = false; NET.redReady = false; NET.blueName = ''; NET.redName = ''; NET.blueCaptain = ''; NET.redCaptain = '';
+  netRenderChip(); renderReadyGate();
   try { history.replaceState(history.state, '', location.pathname); } catch(e){}
   if (msg) toast(msg);
 }
@@ -4464,8 +4679,9 @@ function leaveOnline(){
   if (!NET.code) return;
   if (NET.pollT){ clearInterval(NET.pollT); NET.pollT = null; }
   clearTimeout(NET.pushT);
-  NET.code = ''; NET.role = ''; NET.key = ''; NET.hostKey = ''; NET.active = false; NET.ver = -1; NET.ti = -1; NET.started = false;
-  netRenderChip();
+  NET.code = ''; NET.role = ''; NET.tokenRole = ''; NET.key = ''; NET.hostKey = ''; NET.active = false; NET.ver = -1; NET.ti = -1; NET.started = false;
+  NET.swapped = false; NET.blueReady = false; NET.redReady = false; NET.blueName = ''; NET.redName = ''; NET.blueCaptain = ''; NET.redCaptain = '';
+  netRenderChip(); renderReadyGate();
   try { history.replaceState(history.state, '', location.pathname); } catch(e){}
 }
 function joinRoomFromQuery(q){
@@ -4473,18 +4689,93 @@ function joinRoomFromQuery(q){
   var role = q.role;
   if (role !== 'blue' && role !== 'red' && role !== 'host') role = 'watch';
   if ((role === 'blue' || role === 'red' || role === 'host') && !q.key) role = 'watch';
-  NET.code = code; NET.role = role; NET.key = (role === 'watch') ? '' : q.key;
+  NET.code = code; NET.role = role; NET.tokenRole = role; NET.key = (role === 'watch') ? '' : q.key;
+  NET.swapped = false; NET.blueReady = false; NET.redReady = false;
   NET.hostKey = lsGet('sqgg_bp_host_' + code, '');
+  if (typeof renderReadyGate === 'function') renderReadyGate();
   NET.ver = -1; NET.ti = -1; NET.active = true; NET.fails = 0; NET.started = false;
   netRenderChip();
   netStartPoll();
   toast('온라인 방 ' + code + ' 연결 — ' + netRoleLabel());
   return true;
 }
+/* ══════════════════ 온라인 방 준비(Ready) 게이트 ══════════════════
+   · 양 팀 팀장이 각자 자기 진영의 '준비'를 눌러야 시작한다(서버가 양쪽 ready 를 확인하고 started=true).
+   · 시작 전 waiting 화면: 팀장은 자기 준비 버튼, 관전자는 상태 배지만 본다. 로컬(오프라인)은 이 게이트를 쓰지 않는다. */
+function readyMySide(){
+  return (NET.tokenRole === 'blue' || NET.tokenRole === 'red') ? NET.role : '';
+}
+function renderReadyGate(){
+  var g = $('#readyGate'); if (!g) return;
+  var show = !!(NET.code && !NET.started);
+  g.hidden = !show; g.setAttribute('aria-hidden', show ? 'false' : 'true');
+  if (!show) return;
+  var blueNm = String(NET.blueName || (S.teams.blue && S.teams.blue.name) || '블루팀');
+  var redNm = String(NET.redName || (S.teams.red && S.teams.red.name) || '레드팀');
+  var bc = String(NET.blueCaptain || ''), rc = String(NET.redCaptain || '');
+  var bN = $('#readyBlueName'), rN = $('#readyRedName'), bC = $('#readyBlueCap'), rC = $('#readyRedCap');
+  if (bN) bN.textContent = blueNm; if (rN) rN.textContent = redNm;
+  if (bC) bC.textContent = bc ? ('팀장 ' + bc) : '';
+  if (rC) rC.textContent = rc ? ('팀장 ' + rc) : '';
+  var rb = $('#readyRowBlue'), rr = $('#readyRowRed');
+  if (rb) rb.classList.toggle('ready', !!NET.blueReady);
+  if (rr) rr.classList.toggle('ready', !!NET.redReady);
+  var bs = $('#readyBlueSt'), rs = $('#readyRedSt');
+  if (bs) bs.textContent = NET.blueReady ? '준비 완료' : '대기 중';
+  if (rs) rs.textContent = NET.redReady ? '준비 완료' : '대기 중';
+  var my = readyMySide();
+  var mine = my === 'blue' ? !!NET.blueReady : (my === 'red' ? !!NET.redReady : false);
+  var btn = $('#readyBtn');
+  if (btn){
+    btn.hidden = !my;
+    btn.textContent = mine ? '준비 완료 · 취소' : '준비';
+    btn.setAttribute('aria-pressed', mine ? 'true' : 'false');
+    btn.disabled = false;
+  }
+  var sb = $('#readyStartBtn');
+  var both = !!(NET.blueReady && NET.redReady);
+  if (sb){ sb.disabled = !both; sb.title = both ? '밴픽을 시작합니다' : '양 팀 팀장이 모두 준비를 눌러야 시작할 수 있어요'; }
+  var note = $('#readyNote');
+  if (note) note.innerHTML = (!my) ? '관전 중 — 양 팀 팀장이 모두 준비를 누르면 밴픽이 시작됩니다.' : '양 팀 팀장이 모두 <b>준비</b>를 눌러야 밴픽이 시작됩니다.';
+  var title = $('#readyTitle');
+  if (title) title.textContent = both ? '준비 완료 — 곧 밴픽이 시작됩니다' : '양 팀 팀장 준비를 기다리는 중입니다';
+}
+function netReadyApply(b){
+  if (!b || !b.ok) return;
+  NET.blueReady = !!b.blueReady; NET.redReady = !!b.redReady; NET.started = !!b.started;
+  if (typeof b.ver === 'number' && b.ver > NET.ver) NET.ver = b.ver;
+  if (b.blueCaptain != null) NET.blueCaptain = String(b.blueCaptain || '');
+  if (b.redCaptain != null) NET.redCaptain = String(b.redCaptain || '');
+  if (b.blueName != null) NET.blueName = String(b.blueName || '');
+  if (b.redName != null) NET.redName = String(b.redName || '');
+}
+function netReadyToggle(){
+  if (!NET.code) return;
+  var my = readyMySide();
+  if (!my){ toast('팀장만 준비할 수 있습니다'); return; }
+  var mine = my === 'blue' ? !!NET.blueReady : !!NET.redReady;
+  var want = !mine;
+  var btn = $('#readyBtn'); if (btn) btn.disabled = true;
+  netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/ready', { method:'POST', body: { key: NET.key, ready: want } }, 6000).then(function(res){
+    if (btn) btn.disabled = false;
+    if (!(res.status === 200 && res.body && res.body.ok)){ toast('준비 상태를 바꾸지 못했어요 — 잠시 후 다시 시도해 주세요'); return; }
+    var wasStarted = NET.started;
+    netReadyApply(res.body);
+    renderReadyGate();
+    if (NET.started && !wasStarted && draftLive()) draftBeginPlayback();
+  });
+}
+function netReadyStartClick(){
+  if (!(NET.blueReady && NET.redReady)){ toast('양 팀 팀장이 모두 준비를 눌러야 시작할 수 있어요'); return; }
+  netPoll();
+}
 function onlineCreate(){
   var btn = $('#onlineCreateBtn'); if (btn) btn.disabled = true;
   var note = $('#onlineNote'); if (note){ note.hidden = false; note.textContent = '방을 만드는 중…'; }
-  netFetch('/banpick/room', { method:'POST', body: { enc:'', pending:'', ti:0, kind:'ban', side:'blue', public: lobbySel.public !== false, blueName: sideLabel('blue'), redName: sideLabel('red') } }, 8000).then(function(res){
+  var capB = ($('#lbBlueCaptain') && String($('#lbBlueCaptain').value || '').trim()) || sideLabel('blue');
+  var capR = ($('#lbRedCaptain') && String($('#lbRedCaptain').value || '').trim()) || sideLabel('red');
+  netFetch('/banpick/room', { method:'POST', body: { enc:'', pending:'', ti:0, kind:'ban', side:'blue', public: lobbySel.public !== false,
+    blueName: sideLabel('blue'), redName: sideLabel('red'), blueCaptain: capB, redCaptain: capR } }, 8000).then(function(res){
     if (btn) btn.disabled = false;
     if (!(res.status === 200 && res.body && res.body.ok)){
       if (note) note.textContent = '방을 만들지 못했어요 — 잠시 후 다시 시도해 주세요';
@@ -4511,11 +4802,13 @@ function onlineEnterBlue(){
   if (lobbySel.mode !== S.mode) setMode(lobbySel.mode);
   if (S.mode === 'fearless' && lobbySel.bo !== S.bo) setBo(lobbySel.bo);
   if (lobbySel.timer !== timer.on) toggleTimerOn();
-  NET.code = pc.code; NET.role = 'blue'; NET.key = pc.blueKey; NET.hostKey = pc.hostKey || '';
+  NET.code = pc.code; NET.role = 'blue'; NET.tokenRole = 'blue'; NET.key = pc.blueKey; NET.hostKey = pc.hostKey || '';
+  NET.swapped = false; NET.blueReady = false; NET.redReady = false;
   NET.ver = -1; NET.ti = -1; NET.active = true; NET.fails = 0; NET.started = false;
   closeLobby();
   DRAFT.live = true;                        /* 로비를 닫고 온라인 방 화면 — 서버 started:true 까지 조용히 기다린다 */
   netRenderChip();
+  renderReadyGate();                        /* 준비(Ready) 게이트 — 양 팀 팀장이 모두 준비해야 시작 */
   /* 로비에서 고른 규칙이 담긴 첫 상태를 먼저 올리고(권한상 블루 1밴 차례) 그 ver 부터 폴링 */
   var m = netStateMeta();
   netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/state', { method:'POST', body: { key: NET.key, enc: encodeState(), pending: '', ti: m.ti, kind: m.kind, side: m.side, blueName: sideLabel('blue'), redName: sideLabel('red') } }, 6000).then(function(res){
@@ -4526,6 +4819,7 @@ function onlineEnterBlue(){
     else { NET.ver = 0; NET.ti = 0; }
     netStartPoll();
     netRenderChip();
+    renderReadyGate();
     draftBeginPlayback();                   /* 방이 시작됐으면 이제부터 해설·BGM·타이머 가동 */
   });
   toast('온라인 방 ' + NET.code + ' — 블루팀 팀장으로 입장');
@@ -4569,13 +4863,15 @@ function liveRoomsRender(){
   rooms.forEach(function(r){
     var code = String((r && r.code) || '').toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(code)) return;
-    var blue = String(r.blueName || '').trim() || '블루팀';
-    var red = String(r.redName || '').trim() || '레드팀';
+    var blue = String(r.blueCaptain || '').trim() || String(r.blueName || '').trim() || '블루팀';
+    var red = String(r.redCaptain || '').trim() || String(r.redName || '').trim() || '레드팀';
     var live = !!r.started;
+    var rcTxt = '';
+    if (!live && typeof r.readyCount === 'number') rcTxt = ' · 준비 ' + r.readyCount + '/2';
     html += '<div class="lr-card' + (live ? ' live' : '') + '" data-code="' + esc(code) + '">'
       + '<span class="lr-badge ' + (live ? 'live' : 'wait') + '">' + (live ? 'LIVE' : '대기') + '</span>'
       + '<div class="lr-main"><div class="lr-teams"><b class="blue">' + esc(blue) + '</b><span class="lr-vs">VS</span><b class="red">' + esc(red) + '</b></div>'
-      + '<div class="lr-phase">' + esc(liveRoomPhaseLabel(r)) + '</div></div>'
+      + '<div class="lr-phase">' + esc(liveRoomPhaseLabel(r) + rcTxt) + '</div></div>'
       + '<button type="button" class="btn accent lr-go" data-watch="' + esc(code) + '">관전하기</button>'
       + '</div>';
   });
@@ -4610,9 +4906,10 @@ function watchRoom(code){
 }
 
 /* ══════════════════ 동작 ══════════════════ */
-function placeChamp(id){
+function placeChamp(id, opts){
   var c = BY_ID.get(id);
   if (!c) return;
+  var isRandom = !!(opts && opts.random);
   if (netBlockTurn()) return;
   if (lockedSet().has(id)){ toast('이전 세트에서 픽된 챔피언입니다 (피어리스 잠금)'); return; }
   var u = usedMap().get(id);
@@ -4642,7 +4939,11 @@ function placeChamp(id){
   var wasComplete = isComplete();
   var arr = (target.type === 'pick' ? curSet().picks : curSet().bans)[target.side];
   arr[target.idx] = id;
-  hist.push(target);
+  if (target.type === 'pick'){
+    ensureSwapState(curSet());
+    curSet().rand[target.side][target.idx] = !!isRandom;     /* 랜덤픽 딱지 플래그 — 수동 픽은 false */
+  }
+  hist.push({ side: target.side, type: target.type, idx: target.idx, rand: !!isRandom });
   S.pending = null;
   if (S.free){
     if (S.sel && S.sel.side === target.side && S.sel.type === target.type){
@@ -4693,6 +4994,8 @@ function cancelPending(){
 function onChampClick(id){
   if (S.free){ placeChamp(id); return; }
   selectChamp(id);
+  /* 클릭으로 실제 올렸을 때만 클릭 반응 — 다시 눌러 해제할 때·잠김/이미 쓴 카드는 반응 X */
+  if (S.pending === id && typeof castClickReact === 'function') castClickReact(id);
 }
 function confirmPlace(){
   if (!S.pending) return;
@@ -4752,6 +5055,7 @@ function undo(){
   else {
     var arr = (t.type === 'pick' ? st.picks : st.bans)[t.side];
     arr[t.idx] = null;
+    if (t.type === 'pick'){ ensureSwapState(st); st.rand[t.side][t.idx] = false; }   /* 무르기 — 랜덤픽 플래그도 함께 되돌린다 */
   }
   S.sel = null;
   if (!S.free) timerReset(timer.on && !isComplete());
@@ -4790,8 +5094,43 @@ function startOver(silent){
   if (!silent) castSay('open');
 }
 
+function flipNetRoleForSwap(){
+  if (NET.tokenRole === 'blue' || NET.tokenRole === 'red'){
+    NET.role = NET.swapped ? (NET.tokenRole === 'blue' ? 'red' : 'blue') : NET.tokenRole;
+  }
+}
 function swapSides(){
   if (netBlockHostOnly()) return;
+  if (NET.code){ onlineSwapSides(); return; }
+  swapSidesLocal();
+  toast('진영을 바꿨습니다 — 팀·픽 순서가 함께 바뀝니다');
+}
+/* 온라인 진영 스왑 — 서버에서 블루/레드 토큰(팀장 진영)과 팀명·팀장명을 통째로 맞바꾼 뒤, 상태를 올린다.
+   이제 새 블루가 된 팀장 토큰이 블루 턴(1밴·1픽)을 행사한다. 스왑 시 준비 상태는 초기화된다. */
+function onlineSwapSides(){
+  var k = NET.hostKey || NET.key;
+  netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/swap', { method:'POST', body: { key: k } }, 6000).then(function(res){
+    if (!(res.status === 200 && res.body && res.body.ok)){
+      toast(res.status === 403 ? '진영 스왑은 방장만 할 수 있습니다' : '진영을 바꾸지 못했어요 — 잠시 후 다시 시도해 주세요');
+      return;
+    }
+    var b = res.body;
+    NET.swapped = !!b.swapped; NET.blueReady = !!b.blueReady; NET.redReady = !!b.redReady; NET.started = !!b.started;
+    if (b.blueName != null) NET.blueName = String(b.blueName || '');
+    if (b.redName != null) NET.redName = String(b.redName || '');
+    if (b.blueCaptain != null) NET.blueCaptain = String(b.blueCaptain || '');
+    if (b.redCaptain != null) NET.redCaptain = String(b.redCaptain || '');
+    if (typeof b.ver === 'number' && b.ver > NET.ver) NET.ver = b.ver;
+    flipNetRoleForSwap();
+    swapSidesLocal();
+    NET.hostPushOnce = true;      /* 스왑 직후 푸시는 방장 키로 — 토큰 진영이 바뀌었어도 서버가 항상 허용 */
+    netPush();
+    renderReadyGate();
+    netRenderChip();
+    toast('진영을 바꿨습니다 — 팀장 진영과 픽 순서가 함께 바뀝니다. 양 팀 다시 준비해 주세요');
+  });
+}
+function swapSidesLocal(){
   closeCutin();
   var t = S.teams.blue; S.teams.blue = S.teams.red; S.teams.red = t;
   var rt = S.roster.blue; S.roster.blue = S.roster.red; S.roster.red = rt;
@@ -4802,14 +5141,15 @@ function swapSides(){
     ensureSwapState(st);
     var bl = st.lane.blue; st.lane.blue = st.lane.red; st.lane.red = bl;
     var bk2 = st.lock.blue; st.lock.blue = st.lock.red; st.lock.red = bk2;
+    ensureSwapState(st);
+    var br = st.rand.blue; st.rand.blue = st.rand.red; st.rand.red = br;
     if (st.winner === 'blue') st.winner = 'red';
     else if (st.winner === 'red') st.winner = 'blue';
   });
-  hist = hist.map(function(h){ return {side: h.side === 'blue' ? 'red' : 'blue', type:h.type, idx:h.idx, skip:h.skip}; });
+  hist = hist.map(function(h){ return {side: h.side === 'blue' ? 'red' : 'blue', type:h.type, idx:h.idx, skip:h.skip, rand:h.rand}; });
   if (S.sel) S.sel = {side: S.sel.side === 'blue' ? 'red' : 'blue', type:S.sel.type, idx:S.sel.idx};
   swapSel = null;
   renderAll();
-  toast('진영을 바꿨습니다 (블루 / 레드)');
 }
 
 function setMode(m){
@@ -4883,6 +5223,20 @@ function nextSet(){
   if (!isComplete() || !st.winner){ toast('먼저 세트 승리 팀을 선택하세요'); return; }
   if (seriesOver()){ toast('시리즈가 이미 끝났습니다'); return; }
   if (S.cur + 1 >= S.bo){ toast('모든 세트가 끝났습니다'); return; }
+  if (NET.code){
+    /* 온라인 — 다음 세트도 양 팀 팀장 준비를 다시 받는다(서버 준비 초기화 → 준비 게이트 표시) */
+    var hk = NET.hostKey || NET.key;
+    netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/ready', { method:'POST', body: { key: hk, reset: true } }, 6000).then(function(res){
+      if (res.status === 200 && res.body && res.body.ok) netReadyApply(res.body);
+      nextSetLocal();
+      netPush();
+      renderReadyGate();
+    });
+    return;
+  }
+  nextSetLocal();
+}
+function nextSetLocal(){
   castIdleCancel();
   castCommentaryDrop();
   S.sets.push(emptySet());
@@ -4995,6 +5349,8 @@ document.addEventListener('click', function(e){
   if (t.closest('#noBanBtn')){ skipBan(); return; }
   var seg = t.closest('#modeSeg .segbtn'); if (seg){ setMode(seg.dataset.mode); return; }
   var bo = t.closest('#boSeg .segbtn'); if (bo){ setBo(bo.dataset.bo); return; }
+  if (t.closest('#readyBtn')){ netReadyToggle(); return; }
+  if (t.closest('#readyStartBtn')){ netReadyStartClick(); return; }
   if (t.closest('#swapBtn')){ swapSides(); return; }
   if (t.closest('#freeBtn')){ toggleFree(); return; }
   if (t.closest('#resetBtn')){ resetSet(); return; }
@@ -5087,18 +5443,7 @@ document.addEventListener('dragend', function(){
   clearDropHover();
 });
 
-document.addEventListener('mouseover', function(e){
-  var t = e.target;
-  if (!t || !t.closest) return;
-  var ch = t.closest('#champGrid .champ');
-  if (ch) castHoverReact(ch.dataset.champ);
-});
-document.addEventListener('focusin', function(e){
-  var t = e.target;
-  if (!t || !t.closest) return;
-  var ch = t.closest('#champGrid .champ');
-  if (ch) castHoverReact(ch.dataset.champ);
-});
+/* 챔피언 카드 반응은 '클릭' 때만 — 마우스오버·포커스만으로는 해설이 반응하지 않는다 */
 
 document.addEventListener('keydown', function(e){
   if (e.key === 'Escape'){
@@ -5293,7 +5638,7 @@ document.addEventListener('visibilitychange', function(){
       sigCount: function(){ return CAST.sigs.length; },
       poolCounts: function(){ var o = {}; Object.keys(CAST.pools).forEach(function(k){ o[k] = CAST.pools[k].length; }); return o; },
       playing: function(){ return CAST.playing; },
-      current: function(){ return CAST.current ? { id: CAST.current.id, cue: CAST.current.cue, speaker: CAST.current.speaker, file: CAST.current.file, url: CAST.current.url, text: CAST.current.text, kind: CAST.current.kind || '', role: CAST.current.role || '', proxy: !!CAST.current.isProxy } : null; },
+      current: function(){ return CAST.current ? { id: CAST.current.id, cue: CAST.current.cue, speaker: CAST.current.speaker, file: CAST.current.file, url: CAST.current.url, text: CAST.current.text, kind: CAST.current.kind || '', role: CAST.current.role || '', proxy: !!CAST.current.isProxy, tempo: (+(CAST.current.tempo) || 1), rate: CAST.rate, playbackRate: CAST.audio ? CAST.audio.playbackRate : null, preservesPitch: CAST.audio ? !!CAST.audio.preservesPitch : null } : null; },
       lastRole: function(){ return CAST.lastRole ? JSON.parse(JSON.stringify(CAST.lastRole)) : null; },
       roleOf: castRoleOf,
       rolePools: function(){ var o = { pick: {}, ban: {} }; Object.keys(CAST.rolePicks).forEach(function(k){ o.pick[k] = CAST.rolePicks[k].length; }); Object.keys(CAST.roleBans).forEach(function(k){ o.ban[k] = CAST.roleBans[k].length; }); return o; },
@@ -5321,7 +5666,11 @@ document.addEventListener('visibilitychange', function(){
       ring: function(key){ if (key != null) return (CAST.ring[key] || []).slice(); var o = {}; Object.keys(CAST.ring).forEach(function(k){ o[k] = CAST.ring[k].slice(); }); return o; },
       ringWindow: function(cue){ return castRingWindow(CAST.pools[cue] || []); },
       pickRing: function(key, n){ var pool = CAST.pools[key] || []; var out = []; for (var i=0;i<(n || 1);i++){ var it = castRingPick(key, pool, true); if (it) out.push(it.id); } return out; },
-      hover: castHoverReact,
+      hover: castClickReact,
+      clickReact: castClickReact,
+      rate: function(){ return CAST.rate; },
+      tempo: function(){ return CAST.tempo; },
+      rateTable: function(){ return { local: CAST_RATE_LOCAL, close: CAST_RATE_CLOSE, turn: CAST_RATE_TURN, cdMs: CAST_HOVER_CD_MS, idleMinMs: CAST_IDLE_MIN_MS, idleSpanMs: CAST_IDLE_SPAN_MS, ringMax: CAST_RING_MAX, recentMax: 12 }; },
       hoverState: function(){ return { cdMs: CAST_HOVER_CD_MS, remaining: Math.max(0, CAST_HOVER_CD_MS - (nowMs() - CAST.hoverAt)), lastId: CAST.hoverLastId, count: CAST.hoverCount }; },
       resetHover: function(){ CAST.hoverAt = -1e9; },
       idleState: function(){ var s = CAST.idle; return { scheduled: !!s.timer, dueAt: s.dueAt, delayMs: s.delayMs, fired: s.fired, lastId: s.lastId, eligible: castIdleEligible(), urgentBlock: castIdleUrgentBlock() }; },
@@ -5362,7 +5711,13 @@ document.addEventListener('visibilitychange', function(){
       setOn: function(on){ if (!!on !== timer.on) toggleTimerOn(); }
     },
     net: {
-      state: function(){ return { code: NET.code, role: NET.role, ver: NET.ver, ti: NET.ti, active: NET.active, fails: NET.fails, applying: NET.applying, pushing: NET.pushing }; },
+      state: function(){ return { code: NET.code, role: NET.role, tokenRole: NET.tokenRole, ver: NET.ver, ti: NET.ti, active: NET.active, fails: NET.fails, applying: NET.applying, pushing: NET.pushing,
+        started: !!NET.started, swapped: !!NET.swapped, blueReady: !!NET.blueReady, redReady: !!NET.redReady,
+        blueCaptain: NET.blueCaptain, redCaptain: NET.redCaptain, blueName: NET.blueName, redName: NET.redName, startDisabled: !!($('#readyStartBtn') && $('#readyStartBtn').disabled) }; },
+      readyGateOpen: function(){ var g = $('#readyGate'); return !!(g && !g.hidden); },
+      readyToggle: netReadyToggle,
+      readyStart: netReadyStartClick,
+      swap: onlineSwapSides,
       tick: netPoll,
       push: netPush,
       leave: leaveOnline,
