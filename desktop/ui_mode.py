@@ -717,28 +717,71 @@ BANPICK_ROOM_BASE = "https://hth3thmujs.apps.bot-hosting.cloud"
 BANPICK_PAGE = "https://kjp1583-art.github.io/squad-analyzer/banpick.html"
 
 
-def banpick_roster_teams(blue, red, lobby_order=None):
-    """대기실 인원 → (블루5, 레드5) 이름 목록. 팀 배치가 5:5면 그대로,
-    미배치·불균형이면 로비 순서대로 블루5→레드5로 채운다. 10명 미만이면 None."""
-    blue = [str(x).strip() for x in (blue or []) if str(x or "").strip()]
-    red = [str(x).strip() for x in (red or []) if str(x or "").strip()]
-    order = [str(x).strip() for x in (lobby_order or []) if str(x or "").strip()]
-    seen, uniq = set(), []
-    for n in order or (blue + red):
-        if n not in seen:
-            seen.add(n); uniq.append(n)
-    if len(blue) == 5 and len(red) == 5 and len(set(blue + red)) == 10:
-        return blue, red
-    if len(uniq) < 10:
+def _banpick_name_key(name):
+    """[v84.48.01b FixCode-0170] 사람 식별 키 — '#' 태그·공백·대소문자 무시
+    (lobby_draft.name_key 와 같은 규칙). gui_data 의 '게임이름#태그'와
+    lobby_draft 행의 '게임이름'이 같은 사람으로 묶인다."""
+    t = str(name or "").strip()
+    if "#" in t:
+        t = t.split("#")[0]
+    return "".join(t.split()).lower()
+
+
+def _banpick_clean(names):
+    return [str(x).strip() for x in (names or []) if str(x or "").strip()]
+
+
+def banpick_roster_teams(blue, red, lobby_order=None, spectators=None):
+    """대기실 인원 → (블루5, 레드5) 이름 목록. [FixCode-0170] 정규화 키로
+    dedupe 하고, 팀 배정자(각 최대 5)는 그 팀을 유지하며 빈자리는
+    관전자/미배치(spectators 우선, 그다음 lobby_order 순)로 블루→레드
+    순서로 5:5 충원한다. 10명 초과면 팀 배정자 우선·앞 10명만,
+    고유 인원 10명 미만이면 None. 표시 이름은 태그 없는 쪽을 우선한다."""
+    blue = _banpick_clean(blue)
+    red = _banpick_clean(red)
+    order = _banpick_clean(lobby_order)
+    spec = _banpick_clean(spectators)
+    display = {}
+    for n in order + spec + blue + red:
+        k = _banpick_name_key(n)
+        if k and (k not in display or ("#" in display[k] and "#" not in n)):
+            display[k] = n
+
+    def _keys(names, exclude=()):
+        seen, out = set(exclude), []
+        for n in names:
+            k = _banpick_name_key(n)
+            if k and k not in seen:
+                seen.add(k); out.append(k)
+        return out
+
+    blue_keys = _keys(blue)[:5]
+    red_keys = _keys(red, blue_keys)[:5]
+    assigned = blue_keys + red_keys
+    # 충원 후보: 관전자 → 로비 순서 → 팀 정원 초과분(배정에서 밀린 인원)
+    cand = _keys(spec + order + blue + red, assigned)
+    if len(assigned) + len(cand) < 10:
         return None
-    return uniq[:5], uniq[5:10]
+    for team in (blue_keys, red_keys):
+        while len(team) < 5 and cand:
+            team.append(cand.pop(0))
+    if len(blue_keys) < 5 or len(red_keys) < 5:
+        return None
+    return ([display[k] for k in blue_keys],
+            [display[k] for k in red_keys])
 
 
 def banpick_room_enc(blue, red, most=None):
     """banpick.html encodeState 호환 enc(base64url 무패딩) — 노밴룰 nb:1 기본 ON."""
     most = most or {}
+    # [FixCode-0170] most 키가 '게임이름#태그'여도 태그 없는 로스터 이름과 매칭
+    most_by_key = {}
+    for k, v in most.items():
+        most_by_key.setdefault(_banpick_name_key(k), v)
     def _row(names):
-        return [{"n": str(n)[:20], "c": list(most.get(n) or [])[:5]} for n in names]
+        return [{"n": str(n)[:20],
+                 "c": list(most.get(n) or most_by_key.get(_banpick_name_key(n)) or [])[:5]}
+                for n in names]
     payload = {"v": 1, "m": "normal", "bo": 1, "cur": 0, "free": 0,
                "t": [["블루팀", 0], ["레드팀", 0]],
                "s": [{"p": [[""] * 5, [""] * 5], "b": [[""] * 5, [""] * 5], "w": ""}],
@@ -753,14 +796,22 @@ def banpick_room_links(room_id, blue_key, red_key):
             "watch": "%s?room=%s&role=watch" % (BANPICK_PAGE, room_id)}
 
 
-def banpick_room_create(blue, red, lobby_order=None, most=None, post_fn=None):
+def banpick_room_create(blue, red, lobby_order=None, most=None, post_fn=None,
+                        spectators=None):
     """온라인 밴픽 방 생성 — post_fn(url, body, timeout) -> (status, dict). 실패는 안내 문구로."""
-    teams = banpick_roster_teams(blue, red, lobby_order)
+    teams = banpick_roster_teams(blue, red, lobby_order, spectators=spectators)
     if teams is None:
-        n = len({str(x).strip() for x in (list(blue or []) + list(red or []) +
-                 list(lobby_order or [])) if str(x or "").strip()})
+        # [FixCode-0170] 정규화 고유 인원 + 블루/레드/관전 내역 (중복 카운트 금지)
+        def _keyset(names, exclude=()):
+            return {_banpick_name_key(x) for x in _banpick_clean(names)
+                    if _banpick_name_key(x)} - set(exclude)
+        b_keys = _keyset(blue)
+        r_keys = _keyset(red, b_keys)
+        s_keys = _keyset(spectators, b_keys | r_keys)
+        n = len(b_keys | r_keys | s_keys | _keyset(lobby_order))
         return {"ok": False, "message": "대기실 인원이 부족해요 — 10명(5:5)이 모여야 "
-                "밴픽 방을 만들 수 있어요(현재 %d명)" % n}
+                "밴픽 방을 만들 수 있어요(현재 %d명 · 블루 %d / 레드 %d / 관전 %d)"
+                % (n, len(b_keys), len(r_keys), len(s_keys))}
     b5, r5 = teams
     body = {"enc": banpick_room_enc(b5, r5, most), "pending": "", "ti": 0,
             "kind": "", "side": "", "public": True, "blueName": "블루팀",

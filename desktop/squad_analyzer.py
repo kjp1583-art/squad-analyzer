@@ -97,7 +97,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.48"
+CURRENT_VERSION = "84.48.01b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -21373,8 +21373,12 @@ def _web_banpick_room_create():
     if not info.get("ok"):
         return {"ok": False, "message": "롤 클라이언트 대기실을 찾지 못했어요 — "
                 "롤을 켜고 커스텀 로비에 들어간 뒤 다시 눌러 주세요"}
-    rows = [r for r in (info.get("rows") or []) if isinstance(r, dict) and not r.get("spectator")]
+    # [v84.48.01b FixCode-0170] 관전 슬롯 인원도 로스터 후보 — rows 전체를
+    # lobby_order 로, 관전자 이름을 spectators 로 전달한다(빈 팀 슬롯 충원).
+    rows = [r for r in (info.get("rows") or []) if isinstance(r, dict)]
     order = [str(r.get("name") or "").strip() for r in rows if str(r.get("name") or "").strip()]
+    spectators = [str(r.get("name") or "").strip() for r in rows
+                  if r.get("spectator") and str(r.get("name") or "").strip()]
     with gui_lock:
         blue_e = list(gui_data.get("blue") or [])
         red_e = list(gui_data.get("red") or [])
@@ -21405,7 +21409,8 @@ def _web_banpick_room_create():
             data = {}
         return r.status_code, data
     return ui_mode.banpick_room_create(_names(blue_e), _names(red_e),
-                                       lobby_order=order, most=most, post_fn=_post)
+                                       lobby_order=order, most=most, post_fn=_post,
+                                       spectators=spectators)
 
 def _web_core_action(name, payload=None):
     """🎮 [22차 id 276·277] 웹 상단 메뉴의 코어 기능 — 팀초대·호출자초대·내전진행·팀뽑선정.
