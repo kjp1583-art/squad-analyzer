@@ -21,6 +21,9 @@
   · 어떤 경로로도 비밀값·Riot 키 문자열을 출력하지 않는다(로그는 전부 _redact 를 거친다).
 
 수동 실행:  python3 tooling/ahri_rank_sync.py --budget 400
+지정 실행:  python3 tooling/ahri_rank_sync.py --targets "소환사명1,소환사명2"
+  · --targets 를 주면 지정한 소환사명만 수집한다(비우면 기존 전체 순환 그대로).
+    일치하는 대상이 없는 소환사명은 경고 로그를 남기고 건너뛴다.
 """
 import argparse
 import ast
@@ -211,6 +214,52 @@ def pick_targets(classic_rows, tier_rows, link_rows=None):
             seen.add(nm)
             uniq.append(nm)
     return uniq, rid_map
+
+
+def parse_targets(raw):
+    """--targets 입력을 소환사명 목록으로 파싱한다.
+
+    쉼표·줄바꿈으로 구분하고 앞뒤 공백을 제거한다. tnorm 키(대소문자·공백·#태그 무시)
+    기준으로 중복을 제거하며 입력 순서는 유지한다.
+    """
+    if raw is None:
+        return []
+    parts = raw if isinstance(raw, (list, tuple)) else re.split(r"[,\r\n]+", str(raw))
+    out, seen = [], set()
+    for part in parts:
+        nm = str(part).strip()
+        key = tnorm(nm)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        out.append(nm)
+    return out
+
+
+def filter_targets(targets, raw):
+    """지정된 소환사명과 일치하는 수집 대상만 고른다. 반환 (selected, unmatched).
+
+    · raw 가 비어 있으면 기존 targets 순서를 그대로 돌려준다(정기 실행 하위 호환).
+    · 매칭은 pick_targets() 와 같은 tnorm 키(대소문자·공백·#태그 무시)를 쓴다.
+    · 일치하지 않는 입력은 unmatched 로 돌려준다(호출측에서 경고 후 건너뜀).
+    """
+    requested = parse_targets(raw)
+    if not requested:
+        return list(targets or []), []
+    by_key = {}
+    for nm in targets or []:
+        by_key.setdefault(tnorm(nm), nm)
+    picked, unmatched, seen = [], [], set()
+    for req in requested:
+        hit = by_key.get(tnorm(req))
+        if not hit:
+            unmatched.append(req)
+            continue
+        if hit in seen:
+            continue
+        seen.add(hit)
+        picked.append(hit)
+    return picked, unmatched
 
 
 def sort_targets(targets, prev):
@@ -557,6 +606,8 @@ def _open_sheet(creds_path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="AHRI_RANK100 자동 수집")
     ap.add_argument("--budget", default=None, help="회차당 Riot 상세 조회 상한(기본 400)")
+    ap.add_argument("--targets", default="",
+                    help="지정 업데이트할 소환사명 (쉼표·줄바꿈 구분, 비우면 전체 순환)")
     args = ap.parse_args(argv)
     budget = resolve_budget(args.budget if args.budget is not None else os.environ.get("BUDGET"),
                             DEFAULT_BUDGET)
@@ -617,6 +668,16 @@ def main(argv=None):
         if not targets:
             log("⚠ 수집 대상이 0명입니다 — 시트(CLASSIC_NORMAL·CLAN_TIERS) 확인 필요.")
             return 1
+
+        requested = parse_targets(args.targets)
+        if requested:
+            targets, unmatched = filter_targets(targets, requested)
+            for nm in unmatched:
+                log(f"⚠ 지정 대상 '{nm}' 은(는) 내부티어 보유 수집 대상에 없어 건너뜀")
+            if not targets:
+                log("⚠ 지정 대상과 일치하는 수집 대상이 없습니다 — 시트 변경 없음")
+                return 0
+            log(f"[ahri-rank] 지정 대상 {len(targets)}명만 업데이트")
 
         import gspread
         try:
