@@ -3,7 +3,7 @@
 리그 오브 레전드 클랜 **SQUAD.GG**의 공개 저장소. 클랜 전적 웹사이트(GitHub Pages 정적 페이지), 데스크톱 분석기, 실시간 경매, 밴픽 시뮬레이터, 미니게임의 소스와 공개 데이터를 담는다.
 
 - 웹: <https://kjp1583-art.github.io/squad-analyzer/> (`main` 머지 = 자동 배포)
-- 분석기 최신 정식 릴리스: [releases/latest](https://github.com/kjp1583-art/squad-analyzer/releases/latest) · 현재 버전 `84.47` ([`version.txt`](version.txt))
+- 분석기 최신 정식 릴리스: [releases/latest](https://github.com/kjp1583-art/squad-analyzer/releases/latest) · 현재 버전 `84.48` ([`version.txt`](version.txt))
 - 비공개로 운영하는 내전봇·운영 기록·회의는 이 저장소 밖에 있다 → [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) 「저장소 경계」
 
 ## 라이브 페이지
