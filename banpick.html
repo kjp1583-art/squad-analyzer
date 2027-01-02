@@ -89,10 +89,11 @@
   .hud-logo svg{width:14px; height:14px; color:var(--gold)}
   .hud-logo b{color:var(--gold-l)}
   .hud-sep{width:1px; height:18px; background:linear-gradient(180deg, transparent, var(--gold-line), transparent); flex:none}
-  .hud-room{display:flex; flex-direction:column; line-height:1.15; min-width:0}
+  .hud-room{display:flex; flex-direction:column; line-height:1.15; min-width:0; flex:none}   /* 규칙 배지가 길어져도(피어리스 Bo5 · 노밴룰) 제목이 눌리지 않게 */
+  .hud-in:has(#ruleBadge.long) .patch{display:none}   /* 규칙 배지가 길 때(피어리스+노밴룰)는 패치 칩을 접어 헤더가 넘치지 않게 */
   .hud-room .cap{font-size:8px; letter-spacing:.2em}
   .hd-title{font-size:12.5px; font-weight:800; color:var(--txt); white-space:nowrap}
-  .rule-badge{font-size:10px; font-weight:800; letter-spacing:.05em; color:var(--gold-l); background:linear-gradient(180deg, rgba(212,175,55,.18), rgba(212,175,55,.06)); border:1px solid var(--gold-line); padding:2px 8px; border-radius:4px; white-space:nowrap; flex:none}
+  .rule-badge{font-size:10px; font-weight:800; letter-spacing:.05em; color:var(--gold-l); background:linear-gradient(180deg, rgba(212,175,55,.18), rgba(212,175,55,.06)); border:1px solid var(--gold-line); padding:2px 8px; border-radius:4px; white-space:nowrap; flex:none; max-width:160px; overflow:hidden; text-overflow:ellipsis}
   .patch{font-family:var(--mono); font-size:9px; font-weight:700; color:var(--mut); background:rgba(8,11,17,.85); border:1px solid var(--line); padding:2px 6px; border-radius:4px; white-space:nowrap; flex:none}
   .room-btn{height:26px; padding:0 7px; font-size:11px}
   .cfg-item{display:inline-flex; align-items:center; gap:5px; min-width:0; flex:none}
@@ -289,7 +290,9 @@
   /* 진행 중 5단 스플래시 카드 — 확정/대기 챔피언의 와이드 스플래시를 배경으로 (확정창 배너와 같은 얼굴 초점 맵) */
   .slot.pick > .pmeta, .slot.pick > .pico{position:relative; z-index:1}
   .slot.pick .psplash{position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; opacity:0; transition:opacity .2s}
-  .slot.pick .psplash img{width:100%; height:100%; object-fit:cover; object-position:50% 50%; display:block}
+  /* PR #448 얼굴 초점(applySplashFocus)은 img 를 직접 키워 left/top 으로 놓는다 — position:absolute 가 없으면 left/top 이 무시돼
+     얼굴이 아트 원래 자리(오른쪽 가장자리·위쪽)에 그대로 남는다(나서스·TF·레오나·가렌 등이 잘리거나 초상화 뒤에 숨던 원인). */
+  .slot.pick .psplash img{position:absolute; left:0; top:0; width:100%; height:100%; max-width:none; object-fit:cover; object-position:50% 50%; display:block}
   .slot.pick.has-splash .psplash{opacity:1}
   .slot.pick.has-splash{background:#070a10; border-color:var(--tcol-line)}
   .slot.pick.has-splash .psplash::after{content:''; position:absolute; inset:0; pointer-events:none;
@@ -592,6 +595,37 @@
   .slot.pick.swap-flash{animation:swapFlash .52s ease-out both}
   @keyframes swapFlash{0%{box-shadow:0 0 0 2px #fff1c4, 0 0 28px var(--gold-glow); filter:brightness(1.55)}100%{box-shadow:0 0 0 0 transparent; filter:none}}
 
+  /* ── 클랜 로컬규칙 '노밴룰' — 밴픽 최초 단계(블루 공개 → 레드 공개) ── */
+  .nobanbar{flex:1 1 auto; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:14px; padding:22px 24px 20px; border:1px solid var(--gold-line); border-radius:12px; background:radial-gradient(520px 200px at 50% 0%, rgba(212,175,55,.14), transparent 70%), linear-gradient(180deg, rgba(24,19,30,.97), rgba(9,12,18,.97)); box-shadow:inset 0 1px 0 rgba(242,210,122,.24), 0 0 30px rgba(212,175,55,.14); overflow:auto}
+  .nobanbar[hidden]{display:none}
+  .nb-head{display:flex; flex-direction:column; gap:4px; min-width:0}
+  .nb-head .cap{color:var(--gold-l); font-size:9px; letter-spacing:.2em}
+  .nb-title{margin:0; font-size:clamp(18px, 1.7vw, 24px); font-weight:900; letter-spacing:-.01em; color:#fff}
+  .nb-desc{margin:0; font-size:12.5px; font-weight:600; color:var(--sub); line-height:1.6; word-break:keep-all}
+  .nb-cards{display:grid; grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr); align-items:stretch; gap:10px}
+  .nb-card{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:14px 12px; border-radius:12px; border:1px solid var(--line); background:linear-gradient(180deg, rgba(14,19,30,.92), rgba(8,11,17,.96)); min-width:0}
+  .nb-card.blue{border-color:var(--blue-line)}
+  .nb-card.red{border-color:var(--red-line)}
+  .nb-card .nb-side{font-family:var(--mono); font-size:10px; font-weight:800; letter-spacing:.1em; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+  .nb-card.blue .nb-side b{color:var(--blue-l)} .nb-card.red .nb-side b{color:var(--red-l)}
+  .nb-decl{font-size:clamp(18px, 2vw, 28px); font-weight:900; letter-spacing:-.02em; color:var(--mut); white-space:nowrap}
+  .nb-sub{font-size:11px; font-weight:700; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+  .nb-card[data-state="used"]{border-color:var(--gold-l); box-shadow:0 0 0 1px rgba(212,175,55,.3), 0 0 22px rgba(212,175,55,.18); background:linear-gradient(180deg, rgba(48,36,12,.94), rgba(10,12,18,.96))}
+  .nb-card[data-state="used"] .nb-decl, .nb-card[data-state="used"] .nb-sub{color:var(--gold-l)}
+  .nb-card[data-state="no"] .nb-decl{color:var(--txt)} .nb-card[data-state="no"] .nb-sub{color:var(--sub)}
+  .nb-card[data-state="wait"]{border-style:dashed} .nb-card[data-state="wait"] .nb-decl{color:var(--sub)}
+  .nb-card.pop{animation:slotIn .45s cubic-bezier(.16,.9,.24,1) both}
+  .nb-vs{display:grid; place-items:center; font-family:var(--ff); font-size:12px; font-weight:900; color:var(--gold); letter-spacing:.08em}
+  .nb-turn{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .nb-step{font-size:12.5px; font-weight:800; color:var(--txt)}
+  .nb-btns{display:flex; gap:8px; flex-wrap:wrap}
+  .nb-btn{height:42px; padding:0 18px; font-size:13.5px; font-weight:900}
+  .nb-btn[disabled]{opacity:.36; cursor:not-allowed}
+  .nb-hint{flex:1; min-width:0; font-size:10.5px; font-weight:600; color:var(--mut); text-align:right; word-break:keep-all}
+  .app[data-noban="declare"] .pool{display:none}
+  .app[data-noban="declare"] #confirmBar{display:none}
+  @media (max-width:760px){ .nb-cards{grid-template-columns:1fr} .nb-vs{display:none} .nb-hint{text-align:left} }
+
   /* ── 하단 20턴 타임라인: 골드 구분선 챔피언십 리본 트랙 ── */
   .timeline{position:relative; z-index:55; flex:none; height:66px; padding:6px 12px 8px; border-top:1px solid var(--line); background:linear-gradient(180deg, rgba(9,12,18,.5), rgba(7,9,14,.97))}
   .timeline::before{content:''; position:absolute; left:0; right:0; top:-1px; height:1px; pointer-events:none; background:linear-gradient(90deg, transparent, var(--gold-line) 18%, var(--gold-l) 50%, var(--gold-line) 82%, transparent)}
@@ -746,6 +780,23 @@
 .lb-online{margin:0 0 12px}
   .lb-online-btn{width:100%; min-height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:15px; font-weight:900; clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)}
   .lb-online-btn small{font-size:10.5px; font-weight:700; opacity:.88}
+  /* 디스코드 로그인 — 온라인 방은 로그인 필수(닉네임이 팀장 이름) */
+  .lb-dc{display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:9px 10px; margin:0 0 8px; border:1px solid var(--gold-line); border-radius:10px; background:linear-gradient(180deg, rgba(20,26,40,.92), rgba(8,11,17,.94))}
+  .lb-dc.ok{border-color:var(--gold-l); box-shadow:0 0 0 1px rgba(212,175,55,.2), 0 0 16px rgba(212,175,55,.12)}
+  .lb-dc-id{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+  .lb-dc-id .cap{color:var(--gold-l); font-size:9px; letter-spacing:.18em}
+  .lb-dc-state{font-size:13px; font-weight:800; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .lb-dc.ok .lb-dc-state{color:var(--gold-l)}
+  .lb-dc-btn{flex:none; height:32px; padding:0 12px; font-size:12px; font-weight:900}
+  .lb-dc-out{flex:none; height:28px; padding:0 9px; font-size:10.5px}
+  .lb-dc-note{flex-basis:100%; margin:0; font-size:10.5px; line-height:1.5; color:var(--mut)}
+  .lb-online.need .lb-dc{border-color:rgba(255,138,101,.55)}
+  /* 방 만들기 최하단 — 온라인 방 만들기 / 싱글모드 시작 나란히 */
+  .lb-actions{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px}
+  .lb-actions .lb-act{width:100%; height:auto; min-height:54px; margin-top:0; padding:7px 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:15px; font-weight:900; clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)}
+  .lb-actions .lb-act small{font-size:10.5px; font-weight:700; opacity:.86}
+  .lb-actions .lb-start{background:linear-gradient(180deg, rgba(28,36,54,.96), rgba(12,17,27,.98)); border:1px solid var(--gold-line); color:var(--txt)}
+  .lb-actions .lb-start:hover{border-color:var(--gold-l); filter:brightness(1.12)}
   .lb-online-note{margin:8px 0 0; font-size:11.5px; color:var(--gold-l); font-weight:700}
   .lb-links{margin-top:10px; display:flex; flex-direction:column; gap:6px}
   .lb-link-row{display:flex; align-items:center; gap:6px; min-width:0}
@@ -864,6 +915,7 @@
   .roster-x{position:absolute; right:12px; top:12px}
   .roster-head{padding-right:132px}
   .roster-dc-btn{position:absolute; right:46px; top:13px; height:28px; padding:0 10px; font-size:11px; font-weight:800}
+  .roster-dc-btn.on{box-shadow:0 0 0 1px rgba(212,175,55,.35), 0 0 14px rgba(212,175,55,.16)}
   .dc-panel{margin:0 0 11px; padding:10px 11px; border:1px solid var(--gold-line); border-radius:10px; background:linear-gradient(180deg, rgba(20,26,40,.95), rgba(8,11,17,.96))}
   .dc-panel[hidden]{display:none}
   .dc-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px}
@@ -1063,6 +1115,15 @@
   .readyg-note{margin:0 0 12px; font-size:11.5px; color:var(--sub)}
   .readyg-btns{display:flex; justify-content:center; gap:8px}
   .readyg-btns .btn{height:36px; padding:0 18px; font-size:12.5px; font-weight:800}
+  /* 디스코드 로그인 게이트 — 초대 링크로 팀장 입장 시 로그인 필수 */
+  .dcgate{position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:16px;
+    background:radial-gradient(900px 400px at 50% 0%, rgba(212,175,55,.12), transparent 60%), rgba(4,6,10,.82); backdrop-filter:blur(4px)}
+  .dcgate-in{width:min(540px, 100%); background:linear-gradient(180deg, rgba(17,22,34,.98), rgba(8,11,17,.98)); border:1px solid var(--gold-line); border-radius:14px; padding:20px 18px 18px;
+    box-shadow:0 24px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(242,210,122,.14); text-align:center}
+  .dcgate-title{margin:6px 0 10px; font-size:18px; font-weight:900; letter-spacing:-.01em}
+  .dcgate-note{margin:0 0 14px; font-size:12px; color:var(--sub); line-height:1.6}
+  .dcgate-btns{display:flex; justify-content:center; gap:8px; flex-wrap:wrap}
+  .dcgate-btns .btn{height:38px; padding:0 18px; font-size:12.5px; font-weight:800}
   .lb-caps{display:flex; flex-direction:column; gap:6px; margin-bottom:8px}
   .lb-cap-row{display:flex; align-items:center; gap:8px}
   .lb-cap-row input{flex:1; min-width:0; height:30px; padding:0 9px; border-radius:7px; border:1px solid var(--line); background:rgba(7,10,16,.86); color:var(--txt); font-size:12px}
@@ -1224,6 +1285,35 @@
           </div>
           <span class="sw-banner" id="swapBanner" hidden>밴픽 종료 · 챔피언을 선수 위치로 드래그해 배치한 뒤 완료를 눌러 주세요</span>
         </div>
+        <!-- 클랜 로컬규칙 '노밴룰' — 밴픽 최초 단계: 블루 공개 → 레드 공개 → 밴픽 시작 -->
+        <div class="nobanbar" id="nobanBar" hidden aria-live="polite">
+          <div class="nb-head">
+            <span class="cap">CLAN RULE · NO-BAN DECLARATION</span>
+            <h3 class="nb-title">노밴 카드 공개</h3>
+            <p class="nb-desc">블루팀이 먼저 노밴 카드를 공개하고, 레드팀은 그걸 보고 나서 공개합니다. 두 팀의 공개가 끝나면 밴픽을 시작합니다. 노밴을 사용한 팀은 이번 세트 1페이즈 밴을 하지 않습니다.</p>
+          </div>
+          <div class="nb-cards">
+            <div class="nb-card blue" id="nbCardBlue" data-state="wait">
+              <span class="nb-side">BLUE · <b id="nbBlueName">블루팀</b></span>
+              <strong class="nb-decl" id="nbBlueDecl">?</strong>
+              <span class="nb-sub" id="nbBlueSub">공개 전</span>
+            </div>
+            <div class="nb-vs" aria-hidden="true">VS</div>
+            <div class="nb-card red" id="nbCardRed" data-state="wait">
+              <span class="nb-side">RED · <b id="nbRedName">레드팀</b></span>
+              <strong class="nb-decl" id="nbRedDecl">?</strong>
+              <span class="nb-sub" id="nbRedSub">공개 전</span>
+            </div>
+          </div>
+          <div class="nb-turn">
+            <span class="nb-step" id="nbStep">1단계 · 블루팀 노밴 카드 공개</span>
+            <div class="nb-btns" id="nbBtns">
+              <button type="button" class="btn accent nb-btn" id="nbUseBtn">노밴 사용</button>
+              <button type="button" class="btn nb-btn" id="nbNoBtn">노밴 사용 안 함 (X)</button>
+            </div>
+            <span class="nb-hint" id="nbHint"></span>
+          </div>
+        </div>
         <section class="result" id="resultCard" hidden aria-live="polite">
           <div class="result-inner">
             <div class="res-top">
@@ -1338,6 +1428,20 @@
   </div>
 </div>
 
+<!-- 디스코드 로그인 게이트 — 초대 링크로 팀장 입장 시 로그인 필수(닉네임이 팀장 이름) -->
+<div class="dcgate" id="dcGate" hidden aria-hidden="true" role="dialog" aria-label="디스코드 로그인">
+  <div class="dcgate-in">
+    <span class="cap">DISCORD LOGIN REQUIRED</span>
+    <h3 class="dcgate-title">온라인 방에 팀장으로 참여하려면 디스코드 로그인이 필요합니다</h3>
+    <p class="dcgate-note" id="dcGateNote">로그인한 디스코드 닉네임이 그대로 팀장 이름이 됩니다. 관전은 로그인 없이 볼 수 있습니다.</p>
+    <div class="dcgate-btns">
+      <button type="button" class="btn accent" id="dcGateLogin">디스코드 로그인</button>
+      <button type="button" class="btn" id="dcGateWatch">관전으로 보기</button>
+      <button type="button" class="btn" id="dcGateClose">닫기</button>
+    </div>
+  </div>
+</div>
+
 <!-- 방 만들기 / 로비 -->
 <div class="lobby" id="lobby" hidden aria-hidden="true">
   <div class="lobby-inner">
@@ -1353,12 +1457,13 @@
         <span class="cap">CREATE ROOM</span>
         <h3>새 방 만들기</h3>
         <p class="lb-desc">온라인 방을 만들면 <b>블루팀·레드팀 팀장 링크</b>가 하나씩 생깁니다. 링크만 보내면 상대 팀장 화면에도 밴/픽·대기 중인 챔피언이 실시간으로 똑같이 보입니다.</p>
-        <div class="lb-online" id="lbOnline">
-          <div class="lb-caps">
-            <label class="lb-cap-row"><span class="lb-link-lbl blue">블루 팀장 닉네임</span><input id="lbBlueCaptain" type="text" maxlength="20" placeholder="예: 건빡" aria-label="블루팀 팀장 닉네임" autocomplete="off" spellcheck="false" /></label>
-            <label class="lb-cap-row"><span class="lb-link-lbl red">레드 팀장 닉네임</span><input id="lbRedCaptain" type="text" maxlength="20" placeholder="예: 태웅" aria-label="레드팀 팀장 닉네임" autocomplete="off" spellcheck="false" /></label>
+        <div class="lb-online need" id="lbOnline">
+          <div class="lb-dc" id="lbDc">
+            <div class="lb-dc-id"><span class="cap">DISCORD LOGIN</span><b class="lb-dc-state" id="lbDcState">디스코드 로그인 확인 중…</b></div>
+            <button type="button" class="btn accent lb-dc-btn" id="dcLoginBtn" hidden>디스코드 로그인</button>
+            <button type="button" class="btn sm lb-dc-out" id="dcLogoutBtn" hidden>로그아웃</button>
+            <p class="lb-dc-note" id="lbDcNote">온라인 방은 디스코드 로그인이 필요합니다. 로그인한 디스코드 닉네임이 팀장 이름이 됩니다.</p>
           </div>
-          <button type="button" class="btn accent lb-online-btn" id="onlineCreateBtn"><span>온라인 방 만들기</span><small>상대 팀장과 실시간 · 관전 링크 포함</small></button>
           <p class="lb-online-note" id="onlineNote" hidden></p>
           <div class="lb-links" id="onlineLinks" hidden>
             <div class="lb-link-row"><span class="lb-link-lbl blue">블루팀 팀장 링크</span><input id="linkBlue" type="text" readonly aria-label="블루팀 팀장 링크" /><button type="button" class="btn sm" data-copy-link="linkBlue">복사</button></div>
@@ -1372,6 +1477,13 @@
           <div class="lb-opts" id="lbMode">
             <button type="button" class="lb-opt on" data-lbmode="normal" aria-pressed="true"><b>표준</b><small>일반 드래프트 · Bo1</small></button>
             <button type="button" class="lb-opt" data-lbmode="fearless" aria-pressed="false"><b>하드 피어리스</b><small>이전 세트 픽 잠금 · Bo1/3/5</small></button>
+          </div>
+        </div>
+        <div class="lb-row">
+          <span class="lb-lbl">클랜 규칙</span>
+          <div class="lb-opts lb-bo" id="lbNoban">
+            <button type="button" class="lb-opt on" data-lbnoban="off" aria-pressed="true"><b>기본</b><small>노밴룰 없음</small></button>
+            <button type="button" class="lb-opt" data-lbnoban="on" aria-pressed="false"><b>노밴룰</b><small>시작 전 블루·레드 노밴 카드 공개</small></button>
           </div>
         </div>
         <div class="lb-row">
@@ -1401,7 +1513,10 @@
             <button type="button" class="lb-opt" id="lbRosterBtn"><b>5인 로스터 설정</b><small id="lbRosterSummary">블루 · 레드 선수 선택</small></button>
           </div>
         </div>
-        <button type="button" class="btn lb-start" id="lobbyStart">혼자 연습 / 로컬 모드로 시작</button>
+        <div class="lb-actions">
+          <button type="button" class="btn accent lb-act lb-online-btn" id="onlineCreateBtn"><span>온라인 방 만들기</span><small>상대 팀장과 실시간 · 관전 링크 포함</small></button>
+          <button type="button" class="btn lb-act lb-start" id="lobbyStart"><span>싱글모드 시작</span><small>혼자서 바로 밴픽 · 공유 링크</small></button>
+        </div>
       </section>
       <section class="lb-card dim">
         <span class="cap">ROOM INFO</span>
@@ -1432,7 +1547,7 @@
       <span class="cap">TEAM ROSTER</span>
       <h2 id="rosterTitle">로스터 설정</h2>
       <span class="roster-sub">선수 이름을 고르면 주포지션과 모스트 챔피언이 따라옵니다. 첫 번째 모스트가 시그니처.</span>
-      <button type="button" class="btn sm accent roster-dc-btn" id="rosterDcBtn" title="디스코드 음성채널에 있는 사람들을 로스터로 한 번에 채웁니다">디스코드 방 불러오기</button>
+      <button type="button" class="btn sm accent roster-dc-btn on" id="rosterDcBtn" aria-pressed="true" title="디스코드 음성채널에 있는 사람들을 주포지션대로 로스터에 자동 배치합니다 — 로스터를 열면 기본으로 불러옵니다">디스코드 방 불러오기 · 기본 ON</button>
       <button type="button" class="ibtn roster-x" id="rosterClose" aria-label="닫기" title="닫기">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -1499,7 +1614,7 @@ function splashFace(id){ var f = SPLASH_FACE[id]; return (f && f.length === 2) ?
 var SPLASH_FOCUS = {
   left:   { tx: 0.31, ty: 0.50, kmin: 1.0, kmax: 1.55 },   /* 확정 배너 블루 — 닉네임·그라데이션(오른쪽) 반대편 */
   right:  { tx: 0.69, ty: 0.50, kmin: 1.0, kmax: 1.55 },   /* 확정 배너 레드 — 닉네임·그라데이션(왼쪽) 반대편 */
-  slot:   { tx: 0.66, ty: 0.46, kmin: 1.0, kmax: 1.30 },   /* 진행 중 픽 슬롯 — 왼쪽 글자·그라데이션 반대편 */
+  slot:   { tx: 0.63, ty: 0.48, kmin: 1.0, kmax: 1.9 },   /* 진행 중 픽 슬롯 — 왼쪽 글자·오른쪽 초상화(.pico 38px) 사이 빈 영역의 얼굴. kmax 1.9: 아트 오른쪽 끝(레오나 82%·케이틀린 80%·나미 85%)에 있는 얼굴도 초상화 뒤로 숨지 않게 당길 수 있는 만큼만 확대 */
   center: { tx: 0.50, ty: 0.50, kmin: 1.0, kmax: 1.10 }
 };
 function splashFocusConfig(name){ return (name && SPLASH_FOCUS[name]) ? SPLASH_FOCUS[name] : SPLASH_FOCUS.center; }
@@ -1625,7 +1740,7 @@ var CHAMPS_FALLBACK = [
 ["Rell","렐",526,"4"],
 ["Rengar","렝가",107,"01"],
 ["Locke","로크",805,"2"],
-["Lucian","루시안",236,"3"],
+["Lucian","루시안",236,"32"],
 ["Lulu","룰루",117,"4"],
 ["Leblanc","르블랑",7,"2"],
 ["LeeSin","리 신",64,"1"],
@@ -1671,7 +1786,7 @@ var CHAMPS_FALLBACK = [
 ["Soraka","소라카",16,"4"],
 ["Shen","쉔",98,"04"],
 ["Shyvana","쉬바나",102,"1"],
-["Smolder","스몰더",901,"023"],
+["Smolder","스몰더",901,"3"],
 ["Swain","스웨인",50,"234"],
 ["Skarner","스카너",72,"01"],
 ["Sivir","시비르",15,"3"],
@@ -1743,7 +1858,7 @@ var CHAMPS_FALLBACK = [
 ["Kayn","케인",141,"1"],
 ["Kayle","케일",10,"0"],
 ["KogMaw","코그모",96,"3"],
-["Corki","코르키",42,"2"],
+["Corki","코르키",42,"23"],
 ["Quinn","퀸",133,"0"],
 ["KSante","크산테",897,"0"],
 ["Kled","클레드",240,"0"],
@@ -1756,7 +1871,7 @@ var CHAMPS_FALLBACK = [
 ["Trundle","트런들",48,"01"],
 ["Tristana","트리스타나",18,"23"],
 ["Tryndamere","트린다미어",23,"0"],
-["TwistedFate","트위스티드 페이트",4,"023"],
+["TwistedFate","트위스티드 페이트",4,"2"],
 ["Twitch","트위치",29,"34"],
 ["Teemo","티모",17,"014"],
 ["Pyke","파이크",555,"4"],
@@ -1785,7 +1900,24 @@ var ROLES = [{k:'all',label:'전체'},{k:'0',label:'탑'},{k:'1',label:'정글'}
 var SIDE_KO = {blue:'블루', red:'레드'};
 var SIDE_EN = {blue:'BLUE TEAM', red:'RED TEAM'};
 /* 컷인 역할군 칩 — DDragon 6역할 한글 표기 */
-var CAST_ROLE_KO = {tank:'탱커', fighter:'전사', assassin:'암살자', mage:'메이지', marksman:'원딜', support:'서포터'};
+var CAST_ROLE_KO = {tank:'탱커', fighter:'브루저', assassin:'암살자', mage:'메이지', marksman:'원딜', support:'서포터'};
+/* 스왑·플렉스 챔피언 → 실제로 오가는 라인(주포지션 앞) — 봇 BPC_FLEX 기준(35종)을 그대로 따른다.
+   트위스티드 페이트(미드 단일)·스몰더(원딜 단일)·리산드라(탑 5% 미만)는 뺐고, 코르키(미드·원딜)·루시안(원딜·미드)은 넣었다.
+   여기 없는 챔피언은 플렉스(다중 포지션)로 보지 않는다. */
+var CAST_FLEX = {
+  '요네':'탑·미드', '제이스':'탑·미드', '그라가스':'정글·미드·탑', '오로라':'미드·탑',
+  '판테온':'탑·미드·서폿', '뽀삐':'탑·정글', '니코':'미드·서폿', '트리스타나':'원딜·미드',
+  '카르마':'서폿·미드', '세라핀':'서폿·원딜', '탈리야':'정글·미드',
+  '아칼리':'미드·탑', '사일러스':'미드·탑', '야스오':'미드·탑',
+  '아트록스':'탑·미드', '세트':'탑·서폿', '스웨인':'탑·미드·서폿', '갈리오':'미드·서폿',
+  '모르가나':'서폿·정글', '럭스':'서폿·미드',
+  '블라디미르':'미드·탑', '카시오페아':'미드·탑', '케일':'탑·미드', '모데카이저':'탑·미드',
+  '우디르':'정글·탑', '에코':'미드·정글', '다이애나':'정글·미드', '탈론':'미드·정글',
+  '키아나':'미드·정글', '세나':'원딜·서폿', '애쉬':'원딜·서폿', '케넨':'탑·미드', '초가스':'탑·미드',
+  '코르키':'미드·원딜', '루시안':'원딜·미드'
+};
+function castFlexOf(name){ var k = String(name || '').replace(/\s+/g, ''); return CAST_FLEX[k] || ''; }
+function castFlexCount(){ return Object.keys(CAST_FLEX).length; }
 var TL_GROUPS = [
   {label:'BAN 1', phase:'ban', from:0, to:6},
   {label:'PICK 1', phase:'pick', from:6, to:12},
@@ -1826,7 +1958,7 @@ var FX = { on: lsGet('sqgg_bp_fx', '1') !== '0' };
    - 값이 null 이면 어떤 요청도 보내지 않고 아무 소리도 내지 않는다 (콘솔 404 0건).
    - 값이 있으면 HEAD 요청으로 실제 파일(200)을 확인한 뒤 그 mp3 를 우선 재생하고,
      없거나 재생 실패면 조용히 무음 유지(합성음 폴백 없음). */
-var CAST_VER = '20261231_431';
+var CAST_VER = '20270102_449';
 var SFX_SRC = 'assets/banpick/sfx/';
 var SFX_KINDS = ['ban', 'pick', 'ban3', 'pick3'];
 var SFX_EXT = '.mp3?v=';
@@ -2129,10 +2261,9 @@ function castAudio(){
   a.addEventListener('error', function(){
     if (!CAST.playing) return;
     CAST.retryError = (CAST.retryError || 0) + 1;
-    if (CAST.retryError > 2){ castFinish(); return; }
-    var nx = CAST.queue.shift();
-    if (nx && CAST.on) castPlayTask(nx);
-    else castFinish();
+    CAST.playing = false; CAST.current = null;
+    if (CAST.retryError > 3){ CAST.queue = []; castFinish(); return; }   /* 같은 자리에서 반복 실패하면 대기를 접는다 */
+    castPump();                                                              /* 실패한 항목만 건너뛰고 다음 해설로 이어 간다 */
   });
   CAST.audio = a;
   return a;
@@ -2326,6 +2457,7 @@ function castBridgeTasks(cue){
 /* 무음 필러 — 중계 ON + 밴픽 진행 중(0 < turn < 20) + 다른 음성이 재생 중이 아닐 때만 */
 function castIdleEligible(){
   if (!CAST.on || !CAST.loaded || CAST.playing) return false;
+  if (CAST.queue.length) return false;                      /* 재생을 기다리는 해설(턴·브리지·마무리)이 있으면 잡담 금지 */
   if (!draftLive()) return false;                            /* 로비·방 생성 전에는 부스 잡담 예약 안 함 */
   if (CAST.commentary.status === 'loading' || CAST.commentary.status === 'playing') return false;
   if (CAST.turn.status === 'loading') return false;
@@ -2384,7 +2516,7 @@ function castClickReact(champId){
   if (!item) return false;
   CAST.hoverAt = t; CAST.hoverLastId = item.id; CAST.hoverCount++;
   CAST.retryError = 0;
-  if (CAST.playing) CAST.queue = [];                        /* 잡담/직전 클릭 반응은 새 클릭 반응으로 갈아끼운다 */
+  if (CAST.playing) CAST.queue = CAST.queue.filter(function(q){ return !(q && (q.booth || q.cue === 'idle' || q.cue === 'hover')); });   /* 잡담/호버만 거른다 — 대기 중인 해설(터·마무리)은 유지 */
   return castPlayTask({ cue: 'hover', id: item.id, opts: { champId: champId || '' }, booth: true });
 }
 var castHoverReact = castClickReact;   /* 옛 이름 호환 */
@@ -2412,6 +2544,84 @@ function castRateFor(item){
   var rate = target / applied;
   return Math.max(0.85, Math.min(1.35, Math.round(rate * 1000) / 1000));
 }
+/* ── 순차 재생 큐(Queue) — 해설이 말하는 도중 다음 밴·픽이 진행되도 재생 중인 소리를 끊지 않고 뒤에 이어 붙인다.
+   · 대기 열(CAST.queue)에는 실제 재생 항목과 '응답을 기다리는 자리표시'(pending — turn/close)가 섞인다.
+   · 자리표시가 맨 앞이면 응답이 도착할 때까지 기다렸다가 그 자리에서 재생을 이어 간다(도착 순서가 뒤틀려도 순서 보장).
+   · 아주 빠르게 연속 확정되면(대기 상한 초과·예상 길이 초과) 오래된 '대기 중인 턴'만 건너뛰어 지연을 막는다 — 재생 중인 것은 절대 끊지 않는다. */
+var CAST_QUEUE_MAX = 4;          /* 대기 상한(항목 수) — 이보다 밀리면 미재생 대기 턴을 오래된 것부터 건너뜀 */
+var CAST_QUEUE_MS_CAP = 12000;   /* 대기 중 해설 예상 길이 상한(ms) */
+function castQueuedEstMs(){
+  var ms = 0;
+  for (var i=0;i<CAST.queue.length;i++){
+    var q = CAST.queue[i]; if (!q) continue;
+    if (q.pending){ ms += (+q.estMs || 2200); continue; }
+    ms += (+(q.estMs || (q.item && q.item.estMs)) || 0);
+  }
+  return ms;
+}
+function castDropSlot(slot){
+  if (!slot || !slot.pending) return;
+  slot.dropped = true; slot.settled = true;
+  if (slot.ctrl){ try { slot.ctrl.abort(); } catch(e){} slot.ctrl = null; }
+  if (slot.timer){ clearTimeout(slot.timer); slot.timer = null; }
+}
+/* 부스 잡담·호버 같은 반응만 즉시 끊는다 — 턴 해설·브리지·3단 마무리 같은 '본 해설'은 끊지 않고 큐 뒤에 이어 붙인다 */
+function castIsBoothItem(it){ return !!(it && (it.isBooth || castIsBoothCue(it.cue))); }
+function castCutBoothNow(){
+  CAST.queue = CAST.queue.filter(function(q){ return !(q && (q.booth || castIsBoothCue(q.cue))); });
+  if (!CAST.playing || !CAST.current || !castIsBoothItem(CAST.current)) return false;
+  CAST.playSeq++;                                  /* 지금 재생 중이던 잡담/호버만 끊는다 */
+  try { if (CAST.audio) CAST.audio.pause(); } catch(e){}
+  CAST.playing = false; CAST.current = null;
+  CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
+  bgmDuck(1); syncCastUI();
+  return true;
+}
+function castQueuedTurn(q){
+  if (!q) return false;
+  if (q.pending && q.kind === 'turn') return true;               /* 응답을 기다리는 턴 자리표시 */
+  return !!(q.cue === 'turn' && q.item && q.item.isTurn);         /* 응답은 왔지만 아직 재생 전인 턴 */
+}
+function castTrimBacklog(){
+  while (CAST.queue.length > CAST_QUEUE_MAX){
+    var ri = -1;
+    for (var i=0;i<CAST.queue.length;i++){ if (castQueuedTurn(CAST.queue[i])){ ri = i; break; } }
+    if (ri < 0) break;
+    var s = CAST.queue.splice(ri, 1)[0];
+    if (s.pending) castDropSlot(s);
+  }
+  while (CAST.queue.length > 1 && castQueuedEstMs() > CAST_QUEUE_MS_CAP){
+    var h = CAST.queue[0];
+    if (castQueuedTurn(h)){ CAST.queue.shift(); if (h.pending) castDropSlot(h); }
+    else break;
+  }
+}
+function castEnqueue(task){
+  if (!task) return false;
+  if (!(task.booth || castIsBoothCue(task.cue))) castCutBoothNow();   /* 본 해설이 들어오면 잡담·호버만 정리 */
+  CAST.queue.push(task);
+  if (task.bridgeCue && !task._bridged){
+    task._bridged = true;
+    var bts = castBridgeTasks(task.bridgeCue);
+    for (var i=0;i<bts.length;i++) CAST.queue.push(bts[i]);
+  }
+  castTrimBacklog();
+  castPump();
+  return true;
+}
+function castPump(){
+  if (!CAST.on) return false;
+  if (CAST.playing) return true;
+  while (CAST.queue.length){
+    var head = CAST.queue[0];
+    if (head && head.pending) return true;          /* 응답을 기다리는 자리 — 도착하면 그때 이어서 재생 */
+    CAST.queue.shift();
+    CAST.retryError = 0;
+    if (castPlayTask(head)) return true;
+  }
+  castFinish();
+  return false;
+}
 function castPlayTask(task){
   if (!task) return false;
   if (!draftLive()) return false;                            /* 로비·방 생성 전·온라인 방 시작 전 — 해설 오디오 재생 금지 */
@@ -2421,11 +2631,6 @@ function castPlayTask(task){
   if (!item) return false;
   if (task.id && !task.item) task = { cue: task.cue, id: item.id, opts: task.opts || {}, bridgeCue: task.bridgeCue || '', booth: !!task.booth, bridgeRole: task.bridgeRole || '' };
   castIdleCancel();
-  if (task.bridgeCue && !task._bridged){
-    task._bridged = true;
-    var bts = castBridgeTasks(task.bridgeCue);
-    for (var bti=0; bti<bts.length; bti++) CAST.queue.push(bts[bti]);
-  }
   CAST.lastId = item.id;
   CAST.lastSpeaker = item.speaker || CAST.lastSpeaker;
   if (item.kind === 'role_pick' || item.kind === 'role_ban'){
@@ -2435,7 +2640,16 @@ function castPlayTask(task){
   while (CAST.recent.length > 12) CAST.recent.shift();
   CAST.current = item;
   CAST.playing = true;
-  if (item.isProxy && item.lineIndex != null) commentarySubtitleActive(item.lineIndex);
+  if (item.isTurn){
+    /* 매 턴 실시간 해설 — 지금 재생 중인 턴의 화자·멘트로 티커/LIVE 상태를 맞춘다 */
+    var tt = CAST.turn;
+    tt.status = 'playing'; tt.speaker = item.speaker; tt.text = item.text || ''; tt.live = true;
+    turnTickerShow(item.speaker, item.text || '', true);
+  } else if (item.isProxy && item.lineIndex != null){
+    /* 3단 마무리 — 첫 줄이 실제로 시작될 때 자막을 펼치고 상태를 playing 으로 · 1줄 턴 티커는 정리 */
+    if (item.lineIndex === 0 && CAST.commentary.lines && CAST.commentary.lines.length){ commentarySubtitleShow(CAST.commentary.lines); CAST.commentary.status = 'playing'; CAST.turn.live = false; turnTickerHide(); }
+    commentarySubtitleActive(item.lineIndex);
+  }
   CAST.armed = false; CAST.blocked = false; CAST.armedTask = null;
   var a = castAudio();
   try { a.pause(); } catch(e){}
@@ -2463,21 +2677,29 @@ function castPlayTask(task){
         bgmDuck(1);
         syncCastUI();
       } else {
-        castFinish();
+        CAST.playing = false; CAST.current = null;
+        castPump();
       }
     });
-  } catch(e){ castFinish(); return false; }
+  } catch(e){ CAST.playing = false; CAST.current = null; castPump(); return false; }
   return true;
 }
 function castAdvance(){
-  if (!CAST.on){ castFinish(); return; }
+  if (!CAST.on){ if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} } CAST.playing = false; CAST.current = null; CAST.queue = []; castFinish(); return; }
+  var wasTurn = !!(CAST.current && CAST.current.isTurn);
+  CAST.playing = false; CAST.current = null;
   CAST.retryError = 0;
-  var next = CAST.queue.shift();
-  if (next){ castPlayTask(next); return; }
-  castFinish();
+  if (wasTurn){
+    CAST.turn.live = false;
+    turnTickerLive(false);
+    CAST.turn.status = (CAST.queue.length && CAST.queue[0] && CAST.queue[0].pending) ? 'loading' : 'done';
+  }
+  castPump();
 }
 function castFinish(){
-  CAST.playing = false; CAST.current = null; CAST.queue = [];
+  if (CAST.playing) return;
+  if (CAST.queue.length) return;                 /* 대기(응답 대기 자리 포함)가 남았으면 여기서 끝내지 않는다 — 뒤에서 이어진다 */
+  CAST.current = null;
   CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
   if (CAST.turn.live){ CAST.turn.live = false; CAST.turn.status = 'done'; turnTickerLive(false); }
   if (CAST.commentary.status === 'playing'){ CAST.commentary.status = 'done'; commentarySubtitleEnd(); }
@@ -2499,14 +2721,11 @@ function castStop(){
 }
 function castSay(cue, opts){
   if (!CAST.on || !cue) return false;
-  if (!draftLive()) return false;                            /* 로비·방 생성 전·온라인 방 시작 전 — 해설 시작 금지 */
+  if (!draftLive()) return false;                            /* 로보·방 생성 전·온라인 방 시작 전 — 해설 시작 금지 */
   if (cue === 'done') return castCommentaryStart();   /* 20턴 완료 — 봇 실시간 해설 프록시(실패 시 로컬 3단 마무리로 자동 폴백) */
   if (!CAST.loaded){ CAST.pending = { cue: cue, opts: opts || {} }; return false; }
   var task = { cue: cue, opts: opts || {}, bridgeCue: (opts && opts.bridgeCue) || '' };
-  if (CAST.playing){ CAST.queue = [task]; return true; }
-  CAST.queue = [];
-  CAST.retryError = 0;
-  return castPlayTask(task);
+  return castEnqueue(task);
 }
 
 /* ══════════════════ 봇 실시간 해설 프록시 — 3단 마무리(LLM+Fish) + 자막 ══════════════════ */
@@ -2588,16 +2807,20 @@ function commentaryCancel(){
   var c = CAST.commentary;
   c.seq++;
   if (c.ctrl){ try { c.ctrl.abort(); } catch(e){} c.ctrl = null; }
+  for (var i = CAST.queue.length - 1; i >= 0; i--){
+    var q = CAST.queue[i];
+    if (q && q.pending && q.kind === 'close'){ castDropSlot(q); CAST.queue.splice(i, 1); }
+  }
   c.status = 'idle';
   commentarySubtitleHide();
 }
 /* 완료 상태가 풀리면(되돌리기·초기화·다음 세트) 대기 중 요청 취소 + 자막 내림 + 프록시 해설만 정리 */
 function castCommentaryDrop(){
-  var wasClose = (CAST.commentary.status === 'playing') || !!(CAST.current && CAST.current.isProxy && !CAST.current.isTurn);
+  var wasClose = (CAST.commentary.status === 'playing') || (CAST.commentary.status === 'loading') || !!(CAST.current && CAST.current.isProxy && !CAST.current.isTurn);
   castTurnCancel();
   commentaryCancel();
   if (!wasClose) return;
-  CAST.queue = CAST.queue.filter(function(t){ return !(t.item && t.item.isProxy); });
+  CAST.queue = CAST.queue.filter(function(t){ return !((t && t.item && t.item.isProxy && !t.item.isTurn) || (t && t.pending && t.kind === 'close') || (t && t.cue === 'live')); });
   if (CAST.current && CAST.current.isProxy && !CAST.current.isTurn){
     if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} }
     CAST.current = null; CAST.playing = false;
@@ -2606,65 +2829,67 @@ function castCommentaryDrop(){
   }
 }
 
-/* 응답 검증 — ok · source!=template_only · 세그먼트 3개 모두 audio_b64 */
-function commentaryAccept(j){
+/* 응답 검증 — ok · source!=template_only · 세그먼트 3개 이상(3단 마무리) 모두 text·audio_b64 */
+function commentaryAccept(j, slot){
   if (!j || j.ok !== true) return false;
   if (!j.source || j.source === 'template_only') return false;
   var segs = j.segments;
-  if (!Array.isArray(segs) || segs.length !== 3) return false;
+  if (!Array.isArray(segs) || segs.length < 3 || segs.length > 6) return false;
   var c = CAST.commentary, items = [];
   for (var i=0;i<segs.length;i++){
     var s = segs[i];
     if (!s || typeof s !== 'object') return false;
     if (typeof s.text !== 'string' || !s.text.trim()) return false;
     if (typeof s.audio_b64 !== 'string' || !s.audio_b64) return false;
-    var spk = String(s.speaker || '').trim() || (i === 1 ? c.analyst : 'ari');
+    var isEnd = (i === 0 || i === segs.length - 1);
+    var spk = String(s.speaker || '').trim() || (isEnd ? 'ari' : c.analyst);
     var mime = (typeof s.mime === 'string' && /^audio\//i.test(s.mime)) ? s.mime : 'audio/mpeg';
     items.push({
       id: 'live_' + (i + 1), cue: 'live', kind: 'live', speaker: spk,
       text: s.text.trim(), file: '', lineIndex: i, isProxy: true,
       tempo: (typeof s.tempo === 'number' && isFinite(s.tempo) && s.tempo > 1) ? s.tempo : 1,
+      estMs: Math.max(1200, s.text.trim().length * 190),
       url: 'data:' + mime + ';base64,' + s.audio_b64
     });
   }
-  c.status = 'playing';
   c.lines = items.map(function(it){ return { speaker: it.speaker, text: it.text }; });
-  commentarySubtitleShow(c.lines);
-  var tasks = items.map(function(it){ return { cue: 'live', id: it.id, item: it, opts: {} }; });
+  if (j.meta && typeof j.meta === 'object') c.meta = j.meta;
+  var tasks = items.map(function(it){ return { cue: 'live', id: it.id, item: it, opts: {}, estMs: it.estMs }; });
   CAST.retryError = 0;
-  if (CAST.playing){ CAST.queue = tasks.slice(); return true; }
-  CAST.queue = tasks.slice(1);
-  return castPlayTask(tasks[0]);
+  var idx = slot ? CAST.queue.indexOf(slot) : -1;
+  if (idx >= 0){ slot.pending = false; Array.prototype.splice.apply(CAST.queue, [idx, 1].concat(tasks)); }
+  else { for (var k=0;k<tasks.length;k++) CAST.queue.push(tasks[k]); }
+  /* 자막·playing 상태는 첫 줄(live_1)이 실제로 재생을 시작할 때 castPlayTask 에서 켜진다(앞선 재생이 끝나야 이어서) */
+  castPump();
+  return true;
 }
 
 /* 실패·타임아웃·template_only·429 → 기존 로컬 0원 3단 마무리 팩으로 조용히 폴백 */
-function castFallbackLocal(seq){
+function castFallbackLocal(seq, slot){
   var c = CAST.commentary;
   if (seq != null && seq !== c.seq) return false;
   c.ctrl = null;
   c.status = 'fallback';
   commentarySubtitleHide();
-  return castCloseLocal();
+  if (!(CAST.playing && CAST.current && CAST.current.isTurn)){ CAST.turn.live = false; turnTickerHide(); }
+  return castCloseLocal(slot);
 }
-function castCloseLocal(){
+function castCloseLocal(slot){
   var tasks = castCloseTasks();
   if (!tasks.length){
-    var dt = { cue: 'done', opts: {} };
-    if (CAST.playing){ CAST.queue = [dt]; return true; }
-    CAST.retryError = 0;
-    return castPlayTask(dt);
+    tasks = [{ cue: 'done', opts: {}, estMs: 0 }];
   }
-  if (CAST.playing){ CAST.queue = tasks.slice(); return true; }
   CAST.retryError = 0;
-  CAST.queue = tasks.slice(1);
-  return castPlayTask(tasks[0]);
+  var idx = slot ? CAST.queue.indexOf(slot) : -1;
+  if (idx >= 0){ slot.pending = false; Array.prototype.splice.apply(CAST.queue, [idx, 1].concat(tasks)); }
+  else { for (var i=0;i<tasks.length;i++) CAST.queue.push(tasks[i]); }
+  castPump();
+  return true;
 }
 function castCommentaryStart(){
   var c = CAST.commentary;
   if (c.status === 'loading' || c.status === 'playing') return true;
-  /* 20턴 완료 — 진행 중인 턴 해설 요청/오디오/티커 정리 후 3단 마무리로 넘어간다 */
-  castTurnCancel();
-  /* 새 완료 이벤트 — 이전 요청·자막 정리 */
+  /* 새 완료 이벤트 — 이전 요청·자막 정리. 재생 중인 해설(20번째 픽 평가·브리지)은 끊지 않고 이 뒤에 이어 붙인다. */
   c.seq++;
   if (c.ctrl){ try { c.ctrl.abort(); } catch(e){} c.ctrl = null; }
   commentarySubtitleHide();
@@ -2676,18 +2901,19 @@ function castCommentaryStart(){
   c.analyst = payload.analyst;
   c.payload = payload;
   c.status = 'loading';
-  CAST.queue = [];
+  var slot = { pending: true, kind: 'close', cue: 'close', seq: seq, settled: false, id: 'close_q' + seq, ctrl: null, timer: null, estMs: 2600 };
+  CAST.queue.push(slot);
+  castTrimBacklog();
   var ctl = null;
   try { ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null; } catch(e){ ctl = null; }
-  c.ctrl = ctl;
-  var settled = false, to = null;
-  function settle(){ if (settled) return false; settled = true; if (to) clearTimeout(to); return seq === c.seq; }
-  to = setTimeout(function(){
-    if (settled) return;
-    settled = true;
+  c.ctrl = ctl; slot.ctrl = ctl;
+  function settle(){ if (slot.settled) return false; slot.settled = true; if (slot.timer){ clearTimeout(slot.timer); slot.timer = null; } return seq === c.seq; }
+  slot.timer = setTimeout(function(){
+    if (slot.settled) return; slot.settled = true; slot.timer = null;
     if (ctl){ try { ctl.abort(); } catch(e){} }
     if (seq !== c.seq) return;
-    castFallbackLocal(seq);
+    c.ctrl = null; slot.ctrl = null;
+    castFallbackLocal(seq, slot);
   }, commentaryTimeoutMs());
   try {
     fetch(commentaryEndpoint(), {
@@ -2701,16 +2927,15 @@ function castCommentaryStart(){
       return r.json();
     }).then(function(j){
       if (!settle()) return;
-      c.ctrl = null;
-      if (commentaryAccept(j)) return;
-      castFallbackLocal(seq);
+      c.ctrl = null; slot.ctrl = null;
+      if (!commentaryAccept(j, slot)) castFallbackLocal(seq, slot);
     }).catch(function(){
       if (!settle()) return;
-      c.ctrl = null;
-      castFallbackLocal(seq);
+      c.ctrl = null; slot.ctrl = null;
+      castFallbackLocal(seq, slot);
     });
   } catch(e){
-    if (settle()){ c.ctrl = null; castFallbackLocal(seq); }
+    if (settle()){ c.ctrl = null; slot.ctrl = null; castFallbackLocal(seq, slot); }
   }
   return true;
 }
@@ -2744,13 +2969,17 @@ function turnTickerHide(){
   var tx = $('#turnLiveTxt'); if (tx){ tx.textContent = ''; tx.removeAttribute('title'); }
   var sp = $('#turnLiveSpk'); if (sp){ sp.textContent = '해설'; sp.className = 'tl-spk'; }
 }
-/* 진행 중인 턴 해설 요청·오디오·티커 정리 */
+/* 진행 중인 턴 해설 요청·오디오·티커 정리 (+ 대기 중인 턴 자리표시 취소 — 다른 재생 항목은 유지) */
 function castTurnCancel(){
   var t = CAST.turn;
   t.seq++;
   if (t.ctrl){ try { t.ctrl.abort(); } catch(e){} t.ctrl = null; }
   if (t.timer){ clearTimeout(t.timer); t.timer = null; }
   t.status = 'idle'; t.text = ''; t.payload = null; t.live = false;
+  for (var i = CAST.queue.length - 1; i >= 0; i--){
+    var q = CAST.queue[i];
+    if (q && q.pending && q.kind === 'turn'){ castDropSlot(q); CAST.queue.splice(i, 1); }
+  }
   turnTickerHide();
   if (CAST.current && CAST.current.isTurn){
     if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} }
@@ -2795,8 +3024,6 @@ function turnPayload(target, id, tiBefore){
   var opp = side === 'blue' ? 'red' : 'blue';
   var champ = nameOf(id);
   var role = castRoleOf(id) || '';
-  var searchSide = kind === 'ban' ? opp : side;     /* 밴은 상대 팀 선수, 픽은 자기 팀 선수의 모스트·시그니처에서 찾는다 */
-  var m = rosterMatch(searchSide, champ);
   var payload = {
     mode: 'turn',
     action: kind,
@@ -2814,85 +3041,131 @@ function turnPayload(target, id, tiBefore){
     allyPicks: turnContextList(side, 'pick', tiBefore),
     enemyPicks: turnContextList(opp, 'pick', tiBefore),
     allyBans: turnContextList(side, 'ban', tiBefore),
-    enemyBans: turnContextList(opp, 'ban', tiBefore)
+    enemyBans: turnContextList(opp, 'ban', tiBefore),
+    turnId: '',
+    seq: CAST.turn.seq
   };
-  if (m){
-    payload.playerName = String(m.name || '').slice(0, 20);
-    payload.isSignature = (m.champIdx === 0);
+  /* [선수 호명 100%] 픽 턴 — 모스트 5개 매칭 여부와 무관하게 그 픽 슬롯(포지션)의 로스터 선수를 보낸다.
+     미배치 슬롯이면 기존 모스트 매칭으로 보완. 밴 턴은 기존처럼 상대 로스터 모스트 매칭. */
+  var entry = null, champIdx = -1;
+  if (kind === 'pick'){
+    var re = (S.roster[side] && S.roster[side][target.idx]) || null;
+    if (re && re.name){
+      entry = re;
+      var cs = re.champs || [];
+      champIdx = cs.map(normChampKey).indexOf(normChampKey(champ));
+      if (champIdx < 0) champIdx = -1;
+    } else {
+      var mp = rosterMatch(side, champ);
+      if (mp){ entry = { name: mp.name, champs: mp.champs }; champIdx = mp.champIdx; }
+    }
+  } else {
+    var mb = rosterMatch(opp, champ);
+    if (mb){ entry = { name: mb.name, champs: mb.champs }; champIdx = mb.champIdx; }
+  }
+  if (entry && entry.name){
+    var champs = entry.champs || [];
     var used = rosterUsedNames();
     var rem = 0;
-    for (var j=0;j<m.champs.length;j++){ if (!used[normChampKey(m.champs[j])]) rem++; }
+    for (var j=0;j<champs.length;j++){ if (!used[normChampKey(champs[j])]) rem++; }
+    payload.playerName = String(entry.name || '').slice(0, 20);
+    payload.isSignature = (champIdx === 0);
     payload.remainingMost = Math.max(0, Math.min(99, rem));
     payload.mostRole = String(CAST_ROLE_KO[role] || '').slice(0, 20);
   }
+  payload.turnId = 't' + pad2(payload.turnNumber) + '-' + kind + '-' + normChampKey(id).slice(0, 24) + '-' + CAST.turn.seq;
   return payload;
 }
-function castTurnAccept(j, seq){
-  var t = CAST.turn;
-  if (seq != null && seq !== t.seq) return false;
-  if (!j || j.ok !== true) return false;
-  if (!j.source || j.source === 'template_only') return false;
+/* 응답 → 재생 항목(1세그먼트) — 실패·template_only 이면 null(→ 로컬 폴백) */
+function castTurnItem(j, slot){
+  if (!j || j.ok !== true) return null;
+  if (!j.source || j.source === 'template_only') return null;
   var segs = j.segments;
-  if (!Array.isArray(segs) || segs.length < 1) return false;
+  if (!Array.isArray(segs) || segs.length < 1) return null;
   var s = segs[0];
-  if (!s || typeof s !== 'object') return false;
-  if (typeof s.text !== 'string' || !s.text.trim()) return false;
-  if (typeof s.audio_b64 !== 'string' || !s.audio_b64) return false;
-  var spk = String(s.speaker || '').trim() || t.speaker || 'hee';
+  if (!s || typeof s !== 'object') return null;
+  if (typeof s.text !== 'string' || !s.text.trim()) return null;
+  if (typeof s.audio_b64 !== 'string' || !s.audio_b64) return null;
+  var spk = String(s.speaker || '').trim() || (slot.payload && slot.payload.speaker) || 'hee';
   var mime = (typeof s.mime === 'string' && /^audio\//i.test(s.mime)) ? s.mime : 'audio/mpeg';
   var item = {
-    id: 'turn_live_1', cue: 'turn', kind: 'turn', speaker: spk, text: s.text.trim(), file: '',
+    id: 'turn_live_' + (slot.seq || 1), cue: 'turn', kind: 'turn', speaker: spk, text: s.text.trim(), file: '',
     tempo: (typeof s.tempo === 'number' && isFinite(s.tempo) && s.tempo > 1) ? s.tempo : 1,
     isProxy: true, isTurn: true, url: 'data:' + mime + ';base64,' + s.audio_b64
   };
-  t.status = 'playing'; t.speaker = spk; t.text = item.text; t.live = true;
-  turnTickerShow(spk, item.text, true);
-  CAST.queue = []; CAST.retryError = 0;
-  return castPlayTask({ cue: 'turn', id: item.id, item: item, opts: {}, bridgeCue: t.bridge || '' });
+  /* 봇 큐잉 메타 — id · turnId · seq · isFinalPick · then · queue · durationMs · estMs */
+  var mt = (j.meta && typeof j.meta === 'object') ? j.meta : {};
+  item.meta = mt;
+  item.serverId = String(mt.id || '');
+  item.isFinalPick = !!mt.isFinalPick || !!(slot.payload && slot.payload.turnNumber >= 20 && slot.payload.action === 'pick');
+  item.then = String(mt.then || '');
+  item.estMs = (+mt.durationMs > 0) ? (+mt.durationMs / 1.05) : ((+mt.estMs > 0) ? +mt.estMs : Math.max(1200, item.text.length * 190));
+  return item;
 }
-function castTurnFallback(seq, target, id, tiBefore){
+/* 자리표시를 실제 재생 항목으로 바꾸고 이어 재생 — 응답이 늦으면 로컬 127팩 폴백으로 같은 자리에서 재생 */
+function castTurnResolve(slot, item){
+  var idx = CAST.queue.indexOf(slot);
+  slot.pending = false;
+  slot.ctrl = null;
+  if (slot.timer){ clearTimeout(slot.timer); slot.timer = null; }
+  if (idx < 0) return false;                        /* 이미 취소·건너뜀 — 늦게 온 응답은 버린다 */
+  var tasks = [];
+  if (item){
+    tasks.push({ cue: 'turn', id: item.id, item: item, opts: {}, estMs: item.estMs || 0 });
+  } else {
+    tasks.push({ cue: castCueForPlace(slot.target, slot.tiBefore), opts: { side: slot.target.side, champId: slot.champId, champName: nameOf(slot.champId) } });
+  }
+  if (slot.bridge){
+    var bts = castBridgeTasks(slot.bridge);
+    for (var i=0;i<bts.length;i++) tasks.push(bts[i]);
+  }
+  Array.prototype.splice.apply(CAST.queue, [idx, 1].concat(tasks));
+  castTrimBacklog();                                /* 페이즈 브리지까지 붙여 대기열이 상한을 넘으면 오래된 대기 턴부터 덜어 낸다 */
+  var t = CAST.turn;
+  if (!item){
+    /* 로컬 폴백 — 지금 다른 턴이 재생 중이 아니고 이 요청이 최신일 때만 상태·티커를 폴백으로 */
+    var playingTurn = !!(CAST.playing && CAST.current && CAST.current.isTurn);
+    if (slot.seq === t.seq && !playingTurn){ t.status = 'fallback'; t.text = ''; t.live = false; turnTickerHide(); }
+  }
+  castPump();
+  return true;
+}
+function castTurnFallback(seq, slot){
   var t = CAST.turn;
   if (seq != null && seq !== t.seq) return false;
-  t.ctrl = null; t.status = 'fallback'; t.text = ''; t.live = false;
   if (t.timer){ clearTimeout(t.timer); t.timer = null; }
-  turnTickerHide();
-  /* 기존 127개 로컬 해설 팩으로 즉시 폴백 (페이즈 브리지는 그대로 뒤에 큐잉) */
-  return castSay(castCueForPlace(target, tiBefore), { side: target.side, champId: id, champName: nameOf(id), bridgeCue: t.bridge || '' });
+  t.ctrl = null;
+  return castTurnResolve(slot, null);
 }
 function castTurnSay(target, id, tiBefore){
   if (!CAST.on || !target || !draftLive()) return false;
   var t = CAST.turn, c = CAST.commentary;
-  /* 새 턴 — 이전 턴 요청 취소 · 재생 중이던 턴 해설 정지 */
-  t.seq++;
-  if (t.ctrl){ try { t.ctrl.abort(); } catch(e){} t.ctrl = null; }
-  if (t.timer){ clearTimeout(t.timer); t.timer = null; }
-  castIdleCancel();
-  t.bridge = castBridgeCueForTurn(tiBefore);
-  /* 새 밴/픽 확정 — 재생 중이던 턴 해설·부스 잡담·호버·로컬 멘트는 끊고 새 턴으로 넘어간다 (프록시 3단 마무리는 유지) */
-  if (CAST.current && (CAST.current.isTurn || !CAST.current.isProxy || castIsBoothCue(CAST.current.cue))){
-    if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} }
-    CAST.current = null; CAST.playing = false; CAST.queue = [];
-    CAST.armedTask = null; CAST.armed = false; CAST.blocked = false;
-    bgmDuck(1); syncCastUI();
-  }
   if (c.status === 'loading' || c.status === 'playing') return false;   /* 3단 마무리 진행 중이면 턴 해설 생략 */
-  CAST.queue = [];
+  if (nobanPending(curSet())) return false;
+  castIdleCancel();
+  castCutBoothNow();                                /* 클릭 호버·잡담만 끊고, 재생 중인 턴 해설·브리지는 그대로 이어 간다 */
+  t.seq++;
+  t.bridge = castBridgeCueForTurn(tiBefore);
+  var seq = t.seq;
   var payload = null;
   try { payload = turnPayload(target, id, tiBefore); } catch(e){ payload = null; }
-  var seq = t.seq;
-  if (!payload || typeof fetch !== 'function') return castTurnFallback(null, target, id, tiBefore);
-  t.payload = payload; t.speaker = payload.speaker; t.status = 'loading'; t.text = ''; t.live = false;
-  turnTickerLive(false);
+  /* 대기열에 자리표시를 넣는다 — 재생 중인 해설은 끊지 않고 뒤에 이어 붙인다 */
+  var slot = { pending: true, kind: 'turn', cue: 'turn', seq: seq, target: target, champId: id, tiBefore: tiBefore, bridge: t.bridge || '',
+               payload: payload, estMs: (+(payload && payload.estMs) || 2400), ctrl: null, timer: null, settled: false, id: 'turn_q' + seq };
+  CAST.queue.push(slot);
+  castTrimBacklog();
+  if (slot.dropped) return true;                    /* 너무 밀려서 오래된 대기 턴을 건너뛰었음 */
+  if (payload){ t.payload = payload; t.speaker = payload.speaker; }
+  if (!CAST.playing && !(CAST.current && CAST.current.isTurn)){ t.status = 'loading'; t.text = ''; t.live = false; turnTickerLive(false); }
+  if (!payload || typeof fetch !== 'function'){ castTurnResolve(slot, null); return true; }
   var ctl = null;
   try { ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null; } catch(e){ ctl = null; }
-  t.ctrl = ctl;
-  var settled = false;
-  function settle(){ if (settled) return false; settled = true; if (t.timer){ clearTimeout(t.timer); t.timer = null; } return seq === t.seq; }
-  t.timer = setTimeout(function(){
-    if (settled) return; settled = true; t.timer = null;
+  slot.ctrl = ctl;
+  slot.timer = setTimeout(function(){
+    if (slot.settled) return;
+    slot.settled = true; slot.timer = null;
     if (ctl){ try { ctl.abort(); } catch(e){} }
-    if (seq !== t.seq) return;
-    castTurnFallback(seq, target, id, tiBefore);
+    castTurnResolve(slot, null);
   }, turnTimeoutMs());
   try {
     fetch(commentaryEndpoint(), {
@@ -2905,16 +3178,17 @@ function castTurnSay(target, id, tiBefore){
       if (!r || !r.ok) throw new Error('http ' + (r ? r.status : 0));
       return r.json();
     }).then(function(j){
-      if (!settle()) return;
-      t.ctrl = null;
-      if (!castTurnAccept(j, seq)) castTurnFallback(seq, target, id, tiBefore);
+      if (slot.settled) return;
+      slot.settled = true;
+      var item = castTurnItem(j, slot);
+      castTurnResolve(slot, item);
     }).catch(function(){
-      if (!settle()) return;
-      t.ctrl = null;
-      castTurnFallback(seq, target, id, tiBefore);
+      if (slot.settled) return;
+      slot.settled = true;
+      castTurnResolve(slot, null);
     });
   } catch(e){
-    if (settle()){ t.ctrl = null; castTurnFallback(seq, target, id, tiBefore); }
+    if (!slot.settled){ slot.settled = true; castTurnResolve(slot, null); }
   }
   return true;
 }
@@ -3005,6 +3279,7 @@ function castOnEnable(){
   if (!draftLive()) return false;                           /* 로비·방 생성 전·온라인 방 시작 전 — 첫 멘트 보류 */
   if (isComplete()){ castSay('done'); return; }
   if (S.free){ castSay('open'); return; }
+  if (nobanPending(curSet())){ castSay('open'); return; }   /* 노밴 카드 공개 단계 — 밴픽 시작 멘트 */
   if (isPristine()){ castSay('open'); return; }
   castSay(castCueForTurn(nextTurnIndex()));
 }
@@ -3055,6 +3330,7 @@ function emptySet(){
     bans:{ blue:[null,null,null,null,null], red:[null,null,null,null,null] },
     skips: emptySkips(),
     rand: emptyRand(),                 /* 랜덤픽 강제 확정 표시(픽 인덱스별) — 기본 false, 구버전 해시에도 하위 호환 */
+    noban:{ blue:null, red:null },     /* 클랜 규칙 노밴룰 — 팀별 선언: null 미선언 · true 노밴 사용 · false 노밴 X */
     lane:{ blue:[0,1,2,3,4], red:[0,1,2,3,4] },
     lock:{ blue:false, red:false },
     winner:null
@@ -3062,6 +3338,7 @@ function emptySet(){
 }
 var S = {
   mode:'normal', bo:1, cur:0, free:false,
+  noban:false,                       /* 클랜 로컬규칙 '노밴룰' — 켠 판은 밴픽 전에 블루→레드 노밴 카드 공개 */
   teams:{ blue:{name:'블루팀', score:0}, red:{name:'레드팀', score:0} },
   roster: emptyRoster(),
   sets:[emptySet()],
@@ -3338,8 +3615,127 @@ function fillChampDatalist(){
   var dl = $('#rosterChampList'); if (!dl) return;
   dl.innerHTML = CHAMPS.map(function(c){ return '<option value="' + esc(c.name) + '"></option>'; }).join('');
 }
+/* ══════════════════ 디스코드 기준 주포지션·부포지션·내부티어 명단 (/positions · /tiers) ══════════════════
+   · 로스터에 명단을 올리면 디스코드 기준 주포지션으로 자동 우선 배치하고, 같은 주포지션이 겹치면 내부티어가 높은 사람을 우선한다.
+   · 부포지션은 빈 칸을 채울 때만 쓰고, 남는 인원은 나머지 빈 칸 순서대로 채운다.
+   · 봇 API 가 없으면 data/auctions.json 의 주포지션·솔랭 티어로 대신한다. */
+var ROSTER_DIR = { loaded:false, loading:false, ok:false, tiers:{}, mains:{}, subs:{} };
+function rosterDirKey(s){ return String(s == null ? '' : s).toLowerCase().replace(/#.*$/, '').replace(/\s+/g, '').trim(); }
+function rosterPosIdx(p){
+  var s = String(p == null ? '' : p).trim().toLowerCase();
+  if (!s) return -1;
+  if (s.charAt(0) === '탑' || s === 'top') return 0;
+  if (s.charAt(0) === '정' || s === 'jgl' || s === 'jungle') return 1;
+  if (s.indexOf('미드') === 0 || s === 'mid') return 2;
+  if (s.indexOf('원') === 0 || s.indexOf('바텀') === 0 || s === 'adc' || s === 'ad') return 3;
+  if (s.indexOf('서') === 0 || s === 'sup' || s === 'support') return 4;
+  return -1;
+}
+function rosterDirLoad(){
+  if (ROSTER_DIR.loaded || ROSTER_DIR.loading || typeof fetch !== 'function') return Promise.resolve(ROSTER_DIR.ok);
+  ROSTER_DIR.loading = true;
+  function getJ(path){
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var to = setTimeout(function(){ if (ctl) try{ ctl.abort(); }catch(e){} }, 4500);
+    return fetch(bpApiBase() + path, ctl ? { signal: ctl.signal, cache:'no-store' } : { cache:'no-store' }).then(function(r){
+      if (!r || !r.ok) throw new Error('http');
+      return r.json();
+    }).then(function(j){ clearTimeout(to); return j; }).catch(function(){ clearTimeout(to); return null; });
+  }
+  return Promise.all([getJ('/tiers'), getJ('/positions')]).then(function(arr){
+    var tj = arr[0], pj = arr[1], ok = false;
+    var te = (tj && Array.isArray(tj.entries)) ? tj.entries : null;
+    if (te){
+      te.forEach(function(e){
+        if (!e) return;
+        var t = String(e.tier || '').trim(); if (!t) return;
+        [e.name, e.riot].forEach(function(n){ var k = rosterDirKey(n); if (k && !ROSTER_DIR.tiers[k]) ROSTER_DIR.tiers[k] = t; });
+      });
+      ok = true;
+    }
+    var pe = (pj && Array.isArray(pj.entries)) ? pj.entries : null;
+    if (pe){
+      pe.forEach(function(e){
+        if (!e) return;
+        var mi = rosterPosIdx(e.main);
+        var subIdx = String(e.subs || '').split(/[\/,··\s]+/).map(rosterPosIdx).filter(function(x){ return x >= 0; });
+        [e.name, e.riot].forEach(function(n){
+          var k = rosterDirKey(n); if (!k) return;
+          if (mi >= 0 && ROSTER_DIR.mains[k] == null) ROSTER_DIR.mains[k] = mi;
+          if (subIdx.length && !ROSTER_DIR.subs[k]) ROSTER_DIR.subs[k] = subIdx;
+        });
+      });
+      ok = true;
+    }
+    ROSTER_DIR.ok = ok; ROSTER_DIR.loaded = true; ROSTER_DIR.loading = false;
+    return ok;
+  });
+}
+function rosterMainIdx(name, rec){
+  var k = rosterDirKey(name);
+  if (k && ROSTER_DIR.mains[k] != null) return ROSTER_DIR.mains[k];
+  if (rec && rec.pos){ var pi = rosterPosIdx(rec.pos); if (pi >= 0) return pi; }
+  return -1;
+}
+function rosterSubIdx(name){
+  var k = rosterDirKey(name);
+  return (k && Array.isArray(ROSTER_DIR.subs[k])) ? ROSTER_DIR.subs[k].slice() : [];
+}
+function rosterTierScore(name){
+  var k = rosterDirKey(name);
+  var t = (k && ROSTER_DIR.tiers[k]) || '';
+  var m = /^([1-5])\s*([上中下])/.exec(t);
+  if (m){ var sub = ({'上':3,'中':2,'下':1})[m[2]] || 1; return 100 + (5 - (+m[1])) * 10 + sub; }   /* 1上 이 가장 높음 */
+  var rec = clanLookup(name);
+  var solo = String((rec && rec.tier) || '').trim();
+  var map = { '마스터':80, '다이아몬드':70, '에메랄드':60, '플래티넘':50, '다이아몬드4':70, '골드':40, '실버':30, '브론즈':20, '아이언':10, '언랭':0, '':0 };
+  for (var key in map){ if (solo && solo.indexOf(key) === 0){ return map[key]; } }
+  return 0;
+}
+/* 명단을 디스코드 기준 주포지션으로 자동 우선 배치 — 중복 주포지션은 내부티어 높은 사람이 먼저, 남는 인원은 부포지션→빈 칸 순 */
+function rosterAutoAssign(side, names){
+  if (side !== 'blue' && side !== 'red') side = 'blue';
+  var pool = [], seen = {};
+  (names || []).forEach(function(nm){
+    var s = (typeof nm === 'string') ? nm : dcMemberName(nm);
+    s = String(s || '').trim().slice(0, 20);
+    if (!s) return;
+    var rec = clanLookup(s);
+    var useName = rec ? rec.name : s;
+    var nk = normNick(useName);
+    if (seen[nk]) return;
+    seen[nk] = 1;
+    pool.push({ name:useName, rec:rec, main:rosterMainIdx(useName, rec), subs:rosterSubIdx(useName), score:rosterTierScore(useName), order:pool.length, done:false });
+  });
+  var placed = [null, null, null, null, null];
+  function byTier(a, b){ return (b.score - a.score) || (a.order - b.order); }
+  /* 1) 주포지션별 — 같은 포지션에 여럿이면 내부티어 높은 사람을 우선 배치 */
+  for (var p=0; p<5; p++){
+    var cands = pool.filter(function(x){ return !x.done && x.main === p; }).sort(byTier);
+    if (cands.length){ placed[p] = cands[0]; cands[0].done = true; }
+  }
+  /* 2) 남는 인원 — 부포지션의 빈 칸 우선, 없으면 남은 빈 칸 순서대로 */
+  var rest = pool.filter(function(x){ return !x.done; }).sort(byTier);
+  rest.forEach(function(x){
+    var dest = -1, k;
+    for (k=0; k<x.subs.length; k++){ var si = x.subs[k]; if (si >= 0 && si < 5 && !placed[si]){ dest = si; break; } }
+    if (dest < 0){ for (k=0; k<5; k++){ if (!placed[k]){ dest = k; break; } } }
+    if (dest < 0) return;
+    placed[dest] = x; x.done = true;
+  });
+  S.roster[side] = [null, null, null, null, null];
+  var n = 0;
+  for (var i=0; i<5; i++){
+    var e = placed[i]; if (!e) continue;
+    var champs = playerRoster(e.name);
+    setRosterSlot(side, i, e.name, champs || []);
+    n++;
+  }
+  return { filled:n, slots:S.roster[side].map(function(x){ return x ? x.name : null; }), dir:ROSTER_DIR.loaded && ROSTER_DIR.ok, tiers:ROSTER_DIR.tiers };
+}
+
 /* ══════════════════ 디스코드 음성채널 → 로스터 한 번에 채우기 ══════════════════ */
-var DC = { loading:false, loaded:false, error:false, channels:[] };
+var DC = { loading:false, loaded:false, error:false, channels:[], auto:true };
 function dcCleanName(nm){ return String(nm || '').replace(/\s*[/／]\s*\d{2,4}\s*$/, '').trim(); }
 function dcMemberName(m){
   var nm = String((m && m.cleanName) || dcCleanName(m && m.name) || (m && m.name) || '').trim().slice(0, 20);
@@ -3363,17 +3759,21 @@ function dcFillList(side, list, startIdx){
 function dcFill(side, chanIdx, which){
   var ch = (DC.channels || [])[chanIdx]; if (!ch) return;
   var ms = (ch.members || []).map(dcMemberName).filter(Boolean);
-  var n = 0;
-  if (which === 'blue') n = dcFillList('blue', ms, 0);
-  else if (which === 'red') n = dcFillList('red', ms, 0);
-  else {
-    var a = Math.min(5, ms.length);
-    n += dcFillList('blue', ms.slice(0, a), 0);
-    n += dcFillList('red', ms.slice(a, a + 5), 0);
+  function run(){
+    var n = 0;
+    if (which === 'blue') n = rosterAutoAssign('blue', ms).filled;
+    else if (which === 'red') n = rosterAutoAssign('red', ms).filled;
+    else {
+      var a = Math.min(5, ms.length);
+      n += rosterAutoAssign('blue', ms.slice(0, a)).filled;
+      n += rosterAutoAssign('red', ms.slice(a, a + 5)).filled;
+    }
+    rosterSyncInputs(); renderAll();
+    var st = $('#rosterStatus'); if (st) st.textContent = '디스코드 방에서 ' + n + '명을 로스터로 채웠습니다 (주포지션 자동 배치 · 중복 포지션은 내부티어 순 · 모스트 자동 연동)';
+    toast('디스코드 방에서 ' + n + '명을 주포지션대로 채웠습니다');
   }
-  rosterSyncInputs(); renderAll();
-  var st = $('#rosterStatus'); if (st) st.textContent = '디스코드 방에서 ' + n + '명을 로스터로 채웠습니다 (모스트·주포지션 자동 연동)';
-  toast('디스코드 방에서 ' + n + '명을 채웠습니다');
+  if (!ROSTER_DIR.loaded && typeof fetch === 'function' && bpApiBase()){ rosterDirLoad().then(run, run); }
+  else run();
 }
 function dcFindClan(m){
   var rec = clanLookup(dcMemberName(m));
@@ -3381,9 +3781,10 @@ function dcFindClan(m){
 }
 function renderDcPanel(){
   var pnl = $('#dcPanel'); if (!pnl) return;
+  if (!DC.loading && !DC.loaded && !DC.error && !(DC.channels || []).length){ pnl.hidden = true; return; }   /* 아직 부르기 전 — 기본 ON 이라 열자마자 불러온다 */
   pnl.hidden = false;
-  var msg = DC.loading ? '불러오는 중…' : (DC.error ? '음성채널을 불러오지 못했어요 (잠시 후 다시 시도)' : (DC.channels.length ? (DC.channels.length + '개 음성채널 — 채널을 골라 한 번에 채우세요') : '지금 접속 중인 디스코드 음성채널이 없어요'));
-  var html = '<div class="dc-head"><span class="cap">DISCORD VOICE</span><span class="dc-msg" id="dcMsg">' + esc(msg) + '</span>'
+  var msg = DC.loading ? '불러오는 중…' : (DC.error ? '음성채널을 불러오지 못했어요 (잠시 후 다시 시도)' : (DC.channels.length ? (DC.channels.length + '개 음성채널 · 주포지션·내부티어 자동 배치 — 채널을 골라 한 번에 채우세요') : '지금 접속 중인 디스코드 음성채널이 없어요'));
+  var html = '<div class="dc-head"><span class="cap">DISCORD VOICE · 기본 ON</span><span class="dc-msg" id="dcMsg">' + esc(msg) + '</span>'
     + '<button type="button" class="btn sm" id="dcRefreshBtn"' + (DC.loading ? ' disabled' : '') + '>' + (DC.loading ? '불러오는 중…' : '새로고침') + '</button></div>';
   if (!DC.loading && !DC.error && DC.channels.length){
     html += DC.channels.map(function(ch, ci){
@@ -3489,6 +3890,12 @@ function openRoster(){
   fillClanDatalist();
   var el = $('#rosterModal'); if (!el) return;
   el.hidden = false; el.setAttribute('aria-hidden', 'false');
+  /* 디스코드 방 기준 로스터 불러오기 — 기본값 ON: 모달을 열면 바로 음성채널 명단을 불러와 패널을 펼친다 */
+  var dcb = $('#rosterDcBtn');
+  if (dcb){ dcb.setAttribute('aria-pressed', 'true'); dcb.classList.add('on'); }
+  rosterDirLoad();
+  if (DC.auto) loadVoiceChannels();
+  renderDcPanel();
   rosterSyncInputs();
 }
 function closeRoster(){
@@ -3532,8 +3939,114 @@ function nextTurnIndex(){
   }
   return -1;
 }
+/* ══════════════════ 클랜 로컬규칙 '노밴룰' — 밴픽 최초 노밴 카드 공개 ══════════════════
+   · 블루팀이 먼저 노밴 카드를 공개 → 레드팀이 그걸 보고 나서 공개 → 두 팀 공개가 끝나면 밴픽 시작.
+   · 노밴을 사용한 팀은 이번 세트 1페이즈 밴 3개를 자동으로 건너뛴다(2페이즈 밴은 그대로).
+   · 다전제에서 직전 세트에 노밴을 사용한 팀은 다음 세트에 연속으로 노밴을 사용할 수 없다(시리즈 초기화 시 리셋). */
+function nobanDecl(st){ return (st && st.noban && typeof st.noban === 'object') ? st.noban : { blue:null, red:null }; }
+function nobanTurnSide(st){
+  if (!S.noban || S.free) return '';
+  var d = nobanDecl(st || curSet());
+  if (d.blue === null || d.blue === undefined) return 'blue';
+  if (d.red === null || d.red === undefined) return 'red';
+  return '';
+}
+function nobanPending(st){ return !!nobanTurnSide(st); }
+function nobanPrevUsed(side){
+  if (S.cur <= 0) return false;
+  var p = S.sets[S.cur - 1];
+  return !!(p && p.noban && p.noban[side] === true);
+}
+function nobanBlockedUse(side){ return nobanPrevUsed(side); }
+function applyNobanSkips(st){
+  if (!S.noban || !st) return 0;
+  var d = nobanDecl(st), n = 0;
+  if (!st.skips) st.skips = emptySkips();
+  ['blue','red'].forEach(function(side){
+    if (d[side] === true){
+      for (var i=0;i<3;i++){ if (!st.bans[side][i] && !st.skips[side][i]){ st.skips[side][i] = true; n++; } }
+    }
+  });
+  return n;
+}
+function nobanCanClick(side){
+  if (!NET.code) return true;
+  if (NET.role === 'watch' || !NET.role) return false;
+  if (NET.role === 'host') return true;
+  return NET.role === side;
+}
+function declareNoban(side, use){
+  side = (side === 'red') ? 'red' : 'blue';
+  if (!S.noban) return false;
+  var st = curSet();
+  if (nobanTurnSide(st) !== side) return false;
+  if (NET.code && !nobanCanClick(side)){
+    if (netReadOnly()) toast('관전 모드입니다 — 보기만 가능합니다');
+    else toast(sideLabel(side) + ' 팀장이 선택합니다');
+    return false;
+  }
+  if (use && nobanBlockedUse(side)){
+    toast('직전 세트에서 노밴을 사용했습니다 — 이번 세트는 연속 사용 불가');
+    return false;
+  }
+  if (!st.noban) st.noban = { blue:null, red:null };
+  st.noban[side] = !!use;
+  sfx('click');
+  var card = document.getElementById('nbCard' + (side === 'blue' ? 'Blue' : 'Red'));
+  if (card){ card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop'); }
+  renderAll();
+  var done = (nobanTurnSide(st) === '');
+  if (!done){
+    toast(sideLabel(side) + (use ? ' 노밴 사용 공개 — 이제 레드팀이 선택합니다' : ' 노밴 X 공개 — 이제 레드팀이 선택합니다'));
+    return true;
+  }
+  applyNobanSkips(st);
+  hist = []; S.sel = null; S.pending = null;
+  if (!S.free) timerReset(timer.on && !isComplete());
+  renderAll();
+  var msgs = [];
+  if (st.noban.blue === true) msgs.push(sideLabel('blue') + ' 노밴 사용');
+  if (st.noban.red === true) msgs.push(sideLabel('red') + ' 노밴 사용');
+  toast(msgs.length ? (msgs.join(' · ') + ' — 해당 팀은 1페이즈 밴을 건너뜁니다') : '양 팀 노밴 X — 그대로 밴픽을 시작합니다');
+  castSay('open');
+  return true;
+}
+function renderNoban(){
+  var bar = $('#nobanBar'); if (!bar) return;
+  var st = curSet();
+  var pend = nobanPending(st) && !isComplete();
+  bar.hidden = !pend;
+  var app = $('#app'); if (app) app.setAttribute('data-noban', pend ? 'declare' : '');
+  if (!pend) return;
+  var d = nobanDecl(st), turn = nobanTurnSide(st);
+  function card(sel, side, val){
+    var el = $(sel); if (!el) return;
+    var stt = (val === true) ? 'used' : (val === false ? 'no' : 'wait');
+    var nmEl = $('#nb' + (side === 'blue' ? 'Blue' : 'Red') + 'Name'); if (nmEl) nmEl.textContent = sideLabel(side);
+    var decl = $('#nb' + (side === 'blue' ? 'Blue' : 'Red') + 'Decl'), sub = $('#nb' + (side === 'blue' ? 'Blue' : 'Red') + 'Sub');
+    el.setAttribute('data-state', stt);
+    if (decl) decl.textContent = (val === true) ? '노밴 사용' : (val === false ? '노밴 사용 안 함 (X)' : '?');
+    if (sub) sub.textContent = (val === true) ? '1페이즈 밴 없음' : (val === false ? '노밴 X' : (side === 'red' && d.blue !== null && d.blue !== undefined ? '블루 공개 완료 · 선택 대기' : '공개 전'));
+  }
+  card('#nbCardBlue', 'blue', d.blue);
+  card('#nbCardRed', 'red', d.red);
+  var useBtn = $('#nbUseBtn'), noBtn = $('#nbNoBtn'), step = $('#nbStep'), hint = $('#nbHint');
+  var can = (turn === 'blue' || turn === 'red') && nobanCanClick(turn);
+  var blocked = (turn === 'blue' || turn === 'red') && nobanBlockedUse(turn);
+  if (useBtn){ useBtn.disabled = !can || !!blocked; useBtn.textContent = blocked ? '노밴 사용 불가 · 직전 세트 사용' : '노밴 사용'; useBtn.setAttribute('data-side', turn || ''); }
+  if (noBtn){ noBtn.disabled = !can; noBtn.setAttribute('data-side', turn || ''); }
+  if (step) step.textContent = turn === 'blue' ? '1단계 · 블루팀이 먼저 노밴 카드를 공개합니다' : '2단계 · 블루팀 공개를 확인한 레드팀이 노밴 카드를 공개합니다';
+  if (hint){
+    var txt = '';
+    if (NET.code && !can) txt = netReadOnly() ? '관전 중 — 팀장만 선택할 수 있습니다' : ((turn === 'red' ? '레드팀' : '블루팀') + ' 팀장이 선택합니다');
+    else if (blocked) txt = (turn === 'red' ? '레드팀' : '블루팀') + '는 직전 세트에 노밴을 사용해 연속 사용 불가 — 노밴 X만 고를 수 있습니다';
+    hint.textContent = txt;
+  }
+}
+
 function currentTurn(){
   if (S.free || isComplete()) return null;
+  if (nobanPending(curSet())) return null;   /* 노밴 카드 공개 단계 — 밴/픽 턴 없음(확정 바·선택 표시 숨김) */
   var ti = nextTurnIndex();
   return ti >= 0 ? { ti: ti, t: SEQ[ti] } : null;
 }
@@ -3678,6 +4191,7 @@ function randomPickPool(){
 }
 function onTurnTimeout(){
   if (S.free || isComplete()) return;
+  if (nobanTurnSide(curSet())) return;
   if (typeof NET !== 'undefined' && NET && NET.code && !netCanAct()) return;
   var ti = nextTurnIndex();
   if (ti < 0) return;
@@ -3775,7 +4289,7 @@ function isPristine(){
   var st = S.sets[0];
   var anyFill = [].concat(st.picks.blue, st.picks.red, st.bans.blue, st.bans.red).some(Boolean);
   var anySkip = st.skips.blue.some(Boolean) || st.skips.red.some(Boolean);
-  return S.cur === 0 && S.sets.length === 1 && !anyFill && !anySkip && !st.winner && S.mode === 'normal' && S.bo === 1 && !S.free
+  return S.cur === 0 && S.sets.length === 1 && !anyFill && !anySkip && !st.winner && S.mode === 'normal' && S.bo === 1 && !S.free && !S.noban
     && S.teams.blue.score === 0 && S.teams.red.score === 0
     && S.teams.blue.name === '블루팀' && S.teams.red.name === '레드팀'
     && !rosterHasAny();
@@ -3802,6 +4316,10 @@ function encodeState(){
         b:[st.bans.blue.map(function(x){ return x || ''; }), st.bans.red.map(function(x){ return x || ''; })],
         w: st.winner || ''
       };
+      var nd = nobanDecl(st);
+      if (nd.blue !== null && nd.blue !== undefined || nd.red !== null && nd.red !== undefined){
+        o.nb = [((nd.blue === null || nd.blue === undefined) ? '' : (nd.blue ? 1 : 0)), ((nd.red === null || nd.red === undefined) ? '' : (nd.red ? 1 : 0))];
+      }
       if (st.skips.blue.some(Boolean) || st.skips.red.some(Boolean)){
         o.k = [st.skips.blue.map(function(x){ return x ? 1 : 0; }), st.skips.red.map(function(x){ return x ? 1 : 0; })];
       }
@@ -3824,6 +4342,7 @@ function encodeState(){
       });
     });
   }
+  if (S.noban) payload.nb = 1;   /* 클랜 로컬규칙 '노밴룰' ON */
   return b64enc(JSON.stringify(payload));
 }
 function decodeState(enc){
@@ -3871,6 +4390,12 @@ function decodeState(enc){
         for (var q=0;q<5;q++){ if (rr[q] && set.picks[side][q]) set.rand[side][q] = true; }
       });
     }
+    if (Array.isArray(st.nb)){
+      ['blue','red'].forEach(function(side, si){
+        var v = st.nb[si];
+        set.noban[side] = (v === 1 || v === true) ? true : ((v === 0 || v === false) ? false : null);
+      });
+    }
     set.winner = (st.w === 'blue' || st.w === 'red') ? st.w : null;
     return set;
   });
@@ -3890,7 +4415,7 @@ function decodeState(enc){
       }
     });
   }
-  return { mode:mode, bo:bo, cur:cur, free:!!o.free, teams:teams, sets:sets, roster:roster };
+  return { mode:mode, bo:bo, cur:cur, free:!!o.free, noban:!!o.nb, teams:teams, sets:sets, roster:roster };
 }
 function restoreFromHash(){
   var m = /[#&]b=([A-Za-z0-9_-]+)/.exec(location.hash || '');
@@ -3898,7 +4423,7 @@ function restoreFromHash(){
   try {
     var d = decodeState(m[1]);
     if (!d) return false;
-    S.mode = d.mode; S.bo = d.bo; S.cur = d.cur; S.free = d.free;
+    S.mode = d.mode; S.bo = d.bo; S.cur = d.cur; S.free = d.free; S.noban = !!d.noban;
     S.teams = d.teams; S.sets = d.sets; S.sel = null; S.pending = null;
     S.roster = d.roster || emptyRoster();
     swapSel = null;
@@ -4006,13 +4531,14 @@ function renderTeams(){
   var so = $('#startOverBtn');
   so.hidden = !(S.cur > 0 || S.sets.length > 1 || S.teams.blue.score || S.teams.red.score || locked > 0 || isComplete());
   var rb = $('#ruleBadge');
-  if (rb) rb.textContent = S.mode === 'fearless' ? ('피어리스 Bo' + S.bo) : '표준';
+  if (rb){ var rtxt = (S.mode === 'fearless' ? ('피어리스 Bo' + S.bo) : '표준') + (S.noban ? ' · 노밴룰' : ''); rb.textContent = rtxt; rb.classList.toggle('long', rtxt.length > 8); }
 }
 
 function syncSlots(){
   var st = curSet();
   var ph = swapPhase();
-  var active = (!S.free && !isComplete()) ? SEQ[nextTurnIndex()] : null;
+  var nbp = nobanPending(st);
+  var active = (!S.free && !isComplete() && !nbp) ? SEQ[nextTurnIndex()] : null;
   var pend = (!S.free && !isComplete() && S.pending && BY_ID.has(S.pending)) ? S.pending : null;   /* 대기(pending) 챔피언 — 현재 턴 슬롯에 깜빡이며 표시 */
   ['blue','red'].forEach(function(side){
     var lockedTeam = teamLocked(st, side);
@@ -4104,8 +4630,9 @@ function syncSlots(){
         if (bimg.hasAttribute('src')) bimg.removeAttribute('src');
         bico.classList.remove('noimg');
         if (sk){
-          b.title = '밴 없음';
-          b.setAttribute('aria-label', SIDE_KO[side] + '팀 밴 ' + (j+1) + ' 밴 없음');
+          var nbUsed = !!(st.noban && st.noban[side] === true && j < 3);
+          b.title = nbUsed ? '노밴 — 1페이즈 밴 없음' : '밴 없음';
+          b.setAttribute('aria-label', SIDE_KO[side] + '팀 밴 ' + (j+1) + (nbUsed ? ' 노밴' : ' 밴 없음'));
         } else {
           b.removeAttribute('title');
           b.setAttribute('aria-label', SIDE_KO[side] + '팀 밴 ' + (j+1) + ' 비어 있음');
@@ -4203,9 +4730,10 @@ function renderSelBar(){
 function syncPhaseUI(){
   var ph = swapPhase();
   var st = curSet();
-  var app = $('#app'); if (app) app.setAttribute('data-phase', ph);
+  var nbp = nobanPending(st);
+  var app = $('#app'); if (app){ app.setAttribute('data-phase', ph); app.setAttribute('data-noban', nbp ? 'declare' : ''); }
   var sb = $('#selBar'); if (sb) sb.hidden = (ph !== 'draft');
-  var cbar = $('#confirmBar'); if (cbar) cbar.hidden = (ph !== 'draft' || S.free || isComplete());
+  var cbar = $('#confirmBar'); if (cbar) cbar.hidden = (ph !== 'draft' || S.free || isComplete() || nbp);
   var sw = $('#swapBar'); if (sw) sw.hidden = (ph !== 'swap');
   var b = $('#swapDoneBlue'), r = $('#swapDoneRed');
   if (b){
@@ -4225,12 +4753,19 @@ function syncPhaseUI(){
 function renderStatus(){
   var st = curSet(), complete = isComplete();
   var ph = swapPhase();
+  var nbSide = nobanTurnSide(st);
   var tb = $('#timerBox');
-  tb.hidden = S.free;
+  tb.hidden = S.free || !!nbSide;
   var turnSide = null;
   var turnKind = null;
   var ti = nextTurnIndex();
-  if (complete){
+  if (nbSide && !complete){
+    $('#phaseLabel').textContent = '노밴 선언';
+    $('#turnLabel').textContent = (nbSide === 'blue' ? '1' : '2') + ' / 2';
+    $('#turnNow').innerHTML = '<i class="dot ' + nbSide + '"></i>' + esc(sideLabel(nbSide)) + ' 노밴 카드 공개 차례';
+    $('#turnCap').textContent = SIDE_EN[nbSide] + ' · NO-BAN';
+    turnSide = nbSide;
+  } else if (complete){
     $('#turnLabel').textContent = '20 / 20';
     if (ph === 'confirmed'){
       $('#phaseLabel').textContent = '배치 확정';
@@ -4437,6 +4972,7 @@ function renderAll(){
   syncSlots();
   syncTiles();
   renderStatus();
+  renderNoban();
   renderResult();
   renderTimeline();
   updateHash();
@@ -4524,14 +5060,16 @@ function draftBeginPlayback(){
   return true;
 }
 
-var lobbySel = { mode:'normal', bo:1, timer:true, public:true };
+var lobbySel = { mode:'normal', bo:1, timer:true, public:true, noban:false };
 function openLobby(){
   draftSuspend();                          /* 로비로 — 재생 중인 해설·BGM·타이머·idle 예약 즉시 정지 */
-  lobbySel.mode = S.mode; lobbySel.bo = S.bo; lobbySel.timer = timer.on;
+  lobbySel.mode = S.mode; lobbySel.bo = S.bo; lobbySel.timer = timer.on; lobbySel.noban = !!S.noban;
   renderLobby();
   var lb = $('#lobby'); if (!lb) return;
   lb.hidden = false; lb.setAttribute('aria-hidden', 'false');
   liveRoomsStart();                        /* 진행 중인 라이브 방 목록 — 로비에 있을 때만 · 탭이 보일 때만 폴링 */
+  var lg = $('#dcLoginBtn');
+  if (!dcAuthUser()){ /* 로그인 유도 */ }
   var st = $('#lobbyStart'); if (st && st.focus){ try{ st.focus(); }catch(e){} }
 }
 function closeLobby(){
@@ -4553,13 +5091,18 @@ function renderLobby(){
     var on = (b.dataset.lbtimer === 'on') === !!lobbySel.timer;
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+  $$('#lbNoban .lb-opt').forEach(function(b){
+    var on = (b.dataset.lbnoban === 'on') === !!lobbySel.noban;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  renderDcLogin();
   var pbtn = $('#lbPublicBtn');
   if (pbtn){ var pubOn = lobbySel.public !== false; pbtn.classList.toggle('on', pubOn); pbtn.setAttribute('aria-pressed', pubOn ? 'true' : 'false'); }
   var info = $('#lbInfo');
   if (info){
     var done = isComplete() ? 20 : Math.max(0, nextTurnIndex());
     info.innerHTML =
-      '<div class="lb-kv"><span>RULE</span><b>' + esc(S.mode === 'fearless' ? ('하드 피어리스 · Bo' + S.bo) : '표준 · Bo1') + '</b></div>'
+      '<div class="lb-kv"><span>RULE</span><b>' + esc((S.mode === 'fearless' ? ('하드 피어리스 · Bo' + S.bo) : '표준 · Bo1') + (lobbySel.noban ? ' · 노밴룰' : '')) + '</b></div>'
       + '<div class="lb-kv"><span>SET</span><b>' + (S.cur + 1) + ' / ' + S.bo + ' · ' + done + ' / 20턴</b></div>'
       + '<div class="lb-kv"><span>SCORE</span><b>' + esc(sideLabel('blue')) + ' ' + S.teams.blue.score + ' : ' + S.teams.red.score + ' ' + esc(sideLabel('red')) + '</b></div>'
       + '<div class="lb-kv"><span>ROSTER</span><b>블루 ' + (S.roster.blue || []).filter(function(e){ return !!(e && e.name); }).length + ' / 5 · 레드 ' + (S.roster.red || []).filter(function(e){ return !!(e && e.name); }).length + ' / 5</b></div>'
@@ -4568,17 +5111,25 @@ function renderLobby(){
   renderRosterSummary();
 }
 function lobbyStart(){
-  /* 혼자 연습 / 로컬 모드 — 한 브라우저에서 바로 진행 */
+  /* 싱글모드(구 로컬 모드) — 한 브라우저에서 바로 진행 */
   if (NET.code){ leaveOnline(); }
   closeLobby();
   DRAFT.live = true;                        /* 로비를 닫고 밴픽 화면 진입 — 이제부터 해설·BGM·타이머 가동 */
   if (lobbySel.mode !== S.mode) setMode(lobbySel.mode);
   else startOver(true);
   if (S.mode === 'fearless' && lobbySel.bo !== S.bo) setBo(lobbySel.bo);
+  S.noban = !!lobbySel.noban;
   if (lobbySel.timer !== timer.on) toggleTimerOn();
+  hist = []; S.sel = null; S.pending = null;
+  if (!S.free) timerReset(timer.on && !S.noban);
+  renderAll();
   bgmResumeForDraft();
-  toast('로컬 모드로 시작합니다');
-  castSay('open');
+  if (S.noban){
+    toast('싱글모드로 시작합니다 — 먼저 블루팀부터 노밴 카드를 공개합니다');
+  } else {
+    toast('싱글모드로 시작합니다');
+    castSay('open');
+  }
 }
 
 /* ══════════════════ 온라인 방 (블루/레드 팀장 실시간 + 관전) — /banpick/room ══════════════════
@@ -4587,7 +5138,8 @@ function lobbyStart(){
      모든 클라이언트(상대 팀장·관전)는 0.7초 폴링으로 받아 슬롯·대기 깜빡임을 그대로 그린다.
    · 권한: 지금 차례 팀의 링크만 pending/확정 가능 · 관전 링크는 읽기 전용 · 방장(hostKey)은 새로 시작 가능. */
 var NET = { code:'', role:'', tokenRole:'', key:'', hostKey:'', ver:-1, ti:-1, active:false, applying:false, pushing:false, pollT:null, pushT:null, fails:0, lastAt:0, pendingCreate:null, started:false,
-            swapped:false, blueReady:false, redReady:false, blueName:'', redName:'', blueCaptain:'', redCaptain:'' };
+            swapped:false, blueReady:false, redReady:false, blueName:'', redName:'', blueCaptain:'', redCaptain:'',
+            pendingJoin:null, capAnnKey:'', metaT:null };
 function netRoleLabel(role){
   var r = role || NET.role;
   return r === 'blue' ? '블루팀 팀장' : r === 'red' ? '레드팀 팀장' : (r === 'host' ? '방장' : '관전');
@@ -4621,7 +5173,18 @@ function netStateMeta(){
   if (isComplete()) return { ti: 20, kind: ph === 'confirmed' ? 'end' : 'swap', side: '' };
   var ti = nextTurnIndex(); if (ti < 0) ti = 20;
   var t = SEQ[ti] || { k:'ban', s:'blue' };
+  /* 시작 전·노밴 카드 공개 단계 — 팀 차례 제한 없이 양 팀 팀장 키 모두 올릴 수 있는 상태(kind/side 빈값)로 둔다 */
+  if (!NET.started || nobanPending(curSet())) return { ti: ti, kind: '', side: '' };
   return { ti: ti, kind: S.free ? '' : t.k, side: S.free ? '' : t.s };
+}
+function netStateSyncSoon(){
+  /* 시작 직후 방 메타(차례 kind/side)를 올려 라이브 목록·상대 화면이 '블루 차례'를 알 수 있게 한다 — 지금 차례인 팀장만 */
+  if (!NET.code || netReadOnly()) return;
+  if (NET.role !== 'blue' && NET.role !== 'red' && NET.role !== 'host') return;
+  if (NET.role !== 'host' && nobanPending(curSet())) return;   /* 노밴 공개 단계에서는 선언 푸시가 메타를 싣는다 */
+  if (NET.role !== 'host' && !netCanAct()) return;
+  if (NET.metaT){ clearTimeout(NET.metaT); NET.metaT = null; }
+  NET.metaT = setTimeout(function(){ NET.metaT = null; if (NET.code && !NET.applying && draftLive()) netPush(true); }, 0);
 }
 function netCanAct(){
   if (!NET.code) return true;
@@ -4683,7 +5246,7 @@ function netApplyRemote(r){
     if (r.enc){
       var d = decodeState(r.enc);
       if (d){
-        S.mode = d.mode; S.bo = d.bo; S.cur = d.cur; S.free = d.free;
+        S.mode = d.mode; S.bo = d.bo; S.cur = d.cur; S.free = d.free; S.noban = !!d.noban;
         S.teams = d.teams; S.sets = d.sets; S.sel = null;
         S.roster = d.roster || emptyRoster();
         swapSel = null;
@@ -4720,16 +5283,27 @@ function netApplyRemote(r){
   NET.applying = false;
   netRenderChip();
   renderReadyGate();
-  if (!wasLive && draftLive()) draftBeginPlayback();   /* 온라인 방 시작 — 이제부터 해설·BGM·타이머 가동 */
+  /* 팀장 이름 자동 등록 — 디스코드 로그인 닉네임을 자기 진영 팀장명으로 올린다(시작 전 양 팀 키 모두 허용되는 빈 kind/side 상태) */
+  if (!NET.started && !NET.applying && dcAuthName() && (NET.role === 'blue' || NET.role === 'red')){
+    var mineCap = String((NET.role === 'red' ? NET.redCaptain : NET.blueCaptain) || '').trim();
+    var annKey = NET.code + '|' + NET.role + '|' + dcAuthName();
+    if (mineCap !== dcAuthName() && NET.capAnnKey !== annKey){
+      NET.capAnnKey = annKey;
+      setTimeout(function(){ if (NET.code && !NET.started) netPush(true); }, 0);
+    }
+  }
+  if (!wasLive && draftLive()){ draftBeginPlayback(); netStateSyncSoon(); }   /* 온라인 방 시작 — 이제부터 해설·BGM·타이머 가동 + 차례 메타를 방에 올려 라이브 목록에 차례 표시 */
 }
-function netPush(){
+function netPush(quiet){
   if (!NET.code || netReadOnly()) return;
   var m = netStateMeta();
   var useKey = NET.key;
   if (NET.hostKey && NET.role !== 'host' && (m.ti < (NET.ti >= 0 ? NET.ti : 0) || NET.hostPushOnce)) useKey = NET.hostKey;   /* 방장 — 되돌리기·새로 시작·진영 스왑 직후 */
   NET.hostPushOnce = false;
   var body = { key: useKey, enc: encodeState(), pending: (S.pending && BY_ID.has(S.pending)) ? S.pending : '', ti: m.ti, kind: m.kind, side: m.side,
-               blueName: baseTeamName('blue'), redName: baseTeamName('red') };
+               blueName: baseTeamName('blue'), redName: baseTeamName('red'),
+               blueCaptain: ((NET.role === 'blue' && dcAuthName()) ? dcAuthName() : String(NET.blueCaptain || '')),
+               redCaptain: ((NET.role === 'red' && dcAuthName()) ? dcAuthName() : String(NET.redCaptain || '')) };
   if (NET.pushing){ netPushSoon(); return; }
   NET.pushing = true;
   netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/state', { method:'POST', body: body }, 6000).then(function(res){
@@ -4739,8 +5313,10 @@ function netPush(){
       netRenderChip();
     } else if (res.body && res.body.state){
       netApplyRemote(res.body.state);      /* 409 stale_turn · 403 not_your_turn → 서버 최신 상태로 되돌림 */
-      if (res.status === 409) toast('이미 다음 턴으로 넘어갔습니다');
-      else if (res.status === 403) toast('지금은 내 차례가 아닙니다');
+      if (!quiet){
+        if (res.status === 409) toast('이미 다음 턴으로 넘어갔습니다');
+        else if (res.status === 403) toast('지금은 내 차례가 아닙니다');
+      }
     } else if (res.status === 404){ netStop('방이 만료되었거나 없습니다'); }
   });
 }
@@ -4784,6 +5360,58 @@ function leaveOnline(){
   netRenderChip(); renderReadyGate();
   try { history.replaceState(history.state, '', location.pathname); } catch(e){}
 }
+/* ══════════════════ 디스코드 로그인 (온라인 방 필수) ══════════════════
+   · 다른 페이지와 같은 로그인 저장소(localStorage 'sgg_dc' = {id,name,avatar,token,exp})를 공유한다.
+   · OAuth 복귀는 index.html(디렉토리 루트)이 받아 sgg_dc 를 저장하고 '게임:banpick' 반환값을 따라 banpick.html 로 돌려보낸다.
+   · 로그인을 떠나기 전 주소(초대 링크 쿼리·#b= 공유 상태)는 sessionStorage 에 기억해 두고 돌아오면 그 주소로 복원한다. */
+var DC_CLIENT_ID = '1520763174675022028';
+var DC_RETURN_TAG = '게임:banpick';
+function dcRawUser(){ try { var o = JSON.parse(lsGet('sgg_dc', 'null')); return (o && o.id && o.token) ? o : null; } catch(e){ return null; } }
+function dcAuthUser(){ var o = dcRawUser(); return (o && (+o.exp || 0) > Date.now()) ? o : null; }
+function dcAuthName(){ var u = dcAuthUser(); return u ? String(u.name || '').trim().slice(0, 20) : ''; }
+function dcAuthLogin(){
+  try {
+    var st = Math.random().toString(36).slice(2) + '.' + Math.floor(performance.now());
+    sessionStorage.setItem('sgg_oauth_state', st);
+    sessionStorage.setItem('sgg_oauth_return', DC_RETURN_TAG);
+    sessionStorage.setItem('sqgg_bp_back', location.pathname + location.search + location.hash);
+  } catch(e){}
+  var main = location.origin + new URL('./', location.href).pathname;
+  location.href = 'https://discord.com/api/oauth2/authorize?response_type=token&client_id=' + encodeURIComponent(DC_CLIENT_ID)
+    + '&redirect_uri=' + encodeURIComponent(main) + '&scope=identify&state=' + encodeURIComponent(st);
+}
+function dcAuthLogout(){
+  try { localStorage.removeItem('sgg_dc'); localStorage.removeItem('sgg_dc_auto'); localStorage.removeItem('sgg_dc_try'); } catch(e){}
+  toast('디스코드 로그아웃');
+  renderLobby();
+  if (NET.pendingJoin) renderDcGate();
+}
+function renderDcLogin(){
+  var box = $('#lbDc'), st = $('#lbDcState'), lb = $('#dcLoginBtn'), lo = $('#dcLogoutBtn'), note = $('#lbDcNote'), wrap = $('#lbOnline');
+  var u = dcAuthUser(), nm = u ? String(u.name || '').trim() : '';
+  if (box) box.classList.toggle('ok', !!u);
+  if (wrap) wrap.classList.toggle('need', !u);
+  if (st) st.textContent = u ? ('로그인됨 · ' + (nm || '디스코드 사용자') + ' — 이 이름이 팀장 이름이 됩니다') : '디스코드 로그인이 필요합니다';
+  if (lb) lb.hidden = !!u;
+  if (lo) lo.hidden = !u;
+  if (note) note.textContent = u ? '블루 팀장은 이 화면에서, 레드 팀장은 링크를 연 화면에서 각자 디스코드 로그인한 닉네임으로 팀장 이름이 정해집니다.' : '온라인 방은 디스코드 로그인이 필요합니다. 로그인한 디스코드 닉네임이 팀장 이름이 됩니다.';
+}
+function renderDcGate(){
+  var g = $('#dcGate'); if (!g) return;
+  var pj = NET.pendingJoin;
+  var show = !!pj;
+  g.hidden = !show; g.setAttribute('aria-hidden', show ? 'false' : 'true');
+  if (!show) return;
+  var note = $('#dcGateNote');
+  if (note) note.textContent = '로그인한 디스코드 닉네임이 그대로 ' + (pj.role === 'red' ? '레드팀' : '블루팀') + ' 팀장 이름이 됩니다. 관전은 로그인 없이 볼 수 있습니다.';
+}
+function dcGateLogin(){ dcAuthLogin(); }
+function dcGateWatch(){
+  var pj = NET.pendingJoin; NET.pendingJoin = null; renderDcGate();
+  if (pj && pj.room){ joinRoomFromQuery({ room: pj.room, role: 'watch', key: '' }); closeLobby(); DRAFT.live = true; }
+}
+function dcGateClose(){ NET.pendingJoin = null; renderDcGate(); openLobby(); }
+
 function joinRoomFromQuery(q){
   var code = q.room; if (!/^[A-Z0-9]{6}$/.test(code)) return false;
   var role = q.role;
@@ -4870,12 +5498,21 @@ function netReadyStartClick(){
   netPoll();
 }
 function onlineCreate(){
+  var note = $('#onlineNote');
+  var dcName = dcAuthName();
+  if (!dcName){
+    /* 디스코드 로그인 강제 — 팀장 닉네임 수동 입력 없이 로그인 닉네임을 그대로 쓴다 */
+    if (note){ note.hidden = false; note.textContent = '디스코드 로그인 후 온라인 방을 만들 수 있어요'; }
+    toast('디스코드 로그인 후 온라인 방을 만들 수 있어요');
+    var lb = $('#dcLoginBtn'); if (lb){ try{ lb.focus(); }catch(e){} }
+    renderDcLogin();
+    return;
+  }
   var btn = $('#onlineCreateBtn'); if (btn) btn.disabled = true;
-  var note = $('#onlineNote'); if (note){ note.hidden = false; note.textContent = '방을 만드는 중…'; }
-  var capB = ($('#lbBlueCaptain') && String($('#lbBlueCaptain').value || '').trim()) || '';
-  var capR = ($('#lbRedCaptain') && String($('#lbRedCaptain').value || '').trim()) || '';
-  netFetch('/banpick/room', { method:'POST', body: { enc:'', pending:'', ti:0, kind:'ban', side:'blue', public: lobbySel.public !== false,
-    blueName: baseTeamName('blue'), redName: baseTeamName('red'), blueCaptain: capB, redCaptain: capR } }, 8000).then(function(res){
+  if (note){ note.hidden = false; note.textContent = '방을 만드는 중…'; }
+  S.noban = !!lobbySel.noban;
+  netFetch('/banpick/room', { method:'POST', body: { enc:'', pending:'', ti:0, kind:'', side:'', public: lobbySel.public !== false,
+    blueName: baseTeamName('blue'), redName: baseTeamName('red'), blueCaptain: dcName, redCaptain: '' } }, 8000).then(function(res){
     if (btn) btn.disabled = false;
     if (!(res.status === 200 && res.body && res.body.ok)){
       if (note) note.textContent = '방을 만들지 못했어요 — 잠시 후 다시 시도해 주세요';
@@ -4892,6 +5529,7 @@ function onlineCreate(){
     var oc = $('#onlineCode'); if (oc) oc.textContent = '방 코드 ' + r.roomId;
     if (note) note.textContent = '방이 만들어졌어요 — 아래 링크를 상대 팀장에게 보내세요';
     NET.pendingCreate = { code: r.roomId, blueKey: r.blueKey, redKey: r.redKey, hostKey: r.hostKey };
+    NET.blueCaptain = dcName; NET.redCaptain = '';
     lsSet('sqgg_bp_host_' + r.roomId, r.hostKey || '');
     lsSet('sqgg_bp_blue_' + r.roomId, r.blueKey || '');
     liveRoomsFetch(true);          /* 새 방이 라이브 목록에 바로 뜨게(공개일 때 대기 배지로) */
@@ -4899,22 +5537,28 @@ function onlineCreate(){
 }
 function onlineEnterBlue(){
   var pc = NET.pendingCreate; if (!pc) return;
+  var dcName = dcAuthName();
+  if (!dcName){ toast('디스코드 로그인 후 온라인 방에 들어갈 수 있어요'); renderDcLogin(); return; }
   if (lobbySel.mode !== S.mode) setMode(lobbySel.mode);
   if (S.mode === 'fearless' && lobbySel.bo !== S.bo) setBo(lobbySel.bo);
+  S.noban = !!lobbySel.noban;
   if (lobbySel.timer !== timer.on) toggleTimerOn();
   NET.code = pc.code; NET.role = 'blue'; NET.tokenRole = 'blue'; NET.key = pc.blueKey; NET.hostKey = pc.hostKey || '';
   NET.swapped = false; NET.blueReady = false; NET.redReady = false;
+  NET.blueCaptain = dcName; NET.redCaptain = '';
   NET.ver = -1; NET.ti = -1; NET.active = true; NET.fails = 0; NET.started = false;
   closeLobby();
   DRAFT.live = true;                        /* 로비를 닫고 온라인 방 화면 — 서버 started:true 까지 조용히 기다린다 */
   netRenderChip();
   renderReadyGate();                        /* 준비(Ready) 게이트 — 양 팀 팀장이 모두 준비해야 시작 */
-  /* 로비에서 고른 규칙이 담긴 첫 상태를 먼저 올리고(권한상 블루 1밴 차례) 그 ver 부터 폴링 */
+  /* 로비에서 고른 규칙(노밴룰 포함)이 담긴 첫 상태를 먼저 올린다 — 시작 전에는 kind/side 빈값이라 양 팀 팀장 키 모두 허용된다 */
   var m = netStateMeta();
-  netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/state', { method:'POST', body: { key: NET.key, enc: encodeState(), pending: '', ti: m.ti, kind: m.kind, side: m.side, blueName: baseTeamName('blue'), redName: baseTeamName('red') } }, 6000).then(function(res){
+  netFetch('/banpick/room/' + encodeURIComponent(NET.code) + '/state', { method:'POST', body: { key: NET.key, enc: encodeState(), pending: '', ti: m.ti, kind: m.kind, side: m.side, blueName: baseTeamName('blue'), redName: baseTeamName('red'), blueCaptain: dcName, redCaptain: '' } }, 6000).then(function(res){
     if (res.status === 200 && res.body && res.body.ok){
       NET.ver = res.body.ver; NET.ti = res.body.ti;
       if (typeof res.body.started === 'boolean') NET.started = res.body.started;
+      if (res.body.blueCaptain != null) NET.blueCaptain = String(res.body.blueCaptain || '');
+      if (res.body.redCaptain != null) NET.redCaptain = String(res.body.redCaptain || '');
     }
     else { NET.ver = 0; NET.ti = 0; }
     netStartPoll();
@@ -5011,6 +5655,7 @@ function placeChamp(id, opts){
   if (!c) return;
   var isRandom = !!(opts && opts.random);
   if (netBlockTurn()) return;
+  if (nobanTurnSide(curSet())){ toast('먼저 노밴 카드를 공개해 주세요'); return; }
   if (lockedSet().has(id)){ toast('이전 세트에서 픽된 챔피언입니다 (피어리스 잠금)'); return; }
   var u = usedMap().get(id);
   if (u){ toast(u === 'ban' ? '이번 세트에서 밴된 챔피언입니다' : '이번 세트에서 이미 픽된 챔피언입니다'); return; }
@@ -5061,10 +5706,7 @@ function placeChamp(id, opts){
   sfx(sfxKindForTurn(target.type, tiBefore));
   showCutin(target.side, target.type, id, target.idx);
   castIdleCancel();   /* 확정 — 예약된 무음 필러 타이머 즉시 취소 */
-  if (!S.free){
-    if (!wasComplete && isComplete()) castSay(castCueForPlace(target, tiBefore), { side: target.side, champId: id, champName: nameOf(id) });   /* 20번째 픽 — 로컬 픽 멘트 뒤 완료 3단 마무리 */
-    else castTurnSay(target, id, tiBefore);
-  }
+  if (!S.free) castTurnSay(target, id, tiBefore);   /* 20번째 픽(레드 5픽)도 턴 해설을 먼저 보내고, 완료 3단 마무리(close)는 큐 뒤에 이어 붙인다 */
   if (!wasComplete && isComplete()) onComplete();
 }
 
@@ -5074,6 +5716,7 @@ function selectChamp(id){
   if (!c) return;
   if (S.free){ placeChamp(id); return; }
   if (netBlockTurn()) return;
+  if (nobanTurnSide(curSet())){ toast('먼저 노밴 카드를 공개해 주세요'); return; }
   if (isComplete()){ toast('드래프트가 이미 끝났습니다. 되돌리기로 수정하세요.'); return; }
   if (lockedSet().has(id)){ toast('이전 세트에서 픽된 챔피언입니다 (피어리스 잠금)'); return; }
   var u = usedMap().get(id);
@@ -5105,6 +5748,7 @@ function confirmPlace(){
 
 function skipBan(){
   if (netBlockTurn()) return;
+  if (nobanTurnSide(curSet())) return;
   if (S.free || isComplete()) return;
   var ti = nextTurnIndex();
   if (ti < 0) return;
@@ -5401,7 +6045,17 @@ document.addEventListener('click', function(e){
   var t = e.target;
   if (!t || !t.closest) return;
   if (t.closest('#cutin')){ e.preventDefault(); closeCutin(); return; }
+  if (t.closest('#dcGate')){
+    if (t.closest('#dcGateLogin')){ dcGateLogin(); return; }
+    if (t.closest('#dcGateWatch')){ dcGateWatch(); return; }
+    if (t.closest('#dcGateClose')){ dcGateClose(); return; }
+    return;
+  }
   if (t.closest('#lobby')){
+    if (t.closest('#dcLoginBtn')){ dcAuthLogin(); return; }
+    if (t.closest('#dcLogoutBtn')){ dcAuthLogout(); return; }
+    var nbo = t.closest('#lbNoban .lb-opt');
+    if (nbo){ lobbySel.noban = nbo.dataset.lbnoban === 'on'; renderLobby(); return; }
     if (t.closest('#lobbyClose') || t.closest('#lobbyResume') || t === $('#lobby')){
       closeLobby();
       DRAFT.live = true;                 /* 로비를 닫고 보드로 — 이제 밴픽 화면(온라인 방은 서버 started:true 까지 대기) */
@@ -5451,6 +6105,8 @@ document.addEventListener('click', function(e){
   var bo = t.closest('#boSeg .segbtn'); if (bo){ setBo(bo.dataset.bo); return; }
   if (t.closest('#readyBtn')){ netReadyToggle(); return; }
   if (t.closest('#readyStartBtn')){ netReadyStartClick(); return; }
+  if (t.closest('#nbUseBtn')){ declareNoban(String($('#nbUseBtn').getAttribute('data-side') || nobanTurnSide(curSet())), true); return; }
+  if (t.closest('#nbNoBtn')){ declareNoban(String($('#nbNoBtn').getAttribute('data-side') || nobanTurnSide(curSet())), false); return; }
   if (t.closest('#swapBtn')){ swapSides(); return; }
   if (t.closest('#freeBtn')){ toggleFree(); return; }
   if (t.closest('#resetBtn')){ resetSet(); return; }
@@ -5663,14 +6319,28 @@ document.addEventListener('visibilitychange', function(){
 (function init(){
   $('#bluePanel').innerHTML = teamHTML('blue');
   $('#redPanel').innerHTML = teamHTML('red');
+  /* 디스코드 로그인 복귀 — 떠나기 전 주소(초대 링크 쿼리·#b= 공유 상태)로 되돌린다 */
+  try {
+    var backUrl = sessionStorage.getItem('sqgg_bp_back');
+    if (backUrl && dcAuthUser()){
+      sessionStorage.removeItem('sqgg_bp_back');
+      if (!location.search && !location.hash && backUrl.indexOf(location.pathname) === 0) history.replaceState(history.state, '', backUrl);
+    }
+  } catch(e){}
   /* 진입 경로 — 아무 파라미터 없는 기본 진입은 '방 만들기'부터. ?room=·?demo=1·#b= 만 로비를 건너뛴다 */
   var entry = parseEntryQuery();
+  var gatePending = false;
   if (entry.room && /^[A-Z0-9]{6}$/.test(entry.room)){
-    if (!joinRoomFromQuery(entry)) openLobby();
+    if ((entry.role === 'blue' || entry.role === 'red' || entry.role === 'host') && !dcAuthUser()){
+      /* 팀장 초대 링크 — 디스코드 로그인 필수(로그인 닉네임이 팀장 이름) */
+      NET.pendingJoin = entry;
+      gatePending = true;
+    } else if (!joinRoomFromQuery(entry)) openLobby();
   } else if (!entry.demo && !/[#&]b=/.test(location.hash || '')){
     openLobby();
   }
-  DRAFT.live = !lobbyOpen();    /* 로비가 열린 진입(기본)은 아직 밴픽 전 — 해설·BGM·타이머를 켜지 않는다 (온라인 방은 started:true 까지) */
+  DRAFT.live = !lobbyOpen() && !gatePending;    /* 로비·로그인 게이트 진입은 아직 밴픽 전 — 해설·BGM·타이머를 켜지 않는다 (온라인 방은 started:true 까지) */
+  renderDcGate();
   var rc = $('#rosterCols');
   if (rc) rc.innerHTML = rosterRowsHTML('blue') + rosterRowsHTML('red');
   renderChips();
@@ -5778,7 +6448,15 @@ document.addEventListener('visibilitychange', function(){
       idleFire: function(){ return castIdleFire(null); },
       bridgeFor: castBridgeCueForTurn,
       bridgeTasks: function(cue){ return castBridgeTasks(cue).map(function(t){ return { id: t.id, cue: t.cue, speaker: (CAST.byId[t.id] || {}).speaker || '', role: t.bridgeRole }; }); },
-      boothCues: function(){ return Object.keys(CAST_BOOTH_CUES); }
+      boothCues: function(){ return Object.keys(CAST_BOOTH_CUES); },
+      /* 스왑·플렉스 35종(봇 BPC_FLEX 기준) · 순차 재생 큐 상태 */
+      flexOf: castFlexOf,
+      flexCount: castFlexCount,
+      flexList: function(){ return JSON.parse(JSON.stringify(CAST_FLEX)); },
+      queueFull: function(){ return CAST.queue.map(function(t){ return { cue: t.cue, id: t.id || null, pending: !!t.pending, kind: t.kind || '', estMs: t.estMs || 0, dropped: !!t.dropped }; }); },
+      pendingCount: function(){ var n = 0; for (var i=0;i<CAST.queue.length;i++){ if (CAST.queue[i] && CAST.queue[i].pending) n++; } return n; },
+      queueMax: function(){ return { max: CAST_QUEUE_MAX, msCap: CAST_QUEUE_MS_CAP }; },
+      commentaryMeta: function(){ return CAST.commentary.meta ? JSON.parse(JSON.stringify(CAST.commentary.meta)) : null; }
     },
     roster: {
       open: openRoster, close: closeRoster, isOpen: isRosterOpen,
@@ -5788,7 +6466,16 @@ document.addEventListener('visibilitychange', function(){
       clan: function(){ return { loaded: CLAN.loaded, error: CLAN.error, count: CLAN.list.length, list: CLAN.list.map(function(r){ return { name: r.name, pos: r.pos, tier: r.tier, count: r.count }; }) }; },
       match: rosterMatch,
       mostFor: playerRoster,
-      parseMost: parseMost
+      parseMost: parseMost,
+      /* 디스코드 기준 주포지션·부포지션·내부티어 명단 + 자동 우선 배치 */
+      autoAssign: rosterAutoAssign,
+      dir: function(){ return { loaded: ROSTER_DIR.loaded, loading: ROSTER_DIR.loading, ok: ROSTER_DIR.ok, tiers: Object.keys(ROSTER_DIR.tiers).length, mains: Object.keys(ROSTER_DIR.mains).length, subs: Object.keys(ROSTER_DIR.subs).length }; },
+      dirLoad: rosterDirLoad,
+      tierOf: rosterTierScore,
+      mainOf: function(n){ return rosterMainIdx(n, clanLookup(n)); },
+      subOf: rosterSubIdx,
+      dcAuto: function(){ return !!DC.auto; },
+      dcState: function(){ return { loading: !!DC.loading, loaded: !!DC.loaded, error: !!DC.error, channels: (DC.channels || []).length, auto: !!DC.auto }; }
     },
     teams: {
       label: function(side){ return sideLabel(side); },
@@ -5801,6 +6488,26 @@ document.addEventListener('visibilitychange', function(){
       face: function(id){ return splashFace(id).slice(); },
       focus: function(){ return JSON.parse(JSON.stringify(SPLASH_FOCUS)); },
       apply: function(img){ return applySplashFocus(img); }
+    },
+    /* 클랜 로컬규칙 노밴룰 */
+    noban: {
+      rule: function(){ return !!S.noban; },
+      pending: function(){ return nobanPending(curSet()); },
+      side: function(){ return nobanTurnSide(curSet()); },
+      decl: function(){ return JSON.parse(JSON.stringify(nobanDecl(curSet()))); },
+      prevUsed: nobanPrevUsed,
+      blocked: nobanBlockedUse,
+      canClick: nobanCanClick,
+      declare: declareNoban
+    },
+    /* 디스코드 로그인(온라인 방 팀장 필수) */
+    dc: {
+      user: function(){ return dcAuthUser() ? { id: dcAuthUser().id, name: dcAuthUser().name } : null; },
+      name: dcAuthName,
+      login: dcAuthLogin,
+      logout: dcAuthLogout,
+      gateOpen: function(){ return !!NET.pendingJoin; },
+      pendingJoin: function(){ return NET.pendingJoin ? JSON.parse(JSON.stringify(NET.pendingJoin)) : null; }
     },
     placement: {
       phase: swapPhase,

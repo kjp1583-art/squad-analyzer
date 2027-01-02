@@ -22,7 +22,7 @@
     {
       "id": "hee_open_01",
       "speaker": "hee",
-      "text": "초반 1차 밴에서 상대 핵심 카드를 얼마나 자르느냐가 관건이죠.",
+      "text": "초반 1차 밴에서 상대 핵심 챔피언을 얼마나 자르느냐가 관건이죠.",
       "kind": "generic",
       "file": "hee_open_01.mp3",
       "bytes": 28778
@@ -38,7 +38,7 @@
     {
       "id": "gyeoul_open_01",
       "speaker": "gyeoul",
-      "text": "아, 이 순간이 제일 떨려요! 어떤 카드 숨겨 왔을지!",
+      "text": "아, 이 순간이 제일 떨려요! 어떤 챔피언 숨겨 왔을지!",
       "kind": "generic",
       "file": "gyeoul_open_01.mp3",
       "bytes": 25898
@@ -62,7 +62,7 @@
     {
       "id": "ari_ban1_02",
       "speaker": "ari",
-      "text": "바로 밴 카드 날아갑니다! 초반부터 기 싸움 장난 아닌데요?",
+      "text": "바로 밴 챔피언이 날아갑니다! 초반부터 기 싸움 장난 아닌데요?",
       "kind": "generic",
       "file": "ari_ban1_02.mp3",
       "bytes": 31082
@@ -86,7 +86,7 @@
     {
       "id": "hee_ban1_02",
       "speaker": "hee",
-      "text": "저건 상대가 연습 많이 해 왔을 만한 카드라 미리 끊었네요.",
+      "text": "저건 상대가 연습 많이 해 왔을 만한 챔피언이라 미리 끊었네요.",
       "kind": "generic",
       "file": "hee_ban1_02.mp3",
       "bytes": 27434
@@ -302,7 +302,7 @@
     {
       "id": "ari_last_02",
       "speaker": "ari",
-      "text": "전설이 될지 도박이 될지, 마지막 카드 꺼내 들었습니다!",
+      "text": "전설이 될지 도박이 될지, 마지막 챔피언 꺼내 들었습니다!",
       "kind": "generic",
       "file": "ari_last_02.mp3",
       "bytes": 32234
@@ -406,7 +406,7 @@
     {
       "id": "hee_fearless_01",
       "speaker": "hee",
-      "text": "이제 주력 카드가 많이 빠져서 밴픽 우선순위가 완전히 바뀔 거예요.",
+      "text": "이제 주력 챔피언이 많이 빠져서 밴픽 우선순위가 완전히 바뀔 거예요.",
       "kind": "generic",
       "file": "hee_fearless_01.mp3",
       "bytes": 30506
@@ -414,7 +414,7 @@
     {
       "id": "hee_fearless_02",
       "speaker": "hee",
-      "text": "숨겨 둔 두 번째, 세 번째 카드가 나올 타이밍입니다.",
+      "text": "숨겨 둔 두 번째, 세 번째 챔피언이 나올 타이밍입니다.",
       "kind": "generic",
       "file": "hee_fearless_02.mp3",
       "bytes": 22058
@@ -508,7 +508,7 @@
       "speaker": "gyeoul",
       "player": "노을",
       "champ": "아리",
-      "text": "와, 이걸 꺼내네요! 노을 선수의 아리는 절대 그냥 넘기면 안 되는 카드거든요!",
+      "text": "와, 이걸 꺼내네요! 노을 선수의 아리는 절대 그냥 넘기면 안 되는 챔피언이거든요!",
       "kind": "signature",
       "file": "sig_gyeoul_noeul_ahri.mp3",
       "bytes": 37802
@@ -528,7 +528,7 @@
       "speaker": "hee",
       "player": "바람",
       "champ": "리신",
-      "text": "자, 주목하세요! 바람 선수의 리신은 초반 10분 영향력이 압도적인 카드예요! 정글 동선 벌써부터 무섭네요!",
+      "text": "자, 주목하세요! 바람 선수의 리신은 초반 10분 영향력이 압도적인 챔피언이에요! 정글 동선 벌써부터 무섭네요!",
       "kind": "signature",
       "file": "sig_hee_baram_leesin.mp3",
       "bytes": 59690
@@ -669,7 +669,7 @@
       "id": "pick_tank_3",
       "speaker": "ari",
       "role": "tank",
-      "text": "교전에서 먼저 몸을 대 줄 핵심 앞라인 카드가 나왔습니다!",
+      "text": "교전에서 먼저 몸을 대 줄 핵심 앞라인 챔피언이 나왔습니다!",
       "kind": "role_pick",
       "file": "pick_tank_3.mp3",
       "bytes": 27093
@@ -696,7 +696,7 @@
       "id": "pick_fighter_3",
       "speaker": "ari",
       "role": "fighter",
-      "text": "기세 싸움에서 밀리지 않을 단단한 전사 카드를 꺼내 들었습니다!",
+      "text": "기세 싸움에서 밀리지 않을 단단한 브루저 챔피언을 꺼내 들었습니다!",
       "kind": "role_pick",
       "file": "pick_fighter_3.mp3",
       "bytes": 27720
@@ -705,7 +705,7 @@
       "id": "pick_assassin_1",
       "speaker": "hee",
       "role": "assassin",
-      "text": "뒷라인 물기랑 사이드 압박에 힘을 실은 매서운 카드! 초반에 흐름을 터뜨려야 해요!",
+      "text": "뒷라인 물기랑 사이드 압박에 힘을 실은 매서운 챔피언! 초반에 흐름을 터뜨려야 해요!",
       "kind": "role_pick",
       "file": "pick_assassin_1.mp3",
       "bytes": 40711
@@ -723,7 +723,7 @@
       "id": "pick_assassin_3",
       "speaker": "ari",
       "role": "assassin",
-      "text": "상대 딜러진에 큰 부담을 줄 암살자 카드가 등장했습니다!",
+      "text": "상대 딜러진에 큰 부담을 줄 암살자 챔피언이 등장했습니다!",
       "kind": "role_pick",
       "file": "pick_assassin_3.mp3",
       "bytes": 28556
@@ -768,7 +768,7 @@
       "id": "pick_marksman_2",
       "speaker": "gyeoul",
       "role": "marksman",
-      "text": "상대의 이니시를 받아치며 끝까지 딜을 넣을 수 있는 핵심 캐리 카드입니다.",
+      "text": "상대의 이니시를 받아치며 끝까지 딜을 넣을 수 있는 핵심 캐리 챔피언입니다.",
       "kind": "role_pick",
       "file": "pick_marksman_2.mp3",
       "bytes": 33989
@@ -786,7 +786,7 @@
       "id": "pick_support_1",
       "speaker": "hee",
       "role": "support",
-      "text": "상대 돌진을 받아치는 데 딱 좋은 카드로, 한타 단계 변수를 크게 만들어 줄 수 있어요!",
+      "text": "상대 돌진을 받아치는 데 딱 좋은 챔피언으로, 한타 단계 변수를 크게 만들어 줄 수 있어요!",
       "kind": "role_pick",
       "file": "pick_support_1.mp3",
       "bytes": 38412
@@ -813,7 +813,7 @@
       "id": "ban_tank",
       "speaker": "gyeoul",
       "role": "tank",
-      "text": "앞라인과 이니시를 열 수 있는 까다로운 탱커 카드를 먼저 지워 줍니다.",
+      "text": "앞라인과 이니시를 열 수 있는 까다로운 탱커 챔피언을 먼저 지워 줍니다.",
       "kind": "role_ban",
       "file": "ban_tank.mp3",
       "bytes": 31064
@@ -831,7 +831,7 @@
       "id": "ban_assassin",
       "speaker": "ari",
       "role": "assassin",
-      "text": "상대 핵심 변수, 날카로운 진입 카드를 미리 차단합니다!",
+      "text": "상대 핵심 변수, 날카로운 진입 챔피언을 미리 차단합니다!",
       "kind": "role_ban",
       "file": "ban_assassin.mp3",
       "bytes": 30019
@@ -914,7 +914,7 @@
     {
       "id": "gyeoul_idle_01",
       "speaker": "gyeoul",
-      "text": "조용하지만 머리싸움은 치열합니다. 남은 카드 수를 세고 있는 거죠.",
+      "text": "조용하지만 머리싸움은 치열합니다. 남은 챔피언 수를 세고 있는 거죠.",
       "kind": "idle",
       "file": "gyeoul_idle_01.mp3",
       "bytes": 29183
@@ -938,7 +938,7 @@
     {
       "id": "ari_hover_01",
       "speaker": "ari",
-      "text": "오, 지금 이 카드 올려 봤는데요? 과연 확정까지 이어질까요?",
+      "text": "오, 지금 이 챔피언 올려 봤는데요? 과연 확정까지 이어질까요?",
       "kind": "hover",
       "file": "ari_hover_01.mp3",
       "bytes": 32317
@@ -970,7 +970,7 @@
     {
       "id": "gyeoul_hover_01",
       "speaker": "gyeoul",
-      "text": "저 카드, 지금 구도에서는 꽤 괜찮은 선택지입니다.",
+      "text": "저 챔피언, 지금 구도에서는 꽤 괜찮은 선택지입니다.",
       "kind": "hover",
       "file": "gyeoul_hover_01.mp3",
       "bytes": 28556
@@ -1002,7 +1002,7 @@
     {
       "id": "gyeoul_phase_to_pick1",
       "speaker": "gyeoul",
-      "text": "1차 픽에서 조합의 뼈대가 잡힙니다. 첫 카드부터 차분히 살펴보죠.",
+      "text": "1차 픽에서 조합의 뼈대가 잡힙니다. 첫 챔피언부터 차분히 살펴보죠.",
       "kind": "phase_to_pick1",
       "file": "gyeoul_phase_to_pick1.mp3",
       "bytes": 34825
@@ -1050,7 +1050,7 @@
     {
       "id": "gyeoul_phase_to_pick2",
       "speaker": "gyeoul",
-      "text": "남은 두 장으로 조합을 완성하는 단계입니다. 마지막 카드가 중요해집니다.",
+      "text": "남은 두 장으로 조합을 완성하는 단계입니다. 마지막 챔피언이 중요해집니다.",
       "kind": "phase_to_pick2",
       "file": "gyeoul_phase_to_pick2.mp3",
       "bytes": 37124
