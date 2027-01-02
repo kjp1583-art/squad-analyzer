@@ -14,6 +14,7 @@
 3. 이 파일은 tkinter 도 webview 도 파일 맨 위에서 import 하지 않는다 — 창 없이 테스트할 수 있다.
 """
 
+import base64
 import json
 import os
 import re
@@ -709,6 +710,79 @@ def _dark_caption(window):
     except Exception:
         return False
 
+
+
+# ── [v84.47.07b FixCode-0169] 밴픽툴 온라인 방 생성 ─────────────────────
+BANPICK_ROOM_BASE = "https://hth3thmujs.apps.bot-hosting.cloud"
+BANPICK_PAGE = "https://kjp1583-art.github.io/squad-analyzer/banpick.html"
+
+
+def banpick_roster_teams(blue, red, lobby_order=None):
+    """대기실 인원 → (블루5, 레드5) 이름 목록. 팀 배치가 5:5면 그대로,
+    미배치·불균형이면 로비 순서대로 블루5→레드5로 채운다. 10명 미만이면 None."""
+    blue = [str(x).strip() for x in (blue or []) if str(x or "").strip()]
+    red = [str(x).strip() for x in (red or []) if str(x or "").strip()]
+    order = [str(x).strip() for x in (lobby_order or []) if str(x or "").strip()]
+    seen, uniq = set(), []
+    for n in order or (blue + red):
+        if n not in seen:
+            seen.add(n); uniq.append(n)
+    if len(blue) == 5 and len(red) == 5 and len(set(blue + red)) == 10:
+        return blue, red
+    if len(uniq) < 10:
+        return None
+    return uniq[:5], uniq[5:10]
+
+
+def banpick_room_enc(blue, red, most=None):
+    """banpick.html encodeState 호환 enc(base64url 무패딩) — 노밴룰 nb:1 기본 ON."""
+    most = most or {}
+    def _row(names):
+        return [{"n": str(n)[:20], "c": list(most.get(n) or [])[:5]} for n in names]
+    payload = {"v": 1, "m": "normal", "bo": 1, "cur": 0, "free": 0,
+               "t": [["블루팀", 0], ["레드팀", 0]],
+               "s": [{"p": [[""] * 5, [""] * 5], "b": [[""] * 5, [""] * 5], "w": ""}],
+               "r": [_row(blue), _row(red)], "nb": 1}
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def banpick_room_links(room_id, blue_key, red_key):
+    return {"blue": "%s?room=%s&role=blue&key=%s" % (BANPICK_PAGE, room_id, blue_key),
+            "red": "%s?room=%s&role=red&key=%s" % (BANPICK_PAGE, room_id, red_key),
+            "watch": "%s?room=%s&role=watch" % (BANPICK_PAGE, room_id)}
+
+
+def banpick_room_create(blue, red, lobby_order=None, most=None, post_fn=None):
+    """온라인 밴픽 방 생성 — post_fn(url, body, timeout) -> (status, dict). 실패는 안내 문구로."""
+    teams = banpick_roster_teams(blue, red, lobby_order)
+    if teams is None:
+        n = len({str(x).strip() for x in (list(blue or []) + list(red or []) +
+                 list(lobby_order or [])) if str(x or "").strip()})
+        return {"ok": False, "message": "대기실 인원이 부족해요 — 10명(5:5)이 모여야 "
+                "밴픽 방을 만들 수 있어요(현재 %d명)" % n}
+    b5, r5 = teams
+    body = {"enc": banpick_room_enc(b5, r5, most), "pending": "", "ti": 0,
+            "kind": "", "side": "", "public": True, "blueName": "블루팀",
+            "redName": "레드팀", "blueCaptain": "", "redCaptain": "", "title": ""}
+    try:
+        status, data = post_fn(BANPICK_ROOM_BASE + "/banpick/room", body, 8)
+    except Exception as e:
+        return {"ok": False, "message": "밴픽 방 서버에 연결하지 못했어요 — 잠시 후 다시 시도해 주세요 (%s)" % type(e).__name__}
+    data = data if isinstance(data, dict) else {}
+    if status == 429:
+        err = str(data.get("error") or "")
+        if err == "too_many_rooms":
+            return {"ok": False, "message": "방이 너무 많아요(최대 12개) — 잠시 후 다시 시도해 주세요"}
+        return {"ok": False, "message": "잠시 후 다시 시도해 주세요"}
+    if status != 200 or not data.get("ok") or not data.get("roomId"):
+        return {"ok": False, "message": "밴픽 방을 만들지 못했어요 (HTTP %s%s)" %
+                (status, (" · " + str(data.get("error"))) if data.get("error") else "")}
+    room_id = str(data["roomId"])
+    return {"ok": True, "roomId": room_id, "blue": b5, "red": r5,
+            "links": banpick_room_links(room_id, data.get("blueKey") or "",
+                                        data.get("redKey") or ""),
+            "message": "밴픽 방을 만들었어요"}
 
 
 # ── [v84.45.31b FixCode-0149] 고스트 밴픽왕 오버레이 독립 창 ──────────────
