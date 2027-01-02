@@ -164,6 +164,73 @@ class TargetPickTest(unittest.TestCase):
         self.assertEqual(S.sort_targets(["완료", "백필대상"], prev2)[0], "백필대상")
 
 
+class TargetsOptionTest(unittest.TestCase):
+    def test_parse_targets_empty(self):
+        self.assertEqual(S.parse_targets(None), [])
+        self.assertEqual(S.parse_targets(""), [])
+        self.assertEqual(S.parse_targets("  , \n \r\n "), [])
+
+    def test_parse_targets_comma_newline_trim_and_dedupe(self):
+        raw = "  우거#KR1 ,둘째\n  셋째 ,\r\n우거 , ,"
+        self.assertEqual(S.parse_targets(raw), ["우거#KR1", "둘째", "셋째"])
+
+    def test_filter_targets_empty_keeps_original_order(self):
+        targets = ["새사람", "옛사람", "중간"]
+        picked, unmatched = S.filter_targets(targets, "")
+        self.assertEqual(picked, targets)
+        self.assertEqual(unmatched, [])
+        self.assertEqual(S.filter_targets(targets, "   ")[0], targets)
+
+    def test_filter_targets_single_multiple_case_tag_and_spaces(self):
+        targets = ["우거", "둘째", "Third", "Dragon King"]
+        picked, unmatched = S.filter_targets(targets, " third #KR1 , 우거 , DRAGONKING ")
+        self.assertEqual(picked, ["Third", "우거", "Dragon King"])
+        self.assertEqual(unmatched, [])
+        picked2, unmatched2 = S.filter_targets(targets, "우거#KR2")
+        self.assertEqual(picked2, ["우거"])
+        self.assertEqual(unmatched2, [])
+
+    def test_filter_targets_unmatched_is_reported_not_fatal(self):
+        targets = ["우거", "둘째"]
+        picked, unmatched = S.filter_targets(targets, "우거,없는사람,둘째\n오타닉")
+        self.assertEqual(picked, ["우거", "둘째"])
+        self.assertEqual(unmatched, ["없는사람", "오타닉"])
+        picked2, unmatched2 = S.filter_targets(targets, "없는사람")
+        self.assertEqual(picked2, [])
+        self.assertEqual(unmatched2, ["없는사람"])
+
+    def test_filtered_targets_only_query_and_update_requested_player(self):
+        import urllib.parse
+        details = {}
+        ids = []
+        for i in range(2):
+            mid = "KR_C%d" % i
+            ids.append(mid)
+            details[mid] = _detail("pu-2", year=2027, ts_add=i * 1000)
+        riot = FakeRiot(
+            accounts={("둘째", "KR1"): "pu-2"},
+            year_ids={("pu-2", 420, 2027): ids, ("pu-2", 420, 2026): []},
+            details=details,
+        )
+        rid_map = {
+            "우거": ("2026-12-01", "우거#KR1"),
+            "둘째": ("2026-12-01", "둘째#KR1"),
+        }
+        prev = {"우거": {"puuid": "pu-1", "updated": "2026-12-31 00:00", "recent": [], "last": []}}
+        picked, unmatched = S.filter_targets(["우거", "둘째"], "둘째#KR1")
+        self.assertEqual((picked, unmatched), (["둘째"], []))
+        res = S.run_sync(targets=picked, rid_map=rid_map, prev=prev, get=riot, budget=50,
+                         sleep=lambda s: None, out=lambda m: None,
+                         time_str=lambda: "2027-01-05 12:00",
+                         now=datetime(2027, 1, 5, 12, 0, tzinfo=KST))
+        calls = "\n".join(riot.calls)
+        self.assertIn(urllib.parse.quote("둘째"), calls)
+        self.assertNotIn(urllib.parse.quote("우거"), calls)
+        self.assertEqual(res["done"], 1)
+        self.assertEqual(res["changed"], 1)
+        self.assertEqual(res["out"]["우거"], prev["우거"])
+
+
 class RunSyncTest(unittest.TestCase):
     NOW_POST = datetime(2027, 1, 5, 12, 0, tzinfo=KST)     # 2027 자동 전환 이후
     NOW_PRE = datetime(2026, 12, 30, 12, 0, tzinfo=KST)     # 2026 마지막 구간
@@ -659,6 +726,35 @@ class WorkflowSpecTest(unittest.TestCase):
         self.assertIn("python3 tooling/ahri_rank_sync.py", s)
         self.assertIn("if: always()", s)
         self.assertIn("rm -f creds.json app_secrets.py", s)
+
+    def test_targets_input_passed_safely_via_env(self):
+        s = self._src()
+        self.assertIn("targets:", s)
+        self.assertIn("required: false", s)
+        self.assertIn("default: ''", s)
+        self.assertIn("TARGETS: ${{ github.event.inputs.targets }}", s)
+        self.assertIn('if [ -n "$TARGETS" ]; then', s)
+        self.assertIn('python3 tooling/ahri_rank_sync.py --targets "$TARGETS"', s)
+        self.assertIn("else\n            python3 tooling/ahri_rank_sync.py\n", s)
+        self.assertNotIn('--targets "${{', s)
+
+    def test_workflow_yaml_parses_with_targets_input(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML 없음")
+        with open(self.WF, "r", encoding="utf-8") as f:
+            doc = yaml.safe_load(f)
+        on = doc.get("on", doc.get(True))   # PyYAML 1.1 은 on 을 True 로 읽는다
+        self.assertIsInstance(on, dict)
+        inputs = on["workflow_dispatch"]["inputs"]
+        self.assertIn("targets", inputs)
+        self.assertEqual(inputs["targets"]["required"], False)
+        self.assertEqual(inputs["targets"]["default"], "")
+        sync = [st for st in doc["jobs"]["sync"]["steps"] if st.get("name") == "Sync AHRI_RANK100"][0]
+        self.assertEqual(sync["env"]["TARGETS"], "${{ github.event.inputs.targets }}")
+        self.assertIn('--targets "$TARGETS"', sync["run"])
+        self.assertNotIn("${{ github.event.inputs.targets }}", sync["run"])
 
 
 if __name__ == "__main__":
