@@ -10,6 +10,10 @@
 <meta property="og:description" content="대회식 20턴 드래프트 · 하드 피어리스 · 타이머 · 공유 링크" />
 <meta property="og:type" content="website" />
 <link rel="icon" type="image/png" sizes="128x128" href="logo.png" />
+<link rel="preload" as="image" href="assets/vfx/vfx_noban_circle.webp" />
+<link rel="preload" as="image" href="assets/vfx/vfx_pick_blue.webp" />
+<link rel="preload" as="image" href="assets/vfx/vfx_pick_red.webp" />
+<link rel="preload" as="image" href="assets/vfx/vfx_ban_slash.webp" />
 <style>
   /* ══════════════════════════════════════════════════════════════
      SQUAD.GG CHAMPIONSHIP ARENA — Hextech Gold × Sapphire × Crimson
@@ -687,44 +691,20 @@
   /* ══════════════════ 새로운 시네마틱 컷인 ══════════════════
      BAN  = 아레나 석판 봉인 (Seal Lock)
      PICK = 챔피언십 스포트라이트 (Arena Reveal) */
-  .cutin{position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; cursor:pointer;
-    perspective:1200px; perspective-origin:50% 46%;
-    --fx-a:#fff3c4; --fx-b:#f2d27a; --fx-c:#d4af37; --fx-glow:rgba(242,210,122,.55); --fx-ray:rgba(242,210,122,.34)}
-  .cutin[data-kind="pick"][data-side="blue"]{--fx-a:#e0f2fe; --fx-b:#38bdf8; --fx-c:#2563eb; --fx-glow:rgba(56,189,248,.6); --fx-ray:rgba(56,189,248,.4)}
-  .cutin[data-kind="pick"][data-side="red"]{--fx-a:#ffe4e6; --fx-b:#fb7185; --fx-c:#e11d48; --fx-glow:rgba(251,113,133,.6); --fx-ray:rgba(251,113,133,.4)}
-  .cutin[data-kind="ban"]{--fx-a:#ffd9d2; --fx-b:#ef4444; --fx-c:#7f1d1d; --fx-glow:rgba(239,68,68,.55); --fx-ray:rgba(239,68,68,.34)}
+  .cutin{position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; cursor:pointer}
   .cutin-shade{position:absolute; inset:0; background:radial-gradient(ellipse at center, rgba(5,7,11,.60) 0%, rgba(2,4,8,.92) 74%); animation:shadeIn .2s ease-out both}
-  /* 컷인 화려함 레이어 — 방사형 빛줄기(CSS conic) · Canvas 2D 파티클/충격파/마법진 · 대각선 슬래시 · 플래시 */
-  .cutin-rays{position:absolute; left:50%; top:50%; width:170vmax; height:170vmax; margin:-85vmax 0 0 -85vmax; z-index:1; pointer-events:none; opacity:0; transform-origin:50% 50%;
-    background:conic-gradient(from 0deg, transparent 0deg 9deg, var(--fx-ray) 11deg 14deg, transparent 16deg 33deg, var(--fx-ray) 35deg 38deg, transparent 40deg 57deg, var(--fx-ray) 59deg 62deg, transparent 64deg 81deg, var(--fx-ray) 83deg 86deg, transparent 88deg 111deg, var(--fx-ray) 113deg 117deg, transparent 119deg 139deg, var(--fx-ray) 141deg 144deg, transparent 146deg 166deg, var(--fx-ray) 168deg 171deg, transparent 173deg 196deg, var(--fx-ray) 198deg 202deg, transparent 204deg 226deg, var(--fx-ray) 228deg 231deg, transparent 233deg 254deg, var(--fx-ray) 256deg 259deg, transparent 261deg 281deg, var(--fx-ray) 283deg 287deg, transparent 289deg 312deg, var(--fx-ray) 314deg 317deg, transparent 319deg 341deg, var(--fx-ray) 343deg 346deg, transparent 348deg 360deg);
-    -webkit-mask-image:radial-gradient(circle, rgba(0,0,0,.98) 6%, rgba(0,0,0,.62) 24%, rgba(0,0,0,.18) 42%, transparent 58%);
-    mask-image:radial-gradient(circle, rgba(0,0,0,.98) 6%, rgba(0,0,0,.62) 24%, rgba(0,0,0,.18) 42%, transparent 58%);
-    mix-blend-mode:screen; filter:blur(1.5px); will-change:transform,opacity}
-  .cutin-fx{position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; opacity:0}
-  .cutin-stage{position:relative; z-index:4; display:flex; align-items:center; justify-content:center; transform-style:preserve-3d; will-change:transform}
-  .cutin-flash{position:absolute; inset:0; z-index:9; pointer-events:none; opacity:0; background:radial-gradient(circle at 50% 48%, #fff 0%, var(--fx-a) 16%, var(--fx-b) 30%, transparent 62%); mix-blend-mode:screen}
-  .cutin-slash{position:absolute; inset:0; z-index:8; pointer-events:none; overflow:hidden}
-  .cutin-slash i{position:absolute; left:-18%; top:50%; width:136%; height:clamp(8px,2.4vh,22px); opacity:0; transform-origin:50% 50%; border-radius:999px;
-    background:linear-gradient(90deg, transparent 0%, var(--fx-b) 16%, var(--fx-a) 44%, #fff 51%, var(--fx-a) 58%, var(--fx-b) 84%, transparent 100%);
-    box-shadow:0 0 26px var(--fx-glow), 0 0 60px var(--fx-glow); mix-blend-mode:screen}
-  .cutin-slash .sl-a{transform:translateY(-50%) rotate(-26deg) scaleX(.1)}
-  .cutin-slash .sl-b{display:none; transform:translateY(-50%) rotate(26deg) scaleX(.1)}
-  .cutin[data-kind="ban"] .cutin-slash i{height:clamp(12px,3.6vh,34px); border-radius:2px;
-    background:linear-gradient(90deg, transparent 0%, #7f1d1d 12%, #ef4444 38%, #ffd9d2 50%, #ef4444 62%, #7f1d1d 88%, transparent 100%);
-    box-shadow:0 0 30px var(--fx-glow), 0 0 70px rgba(239,68,68,.4)}
-  .cutin[data-kind="ban"] .cutin-slash .sl-b{display:block}
-  .cutin[data-kind="nobanx"] .cutin-slash, .cutin[data-kind="nobanx"] .cutin-rays{display:none}
-  .cutin.show .cutin-rays{animation:cutRays 2.2s cubic-bezier(.16,.9,.22,1) both}
-  .cutin.show .cutin-flash{animation:cutFlash .42s ease-out both}
-  .cutin.show .cutin-fx{opacity:1}
-  .cutin.show .cutin-slash .sl-a{animation:cutSlashA .34s cubic-bezier(.16,.9,.22,1) both}
-  .cutin.show .cutin-slash .sl-b{animation:cutSlashB .34s cubic-bezier(.16,.9,.22,1) .05s both}
-  .cutin.show.shake .cutin-stage{animation:cutShake .42s cubic-bezier(.36,.07,.19,.97) both}
-  .cutin[data-kind="ban"].show.shake .cutin-stage{animation-name:cutShakeBan}
-  .cutin[data-kind="noban"].show.shake .cutin-stage{animation-name:cutShakeGold}
-  .cutin[data-kind="nobanx"] .cutin-stage{animation:none !important}
+  /* 경량 VFX 이미지 — AI 생성 WebP(검은 배경) + mix-blend-mode:screen + 순수 transform/opacity 모션만 사용 */
+  .cutin-vfx{position:absolute; left:50%; top:50%; z-index:2; display:none; width:auto; height:auto; max-width:none; pointer-events:none; user-select:none; opacity:0; mix-blend-mode:screen; transform:translate(-50%,-50%) scale(.86); will-change:transform,opacity}
+  .cutin[data-kind="noban"] .cutin-vfx{display:block; height:min(112vh, 1000px)}
+  .cutin[data-kind="pick"] .cutin-vfx{display:block; height:min(104vh, 900px)}
+  .cutin[data-kind="ban"] .cutin-vfx{display:block; z-index:5; width:min(1180px, 92vw)}
+  .cutin[data-kind="ban"] .cutin-card{z-index:1}
+  .cutin[data-kind="nobanx"] .cutin-vfx{display:none}
+  .cutin[data-kind="noban"] .cutin-card.show ~ .cutin-vfx{animation:vfxNoban 2s cubic-bezier(.18,.82,.22,1) both}
+  .cutin[data-kind="pick"] .cutin-card.show ~ .cutin-vfx{animation:vfxPick 1.4s cubic-bezier(.16,.9,.22,1) both}
+  .cutin[data-kind="ban"] .cutin-card.show ~ .cutin-vfx{animation:vfxBan 1.4s cubic-bezier(.16,.9,.22,1) both}
   .cutin-card{
-    position:relative; z-index:4; height:min(500px, 62vh); aspect-ratio:3 / 5; max-width:84vw; background:#070a10;
+    position:relative; z-index:3; height:min(500px, 62vh); aspect-ratio:3 / 5; max-width:84vw; background:#070a10;
     border:1px solid var(--gold-line); border-radius:10px; overflow:hidden; cursor:pointer;
     --c:var(--blue); --cl:var(--blue-l); --cd:#143566; --cut-glow:rgba(78,161,255,.24);
     box-shadow:0 0 0 1px rgba(212,175,55,.36), inset 0 0 0 1px rgba(242,210,122,.16), 0 0 38px var(--gold-glow), 0 26px 60px rgba(0,0,0,.62);
@@ -813,15 +793,15 @@
   .cutin[data-kind="ban"] .cutin-name{color:#f4f6fb; font-size:26px; font-weight:800; letter-spacing:.01em; text-shadow:0 2px 14px rgba(0,0,0,.9), 0 0 22px rgba(0,0,0,.45)}
   .cutin[data-kind="ban"] .cutin-card.show .cutin-foot{animation:plateUp .45s cubic-bezier(.16,.9,.22,1) .18s both}
 
-  .cutin[data-kind="ban"] .cutin-card.show{animation:cutBanIn .36s cubic-bezier(.16,.9,.22,1) both}
-  .cutin[data-kind="pick"] .cutin-card.show{animation:cutPickIn .4s cubic-bezier(.16,.9,.22,1) both}
+  .cutin[data-kind="ban"] .cutin-card.show{animation:cutBanIn .3s cubic-bezier(.22,.8,.3,1) both}
+  .cutin[data-kind="pick"] .cutin-card.show{animation:cutPickIn .3s cubic-bezier(.22,.8,.3,1) both}
 
   /* NO-BAN PROTECT — 황금 방패 보호 컷인 (노밴 챔피언 공개 전용 · 약 2초 · 부드러운 입장/퇴장) */
   .cutin[data-kind="noban"] .cutin-card{
     border-color:rgba(242,210,122,.78);
     box-shadow:0 0 0 1px rgba(242,210,122,.55), inset 0 0 46px rgba(0,0,0,.48), 0 0 44px rgba(242,210,122,.4), 0 26px 60px rgba(0,0,0,.62);
   }
-  .cutin[data-kind="noban"] .cutin-card.show{animation:cutNobanIn .36s cubic-bezier(.16,.9,.22,1) both}
+  .cutin[data-kind="noban"] .cutin-card.show{animation:cutNobanIn .3s cubic-bezier(.22,.8,.3,1) both}
   /* 노밴 컷인도 밴/픽과 같은 세로 로딩 일러스트(308×560) — 카드 3:5 비율에 맞춰 얼굴이 상단~중앙에 그대로 들어온다 */
   .cutin[data-kind="noban"] .cutin-splash>img{object-position:50% 16%; transform-origin:50% 30%}
   .cutin[data-kind="noban"] .cutin-card.show .cutin-splash{animation:nobanSplash 2s cubic-bezier(.18,.82,.22,1) both; transform-origin:50% 30%}
@@ -848,7 +828,7 @@
   /* NO-BAN PASS · X — 노밴 미사용 미니 배너 */
   .cutin[data-kind="nobanx"] .cutin-card{aspect-ratio:auto; width:min(480px, 86vw); height:auto; padding:30px 26px 28px; display:flex; align-items:center; justify-content:center; border-color:rgba(242,210,122,.62); background:radial-gradient(circle at 50% 0%, rgba(242,210,122,.2), transparent 62%), linear-gradient(180deg, rgba(24,18,8,.98), rgba(6,7,10,.98)); box-shadow:0 0 0 1px rgba(242,210,122,.42), 0 0 38px rgba(242,210,122,.28), 0 26px 60px rgba(0,0,0,.62)}
   .cutin[data-kind="nobanx"] .cutin-splash, .cutin[data-kind="nobanx"] .cutin-doors, .cutin[data-kind="nobanx"] .cutin-shimmer, .cutin[data-kind="nobanx"] .cutin-seal, .cutin[data-kind="nobanx"] .cutin-shield, .cutin[data-kind="nobanx"] .cutin-nobadge, .cutin[data-kind="nobanx"] .cutin-foot{display:none}
-  .cutin[data-kind="nobanx"] .cutin-card.show{animation:cutPickIn .36s cubic-bezier(.16,.9,.22,1) both}
+  .cutin[data-kind="nobanx"] .cutin-card.show{animation:cutPickIn .3s cubic-bezier(.22,.8,.3,1) both}
   .cutin-pass{display:none; flex-direction:column; align-items:center; gap:7px; text-align:center; pointer-events:none}
   .cutin[data-kind="nobanx"] .cutin-pass{display:flex}
   .cutin-pass .cp-team{font-family:var(--mono); font-size:10px; font-weight:900; letter-spacing:.18em; color:var(--gold-l)}
@@ -976,17 +956,14 @@
   @keyframes sparkFlash{0%{opacity:0}8%{opacity:.85}20%{opacity:0}42%{opacity:0}48%{opacity:.7}62%{opacity:0}100%{opacity:0}}
   @keyframes sealSlam{0%{opacity:0; transform:translate(-50%,-50%) rotate(-13deg) scale(1.35)}62%{opacity:1; transform:translate(-50%,-50%) rotate(-7deg) scale(.97)}100%{opacity:1; transform:translate(-50%,-50%) rotate(-8deg) scale(1)}}
   @keyframes plateUp{0%{opacity:0; transform:translateY(46px)}100%{opacity:1; transform:none}}
-  /* 3D 스프링 등장 — 화면 밖에서 기울어져 쾅 내려꽂힌 뒤 탄성으로 안착 */
-  @keyframes cutBanIn{0%{opacity:0; transform:translate3d(12%,-16%,-220px) rotateX(32deg) rotateY(24deg) rotateZ(8deg) scale(1.18); filter:brightness(2.1) saturate(1.5) contrast(1.1)}46%{opacity:1; transform:translate3d(-1.5%,1%,22px) rotateX(-5deg) rotateY(-4deg) rotateZ(-1.5deg) scale(.975); filter:brightness(1.25) saturate(1.15)}70%{transform:translate3d(.6%,-.4%,-6px) rotateX(1.5deg) rotateY(1.2deg) rotateZ(.4deg) scale(1.012); filter:brightness(1.06)}86%{transform:translate3d(-.2%,.2%,2px) rotateX(-.6deg) rotateY(-.4deg) scale(.998)}100%{opacity:1; transform:none; filter:none}}
-  @keyframes cutPickIn{0%{opacity:0; transform:translate3d(-14%,18%,-200px) rotateX(-30deg) rotateY(-26deg) scale(1.16); filter:brightness(1.9) saturate(1.3)}50%{opacity:1; transform:translate3d(1.2%,-1%,18px) rotateX(4deg) rotateY(4deg) scale(.985); filter:brightness(1.16)}74%{transform:translate3d(-.4%,.3%,-5px) rotateX(-1.2deg) rotateY(-1.2deg) scale(1.008)}100%{opacity:1; transform:none; filter:none}}
-  @keyframes cutNobanIn{0%{opacity:0; transform:translate3d(0,-22%,-200px) rotateX(34deg) scale(1.2); filter:brightness(2) saturate(1.25)}50%{opacity:1; transform:translate3d(0,1%,18px) rotateX(-5deg) scale(.98); filter:brightness(1.15)}74%{transform:translate3d(0,-.4%,-5px) rotateX(1.5deg) scale(1.008)}100%{opacity:1; transform:none; filter:none}}
-  @keyframes cutShake{0%,100%{transform:translate3d(0,0,0)}12%{transform:translate3d(-5px,3px,0)}26%{transform:translate3d(4px,-3px,0)}40%{transform:translate3d(-3px,2px,0)}56%{transform:translate3d(2px,-2px,0)}72%{transform:translate3d(-1px,1px,0)}}
-  @keyframes cutShakeBan{0%,100%{transform:translate3d(0,0,0)}8%{transform:translate3d(-9px,5px,0)}20%{transform:translate3d(8px,-6px,0)}33%{transform:translate3d(-6px,4px,0)}48%{transform:translate3d(5px,-3px,0)}64%{transform:translate3d(-3px,2px,0)}80%{transform:translate3d(1px,-1px,0)}}
-  @keyframes cutShakeGold{0%,100%{transform:translate3d(0,0,0)}14%{transform:translate3d(-4px,3px,0)}30%{transform:translate3d(4px,-3px,0)}46%{transform:translate3d(-3px,2px,0)}64%{transform:translate3d(2px,-1px,0)}82%{transform:translate3d(-1px,1px,0)}}
-  @keyframes cutRays{0%{opacity:0; transform:rotate(-16deg) scale(.5)}16%{opacity:1}62%{opacity:.72}100%{opacity:0; transform:rotate(22deg) scale(1.14)}}
-  @keyframes cutFlash{0%{opacity:0}7%{opacity:.9}24%{opacity:.42}100%{opacity:0}}
-  @keyframes cutSlashA{0%{opacity:0; transform:translateY(-50%) rotate(-26deg) scaleX(.08)}18%{opacity:1; transform:translateY(-50%) rotate(-26deg) scaleX(.7)}46%{opacity:1; transform:translateY(-50%) rotate(-26deg) scaleX(1.02)}100%{opacity:0; transform:translateY(-50%) rotate(-26deg) scaleX(1.06)}}
-  @keyframes cutSlashB{0%{opacity:0; transform:translateY(-50%) rotate(26deg) scaleX(.08)}18%{opacity:1; transform:translateY(-50%) rotate(26deg) scaleX(.7)}46%{opacity:1; transform:translateY(-50%) rotate(26deg) scaleX(1.02)}100%{opacity:0; transform:translateY(-50%) rotate(26deg) scaleX(1.06)}}
+  /* 기본 컷인 등장 — 가벼운 fade + 살짝 scale (transform·opacity 만 사용) */
+  @keyframes cutBanIn{0%{opacity:0; transform:scale(.96)}100%{opacity:1; transform:none}}
+  @keyframes cutPickIn{0%{opacity:0; transform:scale(.96)}100%{opacity:1; transform:none}}
+  @keyframes cutNobanIn{0%{opacity:0; transform:scale(.96)}100%{opacity:1; transform:none}}
+  /* VFX 이미지 모션 — 순수 transform·opacity (GPU 60fps) */
+  @keyframes vfxNoban{0%{opacity:0; transform:translate(-50%,-50%) scale(.86)}18%{opacity:.92}70%{opacity:.86}100%{opacity:0; transform:translate(-50%,-50%) scale(1.02)}}
+  @keyframes vfxPick{0%{opacity:0; transform:translate(-50%,-50%) scale(.8)}22%{opacity:.95}68%{opacity:.82}100%{opacity:0; transform:translate(-50%,-50%) scale(1.08)}}
+  @keyframes vfxBan{0%{opacity:0; transform:translate(-50%,-50%) scale(1.25)}10%{opacity:1; transform:translate(-50%,-50%) scale(1.04)}36%{opacity:.92; transform:translate(-50%,-50%) scale(1)}100%{opacity:.25; transform:translate(-50%,-50%) scale(1)}}
   @keyframes nobanSplash{0%{transform:scale(1)}100%{transform:scale(1.07)}}
   @keyframes shieldPop{0%{opacity:0; transform:translateX(-50%) translateY(16px) scale(.6)}62%{opacity:1; transform:translateX(-50%) translateY(-3px) scale(1.08)}100%{opacity:1; transform:translateX(-50%) translateY(0) scale(1)}}
   @keyframes badgeDrop{0%{opacity:0; transform:translate(-50%,-14px)}100%{opacity:1; transform:translate(-50%,0)}}
@@ -1550,9 +1527,6 @@
 <!-- 중앙 밴/픽 시네마틱 컷인 — BAN: 아레나 석판 봉인 / PICK: 챔피언십 스포트라이트 -->
 <div class="cutin" id="cutin" data-side="blue" data-kind="ban" hidden aria-hidden="true">
   <div class="cutin-shade" aria-hidden="true"></div>
-  <div class="cutin-rays" id="cutinRays" aria-hidden="true"></div>
-  <canvas class="cutin-fx" id="cutinFx" aria-hidden="true"></canvas>
-  <div class="cutin-stage" id="cutinStage">
   <div class="cutin-card" id="cutinCard" role="button" aria-label="연출 닫기">
     <div class="cutin-splash" id="cutinSplash">
       <img id="cutinImg" alt="" />
@@ -1583,9 +1557,7 @@
     <div class="cutin-spark" aria-hidden="true"></div>
     <div class="cutin-rim" aria-hidden="true"></div>
   </div>
-  </div>
-  <div class="cutin-flash" id="cutinFlash" aria-hidden="true"></div>
-  <div class="cutin-slash" id="cutinSlash" aria-hidden="true"><i class="sl-a"></i><i class="sl-b"></i></div>
+  <img class="cutin-vfx" id="cutinVfx" alt="" aria-hidden="true" draggable="false" />
 </div>
 
 <!-- 온라인 방 준비(Ready) 게이트 — 양 팀 팀장 준비 완료 전에는 밴픽을 시작하지 않는다 -->
@@ -2194,13 +2166,9 @@ function sfxKindForTurn(type, ti){
   if (type === 'ban') return (ti >= 12) ? 'ban3' : 'ban';
   return (ti >= 16) ? 'pick3' : 'pick';
 }
-/* 효과음 재생 입구 — 커스텀 MP3 슬롯이 우선이고, 컷인 확정 경로(allowSynth)에서 슬롯이 비었을 때만 짧은 합성 임팩트로 폴백한다 */
-function sfx(name, allowSynth){
-  if (name === 'ban' || name === 'pick' || name === 'ban3' || name === 'pick3'){
-    if (customSfxPlay(name)) return true;
-    if (allowSynth) return cutinImpact(name.indexOf('ban') === 0 ? 'ban' : 'pick');
-    return false;
-  }
+/* 효과음 재생 입구 — 커스텀 MP3 슬롯만 시도하고, 미설정이면 무음 */
+function sfx(name){
+  if (name === 'ban' || name === 'pick' || name === 'ban3' || name === 'pick3') return customSfxPlay(name);
   return false;
 }
 function syncFxUI(){
@@ -5671,229 +5639,21 @@ function renderAll(){
   scheduleSplashFocus();
 }
 
-/* ══════════════════ 컷인 FX 레이어 — Canvas 2D(충격파 링·마법진·파티클) + 짧은 임팩트 합성음 ══════════════════
-   · 밴=붉은 균열/파편 · 픽=팀색 에너지 스파크 · 노밴=황금 결계(회전 마법진 + 금빛 엠버)
-   · 컷인이 열려 있는 동안만 rAF 1개 루프로 그린다 — 닫히면 cancelAnimationFrame · 파티클 비움 · 캔버스 clear(누수 0).
-   · 연출 OFF · prefers-reduced-motion 이면 시작 자체를 하지 않는다(cutinEnabled).
-   · 합성음은 sfxSoundOn()(BGM 재생 중 + 음소거 아님)을 그대로 따르고, 커스텀 SFX 슬롯이 있으면 그쪽이 우선이다. */
-var CUTIN_FX = (function(){
-  var canvas = null, ctx = null, raf = 0, alive = false, plays = 0;
-  var W = 0, H = 0, dpr = 1, t0 = 0, durMs = 0, frames = 0, prevTs = 0;
-  var kind = '', side = '', pal = null, parts = [], rings = [];
-  function palFor(k, s){
-    if (k === 'pick') return s === 'red' ? { a:'#ffe4e6', b:'#fb7185', c:'#e11d48', rgb:'251,113,133' } : { a:'#e0f2fe', b:'#38bdf8', c:'#2563eb', rgb:'56,189,248' };
-    if (k === 'ban') return { a:'#ffd9d2', b:'#ef4444', c:'#7f1d1d', rgb:'239,68,68' };
-    return { a:'#fff3c4', b:'#f2d27a', c:'#d4af37', rgb:'242,210,122' };
-  }
-  function nowMs(){ return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
-  function rand(a, b){ return a + Math.random() * (b - a); }
-  function fit(){
-    if (!canvas) return;
-    W = canvas.clientWidth || window.innerWidth || 1280;
-    H = canvas.clientHeight || window.innerHeight || 800;
-    dpr = Math.min((window.devicePixelRatio || 1), 1.5);
-    var cw = Math.max(1, Math.round(W * dpr)), ch = Math.max(1, Math.round(H * dpr));
-    if (canvas.width !== cw || canvas.height !== ch){ canvas.width = cw; canvas.height = ch; }
-    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  function newPart(i){
-    var cx = W / 2, cy = H / 2, ang, sp, p;
-    if (kind === 'ban'){
-      ang = rand(0, Math.PI * 2); sp = rand(160, 760);
-      p = { x: cx + rand(-70, 70), y: cy + rand(-120, 120), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 40, g: 520, drag: 1.6,
-            age: 0, life: rand(0.4, 1.0), delay: rand(0, 0.1), size: rand(4, 13), rot: rand(0, 6.28), vr: rand(-9, 9), shape: 'shard',
-            col: i % 3 === 0 ? pal.a : (i % 3 === 1 ? pal.b : '#b91c1c') };
-    } else if (kind === 'pick'){
-      ang = rand(0, Math.PI * 2); sp = rand(220, 880);
-      p = { x: cx + rand(-60, 60), y: cy + rand(-100, 100), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, g: 90, drag: 2.2,
-            age: 0, life: rand(0.28, 0.78), delay: rand(0, 0.14), size: rand(1.4, 3.2), rot: 0, vr: 0, shape: 'spark',
-            col: i % 3 === 0 ? '#ffffff' : (i % 3 === 1 ? pal.b : pal.a) };
-    } else {
-      ang = rand(0, Math.PI * 2); sp = rand(90, 460);
-      p = { x: cx + rand(-70, 70), y: cy + rand(-120, 120), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 90, g: -30, drag: 1.4,
-            age: 0, life: rand(0.5, 1.3), delay: rand(0, 0.2), size: rand(1.6, 4.6), rot: rand(0, 6.28), vr: rand(-2.4, 2.4), shape: 'ember',
-            col: i % 3 === 0 ? pal.a : (i % 3 === 1 ? pal.b : pal.c) };
-    }
-    return p;
-  }
-  function build(){
-    parts = []; rings = [];
-    var n = kind === 'ban' ? 84 : (kind === 'noban' ? 76 : 70);
-    for (var i = 0; i < n; i++) parts.push(newPart(i));
-    rings.push({ delay: 0, life: 0.55, r0: 180, r1: Math.max(W, H) * 0.46, lw: 9 });
-    rings.push({ delay: 0.12, life: 0.7, r0: 140, r1: Math.max(W, H) * 0.56, lw: 4 });
-  }
-  function softClear(){
-    if (!ctx || !canvas) return;
-    try { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore(); } catch(e){}
-  }
-  function frame(ts){
-    if (!alive) return;
-    var el = Math.max(0, (ts - t0) / 1000);
-    var dt = prevTs ? Math.min(0.05, Math.max(0.001, (ts - prevTs) / 1000)) : 0.016;
-    prevTs = ts;
-    var cx = W / 2, cy = H / 2;
-    ctx.clearRect(0, 0, W, H);
-    ctx.save();
-    /* 1) 충격파 링 — 카드 뒤에서 퍼지는 원형 파동 */
-    for (var i = 0; i < rings.length; i++){
-      var g = rings[i], rp = (el - g.delay) / g.life;
-      if (rp <= 0 || rp >= 1) continue;
-      var rr = g.r0 + (g.r1 - g.r0) * (1 - Math.pow(1 - rp, 3));
-      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(' + pal.rgb + ',' + ((1 - rp) * 0.85).toFixed(3) + ')';
-      ctx.lineWidth = Math.max(0.6, g.lw * (1 - rp));
-      ctx.stroke();
-    }
-    /* 2) 노밴 — 회전하는 황금 마법진(보호 결계) */
-    if (kind === 'noban'){
-      var fadeIn = Math.min(1, el / 0.22), fadeOut = el > 1.55 ? Math.max(0, 1 - (el - 1.55) / 0.45) : 1;
-      var ma = fadeIn * fadeOut;
-      if (ma > 0.01){
-        var R = Math.min(W, H) * 0.41, rot = el * 0.85;
-        ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha = ma; ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = pal.b; ctx.shadowColor = pal.b; ctx.shadowBlur = 16;
-        ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
-        ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, R - 12, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, R * 0.72, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([16, 12]); ctx.save(); ctx.rotate(rot); ctx.beginPath(); ctx.arc(0, 0, R - 24, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-        ctx.setLineDash([4, 10]); ctx.save(); ctx.rotate(-rot * 1.4); ctx.beginPath(); ctx.arc(0, 0, R * 0.72 - 8, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-        ctx.setLineDash([]);
-        ctx.fillStyle = pal.a;
-        for (var d = 0; d < 12; d++){
-          var a = rot + d * Math.PI / 6;
-          ctx.save(); ctx.translate(Math.cos(a) * R, Math.sin(a) * R); ctx.rotate(a + Math.PI / 4); ctx.fillRect(-3.4, -3.4, 6.8, 6.8); ctx.restore();
-        }
-        ctx.strokeStyle = pal.a; ctx.lineWidth = 1.4; ctx.globalAlpha = ma * 0.7;
-        for (var t = 0; t < 2; t++){
-          ctx.save(); ctx.rotate(t * Math.PI / 3 + rot * 0.5); ctx.beginPath();
-          for (var v = 0; v < 3; v++){ var aa = v * Math.PI * 2 / 3; var vx = Math.cos(aa) * R * 0.72, vy = Math.sin(aa) * R * 0.72; if (v === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy); }
-          ctx.closePath(); ctx.stroke(); ctx.restore();
-        }
-        ctx.restore();
-      }
-    }
-    /* 3) 파티클 — 밴=붉은 파편 · 픽=팀색 스파크 · 노밴=금빛 엠버 */
-    for (var j = 0; j < parts.length; j++){
-      var p = parts[j];
-      if (p.delay > 0){ p.delay -= dt; if (p.delay > 0) continue; }
-      if (p.age >= p.life) continue;
-      p.age += dt;
-      var kd = Math.exp(-p.drag * dt);
-      p.vx *= kd; p.vy = p.vy * kd + p.g * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-      var lp = p.age / p.life, al = (1 - lp) * (1 - lp);
-      if (al <= 0.01) continue;
-      ctx.globalAlpha = al;
-      if (p.shape === 'spark'){
-        ctx.strokeStyle = p.col; ctx.lineWidth = p.size; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.028, p.y - p.vy * 0.028); ctx.stroke();
-      } else if (p.shape === 'shard'){
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col;
-        ctx.beginPath(); ctx.moveTo(0, -p.size); ctx.lineTo(p.size * 0.62, p.size * 0.7); ctx.lineTo(-p.size * 0.62, p.size * 0.7); ctx.closePath(); ctx.fill(); ctx.restore();
-      } else {
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col;
-        ctx.shadowColor = pal.b; ctx.shadowBlur = 8;
-        ctx.beginPath(); ctx.arc(0, 0, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      }
-    }
-    ctx.globalAlpha = 1;
-    /* 4) 밴 — 화면 가장자리 붉은 어둠 틴트 펄스 */
-    if (kind === 'ban'){
-      var ba = Math.max(0, 1 - el / 0.9) * 0.55;
-      if (ba > 0.01){
-        var vg = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.18, cx, cy, Math.max(W, H) * 0.62);
-        vg.addColorStop(0, 'rgba(127,29,29,0)'); vg.addColorStop(1, 'rgba(60,8,8,' + ba.toFixed(3) + ')');
-        ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-      }
-    }
-    ctx.restore();
-    frames++;
-    if (el * 1000 < durMs + 260){ raf = requestAnimationFrame(frame); }
-    else { alive = false; raf = 0; softClear(); }
-  }
-  function stop(){
-    if (raf){ try { cancelAnimationFrame(raf); } catch(e){} raf = 0; }
-    alive = false; parts = []; rings = []; prevTs = 0;
-    softClear();
-  }
-  function start(k, s, d){
-    if (!cutinEnabled()) return false;
-    canvas = $('#cutinFx');
-    if (!canvas || !canvas.getContext) return false;
-    ctx = canvas.getContext('2d');
-    if (!ctx) return false;
-    stop();
-    kind = (k === 'pick') ? 'pick' : (k === 'ban' ? 'ban' : 'noban');
-    side = (s === 'red') ? 'red' : 'blue';
-    pal = palFor(kind, side);
-    durMs = Math.max(600, +d || 1400);
-    fit(); build();
-    plays++; frames = 0; prevTs = 0;
-    alive = true; t0 = nowMs();
-    raf = requestAnimationFrame(frame);
-    return true;
-  }
-  function stats(){
-    var px = 0;
-    if (ctx && canvas && canvas.width && canvas.height){
-      try {
-        var d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        for (var i = 3; i < d.length; i += 16){ if (d[i] > 8) px++; }
-      } catch(e){}
-    }
-    return { active: alive, kind: kind, side: side, frames: frames, particles: parts.length, plays: plays, pixels: px, canvas: !!canvas };
-  }
-  if (typeof window !== 'undefined'){
-    window.addEventListener('resize', function(){ if (alive) fit(); });
-  }
-  return { start: start, stop: stop, stats: stats };
-})();
-/* 컷인 임팩트 합성음 — sfxSoundOn()(BGM 재생 중 + 음소거 아님)일 때만. 커스텀 SFX 슬롯이 실패/미설정일 때만 울린다. */
-var CUTIN_AUDIO = { ctx: null, plays: 0, last: null };
-function cutinImpact(theme){
-  if (!sfxSoundOn()) return false;
-  if (!cutinEnabled()) return false;
-  try {
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
-    var ac = CUTIN_AUDIO.ctx;
-    if (!ac) ac = CUTIN_AUDIO.ctx = new AC();
-    if (ac.state === 'suspended' && ac.resume){ try { var rp = ac.resume(); if (rp && rp.catch) rp.catch(function(){}); } catch(e){} }
-    theme = (theme === 'ban' || theme === 'pick') ? theme : 'noban';
-    var t = ac.currentTime + 0.004, V = SFX_VOL;
-    var o1 = ac.createOscillator(), g1 = ac.createGain();
-    o1.type = theme === 'ban' ? 'sawtooth' : 'triangle';
-    o1.frequency.setValueAtTime(theme === 'ban' ? 168 : (theme === 'pick' ? 196 : 132), t);
-    o1.frequency.exponentialRampToValueAtTime(theme === 'ban' ? 44 : (theme === 'pick' ? 52 : 62), t + 0.24);
-    g1.gain.setValueAtTime(0.0001, t);
-    g1.gain.exponentialRampToValueAtTime((theme === 'ban' ? 0.34 : 0.42) * V, t + 0.012);
-    g1.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
-    o1.connect(g1); g1.connect(ac.destination); o1.start(t); o1.stop(t + 0.38);
-    var nlen = Math.max(1, Math.floor(ac.sampleRate * (theme === 'ban' ? 0.28 : 0.2)));
-    var buf = ac.createBuffer(1, nlen, ac.sampleRate), dat = buf.getChannelData(0);
-    for (var i = 0; i < nlen; i++){ var w = 1 - i / nlen; dat[i] = (Math.random() * 2 - 1) * w * w; }
-    var src = ac.createBufferSource(); src.buffer = buf;
-    var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
-    bp.frequency.setValueAtTime(theme === 'ban' ? 2400 : (theme === 'pick' ? 4200 : 3300), t);
-    bp.frequency.exponentialRampToValueAtTime(theme === 'ban' ? 640 : 1200, t + 0.24);
-    var g2 = ac.createGain(); g2.gain.value = (theme === 'ban' ? 0.34 : 0.2) * V;
-    src.connect(bp); bp.connect(g2); g2.connect(ac.destination); src.start(t);
-    if (theme !== 'ban'){
-      var o2 = ac.createOscillator(), g3 = ac.createGain();
-      o2.type = 'sine';
-      o2.frequency.setValueAtTime(theme === 'noban' ? 1175 : 988, t + 0.05);
-      o2.frequency.exponentialRampToValueAtTime(theme === 'noban' ? 1760 : 1319, t + 0.3);
-      g3.gain.setValueAtTime(0.0001, t + 0.04);
-      g3.gain.exponentialRampToValueAtTime(0.12 * V, t + 0.075);
-      g3.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
-      o2.connect(g3); g3.connect(ac.destination); o2.start(t + 0.04); o2.stop(t + 0.48);
-    }
-    CUTIN_AUDIO.plays++; CUTIN_AUDIO.last = { theme: theme, at: Date.now() };
-    return true;
-  } catch(e){ return false; }
-}
 /* ══════════════════ 시네마틱 컷인 ══════════════════ */
+/* 경량 VFX 이미지 — 노밴=황금 결계 · 픽=팀색 오라 · 밴=크림슨 X 슬래시 (assets/vfx/*.webp, 검은 배경 + screen 블렌드) */
+var CUTIN_VFX_SRC = {
+  noban: 'assets/vfx/vfx_noban_circle.webp',
+  pickBlue: 'assets/vfx/vfx_pick_blue.webp',
+  pickRed: 'assets/vfx/vfx_pick_red.webp',
+  ban: 'assets/vfx/vfx_ban_slash.webp'
+};
+function setCutinVfx(kind, side){
+  var vfx = $('#cutinVfx'); if (!vfx) return '';
+  var src = kind === 'ban' ? CUTIN_VFX_SRC.ban : (kind === 'noban' ? CUTIN_VFX_SRC.noban : (kind === 'pick' ? (side === 'red' ? CUTIN_VFX_SRC.pickRed : CUTIN_VFX_SRC.pickBlue) : ''));
+  if (!src){ vfx.removeAttribute('src'); return ''; }
+  if (vfx.getAttribute('src') !== src) vfx.src = src;
+  return src;
+}
 var cutinTimer = null, cutinCur = null, cutinFadeTimer = null;
 var NOBAN_CUTIN_MS = 2000, NOBAN_PASS_CUTIN_MS = 1500;   /* 노밴 보호 컷인 2초 · 노밴 X 미니 배너 1.5초 */
 function cutinEnabled(){ return FX.on && !prefersReduced(); }
@@ -5932,15 +5692,12 @@ function showCutin(side, kind, id, idx){
     var fn = $('#cutinFallbackName'); if (fn) fn.textContent = name;
   };
   img.src = champSplash(id);
+  setCutinVfx(kind, side);
   card.classList.remove('show', 'leaving');
-  el.classList.remove('show', 'shake');
   void card.offsetWidth;
   card.classList.add('show');
   el.hidden = false;
   el.setAttribute('aria-hidden', 'false');
-  void el.offsetWidth;
-  el.classList.add('show', 'shake');
-  try { CUTIN_FX.start(kind, side, CUTIN_MS); } catch(e){}
   cutinCur = {side:side, kind:kind, id:id, idx:idx};
   cutinTimer = setTimeout(function(){ closeCutin(); }, CUTIN_MS);
 }
@@ -5990,21 +5747,13 @@ function showNobanCutin(side, val){
     img.src = champSplash(id);
     cutinCur = { side: side, kind: 'noban', id: id, idx: (side === 'blue' ? 0 : 1), decl: id };
   }
+  setCutinVfx(kind, side);
   card.classList.remove('show', 'leaving');
-  el.classList.remove('show', 'shake');
   void card.offsetWidth;
   card.classList.add('show');
   el.hidden = false;
   el.setAttribute('aria-hidden', 'false');
-  void el.offsetWidth;
-  el.classList.add('show');
-  if (!pass){
-    el.classList.add('shake');
-    try { CUTIN_FX.start('noban', side, dur); } catch(e){}
-    nobanSfx();
-  } else {
-    try { CUTIN_FX.stop(); } catch(e){}
-  }
+  if (!pass) nobanSfx();
   /* 부드러운 퇴장 — 자동 닫힘 직전 0.24초 페이드아웃 */
   cutinFadeTimer = setTimeout(function(){
     cutinFadeTimer = null;
@@ -6016,16 +5765,14 @@ function showNobanCutin(side, val){
 function closeCutin(){
   clearTimeout(cutinTimer); cutinTimer = null;
   clearTimeout(cutinFadeTimer); cutinFadeTimer = null;
-  try { CUTIN_FX.stop(); } catch(e){}
   var el = $('#cutin');
   if (!el || el.hidden){ cutinCur = null; return; }
   el.hidden = true; el.setAttribute('aria-hidden', 'true');
-  el.classList.remove('show', 'shake');
   var card = $('#cutinCard'); if (card) card.classList.remove('show', 'leaving');
   var img = $('#cutinImg'); if (img){ img.onerror = null; img.onload = null; }
   cutinCur = null;
 }
-/* 노밴 공개 효과음 — 전용 슬롯(window.BANPICK_CUSTOM_SFX.noban)이 있으면 재생, 없으면 기본 픽 공개 슬롯 재사용. 둘 다 없으면 짧은 합성 임팩트(사운드 ON 일 때만) */
+/* 노밴 공개 효과음 — 전용 슬롯(window.BANPICK_CUSTOM_SFX.noban)이 있으면 재생, 없으면 기본 픽 공개 슬롯 재사용. 음소거·미설정이면 무음 */
 function nobanSfx(){
   if (!sfxSoundOn()) return false;
   var flags = window.BANPICK_CUSTOM_SFX || {};
@@ -6042,8 +5789,7 @@ function nobanSfx(){
       } catch(e){}
     }
   }
-  if (customSfxPlay('pick')) return true;
-  return cutinImpact('noban');
+  return customSfxPlay('pick');
 }
 
 /* ══════════════════ 방 만들기 / 로비 ══════════════════ */
@@ -6325,7 +6071,7 @@ function netApplyRemote(r){
       if (lastK >= 0 && lastT){
         var arrNow = (lastT.k === 'pick' ? stNow.picks : stNow.bans)[lastT.s];
         var gotId = arrNow[lastT.i];
-        if (gotId){ sfx(sfxKindForTurn(lastT.k, lastK), true); showCutin(lastT.s, lastT.k, gotId, lastT.i); }
+        if (gotId){ sfx(sfxKindForTurn(lastT.k, lastK)); showCutin(lastT.s, lastT.k, gotId, lastT.i); }
       }
     }
     /* 원격 노밴 선언 연출·해설 — 상대 팀장이 노밴을 공개하면 이 화면에서도 1회만 컷인·해설을 재생한다(중복 방지 키) */
@@ -6769,7 +6515,7 @@ function placeChamp(id, opts){
   renderAll();
   var slot = document.querySelector('.slot.' + target.type + '[data-side="' + target.side + '"][data-idx="' + target.idx + '"]');
   if (slot){ slot.classList.add('pop'); setTimeout(function(){ slot.classList.remove('pop'); }, 520); }
-  sfx(sfxKindForTurn(target.type, tiBefore), true);
+  sfx(sfxKindForTurn(target.type, tiBefore));
   showCutin(target.side, target.type, id, target.idx);
   castIdleCancel();   /* 확정 — 예약된 무음 필러 타이머 즉시 취소 */
   if (!S.free) castTurnSay(target, id, tiBefore);   /* 20번째 픽(레드 5픽)도 턴 해설을 먼저 보내고, 완료 3단 마무리(close)는 큐 뒤에 이어 붙인다 */
@@ -7638,9 +7384,7 @@ document.addEventListener('visibilitychange', function(){
     },
     cutin: { visible: function(){ return isCutinOpen(); }, current: function(){ return cutinCur; }, close: closeCutin, duration: CUTIN_MS,
       nobanDuration: NOBAN_CUTIN_MS, passDuration: NOBAN_PASS_CUTIN_MS, showNoban: showNobanCutin,
-      fx: { stats: function(){ return CUTIN_FX.stats(); }, stop: function(){ return CUTIN_FX.stop(); } },
-      impact: cutinImpact,
-      sound: function(){ return { plays: CUTIN_AUDIO.plays, hasCtx: !!CUTIN_AUDIO.ctx, last: CUTIN_AUDIO.last }; } },
+      vfx: { noban: CUTIN_VFX_SRC.noban, pickBlue: CUTIN_VFX_SRC.pickBlue, pickRed: CUTIN_VFX_SRC.pickRed, ban: CUTIN_VFX_SRC.ban } },
     timer: {
       state: function(){ return { on: timer.on, remain: timer.remain, running: timer.running, over: timer.over }; },
       expire: function(){ if (timer.running){ timer.endAt = nowMs() - 1; timer.remain = 0; } },

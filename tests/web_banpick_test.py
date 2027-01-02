@@ -15,8 +15,8 @@
   J 모바일 390 — 첫 화면·진행 중·완료 모두 가로 넘침 0
   K 시네마틱 컷인 — BAN(아레나 석판 봉인: 대각선 베벨 와이프·스톤 모노톤·ARENA SEAL 리본·BANNED·금장 X자 균열 씰·1.3~1.6초 자동 닫힘·클릭 즉시 닫힘)
                 · PICK(챔피언십 스포트라이트: 에너지 도어 셔터·풀컬러 줌인·골드 쉬머·골드 플레이트 리본·팀 색 테두리·역할군 칩)
-                · 화려함 레이어 — CSS 3D 스프링 등장(perspective·rotateX/Y) + 화면 셰이크 + 방사형 빛줄기(conic) + Canvas 2D(충격파 링·파티클) + 대각선 슬래시·플래시 + 짧은 임팩트 합성음(사운드 ON·커스텀 슬롯 없을 때만) · 닫힘 시 rAF 취소·캔버스 clear
-                · 연출 ON/OFF 토글(localStorage) · prefers-reduced-motion이면 Canvas·셰이크·컷인 생략 · 오디오 참조는 내장 BGM 2곡뿐
+                · 경량 VFX 이미지 — 노밴 vfx_noban_circle.webp · 픽 vfx_pick_blue/red.webp(카드 뒤) · 밴 vfx_ban_slash.webp(카드 앞) + mix-blend-mode:screen + transform/opacity 모션만 (Canvas·rAF·conic·3D·셰이크·합성음 0건)
+                · 연출 ON/OFF 토글(localStorage) · prefers-reduced-motion이면 VFX·컷인 생략 · 오디오 참조는 내장 BGM 2곡뿐
   L HUD — 턴 표시줄 캡션·강조색 · 20턴 타임라인(썸네일·현재 칸) · SELECTED CHAMPION 프리뷰·확정 버튼 · 밴 없음(건너뛰기·해시 보존)
   M 방 만들기(로비) — 규칙·Bo1/3/5·타이머 → 바로 시작 · #room 주소
   N 레이아웃 — 1280×800 · 1600×900 한 화면 · 390 컷인/로비 가로 넘침 0 · 이모지 0 · 콘솔 오류 0 · BGM 바 화면 안
@@ -78,7 +78,7 @@
                 · '라이브 방 목록에 공개' 토글 UI 없음(항상 공개 · public:true) · 방 생성 → 목록 자동 노출(대기 → LIVE · 팀명 vs · 단계)
                 · 로비 정리 — 방 만들기 안내문구 삭제 · 디스코드 로그인 안내문구 삭제 · 최하단 버튼 2개 설명 없음 · 노밴룰 기본 ON
                 · 다른 창에서 [관전하기] 1클릭 → ?room=CODE&role=watch 관전 진입(코드·링크 불필요 · 팀장 키 미노출 · 읽기 전용) · 로비 무음 유지 · 390 가로 넘침 0
-  AF-8 노밴 컷인 연출·해설 — NO-BAN PROTECT 황금 방패 배지 컷인(세로 로딩 일러스트 308×560 얼굴 중심 · 상단 팀 배지 · 하단 컴팩트 방패 배지 · 1밴페이즈 밴 금지 · 2초 · 페이드아웃 · 황금 마법진 Canvas 2D + 3D 등장)
+  AF-8 노밴 컷인 연출·해설 — NO-BAN PROTECT 황금 방패 배지 컷인(세로 로딩 일러스트 308×560 얼굴 중심 · 상단 팀 배지 · 하단 컴팩트 방패 배지 · 1밴페이즈 밴 금지 · 2초 · 페이드아웃 · 경량 vfx_noban_circle.webp VFX)
                 · X = NO-BAN PASS · X / 노밴 미사용 미니 배너 · 연출 OFF 시 컷인 없이 즉시 진행
                 · action:"noban" 해설 페이로드(mode:turn · champion · turnNumber 1/2 · team/opponent · 5인 로스터) · 봇 실패 시 로컬 폴백 멘트 순차 큐(1밴 해설이 끊지 않음)
                 · 온라인 방 상대 공개도 1회만 재생(중복 방지 키) · 1600×900 스크린샷 눈 검증
@@ -1006,31 +1006,33 @@ def main():
                "BAN 컷인 하단 플레이트 — 팀·턴 라벨·이름만 (역할군 괄호/직군 텍스트 0건 · %s)" % ci["cardText"])
             if net:
                 ok(ci["natural"] > 0, "밴 스플래시 이미지 실제 로드 (%dpx)" % ci["natural"])
-            kfx = pg.evaluate("""() => { const el = document.querySelector('#cutin'), st = document.querySelector('#cutinStage'), card = document.querySelector('#cutinCard'), img = document.querySelector('#cutinImg');
-              const cv = document.querySelector('#cutinFx');
-              return { fx: BANPICK.cutin.fx.stats(), cls: el.className, persp: getComputedStyle(el).perspective, stage: getComputedStyle(st).transformStyle,
-                anim: getComputedStyle(card).animationName, raysAnim: getComputedStyle(document.querySelector('#cutinRays')).animationName,
-                flashAnim: getComputedStyle(document.querySelector('#cutinFlash')).animationName,
-                slashA: getComputedStyle(document.querySelector('#cutinSlash .sl-a')).animationName, slashB: getComputedStyle(document.querySelector('#cutinSlash .sl-b')).display,
-                objFit: getComputedStyle(img).objectFit, objPos: getComputedStyle(img).objectPosition, natH: img.naturalHeight,
-                cvW: cv.width, cvH: cv.height, vw: window.innerWidth, vh: window.innerHeight };
+            kfx = pg.evaluate("""() => { const el = document.querySelector('#cutin'), card = document.querySelector('#cutinCard'), img = document.querySelector('#cutinImg'), vfx = document.querySelector('#cutinVfx');
+              const vc = getComputedStyle(vfx), cc = getComputedStyle(card);
+              return { heavy: ['#cutinFx','#cutinRays','#cutinFlash','#cutinSlash','#cutinStage'].map(s => !!document.querySelector(s)),
+                canvas: document.querySelectorAll('#cutin canvas').length, cls: el.className, persp: getComputedStyle(el).perspective,
+                cardAnim: cc.animationName, cardZ: parseInt(cc.zIndex) || 0, vfxZ: parseInt(vc.zIndex) || 0,
+                vfxAnim: vc.animationName, vfxSrc: vfx.getAttribute('src') || '', vfxNat: vfx.naturalWidth + 'x' + vfx.naturalHeight,
+                blend: vc.mixBlendMode, vfxOp: parseFloat(vc.opacity), vfxDisp: vc.display,
+                fxApi: !!(BANPICK.cutin.fx || BANPICK.cutin.impact || BANPICK.cutin.sound),
+                cardCls: card.className, objFit: getComputedStyle(img).objectFit, objPos: getComputedStyle(img).objectPosition, natH: img.naturalHeight };
             }""")
-            ok("show" in kfx["cls"].split() and "shake" in kfx["cls"].split() and kfx["persp"] != "none" and kfx["stage"] == "preserve-3d" and "cutBanIn" in kfx["anim"],
-               "밴 컷인 3D 스프링 등장(perspective %s · %s · %s) + 화면 셰이크" % (kfx["persp"], kfx["stage"], kfx["anim"]))
-            ok(kfx["fx"]["active"] is True and kfx["fx"]["kind"] == "ban" and kfx["fx"]["frames"] > 0 and kfx["fx"]["pixels"] > 0 and kfx["fx"]["particles"] >= 60,
-               "밴 Canvas 2D FX 가동 — 붉은 파편 %d개 · 프레임 %d · 픽셀 %d" % (kfx["fx"]["particles"], kfx["fx"]["frames"], kfx["fx"]["pixels"]))
-            ok(kfx["slashA"] != "none" and kfx["slashB"] != "none" and kfx["raysAnim"] != "none" and kfx["flashAnim"] != "none",
-               "밴 테마 — 대각선 X자 슬래시(2장) · 방사형 빛줄기 · 플래시 (%s / %s)" % (kfx["slashA"], kfx["raysAnim"]))
-            ok(kfx["objFit"] == "cover" and kfx["objPos"] == "50% 16%" and kfx["natH"] == 560 and kfx["cvW"] >= kfx["vw"] and kfx["cvH"] >= kfx["vh"],
-               "밴 세로 로딩 일러스트 308×560 얼굴 중심(50%% 16%%) · 캔버스가 화면 전체를 덮는다 (%dx%d)" % (kfx["cvW"], kfx["cvH"]))
+            ok(not any(kfx["heavy"]) and kfx["canvas"] == 0 and kfx["persp"] == "none" and kfx["fxApi"] is False,
+               "무거운 코드 FX 제거 — Canvas·빛줄기·슬래시·3D stage·합성음 API 0건")
+            ok("show" in kfx["cardCls"].split() and "shake" not in kfx["cls"].split() and kfx["cardAnim"] == "cutBanIn",
+               "밴 컷인 — 가벼운 fade+scale 등장 (셰이크·3D 없음 · %s)" % kfx["cardAnim"])
+            ok(kfx["vfxSrc"].endswith("assets/vfx/vfx_ban_slash.webp") and kfx["vfxNat"] == "1024x576" and kfx["blend"] == "screen" and kfx["vfxDisp"] != "none" and kfx["vfxAnim"] == "vfxBan" and kfx["vfxOp"] > 0.5,
+               "밴 VFX 이미지 — vfx_ban_slash.webp(1024×576) · screen 블렌드 · vfxBan 등장 (opacity %.2f)" % kfx["vfxOp"])
+            ok(kfx["vfxZ"] > kfx["cardZ"], "밴 VFX 는 카드 앞(z=%d > card %d)에서 교차 슬래시 임팩트" % (kfx["vfxZ"], kfx["cardZ"]))
+            ok(kfx["objFit"] == "cover" and kfx["objPos"] == "50% 16%" and kfx["natH"] == 560,
+               "밴 세로 로딩 일러스트 308×560 얼굴 중심(50%% 16%%)")
             shot(pg, "04_cutin_ban_1600x900.png")
             tclose = time.time()
             pg.wait_for_function("() => document.querySelector('#cutin').hidden", timeout=3000)
             dt = time.time() - t_kclick
             ok(1.15 <= dt <= 1.75, "컷인 자동 닫힘 1.3~1.6초 (약 %.2f초)" % dt)
-            kdone = pg.evaluate("() => ({ fx: BANPICK.cutin.fx.stats(), cls: document.querySelector('#cutin').className })")
-            ok(kdone["fx"]["active"] is False and kdone["fx"]["particles"] == 0 and kdone["fx"]["pixels"] == 0 and "show" not in kdone["cls"].split() and "shake" not in kdone["cls"].split(),
-               "컷인 자동 닫힘 → rAF 취소·파티클 정리·캔버스 clear (누수 0)")
+            kdone = pg.evaluate("() => ({ hidden: document.querySelector('#cutin').hidden, cls: document.querySelector('#cutin').className, cardCls: document.querySelector('#cutinCard').className, vfxAnim: getComputedStyle(document.querySelector('#cutinVfx')).animationName })")
+            ok(kdone["hidden"] is True and "show" not in kdone["cardCls"].split() and "shake" not in kdone["cls"].split() and kdone["vfxAnim"] == "none",
+               "컷인 자동 닫힘 → 카드 show 해제 · VFX 애니메이션 정지")
 
             # 클릭 즉시 닫기 + 픽 컷인
             click_champ(pg, "Ahri")
@@ -1075,17 +1077,17 @@ def main():
                "컷인 명패 — 아래에서 올라오는 어두운 그라데이션 띠 + 팀 컬러 1px 라인 (%s / %s)" % ((ci2["footBg"] or "")[:44], ci2["footLine"]))
             ok(ci2["picksFilled"] == 1, "픽 슬롯 즉시 반영")
             pg.wait_for_timeout(120)
-            kpfx = pg.evaluate("""() => { const el = document.querySelector('#cutin'), card = document.querySelector('#cutinCard'), img = document.querySelector('#cutinImg');
-              return { fx: BANPICK.cutin.fx.stats(), side: el.dataset.side, anim: getComputedStyle(card).animationName,
-                raysAnim: getComputedStyle(document.querySelector('#cutinRays')).animationName, slashB: getComputedStyle(document.querySelector('#cutinSlash .sl-b')).display,
-                slashA: getComputedStyle(document.querySelector('#cutinSlash .sl-a')).animationName, rayRaw: getComputedStyle(document.querySelector('#cutinRays')).backgroundImage,
+            kpfx = pg.evaluate("""() => { const el = document.querySelector('#cutin'), card = document.querySelector('#cutinCard'), img = document.querySelector('#cutinImg'), vfx = document.querySelector('#cutinVfx');
+              const vc = getComputedStyle(vfx), cc = getComputedStyle(card);
+              return { side: el.dataset.side, anim: cc.animationName, cardZ: parseInt(cc.zIndex) || 0, vfxZ: parseInt(vc.zIndex) || 0,
+                vfxAnim: vc.animationName, vfxSrc: vfx.getAttribute('src') || '', vfxNat: vfx.naturalWidth + 'x' + vfx.naturalHeight, blend: vc.mixBlendMode, vfxOp: parseFloat(vc.opacity),
+                redSrc: BANPICK.cutin.vfx.pickRed,
                 imgNat: img.naturalWidth + 'x' + img.naturalHeight, objPos: getComputedStyle(img).objectPosition };
             }""")
-            ok(kpfx["fx"]["active"] is True and kpfx["fx"]["kind"] == "pick" and kpfx["fx"]["side"] == "blue" and kpfx["fx"]["frames"] > 0 and kpfx["fx"]["particles"] >= 60,
-               "픽 Canvas 2D FX — 블루 팀색 에너지 스파크 %d개 · 프레임 %d · 픽셀 %d" % (kpfx["fx"]["particles"], kpfx["fx"]["frames"], kpfx["fx"]["pixels"]))
-            ok("cutPickIn" in kpfx["anim"] and kpfx["raysAnim"] != "none" and kpfx["slashA"] != "none" and kpfx["slashB"] == "none",
-               "픽 테마 — 팀색 3D 등장 · 방사형 빛줄기 · 단일 대각선 슬래시(붉은 X 없음)")
-            ok("56, 189, 248" in (kpfx["rayRaw"] or ""), "픽 광선 색 — 블루 팀색 #38bdf8 (rgba(56, 189, 248, ...))")
+            ok(kpfx["side"] == "blue" and kpfx["anim"] == "cutPickIn" and kpfx["vfxSrc"].endswith("assets/vfx/vfx_pick_blue.webp") and kpfx["vfxNat"] == "768x1024" and kpfx["blend"] == "screen" and kpfx["vfxAnim"] == "vfxPick" and kpfx["vfxOp"] > 0.4,
+               "픽 VFX — 블루 팀색 vfx_pick_blue.webp(768×1024) · screen · vfxPick 등장 (opacity %.2f)" % kpfx["vfxOp"])
+            ok(kpfx["vfxZ"] < kpfx["cardZ"], "픽 VFX 는 카드 뒤(z=%d < card %d)에서 퍼진다" % (kpfx["vfxZ"], kpfx["cardZ"]))
+            ok(kpfx["redSrc"].endswith("assets/vfx/vfx_pick_red.webp"), "레드 픽 VFX 매핑 — vfx_pick_red.webp (%s)" % kpfx["redSrc"])
             ok(kpfx["imgNat"] == "308x560" and kpfx["objPos"] == "50% 16%", "픽 세로 로딩 일러스트 308×560 · 얼굴 중심(%s)" % kpfx["objPos"])
             shot(pg, "05_cutin_pick_1600x900.png")
             pg.click("#cutinCard")
@@ -1105,47 +1107,15 @@ def main():
             pg.click("#fxBtn")
             pg.wait_for_timeout(60)
             ok(pg.evaluate("() => localStorage.getItem('sqgg_bp_fx')") == "1", "연출 ON 복원 · 저장")
-            # 임팩트 합성음 — 사운드 ON·커스텀 슬롯 비었을 때만 울리고(커스텀 슬롯이 있으면 그쪽이 우선), 음소거·BGM OFF 면 AudioContext 를 만들지도 않는다
+            # 효과음 제거 — Web Audio 합성 없음 · 교체 슬롯 기본 무음 · 요청 0건
             s0 = pg.evaluate("""() => ({
               noBtn: !document.querySelector('#sfxBtn'), noVol: !document.querySelector('#sfxVol'),
-              synthRef: /AudioContext|webkitAudioContext/.test(document.documentElement.innerHTML),
-              sound: BANPICK.cutin.sound(),
+              audioCtxRefs: (document.documentElement.innerHTML.match(/AudioContext|webkitAudioContext/g) || []).length,
               flags: BANPICK.sfx.flags(), custom: ['ban','pick','ban3','pick3'].map(k => BANPICK.sfx.custom(k)),
               html: document.documentElement.innerHTML,
             })""")
             ok(s0["noBtn"] and s0["noVol"], "효과음 토글·슬라이더 제거됨")
-            ok(s0["synthRef"] and s0["sound"]["hasCtx"] is False and s0["sound"]["plays"] == 0,
-               "임팩트 합성음은 커스텀 슬롯이 없을 때만 — 커스텀 ban/pick 이 재생된 컷인에서는 AudioContext 0회 (plays=%d)" % s0["sound"]["plays"])
-            # 커스텀 슬롯이 비어 있는 별도 컨텍스트 — 합성 임팩트 폴백 + 음소거·BGM OFF 차단
-            ctxImp = new_ctx(b, viewport={"width": 1600, "height": 900})
-            ctxImp.add_init_script("localStorage.setItem('sqgg_bp_cast','0'); localStorage.setItem('sqgg_bp_bgm','1'); localStorage.setItem('sqgg_bp_fx','1'); window.BANPICK_CUSTOM_SFX = { ban: null, pick: null, ban3: null, pick3: null };")
-            pgImp, impErrs = open_page(ctxImp, url)
-            pgImp.wait_for_timeout(500)
-            imp0 = pgImp.evaluate("() => ({ on: BANPICK.sfx.soundOn(), s: BANPICK.cutin.sound() })")
-            ok(imp0["on"] is True and imp0["s"]["hasCtx"] is False, "합성음 컨텍스트 — 사운드 ON 이지만 아직 컷인 전이라 AudioContext 미생성")
-            pgImp.click("#bgmMute")
-            pgImp.wait_for_timeout(80)
-            impMute = pgImp.evaluate("() => ({ on: BANPICK.sfx.soundOn(), r: BANPICK.cutin.impact('ban'), s: BANPICK.cutin.sound() })")
-            ok(impMute["on"] is False and impMute["r"] is False and impMute["s"]["plays"] == 0 and impMute["s"]["hasCtx"] is False,
-               "음소거 ON — 임팩트 합성음 차단 (AudioContext 생성 0)")
-            pgImp.click("#bgmMute")
-            pgImp.wait_for_timeout(80)
-            impMute2 = pgImp.evaluate("() => { BANPICK.bgm.pause(); const r = BANPICK.cutin.impact('pick'); const s = BANPICK.cutin.sound(); BANPICK.bgm.play(); return { on: BANPICK.sfx.soundOn(), r: r, plays: s.plays }; }")
-            ok(impMute2["r"] is False and impMute2["plays"] == 0, "BGM OFF(일시정지) — 임팩트 합성음도 차단")
-            click_champ(pgImp, "Darius")
-            pgImp.wait_for_timeout(260)
-            impOn = pgImp.evaluate("""() => ({ on: BANPICK.sfx.soundOn(), s: BANPICK.cutin.sound(), fx: BANPICK.cutin.fx.stats(), cut: BANPICK.cutin.current() })""")
-            ok(impOn["on"] is True and impOn["s"]["hasCtx"] is True and impOn["s"]["plays"] >= 1 and impOn["s"]["last"] and impOn["s"]["last"]["theme"] == "ban",
-               "커스텀 슬롯 없음 + 사운드 ON → 밴 컷인에서 짧은 합성 임팩트 1회 (plays=%d · theme=%s)" % (impOn["s"]["plays"], (impOn["s"]["last"] or {}).get("theme")))
-            ok(impOn["fx"]["active"] is True and impOn["fx"]["kind"] == "ban" and impOn["fx"]["frames"] > 0 and impOn["fx"]["pixels"] > 0,
-               "컷인과 함께 Canvas 2D FX 가동 (프레임 %d · 픽셀 %d)" % (impOn["fx"]["frames"], impOn["fx"]["pixels"]))
-            pgImp.evaluate("() => BANPICK.cutin.close()")
-            pgImp.wait_for_timeout(120)
-            impClosed = pgImp.evaluate("() => ({ fx: BANPICK.cutin.fx.stats(), hidden: document.querySelector('#cutin').hidden })")
-            ok(impClosed["hidden"] is True and impClosed["fx"]["active"] is False and impClosed["fx"]["particles"] == 0 and impClosed["fx"]["pixels"] == 0,
-               "컷인 닫힘 직후 FX 정리 — rAF 중지 · 파티클 0 · 캔버스 픽셀 0")
-            ok(len(impErrs) == 0, "임팩트 합성음 경로 콘솔 오류 0 %s" % impErrs[:2])
-            pgImp.close(); ctxImp.close()
+            ok(s0["audioCtxRefs"] == 0, "Web Audio 합성 코드 0건 — 합성 비프음 없음")
             want_sfx = {k: "assets/banpick/sfx/%s.mp3?v=20270102_449" % k for k in ("ban", "pick", "ban3", "pick3")}
             ok(s0["flags"] == want_sfx and s0["custom"] == [want_sfx[k] for k in ("ban", "pick", "ban3", "pick3")],
                "사용자 커스텀 효과음 4종 슬롯 연결 — ban·pick·ban3·pick3 (?v=20270102_449)")
@@ -3581,14 +3551,14 @@ def main():
               soundOn: BANPICK.sfx.soundOn(),
               audio: ['ban','pick','ban3','pick3'].map(k => { const a = BANPICK.sfx.customAudio(k); return a ? { src: a.src, vol: a.volume, preload: a.preload } : null; }),
               map: BANPICK.SEQ.map((t, i) => BANPICK.sfx.kindFor(t.k, i)),
-              synth: BANPICK.cutin.sound(),
+              webAudio: (document.documentElement.innerHTML.match(/AudioContext|webkitAudioContext/g) || []).length,
             })""")
             ok(y0["flags"] == want_sfx and y0["ready"] == want_sfx, "슬롯 4종 URL — ban·pick·ban3·pick3 모두 ?v=20270102_449")
             ok(y0["kinds"] == ["ban", "pick", "ban3", "pick3"] and y0["vol"] == 0.6, "디버그 노출 — BANPICK.sfx.kinds 4종 · SFX_VOL 0.6")
             ok(all(a and a["src"].endswith(want_sfx[k]) and abs(a["vol"] - 0.6) < 0.001 and a["preload"] == "auto" for k, a in zip(["ban", "pick", "ban3", "pick3"], y0["audio"])),
                "Audio 프리로드(preload=auto) 4개 · src 에 캐시버스터 ?v=20270102_449")
             ok(y0["map"] == ["ban"]*6 + ["pick"]*6 + ["ban3"]*4 + ["pick3"]*4, "SEQ 20턴 매핑 — 1차 밴 ban×6 · 1차 픽 pick×6 · 2차 밴 ban3×4 · 2차 픽 pick3×4")
-            ok(y0["synth"]["hasCtx"] is False and y0["synth"]["plays"] == 0 and y0["soundOn"] is True, "커스텀 슬롯 4종이 우선 — 합성 임팩트 미사용(AudioContext 생성 0) · 사운드 ON 상태(BGM 재생 중)")
+            ok(y0["webAudio"] == 0 and y0["soundOn"] is True, "Web Audio 합성 0건 · 사운드 ON 상태(BGM 재생 중)")
             head_q = [r for r in yreqs if r.startswith("HEAD ")]
             ok(len([r for r in head_q if "?v=20270102_449" in r]) == 4, "효과음 4개 HEAD 요청에 ?v=20270102_449 캐시버스터 (%d건)" % len(head_q))
             seen = []
@@ -3600,8 +3570,6 @@ def main():
                 seen.append((lc or {}).get("kind"))
             ok(seen == ["ban"]*6 + ["pick"]*6 + ["ban3"]*4 + ["pick3"]*4,
                "20턴 확정마다 커스텀 효과음 — 1차 ban·pick → 2차 ban3·pick3 (%s)" % seen)
-            ysynth = pgy.evaluate("() => BANPICK.cutin.sound()")
-            ok(ysynth["hasCtx"] is False and ysynth["plays"] == 0, "20턴 내내 커스텀 슬롯이 먼저 재생 — 합성 폴백 0회 (plays=%d)" % ysynth["plays"])
             yl = pgy.evaluate("() => BANPICK.sfx.lastCustom()")
             ok(yl and yl["kind"] == "pick3" and yl["url"] == want_sfx["pick3"] and yl["vol"] == 0.6, "마지막 2차 픽 — pick3.mp3?v=20270102_449 · 볼륨 0.6")
             pgy.wait_for_timeout(150)
@@ -5424,9 +5392,11 @@ def main():
                 cardShadow: getComputedStyle(card).boxShadow, dur: BANPICK.cutin.nobanDuration, passDur: BANPICK.cutin.passDuration,
                 shieldRelTop: (sh.top - r.top) / r.height, shieldRelBot: (sh.bottom - r.top) / r.height, shieldCx: Math.round(sh.left + sh.width / 2), cardCx: Math.round(r.left + r.width / 2), shieldW: Math.round(sh.width), shieldH: Math.round(sh.height), shieldBottom: Math.round(sh.bottom),
                 nameTop: Math.round(nm.top), badgeRelBot: (bd.bottom - r.top) / r.height, badgeRelTop: (bd.top - r.top) / r.height,
-                fx: BANPICK.cutin.fx.stats(), cls: el.className, persp: getComputedStyle(el).perspective, stage: getComputedStyle(document.querySelector('#cutinStage')).transformStyle,
-                anim: getComputedStyle(card).animationName, raysAnim: getComputedStyle(document.querySelector('#cutinRays')).animationName,
-                slashDisp: getComputedStyle(document.querySelector('#cutinSlash')).display,
+                cls: el.className, cardCls: card.className, anim: getComputedStyle(card).animationName, cardZ: parseInt(getComputedStyle(card).zIndex) || 0,
+                stage: !!document.querySelector('#cutinStage'), canvas: document.querySelectorAll('#cutin canvas').length,
+                vfxSrc: document.querySelector('#cutinVfx').getAttribute('src') || '', vfxNat: document.querySelector('#cutinVfx').naturalWidth + 'x' + document.querySelector('#cutinVfx').naturalHeight,
+                vfxBlend: getComputedStyle(document.querySelector('#cutinVfx')).mixBlendMode, vfxAnim: getComputedStyle(document.querySelector('#cutinVfx')).animationName,
+                vfxOp: parseFloat(getComputedStyle(document.querySelector('#cutinVfx')).opacity), vfxZ: parseInt(getComputedStyle(document.querySelector('#cutinVfx')).zIndex) || 0,
                 decl: BANPICK.noban.decl(), pending: BANPICK.noban.side(), nbfx: BANPICK.noban.fxCount(), toast: document.querySelector('#toast').textContent };
             }""")
             ok(not n8["hidden"] and n8["kind"] == "noban" and n8["side"] == "blue" and n8["cur"].get("kind") == "noban" and n8["cur"].get("id") == "Garen",
@@ -5443,19 +5413,20 @@ def main():
             ok(n8["badgeRelTop"] <= 0.05 and n8["badgeRelBot"] <= 0.12, "팀 배지 — 상단 %.0f%%~%.0f%% (얼굴과 분리)" % (n8["badgeRelTop"] * 100, n8["badgeRelBot"] * 100))
             ok(abs(n8["w"] - 300) <= 2 and abs(n8["h"] - 500) <= 2 and "242, 210, 122" in n8["cardShadow"], "컷인 카드 300×500 · 황금 방패 테마 글로우")
             ok(n8["dur"] == 2000 and n8["passDur"] == 1500, "노밴 컷인 길이 2.0초(약 s) · X 미니 배너 1.5초 → 약 1.8~2.2초 요구 충족")
-            ok("show" in n8["cls"].split() and "shake" in n8["cls"].split() and n8["persp"] != "none" and n8["stage"] == "preserve-3d" and "cutNobanIn" in n8["anim"],
-               "노밴 3D 스프링 등장(perspective %s · %s · %s) + 화면 셰이크" % (n8["persp"], n8["stage"], n8["anim"]))
-            ok(n8["fx"]["active"] is True and n8["fx"]["kind"] == "noban" and n8["fx"]["frames"] > 0 and n8["fx"]["pixels"] > 0 and n8["fx"]["particles"] >= 60 and n8["raysAnim"] != "none",
-               "노밴 황금 결계 FX — 회전 마법진 Canvas(파티클 %d · 프레임 %d · 픽셀 %d) + 방사형 빛줄기" % (n8["fx"]["particles"], n8["fx"]["frames"], n8["fx"]["pixels"]))
+            ok("show" in n8["cardCls"].split() and "shake" not in n8["cls"].split() and n8["anim"] == "cutNobanIn" and n8["stage"] is False and n8["canvas"] == 0,
+               "노밴 컷인 — 가벼운 fade+scale 등장 (셰이크·3D·Canvas 없음 · %s)" % n8["anim"])
+            ok(n8["vfxSrc"].endswith("assets/vfx/vfx_noban_circle.webp") and n8["vfxNat"] == "768x1024" and n8["vfxBlend"] == "screen" and n8["vfxAnim"] == "vfxNoban" and n8["vfxOp"] > 0.4,
+               "노밴 VFX 이미지 — vfx_noban_circle.webp(768×1024) · screen · vfxNoban 등장 (opacity %.2f)" % n8["vfxOp"])
+            ok(n8["vfxZ"] < n8["cardZ"], "노밴 VFX 는 카드 뒤(z=%d < card %d)에서 황금 결계로 감싼다" % (n8["vfxZ"], n8["cardZ"]))
             ok(n8["decl"] == {"blue": "Garen", "red": None} and n8["pending"] == "red" and "1밴페이즈 동안 양 팀 밴 금지" in n8["toast"],
                "컷인 연출 중에도 상태는 즉시 반영 — 블루 가렌 공개 · 레드 차례 대기")
             shot(pgaf8, "ae_01_noban_cutin_blue_garen_1600x900.png")
             pgaf8.wait_for_function("() => !BANPICK.cutin.visible()", timeout=4000)
             t8_auto = time.time() - t8_click
             ok(1.75 <= t8_auto <= 2.45, "노밴 컷인 자동 닫힘 약 2초 (%.2f초 · 입장 0.36초 + 유지 + 0.24초 페이드아웃)" % t8_auto)
-            n8d = pgaf8.evaluate("() => ({ fx: BANPICK.cutin.fx.stats(), cls: document.querySelector('#cutin').className })")
-            ok(n8d["fx"]["active"] is False and n8d["fx"]["particles"] == 0 and n8d["fx"]["pixels"] == 0 and "show" not in n8d["cls"].split() and "shake" not in n8d["cls"].split(),
-               "노밴 컷인 자동 닫힘 → rAF 취소·파티클 정리·캔버스 clear (누수 0)")
+            n8d = pgaf8.evaluate("() => ({ cls: document.querySelector('#cutin').className, cardCls: document.querySelector('#cutinCard').className, vfxAnim: getComputedStyle(document.querySelector('#cutinVfx')).animationName })")
+            ok("show" not in n8d["cardCls"].split() and "shake" not in n8d["cls"].split() and n8d["vfxAnim"] == "none",
+               "노밴 컷인 자동 닫힘 → 카드 show 해제 · VFX 애니메이션 정지")
             # 해설 호출 페이로드 — mode:turn · action:noban · champion · turnNumber 1 · team/opponent · 5인 로스터 전체
             ok(cast_wait(pgaf8, "() => String(BANPICK.cast.currentId() || '').indexOf('noban_live_') === 0 && BANPICK.cast.playing()", 2500), "노밴 해설 봇 응답 재생 (%s)" % pgaf8.evaluate("() => BANPICK.cast.currentId()"))
             nb8 = [r for r in turn_reqs() if r.get("action") == "noban"]
@@ -5486,14 +5457,15 @@ def main():
                 title: document.querySelector('#cutinPass .cp-title').textContent, sub: document.querySelector('#cutinPass .cp-sub').textContent,
                 team: document.querySelector('#cutinPassTeam').textContent, passDisp: getComputedStyle(document.querySelector('#cutinPass')).display,
                 footDisp: getComputedStyle(document.querySelector('#cutinFoot')).display, decl: BANPICK.noban.decl(), now: document.querySelector('#turnNow').textContent.trim(),
-                fx: BANPICK.cutin.fx.stats(), cls: el.className, raysDisp: getComputedStyle(document.querySelector('#cutinRays')).display, slashDisp: getComputedStyle(document.querySelector('#cutinSlash')).display };
+                cls: el.className, vfxSrc: document.querySelector('#cutinVfx').getAttribute('src'), vfxDisp: getComputedStyle(document.querySelector('#cutinVfx')).display,
+                vfxAnim: getComputedStyle(document.querySelector('#cutinVfx')).animationName };
             }""")
             ok(x8["kind"] == "nobanx" and x8["side"] == "red" and x8["cur"].get("decl") is False and x8["title"] == "NO-BAN PASS · X" and x8["sub"] == "노밴 미사용" and x8["team"] == "RED TEAM · NO-BAN" and x8["passDisp"] != "none" and x8["footDisp"] == "none",
                "X 미니 배너 — 'NO-BAN PASS · X' · '노밴 미사용' · '%s'" % x8["team"])
             ok(x8["w"] <= 520 and x8["h"] <= 220 and x8["decl"] == {"blue": "Garen", "red": False} and "1밴 차례" in x8["now"],
                "X 배너는 작은 카드(%dx%d) · 양 팀 공개 완료 즉시 1밴페이즈 시작 (%s)" % (x8["w"], x8["h"], x8["now"]))
-            ok(x8["fx"]["active"] is False and x8["raysDisp"] == "none" and x8["slashDisp"] == "none" and "shake" not in x8["cls"].split(),
-               "X 미니 배너는 깔끔한 플래시만 — Canvas·빛줄기·슬래시·셰이크 생략")
+            ok(x8["vfxSrc"] is None and x8["vfxDisp"] == "none" and x8["vfxAnim"] == "none" and "shake" not in x8["cls"].split(),
+               "X 미니 배너 — VFX 이미지·애니메이션 없음 (깔끔한 기본 등장)")
             shot(pgaf8, "ae_02_noban_x_pass_red_1600x900.png")
             ok(cast_wait(pgaf8, "() => String(BANPICK.cast.currentId() || '').indexOf('noban_fb_') === 0 && BANPICK.cast.playing()", 2500), "봇 응답 실패/대기 → 로컬 폴백 멘트가 순차 큐에서 재생 (noban_fb)")
             fb8 = pgaf8.evaluate(TURN_JS)
