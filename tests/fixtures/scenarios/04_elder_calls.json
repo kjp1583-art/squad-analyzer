@@ -1,0 +1,112 @@
+{
+  "name": "04_elder_calls",
+  "desc": "elder 360s + ahri preset 90/60/30/10 calls",
+  "config": {
+    "brief_preset": "ahri"
+  },
+  "steps": [
+    {
+      "name": "soul",
+      "set": {
+        "phase": "InProgress",
+        "live_on": true,
+        "brief_preset": "ahri",
+        "live_events": [
+          {
+            "EventID": 0,
+            "EventName": "DragonKill",
+            "EventTime": 300.0,
+            "DragonType": "Fire",
+            "KillerTeam": "ORDER"
+          },
+          {
+            "EventID": 1,
+            "EventName": "DragonKill",
+            "EventTime": 600.0,
+            "DragonType": "Fire",
+            "KillerTeam": "ORDER"
+          },
+          {
+            "EventID": 2,
+            "EventName": "DragonKill",
+            "EventTime": 900.0,
+            "DragonType": "Fire",
+            "KillerTeam": "ORDER"
+          },
+          {
+            "EventID": 3,
+            "EventName": "DragonKill",
+            "EventTime": 1200.0,
+            "DragonType": "Fire",
+            "KillerTeam": "ORDER"
+          }
+        ],
+        "live_game_time": 1200
+      },
+      "assert": [
+        {
+          "type": "path_eq",
+          "path": "snapshot.briefPreset",
+          "value": "ahri"
+        },
+        {
+          "type": "path_len",
+          "path": "snapshot.objectiveCalls",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "name": "elder-call-90s",
+      "set": {
+        "live_game_time": 1470
+      },
+      "assert": [
+        {
+          "type": "objective_call",
+          "kind": "elder",
+          "lead": 90
+        }
+      ]
+    },
+    {
+      "name": "elder-call-60s",
+      "set": {
+        "live_game_time": 1500
+      },
+      "assert": [
+        {
+          "type": "objective_call",
+          "kind": "elder",
+          "lead": 60
+        }
+      ]
+    },
+    {
+      "name": "elder-call-30s",
+      "set": {
+        "live_game_time": 1530
+      },
+      "assert": [
+        {
+          "type": "objective_call",
+          "kind": "elder",
+          "lead": 30
+        }
+      ]
+    },
+    {
+      "name": "elder-call-10s",
+      "set": {
+        "live_game_time": 1550
+      },
+      "assert": [
+        {
+          "type": "objective_call",
+          "kind": "elder",
+          "lead": 10
+        }
+      ]
+    }
+  ]
+}

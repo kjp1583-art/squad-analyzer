@@ -1,0 +1,83 @@
+{
+  "name": "02_banpick",
+  "desc": "6 bans 6 picks ghost overlay",
+  "steps": [
+    {
+      "name": "ghost-ban",
+      "set": {
+        "phase": "ChampSelect",
+        "bans": [
+          86,
+          122,
+          58,
+          24,
+          53,
+          89
+        ],
+        "ghost": {
+          "kind": "ban",
+          "turn": 1,
+          "recommendations": [
+            {
+              "championId": 86
+            }
+          ]
+        }
+      },
+      "capture": "win_ghost_ban.png",
+      "assert": [
+        {
+          "type": "path_len",
+          "path": "snapshot.bans",
+          "value": 6
+        },
+        {
+          "type": "path_truthy",
+          "path": "snapshot.ghost"
+        },
+        {
+          "type": "path_eq",
+          "path": "snapshot.ghost.kind",
+          "value": "ban"
+        }
+      ]
+    },
+    {
+      "name": "ghost-pick",
+      "set": {
+        "my_picks": {
+          "0": 103,
+          "1": 64,
+          "2": 157
+        },
+        "enemy_picks": {
+          "5": 222,
+          "6": 412,
+          "7": 51
+        },
+        "ghost": {
+          "kind": "pick",
+          "turn": 7,
+          "recommendations": [
+            {
+              "championId": 103
+            }
+          ]
+        }
+      },
+      "capture": "win_ghost_pick.png",
+      "assert": [
+        {
+          "type": "path_eq",
+          "path": "snapshot.ghost.kind",
+          "value": "pick"
+        },
+        {
+          "type": "path_len",
+          "path": "snapshot.bans",
+          "value": 6
+        }
+      ]
+    }
+  ]
+}

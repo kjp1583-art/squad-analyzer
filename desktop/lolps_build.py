@@ -472,6 +472,10 @@ def build_url(champion_id, lane=None):
     cid = _int(champion_id, 0)
     if cid <= 0:
         raise ValueError("champion_id 필요")
+    _base = os.environ.get("SQUAD_LOLPS_BASE")   # 🧪 mock replay 훅 — 미설정 시 기존 lol.ps
+    if _base:
+        _u = "%s/champ/%d/__data.json?tier=2&region=0" % (_base.rstrip("/"), cid)
+        return _u if lane is None else _u + "&lane=%d" % _int(lane, 0)
     if lane is None:
         return LOLPS_URL_NO_LANE.format(cid=cid)
     return LOLPS_URL.format(cid=cid, lane=_int(lane, 0))

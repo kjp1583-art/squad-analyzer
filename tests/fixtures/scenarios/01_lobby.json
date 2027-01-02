@@ -1,0 +1,35 @@
+{
+  "name": "01_lobby",
+  "desc": "lobby 10 players 5+5",
+  "steps": [
+    {
+      "name": "lobby-full",
+      "set": {
+        "phase": "Lobby",
+        "lobby_count": 10
+      },
+      "capture": "main_lobby.png",
+      "assert": [
+        {
+          "type": "path_eq",
+          "path": "state.phase",
+          "value": "Lobby"
+        },
+        {
+          "type": "path_len",
+          "path": "snapshot.blue",
+          "value": 5
+        },
+        {
+          "type": "path_len",
+          "path": "snapshot.red",
+          "value": 5
+        },
+        {
+          "type": "path_falsy",
+          "path": "snapshot.ghost"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "name": "03_ingame",
+  "desc": "2999 live transition",
+  "steps": [
+    {
+      "name": "loading",
+      "set": {
+        "phase": "GameStart",
+        "live_on": false
+      },
+      "assert": [
+        {
+          "type": "path_eq",
+          "path": "snapshot.live.on",
+          "value": false
+        }
+      ]
+    },
+    {
+      "name": "live",
+      "set": {
+        "phase": "InProgress",
+        "live_on": true,
+        "live_game_time": 120
+      },
+      "capture": "main_ingame.png",
+      "assert": [
+        {
+          "type": "path_eq",
+          "path": "snapshot.live.on",
+          "value": true
+        },
+        {
+          "type": "path_eq",
+          "path": "snapshot.live.players",
+          "value": 10
+        },
+        {
+          "type": "path_gte",
+          "path": "snapshot.live.gameTime",
+          "value": 120
+        }
+      ]
+    }
+  ]
+}
