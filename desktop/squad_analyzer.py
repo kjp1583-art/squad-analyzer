@@ -97,7 +97,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #    (v84.38.02b, 차수 표기 중단·버전명 단독). 베이스는 v84.38 태그 + 23차 수정(id 285·287~291·297·299),
 #    PRO 7일 체험(PR #362)은 제외. 표식(testbuild.txt)은 저장소에 커밋하지 않고
 #    패키징할 때만 넣는다(update_guard_test 가 커밋을 막는다).
-CURRENT_VERSION = "84.47.06b"
+CURRENT_VERSION = "84.47.07b"
 VERSION_URL = "https://raw.githubusercontent.com/kjp1583-art/squad-analyzer/refs/heads/main/version.txt"
 EXE_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.exe"
 ZIP_URL = "https://github.com/kjp1583-art/squad-analyzer/releases/latest/download/squad_analyzer.zip"  # [V81.28] onedir 폴더 zip
@@ -21054,8 +21054,7 @@ def _web_save_voice(pack):
 
 def _web_action(name):
     """상단 메뉴 중 웹에서 바로 되는 것/안 되는 것 — 안 되는 건 숨기지 않고 이유를 알려 준다."""
-    _opened = {"squad": SITE_URL,
-               "draft": "https://auc-gg.up.railway.app/?tab=draft-tool"}
+    _opened = {"squad": SITE_URL}  # [FixCode-0169] 모의밴픽 외부 링크 제거 → 밴픽툴
     if name in _opened:
         return {"ok": True, "open": _opened[name]}
     if name == "donate":
@@ -21362,6 +21361,52 @@ def _web_teampick(payload):
     return {"ok": False, "message": "알 수 없는 요청이에요"}
 
 
+
+def _web_banpick_room_create():
+    """[v84.47.07b FixCode-0169] 밴픽툴 — 대기실 10인 로스터로 온라인 방 생성·초대 링크."""
+    import ui_mode
+    try:
+        import lobby_draft as ld
+        info = ld.probe_lobby() or {}
+    except Exception:
+        info = {}
+    if not info.get("ok"):
+        return {"ok": False, "message": "롤 클라이언트 대기실을 찾지 못했어요 — "
+                "롤을 켜고 커스텀 로비에 들어간 뒤 다시 눌러 주세요"}
+    rows = [r for r in (info.get("rows") or []) if isinstance(r, dict) and not r.get("spectator")]
+    order = [str(r.get("name") or "").strip() for r in rows if str(r.get("name") or "").strip()]
+    with gui_lock:
+        blue_e = list(gui_data.get("blue") or [])
+        red_e = list(gui_data.get("red") or [])
+    def _names(entries):
+        out = []
+        for e in entries:
+            pl = e[0] if isinstance(e, (list, tuple)) and e else {}
+            nm = str((pl or {}).get("name") or "").strip()
+            if nm and not (pl or {}).get("is_spectator"):
+                out.append(nm)
+        return out
+    most = {}
+    for e in blue_e + red_e:
+        if isinstance(e, (list, tuple)) and len(e) > 1 and isinstance(e[1], dict):
+            nm = str((e[0] or {}).get("name") or "").strip()
+            champs = []
+            for m in (e[1].get("most_list") or [])[:5]:
+                cid = m.get("id") or m.get("championId") if isinstance(m, dict) else None
+                if cid:
+                    champs.append(cid)
+            if nm and champs:
+                most[nm] = champs
+    def _post(url, body, timeout):
+        r = requests.post(url, json=body, timeout=timeout)
+        try:
+            data = r.json()
+        except Exception:
+            data = {}
+        return r.status_code, data
+    return ui_mode.banpick_room_create(_names(blue_e), _names(red_e),
+                                       lobby_order=order, most=most, post_fn=_post)
+
 def _web_core_action(name, payload=None):
     """🎮 [22차 id 276·277] 웹 상단 메뉴의 코어 기능 — 팀초대·호출자초대·내전진행·팀뽑선정.
 
@@ -21463,6 +21508,8 @@ def _web_core_action(name, payload=None):
             return {"ok": bool(ok), "message": msg, "status": _web_scrim_status()}
         if name == "teampick":
             return _web_teampick(p)
+        if name == "banpick_room_create":
+            return _web_banpick_room_create()
         return {"ok": False, "message": "알 수 없는 기능이에요: %s" % (name or "-")}
     except Exception as e:
         print("[web] 코어 기능 실패(%s): %s: %s" % (name, type(e).__name__, e), flush=True)

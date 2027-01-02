@@ -29,7 +29,6 @@
       }
     }, 1500);
   }
-  const DRAFT_TOOL = 'https://auc-gg.up.railway.app/?tab=draft-tool';
 
   // 🎮 [아리 요청 8] 리그 오브 레전드 공식 포지션 아이콘(CommunityDragon rcp-fe-lol-static-assets position-*.svg) —
   //   원본 도형 그대로 두고 fill 만 currentColor 로 바꿔 팀 색(다크·라이트 테마)을 따라간다.
@@ -2291,7 +2290,7 @@
       return;
     }
     if (name === 'squad') { openExternal(SITE); return; }
-    if (name === 'draft') { openExternal(DRAFT_TOOL); return; }
+    if (name === 'banpicktool') { openBanpickTool(); return; }  // [FixCode-0169]
     if (!api) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
     // 🎮 [22차 id 276·277] 팀초대·호출자초대·내전진행 — 코어 기능을 웹 패널로
     //   👑 [2026-12-26] 팀뽑선정은 내전진행 보드에 합쳤다(팀장 2인 뽑기) — 별도 탭·패널 없음
@@ -2436,6 +2435,43 @@
   }
 
   const normNm = (s) => String(s || '').replace(/\s/g, '').trim().toLowerCase();
+
+  // ── [v84.47.07b FixCode-0169] 밴픽툴 — 대기실 10인 로스터 온라인 방 + 초대 링크 ──
+  let banpickBusy = false;
+  async function openBanpickTool() {
+    if (!S.bridge) { toast('미리보기 모드에서는 실행할 수 없어요'); return; }
+    if (banpickBusy) { toast('밴픽 방을 만드는 중이에요 — 잠시만요'); return; }
+    banpickBusy = true;
+    const p = actPanel({ title: '밴픽툴', wide: true, badge: '온라인 방' });
+    p.body.innerHTML = '<div class="act-msg">대기실 인원으로 밴픽 방을 만드는 중이에요…</div>';
+    p.foot.innerHTML = '<button class="ghost" type="button" data-act="close">닫기</button>';
+    const r = await core('banpick_room_create');
+    banpickBusy = false;
+    if (!r || !r.ok) {
+      p.body.innerHTML = `<div class="act-msg is-warn">${esc((r && (r.message || r.error)) || '밴픽 방을 만들지 못했어요')}</div>`;
+      return;
+    }
+    const links = r.links || {};
+    const row = (label, url, key) =>
+      `<div class="act-msg"><b>${esc(label)}</b><br>${esc(url || '')} ` +
+      `<button class="ghost sm" type="button" data-copy-link="${key}">복사</button></div>`;
+    p.body.innerHTML =
+      `<div class="act-msg is-ok">방 코드 <b>${esc(r.roomId || '')}</b> — 팀장 링크를 각 팀장에게 보내 주세요. ` +
+      `팀 배치가 안 맞으면 로스터 선택창에서 드래그로 옮길 수 있어요.</div>` +
+      row('블루 팀장 링크', links.blue, 'blue') +
+      row('레드 팀장 링크', links.red, 'red') +
+      row('관전 링크', links.watch, 'watch');
+    p.body.querySelectorAll('[data-copy-link]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const url = links[b.dataset.copyLink] || '';
+        try {
+          const res = await S.bridge.copy_text(url);
+          toast(res && res.ok ? '복사했어요' : '복사하지 못했어요');
+        } catch (e) { toast('복사하지 못했어요'); }
+      });
+    });
+    p.foot.innerHTML = '<button class="ghost" type="button" data-act="close">닫기</button>';
+  }
 
   // ── 🎮 팀초대 ─────────────────────────────────────────────
   async function doInvite() {
