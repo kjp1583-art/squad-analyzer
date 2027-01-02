@@ -713,9 +713,10 @@ def _dark_caption(window):
 
 # ── [v84.45.31b FixCode-0149] 고스트 밴픽왕 오버레이 독립 창 ──────────────
 # 메인 창 안 DOM 패널(#ghostOverlay)을 별도 pywebview 프레임리스 창으로 분리한다.
-# 오버레이 창은 쿼리 없는 overlay.html 로 열어 index.html?overlay=1 로 이동시킨다
-# [v84.46.02b FixCode-0159] file:// URL 뒤 ?overlay=1 을 pywebview 가 파일명 일부로
-# 해석해 "파일을 찾을 수 없음"이 뜨던 문제 수정. renderGhost()·#ghostPanel·CSS 재사용.
+# 오버레이 창은 쿼리 없는 단독 ghost_overlay.html 로 연다.
+# [v84.47.06b FixCode-0168] overlay.html → index.html?overlay=1 리다이렉트는
+# pywebview 브리지 주입 레이스로 빈 창이 될 수 있어 제거했다. 단독 페이지가
+# window.__squadOverlayMode=true 로 OVERLAY_MODE 판정을 유지한다.
 GHOST_OVERLAY_W = 356
 GHOST_OVERLAY_H = 640
 
@@ -732,28 +733,37 @@ def _virtual_desktop():
 
 
 def clamp_overlay_pos(pos, width=GHOST_OVERLAY_W, height=GHOST_OVERLAY_H, area=None):
-    """저장 위치를 가상 데스크톱 안으로 clamp — 모니터 분리 후 화면 밖 고립 방지."""
+    """저장 위치를 가상 데스크톱 안으로 clamp — 모니터 분리 후 화면 밖 고립 방지.
+
+    [v84.47.06b FixCode-0168] 좌표는 pywebview logical 좌표계로 다룬다. 저장값이
+    이상값이거나 가상 데스크톱과 전혀 겹치지 않으면(모니터 분리·DPI 변경 뒤
+    화면 밖) 기본 안전 좌표(우측 상단 여백 24px·80px)로 강제한다. 일부만
+    걸친 경우는 작업영역 안으로 끌어들인다(음수 좌표 보조 모니터 포함)."""
     ax, ay, aw, ah = area or _virtual_desktop()
+    width = max(1, min(int(width), aw)) if aw > 0 else int(width)
+    height = max(1, min(int(height), ah)) if ah > 0 else int(height)
+    default = (ax + aw - width - 24, ay + 80)
     try:
         x, y = int(pos[0]), int(pos[1])
     except Exception:
-        x, y = ax + aw - width - 24, ay + 80   # 기본: 주 모니터 우측 상단
+        return default
+    if x + width <= ax or x >= ax + aw or y + height <= ay or y >= ay + ah:
+        return default
     x = max(ax, min(x, ax + aw - width))
     y = max(ay, min(y, ay + ah - height))
     return x, y
 
 
 def overlay_url(index_url):
-    """[v84.46.02b FixCode-0159] index file:// URL → 쿼리 없는 overlay.html URL.
+    """[v84.47.06b FixCode-0168] index file:// URL → 쿼리 없는 ghost_overlay.html URL.
 
-    pywebview create_window(url=...) 에 "?overlay=1" 쿼리를 붙이면 파일명 일부로
-    해석돼 "파일을 찾을 수 없음"이 뜬다(Windows WebView2·macOS WKWebView 공통).
-    overlay.html 이 location.replace('index.html?overlay=1') 로 이동하므로
-    popup.js/app.js/index.html 의 OVERLAY_MODE 판정은 그대로 유지된다."""
+    리다이렉트(overlay.html → index.html?overlay=1)를 거치지 않고 단독 페이지를
+    직접 연다. pywebview create_window(url=...) 에는 쿼리 없는 순수 file://
+    경로만 전달한다(FixCode-0159)."""
     base = str(index_url or "").split("?", 1)[0].split("#", 1)[0]
     if base.endswith("/index.html"):
-        return base[: -len("index.html")] + "overlay.html"
-    return base.rstrip("/") + "/overlay.html"
+        return base[: -len("index.html")] + "ghost_overlay.html"
+    return base.rstrip("/") + "/ghost_overlay.html"
 
 
 def lolps_url(index_url):
@@ -905,8 +915,7 @@ class GhostOverlayController:
 
     def __init__(self, wv, api, index_url, cfg, should_show, save_pos):
         self.wv, self.api, self.cfg = wv, api, cfg
-        # [FixCode-0159] 쿼리 없는 순수 file:// 경로만 전달 — overlay.html 이
-        # index.html?overlay=1 로 이동시켜 OVERLAY_MODE 판정을 유지한다.
+        # [FixCode-0168] 쿼리 없는 단독 ghost_overlay.html 직접 전달(리다이렉트 없음).
         self.url = overlay_url(index_url)
         self.should_show, self.save_pos = should_show, save_pos
         self.overlay = None
@@ -939,23 +948,37 @@ class GhostOverlayController:
     def _create(self):
         x, y = clamp_overlay_pos(self.cfg.get("web_ghost_overlay_pos"))
         self._on_top = bool(self.cfg.get("web_ghost_overlay_top"))
+        # [FixCode-0168] transparent 는 켜지 않는다(불투명 배경 유지·가시 렌더 우선).
+        print("[overlay] create x=%s y=%s w=%s h=%s on_top=%s transparent=False "
+              "frameless=True focus=False background_color=#050a14 url=%s"
+              % (x, y, GHOST_OVERLAY_W, GHOST_OVERLAY_H, self._on_top, self.url),
+              flush=True)
         ov = self.wv.create_window(
             "고스트 밴픽왕 오버레이", url=self.url, js_api=self.api,
             width=GHOST_OVERLAY_W, height=GHOST_OVERLAY_H, x=x, y=y,
             frameless=True, easy_drag=False, shadow=False, on_top=self._on_top,
-            resizable=False, background_color="#050a14", focus=False,
+            resizable=False, background_color="#050a14", focus=False, hidden=False,
             text_select=False, confirm_close=False)
         self.overlay = ov
-        try:
-            ov.events.moved += self._on_moved
-        except Exception:
-            pass
-        try:
-            ov.events.closed += self._on_closed
-        except Exception:
-            pass
+        for _name, _fn in (("moved", self._on_moved), ("closed", self._on_closed),
+                           ("loaded", self._on_loaded)):
+            try:
+                _ev = getattr(ov.events, _name)
+                _ev += _fn
+            except Exception as _e:
+                print("[overlay] event bind failed %s: %r" % (_name, _e), flush=True)
+        # 생성 직후 표시 상태 복원 — 최소화/숨김으로 굳지 않게 show·restore 시도.
+        for _m in ("show", "restore"):
+            try:
+                getattr(ov, _m)()
+            except Exception as _e:
+                print("[overlay] %s failed: %r" % (_m, _e), flush=True)
+
+    def _on_loaded(self):
+        print("[overlay] loaded", flush=True)
 
     def _on_closed(self):
+        print("[overlay] closed", flush=True)
         self.overlay = None
 
     def _on_moved(self, x, y):
@@ -975,7 +998,8 @@ class GhostOverlayController:
             try:
                 self._flush_pos()
                 want = bool(self.should_show())
-            except Exception:
+            except Exception as _e:
+                print("[overlay] should_show failed: %r" % (_e,), flush=True)
                 continue
             try:
                 if want and self.overlay is None:
@@ -987,7 +1011,8 @@ class GhostOverlayController:
                     if top != self._on_top:
                         self._on_top = top
                         self.overlay.on_top = top
-            except Exception:
+            except Exception as _e:
+                print("[overlay] loop failed: %r" % (_e,), flush=True)
                 self.overlay = None
 
 def run_web(api, *, cfg=None, asset_dir="", title="스쿼드해체분석기", width=1560, height=980,
