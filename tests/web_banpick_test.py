@@ -44,10 +44,13 @@
                 · 헥스텍 골드 × 사파이어 × 크림슨 팔레트 · 사선 챔퍼드 팀 플레이트 · 골드 이중 림 호버 리프트
                 · 골드 프레임 결과 카드 + LIVE COMMENTARY 자막 카드
   V 5인 로스터 + 매 턴 실시간 해설(mode:turn) — 팀 헤더 '로스터 설정' → 골드 프레임 모달(블루·레드 × 탑·정글·미드·원딜·서폿)
-                · data/auctions.json 파싱(닉네임·주포지션 자동완성 datalist) · 직접 입력 · 모스트/시그니처 자동 매핑·콤마 파싱
+                · data/auctions.json 파싱(닉네임·주포지션 자동완성 datalist) · 직접 입력 · 이름 입력 시 저장된 모스트/시그니처 자동 매핑
+                · 수동 모스트 챔피언 선택 UI 없음 (.rmost 0개) — 내부 champs 데이터 자동 매핑만 유지
                 · 보드 픽 슬롯 아래 선수명 · 진영 스왑 · 공유 링크(#b=) 직렬화 · fetch 실패 직접 입력 폴백 · 이모지 0
                 · 밴/픽 확정마다 POST /banpick/commentary mode:turn (playerName·isSignature·remainingMost·mostRole·recentChampions·speaker)
+                · 5인 전체 로스터 teamRoster·opponentRoster 배열 {slot,name,pos,champs,isSlotOwner} (해당 팀/상대 팀 · 픽 슬롯 주인 표시)
                 · 조합 맥락 4배열 allyPicks·enemyPicks·allyBans·enemyBans (현재 챔피언 적용 직전 tiBefore 기준 · 최대 5개 · 팀별 분리)
+                · 로컬 폴백 호명 — 픽 슬롯 주인 고정이 아니라 5인 중 해당 챔피언 champs 보유자(또는 주포지션 일치자) 우선
                 · 연속 동일 화자 회피 · 1줄 LIVE COMMENTARY 티커(화자 배지+실제 멘트) · 4.5초 AbortController 타임아웃 → 로컬 127개 폴백
                 · template_only·오류 폴백 · 중계 OFF 요청 0 · 20턴 완료 → close 3단 마무리 · 1600×900·1280×800 한 화면 · 390 가로 넘침 0
   W 최종 배치(스왑) 단계 — 10인 슬롯 탑·정글·미드·원딜·서폿 고정 + 선수 닉네임(미입력 시 빈 값 · 메인 텍스트에 포지션 텍스트 중복 없음)
@@ -70,8 +73,9 @@
   AC 로비 가드 — 방 만들기 로비(방 생성 전)에서는 해설·부스 잡담(idle)·hover·BGM·타이머 재생 0건 (제스처·대기·직접 호출도 차단)
                 · 혼자 연습 시작 순간부터 open 해설·BGM·타이머 가동 · 방 만들기로 돌아가면 즉시 정지(설정 저장값 유지) · 이어서 진행 시 재개
                 · 온라인 방 — 방 만든 직후(로비)·방장 시작 전(started:false) 초대 화면은 조용, started:true 수신 뒤 양쪽 가동
-  AD 진행 중인 라이브 방 목록 — 로비 '진행 중인 라이브 방' 섹션 · 빈 상태 안내('지금 진행 중인 라이브 밴픽이 없어요') · 새로고침 · 12초 폴링(로비·탭 보일 때만)
-                · 방 만들기 '라이브 방 목록에 공개' 기본 ON · public:false 는 목록 미노출 · 방 생성 → 목록 자동 노출(대기 → LIVE · 팀명 vs · 단계)
+  AD 진행 중인 밴픽 목록 — 로비 '진행 중인 밴픽' 섹션 · 빈 상태 안내('지금 진행 중인 밴픽이 없어요') · 새로고침 · 12초 폴링(로비·탭 보일 때만)
+                · '라이브 방 목록에 공개' 토글 UI 없음(항상 공개 · public:true) · 방 생성 → 목록 자동 노출(대기 → LIVE · 팀명 vs · 단계)
+                · 로비 정리 — 방 만들기 안내문구 삭제 · 디스코드 로그인 안내문구 삭제 · 최하단 버튼 2개 설명 없음 · 노밴룰 기본 ON
                 · 다른 창에서 [관전하기] 1클릭 → ?room=CODE&role=watch 관전 진입(코드·링크 불필요 · 팀장 키 미노출 · 읽기 전용) · 로비 무음 유지 · 390 가로 넘침 0
 """
 import base64
@@ -587,6 +591,23 @@ def cast_place(pg, cid):
     click_champ(pg, cid)
     pg.wait_for_timeout(180)
     pg.evaluate("() => window.BANPICK.cutin.close()")
+
+
+def rps_quick(pg_blue, pg_red, winner="blue", side=None, timeout=6000):
+    """온라인 방 가위바위보를 빠르게 끝낸다 — 기본: 블루(바위) 승리 → 블루 진영 유지(스왑 없음)."""
+    cast_wait(pg_blue, "() => BANPICK.rps.pending() && BANPICK.rps.state().phase === 'choose'", timeout)
+    cast_wait(pg_red, "() => BANPICK.rps.pending() && BANPICK.rps.state().phase === 'choose'", timeout)
+    if winner == "blue":
+        pg_blue.evaluate("() => BANPICK.rps.choose('rock')")
+        pg_red.evaluate("() => BANPICK.rps.choose('scissors')")
+    else:
+        pg_red.evaluate("() => BANPICK.rps.choose('rock')")
+        pg_blue.evaluate("() => BANPICK.rps.choose('scissors')")
+    win_pg = pg_blue if winner == "blue" else pg_red
+    cast_wait(win_pg, "() => BANPICK.rps.state().phase === 'side'", timeout)
+    win_pg.evaluate("(s) => BANPICK.rps.pickSide(s)", side or winner)
+    cast_wait(pg_blue, "() => BANPICK.rps.done()", timeout + 5000)
+    cast_wait(pg_red, "() => BANPICK.rps.done()", timeout + 5000)
 
 
 def no_overflow(pg):
@@ -1196,6 +1217,7 @@ def main():
             pg.click('#lbMode .lb-opt[data-lbmode="fearless"]')
             pg.click('#lbBo .lb-opt[data-lbbo="3"]')
             pg.click('#lbTimer .lb-opt[data-lbtimer="off"]')
+            pg.click('#lbNoban .lb-opt[data-lbnoban="off"]')   # 이 절은 표준 밴픽 단계 검증 — 노밴룰 끄고 시작
             pg.wait_for_timeout(80)
             pg.click("#lobbyStart")
             pg.wait_for_timeout(200)
@@ -2520,10 +2542,14 @@ def main():
             pgv.wait_for_timeout(200)
             rv = pgv.evaluate("""() => ({ open: BANPICK.roster.isOpen(),
               rows: document.querySelectorAll('#rosterModal .rrow').length,
+              rmost: document.querySelectorAll('#rosterModal .rmost').length,
+              champList: !!document.querySelector('#rosterChampList'),
               bpos: [...document.querySelectorAll('.rrow[data-side="blue"] .rpos')].map(e => e.textContent),
               rpos: [...document.querySelectorAll('.rrow[data-side="red"] .rpos')].map(e => e.textContent) })""")
             ok(rv["open"] and rv["rows"] == 10 and rv["bpos"] == ["탑", "정글", "미드", "원딜", "서폿"] and rv["rpos"] == ["탑", "정글", "미드", "원딜", "서폿"],
                "팀 헤더 '로스터 설정' → 골드 프레임 모달 · 블루 5 + 레드 5슬롯(탑·정글·미드·원딜·서폿)")
+            ok(rv["rmost"] == 0 and not rv["champList"],
+               "로스터 모달 — 수동 모스트 챔피언 선택 UI 삭제(.rmost 0개 · 챔피언 datalist 없음)")
             ok(len(pgv.evaluate(EMO_JS)) == 0, "로스터 모달 이모지 0건")
             box = pgv.evaluate(ROSTER_BOX_JS)
             ok(box["top"] >= 0 and box["bottom"] <= box["vh"] and box["left"] >= 0 and box["right"] <= box["vw"] and box["sh"] <= 902 and box["sw"] <= box["cw"],
@@ -2534,17 +2560,18 @@ def main():
             pgv.wait_for_timeout(120)
             m0 = pgv.evaluate("() => document.querySelector('.rrow[data-side=\"blue\"][data-idx=\"0\"] .rmeta').textContent")
             ok(mem0["pos"] in m0, "선수 선택 → 주포지션 자동 표시 ('%s' → '%s')" % (mem0["name"], m0))
-            pgv.fill('.rrow[data-side="blue"][data-idx="0"] .rmost', "아지르, 요네")
+            # 내부 champs 데이터(모스트·시그니처)는 유지 — 수동 입력 UI 없이 roster API·자동 매핑으로만 채워진다
+            pgv.evaluate("() => BANPICK.roster.set('blue', 0, %s, ['아지르', '요네'])" % json.dumps(mem0["name"], ensure_ascii=False))
             pgv.fill('.rrow[data-side="blue"][data-idx="1"] .rname', "노을")
             pgv.wait_for_timeout(150)
-            auto_n = pgv.evaluate("() => document.querySelector('.rrow[data-side=\"blue\"][data-idx=\"1\"] .rmost').value")
-            ok(auto_n.strip() == "아리", "선수 이름 입력 → 저장된 모스트/시그니처 자동 매핑 (노을 → %s)" % auto_n)
+            auto_n = pgv.evaluate("() => (BANPICK.roster.get().blue[1] || {}).champs || []")
+            ok(auto_n == ["아리"], "선수 이름 입력 → 저장된 모스트/시그니처 자동 매핑 (노을 → %s)" % (auto_n,))
             pgv.fill('.rrow[data-side="red"][data-idx="4"] .rname', "목록에없는선수")
             pgv.wait_for_timeout(120)
             ro = pgv.evaluate("() => BANPICK.roster.get()")
             ok(ro["blue"][0] == {"name": mem0["name"], "champs": ["아지르", "요네"]} and ro["blue"][1] == {"name": "노을", "champs": ["아리"]}
                and ro["red"][4] == {"name": "목록에없는선수", "champs": []},
-               "5슬롯 선택·직접 입력·모스트 콤마 파싱이 S.roster 에 반영")
+               "5슬롯 선택·직접 입력·저장된 모스트 자동 매핑이 S.roster 에 반영")
             meta_direct = pgv.evaluate("() => document.querySelector('.rrow[data-side=\"red\"][data-idx=\"4\"] .rmeta').textContent")
             ok(meta_direct == "직접 입력", "목록에 없는 선수는 직접 입력으로 동작 ('%s')" % meta_direct)
             cnt = pgv.evaluate("() => document.querySelector('#rosterCount_blue').textContent")
@@ -2582,6 +2609,28 @@ def main():
                "1280×800 로스터 모달 한 화면 (%d~%d)" % (box2["top"], box2["bottom"]))
             pgvh.close()
             ctxVH.close()
+            # V-1b 로스터 모달 드래그앤드롭·두 번 클릭 교환 — 블루 ↔ 레드·다른 자리 이동
+            pgv.evaluate("() => BANPICK.roster.open()"); pgv.wait_for_timeout(200)
+            rh = pgv.evaluate("() => ({ handles: document.querySelectorAll('#rosterModal .rdrag').length, drag: document.querySelectorAll('#rosterModal .rdrag[draggable=\"true\"]').length })")
+            ok(rh["handles"] == 10 and rh["drag"] == 10, "로스터 모달 — 10개 자리 드래그 핸들(draggable) 표시")
+            pgv.click('.rrow[data-side="blue"][data-idx="0"] .rdrag'); pgv.wait_for_timeout(120)
+            sel_js = pgv.evaluate("() => { const s = document.querySelector('#rosterModal .rrow.roster-sel'); return s ? s.dataset.side + ':' + s.dataset.idx : ''; }")
+            pgv.click('.rrow[data-side="red"][data-idx="4"] .rdrag'); pgv.wait_for_timeout(200)
+            sw1 = pgv.evaluate("() => ({ r: BANPICK.roster.get(), toast: document.querySelector('#toast').textContent })")
+            ok(sel_js == "blue:0" and sw1["r"]["blue"][0] == {"name": "목록에없는선수", "champs": []} and sw1["r"]["red"][4] == {"name": mem0["name"], "champs": ["아지르", "요네"]} and "교환" in sw1["toast"],
+               "두 번 클릭 교환 — 블루 탑 ↔ 레드 서폿 선수·champs 가 그대로 자리 이동 (%s)" % sw1["toast"])
+            pgv.evaluate("""() => { const h = document.querySelector('.rrow[data-side="blue"][data-idx="1"] .rdrag');
+              const tgt = document.querySelector('.rrow[data-side="red"][data-idx="0"]');
+              const dt = new DataTransfer();
+              h.dispatchEvent(new DragEvent('dragstart', { bubbles:true, cancelable:true, dataTransfer: dt }));
+              tgt.dispatchEvent(new DragEvent('dragover', { bubbles:true, cancelable:true, dataTransfer: dt }));
+              tgt.dispatchEvent(new DragEvent('drop', { bubbles:true, cancelable:true, dataTransfer: dt }));
+              h.dispatchEvent(new DragEvent('dragend', { bubbles:true, cancelable:true, dataTransfer: dt })); }""")
+            pgv.wait_for_timeout(200)
+            sw2 = pgv.evaluate("() => ({ r: BANPICK.roster.get(), inputs: [...document.querySelectorAll('#rosterModal .rname')].map(e => e.value), sel: document.querySelectorAll('#rosterModal .rrow.roster-sel').length })")
+            ok(sw2["r"]["blue"][1] is None and sw2["r"]["red"][0] == {"name": "노을", "champs": ["아리"]} and sw2["inputs"][1] == "" and sw2["inputs"][5] == "노을" and sw2["sel"] == 0,
+               "드래그앤드롭 — 블루 정글 '노을'을 레드 탑 빈 자리로 이동 · 입력칸·champs 즉시 반영 (%s)" % sw2["inputs"])
+            pgv.click('#rosterClose'); pgv.wait_for_timeout(120)
             ok(len([e for e in verrs if e.startswith("pageerror")]) == 0, "로스터 모달 스크립트 오류 0 %s" % verrs[:2])
             pgv.close()
             ctxV.close()
@@ -2595,10 +2644,9 @@ def main():
             pgvf.eval_on_selector('[data-roster-open="red"]', "el => el.click()")
             pgvf.wait_for_timeout(200)
             pgvf.fill('.rrow[data-side="red"][data-idx="0"] .rname', "폴백선수")
-            pgvf.fill('.rrow[data-side="red"][data-idx="0"] .rmost', "아칼리")
             pgvf.wait_for_timeout(120)
             st_f = pgvf.evaluate("() => ({ err: BANPICK.roster.clan().error, status: document.querySelector('#rosterStatus').textContent, r: BANPICK.roster.get().red[0] })")
-            ok(st_f["err"] and "직접 입력" in st_f["status"] and st_f["r"] == {"name": "폴백선수", "champs": ["아칼리"]},
+            ok(st_f["err"] and "직접 입력" in st_f["status"] and st_f["r"] == {"name": "폴백선수", "champs": []},
                "data/auctions.json fetch 실패 → 직접 입력 모드로 정상 동작 ('%s')" % st_f["status"])
             ok(len([e for e in vferrs if e.startswith("pageerror")]) == 0, "fetch 실패 pageerror 0")
             pgvf.close()
@@ -2650,12 +2698,16 @@ def main():
             p1 = tr[0] if tr else {}
             want_turn_keys = sorted(["mode", "action", "champion", "role", "team", "opponent", "playerName", "isSignature",
                                      "remainingMost", "mostRole", "recentChampions", "turnNumber", "speaker",
-                                     "allyPicks", "enemyPicks", "allyBans", "enemyBans", "turnId", "seq"])
-            ok(sorted(p1.keys()) == want_turn_keys, "mode:turn 페이로드 키 19개 일치 — 조합 맥락 4배열 + 큐잉(turnId·seq) 포함 (%s)" % sorted(p1.keys()))
+                                     "allyPicks", "enemyPicks", "allyBans", "enemyBans",
+                                     "teamRoster", "opponentRoster", "turnId", "seq"])
+            ok(sorted(p1.keys()) == want_turn_keys, "mode:turn 페이로드 키 21개 일치 — 조합 맥락 4배열 + 5인 로스터 2배열 + 큐잉(turnId·seq) 포함 (%s)" % sorted(p1.keys()))
             ok(isinstance(p1.get("turnId"), str) and p1.get("turnId") and isinstance(p1.get("seq"), int) and p1.get("seq") >= 1,
                "큐잉 메타 요청값 — turnId=%s · seq=%s" % (p1.get("turnId"), p1.get("seq")))
             ok(p1.get("allyPicks") == [] and p1.get("enemyPicks") == [] and p1.get("allyBans") == [] and p1.get("enemyBans") == [],
                "1턴(첫 밴) — 조합 맥락 4배열 모두 빈 배열(현재 밴 대상 제외)")
+            ok(p1.get("teamRoster") == [{"slot": 2, "name": "태희", "pos": "MID", "champs": ["아지르", "요네", "제이스"], "isSlotOwner": False}]
+               and p1.get("opponentRoster") == [{"slot": 0, "name": "우거", "pos": "TOP", "champs": ["제드", "아칼리"], "isSlotOwner": True}],
+               "5인 전체 로스터(밴 1턴) — teamRoster=블루 5인(슬롯주인 없음) · opponentRoster=레드 5인(제드 보유 우거 isSlotOwner=True) %s / %s" % (p1.get("teamRoster"), p1.get("opponentRoster")))
             ok("function turnContextList" in html_v and "allyPicks: turnContextList(side, 'pick', tiBefore)" in html_v
                and "enemyBans: turnContextList(opp, 'ban', tiBefore)" in html_v and "turnPayload" in html_v,
                "정적 — turnPayload 가 tiBefore 기준 팀별 픽·밴 목록(turnContextList)을 실어 보낸다")
@@ -2719,6 +2771,9 @@ def main():
                and p7.get("playerName") == "태희" and p7.get("isSignature") is False and p7.get("remainingMost") == 1 and p7.get("mostRole") == role_ko
                and p7.get("turnNumber") == 7,
                "픽 7턴 — 자기 팀(블루) 로스터에서 요네 매칭 · playerName=태희 · isSignature=False · remainingMost=1 · mostRole=%s" % role_ko)
+            ok(p7.get("teamRoster") == [{"slot": 2, "name": "태희", "pos": "MID", "champs": ["아지르", "요네", "제이스"], "isSlotOwner": True}]
+               and p7.get("opponentRoster") == [{"slot": 0, "name": "우거", "pos": "TOP", "champs": ["제드", "아칼리"], "isSlotOwner": False}],
+               "5인 전체 로스터(픽 7턴) — 1픽 슬롯(탑) 주인은 비어 있지만 요네 보유 태희(미드)가 isSlotOwner=True · 상대 레드 우거는 False %s / %s" % (p7.get("teamRoster"), p7.get("opponentRoster")))
             ok(p7.get("recentChampions") == seq_champs[-5:], "recentChampions = 직전 5개 챔피언 시간순 (%s)" % p7.get("recentChampions"))
             ok(p7.get("allyPicks") == [] and p7.get("enemyPicks") == [], "픽 7턴(블루 1픽) — allyPicks=[] · enemyPicks=[] (현재 요네 제외 · 상대 픽 아직 0)")
             ok(p7.get("allyBans") == [seq_champs[0], seq_champs[2], seq_champs[4]] and p7.get("enemyBans") == [seq_champs[1], seq_champs[3], seq_champs[5]],
@@ -2835,6 +2890,38 @@ def main():
             ok(len(QuietHandler.commentary_reqs) == 0, "중계 OFF → 턴 해설 요청 0건")
             pgx.close()
             ctxVX.close()
+
+            # V-6b 로컬 폴백 호명 — 픽 슬롯 주인이 아니라 5인 중 해당 챔피언 champs 보유자(바람: 리신)를 우선 호명
+            commentary_reset()   # 기본 목 = template_only → 로컬 폴백
+            ctxVN = new_ctx(b, viewport={"width": 1600, "height": 900})
+            ctxVN.add_init_script("localStorage.setItem('sqgg_bp_bgm','0');")
+            pgvn, vnerrs = open_page(ctxVN, url)
+            pgvn.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgvn.evaluate("""() => { const r = BANPICK.roster;
+              r.set('blue', 0, '슬롯주인', ['제이스']);
+              r.set('blue', 4, '바람', ['리신', '징크스']); }""")
+            pgvn.evaluate("() => window.BANPICK.cast.stop()")
+            for _i in range(6):   # 1~6턴 밴 완료
+                avn = pgvn.evaluate("() => [...document.querySelectorAll('#champGrid .champ:not(.used):not(.locked):not(.hide)')].map(e => e.dataset.champ).filter(x => x !== 'LeeSin')[0]")
+                click_champ(pgvn, avn)
+                pgvn.wait_for_timeout(40)
+                pgvn.evaluate("() => window.BANPICK.cutin.close()")
+                pgvn.evaluate("() => window.BANPICK.cast.stop()")
+                pgvn.wait_for_timeout(30)
+            pgvn.evaluate("() => window.BANPICK.cast.stop()")
+            pgvn.wait_for_timeout(100)
+            # 7턴 = 블루 1픽(탑 슬롯 = 슬롯주인) — 리신 champs 보유자는 서폿 슬롯의 '바람'
+            click_champ(pgvn, "LeeSin")
+            pgvn.wait_for_timeout(120)
+            pgvn.evaluate("() => window.BANPICK.cutin.close()")
+            ok(cast_wait(pgvn, "() => BANPICK.cast.turn().status === 'fallback' && !!BANPICK.cast.current()", 1500),
+               "V-6b 7턴(블루 1픽) 리신 픽 → 템플릿 응답 없음 → 로컬 폴백 재생")
+            lp = pgvn.evaluate("() => { const c = BANPICK.cast.current(); return { id: c.id, cue: c.cue, text: c.text || '' }; }")
+            ok(str(lp["id"]).startswith("sig_") and "바람" in lp["text"] and "리신" in lp["text"],
+               "로컬 폴백 호명 — 픽 슬롯 주인(슬롯주인)이 아니라 리신 champs 보유자 '바람' 시그니처를 우선 호명 (%s · %s)" % (lp["id"], lp["text"]))
+            ok(len([e for e in vnerrs if e.startswith("pageerror")]) == 0, "V-6b 로컬 폴백 호명 경로 스크립트 오류 0 %s" % vnerrs[:2])
+            pgvn.close()
+            ctxVN.close()
 
             # V-7 1600×900·1280×800 한 화면 유지 (티커·로스터 표시 상태)
             commentary_reset()
@@ -4102,6 +4189,7 @@ def main():
             pbl.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
             pbl.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pbl.wait_for_timeout(300)
+            pbl.click('#lbNoban .lb-opt[data-lbnoban="off"]'); pbl.wait_for_timeout(100)   # 온라인 동기화 절은 표준 밴픽 단계 검증
             pbl.click("#onlineCreateBtn")
             pbl.wait_for_function("() => document.querySelector('#linkRed').value.indexOf('role=red') > 0", timeout=6000)
             links_ab = pbl.evaluate("() => ({ blue: document.querySelector('#linkBlue').value, red: document.querySelector('#linkRed').value, watch: document.querySelector('#linkWatch').value, code: (BANPICK.net.state().code || ''), head: document.querySelector('#onlineNote').textContent })")
@@ -4159,7 +4247,8 @@ def main():
             prd.wait_for_timeout(300)
             ok(cast_wait(pbl, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000), "레드 팀장 준비 클릭 — 양 팀 준비 완료 → started · 준비 게이트 닫힘(블루 화면)")
             ok(cast_wait(prd, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 3000), "레드 화면도 시작 반영 — 게이트 닫힘")
-            pbl.wait_for_timeout(400)
+            rps_quick(pbl, prd)   # 양 팀장 입장 — 가위바위보(블루 승 → 블루 유지) 후 밴픽 시작
+            pbl.wait_for_timeout(400); prd.wait_for_timeout(400); pwt.wait_for_timeout(400)
             # 블루가 리산드라 대기 → 레드·관전 화면에도 블루 1밴 슬롯에 깜빡임
             select_champ(pbl, "Lissandra"); pbl.wait_for_timeout(1300)
             for nm, ppx in (("레드", prd), ("관전", pwt)):
@@ -4252,7 +4341,8 @@ def main():
                "로비 대기 — 해설 자막 0 · 오디오 재생 0건 · idle 예약/발동 0 (%s)" % a2["plays"][:2])
             ac_direct = pgac.evaluate("() => ({ hover: BANPICK.cast.hover('Aatrox'), idle: BANPICK.cast.idleFire(), say: BANPICK.cast.trigger('open'), playing: BANPICK.cast.playing() })")
             ok(ac_direct == {"hover": False, "idle": False, "say": False, "playing": False}, "로비 — hover·idle·open 직접 호출도 모두 차단 (%s)" % ac_direct)
-            # 혼자 연습 시작 → 그 시점부터 해설·BGM·타이머 정상 가동
+            # 혼자 연습 시작 → 그 시점부터 해설·BGM·타이머 정상 가동 (이 절은 노밴룰 아닌 표준 시작 검증)
+            pgac.click('#lbNoban .lb-opt[data-lbnoban="off"]'); pgac.wait_for_timeout(100)
             pgac.click("#lobbyStart")
             ok(cast_wait(pgac, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 2500), "혼자 연습 시작 → 해설 재생 시작")
             pgac.wait_for_timeout(200)
@@ -4305,6 +4395,7 @@ def main():
             pgh.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pgh.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgh.wait_for_timeout(200)
+            pgh.click('#lbNoban .lb-opt[data-lbnoban="off"]'); pgh.wait_for_timeout(100)   # AC-2 는 노밴 선언 단계가 아닌 표준 시작(open 해설·타이머) 검증
             pgh.click("#onlineCreateBtn")
             pgh.wait_for_function("() => document.querySelector('#linkRed').value.indexOf('role=red') > 0", timeout=6000)
             red_link = pgh.evaluate("() => document.querySelector('#linkRed').value")
@@ -4333,9 +4424,13 @@ def main():
             ok(pgh_after["plays"] == [] and not pgh_after["castPlaying"] and not pgh_after["live"] and pgh.evaluate("() => BANPICK.net.state().blueReady && !BANPICK.net.state().started"),
                "블루만 준비 — 아직 시작 안 됨(레드 준비 대기) · 재생 0건")
             pgr.wait_for_timeout(900)
+            cast_wait(pgh, "() => BANPICK.net.state().redCaptain === '태웅'", 4000)
             pgr.click("#readyBtn")
             pgr.wait_for_timeout(300)
-            ok(cast_wait(pgh, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 4000), "양 팀 준비 완료(레드 준비 클릭) → 방장 화면 해설 재생 시작")
+            cast_wait(pgh, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
+            cast_wait(pgr, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
+            rps_quick(pgh, pgr)   # 양 팀장 입장 — 가위바위보(블루 승 → 블루 유지)
+            ok(cast_wait(pgh, "() => BANPICK.cast.playing() && !!BANPICK.cast.current()", 4000), "양 팀 준비 완료 + 가위바위보 종료(레드 준비 클릭) → 방장 화면 해설 재생 시작")
             ok(cast_wait(pgr, "() => BANPICK.view.live() && (BANPICK.cast.playing() || BANPICK.cast.armed())", 4000), "초대 화면도 started:true 수신 → 밴픽 화면 가동")
             pgh.wait_for_timeout(250); pgr.wait_for_timeout(250)
             h1 = pgh.evaluate(AC_JS); r2 = pgr.evaluate(AC_JS)
@@ -4347,8 +4442,8 @@ def main():
                "AC-2 온라인 방 가드 콘솔 오류 0 — 차례 아닌 초대 화면의 상태 푸시 403 은 서버 규칙대로 거절 %s %s" % (oh_errs[:1], [e for e in or_errs if "403" not in e][:1]))
             pgh.close(); pgr.close(); ac_h.close(); ac_r.close()
 
-            # ── AD 진행 중인 라이브 방 목록 — 로비에서 코드/링크 없이 [관전하기] 1클릭 진입 ──
-            print("[AD] 진행 중인 라이브 방 목록 — 빈 상태 · 방 생성 자동 노출 · 1클릭 관전 · 로비 무음 · 390")
+            # ── AD 진행 중인 밴픽 목록 — 로비에서 코드/링크 없이 [관전하기] 1클릭 진입 ──
+            print("[AD] 진행 중인 밴픽 목록 — 빈 상태 · 방 생성 자동 노출 · 1클릭 관전 · 로비 무음 · 390")
             QuietHandler.bp_api["rooms"].clear()
             QuietHandler.bp_api["seq"] = 0
             QuietHandler.bp_api["listCalls"] = 0
@@ -4373,8 +4468,9 @@ def main():
             ad0d = pglh.evaluate("""() => ({ empty: (document.querySelector('#liveRoomsEmpty') || {}).textContent || '', title: document.querySelector('#liveRoomsTitle').textContent,
               refresh: (document.querySelector('#liveRoomsRefresh') || {}).textContent || '', cards: document.querySelectorAll('.lr-card').length,
               pubBtn: !!document.querySelector('#lbPublicBtn'), pubTxt: (document.querySelector('#lbPublicBtn') || {}).textContent || '' })""")
-            ok(ad0["lobby"] and ad0d["title"] == "진행 중인 라이브 방" and ad0d["cards"] == 0 and ad0d["empty"].strip() == "지금 진행 중인 라이브 밴픽이 없어요" and ad0d["refresh"].strip() == "새로고침",
-               "빈 목록 — '진행 중인 라이브 방' 섹션 · '지금 진행 중인 라이브 밴픽이 없어요' 안내 · 새로고침 버튼")
+            ok(ad0["lobby"] and ad0d["title"] == "진행 중인 밴픽" and ad0d["cards"] == 0 and ad0d["empty"].strip() == "지금 진행 중인 밴픽이 없어요" and ad0d["refresh"].strip() == "새로고침",
+               "빈 목록 — '진행 중인 밴픽' 섹션 · '지금 진행 중인 밴픽이 없어요' 안내 · 새로고침 버튼")
+            ok(ad0d["pubBtn"] is False, "방 만들기 — 공개/비공개 선택 UI(#lbPublicBtn) 삭제")
             ok(ad0["rooms"]["polling"] is True and ad0["rooms"]["pollMs"] == 12000 and QuietHandler.bp_api["listCalls"] >= 1,
                "로비에서만 목록 폴링 시작 — 12초 간격 · 열자마자 1회 조회 (%d회)" % QuietHandler.bp_api["listCalls"])
             ok(ad0["plays"] == [] and not ad0["castPlaying"] and not ad0["bgmPlaying"] and not ad0["timer"]["running"] and ad0["idle"]["scheduled"] is False,
@@ -4385,9 +4481,10 @@ def main():
                "새로고침 클릭(제스처) — 목록 재조회 %d회 · 로비 무음 유지" % QuietHandler.bp_api["listCalls"])
             ok(no_overflow(pglh) and len([e for e in lh_errs if e]) == 0, "1600 로비 가로 넘침 0 · 콘솔 오류 0 %s" % lh_errs[:2])
 
-            # AD-2 방 생성 → 목록 자동 노출 → 공개 토글 → 시작하면 LIVE
-            adp = pglh.evaluate("() => ({ on: document.querySelector('#lbPublicBtn').classList.contains('on'), pressed: document.querySelector('#lbPublicBtn').getAttribute('aria-pressed'), api: BANPICK.lobby.publicOn() })")
-            ok(adp == {"on": True, "pressed": "true", "api": True}, "방 만들기 — '라이브 방 목록에 공개' 토글 기본 ON %s" % adp)
+            # AD-2 방 생성 → 목록 자동 노출 → 항상 공개 → 시작하면 LIVE
+            adp = pglh.evaluate("() => ({ pub: !!document.querySelector('#lbPublicBtn'), api: BANPICK.lobby.publicOn() })")
+            ok(adp == {"pub": False, "api": True}, "방 만들기 — 공개 토글 UI 없음 · 내부는 항상 공개(publicOn=true) %s" % adp)
+            pglh.click('#lbNoban .lb-opt[data-lbnoban="off"]'); pglh.wait_for_timeout(100)   # 이 절은 노밴 공개 단계가 아닌 표준 밴픽 차례 표시 검증
             pglh.evaluate("() => { BANPICK.state().teams.blue.name = 'T1'; BANPICK.state().teams.red.name = 'GEN'; }")
             pglh.click("#onlineCreateBtn")
             pglh.wait_for_function("() => document.querySelector('#linkRed').value.indexOf('role=red') > 0", timeout=6000)
@@ -4407,20 +4504,11 @@ def main():
                and all(set(z.keys()) == {"code", "title", "blueName", "redName", "blueCaptain", "redCaptain", "swapped", "readyCount", "started", "phase", "ti", "kind", "side", "updatedAt", "createdAt"} for z in lr_api["rooms"])
                and all(t not in json.dumps(lr_api) for t in (mk.get("hostKey") or "x", mk.get("blueKey") or "x", mk.get("redKey") or "x", "Key\"", "Hash\"", "\"enc\"")),
                "목록 API 응답 — 화이트리스트 필드만 · 팀장 키/해시/enc 미노출")
-            # 공개 토글 OFF
-            pglh.click("#lbPublicBtn"); pglh.wait_for_timeout(120)
-            adoff = pglh.evaluate("() => ({ on: document.querySelector('#lbPublicBtn').classList.contains('on'), pressed: document.querySelector('#lbPublicBtn').getAttribute('aria-pressed'), api: BANPICK.lobby.publicOn() })")
-            ok(adoff == {"on": False, "pressed": "false", "api": False}, "공개 토글 — 누르면 OFF (aria-pressed false) %s" % adoff)
-            pglh.click("#onlineCreateBtn"); pglh.wait_for_timeout(800)
-            priv = [r for r in QuietHandler.bp_api["rooms"].values() if not r.get("isPublic", True)]
-            ok(len(priv) == 1, "공개 OFF 로 만든 방 — public:false 로 생성")
-            lr_api2 = json.loads(urllib.request.urlopen(base + "/__bp/banpick/rooms").read().decode("utf-8"))
-            ok([z["code"] for z in lr_api2.get("rooms") or []] == [code1] and pglh.evaluate("() => document.querySelectorAll('.lr-card').length") == 1,
-               "비공개 방은 목록 API·로비 목록에 뜨지 않는다 (공개 방 1개만)")
-            pglh.click("#lbPublicBtn"); pglh.wait_for_timeout(100)   # 다시 공개 ON
-            pglh.click("#onlineCreateBtn"); pglh.wait_for_timeout(800)
-            pub_now = [r for r in QuietHandler.bp_api["rooms"].values() if r.get("isPublic", True)]
-            ok(len(pub_now) == 2, "다시 공개 ON 으로 만든 방 — 공개 방 2개")
+            # 공개 선택지 없음 — 두 번째 방도 항상 공개로 생성
+            pglh.click("#onlineCreateBtn"); pglh.wait_for_timeout(900)
+            all_rooms = list(QuietHandler.bp_api["rooms"].values())
+            ok(len(all_rooms) == 2 and all(r.get("isPublic", True) for r in all_rooms),
+               "방 2개 모두 public:true 로 생성 (비공개 토글 UI 없음 — 항상 공개)")
             live_code = pglh.evaluate("() => (document.querySelector('#linkWatch') || {}).value || ''").split("room=")[-1].split("&")[0]
             # 이 화면에서 블루팀으로 시작 → 준비 게이트 → 양 팀 준비 완료 → started:true → LIVE
             pglh.click("#onlineEnterBlue")
@@ -4530,6 +4618,7 @@ def main():
             pgae1.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pgae1.wait_for_function("() => BANPICK.lobby.rooms().loaded", timeout=6000)
             pgae1.wait_for_timeout(200)
+            pgae1.click('#lbNoban .lb-opt[data-lbnoban="off"]'); pgae1.wait_for_timeout(100)   # AE 는 표준 밴픽 차례·권한·스왑 검증
             caps_ui = pgae1.evaluate("() => ({ b: !!document.querySelector('#lbBlueCaptain'), r: !!document.querySelector('#lbRedCaptain'), state: document.querySelector('#lbDcState').textContent, out: document.querySelector('#dcLogoutBtn').hidden })")
             ok((not caps_ui["b"]) and (not caps_ui["r"]) and "건빡" in caps_ui["state"] and caps_ui["out"] is False,
                "팀장 닉네임 수동 입력란 제거 — 디스코드 로그인 닉네임(건빡)이 로비에 표시되고 그대로 팀장 이름이 된다 (%s)" % caps_ui["state"])
@@ -4576,6 +4665,7 @@ def main():
             pgae2.click("#readyBtn"); pgae2.wait_for_timeout(300)
             cast_wait(pgae1, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
             cast_wait(pgae2, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
+            rps_quick(pgae1, pgae2)   # 양 팀장 입장 — 가위바위보(블루 승 → 블루 유지) 후 시작
             pgae1.wait_for_timeout(300)
             t_ae0 = pgae1.evaluate("() => ({ turn: document.querySelector('#app').dataset.turn, cap: document.querySelector('#turnCap').textContent, bn: BANPICK.state().teams.blue.name, rn: BANPICK.state().teams.red.name, bc: BANPICK.net.state().blueCaptain, rc: BANPICK.net.state().redCaptain })")
             ok(t_ae0["turn"] == "blue" and "BLUE" in t_ae0["cap"] and t_ae0["bn"] == "블루팀" and t_ae0["rn"] == "레드팀" and t_ae0["bc"] == "건빡" and t_ae0["rc"] == "태웅",
@@ -4760,15 +4850,26 @@ def main():
               return { aT: Math.round(a.top), bT: Math.round(b.top), aR: Math.round(a.right), bL: Math.round(b.left), aH: Math.round(a.height), bH: Math.round(b.height),
                 cardB: Math.round(card.bottom), cardR: Math.round(card.right), maxBottom: maxBottom, aBottom: Math.round(a.bottom), bBottom: Math.round(b.bottom),
                 aTxt: document.querySelector('#onlineCreateBtn').textContent, bTxt: document.querySelector('#lobbyStart').textContent,
+                btnSmalls: document.querySelectorAll('.lb-actions small').length,
                 nobanOpts: nb ? [...nb.querySelectorAll('.lb-opt')].map(e => ({ k: e.dataset.lbnoban, on: e.classList.contains('on'), t: e.textContent })) : null,
+                pubBtn: !!document.querySelector('#lbPublicBtn'), dcNote: !!document.querySelector('#lbDcNote'),
+                liveTitle: document.querySelector('#liveRoomsTitle').textContent,
+                bodyTxt: document.body.innerText,
                 dcState: document.querySelector('#lbDcState').textContent, loginHidden: document.querySelector('#dcLoginBtn').hidden, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; }""")
             ok(abs(lay["aT"] - lay["bT"]) <= 2 and lay["aR"] <= lay["bL"] and abs(lay["aH"] - lay["bH"]) <= 2 and lay["aH"] >= 40,
                "방 만들기 최하단 — '온라인 방 만들기' 와 '싱글모드 시작' 두 버튼이 나란히 (top %d/%d · 높이 %d · 간격 %d)" % (lay["aT"], lay["bT"], lay["aH"], lay["bL"] - lay["aR"]))
             ok(lay["aBottom"] >= lay["maxBottom"] - 4 and lay["bBottom"] >= lay["maxBottom"] - 4 and "온라인 방 만들기" in lay["aTxt"] and "싱글모드 시작" in lay["bTxt"],
                "두 버튼이 카드의 가장 아래(최하단) — 버튼 아래끝 %d · 카드 항목 최대 아래끝 %d" % (min(lay["aBottom"], lay["bBottom"]), lay["maxBottom"]))
             ok("로컬" not in lay["bTxt"] and "싱글모드" in lay["bTxt"], "명칭 변경 — '로컬모드' → '싱글모드 시작'")
-            ok(lay["nobanOpts"] and len(lay["nobanOpts"]) == 2 and any(o["k"] == "on" and "노밴룰" in o["t"] for o in lay["nobanOpts"]) and all((o["k"] == "off") == o["on"] for o in lay["nobanOpts"]),
-               "방 만들기에 클랜 로컬규칙 '노밴룰' 선택 추가 (초기값 기본 · 노밴룰 아님)")
+            ok(lay["btnSmalls"] == 0 and lay["aTxt"].strip() == "온라인 방 만들기" and lay["bTxt"].strip() == "싱글모드 시작",
+               "최하단 버튼 2개 — 설명 텍스트 없이 라벨만 (%r / %r)" % (lay["aTxt"].strip(), lay["bTxt"].strip()))
+            ok(lay["nobanOpts"] and len(lay["nobanOpts"]) == 2 and any(o["k"] == "on" and "노밴룰" in o["t"] and o["on"] for o in lay["nobanOpts"]) and all((o["k"] == "on") == o["on"] for o in lay["nobanOpts"]),
+               "방 만들기 클랜 로컬규칙 '노밴룰' — 초기값이 '기본'이 아니라 '노밴룰' ON")
+            ok(lay["pubBtn"] is False and lay["dcNote"] is False
+               and "온라인 방을 만들면" not in lay["bodyTxt"] and "블루팀·레드팀 팀장 링크" not in lay["bodyTxt"]
+               and "이 이름이 팀장 이름이 됩니다" not in lay["bodyTxt"] and "블루 팀장은 이 화면에서" not in lay["bodyTxt"],
+               "방 만들기·디스코드 로그인 안내문구 삭제 · 공개/비공개 토글 없음")
+            ok(lay["liveTitle"] == "진행 중인 밴픽", "섹션 제목 — '진행 중인 밴픽' (%s)" % lay["liveTitle"])
             ok("로그인" in lay["dcState"] and lay["loginHidden"] is False, "미로그인 — 디스코드 로그인 버튼·안내 표시 (%s)" % lay["dcState"])
             shot(pgaf2, "af_02_lobby_bottom_buttons_noban_dc_1600x900.png")
             n_before = len(QuietHandler.bp_api["rooms"])
@@ -4805,7 +4906,7 @@ def main():
             ok(len(af3_errs) == 0, "AF-3 콘솔 오류 0 %s" % af3_errs[:2])
             pgaf3.close(); c_af3.close(); pgaf3h.close(); c_af3h.close()
 
-            # AF-4 노밴룰(싱글모드) — 블루 먼저 공개 → 레드 보고 공개 → 밴픽 시작(노밴 팀 1페이즈 밴 3칸 스킵)
+            # AF-4 노밴룰(싱글모드) — 블루 가렌 공개 → 레드가 보고 갈리오 공개 → 1밴페이즈(턴 1~6) 정상 진행 + 가렌·갈리오 밴 차단 → 픽 가능 → 2밴페이즈 밴 가능
             c_af4 = nl_ctx()
             pgaf4 = c_af4.new_page(); af4_errs = []
             pgaf4.on("pageerror", lambda e: af4_errs.append(str(e)))
@@ -4813,54 +4914,133 @@ def main():
             pgaf4.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pgaf4.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
             pgaf4.wait_for_timeout(250)
+            NL4_JS = "() => [...document.querySelectorAll('#lbNoban .lb-opt')].map(e => ({ k: e.dataset.lbnoban, on: e.classList.contains('on'), pressed: e.getAttribute('aria-pressed') }))"
+            nl4a = pgaf4.evaluate(NL4_JS)
+            ok(any(x["k"] == "on" and x["on"] and x["pressed"] == "true" for x in nl4a) and any(x["k"] == "off" and not x["on"] for x in nl4a),
+               "방 만들기 초기 진입 — 클랜 규칙 기본값이 '노밴룰' ON")
+            pgaf4.click('#lbNoban .lb-opt[data-lbnoban="off"]'); pgaf4.wait_for_timeout(120)
+            nl4b = pgaf4.evaluate(NL4_JS)
+            ok(any(x["k"] == "off" and x["on"] and x["pressed"] == "true" for x in nl4b) and any(x["k"] == "on" and not x["on"] for x in nl4b), "로비에서 '기본' 선택 → OFF 표시")
             pgaf4.click('#lbNoban .lb-opt[data-lbnoban="on"]'); pgaf4.wait_for_timeout(150)
-            nl4 = pgaf4.evaluate("() => [...document.querySelectorAll('#lbNoban .lb-opt')].map(e => ({ k: e.dataset.lbnoban, on: e.classList.contains('on'), pressed: e.getAttribute('aria-pressed') }))")
+            nl4 = pgaf4.evaluate(NL4_JS)
             ok(any(x["k"] == "on" and x["on"] and x["pressed"] == "true" for x in nl4) and any(x["k"] == "off" and not x["on"] for x in nl4), "로비에서 '노밴룰' 선택 → ON 표시")
             pgaf4.click("#lobbyStart"); pgaf4.wait_for_timeout(450)
             n0 = pgaf4.evaluate("""() => ({ rule: BANPICK.noban.rule(), pending: BANPICK.noban.pending(), side: BANPICK.noban.side(), decl: BANPICK.noban.decl(), bar: !document.querySelector('#nobanBar').hidden,
               pool: getComputedStyle(document.querySelector('.pool')).display, app: document.querySelector('#app').dataset.noban, cbar: document.querySelector('#confirmBar').hidden,
               now: document.querySelector('#turnNow').textContent.trim(), cap: document.querySelector('#turnCap').textContent, lbl: document.querySelector('#turnLabel').textContent,
-              phase: document.querySelector('#phaseLabel').textContent, timer: BANPICK.timer.state(), badge: document.querySelector('#ruleBadge').textContent })""")
-            ok(n0["rule"] and n0["pending"] and n0["side"] == "blue" and n0["decl"] == {"blue": None, "red": None} and n0["bar"] and n0["pool"] == "none" and n0["app"] == "declare" and n0["cbar"] is True,
-               "노밴룰 시작 — 밴픽 최초 단계 '노밴 카드 공개' 표시 · 챔피언 풀/확정 버튼 숨김 · 규칙 배지 '%s'" % n0["badge"])
-            ok("블루팀 노밴 카드 공개 차례" in n0["now"] and n0["cap"] == "BLUE TEAM · NO-BAN" and n0["lbl"] == "1 / 2" and n0["phase"] == "노밴 선언" and n0["timer"]["running"] is False,
+              phase: document.querySelector('#phaseLabel').textContent, timer: BANPICK.timer.state(), badge: document.querySelector('#ruleBadge').textContent,
+              hudNb: document.querySelector('#nobanBadge').textContent, hudNbHidden: document.querySelector('#nobanBadge').hidden,
+              declBtn: document.querySelector('#nbDeclBtn').textContent, declDis: document.querySelector('#nbDeclBtn').disabled, noDis: document.querySelector('#nbNoBtn').disabled })""")
+            ok(n0["rule"] and n0["pending"] and n0["side"] == "blue" and n0["decl"] == {"blue": None, "red": None} and n0["bar"] and n0["pool"] != "none" and n0["app"] == "declare" and n0["cbar"] is True,
+               "노밴룰 시작 — '노밴 선언' 단계 표시 · 챔피언 그리드 보이게 유지(선택용) · 확정 버튼 숨김 · 규칙 배지 '%s'" % n0["badge"])
+            ok("블루팀 노밴 선언 차례" in n0["now"] and n0["cap"] == "BLUE TEAM · NO-BAN" and n0["lbl"] == "1 / 2" and n0["phase"] == "노밴 선언" and n0["timer"]["running"] is False,
                "1단계 — 블루팀 먼저: %s (타이머 정지)" % n0["now"])
-            select_champ(pgaf4, "Ahri"); pgaf4.wait_for_timeout(200)
-            blk4 = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
-            ok(blk4["pending"] is None and "노밴 카드" in blk4["toast"], "노밴 공개 전에는 챔피언 선택 불가 (%s)" % blk4["toast"])
-            pgaf4.click("#nbUseBtn"); pgaf4.wait_for_timeout(250)
+            ok(n0["declDis"] is True and n0["declBtn"] == "챔피언을 먼저 선택하세요" and n0["noDis"] is False and n0["hudNb"] == "노밴: 선언 중" and n0["hudNbHidden"] is False,
+               "챔피언 선택 전에는 '노밴 공개' 버튼 비활성 · X 버튼은 활성 · 상단 배지 '%s'" % n0["hudNb"])
+            select_champ(pgaf4, "Garen"); pgaf4.wait_for_timeout(180)
+            sel4 = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, btn: document.querySelector('#nbDeclBtn').textContent, dis: document.querySelector('#nbDeclBtn').disabled, pendTile: document.querySelector('#champGrid .champ[data-champ=\"Garen\"]').classList.contains('pending') })")
+            ok(sel4["pending"] == "Garen" and sel4["pendTile"] and sel4["dis"] is False and sel4["btn"] == "가렌 노밴 공개",
+               "블루팀 — 그리드에서 가렌 선택 → '가렌 노밴 공개' 버튼 활성 (%s)" % sel4["btn"])
+            pgaf4.click("#nbDeclBtn"); pgaf4.wait_for_timeout(250)
             b4 = pgaf4.evaluate("""() => ({ decl: BANPICK.noban.decl(), side: BANPICK.noban.side(), pending: BANPICK.noban.pending(), bar: !document.querySelector('#nobanBar').hidden,
-              blue: document.querySelector('#nbCardBlue').dataset.state, blueTxt: document.querySelector('#nbBlueDecl').textContent,
+              blue: document.querySelector('#nbCardBlue').dataset.state, blueTxt: document.querySelector('#nbBlueDecl').textContent, blueSub: document.querySelector('#nbBlueSub').textContent,
               red: document.querySelector('#nbCardRed').dataset.state, redTxt: document.querySelector('#nbRedDecl').textContent, redSub: document.querySelector('#nbRedSub').textContent,
-              step: document.querySelector('#nbStep').textContent, useDis: document.querySelector('#nbUseBtn').disabled, noDis: document.querySelector('#nbNoBtn').disabled, useTxt: document.querySelector('#nbUseBtn').textContent })""")
-            ok(b4["decl"] == {"blue": True, "red": None} and b4["side"] == "red" and b4["pending"] and b4["bar"] and b4["blue"] == "used" and b4["blueTxt"] == "노밴 사용" and b4["red"] == "wait" and b4["redTxt"] == "?" and "블루 공개 완료" in b4["redSub"],
-               "블루 공개 — '노밴 사용' 카드 공개 · 레드 카드는 아직 '?' (레드가 보고 나서 고른다)")
-            ok("레드팀" in b4["step"] and b4["useDis"] is False and b4["noDis"] is False and b4["useTxt"] == "노밴 사용", "2단계 — 블루 공개를 본 레드팀 차례 (%s)" % b4["step"])
-            shot(pgaf4, "af_04_noban_declare_stage_1600x900.png")
-            pgaf4.click("#nbNoBtn"); pgaf4.wait_for_timeout(450)
-            r4 = pgaf4.evaluate("""() => { const st = BANPICK.state().sets[0]; return { decl: st.noban, bar: !document.querySelector('#nobanBar').hidden, app: document.querySelector('#app').dataset.noban,
-              skipsB: st.skips.blue.slice(), skipsR: st.skips.red.slice(), now: document.querySelector('#turnNow').textContent.trim(), cap: document.querySelector('#turnCap').textContent,
-              timer: BANPICK.timer.state(), pool: getComputedStyle(document.querySelector('.pool')).display, skippedSlots: document.querySelectorAll('.slot.ban.skipped').length, toast: document.querySelector('#toast').textContent }; }""")
-            ok(r4["decl"] == {"blue": True, "red": False} and r4["bar"] is False and r4["app"] == "" and r4["pool"] != "none" and r4["skipsB"][:3] == [True, True, True] and not any(r4["skipsB"][3:]) and not any(r4["skipsR"]),
-               "레드 공개(X) → 공개 단계 종료 · 노밴 사용한 블루 1페이즈 밴 3칸 자동 스킵 (%s / %s)" % (r4["skipsB"], r4["skipsR"]))
-            ok(r4["now"] == "레드팀 1밴 차례" and r4["cap"] == "RED TEAM · BAN 01" and r4["skippedSlots"] == 3 and r4["timer"]["running"] is True and "1페이즈 밴을 건너" in r4["toast"],
-               "양 팀 공개 완료 → 본격 밴픽 시작 · 레드 1밴 차례부터 (%s · 스킵 슬롯 %d · '%s')" % (r4["now"], r4["skippedSlots"], r4["toast"]))
-            # 스킵된 밴 턴은 진행되지 않고 레드 1밴이 실제로 행사된다
-            select_champ(pgaf4, "Zed"); pgaf4.wait_for_timeout(200); pgaf4.click("#confirmBtn"); pgaf4.wait_for_timeout(900)
-            r4b = pgaf4.evaluate("() => { const st = BANPICK.state().sets[0]; return { redBan0: st.bans.red[0], now: document.querySelector('#turnNow').textContent.trim() }; }")
-            ok(r4b["redBan0"] == "Zed" and r4b["now"] == "레드팀 2밴 차례", "노밴 팀(블루)의 1페이즈 밴 3개를 모두 건너뛰고 레드 1밴(제드) 확정 → 다음은 레드 2밴 (%s)" % r4b["now"])
-            # 공유 링크(#b=)에 노밴룰·선언·스킵이 보존된다
+              step: document.querySelector('#nbStep').textContent, noDis: document.querySelector('#nbNoBtn').disabled, hint: document.querySelector('#nbHint').textContent,
+              toast: document.querySelector('#toast').textContent, hudNb: document.querySelector('#nobanBadge').textContent,
+              prot: [...document.querySelectorAll('#champGrid .champ.noban-protected')].map(e => e.dataset.champ) })""")
+            ok(b4["decl"] == {"blue": "Garen", "red": None} and b4["side"] == "red" and b4["pending"] and b4["bar"]
+               and b4["blue"] == "used" and b4["blueTxt"] == "가렌" and "1밴페이즈 밴 금지" in b4["blueSub"]
+               and b4["red"] == "wait" and b4["redTxt"] == "?" and "블루 공개 완료" in b4["redSub"],
+               "블루 공개 — 카드에 '가렌 · 1밴페이즈 밴 금지' · 레드 카드는 아직 '?' (레드가 보고 나서 고른다)")
+            ok("레드팀" in b4["step"] and b4["noDis"] is False and "블루 보호: 가렌" in b4["hint"] and "가렌" in b4["toast"]
+               and b4["hudNb"] == "노밴: 가렌" and b4["prot"] == ["Garen"],
+               "2단계 — 블루 공개를 본 레드팀 차례 · 가렌 타일 노밴 보호 표시 · 상단 배지 '%s'" % b4["hudNb"])
+            shot(pgaf4, "af_04_noban_declare_blue_garen_red_turn_1600x900.png")
+            select_champ(pgaf4, "Garen"); pgaf4.wait_for_timeout(180)
+            dup4 = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(dup4["pending"] is None and "보호한 챔피언" in dup4["toast"], "레드는 블루가 보호한 가렌을 중복 선택할 수 없다 (%s)" % dup4["toast"])
+            select_champ(pgaf4, "Galio"); pgaf4.wait_for_timeout(180)
+            sel4b = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, btn: document.querySelector('#nbDeclBtn').textContent, dis: document.querySelector('#nbDeclBtn').disabled })")
+            ok(sel4b["pending"] == "Galio" and sel4b["dis"] is False and sel4b["btn"] == "갈리오 노밴 공개", "레드팀 — 그리드에서 갈리오 선택 → '%s'" % sel4b["btn"])
+            pgaf4.click("#nbDeclBtn"); pgaf4.wait_for_timeout(350)
+            r4 = pgaf4.evaluate("""() => { const st = BANPICK.state().sets[0]; return { decl: BANPICK.noban.decl(), raw: st.noban, bar: !document.querySelector('#nobanBar').hidden, app: document.querySelector('#app').dataset.noban,
+              skipsB: st.skips.blue.slice(), skipsR: st.skips.red.slice(), skippedSlots: document.querySelectorAll('.slot.ban.skipped').length, now: document.querySelector('#turnNow').textContent.trim(), cap: document.querySelector('#turnCap').textContent,
+              timer: BANPICK.timer.state(), pool: getComputedStyle(document.querySelector('.pool')).display, toast: document.querySelector('#toast').textContent,
+              hudNb: document.querySelector('#nobanBadge').textContent, hudNbHidden: document.querySelector('#nobanBadge').hidden,
+              prot: [...document.querySelectorAll('#champGrid .champ.noban-protected')].map(e => e.dataset.champ),
+              protTxt: [...document.querySelectorAll('#champGrid .champ.noban-protected .cst')].map(e => e.textContent) }; }""")
+            ok(r4["decl"] == {"blue": "Garen", "red": "Galio"} and r4["raw"] == {"blue": "Garen", "red": "Galio"} and r4["bar"] is False and r4["app"] == "" and r4["pool"] != "none",
+               "양 팀 공개 완료 — 선언 {blue:'Garen', red:'Galio'} · 선언 화면 닫힘")
+            ok(not any(r4["skipsB"]) and not any(r4["skipsR"]) and r4["skippedSlots"] == 0 and r4["now"] == "블루팀 1밴 차례" and r4["cap"] == "BLUE TEAM · BAN 01" and r4["timer"]["running"] is True,
+               "1밴페이즈(턴 1~6)가 스킵 없이 정상 시작 — 블루 1밴 차례 · 타이머 가동 · 스킵 칸 0")
+            ok(r4["prot"] == ["Garen", "Galio"] and all(t == "노밴" for t in r4["protTxt"]) and r4["hudNb"] == "노밴: 가렌 · 갈리오" and r4["hudNbHidden"] is False
+               and "밴할 수 없습니다" in r4["toast"],
+               "1밴페이즈 — 가렌·갈리오 노밴 보호 배지 + 상단 '%s' · %s" % (r4["hudNb"], r4["toast"]))
+            shot(pgaf4, "af_04b_noban_ban1_protected_1600x900.png")
+            # 공유 링크(#b=)에 노밴 선언(챔피언 ID)이 보존되고 1밴페이즈 보호도 복원된다
             u4 = pgaf4.evaluate("() => BANPICK.shareUrl()")
-            pgaf4.close(); c_af4.close()
             c_af4b = nl_ctx(); pgaf4b = c_af4b.new_page()
             pgaf4b.goto(u4, wait_until="domcontentloaded", timeout=60000)
             pgaf4b.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
             pgaf4b.wait_for_timeout(500)
-            sh4 = pgaf4b.evaluate("() => ({ rule: BANPICK.noban.rule(), decl: BANPICK.noban.decl(), skips: BANPICK.state().sets[0].skips.blue.slice(), now: document.querySelector('#turnNow').textContent.trim() })")
-            ok(sh4["rule"] and sh4["decl"] == {"blue": True, "red": False} and sh4["skips"][:3] == [True, True, True] and sh4["now"] == "레드팀 2밴 차례", "공유 링크(#b=)에도 노밴룰·선언·스킵이 그대로 복원 (%s)" % sh4)
+            sh4 = pgaf4b.evaluate("""() => ({ rule: BANPICK.noban.rule(), decl: BANPICK.noban.decl(), pending: BANPICK.noban.pending(), now: document.querySelector('#turnNow').textContent.trim(),
+              blocksGaren: BANPICK.noban.blocksBan('Garen'), blocksGalio: BANPICK.noban.blocksBan('Galio'),
+              prot: [...document.querySelectorAll('#champGrid .champ.noban-protected')].map(e => e.dataset.champ), hudNb: document.querySelector('#nobanBadge').textContent })""")
+            ok(sh4["rule"] and sh4["decl"] == {"blue": "Garen", "red": "Galio"} and sh4["pending"] is False and sh4["now"] == "블루팀 1밴 차례"
+               and sh4["blocksGaren"] and sh4["blocksGalio"] and sh4["prot"] == ["Garen", "Galio"] and sh4["hudNb"] == "노밴: 가렌 · 갈리오",
+               "공유 링크(#b=)에도 노밴 선언 {blue:'Garen', red:'Galio'}·1밴페이즈 보호가 그대로 복원 (%s)" % sh4)
             pgaf4b.close(); c_af4b.close()
+            # 1밴페이즈 — 양 팀 모두 가렌·갈리오 밴 클릭 차단
+            select_champ(pgaf4, "Garen"); pgaf4.wait_for_timeout(180)
+            blk4 = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(blk4["pending"] is None and blk4["toast"] == "1밴페이즈 노밴 보호 챔피언입니다", "블루 1밴 — 가렌 클릭 차단 (%s)" % blk4["toast"])
+            select_champ(pgaf4, "Galio"); pgaf4.wait_for_timeout(180)
+            blk4b = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(blk4b["pending"] is None and blk4b["toast"] == "1밴페이즈 노밴 보호 챔피언입니다", "블루 1밴 — 레드가 보호한 갈리오도 밴 차단 (%s)" % blk4b["toast"])
+            select_champ(pgaf4, "Zed"); pgaf4.wait_for_timeout(150); pgaf4.click("#confirmBtn"); pgaf4.wait_for_timeout(300)
+            pgaf4.evaluate("() => window.BANPICK.cutin.close()")
+            r4b = pgaf4.evaluate("() => { const st = BANPICK.state().sets[0]; return { blueBan0: st.bans.blue[0], now: document.querySelector('#turnNow').textContent.trim() }; }")
+            ok(r4b["blueBan0"] == "Zed" and r4b["now"] == "레드팀 1밴 차례", "블루 1밴 — 제드 정상 밴 확정 → 레드 1밴 차례 (%s)" % r4b["now"])
+            select_champ(pgaf4, "Galio"); pgaf4.wait_for_timeout(180)
+            blk4c = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(blk4c["pending"] is None and blk4c["toast"] == "1밴페이즈 노밴 보호 챔피언입니다", "레드 1밴 — 갈리오(자기 팀 노밴)도 밴 차단 (%s)" % blk4c["toast"])
+            select_champ(pgaf4, "Garen"); pgaf4.wait_for_timeout(180)
+            blk4d = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(blk4d["pending"] is None and blk4d["toast"] == "1밴페이즈 노밴 보호 챔피언입니다", "레드 1밴 — 가렌도 밴 차단 (%s)" % blk4d["toast"])
+            # 남은 1밴페이즈(턴 2~6) 정상 진행 — 갈리오·가렌이 아닌 챔피언으로 4개 더 밴 (턴 2는 레드 차례라 그 전에 레드 1밴 확정)
+            for cid4 in ["Lissandra", "Ahri", "Darius", "Lux", "Jinx"]:
+                select_champ(pgaf4, cid4); pgaf4.wait_for_timeout(120); pgaf4.click("#confirmBtn"); pgaf4.wait_for_timeout(260)
+                pgaf4.evaluate("() => window.BANPICK.cutin.close()")
+                pgaf4.wait_for_timeout(80)
+            r4c = pgaf4.evaluate("""() => { const st = BANPICK.state().sets[0]; return { bansB: st.bans.blue.filter(Boolean), bansR: st.bans.red.filter(Boolean),
+              now: document.querySelector('#turnNow').textContent.trim(), phase: document.querySelector('#phaseLabel').textContent,
+              garenProt: document.querySelector('#champGrid .champ[data-champ="Garen"]').classList.contains('noban-protected'),
+              badgeHidden: document.querySelector('#nobanBadge').hidden, blocksGaren: BANPICK.noban.blocksBan('Garen'), blocksGalio: BANPICK.noban.blocksBan('Galio') }; }""")
+            ok(len(r4c["bansB"]) == 3 and len(r4c["bansR"]) == 3 and r4c["now"] == "블루팀 1픽 차례" and r4c["phase"] == "1차 픽"
+               and not r4c["garenProt"] and r4c["badgeHidden"] and not r4c["blocksGaren"] and not r4c["blocksGalio"],
+               "1밴페이즈 6밴 모두 정상 완료 → 블루 1픽 차례 · 노밴 보호 배지 해제 (밴 %s / %s)" % (r4c["bansB"], r4c["bansR"]))
+            # 1픽 — 노밴 챔피언(갈리오) 정상 픽 가능
+            select_champ(pgaf4, "Galio"); pgaf4.wait_for_timeout(180)
+            pick4 = pgaf4.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(pick4["pending"] == "Galio", "1픽 — 노밴 챔피언 갈리오 선택 가능 (%s)" % pick4["pending"])
+            pgaf4.click("#confirmBtn"); pgaf4.wait_for_timeout(300); pgaf4.evaluate("() => window.BANPICK.cutin.close()")
+            r4d = pgaf4.evaluate("() => ({ pick: BANPICK.state().sets[0].picks.blue[0], now: document.querySelector('#turnNow').textContent.trim() })")
+            ok(r4d["pick"] == "Galio" and r4d["now"] == "레드팀 1픽 차례", "픽 턴 — 노밴 챔피언 갈리오 정상 픽 확정 (%s)" % r4d["now"])
+            # 남은 1픽(턴 8~12) 진행 → 2밴페이즈(턴 13)에서 가렌 밴 가능
+            for cid4b in ["Ashe", "Braum", "Caitlyn", "Diana", "Ekko"]:
+                select_champ(pgaf4, cid4b); pgaf4.wait_for_timeout(120); pgaf4.click("#confirmBtn"); pgaf4.wait_for_timeout(260)
+                pgaf4.evaluate("() => window.BANPICK.cutin.close()")
+                pgaf4.wait_for_timeout(80)
+            r4e = pgaf4.evaluate("() => ({ now: document.querySelector('#turnNow').textContent.trim(), phase: document.querySelector('#phaseLabel').textContent, blocksGaren: BANPICK.noban.blocksBan('Garen') })")
+            ok(r4e["phase"] == "2차 밴" and r4e["blocksGaren"] is False, "2밴페이즈 진입 — 노밴 보호 해제 · 가렌 밴 가능 상태 (%s / %s)" % (r4e["phase"], r4e["now"]))
+            select_champ(pgaf4, "Garen"); pgaf4.wait_for_timeout(150)
+            pgaf4.click("#confirmBtn"); pgaf4.wait_for_timeout(300); pgaf4.evaluate("() => window.BANPICK.cutin.close()")
+            r4f = pgaf4.evaluate("() => { const st = BANPICK.state().sets[0]; return { bansR: st.bans.red.slice(), now: document.querySelector('#turnNow').textContent.trim() }; }")
+            ok("Garen" in r4f["bansR"], "2밴페이즈 — 1밴페이즈 보호 챔피언 가렌을 다시 밴 가능 (%s)" % (r4f["bansR"],))
+            ok(len(af4_errs) == 0, "AF-4 콘솔 오류 0 %s" % af4_errs[:2])
+            pgaf4.close(); c_af4.close()
 
-            # AF-5 노밴룰 다전제 — 직전 세트 노밴 사용 팀은 다음 세트 연속 사용 불가 · 시리즈 초기화 시 리셋
+            # AF-5 노밴룰 다전제 — 직전 세트에 노밴 챔피언을 선언한 팀은 다음 세트 노밴 사용 불가(자동 X) · 시리즈 초기화 시 리셋
             c_af5 = nl_ctx()
             pgaf5 = c_af5.new_page(); af5_errs = []
             pgaf5.on("pageerror", lambda e: af5_errs.append(str(e)))
@@ -4872,11 +5052,14 @@ def main():
             pgaf5.click('#lbBo .lb-opt[data-lbbo="3"]'); pgaf5.wait_for_timeout(100)
             pgaf5.click('#lbNoban .lb-opt[data-lbnoban="on"]'); pgaf5.wait_for_timeout(150)
             pgaf5.click("#lobbyStart"); pgaf5.wait_for_timeout(400)
-            pgaf5.click("#nbUseBtn"); pgaf5.wait_for_timeout(220)      # 1세트 블루 노밴 사용
-            pgaf5.click("#nbNoBtn"); pgaf5.wait_for_timeout(400)       # 1세트 레드 X
-            s5 = pgaf5.evaluate("() => ({ mode: BANPICK.state().mode, bo: BANPICK.state().bo, decl: BANPICK.state().sets[0].noban, skipsB: BANPICK.state().sets[0].skips.blue.slice(), now: document.querySelector('#turnNow').textContent.trim(), usedB: BANPICK.noban.prevUsed('blue'), badge: document.querySelector('#ruleBadge').textContent })")
-            ok(s5["mode"] == "fearless" and s5["bo"] == 3 and "노밴룰" in s5["badge"] and s5["decl"] == {"blue": True, "red": False} and s5["skipsB"][:3] == [True, True, True] and s5["usedB"] is False and s5["now"] == "레드팀 1밴 차례",
-               "Bo3 하드 피어리스 + 노밴룰 — 1세트: 블루 사용 · 레드 X → 블루 3밴 스킵 · 레드 1밴 차례 (%s / %s)" % (s5["now"], s5["badge"]))
+            select_champ(pgaf5, "Garen"); pgaf5.wait_for_timeout(150); pgaf5.click("#nbDeclBtn"); pgaf5.wait_for_timeout(220)   # 1세트 블루 가렌 노밴
+            pgaf5.click("#nbNoBtn"); pgaf5.wait_for_timeout(400)                                                               # 1세트 레드 노밴 X
+            s5 = pgaf5.evaluate("""() => ({ mode: BANPICK.state().mode, bo: BANPICK.state().bo, decl: BANPICK.noban.decl(), skipsB: BANPICK.state().sets[0].skips.blue.slice(),
+              skipsR: BANPICK.state().sets[0].skips.red.slice(), now: document.querySelector('#turnNow').textContent.trim(), prevB: BANPICK.noban.prevUsed('blue'), badge: document.querySelector('#ruleBadge').textContent,
+              prot: BANPICK.noban.protectedIds() })""")
+            ok(s5["mode"] == "fearless" and s5["bo"] == 3 and "노밴룰" in s5["badge"] and s5["decl"] == {"blue": "Garen", "red": False}
+               and not any(s5["skipsB"]) and not any(s5["skipsR"]) and s5["prevB"] is False and s5["now"] == "블루팀 1밴 차례" and s5["prot"] == ["Garen"],
+               "Bo3 하드 피어리스 + 노밴룰 1세트 — 블루 가렌 · 레드 X 선언 · 스킵 없음 · 블루 1밴 차례 (%s / %s)" % (s5["now"], s5["badge"]))
             # 1세트를 마무리(남은 픽·밴 채움) → 블루 승 → 다음 세트
             pgaf5.evaluate("""() => { const S = BANPICK.state(), st = S.sets[0]; const used = new Set();
               ['blue','red'].forEach(sd => { st.bans[sd].forEach(x => x && used.add(x)); st.picks[sd].forEach(x => x && used.add(x)); });
@@ -4888,32 +5071,115 @@ def main():
             pgaf5.click("#winBlueBtn"); pgaf5.wait_for_timeout(200)
             pgaf5.click("#nextSetBtn"); pgaf5.wait_for_timeout(500)
             n5 = pgaf5.evaluate("""() => ({ cur: BANPICK.state().cur, sets: BANPICK.state().sets.length, pending: BANPICK.noban.pending(), side: BANPICK.noban.side(), prevB: BANPICK.noban.prevUsed('blue'), prevR: BANPICK.noban.prevUsed('red'),
-              bar: !document.querySelector('#nobanBar').hidden, useDis: document.querySelector('#nbUseBtn').disabled, useTxt: document.querySelector('#nbUseBtn').textContent, noDis: document.querySelector('#nbNoBtn').disabled, hint: document.querySelector('#nbHint').textContent, now: document.querySelector('#turnNow').textContent.trim(), decl: BANPICK.noban.decl() })""")
-            ok(n5["cur"] == 1 and n5["sets"] == 2 and n5["pending"] and n5["side"] == "blue" and n5["prevB"] is True and n5["prevR"] is False and n5["bar"] and n5["decl"] == {"blue": None, "red": None},
-               "2세트 — 직전 세트 노밴 사용 팀(블루)의 연속 사용 제한 상태로 다시 노밴 공개 단계 (%s)" % n5["now"])
-            ok(n5["useDis"] is True and "사용 불가" in n5["useTxt"] and "직전 세트 사용" in n5["useTxt"] and n5["noDis"] is False and "연속 사용 불가" in n5["hint"],
-               "블루 — '노밴 사용' 버튼 비활성 + '노밴 사용 불가 · 직전 세트 사용' 표시 · 안내 문구 (%s)" % n5["hint"])
+              blockedB: BANPICK.noban.blocked('blue'), blockedR: BANPICK.noban.blocked('red'),
+              bar: !document.querySelector('#nobanBar').hidden, decl: BANPICK.noban.decl(), raw: BANPICK.state().sets[1].noban,
+              blue: document.querySelector('#nbCardBlue').dataset.state, blueTxt: document.querySelector('#nbBlueDecl').textContent, blueSub: document.querySelector('#nbBlueSub').textContent,
+              red: document.querySelector('#nbCardRed').dataset.state, redTxt: document.querySelector('#nbRedDecl').textContent,
+              declDis: document.querySelector('#nbDeclBtn').disabled, noDis: document.querySelector('#nbNoBtn').disabled, hint: document.querySelector('#nbHint').textContent, now: document.querySelector('#turnNow').textContent.trim() })""")
+            ok(n5["cur"] == 1 and n5["sets"] == 2 and n5["pending"] and n5["side"] == "red" and n5["prevB"] is True and n5["prevR"] is False and n5["blockedB"] is True and n5["blockedR"] is False,
+               "2세트 — 직전 세트 노밴을 선언한 블루는 자동 X 처리되어 바로 레드 차례 (%s)" % n5["now"])
+            ok(n5["bar"] and n5["decl"] == {"blue": False, "red": None} and n5["raw"] == {"blue": None, "red": None} and n5["blue"] == "no" and n5["blueTxt"] == "노밴 X" and "직전 세트 사용" in n5["blueSub"]
+               and n5["red"] == "wait" and n5["redTxt"] == "?",
+               "2세트 블루 카드 — '노밴 X · 직전 세트 사용 · 자동 X' (챔피언 선택 불가)")
+            blk5 = pgaf5.evaluate("() => ({ r: BANPICK.noban.declare('blue', 'Garen'), toast: document.querySelector('#toast').textContent, decl: BANPICK.noban.decl() })")
+            ok(blk5["r"] is False and blk5["decl"] == {"blue": False, "red": None}, "블루는 직전 세트 사용으로 노밴 선언이 막힌다 (자동 X 유지)")
             shot(pgaf5, "af_05_noban_next_set_blocked_1600x900.png")
-            blk5 = pgaf5.evaluate("() => { const r = BANPICK.noban.declare('blue', true); return { r: r, decl: BANPICK.noban.decl(), toast: document.querySelector('#toast').textContent }; }")
-            pgaf5.wait_for_timeout(150)
-            blk5 = pgaf5.evaluate("() => ({ decl: BANPICK.noban.decl(), toast: document.querySelector('#toast').textContent })")
-            ok(blk5["decl"]["blue"] is None and "연속 사용 불가" in blk5["toast"], "블루가 연속 노밴 사용을 시도해도 거부 (%s)" % blk5["toast"])
-            pgaf5.click("#nbNoBtn"); pgaf5.wait_for_timeout(280)       # 2세트 블루 X
-            r5 = pgaf5.evaluate("() => ({ side: BANPICK.noban.side(), decl: BANPICK.noban.decl(), useDis: document.querySelector('#nbUseBtn').disabled, useTxt: document.querySelector('#nbUseBtn').textContent, hint: document.querySelector('#nbHint').textContent, noDis: document.querySelector('#nbNoBtn').disabled })")
-            ok(r5["side"] == "red" and r5["decl"]["blue"] is False and r5["useDis"] is False and r5["useTxt"] == "노밴 사용" and r5["noDis"] is False and r5["hint"] == "",
-               "레드 차례 — 레드는 직전 세트 미사용이라 '노밴 사용' 가능 (연속 제한은 사용했던 블루에게만)")
-            pgaf5.click("#nbUseBtn"); pgaf5.wait_for_timeout(500)       # 2세트 레드 노밴 사용
-            e5 = pgaf5.evaluate("() => { const st = BANPICK.state().sets[1]; return { decl: st.noban, skipsR: st.skips.red.slice(), skipsB: st.skips.blue.slice(), now: document.querySelector('#turnNow').textContent.trim(), cap: document.querySelector('#turnCap').textContent, slots: document.querySelectorAll('.slot.ban.skipped').length }; }")
-            ok(e5["decl"] == {"blue": False, "red": True} and e5["skipsR"][:3] == [True, True, True] and not any(e5["skipsB"]) and e5["now"] == "블루팀 1밴 차례" and e5["cap"] == "BLUE TEAM · BAN 01" and e5["slots"] == 3,
-               "2세트 — 레드 노밴 사용 → 레드 1페이즈 밴 3칸 스킵 · 블루 1밴 차례부터 시작 (%s)" % e5["now"])
+            select_champ(pgaf5, "Yone"); pgaf5.wait_for_timeout(160)
+            sel5 = pgaf5.evaluate("() => ({ pending: BANPICK.state().pending, btn: document.querySelector('#nbDeclBtn').textContent, dis: document.querySelector('#nbDeclBtn').disabled })")
+            ok(sel5["pending"] == "Yone" and sel5["dis"] is False, "2세트 레드 — 직전 세트 미사용이라 요네 노밴 선택 가능 (%s)" % sel5["btn"])
+            pgaf5.click("#nbDeclBtn"); pgaf5.wait_for_timeout(400)
+            e5 = pgaf5.evaluate("""() => { const st = BANPICK.state().sets[1]; return { decl: BANPICK.noban.decl(), prot: BANPICK.noban.protectedIds(), blocksYone: BANPICK.noban.blocksBan('Yone'), blocksGaren: BANPICK.noban.blocksBan('Garen'),
+              skipsB: st.skips.blue.slice(), skipsR: st.skips.red.slice(), now: document.querySelector('#turnNow').textContent.trim(), cap: document.querySelector('#turnCap').textContent, slots: document.querySelectorAll('.slot.ban.skipped').length }; }""")
+            ok(e5["decl"] == {"blue": False, "red": "Yone"} and e5["prot"] == ["Yone"] and e5["blocksYone"] is True and e5["blocksGaren"] is False
+               and not any(e5["skipsB"]) and not any(e5["skipsR"]) and e5["now"] == "블루팀 1밴 차례" and e5["cap"] == "BLUE TEAM · BAN 01" and e5["slots"] == 0,
+               "2세트 — 레드 요네 보호 · 블루 1밴 차례부터 정상 시작 (스킵 0 · %s)" % e5["now"])
             pgaf5.evaluate("() => document.querySelector('#startOverBtn').click()"); pgaf5.wait_for_timeout(450)
-            z5 = pgaf5.evaluate("() => ({ cur: BANPICK.state().cur, sets: BANPICK.state().sets.length, rule: BANPICK.noban.rule(), pending: BANPICK.noban.pending(), prevB: BANPICK.noban.prevUsed('blue'), prevR: BANPICK.noban.prevUsed('red'), useDis: document.querySelector('#nbUseBtn').disabled, useTxt: document.querySelector('#nbUseBtn').textContent })")
-            ok(z5["cur"] == 0 and z5["sets"] == 1 and z5["rule"] and z5["pending"] and (not z5["prevB"]) and (not z5["prevR"]) and z5["useDis"] is False and z5["useTxt"] == "노밴 사용",
-               "시리즈 초기화 — 세트 1로 리셋 · 연속 사용 제한도 풀려 블루 다시 '노밴 사용' 가능")
+            z5 = pgaf5.evaluate("""() => ({ cur: BANPICK.state().cur, sets: BANPICK.state().sets.length, rule: BANPICK.noban.rule(), pending: BANPICK.noban.pending(), side: BANPICK.noban.side(),
+              prevB: BANPICK.noban.prevUsed('blue'), prevR: BANPICK.noban.prevUsed('red'), decl: BANPICK.noban.decl() })""")
+            ok(z5["cur"] == 0 and z5["sets"] == 1 and z5["rule"] and z5["pending"] and z5["side"] == "blue" and (not z5["prevB"]) and (not z5["prevR"]) and z5["decl"] == {"blue": None, "red": None},
+               "시리즈 초기화 — 세트 1로 리셋 · 연속 사용 제한도 풀려 블루 다시 노밴 선언 가능")
+            select_champ(pgaf5, "Garen"); pgaf5.wait_for_timeout(160)
+            z5b = pgaf5.evaluate("() => ({ pending: BANPICK.state().pending, btn: document.querySelector('#nbDeclBtn').textContent, dis: document.querySelector('#nbDeclBtn').disabled })")
+            ok(z5b["pending"] == "Garen" and z5b["dis"] is False and z5b["btn"] == "가렌 노밴 공개", "시리즈 초기화 뒤 블루가 다시 가렌 노밴 선택 가능 (%s)" % z5b["btn"])
             ok(len(af5_errs) == 0, "AF-5 콘솔 오류 0 %s" % af5_errs[:2])
             pgaf5.close(); c_af5.close()
 
-            # AF-6 온라인 방 노밴룰 — 블루 공개가 레드 화면에 전파 → 레드가 보고 공개 → 스킵·차례 동기화
+            # AF-6R 온라인 가위바위보 — 양 팀장 입장 후 비밀 선택 → 동시 공개 → 무승부 자동 재대결 → 승자 진영 선택(스왑) → 노밴 선언
+            QuietHandler.bp_api["rooms"].clear(); QuietHandler.bp_api["seq"] = 0
+            c_r1 = nl_ctx(extra=DC_BLUE); c_r2 = nl_ctx(extra=DC_RED)
+            pr1 = c_r1.new_page(); pr2 = c_r2.new_page(); rps_errs = []
+            for pp in (pr1, pr2):
+                pp.on("pageerror", lambda e: rps_errs.append(str(e)))
+            pr1.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pr1.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pr1.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pr1.wait_for_timeout(250)
+            pr1.click('#lbNoban .lb-opt[data-lbnoban="on"]'); pr1.wait_for_timeout(120)
+            pr1.click("#onlineCreateBtn")
+            pr1.wait_for_function("() => document.querySelector('#linkRed').value.indexOf('role=red') > 0", timeout=6000)
+            redr = pr1.evaluate("() => document.querySelector('#linkRed').value")
+            pr1.click("#onlineEnterBlue"); pr1.wait_for_timeout(500)
+            pr2.goto(redr, wait_until="domcontentloaded", timeout=60000)
+            pr2.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            ok(cast_wait(pr1, "() => BANPICK.net.state().redCaptain === '태웅'", 5000), "AF-6R 가위바위보 방 — 양 팀장 입장(건빡 · 태웅)")
+            pr1.click("#readyBtn"); pr1.wait_for_timeout(400); pr2.click("#readyBtn")
+            cast_wait(pr1, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
+            cast_wait(pr2, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
+            ok(cast_wait(pr1, "() => BANPICK.rps.pending() && BANPICK.rps.state().phase === 'choose' && !document.querySelector('#rpsBar').hidden", 5000)
+               and cast_wait(pr2, "() => BANPICK.rps.pending() && BANPICK.rps.state().phase === 'choose' && !document.querySelector('#rpsBar').hidden", 5000),
+               "양 팀 팀장 입장 + 준비 완료 → 노밴 선언 직전 '가위바위보' 단계 진입 (양쪽 화면)")
+            pr1.wait_for_timeout(200); pr2.wait_for_timeout(200)
+            r0 = pr1.evaluate("""() => ({ now: document.querySelector('#turnNow').textContent.trim(), phase: document.querySelector('#phaseLabel').textContent, cap: document.querySelector('#turnCap').textContent,
+              pool: getComputedStyle(document.querySelector('.pool')).display, nbbar: !document.querySelector('#nobanBar').hidden, gate: BANPICK.net.readyGateOpen(),
+              dis: [...document.querySelectorAll('#rpsChoices .rps-btn')].map(e => e.disabled), step: document.querySelector('#rpsStep').textContent,
+              bluePick: document.querySelector('#rpsBluePick').textContent, redPick: document.querySelector('#rpsRedPick').textContent })""")
+            ok("가위바위보" in r0["now"] and r0["phase"] == "가위바위보" and r0["cap"] == "ROCK · PAPER · SCISSORS" and r0["pool"] == "none" and r0["nbbar"] is False and r0["gate"] is False and r0["dis"] == [False, False, False],
+               "가위바위보 화면 — 가위·바위·보 버튼 활성 · 챔피언 풀/노밴 바 숨김 · 준비 게이트 닫힘 (%s)" % r0["now"])
+            shot(pr1, "af_06r_rps_choose_1600x900.png")
+            # 블루(건빡) 비밀 선택 — 레드 화면에는 공개 전 가림
+            pr1.click("#rpsRock"); pr1.wait_for_timeout(250)
+            mine1 = pr1.evaluate("() => ({ pick: document.querySelector('#rpsBluePick').textContent, dis: [...document.querySelectorAll('#rpsChoices .rps-btn')].map(e => e.disabled), hint: document.querySelector('#rpsHint').textContent })")
+            ok(mine1["pick"] == "바위" and all(mine1["dis"]) and "상대 팀장" in mine1["hint"], "블루 선택 직후 — 내 선택만 보이고 버튼 잠금 · 상대 대기 (%s)" % mine1["hint"])
+            ok(cast_wait(pr2, "() => BANPICK.rps.state().blue === 'rock'", 3000), "블루 선택이 레드 화면 상태로 전파")
+            hide2 = pr2.evaluate("() => ({ bluePick: document.querySelector('#rpsBluePick').textContent, redPick: document.querySelector('#rpsRedPick').textContent, blueSub: document.querySelector('#rpsBlueSub').textContent, dis: [...document.querySelectorAll('#rpsChoices .rps-btn')].map(e => e.disabled) })")
+            ok(hide2["bluePick"] == "선택 완료" and "바위" not in hide2["bluePick"] and hide2["redPick"] == "?" and all(not d for d in hide2["dis"]),
+               "레드 화면 — 블루 선택은 공개 전 가림('선택 완료') · 레드는 아직 선택 가능")
+            # 무승부 — 레드도 바위 → 동시 공개 후 자동 재대결
+            pr2.click("#rpsRock")
+            ok(cast_wait(pr1, "() => BANPICK.rps.state().phase === 'draw'", 3000), "레드도 바위 선택 → 블루 화면에 무승부 판정 전파")
+            dr = pr1.evaluate("() => ({ phase: BANPICK.rps.state().phase, blue: document.querySelector('#rpsBluePick').textContent, red: document.querySelector('#rpsRedPick').textContent, step: document.querySelector('#rpsStep').textContent, draw: BANPICK.rps.state().draw })")
+            ok(dr["phase"] == "draw" and dr["blue"] == "바위" and dr["red"] == "바위" and "무승부" in dr["step"] and dr["draw"] == 1,
+               "무승부 — 양쪽 모두 '바위' 동시 공개 · 안내 후 자동 재대결 (%s)" % dr["step"])
+            shot(pr1, "af_06r_rps_draw_1600x900.png")
+            ok(cast_wait(pr1, "() => BANPICK.rps.state().phase === 'choose' && BANPICK.rps.state().blue === null && BANPICK.rps.state().red === null && document.querySelector('#rpsRock').disabled === false", 4000),
+               "무승부 뒤 1.5초 만에 선택 초기화 — 자동 재대결 (버튼 다시 활성)")
+            ok(cast_wait(pr2, "() => BANPICK.rps.state().phase === 'choose' && BANPICK.rps.state().red === null && document.querySelector('#rpsRock').disabled === false", 4000), "레드 화면도 재대결 상태 동기화")
+            # 재대결 — 블루 가위, 레드 보 → 블루 승리 → 승자만 진영 선택 버튼
+            pr1.click("#rpsScissors"); pr1.wait_for_timeout(200)
+            pr2.click("#rpsPaper"); pr2.wait_for_timeout(600)
+            win1 = pr1.evaluate("() => ({ phase: BANPICK.rps.state().phase, winner: BANPICK.rps.state().winner, sideHidden: document.querySelector('#rpsSideBtns').hidden, blue: document.querySelector('#rpsBluePick').textContent, red: document.querySelector('#rpsRedPick').textContent, step: document.querySelector('#rpsStep').textContent })")
+            ok(cast_wait(pr2, "() => BANPICK.rps.state().phase === 'side' && BANPICK.rps.state().winner === 'blue'", 3000), "재대결 결과가 레드 화면에도 전파")
+            win2 = pr2.evaluate("() => ({ sideHidden: document.querySelector('#rpsSideBtns').hidden, hint: document.querySelector('#rpsHint').textContent })")
+            ok(win1["phase"] == "side" and win1["winner"] == "blue" and win1["sideHidden"] is False and win1["blue"] == "가위" and win1["red"] == "보" and "승리" in win1["step"] and win2["sideHidden"] is True and "건빡" in win2["hint"],
+               "재대결 — 블루 가위 vs 레드 보 → 블루 승리 · 승자(블루)에게만 블루/레드 선택 버튼 · 레드는 대기 안내")
+            shot(pr1, "af_06r_rps_winner_side_choice_1600x900.png")
+            # 승리한 블루(건빡)가 '레드팀 선택' → 진영 스왑 + 자동 재준비 → 노밴 선언으로 진행
+            pr1.click("#rpsSideRed")
+            ok(cast_wait(pr1, "() => BANPICK.rps.done() && BANPICK.noban.pending() && BANPICK.noban.side() === 'blue'", 9000), "승자 진영 선택(레드) → 진영 스왑·자동 재준비 뒤 노밴 선언 단계로 진행 (블루 화면)")
+            ok(cast_wait(pr2, "() => BANPICK.rps.done() && BANPICK.noban.pending() && BANPICK.noban.side() === 'blue'", 9000), "레드 화면도 진영 확정·노밴 선언 단계 동기화")
+            pr1.wait_for_timeout(300); pr2.wait_for_timeout(300)
+            sw1r = pr1.evaluate("""() => ({ rps: BANPICK.rps.state(), role: BANPICK.net.state().role, swapped: BANPICK.net.state().swapped, bc: BANPICK.net.state().blueCaptain, rc: BANPICK.net.state().redCaptain,
+              bn: BANPICK.state().teams.blue.name, rn: BANPICK.state().teams.red.name, now: document.querySelector('#turnNow').textContent.trim(), gate: BANPICK.net.readyGateOpen(), started: BANPICK.net.state().started })""")
+            sw2r = pr2.evaluate("() => ({ role: BANPICK.net.state().role, swapped: BANPICK.net.state().swapped, bc: BANPICK.net.state().blueCaptain, rc: BANPICK.net.state().redCaptain, side: BANPICK.noban.side() })")
+            ok(sw1r["rps"]["phase"] == "done" and sw1r["rps"]["choice"] == "red" and sw1r["swapped"] is True and sw1r["role"] == "red" and sw2r["role"] == "blue"
+               and sw1r["bc"] == "태웅" and sw1r["rc"] == "건빡" and sw2r["bc"] == "태웅" and sw2r["rc"] == "건빡"
+               and sw1r["started"] is True and sw1r["gate"] is False and "태웅 팀 노밴 선언 차례" in sw1r["now"] and sw2r["side"] == "blue",
+               "진영 선택 결과 — 블루=태웅 팀 · 레드=건빡 팀으로 스왑 · 새 블루(태웅)가 첫 노밴 선언 차례 (%s)" % sw1r["now"])
+            shot(pr1, "af_06r_rps_after_side_choice_noban_1600x900.png")
+            ok(len([e for e in rps_errs if e]) == 0, "AF-6R 가위바위보 경로 콘솔 오류 0 %s" % rps_errs[:2])
+            pr1.close(); pr2.close(); c_r1.close(); c_r2.close()
+
+            # AF-6 온라인 방 노밴룰 — 블루 가렌 공개가 레드 화면에 전파 → 레드가 보고 갈리오 공개 → 1밴페이즈 보호·차례 동기화
             QuietHandler.bp_api["rooms"].clear(); QuietHandler.bp_api["seq"] = 0
             c_o1 = nl_ctx(extra=DC_BLUE); c_o2 = nl_ctx(extra=DC_RED)
             po1 = c_o1.new_page(); po2 = c_o2.new_page(); afo_errs = []
@@ -4934,23 +5200,58 @@ def main():
             po1.click("#readyBtn"); po1.wait_for_timeout(400); po2.click("#readyBtn")
             cast_wait(po1, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
             cast_wait(po2, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
+            rps_quick(po1, po2)   # 양 팀장 입장 — 가위바위보(블루 승 → 블루 유지) 후 노밴 선언
             po1.wait_for_timeout(400); po2.wait_for_timeout(900)
-            on0 = po1.evaluate("() => ({ rule: BANPICK.noban.rule(), pending: BANPICK.noban.pending(), side: BANPICK.noban.side(), bar: !document.querySelector('#nobanBar').hidden, useDis: document.querySelector('#nbUseBtn').disabled, hint: document.querySelector('#nbHint').textContent, now: document.querySelector('#turnNow').textContent.trim() })")
-            ok(cast_wait(po2, "() => BANPICK.noban.rule() && BANPICK.noban.pending() && !document.querySelector('#nobanBar').hidden", 4000), "레드 화면에도 방 규칙(노밴룰)·공개 단계가 동기화된다")
-            on0r = po2.evaluate("() => ({ pending: BANPICK.noban.pending(), side: BANPICK.noban.side(), bar: !document.querySelector('#nobanBar').hidden, useDis: document.querySelector('#nbUseBtn').disabled, hint: document.querySelector('#nbHint').textContent })")
-            ok(on0["rule"] and on0["pending"] and on0["side"] == "blue" and on0["bar"] and on0["useDis"] is False and on0r["pending"] and on0r["side"] == "blue" and on0r["bar"] and on0r["useDis"] is True and "블루팀" in on0r["hint"],
-               "온라인 — 양쪽 화면 모두 노밴 공개 단계 · 블루(방장)만 선택 가능 · 레드 화면은 대기 안내 (%s)" % on0r["hint"])
-            po1.click("#nbUseBtn")
-            ok(cast_wait(po2, "() => BANPICK.noban.decl().blue === true && BANPICK.noban.side() === 'red'", 5000), "블루 공개가 레드 화면에 전파 — 레드 카드에 '노밴 사용' 공개 · 레드 차례")
-            rdy = po2.evaluate("() => ({ useDis: document.querySelector('#nbUseBtn').disabled, noDis: document.querySelector('#nbNoBtn').disabled, blueTxt: document.querySelector('#nbBlueDecl').textContent, blue: document.querySelector('#nbCardBlue').dataset.state, step: document.querySelector('#nbStep').textContent, hint: document.querySelector('#nbHint').textContent })")
-            ok(rdy["useDis"] is False and rdy["noDis"] is False and rdy["blueTxt"] == "노밴 사용" and rdy["blue"] == "used" and "레드팀" in rdy["step"] and rdy["hint"] == "",
-               "레드 화면 — 블루 공개를 본 뒤에야 레드 선택 버튼 활성 ('보고 나서 공개')")
-            po2.click("#nbNoBtn")
-            ok(cast_wait(po1, "() => BANPICK.state().sets[0].skips.blue.slice(0,3).join(',') === 'true,true,true' && !BANPICK.noban.pending()", 5000), "레드 X 공개 → 양쪽 공개 완료 · 블루 1페이즈 밴 3칸 스킵 전파(블루 화면)")
-            po2.wait_for_timeout(900)
-            st6 = po2.evaluate("() => { const st = BANPICK.state().sets[0]; return { skipsB: st.skips.blue.slice(), decl: st.noban, pending: BANPICK.noban.pending(), bar: !document.querySelector('#nobanBar').hidden, now: document.querySelector('#turnNow').textContent.trim(), bar2: document.querySelector('#nobanBar').hidden }; }")
-            ok(st6["skipsB"][:3] == [True, True, True] and not any(st6["skipsB"][3:]) and st6["decl"] == {"blue": True, "red": False} and st6["pending"] is False and st6["bar2"] is True and st6["now"] == "태웅 팀 1밴 차례",
-               "레드 화면도 공개 종료·스킵 반영 — 다음은 레드(태웅 팀) 1밴 차례 (%s)" % st6["now"])
+            on0 = po1.evaluate("() => ({ rule: BANPICK.noban.rule(), pending: BANPICK.noban.pending(), side: BANPICK.noban.side(), bar: !document.querySelector('#nobanBar').hidden, declDis: document.querySelector('#nbDeclBtn').disabled, noDis: document.querySelector('#nbNoBtn').disabled, hint: document.querySelector('#nbHint').textContent, now: document.querySelector('#turnNow').textContent.trim() })")
+            ok(cast_wait(po2, "() => BANPICK.noban.rule() && BANPICK.noban.pending() && BANPICK.noban.side() === 'blue' && !document.querySelector('#nobanBar').hidden", 4000), "레드 화면에도 방 규칙(노밴룰)·선언 단계가 동기화된다")
+            on0r = po2.evaluate("() => ({ pending: BANPICK.noban.pending(), side: BANPICK.noban.side(), bar: !document.querySelector('#nobanBar').hidden, declDis: document.querySelector('#nbDeclBtn').disabled, noDis: document.querySelector('#nbNoBtn').disabled, hint: document.querySelector('#nbHint').textContent })")
+            ok(on0["rule"] and on0["pending"] and on0["side"] == "blue" and on0["bar"] and on0["declDis"] is True and on0["noDis"] is False
+               and on0r["pending"] and on0r["side"] == "blue" and on0r["bar"] and on0r["declDis"] is True and on0r["noDis"] is True and "블루팀" in on0r["hint"],
+               "온라인 — 양쪽 화면 모두 노밴 선언 단계 · 블루(방장)만 선택 가능 · 레드 화면은 대기 안내 (%s)" % on0r["hint"])
+            select_champ(po2, "Garen"); po2.wait_for_timeout(220)
+            rblk6 = po2.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(rblk6["pending"] is None and "차례입니다" in rblk6["toast"], "레드 화면 — 블루 차례에는 노밴 선택 불가 (%s)" % rblk6["toast"])
+            select_champ(po1, "Garen"); po1.wait_for_timeout(180)
+            ok(cast_wait(po1, "() => BANPICK.state().pending === 'Garen' && document.querySelector('#nbDeclBtn').disabled === false && document.querySelector('#nbDeclBtn').textContent === '가렌 노밴 공개'", 2500),
+               "블루 화면 — 그리드에서 가렌 선택 · '가렌 노밴 공개' 버튼 활성")
+            shot(po1, "af_06_noban_online_declare_1600x900.png")
+            po1.click("#nbDeclBtn")
+            ok(cast_wait(po2, "() => BANPICK.noban.decl().blue === 'Garen' && BANPICK.noban.side() === 'red'", 5000), "블루 가렌 공개가 레드 화면에 전파 — 레드 카드에 '가렌' · 레드 차례")
+            rdy = po2.evaluate("""() => ({ noDis: document.querySelector('#nbNoBtn').disabled, declDis: document.querySelector('#nbDeclBtn').disabled, blueTxt: document.querySelector('#nbBlueDecl').textContent,
+              blue: document.querySelector('#nbCardBlue').dataset.state, step: document.querySelector('#nbStep').textContent, hint: document.querySelector('#nbHint').textContent,
+              prot: [...document.querySelectorAll('#champGrid .champ.noban-protected')].map(e => e.dataset.champ) })""")
+            ok(rdy["noDis"] is False and rdy["declDis"] is True and rdy["blueTxt"] == "가렌" and rdy["blue"] == "used" and "레드팀" in rdy["step"]
+               and "블루 보호: 가렌" in rdy["hint"] and rdy["prot"] == ["Garen"],
+               "레드 화면 — 블루 공개를 본 뒤에야 레드 선택 버튼 활성 · 가렌 보호 표시 ('보고 나서 공개')")
+            select_champ(po2, "Garen"); po2.wait_for_timeout(200)
+            dup6 = po2.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(dup6["pending"] is None and "보호한 챔피언" in dup6["toast"], "레드 화면 — 블루가 보호한 가렌 중복 선택 차단 (%s)" % dup6["toast"])
+            select_champ(po2, "Galio"); po2.wait_for_timeout(180)
+            ok(cast_wait(po2, "() => BANPICK.state().pending === 'Galio' && document.querySelector('#nbDeclBtn').disabled === false", 2500), "레드 화면 — 갈리오 선택 · 버튼 활성")
+            po2.click("#nbDeclBtn")
+            ok(cast_wait(po1, "() => BANPICK.noban.decl().blue === 'Garen' && BANPICK.noban.decl().red === 'Galio' && !BANPICK.noban.pending() && document.querySelector('#nobanBar').hidden", 5000),
+               "레드 갈리오 공개 → 양쪽 선언 완료 · 선언 화면 닫힘(블루 화면)")
+            po1.wait_for_timeout(700)
+            st6 = po1.evaluate("""() => { const st = BANPICK.state().sets[0]; return { decl: st.noban, prot: BANPICK.noban.protectedIds(), blocksGaren: BANPICK.noban.blocksBan('Garen'), blocksGalio: BANPICK.noban.blocksBan('Galio'),
+              now: document.querySelector('#turnNow').textContent.trim(), cap: document.querySelector('#turnCap').textContent, bar2: document.querySelector('#nobanBar').hidden,
+              hudNb: document.querySelector('#nobanBadge').textContent, skipsB: st.skips.blue.slice(), skipsR: st.skips.red.slice(),
+              protTiles: [...document.querySelectorAll('#champGrid .champ.noban-protected')].map(e => e.dataset.champ) }; }""")
+            ok(st6["decl"] == {"blue": "Garen", "red": "Galio"} and st6["prot"] == ["Garen", "Galio"] and st6["blocksGaren"] and st6["blocksGalio"]
+               and not any(st6["skipsB"]) and not any(st6["skipsR"]) and st6["bar2"] is True and "1밴 차례" in st6["now"] and "BAN 01" in st6["cap"]
+               and st6["hudNb"] == "노밴: 가렌 · 갈리오" and st6["protTiles"] == ["Garen", "Galio"],
+               "양쪽 선언 완료(블루 화면) — 1밴페이즈 정상 시작 · 가렌·갈리오 보호 배지 '%s' · %s" % (st6["hudNb"], st6["now"]))
+            # 블루(건빡 팀) 1밴 — 가렌 차단 → 제드 정상 밴 → 레드 차례에 갈리오 차단
+            select_champ(po1, "Garen"); po1.wait_for_timeout(180)
+            b6 = po1.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent })")
+            ok(b6["pending"] is None and b6["toast"] == "1밴페이즈 노밴 보호 챔피언입니다", "온라인 블루 1밴 — 가렌 클릭 차단 (%s)" % b6["toast"])
+            select_champ(po1, "Zed"); po1.wait_for_timeout(180); po1.click("#confirmBtn"); po1.wait_for_timeout(500)
+            po1.evaluate("() => window.BANPICK.cutin.close()")
+            ok(cast_wait(po2, "() => BANPICK.state().sets[0].bans.blue[0] === 'Zed'", 5000), "블루 1밴(제드)이 레드 화면에도 반영")
+            po2.wait_for_timeout(500)
+            ok(cast_wait(po2, "() => BANPICK.noban.blocksBan('Garen') && BANPICK.noban.blocksBan('Galio')", 2500), "레드 화면 1밴페이즈 — 가렌·갈리오 보호 유지")
+            select_champ(po2, "Galio"); po2.wait_for_timeout(200)
+            b6r = po2.evaluate("() => ({ pending: BANPICK.state().pending, toast: document.querySelector('#toast').textContent, now: document.querySelector('#turnNow').textContent.trim() })")
+            ok(b6r["pending"] is None and b6r["toast"] == "1밴페이즈 노밴 보호 챔피언입니다", "온라인 레드 1밴 — 갈리오 밴 차단 (%s · %s)" % (b6r["toast"], b6r["now"]))
             ok(len([e for e in afo_errs if e]) == 0, "AF-6 온라인 노밴 경로 콘솔 오류 0 %s" % afo_errs[:2])
             po1.close(); po2.close(); c_o1.close(); c_o2.close()
 
