@@ -12,9 +12,22 @@
 
   const SITE = 'https://kjp1583-art.github.io/squad-analyzer/';
   // [v84.45.31b FixCode-0149] 오버레이 독립 창 — 전체 UI 렌더 없이 상태만 전달
-  const OVERLAY_MODE = /[?&]overlay=1/.test(location.search);
+  const OVERLAY_MODE = !!window.__squadOverlayMode || /[?&]overlay=1/.test(location.search);  // [FixCode-0168] 단독 페이지 플래그
   function dispatchOverlay(snap) {
+    window.__ghostStateAt = Date.now();
+    const fail = document.getElementById('ghostOverlayFail');
+    if (fail) fail.hidden = true;
     try { window.dispatchEvent(new CustomEvent('squad:state', { detail: snap })); } catch (e) {}
+  }
+  // [v84.47.06b FixCode-0168] 브리지/데이터 미도달 시 새까만 창 대신 가시 안내
+  function armOverlayFailNotice() {
+    if (!OVERLAY_MODE) return;
+    setTimeout(() => {
+      if (!window.__ghostStateAt) {
+        const fail = document.getElementById('ghostOverlayFail');
+        if (fail) fail.hidden = false;
+      }
+    }, 1500);
   }
   const DRAFT_TOOL = 'https://auc-gg.up.railway.app/?tab=draft-tool';
 
@@ -2890,6 +2903,7 @@
   async function boot() {
     if (S.started) return;
     S.started = true;
+    armOverlayFailNotice();
     const api = (window.pywebview && window.pywebview.api) || null;
     S.bridge = api;
     S.demo = !api;
@@ -2904,6 +2918,9 @@
         console.error('bootstrap', e);
       }
       S.timer = setInterval(poll, 1000);
+    } else if (OVERLAY_MODE) {
+      // [FixCode-0168] 오버레이에서 브리지 없음 = 데모 폴백 금지(빈 창 원인) — 안내만
+      return;
     } else {
       try {
         const q = new URLSearchParams(location.search);
@@ -2918,7 +2935,7 @@
   }
 
   async function poll() {
-    if (!S.bridge || S.inflight || document.hidden) return;
+    if (!S.bridge || S.inflight || (!OVERLAY_MODE && document.hidden)) return;  // [FixCode-0168] 오버레이는 가려져도 갱신
     S.inflight = true;
     try {
       const st = await S.bridge.get_state();

@@ -2284,6 +2284,7 @@ html[data-anim="off"] .mpop-vs-xfade-out,html[data-anim="off"] .mpop-vs-xfade-in
 
 /* [v84.45.31b FixCode-0149] 오버레이 독립 창(?overlay=1) — 고스트 패널만 전체화면 */
 html.ghost-window .topbar, html.ghost-window .board > .team, html.ghost-window .side-tabs{display:none !important}
+html.ghost-window .board{display:block}  /* [FixCode-0168] 356px 3열 그리드 잔존 우측 잘림 방지 */
 html.ghost-window .board, html.ghost-window #side{width:100vw; height:100vh; margin:0; padding:0}
 html.ghost-window #viewGhost{display:flex !important; width:100vw; height:100vh}
 html.ghost-window #ghostPanel{flex:1; width:100%; height:100%}

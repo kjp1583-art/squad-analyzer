@@ -216,7 +216,7 @@
   // [14차 id 213] 오른쪽 탭 기본값 — 저장된 탭이 없으면 '일반=대기실 인원 리스트 / 스해분PRO=고스트밴픽왕'.
   //  view 는 첫 상태가 오기 전까지 null 로 두고(그동안은 index.html 의 대기실 기본 화면),
   //  스냅샷이 오면 savedView() → defaultView() 순서로 정한다.
-  const OVERLAY_MODE = /[?&]overlay=1/.test(location.search);  // [v84.45.31b FixCode-0149]
+  const OVERLAY_MODE = !!window.__squadOverlayMode || /[?&]overlay=1/.test(location.search);  // [FixCode-0168] 단독 페이지 플래그  // [v84.45.31b FixCode-0149]
   const S = { blue: null, red: null, snap: null, stage: null, view: null, viewReady: false,
               modalKind: null, sig: '',
               gtab: null, gcat: 'all', gpos: 'ALL', gmem: '', gsearch: '',  // [v84.45.25b FixCode-0143] 검색 탭 검색어
