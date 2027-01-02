@@ -77,6 +77,10 @@
                 · '라이브 방 목록에 공개' 토글 UI 없음(항상 공개 · public:true) · 방 생성 → 목록 자동 노출(대기 → LIVE · 팀명 vs · 단계)
                 · 로비 정리 — 방 만들기 안내문구 삭제 · 디스코드 로그인 안내문구 삭제 · 최하단 버튼 2개 설명 없음 · 노밴룰 기본 ON
                 · 다른 창에서 [관전하기] 1클릭 → ?room=CODE&role=watch 관전 진입(코드·링크 불필요 · 팀장 키 미노출 · 읽기 전용) · 로비 무음 유지 · 390 가로 넘침 0
+  AF-8 노밴 컷인 연출·해설 — NO-BAN PROTECT 황금 방패 컷인(풀 스플래시 얼굴 중심 · 팀 배지 · 1밴페이즈 밴 금지 · 2초 · 페이드아웃)
+                · X = NO-BAN PASS · X / 노밴 미사용 미니 배너 · 연출 OFF 시 컷인 없이 즉시 진행
+                · action:"noban" 해설 페이로드(mode:turn · champion · turnNumber 1/2 · team/opponent · 5인 로스터) · 봇 실패 시 로컬 폴백 멘트 순차 큐(1밴 해설이 끊지 않음)
+                · 온라인 방 상대 공개도 1회만 재생(중복 방지 키) · 1600×900 스크린샷 눈 검증
 """
 import base64
 import json
@@ -5312,6 +5316,221 @@ def main():
             ok(not e7["playing"] and e7["pending"] == 0, "밀린 대기열을 끝까지 재생하면 큐가 비고 멈춘다 (playing=%s · pending=%s · queue=%s · status=%s)" % (e7["playing"], e7["pending"], e7["qlen"], e7["status"]))
             ok(len([e for e in af7_errs if e.startswith("pageerror")]) == 0, "AF-7 콘솔 오류 0 %s" % af7_errs[:2])
             pgaf7.close(); c_af7.close()
+            commentary_reset()
+
+            # ── AF-8 노밴 컷인 연출·해설 연동 ───────────────────────────
+            # 노밴 챔피언 공개 → 황금 방패 NO-BAN PROTECT 컷인(스플래시 얼굴 중심 · 팀 배지 · 큰 챔피언명 · 1밴페이즈 밴 금지 · 약 2초)
+            #   · X(노밴 사용 안 함) → 미니 배너 NO-BAN PASS · X / 노밴 미사용
+            #   · action:"noban" 해설 페이로드(5인 로스터) + 봇 응답 실패 시 로컬 폴백 멘트를 순차 큐에 넣어 1밴 해설이 노밴 해설을 끊지 않는다
+            #   · 연출 OFF → 컷인 없이 즉시 다음 상태 · 온라인 방에서는 상대 화면에도 1회만 재생(중복 방지)
+            print("[AF-8] 노밴 컷인 연출·해설 연동")
+            commentary_reset()
+            commentary_cfg(200, None, router=lambda j: (turn_body(j) if j.get("mode") == "turn" else (200, {"ok": True, "source": "template_only", "segments": []})))
+            CAST_FX_ON = "localStorage.setItem('sqgg_bp_cast','1'); localStorage.setItem('sqgg_bp_fx','1');"
+            c_af8 = nl_ctx(extra=CAST_FX_ON)
+            pgaf8, af8_errs = open_page(c_af8, base + PAGE)
+            pgaf8.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgaf8.wait_for_timeout(250)
+            pgaf8.click("#lobbyStart"); pgaf8.wait_for_timeout(450)
+            pgaf8.evaluate("""() => {
+              ['건빡','태웅','하윤','무빙','준'].forEach((n, i) => BANPICK.roster.set('blue', i, n, []));
+              ['루나','아리','루시','노아','유미'].forEach((n, i) => BANPICK.roster.set('red', i, n, []));
+            }""")
+            pgaf8.wait_for_timeout(120)
+            select_champ(pgaf8, "Garen"); pgaf8.wait_for_timeout(180)
+            t8_click = time.time()
+            pgaf8.click("#nbDeclBtn")
+            ok(cast_wait(pgaf8, "() => BANPICK.cutin.visible() && BANPICK.cutin.current() && BANPICK.cutin.current().kind === 'noban'", 2000), "노밴 챔피언 공개 → NO-BAN 컷인 표시")
+            pgaf8.wait_for_timeout(430)
+            n8 = pgaf8.evaluate("""() => { const el = document.querySelector('#cutin'), card = document.querySelector('#cutinCard'), img = document.querySelector('#cutinImg');
+              const r = card.getBoundingClientRect();
+              return { hidden: el.hidden, kind: el.dataset.kind, side: el.dataset.side, cur: BANPICK.cutin.current(),
+                w: Math.round(r.width), h: Math.round(r.height), name: document.querySelector('#cutinName').textContent,
+                badge: document.querySelector('#cutinNoBadge').textContent, badgeDisp: getComputedStyle(document.querySelector('#cutinNoBadge')).display,
+                cap: document.querySelector('#cutinCap').textContent, team: document.querySelector('#cutinTeam').textContent,
+                label: document.querySelector('#cutinNoLabel').textContent, labelDisp: getComputedStyle(document.querySelector('#cutinNoLabel')).display,
+                shieldDisp: getComputedStyle(document.querySelector('#cutinShield')).display, shieldTxt: document.querySelector('#cutinShield').textContent.trim(),
+                src: img.getAttribute('src'), nat: img.naturalWidth, k: img.getAttribute('data-k'), mirror: img.getAttribute('data-mirror'),
+                imgStyle: img.getAttribute('style') || '', objectPos: getComputedStyle(img).objectPosition,
+                cardShadow: getComputedStyle(card).boxShadow, dur: BANPICK.cutin.nobanDuration, passDur: BANPICK.cutin.passDuration,
+                decl: BANPICK.noban.decl(), pending: BANPICK.noban.side(), fx: BANPICK.noban.fxCount(), toast: document.querySelector('#toast').textContent };
+            }""")
+            ok(not n8["hidden"] and n8["kind"] == "noban" and n8["side"] == "blue" and n8["cur"].get("kind") == "noban" and n8["cur"].get("id") == "Garen",
+               "블루 가렌 노밴 공개 → NO-BAN 컷인(kind=noban · side=blue · Garen) 표시")
+            ok(n8["name"] == "가렌" and n8["badge"] == "BLUE TEAM · NO-BAN" and n8["badgeDisp"] != "none" and n8["cap"] == "NO-BAN" and n8["team"] == "블루팀",
+               "컷인 상단 팀 배지 '%s' · 하단 '%s / NO-BAN / %s'" % (n8["badge"], n8["team"], n8["name"]))
+            ok(n8["label"] == "1밴페이즈 밴 금지" and n8["labelDisp"] != "none" and n8["shieldDisp"] != "none" and "NO-BAN PROTECT" in n8["shieldTxt"],
+               "황금 방패(NO-BAN PROTECT) · '1밴페이즈 밴 금지' 라벨 표시")
+            ok(n8["src"] == "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Garen_0.jpg" and n8["nat"] > 0 and n8["k"] and float(n8["k"]) > 1.0 and "width:" in n8["imgStyle"] and ("left:" in n8["imgStyle"] or "inset:" in n8["imgStyle"]),
+               "챔피언 풀 스플래시 배경 + SPLASH_FACE 얼굴 중심 정렬(배율 k=%s · %s · natural=%d)" % (n8["k"], n8["imgStyle"][:70], n8["nat"]))
+            ok(abs(n8["w"] - 300) <= 2 and abs(n8["h"] - 500) <= 2 and "242, 210, 122" in n8["cardShadow"], "컷인 카드 300×500 · 황금 방패 테마 글로우")
+            ok(n8["dur"] == 2000 and n8["passDur"] == 1500, "노밴 컷인 길이 2.0초(약 s) · X 미니 배너 1.5초 → 약 1.8~2.2초 요구 충족")
+            ok(n8["decl"] == {"blue": "Garen", "red": None} and n8["pending"] == "red" and "1밴페이즈 동안 양 팀 밴 금지" in n8["toast"],
+               "컷인 연출 중에도 상태는 즉시 반영 — 블루 가렌 공개 · 레드 차례 대기")
+            shot(pgaf8, "ae_01_noban_cutin_blue_garen_1600x900.png")
+            pgaf8.wait_for_function("() => !BANPICK.cutin.visible()", timeout=4000)
+            t8_auto = time.time() - t8_click
+            ok(1.75 <= t8_auto <= 2.45, "노밴 컷인 자동 닫힘 약 2초 (%.2f초 · 입장 0.42초 + 유지 + 0.24초 페이드아웃)" % t8_auto)
+            # 해설 호출 페이로드 — mode:turn · action:noban · champion · turnNumber 1 · team/opponent · 5인 로스터 전체
+            ok(cast_wait(pgaf8, "() => String(BANPICK.cast.currentId() || '').indexOf('noban_live_') === 0 && BANPICK.cast.playing()", 2500), "노밴 해설 봇 응답 재생 (%s)" % pgaf8.evaluate("() => BANPICK.cast.currentId()"))
+            nb8 = [r for r in turn_reqs() if r.get("action") == "noban"]
+            ok(len(nb8) == 1, "노밴 공개 1회당 해설 요청 1회 (%d회)" % len(nb8))
+            p8 = nb8[0] if nb8 else {}
+            ok(p8.get("mode") == "turn" and p8.get("action") == "noban" and p8.get("champion") == "가렌" and p8.get("turnNumber") == 1
+               and p8.get("team") == "블루팀" and p8.get("opponent") == "레드팀" and p8.get("nobanUsed") is True,
+               "action:noban 페이로드 — mode:turn · champion=가렌 · turnNumber=1 · team/opponent (%s vs %s)" % (p8.get("team"), p8.get("opponent")))
+            ok([x.get("name") for x in (p8.get("teamRoster") or [])] == ["건빡", "태웅", "하윤", "무빙", "준"]
+               and [x.get("name") for x in (p8.get("opponentRoster") or [])] == ["루나", "아리", "루시", "노아", "유미"],
+               "5인 로스터 전체 전송 — teamRoster(%d명) · opponentRoster(%d명)" % (len(p8.get("teamRoster") or []), len(p8.get("opponentRoster") or [])))
+            t8s = pgaf8.evaluate(TURN_JS)
+            ok("가렌" in t8s["text"] and t8s["txt"] == t8s["text"] and t8s["live"] is True,
+               "봇 응답 멘트가 1줄 LIVE COMMENTARY 티커에 표시 (%r)" % t8s["text"][:40])
+            pgaf8.evaluate("() => BANPICK.cast.advance()")
+            cast_wait(pgaf8, "() => !BANPICK.cast.playing()", 1500)
+            # X(노밴 사용 안 함) → 미니 배너 + 로컬 폴백 멘트를 순차 큐로 · 1밴 해설이 노밴 해설을 끊지 않음
+            commentary_reset()
+            ok(pgaf8.evaluate("() => BANPICK.noban.fallbackText('blue', 'Garen')") == "블루팀이 가렌을 노밴으로 묶어 둡니다! 1밴페이즈 동안 양 팀 모두 밴할 수 없습니다.",
+               "로컬 폴백 멘트(챔피언) — '%s'" % pgaf8.evaluate("() => BANPICK.noban.fallbackText('blue', 'Garen')"))
+            ok(pgaf8.evaluate("() => BANPICK.noban.fallbackText('red', false)") == "레드팀이 노밴을 사용하지 않고 X를 선언합니다.",
+               "로컬 폴백 멘트(X) — '%s'" % pgaf8.evaluate("() => BANPICK.noban.fallbackText('red', false)"))
+            pgaf8.click("#nbNoBtn")
+            ok(cast_wait(pgaf8, "() => BANPICK.cutin.visible() && BANPICK.cutin.current() && BANPICK.cutin.current().kind === 'nobanx'", 2000), "레드 노밴 X 공개 → NO-BAN PASS 미니 컷인 표시")
+            pgaf8.wait_for_timeout(260)
+            x8 = pgaf8.evaluate("""() => { const el = document.querySelector('#cutin'), card = document.querySelector('#cutinCard'); const r = card.getBoundingClientRect();
+              return { y: window.innerHeight, w: Math.round(r.width), h: Math.round(r.height), kind: el.dataset.kind, side: el.dataset.side, cur: BANPICK.cutin.current(),
+                title: document.querySelector('#cutinPass .cp-title').textContent, sub: document.querySelector('#cutinPass .cp-sub').textContent,
+                team: document.querySelector('#cutinPassTeam').textContent, passDisp: getComputedStyle(document.querySelector('#cutinPass')).display,
+                footDisp: getComputedStyle(document.querySelector('#cutinFoot')).display, decl: BANPICK.noban.decl(), now: document.querySelector('#turnNow').textContent.trim() };
+            }""")
+            ok(x8["kind"] == "nobanx" and x8["side"] == "red" and x8["cur"].get("decl") is False and x8["title"] == "NO-BAN PASS · X" and x8["sub"] == "노밴 미사용" and x8["team"] == "RED TEAM · NO-BAN" and x8["passDisp"] != "none" and x8["footDisp"] == "none",
+               "X 미니 배너 — 'NO-BAN PASS · X' · '노밴 미사용' · '%s'" % x8["team"])
+            ok(x8["w"] <= 520 and x8["h"] <= 220 and x8["decl"] == {"blue": "Garen", "red": False} and "1밴 차례" in x8["now"],
+               "X 배너는 작은 카드(%dx%d) · 양 팀 공개 완료 즉시 1밴페이즈 시작 (%s)" % (x8["w"], x8["h"], x8["now"]))
+            shot(pgaf8, "ae_02_noban_x_pass_red_1600x900.png")
+            ok(cast_wait(pgaf8, "() => String(BANPICK.cast.currentId() || '').indexOf('noban_fb_') === 0 && BANPICK.cast.playing()", 2500), "봇 응답 실패/대기 → 로컬 폴백 멘트가 순차 큐에서 재생 (noban_fb)")
+            fb8 = pgaf8.evaluate(TURN_JS)
+            ok(fb8["text"] == "레드팀이 노밴을 사용하지 않고 X를 선언합니다." and fb8["txt"] == fb8["text"] and fb8["state"] == "LIVE",
+               "X 로컬 폴백 멘트가 티커에 LIVE 로 표시 (%r)" % fb8["text"])
+            nb8b = [r for r in turn_reqs() if r.get("action") == "noban"]
+            ok(len(nb8b) == 1 and nb8b[0].get("champion") == "" and nb8b[0].get("turnNumber") == 2 and nb8b[0].get("team") == "레드팀" and nb8b[0].get("opponent") == "블루팀" and nb8b[0].get("nobanUsed") is False,
+               "action:noban X 페이로드 — champion='' · turnNumber=2 · team=레드팀 · nobanUsed=false")
+            fb_id8 = pgaf8.evaluate("() => BANPICK.cast.currentId()")
+            # 노밴 폴백이 말하는 도중 1밴(제드) 확정 → 노밴 해설은 절대 끊기지 않고 1밴 해설·open 이 뒤에 붙는다
+            pgaf8.evaluate("() => window.BANPICK.cutin.close()")
+            select_champ(pgaf8, "Zed"); pgaf8.wait_for_timeout(150); pgaf8.click("#confirmBtn"); pgaf8.wait_for_timeout(180)
+            cut8 = pgaf8.evaluate("() => ({ curId: BANPICK.cast.currentId(), playing: BANPICK.cast.playing(), txt: BANPICK.cast.turn().text, q: BANPICK.cast.queueFull().map(x => [x.cue, x.id, x.pending]), bansB: BANPICK.state().sets[0].bans.blue.slice() })")
+            ok(cut8["curId"] == fb_id8 and cut8["playing"] is True and cut8["txt"] == "레드팀이 노밴을 사용하지 않고 X를 선언합니다." and cut8["bansB"][0] == "Zed",
+               "1밴(제드) 확정 순간에도 재생 중인 노밴 폴백 해설을 끊지 않는다 (current=%s 유지 · %s)" % (cut8["curId"], cut8["txt"][:24]))
+            ok(len(cut8["q"]) >= 1 and any(x[0] == "open" for x in cut8["q"]), "노밴 해설 뒤에 밴픽 시작(open)·1밴 해설이 순차 큐로 이어진다 (%s)" % cut8["q"])
+            # 봇 응답이 있으면(turn_body) 노밴 슬롯이 봇 오디오로 교체되는지 — 새 세션 대신 폴백 페이지에서 확인
+            ok(len([e for e in af8_errs if e]) == 0, "AF-8 콘솔 오류 0 %s" % af8_errs[:2])
+            pgaf8.close(); c_af8.close()
+
+            # AF-9 노밴 컷인 — 연출 OFF 면 컷인 없이 즉시 진행 · ON 이면 챔피언 폴백 멘트도 순차 큐로 재생
+            commentary_reset()   # 기본 목 template_only → 로컬 폴백
+            c_af9 = nl_ctx(extra=CAST_FX_ON)
+            pgaf9, af9_errs = open_page(c_af9, base + PAGE)
+            pgaf9.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgaf9.wait_for_timeout(250)
+            pgaf9.click("#lobbyStart"); pgaf9.wait_for_timeout(400)
+            pgaf9.click("#fxBtn"); pgaf9.wait_for_timeout(120)
+            ok(pgaf9.get_attribute("#fxBtn", "aria-pressed") == "false" and pgaf9.evaluate("() => localStorage.getItem('sqgg_bp_fx')") == "0" and pgaf9.evaluate("() => BANPICK.fx.on()") is False,
+               "AF-9 연출 OFF 토글")
+            select_champ(pgaf9, "Garen"); pgaf9.wait_for_timeout(160); pgaf9.click("#nbDeclBtn"); pgaf9.wait_for_timeout(260)
+            off9 = pgaf9.evaluate("() => ({ hidden: document.querySelector('#cutin').hidden, vis: BANPICK.cutin.visible(), cur: BANPICK.cutin.current(), decl: BANPICK.noban.decl(), side: BANPICK.noban.side(), fx: BANPICK.noban.fxCount() })")
+            ok(off9["hidden"] is True and off9["vis"] is False and off9["cur"] is None and off9["decl"] == {"blue": "Garen", "red": None} and off9["side"] == "red",
+               "연출 OFF — 블루 가렌 노밴 공개 시 컷인 없이 즉시 다음 상태(레드 차례)로 진행")
+            pgaf9.click("#nbNoBtn"); pgaf9.wait_for_timeout(260)
+            off9b = pgaf9.evaluate("() => ({ hidden: document.querySelector('#cutin').hidden, vis: BANPICK.cutin.visible(), decl: BANPICK.noban.decl(), now: document.querySelector('#turnNow').textContent.trim() })")
+            ok(off9b["hidden"] is True and off9b["vis"] is False and off9b["decl"] == {"blue": "Garen", "red": False} and "1밴 차례" in off9b["now"],
+               "연출 OFF — 레드 X 공개도 미니 배너 없이 즉시 1밴페이즈 시작 (%s)" % off9b["now"])
+            ok(len([e for e in af9_errs if e]) == 0, "AF-9 콘솔 오류 0 %s" % af9_errs[:2])
+            pgaf9.close(); c_af9.close()
+
+            # AF-10 노밴 컷인 ON + template_only → 챔피언 로컬 폴백 멘트 순차 큐 재생
+            commentary_reset()
+            c_af10 = nl_ctx(extra=CAST_FX_ON)
+            pgaf10, af10_errs = open_page(c_af10, base + PAGE)
+            pgaf10.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pgaf10.wait_for_timeout(250)
+            pgaf10.click("#lobbyStart"); pgaf10.wait_for_timeout(400)
+            select_champ(pgaf10, "Garen"); pgaf10.wait_for_timeout(160); pgaf10.click("#nbDeclBtn")
+            fb10 = "블루팀이 가렌을 노밴으로 묶어 둡니다! 1밴페이즈 동안 양 팀 모두 밴할 수 없습니다."
+            ok(cast_wait(pgaf10, "() => String(BANPICK.cast.currentId() || '').indexOf('noban_fb_') === 0 && BANPICK.cast.playing()", 2500), "AF-10 봇 응답 실패(template_only) → 챔피언 로컬 폴백 멘트 재생")
+            f10 = pgaf10.evaluate(TURN_JS)
+            ok(f10["text"] == fb10 and f10["txt"] == fb10 and f10["state"] == "LIVE" and f10["live"] is True, "챔피언 폴백 멘트 — %r" % f10["text"])
+            ok(pgaf10.evaluate("() => BANPICK.cutin.visible() && BANPICK.cutin.current().kind === 'noban'"), "AF-10 컷인과 폴백 해설이 함께 재생")
+            shot(pgaf10, "ae_04_noban_fallback_playing_1600x900.png")
+            ok(len([e for e in af10_errs if e]) == 0, "AF-10 콘솔 오류 0 %s" % af10_errs[:2])
+            pgaf10.close(); c_af10.close()
+
+            # AF-11 온라인 방 노밴 컷인 동기화 — 상대 공개도 내 화면에 1회만 재생(중복 방지) · 양 팀 공개 후 1밴페이즈
+            QuietHandler.bp_api["rooms"].clear(); QuietHandler.bp_api["seq"] = 0
+            commentary_reset()
+            commentary_cfg(200, None, router=lambda j: (turn_body(j) if j.get("mode") == "turn" else (200, {"ok": True, "source": "template_only", "segments": []})))
+            DC_B8 = "localStorage.setItem('sgg_dc', JSON.stringify({id:'u-blue', name:'건빡', token:'tok', exp:Date.now()+86400000}));"
+            DC_R8 = "localStorage.setItem('sgg_dc', JSON.stringify({id:'u-red', name:'태웅', token:'tok', exp:Date.now()+86400000}));"
+            c_n1 = nl_ctx(extra=DC_B8 + CAST_FX_ON); c_n2 = nl_ctx(extra=DC_R8 + CAST_FX_ON)
+            pn1 = c_n1.new_page(); pn2 = c_n2.new_page(); af11_errs = []
+            for pp in (pn1, pn2):
+                pp.on("pageerror", lambda e: af11_errs.append(str(e)))
+            pn1.goto(base + PAGE, wait_until="domcontentloaded", timeout=60000)
+            pn1.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            pn1.wait_for_function("() => BANPICK.cast.loaded()", timeout=5000)
+            pn1.wait_for_timeout(250)
+            pn1.click("#onlineCreateBtn")
+            pn1.wait_for_function("() => document.querySelector('#linkRed').value.indexOf('role=red') > 0", timeout=6000)
+            red11 = pn1.evaluate("() => document.querySelector('#linkRed').value")
+            pn1.click("#onlineEnterBlue"); pn1.wait_for_timeout(500)
+            pn2.goto(red11, wait_until="domcontentloaded", timeout=60000)
+            pn2.wait_for_function("() => document.querySelectorAll('#champGrid .champ').length > 100", timeout=30000)
+            cast_wait(pn1, "() => BANPICK.net.state().redCaptain === '태웅'", 5000)
+            pn1.click("#readyBtn"); pn1.wait_for_timeout(400); pn2.click("#readyBtn")
+            cast_wait(pn1, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
+            cast_wait(pn2, "() => BANPICK.net.state().started && !BANPICK.net.readyGateOpen()", 5000)
+            rps_quick(pn1, pn2)
+            cast_wait(pn1, "() => BANPICK.noban.pending() && BANPICK.noban.side() === 'blue'", 5000)
+            cast_wait(pn2, "() => BANPICK.noban.pending() && BANPICK.noban.side() === 'blue'", 5000)
+            pn1.wait_for_timeout(250); pn2.wait_for_timeout(250)
+            select_champ(pn1, "Garen"); pn1.wait_for_timeout(180); pn1.click("#nbDeclBtn")
+            ok(cast_wait(pn1, "() => BANPICK.cutin.visible() && BANPICK.cutin.current() && BANPICK.cutin.current().kind === 'noban' && BANPICK.cutin.current().side === 'blue'", 2500),
+               "AF-11 온라인 — 블루(건빡) 가렌 공개 → 블루 화면 컷인 재생")
+            ok(cast_wait(pn2, "() => BANPICK.cutin.visible() && BANPICK.cutin.current() && BANPICK.cutin.current().kind === 'noban' && BANPICK.cutin.current().side === 'blue' && BANPICK.cutin.current().id === 'Garen'", 5000),
+               "블루 가렌 공개 → 레드 화면에서도 같은 NO-BAN 컷인 1회 재생")
+            pn2.wait_for_timeout(430)
+            r11 = pn2.evaluate("() => ({ badge: document.querySelector('#cutinNoBadge').textContent, name: document.querySelector('#cutinName').textContent, label: document.querySelector('#cutinNoLabel').textContent })")
+            ok(r11["badge"] == "BLUE TEAM · NO-BAN" and r11["name"] == "가렌" and r11["label"] == "1밴페이즈 밴 금지", "레드 화면 컷인 내용 — '%s' · %s · '%s'" % (r11["badge"], r11["name"], r11["label"]))
+            shot(pn2, "ae_03_online_red_sees_blue_noban_cutin_1600x900.png")
+            pn1.wait_for_timeout(250)
+            ok(pn1.evaluate("() => BANPICK.noban.fxCount()") == 1 and pn2.evaluate("() => BANPICK.noban.fxCount()") == 1, "양쪽 화면 모두 노밴 컷인·해설 1회씩만 재생 (fxCount 블루=%d 레드=%d)" % (pn1.evaluate("() => BANPICK.noban.fxCount()"), pn2.evaluate("() => BANPICK.noban.fxCount()")))
+            pn1.wait_for_function("() => !BANPICK.cutin.visible()", timeout=4000)
+            pn2.wait_for_function("() => !BANPICK.cutin.visible()", timeout=4000)
+            pn1.wait_for_timeout(1700); pn2.wait_for_timeout(1700)
+            nb11a = [r for r in turn_reqs() if r.get("action") == "noban"]
+            ok(pn1.evaluate("() => !BANPICK.cutin.visible() && BANPICK.noban.fxCount() === 1") and pn2.evaluate("() => !BANPICK.cutin.visible() && BANPICK.noban.fxCount() === 1") and len(nb11a) == 2,
+               "폴링이 이어져도 같은 선언은 다시 재생되지 않는다 (컷인 닫힘 유지 · fxCount 1 · action:noban 요청 %d회 = 화면당 1회)" % len(nb11a))
+            select_champ(pn2, "Galio"); pn2.wait_for_timeout(180); pn2.click("#nbDeclBtn")
+            ok(cast_wait(pn2, "() => BANPICK.cutin.visible() && BANPICK.cutin.current() && BANPICK.cutin.current().kind === 'noban' && BANPICK.cutin.current().side === 'red' && BANPICK.cutin.current().id === 'Galio'", 2500),
+               "AF-11 온라인 — 레드(태웅) 갈리오 공개 → 레드 화면 컷인 재생")
+            ok(cast_wait(pn1, "() => BANPICK.cutin.visible() && BANPICK.cutin.current() && BANPICK.cutin.current().kind === 'noban' && BANPICK.cutin.current().side === 'red' && BANPICK.cutin.current().id === 'Galio'", 5000),
+               "레드 갈리오 공개 → 블루 화면에서도 컷인 재생 후 1밴페이즈 시작")
+            pn1.wait_for_timeout(450)
+            shot(pn1, "ae_03b_online_blue_sees_red_noban_cutin_1600x900.png")
+            pn1.wait_for_timeout(350)
+            nb11b = [r for r in turn_reqs() if r.get("action") == "noban"]
+            ok(len(nb11b) == 4 and pn1.evaluate("() => BANPICK.noban.fxCount()") == 2 and pn2.evaluate("() => BANPICK.noban.fxCount()") == 2,
+               "레드 공개도 양쪽 화면에서 1회씩만 (fxCount 2·2 · action:noban 요청 총 %d회)" % len(nb11b))
+            red11p = [r for r in nb11b if r.get("turnNumber") == 2 and r.get("champion") == "갈리오"]
+            ok(len(red11p) == 2 and all(r.get("team") == "태웅 팀" and r.get("opponent") == "건빡 팀" and r.get("nobanUsed") is True for r in red11p),
+               "레드 노밴 페이로드 — turnNumber=2 · champion=갈리오 · team=태웅 팀 · opponent=건빡 팀")
+            pn1.wait_for_function("() => !BANPICK.cutin.visible()", timeout=4000)
+            pn2.wait_for_function("() => !BANPICK.cutin.visible()", timeout=4000)
+            pn1.wait_for_timeout(1700); pn2.wait_for_timeout(1700)
+            st11 = pn1.evaluate("() => ({ decl: BANPICK.noban.decl(), pending: BANPICK.noban.pending(), now: document.querySelector('#turnNow').textContent.trim(), vis: BANPICK.cutin.visible(), fx: BANPICK.noban.fxCount() })")
+            ok(st11["decl"] == {"blue": "Garen", "red": "Galio"} and st11["pending"] is False and "1밴 차례" in st11["now"] and st11["vis"] is False and st11["fx"] == 2 and len([r for r in turn_reqs() if r.get("action") == "noban"]) == 4,
+               "양 팀 공개 완료 → 컷인 1회씩 재생 후 1밴페이즈 시작 · 중복 재생 0 (%s)" % st11["now"])
+            ok(len([e for e in af11_errs if e]) == 0, "AF-11 콘솔 오류 0 %s" % af11_errs[:2])
+            pn1.close(); pn2.close(); c_n1.close(); c_n2.close()
             commentary_reset()
 
             ctx.close()

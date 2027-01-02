@@ -782,6 +782,44 @@
   .cutin[data-kind="ban"] .cutin-card.show{animation:cutBanIn .34s cubic-bezier(.2,.9,.2,1) both}
   .cutin[data-kind="pick"] .cutin-card.show{animation:cutPickIn .4s cubic-bezier(.16,.9,.22,1) both}
 
+  /* NO-BAN PROTECT — 황금 방패 보호 컷인 (노밴 챔피언 공개 전용 · 약 2초 · 부드러운 입장/퇴장) */
+  .cutin[data-kind="noban"] .cutin-card{
+    border-color:rgba(242,210,122,.78);
+    box-shadow:0 0 0 1px rgba(242,210,122,.55), inset 0 0 46px rgba(0,0,0,.48), 0 0 44px rgba(242,210,122,.4), 0 26px 60px rgba(0,0,0,.62);
+  }
+  .cutin[data-kind="noban"] .cutin-card.show{animation:cutNobanIn .42s cubic-bezier(.16,.9,.22,1) both}
+  .cutin[data-kind="noban"] .cutin-splash>img{position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; object-position:50% 50%; will-change:transform}
+  .cutin[data-kind="noban"] .cutin-card.show .cutin-splash{animation:nobanSplash 2s cubic-bezier(.18,.82,.22,1) both}
+  .cutin[data-kind="noban"] .cutin-splash::after{background:linear-gradient(180deg, rgba(22,15,4,.44) 0%, rgba(22,15,4,0) 24%, rgba(22,15,4,.05) 46%, rgba(8,6,2,.95) 100%), radial-gradient(circle at 50% 34%, rgba(242,210,122,.22) 0%, rgba(242,210,122,0) 48%)}
+  .cutin[data-kind="noban"] .cutin-doors{display:none}
+  .cutin[data-kind="noban"] .cutin-seal{display:none}
+  .cutin[data-kind="noban"] .cutin-rim{box-shadow:inset 0 1px 0 rgba(255,246,216,.28), inset 0 0 0 1px rgba(242,210,122,.22), inset 0 0 30px rgba(0,0,0,.5)}
+  .cutin-nobadge{display:none; position:absolute; left:50%; top:12px; z-index:6; transform:translateX(-50%); padding:5px 14px; border-radius:999px; border:1px solid rgba(242,210,122,.88); background:linear-gradient(180deg, rgba(56,41,10,.95), rgba(16,12,4,.95)); color:var(--gold-l); font-family:var(--mono); font-size:10px; font-weight:900; letter-spacing:.16em; white-space:nowrap; box-shadow:0 4px 16px rgba(0,0,0,.5), 0 0 18px rgba(242,210,122,.3)}
+  .cutin[data-kind="noban"] .cutin-nobadge{display:block; animation:badgeDrop .4s cubic-bezier(.16,.9,.22,1) .1s both}
+  .cutin-shield{display:none; position:absolute; left:50%; top:33%; z-index:5; width:132px; transform:translate(-50%,-50%); text-align:center; pointer-events:none; flex-direction:column; align-items:center; gap:2px; filter:drop-shadow(0 8px 20px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(242,210,122,.5))}
+  .cutin[data-kind="noban"] .cutin-shield{display:flex}
+  .cutin-shield svg{width:86px; height:96px; display:block}
+  .cutin-shield strong{font-family:var(--mono); font-size:9.5px; font-weight:900; letter-spacing:.18em; color:var(--gold-l); text-shadow:0 2px 8px rgba(0,0,0,.85); white-space:nowrap}
+  .cutin[data-kind="noban"] .cutin-card.show .cutin-shield{animation:shieldPop .55s cubic-bezier(.2,1.3,.3,1) .12s both}
+  .cutin[data-kind="noban"] .cutin-foot{left:0; right:0; bottom:0; padding:38px 12px 13px; border-radius:0 0 9px 9px; gap:3px; background:linear-gradient(to top, rgba(12,8,2,.97) 0%, rgba(12,8,2,.82) 55%, rgba(12,8,2,0) 100%); border:0; color:var(--txt); box-shadow:none}
+  .cutin[data-kind="noban"] .cutin-foot::after{content:''; position:absolute; left:18px; right:18px; bottom:0; height:1px; pointer-events:none; background:linear-gradient(90deg, transparent, var(--gold-l) 18%, var(--gold-l) 82%, transparent); opacity:.9}
+  .cutin[data-kind="noban"] .cf-top{font-size:10px; font-weight:800; letter-spacing:.14em; color:var(--gold-l)}
+  .cutin[data-kind="noban"] .cutin-team, .cutin[data-kind="noban"] .cutin-turn{color:var(--gold-l)}
+  .cutin[data-kind="noban"] .cutin-name{color:#fff8e4; font-size:28px; font-weight:900; letter-spacing:.01em; text-shadow:0 2px 14px rgba(0,0,0,.92), 0 0 24px rgba(242,210,122,.45)}
+  .cutin[data-kind="noban"] .cutin-card.show .cutin-foot{animation:plateUp .45s cubic-bezier(.16,.9,.22,1) .2s both}
+  .cutin-nolabel{display:none; margin-top:2px; padding:3px 10px; border-radius:4px; font-size:10.5px; font-weight:900; letter-spacing:.05em; color:#1a1405; background:linear-gradient(180deg, var(--gold-l), var(--gold)); border:1px solid rgba(255,244,205,.9); box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  .cutin[data-kind="noban"] .cutin-nolabel{display:inline-block}
+  /* NO-BAN PASS · X — 노밴 미사용 미니 배너 */
+  .cutin[data-kind="nobanx"] .cutin-card{aspect-ratio:auto; width:min(480px, 86vw); height:auto; padding:30px 26px 28px; display:flex; align-items:center; justify-content:center; border-color:rgba(242,210,122,.62); background:radial-gradient(circle at 50% 0%, rgba(242,210,122,.2), transparent 62%), linear-gradient(180deg, rgba(24,18,8,.98), rgba(6,7,10,.98)); box-shadow:0 0 0 1px rgba(242,210,122,.42), 0 0 38px rgba(242,210,122,.28), 0 26px 60px rgba(0,0,0,.62)}
+  .cutin[data-kind="nobanx"] .cutin-splash, .cutin[data-kind="nobanx"] .cutin-doors, .cutin[data-kind="nobanx"] .cutin-shimmer, .cutin[data-kind="nobanx"] .cutin-seal, .cutin[data-kind="nobanx"] .cutin-shield, .cutin[data-kind="nobanx"] .cutin-nobadge, .cutin[data-kind="nobanx"] .cutin-foot{display:none}
+  .cutin[data-kind="nobanx"] .cutin-card.show{animation:cutPickIn .36s cubic-bezier(.16,.9,.22,1) both}
+  .cutin-pass{display:none; flex-direction:column; align-items:center; gap:7px; text-align:center; pointer-events:none}
+  .cutin[data-kind="nobanx"] .cutin-pass{display:flex}
+  .cutin-pass .cp-team{font-family:var(--mono); font-size:10px; font-weight:900; letter-spacing:.18em; color:var(--gold-l)}
+  .cutin-pass .cp-title{font-family:var(--ff); font-size:30px; font-weight:900; letter-spacing:.04em; color:#fff8e4; text-shadow:0 2px 14px rgba(0,0,0,.9), 0 0 22px rgba(242,210,122,.4)}
+  .cutin-pass .cp-sub{font-size:13px; font-weight:800; color:var(--gold-l); padding:4px 14px; border-radius:999px; border:1px solid rgba(242,210,122,.55); background:rgba(28,20,6,.82)}
+  .cutin-card.leaving{animation:cutinOut .24s ease-in both !important}
+
   /* ── 방 만들기 / 로비 ── */
   .lobby{position:fixed; inset:0; z-index:180; display:flex; align-items:flex-start; justify-content:center; padding:18px; overflow:auto;
     background:radial-gradient(900px 360px at 50% 0%, rgba(212,175,55,.16), transparent 65%), radial-gradient(600px 420px at 8% 100%, rgba(42,123,228,.12), transparent 70%), radial-gradient(600px 420px at 92% 100%, rgba(217,70,70,.12), transparent 70%), rgba(4,6,10,.9); backdrop-filter:blur(6px)}
@@ -904,6 +942,11 @@
   @keyframes plateUp{0%{opacity:0; transform:translateY(46px)}100%{opacity:1; transform:none}}
   @keyframes cutBanIn{0%{opacity:0; transform:scale(1.12); filter:brightness(1.6)}45%{opacity:1; transform:scale(.99); filter:brightness(1.1)}100%{opacity:1; transform:none; filter:none}}
   @keyframes cutPickIn{0%{opacity:0; transform:scale(.94); filter:brightness(1.25)}100%{opacity:1; transform:none; filter:none}}
+  @keyframes cutNobanIn{0%{opacity:0; transform:scale(1.06); filter:brightness(1.45) saturate(1.15)}55%{opacity:1; transform:scale(.992); filter:brightness(1.08)}100%{opacity:1; transform:none; filter:none}}
+  @keyframes nobanSplash{0%{transform:scale(1)}100%{transform:scale(1.07)}}
+  @keyframes shieldPop{0%{opacity:0; transform:translate(-50%,-50%) scale(.5) rotate(-10deg)}62%{opacity:1; transform:translate(-50%,-50%) scale(1.1) rotate(3deg)}100%{opacity:1; transform:translate(-50%,-50%) scale(1) rotate(0)}}
+  @keyframes badgeDrop{0%{opacity:0; transform:translate(-50%,-14px)}100%{opacity:1; transform:translate(-50%,0)}}
+  @keyframes cutinOut{0%{opacity:1; transform:none}100%{opacity:0; transform:scale(.97)}}
 
   /* ── 팀 헤더 로스터 버튼 · 픽 슬롯 선수명 ── */
   .team-caprow{display:flex; align-items:center; gap:6px; min-width:0}
@@ -1470,14 +1513,25 @@
     </div>
     <div class="cutin-doors" aria-hidden="true"><i class="door-l"></i><i class="door-r"></i></div>
     <div class="cutin-shimmer" aria-hidden="true"></div>
+    <div class="cutin-nobadge" id="cutinNoBadge">BLUE TEAM · NO-BAN</div>
+    <div class="cutin-shield" id="cutinShield" aria-hidden="true">
+      <svg viewBox="0 0 64 72" aria-hidden="true"><defs><linearGradient id="nbShieldGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".46" stop-color="#f2d27a"/><stop offset="1" stop-color="#9a7b2c"/></linearGradient></defs><path d="M32 3L58 12v22c0 16-12 28-26 35C18 62 6 50 6 34V12z" fill="url(#nbShieldGrad)" stroke="#fff3c4" stroke-width="2"/><path d="M32 10l19 6.5V34c0 12-9 21-19 27-10-6-19-15-19-27V16.5z" fill="rgba(24,17,4,.55)" stroke="#d4af37" stroke-width="1.4"/><path d="M21 35l8 8 15-16" fill="none" stroke="#fff3c4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <strong>NO-BAN PROTECT</strong>
+    </div>
     <div class="cutin-seal" id="cutinStamp">
       <div class="seal-ribbon"><span id="cutinStampCap">ARENA SEAL</span><span id="cutinStampNo">BAN 01</span></div>
-      <div class="seal-mark"><strong class="st-big">BANNED</strong></div>
+      <div class="seal-mark"><strong class="st-big" id="cutinStampBig">BANNED</strong></div>
       <div class="st-sub" id="cutinStampSub">블루팀 · LOCKED OUT</div>
     </div>
     <div class="cutin-foot" id="cutinFoot">
       <div class="cf-top"><span class="cutin-team" id="cutinTeam">블루팀</span><i class="cf-sep" aria-hidden="true"></i><span class="cutin-turn" id="cutinCap">PICK 1</span></div>
       <div class="cf-main"><strong class="cutin-name" id="cutinName">챔피언</strong></div>
+      <span class="cutin-nolabel" id="cutinNoLabel">1밴페이즈 밴 금지</span>
+    </div>
+    <div class="cutin-pass" id="cutinPass">
+      <span class="cp-team" id="cutinPassTeam">BLUE TEAM · NO-BAN</span>
+      <strong class="cp-title">NO-BAN PASS · X</strong>
+      <span class="cp-sub">노밴 미사용</span>
     </div>
     <div class="cutin-spark" aria-hidden="true"></div>
     <div class="cutin-rim" aria-hidden="true"></div>
@@ -1679,6 +1733,7 @@ var SPLASH_FOCUS = {
   left:   { tx: 0.31, ty: 0.50, kmin: 1.0, kmax: 1.55 },   /* 확정 배너 블루 — 닉네임·그라데이션(오른쪽) 반대편 */
   right:  { tx: 0.69, ty: 0.50, kmin: 1.0, kmax: 1.55 },   /* 확정 배너 레드 — 닉네임·그라데이션(왼쪽) 반대편 */
   slot:   { tx: 0.63, ty: 0.48, kmin: 1.0, kmax: 1.9 },   /* 진행 중 픽 슬롯 — 왼쪽 글자·오른쪽 초상화(.pico 38px) 사이 빈 영역의 얼굴. kmax 1.9: 아트 오른쪽 끝(레오나 82%·케이틀린 80%·나미 85%)에 있는 얼굴도 초상화 뒤로 숨지 않게 당길 수 있는 만큼만 확대 */
+  cutin:  { tx: 0.50, ty: 0.42, kmin: 1.0, kmax: 1.6 },   /* 노밴 보호 컷인 — 3:5 카드 중앙 상단(팀 배지·방패 아래)에 얼굴이 오도록 */
   center: { tx: 0.50, ty: 0.50, kmin: 1.0, kmax: 1.10 }
 };
 function splashFocusConfig(name){ return (name && SPLASH_FOCUS[name]) ? SPLASH_FOCUS[name] : SPLASH_FOCUS.center; }
@@ -2310,7 +2365,7 @@ var CAST = {
   ring: {}, hoverAt: -1e9, hoverLastId: null, hoverCount: 0, rate: 1, tempo: 1,
   idle: { timer: null, dueAt: 0, delayMs: 0, seq: 0, fired: 0, lastId: null },
   playing: false, current: null, queue: [], pending: null, retryError: 0,
-  armed: false, blocked: false, armedTask: null, playSeq: 0,
+  armed: false, blocked: false, armedTask: null, playSeq: 0, textTimer: null,
   audio: null,
   /* 봇 실시간 해설 프록시 상태 — seq 로 늦게 온 응답을 버린다 */
   commentary: { seq: 0, ctrl: null, status: 'idle', active: -1, analyst: '', lines: [], payload: null },
@@ -2718,8 +2773,20 @@ function castPlayTask(task){
     commentarySubtitleActive(item.lineIndex);
   }
   CAST.armed = false; CAST.blocked = false; CAST.armedTask = null;
+  if (CAST.textTimer){ clearTimeout(CAST.textTimer); CAST.textTimer = null; }
   var a = castAudio();
   try { a.pause(); } catch(e){}
+  /* 로컬 폴백 텍스트 해설(오디오 없는 자막 전용 항목) — 티커에 멘트를 띄우고 holdMs 뒤 다음으로 넘어간다 */
+  if (item.isText){
+    bgmDuck(CAST_DUCK);
+    syncCastUI();
+    var hold = Math.max(1400, +item.holdMs || 2400);
+    CAST.textTimer = setTimeout(function(){
+      CAST.textTimer = null;
+      if (CAST.current === item) castAdvance();
+    }, hold);
+    return true;
+  }
   a.src = item.url;
   try { a.load(); } catch(e){}
   a.volume = 1;
@@ -2752,6 +2819,7 @@ function castPlayTask(task){
   return true;
 }
 function castAdvance(){
+  if (CAST.textTimer){ clearTimeout(CAST.textTimer); CAST.textTimer = null; }
   if (!CAST.on){ if (CAST.audio){ try { CAST.audio.pause(); } catch(e){} } CAST.playing = false; CAST.current = null; CAST.queue = []; castFinish(); return; }
   var wasTurn = !!(CAST.current && CAST.current.isTurn);
   CAST.playing = false; CAST.current = null;
@@ -2776,6 +2844,7 @@ function castFinish(){
 }
 function castStop(){
   CAST.playSeq++;
+  if (CAST.textTimer){ clearTimeout(CAST.textTimer); CAST.textTimer = null; }
   CAST.current = null;
   if (CAST.audio){ try { CAST.audio.pause(); CAST.audio.currentTime = 0; } catch(e){} }
   CAST.playing = false; CAST.queue = []; CAST.pending = null;
@@ -3039,6 +3108,7 @@ function turnTickerHide(){
 /* 진행 중인 턴 해설 요청·오디오·티커 정리 (+ 대기 중인 턴 자리표시 취소 — 다른 재생 항목은 유지) */
 function castTurnCancel(){
   var t = CAST.turn;
+  if (CAST.textTimer){ clearTimeout(CAST.textTimer); CAST.textTimer = null; }
   t.seq++;
   if (t.ctrl){ try { t.ctrl.abort(); } catch(e){} t.ctrl = null; }
   if (t.timer){ clearTimeout(t.timer); t.timer = null; }
@@ -3219,7 +3289,7 @@ function castTurnItem(j, slot){
   var spk = String(s.speaker || '').trim() || (slot.payload && slot.payload.speaker) || 'hee';
   var mime = (typeof s.mime === 'string' && /^audio\//i.test(s.mime)) ? s.mime : 'audio/mpeg';
   var item = {
-    id: 'turn_live_' + (slot.seq || 1), cue: 'turn', kind: 'turn', speaker: spk, text: s.text.trim(), file: '',
+    id: (slot.isNoban ? 'noban_live_' : 'turn_live_') + (slot.seq || 1), cue: 'turn', kind: 'turn', speaker: spk, text: s.text.trim(), file: '',
     tempo: (typeof s.tempo === 'number' && isFinite(s.tempo) && s.tempo > 1) ? s.tempo : 1,
     isProxy: true, isTurn: true, url: 'data:' + mime + ';base64,' + s.audio_b64
   };
@@ -3242,6 +3312,8 @@ function castTurnResolve(slot, item){
   var tasks = [];
   if (item){
     tasks.push({ cue: 'turn', id: item.id, item: item, opts: {}, estMs: item.estMs || 0 });
+  } else if (slot.isNoban){
+    tasks.push(castNobanFallbackTask(slot));
   } else {
     tasks.push({ cue: castCueForPlace(slot.target, slot.tiBefore), opts: { side: slot.target.side, champId: slot.champId, champName: nameOf(slot.champId), playerName: castLocalPlayerName(slot.target, slot.champId) } });
   }
@@ -3297,6 +3369,121 @@ function castTurnSay(target, id, tiBefore){
     if (ctl){ try { ctl.abort(); } catch(e){} }
     castTurnResolve(slot, null);
   }, turnTimeoutMs());
+  try {
+    fetch(commentaryEndpoint(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      signal: ctl ? ctl.signal : undefined
+    }).then(function(r){
+      if (!r || !r.ok) throw new Error('http ' + (r ? r.status : 0));
+      return r.json();
+    }).then(function(j){
+      if (slot.settled) return;
+      slot.settled = true;
+      var item = castTurnItem(j, slot);
+      castTurnResolve(slot, item);
+    }).catch(function(){
+      if (slot.settled) return;
+      slot.settled = true;
+      castTurnResolve(slot, null);
+    });
+  } catch(e){
+    if (!slot.settled){ slot.settled = true; castTurnResolve(slot, null); }
+  }
+  return true;
+}
+
+function turnTimeoutMsNoban(){ return turnTimeoutMs(); }
+/* 노밴 해설 — 봇 실시간 해설(mode:turn · action:noban) + 응답 전/실패 시 로컬 폴백 멘트를 같은 순차 큐에 넣는다.
+   재생 중인 다른 해설은 끊지 않고 뒤에 이어 붙이며, 1밴페이즈 첫 밴 해설이 시작되어도 노밴 해설을 자르지 않는다. */
+function nobanJosa(word, withBatchim, withoutBatchim){
+  var s = String(word || '').trim();
+  if (!s) return withoutBatchim;
+  var ch = s.charCodeAt(s.length - 1);
+  if (ch < 0xAC00 || ch > 0xD7A3) return withoutBatchim;
+  return (((ch - 0xAC00) % 28) !== 0) ? withBatchim : withoutBatchim;
+}
+function nobanFallbackText(side, val){
+  var team = sideLabel(side) || teamDefaultName(side);
+  var tJosa = nobanJosa(team, '이', '가');
+  if (val === false) return team + tJosa + ' 노밴을 사용하지 않고 X를 선언합니다.';
+  var id = nobanIsChamp(val) ? val : '';
+  if (!id) return team + tJosa + ' 노밴을 선언합니다.';
+  var nm = nameOf(id);
+  return team + tJosa + ' ' + nm + nobanJosa(nm, '을', '를') + ' 노밴으로 묶어 둡니다! 1밴페이즈 동안 양 팀 모두 밴할 수 없습니다.';
+}
+function nobanTurnPayload(side, val){
+  var opp = side === 'blue' ? 'red' : 'blue';
+  var id = (val !== false && nobanIsChamp(val)) ? val : '';
+  var champ = id ? nameOf(id) : '';
+  var tn = (side === 'blue') ? 1 : 2;
+  var payload = {
+    mode: 'turn',
+    action: 'noban',
+    champion: String(champ || '').slice(0, 20),
+    role: id ? (castRoleOf(id) || '') : '',
+    team: String(sideLabel(side) || '').slice(0, 20),
+    opponent: String(sideLabel(opp) || '').slice(0, 20),
+    playerName: '',
+    isSignature: false,
+    remainingMost: null,
+    mostRole: '',
+    recentChampions: [],
+    turnNumber: tn,
+    speaker: turnNextSpeaker(),
+    allyPicks: [], enemyPicks: [], allyBans: [], enemyBans: [],
+    teamRoster: rosterPayloadList(side, '', -1),
+    opponentRoster: rosterPayloadList(opp, '', -1),
+    turnId: 'nb' + pad2(tn) + '-noban-' + (id ? normChampKey(id).slice(0, 24) : 'x') + '-' + CAST.turn.seq,
+    seq: CAST.turn.seq,
+    nobanUsed: (val !== false)
+  };
+  return payload;
+}
+function castNobanFallbackTask(slot){
+  var txt = (slot && slot.fallbackText) || nobanFallbackText(slot.side, slot.nobanVal);
+  var hold = Math.max(2200, Math.min(4600, Math.round(txt.length * 95)));
+  var spk = (slot.payload && slot.payload.speaker) || 'hee';
+  var item = { id: 'noban_fb_' + (slot.seq || 1), cue: 'turn', kind: 'turn', speaker: spk, text: txt, file: '',
+               isProxy: true, isTurn: true, isText: true, holdMs: hold, estMs: hold, url: '' };
+  return { cue: 'turn', id: item.id, item: item, opts: {}, estMs: hold };
+}
+function castNobanSay(side, val){
+  if (!CAST.on || !draftLive()) return false;
+  if (side !== 'blue' && side !== 'red') return false;
+  if (!nobanDeclared(val)) return false;
+  var t = CAST.turn, c = CAST.commentary;
+  if (c.status === 'loading' || c.status === 'playing') return false;   /* 3단 마무리 진행 중이면 생략 */
+  castIdleCancel();
+  castCutBoothNow();                                /* 호버·잡담만 정리 — 재생 중인 노밴·턴 해설은 끊지 않는다 */
+  t.seq++;
+  var seq = t.seq;
+  var payload = null;
+  try { payload = nobanTurnPayload(side, val); } catch(e){ payload = null; }
+  var fb = nobanFallbackText(side, val);
+  var slot = { pending: true, kind: 'turn', isNoban: true, cue: 'turn', seq: seq, side: side, nobanVal: val, payload: payload, fallbackText: fb,
+               estMs: 2400, ctrl: null, timer: null, settled: false, id: 'noban_q' + seq };
+  CAST.queue.push(slot);
+  castTrimBacklog();
+  if (slot.dropped) return true;
+  if (payload){ t.payload = payload; t.speaker = payload.speaker; }
+  /* 봇 응답을 기다리는 동안에도 로컬 폴백 멘트를 티커에 먼저 띄워 둔다(응답이 오면 봇 멘트로 교체) */
+  if (!CAST.playing && !(CAST.current && CAST.current.isTurn)){
+    t.status = 'loading'; t.text = fb; t.live = false;
+    turnTickerShow((payload && payload.speaker) || 'hee', fb, false);
+  }
+  if (!payload || typeof fetch !== 'function'){ castTurnResolve(slot, null); return true; }
+  var ctl = null;
+  try { ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null; } catch(e){ ctl = null; }
+  slot.ctrl = ctl;
+  slot.timer = setTimeout(function(){
+    if (slot.settled) return;
+    slot.settled = true; slot.timer = null;
+    if (ctl){ try { ctl.abort(); } catch(e){} }
+    castTurnResolve(slot, null);
+  }, turnTimeoutMsNoban());
   try {
     fetch(commentaryEndpoint(), {
       method: 'POST',
@@ -4103,6 +4290,22 @@ function nobanPrevUsed(side){
   return !!(p && p.noban && nobanIsChamp(p.noban[side]));
 }
 function nobanBlockedUse(side){ return nobanPrevUsed(side); }
+/* 노밴 선언 연출·해설 1회 보장 — 같은 세트·같은 팀·같은 선언값은 한 번만 컷인·해설을 재생한다.
+   로컬 공개 직후 서버 에코가 돌아와도, 온라인 방에서 양쪽 화면이 같은 선언을 받아도 중복 재생되지 않는다. */
+var NOBAN_FX = { seen: {}, plays: 0 };
+function nobanFxKey(side, val){ return (S.cur | 0) + '|' + side + '|' + (val === false ? 'X' : String(val)); }
+function nobanFxReset(){ NOBAN_FX.seen = {}; NOBAN_FX.plays = 0; }
+function nobanFxSeen(side, val){ return !!NOBAN_FX.seen[nobanFxKey(side, val)]; }
+function nobanFxCount(){ return NOBAN_FX.plays; }
+function nobanFxPlay(side, val){
+  if (!nobanDeclared(val)) return false;
+  var key = nobanFxKey(side, val);
+  if (NOBAN_FX.seen[key]) return false;
+  NOBAN_FX.seen[key] = true; NOBAN_FX.plays++;
+  showNobanCutin(side, val);
+  try { castNobanSay(side, val); } catch(e){}
+  return true;
+}
 /* idx 번째 세트에서 그 팀의 유효 선언값 — 미선언 null · 노밴 X false · 보호 챔피언 ID 문자열.
    직전 세트에 노밴 챔피언을 선언한 팀은 그 다음 세트에서 자동으로 X(false) 처리된다. */
 function nobanValAt(st, idx, side){
@@ -4208,9 +4411,11 @@ function declareNoban(side, val){
   var card = document.getElementById('nbCard' + (side === 'blue' ? 'Blue' : 'Red'));
   if (card){ card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop'); }
   var done = (nobanTurnSide(st) === '');
+  var fxVal = (val === false) ? false : useId;
   if (!done){
     toast(sideLabel(side) + (val === false ? ' 노밴 X 공개 — 이제 레드팀이 공개합니다' : (' 노밴 공개 — ' + nameOf(useId) + ' · 1밴페이즈 동안 양 팀 밴 금지')));
     renderAll();
+    nobanFxPlay(side, fxVal);           /* 노밴 보호 컷인 + 해설(순차 큐) */
     return true;
   }
   hist = []; S.sel = null; S.pending = null;
@@ -4221,6 +4426,7 @@ function declareNoban(side, val){
   if (nobanIsChamp(bv)) msgs.push('블루 노밴 ' + nameOf(bv));
   if (nobanIsChamp(rv)) msgs.push('레드 노밴 ' + nameOf(rv));
   toast(msgs.length ? (msgs.join(' · ') + ' — 1밴페이즈 동안 노밴 챔피언은 밴할 수 없습니다') : '양 팀 노밴 X — 그대로 밴픽을 시작합니다');
+  nobanFxPlay(side, fxVal);             /* 레드 공개 컷인·해설 뒤에 밴픽 시작 멘트가 큐로 이어진다 */
   castSay('open');
   return true;
 }
@@ -5413,13 +5619,20 @@ function renderAll(){
 }
 
 /* ══════════════════ 시네마틱 컷인 ══════════════════ */
-var cutinTimer = null, cutinCur = null;
+var cutinTimer = null, cutinCur = null, cutinFadeTimer = null;
+var NOBAN_CUTIN_MS = 2000, NOBAN_PASS_CUTIN_MS = 1500;   /* 노밴 보호 컷인 2초 · 노밴 X 미니 배너 1.5초 */
 function cutinEnabled(){ return FX.on && !prefersReduced(); }
 function isCutinOpen(){ var el = $('#cutin'); return !!(el && !el.hidden); }
+function clearCutinImgFocus(img){
+  if (!img || !img.style) return;
+  img.style.width = ''; img.style.height = ''; img.style.left = ''; img.style.top = ''; img.style.right = ''; img.style.bottom = '';
+  img.style.objectPosition = ''; img.style.transform = '';
+  img.removeAttribute('data-champ'); img.removeAttribute('data-focus'); img.removeAttribute('data-k'); img.removeAttribute('data-mirror');
+}
 function showCutin(side, kind, id, idx){
   if (!cutinEnabled()) return;
   var el = $('#cutin'); if (!el) return;
-  clearTimeout(cutinTimer);
+  clearTimeout(cutinTimer); clearTimeout(cutinFadeTimer); cutinFadeTimer = null;
   var card = $('#cutinCard');
   el.setAttribute('data-side', side);
   el.setAttribute('data-kind', kind);
@@ -5431,8 +5644,11 @@ function showCutin(side, kind, id, idx){
   $('#cutinCap').textContent = (kind === 'ban' ? 'BAN ' : 'PICK ') + (idx + 1);
   $('#cutinStampCap').textContent = 'ARENA SEAL';
   $('#cutinStampNo').textContent = 'BAN ' + pad2(idx + 1);
+  var stBig = $('#cutinStampBig'); if (stBig) stBig.textContent = 'BANNED';
   $('#cutinStampSub').textContent = team + ' · LOCKED OUT';
   var splash = $('#cutinSplash'), img = $('#cutinImg');
+  clearCutinImgFocus(img);
+  img.onload = null;
   splash.classList.remove('noimg');
   img.onerror = function(){
     img.onerror = null;
@@ -5441,7 +5657,7 @@ function showCutin(side, kind, id, idx){
     var fn = $('#cutinFallbackName'); if (fn) fn.textContent = name;
   };
   img.src = champSplash(id);
-  card.classList.remove('show');
+  card.classList.remove('show', 'leaving');
   void card.offsetWidth;
   card.classList.add('show');
   el.hidden = false;
@@ -5449,14 +5665,101 @@ function showCutin(side, kind, id, idx){
   cutinCur = {side:side, kind:kind, id:id, idx:idx};
   cutinTimer = setTimeout(function(){ closeCutin(); }, CUTIN_MS);
 }
+/* 노밴 선언 컷인 — 챔피언 보호(NO-BAN PROTECT!): 스플래시 얼굴 중심 + 팀 배지 + 황금 방패 + 이름 + '1밴페이즈 밴 금지'
+   X(노밴 사용 안 함): 깔끔한 미니 배너(NO-BAN PASS · X / 노밴 미사용). 연출 OFF 면 아무것도 띄우지 않는다. */
+function showNobanCutin(side, val){
+  if (!cutinEnabled()) return false;
+  var el = $('#cutin'); if (!el) return false;
+  var pass = (val === false);
+  var id = (!pass && nobanIsChamp(val)) ? val : '';
+  if (!pass && !id) return false;
+  side = (side === 'red') ? 'red' : 'blue';
+  clearTimeout(cutinTimer); clearTimeout(cutinFadeTimer); cutinFadeTimer = null;
+  var card = $('#cutinCard');
+  var kind = pass ? 'nobanx' : 'noban';
+  el.setAttribute('data-side', side);
+  el.setAttribute('data-kind', kind);
+  card.setAttribute('data-side', side);
+  card.setAttribute('data-kind', kind);
+  var team = sideLabel(side), enSide = (side === 'blue' ? 'BLUE' : 'RED');
+  var badgeTxt = enSide + ' TEAM · NO-BAN';
+  var nbBadge = $('#cutinNoBadge'); if (nbBadge) nbBadge.textContent = badgeTxt;
+  var passTeam = $('#cutinPassTeam'); if (passTeam) passTeam.textContent = badgeTxt;
+  var splash = $('#cutinSplash'), img = $('#cutinImg');
+  var dur = pass ? NOBAN_PASS_CUTIN_MS : NOBAN_CUTIN_MS;
+  if (pass){
+    img.onload = null; img.onerror = null;
+    clearCutinImgFocus(img);
+    img.removeAttribute('src');
+    cutinCur = { side: side, kind: 'nobanx', id: '', idx: (side === 'blue' ? 0 : 1), decl: false };
+  } else {
+    var name = nameOf(id);
+    $('#cutinName').textContent = name;
+    $('#cutinTeam').textContent = team;
+    $('#cutinCap').textContent = 'NO-BAN';
+    $('#cutinNoLabel').textContent = '1밴페이즈 밴 금지';
+    clearCutinImgFocus(img);
+    splash.classList.remove('noimg');
+    img.setAttribute('data-champ', id);
+    img.setAttribute('data-focus', 'cutin');
+    var fbName = $('#cutinFallbackName'); if (fbName) fbName.textContent = name;
+    img.onload = function(){ try { applySplashFocus(img); } catch(e){} };
+    img.onerror = function(){
+      img.onerror = null;
+      /* 풀 와이드 스플래시 실패 → 로딩(세로) 스플래시로 한 번 더 시도, 그것도 실패하면 초상화 폴백 */
+      if ((img.getAttribute('src') || '') !== champSplash(id)){
+        img.src = champSplash(id);
+        return;
+      }
+      splash.classList.add('noimg');
+      var fb = $('#cutinFallbackImg'); if (fb) fb.src = champImg(id);
+      var fn = $('#cutinFallbackName'); if (fn) fn.textContent = name;
+    };
+    img.src = champWideSplash(id);
+    cutinCur = { side: side, kind: 'noban', id: id, idx: (side === 'blue' ? 0 : 1), decl: id };
+  }
+  card.classList.remove('show', 'leaving');
+  void card.offsetWidth;
+  card.classList.add('show');
+  el.hidden = false;
+  el.setAttribute('aria-hidden', 'false');
+  if (!pass){ try { applySplashFocus(img); } catch(e){} nobanSfx(); }
+  /* 부드러운 퇴장 — 자동 닫힘 직전 0.24초 페이드아웃 */
+  cutinFadeTimer = setTimeout(function(){
+    cutinFadeTimer = null;
+    if (isCutinOpen()) card.classList.add('leaving');
+  }, Math.max(300, dur - 240));
+  cutinTimer = setTimeout(function(){ closeCutin(); }, dur);
+  return true;
+}
 function closeCutin(){
   clearTimeout(cutinTimer); cutinTimer = null;
+  clearTimeout(cutinFadeTimer); cutinFadeTimer = null;
   var el = $('#cutin');
   if (!el || el.hidden){ cutinCur = null; return; }
   el.hidden = true; el.setAttribute('aria-hidden', 'true');
-  var card = $('#cutinCard'); if (card) card.classList.remove('show');
-  var img = $('#cutinImg'); if (img) img.onerror = null;
+  var card = $('#cutinCard'); if (card) card.classList.remove('show', 'leaving');
+  var img = $('#cutinImg'); if (img){ img.onerror = null; img.onload = null; }
   cutinCur = null;
+}
+/* 노밴 공개 효과음 — 전용 슬롯(window.BANPICK_CUSTOM_SFX.noban)이 있으면 재생, 없으면 기본 픽 공개 슬롯 재사용. 음소거·미설정이면 무음 */
+function nobanSfx(){
+  if (!sfxSoundOn()) return false;
+  var flags = window.BANPICK_CUSTOM_SFX || {};
+  if (flags.noban){
+    var url = customSfxUrl('noban');
+    if (url){
+      try {
+        var a = CUSTOM_SFX.audio.noban || (CUSTOM_SFX.audio.noban = new Audio(url));
+        try { a.pause(); a.currentTime = 0; } catch(e){}
+        a.volume = SFX_VOL; a.muted = false;
+        var p = a.play(); if (p && p.catch) p.catch(function(){});
+        CUSTOM_SFX.last = { kind: 'noban', url: url, at: Date.now(), vol: SFX_VOL };
+        return true;
+      } catch(e){}
+    }
+  }
+  return customSfxPlay('pick');
 }
 
 /* ══════════════════ 방 만들기 / 로비 ══════════════════ */
@@ -5683,6 +5986,8 @@ function netApplyRemote(r){
     NET.role = NET.swapped ? (NET.tokenRole === 'blue' ? 'red' : 'blue') : NET.tokenRole;
   }
   var hadNbPending = nobanPending(curSet());
+  var prevNbDecl = { blue: nobanEffective(curSet(), 'blue'), red: nobanEffective(curSet(), 'red') };
+  var prevNbCur = S.cur;
   var prevRps = S.rps ? { phase: S.rps.phase, draw: S.rps.draw || 0 } : { phase: '', draw: 0 };
   var localRps = S.rps ? JSON.parse(JSON.stringify(S.rps)) : null;
   var rpsRepush = false;
@@ -5738,6 +6043,14 @@ function netApplyRemote(r){
         var gotId = arrNow[lastT.i];
         if (gotId){ sfx(sfxKindForTurn(lastT.k, lastK)); showCutin(lastT.s, lastT.k, gotId, lastT.i); }
       }
+    }
+    /* 원격 노밴 선언 연출·해설 — 상대 팀장이 노밴을 공개하면 이 화면에서도 1회만 컷인·해설을 재생한다(중복 방지 키) */
+    if (hadVer && draftLive() && S.noban && prevNbCur === S.cur){
+      var stNb = curSet();
+      ['blue','red'].forEach(function(sd){
+        var nv = nobanEffective(stNb, sd);
+        if (nobanDeclared(nv) && nv !== prevNbDecl[sd]) nobanFxPlay(sd, nv);
+      });
     }
   } catch(e){}
   NET.applying = false;
@@ -6288,6 +6601,7 @@ function resetSet(){
     S.teams[st.winner].score = Math.max(0, S.teams[st.winner].score - 1);
   }
   S.sets[S.cur] = emptySet();
+  nobanFxReset();
   hist = []; S.sel = null; S.pending = null; swapSel = null;
   timerReset(timer.on && !S.free && !isComplete());
   renderAll();
@@ -6302,6 +6616,7 @@ function startOver(silent){
   castCommentaryDrop();
   S.cur = 0; S.sets = [emptySet()];
   S.teams.blue.score = 0; S.teams.red.score = 0;
+  nobanFxReset();
   hist = []; S.sel = null; S.pending = null; swapSel = null;
   timerReset(timer.on && !S.free);
   renderAll();
@@ -6457,6 +6772,7 @@ function nextSetLocal(){
   castCommentaryDrop();
   S.sets.push(emptySet());
   S.cur++;
+  nobanFxReset();
   hist = []; S.sel = null; S.pending = null; swapSel = null;
   timerReset(timer.on && !S.free);
   renderAll();
@@ -6949,7 +7265,8 @@ document.addEventListener('visibilitychange', function(){
       flexOf: castFlexOf,
       flexCount: castFlexCount,
       flexList: function(){ return JSON.parse(JSON.stringify(CAST_FLEX)); },
-      queueFull: function(){ return CAST.queue.map(function(t){ return { cue: t.cue, id: t.id || null, pending: !!t.pending, kind: t.kind || '', estMs: t.estMs || 0, dropped: !!t.dropped }; }); },
+      queueFull: function(){ return CAST.queue.map(function(t){ return { cue: t.cue, id: t.id || null, pending: !!t.pending, kind: t.kind || '', estMs: t.estMs || 0, dropped: !!t.dropped, noban: !!t.isNoban }; }); },
+      advance: castAdvance,
       pendingCount: function(){ var n = 0; for (var i=0;i<CAST.queue.length;i++){ if (CAST.queue[i] && CAST.queue[i].pending) n++; } return n; },
       queueMax: function(){ return { max: CAST_QUEUE_MAX, msCap: CAST_QUEUE_MS_CAP }; },
       commentaryMeta: function(){ return CAST.commentary.meta ? JSON.parse(JSON.stringify(CAST.commentary.meta)) : null; }
@@ -7004,7 +7321,13 @@ document.addEventListener('visibilitychange', function(){
       blocked: nobanBlockedUse,
       canClick: nobanCanClick,
       select: selectNobanChamp,
-      declare: declareNoban
+      declare: declareNoban,
+      fallbackText: nobanFallbackText,
+      payload: nobanTurnPayload,
+      say: castNobanSay,
+      fxSeen: nobanFxSeen,
+      fxCount: nobanFxCount,
+      fxReset: nobanFxReset
     },
     /* 디스코드 로그인(온라인 방 팀장 필수) */
     dc: {
@@ -7029,7 +7352,8 @@ document.addEventListener('visibilitychange', function(){
       edit: function(){ return resEdit(); },
       banner: function(){ var el = document.querySelector('#swapBanner'); return el ? el.textContent : ''; }
     },
-    cutin: { visible: function(){ return isCutinOpen(); }, current: function(){ return cutinCur; }, close: closeCutin, duration: CUTIN_MS },
+    cutin: { visible: function(){ return isCutinOpen(); }, current: function(){ return cutinCur; }, close: closeCutin, duration: CUTIN_MS,
+      nobanDuration: NOBAN_CUTIN_MS, passDuration: NOBAN_PASS_CUTIN_MS, showNoban: showNobanCutin },
     timer: {
       state: function(){ return { on: timer.on, remain: timer.remain, running: timer.running, over: timer.over }; },
       expire: function(){ if (timer.running){ timer.endAt = nowMs() - 1; timer.remain = 0; } },
